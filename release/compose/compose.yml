@@ -165,9 +165,9 @@ networks: # una por frontera; las «internal» no tienen salida. Rangos fijos (R
   mqtt: {internal: true, ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.80/28", gateway: "${RED_BASE:-172.31.250}.81"}]}, labels: {proyecto: tonatiuh-producto}}
   mqtt-lan: {ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.96/28", gateway: "${RED_BASE:-172.31.250}.97"}]}, labels: {proyecto: tonatiuh-producto}}
 
-volumes: # sockets Unix en memoria; setgid: el socket hereda el grupo de quien puede hablarle
-  zocalo-nucleo: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2001,gid=2101"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-recolector: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2002,gid=2102"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-ejecutor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2003,gid=2103"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-video: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2005,gid=2105"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-descubridor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2007,gid=2107"}, labels: {proyecto: tonatiuh-producto}}
+volumes: # sockets Unix en memoria; setgid: el socket hereda el grupo de quien puede hablarle. Con SELinux, el instalador pone en SELINUX_TMPFS la etiqueta de contenedor
+  zocalo-nucleo: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2001,gid=2101${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
+  zocalo-recolector: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2002,gid=2102${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
+  zocalo-ejecutor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2003,gid=2103${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
+  zocalo-video: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2005,gid=2105${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
+  zocalo-descubridor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2007,gid=2107${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}

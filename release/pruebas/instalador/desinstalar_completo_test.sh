@@ -32,6 +32,7 @@ done
 preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"
 printf '#!/bin/bash\necho "docker $*" >>"$LOG"; [ -s "$ESTADO/paquetes" ] && grep -qx docker.io "$ESTADO/paquetes" || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { mal "instalar con motor falló"; tail -3 "$tmp/s"; }
+grep -n '^apt-get' "$LOG" | head -1 | grep -q 'apt-get update' && bien "apt-get update antes de instalar (las imágenes cloud traen la lista vacía)" || mal "sin apt-get update antes: $(grep '^apt-get' "$LOG" | head -2)"
 grep -q '"valor": "apt:dep-de-docker.io"' "$RAIZ/instalacion.json" && bien "anota las dependencias que trajo el motor" || mal "dependencias sin anotar: $(grep paquete "$RAIZ/instalacion.json")"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar con motor falló"
 [ "$(cat "$ESTADO/paquetes")" = ya-estaba ] && bien "desinstalar quita el motor y sus dependencias, y deja lo que ya estaba" || mal "paquetes: $(tr '\n' ' ' <"$ESTADO/paquetes")"

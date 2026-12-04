@@ -188,14 +188,20 @@ paquetes_motor() {
   esac
 }
 
+# instalados: los nombres de los paquetes instalados, uno por renglón
+instalados() {
+  case $GESTOR in
+    apt) dpkg-query -W -f '${Package}\n' ;;
+    dnf | zypper) rpm -qa --qf '%{NAME}\n' ;;
+    pacman) pacman -Qq ;;
+    apk) apk info ;;
+  esac 2>/dev/null | sort -u
+}
+
 instalar_paquetes() { # paquetes…
   for p in "$@"; do
-    case $GESTOR in
-      apt) dpkg -s "$p" >/dev/null 2>&1 && continue ;;
-      dnf | zypper) rpm -q "$p" >/dev/null 2>&1 && continue ;;
-      pacman) pacman -Q "$p" >/dev/null 2>&1 && continue ;;
-      apk) apk info -e "$p" >/dev/null 2>&1 && continue ;;
-    esac
+    instalados | grep -qx "$p" && continue
+    antes=$(instalados)
     anotar paquete "$GESTOR:$p"
     case $GESTOR in
       apt) DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" ;;
@@ -204,6 +210,13 @@ instalar_paquetes() { # paquetes…
       pacman) pacman -S --noconfirm "$p" ;;
       apk) apk add "$p" ;;
     esac
+    # lo que trajo de arrastre también es nuestro: desinstalar lo quita
+    # shortcut: un corte durante la instalación deja las dependencias sin anotar; si molesta, anotar la lista antes con el plan del gestor
+    printf '%s\n' "$antes" >"$RAIZ/.antes"
+    instalados | comm -13 "$RAIZ/.antes" - | while read -r d; do
+      [ "$d" = "$p" ] || anotar paquete "$GESTOR:$d"
+    done
+    rm -f "$RAIZ/.antes"
   done
 }
 
@@ -495,7 +508,7 @@ desinstalar() {
       paquete)
         g=${valor%%:*} p=${valor#*:}
         case $g in
-          apt) apt-get remove -y "$p" ;; dnf) dnf remove -y "$p" ;; zypper) zypper --non-interactive remove "$p" ;;
+          apt) apt-get purge -y "$p" ;; dnf) dnf remove -y "$p" ;; zypper) zypper --non-interactive remove "$p" ;;
           pacman) pacman -R --noconfirm "$p" ;; apk) apk del "$p" ;;
         esac >/dev/null 2>&1 || true ;;
     esac

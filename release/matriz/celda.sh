@@ -1,0 +1,120 @@
+#!/bin/bash
+# Una celda de la matriz: una VM desechable de esa distro (QEMU, red aislada: sin la LAN de la casa; a internet solo por proxy.py),
+# con la LAN simulada dentro (red-simulada.sh). Humo: instalar, portada, reclamar con el código, «En tu red» con los simulados,
+# reiniciar y que todo vuelva, desinstalar sin dejar nada. Se detiene en la primera roja y deja el diagnóstico.
+# Uso: celda.sh <celda> <tonatiuh-<versión>.tar.gz>     (la imagen base sale de traer.sh)
+set -uo pipefail
+aqui=$(cd "$(dirname "$0")" && pwd)
+celda=${1:?uso: celda.sh <celda> <paquete.tar.gz>}; paquete=$(readlink -f "${2:?uso: celda.sh <celda> <paquete.tar.gz>}")
+vm=$HOME/.cache/tonatiuh-producto/vm
+url=$(awk -v c="$celda" '$1 == c { print $2 }' "$aqui/celdas.txt")
+[ -n "$url" ] || { echo "celda desconocida: $celda" >&2; exit 2; }
+base=$vm/$celda.${url##*.}
+[ -f "$base" ] || { echo "falta la imagen de $celda: release/matriz/traer.sh $celda" >&2; exit 2; }
+arq=${celda##*-}
+T=$vm/corrida/$celda; rm -rf "$T"; mkdir -p "$T"
+v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
+libre() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+PSSH=$(libre) PWEB=$(libre) PPROXY=$(libre)
+paso=0
+bien() { paso=$((paso + 1)); echo "  ✓ $celda $paso. $1"; }
+rojo() { echo "  ✗ $celda: $1 (diagnóstico en $T)"; diagnostico; exit 1; }
+
+python3 -I "$aqui/proxy.py" "$PPROXY" 2>"$T/proxy.log" & proxy=$!
+fin() { [ -f "$T/qemu.pid" ] && kill "$(cat "$T/qemu.pid")" 2>/dev/null; kill "$proxy" 2>/dev/null; rm -f "$T/disco.qcow2"; }
+trap fin EXIT
+
+# la VM: disco de capa sobre la imagen base, llave de un uso y cloud-init en un ISO
+ssh-keygen -q -t ed25519 -N '' -f "$T/llave"
+b64() { base64 -w0 "$1"; }
+cat >"$T/user-data" <<EOF
+#cloud-config
+disable_root: false
+ssh_pwauth: false
+users:
+  - name: root
+    ssh_authorized_keys: ["$(cat "$T/llave.pub")"]
+write_files:
+  - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$aqui/../pruebas/modem.py")}
+  - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$aqui/../pruebas/tplink.py")}
+  - {path: /usr/local/sbin/red-simulada.sh, permissions: '0755', encoding: b64, content: $(b64 "$aqui/red-simulada.sh")}
+bootcmd:
+  - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
+runcmd:
+  - [sh, /usr/local/sbin/red-simulada.sh]
+EOF
+printf 'instance-id: %s\nlocal-hostname: tonatiuh-prueba\n' "$celda-$$" >"$T/meta-data"
+genisoimage -quiet -output "$T/semilla.iso" -volid cidata -joliet -rock "$T/user-data" "$T/meta-data"
+formato=$(qemu-img info --output=json "$base" | jq -r .format)
+qemu-img create -q -f qcow2 -F "$formato" -b "$base" "$T/disco.qcow2" 20G
+red="user,id=n0,restrict=on,hostfwd=tcp:127.0.0.1:$PSSH-:22,hostfwd=tcp:127.0.0.1:$PWEB-:443,guestfwd=tcp:10.0.2.100:3128-cmd:nc 127.0.0.1 $PPROXY"
+case $arq in
+  amd64) qemu=(qemu-system-x86_64 -enable-kvm -cpu host) ;;
+  arm64) qemu=(qemu-system-aarch64 -machine virt -cpu max -bios "${AAVMF:-/usr/share/edk2/aarch64/QEMU_EFI.fd}") ;;
+esac
+"${qemu[@]}" -m 2048 -smp 2 -display none -daemonize -pidfile "$T/qemu.pid" -serial "file:$T/consola.log" \
+  -drive "file=$T/disco.qcow2,if=virtio" -drive "file=$T/semilla.iso,if=virtio,format=raw,readonly=on" \
+  -netdev "$red" -device virtio-net-pci,netdev=n0 || rojo "QEMU no arrancó"
+
+S=(ssh -q -i "$T/llave" -p "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes root@127.0.0.1)
+esperar() { # segundos orden…: hasta que la orden salga bien
+  local hasta=$((SECONDS + $1)); shift
+  until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $hasta ] || return 1; sleep 5; done
+}
+proxy_env="http_proxy=http://10.0.2.100:3128 https_proxy=http://10.0.2.100:3128 HTTP_PROXY=http://10.0.2.100:3128 HTTPS_PROXY=http://10.0.2.100:3128"
+web() { curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
+api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/api/v1$1" "${@:2}"; }
+sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /viva -o /dev/null -f; }
+diagnostico() {
+  "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log' >"$T/dentro.log" 2>&1 || true
+}
+
+esperar 900 "${S[@]}" true || rojo "la VM no contestó por SSH"
+"${S[@]}" 'cloud-init status --wait' >/dev/null 2>&1
+esperar 120 "${S[@]}" 'ip -4 route show default | grep -q simlan' || rojo "sin la LAN simulada"
+bien "VM arriba, aislada, con la LAN simulada"
+
+scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$paquete" root@127.0.0.1:/root/ || rojo "no se copió el paquete"
+"${S[@]}" "find / -xdev \\( -path /proc -o -path /sys -o -path /run -o -path /tmp -o -path /var -o -path /root \\) -prune -o -print 2>/dev/null | sort" >"$T/antes.txt"
+"${S[@]}" "cd /root && tar xzf ${paquete##*/} && env $proxy_env sh $v/instalar.sh --si --instalar-motor --cortafuegos si" >"$T/instalar.log" 2>&1 ||
+  rojo "instalar falló: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
+bien "instalado ($(grep -m1 'motor:' "$T/instalar.log" | sed 's/^ *//; s/;.*//'))"
+
+esperar 300 sano || rojo "la portada o /viva no contestan"
+bien "portada y API"
+
+codigo=$("${S[@]}" 'tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
+[ -n "$codigo" ] || rojo "tonatiuh estado no dio el código de un uso"
+ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo\"}" | jq -r .ficha)
+[ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
+clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
+r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
+[ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
+[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
+bien "código de un uso reclamado, admin creado y sesión abierta"
+
+vistos() { api /red/observados | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
+hasta=$((SECONDS + 300))
+until [ "$(vistos)" -ge 2 ]; do
+  [ $SECONDS -lt $hasta ] || { api /red/observados >"$T/observados.json"; rojo "«En tu red» no muestra los simulados"; }
+  sleep 10
+done
+bien "«En tu red» ve los aparatos simulados"
+
+"${S[@]}" 'reboot' >/dev/null 2>&1; sleep 20
+esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
+esperar 600 sano || rojo "tras reiniciar, la portada o /viva no contestan"
+"${S[@]}" 'tonatiuh estado' >"$T/estado-reinicio.txt" 2>&1
+grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras reiniciar hay servicios mal: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
+[ "$(api /sesion/preferencias -o /dev/null -w '%{http_code}')" = 200 ] || rojo "tras reiniciar se perdió la sesión o los datos"
+bien "reinicio: todo volvió solo y los datos siguen"
+
+"${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||
+  rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
+"${S[@]}" "find / -xdev \\( -path /proc -o -path /sys -o -path /run -o -path /tmp -o -path /var -o -path /root \\) -prune -o -print 2>/dev/null | sort" >"$T/despues.txt"
+sobra=$(comm -13 "$T/antes.txt" "$T/despues.txt")
+[ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
+quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null && $m ps -aq --filter label=proyecto=tonatiuh-producto && $m images -q --filter label=proyecto=tonatiuh-producto && $m volume ls -q --filter label=proyecto=tonatiuh-producto; done; true')
+[ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"
+bien "desinstalado sin dejar nada"
+echo "  ✓ $celda: verde"

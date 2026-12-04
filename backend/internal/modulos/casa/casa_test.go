@@ -456,4 +456,3 @@ func TestCamaras(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-

@@ -259,10 +259,10 @@ func (b Base) minutosPresente(ctx context.Context, e *inventario.Equipo, ini, fi
 
 // Periodo de calidad del internet: un día o un mes. porProveedor = sin internet con el módem respondiendo; enCasa = ni el módem respondía.
 type Periodo struct {
-	Nombre                                  string
+	Nombre                                     string
 	Minutos, SinInternet, PorProveedor, EnCasa int
-	Disponibilidad                          float64
-	Latencia, Bajada, Subida                *float64
+	Disponibilidad                             float64
+	Latencia, Bajada, Subida                   *float64
 }
 
 type acumulado struct{ suma, seg map[string]float64 }

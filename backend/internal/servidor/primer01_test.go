@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,7 +73,10 @@ func TestPrimerArranque(t *testing.T) {
 		t.Fatal("la cuenta admin existe", err)
 	}
 	var aj Ajustes
-	d, _ := os.ReadFile(filepath.Join(b.datos, ArchivoAjustes))
+	if i, err := os.Stat(filepath.Join(b.ajustes, ArchivoAjustes)); err != nil || i.Mode().Perm() != 0o640 {
+		t.Fatal("en su carpeta, legible por el recolector (grupo)", i, err)
+	}
+	d, _ := os.ReadFile(filepath.Join(b.ajustes, ArchivoAjustes))
 	if json.Unmarshal(d, &aj); aj.Idioma != "es" || !aj.Velocidad || aj.Proveedor != "Mi Proveedor" {
 		t.Fatal("idioma y velocidad por omisión", aj)
 	}
@@ -89,4 +94,33 @@ func TestPrimerArranque(t *testing.T) {
 		}
 	}
 	_ = firma.ErrSinServicio
+}
+
+// La CA de la puerta no se puede leer del disco (Caddy la guarda 0600 con otro usuario): se pide por la red interna.
+func TestHuellaCAPorURL(t *testing.T) {
+	b := nuevoBanco(t)
+	ca := []byte("CA de la puerta")
+	caida := false
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if caida || r.URL.Path != "/ca.crt" {
+			w.WriteHeader(502)
+			return
+		}
+		w.Write(ca)
+	}))
+	defer s.Close()
+	b.s.c.CA = s.URL + "/ca.crt"
+	var e struct{ HuellaCA string }
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/primer-arranque"}, &e)
+	if h := sha256.Sum256(ca); e.HuellaCA != hex.EncodeToString(h[:]) {
+		t.Fatal(e)
+	}
+	caida = true
+	if w := b.pedir(pedido{metodo: "GET", ruta: prefijo + "/primer-arranque"}); w.Code != 503 {
+		t.Fatal("sin respuesta, 503", w.Code)
+	}
+	s.Close()
+	if w := b.pedir(pedido{metodo: "GET", ruta: prefijo + "/primer-arranque"}); w.Code != 503 {
+		t.Fatal("sin puerta, 503", w.Code)
+	}
 }

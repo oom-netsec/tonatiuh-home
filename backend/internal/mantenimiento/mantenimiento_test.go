@@ -41,8 +41,8 @@ func TestCertMQTT(t *testing.T) {
 	if !ca.IsCA || srv.IsCA || srv.CheckSignatureFrom(ca) != nil || !slices.Contains(srv.DNSNames, "tonatiuh.local") || len(srv.IPAddresses) != 1 || srv.IPAddresses[0].String() != "192.0.2.61" {
 		t.Fatalf("%+v", srv)
 	}
-	for _, k := range []string{"ca.key", "servidor.key"} {
-		if i, _ := os.Stat(filepath.Join(d, k)); i.Mode().Perm() != 0o600 {
+	for k, modo := range map[string]os.FileMode{"ca.key": 0o600, "servidor.key": 0o640} { // la del servidor la lee mosquitto por grupo
+		if i, _ := os.Stat(filepath.Join(d, k)); i.Mode().Perm() != modo {
 			t.Fatal(k, i.Mode())
 		}
 	}
@@ -67,7 +67,9 @@ func TestRespaldo(t *testing.T) {
 	id, _ := age.GenerateX25519Identity()
 	ahora := time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)
 	r := Respaldo{Destino: filepath.Join(d, "copias"), Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return ahora },
-		Preparar: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base de prueba"), 0o600) }}
+		Preparar: func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base de prueba"), 0o600)
+		}}
 	if hizo, err := r.Correr(t.Context()); hizo || err != nil {
 		t.Fatal("el 14 no toca", hizo, err)
 	}
@@ -99,7 +101,7 @@ func TestRespaldo(t *testing.T) {
 		t.Fatal(string(b))
 	}
 	os.WriteFile(filepath.Join(d, "copias", "20260101.tar.gz.age"), nil, 0o600) // de hace más de 6 meses
-	os.WriteFile(filepath.Join(d, "copias", "notas.txt"), nil, 0o600)          // ajeno: no se toca
+	os.WriteFile(filepath.Join(d, "copias", "notas.txt"), nil, 0o600)           // ajeno: no se toca
 	ahora = time.Date(2027, 1, 1, 3, 0, 0, 0, time.UTC)
 	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
 		t.Fatal(err)

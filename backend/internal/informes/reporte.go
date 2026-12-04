@@ -78,7 +78,7 @@ type Mensual struct {
 	Bajada, Subida, KWh                           *float64
 	Puertos                                       []PuertoReporte
 	Equipos                                       []EquipoReporte
-	Proveedor                                        bool // se midió si fallaba Proveedor
+	Proveedor                                     bool // se midió si fallaba Proveedor
 	CInternet, CConsumo, CPuertos, CKWh, CSucesos Cobertura
 }
 

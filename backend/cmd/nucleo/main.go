@@ -69,13 +69,14 @@ type config struct {
 	Escucha string         `json:"escucha"` // 127.0.0.1:8080, o unix:/run/…/api.sock; delante va la puerta con TLS
 	Hosts   []string       `json:"hosts"`
 	Puertas []netip.Prefix `json:"puertas"` // de quién se cree X-Forwarded-For
-	Zona    string         `json:"zona"` // vacía: la de TZ (la del host, que pone el instalador); sin TZ, UTC
+	Zona    string         `json:"zona"`    // vacía: la de TZ (la del host, que pone el instalador); sin TZ, UTC
 	Datos   string         `json:"datos"`
 	Syslog  string         `json:"syslog"`
 	OUI     string         `json:"oui"`
-	Ancla   string         `json:"ancla"`  // archivo del último renglón verificado de la bitácora, fuera de datos
-	Avisos  string         `json:"avisos"` // carpeta con lo que release deja dicho para Salud; sin ella, /avisos
-	CA      string         `json:"ca"`     // certificado de la CA local que genera la puerta, para su huella en el primer arranque
+	Ancla   string         `json:"ancla"`   // archivo del último renglón verificado de la bitácora, fuera de datos
+	Avisos  string         `json:"avisos"`  // carpeta con lo que release deja dicho para Salud; sin ella, /avisos
+	CA      string         `json:"ca"`      // la CA local de la puerta, para su huella en el primer arranque: ruta o URL (http://puerta:8081/ca.crt)
+	Ajustes string         `json:"ajustes"` // carpeta de ajustes.json (0640), que lee el recolector; vacía, datos
 	MQTT    *struct {
 		Carpeta string `json:"carpeta"` // CA y certificado del broker de los agentes; mosquitto la monta y recarga (0.1)
 	} `json:"mqtt"`
@@ -330,7 +331,7 @@ func (n *nucleo) atender(c config) error {
 	}
 	ejec, rec := firma.NuevoCliente(c.Ejecutor.Socket, llaveE), firma.NuevoCliente(c.Recolector.Socket, llaveR)
 	s, err := servidor.Nuevo(servidor.Config{Hosts: c.Hosts, Puertas: c.Puertas, Zona: n.zona, Syslog: c.Syslog, Version: arranque.Version, Commit: arranque.Commit, Ahora: time.Now,
-		Datos: c.Datos, Avisos: cmp.Or(c.Avisos, "/avisos"), CA: c.CA}, n.log)
+		Datos: c.Datos, Avisos: cmp.Or(c.Avisos, "/avisos"), CA: c.CA, Ajustes: c.Ajustes}, n.log)
 	if err != nil {
 		return err
 	}
@@ -479,7 +480,7 @@ func (n *nucleo) atender(c config) error {
 	if c.Copias != nil { // días 1 y 15: las dos bases (copia consistente) y los ajustes del primer arranque, cifrados con age
 		r := mantenimiento.Respaldo{Destino: c.Copias.Destino, Destinatarios: c.Copias.Destinatarios, Ahora: func() time.Time { return time.Now().In(n.zona) },
 			Preparar: func(d string) error {
-				b, _ := os.ReadFile(filepath.Join(c.Datos, servidor.ArchivoAjustes))
+				b, _ := os.ReadFile(filepath.Join(cmp.Or(c.Ajustes, c.Datos), servidor.ArchivoAjustes))
 				return errors.Join(n.operacion.Copiar(ctx, filepath.Join(d, "operacion.db")), n.series.Copiar(ctx, filepath.Join(d, "series.db")), os.WriteFile(filepath.Join(d, servidor.ArchivoAjustes), b, 0o600))
 			}}
 		wg.Go(func() {

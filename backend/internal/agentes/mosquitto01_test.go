@@ -22,8 +22,10 @@ func TestPasswdYACLParaMosquitto(t *testing.T) {
 	if string(acl) != "user "+a.Usuario+"\ntopic write tonatiuh/agente/"+a.Usuario+"/estado\n" {
 		t.Fatalf("%q", acl)
 	}
-	if i, _ := os.Stat(filepath.Join(carpeta, Passwd)); i.Mode().Perm() != 0o640 {
-		t.Fatal("mosquitto lo lee por grupo; nadie más", i.Mode())
+	for _, n := range []string{Passwd, ACL, Archivo} {
+		if i, _ := os.Stat(filepath.Join(carpeta, n)); i.Mode().Perm() != 0o640 {
+			t.Fatal(n, "lo leen por grupo; nadie más", i.Mode())
+		}
 	}
 	if err := s.Revocar(t.Context(), equipo, "jefe", "192.0.2.9"); err != nil {
 		t.Fatal(err)

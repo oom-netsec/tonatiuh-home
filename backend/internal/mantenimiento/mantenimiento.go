@@ -60,7 +60,7 @@ func (m CertMQTT) Revisar() (bool, error) {
 			plantilla.IPAddresses = append(plantilla.IPAddresses, x)
 		}
 	}
-	return true, emitir(m.Carpeta, "servidor", plantilla, ca, llave)
+	return true, emitir(m.Carpeta, "servidor", plantilla, ca, llave, 0o640) // la lee mosquitto, por grupo
 }
 
 // ca: la que hay, o una nueva si no hay.
@@ -75,7 +75,7 @@ func (m CertMQTT) ca(ahora time.Time) (*x509.Certificate, *ecdsa.PrivateKey, boo
 	}
 	p := &x509.Certificate{Subject: pkix.Name{CommonName: "Tonatiuh CA MQTT"}, NotBefore: ahora.Add(-time.Hour), NotAfter: ahora.Add(vidaCA),
 		IsCA: true, BasicConstraintsValid: true, MaxPathLenZero: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
-	if err := emitir(m.Carpeta, "ca", p, nil, nil); err != nil {
+	if err := emitir(m.Carpeta, "ca", p, nil, nil, 0o600); err != nil {
 		return nil, nil, false, err
 	}
 	c, err1 = leerCert(filepath.Join(m.Carpeta, "ca.crt"))
@@ -84,7 +84,7 @@ func (m CertMQTT) ca(ahora time.Time) (*x509.Certificate, *ecdsa.PrivateKey, boo
 }
 
 // emitir nombre.key y nombre.crt; sin padre, se firma a sí mismo. La llave primero: el certificado nuevo nunca queda con la vieja.
-func emitir(carpeta, nombre string, p, padre *x509.Certificate, llavePadre *ecdsa.PrivateKey) error {
+func emitir(carpeta, nombre string, p, padre *x509.Certificate, llavePadre *ecdsa.PrivateKey, modoLlave os.FileMode) error {
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return err
@@ -103,7 +103,7 @@ func emitir(carpeta, nombre string, p, padre *x509.Certificate, llavePadre *ecds
 	if err != nil {
 		return err
 	}
-	if err := poner(filepath.Join(carpeta, nombre+".key"), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb}), 0o600); err != nil {
+	if err := poner(filepath.Join(carpeta, nombre+".key"), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb}), modoLlave); err != nil {
 		return err
 	}
 	return poner(filepath.Join(carpeta, nombre+".crt"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644)
@@ -152,7 +152,7 @@ func poner(ruta string, b []byte, modo os.FileMode) error {
 // Respaldo: los días 1 y 15, lo que deja Preparar, en tar.gz cifrado con age para los destinatarios. Se guardan 6 meses.
 type Respaldo struct {
 	Destino       string
-	Destinatarios []string                // llaves públicas age (age1…); sin ninguna no se respalda: nunca en claro
+	Destinatarios []string               // llaves públicas age (age1…); sin ninguna no se respalda: nunca en claro
 	Preparar      func(dir string) error // pone en dir lo que va (copias consistentes de las bases, por ejemplo)
 	Ahora         func() time.Time
 }

@@ -93,7 +93,7 @@ type config struct {
 		Socket string `json:"socket"` // sin bloque, /run/descubridor/descubridor.sock
 	} `json:"descubridor"`
 	Ajustes string `json:"ajustes"` // ajustes.json del núcleo (primer arranque): si se dijo que no a velocidad
-	Bambu *struct {
+	Bambu   *struct {
 		Servidor string `json:"servidor"`
 	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN
 	Go2rtc string `json:"go2rtc"` // unix:/run/video/go2rtc.sock, o http://…

@@ -1,7 +1,0 @@
-# Mientras HA viva (etapas 2-5): las Tapo aceptan 3 conexiones y deben compartir el go2rtc de hoy, que solo escucha en 127.0.0.1 de la Pi.
-# Única excepción de red del host, anotada en release/pruebas/politica.py; se quita al retirar HA. Su API sigue solo en el socket.
-services:
-  go2rtc:
-    network_mode: host
-    networks: !reset []
-    ports: !reset []

@@ -1,8 +1,0 @@
-# Convivencia del syslog: el switch y el EWC mandan al 514 de la Pi y ahí sigue rsyslog, que escribe /var/log/red con el mismo formato. Tonatiuh
-# solo lo LEE: esa carpeta, de solo lectura, con su grupo (adm = 4 en Debian). Nada del host ni de los equipos cambia; quitar la capa lo deshace.
-# El recolector no escucha syslog mientras tanto (ajustar.py). Al retirar rsyslog: quitar la capa y traer lo guardado con operar.sh syslog-previo.
-services:
-  nucleo:
-    group_add: ["4"]
-    volumes:
-      - {type: bind, source: /var/log/red, target: /syslog, read_only: true, bind: {create_host_path: false}}

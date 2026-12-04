@@ -1,0 +1,31 @@
+#!/bin/bash
+# Instalar y desinstalar: sin --borrar-datos se quedan solo los datos; con él, el sistema queda como estaba. Nada ajeno se toca.
+source "$(dirname "$0")/comun.sh"
+echo "desinstalar completo"
+for d in debian-13 alpine-3.23; do
+  preparar "$d"; con_docker; mkdir -p "$SIS/etc/avahi/services"
+  [ "$d" = alpine-3.23 ] && rm -rf "$SIS/run/systemd"
+  echo "imagen-ajena:1" >"$ESTADO/imagenes"; antes=$(foto)
+  tonatiuh instalar --si --cortafuegos no >"$tmp/s" 2>&1 || { mal "$d: instalar falló"; cat "$tmp/s"; continue; }
+  [ -f "$RAIZ/instalacion.json" ] && bien "$d: hay manifiesto" || mal "$d: sin manifiesto"
+  grep -q '"tipo": "imagen", "valor": "tonatiuh-producto/nucleo:0.1.0"' "$RAIZ/instalacion.json" && bien "$d: anota las imágenes" || mal "$d: imágenes"
+  [ -x "$SIS/usr/local/bin/tonatiuh" ] && [ -f "$SIS/etc/avahi/services/tonatiuh.service" ] && bien "$d: CLI y avahi" || mal "$d: CLI o avahi"
+  echo "dato" >"$RAIZ/datos/tonatiuh.db"
+  tonatiuh desinstalar --si >"$tmp/s" 2>&1 || { mal "$d: desinstalar falló"; cat "$tmp/s"; }
+  [ -f "$RAIZ/datos/tonatiuh.db" ] && [ -d "$RAIZ/secretos" ] && bien "$d: sin --borrar-datos, los datos se quedan" || mal "$d: borró datos"
+  [ ! -e "$SIS/usr/local/bin/tonatiuh" ] && [ ! -e "$SIS/etc/avahi/services/tonatiuh.service" ] && [ ! -e "$RAIZ/compose" ] && [ ! -e "$RAIZ/config" ] &&
+    bien "$d: lo demás se fue" || mal "$d: quedaron CLI, avahi, compose o config"
+  ! grep -qE '"tipo": "(imagen|systemd|openrc|archivo)"' "$RAIZ/instalacion.json" && grep -q "\"valor\": \"$RAIZ/datos\"" "$RAIZ/instalacion.json" &&
+    bien "$d: el manifiesto se queda solo con los datos" || mal "$d: manifiesto: $(cat "$RAIZ/instalacion.json")"
+  grep -qx 'imagen-ajena:1' "$ESTADO/imagenes" && ! grep -q tonatiuh-producto "$ESTADO/imagenes" && bien "$d: quita sus imágenes y deja la ajena" || mal "$d: imágenes: $(cat "$ESTADO/imagenes")"
+  grep -q 'docker compose .* down' "$LOG" && bien "$d: baja los contenedores con su proyecto" || mal "$d: no bajó los contenedores"
+  # reinstalar sobre los datos y luego borrarlo todo
+  tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "$d: reinstalar falló"
+  echo nada >"$TONATIUH_TTY"
+  if tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1; then mal "$d: sin escribir «borrar datos» no debía borrar"; fi
+  [ -f "$RAIZ/datos/tonatiuh.db" ] && bien "$d: sin la frase, los datos se quedan" || mal "$d: borró sin la frase"
+  echo "borrar datos" >"$TONATIUH_TTY"
+  tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "$d: desinstalar --borrar-datos falló"
+  [ "$(foto)" = "$antes" ] && bien "$d: con --borrar-datos el sistema queda como estaba" || mal "$d: diferencias: $(diff <(echo "$antes") <(foto) | head -5)"
+done
+fin "desinstalar completo"

@@ -13,7 +13,7 @@ autor_correo=zylant@casa-panel.local
 ia_re='co-author[e]d-by|gener[a]ted with|\bcl[a]ude\b|anthr[o]pic|\bch[a]tgpt\b|\bop[e]nai\b|\bc[o]pilot\b'
 
 uso() { echo "uso: $0 [--lista-negra <archivo>] (--arbol <dir> | --rango <a>..<b>)" >&2; exit 2; }
-negra= arbol= rango=
+negra='' arbol='' rango=''
 while [ $# -gt 0 ]; do
   case $1 in
     --lista-negra) negra=${2:-}; shift 2 || uso ;;
@@ -33,6 +33,7 @@ hallazgos="$tmp/hallazgos"
 permitido() { awk -v t="$1" '$1 == t { print $2 }' "$permitidos"; }
 coincide() { # coincide <ruta> <tipo>: ¿la ruta cae en algún patrón de ese tipo?
   local p
+  # shellcheck disable=SC2053  # el patrón es a propósito
   while read -r p; do [[ $1 == $p ]] && return 0; done < <(permitido "$2")
   return 1
 }
@@ -78,6 +79,7 @@ revisar() {
       while IFS=: read -r f l r ip; do # las permitidas solo en ciertos archivos (pruebas que necesitan una IP privada)
         awk -v f="$f" '$1 == "red-archivo" { print $2, $3 }' "$permitidos" | {
           while read -r pat cidr; do
+            # shellcheck disable=SC2053
             [[ $f == $pat ]] && awk -v ip="$ip" -v c="$cidr" '
               function num(x,  o) { split(x, o, "."); return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
               BEGIN { split(c, p, "/"); m = 2 ^ (32 - p[2]); exit !(int(num(ip) / m) == int(num(p[1]) / m)) }' && exit 0
@@ -108,7 +110,7 @@ revisar() {
     done
 
     # Lista negra: en el texto sin importar mayúsculas, en base64, en binarios y en los nombres de archivo.
-    if [ -s "$tmp/terminos" 2>/dev/null ]; then
+    if [ -s "$tmp/terminos" ]; then
       grep -rnIiF "${excl[@]}" -f "$tmp/terminos" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":lista-negra" }'
       [ -s "$tmp/base64" ] && grep -rnIF "${excl[@]}" -f "$tmp/base64" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":lista-negra-base64" }'
       comm -23 "$tmp/todos" "$tmp/texto" | while IFS= read -r f; do grep -qaiF -f "$tmp/terminos" "$f" && echo "$f:0:lista-negra"; done

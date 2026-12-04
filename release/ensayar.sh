@@ -1,0 +1,22 @@
+#!/bin/bash
+# Ensaya el commit actual y, solo si todo sale verde, deja el sello release/salida/ensayado-<commit>.
+# Corre desde un clon limpio de ESE commit: la CI en la laptop, el paquete de las dos arquitecturas y la matriz de VMs.
+# Uso: ensayar.sh
+set -euo pipefail
+# entorno limpio: ninguna variable de quien llama recorta o cambia el ensayo
+if [ "${ENSAYO_LIMPIO:-}" != "$$" ]; then exec env -i ENSAYO_LIMPIO="$$" HOME="${HOME:-}" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" bash "$(readlink -f "$0")" "$@"; fi
+unset ENSAYO_LIMPIO
+RAIZ=$(readlink -f "$(dirname "$(readlink -f "$0")")/.."); cd "$RAIZ"
+# shellcheck source=entorno.sh
+source release/entorno.sh
+[ -z "$(git status --porcelain)" ] || { echo "hay cambios sin commit: se ensaya un commit" >&2; exit 1; }
+for x in podman docker node go python3 jq; do command -v "$x" >/dev/null || { echo "falta $x: sin eso no hay sello" >&2; exit 1; }; done
+commit=$(git rev-parse HEAD); T=$(mktemp -d "$TONATIUH_CACHE/tmp/ensayo.XXXXXX"); trap 'chmod -R u+w "${T:?}" 2>/dev/null; rm -rf "${T:?}"' EXIT
+git clone -q --no-hardlinks "$RAIZ" "$T/repo"; git -C "$T/repo" checkout -q --detach "$commit"; cd "$T/repo"
+release/ci/todo.sh
+release/construir.sh
+# la matriz de distros (Task 7): sin ella no hay sello
+[ -x release/matriz/matriz.sh ] || { echo "falta release/matriz/matriz.sh: sin la matriz completa no hay sello" >&2; exit 1; }
+release/matriz/matriz.sh --completa "release/salida/tonatiuh-$(cat release/version).tar.gz"
+mkdir -p "$RAIZ/release/salida"; echo "CI, paquete y matriz $(date -u +%Y-%m-%dT%H:%MZ)" >"$RAIZ/release/salida/ensayado-$commit"
+echo "ensayado $commit en $((SECONDS / 60)) min"

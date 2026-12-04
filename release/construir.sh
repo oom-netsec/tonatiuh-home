@@ -1,0 +1,90 @@
+#!/bin/bash
+# Arma el paquete de una versión en release/salida/<versión>/: imágenes amd64 y arm64, SBOM, compose, plantillas de configuración,
+# instalar.sh, la CLI y SHA256SUMS; y el mismo paquete en release/salida/tonatiuh-<versión>.tar.gz. Nada sale de la laptop.
+# Uso: construir.sh [--arq amd64|arm64|todas]   (por defecto, todas)
+# Las imágenes solo copian archivos: no corre nada ajeno ni hace falta emular. Las imágenes base salen de lo ya guardado en podman
+# (por su digest y su arquitectura); si falta una, se detiene: bajarla es decisión del dueño.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+# shellcheck source=entorno.sh
+source release/entorno.sh
+arqs="amd64 arm64"
+while [ $# -gt 0 ]; do case "$1" in
+  --arq) case "${2:-}" in amd64|arm64) arqs=$2;; todas) ;; *) echo "arquitectura desconocida: ${2:-}" >&2; exit 2;; esac; shift 2;;
+  *) sed -n '2,4p' "$0" >&2; exit 2;; esac; done
+[ -z "$(git status --porcelain)" ] || { echo "hay cambios sin commit: una versión sale de un commit" >&2; exit 1; }
+version=$(cat release/version); commit=$(git rev-parse HEAD); epoca=$(git log -1 --format=%ct)
+ETIQUETA=tonatiuh-producto
+salida=release/salida/$version; rm -rf "${salida:?}"; mkdir -p "$salida/sbom" "$salida/config"; salida_abs=$PWD/$salida
+T=$(mktemp -d "$TONATIUH_CACHE/tmp/construir.XXXXXX")
+hechas=()
+fin() { [ ${#hechas[@]} -eq 0 ] || podman rmi -f "${hechas[@]}" >/dev/null 2>&1 || true; rm -rf "${T:?}"; }
+trap fin EXIT
+echo "== $version ($arqs) de ${commit:0:10}"
+
+# base <referencia con digest> <arq>: la imagen ya guardada de esa arquitectura, por su ID (con --pull=never, podman no resuelve
+# el índice multiarquitectura a la que no tiene nombre)
+base() {
+  local digest=${1##*@} id a
+  for id in $(podman images --all --no-trunc --format '{{.ID}} {{.Digest}}' | awk -v d="$digest" '$2 == d { print $1 }'); do
+    a=$(podman image inspect "$id" --format '{{.Architecture}}')
+    [ "$a" = "$2" ] && { echo "$id"; return; }
+  done
+  echo "falta la imagen base $1 para $2 en podman: bajarla necesita el permiso del dueño" >&2; return 1
+}
+desde() { sed -n 's/^ARG BASE=//p' "$1"; }
+
+# 1. el sitio (igual para las dos arquitecturas)
+(cd frontend && npm ci --no-fund --silent && npm run build)
+cp -r frontend/build "$T/sitio"; node release/ci/presupuesto.mjs "$T/sitio" 200; node release/precomprimir.mjs "$T/sitio"
+cp -r release/imagenes/puerta/instalar release/imagenes/puerta/Caddyfile release/imagenes/go2rtc/go2rtc.yaml release/imagenes/mosquitto/{mosquitto.conf,acl} "$T/"
+cp "$(release/herramientas/traer.sh oui)" "$T/oui.txt"
+# el Caddyfile se adapta al arrancar: aquí se comprueba que se puede, con valores de ejemplo
+(cd release/herramientas/caddy && go build -mod=readonly -o "$T/caddy-aqui" github.com/caddyserver/caddy/v2/cmd/caddy)
+IP_LAN=192.0.2.10 NOMBRE=tonatiuh.local DOS_PUNTOS_HTTPS="" "$T/caddy-aqui" adapt --config "$T/Caddyfile" --adapter caddyfile >/dev/null 2>"$T/avisos" ||
+  { cat "$T/avisos" >&2; exit 1; }
+rm "$T/caddy-aqui"
+
+# 2. por arquitectura: binarios estáticos e imágenes
+for arq in $arqs; do
+  export CGO_ENABLED=0 GOOS=linux GOARCH=$arq
+  (cd release/herramientas/salud && go build -ldflags '-s -w' -o "$T/salud" .)
+  (cd release/herramientas/caddy && go build -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
+  (cd release/herramientas/go2rtc && go build -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
+  for s in nucleo recolector ejecutor; do
+    (cd backend && go build -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
+  done
+  find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{salud,caddy,go2rtc,nucleo,recolector,ejecutor}
+  imagenes=()
+  armar() { # servicio, Dockerfile
+    local b; b=$(base "$(desde "$2")" "$arq")
+    podman build -q --platform "linux/$arq" --pull=never --layers=false --timestamp "$epoca" --build-arg "BASE=$b" --build-arg "SERVICIO=$1" \
+      --label "proyecto=$ETIQUETA" --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.revision=$commit" \
+      -t "$ETIQUETA/$1:$version" -f "$2" "$T" >/dev/null
+    hechas+=("localhost/$ETIQUETA/$1:$version"); imagenes+=("localhost/$ETIQUETA/$1:$version"); echo "  ✓ $arq $ETIQUETA/$1"
+  }
+  armar puerta release/imagenes/puerta/Dockerfile
+  armar nucleo release/imagenes/nucleo.Dockerfile
+  for s in recolector ejecutor; do armar "$s" release/imagenes/servicio.Dockerfile; done
+  armar go2rtc release/imagenes/go2rtc/Dockerfile
+  armar mosquitto release/imagenes/mosquitto/Dockerfile
+  podman save -q --format docker-archive -m -o "$T/imagenes.tar" "${imagenes[@]}"
+  # podman nombra localhost/…; docker y podman las cargan sin ese prefijo
+  python3 -I release/renombrar_imagenes.py "$T/imagenes.tar" "$T/imagenes-$arq.tar" "$salida/imagenes-$arq.txt"
+  gzip -n -9 -f "$T/imagenes-$arq.tar"; rm "$T/imagenes.tar"
+  syft=$(release/herramientas/traer.sh syft)
+  for i in "${imagenes[@]}"; do n=${i##*/}; podman save -q --format docker-archive -o "$T/una.tar" "$i"
+    SYFT_CHECK_FOR_APP_UPDATE=false "$syft" scan -q "docker-archive:$T/una.tar" -o "spdx-json=$salida/sbom/${n%%:*}-$arq.spdx.json"; rm "$T/una.tar"; done
+  podman rmi -f "${imagenes[@]}" >/dev/null; hechas=()   # quedan en el paquete; la siguiente arquitectura usa los mismos nombres
+done
+# un solo archivo con las imágenes de todas las arquitecturas; instalar.sh carga la suya
+(cd "$T" && tar --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -cf "$salida_abs/tonatiuh-imagenes-$version.tar" imagenes-*.tar.gz)
+
+# 3. lo demás que viaja
+cp release/compose/compose.yml release/compose/compose.tftp.yml release/instalar.sh release/tonatiuh "$salida/"
+cp release/sitio/nucleo.json release/sitio/recolector.json release/sitio/ejecutor.json "$salida/config/"
+printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arqs" >"$salida/version.txt"
+chmod -R u=rwX,go=rX "$salida"; chmod 755 "$salida/instalar.sh" "$salida/tonatiuh"
+(cd "$salida" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sumas"; mv "$T/sumas" "$salida/SHA256SUMS"
+tar -C release/salida --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -czf "release/salida/tonatiuh-$version.tar.gz" "$version"
+echo "$salida ($(du -sh "$salida" | cut -f1)) y release/salida/tonatiuh-$version.tar.gz"

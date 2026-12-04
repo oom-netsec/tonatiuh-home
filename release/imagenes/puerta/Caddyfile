@@ -1,10 +1,10 @@
-# Puerta de Tonatiuh. release/construir.sh lo adapta a JSON con release/sitio/sitio.conf y viaja con la versión: en la Pi nadie lo edita.
+# Puerta de Tonatiuh. Viaja dentro de la imagen y Caddy lo adapta al arrancar con las variables del entorno (compose, tonatiuh.env).
 {
 	admin off
 	persist_config off
 	skip_install_trust
 	auto_https disable_redirects
-	default_sni {$IP_LAN} # quien entra por IP no manda nombre; construir.sh pone la de la VPN en su puerto
+	default_sni {$IP_LAN} # quien entra por IP no manda nombre
 	storage file_system /data
 	grace_period 5s
 	log {
@@ -19,16 +19,9 @@
 		}
 	}
 	pki {
+		# CA local propia de cada instalación: Caddy la crea la primera vez en /data/caddy/pki/authorities/local
 		ca local {
 			name Tonatiuh
-			# La llave de la raíz nunca está en la Pi; la intermedia solo puede firmar los nombres de abajo (release/ca/crear-ca.sh)
-			root {
-				cert /data/raiz.crt
-			}
-			intermediate {
-				cert /run/secretos/intermedia.crt
-				key /run/secretos/intermedia.key
-			}
 		}
 	}
 	servers {
@@ -49,8 +42,8 @@
 		}
 	}
 
-	# Docker publica por delante de ufw: aquí se repite que solo entran la LAN, la VPN y la propia Pi (su lado del puente)
-	@ajeno not remote_ip {$RED_LAN} {$RED_VPN} {$PUENTE}
+	# Docker publica por delante del cortafuegos: aquí se repite que solo entran redes privadas (la LAN, la VPN del usuario y el puente)
+	@ajeno not remote_ip private_ranges
 
 	# route: en el orden escrito. Sin él, Caddy reordena y el filtro de red quedaría después de todo
 	route {
@@ -152,18 +145,13 @@ https://{$IP_LAN}:8443, https://{$NOMBRE}:8443 {
 	import sitio
 }
 
-https://{$IP_VPN}:8444 {
-	import sitio
-}
-
 # Sin cifrar: solo la CA, cómo instalarla y un empujón a HTTPS. Nada de cookies ni API.
 http://:8081 {
 	@salud {
 		path /salud
 		remote_ip 127.0.0.1
 	}
-	@ajeno not remote_ip {$RED_LAN} {$RED_VPN} {$PUENTE}
-	@vpn host {$IP_VPN}
+	@ajeno not remote_ip private_ranges
 	@nombre host {$NOMBRE}
 
 	route {
@@ -180,8 +168,8 @@ http://:8081 {
 		handle /ca.crt {
 			header Content-Type application/x-x509-ca-cert
 			header Content-Disposition `attachment; filename="tonatiuh-ca.crt"`
-			rewrite * /raiz.crt
-			root * /data
+			rewrite * /root.crt
+			root * /data/caddy/pki/authorities/local
 			file_server
 		}
 		handle /instalar* {
@@ -190,7 +178,6 @@ http://:8081 {
 			try_files {path} /index.html
 			file_server
 		}
-		redir @vpn https://{$IP_VPN}:{$PUERTO_VPN}{uri} 302
 		redir @nombre https://{$NOMBRE}{$DOS_PUNTOS_HTTPS}{uri} 302
 		redir https://{$IP_LAN}{$DOS_PUNTOS_HTTPS}{uri} 302
 	}

@@ -426,3 +426,15 @@ func IPDeAparato(ip string) bool {
 	a, err := netip.ParseAddr(ip)
 	return err == nil && a.Is4() && !a.IsUnspecified() && !a.IsLoopback() && !a.IsLinkLocalUnicast() && !a.IsMulticast() && a != netip.AddrFrom4([4]byte{255, 255, 255, 255})
 }
+
+// Observado (0.1): lo que vio el descubridor en la red de la casa, con el nombre que el aparato dijo de sí (mDNS), si lo dijo.
+type Observado struct {
+	IP     string `json:"ip"`
+	MAC    string `json:"mac"`
+	Nombre string `json:"nombre,omitempty"`
+}
+
+// DatosObservados: una vuelta del descubridor.
+type DatosObservados struct {
+	Equipos []Observado `json:"equipos"`
+}

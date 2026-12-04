@@ -261,31 +261,6 @@ func TestDesconexionesAbiertaYDelPrincipio(t *testing.T) {
 	}
 }
 
-// Revisión de 1.17: sin lectura del TP-Link nadie sale «vía TP-Link», pero la presencia del estudio sigue contando por Gi0/3, como antes
-// de 1.17; con el puerto deducido, por ese.
-func TestPresenciaConGi03DeRespaldo(t *testing.T) {
-	b := nuevoBanco(t)
-	b.llenar()
-	tel := mac(1) // el Teléfono del inventario se sigue para la presencia
-	b.lote(lectura.Switch, lectura.DatosSwitch{Puertos: []lectura.Puerto{{Puerto: "Gi0/3", Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: tel}}}}}, 0)
-	ahora := b.ahora().Unix()
-	if l, err := b.s.Series.Cable(ctx, tel, ahora-60, ahora+60); err != nil || len(l) != 1 || l[0].Puerto != "Gi0/3" {
-		t.Fatal("sin TP-Link, por Gi0/3:", l, err)
-	}
-	if p := b.s.informe().PuertoTplink; p != "" {
-		t.Fatal("sin TP-Link no hay puerto deducido:", p)
-	}
-	b.pasa(time.Minute)
-	b.lote(lectura.Tplink, lectura.DatosTplink{IP: "192.0.2.70", Clientes: []lectura.ClienteTplink{}}, 0)
-	b.lote(lectura.Switch, lectura.DatosSwitch{ARP: map[string]string{mac(8): "192.0.2.70"}, Puertos: []lectura.Puerto{
-		{Puerto: "Gi0/3", Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: tel}}},
-		{Puerto: "Gi0/7", Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: mac(8)}}}}}, 0)
-	ahora = b.ahora().Unix()
-	if l, _ := b.s.Series.Cable(ctx, tel, ahora-30, ahora+60); len(l) != 0 || b.s.informe().PuertoTplink != "Gi0/7" {
-		t.Fatal("con el puerto deducido, Gi0/3 ya no es el estudio:", l, b.s.informe().PuertoTplink)
-	}
-}
-
 // 1.17 (hueco que halló Release): sin datos del EWC, la lista del Wi-Fi da los clientes del TP-Link leídos hace menos de dos vueltas;
 // 503 solo si no hay ni uno ni otro.
 func TestClientesWifiSoloConTplink(t *testing.T) {

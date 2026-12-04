@@ -666,6 +666,9 @@ func (s *Servidor) dondeT(donde string) textos.Textos {
 	if donde == viaTplink {
 		return textos.Textos{"donde": textos.T("lugar.tplink")}
 	}
+	if donde == series.EnLaRed {
+		return textos.Textos{"donde": textos.T("lugar.red")}
+	}
 	if p, es := strings.CutPrefix(donde, "switch "); es && formaPuerto.MatchString(p) {
 		return textos.Textos{"donde": textos.T("lugar.switch", "puerto", p)}
 	}
@@ -840,7 +843,7 @@ func (s *Servidor) Observados(context.Context, api.ObservadosRequestObject) (api
 	return r, nil
 }
 
-// nombreSugerido de una MAC: lo que la propia red dice de ella; si nada, el fabricante; si tampoco, vacío.
+// nombreSugerido de una MAC: lo que el aparato dijo de sí (mDNS, por el descubridor); si nada, el fabricante; si tampoco, vacío.
 func (s *Servidor) nombreSugerido(mac string) string {
-	return s.OUI.Fabricante(mac)
+	return cmp.Or(s.Vivo.Foto().Nombres[mac], s.OUI.Fabricante(mac))
 }

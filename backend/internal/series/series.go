@@ -252,6 +252,40 @@ func (s *Series) WiFi(ts int64, clientes []lectura.Cliente) []Evento {
 	return s.WiFiDe(ts, clientes, nil)
 }
 
+// EnLaRed: dónde está lo que solo vio el descubridor (0.1).
+const EnLaRed = "en la red"
+
+// Descubiertos (0.1): lo que vio el descubridor. Lo nuevo entra «en la red»; lo que ya se veía por Wi-Fi o por el switch conserva dónde
+// y solo se estira su última vez (y su IP, si no la tenía).
+func (s *Series) Descubiertos(ts int64, l []lectura.Observado) []Evento {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ev []Evento
+	for _, o := range l {
+		if !lectura.MACValida(o.MAC) {
+			continue
+		}
+		v := s.vistos[o.MAC]
+		if v == nil {
+			v = s.macPuerto[o.MAC]
+		}
+		if v == nil {
+			if len(s.vistos) >= maxMACs {
+				continue
+			}
+			lugar := EnLaRed
+			s.evento(&ev, ts, "mac_nueva", o.MAC, nil, &lugar)
+			v = &macVista{lugar: EnLaRed, primera: ts, persistida: -1}
+			s.vistos[o.MAC] = v
+		}
+		if v.ip == "" && o.IP != "" {
+			v.ip, v.persistida = o.IP, cambiada(v.persistida)
+		}
+		v.ultima = max(v.ultima, ts)
+	}
+	return ev
+}
+
 // WiFiDe es WiFi de una fuente (1.19: el controlador o el TP-Link): solo da por idos (y cierra) a los que son suyos (suyo(mac, ap)
 // con el AP donde estaban); a los de la otra no los toca: ni se van, ni se estiran. Una fuente sin leer deja lo suyo en hueco (regla
 // de 1.16). suyo nulo: todos.

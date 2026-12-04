@@ -9,9 +9,7 @@ reglas:
 - Lo que el puerto tenga de más no se toca ni se quita
 - Prender es aparte y al final: después de comprobar lo pegado, o «de todos modos»
 - Lo pegado que falte no deshace nada; solo cuenta lo que hizo Tonatiuh
-prohibidos:
-- Gi0/1
-- Gi0/3
+prohibidos: [] # 0.1: los de cada casa van en protegidos.json (un puerto que bloquea alguna acción ya no acepta plantillas)
 variables:
   descripcion:
     tipo: cadena

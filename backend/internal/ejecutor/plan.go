@@ -41,8 +41,8 @@ var (
 	errDiario  = errors.New("no se pudo anotar")
 )
 
-// sinPlantillas: puertos en los que nunca, diga lo que diga el archivo (contrato/plantillas.yaml).
-var sinPlantillas = []string{"Gi0/1", "Gi0/3"}
+// sinPlantillas: puertos en los que nunca (contrato/plantillas.yaml, «prohibidos»).
+var sinPlantillas = plantillas.Todo.Prohibidos
 
 // EjecutarPlan acepta un plan (o dice por qué no) y lo corre aparte, como una acción.
 func (a *Acciones) EjecutarPlan(ctx context.Context, o ordenes.Plan) (ordenes.EstadoPlan, error) {

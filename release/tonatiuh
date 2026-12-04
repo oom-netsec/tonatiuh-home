@@ -492,17 +492,24 @@ desinstalar() {
     $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" down --remove-orphans >/dev/null 2>&1 || true
   # el motor que instaló Tonatiuh se va solo si no tiene nada ajeno (contenedores, imágenes o volúmenes de otros)
   MOTOR_SE_QUEDA=0
-  if [ -n "$MOTOR" ] && cosas | grep -q '^paquete '; then
+  if [ -z "$MOTOR" ] && cosas | grep -q '^paquete '; then   # sin un motor que conteste no se sabe qué tiene: falla cerrado
+    MOTOR_SE_QUEDA=1; decir "El motor se queda: no contesta (¿está detenido?), así que no se sabe si tiene algo que no es de Tonatiuh."
+  elif [ -n "$MOTOR" ] && cosas | grep -q '^paquete '; then
     ajeno=
-    # hay_ajeno <orden…>: lo que lista esa orden y no lleva nuestra etiqueta
+    # hay_ajeno <orden…>: lo que lista esa orden y no lleva nuestra etiqueta. Falla cerrado: si el motor no contesta, no se sabe
+    # qué hay, y se cuenta como ajeno (nunca se borra un motor con el estado de otros)
     hay_ajeno() {
-      nuestro=$($MOTOR "$@" -q --filter "label=proyecto=$ETIQUETA" 2>/dev/null)
-      $MOTOR "$@" -q 2>/dev/null | grep -vxF -e '' ${nuestro:+-e "$nuestro"} | grep -q .
+      if ! nuestro=$($MOTOR "$@" -q --filter "label=proyecto=$ETIQUETA" 2>/dev/null) || ! todo=$($MOTOR "$@" -q 2>/dev/null); then
+        porque="el motor no contestó a «$MOTOR $*»"; return 0
+      fi
+      printf '%s\n' "$todo" | grep -vxF -e '' ${nuestro:+-e "$nuestro"} | grep -q . &&
+        porque="tiene contenedores, imágenes o volúmenes que no son de Tonatiuh"
     }
+    porque=
     if hay_ajeno ps -a || hay_ajeno images || hay_ajeno volume ls; then ajeno=1; fi
     if [ -n "$ajeno" ]; then
       MOTOR_SE_QUEDA=1
-      decir "El motor se queda: tiene contenedores, imágenes o volúmenes que no son de Tonatiuh.$([ "$BORRAR" = 1 ] && echo ' Desde ahora es tuyo.')"
+      decir "El motor se queda: $porque.$([ "$BORRAR" = 1 ] && echo ' Desde ahora es tuyo.')"
     fi
   fi
   # al revés de como se hizo; el manifiesto se lee entero antes, porque su carpeta también se va

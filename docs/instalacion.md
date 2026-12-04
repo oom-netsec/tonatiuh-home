@@ -109,7 +109,7 @@ Las **copias cifradas** (días 1 y 15, seis meses) las hace el propio Tonatiuh e
 sudo tonatiuh desinstalar
 ```
 
-Muestra lo que va a deshacer y pide confirmación. Deshace exactamente lo que la instalación anotó en `/opt/tonatiuh/instalacion.json`, al revés: contenedores, imágenes, la unidad de arranque, las reglas del cortafuegos, el anuncio de avahi, la configuración y, si los instaló Tonatiuh, el motor y sus dependencias. No toca nada que ya estuviera antes. Si la instalación se cortó a la mitad, deshace solo lo que alcanzó a hacer.
+Muestra lo que va a deshacer y pide confirmación. Deshace exactamente lo que la instalación anotó en `/opt/tonatiuh/instalacion.json`, al revés: contenedores, imágenes, la unidad de arranque, las reglas del cortafuegos, el anuncio de avahi, la configuración y, si los instaló Tonatiuh, el motor y sus dependencias. El motor solo se va si no tiene nada más: si encuentra contenedores, imágenes o volúmenes que no son de Tonatiuh, o si el motor no contesta, lo deja y te dice por qué. No toca nada que ya estuviera antes. Si la instalación se cortó a la mitad, deshace solo lo que alcanzó a hacer.
 
 Los datos se quedan en `/opt/tonatiuh` y una instalación nueva los vuelve a usar. Para borrarlos también:
 

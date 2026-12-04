@@ -21,7 +21,6 @@
   const rHp = usar('impresora', () => pedir(api.GET('/equipos/impresora')));
   const rPc = usar('computadoras', () => pedir(api.GET('/equipos/computadoras')), 'computadoras');
   const rRouter = usar('router', () => pedir(api.GET('/equipos/router')));
-  const rGit = usar('github', () => pedir(api.GET('/equipos/github')));
   const eq = usarEquipos();
   const nombre = (id: string) => eq.datos?.find((e) => e.id === id)?.nombre ?? di('equipos.equipo2');
   const b = $derived(vivo.bambu ?? rBambu.datos);
@@ -41,8 +40,6 @@
   const desdeCuando = (c: string) => { const m = momento(c); return m.includes(',') ? di('equipos.elDia', { m }) : di('equipos.lasHora', { m }); };
   $effect(() => vivo.al('estado', (d) => { if (rPc.datos?.some((c) => c.equipo === d.equipo)) { refrescar('inventario'); refrescar('computadoras'); } }));
   const TINTA: Record<string, string> = { negro: '#5d5a58', cian: '#3fa3b8', magenta: '#b8487f', amarillo: '#d9bd3c' };
-  const CIS: Record<string, readonly ['ok' | 'aviso' | 'caido' | 'desconocido', string]> = { success: ['ok', di('equipos.verde')], failure: ['caido', di('equipos.fallo')], timed_out: ['caido', di('equipos.agotoTiempo')], startup_failure: ['caido', di('equipos.arranco')], action_required: ['aviso', di('equipos.pideAlgo')], cancelled: ['desconocido', di('equipos.cancelada')], skipped: ['desconocido', di('equipos.omitida')], neutral: ['desconocido', di('equipos.neutral')], stale: ['desconocido', di('equipos.vieja')], queued: ['desconocido', di('equipos.fila')], requested: ['desconocido', di('equipos.fila')], waiting: ['desconocido', di('equipos.espera')], pending: ['desconocido', di('equipos.espera')], in_progress: ['desconocido', di('equipos.corriendo')] };
-  const CI = (e: string) => CIS[e] ?? (['desconocido', mayus(valor(e))] as const);
 </script>
 
 {#snippet callada(e: E['Equipo'], leido: string | null)}{@const [a, b] = silencio(e, leido)}<div class="callada" role="status"><p>{a}</p><p class="tenue">{b} <button class="enlace" onclick={rPc.cargar}>{di('equipos.volverLeer')}</button></p></div>{/snippet}
@@ -87,16 +84,8 @@
     <Cargar r={rPc} vacio={di('equipos.ningunaComputadoraReporta')}>{#snippet children(l)}{#each l as c (c.equipo)}{@const e = eq.datos?.find((x) => x.id === c.equipo)}<h2>{nombre(c.equipo)}</h2>{#if !reporta(c.leido)}{#if e}{@render callada(e, c.leido)}{/if}{:else}<dl class="temps"><div><dt>{di('equipos.procesador')}</dt><dd><Numero v={c.cpu} u="%" /></dd></div><div><dt>{di('equipos.memoria')}</dt><dd><Numero v={c.ram} u="%" /></dd></div>{#each c.discos?.length ? c.discos : [{ nombre: '', pct: c.disco }] as d (d.nombre)}<div><dt>{di('equipos.disco', { nombre: d.nombre })}</dt><dd class:txt={d.pct == null}>{#if d.pct == null}{di('equipos.sinDato2')}{:else}<Numero v={d.pct} u="%" />{/if}</dd></div>{/each}<div><dt>{di('equipos.encendida')}</dt><dd><Numero v={c.encendidoH} u="h" /></dd></div><div><dt>{di('equipos.ssh')}</dt><dd class="txt">{c.ssh == null ? di('equipos.sinDato2') : c.ssh ? di('equipos.abierto') : di('equipos.cerrado')}</dd></div></dl>{/if}<PcGrafica equipo={c.equipo} />{/each}{/snippet}</Cargar>
   </section>
   <section>
-    <h2>{di('equipos.routerEstudio')}</h2>
+    <h2>{di('equipos.routerTplink')}</h2>
     <Cargar r={rRouter}>{#snippet children(d)}<p><Estado e={d.enLinea ? 'ok' : 'caido'} /></p><p class="grande"><Numero v={d.clientes} u={di('equipos.clientes')} /></p>{/snippet}</Cargar>
-  </section>
-  <section class="ancha">
-    <h2>{di('equipos.github')}</h2>
-    <Cargar r={rGit}>{#snippet children(d)}
-      <dl class="temps"><div><dt>{di('equipos.notificaciones')}</dt><dd><Numero v={d.notificaciones} /></dd></div><div><dt>{di('equipos.revisar2')}</dt><dd><Numero v={d.prPorRevisar} /></dd></div><div><dt>{di('equipos.miasAbiertas')}</dt><dd><Numero v={d.prPropios} /></dd></div></dl>
-      {#if d.ultima}<p class="tenue">{di('equipos.ultima', { ultima: d.ultima })}</p>{/if}
-      <ul>{#each d.ci as c (c.repo)}{@const [e, t] = CI(c.estado)}<li class="ci"><span class="crece">{c.repo}</span><span class="ci-e"><Estado {e} texto={false} /> {t}</span><span class="tenue">{c.cuando ? hace(c.cuando) : ''}</span></li>{:else}<li class="tenue">{di('equipos.ci', { v1: di('equipos.repos', { n: 0 }) })}</li>{/each}</ul>
-    {/snippet}</Cargar>
   </section>
 </div>
 
@@ -110,7 +99,6 @@
   .resto { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3.2rem clamp(2rem, 4vw, 4.5rem); } .ancha { grid-column: span 2; } h2 { margin-bottom: 0.6rem; }
   .tinta { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 0.55rem 0; } .raya { width: 100%; height: 3px; margin-top: 0.4rem; background: var(--filo); overflow: hidden; } .raya b { display: block; height: 100%; transform-origin: left; }
   .callada { margin: 0.8rem 0 1.6rem; } .callada p { margin: 0 0 0.3rem; }
-  .grande { font-size: 2.6rem; } .ci { display: flex; gap: 1.4rem; padding: 0.65rem 0; border-bottom: 1px solid var(--filo); } .ci-e { display: inline-flex; gap: 0.5rem; align-items: center; }
-  .ci-e :global(.solo-lector) { display: none; }
+  .grande { font-size: 2.6rem; }
   @media (max-width: 980px) { .bambu { grid-template-columns: 1fr; justify-items: start; } .avance { width: min(18rem, 70vw); } .resto { grid-template-columns: minmax(0, 1fr); } .ancha { grid-column: auto; } }
 </style>

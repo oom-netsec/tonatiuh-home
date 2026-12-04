@@ -29,7 +29,7 @@
 <Dialogo abierto titulo={di('equipos.reemplazarEquipo')} {alCerrar} ancho="38rem">
   <div class="cuerpo">
     <label class="etiqueta">{di('equipos.equipoSale')} <select class="campo" bind:value={v} disabled={!!viejo} onchange={() => (plan = null)}><option value="" disabled>{di('equipos.elige')}</option>{#each equipos.filter((e) => e.etapa !== 'retirado') as e (e.id)}<option value={e.id}>{e.nombre}</option>{/each}</select></label>
-    <label class="etiqueta">{di('equipos.macEquipoNuevo')} <input class="campo mono" bind:value={m} list="macs-nuevas" placeholder="02:00:5e:…" spellcheck="false" disabled={!!mac} oninput={() => (plan = null)} /></label>
+    <label class="etiqueta">{di('equipos.macEquipoNuevo')} <input class="campo mono" bind:value={m} list="macs-nuevas" placeholder="00:00:5e:00:53:…" spellcheck="false" disabled={!!mac} oninput={() => (plan = null)} /></label>
     <datalist id="macs-nuevas">{#each porAprobar as x (x.mac)}<option value={x.mac}>{di('equipos.en', { fabricante: x.fabricante, donde: x.donde })}</option>{/each}</datalist>
     {#if plan}
       <div class="plan llega">

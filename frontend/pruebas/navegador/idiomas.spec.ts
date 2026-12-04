@@ -95,7 +95,7 @@ test('textos del servidor: se traducen al llegar, por respuesta, por evento y po
   await expect(page.getByText('Check: a loose cable, or the device')).toBeVisible();
   await expect(page.getByText('Frase nueva sin catálogo')).toBeVisible();
   await expect(page.getByText('Check: señal')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '3560-CX switch' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Switch', exact: true })).toBeVisible();
   await ir(page, casa, '/operacion/incidentes');
   await expect(page.getByRole('heading', { name: 'Only Link-to-Proveedor (Gi0/1) went down, 3 times' })).toBeVisible();
   await expect(page.locator('summary')).toContainText('its cable is failing. Then DVR (Gi0/9) and Gi0/5 flapped.');

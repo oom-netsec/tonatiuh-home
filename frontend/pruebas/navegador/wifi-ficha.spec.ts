@@ -42,7 +42,7 @@ test('sin nombre se confirma con los últimos 4 de la MAC; si cambió de nombre 
   await entrar(page, casa);
   const d = await abre(page, casa, SIN);
   await expect(d.getByRole('heading')).toContainText('Aparato sin identificar');
-  await llena(d, /últimos 4 de la MAC \(00:5a\)/, '005A');
+  await llena(d, /últimos 4 de la MAC \(53:5a\)/, '535A');
   await casa.sim({ bloqueo: { nombre: 'Laptop de visita' } });
   await d.getByRole('button', { name: 'Bloquear', exact: true }).click();
   await expect(d.getByRole('alert')).toContainText('Su nombre ya no es ese: vuelve a mirar a quién es. Ahora es Laptop de visita.');

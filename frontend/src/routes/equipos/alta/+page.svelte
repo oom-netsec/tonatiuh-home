@@ -66,7 +66,7 @@
             {#each pa.datos ?? [] as x (x.mac)}<button class="op" aria-pressed={m === x.mac} onclick={() => (mac = x.mac)}><b>{x.fabricante || di('equipos.fabricanteDesconocido')}</b><span class="mono">{x.mac}</span><span class="tenue">{x.donde}{ipUtil(x.ip) ? `, ${x.ip}` : ''}, {hace(x.ultima)}</span>{#if x.macPrivada}<span class="t-aviso">{di('equipos.macPrivadaPuedeCambiar')}</span>{/if}</button>{:else}<p class="tenue">{di('equipos.hayEquiposNuevosRed')}</p>{/each}
           </div>
           <CamarasRed alUsar={usarCamara} />
-          <label class="etiqueta mac">{di('equipos.escribeMac')} <input class="campo mono" bind:value={mac} placeholder="02:00:5e:…" spellcheck="false" /></label>
+          <label class="etiqueta mac">{di('equipos.escribeMac')} <input class="campo mono" bind:value={mac} placeholder="00:00:5e:00:53:…" spellcheck="false" /></label>
           {#if !macBien}<p class="error-campo">{di('equipos.sonSeisParesSeparados')}</p>{/if}
         {:else if paso === 1}
           <h2>{di('equipos.comoLlama')}</h2>

@@ -1,5 +1,4 @@
-# Agentes en PCs y servidores (contrato 1.14): lo único que un agente le dice a Tonatiuh, y cómo. Lista cerrada. Paso 5 de
-# docs/superpowers/specs/2026-12-01-conectores-y-ficha-design.md.
+# Agentes en PCs y servidores: lo único que un agente le dice a Tonatiuh, y cómo. Lista cerrada.
 version: 1.0.0
 reglas:
 - El agente publica; el servidor nunca se conecta a la PC. Es la regla de hoy con laptop-1
@@ -16,7 +15,7 @@ conexion:
   qos: 0
   retener: false # un estado viejo no se repite al reconectarse nadie
   tema: tonatiuh/agente/{usuario}/estado
-usuario: ^agente-[0-9a-f]{32}$ # agente- y el id entero del equipo en hex, sin guiones (1.20; antes las 12 últimas cifras)
+usuario: ^agente-[0-9a-f]{32}$ # agente- y el id entero del equipo en hex, sin guiones
 topes:
   mensajeKb: 16
   minimoS: 30 # lo más seguido que se toma un mensaje; los de antes se tiran

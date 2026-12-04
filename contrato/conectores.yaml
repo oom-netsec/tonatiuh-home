@@ -179,7 +179,7 @@ conectores:
     fuentes: [sondas]
     reconoce: []
     configuracion:
-      recolector: {sondas: si}
+      recolector: {sondas: 'si?'}
     secretos:
       recolector: []
     tope: {lecturaKb: 512, minimoS: 30}
@@ -190,7 +190,7 @@ conectores:
     fuentes: [internet]
     reconoce: []
     configuracion:
-      recolector: {internet: si, modem: 'ip?'}
+      recolector: {internet: 'si?', modem: 'ip?'}
     secretos:
       recolector: []
     tope: {lecturaKb: 512, minimoS: 60}
@@ -225,7 +225,7 @@ conectores:
     descubre: [macs, ws-discovery]
     reconoce: [{marca: cualquiera, modelo: lo que conteste ARP, mDNS, SSDP o WS-Discovery, como: propio}]
     configuracion:
-      recolector: {descubridor.socket: 'ruta?'}
+      recolector: {descubridor.socket: 'ruta?', wsd.carpeta: 'ruta?'}
     secretos:
       recolector: []
     tope: {lecturaKb: 512, minimoS: 60}

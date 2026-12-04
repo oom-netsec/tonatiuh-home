@@ -41,7 +41,7 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - `POST /primer-arranque/reclamar` `{codigo}` → `{ficha, vence}`.
   - El código es de 8 caracteres, de un uso; lo imprime el instalador y lo repite `tonatiuh estado`. Vence a las 24 h.
   - 5 fallos seguidos bloquean 15 minutos para todos: 429 con `Retry-After` (segundos) y el texto `error.primer_arranque.tope`.
-    Si alguien lo provoca, el dueño espera o crea la cuenta con `tonatiuh` en la CLI (`nucleo -admin`).
+    Si alguien lo provoca, el dueño espera o crea la cuenta con `tonatiuh` en la CLI (`nucleo -crear-admin`).
   - Código malo, 401 `error.primer_arranque.codigo`; vencido, 401 `error.primer_arranque.vencido`.
   - La ficha es opaca, de un uso, y vence a los 30 minutos.
 - `POST /primer-arranque/terminar` `{ficha, admin: {usuario, contrasena ≥ 12}, pin (6 a 8 dígitos), idioma? (es), velocidad? (true), proveedor?, casa?}` → 204.
@@ -68,3 +68,11 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - `velocidad`, según el primer arranque, porque sale a internet. Ningún otro sale a internet sin su bloque.
 
 **Versiones:** el contrato y cada conector en `0.1.0`.
+
+**Ajustes al implementar (Task 3)**
+- `GET /primer-arranque` puede dar 503 `error.sin_datos.ca` mientras la puerta no haya generado la CA local.
+- Textos nuevos: `error.pin.formato`, `error.pin.puesto` (los da `POST /pin/fijar` del ejecutor) y `error.sin_datos.ca`.
+- `sondas` e `internet`: su bloque pasa a opcional (`'si?'`), por ser de fábrica; en la configuración del recolector, `false` los apaga.
+- Fuera los nombres de la casa en los textos y las descripciones: el TP-Link y el switch se llaman solo así, sin cuarto ni modelo; las descripciones ya no citan versiones 1.x. `lugar.estudio` pasa a `lugar.wifi_tplink`.
+- `descubrimiento` también toma `wsd.carpeta` (la carpeta compartida con el descubridor para WS-Discovery). Texto nuevo `lugar.red` («en la red»).
+- `plantillas.yaml`: `prohibidos` viene vacío; los puertos de cada casa van en `protegidos.json`.

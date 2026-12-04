@@ -51,7 +51,7 @@ describe('el simulador cumple el contrato', () => {
     const q = new URLSearchParams({ cuando: new Date().toISOString() }), pared2 = { p: {}, q, b: {}, ses: { rol: 'pared' } };
     for (const l of [sim.manejadores.clientesWifi(pared2), sim.manejadores.sinIdentificar(pared2), sim.manejadores.foto(pared2).clientes]) expect(l.every((c: { ip: unknown }) => c.ip === null)).toBe(true); // la pared no ve IP en las listas
     expect([ipad.bloqueable, tp.bloqueable]).toEqual([true, false]); // 1.19: solo lo del controlador se bloquea
-    expect(tp).toMatchObject({ conexion: 'tplink', ahora: { ap: 'TP-Link estudio', rssi: null, calidad: { nivel: null } }, tplink: { rssi: null, nota: 'El TP-Link no da la señal', textos: { nota: { clave: 'tplink.sin_senal' } } } });
+    expect(tp).toMatchObject({ conexion: 'tplink', ahora: { ap: 'TP-Link', rssi: null, calidad: { nivel: null } }, tplink: { rssi: null, nota: 'El TP-Link no da la señal', textos: { nota: { clave: 'tplink.sin_senal' } } } });
   });
   it('importar aplica de verdad: lo nuevo entra, lo que cambia se pone y lo que quita se retira', async () => {
     const sim = crear() as any, m = sim.manejadores, ses = { rol: 'admin', usuario: 'admin' }, q0 = new URLSearchParams();

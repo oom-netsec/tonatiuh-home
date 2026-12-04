@@ -1,7 +1,7 @@
 // red: español, la lengua de origen (ADR 0011).
 export default {
   grupoAutomatico: 'Lo llena Tonatiuh: no se renombra, no se mueve ni se borra. Arrastra un equipo a otro grupo para dejarlo ahí.',
-  ewcSinDatos: 'El controlador no ha dado datos: solo se ven los clientes del TP-Link del estudio.',
+  ewcSinDatos: 'El controlador no ha dado datos: solo se ven los clientes del TP-Link.',
   apagaPuertoEsteConectado: 'Apaga el puerto. Lo que esté conectado se queda sin red.',
   vuelvePrenderPuerto: 'Vuelve a prender el puerto.',
   apagaPuertoEsperaPrende: 'Apaga el puerto, espera y lo prende; espera hasta 60 s a que vuelva el enlace.',

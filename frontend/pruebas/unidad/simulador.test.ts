@@ -97,9 +97,9 @@ describe('el simulador cumple el contrato', () => {
     expect(await falla(() => manejadores.simularImportacion({ p: {}, q, b: { formato: 2 }, ses }))).toEqual([409, 'mas_nueva']);
     expect(await falla(() => manejadores.simularImportacion({ p: {}, q, b: { formato: 1 }, ses }))).toEqual([400, 'formato']);
   });
-  it('no trae datos reales: solo IP de documentación y MAC locales', () => {
+  it('no trae datos reales: solo IP y MAC de documentación', () => {
     const t = readFileSync('simulador/datos.mjs', 'utf8') + readFileSync('simulador/servidor.mjs', 'utf8');
     for (const ip of t.match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) ?? []) expect(/^(192\.0\.2\.|255\.|127\.0\.0\.1|1\.3\.6\.1)/.test(ip), ip).toBe(true);
-    for (const m of t.match(/\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi) ?? []) expect(m.startsWith('02:00:5e'), m).toBe(true);
+    for (const m of t.match(/\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi) ?? []) expect(m.toLowerCase().startsWith('00:00:5e:00:53:'), m).toBe(true);
   });
 });

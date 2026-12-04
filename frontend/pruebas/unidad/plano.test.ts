@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { construir } from '../../src/lib/casa/maqueta';
 import { maqueta as deYaml } from '../../simulador/casa.mjs';
@@ -8,7 +9,7 @@ import { aPlano, cuartosDe, deCasa, nombres, rumbo } from '../../src/lib/casa/pl
 import { fraccion } from '../../src/lib/casa/iso';
 import { direccion, direccionTexto, ipUtil } from '../../src/lib/formato';
 
-const C = construir(deYaml(new URL('../../../legado/casa-panel/tools/red/casa.yaml', import.meta.url).pathname));
+const C = construir(deYaml(fileURLToPath(new URL('../../simulador/casa-ejemplo.yaml', import.meta.url))));
 /** Signo del giro de tres puntos: igual en la casa y en la pantalla si no hay espejo. */
 const giro = (a: number[], b: number[], c: number[]) => Math.sign((b[0]! - a[0]!) * (c[1]! - a[1]!) - (b[1]! - a[1]!) * (c[0]! - a[0]!));
 
@@ -27,17 +28,17 @@ describe('orientación', () => {
 });
 
 describe('maqueta', () => {
-  it('la del Home no cambia: es la aprobada por el dueño (salvo a propósito)', () => {
+  it('la de ejemplo no cambia (salvo a propósito)', () => {
     const maqueta = C.pisos.map(({ salas: _s, escalera: _e, entrada: _n, ...p }) => ({ ...p, cuartos: p.cuartos.map(({ tipo: _t, ...c }) => c) }));
-    expect(createHash('sha256').update(JSON.stringify(maqueta)).digest('hex').slice(0, 16)).toBe('b5f450fd45d41c59');
+    expect(createHash('sha256').update(JSON.stringify(maqueta)).digest('hex').slice(0, 16)).toBe('ab1f4d01c8928742');
   });
 });
 
 describe('nombres', () => {
   it('cada cuarto de los tres pisos tiene nombre, dentro de su cuarto', () => { for (const p of C.pisos) { const n = nombres(cuartosDe(p.id)); expect(n.map((x) => x.nombre)).toEqual(p.salas.map((c: { nombre: string }) => c.nombre)); for (const x of n) { expect(x.x).toBeGreaterThan(0); expect(x.x).toBeLessThan(1600); expect(x.caja[1]).toBeGreaterThan(0); expect(x.caja[3]).toBeLessThan(455); } } });
-  it('etiqueta_acostado manda', () => { const r = nombres(cuartosDe('p1')).find((x) => x.nombre === 'La recámara')!; expect([r.x, r.y]).toEqual([...aPlano(120, 1220)]); });
+  it('etiqueta_acostado manda', () => { const r = nombres(cuartosDe('p1')).find((x) => x.nombre === 'Recámara 1')!; expect([r.x, r.y]).toEqual([...aPlano(120, 1220)]); });
   it('se aparta de un equipo', () => { const q = aPlano(147, 146), [n] = nombres(cuartosDe('p2'), [[q[0] - 18, q[1] - 24, q[0] + 22, q[1] + 18]]); expect(n!.caja[0]! >= q[0] + 22 || n!.caja[2]! <= q[0] - 18 || n!.caja[1]! >= q[1] + 18 || n!.caja[3]! <= q[1] - 24).toBe(true); });
-  it('dos cuartos que se llaman igual conservan cada uno su nota', () => { expect(nombres(cuartosDe('p1')).filter((x) => x.nombre === 'Baño').map((x) => x.nota)).toEqual(['original', 'de la recámara']); });
+  it('dos cuartos que se llaman igual conservan cada uno su nota', () => { expect(nombres(cuartosDe('p1')).filter((x) => x.nombre === 'Baño').map((x) => x.nota)).toEqual(['compartido', 'de la recámara 1']); });
 });
 
 describe('letreros', () => {

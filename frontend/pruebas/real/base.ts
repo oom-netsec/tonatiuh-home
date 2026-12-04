@@ -70,7 +70,7 @@ export class Casa {
     this.#eq = JSON.parse(readFileSync(ruta('equipos.json'), 'utf8'));
     archivo('llave-r', randomBytes(32).toString('hex'));
     archivo('llave-e', randomBytes(32).toString('hex'));
-    archivo('nucleo.json', { escucha: '127.0.0.1:8080', hosts: ['localhost'], puertas: [], zona: 'Etc/GMT+6', datos: ruta('datos'), syslog: ruta('syslog'), oui: '', ancla: ruta('ancla.json'), interno: ruta('n.sock'),
+    archivo('nucleo.json', { escucha: '127.0.0.1:8080', hosts: ['localhost'], puertas: [], zona: 'UTC', datos: ruta('datos'), syslog: ruta('syslog'), oui: '', ancla: ruta('ancla.json'), interno: ruta('n.sock'),
       recolector: { socket: ruta('r.sock'), llave: ruta('llave-r') }, ejecutor: { socket: ruta('e.sock'), llave: ruta('llave-e') } });
     spawnSync('mkdir', ['-p', '-m', '700', ruta('diario'), ruta('syslog')]);
     this.configurar();

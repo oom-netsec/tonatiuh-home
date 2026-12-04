@@ -18,7 +18,7 @@ const ejemplo = (n) => JSON.parse(readFileSync(`${REPO}contrato/ejemplos/${n}.js
 const fijas = (r) => r.split('/').filter((x) => x.startsWith('{')).length;
 export const ops = Object.entries(api.paths).flatMap(([ruta, p]) => Object.entries(p).filter(([m]) => m !== 'parameters').map(([m, o]) => ({ ruta, m: m.toUpperCase(), ...o, re: new RegExp(`^${ruta.replace(/\{([^}]+)\}/g, '(?<$1>[^/]+)')}$`) }))).sort((a, b) => fijas(a.ruta) - fijas(b.ruta));
 
-const MAQUETA = maqueta(`${REPO}legado/casa-panel/tools/red/casa.yaml`), CASA = construir(MAQUETA);
+const MAQUETA = maqueta(fileURLToPath(new URL('./casa-ejemplo.yaml', import.meta.url))), CASA = construir(MAQUETA);
 class Falla extends Error { constructor(c, codigo, mensaje, detalle, textos) { super(mensaje); Object.assign(this, { c, codigo, detalle, textos }); } }
 const no = (c, codigo, m, d, textos) => { throw new Falla(c, codigo, m, d, textos); };
 
@@ -73,7 +73,7 @@ export function crear() {
   const paneles = new Map();
   const misPaneles = (ses) => { const u = ses?.usuario ?? 'admin'; if (!paneles.has(u)) paneles.set(u, { paneles: [], abre: null, maximo: { paneles: 12, piezas: 24, bytes: 65536 } }); return paneles.get(u); };
   const revisaPiezas = (l) => { const ids = new Set(); for (const x of l) { if (ids.has(x.id)) no(400, 'repetida', `Hay dos piezas ${x.id}`); ids.add(x.id); const DE = { camaras: ['camaras'], estados: ['equipos'], cifra: ['metrica'], grafica: ['metrica', 'horas'], puerto: ['puerto'], plano: ['piso'], presencia: ['personas'] }[x.tipo] ?? [], PIDE = { camaras: ['camaras'], cifra: ['metrica'], grafica: ['metrica', 'horas'], puerto: ['puerto'] }[x.tipo] ?? []; if (['camaras'].some((k) => new Set(x[k]).size !== (x[k]?.length ?? 0)) || PIDE.some((k) => x[k] === undefined || (Array.isArray(x[k]) && !x[k].length)) || Object.keys(x).some((k) => !['id', 'tipo', 'ancho', 'alto', 'titulo', ...DE].includes(k))) no(400, 'pieza', `A la pieza ${x.id} le falta o le sobra algo`); } };
-  const ZONA = 'Etc/GMT+6', programadas = D.programadas();
+  const ZONA = 'UTC', programadas = D.programadas();
   // 1.17: el TP-Link del estudio. Sus clientes salen con la bandera `tplink` de /__sim; su fuente, «ok», «ocupado» o «bloqueado».
   let tplinkSim = false, tplinkFuente = 'ok', ewcSinDatos = false, conectorCerca = false; // 1.21: conectorCerca agrega el hallazgo conector_cerca_tope // 1.17: sin datos del EWC, la lista lleva solo los del TP-Link (o 503 si tampoco hay)
   const TPLINK = [

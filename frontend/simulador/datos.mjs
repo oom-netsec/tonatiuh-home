@@ -1,4 +1,4 @@
-// Casa inventada, más rica que los ejemplos del contrato. Nada es real: IP de documentación (192.0.2.x) y MAC locales (02:00:5e).
+// Casa inventada, más rica que los ejemplos del contrato. Nada es real: IP de documentación (192.0.2.x) y MAC de documentación (00:00:5e:00:53).
 export const AHORA = Date.now();
 export const hace = (min) => new Date(AHORA - min * 60000).toISOString();
 export const uid = (n) => `0197a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -152,7 +152,7 @@ export const bitacora = [
   acto(412, 4, 'admin', 'sesion.entrar', null, null, null), acto(411, 20, 'admin', 'equipo.editar', 'Cámara Azotea', 'IP 192.0.2.26', 'IP 192.0.2.40'), acto(410, 96, 'lector', 'sesion.entrar', null, null, null),
   acto(409, 130, 'admin', 'accion.bounce', 'Gi0/7', 'arriba', 'arriba', true, 'Enlace de vuelta en 6 s'), acto(408, 133, 'admin', 'accion.bounce', 'Gi0/3', 'arriba', null, false, 'Puerto protegido'), acto(407, 1441, 'admin', 'respaldo.descargar', 'Switch 20261122', null, null), acto(406, 1500, 'pared', 'sesion.entrar', 'Pantalla de la sala', null, null), acto(405, 2900, 'admin', 'sesion.fallo', null, null, null, false, 'Contraseña incorrecta'),
 ];
-export const dias = Array.from({ length: 30 }, (_, i) => { const sin = [4, 0, 0, 0, 24, 0, 1, 0, 0, 41][i % 10]; const tel = sin > 20 ? sin - 3 : sin; return { periodo: new Intl.DateTimeFormat('en-CA', { timeZone: 'Etc/GMT+6' }).format(AHORA - i * 864e5), minutos: 1440, sinInternet: sin, porProveedor: tel, enCasa: sin - tel, disponibilidad: Math.round((1 - sin / 1440) * 10000) / 100, latenciaMs: 11 + (i % 4), bajadaMbps: 96 - (i % 5) * 3, subidaMbps: 98 - (i % 3) }; });
+export const dias = Array.from({ length: 30 }, (_, i) => { const sin = [4, 0, 0, 0, 24, 0, 1, 0, 0, 41][i % 10]; const tel = sin > 20 ? sin - 3 : sin; return { periodo: new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(AHORA - i * 864e5), minutos: 1440, sinInternet: sin, porProveedor: tel, enCasa: sin - tel, disponibilidad: Math.round((1 - sin / 1440) * 10000) / 100, latenciaMs: 11 + (i % 4), bajadaMbps: 96 - (i % 5) * 3, subidaMbps: 98 - (i % 3) }; });
 export const meses = ['2026-11', '2026-10', '2026-09'].map((periodo, i) => ({ periodo, minutos: 43200, sinInternet: [126, 88, 301][i], porProveedor: [101, 80, 260][i], enCasa: [25, 8, 41][i], disponibilidad: [99.71, 99.8, 99.3][i], latenciaMs: 12, bajadaMbps: 94, subidaMbps: 97 }));
 export const direcciones = Array.from({ length: 254 }, (_, k) => {
   const ip = `192.0.2.${k + 1}`, e = equipos.find((x) => x.interfaces[0].ip === ip);
@@ -219,7 +219,7 @@ export const linea = () => [
 ];
 
 // Olas 4a y 5, sintéticas.
-const prog = (n, x) => ({ id: uid(n), valor: null, zona: 'Etc/GMT+6', quien: 'admin', creada: hace(60 * 24 * 14), activa: true, siguiente: null, cancelada: null, ultima: null, motivoNo: null, ...x });
+const prog = (n, x) => ({ id: uid(n), valor: null, zona: 'UTC', quien: 'admin', creada: hace(60 * 24 * 14), activa: true, siguiente: null, cancelada: null, ultima: null, motivoNo: null, ...x });
 export const programadas = () => [
   prog(921, { accion: 'poe_apagar', puerto: 'Gi0/9', cuando: { tipo: 'semanal', hora: '23:30', dias: ['lunes', 'martes'] }, siguiente: hace(-60 * 30), ultima: { tocaba: hace(60 * 24 * 5), cuando: null, resultado: 'no_se_hizo', accion: null, motivo: 'A esa hora la Pi no estaba corriendo', textos: { motivo: { clave: 'programada.no.apagado', datos: {} } } } }),
   prog(922, { accion: 'bounce', puerto: 'Gi0/6', cuando: { tipo: 'una', fecha: hace(-60 * 24 * 3).slice(0, 10), hora: '04:00' }, siguiente: hace(-60 * 24 * 3), motivoNo: 'Gi0/6 tiene un plan sin cerrar', textos: { motivoNo: { clave: 'programada.no.plan', datos: { puerto: 'Gi0/6' } } } }),
@@ -228,10 +228,10 @@ export const programadas = () => [
   prog(925, { accion: 'poe_reiniciar', puerto: 'Gi0/9', cuando: { tipo: 'semanal', hora: '05:00', dias: ['miercoles'] }, activa: false, porConfirmar: true, aviso: 'Deja sin red a AP Norte y a sus clientes.', siguiente: null }),
   prog(924, { accion: 'apagar', puerto: 'Gi0/13', cuando: { tipo: 'semanal', hora: '01:00', dias: ['domingo'] }, activa: false, cancelada: { quien: 'admin', cuando: hace(300) } }),
 ];
-const entera = (pct = 100, motivo = null, clave = null, datos = {}) => ({ desde: '2026-11-01T06:00:00Z', hasta: '2026-12-01T06:00:00Z', pct, motivo, ...(clave ? { textos: { motivo: { clave, datos } } } : {}) });
-export const reportes = () => [{ mes: '2026-12', completo: false, desde: '2026-12-01T06:00:00Z' }, { mes: '2026-11', completo: true, desde: '2026-11-01T06:00:00Z' }];
+const entera = (pct = 100, motivo = null, clave = null, datos = {}) => ({ desde: '2026-11-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z', pct, motivo, ...(clave ? { textos: { motivo: { clave, datos } } } : {}) });
+export const reportes = () => [{ mes: '2026-12', completo: false, desde: '2026-12-01T00:00:00Z' }, { mes: '2026-11', completo: true, desde: '2026-11-01T00:00:00Z' }];
 export const reporte = (mes) => (reportes().some((r) => r.mes === mes) ? {
-  mes, zona: 'Etc/GMT+6', desde: `${mes}-01T06:00:00Z`, hasta: mes === '2026-12' ? hace(0) : '2026-12-01T06:00:00Z', completo: mes !== '2026-12',
+  mes, zona: 'UTC', desde: `${mes}-01T00:00:00Z`, hasta: mes === '2026-12' ? hace(0) : '2026-12-01T00:00:00Z', completo: mes !== '2026-12',
   dias: Array.from({ length: mes === '2026-12' ? 31 : 30 }, (_, i) => { const sin = i === 8 || i === 9; return { fecha: `${mes}-${String(i + 1).padStart(2, '0')}`, disponibilidad: sin ? null : 99 + (i % 5) / 5, sinInternet: sin ? null : (i * 7) % 23 === 0 ? 41 : i % 6 === 0 ? 4 : 0, bajadaGb: sin ? null : 9 + ((i * 13) % 17), subidaGb: sin ? null : 1.4, kwh: sin ? null : 0.9 }; }),
   internet: { disponibilidad: 99.71, minutos: 40320, sinInternet: 126, porProveedor: 101, enCasa: 25, latenciaMs: 12, bajadaMbps: 94, subidaMbps: 97, cobertura: entera(93, 'Hubo ratos sin medir', 'reporte.cobertura.huecos') },
   caidas: { total: 3, lista: [{ inicio: hace(60 * 24 * 9), minutos: 41, de: 'proveedor' }, { inicio: hace(60 * 24 * 12), minutos: 25, de: 'casa' }, { inicio: hace(60 * 24 * 20), minutos: 4, de: 'no_se_sabe' }], corta: false, cobertura: entera() },
@@ -246,7 +246,7 @@ const tend = (id, x) => ({ id, objeto: 'puerto', puerto: null, mac: null, equipo
 export const tendencias = () => ({ calculado: hace(20), datos: [
   tend('errores.Gi0-7', { puerto: 'Gi0/7', nombre: 'Consola', que: 'errores', antes: medida(28, 7, 0.2, 30000, 21), ahora: medida(7, 0, 45, 10000, 7), desde: hace(60 * 24 * 6), motivo: 'Pasó de 0.2 a 45 errores/día', puedeSer: ['Cambió el equipo conectado'], revisar: 'Revisar el cable y el conector, y probar otro puerto', serie: { clave: 'sw.cpu', horas: 168 } }),
   tend('velocidad.Gi0-6', { puerto: 'Gi0/6', nombre: 'Televisión', que: 'velocidad', unidad: 'Mb/s', veredicto: 'se_degrada', confianza: 'media', antes: medida(22, 7, 1000, 12, 15), ahora: medida(7, 0, 100, 4, 7), motivo: 'De 1000 a 100 Mb/s; 2 cambios', cambios: [{ cuando: hace(60 * 24 * 3), de: '1000', a: '100' }, { cuando: hace(60 * 24 * 8), de: null, a: '1000' }] }),
-  tend('senal.02-00-5e-00-00-18', { objeto: 'cliente', mac: '00:00:5e:00:53:18', equipo: uid(24), nombre: 'iPad', que: 'senal', unidad: 'dBm', veredicto: 'estable', antes: medida(28, 7, -58, 900, 21), ahora: medida(7, 0, -57, 300, 7), motivo: 'Sigue parecido: -58 y -57 dBm' }),
+  tend('senal.00-00-5e-00-53-18', { objeto: 'cliente', mac: '00:00:5e:00:53:18', equipo: uid(24), nombre: 'iPad', que: 'senal', unidad: 'dBm', veredicto: 'estable', antes: medida(28, 7, -58, 900, 21), ahora: medida(7, 0, -57, 300, 7), motivo: 'Sigue parecido: -58 y -57 dBm' }),
 ], sinHistoria: [{ objeto: 'puerto', puerto: 'Gi0/9', mac: null, equipo: null, nombre: 'AP Norte', que: 'cable', dias: 1, faltan: 1, motivo: 'Hay 1 prueba de cable; hacen falta dos', textos: { motivo: { clave: 'tendencia.sin_pruebas', datos: { n: 1 } } } }] });
 
 // 4b (1.9) y ficha (1.10), sintéticos.

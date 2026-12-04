@@ -375,7 +375,7 @@ paths:
     get:
       operationId: presenciaLinea
       summary: Línea de un equipo
-      description: 'Franjas en orden. Desde 1.16 un tramo sin datos (el recolector parado, sin lectura) no es una franja: queda como hueco entre dos franjas, o antes o después de ellas, y no cuenta como fuera. Solo `enCasa: false` dice que se midió y no estaba'
+      description: 'Franjas en orden. Un tramo sin datos (el recolector parado, sin lectura) no es una franja: queda como hueco entre dos franjas, o antes o después de ellas, y no cuenta como fuera. Solo `enCasa: false` dice que se midió y no estaba'
       tags:
       - casa
       x-roles:
@@ -667,7 +667,7 @@ paths:
   /red/wifi/clientes/{mac}:
     get:
       operationId: fichaWifi
-      summary: Ficha Wi-Fi de un cliente (1.17)
+      summary: Ficha Wi-Fi de un cliente
       description: 'Como el «Client Details» del 9800: cómo está ahora, por dónde, y su historia en el rango. La pared solo ve lo mínimo, sin IP ni historia (`ip`, `vlan`, `autenticacion` e `historia` salen nulos). Lo que no se leyó es nulo, nunca un cero'
       tags:
       - red
@@ -764,7 +764,7 @@ paths:
         '404':
           $ref: '#/components/responses/E404'
         '409':
-          description: 'Conflicto. Desde 1.19, también bloquear una MAC que ahora solo ve el TP-Link (`error.bloqueo.solo_cisco`): solo se bloquea lo que ve el controlador Cisco'
+          description: 'Conflicto. También bloquear una MAC que ahora solo ve el TP-Link (`error.bloqueo.solo_cisco`): solo se bloquea lo que ve el controlador Cisco'
           content:
             application/json:
               schema:
@@ -1771,7 +1771,7 @@ paths:
     get:
       operationId: computadoras
       summary: PCs que publican sus datos
-      description: Sin la pared desde 1.16 (trae sistema, servicios y parches)
+      description: Sin la pared (trae sistema, servicios y parches)
       tags:
       - equipos
       x-roles:
@@ -1795,8 +1795,8 @@ paths:
           $ref: '#/components/responses/E503'
   /equipos/router:
     get:
-      operationId: routerEstudio
-      summary: Router del estudio
+      operationId: routerTplink
+      summary: Router TP-Link
       tags:
       - equipos
       x-roles:
@@ -1853,7 +1853,7 @@ paths:
     patch:
       operationId: editarEquipo
       summary: Editar
-      description: 'Si cambia la IP, la MAC o el flujo de un equipo con contraseña de video puesta, la contraseña se borra y `flujo.secreto` pasa a `falta` (1.16), salvo que la petición traiga un PIN bueno en `X-Pin`. Un PIN malo o bloqueado da su 403 o 423 de siempre y no cambia nada'
+      description: 'Si cambia la IP, la MAC o el flujo de un equipo con contraseña de video puesta, la contraseña se borra y `flujo.secreto` pasa a `falta`, salvo que la petición traiga un PIN bueno en `X-Pin`. Un PIN malo o bloqueado da su 403 o 423 de siempre y no cambia nada'
       tags:
       - equipos
       x-roles:
@@ -4983,7 +4983,7 @@ paths:
   /programadas/{programada}/confirmar:
     post:
       operationId: confirmarProgramada
-      summary: Confirma una programada importada con aviso (1.16)
+      summary: Confirma una programada importada con aviso
       description: 'Solo una con `porConfirmar`; otra da 409 `error.programada.no_por_confirmar`. Se valida otra vez como en `programar`: sin `confirmado`, 428 con el aviso. Al confirmarla queda activa a nombre de quien confirma, con un permiso nuevo del ejecutor'
       tags:
       - red
@@ -5313,7 +5313,7 @@ components:
       name: X-Pin
       in: header
       required: false
-      description: PIN del dueño, cuando la operación lo acepta sin pedirlo (1.16). Si viene, lo verifica el ejecutor
+      description: PIN del dueño, cuando la operación lo acepta sin pedirlo. Si viene, lo verifica el ejecutor
       schema:
         type: string
         minLength: 6
@@ -5322,7 +5322,7 @@ components:
       name: switch
       in: query
       required: false
-      description: Clave del switch (GET /red/switches). Sin ella, el principal (`switch`), como hasta 1.11. Una que no existe, 404 `no_existe` (texto `error.switch.no_existe`)
+      description: Clave del switch (GET /red/switches). Sin ella, el principal (`switch`), como siempre. Una que no existe, 404 `no_existe` (texto `error.switch.no_existe`)
       schema:
         type: string
         pattern: ^[a-z][a-z0-9-]{0,23}$
@@ -5728,7 +5728,7 @@ components:
           enum:
           - puesto
           - falta
-          description: Pasa a `falta` si cambian la IP, la MAC o el flujo sin PIN (1.16, ver `editarEquipo`)
+          description: Pasa a `falta` si cambian la IP, la MAC o el flujo sin PIN (ver `editarEquipo`)
       required:
       - tipo
       - canal
@@ -5740,7 +5740,7 @@ components:
         serviciosVigilados:
           type: array
           maxItems: 32
-          description: 'Los servicios que su agente debe decir que corren (1.14). Lo que no se manda no cambia; vacío lo quita'
+          description: 'Los servicios que su agente debe decir que corren. Lo que no se manda no cambia; vacío lo quita'
           items:
             type: string
             minLength: 1
@@ -5829,7 +5829,7 @@ components:
         serviciosVigilados:
           type: array
           maxItems: 32
-          description: 'Los servicios que su agente debe decir que corren (1.14). Lo que no se manda no cambia; vacío lo quita'
+          description: 'Los servicios que su agente debe decir que corren. Lo que no se manda no cambia; vacío lo quita'
           items:
             type: string
             minLength: 1
@@ -6298,7 +6298,7 @@ components:
     Grupo:
       type: object
       additionalProperties: false
-      description: 'Desde 1.20 el diagrama trae además el grupo automático «Dispositivos comunes» (`automatico: true`, `textos.titulo` = `diagrama.grupo.comunes`). Su x, y y ancho lo ponen debajo de los demás grupos; su alto va en 0 y lo calcula el frontend con la rejilla. En `guardarDiagrama` ese grupo se ignora, y un `Nodo` con su id como `grupo` no se guarda: el equipo vuelve al automático'
+      description: 'El diagrama trae además el grupo automático «Dispositivos comunes» (`automatico: true`, `textos.titulo` = `diagrama.grupo.comunes`). Su x, y y ancho lo ponen debajo de los demás grupos; su alto va en 0 y lo calcula el frontend con la rejilla. En `guardarDiagrama` ese grupo se ignora, y un `Nodo` con su id como `grupo` no se guarda: el equipo vuelve al automático'
       properties:
         id:
           type: string
@@ -6317,10 +6317,10 @@ components:
           type: number
         automatico:
           type: boolean
-          description: '1.20: el grupo «Dispositivos comunes» (id fijo `00000000-0000-4000-8000-00000000c0e5`), que llena el núcleo; no se guarda. Falta = false'
+          description: 'El grupo «Dispositivos comunes» (id fijo `00000000-0000-4000-8000-00000000c0e5`), que llena el núcleo; no se guarda. Falta = false'
         equipos:
           type: array
-          description: '1.20, solo en el automático: los equipos que van en él (no tienen `Nodo`), por nombre. Su lugar dentro lo acomoda el frontend en rejilla'
+          description: 'Solo en el automático: los equipos que van en él (no tienen `Nodo`), por nombre. Su lugar dentro lo acomoda el frontend en rejilla'
           items:
             type: string
             format: uuid
@@ -6743,13 +6743,13 @@ components:
           type: string
           format: ipv4
           nullable: true
-          description: 'Nula si no se sabe o para la pared (revisión de 1.17)'
+          description: 'Nula si no se sabe o para la pared'
         ap:
           type: string
         ssid:
           type: string
           nullable: true
-          description: 'Del TP-Link (1.19): el de su red en la banda del cliente, leído de su configuración Wi-Fi; nulo si no se pudo'
+          description: 'Del TP-Link: el de su red en la banda del cliente, leído de su configuración Wi-Fi; nulo si no se pudo'
         banda:
           type: string
           enum:
@@ -6771,12 +6771,12 @@ components:
           type: number
           format: double
           nullable: true
-          description: 'Velocidad en Mbps (desde 1.19 con decimales: del TP-Link, su `txrate` / 1000 con un decimal; del controlador, entera); nulo si no se sabe'
+          description: 'Velocidad en Mbps (con decimales: del TP-Link, su `txrate` / 1000 con un decimal; del controlador, entera); nulo si no se sabe'
         desde:
           type: string
           format: date-time
           nullable: true
-          description: 'Del TP-Link (1.19): ahora menos su `onlineTime`; nulo si no lo da'
+          description: 'Del TP-Link: ahora menos su `onlineTime`; nulo si no lo da'
         calidad:
           type: string
           enum:
@@ -6785,13 +6785,13 @@ components:
           - mala
           - null
           nullable: true
-          description: 'Desde 1.17, la peor de la del RSSI y la del SNR (ver `CalidadWifi`)'
+          description: 'La peor de la del RSSI y la del SNR (ver `CalidadWifi`)'
         via:
           type: string
           enum:
           - ewc
           - tplink
-          description: 'Por dónde se ve (1.17). Falta = ewc. tplink: un cliente del TP-Link del estudio; `ap` dice «TP-Link estudio»'
+          description: 'Por dónde se ve. Falta = ewc. tplink: un cliente del TP-Link; `ap` dice «TP-Link»'
         protocolo:
           $ref: '#/components/schemas/ProtocoloWifi'
         flujos:
@@ -6799,21 +6799,21 @@ components:
           nullable: true
           minimum: 1
           maximum: 8
-          description: Flujos espaciales (1.17); nulo si el controlador no lo dice
+          description: Flujos espaciales; nulo si el controlador no lo dice
         vlan:
           type: integer
           nullable: true
           minimum: 1
           maximum: 4094
-          description: 'VLAN del cliente (1.17); nula si no se sabe o para la pared'
+          description: 'VLAN del cliente; nula si no se sabe o para la pared'
         autenticacion:
           type: string
           nullable: true
           maxLength: 64
-          description: 'Método de autenticación tal como lo dice el controlador (1.17, p. ej. WPA2-PSK, WPA3-SAE); nulo si no lo dice o para la pared'
+          description: 'Método de autenticación tal como lo dice el controlador (p. ej. WPA2-PSK, WPA3-SAE); nulo si no lo dice o para la pared'
         bloqueable:
           type: boolean
-          description: 'Se puede bloquear desde Tonatiuh (1.19): solo los que ve el controlador (`via` ewc). Los del TP-Link no: ahí no sale el botón «Bloquear»'
+          description: 'Se puede bloquear desde Tonatiuh: solo los que ve el controlador (`via` ewc). Los del TP-Link no: ahí no sale el botón «Bloquear»'
       required:
       - mac
       - equipo
@@ -6840,11 +6840,11 @@ components:
       - 802.11g
       - 802.11b
       - null
-      description: Lo que dice el controlador en la misma consulta (1.17); nulo si no lo dice
+      description: Lo que dice el controlador en la misma consulta; nulo si no lo dice
     CalidadWifi:
       type: object
       additionalProperties: false
-      description: 'Umbrales fijos (1.17). RSSI ≥ −67 buena, de −67 a −75 regular, < −75 mala. SNR ≥ 25 buena, de 15 a 25 regular, < 15 mala. Gana la peor de las dos; si falta una, la otra; si faltan las dos, nula'
+      description: 'Umbrales fijos. RSSI ≥ −67 buena, de −67 a −75 regular, < −75 mala. SNR ≥ 25 buena, de 15 a 25 regular, < 15 mala. Gana la peor de las dos; si falta una, la otra; si faltan las dos, nula'
       properties:
         nivel:
           type: string
@@ -6895,19 +6895,19 @@ components:
           - tplink
           - cable
           - ninguna
-          description: 'Por dónde está ahora. tplink: lo ve el TP-Link del estudio, o su MAC solo se ve detrás del puerto del switch donde cuelga (nunca «cable»). ninguna: no se ve'
+          description: 'Por dónde está ahora. tplink: lo ve el TP-Link, o su MAC solo se ve detrás del puerto del switch donde cuelga (nunca «cable»). ninguna: no se ve'
         ahora:
           allOf:
           - $ref: '#/components/schemas/EstadoWifi'
           nullable: true
           type: object
-          description: 'Cómo está en el Wi-Fi: del controlador, o desde 1.19 del TP-Link si solo ahí está (`ap` «TP-Link estudio», banda, `ssid`, `mbps`, `ip` y `conectadoDesde`; señal, canal, calidad y lo demás del controlador, nulos). Nulo si no está en ninguno'
+          description: 'Cómo está en el Wi-Fi: del controlador, o del TP-Link si solo ahí está (`ap` «TP-Link», banda, `ssid`, `mbps`, `ip` y `conectadoDesde`; señal, canal, calidad y lo demás del controlador, nulos). Nulo si no está en ninguno'
         tplink:
           allOf:
           - $ref: '#/components/schemas/ClienteTplink'
           nullable: true
           type: object
-          description: Lo que dice el TP-Link del estudio de él; nulo si ahí no está o no se leyó
+          description: Lo que dice el TP-Link de él; nulo si ahí no está o no se leyó
         historia:
           allOf:
           - $ref: '#/components/schemas/HistoriaWifi'
@@ -6916,7 +6916,7 @@ components:
           description: Nula para la pared
         bloqueable:
           type: boolean
-          description: 'Se puede bloquear desde Tonatiuh (1.19): solo si lo ve el controlador (`conexion` wifi). Si no, no sale el botón «Bloquear»'
+          description: 'Se puede bloquear desde Tonatiuh: solo si lo ve el controlador (`conexion` wifi). Si no, no sale el botón «Bloquear»'
         textos:
           $ref: '#/components/schemas/Textos'
       required:
@@ -6959,7 +6959,7 @@ components:
           type: number
           format: double
           nullable: true
-          description: 'Velocidad en Mbps (desde 1.19 con decimales, como en `ClienteWifi`); nula si no se sabe'
+          description: 'Velocidad en Mbps (con decimales, como en `ClienteWifi`); nula si no se sabe'
         ip:
           type: string
           format: ipv4
@@ -6969,7 +6969,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 'Desde cuándo está conectado sin cortes, según lo que se guarda; de un cliente del TP-Link (1.19), ahora menos su `onlineTime`'
+          description: 'Desde cuándo está conectado sin cortes, según lo que se guarda; de un cliente del TP-Link, ahora menos su `onlineTime`'
         protocolo:
           $ref: '#/components/schemas/ProtocoloWifi'
         flujos:
@@ -7008,7 +7008,7 @@ components:
     ClienteTplink:
       type: object
       additionalProperties: false
-      description: 'Un cliente del TP-Link del estudio (fuente tplink, cada 15 min). Su firmware (AXE75 v1 1.10.5) no da la señal por cliente: `rssi` nulo, `nota` lo dice (`textos.nota` = `tplink.sin_senal`), y sin calidad. Los desconectados y los que no tienen IP no salen'
+      description: 'Un cliente del TP-Link (fuente tplink, cada 15 min). Su firmware (AXE75 v1 1.10.5) no da la señal por cliente: `rssi` nulo, `nota` lo dice (`textos.nota` = `tplink.sin_senal`), y sin calidad. Los desconectados y los que no tienen IP no salen'
       properties:
         ip:
           type: string
@@ -7046,11 +7046,11 @@ components:
         bajadaBps:
           type: integer
           nullable: true
-          description: 'La velocidad de bajada que dice el TP-Link de ese cliente, en bits por segundo (su `downloadSpeed` viene en bytes por segundo: ×8, 1.19)'
+          description: 'La velocidad de bajada que dice el TP-Link de ese cliente, en bits por segundo (su `downloadSpeed` viene en bytes por segundo: ×8)'
         subidaBps:
           type: integer
           nullable: true
-          description: 'La de subida, en bits por segundo (su `uploadSpeed` ×8, 1.19)'
+          description: 'La de subida, en bits por segundo (su `uploadSpeed` ×8)'
         leido:
           type: string
           format: date-time
@@ -7096,7 +7096,7 @@ components:
             - a
         desconexiones:
           type: array
-          description: Tramos en que no se vio estando el controlador midiendo; lo no medido no cuenta (como los huecos de 1.16)
+          description: Tramos en que no se vio estando el controlador midiendo; lo no medido no cuenta
           items:
             $ref: '#/components/schemas/Hueco'
         huecos:
@@ -7822,7 +7822,7 @@ components:
         switch:
           type: string
           pattern: ^[a-z][a-z0-9-]{0,23}$
-          description: Clave del switch. Falta = el principal (así son todas las de antes de 1.12)
+          description: Clave del switch. Falta = el principal
         cuando:
           type: string
           format: date-time
@@ -8075,7 +8075,7 @@ components:
         motivo:
           type: string
           nullable: true
-          description: Si no, por qué (no contesta, usuario o contraseña, sin perfiles, la URL apunta a otra dirección…). Nunca se manda Basic por http sin cifrar; si la cámara solo acepta eso, lo dice (`camara.prueba.basic_sin_cifrar`, 1.16) y no se intenta
+          description: Si no, por qué (no contesta, usuario o contraseña, sin perfiles, la URL apunta a otra dirección…). Nunca se manda Basic por http sin cifrar; si la cámara solo acepta eso, lo dice (`camara.prueba.basic_sin_cifrar`) y no se intenta
         fabricante:
           type: string
           nullable: true
@@ -8444,7 +8444,7 @@ components:
         servicios:
           type: array
           nullable: true
-          description: 'Agente (1.14): los vigilados, como los dijo; nulo si no los dice. Un vigilado inactivo pone al equipo en aviso'
+          description: 'Agente: los vigilados, como los dijo; nulo si no los dice. Un vigilado inactivo pone al equipo en aviso'
           items:
             type: object
             additionalProperties: false
@@ -8699,10 +8699,10 @@ components:
           description: Solo de lo medido
         horas:
           type: integer
-          description: Horas medidas en el mes (1.16). Con 0, `watts` y `kwhMes` no son un cero medido
+          description: Horas medidas en el mes. Con 0, `watts` y `kwhMes` no son un cero medido
         huecos:
           type: array
-          description: Tramos del mes sin datos (1.16), del más viejo. No cuentan como cero
+          description: Tramos del mes sin datos, del más viejo. No cuentan como cero
           items:
             $ref: '#/components/schemas/Hueco'
         puertos:
@@ -8732,7 +8732,7 @@ components:
     Hueco:
       type: object
       additionalProperties: false
-      description: Un tramo sin datos (1.16)
+      description: Un tramo sin datos
       properties:
         desde:
           type: string
@@ -9114,7 +9114,7 @@ components:
         switch:
           type: string
           pattern: ^[a-z][a-z0-9-]{0,23}$
-          description: Clave del switch. Falta = el principal (así son todas las de antes de 1.12)
+          description: Clave del switch. Falta = el principal
         id:
           type: string
           format: uuid
@@ -9406,7 +9406,7 @@ components:
         error:
           type: string
           nullable: true
-          description: 'Completo solo para admin. Lector y pared reciben el texto público (sin direcciones, usuarios ni URLs), aquí y en el evento `fuente` (1.16)'
+          description: 'Completo solo para admin. Lector y pared reciben el texto público (sin direcciones, usuarios ni URLs), aquí y en el evento `fuente`'
         textos:
           $ref: '#/components/schemas/Textos'
         cadaS:
@@ -9452,12 +9452,12 @@ components:
           type: integer
           nullable: true
           minimum: 0
-          description: 'La entrega más grande desde `mayorKbDesde`, para fijar lecturaKb. Desde 1.20 se guarda en el almacén del recolector: sobrevive a reinicios e instalaciones. Nulo = nunca ha entregado'
+          description: 'La entrega más grande desde `mayorKbDesde`, para fijar lecturaKb. Se guarda en el almacén del recolector: sobrevive a reinicios e instalaciones. Nulo = nunca ha entregado'
         mayorKbDesde:
           type: string
           format: date-time
           nullable: true
-          description: '1.20: desde cuándo se mide `mayorKb` (la primera entrega que se guardó). Nulo con `mayorKb` nulo'
+          description: 'Desde cuándo se mide `mayorKb` (la primera entrega que se guardó). Nulo con `mayorKb` nulo'
         fuentes:
           type: array
           description: Los id de Fuente que llena
@@ -9559,7 +9559,7 @@ components:
           - $ref: '#/components/schemas/VersionDisponible'
           nullable: true
           type: object
-          description: La que está lista en la laptop (1.15). Nula si la laptop no ha dicho nada o lo que dejó no se entiende
+          description: La que dejó el instalador. Nula si no ha dicho nada o lo que dejó no se entiende
       required:
       - version
       - commit
@@ -10123,7 +10123,7 @@ components:
         switch:
           type: string
           pattern: ^[a-z][a-z0-9-]{0,23}$
-          description: Clave del switch. Falta = el principal (así son todas las de antes de 1.12)
+          description: Clave del switch. Falta = el principal
         id:
           type: string
           format: uuid
@@ -10531,7 +10531,7 @@ components:
           type: boolean
         sinComprobar:
           type: boolean
-          description: 'Solo lo dice el syslog y nada leído lo confirma todavía (1.16): «según syslog, sin comprobar». Lo confirma una lectura por SNMP, SSH o RESTCONF, o un respaldo de configuración. Falta = falso'
+          description: 'Solo lo dice el syslog y nada leído lo confirma todavía: «según syslog, sin comprobar». Lo confirma una lectura por SNMP, SSH o RESTCONF, o un respaldo de configuración. Falta = falso'
         bloques:
           type: array
           items:
@@ -10952,7 +10952,7 @@ components:
         switch:
           type: string
           pattern: ^[a-z][a-z0-9-]{0,23}$
-          description: Clave del switch. Falta = el principal (así son todas las de antes de 1.12)
+          description: Clave del switch. Falta = el principal
         id:
           type: string
           format: uuid
@@ -10989,7 +10989,7 @@ components:
           description: 'Falso: se canceló, era de una vez y ya pasó, o está por confirmar'
         porConfirmar:
           type: boolean
-          description: 'Entró al importar y tiene aviso (1.16): no corre hasta que el dueño la confirme con PIN (`confirmarProgramada`). Falta = falso'
+          description: 'Entró al importar y tiene aviso: no corre hasta que el dueño la confirme con PIN (`confirmarProgramada`). Falta = falso'
         aviso:
           type: string
           nullable: true
@@ -11944,7 +11944,7 @@ components:
     PisoExportado:
       type: object
       additionalProperties: false
-      description: Un piso como se guarda (1.15)
+      description: Un piso como se guarda
       properties:
         id:
           type: string
@@ -12163,7 +12163,7 @@ components:
     ProgramadaImportada:
       type: object
       additionalProperties: false
-      description: 'Con `objeto: programada` en agrega y cambia (1.16): lo que hará, con el mismo aviso que daría `programar`'
+      description: 'Con `objeto: programada` en agrega y cambia: lo que hará, con el mismo aviso que daría `programar`'
       properties:
         switch:
           type: string

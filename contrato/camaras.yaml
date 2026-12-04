@@ -1,5 +1,4 @@
-# Cámaras genéricas (contrato 1.13): lo único que Tonatiuh le pregunta a una cámara ONVIF o RTSP. Lista cerrada. Nada de esto escribe.
-# Paso 4 de docs/superpowers/specs/2026-12-01-conectores-y-ficha-design.md. Tapo y Dahua siguen como están.
+# Cámaras genéricas: lo único que Tonatiuh le pregunta a una cámara ONVIF o RTSP. Lista cerrada. Nada de esto escribe. Tapo y Dahua van por go2rtc.
 version: 1.0.0
 reglas:
 - Solo se lee. A una cámara nunca se le manda nada que cambie algo en ella. No se mueve (PTZ), no se configura, no se le crean ni se le cambian usuarios ni contraseñas, no se reinicia y no se actualiza

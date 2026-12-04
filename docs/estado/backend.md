@@ -26,5 +26,7 @@
 ## Pendiente
 
 - El subcomando `recolector -wsd` ya no hace falta (lo hace el descubridor); se puede quitar cuando Release deje de usarlo.
-- `velocidad`: si el asistente dice que no con el recolector corriendo, deja de medir pero el conector sigue «corre» hasta el siguiente arranque (anotado en el código como `shortcut:`).
-- Contrato: `routerEstudio` (`GET /equipos/router`) conserva el nombre de la casa en su operationId; cambiarlo toca a Frontend.
+
+## No se hará en 0.1
+
+- `velocidad` no se apaga ni se vuelve a encender en caliente: si el asistente dice que no con el recolector corriendo, deja de medir, pero el conector sigue «corre» hasta que el recolector vuelva a arrancar (y entonces sale «apagado»). Por qué: los conectores se arman una sola vez al arrancar; rearmar uno en caliente es otra pieza del motor del recolector, y el caso solo pasa una vez, en el primer arranque, sin medir de más. Queda anotado en el código como `shortcut:`.

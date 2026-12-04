@@ -347,7 +347,7 @@ hallazgo.tplink_contrasena.que: "The TP-Link didn't accept the username or passw
 hallazgo.tplink_contrasena.revisar: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; Tonatiuh won't try again until they change, so the owner is never locked out of their TP-Link"
 hallazgo.tplink_rechazo.que: "The TP-Link refused the login (password or protocol)"
 hallazgo.tplink_rechazo.revisar: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; if they're right, the device wants another protocol and it should be reported. Tonatiuh won't try again until the secrets change"
-lugar.estudio: "TP-Link Wi-Fi"
+lugar.wifi_tplink: "TP-Link Wi-Fi"
 lugar.visto_hace: "seen {hace} ago"
 direccion.se_ve: "Seen at {ip}"
 direccion.se_vio: "Seen at {ip} recently"
@@ -592,7 +592,7 @@ tendencia.sin_pruebas: {one: "There is {n} cable test; two are needed", other: "
 tendencia.revisar.cable: "Check the cable and connector, and try another port"
 tendencia.revisar.senal: "See whether the device or the AP moved, or the channel changed"
 
-# Wi-Fi blocking (1.9)
+# Wi-Fi blocking
 error.bloqueo.no_configurado: "Wi-Fi blocking is not configured on the executor"
 error.bloqueo.intocables: "The untouchables list is unusable ({motivo}): nothing is touched"
 error.bloqueo.intocable: "“{nombre}” ({mac}) is untouchable: it cannot be blocked"
@@ -632,7 +632,7 @@ linea.bloqueo.bloquear: "Blocked on Wi-Fi: {nombre}"
 linea.bloqueo.desbloquear: "Unblocked on Wi-Fi: {nombre}"
 linea.bloqueo.revisar: "Tried to change a Wi-Fi block and the result is unknown: {nombre}"
 
-# Device record and versions (1.10)
+# Device record and versions
 error.ficha.fecha: "{campo}: not a calendar day"
 error.ficha.garantia: "The warranty cannot end before the purchase"
 error.ficha.etiquetas: {one: "Up to {n} tag per device", other: "Up to {n} tags per device"}

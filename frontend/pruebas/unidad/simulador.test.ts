@@ -103,3 +103,28 @@ describe('el simulador cumple el contrato', () => {
     for (const m of t.match(/\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi) ?? []) expect(m.toLowerCase().startsWith('00:00:5e:00:53:'), m).toBe(true);
   });
 });
+
+describe('primer arranque (contrato 0.1)', () => {
+  it('código malo, tope al quinto y, ya hecho, nada', async () => {
+    const { servidor } = crear() as any;
+    await new Promise<void>((ok) => servidor.listen(0, '127.0.0.1', ok));
+    const base = `http://127.0.0.1:${servidor.address().port}`;
+    const post = async (r: string, b: object) => { const x = await fetch(`${base}${r}`, { method: 'POST', body: JSON.stringify(b) }); return [x.status, x.status === 204 ? null : await x.json()] as const; };
+    try {
+      expect((await (await fetch(`${base}/api/v1/primer-arranque`)).json()).pendiente).toBe(false);
+      await post('/__sim', { primerArranque: true });
+      expect((await post('/api/v1/primer-arranque/reclamar', { codigo: 'ZZZZ9999' }))[0]).toBe(401);
+      const [c, b] = await post('/api/v1/primer-arranque/reclamar', { codigo: 'abcd2345' });
+      expect(c).toBe(200);
+      const fin = { ficha: b.ficha, idioma: 'es', admin: { usuario: 'casa', contrasena: 'una-contrasena-larga' }, pin: '246810', velocidad: true };
+      expect((await post('/api/v1/primer-arranque/terminar', { ...fin, ficha: 'x'.repeat(48) }))[0]).toBe(401);
+      expect((await post('/api/v1/primer-arranque/terminar', { ...fin, pin: '123' }))[0]).toBe(400);
+      expect((await post('/api/v1/primer-arranque/terminar', fin))[0]).toBe(204);
+      expect((await (await fetch(`${base}/api/v1/primer-arranque`)).json()).pendiente).toBe(false);
+      expect((await post('/api/v1/primer-arranque/reclamar', { codigo: 'ABCD2345' }))[0]).toBe(404);
+      await post('/__sim', { primerArranque: true });
+      for (let i = 0; i < 5; i++) await post('/api/v1/primer-arranque/reclamar', { codigo: 'ZZZZ9999' });
+      expect(await post('/api/v1/primer-arranque/reclamar', { codigo: 'ABCD2345' })).toMatchObject([429, { codigo: 'tope' }]);
+    } finally { servidor.closeAllConnections(); servidor.close(); }
+  });
+});

@@ -503,7 +503,7 @@ test('línea de tiempo: los filtros van al servidor y a la dirección; lo nuevo 
   await entrar(page, casa);
   await ir(page, casa, '/operacion/cambios?equipo=switch&tipo=plan&q=Gi0%2F13&desde=2026-01-02&hasta=2026-01-03&tipo2=x');
   await page.waitForTimeout(500);
-  expect(Object.fromEntries(pedidas[0]!)).toMatchObject({ equipo: 'switch', tipo: 'plan', q: 'Gi0/13', desde: new Date('2026-01-02T00:00:00-06:00').toISOString(), hasta: new Date(new Date('2026-01-04T00:00:00-06:00').getTime() - 1).toISOString() });
+  expect(Object.fromEntries(pedidas[0]!)).toMatchObject({ equipo: 'switch', tipo: 'plan', q: 'Gi0/13', desde: new Date('2026-01-02T00:00:00Z').toISOString(), hasta: new Date(new Date('2026-01-04T00:00:00Z').getTime() - 1).toISOString() });
   await expect(page.getByText('Ningún cambio con esos filtros.')).toBeVisible();
   await page.getByRole('button', { name: 'Quitar filtros' }).click();
   await expect(page).toHaveURL(/cambios\?tipo2=x$/);

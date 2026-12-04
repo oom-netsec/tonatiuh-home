@@ -12,16 +12,16 @@
   import Numero from '#lib/componentes/Numero.svelte';
   import Titulo from '#lib/componentes/Titulo.svelte';
   const r = usar('salud', () => pedir(api.GET('/operacion/salud')), 'salud');
-  const rPi = usar('pi', () => pedir(api.GET('/operacion/pi')), 'fuentes');
+  const rHost = usar('host', () => pedir(api.GET('/operacion/host')), 'fuentes');
   const rF = usar('fuentes', () => pedir(api.GET('/ajustes/fuentes')), 'fuentes');
   const rI = usar('internet', () => pedir(api.GET('/operacion/internet')), 'salud');
   const eq = usarEquipos(), vencen = $derived((eq.datos ?? []).filter((e) => e.etapa === 'en_uso' && vence(e) === 'pronto').length);
   const NIVEL = { problema: ['caido', di('operacion.problema')], revisar: ['aviso', di('operacion.revisar')], info: ['info', di('operacion.saber')] } as const;
   const ORDEN = { problema: 0, revisar: 1, info: 2 };
   const cuantos = (l: E['Hallazgo'][], n: E['Hallazgo']['nivel']) => l.filter((h) => h.nivel === n).length;
-  const volt = (p: E['SaludPi']) => p.voltajeConocido !== false, freno = (p: E['SaludPi']) => volt(p) && p.frenoConocido !== false;
-  const pi = (p: E['SaludPi']) => [volt(p) && p.bajoVoltajeAhora && di('operacion.bajoVoltajeAhora'), freno(p) && p.frenadaAhora && di('operacion.frenadaAhora'), volt(p) && !p.bajoVoltajeAhora && p.bajoVoltajeDesdeArranque && di('operacion.tuvoBajoVoltajeDesde'), freno(p) && !p.frenadaAhora && p.frenadaDesdeArranque && di('operacion.frenoDesdeArranco')].filter(Boolean);
-  const pie = (p: E['SaludPi']) => di('operacion.encendidaHace', { discoLibreGb: p.discoLibreGb == null ? '' : di('operacion.gbLibres', { discoLibreGb: num(p.discoLibreGb, 1) }), encendidoH: duracion(p.encendidoH * 60) });
+  // Voltaje y freno solo los sabe una Raspberry Pi (contrato 0.1).
+  const avisos = (p: E['SaludHost']) => (p.esRaspberry ? [p.bajoVoltajeAhora && di('operacion.bajoVoltajeAhora'), p.frenadaAhora && di('operacion.frenadaAhora'), !p.bajoVoltajeAhora && p.bajoVoltajeDesdeArranque && di('operacion.tuvoBajoVoltajeDesde'), !p.frenadaAhora && p.frenadaDesdeArranque && di('operacion.frenoDesdeArranco')].filter(Boolean) : []);
+  const pie = (p: E['SaludHost']) => di('operacion.encendidaHace', { discoLibreGb: p.discoLibreGb == null ? '' : di('operacion.gbLibres', { discoLibreGb: num(p.discoLibreGb, 1) }), encendidoH: duracion(p.encendidoH * 60) });
 </script>
 
 <Titulo titulo={di('operacion.salud')} />
@@ -44,10 +44,10 @@
       <dl class="cifras"><div><dt>{di('operacion.latencia')}</dt><dd><Numero v={n.latenciaMs} u="ms" /></dd></div><div><dt>{di('operacion.perdida')}</dt><dd><Numero v={n.perdidaPct} d={1} u="%" /></dd></div><div><dt>{di('operacion.bajadaMedida')}</dt><dd><Numero v={n.bajadaMbps} u="Mb/s" /></dd></div><div><dt>{di('operacion.subidaMedida')}</dt><dd><Numero v={n.subidaMbps} u="Mb/s" /></dd></div></dl>
       {#if n.caidoMin7d != null}<p>{di('operacion.sinInternet7Dias', { caidoMin7d: n.caidoMin7d ? `${num(n.caidoMin7d)} min` : di('operacion.nada') })}</p>{/if}<p class="tenue">{di('operacion.n7Dias30Velocidad', { caidas7d: di('operacion.caidas2', { n: n.caidas7d }), caidas30d: num(n.caidas30d), velocidadMedida: hace(n.velocidadMedida), ultimaCaida: n.ultimaCaida ? di('operacion.ultimaDuro', { minutos: duracion(n.ultimaCaida.minutos) }) : '' })}</p>
     {/snippet}</Cargar></section>
-    <section><h2>{di('operacion.servidor2')}</h2><Cargar r={rPi} forma="cifras">{#snippet children(p)}
+    <section class="host"><h2>{di('operacion.servidor2')}</h2><Cargar r={rHost} forma="cifras">{#snippet children(p)}
       <dl class="cifras"><div><dt>{di('operacion.temperatura')}</dt><dd><Numero v={p.temperatura} d={1} u="°C" /></dd></div><div><dt>{di('operacion.memoria')}</dt><dd><Numero v={p.ramPct} u="%" /></dd></div><div><dt>{di('operacion.disco')}</dt><dd><Numero v={p.discoPct} u="%" /></dd></div><div><dt>{di('operacion.carga')}</dt><dd><Numero v={p.carga} d={2} /></dd></div></dl>
-      {#each pi(p) as a (a)}<p class="t-aviso fila"><Icono n="aviso" t={16} /> {a}</p>{/each}
-      <p class="tenue">{#if !volt(p)}<Icono n="desconocido" t={16} /> {di('operacion.pudoLeerVoltajeSabe')}{:else}{!p.bajoVoltajeAhora && !p.bajoVoltajeDesdeArranque ? di('operacion.buenVoltaje', { p: freno(p) && !p.frenadaAhora && !p.frenadaDesdeArranque ? di('operacion.sinFrenarse') : '' }) : ''}{#if !freno(p)}<Icono n="desconocido" t={16} /> {di('operacion.sabeHaFrenado')}{/if}{/if} {pie(p)}</p>
+      {#each avisos(p) as a (a)}<p class="t-aviso fila"><Icono n="aviso" t={16} /> {a}</p>{/each}
+      <p class="tenue">{#if p.esRaspberry && !p.bajoVoltajeAhora && !p.bajoVoltajeDesdeArranque}{di('operacion.buenVoltaje', { p: !p.frenadaAhora && !p.frenadaDesdeArranque ? di('operacion.sinFrenarse') : '' })}{/if}{pie(p)}</p>
     {/snippet}</Cargar></section>
     <section><h2>{di('operacion.fuentes')}</h2><Cargar r={rF}>{#snippet children(l)}{@const mal = l.filter((f) => f.estado !== 'ok')}
       <ul>{#each mal as f (f.id)}<li class="fuente"><Icono n={f.estado === 'caido' ? 'caido' : 'aviso'} t={16} /><b>{FUENTE[f.id] ?? f.id}</b><span class="tenue">{f.error ?? di('operacion.sinDetalle')}, {hace(f.ultimaBuena)}</span></li>{/each}</ul>

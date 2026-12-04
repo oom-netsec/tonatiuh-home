@@ -18,6 +18,7 @@
   import { ui } from '#lib/estado/ui.svelte';
   import { macFicha } from '#lib/red/fichaWifi';
   import Numero from '#lib/componentes/Numero.svelte';
+  import EnTuRed from '#lib/equipos/EnTuRed.svelte';
 
   const rP = usarPaneles();
   // El que la persona marcó, una vez al entrar.
@@ -39,6 +40,10 @@
   const traficoSel = $derived.by(() => { const l = rDiagrama.datos?.enlaces.find((x) => x.a.equipo === elegido || (x.b.equipo === elegido && x.b.puerto)); return l ? r?.trafico.find((t) => t.enlace === l.id) : undefined; });
 </script>
 
+<!-- Inventario vacío (instalación nueva): la portada es lo que se ve en la red. -->
+{#if rEquipos.datos?.length === 0}
+<EnTuRed />
+{:else}
 <Tira />
 <section class="portada" class:con-tira={!!rP.datos?.paneles.length} aria-label={di('casa.casa2')}>
   <div class="escena"><Casa {equipos} enlaces={rDiagrama.datos?.enlaces} trafico={r?.trafico} {estadoDe} bind:piso bind:elegido /></div>
@@ -100,6 +105,7 @@
   </aside>
 </section>
 
+{/if}
 <style>
   .portada { position: relative; display: grid; grid-template-columns: minmax(min(19rem, 26vw), 1fr) minmax(0, 2.3fr) minmax(17rem, 1fr); min-height: calc(100dvh - 4.5rem - 2rem); margin-bottom: -4rem; isolation: isolate; }
   .portada::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 46%; width: 96%; height: 108%; translate: -50% -50%; background: var(--halo) center / 100% 100% no-repeat; opacity: 0.34; pointer-events: none; }

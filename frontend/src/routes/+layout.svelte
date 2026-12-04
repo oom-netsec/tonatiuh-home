@@ -1,7 +1,8 @@
 <script lang="ts">
   import '../app.css';
   import { untrack, type Snippet } from 'svelte';
-  import { afterNavigate, onNavigate } from '$app/navigation';
+  import { afterNavigate, goto, onNavigate } from '$app/navigation';
+  import { api, pedir } from '#lib/api/cliente';
   import { page } from '$app/state';
   import { di, idioma, REGION } from '#lib/idioma/idioma.svelte';
   import { escena } from '#lib/estado/escena.svelte';
@@ -26,7 +27,7 @@
 
   let { children }: { children: Snippet } = $props();
 
-  const enPared = $derived(page.url.pathname === '/pared');
+  const enPared = $derived(page.url.pathname === '/pared'), enAsistente = $derived(page.url.pathname === '/primer-arranque');
   const tema = $derived(escena.tema ?? sesion.datos?.preferencias.tema ?? temaGuardado());
   const yaEntro = () => { try { return sessionStorage.getItem('tonatiuh.entrada') === '1'; } catch { return true; } };
   let entrada = $state(!yaEntro() && !matchMedia('(prefers-reduced-motion: reduce)').matches && location.pathname !== '/pared');
@@ -50,6 +51,8 @@
   $effect(() => { nivel.pared = enPared || sesion.rol === 'pared'; });
 
   void sesion.mirar();
+  // Sin sesión y sin primera cuenta: al asistente (contrato 0.1).
+  $effect(() => { if (sesion.estado === 'fuera' && !enAsistente) untrack(() => void pedir(api.GET('/primer-arranque')).then((p) => { if (p.pendiente) void goto('/primer-arranque', { replaceState: true }); }, () => {})); });
   $effect(() => {
     if (sesion.estado !== 'dentro') return;
     vivo.empezar();
@@ -138,6 +141,8 @@
 {#if nivel.actual !== 'base'}<div class="luz" aria-hidden="true" bind:this={luz}></div>{/if}
 {#if enPared}
   {#key casaPuesta}{@render children()}{/key}
+{:else if enAsistente}
+  {@render children()}
 {:else if sesion.estado === 'dentro'}
   <a class="saltar no-imprime" href="#contenido">{di('comun.saltarContenido')}</a>
   <Barra />

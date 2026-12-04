@@ -171,6 +171,14 @@ func TestEncendidosDeFabrica(t *testing.T) {
 			t.Errorf("%s: %+v", f.ID, e[f.ID])
 		}
 	}
+	mods, _ := armar(t, `{}`, nil)
+	for _, m := range mods {
+		if m.Fuente == "velocidad" { // antes del primer arranque nadie dijo que sí: no sale a internet
+			if x, err := m.Leer(t.Context(), lectura.Ordenes{}); x != nil || err != nil {
+				t.Error("sin contestar todavía no mide", x, err)
+			}
+		}
+	}
 	d := t.TempDir()
 	aj := filepath.Join(d, "ajustes.json")
 	os.WriteFile(aj, []byte(`{"idioma":"es","velocidad":false}`), 0o644)
@@ -178,14 +186,14 @@ func TestEncendidosDeFabrica(t *testing.T) {
 		t.Error("dijo que no:", e["velocidad"])
 	}
 	os.WriteFile(aj, []byte(`{"idioma":"es","velocidad":true}`), 0o644)
-	mods, e := armar(t, `{"ajustes": "`+aj+`"}`, nil)
+	mods, e = armar(t, `{"ajustes": "`+aj+`"}`, nil)
 	if e["velocidad"].Estado != "corre" {
 		t.Fatal(e["velocidad"])
 	}
 	os.WriteFile(aj, []byte(`{"idioma":"es","velocidad":false}`), 0o644) // lo cambió el asistente con el recolector ya corriendo
 	for _, m := range mods {
 		if m.Fuente == "velocidad" {
-			if x, err := m.Leer(t.Context(), lectura.Ordenes{}); err == nil || x != nil || !strings.Contains(err.Error(), "primer arranque") {
+			if x, err := m.Leer(t.Context(), lectura.Ordenes{}); err != nil || x != nil {
 				t.Error("no mide si se dijo que no", x, err)
 			}
 		}

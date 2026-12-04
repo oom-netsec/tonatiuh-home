@@ -124,7 +124,7 @@ func TestCopiarPorElServidor(t *testing.T) {
 		t.Fatal(err)
 	}
 	llave := firma.Llave("0123456789abcdef0123456789abcdef")
-	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(b.a, c, &Luz{}, nil))}
+	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(b.a.guardia, b.a, c, &Luz{}, nil))}
 	go srv.Serve(l)
 	defer srv.Close()
 	cl := firma.NuevoCliente(ruta, llave)
@@ -183,13 +183,13 @@ func TestSinTFTPPropioNoSeLePideNada(t *testing.T) {
 		t.Fatal("se le escribió al switch")
 	}
 	w := httptest.NewRecorder()
-	Servidor(b.a, c, &Luz{}, nil).ServeHTTP(w, httptest.NewRequest("GET", "/config", nil))
+	Servidor(b.a.guardia, b.a, c, &Luz{}, nil).ServeHTTP(w, httptest.NewRequest("GET", "/config", nil))
 	if w.Code != 503 || !strings.Contains(w.Body.String(), "sin_tftp") {
 		t.Fatal(w.Code, w.Body)
 	}
 	c.Publicado = true
 	w = httptest.NewRecorder()
-	Servidor(b.a, c, &Luz{}, nil).ServeHTTP(w, httptest.NewRequest("GET", "/config", nil))
+	Servidor(b.a.guardia, b.a, c, &Luz{}, nil).ServeHTTP(w, httptest.NewRequest("GET", "/config", nil))
 	if w.Code >= 300 {
 		t.Fatal(w.Code, w.Body)
 	}

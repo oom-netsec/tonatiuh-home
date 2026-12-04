@@ -16,12 +16,19 @@ type Otro struct {
 	C     *Copiador
 }
 
-// Servidor atiende al núcleo por el socket. Va detrás de firma.Exigir. a y c son los del principal; otros, los demás switches: lo que
-// se pide va al de su clave (en el cuerpo o en ?switch=), y lo que se busca por id, al que lo tenga.
-func Servidor(a *Acciones, c *Copiador, luz *Luz, b *Bloqueos, otros ...Otro) http.Handler {
+// Servidor atiende al núcleo por el socket. Va detrás de firma.Exigir. g es la guardia del PIN; a y c, los del principal (nulos sin
+// switch: cada escritura dice no_configurado); otros, los demás switches: lo que se pide va al de su clave (en el cuerpo o en ?switch=),
+// y lo que se busca por id, al que lo tenga.
+func Servidor(g *Guardia, a *Acciones, c *Copiador, luz *Luz, b *Bloqueos, otros ...Otro) http.Handler {
 	m := http.NewServeMux()
-	todas := []*Acciones{a}
+	var todas []*Acciones
+	if a != nil {
+		todas = append(todas, a)
+	}
 	de := func(clave string) (*Acciones, *Copiador, error) {
+		if (clave == "" || clave == "switch") && a == nil {
+			return nil, nil, sinSwitch
+		}
 		if clave == "" || clave == "switch" {
 			return a, c, nil
 		}
@@ -37,7 +44,7 @@ func Servidor(a *Acciones, c *Copiador, luz *Luz, b *Bloqueos, otros ...Otro) ht
 	}
 	// buscar: el primero que conoce ese id; si ninguno, lo que dice el principal (no existe)
 	buscar := func(f func(*Acciones) error) error {
-		var err error
+		err := error(fallo.NoExiste("Esa acción no existe").T("error.accion.no_existe"))
 		for _, x := range todas {
 			if err = f(x); fallo.De(err) == nil || fallo.De(err).HTTP != http.StatusNotFound {
 				return err
@@ -46,20 +53,23 @@ func Servidor(a *Acciones, c *Copiador, luz *Luz, b *Bloqueos, otros ...Otro) ht
 		return err
 	}
 	m.HandleFunc("GET /switches", func(w http.ResponseWriter, _ *http.Request) { // a los que se puede escribir, el principal primero
-		l := []string{"switch"}
+		l := []string{}
+		if a != nil {
+			l = append(l, "switch")
+		}
 		for _, x := range otros {
 			l = append(l, x.Clave)
 		}
 		responder(w, l, nil)
 	})
 	m.HandleFunc("GET /salud", func(w http.ResponseWriter, _ *http.Request) {
-		firma.Responder(w, map[string]bool{"pin": a.guardia.Activa()})
+		firma.Responder(w, map[string]bool{"pin": g.Activa()})
 	})
 	m.HandleFunc("POST /pin", func(w http.ResponseWriter, r *http.Request) {
 		var o ordenes.PIN
 		err := firma.Leer(r, &o)
 		if err == nil {
-			err = a.guardia.Verificar(o.PIN)
+			err = g.Verificar(o.PIN)
 		}
 		if err != nil {
 			firma.Responder(w, err)
@@ -71,7 +81,7 @@ func Servidor(a *Acciones, c *Copiador, luz *Luz, b *Bloqueos, otros ...Otro) ht
 		var o ordenes.PIN
 		err := firma.Leer(r, &o)
 		if err == nil {
-			err = a.guardia.Fijar(o.PIN)
+			err = g.Fijar(o.PIN)
 		}
 		if err != nil {
 			firma.Responder(w, err)
@@ -229,6 +239,9 @@ func Servidor(a *Acciones, c *Copiador, luz *Luz, b *Bloqueos, otros ...Otro) ht
 	})
 	return m
 }
+
+// sinSwitch: la instalación de fábrica no tiene switch; escribir en él no está configurado.
+var sinSwitch = fallo.NoDisponible("no_configurado", "No hay switch configurado en el ejecutor").T("error.switch.no_configurado").Con(map[string]any{"motivo": "no_configurado"})
 
 func responder(w http.ResponseWriter, datos any, err error) {
 	if err != nil {

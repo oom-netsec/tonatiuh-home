@@ -5,6 +5,6 @@ api: {listen: "", unix_listen: /run/video/go2rtc.sock}
 rtsp: {listen: ""}
 webrtc:
   listen: ":8555"
-  candidates: ["${IP_LAN}:${PUERTO_WEBRTC}", "${IP_VPN}:${PUERTO_WEBRTC}"]
+  candidates: ["${IP_LAN}:${PUERTO_WEBRTC}"]
   ice_servers: [] # nada de STUN de internet: todo se queda en la LAN
 log: {level: warn}

@@ -46,10 +46,12 @@ import (
 	"tonatiuh/backend/internal/informes"
 	"tonatiuh/backend/internal/inventario"
 	"tonatiuh/backend/internal/lectura"
+	"tonatiuh/backend/internal/mantenimiento"
 	"tonatiuh/backend/internal/migraciones"
 	"tonatiuh/backend/internal/ordenes"
 	"tonatiuh/backend/internal/oui"
 	"tonatiuh/backend/internal/paneles"
+	"tonatiuh/backend/internal/primer"
 	"tonatiuh/backend/internal/programadas"
 	"tonatiuh/backend/internal/registro"
 	"tonatiuh/backend/internal/reloj"
@@ -67,12 +69,20 @@ type config struct {
 	Escucha string         `json:"escucha"` // 127.0.0.1:8080, o unix:/run/…/api.sock; delante va la puerta con TLS
 	Hosts   []string       `json:"hosts"`
 	Puertas []netip.Prefix `json:"puertas"` // de quién se cree X-Forwarded-For
-	Zona    string         `json:"zona"`
+	Zona    string         `json:"zona"` // vacía: la de TZ (la del host, que pone el instalador); sin TZ, UTC
 	Datos   string         `json:"datos"`
 	Syslog  string         `json:"syslog"`
 	OUI     string         `json:"oui"`
 	Ancla   string         `json:"ancla"`  // archivo del último renglón verificado de la bitácora, fuera de datos
 	Avisos  string         `json:"avisos"` // carpeta con lo que release deja dicho para Salud; sin ella, /avisos
+	CA      string         `json:"ca"`     // certificado de la CA local que genera la puerta, para su huella en el primer arranque
+	MQTT    *struct {
+		Carpeta string `json:"carpeta"` // CA y certificado del broker de los agentes; mosquitto la monta y recarga (0.1)
+	} `json:"mqtt"`
+	Copias *struct {
+		Destino       string   `json:"destino"`
+		Destinatarios []string `json:"destinatarios"` // llaves públicas age; sin ninguna, no se copia (nunca en claro)
+	} `json:"copias"`
 	Agentes *struct {
 		Carpeta string `json:"carpeta"` // donde se deja agentes.json para que el host arme el passwd y la ACL de mosquitto (1.14)
 	} `json:"agentes"`
@@ -166,7 +176,7 @@ func abrir(c config, log *slog.Logger) (n *nucleo, err error) {
 		return nil, errors.New("configuración incompleta: datos, hosts y ancla son obligatorios")
 	}
 	n = &nucleo{log: log, avisar: func(string, string, int) {}}
-	if n.zona, err = time.LoadLocation(c.Zona); err != nil {
+	if n.zona, err = time.LoadLocation(cmp.Or(c.Zona, os.Getenv("TZ"))); err != nil {
 		return nil, err
 	}
 	if err = os.MkdirAll(c.Datos, 0o700); err != nil {
@@ -216,7 +226,7 @@ func (n *nucleo) crearAdmin(usuario string) error {
 	if a != b {
 		return errors.New("no coinciden; no se guardó nada")
 	}
-	_, err = n.ses.Crear(context.Background(), sesiones.Datos{Usuario: usuario, Nombre: usuario, Rol: sesiones.Admin, Contrasena: &a}, "la Pi", "127.0.0.1")
+	_, err = n.ses.Crear(context.Background(), sesiones.Datos{Usuario: usuario, Nombre: usuario, Rol: sesiones.Admin, Contrasena: &a}, "la consola", "127.0.0.1")
 	return err
 }
 
@@ -265,7 +275,7 @@ func (n *nucleo) maqueta(ruta, datos string) error {
 	if err != nil {
 		return err
 	}
-	puestos, mal, err := n.inv.PonerRotulos(context.Background(), inventario.Actor{Quien: "la Pi", Desde: "127.0.0.1"}, l)
+	puestos, mal, err := n.inv.PonerRotulos(context.Background(), inventario.Actor{Quien: "la consola", Desde: "127.0.0.1"}, l)
 	for _, m := range mal {
 		n.log.Error("rótulo que no casa", "cual", m)
 	}
@@ -320,8 +330,15 @@ func (n *nucleo) atender(c config) error {
 	}
 	ejec, rec := firma.NuevoCliente(c.Ejecutor.Socket, llaveE), firma.NuevoCliente(c.Recolector.Socket, llaveR)
 	s, err := servidor.Nuevo(servidor.Config{Hosts: c.Hosts, Puertas: c.Puertas, Zona: n.zona, Syslog: c.Syslog, Version: arranque.Version, Commit: arranque.Commit, Ahora: time.Now,
-		Datos: c.Datos, Avisos: cmp.Or(c.Avisos, "/avisos")}, n.log)
+		Datos: c.Datos, Avisos: cmp.Or(c.Avisos, "/avisos"), CA: c.CA}, n.log)
 	if err != nil {
+		return err
+	}
+	hayAdmin, err := n.ses.HayAdmin(ctx)
+	if err != nil {
+		return err
+	}
+	if s.Primer, err = primer.Abrir(c.Datos, time.Now, hayAdmin); err != nil {
 		return err
 	}
 	if s.Desde, err = servidor.Arranco(ctx, n.operacion, arranque.Version, time.Now()); err != nil {
@@ -446,6 +463,29 @@ func (n *nucleo) atender(c config) error {
 			return errors.Join(err, s.Respaldos.Automatico(ctx, ok))
 		})
 	})
+	if c.MQTT != nil { // los nombres y las IP del certificado, los mismos con que se llega a la API
+		m := mantenimiento.CertMQTT{Carpeta: c.MQTT.Carpeta, Ahora: time.Now}
+		for _, h := range c.Hosts {
+			if net.ParseIP(h) != nil {
+				m.IPs = append(m.IPs, h)
+			} else {
+				m.Nombres = append(m.Nombres, h)
+			}
+		}
+		wg.Go(func() {
+			arranque.Cada(ctx, n.log, "certificado del MQTT", 12*time.Hour, func(context.Context) error { _, err := m.Revisar(); return err })
+		})
+	}
+	if c.Copias != nil { // días 1 y 15: las dos bases (copia consistente) y los ajustes del primer arranque, cifrados con age
+		r := mantenimiento.Respaldo{Destino: c.Copias.Destino, Destinatarios: c.Copias.Destinatarios, Ahora: func() time.Time { return time.Now().In(n.zona) },
+			Preparar: func(d string) error {
+				b, _ := os.ReadFile(filepath.Join(c.Datos, servidor.ArchivoAjustes))
+				return errors.Join(n.operacion.Copiar(ctx, filepath.Join(d, "operacion.db")), n.series.Copiar(ctx, filepath.Join(d, "series.db")), os.WriteFile(filepath.Join(d, servidor.ArchivoAjustes), b, 0o600))
+			}}
+		wg.Go(func() {
+			arranque.Cada(ctx, n.log, "copia cifrada", time.Hour, func(ctx context.Context) error { _, err := r.Correr(ctx); return err })
+		})
+	}
 	wg.Go(func() {
 		arranque.Cada(ctx, n.log, "respaldos en vivo", 30*time.Second, func(ctx context.Context) error { s.Respaldos.Revisar(ctx); return nil })
 	})

@@ -329,24 +329,24 @@ lugar.switch_descripcion: {datos: {puerto: puerto, descripcion: cadena}, texto: 
 lugar.switch_detras: {datos: {puerto: puerto, de: cadena}, texto: "switch {puerto} (detrás de {de})"}
 lugar.no_esta: {datos: {donde: texto}, texto: "no está; lo último fue {donde}"}
 lugar.fuera: {datos: {}, texto: "fuera"}
-lugar.estudio: {datos: {}, texto: "estudio (Wi-Fi del TP-Link)"}
-lugar.tplink: {datos: {}, texto: "vía TP-Link estudio"}
+lugar.estudio: {datos: {}, texto: "Wi-Fi del TP-Link"}
+lugar.tplink: {datos: {}, texto: "vía TP-Link"}
 tplink.sin_senal: {datos: {}, texto: "El TP-Link no da la señal"}
 tplink.ocupado: {datos: {}, texto: "Hay otra sesión de administrador abierta en el TP-Link: no se expulsa; se reintenta en la siguiente vuelta"}
 tplink.bloqueado: {datos: {}, texto: "El TP-Link bloqueó la entrada por demasiados intentos (2 h): no se reintenta hasta que pase"}
 tplink.contrasena: {datos: {}, texto: "El TP-Link no aceptó el usuario o la contraseña: no se reintenta hasta que cambien los secretos"}
 tplink.sesion_propia: {datos: {}, texto: "La sesión anterior de Tonatiuh en el TP-Link no se cerró: no se abre otra hasta que el aparato la caduque"}
-error.bloqueo.solo_cisco: {datos: {}, texto: "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link del estudio"}
+error.bloqueo.solo_cisco: {datos: {}, texto: "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link"}
 error.diagrama.solo_comunes: {datos: {}, texto: "Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)"}
 hallazgo.conector_cerca_tope.que: {datos: {conector: cadena, kb: entero, tope: entero}, texto: "La entrega más grande de «{conector}» fue de {kb} KB: más de la mitad de su tope ({tope} KB)"}
 hallazgo.conector_cerca_tope.revisar: {datos: {}, texto: "Subir su lecturaKb en conectores.yaml antes de que se descarte una lectura"}
 diagrama.grupo.comunes: {datos: {}, texto: "Dispositivos comunes"}
 tplink.rechazo: {datos: {}, texto: "El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos"}
-hallazgo.tplink_bloqueado.que: {datos: {}, texto: "El TP-Link del estudio bloqueó la entrada por demasiados intentos"}
+hallazgo.tplink_bloqueado.que: {datos: {}, texto: "El TP-Link bloqueó la entrada por demasiados intentos"}
 hallazgo.tplink_bloqueado.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras"}
-hallazgo.tplink_contrasena.que: {datos: {}, texto: "El TP-Link del estudio no aceptó el usuario o la contraseña"}
+hallazgo.tplink_contrasena.que: {datos: {}, texto: "El TP-Link no aceptó el usuario o la contraseña"}
 hallazgo.tplink_contrasena.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link"}
-hallazgo.tplink_rechazo.que: {datos: {}, texto: "El TP-Link del estudio rechazó la entrada (la contraseña o el protocolo)"}
+hallazgo.tplink_rechazo.que: {datos: {}, texto: "El TP-Link rechazó la entrada (la contraseña o el protocolo)"}
 hallazgo.tplink_rechazo.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos"}
 lugar.visto_hace: {datos: {hace: segundos}, texto: "visto hace {hace}"}
 direccion.se_ve: {datos: {ip: ip}, texto: "Se ve en {ip}"}
@@ -369,10 +369,10 @@ plan.paso.lugar: {datos: {}, texto: "Hereda su lugar en el plano: que quede inst
 plan.paso.video: {datos: {}, texto: "Vuelve a poner la contraseña de la cámara: la anterior era del otro aparato."}
 plan.paso.mac_privada: {datos: {}, texto: "El nuevo usa MAC privada: desactívala en el equipo o su nombre se perderá cuando cambie."}
 accion.sin_pin: {datos: {}, texto: "No hay PIN configurado en el ejecutor"}
-respaldo.equipo.switch: {datos: {}, texto: "Switch 3560-CX"}
+respaldo.equipo.switch: {datos: {}, texto: "Switch"}
 respaldo.equipo.ewc: {datos: {}, texto: "EWC (Wi-Fi Cisco)"}
 respaldo.equipo.modem: {datos: {}, texto: "Módem Proveedor"}
-respaldo.equipo.tplink: {datos: {}, texto: "TP-Link del estudio"}
+respaldo.equipo.tplink: {datos: {}, texto: "TP-Link"}
 respaldo.equipo.dvr: {datos: {}, texto: "DVR de cámaras"}
 respaldo.equipo.otro: {datos: {}, texto: "Otro equipo"}
 
@@ -729,3 +729,6 @@ error.primer_arranque.vencido: {datos: {}, texto: "El código venció: crea la c
 error.primer_arranque.ficha: {datos: {}, texto: "La ficha no vale o venció: vuelve a escribir el código"}
 error.primer_arranque.hecho: {datos: {}, texto: "El primer arranque ya se hizo"}
 error.primer_arranque.tope: {datos: {segundos: segundos}, texto: "Demasiados intentos: espera {segundos} s"}
+error.pin.formato: {datos: {}, texto: "El PIN es de 6 a 8 dígitos"}
+error.pin.puesto: {datos: {}, texto: "Ya hay PIN: no se cambia desde el asistente"}
+error.sin_datos.ca: {datos: {}, texto: "Todavía no hay CA local: espera a que arranque la puerta"}

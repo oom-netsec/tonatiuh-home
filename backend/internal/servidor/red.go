@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 	"maps"
 	"math"
 	"net/netip"
@@ -13,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/google/uuid"
 
@@ -819,4 +820,27 @@ func (s *Servidor) Buscar(_ context.Context, q api.BuscarRequestObject) (api.Bus
 		pon("visto", v.MAC, v.IP, "no está; lo último fue "+s.dondeCrudo(v.MAC, v.Donde, v.Ultima), t, fechaP(&v.Ultima))
 	}
 	return r[:min(len(r), maxHallados)], nil
+}
+
+// Observados (0.1, «En tu red»): todo lo visto en los últimos días, esté o no en el inventario.
+func (s *Servidor) Observados(context.Context, api.ObservadosRequestObject) (api.ObservadosResponseObject, error) {
+	if s.nadaLeido() {
+		return nil, sinDatos("de la red", "error.sin_datos.red")
+	}
+	inv, ahora := s.Inventario.Foto(), s.c.Ahora().Unix()
+	r := api.Observados200JSONResponse{}
+	for m, v := range s.Series.Vistos() {
+		if v.Ultima < ahora-diasPorAprobar*series.Dia {
+			continue
+		}
+		r = append(r, api.Observado{Mac: m, Ip: texto(v.IP), Fabricante: texto(s.OUI.Fabricante(m)), NombreSugerido: texto(s.nombreSugerido(m)),
+			VistoUltimo: fecha(v.Ultima), Conectado: v.Ultima >= ahora-diezMin, EnInventario: inv.DeMAC(m) != nil})
+	}
+	slices.SortFunc(r, func(a, b api.Observado) int { return cmp.Or(b.VistoUltimo.Compare(a.VistoUltimo), cmp.Compare(a.Mac, b.Mac)) })
+	return r, nil
+}
+
+// nombreSugerido de una MAC: lo que la propia red dice de ella; si nada, el fabricante; si tampoco, vacío.
+func (s *Servidor) nombreSugerido(mac string) string {
+	return s.OUI.Fabricante(mac)
 }

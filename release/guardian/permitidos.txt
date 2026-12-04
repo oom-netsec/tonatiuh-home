@@ -28,6 +28,10 @@ red-archivo frontend/pruebas/* 169.254.0.0/16
 mac ff:ff:ff:ff:ff:ff
 mac 00:00:00:00:00:00
 mac 01:00:5e:00:00:01
+# sintéticas para pruebas: una MAC privada (bit local) y una de fabricante que no está en la lista
+mac 02:00:5e:00:53:01
+mac 02:00:5e:00:53:02
+mac 00:11:22:33:44:55
 
 # el archivo OUI de fabricantes
 mac-archivo backend/internal/oui/*

@@ -27,8 +27,10 @@ import (
 )
 
 const (
-	Archivo     = "agentes.json"  // lo vigila el host (Release)
-	Aplicado    = "aplicado.json" // el acuse del host: {cambiado, aplicado}; lo escribe solo él
+	Archivo     = "agentes.json"   // lo vigila el host (Release)
+	Aplicado    = "aplicado.json"  // el acuse del host: {cambiado, aplicado}; lo escribe solo él
+	Passwd      = "agentes.passwd" // 0.1: los lee mosquitto, que los vigila y recarga (el vigilante escribe el acuse)
+	ACL         = "agentes.acl"
 	Maximo      = 24
 	clave       = "agente " // en ajustes, con el id del equipo
 	iteraciones = 10000
@@ -331,18 +333,38 @@ func (s *Servicio) escribir(l map[string]Agente) error {
 	if err != nil {
 		return err
 	}
+	var passwd, acl strings.Builder // el tema lo pone el núcleo: aunque tomaran la credencial, solo alcanza el suyo
+	for _, a := range x.Agentes {
+		passwd.WriteString(a.Usuario + ":" + a.Hash + "\n")
+		acl.WriteString("user " + a.Usuario + "\ntopic write tonatiuh/agente/" + a.Usuario + "/estado\n")
+	}
+	// la ACL y el passwd antes que agentes.json: lo que vigila el host (y su acuse) siempre ve lo que mosquitto va a leer
+	for _, x := range []struct {
+		n    string
+		d    []byte
+		modo os.FileMode
+	}{{ACL, []byte(acl.String()), 0o640}, {Passwd, []byte(passwd.String()), 0o640}, {Archivo, d, 0o600}} {
+		if err := s.poner(x.n, x.d, x.modo); err != nil {
+			return err
+		}
+	}
+	s.escrito = x.Cambiado
+	return nil
+}
+
+// poner un archivo de la carpeta entero o nada (temporal y rename).
+func (s *Servicio) poner(nombre string, d []byte, modo os.FileMode) error {
 	f, err := os.CreateTemp(s.carpeta, ".agentes-")
 	if err != nil {
 		return err
 	}
 	_, err = f.Write(d)
-	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+	if err = errors.Join(err, f.Chmod(modo), f.Sync(), f.Close()); err != nil {
 		return errors.Join(err, os.Remove(f.Name()))
 	}
-	if err := os.Rename(f.Name(), filepath.Join(s.carpeta, Archivo)); err != nil {
+	if err := os.Rename(f.Name(), filepath.Join(s.carpeta, nombre)); err != nil {
 		return errors.Join(err, os.Remove(f.Name()))
 	}
-	s.escrito = x.Cambiado
 	return nil
 }
 

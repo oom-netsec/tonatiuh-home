@@ -41,7 +41,7 @@ const (
 type Equipo struct{ ID, Nombre string }
 
 // Equipos: los dos que se respaldan solos y los que se suben a mano.
-var Equipos = []Equipo{{"switch", "Switch 3560-CX"}, {"ewc", "EWC (Wi-Fi Cisco)"}, {"modem", "Módem Proveedor"}, {"tplink", "TP-Link del estudio"}, {"dvr", "DVR de cámaras"}, {"otro", "Otro equipo"}}
+var Equipos = []Equipo{{"switch", "Switch"}, {"ewc", "EWC (Wi-Fi Cisco)"}, {"modem", "Módem Proveedor"}, {"tplink", "TP-Link"}, {"dvr", "DVR de cámaras"}, {"otro", "Otro equipo"}}
 
 var claveNombre = map[string]string{"switch": "respaldo.equipo.switch", "ewc": "respaldo.equipo.ewc", "modem": "respaldo.equipo.modem", "tplink": "respaldo.equipo.tplink", "dvr": "respaldo.equipo.dvr", "otro": "respaldo.equipo.otro"}
 
@@ -975,7 +975,7 @@ func (r *Respaldos) anotarIntento(ctx context.Context, equipo string, fallas int
 }
 
 // sinTFTP es el detalle técnico, para Salud y el log; a quien lo pide se le dice en llano.
-const sinTFTP = "el puerto 69 de la Pi no es de Tonatiuh (falta la capa tftp)"
+const sinTFTP = "el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)"
 
 // Revisar si a cada equipo se le puede leer ahora, sin pedirle nada: se sabe antes de intentarlo.
 func (r *Respaldos) Revisar(ctx context.Context) {

@@ -1,0 +1,179 @@
+// Package primer es el primer arranque: un código de un uso, que imprime el instalador, se cambia por una ficha que deja crear la
+// primera cuenta admin y fijar el PIN. Sin el código, nadie en la red se queda con el panel.
+package primer
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"tonatiuh/backend/internal/fallo"
+)
+
+const (
+	ArchivoCodigo = "primer-arranque.txt"  // el código en claro, solo para el host (instalador y «tonatiuh estado»)
+	archivoEstado = "primer-arranque.json" // su hash y si ya se terminó
+
+	alfabeto  = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // sin 0, O, 1, I ni L
+	largo     = 8
+	vida      = 24 * time.Hour
+	vidaFicha = 30 * time.Minute
+	fallosMax = 5
+	bloqueo   = 15 * time.Minute
+)
+
+type estado struct {
+	Hash      string `json:"hash"`
+	Creado    int64  `json:"creado"`
+	Terminado bool   `json:"terminado"`
+}
+
+// Primer guarda el estado en su carpeta. Los fallos y la ficha viven en memoria: reiniciar el núcleo exige acceso al host.
+type Primer struct {
+	carpeta string
+	ahora   func() time.Time
+
+	mu     sync.Mutex
+	e      estado
+	fallos int
+	hasta  time.Time // bloqueado hasta, para todos
+	ficha  [32]byte  // hash de la vigente; cero = ninguna
+	vence  time.Time
+}
+
+// Abrir lee el estado, o lo crea con un código nuevo. hayAdmin: ya hay una cuenta admin (la CLI), así que no hay asistente.
+func Abrir(carpeta string, ahora func() time.Time, hayAdmin bool) (*Primer, error) {
+	p := &Primer{carpeta: carpeta, ahora: ahora}
+	b, err := os.ReadFile(filepath.Join(carpeta, archivoEstado))
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(b, &p.e); err != nil {
+			return nil, err
+		}
+		if hayAdmin && !p.e.Terminado {
+			return p, p.terminar()
+		}
+		return p, nil
+	case !errors.Is(err, os.ErrNotExist):
+		return nil, err
+	case hayAdmin:
+		p.e.Terminado = true
+		return p, p.guardar()
+	}
+	c := make([]byte, largo)
+	for i, x := range rand.Text()[:largo] { // rand.Text: base32 de 26; se reparte en el alfabeto sin ambiguos
+		c[i] = alfabeto[int(x)%len(alfabeto)]
+	}
+	h := sha256.Sum256(c)
+	p.e = estado{Hash: hex.EncodeToString(h[:]), Creado: ahora().Unix()}
+	if err := escribir(filepath.Join(carpeta, ArchivoCodigo), append(c, '\n')); err != nil {
+		return nil, err
+	}
+	return p, p.guardar()
+}
+
+// Pendiente: el asistente todavía existe.
+func (p *Primer) Pendiente() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return !p.e.Terminado
+}
+
+func hecho() error {
+	return fallo.NoExiste("El primer arranque ya se hizo").T("error.primer_arranque.hecho")
+}
+
+// Reclamar cambia el código por una ficha de un uso. 5 fallos seguidos bloquean 15 minutos para todos.
+func (p *Primer) Reclamar(codigo string) (string, time.Time, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	ahora := p.ahora()
+	switch {
+	case p.e.Terminado:
+		return "", time.Time{}, hecho()
+	case ahora.Before(p.hasta):
+		s := int(math.Ceil(p.hasta.Sub(ahora).Seconds()))
+		return "", time.Time{}, fallo.Demasiados("Demasiados intentos: espera %d s", s).T("error.primer_arranque.tope", "segundos", s).Con(map[string]any{"segundos": s})
+	case ahora.Sub(time.Unix(p.e.Creado, 0)) >= vida:
+		return "", time.Time{}, fallo.SinSesion("codigo_vencido", "El código venció: crea la cuenta desde la consola, como dice el manual de instalación").T("error.primer_arranque.vencido")
+	}
+	h := sha256.Sum256([]byte(strings.ToUpper(strings.TrimSpace(codigo))))
+	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(h[:])), []byte(p.e.Hash)) != 1 {
+		if p.fallos++; p.fallos >= fallosMax {
+			p.fallos, p.hasta = 0, ahora.Add(bloqueo)
+		}
+		return "", time.Time{}, fallo.SinSesion("codigo", "Ese código no es").T("error.primer_arranque.codigo")
+	}
+	p.fallos = 0
+	f := rand.Text() + rand.Text() // 52 caracteres base32, 260 bits
+	p.ficha, p.vence = sha256.Sum256([]byte(f)), ahora.Add(vidaFicha)
+	return f, p.vence, nil
+}
+
+// Espera: los segundos de Retry-After de un error de Reclamar; 0 si no es por el tope.
+func Espera(err error) int {
+	if f := fallo.De(err); f != nil && f.HTTP == 429 {
+		s, _ := f.Detalle["segundos"].(int)
+		return s
+	}
+	return 0
+}
+
+// Validar la ficha sin gastarla.
+func (p *Primer) Validar(ficha string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.validar(ficha)
+}
+
+func (p *Primer) validar(ficha string) error {
+	if p.e.Terminado {
+		return hecho()
+	}
+	h := sha256.Sum256([]byte(ficha))
+	if p.ficha == [32]byte{} || subtle.ConstantTimeCompare(h[:], p.ficha[:]) != 1 || !p.ahora().Before(p.vence) {
+		return fallo.SinSesion("ficha", "La ficha no vale o venció: vuelve a escribir el código").T("error.primer_arranque.ficha")
+	}
+	return nil
+}
+
+// Terminar gasta la ficha: el asistente deja de existir y el código se borra.
+func (p *Primer) Terminar(ficha string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.validar(ficha); err != nil {
+		return err
+	}
+	return p.terminar()
+}
+
+func (p *Primer) terminar() error {
+	p.e.Terminado, p.ficha = true, [32]byte{}
+	if err := os.Remove(filepath.Join(p.carpeta, ArchivoCodigo)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return p.guardar()
+}
+
+func (p *Primer) guardar() error {
+	b, _ := json.Marshal(p.e)
+	return escribir(filepath.Join(p.carpeta, archivoEstado), b)
+}
+
+// escribir de una vez (temporal y rename), 0600.
+func escribir(ruta string, b []byte) error {
+	t := ruta + ".nuevo"
+	if err := os.WriteFile(t, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(t, ruta)
+}

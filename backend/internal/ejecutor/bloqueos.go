@@ -82,7 +82,7 @@ func (b *Bloqueos) faltan() []string {
 }
 
 func noConfigurado() error {
-	return fallo.NoDisponible("ejecutor", "Bloquear en el Wi-Fi no está configurado en la Pi").T("error.bloqueo.no_configurado").Con(map[string]any{"motivo": "no_configurado"})
+	return fallo.NoDisponible("ejecutor", "Bloquear en el Wi-Fi no está configurado en el ejecutor").T("error.bloqueo.no_configurado").Con(map[string]any{"motivo": "no_configurado"})
 }
 
 // intocables se relee cada vez: editarla no pide reiniciar. Vacía o con algo raro, no vale ninguna.

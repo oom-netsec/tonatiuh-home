@@ -132,7 +132,7 @@ func (l *Bitacora) Reanclar(ctx context.Context, motivo string) error {
 	if err != nil {
 		return err
 	}
-	return l.Asentar(ctx, Asiento{Quien: "la Pi", Desde: "127.0.0.1", Que: "reanclar bitácora", OK: true, Detalle: motivo})
+	return l.Asentar(ctx, Asiento{Quien: "la consola", Desde: "127.0.0.1", Que: "reanclar bitácora", OK: true, Detalle: motivo})
 }
 
 // cadena recorre renglones y anota la primera falla.

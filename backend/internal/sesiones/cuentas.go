@@ -280,3 +280,22 @@ func (s *Servicio) EsAdmin(ctx context.Context, cuenta string) (bool, error) {
 	err := s.b.Lee().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM usuarios WHERE id = ? AND rol = 'admin' AND activo)", cuenta).Scan(&si)
 	return si, err
 }
+
+// PonerIdioma de una cuenta recién creada (el primer arranque, 0.1).
+func (s *Servicio) PonerIdioma(ctx context.Context, cuenta, idioma string) error {
+	j, err := json.Marshal(Preferencias{Idioma: idioma})
+	if err != nil {
+		return err
+	}
+	return s.b.Tx(ctx, func(tx base.Consultor) error {
+		_, err := tx.ExecContext(ctx, "UPDATE usuarios SET preferencias = ? WHERE id = ?", string(j), cuenta)
+		return err
+	})
+}
+
+// HayAdmin: alguna cuenta admin activa. Sin ninguna, el primer arranque sigue pendiente.
+func (s *Servicio) HayAdmin(ctx context.Context) (bool, error) {
+	var n int
+	err := s.b.Lee().QueryRowContext(ctx, "SELECT COUNT(*) FROM usuarios WHERE rol = 'admin' AND activo").Scan(&n)
+	return n > 0, err
+}

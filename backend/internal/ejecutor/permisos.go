@@ -128,7 +128,7 @@ func (a *Acciones) horaBuena() bool {
 }
 
 func sinReloj() error {
-	return fallo.Conflicto("reloj", "La hora de la Pi todavía no es de fiar: inténtalo más tarde").T("error.programada.reloj")
+	return fallo.Conflicto("reloj", "La hora del servidor todavía no es de fiar: inténtalo más tarde").T("error.programada.reloj")
 }
 
 // programables en un puerto: por lo que es, no por cómo está ahora.
@@ -188,7 +188,7 @@ func (a *Acciones) Permitir(ctx context.Context, o ordenes.PermisoNuevo) (ordene
 		return p, fallo.Invalido("cuando", "Falta la fecha o los días").T("error.programada.cuando")
 	}
 	if !a.horaBuena() {
-		return p, fallo.NoDisponible("reloj", "La hora de la Pi todavía no es de fiar: inténtalo más tarde").T("error.programada.reloj")
+		return p, fallo.NoDisponible("reloj", "La hora del servidor todavía no es de fiar: inténtalo más tarde").T("error.programada.reloj")
 	}
 	ahora := a.ahora().UTC()
 	sig, hay := p.Cuando.Siguiente(ahora, z)
@@ -305,7 +305,7 @@ func (a *Acciones) CorrerPermiso(ctx context.Context, id string, o ordenes.Ocasi
 		return nada, err
 	}
 	if !a.guardia.Activa() {
-		return nada, fallo.NoDisponible("ejecutor", "No hay PIN configurado en la Pi: las acciones están desactivadas").T("error.ejecutor.sin_pin").Con(map[string]any{"motivo": "sin_pin"})
+		return nada, fallo.NoDisponible("ejecutor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.ejecutor.sin_pin").Con(map[string]any{"motivo": "sin_pin"})
 	}
 	if p.Revocado || p.Huella != a.guardia.Huella() {
 		return nada, fallo.Conflicto("cambio", "Cambió el PIN: cancélala y vuelve a programarla").T("programada.no.pin_cambio")

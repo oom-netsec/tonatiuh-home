@@ -35,6 +35,7 @@ import (
 	"tonatiuh/backend/internal/lectura"
 	"tonatiuh/backend/internal/oui"
 	"tonatiuh/backend/internal/paneles"
+	"tonatiuh/backend/internal/primer"
 	"tonatiuh/backend/internal/programadas"
 	"tonatiuh/backend/internal/respaldos"
 	"tonatiuh/backend/internal/series"
@@ -56,6 +57,7 @@ type Config struct {
 	Ahora   func() time.Time
 	Datos   string // carpeta del núcleo: ahí van datos/importaciones (1.15)
 	Avisos  string // lo que release deja dicho: ahí está disponible.json (1.15)
+	CA      string // certificado de la CA local (DER o PEM), para su huella en el primer arranque (0.1)
 }
 
 // Recolector es lo que se le pide al recolector.
@@ -86,6 +88,7 @@ type Servidor struct {
 	Agentes    *agentes.Servicio          // credenciales de los agentes (1.14)
 	Propios    func() []informes.Hallazgo // lo que el núcleo sabe de sí mismo (bitácora)
 	Desde      time.Time                  // cuándo arrancó por primera vez esta versión (1.15); cero si no se sabe
+	Primer     *primer.Primer             // el asistente del primer arranque (0.1)
 
 	simulacros simulacros
 	configs    configs

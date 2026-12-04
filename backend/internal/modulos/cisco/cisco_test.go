@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +14,6 @@ import (
 	"time"
 
 	"tonatiuh/backend/internal/lectura"
-	"tonatiuh/backend/internal/paridad"
 	"tonatiuh/backend/internal/snmp"
 	"tonatiuh/backend/internal/snmp/agentefalso"
 )
@@ -51,11 +49,11 @@ func agente(t *testing.T) (*agentefalso.Agente, *snmp.Cliente) {
 		pon("puente_if", fmt.Sprint(i+1), 10101+i)
 	}
 	pon("arranque", "0", int64(100000))
-	pon("fdb_puerto", "2.0.94.0.0.9", 1)
-	pon("fdb_estado", "2.0.94.0.0.9", 3)
-	pon("fdb_puerto", "2.0.94.0.0.8", 1)
-	pon("fdb_estado", "2.0.94.0.0.8", 4) // propia del switch: no cuenta
-	pon("arp", "1.192.0.2.9", "\x02\x00\x5e\x00\x00\x09")
+	pon("fdb_puerto", "0.0.94.0.83.9", 1)
+	pon("fdb_estado", "0.0.94.0.83.9", 3)
+	pon("fdb_puerto", "0.0.94.0.83.8", 1)
+	pon("fdb_estado", "0.0.94.0.83.8", 4) // propia del switch: no cuenta
+	pon("arp", "1.192.0.2.9", "\x00\x00\x5e\x00\x53\x09")
 	pon("cdp_id", "10102.7", "NORTE")
 	pon("cdp_puerto", "10102.7", "GigabitEthernet0")
 	pon("cdp_plataforma", "10102.7", "EJ")
@@ -126,86 +124,6 @@ func TestSwitchPorSNMP(t *testing.T) {
 	}
 }
 
-func TestSwitchIgualQueLaAppAnterior(t *testing.T) {
-	var crudo map[string]map[string]any
-	paridad.Datos(t, "switch.json", &crudo)
-	var w struct {
-		Puertos []struct {
-			Puerto      string
-			Estado      string
-			Mbps        int
-			Duplex      string
-			Vlan        *int
-			Troncal     bool
-			Descripcion string
-			Cambio      *int64 `json:"cambio_hace_s"`
-			Poe         *lectura.PoE
-			Vecino      *lectura.VecinoCDP
-			Macs        []lectura.MACPuerto
-			In          *int64 `json:"in_bps"`
-			Out         *int64 `json:"out_bps"`
-		}
-		Total struct {
-			Temperatura *float64
-			Cpu         *float64 `json:"cpu_5min"`
-			Usado       *float64 `json:"poe_usado_w"`
-			Vlans       []int
-			Arp         []struct{ Ip, Mac string }
-		}
-	}
-	paridad.Python(t, `
-from catalyst import switch
-entra["arp"] = dict(sorted(entra["arp"].items(), key=lambda k: [int(x) for x in k[0].split(".")]))  # como lo recorre el switch
-p0, _ = switch.traducir(entra, {})
-prev = {k: {a: b - 1000 for a, b in v.items()} for k, v in switch.contadores(p0).items()}
-p, t = switch.traducir(entra, {}, prev, 60)
-print(json.dumps({"puertos": switch.publico(p), "total": t}))`, crudo, &w)
-	c := tablas{}
-	for k, m := range crudo {
-		c[k] = map[string]snmp.Valor{}
-		for suf, x := range m {
-			switch v := x.(type) {
-			case float64:
-				c[k][suf] = snmp.Valor{Num: int64(v), EsNum: true}
-			case string:
-				if k == "arp" {
-					b, _ := hex.DecodeString(strings.ReplaceAll(strings.TrimSpace(v), " ", ""))
-					v = string(b)
-				}
-				c[k][suf] = snmp.Valor{Texto: v}
-			}
-		}
-	}
-	_, cont := traducir(c, nil, 0)
-	for k, x := range cont {
-		cont[k] = contadores{x.entrada - 1000, x.salida - 1000, x.errores - 1000, x.descartes - 1000}
-	}
-	d, _ := traducir(c, cont, 60)
-	deMAC := map[string]bool{}
-	for _, a := range w.Total.Arp {
-		deMAC[a.Mac] = true
-	}
-	if len(d.Puertos) != len(w.Puertos) || len(d.ARP) != len(deMAC) {
-		t.Fatal(len(d.Puertos), len(w.Puertos))
-	}
-	for i, p := range d.Puertos {
-		x := w.Puertos[i]
-		if p.Puerto != x.Puerto || p.Estado != x.Estado || p.Mbps != x.Mbps || p.Duplex != x.Duplex || !reflect.DeepEqual(p.VLAN, x.Vlan) || p.Troncal != x.Troncal ||
-			p.Descripcion != x.Descripcion || !reflect.DeepEqual(p.CambioHaceS, x.Cambio) || !reflect.DeepEqual(p.PoE, x.Poe) || !reflect.DeepEqual(p.Vecino, x.Vecino) ||
-			len(p.MACs) != len(x.Macs) || !reflect.DeepEqual(p.EntradaBps, x.In) || !reflect.DeepEqual(p.SalidaBps, x.Out) {
-			t.Errorf("%s:\n%+v\n%+v", p.Puerto, p, x)
-		}
-		for j := range p.MACs {
-			if p.MACs[j] != x.Macs[j] {
-				t.Errorf("%s: MAC %d distinta (%s, %s)", p.Puerto, j, p.MACs[j].IP, x.Macs[j].IP)
-			}
-		}
-	}
-	if !reflect.DeepEqual(d.Temperatura, w.Total.Temperatura) || !reflect.DeepEqual(d.CPU, w.Total.Cpu) || !reflect.DeepEqual(d.PoEUsadoW, w.Total.Usado) || !reflect.DeepEqual(d.VLANs, append([]int{}, w.Total.Vlans...)) {
-		t.Errorf("totales distintos")
-	}
-}
-
 func ewcFalso(t *testing.T, rutas map[string]string) (*EWC, *[]string) {
 	t.Helper()
 	pedidas := &[]string{}
@@ -250,74 +168,6 @@ func ewcFalso(t *testing.T, rutas map[string]string) (*EWC, *[]string) {
 		t.Fatal(err)
 	}
 	return e, pedidas
-}
-
-func TestEWCIgualQueLaAppAnterior(t *testing.T) {
-	var crudo map[string]json.RawMessage
-	paridad.Datos(t, "ewc.json", &crudo)
-	rutas := map[string]string{}
-	for k, v := range crudo {
-		rutas[consultas[k][0]] = string(v)
-	}
-	e, pedidas := ewcFalso(t, rutas)
-	x, err := e.Leer(ctx, lectura.Ordenes{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(*pedidas) != 7 || // las cuatro de siempre, la aparte del cliente (1.17) y las dos de versión
-		!strings.Contains(strings.Join(*pedidas, ""), "fields=common-oper-data(client-mac;ap-name)") {
-		t.Fatal(*pedidas)
-	}
-	var w struct {
-		Clientes []lectura.Cliente
-		Aps      []struct {
-			Nombre, Ip, Modelo string
-			MAC                string `json:"mac_radio"`
-			Radios             []struct {
-				Banda        string
-				Canal, Ancho *int
-				Encendido    bool
-				Uso          *int `json:"uso_canal"`
-				Estaciones   *int
-			}
-		}
-	}
-	paridad.Python(t, `
-from catalyst import ewc
-c = ewc.clientes(entra, {})
-for x in c: x["desde"] = x["desde"] or None
-print(json.dumps({"clientes": c, "aps": ewc.aps(entra, c)}))`, crudo, &w)
-	d := x.(lectura.DatosWiFi)
-	if !reflect.DeepEqual(normal(d.Clientes), normal(w.Clientes)) {
-		t.Errorf("clientes distintos: %d y %d", len(d.Clientes), len(w.Clientes))
-	}
-	if len(d.APs) != len(w.Aps) {
-		t.Fatal(len(d.APs), len(w.Aps))
-	}
-	for i, a := range d.APs {
-		b := w.Aps[i]
-		if a.Nombre != b.Nombre || a.IP != b.Ip || a.Modelo != b.Modelo || a.MACRadio != b.MAC || len(a.Radios) != len(b.Radios) {
-			t.Errorf("%+v\n%+v", a, b)
-			continue
-		}
-		for j, r := range a.Radios {
-			q := b.Radios[j]
-			if !reflect.DeepEqual(r, lectura.Radio{Banda: q.Banda, Canal: q.Canal, AnchoMHz: q.Ancho, Encendido: q.Encendido, UsoCanal: q.Uso, Estaciones: q.Estaciones}) {
-				t.Errorf("%s: radio %d", a.Nombre, j)
-			}
-		}
-	}
-}
-
-func normal(c []lectura.Cliente) []lectura.Cliente {
-	for i := range c {
-		if c[i].Desde != nil {
-			u := c[i].Desde.UTC()
-			c[i].Desde = &u
-		}
-		c[i].Protocolo, c[i].Flujos, c[i].VLAN, c[i].Autenticacion = "", nil, nil, "" // 1.17: la app anterior no los tenía
-	}
-	return c
 }
 
 func TestEWCCasosRaros(t *testing.T) {
@@ -388,8 +238,8 @@ func TestConfigEWC(t *testing.T) {
 
 // Una MAC con varias IP: se mandan todas, para que elija quien sabe cuál debe tener.
 func TestVariasIPsEnUnaMAC(t *testing.T) {
-	m := snmp.Valor{Texto: "\x02\x00\x5e\x00\x00\x09"}
-	d, _ := traducir(tablas{"arp": {"1.192.0.2.7": m, "1.192.0.2.155": m, "1.192.0.2.9": {Texto: "\x02\x00\x5e\x00\x00\x0a"}}}, nil, 0)
+	m := snmp.Valor{Texto: "\x00\x00\x5e\x00\x53\x09"}
+	d, _ := traducir(tablas{"arp": {"1.192.0.2.7": m, "1.192.0.2.155": m, "1.192.0.2.9": {Texto: "\x00\x00\x5e\x00\x53\x0a"}}}, nil, 0)
 	if l := d.IPs["00:00:5e:00:53:09"]; len(d.IPs) != 1 || !slices.Contains(l, "192.0.2.7") || !slices.Contains(l, "192.0.2.155") || d.ARP["00:00:5e:00:53:09"] != "192.0.2.155" {
 		t.Fatal(d.IPs, d.ARP)
 	}

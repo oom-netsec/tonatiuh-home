@@ -411,7 +411,7 @@ func TestPresenciaConHuecosDelTplink(t *testing.T) {
 	hr := func(x float64) int64 { return ahora - int64(x*3600) }
 	tel := "00:00:5e:00:53:32"
 	for _, m := range [][2]int64{{hr(5), hr(4)}, {hr(2), hr(1)}} {
-		h.sql("INSERT INTO muestras VALUES (?,?,?,'TP-Link estudio','casa','5',0,-100,0,72,'192.0.2.32')", tel, m[0], m[1])
+		h.sql("INSERT INTO muestras VALUES (?,?,?,'TP-Link','casa','5',0,-100,0,72,'192.0.2.32')", tel, m[0], m[1])
 	}
 	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), ahora}} { // el TP-Link no se leyó entre medio; el controlador, nunca
 		h.sql("INSERT INTO metricas VALUES ('tplink.medido',?,?,1)", m[0], m[1])
@@ -426,7 +426,7 @@ func TestPresenciaConHuecosDelTplink(t *testing.T) {
 	for _, f := range l {
 		if !f.EnCasa {
 			fuera = append(fuera, f)
-		} else if f.Piso == nil || *f.Piso != "pb" {
+		} else if f.Piso != nil { // 0.1: el piso del TP-Link no se sabe
 			t.Errorf("piso: %+v", f)
 		}
 	}
@@ -441,8 +441,8 @@ func TestPresenciaTplinkConSuRitmo(t *testing.T) {
 	ahora := h.Hoy.Unix()
 	hr := func(x float64) int64 { return ahora - int64(x*3600) }
 	tel := "00:00:5e:00:53:33"
-	h.sql("INSERT INTO muestras VALUES (?,?,?,'TP-Link estudio','casa','5',0,-100,0,72,'192.0.2.33')", tel, hr(3), hr(2))
-	h.sql("INSERT INTO muestras VALUES (?,?,?,'TP-Link estudio','casa','2.4',0,-100,0,72,'192.0.2.33')", tel, hr(2)+900, hr(1))
+	h.sql("INSERT INTO muestras VALUES (?,?,?,'TP-Link','casa','5',0,-100,0,72,'192.0.2.33')", tel, hr(3), hr(2))
+	h.sql("INSERT INTO muestras VALUES (?,?,?,'TP-Link','casa','2.4',0,-100,0,72,'192.0.2.33')", tel, hr(2)+900, hr(1))
 	h.sql("INSERT INTO metricas VALUES ('tplink.medido',?,?,1)", hr(4), ahora)
 	e := &inventario.Equipo{ID: "0197a000-0000-7000-8000-000000000033", Nombre: "Tel", Interfaces: []inventario.Interfaz{{ID: "0197a000-0000-7000-9000-000000000033", MAC: &tel}}}
 	l, err := h.LineaPresencia(fondo, e, 24)

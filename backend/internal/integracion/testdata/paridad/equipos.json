@@ -22,7 +22,7 @@
      "ip": null,
      "ipEsperada": "192.0.2.4",
      "mac": "00:00:5e:00:53:04",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "fija",
      "vista": null
     }
@@ -80,7 +80,7 @@
      "ip": null,
      "ipEsperada": null,
      "mac": "00:00:5e:00:53:81",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "dhcp",
      "vista": null
     }
@@ -138,7 +138,7 @@
      "ip": null,
      "ipEsperada": "192.0.2.71",
      "mac": "00:00:5e:00:53:71",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "reserva",
      "vista": null
     }
@@ -211,7 +211,7 @@
      "ip": null,
      "ipEsperada": "192.0.2.10",
      "mac": "00:00:5e:00:53:10",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "fija",
      "textos": {
       "donde": {
@@ -311,7 +311,7 @@
      "ip": null,
      "ipEsperada": "192.0.2.1",
      "mac": "00:00:5e:00:53:01",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "fija",
      "vista": null
     }
@@ -372,7 +372,7 @@
      "ip": null,
      "ipEsperada": "192.0.2.70",
      "mac": "00:00:5e:00:53:70",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "fija",
      "vista": null
     }
@@ -424,7 +424,7 @@
      "ip": null,
      "ipEsperada": "192.0.2.2",
      "mac": "00:00:5e:00:53:02",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "fija",
      "vista": null
     }
@@ -476,7 +476,7 @@
      "ip": null,
      "ipEsperada": null,
      "mac": "00:00:5e:00:53:aa",
-     "macPrivada": true,
+     "macPrivada": false,
      "modoIp": "dhcp",
      "textos": {
       "donde": {

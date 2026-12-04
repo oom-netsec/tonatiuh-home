@@ -153,12 +153,6 @@ func Convertir(inv, plano io.Reader) (*Resultado, error) {
 	for p, x := range v.Protegidos {
 		r.Protegidos[p] = Protegido{cambiar(x.Bloquear), x.Aviso, cambiar(x.VPNBloquear)}
 	}
-	for _, p := range []string{"Gi0/1", "Gi0/3"} { // por ahí sale internet y llega la Pi: su VLAN no se cambia (tampoco la deja el switch)
-		if x, hay := r.Protegidos[p]; hay && !slices.Contains(x.Bloquea, "vlan") {
-			x.Bloquea = append(x.Bloquea, "vlan")
-			r.Protegidos[p] = x
-		}
-	}
 	return r, nil
 }
 

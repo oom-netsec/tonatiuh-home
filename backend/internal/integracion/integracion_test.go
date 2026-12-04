@@ -39,7 +39,6 @@ const (
 	clave     = "una contraseña larga"
 	hashPIN   = "pbkdf2_sha256$1000$30313233343536373839616263646566$"
 	secretoMQ = "secreto-mqtt-prueba"
-	secretoGH = "ficha-github-prueba"
 	secretoE  = "secreto-ewc-prueba"
 )
 
@@ -117,7 +116,7 @@ func agente(t *testing.T) *agentefalso.Agente {
 		v[fmt.Sprintf(".1.3.6.1.2.1.17.1.4.1.2.%d", n)] = 10100 + n
 		v[".1.3.6.1.4.1.9.9.68.1.2.2.1.2."+i] = 1
 	}
-	v[".1.3.6.1.2.1.17.4.3.1.2.2.0.94.0.0.16"], v[".1.3.6.1.2.1.17.4.3.1.3.2.0.94.0.0.16"] = 8, 3
+	v[".1.3.6.1.2.1.17.4.3.1.2.0.0.94.0.83.16"], v[".1.3.6.1.2.1.17.4.3.1.3.0.0.94.0.83.16"] = 8, 3
 	a := agentefalso.Nuevo(t, v)
 	a.Reaccionar(func(v map[string]any, e agentefalso.Escritura) (bool, error) {
 		if strings.HasPrefix(e.OID, ".1.3.6.1.4.1.9.9.96.") { // este switch no copia su configuración
@@ -252,14 +251,6 @@ func TestLosTresServicios(t *testing.T) {
 	})
 	c.compilar()
 	ewc, huella := servidorEWC(t)
-	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/notifications") {
-			io.WriteString(w, "[]")
-			return
-		}
-		io.WriteString(w, "{}")
-	}))
-	defer gh.Close()
 	ml, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -274,15 +265,15 @@ func TestLosTresServicios(t *testing.T) {
 	kr, ke := llave("llave-r"), llave("llave-e")
 	c.archivo("pin.env", "PIN_HASH="+hashPIN+hashDe(t)+"\n")
 	c.config("nucleo.json", map[string]any{"escucha": puerto, "hosts": []string{"tonatiuh.local"}, "puertas": []string{}, "zona": "Etc/GMT+6", "datos": c.ruta("datos"), "syslog": c.ruta("syslog"), "oui": "", "ancla": c.ruta("ancla.json"),
-		"avisos":  filepath.Dir(c.archivo("copias.json", `{"cuando":"2026-11-30T03:00:00+00:00","llaves":1,"aviso":"falta la llave de la Pi 2"}`)),
+		"avisos":  filepath.Dir(c.archivo("copias.json", `{"cuando":"2026-11-30T03:00:00+00:00","llaves":1,"aviso":"falta la llave de respaldo 2"}`)),
 		"interno": c.ruta("n.sock"), "recolector": map[string]string{"socket": c.ruta("r.sock"), "llave": kr}, "ejecutor": map[string]string{"socket": c.ruta("e.sock"), "llave": ke}})
 	sp := fmt.Sprint(c.ag.Puerto)
 	c.config("ejecutor.json", map[string]any{"socket": c.ruta("e.sock"), "llave": ke, "secretos": c.archivo("rw.env", "SW_RW_USUARIO=prueba\nSW_RW_AUTH="+agentefalso.Auth+"\nSW_RW_PRIV="+agentefalso.Priv+"\n"), "pin": c.ruta("pin.env"),
 		"protegidos": c.ruta("protegidos.json"), "diario": c.ruta("acciones.jsonl"), "switch": "127.0.0.1", "puerto": json.Number(sp), "tftp": "127.0.0.1:0", "lan": []string{"127.0.0.0/8"}, "vpn": []string{}})
-	c.config("recolector.json", map[string]any{"socket": c.ruta("r.sock"), "llave": kr, "nucleo": c.ruta("n.sock"), "almacen": c.ruta("camaras"), "sombra": false, "modem": "127.0.0.1", "sondas": false, "internet": false,
-		"secretos": c.archivo("ro.env", "SW_USUARIO=prueba\nSW_AUTH="+agentefalso.Auth+"\nSW_PRIV="+agentefalso.Priv+"\nEWC_USUARIO=lector\nEWC_CONTRASENA="+secretoE+"\nMQTT_USUARIO=pc\nMQTT_CONTRASENA="+secretoMQ+"\nGITHUB_TOKEN="+secretoGH+"\n"),
-		"switch":   map[string]any{"host": "127.0.0.1", "puerto": json.Number(sp)}, "ewc": map[string]string{"url": ewc, "huella": huella}, "github": map[string]any{"url": gh.URL, "repos": []string{"org/ejemplo"}},
-		"computadora": map[string]any{"broker": ml.Addr().String(), "tema": "pc/estado", "mac": "00:00:5e:00:53:99", "campos": map[string]string{"cpu": "cpu", "ram": "ram"}}, "pi": map[string]string{"raiz": "/", "disco": "/"},
+	c.config("recolector.json", map[string]any{"socket": c.ruta("r.sock"), "llave": kr, "nucleo": c.ruta("n.sock"), "almacen": c.ruta("camaras"), "sombra": false, "modem": "127.0.0.1", "sondas": false, "internet": false, "ajustes": c.archivo("ajustes.json", `{"idioma":"es","velocidad":false}`),
+		"secretos": c.archivo("ro.env", "SW_USUARIO=prueba\nSW_AUTH="+agentefalso.Auth+"\nSW_PRIV="+agentefalso.Priv+"\nEWC_USUARIO=lector\nEWC_CONTRASENA="+secretoE+"\nMQTT_USUARIO=pc\nMQTT_CONTRASENA="+secretoMQ+"\n"),
+		"switch":   map[string]any{"host": "127.0.0.1", "puerto": json.Number(sp)}, "ewc": map[string]string{"url": ewc, "huella": huella},
+		"computadora": map[string]any{"broker": ml.Addr().String(), "tema": "pc/estado", "mac": "00:00:5e:00:53:99", "campos": map[string]string{"cpu": "cpu", "ram": "ram"}}, "host": map[string]string{"raiz": "/", "disco": "/"},
 		"syslog": map[string]string{"escucha": sys, "carpeta": c.ruta("syslog")}})
 
 	if d, err := exec.Command(c.ruta("bin/nucleo"), "-config", c.ruta("nucleo.json"), "-importar", "../importador/testdata/inventario.yaml", "-casa", "../importador/testdata/casa.yaml", "-protegidos", c.ruta("protegidos.json")).CombinedOutput(); err != nil {
@@ -306,12 +297,11 @@ func TestLosTresServicios(t *testing.T) {
 	}
 	c.hasta("leer el switch", 20*time.Second, tiene("/red/switch", `"puerto":"Gi0/12"`))
 	c.hasta("leer el Wi-Fi", 20*time.Second, tiene("/red/wifi/clientes", "00:00:5e:00:53:aa"))
-	c.hasta("leer la Pi", 20*time.Second, tiene("/operacion/pi", "discoPct"))
-	c.hasta("leer GitHub", 20*time.Second, tiene("/ajustes/fuentes", `"id":"github"`))
+	c.hasta("leer el host", 20*time.Second, tiene("/operacion/host", "discoPct"))
 	c.hasta("recibir MQTT", 20*time.Second, tiene("/ajustes/fuentes", `"id":"computadora"`))
 	c.hasta("ver en Salud que el switch no se respalda solo", 45*time.Second, tiene("/operacion/salud", `"que":"No se respalda solo: el puerto 69`))
 	c.hasta("saber en Respaldos, antes de pedirlo, que no se puede leer en vivo", 45*time.Second, tiene("/respaldos", `"enVivo":false,"enVivoNo":"Todavía no se puede`))
-	c.hasta("ver en Salud el aviso de las copias", 20*time.Second, tiene("/operacion/salud", `"que":"falta la llave de la Pi 2"`))
+	c.hasta("ver en Salud el aviso de las copias", 20*time.Second, tiene("/operacion/salud", `"que":"falta la llave de respaldo 2"`))
 	c.hasta("ver protegidos", 20*time.Second, tiene("/red/switch", `"protegido":{"aviso":"por aquí llega la Pi"`))
 	// paridad antes de escribir nada: después de una acción, cómo se ve el puerto depende de si ya se volvió a leer
 	c.hasta("leer las fuentes de la prueba de paridad", 20*time.Second, tiene("/ajustes/fuentes", `"id":"syslog"`))
@@ -383,7 +373,7 @@ func TestLosTresServicios(t *testing.T) {
 		}
 		return err
 	})
-	for _, s := range []string{pin, clave, secretoE, secretoMQ, secretoGH, agentefalso.Auth, agentefalso.Priv, c.galleta["admin"]} {
+	for _, s := range []string{pin, clave, secretoE, secretoMQ, agentefalso.Auth, agentefalso.Priv, c.galleta["admin"]} {
 		if strings.Contains(todo, s) {
 			t.Errorf("salió un secreto en los logs")
 		}

@@ -17,7 +17,7 @@ import (
 
 const (
 	maxEquipos  = 500
-	maxAprobar  = 100
+	MaxAprobar  = 100
 	maxGrupos   = 100
 	altoDeFila  = 120
 	anchoDeNodo = 220
@@ -244,12 +244,12 @@ func (c *cambio) quitarDeDiagramas(id, nombre string) error {
 }
 
 // Visto es lo que se sabe de una MAC que anda en la red.
-type Visto struct{ MAC, IP, Donde, Fabricante string }
+type Visto struct{ MAC, IP, Donde, Fabricante, Nombre string } // Nombre: el sugerido (0.1); vacío, el de siempre
 
 // Aprobar marca como conocidas MAC que se han visto, sin darles nombre propio todavía.
 func (v *Inventario) Aprobar(ctx context.Context, a Actor, macs []string, visto func(string) (Visto, bool)) error {
-	if len(macs) == 0 || len(macs) > maxAprobar {
-		return fallo.Invalido("macs", "De 1 a %d equipos", maxAprobar).T("error.equipo.aprobar", "n", maxAprobar)
+	if len(macs) == 0 || len(macs) > MaxAprobar {
+		return fallo.Invalido("macs", "De 1 a %d equipos", MaxAprobar).T("error.equipo.aprobar", "n", MaxAprobar)
 	}
 	_, err := v.cambiar(ctx, a, "aprobación", strings.Join(macs, ", "), func(c *cambio) error {
 		if len(c.f.Equipos)+len(macs) > maxEquipos {
@@ -264,7 +264,9 @@ func (v *Inventario) Aprobar(ctx context.Context, a Actor, macs []string, visto 
 				return fallo.Conflicto("no_visto", "%s no se ha visto en la red", m).T("error.equipo.no_visto", "mac", m)
 			}
 			nombre := m
-			if x.Fabricante != "" {
+			if x.Nombre != "" {
+				nombre = string([]rune(x.Nombre)[:min(60, len([]rune(x.Nombre)))])
+			} else if x.Fabricante != "" {
 				nombre = string([]rune(x.Fabricante)[:min(22, len([]rune(x.Fabricante)))]) + " " + m
 			}
 			e := &Equipo{ID: ids.Nuevo(), Nombre: nombre, Tipo: "otro", Icono: "otro", Etapa: Aprobado, Vigilancia: Vigilancia{Tipo: "ninguna"},

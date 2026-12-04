@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -25,7 +23,6 @@ import (
 	"tonatiuh/backend/internal/informes"
 	"tonatiuh/backend/internal/migraciones"
 	"tonatiuh/backend/internal/ordenes"
-	"tonatiuh/backend/internal/paridad"
 	"tonatiuh/backend/internal/tareas"
 	"tonatiuh/backend/internal/textos/catalogo"
 )
@@ -304,7 +301,7 @@ func TestSemanalYRetencion(t *testing.T) {
 		t.Fatal("cada falla espera más, hasta una semana")
 	}
 	mismos(t, x.r.Hallazgos(ctx))
-	if h := x.r.Hallazgos(ctx); len(h) != 1 || h[0].Nivel != "revisar" || h[0].Regla != "respaldo" || h[0].Objeto != "Switch 3560-CX" || !strings.Contains(h[0].Que, "6 veces") {
+	if h := x.r.Hallazgos(ctx); len(h) != 1 || h[0].Nivel != "revisar" || h[0].Regla != "respaldo" || h[0].Objeto != "Switch" || !strings.Contains(h[0].Que, "6 veces") {
 		t.Fatalf("%+v", h)
 	}
 	x.err = nil
@@ -360,7 +357,7 @@ func TestSinTFTPNoSeIntenta(t *testing.T) {
 	}
 	h := x.r.Hallazgos(ctx)
 	mismos(t, h)
-	if len(h) != 1 || h[0].Nivel != "revisar" || h[0].Regla != "respaldo" || h[0].Objeto != "Switch 3560-CX" || h[0].Que != "No se respalda solo: el puerto 69 de la Pi no es de Tonatiuh (falta la capa tftp)" {
+	if len(h) != 1 || h[0].Nivel != "revisar" || h[0].Regla != "respaldo" || h[0].Objeto != "Switch" || h[0].Que != "No se respalda solo: el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)" {
 		t.Fatalf("%+v", h)
 	}
 	if l, _ := x.r.Lista(ctx); len(l[1].Respaldos) != 1 {
@@ -395,86 +392,6 @@ func TestSinTFTPNoSeIntenta(t *testing.T) {
 	listo = errors.New("el ejecutor no contesta") // no se sabe: se intenta como siempre y lo que pase queda anotado
 	if x.ahora = x.ahora.Add(8 * 24 * time.Hour); x.r.Automatico(ctx, true) != nil || x.veces != 2 {
 		t.Fatal(x.veces)
-	}
-}
-
-// Configuraciones al azar: la comparación y el tapado deben salir igual que en la app anterior.
-func TestIgualQueLaAppAnterior(t *testing.T) {
-	r := rand.New(rand.NewPCG(1, 2))
-	palabras := []string{"description", "switchport", "shutdown", "vlan", "ip", "no", "access", "trunk", "!", "10", "20", "secret 9 abc", "password clave", "community x RO", "ntp clock-period 1", "", "key 7 zz", "name"}
-	texto := func(n int) (l []string) {
-		for range n {
-			s := strings.Repeat(" ", r.IntN(2))
-			for range r.IntN(4) + 1 {
-				s += palabras[r.IntN(len(palabras))] + " "
-			}
-			l = append(l, strings.TrimRight(s, " "))
-		}
-		return
-	}
-	mutar := func(a []string) (b []string) {
-		for _, x := range a {
-			switch r.IntN(8) {
-			case 0:
-			case 1:
-				b = append(b, x+" mas")
-			case 2:
-				b = append(b, texto(1)[0], x)
-			default:
-				b = append(b, x)
-			}
-		}
-		return
-	}
-	// estas dos líneas la app anterior las mostraba: aquí se tapan a propósito
-	sinNuevos := strings.NewReplacer("snmp-server host 192.0.2.5 version 2c ComunidadX\n", "", " path ftp://usr:ClaveFTP@192.0.2.5/x\n", "").Replace(cfg)
-	type caso struct{ A, B []string }
-	casos := []caso{{[]string{}, texto(3)}, {texto(3), []string{}}, {renglones(sinNuevos), renglones(strings.Replace(sinNuevos, "Otro", "Distinto", 1))}}
-	for range 150 {
-		a := texto(r.IntN(40) + 1)
-		casos = append(casos, caso{a, mutar(a)})
-	}
-	casos = append(casos, caso{texto(250), texto(250)}) // bloques enormes
-	var w []struct {
-		Filas []struct {
-			T      string
-			A, B   *string
-			Na, Nb *int
-		}
-		Tapado string
-	}
-	paridad.Python(t, `
-from catalyst import respaldos as r
-r._marca = lambda v: "‹oculto›"
-print(json.dumps([{"filas": r.filas(c["A"] or [], c["B"] or []), "tapado": r.tapar("\n".join(c["A"] or []).encode(), "cfg")} for c in entra]))`, casos, &w)
-	for i, c := range casos {
-		g, err := comparar(ctx, c.A, c.B, "a", "b")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(g.Filas) != len(w[i].Filas) {
-			t.Fatalf("caso %d: %d y %d filas", i, len(g.Filas), len(w[i].Filas))
-		}
-		for j, f := range g.Filas {
-			if y := w[i].Filas[j]; !reflect.DeepEqual(f, Fila{y.T, y.A, y.B, y.Na, y.Nb}) {
-				t.Fatalf("caso %d fila %d: %+v %+v", i, j, f, y)
-			}
-		}
-		v, _ := nuevoTapador().tapar([]byte(strings.Join(c.A, "\n")), "texto")
-		if x := quitaMarca(v); x != w[i].Tapado {
-			t.Fatalf("caso %d tapado:\n%s\n%s", i, x, w[i].Tapado)
-		}
-	}
-}
-
-func quitaMarca(s string) string {
-	for {
-		i := strings.Index(s, "‹oculto ")
-		if i < 0 {
-			return s
-		}
-		j := strings.Index(s[i:], "›")
-		s = s[:i] + "‹oculto›" + s[i+j+len("›"):]
 	}
 }
 

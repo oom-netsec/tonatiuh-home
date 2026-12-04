@@ -103,6 +103,6 @@ func (c *casa) conectores() {
 				return false
 			}
 		}
-		return e["cisco-ios"] == "ok" && e["cisco-ewc"] == "ok" && e["github"] == "ok" && e["velocidad"] == "apagado" && e["bambu"] == "apagado"
+		return e["cisco-ios"] == "ok" && e["cisco-ewc"] == "ok" && e["host"] == "ok" && e["velocidad"] == "apagado" && e["bambu"] == "apagado"
 	})
 }

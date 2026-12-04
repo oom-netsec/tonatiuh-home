@@ -92,7 +92,7 @@ func TestImportarSyslogAnterior(t *testing.T) {
 			t.Fatal(n, err, textos())
 		}
 	}
-	if err := Ordenar(a, ahora, true); err != nil || textos() != quiero {
+	if err := Ordenar(a, ahora, 0, true); err != nil || textos() != quiero {
 		t.Fatal(err, textos())
 	}
 	if f, _ := filepath.Glob(filepath.Join(a, "switch/2026-06/.*")); len(f) != 0 {

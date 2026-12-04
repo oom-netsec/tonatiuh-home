@@ -38,9 +38,9 @@ func (s *Servidor) Conectores(ctx context.Context, _ api.ConectoresRequestObject
 	for _, f := range conector.Lista() {
 		x := api.Conector{Id: f.ID, Version: f.Version, Estado: "no_se_sabe", Falta: []string{}, Fuentes: f.Fuentes, Escribe: []api.ConectorEscribe{}, NoSabe: f.NoSabe}
 		x.Tope.LecturaKb, x.Tope.MinimoS = f.Tope.LecturaKb, f.Tope.MinimoS
-		if f.Descubre != "" {
-			d := api.ConectorDescubre(f.Descubre)
-			x.Descubre = &d
+		x.Descubre = []api.ConectorDescubre{}
+		for _, d := range f.Descubre {
+			x.Descubre = append(x.Descubre, api.ConectorDescubre(d))
 		}
 		for _, e := range f.Escribe {
 			x.Escribe = append(x.Escribe, api.ConectorEscribe(e))

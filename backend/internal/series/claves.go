@@ -35,7 +35,7 @@ var clases = []clase{
 	{regexp.MustCompile(`^ap\.[^.]+\.clientes$`), "clientes", 0, 0, huecoNormal},                         // estadísticas (máximo del día), gráficas
 	{regexp.MustCompile(`^ap\.[^.]+\.[0-9.]+\.uso_canal$`), "%", 2, 0, huecoNormal},                      // salud: canal_lleno
 	{regexp.MustCompile(`^tplink\.medido$`), "0/1", 0, 0, HuecoTplink},                                   // 1.19: cuándo se midió el TP-Link (huecos de sus clientes en la ficha)
-	{regexp.MustCompile(`^net\.(internet|modem|proveedor_falla)$`), "0/1", 0, 0, huecoNormal},               // Proveedor, incidentes
+	{regexp.MustCompile(`^net\.(internet|modem|proveedor_falla)$`), "0/1", 0, 0, huecoNormal},            // Proveedor, incidentes
 	{regexp.MustCompile(`^net\.latencia$`), "ms", 1, .1, huecoNormal},                                    // Proveedor, portada
 	{regexp.MustCompile(`^net\.perdida$`), "%", 0, 0, huecoNormal},                                       // portada
 	{regexp.MustCompile(`^net\.(bajada|subida)$`), "Mbit/s", 0, 0, 0},                                    // Proveedor: cada prueba es un punto
@@ -50,8 +50,8 @@ var clases = []clase{
 	{regexp.MustCompile(`^sw-` + clave + `\.` + nombrePuerto + `\.poe_uso_w$`), "W", .3, 0, huecoNormal}, //
 	{regexp.MustCompile(`^eq\.[0-9a-f-]+\.(latencia|perdida)$`), "ms o %", 1, .1, huecoNormal},           // equipos con «calidad»
 	{regexp.MustCompile(`^pc\.[a-z0-9-]+\.(cpu|ram)$`), "%", 2, 0, 600},                                  // gráfica de 24 h de la computadora
-	{regexp.MustCompile(`^pi\.temperatura$`), "°C", 1, 0, huecoNormal},                                   // Operación → Pi
-	{regexp.MustCompile(`^pi\.bajo_voltaje$`), "0/1", 0, 0, huecoNormal},                                 // Operación → Pi
+	{regexp.MustCompile(`^host\.temperatura$`), "°C", 1, 0, huecoNormal},                                 // Operación → Host
+	{regexp.MustCompile(`^host\.bajo_voltaje$`), "0/1", 0, 0, huecoNormal},                               // Operación → Host
 }
 
 // Salen de puertos_muestras y muestras, que ya se guardan: no ocupan nada más.

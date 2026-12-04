@@ -8,8 +8,7 @@ consumo leer cada=1m0s envivo=0s tope=20s esperaMax=0s retraso=0s lecturaKb=512 
 computadora correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=30s
 agentes correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=30s
 impresora leer cada=5m0s envivo=0s tope=20s esperaMax=0s retraso=0s lecturaKb=512 minimo=5m0s
-github leer cada=5m0s envivo=0s tope=1m0s esperaMax=0s retraso=0s lecturaKb=512 minimo=5m0s
-pi correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=1m0s
+host leer cada=1m0s envivo=0s tope=20s esperaMax=0s retraso=0s lecturaKb=512 minimo=1m0s
 bambu correr cada=1m0s envivo=0s tope=0s esperaMax=5m0s retraso=0s lecturaKb=512 minimo=2s
 camaras leer cada=1m0s envivo=0s tope=30s esperaMax=0s retraso=0s lecturaKb=512 minimo=15s
 camaras correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=15s

@@ -114,7 +114,7 @@ func TestOrdenarQuitaTemporales(t *testing.T) {
 	for _, r := range []string{viejo, ajeno} {
 		os.Chtimes(r, ahora, ahora.Add(-3*time.Hour))
 	}
-	if err := Ordenar(d, ahora, true); err != nil {
+	if err := Ordenar(d, ahora, 0, true); err != nil {
 		t.Fatal(err)
 	}
 	for r, queda := range map[string]bool{viejo: false, nuevo: true, ajeno: true} {
@@ -133,14 +133,14 @@ func TestOrdenarYLeerComprimidos(t *testing.T) {
 	escribir(t, d, "ewc", viejo, 5, "A-6-B: viejo")
 	r := escribir(t, d, "ewc", rancio, 5, "A-6-B: rancio")
 	os.WriteFile(filepath.Join(d, "LEEME.md"), []byte("x"), 0o644)
-	if err := Ordenar(d, hoy.AddDate(3, 0, 0), false); err != nil {
+	if err := Ordenar(d, hoy.AddDate(3, 0, 0), 0, false); err != nil {
 		t.Fatal(err)
 	}
 	if l, _ := filepath.Glob(filepath.Join(d, "*/*/*.jsonl")); len(l) != 4 {
 		t.Fatal("borró sin confiar en la hora", l)
 	}
 	for range 2 {
-		if err := Ordenar(d, hoy, true); err != nil {
+		if err := Ordenar(d, hoy, 0, true); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -163,7 +163,7 @@ func TestOrdenarYLeerComprimidos(t *testing.T) {
 	if m, _ = Entre(ctx, d, viejo, hoy.Add(time.Hour), "A-6-B"); len(m) != 5 {
 		t.Fatal("el tope borra lo más viejo y nunca lo de hoy", len(m))
 	}
-	if err := Ordenar("/no/existe", hoy, true); err != nil {
+	if err := Ordenar("/no/existe", hoy, 0, true); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -253,13 +253,13 @@ func TestComprimirNoPierdeElDia(t *testing.T) {
 	hoy := time.Date(2026, 11, 20, 12, 0, 0, 0, time.Local)
 	ayer := hoy.AddDate(0, 0, -1)
 	escribir(t, d, "switch", ayer, 50, "A-6-B: antes")
-	Ordenar(d, hoy, true)
+	Ordenar(d, hoy, 0, true)
 	escribir(t, d, "switch", ayer, 3, "A-6-B: despues") // la Pi arrancó con el reloj atrasado
 	ver := func() int { m, _ := Entre(ctx, d, ayer.Add(-time.Hour), hoy, "A-6-B"); return len(m) }
 	if ver() != 53 {
 		t.Fatal("mientras conviven se ven los dos", ver())
 	}
-	if err := Ordenar(d, hoy, true); err != nil || ver() != 53 {
+	if err := Ordenar(d, hoy, 0, true); err != nil || ver() != 53 {
 		t.Fatal(ver(), err)
 	}
 }

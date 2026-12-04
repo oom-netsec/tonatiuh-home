@@ -37,11 +37,6 @@ const (
 	maxEstados    = 200
 )
 
-// fijos: aunque el archivo diga otra cosa, por aquí llega la Pi al switch y sale internet. La vista del switch tampoco deja su VLAN.
-var fijos = map[string]ordenes.Protegido{
-	"Gi0/1": {Bloquea: []string{"vlan"}, Aviso: "Módem: por aquí sale internet"},
-	"Gi0/3": {Bloquea: []string{"apagar", "bounce", "probar_cable", "poe_apagar", "poe_reiniciar", "vlan"}, Aviso: "TP-Link del estudio: por aquí llega la Pi al switch"}}
-
 type esperador func(context.Context, time.Duration)
 
 func dormir(ctx context.Context, d time.Duration) {
@@ -142,18 +137,7 @@ func (a *Acciones) protegidos() (map[string]ordenes.Protegido, error) {
 	if err != nil {
 		return nil, fmt.Errorf("puertos protegidos: %w", err) // sin la lista no se toca nada
 	}
-	if a.c.otro() {
-		return r, nil
-	}
-	for p, f := range fijos {
-		x := r[p]
-		x.Bloquea = slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(f.Bloquea), x.Bloquea...))))
-		if x.Aviso == "" {
-			x.Aviso = f.Aviso
-		}
-		r[p] = x
-	}
-	return r, nil
+	return r, nil // 0.1: sin puertos fijos; por dónde sale internet o llega el servidor lo dice protegidos.json de cada casa
 }
 
 // reglas de protección, comprobando que cada puerto nombrado exista en el switch: uno mal escrito (Gi0/01) no protege a nadie.
@@ -166,7 +150,7 @@ func (a *Acciones) reglas(v *vista) (map[string]ordenes.Protegido, error) {
 		return nil, errSinCDP
 	}
 	for _, p := range slices.Sorted(maps.Keys(r)) {
-		if _, hay := v.puertos[p]; !hay && (a.c.otro() || len(fijos[p].Bloquea) == 0) {
+		if _, hay := v.puertos[p]; !hay {
 			return nil, fmt.Errorf("%s no existe en el switch", p)
 		}
 	}
@@ -191,7 +175,7 @@ var errSinCDP = errors.New("no se pudo leer la tabla CDP")
 // bloqueaEnlace: lo que podría cortar un enlace entre switches.
 var bloqueaEnlace = []string{"apagar", "bounce", "poe_apagar", "poe_reiniciar", "probar_cable", "vlan"}
 
-// Protegidos como se aplican ahora. Del principal, la lista y los fijos: no necesita al switch. De otro, también los enlaces que se ven
+// Protegidos como se aplican ahora. Del principal, la lista: no necesita al switch. De otro, también los enlaces que se ven
 // (si su switch no contesta, sin ellos).
 func (a *Acciones) Protegidos(ctx context.Context) (map[string]ordenes.Protegido, error) {
 	if !a.c.otro() {
@@ -889,7 +873,7 @@ func (a *Acciones) Disponibles(ctx context.Context) ([]ordenes.Disponible, error
 	}
 	var no *string
 	if !a.guardia.Activa() {
-		no = apuntar("No hay PIN configurado en la Pi")
+		no = apuntar("No hay PIN configurado en el ejecutor")
 	}
 	r := []ordenes.Disponible{{Acciones: []string{"guardar"}, MotivoNo: no, Limitadas: []ordenes.Limitada{}, NoAplica: []ordenes.NoAplica{}, Programables: []string{}}}
 	a.mu.Lock()

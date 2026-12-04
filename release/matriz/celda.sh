@@ -74,8 +74,10 @@ esperar 900 "${S[@]}" true || rojo "la VM no contestó por SSH"
 esperar 120 "${S[@]}" 'ip -4 route show default | grep -q simlan' || rojo "sin la LAN simulada"
 bien "VM arriba, aislada, con la LAN simulada"
 
+# lo que hay en el sistema (fuera de /var y lo efímero) y el estado de los motores en /var, para comparar antes y después
+foto="{ find / -xdev \\( -path /proc -o -path /sys -o -path /run -o -path /tmp -o -path /var -o -path /root \\) -prune -o -print; ls -d /var/lib/docker /var/lib/containerd /var/lib/containers /opt/containerd; } 2>/dev/null | LC_ALL=C sort"
 scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$paquete" root@127.0.0.1:/root/ || rojo "no se copió el paquete"
-"${S[@]}" "find / -xdev \\( -path /proc -o -path /sys -o -path /run -o -path /tmp -o -path /var -o -path /root \\) -prune -o -print 2>/dev/null | sort" >"$T/antes.txt"
+"${S[@]}" "$foto" >"$T/antes.txt"
 "${S[@]}" "cd /root && tar xzf ${paquete##*/} && env $proxy_env sh $v/instalar.sh --si --instalar-motor --cortafuegos si" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
 bien "instalado ($("${S[@]}" 'command -v docker >/dev/null && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null))"
@@ -115,8 +117,8 @@ bien "reinicio: todo volvió solo y los datos siguen"
 
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
-"${S[@]}" "find / -xdev \\( -path /proc -o -path /sys -o -path /run -o -path /tmp -o -path /var -o -path /root \\) -prune -o -print 2>/dev/null | sort" >"$T/despues.txt"
-sobra=$(comm -13 "$T/antes.txt" "$T/despues.txt")
+"${S[@]}" "$foto" >"$T/despues.txt"
+sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt")
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
 quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null && $m ps -aq --filter label=proyecto=tonatiuh-producto && $m images -q --filter label=proyecto=tonatiuh-producto && $m volume ls -q --filter label=proyecto=tonatiuh-producto; done; true')
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"

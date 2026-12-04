@@ -37,4 +37,18 @@ grep -q '"valor": "apt:dep-de-docker.io"' "$RAIZ/instalacion.json" && bien "anot
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar con motor falló"
 [ "$(cat "$ESTADO/paquetes")" = ya-estaba ] && bien "desinstalar quita el motor y sus dependencias, y deja lo que ya estaba" || mal "paquetes: $(tr '\n' ' ' <"$ESTADO/paquetes")"
 grep -q '^apt-get purge -y dep-de-docker.io' "$LOG" && bien "con purge (sin restos de configuración)" || mal "no purgó"
+# el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
+motor() {
+  preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"
+  printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\nmkdir -p "$TONATIUH_SISTEMA/var/lib/docker/overlay2" "$TONATIUH_SISTEMA/opt/containerd/bin"\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; "ps "*|"images "*|"volume ls") case "$*" in *label=*) ;; *) cat "$ESTADO/ajenos-$1" 2>/dev/null;; esac;; esac; exit 0\n' >"$FALSOS/docker"
+  tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { mal "instalar con motor falló"; tail -3 "$tmp/s"; }
+}
+motor
+grep -q "\"tipo\": \"estado\", \"valor\": \"$SIS/var/lib/docker\"" "$RAIZ/instalacion.json" && bien "anota el estado del motor que no existía" || mal "estado del motor sin anotar"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
+[ ! -e "$SIS/var/lib/docker" ] && [ ! -e "$SIS/opt/containerd" ] && bien "el estado del motor se va con él" || mal "quedó el estado del motor"
+motor; echo "ajeno123" >"$ESTADO/ajenos-ps"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1 || mal "desinstalar con algo ajeno falló: $(tail -3 "$tmp/s")"
+grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&
+  bien "con un contenedor ajeno, el motor y su estado se quedan, y lo dice" || mal "con algo ajeno: $(tr '\n' ' ' <"$ESTADO/paquetes") $(tail -2 "$tmp/s")"
 fin "desinstalar completo"

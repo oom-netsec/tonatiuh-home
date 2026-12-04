@@ -234,6 +234,10 @@ poner_motor() {
     centos)
       curl -fsSL --proto '=https' https://download.docker.com/linux/centos/docker-ce.repo | poner_archivo "$SIS/etc/yum.repos.d/docker-ce.repo" 644 ;;
   esac
+  # lo que el motor crea al correr también se anota: se va con él (si no tiene nada ajeno al desinstalar)
+  for d in /var/lib/docker /var/lib/containerd /opt/containerd /etc/docker /var/lib/containers; do
+    [ -e "$SIS$d" ] || anotar estado "$SIS$d"
+  done
   [ "$GESTOR" != apt ] || [ -n "$(repo_docker)" ] || apt-get update   # las imágenes cloud traen la lista de paquetes vacía
   # shellcheck disable=SC2046  # una palabra por paquete
   instalar_paquetes $(paquetes_motor)
@@ -486,6 +490,21 @@ desinstalar() {
   detectar_motor
   [ -z "$MOTOR" ] || [ ! -f "$RAIZ/compose/compose.yml" ] ||
     $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" down --remove-orphans >/dev/null 2>&1 || true
+  # el motor que instaló Tonatiuh se va solo si no tiene nada ajeno (contenedores, imágenes o volúmenes de otros)
+  MOTOR_SE_QUEDA=0
+  if [ -n "$MOTOR" ] && cosas | grep -q '^paquete '; then
+    ajeno=
+    # hay_ajeno <orden…>: lo que lista esa orden y no lleva nuestra etiqueta
+    hay_ajeno() {
+      nuestro=$($MOTOR "$@" -q --filter "label=proyecto=$ETIQUETA" 2>/dev/null)
+      $MOTOR "$@" -q 2>/dev/null | grep -vxF -e '' ${nuestro:+-e "$nuestro"} | grep -q .
+    }
+    if hay_ajeno ps -a || hay_ajeno images || hay_ajeno volume ls; then ajeno=1; fi
+    if [ -n "$ajeno" ]; then
+      MOTOR_SE_QUEDA=1
+      decir "El motor se queda: tiene contenedores, imágenes o volúmenes que no son de Tonatiuh.$([ "$BORRAR" = 1 ] && echo ' Desde ahora es tuyo.')"
+    fi
+  fi
   # al revés de como se hizo; el manifiesto se lee entero antes, porque su carpeta también se va
   lista=$(cosas | sed '1!G;h;$!d')
   printf '%s\n' "$lista" | while read -r tipo valor; do
@@ -509,7 +528,9 @@ desinstalar() {
             for x in $h; do nft delete rule inet filter input handle "$x"; done ;;
           iptables) iptables -D INPUT -p tcp --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
+      estado) [ "$MOTOR_SE_QUEDA" = 1 ] || rm -rf "$valor" ;;
       paquete)
+        [ "$MOTOR_SE_QUEDA" = 0 ] || continue
         g=${valor%%:*} p=${valor#*:}
         case $g in
           apt) apt-get purge -y "$p" ;; dnf) dnf remove -y "$p" ;; zypper) zypper --non-interactive remove "$p" ;;
@@ -519,8 +540,11 @@ desinstalar() {
   done
   rm -f "$MANIFIESTO"
   # lo que se quedó (los datos y sus carpetas) sigue anotado: otra instalación lo usa y un --borrar-datos posterior lo quita
-  printf '%s\n' "$lista" | sed '1!G;h;$!d' | while read -r tipo valor; do
-    case $tipo in dir | archivo) [ ! -e "$valor" ] || anotar "$tipo" "$valor" ;; esac
+  [ -d "$RAIZ" ] && printf '%s\n' "$lista" | sed '1!G;h;$!d' | while read -r tipo valor; do
+    case $tipo in
+      dir | archivo) [ ! -e "$valor" ] || anotar "$tipo" "$valor" ;;
+      paquete | estado) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
+    esac
   done
   if [ "$BORRAR" = 1 ]; then decir "Desinstalado, con los datos."; else decir "Desinstalado. Los datos siguen en $RAIZ."; fi
 }

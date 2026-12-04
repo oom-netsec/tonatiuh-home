@@ -53,7 +53,7 @@ func (b Base) Presencia(clientes []lectura.Cliente, puertos []lectura.Puerto) []
 			t = textos.T("lugar.switch", "puerto", cable[macs[i]])
 			if b.PuertoTplink != "" && cable[macs[i]] == b.PuertoTplink { // 0.1: sin puerto fijo; el piso, si se sabe, el del TP-Link en el plano
 				x.Donde = "Wi-Fi del TP-Link"
-				t = textos.T("lugar.estudio")
+				t = textos.T("lugar.wifi_tplink")
 			}
 		} else if x.Vista != nil && ahora-*x.Vista <= gracia {
 			x.EnCasa, x.Donde = true, fmt.Sprintf("visto hace %d min", (ahora-*x.Vista)/60)

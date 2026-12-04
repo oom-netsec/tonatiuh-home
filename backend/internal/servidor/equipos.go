@@ -545,8 +545,8 @@ func (s *Servidor) Computadoras(context.Context, api.ComputadorasRequestObject) 
 	return r, nil // una que no ha reportado va con todo nulo: `leido` nulo es «sin reportar»
 }
 
-// RouterEstudio: sus clientes son las MAC que el switch aprendió por su puerto, sin contarlo a él (la Pi y la laptop incluidas).
-func (s *Servidor) RouterEstudio(context.Context, api.RouterEstudioRequestObject) (api.RouterEstudioResponseObject, error) {
+// RouterTplink: sus clientes son las MAC que el switch aprendió por su puerto, sin contarlo a él.
+func (s *Servidor) RouterTplink(context.Context, api.RouterTplinkRequestObject) (api.RouterTplinkResponseObject, error) {
 	e, err := s.deTipo("router", "router", "error.equipo.no_hay_router")
 	if err != nil {
 		return nil, err
@@ -555,7 +555,7 @@ func (s *Servidor) RouterEstudio(context.Context, api.RouterEstudioRequestObject
 		return nil, sinDatos("del switch", "error.sin_datos.switch")
 	}
 	estado, _ := s.Vivo.Estado(e.ID)
-	r := api.RouterEstudio200JSONResponse{Equipo: uid(e.ID), EnLinea: estado == "ok" || estado == "aviso"}
+	r := api.RouterTplink200JSONResponse{Equipo: uid(e.ID), EnLinea: estado == "ok" || estado == "aviso"}
 	suyas := e.MACs()
 	for _, p := range s.Vivo.Foto().Puertos() {
 		n, es := 0, false

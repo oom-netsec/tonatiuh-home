@@ -58,8 +58,8 @@
     - text: Día
     - textbox "Día"
     - text: Hora
-    - 'textbox "Hora En la hora de la casa: Etc/GMT+6"'
-    - text: "En la hora de la casa: Etc/GMT+6"
+    - 'textbox "Hora En la hora de la casa: UTC"'
+    - text: "En la hora de la casa: UTC"
     - status
     - button "Programar" [disabled]
     - button "Cancelar"

@@ -9,4 +9,4 @@ idioma.poner('es', { ...base, ...resto });
 import { ponerCasa } from '../../src/lib/casa/iso';
 import { maqueta } from '../../simulador/casa.mjs';
 
-ponerCasa(maqueta('../legado/casa-panel/tools/red/casa.yaml'));
+ponerCasa(maqueta('simulador/casa-ejemplo.yaml'));

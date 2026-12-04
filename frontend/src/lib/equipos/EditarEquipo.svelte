@@ -132,7 +132,7 @@
         <legend>{di('equipos.interfaces')}</legend>
         {#each is as i, k (k)}
           <div class="interfaz">
-            <label class="etiqueta">{di('equipos.mac')} <input class="campo mono" bind:value={i.mac} spellcheck="false" autocapitalize="none" placeholder="02:00:5e:…" /></label>
+            <label class="etiqueta">{di('equipos.mac')} <input class="campo mono" bind:value={i.mac} spellcheck="false" autocapitalize="none" placeholder="00:00:5e:00:53:…" /></label>
             <label class="etiqueta">{di('equipos.modoIp')} <select class="campo" bind:value={i.modoIp}>{#each MODOS as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
             <label class="etiqueta">{di('equipos.ipEsperada')} <input class="campo mono" bind:value={i.ipEsperada} inputmode="decimal" placeholder={di('equipos.cualquiera')} /></label>
             <button type="button" class="boton icono plano" aria-label={di('equipos.quitarInterfaz', { mac: i.mac || di('equipos.nueva') })} onclick={() => is.splice(k, 1)}><Icono n="basura" t={18} /></button>

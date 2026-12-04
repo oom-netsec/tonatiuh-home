@@ -1,0 +1,63 @@
+# Casa inventada para el simulador y las pruebas: medidas en cm, x a lo ancho, y a lo largo (la calle en y = fondo).
+# Trae una muestra de cada cosa que dibuja el plano: entrada, escalera, cuartos traslapados, nombre acostado, punteados y pérgola.
+terreno: [455, 1600]
+pisos:
+- id: pb
+  titulo: Planta baja
+  entrada: [[150, 1600], [300, 1600]]
+  cuartos:
+  - nombre: Estudio
+    poligono: [[0, 0], [300, 0], [300, 300], [0, 300]]
+  - nombre: Cocina
+    poligono: [[300, 0], [455, 0], [455, 520], [300, 520]]
+  - nombre: Sala-comedor
+    poligono: [[0, 300], [300, 300], [300, 1100], [0, 1100]]
+  - nombre: Baño de visitas
+    poligono: [[300, 520], [455, 520], [455, 800], [300, 800]]
+  - nombre: Patio
+    poligono: [[300, 800], [455, 800], [455, 1100], [300, 1100]]
+  - nombre: Garage
+    poligono: [[0, 1100], [455, 1100], [455, 1600], [0, 1600]]
+- id: p1
+  titulo: Primer piso
+  escalera:
+    nombre: llega de la planta baja
+    poligono: [[300, 400], [400, 400], [400, 700], [300, 700]]
+  cuartos:
+  - nombre: Recámara 2
+    poligono: [[0, 0], [300, 0], [300, 593], [0, 593]]
+  - nombre: Recámara 1
+    poligono: [[0, 584], [300, 584], [300, 1300], [0, 1300]]
+    etiqueta_acostado: [120, 1220]
+  - nombre: Baño
+    nota: compartido
+    poligono: [[300, 0], [455, 0], [455, 300], [300, 300]]
+  - nombre: Pasillo
+    poligono: [[300, 300], [455, 300], [455, 1000], [300, 1000]]
+  - nombre: Baño
+    nota: de la recámara 1
+    poligono: [[300, 1000], [455, 1000], [455, 1300], [300, 1300]]
+  - nombre: Balcón
+    estilo: punteado
+    poligono: [[0, 1300], [455, 1300], [455, 1500], [0, 1500]]
+- id: p2
+  titulo: 2º piso
+  escalera:
+    nombre: llega del primer piso
+    poligono: [[300, 400], [400, 400], [400, 700], [300, 700]]
+  cuartos:
+  - nombre: Lavado
+    poligono: [[0, 0], [300, 0], [300, 300], [0, 300]]
+  - nombre: Tendedero
+    estilo: punteado
+    poligono: [[300, 0], [455, 0], [455, 300], [300, 300]]
+  - nombre: Cuarto
+    poligono: [[0, 300], [300, 300], [300, 700], [0, 700]]
+  - nombre: Pasillo
+    poligono: [[300, 300], [455, 300], [455, 700], [300, 700]]
+  - nombre: Azotea
+    estilo: punteado
+    poligono: [[0, 700], [455, 700], [455, 1100], [0, 1100]]
+  - nombre: Terraza
+    estilo: pergola
+    poligono: [[0, 1100], [455, 1100], [455, 1600], [0, 1600]]

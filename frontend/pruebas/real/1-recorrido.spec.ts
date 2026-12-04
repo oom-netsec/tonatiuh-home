@@ -35,7 +35,7 @@ test('entrada: contraseña mala, buena, salir y secciones con el teclado', async
 for (const rol of ['admin', 'lector', 'pared'] as Rol[])
   test(`${rol}: todas las vistas sin errores, sin 4xx ni 5xx inesperados y sin texto crudo`, async ({ browser, casa }) => {
     test.setTimeout(180_000);
-    const c = await browser.newContext({ viewport: { width: 1366, height: 1024 }, locale: 'es-MX', timezoneId: 'Etc/GMT+6' });
+    const c = await browser.newContext({ viewport: { width: 1366, height: 1024 }, locale: 'es', timezoneId: 'UTC' });
     await casa.sesion(c, rol, rol === 'lector' ? { tema: 'marfil', nivel: 'plus' } : {});
     const p = await c.newPage(), e = espiar(p), mal: string[] = [];
     for (const r of rol === 'pared' ? ['/pared'] : await rutas(casa)) {

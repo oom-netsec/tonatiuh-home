@@ -1,11 +1,11 @@
-// Recorrido de la app instalada (2026-11-30): orientación, planos completos, portada, computadora apagada e IP fija. Geometría real (casa.yaml).
+// Recorrido de la app instalada (2026-11-30): orientación, planos completos, portada, computadora apagada e IP fija. Geometría de la casa de ejemplo (simulador/casa-ejemplo.yaml).
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import YAML from 'yaml';
 import { entrar, expect, ir, test, uid } from './base';
 
 type Casa = { terreno: [number, number]; pisos: { id: string; titulo: string; cuartos: { nombre: string; poligono: [number, number][] }[] }[] };
-const CASA = YAML.parse(readFileSync(new URL('../../../legado/casa-panel/tools/red/casa.yaml', import.meta.url), 'utf8')) as Casa;
+const CASA = YAML.parse(readFileSync(new URL('../../simulador/casa-ejemplo.yaml', import.meta.url), 'utf8')) as Casa;
 const [, FONDO] = CASA.terreno;
 /** La del dueño: calle a la izquierda, fondo a la derecha, muro exterior arriba (plano_svg.transformacion, girar=True). */
 const T = (x: number, y: number) => [FONDO - y, x] as const;
@@ -25,7 +25,7 @@ test('Wi-Fi: equipos y halos con la calle a la izquierda y el muro exterior arri
   const halos = await svg.locator('.halo').evaluateAll((x) => x.map((e) => [Number(e.getAttribute('cx')), Number(e.getAttribute('cy'))]));
   expect(halos).toContainEqual([...T(ap.x, ap.y)]);
   expect(await h.getAttribute('r')).toBe('210'); // misma escala en los dos sentidos
-  const [gx] = await centro(svg.getByText('Garage · perros')), [ex] = await centro(svg.getByText('Estudio', { exact: true }));
+  const [gx] = await centro(svg.getByText('Garage', { exact: true })), [ex] = await centro(svg.getByText('Estudio', { exact: true }));
   expect(gx).toBeLessThan(ex);
   const [, sy] = await centro(svg.getByText('Sala-comedor')), [, cy] = await centro(svg.getByText('Cocina', { exact: true }));
   expect(sy).toBeLessThan(cy);
@@ -92,7 +92,7 @@ test('Primer piso: donde dos cuartos se traslapan (584 a 593) se ve uno solo', a
   await ir(page, casa, '/red/distancia');
   await page.getByRole('button', { name: 'Primer piso' }).click();
   const arriba = await page.locator('.caja svg').evaluate((s, ps) => ps.map(([x, y]) => [...s.querySelectorAll<SVGPolygonElement>('polygon.cuarto')].filter((p) => p.isPointInFill(new DOMPoint(x, y))).at(-1)?.dataset.cuarto), [T(100, 588), T(100, 600), T(100, 575)]);
-  expect(arriba).toEqual(['Tu recámara', 'Tu recámara', 'Cuarto de atrás']);
+  expect(arriba).toEqual(['Recámara 1', 'Recámara 1', 'Recámara 2']);
   expect(await page.locator('.caja svg line.muro').count()).toBe(0); // los muros son el filo de cada cuarto, no otra capa encima
 });
 

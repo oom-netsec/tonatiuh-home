@@ -36,7 +36,7 @@ def cargar(*extra):
     for f in ("compose.yml",) + extra:
         orden += ["-f", str(C / f)]
     import os
-    r = subprocess.run(orden + ["config", "--format", "json"], capture_output=True, text=True, env={**os.environ, "TONATIUH_VERSION": "0", "IP_LAN": "192.0.2.10"})
+    r = subprocess.run(orden + ["config", "--format", "json"], capture_output=True, text=True, env={**os.environ, "TONATIUH_VERSION": "0", "IP_LAN": "192.0.2.10", "SELINUX_TMPFS": ",context=prueba"})
     if r.returncode:
         sys.exit(f"compose no se pudo leer ({extra}): {r.stderr}")
     return json.loads(r.stdout)
@@ -114,6 +114,7 @@ def revisar(c, tftp=False):
     for n, v in (c.get("volumes") or {}).items():
         if (v.get("labels") or {}).get("proyecto") != ETIQUETA: no(f"volumen {n}: sin etiqueta")
         if v.get("external") or (v.get("driver_opts") or {}).get("type") != "tmpfs" or "mode=2750" not in v["driver_opts"].get("o", ""): no(f"volumen {n}: no es un tmpfs 2750")
+        if not v.get("driver_opts", {}).get("o", "").endswith("context=prueba"): no(f"volumen {n}: sin la etiqueta SELinux (SELINUX_TMPFS)")
     return mal
 
 

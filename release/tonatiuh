@@ -234,6 +234,7 @@ poner_motor() {
     centos)
       curl -fsSL --proto '=https' https://download.docker.com/linux/centos/docker-ce.repo | poner_archivo "$SIS/etc/yum.repos.d/docker-ce.repo" 644 ;;
   esac
+  [ "$GESTOR" != apt ] || [ -n "$(repo_docker)" ] || apt-get update   # las imágenes cloud traen la lista de paquetes vacía
   # shellcheck disable=SC2046  # una palabra por paquete
   instalar_paquetes $(paquetes_motor)
   case $MOTOR_DISTRO:$INIT in
@@ -300,6 +301,8 @@ cargar_imagenes() {
 
 escribir_config() {
   RED_BASE=${RED_BASE:-172.31.250}
+  # con SELinux activo, los tmpfs de los sockets necesitan la etiqueta de contenedor o nadie puede crear su socket
+  SELINUX_TMPFS=; [ -e "$SIS/sys/fs/selinux/enforce" ] && SELINUX_TMPFS=,context=system_u:object_r:container_file_t:s0
   DOS_PUNTOS=; [ "$PUERTO_HTTPS" = 443 ] || DOS_PUNTOS=:$PUERTO_HTTPS
   poner_archivo "$RAIZ/tonatiuh.env" 644 <<EOF
 # Lo de este equipo, para compose. Lo escribe tonatiuh instalar; editarlo y luego «tonatiuh recuperar».
@@ -312,6 +315,7 @@ RED_BASE=$RED_BASE
 PUERTO_HTTPS=$PUERTO_HTTPS
 PUERTO_HTTP=$PUERTO_HTTP
 DOS_PUNTOS_HTTPS=$DOS_PUNTOS
+SELINUX_TMPFS=$SELINUX_TMPFS
 EOF
   # tonatiuh.local lo anuncia avahi si lo hay y se usa; si no, el descubridor
   ANUNCIAR=tonatiuh.local; [ "$AVAHI" = si ] && [ "$AVAHI_SI" != no ] && ANUNCIAR=

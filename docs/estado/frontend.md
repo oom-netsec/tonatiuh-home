@@ -1,0 +1,20 @@
+# Estado: frontend
+
+## 0.1
+
+| Qué | Estado | Dónde / por qué |
+|---|---|---|
+| Nada de la casa original en el frontend: plano inventado, MACs y IPs de documentación, zona UTC, sin `es-MX` fijo en pruebas ni herramientas | hecho | `simulador/casa-ejemplo.yaml`; el simulador y las pruebas ya no leen `legado/`; las herramientas toman `TZ` e `IDIOMA` del entorno |
+| Fuera la pantalla del proveedor anterior; nuevo informe del proveedor, genérico | hecho | `routes/operacion/proveedor`, con el nombre que puso el usuario como título |
+| Fuera GitHub | hecho | sin sección en Aparatos, sin textos y sin manejador en el simulador |
+| `pi` → `host` | hecho | Salud lee `/operacion/host`; voltaje y freno solo si `esRaspberry`; métricas `host.*` |
+| `routerEstudio` → `routerTplink` y TP-Link sin «del estudio» | hecho | contrato de backend f524dd1 |
+| Asistente de primer arranque | hecho | `routes/primer-arranque`: código, idioma, admin, PIN, velocidad con aviso, proveedor y casa, huella de la CA al final. Sin sesión y con el arranque pendiente, la app lleva ahí sola |
+| «En tu red» con «Aprobar todos», portada con el inventario vacío | hecho | `routes/equipos/en-tu-red`, `lib/equipos/EnTuRed.svelte` |
+| Textos es/en completos | hecho | `pruebas/unidad/idioma.test.ts` revisa claves, datos, plurales, nada suelto y nada sin usar |
+| Pruebas de unidad y de navegador de lo nuevo | hecho | `pruebas/unidad/simulador.test.ts` (primer arranque) y `pruebas/navegador/v01.spec.ts` |
+| Manual de usuario es/en con capturas del simulador | hecho | `docs/usuario.md`, `docs/en/user.md`, `docs/capturas/` (se rehacen con `npm run capturas`) |
+| Suite real contra el compose de Release | pendiente | espera el «libre» del arquitecto para podman |
+| `REGION` (`es-MX`/`en-US`) para fechas y números | no se hará en 0.1 | no es un idioma fijo: es el formato que corresponde a cada idioma configurado. Pasar a `es` cambia `1,234.5` por `1.234,5` en toda la interfaz; queda a decisión del arquitecto |
+| Encabezado `Retry-After` en el 429 del simulador | no se hará | la interfaz no lo usa: muestra el mensaje del servidor, que ya dice cuántos segundos esperar |
+| «Agregar aparato» con guías y «Pared» con el plano del usuario | no se hará en 0.1 | son de la 0.2 según la hoja de ruta del diseño |

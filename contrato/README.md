@@ -76,3 +76,4 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - Fuera los nombres de la casa en los textos y las descripciones: el TP-Link y el switch se llaman solo así, sin cuarto ni modelo; las descripciones ya no citan versiones 1.x. `lugar.estudio` pasa a `lugar.wifi_tplink`.
 - `descubrimiento` también toma `wsd.carpeta` (la carpeta compartida con el descubridor para WS-Discovery). Texto nuevo `lugar.red` («en la red»).
 - `plantillas.yaml`: `prohibidos` viene vacío; los puertos de cada casa van en `protegidos.json`.
+- `agentes.yaml`: sin referencias a la casa; TLS con la CA propia del broker, que genera el núcleo.

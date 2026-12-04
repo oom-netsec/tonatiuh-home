@@ -22,7 +22,7 @@ func conReloj(t *testing.T) *banco {
 	b := nuevoBanco(t)
 	b.reloj.t = time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
 	b.a.perm.sinc = func() bool { return true }
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/1":{"bloquea":["vlan"]},"Gi0/3":{"bloquea":["apagar"]},"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
 	return b
 }
 
@@ -264,7 +264,7 @@ func TestPermisosEnDisco(t *testing.T) {
 
 func TestProgramablesPorPuerto(t *testing.T) {
 	b := conReloj(t)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/1":{"bloquea":["vlan"]},"Gi0/3":{"bloquea":["apagar"]},"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
 	d, err := b.a.Disponibles(ctx)
 	if err != nil {
 		t.Fatal(err)

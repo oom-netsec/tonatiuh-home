@@ -732,3 +732,4 @@ error.primer_arranque.tope: {datos: {segundos: segundos}, texto: "Demasiados int
 error.pin.formato: {datos: {}, texto: "El PIN es de 6 a 8 dígitos"}
 error.pin.puesto: {datos: {}, texto: "Ya hay PIN: no se cambia desde el asistente"}
 error.sin_datos.ca: {datos: {}, texto: "Todavía no hay CA local: espera a que arranque la puerta"}
+lugar.red: {datos: {}, texto: "en la red"}

@@ -17,8 +17,14 @@
 - Sin puertos fijos de la casa en el ejecutor ni en el importador: todo sale de `protegidos.json`.
 - `backend/verde.sh`: contrato, generadores, `go vet`, `go test` y guardián.
 
+## Hecho (Task 4)
+
+- `internal/descubre`: subred de la ruta por defecto (tope 1024, sin redes de contenedores), ARP, nombres por mDNS, SSDP y la respuesta a `tonatiuh.local`.
+- `cmd/descubridor`: una vuelta por minuto (barrido, mDNS, SSDP, ARP); entrega por `GET /observados` en su socket (0660); WS-Discovery cada 5 min o cuando el recolector deja «pedir» en la carpeta compartida; anuncia `tonatiuh.local` si así se configura.
+- Conector `descubrimiento` (de fábrica): fuente `observados`; lo visto entra «en la red» a por aprobar y a «En tu red»; el nombre que dijo el aparato es el sugerido.
+
 ## Pendiente
 
-- Task 4: `descubridor` y conector `descubrimiento` (en el recolector, apagado por ahora).
+- El subcomando `recolector -wsd` ya no hace falta (lo hace el descubridor); se puede quitar cuando Release deje de usarlo.
 - `velocidad`: si el asistente dice que no con el recolector corriendo, deja de medir pero el conector sigue «corre» hasta el siguiente arranque (anotado en el código como `shortcut:`).
 - Contrato: `routerEstudio` (`GET /equipos/router`) conserva el nombre de la casa en su operationId; cambiarlo toca a Frontend.

@@ -1,0 +1,123 @@
+package descubre
+
+import (
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+
+	"golang.org/x/net/dns/dnsmessage"
+)
+
+// la tabla de rutas del kernel: la ruta por defecto va por eth0; docker0 tiene la suya.
+const rutas = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
+	"docker0\t0000FEAC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n" +
+	"eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
+
+func TestBarridoTope(t *testing.T) {
+	ifaces := []Interfaz{{Nombre: "docker0", Red: netip.MustParsePrefix("172.17.0.1/16")}, {Nombre: "eth0", Red: netip.MustParsePrefix("198.51.100.77/16")}}
+	p, err := Subred(strings.NewReader(rutas), ifaces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p != netip.MustParsePrefix("198.51.100.0/22") {
+		t.Fatal("una /16 se acota a las 1024 de alrededor de la propia IP:", p)
+	}
+	l := Direcciones(p, netip.MustParseAddr("198.51.100.77"))
+	if len(l) > 1024 || slices.Contains(l, netip.MustParseAddr("198.51.100.77")) || slices.Contains(l, netip.MustParseAddr("198.51.100.0")) || slices.Contains(l, netip.MustParseAddr("198.51.103.255")) {
+		t.Fatal("sin la propia, la de red ni la de difusión", len(l))
+	}
+	if !slices.Contains(l, netip.MustParseAddr("198.51.101.1")) {
+		t.Fatal(len(l))
+	}
+	p, _ = Subred(strings.NewReader(rutas), []Interfaz{{Nombre: "eth0", Red: netip.MustParsePrefix("192.0.2.10/24")}})
+	if p != netip.MustParsePrefix("192.0.2.0/24") || len(Direcciones(p, netip.MustParseAddr("192.0.2.10"))) != 253 {
+		t.Fatal(p)
+	}
+}
+
+func TestNoBarreRedesDeContenedores(t *testing.T) {
+	for _, n := range []string{"docker0", "podman0", "podman1", "br-0a1b2c", "veth12ab", "cni0", "cni-podman0"} {
+		if !Ignorada(n) {
+			t.Error(n)
+		}
+	}
+	for _, n := range []string{"eth0", "enp3s0", "wlan0", "br0", "end0"} {
+		if Ignorada(n) {
+			t.Error("esta sí es de la casa:", n)
+		}
+	}
+	solo := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\ndocker0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+	if _, err := Subred(strings.NewReader(solo), []Interfaz{{Nombre: "docker0", Red: netip.MustParsePrefix("172.17.0.1/16")}}); err == nil {
+		t.Fatal("si la ruta por defecto es de un contenedor, no se barre nada")
+	}
+	arp := "IP address       HW type     Flags       HW address            Mask     Device\n" +
+		"192.0.2.1        0x1         0x2         00:00:5e:00:53:01     *        eth0\n" +
+		"192.0.2.9        0x1         0x0         00:00:00:00:00:00     *        eth0\n" +
+		"172.17.0.1       0x1         0x2         00:00:5e:00:53:02     *        docker0\n" +
+		"192.0.2.30       0x1         0x2         00:00:5E:00:53:1E     *        eth0\n"
+	l := LeerARP(strings.NewReader(arp))
+	if len(l) != 2 || l[0] != (Equipo{IP: "192.0.2.1", MAC: "00:00:5e:00:53:01"}) || l[1].MAC != "00:00:5e:00:53:1e" {
+		t.Fatal("solo las completas, de la casa, en minúsculas:", l)
+	}
+}
+
+func TestNombresMDNS(t *testing.T) {
+	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{Response: true, Authoritative: true})
+	b.EnableCompression()
+	b.StartAnswers()
+	n := func(s string) dnsmessage.Name { return dnsmessage.MustNewName(s) }
+	h := func(s string, tipo dnsmessage.Type) dnsmessage.ResourceHeader {
+		return dnsmessage.ResourceHeader{Name: n(s), Type: tipo, Class: dnsmessage.ClassINET, TTL: 120}
+	}
+	b.PTRResource(h("_device-info._tcp.local.", dnsmessage.TypePTR), dnsmessage.PTRResource{PTR: n("Laptop 1._device-info._tcp.local.")})
+	b.SRVResource(h("Laptop 1._device-info._tcp.local.", dnsmessage.TypeSRV), dnsmessage.SRVResource{Target: n("laptop-1.local."), Port: 0})
+	b.AResource(h("laptop-1.local.", dnsmessage.TypeA), dnsmessage.AResource{A: [4]byte{192, 0, 2, 40}})
+	b.AResource(h("impresora.local.", dnsmessage.TypeA), dnsmessage.AResource{A: [4]byte{192, 0, 2, 41}})
+	m, err := b.Finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := map[string]string{}
+	NombresMDNS(m, r)
+	if r["192.0.2.40"] != "Laptop 1" || r["192.0.2.41"] != "impresora" {
+		t.Fatal("el nombre de la instancia gana al del host; sin instancia, el host sin .local:", r)
+	}
+	NombresMDNS([]byte("basura"), r) // no truena
+}
+
+func TestRespondeTonatiuhLocal(t *testing.T) {
+	q := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
+	q.StartQuestions()
+	q.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("tonatiuh.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	pide, _ := q.Finish()
+	r, ok := Responder(pide, "tonatiuh.local", netip.MustParseAddr("192.0.2.61"))
+	if !ok {
+		t.Fatal("no contestó")
+	}
+	var p dnsmessage.Parser
+	if _, err := p.Start(r); err != nil {
+		t.Fatal(err)
+	}
+	p.SkipAllQuestions()
+	a, err := p.Answer()
+	if err != nil || a.Body.(*dnsmessage.AResource).A != [4]byte{192, 0, 2, 61} {
+		t.Fatal(a, err)
+	}
+	q = dnsmessage.NewBuilder(nil, dnsmessage.Header{})
+	q.StartQuestions()
+	q.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("otro.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	pide, _ = q.Finish()
+	if _, ok := Responder(pide, "tonatiuh.local", netip.MustParseAddr("192.0.2.61")); ok {
+		t.Fatal("solo su nombre")
+	}
+}
+
+func TestSSDP(t *testing.T) {
+	if ip, ok := DeSSDP([]byte("HTTP/1.1 200 OK\r\nLOCATION: http://192.0.2.50:1400/xml/device_description.xml\r\nST: ssdp:all\r\n\r\n")); !ok || ip != "192.0.2.50" {
+		t.Fatal(ip, ok)
+	}
+	if _, ok := DeSSDP([]byte("NOTIFY * HTTP/1.1\r\n\r\n")); ok {
+		t.Fatal()
+	}
+}

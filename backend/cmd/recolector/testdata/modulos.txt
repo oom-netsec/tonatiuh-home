@@ -14,3 +14,4 @@ camaras leer cada=1m0s envivo=0s tope=30s esperaMax=0s retraso=0s lecturaKb=512 
 camaras correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=15s
 syslog correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=1024 minimo=1m0s
 tplink leer cada=15m0s envivo=0s tope=1m0s esperaMax=0s retraso=0s lecturaKb=1024 minimo=15m0s
+observados leer cada=1m0s envivo=0s tope=10s esperaMax=0s retraso=0s lecturaKb=512 minimo=1m0s

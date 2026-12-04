@@ -74,3 +74,5 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - Textos nuevos: `error.pin.formato`, `error.pin.puesto` (los da `POST /pin/fijar` del ejecutor) y `error.sin_datos.ca`.
 - `sondas` e `internet`: su bloque pasa a opcional (`'si?'`), por ser de fábrica; en la configuración del recolector, `false` los apaga.
 - Fuera los nombres de la casa en los textos: «TP-Link del estudio» es «TP-Link» y «Switch 3560-CX» es «Switch».
+- `descubrimiento` también toma `wsd.carpeta` (la carpeta compartida con el descubridor para WS-Discovery). Texto nuevo `lugar.red` («en la red»).
+- `plantillas.yaml`: `prohibidos` viene vacío; los puertos de cada casa van en `protegidos.json`.

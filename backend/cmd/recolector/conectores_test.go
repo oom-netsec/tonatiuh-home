@@ -6,6 +6,8 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -84,7 +86,7 @@ func TestCadaModuloLlevaLoDeSuConector(t *testing.T) {
 		}
 	}
 	for id, x := range e {
-		if x.Estado != "corre" && id != "descubrimiento" { // Task 4
+		if x.Estado != "corre" {
 			t.Errorf("%s: %+v", id, x)
 		}
 	}
@@ -162,7 +164,7 @@ func TestEncendidosDeFabrica(t *testing.T) {
 	_, e := armar(t, `{}`, nil)
 	for _, f := range conector.Lista() {
 		quiero := "apagado"
-		if slices.Contains([]string{"sondas", "internet", "host", "velocidad"}, f.ID) {
+		if slices.Contains([]string{"sondas", "internet", "host", "velocidad", "descubrimiento"}, f.ID) {
 			quiero = "corre"
 		}
 		if e[f.ID].Estado != quiero {
@@ -188,4 +190,36 @@ func TestEncendidosDeFabrica(t *testing.T) {
 			}
 		}
 	}
+}
+
+// 0.1: descubrimiento lee lo que el descubridor dejó en su socket.
+func TestDescubrimientoLeeDelSocket(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "d.sock")
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/observados" {
+			w.WriteHeader(404)
+			return
+		}
+		io.WriteString(w, `{"equipos":[{"ip":"192.0.2.40","mac":"00:00:5e:00:53:a0","nombre":"Laptop 1"}]}`)
+	}))
+	mods, e := armar(t, `{"descubridor": {"socket": "`+sock+`"}}`, nil)
+	if e["descubrimiento"].Estado != "corre" {
+		t.Fatal(e["descubrimiento"])
+	}
+	for _, m := range mods {
+		if m.Fuente != lectura.Observados {
+			continue
+		}
+		x, err := m.Leer(t.Context(), lectura.Ordenes{})
+		if d, _ := x.(lectura.DatosObservados); err != nil || len(d.Equipos) != 1 || d.Equipos[0].Nombre != "Laptop 1" {
+			t.Fatal(x, err)
+		}
+		return
+	}
+	t.Fatal("sin módulo de observados")
 }

@@ -3,7 +3,6 @@ package vivo
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,6 +62,7 @@ type Foto struct {
 	TplinkMAC    string    // la MAC del propio TP-Link con que se dedujo: él no está «vía TP-Link»
 	TplinkDesde  time.Time // desde cuándo vale lo deducido: lo guardado antes no se reetiqueta
 	Host         *lectura.DatosHost
+	Nombres      map[string]string // 0.1: MAC → el nombre que el aparato dijo de sí (mDNS), de la última vuelta del descubridor
 	Camaras      map[string]lectura.DatosCamara
 	Sondas       map[string]lectura.Sonda
 }
@@ -351,7 +351,7 @@ func leer[T any](l lectura.Lote) (T, error) {
 // Recibir un lote. Lo inválido se rechaza con 400 y el recolector no lo repite.
 func (v *Vivo) Recibir(ctx context.Context, l lectura.Lote) (lectura.Ordenes, error) {
 	if _, sw := lectura.ClaveSwitch(l.Fuente); !sw && !slices.Contains([]string{lectura.WiFi, lectura.Vecinos, lectura.Sondas, lectura.Internet, lectura.Velocidad, lectura.Consumo, lectura.PC,
-		lectura.Impresora, lectura.Host, lectura.Camaras, lectura.Syslog, lectura.Bambu, lectura.Agentes, lectura.Tplink}, l.Fuente) {
+		lectura.Impresora, lectura.Host, lectura.Observados, lectura.Camaras, lectura.Syslog, lectura.Bambu, lectura.Agentes, lectura.Tplink}, l.Fuente) {
 		return lectura.Ordenes{}, fallo.Invalido("fuente", "Fuente desconocida")
 	}
 	if d := v.ahora().Sub(l.Cuando); d < -adelanto || d > atraso {
@@ -428,6 +428,20 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 		m, err = v.aplicarSwitch(l, ts)
 	case lectura.WiFi:
 		m, err = v.aplicarWiFi(l, ts)
+	case lectura.Observados:
+		var x lectura.DatosObservados
+		if x, err = leer[lectura.DatosObservados](l); err == nil {
+			for _, e := range v.s.Descubiertos(ts, x.Equipos) {
+				v.avisos.Red(e)
+			}
+			n := map[string]string{}
+			for _, o := range x.Equipos {
+				if o.Nombre != "" && lectura.MACValida(o.MAC) {
+					n[o.MAC] = o.Nombre
+				}
+			}
+			v.poner(func(f *Foto) { f.Nombres = n })
+		}
 	case lectura.Vecinos:
 		var x []lectura.Vecino
 		if x, err = leer[[]lectura.Vecino](l); err == nil {
@@ -545,7 +559,7 @@ func (v *Vivo) aplicarSwitch(l lectura.Lote, ts int64) (map[string]float64, erro
 	}
 	inv := v.inv()
 	estudio, _ := deducirTplink(&d, v.Foto().Tplink, inv)
-	for _, e := range v.s.Switch(ts, d.Puertos, cmp.Or(estudio, "Gi0/3"), func(m string) bool { return seguidas[m] }) { // la presencia del estudio, como antes de 1.17
+	for _, e := range v.s.Switch(ts, d.Puertos, estudio, func(m string) bool { return seguidas[m] }) { // 0.1: sin puerto fijo; el deducido del TP-Link, si lo hay
 		v.avisos.Red(e)
 	}
 	v.poner(func(f *Foto) { f.Switch, f.SwitchLeido = &d, l.Cuando; tplinkEn(f, inv, l.Cuando) })

@@ -109,7 +109,7 @@ func TestPlanQueda(t *testing.T) {
 
 func TestPlanRechazado(t *testing.T) {
 	b := nuevoBanco(t)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/5":{"bloquea":["apagar"],"aviso":"AP"},"Gi0/9":{"aviso":"cuidado"}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/1":{"bloquea":["vlan"]},"Gi0/3":{"bloquea":["apagar"]},"Gi0/5":{"bloquea":["apagar"],"aviso":"AP"},"Gi0/9":{"aviso":"cuidado"}}`), 0o600)
 	for nombre, c := range map[string]struct {
 		o    ordenes.Plan
 		http int

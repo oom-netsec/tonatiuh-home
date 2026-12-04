@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
@@ -88,6 +89,9 @@ type config struct {
 		Raiz  string `json:"raiz"`  // donde está montado el / del host; sin bloque, «/»
 		Disco string `json:"disco"` // qué sistema de archivos se mide; sin bloque, «/»
 	} `json:"host"`
+	Descubridor *struct {
+		Socket string `json:"socket"` // sin bloque, /run/descubridor/descubridor.sock
+	} `json:"descubridor"`
 	Ajustes string `json:"ajustes"` // ajustes.json del núcleo (primer arranque): si se dijo que no a velocidad
 	Bambu *struct {
 		Servidor string `json:"servidor"`
@@ -336,7 +340,13 @@ var armadores = map[string]armador{
 		}
 		return []recolector.Modulo{{Fuente: lectura.Host, Cada: time.Minute, Tope: 20 * time.Second, Leer: h.Leer}}, nil
 	}},
-	"descubrimiento": {func(config) bool { return false }, nil}, // Task 4
+	"descubrimiento": {deFabrica, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, _ casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
+		sock := "/run/descubridor/descubridor.sock"
+		if c.Descubridor != nil {
+			sock = cmp.Or(c.Descubridor.Socket, sock)
+		}
+		return []recolector.Modulo{{Fuente: lectura.Observados, Cada: time.Minute, Tope: 10 * time.Second, Leer: observados(sock)}}, nil
+	}},
 	"bambu": {func(c config) bool { return c.Bambu != nil }, func(log *slog.Logger, c config, s map[string]registro.Secreto, _ casa.Almacen, x *salidas) ([]recolector.Modulo, error) {
 		cuenta, err := bambu.NuevaCuenta(c.Bambu.Servidor, filepath.Join(c.Almacen, "bambu-cliente"), s)
 		if err != nil {
@@ -505,4 +515,30 @@ func tplinkUnaVez(ruta string, w io.Writer) error {
 	ctx, fin := context.WithTimeout(context.Background(), time.Minute)
 	defer fin()
 	return nuevoTplink(slog.Default(), c, s).UnaVez(ctx, w)
+}
+
+// observados: lo que el descubridor (en la red del host) dejó en su socket.
+func observados(sock string) func(context.Context, lectura.Ordenes) (any, error) {
+	h := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+	}}}
+	return func(ctx context.Context, _ lectura.Ordenes) (any, error) {
+		q, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://descubridor/observados", nil)
+		if err != nil {
+			return nil, err
+		}
+		w, err := h.Do(q)
+		if err != nil {
+			return nil, fmt.Errorf("el descubridor no contesta: %w", err)
+		}
+		defer w.Body.Close()
+		if w.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("el descubridor dijo %d", w.StatusCode)
+		}
+		var x lectura.DatosObservados
+		if err := json.NewDecoder(io.LimitReader(w.Body, 4<<20)).Decode(&x); err != nil {
+			return nil, err
+		}
+		return x, nil
+	}
 }

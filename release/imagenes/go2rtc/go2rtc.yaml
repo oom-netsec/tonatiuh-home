@@ -1,0 +1,10 @@
+# Sin contraseñas: las cámaras van en /run/secretos/camaras.yaml (600) o las manda el núcleo en caliente por el socket.
+# «modules» deja fuera exec, ffmpeg, echo y todo lo que pueda correr programas.
+app: {modules: [api, ws, rtsp, webrtc, mse, mp4, hls]}
+api: {listen: "", unix_listen: /run/video/go2rtc.sock}
+rtsp: {listen: ""}
+webrtc:
+  listen: ":8555"
+  candidates: ["${IP_LAN}:${PUERTO_WEBRTC}", "${IP_VPN}:${PUERTO_WEBRTC}"]
+  ice_servers: [] # nada de STUN de internet: todo se queda en la LAN
+log: {level: warn}

@@ -1,0 +1,16 @@
+{
+  "socket": "/run/ejecutor/ejecutor.sock",
+  "llave": "/run/secretos/llave-nucleo",
+  "secretos": "/run/secretos/ejecutor.env",
+  "pin": "/run/secretos/pin.env",
+  "protegidos": "/run/secretos/protegidos.json",
+  "diario": "/estado/acciones.jsonl",
+  "bambu": {"servidor": "${SERVIDOR_BAMBU}"},
+  "ewc": {"direccion": "${IP_EWC}:22"},
+  "switch": "${IP_SWITCH}",
+  "switches": {"clave": "{clave}", "switch": "{host}", "protegidos": "/run/secretos/protegidos-{clave}.json"},
+  "tftp": "0.0.0.0:6969",
+  "ipPropia": "${IP_LAN}",
+  "lan": ["${RED_LAN}"],
+  "vpn": ["${RED_VPN}"]
+}

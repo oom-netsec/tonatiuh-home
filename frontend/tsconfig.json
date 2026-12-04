@@ -1,0 +1,6 @@
+{
+  "extends": "$app/tsconfig",
+  "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true, "allowJs": true, "checkJs": false, "skipLibCheck": true, "resolveJsonModule": true, "types": ["node", "$app/types"], "paths": { "#lib/*": ["./src/lib/*", "./src/lib/*.ts"], "#gen/*": ["./src/lib/generado/*", "./src/lib/generado/*.d.ts"] } },
+  "include": ["src", "pruebas", "*"],
+  "exclude": ["src/service-worker", "build"]
+}

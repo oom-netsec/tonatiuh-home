@@ -1,0 +1,8 @@
+#!/bin/bash
+# ¿El contrato genera código que compila? Todo a un temporal: cada sesión genera el suyo en su carpeta.
+set -euo pipefail
+cd "$(dirname "$0")"; T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
+npx openapi-typescript ../../contrato/openapi.yaml -o "$T/api.ts" >/dev/null && npx tsc --noEmit --strict --target es2022 "$T/api.ts" && echo "  ✓ TypeScript"
+mkdir -p "$T/go/api" && cd "$T/go" && go mod init x >/dev/null 2>&1
+go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -generate types,std-http,strict-server,spec -package api -o api/api.gen.go "$OLDPWD/../../contrato/openapi.yaml"
+go mod tidy >/dev/null 2>&1 && go vet ./... && echo "  ✓ Go"

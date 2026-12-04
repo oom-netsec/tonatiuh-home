@@ -1,0 +1,66 @@
+{
+  "name": "tonatiuh-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generar": "node herramientas/generar.mjs",
+    "simular": "node simulador/servidor.mjs",
+    "dev": "npm run generar && vite dev",
+    "build": "npm run generar && vite build && node herramientas/externalizar.mjs",
+    "servir": "node herramientas/servir.mjs",
+    "check": "npm run generar && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "lint": "eslint .",
+    "test": "npm run generar && svelte-kit sync && vitest run",
+    "navegador": "playwright test",
+    "real": "bash ensayo/real.sh",
+    "identica": "node herramientas/identica.mjs",
+    "pesar": "node herramientas/pesar.mjs",
+    "medir": "node herramientas/medir.mjs",
+    "capturas": "node herramientas/capturas.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@sveltejs/adapter-static": "4.0.1",
+    "@sveltejs/kit": "3.4.1",
+    "@sveltejs/vite-plugin-svelte": "7.3.2",
+    "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-svelte": "3.24.1",
+    "globals": "17.14.0",
+    "openapi-typescript": "7.13.0",
+    "svelte": "5.59.2",
+    "svelte-check": "4.7.8",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource-variable/oxanium": "5.3.0",
+    "@xyflow/svelte": "2.0.3",
+    "elkjs": "0.12.2",
+    "openapi-fetch": "0.17.0",
+    "three": "0.187.0"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*",
+    "#gen/*": "./src/lib/generado/*"
+  }
+}

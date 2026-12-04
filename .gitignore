@@ -1,0 +1,14 @@
+node_modules/
+*.env
+secrets.yaml
+__pycache__/
+.svelte-kit/
+build/
+dist/
+# lo que se baja o se compila nunca entra
+release/herramientas/*/bin/
+release/salida/
+*.key
+*.pem
+*.age
+*.db

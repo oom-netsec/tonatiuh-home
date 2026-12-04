@@ -1,0 +1,9 @@
+# recolector: solo lee lo de los equipos, y lo que los agentes publican por 8883 (contrato 1.14). laptop-1 (la PC, Windows): publica lo suyo; su «discovery» de HA se acepta y se ignora (diseño §8).
+user recolector
+topic read laptop-1/#
+topic read tonatiuh/agente/#
+
+user laptop-1
+topic readwrite laptop-1/#
+topic write homeassistant/#
+topic read homeassistant/status

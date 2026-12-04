@@ -1,0 +1,17 @@
+switch leer cada=1m0s envivo=10s tope=45s esperaMax=0s retraso=0s lecturaKb=512 minimo=10s
+ewc leer cada=1m0s envivo=30s tope=45s esperaMax=0s retraso=0s lecturaKb=512 minimo=30s
+vecinos leer cada=15m0s envivo=0s tope=45s esperaMax=0s retraso=0s lecturaKb=512 minimo=30s
+sondas leer cada=30s envivo=0s tope=28s esperaMax=0s retraso=0s lecturaKb=512 minimo=30s
+internet leer cada=1m0s envivo=0s tope=30s esperaMax=0s retraso=0s lecturaKb=512 minimo=1m0s
+velocidad leer cada=4h0m0s envivo=0s tope=1m0s esperaMax=0s retraso=10m0s lecturaKb=512 minimo=4h0m0s
+consumo leer cada=1m0s envivo=0s tope=20s esperaMax=0s retraso=0s lecturaKb=512 minimo=1m0s
+computadora correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=30s
+agentes correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=30s
+impresora leer cada=5m0s envivo=0s tope=20s esperaMax=0s retraso=0s lecturaKb=512 minimo=5m0s
+github leer cada=5m0s envivo=0s tope=1m0s esperaMax=0s retraso=0s lecturaKb=512 minimo=5m0s
+pi correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=1m0s
+bambu correr cada=1m0s envivo=0s tope=0s esperaMax=5m0s retraso=0s lecturaKb=512 minimo=2s
+camaras leer cada=1m0s envivo=0s tope=30s esperaMax=0s retraso=0s lecturaKb=512 minimo=15s
+camaras correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=512 minimo=15s
+syslog correr cada=1m0s envivo=0s tope=0s esperaMax=0s retraso=0s lecturaKb=1024 minimo=1m0s
+tplink leer cada=15m0s envivo=0s tope=1m0s esperaMax=0s retraso=0s lecturaKb=1024 minimo=15m0s

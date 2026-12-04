@@ -1,0 +1,10 @@
+terreno: [800, 1000]
+pisos:
+- id: pb
+  titulo: Planta baja
+  cuartos:
+  - nombre: Sala
+    poligono: [[0, 0], [294, 0], [294, 292], [0, 292]]
+- id: p1
+  titulo: Primer piso
+  cuartos: []

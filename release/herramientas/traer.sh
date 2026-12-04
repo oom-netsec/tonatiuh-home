@@ -1,0 +1,24 @@
+#!/bin/bash
+# Baja una herramienta de versión fija, comprueba su SHA256 y dice dónde quedó (fuera del repo, en ~/.cache/tonatiuh-producto/herramientas).
+# Uso: $(release/herramientas/traer.sh gitleaks)   Para subir una versión: cambiar versión y hash aquí, en un PR.
+set -euo pipefail
+case "${1:-}" in
+  gitleaks)   v=8.30.1; h=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb; dentro=gitleaks
+              u="https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz";;
+  shellcheck) v=0.11.0; h=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198; dentro=shellcheck-v$v/shellcheck
+              u="https://github.com/koalaman/shellcheck/releases/download/v$v/shellcheck-v$v.linux.x86_64.tar.xz";;
+  syft)       v=1.57.2; h=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b; dentro=syft
+              u="https://github.com/anchore/syft/releases/download/v$v/syft_${v}_linux_amd64.tar.gz";;
+  oui)        v=20260625; h=02aa2497d996577615f9cabe68678bf72976560709455abe7dbf5a8f6ae807a3; dentro=./usr/share/ieee-data/oui.txt
+              u="https://snapshot.debian.org/archive/debian/20260915T000000Z/pool/main/i/ieee-data/ieee-data_${v}_all.deb";;
+  *) echo "uso: traer.sh gitleaks|shellcheck|syft|oui" >&2; exit 2;;
+esac
+d="${HOME:?}/.cache/tonatiuh-producto/herramientas"; destino="$d/$1-$v"; mkdir -p "$d"
+if [ ! -x "$destino" ]; then
+  t=$(mktemp -d "$d/.bajando.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+  curl -sSfL --retry 3 --proto '=https' -o "$t/a" "$u"
+  echo "$h  $t/a" | sha256sum -c --quiet >&2 || { echo "$1 $v: el SHA256 no coincide; no se usa" >&2; exit 1; }
+  if [ "$1" = oui ]; then ar p "$t/a" data.tar.xz >"$t/d"; mv "$t/d" "$t/a"; fi
+  tar -xf "$t/a" -C "$t" "$dentro"; chmod 755 "$t/$dentro"; mv -f "$t/$dentro" "$destino"   # mv al final: nunca queda a medias
+fi
+echo "$destino"

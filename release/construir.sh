@@ -13,6 +13,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --arq) case "${2:-}" in amd64|arm64) arqs=$2;; todas) ;; *) echo "arquitectura desconocida: ${2:-}" >&2; exit 2;; esac; shift 2;;
   *) sed -n '2,4p' "$0" >&2; exit 2;; esac; done
 [ -z "$(git status --porcelain)" ] || { echo "hay cambios sin commit: una versión sale de un commit" >&2; exit 1; }
+for s in nucleo recolector ejecutor descubridor; do [ -d "backend/cmd/$s" ] || { echo "falta backend/cmd/$s: se construye sobre la integración" >&2; exit 1; }; done
 version=$(cat release/version); commit=$(git rev-parse HEAD); epoca=$(git log -1 --format=%ct)
 ETIQUETA=tonatiuh-producto
 salida=release/salida/$version; rm -rf "${salida:?}"; mkdir -p "$salida/sbom" "$salida/config"; salida_abs=$PWD/$salida
@@ -51,10 +52,10 @@ for arq in $arqs; do
   (cd release/herramientas/salud && go build -ldflags '-s -w' -o "$T/salud" .)
   (cd release/herramientas/caddy && go build -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
   (cd release/herramientas/go2rtc && go build -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
-  for s in nucleo recolector ejecutor; do
+  for s in nucleo recolector ejecutor descubridor; do
     (cd backend && go build -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
   done
-  find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{salud,caddy,go2rtc,nucleo,recolector,ejecutor}
+  find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{salud,caddy,go2rtc,nucleo,recolector,ejecutor,descubridor}
   imagenes=()
   armar() { # servicio, Dockerfile
     local b; b=$(base "$(desde "$2")" "$arq")
@@ -65,7 +66,7 @@ for arq in $arqs; do
   }
   armar puerta release/imagenes/puerta/Dockerfile
   armar nucleo release/imagenes/nucleo.Dockerfile
-  for s in recolector ejecutor; do armar "$s" release/imagenes/servicio.Dockerfile; done
+  for s in recolector ejecutor descubridor; do armar "$s" release/imagenes/servicio.Dockerfile; done
   armar go2rtc release/imagenes/go2rtc/Dockerfile
   armar mosquitto release/imagenes/mosquitto/Dockerfile
   podman save -q --format docker-archive -m -o "$T/imagenes.tar" "${imagenes[@]}"
@@ -82,7 +83,7 @@ done
 
 # 3. lo demás que viaja
 cp release/compose/compose.yml release/compose/compose.tftp.yml release/instalar.sh release/tonatiuh "$salida/"
-cp release/sitio/nucleo.json release/sitio/recolector.json release/sitio/ejecutor.json "$salida/config/"
+cp release/sitio/{nucleo,recolector,ejecutor,descubridor}.json "$salida/config/"
 printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arqs" >"$salida/version.txt"
 chmod -R u=rwX,go=rX "$salida"; chmod 755 "$salida/instalar.sh" "$salida/tonatiuh"
 (cd "$salida" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sumas"; mv "$T/sumas" "$salida/SHA256SUMS"

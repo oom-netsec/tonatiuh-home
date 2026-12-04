@@ -7,6 +7,7 @@
   "almacen": "/almacen",
   "ajustes": "/ajustes/ajustes.json",
   "host": {"raiz": "/", "disco": "/almacen"},
+  "wsd": {"carpeta": "/wsd"},
   "go2rtc": "unix:/run/video/go2rtc.sock",
   "syslog": {"escucha": "0.0.0.0:5514", "carpeta": "/syslog", "topeMb": 2048}
 }

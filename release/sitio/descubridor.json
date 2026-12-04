@@ -1,0 +1,6 @@
+{
+  "socket": "/run/descubridor/descubridor.sock",
+  "wsd": "/wsd",
+  "anunciar": "${ANUNCIAR}",
+  "cadaS": 60
+}

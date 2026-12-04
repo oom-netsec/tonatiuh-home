@@ -2,7 +2,7 @@
 # Todo vive bajo TONATIUH_RAIZ (por defecto /opt/tonatiuh), en sus propias redes.
 # Puertos con 0.0.0.0 explícito: solo IPv4 (nada queda abierto por una IPv6 pública). El motor publica por delante del cortafuegos:
 # por eso puerta repite el filtro de red (Caddyfile, @ajeno).
-# HUECO 0.1: el servicio «descubridor» (red del host, solo NET_RAW, solo lectura) entra cuando Backend lo tenga (Task 4).
+# El descubridor es el único en la red del host (diseño §7): ve la LAN sin switch ni controlador y la entrega por un socket.
 name: tonatiuh-producto
 
 x-base: &base
@@ -62,11 +62,27 @@ services:
       - {type: volume, source: zocalo-ejecutor, target: /run/ejecutor, read_only: true}
     healthcheck: {test: [CMD, /salud, http, "http://127.0.0.1:8080/api/v1/viva"], interval: 30s, timeout: 5s, retries: 3, start_period: 60s}
 
+  descubridor: # ARP, mDNS, SSDP y WS-Discovery; solo mira, nunca escribe en un aparato. Sin puertos publicados ni redes de compose
+    <<: *base
+    image: tonatiuh-producto/descubridor:${TONATIUH_VERSION:?}
+    user: "2007:2107"
+    mem_limit: 28m # el tope de 750 MB del conjunto
+    cpus: 0.5
+    network_mode: host
+    cap_add: [NET_RAW]
+    environment: {TZ: "${TZ:-UTC}"}
+    tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
+    volumes:
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/descubridor.json", target: /etc/tonatiuh/descubridor.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/wsd", target: /wsd, bind: {create_host_path: false, selinux: z}} # el recolector pide buscar cámaras ONVIF y lee lo hallado
+      - {type: volume, source: zocalo-descubridor, target: /run/descubridor}
+    healthcheck: {test: [CMD, /salud, socket, /run/descubridor/descubridor.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
+
   recolector:
     <<: *base
     image: tonatiuh-producto/recolector:${TONATIUH_VERSION:?}
     user: "2002:2002"
-    group_add: ["2101", "2105"] # sockets del núcleo y de video
+    group_add: ["2101", "2105", "2107"] # sockets del núcleo, de video y del descubridor
     mem_limit: 160m
     cpus: 1
     environment: {TZ: "${TZ:-UTC}"}
@@ -79,6 +95,8 @@ services:
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/recolector", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/almacen", target: /almacen, bind: {create_host_path: false, selinux: z}} # contraseñas de cámaras que se escriben en la interfaz
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ajustes", target: /ajustes, read_only: true, bind: {create_host_path: false, selinux: z}} # si en el primer arranque se dijo que no a velocidad
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/wsd", target: /wsd, bind: {create_host_path: false, selinux: z}} # pide al descubridor buscar cámaras ONVIF
+      - {type: volume, source: zocalo-descubridor, target: /run/descubridor, read_only: true}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, bind: {create_host_path: false, selinux: z}}
       - {type: volume, source: zocalo-recolector, target: /run/recolector}
       - {type: volume, source: zocalo-nucleo, target: /run/nucleo, read_only: true}
@@ -153,3 +171,4 @@ volumes: # sockets Unix en memoria; setgid: el socket hereda el grupo de quien p
   zocalo-recolector: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2002,gid=2102"}, labels: {proyecto: tonatiuh-producto}}
   zocalo-ejecutor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2003,gid=2103"}, labels: {proyecto: tonatiuh-producto}}
   zocalo-video: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2005,gid=2105"}, labels: {proyecto: tonatiuh-producto}}
+  zocalo-descubridor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2007,gid=2107"}, labels: {proyecto: tonatiuh-producto}}

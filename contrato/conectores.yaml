@@ -6,7 +6,7 @@ reglas:
 - Encendidos de fábrica, sin bloque: descubrimiento, host, sondas e internet; velocidad, según lo que se contestó en el primer arranque (sale a internet). Ningún otro sale a internet sin su bloque
 - Fuera de los de fábrica, sin su bloque en la configuración, apagado; con el bloque a medias o mal, no corre y dice qué falta, y los demás arrancan igual
 - configuracion y secretos van por servicio: recolector (leer, recolector.json y su archivo de secretos) y ejecutor (escribir, ejecutor.json y lo que está junto a sus secretos). Los secretos se nombran, nunca se enseñan
-- Un campo o un secreto con «?» es opcional: obligatorio es solo lo que el código exigía al armar antes de los conectores (d2e5770). falta y el estado son solo de leer; escribir lo dice cada escritura (p. ej. bloqueos no_configurado)
+- Un campo o un secreto con «?» es opcional: obligatorio es lo que el conector necesita para leer, y sin eso queda incompleto. falta y el estado son solo de leer; escribir lo dice cada escritura (p. ej. bloqueos no_configurado)
 - Lo que escribe cada conector, cómo se configura y cuándo se apaga lo dice el ejecutor
 - Un pánico, una lectura colgada o una de más de lecturaKb es una falla de ese conector y su estado lo dice con su error; los demás siguen
 - Una entrega de más de lecturaKb se descarta, y el error es «lectura de N KB, tope M»

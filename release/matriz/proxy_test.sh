@@ -7,7 +7,7 @@ fallos=0; bien() { echo "  ✓ $1"; }; mal() { echo "  ✗ $1"; fallos=$((fallos
 codigo() { curl -s --noproxy "" -o /dev/null -w '%{http_code}' --max-time 20 -x "http://127.0.0.1:$p" "$@"; }
 [ "$(codigo -I https://cloud.debian.org/)" != 000 ] && bien "HTTPS público pasa (CONNECT)" || mal "HTTPS público no pasa"
 [ "$(codigo -I http://cloud.debian.org/)" != 403 ] && bien "HTTP público pasa" || mal "HTTP público no pasa"
-for d in "http://127.0.0.1:$p/" "http://localhost/" "http://10.""0.0.1/" "http://192.168"".1.1/" "http://169.254"".169.254/"; do
+for d in "http://127.0.0.1:$p/" "http://localhost/" "http://10.""0.0.1/" "http://192.168"".1.1/" "http://172.16"".0.1/" "http://172.31"".255.1/" "http://100.64"".0.1/" "http://169.254"".169.254/"; do
   [ "$(codigo "$d")" = 403 ] && bien "niega $d" || mal "dejó pasar $d"
 done
 # curl no manda ::1 por un proxy: el pedido va a mano

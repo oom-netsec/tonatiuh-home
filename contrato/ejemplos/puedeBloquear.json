@@ -1,0 +1,21 @@
+{
+ "mac": "00:00:5e:00:53:01",
+ "nombre": "Servidor ejemplo",
+ "equipo": null,
+ "macPrivada": true,
+ "entraPor": "cable",
+ "por": "Gi0/9",
+ "bloqueado": false,
+ "puede": false,
+ "motivoNo": "«Servidor ejemplo» (00:00:5e:00:53:01) es intocable: no se bloquea",
+ "avisos": [],
+ "textos": {
+  "motivoNo": {
+   "clave": "error.bloqueo.intocable",
+   "datos": {
+    "mac": "00:00:5e:00:53:01",
+    "nombre": "Servidor ejemplo"
+   }
+  }
+ }
+}

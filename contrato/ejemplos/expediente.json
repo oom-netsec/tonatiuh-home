@@ -1,0 +1,32 @@
+{
+ "equipo": "0197a000-0000-7000-8000-000000000001",
+ "dias": 7,
+ "primera": "2026-11-29T18:00:00Z",
+ "ultima": "2026-11-29T18:00:00Z",
+ "minutos": 5000,
+ "porAp": {
+  "Norte": 3000
+ },
+ "porBanda": {
+  "5 GHz": 4000
+ },
+ "ssids": [
+  "RedEjemplo"
+ ],
+ "senal": {
+  "min": -80,
+  "prom": -58,
+  "max": -40
+ },
+ "porHora": [
+  60
+ ],
+ "saltos": 3,
+ "salidas": 2,
+ "ips": [
+  "192.0.2.10"
+ ],
+ "puertos": [
+  "Gi0/9"
+ ]
+}

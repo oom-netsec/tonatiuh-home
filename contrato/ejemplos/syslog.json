@@ -1,0 +1,12 @@
+{
+ "datos": [
+  {
+   "cuando": "2026-11-29T18:00:00Z",
+   "emisor": "switch",
+   "severidad": 4,
+   "codigo": "LINK-3-UPDOWN",
+   "texto": "ejemplo"
+  }
+ ],
+ "siguiente": null
+}

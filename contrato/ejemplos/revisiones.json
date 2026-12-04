@@ -1,0 +1,20 @@
+{
+ "datos": [
+  {
+   "id": "0197a000-0000-7000-8000-000000000007",
+   "cuando": "2026-11-29T18:00:00Z",
+   "quien": "admin",
+   "objeto": "equipo",
+   "objetoId": "0197a000-0000-7000-8000-000000000001",
+   "resumen": "Cambió el nombre",
+   "antes": {
+    "nombre": "A"
+   },
+   "despues": {
+    "nombre": "B"
+   },
+   "deshecha": false
+  }
+ ],
+ "siguiente": null
+}

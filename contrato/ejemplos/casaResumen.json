@@ -1,0 +1,100 @@
+{
+ "estado": "ok",
+ "internet": {
+  "enLinea": true,
+  "modem": true,
+  "latenciaMs": 12,
+  "perdidaPct": 0,
+  "bajadaMbps": 96,
+  "subidaMbps": 100,
+  "velocidadMedida": "2026-11-29T18:00:00Z",
+  "consumoBajadaBps": 1000000.0,
+  "consumoSubidaBps": 200000.0,
+  "caidas7d": 2,
+  "caidas30d": 4,
+  "ultimaCaida": {
+   "inicio": "2026-11-29T18:00:00Z",
+   "minutos": 24
+  }
+ },
+ "problemas": 1,
+ "porRevisar": 5,
+ "desconocidosHoy": 3,
+ "clientes": 15,
+ "presencia": [
+  {
+   "equipo": "0197a000-0000-7000-8000-000000000001",
+   "nombre": "Teléfono ejemplo",
+   "enCasa": true,
+   "piso": "pb",
+   "donde": "AP Norte",
+   "vista": "2026-11-29T18:00:00Z"
+  }
+ ],
+ "equipos": [
+  {
+   "id": "0197a000-0000-7000-8000-000000000001",
+   "estado": "ok"
+  }
+ ],
+ "trafico": [
+  {
+   "enlace": "0197a000-0000-7000-8000-000000000004",
+   "entradaBps": 1000,
+   "salidaBps": 1000
+  }
+ ],
+ "ultimaCaida": {
+  "id": "2026-11-28T15:17:21Z",
+  "inicio": "2026-11-29T18:00:00Z",
+  "fin": "2026-11-29T18:00:00Z",
+  "causa": "puerto",
+  "titulo": "Se cayó solo un puerto",
+  "porque": "El resto siguió",
+  "linea": [
+   {
+    "cuando": "2026-11-29T18:00:00Z",
+    "texto": "Gi0/9 abajo",
+    "fuente": "switch"
+   }
+  ]
+ },
+ "accion": {
+  "id": "0197a000-0000-7000-8000-000000000008",
+  "accion": "bounce",
+  "puerto": "Gi0/9",
+  "fase": "en_curso",
+  "antes": null,
+  "despues": null,
+  "detalle": "",
+  "inicio": "2026-11-29T18:00:00Z",
+  "fin": null,
+  "duraS": 65,
+  "paso": "esperando_enlace",
+  "quien": "admin"
+ },
+ "tareas": [
+  {
+   "id": "0197a000-0000-7000-8000-000000000009",
+   "tarea": "respaldo",
+   "equipo": "switch",
+   "nombre": "Switch 3560-CX",
+   "fase": "en_curso",
+   "antes": null,
+   "despues": null,
+   "detalle": "",
+   "inicio": "2026-11-29T18:00:00Z",
+   "fin": null,
+   "duraS": 30,
+   "paso": "leyendo",
+   "quien": "admin",
+   "textos": {
+    "nombre": {
+     "clave": "respaldo.equipo.switch",
+     "datos": {}
+    }
+   }
+  }
+ ],
+ "plan": null
+}

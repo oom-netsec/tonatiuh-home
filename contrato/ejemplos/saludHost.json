@@ -1,0 +1,13 @@
+{
+ "esRaspberry": true,
+ "temperatura": 53,
+ "bajoVoltajeAhora": false,
+ "bajoVoltajeDesdeArranque": false,
+ "frenadaAhora": false,
+ "frenadaDesdeArranque": false,
+ "discoPct": 18,
+ "ramPct": 22,
+ "carga": 0.1,
+ "encendidoH": 150,
+ "discoLibreGb": 24.5
+}

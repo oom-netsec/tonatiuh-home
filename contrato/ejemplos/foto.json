@@ -1,0 +1,43 @@
+{
+ "cuando": "2026-11-29T18:00:00Z",
+ "cuandoWifi": "2026-11-29T18:00:00Z",
+ "clientes": [
+  {
+   "mac": "00:00:5e:00:53:01",
+   "equipo": "0197a000-0000-7000-8000-000000000001",
+   "nombre": "Cámara ejemplo",
+   "ip": "192.0.2.10",
+   "ap": "Norte",
+   "ssid": "RedEjemplo",
+   "banda": "2.4 GHz",
+   "canal": 36,
+   "rssi": -55,
+   "snr": 38,
+   "mbps": 866,
+   "desde": "2026-11-29T18:00:00Z",
+   "calidad": "buena",
+   "bloqueable": true
+  }
+ ],
+ "puertos": [
+  {
+   "puerto": "Gi0/9",
+   "descripcion": "",
+   "estado": "arriba",
+   "mbps": 1000,
+   "entradaBps": 10,
+   "salidaBps": 10
+  }
+ ],
+ "anillos": [
+  {
+   "mac": "00:00:5e:00:53:01",
+   "equipo": "0197a000-0000-7000-8000-000000000001",
+   "ap": "Norte",
+   "dCm": 350,
+   "dMinCm": 250,
+   "dMaxCm": 450,
+   "realCm": 340
+  }
+ ]
+}

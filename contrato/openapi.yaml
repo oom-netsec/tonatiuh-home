@@ -1,9 +1,9 @@
-# Contrato v1 de Tonatiuh. x-roles: quién puede · x-pin: además pide PIN (cabecera X-Pin). Lo revisa release/contrato.
+# Contrato 0.1 de Tonatiuh. x-roles: quién puede · x-pin: además pide PIN (cabecera X-Pin). Lo revisa release/contrato.
 openapi: 3.0.3
 info:
   title: Tonatiuh
-  version: 1.17.0
-  description: Contrato v1. Frontera entre backend y frontend. Cambiarlo es un PR
+  version: 0.1.0
+  description: Contrato 0.1. Frontera entre backend y frontend. Cambiarlo es un PR
     que revisa el arquitecto.
 servers:
 - url: /api/v1
@@ -112,6 +112,103 @@ paths:
           $ref: '#/components/responses/E403'
         '409':
           $ref: '#/components/responses/E409'
+  /primer-arranque:
+    get:
+      operationId: primerArranque
+      summary: ¿Falta el primer arranque?
+      tags:
+      - primer-arranque
+      x-roles:
+      - publico
+      x-pin: false
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrimerArranque'
+      security: []
+  /primer-arranque/reclamar:
+    post:
+      operationId: reclamarPrimerArranque
+      summary: Cambiar el código de un uso por una ficha para terminar el primer arranque
+      description: 'El código lo imprime el instalador (y `tonatiuh estado`). 5 fallos seguidos bloquean 15 minutos para todos (429 con Retry-After); vence a las 24 h. Ya terminado, 404'
+      tags:
+      - primer-arranque
+      x-roles:
+      - publico
+      x-pin: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                codigo:
+                  type: string
+                  pattern: ^[A-Za-z0-9]{8}$
+              required:
+              - codigo
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ficha:
+                    type: string
+                    minLength: 32
+                    maxLength: 128
+                    description: Opaca, de un uso; vence a los 30 minutos
+                  vence:
+                    type: string
+                    format: date-time
+                required:
+                - ficha
+                - vence
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429Espera'
+      security: []
+  /primer-arranque/terminar:
+    post:
+      operationId: terminarPrimerArranque
+      summary: Crear la primera cuenta admin, fijar el PIN y lo demás del asistente
+      description: 'Una sola vez: después, el asistente ya no existe (404). El PIN lo fija el ejecutor (contrato/README.md, «PIN del primer arranque»); sin ejecutor, 503 y la ficha sigue valiendo. Con éxito, la ficha se gasta'
+      tags:
+      - primer-arranque
+      x-roles:
+      - publico
+      x-pin: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TerminarPrimerArranque'
+      responses:
+        '204':
+          description: Hecho
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '404':
+          $ref: '#/components/responses/E404'
+        '503':
+          $ref: '#/components/responses/E503'
+      security: []
   /sesion/pared:
     post:
       operationId: entrarPared
@@ -1134,6 +1231,32 @@ paths:
           $ref: '#/components/responses/E403'
         '503':
           $ref: '#/components/responses/E503'
+  /red/observados:
+    get:
+      operationId: observados
+      summary: 'En tu red: lo que se ha visto, esté o no en el inventario'
+      tags:
+      - red
+      x-roles:
+      - admin
+      - lector
+      - pared
+      x-pin: false
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Observado'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '503':
+          $ref: '#/components/responses/E503'
   /red/buscar:
     get:
       operationId: buscar
@@ -1359,6 +1482,36 @@ paths:
           description: Hecho
         '400':
           $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+  /equipos/por-aprobar/todos:
+    post:
+      operationId: aprobarTodos
+      summary: Aprobar todo lo pendiente, cada uno con su nombre sugerido (se edita después)
+      tags:
+      - equipos
+      x-roles:
+      - admin
+      x-pin: false
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  aprobados:
+                    type: integer
+                    minimum: 0
+                    description: Cuántos pasaron al inventario; 0 si no había pendientes
+                required:
+                - aprobados
         '401':
           $ref: '#/components/responses/E401'
         '403':
@@ -1662,30 +1815,6 @@ paths:
           $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
-        '503':
-          $ref: '#/components/responses/E503'
-  /equipos/github:
-    get:
-      operationId: github
-      summary: GitHub
-      tags:
-      - equipos
-      x-roles:
-      - admin
-      - lector
-      - pared
-      x-pin: false
-      responses:
-        '200':
-          description: Hecho
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Github'
-        '401':
-          $ref: '#/components/responses/E401'
-        '403':
-          $ref: '#/components/responses/E403'
         '503':
           $ref: '#/components/responses/E503'
   /equipos/{equipo}:
@@ -2634,10 +2763,10 @@ paths:
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
-  /operacion/pi:
+  /operacion/host:
     get:
-      operationId: saludPi
-      summary: Salud de la Pi
+      operationId: saludHost
+      summary: Salud de la máquina donde corre Tonatiuh
       tags:
       - operacion
       x-roles:
@@ -2651,7 +2780,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SaludPi'
+                $ref: '#/components/schemas/SaludHost'
         '401':
           $ref: '#/components/responses/E401'
         '403':
@@ -5245,6 +5374,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    E429Espera:
+      description: Demasiados intentos; Retry-After dice en cuántos segundos se puede volver a intentar
+      headers:
+        Retry-After:
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     E502:
       description: El equipo no respondió bien
       content:
@@ -5281,6 +5422,106 @@ components:
       - codigo
       - mensaje
       - idPeticion
+    PrimerArranque:
+      type: object
+      additionalProperties: false
+      properties:
+        pendiente:
+          type: boolean
+          description: true mientras nadie lo termine; entonces la página muestra el asistente
+        huellaCA:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: SHA-256 del certificado de la CA local (DER), en hexadecimal; el asistente la muestra para compararla con la que avisa el navegador
+      required:
+      - pendiente
+      - huellaCA
+    TerminarPrimerArranque:
+      type: object
+      additionalProperties: false
+      properties:
+        ficha:
+          type: string
+          minLength: 32
+          maxLength: 128
+        idioma:
+          type: string
+          enum:
+          - es
+          - en
+        admin:
+          type: object
+          additionalProperties: false
+          properties:
+            usuario:
+              type: string
+              pattern: ^[a-z0-9_.-]{3,30}$
+            contrasena:
+              type: string
+              minLength: 12
+              maxLength: 128
+              format: password
+          required:
+          - usuario
+          - contrasena
+        pin:
+          type: string
+          pattern: ^[0-9]{6,8}$
+          format: password
+        velocidad:
+          type: boolean
+          description: Encender el conector velocidad, que sale a internet (speed.cloudflare.com)
+        proveedor:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: El nombre del proveedor de internet, como lo quiera ver el usuario
+        casa:
+          type: string
+          minLength: 1
+          maxLength: 60
+      required:
+      - ficha
+      - idioma
+      - admin
+      - pin
+      - velocidad
+    Observado:
+      type: object
+      additionalProperties: false
+      description: Lo que el descubrimiento (y los demás conectores que descubren macs) han visto en la red. Solo se lee; al inventario se entra por «por aprobar»
+      properties:
+        ip:
+          type: string
+          format: ipv4
+          nullable: true
+        mac:
+          type: string
+          pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+        fabricante:
+          type: string
+          nullable: true
+          description: Del OUI; nulo si no se sabe o la MAC es privada
+        nombreSugerido:
+          type: string
+          nullable: true
+          description: De mDNS, SSDP, WS-Discovery o el fabricante; nulo si nada lo dice
+        vistoUltimo:
+          type: string
+          format: date-time
+        conectado:
+          type: boolean
+          description: Visto en la última vuelta del descubrimiento
+        enInventario:
+          type: boolean
+      required:
+      - ip
+      - mac
+      - fabricante
+      - nombreSugerido
+      - vistoUltimo
+      - conectado
+      - enInventario
     Rol:
       type: string
       enum:
@@ -5778,7 +6019,7 @@ components:
       - ipp
       - onvif
       - agente
-      description: '`sistema`: lo leyó la Pi de sí misma'
+      description: '`sistema`: lo leyó el host de sí mismo'
     EscritoPor:
       type: object
       additionalProperties: false
@@ -6997,7 +7238,7 @@ components:
           type: string
         porque:
           type: string
-          description: Lo que dice el archivo de la Pi; puede venir vacío
+          description: Lo que dice el archivo del ejecutor; puede venir vacío
       required:
       - mac
       - equipo
@@ -7089,7 +7330,7 @@ components:
             - llave
             - huella
             - intocables
-          description: Con `no_configurado`, qué falta en la Pi. Nunca su valor
+          description: Con `no_configurado`, qué falta en el ejecutor. Nunca su valor
         leido:
           type: string
           format: date-time
@@ -8285,50 +8526,18 @@ components:
       - equipo
       - clientes
       - enLinea
-    Github:
+    SaludHost:
       type: object
       additionalProperties: false
+      description: 'Lo lee el conector host de /sys y /proc. Voltaje y freno solo vienen en una Raspberry Pi (esRaspberry); si no vienen, no se saben'
       properties:
-        notificaciones:
-          type: integer
-        ultima:
-          type: string
-          nullable: true
-        prPorRevisar:
-          type: integer
-        prPropios:
-          type: integer
-        ci:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            properties:
-              repo:
-                type: string
-              estado:
-                type: string
-                description: «sin corridas» o lo que diga GitHub (lista abierta, suya)
-              cuando:
-                type: string
-                format: date-time
-                nullable: true
-            required:
-            - repo
-            - estado
-            - cuando
-      required:
-      - notificaciones
-      - ultima
-      - prPorRevisar
-      - prPropios
-      - ci
-    SaludPi:
-      type: object
-      additionalProperties: false
-      properties:
+        esRaspberry:
+          type: boolean
+          description: /proc/device-tree/model dice Raspberry Pi
         temperatura:
           type: number
+          nullable: true
+          description: Nulo si la máquina no publica su temperatura
         bajoVoltajeAhora:
           type: boolean
         bajoVoltajeDesdeArranque:
@@ -8348,19 +8557,9 @@ components:
         discoLibreGb:
           type: number
           minimum: 0
-        voltajeConocido:
-          type: boolean
-          description: 'false: no se pudo leer; los cuatro de voltaje y freno no significan
-            nada'
-        frenoConocido:
-          type: boolean
-          description: 'false: no se sabe si está frenada; frenadaAhora y frenadaDesdeArranque no significan nada'
       required:
+      - esRaspberry
       - temperatura
-      - bajoVoltajeAhora
-      - bajoVoltajeDesdeArranque
-      - frenadaAhora
-      - frenadaDesdeArranque
       - discoPct
       - ramPct
       - carga
@@ -8470,6 +8669,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        nombre:
+          type: string
+          nullable: true
+          maxLength: 60
+          description: El que puso el usuario en el primer arranque o en ajustes; nulo = no lo dijo
         dias:
           type: array
           items:
@@ -8479,6 +8683,7 @@ components:
           items:
             $ref: '#/components/schemas/ProveedorPeriodo'
       required:
+      - nombre
       - dias
       - meses
     Energia:
@@ -9257,12 +9462,13 @@ components:
           items:
             type: string
         descubre:
-          type: string
-          nullable: true
-          enum:
-          - macs
-          - ws-discovery
-          description: 'Lo que encuentra se propone, nunca va al inventario solo: macs a por aprobar, ws-discovery a GET /camaras/descubiertas. Nulo = no descubre'
+          type: array
+          description: 'Lo que encuentra se propone, nunca va al inventario solo: macs a por aprobar (y a GET /red/observados), ws-discovery a GET /camaras/descubiertas. Vacío = no descubre'
+          items:
+            type: string
+            enum:
+            - macs
+            - ws-discovery
 
         escribe:
           type: array
@@ -9277,7 +9483,7 @@ components:
             - luz
         reconoce:
           type: array
-          description: Vacío si no es de un equipo (internet, velocidad, GitHub)
+          description: Vacío si no es de un equipo (internet, velocidad)
           items:
             type: object
             additionalProperties: false
@@ -9345,7 +9551,7 @@ components:
         desde:
           type: string
           format: date-time
-          description: Cuándo arrancó por primera vez esta versión en la Pi (1.15); falta si no se sabe
+          description: Cuándo arrancó por primera vez esta versión en el host; falta si no se sabe
         disponible:
           allOf:
           - $ref: '#/components/schemas/VersionDisponible'
@@ -11583,7 +11789,7 @@ components:
     VersionDisponible:
       type: object
       additionalProperties: false
-      description: Lo que deja dicho desplegar.sh desde la laptop; la Pi nunca lo busca en internet. Los textos van como los escribió Release, sin traducir
+      description: Lo que deja dicho el instalador (tonatiuh actualizar); el host nunca lo busca en internet. Los textos van como los escribió Release, sin traducir
       properties:
         version:
           type: string

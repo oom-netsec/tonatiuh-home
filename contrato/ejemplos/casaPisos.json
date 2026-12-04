@@ -1,0 +1,21 @@
+[
+ {
+  "id": "pb",
+  "titulo": "Planta baja",
+  "alturaCm": 260,
+  "muros": [
+   [
+    0
+   ]
+  ],
+  "cuartos": [
+   {
+    "nombre": "Sala",
+    "x": 0,
+    "y": 0,
+    "ancho": 300,
+    "fondo": 400
+   }
+  ]
+ }
+]

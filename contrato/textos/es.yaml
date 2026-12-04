@@ -8,7 +8,7 @@ error.ejecutor.no_se_sabe: {datos: {}, texto: "No se sabe si el ejecutor la reci
 error.ejecutor.luz_no_se_sabe: {datos: {}, texto: "No se sabe si la luz cambió: revísala"}
 error.ejecutor.protegidos: {datos: {motivo: cadena}, texto: "La lista de puertos protegidos no sirve ({motivo}): no se toca nada"}
 error.ejecutor.sin_anotar: {datos: {}, texto: "No se pudo anotar la acción: no se hizo nada"}
-error.ejecutor.sin_pin: {datos: {}, texto: "No hay PIN configurado en la Pi: las acciones están desactivadas"}
+error.ejecutor.sin_pin: {datos: {}, texto: "No hay PIN configurado en el ejecutor: las acciones están desactivadas"}
 error.accion.no_existe: {datos: {}, texto: "Esa acción no existe"}
 error.accion.origen: {datos: {}, texto: "Solo desde la red de la casa o la VPN"}
 error.accion.desconocida: {datos: {}, texto: "Acción desconocida"}
@@ -150,8 +150,7 @@ error.wifi.no_visto: {datos: {}, texto: "No se ha visto esa MAC"}
 error.sin_datos.switch: {datos: {}, texto: "Aún no hay lectura del switch"}
 error.sin_datos.vecinas: {datos: {}, texto: "Aún no hay lectura de las redes vecinas"}
 error.sin_datos.internet: {datos: {}, texto: "Aún no hay lectura del internet"}
-error.sin_datos.pi: {datos: {}, texto: "Aún no hay lectura de la Pi"}
-error.sin_datos.github: {datos: {}, texto: "Aún no hay lectura de GitHub"}
+error.sin_datos.host: {datos: {}, texto: "Aún no hay lectura del servidor"}
 error.sin_datos.impresora: {datos: {}, texto: "Aún no hay lectura de la impresora"}
 error.sin_datos.impresora3d: {datos: {}, texto: "Aún no hay lectura de la impresora 3D"}
 error.camara.no_lista: {datos: {}, texto: "El video de esa cámara todavía no está listo"}
@@ -196,9 +195,9 @@ hallazgo.copias.que: {datos: {aviso: cadena}, texto: "{aviso}"}
 hallazgo.copias.revisar: {datos: {}, texto: "Manual de restauración, «Preparar»"}
 hallazgo.copias.revisar_cuando: {datos: {cuando: momento}, texto: "Manual de restauración, «Preparar» (dicho por la copia del {cuando})"}
 hallazgo.filtro.que: {datos: {aviso: cadena}, texto: "{aviso}"}
-hallazgo.filtro.revisar: {datos: {}, texto: "En la Pi, «operar.sh estado»; manual de despliegue"}
-hallazgo.filtro.revisar_cuando: {datos: {cuando: momento}, texto: "En la Pi, «operar.sh estado»; manual de despliegue (visto el {cuando})"}
-hallazgo.objeto.filtro: {datos: {}, texto: "Filtro de red de la Pi"}
+hallazgo.filtro.revisar: {datos: {}, texto: "En el servidor, «tonatiuh estado»; manual de instalación"}
+hallazgo.filtro.revisar_cuando: {datos: {cuando: momento}, texto: "En el servidor, «tonatiuh estado»; manual de instalación (visto el {cuando})"}
+hallazgo.objeto.filtro: {datos: {}, texto: "Filtro de red del servidor"}
 hallazgo.bitacora.que: {datos: {renglon: entero}, texto: "No cuadra en el renglón {renglon}: alguien la alteró o la base se dañó"}
 hallazgo.bitacora.revisar: {datos: {}, texto: "Comparar con la copia más reciente"}
 hallazgo.bitacora_grande.que: {datos: {mb: entero}, texto: "La base de operación pesa {mb} MB"}
@@ -235,12 +234,12 @@ hallazgo.saltos.fijo_que: {datos: {n: entero}, texto: {one: "Cambió de AP {n} v
 hallazgo.saltos.revisar: {datos: {}, texto: "Está a media distancia entre dos APs"}
 hallazgo.reconexiones.que: {datos: {n: entero}, texto: {one: "Se desconectó {n} vez en 24 h", other: "Se desconectó {n} veces en 24 h"}}
 hallazgo.reconexiones.revisar: {datos: {}, texto: "Ahorro de energía del equipo (normal en algunos) o falla de Wi-Fi"}
-hallazgo.respaldo.sin_tftp_que: {datos: {}, texto: "No se respalda solo: el puerto 69 de la Pi no es de Tonatiuh (falta la capa tftp)"}
+hallazgo.respaldo.sin_tftp_que: {datos: {}, texto: "No se respalda solo: el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)"}
 hallazgo.respaldo.sin_tftp_revisar: {datos: {}, texto: "Cuando la app anterior ya no use el puerto 69, poner la capa tftp; el respaldo se toma solo en la hora siguiente"}
 hallazgo.respaldo.fallo_que: {datos: {n: entero}, texto: {one: "El último respaldo automático falló", other: "El respaldo automático falló {n} veces seguidas"}}
 hallazgo.respaldo.fallo_revisar: {datos: {espera: segundos}, texto: "El motivo está en la bitácora. Espera {espera} entre intento e intento; «Tomar respaldo» lo intenta ya"}
 hallazgo.protegidos.que: {datos: {motivo: texto}, texto: "{motivo}"}
-hallazgo.protegidos.revisar: {datos: {}, texto: "Corregir protegidos.json en la Pi; mientras, no se puede cambiar nada"}
+hallazgo.protegidos.revisar: {datos: {}, texto: "Corregir protegidos.json en el servidor; mientras, no se puede cambiar nada"}
 hallazgo.ip_distinta.que: {datos: {ip: ip, debe: ip}, texto: "Se ve en otra IP: {ip}; debe tener {debe}"}
 hallazgo.ip_distinta.revisar: {datos: {}, texto: "La reserva del módem o la IP puesta en el equipo. Se sigue vigilando la que debe tener"}
 hallazgo.mac_cambiada.que: {datos: {mac: mac, ip: ip}, texto: "Parece que cambió de MAC: {mac} (privada) usa su IP {ip}"}
@@ -344,11 +343,11 @@ hallazgo.conector_cerca_tope.revisar: {datos: {}, texto: "Subir su lecturaKb en 
 diagrama.grupo.comunes: {datos: {}, texto: "Dispositivos comunes"}
 tplink.rechazo: {datos: {}, texto: "El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos"}
 hallazgo.tplink_bloqueado.que: {datos: {}, texto: "El TP-Link del estudio bloqueó la entrada por demasiados intentos"}
-hallazgo.tplink_bloqueado.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; el bloqueo dura 2 h y Tonatiuh no reintenta mientras"}
+hallazgo.tplink_bloqueado.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras"}
 hallazgo.tplink_contrasena.que: {datos: {}, texto: "El TP-Link del estudio no aceptó el usuario o la contraseña"}
-hallazgo.tplink_contrasena.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link"}
+hallazgo.tplink_contrasena.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link"}
 hallazgo.tplink_rechazo.que: {datos: {}, texto: "El TP-Link del estudio rechazó la entrada (la contraseña o el protocolo)"}
-hallazgo.tplink_rechazo.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; si están bien, el aparato pide otro protocolo y hay que avisar a Backend. Tonatiuh no vuelve a intentar hasta que cambien los secretos"}
+hallazgo.tplink_rechazo.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos"}
 lugar.visto_hace: {datos: {hace: segundos}, texto: "visto hace {hace}"}
 direccion.se_ve: {datos: {ip: ip}, texto: "Se ve en {ip}"}
 direccion.se_vio: {datos: {ip: ip}, texto: "Se vio en {ip} hace poco"}
@@ -369,7 +368,7 @@ plan.paso.lugar_distinto: {datos: {antes: texto, ahora: texto}, texto: "El anter
 plan.paso.lugar: {datos: {}, texto: "Hereda su lugar en el plano: que quede instalado en el mismo sitio."}
 plan.paso.video: {datos: {}, texto: "Vuelve a poner la contraseña de la cámara: la anterior era del otro aparato."}
 plan.paso.mac_privada: {datos: {}, texto: "El nuevo usa MAC privada: desactívala en el equipo o su nombre se perderá cuando cambie."}
-accion.sin_pin: {datos: {}, texto: "No hay PIN configurado en la Pi"}
+accion.sin_pin: {datos: {}, texto: "No hay PIN configurado en el ejecutor"}
 respaldo.equipo.switch: {datos: {}, texto: "Switch 3560-CX"}
 respaldo.equipo.ewc: {datos: {}, texto: "EWC (Wi-Fi Cisco)"}
 respaldo.equipo.modem: {datos: {}, texto: "Módem Proveedor"}
@@ -487,7 +486,7 @@ auditoria.s2.porque: {datos: {}, texto: "Sin «priv» se puede leer lo que se pi
 auditoria.s3.titulo: {datos: {}, texto: "Escritura SNMP sin lista de acceso"}
 auditoria.s3.porque: {datos: {}, texto: "Cualquiera en la red puede probar esa credencial."}
 auditoria.s4.titulo: {datos: {}, texto: "La vista de escritura alcanza un puerto intocable o todo el equipo"}
-auditoria.s4.porque: {datos: {}, texto: "Quien tenga la credencial podría cortar por donde se llega a la Pi o a internet."}
+auditoria.s4.porque: {datos: {}, texto: "Quien tenga la credencial podría cortar por donde se llega al servidor o a internet."}
 auditoria.s5.titulo: {datos: {}, texto: "Entrada por Telnet"}
 auditoria.s5.porque: {datos: {}, texto: "La contraseña viaja en claro."}
 auditoria.s6.titulo: {datos: {}, texto: "Entrada remota sin lista de acceso"}
@@ -522,7 +521,7 @@ auditoria.s20.titulo: {datos: {}, texto: "Puerto en uso sin descripción, o que 
 auditoria.s20.porque: {datos: {}, texto: "Al fallar cuesta saber qué hay del otro lado."}
 auditoria.s21.titulo: {datos: {}, texto: "Sin hora en los mensajes o sin reloj de red"}
 auditoria.s21.porque: {datos: {}, texto: "Los mensajes no se pueden ordenar con lo demás."}
-auditoria.s22.titulo: {datos: {}, texto: "Mensajes que no llegan a la Pi"}
+auditoria.s22.titulo: {datos: {}, texto: "Mensajes que no llegan al servidor"}
 auditoria.s22.porque: {datos: {}, texto: "Sin ellos no hay incidentes ni línea de tiempo."}
 auditoria.s23.titulo: {datos: {}, texto: "Sin registro de comandos"}
 auditoria.s23.porque: {datos: {}, texto: "De un cambio hecho por consola solo se sabe que hubo uno."}
@@ -546,7 +545,7 @@ error.programada.cuando: {datos: {}, texto: "Falta la fecha o los días"}
 error.programada.lejos: {datos: {n: entero}, texto: {one: "A lo más con {n} día de anticipación", other: "A lo más con {n} días de anticipación"}}
 error.programada.tope: {datos: {n: entero}, texto: {one: "Ya hay {n} activa: cancela alguna", other: "Ya hay {n} activas: cancela alguna"}}
 error.programada.igual: {datos: {}, texto: "Ya hay una igual"}
-error.programada.reloj: {datos: {}, texto: "La hora de la Pi todavía no es de fiar: inténtalo más tarde"}
+error.programada.reloj: {datos: {}, texto: "La hora del servidor todavía no es de fiar: inténtalo más tarde"}
 error.programada.acabada: {datos: {}, texto: "Ya acabó o se canceló"}
 error.programada.no_por_confirmar: {datos: {}, texto: "Esa programada no está por confirmar"}
 programada.hecha: {datos: {}, texto: "Se hizo"}
@@ -556,9 +555,9 @@ programada.no.cambio: {datos: {puerto: puerto}, texto: "{puerto} ya no es el que
 programada.no.plan: {datos: {puerto: puerto}, texto: "{puerto} tiene un plan sin cerrar"}
 programada.no.ocupado: {datos: {}, texto: "Había otra acción en curso"}
 programada.no.usuario: {datos: {}, texto: "Quien la programó ya no puede cambiar nada"}
-programada.no.pin: {datos: {}, texto: "Ya no hay PIN configurado en la Pi"}
-programada.no.apagado: {datos: {}, texto: "A esa hora la Pi no estaba corriendo"}
-programada.no.reloj: {datos: {}, texto: "La hora de la Pi saltó o no era de fiar"}
+programada.no.pin: {datos: {}, texto: "Ya no hay PIN configurado en el ejecutor"}
+programada.no.apagado: {datos: {}, texto: "A esa hora Tonatiuh no estaba corriendo"}
+programada.no.reloj: {datos: {}, texto: "La hora del servidor saltó o no era de fiar"}
 programada.no.permiso: {datos: {}, texto: "El ejecutor ya no tiene el permiso"}
 programada.no.aviso: {datos: {puerto: puerto}, texto: "Cambió el aviso de {puerto}: vuelve a programarlo"}
 programada.no.pin_cambio: {datos: {}, texto: "Cambió el PIN: cancélala y vuelve a programarla"}
@@ -594,7 +593,7 @@ tendencia.revisar.cable: {datos: {}, texto: "Revisar el cable y el conector, y p
 tendencia.revisar.senal: {datos: {}, texto: "Ver si se movió el aparato o el AP, o cambió el canal"}
 
 # Bloquear y desbloquear en el Wi-Fi (1.9)
-error.bloqueo.no_configurado: {datos: {}, texto: "Bloquear en el Wi-Fi no está configurado en la Pi"}
+error.bloqueo.no_configurado: {datos: {}, texto: "Bloquear en el Wi-Fi no está configurado en el ejecutor"}
 error.bloqueo.intocables: {datos: {motivo: cadena}, texto: "La lista de intocables no sirve ({motivo}): no se toca nada"}
 error.bloqueo.intocable: {datos: {mac: mac, nombre: cadena}, texto: "«{nombre}» ({mac}) es intocable: no se bloquea"}
 error.bloqueo.propio: {datos: {}, texto: "Es el aparato desde el que lo pides: te cortarías a ti mismo"}
@@ -660,7 +659,6 @@ conector.nosabe.dahua.0: {datos: {}, texto: "La versión (nadie ha visto qué co
 conector.nosabe.bambu.0: {datos: {}, texto: "La versión (habría que mandarle una orden)"}
 conector.nosabe.ipp.0: {datos: {}, texto: "Lo que la impresora no publica por IPP"}
 conector.nosabe.pc.0: {datos: {}, texto: "Solo los campos que publica la PC; si deja de publicar, desde cuándo"}
-conector.nosabe.github.0: {datos: {}, texto: "Solo los repositorios de la lista"}
 conector.nosabe.upnp.0: {datos: {}, texto: "El consumo de cada equipo; solo el total del módem"}
 conector.nosabe.tplink.0: {datos: {}, texto: "La señal de cada cliente (este firmware no la da)"}
 conector.nosabe.tplink.1: {datos: {}, texto: "Lo que pasa entre una lectura y otra (cada 15 min)"}
@@ -668,7 +666,6 @@ conector.nosabe.tplink.2: {datos: {}, texto: "Si hay otra sesión de administrad
 conector.nosabe.sondas.0: {datos: {}, texto: "Por qué un equipo no contesta; solo que no contesta"}
 conector.nosabe.internet.0: {datos: {}, texto: "Si la caída es del módem o de la compañía"}
 conector.nosabe.velocidad.0: {datos: {}, texto: "La velocidad entre una medición y otra"}
-conector.nosabe.pi.0: {datos: {}, texto: "El sistema del anfitrión, si Release no deja leer su os-release"}
 conector.nosabe.syslog.0: {datos: {}, texto: "Lo que manden equipos que no están en el inventario (se descarta)"}
 error.switch.no_existe: {datos: {clave: cadena}, texto: "No hay un switch «{clave}»"}
 accion.motivo_no.sin_escritura: {datos: {}, texto: "Este switch solo se lee: el ejecutor no lo tiene configurado para escribir"}
@@ -723,3 +720,12 @@ importar.aviso.antes_grande: {datos: {mb: entero}, texto: "Lo de antes pasa de {
 importar.conflicto.equipo: {datos: {equipo: cadena}, texto: "No hay equipo «{equipo}» aquí"}
 importar.aviso.por_confirmar: {datos: {n: entero}, texto: {one: "{n} programada tiene aviso: entra desactivada y se confirma con PIN en Programadas", other: "{n} programadas tienen aviso: entran desactivadas y se confirman con PIN en Programadas"}}
 error.exportar.grande: {datos: {mb: entero}, texto: "Lo exportado pasa de {mb} MB y no se podría volver a importar"}
+conector.nosabe.host.0: {datos: {}, texto: "El voltaje y el freno, salvo en una Raspberry Pi"}
+conector.nosabe.host.1: {datos: {}, texto: "La temperatura, si la máquina no la publica en /sys"}
+conector.nosabe.descubrimiento.0: {datos: {}, texto: "Lo que está en otra subred o VLAN; solo barre la de la ruta por defecto, hasta 1024 direcciones"}
+conector.nosabe.descubrimiento.1: {datos: {}, texto: "Los equipos que no contestan ARP ni se anuncian"}
+error.primer_arranque.codigo: {datos: {}, texto: "Ese código no es"}
+error.primer_arranque.vencido: {datos: {}, texto: "El código venció: crea la cuenta desde la consola, como dice el manual de instalación"}
+error.primer_arranque.ficha: {datos: {}, texto: "La ficha no vale o venció: vuelve a escribir el código"}
+error.primer_arranque.hecho: {datos: {}, texto: "El primer arranque ya se hizo"}
+error.primer_arranque.tope: {datos: {segundos: segundos}, texto: "Demasiados intentos: espera {segundos} s"}

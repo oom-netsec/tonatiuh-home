@@ -1,0 +1,31 @@
+[
+ {
+  "nombre": "Norte",
+  "equipo": "0197a000-0000-7000-8000-000000000001",
+  "modelo": "EJ-AP",
+  "ip": "192.0.2.4",
+  "clientes": 6,
+  "senalPromedio": -52,
+  "calidad": "buena",
+  "radios": [
+   {
+    "banda": "5 GHz",
+    "canal": 36,
+    "anchoMhz": 80,
+    "encendido": false,
+    "usoCanal": 12,
+    "estaciones": 6,
+    "motivoApagado": "país ZZ y dominio regulatorio (-B) del AP no coinciden",
+    "textos": {
+     "motivoApagado": {
+      "clave": "radio.dominio",
+      "datos": {
+       "pais": "ZZ",
+       "dominio": "-B"
+      }
+     }
+    }
+   }
+  ]
+ }
+]

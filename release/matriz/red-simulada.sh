@@ -13,14 +13,18 @@ uno() {
   if ! ip link show "s$n" >/dev/null 2>&1; then
     ip link add "s$n" type veth peer name eth0 netns "$n"
     ip link set "s$n" master simlan up
-    ip -n "$n" link set eth0 address "00:00:5e:00:53:$m"
-    ip -n "$n" addr add "$dir/24" dev eth0
-    ip -n "$n" link set lo up
-    ip -n "$n" link set eth0 up
-    ip -n "$n" route add default via 10.66.0.1
   fi
+  # nsenter y no «ip -n»/«ip netns exec»: esos montan /sys y SELinux (Fedora) lo niega
+  en() { nsenter --net="/run/netns/$n" "$@"; }
+  en ip addr show dev eth0 | grep -q "$dir/24" || {
+    en ip link set eth0 address "00:00:5e:00:53:$m"
+    en ip addr add "$dir/24" dev eth0
+    en ip link set lo up
+    en ip link set eth0 up
+    en ip route add default via 10.66.0.1
+  }
   if [ $# -gt 0 ] && ! pgrep -f "$2" >/dev/null; then
-    (cd "$S" && setsid ip netns exec "$n" "$@" </dev/null >"/var/log/simulado-$n.log" 2>&1 &)
+    (cd "$S" && setsid nsenter --net="/run/netns/$n" "$@" </dev/null >"/var/log/simulado-$n.log" 2>&1 &)
   fi
 }
 uno modem 10.66.0.254 fe python3 "$S/modem.py"

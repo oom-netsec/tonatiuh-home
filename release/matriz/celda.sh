@@ -20,7 +20,7 @@ paso=0
 bien() { paso=$((paso + 1)); echo "  ✓ $celda $paso. $1"; }
 rojo() { echo "  ✗ $celda: $1 (diagnóstico en $T)"; diagnostico; exit 1; }
 
-python3 -I "$aqui/proxy.py" "$PPROXY" 2>"$T/proxy.log" & proxy=$!
+python3 -I "$aqui/proxy.py" "$PPROXY" </dev/null >/dev/null 2>"$T/proxy.log" & proxy=$!   # sin heredar la salida: con MANTENER=1 la tubería de quien llama se cerraría nunca
 # MANTENER=1: si la celda sale roja, la VM y su proxy se quedan encendidos para mirar dentro (dice cómo entrar)
 fin() {
   if [ "${MANTENER:-}" = 1 ] && [ "${verde:-}" != 1 ]; then echo "  VM encendida: ssh -i $T/llave -p $PSSH root@127.0.0.1 (apagar: kill $(cat "$T/qemu.pid") $proxy)"; return; fi

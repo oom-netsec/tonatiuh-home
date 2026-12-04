@@ -2,7 +2,7 @@
 # Todo vive bajo TONATIUH_RAIZ (por defecto /opt/tonatiuh), en sus propias redes.
 # Puertos con 0.0.0.0 explícito: solo IPv4 (nada queda abierto por una IPv6 pública). El motor publica por delante del cortafuegos:
 # por eso puerta repite el filtro de red (Caddyfile, @ajeno).
-# El descubridor es el único en la red del host (diseño §7): ve la LAN sin switch ni controlador y la entrega por un socket.
+# El descubridor es el único en la red del host, sin capacidades como los demás (diseño §7): ve la LAN sin switch ni controlador y la entrega por un socket.
 name: tonatiuh-producto
 
 x-base: &base
@@ -69,7 +69,6 @@ services:
     mem_limit: 28m # el tope de 750 MB del conjunto
     cpus: 0.5
     network_mode: host
-    cap_add: [NET_RAW]
     environment: {TZ: "${TZ:-UTC}"}
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:

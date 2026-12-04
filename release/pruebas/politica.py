@@ -7,8 +7,8 @@ import copy, ipaddress, json, pathlib, re, subprocess, sys
 R = pathlib.Path(__file__).resolve().parents[2]
 C = R / "release/compose"
 UID = {"puerta": 2004, "nucleo": 2001, "recolector": 2002, "ejecutor": 2003, "go2rtc": 2005, "mosquitto": 2006, "descubridor": 2007}
-# la única excepción de red y capacidades (diseño §7): el descubridor ve la LAN desde el host, sin puertos ni redes propias
-EXCEPCION = {"descubridor": {"network_mode": "host", "cap_add": ["NET_RAW"]}}
+# la única excepción de red (diseño §7): el descubridor ve la LAN desde el host, sin puertos ni redes propias; sin capacidades, como todos
+EXCEPCION = {"descubridor": {"network_mode": "host"}}
 PUERTOS = {"puerta": {(8443, "tcp"), (8081, "tcp")}, "recolector": {(5514, "udp")}, "go2rtc": {(8555, "tcp"), (8555, "udp")}, "mosquitto": {(1883, "tcp"), (8883, "tcp")}}
 REDES = {"descubridor": set(), "puerta": {"entrada", "interna"}, "nucleo": {"interna"}, "recolector": {"lectura", "mqtt"}, "ejecutor": {"escritura"}, "go2rtc": {"video"}, "mosquitto": {"mqtt", "mqtt-lan"}}
 INTERNAS = {"interna", "mqtt"}
@@ -141,7 +141,7 @@ MALOS = {
     "el recolector escribe los ajustes": lambda c: next(v for v in c["services"]["recolector"]["volumes"] if v["source"].endswith("/ajustes")).pop("read_only"),
     "mosquitto escribe el certificado": lambda c: next(v for v in c["services"]["mosquitto"]["volumes"] if v["source"].endswith("/mqtt")).pop("read_only"),
     "el ejecutor a los ajustes": monta("ejecutor", type="bind", source=RAIZ + "/ajustes", target="/a", read_only=True, bind=BIND),
-    "descubridor con otra capacidad": s("descubridor", cap_add=["NET_RAW", "NET_ADMIN"]), "descubridor en una red de compose": s("descubridor", network_mode=None, networks={"lectura": None}),
+    "descubridor con NET_RAW": s("descubridor", cap_add=["NET_RAW"]), "descubridor en una red de compose": s("descubridor", network_mode=None, networks={"lectura": None}),
     "descubridor publica": publica("descubridor", "0.0.0.0", 5353, "udp"), "descubridor escribible": s("descubridor", read_only=False),
     "el núcleo al socket del descubridor": monta("nucleo", type="volume", source="zocalo-descubridor", target="/d", read_only=True),
     "dice TFTP sin publicarlo": lambda c: c["services"]["ejecutor"].setdefault("environment", {}).update(TFTP_PUBLICADO="si"),

@@ -130,11 +130,11 @@ func correr(ruta string, log *slog.Logger) error {
 		return err
 	}
 	// 0.1: de fábrica no hay aparatos; el ejecutor arranca sano y cada escritura sin su bloque dice no_configurado
-	if c.Socket == "" || c.Diario == "" || c.PIN == "" {
-		return errors.New("configuración incompleta: socket, diario y pin son obligatorios")
+	if c.Socket == "" || c.Diario == "" {
+		return errors.New("configuración incompleta: socket y diario son obligatorios")
 	}
-	if c.Switch.IsValid() && (!c.Switch.Is4() || c.Protegidos == "" || len(c.LAN) == 0) {
-		return errors.New("configuración incompleta: con switch, protegidos y lan son obligatorios")
+	if c.PIN == "" {
+		c.PIN = filepath.Join(filepath.Dir(c.Diario), "pin.env") // lo escribe el primer arranque
 	}
 	llave, err := firma.LeerLlave(c.Llave)
 	if err != nil {
@@ -154,30 +154,38 @@ func correr(ruta string, log *slog.Logger) error {
 	var a *ejecutor.Acciones
 	var cp *ejecutor.Copiador
 	red := ejecutor.Red(c.LAN, c.VPN)
-	if c.Switch.IsValid() {
+	// el switch, solo completo (IPv4, lan, protegidos legibles y credenciales SNMP); a medias se dice y se sigue sin él
+	sinSwitch := func(por string) { log.Warn("sin switch: las acciones de puerto dicen no_configurado", "motivo", por) }
+	switch {
+	case !c.Switch.IsValid():
+		sinSwitch("no está en la configuración")
+	case !c.Switch.Is4() || c.Protegidos == "" || len(c.LAN) == 0:
+		sinSwitch("con switch hacen falta lan y protegidos")
+	default:
 		sw, err := snmp.Nuevo(snmp.Config{Host: c.Switch.String(), Puerto: c.Puerto, Usuario: s["SW_RW_USUARIO"].Valor(), Auth: s["SW_RW_AUTH"], Priv: s["SW_RW_PRIV"]})
 		if err != nil {
-			return err
+			sinSwitch(err.Error())
+			break
 		}
 		defer sw.Cerrar()
 		if a, err = ejecutor.Nuevas(ejecutor.Config{Protegidos: c.Protegidos, Diario: c.Diario, LAN: c.LAN, VPN: c.VPN, Turno: turno}, sw, g, log, time.Now); err != nil {
-			return err
+			sinSwitch(err.Error()) // sin su lista de protegidos no se toca nada
+			a = nil
+			break
 		}
 		cp = &ejecutor.Copiador{Acciones: a, E: sw, Switch: c.Switch, Escucha: c.TFTP, Publicado: os.Getenv("TFTP_PUBLICADO") == "si"} // lo pone la misma capa que publica el puerto
 		if c.IPPropia != nil {
 			cp.Propia = *c.IPPropia
 		}
 		red = a.Red
-	} else {
-		log.Info("sin switch: las acciones de puerto dicen no_configurado")
 	}
 	luz := &ejecutor.Luz{Log: log}
 	if c.Bambu != nil {
-		b, err := bambu.NuevaCuenta(c.Bambu.Servidor, filepath.Join(filepath.Dir(c.Diario), "bambu-cliente"), s)
-		if err != nil {
-			return err
+		if b, err := bambu.NuevaCuenta(c.Bambu.Servidor, filepath.Join(filepath.Dir(c.Diario), "bambu-cliente"), s); err != nil {
+			log.Warn("sin la luz de la impresora 3D: dice no_configurado", "motivo", err) // a medias no detiene al ejecutor
+		} else {
+			luz.Cuenta = &b
 		}
-		luz.Cuenta = &b
 	}
 	wifi := ejecutor.ConfigWifi{Diario: ejecutor.RutaBloqueos(c.Diario)}
 	if c.EWC != nil {

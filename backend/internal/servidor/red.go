@@ -839,7 +839,9 @@ func (s *Servidor) Observados(context.Context, api.ObservadosRequestObject) (api
 		r = append(r, api.Observado{Mac: m, Ip: texto(v.IP), Fabricante: texto(s.OUI.Fabricante(m)), NombreSugerido: texto(s.nombreSugerido(m)),
 			VistoUltimo: fecha(v.Ultima), Conectado: v.Ultima >= ahora-diezMin, EnInventario: inv.DeMAC(m) != nil})
 	}
-	slices.SortFunc(r, func(a, b api.Observado) int { return cmp.Or(b.VistoUltimo.Compare(a.VistoUltimo), cmp.Compare(a.Mac, b.Mac)) })
+	slices.SortFunc(r, func(a, b api.Observado) int {
+		return cmp.Or(b.VistoUltimo.Compare(a.VistoUltimo), cmp.Compare(a.Mac, b.Mac))
+	})
 	return r, nil
 }
 

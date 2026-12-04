@@ -343,7 +343,7 @@ func (s *Servicio) escribir(l map[string]Agente) error {
 		n    string
 		d    []byte
 		modo os.FileMode
-	}{{ACL, []byte(acl.String()), 0o640}, {Passwd, []byte(passwd.String()), 0o640}, {Archivo, d, 0o600}} {
+	}{{ACL, []byte(acl.String()), 0o640}, {Passwd, []byte(passwd.String()), 0o640}, {Archivo, d, 0o640}} {
 		if err := s.poner(x.n, x.d, x.modo); err != nil {
 			return err
 		}

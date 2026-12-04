@@ -53,7 +53,9 @@ func TestSocket(t *testing.T) {
 	if i, _ := os.Stat(sock); i.Mode().Perm() != 0o660 {
 		t.Fatal(i.Mode())
 	}
-	c := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return (&net.Dialer{}).DialContext(ctx, "unix", sock) }}}
+	c := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+	}}}
 	w, err := c.Get("http://descubridor/observados")
 	if err != nil {
 		t.Fatal(err)

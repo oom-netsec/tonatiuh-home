@@ -1,14 +1,20 @@
 package servidor
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"tonatiuh/backend/internal/api"
 	"tonatiuh/backend/internal/fallo"
@@ -26,8 +32,12 @@ type Ajustes struct {
 	Casa      string `json:"casa,omitempty"`
 }
 
+func (s *Servidor) rutaAjustes() string {
+	return filepath.Join(cmp.Or(s.c.Ajustes, s.c.Datos), ArchivoAjustes)
+}
+
 func (s *Servidor) ajustes() (a Ajustes) {
-	b, err := os.ReadFile(filepath.Join(s.c.Datos, ArchivoAjustes))
+	b, err := os.ReadFile(s.rutaAjustes())
 	if err == nil {
 		_ = json.Unmarshal(b, &a)
 	}
@@ -36,7 +46,7 @@ func (s *Servidor) ajustes() (a Ajustes) {
 
 // huellaCA: SHA-256 del certificado (DER) de la CA local. Acepta el archivo en PEM o DER.
 func (s *Servidor) huellaCA() (string, error) {
-	b, err := os.ReadFile(s.c.CA)
+	b, err := leerCA(s.c.CA)
 	if err != nil {
 		return "", fallo.NoDisponible("sin_datos", "Todavía no hay CA local: espera a que arranque la puerta").T("error.sin_datos.ca")
 	}
@@ -86,9 +96,30 @@ func (s *Servidor) TerminarPrimerArranque(ctx context.Context, q api.TerminarPri
 		return nil, err
 	}
 	j, _ := json.Marshal(a)
-	t := filepath.Join(s.c.Datos, ArchivoAjustes)
-	if err := errors.Join(s.Sesiones.PonerIdioma(ctx, c.ID, a.Idioma), os.WriteFile(t+".nuevo", j, 0o644), os.Rename(t+".nuevo", t)); err != nil {
+	t := s.rutaAjustes()
+	if err := s.Sesiones.PonerIdioma(ctx, c.ID, a.Idioma); err != nil {
+		return nil, err
+	}
+	_ = os.Remove(t + ".nuevo")
+	if err := errors.Join(os.WriteFile(t+".nuevo", j, 0o640), os.Chmod(t+".nuevo", 0o640), os.Rename(t+".nuevo", t)); err != nil { // el recolector lo lee por grupo
 		return nil, err
 	}
 	return api.TerminarPrimerArranque204Response{}, s.Primer.Terminar(b.Ficha)
+}
+
+// leerCA de una ruta o de una URL de la puerta (Caddy guarda su CA 0600 con otro usuario: el núcleo no la puede leer del disco).
+func leerCA(donde string) ([]byte, error) {
+	if !strings.HasPrefix(donde, "http://") && !strings.HasPrefix(donde, "https://") {
+		return os.ReadFile(donde)
+	}
+	h := &http.Client{Timeout: 3 * time.Second}
+	r, err := h.Get(donde)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("la puerta dijo %d", r.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(r.Body, 64<<10))
 }

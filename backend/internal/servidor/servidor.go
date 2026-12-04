@@ -57,7 +57,8 @@ type Config struct {
 	Ahora   func() time.Time
 	Datos   string // carpeta del núcleo: ahí van datos/importaciones (1.15)
 	Avisos  string // lo que release deja dicho: ahí está disponible.json (1.15)
-	CA      string // certificado de la CA local (DER o PEM), para su huella en el primer arranque (0.1)
+	CA      string // certificado de la CA local (DER o PEM): una ruta, o una URL http(s) de la puerta por la red interna (0.1)
+	Ajustes string // carpeta de ajustes.json, que lee el recolector; vacía, Datos
 }
 
 // Recolector es lo que se le pide al recolector.

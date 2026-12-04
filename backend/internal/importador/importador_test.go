@@ -92,4 +92,3 @@ func TestImporta(t *testing.T) {
 		t.Fatalf("%+v", f.Red)
 	}
 }
-

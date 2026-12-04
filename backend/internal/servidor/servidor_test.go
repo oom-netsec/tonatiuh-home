@@ -217,6 +217,7 @@ const cfg = "version 15.2\nhostname SW\nenable secret 9 abc\ninterface GigabitEt
 
 type banco struct {
 	t         *testing.T
+	ajustes   string // carpeta de ajustes.json (0.1)
 	s         *Servidor
 	h         http.Handler
 	ej        *ejecutorFalso
@@ -285,7 +286,9 @@ func nuevoBanco(t *testing.T) *banco {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(d, "ca.der"), []byte("CA de prueba"), 0o644)
-	b.s, err = Nuevo(Config{Hosts: []string{host, "192.0.2.61"}, Puertas: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Zona: time.UTC, Syslog: filepath.Join(d, "syslog"), Version: "prueba", Commit: "abc", Ahora: b.ahora, Datos: d, Avisos: filepath.Join(d, "avisos"), CA: filepath.Join(d, "ca.der")}, log)
+	b.s, err = Nuevo(Config{Hosts: []string{host, "192.0.2.61"}, Puertas: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Zona: time.UTC, Syslog: filepath.Join(d, "syslog"), Version: "prueba", Commit: "abc", Ahora: b.ahora, Datos: d, Avisos: filepath.Join(d, "avisos"), CA: filepath.Join(d, "ca.der"), Ajustes: filepath.Join(d, "ajustes")}, log)
+	b.ajustes = filepath.Join(d, "ajustes")
+	os.MkdirAll(b.ajustes, 0o750)
 	b.datos = d
 	if err != nil {
 		t.Fatal(err)

@@ -14,17 +14,10 @@
   "ultimaBuena": "…"
  },
  {
-  "cadaS": 300,
-  "error": null,
-  "estado": "ok",
-  "id": "github",
-  "ultimaBuena": "…"
- },
- {
   "cadaS": 60,
   "error": null,
   "estado": "ok",
-  "id": "pi",
+  "id": "host",
   "ultimaBuena": "…"
  },
  {

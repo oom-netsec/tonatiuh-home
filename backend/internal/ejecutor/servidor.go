@@ -67,6 +67,18 @@ func Servidor(a *Acciones, c *Copiador, luz *Luz, b *Bloqueos, otros ...Otro) ht
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	m.HandleFunc("POST /pin/fijar", func(w http.ResponseWriter, r *http.Request) { // 0.1: el primer arranque
+		var o ordenes.PIN
+		err := firma.Leer(r, &o)
+		if err == nil {
+			err = a.guardia.Fijar(o.PIN)
+		}
+		if err != nil {
+			firma.Responder(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	m.HandleFunc("POST /acciones", func(w http.ResponseWriter, r *http.Request) {
 		var o ordenes.Accion
 		if err := firma.Leer(r, &o); err != nil {

@@ -302,7 +302,7 @@ func (s *Servidor) Proveedor(ctx context.Context, _ api.ProveedorRequestObject) 
 		}
 		return r
 	}
-	return api.Proveedor200JSONResponse{Dias: pone(x.dias), Meses: pone(x.meses)}, nil
+	return api.Proveedor200JSONResponse{Nombre: texto(s.ajustes().Proveedor), Dias: pone(x.dias), Meses: pone(x.meses)}, nil
 }
 
 func (s *Servidor) Energia(ctx context.Context, _ api.EnergiaRequestObject) (api.EnergiaResponseObject, error) {
@@ -321,21 +321,12 @@ func (s *Servidor) Energia(ctx context.Context, _ api.EnergiaRequestObject) (api
 	return pasar[api.Energia200JSONResponse](map[string]any{"watts": t.Watts, "kwhMes": t.KWhMes, "horas": horas, "huecos": huecos, "puertos": p})
 }
 
-func (s *Servidor) SaludPi(ctx context.Context, _ api.SaludPiRequestObject) (api.SaludPiResponseObject, error) {
-	d := s.Vivo.Foto().Pi
+func (s *Servidor) SaludHost(context.Context, api.SaludHostRequestObject) (api.SaludHostResponseObject, error) {
+	d := s.Vivo.Foto().Host
 	if d == nil {
-		return nil, sinDatos("de la Pi", "error.sin_datos.pi")
+		return nil, sinDatos("del servidor", "error.sin_datos.host")
 	}
-	x := *d
-	if x.VoltajeConocido && !x.BajoVoltajeArr { // el kernel solo dice el de ahora: «desde el arranque» es lo que se ha medido
-		ahora := s.c.Ahora().Unix()
-		l, err := s.Series.Metrica(ctx, "pi.bajo_voltaje", max(ahora-int64(x.EncendidoH*3600), ahora-series.DiasCrudo*series.Dia), ahora+1)
-		if err != nil {
-			return nil, err
-		}
-		x.BajoVoltajeArr = x.BajoVoltaje || slices.ContainsFunc(l, func(t series.Tramo) bool { return t.V > 0 })
-	}
-	return pasar[api.SaludPi200JSONResponse](x)
+	return pasar[api.SaludHost200JSONResponse](d)
 }
 
 const diasSyslog = 14 // por vuelta; el cursor sigue hacia atrás hasta los 6 meses

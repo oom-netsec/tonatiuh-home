@@ -31,7 +31,7 @@ type Ficha struct {
 	ID            string
 	Version       string                       `yaml:"version"`
 	Fuentes       []string                     `yaml:"fuentes"`
-	Descubre      string                       `yaml:"descubre"`
+	Descubre      []string                     `yaml:"descubre"`
 	Escribe       []string                     `yaml:"escribe"`
 	Reconoce      []Reconoce                   `yaml:"reconoce"`
 	Configuracion map[string]map[string]string `yaml:"configuracion"` // por servicio: campo → tipo («?» al final = opcional)

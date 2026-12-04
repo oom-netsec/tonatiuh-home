@@ -176,7 +176,7 @@ func motivoWifi(estado string) (*string, *textos.Texto) {
 	case ordenes.WifiListo:
 		return nil, nil
 	case ordenes.WifiNoConfigurado:
-		return di("Bloquear en el Wi-Fi no está configurado en la Pi", "error.bloqueo.no_configurado")
+		return di("Bloquear en el Wi-Fi no está configurado en el ejecutor", "error.bloqueo.no_configurado")
 	case ordenes.WifiHuella:
 		return di("La huella SSH del controlador no es la guardada: no se le manda nada", "error.controlador.huella")
 	case ordenes.WifiLlave:
@@ -370,7 +370,7 @@ func (s *Servidor) CambiarBloqueoWifi(ctx context.Context, q api.CambiarBloqueoW
 	c, err := func() (bloqueos.Cambio, error) {
 		// 1.19: lo primero, haya o no bloqueos en la Pi: el controlador no lo ve y bloquearlo ahí no lo saca del TP-Link
 		if b.Accion == ordenes.Bloquear && s.soloTplink(b.MAC) {
-			return bloqueos.Cambio{}, fallo.Conflicto("mac", "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link del estudio").T("error.bloqueo.solo_cisco")
+			return bloqueos.Cambio{}, fallo.Conflicto("mac", "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link").T("error.bloqueo.solo_cisco")
 		}
 		// si no está puesto, no se mira nada más ni se gasta el PIN
 		w, err := s.Bloqueos.Ver(ctx, false)
@@ -378,7 +378,7 @@ func (s *Servidor) CambiarBloqueoWifi(ctx context.Context, q api.CambiarBloqueoW
 			return bloqueos.Cambio{}, err
 		}
 		if w.Estado == ordenes.WifiNoConfigurado {
-			return bloqueos.Cambio{}, fallo.NoDisponible("ejecutor", "Bloquear en el Wi-Fi no está configurado en la Pi").T("error.bloqueo.no_configurado").Con(map[string]any{"motivo": "no_configurado"})
+			return bloqueos.Cambio{}, fallo.NoDisponible("ejecutor", "Bloquear en el Wi-Fi no está configurado en el ejecutor").T("error.bloqueo.no_configurado").Con(map[string]any{"motivo": "no_configurado"})
 		}
 		if b.Accion == ordenes.Bloquear && !motivoValido(motivo) || motivo != "" && !motivoValido(motivo) {
 			return bloqueos.Cambio{}, fallo.Invalido("motivo", "Motivo: de 1 a %d caracteres, sin caracteres de control", maxMotivo).T("error.bloqueo.motivo", "n", maxMotivo)

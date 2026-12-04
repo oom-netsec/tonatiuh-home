@@ -1,4 +1,4 @@
-// Package casa lee lo que no es red: computadora, impresora, GitHub, salud de la Pi y cámaras.
+// Package casa lee lo que no es red: computadora, impresora, salud del host y cámaras.
 package casa
 
 import (

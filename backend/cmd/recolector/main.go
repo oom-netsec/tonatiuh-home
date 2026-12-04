@@ -5,6 +5,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -61,8 +62,8 @@ type config struct {
 		Huella string `json:"huella"`
 	} `json:"ewc"` // EWC_USUARIO, EWC_CONTRASENA
 	Modem     string `json:"modem"`
-	Sondas    bool   `json:"sondas"`
-	Internet  bool   `json:"internet"`
+	Sondas    *bool  `json:"sondas"`   // de fábrica: sin decirlo, sí; false lo apaga
+	Internet  *bool  `json:"internet"` // igual
 	Velocidad *struct {
 		URL string `json:"url"`
 	} `json:"velocidad"`
@@ -79,18 +80,15 @@ type config struct {
 		IP  string `json:"ip"`
 		URL string `json:"url"`
 	} `json:"impresora"`
-	Github *struct {
-		URL   string   `json:"url"`
-		Repos []string `json:"repos"`
-	} `json:"github"` // GITHUB_TOKEN
 	Tplink *struct {
 		URL    string `json:"url"`
 		Puerto string `json:"puerto"` // el del switch donde cuelga, si no se deduce (lo usa el núcleo)
 	} `json:"tplink"` // TPLINK_USUARIO (opcional, «admin»), TPLINK_CONTRASENA (1.17)
-	Pi *struct {
-		Raiz  string `json:"raiz"`
-		Disco string `json:"disco"`
-	} `json:"pi"`
+	Host *struct {
+		Raiz  string `json:"raiz"`  // donde está montado el / del host; sin bloque, «/»
+		Disco string `json:"disco"` // qué sistema de archivos se mide; sin bloque, «/»
+	} `json:"host"`
+	Ajustes string `json:"ajustes"` // ajustes.json del núcleo (primer arranque): si se dijo que no a velocidad
 	Bambu *struct {
 		Servidor string `json:"servidor"`
 	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN
@@ -103,6 +101,7 @@ type config struct {
 	Syslog *struct {
 		Escucha string `json:"escucha"`
 		Carpeta string `json:"carpeta"`
+		TopeMb  int64  `json:"topeMb"` // 0: 2048; lo más viejo se borra al pasar de ahí (además de los 183 días)
 	} `json:"syslog"`
 }
 
@@ -178,7 +177,7 @@ func correr(ruta, previo string, log *slog.Logger) error {
 		wg.Go(func() {
 			arranque.Cada(ctx, log, "ordenar el syslog", 6*time.Hour, func(context.Context) error {
 				ok, err := hora.Confiable()
-				return errors.Join(err, syslogred.Ordenar(c.Syslog.Carpeta, time.Now(), ok))
+				return errors.Join(err, syslogred.Ordenar(c.Syslog.Carpeta, time.Now(), c.Syslog.TopeMb<<20, ok))
 			})
 		})
 	}
@@ -235,7 +234,18 @@ type armador struct {
 var comparten = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
 // orden en que se arman (el de siempre: la paridad lo compara); son los de conectores.yaml.
-var orden = []string{"cisco-ios", "cisco-ewc", "sondas", "internet", "velocidad", "upnp", "pc", "agente", "ipp", "github", "pi", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink"}
+var orden = []string{"cisco-ios", "cisco-ewc", "sondas", "internet", "velocidad", "upnp", "pc", "agente", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "descubrimiento"}
+
+var deFabrica = func(config) bool { return true } // 0.1: corren sin bloque
+
+// velocidadSi: sin bloque, lo que se contestó en el primer arranque; sin contestar todavía, sí.
+func velocidadSi(c config) bool {
+	var a struct{ Velocidad *bool }
+	if b, err := os.ReadFile(c.Ajustes); err == nil && json.Unmarshal(b, &a) == nil && a.Velocidad != nil {
+		return *a.Velocidad
+	}
+	return true
+}
 
 var camaras = func(c config) bool { return c.Go2rtc != "" || len(c.FuentesCamaras) > 0 }
 
@@ -279,19 +289,29 @@ var armadores = map[string]armador{
 		return []recolector.Modulo{{Fuente: lectura.WiFi, Cada: time.Minute, EnVivo: 30 * time.Second, Tope: 45 * time.Second, Leer: ewc.Leer},
 			{Fuente: lectura.Vecinos, Cada: 15 * time.Minute, Tope: 45 * time.Second, Leer: ewc.Vecinos}}, nil
 	}},
-	"sondas": {func(c config) bool { return c.Sondas }, func(*slog.Logger, config, map[string]registro.Secreto, casa.Almacen, *salidas) ([]recolector.Modulo, error) {
+	"sondas": {func(c config) bool { return c.Sondas == nil || *c.Sondas }, func(*slog.Logger, config, map[string]registro.Secreto, casa.Almacen, *salidas) ([]recolector.Modulo, error) {
 		return []recolector.Modulo{{Fuente: lectura.Sondas, Cada: 30 * time.Second, Tope: 28 * time.Second, Leer: red.Sondas{Eco: red.Eco, Tocar: red.Tocar}.Leer}}, nil
 	}},
-	"internet": {func(c config) bool { return c.Internet }, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, _ casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
+	"internet": {func(c config) bool { return c.Internet == nil || *c.Internet }, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, _ casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
 		return []recolector.Modulo{{Fuente: lectura.Internet, Cada: time.Minute, Tope: 30 * time.Second, Leer: (&red.Internet{Modem: c.Modem, Tocar: red.Tocar}).Leer}}, nil
 	}},
-	"velocidad": {func(c config) bool { return c.Velocidad != nil }, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, _ casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
+	"velocidad": {func(c config) bool { return c.Velocidad != nil || velocidadSi(c) }, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, _ casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
 		cada, real := 4*time.Hour, 4*time.Hour
 		if c.Sombra { // la app anterior ya mide cada 4 h: una al día basta para ver que funciona (el motor dobla el ritmo)
 			cada, real = 12*time.Hour, 24*time.Hour
 		}
-		v := red.Velocidad{URL: c.Velocidad.URL, H: web(30 * time.Second), Marca: filepath.Join(c.Almacen, "velocidad")}
-		return []recolector.Modulo{{Fuente: lectura.Velocidad, Cada: cada, Tope: time.Minute, Retraso: max(10*time.Minute, v.Falta(real, time.Now())), Leer: v.Leer}}, nil
+		v := red.Velocidad{URL: "https://speed.cloudflare.com", H: web(30 * time.Second), Marca: filepath.Join(c.Almacen, "velocidad")}
+		if c.Velocidad != nil {
+			v.URL = cmp.Or(c.Velocidad.URL, v.URL)
+		}
+		leer := func(ctx context.Context, o lectura.Ordenes) (any, error) {
+			// shortcut: si el asistente dice que no con el recolector corriendo, deja de medir pero sigue «corre» hasta el siguiente arranque
+			if c.Velocidad == nil && !velocidadSi(c) {
+				return nil, errors.New("apagada en el primer arranque")
+			}
+			return v.Leer(ctx, o)
+		}
+		return []recolector.Modulo{{Fuente: lectura.Velocidad, Cada: cada, Tope: time.Minute, Retraso: max(10*time.Minute, v.Falta(real, time.Now())), Leer: leer}}, nil
 	}},
 	"upnp": {func(c config) bool { return c.UPnP != nil }, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, _ casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
 		return []recolector.Modulo{{Fuente: lectura.Consumo, Cada: time.Minute, Tope: 20 * time.Second, Leer: red.NuevoConsumo(c.Modem, c.UPnP.Descripcion, web(8*time.Second), time.Now).Leer}}, nil
@@ -309,6 +329,14 @@ var armadores = map[string]armador{
 		t := nuevoTplink(log, c, s)
 		return []recolector.Modulo{{Fuente: lectura.Tplink, Cada: 15 * time.Minute, Tope: time.Minute, Leer: t.Leer}}, nil // entra, lee y sale; 96 veces al día
 	}},
+	"host": {deFabrica, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, _ casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
+		h := &casa.Host{Raiz: "/", Disco: "/"}
+		if c.Host != nil {
+			h.Raiz, h.Disco = cmp.Or(c.Host.Raiz, "/"), cmp.Or(c.Host.Disco, "/")
+		}
+		return []recolector.Modulo{{Fuente: lectura.Host, Cada: time.Minute, Tope: 20 * time.Second, Leer: h.Leer}}, nil
+	}},
+	"descubrimiento": {func(config) bool { return false }, nil}, // Task 4
 	"bambu": {func(c config) bool { return c.Bambu != nil }, func(log *slog.Logger, c config, s map[string]registro.Secreto, _ casa.Almacen, x *salidas) ([]recolector.Modulo, error) {
 		cuenta, err := bambu.NuevaCuenta(c.Bambu.Servidor, filepath.Join(c.Almacen, "bambu-cliente"), s)
 		if err != nil {

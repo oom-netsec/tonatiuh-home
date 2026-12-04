@@ -1,7 +1,7 @@
 [
  {
   "equipo": "switch",
-  "nombre": "Switch 3560-CX",
+  "nombre": "Switch",
   "automatico": true,
   "arranque": true,
   "respaldos": [

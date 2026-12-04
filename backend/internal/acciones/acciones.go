@@ -122,6 +122,13 @@ func (a *Acciones) PIN(ctx context.Context, pin, quien, desde, que, objeto strin
 	return errors.Join(sinEjecutor(err), a.anotarPIN(context.WithoutCancel(ctx), err, quien, desde, que, objeto))
 }
 
+// FijarPIN del primer arranque (0.1): el ejecutor lo guarda solo si no hay uno.
+func (a *Acciones) FijarPIN(ctx context.Context, pin string) error {
+	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), topePIN)
+	defer fin()
+	return sinEjecutor(a.e.Pedir(ctx, "POST", "/pin/fijar", ordenes.PIN{PIN: pin}, nil))
+}
+
 func (a *Acciones) anotarPIN(ctx context.Context, err error, quien, desde, que, objeto string) error {
 	f := fallo.De(err)
 	if f == nil {

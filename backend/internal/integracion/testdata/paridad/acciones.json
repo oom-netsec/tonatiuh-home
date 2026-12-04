@@ -16,6 +16,7 @@
    "apagar",
    "bounce",
    "descripcion",
+   "vlan",
    "poe_apagar",
    "poe_reiniciar",
    "probar_cable"
@@ -46,18 +47,6 @@
      "motivo": {
       "clave": "accion.no_aplica.ya_prendido",
       "datos": {}
-     }
-    }
-   },
-   {
-    "accion": "vlan",
-    "motivo": "Protegido: se corta internet",
-    "textos": {
-     "motivo": {
-      "clave": "accion.no_aplica.protegido",
-      "datos": {
-       "aviso": "se corta internet"
-      }
      }
     }
    },
@@ -150,7 +139,11 @@
  },
  {
   "acciones": [
-   "descripcion"
+   "bounce",
+   "descripcion",
+   "vlan",
+   "poe_apagar",
+   "poe_reiniciar"
   ],
   "aviso": "por aquí llega la Pi",
   "limitadas": [],
@@ -179,60 +172,12 @@
     }
    },
    {
-    "accion": "bounce",
-    "motivo": "Protegido: por aquí llega la Pi",
-    "textos": {
-     "motivo": {
-      "clave": "accion.no_aplica.protegido",
-      "datos": {
-       "aviso": "por aquí llega la Pi"
-      }
-     }
-    }
-   },
-   {
-    "accion": "vlan",
-    "motivo": "Protegido: por aquí llega la Pi",
-    "textos": {
-     "motivo": {
-      "clave": "accion.no_aplica.protegido",
-      "datos": {
-       "aviso": "por aquí llega la Pi"
-      }
-     }
-    }
-   },
-   {
-    "accion": "poe_apagar",
-    "motivo": "Protegido: por aquí llega la Pi",
-    "textos": {
-     "motivo": {
-      "clave": "accion.no_aplica.protegido",
-      "datos": {
-       "aviso": "por aquí llega la Pi"
-      }
-     }
-    }
-   },
-   {
     "accion": "poe_prender",
     "motivo": "La energía ya está prendida",
     "textos": {
      "motivo": {
       "clave": "accion.no_aplica.poe_ya_prendido",
       "datos": {}
-     }
-    }
-   },
-   {
-    "accion": "poe_reiniciar",
-    "motivo": "Protegido: por aquí llega la Pi",
-    "textos": {
-     "motivo": {
-      "clave": "accion.no_aplica.protegido",
-      "datos": {
-       "aviso": "por aquí llega la Pi"
-      }
      }
     }
    },

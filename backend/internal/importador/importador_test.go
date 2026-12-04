@@ -2,7 +2,6 @@ package importador
 
 import (
 	"context"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,7 +85,7 @@ func TestImporta(t *testing.T) {
 	if p := f.Pisos[0]; p.Cuartos[0].Ancho != 294 || len(p.Muros) != 2 {
 		t.Fatalf("%+v", p)
 	}
-	if p := r.Protegidos["Gi0/3"]; strings.Join(p.Bloquea, " ") != "apagar probar_cable vlan" || strings.Join(r.Protegidos["Gi0/1"].Bloquea, " ") != "vlan" || r.Protegidos["Gi0/1"].Aviso != "se corta internet" {
+	if p := r.Protegidos["Gi0/3"]; strings.Join(p.Bloquea, " ") != "apagar probar_cable" || len(r.Protegidos["Gi0/1"].Bloquea) != 0 || r.Protegidos["Gi0/1"].Aviso != "se corta internet" {
 		t.Fatalf("%+v", p)
 	}
 	if f.Red.DHCPDesde != "192.0.2.71" || f.Red.Hasta != 80 {
@@ -94,26 +93,3 @@ func TestImporta(t *testing.T) {
 	}
 }
 
-// El archivo real de la casa (en el repo, fuera de backend/) debe poder importarse entero. No se copia ningún dato suyo.
-func TestImportaElDeVerdad(t *testing.T) {
-	d := "../../../legado/casa-panel/tools/red/"
-	r := convertirArchivos(t, d+"inventario.yaml", d+"casa.yaml")
-	f := guardar(t, r).Foto()
-	if len(f.Equipos) < 20 || len(f.Pisos) != 3 || len(f.Fijos()) < 8 || len(f.Presencia()) == 0 || len(r.Protegidos) < 5 {
-		t.Fatalf("%d equipos, %d pisos, %d fijos", len(f.Equipos), len(f.Pisos), len(f.Fijos()))
-	}
-	grupos := map[string]inventario.Grupo{}
-	for _, g := range r.Diagrama.Grupos {
-		grupos[g.ID] = g
-	}
-	for i, n := range r.Diagrama.Nodos { // la tarjeta del editor mide 200 × 60 y su posición es la esquina
-		if g := grupos[*n.Grupo]; n.X < g.X || n.Y < g.Y || n.X+200 > g.X+g.Ancho || n.Y+60 > g.Y+g.Alto {
-			t.Errorf("la tarjeta %d se sale de «%s»: %v, %v", i, g.Titulo, n.X, n.Y)
-		}
-		for _, m := range r.Diagrama.Nodos[i+1:] {
-			if math.Abs(n.X-m.X) < 200 && math.Abs(n.Y-m.Y) < 60 {
-				t.Errorf("la tarjeta %d se encima con otra", i)
-			}
-		}
-	}
-}

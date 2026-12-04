@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -196,97 +194,6 @@ func FuzzIPP(f *testing.F) {
 			Impresora{}.armar(a)
 		}
 	})
-}
-
-func TestGithub(t *testing.T) {
-	var metodos []string
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		metodos = append(metodos, r.Method)
-		if r.Header.Get("Authorization") != "Bearer ficha" {
-			w.WriteHeader(401)
-			return
-		}
-		switch {
-		case r.URL.Path == "/notifications":
-			fmt.Fprint(w, `[{"repository":{"name":"ejemplo"},"subject":{"title":"hola"}},{}]`)
-		case r.URL.Path == "/search/issues":
-			n := 1
-			if strings.Contains(r.URL.Query().Get("q"), "review-requested:@me") {
-				n = 3
-			}
-			fmt.Fprintf(w, `{"total_count":%d}`, n)
-		case strings.HasPrefix(r.URL.Path, "/repos/org/a"):
-			fmt.Fprint(w, `{"workflow_runs":[{"conclusion":null,"status":"in_progress","updated_at":"2026-11-29T18:00:00Z"}]}`)
-		default:
-			fmt.Fprint(w, `{"workflow_runs":[]}`)
-		}
-	}))
-	defer s.Close()
-	g := Github{URL: s.URL, Token: "ficha", Repos: []string{"org/a", "org/b"}, H: s.Client()}
-	x, err := g.Leer(ctx, lectura.Ordenes{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	d := x.(lectura.DatosGithub)
-	if d.Notificaciones != 2 || *d.Ultima != "ejemplo: hola" || d.PRPorRevisar != 3 || d.PRPropios != 1 || d.CI[0].Estado != "in_progress" || d.CI[0].Cuando == nil || d.CI[1].Estado != "sin corridas" {
-		t.Fatalf("%+v", d)
-	}
-	for _, m := range metodos {
-		if m != "GET" {
-			t.Fatal("solo GET")
-		}
-	}
-	g.Token = "otra-ficha"
-	if _, err := g.Leer(ctx, lectura.Ordenes{}); err == nil || strings.Contains(err.Error(), "ficha") {
-		t.Fatal(err)
-	}
-}
-
-func TestPi(t *testing.T) {
-	d := t.TempDir()
-	pon := func(r, v string) {
-		os.MkdirAll(filepath.Dir(filepath.Join(d, r)), 0o755)
-		os.WriteFile(filepath.Join(d, r), []byte(v), 0o644)
-	}
-	pon("sys/class/thermal/thermal_zone0/temp", "51540\n")
-	pon("proc/meminfo", "MemTotal: 4000 kB\nMemFree: 1 kB\nMemAvailable: 1000 kB\n")
-	pon("proc/loadavg", "0.42 0.1 0.1 1/1 1\n")
-	pon("proc/uptime", "7200.0 1\n")
-	p := &Pi{Raiz: d, Disco: d}
-	if l := p.version(); l != nil {
-		t.Error(l)
-	}
-	pon("etc/os-release", "PRETTY_NAME=\"La del contenedor\"\n")
-	pon("proc/sys/kernel/osrelease", "6.6.0-ejemplo\n")
-	if x, err := p.Leer(ctx, lectura.Ordenes{}); err != nil || x.(lectura.DatosPi).Versiones[0].Version != "6.6.0-ejemplo" || x.(lectura.DatosPi).Versiones[0].SO != "" {
-		t.Error("el del contenedor no es el de la Pi", x, err)
-	}
-	pon("anfitrion/os-release", "NAME=x\nPRETTY_NAME=\"Sistema Ejemplo 13\"\n")
-	if l := p.version(); len(l) != 1 || l[0].SO != "Sistema Ejemplo 13" || l[0].IP != "" || l[0].Fuente != "sistema" {
-		t.Error(l)
-	}
-	if _, err := p.Leer(ctx, lectura.Ordenes{}); err != nil {
-		t.Fatal("fuera de una Pi no hay estado de energía", err)
-	}
-	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "50005\n")
-	x, err := p.Leer(ctx, lectura.Ordenes{})
-	r := x.(lectura.DatosPi)
-	if err != nil || r.Temperatura != 51.5 || r.RAMPct != 75 || r.Carga != .42 || r.EncendidoH != 2 || !r.BajoVoltaje || !r.Frenada || !r.BajoVoltajeArr || !r.FrenadaArr || r.DiscoPct <= 0 {
-		t.Fatalf("%+v %v", r, err)
-	}
-	if !r.FrenoConocido || !r.VoltajeConocido || r.DiscoLibreGb <= 0 {
-		t.Fatalf("%+v", r)
-	}
-	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "zz")
-	for _, caso := range []string{"ilegible", "no está"} { // no se sabe: no es que esté sana, y lo demás sigue
-		x, err := p.Leer(ctx, lectura.Ordenes{})
-		if d, _ := x.(lectura.DatosPi); err != nil || d.FrenoConocido || d.VoltajeConocido || d.BajoVoltaje || d.Temperatura != 51.5 {
-			t.Error(caso, d, err)
-		}
-		if err := os.Remove(filepath.Join(p.Raiz, "sys/devices/platform/soc/soc:firmware/get_throttled")); caso == "ilegible" && err != nil {
-			t.Fatal(err)
-		}
-	}
 }
 
 // go2rtcFalso guarda flujos y cuenta lo que se le pide.
@@ -550,128 +457,3 @@ func TestCamaras(t *testing.T) {
 	}
 }
 
-// En el contenedor no está el estado del firmware, pero el kernel publica su alarma de bajo voltaje.
-func TestVoltajePorHwmon(t *testing.T) {
-	d := t.TempDir()
-	pon := func(r, v string) {
-		os.MkdirAll(filepath.Dir(filepath.Join(d, r)), 0o755)
-		os.WriteFile(filepath.Join(d, r), []byte(v), 0o644)
-	}
-	pon("sys/class/thermal/thermal_zone0/temp", "51540\n")
-	pon("proc/meminfo", "MemTotal: 4000 kB\nMemAvailable: 1000 kB\n")
-	pon("proc/loadavg", "0.42 0.1 0.1 1/1 1\n")
-	pon("proc/uptime", "7200.0 1\n")
-	pon("sys/class/hwmon/hwmon0/name", "cpu_thermal\n")
-	pon("sys/class/hwmon/hwmon0/in0_lcrit_alarm", "1\n")
-	p := &Pi{Raiz: d, Disco: d}
-	lee := func() lectura.DatosPi { x, _ := p.Leer(ctx, lectura.Ordenes{}); return x.(lectura.DatosPi) }
-	if lee().VoltajeConocido {
-		t.Fatal("ese sensor no es el del voltaje")
-	}
-	pon("sys/class/hwmon/hwmon3/name", "rpi_volt\n")
-	for v, w := range map[string][2]bool{"0\n": {true, false}, "1\n": {true, true}, "zz": {}} {
-		pon("sys/class/hwmon/hwmon3/in0_lcrit_alarm", v)
-		if x := lee(); [2]bool{x.VoltajeConocido, x.BajoVoltaje} != w || x.FrenoConocido || x.Temperatura != 51.5 {
-			t.Errorf("%q %+v", v, x)
-		}
-	}
-}
-
-// Un bajón entre dos lecturas no se pierde, y solo cuenta en la siguiente.
-func TestBajonEntreLecturas(t *testing.T) {
-	d := t.TempDir()
-	for r, v := range map[string]string{"sys/class/thermal/thermal_zone0/temp": "50000", "proc/meminfo": "", "proc/loadavg": "0", "proc/uptime": "1", "sys/class/hwmon/hwmon1/name": "rpi_volt", "sys/class/hwmon/hwmon1/in0_lcrit_alarm": "0"} {
-		os.MkdirAll(filepath.Dir(filepath.Join(d, r)), 0o755)
-		os.WriteFile(filepath.Join(d, r), []byte(v), 0o644)
-	}
-	synctest.Test(t, func(t *testing.T) {
-		c, fin := context.WithCancel(t.Context())
-		var l []bool
-		go (&Pi{Raiz: d, Disco: d}).Correr(c, time.Minute, func(x any, err error) { l = append(l, x.(lectura.DatosPi).BajoVoltaje) })
-		pon := func(v string) {
-			os.WriteFile(filepath.Join(d, "sys/class/hwmon/hwmon1/in0_lcrit_alarm"), []byte(v), 0o644)
-		}
-		time.Sleep(21 * time.Second)
-		pon("1")
-		time.Sleep(3 * time.Second)
-		pon("0")
-		time.Sleep(2 * time.Minute)
-		fin()
-		synctest.Wait()
-		if len(l) != 3 || l[0] || !l[1] || l[2] {
-			t.Error(l)
-		}
-	})
-}
-
-// Lo que el host deja escrito cada minuto: los cuatro, desde el arranque. Viejo, ajeno o ilegible: como si no estuviera.
-func TestVoltajeDelHost(t *testing.T) {
-	d := t.TempDir()
-	pon := func(r, v string) {
-		os.MkdirAll(filepath.Dir(filepath.Join(d, r)), 0o755)
-		os.WriteFile(filepath.Join(d, r), []byte(v), 0o644)
-	}
-	for r, v := range map[string]string{"sys/class/thermal/thermal_zone0/temp": "50000", "proc/meminfo": "", "proc/loadavg": "0", "proc/uptime": "1", "proc/sys/kernel/random/boot_id": "abc-1\n",
-		"sys/class/hwmon/hwmon1/name": "rpi_volt", "sys/class/hwmon/hwmon1/in0_lcrit_alarm": "0"} {
-		pon(r, v)
-	}
-	ahora := time.Date(2026, 12, 1, 0, 2, 0, 0, time.UTC)
-	p := &Pi{Raiz: d, Disco: d, ahora: func() time.Time { return ahora }}
-	const ruta = "voltaje/voltaje.json"
-	lee := func() lectura.DatosPi {
-		t.Helper()
-		x, err := p.Leer(ctx, lectura.Ordenes{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return x.(lectura.DatosPi)
-	}
-	archivo := func(cuando, arranque, resto string) string {
-		return `{"cuando":"` + cuando + `","arranque":"` + arranque + `","throttled":"0x50000","bajoVoltajeAhora":false,"frenadaAhora":true,"bajoVoltajeDesdeArranque":true` + resto
-	}
-	const bien = `,"frenadaDesdeArranque":true}`
-	comoHoy := func(que string) {
-		t.Helper()
-		if x := lee(); !x.VoltajeConocido || x.FrenoConocido || x.Frenada || x.BajoVoltajeArr || x.FrenadaArr {
-			t.Errorf("%s: %+v", que, x)
-		}
-	}
-	comoHoy("no está")
-	pon(ruta, archivo("2026-12-01T00:00:00Z", "abc-1", bien))
-	if x := lee(); !x.VoltajeConocido || !x.FrenoConocido || x.BajoVoltaje || !x.Frenada || !x.BajoVoltajeArr || !x.FrenadaArr {
-		t.Errorf("%+v", x)
-	}
-	p.hubo.Store(true) // un bajón que el minuto del host no vio
-	if x := lee(); !x.BajoVoltaje || lee().BajoVoltaje {
-		t.Errorf("%+v", x)
-	}
-	for que, v := range map[string]string{
-		"de hace 3 min":    archivo("2026-11-30T23:59:00Z", "abc-1", bien),
-		"del futuro":       archivo("2026-12-01T00:02:01Z", "abc-1", bien),
-		"de otro arranque": archivo("2026-12-01T00:01:00Z", "abc-2", bien),
-		"sin arranque":     archivo("2026-12-01T00:01:00Z", "", bien),
-		"falta uno":        archivo("2026-12-01T00:01:00Z", "abc-1", "}"),
-		"cortado":          archivo("2026-12-01T00:01:00Z", "abc-1", ""),
-		"hora ilegible":    archivo("ayer", "abc-1", bien),
-		"tipo equivocado":  archivo("2026-12-01T00:01:00Z", "abc-1", `,"frenadaDesdeArranque":"sí"}`),
-		"enorme":           archivo("2026-12-01T00:01:00Z", "abc-1", `,"frenadaDesdeArranque":true,"x":"`+strings.Repeat("a", 8000)+`"}`),
-		"vacío":            "",
-		"nulo":             "null",
-		"algo más pegado":  archivo("2026-12-01T00:01:00Z", "abc-1", bien) + "{}",
-	} {
-		pon(ruta, v)
-		comoHoy(que)
-	}
-	os.Remove(filepath.Join(d, ruta))
-	os.Mkdir(filepath.Join(d, ruta), 0o755)
-	comoHoy("carpeta")
-	os.Remove(filepath.Join(d, ruta))
-	if err := syscall.Mkfifo(filepath.Join(d, ruta), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	comoHoy("tubería")
-	os.Remove(filepath.Join(d, ruta))
-	pon(ruta, archivo("2026-12-01T00:01:00Z", "", bien))
-	os.Remove(filepath.Join(d, "proc/sys/kernel/random/boot_id"))
-	comoHoy("no se sabe el arranque")
-}

@@ -1,6 +1,7 @@
 package syslogred
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
 	"os"
@@ -14,8 +15,9 @@ import (
 
 // Ordenar comprime los días cerrados, borra lo de más de 6 meses y, si todo pasa del tope, los días más viejos. Diario.
 // Sin hora de fiar solo se respeta el tope de tamaño.
-func Ordenar(carpeta string, ahora time.Time, horaBuena bool) error {
-	return ordenar(carpeta, ahora, topeBytes, horaBuena)
+// tope en bytes; 0, el de siempre (2 GB).
+func Ordenar(carpeta string, ahora time.Time, tope int64, horaBuena bool) error {
+	return ordenar(carpeta, ahora, cmp.Or(tope, topeBytes), horaBuena)
 }
 
 func ordenar(carpeta string, ahora time.Time, tope int64, horaBuena bool) error {

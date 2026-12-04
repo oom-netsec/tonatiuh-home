@@ -337,14 +337,14 @@ func TestComputadoraIlegible(t *testing.T) {
 // El puerto de salida cambia en cada intento: no es otra noticia.
 func TestFuenteNoRepitePorElPuerto(t *testing.T) {
 	x := nuevo(t)
-	x.manda(lectura.Pi, lectura.DatosPi{})
+	x.manda(lectura.Host, lectura.DatosHost{})
 	x.av = nil
 	for _, e := range []string{"read tcp 192.0.2.9:41234->192.0.2.1:1883: i/o timeout", "read tcp 192.0.2.9:55001->192.0.2.1:1883: i/o timeout", "read udp [2001:db8::9]:5000->[2001:db8::1]:53: i/o timeout", "read udp [2001:db8::9]:5001->[2001:db8::1]:53: i/o timeout"} {
-		x.lote(lectura.Pi, nil, e)
+		x.lote(lectura.Host, nil, e)
 	}
 	n := 0
 	for _, a := range x.av {
-		if strings.HasPrefix(a, "fuente pi") {
+		if strings.HasPrefix(a, "fuente host") {
 			n++
 		}
 	}
@@ -368,21 +368,21 @@ func TestInternetSeRecuperaPronto(t *testing.T) {
 	}
 }
 
-func TestVoltajeDeLaPi(t *testing.T) {
+func TestVoltajeDelHost(t *testing.T) {
 	x := nuevo(t)
-	x.manda(lectura.Pi, lectura.DatosPi{})
-	if slices.Contains(x.s.Claves(), "pi.bajo_voltaje") {
+	x.manda(lectura.Host, lectura.DatosHost{})
+	if slices.Contains(x.s.Claves(), "host.bajo_voltaje") {
 		t.Error("lo que no se pudo leer no es un cero")
 	}
-	x.manda(lectura.Pi, lectura.DatosPi{VoltajeConocido: true, BajoVoltaje: true})
-	if l, err := x.s.Metrica(ctx, "pi.bajo_voltaje", x.ahora.Unix()-10, x.ahora.Unix()+10); err != nil || len(l) != 1 || l[0].V != 1 {
+	x.manda(lectura.Host, lectura.DatosHost{BajoVoltaje: new(true)})
+	if l, err := x.s.Metrica(ctx, "host.bajo_voltaje", x.ahora.Unix()-10, x.ahora.Unix()+10); err != nil || len(l) != 1 || l[0].V != 1 {
 		t.Error(l, err)
 	}
 }
 
 func TestFuentes(t *testing.T) {
 	x := nuevo(t)
-	x.manda(lectura.Pi, lectura.DatosPi{})
+	x.manda(lectura.Host, lectura.DatosHost{})
 	if _, err := x.lote(lectura.Switch, nil, "SNMP: no contesta"); err != nil {
 		t.Fatal(err)
 	}
@@ -392,19 +392,19 @@ func TestFuentes(t *testing.T) {
 		}
 		return
 	}
-	if e := estado(); !slices.Equal(e, []string{"pi ok", "switch caido"}) {
+	if e := estado(); !slices.Equal(e, []string{"host ok", "switch caido"}) {
 		t.Fatal(e)
 	}
 	if x.v.Foto().Switch != nil {
 		t.Fatal("un error no es una lectura vacía")
 	}
 	x.ahora = x.ahora.Add(4 * time.Minute)
-	x.lote(lectura.Pi, nil, "falló")
-	if e := estado(); e[0] != "pi aviso" {
+	x.lote(lectura.Host, nil, "falló")
+	if e := estado(); e[0] != "host aviso" {
 		t.Fatal(e)
 	}
 	x.ahora = x.ahora.Add(10 * time.Minute)
-	if e := estado(); e[0] != "pi caido" {
+	if e := estado(); e[0] != "host caido" {
 		t.Fatal(e)
 	}
 }
@@ -412,10 +412,10 @@ func TestFuentes(t *testing.T) {
 // Quien mira la página se entera de por qué falla, aunque el estado siga igual.
 func TestFuenteAvisaSiCambiaElError(t *testing.T) {
 	x := nuevo(t)
-	x.manda(lectura.Pi, lectura.DatosPi{})
+	x.manda(lectura.Host, lectura.DatosHost{})
 	avisos := func() (n int) {
 		for _, a := range x.av {
-			if strings.HasPrefix(a, "fuente pi") {
+			if strings.HasPrefix(a, "fuente host") {
 				n++
 			}
 		}
@@ -425,7 +425,7 @@ func TestFuenteAvisaSiCambiaElError(t *testing.T) {
 		error string
 		n     int
 	}{{"sin conexión", 1}, {"sin conexión", 2}, {"rechazada", 3}, {"rechazada", 3}} {
-		if _, err := x.lote(lectura.Pi, nil, p.error); err != nil {
+		if _, err := x.lote(lectura.Host, nil, p.error); err != nil {
 			t.Fatal(err)
 		}
 		if n := avisos(); n != p.n {
@@ -436,8 +436,8 @@ func TestFuenteAvisaSiCambiaElError(t *testing.T) {
 
 func TestRechazaLoInvalido(t *testing.T) {
 	x := nuevo(t)
-	for i, l := range []lectura.Lote{{Fuente: "otra", Cuando: x.ahora}, {Fuente: lectura.Pi, Cuando: x.ahora.Add(time.Hour)}, {Fuente: lectura.Pi, Cuando: x.ahora.Add(-3 * time.Hour)},
-		{Fuente: lectura.Pi, Cuando: x.ahora, Datos: []byte(`{"deMas":1}`)}, {Fuente: lectura.Pi, Cuando: x.ahora, Datos: []byte(`x`)}, {Fuente: lectura.Pi, Cuando: x.ahora},
+	for i, l := range []lectura.Lote{{Fuente: "otra", Cuando: x.ahora}, {Fuente: lectura.Host, Cuando: x.ahora.Add(time.Hour)}, {Fuente: lectura.Host, Cuando: x.ahora.Add(-3 * time.Hour)},
+		{Fuente: lectura.Host, Cuando: x.ahora, Datos: []byte(`{"deMas":1}`)}, {Fuente: lectura.Host, Cuando: x.ahora, Datos: []byte(`x`)}, {Fuente: lectura.Host, Cuando: x.ahora},
 		{Fuente: lectura.WiFi, Cuando: x.ahora, Datos: []byte(`{"clientes":[{"mac":"x","ap":"N"}],"aps":[]}`)}} {
 		if _, err := x.v.Recibir(ctx, l); fallo.De(err) == nil || fallo.De(err).HTTP != 400 {
 			t.Error(i, err)
@@ -449,7 +449,7 @@ func TestOrdenes(t *testing.T) {
 	x := nuevo(t)
 	x.manda(lectura.WiFi, lectura.DatosWiFi{Clientes: []lectura.Cliente{{MAC: mac(11), IP: "192.0.2.111", AP: "N"}, {MAC: mac(1), IP: "192.0.2.99", AP: "N"}}})
 	x.v.EnVivo(true)
-	o := x.manda(lectura.Pi, lectura.DatosPi{})
+	o := x.manda(lectura.Host, lectura.DatosHost{})
 	ip := map[string]string{}
 	for _, y := range o.Objetivos {
 		ip[y.Equipo] = y.IP

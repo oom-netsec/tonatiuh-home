@@ -26,7 +26,7 @@ func TestClientesDelTplinkCompletos(t *testing.T) {
 	tplink19(b, 0)
 	leido := b.ahora().Truncate(time.Second)
 	var l []api.ClienteWifi
-	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/wifi/clientes?ap=TP-Link%20estudio", rol: "lector"}, &l)
+	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/wifi/clientes?ap=TP-Link", rol: "lector"}, &l)
 	i := slices.IndexFunc(l, func(c api.ClienteWifi) bool { return c.Mac == "00:00:5e:00:53:62" })
 	if i < 0 || l[i].Mbps == nil || *l[i].Mbps != 1201 || l[i].Ssid == nil || *l[i].Ssid != "Casa-5G" || l[i].Desde == nil || l[i].Desde.Sub(leido.Add(-time.Hour)).Abs() > 2*time.Second || l[i].Bloqueable {
 		t.Fatalf("%+v", l)
@@ -34,7 +34,7 @@ func TestClientesDelTplinkCompletos(t *testing.T) {
 	var f api.FichaWifi
 	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/wifi/clientes/00:00:5e:00:53:62", rol: "lector"}, &f)
 	a := f.Ahora
-	if f.Conexion != api.FichaWifiConexionTplink || f.Bloqueable || a == nil || a.Ap != "TP-Link estudio" || a.Mbps == nil || *a.Mbps != 1201 || a.Ssid == nil || *a.Ssid != "Casa-5G" ||
+	if f.Conexion != api.FichaWifiConexionTplink || f.Bloqueable || a == nil || a.Ap != "TP-Link" || a.Mbps == nil || *a.Mbps != 1201 || a.Ssid == nil || *a.Ssid != "Casa-5G" ||
 		a.ConectadoDesde == nil || a.Rssi != nil || a.Snr != nil || a.Canal != nil || a.Ip == nil || *a.Ip != "192.0.2.62" || f.Tplink == nil {
 		t.Fatalf("%+v %+v", f, a)
 	}
@@ -63,7 +63,7 @@ func TestTplinkEnLaHistoria(t *testing.T) {
 		Salidas         int
 	}
 	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/expediente/00:00:5e:00:53:62", rol: "lector"}, &x)
-	if x.PorAp["TP-Link estudio"] == 0 || x.PorBanda["5 GHz"] == 0 || !slices.Contains(x.Ssids, "Casa-5G") || x.Salidas != 0 {
+	if x.PorAp["TP-Link"] == 0 || x.PorBanda["5 GHz"] == 0 || !slices.Contains(x.Ssids, "Casa-5G") || x.Salidas != 0 {
 		t.Fatalf("%+v", x)
 	}
 	if w := b.pedir(pedido{metodo: "GET", ruta: "/api/v1/red/expediente/00:00:5e:00:53:63", rol: "lector"}); w.Code != 404 {

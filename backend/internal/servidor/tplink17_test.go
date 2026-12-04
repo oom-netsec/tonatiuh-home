@@ -87,7 +87,7 @@ func TestClientesWifiConTplink(t *testing.T) {
 	if w.Mac != "00:00:5e:00:53:61" || *w.Calidad != "mala" || *w.Protocolo != "802.11ax" || *w.Flujos != 2 || *w.Vlan != 10 || *w.Autenticacion != "WPA2-PSK" || (w.Via != nil && *w.Via != "ewc") {
 		t.Fatalf("del controlador: %+v", w)
 	}
-	if tp.Mac != "00:00:5e:00:53:62" || tp.Ap != "TP-Link estudio" || tp.Via == nil || *tp.Via != "tplink" || tp.Rssi != nil || tp.Calidad != nil || *tp.Ip != "192.0.2.62" {
+	if tp.Mac != "00:00:5e:00:53:62" || tp.Ap != "TP-Link" || tp.Via == nil || *tp.Via != "tplink" || tp.Rssi != nil || tp.Calidad != nil || *tp.Ip != "192.0.2.62" {
 		t.Fatalf("del TP-Link: %+v", tp)
 	}
 	l = nil // revisión de 1.17: la pared, como en la ficha, sin IP, VLAN ni autenticación (tampoco la IP del cliente del TP-Link)
@@ -153,7 +153,7 @@ func TestFichaWifi(t *testing.T) {
 	tv := "00:00:5e:00:53:62"
 	b.lote(lectura.Tplink, lectura.DatosTplink{IP: "192.0.2.70", Clientes: []lectura.ClienteTplink{{MAC: tv, IP: "192.0.2.62", Nombre: "Tele", Banda: "5 GHz"}}}, 0)
 	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/wifi/clientes/" + tv, rol: "lector"}, &f)
-	if f.Conexion != api.FichaWifiConexionTplink || f.Bloqueable || f.Ahora == nil || f.Ahora.Ap != "TP-Link estudio" || f.Ahora.Rssi != nil || // 1.19: «ahora» del TP-Link
+	if f.Conexion != api.FichaWifiConexionTplink || f.Bloqueable || f.Ahora == nil || f.Ahora.Ap != "TP-Link" || f.Ahora.Rssi != nil || // 1.19: «ahora» del TP-Link
 		f.Tplink == nil || f.Tplink.Rssi != nil || (*f.Tplink.Textos)["nota"].Clave != "tplink.sin_senal" {
 		t.Fatalf("del TP-Link: %+v %+v", f, f.Tplink)
 	}
@@ -296,7 +296,7 @@ func TestClientesWifiSoloConTplink(t *testing.T) {
 	b.lote(lectura.Tplink, lectura.DatosTplink{IP: "192.0.2.70", Clientes: []lectura.ClienteTplink{{MAC: "00:00:5e:00:53:62", IP: "192.0.2.62", Banda: "5 GHz"}}}, 0)
 	var l []struct{ Mac, Ap string }
 	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/wifi/clientes", rol: "lector"}, &l)
-	if len(l) != 1 || l[0].Mac != "00:00:5e:00:53:62" || l[0].Ap != "TP-Link estudio" {
+	if len(l) != 1 || l[0].Mac != "00:00:5e:00:53:62" || l[0].Ap != "TP-Link" {
 		t.Fatalf("%+v", l)
 	}
 	b.pasa(31 * time.Minute)

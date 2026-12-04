@@ -44,6 +44,7 @@ func hashearCon(pin string, sal []byte, n int) (string, error) {
 // El bloqueo vive en memoria: reiniciar el ejecutor exige acceso a la Pi.
 type Guardia struct {
 	mu        sync.Mutex
+	ruta      string
 	ahora     func() time.Time
 	n         int
 	sal, hash []byte
@@ -53,7 +54,7 @@ type Guardia struct {
 
 // NuevaGuardia lee PIN_HASH=… del archivo. Sin archivo o sin hash válido queda inactiva: no se puede hacer nada con PIN.
 func NuevaGuardia(ruta string, ahora func() time.Time) *Guardia {
-	g := &Guardia{ahora: ahora}
+	g := &Guardia{ruta: ruta, ahora: ahora}
 	if i, err := os.Stat(ruta); err != nil || i.Mode().Perm()&0o077 != 0 { // solo su dueño: si otro lo lee, no vale (1.16)
 		return g
 	}
@@ -74,11 +75,49 @@ func NuevaGuardia(ruta string, ahora func() time.Time) *Guardia {
 }
 
 // Activa dice si hay PIN configurado.
-func (g *Guardia) Activa() bool { return g.hash != nil && g.n > 0 }
+func (g *Guardia) Activa() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.activa()
+}
+
+func (g *Guardia) activa() bool { return g.hash != nil && g.n > 0 }
+
+var pinNuevo = regexp.MustCompile(`^[0-9]{6,8}$`)
+
+// Fijar el PIN del primer arranque (0.1): solo si no hay uno. Se escribe de una vez, 0600, y vale sin reiniciar.
+func (g *Guardia) Fijar(pin string) error {
+	if !pinNuevo.MatchString(pin) {
+		return fallo.Invalido("pin", "El PIN es de 6 a 8 dígitos").T("error.pin.formato")
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.activa() {
+		return fallo.Conflicto("pin_puesto", "Ya hay PIN: no se cambia desde el asistente").T("error.pin.puesto")
+	}
+	h, err := HashearPIN(pin)
+	if err != nil {
+		return err
+	}
+	t := g.ruta + ".nuevo"
+	if err := os.WriteFile(t, []byte("PIN_HASH="+h+"\n"), 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(t, g.ruta); err != nil {
+		return err
+	}
+	m := formatoPIN.FindStringSubmatch(h)
+	g.n, _ = strconv.Atoi(m[1])
+	g.sal, _ = hex.DecodeString(m[2])
+	g.hash, _ = hex.DecodeString(m[3])
+	return nil
+}
 
 // Huella del PIN de ahora: cambia con él, y con ella no se prueba ningún PIN.
 func (g *Guardia) Huella() string {
-	if !g.Activa() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.activa() {
 		return ""
 	}
 	h := sha256.Sum256(append(append([]byte("permiso"), g.sal...), g.hash...))
@@ -87,11 +126,11 @@ func (g *Guardia) Huella() string {
 
 // Verificar pasa si el PIN es correcto. Los intentos van de uno en uno: no se cuelan varios a la vez.
 func (g *Guardia) Verificar(pin string) error {
-	if !g.Activa() {
-		return fallo.NoDisponible("ejecutor", "No hay PIN configurado en la Pi: las acciones están desactivadas").T("error.ejecutor.sin_pin").Con(map[string]any{"motivo": "sin_pin"})
-	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if !g.activa() {
+		return fallo.NoDisponible("ejecutor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.ejecutor.sin_pin").Con(map[string]any{"motivo": "sin_pin"})
+	}
 	if r := g.hasta.Sub(g.ahora()); r > 0 {
 		return fallo.Bloqueado("Demasiados intentos: bloqueado %d min", int(r/time.Minute)+1).T("error.pin.bloqueado", "n", int(r/time.Minute)+1)
 	}

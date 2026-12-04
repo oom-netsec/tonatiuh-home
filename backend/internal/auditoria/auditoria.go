@@ -23,7 +23,7 @@ var Reglas = []Regla{
 	{"S1", "alta", "Comunidad SNMP v1 o v2c", "Una comunidad viaja en claro y quien la oiga puede usarla.", "auditoria.s1.titulo", "auditoria.s1.porque", s1},
 	{"S2", "alta", "SNMPv3 sin cifrar", "Sin «priv» se puede leer lo que se pide y lo que contesta.", "auditoria.s2.titulo", "auditoria.s2.porque", s2},
 	{"S3", "alta", "Escritura SNMP sin lista de acceso", "Cualquiera en la red puede probar esa credencial.", "auditoria.s3.titulo", "auditoria.s3.porque", s3},
-	{"S4", "alta", "La vista de escritura alcanza un puerto intocable o todo el equipo", "Quien tenga la credencial podría cortar por donde se llega a la Pi o a internet.", "auditoria.s4.titulo", "auditoria.s4.porque", s4},
+	{"S4", "alta", "La vista de escritura alcanza un puerto intocable o todo el equipo", "Quien tenga la credencial podría cortar por donde se llega al servidor o a internet.", "auditoria.s4.titulo", "auditoria.s4.porque", s4},
 	{"S5", "alta", "Entrada por Telnet", "La contraseña viaja en claro.", "auditoria.s5.titulo", "auditoria.s5.porque", s5},
 	{"S6", "alta", "Entrada remota sin lista de acceso", "Se puede intentar entrar desde cualquier aparato de la casa.", "auditoria.s6.titulo", "auditoria.s6.porque", s6},
 	{"S7", "media", "Página web sin cifrar", "La sesión de administración viaja en claro.", "auditoria.s7.titulo", "auditoria.s7.porque", s7},
@@ -41,7 +41,7 @@ var Reglas = []Regla{
 	{"S19", "media", "Puerto libre prendido", "Quien se conecte ahí entra a la red de la casa.", "auditoria.s19.titulo", "auditoria.s19.porque", s19},
 	{"S20", "baja", "Puerto en uso sin descripción, o que no dice quién está", "Al fallar cuesta saber qué hay del otro lado.", "auditoria.s20.titulo", "auditoria.s20.porque", s20},
 	{"S21", "media", "Sin hora en los mensajes o sin reloj de red", "Los mensajes no se pueden ordenar con lo demás.", "auditoria.s21.titulo", "auditoria.s21.porque", s21},
-	{"S22", "media", "Mensajes que no llegan a la Pi", "Sin ellos no hay incidentes ni línea de tiempo.", "auditoria.s22.titulo", "auditoria.s22.porque", s22},
+	{"S22", "media", "Mensajes que no llegan al servidor", "Sin ellos no hay incidentes ni línea de tiempo.", "auditoria.s22.titulo", "auditoria.s22.porque", s22},
 	{"S23", "baja", "Sin registro de comandos", "De un cambio hecho por consola solo se sabe que hubo uno.", "auditoria.s23.titulo", "auditoria.s23.porque", s23},
 	{"S24", "media", "Lo que corre no es lo que está guardado", "Si se va la luz se pierde lo que no se guardó.", "auditoria.s24.titulo", "auditoria.s24.porque", s24},
 }

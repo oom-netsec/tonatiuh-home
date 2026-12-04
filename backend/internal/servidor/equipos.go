@@ -296,6 +296,27 @@ func (s *Servidor) Aprobar(ctx context.Context, q api.AprobarRequestObject) (api
 	return api.Aprobar204Response{}, s.Inventario.Aprobar(ctx, s.actor(ctx), q.Body.Macs, s.visto)
 }
 
+// AprobarTodos (0.1): lo pendiente, de maxAprobar en maxAprobar, cada uno con su nombre sugerido.
+func (s *Servidor) AprobarTodos(ctx context.Context, _ api.AprobarTodosRequestObject) (api.AprobarTodosResponseObject, error) {
+	var macs []string
+	for _, v := range s.porAprobar() {
+		macs = append(macs, v.MAC)
+	}
+	sugerido := func(m string) (inventario.Visto, bool) {
+		v, hay := s.visto(m)
+		v.Nombre = s.nombreSugerido(m)
+		return v, hay
+	}
+	n := 0
+	for l := range slices.Chunk(macs, inventario.MaxAprobar) {
+		if err := s.Inventario.Aprobar(ctx, s.actor(ctx), l, sugerido); err != nil {
+			return nil, err
+		}
+		n += len(l)
+	}
+	return api.AprobarTodos200JSONResponse{Aprobados: n}, nil
+}
+
 func (s *Servidor) PlanReemplazo(_ context.Context, q api.PlanReemplazoRequestObject) (api.PlanReemplazoResponseObject, error) {
 	f := s.Inventario.Foto()
 	e, _, err := f.PuedeReemplazar(q.Params.Viejo, q.Params.Mac)
@@ -550,14 +571,6 @@ func (s *Servidor) RouterEstudio(context.Context, api.RouterEstudioRequestObject
 		}
 	}
 	return r, nil
-}
-
-func (s *Servidor) Github(context.Context, api.GithubRequestObject) (api.GithubResponseObject, error) {
-	d := s.Vivo.Foto().Github
-	if d == nil {
-		return nil, sinDatos("de GitHub", "error.sin_datos.github")
-	}
-	return pasar[api.Github200JSONResponse](d)
 }
 
 // historia de unas MAC en la forma del contrato. Vacía, con primera y última nulas, si nunca se han visto.

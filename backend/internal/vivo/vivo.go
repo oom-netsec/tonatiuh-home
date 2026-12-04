@@ -56,14 +56,13 @@ type Foto struct {
 	Impresora    *lectura.DatosImpresora
 	ImpresoraOK  bool
 	Bambu        *lectura.DatosBambu
-	Github       *lectura.DatosGithub
 	Syslog       *lectura.DatosSyslog // lo que cuenta el receptor (1.16: cuándo topó un CONFIG_I)
 	Tplink       *lectura.DatosTplink // los clientes del TP-Link del estudio (1.17)
 	TplinkLeido  time.Time
 	TplinkPuerto string    // el puerto del switch donde cuelga, deducido (revisión de 1.17); vacío: no se sabe
 	TplinkMAC    string    // la MAC del propio TP-Link con que se dedujo: él no está «vía TP-Link»
 	TplinkDesde  time.Time // desde cuándo vale lo deducido: lo guardado antes no se reetiqueta
-	Pi           *lectura.DatosPi
+	Host         *lectura.DatosHost
 	Camaras      map[string]lectura.DatosCamara
 	Sondas       map[string]lectura.Sonda
 }
@@ -352,7 +351,7 @@ func leer[T any](l lectura.Lote) (T, error) {
 // Recibir un lote. Lo inválido se rechaza con 400 y el recolector no lo repite.
 func (v *Vivo) Recibir(ctx context.Context, l lectura.Lote) (lectura.Ordenes, error) {
 	if _, sw := lectura.ClaveSwitch(l.Fuente); !sw && !slices.Contains([]string{lectura.WiFi, lectura.Vecinos, lectura.Sondas, lectura.Internet, lectura.Velocidad, lectura.Consumo, lectura.PC,
-		lectura.Impresora, lectura.Github, lectura.Pi, lectura.Camaras, lectura.Syslog, lectura.Bambu, lectura.Agentes, lectura.Tplink}, l.Fuente) {
+		lectura.Impresora, lectura.Host, lectura.Camaras, lectura.Syslog, lectura.Bambu, lectura.Agentes, lectura.Tplink}, l.Fuente) {
 		return lectura.Ordenes{}, fallo.Invalido("fuente", "Fuente desconocida")
 	}
 	if d := v.ahora().Sub(l.Cuando); d < -adelanto || d > atraso {
@@ -491,20 +490,18 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 		if x, err = leer[lectura.DatosSyslog](l); err == nil {
 			v.poner(func(f *Foto) { f.Syslog = &x })
 		}
-	case lectura.Github:
-		var x lectura.DatosGithub
-		if x, err = leer[lectura.DatosGithub](l); err == nil {
-			v.poner(func(f *Foto) { f.Github = &x })
-		}
-	case lectura.Pi:
-		var x lectura.DatosPi
-		if x, err = leer[lectura.DatosPi](l); err == nil {
+	case lectura.Host:
+		var x lectura.DatosHost
+		if x, err = leer[lectura.DatosHost](l); err == nil {
 			defer v.versiones(x.Versiones)
 			x.Versiones = nil // van aparte: no son parte de esta lectura
-			v.poner(func(f *Foto) { f.Pi = &x })
-			m = map[string]float64{"pi.temperatura": x.Temperatura}
-			if x.VoltajeConocido {
-				m["pi.bajo_voltaje"] = uno(x.BajoVoltaje)
+			v.poner(func(f *Foto) { f.Host = &x })
+			m = map[string]float64{}
+			if x.Temperatura != nil {
+				m["host.temperatura"] = *x.Temperatura
+			}
+			if x.BajoVoltaje != nil {
+				m["host.bajo_voltaje"] = uno(*x.BajoVoltaje)
 			}
 		}
 	case lectura.Camaras:

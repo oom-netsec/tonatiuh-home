@@ -135,7 +135,7 @@ func (s *Servidor) hallazgos(ctx context.Context) ([]informes.Hallazgo, error) {
 		}
 		if _, err := s.Acciones.Disponibles(); err != nil {
 			if f := fallo.De(err); f != nil && f.Detalle["motivo"] == "protegidos" {
-				h := informes.Hallazgo{Nivel: "problema", Regla: "protegidos", Objeto: "Puertos protegidos", Que: f.Mensaje, Revisar: "Corregir protegidos.json en la Pi; mientras, no se puede cambiar nada",
+				h := informes.Hallazgo{Nivel: "problema", Regla: "protegidos", Objeto: "Puertos protegidos", Que: f.Mensaje, Revisar: "Corregir protegidos.json en el servidor; mientras, no se puede cambiar nada",
 					Textos: textos.Textos{"objeto": textos.T("hallazgo.objeto.protegidos"), "revisar": textos.T("hallazgo.protegidos.revisar")}}
 				if f.Texto != nil {
 					h.Textos = h.Textos.Con("que", textos.T("hallazgo.protegidos.que", "motivo", *f.Texto))
@@ -150,18 +150,18 @@ func (s *Servidor) hallazgos(ctx context.Context) ([]informes.Hallazgo, error) {
 		}
 		for _, x := range s.Vivo.Fuentes() { // 1.17: el TP-Link bloqueó la entrada (2 h)
 			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkBloqueado {
-				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_bloqueado", Objeto: "TP-Link estudio", Que: "El TP-Link del estudio bloqueó la entrada por demasiados intentos",
-					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; el bloqueo dura 2 h y Tonatiuh no reintenta mientras",
+				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_bloqueado", Objeto: "TP-Link", Que: "El TP-Link bloqueó la entrada por demasiados intentos",
+					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras",
 					Textos:  textos.Textos{"que": textos.T("hallazgo.tplink_bloqueado.que"), "revisar": textos.T("hallazgo.tplink_bloqueado.revisar")}})
 			}
 			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkContrasena { // revisión de 1.17: no reintenta solo
-				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_contrasena", Objeto: "TP-Link estudio", Que: "El TP-Link del estudio no aceptó el usuario o la contraseña",
-					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link",
+				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_contrasena", Objeto: "TP-Link", Que: "El TP-Link no aceptó el usuario o la contraseña",
+					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link",
 					Textos:  textos.Textos{"que": textos.T("hallazgo.tplink_contrasena.que"), "revisar": textos.T("hallazgo.tplink_contrasena.revisar")}})
 			}
 			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkRechazo { // 1.18: un 403 al entrar
-				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_rechazo", Objeto: "TP-Link estudio", Que: "El TP-Link del estudio rechazó la entrada (la contraseña o el protocolo)",
-					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; si están bien, el aparato pide otro protocolo y hay que avisar a Backend. Tonatiuh no vuelve a intentar hasta que cambien los secretos",
+				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_rechazo", Objeto: "TP-Link", Que: "El TP-Link rechazó la entrada (la contraseña o el protocolo)",
+					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos",
 					Textos:  textos.Textos{"que": textos.T("hallazgo.tplink_rechazo.que"), "revisar": textos.T("hallazgo.tplink_rechazo.revisar")}})
 			}
 		}

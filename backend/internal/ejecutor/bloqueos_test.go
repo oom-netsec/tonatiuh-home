@@ -229,7 +229,7 @@ func TestIntocablesMalas(t *testing.T) {
 func TestTopePorHora(t *testing.T) {
 	w := conWifi(t)
 	for i := range porHora {
-		if c, err := w.pide("bloquear", fmt.Sprintf("00:00:5e:00:53:%02x", i)); err != nil || c.Fase != ordenes.Hecha {
+		if c, err := w.pide("bloquear", fmt.Sprintf("00:00:5e:00:53:%02x", 0x60+i)); err != nil || c.Fase != ordenes.Hecha {
 			t.Fatal(i, err, c)
 		}
 	}
@@ -245,7 +245,7 @@ func TestTopePorHora(t *testing.T) {
 	w.pasa(-30 * time.Minute) // la hora regresó: siguen contando
 	_, err = w.pide("bloquear", tableta)
 	w.falla(err, "error.bloqueo.tope")
-	if c, err := w.pide("desbloquear", "00:00:5e:00:53:00"); err != nil || c.Fase != ordenes.Hecha {
+	if c, err := w.pide("desbloquear", "00:00:5e:00:53:60"); err != nil || c.Fase != ordenes.Hecha {
 		t.Error("desbloquear no tiene tope", err, c)
 	}
 	w.pasa(90*time.Minute + time.Second)

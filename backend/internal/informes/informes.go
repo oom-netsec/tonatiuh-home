@@ -16,7 +16,7 @@ type Base struct {
 	Inv  *inventario.Foto
 	Zona *time.Location
 	Hoy  time.Time
-	// PuertoTplink: el del switch donde cuelga el TP-Link del estudio, deducido (1.17); vacío: PuertoEstudio
+	// PuertoTplink: el del switch donde cuelga el TP-Link, deducido (1.17); vacío: no se sabe
 	PuertoTplink string
 }
 

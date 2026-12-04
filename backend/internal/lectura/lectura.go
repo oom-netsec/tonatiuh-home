@@ -11,22 +11,22 @@ import (
 
 // Fuentes conocidas. El núcleo rechaza cualquier otra.
 const (
-	Switch    = "switch"
-	WiFi      = "ewc"
-	Vecinos   = "vecinos"
-	Sondas    = "sondas"
-	Internet  = "internet"
-	Velocidad = "velocidad"
-	Consumo   = "consumo"
-	PC        = "computadora"
-	Impresora = "impresora"
-	Github    = "github"
-	Pi        = "pi"
-	Camaras   = "camaras"
-	Syslog    = "syslog"
-	Bambu     = "bambu"
-	Agentes   = "agentes" // 1.14
-	Tplink    = "tplink"  // 1.17: el TP-Link del estudio
+	Switch     = "switch"
+	WiFi       = "ewc"
+	Vecinos    = "vecinos"
+	Sondas     = "sondas"
+	Internet   = "internet"
+	Velocidad  = "velocidad"
+	Consumo    = "consumo"
+	PC         = "computadora"
+	Impresora  = "impresora"
+	Host       = "host"
+	Observados = "observados" // 0.1: lo que ve el descubridor
+	Camaras    = "camaras"
+	Syslog     = "syslog"
+	Bambu      = "bambu"
+	Agentes    = "agentes" // 1.14
+	Tplink     = "tplink"  // 1.17
 )
 
 // Lote es una lectura de una fuente. Con Error, Datos va vacío: nunca se confunde «no contestó» con «no hay nada».
@@ -54,7 +54,7 @@ type Ordenes struct {
 type AgenteOrden struct {
 	Usuario string `json:"usuario"`
 	Equipo  string `json:"equipo"`
-	// Desde (1.16): cuándo vio el núcleo el acuse del host de que mosquitto ya aplicó la credencial vigente (hora de la Pi). El usuario
+	// Desde (1.16): cuándo vio el núcleo el acuse del host de que mosquitto ya aplicó la credencial vigente (hora del servidor). El usuario
 	// sale del equipo, así que una alta nueva tiene el mismo: lo que llegó antes de esta hora no cuenta.
 	Desde time.Time `json:"desde,omitzero"`
 	// Pendiente (1.16): el host todavía no acusa la credencial: lo que llegue de este usuario se tira y se cuenta.
@@ -74,7 +74,7 @@ type DatosAgente struct {
 	SO              string           `json:"so"`
 	Parches         *int             `json:"parches"`
 	ParchesRevisado *time.Time       `json:"parchesRevisado"`
-	HoraRara        bool             `json:"horaRara"`    // su hora difiere más de 10 min de la de la Pi
+	HoraRara        bool             `json:"horaRara"`    // su hora difiere más de 10 min de la del servidor
 	Descartados     int              `json:"descartados"` // de más de 16 KB, ilegibles o antes de tiempo
 }
 
@@ -335,38 +335,20 @@ type Bandeja struct {
 	Activa   bool   `json:"activa"`
 }
 
-// DatosGithub (Equipos → GitHub).
-type DatosGithub struct {
-	Notificaciones int     `json:"notificaciones"`
-	Ultima         *string `json:"ultima"`
-	PRPorRevisar   int     `json:"prPorRevisar"`
-	PRPropios      int     `json:"prPropios"`
-	CI             []CI    `json:"ci"`
-}
-
-// CI es la última corrida de un repo.
-type CI struct {
-	Repo   string     `json:"repo"`
-	Estado string     `json:"estado"`
-	Cuando *time.Time `json:"cuando"`
-}
-
-// DatosPi (Operación → Pi).
-type DatosPi struct {
-	Temperatura    float64 `json:"temperatura"`
-	BajoVoltaje    bool    `json:"bajoVoltajeAhora"`
-	BajoVoltajeArr bool    `json:"bajoVoltajeDesdeArranque"`
-	Frenada        bool    `json:"frenadaAhora"`
-	FrenadaArr     bool    `json:"frenadaDesdeArranque"`
-	// VoltajeConocido falso: no se pudo leer, y los cuatro de arriba no dicen nada.
-	VoltajeConocido bool      `json:"voltajeConocido"`
-	FrenoConocido   bool      `json:"frenoConocido"` // falso: las dos de freno no dicen nada (por hwmon solo se sabe el voltaje)
-	DiscoLibreGb    float64   `json:"discoLibreGb"`
-	DiscoPct        float64   `json:"discoPct"`
-	RAMPct          float64   `json:"ramPct"`
-	Carga           float64   `json:"carga"`
-	EncendidoH      float64   `json:"encendidoH"`
-	Versiones       []Version `json:"versiones,omitempty"`
+// DatosHost (Operación → Host): la máquina donde corre Tonatiuh. Voltaje y freno solo en una Raspberry Pi; nulos, no se saben.
+type DatosHost struct {
+	EsRaspberry    bool      `json:"esRaspberry"`
+	Temperatura    *float64  `json:"temperatura"`
+	BajoVoltaje    *bool     `json:"bajoVoltajeAhora,omitempty"`
+	BajoVoltajeArr *bool     `json:"bajoVoltajeDesdeArranque,omitempty"`
+	Frenada        *bool     `json:"frenadaAhora,omitempty"`
+	FrenadaArr     *bool     `json:"frenadaDesdeArranque,omitempty"`
+	DiscoLibreGb   float64   `json:"discoLibreGb"`
+	DiscoPct       float64   `json:"discoPct"`
+	RAMPct         float64   `json:"ramPct"`
+	Carga          float64   `json:"carga"`
+	EncendidoH     float64   `json:"encendidoH"`
+	Versiones      []Version `json:"versiones,omitempty"`
 }
 
 // DatosCamara es el estado de un flujo en go2rtc (pantalla Cámaras).
@@ -388,8 +370,8 @@ const (
 
 // APTplink: el «AP» de los clientes del TP-Link del estudio; ViaTplink: dónde se vio uno de ellos (lugar.tplink).
 const (
-	APTplink  = "TP-Link estudio"
-	ViaTplink = "vía TP-Link estudio"
+	APTplink  = "TP-Link"
+	ViaTplink = "vía TP-Link"
 )
 
 // Cliente (1.19): uno del TP-Link como un cliente Wi-Fi, para la historia: su AP es «TP-Link estudio», sin señal ni canal. leido es

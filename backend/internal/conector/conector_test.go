@@ -14,10 +14,10 @@ func TestLaListaEsLaDelContratoEnSuOrden(t *testing.T) {
 			t.Errorf("%s incompleta: %+v", f.ID, f)
 		}
 	}
-	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agente", "github", "upnp", "tplink", "sondas", "internet", "velocidad", "pi", "syslog"}; !slices.Equal(ids, want) {
+	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agente", "upnp", "tplink", "sondas", "internet", "velocidad", "host", "descubrimiento", "syslog"}; !slices.Equal(ids, want) {
 		t.Fatal(ids)
 	}
-	if f, _ := De("cisco-ewc"); !slices.Equal(f.Escribe, []string{"bloqueos"}) || f.Descubre != "macs" || !slices.Equal(f.Secretos["ejecutor"], []string{"ewc_ed25519", "ewc_usuario", "ewc_host", "ewc_intocables.json"}) {
+	if f, _ := De("cisco-ewc"); !slices.Equal(f.Escribe, []string{"bloqueos"}) || !slices.Equal(f.Descubre, []string{"macs"}) || !slices.Equal(f.Secretos["ejecutor"], []string{"ewc_ed25519", "ewc_usuario", "ewc_host", "ewc_intocables.json"}) {
 		t.Fatalf("%+v", f)
 	}
 	if _, ok := De("otro"); ok {
@@ -36,8 +36,8 @@ func TestFaltaNombraLoRequeridoQueNoEsta(t *testing.T) {
 		t.Fatal(got)
 	}
 	s, _ := De("sondas")
-	if got := s.Falta(map[string]any{"sondas": false}, nil); !slices.Equal(got, []string{"sondas"}) {
-		t.Fatal(got)
+	if got := s.Falta(map[string]any{}, nil); len(got) != 0 {
+		t.Fatal("de fábrica: sin bloque corre", got)
 	}
 	if got := s.Falta(map[string]any{"sondas": true}, nil); len(got) != 0 {
 		t.Fatal(got)
@@ -45,7 +45,7 @@ func TestFaltaNombraLoRequeridoQueNoEsta(t *testing.T) {
 }
 
 func TestCadaFuenteDeQuien(t *testing.T) {
-	if got := DeFuente("camaras"); !slices.Equal(got, []string{"tapo", "dahua", "onvif", "rtsp"}) {
+	if got := DeFuente("camaras"); !slices.Equal(got, []string{"tapo", "dahua", "onvif", "rtsp", "descubrimiento"}) {
 		t.Fatal(got)
 	}
 	if got := DeFuente("vecinos"); !slices.Equal(got, []string{"cisco-ewc"}) {
@@ -53,8 +53,8 @@ func TestCadaFuenteDeQuien(t *testing.T) {
 	}
 }
 
-// Lo obligatorio para leer es lo que el código de antes de los conectores (d2e5770) exigía al armar: sin eso fallaba y el recolector no
-// arrancaba. Lo demás era opcional (el módulo corría y, si algo faltaba, fallaba al leer), y así se queda.
+// Lo obligatorio para leer es lo que el conector necesita para armarse; sin eso queda incompleto. Lo demás es opcional (el módulo corre y,
+// si algo falta, falla al leer). Los encendidos de fábrica (sondas, internet, host, descubrimiento) no exigen nada.
 func TestObligatorioEsLoQueElCodigoExigia(t *testing.T) {
 	quiero := map[string][]string{
 		"cisco-ios": {"switch.host", "SW_USUARIO", "SW_AUTH", "SW_PRIV"}, // snmp.Nuevo
@@ -64,17 +64,11 @@ func TestObligatorioEsLoQueElCodigoExigia(t *testing.T) {
 		"onvif":     {"go2rtc"},
 		"rtsp":      {"go2rtc"},
 		"bambu":     {"bambu.servidor", "BAMBU_UID", "BAMBU_SERIE", "BAMBU_TOKEN"}, // bambu.NuevaCuenta
-		"sondas":    {"sondas"},                                                    // el bloque mismo
-		"internet":  {"internet"},
-		"tplink":    {"tplink.url", "TPLINK_CONTRASENA"}, // 1.17: sin ellos no entra; el usuario es «admin» si falta
+		"tplink":    {"tplink.url", "TPLINK_CONTRASENA"},                           // 1.17: sin ellos no entra; el usuario es «admin» si falta
 	}
 	for _, f := range Lista() {
 		if got := f.Requeridos(); !slices.Equal(got, quiero[f.ID]) {
 			t.Errorf("%s: %v, quiero %v", f.ID, got, quiero[f.ID])
 		}
-	}
-	g, _ := De("github")
-	if got := g.Falta(map[string]any{"github": map[string]any{"url": "https://x"}}, nil); len(got) != 0 {
-		t.Error("sin GITHUB_TOKEN corría:", got)
 	}
 }

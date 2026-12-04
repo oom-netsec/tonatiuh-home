@@ -4,6 +4,7 @@ package servidor
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,9 +16,11 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"tonatiuh/backend/internal/primer"
 	"tonatiuh/backend/internal/textos"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -347,7 +350,7 @@ func (s *Servidor) errar(w http.ResponseWriter, r *http.Request, err error) {
 		e.Detalle = &f.Detalle
 	}
 	if f.HTTP == http.StatusTooManyRequests {
-		w.Header().Set("Retry-After", "60")
+		w.Header().Set("Retry-After", strconv.Itoa(cmp.Or(primer.Espera(f), 60)))
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(f.HTTP)

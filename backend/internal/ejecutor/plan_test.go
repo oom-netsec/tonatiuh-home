@@ -170,7 +170,7 @@ func TestPlanSeDeshaceSolo(t *testing.T) {
 		t.Run(nombre, func(t *testing.T) {
 			b := nuevoBanco(t)
 			b.ag.Poner(oidCDP+"."+idx(5)+".1", "OTRO")
-			b.ag.Poner(oidFDB+".2.0.94.0.0.10", 7)
+			b.ag.Poner(oidFDB+".0.0.94.0.83.10", 7)
 			b.ag.Poner(oidPuente+".7", 10109)
 			if c.reac != nil {
 				b.ag.Reaccionar(c.reac)
@@ -189,7 +189,7 @@ func TestPlanSeDeshaceSolo(t *testing.T) {
 
 func TestPlanLaMACVolvio(t *testing.T) {
 	b := nuevoBanco(t)
-	b.ag.Poner(oidFDB+".2.0.94.0.0.10", 7)
+	b.ag.Poner(oidFDB+".0.0.94.0.83.10", 7)
 	b.ag.Poner(oidPuente+".7", 10105)
 	if e, err := b.plan(ordenes.Plan{Cambios: tres()[1:2], Vecino: &ordenes.Vecino{Tipo: "mac", Nombre: "PC", MAC: "00:00:5e:00:53:0a"}, VecinoS: 120}); err != nil || e.Fase != ordenes.Hecha {
 		t.Fatalf("%+v %v", e, err)

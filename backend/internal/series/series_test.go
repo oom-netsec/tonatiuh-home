@@ -352,7 +352,7 @@ func TestClavesQueSalenDeLoGuardado(t *testing.T) {
 		s.Switch(*reloj, []lectura.Puerto{{Puerto: "Gi0/5", Estado: "arriba", EntradaBps: entero(1), SalidaBps: entero(1), Errores: entero(0), Descartes: entero(10 * i), Segundos: 60}}, "", func(string) bool { return false })
 		s.WiFi(*reloj, []lectura.Cliente{cliente("00:00:5e:00:53:01", "Norte", -50)})
 	}
-	for k, u := range map[string]string{"sw.Gi0/5.descartes": "paquetes/h", "wifi.02:00:5e:00:00:01.rssi": "dBm", "pi.bajo_voltaje": "0/1"} {
+	for k, u := range map[string]string{"sw.Gi0/5.descartes": "paquetes/h", "wifi.00:00:5e:00:53:01.rssi": "dBm", "host.bajo_voltaje": "0/1"} {
 		if x, hay := Unidad(k); !hay || x != u {
 			t.Error(k, x, hay)
 		}
@@ -362,7 +362,7 @@ func TestClavesQueSalenDeLoGuardado(t *testing.T) {
 			t.Error(k)
 		}
 	}
-	for _, k := range []string{"sw.Gi0/5.descartes", "wifi.02:00:5e:00:00:01.rssi"} {
+	for _, k := range []string{"sw.Gi0/5.descartes", "wifi.00:00:5e:00:53:01.rssi"} {
 		if !slices.Contains(s.Claves(), k) {
 			t.Error("no se ofrece", k, s.Claves())
 		}

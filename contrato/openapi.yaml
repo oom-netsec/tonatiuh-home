@@ -128,12 +128,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PrimerArranque'
+        '503':
+          $ref: '#/components/responses/E503'
       security: []
   /primer-arranque/reclamar:
     post:
       operationId: reclamarPrimerArranque
       summary: Cambiar el código de un uso por una ficha para terminar el primer arranque
-      description: 'El código lo imprime el instalador (y `tonatiuh estado`). 5 fallos seguidos bloquean 15 minutos para todos (429 con Retry-After): el bloqueo es para todos; si alguien lo provoca, el dueño espera o crea la cuenta con `tonatiuh` en la CLI (`nucleo -admin`). Vence a las 24 h. Ya terminado, 404'
+      description: 'El código lo imprime el instalador (y `tonatiuh estado`). 5 fallos seguidos bloquean 15 minutos para todos (429 con Retry-After): el bloqueo es para todos; si alguien lo provoca, el dueño espera o crea la cuenta con `tonatiuh` en la CLI (`nucleo -crear-admin`). Vence a las 24 h. Ya terminado, 404'
       tags:
       - primer-arranque
       x-roles:
@@ -762,7 +764,7 @@ paths:
         '404':
           $ref: '#/components/responses/E404'
         '409':
-          description: 'Conflicto. Desde 1.19, también bloquear una MAC que ahora solo ve el TP-Link del estudio (`error.bloqueo.solo_cisco`): solo se bloquea lo que ve el controlador Cisco'
+          description: 'Conflicto. Desde 1.19, también bloquear una MAC que ahora solo ve el TP-Link (`error.bloqueo.solo_cisco`): solo se bloquea lo que ve el controlador Cisco'
           content:
             application/json:
               schema:

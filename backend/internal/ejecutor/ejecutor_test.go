@@ -83,7 +83,7 @@ func nuevoBanco(t *testing.T) *banco {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.cliente.Cerrar)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/3":{"bloquea":["apagar"],"aviso":"TP-Link"},"Gi0/1":{"aviso":"se corta internet","vpnBloquea":["apagar"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/3":{"bloquea":["apagar","bounce","probar_cable","poe_apagar","poe_reiniciar","vlan"],"aviso":"TP-Link"},"Gi0/1":{"bloquea":["vlan"],"aviso":"se corta internet","vpnBloquea":["apagar"]}}`), 0o600)
 	b.reiniciar()
 	return b
 }
@@ -320,11 +320,7 @@ func TestProtegidos(t *testing.T) {
 			t.Fatal(a, err)
 		}
 	}
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{}`), 0o600) // aunque el archivo no diga nada
-	if _, err := b.pedir(pedido{accion: "apagar", puerto: "Gi0/3", confirmado: true}); codigo(err) != 403 {
-		t.Fatal(err)
-	}
-	if _, err := b.pedir(pedido{accion: "vlan", puerto: "Gi0/1", valor: texto("10"), confirmado: true}); codigo(err) != 403 { // la del módem, tampoco
+	if _, err := b.pedir(pedido{accion: "vlan", puerto: "Gi0/1", valor: texto("10"), confirmado: true}); codigo(err) != 403 { // la del módem, por la lista
 		t.Fatal(err)
 	}
 	for _, p := range []string{"gi0/3", "Gi0/03", "GigabitEthernet0/3", " Gi0/3", "Gi0/3\x00", "10103", "Vl1"} {

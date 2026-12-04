@@ -131,16 +131,17 @@ func TestBloqueosApagados(t *testing.T) {
 }
 
 func TestBloqueosDeVerdad(t *testing.T) {
+	const tableta = "02:00:5e:00:53:02" // privada (bit local): el aviso de MAC rotatoria
 	b := nuevoBanco(t)
 	b.llenar()
 	ewc := b.conWifi(t)
-	b.wifiCon(lectura.Cliente{MAC: mac(40), AP: "Norte", IP: "192.0.2.77", Banda: "5 GHz", Canal: 36}, lectura.Cliente{MAC: mac(41), AP: "Norte", IP: "192.0.2.9", Banda: "5 GHz", Canal: 36})
+	b.wifiCon(lectura.Cliente{MAC: tableta, AP: "Norte", IP: "192.0.2.77", Banda: "5 GHz", Canal: 36}, lectura.Cliente{MAC: mac(41), AP: "Norte", IP: "192.0.2.9", Banda: "5 GHz", Canal: 36})
 	var avisos []bloqueos.Cambio
 	listas := 0
 	b.s.Bloqueos.Avisar = func(c bloqueos.Cambio) { avisos = append(avisos, c) }
 	b.s.Bloqueos.Lista = func() { listas++ }
 	pide := func(x ...any) map[string]any {
-		m := map[string]any{"accion": "bloquear", "mac": mac(40), "nombre": nil, "motivo": "Tablet perdida, sí", "confirmado": true}
+		m := map[string]any{"accion": "bloquear", "mac": tableta, "nombre": nil, "motivo": "Tablet perdida, sí", "confirmado": true}
 		for i := 0; i < len(x); i += 2 {
 			m[x[i].(string)] = x[i+1]
 		}
@@ -165,7 +166,7 @@ func TestBloqueosDeVerdad(t *testing.T) {
 		if c != x.codigo || e.Textos == nil || (*e.Textos)["mensaje"].Clave != x.clave {
 			t.Errorf("%v: %d %+v", x.cuerpo, c, e)
 		}
-		if c == 428 && ((*e.Detalle)["mac"] != mac(40) || len((*e.Detalle)["avisos"].([]any)) == 0) {
+		if c == 428 && ((*e.Detalle)["mac"] != tableta || len((*e.Detalle)["avisos"].([]any)) == 0) {
 			t.Errorf("%+v", *e.Detalle)
 		}
 	}
@@ -173,7 +174,7 @@ func TestBloqueosDeVerdad(t *testing.T) {
 		t.Fatal(ewc.Ordenes())
 	}
 	var puede api.PuedeBloquear
-	b.get("puedeBloquear", "/red/wifi/bloqueos/"+mac(40), &puede)
+	b.get("puedeBloquear", "/red/wifi/bloqueos/"+tableta, &puede)
 	if !puede.Puede || puede.EntraPor != "controlador" || *puede.Por != "Norte" || puede.Bloqueado == nil || *puede.Bloqueado {
 		t.Errorf("%+v", puede)
 	}
@@ -208,7 +209,7 @@ func TestBloqueosDeVerdad(t *testing.T) {
 	if o := fmt.Sprint(ewc.Ordenes()); strings.Contains(o, "perdida") || !strings.Contains(o, ordenes.Marca(x.Id.String())) {
 		t.Error(o)
 	}
-	l, err := b.s.Libro.De(t.Context(), "wifi: bloquear", mac(40), time.Time{})
+	l, err := b.s.Libro.De(t.Context(), "wifi: bloquear", tableta, time.Time{})
 	if err != nil || len(l) < 2 || !strings.Contains(l[len(l)-1].Detalle+l[0].Detalle, "Tablet perdida") {
 		t.Error(l, err)
 	}

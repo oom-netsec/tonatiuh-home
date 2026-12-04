@@ -15,7 +15,7 @@ func zona(t *testing.T, n string) *time.Location {
 }
 
 func TestSiguiente(t *testing.T) {
-	mx, ny := zona(t, "Etc/GMT+6"), zona(t, "America/New_York")
+	fija, ny := zona(t, "Etc/GMT+6"), zona(t, "America/New_York") // ny: los dos cambios de horario
 	de := func(s string) time.Time {
 		x, err := time.Parse(time.RFC3339, s)
 		if err != nil {
@@ -29,14 +29,11 @@ func TestSiguiente(t *testing.T) {
 		desde  string
 		quiero string // vacío: ya no hay
 	}{
-		{Cuando{Tipo: "una", Fecha: "2026-12-02", Hora: "04:00"}, mx, "2026-12-01T18:00:00Z", "2026-12-02T10:00:00Z"},
-		{Cuando{Tipo: "una", Fecha: "2026-12-02", Hora: "04:00"}, mx, "2026-12-02T10:00:00Z", ""}, // justo a esa hora ya no es «después»
-		{Cuando{Tipo: "semanal", Hora: "23:30", Dias: []string{"lunes"}}, mx, "2026-12-01T18:00:00Z", "2026-12-08T05:30:00Z"},
-		{Cuando{Tipo: "semanal", Hora: "23:30", Dias: []string{"martes", "lunes"}}, mx, "2026-12-01T18:00:00Z", "2026-12-02T05:30:00Z"},
-		{Cuando{Tipo: "semanal", Hora: "23:30", Dias: []string{"martes"}}, mx, "2026-12-02T05:30:00Z", "2026-12-09T05:30:00Z"},
-		// 2022 fue el último año con horario de verano en México
-		{Cuando{Tipo: "una", Fecha: "2022-04-03", Hora: "02:30"}, mx, "2022-04-01T00:00:00Z", "2022-04-03T08:00:00Z"}, // no existe: las 3:00
-		{Cuando{Tipo: "una", Fecha: "2022-10-30", Hora: "01:30"}, mx, "2022-10-29T00:00:00Z", "2022-10-30T06:30:00Z"}, // dos veces: la primera
+		{Cuando{Tipo: "una", Fecha: "2026-12-02", Hora: "04:00"}, fija, "2026-12-01T18:00:00Z", "2026-12-02T10:00:00Z"},
+		{Cuando{Tipo: "una", Fecha: "2026-12-02", Hora: "04:00"}, fija, "2026-12-02T10:00:00Z", ""}, // justo a esa hora ya no es «después»
+		{Cuando{Tipo: "semanal", Hora: "23:30", Dias: []string{"lunes"}}, fija, "2026-12-01T18:00:00Z", "2026-12-08T05:30:00Z"},
+		{Cuando{Tipo: "semanal", Hora: "23:30", Dias: []string{"martes", "lunes"}}, fija, "2026-12-01T18:00:00Z", "2026-12-02T05:30:00Z"},
+		{Cuando{Tipo: "semanal", Hora: "23:30", Dias: []string{"martes"}}, fija, "2026-12-02T05:30:00Z", "2026-12-09T05:30:00Z"},
 		{Cuando{Tipo: "una", Fecha: "2026-03-08", Hora: "02:30"}, ny, "2026-03-01T00:00:00Z", "2026-03-08T07:00:00Z"},
 		{Cuando{Tipo: "una", Fecha: "2026-11-01", Hora: "01:30"}, ny, "2026-10-31T00:00:00Z", "2026-11-01T05:30:00Z"},
 		{Cuando{Tipo: "semanal", Hora: "02:30", Dias: []string{"domingo"}}, ny, "2026-03-07T00:00:00Z", "2026-03-08T07:00:00Z"},

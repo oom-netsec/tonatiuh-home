@@ -12,7 +12,7 @@ func TestFabricante(t *testing.T) {
 	r := filepath.Join(t.TempDir(), "oui.txt")
 	os.WriteFile(r, []byte("OUI\n00-00-5E   (hex)\t\tFabricante Ejemplo\n"), 0o644)
 	l := Nueva(r)
-	for m, w := range map[string]string{"00:00:5e:00:53:01": "Fabricante Ejemplo", "00:00:5e:00:53:01": "", "00:00:5e:00:53:55": "", "": ""} {
+	for m, w := range map[string]string{"00:00:5e:00:53:01": "Fabricante Ejemplo", "02:00:5e:00:53:01": "", "00:11:22:33:44:55": "", "": ""} {
 		for range 2 {
 			if f := l.Fabricante(m); f != w {
 				t.Error(m, f)

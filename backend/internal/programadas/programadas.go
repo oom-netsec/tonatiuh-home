@@ -387,7 +387,7 @@ type motivo struct {
 }
 
 func apagado() motivo {
-	return motivo{"A esa hora la Pi no estaba corriendo", textos.T("programada.no.apagado")}
+	return motivo{"A esa hora Tonatiuh no estaba corriendo", textos.T("programada.no.apagado")}
 }
 
 func sinPermiso() motivo {
@@ -403,7 +403,7 @@ func ocupado() motivo {
 }
 
 func reloj() motivo {
-	return motivo{"La hora de la Pi saltó o no era de fiar", textos.T("programada.no.reloj")}
+	return motivo{"La hora del servidor saltó o no era de fiar", textos.T("programada.no.reloj")}
 }
 
 // Revisar qué toca. Se llama cada pocos segundos. Con la hora sin sincronizar no decide nada: cuando ya sea de fiar, lo que pasó mientras no se corre.
@@ -647,7 +647,7 @@ func porque(err error, puerto string) (motivo, string) {
 	case f.Codigo == "gastada", f.HTTP == 404:
 		return sinPermiso(), NoSeHizo
 	case f.Texto.Clave == "error.ejecutor.sin_pin":
-		return motivo{"Ya no hay PIN configurado en la Pi", textos.T("programada.no.pin")}, NoSeHizo
+		return motivo{"Ya no hay PIN configurado en el ejecutor", textos.T("programada.no.pin")}, NoSeHizo
 	case f.Codigo == "cambio":
 		return motivo{f.Mensaje, *f.Texto}, NoSeHizo
 	case f.HTTP == 502:

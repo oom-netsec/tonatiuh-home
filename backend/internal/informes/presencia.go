@@ -1,7 +1,6 @@
 package informes
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -12,12 +11,7 @@ import (
 	"tonatiuh/backend/internal/textos"
 )
 
-// PuertoEstudio: por ahí entra el Wi-Fi del TP-Link del estudio, en planta baja, si no se sabe otro (Base.PuertoTplink, 1.17).
-const (
-	PuertoEstudio = "Gi0/3"
-	pisoEstudio   = "pb"
-	gracia        = 10 * 60 // s: los iPhone duermen el Wi-Fi con la pantalla apagada
-)
+const gracia = 10 * 60 // s: los iPhone duermen el Wi-Fi con la pantalla apagada
 
 // Presente dice si un equipo seguido está en casa.
 type Presente struct {
@@ -57,9 +51,8 @@ func (b Base) Presencia(clientes []lectura.Cliente, puertos []lectura.Puerto) []
 		} else if i := slices.IndexFunc(macs, func(m string) bool { return cable[m] != "" }); i >= 0 {
 			x.EnCasa, x.Vista, x.Donde = true, &ahora, "switch "+cable[macs[i]]
 			t = textos.T("lugar.switch", "puerto", cable[macs[i]])
-			if cable[macs[i]] == cmp.Or(b.PuertoTplink, PuertoEstudio) {
-				p := pisoEstudio
-				x.Piso, x.Donde = &p, "estudio (Wi-Fi del TP-Link)"
+			if b.PuertoTplink != "" && cable[macs[i]] == b.PuertoTplink { // 0.1: sin puerto fijo; el piso, si se sabe, el del TP-Link en el plano
+				x.Donde = "Wi-Fi del TP-Link"
 				t = textos.T("lugar.estudio")
 			}
 		} else if x.Vista != nil && ahora-*x.Vista <= gracia {
@@ -97,9 +90,8 @@ func (b Base) LineaPresencia(ctx context.Context, e *inventario.Equipo, horas in
 		}
 		for _, t := range w {
 			piso := b.Inv.PisoDeAP(t.AP)
-			if t.AP == lectura.APTplink { // 1.20: el TP-Link está en el estudio
-				p := pisoEstudio
-				piso = &p
+			if t.AP == lectura.APTplink { // 0.1: en qué piso está el TP-Link no se sabe
+				piso = nil
 				porTplink = true
 			} else {
 				porEWC = true
@@ -114,9 +106,8 @@ func (b Base) LineaPresencia(ctx context.Context, e *inventario.Equipo, horas in
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range c {
-			p := pisoEstudio
-			cable = append(cable, intervalo{max(t.Desde, ini), t.Hasta, &p, gracia})
+		for _, t := range c { // por cable no se sabe el piso
+			cable = append(cable, intervalo{max(t.Desde, ini), t.Hasta, nil, gracia})
 		}
 	}
 	// hueco donde no midió lo que lo ve: por Wi-Fi, el EWC y sus AP; por cable, el switch (revisión de 1.16). Si usa los dos, basta

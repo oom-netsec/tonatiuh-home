@@ -59,7 +59,7 @@ func avisoFiltro(ruta string, zona *time.Location) []informes.Hallazgo {
 	if t == "" {
 		return nil
 	}
-	h := informes.Hallazgo{Nivel: "problema", Regla: "filtro", Objeto: "Filtro de red de la Pi", Que: t, Revisar: "En la Pi, «operar.sh estado»; manual de despliegue"}
+	h := informes.Hallazgo{Nivel: "problema", Regla: "filtro", Objeto: "Filtro de red del servidor", Que: t, Revisar: "En el servidor, «tonatiuh estado»; manual de instalación"}
 	h.Textos = textos.Textos{"objeto": textos.T("hallazgo.objeto.filtro"), "que": textos.T("hallazgo.filtro.que", "aviso", t), "revisar": textos.T("hallazgo.filtro.revisar")}
 	if !cuando.IsZero() {
 		h.Revisar += " (visto el " + cuando.In(zona).Format("02/01/2006 15:04") + ")"
@@ -89,7 +89,7 @@ func avisoMQTT(ruta string, zona *time.Location) []informes.Hallazgo {
 	if t == "" {
 		return nil
 	}
-	h := informes.Hallazgo{Nivel: "revisar", Regla: "mqtt", Objeto: "Certificado del MQTT de los agentes", Que: t, Revisar: "En la Pi, «operar.sh estado»; manual de despliegue"}
+	h := informes.Hallazgo{Nivel: "revisar", Regla: "mqtt", Objeto: "Certificado del MQTT de los agentes", Que: t, Revisar: "En el servidor, «tonatiuh estado»; manual de instalación"}
 	h.Textos = textos.Textos{"objeto": textos.T("hallazgo.objeto.mqtt"), "que": textos.T("hallazgo.mqtt.que", "aviso", t), "revisar": textos.T("hallazgo.filtro.revisar")}
 	if !cuando.IsZero() {
 		h.Revisar += " (visto el " + cuando.In(zona).Format("02/01/2006 15:04") + ")"

@@ -46,6 +46,7 @@ import (
 	"tonatiuh/backend/internal/ordenes"
 	"tonatiuh/backend/internal/oui"
 	"tonatiuh/backend/internal/paneles"
+	"tonatiuh/backend/internal/primer"
 	"tonatiuh/backend/internal/programadas"
 	"tonatiuh/backend/internal/recolector"
 	"tonatiuh/backend/internal/respaldos"
@@ -84,6 +85,7 @@ type ejecutorFalso struct {
 	permisos []ordenes.Permiso                       // los que dio
 	acaba    func(ordenes.Plan, *ordenes.EstadoPlan) // cómo termina; nula: sigue en curso
 	avisos   map[string]string                       // puertos del principal con aviso: programarlos pide confirmar (1.16)
+	fijado   string                                  // el PIN del primer arranque (0.1)
 }
 
 func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, destino any) error {
@@ -112,6 +114,10 @@ func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, d
 		if p != pin {
 			return fallo.SinSesion("pin", "PIN incorrecto").T("error.pin.incorrecto")
 		}
+		return nil
+	}
+	if x, es := datos.(ordenes.PIN); es && ruta == "/pin/fijar" {
+		e.fijado = x.PIN
 		return nil
 	}
 	switch x := datos.(type) {
@@ -278,7 +284,8 @@ func nuevoBanco(t *testing.T) *banco {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.s, err = Nuevo(Config{Hosts: []string{host, "192.0.2.61"}, Puertas: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Zona: time.UTC, Syslog: filepath.Join(d, "syslog"), Version: "prueba", Commit: "abc", Ahora: b.ahora, Datos: d, Avisos: filepath.Join(d, "avisos")}, log)
+	os.WriteFile(filepath.Join(d, "ca.der"), []byte("CA de prueba"), 0o644)
+	b.s, err = Nuevo(Config{Hosts: []string{host, "192.0.2.61"}, Puertas: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Zona: time.UTC, Syslog: filepath.Join(d, "syslog"), Version: "prueba", Commit: "abc", Ahora: b.ahora, Datos: d, Avisos: filepath.Join(d, "avisos"), CA: filepath.Join(d, "ca.der")}, log)
 	b.datos = d
 	if err != nil {
 		t.Fatal(err)
@@ -311,6 +318,9 @@ func nuevoBanco(t *testing.T) *banco {
 	}
 	t.Cleanup(func() { fin(); b.s.Bloqueos.Esperar() })
 	b.s.Silencios = auditoria.NuevosSilencios(op, b.bit, b.ahora)
+	if b.s.Primer, err = primer.Abrir(d, b.ahora, true); err != nil { // con admin: el asistente ya no existe
+		t.Fatal(err)
+	}
 	ac.Refrescar()
 	if b.h, err = b.s.Manejador(); err != nil {
 		t.Fatal(err)
@@ -546,8 +556,7 @@ func (b *banco) llenar() map[string]string {
 	lote(lectura.PC, lectura.DatosPC{MAC: mac(5), CPU: f(2), RAM: f(20), Disco: f(5), EncendidoH: f(5), SSH: &si, Leido: b.ahora().UTC()}, 0)
 	lote(lectura.Impresora, lectura.DatosImpresora{Versiones: []lectura.Version{{IP: "192.0.2.6", Version: "1", Fuente: "ipp", Leido: b.ahora()}}, IP: "192.0.2.76", Estado: "lista", Tintas: []lectura.Tinta{{Color: "negro", Porcentaje: k(80)}, {Color: "cian"}}}, 0)
 	lote(lectura.Bambu, lectura.DatosBambu{EnLinea: true, Estado: "imprimiendo", Avance: f(42), Portada: true, Luz: &si, AMS: []lectura.Bandeja{{Bandeja: 1, Material: "PLA", Color: "#ff0000", Activa: true}}, Errores: []string{}, Boquilla: &lectura.Temperatura{Actual: 1, Objetivo: 2}}, 0)
-	lote(lectura.Github, lectura.DatosGithub{Notificaciones: 1, Ultima: texto_("x"), CI: []lectura.CI{{Repo: "o/r", Estado: "success"}}}, 0)
-	lote(lectura.Pi, lectura.DatosPi{Versiones: []lectura.Version{{Version: "6.6", Fuente: "sistema", Leido: b.ahora()}}, Temperatura: 50, DiscoPct: 10, RAMPct: 20, Carga: .5, EncendidoH: 3}, 0)
+	lote(lectura.Host, lectura.DatosHost{Versiones: []lectura.Version{{Version: "6.6", Fuente: "sistema", Leido: b.ahora()}}, Temperatura: new(50.0), DiscoPct: 10, RAMPct: 20, Carga: .5, EncendidoH: 3}, 0)
 	lote(lectura.Camaras, []lectura.DatosCamara{{Flujo: r["DVR"] + "-1", OK: true, Codec: "h264"}, {Flujo: r["DVR"] + "-2"}}, 0)
 	lote(lectura.Sondas, []lectura.Sonda{{Equipo: r["Switch"], OK: true, LatenciaMs: f(1)}, {Equipo: r["HP"], OK: true}, {Equipo: r["Router"], OK: true}}, 0)
 	if err := b.s.Series.Vaciar(ctx, true); err != nil {
@@ -1487,7 +1496,7 @@ func TestCompararContraElEquipoEsSoloDeAdmin(t *testing.T) {
 func TestSinDatosYCodigos(t *testing.T) {
 	b := nuevoBanco(t)
 	for _, r := range []string{"/red/wifi/clientes", "/red/wifi/aps", "/red/wifi/vecinos", "/red/wifi/mapa", "/red/wifi/sin-identificar", "/red/switch", "/red/switch/puertos/Gi0%2F9", "/red/direcciones", "/red/buscar?q=xx",
-		"/equipos/por-aprobar", "/equipos/github", "/operacion/internet", "/operacion/pi"} {
+		"/equipos/por-aprobar", "/red/observados", "/operacion/internet", "/operacion/host"} {
 		if w := b.pedir(pedido{metodo: "GET", ruta: prefijo + r, rol: "lector"}); w.Code != 503 || codigo(w) != "sin_datos" {
 			t.Error(r, w.Code, w.Body)
 		}
@@ -1855,7 +1864,7 @@ func TestDireccionesRaras(t *testing.T) {
 	cambiada := fija(71, "192.0.2.60")
 	fija(72, "192.0.2.7")
 	fija(73, "192.0.2.61")
-	const privada, otra, sinIP = "00:00:5e:00:53:f1", "00:00:5e:00:53:f2", "00:00:5e:00:53:c3"
+	const privada, otra, sinIP = "02:00:5e:00:53:01", "02:00:5e:00:53:02", "00:00:5e:00:53:c3"
 	b.lote(lectura.WiFi, lectura.DatosWiFi{Clientes: []lectura.Cliente{{MAC: privada, IP: "192.0.2.60", AP: "Norte"}, {MAC: otra, IP: "192.0.2.61", AP: "Norte"}, {MAC: mac(73), IP: "192.0.2.61", AP: "Norte"},
 		{MAC: mac(72), IP: "192.0.2.155", AP: "Norte"}, {MAC: sinIP, IP: "192.0.2.60", AP: "Norte"}}}, 0)
 	hay := map[string]string{}
@@ -1896,31 +1905,6 @@ func TestComputadorasSinReportar(t *testing.T) {
 	b.bien(pedido{metodo: "GET", ruta: prefijo + "/equipos/computadoras", rol: "lector"}, &l)
 	if len(l) != 1 || l[0].Leido != nil {
 		t.Fatalf("%+v", l)
-	}
-}
-
-func TestBajoVoltajeDesdeElArranque(t *testing.T) {
-	b := nuevoBanco(t)
-	var p struct{ BajoVoltajeAhora, BajoVoltajeDesdeArranque bool }
-	lee := func(bajo bool, horas float64, hace time.Duration) {
-		b.lote(lectura.Pi, lectura.DatosPi{VoltajeConocido: true, BajoVoltaje: bajo, EncendidoH: horas}, hace)
-		if err := b.s.Series.Vaciar(ctx, true); err != nil {
-			t.Fatal(err)
-		}
-		b.bien(pedido{metodo: "GET", ruta: prefijo + "/operacion/pi", rol: "lector"}, &p)
-	}
-	lee(false, 1, 70*time.Minute)
-	if p.BajoVoltajeDesdeArranque {
-		t.Fatal("no hubo")
-	}
-	lee(true, 1, 30*time.Minute)
-	lee(false, 1.5, 0)
-	if p.BajoVoltajeAhora || !p.BajoVoltajeDesdeArranque {
-		t.Fatalf("%+v", p)
-	}
-	lee(false, 0.1, 0)
-	if p.BajoVoltajeDesdeArranque {
-		t.Fatal("fue antes de este arranque")
 	}
 }
 
@@ -2169,7 +2153,7 @@ func TestTextosEnCadaPantalla(t *testing.T) {
 		}
 	}
 	cuenta("/red/direcciones", "diferencia")
-	cuenta("/red/buscar?q=02:00", "donde")
+	cuenta("/red/buscar?q=00:00", "donde")
 	cuenta("/equipos/por-aprobar", "donde")
 	cuenta("/equipos/"+ids["Teléfono"], "donde")
 	cuenta("/casa/presencia", "donde")
@@ -2231,7 +2215,7 @@ func TestGuiasYPlanosPorIdioma(t *testing.T) {
 func TestCodigosConServiciosCaidos(t *testing.T) {
 	equipo := fallo.Equipo("El switch no contesta: x").T("error.switch.no_contesta", "motivo", "x")
 	ocupado := fallo.Conflicto("ocupado", "Hay otra copia en curso").T("error.switch.copia_ocupada")
-	sinPIN := fallo.NoDisponible("ejecutor", "No hay PIN configurado en la Pi: las acciones están desactivadas").T("error.ejecutor.sin_pin")
+	sinPIN := fallo.NoDisponible("ejecutor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.ejecutor.sin_pin")
 	bloqueado := fallo.Bloqueado("Demasiados intentos: bloqueado %d min", 3).T("error.pin.bloqueado", "n", 3)
 	sinRecolector := fallo.NoDisponible("recolector", "El EWC no está configurado").T("error.recolector.ewc")
 	for _, c := range []struct{ pin, resto, copia, recolector error }{
@@ -2316,7 +2300,7 @@ func TestLoQueCorreEnElResumen(t *testing.T) {
 	if r, c := ver("pared"); r.Accion != nil || len(r.Tareas) != 0 || !strings.Contains(c, `"accion":null`) || !strings.Contains(c, `"tareas":[]`) {
 		t.Fatal(c)
 	}
-	v := b.s.Tareas.Empezar(tareas.Tarea{Clase: tareas.Respaldo, Equipo: "switch", Nombre: "Switch 3560-CX", Quien: "admin", Textos: textos.Textos{"nombre": textos.T("respaldo.equipo.switch")}})
+	v := b.s.Tareas.Empezar(tareas.Tarea{Clase: tareas.Respaldo, Equipo: "switch", Nombre: "Switch", Quien: "admin", Textos: textos.Textos{"nombre": textos.T("respaldo.equipo.switch")}})
 	v.Paso("leyendo")
 	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/acciones", rol: "admin", cuerpo: map[string]any{"accion": "vlan", "puerto": "Gi0/9", "valor": "10"}, cab: map[string]string{"X-Pin": pin}}); w.Code != 202 {
 		t.Fatal(w.Code, w.Body)

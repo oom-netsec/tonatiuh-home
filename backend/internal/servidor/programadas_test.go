@@ -101,7 +101,7 @@ func TestCorridasYSaludDeProgramadas(t *testing.T) {
 	b := nuevoBanco(t)
 	p := programadas.Programada{ID: "0197a000-0000-7000-8000-000000000031", Accion: "bounce", Puerto: "Gi0/9", Cuando: agenda.Cuando{Tipo: "semanal", Hora: "04:00", Dias: []string{"lunes"}}, Zona: "UTC", Quien: "admin", Activa: true, Creada: time.Now().UTC()}
 	for i := range 5 {
-		p.Corridas = append(p.Corridas, programadas.Corrida{N: 5 - i, Tocaba: time.Now().UTC().AddDate(0, 0, -i), Resultado: programadas.NoSeHizo, Motivo: "A esa hora la Pi no estaba corriendo", Textos: textos.Textos{"motivo": textos.T("programada.no.apagado")}})
+		p.Corridas = append(p.Corridas, programadas.Corrida{N: 5 - i, Tocaba: time.Now().UTC().AddDate(0, 0, -i), Resultado: programadas.NoSeHizo, Motivo: "A esa hora Tonatiuh no estaba corriendo", Textos: textos.Textos{"motivo": textos.T("programada.no.apagado")}})
 	}
 	j, err := json.Marshal(p)
 	if err != nil {

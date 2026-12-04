@@ -32,7 +32,7 @@
 
 ## Hecho (de fábrica, sin aparatos)
 
-- El ejecutor arranca sano sin switch, EWC, Bambu ni TFTP (solo socket, llave, diario y pin). Cada escritura sin su bloque responde `no_configurado`; `POST /pin/fijar` funciona siempre.
+- El ejecutor arranca sano sin switch, EWC, Bambu ni TFTP: obligatorios solo `socket` y `diario` (más la `llave` del socket, que pone el instalador). Sin `pin`, el archivo va junto al diario. Un switch o un Bambu a medias se dice en el log y no detiene el arranque. Cada escritura sin su bloque responde `no_configurado`; `POST /pin/fijar` funciona siempre.
 - El recolector arranca sin archivo de secretos; el núcleo, con solo lo de la instalación.
 
 ## Pendiente

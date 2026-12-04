@@ -41,3 +41,7 @@ binario marca/*.ico
 binario frontend/static/*.png
 binario frontend/static/*.ico
 binario frontend/static/*.woff2
+
+# capturas del manual: solo del simulador, con datos de ejemplo (npm run capturas)
+binario docs/capturas/*.png
+binario docs/capturas/en/*.png

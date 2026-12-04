@@ -133,7 +133,7 @@ paths:
     post:
       operationId: reclamarPrimerArranque
       summary: Cambiar el código de un uso por una ficha para terminar el primer arranque
-      description: 'El código lo imprime el instalador (y `tonatiuh estado`). 5 fallos seguidos bloquean 15 minutos para todos (429 con Retry-After); vence a las 24 h. Ya terminado, 404'
+      description: 'El código lo imprime el instalador (y `tonatiuh estado`). 5 fallos seguidos bloquean 15 minutos para todos (429 con Retry-After): el bloqueo es para todos; si alguien lo provoca, el dueño espera o crea la cuenta con `tonatiuh` en la CLI (`nucleo -admin`). Vence a las 24 h. Ya terminado, 404'
       tags:
       - primer-arranque
       x-roles:
@@ -5446,6 +5446,7 @@ components:
           maxLength: 128
         idioma:
           type: string
+          default: es
           enum:
           - es
           - en
@@ -5470,6 +5471,7 @@ components:
           format: password
         velocidad:
           type: boolean
+          default: true
           description: Encender el conector velocidad, que sale a internet (speed.cloudflare.com)
         proveedor:
           type: string
@@ -5482,10 +5484,8 @@ components:
           maxLength: 60
       required:
       - ficha
-      - idioma
       - admin
       - pin
-      - velocidad
     Observado:
       type: object
       additionalProperties: false

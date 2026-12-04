@@ -41,9 +41,10 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - `POST /primer-arranque/reclamar` `{codigo}` → `{ficha, vence}`.
   - El código es de 8 caracteres, de un uso; lo imprime el instalador y lo repite `tonatiuh estado`. Vence a las 24 h.
   - 5 fallos seguidos bloquean 15 minutos para todos: 429 con `Retry-After` (segundos) y el texto `error.primer_arranque.tope`.
+    Si alguien lo provoca, el dueño espera o crea la cuenta con `tonatiuh` en la CLI (`nucleo -admin`).
   - Código malo, 401 `error.primer_arranque.codigo`; vencido, 401 `error.primer_arranque.vencido`.
   - La ficha es opaca, de un uso, y vence a los 30 minutos.
-- `POST /primer-arranque/terminar` `{ficha, idioma, admin: {usuario, contrasena ≥ 12}, pin (6 a 8 dígitos), velocidad, proveedor?, casa?}` → 204.
+- `POST /primer-arranque/terminar` `{ficha, admin: {usuario, contrasena ≥ 12}, pin (6 a 8 dígitos), idioma? (es), velocidad? (true), proveedor?, casa?}` → 204.
   - Crea la primera cuenta admin, fija el PIN en el ejecutor, guarda el idioma, el proveedor y el nombre de la casa, y enciende o no `velocidad`.
   - Ficha mala o vencida, 401 `error.primer_arranque.ficha`. Sin ejecutor, 503 y la ficha sigue valiendo.
 - Terminado, las tres contestan 404 `error.primer_arranque.hecho`, salvo `GET`, que dice `pendiente: false`.

@@ -65,6 +65,13 @@ for arq in $arqs; do
     hechas+=("localhost/$ETIQUETA/$1:$version"); imagenes+=("localhost/$ETIQUETA/$1:$version"); echo "  ✓ $arq $ETIQUETA/$1"
   }
   armar puerta release/imagenes/puerta/Dockerfile
+  if [ "$arq" = "$(go env GOHOSTARCH)" ]; then   # la CA que entrega /ca.crt está donde el Caddyfile la busca
+    c=$(podman run -d --label "proyecto=$ETIQUETA" --network none --user 0 -e IP_LAN=192.0.2.10 -e NOMBRE=tonatiuh.local -e DOS_PUNTOS_HTTPS= "$ETIQUETA/puerta:$version")
+    sleep 5; ca=$(sed -n 's/^[[:space:]]*root \* \(\/data\/pki[^ ]*\)$/\1/p' release/imagenes/puerta/Caddyfile)/root.crt
+    podman cp "$c:$ca" "$T/ca.crt" >/dev/null 2>&1 && ok=1 || ok=; podman rm -f "$c" >/dev/null
+    [ -n "$ok" ] || { echo "la puerta no deja su CA en $ca, que es lo que entrega /ca.crt" >&2; exit 1; }
+    rm "$T/ca.crt"; echo "  ✓ la puerta crea su CA donde /ca.crt la busca"
+  fi
   armar nucleo release/imagenes/nucleo.Dockerfile
   for s in recolector ejecutor descubridor; do armar "$s" release/imagenes/servicio.Dockerfile; done
   armar go2rtc release/imagenes/go2rtc/Dockerfile

@@ -19,7 +19,7 @@
 		}
 	}
 	pki {
-		# CA local propia de cada instalación: Caddy la crea la primera vez en /data/caddy/pki/authorities/local
+		# CA local propia de cada instalación: Caddy la crea la primera vez en /data/pki/authorities/local (storage /data)
 		ca local {
 			name Tonatiuh
 		}
@@ -169,7 +169,7 @@ http://:8081 {
 			header Content-Type application/x-x509-ca-cert
 			header Content-Disposition `attachment; filename="tonatiuh-ca.crt"`
 			rewrite * /root.crt
-			root * /data/caddy/pki/authorities/local
+			root * /data/pki/authorities/local
 			file_server
 		}
 		handle /instalar* {

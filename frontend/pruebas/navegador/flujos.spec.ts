@@ -270,7 +270,7 @@ test('paleta: con teclado, por nombre, por MAC y por vista', async ({ page, casa
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(uid(12)));
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Buscar' }).fill('00:00:07');
+  await page.getByRole('combobox', { name: 'Buscar' }).fill('00:53:07');
   await expect(page.getByRole('option').first()).toContainText('Servidor');
   await page.getByRole('combobox', { name: 'Buscar' }).fill('bitac');
   await page.keyboard.press('Enter');

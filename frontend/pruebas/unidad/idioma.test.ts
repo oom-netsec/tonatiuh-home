@@ -17,7 +17,7 @@ const arbol = (f: string, t: string) => parse(f.endsWith('.svelte') ? t : `${PRE
 
 const LETRAS = /[A-Za-zÁÉÍÓÚáéíóúñÑ]{2}/;
 /** Siglas, marcas, unidades y ejemplos que se escriben igual en los dos idiomas. */
-const IGUAL = /^(?:[\s\d.,:;·×«»()[\]/%°+−–—>→…?¿!¡$#"'-]|Aa|MAC|IP|DHCP|VLAN|SNR|SSH|PIN|PoE|UPS|CPU|RAM|AP|DVR|Wi-Fi|WiFi|GitHub|Proveedor|Tonatiuh|Syslog|MSE|WebRTC|dBm|Mb\/s|Gb\/s|kb\/s|kWh|Wh|MHz|GHz|GB|MB|kB|fps|min|ms|cm|kW|W|°C|MXN|NFD|Ctrl|ID|x|y|h|d|s|m|A|B|E)+$/;
+const IGUAL = /^(?:[\s\d.,:;·×«»()[\]/%°+−–—>→…?¿!¡$#"'-]|Aa|MAC|IP|DHCP|VLAN|SNR|SSH|PIN|PoE|UPS|CPU|RAM|AP|DVR|Wi-Fi|WiFi|Tonatiuh|Syslog|MSE|WebRTC|dBm|Mb\/s|Gb\/s|kb\/s|kWh|Wh|MHz|GHz|GB|MB|kB|fps|min|ms|cm|kW|W|°C|MXN|NFD|Ctrl|ID|x|y|h|d|s|m|A|B|E)+$/;
 /** Lo que un literal de código puede ser sin ser texto para personas. */
 const humano = (s: string) => {
   if (!LETRAS.test(s) || IGUAL.test(s.trim())) return false;

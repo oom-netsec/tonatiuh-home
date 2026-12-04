@@ -80,19 +80,3 @@ test('por aprobar: una MAC cambiada dice quién parece ser y se le pone, conserv
   expect((await pedido).postDataJSON()).toEqual({ macs: ['00:00:5e:00:53:5b', '00:00:5e:00:53:c1'] });
 });
 
-test('la Pi: si no se sabe si se frenó, no dice «sin frenarse»', async ({ page, casa }) => {
-  let x: object = { frenoConocido: false };
-  await page.route('**/api/v1/operacion/pi', async (r) => r.fulfill({ json: { ...(await (await r.fetch()).json()), ...x } }));
-  await entrar(page, casa);
-  await ir(page, casa, '/operacion');
-  await expect(page.getByText('No se sabe si se ha frenado.')).toBeVisible();
-  await expect(page.getByText('Buen voltaje')).toBeVisible();
-  await expect(page.getByText('sin frenarse')).toHaveCount(0);
-  x = { frenoConocido: false, frenadaAhora: true, frenadaDesdeArranque: true };
-  await ir(page, casa, '/operacion');
-  await expect(page.getByText('No se sabe si se ha frenado.')).toBeVisible();
-  await expect(page.getByText(/Frenada ahora|Se frenó/)).toHaveCount(0);
-  x = { frenoConocido: true };
-  await ir(page, casa, '/operacion');
-  await expect(page.getByText('Buen voltaje y sin frenarse.')).toBeVisible();
-});

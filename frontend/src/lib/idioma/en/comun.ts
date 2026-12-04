@@ -213,7 +213,7 @@ export default {
   respaldos: 'Backups',
   cambios: 'Changes',
   bitacora: 'Audit log',
-  proveedor: 'Proveedor',
+  proveedor: 'Provider',
   energia: 'Power',
   metricas: 'Metrics',
   ajustes: 'Settings',

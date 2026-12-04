@@ -235,7 +235,7 @@ poner_motor() {
       curl -fsSL --proto '=https' https://download.docker.com/linux/centos/docker-ce.repo | poner_archivo "$SIS/etc/yum.repos.d/docker-ce.repo" 644 ;;
   esac
   # lo que el motor crea al correr también se anota: se va con él (si no tiene nada ajeno al desinstalar)
-  for d in /var/lib/docker /var/lib/containerd /opt/containerd /etc/docker /var/lib/containers; do
+  for d in /var/lib/docker /var/lib/containerd /opt/containerd /etc/docker /etc/cni /var/lib/containers; do
     [ -e "$SIS$d" ] || anotar estado "$SIS$d"
   done
   [ "$GESTOR" != apt ] || [ -n "$(repo_docker)" ] || apt-get update   # las imágenes cloud traen la lista de paquetes vacía

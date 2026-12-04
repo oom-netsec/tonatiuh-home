@@ -42,6 +42,7 @@ bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
 runcmd:
   - [sh, /usr/local/sbin/red-simulada.sh]
+  - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]
 EOF
 printf 'instance-id: %s\nlocal-hostname: tonatiuh-prueba\n' "$celda-$$" >"$T/meta-data"
 genisoimage -quiet -output "$T/semilla.iso" -volid cidata -joliet -rock "$T/user-data" "$T/meta-data"
@@ -66,7 +67,9 @@ web() { curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" -H "Ho
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/api/v1$1" "${@:2}"; }
 sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /viva -o /dev/null -f; }
 diagnostico() {
-  "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log' >"$T/dentro.log" 2>&1 || true
+  "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
+    ls -laZ /opt/tonatiuh /opt/tonatiuh/datos; getenforce; ausearch -m avc -ts recent 2>/dev/null | tail -20
+    systemctl status sshd ssh 2>/dev/null | head -20' >"$T/dentro.log" 2>&1 || true
 }
 
 esperar 900 "${S[@]}" true || rojo "la VM no contestó por SSH"
@@ -118,7 +121,8 @@ bien "reinicio: todo volvió solo y los datos siguen"
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
 "${S[@]}" "$foto" >"$T/despues.txt"
-sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt")
+# los respaldos que dejan useradd y groupdel del sistema (/etc/passwd-, /etc/group-…) no son de Tonatiuh
+sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt" | grep -vxE '/etc/(passwd|group|shadow|gshadow|subuid|subgid)-')
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
 quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null && $m ps -aq --filter label=proyecto=tonatiuh-producto && $m images -q --filter label=proyecto=tonatiuh-producto && $m volume ls -q --filter label=proyecto=tonatiuh-producto; done; true')
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"

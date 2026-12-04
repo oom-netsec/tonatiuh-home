@@ -1,0 +1,18 @@
+[
+ {
+  "id": "0197a000-0000-7000-8000-000000000001",
+  "equipo": "0197a000-0000-7000-8000-000000000001",
+  "canal": 1,
+  "nombre": "Cámara ejemplo",
+  "lugar": {
+   "piso": "pb",
+   "x": 120,
+   "y": 340,
+   "angulo": null,
+   "etiqueta": null
+  },
+  "estado": "ok",
+  "codec": "h264",
+  "ultimaImagen": "2026-11-29T18:00:00Z"
+ }
+]

@@ -1,0 +1,14 @@
+{
+ "cuando": "2026-11-29T18:00:00Z",
+ "datos": [
+  {
+   "ip": "192.0.2.40",
+   "mac": "00:00:5e:00:53:40",
+   "puerto": 80,
+   "nombre": "Camara patio",
+   "hardware": "IPC-EJEMPLO",
+   "equipo": null,
+   "visto": "2026-11-29T18:00:00Z"
+  }
+ ]
+}

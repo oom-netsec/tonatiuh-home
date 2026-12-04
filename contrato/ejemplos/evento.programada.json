@@ -1,0 +1,34 @@
+{
+ "id": "0197a000-0000-7000-8000-000000000020",
+ "accion": "poe_apagar",
+ "puerto": "Gi0/9",
+ "valor": null,
+ "cuando": {
+  "tipo": "semanal",
+  "hora": "23:30",
+  "dias": [
+   "lunes",
+   "martes"
+  ]
+ },
+ "zona": "Etc/UTC",
+ "quien": "admin",
+ "creada": "2026-11-17T18:00:00Z",
+ "activa": true,
+ "siguiente": "2026-12-01T05:30:00Z",
+ "cancelada": null,
+ "ultima": {
+  "tocaba": "2026-11-25T05:30:00Z",
+  "cuando": null,
+  "resultado": "no_se_hizo",
+  "accion": null,
+  "motivo": "A esa hora Tonatiuh no estaba corriendo",
+  "textos": {
+   "motivo": {
+    "clave": "programada.no.apagado",
+    "datos": {}
+   }
+  }
+ },
+ "motivoNo": null
+}

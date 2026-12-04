@@ -1,0 +1,36 @@
+{
+ "id": "0197a000-0000-7000-8000-000000000008",
+ "accion": "prender",
+ "puerto": "Gi0/9",
+ "fase": "hecha",
+ "antes": "apagado",
+ "despues": "prendido, sin enlace",
+ "detalle": "apagado → prendido, sin enlace",
+ "inicio": "2026-11-29T18:00:00Z",
+ "fin": "2026-11-29T18:00:09Z",
+ "textos": {
+  "antes": {
+   "clave": "accion.estado.apagado",
+   "datos": {}
+  },
+  "despues": {
+   "clave": "accion.estado.sin_enlace",
+   "datos": {}
+  },
+  "detalle": {
+   "clave": "accion.cambio",
+   "datos": {
+    "antes": {
+     "clave": "accion.estado.apagado",
+     "datos": {}
+    },
+    "despues": {
+     "clave": "accion.estado.sin_enlace",
+     "datos": {}
+    }
+   }
+  }
+ },
+ "duraS": 8,
+ "quien": "admin"
+}

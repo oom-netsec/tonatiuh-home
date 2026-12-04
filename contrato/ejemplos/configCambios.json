@@ -1,0 +1,9 @@
+[
+ {
+  "cuando": "2026-11-29T18:00:00Z",
+  "emisor": "switch",
+  "quien": "admin",
+  "desde": "192.0.2.60",
+  "texto": "Configured from console"
+ }
+]

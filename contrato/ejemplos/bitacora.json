@@ -1,0 +1,18 @@
+{
+ "datos": [
+  {
+   "n": 10,
+   "cuando": "2026-11-29T18:00:00Z",
+   "quien": "admin",
+   "desde": "192.0.2.60",
+   "que": "accion: bounce",
+   "objeto": "Gi0/9",
+   "antes": "arriba",
+   "despues": "arriba",
+   "ok": true,
+   "detalle": "",
+   "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ ],
+ "siguiente": null
+}

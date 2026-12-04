@@ -1,0 +1,172 @@
+{
+ "mes": "2026-11",
+ "zona": "Etc/UTC",
+ "desde": "2026-11-01T06:00:00Z",
+ "hasta": "2026-12-01T06:00:00Z",
+ "completo": false,
+ "dias": [
+  {
+   "fecha": "2026-11-01",
+   "disponibilidad": 100,
+   "sinInternet": 0,
+   "bajadaGb": 13.2,
+   "subidaGb": 2.1,
+   "kwh": 0.7
+  },
+  {
+   "fecha": "2026-11-02",
+   "disponibilidad": null,
+   "sinInternet": null,
+   "bajadaGb": null,
+   "subidaGb": null,
+   "kwh": null
+  }
+ ],
+ "internet": {
+  "disponibilidad": 99.8,
+  "minutos": 43000,
+  "sinInternet": 80,
+  "porProveedor": 60,
+  "enCasa": 20,
+  "latenciaMs": 14,
+  "bajadaMbps": 95,
+  "subidaMbps": 90,
+  "cobertura": {
+   "desde": "2026-11-01T06:00:00Z",
+   "hasta": "2026-12-01T06:00:00Z",
+   "pct": 99,
+   "motivo": "Hubo ratos sin medir",
+   "textos": {
+    "motivo": {
+     "clave": "reporte.cobertura.huecos",
+     "datos": {}
+    }
+   }
+  }
+ },
+ "caidas": {
+  "total": 1,
+  "lista": [
+   {
+    "inicio": "2026-11-12T02:00:00Z",
+    "minutos": 60,
+    "de": "proveedor"
+   }
+  ],
+  "corta": false,
+  "cobertura": {
+   "desde": "2026-11-01T06:00:00Z",
+   "hasta": "2026-12-01T06:00:00Z",
+   "pct": 100,
+   "motivo": null
+  }
+ },
+ "consumo": {
+  "bajadaGb": 410.5,
+  "subidaGb": 60.2,
+  "puertos": [
+   {
+    "puerto": "Gi0/9",
+    "nombre": "DVR",
+    "gb": 120.4
+   }
+  ],
+  "cobertura": {
+   "desde": "2026-11-01T06:00:00Z",
+   "hasta": "2026-12-01T06:00:00Z",
+   "pct": 100,
+   "motivo": null
+  },
+  "coberturaPuertos": {
+   "desde": "2026-11-01T06:00:00Z",
+   "hasta": "2026-12-01T06:00:00Z",
+   "pct": 97,
+   "motivo": "De eso solo se guardan 30 días",
+   "textos": {
+    "motivo": {
+     "clave": "reporte.cobertura.podado",
+     "datos": {
+      "n": 30
+     }
+    }
+   }
+  }
+ },
+ "energia": {
+  "kwh": 21.4,
+  "cobertura": {
+   "desde": "2026-11-01T06:00:00Z",
+   "hasta": "2026-12-01T06:00:00Z",
+   "pct": 100,
+   "motivo": null
+  }
+ },
+ "cambios": {
+  "acciones": [
+   {
+    "accion": "bounce",
+    "hechas": 2,
+    "fallidas": 0
+   }
+  ],
+  "planes": 1,
+  "programadas": {
+   "hechas": 8,
+   "fallidas": 0,
+   "noHechas": 1
+  },
+  "lista": [
+   {
+    "cuando": "2026-11-20T18:00:00Z",
+    "que": "Se guardó la configuración",
+    "quien": "admin",
+    "tipo": "guardado",
+    "textos": {
+     "que": {
+      "clave": "linea.guardado",
+      "datos": {}
+     }
+    }
+   }
+  ],
+  "corta": false,
+  "inventario": 4,
+  "configuracion": 3,
+  "cobertura": {
+   "desde": "2026-11-01T06:00:00Z",
+   "hasta": "2026-12-01T06:00:00Z",
+   "pct": 100,
+   "motivo": null
+  }
+ },
+ "salud": {
+  "incidentes": [
+   {
+    "causa": "cambio",
+    "total": 1
+   }
+  ],
+  "equipos": [
+   {
+    "equipo": "0197a000-0000-7000-8000-000000000030",
+    "nombre": "DVR",
+    "caidas": 2,
+    "minutos": 14
+   }
+  ],
+  "cobertura": {
+   "desde": "2026-11-01T06:00:00Z",
+   "hasta": "2026-12-01T06:00:00Z",
+   "pct": 100,
+   "motivo": null
+  }
+ },
+ "respaldos": [
+  {
+   "equipo": "switch",
+   "nombre": "Switch 3560-CX",
+   "total": 4,
+   "ultimo": "2026-11-25T09:00:00Z"
+  }
+ ]
+}

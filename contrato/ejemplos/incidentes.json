@@ -1,0 +1,59 @@
+[
+ {
+  "id": "2026-11-28T15:17:21Z",
+  "inicio": "2026-11-29T18:00:00Z",
+  "fin": "2026-11-29T18:00:00Z",
+  "causa": "luz",
+  "titulo": "Probable corte de luz",
+  "porque": "Se cayó Cámara ejemplo (Gi0/9) y a la vez se fueron 4 equipos fijos del Wi-Fi. Después rebotó Gi0/5.",
+  "linea": [
+   {
+    "cuando": "2026-11-29T18:00:00Z",
+    "texto": "Cámara ejemplo (Gi0/9) abajo",
+    "fuente": "switch",
+    "textos": {
+     "texto": {
+      "clave": "incidente.linea.enlace_abajo",
+      "datos": {
+       "puerto": [
+        {
+         "puerto": "Gi0/9",
+         "descripcion": "Cámara ejemplo"
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "textos": {
+   "titulo": {
+    "clave": "incidente.luz.titulo",
+    "datos": {}
+   },
+   "porque.0": {
+    "clave": "incidente.luz.porque",
+    "datos": {
+     "caidos": [
+      {
+       "puerto": "Gi0/9",
+       "descripcion": "Cámara ejemplo"
+      }
+     ],
+     "n": 4
+    }
+   },
+   "porque.1": {
+    "clave": "incidente.rebotes",
+    "datos": {
+     "puertos": [
+      {
+       "puerto": "Gi0/5",
+       "descripcion": null
+      }
+     ]
+    }
+   }
+  }
+ }
+]

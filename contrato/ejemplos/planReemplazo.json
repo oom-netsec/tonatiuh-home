@@ -1,0 +1,19 @@
+{
+ "nombre": "Cámara ejemplo",
+ "hereda": [
+  "nombre"
+ ],
+ "pasos": [
+  "Hereda su lugar en el plano: que quede instalado en el mismo sitio."
+ ],
+ "textos": {
+  "hereda.0": {
+   "clave": "plan.hereda.nombre",
+   "datos": {}
+  },
+  "pasos.0": {
+   "clave": "plan.paso.lugar",
+   "datos": {}
+  }
+ }
+}

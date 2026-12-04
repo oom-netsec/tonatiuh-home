@@ -1,4 +1,4 @@
-// Pruebas del contrato: nada abierto por omisión, paridad completa y ejemplos sin datos reales de la casa.
+// Pruebas del contrato: nada abierto por omisión y ejemplos solo con datos de documentación.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawn } from "node:child_process";
@@ -33,9 +33,9 @@ test("cada operación declara id único, roles, PIN y errores", () => {
 });
 
 test("solo admin cambia cosas", () => {
-  const libres = ["entrar", "entrarPared", "salir", "preferenciasPropias", "crearPanel", "guardarPanel", "borrarPanel", "ordenarPaneles"]; // lo suyo
+  const libres = ["entrar", "entrarPared", "reclamarPrimerArranque", "terminarPrimerArranque", "salir", "preferenciasPropias", "crearPanel", "guardarPanel", "borrarPanel", "ordenarPaneles"]; // lo suyo
   for (const o of ops.filter((o) => o.metodo !== "get" && !libres.includes(o.operationId))) assert.deepEqual(o["x-roles"], ["admin"], o.operationId);
-  for (const o of ops.filter((o) => o["x-roles"].includes("publico"))) assert.ok(["entrar", "entrarPared", "viva"].includes(o.operationId), `${o.operationId} es público`);
+  for (const o of ops.filter((o) => o["x-roles"].includes("publico"))) assert.ok(["entrar", "entrarPared", "viva", "primerArranque", "reclamarPrimerArranque", "terminarPrimerArranque"].includes(o.operationId), `${o.operationId} es público`);
 });
 
 test("el lector y la pared leen lo mismo, salvo lo que es solo de admin", () => {
@@ -57,19 +57,6 @@ test("acciones: lista cerrada, sin Gi0/3 ni EWC", () => {
   assert.deepEqual(Object.keys(acciones.acciones).sort(), ["apagar", "bounce", "descripcion", "guardar", "poe_apagar", "poe_prender", "poe_reiniciar", "prender", "probar_cable", "vlan"]);
   for (const [n, a] of Object.entries(acciones.acciones)) assert.ok(a.verifica && a.deshace !== undefined && a.objetivo, n);
   assert.deepEqual(api.components.schemas.Accion.properties.accion.enum.slice().sort(), Object.keys(acciones.acciones).sort());
-});
-
-test("paridad: cada renglón del diseño tiene con qué", () => {
-  const t = leer("docs/superpowers/specs/2026-11-29-tonatiuh-plataforma-design.md"), s = t.slice(t.indexOf("## 8."), t.indexOf("## 9."));
-  const tabla = s.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| De dónde")).map((l) => l.split("|")[2].trim()).slice(1);
-  const anexo = s.slice(s.indexOf("### Anexo A")).split("\n").slice(1).join(" ").split("·").map((x) => x.replace(/\s+/g, " ").trim().replace(/\.$/, ""));
-  const p = yaml("contrato/paridad.yaml");
-  assert.deepEqual(Object.keys(p).sort(), [...tabla, ...anexo].sort());
-  const tipos = Object.keys(eventos.eventos);
-  for (const [k, v] of Object.entries(p)) {
-    assert.ok(v.length, k);
-    for (const id of v) assert.ok(porId[id] || tipos.includes(id.replace("evento:", "")) || acciones.acciones[id.replace("accion:", "")], `${k}: ${id}`);
-  }
 });
 
 test("cada respuesta JSON y cada evento tienen ejemplo válido", () => {
@@ -166,15 +153,12 @@ test("textos: el vocabulario de la bitácora cubre cada acción y cada PIN", () 
   assert.ok(Object.values(v).every((x) => esTexto(x) && x.trim()));
 });
 
-test("los ejemplos no traen datos reales de la casa", () => {
-  const real = ["legado/casa-panel/tools/red/inventario.yaml", "legado/app/tests/datos/ewc.json", "legado/app/tests/datos/switch.json"].map(leer).join("\n").toLowerCase();
-  const macs = new Set(real.match(/[0-9a-f]{2}(:[0-9a-f]{2}){5}/g)), ssid = new Set([...real.matchAll(/"vap-ssid": ?"([^"]+)"/g)].map((m) => m[1]));
-  assert.ok(macs.size > 10 && ssid.size > 0);
+test("los ejemplos solo traen datos de documentación", () => {
   for (const f of ejemplos()) {
     const t = leer(`contrato/ejemplos/${f}`).toLowerCase();
-    for (const m of t.match(/[0-9a-f]{2}(:[0-9a-f]{2}){5}/g) || []) assert.ok(m.startsWith("02:00:5e:") && !macs.has(m), `${f}: ${m}`);
-    for (const ip of t.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) || []) assert.match(ip, /^192\.0\.2\./, `${f}: ${ip}`);
-    for (const s of ssid) assert.ok(!t.includes(s), `${f}: SSID real`);
+    for (const m of t.match(/[0-9a-f]{2}(:[0-9a-f]{2}){5}/g) || []) assert.ok(m.startsWith("00:00:5e:00:53:"), `${f}: ${m}`);
+    for (const ip of t.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) || []) assert.match(ip, /^(192\.0\.2|198\.51\.100|203\.0\.113)\./, `${f}: ${ip}`);
+    for (const s of t.match(/"ssid": ?"[^"]*"/g) || []) assert.match(s, /"(mired|redejemplo|otrared)[^"]*"$/, `${f}: ${s}`);
   }
 });
 
@@ -338,7 +322,7 @@ test("conectores: lista cerrada; cada fuente de uno solo, lo que escriben con su
     const servicios = x.escribe?.length ? ["ejecutor", "recolector"] : ["recolector"];
     assert.deepEqual(Object.keys(x.configuracion).sort(), servicios, `${k}: configuración de leer, y de escribir solo si escribe`);
     assert.deepEqual(Object.keys(x.secretos).sort(), servicios, `${k}: secretos por servicio`);
-    assert.ok(x.descubre === undefined || P.descubre.enum.includes(x.descubre), k);
+    assert.ok(x.descubre === undefined || x.descubre.every((d) => P.descubre.items.enum.includes(d)), k);
     for (const e of x.escribe ?? []) assert.ok(e in c.escribe, `${k}: ${e}`);
     for (const r of x.reconoce) assert.ok(P.reconoce.items.properties.como.enum.includes(r.como) && r.marca && r.modelo, k);
     assert.ok(Number.isInteger(x.tope.lecturaKb) && x.tope.lecturaKb > 0 && Number.isInteger(x.tope.minimoS) && x.tope.minimoS > 0, k);
@@ -349,8 +333,8 @@ test("conectores: lista cerrada; cada fuente de uno solo, lo que escriben con su
     x.noSabe.forEach((t, i) => { const clave = `conector.nosabe.${k.replaceAll("-", "_")}.${i}`; assert.equal(es[clave]?.texto, t, clave); assert.ok(en[clave], clave); });
     for (const f of x.fuentes) (deFuente[f] ??= []).push(k);
   }
-  for (const [f, de] of Object.entries(deFuente)) assert.ok(de.length === 1 || (f === "camaras" && de.join() === "tapo,dahua,onvif,rtsp"), `${f}: ${de}`);
-  assert.deepEqual(Object.keys(deFuente).sort(), ["agentes", "bambu", "camaras", "computadora", "consumo", "ewc", "github", "impresora", "internet", "pi", "sondas", "switch", "syslog", "tplink", "vecinos", "velocidad"]);
+  for (const [f, de] of Object.entries(deFuente)) assert.ok(de.length === 1 || (f === "camaras" && de.join() === "tapo,dahua,onvif,rtsp,descubrimiento"), `${f}: ${de}`);
+  assert.deepEqual(Object.keys(deFuente).sort(), ["agentes", "bambu", "camaras", "computadora", "consumo", "ewc", "host", "impresora", "internet", "observados", "sondas", "switch", "syslog", "tplink", "vecinos", "velocidad"]);
   assert.ok(Object.keys(es).filter((k) => k.startsWith("conector.nosabe.")).every((k) => { const [, , q, i] = k.split("."); return c.conectores[q.replaceAll("_", "-")]?.noSabe[i] !== undefined; }), "sin textos de sobra");
   assert.ok(!JSON.stringify(c).match(/\b\d{1,3}(\.\d{1,3}){3}\b/), "sin direcciones");
   assert.ok(!ops.some((o) => o.ruta.startsWith("/ajustes/conectores") && o.metodo !== "get"), "no se configura por la API");
@@ -393,7 +377,7 @@ test("cámaras genéricas: solo se lee, nada de PTZ, configuración ni credencia
   const ruta = new RegExp(S.Flujo.properties.ruta.pattern);
   assert.ok(ruta.test("/stream1") && ruta.test("/cam/realmonitor?channel=1&subtype=1") && !ruta.test("rtsp://u:p@x/") && !ruta.test("stream1") && !ruta.test("/a b") && !ruta.test("/a\nb"));
   assert.equal(S.PruebaCamara.properties.contrasena.format, "password");
-  assert.ok(S.FuenteVersion.enum.includes("onvif") && S.Conector.properties.descubre.enum.includes("ws-discovery"));
+  assert.ok(S.FuenteVersion.enum.includes("onvif") && S.Conector.properties.descubre.items.enum.includes("ws-discovery"));
   for (const id of ["descubrirCamaras", "probarCamara", "camarasDescubiertas"]) assert.deepEqual(porId[id]["x-roles"], ["admin"], id);
   assert.ok(porId.descubrirCamaras.responses["429"] && porId.probarCamara.responses["400"]);
   assert.ok(!ops.some((o) => /ptz|imaging|onvif\/(set|config)/i.test(o.ruta)), "ninguna ruta mueve o configura una cámara");

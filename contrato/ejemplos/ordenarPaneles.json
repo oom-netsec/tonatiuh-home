@@ -1,0 +1,76 @@
+{
+ "paneles": [
+  {
+   "id": "0197a000-0000-7000-8000-000000000010",
+   "revision": 3,
+   "nombre": "Mañana",
+   "piezas": [
+    {
+     "id": "p1",
+     "tipo": "estados",
+     "ancho": 2,
+     "alto": 1
+    },
+    {
+     "id": "p2",
+     "tipo": "grafica",
+     "ancho": 2,
+     "alto": 1,
+     "titulo": null,
+     "metrica": "net.latencia",
+     "horas": 24
+    },
+    {
+     "id": "p3",
+     "tipo": "plano",
+     "ancho": 2,
+     "alto": 2,
+     "piso": "pb"
+    },
+    {
+     "id": "p4",
+     "tipo": "puerto",
+     "ancho": 1,
+     "alto": 1,
+     "puerto": "Gi0/9"
+    },
+    {
+     "id": "p5",
+     "tipo": "presencia",
+     "ancho": 2,
+     "alto": 1
+    }
+   ],
+   "escena": null
+  },
+  {
+   "id": "0197a000-0000-7000-8000-000000000011",
+   "revision": 1,
+   "nombre": "Dormir",
+   "piezas": [
+    {
+     "id": "c1",
+     "tipo": "camaras",
+     "ancho": 4,
+     "alto": 3,
+     "camaras": [
+      "patio-1"
+     ]
+    }
+   ],
+   "escena": {
+    "tema": "marfil",
+    "camaras": [
+     "patio-1"
+    ],
+    "icono": "luna"
+   }
+  }
+ ],
+ "abre": "0197a000-0000-7000-8000-000000000010",
+ "maximo": {
+  "paneles": 12,
+  "piezas": 24,
+  "bytes": 65536
+ }
+}

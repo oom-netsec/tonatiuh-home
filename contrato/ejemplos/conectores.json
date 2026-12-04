@@ -1,0 +1,161 @@
+[
+ {
+  "id": "cisco-ios",
+  "version": "0.1.0",
+  "estado": "ok",
+  "falta": [],
+  "error": null,
+  "mayorKb": 37,
+  "fuentes": [
+   "switch"
+  ],
+  "descubre": [
+   "macs"
+  ],
+  "escribe": [
+   "acciones",
+   "plantillas",
+   "respaldo"
+  ],
+  "reconoce": [
+   {
+    "marca": "Cisco",
+    "modelo": "IOS por SNMPv3",
+    "como": "configuracion"
+   }
+  ],
+  "tope": {
+   "lecturaKb": 16384,
+   "minimoS": 10
+  },
+  "noSabe": [
+   "Switches de otra marca: solo Cisco IOS por SNMP",
+   "La configuración guardada solo se ve en los respaldos"
+  ],
+  "textos": {
+   "noSabe.0": {
+    "clave": "conector.nosabe.cisco_ios.0",
+    "datos": {}
+   },
+   "noSabe.1": {
+    "clave": "conector.nosabe.cisco_ios.1",
+    "datos": {}
+   }
+  }
+ },
+ {
+  "id": "cisco-ewc",
+  "version": "0.1.0",
+  "estado": "incompleto",
+  "falta": [
+   "EWC_CONTRASENA"
+  ],
+  "error": "faltan EWC_CONTRASENA",
+  "mayorKb": null,
+  "fuentes": [
+   "ewc",
+   "vecinos"
+  ],
+  "descubre": [
+   "macs"
+  ],
+  "escribe": [
+   "bloqueos"
+  ],
+  "reconoce": [
+   {
+    "marca": "Cisco",
+    "modelo": "Catalyst 9800 embebido (EWC) por RESTCONF",
+    "como": "configuracion"
+   }
+  ],
+  "tope": {
+   "lecturaKb": 16384,
+   "minimoS": 30
+  },
+  "noSabe": [
+   "Lo que entra por cable o por otro router",
+   "Si un bloqueo quedó guardado en el controlador"
+  ],
+  "textos": {
+   "noSabe.0": {
+    "clave": "conector.nosabe.cisco_ewc.0",
+    "datos": {}
+   },
+   "noSabe.1": {
+    "clave": "conector.nosabe.cisco_ewc.1",
+    "datos": {}
+   }
+  }
+ },
+ {
+  "id": "velocidad",
+  "version": "0.1.0",
+  "estado": "apagado",
+  "falta": [],
+  "error": null,
+  "mayorKb": null,
+  "fuentes": [
+   "velocidad"
+  ],
+  "descubre": [],
+  "escribe": [],
+  "reconoce": [],
+  "tope": {
+   "lecturaKb": 16384,
+   "minimoS": 14400
+  },
+  "noSabe": [
+   "La velocidad entre una medición y otra"
+  ],
+  "textos": {
+   "noSabe.0": {
+    "clave": "conector.nosabe.velocidad.0",
+    "datos": {}
+   }
+  }
+ },
+ {
+  "id": "descubrimiento",
+  "version": "0.1.0",
+  "estado": "ok",
+  "falta": [],
+  "error": null,
+  "mayorKb": 6,
+  "fuentes": [
+   "observados",
+   "camaras"
+  ],
+  "descubre": [
+   "macs",
+   "ws-discovery"
+  ],
+  "escribe": [],
+  "reconoce": [
+   {
+    "marca": "cualquiera",
+    "modelo": "lo que conteste ARP, mDNS, SSDP o WS-Discovery",
+    "como": "propio"
+   }
+  ],
+  "tope": {
+   "lecturaKb": 512,
+   "minimoS": 60
+  },
+  "noSabe": [
+   "Lo que está en otra subred o VLAN; solo barre la de la ruta por defecto, hasta 1024 direcciones",
+   "Los equipos que no contestan ARP ni se anuncian"
+  ],
+  "mayorKbDesde": "2026-12-04T12:00:00Z",
+  "textos": {
+   "noSabe.0": {
+    "clave": "conector.nosabe.descubrimiento.0",
+    "datos": {}
+   },
+   "noSabe.1": {
+    "clave": "conector.nosabe.descubrimiento.1",
+    "datos": {}
+   }
+  }
+ }
+]

@@ -1,0 +1,22 @@
+[
+ {
+  "clave": "switch",
+  "principal": true,
+  "equipo": "0197a000-0000-7000-8000-000000000001",
+  "nombre": "Switch",
+  "fuente": "switch",
+  "escribe": true,
+  "puertos": 10,
+  "leido": "2026-11-29T18:00:00Z"
+ },
+ {
+  "clave": "sotano",
+  "principal": false,
+  "equipo": null,
+  "nombre": "sotano",
+  "fuente": "sw-sotano",
+  "escribe": false,
+  "puertos": null,
+  "leido": null
+ }
+]

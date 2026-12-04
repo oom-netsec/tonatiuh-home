@@ -56,7 +56,7 @@ test('un dato vivo no reanima la página: solo rueda su cifra', async ({ page, c
   await page.waitForTimeout(3000);
   await limpia(page);
   await casa.sim({ evento: 'estado', datos: { equipo: uid(12), estado: 'caido', desde: new Date().toISOString() } });
-  await casa.sim({ evento: 'fuente', datos: { id: 'pi', estado: 'aviso', ultimaBuena: null, error: 'x', cadaS: 60 } });
+  await casa.sim({ evento: 'fuente', datos: { id: 'host', estado: 'aviso', ultimaBuena: null, error: 'x', cadaS: 60 } });
   await page.waitForTimeout(1500);
   expect(await vistas(page)).toEqual([]);
 });

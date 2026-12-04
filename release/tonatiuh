@@ -251,6 +251,7 @@ poner_raiz() {
   poner_dir "$RAIZ/mqtt" 2750 2001:2006      # mosquitto lee el certificado de 8883
   poner_dir "$RAIZ/ajustes" 2750 2001:2002   # el recolector lee lo del primer arranque
   poner_dir "$RAIZ/pin" 700 2003
+  poner_dir "$RAIZ/wsd" 2770 2007:2107       # el recolector pide buscar cámaras ONVIF; el descubridor contesta
   for f in agentes.passwd agentes.acl; do   # vacíos: mosquitto arranca sin agentes; el núcleo los reemplaza
     [ -e "$RAIZ/agentes/$f" ] || : | poner_archivo "$RAIZ/agentes/$f" 640 2001:2006
   done
@@ -299,8 +300,10 @@ PUERTO_HTTPS=$PUERTO_HTTPS
 PUERTO_HTTP=$PUERTO_HTTP
 DOS_PUNTOS_HTTPS=$DOS_PUNTOS
 EOF
-  for s in nucleo recolector ejecutor; do
-    sed -e "s|\${IP_LAN}|$IP_LAN|g" -e "s|\${NOMBRE}|tonatiuh.local|g" -e "s|\${TZ}|$TZ_HOST|g" \
+  # tonatiuh.local lo anuncia avahi si lo hay y se usa; si no, el descubridor
+  ANUNCIAR=tonatiuh.local; [ "$AVAHI" = si ] && [ "$AVAHI_SI" != no ] && ANUNCIAR=
+  for s in nucleo recolector ejecutor descubridor; do
+    sed -e "s|\${ANUNCIAR}|$ANUNCIAR|g" -e "s|\${IP_LAN}|$IP_LAN|g" -e "s|\${NOMBRE}|tonatiuh.local|g" -e "s|\${TZ}|$TZ_HOST|g" \
       -e "s|\${RED_BASE}|$RED_BASE|g" -e "s|\${RED_LAN}|${RED_LAN:-$IP_LAN/32}|g" "$AQUI/config/$s.json" |
       poner_archivo "$RAIZ/config/$s.json" 644
   done
@@ -453,7 +456,7 @@ desinstalar() {
   [ -f "$MANIFIESTO" ] || morir "no hay manifiesto en $MANIFIESTO: nada que deshacer"
   VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFIESTO")
   DATOS="$RAIZ/datos $RAIZ/ancla $RAIZ/agentes $RAIZ/almacen $RAIZ/ejecutor $RAIZ/puerta $RAIZ/mosquitto $RAIZ/syslog $RAIZ/secretos $RAIZ/respaldos
-    $RAIZ/copias $RAIZ/mqtt $RAIZ/ajustes $RAIZ/pin"
+    $RAIZ/copias $RAIZ/mqtt $RAIZ/ajustes $RAIZ/pin $RAIZ/wsd"
   decir "Se deshace lo que dice $MANIFIESTO, al revés:"
   cosas | sed 's/^/  /'
   if [ "$BORRAR" = 1 ]; then decir "  y se BORRAN los datos: $DATOS"; else decir "  los datos se quedan en $RAIZ (para borrarlos: --borrar-datos)"; fi

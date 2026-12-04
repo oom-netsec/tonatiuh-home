@@ -6,23 +6,27 @@ import copy, ipaddress, json, pathlib, re, subprocess, sys
 
 R = pathlib.Path(__file__).resolve().parents[2]
 C = R / "release/compose"
-UID = {"puerta": 2004, "nucleo": 2001, "recolector": 2002, "ejecutor": 2003, "go2rtc": 2005, "mosquitto": 2006}
+UID = {"puerta": 2004, "nucleo": 2001, "recolector": 2002, "ejecutor": 2003, "go2rtc": 2005, "mosquitto": 2006, "descubridor": 2007}
+# la única excepción de red y capacidades (diseño §7): el descubridor ve la LAN desde el host, sin puertos ni redes propias
+EXCEPCION = {"descubridor": {"network_mode": "host", "cap_add": ["NET_RAW"]}}
 PUERTOS = {"puerta": {(8443, "tcp"), (8081, "tcp")}, "recolector": {(5514, "udp")}, "go2rtc": {(8555, "tcp"), (8555, "udp")}, "mosquitto": {(1883, "tcp"), (8883, "tcp")}}
-REDES = {"puerta": {"entrada", "interna"}, "nucleo": {"interna"}, "recolector": {"lectura", "mqtt"}, "ejecutor": {"escritura"}, "go2rtc": {"video"}, "mosquitto": {"mqtt", "mqtt-lan"}}
+REDES = {"descubridor": set(), "puerta": {"entrada", "interna"}, "nucleo": {"interna"}, "recolector": {"lectura", "mqtt"}, "ejecutor": {"escritura"}, "go2rtc": {"video"}, "mosquitto": {"mqtt", "mqtt-lan"}}
 INTERNAS = {"interna", "mqtt"}
 RAIZ = "/opt/tonatiuh"
 # quién escribe en cada cosa; lo demás se monta de solo lectura
-ESCRIBE = {"puerta": {RAIZ + "/puerta"}, "nucleo": {RAIZ + "/datos", RAIZ + "/ancla", RAIZ + "/agentes", RAIZ + "/mqtt", RAIZ + "/ajustes", RAIZ + "/copias", "zocalo-nucleo"}, "recolector": {RAIZ + "/almacen", RAIZ + "/syslog", "zocalo-recolector"},
-           "ejecutor": {RAIZ + "/ejecutor", RAIZ + "/pin", "zocalo-ejecutor"}, "go2rtc": {"zocalo-video"}, "mosquitto": {RAIZ + "/mosquitto", RAIZ + "/agentes"}}
+ESCRIBE = {"puerta": {RAIZ + "/puerta"}, "nucleo": {RAIZ + "/datos", RAIZ + "/ancla", RAIZ + "/agentes", RAIZ + "/mqtt", RAIZ + "/ajustes", RAIZ + "/copias", "zocalo-nucleo"}, "recolector": {RAIZ + "/almacen", RAIZ + "/syslog", RAIZ + "/wsd", "zocalo-recolector"},
+           "ejecutor": {RAIZ + "/ejecutor", RAIZ + "/pin", "zocalo-ejecutor"}, "go2rtc": {"zocalo-video"}, "mosquitto": {RAIZ + "/mosquitto", RAIZ + "/agentes"},
+           "descubridor": {RAIZ + "/wsd", "zocalo-descubridor"}}
 # la configuración de cada servicio la escribe el instalador; la puerta trae su Caddyfile en la imagen
-CONFIG = {n: f"{RAIZ}/config/{n}.json" for n in ("nucleo", "recolector", "ejecutor")}
-LEE = {"puerta": {"zocalo-video"}, "nucleo": {"zocalo-recolector", "zocalo-ejecutor", RAIZ + "/syslog"}, "recolector": {"zocalo-nucleo", "zocalo-video", RAIZ + "/ajustes"},
+CONFIG = {n: f"{RAIZ}/config/{n}.json" for n in ("nucleo", "recolector", "ejecutor", "descubridor")}
+LEE = {"puerta": {"zocalo-video"}, "nucleo": {"zocalo-recolector", "zocalo-ejecutor", RAIZ + "/syslog"}, "recolector": {"zocalo-nucleo", "zocalo-video", "zocalo-descubridor", RAIZ + "/ajustes"},
        "mosquitto": {RAIZ + "/mqtt"}}
 # redes de la LAN de ejemplo: ninguna red de compose puede chocar con ellas
 CASA = [ipaddress.ip_network(x) for x in ("192.0.2.0/24", "198.51.100.0/24")]
 ETIQUETA = "tonatiuh-producto"
 # lo que cada servicio necesita montado (destino dentro del contenedor): el contrato con Backend 0.1
-REQUIERE = {"nucleo": {"/mqtt", "/ajustes", "/copias", "/agentes"}, "recolector": {"/ajustes"}, "ejecutor": {"/pin"}, "mosquitto": {"/agentes", "/mqtt"}}
+REQUIERE = {"nucleo": {"/mqtt", "/ajustes", "/copias", "/agentes"}, "recolector": {"/ajustes", "/wsd", "/run/descubridor"},
+            "descubridor": {"/wsd", "/run/descubridor"}, "ejecutor": {"/pin"}, "mosquitto": {"/agentes", "/mqtt"}}
 TOPE_MB = 750
 PROHIBIDO = ("privileged", "cap_add", "devices", "device_cgroup_rules", "pid", "ipc", "userns_mode", "uts", "cgroup", "cgroup_parent", "volumes_from", "env_file", "extra_hosts", "build", "gpus", "credential_spec", "oom_kill_disable", "runtime", "use_api_socket", "network_mode")
 
@@ -53,7 +57,9 @@ def revisar(c, tftp=False):
         if s.get("cap_drop") != ["ALL"]: falta("no suelta todas las capacidades")
         if s.get("security_opt") != ["no-new-privileges=true"]: falta(f"security_opt {s.get('security_opt')}")
         for k in PROHIBIDO:
-            if s.get(k): falta(f"usa {k}={s[k]}")
+            if s.get(k) and EXCEPCION.get(n, {}).get(k) != s[k]: falta(f"usa {k}={s[k]}")
+        for k, v in EXCEPCION.get(n, {}).items():
+            if s.get(k) != v: falta(f"{k} debía ser {v}")
         if s.get("image") != f"{ETIQUETA}/{n}:0" or s.get("pull_policy") != "never": falta("imagen que no es nuestra o que se bajaría sola")
         if (s.get("labels") or {}).get("proyecto") != ETIQUETA: falta(f"sin etiqueta proyecto={ETIQUETA}")
         if (s.get("sysctls") or {}) != ({"net.ipv4.ping_group_range": "2002 2002"} if n == "recolector" else {}): falta(f"sysctls {s.get('sysctls')}")
@@ -68,7 +74,7 @@ def revisar(c, tftp=False):
         for t in s.get("tmpfs", []):
             if not t.startswith("/tmp:size=") or not all(x in t for x in ("noexec", "nosuid", "nodev")): falta(f"tmpfs {t}")
         redes = set(s.get("networks") or {})
-        if redes != REDES.get(n): falta(f"redes {sorted(redes)}")
+        if redes != REDES.get(n) and not (n == "descubridor" and redes == {"host"}): falta(f"redes {sorted(redes)}")
         permitidos = set(PUERTOS.get(n, set())) | ({(6969, "udp")} if tftp and n == "ejecutor" else set())
         for p in s.get("ports", []):
             if (p["target"], p["protocol"]) not in permitidos: falta(f"publica {p['target']}/{p['protocol']}")
@@ -135,6 +141,9 @@ MALOS = {
     "el recolector escribe los ajustes": lambda c: next(v for v in c["services"]["recolector"]["volumes"] if v["source"].endswith("/ajustes")).pop("read_only"),
     "mosquitto escribe el certificado": lambda c: next(v for v in c["services"]["mosquitto"]["volumes"] if v["source"].endswith("/mqtt")).pop("read_only"),
     "el ejecutor a los ajustes": monta("ejecutor", type="bind", source=RAIZ + "/ajustes", target="/a", read_only=True, bind=BIND),
+    "descubridor con otra capacidad": s("descubridor", cap_add=["NET_RAW", "NET_ADMIN"]), "descubridor en una red de compose": s("descubridor", network_mode=None, networks={"lectura": None}),
+    "descubridor publica": publica("descubridor", "0.0.0.0", 5353, "udp"), "descubridor escribible": s("descubridor", read_only=False),
+    "el núcleo al socket del descubridor": monta("nucleo", type="volume", source="zocalo-descubridor", target="/d", read_only=True),
     "dice TFTP sin publicarlo": lambda c: c["services"]["ejecutor"].setdefault("environment", {}).update(TFTP_PUBLICADO="si"),
     "secreto en variable": lambda c: c["services"]["nucleo"]["environment"].update(SW_PASSWORD="x"), "sysctl de más": s("nucleo", sysctls={"net.ipv4.ip_forward": "1"}), "ping para todos": s("recolector", sysctls={"net.ipv4.ping_group_range": "0 2147483647"}), "PIN en variable": lambda c: c["services"]["ejecutor"]["environment"].update(PIN="x"), "env_file": s("nucleo", env_file=["x.env"]),
     "servicio nuevo": lambda c: c["services"].update(otro=copy.deepcopy(c["services"]["nucleo"])), "red interna con salida": lambda c: c["networks"]["interna"].update(internal=False), "red que choca con la casa": lambda c: c["networks"]["video"]["ipam"].update(config=[{"subnet": "192.0.2.0/28"}]),

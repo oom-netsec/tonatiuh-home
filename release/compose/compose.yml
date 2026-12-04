@@ -31,7 +31,7 @@ services:
       - "0.0.0.0:${PUERTO_HTTP:-80}:8081/tcp" # solo redirige y entrega la CA
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/puerta", target: /data, bind: {create_host_path: false}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/puerta", target: /data, bind: {create_host_path: false, selinux: z}}
       - {type: volume, source: zocalo-video, target: /run/video, read_only: true}
     depends_on: {nucleo: {condition: service_healthy}}
     healthcheck: {test: [CMD, /salud, http, "http://127.0.0.1:8081/salud"], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
@@ -48,13 +48,13 @@ services:
     networks: [interna] # sin salida: el núcleo no habla con ningún equipo
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/datos", target: /datos, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/nucleo.json", target: /etc/tonatiuh/nucleo.json, read_only: true, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/nucleo", target: /run/secretos, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/datos", target: /datos, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/nucleo.json", target: /etc/tonatiuh/nucleo.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/nucleo", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: volume, source: zocalo-nucleo, target: /run/nucleo}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ancla", target: /ancla, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, read_only: true, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false}} # usuarios del MQTT de los agentes (contrato 1.14)
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ancla", target: /ancla, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false, selinux: z}} # usuarios del MQTT de los agentes (contrato 1.14)
       - {type: volume, source: zocalo-recolector, target: /run/recolector, read_only: true}
       - {type: volume, source: zocalo-ejecutor, target: /run/ejecutor, read_only: true}
     healthcheck: {test: [CMD, /salud, http, "http://127.0.0.1:8080/api/v1/viva"], interval: 30s, timeout: 5s, retries: 3, start_period: 60s}
@@ -72,10 +72,10 @@ services:
     ports: ["0.0.0.0:${PUERTO_SYSLOG:-5514}:5514/udp"]
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/recolector.json", target: /etc/tonatiuh/recolector.json, read_only: true, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/recolector", target: /run/secretos, read_only: true, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/almacen", target: /almacen, bind: {create_host_path: false}} # contraseñas de cámaras que se escriben en la interfaz
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, bind: {create_host_path: false}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/recolector.json", target: /etc/tonatiuh/recolector.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/recolector", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/almacen", target: /almacen, bind: {create_host_path: false, selinux: z}} # contraseñas de cámaras que se escriben en la interfaz
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, bind: {create_host_path: false, selinux: z}}
       - {type: volume, source: zocalo-recolector, target: /run/recolector}
       - {type: volume, source: zocalo-nucleo, target: /run/nucleo, read_only: true}
       - {type: volume, source: zocalo-video, target: /run/video, read_only: true}
@@ -93,9 +93,9 @@ services:
     networks: [escritura]
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/ejecutor.json", target: /etc/tonatiuh/ejecutor.json, read_only: true, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/ejecutor", target: /run/secretos, read_only: true, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ejecutor", target: /estado, bind: {create_host_path: false}} # diario de acciones
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/ejecutor.json", target: /etc/tonatiuh/ejecutor.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/ejecutor", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ejecutor", target: /estado, bind: {create_host_path: false, selinux: z}} # diario de acciones
       - {type: volume, source: zocalo-ejecutor, target: /run/ejecutor}
     healthcheck: {test: [CMD, /salud, socket, /run/ejecutor/ejecutor.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
@@ -112,7 +112,7 @@ services:
       - "0.0.0.0:${PUERTO_WEBRTC:-8555}:8555/udp"
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/go2rtc", target: /run/secretos, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/go2rtc", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: volume, source: zocalo-video, target: /run/video}
     healthcheck: {test: [CMD, /salud, http+unix, /run/video/go2rtc.sock, /api], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
@@ -127,8 +127,8 @@ services:
     ports: ["0.0.0.0:${PUERTO_MQTT:-1883}:1883/tcp"] # HUECO 0.1: 8883 de los agentes, con TLS, cuando el núcleo dé el certificado (Task 3)
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mosquitto", target: /mosquitto/data, bind: {create_host_path: false}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/mosquitto", target: /run/secretos, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mosquitto", target: /mosquitto/data, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/mosquitto", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
     healthcheck: {test: [CMD, /salud, tcp, "127.0.0.1:1883"], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
 networks: # una por frontera; las «internal» no tienen salida. Rangos fijos (RED_BASE): que el motor nunca escoja el de la LAN ni el de una VPN

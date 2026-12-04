@@ -269,7 +269,7 @@ cargar_imagenes() {
   awk '{ print $1 }' "$AQUI/imagenes-$ARQ.txt" | while read -r i; do
     $MOTOR image inspect "$i" >/dev/null 2>&1 || anotar imagen "$i"
   done
-  $MOTOR load -i "$t/imagenes-$ARQ.tar.gz" >/dev/null
+  $MOTOR load -q -i "$t/imagenes-$ARQ.tar.gz" >/dev/null
   rm -rf "$t"
 }
 
@@ -304,7 +304,7 @@ EOF
     c=$(azar)
     printf 'MQTT_USUARIO=recolector\nMQTT_CONTRASENA=%s\n' "$c" | poner_archivo "$RAIZ/secretos/recolector/recolector.env" 600 2002
     : | poner_archivo "$RAIZ/secretos/mosquitto/passwd" 600 2006
-    $MOTOR run --rm --user 0 --entrypoint mosquitto_passwd -v "$RAIZ/secretos/mosquitto:/s" \
+    $MOTOR run --rm --user 0 --entrypoint mosquitto_passwd -v "$RAIZ/secretos/mosquitto:/s:z" \
       "$ETIQUETA/mosquitto:$VERSION" -b /s/passwd recolector "$c" >/dev/null
     [ -n "$SIS" ] || chown 2006:2006 "$RAIZ/secretos/mosquitto/passwd"
   fi

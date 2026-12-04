@@ -75,6 +75,7 @@ def revisar(c, tftp=False):
             if v["type"] == "bind":
                 if not f.startswith(RAIZ + "/") or ".." in f: falta(f"monta {f}"); continue
                 if (v.get("bind") or {}).get("create_host_path") is not False: falta(f"{f}: Docker la crearía como root")
+                if (v.get("bind") or {}).get("selinux") != "z": falta(f"{f}: sin selinux: z, con SELinux (Fedora, Alma, Rocky) no se puede leer")
                 secreto = f.startswith(RAIZ + "/secretos/")
                 if secreto and f != f"{RAIZ}/secretos/{n}": falta(f"ve secretos ajenos: {f}")
                 config = f == CONFIG.get(n) and bool(v.get("read_only"))
@@ -108,7 +109,7 @@ def revisar(c, tftp=False):
 def s(nombre, **k): return lambda c: c["services"][nombre].update(k)
 def monta(nombre, **k): return lambda c: c["services"][nombre]["volumes"].append(k)
 def publica(nombre, ip, t, proto="tcp"): return lambda c: c["services"][nombre].setdefault("ports", []).append({"target": t, "protocol": proto, "host_ip": ip, "published": str(t)})
-BIND = {"create_host_path": False}
+BIND = {"create_host_path": False, "selinux": "z"}
 MALOS = {
     "root": s("nucleo", user="0:0"), "sin usuario": s("nucleo", user=None), "usuario por nombre": s("nucleo", user="root"), "grupo de docker": s("puerta", group_add=["999"]),
     "rootfs escribible": s("puerta", read_only=False), "sin cap_drop": s("ejecutor", cap_drop=[]), "cap_add": s("ejecutor", cap_add=["NET_BIND_SERVICE"]),
@@ -125,6 +126,7 @@ MALOS = {
     "volumen anónimo": monta("nucleo", type="volume", source="", target="/s"), "Docker crea la carpeta": lambda c: c["services"]["nucleo"]["volumes"][0].update(bind={}), "el núcleo a las contraseñas de cámaras": monta("nucleo", type="bind", source=RAIZ + "/almacen", target="/s", read_only=True, bind=BIND), "el núcleo escribe el syslog": lambda c: next(v for v in c["services"]["nucleo"]["volumes"] if v["source"].endswith("/syslog")).pop("read_only"), "configuración ajena": monta("puerta", type="bind", source=RAIZ + "/config/ejecutor.json", target="/s", read_only=True, bind=BIND), "el ejecutor a la red de lectura": lambda c: c["services"]["ejecutor"]["networks"].update(lectura=None), "el ejecutor a la LAN con puertos": publica("ejecutor", "0.0.0.0", 8883), "el recolector publica Bambu": publica("recolector", "0.0.0.0", 8883), "el registro del host al núcleo": monta("nucleo", type="bind", source="/var/log", target="/syslog", read_only=True, bind=BIND), "grupo adm al recolector": s("recolector", group_add=["4"]), "configuración escribible": lambda c: next(v for v in c["services"]["nucleo"]["volumes"] if "/config/" in v["source"]).pop("read_only"), "secretos escribibles": lambda c: next(v for v in c["services"]["nucleo"]["volumes"] if "/secretos/" in v["source"]).pop("read_only"),
     "el dispositivo del firmware": s("recolector", devices=[{"source": "/dev/vcio", "target": "/dev/vcio", "permissions": "rw"}]),
     "start_interval": lambda c: c["services"]["nucleo"]["healthcheck"].update(start_interval="1s"), "otro proyecto": lambda c: c.update(name="tonatiuh"),
+    "bind sin etiqueta SELinux": lambda c: c["services"]["nucleo"]["volumes"][0]["bind"].pop("selinux"),
     "dice TFTP sin publicarlo": lambda c: c["services"]["ejecutor"].setdefault("environment", {}).update(TFTP_PUBLICADO="si"),
     "secreto en variable": lambda c: c["services"]["nucleo"]["environment"].update(SW_PASSWORD="x"), "sysctl de más": s("nucleo", sysctls={"net.ipv4.ip_forward": "1"}), "ping para todos": s("recolector", sysctls={"net.ipv4.ping_group_range": "0 2147483647"}), "PIN en variable": lambda c: c["services"]["ejecutor"]["environment"].update(PIN="x"), "env_file": s("nucleo", env_file=["x.env"]),
     "servicio nuevo": lambda c: c["services"].update(otro=copy.deepcopy(c["services"]["nucleo"])), "red interna con salida": lambda c: c["networks"]["interna"].update(internal=False), "red que choca con la casa": lambda c: c["networks"]["video"]["ipam"].update(config=[{"subnet": "192.0.2.0/28"}]),

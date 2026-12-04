@@ -447,6 +447,9 @@ instalar() {
   poner_raiz
   cargar_imagenes
   escribir_config
+  # con SELinux, todo lo que montan los contenedores con su etiqueta: Podman (vía compose) no aplica la «z» de los montajes.
+  # shortcut: chcon no sobrevive a un «restorecon -R /opt»; si molesta, semanage fcontext (no viene en todas las imágenes)
+  if [ -n "$SELINUX_TMPFS" ]; then chcon -R -t container_file_t "$RAIZ"; fi
   poner_arranque
   poner_cortafuegos
   poner_avahi

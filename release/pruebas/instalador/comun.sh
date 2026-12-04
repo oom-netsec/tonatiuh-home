@@ -91,7 +91,7 @@ esac'
   falso iptables '[ "$1" != -S ] || { grep -qx iptables "$ESTADO/cortafuegos" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
   falso dpkg 'case "$1" in -s) exit 1;; --print-architecture) echo amd64;; esac'
   falso rpm 'exit 1'
-  falso chown 'exit 0'; falso chgrp 'exit 0'
+  falso chown 'exit 0'; falso chgrp 'exit 0'; falso chcon 'exit 0'
 }
 con_docker() { echo "${1:-27.3.1}" >"$ESTADO/docker"; }
 

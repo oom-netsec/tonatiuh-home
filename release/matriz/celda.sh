@@ -108,7 +108,9 @@ esperar 600 sano || rojo "tras reiniciar, la portada o /viva no contestan"
 grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras reiniciar hay servicios mal: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
 # los datos siguen: la misma cuenta entra y el asistente del primer arranque ya no existe
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
-[ "$(api /primer-arranque | jq -r .pendiente)" = false ] || rojo "tras reiniciar el primer arranque volvió a estar pendiente"
+api /primer-arranque -w '\n%{http_code}\n' >"$T/primer-tras-reinicio.txt"
+[ "$(head -1 "$T/primer-tras-reinicio.txt" | jq -r .pendiente 2>/dev/null)" = false ] ||
+  rojo "tras reiniciar /primer-arranque dice: $(tr '\n' ' ' <"$T/primer-tras-reinicio.txt")"
 bien "reinicio: todo volvió solo y los datos siguen"
 
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||

@@ -21,7 +21,11 @@ bien() { paso=$((paso + 1)); echo "  ✓ $celda $paso. $1"; }
 rojo() { echo "  ✗ $celda: $1 (diagnóstico en $T)"; diagnostico; exit 1; }
 
 python3 -I "$aqui/proxy.py" "$PPROXY" 2>"$T/proxy.log" & proxy=$!
-fin() { [ -f "$T/qemu.pid" ] && kill "$(cat "$T/qemu.pid")" 2>/dev/null; kill "$proxy" 2>/dev/null; rm -f "$T/disco.qcow2"; }
+# MANTENER=1: si la celda sale roja, la VM y su proxy se quedan encendidos para mirar dentro (dice cómo entrar)
+fin() {
+  if [ "${MANTENER:-}" = 1 ] && [ "${verde:-}" != 1 ]; then echo "  VM encendida: ssh -i $T/llave -p $PSSH root@127.0.0.1 (apagar: kill $(cat "$T/qemu.pid") $proxy)"; return; fi
+  [ -f "$T/qemu.pid" ] && kill "$(cat "$T/qemu.pid")" 2>/dev/null; kill "$proxy" 2>/dev/null; rm -f "$T/disco.qcow2"
+}
 trap fin EXIT
 
 # la VM: disco de capa sobre la imagen base, llave de un uso y cloud-init en un ISO
@@ -40,6 +44,7 @@ write_files:
   - {path: /usr/local/sbin/red-simulada.sh, permissions: '0755', encoding: b64, content: $(b64 "$aqui/red-simulada.sh")}
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
+  - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; } >/dev/ttyS0 2>&1 || true"]
 runcmd:
   - [sh, /usr/local/sbin/red-simulada.sh]
   - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]
@@ -68,7 +73,8 @@ api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/ap
 sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /viva -o /dev/null -f; }
 diagnostico() {
   "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
-    ls -laZ /opt/tonatiuh /opt/tonatiuh/datos; getenforce; ausearch -m avc -ts recent 2>/dev/null | tail -20
+    ls -laZ /opt/tonatiuh /opt/tonatiuh/datos; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
+    ip neigh; cat /proc/net/arp
     systemctl status sshd ssh 2>/dev/null | head -20' >"$T/dentro.log" 2>&1 || true
 }
 
@@ -127,4 +133,4 @@ sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt" | grep -vxE '/etc/(pas
 quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null && $m ps -aq --filter label=proyecto=tonatiuh-producto && $m images -q --filter label=proyecto=tonatiuh-producto && $m volume ls -q --filter label=proyecto=tonatiuh-producto; done; true')
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"
 bien "desinstalado sin dejar nada"
-echo "  ✓ $celda: verde"
+verde=1; echo "  ✓ $celda: verde"

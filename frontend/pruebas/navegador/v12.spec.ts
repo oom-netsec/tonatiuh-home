@@ -315,11 +315,13 @@ test('10. cada icono del catálogo tiene dibujo propio y no se ofrece ninguno de
   await expect(page.locator('.iconos button[aria-pressed=true]')).toHaveAttribute('aria-label', 'Grabador');
 });
 
-test('10. Pi: si el voltaje no se pudo leer, se dice', async ({ page, casa }) => {
-  await page.route('**/operacion/pi', async (r) => { const x = await r.fetch(); await r.fulfill({ json: { ...(await x.json()), voltajeConocido: false } }); });
+test('10. host: en una Raspberry se dice el voltaje; en otra máquina, nada (contrato 0.1)', async ({ page, casa }) => {
   await entrar(page, casa);
   await ir(page, casa, '/operacion');
-  await expect(page.getByText('No se pudo leer el voltaje')).toBeVisible();
-  await expect(page.getByText('Buen voltaje')).toHaveCount(0);
+  await expect(page.getByText('Buen voltaje')).toBeVisible();
   await expect(page.getByText('17.4 GB libres')).toBeVisible();
+  await casa.sim({ host: { esRaspberry: false } });
+  await page.reload();
+  await expect(page.getByText('17.4 GB libres')).toBeVisible();
+  await expect(page.getByText('Buen voltaje')).toHaveCount(0);
 });

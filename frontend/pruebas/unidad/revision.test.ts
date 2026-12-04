@@ -30,6 +30,6 @@ describe('el simulador contesta como el ejecutor', () => {
   it('404 la MAC que nunca se vio; sin puntos la señal de lo que va por cable', () => {
     const { manejadores: m } = crear() as any, q = new URLSearchParams();
     expect(() => m.expedienteMac({ p: { mac: '00:00:5e:00:53:fe' }, q })).toThrow('nunca se ha visto');
-    expect(m.metrica({ p: { clave: 'wifi.02:00:5e:00:00:fe.rssi' }, q }).puntos).toEqual([]);
+    expect(m.metrica({ p: { clave: 'wifi.00:00:5e:00:53:fe.rssi' }, q }).puntos).toEqual([]);
   });
 });

@@ -48,7 +48,7 @@ test('paneles: se crea, se acomoda, se guarda y vuelve igual; otra pantalla lo v
 test('programados: se programa con PIN, corre a su hora una vez y se ve; lo protegido ni se ofrece; se cancela sin PIN', async ({ page, casa }) => {
   test.setTimeout(360_000);
   await casa.sesion(page.context(), 'admin');
-  const en = (ms: number) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Etc/GMT+6', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(Date.now() + ms).map((x) => [x.type, x.value])); return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` }; };
+  const en = (ms: number) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(Date.now() + ms).map((x) => [x.type, x.value])); return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` }; };
   const l = (await casa.pedir('admin', 'GET', '/acciones')) as any[], puerto = 'Gi0/9';
   console.log('  programables:', JSON.stringify(l.filter((x) => x.puerto).map((x) => [x.puerto, x.programables.length, x.aviso ? 'aviso' : ''])));
   for (const x of l.filter((y) => y.puerto)) expect(x.noProgramable === null, x.puerto).toBe(x.programables.length > 0);

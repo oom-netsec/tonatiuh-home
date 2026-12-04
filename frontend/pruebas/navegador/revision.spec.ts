@@ -93,7 +93,7 @@ test('3. una serie que terminó hace 18 h no dice que hoy vale eso', async ({ pa
 test('4. la pared no llama «hoy» a lo de ayer y lo pide de nuevo al pasar la medianoche', async ({ page, casa }) => {
   await casa.sim({ silencio: true });
   await entrar(page, casa);
-  await page.clock.install({ time: new Date('2026-11-29T23:58:30-06:00') });
+  await page.clock.install({ time: new Date('2026-11-29T23:58:30Z') });
   let lecturas = 0;
   await page.route('**/api/v1/operacion/proveedor', async (r) => { lecturas++; const x = await (await r.fetch()).json(); await r.fulfill({ json: { ...x, dias: [{ ...x.dias[0], periodo: '2026-11-29', disponibilidad: 99.12 }] } }); });
   await page.goto(`${casa.base}/pared`);

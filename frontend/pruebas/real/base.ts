@@ -70,7 +70,7 @@ export class Casa {
     this.#eq = JSON.parse(readFileSync(ruta('equipos.json'), 'utf8'));
     archivo('llave-r', randomBytes(32).toString('hex'));
     archivo('llave-e', randomBytes(32).toString('hex'));
-    archivo('nucleo.json', { escucha: '127.0.0.1:8080', hosts: ['localhost'], puertas: [], zona: 'Etc/GMT+6', datos: ruta('datos'), syslog: ruta('syslog'), oui: '', ancla: ruta('ancla.json'), interno: ruta('n.sock'),
+    archivo('nucleo.json', { escucha: '127.0.0.1:8080', hosts: ['localhost'], puertas: [], zona: 'UTC', datos: ruta('datos'), syslog: ruta('syslog'), oui: '', ancla: ruta('ancla.json'), interno: ruta('n.sock'),
       recolector: { socket: ruta('r.sock'), llave: ruta('llave-r') }, ejecutor: { socket: ruta('e.sock'), llave: ruta('llave-e') } });
     spawnSync('mkdir', ['-p', '-m', '700', ruta('diario'), ruta('syslog')]);
     this.configurar();
@@ -94,7 +94,7 @@ export class Casa {
     await this.lista(['impresora', 'github', 'vecinos']);
   }
   /** Cada fuente ya dio su primera lectura (las lentas, tras reiniciar el núcleo, hasta 5 min: no se esperan). */
-  lista = (ademas: string[] = []) => hasta('la primera lectura', async () => { const f = new Set((await this.pedir('lector', 'GET', '/ajustes/fuentes')).filter((x: any) => x.ultimaBuena).map((x: any) => x.id)); return ['switch', 'ewc', 'sondas', 'internet', 'pi', 'camaras', 'bambu', 'computadora', ...ademas].every((x) => f.has(x)); }, 100_000);
+  lista = (ademas: string[] = []) => hasta('la primera lectura', async () => { const f = new Set((await this.pedir('lector', 'GET', '/ajustes/fuentes')).filter((x: any) => x.ultimaBuena).map((x: any) => x.id)); return ['switch', 'ewc', 'sondas', 'internet', 'host', 'camaras', 'bambu', 'computadora', ...ademas].every((x) => f.has(x)); }, 100_000);
   async entrar(r: Rol) {
     const x = await fetch(`${this.base}/api/v1/sesion${r === 'pared' ? '/pared' : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r === 'pared' ? { llave: this.claves.pared } : { usuario: r, contrasena: this.claves[r] }) });
     if (!x.ok) throw new Error(`entrar ${r}: ${x.status} ${await x.text()}`);

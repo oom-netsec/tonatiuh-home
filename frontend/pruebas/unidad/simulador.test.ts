@@ -51,7 +51,7 @@ describe('el simulador cumple el contrato', () => {
     const q = new URLSearchParams({ cuando: new Date().toISOString() }), pared2 = { p: {}, q, b: {}, ses: { rol: 'pared' } };
     for (const l of [sim.manejadores.clientesWifi(pared2), sim.manejadores.sinIdentificar(pared2), sim.manejadores.foto(pared2).clientes]) expect(l.every((c: { ip: unknown }) => c.ip === null)).toBe(true); // la pared no ve IP en las listas
     expect([ipad.bloqueable, tp.bloqueable]).toEqual([true, false]); // 1.19: solo lo del controlador se bloquea
-    expect(tp).toMatchObject({ conexion: 'tplink', ahora: { ap: 'TP-Link estudio', rssi: null, calidad: { nivel: null } }, tplink: { rssi: null, nota: 'El TP-Link no da la señal', textos: { nota: { clave: 'tplink.sin_senal' } } } });
+    expect(tp).toMatchObject({ conexion: 'tplink', ahora: { ap: 'TP-Link', rssi: null, calidad: { nivel: null } }, tplink: { rssi: null, nota: 'El TP-Link no da la señal', textos: { nota: { clave: 'tplink.sin_senal' } } } });
   });
   it('importar aplica de verdad: lo nuevo entra, lo que cambia se pone y lo que quita se retira', async () => {
     const sim = crear() as any, m = sim.manejadores, ses = { rol: 'admin', usuario: 'admin' }, q0 = new URLSearchParams();
@@ -97,9 +97,34 @@ describe('el simulador cumple el contrato', () => {
     expect(await falla(() => manejadores.simularImportacion({ p: {}, q, b: { formato: 2 }, ses }))).toEqual([409, 'mas_nueva']);
     expect(await falla(() => manejadores.simularImportacion({ p: {}, q, b: { formato: 1 }, ses }))).toEqual([400, 'formato']);
   });
-  it('no trae datos reales: solo IP de documentación y MAC locales', () => {
+  it('no trae datos reales: solo IP y MAC de documentación', () => {
     const t = readFileSync('simulador/datos.mjs', 'utf8') + readFileSync('simulador/servidor.mjs', 'utf8');
     for (const ip of t.match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) ?? []) expect(/^(192\.0\.2\.|255\.|127\.0\.0\.1|1\.3\.6\.1)/.test(ip), ip).toBe(true);
-    for (const m of t.match(/\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi) ?? []) expect(m.startsWith('02:00:5e'), m).toBe(true);
+    for (const m of t.match(/\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi) ?? []) expect(m.toLowerCase().startsWith('00:00:5e:00:53:'), m).toBe(true);
+  });
+});
+
+describe('primer arranque (contrato 0.1)', () => {
+  it('código malo, tope al quinto y, ya hecho, nada', async () => {
+    const { servidor } = crear() as any;
+    await new Promise<void>((ok) => servidor.listen(0, '127.0.0.1', ok));
+    const base = `http://127.0.0.1:${servidor.address().port}`;
+    const post = async (r: string, b: object) => { const x = await fetch(`${base}${r}`, { method: 'POST', body: JSON.stringify(b) }); return [x.status, x.status === 204 ? null : await x.json()] as const; };
+    try {
+      expect((await (await fetch(`${base}/api/v1/primer-arranque`)).json()).pendiente).toBe(false);
+      await post('/__sim', { primerArranque: true });
+      expect((await post('/api/v1/primer-arranque/reclamar', { codigo: 'ZZZZ9999' }))[0]).toBe(401);
+      const [c, b] = await post('/api/v1/primer-arranque/reclamar', { codigo: 'abcd2345' });
+      expect(c).toBe(200);
+      const fin = { ficha: b.ficha, idioma: 'es', admin: { usuario: 'casa', contrasena: 'una-contrasena-larga' }, pin: '246810', velocidad: true };
+      expect((await post('/api/v1/primer-arranque/terminar', { ...fin, ficha: 'x'.repeat(48) }))[0]).toBe(401);
+      expect((await post('/api/v1/primer-arranque/terminar', { ...fin, pin: '123' }))[0]).toBe(400);
+      expect((await post('/api/v1/primer-arranque/terminar', fin))[0]).toBe(204);
+      expect((await (await fetch(`${base}/api/v1/primer-arranque`)).json()).pendiente).toBe(false);
+      expect((await post('/api/v1/primer-arranque/reclamar', { codigo: 'ABCD2345' }))[0]).toBe(404);
+      await post('/__sim', { primerArranque: true });
+      for (let i = 0; i < 5; i++) await post('/api/v1/primer-arranque/reclamar', { codigo: 'ZZZZ9999' });
+      expect(await post('/api/v1/primer-arranque/reclamar', { codigo: 'ABCD2345' })).toMatchObject([429, { codigo: 'tope' }]);
+    } finally { servidor.closeAllConnections(); servidor.close(); }
   });
 });

@@ -9,7 +9,7 @@ const ESPERADAS = [/^503 GET \/api\/v1\/camaras\/[0-9a-f-]+\/flujo/,
 
 async function rutas(casa: any) {
   const eq = (await casa.pedir('admin', 'GET', '/equipos')).datos as { id: string }[];
-  return ['/', '/red', '/red/switch', '/red/switch/plantilla?puerto=Gi0%2F9&plantilla=pc', '/operacion/auditoria', '/red/wifi', '/red/distancia', '/red/vecinos', '/red/direcciones', '/equipos', '/equipos/por-aprobar', '/equipos/presencia', '/red/expediente/00:00:5e:00:53:aa', '/red/expediente/00:00:5e:00:53:ab', '/red/expediente/00:00:5e:00:53:53', '/equipos/aparatos', '/equipos/guias', '/equipos/alta', ...eq.map((e) => `/equipos/${e.id}`), '/camaras', '/operacion', '/operacion/incidentes', '/operacion/tiempo', '/operacion/respaldos', '/operacion/cambios', '/operacion/bitacora', '/operacion/proveedor', '/operacion/energia', '/operacion/metricas', '/paneles', '/red/programados', '/operacion/reporte', '/operacion/tendencias', '/ajustes', '/ajustes/usuarios', '/ajustes/sesiones', '/ajustes/pared', '/ajustes/fuentes', '/ajustes/acerca'];
+  return ['/', '/red', '/red/switch', '/red/switch/plantilla?puerto=Gi0%2F9&plantilla=pc', '/operacion/auditoria', '/red/wifi', '/red/distancia', '/red/vecinos', '/red/direcciones', '/equipos', '/equipos/por-aprobar', '/equipos/en-tu-red', '/equipos/presencia', '/red/expediente/00:00:5e:00:53:aa', '/red/expediente/00:00:5e:00:53:ab', '/red/expediente/00:00:5e:00:53:53', '/equipos/aparatos', '/equipos/guias', '/equipos/alta', ...eq.map((e) => `/equipos/${e.id}`), '/camaras', '/operacion', '/operacion/incidentes', '/operacion/tiempo', '/operacion/respaldos', '/operacion/cambios', '/operacion/bitacora', '/operacion/proveedor', '/operacion/energia', '/operacion/metricas', '/paneles', '/red/programados', '/operacion/reporte', '/operacion/tendencias', '/ajustes', '/ajustes/usuarios', '/ajustes/sesiones', '/ajustes/pared', '/ajustes/fuentes', '/ajustes/acerca'];
 }
 
 test('entrada: contraseña mala, buena, salir y secciones con el teclado', async ({ page, casa, espia }) => {
@@ -35,7 +35,7 @@ test('entrada: contraseña mala, buena, salir y secciones con el teclado', async
 for (const rol of ['admin', 'lector', 'pared'] as Rol[])
   test(`${rol}: todas las vistas sin errores, sin 4xx ni 5xx inesperados y sin texto crudo`, async ({ browser, casa }) => {
     test.setTimeout(180_000);
-    const c = await browser.newContext({ viewport: { width: 1366, height: 1024 }, locale: 'es-MX', timezoneId: 'Etc/GMT+6' });
+    const c = await browser.newContext({ viewport: { width: 1366, height: 1024 }, locale: 'es', timezoneId: 'UTC' });
     await casa.sesion(c, rol, rol === 'lector' ? { tema: 'marfil', nivel: 'plus' } : {});
     const p = await c.newPage(), e = espiar(p), mal: string[] = [];
     for (const r of rol === 'pared' ? ['/pared'] : await rutas(casa)) {

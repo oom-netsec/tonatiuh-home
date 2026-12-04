@@ -34,7 +34,7 @@ describe('catálogo del servidor', () => {
   });
   it('el inglés no deja español: ni acentos (salvo nombres propios) ni la misma frase', () => {
     for (const [k, m] of Object.entries(EN)) for (const s of formas(m)) expect(s.replace('“Preparar”', ''), k).not.toMatch(/[áéíóúñ¿¡«»]|\b(no se|está|puerto|equipo)\b(?!\})/i);
-    const IGUALES = ['lugar.switch', 'lugar.switch_descripcion', 'plan.hereda.video', 'respaldo.equipo.otro_switch'];
+    const IGUALES = ['lugar.switch', 'lugar.switch_descripcion', 'plan.hereda.video', 'respaldo.equipo.otro_switch', 'respaldo.equipo.switch'];
     expect(Object.entries(EN).filter(([k, m]) => !IGUALES.includes(k) && formas(m).join() === formas(ES[k].texto).join() && /[a-z]{4}/.test(formas(m).join().replace(/\{\w+\}/g, ''))).map(([k]) => k)).toEqual([]);
     for (const v of Object.values(V['asiento.que'] as object)) expect(v).not.toMatch(/[áéíóúñ]/);
   });

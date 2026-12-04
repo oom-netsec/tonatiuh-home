@@ -261,7 +261,7 @@ test('el núcleo se reinicia: avisa, vuelve solo y sigue en vivo, con la misma s
 });
 
 test('idioma de la cuenta y textos del servidor, con los servicios de verdad', async ({ browser, casa }) => {
-  const c = await browser.newContext({ viewport: { width: 1366, height: 1024 }, locale: 'es-MX', timezoneId: 'Etc/GMT+6' });
+  const c = await browser.newContext({ viewport: { width: 1366, height: 1024 }, locale: 'es', timezoneId: 'UTC' });
   await casa.sesion(c, 'admin', { idioma: 'en' });
   const p = await c.newPage();
   await ir(p, casa, '/ajustes');

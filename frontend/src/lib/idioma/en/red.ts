@@ -3,7 +3,7 @@ import type { Traduccion } from '../tipos';
 
 export default {
   grupoAutomatico: 'Tonatiuh fills it: it cannot be renamed, moved or deleted. Drag a device to another group to keep it there.',
-  ewcSinDatos: 'The controller has not reported data: only the study TP-Link clients are shown.',
+  ewcSinDatos: 'The controller has not reported data: only the TP-Link clients are shown.',
   apagaPuertoEsteConectado: 'Shuts down the port. Whatever is connected loses the network.',
   vuelvePrenderPuerto: 'Brings the port back up.',
   apagaPuertoEsperaPrende: 'Shuts down the port, waits and brings it back up; allows up to 60 s for the link to return.',

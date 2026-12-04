@@ -5,7 +5,7 @@ import { maqueta } from '../../simulador/casa.mjs';
 import { construir } from '../../src/lib/casa/maqueta';
 import { entrar, expect, ir, test } from './base';
 
-const M = maqueta('../legado/casa-panel/tools/red/casa.yaml'), C = construir(M);
+const M = maqueta('simulador/casa-ejemplo.yaml'), C = construir(M);
 const BUILD = process.env.BUILD ?? 'build';
 const archivos = (d: string): string[] => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? archivos(f) : [f]; });
 

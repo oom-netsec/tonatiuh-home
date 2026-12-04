@@ -1,0 +1,50 @@
+{
+ "puerto": {
+  "puerto": "Gi0/9",
+  "descripcion": "Equipo ejemplo",
+  "estado": "arriba",
+  "mbps": 1000,
+  "duplex": "full",
+  "vlan": 1,
+  "troncal": false,
+  "entradaBps": 1000,
+  "salidaBps": 2000,
+  "errores": 0,
+  "descartes": 0,
+  "poe": {
+   "estado": "entregando",
+   "clase": 4,
+   "watts": 9.5
+  },
+  "vecino": {
+   "nombre": "AP Norte",
+   "puerto": "Gi0",
+   "plataforma": "EJ-AP"
+  },
+  "macs": [
+   {
+    "mac": "00:00:5e:00:53:01",
+    "equipo": "0197a000-0000-7000-8000-000000000001",
+    "ip": "192.0.2.10"
+   }
+  ],
+  "cambioHaceS": 86400,
+  "protegido": null,
+  "lento": false
+ },
+ "serie": [
+  {
+   "clave": "sw.Gi0/9.entrada",
+   "unidad": "bit/s",
+   "porHora": false,
+   "puntos": [
+    {
+     "t": "2026-11-29T18:00:00Z",
+     "v": 12.5,
+     "min": 10,
+     "max": 15
+    }
+   ]
+  }
+ ]
+}

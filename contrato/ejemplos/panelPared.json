@@ -1,0 +1,25 @@
+{
+ "panel": {
+  "id": "0197a000-0000-7000-8000-000000000011",
+  "revision": 1,
+  "nombre": "Dormir",
+  "piezas": [
+   {
+    "id": "c1",
+    "tipo": "camaras",
+    "ancho": 4,
+    "alto": 3,
+    "camaras": [
+     "patio-1"
+    ]
+   }
+  ],
+  "escena": {
+   "tema": "marfil",
+   "camaras": [
+    "patio-1"
+   ],
+   "icono": "luna"
+  }
+ }
+}

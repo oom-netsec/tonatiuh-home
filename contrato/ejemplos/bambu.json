@@ -1,0 +1,35 @@
+{
+ "equipo": "0197a000-0000-7000-8000-000000000001",
+ "enLinea": true,
+ "estado": "imprimiendo",
+ "avance": 42,
+ "capa": 50,
+ "capas": 120,
+ "restanteS": 3600,
+ "termina": "2026-11-29T18:00:00Z",
+ "tarea": "pieza ejemplo",
+ "portada": "/api/v1/equipos/bambu/portada",
+ "camara": null,
+ "boquilla": {
+  "actual": 220,
+  "objetivo": 220
+ },
+ "cama": {
+  "actual": 60,
+  "objetivo": 60
+ },
+ "luz": true,
+ "ams": [
+  {
+   "bandeja": 1,
+   "material": "PETG",
+   "color": "#111111",
+   "activa": true
+  }
+ ],
+ "humedadAms": 3,
+ "errores": [
+  "ninguno"
+ ],
+ "leido": "2026-11-29T18:00:00Z"
+}

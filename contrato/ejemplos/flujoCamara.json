@@ -1,0 +1,6 @@
+{
+ "webrtc": "/video/ws?src=ej&clave=ejemplo",
+ "mse": "/video/mse?src=ej&clave=ejemplo",
+ "clave": "ejemplo",
+ "expira": "2026-11-29T18:00:00Z"
+}

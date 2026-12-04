@@ -1,0 +1,32 @@
+{
+ "leido": "2026-11-29T18:00:00Z",
+ "vecinos": [
+  {
+   "mac": "00:00:5e:00:53:07",
+   "ssid": "OtraRed",
+   "rssi": -70,
+   "ap": "Norte",
+   "banda": "2.4 GHz",
+   "canal": 6,
+   "propio": null
+  }
+ ],
+ "canales": [
+  {
+   "banda": "2.4 GHz",
+   "canal": 6,
+   "redes": 10,
+   "masFuerte": -50
+  }
+ ],
+ "sugerencias": [
+  {
+   "ap": "Norte",
+   "canal": 6,
+   "sugerido": 11,
+   "carga": {
+    "6": 120
+   }
+  }
+ ]
+}

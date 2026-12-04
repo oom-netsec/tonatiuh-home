@@ -2,7 +2,7 @@
 # docs/superpowers/specs/2026-12-01-conectores-y-ficha-design.md.
 version: 1.0.0
 reglas:
-- El agente publica; la Pi nunca se conecta a la PC. Es la regla de hoy con laptop-1
+- El agente publica; el servidor nunca se conecta a la PC. Es la regla de hoy con laptop-1
 - El agente no se suscribe a nada, no recibe órdenes, no ejecuta nada que venga de Tonatiuh y no abre puertos. Su usuario de MQTT solo puede escribir en su tema (ACL)
 - Una credencial por equipo. Se da de alta, se rota y se revoca con PIN; la contraseña se enseña una sola vez y Tonatiuh guarda solo su hash
 - Lo que no está en esta lista se ignora. Un mensaje de más de mensajeKb, o que no se entiende, no cambia nada y se cuenta
@@ -28,7 +28,7 @@ topes:
 # Lo que publica (JSON). Todo opcional salvo v y enviado.
 publica:
   v: 1
-  enviado: momento # su hora; si difiere más de 10 min de la de la Pi, se usa la de la Pi y se dice
+  enviado: momento # su hora; si difiere más de 10 min de la del servidor, se usa la del servidor y se dice
   cpu: pct
   ram: pct
   encendido_h: horas

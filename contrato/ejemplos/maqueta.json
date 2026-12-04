@@ -1,0 +1,82 @@
+{
+ "terreno": [
+  400,
+  900
+ ],
+ "pisos": [
+  {
+   "id": "pb",
+   "titulo": "Planta baja",
+   "cuartos": [
+    {
+     "nombre": "Cuarto 1",
+     "tipo": "cuarto",
+     "abierto": false,
+     "poligono": [
+      [
+       0,
+       0
+      ],
+      [
+       300,
+       0
+      ],
+      [
+       300,
+       200
+      ],
+      [
+       0,
+       200
+      ]
+     ],
+     "estilo": null,
+     "nota": null,
+     "etiqueta": [
+      150,
+      100
+     ],
+     "acostado": null
+    },
+    {
+     "nombre": "Patio",
+     "tipo": "cuarto",
+     "abierto": true,
+     "poligono": [
+      [
+       0,
+       200
+      ],
+      [
+       300,
+       200
+      ],
+      [
+       300,
+       400
+      ],
+      [
+       0,
+       400
+      ]
+     ],
+     "estilo": "punteado",
+     "nota": "sin techo",
+     "etiqueta": null,
+     "acostado": null
+    }
+   ],
+   "escalera": null,
+   "entrada": [
+    [
+     100,
+     0
+    ],
+    [
+     200,
+     0
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,140 @@
+# Instalar Tonatiuh
+
+Tonatiuh se instala con un comando en cualquier Linux de la lista de abajo, en una PC, un servidor o una Raspberry Pi. Corre en contenedores (Docker o Podman) y todo lo suyo vive en una sola carpeta, `/opt/tonatiuh`. Antes de tocar el equipo dice qué va a hacer y pide que confirmes, y todo lo que pone se puede deshacer.
+
+## Dónde funciona
+
+| Distribución | amd64 | arm64 | Motor |
+|---|---|---|---|
+| Debian 12 y 13 | sí | sí | Docker |
+| Ubuntu 24.04 y 26.04 LTS | sí | sí | Docker |
+| Fedora 44 y 45 | sí | sí | Podman |
+| AlmaLinux 9 y 10, Rocky Linux 10 | sí | sí | Podman |
+| Arch Linux | sí | — | Docker |
+| openSUSE Tumbleweed | sí | sí | Podman |
+| Alpine (estable vigente, con OpenRC) | sí | sí | Docker |
+| Raspberry Pi OS 64 bits (Bookworm y Trixie), Pi 4 y Pi 5 | — | sí | Docker |
+
+Hace falta Docker 24 o más nuevo, o Podman 4.9 o más nuevo, con compose v2. Si no hay motor, el instalador ofrece instalarlo con el gestor de paquetes de tu distribución. En Debian 12 (y Raspberry Pi OS Bookworm), AlmaLinux y Rocky lo que trae la distribución no alcanza, así que ofrece agregar el repositorio oficial de Docker (download.docker.com). En los dos casos lo dice en el plan y lo anota para poder quitarlo.
+
+Para una casa, 1 GB de memoria libre y 2 GB de disco bastan. Los contenedores juntos usan como máximo 750 MB.
+
+## Instalar
+
+Descarga el paquete `tonatiuh-<versión>.tar.gz`, descomprímelo y corre el instalador como root:
+
+```bash
+tar xzf tonatiuh-0.1.0.tar.gz
+```
+
+```bash
+sudo ./0.1.0/instalar.sh
+```
+
+Primero detecta tu distribución, la arquitectura, el motor, el sistema de arranque (systemd, OpenRC u otro), el cortafuegos y si hay avahi. Después muestra el plan, paso por paso, y pregunta «¿Sigo?». Si contestas que no, no toca nada.
+
+Para ver solo el plan, sin tocar nada:
+
+```bash
+sudo ./0.1.0/instalar.sh --plan
+```
+
+Al terminar te da dos cosas:
+
+- la dirección: `https://<IP de este equipo>` o `https://tonatiuh.local`;
+- el **código de un uso** para el primer arranque. También lo repite `sudo tonatiuh estado`.
+
+### Opciones
+
+| Opción | Qué hace |
+|---|---|
+| `--plan` | Solo muestra el plan. |
+| `--si` | Contesta que sí a todo, salvo al cortafuegos, que nunca se impone. |
+| `--instalar-motor` | Si no hay motor, lo instala sin preguntar. |
+| `--cortafuegos si\|no` | Abre (o no) los puertos de Tonatiuh en el cortafuegos que detecte. |
+| `--avahi si\|no` | Anuncia (o no) `tonatiuh.local` con avahi, si lo hay. |
+| `--puerto-https N`, `--puerto-http N` | Usa otros puertos si el 443 o el 80 ya están ocupados. |
+| `--raiz DIR` | Instala en otra carpeta en vez de `/opt/tonatiuh`. |
+
+### Si el 443 o el 80 están ocupados
+
+El plan lo dice antes de tocar nada y no instala. Elige otros puertos:
+
+```bash
+sudo ./0.1.0/instalar.sh --puerto-https 8443 --puerto-http 8080
+```
+
+La dirección queda como `https://<IP>:8443`.
+
+### Cortafuegos
+
+Si el equipo tiene un cortafuegos activo (firewalld, ufw, nftables o iptables, en ese orden), el instalador **ofrece** abrir los puertos de Tonatiuh y te muestra cuáles. Solo lo hace si dices que sí, y anota cada regla para quitarla al desinstalar. Aunque no abras nada, Tonatiuh solo atiende a direcciones de redes privadas (tu LAN y tu VPN).
+
+### tonatiuh.local
+
+Si tu equipo tiene avahi, el instalador registra ahí el nombre `tonatiuh.local`. Si no lo tiene, lo anuncia el propio Tonatiuh.
+
+## Primer arranque
+
+Abre la dirección en el navegador. La primera vez avisa que el certificado no es de confianza: Tonatiuh crea su propia autoridad (CA) local en cada instalación. Puedes seguir o instalar la CA, que se descarga de `http://<IP>/ca.crt`. Su huella aparece al final del asistente para que compruebes que es la tuya.
+
+El asistente pide:
+
+1. el código de un uso (vence a las 24 horas; tras 5 intentos fallidos se bloquea 15 minutos);
+2. el idioma (español o inglés);
+3. la cuenta de administrador (la contraseña, de 12 caracteres o más);
+4. el PIN de 6 a 8 dígitos, que se pide para cualquier escritura (bloquear un equipo, mover un puerto);
+5. si medir la velocidad de internet: sale a speed.cloudflare.com y viene encendida;
+6. el nombre de tu proveedor de internet y de tu casa (opcionales).
+
+Al terminar, el asistente deja de existir. Lo primero que ves es «En tu red»: lo que Tonatiuh encontró en tu red (IP, MAC, fabricante, cuándo lo vio por última vez). Desde ahí apruebas los equipos uno por uno o con «Aprobar todos».
+
+## La orden `tonatiuh`
+
+| Orden | Qué hace |
+|---|---|
+| `sudo tonatiuh estado` | Versión, estado de cada servicio y, si sigue pendiente, el código de un uso. |
+| `sudo tonatiuh registro [servicio]` | Los últimos renglones del registro. |
+| `sudo tonatiuh recuperar` | Levanta todo otra vez y espera a que esté sano. |
+| `sudo tonatiuh respaldar` | Hace una copia de los datos en `/opt/tonatiuh/respaldos` (pausa el núcleo unos segundos). |
+| `sudo tonatiuh actualizar <carpeta del paquete nuevo>` | Carga las imágenes nuevas, cambia el compose y la CLI, y reinicia. Los datos se quedan. |
+| `sudo tonatiuh crear-admin <usuario>` | Crea otro administrador si perdiste el acceso (pide la contraseña). |
+| `sudo tonatiuh desinstalar [--borrar-datos]` | Deshace la instalación (abajo). |
+
+Las **copias cifradas** (días 1 y 15, seis meses) las hace el propio Tonatiuh en `/opt/tonatiuh/copias`, solo si le das una o más llaves públicas de [age](https://age-encryption.org) en `copias.destinatarios` de `/opt/tonatiuh/config/nucleo.json`. Sin llaves no copia nada: nunca guarda una copia sin cifrar.
+
+## Desinstalar
+
+```bash
+sudo tonatiuh desinstalar
+```
+
+Muestra lo que va a deshacer y pide confirmación. Deshace exactamente lo que la instalación anotó en `/opt/tonatiuh/instalacion.json`, al revés: contenedores, imágenes, la unidad de arranque, las reglas del cortafuegos, el anuncio de avahi, la configuración y, si los instaló Tonatiuh, el motor y sus dependencias. No toca nada que ya estuviera antes. Si la instalación se cortó a la mitad, deshace solo lo que alcanzó a hacer.
+
+Los datos se quedan en `/opt/tonatiuh` y una instalación nueva los vuelve a usar. Para borrarlos también:
+
+```bash
+sudo tonatiuh desinstalar --borrar-datos
+```
+
+Esta vez pide que escribas «borrar datos» para confirmarlo.
+
+## Dónde vive todo
+
+Todo está en `/opt/tonatiuh`. Fuera de ahí solo quedan la orden `/usr/local/bin/tonatiuh`, la unidad de arranque (`/etc/systemd/system/tonatiuh.service` o `/etc/init.d/tonatiuh`) y, si dijiste que sí, el anuncio de avahi y las reglas del cortafuegos. Todo eso está anotado en el manifiesto.
+
+| Carpeta | Qué guarda |
+|---|---|
+| `datos`, `ancla` | La base de datos y la bitácora. |
+| `config`, `compose`, `tonatiuh.env` | La configuración que escribió el instalador. |
+| `secretos` | Las llaves entre servicios y las credenciales de los aparatos, cada servicio en su carpeta. |
+| `copias`, `respaldos` | Las copias cifradas y los respaldos de `tonatiuh respaldar`. |
+
+En Fedora, AlmaLinux y Rocky (SELinux activo), las carpetas se montan con la etiqueta que SELinux necesita; no hay que desactivarlo.
+
+## Si algo falla
+
+- `sudo tonatiuh estado` dice qué servicio no está sano.
+- `sudo tonatiuh registro <servicio>` dice por qué.
+- `sudo tonatiuh recuperar` vuelve a levantar todo.
+- Si cambiaste de red y el equipo tiene otra IP, vuelve a correr el instalador del mismo paquete: reescribe la configuración y conserva los datos.

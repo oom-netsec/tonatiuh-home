@@ -14,7 +14,7 @@ fin() { echo; if [ "$fallos" -eq 0 ]; then echo "$1: todo verde"; else echo "$1:
 BASE=$tmp/base
 mkdir -p "$BASE"
 for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp dirname cut printf id date \
-  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat; do
+  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm; do
   ln -s "$(command -v "$o")" "$BASE/$o"
 done
 
@@ -79,7 +79,10 @@ case "$1 ${2:-}" in
 esac'
   falso podman '[ -s "$ESTADO/podman" ] || exit 127; case "$1 ${2:-}" in "version "*) cat "$ESTADO/podman";; "compose version") echo v2;; esac'
   falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null;; enable) echo "$3" >>"$ESTADO/habilitadas";; esac; exit 0'
-  for o in apt-get dnf zypper pacman apk rc-update rc-service curl; do falso "$o" 'exit 0'; done
+  for o in dnf zypper pacman apk rc-update rc-service curl; do falso "$o" 'exit 0'; done
+  # apt: instalar un paquete trae una dependencia; los instalados viven en $ESTADO/paquetes
+  falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) p=${*: -1}; grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes";; esac; exit 0'
+  falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
   # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos
   falso firewall-cmd '[ "$1" != --state ] || grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null'
   falso ufw '[ "$1" != status ] || { grep -qx ufw "$ESTADO/cortafuegos" 2>/dev/null && echo "Status: active"; }; exit 0'

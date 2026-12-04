@@ -238,7 +238,7 @@ export default {
   disco: 'Disk {nombre}',
   encendida: 'Uptime',
   ssh: 'SSH',
-  routerEstudio: 'Study router',
+  routerTplink: 'TP-Link router',
   clientes: 'clients',
   equipo2: 'Device',
   reportaDesde: 'Hasn\'t reported since {leido}.',

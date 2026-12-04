@@ -236,7 +236,7 @@ export default {
   disco: 'Disco {nombre}',
   encendida: 'Encendida',
   ssh: 'SSH',
-  routerEstudio: 'Router del estudio',
+  routerTplink: 'Router TP-Link',
   clientes: 'clientes',
   equipo2: 'Equipo',
   reportaDesde: 'No reporta desde {leido}.',

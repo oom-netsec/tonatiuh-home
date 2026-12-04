@@ -1,4 +1,4 @@
-// Contrato 1.17: la ficha Wi-Fi («Client Details» del 9800) y el TP-Link del estudio. Cada prueba falló antes de su cambio.
+// Contrato 1.17: la ficha Wi-Fi («Client Details» del 9800) y el TP-Link. Cada prueba falló antes de su cambio.
 import AxeBuilder from '@axe-core/playwright';
 import { entrar, expect, ir, test } from './base';
 
@@ -25,16 +25,16 @@ test('Wi-Fi: al tocar un cliente se abre su ficha: estado, calidad con la peor, 
   await expect(f.getByRole('link', { name: 'Historia completa de la MAC' })).toHaveAttribute('href', `/red/expediente/${IPAD}`);
 });
 
-test('TP-Link del estudio: en la lista va «vía TP-Link estudio» y su ficha dice banda, tráfico y que no da la señal', async ({ page, casa }) => {
+test('TP-Link: en la lista va «vía TP-Link» y su ficha dice banda, tráfico y que no da la señal', async ({ page, casa }) => {
   await casa.sim({ silencio: true, tplink: true });
   await entrar(page, casa);
   await ir(page, casa, '/red/wifi');
   const fila = page.locator('tr', { hasText: 'Portátil invitada' });
-  await expect(fila).toContainText('vía TP-Link estudio');
+  await expect(fila).toContainText('vía TP-Link');
   await expect(fila).toContainText('El TP-Link no da la señal');
   await fila.getByRole('button', { name: 'Ficha Wi-Fi de Portátil invitada' }).click();
   const f = page.getByRole('dialog', { name: 'Ficha Wi-Fi de Portátil invitada' });
-  await expect(f).toContainText('vía TP-Link estudio');
+  await expect(f).toContainText('vía TP-Link');
   await expect(f).toContainText('5 GHz');
   await expect(f).toContainText('Invitados');
   await expect(f).toContainText(/2\.4 Mb\/s/);
@@ -69,11 +69,11 @@ test('lo mínimo (como lo ve la pared): sin IP, VLAN, autenticación ni historia
   await expect(f).not.toContainText(/null|undefined/);
 });
 
-test('Ajustes → Fuentes: el TP-Link del estudio, ocupado (aviso) o bloqueado (caído), con su motivo', async ({ page, casa }) => {
+test('Ajustes → Fuentes: el TP-Link, ocupado (aviso) o bloqueado (caído), con su motivo', async ({ page, casa }) => {
   await casa.sim({ silencio: true, tplinkFuente: 'ocupado' });
   await entrar(page, casa);
   await ir(page, casa, '/ajustes/fuentes');
-  const fila = page.locator('tr', { hasText: 'TP-Link del estudio' });
+  const fila = page.locator('tr', { hasText: 'TP-Link' });
   await expect(fila).toContainText('Hay otra sesión de administrador abierta en el TP-Link');
   await casa.sim({ tplinkFuente: 'bloqueado' });
   await ir(page, casa, '/ajustes/fuentes');

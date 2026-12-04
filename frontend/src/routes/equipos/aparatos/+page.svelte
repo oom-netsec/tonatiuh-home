@@ -84,7 +84,7 @@
     <Cargar r={rPc} vacio={di('equipos.ningunaComputadoraReporta')}>{#snippet children(l)}{#each l as c (c.equipo)}{@const e = eq.datos?.find((x) => x.id === c.equipo)}<h2>{nombre(c.equipo)}</h2>{#if !reporta(c.leido)}{#if e}{@render callada(e, c.leido)}{/if}{:else}<dl class="temps"><div><dt>{di('equipos.procesador')}</dt><dd><Numero v={c.cpu} u="%" /></dd></div><div><dt>{di('equipos.memoria')}</dt><dd><Numero v={c.ram} u="%" /></dd></div>{#each c.discos?.length ? c.discos : [{ nombre: '', pct: c.disco }] as d (d.nombre)}<div><dt>{di('equipos.disco', { nombre: d.nombre })}</dt><dd class:txt={d.pct == null}>{#if d.pct == null}{di('equipos.sinDato2')}{:else}<Numero v={d.pct} u="%" />{/if}</dd></div>{/each}<div><dt>{di('equipos.encendida')}</dt><dd><Numero v={c.encendidoH} u="h" /></dd></div><div><dt>{di('equipos.ssh')}</dt><dd class="txt">{c.ssh == null ? di('equipos.sinDato2') : c.ssh ? di('equipos.abierto') : di('equipos.cerrado')}</dd></div></dl>{/if}<PcGrafica equipo={c.equipo} />{/each}{/snippet}</Cargar>
   </section>
   <section>
-    <h2>{di('equipos.routerEstudio')}</h2>
+    <h2>{di('equipos.routerTplink')}</h2>
     <Cargar r={rRouter}>{#snippet children(d)}<p><Estado e={d.enLinea ? 'ok' : 'caido'} /></p><p class="grande"><Numero v={d.clientes} u={di('equipos.clientes')} /></p>{/snippet}</Cargar>
   </section>
 </div>

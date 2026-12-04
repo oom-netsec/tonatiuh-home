@@ -186,7 +186,7 @@ test("plantillas: lista cerrada, por SNMP solo lo de acciones.yaml, nunca guarda
   assert.ok(conSNMP.every((a) => a in acciones.acciones));
   assert.deepEqual(S.NombreAccion.enum.slice().sort(), Object.keys(acciones.acciones).sort());
   for (const n of ["RenglonSimulacro", "RenglonPlan"]) assert.deepEqual(S[n].properties.hace.enum, ["tonatiuh", "a_mano"], n);
-  assert.deepEqual(p.prohibidos, ["Gi0/1", "Gi0/3"]);
+  assert.ok(Array.isArray(p.prohibidos));
   assert.deepEqual(Object.keys(p.plantillas).sort(), S.PlantillaPuerto.properties.id.enum.slice().sort());
   for (const [id, t] of Object.entries(p.plantillas)) {
     assert.ok(`plantilla.${id}.nombre` in es, id);

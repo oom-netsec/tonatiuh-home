@@ -2,7 +2,7 @@
 import { di } from '#lib/idioma/idioma.svelte';
 import { enPuerto } from '#lib/red/switches';
 export const FUENTE: Record<string, string> = {
-  get switch() { return di('operacion.switch'); }, get tplink() { return di('comun.tplinkEstudio'); }, get ewc() { return di('operacion.controladorWiFi'); }, get vecinos() { return di('operacion.redesVecinas'); }, get sondas() { return di('operacion.vigilancia'); }, get internet() { return di('operacion.internet'); }, get velocidad() { return di('operacion.pruebaVelocidad'); }, get consumo() { return di('operacion.consumoModem'); }, get computadora() { return di('operacion.computadora'); },
+  get switch() { return di('operacion.switch'); }, get tplink() { return di('comun.tplink'); }, get ewc() { return di('operacion.controladorWiFi'); }, get vecinos() { return di('operacion.redesVecinas'); }, get sondas() { return di('operacion.vigilancia'); }, get internet() { return di('operacion.internet'); }, get velocidad() { return di('operacion.pruebaVelocidad'); }, get consumo() { return di('operacion.consumoModem'); }, get computadora() { return di('operacion.computadora'); },
   get impresora() { return di('operacion.impresoraTinta'); }, get host() { return di('operacion.servidor'); }, get descubrimiento() { return di('operacion.descubrimiento'); }, get camaras() { return di('operacion.camaras'); }, get syslog() { return di('operacion.syslog'); }, get bambu() { return di('operacion.impresora3d'); },
 };
 const FIJA: Record<string, string> = {

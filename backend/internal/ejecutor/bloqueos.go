@@ -240,11 +240,11 @@ func (b *Bloqueos) quedan() (int, *time.Time) {
 
 // validar lo que se sabe sin el PIN.
 func (b *Bloqueos) validar(ctx context.Context, o ordenes.Bloqueo) error {
+	if len(b.faltan()) > 0 { // sin controlador no hay nada que cuidar: se dice primero (0.1, de fábrica)
+		return noConfigurado()
+	}
 	if b.red(o.Origen) == "" {
 		return fallo.Prohibido("origen", "Solo desde la red de la casa o la VPN").T("error.accion.origen")
-	}
-	if len(b.faltan()) > 0 {
-		return noConfigurado()
 	}
 	if o.Accion != ordenes.Bloquear && o.Accion != ordenes.Desbloquear {
 		return fallo.Invalido("accion", "Acción desconocida").T("error.accion.desconocida")

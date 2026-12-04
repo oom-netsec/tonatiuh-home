@@ -154,9 +154,11 @@ func correr(ruta, previo string, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	s, err := arranque.Secretos(c.Secretos)
-	if err != nil {
-		return err
+	s := map[string]registro.Secreto{} // de fábrica no hay secretos: los conectores que los piden dicen qué les falta
+	if c.Secretos != "" {
+		if s, err = arranque.Secretos(c.Secretos); err != nil {
+			return err
+		}
 	}
 	almacen := casa.Almacen{Carpeta: c.Almacen}
 	mods, ewc, portada, estados := modulos(log, c, s, almacen)
@@ -242,14 +244,17 @@ var orden = []string{"cisco-ios", "cisco-ewc", "sondas", "internet", "velocidad"
 
 var deFabrica = func(config) bool { return true } // 0.1: corren sin bloque
 
-// velocidadSi: sin bloque, lo que se contestó en el primer arranque; sin contestar todavía, sí.
-func velocidadSi(c config) bool {
+// velocidadDicho: lo que se contestó en el primer arranque sobre velocidad; dicho falso si todavía no se contesta.
+func velocidadDicho(c config) (si, dicho bool) {
 	var a struct{ Velocidad *bool }
 	if b, err := os.ReadFile(c.Ajustes); err == nil && json.Unmarshal(b, &a) == nil && a.Velocidad != nil {
-		return *a.Velocidad
+		return *a.Velocidad, true
 	}
-	return true
+	return false, false
 }
+
+// velocidadSi: se arma salvo que se haya dicho que no (sin contestar todavía, se arma pero no mide).
+func velocidadSi(c config) bool { si, dicho := velocidadDicho(c); return si || !dicho }
 
 var camaras = func(c config) bool { return c.Go2rtc != "" || len(c.FuentesCamaras) > 0 }
 
@@ -309,9 +314,11 @@ var armadores = map[string]armador{
 			v.URL = cmp.Or(c.Velocidad.URL, v.URL)
 		}
 		leer := func(ctx context.Context, o lectura.Ordenes) (any, error) {
-			// shortcut: si el asistente dice que no con el recolector corriendo, deja de medir pero sigue «corre» hasta el siguiente arranque
-			if c.Velocidad == nil && !velocidadSi(c) {
-				return nil, errors.New("apagada en el primer arranque")
+			// Sin bloque, solo mide si el primer arranque dijo que sí: antes nadie sale a internet. Se relee en cada vuelta, así que
+			// decir que sí no pide reiniciar.
+			// shortcut: si se dice que no con el recolector corriendo, no mide pero sigue «corre» hasta el siguiente arranque
+			if si, _ := velocidadDicho(c); c.Velocidad == nil && !si {
+				return nil, nil
 			}
 			return v.Leer(ctx, o)
 		}

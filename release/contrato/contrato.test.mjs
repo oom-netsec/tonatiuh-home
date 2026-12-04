@@ -384,13 +384,13 @@ test("cámaras genéricas: solo se lee, nada de PTZ, configuración ni credencia
 });
 
 // ── agentes (1.14) ──────────────────────────────────────────────────────────
-test("agentes: publican y nada más; credencial por equipo que se ve una vez; laptop-1 igual", () => {
+test("agentes: publican y nada más; credencial por equipo que se ve una vez; el formato plano se lee igual", () => {
   const a = yaml("contrato/agentes.yaml"), S = api.components.schemas;
   for (const x of ["suscribirse a un tema", "recibir órdenes o archivos", "ejecutar lo que mande Tonatiuh", "abrir un puerto", "publicar fuera de su tema"]) assert.ok(a.nunca.includes(x), x);
   assert.equal(a.conexion.protocolo, "mqtt");
   assert.ok(a.conexion.retener === false && a.conexion.qos === 0 && a.conexion.tema.includes("{usuario}"));
   assert.ok(a.topes.mensajeKb <= 16 && a.topes.minimoS >= 30 && a.topes.agentes <= 32);
-  assert.deepEqual(Object.keys(a.heredado).sort(), ["cpu", "disco_c", "disco_e", "encendido_h", "ram", "sshd"], "lo de laptop-1 se lee igual");
+  assert.deepEqual(Object.keys(a.heredado).sort(), ["cpu", "disco_c", "disco_e", "encendido_h", "ram", "sshd"], "el formato plano se lee igual");
   const ej = JSON.parse(a.ejemplo.mensaje);
   assert.ok(Object.keys(ej).every((k) => k in a.publica), "el ejemplo solo trae lo de la lista");
   assert.ok(Buffer.byteLength(a.ejemplo.mensaje) <= a.topes.mensajeKb * 1024);

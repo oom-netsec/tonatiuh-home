@@ -161,7 +161,7 @@ func TestRutasConDosSwitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	llave := firma.Llave("0123456789abcdef0123456789abcdef")
-	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(b.a, nil, &Luz{}, nil, Otro{Clave: "sotano", A: s}))}
+	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(b.a.guardia, b.a, nil, &Luz{}, nil, Otro{Clave: "sotano", A: s}))}
 	go srv.Serve(l)
 	defer srv.Close()
 	cl := firma.NuevoCliente(ruta, llave)
@@ -309,7 +309,7 @@ func TestPermisoYPlanDeOtroSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	llave := firma.Llave("0123456789abcdef0123456789abcdef")
-	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(b.a, nil, &Luz{}, nil, Otro{Clave: "sotano", A: s}))}
+	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(b.a.guardia, b.a, nil, &Luz{}, nil, Otro{Clave: "sotano", A: s}))}
 	go srv.Serve(l)
 	defer srv.Close()
 	cl := firma.NuevoCliente(ruta, llave)

@@ -129,48 +129,69 @@ func correr(ruta string, log *slog.Logger) error {
 	if err := arranque.LeerConfig(ruta, &c); err != nil {
 		return err
 	}
-	if c.Socket == "" || c.Protegidos == "" || c.Diario == "" || !c.Switch.Is4() || len(c.LAN) == 0 {
-		return errors.New("configuración incompleta: socket, protegidos, diario, switch y lan son obligatorios")
+	// 0.1: de fábrica no hay aparatos; el ejecutor arranca sano y cada escritura sin su bloque dice no_configurado
+	if c.Socket == "" || c.Diario == "" {
+		return errors.New("configuración incompleta: socket y diario son obligatorios")
+	}
+	if c.PIN == "" {
+		c.PIN = filepath.Join(filepath.Dir(c.Diario), "pin.env") // lo escribe el primer arranque
 	}
 	llave, err := firma.LeerLlave(c.Llave)
 	if err != nil {
 		return err
 	}
-	s, err := arranque.Secretos(c.Secretos)
-	if err != nil {
-		return err
+	s := map[string]registro.Secreto{}
+	if c.Secretos != "" {
+		if s, err = arranque.Secretos(c.Secretos); err != nil {
+			return err
+		}
 	}
-	sw, err := snmp.Nuevo(snmp.Config{Host: c.Switch.String(), Puerto: c.Puerto, Usuario: s["SW_RW_USUARIO"].Valor(), Auth: s["SW_RW_AUTH"], Priv: s["SW_RW_PRIV"]})
-	if err != nil {
-		return err
-	}
-	defer sw.Cerrar()
 	g := ejecutor.NuevaGuardia(c.PIN, time.Now)
 	if !g.Activa() {
-		log.Warn("sin PIN: las acciones están desactivadas")
+		log.Warn("sin PIN: las acciones están desactivadas hasta el primer arranque")
 	}
 	turno, copias := &ejecutor.Turno{}, &sync.Mutex{} // una acción o un plan a la vez, y una copia a la vez, en todos los switches
-	a, err := ejecutor.Nuevas(ejecutor.Config{Protegidos: c.Protegidos, Diario: c.Diario, LAN: c.LAN, VPN: c.VPN, Turno: turno}, sw, g, log, time.Now)
-	if err != nil {
-		return err
-	}
-	cp := &ejecutor.Copiador{Acciones: a, E: sw, Switch: c.Switch, Escucha: c.TFTP, Publicado: os.Getenv("TFTP_PUBLICADO") == "si"} // lo pone la misma capa que publica el puerto
-	if c.IPPropia != nil {
-		cp.Propia = *c.IPPropia
+	var a *ejecutor.Acciones
+	var cp *ejecutor.Copiador
+	red := ejecutor.Red(c.LAN, c.VPN)
+	// el switch, solo completo (IPv4, lan, protegidos legibles y credenciales SNMP); a medias se dice y se sigue sin él
+	sinSwitch := func(por string) { log.Warn("sin switch: las acciones de puerto dicen no_configurado", "motivo", por) }
+	switch {
+	case !c.Switch.IsValid():
+		sinSwitch("no está en la configuración")
+	case !c.Switch.Is4() || c.Protegidos == "" || len(c.LAN) == 0:
+		sinSwitch("con switch hacen falta lan y protegidos")
+	default:
+		sw, err := snmp.Nuevo(snmp.Config{Host: c.Switch.String(), Puerto: c.Puerto, Usuario: s["SW_RW_USUARIO"].Valor(), Auth: s["SW_RW_AUTH"], Priv: s["SW_RW_PRIV"]})
+		if err != nil {
+			sinSwitch(err.Error())
+			break
+		}
+		defer sw.Cerrar()
+		if a, err = ejecutor.Nuevas(ejecutor.Config{Protegidos: c.Protegidos, Diario: c.Diario, LAN: c.LAN, VPN: c.VPN, Turno: turno}, sw, g, log, time.Now); err != nil {
+			sinSwitch(err.Error()) // sin su lista de protegidos no se toca nada
+			a = nil
+			break
+		}
+		cp = &ejecutor.Copiador{Acciones: a, E: sw, Switch: c.Switch, Escucha: c.TFTP, Publicado: os.Getenv("TFTP_PUBLICADO") == "si"} // lo pone la misma capa que publica el puerto
+		if c.IPPropia != nil {
+			cp.Propia = *c.IPPropia
+		}
+		red = a.Red
 	}
 	luz := &ejecutor.Luz{Log: log}
 	if c.Bambu != nil {
-		b, err := bambu.NuevaCuenta(c.Bambu.Servidor, filepath.Join(filepath.Dir(c.Diario), "bambu-cliente"), s)
-		if err != nil {
-			return err
+		if b, err := bambu.NuevaCuenta(c.Bambu.Servidor, filepath.Join(filepath.Dir(c.Diario), "bambu-cliente"), s); err != nil {
+			log.Warn("sin la luz de la impresora 3D: dice no_configurado", "motivo", err) // a medias no detiene al ejecutor
+		} else {
+			luz.Cuenta = &b
 		}
-		luz.Cuenta = &b
 	}
 	wifi := ejecutor.ConfigWifi{Diario: ejecutor.RutaBloqueos(c.Diario)}
 	if c.EWC != nil {
 		wifi.Config = controlador.Config{Direccion: c.EWC.Direccion, Carpeta: filepath.Dir(c.Secretos)}
 	}
-	bl, err := ejecutor.NuevosBloqueos(wifi, g, a.Red, log, time.Now)
+	bl, err := ejecutor.NuevosBloqueos(wifi, g, red, log, time.Now)
 	if err != nil {
 		return err
 	}
@@ -181,11 +202,17 @@ func correr(ruta string, log *slog.Logger) error {
 	ctx, fin := arranque.Contexto()
 	defer fin()
 	log.Info("escuchando", "socket", c.Socket, "version", arranque.Version)
-	cp.Turno = copias
-	otros, cerrar := armarOtros(c, s, g, turno, copias, log)
-	defer cerrar()
-	err = arranque.Servir(ctx, l, firma.Exigir(llave, time.Now, ejecutor.Servidor(a, cp, luz, bl, otros...)), 90*time.Second)
-	a.Esperar() // una acción en curso termina antes de salir
+	var otros []ejecutor.Otro
+	if cp != nil {
+		cp.Turno = copias
+		var cerrar func()
+		otros, cerrar = armarOtros(c, s, g, turno, copias, log) // los demás switches, solo si hay principal
+		defer cerrar()
+	}
+	err = arranque.Servir(ctx, l, firma.Exigir(llave, time.Now, ejecutor.Servidor(g, a, cp, luz, bl, otros...)), 90*time.Second)
+	if a != nil {
+		a.Esperar() // una acción en curso termina antes de salir
+	}
 	for _, x := range otros {
 		x.A.Esperar()
 	}

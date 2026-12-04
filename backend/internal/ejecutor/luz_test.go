@@ -49,7 +49,7 @@ func TestLuzDeLaImpresora3D(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(nil, nil, luz, nil))}
+	srv := &http.Server{Handler: firma.Exigir(llave, time.Now, Servidor(nil, nil, nil, luz, nil))}
 	defer srv.Close()
 	go srv.Serve(ls)
 	pedir := func(k firma.Llave) *fallo.Fallo {

@@ -216,21 +216,26 @@ func (a *Acciones) verVista(ctx context.Context) (*vista, error) {
 }
 
 // Red de la que viene: lan, vpn o ninguna.
-func (a *Acciones) Red(origen string) string {
-	ip, err := netip.ParseAddr(origen)
-	if err != nil {
+func (a *Acciones) Red(origen string) string { return Red(a.c.LAN, a.c.VPN)(origen) }
+
+// Red: de qué red viene un origen, sin switch (0.1: el ejecutor arranca sin aparatos).
+func Red(lan, vpn []netip.Prefix) func(string) string {
+	return func(origen string) string {
+		ip, err := netip.ParseAddr(origen)
+		if err != nil {
+			return ""
+		}
+		dentro := func(l []netip.Prefix) bool {
+			return slices.ContainsFunc(l, func(p netip.Prefix) bool { return p.Contains(ip.Unmap()) })
+		}
+		switch {
+		case dentro(lan):
+			return "lan"
+		case dentro(vpn):
+			return "vpn"
+		}
 		return ""
 	}
-	dentro := func(l []netip.Prefix) bool {
-		return slices.ContainsFunc(l, func(p netip.Prefix) bool { return p.Contains(ip.Unmap()) })
-	}
-	switch {
-	case dentro(a.c.LAN):
-		return "lan"
-	case dentro(a.c.VPN):
-		return "vpn"
-	}
-	return ""
 }
 
 type validada struct {

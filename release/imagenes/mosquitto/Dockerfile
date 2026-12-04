@@ -5,8 +5,9 @@ FROM ${BASE} AS origen
 FROM scratch
 COPY --from=origen / /
 COPY salud /salud
-COPY mosquitto.conf /etc/tonatiuh/
+COPY mosquitto.conf vigilante.sh /etc/tonatiuh/
 # del usuario con que corre (compose) y de nadie más: mosquitto avisa si otros pueden leerla y las versiones siguientes se niegan
 COPY --chown=2006:2006 --chmod=0700 acl /etc/tonatiuh/
 USER 65532
-ENTRYPOINT ["/usr/sbin/mosquitto", "-c", "/etc/tonatiuh/mosquitto.conf"]
+# el vigilante arranca mosquitto y lo recarga cuando el núcleo cambia agentes o certificado (sh de la imagen de origen)
+ENTRYPOINT ["/bin/sh", "/etc/tonatiuh/vigilante.sh"]

@@ -5,10 +5,11 @@ cd "$(dirname "$(readlink -f "$0")")/../.."; source release/entorno.sh
 mapfile -d '' guiones < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.githooks/*')
 "$(release/herramientas/traer.sh shellcheck)" -x -P SCRIPTDIR "${guiones[@]}"; echo "  ✓ shellcheck (${#guiones[@]} guiones)"
 # instalar.sh y la CLI corren en sh (Alpine no trae bash)
-"$(release/herramientas/traer.sh shellcheck)" -s sh release/instalar.sh release/tonatiuh; echo "  ✓ POSIX sh: instalar.sh y tonatiuh"
+"$(release/herramientas/traer.sh shellcheck)" -s sh release/instalar.sh release/tonatiuh release/imagenes/mosquitto/vigilante.sh; echo "  ✓ POSIX sh: instalar.sh, tonatiuh y el vigilante"
 for g in "${guiones[@]}"; do [[ $g =~ ^release/(entorno.sh|contrato/) ]] || [ -x "$g" ] || { echo "  ✗ $g no es ejecutable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ el guardián se pone rojo con lo que debe"
 for r in 172.31.250 172.31.251; do RED_BASE=$r python3 -I release/pruebas/politica.py >/dev/null; done; echo "  ✓ política de contenedores"
+release/pruebas/vigilante_test.sh >/dev/null; echo "  ✓ vigilante de mosquitto"
 for p in release/pruebas/instalador/*_test.sh; do "$p" >/dev/null || { echo "  ✗ $p"; "$p" | grep -v ✓; exit 1; }; done; echo "  ✓ instalador y CLI"
 (cd release/herramientas/salud && test -z "$(gofmt -l .)" && go vet ./... && go test ./... >/dev/null); echo "  ✓ salud"
 node --test release/pruebas/presupuesto.test.mjs >/dev/null; echo "  ✓ medidor de peso"

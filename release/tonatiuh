@@ -2,7 +2,7 @@
 # Tonatiuh en este equipo: instalar, estado, actualizar, respaldar, recuperar, desinstalar y registro. POSIX sh (Alpine no trae bash).
 # Uso: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--instalar-motor]
 #                        [--cortafuegos si|no] [--avahi si|no]
-#      tonatiuh estado | registro [servicio] | recuperar | respaldar | actualizar <paquete>
+#      tonatiuh estado | registro [servicio] | recuperar | respaldar | actualizar <paquete> | crear-admin <usuario>
 #      tonatiuh desinstalar [--si] [--borrar-datos]
 # Antes de tocar el equipo dice el plan y pide confirmación; --plan solo lo dice. Todo lo que pone queda en
 # $TONATIUH_RAIZ/instalacion.json y «desinstalar» deshace eso y nada más. Los datos solo se borran con --borrar-datos y una
@@ -109,11 +109,14 @@ anotar() { # tipo valor
 }
 cosas() { sed -n 's/^  {"tipo": "\([^"]*\)", "valor": "\([^"]*\)"},$/\1 \2/p' "$MANIFIESTO"; }
 
-poner_dir() { # ruta modo [uid]   (las carpetas de arriba que falten se crean y se anotan también)
+# dueño: «uid» o «uid:gid»
+duenio() { case $1 in *:*) echo "$1" ;; *) echo "$1:$1" ;; esac; }
+poner_dir() { # ruta modo [dueño]   (las carpetas de arriba que falten se crean y se anotan también)
   [ -d "$1" ] && return 0
   [ -d "$(dirname "$1")" ] || poner_dir "$(dirname "$1")" 755
-  anotar dir "$1"; mkdir "$1"; chmod "$2" "$1"
-  [ -z "${3:-}" ] || [ -n "$SIS" ] || chown "$3:$3" "$1"
+  anotar dir "$1"; mkdir "$1"
+  [ -z "${3:-}" ] || chown "$(duenio "$3")" "$1"
+  chmod "$2" "$1"   # después del chown, que borra el setgid
 }
 # La raíz es lo primero y el manifiesto vive en ella: se crea con sus carpetas de arriba y luego se anotan, de arriba abajo.
 # shortcut: un corte entre el mkdir y el anotar deja carpetas vacías sin anotar; si molesta, anotar en un temporal y moverlo.
@@ -125,11 +128,11 @@ poner_raiz_primero() {
   for d in $faltan; do anotar dir "$d"; done
   chmod 755 "$RAIZ"
 }
-poner_archivo() { # ruta modo [uid] < contenido
+poner_archivo() { # ruta modo [dueño] < contenido
   [ -d "$(dirname "$1")" ] || poner_dir "$(dirname "$1")" 755
   [ -e "$1" ] || anotar archivo "$1"
   cat >"$1.nuevo"; chmod "$2" "$1.nuevo"
-  [ -z "${3:-}" ] || [ -n "$SIS" ] || chown "$3:$3" "$1.nuevo"
+  [ -z "${3:-}" ] || chown "$(duenio "$3")" "$1.nuevo"
   mv "$1.nuevo" "$1"
 }
 azar() { head -c 32 /dev/urandom | od -An -vtx1 | tr -d ' \n'; }
@@ -242,10 +245,18 @@ poner_raiz() {
   poner_dir "$RAIZ" 755
   for d in config compose respaldos; do poner_dir "$RAIZ/$d" 755; done
   poner_dir "$RAIZ/secretos" 711
-  poner_dir "$RAIZ/datos" 700 2001; poner_dir "$RAIZ/ancla" 700 2001; poner_dir "$RAIZ/agentes" 700 2001
+  poner_dir "$RAIZ/datos" 700 2001; poner_dir "$RAIZ/ancla" 700 2001; poner_dir "$RAIZ/copias" 700 2001
+  # compartidas por grupo (setgid: lo que el núcleo escribe hereda el grupo de quien lo lee)
+  poner_dir "$RAIZ/agentes" 2770 2001:2006   # mosquitto lee passwd y ACL y escribe su acuse
+  poner_dir "$RAIZ/mqtt" 2750 2001:2006      # mosquitto lee el certificado de 8883
+  poner_dir "$RAIZ/ajustes" 2750 2001:2002   # el recolector lee lo del primer arranque
+  poner_dir "$RAIZ/pin" 700 2003
+  for f in agentes.passwd agentes.acl; do   # vacíos: mosquitto arranca sin agentes; el núcleo los reemplaza
+    [ -e "$RAIZ/agentes/$f" ] || : | poner_archivo "$RAIZ/agentes/$f" 640 2001:2006
+  done
   poner_dir "$RAIZ/almacen" 700 2002; poner_dir "$RAIZ/ejecutor" 700 2003; poner_dir "$RAIZ/puerta" 700 2004
   poner_dir "$RAIZ/mosquitto" 700 2006
-  if [ ! -d "$RAIZ/syslog" ]; then poner_dir "$RAIZ/syslog" 2750 2002; [ -n "$SIS" ] || chgrp 2106 "$RAIZ/syslog"; fi
+  poner_dir "$RAIZ/syslog" 2750 2002:2106
   for s in nucleo recolector ejecutor go2rtc mosquitto; do poner_dir "$RAIZ/secretos/$s" 700 "$(uid_de "$s")"; done
   # llaves entre servicios: nacen aquí, al azar, y nadie más las ve
   for par in nucleo/llave-recolector:recolector/llave-nucleo nucleo/llave-ejecutor:ejecutor/llave-nucleo; do
@@ -306,7 +317,7 @@ EOF
     : | poner_archivo "$RAIZ/secretos/mosquitto/passwd" 600 2006
     $MOTOR run --rm --user 0 --entrypoint mosquitto_passwd -v "$RAIZ/secretos/mosquitto:/s:z" \
       "$ETIQUETA/mosquitto:$VERSION" -b /s/passwd recolector "$c" >/dev/null
-    [ -n "$SIS" ] || chown 2006:2006 "$RAIZ/secretos/mosquitto/passwd"
+    chown 2006:2006 "$RAIZ/secretos/mosquitto/passwd"
   fi
 }
 
@@ -441,7 +452,8 @@ desinstalar() {
   while [ $# -gt 0 ]; do case $1 in --si) SI=1 ;; --borrar-datos) BORRAR=1 ;; *) morir "desinstalar [--si] [--borrar-datos]" ;; esac; shift; done
   [ -f "$MANIFIESTO" ] || morir "no hay manifiesto en $MANIFIESTO: nada que deshacer"
   VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFIESTO")
-  DATOS="$RAIZ/datos $RAIZ/ancla $RAIZ/agentes $RAIZ/almacen $RAIZ/ejecutor $RAIZ/puerta $RAIZ/mosquitto $RAIZ/syslog $RAIZ/secretos $RAIZ/respaldos"
+  DATOS="$RAIZ/datos $RAIZ/ancla $RAIZ/agentes $RAIZ/almacen $RAIZ/ejecutor $RAIZ/puerta $RAIZ/mosquitto $RAIZ/syslog $RAIZ/secretos $RAIZ/respaldos
+    $RAIZ/copias $RAIZ/mqtt $RAIZ/ajustes $RAIZ/pin"
   decir "Se deshace lo que dice $MANIFIESTO, al revés:"
   cosas | sed 's/^/  /'
   if [ "$BORRAR" = 1 ]; then decir "  y se BORRAN los datos: $DATOS"; else decir "  los datos se quedan en $RAIZ (para borrarlos: --borrar-datos)"; fi
@@ -500,6 +512,16 @@ estado() {
   codigo
 }
 
+# el administrador de respaldo, por si se pierde el acceso; el núcleo se detiene mientras (lo exige su candado)
+crear_admin() {
+  u=${1:-}; [ -n "$u" ] || morir "crear-admin <usuario>"
+  cargar_entorno
+  compose stop nucleo
+  r=0; compose run --rm --no-deps nucleo -crear-admin "$u" || r=$?
+  compose start nucleo
+  return "$r"
+}
+
 respaldar() {
   cargar_entorno
   f=$RAIZ/respaldos/tonatiuh-$(date +%Y%m%d-%H%M%S).tar.gz
@@ -534,6 +556,7 @@ case $orden in
   estado) estado ;;
   registro) cargar_entorno; compose logs --tail 200 "$@" ;;
   recuperar) cargar_entorno; compose up -d --wait ;;
+  crear-admin) crear_admin "$@" ;;
   respaldar) respaldar ;;
   actualizar) actualizar "$@" ;;
   *) sed -n '2,8p' "$0" >&2; exit 2 ;;

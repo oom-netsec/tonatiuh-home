@@ -7,19 +7,22 @@ import copy, ipaddress, json, pathlib, re, subprocess, sys
 R = pathlib.Path(__file__).resolve().parents[2]
 C = R / "release/compose"
 UID = {"puerta": 2004, "nucleo": 2001, "recolector": 2002, "ejecutor": 2003, "go2rtc": 2005, "mosquitto": 2006}
-PUERTOS = {"puerta": {(8443, "tcp"), (8081, "tcp")}, "recolector": {(5514, "udp")}, "go2rtc": {(8555, "tcp"), (8555, "udp")}, "mosquitto": {(1883, "tcp")}}
+PUERTOS = {"puerta": {(8443, "tcp"), (8081, "tcp")}, "recolector": {(5514, "udp")}, "go2rtc": {(8555, "tcp"), (8555, "udp")}, "mosquitto": {(1883, "tcp"), (8883, "tcp")}}
 REDES = {"puerta": {"entrada", "interna"}, "nucleo": {"interna"}, "recolector": {"lectura", "mqtt"}, "ejecutor": {"escritura"}, "go2rtc": {"video"}, "mosquitto": {"mqtt", "mqtt-lan"}}
 INTERNAS = {"interna", "mqtt"}
 RAIZ = "/opt/tonatiuh"
 # quién escribe en cada cosa; lo demás se monta de solo lectura
-ESCRIBE = {"puerta": {RAIZ + "/puerta"}, "nucleo": {RAIZ + "/datos", RAIZ + "/ancla", RAIZ + "/agentes", "zocalo-nucleo"}, "recolector": {RAIZ + "/almacen", RAIZ + "/syslog", "zocalo-recolector"},
-           "ejecutor": {RAIZ + "/ejecutor", "zocalo-ejecutor"}, "go2rtc": {"zocalo-video"}, "mosquitto": {RAIZ + "/mosquitto"}}
+ESCRIBE = {"puerta": {RAIZ + "/puerta"}, "nucleo": {RAIZ + "/datos", RAIZ + "/ancla", RAIZ + "/agentes", RAIZ + "/mqtt", RAIZ + "/ajustes", RAIZ + "/copias", "zocalo-nucleo"}, "recolector": {RAIZ + "/almacen", RAIZ + "/syslog", "zocalo-recolector"},
+           "ejecutor": {RAIZ + "/ejecutor", RAIZ + "/pin", "zocalo-ejecutor"}, "go2rtc": {"zocalo-video"}, "mosquitto": {RAIZ + "/mosquitto", RAIZ + "/agentes"}}
 # la configuración de cada servicio la escribe el instalador; la puerta trae su Caddyfile en la imagen
 CONFIG = {n: f"{RAIZ}/config/{n}.json" for n in ("nucleo", "recolector", "ejecutor")}
-LEE = {"puerta": {"zocalo-video"}, "nucleo": {"zocalo-recolector", "zocalo-ejecutor", RAIZ + "/syslog"}, "recolector": {"zocalo-nucleo", "zocalo-video"}}
+LEE = {"puerta": {"zocalo-video"}, "nucleo": {"zocalo-recolector", "zocalo-ejecutor", RAIZ + "/syslog"}, "recolector": {"zocalo-nucleo", "zocalo-video", RAIZ + "/ajustes"},
+       "mosquitto": {RAIZ + "/mqtt"}}
 # redes de la LAN de ejemplo: ninguna red de compose puede chocar con ellas
 CASA = [ipaddress.ip_network(x) for x in ("192.0.2.0/24", "198.51.100.0/24")]
 ETIQUETA = "tonatiuh-producto"
+# lo que cada servicio necesita montado (destino dentro del contenedor): el contrato con Backend 0.1
+REQUIERE = {"nucleo": {"/mqtt", "/ajustes", "/copias", "/agentes"}, "recolector": {"/ajustes"}, "ejecutor": {"/pin"}, "mosquitto": {"/agentes", "/mqtt"}}
 TOPE_MB = 750
 PROHIBIDO = ("privileged", "cap_add", "devices", "device_cgroup_rules", "pid", "ipc", "userns_mode", "uts", "cgroup", "cgroup_parent", "volumes_from", "env_file", "extra_hosts", "build", "gpus", "credential_spec", "oom_kill_disable", "runtime", "use_api_socket", "network_mode")
 
@@ -88,6 +91,8 @@ def revisar(c, tftp=False):
             if re.search(r"(?i)clave|contras|pass|secret|token|(^|_)pin($|_)|(^|_)key|llave", k): falta(f"¿secreto en variable? {k}")
         if n == "ejecutor" and ((s.get("environment") or {}).get("TFTP_PUBLICADO") == "si") != any(p.get("target") == 6969 for p in s.get("ports") or []): falta("TFTP_PUBLICADO va con su puerto y solo con él")
         if s.get("secrets") or s.get("configs"): falta("secrets/configs de compose")
+        faltan = REQUIERE.get(n, set()) - {v["target"] for v in s.get("volumes", [])}
+        if faltan: falta(f"no monta {sorted(faltan)}")
     total = sum(int(s.get("mem_limit") or 0) for s in c["services"].values()) / 2**20
     if total > TOPE_MB: no(f"memoria: {total:.0f} MB > {TOPE_MB}")
     vistas = []
@@ -127,6 +132,9 @@ MALOS = {
     "el dispositivo del firmware": s("recolector", devices=[{"source": "/dev/vcio", "target": "/dev/vcio", "permissions": "rw"}]),
     "start_interval": lambda c: c["services"]["nucleo"]["healthcheck"].update(start_interval="1s"), "otro proyecto": lambda c: c.update(name="tonatiuh"),
     "bind sin etiqueta SELinux": lambda c: c["services"]["nucleo"]["volumes"][0]["bind"].pop("selinux"),
+    "el recolector escribe los ajustes": lambda c: next(v for v in c["services"]["recolector"]["volumes"] if v["source"].endswith("/ajustes")).pop("read_only"),
+    "mosquitto escribe el certificado": lambda c: next(v for v in c["services"]["mosquitto"]["volumes"] if v["source"].endswith("/mqtt")).pop("read_only"),
+    "el ejecutor a los ajustes": monta("ejecutor", type="bind", source=RAIZ + "/ajustes", target="/a", read_only=True, bind=BIND),
     "dice TFTP sin publicarlo": lambda c: c["services"]["ejecutor"].setdefault("environment", {}).update(TFTP_PUBLICADO="si"),
     "secreto en variable": lambda c: c["services"]["nucleo"]["environment"].update(SW_PASSWORD="x"), "sysctl de más": s("nucleo", sysctls={"net.ipv4.ip_forward": "1"}), "ping para todos": s("recolector", sysctls={"net.ipv4.ping_group_range": "0 2147483647"}), "PIN en variable": lambda c: c["services"]["ejecutor"]["environment"].update(PIN="x"), "env_file": s("nucleo", env_file=["x.env"]),
     "servicio nuevo": lambda c: c["services"].update(otro=copy.deepcopy(c["services"]["nucleo"])), "red interna con salida": lambda c: c["networks"]["interna"].update(internal=False), "red que choca con la casa": lambda c: c["networks"]["video"]["ipam"].update(config=[{"subnet": "192.0.2.0/28"}]),

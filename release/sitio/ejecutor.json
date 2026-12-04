@@ -2,7 +2,7 @@
   "socket": "/run/ejecutor/ejecutor.sock",
   "llave": "/run/secretos/llave-nucleo",
   "secretos": "/run/secretos/ejecutor.env",
-  "pin": "/run/secretos/pin.env",
+  "pin": "/pin/pin.env",
   "protegidos": "/run/secretos/protegidos.json",
   "diario": "/estado/acciones.jsonl",
   "tftp": "0.0.0.0:6969",

@@ -78,7 +78,7 @@ scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFil
 "${S[@]}" "find / -xdev \\( -path /proc -o -path /sys -o -path /run -o -path /tmp -o -path /var -o -path /root \\) -prune -o -print 2>/dev/null | sort" >"$T/antes.txt"
 "${S[@]}" "cd /root && tar xzf ${paquete##*/} && env $proxy_env sh $v/instalar.sh --si --instalar-motor --cortafuegos si" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
-bien "instalado ($(grep -m1 'motor:' "$T/instalar.log" | sed 's/^ *//; s/;.*//'))"
+bien "instalado ($("${S[@]}" 'command -v docker >/dev/null && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null))"
 
 esperar 300 sano || rojo "la portada o /viva no contestan"
 bien "portada y API"
@@ -106,7 +106,9 @@ esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
 esperar 600 sano || rojo "tras reiniciar, la portada o /viva no contestan"
 "${S[@]}" 'tonatiuh estado' >"$T/estado-reinicio.txt" 2>&1
 grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras reiniciar hay servicios mal: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
-[ "$(api /sesion/preferencias -o /dev/null -w '%{http_code}')" = 200 ] || rojo "tras reiniciar se perdió la sesión o los datos"
+# los datos siguen: la misma cuenta entra y el asistente del primer arranque ya no existe
+[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
+[ "$(api /primer-arranque | jq -r .pendiente)" = false ] || rojo "tras reiniciar el primer arranque volvió a estar pendiente"
 bien "reinicio: todo volvió solo y los datos siguen"
 
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||

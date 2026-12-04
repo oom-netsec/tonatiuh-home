@@ -1,0 +1,14 @@
+{
+  "escucha": "0.0.0.0:8080",
+  "hosts": ["${IP_LAN}", "${IP_VPN}", "${NOMBRE}", "127.0.0.1"],
+  "puertas": ["172.31.250.16/28", "172.31.251.16/28", "172.31.252.16/28", "172.31.253.16/28"],
+  "zona": "${TZ}",
+  "datos": "/datos",
+  "syslog": "/syslog",
+  "oui": "/usr/share/ieee-data/oui.txt",
+  "ancla": "/ancla/bitacora.json",
+  "interno": "/run/nucleo/nucleo.sock",
+  "recolector": {"socket": "/run/recolector/recolector.sock", "llave": "/run/secretos/llave-recolector"},
+  "agentes": {"carpeta": "/agentes"},
+  "ejecutor": {"socket": "/run/ejecutor/ejecutor.sock", "llave": "/run/secretos/llave-ejecutor"}
+}

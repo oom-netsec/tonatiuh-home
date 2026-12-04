@@ -1,0 +1,45 @@
+[
+ {
+  "equipo": "AP Cisco (Sala, Cuarto, Terraza)",
+  "pasos": [
+   "En Switch, mira el puerto del AP (Sala Gi0/5, Cuarto Gi0/6, Terraza Gi0/7): que entregue PoE. Prueba «Reiniciar PoE» antes de darlo por muerto.",
+   "Sala lleva el EWC dentro: si muere, se cae todo el Wi-Fi Cisco. Mientras tanto queda el TP-Link del estudio.",
+   "Conecta el nuevo en el mismo puerto y espera a que se una al EWC (sale en Resumen).",
+   "Ponle en el EWC el mismo nombre que el anterior: con eso el mapa y el historial siguen. Lo haces tú: esta app no cambia el EWC.",
+   "Revisa que su dominio regulatorio sirva para México: el 3802I-B de Terraza no prende 5 GHz por eso."
+  ]
+ },
+ {
+  "equipo": "Switch 3560-CX",
+  "pasos": [
+   "Su configuración está en la pestaña Respaldos: descárgala (PIN) y pégala por consola. Los usuarios SNMPv3 no salen en ella: hay que crearlos de nuevo.",
+   "Al nuevo: la misma IP, las mismas VLANs, SNMPv3 (lectura y escritura) y el syslog hacia la Pi.",
+   "Conecta los cables en los mismos puertos: los protegidos y los nombres van por número de puerto.",
+   "Los APs necesitan PoE: suman unos 30 W."
+  ]
+ },
+ {
+  "equipo": "Módem Proveedor",
+  "pasos": [
+   "Va en Gi0/1 y es la puerta de enlace. Al nuevo hay que ponerle la misma IP y el mismo rango de DHCP (están en Direcciones).",
+   "Repite las reservas de las cámaras y el reenvío de puertos «casa-vpn» hacia la Pi, o la VPN no entra.",
+   "Deja su Wi-Fi apagado, como estaba."
+  ]
+ },
+ {
+  "equipo": "TP-Link del estudio",
+  "pasos": [
+   "Va en Gi0/3 con la IP .7, en modo AP y con DHCP apagado. Por él llega la Raspberry al switch.",
+   "Al nuevo: los mismos nombres de red y contraseñas, para que la Raspberry se conecte sola.",
+   "Gi0/3 está protegido en esta app: no se puede apagar desde aquí."
+  ]
+ },
+ {
+  "equipo": "Raspberry del panel",
+  "pasos": [
+   "Graba el zip más nuevo de ~/Documents/Zylant-Pi-Backups en otra SD; los pasos están en LEEME-RESTAURAR.txt de esa carpeta.",
+   "Si cambia la Raspberry, cambia su MAC: revisa que siga con su misma IP.",
+   "El código también está en GitHub (privado); las contraseñas solo en los respaldos."
+  ]
+ }
+]

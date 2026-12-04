@@ -1,0 +1,197 @@
+# Puerta de Tonatiuh. release/construir.sh lo adapta a JSON con release/sitio/sitio.conf y viaja con la versión: en la Pi nadie lo edita.
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	auto_https disable_redirects
+	default_sni {$IP_LAN} # quien entra por IP no manda nombre; construir.sh pone la de la VPN en su puerto
+	storage file_system /data
+	grace_period 5s
+	log {
+		level WARN
+		# un error guarda la petición entera: ni el PIN ni la clave del video pueden quedar en el registro (la cookie ya la tapa Caddy)
+		format filter {
+			wrap json
+			request>headers>X-Pin delete
+			request>uri query {
+				replace clave TAPADA
+			}
+		}
+	}
+	pki {
+		ca local {
+			name Tonatiuh
+			# La llave de la raíz nunca está en la Pi; la intermedia solo puede firmar los nombres de abajo (release/ca/crear-ca.sh)
+			root {
+				cert /data/raiz.crt
+			}
+			intermediate {
+				cert /run/secretos/intermedia.crt
+				key /run/secretos/intermedia.key
+			}
+		}
+	}
+	servers {
+		protocols h1 h2
+		max_header_size 32KB
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+(sitio) {
+	tls {
+		issuer internal {
+			ca local
+			lifetime 48h
+		}
+	}
+
+	# Docker publica por delante de ufw: aquí se repite que solo entran la LAN, la VPN y la propia Pi (su lado del puente)
+	@ajeno not remote_ip {$RED_LAN} {$RED_VPN} {$PUENTE}
+
+	# route: en el orden escrito. Sin él, Caddy reordena y el filtro de red quedaría después de todo
+	route {
+		abort @ajeno
+
+		header {
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			Cross-Origin-Opener-Policy same-origin
+			Cross-Origin-Resource-Policy same-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			-Server
+			-Via
+			defer
+		}
+		# Sin HSTS a propósito: obligaría HTTPS también en el puerto que entrega el certificado (y en una IP no aplica).
+
+		handle /api/v1/* {
+			# importar acepta un archivo de hasta 8 MiB (contrato 1.15): ahí, 9 MiB para el archivo y su envoltura; lo demás, 4 MB
+			@importar path /api/v1/ajustes/importar /api/v1/ajustes/importar/*
+			@resto not path /api/v1/ajustes/importar /api/v1/ajustes/importar/*
+			request_body @importar {
+				max_size 9MiB
+			}
+			request_body @resto {
+				max_size 4MB
+			}
+			header ?Cache-Control no-store
+			reverse_proxy nucleo:8080 {
+				# SSE: cada evento sale al momento y sin tope de duración
+				flush_interval -1
+				transport http {
+					dial_timeout 3s
+					compression off
+				}
+			}
+		}
+
+		# Video: solo estas dos rutas de go2rtc, solo con permiso del núcleo y solo con un nombre de cámara.
+		# Lo demás de su API sabe contraseñas o crea flujos; y «src» con una URL haría que go2rtc la abriera.
+		@flujo {
+			path /video/ws /video/mse /video/webrtc
+			method GET POST
+			vars_regexp {query.src} ^[a-z0-9_-]{1,64}$
+		}
+		handle @flujo {
+			request_body {
+				max_size 64KB
+			}
+			header ?Cache-Control no-store
+			route {
+				forward_auth nucleo:8080 {
+					uri /interno/video
+				}
+				# el mismo WebSocket sirve para WebRTC y MSE; solo pasa «src», ya revisado
+				@ws path /video/ws /video/mse
+				rewrite @ws /api/ws?src={query.src}
+				rewrite /video/webrtc /api/webrtc?src={query.src}
+				reverse_proxy unix//run/video/go2rtc.sock {
+					header_up -Cookie
+					header_up -Authorization
+					# al abrir se comprueba el permiso; a las 12 h (una sesión sin uso) se corta y la interfaz vuelve a pedirlo
+				stream_timeout 12h
+					flush_interval -1
+				}
+			}
+		}
+		handle /video/* {
+			respond 404
+		}
+
+		handle /_app/* {
+			root * /sitio
+			header /_app/immutable/* Cache-Control "public, max-age=31536000, immutable"
+			file_server {
+				precompressed br zstd gzip
+			}
+		}
+		handle {
+			root * /sitio
+			@metodo not method GET HEAD
+			respond @metodo 405
+			header Cache-Control no-cache
+			try_files {path} /index.html
+			file_server {
+				precompressed br zstd gzip
+			}
+		}
+	}
+
+	handle_errors {
+		respond "{err.status_code}"
+	}
+}
+
+https://{$IP_LAN}:8443, https://{$NOMBRE}:8443 {
+	import sitio
+}
+
+https://{$IP_VPN}:8444 {
+	import sitio
+}
+
+# Sin cifrar: solo la CA, cómo instalarla y un empujón a HTTPS. Nada de cookies ni API.
+http://:8081 {
+	@salud {
+		path /salud
+		remote_ip 127.0.0.1
+	}
+	@ajeno not remote_ip {$RED_LAN} {$RED_VPN} {$PUENTE}
+	@vpn host {$IP_VPN}
+	@nombre host {$NOMBRE}
+
+	route {
+		respond @salud 200
+		abort @ajeno
+		header {
+			Content-Security-Policy "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+			Cache-Control no-store
+			-Server
+			defer
+		}
+		handle /ca.crt {
+			header Content-Type application/x-x509-ca-cert
+			header Content-Disposition `attachment; filename="tonatiuh-ca.crt"`
+			rewrite * /raiz.crt
+			root * /data
+			file_server
+		}
+		handle /instalar* {
+			root * /sitio-instalar
+			uri strip_prefix /instalar
+			try_files {path} /index.html
+			file_server
+		}
+		redir @vpn https://{$IP_VPN}:{$PUERTO_VPN}{uri} 302
+		redir @nombre https://{$NOMBRE}{$DOS_PUNTOS_HTTPS}{uri} 302
+		redir https://{$IP_LAN}{$DOS_PUNTOS_HTTPS}{uri} 302
+	}
+}

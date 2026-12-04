@@ -1,0 +1,100 @@
+- main:
+  - heading "Programados" [level=1]
+  - paragraph: Una acción de un puerto, a su hora. Si no se pudo, se dice; nunca se repite sola.
+  - button "Programar" [expanded]
+  - navigation "Vistas":
+    - link "Diagrama":
+      - /url: /red
+    - link "Switch":
+      - /url: /red/switch
+    - link "Programados":
+      - /url: /red/programados
+    - link "Wi-Fi":
+      - /url: /red/wifi
+    - link "Distancia":
+      - /url: /red/distancia
+    - link "Vecinos":
+      - /url: /red/vecinos
+    - link "Direcciones":
+      - /url: /red/direcciones
+  - form "Programar":
+    - text: Puerto
+    - combobox "Puerto":
+      - option "—"
+      - option "Gi0/1, Módem"
+      - option "Gi0/2, Servidor"
+      - option "Gi0/3, Estación de trabajo"
+      - option "Gi0/4, Router del estudio"
+      - option "Gi0/5, Grabador"
+      - option "Gi0/6, Televisión"
+      - option "Gi0/7, Consola"
+      - option "Gi0/8, Disco de red"
+      - option "Gi0/9, AP Norte"
+      - option /Gi0\/\d+, AP Centro/ [selected]
+      - option /Gi0\/\d+, AP Sur/
+      - option /Gi0\/\d+, AP Azotea/
+      - option /Gi0\/\d+/
+      - option /Gi0\/\d+/
+      - option /Gi0\/\d+/
+      - option /Gi0\/\d+, Reserva/
+    - text: Qué hace
+    - combobox "Qué hace":
+      - option "—" [selected]
+      - option "Apagar"
+      - option "Prender"
+      - option "Reiniciar enlace"
+      - option "Descripción"
+      - option "VLAN"
+      - option "Cortar PoE"
+      - option "Dar PoE"
+      - option "Reiniciar PoE"
+      - option "Probar cable"
+    - group "Cuándo":
+      - text: ""
+      - radio "Una vez" [checked]
+      - text: Una vez
+      - radio "Cada semana"
+      - text: Cada semana
+    - text: Día
+    - textbox "Día"
+    - text: Hora
+    - 'textbox "Hora En la hora de la casa: Etc/GMT+6"'
+    - text: "En la hora de la casa: Etc/GMT+6"
+    - status
+    - button "Programar" [disabled]
+    - button "Cancelar"
+  - region "Por confirmar":
+    - heading "Por confirmar" [level=2]
+    - paragraph: "Vinieron de una importación con aviso: no corren hasta que las confirmes con PIN."
+    - list:
+      - listitem:
+        - text: /Reiniciar PoE en Gi0\/9 Cada miércoles, \d+:\d+/
+        - 'button "Confirmar : Reiniciar PoE en Gi0/9"'
+        - paragraph: Deja sin red a AP Norte y a sus clientes.
+  - region "Próximos":
+    - heading "Próximos" [level=2]
+    - list:
+      - listitem:
+        - text: /Cortar PoE en Gi0\/9 .+, \d+:\d+/
+        - 'button "Cancelar : Cortar PoE en Gi0/9"'
+        - paragraph: /Cada lunes y martes, \d+:\d+ · la programó admin, hace \d+ d/
+        - paragraph: "/La última: No se hizo: A esa hora la Pi no estaba corriendo .+, \\d+:\\d+/"
+        - group: Cómo ha salido
+      - listitem:
+        - text: /Reiniciar enlace en Gi0\/6 .+, \d+:\d+/
+        - 'button "Cancelar : Reiniciar enlace en Gi0/6"'
+        - paragraph: "/Una vez: .+, \\d+:\\d+ · la programó admin, hace \\d+ d/"
+        - paragraph: "Hoy no se podría: Gi0/6 tiene un plan sin cerrar"
+        - group: Cómo ha salido
+  - heading "Terminados" [level=2]
+  - list:
+    - listitem:
+      - text: /Prender en Gi0\/\d+/
+      - paragraph: "/Una vez: .+, \\d+:\\d+ · la programó admin, hace \\d+ d/"
+      - paragraph: /Se hizo .+, \d+:\d+/
+      - group: Cómo ha salido
+    - listitem:
+      - text: /Apagar en Gi0\/\d+ cancelada por admin, .+, \d+:\d+/
+      - paragraph: /Cada domingo, \d+:\d+ · la programó admin, hace \d+ d/
+      - group: Cómo ha salido
+  - paragraph: /2 de \d+ activos\./

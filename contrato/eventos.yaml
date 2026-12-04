@@ -1,0 +1,131 @@
+# Mensajes de GET /eventos (SSE). `datos` usa los esquemas de openapi.yaml.
+version: 1.6.0
+reanudar: Last-Event-ID; si el servidor ya no lo tiene, manda `inventario` con objeto
+  «todo»
+eventos:
+  estado:
+    descripcion: Cambió el estado de un equipo
+    datos:
+      type: object
+      additionalProperties: false
+      properties:
+        equipo:
+          type: string
+          format: uuid
+        estado:
+          type: string
+          enum:
+          - ok
+          - aviso
+          - caido
+          - desconocido
+        desde:
+          type: string
+          format: date-time
+      required:
+      - equipo
+      - estado
+      - desde
+  trafico:
+    descripcion: Tráfico por puerto (cada lectura)
+    datos:
+      type: object
+      additionalProperties: false
+      properties:
+        switch:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,23}$
+          description: Clave del switch; falta = el principal
+        cuando:
+          type: string
+          format: date-time
+        puertos:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              puerto:
+                type: string
+              entradaBps:
+                type: number
+              salidaBps:
+                type: number
+            required:
+            - puerto
+            - entradaBps
+            - salidaBps
+      required:
+      - cuando
+      - puertos
+  wifi:
+    descripcion: Clientes que entran, salen o saltan
+    datos:
+      $ref: '#/components/schemas/EventoRed'
+  puerto:
+    descripcion: 'Puerto del switch: enlace, velocidad o PoE'
+    datos:
+      $ref: '#/components/schemas/EventoRed'
+  inventario:
+    descripcion: 'Cambió el inventario o un diagrama, o con objeto `auditoria`, `linea` o `bloqueos`, la auditoría, la línea de tiempo o la lista de bloqueados: volver a pedirlo'
+    datos:
+      type: object
+      additionalProperties: false
+      properties:
+        objeto:
+          type: string
+        id:
+          type: string
+        revision:
+          type: integer
+      required:
+      - objeto
+      - id
+      - revision
+  accion:
+    descripcion: 'Avance de una acción: al empezar, al cambiar de paso y al terminar'
+    datos:
+      $ref: '#/components/schemas/AccionEstado'
+  tarea:
+    descripcion: 'Avance de una tarea (respaldo, leer_config, luz): al empezar, al cambiar de paso y al terminar'
+    datos:
+      $ref: '#/components/schemas/Tarea'
+  plan:
+    descripcion: 'Avance de un plan de puerto: al empezar, al cambiar de paso y al terminar'
+    datos:
+      $ref: '#/components/schemas/PlanEstado'
+  programada:
+    descripcion: 'Un cambio programado se creó, se canceló o cambió de corrida'
+    datos:
+      $ref: '#/components/schemas/Programada'
+  bloqueoWifi:
+    descripcion: 'Avance de un bloqueo en el Wi-Fi: al empezar, al cambiar de paso y al terminar. A la pared no le llega'
+    datos:
+      $ref: '#/components/schemas/CambioBloqueoWifi'
+  resumen:
+    descripcion: Cifras de la portada
+    datos:
+      $ref: '#/components/schemas/Resumen'
+  bambu:
+    descripcion: Estado de la impresora 3D
+    datos:
+      $ref: '#/components/schemas/Bambu'
+  internet:
+    descripcion: Estado de internet
+    datos:
+      $ref: '#/components/schemas/Internet'
+  fuente:
+    descripcion: Un recolector cambió de estado
+    datos:
+      $ref: '#/components/schemas/Fuente'
+  latido:
+    descripcion: Cada 15 s; sirve para saber que el flujo vive
+    datos:
+      type: object
+      additionalProperties: false
+      properties:
+        cuando:
+          type: string
+          format: date-time
+      required:
+      - cuando

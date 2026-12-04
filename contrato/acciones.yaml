@@ -1,0 +1,50 @@
+# Lo único que puede cambiar en la red. Lista cerrada.
+version: 1.1.0
+reglas:
+- El ejecutor verifica el PIN y la lista de puertos protegidos; nadie más puede ejecutar
+- Una a la vez (409)
+- Si el equipo avisa de algo que se cae, exige confirmado=true (428)
+- Cinco PIN malos bloquean 15 minutos (423)
+- Todo intento queda en la bitácora, también los fallidos; los repetidos e idénticos mientras otra acción corre, una vez
+- Desde la VPN no se puede apagar el puerto del módem
+acciones:
+  apagar:
+    objetivo: puerto
+    verifica: 'lee el estado administrativo: apagado'
+    deshace: prender
+  prender:
+    objetivo: puerto
+    verifica: 'lee el estado administrativo: prendido; dice si hay enlace'
+    deshace: apagar
+  bounce:
+    objetivo: puerto
+    verifica: vuelve el enlace en 60 s; si no tenía enlace, queda prendido; si estaba apagado, se niega
+    deshace: null
+  descripcion:
+    objetivo: puerto
+    verifica: lee la descripción igual; 64 caracteres ASCII
+    deshace: descripcion
+  vlan:
+    objetivo: puerto
+    verifica: lee la VLAN igual; existe y el puerto no es troncal
+    deshace: vlan
+  poe_apagar:
+    objetivo: puerto con PoE
+    verifica: lee PoE apagado
+    deshace: poe_prender
+  poe_prender:
+    objetivo: puerto con PoE
+    verifica: lee PoE prendido
+    deshace: poe_apagar
+  poe_reiniciar:
+    objetivo: puerto con PoE
+    verifica: lee PoE prendido al terminar
+    deshace: null
+  probar_cable:
+    objetivo: puerto
+    verifica: deja resultado por par; no cambia la configuración
+    deshace: null
+  guardar:
+    objetivo: switch
+    verifica: la copia terminó; apaga «sin guardar»
+    deshace: null

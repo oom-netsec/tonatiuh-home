@@ -1,0 +1,725 @@
+# Lo que dice el servidor, por clave: datos con su tipo y el texto en español (README, v1.5). Solo {dato}; one/other cuentan `n`.
+
+# Errores: ejecutor y acciones
+error.ejecutor.sin_leer: {datos: {}, texto: "Todavía no se lee el switch"}
+error.ejecutor.no_contesta: {datos: {}, texto: "El ejecutor no contesta"}
+error.ejecutor.no_reconoce: {datos: {}, texto: "El ejecutor no reconoce al núcleo: revisa la llave y el reloj"}
+error.ejecutor.no_se_sabe: {datos: {}, texto: "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla"}
+error.ejecutor.luz_no_se_sabe: {datos: {}, texto: "No se sabe si la luz cambió: revísala"}
+error.ejecutor.protegidos: {datos: {motivo: cadena}, texto: "La lista de puertos protegidos no sirve ({motivo}): no se toca nada"}
+error.ejecutor.sin_anotar: {datos: {}, texto: "No se pudo anotar la acción: no se hizo nada"}
+error.ejecutor.sin_pin: {datos: {}, texto: "No hay PIN configurado en la Pi: las acciones están desactivadas"}
+error.accion.no_existe: {datos: {}, texto: "Esa acción no existe"}
+error.accion.origen: {datos: {}, texto: "Solo desde la red de la casa o la VPN"}
+error.accion.desconocida: {datos: {}, texto: "Acción desconocida"}
+error.accion.guardar_sin_puerto: {datos: {}, texto: "«guardar» no lleva puerto"}
+error.accion.falta_puerto: {datos: {}, texto: "Falta el puerto"}
+error.accion.puerto_inexistente: {datos: {}, texto: "Puerto inexistente"}
+error.accion.protegido: {datos: {puerto: puerto, accion: accion, aviso: cadena}, texto: "{puerto} está protegido para «{accion}»: {aviso}"}
+error.accion.vpn: {datos: {accion: accion, puerto: puerto}, texto: "Desde la VPN no se puede «{accion}» {puerto}: te cortarías a ti mismo"}
+error.accion.sin_poe: {datos: {puerto: puerto}, texto: "{puerto} no tiene PoE"}
+error.accion.descripcion: {datos: {n: entero}, texto: {one: "Descripción: hasta {n} carácter ASCII (sin acentos)", other: "Descripción: hasta {n} caracteres ASCII (sin acentos)"}}
+error.accion.vlan_invalida: {datos: {}, texto: "VLAN inválida"}
+error.accion.troncal: {datos: {puerto: puerto}, texto: "{puerto} es troncal: su VLAN de acceso no aplica"}
+error.accion.vlan_no_existe: {datos: {vlan: entero}, texto: "La VLAN {vlan} no existe en el switch"}
+error.accion.confirmar: {datos: {aviso: cadena}, texto: "{aviso}"}
+error.accion.falta_id: {datos: {}, texto: "Falta el identificador de la acción"}
+error.accion.ocupado: {datos: {}, texto: "Hay otra acción en curso: vuelve a intentarlo"}
+error.accion.ocupado_con: {datos: {accion: accion, puerto: puerto, restante: segundos}, texto: "Hay otra acción en curso: {accion} en {puerto}; suele acabar en menos de {restante}"}
+error.accion.ocupado_con_switch: {datos: {accion: accion, restante: segundos}, texto: "Hay otra acción en curso: {accion}; suele acabar en menos de {restante}"}
+error.accion.ocupado_de_mas: {datos: {accion: accion, puerto: puerto}, texto: "Hay otra acción en curso: {accion} en {puerto}; ya tardó más de lo normal"}
+error.accion.ocupado_de_mas_switch: {datos: {accion: accion}, texto: "Hay otra acción en curso: {accion}; ya tardó más de lo normal"}
+error.switch.no_contesta: {datos: {motivo: cadena}, texto: "El switch no contesta: {motivo}"}
+error.aparato.no_contesta: {datos: {}, texto: "El equipo no contesta"}
+error.switch.copia_cual: {datos: {}, texto: "Solo «corriendo» o «arranque»"}
+error.switch.copia_ocupada: {datos: {}, texto: "Hay otra copia en curso"}
+error.switch.copia: {datos: {motivo: cadena}, texto: "No se pudo copiar la configuración: {motivo}"}
+error.switch.sin_tftp: {datos: {}, texto: "Todavía no se puede leer lo que corre ahora: la app anterior usa el puerto de copias. Puedes comparar respaldos guardados."}
+error.pin.bloqueado: {datos: {n: entero}, texto: {one: "Demasiados intentos: bloqueado {n} min", other: "Demasiados intentos: bloqueado {n} min"}}
+error.pin.incorrecto: {datos: {}, texto: "PIN incorrecto"}
+error.pin.falta: {datos: {}, texto: "Falta el PIN"}
+
+# Errores: impresora 3D
+error.bambu.sin_portada: {datos: {}, texto: "Lo que imprime no tiene portada"}
+error.bambu.sin_portada_nube: {datos: {}, texto: "La nube de Bambu no tiene portada de esa tarea"}
+error.bambu.ilegible: {datos: {}, texto: "La nube de Bambu contestó algo ilegible"}
+error.bambu.servidor: {datos: {}, texto: "La portada está en un servidor no permitido"}
+error.bambu.no_png: {datos: {}, texto: "La portada no es una imagen PNG válida"}
+error.bambu.direccion: {datos: {}, texto: "Dirección de portada inválida"}
+error.bambu.no_contesta: {datos: {}, texto: "La nube de Bambu no contesta"}
+error.bambu.respondio: {datos: {codigo: entero}, texto: "La nube de Bambu respondió {codigo}"}
+error.bambu.cortada: {datos: {}, texto: "La respuesta de la nube de Bambu se cortó o es demasiado grande"}
+error.bambu.rechazada: {datos: {}, texto: "Vuelve a vincular la impresora: la nube de Bambu rechazó el token"}
+error.bambu.sin_ejecutor: {datos: {}, texto: "La impresora 3D no está configurada en el ejecutor"}
+error.bambu.sin_configurar: {datos: {}, texto: "La impresora 3D no está configurada"}
+error.bambu.luz_ocupada: {datos: {}, texto: "Ya se está cambiando la luz"}
+error.bambu.luz_negada: {datos: {}, texto: "la impresora no aceptó el cambio de luz"}
+error.bambu.desconectada: {datos: {}, texto: "La impresora 3D está desconectada"}
+error.bambu.otro: {datos: {motivo: cadena}, texto: "{motivo}"}
+
+# Errores: inventario
+error.equipo.no_existe: {datos: {}, texto: "Ese equipo no existe"}
+error.equipo.ya_no_existe: {datos: {}, texto: "Ese equipo ya no existe"}
+error.equipo.no_hay_impresora3d: {datos: {}, texto: "No hay impresora 3D en el inventario"}
+error.equipo.no_hay_impresora: {datos: {}, texto: "No hay impresora en el inventario"}
+error.equipo.no_hay_router: {datos: {}, texto: "No hay router en el inventario"}
+error.equipo.mac_repetida: {datos: {mac: mac, de: cadena}, texto: "La MAC {mac} ya es de «{de}»"}
+error.equipo.ip_repetida: {datos: {ip: ip, de: cadena}, texto: "La IP {ip} ya es de «{de}»"}
+error.equipo.ap_repetido: {datos: {de: cadena, ap: cadena}, texto: "«{de}» ya es el AP {ap}"}
+error.equipo.demasiados: {datos: {n: entero}, texto: {one: "Hay {n} equipo: borra retirados antes de agregar", other: "Hay {n} equipos: borra retirados antes de agregar"}}
+error.equipo.pasaria: {datos: {n: entero}, texto: {one: "Pasaría de {n} equipo", other: "Pasaría de {n} equipos"}}
+error.equipo.revision: {datos: {}, texto: "Alguien lo cambió antes: revisa la versión actual"}
+error.equipo.sin_lugar: {datos: {}, texto: "No está en el plano"}
+error.equipo.ya_retirado: {datos: {}, texto: "Ya estaba retirado"}
+error.equipo.no_retirado: {datos: {}, texto: "No está retirado"}
+error.equipo.confirmacion: {datos: {}, texto: "Para borrarlo escribe su nombre exacto"}
+error.equipo.aprobar: {datos: {n: entero}, texto: {one: "De 1 a {n} equipo", other: "De 1 a {n} equipos"}}
+error.equipo.mac_invalida: {datos: {}, texto: "MAC inválida"}
+error.equipo.mac_invalida_cual: {datos: {mac: cadena}, texto: "MAC inválida: {mac}"}
+error.equipo.mac_invalida_o_repetida: {datos: {mac: cadena}, texto: "MAC inválida o repetida: {mac}"}
+error.equipo.no_visto: {datos: {mac: mac}, texto: "{mac} no se ha visto en la red"}
+error.equipo.no_en_uso: {datos: {}, texto: "Solo se reemplaza un equipo en uso"}
+error.equipo.mismo: {datos: {}, texto: "Esa MAC es la del mismo equipo"}
+error.equipo.hasta: {datos: {campo: campo, n: entero}, texto: {one: "{campo}: hasta {n} carácter", other: "{campo}: hasta {n} caracteres"}}
+error.equipo.control: {datos: {campo: campo}, texto: "{campo}: sin caracteres de control"}
+error.equipo.tipo: {datos: {tipo: cadena}, texto: "Tipo desconocido: {tipo}"}
+error.equipo.icono: {datos: {icono: cadena}, texto: "Icono desconocido: {icono}"}
+error.equipo.interfaces: {datos: {n: entero}, texto: {one: "Hasta {n} interfaz por equipo", other: "Hasta {n} interfaces por equipo"}}
+error.equipo.modo_ip: {datos: {}, texto: "Modo de IP desconocido"}
+error.equipo.ip_esperada: {datos: {}, texto: "La IP esperada va con «fija» o «reserva», y solo con ellas"}
+error.equipo.ip_invalida: {datos: {}, texto: "IP inválida"}
+error.equipo.flujos: {datos: {n: entero}, texto: {one: "Hasta {n} flujo por equipo", other: "Hasta {n} flujos por equipo"}}
+error.equipo.flujo: {datos: {}, texto: "Flujo inválido: tapo sin canal, o dahua con canal del 1 al 32"}
+error.equipo.flujo_repetido: {datos: {}, texto: "Flujo repetido"}
+error.equipo.piso: {datos: {piso: cadena}, texto: "Piso desconocido: {piso}"}
+error.equipo.coordenada: {datos: {}, texto: "Coordenada fuera de rango"}
+error.equipo.etiqueta: {datos: {}, texto: "La etiqueta es [dx, dy]"}
+error.equipo.angulo: {datos: {}, texto: "Ángulo fuera de rango"}
+error.equipo.vigilancia: {datos: {tipo: cadena}, texto: "Vigilancia desconocida: {tipo}"}
+error.equipo.vigilancia_puerto: {datos: {}, texto: "El puerto va solo con tcp, del 1 al 65535"}
+error.equipo.regla: {datos: {regla: cadena}, texto: "Regla desconocida: {regla}"}
+error.equipo.sin_video: {datos: {}, texto: "Ese equipo no tiene video"}
+error.equipo.secreto: {datos: {}, texto: "Usuario hasta 64 y contraseña hasta 128 caracteres"}
+error.equipo.nunca_visto: {datos: {}, texto: "Eso nunca se ha visto en la red"}
+error.inventario.no_vacio: {datos: {}, texto: "El inventario no está vacío: la importación es de una sola vez"}
+error.inventario.red: {datos: {}, texto: "Direcciones inválidas"}
+error.inventario.sin_importar: {datos: {}, texto: "Aún no se importa el inventario: no se sabe la red de la casa"}
+error.historial.no_existe: {datos: {}, texto: "Esa revisión no existe"}
+error.historial.ya_deshecha: {datos: {}, texto: "Ese cambio ya se deshizo"}
+error.historial.cambio_despues: {datos: {}, texto: "Eso volvió a cambiar después; deshaz primero lo más nuevo"}
+error.enlace.no_existe: {datos: {}, texto: "Ese enlace no existe"}
+error.enlace.extremo_no_existe: {datos: {}, texto: "Uno de sus equipos ya no existe: recupéralo primero"}
+error.enlace.tipo: {datos: {}, texto: "Tipo de enlace desconocido"}
+error.enlace.distintos: {datos: {}, texto: "Un enlace une dos equipos distintos"}
+error.enlace.extremo: {datos: {}, texto: "Un extremo no existe o está retirado"}
+error.enlace.puerto: {datos: {}, texto: "Puerto inválido"}
+error.enlace.repetido: {datos: {}, texto: "Ese enlace ya existe"}
+error.diagrama.no_existe: {datos: {}, texto: "Ese diagrama no existe"}
+error.diagrama.revision: {datos: {}, texto: "Alguien lo guardó antes: revisa la diferencia"}
+error.diagrama.grupos: {datos: {n: entero}, texto: {one: "Hasta {n} grupo", other: "Hasta {n} grupos"}}
+error.diagrama.grupo: {datos: {}, texto: "Grupo inválido o repetido"}
+error.diagrama.nodo: {datos: {}, texto: "Nodo inválido, repetido o de un equipo retirado"}
+error.plano.piso: {datos: {}, texto: "Ese piso no existe"}
+
+# Errores: respaldos
+error.respaldo.equipo: {datos: {}, texto: "Ese equipo no se respalda"}
+error.respaldo.no_existe: {datos: {}, texto: "Ese respaldo no existe"}
+error.respaldo.danado: {datos: {}, texto: "El archivo del respaldo cambió o está dañado"}
+error.respaldo.a_mano: {datos: {}, texto: "Ese equipo no se deja respaldar solo: expórtalo de su página y súbelo"}
+error.respaldo.ocupado: {datos: {}, texto: "Hay otro respaldo en curso"}
+error.respaldo.incompleta_sin_guardar: {datos: {}, texto: "La configuración llegó incompleta; no se guardó"}
+error.respaldo.incompleta: {datos: {}, texto: "La configuración llegó incompleta"}
+error.respaldo.automatico: {datos: {}, texto: "Ese equipo se respalda con su botón"}
+error.respaldo.tamano: {datos: {}, texto: "El archivo está vacío o pasa de 1 MB"}
+error.respaldo.archivo: {datos: {}, texto: "Archivo inválido"}
+error.respaldo.binario: {datos: {}, texto: "Es un archivo binario: solo se puede descargar"}
+error.respaldo.no_se_lee: {datos: {}, texto: "Ese equipo no se deja leer así"}
+error.respaldo.solo_switch: {datos: {}, texto: "Solo el switch tiene puertos que comparar"}
+error.respaldo.puerto: {datos: {}, texto: "Ese puerto no está en el respaldo"}
+error.respaldo.solo_admin: {datos: {}, texto: "Pedirle la configuración al equipo es solo del administrador; compara respaldos guardados"}
+
+# Errores: recolector y lecturas
+error.recolector.no_contesta: {datos: {}, texto: "El recolector no contesta"}
+error.recolector.secreto: {datos: {}, texto: "No se pudo guardar la contraseña"}
+error.recolector.ewc: {datos: {}, texto: "El EWC no está configurado"}
+error.recolector.ewc_ocupado: {datos: {}, texto: "Ya se está leyendo el EWC"}
+error.recolector.otro: {datos: {motivo: cadena}, texto: "{motivo}"}
+error.sin_datos.red: {datos: {}, texto: "Aún no hay lectura de la red"}
+error.sin_datos.wifi: {datos: {}, texto: "Aún no hay lectura del Wi-Fi"}
+error.wifi.no_visto: {datos: {}, texto: "No se ha visto esa MAC"}
+error.sin_datos.switch: {datos: {}, texto: "Aún no hay lectura del switch"}
+error.sin_datos.vecinas: {datos: {}, texto: "Aún no hay lectura de las redes vecinas"}
+error.sin_datos.internet: {datos: {}, texto: "Aún no hay lectura del internet"}
+error.sin_datos.pi: {datos: {}, texto: "Aún no hay lectura de la Pi"}
+error.sin_datos.github: {datos: {}, texto: "Aún no hay lectura de GitHub"}
+error.sin_datos.impresora: {datos: {}, texto: "Aún no hay lectura de la impresora"}
+error.sin_datos.impresora3d: {datos: {}, texto: "Aún no hay lectura de la impresora 3D"}
+error.camara.no_lista: {datos: {}, texto: "El video de esa cámara todavía no está listo"}
+error.camara.no_existe: {datos: {}, texto: "Esa cámara no existe"}
+error.red.puerto: {datos: {}, texto: "Ese puerto no existe"}
+error.operacion.cuando: {datos: {n: entero}, texto: {one: "Un momento del último día", other: "Un momento de los últimos {n} días"}}
+error.operacion.metrica: {datos: {}, texto: "Esa métrica no existe"}
+error.peticion.cursor: {datos: {}, texto: "Cursor inválido"}
+
+# Errores: entrada, cuentas y peticiones
+error.sesion.entra: {datos: {}, texto: "Entra primero"}
+error.sesion.credencial: {datos: {}, texto: "Usuario o contraseña incorrectos"}
+error.sesion.llave: {datos: {}, texto: "Llave desconocida o revocada"}
+error.sesion.demasiados: {datos: {}, texto: "Demasiados intentos. Espera 15 minutos."}
+error.sesion.solo_lectura: {datos: {}, texto: "Tu cuenta es de solo lectura"}
+error.sesion.pantallas: {datos: {}, texto: "Hay demasiadas pantallas abiertas"}
+error.cuenta.usuario: {datos: {}, texto: "Usuario: de 3 a 30 letras minúsculas, números, punto o guion"}
+error.cuenta.nombre: {datos: {n: entero}, texto: {one: "El nombre es obligatorio, hasta {n} carácter", other: "El nombre es obligatorio, hasta {n} caracteres"}}
+error.cuenta.rol: {datos: {}, texto: "Rol desconocido"}
+error.cuenta.contrasena: {datos: {minimo: entero, maximo: entero}, texto: "La contraseña lleva de {minimo} a {maximo} caracteres"}
+error.cuenta.no_existe: {datos: {}, texto: "Ese usuario no existe"}
+error.cuenta.falta_contrasena: {datos: {}, texto: "Falta la contraseña"}
+error.cuenta.repetido: {datos: {}, texto: "Ya hay un usuario con ese nombre"}
+error.cuenta.ultimo_admin: {datos: {}, texto: "Debe quedar al menos un administrador activo"}
+error.peticion.no_existe: {datos: {}, texto: "No existe"}
+error.peticion.host: {datos: {}, texto: "Nombre de servidor no permitido"}
+error.peticion.origen: {datos: {}, texto: "Petición de otra página"}
+error.peticion.demasiadas: {datos: {}, texto: "Demasiadas peticiones"}
+error.peticion.sin_cuerpo: {datos: {}, texto: "Esta petición no lleva cuerpo"}
+error.peticion.solo_json: {datos: {}, texto: "Solo JSON"}
+error.peticion.muy_grande: {datos: {}, texto: "La petición es muy grande"}
+error.peticion.forma: {datos: {}, texto: "Petición inválida"}
+error.peticion.no_cumple: {datos: {}, texto: "La petición no cumple lo que se espera"}
+error.peticion.campo: {datos: {campo: campo}, texto: "«{campo}» no cumple lo que se espera"}
+error.peticion.tardo: {datos: {}, texto: "Tardó demasiado"}
+error.peticion.interno: {datos: {}, texto: "Error interno"}
+error.video.direccion: {datos: {}, texto: "Dirección inválida"}
+error.video.vencido: {datos: {}, texto: "Permiso de video vencido"}
+
+# Hallazgos
+hallazgo.copias.que: {datos: {aviso: cadena}, texto: "{aviso}"}
+hallazgo.copias.revisar: {datos: {}, texto: "Manual de restauración, «Preparar»"}
+hallazgo.copias.revisar_cuando: {datos: {cuando: momento}, texto: "Manual de restauración, «Preparar» (dicho por la copia del {cuando})"}
+hallazgo.filtro.que: {datos: {aviso: cadena}, texto: "{aviso}"}
+hallazgo.filtro.revisar: {datos: {}, texto: "En la Pi, «operar.sh estado»; manual de despliegue"}
+hallazgo.filtro.revisar_cuando: {datos: {cuando: momento}, texto: "En la Pi, «operar.sh estado»; manual de despliegue (visto el {cuando})"}
+hallazgo.objeto.filtro: {datos: {}, texto: "Filtro de red de la Pi"}
+hallazgo.bitacora.que: {datos: {renglon: entero}, texto: "No cuadra en el renglón {renglon}: alguien la alteró o la base se dañó"}
+hallazgo.bitacora.revisar: {datos: {}, texto: "Comparar con la copia más reciente"}
+hallazgo.bitacora_grande.que: {datos: {mb: entero}, texto: "La base de operación pesa {mb} MB"}
+hallazgo.bitacora_grande.revisar: {datos: {}, texto: "La bitácora no se poda: exportarla y decidir qué archivar"}
+hallazgo.puerto_lento.que: {datos: {mbps: entero}, texto: "Enlazó a {mbps} Mb/s en un puerto de 1 Gb/s"}
+hallazgo.puerto_lento.revisar: {datos: {}, texto: "El cable (los 4 pares), los conectores, o si el equipo solo da esa velocidad"}
+hallazgo.half_duplex.que: {datos: {}, texto: "Trabaja en half duplex"}
+hallazgo.half_duplex.revisar: {datos: {}, texto: "Velocidad y duplex en auto en los dos lados"}
+hallazgo.macs_tope.que: {datos: {n: entero}, texto: "Se llegó al tope de {n} MACs seguidas: entran las nuevas y salen las vistas hace más tiempo"}
+hallazgo.macs_tope.revisar: {datos: {}, texto: "Una inundación de MACs en un puerto de orilla, o un equipo que cambia de MAC sin parar"}
+hallazgo.config_topado.que: {datos: {n: entero}, texto: "Llegaron más de {n} «CONFIG_I» por minuto de un emisor: se descartaron los de más"}
+hallazgo.config_topado.revisar: {datos: {}, texto: "Alguien en la red manda mensajes con la IP del switch o del EWC; los cambios de ese minuto pueden faltar en la línea de tiempo"}
+hallazgo.poe_falla.que: {datos: {}, texto: "El switch marca falla de PoE"}
+hallazgo.poe_falla.revisar: {datos: {}, texto: "El cable y el equipo que alimenta"}
+hallazgo.errores.que: {datos: {n: entero}, texto: {one: "{n} error de entrada en 24 h", other: "{n} errores de entrada en 24 h"}}
+hallazgo.errores.revisar: {datos: {}, texto: "Cable o conector; interferencia"}
+hallazgo.descartes.que: {datos: {n: entero}, texto: {one: "{n} paquete descartado al salir en 24 h", other: "{n} paquetes descartados al salir en 24 h"}}
+hallazgo.descartes.revisar: {datos: {}, texto: "Ráfagas hacia un equipo más lento que la red"}
+hallazgo.caidas.que: {datos: {n: entero}, texto: {one: "Se cayó {n} vez en 7 días", other: "Se cayó {n} veces en 7 días"}}
+hallazgo.caidas.revisar: {datos: {}, texto: "Cable flojo, o el equipo del otro lado se reinicia o pierde luz"}
+hallazgo.radio_apagada.que: {datos: {}, texto: "La radio está apagada"}
+hallazgo.radio_apagada.revisar: {datos: {}, texto: "Si la apagaste a propósito; si no, el estado del radio en el EWC"}
+hallazgo.radio_apagada.motivo_que: {datos: {motivo: texto}, texto: "La radio está apagada y el EWC avisó: {motivo}"}
+hallazgo.radio_apagada.motivo_revisar: {datos: {}, texto: "El AP es de otro dominio: ver si su código de país aplica; si no, hace falta otro modelo"}
+hallazgo.canal_lleno.que: {datos: {canal: entero, pct: entero, n: entero}, texto: {one: "El canal {canal} está ocupado {pct} % (promedio de 24 h), con {n} equipo ahora", other: "El canal {canal} está ocupado {pct} % (promedio de 24 h), con {n} equipos ahora"}}
+hallazgo.canal_lleno.sin_datos_que: {datos: {pct: entero}, texto: "El canal está ocupado {pct} % (promedio de 24 h)"}
+hallazgo.canal_lleno.revisar: {datos: {}, texto: "Vecinos o aparatos en ese canal; probar otro"}
+hallazgo.pegado_24.que: {datos: {ssid: cadena}, texto: "Está en 2.4 GHz (SSID {ssid}) y esta semana usó una banda más rápida"}
+hallazgo.pegado_24.revisar: {datos: {}, texto: "A qué red se conecta solo"}
+hallazgo.mala_senal.que: {datos: {dbm: entero}, texto: "Señal promedio de {dbm} dBm en 24 h"}
+hallazgo.mala_senal.revisar: {datos: {}, texto: "Su lugar o la cobertura del AP más cercano"}
+hallazgo.saltos.que: {datos: {n: entero}, texto: {one: "Cambió de AP {n} vez en 24 h", other: "Cambió de AP {n} veces en 24 h"}}
+hallazgo.saltos.fijo_que: {datos: {n: entero}, texto: {one: "Cambió de AP {n} vez en 24 h y es un equipo fijo", other: "Cambió de AP {n} veces en 24 h y es un equipo fijo"}}
+hallazgo.saltos.revisar: {datos: {}, texto: "Está a media distancia entre dos APs"}
+hallazgo.reconexiones.que: {datos: {n: entero}, texto: {one: "Se desconectó {n} vez en 24 h", other: "Se desconectó {n} veces en 24 h"}}
+hallazgo.reconexiones.revisar: {datos: {}, texto: "Ahorro de energía del equipo (normal en algunos) o falla de Wi-Fi"}
+hallazgo.respaldo.sin_tftp_que: {datos: {}, texto: "No se respalda solo: el puerto 69 de la Pi no es de Tonatiuh (falta la capa tftp)"}
+hallazgo.respaldo.sin_tftp_revisar: {datos: {}, texto: "Cuando la app anterior ya no use el puerto 69, poner la capa tftp; el respaldo se toma solo en la hora siguiente"}
+hallazgo.respaldo.fallo_que: {datos: {n: entero}, texto: {one: "El último respaldo automático falló", other: "El respaldo automático falló {n} veces seguidas"}}
+hallazgo.respaldo.fallo_revisar: {datos: {espera: segundos}, texto: "El motivo está en la bitácora. Espera {espera} entre intento e intento; «Tomar respaldo» lo intenta ya"}
+hallazgo.protegidos.que: {datos: {motivo: texto}, texto: "{motivo}"}
+hallazgo.protegidos.revisar: {datos: {}, texto: "Corregir protegidos.json en la Pi; mientras, no se puede cambiar nada"}
+hallazgo.ip_distinta.que: {datos: {ip: ip, debe: ip}, texto: "Se ve en otra IP: {ip}; debe tener {debe}"}
+hallazgo.ip_distinta.revisar: {datos: {}, texto: "La reserva del módem o la IP puesta en el equipo. Se sigue vigilando la que debe tener"}
+hallazgo.mac_cambiada.que: {datos: {mac: mac, ip: ip}, texto: "Parece que cambió de MAC: {mac} (privada) usa su IP {ip}"}
+hallazgo.mac_cambiada.revisar: {datos: {}, texto: "Si es el mismo aparato, pon esa MAC en su ficha o desactiva la MAC privada en él"}
+hallazgo.objeto.copias: {datos: {}, texto: "Copias de la app"}
+hallazgo.objeto.bitacora: {datos: {}, texto: "Bitácora"}
+hallazgo.objeto.protegidos: {datos: {}, texto: "Puertos protegidos"}
+radio.dominio: {datos: {pais: cadena, dominio: cadena}, texto: "país {pais} y dominio regulatorio ({dominio}) del AP no coinciden"}
+
+# Incidentes
+incidente.switch.titulo: {datos: {}, texto: "Se reinició el switch"}
+incidente.switch.porque: {datos: {}, texto: "El switch avisó que arrancó de nuevo."}
+incidente.cambio.titulo: {datos: {puerto: puertos}, texto: "Cambio hecho desde Tonatiuh en {puerto}"}
+incidente.cambio.porque: {datos: {accion: accion}, texto: "En la bitácora hay «{accion}» en ese puerto a esa hora."}
+incidente.ap.titulo: {datos: {aps: cadenas, n: entero}, texto: {one: "Se cayó el AP {aps}", other: "Se cayó el AP {aps} {n} veces"}}
+incidente.ap.porque: {datos: {}, texto: "Solo se cayó el puerto del AP: el AP, su PoE o su cable."}
+incidente.luz.titulo: {datos: {}, texto: "Probable corte de luz"}
+incidente.luz.porque: {datos: {caidos: puertos, n: entero}, texto: {one: "Se cayó {caidos} y a la vez se fue {n} equipo fijo del Wi-Fi.", other: "Se cayó {caidos} y a la vez se fueron {n} equipos fijos del Wi-Fi."}}
+incidente.puerto.titulo: {datos: {puerto: puertos, n: entero}, texto: {one: "Se cayó solo {puerto}", other: "Se cayó solo {puerto} {n} veces"}}
+incidente.puerto.porque: {datos: {}, texto: "El resto de la red siguió. Lo más probable: ese equipo se reinició o perdió corriente, o su cable falla."}
+incidente.varios.titulo: {datos: {puertos: puertos}, texto: "Se cayeron {puertos}"}
+incidente.varios.porque: {datos: {}, texto: "Varios puertos, pero los equipos fijos del Wi-Fi siguieron: corriente de esos equipos o sus cables."}
+incidente.fijos.titulo: {datos: {n: entero}, texto: {one: "Se fue {n} equipo fijo del Wi-Fi", other: "Se fueron {n} equipos fijos del Wi-Fi a la vez"}}
+incidente.fijos.porque: {datos: {}, texto: "Ningún puerto se cayó: luz en parte de la casa, o un problema del Wi-Fi."}
+incidente.internet.titulo: {datos: {}, texto: "Sin internet"}
+incidente.internet.porque: {datos: {}, texto: "El módem respondía pero internet no: lo más probable es Proveedor."}
+incidente.ap_fuera.titulo: {datos: {aps: cadenas}, texto: "El AP {aps} se desconectó del EWC"}
+incidente.ap_fuera.porque: {datos: {}, texto: "Su puerto no se cayó: el AP se reinició o perdió contacto con el controlador."}
+incidente.rebotes: {datos: {puertos: puertos}, texto: "Después rebotó {puertos}."}
+incidente.linea.enlace_arriba: {datos: {puerto: puertos}, texto: "{puerto} arriba"}
+incidente.linea.enlace_abajo: {datos: {puerto: puertos}, texto: "{puerto} abajo"}
+incidente.linea.switch: {datos: {}, texto: "El switch arrancó"}
+incidente.linea.ap_fuera: {datos: {ap: cadena}, texto: "El AP {ap} dejó el EWC"}
+incidente.linea.internet: {datos: {}, texto: "Sin internet, el módem responde"}
+incidente.linea.volvio: {datos: {equipo: cadena}, texto: "{equipo} volvió"}
+incidente.linea.se_fue: {datos: {equipo: cadena}, texto: "{equipo} se fue"}
+incidente.linea.config: {datos: {quien: cadena, emisor: cadena}, texto: "{quien} cambió la configuración de {emisor}"}
+incidente.linea.config_desde: {datos: {quien: cadena, emisor: cadena, desde: ip}, texto: "{quien} cambió la configuración de {emisor} desde {desde}"}
+incidente.linea.config_alguien: {datos: {emisor: cadena}, texto: "alguien cambió la configuración de {emisor}"}
+incidente.linea.accion: {datos: {quien: cadena, accion: accion, puerto: puerto}, texto: "{quien}: {accion} {puerto}"}
+
+# Acciones en vivo
+accion.estado.arriba: {datos: {}, texto: "arriba"}
+accion.estado.apagado: {datos: {}, texto: "apagado"}
+accion.estado.prendido: {datos: {}, texto: "prendido"}
+accion.estado.sin_enlace: {datos: {}, texto: "prendido, sin enlace"}
+accion.cambio: {datos: {antes: texto, despues: texto}, texto: "{antes} → {despues}"}
+accion.cambio_valor: {datos: {antes: cadena, despues: cadena}, texto: "{antes} → {despues}"}
+accion.cambio_de_vacia: {datos: {despues: cadena}, texto: "(vacía) → {despues}"}
+accion.cambio_a_vacia: {datos: {antes: cadena}, texto: "{antes} → (vacía)"}
+accion.ya_estaba: {datos: {valor: texto}, texto: "ya estaba: {valor}"}
+accion.ya_estaba_valor: {datos: {valor: cadena}, texto: "ya estaba: {valor}"}
+accion.ya_estaba_vacia: {datos: {}, texto: "ya estaba: (vacía)"}
+accion.reiniciado: {datos: {valor: texto}, texto: "reiniciado: {valor}"}
+accion.sin_enlace_como_antes: {datos: {}, texto: "prendido, sin enlace, como antes"}
+accion.guardada: {datos: {}, texto: "configuración guardada"}
+accion.cable: {datos: {pares: pares}, texto: "{pares}"}
+accion.fallo.interno: {datos: {}, texto: "error interno: revisa el estado del puerto"}
+accion.fallo.equipo: {datos: {}, texto: "el equipo no contesta"}
+accion.fallo.rechazado: {datos: {}, texto: "el equipo rechazó el cambio"}
+accion.fallo.reinicio: {datos: {}, texto: "el ejecutor se reinició sin anotar el final: revisa el estado del puerto"}
+accion.fallo.no_sabe: {datos: {}, texto: "el ejecutor no sabe cómo terminó: revisa el puerto"}
+accion.fallo.no_quedo: {datos: {}, texto: "el switch no dejó el valor pedido"}
+accion.fallo.indice: {datos: {indice: cadena, puerto: puerto}, texto: "el índice {indice} ya no es {puerto}: no se tocó nada"}
+accion.fallo.sin_comprobar: {datos: {}, texto: "se escribió, pero no se pudo comprobar"}
+accion.fallo.apagado: {datos: {}, texto: "el puerto está apagado: usa «prender»"}
+accion.fallo.desconocido: {datos: {}, texto: "estado desconocido: el switch no respondió a la lectura final"}
+accion.fallo.quedo_abajo: {datos: {}, texto: "quedó abajo (apagado administrativamente)"}
+accion.fallo.no_volvio: {datos: {n: entero}, texto: {one: "prendido, pero el enlace no volvió en {n} s", other: "prendido, pero el enlace no volvió en {n} s"}}
+accion.fallo.poe_apagado: {datos: {}, texto: "el PoE quedó apagado"}
+accion.fallo.no_apago: {datos: {}, texto: "el switch no apagó: no se reinició nada"}
+accion.fallo.cable_tiempo: {datos: {}, texto: "la prueba no terminó a tiempo"}
+accion.fallo.cable_recursos: {datos: {}, texto: "sin recursos en el switch"}
+accion.fallo.cable_interno: {datos: {}, texto: "error interno del switch"}
+accion.fallo.cable_corriendo: {datos: {}, texto: "ya hay una prueba corriendo"}
+accion.fallo.cable_apagado: {datos: {}, texto: "el puerto está apagado"}
+accion.fallo.cable_no_pudo: {datos: {}, texto: "el switch no pudo hacer la prueba"}
+accion.fallo.cable_sin_resultado: {datos: {}, texto: "el switch no dejó resultado"}
+accion.fallo.guardar: {datos: {}, texto: "el switch reportó falla al guardar"}
+accion.fallo.guardar_tiempo: {datos: {}, texto: "tiempo agotado esperando al switch"}
+
+# Lugares, direcciones y reemplazo
+lugar.ap: {datos: {ap: cadena}, texto: "AP {ap}"}
+lugar.ap_detalle: {datos: {ap: cadena, detalle: cadenas}, texto: "AP {ap} · {detalle}"}
+lugar.switch: {datos: {puerto: puerto}, texto: "switch {puerto}"}
+lugar.switch_descripcion: {datos: {puerto: puerto, descripcion: cadena}, texto: "switch {puerto} · {descripcion}"}
+lugar.switch_detras: {datos: {puerto: puerto, de: cadena}, texto: "switch {puerto} (detrás de {de})"}
+lugar.no_esta: {datos: {donde: texto}, texto: "no está; lo último fue {donde}"}
+lugar.fuera: {datos: {}, texto: "fuera"}
+lugar.estudio: {datos: {}, texto: "estudio (Wi-Fi del TP-Link)"}
+lugar.tplink: {datos: {}, texto: "vía TP-Link estudio"}
+tplink.sin_senal: {datos: {}, texto: "El TP-Link no da la señal"}
+tplink.ocupado: {datos: {}, texto: "Hay otra sesión de administrador abierta en el TP-Link: no se expulsa; se reintenta en la siguiente vuelta"}
+tplink.bloqueado: {datos: {}, texto: "El TP-Link bloqueó la entrada por demasiados intentos (2 h): no se reintenta hasta que pase"}
+tplink.contrasena: {datos: {}, texto: "El TP-Link no aceptó el usuario o la contraseña: no se reintenta hasta que cambien los secretos"}
+tplink.sesion_propia: {datos: {}, texto: "La sesión anterior de Tonatiuh en el TP-Link no se cerró: no se abre otra hasta que el aparato la caduque"}
+error.bloqueo.solo_cisco: {datos: {}, texto: "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link del estudio"}
+error.diagrama.solo_comunes: {datos: {}, texto: "Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)"}
+hallazgo.conector_cerca_tope.que: {datos: {conector: cadena, kb: entero, tope: entero}, texto: "La entrega más grande de «{conector}» fue de {kb} KB: más de la mitad de su tope ({tope} KB)"}
+hallazgo.conector_cerca_tope.revisar: {datos: {}, texto: "Subir su lecturaKb en conectores.yaml antes de que se descarte una lectura"}
+diagrama.grupo.comunes: {datos: {}, texto: "Dispositivos comunes"}
+tplink.rechazo: {datos: {}, texto: "El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos"}
+hallazgo.tplink_bloqueado.que: {datos: {}, texto: "El TP-Link del estudio bloqueó la entrada por demasiados intentos"}
+hallazgo.tplink_bloqueado.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; el bloqueo dura 2 h y Tonatiuh no reintenta mientras"}
+hallazgo.tplink_contrasena.que: {datos: {}, texto: "El TP-Link del estudio no aceptó el usuario o la contraseña"}
+hallazgo.tplink_contrasena.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link"}
+hallazgo.tplink_rechazo.que: {datos: {}, texto: "El TP-Link del estudio rechazó la entrada (la contraseña o el protocolo)"}
+hallazgo.tplink_rechazo.revisar: {datos: {}, texto: "TPLINK_USUARIO y TPLINK_CONTRASENA en la Pi; si están bien, el aparato pide otro protocolo y hay que avisar a Backend. Tonatiuh no vuelve a intentar hasta que cambien los secretos"}
+lugar.visto_hace: {datos: {hace: segundos}, texto: "visto hace {hace}"}
+direccion.se_ve: {datos: {ip: ip}, texto: "Se ve en {ip}"}
+direccion.se_vio: {datos: {ip: ip}, texto: "Se vio en {ip} hace poco"}
+direccion.se_vio_hace: {datos: {ip: ip, n: entero}, texto: {one: "Se vio en {ip} hace {n} día", other: "Se vio en {ip} hace {n} días"}}
+direccion.la_usa: {datos: {macs: cadenas}, texto: "La está usando {macs}"}
+direccion.la_usan_dos: {datos: {macs: cadenas}, texto: "La usan dos a la vez: también {macs}"}
+direccion.no_se_ve: {datos: {n: entero}, texto: {one: "No se ve desde hace {n} día: quizá ya está libre", other: "No se ve desde hace {n} días: quizá ya está libre"}}
+plan.hereda.nombre: {datos: {}, texto: "nombre"}
+plan.hereda.tipo: {datos: {}, texto: "tipo"}
+plan.hereda.notas: {datos: {}, texto: "notas"}
+plan.hereda.vigilancia: {datos: {}, texto: "vigilancia"}
+plan.hereda.lugar: {datos: {}, texto: "lugar en el plano"}
+plan.hereda.presencia: {datos: {}, texto: "presencia"}
+plan.hereda.video: {datos: {}, texto: "video"}
+plan.hereda.enlaces: {datos: {}, texto: "enlaces y sitio en el diagrama"}
+plan.paso.ip: {datos: {ip: ip, mac: mac}, texto: "Si {ip} está reservada en el módem, cambia la reserva a la MAC {mac}; si es fija en el equipo, ponla en el nuevo."}
+plan.paso.lugar_distinto: {datos: {antes: texto, ahora: texto}, texto: "El anterior estaba en {antes} y el nuevo está en {ahora}: revisa que sea el lugar correcto."}
+plan.paso.lugar: {datos: {}, texto: "Hereda su lugar en el plano: que quede instalado en el mismo sitio."}
+plan.paso.video: {datos: {}, texto: "Vuelve a poner la contraseña de la cámara: la anterior era del otro aparato."}
+plan.paso.mac_privada: {datos: {}, texto: "El nuevo usa MAC privada: desactívala en el equipo o su nombre se perderá cuando cambie."}
+accion.sin_pin: {datos: {}, texto: "No hay PIN configurado en la Pi"}
+respaldo.equipo.switch: {datos: {}, texto: "Switch 3560-CX"}
+respaldo.equipo.ewc: {datos: {}, texto: "EWC (Wi-Fi Cisco)"}
+respaldo.equipo.modem: {datos: {}, texto: "Módem Proveedor"}
+respaldo.equipo.tplink: {datos: {}, texto: "TP-Link del estudio"}
+respaldo.equipo.dvr: {datos: {}, texto: "DVR de cámaras"}
+respaldo.equipo.otro: {datos: {}, texto: "Otro equipo"}
+
+# Tareas
+tarea.respaldo.guardado: {datos: {respaldo: cadena}, texto: "guardado {respaldo}"}
+tarea.respaldo.sin_cambios: {datos: {respaldo: cadena}, texto: "sin cambios desde {respaldo}"}
+tarea.leida: {datos: {}, texto: "configuración leída"}
+tarea.luz.encendida: {datos: {}, texto: "encendida"}
+tarea.luz.apagada: {datos: {}, texto: "apagada"}
+
+# Plantillas y planes de puerto
+plantilla.renglon.descripcion: {datos: {}, texto: "Descripción"}
+plantilla.renglon.modo: {datos: {}, texto: "Modo de acceso"}
+plantilla.renglon.vlan: {datos: {}, texto: "VLAN"}
+plantilla.renglon.negociar: {datos: {}, texto: "No negociar troncal"}
+plantilla.renglon.poe: {datos: {}, texto: "Energía (PoE)"}
+plantilla.renglon.tormenta: {datos: {}, texto: "Freno a tormentas de difusión"}
+plantilla.renglon.portfast: {datos: {}, texto: "Red al conectarse (portfast)"}
+plantilla.renglon.bpduguard: {datos: {}, texto: "Protección contra lazos (bpduguard)"}
+plantilla.renglon.prender: {datos: {}, texto: "Prender el puerto"}
+accion.limitada.rechazada: {datos: {accion: accion, vista: cadena}, texto: "El switch rechazó «{accion}»: falta {vista} en su vista de escritura"}
+accion.limitada.sin_comprobar: {datos: {accion: accion, vista: cadena}, texto: "No se sabe si el switch permite «{accion}»: necesita {vista} en su vista de escritura"}
+accion.no_aplica.protegido: {datos: {aviso: cadena}, texto: "Protegido: {aviso}"}
+accion.no_aplica.sin_poe: {datos: {}, texto: "Este puerto no da energía"}
+accion.no_aplica.troncal: {datos: {}, texto: "Es troncal: su VLAN de acceso no aplica"}
+accion.no_aplica.ya_apagado: {datos: {}, texto: "Ya está apagado"}
+accion.no_aplica.ya_prendido: {datos: {}, texto: "Ya está prendido"}
+accion.no_aplica.puerto_apagado: {datos: {}, texto: "El puerto está apagado"}
+accion.no_aplica.poe_ya_apagado: {datos: {}, texto: "La energía ya está apagada"}
+accion.no_aplica.poe_ya_prendido: {datos: {}, texto: "La energía ya está prendida"}
+accion.no_aplica.rechazada: {datos: {vista: cadena}, texto: "El switch la rechazó: falta {vista} en su vista de escritura"}
+plantilla.ap.nombre: {datos: {}, texto: "Para AP"}
+plantilla.pc.nombre: {datos: {}, texto: "Para PC"}
+error.plan.puerto: {datos: {puerto: puerto}, texto: "En {puerto} no se aplican plantillas"}
+error.plan.no_existe: {datos: {}, texto: "Ese plan no existe"}
+error.plan.cambio: {datos: {}, texto: "El puerto ya no está como en el simulacro: vuelve a hacerlo"}
+error.plan.sin_config: {datos: {}, texto: "No hay configuración guardada del switch: lee la de ahora"}
+error.plan.sin_puerto: {datos: {puerto: puerto}, texto: "{puerto} no está en esa configuración"}
+error.plan.variable: {datos: {campo: campo}, texto: "Falta «{campo}» o no es válido"}
+error.plan.nada: {datos: {}, texto: "No hay nada que aplicar: ya está todo"}
+error.plan.falta_comprobar: {datos: {}, texto: "Falta comprobar lo que se pega, o prender de todos modos"}
+error.plan.sin_deshacer: {datos: {}, texto: "El puerto ya cambió después de ese plan: no se regresa solo"}
+planpuerto.aviso.vieja: {datos: {n: entero}, texto: {one: "La configuración es de hace {n} día: puede no ser la de ahora", other: "La configuración es de hace {n} días: puede no ser la de ahora"}}
+planpuerto.aviso.sin_guardar: {datos: {}, texto: "No se guarda en el switch: guardar es aparte"}
+planpuerto.aviso.vecino: {datos: {vecino: cadena, n: entero}, texto: {one: "Ahí está {vecino}: se espera hasta {n} s a que vuelva; si no, se regresa todo", other: "Ahí está {vecino}: se espera hasta {n} s a que vuelva; si no, se regresa todo"}}
+planpuerto.aviso.sin_vecino: {datos: {}, texto: "No hay nada conectado: solo se comprueba lo escrito"}
+planpuerto.aviso.corta: {datos: {}, texto: "El puerto se corta un momento"}
+planpuerto.aviso.comprobar: {datos: {}, texto: "Algún comando es de memoria: míralo con «?» antes de pegarlo"}
+planpuerto.aviso.energia: {datos: {}, texto: "Puede cortarle la energía a lo que está conectado: en este switch no se sabe"}
+planpuerto.aviso.prender_aparte: {datos: {}, texto: "Prender es aparte, después de comprobar lo pegado"}
+planpuerto.motivo.heredado: {datos: {}, texto: "Puede venir de una regla general o de una plantilla del propio switch"}
+planpuerto.motivo.nada_hecho: {datos: {}, texto: "Tonatiuh no cambió nada que regresar"}
+planpuerto.motivo.ya_prendido: {datos: {}, texto: "El puerto ya está prendido"}
+planpuerto.motivo.nada_pegado: {datos: {}, texto: "No hay nada que comprobar"}
+planpuerto.motivo.corre: {datos: {}, texto: "El plan todavía corre"}
+planpuerto.motivo.deshecho: {datos: {}, texto: "El plan se deshizo"}
+planpuerto.motivo.cambio: {datos: {}, texto: "El puerto cambió después"}
+planpuerto.motivo.protegido: {datos: {aviso: cadena}, texto: "El puerto está protegido: {aviso}"}
+planpuerto.motivo.prohibido: {datos: {}, texto: "En este puerto no se aplican plantillas"}
+planestado.falta_prender: {datos: {}, texto: "listo; falta comprobar lo pegado y prender"}
+planestado.falta_pegar: {datos: {}, texto: "listo; falta comprobar lo pegado"}
+planestado.revisar.cortado: {datos: {}, texto: "se cortó a la mitad: revisa el puerto"}
+planestado.revisar.sin_contestar: {datos: {}, texto: "el switch no contestó: no se sabe cómo quedó, revisa el puerto"}
+planestado.deshecha.sin_contestar: {datos: {}, texto: "el switch no contestó: se regresó todo"}
+planestado.deshecha.sin_anotar: {datos: {}, texto: "no se pudo anotar: se regresó todo"}
+planestado.sin_tocar: {datos: {}, texto: "no se tocó nada"}
+planpuerto.motivo.cerrado: {datos: {}, texto: "Ya se dio por bueno"}
+planpuerto.motivo.sin_resolver: {datos: {}, texto: "Primero hay que regresarlo o darlo por bueno"}
+planpuerto.motivo.nada_que_regresar: {datos: {}, texto: "No quedó nada por regresar"}
+error.plan.sin_vivo: {datos: {}, texto: "Para aplicar hace falta el simulacro con la configuración leída ahora"}
+planestado.revisar.indice: {datos: {}, texto: "el puerto cambió de índice en el switch: no se escribió más, revísalo"}
+error.plan.sin_cerrar: {datos: {puerto: puerto}, texto: "{puerto} tiene un plan sin cerrar: deshazlo, regrésalo o dalo por bueno"}
+error.plan.no_reconozco: {datos: {renglon: cadena}, texto: "Puerto con configuración que no reconozco: {renglon}"}
+planestado.hecha: {datos: {}, texto: "quedó como el simulacro"}
+planestado.regresada: {datos: {}, texto: "se regresó todo"}
+planestado.deshecha.no_quedo: {datos: {accion: accion}, texto: "«{accion}» no quedó: se regresó todo"}
+planestado.deshecha.vecino: {datos: {vecino: cadena, n: entero}, texto: {one: "{vecino} no volvió en {n} s: se regresó todo", other: "{vecino} no volvió en {n} s: se regresó todo"}}
+planestado.fallo: {datos: {accion: accion}, texto: "«{accion}» no se pudo regresar: mira el puerto"}
+
+# Línea de tiempo
+linea.motivo.sin_syslog: {datos: {}, texto: "No hay mensaje del switch de ese cambio"}
+linea.motivo.sin_leer: {datos: {}, texto: "Faltan por leer mensajes viejos del switch: vuelve a pedirla"}
+linea.accion_fallo: {datos: {accion: accion, puerto: puerto}, texto: "{accion} en {puerto}, que no acabó bien"}
+linea.motivo.sin_probar: {datos: {}, texto: "Ese renglón no prueba quién fue"}
+linea.motivo.varios: {datos: {}, texto: "Hubo varios en ese lapso"}
+linea.motivo.sin_respaldo: {datos: {}, texto: "No hubo un respaldo entre medio"}
+linea.motivo.no_lo_dice: {datos: {}, texto: "El mensaje del switch no lo dice"}
+linea.enlazado.puerto: {datos: {puerto: puerto, de: cadena, a: cadena}, texto: "{puerto}: {de} → {a}"}
+linea.enlazado.inventario: {datos: {resumen: cadena}, texto: "{resumen}"}
+linea.accion: {datos: {accion: accion, puerto: puerto}, texto: "{accion} en {puerto}"}
+linea.plan: {datos: {plantilla: texto, puerto: puerto}, texto: "{plantilla} en {puerto}"}
+linea.guardado: {datos: {}, texto: "Se guardó la configuración"}
+linea.sesion_alguien: {datos: {}, texto: "Alguien tocó la configuración"}
+linea.igual: {datos: {}, texto: "Se tocó y quedó igual, o se regresó"}
+linea.cambio: {datos: {que: cadena, quien: cadena}, texto: "Cambió {que}, por {quien}"}
+linea.uno_de: {datos: {que: cadena, n: entero}, texto: {one: "Cambió {que}; hay un candidato, sin probar", other: "Cambió {que}; pudo ser uno de {n}"}}
+linea.no_se_sabe: {datos: {que: cadena}, texto: "Cambió {que}; no se sabe quién"}
+
+# Auditoría
+auditoria.motivo.sin_respaldo: {datos: {}, texto: "Todavía no hay un respaldo"}
+auditoria.motivo.nada_revisado: {datos: {}, texto: "No se pudo revisar ninguna regla"}
+auditoria.motivo.fabrica: {datos: {}, texto: "IOS no escribe el valor de fábrica: no se sabe cuál es en este"}
+auditoria.motivo.dos_respaldos: {datos: {}, texto: "Hace falta también la configuración de arranque"}
+auditoria.motivo.no_reconocido: {datos: {}, texto: "Hay algo en la configuración que esta regla no reconoce"}
+auditoria.motivo.no_se_ve: {datos: {}, texto: "Eso no sale en la configuración"}
+error.auditoria.no_existe: {datos: {}, texto: "Ese hallazgo no existe"}
+auditoria.s1.titulo: {datos: {}, texto: "Comunidad SNMP v1 o v2c"}
+auditoria.s1.porque: {datos: {}, texto: "Una comunidad viaja en claro y quien la oiga puede usarla."}
+auditoria.s2.titulo: {datos: {}, texto: "SNMPv3 sin cifrar"}
+auditoria.s2.porque: {datos: {}, texto: "Sin «priv» se puede leer lo que se pide y lo que contesta."}
+auditoria.s3.titulo: {datos: {}, texto: "Escritura SNMP sin lista de acceso"}
+auditoria.s3.porque: {datos: {}, texto: "Cualquiera en la red puede probar esa credencial."}
+auditoria.s4.titulo: {datos: {}, texto: "La vista de escritura alcanza un puerto intocable o todo el equipo"}
+auditoria.s4.porque: {datos: {}, texto: "Quien tenga la credencial podría cortar por donde se llega a la Pi o a internet."}
+auditoria.s5.titulo: {datos: {}, texto: "Entrada por Telnet"}
+auditoria.s5.porque: {datos: {}, texto: "La contraseña viaja en claro."}
+auditoria.s6.titulo: {datos: {}, texto: "Entrada remota sin lista de acceso"}
+auditoria.s6.porque: {datos: {}, texto: "Se puede intentar entrar desde cualquier aparato de la casa."}
+auditoria.s7.titulo: {datos: {}, texto: "Página web sin cifrar"}
+auditoria.s7.porque: {datos: {}, texto: "La sesión de administración viaja en claro."}
+auditoria.s8.titulo: {datos: {}, texto: "Contraseña en claro o reversible"}
+auditoria.s8.porque: {datos: {}, texto: "Con la configuración en la mano se lee la contraseña."}
+auditoria.s9.titulo: {datos: {}, texto: "Contraseña con un cifrado viejo"}
+auditoria.s9.porque: {datos: {}, texto: "El tipo 5 se prueba muy rápido si alguien tiene la configuración."}
+auditoria.s10.titulo: {datos: {}, texto: "Entrada sin usuario"}
+auditoria.s10.porque: {datos: {}, texto: "No se sabe quién entró: todos comparten una contraseña."}
+auditoria.s11.titulo: {datos: {}, texto: "Una sesión que nunca se cierra sola"}
+auditoria.s11.porque: {datos: {}, texto: "Con exec-timeout 0 0, una consola abierta se queda abierta."}
+auditoria.s12.titulo: {datos: {}, texto: "SSH versión 1 permitido"}
+auditoria.s12.porque: {datos: {}, texto: "Es vulnerable; se fija la versión 2."}
+auditoria.s13.titulo: {datos: {}, texto: "Troncal con todas las VLAN"}
+auditoria.s13.porque: {datos: {}, texto: "Una troncal sin lista deja pasar también las que no hacen falta."}
+auditoria.s14.titulo: {datos: {}, texto: "Troncal con la VLAN nativa 1"}
+auditoria.s14.porque: {datos: {}, texto: "La VLAN 1 va sin etiqueta por la troncal."}
+auditoria.s15.titulo: {datos: {}, texto: "Puerto que negocia si es troncal"}
+auditoria.s15.porque: {datos: {}, texto: "Un aparato podría pedir ser troncal y ver otras VLAN."}
+auditoria.s16.titulo: {datos: {}, texto: "Equipo final sin portfast"}
+auditoria.s16.porque: {datos: {}, texto: "Tarda medio minuto en tener red al conectarse."}
+auditoria.s17.titulo: {datos: {}, texto: "Portfast hacia otro equipo de red"}
+auditoria.s17.porque: {datos: {}, texto: "Ahí un lazo tardaría en detenerse."}
+auditoria.s18.titulo: {datos: {}, texto: "Portfast sin protección contra lazos"}
+auditoria.s18.porque: {datos: {}, texto: "Si alguien conecta un switch en ese puerto, no se bloquea."}
+auditoria.s19.titulo: {datos: {}, texto: "Puerto libre prendido"}
+auditoria.s19.porque: {datos: {}, texto: "Quien se conecte ahí entra a la red de la casa."}
+auditoria.s20.titulo: {datos: {}, texto: "Puerto en uso sin descripción, o que no dice quién está"}
+auditoria.s20.porque: {datos: {}, texto: "Al fallar cuesta saber qué hay del otro lado."}
+auditoria.s21.titulo: {datos: {}, texto: "Sin hora en los mensajes o sin reloj de red"}
+auditoria.s21.porque: {datos: {}, texto: "Los mensajes no se pueden ordenar con lo demás."}
+auditoria.s22.titulo: {datos: {}, texto: "Mensajes que no llegan a la Pi"}
+auditoria.s22.porque: {datos: {}, texto: "Sin ellos no hay incidentes ni línea de tiempo."}
+auditoria.s23.titulo: {datos: {}, texto: "Sin registro de comandos"}
+auditoria.s23.porque: {datos: {}, texto: "De un cambio hecho por consola solo se sabe que hubo uno."}
+auditoria.s24.titulo: {datos: {}, texto: "Lo que corre no es lo que está guardado"}
+auditoria.s24.porque: {datos: {}, texto: "Si se va la luz se pierde lo que no se guardó."}
+
+# Paneles
+error.panel.no_existe: {datos: {}, texto: "Ese panel no existe"}
+error.panel.revision: {datos: {}, texto: "Otra pantalla guardó ese panel: se muestra lo último"}
+error.panel.tope: {datos: {n: entero}, texto: {one: "A lo más {n} panel", other: "A lo más {n} paneles"}}
+error.panel.orden: {datos: {}, texto: "El orden debe traer todos tus paneles, cada uno una vez"}
+error.panel.pieza: {datos: {pieza: cadena}, texto: "A la pieza {pieza} le falta o le sobra algo"}
+error.panel.repetida: {datos: {pieza: cadena}, texto: "Hay dos piezas {pieza}"}
+error.panel.grande: {datos: {n: entero}, texto: {one: "Tus paneles pasan de {n} KB", other: "Tus paneles pasan de {n} KB"}}
+
+# Cambios programados
+error.programada.no_existe: {datos: {}, texto: "Ese cambio programado no existe"}
+error.programada.puerto: {datos: {puerto: puerto}, texto: "En {puerto} no se programa nada: está protegido"}
+error.programada.pasada: {datos: {}, texto: "Esa hora ya pasó"}
+error.programada.cuando: {datos: {}, texto: "Falta la fecha o los días"}
+error.programada.lejos: {datos: {n: entero}, texto: {one: "A lo más con {n} día de anticipación", other: "A lo más con {n} días de anticipación"}}
+error.programada.tope: {datos: {n: entero}, texto: {one: "Ya hay {n} activa: cancela alguna", other: "Ya hay {n} activas: cancela alguna"}}
+error.programada.igual: {datos: {}, texto: "Ya hay una igual"}
+error.programada.reloj: {datos: {}, texto: "La hora de la Pi todavía no es de fiar: inténtalo más tarde"}
+error.programada.acabada: {datos: {}, texto: "Ya acabó o se canceló"}
+error.programada.no_por_confirmar: {datos: {}, texto: "Esa programada no está por confirmar"}
+programada.hecha: {datos: {}, texto: "Se hizo"}
+programada.no.protegido: {datos: {puerto: puerto}, texto: "{puerto} ahora está protegido"}
+programada.no.estado: {datos: {motivo: texto}, texto: "No hacía falta o no se podía: {motivo}"}
+programada.no.cambio: {datos: {puerto: puerto}, texto: "{puerto} ya no es el que se programó: cambió su descripción"}
+programada.no.plan: {datos: {puerto: puerto}, texto: "{puerto} tiene un plan sin cerrar"}
+programada.no.ocupado: {datos: {}, texto: "Había otra acción en curso"}
+programada.no.usuario: {datos: {}, texto: "Quien la programó ya no puede cambiar nada"}
+programada.no.pin: {datos: {}, texto: "Ya no hay PIN configurado en la Pi"}
+programada.no.apagado: {datos: {}, texto: "A esa hora la Pi no estaba corriendo"}
+programada.no.reloj: {datos: {}, texto: "La hora de la Pi saltó o no era de fiar"}
+programada.no.permiso: {datos: {}, texto: "El ejecutor ya no tiene el permiso"}
+programada.no.aviso: {datos: {puerto: puerto}, texto: "Cambió el aviso de {puerto}: vuelve a programarlo"}
+programada.no.pin_cambio: {datos: {}, texto: "Cambió el PIN: cancélala y vuelve a programarla"}
+programada.fallo.sin_contestar: {datos: {}, texto: "El switch no contestó: no se insiste"}
+hallazgo.programada.que: {datos: {accion: accion, puerto: puerto}, texto: "Un cambio programado no se hizo: {accion} en {puerto}"}
+hallazgo.programada.revisar: {datos: {}, texto: "El motivo está en Red › Programados"}
+
+# Reporte
+reporte.cobertura.en_curso: {datos: {}, texto: "El mes todavía no acaba"}
+reporte.cobertura.antes: {datos: {}, texto: "No se medía desde el principio del mes"}
+reporte.cobertura.podado: {datos: {n: entero}, texto: {one: "De eso solo se guarda {n} día", other: "De eso solo se guardan {n} días"}}
+reporte.cobertura.huecos: {datos: {}, texto: "Hubo ratos sin medir"}
+reporte.cobertura.nada: {datos: {}, texto: "No se midió en ese mes"}
+error.reporte.no_hay: {datos: {}, texto: "De ese mes no hay datos"}
+
+# Tendencias
+tendencia.cambio: {datos: {antes: cadena, ahora: cadena, unidad: cadena}, texto: "Pasó de {antes} a {ahora} {unidad}"}
+tendencia.estable: {datos: {antes: cadena, ahora: cadena, unidad: cadena}, texto: "Sigue parecido: {antes} y {ahora} {unidad}"}
+tendencia.velocidad: {datos: {de: cadena, a: cadena, n: entero}, texto: {one: "De {de} a {a} Mb/s; {n} cambio", other: "De {de} a {a} Mb/s; {n} cambios"}}
+tendencia.cable: {datos: {}, texto: "Una prueba de cable salió peor que la anterior"}
+tendencia.regla.tasa: {datos: {n: entero}, texto: {one: "Los últimos 7 días contra los {n} de antes, por día", other: "Los últimos 7 días contra los {n} de antes, por día"}}
+tendencia.regla.velocidad: {datos: {}, texto: "La velocidad que más tiempo tuvo, antes y ahora"}
+tendencia.regla.senal: {datos: {}, texto: "La mediana de la señal de los últimos 7 días contra la de antes"}
+tendencia.regla.cable: {datos: {}, texto: "Las dos últimas pruebas de cable, par por par"}
+tendencia.puede.equipo: {datos: {}, texto: "Cambió el equipo conectado"}
+tendencia.puede.velocidad: {datos: {}, texto: "Cambió la velocidad del enlace"}
+tendencia.puede.ap: {datos: {de: cadena, a: cadena}, texto: "Cambió de AP: de {de} a {a}"}
+tendencia.puede.canal: {datos: {}, texto: "Cambió el canal o la banda"}
+tendencia.puede.accion: {datos: {}, texto: "Se hizo una acción en ese puerto"}
+tendencia.sin_historia: {datos: {n: entero, faltan: entero}, texto: {one: "Hay {n} día con datos; faltan {faltan}", other: "Hay {n} días con datos; faltan {faltan}"}}
+tendencia.sin_pruebas: {datos: {n: entero}, texto: {one: "Hay {n} prueba de cable; hacen falta dos", other: "Hay {n} pruebas de cable; hacen falta dos"}}
+tendencia.revisar.cable: {datos: {}, texto: "Revisar el cable y el conector, y probar otro puerto"}
+tendencia.revisar.senal: {datos: {}, texto: "Ver si se movió el aparato o el AP, o cambió el canal"}
+
+# Bloquear y desbloquear en el Wi-Fi (1.9)
+error.bloqueo.no_configurado: {datos: {}, texto: "Bloquear en el Wi-Fi no está configurado en la Pi"}
+error.bloqueo.intocables: {datos: {motivo: cadena}, texto: "La lista de intocables no sirve ({motivo}): no se toca nada"}
+error.bloqueo.intocable: {datos: {mac: mac, nombre: cadena}, texto: "«{nombre}» ({mac}) es intocable: no se bloquea"}
+error.bloqueo.propio: {datos: {}, texto: "Es el aparato desde el que lo pides: te cortarías a ti mismo"}
+error.bloqueo.de_la_red: {datos: {nombre: cadena}, texto: "«{nombre}» es parte de la red: no se bloquea"}
+error.bloqueo.mac: {datos: {}, texto: "Esa MAC no es de un solo aparato: no se puede bloquear"}
+error.bloqueo.no_visto: {datos: {mac: mac}, texto: "{mac} no se ha visto en el Wi-Fi"}
+error.bloqueo.nombre: {datos: {}, texto: "Su nombre ya no es ese: vuelve a mirar a quién es"}
+error.bloqueo.motivo: {datos: {n: entero}, texto: {one: "Motivo: de 1 a {n} carácter, sin caracteres de control", other: "Motivo: de 1 a {n} caracteres, sin caracteres de control"}}
+error.bloqueo.confirmar: {datos: {mac: mac}, texto: "Confirma que es {mac}: se queda sin este Wi-Fi"}
+error.bloqueo.confirmar_quitar: {datos: {mac: mac}, texto: "Confirma que es {mac}: podrá volver a entrar"}
+error.bloqueo.ocupado: {datos: {}, texto: "Hay otro bloqueo en curso: vuelve a intentarlo"}
+error.bloqueo.ya: {datos: {mac: mac}, texto: "{mac} ya está bloqueada"}
+error.bloqueo.no_esta: {datos: {mac: mac}, texto: "{mac} no está en la lista del controlador"}
+error.bloqueo.del_controlador: {datos: {}, texto: "La excluyó el controlador por su cuenta: él la quita"}
+error.bloqueo.no_reconoce: {datos: {}, texto: "No se sabe por qué está excluida: quítala en el controlador"}
+error.bloqueo.tope: {datos: {n: entero, libre: momento}, texto: {one: "A lo más {n} bloqueo por hora; el siguiente, desde {libre}", other: "A lo más {n} bloqueos por hora; el siguiente, desde {libre}"}}
+error.bloqueo.no_existe: {datos: {}, texto: "Ese cambio no existe"}
+error.controlador.no_contesta: {datos: {}, texto: "El controlador Wi-Fi no contesta"}
+error.controlador.huella: {datos: {}, texto: "La huella SSH del controlador no es la guardada: no se le manda nada"}
+error.controlador.llave: {datos: {}, texto: "El controlador no aceptó la llave de Tonatiuh"}
+error.controlador.rechaza: {datos: {}, texto: "El controlador rechazó la orden"}
+error.controlador.ilegible: {datos: {}, texto: "El controlador contestó algo que Tonatiuh no reconoce"}
+bloqueo.detalle.bloqueado: {datos: {}, texto: "Bloqueado: está en la lista del controlador"}
+bloqueo.detalle.sin_sacar: {datos: {}, texto: "Bloqueado, pero no se le pudo pedir que lo sacara: puede seguir conectado"}
+bloqueo.detalle.libre: {datos: {}, texto: "Desbloqueado: ya no está en la lista del controlador"}
+bloqueo.detalle.no_quedo: {datos: {}, texto: "El controlador aceptó la orden, pero no quedó en su lista"}
+bloqueo.detalle.sigue: {datos: {}, texto: "El controlador aceptó la orden, pero sigue en su lista"}
+bloqueo.detalle.no_se_sabe: {datos: {}, texto: "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista"}
+bloqueo.aviso.reinicio: {datos: {}, texto: "Nunca se guarda en el controlador: si se reinicia, puede perderse"}
+bloqueo.aviso.alcance: {datos: {}, texto: "Solo alcanza a los AP de este controlador: no a lo que entra por cable o por otro router"}
+bloqueo.aviso.otros: {datos: {nombres: cadenas}, texto: "No alcanza a lo que entra por {nombres}"}
+bloqueo.aviso.mac_rotatoria: {datos: {}, texto: "Un aparato que cambia de MAC puede volver a entrar con otra"}
+bloqueo.aviso.no_llega: {datos: {por: cadena}, texto: "Ahora entra por {por}: bloquearlo no lo saca de ahí"}
+bloqueo.aviso.desde: {datos: {}, texto: "No se sabe cuál es tu aparato: comprueba que no sea este"}
+linea.bloqueo.bloquear: {datos: {nombre: cadena}, texto: "Bloqueó en el Wi-Fi: {nombre}"}
+linea.bloqueo.desbloquear: {datos: {nombre: cadena}, texto: "Desbloqueó en el Wi-Fi: {nombre}"}
+linea.bloqueo.revisar: {datos: {nombre: cadena}, texto: "Quiso cambiar un bloqueo del Wi-Fi y no se sabe cómo quedó: {nombre}"}
+
+# Ficha y versiones (1.10)
+error.ficha.fecha: {datos: {campo: campo}, texto: "{campo}: no es un día del calendario"}
+error.ficha.garantia: {datos: {}, texto: "La garantía no puede acabar antes de la compra"}
+error.ficha.etiquetas: {datos: {n: entero}, texto: {one: "Hasta {n} etiqueta por equipo", other: "Hasta {n} etiquetas por equipo"}}
+error.ficha.etiqueta: {datos: {n: entero}, texto: {one: "Etiqueta: hasta {n} carácter, sin caracteres de control", other: "Etiqueta: hasta {n} caracteres, sin caracteres de control"}}
+error.ficha.documentos: {datos: {n: entero}, texto: {one: "Hasta {n} documento por equipo", other: "Hasta {n} documentos por equipo"}}
+error.ficha.documento: {datos: {}, texto: "Documento inválido: título y enlace o nota"}
+error.ficha.enlace: {datos: {}, texto: "El enlace es https, o http si es de la red de la casa, sin usuario ni contraseña"}
+linea.version.so: {datos: {equipo: cadena, antes: cadena, despues: cadena}, texto: "Se vio otro sistema en {equipo}: {antes} → {despues}"}
+linea.version.version: {datos: {equipo: cadena, antes: cadena, despues: cadena}, texto: "Se vio otra versión en {equipo}: {antes} → {despues}"}
+linea.version.serie: {datos: {equipo: cadena, antes: cadena, despues: cadena}, texto: "Se vio otra serie en {equipo}: {antes} → {despues}"}
+linea.version.modelo: {datos: {equipo: cadena, antes: cadena, despues: cadena}, texto: "Se vio otro modelo en {equipo}: {antes} → {despues}"}
+linea.motivo.version: {datos: {}, texto: "Se leyó del equipo, y él no dice quién lo cambió"}
+version.no_se_lee: {datos: {}, texto: "Este equipo no se lee solo: se escribe a mano"}
+version.no_contesta: {datos: {}, texto: "Todavía no se ha podido leer"}
+version.no_lo_dice: {datos: {}, texto: "Contesta, pero no lo dice"}
+
+# Conectores (contrato 1.11): lo que cada uno no sabe, el mismo texto que conectores.yaml
+conector.nosabe.cisco_ios.0: {datos: {}, texto: "Switches de otra marca: solo Cisco IOS por SNMP"}
+conector.nosabe.cisco_ios.1: {datos: {}, texto: "La configuración guardada solo se ve en los respaldos"}
+conector.nosabe.cisco_ewc.0: {datos: {}, texto: "Lo que entra por cable o por otro router"}
+conector.nosabe.cisco_ewc.1: {datos: {}, texto: "Si un bloqueo quedó guardado en el controlador"}
+conector.nosabe.tapo.0: {datos: {}, texto: "La versión (habría que abrirle sesión)"}
+conector.nosabe.dahua.0: {datos: {}, texto: "La versión (nadie ha visto qué contesta)"}
+conector.nosabe.bambu.0: {datos: {}, texto: "La versión (habría que mandarle una orden)"}
+conector.nosabe.ipp.0: {datos: {}, texto: "Lo que la impresora no publica por IPP"}
+conector.nosabe.pc.0: {datos: {}, texto: "Solo los campos que publica la PC; si deja de publicar, desde cuándo"}
+conector.nosabe.github.0: {datos: {}, texto: "Solo los repositorios de la lista"}
+conector.nosabe.upnp.0: {datos: {}, texto: "El consumo de cada equipo; solo el total del módem"}
+conector.nosabe.tplink.0: {datos: {}, texto: "La señal de cada cliente (este firmware no la da)"}
+conector.nosabe.tplink.1: {datos: {}, texto: "Lo que pasa entre una lectura y otra (cada 15 min)"}
+conector.nosabe.tplink.2: {datos: {}, texto: "Si hay otra sesión de administrador abierta, esa vuelta no lee (no la expulsa)"}
+conector.nosabe.sondas.0: {datos: {}, texto: "Por qué un equipo no contesta; solo que no contesta"}
+conector.nosabe.internet.0: {datos: {}, texto: "Si la caída es del módem o de la compañía"}
+conector.nosabe.velocidad.0: {datos: {}, texto: "La velocidad entre una medición y otra"}
+conector.nosabe.pi.0: {datos: {}, texto: "El sistema del anfitrión, si Release no deja leer su os-release"}
+conector.nosabe.syslog.0: {datos: {}, texto: "Lo que manden equipos que no están en el inventario (se descarta)"}
+error.switch.no_existe: {datos: {clave: cadena}, texto: "No hay un switch «{clave}»"}
+accion.motivo_no.sin_escritura: {datos: {}, texto: "Este switch solo se lee: el ejecutor no lo tiene configurado para escribir"}
+accion.motivo_no.sin_protegidos: {datos: {}, texto: "No se escribe en este switch: falta su lista de protegidos, está vacía o no se entiende"}
+accion.protegido.enlace_switch: {datos: {nombre: cadena}, texto: "Enlace con {nombre}"}
+error.switch.sin_escritura: {datos: {clave: cadena}, texto: "El switch «{clave}» solo se lee: el ejecutor no lo tiene configurado para escribir"}
+error.switch.solo_acciones: {datos: {clave: cadena}, texto: "En «{clave}» por ahora no hay planes de puerto: solo en el principal"}
+respaldo.equipo.otro_switch: {datos: {nombre: cadena}, texto: "Switch {nombre}"}
+accion.motivo_no.sin_cdp: {datos: {}, texto: "No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch"}
+error.ejecutor.sin_cdp: {datos: {}, texto: "No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch"}
+conector.nosabe.onvif.0: {datos: {}, texto: "Eventos de movimiento (pedirlos crea una suscripción en la cámara)"}
+conector.nosabe.onvif.1: {datos: {}, texto: "Mover la cámara, el audio y la configuración: no se tocan"}
+conector.nosabe.rtsp.0: {datos: {}, texto: "El modelo y la versión (RTSP no los dice)"}
+camara.prueba.no_contesta: {datos: {}, texto: "La cámara no contesta"}
+camara.prueba.credencial: {datos: {}, texto: "La cámara no aceptó el usuario o la contraseña"}
+camara.prueba.sin_perfiles: {datos: {}, texto: "La cámara no tiene perfiles de video"}
+camara.prueba.otra_direccion: {datos: {}, texto: "La cámara dio una URL hacia otra dirección: se descarta"}
+camara.prueba.sin_video: {datos: {}, texto: "Contesta, pero no hay video por esa URL"}
+camara.prueba.no_entiendo: {datos: {}, texto: "La cámara contestó algo que no se entiende"}
+camara.prueba.basic_sin_cifrar: {datos: {}, texto: "La cámara solo acepta la contraseña sin cifrar (Basic por http): no se le mandó"}
+error.camara.ip_fuera: {datos: {ip: ip}, texto: "{ip} no es una dirección de la casa"}
+error.camara.descubrir_tope: {datos: {}, texto: "Ya se preguntó hace menos de un minuto: espera un poco"}
+error.camara.no_disponible: {datos: {}, texto: "Descubrir cámaras no está configurado en esta instalación"}
+error.equipo.flujo_generico: {datos: {}, texto: "Flujo inválido: rtsp con su ruta, onvif sin ella; uno solo por cámara"}
+error.camara.probar_uno: {datos: {}, texto: "Ya hay una prueba en curso: espera a que termine"}
+error.camara.descubrir_no: {datos: {}, texto: "No se pudo preguntar en la LAN"}
+conector.nosabe.agente.0: {datos: {}, texto: "Lo que el agente no publica; si deja de publicar, desde cuándo"}
+conector.nosabe.agente.1: {datos: {}, texto: "Por qué un servicio vigilado no corre: solo que no corre"}
+error.agente.ya: {datos: {}, texto: "Este equipo ya tiene agente: rota su contraseña o revócalo"}
+error.agente.no_hay: {datos: {}, texto: "Este equipo no tiene agente"}
+error.agente.tope: {datos: {n: entero}, texto: "Ya hay {n} agentes: es el tope"}
+error.agente.broker: {datos: {}, texto: "No se pudo poner la credencial en el broker de la casa: no se dio de alta"}
+error.equipo.ruta_clave: {datos: {}, texto: "La ruta lleva usuario o contraseña: van en el secreto de la cámara"}
+error.ficha.servicio: {datos: {}, texto: "Servicio: letras, cifras, espacio, punto, guion, guion bajo o @, hasta 64"}
+error.ficha.servicios: {datos: {n: entero}, texto: "Hasta {n} servicios por equipo"}
+hallazgo.objeto.mqtt: {datos: {}, texto: "Certificado del MQTT de los agentes"}
+hallazgo.mqtt.que: {datos: {aviso: cadena}, texto: "{aviso}"}
+error.importar.formato: {datos: {}, texto: "No es un archivo exportado de Tonatiuh, o está dañado"}
+error.importar.grande: {datos: {mb: entero}, texto: "El archivo pasa de {mb} MB"}
+error.importar.mas_nueva: {datos: {formato: entero, version: cadena, esta: cadena}, texto: "Es de Tonatiuh {version} (formato {formato}), más nueva que esta ({esta}): pon esta al día antes de importarlo"}
+error.importar.cambio: {datos: {}, texto: "Algo cambió desde el simulacro: vuelve a simularlo"}
+error.importar.conflicto: {datos: {n: entero}, texto: {one: "Hay {n} conflicto: resuélvelo antes de importar", other: "Hay {n} conflictos: resuélvelos antes de importar"}}
+importar.conflicto.mac: {datos: {mac: mac, de: cadena}, texto: "La MAC {mac} ya es de «{de}»"}
+importar.conflicto.ip: {datos: {ip: ip, de: cadena}, texto: "La IP {ip} ya es de «{de}»"}
+importar.conflicto.switch: {datos: {clave: cadena}, texto: "No hay switch «{clave}» en esta instalación"}
+importar.aviso.convertido: {datos: {formato: entero}, texto: "Es del formato {formato}: se pasó al de hoy sin perder nada"}
+importar.aviso.agente: {datos: {nombre: cadena}, texto: "«{nombre}» se retira y tiene agente: se revoca su credencial"}
+importar.aviso.camara: {datos: {nombre: cadena}, texto: "«{nombre}» es nuevo y tiene video: falta su contraseña"}
+importar.aviso.programadas: {datos: {n: entero}, texto: {one: "Trae {n} programada: escribe en la red cuando le toque. Ni ella ni las de aquí se tocan si no la pides", other: "Trae {n} programadas: escriben en la red cuando les toque. Ni ellas ni las de aquí se tocan si no las pides"}}
+importar.conflicto.ap: {datos: {ap: cadena, de: cadena}, texto: "«{de}» ya es el AP {ap}"}
+importar.aviso.antes_grande: {datos: {mb: entero}, texto: "Lo de antes pasa de {mb} MB: se guardó, pero no se podría volver a importar"}
+importar.conflicto.equipo: {datos: {equipo: cadena}, texto: "No hay equipo «{equipo}» aquí"}
+importar.aviso.por_confirmar: {datos: {n: entero}, texto: {one: "{n} programada tiene aviso: entra desactivada y se confirma con PIN en Programadas", other: "{n} programadas tienen aviso: entran desactivadas y se confirman con PIN en Programadas"}}
+error.exportar.grande: {datos: {mb: entero}, texto: "Lo exportado pasa de {mb} MB y no se podría volver a importar"}

@@ -1,0 +1,125 @@
+# Cada cosa que no se puede perder (§8 y Anexo A del diseño) → con qué del contrato se cubre.
+Pings y estados de ~23 equipos:
+- listarEquipos
+- evento:estado
+7 cámaras (3 Tapo, 4 DVR):
+- listarCamaras
+- flujoCamara
+? 'Bambu: portada, estado, avance, tiempo, capa, temperaturas, tarea, AMS y luz. Cámara: solo si la etapa 0 confirma que hoy se ve (el tablero dice que el firmware
+  la bloquea)'
+: - bambu
+  - portadaBambu
+  - luzBambu
+  - evento:bambu
+Impresora de tinta:
+- impresora
+laptop-1:
+- computadoras
+- metrica
+'GitHub: notificaciones y última, PR por revisar, PR propios, CI de los dos repos':
+- github
+'Internet: latencia, pérdida, velocidad cada 4 h, consumo (UPnP), caídas':
+- internet
+- proveedor
+- evento:internet
+TP-Link del estudio:
+- routerEstudio
+Salud de la Pi:
+- saludPi
+? 'Red: mapa lógico, tabla de IPs con libres y buscador, plano Wi-Fi con halos, calidad y filtro por AP; switch (encendido, PoE disponible, descartes del AP Sala,
+  cambios de STP)'
+: - diagrama
+  - direcciones
+  - buscar
+  - aps
+  - clientesWifi
+  - switch
+  - metrica
+Planos exportables/imprimibles (`planos_documentos.py`):
+- exportarPlano
+- exportarPlanos
+Respaldos:
+- listarRespaldos
+- descargarRespaldo
+Clientes, APs, radios y uso del canal:
+- clientesWifi
+- aps
+- metrica
+roaming y eventos Wi-Fi y del switch:
+- eventosRed
+- evento:wifi
+buscador «¿dónde está?»:
+- buscar
+sin identificar:
+- sinIdentificar
+'equipos: por aprobar, nombrar, reemplazar, olvidar, fabricante, guías':
+- porAprobar
+- aprobar
+- crearEquipo
+- editarEquipo
+- planReemplazo
+- reemplazar
+- retirarEquipo
+- borrarEquipo
+- guias
+expediente:
+- expediente
+- expedienteMac
+puertos del switch con tráfico, errores, PoE, vecino y MACs:
+- switch
+- puerto
+- evento:trafico
+? 'acciones: apagar, prender, bounce, descripción, VLAN, PoE, prueba de cable, guardar; con lectura de vuelta, espera del enlace, aviso de «sin guardar», confirmaciones,
+  límites por VPN (Gi0/1) y bloqueo por PIN'
+: - ejecutarAccion
+  - accionEstado
+  - accionesDisponibles
+  - accion:apagar
+  - accion:prender
+  - accion:bounce
+  - accion:descripcion
+  - accion:vlan
+  - accion:poe_apagar
+  - accion:poe_prender
+  - accion:poe_reiniciar
+  - accion:probar_cable
+  - accion:guardar
+bitácora y quién tocó la config:
+- bitacora
+- configCambios
+syslog:
+- syslog
+métricas y gráficas:
+- clavesMetricas
+- metrica
+salud:
+- salud
+incidentes con causa:
+- incidentes
+máquina del tiempo:
+- foto
+mapa con distancia calibrada:
+- mapaDistancia
+presencia con estudio:
+- presencia
+- presenciaLinea
+estadísticas:
+- estadisticas
+Proveedor imprimible:
+- proveedor
+vecinos y canal sugerido:
+- vecinos
+energía y cálculo del UPS:
+- energia
+'respaldos: botón, mensual, subir, ver, comparar entero (pares, ahora, arranque, puertos), descargar, borrar':
+- listarRespaldos
+- tomarRespaldo
+- subirRespaldo
+- verRespaldo
+- compararRespaldos
+- compararPuertos
+- descargarRespaldo
+- borrarRespaldo
+pared:
+- entrarPared
+- casaResumen

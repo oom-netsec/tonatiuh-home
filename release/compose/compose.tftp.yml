@@ -1,0 +1,9 @@
+# El switch solo sabe mandar su configuración al puerto 69. Docker ocupa ese puerto en la Pi todo el tiempo, aunque dentro solo
+# se escuche segundos: por eso NO se usa mientras la app actual (que abre el 69 para sus respaldos) siga viva. Etapa 3.
+# Sin capacidades: dentro es el 6969.
+services:
+  ejecutor:
+    environment: {TFTP_PUBLICADO: "si"} # el ejecutor solo le pide al switch su configuración si sabe que el 69 es suyo
+    # en todas, no en la IP de la LAN: si al encender la Wi-Fi llega tarde, Docker no puede tomar una IP que no existe, no arranca el contenedor y no lo reintenta
+    # (reproducido: arranque-tardio.sh). Quién llega lo decide filtro.sh: solo la LAN y la VPN
+    ports: ["0.0.0.0:69:6969/udp"]

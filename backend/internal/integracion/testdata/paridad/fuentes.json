@@ -1,0 +1,51 @@
+[
+ {
+  "cadaS": 60,
+  "error": null,
+  "estado": "ok",
+  "id": "computadora",
+  "ultimaBuena": "…"
+ },
+ {
+  "cadaS": 60,
+  "error": null,
+  "estado": "ok",
+  "id": "ewc",
+  "ultimaBuena": "…"
+ },
+ {
+  "cadaS": 300,
+  "error": null,
+  "estado": "ok",
+  "id": "github",
+  "ultimaBuena": "…"
+ },
+ {
+  "cadaS": 60,
+  "error": null,
+  "estado": "ok",
+  "id": "pi",
+  "ultimaBuena": "…"
+ },
+ {
+  "cadaS": 60,
+  "error": null,
+  "estado": "ok",
+  "id": "switch",
+  "ultimaBuena": "…"
+ },
+ {
+  "cadaS": 60,
+  "error": null,
+  "estado": "ok",
+  "id": "syslog",
+  "ultimaBuena": "…"
+ },
+ {
+  "cadaS": 900,
+  "error": null,
+  "estado": "ok",
+  "id": "vecinos",
+  "ultimaBuena": "…"
+ }
+]

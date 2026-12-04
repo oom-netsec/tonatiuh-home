@@ -1,0 +1,39 @@
+# Lo que el guardián deja pasar. Un renglón por regla: <tipo> <valor>.
+#   red <cidr>            IPs privadas que sí pueden aparecer
+#   red-archivo <patrón> <cidr>  IPs privadas que pueden aparecer solo en esos archivos
+#   mac <mac>             MACs fuera de 00:00:5E:00:53 que sí pueden aparecer
+#   mac-archivo <patrón>  archivos donde no se revisan MACs (patrón de bash, * cruza carpetas)
+#   binario <patrón>      binarios que pueden viajar (siempre sin EXIF ni XMP)
+#   ia-archivo <patrón>   archivos donde no se revisan menciones de asistentes (solo el guardián)
+
+# red interna de compose (RED_BASE, por defecto 172.31.250) y las tres bases de los ensayos en paralelo
+red 172.31.250.0/23
+red 172.31.252.0/23
+
+# este archivo nombra redes privadas para permitirlas
+red-archivo release/guardian/permitidos.txt 0.0.0.0/0
+
+# IPs privadas genéricas en pruebas que necesitan justo eso (¿es privada?, ¿es link-local?, el puente de Docker)
+red-archivo *_test.go 10.0.0.0/30
+red-archivo *_test.go 10.0.5.0/24
+red-archivo *_test.go 10.9.9.9/32
+red-archivo *_test.go 192.168.0.2/32
+red-archivo *_test.go 192.168.1.0/30
+red-archivo *_test.go 172.17.0.1/32
+red-archivo *_test.go 169.254.0.0/16
+red-archivo frontend/pruebas/* 10.0.0.1/32
+red-archivo frontend/pruebas/* 169.254.0.0/16
+
+# MACs de todos y de nadie
+mac ff:ff:ff:ff:ff:ff
+mac 00:00:00:00:00:00
+mac 01:00:5e:00:00:01
+
+# el archivo OUI de fabricantes
+mac-archivo backend/internal/oui/*
+
+binario marca/*.png
+binario marca/*.ico
+binario frontend/static/*.png
+binario frontend/static/*.ico
+binario frontend/static/*.woff2

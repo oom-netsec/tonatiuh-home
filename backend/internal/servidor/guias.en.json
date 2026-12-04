@@ -1,0 +1,45 @@
+[
+ {
+  "equipo": "Cisco AP (Sala, Cuarto, Terraza)",
+  "pasos": [
+   "In Switch, look at the AP's port (Sala Gi0/5, Cuarto Gi0/6, Terraza Gi0/7): it should be delivering PoE. Try “Restart PoE” before giving it up for dead.",
+   "Sala has the EWC inside: if it dies, all the Cisco Wi-Fi goes down. Meanwhile, the study TP-Link remains.",
+   "Connect the new one to the same port and wait for it to join the EWC (it shows up in Summary).",
+   "In the EWC, give it the same name as the old one: that keeps the map and the history. You do this yourself: this app does not change the EWC.",
+   "Check that its regulatory domain works for Mexico: that is why the 3802I-B in Terraza does not turn on 5 GHz."
+  ]
+ },
+ {
+  "equipo": "3560-CX switch",
+  "pasos": [
+   "Its configuration is in the Backups tab: download it (PIN) and paste it over the console. SNMPv3 users are not in it: they have to be created again.",
+   "On the new one: the same IP, the same VLANs, SNMPv3 (read and write) and syslog toward the Pi.",
+   "Connect the cables to the same ports: protected ports and names go by port number.",
+   "The APs need PoE: they add up to about 30 W."
+  ]
+ },
+ {
+  "equipo": "Proveedor modem",
+  "pasos": [
+   "It goes on Gi0/1 and is the gateway. The new one needs the same IP and the same DHCP range (they are in Addresses).",
+   "Repeat the camera reservations and the “casa-vpn” port forwarding toward the Pi, or the VPN will not get in.",
+   "Leave its Wi-Fi off, as it was."
+  ]
+ },
+ {
+  "equipo": "Study TP-Link",
+  "pasos": [
+   "It goes on Gi0/3 with IP .7, in AP mode and with DHCP off. The Raspberry reaches the switch through it.",
+   "On the new one: the same network names and passwords, so the Raspberry connects on its own.",
+   "Gi0/3 is protected in this app: it cannot be turned off from here."
+  ]
+ },
+ {
+  "equipo": "Panel Raspberry",
+  "pasos": [
+   "Write the newest zip from ~/Documents/Zylant-Pi-Backups to another SD card; the steps are in LEEME-RESTAURAR.txt in that folder.",
+   "If the Raspberry changes, its MAC changes: check that it keeps the same IP.",
+   "The code is also on GitHub (private); the passwords are only in the backups."
+  ]
+ }
+]

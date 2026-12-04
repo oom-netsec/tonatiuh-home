@@ -13,8 +13,8 @@ fin() { echo; if [ "$fallos" -eq 0 ]; then echo "$1: todo verde"; else echo "$1:
 # Las órdenes de verdad que el guion puede usar; nada más está en el PATH (así «no hay docker» es de verdad).
 BASE=$tmp/base
 mkdir -p "$BASE"
-for o in sh bash sed awk grep tar gzip cat mkdir chmod chown chgrp mv rm rmdir head od tr sort mktemp dirname cut printf id date \
-  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq; do
+for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp dirname cut printf id date \
+  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat; do
   ln -s "$(command -v "$o")" "$BASE/$o"
 done
 
@@ -88,6 +88,7 @@ esac'
   falso iptables '[ "$1" != -S ] || { grep -qx iptables "$ESTADO/cortafuegos" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
   falso dpkg 'case "$1" in -s) exit 1;; --print-architecture) echo amd64;; esac'
   falso rpm 'exit 1'
+  falso chown 'exit 0'; falso chgrp 'exit 0'
 }
 con_docker() { echo "${1:-27.3.1}" >"$ESTADO/docker"; }
 

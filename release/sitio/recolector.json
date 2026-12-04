@@ -5,9 +5,8 @@
   "secretos": "/run/secretos/recolector.env",
   "sombra": false,
   "almacen": "/almacen",
-  "sondas": true,
-  "internet": true,
-  "velocidad": {"url": "https://speed.cloudflare.com"},
+  "ajustes": "/ajustes/ajustes.json",
+  "host": {"raiz": "/", "disco": "/almacen"},
   "go2rtc": "unix:/run/video/go2rtc.sock",
-  "syslog": {"escucha": "0.0.0.0:5514", "carpeta": "/syslog"}
+  "syslog": {"escucha": "0.0.0.0:5514", "carpeta": "/syslog", "topeMb": 2048}
 }

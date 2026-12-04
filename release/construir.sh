@@ -37,7 +37,7 @@ desde() { sed -n 's/^ARG BASE=//p' "$1"; }
 # 1. el sitio (igual para las dos arquitecturas)
 (cd frontend && npm ci --no-fund --silent && npm run build)
 cp -r frontend/build "$T/sitio"; node release/ci/presupuesto.mjs "$T/sitio" 200; node release/precomprimir.mjs "$T/sitio"
-cp -r release/imagenes/puerta/instalar release/imagenes/puerta/Caddyfile release/imagenes/go2rtc/go2rtc.yaml release/imagenes/mosquitto/{mosquitto.conf,acl} "$T/"
+cp -r release/imagenes/puerta/instalar release/imagenes/puerta/Caddyfile release/imagenes/go2rtc/go2rtc.yaml release/imagenes/mosquitto/{mosquitto.conf,acl,vigilante.sh} "$T/"
 cp "$(release/herramientas/traer.sh oui)" "$T/oui.txt"
 # el Caddyfile se adapta al arrancar: aquí se comprueba que se puede, con valores de ejemplo
 (cd release/herramientas/caddy && go build -mod=readonly -o "$T/caddy-aqui" github.com/caddyserver/caddy/v2/cmd/caddy)

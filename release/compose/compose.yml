@@ -55,6 +55,9 @@ services:
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ancla", target: /ancla, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false, selinux: z}} # usuarios del MQTT de los agentes (contrato 1.14)
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mqtt", target: /mqtt, bind: {create_host_path: false, selinux: z}} # CA y certificado del broker de los agentes; los genera y renueva el núcleo
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ajustes", target: /ajustes, bind: {create_host_path: false, selinux: z}} # lo contestado en el primer arranque; el recolector lo lee
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/copias", target: /copias, bind: {create_host_path: false, selinux: z}} # copias cifradas con age, días 1 y 15
       - {type: volume, source: zocalo-recolector, target: /run/recolector, read_only: true}
       - {type: volume, source: zocalo-ejecutor, target: /run/ejecutor, read_only: true}
     healthcheck: {test: [CMD, /salud, http, "http://127.0.0.1:8080/api/v1/viva"], interval: 30s, timeout: 5s, retries: 3, start_period: 60s}
@@ -75,6 +78,7 @@ services:
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/recolector.json", target: /etc/tonatiuh/recolector.json, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/recolector", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/almacen", target: /almacen, bind: {create_host_path: false, selinux: z}} # contraseñas de cámaras que se escriben en la interfaz
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ajustes", target: /ajustes, read_only: true, bind: {create_host_path: false, selinux: z}} # si en el primer arranque se dijo que no a velocidad
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, bind: {create_host_path: false, selinux: z}}
       - {type: volume, source: zocalo-recolector, target: /run/recolector}
       - {type: volume, source: zocalo-nucleo, target: /run/nucleo, read_only: true}
@@ -96,6 +100,7 @@ services:
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/ejecutor.json", target: /etc/tonatiuh/ejecutor.json, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/ejecutor", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ejecutor", target: /estado, bind: {create_host_path: false, selinux: z}} # diario de acciones
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/pin", target: /pin, bind: {create_host_path: false, selinux: z}} # el PIN lo fija el ejecutor en el primer arranque
       - {type: volume, source: zocalo-ejecutor, target: /run/ejecutor}
     healthcheck: {test: [CMD, /salud, socket, /run/ejecutor/ejecutor.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
@@ -124,11 +129,14 @@ services:
     cpus: 0.5
     environment: {TZ: "${TZ:-UTC}"}
     networks: [mqtt, mqtt-lan]
-    ports: ["0.0.0.0:${PUERTO_MQTT:-1883}:1883/tcp"] # HUECO 0.1: 8883 de los agentes, con TLS, cuando el núcleo dé el certificado (Task 3)
+    ports: ["0.0.0.0:${PUERTO_MQTT:-1883}:1883/tcp", "0.0.0.0:${PUERTO_MQTT_AGENTES:-8883}:8883/tcp"] # 8883: los agentes, con TLS (contrato 1.14)
+    depends_on: {nucleo: {condition: service_healthy}} # el núcleo genera el certificado de 8883 al arrancar
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mosquitto", target: /mosquitto/data, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/mosquitto", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false, selinux: z}} # lee agentes.passwd y .acl (grupo 2006); escribe el acuse aplicado.json
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mqtt", target: /mqtt, read_only: true, bind: {create_host_path: false, selinux: z}} # el certificado de 8883
     healthcheck: {test: [CMD, /salud, tcp, "127.0.0.1:1883"], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
 networks: # una por frontera; las «internal» no tienen salida. Rangos fijos (RED_BASE): que el motor nunca escoja el de la LAN ni el de una VPN

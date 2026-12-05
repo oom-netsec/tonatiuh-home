@@ -38,3 +38,15 @@ func TestFijarPIN(t *testing.T) {
 		t.Fatal("el de antes sigue")
 	}
 }
+
+// Sin PIN, el ejecutor rechaza toda escritura (y no toca el switch).
+func TestSinPINNadaSeEscribe(t *testing.T) {
+	b := nuevoBanco(t)
+	b.a.guardia = NuevaGuardia(filepath.Join(t.TempDir(), "no-hay"), b.reloj.ahora)
+	if _, err := b.pedir(pedido{accion: "apagar"}); codigo(err) != 503 {
+		t.Fatal(err)
+	}
+	if len(b.ag.Escrituras()) != 0 {
+		t.Fatal("tocó el switch sin PIN")
+	}
+}

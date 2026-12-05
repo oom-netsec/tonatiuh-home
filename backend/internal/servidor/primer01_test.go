@@ -149,3 +149,50 @@ func TestTerminarSeReintenta(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Mutante: el PIN se fijó pero falló guardar el cierre; el reintento no lo vuelve a pedir (daría 409) y termina.
+func TestTerminarTrasFijarElPIN(t *testing.T) {
+	b, c := primerBanco(t)
+	dir := filepath.Join(b.datos, "nueva")
+	var f struct{ Ficha string }
+	b.bien(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/reclamar", cuerpo: map[string]any{"codigo": c}}, &f)
+	b.ej.err = func(ruta string) error {
+		if ruta == "/pin/fijar" {
+			os.Chmod(dir, 0o500) // el disco del primer arranque falla justo después de fijar el PIN
+		}
+		return nil
+	}
+	termina := map[string]any{"ficha": f.Ficha, "admin": map[string]any{"usuario": "duena", "contrasena": "una-contrasena-larga"}, "pin": "24681357"}
+	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/terminar", cuerpo: termina}); w.Code/100 == 2 {
+		t.Fatal("no debió terminar", w.Code)
+	}
+	b.ej.err = nil
+	os.Chmod(dir, 0o700)
+	if b.ej.fijado != "24681357" {
+		t.Fatal("el PIN sí se fijó", b.ej.fijado)
+	}
+	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/terminar", cuerpo: termina}); w.Code != 204 {
+		t.Fatal("el reintento termina sin volver a fijar el PIN", w.Code, w.Body)
+	}
+}
+
+// Reanudar (reinicio con admin y sin PIN): solo se fija el PIN; no se crea otra cuenta.
+func TestReanudarNoCreaOtraCuenta(t *testing.T) {
+	b, c := primerBanco(t)
+	var f struct{ Ficha string }
+	b.bien(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/reclamar", cuerpo: map[string]any{"codigo": c}}, &f)
+	b.bien(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/terminar", cuerpo: map[string]any{"ficha": f.Ficha, "admin": map[string]any{"usuario": "duena", "contrasena": "una-contrasena-larga"}, "pin": "24681357"}}, nil)
+	b.ej.fijado = "" // el ejecutor perdió el PIN (o nunca lo guardó)
+	if err := b.s.Primer.Reabrir(); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := os.ReadFile(filepath.Join(b.datos, "nueva", primer.ArchivoCodigo))
+	b.bien(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/reclamar", cuerpo: map[string]any{"codigo": strings.TrimSpace(string(d))}}, &f)
+	antes, _ := b.s.Sesiones.Cuentas(ctx)
+	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/terminar", cuerpo: map[string]any{"ficha": f.Ficha, "admin": map[string]any{"usuario": "otra", "contrasena": "otra-contrasena-larga"}, "pin": "13572468"}}); w.Code != 204 {
+		t.Fatal(w.Code, w.Body)
+	}
+	if despues, _ := b.s.Sesiones.Cuentas(ctx); len(despues) != len(antes) || b.ej.fijado != "13572468" {
+		t.Fatal("solo el PIN", len(antes), len(despues), b.ej.fijado)
+	}
+}

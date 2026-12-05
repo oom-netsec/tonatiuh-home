@@ -78,3 +78,4 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - `plantillas.yaml`: `prohibidos` viene vacío; los puertos de cada casa van en `protegidos.json`.
 - `agentes.yaml`: sin referencias a la casa; TLS con la CA propia del broker, que genera el núcleo.
 - `GET /red/observados` ya no lo ve la pared, solo admin y lector: trae las IP y MAC de toda la red.
+- Primer arranque: `pendiente` es true mientras falte la cuenta admin o el PIN. Si hay admin y el ejecutor no tiene PIN, el núcleo reabre el asistente con un código nuevo (en `primer-arranque.txt`); al terminar solo se fija el PIN y no se crea otra cuenta. Sin PIN, el ejecutor rechaza toda escritura.

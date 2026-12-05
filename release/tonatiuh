@@ -587,7 +587,7 @@ desinstalar() {
             for x in $h; do nft delete rule inet filter input handle "$x"; done ;;
           iptables) iptables -D INPUT -p tcp --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
-      estado) [ "$MOTOR_SE_QUEDA" = 1 ] || rm -rf "$valor" ;;
+      estado) ;;   # después de los paquetes: mientras el demonio siga instalado, lo vuelve a crear
       paquete) ;;   # todos juntos, abajo: el gestor resuelve el orden entre ellos
     esac
   done
@@ -602,23 +602,29 @@ desinstalar() {
         pacman) pacman -Rs --noconfirm $ps ;; apk) apk del $ps ;;
       esac >/dev/null 2>&1 || decir "No se pudieron quitar todos los paquetes del motor ($g: $ps); quítalos a mano."
     done
-    # lo de arrastre (apt): solo lo anotado, y solo si ya nada instalado depende de ello; vueltas hasta que no se pueda quitar más.
-    # Nada de autoremove: se llevaría huérfanos que no son de Tonatiuh.
-    arrastre=$(printf '%s\n' "$lista" | sed -n 's/^arrastre apt://p'); GESTOR=apt
-    while [ -n "$arrastre" ]; do
-      quedan=; quito=
-      for p in $arrastre; do
-        if ! instalados | grep -qx "$p"; then continue
-        elif apt-cache rdepends --installed "$p" 2>/dev/null | sed '1,/^Reverse Depends:/d' | tr -d ' |' | grep -qvx -e '' -e "$p"; then
-          quedan="$quedan $p"
-        else quito="$quito $p"; fi
+    # lo de arrastre (apt): solo lo anotado y aún instalado. Se queda lo que necesita (dependencia dura) algo de afuera de este
+    # conjunto, o algo que a su vez se queda; lo demás se va junto, aunque haya ciclos entre ellos (criu y libcompel1).
+    # Las recomendaciones no retienen (docker-cli y docker-buildx). Nada de autoremove: se llevaría huérfanos ajenos.
+    GESTOR=apt; pend=
+    for p in $(printf '%s\n' "$lista" | sed -n 's/^arrastre apt://p'); do instalados | grep -qx "$p" && pend="$pend $p"; done
+    rd() { apt-cache rdepends --installed --no-recommends --no-suggests --no-enhances "$1" 2>/dev/null | sed '1,/^Reverse Depends:/d' | tr -d ' |' | grep -vx -e '' -e "$1"; }
+    queda=; otra=1
+    while [ "$otra" = 1 ]; do
+      otra=0
+      for p in $pend; do
+        case " $queda " in *" $p "*) continue ;; esac
+        for r in $(rd "$p"); do
+          case " $pend " in *" $r "*) case " $queda " in *" $r "*) ;; *) continue ;; esac ;; esac
+          queda="$queda $p"; otra=1; break
+        done
       done
-      [ -n "$quito" ] || break
-      # shellcheck disable=SC2086
-      apt-get purge -y $quito >/dev/null 2>&1 || { decir "No se pudo quitar:$quito; quítalo a mano si ya no lo usas."; break; }
-      arrastre=$quedan
     done
-    [ -z "$arrastre" ] || decir "Se quedan porque otros paquetes los usan:$arrastre"
+    quito=; for p in $pend; do case " $queda " in *" $p "*) ;; *) quito="$quito $p" ;; esac; done
+    # shellcheck disable=SC2086
+    [ -z "$quito" ] || apt-get purge -y $quito >/dev/null 2>&1 || decir "No se pudo quitar:$quito; quítalo a mano si ya no lo usas."
+    [ -z "$queda" ] || decir "Se quedan porque otros paquetes los usan:$queda"
+    # el estado que el motor creó al correr (solo lo que no existía al instalar), ya con sus paquetes fuera
+    printf '%s\n' "$lista" | sed -n 's/^estado //p' | while read -r d; do rm -rf "$d"; done
   fi
   rm -f "$MANIFIESTO"
   # ahora sí, la raíz y sus carpetas de arriba que puso la instalación (si quedaron vacías)

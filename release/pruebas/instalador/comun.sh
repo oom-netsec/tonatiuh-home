@@ -85,7 +85,8 @@ esac'
     autoremove) for p in $(cat "$ESTADO/auto" 2>/dev/null); do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'
   falso apt-mark '[ "$1" = auto ] && { shift; printf "%s\n" "$@" >>"$ESTADO/auto"; }; exit 0'
   # apt-cache rdepends --installed X: lo instalado que depende de X ($ESTADO/rdeps-X)
-  falso apt-cache 'p=${*: -1}; echo "$p"; echo "Reverse Depends:"; cat "$ESTADO/rdeps-$p" 2>/dev/null | sed "s/^/  /"; exit 0'
+  # (las recomendadas, en $ESTADO/rdeps-blandas-X, solo si no se pidió --no-recommends)
+  falso apt-cache 'p=${*: -1}; echo "$p"; echo "Reverse Depends:"; { cat "$ESTADO/rdeps-$p"; case " $* " in *" --no-recommends "*) ;; *) cat "$ESTADO/rdeps-blandas-$p";; esac; } 2>/dev/null | sed "s/^/  /"; exit 0'
   falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
   # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos
   falso firewall-cmd '[ "$1" != --state ] || grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null'

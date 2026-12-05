@@ -22,5 +22,5 @@ opensusetumbleweed-amd64 https://download.opensuse.org/tumbleweed/appliances/ope
 opensusetumbleweed-arm64 https://download.opensuse.org/ports/aarch64/tumbleweed/appliances/openSUSE-Tumbleweed-Minimal-VM.aarch64-Cloud.qcow2
 alpine3.25-amd64 https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpine-3.25.0-x86_64-cloudinit-r0.qcow2
 alpine3.25-arm64 https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpine-3.25.0-aarch64-cloudinit-r0.qcow2
-raspios-bookworm-arm64 https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-12-04/2026-12-04-raspios-bookworm-arm64-lite.img.xz
-raspios-trixie-arm64 https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-04/2026-12-04-raspios-trixie-arm64-lite.img.xz
+# raspios-bookworm-arm64 https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-12-04/2026-12-04-raspios-bookworm-arm64-lite.img.xz   (fuera: no arranca en QEMU; se cubre en la Pi real, pi-real.sh)
+# raspios-trixie-arm64 https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-04/2026-12-04-raspios-trixie-arm64-lite.img.xz   (fuera: no arranca en QEMU; se cubre en la Pi real, pi-real.sh)

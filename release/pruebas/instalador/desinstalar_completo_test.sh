@@ -53,6 +53,20 @@ echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >
 grep -qx huerfano-ajeno "$ESTADO/paquetes" && bien "un huérfano ajeno sobrevive" || mal "se llevó un huérfano ajeno"
 grep -qx dep-de-docker-compose "$ESTADO/paquetes" && bien "lo de arrastre que otro paquete necesita se queda" || mal "quitó una dependencia que otro necesita"
 ! grep -qx dep-de-docker.io "$ESTADO/paquetes" && ! grep -qx docker.io "$ESTADO/paquetes" && bien "lo demás de Tonatiuh se va" || mal "quedó: $(tr '\n' ' ' <"$ESTADO/paquetes")"
+# dos de arrastre que solo se recomiendan entre sí (docker-cli y docker-buildx): las recomendaciones no retienen nada
+preparar debian-13; : >"$ESTADO/paquetes"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
+echo dep-de-docker-compose >"$ESTADO/rdeps-blandas-dep-de-docker.io"; echo dep-de-docker.io >"$ESTADO/rdeps-blandas-dep-de-docker-compose"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo de recomendaciones no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
+# un ciclo de dependencias DURAS entre dos de arrastre (criu y libcompel1): sin nadie de afuera que los necesite, se van los dos
+preparar debian-13; : >"$ESTADO/paquetes"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
+echo dep-de-docker-compose >"$ESTADO/rdeps-dep-de-docker.io"; echo dep-de-docker.io >"$ESTADO/rdeps-dep-de-docker-compose"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo duro entre los nuestros no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
 # el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
 motor() {
   preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"
@@ -65,6 +79,13 @@ motor
 grep -q "\"tipo\": \"estado\", \"valor\": \"$SIS/var/lib/docker\"" "$RAIZ/instalacion.json" && bien "anota el estado del motor que no existía" || mal "estado del motor sin anotar"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
 [ ! -e "$SIS/var/lib/docker" ] && [ ! -e "$SIS/opt/containerd" ] && bien "el estado del motor se va con él" || mal "quedó el estado del motor"
+# el demonio del motor recrea su estado mientras su paquete sigue instalado (containerd en Ubuntu): el estado se borra DESPUÉS de los paquetes
+motor
+falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'
+falso rm 'for x in "$@"; do case $x in */var/lib/containerd) grep -qx docker.io "$ESTADO/paquetes" && { /usr/bin/rm "$@"; mkdir -p "$x"; exit 0; };; esac; done; exec /usr/bin/rm "$@"'
+mkdir -p "$SIS/var/lib/containerd"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
+[ ! -e "$SIS/var/lib/containerd" ] && bien "el estado del motor se borra después de quitar sus paquetes (el demonio ya no lo recrea)" || mal "quedó /var/lib/containerd"
 motor; echo "ajeno123" >"$ESTADO/ajenos-ps-a"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1 || mal "desinstalar con algo ajeno falló: $(tail -3 "$tmp/s")"
 grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&

@@ -1,0 +1,100 @@
+#!/bin/bash
+# La celda «pi-real»: los mismos 7 pasos de celda.sh en una Raspberry Pi de verdad, recién flasheada y sin motor, más un octavo:
+# el voltaje y la temperatura que lee el conector host. El bajo voltaje se anota pero no es rojo (puede faltarle su fuente).
+# OJO: la Pi está en una LAN real. Nada de lo que ve entra al repo: el resultado lleva solo verde o rojo, la duración y conteos.
+# Los registros se quedan en ~/.cache/tonatiuh-producto/pi-real y se borran al terminar (con CONSERVAR=1 se quedan, para diagnosticar).
+# Uso: PI_SSH=usuario@ip PI_LLAVE=<llave ssh> pi-real.sh <nombre de la celda> <tonatiuh-<versión>.tar.gz>
+set -uo pipefail
+aqui=$(cd "$(dirname "$0")" && pwd)
+celda=${1:?uso: pi-real.sh <celda> <paquete.tar.gz>}; paquete=$(readlink -f "${2:?uso: pi-real.sh <celda> <paquete.tar.gz>}")
+: "${PI_SSH:?falta PI_SSH=usuario@ip}" "${PI_LLAVE:?falta PI_LLAVE=<llave>}"
+ip=${PI_SSH#*@}
+T=$HOME/.cache/tonatiuh-producto/pi-real/$celda; rm -rf "$T"; mkdir -p "$T"; chmod 700 "$T"
+v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
+commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
+t0=$SECONDS paso=0
+bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: $2"; }
+fin() { # una fila en el resultado (sin nada de la LAN) y, salvo CONSERVAR=1, sin registros
+  local res=$1 det=$2 seg=$((SECONDS - t0)) r=${RESULTADO:-$aqui/resultado-pi-real-${v%.*}.md}
+  [ -f "$r" ] || printf '# Matriz %s\n\n| Celda | Paquete | Resultado | Duración | Detalle |\n|---|---|---|---|---|\n' "${v%.*}" >"$r"
+  grep -v "^| $celda |" "$r" >"$r.n"; mv "$r.n" "$r"
+  printf '| %s | %s | %s | %d min %02d s | %s |\n' "$celda" "$commit" "$res" $((seg / 60)) $((seg % 60)) "$det" >>"$r"
+  [ "${CONSERVAR:-}" = 1 ] || rm -rf "$T"
+}
+rojo() { echo "  ✗ $celda: $1"; fin rojo "paso $((paso + 1)): $1"; exit 1; }
+
+S=(ssh -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$T/known_hosts" -o ConnectTimeout=10 -o BatchMode=yes "$PI_SSH")
+esperar() { local hasta=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $hasta ] || return 1; sleep 5; done; }
+web() { curl -sk --max-time 20 --resolve "tonatiuh.local:443:$ip" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
+api() { web -H 'Content-Type: application/json' "https://tonatiuh.local/api/v1$1" "${@:2}"; }
+sano() { [ "$(web -o /dev/null -w '%{http_code}' https://tonatiuh.local/)" = 200 ] && api /viva -o /dev/null -f; }
+
+esperar 120 "${S[@]}" true || rojo "la Pi no contesta por SSH"
+"${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || rojo "la Pi no está limpia (hay Tonatiuh o un motor)"
+modelo=$("${S[@]}" "tr -d '\\0' </proc/device-tree/model | sed 's/ Rev.*//'")
+codigo=$("${S[@]}" '. /etc/os-release; echo $VERSION_CODENAME')
+grep -q 'Raspberry Pi' <<<"$modelo" || rojo "no es una Raspberry Pi"
+bien "Pi lista y limpia" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
+
+scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
+"${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
+  rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
+grep -q '^Listo: https://' "$T/instalar.log" || rojo "instalar no dijo «Listo»"
+motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
+[ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
+bien "instalado" "$motor; instalar dijo «Listo»"
+
+esperar 600 sano || rojo "la portada o /viva no contestan"
+bien "portada y API" "portada 200 y /api/v1/viva 200"
+
+codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
+[ -n "$codigo1" ] || rojo "tonatiuh estado no dio el código de un uso"
+ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo1\"}" | jq -r .ficha)
+[ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
+clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
+r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
+[ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
+[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
+bien "primer arranque" "código reclamado, terminar 204, sesión 200"
+
+# «En tu red» en una LAN real: solo se cuenta, nunca se guarda lo que muestra
+cuantos() { api /red/observados | jq '[.. | objects | select(.ip?)] | length' 2>/dev/null || echo 0; }
+hasta=$((SECONDS + 300)); n=0
+until [ "$n" -ge 1 ]; do n=$(cuantos); [ "$n" -ge 1 ] || { [ $SECONDS -lt $hasta ] || rojo "«En tu red» vacía"; sleep 15; }; done
+bien "«En tu red»" "$n equipos vistos (solo el conteo)"
+
+h=$(api /operacion/host)
+[ "$(jq -r .esRaspberry <<<"$h")" = true ] || rojo "el conector host no reconoce la Raspberry Pi"
+temp=$(jq -r '.temperatura // empty' <<<"$h"); [ -n "$temp" ] || rojo "el conector host no da la temperatura"
+bajo=$(jq -r '.bajoVoltajeAhora' <<<"$h"); desde=$(jq -r '.bajoVoltajeDesdeArranque' <<<"$h")
+[ "$bajo" != null ] && [ "$desde" != null ] || rojo "el conector host no da el voltaje"
+bien "conector host" "esRaspberry; temperatura $temp °C; bajo voltaje ahora: $bajo, desde el arranque: $desde (sin su fuente es esperado)"
+
+arranque1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
+"${S[@]}" 'sudo reboot' >/dev/null 2>&1; sleep 30
+esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
+arranque2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
+[ -n "$arranque2" ] && [ "$arranque1" != "$arranque2" ] || rojo "la Pi no se reinició de verdad (mismo boot_id)"
+esperar 900 sano || rojo "tras reiniciar, la portada o /viva no contestan"
+[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
+[ "$(api /primer-arranque | jq -r .pendiente)" = false ] || rojo "tras reiniciar el primer arranque volvió a estar pendiente"
+bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"
+
+"${S[@]}" 'sed -n "s/^  {\"tipo\": \"\([a-z]*\)\", \"valor\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/instalacion.json' >"$T/manifiesto.txt"
+[ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto"
+"${S[@]}" "echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta tonatiuh desinstalar --si --borrar-datos; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >"$T/desinstalar.log" 2>&1 ||
+  rojo "desinstalar falló"
+sobra=$("${S[@]}" 'while read -r tipo valor; do
+    case $tipo in
+      archivo | dir | estado) sudo test ! -e "$valor" || echo x ;;
+      paquete | arrastre) dpkg-query -W -f "\${Status}" "${valor#*:}" 2>/dev/null | grep -q "ok installed" && echo x ;;   # en una Pi limpia, nada depende de lo de arrastre
+    esac
+  done; true' <"$T/manifiesto.txt" | wc -l)
+[ "$sobra" = 0 ] || rojo "desinstalar dejó $sobra cosas del manifiesto"
+quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l)
+[ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"
+bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda"
+
+[ "$paso" = 8 ] || rojo "solo hubo $paso de 8 pasos"
+echo "  ✓ $celda: verde"
+fin verde "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"

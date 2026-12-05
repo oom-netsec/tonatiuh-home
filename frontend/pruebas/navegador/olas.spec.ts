@@ -237,7 +237,7 @@ test('programados: lo que no se hizo se dice con su motivo, y su historia por pa
   await entrar(page, casa, 'lector');
   await ir(page, casa, '/red/programados');
   const li = page.locator('li', { hasText: 'Cortar PoE en Gi0/9' });
-  await expect(li).toContainText('No se hizo: A esa hora la Pi no estaba corriendo');
+  await expect(li).toContainText('No se hizo: A esa hora Tonatiuh no estaba corriendo');
   await expect(li.locator('.t-ok')).toHaveCount(0);
   await expect(page.locator('li', { hasText: 'Reiniciar enlace en Gi0/6' })).toContainText('Hoy no se podría: Gi0/6 tiene un plan sin cerrar');
   await li.getByText('Cómo ha salido').click();

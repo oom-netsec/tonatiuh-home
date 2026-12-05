@@ -119,7 +119,7 @@ test('bloquear en el Wi-Fi, sin configurar: lo dice, no ofrece nada y no abre na
   await casa.sesion(page.context(), 'admin');
   await ir(page, casa, '/red/wifi');
   const b = page.getByRole('region', { name: 'Bloqueados' });
-  await expect(b).toContainText('no está configurado en la Pi');
+  await expect(b).toContainText('no está configurado en el ejecutor');
   await expect(b).toContainText('la lista de intocables');
   await expect(page.getByRole('button', { name: /^(Bloquear|Desbloquear)/ })).toHaveCount(0);
   // uno que no se lee solo (el switch sí se lee: su ficha dice «Todavía no se ha podido leer» o su versión)

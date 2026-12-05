@@ -76,13 +76,13 @@ test('siempre todas, en el mismo orden; las que no aplican dicen por qué (prend
 
 test('sin lista, sin PIN o con otra corriendo: todas en gris con el motivo, aun con el menú abierto', async ({ page, casa }) => {
   await casa.sim({ silencio: true, dura: 4000 });
-  let no = 'No hay PIN configurado en la Pi' as string | null, falla = false;
+  let no = 'No hay PIN configurado en el ejecutor' as string | null, falla = false;
   await page.route('**/api/v1/acciones', async (r) => { if (r.request().method() !== 'GET') return r.fallback(); if (falla) return r.fulfill({ status: 503, json: { codigo: 'ejecutor', mensaje: 'El ejecutor no contesta', idPeticion: '-' } }); const x = await (await r.fetch()).json(); for (const d of x) d.motivoNo = no; await r.fulfill({ json: x }); });
   const todas = async (motivo: string) => { for (const m of ['Acciones rápidas', 'Configs']) for (const [k, v] of Object.entries(await estado(page, m))) if (!/^Para |^Programar/.test(k)) expect(v).toBe(motivo); };
   await entrar(page, casa);
   await ir(page, casa, '/red/switch?puerto=Gi0/9');
   await expect(page.locator('.detalle h2')).toBeVisible();
-  await todas('No hay PIN configurado en la Pi');
+  await todas('No hay PIN configurado en el ejecutor');
   falla = true;
   await ir(page, casa, '/red/switch?puerto=Gi0/9');
   await expect(page.locator('.detalle h2')).toBeVisible();

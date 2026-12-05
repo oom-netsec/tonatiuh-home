@@ -48,7 +48,7 @@ export class Casa {
     if (p) await new Promise((f) => { p.once('exit', f); p.kill('SIGKILL'); });
   }
   #unaVez(clave: string, ...orden: string[]) {
-    const r = spawnSync('python3', ['-I', '../release/pruebas/teclear.py', archivo('teclea', clave), '2', ...orden], { encoding: 'utf8' });
+    const r = spawnSync('python3', ['-I', 'ensayo/teclear.py', archivo('teclea', clave), '2', ...orden], { encoding: 'utf8' });
     if (r.status) throw new Error(`${orden[0]}: ${r.stdout}${r.stderr}`);
   }
   /** Configuración de los dos que tocan aparatos; `bambu` = sin vincular si es falso. */
@@ -56,10 +56,10 @@ export class Casa {
     const e = this.#eq, nube = { servidor: 'us.mqtt.bambulab.com:8883' }, sb = `BAMBU_UID=100001\nBAMBU_SERIE=${e.serie}\nBAMBU_TOKEN=ficha-de-ensayo\n`;
     archivo('ejecutor.json', { socket: ruta('e.sock'), llave: ruta('llave-e'), secretos: archivo('rw.env', `SW_RW_USUARIO=prueba\nSW_RW_AUTH=${e.auth}\nSW_RW_PRIV=${e.priv}\n${sb}`), pin: ruta('pin.env'), protegidos: ruta('protegidos.json'), diario: ruta('diario/acciones.jsonl'), switch: '127.0.0.1', puerto: e.switch, tftp: '127.0.0.1:69', ipPropia: '127.0.0.1', lan: ['127.0.0.0/8'], vpn: [], ...(bambu.ejecutor ? { bambu: nube } : {}) });
     archivo('recolector.json', { socket: ruta('r.sock'), llave: ruta('llave-r'), nucleo: ruta('n.sock'), almacen: ruta('camaras'), sombra: false, modem: '192.0.2.1', sondas: true, internet: true,
-      secretos: archivo('ro.env', `SW_USUARIO=prueba\nSW_AUTH=${e.auth}\nSW_PRIV=${e.priv}\nEWC_USUARIO=lector\nEWC_CONTRASENA=secreto-ewc-ensayo\nMQTT_USUARIO=pc\nMQTT_CONTRASENA=x\nGITHUB_TOKEN=x\n${sb}`),
-      switch: { host: '127.0.0.1', puerto: e.switch }, ewc: { url: 'https://192.0.2.3/restconf/data/', huella: e.huella }, upnp: { descripcion: 'http://192.0.2.1/d.xml' }, github: { url: 'http://127.0.0.1:9101', repos: ['org/ejemplo', 'org/roto', 'org/vacio'] },
+      secretos: archivo('ro.env', `SW_USUARIO=prueba\nSW_AUTH=${e.auth}\nSW_PRIV=${e.priv}\nEWC_USUARIO=lector\nEWC_CONTRASENA=secreto-ewc-ensayo\nMQTT_USUARIO=pc\nMQTT_CONTRASENA=x\n${sb}`),
+      switch: { host: '127.0.0.1', puerto: e.switch }, ewc: { url: 'https://192.0.2.3/restconf/data/', huella: e.huella }, upnp: { descripcion: 'http://192.0.2.1/d.xml' },
       computadora: { broker: '127.0.0.1:1883', tema: 'pc/estado', mac: e.mac, campos: { cpu: 'cpu', ram: 'ram', disco: 'disco', encendidoH: 'encendido_h', ssh: 'sshd' } }, impresora: { ip: '192.0.2.76', url: 'http://192.0.2.76:631/ipp/print' },
-      pi: { raiz: '/', disco: '/' }, go2rtc: `unix:${ruta('go2rtc.sock')}`, syslog: { escucha: '127.0.0.1:5514', carpeta: ruta('syslog') }, ...(bambu.recolector ? { bambu: nube } : {}) });
+      host: { raiz: '/', disco: '/' }, descubridor: { socket: ruta('d.sock') }, go2rtc: `unix:${ruta('go2rtc.sock')}`, syslog: { escucha: '127.0.0.1:5514', carpeta: ruta('syslog') }, ...(bambu.recolector ? { bambu: nube } : {}) });
   }
   async levantar() {
     const fuera = Object.values(networkInterfaces()).flat().filter((i) => !i!.internal);
@@ -74,7 +74,7 @@ export class Casa {
       recolector: { socket: ruta('r.sock'), llave: ruta('llave-r') }, ejecutor: { socket: ruta('e.sock'), llave: ruta('llave-e') } });
     spawnSync('mkdir', ['-p', '-m', '700', ruta('diario'), ruta('syslog')]);
     this.configurar();
-    const i = spawnSync(binario('nucleo'), ['-config', ruta('nucleo.json'), '-importar', '../backend/internal/importador/testdata/inventario.yaml', '-casa', '../legado/casa-panel/tools/red/casa.yaml', '-protegidos', ruta('protegidos.json')], { encoding: 'utf8' });
+    const i = spawnSync(binario('nucleo'), ['-config', ruta('nucleo.json'), '-importar', '../backend/internal/importador/testdata/inventario.yaml', '-casa', 'simulador/casa-ejemplo.yaml', '-protegidos', ruta('protegidos.json')], { encoding: 'utf8' });
     if (i.status) throw new Error(i.stderr);
     this.#unaVez(this.claves.admin, binario('nucleo'), '-config', ruta('nucleo.json'), '-crear-admin', 'admin');
     this.#unaVez(this.pin, binario('ejecutor'), '-nuevo-pin', ruta('pin.env'));
@@ -91,7 +91,7 @@ export class Casa {
     this.claves.pared = (await this.pedir('admin', 'POST', '/ajustes/paredes', { nombre: 'Pared de ensayo' }, true)).llave;
     await this.entrar('lector');
     await this.entrar('pared');
-    await this.lista(['impresora', 'github', 'vecinos']);
+    await this.lista(['impresora', 'vecinos']);
   }
   /** Cada fuente ya dio su primera lectura (las lentas, tras reiniciar el núcleo, hasta 5 min: no se esperan). */
   lista = (ademas: string[] = []) => hasta('la primera lectura', async () => { const f = new Set((await this.pedir('lector', 'GET', '/ajustes/fuentes')).filter((x: any) => x.ultimaBuena).map((x: any) => x.id)); return ['switch', 'ewc', 'sondas', 'internet', 'host', 'camaras', 'bambu', 'computadora', ...ademas].every((x) => f.has(x)); }, 100_000);

@@ -78,7 +78,7 @@
         - text: /Cortar PoE en Gi0\/9 .+, \d+:\d+/
         - 'button "Cancelar : Cortar PoE en Gi0/9"'
         - paragraph: /Cada lunes y martes, \d+:\d+ · la programó admin, hace \d+ d/
-        - paragraph: "/La última: No se hizo: A esa hora la Pi no estaba corriendo .+, \\d+:\\d+/"
+        - paragraph: "/La última: No se hizo: A esa hora Tonatiuh no estaba corriendo .+, \\d+:\\d+/"
         - group: Cómo ha salido
       - listitem:
         - text: /Reiniciar enlace en Gi0\/6 .+, \d+:\d+/

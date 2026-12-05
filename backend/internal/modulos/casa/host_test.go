@@ -36,8 +36,7 @@ func leerHost(t *testing.T, h *Host) lectura.DatosHost {
 }
 
 func TestHostNoPi(t *testing.T) {
-	d, pon := arbolHost(t, false)
-	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "50005\n") // fuera de una Pi no se cree
+	d, pon := arbolHost(t, false) // ni model ni get_throttled: no es una Pi
 	r := leerHost(t, &Host{Raiz: d, Disco: d})
 	if r.EsRaspberry || r.BajoVoltaje != nil || r.Frenada != nil || r.BajoVoltajeArr != nil || r.FrenadaArr != nil {
 		t.Fatalf("fuera de una Pi no hay voltaje ni freno: %+v", r)
@@ -58,13 +57,41 @@ func TestHostNoPi(t *testing.T) {
 	}
 }
 
-func TestHostPi(t *testing.T) {
-	d, pon := arbolHost(t, true)
+// rpiVolt pone el hwmon de la alarma de bajo voltaje (solo existe en una Raspberry Pi) con un número N cualquiera, y otro que no lo es.
+func rpiVolt(pon func(r, v string), alarma string) {
+	pon("sys/class/hwmon/hwmon0/name", "cpu_thermal\n")
+	pon("sys/class/hwmon/hwmon0/temp1_input", "48000\n")
+	pon("sys/class/hwmon/hwmon7/name", "rpi_volt\n")
+	pon("sys/class/hwmon/hwmon7/in0_lcrit_alarm", alarma)
+}
+
+// Kernel nuevo (sin get_throttled): la Pi se reconoce por el hwmon rpi_volt, buscado por su nombre; solo se sabe la alarma de ahora.
+func TestPiSoloRpiVolt(t *testing.T) {
+	d, pon := arbolHost(t, false)
+	rpiVolt(pon, "0\n")
 	h := &Host{Raiz: d, Disco: d}
-	if r := leerHost(t, h); !r.EsRaspberry || r.BajoVoltaje != nil || r.Frenada != nil {
-		t.Fatalf("Pi sin get_throttled: no se sabe, %+v", r)
+	r := leerHost(t, h)
+	if !r.EsRaspberry || r.BajoVoltaje == nil || *r.BajoVoltaje {
+		t.Fatalf("es una Pi, sin bajo voltaje ahora: %+v", r)
 	}
+	if r.BajoVoltajeArr != nil || r.Frenada != nil || r.FrenadaArr != nil {
+		t.Fatalf("el freno y la historia no se inventan: %+v", r)
+	}
+	rpiVolt(pon, "1\n")
+	if r := leerHost(t, h); r.BajoVoltaje == nil || !*r.BajoVoltaje {
+		t.Fatalf("alarma en 1: bajo voltaje ahora: %+v", r)
+	}
+	rpiVolt(pon, "zz")
+	if r := leerHost(t, h); !r.EsRaspberry || r.BajoVoltaje != nil {
+		t.Fatalf("alarma ilegible: es Pi, voltaje no se sabe: %+v", r)
+	}
+}
+
+// Kernel viejo: get_throttled da todo (ahora y desde el arranque).
+func TestPiSoloGetThrottled(t *testing.T) {
+	d, pon := arbolHost(t, false)
 	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "50005\n")
+	h := &Host{Raiz: d, Disco: d}
 	r := leerHost(t, h)
 	if !r.EsRaspberry || r.BajoVoltaje == nil || !*r.BajoVoltaje || !*r.Frenada || !*r.BajoVoltajeArr || !*r.FrenadaArr {
 		t.Fatalf("%+v", r)
@@ -74,7 +101,35 @@ func TestHostPi(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "zz")
-	if r := leerHost(t, h); r.BajoVoltaje != nil || r.Frenada != nil {
+	if r := leerHost(t, h); !r.EsRaspberry || r.BajoVoltaje != nil || r.Frenada != nil {
 		t.Fatalf("ilegible es «no se sabe», no sana: %+v", r)
+	}
+}
+
+// Con los dos, el bajo voltaje de ahora es el de la alarma; el freno y la historia, de get_throttled.
+func TestPiConLosDos(t *testing.T) {
+	d, pon := arbolHost(t, false)
+	rpiVolt(pon, "1\n")
+	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "0x0\n")
+	if r := leerHost(t, &Host{Raiz: d, Disco: d}); r.BajoVoltaje == nil || !*r.BajoVoltaje || r.FrenadaArr == nil || *r.FrenadaArr {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// El modelo (/proc/device-tree) está oculto en el contenedor: no cuenta. Sin rpi_volt ni get_throttled, no es una Pi.
+func TestPiNinguno(t *testing.T) {
+	d, _ := arbolHost(t, true)
+	if r := leerHost(t, &Host{Raiz: d, Disco: d}); r.EsRaspberry || r.BajoVoltaje != nil {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Sin thermal_zone, la temperatura sale del hwmon cpu_thermal.
+func TestTemperaturaPorHwmon(t *testing.T) {
+	d, pon := arbolHost(t, false)
+	os.Remove(filepath.Join(d, "sys/class/thermal/thermal_zone0/temp"))
+	rpiVolt(pon, "0\n")
+	if r := leerHost(t, &Host{Raiz: d, Disco: d}); r.Temperatura == nil || *r.Temperatura != 48 {
+		t.Fatalf("%+v", r)
 	}
 }

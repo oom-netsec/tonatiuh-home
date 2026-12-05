@@ -722,6 +722,7 @@ importar.aviso.por_confirmar: {datos: {n: entero}, texto: {one: "{n} programada 
 error.exportar.grande: {datos: {mb: entero}, texto: "Lo exportado pasa de {mb} MB y no se podría volver a importar"}
 conector.nosabe.host.0: {datos: {}, texto: "El voltaje y el freno, salvo en una Raspberry Pi"}
 conector.nosabe.host.1: {datos: {}, texto: "La temperatura, si la máquina no la publica en /sys"}
+conector.nosabe.host.2: {datos: {}, texto: "El freno y la historia del voltaje en una Raspberry Pi, si su kernel no los publica (solo la alarma de ahora)"}
 conector.nosabe.descubrimiento.0: {datos: {}, texto: "Lo que está en otra subred o VLAN; solo barre la de la ruta por defecto, hasta 1024 direcciones"}
 conector.nosabe.descubrimiento.1: {datos: {}, texto: "Los equipos que no contestan ARP ni se anuncian"}
 error.primer_arranque.codigo: {datos: {}, texto: "Ese código no es"}

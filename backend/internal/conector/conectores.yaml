@@ -219,6 +219,7 @@ conectores:
     noSabe:
     - El voltaje y el freno, salvo en una Raspberry Pi
     - La temperatura, si la máquina no la publica en /sys
+    - El freno y la historia del voltaje en una Raspberry Pi, si su kernel no los publica (solo la alarma de ahora)
   descubrimiento:
     version: 0.1.0
     fuentes: [observados, camaras]

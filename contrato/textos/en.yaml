@@ -721,6 +721,7 @@ importar.aviso.por_confirmar: {one: "{n} scheduled change has a warning: it come
 error.exportar.grande: "The export is larger than {mb} MB and could not be imported back"
 conector.nosabe.host.0: "Voltage and throttling, except on a Raspberry Pi"
 conector.nosabe.host.1: "The temperature, if the machine doesn't publish it in /sys"
+conector.nosabe.host.2: "Throttling and voltage history on a Raspberry Pi, if its kernel doesn't publish them (only the current alarm)"
 conector.nosabe.descubrimiento.0: "What is on another subnet or VLAN; it only scans the default route's subnet, up to 1024 addresses"
 conector.nosabe.descubrimiento.1: "Devices that neither answer ARP nor announce themselves"
 error.primer_arranque.codigo: "That code is not right"

@@ -28,15 +28,30 @@ const maxHost = 4 << 10 // os-release del anfitrión: pesa menos de 1 KB
 // Leer.
 func (h *Host) Leer(context.Context, lectura.Ordenes) (any, error) {
 	var d lectura.DatosHost
-	if t, err := h.numero("sys/class/thermal/thermal_zone0/temp"); err == nil { // hay máquinas (y VMs) sin sensor: no se sabe, no es cero
-		d.Temperatura = new(redondo(t/1000, 1))
+	temp, err := h.numero("sys/class/thermal/thermal_zone0/temp")
+	if err != nil { // sin thermal_zone, el hwmon del CPU (así se ve en una Pi dentro del contenedor)
+		temp, err = h.numero(filepath.Join(h.hwmon("cpu_thermal"), "temp1_input"))
 	}
-	modelo, _ := h.texto("proc/device-tree/model")
-	d.EsRaspberry = strings.Contains(modelo, "Raspberry Pi")
-	// Bits del firmware: 0 bajo voltaje ahora, 2 frenada ahora, 16 y 18 desde el arranque. Ilegible o fuera de una Pi: no se sabe.
-	if g, err := h.texto("sys/devices/platform/soc/soc:firmware/get_throttled"); err == nil && d.EsRaspberry {
+	if err == nil { // hay máquinas (y VMs) sin sensor: no se sabe, no es cero
+		d.Temperatura = new(redondo(temp/1000, 1))
+	}
+	// Una Pi se reconoce por el hwmon rpi_volt (kernels nuevos) o por get_throttled (viejos). /proc/device-tree y /sys/firmware están
+	// ocultos en el contenedor: el modelo no cuenta.
+	volt := h.hwmon("rpi_volt")
+	_, errG := os.Stat(filepath.Join(h.Raiz, "sys/devices/platform/soc/soc:firmware/get_throttled"))
+	d.EsRaspberry = volt != "" || errG == nil
+	// get_throttled: bits 0 bajo voltaje ahora, 2 frenada ahora, 16 y 18 desde el arranque. Ilegible o sin el archivo: no se sabe.
+	if g, err := h.texto("sys/devices/platform/soc/soc:firmware/get_throttled"); err == nil {
 		if n, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(g), "0x"), 16, 32); err == nil {
 			d.BajoVoltaje, d.Frenada, d.BajoVoltajeArr, d.FrenadaArr = new(n&1 != 0), new(n&(1<<2) != 0), new(n&(1<<16) != 0), new(n&(1<<18) != 0)
+		}
+	}
+	// rpi_volt: la alarma de bajo voltaje de ahora; gana sobre get_throttled. El freno y la historia, solo de get_throttled: no se inventan.
+	if volt != "" {
+		if a, err := h.texto(filepath.Join(volt, "in0_lcrit_alarm")); err == nil {
+			if x := strings.TrimSpace(a); x == "0" || x == "1" {
+				d.BajoVoltaje = new(x == "1")
+			}
 		}
 	}
 	var s syscall.Statfs_t
@@ -86,6 +101,18 @@ func (h *Host) version() []lectura.Version {
 		return nil
 	}
 	return []lectura.Version{v}
+}
+
+// hwmon: la carpeta (relativa a Raiz) del sensor con ese nombre, buscado por name y nunca por su número; vacía si no hay.
+func (h *Host) hwmon(nombre string) string {
+	l, _ := filepath.Glob(filepath.Join(h.Raiz, "sys/class/hwmon/hwmon*/name"))
+	for _, n := range l {
+		if b, err := os.ReadFile(n); err == nil && strings.TrimSpace(string(b)) == nombre {
+			r, _ := filepath.Rel(h.Raiz, filepath.Dir(n))
+			return r
+		}
+	}
+	return ""
 }
 
 func (h *Host) texto(ruta string) (string, error) {

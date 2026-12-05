@@ -64,7 +64,7 @@
 		# Sin HSTS a propósito: obligaría HTTPS también en el puerto que entrega el certificado (y en una IP no aplica).
 
 		handle /api/v1/* {
-			# importar acepta un archivo de hasta 8 MiB (contrato 1.15): ahí, 9 MiB para el archivo y su envoltura; lo demás, 4 MB
+			# importar acepta un archivo de hasta 8 MiB: ahí, 9 MiB para el archivo y su envoltura; lo demás, 4 MB
 			@importar path /api/v1/ajustes/importar /api/v1/ajustes/importar/*
 			@resto not path /api/v1/ajustes/importar /api/v1/ajustes/importar/*
 			request_body @importar {

@@ -54,7 +54,7 @@ services:
       - {type: volume, source: zocalo-nucleo, target: /run/nucleo}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ancla", target: /ancla, bind: {create_host_path: false, selinux: z}}
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false, selinux: z}} # usuarios del MQTT de los agentes (contrato 1.14)
+      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false, selinux: z}} # usuarios del MQTT de los agentes
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mqtt", target: /mqtt, bind: {create_host_path: false, selinux: z}} # CA y certificado del broker de los agentes; los genera y renueva el núcleo
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ajustes", target: /ajustes, bind: {create_host_path: false, selinux: z}} # lo contestado en el primer arranque; el recolector lo lee
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/copias", target: /copias, bind: {create_host_path: false, selinux: z}} # copias cifradas con age, días 1 y 15
@@ -146,7 +146,7 @@ services:
     cpus: 0.5
     environment: {TZ: "${TZ:-UTC}"}
     networks: [mqtt, mqtt-lan]
-    ports: ["0.0.0.0:${PUERTO_MQTT:-1883}:1883/tcp", "0.0.0.0:${PUERTO_MQTT_AGENTES:-8883}:8883/tcp"] # 8883: los agentes, con TLS (contrato 1.14)
+    ports: ["0.0.0.0:${PUERTO_MQTT:-1883}:1883/tcp", "0.0.0.0:${PUERTO_MQTT_AGENTES:-8883}:8883/tcp"] # 8883: los agentes, con TLS
     depends_on: {nucleo: {condition: service_healthy}} # el núcleo genera el certificado de 8883 al arrancar
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:

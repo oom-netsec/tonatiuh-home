@@ -1,4 +1,4 @@
-// Deja .br, .zst y .gz junto a cada archivo de texto del sitio (la Pi no comprime nada). Uso: precomprimir.mjs <carpeta>
+// Deja .br, .zst y .gz junto a cada archivo de texto del sitio (el equipo no comprime nada al servir). Uso: precomprimir.mjs <carpeta>
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliCompressSync, gzipSync, zstdCompressSync, constants as c } from "node:zlib";

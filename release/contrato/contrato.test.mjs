@@ -72,7 +72,7 @@ test("cada respuesta JSON y cada evento tienen ejemplo válido", () => {
   assert.deepEqual([...hay], [], "ejemplos que nadie usa");
 });
 
-// ── textos por clave (1.5) ─────────────────────────────────────────────────
+// ── textos por clave ──────────────────────────────────────────────────────
 const es = yaml("contrato/textos/es.yaml"), en = yaml("contrato/textos/en.yaml"), valores = yaml("contrato/textos/valores.yaml");
 const formas = (m) => (typeof m === "string" ? [m] : [m.one, m.other]);
 const huecos = (m) => [...new Set(formas(m).flatMap((t) => [...t.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1])))].sort();
@@ -179,7 +179,7 @@ test("el simulador contesta según el rol", async () => {
   } finally { p.kill(); }
 });
 
-// ── ola 2 (1.7) ────────────────────────────────────────────────────────────
+// ── ola 2 ─────────────────────────────────────────────────────────────────
 test("plantillas: lista cerrada, por SNMP solo lo de acciones.yaml, nunca guardar", () => {
   const p = yaml("contrato/plantillas.yaml"), S = api.components.schemas;
   const conSNMP = ["descripcion", "vlan", "poe_apagar", "poe_prender", "apagar", "prender"];
@@ -234,7 +234,7 @@ test("auditoría: cada regla tiene su texto", () => {
   for (const i of ids) assert.ok(es[`auditoria.${i}.titulo`] && es[`auditoria.${i}.porque`], i);
 });
 
-// ── olas 3, 4a y 5 (1.8) ───────────────────────────────────────────────────
+// ── olas 3, 4a y 5 ────────────────────────────────────────────────────────
 test("paneles: cada quien los suyos, acotados; la pared, solo el que le pusieron", () => {
   const S = api.components.schemas;
   for (const id of ["paneles", "crearPanel", "guardarPanel", "borrarPanel", "ordenarPaneles"]) {
@@ -277,7 +277,7 @@ test("maqueta: pide sesión", () => {
   assert.ok(porId.maqueta.responses["401"] && !porId.maqueta["x-pin"]);
 });
 
-// ── ola 4b (1.9) ───────────────────────────────────────────────────────────
+// ── ola 4b ────────────────────────────────────────────────────────────────
 test("bloqueos Wi-Fi: cuatro órdenes, sin guardar, sin texto de personas", () => {
   const b = yaml("contrato/bloqueos.yaml"), S = api.components.schemas, N = S.BloqueoWifiNuevo.properties;
   assert.deepEqual(Object.fromEntries(Object.entries(b.ordenes).map(([k, o]) => [k, `${o.modo}: ${o.orden}`])), {
@@ -299,7 +299,7 @@ test("bloqueos Wi-Fi: cuatro órdenes, sin guardar, sin texto de personas", () =
   assert.ok(!ops.some((o) => /intocable/i.test(o.ruta)), "los intocables no se editan por la API");
 });
 
-// ── ficha y versiones (1.10) ───────────────────────────────────────────────
+// ── ficha y versiones ────────────────────────────────────────────────────
 test("ficha: todo opcional y acotado; lo leído no se puede escribir", () => {
   const S = api.components.schemas, F = ["serie", "softwareSO", "softwareVersion", "compra", "garantia", "etiquetas", "documentos"];
   for (const n of ["EquipoNuevo", "Equipo"]) for (const k of F) { assert.ok(S[n].properties[k], `${n}.${k}`); assert.ok(!S[n].required.includes(k), `${n}.${k}`); }
@@ -311,7 +311,7 @@ test("ficha: todo opcional y acotado; lo leído no se puede escribir", () => {
   for (const k of S.CambioVersion.properties.campo.enum) assert.ok(`linea.version.${k}` in es, k);
 });
 
-// ── conectores (1.11) ───────────────────────────────────────────────────────
+// ── conectores ────────────────────────────────────────────────────────────
 test("conectores: lista cerrada; cada fuente de uno solo, lo que escriben con su lista y lo que no saben en los dos idiomas", () => {
   const c = yaml("contrato/conectores.yaml"), C = api.components.schemas.Conector, P = C.properties, id = new RegExp(P.id.pattern);
   assert.deepEqual(Object.keys(c.escribe).sort(), P.escribe.items.enum.slice().sort());
@@ -340,7 +340,7 @@ test("conectores: lista cerrada; cada fuente de uno solo, lo que escriben con su
   assert.ok(!ops.some((o) => o.ruta.startsWith("/ajustes/conectores") && o.metodo !== "get"), "no se configura por la API");
 });
 
-// ── varios switches (1.12) ──────────────────────────────────────────────────
+// ── varios switches ───────────────────────────────────────────────────────
 test("varios switches: con uno solo nada cambia; la clave es opcional donde ya había un switch", () => {
   const S = api.components.schemas, P = api.components.parameters.ClaveSwitch, clave = new RegExp(P.schema.pattern);
   assert.ok(!P.required && P.in === "query");
@@ -361,7 +361,7 @@ test("varios switches: con uno solo nada cambia; la clave es opcional donde ya h
   assert.ok(porId.switches && porId.switches["x-roles"].includes("pared"));
 });
 
-// ── cámaras ONVIF y RTSP (1.13) ─────────────────────────────────────────────
+// ── cámaras ONVIF y RTSP ──────────────────────────────────────────────────
 test("cámaras genéricas: solo se lee, nada de PTZ, configuración ni credenciales; descubrir solo propone", () => {
   const c = yaml("contrato/camaras.yaml"), S = api.components.schemas;
   const todas = Object.values(c.onvif).flat();
@@ -383,7 +383,7 @@ test("cámaras genéricas: solo se lee, nada de PTZ, configuración ni credencia
   assert.ok(!ops.some((o) => /ptz|imaging|onvif\/(set|config)/i.test(o.ruta)), "ninguna ruta mueve o configura una cámara");
 });
 
-// ── agentes (1.14) ──────────────────────────────────────────────────────────
+// ── agentes ───────────────────────────────────────────────────────────────
 test("agentes: publican y nada más; credencial por equipo que se ve una vez; el formato plano se lee igual", () => {
   const a = yaml("contrato/agentes.yaml"), S = api.components.schemas;
   for (const x of ["suscribirse a un tema", "recibir órdenes o archivos", "ejecutar lo que mande Tonatiuh", "abrir un puerto", "publicar fuera de su tema"]) assert.ok(a.nunca.includes(x), x);

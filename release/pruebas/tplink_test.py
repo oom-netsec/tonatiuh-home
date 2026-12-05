@@ -103,8 +103,8 @@ class T(unittest.TestCase):
 
     def test_wireless_y_tasas(self):   # 1.19: la configuración Wi-Fi por banda (con una contraseña de mentira) y las tasas de cada cliente
         c = Cliente(self.p); c.entrar(); psk = self.control()["psk"]; self.assertTrue(psk.startswith("psk-de-mentira-"))
-        w = c.firmado(f"/cgi-bin/luci/;stok={c.stok}/admin/wireless?form=wireless_2g", "operation=read"); self.assertEqual((w["data"]["ssid"], w["data"]["enable"], w["data"]["psk_key"]), ("Estudio-2G", "on", psk))
-        w = c.firmado(f"/cgi-bin/luci/;stok={c.stok}/admin/wireless?form=wireless_5g", "operation=read"); self.assertEqual(w["data"]["ssid"], "Estudio-5G"); self.assertIn("wpa_key", w["data"])
+        w = c.firmado(f"/cgi-bin/luci/;stok={c.stok}/admin/wireless?form=wireless_2g", "operation=read"); self.assertEqual((w["data"]["ssid"], w["data"]["enable"], w["data"]["psk_key"]), ("MiRed-2G", "on", psk))
+        w = c.firmado(f"/cgi-bin/luci/;stok={c.stok}/admin/wireless?form=wireless_5g", "operation=read"); self.assertEqual(w["data"]["ssid"], "MiRed-5G"); self.assertIn("wpa_key", w["data"])
         self.assertFalse(c.firmado(f"/cgi-bin/luci/;stok={c.stok}/admin/wireless?form=wireless_6g", "operation=read")["success"])   # esta no tiene 6 GHz
         self.control("/wireless?banda=5g&enable=0", "POST"); self.assertEqual(c.firmado(f"/cgi-bin/luci/;stok={c.stok}/admin/wireless?form=wireless_5g", "operation=read")["data"]["enable"], "off")
         d = {x["mac"]: x for x in c.clientes()["data"]}; uno = d["00-00-5E-00-53-01"]

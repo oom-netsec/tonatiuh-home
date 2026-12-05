@@ -1,4 +1,4 @@
-"""El TP-Link del estudio (Archer AXE75, firmware 1.x) de mentira, para el ensayo (contrato 1.17). Solo biblioteca estándar y la orden openssl;
+"""Un TP-Link de mentira (Archer AXE75, firmware 1.x) para las pruebas. Solo biblioteca estándar y la orden openssl;
 la RSA es de prueba, generada al arrancar; nada del JavaScript de TP-Link. Protocolo (lo que el recolector debe hablar):
   POST /cgi-bin/luci/;stok=/login?form=keys   operation=read → {"success":true,"data":{"password":[n,e]}}            (RSA de la contraseña)
   POST /cgi-bin/luci/;stok=/login?form=auth   operation=read → {"success":true,"data":{"key":[n,e],"seq":S}}          (RSA de la firma)
@@ -9,7 +9,7 @@ la RSA es de prueba, generada al arrancar; nada del JavaScript de TP-Link. Proto
        errores: «user conflict» (hay otra sesión: solo «&confirm=true» la expulsa), «login failed» y, a los 10, «exceeded max attempts» por 2 h
   POST /cgi-bin/luci/;stok=<stok>/admin/smart_network?form=game_accelerator   operation=loadDevice → la lista de equipos (cifrada)
   POST /cgi-bin/luci/;stok=<stok>/admin/system?form=logout                    operation=write
-  POST /cgi-bin/luci/;stok=<stok>/admin/wireless?form=wireless_2g|wireless_5g operation=read → ssid, enable y una psk_key y wpa_key DE MENTIRA (1.19);
+  POST /cgi-bin/luci/;stok=<stok>/admin/wireless?form=wireless_2g|wireless_5g operation=read → ssid, enable y una psk_key y wpa_key DE MENTIRA;
        sin 6 GHz ni segundo 5 GHz: success false. En loadDevice: txrate y rxrate en kbps, onlineTime en segundos, download/uploadSpeed en bytes/s (número o cadena)
 Certificación (1.18; POST /cgi-bin/luci/;stok=/device_config?form=config, operation=read, sin cifrar: data.certification): con «IMDA TS RG-SEC»,
 «SG CLS L1 STAGE2» o «EU CE RED», h es SHA256 en vez de MD5; solo con «SG CLS L1 STAGE2», la firma del login va con RSA-OAEP (SHA-1, MGF1-SHA1, sin etiqueta)
@@ -27,9 +27,9 @@ PUERTO, CONTROL = int(sys.argv[1]) if len(sys.argv) > 1 else 80, int(sys.argv[2]
 USUARIO, CLAVE = "admin", sys.argv[3] if len(sys.argv) > 3 else "clave-de-ensayo"
 MAXIMO, BLOQUEO = 10, 2 * 3600
 CLIENTES = [   # lo que da loadDevice; el recolector quita los desconectados y los sin IP
-    {"mac": "00-00-5E-00-53-01", "ip": "198.51.100.101", "deviceName": "laptop-estudio", "deviceType": "pc", "deviceTag": "5G", "isGuest": False, "online": True, "uploadSpeed": 1200, "downloadSpeed": 54000, "trafficUsage": 734003200, "onlineTime": 5400, "txrate": 866700, "rxrate": 650000},
+    {"mac": "00-00-5E-00-53-01", "ip": "198.51.100.101", "deviceName": "laptop-1", "deviceType": "pc", "deviceTag": "5G", "isGuest": False, "online": True, "uploadSpeed": 1200, "downloadSpeed": 54000, "trafficUsage": 734003200, "onlineTime": 5400, "txrate": 866700, "rxrate": 650000},
     {"mac": "00-00-5E-00-53-02", "ip": "198.51.100.102", "deviceName": "telefono", "deviceType": "phone", "deviceTag": "2.4G", "isGuest": False, "online": True, "uploadSpeed": 300, "downloadSpeed": 2100, "trafficUsage": 10485760, "onlineTime": "900", "txrate": "144400", "rxrate": "72200"},
-    {"mac": "00-00-5E-00-53-03", "ip": "198.51.100.103", "deviceName": "impresora-estudio", "deviceType": "other", "deviceTag": "wired", "isGuest": False, "online": True, "uploadSpeed": 0, "downloadSpeed": 0, "trafficUsage": 2048, "onlineTime": 86400, "txrate": "", "rxrate": -1},
+    {"mac": "00-00-5E-00-53-03", "ip": "198.51.100.103", "deviceName": "impresora-1", "deviceType": "other", "deviceTag": "wired", "isGuest": False, "online": True, "uploadSpeed": 0, "downloadSpeed": 0, "trafficUsage": 2048, "onlineTime": 86400, "txrate": "", "rxrate": -1},
     {"mac": "00-00-5E-00-53-04", "ip": "198.51.100.200", "deviceName": "visita", "deviceType": "phone", "deviceTag": "5G", "isGuest": True, "online": True, "uploadSpeed": 10, "downloadSpeed": 90, "trafficUsage": 4096, "onlineTime": 60},
     {"mac": "00-00-5E-00-53-05", "ip": "198.51.100.105", "deviceName": "apagado", "deviceType": "pc", "deviceTag": "5G", "isGuest": False, "online": False, "uploadSpeed": 0, "downloadSpeed": 0, "trafficUsage": 0, "onlineTime": 0},
     {"mac": "00-00-5E-00-53-07", "ip": "198.51.100.107", "deviceName": "dormido", "deviceType": "phone", "deviceTag": "offline", "isGuest": False, "online": True, "uploadSpeed": 0, "downloadSpeed": 0, "trafficUsage": 0, "onlineTime": 0},
@@ -82,7 +82,7 @@ PASS, FIRMA = rsa(), rsa()
 CUENTAS = {"wireless": 0, "device_config": 0, "intentos": 0, "logins": 0, "logouts": 0, "logouts_fallidos": 0, "lecturas": 0, "conflictos": 0, "expulsiones": 0, "fallidos": 0, "rechazados_bloqueado": 0, "sin_sesion": 0}
 CERT = {"sha": ("IMDA TS RG-SEC", "SG CLS L1 STAGE2", "EU CE RED"), "sg": ("SG CLS L1 STAGE2",)}
 estado = {"certificacion": (sys.argv[4] if len(sys.argv) > 4 else "US FCC").split(","), "otra": False, "sesion": None, "fallas": 0, "hasta": 0.0, "seq": secrets.randbelow(1 << 30), "caduca": 1800.0, "logout_falla": False, "lento": 0.0, "login_403": False, "multiple": False, "dc_falla": False, "dc_tarda": 0.0,
-          "psk": "psk-de-mentira-" + secrets.token_hex(8), "wifi": {"2g": ["Estudio-2G", True], "5g": ["Estudio-5G", True]}}
+          "psk": "psk-de-mentira-" + secrets.token_hex(8), "wifi": {"2g": ["MiRed-2G", True], "5g": ["MiRed-5G", True]}}
 
 
 def caducar():   # una sesión sin uso se cierra sola

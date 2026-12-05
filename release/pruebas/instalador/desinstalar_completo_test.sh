@@ -60,6 +60,13 @@ tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal 
 echo dep-de-docker-compose >"$ESTADO/rdeps-blandas-dep-de-docker.io"; echo dep-de-docker.io >"$ESTADO/rdeps-blandas-dep-de-docker-compose"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
 ! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo de recomendaciones no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
+# un ciclo de dependencias DURAS entre dos de arrastre (criu y libcompel1): sin nadie de afuera que los necesite, se van los dos
+preparar debian-13; : >"$ESTADO/paquetes"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
+echo dep-de-docker-compose >"$ESTADO/rdeps-dep-de-docker.io"; echo dep-de-docker.io >"$ESTADO/rdeps-dep-de-docker-compose"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo duro entre los nuestros no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
 # el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
 motor() {
   preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"

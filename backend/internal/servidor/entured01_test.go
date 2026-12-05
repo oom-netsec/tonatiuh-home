@@ -28,8 +28,11 @@ func TestEnTuRedYAprobarTodos(t *testing.T) {
 		Conectado      bool
 		EnInventario   bool
 	}
-	for _, rol := range []string{"admin", "lector", "pared"} {
+	for _, rol := range []string{"admin", "lector"} {
 		b.bien(pedido{metodo: "GET", ruta: prefijo + "/red/observados", rol: rol}, &ob)
+	}
+	if w := b.pedir(pedido{metodo: "GET", ruta: prefijo + "/red/observados", rol: "pared"}); w.Code != 403 {
+		t.Fatal("la pared no ve las IP y MAC de la red", w.Code)
 	}
 	por := map[string]int{}
 	for i, x := range ob {

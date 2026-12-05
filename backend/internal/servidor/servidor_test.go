@@ -117,6 +117,9 @@ func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, d
 		return nil
 	}
 	if x, es := datos.(ordenes.PIN); es && ruta == "/pin/fijar" {
+		if e.fijado != "" { // como el de verdad: con PIN puesto no se cambia por aquí
+			return fallo.Conflicto("pin_puesto", "Ya hay PIN: no se cambia desde el asistente").T("error.pin.puesto")
+		}
 		e.fijado = x.PIN
 		return nil
 	}
@@ -508,7 +511,7 @@ func (b *banco) llenar() map[string]string {
 	b.t.Helper()
 	if err := b.s.Inventario.Importar(ctx, inventario.Actor{Quien: "p", Desde: "127.0.0.1"}, inventario.Importacion{
 		Red: inventario.Red{Prefijo: "192.0.2.0/24", DHCPDesde: "192.0.2.71", Hasta: 80}, Diagrama: inventario.Diagrama{ID: "principal", Titulo: "x", Nodos: []inventario.Nodo{}, Grupos: []inventario.Grupo{}},
-		Pisos: []inventario.Piso{{ID: "pb", Titulo: "Planta <baja>", AlturaCm: 260, Muros: [][]float64{{0, 0, 455, 0, 800, 1000}}, Cuartos: []inventario.Cuarto{{Nombre: "Sala & más", Ancho: 10, Fondo: 10, Color: "#dbeafe", Puntos: [][]float64{{0, 0}, {10, 0}, {10, 10}, {5, 12}, {0, 10}}}, {Nombre: "Patio", Color: "\"><script>", Ancho: 300, Fondo: 300, Nota: "sin <techo>"}}, Dibujo: inventario.Dibujo{Escalera: [][]float64{{0, 0}, {5, 0}, {5, 5}}, EscaleraNombre: "a", Entrada: [][]float64{{1, 2}, {3, 2}}}}}}); err != nil {
+		Pisos: []inventario.Piso{{ID: "pb", Titulo: "Planta <baja>", AlturaCm: 260, Muros: [][]float64{{0, 0, 800, 0, 800, 1000}}, Cuartos: []inventario.Cuarto{{Nombre: "Sala & más", Ancho: 10, Fondo: 10, Color: "#dbeafe", Puntos: [][]float64{{0, 0}, {10, 0}, {10, 10}, {5, 12}, {0, 10}}}, {Nombre: "Patio", Color: "\"><script>", Ancho: 300, Fondo: 300, Nota: "sin <techo>"}}, Dibujo: inventario.Dibujo{Escalera: [][]float64{{0, 0}, {5, 0}, {5, 5}}, EscaleraNombre: "a", Entrada: [][]float64{{1, 2}, {3, 2}}}}}}); err != nil {
 		b.t.Fatal(err)
 	}
 	r := map[string]string{}
@@ -1343,7 +1346,7 @@ func TestHojaDePlanos(t *testing.T) {
 		return w.Body.String()
 	}
 	con, sin := pide(""), pide("?equipos=false")
-	for _, x := range []string{"Planta &lt;baja&gt;", "frente 4.55 m · fondo 16.00 m", "CALLE ↓", "muro con la casa vecina", ">fondo<", "Sala &amp; más", "Rayado rojo"} {
+	for _, x := range []string{"Planta &lt;baja&gt;", "frente 8.00 m · fondo 10.00 m", "CALLE ↓", "muro con la casa vecina", ">fondo<", "Sala &amp; más", "Rayado rojo"} {
 		if !strings.Contains(con, x) || !strings.Contains(sin, x) {
 			t.Error("falta", x)
 		}
@@ -1356,7 +1359,7 @@ func TestHojaDePlanos(t *testing.T) {
 	}
 	p := inventario.Piso{Titulo: "Alta", Muros: [][]float64{{0, 0, 400, 900}}}
 	dos := hoja([]inventario.Piso{b.s.Inventario.Foto().Pisos[0], p}, nil, rotulosDe["es"])
-	if strings.Count(dos, "CALLE ↓") != 2 || strings.Count(dos, "frente 4.55 m · fondo 16.00 m") != 2 || !strings.Contains(dos, `translate(90 120)`) || !strings.Contains(dos, `translate(720 120)`) || strings.Count(dos, "<defs>") != 1 {
+	if strings.Count(dos, "CALLE ↓") != 2 || strings.Count(dos, "frente 8.00 m · fondo 10.00 m") != 2 || !strings.Contains(dos, `translate(90 120)`) || !strings.Contains(dos, `translate(1065 120)`) || strings.Count(dos, "<defs>") != 1 {
 		t.Error("los pisos van lado a lado, con el terreno entero", dos)
 	}
 	if w := nuevoBanco(t).pedir(pedido{metodo: "GET", ruta: prefijo + "/casa/planos", rol: ""}); w.Code != 401 {

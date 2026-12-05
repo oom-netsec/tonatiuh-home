@@ -180,15 +180,15 @@ func (r Respaldo) Correr(ctx context.Context) (bool, error) {
 	if len(para) == 0 {
 		return false, errors.New("sin destinatarios no se respalda: los datos nunca se copian en claro")
 	}
-	dir, err := os.MkdirTemp("", "respaldo-")
+	if err := os.MkdirAll(r.Destino, 0o700); err != nil {
+		return false, err
+	}
+	dir, err := os.MkdirTemp(r.Destino, ".preparando-") // junto a las copias, no en /tmp (en el contenedor es un tmpfs chico)
 	if err != nil {
 		return false, err
 	}
 	defer os.RemoveAll(dir)
 	if err := r.Preparar(dir); err != nil {
-		return false, err
-	}
-	if err := os.MkdirAll(r.Destino, 0o700); err != nil {
 		return false, err
 	}
 	f, err := os.CreateTemp(r.Destino, ".nuevo-")

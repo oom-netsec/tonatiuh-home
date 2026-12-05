@@ -41,7 +41,7 @@ test("solo admin cambia cosas", () => {
 test("el lector y la pared leen lo mismo, salvo lo que es solo de admin", () => {
   const soloAdmin = ["descargarRespaldo", "exportarBitacora", "listarUsuarios", "listarLlavesPared", "listarSesiones", "simularProgramada", "camarasDescubiertas", "exportar"];
   const soloPared = ["panelPared"];
-  const sinPared = ["plantillasPuerto", "simulacro", "planEstado", "auditoria", "lineaTiempo", "paneles", "programadas", "corridasProgramada", "reportes", "reporte", "tendencias", "bloqueosWifi", "cambioBloqueoWifi", "puedeBloquear", "etiquetas", "versiones", "conectores", "agente", "computadoras"]; // traen configuración, o son de la cuenta
+  const sinPared = ["plantillasPuerto", "simulacro", "planEstado", "auditoria", "lineaTiempo", "paneles", "programadas", "corridasProgramada", "reportes", "reporte", "tendencias", "bloqueosWifi", "cambioBloqueoWifi", "puedeBloquear", "etiquetas", "versiones", "conectores", "agente", "computadoras", "observados"]; // traen configuración, o son de la cuenta; observados: IP y MAC de toda la red
   for (const o of ops.filter((o) => o.metodo === "get" && !o["x-roles"].includes("publico"))) {
     assert.deepEqual([...o["x-roles"]].sort(), soloAdmin.includes(o.operationId) ? ["admin"] : soloPared.includes(o.operationId) ? ["pared"] : sinPared.includes(o.operationId) ? ["admin", "lector"] : ["admin", "lector", "pared"], o.operationId);
   }

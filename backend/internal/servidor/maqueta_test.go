@@ -13,7 +13,7 @@ func TestMaqueta(t *testing.T) {
 	for _, rol := range []string{"admin", "lector", "pared"} {
 		var m api.Maqueta
 		b.bien(pedido{metodo: "GET", ruta: "/api/v1/casa/maqueta", rol: rol}, &m)
-		if len(m.Pisos) != 1 || len(m.Pisos[0].Cuartos) != 2 || m.Terreno[0] != 455 || m.Terreno[1] != 1600 || len(m.Pisos[0].Cuartos[0].Poligono) != 5 || len(m.Pisos[0].Cuartos[1].Poligono) != 4 {
+		if len(m.Pisos) != 1 || len(m.Pisos[0].Cuartos) != 2 || m.Terreno[0] != 800 || m.Terreno[1] != 1000 || len(m.Pisos[0].Cuartos[0].Poligono) != 5 || len(m.Pisos[0].Cuartos[1].Poligono) != 4 {
 			t.Fatalf("%+v", m)
 		}
 		if p := m.Pisos[0]; p.Escalera == nil || p.Entrada == nil || p.Cuartos[1].Nota == nil || p.Cuartos[0].Abierto {

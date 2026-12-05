@@ -1,9 +1,11 @@
 package primer
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -132,5 +134,86 @@ func TestTerminarUnaVez(t *testing.T) {
 	// una instalación que ya tiene admin (creado por la CLI) no tiene asistente
 	if q, _ := Abrir(t.TempDir(), r.ahora, true); q.Pendiente() {
 		t.Fatal("con admin no hay asistente")
+	}
+}
+
+// #3: el código se gasta de verdad: de dos que reclaman a la vez con el bueno, uno solo recibe ficha.
+func TestReclamarUnaVez(t *testing.T) {
+	p, r, c, _ := nuevo(t)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	fichas, fallos := 0, 0
+	for range 2 {
+		wg.Go(func() {
+			_, _, err := p.Reclamar(c)
+			mu.Lock()
+			defer mu.Unlock()
+			if err == nil {
+				fichas++
+			} else if h, _ := codigo(err); h == 401 {
+				fallos++
+			}
+		})
+	}
+	wg.Wait()
+	if fichas != 1 || fallos != 1 {
+		t.Fatal(fichas, fallos)
+	}
+	r.pasa(31 * time.Minute) // la ficha venció sin terminar: el código vuelve a servir, o el asistente quedaría atascado
+	if _, _, err := p.Reclamar(c); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Hacer va bajo candado de principio a fin: la ficha se valida, se hace lo de adentro y se gasta sin que otro se cuele.
+func TestHacerBajoCandado(t *testing.T) {
+	p, _, c, _ := nuevo(t)
+	f, _, _ := p.Reclamar(c)
+	if err := p.Hacer(f, func() error { return errors.New("falló el disco") }); err == nil || !p.Pendiente() {
+		t.Fatal("si falla lo de adentro, la ficha sigue valiendo")
+	}
+	adentro := make(chan struct{})
+	sigue := make(chan struct{})
+	go p.Hacer(f, func() error { close(adentro); <-sigue; return nil })
+	<-adentro
+	listo := make(chan error)
+	go func() { listo <- p.Validar(f) }()
+	select {
+	case <-listo:
+		t.Fatal("se coló a la mitad")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(sigue)
+	if h, _ := codigo(<-listo); h != 404 {
+		t.Fatal("ya terminado", h)
+	}
+}
+
+// Mutante: un acierto pone en cero los fallos (si no, 4 de antes y 1 después bloquearían).
+func TestAciertoReiniciaFallos(t *testing.T) {
+	p, r, c, _ := nuevo(t)
+	for range 4 {
+		p.Reclamar("ZZZZZZZZ")
+	}
+	if _, _, err := p.Reclamar(c); err != nil {
+		t.Fatal(err)
+	}
+	r.pasa(31 * time.Minute)
+	p.Reclamar("ZZZZZZZZ")
+	if _, _, err := p.Reclamar(c); err != nil {
+		t.Fatal("los fallos de antes del acierto ya no cuentan", err)
+	}
+}
+
+// #12: muestreo uniforme: en muchos códigos sale todo el alfabeto.
+func TestCodigoUsaTodoElAlfabeto(t *testing.T) {
+	vistos := map[rune]int{}
+	for range 2000 {
+		for _, x := range nuevoCodigo() {
+			vistos[rune(x)]++
+		}
+	}
+	if len(vistos) != len(alfabeto) {
+		t.Fatal(len(vistos), vistos)
 	}
 }

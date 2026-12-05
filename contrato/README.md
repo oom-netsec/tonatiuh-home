@@ -77,3 +77,4 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - `descubrimiento` también toma `wsd.carpeta` (la carpeta compartida con el descubridor para WS-Discovery). Texto nuevo `lugar.red` («en la red»).
 - `plantillas.yaml`: `prohibidos` viene vacío; los puertos de cada casa van en `protegidos.json`.
 - `agentes.yaml`: sin referencias a la casa; TLS con la CA propia del broker, que genera el núcleo.
+- `GET /red/observados` ya no lo ve la pared, solo admin y lector: trae las IP y MAC de toda la red.

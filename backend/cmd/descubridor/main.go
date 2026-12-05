@@ -1,4 +1,5 @@
-// descubridor: el único contenedor en la red del host (network_mode: host, solo NET_RAW, sistema de solo lectura). Ve la red de la casa
+// descubridor: el único contenedor en la red del host (network_mode: host, sin capacidades extra, sistema de solo lectura): lee la tabla
+// ARP del kernel y manda datagramas comunes, nada en crudo. Ve la red de la casa
 // sin switch ni controlador (ARP, mDNS, SSDP y WS-Discovery) y la entrega al recolector por un socket Unix. Solo mira; nunca escribe en
 // un aparato. Si el host no tiene avahi, anuncia tonatiuh.local por mDNS.
 //
@@ -143,47 +144,44 @@ func escuchar(ruta string) (net.Listener, error) {
 	return l, os.Chmod(ruta, 0o660)
 }
 
-// subred de la casa y la IP propia en ella.
-func subred() (netip.Prefix, netip.Addr, error) {
+// subred de la casa: lo que se barre, la subred real y la IP propia en ella.
+func subred() (barrer, real netip.Prefix, propia netip.Addr, err error) {
 	f, err := os.Open("/proc/net/route")
 	if err != nil {
-		return netip.Prefix{}, netip.Addr{}, err
+		return
 	}
 	defer f.Close()
 	is, err := net.Interfaces()
 	if err != nil {
-		return netip.Prefix{}, netip.Addr{}, err
+		return
 	}
 	var l []descubre.Interfaz
-	propia := map[string]netip.Addr{}
 	for _, i := range is {
 		as, _ := i.Addrs()
 		for _, a := range as {
 			if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() {
 				l = append(l, descubre.Interfaz{Nombre: i.Name, Red: p})
-				propia[i.Name] = p.Addr()
 			}
 		}
 	}
-	p, err := descubre.Subred(f, l)
-	if err != nil {
-		return p, netip.Addr{}, err
+	if barrer, real, err = descubre.Subred(f, l); err != nil {
+		return
 	}
 	for _, x := range l {
-		if p.Contains(x.Red.Addr()) {
-			return p, x.Red.Addr(), nil
+		if real.Contains(x.Red.Addr()) {
+			return barrer, real, x.Red.Addr(), nil
 		}
 	}
-	return p, netip.Addr{}, errors.New("sin IP propia en la subred")
+	return barrer, real, propia, errors.New("sin IP propia en la subred")
 }
 
 // vuelta: barrer (un datagrama a cada dirección hace que el kernel pregunte por ARP), preguntar por mDNS y SSDP, y leer la tabla ARP.
 func vuelta(ctx context.Context) ([]descubre.Equipo, error) {
-	p, propia, err := subred()
+	p, real, propia, err := subred()
 	if err != nil {
 		return nil, err
 	}
-	for _, a := range descubre.Direcciones(p, propia) {
+	for _, a := range descubre.Direcciones(p, real, propia) {
 		if c, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(a, 9))); err == nil { // discard: nadie contesta
 			_, _ = c.Write([]byte{0})
 			c.Close()
@@ -202,7 +200,7 @@ func vuelta(ctx context.Context) ([]descubre.Equipo, error) {
 	defer f.Close()
 	var r []descubre.Equipo
 	for _, e := range descubre.LeerARP(f) {
-		if a, err := netip.ParseAddr(e.IP); err == nil && p.Contains(a) {
+		if a, err := netip.ParseAddr(e.IP); err == nil && real.Contains(a) {
 			e.Nombre = nombres[e.IP]
 			r = append(r, e)
 		}
@@ -237,11 +235,11 @@ func preguntar(ctx context.Context, a netip.AddrPort, m []byte, oir func([]byte,
 
 // preguntarWSD en la subred de la casa.
 func preguntarWSD(ctx context.Context) (wsd.Resultado, error) {
-	p, _, err := subred()
+	_, real, _, err := subred()
 	if err != nil {
 		return wsd.Resultado{}, err
 	}
-	return wsd.Preguntar(ctx, wsd.Opciones{LAN: []netip.Prefix{p}})
+	return wsd.Preguntar(ctx, wsd.Opciones{LAN: []netip.Prefix{real}})
 }
 
 // atenderPedido: si el recolector dejó «pedir», se pregunta y se deja wsd.json (lo que lee /camaras/descubiertas).
@@ -270,7 +268,7 @@ func anunciar(ctx context.Context, nombre string) error {
 		if err != nil {
 			return err
 		}
-		_, ip, err := subred()
+		_, _, ip, err := subred()
 		if err != nil {
 			continue
 		}

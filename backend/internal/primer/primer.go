@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,16 +70,26 @@ func Abrir(carpeta string, ahora func() time.Time, hayAdmin bool) (*Primer, erro
 		p.e.Terminado = true
 		return p, p.guardar()
 	}
-	c := make([]byte, largo)
-	for i, x := range rand.Text()[:largo] { // rand.Text: base32 de 26; se reparte en el alfabeto sin ambiguos
-		c[i] = alfabeto[int(x)%len(alfabeto)]
-	}
+	c := nuevoCodigo()
 	h := sha256.Sum256(c)
 	p.e = estado{Hash: hex.EncodeToString(h[:]), Creado: ahora().Unix()}
 	if err := escribir(filepath.Join(carpeta, ArchivoCodigo), append(c, '\n')); err != nil {
 		return nil, err
 	}
 	return p, p.guardar()
+}
+
+// nuevoCodigo: 8 símbolos del alfabeto sin ambiguos, cada uno uniforme (rand.Int no tiene sesgo).
+func nuevoCodigo() []byte {
+	c := make([]byte, largo)
+	for i := range c {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alfabeto))))
+		if err != nil {
+			panic(err) // crypto/rand no falla en Linux
+		}
+		c[i] = alfabeto[n.Int64()]
+	}
+	return c
 }
 
 // Pendiente: el asistente todavía existe.
@@ -105,6 +116,8 @@ func (p *Primer) Reclamar(codigo string) (string, time.Time, error) {
 		return "", time.Time{}, fallo.Demasiados("Demasiados intentos: espera %d s", s).T("error.primer_arranque.tope", "segundos", s).Con(map[string]any{"segundos": s})
 	case ahora.Sub(time.Unix(p.e.Creado, 0)) >= vida:
 		return "", time.Time{}, fallo.SinSesion("codigo_vencido", "El código venció: crea la cuenta desde la consola, como dice el manual de instalación").T("error.primer_arranque.vencido")
+	case p.ficha != [32]byte{} && ahora.Before(p.vence): // de un uso: mientras su ficha vale, ya se gastó
+		return "", time.Time{}, fallo.SinSesion("codigo", "Ese código no es").T("error.primer_arranque.codigo")
 	}
 	h := sha256.Sum256([]byte(strings.ToUpper(strings.TrimSpace(codigo))))
 	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(h[:])), []byte(p.e.Hash)) != 1 {
@@ -147,10 +160,16 @@ func (p *Primer) validar(ficha string) error {
 }
 
 // Terminar gasta la ficha: el asistente deja de existir y el código se borra.
-func (p *Primer) Terminar(ficha string) error {
+func (p *Primer) Terminar(ficha string) error { return p.Hacer(ficha, func() error { return nil }) }
+
+// Hacer, bajo candado de principio a fin: valida la ficha, corre f y, si salió bien, termina. Si f falla, la ficha sigue valiendo.
+func (p *Primer) Hacer(ficha string, f func() error) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.validar(ficha); err != nil {
+		return err
+	}
+	if err := f(); err != nil {
 		return err
 	}
 	return p.terminar()

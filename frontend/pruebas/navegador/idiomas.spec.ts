@@ -87,7 +87,7 @@ test('textos del servidor: se traducen al llegar, por respuesta, por evento y po
     { nivel: 'revisar', regla: 'a', objeto: 'A', equipo: null, que: 'Frase nueva sin catálogo', revisar: 'Señal', textos: { que: { clave: 'hallazgo.nueva.que', datos: {} }, revisar: { clave: 'hallazgo.mala_senal.que', datos: {} } } },
     { nivel: 'info', regla: 'respaldo', objeto: 'Switch 3560-CX', equipo: null, que: 'x', revisar: 'y', textos: { objeto: { clave: 'respaldo.equipo.switch', datos: {} } } },
   ] }));
-  await page.route('**/api/v1/operacion/incidentes*', (r) => r.fulfill({ json: [{ id: '1', inicio: new Date().toISOString(), fin: null, causa: 'puerto', titulo: 'Se cayó solo Link-to-Proveedor (Gi0/1) 3 veces', porque: 'El resto siguió. Después rebotó DVR (Gi0/9).', linea: [{ cuando: new Date().toISOString(), texto: 'Sala volvió', fuente: 'wifi', textos: { texto: { clave: 'incidente.linea.volvio', datos: { equipo: 'Sala' } } } }], textos: { titulo: { clave: 'incidente.puerto.titulo', datos: { puerto: [{ puerto: 'Gi0/1', descripcion: 'Link-to-Proveedor' }], n: 3 } }, 'porque.0': { clave: 'incidente.puerto.porque', datos: {} }, 'porque.1': { clave: 'incidente.rebotes', datos: { puertos: [{ puerto: 'Gi0/9', descripcion: 'DVR' }, { puerto: 'Gi0/5', descripcion: null }] } } } }] }));
+  await page.route('**/api/v1/operacion/incidentes*', (r) => r.fulfill({ json: [{ id: '1', inicio: new Date().toISOString(), fin: null, causa: 'puerto', titulo: 'Se cayó solo Uplink-modem (Gi0/8) 3 veces', porque: 'El resto siguió. Después rebotó DVR (Gi0/9).', linea: [{ cuando: new Date().toISOString(), texto: 'Sala volvió', fuente: 'wifi', textos: { texto: { clave: 'incidente.linea.volvio', datos: { equipo: 'Sala' } } } }], textos: { titulo: { clave: 'incidente.puerto.titulo', datos: { puerto: [{ puerto: 'Gi0/8', descripcion: 'Uplink-modem' }], n: 3 } }, 'porque.0': { clave: 'incidente.puerto.porque', datos: {} }, 'porque.1': { clave: 'incidente.rebotes', datos: { puertos: [{ puerto: 'Gi0/9', descripcion: 'DVR' }, { puerto: 'Gi0/5', descripcion: null }] } } } }] }));
   await page.route('**/api/v1/red/wifi/vecinos', (r) => r.fulfill({ status: 503, json: { codigo: 'sin_datos', mensaje: 'Aún no hay lectura', idPeticion: '-', textos: { mensaje: { clave: 'error.sin_datos.vecinas', datos: {} } } } }));
   await entrar(page, casa, 'admin', { idioma: 'en' });
   await ir(page, casa, '/operacion');
@@ -97,7 +97,7 @@ test('textos del servidor: se traducen al llegar, por respuesta, por evento y po
   await expect(page.getByText('Check: señal')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Switch', exact: true })).toBeVisible();
   await ir(page, casa, '/operacion/incidentes');
-  await expect(page.getByRole('heading', { name: 'Only Link-to-Proveedor (Gi0/1) went down, 3 times' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Only Uplink-modem (Gi0/8) went down, 3 times' })).toBeVisible();
   await expect(page.locator('summary')).toContainText('its cable is failing. Then DVR (Gi0/9) and Gi0/5 flapped.');
   await expect(page.getByText('Sala came back')).toBeAttached();
   await ir(page, casa, '/red/vecinos');

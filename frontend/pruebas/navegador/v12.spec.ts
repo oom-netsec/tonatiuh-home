@@ -49,7 +49,7 @@ test('1. en inglés, «broken» no sale con palomita: solo «good» la lleva', a
 test('1. un puerto protegido dice qué no se puede hacer', async ({ page, casa }) => {
   await entrar(page, casa);
   await ir(page, casa, '/red/switch');
-  await page.getByRole('button', { name: /Gi0\/3:/ }).click();
+  await page.getByRole('button', { name: /Gi0\/2:/ }).click();
   await expect(page.getByText(/Sin apagar, reiniciar enlace ni vlan/i)).toBeVisible();
 });
 

@@ -129,8 +129,9 @@ test('si el controlador tarda, lo dice y se completa solo al llegar la lista', a
   await ir(page, casa, '/red/wifi');
   await expect(blo(page)).toContainText('Todavía se está leyendo');
   tarda = false;
-  await casa.sim({ evento: 'inventario', datos: { objeto: 'bloqueos', id: '', revision: 2 } });
-  await expect(blo(page).locator('.lista > li', { hasText: 'Tableta ejemplo' })).toBeVisible();
+  // La página recién cargada abre su conexión en vivo al rato: un evento mandado antes no le llega. Se reenvía hasta que llega.
+  let revision = 2;
+  await expect(async () => { await casa.sim({ evento: 'inventario', datos: { objeto: 'bloqueos', id: '', revision: revision++ } }); await expect(blo(page).locator('.lista > li', { hasText: 'Tableta ejemplo' })).toBeVisible({ timeout: 1000 }); }).toPass();
 });
 
 test('los avisos generales salen siempre, aunque los de la MAC vengan vacíos', async ({ page, casa }) => {

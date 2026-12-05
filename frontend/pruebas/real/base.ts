@@ -74,7 +74,7 @@ export class Casa {
       recolector: { socket: ruta('r.sock'), llave: ruta('llave-r') }, ejecutor: { socket: ruta('e.sock'), llave: ruta('llave-e') } });
     spawnSync('mkdir', ['-p', '-m', '700', ruta('diario'), ruta('syslog')]);
     this.configurar();
-    const i = spawnSync(binario('nucleo'), ['-config', ruta('nucleo.json'), '-importar', '../backend/internal/importador/testdata/inventario.yaml', '-casa', 'simulador/casa-ejemplo.yaml', '-protegidos', ruta('protegidos.json')], { encoding: 'utf8' });
+    const i = spawnSync(binario('nucleo'), ['-config', ruta('nucleo.json'), '-importar', 'ensayo/inventario.yaml', '-casa', 'simulador/casa-ejemplo.yaml', '-protegidos', ruta('protegidos.json')], { encoding: 'utf8' });
     if (i.status) throw new Error(i.stderr);
     this.#unaVez(this.claves.admin, binario('nucleo'), '-config', ruta('nucleo.json'), '-crear-admin', 'admin');
     this.#unaVez(this.pin, binario('ejecutor'), '-nuevo-pin', ruta('pin.env'));

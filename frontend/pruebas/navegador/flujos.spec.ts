@@ -186,7 +186,7 @@ test('switch: aviso, PIN malo, PIN bueno y lectura de vuelta', async ({ page, ca
 test('switch: lo protegido no se ofrece', async ({ page, casa }) => {
   await entrar(page, casa);
   await ir(page, casa, '/red/switch');
-  await page.getByRole('button', { name: /Gi0\/3:/ }).click();
+  await page.getByRole('button', { name: /Gi0\/2:/ }).click();
   await expect(page.getByText('Puerto protegido')).toBeVisible();
   for (const n of ['Apagar', 'Reiniciar enlace', 'VLAN']) await expect(page.getByRole('button', { name: n, exact: true })).toHaveCount(0);
 });

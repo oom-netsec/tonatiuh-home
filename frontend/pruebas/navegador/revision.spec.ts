@@ -183,7 +183,7 @@ test('7. describir un puerto con aviso lo enseña antes: el PIN se pide una vez'
   await ir(page, casa, '/red/switch');
   let intentos = 0;
   page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/acciones')) intentos++; });
-  await page.getByRole('button', { name: /Gi0\/1:/ }).click();
+  await page.getByRole('button', { name: /Gi0\/8:/ }).click();
   await mandar(page, 'Configs', 'Descripción');
   const d = page.getByRole('dialog');
   await expect(d).toContainText('Es el módem');
@@ -193,7 +193,7 @@ test('7. describir un puerto con aviso lo enseña antes: el PIN se pide una vez'
   await d.getByRole('button', { name: 'Descripción', exact: true }).click();
   await expect(d).toHaveCount(0);
   expect(intentos).toBe(1);
-  await expect(page.locator('.curso .caja.hecha')).toContainText(/Descripción en Gi0\/1.*Módem → Modem casa/, { timeout: 10_000 });
+  await expect(page.locator('.curso .caja.hecha')).toContainText(/Descripción en Gi0\/8.*Módem → Modem casa/, { timeout: 10_000 });
 });
 
 test('7. con otra acción en curso lo dice y no se pierde lo escrito; el PoE queda «prendido»', async ({ page, casa }) => {

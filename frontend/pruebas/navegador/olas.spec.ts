@@ -227,7 +227,7 @@ test('programar: solo lo que se puede, dice cuándo le toca, avisa, pide PIN y �
   await expect(li).toContainText('cancelada por admin');
   // Protegido: ni se ofrece, y lo dice.
   await page.getByRole('button', { name: 'Programar' }).first().click();
-  await f.getByLabel('Puerto').selectOption('Gi0/3');
+  await f.getByLabel('Puerto').selectOption('Gi0/2');
   await expect(f.getByRole('status')).toContainText('está protegido');
   await expect(f.getByLabel('Qué hace')).toBeDisabled();
 });

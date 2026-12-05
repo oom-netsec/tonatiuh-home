@@ -9,7 +9,7 @@ const entre = (a, b) => Math.round(a + azar() * (b - a));
 
 // n, nombre, tipo, piso, x, y, dónde, estado, extra
 const LISTA = [
-  [1, 'Módem', 'modem', 'pb', 60, 560, 'Gi0/1', 'ok'],
+  [1, 'Módem', 'modem', 'pb', 60, 560, 'Gi0/8', 'ok'],
   [2, 'Switch', 'switch', 'pb', 560, 300, 'Gi0/16', 'ok'],
   [3, 'AP Norte', 'ap', 'pb', 250, 380, 'Gi0/9', 'ok'],
   [4, 'AP Centro', 'ap', 'pb', 250, 800, 'Gi0/10', 'ok'],
@@ -29,12 +29,12 @@ const LISTA = [
   [18, 'Bocina Cocina', 'bocina', 'pb', 650, 800, 'AP Norte', 'ok'],
   [19, 'Bocina Recámara', 'bocina', 'p1', 300, 700, 'AP Sur', 'ok'],
   [20, 'Lavadora', 'lavadora', 'pb', 700, 500, 'AP Azotea', 'desconocido'],
-  [21, 'Router del estudio', 'router', 'pb', 550, 420, 'Gi0/4', 'ok'],
+  [21, 'Router TP-Link', 'router', 'pb', 550, 420, 'Gi0/4', 'ok'],
   [22, 'Teléfono A', 'telefono', 'p1', 100, 500, 'AP Sur', 'ok'],
   [23, 'Teléfono B', 'telefono', 'pb', 400, 700, 'AP Centro', 'ok'],
   [24, 'iPad', 'tableta', 'pb', 300, 650, 'AP Centro', 'ok'],
   [25, 'Sensor de cisterna', 'iot', 'pb', 60, 940, 'AP Centro', 'caido'],
-  [26, 'Disco de red', 'servidor', 'pb', 750, 400, 'Gi0/8', 'ok'],
+  [26, 'Disco de red', 'servidor', 'pb', 750, 400, 'Gi0/1', 'ok'],
 ];
 const MODELO = { ap: 'EJ-AP1800', switch: 'EJ-3560', camara: 'EJ-CAM2', servidor: 'EJ-PI4', modem: 'EJ-ONT' };
 const FAB = ['Fabricante Ejemplo', 'Norte Electrónica', 'Luz y Señal', 'Obsidiana Labs'];
@@ -63,7 +63,7 @@ export const enlaces = equipos.filter((e) => e.etapa === 'en_uso' && e.nombre !=
   const d = e.interfaces[0].donde, wifi = aps.includes(d);
   return { id: uid(en++), a: { equipo: e.id, puerto: null }, b: wifi ? { equipo: porNombre[d].id, puerto: null } : { equipo: uid(2), puerto: d }, tipo: wifi ? 'wifi' : 'cable', origen: e.tipo === 'ap' || e.tipo === 'modem' ? 'manual' : 'descubierto', mbps: wifi ? [144, 433, 866][e.nombre.length % 3] : 1000 };
 });
-const POS = { Módem: [520, 0], Switch: [520, 170], 'AP Norte': [0, 360], 'AP Centro': [470, 360], 'AP Sur': [940, 360], 'AP Azotea': [1410, 360], 'Servidor Tonatiuh': [820, 90], 'Estación de trabajo': [820, 170], 'Disco de red': [820, 10], Televisión: [220, 90], Consola: [220, 170], 'Grabador de video': [220, 10], 'Router del estudio': [1080, 170] };
+const POS = { Módem: [520, 0], Switch: [520, 170], 'AP Norte': [0, 360], 'AP Centro': [470, 360], 'AP Sur': [940, 360], 'AP Azotea': [1410, 360], 'Servidor Tonatiuh': [820, 90], 'Estación de trabajo': [820, 170], 'Disco de red': [820, 10], Televisión: [220, 90], Consola: [220, 170], 'Grabador de video': [220, 10], 'Router TP-Link': [1080, 170] };
 const hijos = {};
 export const diagrama = {
   id: 'principal', titulo: 'Red de la casa',
@@ -77,7 +77,7 @@ export const diagrama = {
 };
 for (const n of diagrama.nodos) if (n.y < 250 && n.x < 1000 && n.x > 180) n.grupo = uid(60);
 
-const PUERTOS = { 'Gi0/1': 'Módem', 'Gi0/2': 'Servidor', 'Gi0/3': 'Estación de trabajo', 'Gi0/4': 'Router del estudio', 'Gi0/5': 'Grabador', 'Gi0/6': 'Televisión', 'Gi0/7': 'Consola', 'Gi0/8': 'Disco de red', 'Gi0/9': 'AP Norte', 'Gi0/10': 'AP Centro', 'Gi0/11': 'AP Sur', 'Gi0/12': 'AP Azotea', 'Gi0/13': '', 'Gi0/14': '', 'Gi0/15': '', 'Gi0/16': 'Reserva' };
+const PUERTOS = { 'Gi0/1': 'Disco de red', 'Gi0/2': 'Servidor', 'Gi0/3': 'Estación de trabajo', 'Gi0/4': 'Router TP-Link', 'Gi0/5': 'Grabador', 'Gi0/6': 'Televisión', 'Gi0/7': 'Consola', 'Gi0/8': 'Módem', 'Gi0/9': 'AP Norte', 'Gi0/10': 'AP Centro', 'Gi0/11': 'AP Sur', 'Gi0/12': 'AP Azotea', 'Gi0/13': '', 'Gi0/14': '', 'Gi0/15': '', 'Gi0/16': 'Reserva' };
 const BPS = [38e6, 4e6, 12e6, 0.4e6, 9e6, 22e6, 0.1e6, 3e6, 6e6, 18e6, 8e6, 2e6];
 export const puertos = Object.entries(PUERTOS).map(([puerto, descripcion], i) => {
   const n = i + 1, arriba = n <= 12, eq = equipos.find((e) => e.interfaces[0].donde === puerto);
@@ -87,7 +87,7 @@ export const puertos = Object.entries(PUERTOS).map(([puerto, descripcion], i) =>
     poe: n >= 9 && n <= 12 ? { estado: 'entregando', clase: 4, watts: [9.5, 11.2, 9.8, 8.1][n - 9] } : n <= 8 ? { estado: 'buscando', clase: 0, watts: 0 } : null,
     vecino: n >= 9 && n <= 12 ? { nombre: descripcion, puerto: 'Gi0', plataforma: 'EJ-AP1800' } : null,
     macs: eq ? [{ mac: eq.interfaces[0].mac, equipo: eq.id, ip: eq.interfaces[0].ip }] : [], cambioHaceS: n === 7 ? 5400 : 86400 * (n + 2),
-    protegido: n === 1 ? { bloquea: [], aviso: 'Es el módem: apagarlo deja a la casa sin internet.' } : n === 3 ? { bloquea: ['apagar', 'bounce', 'vlan'], aviso: 'Puerto protegido: desde aquí se administra la red.' } : null,
+    protegido: n === 8 ? { bloquea: [], aviso: 'Es el módem: apagarlo deja a la casa sin internet.' } : n === 2 ? { bloquea: ['apagar', 'bounce', 'vlan'], aviso: 'Puerto protegido: desde aquí se administra la red.' } : null,
     lento: n === 7,
   };
 });
@@ -144,13 +144,13 @@ CONFIGS.arranque = base;
 export const respaldos = [
   { equipo: 'switch', nombre: 'Switch', automatico: true, arranque: true, respaldos: ['20261129-120003', '20261122-120004', '20261115-120002'].map((id, i) => ({ id, tipo: 'texto', bytes: 6404 - i * 61, tomado: hace(i * 10080 + 6), origen: i ? 'semanal' : 'boton' })) },
   { equipo: 'wifi', nombre: 'Controlador Wi-Fi', automatico: true, arranque: false, respaldos: [{ id: '20261129-120101', tipo: 'texto', bytes: 24120, tomado: hace(8), origen: 'semanal' }] },
-  { equipo: 'router', nombre: 'Router del estudio', automatico: false, arranque: false, respaldos: [{ id: '20261018-090000', tipo: 'binario', bytes: 9216, tomado: hace(60 * 24 * 42), origen: 'subido' }] },
+  { equipo: 'router', nombre: 'Router TP-Link', automatico: false, arranque: false, respaldos: [{ id: '20261018-090000', tipo: 'binario', bytes: 9216, tomado: hace(60 * 24 * 42), origen: 'subido' }] },
 ];
 
 const acto = (n, min, quien, que, objeto, antes, despues, ok = true, detalle = '') => ({ n, cuando: hace(min), quien, desde: '192.0.2.60', que, objeto, antes, despues, ok, detalle, hash: (n * 2654435761 % 2 ** 32).toString(16).padStart(8, '0').repeat(8) });
 export const bitacora = [
   acto(412, 4, 'admin', 'sesion.entrar', null, null, null), acto(411, 20, 'admin', 'equipo.editar', 'Cámara Azotea', 'IP 192.0.2.26', 'IP 192.0.2.40'), acto(410, 96, 'lector', 'sesion.entrar', null, null, null),
-  acto(409, 130, 'admin', 'accion.bounce', 'Gi0/7', 'arriba', 'arriba', true, 'Enlace de vuelta en 6 s'), acto(408, 133, 'admin', 'accion.bounce', 'Gi0/3', 'arriba', null, false, 'Puerto protegido'), acto(407, 1441, 'admin', 'respaldo.descargar', 'Switch 20261122', null, null), acto(406, 1500, 'pared', 'sesion.entrar', 'Pantalla de la sala', null, null), acto(405, 2900, 'admin', 'sesion.fallo', null, null, null, false, 'Contraseña incorrecta'),
+  acto(409, 130, 'admin', 'accion.bounce', 'Gi0/7', 'arriba', 'arriba', true, 'Enlace de vuelta en 6 s'), acto(408, 133, 'admin', 'accion.bounce', 'Gi0/2', 'arriba', null, false, 'Puerto protegido'), acto(407, 1441, 'admin', 'respaldo.descargar', 'Switch 20261122', null, null), acto(406, 1500, 'pared', 'sesion.entrar', 'Pantalla de la sala', null, null), acto(405, 2900, 'admin', 'sesion.fallo', null, null, null, false, 'Contraseña incorrecta'),
 ];
 export const dias = Array.from({ length: 30 }, (_, i) => { const sin = [4, 0, 0, 0, 24, 0, 1, 0, 0, 41][i % 10]; const tel = sin > 20 ? sin - 3 : sin; return { periodo: new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(AHORA - i * 864e5), minutos: 1440, sinInternet: sin, porProveedor: tel, enCasa: sin - tel, disponibilidad: Math.round((1 - sin / 1440) * 10000) / 100, latenciaMs: 11 + (i % 4), bajadaMbps: 96 - (i % 5) * 3, subidaMbps: 98 - (i % 3) }; });
 export const meses = ['2026-11', '2026-10', '2026-09'].map((periodo, i) => ({ periodo, minutos: 43200, sinInternet: [126, 88, 301][i], porProveedor: [101, 80, 260][i], enCasa: [25, 8, 41][i], disponibilidad: [99.71, 99.8, 99.3][i], latenciaMs: 12, bajadaMbps: 94, subidaMbps: 97 }));

@@ -44,7 +44,7 @@ describe('nombres', () => {
 describe('letreros', () => {
   const m = (id: string, x: number, y: number, peso = 0) => ({ id, x, y, texto: id, icono: true, peso });
   it('los que se enciman buscan otro lado y lo que pide atención va primero', () => {
-    const ms = [m('Tapo Patio', 100, 100), m('DVR', 112, 108), m('Router estudio', 300, 300), m('Tapo Sala', 310, 310, 1)];
+    const ms = [m('Tapo Patio', 100, 100), m('DVR', 112, 108), m('Router TP-Link', 300, 300), m('Tapo Sala', 310, 310, 1)];
     const r = letreros(ms, { radio: 11, rem: 16, dentro: [0, 0, 800, 800] });
     expect(r.size).toBe(4);
     const c = ms.map((x) => { const [dx, dy] = r.get(x.id)!, w = x.texto.length * 12 * 0.58 + 16 + 14 + 5.6 + 4, h = 25.2; return [x.x + dx - w / 2, x.y + dy - h / 2, x.x + dx + w / 2, x.y + dy + h / 2]; });

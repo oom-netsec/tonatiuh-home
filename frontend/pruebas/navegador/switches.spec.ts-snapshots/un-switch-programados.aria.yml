@@ -21,14 +21,14 @@
     - text: Puerto
     - combobox "Puerto":
       - option "—"
-      - option "Gi0/1, Módem"
+      - option "Gi0/1, Disco de red"
       - option "Gi0/2, Servidor"
       - option "Gi0/3, Estación de trabajo"
-      - option "Gi0/4, Router del estudio"
+      - option "Gi0/4, Router TP-Link"
       - option "Gi0/5, Grabador"
       - option "Gi0/6, Televisión"
       - option "Gi0/7, Consola"
-      - option "Gi0/8, Disco de red"
+      - option "Gi0/8, Módem"
       - option "Gi0/9, AP Norte"
       - option /Gi0\/\d+, AP Centro/ [selected]
       - option /Gi0\/\d+, AP Sur/

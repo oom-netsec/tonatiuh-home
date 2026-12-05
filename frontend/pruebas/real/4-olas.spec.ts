@@ -56,7 +56,7 @@ test('programados: se programa con PIN, corre a su hora una vez y se ve; lo prot
   await ir(page, casa, `/red/programados?puerto=${encodeURIComponent(puerto)}`);
   const f = page.getByRole('form', { name: 'Programar' }), d = page.getByRole('dialog');
   // Lo intocable no se ofrece, con su motivo.
-  await f.getByLabel('Puerto').selectOption('Gi0/3');
+  await f.getByLabel('Puerto').selectOption('Gi0/7');
   await expect(f.getByLabel('Qué hace')).toBeDisabled();
   await expect(f).toContainText('protegido');
   const mandar = async () => {

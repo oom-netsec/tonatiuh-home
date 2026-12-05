@@ -55,7 +55,7 @@ test('siempre todas, en el mismo orden; las que no aplican dicen por qué (prend
   expect(await en('Gi0/10')).toEqual([{ Prender: SI, Apagar: 'Ya está apagado', 'Reiniciar enlace': 'El puerto está apagado', 'Reiniciar PoE': 'La energía ya está apagada' }, { Descripción: SI, VLAN: SI, 'Dar PoE': SI, 'Cortar PoE': 'La energía ya está apagada', 'Probar cable': 'El puerto está apagado', ...PLANT }]);
   expect(await en('Gi0/6')).toEqual([{ Prender: 'Ya está prendido', Apagar: SI, 'Reiniciar enlace': SI, 'Reiniciar PoE': 'Este puerto no da energía' }, { Descripción: SI, VLAN: SI, 'Dar PoE': 'Este puerto no da energía', 'Cortar PoE': 'Este puerto no da energía', 'Probar cable': SI, ...PLANT }]);
   expect(await en('Gi0/9')).toEqual([{ Prender: 'Ya está prendido', Apagar: SI, 'Reiniciar enlace': SI, 'Reiniciar PoE': SI }, { Descripción: SI, VLAN: 'Es troncal: su VLAN de acceso no aplica', 'Dar PoE': 'La energía ya está prendida', 'Cortar PoE': SI, 'Probar cable': SI, ...PLANT }]);
-  const [r3, c3] = await en('Gi0/3');
+  const [r3, c3] = await en('Gi0/2');
   expect(r3.Apagar).toMatch(/^Protegido: Puerto protegido/);
   expect(c3.VLAN).toMatch(/^Protegido: /);
   expect(c3.Descripción).toBe(SI);

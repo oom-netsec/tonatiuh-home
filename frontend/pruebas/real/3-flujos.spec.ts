@@ -59,15 +59,15 @@ test('prueba de cable: los cuatro pares, hasta cerrarla', async ({ page, casa })
 });
 
 test('retirados: la lista normal no los trae; se piden, se reactivan', async ({ page, casa }) => {
-  const id = (await casa.pedir('admin', 'GET', '/equipos')).datos.find((e: any) => e.nombre === 'Bocina').id;
+  const id = (await casa.pedir('admin', 'GET', '/equipos')).datos.find((e: any) => e.nombre === 'Altavoz ejemplo').id;
   await casa.pedir('admin', 'POST', `/equipos/${id}/retiro`);
   await casa.sesion(page.context(), 'admin');
   await ir(page, casa, '/equipos');
-  await expect(page.locator('tbody tr', { hasText: 'Módem' })).toHaveCount(1);
-  await expect(page.locator('tbody tr', { hasText: 'Bocina' })).toHaveCount(0);
+  await expect(page.locator('tbody tr', { hasText: 'Módem ejemplo' })).toHaveCount(1);
+  await expect(page.locator('tbody tr', { hasText: 'Altavoz ejemplo' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retirados' }).click();
-  await page.locator('tbody tr', { hasText: 'Bocina' }).getByRole('button', { name: 'Reactivar' }).click();
-  await expect(page.locator('tbody tr', { hasText: 'Bocina' })).toHaveCount(0);
+  await page.locator('tbody tr', { hasText: 'Altavoz ejemplo' }).getByRole('button', { name: 'Reactivar' }).click();
+  await expect(page.locator('tbody tr', { hasText: 'Altavoz ejemplo' })).toHaveCount(0);
   expect((await casa.pedir('admin', 'GET', `/equipos/${id}`)).etapa).toBe('en_uso');
 });
 
@@ -194,7 +194,7 @@ test('editor: acomodar, guardar, recargar; y si otro guardó antes, la diferenci
   // ninguna tarjeta encima de otra después de acomodar
   const encima = await page.evaluate(() => { const b = [...document.querySelectorAll('.svelte-flow__node:not(.svelte-flow__node-grupo)')].map((n) => n.getBoundingClientRect()); return b.some((x, i) => b.some((y, j) => j > i && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)); });
   expect(encima).toBe(false);
-  const nodo = page.locator('.svelte-flow__node', { hasText: 'AP Norte' }), a = (await nodo.boundingBox())!;
+  const nodo = page.locator('.svelte-flow__node', { hasText: 'AP Arriba' }), a = (await nodo.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 60, { steps: 8 });

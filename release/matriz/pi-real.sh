@@ -67,8 +67,9 @@ h=$(api /operacion/host)
 [ "$(jq -r .esRaspberry <<<"$h")" = true ] || rojo "el conector host no reconoce la Raspberry Pi"
 temp=$(jq -r '.temperatura // empty' <<<"$h"); [ -n "$temp" ] || rojo "el conector host no da la temperatura"
 bajo=$(jq -r '.bajoVoltajeAhora' <<<"$h"); desde=$(jq -r '.bajoVoltajeDesdeArranque' <<<"$h")
-[ "$bajo" != null ] && [ "$desde" != null ] || rojo "el conector host no da el voltaje"
-bien "conector host" "esRaspberry; temperatura $temp °C; bajo voltaje ahora: $bajo, desde el arranque: $desde (sin su fuente es esperado)"
+# «ahora» sale de la alarma de hwmon (rpi_volt); «desde el arranque» solo existe con get_throttled (kernels viejos): puede venir nulo
+[ "$bajo" = true ] || [ "$bajo" = false ] || rojo "el conector host no da el bajo voltaje de ahora"
+bien "conector host" "esRaspberry; temperatura $temp °C; bajo voltaje ahora: $bajo (sin su fuente es esperado), desde el arranque: $desde"
 
 arranque1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 "${S[@]}" 'sudo reboot' >/dev/null 2>&1; sleep 30

@@ -143,7 +143,7 @@ bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra;
 sobra=$("${S[@]}" 'while read -r tipo valor; do
     case $tipo in
       archivo | dir | estado) [ ! -e "$valor" ] || echo "$valor" ;;
-      paquete) g=${valor%%:*} p=${valor#*:}
+      paquete | arrastre) g=${valor%%:*} p=${valor#*:}   # en una VM recién hecha, nada ajeno necesita lo de arrastre
         case $g in
           apt) dpkg-query -W -f "\${Status}" "$p" 2>/dev/null | grep -q "ok installed" && echo "paquete $p" ;;
           dnf | zypper) rpm -q "$p" >/dev/null 2>&1 && echo "paquete $p" ;;

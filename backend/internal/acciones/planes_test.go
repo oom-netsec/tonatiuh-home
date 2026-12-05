@@ -154,7 +154,7 @@ func TestPlanQueElEjecutorNoConoce(t *testing.T) {
 	}
 }
 
-// B15 (1.16): una fila «plan …» ilegible (disco dañado, edición a mano, versión anterior) se registra y se salta; el núcleo arranca.
+// B15: una fila «plan …» ilegible (disco dañado, edición a mano, versión anterior) se registra y se salta; el núcleo arranca.
 func TestPlanIlegibleNoDetieneElArranque(t *testing.T) {
 	x := nuevo(t)
 	if err := x.b.Tx(ctx, func(tx base.Consultor) error {

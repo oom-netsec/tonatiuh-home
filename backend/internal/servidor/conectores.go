@@ -67,7 +67,7 @@ func (s *Servidor) Conectores(ctx context.Context, _ api.ConectoresRequestObject
 			case "corre":
 				x.MayorKb, x.MayorKbDesde = d.MayorKb, d.MayorKbDesde
 				peor := -1
-				for i, v := range vivas { // la fuente switch es la de todos los switches: también sw-<clave> (1.12)
+				for i, v := range vivas { // la fuente switch es la de todos los switches: también sw-<clave>
 					if _, sw := lectura.ClaveSwitch(v.ID); (slices.Contains(f.Fuentes, v.ID) || sw && slices.Contains(f.Fuentes, lectura.Switch)) &&
 						(peor < 0 || gravedad[v.Estado] > gravedad[vivas[peor].Estado]) {
 						peor = i
@@ -86,7 +86,7 @@ func (s *Servidor) Conectores(ctx context.Context, _ api.ConectoresRequestObject
 	return r, nil
 }
 
-// cercaDelTope (1.21): los conectores cuya entrega más grande pasa de la mitad de su lecturaKb; así se sabe antes de que se descarte
+// cercaDelTope: los conectores cuya entrega más grande pasa de la mitad de su lecturaKb; así se sabe antes de que se descarte
 // una. Sin el recolector, ninguno.
 func (s *Servidor) cercaDelTope(ctx context.Context) []informes.Hallazgo {
 	var dichos []recolector.EstadoConector

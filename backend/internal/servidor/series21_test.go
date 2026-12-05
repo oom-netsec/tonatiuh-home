@@ -34,7 +34,7 @@ func igual(t *testing.T, que string, got []string, want ...string) {
 	}
 }
 
-// 1.21: lo no medido al final del rango sale como hueco (un punto vacío), y en medio también, en las cuatro formas de serie: tramos,
+// Lo no medido al final del rango sale como hueco (un punto vacío), y en medio también, en las cuatro formas de serie: tramos,
 // por hora desde tramos, por hora guardada (MetricaHoras) y las tasas de los puertos.
 func TestSeriesConHuecoFinal(t *testing.T) {
 	fin := h0 + 3*3600
@@ -54,7 +54,7 @@ func TestSeriesConHuecoFinal(t *testing.T) {
 	igual(t, "tasas por hora", forma(r), "v0s", "_1h0m0s", "v2h0m0s")
 }
 
-// Revisión de 1.21: la hora en curso (que resumirHoras aún no guarda) sale de las crudas; el hueco final solo si de verdad no se midió.
+// La hora en curso (que resumirHoras aún no guarda) sale de las crudas; el hueco final solo si de verdad no se midió.
 // En las tasas por hora, la hora recién empezada no es hueco si la última muestra es reciente.
 func TestHoraEnCursoNoEsHueco(t *testing.T) {
 	var guardadas []series.Hora
@@ -86,7 +86,7 @@ func TestHoraEnCursoNoEsHueco(t *testing.T) {
 	}
 }
 
-// Revisión de 1.21: tras un apagón largo (06:00 a 10:59), a las 12:02 sin guardar aún la 11, la gráfica por hora no une el hueco:
+// Tras un apagón largo (06:00 a 10:59), a las 12:02 sin guardar aún la 11, la gráfica por hora no une el hueco:
 // […v5h, _6h, v11h, v12h].
 func TestApagonLargoPorHora(t *testing.T) {
 	var guardadas []series.Hora

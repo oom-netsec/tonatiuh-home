@@ -63,7 +63,7 @@ func (s *Servidor) ficha(r *api.Equipo, e *inventario.Equipo, rol string) {
 	f, admin := e.Ficha, rol == sesiones.Admin
 	et := append([]string{}, f.Etiquetas...)
 	r.SoftwareSO, r.SoftwareVersion, r.Compra, r.Garantia, r.Etiquetas = &f.SoftwareSO, &f.SoftwareVersion, &f.Compra, &f.Garantia, &et
-	if len(f.Servicios) > 0 { // sin ninguno no va: lo de antes de 1.14 se ve igual
+	if len(f.Servicios) > 0 { // sin ninguno no va: lo viejo se ve igual
 		r.ServiciosVigilados = &f.Servicios
 	}
 	r.GarantiaDias = f.DiasDeGarantia(s.c.Ahora(), s.c.Zona)

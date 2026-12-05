@@ -14,7 +14,7 @@ import (
 	"tonatiuh/backend/internal/lectura"
 )
 
-// Contrato 1.14: los servicios que su agente debe decir que corren; acotados, sin repetir, y se quitan con la lista vacía.
+// Los servicios que su agente debe decir que corren; acotados, sin repetir, y se quitan con la lista vacía.
 func TestServiciosVigilados(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -40,7 +40,7 @@ func TestServiciosVigilados(t *testing.T) {
 	}
 }
 
-// Alta, lectura, rotación y revocación del agente de un equipo (1.14): con PIN; la contraseña se ve una sola vez.
+// Alta, lectura, rotación y revocación del agente de un equipo: con PIN; la contraseña se ve una sola vez.
 func TestAgenteDeUnEquipo(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -93,7 +93,7 @@ func TestLoQueDiceElAgente(t *testing.T) {
 	b.bien(pedido{metodo: "POST", ruta: "/api/v1/equipos", rol: "admin", cuerpo: map[string]any{"nombre": "Servidor", "tipo": "servidor", "vigilancia": map[string]any{"tipo": "fuente", "puerto": nil, "seApagaAProposito": false, "calidad": false}, "serviciosVigilados": []string{"sshd"}}}, &e)
 	var n struct{ Usuario string }
 	b.bien(pedido{metodo: "POST", ruta: "/api/v1/equipos/" + e.Id + "/agente", rol: "admin", cab: map[string]string{"X-Pin": pin}}, &n)
-	b.acusar() // lo de antes del acuse no cuenta (1.16)
+	b.acusar() // lo de antes del acuse no cuenta
 	b.s.Agentes.Ordenes()
 	b.pasa(time.Second)
 	var a struct {
@@ -140,7 +140,7 @@ func TestLoQueDiceElAgente(t *testing.T) {
 	}
 }
 
-// El host acusa con aplicado.json lo último que se escribió (revisión de 1.14).
+// El host acusa con aplicado.json lo último que se escribió.
 func (b *banco) acusar() {
 	b.t.Helper()
 	var x struct{ Cambiado string }
@@ -162,7 +162,7 @@ func (b *banco) conAgente(nombre string) string {
 	return e.Id
 }
 
-// Revisión de 1.14: no se dice «revocado» hasta que el broker lo acusa; retirar o borrar el equipo revoca su credencial en la misma operación.
+// No se dice «revocado» hasta que el broker lo acusa; retirar o borrar el equipo revoca su credencial en la misma operación.
 func TestAgenteBrokerPendiente(t *testing.T) {
 	b := nuevoBanco(t)
 	var a struct {

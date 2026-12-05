@@ -83,7 +83,7 @@ func (b Base) Salud(ctx context.Context, puertos []lectura.Puerto, aps []lectura
 		}
 	}
 	dia := b.ahora() - series.Dia
-	if t := b.S.TopeMACs(); t > dia { // revisión de 1.16: el detector de equipos nuevos sigue, pero va desalojando
+	if t := b.S.TopeMACs(); t > dia { //: el detector de equipos nuevos sigue, pero va desalojando
 		anota("revisar", "macs_tope", "Switch", nil, fmt.Sprintf("Se llegó al tope de %d MACs seguidas: entran las nuevas y salen las vistas hace más tiempo", series.MaxMACs),
 			"Una inundación de MACs en un puerto de orilla, o un equipo que cambia de MAC sin parar", textos.T("hallazgo.macs_tope.que", "n", series.MaxMACs), textos.T("hallazgo.macs_tope.revisar"))
 	}

@@ -62,11 +62,11 @@ func TestSinFalsosCumple(t *testing.T) {
 			t.Errorf("%d %s: %s, se esperaba %s", i, c.id, tiene, c.quiero)
 		}
 	}
-	// sin saber cuál es la Pi no se afirma que los mensajes le llegan
+	// sin saber cuál es el servidor no se afirma que los mensajes le llegan
 	l := strings.Split(buena, "\n")
 	for _, x := range Revisar(Datos{Renglones: l, Tapados: l, Puertos: puertos, Protegidos: protegidos}) {
 		if x.ID == "S22" && x.Motivo == "" {
-			t.Error("S22 sin la Pi")
+			t.Error("S22 sin el servidor")
 		}
 	}
 	// de un puerto del que no se sabe nada no se afirma nada

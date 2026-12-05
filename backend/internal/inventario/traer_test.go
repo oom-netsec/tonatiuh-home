@@ -103,7 +103,7 @@ func TestTraerAgregaCambiaYRetira(t *testing.T) {
 	nuevo := &Equipo{ID: "0197a000-0000-7000-8000-0000000000c1", Nombre: "C", Tipo: "camara", Icono: "camara", Etapa: EnUso, Interfaces: []Interfaz{},
 		Vigilancia: Vigilancia{Tipo: "ping"}, Flujos: []Flujo{{Tipo: "tapo", Secreto: "puesto"}}}
 	d.Equipos = append(d.Equipos, nuevo)
-	d.Pisos = append(d.Pisos, Piso{ID: "pa", Titulo: "Planta alta", AlturaCm: 260, Cuartos: []Cuarto{{Nombre: "Estudio", Ancho: 1, Fondo: 1, Color: "#ffffff"}}})
+	d.Pisos = append(d.Pisos, Piso{ID: "pa", Titulo: "Planta alta", AlturaCm: 260, Cuartos: []Cuarto{{Nombre: "Oficina", Ancho: 1, Fondo: 1, Color: "#ffffff"}}})
 	d.Pisos[0].Titulo = "Planta baja bis"
 
 	p := traer(t, v, d, false)
@@ -194,7 +194,7 @@ func TestTraerArchivoMalo(t *testing.T) {
 		"id que no es uuid":            func(d *Datos) { d.Equipos[0].ID = "a" },
 		"id en mayúsculas":             func(d *Datos) { d.Equipos[0].ID = strings.ToUpper(d.Equipos[0].ID) },
 		"etapa nuevo":                  func(d *Datos) { d.Equipos[0].Etapa = "nuevo" },
-		"equipo nuevo con id en mayúsculas": func(d *Datos) { // aislado: sin chocar con nada de aquí (revisión de 1.16)
+		"equipo nuevo con id en mayúsculas": func(d *Datos) { // aislado: sin chocar con nada de aquí
 			e := *d.Equipos[0]
 			m := mac(9)
 			e.ID, e.Nombre, e.Interfaces = "0197A000-0000-7000-8000-0000000000E9", "Nuevo", []Interfaz{{ID: "0197a000-0000-7000-8000-0000000000ea", MAC: &m, ModoIP: "dhcp"}}

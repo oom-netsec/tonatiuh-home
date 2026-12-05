@@ -107,7 +107,7 @@ func describir(ctx context.Context, uri, usuario, contrasena string, basica *boo
 		if auth == "" {
 			return "", ErrCredencial
 		}
-		if *basica && u.Scheme == "rtsp" { // 1.16: la contraseña no viaja en claro, ni para probar
+		if *basica && u.Scheme == "rtsp" { // La contraseña no viaja en claro, ni para probar
 			return "", ErrSoloBasic
 		}
 		if codigo, _, cuerpo, err = pedir("DESCRIBE", auth); err != nil {

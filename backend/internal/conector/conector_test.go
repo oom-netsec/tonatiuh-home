@@ -64,7 +64,7 @@ func TestObligatorioEsLoQueElCodigoExigia(t *testing.T) {
 		"onvif":     {"go2rtc"},
 		"rtsp":      {"go2rtc"},
 		"bambu":     {"bambu.servidor", "BAMBU_UID", "BAMBU_SERIE", "BAMBU_TOKEN"}, // bambu.NuevaCuenta
-		"tplink":    {"tplink.url", "TPLINK_CONTRASENA"},                           // 1.17: sin ellos no entra; el usuario es «admin» si falta
+		"tplink":    {"tplink.url", "TPLINK_CONTRASENA"},                           // Sin ellos no entra; el usuario es «admin» si falta
 	}
 	for _, f := range Lista() {
 		if got := f.Requeridos(); !slices.Equal(got, quiero[f.ID]) {

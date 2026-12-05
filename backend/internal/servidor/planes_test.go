@@ -126,7 +126,7 @@ func TestPlantillasPuerto(t *testing.T) {
 func TestSimulacroDePuerto(t *testing.T) {
 	b := nuevoBanco(t)
 	c := b.conPuertos(true)
-	ruta := "/api/v1/red/switch/puertos/Gi0%2F9/simulacro?plantilla=pc&descripcion=PC+Estudio&vlan=10"
+	ruta := "/api/v1/red/switch/puertos/Gi0%2F9/simulacro?plantilla=pc&descripcion=PC+Oficina&vlan=10"
 	if w := b.pedir(pedido{metodo: "GET", ruta: ruta, rol: "admin"}); w.Code != 409 || codigo(w) != "sin_config" {
 		t.Fatal(w.Code, w.Body)
 	}
@@ -134,21 +134,21 @@ func TestSimulacroDePuerto(t *testing.T) {
 		t.Fatal("un lector le pidió al switch", w.Code)
 	}
 	b.respaldar()
-	if x := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Estudio&vlan=10&leer=false"); x.Huella != nil || x.Origen != "respaldo" || x.Respaldo == nil {
+	if x := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Oficina&vlan=10&leer=false"); x.Huella != nil || x.Origen != "respaldo" || x.Respaldo == nil {
 		t.Fatalf("con un respaldo solo se mira: %+v", x)
 	}
-	m := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Estudio&vlan=10&leer=true")
+	m := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Oficina&vlan=10&leer=true")
 	if m.Huella == nil || m.Origen != "ahora" || m.Corta || m.Vecino != nil || len(m.Renglones) != 9 || m.Copiar[1] != "interface GigabitEthernet0/9" || len(m.Copiar) != 8 {
 		t.Fatalf("%+v", m)
 	}
-	if x := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Estudio&vlan=10&leer=true"); *x.Huella != *m.Huella {
+	if x := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Oficina&vlan=10&leer=true"); *x.Huella != *m.Huella {
 		t.Error("la huella cambia sola")
 	}
 	if x := b.simulacro("Gi0/9", "plantilla=pc&descripcion=Otra&vlan=10&leer=true"); *x.Huella == *m.Huella {
 		t.Error("la huella no ve la descripción")
 	}
 	*c = strings.Replace(*c, " shutdown", " switchport mode access\n shutdown", 1)
-	if x := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Estudio&vlan=10&leer=true"); x.Origen != "ahora" || x.Respaldo != nil || len(x.Copiar) != 7 || *x.Huella == *m.Huella {
+	if x := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Oficina&vlan=10&leer=true"); x.Origen != "ahora" || x.Respaldo != nil || len(x.Copiar) != 7 || *x.Huella == *m.Huella {
 		t.Fatalf("%+v", x)
 	}
 	// un AP vivo: «power inline static» puede cortarlo, se espera más
@@ -170,11 +170,11 @@ func TestPlanEntero(t *testing.T) {
 	b.ej.acaba = quedaTodo
 	c := b.conPuertos(true)
 	b.respaldar()
-	m := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Estudio&vlan=10&leer=true")
-	cuerpo := map[string]any{"plantilla": "pc", "descripcion": "PC Estudio", "vlan": 10, "huella": *m.Huella}
+	m := b.simulacro("Gi0/9", "plantilla=pc&descripcion=PC+Oficina&vlan=10&leer=true")
+	cuerpo := map[string]any{"plantilla": "pc", "descripcion": "PC Oficina", "vlan": 10, "huella": *m.Huella}
 	ruta := "/red/switch/puertos/Gi0%2F9/plan"
 
-	malo := map[string]any{"plantilla": "pc", "descripcion": "PC Estudio", "vlan": 1, "huella": *m.Huella}
+	malo := map[string]any{"plantilla": "pc", "descripcion": "PC Oficina", "vlan": 1, "huella": *m.Huella}
 	if w := b.pedir(b.conPIN("POST", ruta, malo)); w.Code != 409 || codigo(w) != "cambio" {
 		t.Fatal("otra VLAN que la aprobada", w.Code, w.Body)
 	}
@@ -200,7 +200,7 @@ func TestPlanEntero(t *testing.T) {
 		t.Fatal("prendió sin comprobar", w.Code)
 	}
 	// pega todo menos uno
-	pegado := " description PC Estudio\n switchport mode access\n switchport access vlan 10\n switchport nonegotiate\n power inline never\n storm-control broadcast level 5.00\n spanning-tree portfast edge\n"
+	pegado := " description PC Oficina\n switchport mode access\n switchport access vlan 10\n switchport nonegotiate\n power inline never\n storm-control broadcast level 5.00\n spanning-tree portfast edge\n"
 	antes := *c
 	*c = strings.Replace(antes, " description libre\n", pegado, 1)
 	comprobar := pedido{metodo: "POST", ruta: "/api/v1/red/planes/" + e.Id.String() + "/comprobar", rol: "admin"}
@@ -221,7 +221,7 @@ func TestPlanEntero(t *testing.T) {
 		t.Error("lo escrito cuenta como sin guardar", err)
 	}
 	// deshacer: de lo último a lo primero
-	b.vivo("PC Estudio", 10, false, 0)
+	b.vivo("PC Oficina", 10, false, 0)
 	b.bien(b.conPIN("POST", "/red/planes/"+e.Id.String()+"/deshacer", map[string]any{"confirmado": true}), nil)
 	q = b.plan(e.Id.String())
 	if !q.Inicio.After(e.Inicio) {
@@ -231,7 +231,7 @@ func TestPlanEntero(t *testing.T) {
 	for _, x := range b.ej.plan.Cambios {
 		l = append(l, x.Accion+" "+o(x.Valor, "-")+" si "+x.Si)
 	}
-	if q.Fase != "deshecha" || strings.Join(l, ", ") != "apagar - si prendido, poe_prender - si apagado, vlan 1 si 10, descripcion libre si PC Estudio" || len(q.Puede) != 1 {
+	if q.Fase != "deshecha" || strings.Join(l, ", ") != "apagar - si prendido, poe_prender - si apagado, vlan 1 si 10, descripcion libre si PC Oficina" || len(q.Puede) != 1 {
 		t.Fatalf("%+v %v", q, l)
 	}
 	// todo quedó en la bitácora

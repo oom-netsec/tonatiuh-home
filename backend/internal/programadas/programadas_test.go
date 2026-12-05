@@ -632,7 +632,7 @@ func TestPermisoDistintoSeQuita(t *testing.T) {
 	}
 }
 
-// 1.16: una por confirmar no corre ni cuadra un permiso; se puede cancelar (sin permiso que quitar) y ya no se confirma.
+// Una por confirmar no corre ni cuadra un permiso; se puede cancelar (sin permiso que quitar) y ya no se confirma.
 func TestPorConfirmarNoCorreYSeCancela(t *testing.T) {
 	x := nuevo(t)
 	aviso := "Se cae el AP"
@@ -659,7 +659,7 @@ func TestPorConfirmarNoCorreYSeCancela(t *testing.T) {
 	}
 }
 
-// Menor (1.16): si cambia la zona de la configuración, cada programada sigue en la suya (la que tiene su permiso): no corre a otra hora
+// Menor: si cambia la zona de la configuración, cada programada sigue en la suya (la que tiene su permiso): no corre a otra hora
 // ni se dan todas por perdidas.
 func TestCambiarDeZonaNoMueveLasProgramadas(t *testing.T) {
 	x := nuevo(t)
@@ -672,7 +672,7 @@ func TestCambiarDeZonaNoMueveLasProgramadas(t *testing.T) {
 	}
 }
 
-// Menor (1.16): un error de la base al revisar quién la programó no se anota como «ya no puede cambiar nada».
+// Menor: un error de la base al revisar quién la programó no se anota como «ya no puede cambiar nada».
 func TestErrorDeBaseNoEsQueYaNoPuede(t *testing.T) {
 	x := nuevo(t)
 	id := x.crear(alas4)
@@ -683,7 +683,7 @@ func TestErrorDeBaseNoEsQueYaNoPuede(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: confirmar una que no está por confirmar se niega sin llegar al ejecutor: la activa conserva su permiso.
+// Confirmar una que no está por confirmar se niega sin llegar al ejecutor: la activa conserva su permiso.
 func TestConfirmarUnaActivaNoTocaAlEjecutor(t *testing.T) {
 	x := nuevo(t)
 	id := x.crear(cadaDia)

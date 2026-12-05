@@ -13,7 +13,7 @@ import (
 	"tonatiuh/backend/internal/migraciones"
 )
 
-// Revisión de 1.16: al reiniciar el núcleo, el acuse que hay es el de antes (el archivo se reescribe al arrancar y queda pendiente).
+// Al reiniciar el núcleo, el acuse que hay es el de antes (el archivo se reescribe al arrancar y queda pendiente).
 // Los agentes que ya existían siguen contando desde su alta; sin esto, cada reinicio deja a todos sin datos hasta otro acuse.
 func TestReinicioConElAcuseViejo(t *testing.T) {
 	ctx := context.Background()

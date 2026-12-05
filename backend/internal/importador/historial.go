@@ -26,7 +26,7 @@ import (
 
 var tipoDeRegistro = map[string]string{"iphone": "telefono", "ipad": "tableta", "laptop": "laptop", "tv": "tv", "cámara": "camara", "bocina": "bocina", "impresora": "impresora", "iot": "iot"}
 
-// Historial trae UNA vez lo de catalyst.db: equipos nombrados desde la página, acciones, muestras, eventos y métricas. Cada paso se puede
+// Historial trae UNA vez lo de la base de la app anterior: equipos nombrados desde la página, acciones, muestras, eventos y métricas. Cada paso se puede
 // repetir sin duplicar y las muestras van al final, todo o nada: si se corta, se vuelve a correr y termina.
 // La bitácora anterior no se mete a la cadena nueva: queda en su archivo, y un renglón guarda cuántos traía y la huella del archivo.
 func Historial(ctx context.Context, ruta string, op *base.Base, s *series.Series, inv *inventario.Inventario, bit *bitacora.Bitacora, log *slog.Logger) error {
@@ -55,7 +55,7 @@ func Historial(ctx context.Context, ruta string, op *base.Base, s *series.Series
 		return err
 	}
 	log.Info("historial importado", "filas", n)
-	return cerrarImportacion(ctx, op, bit, huella, "catalyst.db", fmt.Sprintf("sha256 %s; %d renglones de la bitácora anterior quedan en ese archivo; %d acciones traídas", huella, cambios, acc))
+	return cerrarImportacion(ctx, op, bit, huella, "historial anterior", fmt.Sprintf("sha256 %s; %d renglones de la bitácora anterior quedan en ese archivo; %d acciones traídas", huella, cambios, acc))
 }
 
 // HistorialHA trae UNA vez las caídas de internet y las velocidades que aún conserve Home Assistant.

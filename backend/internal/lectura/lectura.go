@@ -25,8 +25,8 @@ const (
 	Camaras    = "camaras"
 	Syslog     = "syslog"
 	Bambu      = "bambu"
-	Agentes    = "agentes" // 1.14
-	Tplink     = "tplink"  // 1.17
+	Agentes    = "agentes" //
+	Tplink     = "tplink"  //
 )
 
 // Lote es una lectura de una fuente. Con Error, Datos va vacío: nunca se confunde «no contestó» con «no hay nada».
@@ -47,17 +47,17 @@ type Ordenes struct {
 	Emisores  []Emisor      `json:"emisores"`
 	Camaras   []Camara      `json:"camaras"`
 	EnVivo    bool          `json:"enVivo"`            // alguien mira la vista en vivo: switch cada 10 s y EWC cada 30 s
-	Agentes   []AgenteOrden `json:"agentes,omitempty"` // los que tienen credencial (1.14): lo de otro usuario no se toma
+	Agentes   []AgenteOrden `json:"agentes,omitempty"` // los que tienen credencial: lo de otro usuario no se toma
 }
 
 // AgenteOrden: de qué equipo es cada usuario de agente.
 type AgenteOrden struct {
 	Usuario string `json:"usuario"`
 	Equipo  string `json:"equipo"`
-	// Desde (1.16): cuándo vio el núcleo el acuse del host de que mosquitto ya aplicó la credencial vigente (hora del servidor). El usuario
+	// Desde: cuándo vio el núcleo el acuse del host de que mosquitto ya aplicó la credencial vigente (hora del servidor). El usuario
 	// sale del equipo, así que una alta nueva tiene el mismo: lo que llegó antes de esta hora no cuenta.
 	Desde time.Time `json:"desde,omitzero"`
-	// Pendiente (1.16): el host todavía no acusa la credencial: lo que llegue de este usuario se tira y se cuenta.
+	// Pendiente: el host todavía no acusa la credencial: lo que llegue de este usuario se tira y se cuenta.
 	Pendiente bool `json:"pendiente,omitempty"`
 }
 
@@ -105,10 +105,10 @@ type Camara struct {
 	Tipo   string `json:"tipo"` // tapo | dahua | onvif | rtsp
 	Canal  int    `json:"canal"`
 	Flujo  string `json:"flujo"`            // nombre del flujo en go2rtc
-	Ruta   string `json:"ruta,omitempty"`   // rtsp (1.13)
+	Ruta   string `json:"ruta,omitempty"`   // rtsp
 	Puerto int    `json:"puerto,omitempty"` // rtsp: el de RTSP; onvif: el del servicio; 0 = el de siempre
 	Perfil string `json:"perfil,omitempty"` // onvif; vacío = el de menor resolución
-	// SinSecreto (1.16): la contraseña está en «falta» (cambió la IP, la MAC o el flujo sin PIN): la guardada no se usa.
+	// SinSecreto: la contraseña está en «falta» (cambió la IP, la MAC o el flujo sin PIN): la guardada no se usa.
 	SinSecreto bool `json:"sinSecreto,omitempty"`
 }
 
@@ -135,7 +135,7 @@ type Cliente struct {
 	SNR   int        `json:"snr"`
 	Mbps  int        `json:"mbps"`
 	Desde *time.Time `json:"desde,omitempty"`
-	// 1.17, del controlador; vacíos si no los dice
+	// del controlador; vacíos si no los dice
 	Protocolo     string `json:"protocolo,omitempty"` // 802.11ax, ac, n…
 	Flujos        *int   `json:"flujos,omitempty"`    // espaciales
 	VLAN          *int   `json:"vlan,omitempty"`
@@ -184,7 +184,7 @@ type Vecino struct {
 
 // DatosSwitch: totales y puertos (pantallas Switch y Energía; reglas de salud e incidentes).
 type DatosSwitch struct {
-	Host        string              `json:"host,omitempty"` // su dirección: con ella se casa con el equipo del inventario (1.12)
+	Host        string              `json:"host,omitempty"` // su dirección: con ella se casa con el equipo del inventario
 	Temperatura *float64            `json:"temperatura"`
 	CPU         *float64            `json:"cpu"`
 	PoEUsadoW   *float64            `json:"poeUsadoW"`
@@ -270,7 +270,7 @@ type DatosConsumo struct {
 	SubidaBps float64 `json:"subidaBps"`
 }
 
-// DatosPC: laptop-1 por MQTT (Equipos → Computadoras, gráfica de 24 h). La MAC dice qué equipo es.
+// DatosPC: una PC por MQTT (Equipos → Computadoras, gráfica de 24 h). La MAC dice qué equipo es.
 type DatosPC struct {
 	MAC        string    `json:"mac"`
 	CPU        *float64  `json:"cpu"`
@@ -357,7 +357,7 @@ type DatosCamara struct {
 	Flujo   string   `json:"flujo"`
 	OK      bool     `json:"ok"`
 	Codec   string   `json:"codec"`
-	Version *Version `json:"version,omitempty"` // la que dijo por ONVIF, cuando se le pregunta (1.13)
+	Version *Version `json:"version,omitempty"` // la que dijo por ONVIF, cuando se le pregunta
 }
 
 // Lo que dice la fuente tplink cuando no lee: el texto mismo de su clave (tplink.ocupado, tplink.bloqueado, tplink.contrasena), sin nada secreto.
@@ -369,13 +369,13 @@ const (
 	TplinkRechazo      = "El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos"
 )
 
-// APTplink: el «AP» de los clientes del TP-Link del estudio; ViaTplink: dónde se vio uno de ellos (lugar.tplink).
+// APTplink: el «AP» de los clientes del TP-Link; ViaTplink: dónde se vio uno de ellos (lugar.tplink).
 const (
 	APTplink  = "TP-Link"
 	ViaTplink = "vía TP-Link"
 )
 
-// Cliente (1.19): uno del TP-Link como un cliente Wi-Fi, para la historia: su AP es «TP-Link estudio», sin señal ni canal. leido es
+// Cliente: uno del TP-Link como un cliente Wi-Fi, para la historia: su AP es «TP-Link», sin señal ni canal. leido es
 // cuándo se leyó (con él sale «desde»). Falso si no es Wi-Fi (por cable al TP-Link).
 func (c ClienteTplink) Cliente(leido time.Time) (Cliente, bool) {
 	if c.Cableado {
@@ -391,7 +391,7 @@ func (c ClienteTplink) Cliente(leido time.Time) (Cliente, bool) {
 	return r, true
 }
 
-// DatosTplink (1.17): los clientes del TP-Link del estudio. Sin los desconectados ni los sin IP; este firmware no da la señal.
+// DatosTplink: los clientes del TP-Link. Sin los desconectados ni los sin IP; este firmware no da la señal.
 type DatosTplink struct {
 	Clientes []ClienteTplink `json:"clientes"`
 	IP       string          `json:"ip"`               // la de tplink.url: con ella el núcleo deduce el puerto del switch donde cuelga
@@ -406,9 +406,9 @@ type ClienteTplink struct {
 	Banda     string `json:"banda"` // «2.4 GHz», «5 GHz», «6 GHz»; vacía si va por cable o no se entiende
 	Cableado  bool   `json:"cableado"`
 	Invitado  bool   `json:"invitado"`
-	BajadaBps *int64 `json:"bajadaBps"` // bits por segundo (1.19; su downloadSpeed viene en bytes)
+	BajadaBps *int64 `json:"bajadaBps"` // bits por segundo (su downloadSpeed viene en bytes)
 	SubidaBps *int64 `json:"subidaBps"`
-	// 1.19; nulos o vacíos si no los da
+	// nulos o vacíos si no los da
 	Mbps       *float64 `json:"mbps,omitempty"`       // su txrate (kbps) / 1000, con un decimal
 	ConectadoS *int64   `json:"conectadoS,omitempty"` // su onlineTime: segundos conectado hasta la lectura
 	SSID       string   `json:"ssid,omitempty"`       // el de su banda, de su configuración Wi-Fi
@@ -418,7 +418,7 @@ type ClienteTplink struct {
 type DatosSyslog struct {
 	Guardados   int64 `json:"guardados"`
 	Descartados int64 `json:"descartados"`
-	// ConfigTopado (1.16): la última vez (unix) que se descartó un CONFIG_I por pasar de su tope por minuto; 0 si nunca
+	// ConfigTopado: la última vez (unix) que se descartó un CONFIG_I por pasar de su tope por minuto; 0 si nunca
 	ConfigTopado int64 `json:"configTopado,omitempty"`
 }
 

@@ -28,7 +28,7 @@ type Evento struct {
 	tipo  string
 	json  []byte
 	pared []byte   // lo que le llega a la pared; nulo = lo mismo
-	admin []byte   // lo que le llega al admin; nulo = lo mismo (1.16)
+	admin []byte   // lo que le llega al admin; nulo = lo mismo
 	solo  []string // a quiénes (cuenta o llave); nulo = a todos
 	nunca bool     // a la pared no
 }

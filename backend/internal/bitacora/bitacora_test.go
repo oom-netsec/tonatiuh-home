@@ -235,7 +235,7 @@ func TestVerificarEnOtraMaquina(t *testing.T) {
 		}
 	}
 	alterar(t, ruta, "DELETE FROM asientos WHERE n > 10")
-	os.Remove(l.ancla) // quien manda en la Pi también puede borrar el ancla: la otra máquina lo nota
+	os.Remove(l.ancla) // quien manda en el servidor también puede borrar el ancla: la otra máquina lo nota
 	if v, err := VerificarArchivo(exporta(), recuerdo); err != nil || v.Integra || *v.PrimeraFalla != 11 {
 		t.Fatal(v, err)
 	}

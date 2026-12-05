@@ -9,7 +9,7 @@ import (
 	"tonatiuh/backend/internal/inventario"
 )
 
-// PuertoAgentes: el del broker con TLS, por donde entran los agentes (1.14).
+// PuertoAgentes: el del broker con TLS, por donde entran los agentes.
 const PuertoAgentes = 8883
 
 // equipoVigente: el que existe y no está retirado.
@@ -51,7 +51,7 @@ func (s *Servidor) Agente(_ context.Context, q api.AgenteRequestObject) (api.Age
 	}
 	r := api.Agente200JSONResponse{Usuario: a.Usuario, Tema: a.Tema, Creado: a.Creado, Rotado: a.Rotado, Revocado: a.Revocado, Broker: s.broker()}
 	desde, aplicada := s.Agentes.Aplicado(q.Equipo)
-	if d, hay := s.Vivo.Foto().Agentes[q.Equipo]; hay && aplicada && !d.Leido.Before(desde) { // lo de antes del acuse puede ser del revocado (1.16)
+	if d, hay := s.Vivo.Foto().Agentes[q.Equipo]; hay && aplicada && !d.Leido.Before(desde) { // lo de antes del acuse puede ser del revocado
 		r.Ultimo, r.Descartados = noCero(d.Leido), d.Descartados
 	}
 	return r, nil
@@ -66,7 +66,7 @@ func (s *Servidor) CrearAgente(ctx context.Context, q api.CrearAgenteRequestObje
 	if err != nil {
 		return nil, err
 	}
-	s.Vivo.OlvidarAgente(q.Equipo) // lo del agente anterior no es de esta alta (1.16)
+	s.Vivo.OlvidarAgente(q.Equipo) // lo del agente anterior no es de esta alta
 	return api.CrearAgente201JSONResponse(s.agenteNuevo(a, c)), nil
 }
 

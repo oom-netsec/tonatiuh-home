@@ -115,7 +115,7 @@ func TestParaQuien(t *testing.T) {
 	}
 }
 
-// B10 (1.16): una llave de pared con muchas sesiones no llena los flujos: tope por cuenta o llave, y siempre quedan para el admin.
+// B10: una llave de pared con muchas sesiones no llena los flujos: tope por cuenta o llave, y siempre quedan para el admin.
 func TestUnaLlaveNoDejaSinVivoAlAdmin(t *testing.T) {
 	c, _ := nuevo()
 	n := 0

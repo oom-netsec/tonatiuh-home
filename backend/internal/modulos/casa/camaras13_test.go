@@ -14,7 +14,7 @@ import (
 	"tonatiuh/backend/internal/onvif/onviffalso"
 )
 
-// Contrato 1.13: una cámara rtsp va a go2rtc con su ruta y su puerto, y la viva se toca en ese puerto.
+// Una cámara rtsp va a go2rtc con su ruta y su puerto, y la viva se toca en ese puerto.
 func TestCamaraRTSP(t *testing.T) {
 	g := &go2rtcFalso{flujos: map[string]string{}}
 	a := Almacen{filepath.Join(t.TempDir(), "camaras")}
@@ -87,7 +87,7 @@ func TestCamaraONVIF(t *testing.T) {
 	}
 }
 
-// Una cámara ONVIF que da su video en un puerto que no es del flujo ni de la lista: sin flujo (revisión de 1.13).
+// Una cámara ONVIF que da su video en un puerto que no es del flujo ni de la lista: sin flujo.
 func TestCamaraONVIFPuertoRaro(t *testing.T) {
 	cam := onviffalso.Nueva(t, &onviffalso.Camara{Usuario: "lector", Contrasena: "c", Perfiles: []onviffalso.Perfil{{Token: "p1", Nombre: "x", Codec: "H264", Ancho: 1, Alto: 1}},
 		URI: func(h, _ string) string { return "rtsp://" + h + ":9999/x" }})
@@ -107,7 +107,7 @@ func TestCamaraONVIFPuertoRaro(t *testing.T) {
 	}
 }
 
-// Una cámara ONVIF caída no frena a las demás: se les pregunta a la vez, cada una con su tope (revisión de 1.13).
+// Una cámara ONVIF caída no frena a las demás: se les pregunta a la vez, cada una con su tope.
 func TestCamarasONVIFEnParalelo(t *testing.T) {
 	antes := onvifTope
 	onvifTope = 400 * time.Millisecond
@@ -144,7 +144,7 @@ func TestCamarasONVIFEnParalelo(t *testing.T) {
 	}
 }
 
-// 1.16: si el núcleo dice que la contraseña falta (cambió la IP sin PIN), la guardada no se usa: iría a la dirección nueva.
+// Si el núcleo dice que la contraseña falta (cambió la IP sin PIN), la guardada no se usa: iría a la dirección nueva.
 func TestSinSecretoNoUsaLaGuardada(t *testing.T) {
 	g := &go2rtcFalso{flujos: map[string]string{}}
 	a := Almacen{filepath.Join(t.TempDir(), "camaras")}

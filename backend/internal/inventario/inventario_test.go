@@ -425,7 +425,7 @@ func TestAltaDeConsola(t *testing.T) {
 	}
 }
 
-// 1.16: cambiar la IP, la MAC o el flujo de una cámara con contraseña la deja en «falta» (en la misma revisión), salvo que quien
+// Cambiar la IP, la MAC o el flujo de una cámara con contraseña la deja en «falta» (en la misma revisión), salvo que quien
 // llama haya comprobado el PIN. Así nadie sin PIN manda la contraseña guardada a otra dirección.
 func TestCambiarDestinoQuitaElSecreto(t *testing.T) {
 	v, _, _ := abrir(t)
@@ -481,7 +481,7 @@ func TestCambiarDestinoQuitaElSecreto(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: el aparato nuevo de un reemplazo no hereda la contraseña de video: era del anterior.
+// El aparato nuevo de un reemplazo no hereda la contraseña de video: era del anterior.
 func TestReemplazoDejaElSecretoEnFalta(t *testing.T) {
 	v, _, _ := abrir(t)
 	e, err := v.Crear(ctx, yo, Nuevo{Nombre: "Cam", Tipo: "camara", MACs: &[]string{mac(1)}, Flujos: &[]Flujo{{Tipo: "tapo"}}})

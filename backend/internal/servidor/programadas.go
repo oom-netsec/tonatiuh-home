@@ -212,7 +212,7 @@ func (s *Servidor) hallazgosProgramadas(ctx context.Context) (l []informes.Halla
 	return l, err
 }
 
-// ConfirmarProgramada (1.16): una que entró al importar con aviso.
+// ConfirmarProgramada: una que entró al importar con aviso.
 func (s *Servidor) ConfirmarProgramada(ctx context.Context, q api.ConfirmarProgramadaRequestObject) (api.ConfirmarProgramadaResponseObject, error) {
 	p := de(ctx)
 	x, err := s.Agenda.Confirmar(ctx, q.Programada, q.Params.XPin, o(q.Body.Confirmado, false), p.ses.Usuario, p.ses.Cuenta(), p.ip)

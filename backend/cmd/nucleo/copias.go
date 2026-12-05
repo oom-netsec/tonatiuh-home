@@ -83,7 +83,7 @@ func avisoCopias(ruta string, zona *time.Location) []informes.Hallazgo {
 	return []informes.Hallazgo{h}
 }
 
-// avisoMQTT: el certificado de 8883 (los agentes, 1.14) no se pudo renovar y vence pronto. Lo dice Release, como el filtro.
+// avisoMQTT: el certificado de 8883 (los agentes) no se pudo renovar y vence pronto. Lo dice Release, como el filtro.
 func avisoMQTT(ruta string, zona *time.Location) []informes.Hallazgo {
 	t, cuando := leerAviso(ruta)
 	if t == "" {

@@ -79,7 +79,7 @@ func (s *Servidor) EntrarPared(ctx context.Context, q api.EntrarParedRequestObje
 	return conGalleta{api.Entrar200JSONResponse(sesion(ses)), secreto, galletaPared}, nil
 }
 
-// cerrarAnterior: la cookie con la que llegó, si seguía valiendo, ya no (1.16). Si falla, la nueva vale igual.
+// cerrarAnterior: la cookie con la que llegó, si seguía valiendo, ya no. Si falla, la nueva vale igual.
 func (s *Servidor) cerrarAnterior(ctx context.Context, p *peticion) {
 	c, err := p.r.Cookie(galleta)
 	if err != nil {

@@ -21,7 +21,7 @@ import (
 // TopeProbar: lo más que tarda una prueba, todo junto.
 const TopeProbar = 10 * time.Second
 
-// PuertosProbar: a los que se habla al probar, además del que venga en el pedido (contrato 1.13).
+// PuertosProbar: a los que se habla al probar, además del que venga en el pedido.
 var PuertosProbar = []int{80, 443, 554, 8000, 8080}
 
 // Prueba de una cámara antes de darla de alta. La contraseña no se guarda.

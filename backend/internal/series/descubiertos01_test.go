@@ -10,7 +10,7 @@ import (
 func TestDescubiertos(t *testing.T) {
 	s, abrir, _ := nueva(t)
 	s.WiFi(t0, []lectura.Cliente{{MAC: "00:00:5e:00:53:01", AP: "Norte", IP: "192.0.2.1"}})
-	ev := s.Descubiertos(t0+60, []lectura.Observado{{MAC: "00:00:5e:00:53:01", IP: "192.0.2.1"}, {MAC: "00:00:5e:00:53:02", IP: "192.0.2.2", Nombre: "Laptop 1"}})
+	ev := s.Descubiertos(t0+60, []lectura.Observado{{MAC: "00:00:5e:00:53:01", IP: "192.0.2.1"}, {MAC: "00:00:5e:00:53:02", IP: "192.0.2.2", Nombre: "Equipo 1"}})
 	if len(ev) != 1 || ev[0].Objeto != "00:00:5e:00:53:02" {
 		t.Fatal("solo el nuevo es noticia:", ev)
 	}

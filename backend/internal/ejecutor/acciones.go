@@ -53,7 +53,7 @@ type Config struct {
 	Protegidos string // archivo JSON: puerto → {bloquea, aviso, vpnBloquea}
 	Diario     string // archivo JSONL donde queda cada acción aceptada y su final
 	LAN, VPN   []netip.Prefix
-	// Clave del switch (1.12): vacía o «switch» es el principal. A los demás no les tocan los fijos del principal, y sin su lista (o
+	// Clave del switch: vacía o «switch» es el principal. A los demás no les tocan los fijos del principal, y sin su lista (o
 	// vacía) no se les escribe nada; que falte no detiene al ejecutor.
 	Clave string
 	Turno *Turno // compartido entre switches: una acción o un plan a la vez en toda la casa; nulo, el suyo
@@ -405,7 +405,7 @@ func (a *Acciones) ocupado() error {
 		que += " en " + *e.Puerto
 		d["puerto"] = *e.Puerto
 	}
-	if mio := a.c.Clave; e.Switch != mio && !(e.Switch == "" && !a.c.otro()) { // es de otro switch: se dice de cuál (1.12)
+	if mio := a.c.Clave; e.Switch != mio && !(e.Switch == "" && !a.c.otro()) { // es de otro switch: se dice de cuál
 		que += " del switch " + cmp.Or(e.Switch, "principal")
 		d["switch"] = cmp.Or(e.Switch, "switch")
 	}

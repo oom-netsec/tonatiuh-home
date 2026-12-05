@@ -407,7 +407,7 @@ func TestPodarNoBorraElNuevo(t *testing.T) {
 	b.llenar()
 	dir := filepath.Join(b.datos, "importaciones")
 	os.MkdirAll(dir, 0o700)
-	for i := range 12 { // la Pi no tiene reloj propio: los de antes pueden parecer del futuro
+	for i := range 12 { // el servidor no tiene reloj propio: los de antes pueden parecer del futuro
 		os.WriteFile(filepath.Join(dir, "antes-2099-01-"+string(rune('a'+i))+".json"), []byte("{}"), 0o600)
 	}
 	_, m := b.exportar()
@@ -471,7 +471,7 @@ func TestImportarSilencios(t *testing.T) {
 	}
 }
 
-// B8 (1.16): una programada importada con aviso entra por confirmar, sin permiso del ejecutor; el simulacro enseña qué hará y su
+// B8: una programada importada con aviso entra por confirmar, sin permiso del ejecutor; el simulacro enseña qué hará y su
 // aviso. El dueño la confirma con PIN, con su 428 de siempre.
 func TestImportarProgramadaConAviso(t *testing.T) {
 	b := nuevoBanco(t)
@@ -552,7 +552,7 @@ func TestImportarProgramadaConAviso(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: importar la propia exportación no toca una programada activa en un puerto con aviso: no «cambia», sigue activa y
+// Importar la propia exportación no toca una programada activa en un puerto con aviso: no «cambia», sigue activa y
 // conserva su permiso. Solo las nuevas o las que cambian, con aviso, entran por confirmar.
 func TestIdaYVueltaConservaLaProgramadaConAviso(t *testing.T) {
 	b := nuevoBanco(t)

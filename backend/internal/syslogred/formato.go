@@ -24,10 +24,10 @@ const (
 )
 
 // maxConfig: hasta aquí un datagrama cuenta como CONFIG_I (uno de verdad mide menos de 300 bytes); más largo, va al cupo normal y a su
-// tope de bytes del día (revisión de 1.16).
+// tope de bytes del día.
 const maxConfig = 1 << 10
 
-// PorMinutoConfig: CONFIG_I por emisor y por minuto; una ráfaga solo ciega ese minuto (revisión de 1.16).
+// PorMinutoConfig: CONFIG_I por emisor y por minuto; una ráfaga solo ciega ese minuto.
 const PorMinutoConfig = 60
 
 // Mensaje es un renglón guardado.

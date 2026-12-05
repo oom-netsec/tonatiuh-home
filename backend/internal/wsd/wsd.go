@@ -1,6 +1,6 @@
 // Package wsd pregunta en la LAN qué cámaras ONVIF hay (WS-Discovery): un Probe NetworkVideoTransmitter, espera unos segundos y
 // anota lo que contesta desde la red de la casa. Solo propone: no da de alta nada ni le escribe a ninguna cámara. Corre en la red de
-// la Pi (recolector -wsd), donde el multicast sale y las respuestas llegan a un puerto fijo; el recolector lee el archivo.
+// el servidor (recolector -wsd), donde el multicast sale y las respuestas llegan a un puerto fijo; el recolector lee el archivo.
 package wsd
 
 import (

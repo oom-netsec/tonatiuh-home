@@ -87,7 +87,7 @@ func TestSwitchPorSNMP(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := x.(lectura.DatosSwitch)
-	if d.Host != "192.0.2.2" { // con ella, el núcleo sabe qué equipo del inventario es cada switch (1.12)
+	if d.Host != "192.0.2.2" { // con ella, el núcleo sabe qué equipo del inventario es cada switch
 		t.Error(d.Host)
 	}
 	p := d.Puertos[0]
@@ -134,7 +134,7 @@ func ewcFalso(t *testing.T, rutas map[string]string) (*EWC, *[]string) {
 			return
 		}
 		*pedidas = append(*pedidas, r.URL.String())
-		if v, hay := rutas["extras"]; hay && strings.Contains(r.URL.RawQuery, "policy-data") { // la consulta aparte (1.17)
+		if v, hay := rutas["extras"]; hay && strings.Contains(r.URL.RawQuery, "policy-data") { // la consulta aparte
 			if v == "" {
 				w.WriteHeader(400)
 				return
@@ -245,7 +245,7 @@ func TestVariasIPsEnUnaMAC(t *testing.T) {
 	}
 }
 
-// 1.17: protocolo (de ewlc-ms-phy-type, en la misma consulta), y aparte flujos espaciales, VLAN y autenticación. Si la consulta aparte
+// Protocolo (de ewlc-ms-phy-type, en la misma consulta), y aparte flujos espaciales, VLAN y autenticación. Si la consulta aparte
 // falla (un campo que esa versión no conoce), esos quedan vacíos y los clientes se leen igual.
 func TestEWCDatosDelCliente(t *testing.T) {
 	aps := `{"x:capwap-data":[{"wtp-mac":"00:00:5e:00:53:01","name":"NORTE","ip-addr":"192.0.2.4"}]}`
@@ -272,7 +272,7 @@ func TestEWCDatosDelCliente(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	e, _ = ewcFalso(t, map[string]string{"client-oper-data": principal, "extras": "lenta", "capwap-data": aps, "radio-oper-data": "", "rrm-measurement": ""})
-	e.plazoExtras = 100 * time.Millisecond // revisión de 1.17: la aparte lleva su propio plazo (15 s); si tarda, solo ella queda nula
+	e.plazoExtras = 100 * time.Millisecond //: la aparte lleva su propio plazo (15 s); si tarda, solo ella queda nula
 	inicio := time.Now()
 	if x, err = e.Leer(ctx, lectura.Ordenes{}); err != nil || time.Since(inicio) > 3*time.Second {
 		t.Fatal("la consulta lenta tumbó o detuvo la lectura:", err, time.Since(inicio))

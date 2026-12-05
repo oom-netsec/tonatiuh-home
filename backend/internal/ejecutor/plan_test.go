@@ -413,7 +413,7 @@ func TestVivoConAccionEnCurso(t *testing.T) {
 	}
 }
 
-// Menor (1.16): al regresar, lo que se va a escribir (Si) se valida aunque el cambio no traiga Valor; y una VLAN que no es número no
+// Menor: al regresar, lo que se va a escribir (Si) se valida aunque el cambio no traiga Valor; y una VLAN que no es número no
 // se escribe como 0.
 func TestRegresarValidaLoQueEscribe(t *testing.T) {
 	b := nuevoBanco(t)
@@ -431,7 +431,7 @@ func TestRegresarValidaLoQueEscribe(t *testing.T) {
 	}
 }
 
-// Menor (1.16): pin.env se lee solo si nadie más que su dueño puede (como la llave de la firma).
+// Menor: pin.env se lee solo si nadie más que su dueño puede (como la llave de la firma).
 func TestPINSoloCon600(t *testing.T) {
 	d := t.TempDir()
 	r := archivoPIN(t, d)

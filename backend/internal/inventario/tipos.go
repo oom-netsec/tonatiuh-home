@@ -31,11 +31,11 @@ var (
 		"tv", "bocina", "impresora", "impresora3d", "lavadora", "enchufe", "consola", "iot", "otro"}
 	Iconos = Tipos
 	Reglas = []string{"en_linea", "internet", "switch", "camaras", "computadora", "impresora", "fijo"}
-	// Personales (1.20): van al grupo automático «Dispositivos comunes» mientras no tengan nodo; al darse de alta no reciben uno.
+	// Personales: van al grupo automático «Dispositivos comunes» mientras no tengan nodo; al darse de alta no reciben uno.
 	Personales = []string{"telefono", "tableta", "computadora", "laptop"}
 )
 
-// Comunes: el id fijo del grupo automático «Dispositivos comunes» (1.20); no se guarda.
+// Comunes: el id fijo del grupo automático «Dispositivos comunes»; no se guarda.
 const Comunes = "00000000-0000-4000-8000-00000000c0e5"
 
 // Equipo es un aparato.
@@ -98,7 +98,7 @@ type Flujo struct {
 	Tipo    string  `json:"tipo"` // tapo | dahua | onvif | rtsp
 	Canal   *int    `json:"canal"`
 	Secreto string  `json:"secreto"`          // puesto | falta
-	Ruta    *string `json:"ruta,omitempty"`   // rtsp: ruta y consulta en la cámara (1.13)
+	Ruta    *string `json:"ruta,omitempty"`   // rtsp: ruta y consulta en la cámara
 	Puerto  *int    `json:"puerto,omitempty"` // rtsp: RTSP (sin él, 554); onvif: el del servicio (sin él, 80)
 	Perfil  *string `json:"perfil,omitempty"` // onvif: token del perfil (sin él, el de menor resolución)
 }
@@ -118,7 +118,7 @@ func RutaConClave(ruta string) bool {
 	return false
 }
 
-// generico: onvif o rtsp (1.13).
+// generico: onvif o rtsp.
 func generico(tipo string) bool { return tipo == "onvif" || tipo == "rtsp" }
 
 // flujoBien: lo de cada tipo, y nada que no sea suyo.
@@ -229,7 +229,7 @@ type Nuevo struct {
 	RolRed                      *RolRed
 	Flujos                      *[]Flujo
 	Ficha                       FichaNueva
-	ConservarSecreto            bool // 1.16: quien llama ya comprobó el PIN; sin él, cambiar IP, MAC o flujo deja la contraseña en «falta»
+	ConservarSecreto            bool // Quien llama ya comprobó el PIN; sin él, cambiar IP, MAC o flujo deja la contraseña en «falta»
 }
 
 // InterfazNueva es lo que se puede decir de una interfaz. PoneIP distingue «IP nula» de «sin cambio».
@@ -403,7 +403,7 @@ func (e *Equipo) ponerFlujos(fl []Flujo) error {
 		if f.Ruta != nil && RutaConClave(*f.Ruta) {
 			return fallo.Invalido("flujos", "La ruta lleva usuario o contraseña: van en el secreto de la cámara").T("error.equipo.ruta_clave")
 		}
-		if generico(f.Tipo) && (!flujoBien(f) || len(fl) > 1) { // una cámara onvif o rtsp es un solo flujo (1.13)
+		if generico(f.Tipo) && (!flujoBien(f) || len(fl) > 1) { // una cámara onvif o rtsp es un solo flujo
 			return fallo.Invalido("flujos", "Flujo inválido: rtsp con su ruta, onvif sin ella; uno solo por cámara").T("error.equipo.flujo_generico")
 		}
 		if !flujoBien(f) {

@@ -64,7 +64,7 @@ type Programada struct {
 	ID     string        `json:"id"`
 	Accion string        `json:"accion"`
 	Puerto string        `json:"puerto"`
-	Switch string        `json:"switch,omitempty"` // clave, si no es el principal (1.12)
+	Switch string        `json:"switch,omitempty"` // clave, si no es el principal
 	Valor  *string       `json:"valor"`
 	Cuando agenda.Cuando `json:"cuando"`
 	Zona   string        `json:"zona"`
@@ -73,7 +73,7 @@ type Programada struct {
 	Desde  string        `json:"desde"`
 	Creada time.Time     `json:"creada"`
 	Activa bool          `json:"activa"`
-	// PorConfirmar (1.16): entró al importar con aviso; no corre ni tiene permiso hasta que el dueño la confirme con PIN.
+	// PorConfirmar: entró al importar con aviso; no corre ni tiene permiso hasta que el dueño la confirme con PIN.
 	PorConfirmar bool       `json:"porConfirmar,omitempty"`
 	Aviso        *string    `json:"aviso,omitempty"`
 	Cancelada    *Cancelada `json:"cancelada"`
@@ -342,7 +342,7 @@ func noPorConfirmar() error {
 	return fallo.Conflicto("no_por_confirmar", "Esa programada no está por confirmar").T("error.programada.no_por_confirmar")
 }
 
-// Confirmar una que entró al importar con aviso (1.16): el ejecutor da el permiso con el PIN y, sin confirmado, contesta su 428 con el
+// Confirmar una que entró al importar con aviso: el ejecutor da el permiso con el PIN y, sin confirmado, contesta su 428 con el
 // aviso. Queda activa a nombre de quien la confirma.
 func (s *Servicio) Confirmar(ctx context.Context, id, pin string, confirmado bool, quien, cuenta, desde string) (Programada, error) {
 	s.muPermisos.Lock()
@@ -484,7 +484,7 @@ func (s *Servicio) deUna(ctx context.Context, p Programada, ahora, antes time.Ti
 	}
 	var perdidas []time.Time
 	desde := p.Vista
-	z := s.zona // la suya, la de su permiso: si cambia la de la configuración, no se mueve (1.16)
+	z := s.zona // la suya, la de su permiso: si cambia la de la configuración, no se mueve
 	if l, err := time.LoadLocation(p.Zona); err == nil && p.Zona != "" {
 		z = l
 	}
@@ -605,7 +605,7 @@ func (s *Servicio) correr(ctx context.Context, id string, t time.Time) error {
 		})
 		return err
 	}
-	sinBase := motivo{"No hacía falta o no se podía: Error interno", textos.T("programada.no.estado", "motivo", textos.T("error.peticion.interno"))} // 1.16: un error de la base no culpa a nadie
+	sinBase := motivo{"No hacía falta o no se podía: Error interno", textos.T("programada.no.estado", "motivo", textos.T("error.peticion.interno"))} // Un error de la base no culpa a nadie
 	si, err := s.EsAdmin(ctx, p.Cuenta)
 	if err != nil {
 		return errors.Join(err, no(sinBase, NoSeHizo))
@@ -725,12 +725,12 @@ func (s *Servicio) Recuperar(ctx context.Context) error {
 	return nil
 }
 
-// LeerEn: todas, en la transacción de quien llama (1.15).
+// LeerEn: todas, en la transacción de quien llama.
 func (s *Servicio) LeerEn(ctx context.Context, c base.Consultor) ([]Programada, error) {
 	return s.leer(ctx, c)
 }
 
-// PonerEn guarda una en la transacción de quien llama, sin asiento: lo anota quien importa (1.15).
+// PonerEn guarda una en la transacción de quien llama, sin asiento: lo anota quien importa.
 func (s *Servicio) PonerEn(ctx context.Context, tx base.Consultor, p Programada) error {
 	return s.poner(ctx, tx, p)
 }
@@ -750,7 +750,7 @@ func permiso(p Programada) ordenes.Permiso {
 	return ordenes.Permiso{Switch: p.Switch, ID: p.ID, Accion: p.Accion, Puerto: p.Puerto, Valor: p.Valor, Cuando: p.Cuando, Zona: p.Zona, Quien: p.Quien, Origen: p.Desde, Confirmado: true}
 }
 
-// Importar (1.15): las que salen pierden su permiso y las que entran reciben uno con el PIN (ya vieron el simulacro: van confirmadas); luego guardar,
+// Importar: las que salen pierden su permiso y las que entran reciben uno con el PIN (ya vieron el simulacro: van confirmadas); luego guardar,
 // con la hora en que el ejecutor dio cada uno. Si algo falla, los permisos regresan como estaban, lo mejor que se puede. Mientras, nadie cuadra.
 func (s *Servicio) Importar(ctx context.Context, entran, salen []Programada, pin string, guardar func(dados map[string]time.Time) error) error {
 	s.muPermisos.Lock()

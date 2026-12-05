@@ -15,7 +15,7 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Contrato 1.13 (cámaras ONVIF y RTSP).
+// Cámaras ONVIF y RTSP.
 
 // probando: una prueba a la vez en toda la casa.
 var probando sync.Mutex

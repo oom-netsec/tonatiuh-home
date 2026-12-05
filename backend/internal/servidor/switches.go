@@ -12,7 +12,7 @@ import (
 	"tonatiuh/backend/internal/lectura"
 )
 
-// principal es la clave del switch de siempre (contrato 1.12).
+// principal es la clave del switch de siempre.
 const principal = lectura.Principal
 
 // otrosSwitches: las claves que se conocen, por lo leído o porque su fuente ya mandó algo (aunque sea un error); en orden.
@@ -80,7 +80,7 @@ func (s *Servidor) resumenSwitch(c string) api.SwitchResumen {
 		x.Puertos = &n
 		equipo = s.equipoCon(d.Host)
 	}
-	if equipo == "" && c == principal { // sin su dirección (una lectura de antes de 1.12): el switch del inventario, como siempre
+	if equipo == "" && c == principal { // sin su dirección (una lectura sin clave): el switch del inventario, como siempre
 		if e := s.Inventario.Foto().DeTipo("switch"); e != nil {
 			equipo = e.ID
 		}

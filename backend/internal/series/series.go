@@ -97,7 +97,7 @@ type Series struct {
 	macPuerto   map[string]*macVista // puertos de orilla
 	nombrar     func(string) string  // nombre de otro switch por su clave
 	conocida    func(string) bool    // la MAC es de un equipo del inventario: nunca se desaloja
-	topeMACs    int64                // la última vez que se llegó al tope de MACs (1.16)
+	topeMACs    int64                // la última vez que se llegó al tope de MACs
 	nuevasEn    int64                // lectura de las que se cuentan las nuevas
 	nuevas      int
 }
@@ -237,7 +237,7 @@ func (t *TramoWiFi) sigue(c lectura.Cliente) bool {
 	return medido && t.AP == c.AP && t.SSID == c.SSID && t.Banda == c.Banda && t.Canal == c.Canal && t.IP == c.IP && abs(t.RSSI-c.RSSI) <= 3 && abs(t.SNR-c.SNR) <= 5
 }
 
-// HuecoTplink: el TP-Link se lee cada 15 min (es su ritmo: gracia y mínimo de desconexión de sus clientes, 1.20); entre dos lecturas (y un margen) su cliente sigue en el mismo tramo.
+// HuecoTplink: el TP-Link se lee cada 15 min (es su ritmo: gracia y mínimo de desconexión de sus clientes); entre dos lecturas (y un margen) su cliente sigue en el mismo tramo.
 const HuecoTplink = 17 * 60
 
 func huecoDe(ap string) int64 {
@@ -247,7 +247,7 @@ func huecoDe(ap string) int64 {
 	return huecoNormal
 }
 
-// WiFi anota una lectura EXITOSA del EWC (desde 1.19 junto con los clientes vigentes del TP-Link, «TP-Link estudio») y devuelve los eventos que salen de compararla con la anterior.
+// WiFi anota una lectura EXITOSA del EWC (junto con los clientes vigentes del TP-Link) y devuelve los eventos que salen de compararla con la anterior.
 func (s *Series) WiFi(ts int64, clientes []lectura.Cliente) []Evento {
 	return s.WiFiDe(ts, clientes, nil)
 }
@@ -286,9 +286,9 @@ func (s *Series) Descubiertos(ts int64, l []lectura.Observado) []Evento {
 	return ev
 }
 
-// WiFiDe es WiFi de una fuente (1.19: el controlador o el TP-Link): solo da por idos (y cierra) a los que son suyos (suyo(mac, ap)
-// con el AP donde estaban); a los de la otra no los toca: ni se van, ni se estiran. Una fuente sin leer deja lo suyo en hueco (regla
-// de 1.16). suyo nulo: todos.
+// WiFiDe es WiFi de una fuente (el controlador o el TP-Link): solo da por idos (y cierra) a los que son suyos (suyo(mac, ap)
+// con el AP donde estaban); a los de la otra no los toca: ni se van, ni se estiran. Una fuente sin leer deja lo suyo en hueco.
+// suyo nulo: todos.
 func (s *Series) WiFiDe(ts int64, clientes []lectura.Cliente, suyo func(mac, ap string) bool) []Evento {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -311,7 +311,7 @@ func (s *Series) WiFiDe(ts int64, clientes []lectura.Cliente, suyo func(mac, ap 
 			s.encolar("INSERT OR REPLACE INTO presentes VALUES (?,?)", c.MAC, c.AP)
 		}
 		lugar, ip := "AP "+c.AP, c.IP
-		if c.AP == lectura.APTplink { // 1.19: no es un AP del controlador
+		if c.AP == lectura.APTplink { // No es un AP del controlador
 			lugar = lectura.ViaTplink
 		}
 		if ip == "" {
@@ -366,8 +366,8 @@ func (s *Series) cerrarWiFi(t *TramoWiFi) {
 
 func igualTexto(a, b *string) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
-// Switch anota una lectura EXITOSA del switch. presencia(mac) dice qué MACs se siguen por el puerto del estudio.
-func (s *Series) Switch(ts int64, puertos []lectura.Puerto, puertoEstudio string, presencia func(string) bool) []Evento {
+// Switch anota una lectura EXITOSA del switch. presencia(mac) dice qué MACs se siguen por el puerto del TP-Link.
+func (s *Series) Switch(ts int64, puertos []lectura.Puerto, puertoTplink string, presencia func(string) bool) []Evento {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ev []Evento
@@ -398,8 +398,8 @@ func (s *Series) Switch(ts int64, puertos []lectura.Puerto, puertoEstudio string
 				s.macEnPuerto(&ev, ts, m, p.Puerto)
 			}
 		}
-		if p.Puerto == puertoEstudio {
-			s.enEstudio(ts, p, presencia)
+		if p.Puerto == puertoTplink {
+			s.enTplink(ts, p, presencia)
 		}
 		s.trafico(ts, p)
 	}
@@ -433,7 +433,7 @@ func (s *Series) macEnPuerto(ev *[]Evento, ts int64, m lectura.MACPuerto, puerto
 }
 
 // desalojarMAC: al tope, sale la vista hace más tiempo que no es de un equipo del inventario; así una inundación no deja ciego al
-// detector de equipos nuevos (revisión de 1.16). Queda dicho cuándo se topó, para Salud.
+// detector de equipos nuevos. Queda dicho cuándo se topó, para Salud.
 func (s *Series) desalojarMAC(ts int64) bool {
 	s.topeMACs = ts
 	vieja, cuando := "", int64(0)
@@ -467,7 +467,7 @@ func (s *Series) TopeMACs() int64 {
 	return s.topeMACs
 }
 
-func (s *Series) enEstudio(ts int64, p lectura.Puerto, presencia func(string) bool) {
+func (s *Series) enTplink(ts int64, p lectura.Puerto, presencia func(string) bool) {
 	ahora := map[string]bool{}
 	for _, m := range p.MACs {
 		if !presencia(m.MAC) {

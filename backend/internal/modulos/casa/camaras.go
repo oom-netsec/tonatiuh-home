@@ -72,7 +72,7 @@ func (a Almacen) leer(equipo string) (c Credencial, err error) {
 	return c, err
 }
 
-// credencial de una cámara; con SinSecreto (1.16), ninguna: la guardada era para otra dirección.
+// credencial de una cámara; con SinSecreto, ninguna: la guardada era para otra dirección.
 func (c *Camaras) credencial(x lectura.Camara) (Credencial, error) {
 	if x.SinSecreto {
 		return Credencial{}, os.ErrNotExist
@@ -91,7 +91,7 @@ type Camaras struct {
 	puestas map[string]string // flujo → URL que ya tiene go2rtc
 
 	muONVIF sync.Mutex
-	onvif   map[string]*onvifVisto // flujo → lo último que dijo su cámara ONVIF (1.13)
+	onvif   map[string]*onvifVisto // flujo → lo último que dijo su cámara ONVIF
 }
 
 // onvifVisto: la URL de video que dio una cámara ONVIF, sin contraseña, y con qué datos se le preguntó.
@@ -136,7 +136,7 @@ func NuevasCamaras(api string, a Almacen, fuentes map[string]string, h *http.Cli
 
 func fuente(c lectura.Camara, k Credencial) string {
 	u := url.URL{Scheme: "rtsp", User: url.UserPassword(k.Usuario, k.Contrasena), Host: c.IP + ":554"}
-	if c.Tipo == "rtsp" { // 1.13: su ruta y su puerto (sin él, 554)
+	if c.Tipo == "rtsp" { // Su ruta y su puerto (sin él, 554)
 		u.Host = net.JoinHostPort(c.IP, strconv.Itoa(cmp.Or(c.Puerto, 554)))
 		r, err := url.Parse(c.Ruta)
 		if err != nil {

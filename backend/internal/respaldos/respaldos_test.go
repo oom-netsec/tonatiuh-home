@@ -667,7 +667,7 @@ func TestLaMismaLecturaSeComparte(t *testing.T) {
 	}
 }
 
-// B12 y menores (1.16): en JSON, un token y una URL con usuario:contraseña dentro de un valor; en IOS, la autenticación de HSRP, VRRP
+// B12 y menores: en JSON, un token y una URL con usuario:contraseña dentro de un valor; en IOS, la autenticación de HSRP, VRRP
 // y NHRP, el community-map y el tabulador como separador.
 func TestTaparLoQueSeEscapaba(t *testing.T) {
 	tp := nuevoTapador()
@@ -686,7 +686,7 @@ func TestTaparLoQueSeEscapaba(t *testing.T) {
 	}
 }
 
-// Menor (1.16): una fila cuyo archivo ya no está no tira la línea de tiempo con un 500: de ese lapso no se sabe qué cambió.
+// Menor: una fila cuyo archivo ya no está no tira la línea de tiempo con un 500: de ese lapso no se sabe qué cambió.
 func TestFilaSinArchivoNoTiraLaLinea(t *testing.T) {
 	x := nuevo(t)
 	a, _ := x.tomar(t)
@@ -701,7 +701,7 @@ func TestFilaSinArchivoNoTiraLaLinea(t *testing.T) {
 	}
 }
 
-// Menores (1.16): podar quita los archivos huérfanos (sin fila, o un .parcial de una escritura cortada) y también poda los respaldos
+// Menores: podar quita los archivos huérfanos (sin fila, o un .parcial de una escritura cortada) y también poda los respaldos
 // de un switch que ya no está en la configuración.
 func TestPodarHuerfanosYQuitados(t *testing.T) {
 	x := nuevo(t)
@@ -745,7 +745,7 @@ func TestPodarHuerfanosYQuitados(t *testing.T) {
 	}
 }
 
-// Menor (1.16): el semanal que choca con otro respaldo en curso no se cuenta como falla: se toma en la vuelta siguiente.
+// Menor: el semanal que choca con otro respaldo en curso no se cuenta como falla: se toma en la vuelta siguiente.
 func TestSemanalQueChocaNoEsFalla(t *testing.T) {
 	x := nuevo(t)
 	x.r.mu.Lock() // otro respaldo en curso

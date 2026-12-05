@@ -7,7 +7,7 @@ import (
 	"tonatiuh/backend/internal/lectura"
 )
 
-// Contrato 1.12: lo de otro switch se guarda con su clave («<clave> <puerto>») y sus métricas son sw-<clave>.…; lo del principal, igual que siempre.
+// Lo de otro switch se guarda con su clave («<clave> <puerto>») y sus métricas son sw-<clave>.…; lo del principal, igual que siempre.
 func TestMetricasDeOtroSwitch(t *testing.T) {
 	for clave, unidad := range map[string]string{"sw-sotano.cpu": "%", "sw-sotano.temperatura": "°C", "sw-sotano.poe_w": "W", "sw-sotano.Gi0/9.poe_uso_w": "W",
 		"sw-sotano.Gi0/9.entrada": "bit/s", "sw-sotano.Te1/1/1.descartes": "paquetes/h", "sw.Gi0/9.poe_uso_w": "W", "sw.Gi0/9.entrada": "bit/s"} {

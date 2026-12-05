@@ -23,7 +23,7 @@ import (
 	"tonatiuh/backend/internal/modulos/tplink/tplinkfalso"
 )
 
-// 1.18: el AXE75 del estudio dice «SG CLS L1 STAGE2» y con eso pide SHA-256, la firma del login en OAEP y replace_hash. De punta a punta
+// El AXE75 dice «SG CLS L1 STAGE2» y con eso pide SHA-256, la firma del login en OAEP y replace_hash. De punta a punta
 // contra el simulador en ese modo: entra, lee y sale.
 func TestEntraConSG_L1_S2(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "clave-del-dueño", Certificacion: []string{"US FCC", "SG CLS L1 STAGE2"},
@@ -137,7 +137,7 @@ func TestProhibidoEsRechazo(t *testing.T) {
 	}
 }
 
-// Revisión de 1.18: «multiple login» es el bloqueo de 2 h del aparato (varios a la vez), no una contraseña mala.
+// «multiple login» es el bloqueo de 2 h del aparato (varios a la vez), no una contraseña mala.
 func TestMultipleLoginEsBloqueo(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", Rechazo: "multiple login"})
 	ahora := time.Now()
@@ -152,7 +152,7 @@ func TestMultipleLoginEsBloqueo(t *testing.T) {
 	}
 }
 
-// Revisión de 1.18: si device_config falla de paso (5xx, red), esa vuelta no entra ni marca nada; la siguiente sí. Si contesta que no
+// Si device_config falla de paso (5xx, red), esa vuelta no entra ni marca nada; la siguiente sí. Si contesta que no
 // existe (404), el esquema de 1.17.
 func TestConfigPasajeraNoEntra(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", ConfigEstado: 503})
@@ -166,14 +166,14 @@ func TestConfigPasajeraNoEntra(t *testing.T) {
 	if d, _ := os.ReadFile(m.Marca); strings.Contains(string(d), "contrasenaMala") || strings.Contains(string(d), "dentroDesde") {
 		t.Fatal(string(d))
 	}
-	a.ConfigEstado = 404 // no la tiene: lo de 1.17 (este simulador habla 1.17)
+	a.ConfigEstado = 404 // no la tiene: un firmware que no la da
 	ahora = ahora.Add(15 * time.Minute)
 	if _, err := m.Leer(ctx, lectura.Ordenes{}); err != nil || a.Entradas != 1 {
 		t.Fatal("con 404:", err)
 	}
 }
 
-// Revisión de 1.18: la huella de la contraseña mala lleva el esquema con que se intentó. Una marca de 1.17 (sin esquema) no aplica al
+// La huella de la contraseña mala lleva el esquema con que se intentó. Una marca vieja (sin esquema) no aplica al
 // esquema nuevo: se intenta una vez con él, y con el mismo esquema ya no; mientras espera no toca el aparato.
 func TestHuellaConEsquema(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "buena", Certificacion: []string{"SG CLS L1 STAGE2"}})
@@ -205,7 +205,7 @@ func TestRutaConfigComoElSimulador(t *testing.T) {
 	}
 }
 
-// 1.19: velocidad (txrate en kbps → Mbps), tiempo conectado (onlineTime en segundos) y tráfico (bytes/s → bits/s), número o cadena,
+// Velocidad (txrate en kbps → Mbps), tiempo conectado (onlineTime en segundos) y tráfico (bytes/s → bits/s), número o cadena,
 // como los lee su página (parseInt). Vacío, 0 o −1: sin dato.
 func TestVelocidadYTiempoConectado(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", Clientes: []tplinkfalso.Cliente{
@@ -214,7 +214,7 @@ func TestVelocidadYTiempoConectado(t *testing.T) {
 		{MAC: "00-00-5E-00-53-33", IP: "192.0.2.33", DeviceTag: "2.4G", TxRate: "-1", OnlineTime: 0},
 		{MAC: "00-00-5E-00-53-34", IP: "192.0.2.34", DeviceTag: "wired", TxRate: "", OnlineTime: "x"},
 		{MAC: "00-00-5E-00-53-35", IP: "192.0.2.35", DeviceTag: "2.4G", TxRate: 500},
-		{MAC: "00-00-5E-00-53-36", IP: "192.0.2.36", DeviceTag: "2.4G", TxRate: 49}, // 1.20: menos de 50 kbps saldría «0.0»: nulo
+		{MAC: "00-00-5E-00-53-36", IP: "192.0.2.36", DeviceTag: "2.4G", TxRate: 49}, // Menos de 50 kbps saldría «0.0»: nulo
 	}})
 	ahora := time.Now()
 	x, err := modulo(a, &ahora).Leer(ctx, lectura.Ordenes{})
@@ -236,7 +236,7 @@ func TestVelocidadYTiempoConectado(t *testing.T) {
 	}
 }
 
-// 1.19: el SSID por banda, de su configuración Wi-Fi (solo ssid y enable). La contraseña del Wi-Fi no sale en nada de lo que produce
+// El SSID por banda, de su configuración Wi-Fi (solo ssid y enable). La contraseña del Wi-Fi no sale en nada de lo que produce
 // el conector: lote, log, errores ni almacén; tampoco si la lectura de una banda falla.
 func TestSSIDSinLaContrasena(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", Clientes: []tplinkfalso.Cliente{
@@ -277,7 +277,7 @@ func TestSSIDSinLaContrasena(t *testing.T) {
 	}
 }
 
-// Revisión de 1.19: la configuración Wi-Fi (la que trae la contraseña) se pide al arrancar y luego una vez al día, no en cada vuelta;
+// La configuración Wi-Fi (la que trae la contraseña) se pide al arrancar y luego una vez al día, no en cada vuelta;
 // una banda que falló se reintenta a la hora, no en cada vuelta.
 func TestSSIDUnaVezAlDia(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", Clientes: []tplinkfalso.Cliente{
@@ -313,7 +313,7 @@ func TestSSIDUnaVezAlDia(t *testing.T) {
 	}
 }
 
-// Revisión de 1.19: las lecturas de las bandas tienen su propio plazo; si tarda, el SSID queda vacío y la lista sale igual.
+// Las lecturas de las bandas tienen su propio plazo; si tarda, el SSID queda vacío y la lista sale igual.
 func TestBandasConSuPlazo(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", Lento: 3 * time.Second, Clientes: []tplinkfalso.Cliente{{MAC: "00-00-5E-00-53-31", IP: "192.0.2.31", DeviceTag: "5G"}},
 		Inalambrico: map[string]tplinkfalso.Red{"wireless_5g": {SSID: "Casa-5G", Enable: "on"}}})
@@ -330,7 +330,7 @@ func TestBandasConSuPlazo(t *testing.T) {
 	}
 }
 
-// 1.20: -tplink-una-vez dice también la certificación que leyó (no es secreta).
+// -tplink-una-vez dice también la certificación que leyó (no es secreta).
 func TestUnaVezDiceLaCertificacion(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", Certificacion: []string{"US FCC", "SG CLS L1 STAGE2"}})
 	ahora := time.Now()
@@ -340,7 +340,7 @@ func TestUnaVezDiceLaCertificacion(t *testing.T) {
 	}
 }
 
-// soloConfig: con la marca puesta solo se lee la certificación (sin sesión, no es un intento): nada más se toca (1.21).
+// soloConfig: con la marca puesta solo se lee la certificación (sin sesión, no es un intento): nada más se toca.
 func soloConfig(l []string) bool {
 	for _, x := range l {
 		if x != RutaConfig {
@@ -350,7 +350,7 @@ func soloConfig(l []string) bool {
 	return true
 }
 
-// 1.21: con la marca de contraseña mala (o de rechazo) se lee device_config antes de decidir: si la certificación cambió de esquema, se
+// Con la marca de contraseña mala (o de rechazo) se lee device_config antes de decidir: si la certificación cambió de esquema, se
 // intenta una vez con el nuevo; si no, nada más que esa lectura. Si device_config falla, no se intenta.
 func TestCertificacionNuevaIntentaUnaVez(t *testing.T) {
 	viejo := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "buena"}) // sin device_config: esquema de 1.17
@@ -383,7 +383,7 @@ func TestCertificacionNuevaIntentaUnaVez(t *testing.T) {
 	}
 }
 
-// Revisión de 1.21: con la marca puesta solo cuenta como cambio una certificación que device_config dio bien; un 404, un rechazo o un
+// Con la marca puesta solo cuenta como cambio una certificación que device_config dio bien; un 404, un rechazo o un
 // fallo no. Si el aparato alterna entre contestar y no, con la misma certificación: ningún login.
 func TestCertificacionQueAlternaNoGastaIntentos(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "buena", Certificacion: []string{"SG CLS L1 STAGE2"}})

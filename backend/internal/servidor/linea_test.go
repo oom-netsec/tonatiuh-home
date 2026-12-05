@@ -63,7 +63,7 @@ func TestLineaTiempo(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	if r.Datos[0].SinComprobar != nil && *r.Datos[0].SinComprobar || r.Datos[1].SinComprobar == nil || !*r.Datos[1].SinComprobar {
-		t.Error("solo la sesión es solo del syslog (1.16)", r.Datos[0].SinComprobar, r.Datos[1].SinComprobar)
+		t.Error("solo la sesión es solo del syslog", r.Datos[0].SinComprobar, r.Datos[1].SinComprobar)
 	}
 	if w := b.pedir(pedido{metodo: "GET", ruta: "/api/v1/operacion/linea-tiempo", rol: "lector"}); strings.Contains(w.Body.String(), "muysecreta") {
 		t.Error("salió un secreto")
@@ -143,7 +143,7 @@ func TestLineaTiempoPorPaginas(t *testing.T) {
 	}
 }
 
-// B14 (1.16), el caso de la auditoría: respaldo A, CONFIG_I que cambia algo, respaldo B, y la ventana pedida desde entre A y el
+// B14, el caso de la auditoría: respaldo A, CONFIG_I que cambia algo, respaldo B, y la ventana pedida desde entre A y el
 // CONFIG_I. Lo que cambió no puede salir «se tocó y quedó igual». No se reprodujo (tramo carga el respaldo B y Unir lo atribuye):
 // queda como guardia.
 func TestLineaOrillaEntreRespaldoYConfig(t *testing.T) {

@@ -21,7 +21,7 @@ import (
 	"tonatiuh/backend/internal/snmp/agentefalso"
 )
 
-// Contrato 1.12: en un switch que no es el principal, un puerto con vecino CDP que anuncia ser switch es un enlace y está protegido
+// En un switch que no es el principal, un puerto con vecino CDP que anuncia ser switch es un enlace y está protegido
 // siempre, aunque la lista no lo nombre. Un AP de vecino (troncal o no) no lo es.
 func TestEnlaceConOtroSwitchSiempreProtegido(t *testing.T) {
 	b := nuevoBanco(t)
@@ -46,7 +46,7 @@ func TestEnlaceConOtroSwitchSiempreProtegido(t *testing.T) {
 	}
 }
 
-// El principal queda exactamente como hoy: fijos y protegidos.json, aunque un vecino anuncie ser switch (revisión de 1.12).
+// El principal queda exactamente como hoy: fijos y protegidos.json, aunque un vecino anuncie ser switch.
 func TestElPrincipalNoProtegeEnlaces(t *testing.T) {
 	b := nuevoBanco(t)
 	b.ag.Poner(oidCDPCapacidad+"."+idx(9)+".1", "\x00\x00\x00\x28")
@@ -58,7 +58,7 @@ func TestElPrincipalNoProtegeEnlaces(t *testing.T) {
 }
 
 // Con el switch sin contestar, los protegidos del principal no lo esperan (son su archivo), y lo disponible dice que el switch no
-// contesta: así «Refrescar» no pasa del tope del núcleo y el mensaje es el de hoy (revisión de 1.12).
+// contesta: así «Refrescar» no pasa del tope del núcleo y el mensaje es el de hoy.
 func TestProtegidosDelPrincipalNoEsperanAlSwitch(t *testing.T) {
 	b := nuevoBanco(t)
 	b.ag.Mudo(true)
@@ -78,7 +78,7 @@ func TestProtegidosDelPrincipalNoEsperanAlSwitch(t *testing.T) {
 	}
 }
 
-// otro switch del ejecutor (1.12): su propio agente, su lista y su diario; el PIN y el turno, los del principal.
+// otro switch del ejecutor: su propio agente, su lista y su diario; el PIN y el turno, los del principal.
 func (b *banco) otro(clave, protegidos string) (*Acciones, *agentefalso.Agente) {
 	return b.otroCon(clave, protegidos, true)
 }
@@ -130,7 +130,7 @@ func TestOtroSwitchSinListaNoSeEscribe(t *testing.T) {
 func TestOtroSwitchConListaSinLosFijosDelPrincipal(t *testing.T) {
 	b := nuevoBanco(t)
 	s, ag := b.otro("sotano", `{"Gi0/9":{"bloquea":["apagar"],"aviso":"cámara"}}`)
-	p := "Gi0/7" // en el principal es el TP-Link del estudio; aquí es un puerto cualquiera
+	p := "Gi0/7" // en el principal está protegido; aquí es un puerto cualquiera
 	e, err := s.Ejecutar(ctx, ordenes.Accion{ID: ids.Nuevo(), Accion: "apagar", Puerto: &p, PIN: pin, Origen: lan})
 	if err != nil || e.Switch != "sotano" {
 		t.Fatal(e, err)
@@ -266,7 +266,7 @@ func (b *banco) con(a *Acciones, e equipo) *Acciones {
 	return x
 }
 
-// ocupado dice qué acción tiene el turno, en qué switch y en qué puerto, aunque sea de otro switch (revisión de 1.12).
+// ocupado dice qué acción tiene el turno, en qué switch y en qué puerto, aunque sea de otro switch.
 func TestOcupadoDiceQuienYDonde(t *testing.T) {
 	b := nuevoBanco(t)
 	s, _ := b.otro("sotano", `{"Gi0/9":{"aviso":"cámara"}}`)
@@ -286,7 +286,7 @@ func TestOcupadoDiceQuienYDonde(t *testing.T) {
 	b.a.turno.Unlock()
 }
 
-// Las copias TFTP de varios switches van una a la vez: todas usan el mismo receptor (revisión de 1.12).
+// Las copias TFTP de varios switches van una a la vez: todas usan el mismo receptor.
 func TestCopiasUnaALaVez(t *testing.T) {
 	var turno sync.Mutex
 	a := &Copiador{Publicado: true, Turno: &turno}
@@ -297,7 +297,7 @@ func TestCopiasUnaALaVez(t *testing.T) {
 	}
 }
 
-// DELETE /permisos/{id} toca solo el archivo del switch de ese permiso; un plan para otro switch se niega (revisión de 1.12).
+// DELETE /permisos/{id} toca solo el archivo del switch de ese permiso; un plan para otro switch se niega.
 func TestPermisoYPlanDeOtroSwitch(t *testing.T) {
 	b := nuevoBanco(t)
 	s, _ := b.otro("sotano", `{"Gi0/9":{"aviso":"cámara"}}`)

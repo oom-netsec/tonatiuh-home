@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// 1.20: la entrega más grande de cada conector se guarda en el almacén, con desde cuándo se mide: sobrevive a reinicios e instalaciones.
+// La entrega más grande de cada conector se guarda en el almacén, con desde cuándo se mide: sobrevive a reinicios e instalaciones.
 func TestMayorSobreviveAlReinicio(t *testing.T) {
 	ahora := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	ruta := filepath.Join(t.TempDir(), "conectores-mayor.json")

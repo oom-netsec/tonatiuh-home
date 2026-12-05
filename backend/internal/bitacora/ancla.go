@@ -170,7 +170,7 @@ func (c *cadena) paso(a Asiento) error {
 }
 
 // VerificarExportada revisa, en otra máquina y sin la base, lo que da «exportar»: que la cadena esté entera y que contenga lo último
-// que esa máquina ya había visto. Devuelve la punta para guardarla allá: así nadie en la Pi puede cortar ni rehacer lo ya visto.
+// que esa máquina ya había visto. Devuelve la punta para guardarla allá: así nadie en el servidor puede cortar ni rehacer lo ya visto.
 func VerificarExportada(r io.Reader, conocida Punta) (Verificacion, Punta, error) {
 	c := cadena{conocida: conocida, vista: conocida.N == 0}
 	s := bufio.NewScanner(r)

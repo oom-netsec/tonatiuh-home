@@ -6,7 +6,7 @@ import (
 	"tonatiuh/backend/internal/fallo"
 )
 
-// Contrato 1.13: flujos onvif y rtsp; lo de Tapo y Dahua no cambia.
+// Flujos onvif y rtsp; lo de Tapo y Dahua no cambia.
 func TestFlujosOnvifYRtsp(t *testing.T) {
 	v, _, _ := abrir(t)
 	s := func(x string) *string { return &x }
@@ -43,7 +43,7 @@ func TestFlujosOnvifYRtsp(t *testing.T) {
 	}
 }
 
-// Una ruta con usuario o contraseña en la consulta se rechaza: van en el secreto de la cámara (revisión de 1.13).
+// Una ruta con usuario o contraseña en la consulta se rechaza: van en el secreto de la cámara.
 func TestRutaSinClave(t *testing.T) {
 	v, _, _ := abrir(t)
 	for _, r := range []string{"/s?pwd=x", "/s?user=a&x=1", "/s?a=1&Password=x", "/s?usuario=a", "/s?contrasena=b", "/s?passwd=x", "/s?clave=x", "/s?username=a"} {

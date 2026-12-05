@@ -53,7 +53,7 @@ type config struct {
 		Host   string `json:"host"`
 		Puerto uint16 `json:"puerto,omitempty"` // 0 = 161; otro solo para ensayar con un equipo simulado
 	} `json:"switch"` // SW_USUARIO, SW_AUTH, SW_PRIV
-	Switches []struct { // los demás (contrato 1.12), a lo más 8
+	Switches []struct { // los demás, a lo más 8
 		Clave  string `json:"clave"`
 		Host   string `json:"host"`
 		Puerto uint16 `json:"puerto,omitempty"`
@@ -84,7 +84,7 @@ type config struct {
 	Tplink *struct {
 		URL    string `json:"url"`
 		Puerto string `json:"puerto"` // el del switch donde cuelga, si no se deduce (lo usa el núcleo)
-	} `json:"tplink"` // TPLINK_USUARIO (opcional, «admin»), TPLINK_CONTRASENA (1.17)
+	} `json:"tplink"` // TPLINK_USUARIO (opcional, «admin»), TPLINK_CONTRASENA
 	Host *struct {
 		Raiz  string `json:"raiz"`  // donde está montado el / del host; sin bloque, «/»
 		Disco string `json:"disco"` // qué sistema de archivos se mide; sin bloque, «/»
@@ -100,7 +100,7 @@ type config struct {
 	// Convivencia: equipo → rtsp://IP:puerto/flujo de un go2rtc que ya tiene esa cámara; sin ella, directo.
 	FuentesCamaras map[string]string `json:"fuentesCamaras"`
 	WSD            *struct {
-		Carpeta string `json:"carpeta"` // donde «recolector -wsd» (en la red de la Pi) deja lo que contestó la LAN (1.13)
+		Carpeta string `json:"carpeta"` // donde «recolector -wsd» (en la red del servidor) deja lo que contestó la LAN
 	} `json:"wsd"`
 	Syslog *struct {
 		Escucha string `json:"escucha"`
@@ -173,7 +173,7 @@ func correr(ruta, previo string, log *slog.Logger) error {
 		leer = ewc.Config
 	}
 	m := recolector.Nuevo(log, c.Sombra, time.Now, recolector.PorSocket(firma.NuevoCliente(c.Nucleo, llave)))
-	if err := m.Guardar(filepath.Join(c.Almacen, "conectores-mayor.json")); err != nil { // 1.20: sobrevive a reinicios e instalaciones
+	if err := m.Guardar(filepath.Join(c.Almacen, "conectores-mayor.json")); err != nil { // Sobrevive a reinicios e instalaciones
 		log.Warn("la entrega más grande guardada no se pudo leer: se vuelve a medir", "error", err)
 	}
 	var wg sync.WaitGroup
@@ -465,7 +465,7 @@ func faltan(l []string) string {
 	return "faltan " + strings.Join(l[:len(l)-1], ", ") + " y " + l[len(l)-1]
 }
 
-// preguntarLAN: un WS-Discovery en la red de la Pi (lo corre Release con --network host). Con un error de red no escribe nada.
+// preguntarLAN: un WS-Discovery en la red del servidor (lo corre Release con --network host). Con un error de red no escribe nada.
 // destinos: nulo = el multicast; en pruebas, direcciones de cámaras de mentira.
 func preguntarLAN(carpeta, lan string, puerto int, destinos []string) error {
 	var redes []netip.Prefix

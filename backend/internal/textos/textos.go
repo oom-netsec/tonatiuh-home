@@ -25,7 +25,7 @@ type Par struct {
 	Estado    string  `json:"estado"`
 	Distancia *int    `json:"distancia"`
 	Unidad    *string `json:"unidad"`
-	// DistanciaEs (1.21): «largo» si es el largo del par (bien, sin terminar); «falla» si es la distancia a la falla (abierto, en corto…).
+	// DistanciaEs: «largo» si es el largo del par (bien, sin terminar); «falla» si es la distancia a la falla (abierto, en corto…).
 	// Nula sin distancia.
 	DistanciaEs *string `json:"distanciaEs"`
 }

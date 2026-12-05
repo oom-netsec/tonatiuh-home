@@ -412,7 +412,7 @@ func (s *Series) Eventos(ctx context.Context, f FiltroEventos) ([]EventoGuardado
 }
 
 // Vistos devuelve todas las MAC conocidas por la red, uniendo Wi-Fi y cable: gana lo más reciente. Un puerto de otro switch se dice con
-// el nombre de ese switch (contrato 1.12), fuera del candado: nombrarlo consulta el inventario.
+// el nombre de ese switch, fuera del candado: nombrarlo consulta el inventario.
 func (s *Series) Vistos() map[string]Visto {
 	r := s.vistosCrudos()
 	s.mu.Lock()
@@ -424,7 +424,7 @@ func (s *Series) Vistos() map[string]Visto {
 	return r
 }
 
-// Visto de una MAC, como en Vistos, sin copiar todo el mapa (1.20).
+// Visto de una MAC, como en Vistos, sin copiar todo el mapa.
 func (s *Series) Visto(mac string) (Visto, bool) {
 	s.mu.Lock()
 	v, hay := s.vistoCrudo(mac)
@@ -563,7 +563,7 @@ func (s *Series) Caidas(ctx context.Context, ini int64) ([]Caida, error) {
 	}, "SELECT inicio, fin FROM caidas_internet WHERE inicio >= ? ORDER BY inicio DESC", ini)
 }
 
-// Huecos (1.16): los tramos de [ini, fin) de al menos minimo s en que ninguna clave de los patrones (GLOB) tuvo lectura, del más viejo.
+// Huecos: los tramos de [ini, fin) de al menos minimo s en que ninguna clave de los patrones (GLOB) tuvo lectura, del más viejo.
 // Una lectura cubre CadaLectura después de la última de su tramo.
 func (s *Series) Huecos(ctx context.Context, ini, fin, minimo int64, patrones ...string) ([][2]int64, error) {
 	var cubre [][2]int64

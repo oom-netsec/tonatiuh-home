@@ -140,7 +140,7 @@ func (s *Servidor) vistaEnWifi(ctx context.Context, mac string) (bool, error) {
 	}
 	dias := 90
 	x, err := s.historia(ctx, []string{mac}, &dias)
-	delete(x.PorAp, lectura.APTplink) // 1.19: lo del TP-Link no es del controlador
+	delete(x.PorAp, lectura.APTplink) // Lo del TP-Link no es del controlador
 	return err == nil && len(x.PorAp) > 0, err
 }
 
@@ -368,7 +368,7 @@ func (s *Servidor) CambiarBloqueoWifi(ctx context.Context, q api.CambiarBloqueoW
 	b := ordenes.Bloqueo{Accion: string(x.Accion), MAC: x.Mac, PIN: q.Params.XPin, Origen: p.ip, Confirmado: o(x.Confirmado, false)}
 	motivo := strings.TrimSpace(o(x.Motivo, ""))
 	c, err := func() (bloqueos.Cambio, error) {
-		// 1.19: lo primero, haya o no bloqueos en la Pi: el controlador no lo ve y bloquearlo ahí no lo saca del TP-Link
+		// Lo primero, haya o no bloqueos en el servidor: el controlador no lo ve y bloquearlo ahí no lo saca del TP-Link
 		if b.Accion == ordenes.Bloquear && s.soloTplink(b.MAC) {
 			return bloqueos.Cambio{}, fallo.Conflicto("mac", "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link").T("error.bloqueo.solo_cisco")
 		}

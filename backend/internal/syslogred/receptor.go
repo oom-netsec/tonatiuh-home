@@ -150,7 +150,7 @@ func (r *Receptor) llega(d []byte, de net.Addr, t time.Time, emisores []lectura.
 	ruta := filepath.Join(r.Carpeta, equipo, t.Format("2006-01"), t.Format("2006-01-02")+".jsonl")
 	a := r.archivos[ruta]
 	if a == nil {
-		for k, x := range r.archivos { // el de otro día de este emisor ya no se escribe (revisión de 1.16)
+		for k, x := range r.archivos { // el de otro día de este emisor ya no se escribe
 			if strings.HasPrefix(k, filepath.Join(r.Carpeta, equipo)+string(filepath.Separator)) {
 				if err := errors.Join(x.w.Flush(), x.f.Close()); err != nil {
 					return fmt.Errorf("syslog: %w", err)

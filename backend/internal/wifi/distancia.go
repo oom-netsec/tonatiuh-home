@@ -136,7 +136,7 @@ func Mapa(f *inventario.Foto, clientes []lectura.Cliente, rssi func(lectura.Clie
 	return aps, anillos
 }
 
-// CalidadSNR (1.17): ≥ 25 buena, de 15 a 25 regular, < 15 mala.
+// CalidadSNR: ≥ 25 buena, de 15 a 25 regular, < 15 mala.
 func CalidadSNR(snr float64) string {
 	switch {
 	case snr >= 25:

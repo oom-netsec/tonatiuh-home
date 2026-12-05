@@ -23,7 +23,7 @@ func automatico(d api.Diagrama) (api.Grupo, int) {
 	return r, n
 }
 
-// 1.20: «Dispositivos comunes»: lo llena el núcleo con los equipos personales sin nodo (los nuevos ya no reciben uno) y los «otro»
+// «Dispositivos comunes»: lo llena el núcleo con los equipos personales sin nodo (los nuevos ya no reciben uno) y los «otro»
 // vistos por Wi-Fi; va debajo de los grupos; no se guarda; arrastrar uno a otro grupo lo saca, y un nodo con su id no se guarda.
 func TestDispositivosComunes(t *testing.T) {
 	b := nuevoBanco(t)
@@ -108,7 +108,7 @@ func conNodo(d api.Diagrama, id string) bool {
 	return slices.ContainsFunc(d.Nodos, func(n api.Nodo) bool { return n.Equipo.String() == id })
 }
 
-// Revisión de 1.20 (A y C): un equipo sin nodo que deja de caber en el automático (una tableta que pasa a tv; un «otro» que deja de
+// Un equipo sin nodo que deja de caber en el automático (una tableta que pasa a tv; un «otro» que deja de
 // verse por Wi-Fi) queda «fuera del diagrama», un estado previsto del editor: sigue en la lista de equipos vigentes, sin nodo, y nadie
 // se lo pone solo. Leer el diagrama nunca escribe.
 func TestFueraDelDiagramaSinNodoSolo(t *testing.T) {
@@ -148,7 +148,7 @@ func TestFueraDelDiagramaSinNodoSolo(t *testing.T) {
 	}
 }
 
-// Revisión de 1.20: el dueño quita la HP del diagrama y guarda; tras una vuelta de lecturas sigue sin nodo y la revisión no sube (nada
+// El dueño quita la HP del diagrama y guarda; tras una vuelta de lecturas sigue sin nodo y la revisión no sube (nada
 // se la vuelve a poner: su siguiente guardado no da 409).
 func TestQuitarDelDiagramaSeRespeta(t *testing.T) {
 	b := nuevoBanco(t)
@@ -171,7 +171,7 @@ func TestQuitarDelDiagramaSeRespeta(t *testing.T) {
 	}
 }
 
-// Revisión de 1.20 (B): soltar en el automático uno que no cabe: 400 y nada se guarda; uno que cabe vuelve a él.
+// Soltar en el automático uno que no cabe: 400 y nada se guarda; uno que cabe vuelve a él.
 func TestSoltarEnComunesLoQueNoCabe(t *testing.T) {
 	b := nuevoBanco(t)
 	ids := b.llenar()

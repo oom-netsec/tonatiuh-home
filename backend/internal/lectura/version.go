@@ -14,7 +14,7 @@ const (
 	DelSistema  = "sistema"
 	PorIPP      = "ipp"
 	PorONVIF    = "onvif"
-	PorAgente   = "agente" // 1.14: lo pone el núcleo con el equipo de la credencial
+	PorAgente   = "agente" // Lo pone el núcleo con el equipo de la credencial
 )
 
 // Version es lo que un equipo dice de sí mismo. Vacío = no lo dijo. IP vacía: la máquina donde corre Tonatiuh.

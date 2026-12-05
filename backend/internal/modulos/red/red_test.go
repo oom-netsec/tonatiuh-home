@@ -230,7 +230,7 @@ func TestConsumo(t *testing.T) {
 	if x, err := c.Leer(ctx, lectura.Ordenes{}); x != nil || err != nil {
 		t.Fatal(x, err)
 	}
-	total += 1_500_000 // da la vuelta: el anterior estaba cerca del máximo (revisión de 1.16)
+	total += 1_500_000 // da la vuelta: el anterior estaba cerca del máximo
 	ahora = ahora.Add(60 * time.Second)
 	x, err := c.Leer(ctx, lectura.Ordenes{})
 	if d := x.(lectura.DatosConsumo); err != nil || d.BajadaBps != 200_000 {
@@ -240,7 +240,7 @@ func TestConsumo(t *testing.T) {
 	if x, err := c.Leer(ctx, lectura.Ordenes{}); x != nil || err != nil {
 		t.Fatal(x, err)
 	}
-	total, ahora = 2_000_000_000, ahora.Add(60*time.Second) // a media cuenta (1.16: la guarda también a 60 s)
+	total, ahora = 2_000_000_000, ahora.Add(60*time.Second) // a media cuenta (la guarda también a 60 s)
 	c.Leer(ctx, lectura.Ordenes{})
 	total, ahora = 1000, ahora.Add(60*time.Second) // y reinició: no es una vuelta del contador
 	if x, err := c.Leer(ctx, lectura.Ordenes{}); x != nil || err != nil {

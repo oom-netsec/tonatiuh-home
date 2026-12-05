@@ -9,7 +9,7 @@ import (
 	"tonatiuh/backend/internal/ordenes"
 )
 
-// Otro switch del ejecutor (1.12): sus acciones y su copiador.
+// Otro switch del ejecutor: sus acciones y su copiador.
 type Otro struct {
 	Clave string
 	A     *Acciones

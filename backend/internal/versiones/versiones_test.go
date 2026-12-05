@@ -215,7 +215,7 @@ func TestOscila(t *testing.T) {
 	}
 }
 
-// Lo que dice una cámara por ONVIF entra como lo leído, con su fuente (1.13).
+// Lo que dice una cámara por ONVIF entra como lo leído, con su fuente.
 func TestDeUnaCamaraONVIF(t *testing.T) {
 	b := nuevo(t)
 	b.s.Recibir(t.Context(), []lectura.Version{{IP: "192.0.2.4", Modelo: "IPC-1", Version: "V2.1", Fuente: lectura.PorONVIF, Leido: b.ahora}})
@@ -224,7 +224,7 @@ func TestDeUnaCamaraONVIF(t *testing.T) {
 	}
 }
 
-// Por agente (1.14): el equipo viene con la versión, sin casar por IP; con otra fuente, el equipo que traiga no cuenta.
+// Por agente: el equipo viene con la versión, sin casar por IP; con otra fuente, el equipo que traiga no cuenta.
 func TestDeUnAgente(t *testing.T) {
 	b := nuevo(t)
 	b.s.Recibir(t.Context(), []lectura.Version{{SO: "Windows 11 Pro 10.0.26100", Fuente: lectura.PorAgente, Equipo: "0197a000-0000-7000-8000-000000000077", Leido: b.ahora}})

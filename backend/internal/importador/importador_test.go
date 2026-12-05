@@ -57,7 +57,7 @@ func guardar(t *testing.T, r *Resultado) *inventario.Inventario {
 func TestImporta(t *testing.T) {
 	r := convertirArchivos(t, "testdata/inventario.yaml", "testdata/casa.yaml")
 	f := guardar(t, r).Foto()
-	if len(f.Equipos) != 9 || len(f.Enlaces) != 2 || len(f.Visibles(f.Diagramas["principal"])) != 7 || len(f.Pisos) != 2 || len(r.Avisos) != 1 {
+	if len(f.Equipos) != 10 || len(f.Enlaces) != 2 || len(f.Visibles(f.Diagramas["principal"])) != 8 || len(f.Pisos) != 2 || len(r.Avisos) != 1 {
 		t.Fatalf("%d equipos, %d enlaces, %v", len(f.Equipos), len(f.Enlaces), r.Avisos)
 	}
 	de := func(m string) *inventario.Equipo { return f.DeMAC("00:00:5e:00:53:" + m) }
@@ -67,7 +67,7 @@ func TestImporta(t *testing.T) {
 	if e := de("02"); e.Regla() != "switch" || !e.RolRed.EmisorSyslog {
 		t.Fatalf("%+v", e)
 	}
-	if e := f.DeAP("norte"); e != de("04") || !e.Vigilancia.SeApagaAProposito || *f.PisoDeAP("Norte") != "p1" {
+	if e := f.DeAP("arriba"); e != de("04") || !e.Vigilancia.SeApagaAProposito || *f.PisoDeAP("Arriba") != "p1" {
 		t.Fatalf("%+v", e)
 	}
 	if e := de("10"); e.Tipo != "dvr" || len(e.Flujos) != 4 || *e.Flujos[3].Canal != 4 || e.Vigilancia.Tipo != "fuente" {
@@ -82,13 +82,13 @@ func TestImporta(t *testing.T) {
 	if f.Nombre("00:00:5e:00:53:70") != "" || de("70").Etapa != inventario.Aprobado {
 		t.Fatal("«sin identificar» no es un nombre")
 	}
-	if p := f.Pisos[0]; p.Cuartos[0].Ancho != 294 || len(p.Muros) != 2 {
+	if p := f.Pisos[0]; p.Cuartos[0].Ancho != 300 || len(p.Muros) != 2 {
 		t.Fatalf("%+v", p)
 	}
 	if p := r.Protegidos["Gi0/3"]; strings.Join(p.Bloquea, " ") != "apagar probar_cable" || len(r.Protegidos["Gi0/1"].Bloquea) != 0 || r.Protegidos["Gi0/1"].Aviso != "se corta internet" {
 		t.Fatalf("%+v", p)
 	}
-	if f.Red.DHCPDesde != "192.0.2.71" || f.Red.Hasta != 80 {
+	if f.Red.DHCPDesde != "192.0.2.71" || f.Red.Hasta != 90 {
 		t.Fatalf("%+v", f.Red)
 	}
 }

@@ -36,8 +36,7 @@ func leerHost(t *testing.T, h *Host) lectura.DatosHost {
 }
 
 func TestHostNoPi(t *testing.T) {
-	d, pon := arbolHost(t, false)
-	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "50005\n") // fuera de una Pi no se cree
+	d, pon := arbolHost(t, false) // ni model ni get_throttled: no es una Pi
 	r := leerHost(t, &Host{Raiz: d, Disco: d})
 	if r.EsRaspberry || r.BajoVoltaje != nil || r.Frenada != nil || r.BajoVoltajeArr != nil || r.FrenadaArr != nil {
 		t.Fatalf("fuera de una Pi no hay voltaje ni freno: %+v", r)
@@ -76,5 +75,23 @@ func TestHostPi(t *testing.T) {
 	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "zz")
 	if r := leerHost(t, h); r.BajoVoltaje != nil || r.Frenada != nil {
 		t.Fatalf("ilegible es «no se sabe», no sana: %+v", r)
+	}
+}
+
+// En el contenedor, Docker oculta /sys/firmware (y con él /proc/device-tree/model): la Pi se reconoce por get_throttled, que sí se ve.
+func TestPiSoloPorGetThrottled(t *testing.T) {
+	d, pon := arbolHost(t, false) // sin model, como dentro del contenedor
+	pon("sys/devices/platform/soc/soc:firmware/get_throttled", "50005\n")
+	r := leerHost(t, &Host{Raiz: d, Disco: d})
+	if !r.EsRaspberry || r.BajoVoltaje == nil || !*r.BajoVoltaje || r.Frenada == nil || !*r.Frenada {
+		t.Fatalf("solo get_throttled: es una Pi, con voltaje y freno: %+v", r)
+	}
+}
+
+// Con model y sin get_throttled (el firmware no lo publica): es una Pi, y el voltaje no se sabe.
+func TestPiPorModelSinVoltaje(t *testing.T) {
+	d, _ := arbolHost(t, true)
+	if r := leerHost(t, &Host{Raiz: d, Disco: d}); !r.EsRaspberry || r.BajoVoltaje != nil || r.Frenada != nil {
+		t.Fatalf("%+v", r)
 	}
 }

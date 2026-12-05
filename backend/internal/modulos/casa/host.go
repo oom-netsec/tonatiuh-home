@@ -31,10 +31,14 @@ func (h *Host) Leer(context.Context, lectura.Ordenes) (any, error) {
 	if t, err := h.numero("sys/class/thermal/thermal_zone0/temp"); err == nil { // hay máquinas (y VMs) sin sensor: no se sabe, no es cero
 		d.Temperatura = new(redondo(t/1000, 1))
 	}
+	// Una Pi se reconoce por get_throttled: Docker oculta /sys/firmware (y con él /proc/device-tree/model) en todo contenedor. El modelo
+	// queda de respaldo; si no se puede leer, no cambia nada.
+	g, errG := h.texto("sys/devices/platform/soc/soc:firmware/get_throttled")
+	_, errExiste := os.Stat(filepath.Join(h.Raiz, "sys/devices/platform/soc/soc:firmware/get_throttled"))
 	modelo, _ := h.texto("proc/device-tree/model")
-	d.EsRaspberry = strings.Contains(modelo, "Raspberry Pi")
-	// Bits del firmware: 0 bajo voltaje ahora, 2 frenada ahora, 16 y 18 desde el arranque. Ilegible o fuera de una Pi: no se sabe.
-	if g, err := h.texto("sys/devices/platform/soc/soc:firmware/get_throttled"); err == nil && d.EsRaspberry {
+	d.EsRaspberry = errExiste == nil || strings.Contains(modelo, "Raspberry Pi")
+	// Bits del firmware: 0 bajo voltaje ahora, 2 frenada ahora, 16 y 18 desde el arranque. Ilegible o sin el archivo: no se sabe.
+	if errG == nil {
 		if n, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(g), "0x"), 16, 32); err == nil {
 			d.BajoVoltaje, d.Frenada, d.BajoVoltajeArr, d.FrenadaArr = new(n&1 != 0), new(n&(1<<2) != 0), new(n&(1<<16) != 0), new(n&(1<<18) != 0)
 		}

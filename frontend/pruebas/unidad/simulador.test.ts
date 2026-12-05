@@ -38,7 +38,7 @@ describe('el simulador cumple el contrato', () => {
       expect(c.calidad).toBe(l.length ? l.sort((a, b) => orden.indexOf(a) - orden.indexOf(b))[0] : null);
     }
   });
-  it('ficha Wi-Fi (1.17): la del controlador, la del TP-Link y la de la pared cumplen FichaWifi; la pared sin IP, VLAN, autenticación ni historia; calidad con la peor', async () => {
+  it('ficha Wi-Fi: la del controlador, la del TP-Link y la de la pared cumplen FichaWifi; la pared sin IP, VLAN, autenticación ni historia; calidad con la peor', async () => {
     const sim = crear() as any, forma = ajv.compile(esquema({ $ref: '#/components/schemas/FichaWifi' }));
     sim.ponerTplink(true);
     const de = (mac: string, rol = 'admin') => JSON.parse(JSON.stringify(sim.manejadores.fichaWifi({ p: { mac }, q: new URLSearchParams(), b: {}, ses: { rol } })));

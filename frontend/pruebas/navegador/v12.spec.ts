@@ -1,4 +1,4 @@
-// Huecos de paridad (contrato 1.2). Cada prueba falló antes de su cambio.
+// Huecos de paridad. Cada prueba falló antes de su cambio.
 import type { Page } from '@playwright/test';
 import { entrar, expect, ir, mandar, test, uid } from './base';
 

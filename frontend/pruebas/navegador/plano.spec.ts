@@ -234,7 +234,7 @@ test('la isométrica y la 3D no están en espejo: calle abajo a la izquierda, mu
     if (nivel === 'tresd') await page.locator('.casa canvas').waitFor({ timeout: 15_000 });
     await page.waitForTimeout(2500);
     const en = async (n: string) => centro(page.getByRole('button', { name: new RegExp(`^${n},`) }));
-    const [cx, cy] = await en('Cámara Garage'), [ex, ey] = await en('Impresora de tinta'), [sx, sy] = await en('Sensor de cisterna');
+    const [cx, cy] = await en('Cámara Cochera'), [ex, ey] = await en('Impresora de tinta'), [sx, sy] = await en('Sensor de cisterna');
     expect(cx).toBeLessThan(ex); expect(cy).toBeGreaterThan(ey); // la calle, abajo y a la izquierda del fondo
     expect(sx).toBeLessThan(cx); expect(sy).toBeLessThan(cy); // x = 60 (muro exterior) a la izquierda de x = 750 (vecino)
   }

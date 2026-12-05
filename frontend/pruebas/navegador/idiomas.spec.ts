@@ -54,7 +54,7 @@ test('Ajustes: cambia sin recargar, con `lang`, foco, aviso y título; se recuer
   await expect(page).toHaveTitle('Settings · Tonatiuh');
   await page.getByRole('link', { name: 'Devices', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Devices');
-  await expect(page.locator('tbody tr', { hasText: 'Cámara Garage' })).toBeVisible(); // lo del dueño no se traduce
+  await expect(page.locator('tbody tr', { hasText: 'Cámara Cochera' })).toBeVisible(); // lo del dueño no se traduce
   await expect(page.locator('tbody')).toContainText(/\d+ (min|h|d).* ago|now/);
   expect(await page.evaluate(() => (window as any).sinRecargar)).toBe(true);
   await page.reload();

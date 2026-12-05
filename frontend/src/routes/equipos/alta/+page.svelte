@@ -27,7 +27,7 @@
   let vig = $state<E['Vigilancia']>({ tipo: 'ping', puerto: null, calidad: false, seApagaAProposito: false });
   let rol = $state<E['RolRed']>({ emisorSyslog: false, presencia: false, puntoFijo: false, ap: null, regla: null });
   let video = $state<Video>(''), textoV = $state(''), puerto = $state('');
-  let cam = $state<Camara>({ puerto: '', ruta: '', perfil: '' }), ipCam = $state(''); // ONVIF o RTSP (contrato 1.13)
+  let cam = $state<Camara>({ puerto: '', ruta: '', perfil: '' }), ipCam = $state(''); // ONVIF o RTSP
   const flujos = $derived(armar(video, textoV, cam)), esIp = $derived(video === 'onvif' || video === 'rtsp');
   const sw = usarSwitch(), eq = usarEquipos();
   /** Sin enlace y sin nadie detrás */

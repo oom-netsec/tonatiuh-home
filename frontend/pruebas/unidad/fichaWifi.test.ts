@@ -1,4 +1,4 @@
-// Ficha Wi-Fi (1.17): la gráfica no une lo no medido.
+// Ficha Wi-Fi: la gráfica no une lo no medido.
 import { describe, expect, it } from 'vitest';
 import { trazos } from '../../src/lib/componentes/grafica';
 import { macFicha, sePuedeBloquear, serieSenal } from '../../src/lib/red/fichaWifi';

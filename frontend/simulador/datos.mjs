@@ -23,7 +23,7 @@ const LISTA = [
   [12, 'Televisión', 'tv', 'pb', 300, 560, 'Gi0/6', 'ok'],
   [13, 'Consola', 'consola', 'pb', 420, 560, 'Gi0/7', 'ok'],
   [14, 'Cámara Entrada', 'camara', 'pb', 250, 980, 'AP Centro', 'ok'],
-  [15, 'Cámara Garage', 'camara', 'pb', 750, 980, 'AP Centro', 'ok'],
+  [15, 'Cámara Cochera', 'camara', 'pb', 750, 980, 'AP Centro', 'ok'],
   [16, 'Cámara Azotea', 'camara', 'p1', 780, 820, 'AP Azotea', 'aviso'],
   [17, 'Grabador de video', 'dvr', 'p1', 600, 500, 'Gi0/5', 'ok'],
   [18, 'Bocina Cocina', 'bocina', 'pb', 650, 800, 'AP Norte', 'ok'],
@@ -40,7 +40,7 @@ const MODELO = { ap: 'EJ-AP1800', switch: 'EJ-3560', camara: 'EJ-CAM2', servidor
 const FAB = ['Fabricante Ejemplo', 'Norte Electrónica', 'Luz y Señal', 'Obsidiana Labs'];
 const GARANTIA = { 2: 24, 4: 0, 8: 400, 10: -90, 14: 61 }, dia = (d) => new Date(AHORA + d * 864e5).toISOString().slice(0, 10);
 export const equipos = LISTA.map(([n, nombre, tipo, piso, x, y, donde, estado]) => ({
-  id: uid(n), nombre, tipo, icono: tipo, fabricante: FAB[n % 4], modelo: MODELO[tipo] ?? `EJ-${100 + n}`, dueno: n % 5 ? 'Casa' : 'Estudio', etapa: 'en_uso', notas: '',
+  id: uid(n), nombre, tipo, icono: tipo, fabricante: FAB[n % 4], modelo: MODELO[tipo] ?? `EJ-${100 + n}`, dueno: n % 5 ? 'Casa' : 'Oficina', etapa: 'en_uso', notas: '',
   estado, estadoDesde: hace(estado === 'ok' ? 60 * 24 * (3 + (n % 9)) : estado === 'caido' ? 47 : 12),
   interfaces: [{ id: uid(100 + n), mac: mac(n), macPrivada: tipo === 'telefono', fabricante: FAB[n % 4], ip: `192.0.2.${n === 1 ? 1 : 10 + n}`, modoIp: n < 9 ? 'fija' : n % 2 ? 'reserva' : 'dhcp', ipEsperada: n === 16 ? '192.0.2.40' : n < 9 ? `192.0.2.${n === 1 ? 1 : 10 + n}` : null, vista: hace(estado === 'caido' ? 47 : 1), donde }],
   lugar: { piso, x, y, angulo: tipo === 'camara' ? 135 : null, etiqueta: null },
@@ -91,7 +91,7 @@ export const puertos = Object.entries(PUERTOS).map(([puerto, descripcion], i) =>
     lento: n === 7,
   };
 });
-/** Otro switch (contrato 1.12), con nombres de puerto que no son Gi…: solo con `switches` en /__sim. Po1 es el enlace con el principal. */
+/** Otro switch, con nombres de puerto que no son Gi…: solo con `switches` en /__sim. Po1 es el enlace con el principal. */
 const libre = (puerto, descripcion, i, extra = {}) => ({ puerto, descripcion, estado: 'arriba', mbps: 100, duplex: 'full', vlan: 1, troncal: false, entradaBps: [2e6, 0.5e6, 7e6, 30e6][i], salidaBps: [1e6, 0.2e6, 3e6, 25e6][i], errores: 0, descartes: 0, poe: null, vecino: null, macs: [], cambioHaceS: 86400 * (i + 1), protegido: null, lento: false, ...extra });
 export const puertosSotano = [libre('Fa0/1', 'Lavadora', 0), libre('Fa0/2', 'Bomba', 1), libre('Te1/1/1', 'Respaldo', 2), libre('Po1', 'Enlace al switch', 3, { troncal: true, vlan: null, mbps: 1000, vecino: { nombre: 'Switch', puerto: 'Gi0/2', plataforma: 'cisco WS-C3560' }, protegido: { bloquea: ['apagar', 'bounce', 'vlan', 'descripcion'], aviso: 'Enlace con Switch' } })];
 export const sw = () => ({ temperatura: 48, cpu: 11, poeUsadoW: 38.6, poePresupuestoW: 240, encendidoS: 20304000, stpCambios: 3, sinGuardar: false, vlans: [1, 20], puertos, leido: hace(0), error: null });
@@ -249,7 +249,7 @@ export const tendencias = () => ({ calculado: hace(20), datos: [
   tend('senal.00-00-5e-00-53-18', { objeto: 'cliente', mac: '00:00:5e:00:53:18', equipo: uid(24), nombre: 'iPad', que: 'senal', unidad: 'dBm', veredicto: 'estable', antes: medida(28, 7, -58, 900, 21), ahora: medida(7, 0, -57, 300, 7), motivo: 'Sigue parecido: -58 y -57 dBm' }),
 ], sinHistoria: [{ objeto: 'puerto', puerto: 'Gi0/9', mac: null, equipo: null, nombre: 'AP Norte', que: 'cable', dias: 1, faltan: 1, motivo: 'Hay 1 prueba de cable; hacen falta dos', textos: { motivo: { clave: 'tendencia.sin_pruebas', datos: { n: 1 } } } }] });
 
-// 4b (1.9) y ficha (1.10), sintéticos.
+// 4b y ficha, sintéticos.
 export const bloqueados = () => [
   { mac: mac(94), nombre: 'Tableta ejemplo', equipo: null, macPrivada: true, tipo: 'a_mano', marca: 'Tonatiuh-0197a000', quien: 'admin', desde: hace(35), motivo: 'Se perdió', puede: true, motivoNo: null },
   { mac: mac(92), nombre: null, equipo: null, macPrivada: false, tipo: 'a_mano', marca: 'puesta en consola', quien: null, desde: null, motivo: null, puede: true, motivoNo: null },

@@ -2,7 +2,7 @@
   import { di } from '#lib/idioma/idioma.svelte';
   import type { Camara, Video } from './flujos';
   // `original`: el del equipo; si es ONVIF o RTSP, su opción se queda para poder regresar a ella.
-  // `cam`: solo en el alta, donde ONVIF y RTSP se ofrecen y se arman (contrato 1.13).
+  // `cam`: solo en el alta, donde ONVIF y RTSP se ofrecen y se arman.
   let { video = $bindable(), texto = $bindable(), original = '', cam = $bindable() }: { video: Video; texto: string; original?: Video; cam?: Camara } = $props();
   const propio = $derived(original === 'onvif' || original === 'rtsp' ? original : video === 'onvif' || video === 'rtsp' ? video : null);
 </script>

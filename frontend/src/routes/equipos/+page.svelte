@@ -50,7 +50,7 @@
     const m = (ev.currentTarget as HTMLElement).closest('tr')?.querySelector('.marco');
     if (m) despegar(e.id, m);
   }
-  // La MAC de la ficha Wi-Fi (1.17): la misma regla que el mapa, con la lista del Wi-Fi.
+  // La MAC de la ficha Wi-Fi: la misma regla que el mapa, con la lista del Wi-Fi.
   const rWifi = usar('clientes', () => pedir(api.GET('/red/wifi/clientes')), 'wifi');
   const conWifi = (e: E['Equipo']) => macFicha(e, rWifi.datos ?? []);
   const GRAVE = { caido: 0, aviso: 1, desconocido: 2, ok: 3 } as Record<string, number>;

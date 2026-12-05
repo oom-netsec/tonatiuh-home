@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ficha Wi-Fi de una MAC (contrato 1.17), como el «Client Details» del 9800: cómo está ahora, por dónde, la calidad y su historia.
+  // Ficha Wi-Fi de una MAC, como el «Client Details» del 9800: cómo está ahora, por dónde, la calidad y su historia.
   // Se abre desde el mapa, Equipos o Wi-Fi con `ui.fichaWifi`. Lo que el núcleo no da (o no le da a la pared) no se enseña.
   import { di } from '#lib/idioma/idioma.svelte';
   import { api, Falla, pedir, type E } from '#lib/api/cliente';

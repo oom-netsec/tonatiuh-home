@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Probar una cámara ONVIF o RTSP antes del alta (contrato 1.13). La contraseña solo viaja en la prueba: se borra al terminar y nunca se muestra de vuelta.
+  // Probar una cámara ONVIF o RTSP antes del alta. La contraseña solo viaja en la prueba: se borra al terminar y nunca se muestra de vuelta.
   import { di } from '#lib/idioma/idioma.svelte';
   import { api, Falla, pedir, type E } from '#lib/api/cliente';
   import Icono from '#lib/componentes/Icono.svelte';

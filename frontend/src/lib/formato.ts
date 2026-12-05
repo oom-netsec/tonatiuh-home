@@ -68,7 +68,7 @@ export const tipo = (t: string) => (Object.hasOwn(TIPOS, t) ? TIPOS[t]! : mayus(
 /** 169.254.x.x se la pone el aparato cuando nadie le da una: no sirve para llegar a él. */
 export const ipUtil = (ip: string | null | undefined) => (ip && !ip.startsWith('169.254.') ? ip : null);
 type ConIp = { ip: string | null; ipEsperada: string | null; modoIp: string };
-/** La dirección de un equipo (contrato 1.4): la que le toca si la tiene puesta, o la que se ve. `veEn`: se ve en otra. `nota`: no se ve, es solo la que le toca. */
+/** La dirección de un equipo: la que le toca si la tiene puesta, o la que se ve. `veEn`: se ve en otra. `nota`: no se ve, es solo la que le toca. */
 export function direccion(is: ConIp[]): { ip: string; nota: string | null; veEn: string | null } | null {
   const i = is.find((x) => ipUtil(x.ip)) ?? is.find((x) => x.ipEsperada), viva = ipUtil(i?.ip);
   if (!i) return null;

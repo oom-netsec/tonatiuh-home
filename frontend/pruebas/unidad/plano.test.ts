@@ -53,7 +53,7 @@ describe('letreros', () => {
   it('si no cabe en ningún lado se calla', () => { expect(letreros([m('Un nombre muy largo', 20, 20)], { radio: 11, rem: 16, dentro: [0, 0, 40, 40] }).size).toBe(0); });
 });
 
-describe('direcciones (contrato 1.4)', () => {
+describe('direcciones', () => {
   const i = (ip: string | null, ipEsperada: string | null, modoIp = 'fija') => ({ ip, ipEsperada, modoIp });
   it('la que le toca; si se ve en otra se dice; si no se ve, «fija» o «reserva»', () => {
     expect(direccion([i('192.0.2.9', null, 'dhcp')])).toEqual({ ip: '192.0.2.9', nota: null, veEn: null });

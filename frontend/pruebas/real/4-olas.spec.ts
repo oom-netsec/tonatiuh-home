@@ -1,4 +1,4 @@
-// Olas 3, 4a y 5 (contrato 1.8) con los servicios de verdad.
+// Olas 3, 4a y 5 con los servicios de verdad.
 import { expect, ir, test } from './base';
 
 test('paneles: se crea, se acomoda, se guarda y vuelve igual; otra pantalla lo ve cambiar; cada quien los suyos; el de la pared', async ({ page, casa, browser, espia }) => {

@@ -1,4 +1,4 @@
-// Catálogo del servidor (contrato 1.5): completo en los dos idiomas, y su intérprete.
+// Catálogo del servidor: completo en los dos idiomas, y su intérprete.
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import YAML from 'yaml';

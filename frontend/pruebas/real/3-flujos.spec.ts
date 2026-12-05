@@ -114,7 +114,7 @@ test('respaldos: tomar, comparar, ahora contra arranque y descargar con PIN', as
   await page.getByRole('button', { name: 'Qué cambió' }).first().click();
   await expect(page.locator('.comp')).toContainText('vuelta', { timeout: 20_000 });
   await ir(page, casa, '/operacion/respaldos?equipo=switch&a=arranque&b=ahora');
-  // desde 1.20 una dirección con «ahora» no lee el switch sola: deja los lados elegidos y se compara a mano
+  // una dirección con «ahora» no lee el switch sola: deja los lados elegidos y se compara a mano
   await page.locator('section', { has: page.getByLabel('Primera configuración') }).first().getByRole('button', { name: 'Comparar', exact: true }).click();
   await expect(page.locator('.comp')).toContainText('hostname', { timeout: 75_000 });
   await ir(page, casa, '/operacion/respaldos');

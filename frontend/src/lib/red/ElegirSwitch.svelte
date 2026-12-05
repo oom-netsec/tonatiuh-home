@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Qué switch se ve (contrato 1.12). Con uno solo no aparece: la pantalla queda como siempre.
+  // Qué switch se ve. Con uno solo no aparece: la pantalla queda como siempre.
   import { di } from '#lib/idioma/idioma.svelte';
   import { page } from '$app/state';
   import { elegido, PRINCIPAL } from './switches';

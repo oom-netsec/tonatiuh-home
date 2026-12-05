@@ -36,4 +36,7 @@ preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; mkdir -p "$SIS/sys/fs/selinux"
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "instalar con SELinux falló"
 grep -qx 'SELINUX_TMPFS=,context=system_u:object_r:container_file_t:s0' "$RAIZ/tonatiuh.env" && bien "con SELinux, los tmpfs de los sockets con la etiqueta de contenedor" || mal "con SELinux: $(grep SELINUX "$RAIZ/tonatiuh.env")"
 grep -qx "chcon -R -t container_file_t $RAIZ" "$LOG" && bien "con SELinux, la raíz entera con la etiqueta de contenedor (Podman no aplica la «z» del compose)" || mal "sin chcon: $(grep chcon "$LOG")"
+preparar alpine-3.23; rm -rf "$SIS/run/systemd"; con_docker
+tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "alpine: instalar falló"
+grep -q 'need net docker' "$SIS/etc/init.d/tonatiuh" && bien "OpenRC: need docker (lo arranca aunque no esté en el runlevel)" || mal "OpenRC: $(grep depend "$SIS/etc/init.d/tonatiuh")"
 fin "carpetas y crear-admin"

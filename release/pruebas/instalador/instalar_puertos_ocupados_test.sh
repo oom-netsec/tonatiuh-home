@@ -8,9 +8,19 @@ escucha() { # puerto: alguien escucha en él (formato de /proc/net/tcp)
 for caso in "443 tcp" "80 tcp" "443 tcp6"; do
   preparar debian-13; con_docker; escucha $caso; antes=$(foto)
   if s=$(tonatiuh instalar --si 2>&1); then mal "puerto ${caso% *} ($caso) ocupado: debía no instalar"
-  else grep -q "el puerto ${caso% *} ya está ocupado: usa --puerto-https 8443 --puerto-http 8080" <<<"$s" && bien "$caso ocupado: lo dice y sugiere otros" || mal "$caso: $s"; fi
+  else grep -q "el puerto ${caso% *}/tcp ya está ocupado: usa --puerto-http" <<<"$s" && bien "$caso ocupado: lo dice y ofrece otro" || mal "$caso: $(grep puerto <<<"$s")"; fi
   grep -q 'No se tocó nada' <<<"$s" && [ "$(foto)" = "$antes" ] && [ -z "$(mutantes)" ] && bien "$caso: nada a medias" || mal "$caso: tocó algo"
 done
+# todos los publicados, no solo 80 y 443: un mosquitto del host en 1883 es común
+udp() { printf '  0: 00000000:%04X 00000000:0000 07 00000000:00000000 00:00000000 00000000     0        0 1 2 0\n' "$1" >>"$SIS/proc/net/udp"; }
+for caso in "1883 tcp --puerto-mqtt" "8883 tcp --puerto-mqtt-agentes" "8555 tcp --puerto-webrtc" "8555 udp --puerto-webrtc" "5514 udp --puerto-syslog"; do
+  set -- $caso; preparar debian-13; con_docker; if [ "$2" = udp ]; then udp "$1"; else escucha "$1"; fi; antes=$(foto)
+  if s=$(tonatiuh instalar --si 2>&1); then mal "$1/$2 ocupado: debía no instalar"
+  else grep -q "el puerto $1/$2 ya está ocupado: usa $3" <<<"$s" && bien "$1/$2 ocupado: lo dice y ofrece $3" || mal "$1/$2: $(grep puerto <<<"$s")"; fi
+  [ "$(foto)" = "$antes" ] && [ -z "$(mutantes)" ] && bien "$1/$2: nada a medias" || mal "$1/$2: tocó algo"
+done
+preparar debian-13; con_docker; escucha 1883
+tonatiuh instalar --si --puerto-mqtt 11883 >/dev/null 2>&1 && grep -qx 'PUERTO_MQTT=11883' "$RAIZ/tonatiuh.env" && bien "con --puerto-mqtt 11883 instala y lo anota" || mal "--puerto-mqtt"
 preparar debian-13; con_docker; escucha 443; escucha 80
 if tonatiuh instalar --si --puerto-https 8443 --puerto-http 8080 >"$tmp/s" 2>&1; then
   grep -q '^PUERTO_HTTPS=8443$' "$RAIZ/tonatiuh.env" && grep -q '^DOS_PUNTOS_HTTPS=:8443$' "$RAIZ/tonatiuh.env" && bien "con 8443 y 8080 instala" || mal "tonatiuh.env sin los puertos"

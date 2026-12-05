@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tonatiuh en este equipo: instalar, estado, actualizar, respaldar, recuperar, desinstalar y registro. POSIX sh (Alpine no trae bash).
-# Uso: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--instalar-motor]
+# Uso: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
+#                        [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor]
 #                        [--cortafuegos si|no] [--avahi si|no]
 #      tonatiuh estado | registro [servicio] | recuperar | respaldar | actualizar <paquete> | crear-admin <usuario>
 #      tonatiuh desinstalar [--si] [--borrar-datos]
@@ -81,11 +82,14 @@ detectar_motor() {
   fi
 }
 
-# puerto_ocupado <n>: alguien escucha en TCP n (de /proc/net/tcp y tcp6, sin depender de ss ni netstat)
+# puerto_ocupado <n> [tcp|udp]: alguien escucha ahí (de /proc/net, sin depender de ss ni netstat; 0A = LISTEN, 07 = UDP abierto)
 puerto_ocupado() {
-  h=$(printf '%04X' "$1")
-  cat "$SIS/proc/net/tcp" "$SIS/proc/net/tcp6" 2>/dev/null | awk -v h=":$h" '$4 == "0A" && substr($2, length($2) - 4) == h { e = 1 } END { exit !e }'
+  h=$(printf '%04X' "$1") pr=${2:-tcp}
+  estado=0A; [ "$pr" = udp ] && estado=07
+  cat "$SIS/proc/net/$pr" "$SIS/proc/net/${pr}6" 2>/dev/null | awk -v h=":$h" -v e="$estado" '$4 == e && substr($2, length($2) - 4) == h { x = 1 } END { exit !x }'
 }
+# libre_desde <n> <tcp|udp>: el primer puerto libre de n en adelante (para ofrecer otro)
+libre_desde() { n=$1; while puerto_ocupado "$n" "$2"; do n=$((n + 1)); done; echo "$n"; }
 
 # la IP de la LAN: la de la ruta por defecto
 detectar_red() {
@@ -216,7 +220,7 @@ instalar_paquetes() { # paquetes…
     # shortcut: un corte durante la instalación deja las dependencias sin anotar; si molesta, anotar la lista antes con el plan del gestor
     printf '%s\n' "$antes" >"$RAIZ/.antes"
     instalados | comm -13 "$RAIZ/.antes" - | while read -r d; do
-      [ "$d" = "$p" ] || anotar paquete "$GESTOR:$d"
+      [ "$d" = "$p" ] || anotar arrastre "$GESTOR:$d"
     done
     rm -f "$RAIZ/.antes"
   done
@@ -325,6 +329,10 @@ TZ=$TZ_HOST
 RED_BASE=$RED_BASE
 PUERTO_HTTPS=$PUERTO_HTTPS
 PUERTO_HTTP=$PUERTO_HTTP
+PUERTO_SYSLOG=$PUERTO_SYSLOG
+PUERTO_WEBRTC=$PUERTO_WEBRTC
+PUERTO_MQTT=$PUERTO_MQTT
+PUERTO_MQTT_AGENTES=$PUERTO_MQTT_AGENTES
 DOS_PUNTOS_HTTPS=$DOS_PUNTOS
 SELINUX_TMPFS=$SELINUX_TMPFS
 TONATIUH_MOTOR=$MOTOR
@@ -377,7 +385,7 @@ EOF
       poner_archivo "$SIS/etc/init.d/tonatiuh" 755 <<EOF
 #!/sbin/openrc-run
 description="Tonatiuh"
-depend() { need net; after docker; }
+depend() { need net $( [ "$MOTOR" = docker ] && echo docker); }
 start() { $arriba up -d; }
 stop() { $arriba stop; }
 EOF
@@ -418,6 +426,7 @@ EOF
 
 instalar() {
   SOLO_PLAN=0; SI=0; INSTALAR_MOTOR=0; CORTAFUEGOS_SI=; AVAHI_SI=; PUERTO_HTTPS=443; PUERTO_HTTP=80
+  PUERTO_SYSLOG=5514; PUERTO_WEBRTC=8555; PUERTO_MQTT=1883; PUERTO_MQTT_AGENTES=8883
   while [ $# -gt 0 ]; do
     case $1 in
       --plan) SOLO_PLAN=1 ;;
@@ -425,6 +434,10 @@ instalar() {
       --raiz) RAIZ=$2; MANIFIESTO=$RAIZ/instalacion.json; shift ;;
       --puerto-https) PUERTO_HTTPS=$2; shift ;;
       --puerto-http) PUERTO_HTTP=$2; shift ;;
+      --puerto-syslog) PUERTO_SYSLOG=$2; shift ;;
+      --puerto-webrtc) PUERTO_WEBRTC=$2; shift ;;
+      --puerto-mqtt) PUERTO_MQTT=$2; shift ;;
+      --puerto-mqtt-agentes) PUERTO_MQTT_AGENTES=$2; shift ;;
       --instalar-motor) INSTALAR_MOTOR=1 ;;
       --cortafuegos) CORTAFUEGOS_SI=$2; shift ;;
       --avahi) AVAHI_SI=$2; shift ;;
@@ -439,8 +452,12 @@ instalar() {
   # lo que impide instalar se dice antes de tocar nada
   malo=
   [ -n "$ARQ" ] || malo="$malo\n  - arquitectura $(uname -m): solo amd64 y arm64"
-  for p in "$PUERTO_HTTPS" "$PUERTO_HTTP"; do
-    puerto_ocupado "$p" && malo="$malo\n  - el puerto $p ya está ocupado: usa --puerto-https 8443 --puerto-http 8080 (u otros libres)"
+  # todos los que publica compose, antes de tocar nada; para cada ocupado, uno libre que se puede usar
+  for x in "$PUERTO_HTTPS tcp --puerto-https" "$PUERTO_HTTP tcp --puerto-http" "$PUERTO_SYSLOG udp --puerto-syslog" \
+    "$PUERTO_WEBRTC tcp --puerto-webrtc" "$PUERTO_WEBRTC udp --puerto-webrtc" "$PUERTO_MQTT tcp --puerto-mqtt" "$PUERTO_MQTT_AGENTES tcp --puerto-mqtt-agentes"; do
+    # shellcheck disable=SC2086  # «puerto protocolo opción», a propósito en palabras
+    set -- $x
+    puerto_ocupado "$1" "$2" && malo="$malo\n  - el puerto $1/$2 ya está ocupado: usa $3 $(libre_desde $(($1 + 10000)) "$2")"
   done
   if [ -z "$MOTOR" ] && [ "$INSTALAR_MOTOR" = 0 ] && [ "$SOLO_PLAN" = 0 ]; then
     [ "$SI" = 1 ] || preguntar "No hay motor (Docker ≥ 24 o Podman ≥ 4.9 con compose v2). ¿Lo instalo con $GESTOR?" && INSTALAR_MOTOR=1
@@ -490,6 +507,8 @@ desinstalar() {
   VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFIESTO")
   DATOS="$RAIZ/datos $RAIZ/ancla $RAIZ/agentes $RAIZ/almacen $RAIZ/ejecutor $RAIZ/puerta $RAIZ/mosquitto $RAIZ/syslog $RAIZ/secretos $RAIZ/respaldos
     $RAIZ/copias $RAIZ/mqtt $RAIZ/ajustes $RAIZ/pin $RAIZ/wsd"
+  # es_dato <ruta>: está dentro de una carpeta de datos (eso solo se toca con --borrar-datos)
+  es_dato() { for d in $DATOS; do case "$1/" in "$d"/*) return 0 ;; esac; done; return 1; }
   decir "Se deshace lo que dice $MANIFIESTO, al revés:"
   cosas | sed 's/^/  /'
   if [ "$BORRAR" = 1 ]; then decir "  y se BORRAN los datos: $DATOS"; else decir "  los datos se quedan en $RAIZ (para borrarlos: --borrar-datos)"; fi
@@ -538,13 +557,13 @@ desinstalar() {
   # al revés de como se hizo; el manifiesto se lee entero antes, porque su carpeta también se va
   lista=$(cosas | sed '1!G;h;$!d')
   printf '%s\n' "$lista" | while read -r tipo valor; do
-    [ "$valor" != "$RAIZ" ] || rm -f "$MANIFIESTO"
     case $tipo in
-      archivo) rm -f "$valor" ;;
+      archivo)
+        if [ "$BORRAR" = 1 ] || ! es_dato "$valor"; then rm -f "$valor"; fi ;;
       dir)
-        es_dato=0
-        for d in $DATOS; do case "$valor/" in "$d"/*) es_dato=1 ;; esac; done
-        if [ "$es_dato" = 0 ]; then rmdir "$valor" 2>/dev/null || true
+        # la raíz y sus carpetas de arriba, al final: ahí vive el manifiesto, que se borra después de los paquetes
+        if case "$RAIZ/" in "$valor"/*) true ;; *) false ;; esac; then :
+        elif ! es_dato "$valor"; then rmdir "$valor" 2>/dev/null || true
         elif [ "$BORRAR" = 1 ]; then rm -rf "$valor"; fi ;;
       imagen) [ -z "$MOTOR" ] || $MOTOR rmi "$valor" >/dev/null 2>&1 || true ;;
       systemd) systemctl disable --now "$valor" >/dev/null 2>&1 || true; [ "$valor" != tonatiuh.service ] || systemctl daemon-reload ;;
@@ -566,19 +585,30 @@ desinstalar() {
     for g in apt dnf zypper pacman apk; do
       ps=$(printf '%s\n' "$lista" | sed -n "s/^paquete $g://p" | tr '\n' ' ')
       [ -n "$ps" ] || continue
+      # solo lo que se pidió; lo de arrastre lo decide el gestor (si otro paquete lo necesita, se queda)
       # shellcheck disable=SC2086  # una palabra por paquete
       case $g in
-        apt) apt-get purge -y $ps ;; dnf) dnf remove -y $ps ;; zypper) zypper --non-interactive remove $ps ;;
-        pacman) pacman -R --noconfirm $ps ;; apk) apk del $ps ;;
+        apt) apt-get purge -y $ps ;; dnf) dnf remove -y $ps ;; zypper) zypper --non-interactive remove --clean-deps $ps ;;
+        pacman) pacman -Rs --noconfirm $ps ;; apk) apk del $ps ;;
       esac >/dev/null 2>&1 || decir "No se pudieron quitar todos los paquetes del motor ($g: $ps); quítalos a mano."
     done
+    arrastre=$(printf '%s\n' "$lista" | sed -n 's/^arrastre apt://p' | tr '\n' ' ')
+    if [ -n "$arrastre" ]; then
+      # shellcheck disable=SC2086
+      { apt-mark auto $arrastre && apt-get autoremove --purge -y; } >/dev/null 2>&1 || decir "apt autoremove no terminó; revisa con apt-get autoremove."
+    fi
   fi
   rm -f "$MANIFIESTO"
+  # ahora sí, la raíz y sus carpetas de arriba que puso la instalación (si quedaron vacías)
+  printf '%s\n' "$lista" | while read -r tipo valor; do
+    [ "$tipo" = dir ] || continue
+    case "$RAIZ/" in "$valor"/*) if [ "$BORRAR" = 1 ] || ! es_dato "$valor"; then rmdir "$valor" 2>/dev/null || true; fi ;; esac
+  done
   # lo que se quedó (los datos y sus carpetas) sigue anotado: otra instalación lo usa y un --borrar-datos posterior lo quita
   [ -d "$RAIZ" ] && printf '%s\n' "$lista" | sed '1!G;h;$!d' | while read -r tipo valor; do
     case $tipo in
       dir | archivo) [ ! -e "$valor" ] || anotar "$tipo" "$valor" ;;
-      paquete | estado) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
+      paquete | arrastre | estado) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
     esac
   done
   if [ "$BORRAR" = 1 ]; then decir "Desinstalado, con los datos."; else decir "Desinstalado. Los datos siguen en $RAIZ."; fi
@@ -602,14 +632,26 @@ crear_admin() {
 }
 
 respaldar() {
+  umask 077   # nada de lo que se escribe aquí es legible para otros, ni a medias
   cargar_entorno
   f=$RAIZ/respaldos/tonatiuh-$(date +%Y%m%d-%H%M%S).tar.gz
+  # lo necesario para restaurar: datos, credenciales, PIN, certificado del MQTT, ajustes y configuración
+  que=; for x in datos ancla agentes almacen ejecutor puerta pin secretos mqtt ajustes config tonatiuh.env; do [ -e "$RAIZ/$x" ] && que="$que $x"; done
+  # con destinatarios age en nucleo.json, cifrado (con el age de la imagen del núcleo, sin red)
+  r=; for k in $(sed -n '/"destinatarios"/s/.*\[\(.*\)\].*/\1/p' "$RAIZ/config/nucleo.json" | tr -d '" ' | tr ',' ' '); do r="$r -r $k"; done
   # el núcleo se pausa mientras: la base de datos queda consistente
   compose stop nucleo >/dev/null
-  tar -C "$RAIZ" -czf "$f" datos ancla agentes almacen ejecutor puerta config tonatiuh.env || { compose start nucleo >/dev/null; morir "no se pudo respaldar"; }
+  # shellcheck disable=SC2086  # una palabra por carpeta
+  if ! tar -C "$RAIZ" -czf "$f.parte" $que; then compose start nucleo >/dev/null; rm -f "$f.parte"; morir "no se pudo respaldar"; fi
   compose start nucleo >/dev/null
-  chmod 600 "$f"
-  decir "Respaldo: $f"
+  if [ -n "$r" ]; then
+    # shellcheck disable=SC2086  # «-r llave» por destinatario
+    if ! $MOTOR run --rm -i --network none --entrypoint /age "$ETIQUETA/nucleo:$VERSION" $r <"$f.parte" >"$f.age"; then
+      rm -f "$f.parte" "$f.age"; morir "no se pudo cifrar el respaldo"
+    fi
+    rm -f "$f.parte"; f=$f.age
+  else mv "$f.parte" "$f"; fi
+  decir "Respaldo: $f$([ -n "$r" ] || echo ' (sin cifrar: pon destinatarios age en config/nucleo.json para cifrarlo)')"
 }
 
 actualizar() {

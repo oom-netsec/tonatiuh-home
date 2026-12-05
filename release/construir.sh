@@ -52,10 +52,11 @@ for arq in $arqs; do
   (cd release/herramientas/salud && go build -ldflags '-s -w' -o "$T/salud" .)
   (cd release/herramientas/caddy && go build -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
   (cd release/herramientas/go2rtc && go build -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
+  (cd release/herramientas/age && go build -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # cifra «tonatiuh respaldar»
   for s in nucleo recolector ejecutor descubridor; do
     (cd backend && go build -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
   done
-  find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{salud,caddy,go2rtc,nucleo,recolector,ejecutor,descubridor}
+  find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{salud,caddy,go2rtc,age,nucleo,recolector,ejecutor,descubridor}
   imagenes=()
   armar() { # servicio, Dockerfile
     local b; b=$(base "$(desde "$2")" "$arq")

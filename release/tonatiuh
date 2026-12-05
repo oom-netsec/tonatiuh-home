@@ -587,7 +587,7 @@ desinstalar() {
             for x in $h; do nft delete rule inet filter input handle "$x"; done ;;
           iptables) iptables -D INPUT -p tcp --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
-      estado) [ "$MOTOR_SE_QUEDA" = 1 ] || rm -rf "$valor" ;;
+      estado) ;;   # después de los paquetes: mientras el demonio siga instalado, lo vuelve a crear
       paquete) ;;   # todos juntos, abajo: el gestor resuelve el orden entre ellos
     esac
   done
@@ -619,6 +619,8 @@ desinstalar() {
       arrastre=$quedan
     done
     [ -z "$arrastre" ] || decir "Se quedan porque otros paquetes los usan:$arrastre"
+    # el estado que el motor creó al correr (solo lo que no existía al instalar), ya con sus paquetes fuera
+    printf '%s\n' "$lista" | sed -n 's/^estado //p' | while read -r d; do rm -rf "$d"; done
   fi
   rm -f "$MANIFIESTO"
   # ahora sí, la raíz y sus carpetas de arriba que puso la instalación (si quedaron vacías)

@@ -65,6 +65,13 @@ motor
 grep -q "\"tipo\": \"estado\", \"valor\": \"$SIS/var/lib/docker\"" "$RAIZ/instalacion.json" && bien "anota el estado del motor que no existía" || mal "estado del motor sin anotar"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
 [ ! -e "$SIS/var/lib/docker" ] && [ ! -e "$SIS/opt/containerd" ] && bien "el estado del motor se va con él" || mal "quedó el estado del motor"
+# el demonio del motor recrea su estado mientras su paquete sigue instalado (containerd en Ubuntu): el estado se borra DESPUÉS de los paquetes
+motor
+falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'
+falso rm 'for x in "$@"; do case $x in */var/lib/containerd) grep -qx docker.io "$ESTADO/paquetes" && { /usr/bin/rm "$@"; mkdir -p "$x"; exit 0; };; esac; done; exec /usr/bin/rm "$@"'
+mkdir -p "$SIS/var/lib/containerd"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
+[ ! -e "$SIS/var/lib/containerd" ] && bien "el estado del motor se borra después de quitar sus paquetes (el demonio ya no lo recrea)" || mal "quedó /var/lib/containerd"
 motor; echo "ajeno123" >"$ESTADO/ajenos-ps-a"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1 || mal "desinstalar con algo ajeno falló: $(tail -3 "$tmp/s")"
 grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&

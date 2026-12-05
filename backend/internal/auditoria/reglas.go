@@ -21,10 +21,13 @@ var (
 	anfitrion     = regexp.MustCompile(`^logging (?:host )?(\d+\.\d+\.\d+\.\d+)(?: transport udp port \d+)?$`)
 	trampaFloja   = regexp.MustCompile(`^logging trap (emergencies|alerts|critical|errors|warnings|notifications|[0-5])$`)
 	todoElEquipo  = map[string]bool{"interfaces": true, "ifTable": true, "ifEntry": true, "ifMIB": true, "ifXTable": true, "ifXEntry": true, "ciscoMgmt": true, "ciscoVlanMembershipMIB": true, "vmMembershipTable": true, "vmMembershipEntry": true, "powerEthernetMIB": true, "pethPsePortTable": true, "pethPsePortEntry": true, "snmpV2": true, "snmpModules": true, "dot1dBridge": true, "org": true, "dod": true, "system": true, "iso": true, "internet": true, "mib-2": true, "mgmt": true, "private": true, "enterprises": true, "cisco": true, "1": true, "1.3": true, "1.3.6": true, "1.3.6.1": true}
-	porPuerto     = map[string][]string{ // lo que una vista de escritura incluye, y lo que debe excluir (ifIndex 10101 y 10103: Gi0/1 y Gi0/3)
-		"ifAdminStatus": {"ifAdminStatus.10103"}, "ifEntry.7": {"ifEntry.7.10103"},
-		"vmMembershipEntry.2": {"vmMembershipEntry.2.10101", "vmMembershipEntry.2.10103"}, "vmVlan": {"vmVlan.10101", "vmVlan.10103"},
-		"pethPsePortAdminEnable": {"pethPsePortAdminEnable.1.3"}, "ifAlias": nil, "ifXEntry.18": nil, "ccdTdrIfAction": nil}
+	porPuerto     = map[string]excluye{ // lo que una vista de escritura incluye, y de cada puerto protegido que bloquea esas acciones, qué debe excluir
+		"ifAdminStatus":          {[]string{"apagar", "bounce"}, func(p Protegido) string { return "ifAdminStatus." + strconv.Itoa(p.IfIndex) }},
+		"ifEntry.7":              {[]string{"apagar", "bounce"}, func(p Protegido) string { return "ifEntry.7." + strconv.Itoa(p.IfIndex) }},
+		"vmMembershipEntry.2":    {[]string{"vlan"}, func(p Protegido) string { return "vmMembershipEntry.2." + strconv.Itoa(p.IfIndex) }},
+		"vmVlan":                 {[]string{"vlan"}, func(p Protegido) string { return "vmVlan." + strconv.Itoa(p.IfIndex) }},
+		"pethPsePortAdminEnable": {[]string{"poe_apagar", "poe_reiniciar"}, func(p Protegido) string { return "pethPsePortAdminEnable.1." + strconv.Itoa(p.N) }},
+		"ifAlias":                {}, "ifXEntry.18": {}, "ccdTdrIfAction": {}}
 	soloSSH      = regexp.MustCompile(`^transport input (ssh|none)$`)
 	entraACL     = regexp.MustCompile(`^access-class (\S+) in\b`)
 	metodos      = regexp.MustCompile(`^aaa authentication login (\S+) (.+)$`)
@@ -241,7 +244,8 @@ func s4(c *config) (r respuesta) {
 		var comando []string
 		for _, l := range dentro {
 			que := vistaSNMP.FindStringSubmatch(l.t)[2]
-			excluir, conocida := porPuerto[que]
+			ex, conocida := porPuerto[que]
+			excluir := ex.de(c.d.Protegidos)
 			switch {
 			case todoElEquipo[que], slices.Contains(copias, que) && !c.hay("snmp-server tftp-server-list"): // sin esa lista, quien tenga la credencial carga la configuración que quiera
 				mal = append(mal, l)
@@ -721,3 +725,25 @@ func s23(c *config) (r respuesta) {
 }
 
 func s24(*config) respuesta { return respuesta{motivo: DosRespaldos} }
+
+// excluye: qué acciones toca una rama de la MIB y cómo se nombra la de un puerto.
+type excluye struct {
+	acciones []string
+	rama     func(Protegido) string
+}
+
+// de: las ramas a excluir, de los protegidos que bloquean alguna de sus acciones (en orden de ifIndex). Sin protegidos, ninguna.
+func (e excluye) de(l map[string]Protegido) []string {
+	var ps []Protegido
+	for _, p := range l {
+		if p.IfIndex > 0 && e.rama != nil && slices.ContainsFunc(p.Bloquea, func(a string) bool { return slices.Contains(e.acciones, a) }) {
+			ps = append(ps, p)
+		}
+	}
+	slices.SortFunc(ps, func(a, b Protegido) int { return a.IfIndex - b.IfIndex })
+	var r []string
+	for _, p := range ps {
+		r = append(r, e.rama(p))
+	}
+	return r
+}

@@ -164,7 +164,7 @@ func TestCopiarPorElServidor(t *testing.T) {
 		t.Fatal(err)
 	}
 	var pr map[string]ordenes.Protegido
-	if err := cl.Pedir(ctx, "GET", "/protegidos", nil, &pr); err != nil || len(pr["Gi0/3"].Bloquea) != 6 {
+	if err := cl.Pedir(ctx, "GET", "/protegidos", nil, &pr); err != nil || len(pr["Gi0/7"].Bloquea) != 6 {
 		t.Fatal(pr, err)
 	}
 }

@@ -64,7 +64,7 @@ func TestSinFalsosCumple(t *testing.T) {
 	}
 	// sin saber cuál es la Pi no se afirma que los mensajes le llegan
 	l := strings.Split(buena, "\n")
-	for _, x := range Revisar(Datos{Renglones: l, Tapados: l, Puertos: puertos}) {
+	for _, x := range Revisar(Datos{Renglones: l, Tapados: l, Puertos: puertos, Protegidos: protegidos}) {
 		if x.ID == "S22" && x.Motivo == "" {
 			t.Error("S22 sin la Pi")
 		}

@@ -202,6 +202,7 @@ type DatosSwitch struct {
 type Puerto struct {
 	Puerto      string      `json:"puerto"`
 	N           int         `json:"n"`
+	IfIndex     int         `json:"ifIndex,omitempty"` // el del switch (para las vistas SNMP de la auditoría); 0 si no se sabe
 	Descripcion string      `json:"descripcion"`
 	Estado      string      `json:"estado"` // arriba | abajo | apagado
 	Mbps        int         `json:"mbps"`

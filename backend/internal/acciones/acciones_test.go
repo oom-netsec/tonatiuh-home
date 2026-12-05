@@ -86,7 +86,7 @@ func (f *falso) Pedir(ctx context.Context, metodo, ruta string, datos, destino a
 			*d = f.disp
 		}
 	case *map[string]ordenes.Protegido:
-		*d = map[string]ordenes.Protegido{"Gi0/3": {Aviso: "x"}}
+		*d = map[string]ordenes.Protegido{"Gi0/7": {Aviso: "x"}}
 	case *[]string:
 		*d = f.switches
 	}
@@ -262,7 +262,7 @@ func TestDisponiblesNoPregunta(t *testing.T) {
 	}
 	x.a.Refrescar()
 	for range 5 {
-		if d, err := x.a.Disponibles(); err != nil || len(d) != 1 || x.a.Protegidos()["Gi0/3"].Aviso == "" {
+		if d, err := x.a.Disponibles(); err != nil || len(d) != 1 || x.a.Protegidos()["Gi0/7"].Aviso == "" {
 			t.Fatal(d, err)
 		}
 	}
@@ -271,7 +271,7 @@ func TestDisponiblesNoPregunta(t *testing.T) {
 	}
 	x.f.sinLeer = firma.ErrSinRespuesta
 	x.a.Refrescar()
-	if _, err := x.a.Disponibles(); fallo.De(err) == nil || fallo.De(err).HTTP != 503 || x.a.Protegidos()["Gi0/3"].Aviso == "" {
+	if _, err := x.a.Disponibles(); fallo.De(err) == nil || fallo.De(err).HTTP != 503 || x.a.Protegidos()["Gi0/7"].Aviso == "" {
 		t.Fatal("con el switch mudo: 503, y los protegidos siguen", err)
 	}
 	x.f.sinLeer = nil

@@ -25,7 +25,7 @@ import (
 // siempre, aunque la lista no lo nombre. Un AP de vecino (troncal o no) no lo es.
 func TestEnlaceConOtroSwitchSiempreProtegido(t *testing.T) {
 	b := nuevoBanco(t)
-	s, ag := b.otro("sotano", `{"Gi0/3":{"aviso":"cámara"}}`)
+	s, ag := b.otro("sotano", `{"Gi0/7":{"aviso":"cámara"}}`)
 	ag.Poner(oidCDPCapacidad+"."+idx(9)+".1", "\x00\x00\x00\x28") // Switch + IGMP
 	ag.Poner(oidCDPNombre+"."+idx(9)+".1", "principal.casa")
 	for _, acc := range []string{"apagar", "bounce", "vlan", "poe_apagar", "poe_reiniciar", "probar_cable"} {
@@ -35,7 +35,7 @@ func TestEnlaceConOtroSwitchSiempreProtegido(t *testing.T) {
 			t.Errorf("%s: %v", acc, err)
 		}
 	}
-	p := "Gi0/1" // su vecino es un AP
+	p := "Gi0/8" // su vecino es un AP
 	if _, err := s.Ejecutar(ctx, ordenes.Accion{ID: ids.Nuevo(), Accion: "apagar", Puerto: &p, PIN: pin, Origen: lan}); err != nil {
 		t.Error(err)
 	}
@@ -63,7 +63,7 @@ func TestProtegidosDelPrincipalNoEsperanAlSwitch(t *testing.T) {
 	b := nuevoBanco(t)
 	b.ag.Mudo(true)
 	ini := time.Now()
-	if p, err := b.a.Protegidos(ctx); err != nil || p["Gi0/3"].Aviso == "" {
+	if p, err := b.a.Protegidos(ctx); err != nil || p["Gi0/7"].Aviso == "" {
 		t.Fatal(p, err)
 	}
 	if d := time.Since(ini); d > 100*time.Millisecond {
@@ -83,14 +83,14 @@ func (b *banco) otro(clave, protegidos string) (*Acciones, *agentefalso.Agente) 
 	return b.otroCon(clave, protegidos, true)
 }
 
-// otroCon: cdp dice si su tabla CDP trae un vecino (un AP en Gi0/1); sin él, con puertos arriba, no se sabe cuál es el enlace.
+// otroCon: cdp dice si su tabla CDP trae un vecino (un AP en Gi0/8); sin él, con puertos arriba, no se sabe cuál es el enlace.
 func (b *banco) otroCon(clave, protegidos string, cdp bool) (*Acciones, *agentefalso.Agente) {
 	b.t.Helper()
 	v := map[string]any{oidNombre + ".1": "Vl1", oidVLANs + ".1.1": 1}
 	if cdp {
-		v[oidCDPCapacidad+"."+idx(1)+".1"], v[oidCDPNombre+"."+idx(1)+".1"] = "\x00\x00\x00\x02", "AP-Norte"
+		v[oidCDPCapacidad+"."+idx(8)+".1"], v[oidCDPNombre+"."+idx(8)+".1"] = "\x00\x00\x00\x02", "AP-Norte"
 	}
-	for _, n := range []int{1, 3, 9} {
+	for _, n := range []int{7, 8, 9} {
 		i := idx(n)
 		v[oidNombre+"."+i], v[oidAdmin+"."+i], v[oidOper+"."+i], v[oidAlias+"."+i], v[oidVLAN+"."+i], v[oidTroncal+"."+i] = fmt.Sprintf("Gi0/%d", n), 1, 1, "", 1, 2
 	}
@@ -130,13 +130,13 @@ func TestOtroSwitchSinListaNoSeEscribe(t *testing.T) {
 func TestOtroSwitchConListaSinLosFijosDelPrincipal(t *testing.T) {
 	b := nuevoBanco(t)
 	s, ag := b.otro("sotano", `{"Gi0/9":{"bloquea":["apagar"],"aviso":"cámara"}}`)
-	p := "Gi0/3" // en el principal es el TP-Link del estudio; aquí es un puerto cualquiera
+	p := "Gi0/7" // en el principal es el TP-Link del estudio; aquí es un puerto cualquiera
 	e, err := s.Ejecutar(ctx, ordenes.Accion{ID: ids.Nuevo(), Accion: "apagar", Puerto: &p, PIN: pin, Origen: lan})
 	if err != nil || e.Switch != "sotano" {
 		t.Fatal(e, err)
 	}
 	s.Esperar()
-	if ag.Valor(oidAdmin+"."+idx(3)) != 2 || b.ag.Valor(oidAdmin+"."+idx(3)) != 1 {
+	if ag.Valor(oidAdmin+"."+idx(7)) != 2 || b.ag.Valor(oidAdmin+"."+idx(7)) != 1 {
 		t.Error("se escribió en el que no era")
 	}
 	if x, err := s.Estado(e.ID); err != nil || x.Fase != ordenes.Hecha || x.Switch != "sotano" {
@@ -169,13 +169,13 @@ func TestRutasConDosSwitches(t *testing.T) {
 	if err := cl.Pedir(ctx, "GET", "/switches", nil, &claves); err != nil || strings.Join(claves, ",") != "switch,sotano" {
 		t.Error(claves, err)
 	}
-	p := "Gi0/3"
+	p := "Gi0/7"
 	var e ordenes.Estado
 	if err := cl.Pedir(ctx, "POST", "/acciones", ordenes.Accion{Switch: "sotano", ID: ids.Nuevo(), Accion: "apagar", Puerto: &p, PIN: pin, Origen: lan}, &e); err != nil || e.Switch != "sotano" {
 		t.Fatal(e, err)
 	}
 	s.Esperar()
-	if ag.Valor(oidAdmin+"."+idx(3)) != 2 || b.ag.Valor(oidAdmin+"."+idx(3)) != 1 {
+	if ag.Valor(oidAdmin+"."+idx(7)) != 2 || b.ag.Valor(oidAdmin+"."+idx(7)) != 1 {
 		t.Error("se escribió en el que no era")
 	}
 	var x ordenes.Estado
@@ -186,10 +186,10 @@ func TestRutasConDosSwitches(t *testing.T) {
 		t.Error(err)
 	}
 	var prot map[string]ordenes.Protegido
-	if err := cl.Pedir(ctx, "GET", "/protegidos?switch=sotano", nil, &prot); err != nil || prot["Gi0/9"].Aviso != "cámara" || prot["Gi0/3"].Aviso != "" {
+	if err := cl.Pedir(ctx, "GET", "/protegidos?switch=sotano", nil, &prot); err != nil || prot["Gi0/9"].Aviso != "cámara" || prot["Gi0/7"].Aviso != "" {
 		t.Error(prot, err)
 	}
-	if err := cl.Pedir(ctx, "GET", "/protegidos", nil, &prot); err != nil || prot["Gi0/3"].Aviso == "" {
+	if err := cl.Pedir(ctx, "GET", "/protegidos", nil, &prot); err != nil || prot["Gi0/7"].Aviso == "" {
 		t.Error("el principal, con sus fijos:", prot, err)
 	}
 }
@@ -224,7 +224,7 @@ func (s sinCDP) Tabla(ctx context.Context, oid string) (map[string]snmp.Valor, e
 func TestOtroSwitchSinCDPNoSeEscribe(t *testing.T) {
 	b := nuevoBanco(t)
 	s, ag := b.otroCon("sotano", `{"Gi0/9":{"bloquea":["apagar"],"aviso":"cámara"}}`, false)
-	p := "Gi0/3"
+	p := "Gi0/7"
 	pedir := func(a *Acciones) error {
 		_, err := a.Ejecutar(ctx, ordenes.Accion{ID: ids.Nuevo(), Accion: "apagar", Puerto: &p, PIN: pin, Origen: lan})
 		return err
@@ -241,8 +241,8 @@ func TestOtroSwitchSinCDPNoSeEscribe(t *testing.T) {
 	if len(ag.Escrituras()) != 0 {
 		t.Error(ag.Escrituras())
 	}
-	ag.Poner(oidCDPCapacidad+"."+idx(1)+".1", "\x00\x00\x00\x02") // con un vecino que se lee, ya se sabe
-	ag.Poner(oidCDPNombre+"."+idx(1)+".1", "AP-Norte")
+	ag.Poner(oidCDPCapacidad+"."+idx(8)+".1", "\x00\x00\x00\x02") // con un vecino que se lee, ya se sabe
+	ag.Poner(oidCDPNombre+"."+idx(8)+".1", "AP-Norte")
 	s.mu.Lock()
 	s.vista = nil
 	s.mu.Unlock()
@@ -270,16 +270,16 @@ func (b *banco) con(a *Acciones, e equipo) *Acciones {
 func TestOcupadoDiceQuienYDonde(t *testing.T) {
 	b := nuevoBanco(t)
 	s, _ := b.otro("sotano", `{"Gi0/9":{"aviso":"cámara"}}`)
-	p := "Gi0/3"
+	p := "Gi0/7"
 	b.a.turno.Lock()
 	b.a.turno.poner(&ordenes.Estado{ID: ids.Nuevo(), Accion: "bounce", Puerto: texto("Gi0/5"), Inicio: b.reloj.ahora(), DuraS: 60})
 	_, err := s.Ejecutar(ctx, ordenes.Accion{ID: ids.Nuevo(), Accion: "apagar", Puerto: &p, PIN: pin, Origen: lan})
 	if f := fallo.De(err); f == nil || f.Codigo != "ocupado" || !strings.Contains(f.Mensaje, "Gi0/5") || !strings.Contains(f.Mensaje, "switch") {
 		t.Error(err)
 	}
-	b.a.turno.poner(&ordenes.Estado{ID: ids.Nuevo(), Switch: "sotano", Accion: "apagar", Puerto: texto("Gi0/3"), Inicio: b.reloj.ahora(), DuraS: 60})
+	b.a.turno.poner(&ordenes.Estado{ID: ids.Nuevo(), Switch: "sotano", Accion: "apagar", Puerto: texto("Gi0/7"), Inicio: b.reloj.ahora(), DuraS: 60})
 	_, err = b.pedir(pedido{accion: "apagar"})
-	if f := fallo.De(err); f == nil || f.Codigo != "ocupado" || !strings.Contains(f.Mensaje, "sotano") || !strings.Contains(f.Mensaje, "Gi0/3") {
+	if f := fallo.De(err); f == nil || f.Codigo != "ocupado" || !strings.Contains(f.Mensaje, "sotano") || !strings.Contains(f.Mensaje, "Gi0/7") {
 		t.Error(err)
 	}
 	b.a.turno.poner(nil)
@@ -302,7 +302,7 @@ func TestPermisoYPlanDeOtroSwitch(t *testing.T) {
 	b := nuevoBanco(t)
 	s, _ := b.otro("sotano", `{"Gi0/9":{"aviso":"cámara"}}`)
 	id := ids.Nuevo()
-	s.perm.l = []ordenes.Permiso{{ID: id, Switch: "sotano", Accion: "apagar", Puerto: "Gi0/3"}}
+	s.perm.l = []ordenes.Permiso{{ID: id, Switch: "sotano", Accion: "apagar", Puerto: "Gi0/7"}}
 	ruta := filepath.Join(t.TempDir(), "e.sock")
 	l, err := firma.Escuchar(ruta)
 	if err != nil {
@@ -319,7 +319,7 @@ func TestPermisoYPlanDeOtroSwitch(t *testing.T) {
 	if _, err := os.Stat(b.a.rutaPermisos()); !errors.Is(err, os.ErrNotExist) {
 		t.Error("se escribió el archivo del principal:", err)
 	}
-	if err := cl.Pedir(ctx, "POST", "/planes", ordenes.Plan{Switch: "sotano", ID: ids.Nuevo(), Puerto: "Gi0/3", PIN: pin, Origen: lan}, nil); fallo.De(err) == nil || fallo.De(err).Codigo != "solo_acciones" {
+	if err := cl.Pedir(ctx, "POST", "/planes", ordenes.Plan{Switch: "sotano", ID: ids.Nuevo(), Puerto: "Gi0/7", PIN: pin, Origen: lan}, nil); fallo.De(err) == nil || fallo.De(err).Codigo != "solo_acciones" {
 		t.Error(err)
 	}
 }

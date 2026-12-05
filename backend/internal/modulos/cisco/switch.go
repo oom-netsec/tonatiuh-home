@@ -37,7 +37,7 @@ var lentas = map[string]string{
 	"duplex":          ".1.3.6.1.2.1.10.7.2.1.19",       // regla half_duplex
 	"vlan":            ".1.3.6.1.4.1.9.9.68.1.2.2.1.2",  // pantalla Switch, acción vlan
 	"troncal":         ".1.3.6.1.4.1.9.9.46.1.6.1.1.14", // pantalla Switch
-	"fdb_puerto":      ".1.3.6.1.2.1.17.4.3.1.2",        // ¿dónde está?, presencia del estudio (VLAN 1)
+	"fdb_puerto":      ".1.3.6.1.2.1.17.4.3.1.2",        // ¿dónde está? (y la presencia detrás del TP-Link, VLAN 1)
 	"fdb_estado":      ".1.3.6.1.2.1.17.4.3.1.3",
 	"puente_if":       ".1.3.6.1.2.1.17.1.4.1.2",
 	"cdp_id":          ".1.3.6.1.4.1.9.9.23.1.2.1.1.6", // vecino: qué AP cuelga de qué puerto (incidentes)
@@ -220,7 +220,8 @@ func traducir(c tablas, previo map[string]contadores, segundos float64) (lectura
 			continue // Vlan1 y Null0 no son puertos
 		}
 		n, _ := strconv.Atoi(m[1])
-		p := lectura.Puerto{Puerto: nombre.Texto, N: n, Descripcion: c["descripcion"][idx].Texto, Estado: "abajo", Duplex: duplex[c["duplex"][idx].Num],
+		ifIndex, _ := strconv.Atoi(idx)
+		p := lectura.Puerto{Puerto: nombre.Texto, N: n, IfIndex: ifIndex, Descripcion: c["descripcion"][idx].Texto, Estado: "abajo", Duplex: duplex[c["duplex"][idx].Num],
 			Troncal: c["troncal"][idx].Num == 1, Vecino: vecinos[idx], MACs: macs[idx]}
 		switch {
 		case c["oper"][idx].Num == 1:

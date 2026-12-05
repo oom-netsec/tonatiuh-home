@@ -5,5 +5,7 @@ FROM ${BASE}
 COPY salud /salud
 COPY oui.txt /usr/share/ieee-data/oui.txt
 COPY nucleo /servicio
+# age: lo usa «tonatiuh respaldar» para cifrar (docker run --entrypoint /age)
+COPY age /age
 USER 65532
 ENTRYPOINT ["/servicio"]

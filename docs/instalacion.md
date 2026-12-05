@@ -54,11 +54,12 @@ Al terminar te da dos cosas:
 | `--cortafuegos si\|no` | Abre (o no) los puertos de Tonatiuh en el cortafuegos que detecte. |
 | `--avahi si\|no` | Anuncia (o no) `tonatiuh.local` con avahi, si lo hay. |
 | `--puerto-https N`, `--puerto-http N` | Usa otros puertos si el 443 o el 80 ya están ocupados. |
+| `--puerto-mqtt N`, `--puerto-mqtt-agentes N`, `--puerto-syslog N`, `--puerto-webrtc N` | Lo mismo para 1883, 8883, 5514/udp y 8555 (tcp y udp). |
 | `--raiz DIR` | Instala en otra carpeta en vez de `/opt/tonatiuh`. |
 
-### Si el 443 o el 80 están ocupados
+### Si un puerto está ocupado
 
-El plan lo dice antes de tocar nada y no instala. Elige otros puertos:
+Antes de tocar nada, el instalador revisa todos los puertos que usa Tonatiuh: 443 y 80, 1883 y 8883 (MQTT), 5514/udp (syslog) y 8555 (video). Si alguno está ocupado (es común tener otro Mosquitto en 1883), lo dice, propone uno libre y no instala. Por ejemplo:
 
 ```bash
 sudo ./0.1.0/instalar.sh --puerto-https 8443 --puerto-http 8080
@@ -96,12 +97,38 @@ Al terminar, el asistente deja de existir. Lo primero que ves es «En tu red»: 
 | `sudo tonatiuh estado` | Versión, estado de cada servicio y, si sigue pendiente, el código de un uso. |
 | `sudo tonatiuh registro [servicio]` | Los últimos renglones del registro. |
 | `sudo tonatiuh recuperar` | Levanta todo otra vez y espera a que esté sano. |
-| `sudo tonatiuh respaldar` | Hace una copia de los datos en `/opt/tonatiuh/respaldos` (pausa el núcleo unos segundos). |
+| `sudo tonatiuh respaldar` | Copia todo lo necesario para restaurar (datos, credenciales, PIN, certificados, ajustes y configuración) en `/opt/tonatiuh/respaldos`, solo legible por root. Pausa el núcleo unos segundos. Con destinatarios age (abajo), sale cifrado. |
 | `sudo tonatiuh actualizar <carpeta del paquete nuevo>` | Carga las imágenes nuevas, cambia el compose y la CLI, y reinicia. Los datos se quedan. |
 | `sudo tonatiuh crear-admin <usuario>` | Crea otro administrador si perdiste el acceso (pide la contraseña). |
 | `sudo tonatiuh desinstalar [--borrar-datos]` | Deshace la instalación (abajo). |
 
 Las **copias cifradas** (días 1 y 15, seis meses) las hace el propio Tonatiuh en `/opt/tonatiuh/copias`, solo si le das una o más llaves públicas de [age](https://age-encryption.org) en `copias.destinatarios` de `/opt/tonatiuh/config/nucleo.json`. Sin llaves no copia nada: nunca guarda una copia sin cifrar.
+
+## Restaurar un respaldo
+
+En la 0.1 no hay una orden para restaurar; se hace a mano, con la misma versión instalada:
+
+```bash
+sudo systemctl stop tonatiuh
+```
+
+Si el respaldo está cifrado (`.tar.gz.age`), descífralo primero con tu llave privada de age, en tu equipo:
+
+```bash
+age -d -i tu-llave.txt tonatiuh-AAAAMMDD-HHMMSS.tar.gz.age > tonatiuh-AAAAMMDD-HHMMSS.tar.gz
+```
+
+Después, en el equipo de Tonatiuh, reemplaza las carpetas con las del respaldo y vuelve a arrancar:
+
+```bash
+sudo tar -xzf tonatiuh-AAAAMMDD-HHMMSS.tar.gz -C /opt/tonatiuh
+```
+
+```bash
+sudo tonatiuh recuperar
+```
+
+El respaldo conserva dueños y permisos de cada carpeta. Si restauras en otro equipo, primero instala ahí la misma versión.
 
 ## Desinstalar
 

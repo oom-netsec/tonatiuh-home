@@ -18,7 +18,7 @@ fedora-45|instalar el motor con dnf: podman docker-compose
 almalinux-9|agregar el repo oficial de Docker (download.docker.com/linux/centos) e instalar podman docker-compose-plugin
 almalinux-10|agregar el repo oficial de Docker (download.docker.com/linux/centos) e instalar podman docker-compose-plugin
 rocky-10|agregar el repo oficial de Docker (download.docker.com/linux/centos) e instalar podman docker-compose-plugin
-arch|instalar el motor con pacman: docker docker-compose
+arch|actualizar Arch entero (pacman -Syu: Arch no admite instalar sin actualizar; eso no se deshace) e instalar el motor con pacman: docker docker-compose
 opensuse-tumbleweed|instalar el motor con zypper: podman docker-compose
 alpine-3.23|instalar el motor con apk: docker docker-cli-compose
 raspbian-12|agregar el repo oficial de Docker (download.docker.com/linux/debian)
@@ -39,4 +39,11 @@ preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; s=$(tonatiuh instalar --plan 2
 grep -q 'motor: podman;' <<<"$s" && bien "Podman 5.4 en Fedora" || mal "Podman: $s"
 preparar debian-13; echo riscv64 >"$ESTADO/arq"
 if s=$(tonatiuh instalar --plan 2>&1); then mal "riscv64 debía dar error"; else grep -q 'solo amd64 y arm64' <<<"$s" && bien "otra arquitectura: no" || mal "riscv64: $s"; fi
+# busybox (Alpine) no trae «sort -C»: la comparación de versiones no puede depender de él
+preparar alpine-3.23; rm -rf "$SIS/run/systemd"; con_docker 29.10.1
+falso sort 'case " $* " in *" -C "*) echo "sort: invalid option -- C" >&2; exit 1;; esac; exec /usr/bin/sort "$@"'
+s=$(tonatiuh instalar --plan 2>&1); grep -q 'motor: docker;' <<<"$s" && bien "Docker 29 se reconoce sin sort -C" || mal "sin sort -C: $(grep motor: <<<"$s")"
+preparar arch; falso pacman 'echo "$*" >>"$ESTADO/pacman"; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
+[ "$(head -1 "$ESTADO/pacman" 2>/dev/null)" = "-Syu --noconfirm" ] && bien "Arch: pacman -Syu antes de instalar" || mal "Arch: $(head -2 "$ESTADO/pacman" | tr '\n' ' ')"
 fin deteccion

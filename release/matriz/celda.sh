@@ -20,8 +20,12 @@ paso=0
 bien() { paso=$((paso + 1)); echo "  ✓ $celda $paso. $1"; }
 rojo() { echo "  ✗ $celda: $1 (diagnóstico en $T)"; diagnostico; exit 1; }
 
-python3 -I "$aqui/proxy.py" "$PPROXY" 2>"$T/proxy.log" & proxy=$!
-fin() { [ -f "$T/qemu.pid" ] && kill "$(cat "$T/qemu.pid")" 2>/dev/null; kill "$proxy" 2>/dev/null; rm -f "$T/disco.qcow2"; }
+python3 -I "$aqui/proxy.py" "$PPROXY" </dev/null >/dev/null 2>"$T/proxy.log" & proxy=$!   # sin heredar la salida: con MANTENER=1 la tubería de quien llama se cerraría nunca
+# MANTENER=1: si la celda sale roja, la VM y su proxy se quedan encendidos para mirar dentro (dice cómo entrar)
+fin() {
+  if [ "${MANTENER:-}" = 1 ] && [ "${verde:-}" != 1 ]; then echo "  VM encendida: ssh -i $T/llave -p $PSSH root@127.0.0.1 (apagar: kill $(cat "$T/qemu.pid") $proxy)"; return; fi
+  [ -f "$T/qemu.pid" ] && kill "$(cat "$T/qemu.pid")" 2>/dev/null; kill "$proxy" 2>/dev/null; rm -f "$T/disco.qcow2"
+}
 trap fin EXIT
 
 # la VM: disco de capa sobre la imagen base, llave de un uso y cloud-init en un ISO
@@ -34,14 +38,23 @@ ssh_pwauth: false
 users:
   - name: root
     ssh_authorized_keys: ["$(cat "$T/llave.pub")"]
+# root con una contraseña al azar que nadie usa (ssh_pwauth: false): sin PAM (Alpine), OpenSSH no deja entrar a una cuenta bloqueada ni con llave
+chpasswd: {expire: false, users: [{name: root, password: "$(head -c 24 /dev/urandom | base64 | tr -d '/+=')", type: text}]}
 write_files:
   - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$aqui/../pruebas/modem.py")}
   - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$aqui/../pruebas/tplink.py")}
   - {path: /usr/local/sbin/red-simulada.sh, permissions: '0755', encoding: b64, content: $(b64 "$aqui/red-simulada.sh")}
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
+  - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; systemctl status sshd --no-pager -l 2>&1 | tail -15; } >/dev/ttyS0 2>&1 || true"]
+  # sin NTP en la red aislada, systemd-time-wait-sync (Arch) nunca termina y detiene multi-user.target y sshd
+  - [sh, -c, "command -v systemctl >/dev/null && { systemctl mask systemd-time-wait-sync.service; systemctl --no-block stop systemd-time-wait-sync.service; } || true"]
+  # sin DNS en la red aislada algunas imágenes no crean resolv.conf, y sin él el DNS de Podman (aardvark-dns) no arranca
+  - [sh, -c, "[ -e /etc/resolv.conf ] || echo 'nameserver 10.0.2.3' >/etc/resolv.conf"]
+  - [sh, -c, "command -v systemd-run >/dev/null && systemd-run --on-active=90 sh -c '{ echo == a los 90 s; systemctl status sshd cloud-final --no-pager -l | tail -40; systemctl list-jobs --no-pager; } >/dev/ttyS0 2>&1' || true"]
 runcmd:
   - [sh, /usr/local/sbin/red-simulada.sh]
+  - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]
 EOF
 printf 'instance-id: %s\nlocal-hostname: tonatiuh-prueba\n' "$celda-$$" >"$T/meta-data"
 genisoimage -quiet -output "$T/semilla.iso" -volid cidata -joliet -rock "$T/user-data" "$T/meta-data"
@@ -66,7 +79,10 @@ web() { curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" -H "Ho
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/api/v1$1" "${@:2}"; }
 sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /viva -o /dev/null -f; }
 diagnostico() {
-  "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log' >"$T/dentro.log" 2>&1 || true
+  "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
+    ls -laZ /opt/tonatiuh /opt/tonatiuh/datos; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
+    ip neigh; cat /proc/net/arp
+    systemctl status sshd ssh 2>/dev/null | head -20; journalctl -u tonatiuh.service --no-pager 2>/dev/null | tail -60' >"$T/dentro.log" 2>&1 || true
 }
 
 esperar 900 "${S[@]}" true || rojo "la VM no contestó por SSH"
@@ -118,9 +134,12 @@ bien "reinicio: todo volvió solo y los datos siguen"
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
 "${S[@]}" "$foto" >"$T/despues.txt"
-sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt")
+# los respaldos que dejan useradd y groupdel del sistema (/etc/passwd-, /etc/group-…) no son de Tonatiuh
+# ni el almacén de políticas de SELinux, que se regenera al instalar y quitar módulos (container-selinux)
+# ni lo que deja el gestor de paquetes al quitar (carpetas de documentación vacías, el candado de apk)
+sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt" | grep -vxE '/etc/(passwd|group|shadow|gshadow|subuid|subgid)-|/etc/selinux/.*|/usr/share/doc/.*|/lib/apk/db/lock')
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
-quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null && $m ps -aq --filter label=proyecto=tonatiuh-producto && $m images -q --filter label=proyecto=tonatiuh-producto && $m volume ls -q --filter label=proyecto=tonatiuh-producto; done; true')
+quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true')
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"
 bien "desinstalado sin dejar nada"
-echo "  ✓ $celda: verde"
+verde=1; echo "  ✓ $celda: verde"

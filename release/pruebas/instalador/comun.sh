@@ -81,7 +81,9 @@ esac'
   falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null;; enable) echo "$3" >>"$ESTADO/habilitadas";; esac; exit 0'
   for o in dnf zypper pacman apk rc-update rc-service curl; do falso "$o" 'exit 0'; done
   # apt: instalar un paquete trae una dependencia; los instalados viven en $ESTADO/paquetes
-  falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) p=${*: -1}; grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes";; esac; exit 0'
+  falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;;
+    autoremove) for p in $(cat "$ESTADO/auto" 2>/dev/null); do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'
+  falso apt-mark '[ "$1" = auto ] && { shift; printf "%s\n" "$@" >>"$ESTADO/auto"; }; exit 0'
   falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
   # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos
   falso firewall-cmd '[ "$1" != --state ] || grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null'
@@ -91,7 +93,7 @@ esac'
   falso iptables '[ "$1" != -S ] || { grep -qx iptables "$ESTADO/cortafuegos" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
   falso dpkg 'case "$1" in -s) exit 1;; --print-architecture) echo amd64;; esac'
   falso rpm 'exit 1'
-  falso chown 'exit 0'; falso chgrp 'exit 0'
+  falso chown 'exit 0'; falso chgrp 'exit 0'; falso chcon 'exit 0'
 }
 con_docker() { echo "${1:-27.3.1}" >"$ESTADO/docker"; }
 

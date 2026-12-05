@@ -493,6 +493,12 @@ desinstalar() {
   detectar_motor
   [ -z "$MOTOR" ] || [ ! -f "$RAIZ/compose/compose.yml" ] ||
     $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" down --remove-orphans >/dev/null 2>&1 || true
+  # Podman, vía compose, no siempre quita las redes ni los volúmenes con down: se quitan los que llevan nuestra etiqueta, y nada más
+  if [ -n "$MOTOR" ]; then
+    for o in network volume; do
+      for x in $($MOTOR $o ls -q --filter "label=proyecto=$ETIQUETA" 2>/dev/null); do $MOTOR $o rm "$x" >/dev/null 2>&1 || true; done
+    done
+  fi
   # el motor que instaló Tonatiuh se va solo si no tiene nada ajeno (contenedores, imágenes o volúmenes de otros)
   MOTOR_SE_QUEDA=0
   if [ -z "$MOTOR" ] && cosas | grep -q '^paquete '; then   # sin un motor que conteste no se sabe qué tiene: falla cerrado
@@ -539,15 +545,20 @@ desinstalar() {
           iptables) iptables -D INPUT -p tcp --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
       estado) [ "$MOTOR_SE_QUEDA" = 1 ] || rm -rf "$valor" ;;
-      paquete)
-        [ "$MOTOR_SE_QUEDA" = 0 ] || continue
-        g=${valor%%:*} p=${valor#*:}
-        case $g in
-          apt) apt-get purge -y "$p" ;; dnf) dnf remove -y "$p" ;; zypper) zypper --non-interactive remove "$p" ;;
-          pacman) pacman -R --noconfirm "$p" ;; apk) apk del "$p" ;;
-        esac >/dev/null 2>&1 || true ;;
+      paquete) ;;   # todos juntos, abajo: el gestor resuelve el orden entre ellos
     esac
   done
+  if [ "$MOTOR_SE_QUEDA" = 0 ]; then
+    for g in apt dnf zypper pacman apk; do
+      ps=$(printf '%s\n' "$lista" | sed -n "s/^paquete $g://p" | tr '\n' ' ')
+      [ -n "$ps" ] || continue
+      # shellcheck disable=SC2086  # una palabra por paquete
+      case $g in
+        apt) apt-get purge -y $ps ;; dnf) dnf remove -y $ps ;; zypper) zypper --non-interactive remove $ps ;;
+        pacman) pacman -R --noconfirm $ps ;; apk) apk del $ps ;;
+      esac >/dev/null 2>&1 || decir "No se pudieron quitar todos los paquetes del motor ($g: $ps); quítalos a mano."
+    done
+  fi
   rm -f "$MANIFIESTO"
   # lo que se quedó (los datos y sus carpetas) sigue anotado: otra instalación lo usa y un --borrar-datos posterior lo quita
   [ -d "$RAIZ" ] && printf '%s\n' "$lista" | sed '1!G;h;$!d' | while read -r tipo valor; do

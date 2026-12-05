@@ -19,6 +19,8 @@ for d in debian-13 alpine-3.23; do
     bien "$d: el manifiesto se queda solo con los datos" || mal "$d: manifiesto: $(cat "$RAIZ/instalacion.json")"
   grep -qx 'imagen-ajena:1' "$ESTADO/imagenes" && ! grep -q tonatiuh-producto "$ESTADO/imagenes" && bien "$d: quita sus imágenes y deja la ajena" || mal "$d: imágenes: $(cat "$ESTADO/imagenes")"
   grep -q 'docker compose .* down' "$LOG" && bien "$d: baja los contenedores con su proyecto" || mal "$d: no bajó los contenedores"
+  grep -q "^docker network ls -q --filter label=proyecto=tonatiuh-producto" "$LOG" && grep -q "^docker volume ls -q --filter label=proyecto=tonatiuh-producto" "$LOG" &&
+    bien "$d: busca y quita las redes y volúmenes con su etiqueta (Podman no los quita con down)" || mal "$d: no buscó redes ni volúmenes con su etiqueta"
   # reinstalar sobre los datos y luego borrarlo todo
   tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "$d: reinstalar falló"
   echo nada >"$TONATIUH_TTY"
@@ -36,7 +38,8 @@ grep -n '^apt-get' "$LOG" | head -1 | grep -q 'apt-get update' && bien "apt-get 
 grep -q '"valor": "apt:dep-de-docker.io"' "$RAIZ/instalacion.json" && bien "anota las dependencias que trajo el motor" || mal "dependencias sin anotar: $(grep paquete "$RAIZ/instalacion.json")"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar con motor falló"
 [ "$(cat "$ESTADO/paquetes")" = ya-estaba ] && bien "desinstalar quita el motor y sus dependencias, y deja lo que ya estaba" || mal "paquetes: $(tr '\n' ' ' <"$ESTADO/paquetes")"
-grep -q '^apt-get purge -y dep-de-docker.io' "$LOG" && bien "con purge (sin restos de configuración)" || mal "no purgó"
+[ "$(grep -c '^apt-get purge' "$LOG")" = 1 ] && grep -q '^apt-get purge -y .*docker.io.*dep-de-docker.io\|^apt-get purge -y .*dep-de-docker.io.*docker.io' "$LOG" &&
+  bien "un solo purge con todo (apt resuelve el orden; sin restos de configuración)" || mal "purge: $(grep '^apt-get purge' "$LOG")"
 # el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
 motor() {
   preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"

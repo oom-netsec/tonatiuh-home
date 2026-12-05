@@ -38,13 +38,15 @@ ssh_pwauth: false
 users:
   - name: root
     ssh_authorized_keys: ["$(cat "$T/llave.pub")"]
+# root con una contraseña al azar que nadie usa (ssh_pwauth: false): sin PAM (Alpine), OpenSSH no deja entrar a una cuenta bloqueada ni con llave
+chpasswd: {expire: false, users: [{name: root, password: "$(head -c 24 /dev/urandom | base64 | tr -d '/+=')", type: text}]}
 write_files:
   - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$aqui/../pruebas/modem.py")}
   - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$aqui/../pruebas/tplink.py")}
   - {path: /usr/local/sbin/red-simulada.sh, permissions: '0755', encoding: b64, content: $(b64 "$aqui/red-simulada.sh")}
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
-  - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; } >/dev/ttyS0 2>&1 || true"]
+  - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; systemctl status sshd --no-pager -l 2>&1 | tail -15; } >/dev/ttyS0 2>&1 || true"]
 runcmd:
   - [sh, /usr/local/sbin/red-simulada.sh]
   - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]
@@ -75,7 +77,7 @@ diagnostico() {
   "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
     ls -laZ /opt/tonatiuh /opt/tonatiuh/datos; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
     ip neigh; cat /proc/net/arp
-    systemctl status sshd ssh 2>/dev/null | head -20' >"$T/dentro.log" 2>&1 || true
+    systemctl status sshd ssh 2>/dev/null | head -20; journalctl -u tonatiuh.service --no-pager 2>/dev/null | tail -60' >"$T/dentro.log" 2>&1 || true
 }
 
 esperar 900 "${S[@]}" true || rojo "la VM no contestó por SSH"

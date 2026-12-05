@@ -81,7 +81,7 @@ esac'
   falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null;; enable) echo "$3" >>"$ESTADO/habilitadas";; esac; exit 0'
   for o in dnf zypper pacman apk rc-update rc-service curl; do falso "$o" 'exit 0'; done
   # apt: instalar un paquete trae una dependencia; los instalados viven en $ESTADO/paquetes
-  falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) p=${*: -1}; grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes";; esac; exit 0'
+  falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'
   falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
   # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos
   falso firewall-cmd '[ "$1" != --state ] || grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null'

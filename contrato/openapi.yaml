@@ -8530,11 +8530,11 @@ components:
     SaludHost:
       type: object
       additionalProperties: false
-      description: 'Lo lee el conector host de /sys y /proc. Voltaje y freno solo vienen en una Raspberry Pi (esRaspberry); si no vienen, no se saben'
+      description: 'Lo lee el conector host de /sys y /proc. Voltaje y freno solo vienen en una Raspberry Pi (esRaspberry), y solo lo que su kernel publica (con uno nuevo, solo bajoVoltajeAhora); lo que no viene, no se sabe'
       properties:
         esRaspberry:
           type: boolean
-          description: /proc/device-tree/model dice Raspberry Pi
+          description: Tiene el hwmon rpi_volt o get_throttled del firmware
         temperatura:
           type: number
           nullable: true

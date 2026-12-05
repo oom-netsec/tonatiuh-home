@@ -44,6 +44,8 @@
 - Reanudar: si el núcleo arranca con admin y el ejecutor sin PIN, el asistente vuelve con un código nuevo y solo fija el PIN; el cierre del asistente cambia en memoria solo si quedó guardado.
 - Decisión: `POST /equipos/por-aprobar/todos` sigue sin PIN. Aprobar no escribe en ningún aparato, queda en la bitácora y se deshace quitando el equipo del inventario; el PIN es para lo que cambia la red.
 
+- Se cambió un comentario de la migración `series/0001_base.sql` (nombraba un cuarto de la casa). Su suma la calcula el núcleo del archivo al arrancar: no hay nada que actualizar, y en 0.1 no existe ninguna base instalada. Desde la 0.1, las migraciones publicadas no se reescriben: un cambio va en una migración nueva.
+
 ## Pendiente
 
 Nada.

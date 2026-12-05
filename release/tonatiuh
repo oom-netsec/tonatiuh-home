@@ -602,14 +602,15 @@ desinstalar() {
         pacman) pacman -Rs --noconfirm $ps ;; apk) apk del $ps ;;
       esac >/dev/null 2>&1 || decir "No se pudieron quitar todos los paquetes del motor ($g: $ps); quítalos a mano."
     done
-    # lo de arrastre (apt): solo lo anotado, y solo si ya nada instalado depende de ello; vueltas hasta que no se pueda quitar más.
+    # lo de arrastre (apt): solo lo anotado, y solo si ya nada instalado depende de ello (dependencias duras: una recomendación no
+    # retiene, o un ciclo como docker-cli y docker-buildx no se iría nunca); vueltas hasta que no se pueda quitar más.
     # Nada de autoremove: se llevaría huérfanos que no son de Tonatiuh.
     arrastre=$(printf '%s\n' "$lista" | sed -n 's/^arrastre apt://p'); GESTOR=apt
     while [ -n "$arrastre" ]; do
       quedan=; quito=
       for p in $arrastre; do
         if ! instalados | grep -qx "$p"; then continue
-        elif apt-cache rdepends --installed "$p" 2>/dev/null | sed '1,/^Reverse Depends:/d' | tr -d ' |' | grep -qvx -e '' -e "$p"; then
+        elif apt-cache rdepends --installed --no-recommends --no-suggests --no-enhances "$p" 2>/dev/null | sed '1,/^Reverse Depends:/d' | tr -d ' |' | grep -qvx -e '' -e "$p"; then
           quedan="$quedan $p"
         else quito="$quito $p"; fi
       done

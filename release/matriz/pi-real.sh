@@ -40,7 +40,8 @@ scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFi
 "${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
 grep -q '^Listo: https://' "$T/instalar.log" || rojo "instalar no dijo «Listo»"
-motor=$("${S[@]}" 'docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
+motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
+[ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
 bien "instalado" "$motor; instalar dijo «Listo»"
 
 esperar 600 sano || rojo "la portada o /viva no contestan"
@@ -86,7 +87,7 @@ bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra;
 sobra=$("${S[@]}" 'while read -r tipo valor; do
     case $tipo in
       archivo | dir | estado) sudo test ! -e "$valor" || echo x ;;
-      paquete) dpkg-query -W -f "\${Status}" "${valor#*:}" 2>/dev/null | grep -q "ok installed" && echo x ;;
+      paquete | arrastre) dpkg-query -W -f "\${Status}" "${valor#*:}" 2>/dev/null | grep -q "ok installed" && echo x ;;   # en una Pi limpia, nada depende de lo de arrastre
     esac
   done; true' <"$T/manifiesto.txt" | wc -l)
 [ "$sobra" = 0 ] || rojo "desinstalar dejó $sobra cosas del manifiesto"

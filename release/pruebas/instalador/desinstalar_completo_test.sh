@@ -53,6 +53,13 @@ echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >
 grep -qx huerfano-ajeno "$ESTADO/paquetes" && bien "un huérfano ajeno sobrevive" || mal "se llevó un huérfano ajeno"
 grep -qx dep-de-docker-compose "$ESTADO/paquetes" && bien "lo de arrastre que otro paquete necesita se queda" || mal "quitó una dependencia que otro necesita"
 ! grep -qx dep-de-docker.io "$ESTADO/paquetes" && ! grep -qx docker.io "$ESTADO/paquetes" && bien "lo demás de Tonatiuh se va" || mal "quedó: $(tr '\n' ' ' <"$ESTADO/paquetes")"
+# dos de arrastre que solo se recomiendan entre sí (docker-cli y docker-buildx): las recomendaciones no retienen nada
+preparar debian-13; : >"$ESTADO/paquetes"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
+echo dep-de-docker-compose >"$ESTADO/rdeps-blandas-dep-de-docker.io"; echo dep-de-docker.io >"$ESTADO/rdeps-blandas-dep-de-docker-compose"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo de recomendaciones no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
 # el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
 motor() {
   preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"

@@ -68,13 +68,14 @@ version_al_menos() {   # con awk: el sort de busybox (Alpine) no trae -C
   awk -v t="$1" -v q="$2" 'BEGIN { split(t, a, "."); split(q, b, "."); for (i = 1; i <= 3; i++) { if (a[i] + 0 > b[i] + 0) exit 0; if (a[i] + 0 < b[i] + 0) exit 1 } exit 0 }'
 }
 
+# Con TONATIUH_MOTOR (lo anota el instalador en tonatiuh.env) solo se mira ese: si luego aparece otro motor, no se confunde.
 detectar_motor() {
   MOTOR=; COMPOSE=; MOTOR_VIEJO=
-  if command -v docker >/dev/null 2>&1 && v=$(docker version --format '{{.Server.Version}}' 2>/dev/null); then
+  if [ "${TONATIUH_MOTOR:-docker}" = docker ] && command -v docker >/dev/null 2>&1 && v=$(docker version --format '{{.Server.Version}}' 2>/dev/null); then
     if version_al_menos "$v" 24 && docker compose version >/dev/null 2>&1; then MOTOR=docker; COMPOSE="docker compose"
     else MOTOR_VIEJO="docker $v"; fi
   fi
-  if [ -z "$MOTOR" ] && command -v podman >/dev/null 2>&1 && v=$(podman version --format '{{.Client.Version}}' 2>/dev/null); then
+  if [ -z "$MOTOR" ] && [ "${TONATIUH_MOTOR:-podman}" = podman ] && command -v podman >/dev/null 2>&1 && v=$(podman version --format '{{.Client.Version}}' 2>/dev/null); then
     if version_al_menos "$v" 4.9 && podman compose version >/dev/null 2>&1; then MOTOR=podman; COMPOSE="podman compose"
     else MOTOR_VIEJO="${MOTOR_VIEJO:+$MOTOR_VIEJO, }podman $v"; fi
   fi
@@ -205,8 +206,8 @@ instalar_paquetes() { # paquetes…
     anotar paquete "$GESTOR:$p"
     case $GESTOR in
       apt) DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" ;;
-      dnf) dnf install -y "$p" ;;
-      zypper) zypper --non-interactive install "$p" ;;
+      dnf) dnf install -y --setopt=install_weak_deps=False "$p" ;;   # sin lo recomendado: docker-compose recomienda un Docker entero
+      zypper) zypper --non-interactive install --no-recommends "$p" ;;
       pacman) pacman -S --noconfirm "$p" ;;
       apk) apk add "$p" ;;
     esac
@@ -324,6 +325,7 @@ PUERTO_HTTPS=$PUERTO_HTTPS
 PUERTO_HTTP=$PUERTO_HTTP
 DOS_PUNTOS_HTTPS=$DOS_PUNTOS
 SELINUX_TMPFS=$SELINUX_TMPFS
+TONATIUH_MOTOR=$MOTOR
 EOF
   # tonatiuh.local lo anuncia avahi si lo hay y se usa; si no, el descubridor
   ANUNCIAR=tonatiuh.local; [ "$AVAHI" = si ] && [ "$AVAHI_SI" != no ] && ANUNCIAR=
@@ -473,6 +475,7 @@ codigo() {
 cargar_entorno() {
   [ -r "$RAIZ/tonatiuh.env" ] || morir "no hay instalación en $RAIZ"
   VERSION=$(sed -n 's/^TONATIUH_VERSION=//p' "$RAIZ/tonatiuh.env")
+  TONATIUH_MOTOR=$(sed -n 's/^TONATIUH_MOTOR=//p' "$RAIZ/tonatiuh.env")
   detectar_motor
   [ -n "$MOTOR" ] || morir "no encuentro el motor (docker o podman)"
 }
@@ -494,6 +497,7 @@ desinstalar() {
     r=; read -r r <&3 || r=
     [ "$r" = "borrar datos" ] || morir "no se escribió «borrar datos»: no se tocó nada"
   fi
+  TONATIUH_MOTOR=$(sed -n 's/^TONATIUH_MOTOR=//p' "$RAIZ/tonatiuh.env" 2>/dev/null || true)   # tras un corte temprano aún no existe
   detectar_motor
   if [ -n "$MOTOR" ] && [ -f "$RAIZ/compose/compose.yml" ]; then
     $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" down --remove-orphans >"$RAIZ/.down" 2>&1 ||

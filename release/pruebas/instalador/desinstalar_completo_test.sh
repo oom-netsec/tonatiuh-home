@@ -70,4 +70,15 @@ motor; touch "$ESTADO/falla-version"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1
 grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&
   bien "con el demonio caído, el motor y su estado se quedan" || mal "con el demonio caído: $(tr '\n' ' ' <"$ESTADO/paquetes")"
+# Fedora: instala con Podman y aparece también un Docker; desinstalar usa el motor con el que se instaló
+preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"
+tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
+grep -qx 'TONATIUH_MOTOR=podman' "$RAIZ/tonatiuh.env" && bien "anota el motor con que instaló" || mal "sin TONATIUH_MOTOR"
+con_docker 27.3.1; : >"$LOG"; echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+grep -q '^podman compose .*down' "$LOG" && ! grep -q '^docker compose .*down' "$LOG" && bien "con otro motor a la mano, desinstala con el suyo" || mal "down con: $(grep 'compose .*down' "$LOG")"
+# dnf sin dependencias opcionales: docker-compose recomienda un Docker entero
+preparar fedora-45; : >"$ESTADO/paquetes"
+falso dnf 'echo "$*" >>"$ESTADO/dnf"; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
+grep -q 'install_weak_deps=False' "$ESTADO/dnf" && bien "dnf sin dependencias opcionales (no trae un segundo motor)" || mal "dnf: $(head -2 "$ESTADO/dnf")"
 fin "desinstalar completo"

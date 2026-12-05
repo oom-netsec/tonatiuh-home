@@ -109,7 +109,7 @@
 <style>
   .portada { position: relative; display: grid; grid-template-columns: minmax(min(19rem, 26vw), 1fr) minmax(0, 2.3fr) minmax(17rem, 1fr); min-height: calc(100dvh - 4.5rem - 2rem); margin-bottom: -4rem; isolation: isolate; }
   .portada::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 46%; width: 96%; height: 108%; translate: -50% -50%; background: var(--halo) center / 100% 100% no-repeat; opacity: 0.34; pointer-events: none; }
-  .dicho { grid-column: 1; grid-row: 1; align-self: start; padding-top: clamp(2rem, 7vh, 5.5rem); pointer-events: none; transition: opacity 500ms var(--peso); }
+  .dicho { position: relative; z-index: 1; grid-column: 1; grid-row: 1; align-self: start; padding-top: clamp(2rem, 7vh, 5.5rem); pointer-events: none; transition: opacity 500ms var(--peso); }
   .con-tira { min-height: calc(100dvh - 4.5rem - 2rem - 2.75rem); }
   .aparte { opacity: 0; }
   .dicho .enlace { pointer-events: auto; }

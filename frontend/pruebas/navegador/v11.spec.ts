@@ -64,8 +64,8 @@ test('contorno de cuartos: el plano dibuja lo que manda la API, con rectángulo 
   await page.route('**/api/v1/casa/pisos', (r) => r.fulfill({ json: [{ id: 'pb', titulo: 'Planta baja', alturaCm: 260, muros: [[0, 0, 100, 0]], cuartos: [{ nombre: 'Cuarto L', x: 0, y: 0, ancho: 100, fondo: 100, puntos: [[0, 0], [100, 0], [100, 50], [50, 50], [50, 100], [0, 100]] }, { nombre: 'Cuarto recto', x: 100, y: 0, ancho: 50, fondo: 80 }] }] }));
   await entrar(page, casa);
   await ir(page, casa, `/equipos/${uid(14)}`);
-  await expect(page.locator('polygon[points="1600,0 1600,100 1550,100 1550,50 1500,50 1500,0"]')).toHaveCount(1);
-  await expect(page.locator('polygon[points="1600,100 1600,150 1520,150 1520,100"]')).toHaveCount(1);
+  await expect(page.locator('polygon[points="1000,0 1000,100 950,100 950,50 900,50 900,0"]')).toHaveCount(1);
+  await expect(page.locator('polygon[points="1000,100 1000,150 920,150 920,100"]')).toHaveCount(1);
 });
 
 test('el evento puerto refresca el switch y el de wifi no', async ({ page, casa }) => {

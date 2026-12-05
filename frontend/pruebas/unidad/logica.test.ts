@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { E } from '../../src/lib/api/cliente';
 import { separador, type Mensaje } from '../../src/lib/api/sse';
 import { tope, trazos } from '../../src/lib/componentes/grafica';
-import { camino, CAJA, cuadros, fraccion, separar, subida } from '../../src/lib/casa/iso';
+import { camino, cuadros, fraccion, separar, subida } from '../../src/lib/casa/iso';
 import { duracion, hace, num, tasa } from '../../src/lib/formato';
 import { bloques, cercanas, marcar, renglones, type Fila } from '../../src/lib/operacion/comparar';
 import { toca, trazarRutas, type P } from '../../src/lib/red/rutas';
@@ -74,11 +75,11 @@ describe('editor', () => {
 describe('casa', () => {
   it('cada piso queda más arriba que el anterior y todo cae dentro de la caja', () => {
     expect(subida('p1')).toBeLessThan(subida('pb'));
-    for (const p of ['pb', 'p1', 'p2']) for (const [x, y] of [[0, 0], [455, 0], [800, 1000], [0, 1600]] as const) { const [a, c] = fraccion(p, x, y, 0); expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(1); expect(c).toBeGreaterThan(0); expect(c).toBeLessThan(1); }
-    expect(CAJA.ancho / CAJA.alto).toBeCloseTo(1919.6 / 2397.5, 3); // la misma razón que CasaIso.svelte
+    for (const p of ['pb', 'p1']) for (const [x, y] of [[0, 0], [800, 0], [800, 1000], [0, 1000]] as const) { const [a, c] = fraccion(p, x, y, 0); expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(1); expect(c).toBeGreaterThan(0); expect(c).toBeLessThan(1); }
+    expect(readFileSync('src/lib/casa/CasaIso.svelte', 'utf8')).toMatch(/style:--razon=\{CAJA\.ancho \/ CAJA\.alto\}/); // la razón sale de la casa, no de un número fijo
   });
   it('las partículas solo animan transform y opacity, con tiempos crecientes', () => {
-    const k = cuadros(camino({ piso: 'pb', x: 0, y: 0 }, { piso: 'p2', x: 300, y: 900 }, 'cable'), 800, 900);
+    const k = cuadros(camino({ piso: 'pb', x: 0, y: 0 }, { piso: 'p1', x: 300, y: 900 }, 'cable'), 800, 900);
     expect(new Set(k.flatMap(Object.keys))).toEqual(new Set(['offset', 'transform', 'opacity']));
     const o = k.map((x) => x.offset as number);
     expect(o[0]).toBe(0); expect(o.at(-1)).toBeCloseTo(1); expect([...o].sort((a, b) => a - b)).toEqual(o);

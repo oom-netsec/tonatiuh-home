@@ -69,7 +69,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="casa" class:cerca={piso} bind:this={caja} onpointermove={mueve} onpointerleave={suelta}>
-  <div class="camara" style:transform={camara} bind:clientWidth={ancho} bind:clientHeight={alto}>
+  <div class="camara" style:--razon={CAJA.ancho / CAJA.alto} style:transform={camara} bind:clientWidth={ancho} bind:clientHeight={alto}>
     {#each casa.pisos as p, i (p.id)}
       <div class="lamina" class:lejos={piso && piso !== p.id} class:abierta={piso === p.id}>
         <svg viewBox={VB} aria-hidden="true" class="nace" style:animation-delay="{i * 70}ms">
@@ -137,7 +137,7 @@
 <style>
   .casa { position: relative; width: 100%; height: 100%; container-type: size; display: grid; place-items: center; }
   /* la caja de la maqueta: CAJA en iso.ts */
-  .camara { position: relative; aspect-ratio: 1919.6 / 2397.5; width: min(100cqw, calc(100cqh * 1919.6 / 2397.5)); transition: transform 900ms var(--peso); }
+  .camara { position: relative; aspect-ratio: var(--razon); width: min(100cqw, calc(100cqh * var(--razon))); transition: transform 900ms var(--peso); }
   .lamina { position: absolute; inset: 0; pointer-events: none; transition: transform 620ms var(--peso), opacity 620ms var(--peso); }
   .lejos { opacity: 0.06; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

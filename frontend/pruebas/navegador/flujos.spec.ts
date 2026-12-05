@@ -26,7 +26,7 @@ test('lector: ve todo y no se le ofrece cambiar nada', async ({ page, casa }) =>
   for (const r of RUTAS) {
     await ir(page, casa, r);
     await page.waitForTimeout(300);
-    const textos = (await page.locator('main').getByRole('button').evaluateAll((l) => l.filter((x) => !x.closest('th')).map((x) => x.textContent ?? ''))) /* ordenar una columna (1.20) no cambia nada */.concat(await page.locator('main a.boton').allInnerTexts()).map((x) => x.trim()).filter((x) => PROHIBIDO.test(x));
+    const textos = (await page.locator('main').getByRole('button').evaluateAll((l) => l.filter((x) => !x.closest('th')).map((x) => x.textContent ?? ''))) /* ordenar una columna no cambia nada */.concat(await page.locator('main a.boton').allInnerTexts()).map((x) => x.trim()).filter((x) => PROHIBIDO.test(x));
     expect(textos, r).toEqual([]);
   }
   await ir(page, casa, '/red/switch');
@@ -117,10 +117,10 @@ test('editor: conectar, agrupar, icono y avisar al salir', async ({ page, casa }
   await nodo(10).click();
   await page.keyboard.up('Control');
   await page.getByRole('button', { name: 'Agrupar' }).click();
-  await expect(page.locator('.svelte-flow__node-grupo:not([data-id="00000000-0000-4000-8000-00000000c0e5"])')).toHaveCount(2); // sin contar «Dispositivos comunes» (1.20)
-  await page.getByLabel('Título').fill('Estudio');
+  await expect(page.locator('.svelte-flow__node-grupo:not([data-id="00000000-0000-4000-8000-00000000c0e5"])')).toHaveCount(2); // sin contar «Dispositivos comunes»
+  await page.getByLabel('Título').fill('Oficina');
   await page.keyboard.press('Tab');
-  await expect(page.locator('.svelte-flow__node-grupo').filter({ hasText: 'Estudio' })).toHaveCount(1);
+  await expect(page.locator('.svelte-flow__node-grupo').filter({ hasText: 'Oficina' })).toHaveCount(1);
   await nodo(17).click();
   await page.locator('.iconos').getByRole('button', { name: 'Servidor' }).click();
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Equipos' }).click();
@@ -186,7 +186,7 @@ test('switch: aviso, PIN malo, PIN bueno y lectura de vuelta', async ({ page, ca
 test('switch: lo protegido no se ofrece', async ({ page, casa }) => {
   await entrar(page, casa);
   await ir(page, casa, '/red/switch');
-  await page.getByRole('button', { name: /Gi0\/3:/ }).click();
+  await page.getByRole('button', { name: /Gi0\/2:/ }).click();
   await expect(page.getByText('Puerto protegido')).toBeVisible();
   for (const n of ['Apagar', 'Reiniciar enlace', 'VLAN']) await expect(page.getByRole('button', { name: n, exact: true })).toHaveCount(0);
 });

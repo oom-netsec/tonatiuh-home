@@ -1,4 +1,4 @@
-// Olas 3, 4a y 5 (contrato 1.8) con los servicios de verdad.
+// Olas 3, 4a y 5 con los servicios de verdad.
 import { expect, ir, test } from './base';
 
 test('paneles: se crea, se acomoda, se guarda y vuelve igual; otra pantalla lo ve cambiar; cada quien los suyos; el de la pared', async ({ page, casa, browser, espia }) => {
@@ -56,7 +56,7 @@ test('programados: se programa con PIN, corre a su hora una vez y se ve; lo prot
   await ir(page, casa, `/red/programados?puerto=${encodeURIComponent(puerto)}`);
   const f = page.getByRole('form', { name: 'Programar' }), d = page.getByRole('dialog');
   // Lo intocable no se ofrece, con su motivo.
-  await f.getByLabel('Puerto').selectOption('Gi0/3');
+  await f.getByLabel('Puerto').selectOption('Gi0/7');
   await expect(f.getByLabel('Qué hace')).toBeDisabled();
   await expect(f).toContainText('protegido');
   const mandar = async () => {
@@ -119,7 +119,7 @@ test('bloquear en el Wi-Fi, sin configurar: lo dice, no ofrece nada y no abre na
   await casa.sesion(page.context(), 'admin');
   await ir(page, casa, '/red/wifi');
   const b = page.getByRole('region', { name: 'Bloqueados' });
-  await expect(b).toContainText('no está configurado en la Pi');
+  await expect(b).toContainText('no está configurado en el ejecutor');
   await expect(b).toContainText('la lista de intocables');
   await expect(page.getByRole('button', { name: /^(Bloquear|Desbloquear)/ })).toHaveCount(0);
   // uno que no se lee solo (el switch sí se lee: su ficha dice «Todavía no se ha podido leer» o su versión)

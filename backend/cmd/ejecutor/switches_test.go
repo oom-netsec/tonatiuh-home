@@ -12,7 +12,7 @@ import (
 	"tonatiuh/backend/internal/registro"
 )
 
-// Los demás switches del ejecutor (1.12): uno mal puesto o sin sus secretos se queda solo de lectura y no detiene al ejecutor.
+// Los demás switches del ejecutor: uno mal puesto o sin sus secretos se queda solo de lectura y no detiene al ejecutor.
 func TestOtrosSwitchesDelEjecutor(t *testing.T) {
 	d := t.TempDir()
 	var c config

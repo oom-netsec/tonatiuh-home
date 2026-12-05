@@ -1,4 +1,4 @@
-// Package importador lee UNA vez el inventario.yaml y el casa.yaml de casa-panel y los convierte al inventario nuevo.
+// Package importador lee UNA vez el inventario.yaml y el casa.yaml de la app anterior y los convierte al inventario nuevo.
 package importador
 
 import (
@@ -128,7 +128,7 @@ var tipoDeIcono = map[string]string{"web": "internet", "router-network": "modem"
 
 var tipoDePresencia = map[string]string{"iphone": "telefono", "ipad": "tableta"}
 
-var reglaDeEstado = map[string]string{"camaras": "camaras", "switch": "switch", "zylant_box": "computadora", "impresora_hp": "impresora", "fijo": "fijo"}
+var reglaDeEstado = map[string]string{"camaras": "camaras", "switch": "switch", "computadora": "computadora", "impresora": "impresora", "fijo": "fijo"}
 
 // Convertir lee los dos archivos.
 func Convertir(inv, plano io.Reader) (*Resultado, error) {

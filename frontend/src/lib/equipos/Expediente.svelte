@@ -32,7 +32,7 @@
   let props: { id: string } = $props();
   const id = untrack(() => props.id), path = { equipo: id };
   const r = usar(`equipo:${id}`, () => pedir(api.GET('/equipos/{equipo}', { params: { path } })), 'inventario');
-  const desde = $derived(desdeValido(page.url.searchParams.get('desde'), page.url.origin)); // regreso adaptativo (1.20)
+  const desde = $derived(desdeValido(page.url.searchParams.get('desde'), page.url.origin)); // regreso adaptativo
   const rWifi = usar('clientes', () => pedir(api.GET('/red/wifi/clientes')), 'wifi'); // 1.19: lo del TP-Link no se bloquea desde aquí
   const rExp = usar(`expediente:${id}`, () => pedir(api.GET('/equipos/{equipo}/expediente', { params: { path, query: { dias: 7 } } })), 'wifi');
   const rRev = usar(`revisiones:${id}`, async () => (await pedir(api.GET('/equipos/{equipo}/revisiones', { params: { path, query: { limite: 30 } } }))).datos, 'inventario');

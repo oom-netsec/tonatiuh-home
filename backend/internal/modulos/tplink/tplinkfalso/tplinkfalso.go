@@ -1,4 +1,4 @@
-// Package tplinkfalso hace de TP-Link AXE75 (firmware 1.10.5) para las pruebas: el mismo esquema de su página web (llaves RSA de 512
+// Package tplinkfalso hace de TP-Link Archer AXE75 para las pruebas: el mismo esquema de su página web (llaves RSA de 512
 // bits, AES-128-CBC del cuerpo, firma por trozos), con llaves de prueba. No lleva nada del código del aparato: solo lo que hace.
 package tplinkfalso
 
@@ -36,7 +36,7 @@ type Red struct {
 // PSK: la contraseña de mentira que el simulador manda en su configuración Wi-Fi; nada de lo que produce el conector debe llevarla.
 const PSK = "psk-de-mentira-7Hq2"
 
-// RutaConfig (1.18): la página sin login que dice la certificación del aparato (la misma que el módulo).
+// RutaConfig: la página sin login que dice la certificación del aparato (la misma que el módulo).
 const RutaConfig = "/device_config?form=config"
 
 // Cliente como lo da su lista de equipos.
@@ -49,7 +49,7 @@ type Cliente struct {
 	IsGuest       bool   `json:"isGuest"`
 	DownloadSpeed int64  `json:"downloadSpeed"` // bytes por segundo
 	UploadSpeed   int64  `json:"uploadSpeed"`
-	TxRate        any    `json:"txrate,omitempty"`     // kbps, número o cadena (1.19)
+	TxRate        any    `json:"txrate,omitempty"`     // kbps, número o cadena
 	RxRate        any    `json:"rxrate,omitempty"`     // kbps
 	OnlineTime    any    `json:"onlineTime,omitempty"` // segundos, número o cadena
 }
@@ -62,13 +62,13 @@ type Aparato struct {
 	Bloqueado  bool   // «exceeded max attempts»
 	SinSalida  bool   // el logout falla (la sesión sigue abierta en el aparato)
 	Rechazo    string // si no es vacío, el login lo rechaza con este errorcode (otro que «login failed»)
-	// Certificacion (1.18) la dice device_config. Con «SG CLS L1 STAGE2» (SG_L1_S2), como el AXE75 del estudio: llaves de 1024 bits,
+	// Certificacion la dice device_config. Con «SG CLS L1 STAGE2» (SG_L1_S2), como el AXE75: llaves de 1024 bits,
 	// hash SHA-256 de usuario y contraseña, la firma del login en RSA-OAEP (SHA-1), la contraseña en PKCS#1 v1.5, y en lo demás la firma
 	// con h = SHA-256 de la data cifrada (replace_hash). Una firma del login que no se descifra es un 403, como en el aparato.
 	Certificacion []string
 	Prohibido     bool // el login contesta 403 siempre
 	ConfigEstado  int  // si no es 0, device_config contesta ese estado HTTP (503: pasajero; 404: no existe)
-	// Inalambrico (1.19): la configuración Wi-Fi por formulario («wireless_2g», «wireless_5g»…): ssid y enable. Cada respuesta lleva
+	// Inalambrico: la configuración Wi-Fi por formulario («wireless_2g», «wireless_5g»…): ssid y enable. Cada respuesta lleva
 	// también la contraseña de mentira PSK, como el aparato lleva la de verdad.
 	Inalambrico map[string]Red
 	Leidos      []string      // formularios inalámbricos que se pidieron

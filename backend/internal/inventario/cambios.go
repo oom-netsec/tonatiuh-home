@@ -30,7 +30,7 @@ type Inventario struct {
 	foto   atomic.Pointer[Foto]
 	avisar func(objeto, id string, revision int)
 
-	// AlQuitar: lo que se va con un equipo que se retira o se borra, dentro de la misma transacción (1.14: su agente).
+	// AlQuitar: lo que se va con un equipo que se retira o se borra, dentro de la misma transacción (su agente).
 	// despues corre ya guardado. Se pone antes del primer cambio.
 	AlQuitar func(ctx context.Context, tx base.Consultor, equipo string, a Actor) (despues func(), err error)
 }

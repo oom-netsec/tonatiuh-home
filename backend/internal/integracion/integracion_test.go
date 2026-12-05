@@ -138,9 +138,9 @@ func servidorEWC(t *testing.T) (string, string) {
 		}
 		switch {
 		case strings.HasSuffix(r.URL.Path, "capwap-data"):
-			io.WriteString(w, `{"x:c":[{"wtp-mac":"00:00:5e:00:53:04","name":"NORTE","ip-addr":"192.0.2.4"}]}`)
+			io.WriteString(w, `{"x:c":[{"wtp-mac":"00:00:5e:00:53:04","name":"ARRIBA","ip-addr":"192.0.2.4"}]}`)
 		case strings.HasSuffix(r.URL.Path, "client-oper-data"):
-			io.WriteString(w, `{"x:c":{"common-oper-data":[{"client-mac":"00:00:5e:00:53:aa","ap-name":"NORTE"}],"traffic-stats":[{"ms-mac-address":"00:00:5e:00:53:aa","most-recent-rssi":-50}]}}`)
+			io.WriteString(w, `{"x:c":{"common-oper-data":[{"client-mac":"00:00:5e:00:53:aa","ap-name":"ARRIBA"}],"traffic-stats":[{"ms-mac-address":"00:00:5e:00:53:aa","most-recent-rssi":-50}]}}`)
 		case strings.Contains(r.URL.Path, "native"), strings.Contains(r.URL.Path, "-cfg:"):
 			io.WriteString(w, `{"hostname":"EWC","enable":{"secret":"muy-oculto"}}`)
 		default:
@@ -302,7 +302,7 @@ func TestLosTresServicios(t *testing.T) {
 	c.hasta("ver en Salud que el switch no se respalda solo", 45*time.Second, tiene("/operacion/salud", `"que":"No se respalda solo: el puerto 69`))
 	c.hasta("saber en Respaldos, antes de pedirlo, que no se puede leer en vivo", 45*time.Second, tiene("/respaldos", `"enVivo":false,"enVivoNo":"Todavía no se puede`))
 	c.hasta("ver en Salud el aviso de las copias", 20*time.Second, tiene("/operacion/salud", `"que":"falta la llave de respaldo 2"`))
-	c.hasta("ver protegidos", 20*time.Second, tiene("/red/switch", `"protegido":{"aviso":"por aquí llega la Pi"`))
+	c.hasta("ver protegidos", 20*time.Second, tiene("/red/switch", `"protegido":{"aviso":"enlace con el servidor"`))
 	// paridad antes de escribir nada: después de una acción, cómo se ve el puerto depende de si ya se volvió a leer
 	c.hasta("leer las fuentes de la prueba de paridad", 20*time.Second, tiene("/ajustes/fuentes", `"id":"syslog"`))
 	c.paridad()
@@ -318,10 +318,10 @@ func TestLosTresServicios(t *testing.T) {
 	if k, x := accion("000000", map[string]any{"accion": "apagar", "puerto": "Gi0/9"}); k != 401 {
 		t.Fatal(k, x)
 	}
-	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/3", "confirmado": true}); k != 403 || x != "protegido" {
+	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/7", "confirmado": true}); k != 403 || x != "protegido" {
 		t.Fatal(k, x)
 	}
-	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/1"}); k != 428 {
+	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/8"}); k != 428 {
 		t.Fatal(k, x)
 	}
 	k, id := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/9"})
@@ -329,7 +329,7 @@ func TestLosTresServicios(t *testing.T) {
 		t.Fatal(k, id)
 	}
 	c.hasta("que termine la acción", 10*time.Second, tiene("/acciones/"+id, `"fase":"hecha"`))
-	if c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10109") != 2 || c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10103") != 1 {
+	if c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10109") != 2 || c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10107") != 1 {
 		t.Fatal(c.ag.Escrituras())
 	}
 	c.hasta("respaldar el EWC (el automático pudo ir primero)", 30*time.Second, func() bool { k, _ := c.pedir("POST", "/respaldos/ewc", "admin", nil, nil); return k == 200 })

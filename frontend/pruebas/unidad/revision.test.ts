@@ -23,8 +23,8 @@ describe('huecos de una serie', () => {
 
 describe('el simulador contesta como el ejecutor', () => {
   const pide = (b: object, sim = crear() as any) => { try { return sim.manejadores.ejecutarAccion({ b: { valor: null, confirmado: false, ...b } }); } catch (f) { expect(declarados, 'el contrato declara ese estado').toContain(String((f as { c: number }).c)); expect(nucleo, `el núcleo usa el código «${(f as { codigo: string }).codigo}»`).toContain(`"${(f as { codigo: string }).codigo}"`); return f as { c: number; codigo: string }; } };
-  it('403 lo que el puerto bloquea, aunque venga confirmado', () => { expect(pide({ accion: 'apagar', puerto: 'Gi0/3', confirmado: true })).toMatchObject({ c: 403, codigo: 'protegido' }); });
-  it('428 en cualquier acción de un puerto con aviso', () => { for (const accion of ['descripcion', 'probar_cable', 'prender']) expect(pide({ accion, puerto: 'Gi0/1', valor: 'x' })).toMatchObject({ c: 428 }); });
+  it('403 lo que el puerto bloquea, aunque venga confirmado', () => { expect(pide({ accion: 'apagar', puerto: 'Gi0/2', confirmado: true })).toMatchObject({ c: 403, codigo: 'protegido' }); });
+  it('428 en cualquier acción de un puerto con aviso', () => { for (const accion of ['descripcion', 'probar_cable', 'prender']) expect(pide({ accion, puerto: 'Gi0/8', valor: 'x' })).toMatchObject({ c: 428 }); });
   it('409 con otra acción en curso', () => { const sim = crear() as any; expect(pide({ accion: 'guardar', puerto: null }, sim)).toMatchObject({ fase: 'en_curso' }); expect(pide({ accion: 'guardar', puerto: null }, sim)).toMatchObject({ c: 409, codigo: 'ocupado' }); });
   it('400 sin puerto, sin PoE o con VLAN que no existe', () => { for (const b of [{ accion: 'apagar', puerto: null }, { accion: 'poe_apagar', puerto: 'Gi0/13' }, { accion: 'vlan', puerto: 'Gi0/6', valor: '99' }]) expect(pide(b)).toMatchObject({ c: 400 }); });
   it('404 la MAC que nunca se vio; sin puntos la señal de lo que va por cable', () => {

@@ -1,45 +1,45 @@
 [
  {
-  "equipo": "AP Cisco (Sala, Cuarto, Terraza)",
+  "equipo": "AP Cisco",
   "pasos": [
-   "En Switch, mira el puerto del AP (Sala Gi0/5, Cuarto Gi0/6, Terraza Gi0/7): que entregue PoE. Prueba «Reiniciar PoE» antes de darlo por muerto.",
-   "Sala lleva el EWC dentro: si muere, se cae todo el Wi-Fi Cisco. Mientras tanto queda el TP-Link del estudio.",
+   "En Switch, mira el puerto del AP: que entregue PoE. Prueba «Reiniciar PoE» antes de darlo por muerto.",
+   "Si el AP lleva el EWC dentro, al morir se cae todo el Wi-Fi Cisco hasta que otro AP tome su lugar.",
    "Conecta el nuevo en el mismo puerto y espera a que se una al EWC (sale en Resumen).",
    "Ponle en el EWC el mismo nombre que el anterior: con eso el mapa y el historial siguen. Lo haces tú: esta app no cambia el EWC.",
-   "Revisa que su dominio regulatorio sirva para México: el 3802I-B de Terraza no prende 5 GHz por eso."
+   "Revisa que su dominio regulatorio sea el de tu país: si no coincide, el AP no prende sus radios."
   ]
  },
  {
-  "equipo": "Switch 3560-CX",
+  "equipo": "Switch",
   "pasos": [
    "Su configuración está en la pestaña Respaldos: descárgala (PIN) y pégala por consola. Los usuarios SNMPv3 no salen en ella: hay que crearlos de nuevo.",
-   "Al nuevo: la misma IP, las mismas VLANs, SNMPv3 (lectura y escritura) y el syslog hacia la Pi.",
+   "Al nuevo: la misma IP, las mismas VLANs, SNMPv3 (lectura y escritura) y el syslog hacia Tonatiuh.",
    "Conecta los cables en los mismos puertos: los protegidos y los nombres van por número de puerto.",
-   "Los APs necesitan PoE: suman unos 30 W."
+   "Revisa que su presupuesto de PoE alcance para los APs y las cámaras."
   ]
  },
  {
-  "equipo": "Módem Proveedor",
+  "equipo": "Módem del proveedor",
   "pasos": [
-   "Va en Gi0/1 y es la puerta de enlace. Al nuevo hay que ponerle la misma IP y el mismo rango de DHCP (están en Direcciones).",
-   "Repite las reservas de las cámaras y el reenvío de puertos «casa-vpn» hacia la Pi, o la VPN no entra.",
-   "Deja su Wi-Fi apagado, como estaba."
+   "Es la puerta de enlace. Al nuevo hay que ponerle la misma IP y el mismo rango de DHCP (están en Direcciones).",
+   "Repite las reservas de direcciones y los reenvíos de puertos que tenía el anterior.",
+   "Deja su Wi-Fi como estaba: encendido o apagado."
   ]
  },
  {
-  "equipo": "TP-Link del estudio",
+  "equipo": "TP-Link",
   "pasos": [
-   "Va en Gi0/3 con la IP .7, en modo AP y con DHCP apagado. Por él llega la Raspberry al switch.",
-   "Al nuevo: los mismos nombres de red y contraseñas, para que la Raspberry se conecte sola.",
-   "Gi0/3 está protegido en esta app: no se puede apagar desde aquí."
+   "Ponle la misma IP que tenía, en el mismo modo (AP o router) y con el DHCP como estaba.",
+   "Al nuevo: los mismos nombres de red y contraseñas, para que los aparatos se conecten solos.",
+   "Si su puerto está en los protegidos, no se puede apagar desde aquí."
   ]
  },
  {
-  "equipo": "Raspberry del panel",
+  "equipo": "Servidor de Tonatiuh",
   "pasos": [
-   "Graba el zip más nuevo de ~/Documents/Zylant-Pi-Backups en otra SD; los pasos están en LEEME-RESTAURAR.txt de esa carpeta.",
-   "Si cambia la Raspberry, cambia su MAC: revisa que siga con su misma IP.",
-   "El código también está en GitHub (privado); las contraseñas solo en los respaldos."
+   "Instala Tonatiuh en el nuevo y restaura la última copia cifrada; los pasos están en el manual de instalación.",
+   "Si cambia la máquina, cambia su MAC: revisa que siga con su misma IP.",
+   "La llave para descifrar las copias no está en las copias: guárdala aparte."
   ]
  }
 ]

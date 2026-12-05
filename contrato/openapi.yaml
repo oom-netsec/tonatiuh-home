@@ -5429,7 +5429,7 @@ components:
       properties:
         pendiente:
           type: boolean
-          description: true mientras nadie lo termine; entonces la página muestra el asistente
+          description: 'true mientras falte la cuenta admin o el PIN: si el núcleo arranca con admin y el ejecutor sin PIN, el asistente se reanuda con un código nuevo y al terminar solo fija el PIN'
         huellaCA:
           type: string
           pattern: ^[0-9a-f]{64}$
@@ -7007,7 +7007,7 @@ components:
     ClienteTplink:
       type: object
       additionalProperties: false
-      description: 'Un cliente del TP-Link (fuente tplink, cada 15 min). Su firmware (AXE75 v1 1.10.5) no da la señal por cliente: `rssi` nulo, `nota` lo dice (`textos.nota` = `tplink.sin_senal`), y sin calidad. Los desconectados y los que no tienen IP no salen'
+      description: 'Un cliente del TP-Link (fuente tplink, cada 15 min). Su firmware no da la señal por cliente: `rssi` nulo, `nota` lo dice (`textos.nota` = `tplink.sin_senal`), y sin calidad. Los desconectados y los que no tienen IP no salen'
       properties:
         ip:
           type: string

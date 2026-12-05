@@ -92,7 +92,7 @@ func TestDescribir(t *testing.T) {
 	}
 }
 
-// Un aparato que manda sin parar y sin salto de renglón no se lee entero: hay tope por respuesta (revisión de 1.13).
+// Un aparato que manda sin parar y sin salto de renglón no se lee entero: hay tope por respuesta.
 func TestRespuestaSinFin(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -124,7 +124,7 @@ func TestRespuestaSinFin(t *testing.T) {
 	}
 }
 
-// Si la cámara pide Basic por rtsp sin cifrar, no se le manda (1.16): se dice, y el usuario y la contraseña no viajan en claro.
+// Si la cámara pide Basic por rtsp sin cifrar, no se le manda: se dice, y el usuario y la contraseña no viajan en claro.
 func TestPideBasic(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

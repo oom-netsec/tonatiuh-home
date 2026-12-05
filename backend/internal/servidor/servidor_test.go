@@ -81,10 +81,10 @@ type ejecutorFalso struct {
 	wifi     *ejecutor.Bloqueos // nulo: no configurado
 	pidio    []string
 	plan     ordenes.Plan                            // el último que aceptó
-	otros    []string                                // los demás switches a los que escribe (1.12)
+	otros    []string                                // los demás switches a los que escribe
 	permisos []ordenes.Permiso                       // los que dio
 	acaba    func(ordenes.Plan, *ordenes.EstadoPlan) // cómo termina; nula: sigue en curso
-	avisos   map[string]string                       // puertos del principal con aviso: programarlos pide confirmar (1.16)
+	avisos   map[string]string                       // puertos del principal con aviso: programarlos pide confirmar
 	fijado   string                                  // el PIN del primer arranque (0.1)
 }
 
@@ -127,7 +127,7 @@ func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, d
 	case ordenes.PIN:
 		return malo(x.PIN)
 	case ordenes.Accion:
-		if x.Accion == "apagar" && !x.Confirmado && x.Puerto != nil && *x.Puerto == "Gi0/1" {
+		if x.Accion == "apagar" && !x.Confirmado && x.Puerto != nil && *x.Puerto == "Gi0/11" {
 			return fallo.FaltaConfirmar("se corta internet").T("error.accion.confirmar", "aviso", "se corta internet")
 		}
 		if err := malo(x.PIN); err != nil {
@@ -179,7 +179,7 @@ func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, d
 			*d = append(*d, ordenes.Disponible{Puerto: texto_(p), Acciones: []string{"apagar"}, Programables: []string{"apagar", "bounce"}, Aviso: texto_(a)})
 		}
 	case *map[string]ordenes.Protegido:
-		*d = map[string]ordenes.Protegido{"Gi0/3": {Bloquea: []string{"apagar"}, Aviso: "x"}}
+		*d = map[string]ordenes.Protegido{"Gi0/13": {Bloquea: []string{"apagar"}, Aviso: "x"}}
 	case *ordenes.Estado:
 		*d = ordenes.Estado{ID: ruta[len("/acciones/"):], Accion: "apagar", Fase: ordenes.Hecha, Despues: texto_("apagado")}
 	}
@@ -236,7 +236,7 @@ type banco struct {
 	conLimite bool
 	op        *base.Base
 	agentes   string // la carpeta del archivo del host
-	datos     string // la del núcleo (1.15)
+	datos     string // la del núcleo
 }
 
 func (b *banco) ahora() time.Time {
@@ -552,7 +552,7 @@ func (b *banco) llenar() map[string]string {
 		q := p
 		q.Puerto, q.N, q.Vecino, q.MACs = "Gi0/5", 5, &lectura.VecinoCDP{Nombre: "NORTE"}, []lectura.MACPuerto{}
 		z := p
-		z.Puerto, z.N, z.MACs = "Gi0/3", 3, []lectura.MACPuerto{{MAC: mac(8)}, {MAC: mac(5), IP: "192.0.2.69"}}
+		z.Puerto, z.N, z.MACs = "Gi0/13", 13, []lectura.MACPuerto{{MAC: mac(8)}, {MAC: mac(5), IP: "192.0.2.69"}}
 		lote(lectura.Switch, lectura.DatosSwitch{Temperatura: f(50), CPU: f(20), PoEUsadoW: f(38), PoEPresupW: f(240), EncendidoS: n(1000), STPCambios: n(1), VLANs: []int{1}, Puertos: []lectura.Puerto{z, q, p}, ARP: map[string]string{mac(9): "192.0.2.10"}}, hace)
 		lote(lectura.Internet, lectura.DatosInternet{EnLinea: true, Modem: true, LatenciaMs: f(12), PerdidaPct: f(0)}, hace)
 	}
@@ -698,7 +698,7 @@ func TestNingunaLecturaEsperaAUnAparato(t *testing.T) {
 	var p struct {
 		Puerto struct{ Protegido *struct{ Bloquea []string } }
 	}
-	b.bien(pedido{metodo: "GET", ruta: prefijo + "/red/switch/puertos/Gi0%2F3", rol: "lector"}, &p)
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/red/switch/puertos/Gi0%2F13", rol: "lector"}, &p)
 	if p.Puerto.Protegido == nil {
 		t.Error("un puerto protegido no deja de verse protegido porque el switch no conteste")
 	}
@@ -943,13 +943,13 @@ func TestAcciones(t *testing.T) {
 	a := func(c map[string]any, p string) *httptest.ResponseRecorder {
 		return b.pedir(pedido{metodo: "POST", ruta: prefijo + "/acciones", rol: "admin", cuerpo: c, cab: map[string]string{"X-Pin": p}})
 	}
-	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/1"}, pin); w.Code != 428 || codigo(w) != "falta_confirmar" {
+	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11"}, pin); w.Code != 428 || codigo(w) != "falta_confirmar" {
 		t.Fatal(w.Code, w.Body)
 	}
-	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/1", "confirmado": true}, "000000"); w.Code != 401 {
+	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11", "confirmado": true}, "000000"); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
-	w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/1", "confirmado": true}, pin)
+	w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11", "confirmado": true}, pin)
 	if w.Code != 202 {
 		t.Fatal(w.Code, w.Body)
 	}
@@ -1758,7 +1758,7 @@ func TestClienteSinMedirSaleNull(t *testing.T) {
 		APs: []lectura.AP{{Nombre: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Radios: []lectura.Radio{}}}}, 0)
 	quiero := map[string]string{
 		mac(41): `null null null null null null null`,
-		mac(42): `"red" "6 GHz" null -60 20 100 "regular"`, // 1.17: gana la peor (SNR 20 es regular)
+		mac(42): `"red" "6 GHz" null -60 20 100 "regular"`, // Gana la peor (SNR 20 es regular)
 		mac(43): `"red" "2.4 GHz" 6 -80 9 20 "mala"`,
 	}
 	var vivo []map[string]any
@@ -2444,7 +2444,7 @@ func TestCuerpoMuyGrande(t *testing.T) {
 	}
 }
 
-// B9 (1.16): el error de una fuente lleva direcciones y usuarios del recolector. Completo, solo al admin; al lector y a la pared, el
+// B9: el error de una fuente lleva direcciones y usuarios del recolector. Completo, solo al admin; al lector y a la pared, el
 // texto público. Igual en GET /ajustes/fuentes y en el evento `fuente`.
 func TestErrorDeFuentePublico(t *testing.T) {
 	b := nuevoBanco(t)
@@ -2478,7 +2478,7 @@ func TestErrorDeFuentePublico(t *testing.T) {
 	}
 }
 
-// 1.16: la pared ya no lee las computadoras (sistema, servicios y parches).
+// La pared ya no lee las computadoras (sistema, servicios y parches).
 func TestParedSinComputadoras(t *testing.T) {
 	b := nuevoBanco(t)
 	for rol, k := range map[string]int{"admin": 200, "lector": 200, "pared": 403} {
@@ -2488,7 +2488,7 @@ func TestParedSinComputadoras(t *testing.T) {
 	}
 }
 
-// B13 (1.16): la energía trae sus huecos (aquí, todo: no hay lecturas).
+// B13: la energía trae sus huecos (aquí, todo: no hay lecturas).
 func TestEnergiaDiceSusHuecos(t *testing.T) {
 	b := nuevoBanco(t)
 	var e api.Energia
@@ -2498,7 +2498,7 @@ func TestEnergiaDiceSusHuecos(t *testing.T) {
 	}
 }
 
-// 1.16: cambiar el flujo de un equipo con contraseña de video sin PIN la deja en «falta»; con PIN bueno se queda; con uno malo no
+// Cambiar el flujo de un equipo con contraseña de video sin PIN la deja en «falta»; con PIN bueno se queda; con uno malo no
 // cambia nada.
 func TestEditarCamaraSinPINQuitaElSecreto(t *testing.T) {
 	b := nuevoBanco(t)
@@ -2535,7 +2535,7 @@ func TestEditarCamaraSinPINQuitaElSecreto(t *testing.T) {
 	}
 }
 
-// Menor (1.16): entrar con una cookie vigente cierra la sesión de esa cookie: no se quedan dos abiertas por el mismo aparato.
+// Menor: entrar con una cookie vigente cierra la sesión de esa cookie: no se quedan dos abiertas por el mismo aparato.
 func TestEntrarCierraLaAnterior(t *testing.T) {
 	b := nuevoBanco(t)
 	vieja := b.galleta["lector"]
@@ -2548,7 +2548,7 @@ func TestEntrarCierraLaAnterior(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: si en las últimas 24 h se descartó un CONFIG_I por su tope por minuto, Salud lo dice.
+// Si en las últimas 24 h se descartó un CONFIG_I por su tope por minuto, Salud lo dice.
 func TestSaludAvisaElTopeDelConfig(t *testing.T) {
 	b := nuevoBanco(t)
 	hay := func() bool {

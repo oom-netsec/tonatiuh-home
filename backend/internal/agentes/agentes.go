@@ -1,4 +1,4 @@
-// Package agentes da de alta, rota y revoca la credencial MQTT del agente de cada equipo (contrato 1.14). La contraseña se ve una sola
+// Package agentes da de alta, rota y revoca la credencial MQTT del agente de cada equipo. La contraseña se ve una sola
 // vez; aquí queda su hash, en ajustes (sin tabla nueva), y en <carpeta>/agentes.json para que el host arme el passwd y la ACL de mosquitto.
 package agentes
 
@@ -64,7 +64,7 @@ type Servicio struct {
 	escrito   string               // el «cambiado» del último agentes.json escrito
 	sucio     bool                 // no se pudo escribir: lo guardado no está en el archivo
 	revocados map[string]Agente    // revocados que el broker aún no acusa
-	aplicados map[string]time.Time // equipo → cuándo vio el núcleo el acuse de su credencial (hora de la Pi); sin él, pendiente (1.16)
+	aplicados map[string]time.Time // equipo → cuándo vio el núcleo el acuse de su credencial (hora del servidor); sin él, pendiente
 }
 
 // Nuevo: lo guardado, y el archivo del host al día.
@@ -94,7 +94,7 @@ func Nuevo(ctx context.Context, b *base.Base, bit *bitacora.Bitacora, carpeta st
 	return s, nil
 }
 
-// Usuario de MQTT de un equipo: agente- y su id entero en hex, sin guiones (1.20: antes las 12 últimas cifras, que podían chocar con
+// Usuario de MQTT de un equipo: agente- y su id entero en hex, sin guiones (antes las 12 últimas cifras, que podían chocar con
 // ids escritos a mano).
 func Usuario(equipo string) string {
 	return "agente-" + strings.ToLower(strings.ReplaceAll(equipo, "-", ""))
@@ -121,7 +121,7 @@ func (s *Servicio) Lista() []Agente {
 }
 
 // Ordenes: quién es quién, para el recolector; un revocado ya no está. Desde: cuándo se vio el acuse de su credencial; sin acuse,
-// pendiente (1.16: lo que llegue antes puede ser del revocado, que tiene el mismo usuario).
+// pendiente (lo que llegue antes puede ser del revocado, que tiene el mismo usuario).
 func (s *Servicio) Ordenes() []lectura.AgenteOrden {
 	s.mu.Lock()
 	s.pendiente()
@@ -239,7 +239,7 @@ func (s *Servicio) cambiar(ctx context.Context, equipo string, a *Agente, que, q
 	return nil
 }
 
-// QuitarEn: la credencial de un equipo que se retira o se borra se va en la misma transacción del inventario (revisión de 1.14).
+// QuitarEn: la credencial de un equipo que se retira o se borra se va en la misma transacción del inventario.
 // despues se llama ya guardado; sin agente, nil y nada que hacer.
 func (s *Servicio) QuitarEn(ctx context.Context, tx base.Consultor, equipo, quien, desde string) (despues func(), err error) {
 	s.mu.Lock()

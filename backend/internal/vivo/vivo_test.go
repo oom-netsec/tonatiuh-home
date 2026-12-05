@@ -466,7 +466,7 @@ func TestOrdenes(t *testing.T) {
 	if len(o.Camaras) != 2 || o.Camaras[1].Flujo != id(5)+"-2" || o.Camaras[1].Canal != 2 {
 		t.Fatal(o.Camaras)
 	}
-	if o.Camaras[0].SinSecreto || !o.Camaras[1].SinSecreto { // 1.16: sin la contraseña puesta, el recolector no usa la guardada
+	if o.Camaras[0].SinSecreto || !o.Camaras[1].SinSecreto { // Sin la contraseña puesta, el recolector no usa la guardada
 		t.Fatal("sinSecreto:", o.Camaras)
 	}
 }

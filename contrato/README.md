@@ -73,8 +73,9 @@ Primera versión del producto. Rompe con lo anterior sin migración: no hay inst
 - `GET /primer-arranque` puede dar 503 `error.sin_datos.ca` mientras la puerta no haya generado la CA local.
 - Textos nuevos: `error.pin.formato`, `error.pin.puesto` (los da `POST /pin/fijar` del ejecutor) y `error.sin_datos.ca`.
 - `sondas` e `internet`: su bloque pasa a opcional (`'si?'`), por ser de fábrica; en la configuración del recolector, `false` los apaga.
-- Fuera los nombres de la casa en los textos y las descripciones: el TP-Link y el switch se llaman solo así, sin cuarto ni modelo; las descripciones ya no citan versiones 1.x. `lugar.estudio` pasa a `lugar.wifi_tplink`.
+- Fuera los nombres de la casa en los textos y las descripciones: el TP-Link y el switch se llaman solo así, sin cuarto ni modelo; las descripciones ya no citan versiones 1.x. La clave del lugar «Wi-Fi del TP-Link» pasa a `lugar.wifi_tplink`.
 - `descubrimiento` también toma `wsd.carpeta` (la carpeta compartida con el descubridor para WS-Discovery). Texto nuevo `lugar.red` («en la red»).
 - `plantillas.yaml`: `prohibidos` viene vacío; los puertos de cada casa van en `protegidos.json`.
 - `agentes.yaml`: sin referencias a la casa; TLS con la CA propia del broker, que genera el núcleo.
 - `GET /red/observados` ya no lo ve la pared, solo admin y lector: trae las IP y MAC de toda la red.
+- Primer arranque: `pendiente` es true mientras falte la cuenta admin o el PIN. Si hay admin y el ejecutor no tiene PIN, el núcleo reabre el asistente con un código nuevo (en `primer-arranque.txt`); al terminar solo se fija el PIN y no se crea otra cuenta. Sin PIN, el ejecutor rechaza toda escritura.

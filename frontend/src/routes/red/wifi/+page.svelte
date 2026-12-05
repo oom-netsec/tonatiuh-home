@@ -30,7 +30,7 @@
   const rBlo = usarBloqueos(), fuera = $derived(new Map(rBlo.datos?.bloqueados?.map((b) => [b.mac, b]))), bloquea = $derived(sesion.puede('cambiarBloqueoWifi') && !!rBlo.datos && rBlo.datos.estado !== 'no_configurado');
   let quita = $state<string | null>(null);
   let ap = $state(page.url.searchParams.get('ap') ?? ''), q = $state(page.url.searchParams.get('q') ?? '');
-  $effect(() => enDireccion({ ap, q })); // el regreso desde un equipo los conserva (1.20)
+  $effect(() => enDireccion({ ap, q })); // el regreso desde un equipo los conserva
   const eq = usarEquipos(), sw = usarSwitch();
   const medidos = $derived((rCli.datos ?? []).flatMap((c) => (c.rssi === null ? [] : [c.rssi])));
   const prom = $derived(medidos.length ? Math.round(medidos.reduce((a, b) => a + b, 0) / medidos.length) : null);

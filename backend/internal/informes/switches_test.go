@@ -7,7 +7,7 @@ import (
 	"tonatiuh/backend/internal/syslogred"
 )
 
-// Enlaces y reinicios del switch salen solo del syslog del principal: otro switch con los mismos nombres de puerto no se mezcla (1.12).
+// Enlaces y reinicios del switch salen solo del syslog del principal: otro switch con los mismos nombres de puerto no se mezcla.
 func TestSoloElSyslogDelPrincipalEsDelSwitch(t *testing.T) {
 	m := func(equipo, cisco, texto string) syslogred.Mensaje {
 		return syslogred.Mensaje{Recibido: time.Unix(1_800_000_000, 0).UTC().Format(time.RFC3339), Equipo: equipo, Cisco: cisco, Texto: texto}

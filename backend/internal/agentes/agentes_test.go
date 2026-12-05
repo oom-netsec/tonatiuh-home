@@ -125,7 +125,7 @@ func TestTopeYSinCarpeta(t *testing.T) {
 	}
 }
 
-// El host acusa en aplicado.json (Release, 1.14): hasta que su «cambiado» sea el último que escribió el núcleo, el broker está pendiente.
+// El host acusa en aplicado.json (Release): hasta que su «cambiado» sea el último que escribió el núcleo, el broker está pendiente.
 func acusar(t *testing.T, carpeta, cambiado string) {
 	t.Helper()
 	d, _ := json.Marshal(map[string]string{"cambiado": cambiado, "aplicado": "2026-12-02T18:00:00Z"})

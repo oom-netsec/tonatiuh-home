@@ -1,4 +1,4 @@
-// Bloquear en el Wi-Fi (contrato 1.9) y ficha de equipo (1.10).
+// Bloquear en el Wi-Fi y ficha de equipo.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { entrar, expect, ir, test, uid } from './base';
@@ -97,10 +97,10 @@ test('estados: sin configurar dice qué falta y no ofrece nada; lista nula no es
   await casa.sim({ silencio: true, bloqueo: { estado: 'no_configurado' } });
   await entrar(page, casa);
   await ir(page, casa, '/red/wifi');
-  await expect(blo(page)).toContainText('Falta en la Pi: la llave, la huella del controlador y la lista de intocables.');
+  await expect(blo(page)).toContainText('Falta en el servidor: la llave, la huella del controlador y la lista de intocables.');
   await expect(page.getByRole('button', { name: /^(Bloquear|Desbloquear)/ })).toHaveCount(0);
   await expect(blo(page)).not.toContainText('Nadie está bloqueado');
-  await expect((await abre(page, casa, TEL)).getByRole('status')).toContainText('no está configurado en la Pi');
+  await expect((await abre(page, casa, TEL)).getByRole('status')).toContainText('no está configurado en el ejecutor');
   await casa.sim({ bloqueo: { estado: 'no_contesta', nunca: true } });
   await ir(page, casa, '/red/wifi');
   await expect(blo(page)).toContainText('No se sabe a quién bloquea');
@@ -129,8 +129,9 @@ test('si el controlador tarda, lo dice y se completa solo al llegar la lista', a
   await ir(page, casa, '/red/wifi');
   await expect(blo(page)).toContainText('Todavía se está leyendo');
   tarda = false;
-  await casa.sim({ evento: 'inventario', datos: { objeto: 'bloqueos', id: '', revision: 2 } });
-  await expect(blo(page).locator('.lista > li', { hasText: 'Tableta ejemplo' })).toBeVisible();
+  // La página recién cargada abre su conexión en vivo al rato: un evento mandado antes no le llega. Se reenvía hasta que llega.
+  let revision = 2;
+  await expect(async () => { await casa.sim({ evento: 'inventario', datos: { objeto: 'bloqueos', id: '', revision: revision++ } }); await expect(blo(page).locator('.lista > li', { hasText: 'Tableta ejemplo' })).toBeVisible({ timeout: 1000 }); }).toPass();
 });
 
 test('los avisos generales salen siempre, aunque los de la MAC vengan vacíos', async ({ page, casa }) => {
@@ -150,7 +151,7 @@ test('en la lista de clientes: lo puesto a mano se marca y se desbloquea ahí; l
   await ir(page, casa, '/red/wifi');
   const fila = (t: string) => page.locator('tbody tr', { hasText: t });
   await expect(fila('192.0.2.163').locator('.chip')).toHaveText('Excluido por el controlador');
-  await expect(fila('192.0.2.163').getByRole('button', { name: /bloquear/i })).toHaveCount(0); // la ficha Wi-Fi (1.17) sí se ofrece
+  await expect(fila('192.0.2.163').getByRole('button', { name: /bloquear/i })).toHaveCount(0); // la ficha Wi-Fi sí se ofrece
   await expect(fila('Tableta ejemplo').locator('.chip')).toHaveText('Bloqueado');
   await fila('Tableta ejemplo').getByRole('button', { name: /^Desbloquear/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Podrá volver a entrar');
@@ -294,7 +295,7 @@ for (const idioma of ['es', 'en']) test(`${idioma}: bloqueados, ventana, ficha y
   await ir(page, casa, '/equipos?etiqueta=sala&agrupa=etiqueta'); await page.waitForTimeout(700); await revisa('equipos');
 });
 
-test('cámara ONVIF (1.13): se ve como tal al editar y su flujo no se toca si no se cambia', async ({ page, casa }) => {
+test('cámara ONVIF: se ve como tal al editar y su flujo no se toca si no se cambia', async ({ page, casa }) => {
   await casa.sim({ silencio: true });
   const mandados: any[] = [];
   page.on('request', (r) => { if (r.method() === 'PATCH') mandados.push(r.postDataJSON().cambios); });
@@ -319,7 +320,7 @@ test('cámara ONVIF (1.13): se ve como tal al editar y su flujo no se toca si no
   expect(mandados[0]).not.toHaveProperty('flujos');
 });
 
-test('lo leído por el agente de una PC (1.14) dice de dónde salió', async ({ page, casa }) => {
+test('lo leído por el agente de una PC dice de dónde salió', async ({ page, casa }) => {
   await casa.sim({ silencio: true });
   await page.route(`**/api/v1/equipos/${uid(8)}`, async (r) => {
     if (r.request().method() !== 'GET') return r.fallback();

@@ -80,7 +80,7 @@ func TestFabricanteOUI(t *testing.T) {
 	oui := filepath.Join(b.datos, "oui.txt")
 	os.WriteFile(oui, []byte("OUI\n00-00-5E   (hex)\t\tFabricante Ejemplo\n"), 0o644)
 	b.s.OUI = ouilista.Nueva(oui)
-	b.lote(lectura.Observados, lectura.DatosObservados{Equipos: []lectura.Observado{{IP: "192.0.2.40", MAC: "00:00:5e:00:53:a0", Nombre: "Laptop 1"}, {IP: "192.0.2.41", MAC: "00:00:5e:00:53:a1"}}}, 0)
+	b.lote(lectura.Observados, lectura.DatosObservados{Equipos: []lectura.Observado{{IP: "192.0.2.40", MAC: "00:00:5e:00:53:a0", Nombre: "Equipo 1"}, {IP: "192.0.2.41", MAC: "00:00:5e:00:53:a1"}}}, 0)
 	var ob []struct {
 		Mac            string
 		Fabricante     *string
@@ -95,7 +95,7 @@ func TestFabricanteOUI(t *testing.T) {
 		}
 		n[x.Mac] = *x.NombreSugerido
 	}
-	if n["00:00:5e:00:53:a0"] != "Laptop 1" || n["00:00:5e:00:53:a1"] != "Fabricante Ejemplo" {
+	if n["00:00:5e:00:53:a0"] != "Equipo 1" || n["00:00:5e:00:53:a1"] != "Fabricante Ejemplo" {
 		t.Fatal(n)
 	}
 	var pa []struct{ Mac, Donde string }

@@ -28,7 +28,7 @@ type conectorVisto struct {
 func TestConectoresJuntaLoDelRecolectorConSusFuentes(t *testing.T) {
 	b := nuevoBanco(t)
 	k37, k2048 := 37, 2048
-	desde := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) // 1.20: desde cuándo se mide, guardado en el recolector
+	desde := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) // Desde cuándo se mide, guardado en el recolector
 	b.re.conectores = []recolector.EstadoConector{{ID: "cisco-ewc", Estado: "corre", Falta: []string{}, MayorKb: &k2048, MayorKbDesde: &desde}, {ID: "cisco-ios", Estado: "corre", Falta: []string{}, MayorKb: &k37},
 		{ID: "bambu", Estado: "incompleto", Falta: []string{"BAMBU_TOKEN"}, Error: "falta BAMBU_TOKEN"}, {ID: "ipp", Estado: "apagado", Falta: []string{}}}
 	if _, err := b.v.Recibir(ctx, lectura.Lote{Fuente: lectura.WiFi, Cuando: b.ahora(), CadaS: 60, Error: "lectura de 2048 KB, tope 1024"}); err != nil {
@@ -82,7 +82,7 @@ func TestConectoresJuntaLoDelRecolectorConSusFuentes(t *testing.T) {
 	}
 }
 
-// La fuente de otro switch cuenta para cisco-ios: si cae, el conector lo dice (1.12).
+// La fuente de otro switch cuenta para cisco-ios: si cae, el conector lo dice.
 func TestOtroSwitchCaidoSeVeEnSuConector(t *testing.T) {
 	b := nuevoBanco(t)
 	b.re.conectores = []recolector.EstadoConector{{ID: "cisco-ios", Estado: "corre", Falta: []string{}}}
@@ -96,7 +96,7 @@ func TestOtroSwitchCaidoSeVeEnSuConector(t *testing.T) {
 	}
 }
 
-// Un conector que corre pero dejó fuera un switch mal puesto lo dice: aviso, con por qué (revisión de 1.12).
+// Un conector que corre pero dejó fuera un switch mal puesto lo dice: aviso, con por qué.
 func TestConectorQueCorreConAvisos(t *testing.T) {
 	b := nuevoBanco(t)
 	b.re.conectores = []recolector.EstadoConector{{ID: "cisco-ios", Estado: "corre", Falta: []string{}, Error: "switch «bodega» fuera: no tiene host"}}

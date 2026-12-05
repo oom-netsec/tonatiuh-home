@@ -10,7 +10,7 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Contrato 1.13: un flujo rtsp u onvif se da de alta y se lee con lo suyo; uno Tapo sale como hoy (sin ruta, puerto ni perfil).
+// Un flujo rtsp u onvif se da de alta y se lee con lo suyo; uno Tapo sale como hoy (sin ruta, puerto ni perfil).
 func TestAltaDeCamaraGenerica(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()

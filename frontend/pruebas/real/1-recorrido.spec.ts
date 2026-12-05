@@ -29,7 +29,7 @@ test('entrada: contraseña mala, buena, salir y secciones con el teclado', async
   await page.getByRole('button', { name: 'Salir' }).click();
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   expect(espia.quejas).toEqual([]);
-  expect(espia.respuestas.map((x) => `${x.estado} ${x.metodo} ${x.ruta}`).filter((x) => !/^401 .*\/sesion$/.test(x))).toEqual([]);
+  expect(espia.respuestas.map((x) => `${x.estado} ${x.metodo} ${x.ruta}`).filter((x) => !/^401 .*\/sesion$/.test(x) && !/^503 GET .*\/primer-arranque$/.test(x))).toEqual([]); // sin puerta en el ensayo no hay CA: sin_datos.ca
 });
 
 for (const rol of ['admin', 'lector', 'pared'] as Rol[])
@@ -78,7 +78,7 @@ test('las fuentes y las métricas salen con nombre', async ({ page, casa }) => {
 test('cámaras: el estado es el de cada cámara y, sin video, lo dice', async ({ page, casa, espia }) => {
   await casa.sesion(page.context(), 'admin');
   const eq = (await casa.pedir('admin', 'GET', '/equipos')).datos;
-  for (const n of ['Cámara', 'DVR']) await casa.pedir('admin', 'PUT', `/equipos/${eq.find((e: any) => e.nombre === n).id}/secreto`, { usuario: 'camara', contrasena: 'de-ensayo-123' }, true).catch((x) => console.log('  secreto:', String(x)));
+  for (const n of ['Cámara ejemplo', 'DVR ejemplo']) await casa.pedir('admin', 'PUT', `/equipos/${eq.find((e: any) => e.nombre === n).id}/secreto`, { usuario: 'camara', contrasena: 'de-ensayo-123' }, true).catch((x) => console.log('  secreto:', String(x)));
   await hasta('las cámaras en línea', async () => (await casa.pedir('lector', 'GET', '/camaras')).some((c: any) => c.estado === 'ok'), 90_000);
   await ir(page, casa, '/camaras');
   const l = await casa.pedir('lector', 'GET', '/camaras');

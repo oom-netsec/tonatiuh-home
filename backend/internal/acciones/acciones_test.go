@@ -86,7 +86,7 @@ func (f *falso) Pedir(ctx context.Context, metodo, ruta string, datos, destino a
 			*d = f.disp
 		}
 	case *map[string]ordenes.Protegido:
-		*d = map[string]ordenes.Protegido{"Gi0/3": {Aviso: "x"}}
+		*d = map[string]ordenes.Protegido{"Gi0/7": {Aviso: "x"}}
 	case *[]string:
 		*d = f.switches
 	}
@@ -230,7 +230,7 @@ func TestCortarLaConexionNoBorraElRastro(t *testing.T) {
 	if err := x.a.PIN(c, "1", "jefe", "192.0.2.9", "borrar", "x"); fallo.De(err) == nil {
 		t.Fatal(err)
 	}
-	c, cortar = context.WithCancel(ctx) // 1.16: se corta mientras el ejecutor contesta, no antes de llegar a él
+	c, cortar = context.WithCancel(ctx) // Se corta mientras el ejecutor contesta, no antes de llegar a él
 	x.f.alPedir = cortar
 	x.a.Ejecutar(c, ordenes.Accion{Accion: "apagar", Puerto: texto("Gi0/9"), PIN: "1", Origen: "192.0.2.9"}, "jefe")
 	if r := x.rastro(t); strings.Count(r, "PIN incorrecto") != 2 || !slices.Contains(x.f.pide, "POST /acciones") {
@@ -262,16 +262,16 @@ func TestDisponiblesNoPregunta(t *testing.T) {
 	}
 	x.a.Refrescar()
 	for range 5 {
-		if d, err := x.a.Disponibles(); err != nil || len(d) != 1 || x.a.Protegidos()["Gi0/3"].Aviso == "" {
+		if d, err := x.a.Disponibles(); err != nil || len(d) != 1 || x.a.Protegidos()["Gi0/7"].Aviso == "" {
 			t.Fatal(d, err)
 		}
 	}
-	if len(x.f.pide) != 3 { // protegidos, disponibles y a qué otros switches escribe (1.12): solo al refrescar
+	if len(x.f.pide) != 3 { // protegidos, disponibles y a qué otros switches escribe: solo al refrescar
 		t.Fatal(x.f.pide)
 	}
 	x.f.sinLeer = firma.ErrSinRespuesta
 	x.a.Refrescar()
-	if _, err := x.a.Disponibles(); fallo.De(err) == nil || fallo.De(err).HTTP != 503 || x.a.Protegidos()["Gi0/3"].Aviso == "" {
+	if _, err := x.a.Disponibles(); fallo.De(err) == nil || fallo.De(err).HTTP != 503 || x.a.Protegidos()["Gi0/7"].Aviso == "" {
 		t.Fatal("con el switch mudo: 503, y los protegidos siguen", err)
 	}
 	x.f.sinLeer = nil
@@ -526,7 +526,7 @@ func TestLoCrudoSoloALaBitacora(t *testing.T) {
 	}
 }
 
-// B17 y B18 (1.16), con un segundo switch con escritura: el asiento final dice de qué switch es, y «sin guardar» del principal no lo
+// B17 y B18, con un segundo switch con escritura: el asiento final dice de qué switch es, y «sin guardar» del principal no lo
 // apaga un «guardar» en otro.
 func TestOtroSwitchEnElAsientoYSinGuardar(t *testing.T) {
 	x := nuevo(t)
@@ -561,7 +561,7 @@ func TestOtroSwitchEnElAsientoYSinGuardar(t *testing.T) {
 	}
 }
 
-// Menor (1.16): si el principal se come su tiempo, los otros switches tienen el suyo: no quedan «todavía no se lee».
+// Menor: si el principal se come su tiempo, los otros switches tienen el suyo: no quedan «todavía no se lee».
 func TestRefrescarCadaSwitchSuTiempo(t *testing.T) {
 	x := nuevo(t)
 	defer func(d time.Duration) { topeDisp = d }(topeDisp)
@@ -575,7 +575,7 @@ func TestRefrescarCadaSwitchSuTiempo(t *testing.T) {
 	}
 }
 
-// Menor (1.16): una acción suelta que acabó «no se sabe» (el ejecutor ya no la conoce) pudo cambiar la configuración: cuenta como sin
+// Menor: una acción suelta que acabó «no se sabe» (el ejecutor ya no la conoce) pudo cambiar la configuración: cuenta como sin
 // guardar.
 func TestNoSeSabeCuentaSinGuardar(t *testing.T) {
 	x := nuevo(t)

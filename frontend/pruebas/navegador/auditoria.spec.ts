@@ -420,7 +420,7 @@ test('editor tras un 409: el enlace que agregó el otro se enseña y «Poner lo 
   }, [uid(14), uid(15)]);
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   const d = page.getByRole('dialog', { name: 'Alguien guardó antes que tú' });
-  await expect(d.getByRole('row').filter({ hasText: /Enlace Cámara Entrada – Cámara Garage/ })).toBeVisible();
+  await expect(d.getByRole('row').filter({ hasText: /Enlace Cámara Entrada – Cámara Cochera/ })).toBeVisible();
   await d.getByRole('button', { name: /Poner lo mío encima/ }).click();
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Diagrama guardado.')).toBeVisible();

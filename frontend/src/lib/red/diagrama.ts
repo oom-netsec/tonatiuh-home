@@ -69,7 +69,7 @@ export function uuid7(ahora = Date.now()): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** El grupo automático «Dispositivos comunes» (1.20): lo llena el núcleo, no se guarda, no se mueve ni se renombra. */
+/** El grupo automático «Dispositivos comunes»: lo llena el núcleo, no se guarda, no se mueve ni se renombra. */
 export const AUTO = '00000000-0000-4000-8000-00000000c0e5';
 const MARGEN = 34, CABEZA = 56, HUECO = 24;
 /** Sus equipos en rejilla dentro del ancho que da el núcleo (al menos una columna), y el alto que les cabe. */

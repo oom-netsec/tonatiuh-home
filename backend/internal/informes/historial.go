@@ -437,7 +437,7 @@ type PuertoPoE struct {
 }
 
 // Energia que entrega el switch por PoE: promedio por hora de los últimos 30 días.
-// huecos (1.16): tramos sin lectura del switch, que no cuentan como cero.
+// huecos: tramos sin lectura del switch, que no cuentan como cero.
 func (b Base) Energia(ctx context.Context, puertos []lectura.Puerto) (total PuertoPoE, horas int, lista []PuertoPoE, huecos [][2]int64, err error) {
 	ini := b.ahora() - series.DiasCrudo*series.Dia
 	if huecos, err = b.S.Huecos(ctx, ini, b.ahora()+1, gracia, "sw.poe_w"); err != nil {
@@ -498,7 +498,7 @@ func (b Base) Foto(ctx context.Context, ts int64, puertos []lectura.Puerto) (cli
 		return
 	}
 	sale = []PuertoFoto{}
-	if len(tr) == 0 { // sin lectura del switch cerca: no se inventa cómo estaban (1.16)
+	if len(tr) == 0 { // sin lectura del switch cerca: no se inventa cómo estaban
 		return
 	}
 	for _, p := range puertos {

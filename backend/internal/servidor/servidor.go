@@ -55,8 +55,8 @@ type Config struct {
 	Version string
 	Commit  string
 	Ahora   func() time.Time
-	Datos   string // carpeta del núcleo: ahí van datos/importaciones (1.15)
-	Avisos  string // lo que release deja dicho: ahí está disponible.json (1.15)
+	Datos   string // carpeta del núcleo: ahí van datos/importaciones
+	Avisos  string // lo que release deja dicho: ahí está disponible.json
 	CA      string // certificado de la CA local (DER o PEM): una ruta, o una URL http(s) de la puerta por la red interna (0.1)
 	Ajustes string // carpeta de ajustes.json, que lee el recolector; vacía, Datos
 }
@@ -86,9 +86,9 @@ type Servidor struct {
 	Agenda      *programadas.Servicio      // cambios programados
 	Bloqueos    *bloqueos.Servicio         // en el Wi-Fi
 	Software    *versiones.Servicio        // lo que cada equipo dice de sí mismo
-	Agentes     *agentes.Servicio          // credenciales de los agentes (1.14)
+	Agentes     *agentes.Servicio          // credenciales de los agentes
 	Propios     func() []informes.Hallazgo // lo que el núcleo sabe de sí mismo (bitácora)
-	Desde       time.Time                  // cuándo arrancó por primera vez esta versión (1.15); cero si no se sabe
+	Desde       time.Time                  // cuándo arrancó por primera vez esta versión; cero si no se sabe
 	Primer      *primer.Primer             // el asistente del primer arranque (0.1)
 	primerHecho primerHecho
 
@@ -257,7 +257,7 @@ func fechaP(ts *int64) *time.Time {
 }
 
 // medido: cero es que no se midió (canal, SNR y velocidad de un cliente Wi-Fi).
-// mbps del controlador (entera) como número del contrato (1.19); 0 es «sin dato».
+// mbps del controlador (entera) como número del contrato; 0 es «sin dato».
 func mbps(n int) *float64 {
 	if n == 0 {
 		return nil
@@ -434,7 +434,7 @@ func (s *Servidor) cliente(c lectura.Cliente) api.ClienteWifi {
 	if c.SNR > 0 {
 		porSnr = wifi.CalidadSNR(float64(c.SNR))
 	}
-	if q := api.ClienteWifiCalidad(wifi.Peor(porRssi, porSnr)); q != "" { // 1.17: gana la peor
+	if q := api.ClienteWifiCalidad(wifi.Peor(porRssi, porSnr)); q != "" { // Gana la peor
 		r.Calidad = &q
 	}
 	if c.Protocolo != "" {
@@ -445,8 +445,8 @@ func (s *Servidor) cliente(c lectura.Cliente) api.ClienteWifi {
 	return r
 }
 
-// clienteTplink en la lista del Wi-Fi (1.17): «vía TP-Link estudio», sin señal ni calidad (su firmware no la da).
-// 1.19: con su velocidad, «desde» (leido menos el tiempo conectado) y el SSID de su banda; no se bloquea.
+// clienteTplink en la lista del Wi-Fi: «vía TP-Link», sin señal ni calidad (su firmware no la da).
+// Con su velocidad, «desde» (leido menos el tiempo conectado) y el SSID de su banda; no se bloquea.
 func (s *Servidor) clienteTplink(c lectura.ClienteTplink, leido time.Time) api.ClienteWifi {
 	inv, via := s.Inventario.Foto(), api.ClienteWifiViaTplink
 	r := api.ClienteWifi{Mac: c.MAC, Equipo: idEquipo(inv.DeMAC(c.MAC)), Nombre: texto(cmp.Or(inv.Nombre(c.MAC), c.Nombre)), Ip: texto(c.IP), Ap: apTplink, Via: &via,
@@ -465,7 +465,7 @@ const apTplink = lectura.APTplink
 // EventoRed en la forma del contrato (también sale por el flujo en vivo).
 func (s *Servidor) EventoRed(e series.Evento) api.EventoRed {
 	r := api.EventoRed{Cuando: fecha(e.TS), Tipo: api.EventoRedTipo(e.Tipo), Objeto: e.Objeto, Equipo: idEquipo(s.Inventario.Foto().DeMAC(e.Objeto)), De: s.lugarDe(e.De), A: s.lugarDe(e.A)}
-	if c, p, ok := lectura.DeOtroSwitch(e.Objeto); ok { // un puerto de otro switch: su clave aparte (1.12)
+	if c, p, ok := lectura.DeOtroSwitch(e.Objeto); ok { // un puerto de otro switch: su clave aparte
 		r.Switch, r.Objeto = &c, p
 		if d, _ := s.Vivo.Foto().DeSwitch(c); d != nil {
 			for _, x := range d.Puertos {

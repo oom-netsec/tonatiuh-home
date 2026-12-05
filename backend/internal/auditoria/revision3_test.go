@@ -127,7 +127,7 @@ func TestHuellaLlevaElComando(t *testing.T) {
 		}
 		return s
 	}
-	if de(quita(buena, "snmp-server view W vmMembershipEntry.2.10101 excluded")) == de(quita(buena, "snmp-server view W vmMembershipEntry.2.10101 excluded", "snmp-server view W vmMembershipEntry.2.10103 excluded")) {
+	if de(quita(buena, "snmp-server view W vmMembershipEntry.2.10108 excluded")) == de(quita(buena, "snmp-server view W vmMembershipEntry.2.10108 excluded", "snmp-server view W vmMembershipEntry.2.10107 excluded")) {
 		t.Error("falta más y la huella es la misma")
 	}
 }

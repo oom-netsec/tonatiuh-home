@@ -18,7 +18,7 @@ func tiposDe(ev []Evento, mac string) (r []string) {
 	return r
 }
 
-// Revisión de 1.19: cada fuente cierra solo lo suyo. La vuelta del TP-Link no da por idos a los del controlador (tampoco al arrancar
+// Cada fuente cierra solo lo suyo. La vuelta del TP-Link no da por idos a los del controlador (tampoco al arrancar
 // con su lote primero) ni los estira; la del controlador no toca a los del TP-Link. Quien falta en una vuelta buena de su fuente, se fue.
 func TestCadaFuenteCierraSoloLoSuyo(t *testing.T) {
 	s, abrir, _ := nueva(t)
@@ -59,7 +59,7 @@ func TestTramoDelTplinkASuRitmo(t *testing.T) {
 	}
 }
 
-// 1.20: Visto de una MAC, sin copiar todo el mapa; igual que en Vistos.
+// Visto de una MAC, sin copiar todo el mapa; igual que en Vistos.
 func TestVistoDeUna(t *testing.T) {
 	s, _, _ := nueva(t)
 	tp := lectura.Cliente{MAC: "00:00:5e:00:53:62", AP: lectura.APTplink, Banda: "5 GHz", RSSI: lectura.SinSenal}

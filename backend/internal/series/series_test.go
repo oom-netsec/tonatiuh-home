@@ -508,7 +508,7 @@ func TestInundacionDeMACsConTope(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: al llegar al tope no se ciega el detector. Sale la vista hace más tiempo (nunca una del inventario), la nueva
+// Al llegar al tope no se ciega el detector. Sale la vista hace más tiempo (nunca una del inventario), la nueva
 // entra, y queda dicho cuándo se topó.
 func TestTopeDeMACsDesalojaLaMasVieja(t *testing.T) {
 	s, _, _ := nueva(t)

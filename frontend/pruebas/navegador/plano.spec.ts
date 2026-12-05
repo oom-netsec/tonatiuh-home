@@ -133,7 +133,7 @@ for (const [an, al] of [[390, 844], [834, 1194], [1600, 900]] as const) test(`cu
   }
 });
 
-const LARGO = 'Se cayó solo Link-to-Proveedor (Gi0/1) 3 veces';
+const LARGO = 'Se cayó solo Uplink-modem (Gi0/8) 3 veces';
 /** Un mal día: varios caídos juntos y un incidente de título largo. */
 async function malDia(page: Page) {
   const caidos: Record<string, [string, string, number, number]> = { [uid(17)]: ['DVR', 'p1', 60, 560], [uid(12)]: ['Tapo Patio', 'p1', 90, 575], [uid(21)]: ['Router del cuarto', 'pb', 190, 265], [uid(13)]: ['Tapo Sala', 'pb', 200, 290], [uid(19)]: ['Telefono-1 de la recámara', 'p1', 70, 580] };
@@ -234,7 +234,7 @@ test('la isométrica y la 3D no están en espejo: calle abajo a la izquierda, mu
     if (nivel === 'tresd') await page.locator('.casa canvas').waitFor({ timeout: 15_000 });
     await page.waitForTimeout(2500);
     const en = async (n: string) => centro(page.getByRole('button', { name: new RegExp(`^${n},`) }));
-    const [cx, cy] = await en('Cámara Garage'), [ex, ey] = await en('Impresora de tinta'), [sx, sy] = await en('Sensor de cisterna');
+    const [cx, cy] = await en('Cámara Cochera'), [ex, ey] = await en('Impresora de tinta'), [sx, sy] = await en('Sensor de cisterna');
     expect(cx).toBeLessThan(ex); expect(cy).toBeGreaterThan(ey); // la calle, abajo y a la izquierda del fondo
     expect(sx).toBeLessThan(cx); expect(sy).toBeLessThan(cy); // x = 60 (muro exterior) a la izquierda de x = 750 (vecino)
   }

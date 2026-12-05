@@ -19,7 +19,7 @@ type clase struct {
 
 const huecoNormal = 150
 
-// El nombre de un puerto (el que da el switch) y la clave de un switch que no es el principal (contrato 1.12).
+// El nombre de un puerto (el que da el switch) y la clave de un switch que no es el principal.
 const (
 	nombrePuerto = `[A-Za-z0-9][A-Za-z0-9./:-]{0,31}`
 	clave        = `[a-z][a-z0-9-]{0,23}`
@@ -34,7 +34,7 @@ func deOtroSwitch(k string) bool {
 var clases = []clase{
 	{regexp.MustCompile(`^ap\.[^.]+\.clientes$`), "clientes", 0, 0, huecoNormal},                         // estadísticas (máximo del día), gráficas
 	{regexp.MustCompile(`^ap\.[^.]+\.[0-9.]+\.uso_canal$`), "%", 2, 0, huecoNormal},                      // salud: canal_lleno
-	{regexp.MustCompile(`^tplink\.medido$`), "0/1", 0, 0, HuecoTplink},                                   // 1.19: cuándo se midió el TP-Link (huecos de sus clientes en la ficha)
+	{regexp.MustCompile(`^tplink\.medido$`), "0/1", 0, 0, HuecoTplink},                                   // Cuándo se midió el TP-Link (huecos de sus clientes en la ficha)
 	{regexp.MustCompile(`^net\.(internet|modem|proveedor_falla)$`), "0/1", 0, 0, huecoNormal},            // Proveedor, incidentes
 	{regexp.MustCompile(`^net\.latencia$`), "ms", 1, .1, huecoNormal},                                    // Proveedor, portada
 	{regexp.MustCompile(`^net\.perdida$`), "%", 0, 0, huecoNormal},                                       // portada
@@ -44,7 +44,7 @@ var clases = []clase{
 	{regexp.MustCompile(`^sw\.cpu$`), "%", 2, 0, huecoNormal},                                            // gráficas del switch
 	{regexp.MustCompile(`^sw\.poe_w$`), "W", 1, 0, huecoNormal},                                          // gráficas del switch
 	{regexp.MustCompile(`^sw\.` + nombrePuerto + `\.poe_uso_w$`), "W", .3, 0, huecoNormal},               // energía y cálculo del UPS
-	{regexp.MustCompile(`^sw-` + clave + `\.temperatura$`), "°C", 0, 0, huecoNormal},                     // los demás switches (1.12): igual que el principal
+	{regexp.MustCompile(`^sw-` + clave + `\.temperatura$`), "°C", 0, 0, huecoNormal},                     // los demás switches: igual que el principal
 	{regexp.MustCompile(`^sw-` + clave + `\.cpu$`), "%", 2, 0, huecoNormal},                              //
 	{regexp.MustCompile(`^sw-` + clave + `\.poe_w$`), "W", 1, 0, huecoNormal},                            //
 	{regexp.MustCompile(`^sw-` + clave + `\.` + nombrePuerto + `\.poe_uso_w$`), "W", .3, 0, huecoNormal}, //

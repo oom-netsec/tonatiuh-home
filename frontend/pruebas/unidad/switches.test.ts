@@ -1,4 +1,4 @@
-// Varios switches (contrato 1.12): nombres de puerto libres y la clave del switch donde hace falta.
+// Varios switches: nombres de puerto libres y la clave del switch donde hace falta.
 import { describe, expect, it } from 'vitest';
 import { metrica } from '../../src/lib/operacion/nombres';
 import { ligaDe } from '../../src/lib/red/eventos';

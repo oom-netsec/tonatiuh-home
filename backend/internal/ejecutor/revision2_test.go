@@ -244,11 +244,11 @@ func intentado(diario, accion string) bool {
 	return false
 }
 
-// Gi0/1 y Gi0/3: ninguna parte de ningún plan.
+// Gi0/8 y Gi0/7: ninguna parte de ningún plan.
 func TestNingunaParteEnLosProhibidos(t *testing.T) {
 	b := nuevoBanco(t)
 	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{}`), 0o600)
-	for _, p := range []string{"Gi0/1", "Gi0/3"} {
+	for _, p := range []string{"Gi0/8", "Gi0/7"} {
 		for parte, c := range map[string]ordenes.CambioPlan{ordenes.ParteAplicar: cambioPlan("descripcion", "x", ""), ordenes.PartePrender: cambioPlan("prender", "", "apagado"), ordenes.ParteDeshacer: cambioPlan("descripcion", "x", ""), ordenes.ParteRegresar: cambioPlan("descripcion", "x", "")} {
 			b.leer("")
 			_, err := b.a.EjecutarPlan(ctx, ordenes.Plan{ID: ids.Nuevo(), Puerto: p, Parte: parte, Cambios: []ordenes.CambioPlan{c}, PIN: pin, Origen: lan, Confirmado: true})

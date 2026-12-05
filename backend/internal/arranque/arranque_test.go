@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Menor (1.16): una contraseña conserva sus espacios y comillas de las orillas; solo se quita un par de comillas que la envuelve.
+// Menor: una contraseña conserva sus espacios y comillas de las orillas; solo se quita un par de comillas que la envuelve.
 func TestSecretosNoRecortan(t *testing.T) {
 	r := filepath.Join(t.TempDir(), "x.env")
 	os.WriteFile(r, []byte("# nota\nA=con espacio \nB=\"entre comillas\"\nC='a\n  E=e\r\n"), 0o600)

@@ -458,7 +458,7 @@ func TestPortada(t *testing.T) {
 }
 
 func TestPortadaDeCadaHost(t *testing.T) {
-	if !slices.Contains(hostsPortada, "or-cloud-model-prod.s3.us-west-2.amazonaws.com") { // visto en la Pi (2026-12)
+	if !slices.Contains(hostsPortada, "or-cloud-model-prod.s3.us-west-2.amazonaws.com") { // visto en el servidor (2026-12)
 		t.Error("falta el host de S3 sin dualstack")
 	}
 	for _, h := range hostsPortada {

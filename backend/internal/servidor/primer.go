@@ -86,17 +86,23 @@ func (s *Servidor) TerminarPrimerArranque(ctx context.Context, q api.TerminarPri
 		a.Velocidad = *b.Velocidad
 	}
 	desde := s.actor(ctx).Desde
+	reanudado := s.Primer.Reanudado() // ya hay admin y solo falta el PIN: no se crea otra cuenta
 	err := s.Primer.Hacer(b.Ficha, func() error {
 		h := &s.primerHecho
-		if h.ficha != b.Ficha || h.usuario != b.Admin.Usuario {
+		if h.ficha != b.Ficha {
+			*h = primerHecho{ficha: b.Ficha}
+		}
+		if !reanudado && h.usuario != b.Admin.Usuario {
 			c, err := s.Sesiones.Crear(ctx, sesiones.Datos{Usuario: b.Admin.Usuario, Nombre: b.Admin.Usuario, Rol: sesiones.Admin, Contrasena: &b.Admin.Contrasena}, "primer arranque", desde)
 			if err != nil {
 				return err
 			}
-			*h = primerHecho{ficha: b.Ficha, usuario: b.Admin.Usuario, cuenta: c.ID}
+			h.usuario, h.cuenta = b.Admin.Usuario, c.ID
 		}
-		if err := s.Sesiones.PonerIdioma(ctx, h.cuenta, a.Idioma); err != nil {
-			return err
+		if h.cuenta != "" {
+			if err := s.Sesiones.PonerIdioma(ctx, h.cuenta, a.Idioma); err != nil {
+				return err
+			}
 		}
 		j, _ := json.Marshal(a)
 		t := s.rutaAjustes()

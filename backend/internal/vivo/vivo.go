@@ -39,7 +39,7 @@ const (
 type Foto struct {
 	Switch       *lectura.DatosSwitch
 	SwitchLeido  time.Time
-	Otros        map[string]OtroSwitch // los demás switches por clave (contrato 1.12); el principal es Switch
+	Otros        map[string]OtroSwitch // los demás switches por clave; el principal es Switch
 	WiFi         *lectura.DatosWiFi
 	WiFiLeido    time.Time
 	Vecinos      []lectura.Vecino
@@ -55,10 +55,10 @@ type Foto struct {
 	Impresora    *lectura.DatosImpresora
 	ImpresoraOK  bool
 	Bambu        *lectura.DatosBambu
-	Syslog       *lectura.DatosSyslog // lo que cuenta el receptor (1.16: cuándo topó un CONFIG_I)
-	Tplink       *lectura.DatosTplink // los clientes del TP-Link del estudio (1.17)
+	Syslog       *lectura.DatosSyslog // lo que cuenta el receptor (cuándo topó un CONFIG_I)
+	Tplink       *lectura.DatosTplink // los clientes del TP-Link
 	TplinkLeido  time.Time
-	TplinkPuerto string    // el puerto del switch donde cuelga, deducido (revisión de 1.17); vacío: no se sabe
+	TplinkPuerto string    // el puerto del switch donde cuelga, deducido; vacío: no se sabe
 	TplinkMAC    string    // la MAC del propio TP-Link con que se dedujo: él no está «vía TP-Link»
 	TplinkDesde  time.Time // desde cuándo vale lo deducido: lo guardado antes no se reetiqueta
 	Host         *lectura.DatosHost
@@ -147,7 +147,7 @@ type Fuente struct {
 type Avisos struct {
 	Estado  func(equipo, estado string, desde time.Time)
 	Trafico func(cuando time.Time, puertos []lectura.Puerto)
-	// TraficoDe es el de otro switch (contrato 1.12); nula: nadie lo quiere.
+	// TraficoDe es el de otro switch; nula: nadie lo quiere.
 	TraficoDe func(clave string, cuando time.Time, puertos []lectura.Puerto)
 	Red       func(series.Evento)
 	Cambio    func(que string) // resumen, internet, bambu: la portada se recalcula
@@ -170,7 +170,7 @@ type Vivo struct {
 	caida   *series.Caida // de internet, en curso: Fin es la última lectura que la vio
 	enVivo  bool
 
-	Agentes func() []lectura.AgenteOrden // los que tienen credencial (1.14); se pone antes de recibir lotes
+	Agentes func() []lectura.AgenteOrden // los que tienen credencial; se pone antes de recibir lotes
 }
 
 // Nuevo, con los estados guardados.
@@ -212,7 +212,7 @@ const (
 	wifiVigente  = 3 * time.Minute  // la del controlador (cada minuto): más vieja, ya no dice quién está
 )
 
-// deTplink (1.19): los clientes Wi-Fi del TP-Link (sin los de cable) como clientes de la historia, sin los que ve el controlador en
+// deTplink: los clientes Wi-Fi del TP-Link (sin los de cable) como clientes de la historia, sin los que ve el controlador en
 // su lectura vigente: a quien ven los dos lo lleva el controlador.
 func deTplink(x lectura.DatosTplink, f Foto, ahora time.Time) []lectura.Cliente {
 	r := []lectura.Cliente{}
@@ -232,7 +232,7 @@ func enTplink(f Foto, mac string, ahora time.Time) bool {
 	return f.Tplink != nil && ahora.Sub(f.TplinkLeido) <= tplinkMedido && slices.ContainsFunc(f.Tplink.Clientes, func(c lectura.ClienteTplink) bool { return c.MAC == mac && !c.Cableado })
 }
 
-// PuertoTplink: el puerto del switch principal donde cuelga el TP-Link del estudio (1.17); vacío si no se sabe.
+// PuertoTplink: el puerto del switch principal donde cuelga el TP-Link; vacío si no se sabe.
 func (v *Vivo) PuertoTplink() string { return v.Foto().TplinkPuerto }
 
 // tplinkEn: vuelve a deducir el puerto del TP-Link con lo que hay en f; si cambió, vale desde cuando.
@@ -312,7 +312,7 @@ var continuas = []string{lectura.Bambu, lectura.PC, lectura.Syslog, lectura.Agen
 func cada(s int) time.Duration { return time.Duration(max(s, 30)) * time.Second }
 
 func (v *Vivo) envejecer(f Fuente) Fuente {
-	if f.ID == lectura.Tplink && f.Error != nil { // 1.17: otra sesión abierta, o la nuestra sin caducar, es un aviso; el bloqueo de 2 h y la contraseña mala, caído
+	if f.ID == lectura.Tplink && f.Error != nil { // Otra sesión abierta, o la nuestra sin caducar, es un aviso; el bloqueo de 2 h y la contraseña mala, caído
 		switch *f.Error {
 		case lectura.TplinkOcupado, lectura.TplinkSesionPropia:
 			f.Estado = "aviso"
@@ -492,7 +492,7 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 		var x lectura.DatosTplink
 		if x, err = leer[lectura.DatosTplink](l); err == nil {
 			inv := v.inv()
-			// 1.19: a la historia, solo lo suyo (sin los que ahora ve el controlador: ahí gana él), y solo cierra lo suyo
+			// A la historia, solo lo suyo (sin los que ahora ve el controlador: ahí gana él), y solo cierra lo suyo
 			for _, e := range v.s.WiFiDe(l.Cuando.Unix(), deTplink(x, v.Foto(), l.Cuando), func(_, ap string) bool { return ap == lectura.APTplink }) {
 				v.avisos.Red(e)
 			}
@@ -524,7 +524,7 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 			c := map[string]lectura.DatosCamara{}
 			var vs []lectura.Version
 			for _, k := range x {
-				if k.Version != nil { // lo que dijo por ONVIF (1.13): a la ficha, no a la foto
+				if k.Version != nil { // lo que dijo por ONVIF: a la ficha, no a la foto
 					vs = append(vs, *k.Version)
 					k.Version = nil
 				}
@@ -558,8 +558,8 @@ func (v *Vivo) aplicarSwitch(l lectura.Lote, ts int64) (map[string]float64, erro
 		}
 	}
 	inv := v.inv()
-	estudio, _ := deducirTplink(&d, v.Foto().Tplink, inv)
-	for _, e := range v.s.Switch(ts, d.Puertos, estudio, func(m string) bool { return seguidas[m] }) { // 0.1: sin puerto fijo; el deducido del TP-Link, si lo hay
+	puerto, _ := deducirTplink(&d, v.Foto().Tplink, inv)
+	for _, e := range v.s.Switch(ts, d.Puertos, puerto, func(m string) bool { return seguidas[m] }) { // 0.1: sin puerto fijo; el deducido del TP-Link, si lo hay
 		v.avisos.Red(e)
 	}
 	v.poner(func(f *Foto) { f.Switch, f.SwitchLeido = &d, l.Cuando; tplinkEn(f, inv, l.Cuando) })
@@ -579,7 +579,7 @@ func (v *Vivo) aplicarSwitch(l lectura.Lote, ts int64) (map[string]float64, erro
 }
 
 // aplicarOtroSwitch: lo mismo que el principal, con sus puertos guardados como «<clave> <puerto>» y métricas sw-<clave>.…; sin puerto
-// del estudio (la presencia es del principal).
+// del TP-Link (la presencia es del principal).
 func (v *Vivo) aplicarOtroSwitch(clave string, l lectura.Lote, ts int64) (map[string]float64, error) {
 	d, err := leer[lectura.DatosSwitch](l)
 	if err != nil {
@@ -693,7 +693,7 @@ func (v *Vivo) aplicarWiFi(l lectura.Lote, ts int64) (map[string]float64, error)
 	defer v.versiones(d.Versiones)
 	d.Versiones = nil
 	f := v.Foto()
-	// 1.19: solo cierra lo suyo; quien se fue del controlador y ahora lo ve el TP-Link lo pasa la vuelta del TP-Link (sin salida)
+	// Solo cierra lo suyo; quien se fue del controlador y ahora lo ve el TP-Link lo pasa la vuelta del TP-Link (sin salida)
 	suyo := func(mac, ap string) bool { return ap != lectura.APTplink && !enTplink(f, mac, l.Cuando) }
 	for _, e := range v.s.WiFiDe(ts, d.Clientes, suyo) {
 		v.avisos.Red(e)
@@ -801,7 +801,7 @@ func (v *Vivo) listaAgentes() map[string]lectura.AgenteOrden {
 	return r
 }
 
-// OlvidarAgente: al revocar o dar de alta la credencial de un equipo, lo último que dijo el agente anterior ya no es de nadie (1.16).
+// OlvidarAgente: al revocar o dar de alta la credencial de un equipo, lo último que dijo el agente anterior ya no es de nadie.
 func (v *Vivo) OlvidarAgente(equipo string) {
 	v.poner(func(f *Foto) {
 		if _, hay := f.Agentes[equipo]; hay {
@@ -824,7 +824,7 @@ func (v *Vivo) aplicarAgentes(l []lectura.DatosAgente) map[string]float64 {
 		}
 		eq := o.Equipo
 		d.Equipo = eq
-		if o.Pendiente || d.Leido.Before(o.Desde) { // llegó antes del acuse de la credencial vigente: puede ser del revocado (1.16)
+		if o.Pendiente || d.Leido.Before(o.Desde) { // llegó antes del acuse de la credencial vigente: puede ser del revocado
 			d = lectura.DatosAgente{Usuario: d.Usuario, Equipo: eq, Descartados: d.Descartados}
 		}
 		if a, hay := antes[eq]; hay && !o.Pendiente && !a.Leido.Before(o.Desde) && !d.Leido.After(a.Leido) { // nada nuevo (p. ej. el recolector se reinició): se queda lo último, con su cuenta
@@ -960,7 +960,7 @@ func (v *Vivo) ordenes() lectura.Ordenes {
 			if x.Canal != nil {
 				c.Canal = *x.Canal
 			}
-			if x.Ruta != nil { // onvif y rtsp (1.13)
+			if x.Ruta != nil { // onvif y rtsp
 				c.Ruta = *x.Ruta
 			}
 			if x.Puerto != nil {
@@ -1082,7 +1082,7 @@ func estadoDe(e *inventario.Equipo, f Foto, fuentes map[string]Fuente, ahora tim
 		}
 		return "ok"
 	}
-	if _, tiene := f.Agentes[e.ID]; tiene && e.Regla() == "en_linea" && e.Vigilancia.Tipo == "fuente" { // un servidor con agente (1.14)
+	if _, tiene := f.Agentes[e.ID]; tiene && e.Regla() == "en_linea" && e.Vigilancia.Tipo == "fuente" { // un servidor con agente
 		return estadoAgente(e, f, fresca(lectura.Agentes), apagado, ahora)
 	}
 	switch e.Regla() {
@@ -1104,7 +1104,7 @@ func estadoDe(e *inventario.Equipo, f Foto, fuentes map[string]Fuente, ahora tim
 		if n == "caido" || n == "desconocido" {
 			return n
 		}
-		c := claveDeEquipo(e, len(f.Otros) > 0, hostsDeSwitches(f)) // con varios, la lectura del suyo (1.12)
+		c := claveDeEquipo(e, len(f.Otros) > 0, hostsDeSwitches(f)) // con varios, la lectura del suyo
 		if x, _ := f.DeSwitch(c); x == nil || fuentes[lectura.FuenteSwitch(c)].Estado == "caido" || x.CPU != nil && *x.CPU > cpuMax || x.Temperatura != nil && *x.Temperatura > tempMax {
 			return "aviso"
 		}

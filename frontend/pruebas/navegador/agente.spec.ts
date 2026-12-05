@@ -1,4 +1,4 @@
-// Agente de una PC o servidor (contrato 1.14): alta, rotar y revocar con PIN; la contraseña se ve una sola vez y no se guarda en ningún lado.
+// Agente de una PC o servidor: alta, rotar y revocar con PIN; la contraseña se ve una sola vez y no se guarda en ningún lado.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { entrar, expect, ir, test, uid } from './base';
@@ -32,7 +32,7 @@ test('dar de alta: la contraseña se ve una vez, con copiar y su aviso; no queda
   const una = s.getByRole('group', { name: 'Contraseña del agente' });
   await expect(una).toContainText(clave);
   await expect(una).toContainText('Cópiala ahora: no se volverá a ver');
-  await expect(una).toContainText('el agente no podrá entrar hasta que la Pi la aplique');
+  await expect(una).toContainText('el agente no podrá entrar hasta que el servidor la aplique');
   await expect(una.getByRole('button', { name: /Copiar/ })).toBeVisible();
   expect(await rastro(page)).not.toContain(clave);
   // El ejemplo de configuración: servidor, tema y CA, nunca la contraseña.
@@ -46,7 +46,7 @@ test('dar de alta: la contraseña se ve una vez, con copiar y su aviso; no queda
   expect(await page.content()).not.toContain(clave);
   await expect(s).toContainText(/agente-[0-9a-f]{32}/);
   await expect(s).toContainText('Todavía no ha publicado');
-  // Hasta que la Pi lo aplica en el broker, se dice; no hay evento: se vuelve a preguntar.
+  // Hasta que el servidor lo aplica en el broker, se dice; no hay evento: se vuelve a preguntar.
   await expect(s).toContainText('Pendiente en el broker');
   await casa.sim({ broker: 'aplicado' });
   await s.getByRole('button', { name: 'Volver a preguntar' }).click();
@@ -73,7 +73,7 @@ test('rotar y revocar avisan del broker antes del PIN; rotar da otra contraseña
   await s.getByRole('button', { name: 'Revocar el agente' }).click();
   await expect(page.getByRole('dialog')).toContainText('se reinicia el broker');
   await conPin(page, /^Revocar/, true);
-  // Revocado en Tonatiuh; el broker lo saca cuando la Pi lo aplica.
+  // Revocado en Tonatiuh; el broker lo saca cuando el servidor lo aplica.
   await expect(s).toContainText(/Revocado el .+; el broker todavía no lo saca/);
   await expect(s.getByRole('button', { name: /Rotar|Revocar|Dar de alta/ })).toHaveCount(0);
   await casa.sim({ broker: 'aplicado' });

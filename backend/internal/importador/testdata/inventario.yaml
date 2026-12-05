@@ -1,45 +1,46 @@
 red: 192.0.2
 bloques:
-  - titulo: Red
+  - titulo: Conexión
     color: "#38bdf8"
-    caja: [30, 100, 1540, 330]
+    caja: [20, 80, 1200, 300]
     subsecciones:
-      - titulo: Proveedor
-        caja: [50, 140, 260, 280]
+      - titulo: Salida
+        caja: [40, 120, 240, 260]
         columnas: 1
         equipos:
           - {slug: internet, nombre: Internet, ip: "", host: 1.1.1.1, icono: "mdi:web", monitor: ping, calidad: true, estado: {tipo: en_linea}}
-          - {slug: modem, plano: {piso: pb, x: 395, y: 600, etiqueta: [-30, 42]}, nombre: Módem, ip: ".1", detalle: "EJ", icono: "mdi:router-network", asignacion: fija, mac: "00:00:5E:00:53:01", monitor: ping, estado: {tipo: en_linea}}
-      - titulo: Cisco
-        caja: [330, 140, 930, 280]
-        columnas: 2
+          - {slug: modem, plano: {piso: pb, x: 120, y: 480, etiqueta: [-20, 42]}, nombre: Módem ejemplo, ip: ".1", detalle: "EJ", icono: "mdi:router-network", asignacion: fija, mac: "00:00:5E:00:53:01", monitor: ping, estado: {tipo: en_linea}}
+      - titulo: Red interna
+        caja: [300, 120, 860, 260]
+        columnas: 3
         equipos:
-          - {slug: switch, nombre: Switch, ip: ".2", icono: "mdi:switch", asignacion: fija, mac: "00:00:5e:00:53:02", celda: [0, 0], monitor: ping, syslog: true, estado: {tipo: switch}}
-          - {slug: ap_norte, plano: {piso: p1, x: 1, y: 2, wifi: norte}, nombre: AP Norte, ip: ".4", icono: "mdi:access-point", asignacion: fija, mac: "00:00:5e:00:53:04", celda: [1, 1], monitor: ping, estado: {tipo: en_linea, apagable: true}}
-  - titulo: Video
+          - {slug: switch, nombre: Switch ejemplo, ip: ".2", icono: "mdi:switch", asignacion: fija, mac: "00:00:5e:00:53:02", celda: [0, 0], monitor: ping, syslog: true, estado: {tipo: switch}}
+          - {slug: ap_arriba, plano: {piso: p1, x: 5, y: 6, wifi: arriba}, nombre: AP Arriba, ip: ".4", icono: "mdi:access-point", asignacion: fija, mac: "00:00:5e:00:53:04", celda: [1, 0], monitor: ping, estado: {tipo: en_linea, apagable: true}}
+          - {slug: impresora, nombre: Impresora ejemplo, ip: ".20", icono: "mdi:printer", asignacion: fija, mac: "00:00:5e:00:53:20", celda: [2, 0], monitor: ping, estado: {tipo: en_linea}}
+  - titulo: Hogar
     color: "#f472b6"
-    caja: [30, 460, 900, 300]
+    caja: [20, 420, 1000, 320]
     subsecciones:
-      - titulo: Cámaras
-        caja: [50, 500, 300, 250]
-        columnas: 2
+      - titulo: Vigilancia y sala
+        caja: [40, 460, 400, 260]
+        columnas: 3
         equipos:
-          - {slug: dvr, nombre: DVR, ip: ".10", icono: "mdi:cctv", video: {tipo: dahua, canales: 4}, asignacion: fija, mac: "00:00:5e:00:53:10", estado: {tipo: camaras, entidades: [a]}}
-          - {slug: cam, nombre: Cámara, ip: ".71", icono: "mdi:cctv", video: {tipo: tapo}, asignacion: reserva, mac: "00:00:5e:00:53:71", estado: {tipo: camaras, entidades: [a]}}
-          - {slug: bocina, nombre: Bocina, ip: ".81", icono: "mdi:speaker", asignacion: DHCP, mac: "00:00:5e:00:53:81", monitor: "tcp:4070", estado: {tipo: en_linea}}
-          - {slug: moviles, nombre: Celulares, ip: ".150+", icono: "mdi:cellphone", asignacion: DHCP}
+          - {slug: dvr, nombre: DVR ejemplo, ip: ".10", icono: "mdi:cctv", video: {tipo: dahua, canales: 4}, asignacion: fija, mac: "00:00:5e:00:53:10", estado: {tipo: camaras, entidades: [a]}}
+          - {slug: cam, nombre: Cámara ejemplo, ip: ".71", icono: "mdi:cctv", video: {tipo: tapo}, asignacion: reserva, mac: "00:00:5e:00:53:71", estado: {tipo: camaras, entidades: [a]}}
+          - {slug: altavoz, nombre: Altavoz ejemplo, ip: ".81", icono: "mdi:speaker", asignacion: DHCP, mac: "00:00:5e:00:53:81", monitor: "tcp:4070", estado: {tipo: en_linea}}
+          - {slug: telefonos, nombre: Teléfonos, ip: ".150+", icono: "mdi:cellphone", asignacion: DHCP}
 enlaces:
   - [internet, modem, cable, bus]
-  - {desde: ap_norte, hasta: cam, estilo: wifi_cisco, via: [[1, 2]]}
+  - {desde: ap_arriba, hasta: cam, estilo: wifi_cisco, via: [[5, 6]]}
 wifi_conocidos:
   - {mac: "00:00:5e:00:53:aa", nombre: Teléfono ejemplo}
 presencia:
   - {nombre: Teléfono ejemplo, mac: "00:00:5E:00:53:AA", tipo: iphone}
 protegidos:
-  Gi0/3: {bloquear: [apagar, cable], aviso: "por aquí llega la Pi"}
-  Gi0/1: {aviso: "se corta internet", vpn_bloquear: [apagar]}
+  Gi0/7: {bloquear: [apagar, cable], aviso: "enlace con el servidor"}
+  Gi0/8: {aviso: "se corta internet", vpn_bloquear: [apagar]}
 direcciones:
   dhcp_desde: 71
-  tabla_hasta: 80
+  tabla_hasta: 90
   otros:
     - {ip: ".70", mac: "00:00:5e:00:53:70", nombre: "sin identificar", asignacion: fija}

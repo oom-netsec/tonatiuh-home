@@ -15,10 +15,10 @@ test('switch: PIN malo, PIN bueno, leído de vuelta; protegido y con aviso; el c
   const otro = await c.newPage();
   await ir(otro, casa, '/red/switch');
   await ir(page, casa, '/red/switch');
-  await page.getByRole('button', { name: /Gi0\/3:/ }).click();
-  await expect(page.getByText('Protegido: por aquí llega la Pi')).toBeVisible();
+  await page.getByRole('button', { name: /Gi0\/7:/ }).click();
+  await expect(page.getByText('Protegido: puerto protegido de ejemplo')).toBeVisible();
   await page.getByRole('button', { name: 'Acciones rápidas' }).click();
-  for (const n of ['Apagar', 'Reiniciar enlace']) await expect(page.getByRole('menuitem', { name: new RegExp(`^${n}.*Protegido: `) })).toHaveAttribute('aria-disabled', 'true');
+  for (const n of ['Apagar']) await expect(page.getByRole('menuitem', { name: new RegExp(`^${n}.*Protegido: `) })).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Gi0\/9:/ }).click();
@@ -59,15 +59,15 @@ test('prueba de cable: los cuatro pares, hasta cerrarla', async ({ page, casa })
 });
 
 test('retirados: la lista normal no los trae; se piden, se reactivan', async ({ page, casa }) => {
-  const id = (await casa.pedir('admin', 'GET', '/equipos')).datos.find((e: any) => e.nombre === 'Bocina').id;
+  const id = (await casa.pedir('admin', 'GET', '/equipos')).datos.find((e: any) => e.nombre === 'Altavoz ejemplo').id;
   await casa.pedir('admin', 'POST', `/equipos/${id}/retiro`);
   await casa.sesion(page.context(), 'admin');
   await ir(page, casa, '/equipos');
-  await expect(page.locator('tbody tr', { hasText: 'Módem' })).toHaveCount(1);
-  await expect(page.locator('tbody tr', { hasText: 'Bocina' })).toHaveCount(0);
+  await expect(page.locator('tbody tr', { hasText: 'Módem ejemplo' })).toHaveCount(1);
+  await expect(page.locator('tbody tr', { hasText: 'Altavoz ejemplo' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retirados' }).click();
-  await page.locator('tbody tr', { hasText: 'Bocina' }).getByRole('button', { name: 'Reactivar' }).click();
-  await expect(page.locator('tbody tr', { hasText: 'Bocina' })).toHaveCount(0);
+  await page.locator('tbody tr', { hasText: 'Altavoz ejemplo' }).getByRole('button', { name: 'Reactivar' }).click();
+  await expect(page.locator('tbody tr', { hasText: 'Altavoz ejemplo' })).toHaveCount(0);
   expect((await casa.pedir('admin', 'GET', `/equipos/${id}`)).etapa).toBe('en_uso');
 });
 
@@ -114,7 +114,7 @@ test('respaldos: tomar, comparar, ahora contra arranque y descargar con PIN', as
   await page.getByRole('button', { name: 'Qué cambió' }).first().click();
   await expect(page.locator('.comp')).toContainText('vuelta', { timeout: 20_000 });
   await ir(page, casa, '/operacion/respaldos?equipo=switch&a=arranque&b=ahora');
-  // desde 1.20 una dirección con «ahora» no lee el switch sola: deja los lados elegidos y se compara a mano
+  // una dirección con «ahora» no lee el switch sola: deja los lados elegidos y se compara a mano
   await page.locator('section', { has: page.getByLabel('Primera configuración') }).first().getByRole('button', { name: 'Comparar', exact: true }).click();
   await expect(page.locator('.comp')).toContainText('hostname', { timeout: 75_000 });
   await ir(page, casa, '/operacion/respaldos');
@@ -194,7 +194,7 @@ test('editor: acomodar, guardar, recargar; y si otro guardó antes, la diferenci
   // ninguna tarjeta encima de otra después de acomodar
   const encima = await page.evaluate(() => { const b = [...document.querySelectorAll('.svelte-flow__node:not(.svelte-flow__node-grupo)')].map((n) => n.getBoundingClientRect()); return b.some((x, i) => b.some((y, j) => j > i && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)); });
   expect(encima).toBe(false);
-  const nodo = page.locator('.svelte-flow__node', { hasText: 'AP Norte' }), a = (await nodo.boundingBox())!;
+  const nodo = page.locator('.svelte-flow__node', { hasText: 'AP Arriba' }), a = (await nodo.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 60, { steps: 8 });

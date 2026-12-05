@@ -12,64 +12,6 @@
    "flujos": [],
    "garantia": "",
    "garantiaDias": null,
-   "icono": "ap",
-   "id": "\u003cid\u003e",
-   "interfaces": [
-    {
-     "donde": null,
-     "fabricante": "",
-     "id": "\u003cid\u003e",
-     "ip": null,
-     "ipEsperada": "192.0.2.4",
-     "mac": "00:00:5e:00:53:04",
-     "macPrivada": false,
-     "modoIp": "fija",
-     "vista": null
-    }
-   ],
-   "lugar": {
-    "angulo": null,
-    "etiqueta": null,
-    "piso": "p1",
-    "x": 1,
-    "y": 2
-   },
-   "modelo": "",
-   "nombre": "AP Norte",
-   "notas": "",
-   "reemplazaA": null,
-   "revision": 1,
-   "rolRed": {
-    "ap": "Norte",
-    "emisorSyslog": false,
-    "presencia": false,
-    "puntoFijo": true,
-    "regla": null
-   },
-   "serie": "",
-   "softwareLeido": null,
-   "softwareSO": "",
-   "softwareVersion": "",
-   "tipo": "ap",
-   "vigilancia": {
-    "calidad": false,
-    "puerto": null,
-    "seApagaAProposito": true,
-    "tipo": "ping"
-   }
-  },
-  {
-   "compra": "",
-   "documentos": [],
-   "dueno": "",
-   "estado": "desconocido",
-   "estadoDesde": null,
-   "etapa": "en_uso",
-   "etiquetas": [],
-   "fabricante": "",
-   "flujos": [],
-   "garantia": "",
-   "garantiaDias": null,
    "icono": "bocina",
    "id": "\u003cid\u003e",
    "interfaces": [
@@ -87,7 +29,7 @@
    ],
    "lugar": null,
    "modelo": "",
-   "nombre": "Bocina",
+   "nombre": "Altavoz ejemplo",
    "notas": "",
    "reemplazaA": null,
    "revision": 1,
@@ -108,6 +50,64 @@
     "puerto": 4070,
     "seApagaAProposito": false,
     "tipo": "tcp"
+   }
+  },
+  {
+   "compra": "",
+   "documentos": [],
+   "dueno": "",
+   "estado": "desconocido",
+   "estadoDesde": null,
+   "etapa": "en_uso",
+   "etiquetas": [],
+   "fabricante": "",
+   "flujos": [],
+   "garantia": "",
+   "garantiaDias": null,
+   "icono": "ap",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "donde": null,
+     "fabricante": "",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipEsperada": "192.0.2.4",
+     "mac": "00:00:5e:00:53:04",
+     "macPrivada": false,
+     "modoIp": "fija",
+     "vista": null
+    }
+   ],
+   "lugar": {
+    "angulo": null,
+    "etiqueta": null,
+    "piso": "p1",
+    "x": 5,
+    "y": 6
+   },
+   "modelo": "",
+   "nombre": "AP Arriba",
+   "notas": "",
+   "reemplazaA": null,
+   "revision": 1,
+   "rolRed": {
+    "ap": "Arriba",
+    "emisorSyslog": false,
+    "presencia": false,
+    "puntoFijo": true,
+    "regla": null
+   },
+   "serie": "",
+   "softwareLeido": null,
+   "softwareSO": "",
+   "softwareVersion": "",
+   "tipo": "ap",
+   "vigilancia": {
+    "calidad": false,
+    "puerto": null,
+    "seApagaAProposito": true,
+    "tipo": "ping"
    }
   },
   {
@@ -145,7 +145,7 @@
    ],
    "lugar": null,
    "modelo": "",
-   "nombre": "Cámara",
+   "nombre": "Cámara ejemplo",
    "notas": "",
    "reemplazaA": null,
    "revision": 1,
@@ -226,7 +226,7 @@
    ],
    "lugar": null,
    "modelo": "",
-   "nombre": "DVR",
+   "nombre": "DVR ejemplo",
    "notas": "",
    "reemplazaA": null,
    "revision": 1,
@@ -247,6 +247,58 @@
     "puerto": null,
     "seApagaAProposito": false,
     "tipo": "fuente"
+   }
+  },
+  {
+   "compra": "",
+   "documentos": [],
+   "dueno": "",
+   "estado": "desconocido",
+   "estadoDesde": null,
+   "etapa": "en_uso",
+   "etiquetas": [],
+   "fabricante": "",
+   "flujos": [],
+   "garantia": "",
+   "garantiaDias": null,
+   "icono": "impresora",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "donde": null,
+     "fabricante": "",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipEsperada": "192.0.2.20",
+     "mac": "00:00:5e:00:53:20",
+     "macPrivada": false,
+     "modoIp": "fija",
+     "vista": null
+    }
+   ],
+   "lugar": null,
+   "modelo": "",
+   "nombre": "Impresora ejemplo",
+   "notas": "",
+   "reemplazaA": null,
+   "revision": 1,
+   "rolRed": {
+    "ap": null,
+    "emisorSyslog": false,
+    "presencia": false,
+    "puntoFijo": false,
+    "regla": null
+   },
+   "serie": "",
+   "softwareLeido": null,
+   "softwareSO": "",
+   "softwareVersion": "",
+   "tipo": "impresora",
+   "vigilancia": {
+    "calidad": false,
+    "puerto": null,
+    "seApagaAProposito": false,
+    "tipo": "ping"
    }
   },
   {
@@ -319,15 +371,15 @@
    "lugar": {
     "angulo": null,
     "etiqueta": [
-     -30,
+     -20,
      42
     ],
     "piso": "pb",
-    "x": 395,
-    "y": 600
+    "x": 120,
+    "y": 480
    },
    "modelo": "EJ",
-   "nombre": "Módem",
+   "nombre": "Módem ejemplo",
    "notas": "",
    "reemplazaA": null,
    "revision": 1,
@@ -431,7 +483,7 @@
    ],
    "lugar": null,
    "modelo": "",
-   "nombre": "Switch",
+   "nombre": "Switch ejemplo",
    "notas": "",
    "reemplazaA": null,
    "revision": 1,
@@ -470,7 +522,7 @@
    "id": "\u003cid\u003e",
    "interfaces": [
     {
-     "donde": "AP Norte",
+     "donde": "AP Arriba",
      "fabricante": "",
      "id": "\u003cid\u003e",
      "ip": null,
@@ -482,7 +534,7 @@
       "donde": {
        "clave": "lugar.ap",
        "datos": {
-        "ap": "Norte"
+        "ap": "Arriba"
        }
       }
      },

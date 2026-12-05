@@ -217,3 +217,41 @@ func TestCodigoUsaTodoElAlfabeto(t *testing.T) {
 		t.Fatal(len(vistos), vistos)
 	}
 }
+
+// Reinicio con la cuenta admin ya creada y el PIN sin fijar: el asistente se reanuda con un código nuevo, y se sabe que es reanudación
+// (no se crea otra cuenta).
+func TestReabrirSinPIN(t *testing.T) {
+	p, r, c, d := nuevo(t)
+	f, _, _ := p.Reclamar(c)
+	if err := p.Terminar(f); err != nil {
+		t.Fatal(err)
+	}
+	q, err := Abrir(d, r.ahora, true) // reinicio: hay admin
+	if err != nil || q.Pendiente() || q.Reanudado() {
+		t.Fatal(err)
+	}
+	if err := q.Reabrir(); err != nil { // el ejecutor dijo que no hay PIN
+		t.Fatal(err)
+	}
+	if !q.Pendiente() || !q.Reanudado() {
+		t.Fatal("se reanuda")
+	}
+	b, err := os.ReadFile(filepath.Join(d, ArchivoCodigo))
+	nuevoC := strings.TrimSpace(string(b))
+	if err != nil || len(nuevoC) != 8 || nuevoC == c {
+		t.Fatal("con un código nuevo", nuevoC, err)
+	}
+	if _, _, err := q.Reclamar(c); err == nil {
+		t.Fatal("el código viejo ya no sirve")
+	}
+	if z, _ := Abrir(d, r.ahora, true); !z.Pendiente() || !z.Reanudado() {
+		t.Fatal("reanudado sobrevive a otro reinicio")
+	}
+	g, _, err := q.Reclamar(nuevoC)
+	if err != nil || q.Terminar(g) != nil || q.Pendiente() {
+		t.Fatal(err)
+	}
+	if err := q.Reabrir(); err != nil || !q.Pendiente() {
+		t.Fatal("se puede volver a reanudar si otra vez falta el PIN")
+	}
+}

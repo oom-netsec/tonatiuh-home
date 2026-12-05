@@ -1,4 +1,4 @@
-// Ficha del equipo (contrato 1.10): fechas sin hora, garantía, etiquetas y enlaces.
+// Ficha del equipo: fechas sin hora, garantía, etiquetas y enlaces.
 import { di } from '#lib/idioma/idioma.svelte';
 import { fechas } from '#lib/formato';
 import type { E } from '#lib/api/cliente';

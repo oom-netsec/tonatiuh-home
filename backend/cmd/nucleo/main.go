@@ -3,7 +3,7 @@
 //	nucleo -config /etc/tonatiuh/nucleo.json                    atiende
 //	nucleo -config … -crear-admin jefe                          primer administrador (pide la contraseña)
 //	nucleo -config … -importar inventario.yaml -casa casa.yaml  una sola vez; deja además los puertos protegidos para el ejecutor
-//	nucleo -config … -historial catalyst.db                     una sola vez, después de -importar y antes de empezar a recibir
+//	nucleo -config … -historial anterior.db                    una sola vez, después de -importar y antes de empezar a recibir
 //	nucleo -config … -historial-ha home-assistant_v2.db         una sola vez: caídas de internet y velocidades que conserve
 //	nucleo -config … -respaldos-previos carpeta                 respaldos de equipos de la app anterior; se puede repetir, con el servicio detenido
 //	nucleo -config … -reanclar "motivo"                         después de restaurar una copia: acepta la punta de la bitácora, con rastro
@@ -85,7 +85,7 @@ type config struct {
 		Destinatarios []string `json:"destinatarios"` // llaves públicas age; sin ninguna, no se copia (nunca en claro)
 	} `json:"copias"`
 	Agentes *struct {
-		Carpeta string `json:"carpeta"` // donde se deja agentes.json para que el host arme el passwd y la ACL de mosquitto (1.14)
+		Carpeta string `json:"carpeta"` // donde se deja agentes.json para que el host arme el passwd y la ACL de mosquitto
 	} `json:"agentes"`
 	Interno    string `json:"interno"` // socket para el recolector
 	Recolector struct {
@@ -106,7 +106,7 @@ func main() {
 	inv := flag.String("importar", "", "importar este inventario.yaml y salir")
 	casa := flag.String("casa", "", "con -importar: el casa.yaml")
 	prot := flag.String("protegidos", "protegidos.json", "con -importar: dónde dejar los puertos protegidos para el ejecutor")
-	historial := flag.String("historial", "", "importar el historial de esta catalyst.db (una copia) y salir")
+	historial := flag.String("historial", "", "importar el historial de esta base de la app anterior (una copia) y salir")
 	historialHA := flag.String("historial-ha", "", "importar caídas y velocidades de esta home-assistant_v2.db (una copia) y salir")
 	previos := flag.String("respaldos-previos", "", "importar los respaldos de equipos de esta carpeta de la app anterior y salir")
 	maqueta := flag.String("maqueta", "", "poner los rótulos acostados de este casa.yaml, y nada más, y salir")
@@ -408,7 +408,7 @@ func (n *nucleo) atender(c config) error {
 		map[string]respaldos.Fuente{"switch": pedir(ejec, "/config/"+ordenes.Corriendo), "ewc": pedir(rec, "/ewc/config")},
 		map[string]respaldos.Fuente{"switch": pedir(ejec, "/config/"+ordenes.Arranque)})
 	s.Respaldos.Tareas = s.Tareas
-	s.Respaldos.Otros, s.Respaldos.NombreOtro = s.Acciones.Escriben, s.NombreSwitch // los demás switches con escritura (1.12)
+	s.Respaldos.Otros, s.Respaldos.NombreOtro = s.Acciones.Escriben, s.NombreSwitch // los demás switches con escritura
 	s.Respaldos.DeOtro = func(clave, cual string) respaldos.Fuente { return pedir(ejec, "/config/"+cual+"?switch="+clave) }
 	s.Respaldos.ListoOtro = func(ctx context.Context, clave string) error {
 		return ejec.Pedir(ctx, "GET", "/config?switch="+clave, nil, nil)
@@ -487,6 +487,11 @@ func (n *nucleo) atender(c config) error {
 			arranque.Cada(ctx, n.log, "copia cifrada", time.Hour, func(ctx context.Context) error { _, err := r.Correr(ctx); return err })
 		})
 	}
+	wg.Go(func() {
+		arranque.Cada(ctx, n.log, "PIN del ejecutor", 30*time.Second, func(ctx context.Context) error {
+			return revisarPIN(ctx, ejec, n.ses.HayAdmin, s.Primer)
+		})
+	})
 	wg.Go(func() {
 		arranque.Cada(ctx, n.log, "respaldos en vivo", 30*time.Second, func(ctx context.Context) error { s.Respaldos.Revisar(ctx); return nil })
 	})
@@ -687,7 +692,7 @@ func (a *avisador) publicar(que map[string]bool) {
 	}
 }
 
-// trafico de un switch para el evento; el de otro lleva además su clave (1.12).
+// trafico de un switch para el evento; el de otro lleva además su clave.
 func trafico(t time.Time, ps []lectura.Puerto) map[string]any {
 	l := []map[string]any{}
 	for _, p := range ps {
@@ -721,4 +726,20 @@ func (a *avisador) avisos() vivo.Avisos {
 			a.s.PublicarFuente(f)
 		},
 	}
+}
+
+// revisarPIN: con la cuenta admin creada y el ejecutor sin PIN (por ejemplo, no contestó al terminar el asistente), el asistente se
+// reanuda con un código nuevo para fijarlo; si no, el panel quedaría sin PIN y sin asistente. Si el ejecutor no contesta, no se sabe.
+func revisarPIN(ctx context.Context, e acciones.Ejecutor, hayAdmin func(context.Context) (bool, error), p *primer.Primer) error {
+	var x map[string]bool
+	if err := e.Pedir(ctx, "GET", "/salud", nil, &x); err != nil {
+		return err
+	}
+	if x["pin"] || p.Pendiente() {
+		return nil
+	}
+	if si, err := hayAdmin(ctx); err != nil || !si {
+		return err
+	}
+	return p.Reabrir()
 }

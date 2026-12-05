@@ -1,4 +1,4 @@
-// casa.yaml → lo que contesta GET /casa/maqueta, como lo arma el núcleo (contrato 1.8).
+// casa.yaml → lo que contesta GET /casa/maqueta, como lo arma el núcleo.
 import { readFileSync } from 'node:fs';
 import YAML from 'yaml';
 

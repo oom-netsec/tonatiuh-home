@@ -12,7 +12,7 @@ import (
 	"tonatiuh/backend/internal/onvif/onviffalso"
 )
 
-// Probar una cámara antes de darla de alta (1.13): lee lo mismo que se leería, sin guardar nada; solo a los puertos permitidos.
+// Probar una cámara antes de darla de alta: lee lo mismo que se leería, sin guardar nada; solo a los puertos permitidos.
 func TestProbarCamara(t *testing.T) {
 	video, _ := rtspFalso(t, "lector", "secreto-camara-prueba")
 	vh, vp, _ := net.SplitHostPort(video)
@@ -74,7 +74,7 @@ func TestPruebaLlevaLaContrasena(t *testing.T) {
 	}
 }
 
-// Un aparato hostil que devuelve la contraseña en lo que dice de sí y en la URI: lo que contesta probar no la trae (revisión de 1.13).
+// Un aparato hostil que devuelve la contraseña en lo que dice de sí y en la URI: lo que contesta probar no la trae.
 func TestProbarContraUnHostil(t *testing.T) {
 	const clave = "secreto-camara-hostil"
 	cam := onviffalso.Nueva(t, &onviffalso.Camara{Usuario: "lector", Contrasena: clave, Info: [4]string{clave, "modelo " + clave, clave, clave},

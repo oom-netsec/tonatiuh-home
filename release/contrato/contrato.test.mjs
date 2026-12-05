@@ -52,8 +52,8 @@ test("PIN donde dice el diseño", () => {
   assert.deepEqual(ops.filter((o) => o["x-pin"]).map((o) => o.operationId).sort(), [...con].sort());
 });
 
-test("acciones: lista cerrada, sin Gi0/3 ni EWC", () => {
-  assert.ok(!/gi0\/3|ewc/i.test(JSON.stringify(acciones)));
+test("acciones: lista cerrada, sin puertos fijos ni EWC (los de cada casa van en protegidos.json)", () => {
+  assert.ok(!/\b(?:gi|fa|te|gigabitethernet)\d+\/\d+|ewc/i.test(JSON.stringify(acciones)));
   assert.deepEqual(Object.keys(acciones.acciones).sort(), ["apagar", "bounce", "descripcion", "guardar", "poe_apagar", "poe_prender", "poe_reiniciar", "prender", "probar_cable", "vlan"]);
   for (const [n, a] of Object.entries(acciones.acciones)) assert.ok(a.verifica && a.deshace !== undefined && a.objetivo, n);
   assert.deepEqual(api.components.schemas.Accion.properties.accion.enum.slice().sort(), Object.keys(acciones.acciones).sort());

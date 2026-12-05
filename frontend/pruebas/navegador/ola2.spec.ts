@@ -174,7 +174,7 @@ test('lo que puede cortar la energía va con aviso fuerte y pide «Entiendo»; e
   await d.getByRole('button', { name: 'Aplicar' }).click();
   await expect(d.getByRole('alert')).toContainText('Entiendo');
   simulacros = 0;
-  await ir(page, casa, plantilla('Gi0/3'));
+  await ir(page, casa, plantilla('Gi0/2'));
   await expect(page.getByText('En este puerto no se aplican plantillas')).toBeVisible();
   await page.waitForTimeout(700);
   expect(simulacros).toBe(0);

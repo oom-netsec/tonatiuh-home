@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Exportar e importar (contrato 1.15). Importar va en dos pasos: el simulacro no cambia nada; aplicar pide el PIN y la huella del simulacro.
+  // Exportar e importar. Importar va en dos pasos: el simulacro no cambia nada; aplicar pide el PIN y la huella del simulacro.
   import { tick } from 'svelte';
   import { di } from '#lib/idioma/idioma.svelte';
   import { api, bajar, Falla, pedir, type E } from '#lib/api/cliente';

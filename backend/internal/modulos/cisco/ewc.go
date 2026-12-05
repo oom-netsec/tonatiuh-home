@@ -27,7 +27,7 @@ var consultas = map[string][2]string{
 	"clientes": {"Cisco-IOS-XE-wireless-client-oper:client-oper-data", "common-oper-data(client-mac;ap-name);" +
 		"dot11-oper-data(ms-mac-address;vap-ssid;current-channel;ewlc-ms-phy-type;ms-assoc-time);" +
 		"traffic-stats(ms-mac-address;most-recent-rssi;most-recent-snr;speed);sisf-db-mac(mac-addr;ipv4-binding)"},
-	// 1.17, aparte: si esa versión no conoce un campo, falla solo esta y los clientes se leen igual
+	// aparte: si esa versión no conoce un campo, falla solo esta y los clientes se leen igual
 	"extras": {"Cisco-IOS-XE-wireless-client-oper:client-oper-data", "traffic-stats(ms-mac-address;spatial-stream);policy-data(mac;res-vlan-id);" +
 		"dot11-oper-data(ms-mac-address;ms-wifi(wpa-version;auth-key-mgmt))"},
 	"aps": {"Cisco-IOS-XE-wireless-access-point-oper:access-point-oper-data/capwap-data", "wtp-mac;name;ip-addr;device-detail/static-info/ap-models/model"},
@@ -56,7 +56,7 @@ type EWC struct {
 	contrasena registro.Secreto
 	h          *http.Client
 	ver        turnoVersion
-	// plazoExtras: la consulta aparte (1.17) tiene el suyo; si tarda, solo ella queda nula y la lista de clientes sale igual.
+	// plazoExtras: la consulta aparte tiene el suyo; si tarda, solo ella queda nula y la lista de clientes sale igual.
 	plazoExtras time.Duration
 }
 
@@ -259,7 +259,7 @@ func (e *EWC) Leer(ctx context.Context, _ lectura.Ordenes) (any, error) {
 	return lectura.DatosWiFi{Clientes: l, APs: puntos(aps, radios, carga), Versiones: e.ver.mirar(ctx, time.Now(), e.versiones)}, nil
 }
 
-// crudoExtras: lo de la consulta aparte (1.17).
+// crudoExtras: lo de la consulta aparte.
 type crudoExtras struct {
 	Trafico []struct {
 		MAC    string  `json:"ms-mac-address"`

@@ -34,7 +34,7 @@ type Ficha struct {
 	Garantia        string      `json:"garantia,omitempty"` // hasta qué día
 	Etiquetas       []string    `json:"etiquetas,omitempty"`
 	Documentos      []Documento `json:"documentos,omitempty"`
-	Servicios       []string    `json:"servicios,omitempty"` // los que su agente debe decir que corren (1.14)
+	Servicios       []string    `json:"servicios,omitempty"` // los que su agente debe decir que corren
 }
 
 // servicio: un nombre de servicio de Windows, systemd o launchd.

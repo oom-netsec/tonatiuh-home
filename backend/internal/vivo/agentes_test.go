@@ -9,7 +9,7 @@ import (
 
 const usuarioPC = "agente-0197a000000070008000000000000006"
 
-// El agente de un equipo (1.14): solo cuenta lo de un usuario que sigue dado de alta, y es del equipo que dice la lista, no el lote.
+// El agente de un equipo: solo cuenta lo de un usuario que sigue dado de alta, y es del equipo que dice la lista, no el lote.
 func TestAgenteDeUnEquipo(t *testing.T) {
 	x := nuevo(t)
 	var vers []lectura.Version
@@ -79,7 +79,7 @@ func TestAgenteCallado(t *testing.T) {
 	}
 }
 
-// Revisión de 1.14: al reiniciarse el recolector o el broker llega un lote sin nada nuevo (Leido cero o viejo); no pisa lo último.
+// Al reiniciarse el recolector o el broker llega un lote sin nada nuevo (Leido cero o viejo); no pisa lo último.
 func TestAgenteReinicioNoLoTumba(t *testing.T) {
 	x := nuevo(t)
 	x.v.Agentes = func() []lectura.AgenteOrden { return []lectura.AgenteOrden{{Usuario: usuarioPC, Equipo: id(6)}} }
@@ -99,7 +99,7 @@ func TestAgenteReinicioNoLoTumba(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: lo que llega con la credencial pendiente, o antes de su acuse, no cuenta; y lo que ya estaba en la foto de antes
+// Lo que llega con la credencial pendiente, o antes de su acuse, no cuenta; y lo que ya estaba en la foto de antes
 // del acuse no se queda.
 func TestAgenteSoloDespuesDelAcuse(t *testing.T) {
 	x := nuevo(t)

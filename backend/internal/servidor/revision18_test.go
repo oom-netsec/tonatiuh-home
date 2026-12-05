@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// 1.18 (corrida de referencia de Release): con el cupo de entradas lleno, una petición con la galleta de una sesión ya cerrada da 401,
+// Con el cupo de entradas lleno, una petición con la galleta de una sesión ya cerrada da 401,
 // no 429: el cupo solo frena el login.
 func TestGalletaCerradaConCupoLlenoEs401(t *testing.T) {
 	b := nuevoBanco(t)

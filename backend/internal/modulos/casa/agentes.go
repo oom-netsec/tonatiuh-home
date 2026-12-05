@@ -14,7 +14,7 @@ import (
 	"tonatiuh/backend/internal/mqtt"
 )
 
-// Topes de agentes.yaml (1.14).
+// Topes de agentes.yaml.
 const (
 	agenteMaxBytes = 16 << 10
 	agenteMinimo   = 30 * time.Second
@@ -50,7 +50,7 @@ func (a Agentes) Correr(ctx context.Context, ordenes func() lectura.Ordenes, ent
 		r := []lectura.DatosAgente{}
 		for _, o := range ordenes().Agentes {
 			d := ultimo[o.Usuario]
-			if o.Pendiente || d.Leido.Before(o.Desde) { // llegó antes del acuse de la credencial vigente: del revocado (1.16)
+			if o.Pendiente || d.Leido.Before(o.Desde) { // llegó antes del acuse de la credencial vigente: del revocado
 				d = lectura.DatosAgente{}
 			}
 			d.Usuario, d.Equipo, d.Descartados = o.Usuario, o.Equipo, tirados[o.Usuario]
@@ -85,7 +85,7 @@ func (a Agentes) Correr(ctx context.Context, ordenes func() lectura.Ordenes, ent
 		u, ahora := m[1], a.Ahora()
 		mu.Lock()
 		defer mu.Unlock()
-		// pendiente: mosquitto aún no aplica la credencial vigente; lo que llegue puede ser del revocado (o su retenido sin marca) (1.16)
+		// pendiente: mosquitto aún no aplica la credencial vigente; lo que llegue puede ser del revocado (o su retenido sin marca)
 		if ords[i].Pendiente || retenido || len(d) > agenteMaxBytes || ahora.Sub(tomado[u]) < agenteMinimo { // retenido: un estado viejo (agentes.yaml: retener false)
 			tirados[u]++
 		} else if r, err := leerAgente(d, ahora); err != nil {

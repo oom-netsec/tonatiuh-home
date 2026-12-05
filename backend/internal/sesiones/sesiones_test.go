@@ -420,7 +420,7 @@ func TestCambiarContrasenaCierraLasSesiones(t *testing.T) {
 	}
 }
 
-// B11 (1.16): las entradas buenas también tienen tope (cada una deja una sesión y un asiento, y gasta un Argon2), por cuenta y por
+// B11: las entradas buenas también tienen tope (cada una deja una sesión y un asiento, y gasta un Argon2), por cuenta y por
 // llave; y una cuenta o llave no guarda más de maxSesiones vivas.
 func TestEntradasBuenasConTope(t *testing.T) {
 	s, r, _ := nuevo(t)
@@ -466,7 +466,7 @@ func TestEntradasBuenasConTope(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: cambiar el rol o desactivar la cuenta también cierra las sesiones que ya estaban abiertas.
+// Cambiar el rol o desactivar la cuenta también cierra las sesiones que ya estaban abiertas.
 func TestCambiarRolODesactivarCierraLasSesiones(t *testing.T) {
 	for nombre, cambia := range map[string]func(*Datos){
 		"rol":        func(d *Datos) { d.Rol = Lector },
@@ -499,7 +499,7 @@ func TestCambiarRolODesactivarCierraLasSesiones(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: con las entradas buenas de la cuenta llenas, se niega antes de calcular la contraseña: ni se compara (429, no 401)
+// Con las entradas buenas de la cuenta llenas, se niega antes de calcular la contraseña: ni se compara (429, no 401)
 // ni deja asiento de contraseña mala.
 func TestCupoLlenoNiegaAntesDelArgon2(t *testing.T) {
 	s, _, bit := nuevo(t)

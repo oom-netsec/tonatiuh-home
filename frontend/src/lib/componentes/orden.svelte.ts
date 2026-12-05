@@ -1,4 +1,4 @@
-// Tablas ordenables (1.20): clic en el encabezado ordena asc → desc → sin orden. Se ordenan los datos, no el texto pintado:
+// Tablas ordenables: clic en el encabezado ordena asc → desc → sin orden. Se ordenan los datos, no el texto pintado:
 // números por número, IP por octeto, MAC por valor, y lo que falta siempre al final. El orden se recuerda por tabla en este navegador.
 import { porIdioma } from '#lib/formato';
 

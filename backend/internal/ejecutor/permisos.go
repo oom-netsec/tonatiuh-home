@@ -41,7 +41,7 @@ func (a *Acciones) rutaPermisos() string {
 	if a.c.Diario == "" {
 		return ""
 	}
-	if a.c.otro() { // cada switch las suyas (1.12)
+	if a.c.otro() { // cada switch las suyas
 		return filepath.Join(filepath.Dir(a.c.Diario), "programadas-"+a.c.Clave+".json")
 	}
 	return filepath.Join(filepath.Dir(a.c.Diario), "programadas.json")

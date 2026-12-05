@@ -143,23 +143,23 @@ func (s *Servidor) hallazgos(ctx context.Context) ([]informes.Hallazgo, error) {
 				propios = append(propios, h)
 			}
 		}
-		if y := f.Syslog; y != nil && y.ConfigTopado > s.c.Ahora().Unix()-series.Dia { // revisión de 1.16
+		if y := f.Syslog; y != nil && y.ConfigTopado > s.c.Ahora().Unix()-series.Dia { //
 			propios = append(propios, informes.Hallazgo{Nivel: "revisar", Regla: "config_topado", Objeto: "Syslog", Que: fmt.Sprintf("Llegaron más de %d «CONFIG_I» por minuto de un emisor: se descartaron los de más", syslogred.PorMinutoConfig),
 				Revisar: "Alguien en la red manda mensajes con la IP del switch o del EWC; los cambios de ese minuto pueden faltar en la línea de tiempo",
 				Textos:  textos.Textos{"que": textos.T("hallazgo.config_topado.que", "n", syslogred.PorMinutoConfig), "revisar": textos.T("hallazgo.config_topado.revisar")}})
 		}
-		for _, x := range s.Vivo.Fuentes() { // 1.17: el TP-Link bloqueó la entrada (2 h)
+		for _, x := range s.Vivo.Fuentes() { // El TP-Link bloqueó la entrada (2 h)
 			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkBloqueado {
 				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_bloqueado", Objeto: "TP-Link", Que: "El TP-Link bloqueó la entrada por demasiados intentos",
 					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras",
 					Textos:  textos.Textos{"que": textos.T("hallazgo.tplink_bloqueado.que"), "revisar": textos.T("hallazgo.tplink_bloqueado.revisar")}})
 			}
-			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkContrasena { // revisión de 1.17: no reintenta solo
+			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkContrasena { //: no reintenta solo
 				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_contrasena", Objeto: "TP-Link", Que: "El TP-Link no aceptó el usuario o la contraseña",
 					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link",
 					Textos:  textos.Textos{"que": textos.T("hallazgo.tplink_contrasena.que"), "revisar": textos.T("hallazgo.tplink_contrasena.revisar")}})
 			}
-			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkRechazo { // 1.18: un 403 al entrar
+			if x.ID == lectura.Tplink && x.Error != nil && *x.Error == lectura.TplinkRechazo { // Un 403 al entrar
 				propios = append(propios, informes.Hallazgo{Nivel: "problema", Regla: "tplink_rechazo", Objeto: "TP-Link", Que: "El TP-Link rechazó la entrada (la contraseña o el protocolo)",
 					Revisar: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos",
 					Textos:  textos.Textos{"que": textos.T("hallazgo.tplink_rechazo.que"), "revisar": textos.T("hallazgo.tplink_rechazo.revisar")}})

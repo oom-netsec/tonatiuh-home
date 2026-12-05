@@ -1,4 +1,4 @@
-// Ponerlo al día, exportar e importar (contrato 1.15). La pantalla no instala nada; importar va en dos pasos: simulacro y luego aplicar con PIN.
+// Ponerlo al día, exportar e importar. La pantalla no instala nada; importar va en dos pasos: simulacro y luego aplicar con PIN.
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';

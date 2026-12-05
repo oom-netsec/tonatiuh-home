@@ -27,7 +27,7 @@ type Copiador struct {
 	Propia    netip.Addr     // con qué IP lo alcanza el switch; inválida = se averigua
 	Publicado bool           // al 69 de la casa contesta este receptor aunque dentro sea otro puerto (compose.tftp.yml)
 	Acciones  *Acciones      // opcional: recuerda lo leído para decidir con ello
-	Turno     *sync.Mutex    // compartido entre switches: una copia a la vez, todas usan el mismo receptor (1.12); nulo, el suyo
+	Turno     *sync.Mutex    // compartido entre switches: una copia a la vez, todas usan el mismo receptor; nulo, el suyo
 	una       sync.Mutex
 }
 

@@ -43,7 +43,7 @@
     document.documentElement.toggleAttribute('data-quieto', nivel.sinMovimiento);
     document.documentElement.dataset.nivel = nivel.actual;
   });
-  // El de la cuenta manda (contrato 1.5); antes de entrar, el de este aparato.
+  // El de la cuenta manda; antes de entrar, el de este aparato.
   $effect(() => { const i = sesion.datos?.preferencias.idioma; if (i) untrack(() => void idioma.cambiar(i).catch(() => {})); });
   let hablaba = idioma.actual;
   $effect(() => { const i = idioma.actual; untrack(() => { if (i !== hablaba) { hablaba = i; void listo().then(() => vivo.otroIdioma()); } }); });
@@ -79,7 +79,7 @@
   afterNavigate((nav) => {
     escrito = false; // página nueva: nada a medias
     if (nav.from && nav.from.url.pathname !== nav.to?.url.pathname) coreografia.abrir(contenido);
-    // Regreso (1.20): si se volvió con «←», el scroll de antes, cuando la página ya tenga alto para él.
+    // Regreso: si se volvió con «←», el scroll de antes, cuando la página ya tenga alto para él.
     let y: number | null = null;
     try { const k = `tonatiuh.scroll:${location.pathname}${location.search}`; if (sessionStorage.getItem('tonatiuh.volver') === `${location.pathname}${location.search}`) { y = Number(sessionStorage.getItem(k)); sessionStorage.removeItem('tonatiuh.volver'); } } catch { /* sin almacenamiento: arriba */ }
     if (y) { const fin = Date.now() + 1500; const va = () => { if (document.documentElement.scrollHeight >= y! + innerHeight || Date.now() > fin) scrollTo(0, y!); else requestAnimationFrame(va); }; requestAnimationFrame(va); }

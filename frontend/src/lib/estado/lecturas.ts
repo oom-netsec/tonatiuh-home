@@ -17,9 +17,9 @@ export const casaAhora = () => {
 /** Al perder la sesión: lo leído con otra cuenta no se reusa. */
 export const olvidarCasa = () => { casaPedida = null; };
 export const usarResumen = () => usar('resumen', casaAhora, 'resumen');
-/** `sw`: la clave, si no es el principal (contrato 1.12). */
+/** `sw`: la clave, si no es el principal. */
 export const usarSwitch = (sw?: string) => usar(sw ? `switch@${sw}` : 'switch', () => pedir(api.GET('/red/switch', { params: { query: sw ? { switch: sw } : {} } })), 'switch');
-/** Los switches que se leen, el principal primero (contrato 1.12). */
+/** Los switches que se leen, el principal primero. */
 export const usarSwitches = () => usar('switches', () => pedir(api.GET('/red/switches')), 'switch');
 export const usarPorAprobar = () => usar('por-aprobar', () => pedir(api.GET('/equipos/por-aprobar')), 'inventario');
 /** Le abre sesión al controlador (a lo más una vez por minuto): solo en Red › Wi-Fi. */

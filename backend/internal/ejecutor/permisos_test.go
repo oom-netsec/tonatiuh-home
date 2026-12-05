@@ -22,7 +22,7 @@ func conReloj(t *testing.T) *banco {
 	b := nuevoBanco(t)
 	b.reloj.t = time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
 	b.a.perm.sinc = func() bool { return true }
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/1":{"bloquea":["vlan"]},"Gi0/3":{"bloquea":["apagar"]},"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/8":{"bloquea":["vlan"]},"Gi0/7":{"bloquea":["apagar"]},"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
 	return b
 }
 
@@ -49,8 +49,8 @@ func TestPermitir(t *testing.T) {
 		f    func(*ordenes.PermisoNuevo)
 		http int
 	}{
-		"Gi0/1":           {func(p *ordenes.PermisoNuevo) { p.Puerto, p.Confirmado = "Gi0/1", true }, 403},
-		"Gi0/3":           {func(p *ordenes.PermisoNuevo) { p.Puerto, p.Accion, p.Confirmado = "Gi0/3", "poe_prender", true }, 403},
+		"Gi0/8":           {func(p *ordenes.PermisoNuevo) { p.Puerto, p.Confirmado = "Gi0/8", true }, 403},
+		"Gi0/7":           {func(p *ordenes.PermisoNuevo) { p.Puerto, p.Accion, p.Confirmado = "Gi0/7", "poe_prender", true }, 403},
 		"algo bloqueado":  {func(p *ordenes.PermisoNuevo) { p.Puerto = "Gi0/16" }, 403},
 		"aviso: apagar":   {func(p *ordenes.PermisoNuevo) { p.Puerto, p.Accion, p.Confirmado = "Gi0/9", "apagar", true }, 403},
 		"aviso: vlan":     {func(p *ordenes.PermisoNuevo) { p.Puerto, p.Accion, p.Confirmado = "Gi0/9", "descripcion", true }, 403},
@@ -264,7 +264,7 @@ func TestPermisosEnDisco(t *testing.T) {
 
 func TestProgramablesPorPuerto(t *testing.T) {
 	b := conReloj(t)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/1":{"bloquea":["vlan"]},"Gi0/3":{"bloquea":["apagar"]},"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/8":{"bloquea":["vlan"]},"Gi0/7":{"bloquea":["apagar"]},"Gi0/9":{"aviso":"AP de la sala"},"Gi0/16":{"bloquea":["vlan"]}}`), 0o600)
 	d, err := b.a.Disponibles(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -279,15 +279,15 @@ func TestProgramablesPorPuerto(t *testing.T) {
 		}
 	}
 	todas := slices.DeleteFunc(slices.Clone(ordenes.Acciones), func(a string) bool { return a == "guardar" })
-	for p, quiero := range map[string]string{"Gi0/1": "", "Gi0/3": "", "Gi0/16": "", "Gi0/9": "bounce poe_reiniciar", "Gi0/5": strings.Join(todas, " ")} {
+	for p, quiero := range map[string]string{"Gi0/8": "", "Gi0/7": "", "Gi0/16": "", "Gi0/9": "bounce poe_reiniciar", "Gi0/5": strings.Join(todas, " ")} {
 		if de[p] != quiero {
 			t.Errorf("%s: %q", p, de[p])
 		}
 	}
 	b.ag.Poner(oidAdmin+"."+idx(5), 2) // apagado hoy: mañana quizá no
 	b.reloj.pasa(2 * vistaVigente)
-	if d, _ = b.a.Disponibles(ctx); !slices.Contains(d[3].Programables, "apagar") {
-		t.Error(d[3])
+	if d, _ = b.a.Disponibles(ctx); !slices.Contains(d[1].Programables, "apagar") {
+		t.Error(d[1])
 	}
 }
 

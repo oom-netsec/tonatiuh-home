@@ -35,7 +35,7 @@ func (c *casa) bloqueos(mac, punto string) {
 	}
 	c.t.Cleanup(e.Cerrar)
 	sec := filepath.Dir(c.ruta("rw.env")) // junto a los secretos, como lo deja operar.sh ewc
-	e.Secretos(c.t, sec, `[{"mac":"00:00:5e:00:53:01","porque":"esta Pi (eth0)"}]`)
+	e.Secretos(c.t, sec, `[{"mac":"00:00:5e:00:53:01","porque":"este servidor (eth0)"}]`)
 	privada, err := os.ReadFile(filepath.Join(sec, "ewc_ed25519"))
 	if err != nil {
 		c.t.Fatal(err)

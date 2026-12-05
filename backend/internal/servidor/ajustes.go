@@ -120,7 +120,7 @@ func (s *Servidor) Fuentes(ctx context.Context, _ api.FuentesRequestObject) (api
 	return r, nil
 }
 
-// errorPublico: el error de una fuente trae direcciones, usuarios y URLs del recolector; fuera del admin, el texto público (1.16).
+// errorPublico: el error de una fuente trae direcciones, usuarios y URLs del recolector; fuera del admin, el texto público.
 func errorPublico(e *string) *string {
 	if e == nil || porqueFuente[*e] != "" { // esos no traen nada secreto
 		return e
@@ -138,7 +138,7 @@ func (s *Servidor) PublicarFuente(f vivo.Fuente) {
 func (s *Servidor) Fuente(id, estado string, buena *time.Time, err *string, cadaS int) api.Fuente {
 	r := api.Fuente{Id: id, Estado: api.FuenteEstado(estado), UltimaBuena: buena, Error: err, CadaS: cadaS}
 	if err != nil {
-		if k := porqueFuente[*err]; k != "" { // 1.17 (TP-Link) y 1.21 (Bambu rechazada): el porqué en los dos idiomas
+		if k := porqueFuente[*err]; k != "" { // TP-Link y Bambu rechazada: el porqué en los dos idiomas
 			r.Textos = enAPI(textos.Textos{"error": textos.T(k)})
 		}
 	}
@@ -157,7 +157,7 @@ func (s *Servidor) Acerca(context.Context, api.AcercaRequestObject) (api.AcercaR
 	return api.Acerca200JSONResponse{Version: s.c.Version, Commit: s.c.Commit, Contrato: versionContrato, MemoriaMb: float32(m), CpuPct: float32(c), Desde: noCero(s.Desde), Disponible: s.disponible()}, nil
 }
 
-// Arranco anota cuándo arrancó por primera vez esta versión, y lo devuelve (1.15). Sin tabla nueva: en ajustes.
+// Arranco anota cuándo arrancó por primera vez esta versión, y lo devuelve. Sin tabla nueva: en ajustes.
 func Arranco(ctx context.Context, b *base.Base, version string, ahora time.Time) (desde time.Time, err error) {
 	err = b.Tx(ctx, func(tx base.Consultor) error {
 		var j string
@@ -165,7 +165,7 @@ func Arranco(ctx context.Context, b *base.Base, version string, ahora time.Time)
 			Version string    `json:"version"`
 			Desde   time.Time `json:"desde"`
 		}
-		// 1.15 la guardaba como 'version desde', que versiones leía como un equipo: se muda una vez.
+		// Una versión anterior la guardaba como 'version desde', que versiones leía como un equipo: se muda una vez.
 		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO ajustes SELECT 'acerca desde', valor FROM ajustes WHERE clave = 'version desde'"); err != nil {
 			return err
 		}
@@ -196,7 +196,7 @@ var (
 	contratoListo = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 )
 
-// disponible: lo que dejó desplegar.sh desde la laptop. La Pi nunca lo busca en internet. Ausente, dañado o con algo fuera de forma: nulo.
+// disponible: lo que dejó desplegar.sh desde la laptop. El servidor nunca lo busca en internet. Ausente, dañado o con algo fuera de forma: nulo.
 func (s *Servidor) disponible() *api.VersionDisponible {
 	if s.c.Avisos == "" {
 		return nil

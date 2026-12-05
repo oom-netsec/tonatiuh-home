@@ -1,4 +1,4 @@
-// Package reloj decide si se puede borrar lo viejo. La Pi no tiene reloj propio con pila: si arranca con la hora muy adelante, podar
+// Package reloj decide si se puede borrar lo viejo. El servidor no tiene reloj propio con pila: si arranca con la hora muy adelante, podar
 // por fecha borraría meses de historial. Tras un salto de la hora no se poda hasta verla avanzar con normalidad un día entero.
 package reloj
 
@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	normal   = 48 * time.Hour // más que esto entre dos vistas es un salto (o la Pi estuvo apagada)
+	normal   = 48 * time.Hour // más que esto entre dos vistas es un salto (o el servidor estuvo apagada)
 	prueba   = 24 * time.Hour // cuánto hay que verla avanzar tras un salto
 	continua = 8 * time.Hour  // y sin huecos mayores que esto
 )

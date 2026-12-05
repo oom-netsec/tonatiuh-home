@@ -147,7 +147,7 @@ func TestPartir(t *testing.T) {
 	}
 }
 
-// B4 (1.16): el syslog no trae autenticación. Lo que solo dice él queda «sin comprobar» hasta que algo leído lo confirme (un
+// B4: el syslog no trae autenticación. Lo que solo dice él queda «sin comprobar» hasta que algo leído lo confirme (un
 // respaldo con sus renglones, o la configuración vista antes y después).
 func TestSoloSyslogSinComprobar(t *testing.T) {
 	sin := func(l []Cambio) (r []string) {
@@ -168,6 +168,6 @@ func TestSoloSyslogSinComprobar(t *testing.T) {
 		t.Fatal("el respaldo confirma sus renglones, no que la sesión fuera de quien dice el syslog:", r)
 	}
 	if r := sin(Unir(Fuentes{Acciones: []Accion{desc("1", 10, "PC")}})); len(r) != 0 {
-		t.Fatal("una acción de la Pi:", r)
+		t.Fatal("una acción del servidor:", r)
 	}
 }

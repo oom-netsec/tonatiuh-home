@@ -43,7 +43,7 @@ func ver(ps []Paso) string {
 
 func TestSimularPC(t *testing.T) {
 	bloque := []string{" description libre", " switchport mode trunk", " power inline port priority high", " spanning-tree portfast", " spanning-tree bpduguard enable", " shutdown"}
-	ps := Simular("pc", Valores{"PC Estudio", 10}, Config{Bloque: bloque}, Hoy{Descripcion: "libre", VLAN: uno(1), VLANs: []int{1, 10}, Apagado: true, PoE: true})
+	ps := Simular("pc", Valores{"PC Oficina", 10}, Config{Bloque: bloque}, Hoy{Descripcion: "libre", VLAN: uno(1), VLANs: []int{1, 10}, Apagado: true, PoE: true})
 	if v := ver(ps); v != "descripcion=cambia(description libre) modo=cambia(switchport mode trunk) vlan=cambia(switchport access vlan 1) negociar=cambia poe=cambia tormenta=cambia portfast=cambia(spanning-tree portfast) bpduguard=ya_esta(spanning-tree bpduguard enable) prender=cambia(shutdown)" {
 		t.Fatal(v)
 	}
@@ -121,7 +121,7 @@ func TestComprobar(t *testing.T) {
 }
 
 func TestDescripcionValida(t *testing.T) {
-	for d, si := range map[string]bool{"PC Estudio": true, "": false, " x": false, "ñ": false, "a\nb": false, strings.Repeat("x", 65): false} {
+	for d, si := range map[string]bool{"PC Oficina": true, "": false, " x": false, "ñ": false, "a\nb": false, strings.Repeat("x", 65): false} {
 		if DescripcionValida(d) != si {
 			t.Errorf("%q", d)
 		}

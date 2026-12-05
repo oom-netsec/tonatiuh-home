@@ -17,14 +17,14 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// EstadoConector es lo que el recolector sabe de un conector (contrato 1.11): si corre y, si corre, su entrega más grande.
+// EstadoConector es lo que el recolector sabe de un conector: si corre y, si corre, su entrega más grande.
 type EstadoConector struct {
 	ID      string   `json:"id"`
 	Estado  string   `json:"estado"` // apagado | incompleto | corre
 	Falta   []string `json:"falta"`
 	Error   string   `json:"error,omitempty"`
 	MayorKb *int     `json:"mayorKb"`
-	// MayorKbDesde (1.20): desde cuándo se mide MayorKb.
+	// MayorKbDesde: desde cuándo se mide MayorKb.
 	MayorKbDesde *time.Time `json:"mayorKbDesde,omitempty"`
 }
 
@@ -33,7 +33,7 @@ type EstadoConector struct {
 func Servidor(a casa.Almacen, configEWC, portada func(context.Context) ([]byte, error), conectores func() []EstadoConector, carpetaWSD string) http.Handler {
 	m := http.NewServeMux()
 	sinWSD := fallo.NoDisponible("recolector", "Descubrir cámaras no está configurado en esta instalación").T("error.camara.no_disponible")
-	m.HandleFunc("GET /camaras/descubiertas", func(w http.ResponseWriter, _ *http.Request) { // 1.13: lo último que contestó la LAN
+	m.HandleFunc("GET /camaras/descubiertas", func(w http.ResponseWriter, _ *http.Request) { // Lo último que contestó la LAN
 		if carpetaWSD == "" {
 			firma.Responder(w, sinWSD)
 			return
@@ -49,7 +49,7 @@ func Servidor(a casa.Almacen, configEWC, portada func(context.Context) ([]byte, 
 		firma.Responder(w, r)
 	})
 	var pidiendo sync.Mutex
-	m.HandleFunc("POST /camaras/descubrir", func(w http.ResponseWriter, r *http.Request) { // deja «pedir»; quien pregunta en la red de la Pi escribe
+	m.HandleFunc("POST /camaras/descubrir", func(w http.ResponseWriter, r *http.Request) { // deja «pedir»; quien pregunta en la red del servidor escribe
 		if carpetaWSD == "" {
 			firma.Responder(w, sinWSD)
 			return
@@ -74,7 +74,7 @@ func Servidor(a casa.Almacen, configEWC, portada func(context.Context) ([]byte, 
 		firma.Responder(w, fallo.NoDisponible("recolector", "No se pudo preguntar en la LAN").T("error.camara.descubrir_no"))
 	})
 	var probando sync.Mutex
-	m.HandleFunc("POST /camaras/probar", func(w http.ResponseWriter, r *http.Request) { // 1.13: una a la vez, a lo más 10 s, solo esos puertos
+	m.HandleFunc("POST /camaras/probar", func(w http.ResponseWriter, r *http.Request) { // Una a la vez, a lo más 10 s, solo esos puertos
 		var p casa.Prueba
 		if err := firma.Leer(r, &p); err != nil {
 			firma.Responder(w, err)

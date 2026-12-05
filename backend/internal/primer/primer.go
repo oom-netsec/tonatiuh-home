@@ -36,6 +36,7 @@ type estado struct {
 	Hash      string `json:"hash"`
 	Creado    int64  `json:"creado"`
 	Terminado bool   `json:"terminado"`
+	Reanudado bool   `json:"reanudado,omitempty"` // ya hay admin; solo falta el PIN
 }
 
 // Primer guarda el estado en su carpeta. Los fallos y la ficha viven en memoria: reiniciar el núcleo exige acceso al host.
@@ -60,7 +61,7 @@ func Abrir(carpeta string, ahora func() time.Time, hayAdmin bool) (*Primer, erro
 		if err := json.Unmarshal(b, &p.e); err != nil {
 			return nil, err
 		}
-		if hayAdmin && !p.e.Terminado {
+		if hayAdmin && !p.e.Terminado && !p.e.Reanudado {
 			return p, p.terminar()
 		}
 		return p, nil
@@ -70,13 +71,37 @@ func Abrir(carpeta string, ahora func() time.Time, hayAdmin bool) (*Primer, erro
 		p.e.Terminado = true
 		return p, p.guardar()
 	}
+	return p, p.nuevo(false)
+}
+
+// nuevo código, escrito para el host, y el asistente pendiente. Con p.mu tomado (o antes de compartir p).
+func (p *Primer) nuevo(reanudado bool) error {
 	c := nuevoCodigo()
 	h := sha256.Sum256(c)
-	p.e = estado{Hash: hex.EncodeToString(h[:]), Creado: ahora().Unix()}
-	if err := escribir(filepath.Join(carpeta, ArchivoCodigo), append(c, '\n')); err != nil {
-		return nil, err
+	p.e = estado{Hash: hex.EncodeToString(h[:]), Creado: p.ahora().Unix(), Reanudado: reanudado}
+	p.fallos, p.hasta, p.ficha = 0, time.Time{}, [32]byte{}
+	if err := escribir(filepath.Join(p.carpeta, ArchivoCodigo), append(c, '\n')); err != nil {
+		return err
 	}
-	return p, p.guardar()
+	return p.guardar()
+}
+
+// Reabrir el asistente cuando ya hay admin pero falta el PIN (el ejecutor no lo tiene): código nuevo, y al terminar solo se fija el PIN.
+// Si ya está pendiente, no hace nada.
+func (p *Primer) Reabrir() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.e.Terminado {
+		return nil
+	}
+	return p.nuevo(true)
+}
+
+// Reanudado: el asistente se reabrió porque faltaba el PIN; la cuenta admin ya existe.
+func (p *Primer) Reanudado() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return !p.e.Terminado && p.e.Reanudado
 }
 
 // nuevoCodigo: 8 símbolos del alfabeto sin ambiguos, cada uno uniforme (rand.Int no tiene sesgo).
@@ -175,17 +200,25 @@ func (p *Primer) Hacer(ficha string, f func() error) error {
 	return p.terminar()
 }
 
+// terminar: en memoria solo si quedó guardado; si el disco falla, el asistente sigue y la ficha vale.
 func (p *Primer) terminar() error {
-	p.e.Terminado, p.ficha = true, [32]byte{}
+	e := p.e
+	e.Terminado, e.Reanudado = true, false
 	if err := os.Remove(filepath.Join(p.carpeta, ArchivoCodigo)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return p.guardar()
+	if err := guardar(p.carpeta, e); err != nil {
+		return err
+	}
+	p.e, p.ficha = e, [32]byte{}
+	return nil
 }
 
-func (p *Primer) guardar() error {
-	b, _ := json.Marshal(p.e)
-	return escribir(filepath.Join(p.carpeta, archivoEstado), b)
+func (p *Primer) guardar() error { return guardar(p.carpeta, p.e) }
+
+func guardar(carpeta string, e estado) error {
+	b, _ := json.Marshal(e)
+	return escribir(filepath.Join(carpeta, archivoEstado), b)
 }
 
 // escribir de una vez (temporal y rename), 0600.

@@ -1,4 +1,4 @@
-// Las piezas de un panel (contrato 1.8). Lista cerrada.
+// Las piezas de un panel. Lista cerrada.
 import { di } from '#lib/idioma/idioma.svelte';
 import type { E } from '#lib/api/cliente';
 

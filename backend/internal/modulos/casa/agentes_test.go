@@ -15,7 +15,7 @@ import (
 	"tonatiuh/backend/internal/mqtt/brokerfalso"
 )
 
-// Contrato 1.14: lo que publica un agente (agentes.yaml), y lo que no se toma.
+// Lo que publica un agente (agentes.yaml), y lo que no se toma.
 func TestLeerAgente(t *testing.T) {
 	ahora := time.Date(2026, 12, 2, 18, 0, 0, 0, time.UTC)
 	d, err := leerAgente([]byte(`{"v":1,"enviado":"2026-12-02T18:00:00Z","cpu":12.5,"ram":41,"encendido_h":30.2,"discos":[{"nombre":"C:","pct":63,"libre_gb":180}],"servicios":[{"nombre":"sshd","activo":true}],"so":{"nombre":"Windows 11 Pro","version":"10.0.26100"},"parches":{"pendientes":2,"revisado":"2026-12-02T06:00:00Z"},"otro":1}`), ahora)
@@ -29,7 +29,7 @@ func TestLeerAgente(t *testing.T) {
 		}
 	}
 	d, _ = leerAgente([]byte(`{"v":1,"enviado":"2026-12-01T00:00:00Z","cpu":150,"ram":-1}`), ahora)
-	if d.CPU != nil || d.RAM != nil || !d.HoraRara { // fuera de rango no se sabe; su hora muy lejos de la de la Pi se dice
+	if d.CPU != nil || d.RAM != nil || !d.HoraRara { // fuera de rango no se sabe; su hora muy lejos de la del servidor se dice
 		t.Fatalf("%+v", d)
 	}
 	var muchos []string
@@ -119,8 +119,8 @@ func correrAgente(t *testing.T, orden lectura.AgenteOrden, mensaje string) lectu
 	return ultimo[0]
 }
 
-// Revisión de 1.16 (salida c): nada se decide con el reloj del agente. Uno con la hora una hora atrasada, después del acuse de su
-// credencial, cuenta con la hora de la Pi y el aviso de hora rara.
+// Nada se decide con el reloj del agente. Uno con la hora una hora atrasada, después del acuse de su
+// credencial, cuenta con la hora del servidor y el aviso de hora rara.
 func TestAgenteConElRelojAtrasadoCuenta(t *testing.T) {
 	const yo = "agente-0197a00000007000800000000000a1b2"
 	atrasado := time.Now().UTC().Add(-time.Hour)
@@ -131,7 +131,7 @@ func TestAgenteConElRelojAtrasadoCuenta(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16 (salida c): entre el alta y el acuse del host (mosquitto todavía no aplica la credencial), lo que llegue de ese
+// Entre el alta y el acuse del host (mosquitto todavía no aplica la credencial), lo que llegue de ese
 // usuario se tira y se cuenta: puede ser del revocado, o su retenido de antes de la baja llegado sin marca.
 func TestEntreAltaYAcuseSeTira(t *testing.T) {
 	const yo = "agente-0197a00000007000800000000000a1b2"
@@ -141,7 +141,7 @@ func TestEntreAltaYAcuseSeTira(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: lo que el recolector ya tenía de un usuario no se reentrega mientras su credencial (una alta nueva) está pendiente.
+// Lo que el recolector ya tenía de un usuario no se reentrega mientras su credencial (una alta nueva) está pendiente.
 func TestPendienteNoReentrega(t *testing.T) {
 	const yo = "agente-0197a00000007000800000000000a1b2"
 	var llamadas atomic.Int32

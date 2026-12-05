@@ -11,7 +11,7 @@ import (
 	"tonatiuh/backend/internal/ordenes"
 )
 
-// Contrato 1.12 en revisión: una clave que no es la del principal no existe y nunca cae en él (sobre todo al escribir).
+// Una clave que no es la del principal no existe y nunca cae en él (sobre todo al escribir).
 func TestOtroSwitchTodaviaNoExiste(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -41,7 +41,7 @@ func TestOtroSwitchTodaviaNoExiste(t *testing.T) {
 	}
 }
 
-// Contrato 1.12, tanda A: otro switch se lee y se enseña como el principal; no se le escribe (sin escritura configurada).
+// Otro switch se lee y se enseña como el principal; no se le escribe (sin escritura configurada).
 func TestOtroSwitchSeLeeYNoSeLeEscribe(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -157,7 +157,7 @@ func TestOtroSwitchEnDondeYEnEventos(t *testing.T) {
 	}
 }
 
-// Otro switch al que el ejecutor escribe (1.12, tanda B): sus acciones, sus protegidos (con el enlace) y la acción va a él.
+// Otro switch al que el ejecutor escribe (tanda B): sus acciones, sus protegidos (con el enlace) y la acción va a él.
 func TestOtroSwitchConEscritura(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -270,7 +270,7 @@ func TestOtroSwitchProgramada(t *testing.T) {
 	}
 }
 
-// B19 (1.16): el simulacro de una programada mira las acciones del switch que se pidió, no las del principal.
+// B19: el simulacro de una programada mira las acciones del switch que se pidió, no las del principal.
 func TestSimularProgramadaEnOtroSwitch(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()

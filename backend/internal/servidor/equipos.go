@@ -85,7 +85,7 @@ func (s *Servidor) EditarEquipo(ctx context.Context, q api.EditarEquipoRequestOb
 		x := nuevo(*q.Body.Cambios, s.interfaces(ctx, "cambios", "interfaces"))
 		n = &x
 	}
-	if q.Params.XPin != nil { // 1.16: con PIN bueno, cambiar IP, MAC o flujo no quita la contraseña de video; uno malo no cambia nada
+	if q.Params.XPin != nil { // Con PIN bueno, cambiar IP, MAC o flujo no quita la contraseña de video; uno malo no cambia nada
 		p := de(ctx)
 		if err := s.Acciones.PIN(ctx, *q.Params.XPin, p.ses.Usuario, p.ip, "editarEquipo", "/equipos/"+q.Equipo); err != nil {
 			return nil, err
@@ -511,7 +511,7 @@ func (s *Servidor) Computadoras(context.Context, api.ComputadorasRequestObject) 
 			}
 			x.Discos = &discos
 		}
-		if d, hay := f.Agente(e); hay { // lo del agente va sobre lo de laptop-1
+		if d, hay := f.Agente(e); hay { // lo del agente va sobre lo de la PC por MQTT
 			x.Cpu, x.Ram, x.EncendidoH, x.Leido, x.Parches, x.ParchesRevisado = f32(d.CPU), f32(d.RAM), f32(d.EncendidoH), noCero(d.Leido), d.Parches, d.ParchesRevisado
 			if d.SO != "" {
 				x.So = &d.SO

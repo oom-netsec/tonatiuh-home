@@ -1,5 +1,5 @@
 <script lang="ts" generics="T">
-  // El encabezado de una columna ordenable (1.20): asc → desc → sin orden, con su flecha; aria-sort solo en la ordenada.
+  // El encabezado de una columna ordenable: asc → desc → sin orden, con su flecha; aria-sort solo en la ordenada.
   // En fichas (teléfono) el encabezado no se ve: su botón sale del tabulador y se ordena con «Ordenar por».
   import type { Snippet } from 'svelte';
   import { idioma } from '#lib/idioma/idioma.svelte';

@@ -18,7 +18,7 @@ var (
 	// la running trae el certificado entero y la startup no
 	certificado = regexp.MustCompile(`(?m)^( certificate self-signed \S+)[^\n]*\n(?:  [0-9A-F ]+\n)*(?:\s+quit\n)?`)
 	secretoIOS  = regexp.MustCompile(`(?im)\b(secret|password|passwd|community-map|community|key-string|psk|passphrase|key|auth(?:entication)? (?:md5|sha)|priv(?:acy)? (?:des|3des|aes)(?: \d+)?)\b((?:[ \t](?:\d|ascii|hex))*[ \t]+\S.*)$`)
-	// HSRP, VRRP y NHRP: la contraseña va justo después de «authentication» (1.16)
+	// HSRP, VRRP y NHRP: la contraseña va justo después de «authentication»
 	autenticacion = regexp.MustCompile(`(?im)^(\s*(?:standby(?: \d+)?|vrrp \d+|ip nhrp) authentication(?: text)?)[ \t]+(\S.*)$`)
 	hostSNMP      = regexp.MustCompile(`(?im)^(\s*snmp-server host \S+)[ ]+(\S.*)$`) // la comunidad va suelta al final
 	enURL         = regexp.MustCompile(`://[^\s/@:]+:[^\s/@]+@`)

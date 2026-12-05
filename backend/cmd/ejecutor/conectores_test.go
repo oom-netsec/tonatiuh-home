@@ -13,7 +13,7 @@ import (
 )
 
 // conectores.yaml dice qué usa el ejecutor para escribir; aquí se comprueba contra lo que de verdad lee, para que el paso por conectores no
-// cambie ni apague nada del ejecutor (el bloqueo del Wi-Fi está encendido en la Pi).
+// cambie ni apague nada del ejecutor (el bloqueo del Wi-Fi está encendido en el servidor).
 func TestLoQueDiceConectoresEsLoQueLeeElEjecutor(t *testing.T) {
 	var campos, secretos []string
 	for _, f := range conector.Lista() {

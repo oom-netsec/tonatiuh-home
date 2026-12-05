@@ -17,7 +17,7 @@ import (
 
 const desconexionMin = 10 * 60 // s: menos que esto es un iPhone que durmió su Wi-Fi, no una desconexión
 
-// FichaWifi (1.17): como el «Client Details» del 9800. La pared, lo mínimo: sin IP, VLAN, autenticación ni historia.
+// FichaWifi: como el «Client Details» del 9800. La pared, lo mínimo: sin IP, VLAN, autenticación ni historia.
 func (s *Servidor) FichaWifi(ctx context.Context, q api.FichaWifiRequestObject) (api.FichaWifiResponseObject, error) {
 	mac := lectura.MAC(q.Mac)
 	pared := de(ctx).ses.Rol == sesiones.Pared
@@ -42,14 +42,14 @@ func (s *Servidor) FichaWifi(ctx context.Context, q api.FichaWifiRequestObject) 
 			for _, m := range p.MACs {
 				if m.MAC == mac && p.Vecino == nil {
 					visto, r.Conexion = true, api.FichaWifiConexionCable
-					if s.dondeCrudo(mac, "switch "+p.Puerto, ahora.Unix()) == viaTplink { // detrás del TP-Link del estudio: nunca «cable»
+					if s.dondeCrudo(mac, "switch "+p.Puerto, ahora.Unix()) == viaTplink { // detrás del TP-Link: nunca «cable»
 						r.Conexion = api.FichaWifiConexionTplink
 					}
 				}
 			}
 		}
 	}
-	r.Bloqueable = r.Conexion == api.FichaWifiConexionWifi // 1.19: solo lo del controlador se bloquea
+	r.Bloqueable = r.Conexion == api.FichaWifiConexionWifi // Solo lo del controlador se bloquea
 	if !pared {
 		h, err := s.historiaWifi(ctx, mac, ahora, int64(o(q.Params.Horas, 24))*3600, r.Conexion != api.FichaWifiConexionNinguna)
 		if err != nil {
@@ -111,7 +111,7 @@ func (s *Servidor) estadoWifi(ctx context.Context, c lectura.Cliente, ahora time
 	return e
 }
 
-// estadoTplink (1.19): «ahora» de uno que solo ve el TP-Link, de lo que él dice; sin señal, canal ni calidad. Nulo si va por cable.
+// estadoTplink: «ahora» de uno que solo ve el TP-Link, de lo que él dice; sin señal, canal ni calidad. Nulo si va por cable.
 func estadoTplink(c lectura.ClienteTplink, leido time.Time, pared bool) *api.EstadoWifi {
 	x, es := c.Cliente(leido)
 	if !es {
@@ -162,7 +162,7 @@ func (s *Servidor) historiaWifi(ctx context.Context, mac string, ahora time.Time
 	if err != nil {
 		return nil, err
 	}
-	// 1.19: los huecos de su fuente: los del controlador si anduvo por él (o no se sabe), los del TP-Link si anduvo por el TP-Link
+	// Los huecos de su fuente: los del controlador si anduvo por él (o no se sabe), los del TP-Link si anduvo por el TP-Link
 	todos := append(slices.Clone(antes), tr...)
 	delTplink := slices.ContainsFunc(todos, func(t series.TramoWiFi) bool { return t.AP == lectura.APTplink })
 	var huecos [][2]int64
@@ -197,7 +197,7 @@ func (s *Servidor) historiaWifi(ctx context.Context, mac string, ahora time.Time
 		}
 		return r
 	}
-	// el mínimo es el ritmo de la fuente: 10 min con el controlador; el del TP-Link si de un lado o del otro estaba en él (1.20)
+	// el mínimo es el ritmo de la fuente: 10 min con el controlador; el del TP-Link si de un lado o del otro estaba en él
 	minimo := func(aps ...string) int64 {
 		if slices.Contains(aps, lectura.APTplink) {
 			return series.HuecoTplink

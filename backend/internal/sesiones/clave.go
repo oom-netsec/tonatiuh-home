@@ -12,7 +12,7 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Argon2id con los mínimos de OWASP: 19 MiB, 2 pasadas, 1 hilo. Un solo cálculo a la vez (memoria de la Pi).
+// Argon2id con los mínimos de OWASP: 19 MiB, 2 pasadas, 1 hilo. Un solo cálculo a la vez (memoria del servidor).
 const (
 	memoriaKiB  = 19 * 1024
 	pasadas     = 2

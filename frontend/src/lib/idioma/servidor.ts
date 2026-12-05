@@ -1,4 +1,4 @@
-// Los textos del servidor en el idioma activo (contrato 1.5): su español se queda si es español, o si falta la clave o un dato.
+// Los textos del servidor en el idioma activo: su español se queda si es español, o si falta la clave o un dato.
 // Se traducen al llegar, en un solo lugar (respuestas, eventos y errores): las vistas leen los mismos campos de siempre.
 import { ACCION } from '#lib/estado/curso.svelte';
 import { nombreCampo } from '#lib/cambios';
@@ -27,7 +27,7 @@ const cadena = (x: unknown) => (typeof x === 'string' ? aislar(x) : undefined);
 const de = <T>(o: Record<string, T>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined); // «constructor» no es una clave
 const FALLA = ['abierto', 'en corto', 'impedancia mala', 'roto', 'indeterminado']; // en ellas la distancia es dónde; en las demás, el largo
 const PALABRAS_ES: Record<string, string> = { par: 'par', largo: 'largo', falla: 'falla a' };
-/** Un par de la prueba de cable: «largo 12 m» o «falla a 12 m» según `distanciaEs` (1.21); sin él, según el estado. */
+/** Un par de la prueba de cable: «largo 12 m» o «falla a 12 m» según `distanciaEs`; sin él, según el estado. */
 export function textoPar(p: unknown): string | undefined {
   if (!esObjeto(p) || typeof p.estado !== 'string') return undefined;
   const es = idioma.actual === 'es', w = es ? PALABRAS_ES : cat.pares, estado = es ? p.estado : (de(cat.pares, p.estado) ?? p.estado);

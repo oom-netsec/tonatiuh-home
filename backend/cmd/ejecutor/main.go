@@ -47,7 +47,7 @@ type config struct {
 	EWC *struct {
 		Direccion string `json:"direccion"` // IP_EWC:22; lo demás, junto a los secretos (ewc_*)
 	} `json:"ewc"` // falta = no se bloquea a nadie
-	Switches []otroSwitch `json:"switches"` // los demás a los que se escribe (1.12); SW_<CLAVE>_RW_USUARIO, _AUTH, _PRIV
+	Switches []otroSwitch `json:"switches"` // los demás a los que se escribe; SW_<CLAVE>_RW_USUARIO, _AUTH, _PRIV
 }
 
 type otroSwitch struct {

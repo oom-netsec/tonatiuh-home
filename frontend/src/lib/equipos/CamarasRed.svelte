@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lo que contestó a WS-Discovery en la LAN (contrato 1.13). Solo propone: nada entra al inventario hasta darla de alta.
+  // Lo que contestó a WS-Discovery en la LAN. Solo propone: nada entra al inventario hasta darla de alta.
   import { di } from '#lib/idioma/idioma.svelte';
   import { api, Falla, pedir, type E } from '#lib/api/cliente';
   import { usar } from '#lib/estado/recurso.svelte';

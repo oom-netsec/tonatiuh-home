@@ -68,7 +68,7 @@ func nuevoBanco(t *testing.T) *banco {
 	for _, p := range []struct {
 		n, admin, oper, troncal int
 		poe                     bool
-	}{{1, 1, 1, 2, true}, {3, 1, 1, 2, true}, {5, 1, 1, 2, true}, {9, 1, 1, 1, true}, {16, 2, 2, 2, false}} {
+	}{{7, 1, 1, 2, true}, {8, 1, 1, 2, true}, {5, 1, 1, 2, true}, {9, 1, 1, 1, true}, {16, 2, 2, 2, false}} {
 		i := idx(p.n)
 		v[oidNombre+"."+i], v[oidAdmin+"."+i], v[oidOper+"."+i] = fmt.Sprintf("Gi0/%d", p.n), p.admin, p.oper
 		v[oidAlias+"."+i], v[oidVLAN+"."+i], v[oidTroncal+"."+i] = "", 1, p.troncal
@@ -83,7 +83,7 @@ func nuevoBanco(t *testing.T) *banco {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.cliente.Cerrar)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/3":{"bloquea":["apagar","bounce","probar_cable","poe_apagar","poe_reiniciar","vlan"],"aviso":"TP-Link"},"Gi0/1":{"bloquea":["vlan"],"aviso":"se corta internet","vpnBloquea":["apagar"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/7":{"bloquea":["apagar","bounce","probar_cable","poe_apagar","poe_reiniciar","vlan"],"aviso":"TP-Link"},"Gi0/8":{"bloquea":["vlan"],"aviso":"se corta internet","vpnBloquea":["apagar"]}}`), 0o600)
 	b.reiniciar()
 	return b
 }
@@ -316,14 +316,14 @@ func TestPoE(t *testing.T) {
 func TestProtegidos(t *testing.T) {
 	b := nuevoBanco(t)
 	for _, a := range []string{"apagar", "bounce", "vlan", "poe_apagar", "poe_reiniciar", "probar_cable"} {
-		if _, err := b.pedir(pedido{accion: a, puerto: "Gi0/3", valor: texto("10"), confirmado: true}); codigo(err) != 403 {
+		if _, err := b.pedir(pedido{accion: a, puerto: "Gi0/7", valor: texto("10"), confirmado: true}); codigo(err) != 403 {
 			t.Fatal(a, err)
 		}
 	}
-	if _, err := b.pedir(pedido{accion: "vlan", puerto: "Gi0/1", valor: texto("10"), confirmado: true}); codigo(err) != 403 { // la del módem, por la lista
+	if _, err := b.pedir(pedido{accion: "vlan", puerto: "Gi0/8", valor: texto("10"), confirmado: true}); codigo(err) != 403 { // la del módem, por la lista
 		t.Fatal(err)
 	}
-	for _, p := range []string{"gi0/3", "Gi0/03", "GigabitEthernet0/3", " Gi0/3", "Gi0/3\x00", "10103", "Vl1"} {
+	for _, p := range []string{"gi0/7", "Gi0/07", "GigabitEthernet0/7", " Gi0/7", "Gi0/7\x00", "10107", "Vl1"} {
 		if _, err := b.pedir(pedido{accion: "apagar", puerto: p, confirmado: true}); codigo(err) != 400 {
 			t.Fatalf("%q %v", p, err)
 		}
@@ -346,7 +346,7 @@ func TestElIndiceCambioDePuerto(t *testing.T) {
 	if _, err := b.a.Disponibles(ctx); err != nil { // deja la vista en memoria
 		t.Fatal(err)
 	}
-	b.ag.Poner(oidNombre+"."+idx(5), "Gi0/3") // el switch reinició y renumeró
+	b.ag.Poner(oidNombre+"."+idx(5), "Gi0/7") // el switch reinició y renumeró
 	e, err := b.pedir(pedido{accion: "apagar"})
 	if err != nil || e.Fase != ordenes.Fallo || len(b.ag.Escrituras()) != 0 {
 		t.Fatalf("escribió en otro puerto: %+v %v", e, err)
@@ -355,19 +355,19 @@ func TestElIndiceCambioDePuerto(t *testing.T) {
 
 func TestAvisoPideConfirmar(t *testing.T) {
 	b := nuevoBanco(t)
-	_, err := b.pedir(pedido{accion: "apagar", puerto: "Gi0/1"})
+	_, err := b.pedir(pedido{accion: "apagar", puerto: "Gi0/8"})
 	if codigo(err) != 428 || !strings.Contains(err.Error(), "se corta internet") {
 		t.Fatal(err)
 	}
-	b.bien(pedido{accion: "apagar", puerto: "Gi0/1", confirmado: true})
+	b.bien(pedido{accion: "apagar", puerto: "Gi0/8", confirmado: true})
 }
 
 func TestVPN(t *testing.T) {
 	b := nuevoBanco(t)
-	if _, err := b.pedir(pedido{accion: "apagar", puerto: "Gi0/1", origen: vpn, confirmado: true}); codigo(err) != 403 {
+	if _, err := b.pedir(pedido{accion: "apagar", puerto: "Gi0/8", origen: vpn, confirmado: true}); codigo(err) != 403 {
 		t.Fatal(err)
 	}
-	b.bien(pedido{accion: "bounce", puerto: "Gi0/1", origen: vpn, confirmado: true})
+	b.bien(pedido{accion: "bounce", puerto: "Gi0/8", origen: vpn, confirmado: true})
 	for _, o := range []string{"172.17.0.1", "no-es-ip", "203.0.113.4", "::1"} {
 		if _, err := b.pedir(pedido{accion: "apagar", origen: o}); codigo(err) != 403 {
 			t.Fatal(o, err)
@@ -520,7 +520,7 @@ func TestProbarCable(t *testing.T) {
 	if ver(e.Despues) != "par 1-2 bien (12 m) · par 3-6 bien (12 m) · par 4-5 abierto a 7 m · par 7-8 bien (12 m)" {
 		t.Fatal(ver(e.Despues))
 	}
-	// 1.21: de qué es la distancia: el largo del par bien, la distancia a la falla del abierto
+	// De qué es la distancia: el largo del par bien, la distancia a la falla del abierto
 	pp, _ := e.Textos["despues"].Datos["pares"].([]textos.Par)
 	if len(pp) != 4 || pp[0].DistanciaEs == nil || *pp[0].DistanciaEs != "largo" || pp[2].DistanciaEs == nil || *pp[2].DistanciaEs != "falla" {
 		t.Fatalf("%+v", pp)
@@ -625,7 +625,7 @@ func TestNombresDeAcciones(t *testing.T) {
 func TestDisponibles(t *testing.T) {
 	b := nuevoBanco(t)
 	d, err := b.a.Disponibles(ctx)
-	if err != nil || len(d) != 6 || d[0].Puerto != nil || *d[1].Puerto != "Gi0/1" || *d[5].Puerto != "Gi0/16" {
+	if err != nil || len(d) != 6 || d[0].Puerto != nil || *d[1].Puerto != "Gi0/5" || *d[5].Puerto != "Gi0/16" {
 		t.Fatalf("%v %v", d, err)
 	}
 	if x := d[2]; !slices.Equal(x.Acciones, []string{"descripcion"}) || ver(x.Aviso) != "TP-Link" {
@@ -649,11 +649,11 @@ func TestDisponibles(t *testing.T) {
 		if slices.Sort(todas); !slices.Equal(l, todas) {
 			t.Error(*x.Puerto, l)
 		}
-		if p := *x.Puerto; (p == "Gi0/1" || p == "Gi0/3") && slices.Contains(x.Acciones, "vlan") {
+		if p := *x.Puerto; (p == "Gi0/8" || p == "Gi0/7") && slices.Contains(x.Acciones, "vlan") {
 			t.Error(p, "ofrece la VLAN")
 		}
 	}
-	if _, err := b.pedir(pedido{accion: "vlan", puerto: "Gi0/1", valor: texto("10"), confirmado: true}); codigo(err) != 403 {
+	if _, err := b.pedir(pedido{accion: "vlan", puerto: "Gi0/8", valor: texto("10"), confirmado: true}); codigo(err) != 403 {
 		t.Error(err)
 	}
 	if slices.Contains(d[4].Acciones, "vlan") || slices.Contains(d[5].Acciones, "poe_apagar") {
@@ -823,7 +823,7 @@ func TestQuienPidioYaNoEsta(t *testing.T) {
 func TestProtegidoQueNoExisteEnElSwitch(t *testing.T) {
 	b := nuevoBanco(t)
 	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/01":{"bloquea":["apagar"]}}`), 0o600)
-	for _, p := range []pedido{{accion: "apagar", puerto: "Gi0/1", confirmado: true}, {accion: "guardar"}} {
+	for _, p := range []pedido{{accion: "apagar", puerto: "Gi0/8", confirmado: true}, {accion: "guardar"}} {
 		if _, err := b.pedir(p); codigo(err) != 503 || !strings.Contains(err.Error(), "Gi0/01") {
 			t.Fatal("no protege a nadie y nadie lo dice", err)
 		}
@@ -1073,7 +1073,7 @@ func TestElErrorCrudoVaAparte(t *testing.T) {
 	}
 }
 
-// B16 (1.16): el índice PoE no sale solo del último número: Gi1/3 no es Gi0/3. Sin saber su grupo PoE, un puerto fuera del módulo 0
+// B16: el índice PoE no sale solo del último número: Gi1/3 no es Gi0/7. Sin saber su grupo PoE, un puerto fuera del módulo 0
 // no tiene PoE para el ejecutor, y los dos se listan.
 func TestPoEDeOtroModulo(t *testing.T) {
 	b := nuevoBanco(t)
@@ -1091,7 +1091,7 @@ func TestPoEDeOtroModulo(t *testing.T) {
 		}
 	}
 	d, err := b.a.Disponibles(ctx)
-	if err != nil || !slices.ContainsFunc(d, func(x ordenes.Disponible) bool { return x.Puerto != nil && *x.Puerto == "Gi1/3" }) || !slices.ContainsFunc(d, func(x ordenes.Disponible) bool { return x.Puerto != nil && *x.Puerto == "Gi0/3" }) {
+	if err != nil || !slices.ContainsFunc(d, func(x ordenes.Disponible) bool { return x.Puerto != nil && *x.Puerto == "Gi1/3" }) || !slices.ContainsFunc(d, func(x ordenes.Disponible) bool { return x.Puerto != nil && *x.Puerto == "Gi0/7" }) {
 		t.Fatal(d, err)
 	}
 }

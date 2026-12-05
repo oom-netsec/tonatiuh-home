@@ -16,7 +16,7 @@ CREATE TABLE puertos_muestras (
 CREATE INDEX puertos_muestras_ts ON puertos_muestras (ts);
 CREATE TABLE puertos_estado (puerto TEXT PRIMARY KEY, estado TEXT NOT NULL, mbps INTEGER NOT NULL, poe TEXT) STRICT, WITHOUT ROWID;
 CREATE TABLE mac_puerto (mac TEXT PRIMARY KEY, puerto TEXT NOT NULL, primera INTEGER NOT NULL, ultima INTEGER NOT NULL) STRICT, WITHOUT ROWID;
--- Equipos de presencia vistos en un puerto de orilla (Wi-Fi del estudio), también como tramos.
+-- Equipos de presencia vistos en un puerto de orilla (detrás del TP-Link), también como tramos.
 CREATE TABLE muestras_cable (mac TEXT NOT NULL, desde INTEGER NOT NULL, hasta INTEGER NOT NULL, puerto TEXT NOT NULL, PRIMARY KEY (mac, desde)) STRICT, WITHOUT ROWID;
 CREATE INDEX muestras_cable_hasta ON muestras_cable (hasta);
 CREATE TABLE metricas (clave TEXT NOT NULL, desde INTEGER NOT NULL, hasta INTEGER NOT NULL, valor REAL NOT NULL, PRIMARY KEY (clave, desde)) STRICT, WITHOUT ROWID;

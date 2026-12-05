@@ -31,7 +31,7 @@ type Luz struct {
 
 // Accion que se pide ejecutar. ID lo pone el núcleo.
 type Accion struct {
-	Switch     string  `json:"switch,omitempty"` // clave, si no es el principal (1.12)
+	Switch     string  `json:"switch,omitempty"` // clave, si no es el principal
 	ID         string  `json:"id"`
 	Accion     string  `json:"accion"`
 	Puerto     *string `json:"puerto"`
@@ -50,7 +50,7 @@ const (
 
 // Estado de una acción aceptada.
 type Estado struct {
-	Switch  string        `json:"switch,omitempty"` // clave, si no es el principal (1.12)
+	Switch  string        `json:"switch,omitempty"` // clave, si no es el principal
 	ID      string        `json:"id"`
 	Accion  string        `json:"accion"`
 	Puerto  *string       `json:"puerto"`
@@ -98,17 +98,17 @@ type NoAplica struct {
 }
 
 // Protegido es la regla de un puerto.
-// SinProtegidos: el motivo de otro switch al que no se escribe porque su lista falta, está vacía o no se entiende (1.12).
+// SinProtegidos: el motivo de otro switch al que no se escribe porque su lista falta, está vacía o no se entiende.
 const SinProtegidos = "No se escribe en este switch: falta su lista de protegidos, está vacía o no se entiende"
 
-// SinCDP: el de otro switch cuya tabla CDP no se pudo leer: no se sabe cuál puerto es el enlace con otro switch (1.12).
+// SinCDP: el de otro switch cuya tabla CDP no se pudo leer: no se sabe cuál puerto es el enlace con otro switch.
 const SinCDP = "No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch"
 
 type Protegido struct {
 	Bloquea    []string `json:"bloquea,omitempty"`
 	Aviso      string   `json:"aviso,omitempty"`
 	VPNBloquea []string `json:"vpnBloquea,omitempty"`
-	Enlace     string   `json:"enlace,omitempty"` // el switch vecino, si es un enlace entre switches (protegido siempre, 1.12)
+	Enlace     string   `json:"enlace,omitempty"` // el switch vecino, si es un enlace entre switches (protegido siempre)
 }
 
 // Config que se pide copiar del switch.
@@ -134,7 +134,7 @@ type Vecino struct {
 
 // Plan de varios cambios de un puerto, con un solo PIN. Cada uno se lee de vuelta; si algo no queda o lo de detrás no vuelve, se regresa todo.
 type Plan struct {
-	Switch     string       `json:"switch,omitempty"` // clave, si no es el principal (1.12)
+	Switch     string       `json:"switch,omitempty"` // clave, si no es el principal
 	ID         string       `json:"id"`
 	Puerto     string       `json:"puerto"`
 	Cambios    []CambioPlan `json:"cambios"`
@@ -202,7 +202,7 @@ type EscrituraPlan struct {
 
 // EstadoPlan de uno aceptado.
 type EstadoPlan struct {
-	Switch     string          `json:"switch,omitempty"` // clave, si no es el principal (1.12)
+	Switch     string          `json:"switch,omitempty"` // clave, si no es el principal
 	ID         string          `json:"id"`
 	Puerto     string          `json:"puerto"`
 	Fase       string          `json:"fase"`
@@ -251,7 +251,7 @@ func Objetivo(accion string, valor *string) string {
 
 // Permiso de un cambio programado: se da con el PIN y lo guarda el ejecutor. Sin él no se corre nada.
 type Permiso struct {
-	Switch      string        `json:"switch,omitempty"` // clave, si no es el principal (1.12)
+	Switch      string        `json:"switch,omitempty"` // clave, si no es el principal
 	ID          string        `json:"id"`
 	Accion      string        `json:"accion"`
 	Puerto      string        `json:"puerto"`

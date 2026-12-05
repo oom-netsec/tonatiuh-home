@@ -183,7 +183,7 @@ func (s *Servidor) PlantillasPuerto(ctx context.Context, q api.PlantillasPuertoR
 	return r, nil
 }
 
-// plantillasSinEscritura: las de un switch al que no se escribe (1.12, tanda A), con lo que hay hoy y por qué no.
+// plantillasSinEscritura: las de un switch al que no se escribe (tanda A), con lo que hay hoy y por qué no.
 func (s *Servidor) plantillasSinEscritura(clave, puerto string, escribe bool) (api.PlantillasPuertoResponseObject, error) {
 	motivo, t := "Este switch solo se lee: el ejecutor no lo tiene configurado para escribir", textos.T("accion.motivo_no.sin_escritura")
 	if escribe {

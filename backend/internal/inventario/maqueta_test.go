@@ -30,7 +30,7 @@ func TestPonerRotulos(t *testing.T) {
 		t.Fatal(err)
 	}
 	antes := inv.Foto()
-	if n, mal, err := inv.PonerRotulos(ctx, yo, []Rotulo{{"pb", "Sala", []float64{5, 6}}, {"pb", "Estudio", []float64{1, 1}}, {"pb", "Baño", []float64{1, 1}}, {"p1", "Sala", []float64{1}}}); err != nil || n != 0 || len(mal) != 3 || !strings.Contains(strings.Join(mal, "|"), "hay 2") {
+	if n, mal, err := inv.PonerRotulos(ctx, yo, []Rotulo{{"pb", "Sala", []float64{5, 6}}, {"pb", "Oficina", []float64{1, 1}}, {"pb", "Baño", []float64{1, 1}}, {"p1", "Sala", []float64{1}}}); err != nil || n != 0 || len(mal) != 3 || !strings.Contains(strings.Join(mal, "|"), "hay 2") {
 		t.Fatal(n, mal, err)
 	}
 	if !reflect.DeepEqual(antes.Pisos, inv.Foto().Pisos) {

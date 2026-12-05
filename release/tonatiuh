@@ -246,7 +246,9 @@ poner_motor() {
     docker:openrc) habilitar_openrc docker ;;
     podman:systemd) habilitar_systemd podman.socket; habilitar_systemd podman-restart.service ;;
   esac
-  detectar_motor
+  # recién arrancado, el demonio tarda en contestar (OpenRC vuelve antes de que esté listo): hasta un minuto
+  i=0
+  while detectar_motor; [ -z "$MOTOR" ] && [ $i -lt 30 ]; do sleep 2; i=$((i + 1)); done
   [ -n "$MOTOR" ] || morir "el motor quedó instalado pero no responde o es viejo (${MOTOR_VIEJO:-sin versión}); desinstalar lo deshace"
 }
 

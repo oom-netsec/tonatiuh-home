@@ -17,7 +17,8 @@ v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 libre() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 PSSH=$(libre) PWEB=$(libre) PPROXY=$(libre)
 paso=0
-bien() { paso=$((paso + 1)); echo "  ✓ $celda $paso. $1"; }
+# bien <paso> <evidencia>: el paso queda en pasos.tsv con su evidencia; sin evidencia no es verde (matriz.sh lo revisa)
+bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "${2:-}" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: ${2:-}"; }
 rojo() { echo "  ✗ $celda: $1 (diagnóstico en $T)"; diagnostico; exit 1; }
 
 python3 -I "$aqui/proxy.py" "$PPROXY" </dev/null >/dev/null 2>"$T/proxy.log" & proxy=$!   # sin heredar la salida: con MANTENER=1 la tubería de quien llama se cerraría nunca
@@ -48,7 +49,8 @@ bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
   - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; systemctl status sshd --no-pager -l 2>&1 | tail -15; } >/dev/ttyS0 2>&1 || true"]
   # sin NTP en la red aislada, systemd-time-wait-sync (Arch) nunca termina y detiene multi-user.target y sshd
-  - [sh, -c, "command -v systemctl >/dev/null && { systemctl mask systemd-time-wait-sync.service; systemctl --no-block stop systemd-time-wait-sync.service; } || true"]
+  # sin «mask»: recarga systemd en pleno arranque y congela Debian y Ubuntu; bootcmd corre en cada arranque, también tras reiniciar
+  - [sh, -c, "command -v systemctl >/dev/null && systemctl --no-block stop systemd-time-wait-sync.service || true"]
   # sin DNS en la red aislada algunas imágenes no crean resolv.conf, y sin él el DNS de Podman (aardvark-dns) no arranca
   - [sh, -c, "[ -e /etc/resolv.conf ] || echo 'nameserver 10.0.2.3' >/etc/resolv.conf"]
   - [sh, -c, "command -v systemd-run >/dev/null && systemd-run --on-active=90 sh -c '{ echo == a los 90 s; systemctl status sshd cloud-final --no-pager -l | tail -40; systemctl list-jobs --no-pager; } >/dev/ttyS0 2>&1' || true"]
@@ -88,18 +90,18 @@ diagnostico() {
 esperar 900 "${S[@]}" true || rojo "la VM no contestó por SSH"
 "${S[@]}" 'cloud-init status --wait' >/dev/null 2>&1
 esperar 120 "${S[@]}" 'ip -4 route show default | grep -q simlan' || rojo "sin la LAN simulada"
-bien "VM arriba, aislada, con la LAN simulada"
+bien "VM arriba, aislada, con la LAN simulada" "kernel $("${S[@]}" 'uname -r'); ruta por defecto por simlan"
 
-# lo que hay en el sistema (fuera de /var y lo efímero) y el estado de los motores en /var, para comparar antes y después
-foto="{ find / -xdev \\( -path /proc -o -path /sys -o -path /run -o -path /tmp -o -path /var -o -path /root \\) -prune -o -print; ls -d /var/lib/docker /var/lib/containerd /var/lib/containers /opt/containerd; } 2>/dev/null | LC_ALL=C sort"
 scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$paquete" root@127.0.0.1:/root/ || rojo "no se copió el paquete"
-"${S[@]}" "$foto" >"$T/antes.txt"
 "${S[@]}" "cd /root && tar xzf ${paquete##*/} && env $proxy_env sh $v/instalar.sh --si --instalar-motor --cortafuegos si" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
-bien "instalado ($("${S[@]}" 'command -v docker >/dev/null && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null))"
+grep -q '^Listo: https://' "$T/instalar.log" || rojo "instalar no dijo «Listo»"
+motor=$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; [ "$TONATIUH_MOTOR" = docker ] && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null)
+[ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
+bien "instalado" "$motor; instalar dijo «Listo»"
 
 esperar 300 sano || rojo "la portada o /viva no contestan"
-bien "portada y API"
+bien "portada y API" "portada 200 y /api/v1/viva 200"
 
 codigo=$("${S[@]}" 'tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
 [ -n "$codigo" ] || rojo "tonatiuh estado no dio el código de un uso"
@@ -109,7 +111,7 @@ clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999
 r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
 [ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
-bien "código de un uso reclamado, admin creado y sesión abierta"
+bien "primer arranque" "código reclamado, terminar 204, sesión 200"
 
 vistos() { api /red/observados | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
 hasta=$((SECONDS + 300))
@@ -117,10 +119,13 @@ until [ "$(vistos)" -ge 2 ]; do
   [ $SECONDS -lt $hasta ] || { api /red/observados >"$T/observados.json"; rojo "«En tu red» no muestra los simulados"; }
   sleep 10
 done
-bien "«En tu red» ve los aparatos simulados"
+bien "«En tu red»" "$(vistos) de 3 aparatos simulados"
 
+arranque1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 "${S[@]}" 'reboot' >/dev/null 2>&1; sleep 20
 esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
+arranque2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
+[ -n "$arranque2" ] && [ "$arranque1" != "$arranque2" ] || rojo "la VM no se reinició de verdad (mismo boot_id)"
 esperar 600 sano || rojo "tras reiniciar, la portada o /viva no contestan"
 "${S[@]}" 'tonatiuh estado' >"$T/estado-reinicio.txt" 2>&1
 grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras reiniciar hay servicios mal: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
@@ -129,17 +134,27 @@ grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras re
 api /primer-arranque -w '\n%{http_code}\n' >"$T/primer-tras-reinicio.txt"
 [ "$(head -1 "$T/primer-tras-reinicio.txt" | jq -r .pendiente 2>/dev/null)" = false ] ||
   rojo "tras reiniciar /primer-arranque dice: $(tr '\n' ' ' <"$T/primer-tras-reinicio.txt")"
-bien "reinicio: todo volvió solo y los datos siguen"
+bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"
 
+# lo que Tonatiuh anotó que tocó (archivos, carpetas, estado del motor y paquetes pedidos): eso, y solo eso, tiene que irse
+"${S[@]}" 'sed -n "s/^  {\"tipo\": \"\([a-z]*\)\", \"valor\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/instalacion.json' >"$T/manifiesto.txt"
+[ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto antes de desinstalar"
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
-"${S[@]}" "$foto" >"$T/despues.txt"
-# los respaldos que dejan useradd y groupdel del sistema (/etc/passwd-, /etc/group-…) no son de Tonatiuh
-# ni el almacén de políticas de SELinux, que se regenera al instalar y quitar módulos (container-selinux)
-# ni lo que deja el gestor de paquetes al quitar (carpetas de documentación vacías, el candado de apk)
-sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt" | grep -vxE '/etc/(passwd|group|shadow|gshadow|subuid|subgid)-|/etc/selinux/.*|/usr/share/doc/.*|/lib/apk/db/lock')
+sobra=$("${S[@]}" 'while read -r tipo valor; do
+    case $tipo in
+      archivo | dir | estado) [ ! -e "$valor" ] || echo "$valor" ;;
+      paquete) g=${valor%%:*} p=${valor#*:}
+        case $g in
+          apt) dpkg-query -W -f "\${Status}" "$p" 2>/dev/null | grep -q "ok installed" && echo "paquete $p" ;;
+          dnf | zypper) rpm -q "$p" >/dev/null 2>&1 && echo "paquete $p" ;;
+          pacman) pacman -Q "$p" >/dev/null 2>&1 && echo "paquete $p" ;;
+          apk) apk info -e "$p" >/dev/null 2>&1 && echo "paquete $p" ;;
+        esac ;;
+    esac
+  done; true' <"$T/manifiesto.txt")
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
 quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true')
-[ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"
-bien "desinstalado sin dejar nada"
+[ -z "$quedan" ] || rojo "quedaron contenedores, imágenes, volúmenes o redes: $quedan"
+bien "desinstalado" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; nada con la etiqueta en el motor"
 verde=1; echo "  ✓ $celda: verde"

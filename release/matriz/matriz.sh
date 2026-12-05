@@ -2,7 +2,8 @@
 # La matriz: corre celda.sh en serie (una VM a la vez), cada celda con su tope de tiempo, y deja el resultado en
 # release/matriz/resultado-<versión menor>.md: celda, commit del paquete, verde o rojo, duración y, si es roja, por qué.
 # Uso: matriz.sh (--completa | --amd64 | --arm64 | celda…) <tonatiuh-<versión>.tar.gz>     Sale 0 solo si todas salen verdes.
-# Topes: TOPE_AMD64 (3600 s) y TOPE_ARM64 (10800 s: arm64 va emulado).
+# Topes: TOPE_AMD64 (3600 s) y TOPE_ARM64 (10800 s: arm64 va emulado). Una celda es verde solo si salió bien, dejó los 7 pasos en
+# su pasos.tsv, cada uno con su evidencia, y duró al menos MINIMO segundos (60): un verde sin pasos no cuenta.
 set -uo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd)
 [ $# -ge 2 ] || { sed -n '4p' "$0" >&2; exit 2; }
@@ -14,15 +15,25 @@ case $1 in
 esac
 v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
-r=$aqui/resultado-${v%.*}.md
+r=${RESULTADO:-$aqui/resultado-${v%.*}.md}
+celda=${CELDA:-$aqui/celda.sh}; corrida=${CORRIDA:-$HOME/.cache/tonatiuh-producto/vm/corrida}
 [ -f "$r" ] || printf '# Matriz %s\n\n| Celda | Paquete | Resultado | Duración | Detalle |\n|---|---|---|---|---|\n' "${v%.*}" >"$r"
 rojas=0
 for c in $celdas; do
   case $c in *-arm64) tope=${TOPE_ARM64:-10800} ;; *) tope=${TOPE_AMD64:-3600} ;; esac
   t0=$SECONDS
-  salida=$(timeout "$tope" "$aqui/celda.sh" "$c" "$paquete" 2>&1); e=$?
-  min=$(((SECONDS - t0) / 60))
-  if [ $e -eq 0 ]; then res=verde detalle=
+  rm -f "$corrida/$c/pasos.tsv"
+  salida=$(timeout "$tope" "$celda" "$c" "$paquete" 2>&1); e=$?
+  seg=$((SECONDS - t0)) min=$(((SECONDS - t0) / 60))
+  pasos=$(cut -f1 "$corrida/$c/pasos.tsv" 2>/dev/null | sort -un | grep -c '^[1-7]$')
+  sin=$(awk -F'\t' '$3 == "" { print $1; exit }' "$corrida/$c/pasos.tsv" 2>/dev/null)
+  if [ $e -eq 0 ] && [ "$pasos" = 7 ] && [ -z "$sin" ] && [ "$seg" -ge "${MINIMO:-60}" ]; then
+    res=verde detalle=$(cut -f3 "$corrida/$c/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-300)
+  elif [ $e -eq 0 ]; then
+    rojas=$((rojas + 1)); res=rojo
+    if [ "$pasos" != 7 ]; then detalle="salió bien pero solo hay $pasos de 7 pasos con registro"
+    elif [ -n "$sin" ]; then detalle="paso $sin sin evidencia"
+    else detalle="demasiado rápido ($seg s < ${MINIMO:-60} s) para ser real"; fi
   else
     rojas=$((rojas + 1)); res=rojo
     if [ $e -eq 124 ]; then detalle="pasó su tope de $((tope / 60)) min"; else detalle=$(grep -m1 '✗' <<<"$salida" | sed 's/^ *✗ [^:]*: //; s/ (diagnóstico en .*//; s/|/\//g' | cut -c1-200); fi

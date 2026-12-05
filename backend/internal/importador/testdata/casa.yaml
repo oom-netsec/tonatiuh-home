@@ -3,8 +3,8 @@ pisos:
 - id: pb
   titulo: Planta baja
   cuartos:
-  - nombre: Sala
-    poligono: [[0, 0], [294, 0], [294, 292], [0, 292]]
+  - nombre: Estancia
+    poligono: [[0, 0], [300, 0], [300, 250], [0, 250]]
 - id: p1
-  titulo: Primer piso
+  titulo: Planta alta
   cuartos: []

@@ -71,7 +71,7 @@ func TestNingunaSalidaDiceLaContrasenaDeUnaCamara(t *testing.T) {
 		"protegidos": c.ruta("protegidos.json"), "diario": c.ruta("acciones.jsonl"), "switch": "127.0.0.1", "puerto": json.Number(fmt.Sprint(c.ag.Puerto)), "tftp": "127.0.0.1:0", "lan": []string{"127.0.0.0/8", "192.0.2.0/24"}, "vpn": []string{}})
 	c.config("recolector.json", map[string]any{"socket": c.ruta("r.sock"), "llave": kr, "nucleo": c.ruta("n.sock"), "almacen": c.ruta("camaras"), "sombra": false, "modem": "127.0.0.1", "sondas": false, "internet": false,
 		"secretos": c.archivo("ro.env", ""), "go2rtc": "unix:" + zocalo, "wsd": map[string]string{"carpeta": c.ruta("wsd")}})
-	os.MkdirAll(c.ruta("wsd"), 0o700) // lo que dejaría «recolector -wsd» en la red de la Pi
+	os.MkdirAll(c.ruta("wsd"), 0o700) // lo que deja el descubridor en la carpeta compartida
 	if err := wsd.Escribir(c.ruta("wsd"), wsd.Resultado{Preguntado: time.Now().UTC(), Camaras: []wsd.Camara{{IP: "192.0.2.31", Puerto: 80, Nombre: "Patio", Visto: time.Now().UTC()}}}); err != nil {
 		t.Fatal(err)
 	}

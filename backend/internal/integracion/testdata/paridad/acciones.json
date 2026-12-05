@@ -145,18 +145,18 @@
    "poe_apagar",
    "poe_reiniciar"
   ],
-  "aviso": "por aquí llega la Pi",
+  "aviso": "enlace con el servidor",
   "limitadas": [],
   "motivoNo": null,
   "noAplica": [
    {
     "accion": "apagar",
-    "motivo": "Protegido: por aquí llega la Pi",
+    "motivo": "Protegido: enlace con el servidor",
     "textos": {
      "motivo": {
       "clave": "accion.no_aplica.protegido",
       "datos": {
-       "aviso": "por aquí llega la Pi"
+       "aviso": "enlace con el servidor"
       }
      }
     }
@@ -183,12 +183,12 @@
    },
    {
     "accion": "probar_cable",
-    "motivo": "Protegido: por aquí llega la Pi",
+    "motivo": "Protegido: enlace con el servidor",
     "textos": {
      "motivo": {
       "clave": "accion.no_aplica.protegido",
       "datos": {
-       "aviso": "por aquí llega la Pi"
+       "aviso": "enlace con el servidor"
       }
      }
     }

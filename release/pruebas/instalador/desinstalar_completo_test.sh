@@ -48,7 +48,7 @@ grep -q '^apt-get autoremove' "$LOG" && mal "usó autoremove (se lleva huérfano
 preparar debian-13; printf 'ya-estaba\nhuerfano-ajeno\n' >"$ESTADO/paquetes"; echo huerfano-ajeno >"$ESTADO/auto"
 printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar con motor falló"
-echo "algo-del-usuario" >>"$ESTADO/paquetes"; echo "algo-del-usuario" >"$ESTADO/rdeps-dep-de-docker-compose"
+echo "algo-del-usuario" >>"$ESTADO/paquetes"; echo dep-de-docker-compose >"$ESTADO/necesarios"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
 grep -qx huerfano-ajeno "$ESTADO/paquetes" && bien "un huérfano ajeno sobrevive" || mal "se llevó un huérfano ajeno"
 grep -qx dep-de-docker-compose "$ESTADO/paquetes" && bien "lo de arrastre que otro paquete necesita se queda" || mal "quitó una dependencia que otro necesita"
@@ -57,16 +57,41 @@ grep -qx dep-de-docker-compose "$ESTADO/paquetes" && bien "lo de arrastre que ot
 preparar debian-13; : >"$ESTADO/paquetes"
 printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
-echo dep-de-docker-compose >"$ESTADO/rdeps-blandas-dep-de-docker.io"; echo dep-de-docker.io >"$ESTADO/rdeps-blandas-dep-de-docker-compose"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
 ! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo de recomendaciones no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
 # un ciclo de dependencias DURAS entre dos de arrastre (criu y libcompel1): sin nadie de afuera que los necesite, se van los dos
 preparar debian-13; : >"$ESTADO/paquetes"
 printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
-echo dep-de-docker-compose >"$ESTADO/rdeps-dep-de-docker.io"; echo dep-de-docker.io >"$ESTADO/rdeps-dep-de-docker-compose"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
 ! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo duro entre los nuestros no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
+# apt: el motor sin recomendados (así no entran git, perl ni dnsmasq-base), y nada de autoremove de verdad
+preparar debian-13; : >"$ESTADO/paquetes"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
+! grep '^apt-get install' "$LOG" | grep -qv -- '--no-install-recommends' && grep -q '^apt-get install' "$LOG" && bien "apt instala el motor con --no-install-recommends" || mal "apt: $(grep '^apt-get install' "$LOG" | head -2 | tr '\n' ' ')"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+[ ! -f "$ESTADO/prohibido" ] && bien "decide una simulación de apt, sin autoremove de verdad" || mal "corrió un autoremove de verdad"
+
+# dnf: la llave del repo de Docker que importó la instalación se anota con su id y se va; la de la distro se queda
+preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; printf 'podman\ngpg-pubkey-fed00001-1|Fedora Project\n' >"$ESTADO/rpm"
+falso dnf 'echo "dnf $*" >>"$LOG"; case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\ngpg-pubkey-d0c0e7a1-5|Docker Release (CE rpm)\ngpg-pubkey-f00d0002-1|Fedora Project\n" "$p" "$p" >>"$ESTADO/rpm";; remove) shift 2; for p in "$@"; do grep -v "^$p\(|\|$\)" "$ESTADO/rpm" >"$ESTADO/r2"; mv "$ESTADO/r2" "$ESTADO/rpm"; done;; esac; exit 0'
+echo dep-de-nada >"$ESTADO/necesarios-rpm"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
+grep -q '"valor": "dnf:gpg-pubkey-d0c0e7a1-5"' "$RAIZ/instalacion.json" && ! grep -q 'gpg-pubkey-f00d0002' "$RAIZ/instalacion.json" &&
+  bien "anota la llave del repo de Docker por su id; la de la distro, no" || mal "llaves: $(grep -o 'gpg-pubkey[^"]*' "$RAIZ/instalacion.json" | tr '\n' ' ')"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+! grep -q '^gpg-pubkey-d0c0e7a1' "$ESTADO/rpm" && grep -q '^gpg-pubkey-fed00001' "$ESTADO/rpm" && grep -q '^gpg-pubkey-f00d0002' "$ESTADO/rpm" &&
+  bien "quita la llave de Docker (rpm -e gpg-pubkey-<id>) y deja las de la distro" || mal "rpm: $(tr '\n' ' ' <"$ESTADO/rpm")"
+# rpm: lo de arrastre se va salvo lo que algo ajeno necesita (rpm -e --test decide)
+preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; echo podman >"$ESTADO/rpm"
+falso dnf 'echo "dnf $*" >>"$LOG"; case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\notra-de-%s\n" "$p" "$p" "$p" >>"$ESTADO/rpm";; remove) shift 2; for p in "$@"; do grep -v "^$p\(|\|$\)" "$ESTADO/rpm" >"$ESTADO/r2"; mv "$ESTADO/r2" "$ESTADO/rpm"; done;; esac; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
+echo dep-de-docker-compose >"$ESTADO/necesarios-rpm"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+grep -qx dep-de-docker-compose "$ESTADO/rpm" && ! grep -qx otra-de-docker-compose "$ESTADO/rpm" && grep -qx podman "$ESTADO/rpm" &&
+  bien "rpm: se queda solo lo que algo ajeno necesita; lo demás de arrastre se va; podman, que ya estaba, se queda" || mal "rpm: $(tr '\n' ' ' <"$ESTADO/rpm")"
+
 # el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
 motor() {
   preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"

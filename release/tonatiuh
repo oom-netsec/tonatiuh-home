@@ -198,7 +198,7 @@ paquetes_motor() {
 instalados() {
   case $GESTOR in
     apt) dpkg-query -W -f '${Package}\n' ;;
-    dnf | zypper) rpm -qa --qf '%{NAME}\n' ;;
+    dnf | zypper) rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}|%{NAME}\n' | awk -F'|' '{ print ($2 == "gpg-pubkey") ? $1 : $2 }' ;;   # las llaves, por su id
     pacman) pacman -Qq ;;
     apk) apk info ;;
   esac 2>/dev/null | sort -u
@@ -210,7 +210,7 @@ instalar_paquetes() { # paquetes…
     antes=$(instalados)
     anotar paquete "$GESTOR:$p"
     case $GESTOR in
-      apt) DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" ;;
+      apt) DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$p" ;;   # sin git, perl ni dnsmasq-base de arrastre
       dnf) dnf install -y --setopt=install_weak_deps=False "$p" ;;   # sin lo recomendado: docker-compose recomienda un Docker entero
       zypper) zypper --non-interactive install --no-recommends "$p" ;;
       pacman) pacman -S --noconfirm "$p" ;;
@@ -220,7 +220,10 @@ instalar_paquetes() { # paquetes…
     # shortcut: un corte durante la instalación deja las dependencias sin anotar; si molesta, anotar la lista antes con el plan del gestor
     printf '%s\n' "$antes" >"$RAIZ/.antes"
     instalados | comm -13 "$RAIZ/.antes" - | while read -r d; do
-      [ "$d" = "$p" ] || anotar arrastre "$GESTOR:$d"
+      [ "$d" != "$p" ] || continue
+      # una llave de rpm nueva es nuestra solo si es la del repo que agregó Tonatiuh (Docker); la de la distro la usa todo el sistema
+      case $d in gpg-pubkey-*) rpm -qi "$d" 2>/dev/null | grep -qi '^Packager.*docker' || continue ;; esac
+      anotar arrastre "$GESTOR:$d"
     done
     rm -f "$RAIZ/.antes"
   done
@@ -538,6 +541,43 @@ parar_motor() {
   fi
 }
 
+# quitar_arrastre: lo que trajo el motor de arrastre se va, salvo lo que algo ajeno necesita; lo decide el gestor, no una regla
+# casera (alternativas, ciclos y orden de quitado los resuelve él). Nada que no esté anotado se toca.
+quitar_arrastre() {
+  queda=
+  for g in apt dnf zypper; do
+    GESTOR=$g; pend=
+    for p in $(printf '%s\n' "$lista" | sed -n "s/^arrastre $g://p"); do instalados | grep -qx "$p" && pend="$pend $p"; done
+    [ -n "$pend" ] || continue
+    if [ "$g" = apt ]; then
+      # que apt simule un autoremove sin contar recomendaciones, y de lo que quitaría, solo lo nuestro (nada de autoremove de verdad)
+      # shellcheck disable=SC2086
+      apt-mark auto $pend >/dev/null 2>&1
+      se_va=$(apt-get -s -o APT::AutoRemove::RecommendsImportant=false -o APT::AutoRemove::SuggestsImportant=false autoremove 2>/dev/null |
+        sed -n 's/^Remv \([^ :]*\).*/\1/p')
+      quito=; for p in $pend; do printf '%s\n' "$se_va" | grep -qx "$p" && quito="$quito $p" || queda="$queda $p"; done
+      # shellcheck disable=SC2086
+      [ -z "$quito" ] || apt-get purge -y $quito >/dev/null 2>&1 || decir "No se pudo quitar:$quito; quítalo a mano si ya no lo usas."
+    else
+      # rpm prueba quitar todo junto; lo que algo instalado (y ajeno) necesita se queda, y se vuelve a probar con el resto
+      quito=$pend i=0
+      while [ -n "$quito" ] && [ $i -lt 20 ]; do
+        # shellcheck disable=SC2086
+        f=$(rpm -e --test $quito 2>&1) && break
+        for c in $(printf '%s\n' "$f" | sed -n 's/^[[:space:]]*\([^ ]*\).* is needed by .*/\1/p'); do
+          prov=$(rpm -q --whatprovides "$c" --qf '%{NAME}\n' 2>/dev/null | head -1)
+          # shellcheck disable=SC2086
+          case " $quito " in *" $prov "*) quito=$(printf '%s\n' $quito | grep -vx "$prov" | tr '\n' ' '); queda="$queda $prov" ;; esac
+        done
+        i=$((i + 1))
+      done
+      # shellcheck disable=SC2086
+      [ -z "$quito" ] || rpm -e $quito >/dev/null 2>&1 || decir "No se pudo quitar:$quito; quítalo a mano si ya no lo usas."
+    fi
+  done
+  [ -z "$queda" ] || decir "Se quedan porque otros paquetes los usan:$queda"
+}
+
 desinstalar() {
   SI=0; BORRAR=0
   while [ $# -gt 0 ]; do case $1 in --si) SI=1 ;; --borrar-datos) BORRAR=1 ;; *) morir "desinstalar [--si] [--borrar-datos]" ;; esac; shift; done
@@ -631,27 +671,7 @@ desinstalar() {
         pacman) pacman -Rs --noconfirm $ps ;; apk) apk del $ps ;;
       esac >/dev/null 2>&1 || decir "No se pudieron quitar todos los paquetes del motor ($g: $ps); quítalos a mano."
     done
-    # lo de arrastre (apt): solo lo anotado y aún instalado. Se queda lo que necesita (dependencia dura) algo de afuera de este
-    # conjunto, o algo que a su vez se queda; lo demás se va junto, aunque haya ciclos entre ellos (criu y libcompel1).
-    # Las recomendaciones no retienen (docker-cli y docker-buildx). Nada de autoremove: se llevaría huérfanos ajenos.
-    GESTOR=apt; pend=
-    for p in $(printf '%s\n' "$lista" | sed -n 's/^arrastre apt://p'); do instalados | grep -qx "$p" && pend="$pend $p"; done
-    rd() { apt-cache rdepends --installed --no-recommends --no-suggests --no-enhances "$1" 2>/dev/null | sed '1,/^Reverse Depends:/d' | tr -d ' |' | grep -vx -e '' -e "$1"; }
-    queda=; otra=1
-    while [ "$otra" = 1 ]; do
-      otra=0
-      for p in $pend; do
-        case " $queda " in *" $p "*) continue ;; esac
-        for r in $(rd "$p"); do
-          case " $pend " in *" $r "*) case " $queda " in *" $r "*) ;; *) continue ;; esac ;; esac
-          queda="$queda $p"; otra=1; break
-        done
-      done
-    done
-    quito=; for p in $pend; do case " $queda " in *" $p "*) ;; *) quito="$quito $p" ;; esac; done
-    # shellcheck disable=SC2086
-    [ -z "$quito" ] || apt-get purge -y $quito >/dev/null 2>&1 || decir "No se pudo quitar:$quito; quítalo a mano si ya no lo usas."
-    [ -z "$queda" ] || decir "Se quedan porque otros paquetes los usan:$queda"
+    quitar_arrastre
     # el estado que el motor creó al correr (solo lo que no existía al instalar), ya con sus paquetes fuera
     printf '%s\n' "$lista" | sed -n 's/^estado //p' | while read -r d; do rm -rf "$d"; done
   fi

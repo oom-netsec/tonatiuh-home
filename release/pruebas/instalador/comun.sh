@@ -77,16 +77,16 @@ case "$1 ${2:-}" in
   "rmi "*) grep -vx "$2" "$ESTADO/imagenes" >"$ESTADO/i2"; mv "$ESTADO/i2" "$ESTADO/imagenes";;
   *) ;;
 esac'
-  falso podman '[ -s "$ESTADO/podman" ] || exit 127; case "$1 ${2:-}" in "version "*) cat "$ESTADO/podman";; "compose version") echo v2;; esac'
+  # podman: existe si $ESTADO/podman tiene versión; su compose, si hay lista de rpm, solo con docker-compose instalado
+  falso podman '[ -s "$ESTADO/podman" ] || exit 127; case "$1 ${2:-}" in "version "*) cat "$ESTADO/podman";; "compose version") [ ! -f "$ESTADO/rpm" ] || grep -q "^docker-compose" "$ESTADO/rpm" || exit 1; echo v2;; esac'
   falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null;; enable) echo "$3" >>"$ESTADO/habilitadas";; is-active) exit 3;; esac; exit 0'
   for o in dnf zypper pacman apk rc-update rc-service curl; do falso "$o" 'exit 0'; done
   # apt: instalar un paquete trae una dependencia; los instalados viven en $ESTADO/paquetes
   falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;;
-    autoremove) for p in $(cat "$ESTADO/auto" 2>/dev/null); do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'
+    -s) # simulación de autoremove: se iría todo lo automático que sigue instalado, salvo lo que algo necesita ($ESTADO/necesarios)
+      for p in $(cat "$ESTADO/auto" 2>/dev/null); do grep -qx "$p" "$ESTADO/paquetes" && ! grep -qx "$p" "$ESTADO/necesarios" 2>/dev/null && echo "Remv $p [1.0]"; done;;
+    autoremove) echo "autoremove de verdad: prohibido" >>"$ESTADO/prohibido";; esac; exit 0'
   falso apt-mark '[ "$1" = auto ] && { shift; printf "%s\n" "$@" >>"$ESTADO/auto"; }; exit 0'
-  # apt-cache rdepends --installed X: lo instalado que depende de X ($ESTADO/rdeps-X)
-  # (las recomendadas, en $ESTADO/rdeps-blandas-X, solo si no se pidió --no-recommends)
-  falso apt-cache 'p=${*: -1}; echo "$p"; echo "Reverse Depends:"; { cat "$ESTADO/rdeps-$p"; case " $* " in *" --no-recommends "*) ;; *) cat "$ESTADO/rdeps-blandas-$p";; esac; } 2>/dev/null | sed "s/^/  /"; exit 0'
   falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
   # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos
   falso firewall-cmd '[ "$1" != --state ] || grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null'
@@ -95,7 +95,14 @@ esac'
 [ "$1 ${2:-}" != "-a list" ] || cat "$ESTADO/nft" 2>/dev/null; exit 0'
   falso iptables '[ "$1" != -S ] || { grep -qx iptables "$ESTADO/cortafuegos" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
   falso dpkg 'case "$1" in -s) exit 1;; --print-architecture) echo amd64;; esac'
-  falso rpm 'exit 1'
+  # rpm: lo instalado en $ESTADO/rpm («nombre» o «gpg-pubkey-id-fecha|Packager»); lo que algo ajeno necesita, en $ESTADO/necesarios-rpm
+  falso rpm 'case "$1" in
+    -qa) awk -F"|" "{ if (\$1 ~ /^gpg-pubkey-/) print \$1 \"|gpg-pubkey\"; else print \$1 \"-1-1|\" \$1 }" "$ESTADO/rpm" 2>/dev/null;;
+    -q) [ "$2" = --whatprovides ] && { echo "${3#cap-}"; exit 0; }; grep -qx "$2" <(cut -d"|" -f1 "$ESTADO/rpm" 2>/dev/null);;
+    -qi) grep "^$2|" "$ESTADO/rpm" | cut -d"|" -f2 | sed "s/^/Packager    : /";;
+    -e) if [ "$2" = --test ]; then shift 2; m=0; for p in "$@"; do grep -qx "$p" "$ESTADO/necesarios-rpm" 2>/dev/null && { [ $m = 1 ] || echo "error: Failed dependencies:"; echo "	cap-$p >= 1 is needed by (installed) ajeno-1.0.x86_64"; m=1; }; done; exit $m; fi
+        shift; for p in "$@"; do grep -v "^$p\(|\|$\)" "$ESTADO/rpm" >"$ESTADO/r2"; mv "$ESTADO/r2" "$ESTADO/rpm"; done;;
+  esac; exit 0'
   falso chown 'exit 0'; falso chgrp 'exit 0'; falso chcon 'exit 0'
 }
 con_docker() { echo "${1:-27.3.1}" >"$ESTADO/docker"; }

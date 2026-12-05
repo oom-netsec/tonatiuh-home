@@ -5429,7 +5429,7 @@ components:
       properties:
         pendiente:
           type: boolean
-          description: true mientras nadie lo termine; entonces la página muestra el asistente
+          description: 'true mientras falte la cuenta admin o el PIN: si el núcleo arranca con admin y el ejecutor sin PIN, el asistente se reanuda con un código nuevo y al terminar solo fija el PIN'
         huellaCA:
           type: string
           pattern: ^[0-9a-f]{64}$

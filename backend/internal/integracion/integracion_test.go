@@ -318,10 +318,10 @@ func TestLosTresServicios(t *testing.T) {
 	if k, x := accion("000000", map[string]any{"accion": "apagar", "puerto": "Gi0/9"}); k != 401 {
 		t.Fatal(k, x)
 	}
-	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/3", "confirmado": true}); k != 403 || x != "protegido" {
+	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/7", "confirmado": true}); k != 403 || x != "protegido" {
 		t.Fatal(k, x)
 	}
-	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/1"}); k != 428 {
+	if k, x := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/8"}); k != 428 {
 		t.Fatal(k, x)
 	}
 	k, id := accion(pin, map[string]any{"accion": "apagar", "puerto": "Gi0/9"})
@@ -329,7 +329,7 @@ func TestLosTresServicios(t *testing.T) {
 		t.Fatal(k, id)
 	}
 	c.hasta("que termine la acción", 10*time.Second, tiene("/acciones/"+id, `"fase":"hecha"`))
-	if c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10109") != 2 || c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10103") != 1 {
+	if c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10109") != 2 || c.ag.Valor(".1.3.6.1.2.1.2.2.1.7.10107") != 1 {
 		t.Fatal(c.ag.Escrituras())
 	}
 	c.hasta("respaldar el EWC (el automático pudo ir primero)", 30*time.Second, func() bool { k, _ := c.pedir("POST", "/respaldos/ewc", "admin", nil, nil); return k == 200 })

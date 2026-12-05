@@ -13,7 +13,7 @@ import (
 
 // 1.17 (ajuste del arquitecto) y su revisión: lo que cuelga del puerto del TP-Link (el de la MAC del Router del inventario, con la IP de
 // tplink.url por la ARP) sale «vía TP-Link estudio»; el propio TP-Link no. Lo guardado antes de deducirlo no se reetiqueta. Movido a
-// Gi0/7, lo de Gi0/3 ya no.
+// Gi0/7, lo de Gi0/13 ya no.
 func TestTplinkMovidoDePuerto(t *testing.T) {
 	b := nuevoBanco(t)
 	ids := b.llenar()
@@ -23,7 +23,7 @@ func TestTplinkMovidoDePuerto(t *testing.T) {
 	b.pasa(2 * time.Minute)
 	b.lote(lectura.Tplink, lectura.DatosTplink{IP: "192.0.2.70", Clientes: []lectura.ClienteTplink{}}, 0)
 	b.lote(lectura.Switch, lectura.DatosSwitch{ARP: map[string]string{tp: "192.0.2.70"}, Puertos: []lectura.Puerto{
-		{Puerto: "Gi0/3", Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: otro}}},
+		{Puerto: "Gi0/13", Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: otro}}},
 		{Puerto: "Gi0/7", Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: tp}, {MAC: detras}}}}}, 0)
 	var pa []struct {
 		Mac    string

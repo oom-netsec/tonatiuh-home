@@ -85,7 +85,7 @@ func TestImporta(t *testing.T) {
 	if p := f.Pisos[0]; p.Cuartos[0].Ancho != 300 || len(p.Muros) != 2 {
 		t.Fatalf("%+v", p)
 	}
-	if p := r.Protegidos["Gi0/3"]; strings.Join(p.Bloquea, " ") != "apagar probar_cable" || len(r.Protegidos["Gi0/1"].Bloquea) != 0 || r.Protegidos["Gi0/1"].Aviso != "se corta internet" {
+	if p := r.Protegidos["Gi0/7"]; strings.Join(p.Bloquea, " ") != "apagar probar_cable" || len(r.Protegidos["Gi0/8"].Bloquea) != 0 || r.Protegidos["Gi0/8"].Aviso != "se corta internet" {
 		t.Fatalf("%+v", p)
 	}
 	if f.Red.DHCPDesde != "192.0.2.71" || f.Red.Hasta != 90 {

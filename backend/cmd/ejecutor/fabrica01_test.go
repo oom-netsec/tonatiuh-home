@@ -74,7 +74,6 @@ func TestSwitchAMedias(t *testing.T) {
 	}
 }
 
-
 // lanzar el ejecutor con esa configuración y esperar a que conteste. Cada uno escucha en su socket; se quedan hasta que acaba el proceso.
 func lanzar(t *testing.T, cfg, sock, llave string) (*firma.Cliente, context.Context, chan error) {
 	t.Helper()

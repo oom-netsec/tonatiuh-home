@@ -61,6 +61,15 @@ type Datos struct {
 	Renglones, Tapados []string // los mismos, uno a uno; solo los tapados se enseñan
 	Puertos            map[string]Puerto
 	Pi                 []string // con qué direcciones se llega a la Pi; vacío si no se sabe
+	// Protegidos: los de protegidos.json, con su ifIndex del switch. Lo que bloquean es lo que una vista de escritura debe excluir.
+	Protegidos map[string]Protegido
+}
+
+// Protegido: un puerto que la casa no deja tocar (o no del todo).
+type Protegido struct {
+	IfIndex int      // el del switch; 0 si no se sabe (entonces no se exige nada de él)
+	N       int      // el número de puerto (Gi0/N): índice de su PoE
+	Bloquea []string // acciones de acciones.yaml
 }
 
 // Linea de la configuración, tapada.

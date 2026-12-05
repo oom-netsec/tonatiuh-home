@@ -37,8 +37,8 @@ wifi_conocidos:
 presencia:
   - {nombre: Teléfono ejemplo, mac: "00:00:5E:00:53:AA", tipo: iphone}
 protegidos:
-  Gi0/3: {bloquear: [apagar, cable], aviso: "enlace con el servidor"}
-  Gi0/1: {aviso: "se corta internet", vpn_bloquear: [apagar]}
+  Gi0/7: {bloquear: [apagar, cable], aviso: "enlace con el servidor"}
+  Gi0/8: {aviso: "se corta internet", vpn_bloquear: [apagar]}
 direcciones:
   dhcp_desde: 71
   tabla_hasta: 90

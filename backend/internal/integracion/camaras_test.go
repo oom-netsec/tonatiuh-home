@@ -27,7 +27,7 @@ import (
 
 const secretoCam = "secreto-camara-integracion"
 
-// Contrato 1.13 (revisión del arquitecto): la contraseña de una cámara va a go2rtc dentro de la URL del flujo, y a ningún otro lado. Se
+// La contraseña de una cámara va a go2rtc dentro de la URL del flujo, y a ningún otro lado. Se
 // busca en los registros de los tres servicios, en lo que contesta cada lectura, en la bitácora exportada y en las bases de datos.
 func TestNingunaSalidaDiceLaContrasenaDeUnaCamara(t *testing.T) {
 	c := &casa{t: t, d: t.TempDir(), procs: map[string]*exec.Cmd{}, galleta: map[string]string{}, ag: agente(t)}

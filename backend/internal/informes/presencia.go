@@ -75,7 +75,7 @@ type Franja struct {
 type intervalo struct {
 	ini, fin int64
 	piso     *string
-	ritmo    int64 // la gracia entre este y el siguiente: la de siempre, o el ritmo del TP-Link (1.20)
+	ritmo    int64 // la gracia entre este y el siguiente: la de siempre, o el ritmo del TP-Link
 }
 
 // LineaPresencia: franjas en casa / fuera y de piso. El switch recuerda una MAC 5 min: donde el Wi-Fi Cisco la ve, gana.
@@ -110,13 +110,13 @@ func (b Base) LineaPresencia(ctx context.Context, e *inventario.Equipo, horas in
 			cable = append(cable, intervalo{max(t.Desde, ini), t.Hasta, nil, gracia})
 		}
 	}
-	// hueco donde no midió lo que lo ve: por Wi-Fi, el EWC y sus AP; por cable, el switch (revisión de 1.16). Si usa los dos, basta
+	// hueco donde no midió lo que lo ve: por Wi-Fi, el EWC y sus AP; por cable, el switch. Si usa los dos, basta
 	// con que uno no haya medido: ahí no se sabe dónde estaba.
 	var huecos [][2]int64
 	for _, x := range []struct {
 		usa    bool
 		patron string
-	}{{porEWC, "ap.*"}, {porTplink, "tplink.*"}, {len(cable) > 0, "sw.*"}} { // lo que se guarda en cada lectura del EWC (sus AP), del TP-Link (1.20) y del switch
+	}{{porEWC, "ap.*"}, {porTplink, "tplink.*"}, {len(cable) > 0, "sw.*"}} { // lo que se guarda en cada lectura del EWC (sus AP), del TP-Link y del switch
 		if !x.usa {
 			continue
 		}
@@ -143,7 +143,7 @@ func juntarHuecos(l [][2]int64) [][2]int64 {
 	return r
 }
 
-// sinHuecos (1.16): lo que no se midió no es «fuera»; esas partes de una franja de fuera no salen.
+// sinHuecos: lo que no se midió no es «fuera»; esas partes de una franja de fuera no salen.
 func sinHuecos(l []Franja, huecos [][2]int64) []Franja {
 	r := []Franja{}
 	for _, f := range l {

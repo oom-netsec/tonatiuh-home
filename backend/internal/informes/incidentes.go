@@ -119,7 +119,7 @@ type contexto struct {
 func leerMensajes(mensajes []syslogred.Mensaje) (en []enlace, reinicios []int64, fuera []enlace) {
 	for _, m := range mensajes {
 		ts := m.Cuando().Unix()
-		delSwitch := m.Equipo == lectura.Principal // los de otro switch no son del principal, aunque digan lo mismo (1.12)
+		delSwitch := m.Equipo == lectura.Principal // los de otro switch no son del principal, aunque digan lo mismo
 		switch {
 		case m.Cisco == "LINK-3-UPDOWN" && !delSwitch, m.Cisco == "SYS-5-RESTART" && !delSwitch:
 		case m.Cisco == "LINK-3-UPDOWN":
@@ -189,7 +189,7 @@ func (b Base) Incidentes(ctx context.Context, dias int, puertos []lectura.Puerto
 }
 
 // agrupar los disparadores en incidentes: a menos de juntarS del fin del grupo, o, si el grupo no ha acabado, de su último comienzo
-// (1.16: uno sin fin no se traga lo de horas después).
+// (uno sin fin no se traga lo de horas después).
 func agrupar(d []disparador) []grupo {
 	var grupos []grupo
 	ultimo := int64(0)

@@ -94,7 +94,7 @@ func comprimir(ruta string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if antes, err := os.Open(destino); err == nil { // el día ya tenía lo suyo comprimido (la Pi arrancó con el reloj atrasado): se conserva y se agrega
+	if antes, err := os.Open(destino); err == nil { // el día ya tenía lo suyo comprimido (el servidor arrancó con el reloj atrasado): se conserva y se agrega
 		_, err = antes.WriteTo(s)
 		if err = errors.Join(err, antes.Close()); err != nil {
 			return "", errors.Join(err, s.Close(), os.Remove(parcial))

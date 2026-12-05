@@ -11,8 +11,8 @@ import (
 	"tonatiuh/backend/internal/modulos/tplink"
 )
 
-// 1.17 (ajuste del arquitecto) y su revisión: lo que cuelga del puerto del TP-Link (el de la MAC del Router del inventario, con la IP de
-// tplink.url por la ARP) sale «vía TP-Link estudio»; el propio TP-Link no. Lo guardado antes de deducirlo no se reetiqueta. Movido a
+// Lo que cuelga del puerto del TP-Link (el de la MAC del Router del inventario, con la IP de
+// tplink.url por la ARP) sale «vía TP-Link»; el propio TP-Link no. Lo guardado antes de deducirlo no se reetiqueta. Movido a
 // Gi0/7, lo de Gi0/13 ya no.
 func TestTplinkMovidoDePuerto(t *testing.T) {
 	b := nuevoBanco(t)
@@ -59,8 +59,8 @@ func TestTplinkMovidoDePuerto(t *testing.T) {
 	}
 }
 
-// 1.17: la lista del Wi-Fi: calidad con la peor de RSSI y SNR, los datos del controlador, y los clientes del TP-Link «vía TP-Link
-// estudio» (sin señal ni calidad).
+// La lista del Wi-Fi: calidad con la peor de RSSI y SNR, los datos del controlador, y los clientes del TP-Link «vía TP-Link»
+// (sin señal ni calidad).
 func TestClientesWifiConTplink(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -80,7 +80,7 @@ func TestClientesWifiConTplink(t *testing.T) {
 	if len(l) != 2 {
 		t.Fatalf("%+v", l)
 	}
-	if !l[0].Bloqueable || l[1].Bloqueable { // 1.19: solo los del controlador se bloquean
+	if !l[0].Bloqueable || l[1].Bloqueable { // Solo los del controlador se bloquean
 		t.Fatalf("bloqueable: %+v", l)
 	}
 	w, tp := l[0], l[1]
@@ -90,7 +90,7 @@ func TestClientesWifiConTplink(t *testing.T) {
 	if tp.Mac != "00:00:5e:00:53:62" || tp.Ap != "TP-Link" || tp.Via == nil || *tp.Via != "tplink" || tp.Rssi != nil || tp.Calidad != nil || *tp.Ip != "192.0.2.62" {
 		t.Fatalf("del TP-Link: %+v", tp)
 	}
-	l = nil // revisión de 1.17: la pared, como en la ficha, sin IP, VLAN ni autenticación (tampoco la IP del cliente del TP-Link)
+	l = nil //: la pared, como en la ficha, sin IP, VLAN ni autenticación (tampoco la IP del cliente del TP-Link)
 	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/wifi/clientes", rol: "pared"}, &l)
 	if len(l) != 2 || l[0].Ip != nil || l[0].Vlan != nil || l[0].Autenticacion != nil || l[1].Ip != nil || *l[1].Via != "tplink" || *l[0].Protocolo != "802.11ax" {
 		t.Fatalf("pared: %+v", l)
@@ -115,7 +115,7 @@ func TestClientesWifiConTplink(t *testing.T) {
 	}
 }
 
-// 1.17: la ficha Wi-Fi de un cliente: cómo está, su calidad y su historia; la pared, lo mínimo. Uno del TP-Link, sin señal. Una MAC
+// La ficha Wi-Fi de un cliente: cómo está, su calidad y su historia; la pared, lo mínimo. Uno del TP-Link, sin señal. Una MAC
 // que no se ha visto, 404.
 func TestFichaWifi(t *testing.T) {
 	b := nuevoBanco(t)
@@ -153,7 +153,7 @@ func TestFichaWifi(t *testing.T) {
 	tv := "00:00:5e:00:53:62"
 	b.lote(lectura.Tplink, lectura.DatosTplink{IP: "192.0.2.70", Clientes: []lectura.ClienteTplink{{MAC: tv, IP: "192.0.2.62", Nombre: "Tele", Banda: "5 GHz"}}}, 0)
 	b.bien(pedido{metodo: "GET", ruta: "/api/v1/red/wifi/clientes/" + tv, rol: "lector"}, &f)
-	if f.Conexion != api.FichaWifiConexionTplink || f.Bloqueable || f.Ahora == nil || f.Ahora.Ap != "TP-Link" || f.Ahora.Rssi != nil || // 1.19: «ahora» del TP-Link
+	if f.Conexion != api.FichaWifiConexionTplink || f.Bloqueable || f.Ahora == nil || f.Ahora.Ap != "TP-Link" || f.Ahora.Rssi != nil || // «ahora» del TP-Link
 		f.Tplink == nil || f.Tplink.Rssi != nil || (*f.Tplink.Textos)["nota"].Clave != "tplink.sin_senal" {
 		t.Fatalf("del TP-Link: %+v %+v", f, f.Tplink)
 	}
@@ -162,7 +162,7 @@ func TestFichaWifi(t *testing.T) {
 	}
 }
 
-// 1.17: «ocupado» deja la fuente en aviso con su texto (lo ve también el lector: no trae nada secreto); «bloqueado» la deja caída y
+// «ocupado» deja la fuente en aviso con su texto (lo ve también el lector: no trae nada secreto); «bloqueado» la deja caída y
 // Salud lo dice.
 func TestTplinkOcupadoYBloqueado(t *testing.T) {
 	b := nuevoBanco(t)
@@ -186,7 +186,7 @@ func TestTplinkOcupadoYBloqueado(t *testing.T) {
 	if f := fuente(); f.Estado != api.FuenteEstadoAviso || f.Textos == nil || (*f.Textos)["error"].Clave != "tplink.ocupado" {
 		t.Fatalf("ocupado: %+v", f)
 	}
-	manda(tplink.ErrSesionPropia) // revisión de 1.17: la sesión que quedó abierta es nuestra: aviso, y no «otra sesión»
+	manda(tplink.ErrSesionPropia) //: la sesión que quedó abierta es nuestra: aviso, y no «otra sesión»
 	if f := fuente(); f.Estado != api.FuenteEstadoAviso || f.Textos == nil || (*f.Textos)["error"].Clave != "tplink.sesion_propia" {
 		t.Fatalf("sesión propia: %+v", f)
 	}
@@ -198,7 +198,7 @@ func TestTplinkOcupadoYBloqueado(t *testing.T) {
 	if w := b.pedir(pedido{metodo: "GET", ruta: "/api/v1/operacion/salud", rol: "lector"}); !strings.Contains(w.Body.String(), `"regla":"tplink_bloqueado"`) {
 		t.Fatal(w.Body)
 	}
-	manda(tplink.ErrContrasena) // revisión de 1.17: caída, con su porqué, y Salud lo dice
+	manda(tplink.ErrContrasena) //: caída, con su porqué, y Salud lo dice
 	if f := fuente(); f.Estado != api.FuenteEstadoCaido || (*f.Textos)["error"].Clave != "tplink.contrasena" || f.Error == nil || *f.Error != lectura.TplinkContrasena {
 		t.Fatalf("contraseña: %+v", f)
 	}
@@ -206,7 +206,7 @@ func TestTplinkOcupadoYBloqueado(t *testing.T) {
 	if w := b.pedir(pedido{metodo: "GET", ruta: "/api/v1/operacion/salud", rol: "lector"}); !strings.Contains(w.Body.String(), `"regla":"tplink_contrasena"`) {
 		t.Fatal(w.Body)
 	}
-	manda(tplink.ErrRechazo) // 1.18: un 403 al entrar, contraseña o protocolo; caída, con su porqué propio, y Salud lo dice
+	manda(tplink.ErrRechazo) // Un 403 al entrar, contraseña o protocolo; caída, con su porqué propio, y Salud lo dice
 	if f := fuente(); f.Estado != api.FuenteEstadoCaido || (*f.Textos)["error"].Clave != "tplink.rechazo" || f.Error == nil || *f.Error != lectura.TplinkRechazo {
 		t.Fatalf("rechazo: %+v", f)
 	}
@@ -216,7 +216,7 @@ func TestTplinkOcupadoYBloqueado(t *testing.T) {
 	}
 }
 
-// Revisión de 1.17: cuenta la desconexión que ya venía del principio del rango y la que sigue abierta (se fue y no ha vuelto), las dos
+// Cuenta la desconexión que ya venía del principio del rango y la que sigue abierta (se fue y no ha vuelto), las dos
 // con el controlador midiendo.
 func TestDesconexionesAbiertaYDelPrincipio(t *testing.T) {
 	b := nuevoBanco(t)
@@ -261,7 +261,7 @@ func TestDesconexionesAbiertaYDelPrincipio(t *testing.T) {
 	}
 }
 
-// 1.17 (hueco que halló Release): sin datos del EWC, la lista del Wi-Fi da los clientes del TP-Link leídos hace menos de dos vueltas;
+// Sin datos del EWC, la lista del Wi-Fi da los clientes del TP-Link leídos hace menos de dos vueltas;
 // 503 solo si no hay ni uno ni otro.
 func TestClientesWifiSoloConTplink(t *testing.T) {
 	b := nuevoBanco(t)

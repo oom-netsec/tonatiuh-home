@@ -520,7 +520,7 @@ func TestProbarCable(t *testing.T) {
 	if ver(e.Despues) != "par 1-2 bien (12 m) · par 3-6 bien (12 m) · par 4-5 abierto a 7 m · par 7-8 bien (12 m)" {
 		t.Fatal(ver(e.Despues))
 	}
-	// 1.21: de qué es la distancia: el largo del par bien, la distancia a la falla del abierto
+	// De qué es la distancia: el largo del par bien, la distancia a la falla del abierto
 	pp, _ := e.Textos["despues"].Datos["pares"].([]textos.Par)
 	if len(pp) != 4 || pp[0].DistanciaEs == nil || *pp[0].DistanciaEs != "largo" || pp[2].DistanciaEs == nil || *pp[2].DistanciaEs != "falla" {
 		t.Fatalf("%+v", pp)
@@ -1073,7 +1073,7 @@ func TestElErrorCrudoVaAparte(t *testing.T) {
 	}
 }
 
-// B16 (1.16): el índice PoE no sale solo del último número: Gi1/3 no es Gi0/7. Sin saber su grupo PoE, un puerto fuera del módulo 0
+// B16: el índice PoE no sale solo del último número: Gi1/3 no es Gi0/7. Sin saber su grupo PoE, un puerto fuera del módulo 0
 // no tiene PoE para el ejecutor, y los dos se listan.
 func TestPoEDeOtroModulo(t *testing.T) {
 	b := nuevoBanco(t)

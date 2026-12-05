@@ -81,10 +81,10 @@ type ejecutorFalso struct {
 	wifi     *ejecutor.Bloqueos // nulo: no configurado
 	pidio    []string
 	plan     ordenes.Plan                            // el último que aceptó
-	otros    []string                                // los demás switches a los que escribe (1.12)
+	otros    []string                                // los demás switches a los que escribe
 	permisos []ordenes.Permiso                       // los que dio
 	acaba    func(ordenes.Plan, *ordenes.EstadoPlan) // cómo termina; nula: sigue en curso
-	avisos   map[string]string                       // puertos del principal con aviso: programarlos pide confirmar (1.16)
+	avisos   map[string]string                       // puertos del principal con aviso: programarlos pide confirmar
 	fijado   string                                  // el PIN del primer arranque (0.1)
 }
 
@@ -236,7 +236,7 @@ type banco struct {
 	conLimite bool
 	op        *base.Base
 	agentes   string // la carpeta del archivo del host
-	datos     string // la del núcleo (1.15)
+	datos     string // la del núcleo
 }
 
 func (b *banco) ahora() time.Time {
@@ -1758,7 +1758,7 @@ func TestClienteSinMedirSaleNull(t *testing.T) {
 		APs: []lectura.AP{{Nombre: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Radios: []lectura.Radio{}}}}, 0)
 	quiero := map[string]string{
 		mac(41): `null null null null null null null`,
-		mac(42): `"red" "6 GHz" null -60 20 100 "regular"`, // 1.17: gana la peor (SNR 20 es regular)
+		mac(42): `"red" "6 GHz" null -60 20 100 "regular"`, // Gana la peor (SNR 20 es regular)
 		mac(43): `"red" "2.4 GHz" 6 -80 9 20 "mala"`,
 	}
 	var vivo []map[string]any
@@ -2444,7 +2444,7 @@ func TestCuerpoMuyGrande(t *testing.T) {
 	}
 }
 
-// B9 (1.16): el error de una fuente lleva direcciones y usuarios del recolector. Completo, solo al admin; al lector y a la pared, el
+// B9: el error de una fuente lleva direcciones y usuarios del recolector. Completo, solo al admin; al lector y a la pared, el
 // texto público. Igual en GET /ajustes/fuentes y en el evento `fuente`.
 func TestErrorDeFuentePublico(t *testing.T) {
 	b := nuevoBanco(t)
@@ -2478,7 +2478,7 @@ func TestErrorDeFuentePublico(t *testing.T) {
 	}
 }
 
-// 1.16: la pared ya no lee las computadoras (sistema, servicios y parches).
+// La pared ya no lee las computadoras (sistema, servicios y parches).
 func TestParedSinComputadoras(t *testing.T) {
 	b := nuevoBanco(t)
 	for rol, k := range map[string]int{"admin": 200, "lector": 200, "pared": 403} {
@@ -2488,7 +2488,7 @@ func TestParedSinComputadoras(t *testing.T) {
 	}
 }
 
-// B13 (1.16): la energía trae sus huecos (aquí, todo: no hay lecturas).
+// B13: la energía trae sus huecos (aquí, todo: no hay lecturas).
 func TestEnergiaDiceSusHuecos(t *testing.T) {
 	b := nuevoBanco(t)
 	var e api.Energia
@@ -2498,7 +2498,7 @@ func TestEnergiaDiceSusHuecos(t *testing.T) {
 	}
 }
 
-// 1.16: cambiar el flujo de un equipo con contraseña de video sin PIN la deja en «falta»; con PIN bueno se queda; con uno malo no
+// Cambiar el flujo de un equipo con contraseña de video sin PIN la deja en «falta»; con PIN bueno se queda; con uno malo no
 // cambia nada.
 func TestEditarCamaraSinPINQuitaElSecreto(t *testing.T) {
 	b := nuevoBanco(t)
@@ -2535,7 +2535,7 @@ func TestEditarCamaraSinPINQuitaElSecreto(t *testing.T) {
 	}
 }
 
-// Menor (1.16): entrar con una cookie vigente cierra la sesión de esa cookie: no se quedan dos abiertas por el mismo aparato.
+// Menor: entrar con una cookie vigente cierra la sesión de esa cookie: no se quedan dos abiertas por el mismo aparato.
 func TestEntrarCierraLaAnterior(t *testing.T) {
 	b := nuevoBanco(t)
 	vieja := b.galleta["lector"]
@@ -2548,7 +2548,7 @@ func TestEntrarCierraLaAnterior(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: si en las últimas 24 h se descartó un CONFIG_I por su tope por minuto, Salud lo dice.
+// Si en las últimas 24 h se descartó un CONFIG_I por su tope por minuto, Salud lo dice.
 func TestSaludAvisaElTopeDelConfig(t *testing.T) {
 	b := nuevoBanco(t)
 	hay := func() bool {

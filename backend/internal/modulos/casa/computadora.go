@@ -18,7 +18,7 @@ import (
 // Computadora recibe por MQTT el estado que publica la PC. El anuncio de Home Assistant se ignora; la PC no cambia nada.
 type Computadora struct {
 	MQTT   mqtt.Opciones
-	Tema   string            // laptop-1/windows/estado
+	Tema   string            // p. ej. pc/estado
 	MAC    string            // del equipo en el inventario: renombrarlo no rompe nada
 	Campos map[string]string // dato (cpu, ram, disco, encendidoH, ssh) → clave en su JSON, si no es la de siempre
 	Cada   time.Duration     // a lo más una entrega en este tiempo

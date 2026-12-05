@@ -148,7 +148,7 @@ func (s *Servidor) serie(ctx context.Context, clave string, horas int) (api.Seri
 	return tramos(r, l, ini, fin), err
 }
 
-// vacio: un punto sin valor, que corta la línea (1.21: lo no medido se ve como hueco, también al final del rango).
+// vacio: un punto sin valor, que corta la línea (lo no medido se ve como hueco, también al final del rango).
 func vacio(ts int64) api.Punto { return api.Punto{T: fecha(ts)} }
 
 // desdeCrudas: desde dónde las horas no tienen resumen guardado (resumirHoras solo guarda horas completas): la siguiente a la última

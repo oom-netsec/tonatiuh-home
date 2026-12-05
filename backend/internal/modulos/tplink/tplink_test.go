@@ -213,7 +213,7 @@ func TestUnaVez(t *testing.T) {
 	}
 }
 
-// Revisión de 1.17: cualquier rechazo del login que no sea «user conflict» ni «exceeded max attempts» cuenta como contraseña mala.
+// Cualquier rechazo del login que no sea «user conflict» ni «exceeded max attempts» cuenta como contraseña mala.
 func TestOtroRechazoEsContrasenaMala(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c", Rechazo: "-40401"})
 	ahora := time.Now()
@@ -258,7 +258,7 @@ func TestHuellaConSal(t *testing.T) {
 	}
 }
 
-// Revisión de 1.17: -tplink-una-vez y el recolector comparten la marca. Con el candado tomado por la vuelta suelta, la normal se salta
+// -tplink-una-vez y el recolector comparten la marca. Con el candado tomado por la vuelta suelta, la normal se salta
 // sin tocar el aparato (ni lote); la suelta espera el candado lo que dure su plazo.
 func TestCandadoEntreUnaVezYLaVuelta(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c"})
@@ -284,7 +284,7 @@ func TestCandadoEntreUnaVezYLaVuelta(t *testing.T) {
 	}
 }
 
-// Revisión de 1.17: antes de entrar queda «dentro desde»; si el recolector muere con la sesión abierta, al arrancar sabe que es la suya
+// Antes de entrar queda «dentro desde»; si el recolector muere con la sesión abierta, al arrancar sabe que es la suya
 // y espera a que caduque (no dice «otra sesión»). Al salir bien, la marca se quita.
 func TestDentroDesdeSobreviveAMorir(t *testing.T) {
 	a := tplinkfalso.Nuevo(t, &tplinkfalso.Aparato{Contrasena: "c"})

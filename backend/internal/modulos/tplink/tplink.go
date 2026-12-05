@@ -1,4 +1,4 @@
-// Package tplink lee los clientes del TP-Link del estudio (AXE75, firmware 1.10.5) por la API de su página web: entra, lee y sale. Solo
+// Package tplink lee los clientes del TP-Link (Archer AXE75) por la API de su página web: entra, lee y sale. Solo
 // lectura. Nunca entra «a la fuerza» (eso expulsa al dueño si está dentro), y tras un bloqueo por intentos no vuelve a tocarlo en 2 h.
 package tplink
 
@@ -44,7 +44,7 @@ var (
 	ErrBloqueado = errors.New(lectura.TplinkBloqueado)
 	// ErrContrasena: el aparato no aceptó usuario o contraseña; no se reintenta hasta que cambien (así nunca se llega al bloqueo).
 	ErrContrasena = errors.New(lectura.TplinkContrasena)
-	// ErrRechazo (1.18): un 403 al entrar; puede ser la contraseña o el protocolo. Tampoco se reintenta hasta que cambien los secretos.
+	// ErrRechazo: un 403 al entrar; puede ser la contraseña o el protocolo. Tampoco se reintenta hasta que cambien los secretos.
 	ErrRechazo = errors.New(lectura.TplinkRechazo)
 	// ErrSesionPropia: la sesión de antes es de Tonatiuh (no salió, o el recolector murió dentro): no se abre otra hasta que caduque.
 	ErrSesionPropia = errors.New(lectura.TplinkSesionPropia)
@@ -80,7 +80,7 @@ type TPLink struct {
 	leida        bool                 // ya se leyó la marca
 	m            marca                // lo que se recuerda
 	rutaClientes string               // para las pruebas; vacía: la de siempre
-	ssid         map[string]ssidLeido // la configuración Wi-Fi por banda, en memoria (1.19): trae la contraseña, se pide poco
+	ssid         map[string]ssidLeido // la configuración Wi-Fi por banda, en memoria: trae la contraseña, se pide poco
 	plazoSSID    time.Duration        // el de cada banda; cero: 10 s
 	cert         []string             // la certificación que dijo en la última entrada (para -tplink-una-vez)
 }
@@ -105,7 +105,7 @@ type marca struct {
 	Mala     string    `json:"contrasenaMala,omitempty"` // sal:huella de usuario y contraseña que el aparato no aceptó
 	SinSalir time.Time `json:"sinSalirHasta,omitzero"`   // el logout falló: hasta cuándo sigue viva esa sesión en el aparato
 	Dentro   time.Time `json:"dentroDesde,omitzero"`     // se pone antes de entrar y se quita al salir: si queda, el proceso murió dentro
-	MalaPor  string    `json:"malaPor,omitempty"`        // «rechazo» si fue un 403 (1.18); si no, la contraseña
+	MalaPor  string    `json:"malaPor,omitempty"`        // «rechazo» si fue un 403; si no, la contraseña
 	Cert     []string  `json:"certificacion,omitempty"`  // la que dijo el aparato cuando se marcó la mala: de ella sale el esquema
 }
 
@@ -120,14 +120,14 @@ type sesion struct {
 	modo      modo
 }
 
-// modo (1.18): lo que la certificación del aparato activa en su página. Sin una conocida, todo falso: lo de 1.17.
+// modo: lo que la certificación del aparato activa en su página. Sin una conocida, todo falso: lo de 1.17.
 type modo struct {
 	sha256     bool // 2_login_SHA256: el hash de usuario y contraseña es SHA-256, no MD5
 	oaep       bool // 13_rsa_pad_with_pkcs1_oaep: la firma del login va en RSA-OAEP (SHA-1); la contraseña sigue en PKCS#1 v1.5
 	reemplazar bool // 12_replace_hash: después del login, h es el SHA-256 de la data cifrada de cada petición
 }
 
-// RutaConfig: la página sin login que dice la certificación (1.18), la que contestó el aparato; el simulador lleva la misma.
+// RutaConfig: la página sin login que dice la certificación, la que contestó el aparato; el simulador lleva la misma.
 const RutaConfig = "/device_config?form=config"
 
 // modoDe la certificación que da device_config (las cadenas del CertificationEnum del firmware): RG, SG_L1_S2 o CE_RED → SHA-256;
@@ -209,7 +209,7 @@ func (t *TPLink) UnaVez(ctx context.Context, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "certificación: %s\n", cmp.Or(strings.Join(t.cert, ", "), "ninguna")) // 1.20: no es secreta; dice qué esquema se usó
+	fmt.Fprintf(w, "certificación: %s\n", cmp.Or(strings.Join(t.cert, ", "), "ninguna")) // No es secreta; dice qué esquema se usó
 	cerro := "sí"
 	if errSalir != nil {
 		cerro = "no"
@@ -334,7 +334,7 @@ func tomar(ctx context.Context, ruta string, esperar bool) (func(), error) {
 	}
 }
 
-// otroEsquema (1.21): con la marca puesta, si device_config contestó bien y su certificación pide otro esquema que el de la marca:
+// otroEsquema: con la marca puesta, si device_config contestó bien y su certificación pide otro esquema que el de la marca:
 // entonces se intenta una vez con el nuevo. Un 404, un rechazo o un fallo no cuentan como cambio (si el aparato alterna, no se gastan
 // intentos).
 func (t *TPLink) otroEsquema(ctx context.Context) bool {
@@ -449,7 +449,7 @@ func (s *sesion) login(ctx context.Context) (*sesion, error) {
 		var no rechazo
 		var c contesto
 		switch {
-		case errors.As(err, &c) && c == http.StatusForbidden: // 1.18: contraseña o protocolo; no se reintenta
+		case errors.As(err, &c) && c == http.StatusForbidden: // Contraseña o protocolo; no se reintenta
 			return nil, ErrRechazo
 		case errors.As(err, &no): // cualquier otro «no» del aparato al entrar: como contraseña mala, para no llegar al bloqueo
 			return nil, ErrContrasena
@@ -478,7 +478,7 @@ func (s *sesion) clientes(ctx context.Context) (lectura.DatosTplink, error) {
 		Online        *bool  `json:"online"`
 		DownloadSpeed any    `json:"downloadSpeed"` // bytes por segundo
 		UploadSpeed   any    `json:"uploadSpeed"`
-		TxRate        any    `json:"txrate"`     // kbps (1.19)
+		TxRate        any    `json:"txrate"`     // kbps
 		OnlineTime    any    `json:"onlineTime"` // segundos
 	}
 	if err := s.cifrado(ctx, ruta, "operation=loadDevice", nil, &l); err != nil {
@@ -569,7 +569,7 @@ func formWifi(tag string) string {
 	return ""
 }
 
-// ssids de las bandas pedidas, de su configuración Wi-Fi (1.19), con lo guardado en memoria: cada banda se pide al arrancar y luego una
+// ssids de las bandas pedidas, de su configuración Wi-Fi, con lo guardado en memoria: cada banda se pide al arrancar y luego una
 // vez al día (o a la hora si falló). Esas respuestas traen la contraseña del Wi-Fi: se decodifican en una estructura que solo tiene
 // ssid y enable, y nada más se guarda; un error solo dice qué banda. Cada banda con su plazo. Apagada o que falle: sin SSID.
 func (s *sesion) ssids(ctx context.Context, forms []string) map[string]string {
@@ -719,7 +719,7 @@ func codigo(d []byte) error {
 			continue
 		case c == "user conflict":
 			return ErrOcupado
-		case c == "exceeded max attempts" || c == "00000089" || c == "multiple login": // 1.18: varios a la vez, el aparato se cierra 2 h
+		case c == "exceeded max attempts" || c == "00000089" || c == "multiple login": // Varios a la vez, el aparato se cierra 2 h
 			return ErrBloqueado
 		case c == "login failed":
 			return ErrContrasena

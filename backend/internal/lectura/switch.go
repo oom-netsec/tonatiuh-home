@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Principal es la clave del switch de siempre (contrato 1.12): su fuente es Switch y todo lo suyo se llama como antes.
+// Principal es la clave del switch de siempre: su fuente es Switch y todo lo suyo se llama como antes.
 const Principal = "switch"
 
 var (

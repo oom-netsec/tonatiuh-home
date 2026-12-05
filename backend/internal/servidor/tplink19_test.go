@@ -19,7 +19,7 @@ func tplink19(b *banco, hace time.Duration) {
 	}}, hace)
 }
 
-// 1.19: los clientes del TP-Link con velocidad, «conectado desde» y SSID en la lista; la ficha con «ahora» del TP-Link; no bloqueables.
+// Los clientes del TP-Link con velocidad, «conectado desde» y SSID en la lista; la ficha con «ahora» del TP-Link; no bloqueables.
 func TestClientesDelTplinkCompletos(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -44,8 +44,8 @@ func TestClientesDelTplinkCompletos(t *testing.T) {
 	}
 }
 
-// 1.19: las lecturas del TP-Link van a la historia como las del controlador (AP «TP-Link estudio», banda, SSID, sin señal), y una
-// lectura del controlador no las borra; el expediente deja de decir «sin Wi-Fi»; «dónde se vio» es «vía TP-Link estudio».
+// Las lecturas del TP-Link van a la historia como las del controlador (AP «TP-Link», banda, SSID, sin señal), y una
+// lectura del controlador no las borra; el expediente deja de decir «sin Wi-Fi»; «dónde se vio» es «vía TP-Link».
 func TestTplinkEnLaHistoria(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -90,7 +90,7 @@ func TestTplinkEnLaHistoria(t *testing.T) {
 	}
 }
 
-// 1.19: bloquear una MAC que ahora solo ve el TP-Link da 409 (solo se bloquea lo que ve el controlador Cisco).
+// Bloquear una MAC que ahora solo ve el TP-Link da 409 (solo se bloquea lo que ve el controlador Cisco).
 func TestBloquearLoDelTplinkEs409(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -103,7 +103,7 @@ func TestBloquearLoDelTplinkEs409(t *testing.T) {
 	}
 }
 
-// Revisión de 1.19 (regla de 1.16: lo no medido es hueco): tres vueltas del TP-Link en «ocupado» dejan a sus clientes en hueco, sin
+// Tres vueltas del TP-Link en «ocupado» dejan a sus clientes en hueco, sin
 // desconexión; la siguiente lectura buena sigue la historia.
 func TestTplinkSinLeerEsHueco(t *testing.T) {
 	b := nuevoBanco(t)
@@ -168,7 +168,7 @@ func ewc19(b *banco, l ...lectura.Cliente) {
 	b.lote(lectura.WiFi, lectura.DatosWiFi{Clientes: l, APs: []lectura.AP{{Nombre: "Norte", Radios: []lectura.Radio{}}}}, 0)
 }
 
-// Revisión de 1.19 (A): un cliente del controlador, 12 min sin lectura del controlador, y llega el lote del TP-Link: nadie sale ido.
+// Un cliente del controlador, 12 min sin lectura del controlador, y llega el lote del TP-Link: nadie sale ido.
 func TestLoteDelTplinkNoCierraLoDelControlador(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -183,7 +183,7 @@ func TestLoteDelTplinkNoCierraLoDelControlador(t *testing.T) {
 	}
 }
 
-// Revisión de 1.19 (2): a quien ven los dos lo lleva el controlador (no se duplica ni brinca); si la lectura del controlador ya no está
+// A quien ven los dos lo lleva el controlador (no se duplica ni brinca); si la lectura del controlador ya no está
 // vigente, el TP-Link sí lo toma.
 func TestQuienVenLosDosLoLlevaElControlador(t *testing.T) {
 	b := nuevoBanco(t)
@@ -207,7 +207,7 @@ func TestQuienVenLosDosLoLlevaElControlador(t *testing.T) {
 	}
 }
 
-// Revisión de 1.19 (3): un cliente del TP-Link no hereda los huecos del controlador: sin controlador y con el TP-Link leído cada 15 min,
+// Un cliente del TP-Link no hereda los huecos del controlador: sin controlador y con el TP-Link leído cada 15 min,
 // su historia no tiene huecos ni desconexiones.
 func TestHuecosDeSuFuente(t *testing.T) {
 	b := nuevoBanco(t)
@@ -233,7 +233,7 @@ func TestHuecosDeSuFuente(t *testing.T) {
 	}
 }
 
-// Revisión de 1.19 (6): visto solo en el TP-Link no cuenta como visto en el Wi-Fi; y con el TP-Link sin leer más de 30 min, si lo
+// Visto solo en el TP-Link no cuenta como visto en el Wi-Fi; y con el TP-Link sin leer más de 30 min, si lo
 // último que lo vio fue el TP-Link, bloquearlo sigue dando 409.
 func TestSoloCiscoConElTplinkViejo(t *testing.T) {
 	b := nuevoBanco(t)
@@ -255,7 +255,7 @@ func TestSoloCiscoConElTplinkViejo(t *testing.T) {
 	}
 }
 
-// Ajuste de 1.19 (real.sh): solo_cisco se revisa antes que la configuración del ejecutor: sin bloqueos configurados, bloquear una MAC
+// Solo_cisco se revisa antes que la configuración del ejecutor: sin bloqueos configurados, bloquear una MAC
 // que solo ve el TP-Link sigue dando 409 solo_cisco, no 503.
 func TestSoloCiscoSinBloqueosConfigurados(t *testing.T) {
 	b := nuevoBanco(t)
@@ -267,7 +267,7 @@ func TestSoloCiscoSinBloqueosConfigurados(t *testing.T) {
 	}
 }
 
-// Revisión de 1.20 (E): en la ficha, el mínimo de desconexión de un cliente del TP-Link es su ritmo: cambiar de banda entre dos vueltas
+// En la ficha, el mínimo de desconexión de un cliente del TP-Link es su ritmo: cambiar de banda entre dos vueltas
 // no es «desconectado».
 func TestFichaTplinkConSuRitmo(t *testing.T) {
 	b := nuevoBanco(t)

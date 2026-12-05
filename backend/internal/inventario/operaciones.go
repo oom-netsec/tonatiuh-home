@@ -45,7 +45,7 @@ func (v *Inventario) Crear(ctx context.Context, a Actor, n Nuevo) (*Equipo, erro
 }
 
 func (c *cambio) alDiagrama(e *Equipo) error {
-	if slices.Contains(Personales, e.Tipo) { // 1.20: van a «Dispositivos comunes» hasta que el dueño los ponga
+	if slices.Contains(Personales, e.Tipo) { // Van a «Dispositivos comunes» hasta que el dueño los ponga
 		return nil
 	}
 	return c.colocar(e)
@@ -108,7 +108,7 @@ func (v *Inventario) Editar(ctx context.Context, a Actor, id string, revision in
 	return v.Foto().Equipo(id), err
 }
 
-// otroDestino (1.16): cambió a dónde iría la contraseña de video: la IP, la MAC o el flujo.
+// otroDestino: cambió a dónde iría la contraseña de video: la IP, la MAC o el flujo.
 func otroDestino(a, b *Equipo) bool {
 	if len(a.Flujos) == 0 {
 		return false

@@ -60,7 +60,7 @@ type Puerto struct {
 type Datos struct {
 	Renglones, Tapados []string // los mismos, uno a uno; solo los tapados se enseñan
 	Puertos            map[string]Puerto
-	Pi                 []string // con qué direcciones se llega a la Pi; vacío si no se sabe
+	Pi                 []string // con qué direcciones se llega al servidor; vacío si no se sabe
 	// Protegidos: los de protegidos.json, con su ifIndex del switch. Lo que bloquean es lo que una vista de escritura debe excluir.
 	Protegidos map[string]Protegido
 }

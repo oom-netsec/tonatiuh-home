@@ -7007,7 +7007,7 @@ components:
     ClienteTplink:
       type: object
       additionalProperties: false
-      description: 'Un cliente del TP-Link (fuente tplink, cada 15 min). Su firmware (AXE75 v1 1.10.5) no da la señal por cliente: `rssi` nulo, `nota` lo dice (`textos.nota` = `tplink.sin_senal`), y sin calidad. Los desconectados y los que no tienen IP no salen'
+      description: 'Un cliente del TP-Link (fuente tplink, cada 15 min). Su firmware no da la señal por cliente: `rssi` nulo, `nota` lo dice (`textos.nota` = `tplink.sin_senal`), y sin calidad. Los desconectados y los que no tienen IP no salen'
       properties:
         ip:
           type: string

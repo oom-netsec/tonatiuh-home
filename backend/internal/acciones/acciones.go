@@ -81,7 +81,7 @@ type Acciones struct {
 	disp  []ordenes.Disponible
 	prot  map[string]ordenes.Protegido
 	dispE error              // cómo salió la última lectura
-	otros map[string]*deOtro // los demás switches a los que escribe el ejecutor (1.12)
+	otros map[string]*deOtro // los demás switches a los que escribe el ejecutor
 }
 
 // deOtro: lo último leído de otro switch.
@@ -166,7 +166,7 @@ func (a *Acciones) Ejecutar(ctx context.Context, o ordenes.Accion, quien string)
 	if o.Puerto != nil {
 		objeto = limpio(*o.Puerto)
 	}
-	if o.Switch != "" && o.Switch != lectura.Principal { // en la tabla y en la bitácora, «<clave> <puerto>» (1.12)
+	if o.Switch != "" && o.Switch != lectura.Principal { // en la tabla y en la bitácora, «<clave> <puerto>»
 		objeto = strings.TrimSpace(o.Switch + " " + objeto)
 	}
 	e, err := a.pedir(ctx, ordenes.Estado{ID: o.ID, Accion: limpio(o.Accion), Puerto: bitacora.Texto(objeto)}, "/acciones", o, quien, o.Origen)
@@ -438,7 +438,7 @@ func escanear(f interface{ Scan(...any) error }) (e ordenes.Estado, err error) {
 	var ini int64
 	var fin sql.NullInt64
 	err = f.Scan(&e.ID, &e.Accion, &e.Puerto, &e.Fase, &e.Antes, &e.Despues, &e.Detalle, &ini, &fin, &e.Quien)
-	if e.Puerto != nil { // la de otro switch se guarda «<clave> <puerto>» (1.12)
+	if e.Puerto != nil { // la de otro switch se guarda «<clave> <puerto>»
 		if c, p, ok := lectura.DeOtroSwitch(*e.Puerto); ok {
 			e.Switch, e.Puerto = c, &p
 		}
@@ -488,7 +488,7 @@ func (a *Acciones) recordar(e ordenes.Estado) {
 func (a *Acciones) SinGuardar(ctx context.Context) (bool, error) {
 	var x string
 	// solo las del principal: las de otro switch van como «<clave> …» (B18)
-	// y lo que acabó «no se sabe»: pudo cambiarla (1.16)
+	// y lo que acabó «no se sabe»: pudo cambiarla
 	err := a.b.Lee().QueryRowContext(ctx, `SELECT accion FROM acciones WHERE (fase = 'hecha' OR fase = 'fallo' AND (detalle LIKE ? OR detalle = ?)) AND accion <> 'probar_cable'
 		AND (puerto IS NULL OR puerto = '' OR instr(puerto, ' ') = 0 AND instr(puerto, '/') > 0) ORDER BY n DESC LIMIT 1`, detallePlan+"%", detalleNoSabe).Scan(&x)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -573,13 +573,13 @@ func (a *Acciones) Refrescar() {
 	otros := map[string]*deOtro{}
 	cs, finS := context.WithTimeout(a.ctx, topeDisp)
 	defer finS()
-	if a.e.Pedir(cs, "GET", "/switches", nil, &claves) == nil { // un ejecutor de antes de 1.12 no lo tiene: solo el principal
+	if a.e.Pedir(cs, "GET", "/switches", nil, &claves) == nil { // un ejecutor viejo no lo tiene: solo el principal
 		for _, c := range claves {
 			if c == lectura.Principal {
 				continue
 			}
 			x := &deOtro{}
-			cx, finX := context.WithTimeout(a.ctx, topeDisp) // cada switch su tiempo: si el principal lo agota, los otros no quedan sin leer (1.16)
+			cx, finX := context.WithTimeout(a.ctx, topeDisp) // cada switch su tiempo: si el principal lo agota, los otros no quedan sin leer
 			if e := a.e.Pedir(cx, "GET", "/protegidos?switch="+c, nil, &x.prot); e != nil {
 				x.prot = nil
 			}

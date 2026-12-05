@@ -12,7 +12,7 @@ import (
 
 func TestAvisoDeLasCopias(t *testing.T) {
 	ruta := filepath.Join(t.TempDir(), "copias.json")
-	const falta = "Las copias van cifradas para una sola llave: falta la llave de la Pi 2"
+	const falta = "Las copias van cifradas para una sola llave: falta la llave de respaldo 2"
 	for _, c := range []struct{ que, texto, sale string }{
 		{"con aviso", `{"cuando": "2026-11-30T03:00:00+00:00", "llaves": 1, "aviso": "` + falta + `"}` + "\n", falta},
 		{"sin aviso", `{"cuando": "2026-11-30T03:00:00+00:00", "llaves": 2, "aviso": ""}`, ""},
@@ -110,7 +110,7 @@ func TestAvisoDelFiltro(t *testing.T) {
 	}
 }
 
-// El certificado de 8883 (MQTT de los agentes) que no se pudo renovar y vence pronto: lo deja dicho Release en mqtt.json (1.14).
+// El certificado de 8883 (MQTT de los agentes) que no se pudo renovar y vence pronto: lo deja dicho Release en mqtt.json.
 func TestAvisoDelCertificadoMQTT(t *testing.T) {
 	d := t.TempDir()
 	os.WriteFile(filepath.Join(d, "mqtt.json"), []byte(`{"cuando":"2026-12-01T09:00:00Z","aviso":"el certificado del MQTT vence en 10 días"}`), 0o644)

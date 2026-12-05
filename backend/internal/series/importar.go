@@ -13,7 +13,7 @@ import (
 // ErrNoVacio: el historial ya tiene datos; la importación es de una sola vez, antes de empezar a recibir.
 var ErrNoVacio = errors.New("el historial no está vacío: la importación es de una sola vez")
 
-// Importar el historial de la app anterior (catalyst.db, abierta de solo lectura). Todo o nada. Devuelve filas por tabla.
+// Importar el historial de la app anterior (su base, abierta de solo lectura). Todo o nada. Devuelve filas por tabla.
 // Con la misma huella ya importada no hace nada: así se puede repetir tras un corte.
 func (s *Series) Importar(ctx context.Context, viejo *sql.DB, huella string) (map[string]int, error) {
 	s.mu.Lock()

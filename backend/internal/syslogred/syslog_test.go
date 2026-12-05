@@ -254,7 +254,7 @@ func TestComprimirNoPierdeElDia(t *testing.T) {
 	ayer := hoy.AddDate(0, 0, -1)
 	escribir(t, d, "switch", ayer, 50, "A-6-B: antes")
 	Ordenar(d, hoy, 0, true)
-	escribir(t, d, "switch", ayer, 3, "A-6-B: despues") // la Pi arrancó con el reloj atrasado
+	escribir(t, d, "switch", ayer, 3, "A-6-B: despues") // el servidor arrancó con el reloj atrasado
 	ver := func() int { m, _ := Entre(ctx, d, ayer.Add(-time.Hour), hoy, "A-6-B"); return len(m) }
 	if ver() != 53 {
 		t.Fatal("mientras conviven se ven los dos", ver())
@@ -360,7 +360,7 @@ func TestLaRafagaNoTiraElConfig(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: el CONFIG_I tiene su tope por emisor y por minuto, no por día: una ráfaga de falsos solo ciega ese minuto, el
+// El CONFIG_I tiene su tope por emisor y por minuto, no por día: una ráfaga de falsos solo ciega ese minuto, el
 // de otro emisor no lo sufre, y queda dicho cuándo se topó (para Salud).
 func TestTopeDelConfigPorMinuto(t *testing.T) {
 	r := &Receptor{Carpeta: t.TempDir(), Ahora: time.Now, archivos: map[string]*archivo{}}
@@ -393,7 +393,7 @@ func TestTopeDelConfigPorMinuto(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: al cambiar de día, el archivo del día anterior de ese emisor se cierra en cuanto llega el primero del nuevo.
+// Al cambiar de día, el archivo del día anterior de ese emisor se cierra en cuanto llega el primero del nuevo.
 func TestCambioDeDiaCierraElAnterior(t *testing.T) {
 	r := &Receptor{Carpeta: t.TempDir(), Ahora: time.Now, archivos: map[string]*archivo{}}
 	em := []lectura.Emisor{{IP: "192.0.2.2", Nombre: "switch"}}
@@ -410,7 +410,7 @@ func TestCambioDeDiaCierraElAnterior(t *testing.T) {
 	r.cerrarTodo()
 }
 
-// Revisión de 1.16: un CONFIG_I de verdad mide menos de 300 bytes. Solo uno de hasta 1 KB cuenta como CONFIG_I; uno más largo va al
+// Un CONFIG_I de verdad mide menos de 300 bytes. Solo uno de hasta 1 KB cuenta como CONFIG_I; uno más largo va al
 // cupo normal, con su tope de bytes del día, así que una suplantación sostenida no escribe un GB al día.
 func TestConfigLargoVaAlCupoNormal(t *testing.T) {
 	r := &Receptor{Carpeta: t.TempDir(), Ahora: time.Now, archivos: map[string]*archivo{}}

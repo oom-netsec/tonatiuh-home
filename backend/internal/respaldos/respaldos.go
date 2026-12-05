@@ -85,7 +85,7 @@ type Respaldos struct {
 	fuentes  map[string]Fuente                      // lo que corre
 	arranque map[string]Fuente                      // lo que hay en el arranque
 	Listo    map[string]func(context.Context) error // por equipo: si hoy se le puede pedir la configuración (opcional)
-	// Los demás switches con escritura (1.12, opcional): se respaldan como el principal, por su clave.
+	// Los demás switches con escritura (opcional): se respaldan como el principal, por su clave.
 	Otros       func() []string
 	DeOtro      func(clave, cual string) Fuente // cual: ordenes.Corriendo u ordenes.Arranque
 	NombreOtro  func(clave string) string
@@ -116,7 +116,7 @@ func (r *Respaldos) conocido(equipo string) error {
 	return nil
 }
 
-// esOtro: es otro switch con escritura (1.12).
+// esOtro: es otro switch con escritura.
 func (r *Respaldos) esOtro(equipo string) bool {
 	return r.Otros != nil && !slices.ContainsFunc(Equipos, func(e Equipo) bool { return e.ID == equipo }) && slices.Contains(r.Otros(), equipo)
 }
@@ -871,7 +871,7 @@ func (r *Respaldos) Automatico(ctx context.Context, horaBuena bool) error {
 // podar: seis meses. El más nuevo de cada equipo nunca se borra, ni lo que se subió a mano.
 func (r *Respaldos) podar(ctx context.Context) error {
 	corte := r.ahora().AddDate(0, -Meses, 0).Unix()
-	ids := []string{} // los configurados y los que solo quedan en la tabla: un switch quitado también se poda (1.16)
+	ids := []string{} // los configurados y los que solo quedan en la tabla: un switch quitado también se poda
 	for _, e := range r.equipos() {
 		ids = append(ids, e.ID)
 	}
@@ -913,7 +913,7 @@ func (r *Respaldos) podar(ctx context.Context) error {
 	return nil
 }
 
-// huerfanos: archivos de la carpeta de un equipo sin fila (o un .parcial de una escritura cortada), de hace más de una hora (1.16).
+// huerfanos: archivos de la carpeta de un equipo sin fila (o un .parcial de una escritura cortada), de hace más de una hora.
 func (r *Respaldos) huerfanos(ctx context.Context, equipo string) error {
 	d := filepath.Join(r.carpeta, equipo)
 	es, err := os.ReadDir(d)

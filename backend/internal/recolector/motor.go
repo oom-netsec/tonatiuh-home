@@ -59,8 +59,8 @@ type Motor struct {
 	Panicos      atomic.Int64
 	espera, tope time.Duration
 	mayor        map[string]int       // bytes de la entrega más grande, por conector
-	desde        map[string]time.Time // desde cuándo se mide (1.20)
-	guardar      string               // archivo donde se guarda (1.20); vacío: solo en memoria
+	desde        map[string]time.Time // desde cuándo se mide
+	guardar      string               // archivo donde se guarda; vacío: solo en memoria
 	juntar       map[*Modulo]*juntado // por Minimo
 }
 
@@ -100,7 +100,7 @@ func (m *Motor) Correr(ctx context.Context, modulos []Modulo) {
 	wg.Wait()
 }
 
-// Guardar (1.20): la entrega más grande de cada conector se guarda en ese archivo del almacén, con desde cuándo se mide; aquí se lee
+// Guardar: la entrega más grande de cada conector se guarda en ese archivo del almacén, con desde cuándo se mide; aquí se lee
 // lo guardado. Sobrevive a reinicios e instalaciones.
 func (m *Motor) Guardar(ruta string) error {
 	m.mu.Lock()
@@ -163,7 +163,7 @@ func escribir(ruta string, d []byte) error {
 	return os.Rename(f.Name(), ruta)
 }
 
-// MayorDesde: desde cuándo se mide la entrega más grande de un conector (1.20); falso si no ha entregado.
+// MayorDesde: desde cuándo se mide la entrega más grande de un conector; falso si no ha entregado.
 func (m *Motor) MayorDesde(conector string) (time.Time, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

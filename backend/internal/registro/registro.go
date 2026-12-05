@@ -11,7 +11,7 @@ const oculto = "‹oculto›"
 
 var (
 	prohibidas = regexp.MustCompile(`(?i)contras|passw|secret|token|cookie|llave|autoriz|authoriz|passphrase|clave|hash|^x?-?pin$`)
-	// dentro de un valor (1.16): una URL con usuario:contraseña, o «password=…» / «token: …»
+	// dentro de un valor: una URL con usuario:contraseña, o «password=…» / «token: …»
 	enURL   = regexp.MustCompile(`://[^\s/@:]+:[^\s/@]+@`)
 	enTexto = regexp.MustCompile(`(?i)\b(\w*(?:contras|passw|secret|token|passphrase|clave)\w*|x?-?pin)(\s*[=:]\s*)\S+`) // «pin» sola: «ping» no
 )

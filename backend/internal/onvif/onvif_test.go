@@ -116,7 +116,7 @@ func TestSoloLaMismaDireccion(t *testing.T) {
 	}
 }
 
-// El servicio de medios y la URL de video, solo en los puertos permitidos (los del flujo o la lista); sin fragmento (revisión de 1.13).
+// El servicio de medios y la URL de video, solo en los puertos permitidos (los del flujo o la lista); sin fragmento.
 func TestSoloPuertosPermitidos(t *testing.T) {
 	uri := func(u string) func(string, string) string {
 		return func(h, _ string) string { return strings.ReplaceAll(u, "{h}", h) }

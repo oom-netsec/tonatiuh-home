@@ -26,7 +26,7 @@ type historia struct {
 	Base
 }
 
-// conHistoria: 2026-12-20 12:00 en México, con un equipo fijo.
+// conHistoria: 2026-12-20 12:00 a UTC−6, con un equipo fijo.
 func conHistoria(t *testing.T) *historia {
 	t.Helper()
 	z, err := time.LoadLocation("Etc/GMT+6")
@@ -269,7 +269,7 @@ func TestReporteNoInventa(t *testing.T) {
 	}
 }
 
-// B13 (1.16): lo que no se midió (el recolector parado, sin lectura) no es «fuera»: no sale como franja. Solo lo medido sin el equipo.
+// B13: lo que no se midió (el recolector parado, sin lectura) no es «fuera»: no sale como franja. Solo lo medido sin el equipo.
 func TestPresenciaConHuecos(t *testing.T) {
 	h := conHistoria(t)
 	ahora := h.Hoy.Unix()
@@ -300,7 +300,7 @@ func TestPresenciaConHuecos(t *testing.T) {
 	}
 }
 
-// B13 (1.16): la energía dice sus huecos; no son ceros.
+// B13: la energía dice sus huecos; no son ceros.
 func TestEnergiaConHuecos(t *testing.T) {
 	h := conHistoria(t)
 	ahora := h.Hoy.Unix()
@@ -315,7 +315,7 @@ func TestEnergiaConHuecos(t *testing.T) {
 	}
 }
 
-// Menor (1.16): la foto de un momento sin lectura del switch cerca no inventa puertos «arriba» con sus Mbps.
+// Menor: la foto de un momento sin lectura del switch cerca no inventa puertos «arriba» con sus Mbps.
 func TestFotoSinLecturaNoInventa(t *testing.T) {
 	h := conHistoria(t)
 	ahora := h.Hoy.Unix()
@@ -330,7 +330,7 @@ func TestFotoSinLecturaNoInventa(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: si en las últimas 24 h se llegó al tope de MACs seguidas, Salud lo dice.
+// Si en las últimas 24 h se llegó al tope de MACs seguidas, Salud lo dice.
 func TestSaludAvisaElTopeDeMACs(t *testing.T) {
 	h := conHistoria(t)
 	l, err := h.Salud(fondo, nil, nil, nil, nil)
@@ -346,7 +346,7 @@ func TestSaludAvisaElTopeDeMACs(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: un aparato por Wi-Fi da hueco cuando el EWC o los AP no midieron, aunque el switch sí.
+// Un aparato por Wi-Fi da hueco cuando el EWC o los AP no midieron, aunque el switch sí.
 func TestPresenciaWiFiConElEWCCaido(t *testing.T) {
 	h := conHistoria(t)
 	ahora := h.Hoy.Unix()
@@ -371,7 +371,7 @@ func TestPresenciaWiFiConElEWCCaido(t *testing.T) {
 	}
 }
 
-// Revisión de 1.16: un equipo solo por cable da hueco cuando su switch no midió, aunque el Wi-Fi sí.
+// Un equipo solo por cable da hueco cuando su switch no midió, aunque el Wi-Fi sí.
 func TestPresenciaCableConElSwitchSinMedir(t *testing.T) {
 	h := conHistoria(t)
 	ahora := h.Hoy.Unix()
@@ -403,8 +403,8 @@ func TestPresenciaCableConElSwitchSinMedir(t *testing.T) {
 	}
 }
 
-// 1.20: la línea de presencia de quien anda por el TP-Link usa los huecos del TP-Link (tplink.medido), no los del controlador; y su piso
-// es el del estudio.
+// La línea de presencia de quien anda por el TP-Link usa los huecos del TP-Link (tplink.medido), no los del controlador; y su piso
+// no se sabe.
 func TestPresenciaConHuecosDelTplink(t *testing.T) {
 	h := conHistoria(t)
 	ahora := h.Hoy.Unix()
@@ -435,7 +435,7 @@ func TestPresenciaConHuecosDelTplink(t *testing.T) {
 	}
 }
 
-// Revisión de 1.20 (E): en los tramos del TP-Link la gracia es su ritmo (17 min): pasar de 5 a 2.4 GHz entre dos vueltas no es «fuera».
+// En los tramos del TP-Link la gracia es su ritmo (17 min): pasar de 5 a 2.4 GHz entre dos vueltas no es «fuera».
 func TestPresenciaTplinkConSuRitmo(t *testing.T) {
 	h := conHistoria(t)
 	ahora := h.Hoy.Unix()

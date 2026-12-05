@@ -7,7 +7,7 @@ import (
 	"tonatiuh/backend/internal/lectura"
 )
 
-// 1.17 y su revisión: el puerto del switch donde cuelga el TP-Link no va fijo: es el puerto de orilla (sin vecino CDP) donde se ve la
+// El puerto del switch donde cuelga el TP-Link no va fijo: es el puerto de orilla (sin vecino CDP) donde se ve la
 // MAC de un equipo vigente del inventario con la IP de tplink.url (por su IP fija o por la ARP); si no se deduce, el de tplink.puerto.
 // Sin lectura del TP-Link, ninguno (nada de Gi0/3). Si se mueve, lo sigue; Desde dice desde cuándo vale lo deducido.
 func TestPuertoDelTplink(t *testing.T) {
@@ -67,7 +67,7 @@ func TestPuertoDelTplinkSinRetirados(t *testing.T) {
 	}
 }
 
-// Revisión de 1.17: con el puerto de tplink.puerto (no se ve su MAC en el switch), el propio TP-Link sigue sin salir «vía TP-Link» si su
+// Con el puerto de tplink.puerto (no se ve su MAC en el switch), el propio TP-Link sigue sin salir «vía TP-Link» si su
 // MAC se conoce por el inventario.
 func TestPuertoConfiguradoConLaMACDelInventario(t *testing.T) {
 	m, ip := mac(50), "192.0.2.50"

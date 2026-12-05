@@ -48,7 +48,7 @@ func (s *Servidor) puertosAuditados() map[string]auditoria.Puerto {
 	return r
 }
 
-// pi: con qué direcciones se llega a la Pi.
+// pi: con qué direcciones se llega al servidor.
 func (s *Servidor) pi() (l []string) {
 	for _, h := range s.c.Hosts {
 		if ip, err := netip.ParseAddr(h); err == nil && ip.Is4() {

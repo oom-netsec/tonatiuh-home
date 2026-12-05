@@ -124,7 +124,7 @@ func (s *Servidor) diagrama(d inventario.Diagrama) (api.Diagrama, error) {
 	if d.ID == inventario.Principal {
 		g := s.comunes(d, inv)
 		r.Grupos = append(r.Grupos, g)
-		for _, e := range *g.Equipos { // 1.20: los del automático también están en el diagrama, con sus enlaces
+		for _, e := range *g.Equipos { // Los del automático también están en el diagrama, con sus enlaces
 			dentro[e.String()] = true
 		}
 	}
@@ -136,7 +136,7 @@ func (s *Servidor) diagrama(d inventario.Diagrama) (api.Diagrama, error) {
 	return r, nil
 }
 
-// cabeEnComunes (1.20): personal, o «otro» que lo último que lo vio fue el Wi-Fi (del controlador o del TP-Link).
+// cabeEnComunes: personal, o «otro» que lo último que lo vio fue el Wi-Fi (del controlador o del TP-Link).
 func (s *Servidor) cabeEnComunes(e *inventario.Equipo) bool {
 	if slices.Contains(inventario.Personales, e.Tipo) {
 		return true
@@ -147,7 +147,7 @@ func (s *Servidor) cabeEnComunes(e *inventario.Equipo) bool {
 	})
 }
 
-// comunes (1.20): el grupo automático. Los equipos vigentes sin nodo que son personales, o «otro» vistos por Wi-Fi, por nombre;
+// comunes: el grupo automático. Los equipos vigentes sin nodo que son personales, o «otro» vistos por Wi-Fi, por nombre;
 // debajo de los grupos del dueño, a lo ancho de su franja; el alto lo pone el frontend con su rejilla.
 func (s *Servidor) comunes(d inventario.Diagrama, inv *inventario.Foto) api.Grupo {
 	con := map[string]bool{}
@@ -196,7 +196,7 @@ func (s *Servidor) Diagrama(_ context.Context, q api.DiagramaRequestObject) (api
 }
 
 func (s *Servidor) GuardarDiagrama(ctx context.Context, q api.GuardarDiagramaRequestObject) (api.GuardarDiagramaResponseObject, error) {
-	// 1.20: el automático no se guarda (ni lo que solo es suyo: automatico, equipos, textos)
+	// El automático no se guarda (ni lo que solo es suyo: automatico, equipos, textos)
 	q.Body.Grupos = slices.DeleteFunc(q.Body.Grupos, func(g api.Grupo) bool {
 		return g.Id.String() == inventario.Comunes || g.Automatico != nil && *g.Automatico
 	})
@@ -211,7 +211,7 @@ func (s *Servidor) GuardarDiagrama(ctx context.Context, q api.GuardarDiagramaReq
 	if err != nil {
 		return nil, err
 	}
-	// un nodo dejado en el automático no se guarda y el equipo vuelve a él; si no cabe ahí, nada se guarda (1.20)
+	// un nodo dejado en el automático no se guarda y el equipo vuelve a él; si no cabe ahí, nada se guarda
 	for _, n := range x.Nodos {
 		if e := s.Inventario.Foto().Equipo(n.Equipo); n.Grupo != nil && *n.Grupo == inventario.Comunes && (e == nil || !s.cabeEnComunes(e)) {
 			return nil, fallo.Invalido("solo_comunes", "Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)").T("error.diagrama.solo_comunes")
@@ -261,7 +261,7 @@ func (s *Servidor) clientes(l []lectura.Cliente) []api.ClienteWifi {
 	return r
 }
 
-// paraPared: la misma regla que la ficha (revisión de 1.17): la pared no recibe IP, VLAN ni autenticación de un cliente.
+// paraPared: la misma regla que la ficha: la pared no recibe IP, VLAN ni autenticación de un cliente.
 func paraPared(ctx context.Context, r []api.ClienteWifi) []api.ClienteWifi {
 	if de(ctx).ses.Rol == sesiones.Pared {
 		for i := range r {
@@ -682,7 +682,7 @@ const (
 	cadaTplink = 15 * time.Minute // se lee cada 15 min: más viejo que dos vueltas ya no es «ahora»
 )
 
-// dondeCrudo: lo que se ve detrás del puerto donde cuelga el TP-Link del estudio no es «cable al switch» (1.17). Revisión de 1.17: solo
+// dondeCrudo: lo que se ve detrás del puerto donde cuelga el TP-Link no es «cable al switch». Solo
 // con el puerto deducido (sin lectura del TP-Link, nadie), nunca el propio TP-Link, y solo lo visto ahí desde que se dedujo.
 func (s *Servidor) dondeCrudo(mac, donde string, visto int64) string {
 	f := s.Vivo.Foto()

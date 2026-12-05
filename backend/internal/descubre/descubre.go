@@ -106,7 +106,7 @@ func LeerARP(r io.Reader) []Equipo {
 	return l
 }
 
-// NombresMDNS de una respuesta mDNS: IP → nombre. Gana el de la instancia (lo que el aparato dice de sí, «Laptop 1»); si no, el host sin .local.
+// NombresMDNS de una respuesta mDNS: IP → nombre. Gana el de la instancia (lo que el aparato dice de sí, «Equipo 1»); si no, el host sin .local.
 func NombresMDNS(m []byte, r map[string]string) {
 	var p dnsmessage.Parser
 	if _, err := p.Start(m); err != nil || p.SkipAllQuestions() != nil {

@@ -87,9 +87,9 @@ func TestNombresMDNS(t *testing.T) {
 	h := func(s string, tipo dnsmessage.Type) dnsmessage.ResourceHeader {
 		return dnsmessage.ResourceHeader{Name: n(s), Type: tipo, Class: dnsmessage.ClassINET, TTL: 120}
 	}
-	b.PTRResource(h("_device-info._tcp.local.", dnsmessage.TypePTR), dnsmessage.PTRResource{PTR: n("Laptop 1._device-info._tcp.local.")})
-	b.SRVResource(h("Laptop 1._device-info._tcp.local.", dnsmessage.TypeSRV), dnsmessage.SRVResource{Target: n("laptop-1.local."), Port: 0})
-	b.AResource(h("laptop-1.local.", dnsmessage.TypeA), dnsmessage.AResource{A: [4]byte{192, 0, 2, 40}})
+	b.PTRResource(h("_device-info._tcp.local.", dnsmessage.TypePTR), dnsmessage.PTRResource{PTR: n("Equipo 1._device-info._tcp.local.")})
+	b.SRVResource(h("Equipo 1._device-info._tcp.local.", dnsmessage.TypeSRV), dnsmessage.SRVResource{Target: n("equipo-1.local."), Port: 0})
+	b.AResource(h("equipo-1.local.", dnsmessage.TypeA), dnsmessage.AResource{A: [4]byte{192, 0, 2, 40}})
 	b.AResource(h("impresora.local.", dnsmessage.TypeA), dnsmessage.AResource{A: [4]byte{192, 0, 2, 41}})
 	m, err := b.Finish()
 	if err != nil {
@@ -97,7 +97,7 @@ func TestNombresMDNS(t *testing.T) {
 	}
 	r := map[string]string{}
 	NombresMDNS(m, r)
-	if r["192.0.2.40"] != "Laptop 1" || r["192.0.2.41"] != "impresora" {
+	if r["192.0.2.40"] != "Equipo 1" || r["192.0.2.41"] != "impresora" {
 		t.Fatal("el nombre de la instancia gana al del host; sin instancia, el host sin .local:", r)
 	}
 	NombresMDNS([]byte("basura"), r) // no truena

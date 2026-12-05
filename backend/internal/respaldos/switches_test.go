@@ -8,7 +8,7 @@ import (
 	"tonatiuh/backend/internal/lectura"
 )
 
-// Los demás switches con escritura se respaldan como el principal (1.12): con su clave, por el ejecutor, y su configuración se lee igual.
+// Los demás switches con escritura se respaldan como el principal: con su clave, por el ejecutor, y su configuración se lee igual.
 func TestOtroSwitchSeRespalda(t *testing.T) {
 	x := nuevo(t)
 	var pedidos []string
@@ -41,7 +41,7 @@ func TestOtroSwitchSeRespalda(t *testing.T) {
 	}
 }
 
-// Una clave de switch no puede chocar con un equipo de respaldos (revisión de 1.12).
+// Una clave de switch no puede chocar con un equipo de respaldos.
 func TestClavesReservadas(t *testing.T) {
 	for _, e := range Equipos {
 		if lectura.ClaveOtroSwitch(e.ID) {

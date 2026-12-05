@@ -64,7 +64,7 @@ func (c *Consumo) Leer(ctx context.Context, _ lectura.Ordenes) (any, error) {
 	if primera || seg <= 0 {
 		return nil, nil
 	}
-	if reinicio(antesE, e) || reinicio(antesS, s) { // el módem reinició sus contadores: ese rato queda sin dato (1.16)
+	if reinicio(antesE, e) || reinicio(antesS, s) { // el módem reinició sus contadores: ese rato queda sin dato
 		return nil, nil
 	}
 	d := lectura.DatosConsumo{BajadaBps: float64(e-antesE) * 8 / seg, SubidaBps: float64(s-antesS) * 8 / seg}
@@ -74,8 +74,8 @@ func (c *Consumo) Leer(ctx context.Context, _ lectura.Ordenes) (any, error) {
 	return d, nil
 }
 
-// reinicio: el contador bajó y el anterior no estaba en el último octavo de los 32 bits, donde una vuelta sí es lo de esperar (revisión
-// de 1.16). Una vuelta (uint32) sale bien en la resta.
+// reinicio: el contador bajó y el anterior no estaba en el último octavo de los 32 bits, donde una vuelta sí es lo de esperar.
+// Una vuelta (uint32) sale bien en la resta.
 func reinicio(antes, ahora uint32) bool {
 	return ahora < antes && antes < math.MaxUint32-math.MaxUint32/8
 }

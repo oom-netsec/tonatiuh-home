@@ -102,7 +102,7 @@ func TestCadaModuloLlevaLoDeSuConector(t *testing.T) {
 	}
 }
 
-// Contrato 1.12: los demás switches se leen aparte, cada uno con su fuente; uno sin sus secretos no deja de leer al principal.
+// Los demás switches se leen aparte, cada uno con su fuente; uno sin sus secretos no deja de leer al principal.
 func TestOtrosSwitchesSeLeenCadaUnoConSuFuente(t *testing.T) {
 	base := map[string]registro.Secreto{"SW_USUARIO": "u", "SW_AUTH": "autenticacion", "SW_PRIV": "privacidad"}
 	todos := maps.Clone(base)
@@ -132,7 +132,7 @@ func TestOtrosSwitchesSeLeenCadaUnoConSuFuente(t *testing.T) {
 	if _, err := mods[1].Leer(t.Context(), lectura.Ordenes{}); err == nil || err.Error() != "faltan SW_SOTANO_USUARIO, SW_SOTANO_AUTH y SW_SOTANO_PRIV" {
 		t.Error(err)
 	}
-	// uno mal puesto queda fuera solo él, y el conector dice por qué; el principal y los demás siguen (revisión de 1.12)
+	// uno mal puesto queda fuera solo él, y el conector dice por qué; el principal y los demás siguen
 	for mal, porque := range map[string]string{
 		`{"clave": "ewc", "host": "192.0.2.5"}`:    "ewc",
 		`{"clave": "switch", "host": "192.0.2.5"}`: "switch",
@@ -213,7 +213,7 @@ func TestDescubrimientoLeeDelSocket(t *testing.T) {
 			w.WriteHeader(404)
 			return
 		}
-		io.WriteString(w, `{"equipos":[{"ip":"192.0.2.40","mac":"00:00:5e:00:53:a0","nombre":"Laptop 1"}]}`)
+		io.WriteString(w, `{"equipos":[{"ip":"192.0.2.40","mac":"00:00:5e:00:53:a0","nombre":"Equipo 1"}]}`)
 	}))
 	mods, e := armar(t, `{"descubridor": {"socket": "`+sock+`"}}`, nil)
 	if e["descubrimiento"].Estado != "corre" {
@@ -224,7 +224,7 @@ func TestDescubrimientoLeeDelSocket(t *testing.T) {
 			continue
 		}
 		x, err := m.Leer(t.Context(), lectura.Ordenes{})
-		if d, _ := x.(lectura.DatosObservados); err != nil || len(d.Equipos) != 1 || d.Equipos[0].Nombre != "Laptop 1" {
+		if d, _ := x.(lectura.DatosObservados); err != nil || len(d.Equipos) != 1 || d.Equipos[0].Nombre != "Equipo 1" {
 			t.Fatal(x, err)
 		}
 		return

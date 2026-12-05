@@ -11,7 +11,7 @@ import (
 	"tonatiuh/backend/internal/recolector"
 )
 
-// 1.21: Salud avisa (conector_cerca_tope) si la entrega más grande de un conector pasa de la mitad de su lecturaKb (512): 51 % sí,
+// Salud avisa (conector_cerca_tope) si la entrega más grande de un conector pasa de la mitad de su lecturaKb (512): 51 % sí,
 // 49 % no.
 func TestConectorCercaDelTope(t *testing.T) {
 	b := nuevoBanco(t)
@@ -36,7 +36,7 @@ func TestConectorCercaDelTope(t *testing.T) {
 	}
 }
 
-// 1.21 (suite real de Frontend): los errores de fuente que son públicos por diseño viajan con su clave también para el lector: Bambu
+// Los errores de fuente que son públicos por diseño viajan con su clave también para el lector: Bambu
 // con la identidad rechazada dice «Vuelve a vincular la impresora» (error.bambu.rechazada), no «El equipo no contesta». Un error de
 // red sigue tapado con el genérico.
 func TestErrorPublicoDeFuenteConSuClave(t *testing.T) {

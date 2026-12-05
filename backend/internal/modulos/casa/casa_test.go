@@ -59,7 +59,7 @@ func TestComputadora(t *testing.T) {
 	}
 }
 
-// El JSON de laptop-1 tal cual: plano, con dos discos (E: puede faltar) y el servicio como ON/OFF.
+// El JSON plano de una PC tal cual, con dos discos (E: puede faltar) y el servicio como ON/OFF.
 func TestComputadoraReal(t *testing.T) {
 	disco := func(n string, p float64) lectura.Disco { return lectura.Disco{Nombre: n, Pct: &p} }
 	viejos := map[string]string{"cpu": "cpu", "ram": "ram", "disco": "disco", "encendidoH": "encendido_h", "ssh": "sshd"} // lo que hoy trae recolector.json

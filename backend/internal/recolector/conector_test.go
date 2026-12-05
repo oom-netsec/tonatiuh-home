@@ -17,7 +17,7 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Contrato 1.11: lo que hace el motor por cada conector.
+// Lo que hace el motor por cada conector.
 
 func TestEntregaDeMasSeDescartaYLoDice(t *testing.T) {
 	probar(t, false, []Modulo{{Fuente: "x", Conector: "c", LecturaKb: 1, Cada: time.Minute, Tope: time.Second, Leer: leer(strings.Repeat("a", 2000), nil)},
@@ -192,7 +192,7 @@ func TestPanicoEnElSegundoDeGracia(t *testing.T) {
 	})
 }
 
-// Descubrir cámaras (1.13): sin carpeta, no está; pedir deja «pedir» y espera a que quien pregunta en la LAN escriba; a lo más una vez
+// Descubrir cámaras: sin carpeta, no está; pedir deja «pedir» y espera a que quien pregunta en la LAN escriba; a lo más una vez
 // por minuto.
 func TestDescubrirCamaras(t *testing.T) {
 	sin := Servidor(casa.Almacen{Carpeta: t.TempDir()}, nil, nil, func() []EstadoConector { return nil }, "")
@@ -208,7 +208,7 @@ func TestDescubrirCamaras(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"camaras":[]`) {
 		t.Fatal(w.Code, w.Body)
 	}
-	go func() { // la unidad de la Pi: ve «pedir», lo borra y escribe
+	go func() { // la unidad del servidor: ve «pedir», lo borra y escribe
 		for range 100 {
 			if _, err := os.Stat(filepath.Join(d, wsd.Pedir)); err == nil {
 				os.Remove(filepath.Join(d, wsd.Pedir))

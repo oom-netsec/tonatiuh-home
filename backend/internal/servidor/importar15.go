@@ -30,7 +30,7 @@ import (
 	"tonatiuh/backend/internal/textos"
 )
 
-// Contrato 1.15: exportar e importar lo que escribió el dueño.
+// Exportar e importar lo que escribió el dueño.
 
 const (
 	formatoHoy   = 1  // el de Exportacion; cada uno nuevo trae su conversión desde el anterior
@@ -221,7 +221,7 @@ type aplicacion struct {
 type importacion struct {
 	r             api.SimulacroImportacion
 	entran, salen []programadas.Programada // las que reciben y pierden su permiso
-	porConfirmar  []programadas.Programada // con aviso: entran sin permiso (1.16)
+	porConfirmar  []programadas.Programada // con aviso: entran sin permiso
 	nProgramadas  int                      // cambios de programadas
 	ponerSil      []auditoria.Silenciado
 	quitarSil     []auditoria.Silenciado
@@ -623,7 +623,7 @@ func (s *Servidor) guardarAntes(ctx context.Context, f *inventario.Foto, sils []
 	return nombre, len(j) > topeArchivo, nil
 }
 
-// podarAntes deja los más nuevos, y siempre el recién hecho: sin reloj propio, la Pi puede creer que los de antes son del futuro.
+// podarAntes deja los más nuevos, y siempre el recién hecho: sin reloj propio, el servidor puede creer que los de antes son del futuro.
 func (s *Servidor) podarAntes(nuevo string) {
 	l, _ := filepath.Glob(filepath.Join(s.c.Datos, "importaciones", "antes-*.json"))
 	l = slices.DeleteFunc(l, func(x string) bool { return filepath.Base(x) == nuevo })

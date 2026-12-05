@@ -128,7 +128,7 @@ type Cambio struct {
 	Origenes                              []Origen
 	Candidatos                            []Candidato
 	Igual                                 bool
-	SinComprobar                          bool // solo lo dice el syslog (1.16)
+	SinComprobar                          bool // solo lo dice el syslog
 	Bloques                               []Bloque
 	Corta                                 bool
 	A, B                                  string

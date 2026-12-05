@@ -41,7 +41,7 @@ func hashearCon(pin string, sal []byte, n int) (string, error) {
 }
 
 // Guardia verifica el PIN y bloquea tras 5 fallos seguidos, para todos, 15 minutos.
-// El bloqueo vive en memoria: reiniciar el ejecutor exige acceso a la Pi.
+// El bloqueo vive en memoria: reiniciar el ejecutor exige acceso al servidor.
 type Guardia struct {
 	mu        sync.Mutex
 	ruta      string
@@ -55,7 +55,7 @@ type Guardia struct {
 // NuevaGuardia lee PIN_HASH=… del archivo. Sin archivo o sin hash válido queda inactiva: no se puede hacer nada con PIN.
 func NuevaGuardia(ruta string, ahora func() time.Time) *Guardia {
 	g := &Guardia{ruta: ruta, ahora: ahora}
-	if i, err := os.Stat(ruta); err != nil || i.Mode().Perm()&0o077 != 0 { // solo su dueño: si otro lo lee, no vale (1.16)
+	if i, err := os.Stat(ruta); err != nil || i.Mode().Perm()&0o077 != 0 { // solo su dueño: si otro lo lee, no vale
 		return g
 	}
 	d, err := os.ReadFile(ruta)

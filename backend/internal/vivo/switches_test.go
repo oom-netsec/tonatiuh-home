@@ -9,7 +9,7 @@ import (
 	"tonatiuh/backend/internal/lectura"
 )
 
-// Contrato 1.12: otro switch se guarda aparte, con su fuente y sus métricas; lo del principal no cambia.
+// Otro switch se guarda aparte, con su fuente y sus métricas; lo del principal no cambia.
 func TestOtroSwitchSeGuardaAparte(t *testing.T) {
 	x := nuevo(t)
 	var de []string
@@ -73,7 +73,7 @@ func TestClaveDeUnEquipoSwitch(t *testing.T) {
 	}
 }
 
-// Una cámara ONVIF: sus órdenes llevan lo de su flujo, y su versión pasa a quien la quiere (1.13).
+// Una cámara ONVIF: sus órdenes llevan lo de su flujo, y su versión pasa a quien la quiere.
 func TestVersionDeUnaCamara(t *testing.T) {
 	x := nuevo(t)
 	var vistas []lectura.Version

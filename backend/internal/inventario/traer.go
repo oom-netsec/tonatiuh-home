@@ -16,7 +16,7 @@ import (
 	"tonatiuh/backend/internal/textos"
 )
 
-// Datos es lo que escribió el dueño en el inventario, como se exporta y se importa (1.15).
+// Datos es lo que escribió el dueño en el inventario, como se exporta y se importa.
 type Datos struct {
 	Red      Red       `json:"red"`
 	Equipos  []*Equipo `json:"equipos"`
@@ -99,7 +99,7 @@ func (v *Inventario) Traer(ctx context.Context, a Actor, d Datos, aplicar bool, 
 	return p, err
 }
 
-// malArchivo: el mensaje es el de su texto (los dos idiomas dicen lo mismo); el porqué, en el detalle (1.16).
+// malArchivo: el mensaje es el de su texto (los dos idiomas dicen lo mismo); el porqué, en el detalle.
 func malArchivo(formato string, a ...any) error {
 	return fallo.Invalido("formato", "No es un archivo exportado de Tonatiuh, o está dañado").T("error.importar.formato").Con(map[string]any{"motivo": fmt.Sprintf(formato, a...)})
 }

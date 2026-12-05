@@ -86,7 +86,7 @@ func (s *Silencios) Quitar(ctx context.Context, equipo, id, quien, desde string)
 	})
 }
 
-// Silenciado: un silencio con su equipo y su hallazgo (1.15: exportar e importar).
+// Silenciado: un silencio con su equipo y su hallazgo (exportar e importar).
 type Silenciado struct {
 	Equipo, Hallazgo string
 	Silencio

@@ -87,7 +87,7 @@ func TestTopeDeFilasYClaveMala(t *testing.T) {
 	}
 }
 
-// Menor (1.16): un SET sin respuesta no se reenvía. En guardar y en la copia, el segundo caería sobre la fila ya hecha y saldría
+// Menor: un SET sin respuesta no se reenvía. En guardar y en la copia, el segundo caería sobre la fila ya hecha y saldría
 // «rechazó» aunque sí guardó; mejor «no se sabe».
 func TestUnSetNoSeRepite(t *testing.T) {
 	a := agentefalso.Nuevo(t, map[string]any{".1.3.6.1.2.1.1.5.0": "x"})

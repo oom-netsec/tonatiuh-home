@@ -34,7 +34,7 @@ func (b *banco) vivo(descripcion string, vlan int, apagado bool, hace time.Durat
 	uno := 1
 	est := map[bool]string{true: "apagado", false: "arriba"}[apagado]
 	d := lectura.DatosSwitch{VLANs: []int{1, 10}, ARP: map[string]string{}, Puertos: []lectura.Puerto{
-		{Puerto: "Gi0/1", N: 1, Estado: "arriba", VLAN: &uno, MACs: []lectura.MACPuerto{}},
+		{Puerto: "Gi0/11", N: 11, Estado: "arriba", VLAN: &uno, MACs: []lectura.MACPuerto{}},
 		{Puerto: "Gi0/5", N: 5, Descripcion: "AP", Estado: "arriba", VLAN: &uno, PoE: &lectura.PoE{Estado: "entregando"}, Vecino: &lectura.VecinoCDP{Nombre: "NORTE"}, MACs: []lectura.MACPuerto{}},
 		{Puerto: "Gi0/8", N: 8, Descripcion: "TV", Estado: "arriba", VLAN: &uno, MACs: []lectura.MACPuerto{{MAC: mac(60)}}},
 		{Puerto: "Gi0/9", N: 9, Descripcion: descripcion, Estado: est, VLAN: &vlan, PoE: &lectura.PoE{Estado: "buscando"}, MACs: []lectura.MACPuerto{}},
@@ -106,7 +106,7 @@ func TestPlantillasPuerto(t *testing.T) {
 		return strings.Join(l, " | ")
 	}
 	for puerto, quiero := range map[string]string{
-		"Gi0/1":  "ap:En este puerto no se aplican plantillas | pc:En este puerto no se aplican plantillas",
+		"Gi0/11": "ap:En este puerto no se aplican plantillas | pc:En este puerto no se aplican plantillas",
 		"Gi0/8":  "ap:Este puerto no da energía | pc:sí",
 		"Gi0/9":  "ap:sí | pc:sí",
 		"Gi0/10": "ap:Este puerto no da energía | pc:Es troncal: su VLAN de acceso no aplica",
@@ -158,7 +158,7 @@ func TestSimulacroDePuerto(t *testing.T) {
 	if x := b.simulacro("Gi0/8", "plantilla=pc&descripcion=TV&vlan=1&leer=true"); x.Corta || x.Vecino.Tipo != "mac" {
 		t.Fatalf("%+v", x)
 	}
-	for q, quiero := range map[string]int{"Gi0%2F1/simulacro?plantilla=pc": 403, "Gi0%2F3/simulacro?plantilla=ap": 403, "Gi0%2F10/simulacro?plantilla=pc": 403, "Gi0%2F9/simulacro?plantilla=pc&vlan=77": 400, "Gi0%2F9/simulacro?plantilla=pc&descripcion=%C3%B1": 400, "Gi0%2F77/simulacro?plantilla=pc": 404} {
+	for q, quiero := range map[string]int{"Gi0%2F11/simulacro?plantilla=pc": 403, "Gi0%2F13/simulacro?plantilla=ap": 403, "Gi0%2F10/simulacro?plantilla=pc": 403, "Gi0%2F9/simulacro?plantilla=pc&vlan=77": 400, "Gi0%2F9/simulacro?plantilla=pc&descripcion=%C3%B1": 400, "Gi0%2F77/simulacro?plantilla=pc": 404} {
 		if w := b.pedir(pedido{metodo: "GET", ruta: "/api/v1/red/switch/puertos/" + q, rol: "admin"}); w.Code != quiero {
 			t.Error(q, w.Code, w.Body)
 		}

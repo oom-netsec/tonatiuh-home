@@ -63,7 +63,7 @@ func (s *Servidor) auditar(ctx context.Context) (respaldos.Cruda, []auditoria.Re
 	if err != nil || len(c.Renglones) == 0 {
 		return c, nil, err
 	}
-	return c, auditoria.Revisar(auditoria.Datos{Renglones: c.Renglones, Tapados: c.Tapados, Puertos: s.puertosAuditados(), Pi: s.pi()}), nil
+	return c, auditoria.Revisar(auditoria.Datos{Renglones: c.Renglones, Tapados: c.Tapados, Puertos: s.puertosAuditados(), Pi: s.pi(), Protegidos: s.protegidosAuditados()}), nil
 }
 
 // Auditoria de la última configuración guardada. Solo el switch: el EWC no tiene reglas probadas.
@@ -167,4 +167,16 @@ func (s *Servidor) OirHallazgo(ctx context.Context, q api.OirHallazgoRequestObje
 // Cambio avisa que hay que volver a pedir algo que no es del inventario (auditoría, línea de tiempo).
 func (s *Servidor) Cambio(objeto, id string) {
 	s.Eventos.Publicar("inventario", map[string]any{"objeto": objeto, "id": id, "revision": 0})
+}
+
+// protegidosAuditados: los de protegidos.json del switch principal, con el ifIndex que leyó el recolector. Sin lista, ninguno.
+func (s *Servidor) protegidosAuditados() map[string]auditoria.Protegido {
+	r := map[string]auditoria.Protegido{}
+	prot := s.Acciones.Protegidos()
+	for _, p := range s.Vivo.Foto().Puertos() {
+		if x, hay := prot[p.Puerto]; hay {
+			r[p.Puerto] = auditoria.Protegido{IfIndex: p.IfIndex, N: p.N, Bloquea: x.Bloquea}
+		}
+	}
+	return r
 }

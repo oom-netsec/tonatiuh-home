@@ -39,12 +39,12 @@ logging host 192.0.2.61
 snmp-server group LEE v3 priv read V access 10
 snmp-server group ESCRIBE v3 priv write W access 10
 snmp-server view W ifAdminStatus included
-snmp-server view W ifAdminStatus.10103 excluded
+snmp-server view W ifAdminStatus.10107 excluded
 snmp-server view W vmMembershipEntry.2 included
-snmp-server view W vmMembershipEntry.2.10101 excluded
-snmp-server view W vmMembershipEntry.2.10103 excluded
+snmp-server view W vmMembershipEntry.2.10108 excluded
+snmp-server view W vmMembershipEntry.2.10107 excluded
 snmp-server view W pethPsePortAdminEnable included
-snmp-server view W pethPsePortAdminEnable.1.3 excluded
+snmp-server view W pethPsePortAdminEnable.1.7 excluded
 snmp-server view W ccCopyTable included
 snmp-server tftp-server-list 20
 access-list 10 permit 192.0.2.61
@@ -63,6 +63,9 @@ line vty 0 4
 end
 `
 
+// protegidos de prueba (como los de protegidos.json): Gi0/7 no se apaga, ni su PoE, ni su VLAN; Gi0/8 solo no cambia de VLAN.
+var protegidos = map[string]Protegido{"Gi0/7": {IfIndex: 10107, N: 7, Bloquea: []string{"apagar", "bounce", "poe_apagar", "poe_reiniciar", "vlan"}}, "Gi0/8": {IfIndex: 10108, N: 8, Bloquea: []string{"vlan"}}}
+
 var puertos = map[string]Puerto{"Gi0/1": {Arriba: true, DeRed: true, Intocable: true}, "Gi0/5": {Arriba: true, EsAP: true}, "Gi0/9": {Arriba: true, Final: true}, "Gi0/16": {CaidoS: 30 * 24 * 3600}}
 
 func revisar(t *testing.T, cfg string, p map[string]Puerto) map[string]Resultado {
@@ -73,7 +76,7 @@ func revisar(t *testing.T, cfg string, p map[string]Puerto) map[string]Resultado
 		tapados[i] = "T" + l[i]
 	}
 	r := map[string]Resultado{}
-	for _, x := range Revisar(Datos{Renglones: l, Tapados: tapados, Puertos: p, Pi: []string{"192.0.2.61"}}) {
+	for _, x := range Revisar(Datos{Renglones: l, Tapados: tapados, Puertos: p, Pi: []string{"192.0.2.61"}, Protegidos: protegidos}) {
 		r[x.ID] = x
 		for _, h := range x.Hallazgos {
 			for _, y := range h.Lineas {
@@ -115,9 +118,9 @@ func TestCadaRegla(t *testing.T) {
 		{"S2", pon("snmp-server group LEE v3 priv read V access 10", "snmp-server group LEE v3 auth read V access 10"), "S2.LEE", "group LEE"},
 		{"S2", pon("snmp-server group LEE v3 priv read V access 10", "snmp-server group LEE v2c"), "S2.LEE", "group LEE"},
 		{"S3", pon("snmp-server group ESCRIBE v3 priv write W access 10", "snmp-server group ESCRIBE v3 priv write W"), "S3.ESCRIBE", "group ESCRIBE"},
-		{"S4", quita("snmp-server view W ifAdminStatus.10103 excluded"), "S4.W", "ifAdminStatus included"},
-		{"S4", quita("snmp-server view W vmMembershipEntry.2.10101 excluded"), "S4.W", "vmMembershipEntry.2 included"},
-		{"S4", quita("snmp-server view W pethPsePortAdminEnable.1.3 excluded"), "S4.W", "pethPse"},
+		{"S4", quita("snmp-server view W ifAdminStatus.10107 excluded"), "S4.W", "ifAdminStatus included"},
+		{"S4", quita("snmp-server view W vmMembershipEntry.2.10108 excluded"), "S4.W", "vmMembershipEntry.2 included"},
+		{"S4", quita("snmp-server view W pethPsePortAdminEnable.1.7 excluded"), "S4.W", "pethPse"},
 		{"S4", quita("snmp-server tftp-server-list 20"), "S4.W", "ccCopyTable"},
 		{"S4", pon("snmp-server view W ccCopyTable included", "snmp-server view W iso included"), "S4.W", "iso"},
 		{"S5", pon(" transport input ssh", " transport input telnet ssh"), "S5.line_vty_0_4", "telnet"},

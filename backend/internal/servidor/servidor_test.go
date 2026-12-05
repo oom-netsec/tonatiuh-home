@@ -127,7 +127,7 @@ func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, d
 	case ordenes.PIN:
 		return malo(x.PIN)
 	case ordenes.Accion:
-		if x.Accion == "apagar" && !x.Confirmado && x.Puerto != nil && *x.Puerto == "Gi0/1" {
+		if x.Accion == "apagar" && !x.Confirmado && x.Puerto != nil && *x.Puerto == "Gi0/11" {
 			return fallo.FaltaConfirmar("se corta internet").T("error.accion.confirmar", "aviso", "se corta internet")
 		}
 		if err := malo(x.PIN); err != nil {
@@ -179,7 +179,7 @@ func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, d
 			*d = append(*d, ordenes.Disponible{Puerto: texto_(p), Acciones: []string{"apagar"}, Programables: []string{"apagar", "bounce"}, Aviso: texto_(a)})
 		}
 	case *map[string]ordenes.Protegido:
-		*d = map[string]ordenes.Protegido{"Gi0/3": {Bloquea: []string{"apagar"}, Aviso: "x"}}
+		*d = map[string]ordenes.Protegido{"Gi0/13": {Bloquea: []string{"apagar"}, Aviso: "x"}}
 	case *ordenes.Estado:
 		*d = ordenes.Estado{ID: ruta[len("/acciones/"):], Accion: "apagar", Fase: ordenes.Hecha, Despues: texto_("apagado")}
 	}
@@ -552,7 +552,7 @@ func (b *banco) llenar() map[string]string {
 		q := p
 		q.Puerto, q.N, q.Vecino, q.MACs = "Gi0/5", 5, &lectura.VecinoCDP{Nombre: "NORTE"}, []lectura.MACPuerto{}
 		z := p
-		z.Puerto, z.N, z.MACs = "Gi0/3", 3, []lectura.MACPuerto{{MAC: mac(8)}, {MAC: mac(5), IP: "192.0.2.69"}}
+		z.Puerto, z.N, z.MACs = "Gi0/13", 13, []lectura.MACPuerto{{MAC: mac(8)}, {MAC: mac(5), IP: "192.0.2.69"}}
 		lote(lectura.Switch, lectura.DatosSwitch{Temperatura: f(50), CPU: f(20), PoEUsadoW: f(38), PoEPresupW: f(240), EncendidoS: n(1000), STPCambios: n(1), VLANs: []int{1}, Puertos: []lectura.Puerto{z, q, p}, ARP: map[string]string{mac(9): "192.0.2.10"}}, hace)
 		lote(lectura.Internet, lectura.DatosInternet{EnLinea: true, Modem: true, LatenciaMs: f(12), PerdidaPct: f(0)}, hace)
 	}
@@ -698,7 +698,7 @@ func TestNingunaLecturaEsperaAUnAparato(t *testing.T) {
 	var p struct {
 		Puerto struct{ Protegido *struct{ Bloquea []string } }
 	}
-	b.bien(pedido{metodo: "GET", ruta: prefijo + "/red/switch/puertos/Gi0%2F3", rol: "lector"}, &p)
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/red/switch/puertos/Gi0%2F13", rol: "lector"}, &p)
 	if p.Puerto.Protegido == nil {
 		t.Error("un puerto protegido no deja de verse protegido porque el switch no conteste")
 	}
@@ -943,13 +943,13 @@ func TestAcciones(t *testing.T) {
 	a := func(c map[string]any, p string) *httptest.ResponseRecorder {
 		return b.pedir(pedido{metodo: "POST", ruta: prefijo + "/acciones", rol: "admin", cuerpo: c, cab: map[string]string{"X-Pin": p}})
 	}
-	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/1"}, pin); w.Code != 428 || codigo(w) != "falta_confirmar" {
+	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11"}, pin); w.Code != 428 || codigo(w) != "falta_confirmar" {
 		t.Fatal(w.Code, w.Body)
 	}
-	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/1", "confirmado": true}, "000000"); w.Code != 401 {
+	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11", "confirmado": true}, "000000"); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
-	w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/1", "confirmado": true}, pin)
+	w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11", "confirmado": true}, pin)
 	if w.Code != 202 {
 		t.Fatal(w.Code, w.Body)
 	}

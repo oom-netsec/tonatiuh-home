@@ -109,13 +109,13 @@ func TestPlanQueda(t *testing.T) {
 
 func TestPlanRechazado(t *testing.T) {
 	b := nuevoBanco(t)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/1":{"bloquea":["vlan"]},"Gi0/3":{"bloquea":["apagar"]},"Gi0/5":{"bloquea":["apagar"],"aviso":"AP"},"Gi0/9":{"aviso":"cuidado"}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/8":{"bloquea":["vlan"]},"Gi0/7":{"bloquea":["apagar"]},"Gi0/5":{"bloquea":["apagar"],"aviso":"AP"},"Gi0/9":{"aviso":"cuidado"}}`), 0o600)
 	for nombre, c := range map[string]struct {
 		o    ordenes.Plan
 		http int
 	}{
-		"prohibido":                    {ordenes.Plan{Puerto: "Gi0/1", Cambios: tres(), Confirmado: true}, 403},
-		"prohibido 3":                  {ordenes.Plan{Puerto: "Gi0/3", Cambios: tres()[:1], Confirmado: true}, 403},
+		"prohibido":                    {ordenes.Plan{Puerto: "Gi0/8", Cambios: tres(), Confirmado: true}, 403},
+		"prohibido 3":                  {ordenes.Plan{Puerto: "Gi0/7", Cambios: tres()[:1], Confirmado: true}, 403},
 		"nada":                         {ordenes.Plan{}, 409},
 		"acción ajena":                 {ordenes.Plan{Cambios: []ordenes.CambioPlan{cambioPlan("bounce", "", "")}}, 400},
 		"guardar":                      {ordenes.Plan{Cambios: []ordenes.CambioPlan{cambioPlan("guardar", "", "")}}, 400},
@@ -248,7 +248,7 @@ func TestPlanNoPisaLoAjeno(t *testing.T) {
 
 // D1. Cortado a la mitad: al arrancar no se escribe nada, en ningún caso; se dice lo que se sabe y se puede regresar con el PIN.
 func TestAlArrancarNoEscribe(t *testing.T) {
-	for _, puerto := range []string{"Gi0/5", "Gi0/3", "Gi0/99"} { // aunque el diario diga un puerto intocable
+	for _, puerto := range []string{"Gi0/5", "Gi0/7", "Gi0/99"} { // aunque el diario diga un puerto intocable
 		for _, estado := range []string{ordenes.Intentado, ordenes.Quedo, ordenes.Regresado, ordenes.Pendiente} {
 			b := nuevoBanco(t)
 			e := &ordenes.EstadoPlan{ID: ids.Nuevo(), Puerto: puerto, Fase: ordenes.EnCurso, Inicio: b.reloj.ahora(), Hechos: []ordenes.HechoPlan{

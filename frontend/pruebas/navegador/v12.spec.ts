@@ -95,7 +95,7 @@ test('4. plano Wi-Fi: halo por calidad, clientes y señal de cada punto, y tocar
   await p.getByRole('button', { name: /AP Centro:/ }).click();
   await expect(page.getByRole('heading', { name: 'En AP Centro' })).toBeVisible();
   await page.getByRole('group', { name: 'Piso' }).getByRole('button', { name: 'Primer piso' }).click();
-  await expect(p.locator('.halo.regular')).toHaveCount(1);
+  await expect(p.locator('.halo.regular')).toHaveCount(2); // Sur y Azotea, en el primer piso
 });
 
 test('4. descartes por hora del puerto de un punto de acceso', async ({ page, casa }) => {

@@ -1,63 +1,41 @@
 # Casa inventada para el simulador y las pruebas: medidas en cm, x a lo ancho, y a lo largo (la calle en y = fondo).
-# Trae una muestra de cada cosa que dibuja el plano: entrada, escalera, cuartos traslapados, nombre acostado, punteados y pérgola.
+# Trae una muestra de cada cosa que dibuja el plano: entrada, escalera, cuartos traslapados, nombre acostado, punteado y pérgola.
 terreno: [800, 1000]
 pisos:
 - id: pb
   titulo: Planta baja
-  entrada: [[150, 1600], [300, 1600]]
+  entrada: [[150, 1000], [350, 1000]]
   cuartos:
-  - nombre: Estudio
-    poligono: [[0, 0], [300, 0], [300, 300], [0, 300]]
+  - nombre: Jardín
+    estilo: punteado
+    poligono: [[0, 0], [800, 0], [800, 250], [0, 250]]
+  - nombre: Comedor
+    poligono: [[0, 250], [500, 250], [500, 500], [0, 500]]
+  - nombre: Lavandería
+    poligono: [[500, 250], [800, 250], [800, 600], [500, 600]]
+  - nombre: Sala
+    poligono: [[0, 500], [500, 500], [500, 1000], [0, 1000]]
   - nombre: Cocina
-    poligono: [[300, 0], [455, 0], [455, 520], [300, 520]]
-  - nombre: Sala-comedor
-    poligono: [[0, 300], [300, 300], [300, 1100], [0, 1100]]
-  - nombre: Baño de visitas
-    poligono: [[300, 520], [455, 520], [455, 800], [300, 800]]
-  - nombre: Patio
-    poligono: [[300, 800], [455, 800], [455, 1100], [300, 1100]]
-  - nombre: Garage
-    poligono: [[0, 1100], [455, 1100], [800, 1000], [0, 1600]]
+    poligono: [[500, 600], [800, 600], [800, 1000], [500, 1000]]
 - id: p1
   titulo: Primer piso
   escalera:
     nombre: llega de la planta baja
-    poligono: [[300, 400], [400, 400], [400, 700], [300, 700]]
+    poligono: [[400, 500], [500, 500], [500, 750], [400, 750]]
   cuartos:
-  - nombre: Recámara 2
-    poligono: [[0, 0], [300, 0], [300, 593], [0, 593]]
   - nombre: Recámara 1
-    poligono: [[0, 584], [300, 584], [300, 1300], [0, 1300]]
-    etiqueta_acostado: [120, 1220]
+    poligono: [[0, 0], [400, 0], [400, 420], [0, 420]]
+  - nombre: Recámara 2
+    poligono: [[0, 410], [400, 410], [400, 800], [0, 800]]
+    etiqueta_acostado: [100, 700]
   - nombre: Baño
     nota: compartido
-    poligono: [[300, 0], [455, 0], [455, 300], [300, 300]]
+    poligono: [[400, 0], [800, 0], [800, 300], [400, 300]]
   - nombre: Pasillo
-    poligono: [[300, 300], [455, 300], [455, 1000], [300, 1000]]
+    poligono: [[400, 300], [800, 300], [800, 800], [400, 800]]
   - nombre: Baño
-    nota: de la recámara 1
-    poligono: [[300, 1000], [455, 1000], [455, 1300], [300, 1300]]
-  - nombre: Balcón
-    estilo: punteado
-    poligono: [[0, 1300], [455, 1300], [455, 1500], [0, 1500]]
-- id: p2
-  titulo: 2º piso
-  escalera:
-    nombre: llega del primer piso
-    poligono: [[300, 400], [400, 400], [400, 700], [300, 700]]
-  cuartos:
-  - nombre: Lavado
-    poligono: [[0, 0], [300, 0], [300, 300], [0, 300]]
-  - nombre: Tendedero
-    estilo: punteado
-    poligono: [[300, 0], [455, 0], [455, 300], [300, 300]]
-  - nombre: Cuarto
-    poligono: [[0, 300], [300, 300], [300, 700], [0, 700]]
-  - nombre: Pasillo
-    poligono: [[300, 300], [455, 300], [455, 700], [300, 700]]
-  - nombre: Azotea
-    estilo: punteado
-    poligono: [[0, 700], [455, 700], [455, 1100], [0, 1100]]
+    nota: de la recámara 2
+    poligono: [[0, 800], [200, 800], [200, 1000], [0, 1000]]
   - nombre: Terraza
     estilo: pergola
-    poligono: [[0, 1100], [455, 1100], [800, 1000], [0, 1600]]
+    poligono: [[200, 800], [800, 800], [800, 1000], [200, 1000]]

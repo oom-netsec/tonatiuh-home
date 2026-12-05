@@ -25,9 +25,9 @@ test('Wi-Fi: equipos y halos con la calle a la izquierda y el muro exterior arri
   const halos = await svg.locator('.halo').evaluateAll((x) => x.map((e) => [Number(e.getAttribute('cx')), Number(e.getAttribute('cy'))]));
   expect(halos).toContainEqual([...T(ap.x, ap.y)]);
   expect(await h.getAttribute('r')).toBe('210'); // misma escala en los dos sentidos
-  const [gx] = await centro(svg.getByText('Garage', { exact: true })), [ex] = await centro(svg.getByText('Estudio', { exact: true }));
+  const [gx] = await centro(svg.getByText('Sala', { exact: true })), [ex] = await centro(svg.getByText('Comedor', { exact: true }));
   expect(gx).toBeLessThan(ex);
-  const [, sy] = await centro(svg.getByText('Sala-comedor')), [, cy] = await centro(svg.getByText('Cocina', { exact: true }));
+  const [, sy] = await centro(svg.getByText('Sala', { exact: true })), [, cy] = await centro(svg.getByText('Cocina', { exact: true }));
   expect(sy).toBeLessThan(cy);
 });
 
@@ -52,14 +52,14 @@ test('lugar: tocar el plano pone el punto tocado (ida y vuelta) y el cono mira a
   const [ox, oy] = await centro(svg.locator('.cono'));
   expect(ox).toBeLessThan(cx); expect(oy).toBeLessThan(cy); expect(k).toBeGreaterThan(300);
   await page.getByRole('button', { name: 'Mover' }).click();
-  // Se toca donde debe estar (100, 1500): cerca de la calle y del muro exterior.
-  const p = await svg.evaluate((s, [x, y]) => { const q = new DOMPoint(x, y).matrixTransform((s as SVGSVGElement).getScreenCTM()!); return [q.x, q.y]; }, T(100, 1500));
+  // Se toca donde debe estar (100, 900): cerca de la calle y del muro exterior.
+  const p = await svg.evaluate((s, [x, y]) => { const q = new DOMPoint(x, y).matrixTransform((s as SVGSVGElement).getScreenCTM()!); return [q.x, q.y]; }, T(100, 900));
   await page.mouse.click(p[0]!, p[1]!);
   cerca(Number(await page.getByLabel('A lo ancho (cm)').inputValue()), 100, 5);
-  cerca(Number(await page.getByLabel('A lo largo (cm)').inputValue()), 1500, 5);
+  cerca(Number(await page.getByLabel('A lo largo (cm)').inputValue()), 900, 5);
   // Y la marca queda en ese mismo punto del dibujo (medido en el dibujo: la página se acomoda al abrir los campos).
   const [mx, my] = (await svg.locator('.aqui').getAttribute('d'))!.match(/^M([\d.]+) ([\d.-]+)/)!.slice(1).map(Number);
-  cerca(mx!, T(100, 1500)[0], 5); cerca(my! + 20, 100, 5);
+  cerca(mx!, T(100, 900)[0], 5); cerca(my! + 20, 100, 5);
 });
 
 for (const tema of ['oro', 'marfil']) test(`los tres pisos completos como la referencia (${tema})`, async ({ page, casa }) => {
@@ -73,33 +73,33 @@ for (const tema of ['oro', 'marfil']) test(`los tres pisos completos como la ref
       await expect(svg.locator(`polygon[points="${puntos}"]`), c.nombre).toHaveCount(1);
       await expect(svg.locator('text', { hasText: new RegExp(`^${c.nombre}$`) }).first(), c.nombre).toBeVisible();
     }
-    await expect(svg.locator('rect.contorno')).toHaveAttribute('width', '1600');
+    await expect(svg.locator('rect.contorno')).toHaveAttribute('width', '1000');
     await expect(svg.locator('polygon.escalera')).toHaveCount(piso.id === 'pb' ? 0 : 1);
-    await expect(svg.locator('polygon.pergola')).toHaveCount(piso.id === 'p2' ? 1 : 0);
+    await expect(svg.locator('polygon.pergola')).toHaveCount(piso.id === 'p1' ? 1 : 0);
     await expect(svg.locator('line.entrada')).toHaveCount(piso.id === 'pb' ? 1 : 0);
-    await expect(svg.locator('polygon.punteado')).toHaveCount({ pb: 0, p1: 1, p2: 2 }[piso.id]!);
+    await expect(svg.locator('polygon.punteado')).toHaveCount({ pb: 1, p1: 0 }[piso.id]!);
     await expect(svg.getByText('CALLE')).toBeVisible();
   }
   await expect(page.locator('.caja svg path.pergola-v')).toHaveCount(1);
   await expect(page.getByText('Escalera llega')).toBeVisible();
-  // Terraza del lado de la calle, cuarto al fondo
-  const [tx] = await centro(page.locator('.caja svg text', { hasText: /^Terraza$/ })), [qx] = await centro(page.locator('.caja svg text', { hasText: /^Cuarto$/ }));
+  // Terraza del lado de la calle, recámara al fondo
+  const [tx] = await centro(page.locator('.caja svg text', { hasText: /^Terraza$/ })), [qx] = await centro(page.locator('.caja svg text', { hasText: /^Recámara 1$/ }));
   expect(tx).toBeLessThan(qx);
 });
 
-test('Primer piso: donde dos cuartos se traslapan (584 a 593) se ve uno solo', async ({ page, casa }) => {
+test('Primer piso: donde dos cuartos se traslapan (410 a 420) se ve uno solo', async ({ page, casa }) => {
   await entrar(page, casa);
   await ir(page, casa, '/red/distancia');
   await page.getByRole('button', { name: 'Primer piso' }).click();
-  const arriba = await page.locator('.caja svg').evaluate((s, ps) => ps.map(([x, y]) => [...s.querySelectorAll<SVGPolygonElement>('polygon.cuarto')].filter((p) => p.isPointInFill(new DOMPoint(x, y))).at(-1)?.dataset.cuarto), [T(100, 588), T(100, 600), T(100, 575)]);
-  expect(arriba).toEqual(['Recámara 1', 'Recámara 1', 'Recámara 2']);
+  const arriba = await page.locator('.caja svg').evaluate((s, ps) => ps.map(([x, y]) => [...s.querySelectorAll<SVGPolygonElement>('polygon.cuarto')].filter((p) => p.isPointInFill(new DOMPoint(x, y))).at(-1)?.dataset.cuarto), [T(100, 415), T(100, 430), T(100, 405)]);
+  expect(arriba).toEqual(['Recámara 2', 'Recámara 2', 'Recámara 1']);
   expect(await page.locator('.caja svg line.muro').count()).toBe(0); // los muros son el filo de cada cuarto, no otra capa encima
 });
 
 test('los nombres de los cuartos no quedan bajo un equipo', async ({ page, casa }) => {
   await entrar(page, casa);
   await ir(page, casa, '/red/wifi');
-  for (const t of ['Planta baja', 'Primer piso', '2º piso']) {
+  for (const t of ['Planta baja', 'Primer piso']) {
     await page.locator('.plano-wifi').getByRole('button', { name: t }).click();
     const n = await page.locator('.plano-wifi svg[role=group]').evaluate((s) => { const c = [...s.querySelectorAll('.eq circle')].map((x) => x.getBoundingClientRect()); return [...s.querySelectorAll('text.nombre')].filter((x) => { const a = x.getBoundingClientRect(); return c.some((b) => a.left < b.right - 2 && a.right > b.left + 2 && a.top + 4 < b.bottom && a.bottom - 4 > b.top); }).map((x) => x.textContent); });
     expect(n.filter((x) => !x!.startsWith('Escalera'))).toEqual([]);
@@ -134,9 +134,9 @@ for (const [an, al] of [[390, 844], [834, 1194], [1600, 900]] as const) test(`cu
 });
 
 const LARGO = 'Se cayó solo Link-to-Proveedor (Gi0/1) 3 veces';
-/** Como la casa del dueño: varios caídos juntos y un incidente de título largo. */
+/** Un mal día: varios caídos juntos y un incidente de título largo. */
 async function malDia(page: Page) {
-  const caidos: Record<string, [string, string, number, number]> = { [uid(17)]: ['DVR', 'p1', 60, 560], [uid(12)]: ['Tapo Patio', 'p1', 90, 575], [uid(21)]: ['Router estudio', 'pb', 190, 265], [uid(13)]: ['Tapo Sala', 'pb', 200, 290], [uid(19)]: ['Telefono-1 de la recámara', 'p1', 70, 580] };
+  const caidos: Record<string, [string, string, number, number]> = { [uid(17)]: ['DVR', 'p1', 60, 560], [uid(12)]: ['Tapo Patio', 'p1', 90, 575], [uid(21)]: ['Router del cuarto', 'pb', 190, 265], [uid(13)]: ['Tapo Sala', 'pb', 200, 290], [uid(19)]: ['Telefono-1 de la recámara', 'p1', 70, 580] };
   await page.route('**/api/v1/equipos?*', async (r) => { const x = await (await r.fetch()).json(); for (const e of x.datos) { const c = caidos[e.id]; if (c) { e.nombre = c[0]; e.lugar = { ...e.lugar, piso: c[1], x: c[2], y: c[3] }; e.estado = 'caido'; } } await r.fulfill({ json: x }); });
   await page.route('**/api/v1/casa', async (r) => { const x = await (await r.fetch()).json(); x.ultimaCaida = { ...x.ultimaCaida, titulo: LARGO }; for (const e of x.equipos) if (caidos[e.id]) e.estado = 'caido'; x.presencia.forEach((p: { donde: string | null }) => { p.donde = 'Punto de acceso de la recámara'; }); await r.fulfill({ json: x }); });
 }
@@ -236,6 +236,6 @@ test('la isométrica y la 3D no están en espejo: calle abajo a la izquierda, mu
     const en = async (n: string) => centro(page.getByRole('button', { name: new RegExp(`^${n},`) }));
     const [cx, cy] = await en('Cámara Garage'), [ex, ey] = await en('Impresora de tinta'), [sx, sy] = await en('Sensor de cisterna');
     expect(cx).toBeLessThan(ex); expect(cy).toBeGreaterThan(ey); // la calle, abajo y a la izquierda del fondo
-    expect(sx).toBeLessThan(cx); expect(sy).toBeLessThan(cy); // x = 60 (muro exterior) a la izquierda de x = 400 (vecino)
+    expect(sx).toBeLessThan(cx); expect(sy).toBeLessThan(cy); // x = 60 (muro exterior) a la izquierda de x = 750 (vecino)
   }
 });

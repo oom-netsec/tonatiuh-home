@@ -336,7 +336,7 @@ type Bandeja struct {
 	Activa   bool   `json:"activa"`
 }
 
-// DatosHost (Operación → Host): la máquina donde corre Tonatiuh. Voltaje y freno solo en una Raspberry Pi; nulos, no se saben.
+// DatosHost (Operación → Host): la máquina donde corre Tonatiuh. Voltaje y freno solo en una Raspberry Pi, y solo lo que su kernel publica; nulos, no se saben.
 type DatosHost struct {
 	EsRaspberry    bool      `json:"esRaspberry"`
 	Temperatura    *float64  `json:"temperatura"`

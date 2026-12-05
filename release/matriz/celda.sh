@@ -47,13 +47,12 @@ write_files:
   - {path: /usr/local/sbin/red-simulada.sh, permissions: '0755', encoding: b64, content: $(b64 "$aqui/red-simulada.sh")}
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
-  - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; systemctl status sshd --no-pager -l 2>&1 | tail -15; } >/dev/ttyS0 2>&1 || true"]
+  - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; } >/dev/ttyS0 2>&1 || true"]
   # sin NTP en la red aislada, systemd-time-wait-sync (Arch) nunca termina y detiene multi-user.target y sshd
   # sin «mask»: recarga systemd en pleno arranque y congela Debian y Ubuntu; bootcmd corre en cada arranque, también tras reiniciar
   - [sh, -c, "command -v systemctl >/dev/null && systemctl --no-block stop systemd-time-wait-sync.service || true"]
   # sin DNS en la red aislada algunas imágenes no crean resolv.conf, y sin él el DNS de Podman (aardvark-dns) no arranca
   - [sh, -c, "[ -e /etc/resolv.conf ] || echo 'nameserver 10.0.2.3' >/etc/resolv.conf"]
-  - [sh, -c, "command -v systemd-run >/dev/null && systemd-run --on-active=90 sh -c '{ echo == a los 90 s; systemctl status sshd cloud-final --no-pager -l | tail -40; systemctl list-jobs --no-pager; } >/dev/ttyS0 2>&1' || true"]
 runcmd:
   - [sh, /usr/local/sbin/red-simulada.sh]
   - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]

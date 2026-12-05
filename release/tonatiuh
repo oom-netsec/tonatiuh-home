@@ -445,6 +445,16 @@ instalar() {
     esac
     shift
   done
+  # los puertos: enteros entre 1 y 65535 y sin repetir, antes de mirar nada
+  vistos=
+  for x in "--puerto-https $PUERTO_HTTPS" "--puerto-http $PUERTO_HTTP" "--puerto-syslog $PUERTO_SYSLOG" "--puerto-webrtc $PUERTO_WEBRTC" \
+    "--puerto-mqtt $PUERTO_MQTT" "--puerto-mqtt-agentes $PUERTO_MQTT_AGENTES"; do
+    o=${x%% *} v=${x#* }
+    case $v in '' | *[!0-9]*) morir "$o $v: el puerto debe ser un entero entre 1 y 65535" ;; esac
+    { [ "$v" -ge 1 ] && [ "$v" -le 65535 ]; } || morir "$o $v: el puerto debe ser un entero entre 1 y 65535"
+    for y in $vistos; do [ "${y#*=}" != "$v" ] || morir "el puerto $v está repetido (${y%%=*} y $o): cada uno necesita el suyo"; done
+    vistos="$vistos $o=$v"
+  done
   [ -r "$AQUI/version.txt" ] || morir "corre instalar desde el paquete (falta version.txt junto a este guion)"
   VERSION=$(sed -n 's/^version=//p' "$AQUI/version.txt")
   detectar; detectar_red
@@ -592,11 +602,23 @@ desinstalar() {
         pacman) pacman -Rs --noconfirm $ps ;; apk) apk del $ps ;;
       esac >/dev/null 2>&1 || decir "No se pudieron quitar todos los paquetes del motor ($g: $ps); quítalos a mano."
     done
-    arrastre=$(printf '%s\n' "$lista" | sed -n 's/^arrastre apt://p' | tr '\n' ' ')
-    if [ -n "$arrastre" ]; then
+    # lo de arrastre (apt): solo lo anotado, y solo si ya nada instalado depende de ello; vueltas hasta que no se pueda quitar más.
+    # Nada de autoremove: se llevaría huérfanos que no son de Tonatiuh.
+    arrastre=$(printf '%s\n' "$lista" | sed -n 's/^arrastre apt://p'); GESTOR=apt
+    while [ -n "$arrastre" ]; do
+      quedan=; quito=
+      for p in $arrastre; do
+        if ! instalados | grep -qx "$p"; then continue
+        elif apt-cache rdepends --installed "$p" 2>/dev/null | sed '1,/^Reverse Depends:/d' | tr -d ' |' | grep -qvx -e '' -e "$p"; then
+          quedan="$quedan $p"
+        else quito="$quito $p"; fi
+      done
+      [ -n "$quito" ] || break
       # shellcheck disable=SC2086
-      { apt-mark auto $arrastre && apt-get autoremove --purge -y; } >/dev/null 2>&1 || decir "apt autoremove no terminó; revisa con apt-get autoremove."
-    fi
+      apt-get purge -y $quito >/dev/null 2>&1 || { decir "No se pudo quitar:$quito; quítalo a mano si ya no lo usas."; break; }
+      arrastre=$quedan
+    done
+    [ -z "$arrastre" ] || decir "Se quedan porque otros paquetes los usan:$arrastre"
   fi
   rm -f "$MANIFIESTO"
   # ahora sí, la raíz y sus carpetas de arriba que puso la instalación (si quedaron vacías)

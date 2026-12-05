@@ -26,4 +26,12 @@ if tonatiuh instalar --si --puerto-https 8443 --puerto-http 8080 >"$tmp/s" 2>&1;
   grep -q '^PUERTO_HTTPS=8443$' "$RAIZ/tonatiuh.env" && grep -q '^DOS_PUNTOS_HTTPS=:8443$' "$RAIZ/tonatiuh.env" && bien "con 8443 y 8080 instala" || mal "tonatiuh.env sin los puertos"
   grep -q 'https://192.0.2.10:8443' "$tmp/s" && bien "y da la dirección con el puerto" || mal "dirección: $(tail -3 "$tmp/s")"
 else mal "con otros puertos debía instalar"; cat "$tmp/s"; fi
+# puertos inválidos o repetidos: error claro antes de tocar nada
+for caso in "--puerto-mqtt 0|entero entre 1 y 65535" "--puerto-mqtt 70000|entero entre 1 y 65535" "--puerto-https abc|entero entre 1 y 65535" \
+  "--puerto-mqtt -5|entero entre 1 y 65535" "--puerto-https 1883|repetido" "--puerto-http 8443 --puerto-https 8443|repetido"; do
+  preparar debian-13; con_docker; antes=$(foto)
+  # shellcheck disable=SC2086
+  if s=$(tonatiuh instalar --si ${caso%|*} 2>&1); then mal "${caso%|*}: debía dar error"
+  else grep -q "${caso#*|}" <<<"$s" && [ "$(foto)" = "$antes" ] && [ -z "$(mutantes)" ] && bien "${caso%|*}: error claro y nada tocado" || mal "${caso%|*}: $(tail -2 <<<"$s" | tr '\n' ' ')"; fi
+done
 fin "puertos ocupados"

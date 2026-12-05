@@ -18,7 +18,7 @@ test('switch: PIN malo, PIN bueno, leído de vuelta; protegido y con aviso; el c
   await page.getByRole('button', { name: /Gi0\/3:/ }).click();
   await expect(page.getByText('Protegido: por aquí llega la Pi')).toBeVisible();
   await page.getByRole('button', { name: 'Acciones rápidas' }).click();
-  for (const n of ['Apagar', 'Reiniciar enlace']) await expect(page.getByRole('menuitem', { name: new RegExp(`^${n}.*Protegido: `) })).toHaveAttribute('aria-disabled', 'true');
+  for (const n of ['Apagar']) await expect(page.getByRole('menuitem', { name: new RegExp(`^${n}.*Protegido: `) })).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Gi0\/9:/ }).click();

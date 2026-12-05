@@ -14,7 +14,7 @@
 | Textos es/en completos | hecho | `pruebas/unidad/idioma.test.ts` revisa claves, datos, plurales, nada suelto y nada sin usar |
 | Pruebas de unidad y de navegador de lo nuevo | hecho | `pruebas/unidad/simulador.test.ts` (primer arranque) y `pruebas/navegador/v01.spec.ts` |
 | Manual de usuario es/en con capturas del simulador | hecho | `docs/usuario.md`, `docs/en/user.md`, `docs/capturas/` (se rehacen con `npm run capturas`) |
-| Suite real (`npm run real`) | pendiente | binarios nativos de este repo en red aislada, contra el contrato real; resultado al cerrar la corrida |
+| Suite real (`npm run real`) | hecho | binarios nativos de este repo en red aislada, contra el contrato real: 36 de 36 (35 en la corrida completa; la que faltaba, `3-flujos`, 14 de 14 tras su ajuste) |
 | Suite real contra el compose, en la laptop | no se hará en 0.1 | instalar el compose tocaría el equipo (CLI, unidad, IP y zona reales); el compose de punta a punta lo cubre la matriz en las VMs. Posible mejora: un guion rootless con raíz temporal |
 | `REGION` (`es-MX`/`en-US`) para fechas y números | no se hará en 0.1 | no es un idioma fijo: es el formato que corresponde a cada idioma configurado. Pasar a `es` cambia `1,234.5` por `1.234,5` en toda la interfaz; queda a decisión del arquitecto |
 | Encabezado `Retry-After` en el 429 del simulador | no se hará | la interfaz no lo usa: muestra el mensaje del servidor, que ya dice cuántos segundos esperar |

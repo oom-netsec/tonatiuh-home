@@ -43,8 +43,16 @@ grep -n '^apt-get' "$LOG" | head -1 | grep -q 'apt-get update' && bien "apt-get 
 grep -q '"tipo": "arrastre", "valor": "apt:dep-de-docker.io"' "$RAIZ/instalacion.json" && bien "anota aparte las dependencias que trajo el motor" || mal "dependencias sin anotar: $(grep paquete "$RAIZ/instalacion.json")"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar con motor falló"
 [ "$(cat "$ESTADO/paquetes")" = ya-estaba ] && bien "desinstalar quita el motor y sus dependencias, y deja lo que ya estaba" || mal "paquetes: $(tr '\n' ' ' <"$ESTADO/paquetes")"
-grep '^apt-get purge -y' "$LOG" | tr ' ' '\n' | grep -qx docker.io && grep -q '^apt-get purge -y.*docker-compose' "$LOG" && ! grep -q '^apt-get purge.*dep-de' "$LOG" && grep -q '^apt-mark auto .*dep-de-docker.io' "$LOG" && grep -q '^apt-get autoremove' "$LOG" &&
-  bien "purga solo lo pedido; lo de arrastre queda automático y decide autoremove" || mal "apt: $(grep -E '^apt-(get (purge|autoremove)|mark)' "$LOG" | tr '\n' ' ')"
+grep -q '^apt-get autoremove' "$LOG" && mal "usó autoremove (se lleva huérfanos ajenos)" || bien "sin autoremove global"
+# lo de arrastre se quita solo si nada instalado depende de ello; un huérfano ajeno no se toca
+preparar debian-13; printf 'ya-estaba\nhuerfano-ajeno\n' >"$ESTADO/paquetes"; echo huerfano-ajeno >"$ESTADO/auto"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar con motor falló"
+echo "algo-del-usuario" >>"$ESTADO/paquetes"; echo "algo-del-usuario" >"$ESTADO/rdeps-dep-de-docker-compose"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
+grep -qx huerfano-ajeno "$ESTADO/paquetes" && bien "un huérfano ajeno sobrevive" || mal "se llevó un huérfano ajeno"
+grep -qx dep-de-docker-compose "$ESTADO/paquetes" && bien "lo de arrastre que otro paquete necesita se queda" || mal "quitó una dependencia que otro necesita"
+! grep -qx dep-de-docker.io "$ESTADO/paquetes" && ! grep -qx docker.io "$ESTADO/paquetes" && bien "lo demás de Tonatiuh se va" || mal "quedó: $(tr '\n' ' ' <"$ESTADO/paquetes")"
 # el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
 motor() {
   preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"

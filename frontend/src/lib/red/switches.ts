@@ -1,4 +1,4 @@
-// Varios switches (contrato 1.12): el elegido va en la dirección (?switch=). Sin ella, el principal, y todo se pide como hasta 1.11.
+// Varios switches: el elegido va en la dirección (?switch=). Sin ella, el principal, y todo se pide como hasta 1.11.
 
 export const PRINCIPAL = 'switch';
 /** La clave elegida; el principal no se escribe, para que lo de hoy quede igual. */

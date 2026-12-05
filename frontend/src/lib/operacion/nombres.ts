@@ -12,7 +12,7 @@ const FIJA: Record<string, string> = {
 const DE: Record<string, string> = { get cpu() { return di('operacion.procesador'); }, get ram() { return di('operacion.memoria'); }, get latencia() { return di('operacion.latencia'); }, get perdida() { return di('operacion.perdida'); } };
 export function metrica(clave: string, equipo: (id: string) => string | undefined, cliente?: (mac: string) => string | undefined): string {
   if (FIJA[clave]) return FIJA[clave];
-  // `sw.` el principal, `sw-<clave>.` los demás (contrato 1.12); el puerto se llama como lo diga el switch.
+  // `sw.` el principal, `sw-<clave>.` los demás; el puerto se llama como lo diga el switch.
   let m = /^sw(?:-([a-z][a-z0-9-]{0,23}))?\.([A-Za-z0-9][A-Za-z0-9./:-]{0,31})\.(entrada|salida|poe_uso_w|descartes)$/.exec(clave);
   if (m) return di(({ entrada: 'operacion.entra', salida: 'operacion.sale', poe_uso_w: 'operacion.poe', descartes: 'operacion.descartesHora' } as const)[m[3] as 'entrada'], { puerto: enPuerto(m[2]!, m[1]) });
   if ((m = /^sw-([a-z][a-z0-9-]{0,23})\.(temperatura|cpu|poe_w)$/.exec(clave))) return di('operacion.metricaDe', { metrica: { temperatura: di('operacion.temperatura'), cpu: DE.cpu, poe_w: di('operacion.poeSolo') }[m[2]!], equipo: m[1] });

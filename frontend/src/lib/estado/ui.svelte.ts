@@ -26,7 +26,7 @@ class Ui {
   /** Un resultado largo: se queda en pantalla hasta cerrarlo */
   resultado = $state.raw<{ titulo: string; lineas: { texto: string; ok: boolean }[] } | null>(null);
   paleta = $state(false);
-  /** La ficha Wi-Fi de una MAC (1.17): se abre desde el mapa, Equipos o Wi-Fi. */
+  /** La ficha Wi-Fi de una MAC: se abre desde el mapa, Equipos o Wi-Fi. */
   fichaWifi = $state.raw<{ mac: string; nombre: string | null } | null>(null);
   #n = 0;
 

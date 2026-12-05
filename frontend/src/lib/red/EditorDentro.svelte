@@ -30,7 +30,7 @@
   const PAD = { top: '24px', bottom: '34px', left: '34px', right: '34px' } as const;
   const tipos = { equipo: NodoEquipo, grupo: NodoGrupo }, tiposCable = { cable: Cable };
   const deServidor = (d: E['Diagrama']): Borrador => ({ nodos: d.nodos, grupos: d.grupos.filter((g) => !g.automatico && g.id !== AUTO), enlaces: d.enlaces });
-  /** «Dispositivos comunes» (1.20): lo llena el núcleo y se pinta aparte; no se guarda. */
+  /** «Dispositivos comunes»: lo llena el núcleo y se pinta aparte; no se guarda. */
   const autoDe = (d: E['Diagrama']) => d.grupos.find((g) => g.automatico || g.id === AUTO) ?? null;
   let auto = $state.raw<E['Grupo'] | null>(untrack(() => autoDe(diagrama)));
 
@@ -45,7 +45,7 @@
   const estadoDe = (id: string) => vivo.estados.get(id) ?? porId.get(id)?.estado ?? 'desconocido';
 
   // Solo se recalculan al soltar: dependen del borrador, no de los estados en vivo.
-  /** «Dispositivos comunes» (1.20) en su rejilla. Si el borrador baja más (Acomodar, un arrastre), el grupo baja con él para no quedar encimado; al guardar, el núcleo lo vuelve a poner. */
+  /** «Dispositivos comunes» en su rejilla. Si el borrador baja más (Acomodar, un arrastre), el grupo baja con él para no quedar encimado; al guardar, el núcleo lo vuelve a poner. */
   const comunes = $derived.by(() => {
     if (!auto) return { au: null, enAuto: [] as string[], r: null };
     const fondo = Math.max(...actual.nodos.map((n) => n.y + ALTO), ...actual.grupos.map((x) => x.y + x.alto)) + 60, au = { ...auto, y: Math.max(auto.y, fondo) };

@@ -59,7 +59,7 @@ describe('editor', () => {
     expect(comparar(base, base, { ...b(), enlaces: [l(1000, 'descubierto')] })).toEqual([]);
     expect(comparar(base, { ...b(), enlaces: [l(10)] }, base)).toEqual([]);
   });
-  it('«Dispositivos comunes» (1.20): sus equipos en rejilla dentro del ancho que da el núcleo, y el alto que les cabe', () => {
+  it('«Dispositivos comunes»: sus equipos en rejilla dentro del ancho que da el núcleo, y el alto que les cabe', () => {
     const g = { id: AUTO, titulo: 'Dispositivos comunes', color: '', x: 100, y: 500, ancho: 700, alto: 0, automatico: true, equipos: ['a', 'b', 'c', 'd'] };
     const r = rejilla(g);
     expect(r.posiciones.map((p) => p.equipo)).toEqual(['a', 'b', 'c', 'd']);

@@ -19,7 +19,7 @@ escribe(`${GEN}/operaciones.ts`, `// Generado de contrato/openapi.yaml\nexport c
 const eventos = Object.keys(YAML.parse(readFileSync(`${REPO}contrato/eventos.yaml`, 'utf8')).eventos);
 escribe(`${GEN}/eventos.ts`, `// Generado de contrato/eventos.yaml\nexport const EVENTOS = ${JSON.stringify(eventos)} as const;\n`);
 
-// Lo que dice el servidor, en inglés (contrato 1.5): texto y tipo de sus datos. El español llega en cada respuesta.
+// Lo que dice el servidor, en inglés: texto y tipo de sus datos. El español llega en cada respuesta.
 const leer = (n) => YAML.parse(readFileSync(`${REPO}contrato/textos/${n}.yaml`, 'utf8')), sEs = leer('es'), sEn = leer('en');
 const PARES = { par: 'pair', largo: 'length', falla: 'fault at', desconocido: 'unknown', bien: 'good', 'sin terminar': 'unterminated', 'no se puede medir': "can't be measured", abierto: 'open', 'en corto': 'shorted', 'impedancia mala': 'impedance mismatch', roto: 'broken', indeterminado: 'undetermined' };
 const soloError = (k) => k.startsWith('error.') && !k.startsWith('error.ejecutor.'); // los del ejecutor también van dentro de un hallazgo

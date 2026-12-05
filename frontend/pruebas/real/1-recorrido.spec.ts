@@ -78,7 +78,7 @@ test('las fuentes y las métricas salen con nombre', async ({ page, casa }) => {
 test('cámaras: el estado es el de cada cámara y, sin video, lo dice', async ({ page, casa, espia }) => {
   await casa.sesion(page.context(), 'admin');
   const eq = (await casa.pedir('admin', 'GET', '/equipos')).datos;
-  for (const n of ['Cámara', 'DVR']) await casa.pedir('admin', 'PUT', `/equipos/${eq.find((e: any) => e.nombre === n).id}/secreto`, { usuario: 'camara', contrasena: 'de-ensayo-123' }, true).catch((x) => console.log('  secreto:', String(x)));
+  for (const n of ['Cámara ejemplo', 'DVR ejemplo']) await casa.pedir('admin', 'PUT', `/equipos/${eq.find((e: any) => e.nombre === n).id}/secreto`, { usuario: 'camara', contrasena: 'de-ensayo-123' }, true).catch((x) => console.log('  secreto:', String(x)));
   await hasta('las cámaras en línea', async () => (await casa.pedir('lector', 'GET', '/camaras')).some((c: any) => c.estado === 'ok'), 90_000);
   await ir(page, casa, '/camaras');
   const l = await casa.pedir('lector', 'GET', '/camaras');

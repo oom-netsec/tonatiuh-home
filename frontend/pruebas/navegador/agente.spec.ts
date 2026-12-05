@@ -1,4 +1,4 @@
-// Agente de una PC o servidor (contrato 1.14): alta, rotar y revocar con PIN; la contraseña se ve una sola vez y no se guarda en ningún lado.
+// Agente de una PC o servidor: alta, rotar y revocar con PIN; la contraseña se ve una sola vez y no se guarda en ningún lado.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { entrar, expect, ir, test, uid } from './base';

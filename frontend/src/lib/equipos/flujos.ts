@@ -2,7 +2,7 @@
 import { di } from '#lib/idioma/idioma.svelte';
 import type { E } from '#lib/api/cliente';
 type Flujo = E['Flujo'];
-/** `onvif` y `rtsp` (contrato 1.13): en el alta se arman con `Camara`; al editar, lo que traen no se toca. */
+/** `onvif` y `rtsp`: en el alta se arman con `Camara`; al editar, lo que traen no se toca. */
 export type Video = '' | 'tapo' | 'dahua' | 'onvif' | 'rtsp';
 /** Lo que se escribe de una cámara ONVIF o RTSP; vacío = no se manda. */
 export type Camara = { puerto: string; ruta: string; perfil: string };

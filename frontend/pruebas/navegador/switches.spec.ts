@@ -1,4 +1,4 @@
-// Varios switches (contrato 1.12): con uno solo nada cambia; con otro elegido, todo lo del switch lleva ?switch=.
+// Varios switches: con uno solo nada cambia; con otro elegido, todo lo del switch lleva ?switch=.
 import type { Page } from '@playwright/test';
 import { entrar, expect, ir, mandar, test } from './base';
 

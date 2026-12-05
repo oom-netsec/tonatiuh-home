@@ -52,7 +52,7 @@ test('velocidad con decimales: 0.5 Mb/s se dice así, y desde 10 sin decimales',
   await casa.sim({ silencio: true, tplink: true });
   await entrar(page, casa);
   await ir(page, casa, '/red/wifi');
-  await expect(page.locator('tr', { hasText: 'Impresora del estudio' })).toContainText('0.5 Mb/s');
+  await expect(page.locator('tr', { hasText: 'Impresora de visita' })).toContainText('0.5 Mb/s');
   await expect(page.locator('tr', { hasText: 'Portátil invitada' })).toContainText('574 Mb/s');
 });
 

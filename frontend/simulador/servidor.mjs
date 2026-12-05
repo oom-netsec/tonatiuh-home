@@ -65,10 +65,10 @@ export function crear() {
   };
   const bloqueo = { estado: 'listo', quedan: 4, revisar: false, nombre: null, nunca: false }, bloqueados = D.bloqueados(), cambiosB = [];
   const MOTIVO_BLOQUEO = { no_configurado: ['Bloquear en el Wi-Fi no está configurado en el ejecutor', 'error.bloqueo.no_configurado'], no_contesta: ['El controlador Wi-Fi no contesta', 'error.controlador.no_contesta'], huella: ['La huella SSH del controlador no es la guardada: no se le manda nada', 'error.controlador.huella'], llave: ['El controlador no aceptó la llave de Tonatiuh', 'error.controlador.llave'], rechaza: ['El controlador rechazó la orden', 'error.controlador.rechaza'], ilegible: ['El controlador contestó algo que Tonatiuh no reconoce', 'error.controlador.ilegible'] };
-  const AVISOS_BLOQUEO = [['Nunca se guarda en el controlador: si se reinicia, puede perderse', 'bloqueo.aviso.reinicio'], ['No alcanza a lo que entra por Router del estudio', 'bloqueo.aviso.otros', { nombres: ['Router del estudio'] }], ['Un aparato que cambia de MAC puede volver a entrar con otra', 'bloqueo.aviso.mac_rotatoria']];
+  const AVISOS_BLOQUEO = [['Nunca se guarda en el controlador: si se reinicia, puede perderse', 'bloqueo.aviso.reinicio'], ['No alcanza a lo que entra por Router TP-Link', 'bloqueo.aviso.otros', { nombres: ['Router TP-Link'] }], ['Un aparato que cambia de MAC puede volver a entrar con otra', 'bloqueo.aviso.mac_rotatoria']];
   const macB = (m) => { const c = D.clientes.find((x) => x.mac === m), x = e.equipos.find((y) => y.interfaces.some((i) => i.mac === m)), b = bloqueados.find((y) => y.mac === m); if (!c && !x && !b) no(404, 'no_visto', `${m} no se ha visto en el Wi-Fi`); return { nombre: x?.nombre ?? c?.nombre ?? b?.nombre ?? null, equipo: x?.id ?? null, macPrivada: x?.interfaces.find((i) => i.mac === m)?.macPrivada ?? true, donde: c?.ap ?? x?.interfaces.find((i) => i.mac === m)?.donde ?? null }; };
   const porDondeB = (m) => { const d = macB(m).donde; return { entraPor: !d ? 'no_se_sabe' : d.startsWith('AP') ? 'controlador' : 'cable', por: d }; };
-  const avisosB = (m) => [['Nunca se guarda en el controlador: si se reinicia, puede perderse', 'bloqueo.aviso.reinicio'], ['No alcanza a lo que entra por Router del estudio', 'bloqueo.aviso.otros', { nombres: ['Router del estudio'] }], ...(macB(m).macPrivada ? [['Un aparato que cambia de MAC puede volver a entrar con otra', 'bloqueo.aviso.mac_rotatoria']] : []), ...(porDondeB(m).entraPor === 'cable' ? [[`Ahora entra por ${macB(m).donde}: bloquearlo no lo saca de ahí`, 'bloqueo.aviso.no_llega', { por: macB(m).donde }]] : [])];
+  const avisosB = (m) => [['Nunca se guarda en el controlador: si se reinicia, puede perderse', 'bloqueo.aviso.reinicio'], ['No alcanza a lo que entra por Router TP-Link', 'bloqueo.aviso.otros', { nombres: ['Router TP-Link'] }], ...(macB(m).macPrivada ? [['Un aparato que cambia de MAC puede volver a entrar con otra', 'bloqueo.aviso.mac_rotatoria']] : []), ...(porDondeB(m).entraPor === 'cable' ? [[`Ahora entra por ${macB(m).donde}: bloquearlo no lo saca de ahí`, 'bloqueo.aviso.no_llega', { por: macB(m).donde }]] : [])];
   const noB = (m) => { const q = macB(m), i = D.intocables.find((x) => x.mac === m), t = e.equipos.find((x) => x.id === q.equipo)?.tipo; return bloqueo.estado !== 'listo' ? MOTIVO_BLOQUEO[bloqueo.estado] : i ? [`«${i.nombre}» (${m}) es intocable: no se bloquea`, 'error.bloqueo.intocable', { mac: m, nombre: i.nombre }] : ['modem', 'switch', 'ap', 'router', 'controlador'].includes(t) ? [`«${q.nombre}» es parte de la red: no se bloquea`, 'error.bloqueo.de_la_red', { nombre: q.nombre }] : bloqueados.some((x) => x.mac === m) ? [`${m} ya está bloqueada`, 'error.bloqueo.ya', { mac: m }] : null; };
   const paneles = new Map();
   const misPaneles = (ses) => { const u = ses?.usuario ?? 'admin'; if (!paneles.has(u)) paneles.set(u, { paneles: [], abre: null, maximo: { paneles: 12, piezas: 24, bytes: 65536 } }); return paneles.get(u); };
@@ -78,7 +78,7 @@ export function crear() {
   let tplinkSim = false, tplinkFuente = 'ok', ewcSinDatos = false, conectorCerca = false; // 1.21: conectorCerca agrega el hallazgo conector_cerca_tope // 1.17: sin datos del EWC, la lista lleva solo los del TP-Link (o 503 si tampoco hay)
   const TPLINK = [
     { mac: '00:00:5e:00:53:a1', nombre: 'Portátil invitada', ip: '192.0.2.150', banda: '5 GHz', mbps: 574, cableado: false, invitado: true, bajadaBps: 2400000, subidaBps: 310000 },
-    { mac: '00:00:5e:00:53:a2', nombre: 'Impresora del estudio', ip: '192.0.2.151', banda: null, mbps: 0.5, cableado: true, invitado: false, bajadaBps: 12000, subidaBps: 3000 },
+    { mac: '00:00:5e:00:53:a2', nombre: 'Impresora de visita', ip: '192.0.2.151', banda: null, mbps: 0.5, cableado: true, invitado: false, bajadaBps: 12000, subidaBps: 3000 },
   ];
   const sinIpPared = (l, ses) => (ses?.rol === 'pared' ? l.map((c) => ({ ...c, ip: null })) : l); // revisión de 1.17
   const SSID_TPLINK = { '2.4 GHz': 'MiRed', '5 GHz': 'MiRed' }; // 1.19: de su configuración Wi-Fi, por banda (la contraseña nunca sale)
@@ -113,13 +113,13 @@ export function crear() {
     const DIA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'], ahora = Date.now(), siguientes = [];
     if (c.tipo === 'una') { const t = Date.parse(`${c.fecha}T${c.hora}:00Z`); if (t > ahora) siguientes.push(new Date(t).toISOString()); }
     else for (let d = 0; d < 40 && siguientes.length < 5; d++) { const dia = new Date(ahora + d * 864e5), t = Date.parse(`${dia.toISOString().slice(0, 10)}T${c.hora}:00Z`); if (t > ahora && (c.dias ?? []).includes(DIA[dia.getUTCDay()])) siguientes.push(new Date(t).toISOString()); }
-    const no_ = x.protegido?.bloquea.length || ['Gi0/1', 'Gi0/3'].includes(x.puerto) ? `En ${x.puerto} no se programa nada: está protegido` : null;
+    const no_ = x.protegido?.bloquea.length || ['Gi0/8', 'Gi0/2'].includes(x.puerto) ? `En ${x.puerto} no se programa nada: está protegido` : null;
     return { siguientes, aviso: no_ ? null : avisoDe(x), motivoNo: no_ };
   };
-  // Cámaras (1.13): lo último que contestó a WS-Discovery; buscar otra vez, a lo más una por minuto.
+  // Cámaras: lo último que contestó a WS-Discovery; buscar otra vez, a lo más una por minuto.
   const camarasVistas = () => ({ cuando: D.hace(30), datos: [{ ip: '192.0.2.40', mac: '00:00:5e:00:53:40', puerto: 80, nombre: 'Camara patio', hardware: 'IPC-EJEMPLO', equipo: null, visto: D.hace(30) }, { ip: '192.0.2.24', mac: D.mac(14), puerto: 80, nombre: 'Cámara Entrada', hardware: 'EJ-CAM2', equipo: D.uid(14), visto: D.hace(30) }] });
   let descubiertas = camarasVistas(), ultimaBusqueda = 0;
-  // Agentes (1.14): uno ya publica en el servidor; la contraseña solo sale en el alta y al rotar, y aquí no se guarda.
+  // Agentes: uno ya publica en el servidor; la contraseña solo sale en el alta y al rotar, y aquí no se guarda.
   const temaDe = (u) => `tonatiuh/agente/${u}/estado`, usuarioDe = (id) => `agente-${id.replaceAll('-', '')}`; // 1.20: el id entero, 32 cifras
   const agentes = new Map([[D.uid(7), { usuario: usuarioDe(D.uid(7)), tema: temaDe(usuarioDe(D.uid(7))), creado: D.hace(60 * 24 * 20), rotado: null, ultimo: D.hace(1), descartados: 3, broker: 'aplicado' }]]);
   // Acuse del broker (revisión de 1.14): lo nuevo queda «pendiente» hasta `broker: 'aplicado'` en /__sim, que también saca a los revocados.
@@ -135,7 +135,7 @@ export function crear() {
   const SIN_CDP = ['No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch', { clave: 'accion.motivo_no.sin_cdp', datos: {} }];
   let planMal = false, sinVivo = false;
   const puertoDe = (n) => e.puertos.find((y) => y.puerto === decodeURIComponent(n)) ?? no(404, 'no_existe', 'Ese puerto no existe');
-  const prohibido = (x) => (['Gi0/1', 'Gi0/3'].includes(x.puerto) ? 'En este puerto no se aplican plantillas' : null);
+  const prohibido = (x) => (['Gi0/8', 'Gi0/2'].includes(x.puerto) ? 'En este puerto no se aplican plantillas' : null);
   const bloque = (puerto, l) => (l.length ? ['configure terminal', `interface GigabitEthernet${puerto.slice(2)}`, ...l, 'end'] : []);
   const simula = (x, id, descripcion, vlan, ahora) => {
     const quitar = { 'switchport mode access': 'no switchport mode', 'switchport nonegotiate': 'no switchport nonegotiate', 'storm-control broadcast level 5.00': 'no storm-control broadcast level', 'spanning-tree portfast edge': 'no spanning-tree portfast edge', 'spanning-tree bpduguard enable': 'no spanning-tree bpduguard', 'power inline static': 'power inline auto' };
@@ -220,7 +220,7 @@ export function crear() {
   const config = (id) => D.CONFIGS[id] ?? no(404, 'no_existe', 'Ese respaldo no existe');
   const base = (c) => ({ etapa: 'aprobado', fabricante: '', modelo: '', dueno: '', notas: '', estado: 'desconocido', estadoDesde: null, lugar: null, vigilancia: null, rolRed: null, flujos: [], reemplazaA: null, revision: 1, icono: c.tipo, serie: '', softwareSO: '', softwareVersion: '', compra: '', garantia: '', garantiaDias: null, etiquetas: [], documentos: [], softwareLeido: null, ...c });
 
-  // Al lector no le llegan serie ni documentos (1.10).
+  // Al lector no le llegan serie ni documentos.
   const sinFicha = (ses) => (x) => { if (ses?.rol !== 'lector') return x; const q = ({ serie: _s, documentos: _d, ...r }) => ({ ...r, ...(r.softwareLeido ? { softwareLeido: { ...r.softwareLeido, serie: null } } : {}) }); return x.datos ? { ...x, datos: x.datos.map(q) } : q(x); };
   const avisoDe = (x) => x.protegido?.aviso ?? (x.vecino ? `Deja sin red a ${x.vecino.nombre} y a sus clientes.` : null);
   const conocidas = () => new Set([...e.equipos.flatMap((x) => x.interfaces.map((i) => i.mac)), ...e.porAprobar.map((x) => x.mac), ...D.clientes.map((x) => x.mac)]);
@@ -367,7 +367,7 @@ export function crear() {
     corridasProgramada: ({ p, q }) => { const x = programadas.find((y) => y.id === p.programada) ?? no(404, 'no_existe', 'Ese cambio programado no existe'); const l = x.ultima ? [x.ultima, ...Array.from({ length: 40 }, (_, i) => ({ tocaba: D.hace(60 * 24 * 7 * (i + 2)), cuando: D.hace(60 * 24 * 7 * (i + 2)), resultado: i === 1 ? 'fallo' : 'hecha', accion: null, motivo: i === 1 ? 'El switch no contestó: no se insiste' : 'Se hizo' }))] : [], d = Number(q.get('cursor') ?? 0), n = Number(q.get('limite') ?? 30); return { datos: l.slice(d, d + n), siguiente: d + n < l.length ? String(d + n) : null }; },
     cancelarProgramada: ({ p, ses }) => { const x = programadas.find((y) => y.id === p.programada) ?? no(404, 'no_existe', 'Ese cambio programado no existe'); if (!x.activa) no(409, 'acabada', 'Ya acabó o se canceló'); Object.assign(x, { activa: false, siguiente: null, cancelada: { quien: ses.usuario, cuando: new Date().toISOString() } }); emitir('programada', x); },
     reportes: () => D.reportes(), reporte: ({ p }) => D.reporte(p.mes) ?? no(404, 'no_hay', 'De ese mes no hay datos'), tendencias: () => D.tendencias(),
-    // Bloqueos (1.9): como el núcleo, lee la lista, niega antes del PIN y solo dice «hecha» si la leyó de vuelta.
+    // Bloqueos: como el núcleo, lee la lista, niega antes del PIN y solo dice «hecha» si la leyó de vuelta.
     bloqueosWifi: () => ({ estado: bloqueo.estado, motivo: bloqueo.estado === 'listo' ? null : MOTIVO_BLOQUEO[bloqueo.estado][0], faltan: bloqueo.estado === 'no_configurado' ? ['llave', 'huella', 'intocables'] : [], leido: bloqueo.estado === 'no_configurado' || bloqueo.nunca ? null : D.hace(bloqueo.estado === 'listo' ? 0 : 95), bloqueados: bloqueo.estado === 'no_configurado' || bloqueo.nunca ? null : bloqueados, intocables: bloqueo.estado === 'no_configurado' ? null : D.intocables, porHora: { maximo: 5, quedan: bloqueo.quedan, libre: bloqueo.quedan ? null : D.hace(-22) },
       avisos: AVISOS_BLOQUEO.map((x) => x[0]), enCurso: cambiosB.find((x) => x.fase === 'en_curso') ?? null, ultimo: null, textos: { ...(bloqueo.estado === 'listo' ? {} : { motivo: { clave: MOTIVO_BLOQUEO[bloqueo.estado][1], datos: {} } }), ...Object.fromEntries(AVISOS_BLOQUEO.map((x, i) => [`avisos.${i}`, { clave: x[1], datos: x[2] ?? {} }])) } }),
     puedeBloquear: ({ p }) => {
@@ -419,7 +419,7 @@ export function crear() {
         : (a === 'poe_apagar' || a === 'poe_reiniciar') && x.poe?.estado === 'apagado' ? ['poe_ya_apagado', 'La energía ya está apagada'] : a === 'poe_prender' && x.poe?.estado !== 'apagado' ? ['poe_ya_prendido', 'La energía ya está prendida'] : null;
       const DE_PUERTO = ['apagar', 'prender', 'bounce', 'descripcion', 'vlan', 'poe_apagar', 'poe_prender', 'poe_reiniciar', 'probar_cable'];
       return [...e.puertos.map((x) => ({ puerto: x.puerto, acciones: DE_PUERTO.filter((a) => !porque(x, a)), aviso: avisoDe(x), motivoNo: null, noAplica: DE_PUERTO.flatMap((accion) => { const m = porque(x, accion); return m ? [{ accion, motivo: m[1], textos: { motivo: { clave: `accion.no_aplica.${m[0]}`, datos: m[2] ?? {} } } }] : []; }),
-        programables: x.protegido?.bloquea.length || ['Gi0/1', 'Gi0/3'].includes(x.puerto) ? [] : x.protegido ? DE_PUERTO.filter((a) => ['bounce', 'poe_reiniciar'].includes(a)) : DE_PUERTO, noProgramable: x.protegido?.bloquea.length || ['Gi0/1', 'Gi0/3'].includes(x.puerto) ? `En ${x.puerto} no se programa nada: está protegido` : null, limitadas: porque(x, 'probar_cable') ? [] : [{ accion: 'probar_cable', estado: 'sin_comprobar', motivo: 'No se sabe si el switch permite «Probar cable»: necesita ccdTdrIfAction en su vista de escritura', textos: { motivo: { clave: 'accion.limitada.sin_comprobar', datos: { accion: 'probar_cable', vista: 'ccdTdrIfAction' } } } }] })), { puerto: null, acciones: ['guardar'], aviso: null, motivoNo: null, noAplica: [], limitadas: [], programables: [], noProgramable: 'Guardar no se programa' }];
+        programables: x.protegido?.bloquea.length || ['Gi0/8', 'Gi0/2'].includes(x.puerto) ? [] : x.protegido ? DE_PUERTO.filter((a) => ['bounce', 'poe_reiniciar'].includes(a)) : DE_PUERTO, noProgramable: x.protegido?.bloquea.length || ['Gi0/8', 'Gi0/2'].includes(x.puerto) ? `En ${x.puerto} no se programa nada: está protegido` : null, limitadas: porque(x, 'probar_cable') ? [] : [{ accion: 'probar_cable', estado: 'sin_comprobar', motivo: 'No se sabe si el switch permite «Probar cable»: necesita ccdTdrIfAction en su vista de escritura', textos: { motivo: { clave: 'accion.limitada.sin_comprobar', datos: { accion: 'probar_cable', vista: 'ccdTdrIfAction' } } } }] })), { puerto: null, acciones: ['guardar'], aviso: null, motivoNo: null, noAplica: [], limitadas: [], programables: [], noProgramable: 'Guardar no se programa' }];
     },
     ejecutarAccion: ({ b, ses }) => { // como validar() y Ejecutar() del ejecutor, en su orden
       if (b.accion === 'guardar' && b.puerto) no(400, 'puerto', '«guardar» no lleva puerto');

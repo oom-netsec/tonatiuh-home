@@ -27,7 +27,7 @@
   // Pedirle la configuración al equipo (ahora, arranque) le escribe por SNMP: solo quien administra.
   const enVivo = (id: string | null) => id === 'ahora' || id === 'arranque';
   const NO_VIVO = di('operacion.compararCorreAhoraArranque');
-  // Lo dice cada equipo (contrato 1.5) o la primera respuesta que lo traiga, si aún no se sabía.
+  // Lo dice cada equipo o la primera respuesta que lo traiga, si aún no se sabía.
   let vistos = $state<Record<string, string>>({}), notas = $state<Record<string, string>>({});
   const sinCopias = (e: E['RespaldosEquipo']) => e.enVivo === false || e.equipo in vistos;
   const lado = (e: E['RespaldosEquipo']) => lados[e.equipo] ?? (sesion.esAdmin && !sinCopias(e) ? { a: textos(e)[0]?.id ?? 'arranque', b: 'ahora', pa: sw.datos?.puertos[0]?.puerto ?? '', pb: sw.datos?.puertos[1]?.puerto ?? '' } : { a: textos(e)[1]?.id ?? '', b: textos(e)[0]?.id ?? '', pa: sw.datos?.puertos[0]?.puerto ?? '', pb: sw.datos?.puertos[1]?.puerto ?? '' });

@@ -18,7 +18,7 @@
   // El bloque es el grupo en que está su tarjeta en el diagrama: los de la app anterior se importaron como grupos.
   const dia = usarDiagrama();
   const bloqueDe = $derived.by(() => { const g = new Map((dia.datos?.grupos ?? []).map((x) => [x.id, x.titulo])); return new Map((dia.datos?.nodos ?? []).flatMap((n) => (n.grupo && g.has(n.grupo) ? [[n.equipo, g.get(n.grupo)!] as const] : []))); });
-  /** Con MAC no está libre aunque no tenga equipo (contrato 1.2) */
+  /** Con MAC no está libre aunque no tenga equipo */
   const libre = (d: E['Direccion']) => d.modo === 'libre' && !d.mac;
   /** Desde aquí reparte el módem: lo libre de antes sirve para una IP fija; lo de después, no. */
   const delModem = (d: E['Direccion']) => num(d.ip) >= num(r.datos?.dhcpDesde ?? '');

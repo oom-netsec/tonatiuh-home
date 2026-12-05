@@ -1,4 +1,4 @@
-// Alta de cámaras ONVIF y RTSP (contrato 1.13): descubrir, probar y dar de alta. La contraseña de la prueba no se guarda ni se muestra de vuelta.
+// Alta de cámaras ONVIF y RTSP: descubrir, probar y dar de alta. La contraseña de la prueba no se guarda ni se muestra de vuelta.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { entrar, expect, ir, test, uid } from './base';

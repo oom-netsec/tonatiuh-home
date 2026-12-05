@@ -1,5 +1,5 @@
 <script lang="ts" generics="T">
-  // En fichas (teléfono) no se ve el encabezado de la tabla: aquí se elige la columna y el sentido (1.20).
+  // En fichas (teléfono) no se ve el encabezado de la tabla: aquí se elige la columna y el sentido.
   import { di } from '#lib/idioma/idioma.svelte';
   import type { Orden } from './orden.svelte';
   import { fichas } from './fichas.svelte';

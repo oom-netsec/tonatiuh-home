@@ -1,5 +1,5 @@
 <script lang="ts">
-  // El agente de una PC o servidor (contrato 1.14). Solo para quien administra. La contraseña nueva vive solo aquí, mientras se ve:
+  // El agente de una PC o servidor. Solo para quien administra. La contraseña nueva vive solo aquí, mientras se ve:
   // ni en el estado compartido, ni en la dirección, ni en el historial; al cerrarla o salir, se pierde.
   import { di } from '#lib/idioma/idioma.svelte';
   import { untrack } from 'svelte';

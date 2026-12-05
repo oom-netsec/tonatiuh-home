@@ -1,4 +1,4 @@
-// Lo que se le mandó a un equipo: en progreso → completado o falló, en todas las pantallas (contrato 1.6).
+// Lo que se le mandó a un equipo: en progreso → completado o falló, en todas las pantallas.
 // Del switch corre una acción a la vez; las tareas (respaldo, lectura en vivo, luz) van aparte y no bloquean a nadie.
 import { di } from '#lib/idioma/idioma.svelte';
 import { api, pedir, type E } from '#lib/api/cliente';

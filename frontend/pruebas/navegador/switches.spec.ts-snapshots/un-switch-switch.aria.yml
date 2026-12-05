@@ -30,14 +30,14 @@
   - definition: /\d+ d/
   - term: Cambios de STP
   - definition: "3"
-  - 'button /1 Módem, Gi0\/1: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale 0\.4 Mb\/s, protegido/'
-  - 'button /2 Servidor, Gi0\/2: arriba a \d+ Mb\/s, entra 4\.0 Mb\/s, sale 9\.0 Mb\/s/'
-  - 'button /3 Estación de trabajo, Gi0\/3: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale \d+ Mb\/s, protegido/'
-  - 'button /4 Router del estudio, Gi0\/4: arriba a \d+ Mb\/s, entra 0\.4 Mb\/s, sale 0\.1 Mb\/s/'
+  - 'button /1 Disco de red, Gi0\/1: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale 0\.4 Mb\/s/'
+  - 'button /2 Servidor, Gi0\/2: arriba a \d+ Mb\/s, entra 4\.0 Mb\/s, sale 9\.0 Mb\/s, protegido/'
+  - 'button /3 Estación de trabajo, Gi0\/3: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale \d+ Mb\/s/'
+  - 'button /4 Router TP-Link, Gi0\/4: arriba a \d+ Mb\/s, entra 0\.4 Mb\/s, sale 0\.1 Mb\/s/'
   - 'button /5 Grabador, Gi0\/5: arriba a \d+ Mb\/s, entra 9\.0 Mb\/s, sale 3\.0 Mb\/s/'
   - 'button /6 Televisión, Gi0\/6: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale 6\.0 Mb\/s/'
   - 'button /7 Consola, Gi0\/7: arriba a \d+ Mb\/s, entra 0\.1 Mb\/s, sale \d+ Mb\/s, lento/'
-  - 'button /8 Disco de red, Gi0\/8: arriba a \d+ Mb\/s, entra 3\.0 Mb\/s, sale 8\.0 Mb\/s/'
+  - 'button /8 Módem, Gi0\/8: arriba a \d+ Mb\/s, entra 3\.0 Mb\/s, sale 8\.0 Mb\/s, protegido/'
   - 'button /9 AP Norte, Gi0\/9: arriba a \d+ Mb\/s, entra 6\.0 Mb\/s, sale 2\.0 Mb\/s/'
   - 'button /\d+ AP Centro, Gi0\/\d+: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale \d+ Mb\/s/'
   - 'button /\d+ AP Sur, Gi0\/\d+: arriba a \d+ Mb\/s, entra 8\.0 Mb\/s, sale 4\.0 Mb\/s/'
@@ -59,10 +59,10 @@
         - columnheader "Errores"
         - columnheader "Descartes"
     - rowgroup:
-      - row /Gi0\/1 Módem \d+,\d+ Mb\/s 1 \d+ Mb\/s 0\.4 Mb\/s buscando 0 0/:
+      - row /Gi0\/1 Disco de red \d+,\d+ Mb\/s 1 \d+ Mb\/s 0\.4 Mb\/s buscando 0 0/:
         - cell "Gi0/1":
           - button "Gi0/1"
-        - cell "Módem"
+        - cell "Disco de red"
         - cell /\d+,\d+ Mb\/s/
         - cell "1"
         - cell /\d+ Mb\/s/
@@ -92,10 +92,10 @@
         - cell "buscando"
         - cell "0"
         - cell "0"
-      - row /Gi0\/4 Router del estudio \d+,\d+ Mb\/s troncal 0\.4 Mb\/s 0\.1 Mb\/s buscando 0 0/:
+      - row /Gi0\/4 Router TP-Link \d+,\d+ Mb\/s troncal 0\.4 Mb\/s 0\.1 Mb\/s buscando 0 0/:
         - cell "Gi0/4":
           - button "Gi0/4"
-        - cell "Router del estudio"
+        - cell "Router TP-Link"
         - cell /\d+,\d+ Mb\/s/
         - cell "troncal"
         - cell "0.4 Mb/s"
@@ -136,10 +136,10 @@
         - cell "buscando"
         - cell /\d+/
         - cell "0"
-      - row /Gi0\/8 Disco de red \d+,\d+ Mb\/s 1 3\.0 Mb\/s 8\.0 Mb\/s buscando 0 0/:
+      - row /Gi0\/8 Módem \d+,\d+ Mb\/s 1 3\.0 Mb\/s 8\.0 Mb\/s buscando 0 0/:
         - cell "Gi0/8":
           - button "Gi0/8"
-        - cell "Disco de red"
+        - cell "Módem"
         - cell /\d+,\d+ Mb\/s/
         - cell "1"
         - cell "3.0 Mb/s"

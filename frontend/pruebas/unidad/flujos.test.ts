@@ -1,4 +1,4 @@
-// Flujos de video (contrato 1.13): ONVIF y RTSP se reconocen y nunca se vuelven Dahua.
+// Flujos de video: ONVIF y RTSP se reconocen y nunca se vuelven Dahua.
 import { describe, expect, it } from 'vitest';
 import { armar, videoDe } from '../../src/lib/equipos/flujos';
 

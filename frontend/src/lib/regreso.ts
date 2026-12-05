@@ -1,4 +1,4 @@
-// Regreso adaptativo (1.20): la página de un equipo regresa a donde se entró. `desde` va en la dirección para que sobreviva a recargar.
+// Regreso adaptativo: la página de un equipo regresa a donde se entró. `desde` va en la dirección para que sobreviva a recargar.
 import { SECCIONES } from './secciones';
 
 const EQUIPO = /^\/equipos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, MAC = /^\/red\/expediente\/[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;

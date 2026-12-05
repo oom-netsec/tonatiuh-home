@@ -44,7 +44,7 @@ function alDia() {
   setTimeout(no, 75_000);
 }
 
-/** El 409 dice con qué (contrato 1.4); si no lo dice, queda solo su mensaje. */
+/** El 409 dice con qué; si no lo dice, queda solo su mensaje. */
 function ocupado(f: Falla) {
   const d = f.detalle;
   if (f.codigo !== 'ocupado' || typeof d?.id !== 'string' || typeof d.accion !== 'string' || !(d.accion in ACCION)) return;
@@ -52,7 +52,7 @@ function ocupado(f: Falla) {
   curso.llega({ id: d.id, accion: d.accion as Nombre, puerto: typeof d.puerto === 'string' ? d.puerto : null, fase: 'en_curso', antes: null, despues: null, detalle: '', inicio, fin: null, duraS: typeof d.restanteS === 'number' ? Math.max(1, Math.round(lleva + d.restanteS)) : undefined });
 }
 
-/** `clave`: el switch, si no es el principal (contrato 1.12). */
+/** `clave`: el switch, si no es el principal. */
 export function pedirAccion(accion: Nombre, puerto: E['Puerto'] | null, sw: E['Switch'], disponible?: E['AccionDisponible'], clave?: string) {
   const t = TEXTO[accion], quien = puerto?.puerto ?? null;
   ui.pin = {

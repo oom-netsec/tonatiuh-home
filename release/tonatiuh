@@ -151,6 +151,7 @@ plan() {
   paso() { decir "  $n. $*"; n=$((n + 1)); }
   if [ -z "$MOTOR" ]; then
     if [ -n "$(repo_docker)" ]; then paso "agregar el repo oficial de Docker (download.docker.com/linux/$(repo_docker)) e instalar $(paquetes_motor)"
+    elif [ "$GESTOR" = pacman ]; then paso "actualizar Arch entero (pacman -Syu: Arch no admite instalar sin actualizar; eso no se deshace) e instalar el motor con pacman: $(paquetes_motor)"
     else paso "instalar el motor con $GESTOR: $(paquetes_motor)"; fi
   fi
   paso "crear $RAIZ y sus carpetas (datos, configuración y secretos propios de Tonatiuh)"
@@ -242,6 +243,7 @@ poner_motor() {
     [ -e "$SIS$d" ] || anotar estado "$SIS$d"
   done
   [ "$GESTOR" != apt ] || [ -n "$(repo_docker)" ] || apt-get update   # las imágenes cloud traen la lista de paquetes vacía
+  [ "$GESTOR" != pacman ] || pacman -Syu --noconfirm   # Arch no admite instalar sin actualizar (la base de la imagen envejece)
   # shellcheck disable=SC2046  # una palabra por paquete
   instalar_paquetes $(paquetes_motor)
   case $MOTOR_DISTRO:$INIT in

@@ -47,6 +47,9 @@ write_files:
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
   - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; systemctl status sshd --no-pager -l 2>&1 | tail -15; } >/dev/ttyS0 2>&1 || true"]
+  # sin DNS en la red aislada algunas imágenes no crean resolv.conf, y sin él el DNS de Podman (aardvark-dns) no arranca
+  - [sh, -c, "[ -e /etc/resolv.conf ] || echo 'nameserver 10.0.2.3' >/etc/resolv.conf"]
+  - [sh, -c, "command -v systemd-run >/dev/null && systemd-run --on-active=90 sh -c '{ echo == a los 90 s; systemctl status sshd cloud-final --no-pager -l | tail -40; } >/dev/ttyS0 2>&1' || true"]
 runcmd:
   - [sh, /usr/local/sbin/red-simulada.sh]
   - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]
@@ -132,7 +135,7 @@ bien "reinicio: todo volvió solo y los datos siguen"
 # los respaldos que dejan useradd y groupdel del sistema (/etc/passwd-, /etc/group-…) no son de Tonatiuh
 sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt" | grep -vxE '/etc/(passwd|group|shadow|gshadow|subuid|subgid)-')
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
-quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null && $m ps -aq --filter label=proyecto=tonatiuh-producto && $m images -q --filter label=proyecto=tonatiuh-producto && $m volume ls -q --filter label=proyecto=tonatiuh-producto; done; true')
+quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true')
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"
 bien "desinstalado sin dejar nada"
 verde=1; echo "  ✓ $celda: verde"

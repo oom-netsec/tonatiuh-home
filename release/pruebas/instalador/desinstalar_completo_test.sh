@@ -19,6 +19,7 @@ for d in debian-13 alpine-3.23; do
     bien "$d: el manifiesto se queda solo con los datos" || mal "$d: manifiesto: $(cat "$RAIZ/instalacion.json")"
   grep -qx 'imagen-ajena:1' "$ESTADO/imagenes" && ! grep -q tonatiuh-producto "$ESTADO/imagenes" && bien "$d: quita sus imágenes y deja la ajena" || mal "$d: imágenes: $(cat "$ESTADO/imagenes")"
   grep -q 'docker compose .* down' "$LOG" && bien "$d: baja los contenedores con su proyecto" || mal "$d: no bajó los contenedores"
+  grep -q "^docker ps -aq --filter label=proyecto=tonatiuh-producto" "$LOG" && bien "$d: aunque compose down falle, busca sus contenedores por etiqueta" || mal "$d: no buscó sus contenedores por etiqueta"
   grep -q "^docker network ls -q --filter label=proyecto=tonatiuh-producto" "$LOG" && grep -q "^docker volume ls -q --filter label=proyecto=tonatiuh-producto" "$LOG" &&
     bien "$d: busca y quita las redes y volúmenes con su etiqueta (Podman no los quita con down)" || mal "$d: no buscó redes ni volúmenes con su etiqueta"
   # reinstalar sobre los datos y luego borrarlo todo

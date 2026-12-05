@@ -493,10 +493,14 @@ desinstalar() {
     [ "$r" = "borrar datos" ] || morir "no se escribió «borrar datos»: no se tocó nada"
   fi
   detectar_motor
-  [ -z "$MOTOR" ] || [ ! -f "$RAIZ/compose/compose.yml" ] ||
-    $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" down --remove-orphans >/dev/null 2>&1 || true
-  # Podman, vía compose, no siempre quita las redes ni los volúmenes con down: se quitan los que llevan nuestra etiqueta, y nada más
+  if [ -n "$MOTOR" ] && [ -f "$RAIZ/compose/compose.yml" ]; then
+    $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" down --remove-orphans >"$RAIZ/.down" 2>&1 ||
+      decir "compose down falló ($(tail -1 "$RAIZ/.down")): se quitan uno por uno"
+    rm -f "$RAIZ/.down"
+  fi
+  # aunque down falle (Podman vía compose), se quitan los contenedores, redes y volúmenes con nuestra etiqueta, y nada más
   if [ -n "$MOTOR" ]; then
+    for x in $($MOTOR ps -aq --filter "label=proyecto=$ETIQUETA" 2>/dev/null); do $MOTOR rm -f "$x" >/dev/null 2>&1 || true; done
     for o in network volume; do
       for x in $($MOTOR $o ls -q --filter "label=proyecto=$ETIQUETA" 2>/dev/null); do $MOTOR $o rm "$x" >/dev/null 2>&1 || true; done
     done

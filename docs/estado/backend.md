@@ -35,11 +35,21 @@
 - El ejecutor arranca sano sin switch, EWC, Bambu ni TFTP: obligatorios solo `socket` y `diario` (más la `llave` del socket, que pone el instalador). Sin `pin`, el archivo va junto al diario. Un switch o un Bambu a medias se dice en el log y no detiene el arranque. Cada escritura sin su bloque responde `no_configurado`; `POST /pin/fijar` funciona siempre.
 - El recolector arranca sin archivo de secretos; el núcleo, con solo lo de la instalación.
 
+## Hecho (auditoría de cierre)
+
+- Primer arranque: el código se gasta con el primer canje bueno (vuelve a servir si su ficha vence sin terminar), `Terminar` va bajo candado de principio a fin, y el PIN se fija al final: reintentar con la misma ficha termina bien, sin repetir la cuenta ni el PIN. El código se sortea uniforme sobre las 31 letras y cifras sin ambiguos.
+- La copia cifrada prepara sus archivos junto a las copias, no en `/tmp` (en el contenedor es un tmpfs de 64 MB).
+- `GET /red/observados` ya no lo ve la pared: trae las IP y MAC de toda la red.
+- `descubre`: ignora las interfaces de VPN (`wg*`, `tun*`, `tap*`, `tailscale*`, `zt*`), toma la ruta por defecto de menor métrica, y al recortar a /22 solo salta la red y la difusión reales.
+- Decisión: `POST /equipos/por-aprobar/todos` sigue sin PIN. Aprobar no escribe en ningún aparato, queda en la bitácora y se deshace quitando el equipo del inventario; el PIN es para lo que cambia la red.
+
 ## Pendiente
 
 Nada.
 
 ## No se hará en 0.1
+
+- La zona `Etc/GMT+6` de las pruebas se queda. Por qué: es un desfase genérico (−06:00, el de buena parte de América Central y del Norte), no una ciudad; cambiarla obliga a recalcular a mano unas 25 pruebas de programadas, permisos y agenda que fijan horas en UTC, con riesgo de romper lo que cuidan (el horario de verano y los saltos de reloj) a cambio de una pista muy débil.
 
 - El subcomando `recolector -wsd` se queda, aunque desde 0.1 WS-Discovery lo hace el descubridor. Por qué: no estorba, tiene su prueba, y quitarlo sin que Release confirme que ninguna pieza lo llama podría romper una instalación. Se quita en 0.2.
 - Un agente de referencia: 0.1 publica el protocolo y un ejemplo mínimo (`docs/agentes.md`). Por qué: lo decidió el arquitecto (diseño, §12 bis); el agente de referencia queda para después de la 1.0.

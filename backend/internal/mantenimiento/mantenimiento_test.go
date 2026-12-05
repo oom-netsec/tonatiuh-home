@@ -117,3 +117,47 @@ func TestRespaldo(t *testing.T) {
 		t.Fatal("sin destinatarios no se respalda en claro")
 	}
 }
+
+// #5: la copia no usa el /tmp del proceso (en el contenedor es un tmpfs de 64 MB): con TMPDIR inservible, igual sale.
+func TestRespaldoSinTmp(t *testing.T) {
+	ro := t.TempDir()
+	os.Chmod(ro, 0o500)
+	t.Cleanup(func() { os.Chmod(ro, 0o700) })
+	t.Setenv("TMPDIR", ro)
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	r := Respaldo{Destino: filepath.Join(d, "copias"), Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC) },
+		Preparar: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	if l, _ := os.ReadDir(filepath.Join(d, "copias")); len(l) != 1 {
+		t.Fatal("solo la copia; lo temporal se va", l)
+	}
+}
+
+// Mutante: si cambia la CA, el certificado del servidor se vuelve a emitir con la nueva.
+func TestCambioDeCAReemite(t *testing.T) {
+	d := t.TempDir()
+	ahora := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	m := CertMQTT{Carpeta: d, Nombres: []string{"tonatiuh.local"}, Ahora: func() time.Time { return ahora }}
+	if _, err := m.Revisar(); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(d, "ca.crt"))
+	os.Remove(filepath.Join(d, "ca.key"))
+	otra := t.TempDir()
+	if _, err := (CertMQTT{Carpeta: otra, Ahora: m.Ahora}).Revisar(); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"ca.crt", "ca.key"} { // otra CA, como si alguien la cambiara a mano
+		b, _ := os.ReadFile(filepath.Join(otra, n))
+		os.WriteFile(filepath.Join(d, n), b, 0o600)
+	}
+	if hizo, err := m.Revisar(); !hizo || err != nil {
+		t.Fatal("con otra CA, el del servidor ya no vale: se reemite", hizo, err)
+	}
+	if certDe(t, filepath.Join(d, "servidor.crt")).CheckSignatureFrom(certDe(t, filepath.Join(d, "ca.crt"))) != nil {
+		t.Fatal("firmado por la CA de ahora")
+	}
+}

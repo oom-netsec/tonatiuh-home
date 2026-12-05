@@ -73,13 +73,11 @@ func (s *Servidor) ReclamarPrimerArranque(_ context.Context, q api.ReclamarPrime
 	return api.ReclamarPrimerArranque200JSONResponse{Ficha: f, Vence: vence}, nil
 }
 
-// TerminarPrimerArranque: PIN en el ejecutor, la cuenta admin, los ajustes, y la ficha se gasta. Si algo falla antes del final, la ficha
-// sigue valiendo hasta que venza.
+// TerminarPrimerArranque: la cuenta admin, su idioma, los ajustes y, al final, el PIN en el ejecutor; todo bajo el candado del primer
+// arranque (Hacer). Si algo falla, la ficha sigue valiendo y reintentar con ella no repite lo ya hecho: la cuenta creada con esa ficha
+// se reusa, y el PIN va al final porque fijarlo dos veces da 409.
 func (s *Servidor) TerminarPrimerArranque(ctx context.Context, q api.TerminarPrimerArranqueRequestObject) (api.TerminarPrimerArranqueResponseObject, error) {
 	b := q.Body
-	if err := s.Primer.Validar(b.Ficha); err != nil {
-		return nil, err
-	}
 	a := Ajustes{Idioma: "es", Velocidad: true, Proveedor: o(b.Proveedor, ""), Casa: o(b.Casa, "")}
 	if b.Idioma != nil {
 		a.Idioma = string(*b.Idioma)
@@ -88,24 +86,41 @@ func (s *Servidor) TerminarPrimerArranque(ctx context.Context, q api.TerminarPri
 		a.Velocidad = *b.Velocidad
 	}
 	desde := s.actor(ctx).Desde
-	if err := s.Acciones.FijarPIN(ctx, b.Pin); err != nil {
-		return nil, err
-	}
-	c, err := s.Sesiones.Crear(ctx, sesiones.Datos{Usuario: b.Admin.Usuario, Nombre: b.Admin.Usuario, Rol: sesiones.Admin, Contrasena: &b.Admin.Contrasena}, "primer arranque", desde)
+	err := s.Primer.Hacer(b.Ficha, func() error {
+		h := &s.primerHecho
+		if h.ficha != b.Ficha || h.usuario != b.Admin.Usuario {
+			c, err := s.Sesiones.Crear(ctx, sesiones.Datos{Usuario: b.Admin.Usuario, Nombre: b.Admin.Usuario, Rol: sesiones.Admin, Contrasena: &b.Admin.Contrasena}, "primer arranque", desde)
+			if err != nil {
+				return err
+			}
+			*h = primerHecho{ficha: b.Ficha, usuario: b.Admin.Usuario, cuenta: c.ID}
+		}
+		if err := s.Sesiones.PonerIdioma(ctx, h.cuenta, a.Idioma); err != nil {
+			return err
+		}
+		j, _ := json.Marshal(a)
+		t := s.rutaAjustes()
+		_ = os.Remove(t + ".nuevo")
+		if err := errors.Join(os.WriteFile(t+".nuevo", j, 0o640), os.Chmod(t+".nuevo", 0o640), os.Rename(t+".nuevo", t)); err != nil { // el recolector lo lee por grupo
+			return err
+		}
+		if h.pin == b.Pin { // ya puesto con esta ficha: falló lo de después (guardar que se terminó)
+			return nil
+		}
+		if err := s.Acciones.FijarPIN(ctx, b.Pin); err != nil {
+			return err
+		}
+		h.pin = b.Pin
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	j, _ := json.Marshal(a)
-	t := s.rutaAjustes()
-	if err := s.Sesiones.PonerIdioma(ctx, c.ID, a.Idioma); err != nil {
-		return nil, err
-	}
-	_ = os.Remove(t + ".nuevo")
-	if err := errors.Join(os.WriteFile(t+".nuevo", j, 0o640), os.Chmod(t+".nuevo", 0o640), os.Rename(t+".nuevo", t)); err != nil { // el recolector lo lee por grupo
-		return nil, err
-	}
-	return api.TerminarPrimerArranque204Response{}, s.Primer.Terminar(b.Ficha)
+	return api.TerminarPrimerArranque204Response{}, nil
 }
+
+// primerHecho: lo que ya hizo el asistente con una ficha, para que reintentar no lo repita. Solo se toca bajo el candado del primer arranque.
+type primerHecho struct{ ficha, usuario, cuenta, pin string }
 
 // leerCA de una ruta o de una URL de la puerta (Caddy guarda su CA 0600 con otro usuario: el núcleo no la puede leer del disco).
 func leerCA(donde string) ([]byte, error) {

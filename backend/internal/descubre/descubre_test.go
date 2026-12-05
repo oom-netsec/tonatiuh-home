@@ -16,23 +16,40 @@ const rutas = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\
 
 func TestBarridoTope(t *testing.T) {
 	ifaces := []Interfaz{{Nombre: "docker0", Red: netip.MustParsePrefix("172.17.0.1/16")}, {Nombre: "eth0", Red: netip.MustParsePrefix("198.51.100.77/16")}}
-	p, err := Subred(strings.NewReader(rutas), ifaces)
+	p, real, err := Subred(strings.NewReader(rutas), ifaces)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p != netip.MustParsePrefix("198.51.100.0/22") {
-		t.Fatal("una /16 se acota a las 1024 de alrededor de la propia IP:", p)
+	if p != netip.MustParsePrefix("198.51.100.0/22") || real != netip.MustParsePrefix("198.51.0.0/16") {
+		t.Fatal("una /16 se acota a las 1024 de alrededor de la propia IP:", p, real)
 	}
-	l := Direcciones(p, netip.MustParseAddr("198.51.100.77"))
-	if len(l) > 1024 || slices.Contains(l, netip.MustParseAddr("198.51.100.77")) || slices.Contains(l, netip.MustParseAddr("198.51.100.0")) || slices.Contains(l, netip.MustParseAddr("198.51.103.255")) {
-		t.Fatal("sin la propia, la de red ni la de difusión", len(l))
+	l := Direcciones(p, real, netip.MustParseAddr("198.51.100.77"))
+	if len(l) != 1023 || slices.Contains(l, netip.MustParseAddr("198.51.100.77")) {
+		t.Fatal("sin la propia", len(l))
 	}
-	if !slices.Contains(l, netip.MustParseAddr("198.51.101.1")) {
-		t.Fatal(len(l))
+	if !slices.Contains(l, netip.MustParseAddr("198.51.100.0")) || !slices.Contains(l, netip.MustParseAddr("198.51.103.255")) {
+		t.Fatal("los extremos de la /22 no son la red ni la difusión de la /16: se barren")
 	}
-	p, _ = Subred(strings.NewReader(rutas), []Interfaz{{Nombre: "eth0", Red: netip.MustParsePrefix("192.0.2.10/24")}})
-	if p != netip.MustParsePrefix("192.0.2.0/24") || len(Direcciones(p, netip.MustParseAddr("192.0.2.10"))) != 253 {
-		t.Fatal(p)
+	p, real, _ = Subred(strings.NewReader(rutas), []Interfaz{{Nombre: "eth0", Red: netip.MustParsePrefix("192.0.2.10/24")}})
+	if l := Direcciones(p, real, netip.MustParseAddr("192.0.2.10")); p != netip.MustParsePrefix("192.0.2.0/24") || len(l) != 253 || slices.Contains(l, netip.MustParseAddr("192.0.2.0")) || slices.Contains(l, netip.MustParseAddr("192.0.2.255")) {
+		t.Fatal("en una /24, sin la de red ni la de difusión", p, len(l))
+	}
+}
+
+// #11: con varias rutas por defecto, la de menor métrica; las VPN no son la red de la casa.
+func TestRutaDeMenorMetricaSinVPN(t *testing.T) {
+	r := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
+		"wg0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n" +
+		"eth0\t00000000\t0100A8C0\t0003\t0\t0\t600\t00000000\t0\t0\t0\n" +
+		"wlan0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
+	ifaces := []Interfaz{{Nombre: "wg0", Red: netip.MustParsePrefix("203.0.113.2/32")}, {Nombre: "eth0", Red: netip.MustParsePrefix("192.0.2.10/24")}, {Nombre: "wlan0", Red: netip.MustParsePrefix("198.51.100.10/24")}}
+	if p, _, err := Subred(strings.NewReader(r), ifaces); err != nil || p != netip.MustParsePrefix("198.51.100.0/24") {
+		t.Fatal(p, err)
+	}
+	for _, n := range []string{"wg0", "tun0", "tailscale0", "zt5u4yvqfl"} {
+		if !Ignorada(n) {
+			t.Error(n)
+		}
 	}
 }
 
@@ -48,7 +65,7 @@ func TestNoBarreRedesDeContenedores(t *testing.T) {
 		}
 	}
 	solo := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\ndocker0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
-	if _, err := Subred(strings.NewReader(solo), []Interfaz{{Nombre: "docker0", Red: netip.MustParsePrefix("172.17.0.1/16")}}); err == nil {
+	if _, _, err := Subred(strings.NewReader(solo), []Interfaz{{Nombre: "docker0", Red: netip.MustParsePrefix("172.17.0.1/16")}}); err == nil {
 		t.Fatal("si la ruta por defecto es de un contenedor, no se barre nada")
 	}
 	arp := "IP address       HW type     Flags       HW address            Mask     Device\n" +

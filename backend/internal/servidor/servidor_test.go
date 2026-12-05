@@ -117,6 +117,9 @@ func (e *ejecutorFalso) Pedir(ctx context.Context, metodo, ruta string, datos, d
 		return nil
 	}
 	if x, es := datos.(ordenes.PIN); es && ruta == "/pin/fijar" {
+		if e.fijado != "" { // como el de verdad: con PIN puesto no se cambia por aquí
+			return fallo.Conflicto("pin_puesto", "Ya hay PIN: no se cambia desde el asistente").T("error.pin.puesto")
+		}
 		e.fijado = x.PIN
 		return nil
 	}

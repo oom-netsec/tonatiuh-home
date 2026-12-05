@@ -124,3 +124,28 @@ func TestHuellaCAPorURL(t *testing.T) {
 		t.Fatal("sin puerta, 503", w.Code)
 	}
 }
+
+// #2: si algo falla a la mitad, reintentar con la misma ficha termina bien (el PIN va al final y lo de antes no se repite).
+func TestTerminarSeReintenta(t *testing.T) {
+	b, c := primerBanco(t)
+	var f struct{ Ficha string }
+	b.bien(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/reclamar", cuerpo: map[string]any{"codigo": c}}, &f)
+	termina := map[string]any{"ficha": f.Ficha, "admin": map[string]any{"usuario": "duena", "contrasena": "una-contrasena-larga"}, "pin": "24681357"}
+	os.Chmod(b.ajustes, 0o500) // el disco falla después de crear la cuenta
+	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/terminar", cuerpo: termina}); w.Code/100 == 2 {
+		t.Fatal("no debió terminar", w.Code)
+	}
+	if b.ej.fijado != "" {
+		t.Fatal("el PIN va al final: con un paso fallido todavía no se fija")
+	}
+	os.Chmod(b.ajustes, 0o750)
+	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/terminar", cuerpo: termina}); w.Code != 204 {
+		t.Fatal("el reintento con la misma ficha termina", w.Code, w.Body)
+	}
+	if b.ej.fijado != "24681357" {
+		t.Fatal(b.ej.fijado)
+	}
+	if _, _, err := b.s.Sesiones.Entrar(ctx, "duena", "una-contrasena-larga", "192.0.2.9", "prueba"); err != nil {
+		t.Fatal(err)
+	}
+}

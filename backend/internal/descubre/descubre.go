@@ -4,6 +4,7 @@ package descubre
 
 import (
 	"bufio"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net/netip"
@@ -30,9 +31,9 @@ type Equipo struct {
 	Nombre string `json:"nombre,omitempty"`
 }
 
-// Ignorada: las interfaces de los contenedores, que no son la red de la casa.
+// Ignorada: las interfaces de los contenedores y de las VPN, que no son la red de la casa.
 func Ignorada(nombre string) bool {
-	for _, p := range []string{"docker", "podman", "br-", "veth", "cni", "virbr"} {
+	for _, p := range []string{"docker", "podman", "br-", "veth", "cni", "virbr", "wg", "tun", "tap", "tailscale", "zt"} {
 		if strings.HasPrefix(nombre, p) {
 			return true
 		}
@@ -40,36 +41,43 @@ func Ignorada(nombre string) bool {
 	return nombre == "lo"
 }
 
-// Subred que se barre: la de la interfaz de la ruta por defecto (/proc/net/route), acotada a 1024 direcciones alrededor de la propia.
-func Subred(rutas io.Reader, ifaces []Interfaz) (netip.Prefix, error) {
+// Subred que se barre: la de la interfaz de la ruta por defecto de menor métrica (/proc/net/route), acotada a 1024 direcciones
+// alrededor de la propia; y la subred real, para saber cuáles son su red y su difusión.
+func Subred(rutas io.Reader, ifaces []Interfaz) (barrer, real netip.Prefix, err error) {
 	s := bufio.NewScanner(rutas)
-	nombre := ""
+	nombre, metrica := "", uint64(1<<63)
 	for s.Scan() {
 		f := strings.Fields(s.Text())
-		if len(f) >= 8 && f[1] == "00000000" && f[7] == "00000000" && !Ignorada(f[0]) {
-			nombre = f[0]
-			break
+		if len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" || Ignorada(f[0]) {
+			continue
+		}
+		if m, err := strconv.ParseUint(f[6], 10, 64); err == nil && m < metrica {
+			nombre, metrica = f[0], m
 		}
 	}
 	if nombre == "" {
-		return netip.Prefix{}, errors.New("no hay ruta por defecto por una interfaz de la casa")
+		return barrer, real, errors.New("no hay ruta por defecto por una interfaz de la casa")
 	}
 	for _, i := range ifaces {
 		if i.Nombre != nombre || !i.Red.Addr().Is4() {
 			continue
 		}
-		bits := max(i.Red.Bits(), topeBits)
-		return netip.PrefixFrom(i.Red.Addr(), bits).Masked(), nil
+		real = i.Red.Masked()
+		return netip.PrefixFrom(i.Red.Addr(), max(i.Red.Bits(), topeBits)).Masked(), real, nil
 	}
-	return netip.Prefix{}, errors.New(nombre + " no tiene dirección IPv4")
+	return barrer, real, errors.New(nombre + " no tiene dirección IPv4")
 }
 
-// Direcciones de la subred que se tocan: sin la propia, la de red ni la de difusión.
-func Direcciones(p netip.Prefix, propia netip.Addr) []netip.Addr {
+// Direcciones que se tocan de barrer: sin la propia ni la de red y la de difusión de la subred real (una /22 recortada de una /16 no
+// tiene ni una ni otra en sus extremos).
+func Direcciones(barrer, real netip.Prefix, propia netip.Addr) []netip.Addr {
+	red := real.Masked().Addr()
+	a := red.As4()
+	n := binary.BigEndian.Uint32(a[:]) | (1<<(32-real.Bits()) - 1)
+	difusion := netip.AddrFrom4([4]byte(binary.BigEndian.AppendUint32(nil, n)))
 	var r []netip.Addr
-	a := p.Masked().Addr()
-	for x := a.Next(); p.Contains(x); x = x.Next() {
-		if p.Contains(x.Next()) && x != propia { // la última es la de difusión
+	for x := barrer.Masked().Addr(); barrer.Contains(x); x = x.Next() {
+		if x != propia && x != red && x != difusion {
 			r = append(r, x)
 		}
 	}

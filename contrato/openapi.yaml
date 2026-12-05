@@ -1242,7 +1242,6 @@ paths:
       x-roles:
       - admin
       - lector
-      - pared
       x-pin: false
       responses:
         '200':

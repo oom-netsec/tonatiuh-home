@@ -68,28 +68,29 @@ type Recolector interface {
 
 // Servidor junta los dominios detrás de la API.
 type Servidor struct {
-	c          Config
-	log        *slog.Logger
-	Sesiones   *sesiones.Servicio
-	Libro      *bitacora.Bitacora
-	Inventario *inventario.Inventario
-	Series     *series.Series
-	Vivo       *vivo.Vivo
-	Eventos    *eventos.Centro
-	Acciones   *acciones.Acciones
-	Respaldos  *respaldos.Respaldos
-	Silencios  *auditoria.Silencios
-	Juegos     *paneles.Paneles
-	Recolector Recolector
-	OUI        *oui.Lista
-	Tareas     *tareas.Registro
-	Agenda     *programadas.Servicio      // cambios programados
-	Bloqueos   *bloqueos.Servicio         // en el Wi-Fi
-	Software   *versiones.Servicio        // lo que cada equipo dice de sí mismo
-	Agentes    *agentes.Servicio          // credenciales de los agentes (1.14)
-	Propios    func() []informes.Hallazgo // lo que el núcleo sabe de sí mismo (bitácora)
-	Desde      time.Time                  // cuándo arrancó por primera vez esta versión (1.15); cero si no se sabe
-	Primer     *primer.Primer             // el asistente del primer arranque (0.1)
+	c           Config
+	log         *slog.Logger
+	Sesiones    *sesiones.Servicio
+	Libro       *bitacora.Bitacora
+	Inventario  *inventario.Inventario
+	Series      *series.Series
+	Vivo        *vivo.Vivo
+	Eventos     *eventos.Centro
+	Acciones    *acciones.Acciones
+	Respaldos   *respaldos.Respaldos
+	Silencios   *auditoria.Silencios
+	Juegos      *paneles.Paneles
+	Recolector  Recolector
+	OUI         *oui.Lista
+	Tareas      *tareas.Registro
+	Agenda      *programadas.Servicio      // cambios programados
+	Bloqueos    *bloqueos.Servicio         // en el Wi-Fi
+	Software    *versiones.Servicio        // lo que cada equipo dice de sí mismo
+	Agentes     *agentes.Servicio          // credenciales de los agentes (1.14)
+	Propios     func() []informes.Hallazgo // lo que el núcleo sabe de sí mismo (bitácora)
+	Desde       time.Time                  // cuándo arrancó por primera vez esta versión (1.15); cero si no se sabe
+	Primer      *primer.Primer             // el asistente del primer arranque (0.1)
+	primerHecho primerHecho
 
 	simulacros simulacros
 	configs    configs

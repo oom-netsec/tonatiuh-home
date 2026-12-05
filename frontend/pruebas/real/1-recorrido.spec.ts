@@ -29,7 +29,7 @@ test('entrada: contraseña mala, buena, salir y secciones con el teclado', async
   await page.getByRole('button', { name: 'Salir' }).click();
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   expect(espia.quejas).toEqual([]);
-  expect(espia.respuestas.map((x) => `${x.estado} ${x.metodo} ${x.ruta}`).filter((x) => !/^401 .*\/sesion$/.test(x))).toEqual([]);
+  expect(espia.respuestas.map((x) => `${x.estado} ${x.metodo} ${x.ruta}`).filter((x) => !/^401 .*\/sesion$/.test(x) && !/^503 GET .*\/primer-arranque$/.test(x))).toEqual([]); // sin puerta en el ensayo no hay CA: sin_datos.ca
 });
 
 for (const rol of ['admin', 'lector', 'pared'] as Rol[])

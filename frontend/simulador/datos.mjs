@@ -221,7 +221,7 @@ export const linea = () => [
 // Olas 4a y 5, sintéticas.
 const prog = (n, x) => ({ id: uid(n), valor: null, zona: 'UTC', quien: 'admin', creada: hace(60 * 24 * 14), activa: true, siguiente: null, cancelada: null, ultima: null, motivoNo: null, ...x });
 export const programadas = () => [
-  prog(921, { accion: 'poe_apagar', puerto: 'Gi0/9', cuando: { tipo: 'semanal', hora: '23:30', dias: ['lunes', 'martes'] }, siguiente: hace(-60 * 30), ultima: { tocaba: hace(60 * 24 * 5), cuando: null, resultado: 'no_se_hizo', accion: null, motivo: 'A esa hora la Pi no estaba corriendo', textos: { motivo: { clave: 'programada.no.apagado', datos: {} } } } }),
+  prog(921, { accion: 'poe_apagar', puerto: 'Gi0/9', cuando: { tipo: 'semanal', hora: '23:30', dias: ['lunes', 'martes'] }, siguiente: hace(-60 * 30), ultima: { tocaba: hace(60 * 24 * 5), cuando: null, resultado: 'no_se_hizo', accion: null, motivo: 'A esa hora Tonatiuh no estaba corriendo', textos: { motivo: { clave: 'programada.no.apagado', datos: {} } } } }),
   prog(922, { accion: 'bounce', puerto: 'Gi0/6', cuando: { tipo: 'una', fecha: hace(-60 * 24 * 3).slice(0, 10), hora: '04:00' }, siguiente: hace(-60 * 24 * 3), motivoNo: 'Gi0/6 tiene un plan sin cerrar', textos: { motivoNo: { clave: 'programada.no.plan', datos: { puerto: 'Gi0/6' } } } }),
   prog(923, { accion: 'prender', puerto: 'Gi0/16', cuando: { tipo: 'una', fecha: hace(60 * 24 * 2).slice(0, 10), hora: '08:00' }, activa: false, ultima: { tocaba: hace(60 * 24 * 2), cuando: hace(60 * 24 * 2), resultado: 'hecha', accion: uid(811), motivo: 'Se hizo', textos: { motivo: { clave: 'programada.hecha', datos: {} } } } }),
   // 1.16: vino de una importación con aviso; espera que el dueño la confirme con PIN

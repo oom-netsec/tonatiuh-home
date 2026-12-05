@@ -117,12 +117,12 @@ func elSwitch() *agentefalso.Agente {
 		v[".1.3.6.1.4.1.9.9.68.1.2.2.1.2."+i] = 1
 	}
 	for m, p := range map[int]int{1: 1, 4: 4, 0x10: 8, 0x71: 5, 0x50: 9, 0x51: 10, 0x99: 11, 0x52: 12, 0x53: 13, 0x54: 13, 0x55: 13} { // MAC → puerto
-		v[fmt.Sprintf(".1.3.6.1.2.1.17.4.3.1.2.2.0.94.0.0.%d", m)], v[fmt.Sprintf(".1.3.6.1.2.1.17.4.3.1.3.2.0.94.0.0.%d", m)] = p, 3
+		v[fmt.Sprintf(".1.3.6.1.2.1.17.4.3.1.2.0.0.94.0.83.%d", m)], v[fmt.Sprintf(".1.3.6.1.2.1.17.4.3.1.3.0.0.94.0.83.%d", m)] = p, 3
 		ip := m // 00:00:5e:00:53:71 ↔ 192.0.2.71
 		if x, err := strconv.Atoi(fmt.Sprintf("%x", m)); err == nil {
 			ip = x
 		}
-		v[fmt.Sprintf(".1.3.6.1.2.1.4.22.1.2.1.192.0.2.%d", ip)] = string([]byte{2, 0, 0x5e, 0, 0, byte(m)})
+		v[fmt.Sprintf(".1.3.6.1.2.1.4.22.1.2.1.192.0.2.%d", ip)] = string([]byte{0, 0, 0x5e, 0, 0x53, byte(m)})
 	}
 	a, _, err := agentefalso.Abrir(v)
 	no(err)

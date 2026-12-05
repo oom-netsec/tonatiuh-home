@@ -97,10 +97,10 @@ test('estados: sin configurar dice qué falta y no ofrece nada; lista nula no es
   await casa.sim({ silencio: true, bloqueo: { estado: 'no_configurado' } });
   await entrar(page, casa);
   await ir(page, casa, '/red/wifi');
-  await expect(blo(page)).toContainText('Falta en la Pi: la llave, la huella del controlador y la lista de intocables.');
+  await expect(blo(page)).toContainText('Falta en el servidor: la llave, la huella del controlador y la lista de intocables.');
   await expect(page.getByRole('button', { name: /^(Bloquear|Desbloquear)/ })).toHaveCount(0);
   await expect(blo(page)).not.toContainText('Nadie está bloqueado');
-  await expect((await abre(page, casa, TEL)).getByRole('status')).toContainText('no está configurado en la Pi');
+  await expect((await abre(page, casa, TEL)).getByRole('status')).toContainText('no está configurado en el ejecutor');
   await casa.sim({ bloqueo: { estado: 'no_contesta', nunca: true } });
   await ir(page, casa, '/red/wifi');
   await expect(blo(page)).toContainText('No se sabe a quién bloquea');

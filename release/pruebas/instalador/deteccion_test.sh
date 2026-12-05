@@ -39,4 +39,8 @@ preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; s=$(tonatiuh instalar --plan 2
 grep -q 'motor: podman;' <<<"$s" && bien "Podman 5.4 en Fedora" || mal "Podman: $s"
 preparar debian-13; echo riscv64 >"$ESTADO/arq"
 if s=$(tonatiuh instalar --plan 2>&1); then mal "riscv64 debía dar error"; else grep -q 'solo amd64 y arm64' <<<"$s" && bien "otra arquitectura: no" || mal "riscv64: $s"; fi
+# busybox (Alpine) no trae «sort -C»: la comparación de versiones no puede depender de él
+preparar alpine-3.23; rm -rf "$SIS/run/systemd"; con_docker 29.10.1
+falso sort 'case " $* " in *" -C "*) echo "sort: invalid option -- C" >&2; exit 1;; esac; exec /usr/bin/sort "$@"'
+s=$(tonatiuh instalar --plan 2>&1); grep -q 'motor: docker;' <<<"$s" && bien "Docker 29 se reconoce sin sort -C" || mal "sin sort -C: $(grep motor: <<<"$s")"
 fin deteccion

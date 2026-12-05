@@ -510,6 +510,34 @@ cargar_entorno() {
 }
 compose() { $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" "$@"; }
 
+# parar_motor: antes de quitar los paquetes del motor que instaló Tonatiuh, sus servicios (y sockets, que lo revivirían) se deshabilitan
+# y se detienen, y se espera a que de verdad paren (hasta un minuto): vivo, recrea su estado mientras se borra
+parar_motor() {
+  nuestros=$(printf '%s\n' "$lista" | sed -n 's/^\(paquete\|arrastre\) [a-z]*://p')
+  unidades=
+  for p in $nuestros; do
+    case $p in
+      docker.io | docker-ce | docker | moby-engine) unidades="$unidades docker.socket docker.service" ;;
+      containerd | containerd.io) unidades="$unidades containerd.service" ;;
+      podman) unidades="$unidades podman.socket podman.service podman-restart.service" ;;
+    esac
+  done
+  [ -n "$unidades" ] || return 0
+  if [ -d "$SIS/run/systemd/system" ]; then
+    for u in $unidades; do systemctl disable --now "$u" >/dev/null 2>&1 || systemctl stop "$u" >/dev/null 2>&1 || true; done
+    case "$unidades" in *containerd*) systemctl stop containerd.socket >/dev/null 2>&1 || true ;; esac
+    i=0
+    while [ $i -lt 30 ]; do
+      vivo=; for u in $unidades; do systemctl is-active --quiet "$u" 2>/dev/null && vivo=1; done
+      [ -n "$vivo" ] || return 0
+      sleep 2; i=$((i + 1))
+    done
+    decir "Los servicios del motor no terminaron de parar en un minuto; su estado puede quedar."
+  elif command -v rc-service >/dev/null 2>&1; then
+    for u in docker containerd; do rc-service "$u" stop >/dev/null 2>&1 || true; done
+  fi
+}
+
 desinstalar() {
   SI=0; BORRAR=0
   while [ $# -gt 0 ]; do case $1 in --si) SI=1 ;; --borrar-datos) BORRAR=1 ;; *) morir "desinstalar [--si] [--borrar-datos]" ;; esac; shift; done
@@ -592,6 +620,7 @@ desinstalar() {
     esac
   done
   if [ "$MOTOR_SE_QUEDA" = 0 ]; then
+    parar_motor
     for g in apt dnf zypper pacman apk; do
       ps=$(printf '%s\n' "$lista" | sed -n "s/^paquete $g://p" | tr '\n' ' ')
       [ -n "$ps" ] || continue

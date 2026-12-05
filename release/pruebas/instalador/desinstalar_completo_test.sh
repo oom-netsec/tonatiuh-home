@@ -79,6 +79,21 @@ motor
 grep -q "\"tipo\": \"estado\", \"valor\": \"$SIS/var/lib/docker\"" "$RAIZ/instalacion.json" && bien "anota el estado del motor que no existía" || mal "estado del motor sin anotar"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
 [ ! -e "$SIS/var/lib/docker" ] && [ ! -e "$SIS/opt/containerd" ] && bien "el estado del motor se va con él" || mal "quedó el estado del motor"
+# containerd tarda en morir y, mientras vive, recrea su estado: se detiene y deshabilita (con su socket), se espera a que pare
+# y se quita el paquete ANTES de borrar el estado
+motor; mkdir -p "$SIS/var/lib/containerd"; : >"$LOG"
+echo containerd >>"$ESTADO/paquetes"; sed -i '$d' "$RAIZ/instalacion.json"; printf '  {"tipo": "arrastre", "valor": "apt:containerd"},\n]}\n' >>"$RAIZ/instalacion.json"
+falso systemctl 'case "$1" in
+  stop) for u in "$@"; do case $u in containerd*) echo 3 >"$ESTADO/vivo-containerd";; esac; done;;
+  is-active) case "$*" in *containerd*) n=$(cat "$ESTADO/vivo-containerd" 2>/dev/null || echo 0); [ "$n" -gt 0 ] && { echo $((n - 1)) >"$ESTADO/vivo-containerd"; echo active; exit 0; }; exit 3;; esac; exit 3;;
+  is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null;; enable) echo "$3" >>"$ESTADO/habilitadas";;
+esac; exit 0'
+falso rm 'for x in "$@"; do case $x in */var/lib/containerd) [ "$(cat "$ESTADO/vivo-containerd" 2>/dev/null || echo 0)" -gt 0 ] && { /usr/bin/rm "$@"; mkdir -p "$x"; exit 0; };; esac; done; exec /usr/bin/rm "$@"'
+falso sleep 'exit 0'
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/dd" 2>&1 || mal "desinstalar falló: $(cat "$tmp/dd")"
+[ ! -e "$SIS/var/lib/containerd" ] && bien "containerd lento en morir: se espera a que pare y su estado se va" || mal "quedó /var/lib/containerd"
+l=$(grep -nE '^systemctl (disable --now|stop) .*containerd' "$LOG" | head -1 | cut -d: -f1); m=$(grep -n '^apt-get purge' "$LOG" | head -1 | cut -d: -f1)
+[ -n "$l" ] && [ -n "$m" ] && [ "$l" -lt "$m" ] && grep -q 'containerd.socket' "$LOG" && bien "detiene y deshabilita containerd y su socket antes de quitar los paquetes" || mal "orden: $(grep -E '^(systemctl|apt-get)' "$LOG" | tr '\n' ' ')"
 # el demonio del motor recrea su estado mientras su paquete sigue instalado (containerd en Ubuntu): el estado se borra DESPUÉS de los paquetes
 motor
 falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'

@@ -39,7 +39,7 @@ for c in $celdas; do
     if [ $e -eq 124 ]; then detalle="pasó su tope de $((tope / 60)) min"; else detalle=$(grep -m1 '✗' <<<"$salida" | sed 's/^ *✗ [^:]*: //; s/ (diagnóstico en .*//; s/|/\//g' | cut -c1-200); fi
   fi
   grep -v "^| $c |" "$r" >"$r.n"; mv "$r.n" "$r"   # una fila por celda: la de la última corrida
-  printf '| %s | %s | %s | %s min | %s |\n' "$c" "$commit" "$res" "$min" "$detalle" >>"$r"
+  printf '| %s | %s | %s | %d min %02d s | %s |\n' "$c" "$commit" "$res" "$min" $((seg % 60)) "$detalle" >>"$r"
   echo "$res $c ($min min) $detalle"
 done
 echo "$(grep -c '| verde |' "$r") verdes en $r; $rojas rojas en esta corrida"

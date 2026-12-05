@@ -47,6 +47,8 @@ write_files:
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/red-simulada.sh ] && /usr/local/sbin/red-simulada.sh || true"]
   - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; systemctl is-enabled sshd ssh 2>&1; systemctl status sshd --no-pager -l 2>&1 | tail -15; } >/dev/ttyS0 2>&1 || true"]
+  # sin NTP en la red aislada, systemd-time-wait-sync (Arch) nunca termina y detiene multi-user.target y sshd
+  - [sh, -c, "command -v systemctl >/dev/null && { systemctl mask systemd-time-wait-sync.service; systemctl --no-block stop systemd-time-wait-sync.service; } || true"]
   # sin DNS en la red aislada algunas imágenes no crean resolv.conf, y sin él el DNS de Podman (aardvark-dns) no arranca
   - [sh, -c, "[ -e /etc/resolv.conf ] || echo 'nameserver 10.0.2.3' >/etc/resolv.conf"]
   - [sh, -c, "command -v systemd-run >/dev/null && systemd-run --on-active=90 sh -c '{ echo == a los 90 s; systemctl status sshd cloud-final --no-pager -l | tail -40; systemctl list-jobs --no-pager; } >/dev/ttyS0 2>&1' || true"]
@@ -134,7 +136,8 @@ bien "reinicio: todo volvió solo y los datos siguen"
 "${S[@]}" "$foto" >"$T/despues.txt"
 # los respaldos que dejan useradd y groupdel del sistema (/etc/passwd-, /etc/group-…) no son de Tonatiuh
 # ni el almacén de políticas de SELinux, que se regenera al instalar y quitar módulos (container-selinux)
-sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt" | grep -vxE '/etc/(passwd|group|shadow|gshadow|subuid|subgid)-|/etc/selinux/.*')
+# ni lo que deja el gestor de paquetes al quitar (carpetas de documentación vacías, el candado de apk)
+sobra=$(LC_ALL=C comm -13 "$T/antes.txt" "$T/despues.txt" | grep -vxE '/etc/(passwd|group|shadow|gshadow|subuid|subgid)-|/etc/selinux/.*|/usr/share/doc/.*|/lib/apk/db/lock')
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
 quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true')
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes o volúmenes: $quedan"

@@ -26,7 +26,7 @@
 | alpine3.25-arm64 | 6e7cb7cfc5 | verde | 6 min 39 s | kernel 7.3.7-1-virt; ruta por defecto por simlan;docker 29.10.1; instalar dijo «Listo»;portada 200 y /api/v1/viva 200;código reclamado, terminar 204, sesión 200;3 de 3 aparatos simulados;boot_id 2f823a32 → 944b583e; la cuenta entra; asistente cerrado;83 cosas del manifiesto, ninguna queda; nada con  |
 | opensusetumbleweed-arm64 | 6e7cb7cfc5 | verde | 14 min 17 s | kernel 7.3.6-2-default; ruta por defecto por simlan;podman 6.2.0; instalar dijo «Listo»;portada 200 y /api/v1/viva 200;código reclamado, terminar 204, sesión 200;3 de 3 aparatos simulados;boot_id f0e16bae → 74b136f8; la cuenta entra; asistente cerrado;79 cosas del manifiesto, ninguna queda; nada con |
 
-Notas: un solo paquete (commit 6e7cb7cfc5) para todas las celdas. opensusetumbleweed-arm64 salió roja dos veces por un 500 del CDN de openSUSE (cdn.opensuse.org) al bajar la metadata de oss; con el arnés en 28adeb9 (las VMs aarch64 de openSUSE bajan del servidor oficial sin CDN, downloadcontent.opensuse.org; el producto no cambia) salió verde.
+Notas: un solo paquete (commit 6e7cb7cfc5) para todas las celdas. El historial se reescribió después: ese commit es hoy 637fcd5, con el mismo árbol (4b2a21bc), así que lo probado es lo mismo. opensusetumbleweed-arm64 salió roja dos veces por un 500 del CDN de openSUSE (cdn.opensuse.org) al bajar la metadata de oss; con el arnés en 28adeb9 (las VMs aarch64 de openSUSE bajan del servidor oficial sin CDN, downloadcontent.opensuse.org; el producto no cambia) salió verde.
 
 ## Raspberry Pi de verdad
 

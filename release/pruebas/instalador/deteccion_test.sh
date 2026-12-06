@@ -5,12 +5,14 @@ echo "detección"
 # distro | lo que el plan debe decir del motor
 while IFS='|' read -r d quiere; do
   preparar "$d"
+  # lo que el gestor dice que existe: en Debian 13 el CLI e iptables vienen aparte (y con --no-install-recommends no llegan solos)
+  case $d in debian-13 | raspbian-13) printf '%s\n' docker.io docker-cli docker-compose iptables >"$ESTADO/disponibles" ;; ubuntu-*) printf '%s\n' docker.io docker-compose-v2 >"$ESTADO/disponibles" ;; esac
   [ "$d" = alpine-3.23 ] && rm -rf "$SIS/run/systemd"
   if s=$(tonatiuh instalar --plan 2>&1) && grep -qF -- "$quiere" <<<"$s"; then bien "$d: $quiere"
   else mal "$d: se esperaba «$quiere»"; sed 's/^/      /' <<<"$s"; fi
 done <<'CASOS'
 debian-12|agregar el repo oficial de Docker (download.docker.com/linux/debian) e instalar docker-ce docker-ce-cli containerd.io docker-compose-plugin
-debian-13|instalar el motor con apt: docker.io docker-compose
+debian-13|instalar el motor con apt: docker.io docker-cli docker-compose iptables
 ubuntu-24.04|instalar el motor con apt: docker.io docker-compose-v2
 ubuntu-26.04|instalar el motor con apt: docker.io docker-compose-v2
 fedora-44|instalar el motor con dnf: podman docker-compose
@@ -22,7 +24,7 @@ arch|actualizar Arch entero (pacman -Syu: Arch no admite instalar sin actualizar
 opensuse-tumbleweed|instalar el motor con zypper: podman docker-compose
 alpine-3.23|instalar el motor con apk: docker docker-cli-compose
 raspbian-12|agregar el repo oficial de Docker (download.docker.com/linux/debian)
-raspbian-13|instalar el motor con apt: docker.io docker-compose
+raspbian-13|instalar el motor con apt: docker.io docker-cli docker-compose iptables
 CASOS
 
 preparar raspbian-12; s=$(tonatiuh instalar --plan 2>&1)
@@ -46,4 +48,12 @@ s=$(tonatiuh instalar --plan 2>&1); grep -q 'motor: docker;' <<<"$s" && bien "Do
 preparar arch; falso pacman 'echo "$*" >>"$ESTADO/pacman"; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
 [ "$(head -1 "$ESTADO/pacman" 2>/dev/null)" = "-Syu --noconfirm" ] && bien "Arch: pacman -Syu antes de instalar" || mal "Arch: $(head -2 "$ESTADO/pacman" | tr '\n' ' ')"
+# sin la lista de paquetes (imagen recién creada) el plan avisa que el CLI e iptables entran si la distro los trae aparte
+preparar debian-13; s=$(tonatiuh instalar --plan 2>&1)
+grep -qF 'docker.io docker-compose (y docker-cli e iptables si la distro los trae aparte)' <<<"$s" && bien "sin lista de paquetes: lo avisa" || mal "sin lista: $(grep 'el motor' <<<"$s")"
+# al instalar de verdad, primero apt-get update y luego se pregunta al gestor: docker-cli e iptables entran explícitos
+preparar debian-13; : >"$ESTADO/paquetes"; falso sleep "exit 0"
+falso apt-get 'case "$1" in update) printf "%s\n" docker.io docker-cli docker-compose iptables >"$ESTADO/disponibles";; install) echo "${*: -1}" >>"$ESTADO/paquetes";; esac; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
+[ "$(grep '^apt-get install' "$LOG" | awk '{ printf "%s%s", s, $NF; s=" " }')" = "docker.io docker-cli docker-compose iptables" ] && bien "Debian 13: docker-cli e iptables explícitos" || mal "Debian 13 instaló: $(grep '^apt-get install' "$LOG" | awk '{ printf "%s%s", s, $NF; s=" " }')"
 fin deteccion

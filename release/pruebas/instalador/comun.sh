@@ -86,6 +86,8 @@ esac'
     -s) # simulación de autoremove: se iría todo lo automático que sigue instalado, salvo lo que algo necesita ($ESTADO/necesarios)
       for p in $(cat "$ESTADO/auto" 2>/dev/null); do grep -qx "$p" "$ESTADO/paquetes" && ! grep -qx "$p" "$ESTADO/necesarios" 2>/dev/null && echo "Remv $p [1.0]"; done;;
     autoremove) echo "autoremove de verdad: prohibido" >>"$ESTADO/prohibido";; esac; exit 0'
+  # apt-cache show: conoce los paquetes de $ESTADO/disponibles (sin la lista, como una imagen cloud recién creada: ninguno)
+  falso apt-cache '[ "$1" = show ] && grep -qx "$2" "$ESTADO/disponibles" 2>/dev/null'
   falso apt-mark '[ "$1" = auto ] && { shift; printf "%s\n" "$@" >>"$ESTADO/auto"; }; exit 0'
   falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
   # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos

@@ -156,6 +156,7 @@ plan() {
   if [ -z "$MOTOR" ]; then
     if [ -n "$(repo_docker)" ]; then paso "agregar el repo oficial de Docker (download.docker.com/linux/$(repo_docker)) e instalar $(paquetes_motor)"
     elif [ "$GESTOR" = pacman ]; then paso "actualizar Arch entero (pacman -Syu: Arch no admite instalar sin actualizar; eso no se deshace) e instalar el motor con pacman: $(paquetes_motor)"
+    elif [ "$GESTOR" = apt ] && ! apt-cache show docker.io >/dev/null 2>&1; then paso "instalar el motor con apt: $(paquetes_motor) (y docker-cli e iptables si la distro los trae aparte)"   # sin la lista de paquetes aún
     else paso "instalar el motor con $GESTOR: $(paquetes_motor)"; fi
   fi
   paso "crear $RAIZ y sus carpetas (datos, configuración y secretos propios de Tonatiuh)"
@@ -185,7 +186,10 @@ paquetes_motor() {
     centos) echo "podman docker-compose-plugin"; return ;;
   esac
   case $GESTOR in
-    apt) case "$DISTRO" in ubuntu) echo "docker.io docker-compose-v2" ;; *) echo "docker.io docker-compose" ;; esac ;;
+    apt) # el CLI e iptables van explícitos si el gestor los tiene aparte: con --no-install-recommends no llegan solos (Debian 13)
+      c=docker-compose; [ "$DISTRO" = ubuntu ] && c=docker-compose-v2
+      l=docker.io; for p in docker-cli $c iptables; do [ "$p" = "$c" ] || apt-cache show "$p" >/dev/null 2>&1 && l="$l $p"; done
+      echo "$l" ;;
     dnf) echo "podman docker-compose" ;;
     zypper) echo "podman docker-compose" ;;
     pacman) echo "docker docker-compose" ;;
@@ -261,7 +265,16 @@ poner_motor() {
   # recién arrancado, el demonio tarda en contestar (OpenRC vuelve antes de que esté listo): hasta un minuto
   i=0
   while detectar_motor; [ -z "$MOTOR" ] && [ $i -lt 30 ]; do sleep 2; i=$((i + 1)); done
-  [ -n "$MOTOR" ] || morir "el motor quedó instalado pero no responde o es viejo (${MOTOR_VIEJO:-sin versión}); desinstalar lo deshace"
+  [ -n "$MOTOR" ] || morir "el motor quedó instalado pero $(que_le_falta); desinstalar lo deshace"
+}
+
+# que_le_falta: por qué el motor recién instalado no sirve, para que el error diga qué arreglar
+que_le_falta() {
+  m=$MOTOR_DISTRO
+  if ! command -v "$m" >/dev/null 2>&1; then echo "no está la orden $m (¿falta su CLI?)"
+  elif [ -n "$MOTOR_VIEJO" ]; then
+    if "$m" compose version >/dev/null 2>&1; then echo "es viejo ($MOTOR_VIEJO)"; else echo "falta «$m compose» ($MOTOR_VIEJO)"; fi
+  else echo "no responde (sin versión: ¿el servicio está detenido?)"; fi
 }
 
 habilitar_systemd() {

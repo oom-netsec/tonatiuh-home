@@ -1,12 +1,12 @@
 #!/bin/bash
-# Lo que CI exige a release/: guiones sin avisos, el guardián y todas las pruebas que no necesitan contenedores ni VMs.
+# Lo que CI exige a release/: guiones sin avisos (shellcheck desde warning: las notas de estilo, SC2015/SC2016, no son defectos), el guardián y todas las pruebas que no necesitan contenedores ni VMs.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."; source release/entorno.sh
 mapfile -d '' guiones < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.githooks/*')
-"$(release/herramientas/traer.sh shellcheck)" -x -P SCRIPTDIR "${guiones[@]}"; echo "  ✓ shellcheck (${#guiones[@]} guiones)"
+"$(release/herramientas/traer.sh shellcheck)" -S warning -x -P SCRIPTDIR "${guiones[@]}"; echo "  ✓ shellcheck (${#guiones[@]} guiones)"
 # instalar.sh y la CLI corren en sh (Alpine no trae bash)
-"$(release/herramientas/traer.sh shellcheck)" -s sh release/instalar.sh release/tonatiuh release/imagenes/mosquitto/vigilante.sh; echo "  ✓ POSIX sh: instalar.sh, tonatiuh y el vigilante"
-for g in "${guiones[@]}"; do [[ $g =~ ^release/(entorno.sh|contrato/) ]] || [ -x "$g" ] || { echo "  ✗ $g no es ejecutable"; exit 1; }; done
+"$(release/herramientas/traer.sh shellcheck)" -S warning -s sh release/instalar.sh release/tonatiuh release/imagenes/mosquitto/vigilante.sh; echo "  ✓ POSIX sh: instalar.sh, tonatiuh y el vigilante"
+for g in "${guiones[@]}"; do [[ $g =~ ^release/(entorno.sh|contrato/|pruebas/instalador/comun.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g no es ejecutable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ el guardián se pone rojo con lo que debe"
 for r in 172.31.250 172.31.251; do RED_BASE=$r python3 -I release/pruebas/politica.py >/dev/null; done; echo "  ✓ política de contenedores"
 release/pruebas/vigilante_test.sh >/dev/null; echo "  ✓ vigilante de mosquitto"

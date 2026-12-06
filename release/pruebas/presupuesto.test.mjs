@@ -5,7 +5,8 @@ import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-const guion = new URL("../ci/presupuesto.mjs", import.meta.url).pathname;
+import { fileURLToPath } from "node:url";
+const guion = fileURLToPath(new URL("../ci/presupuesto.mjs", import.meta.url)); // .pathname deja %20 en rutas con espacios
 const relleno = (kB) => `/*${randomBytes(kB * 1000).toString("base64")}*/`; // casi incompresible
 const correr = (archivos, tope) => {
   const d = mkdtempSync(join(tmpdir(), "presupuesto-")); mkdirSync(join(d, "a"));

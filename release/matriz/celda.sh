@@ -53,6 +53,9 @@ bootcmd:
   - [sh, -c, "command -v systemctl >/dev/null && systemctl --no-block stop systemd-time-wait-sync.service || true"]
   # sin DNS en la red aislada algunas imágenes no crean resolv.conf, y sin él el DNS de Podman (aardvark-dns) no arranca
   - [sh, -c, "[ -e /etc/resolv.conf ] || echo 'nameserver 10.0.2.3' >/etc/resolv.conf"]
+  # openSUSE aarch64: el CDN (cdn.opensuse.org) dio 500 en la metadata de oss en varias corridas seguidas; el arnés (no el producto)
+  # la baja directo del servidor oficial de openSUSE, sin CDN
+  - [sh, -c, "[ \"\$(uname -m)\" = aarch64 ] && [ -d /etc/zypp/repos.d ] && sed -i 's|//download.opensuse.org/|//downloadcontent.opensuse.org/|' /etc/zypp/repos.d/*.repo || true"]
 runcmd:
   - [sh, /usr/local/sbin/red-simulada.sh]
   - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]

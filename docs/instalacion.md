@@ -146,6 +146,8 @@ sudo tonatiuh desinstalar --borrar-datos
 
 Esta vez pide que escribas «borrar datos» para confirmarlo.
 
+Para dejar la red como estaba, reinicia después de desinstalar: el motor deja su interfaz (`docker0`), sus reglas del cortafuegos y `/run/docker` hasta el siguiente arranque. Si Tonatiuh instaló Docker, el grupo `docker` puede quedar vacío; sin el motor no da acceso a nada.
+
 ## Dónde vive todo
 
 Todo está en `/opt/tonatiuh`. Fuera de ahí solo quedan la orden `/usr/local/bin/tonatiuh`, la unidad de arranque (`/etc/systemd/system/tonatiuh.service` o `/etc/init.d/tonatiuh`) y, si dijiste que sí, el anuncio de avahi y las reglas del cortafuegos. Todo eso está anotado en el manifiesto.

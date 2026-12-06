@@ -106,6 +106,8 @@ detectar_red() {
 MANIFIESTO=$RAIZ/instalacion.json
 anotar() { # tipo valor
   case "$2" in *'"'* | *\\*) morir "no se puede anotar «$2»" ;; esac
+  # repetir instalar (p. ej. tras reiniciar a la mitad en Arch) no anota dos veces lo mismo
+  grep -qxF "  {\"tipo\": \"$1\", \"valor\": \"$2\"}," "$MANIFIESTO" 2>/dev/null && return 0
   if [ ! -f "$MANIFIESTO" ]; then printf '{"version": "%s", "cosas": [\n]}\n' "$VERSION" >"$MANIFIESTO"; fi
   t=$MANIFIESTO.nuevo
   sed '$d' "$MANIFIESTO" >"$t"
@@ -155,7 +157,7 @@ plan() {
   paso() { decir "  $n. $*"; n=$((n + 1)); }
   if [ -z "$MOTOR" ]; then
     if [ -n "$(repo_docker)" ]; then paso "agregar el repo oficial de Docker (download.docker.com/linux/$(repo_docker)) e instalar $(paquetes_motor)"
-    elif [ "$GESTOR" = pacman ]; then paso "actualizar Arch entero (pacman -Syu: Arch no admite instalar sin actualizar; eso no se deshace) e instalar el motor con pacman: $(paquetes_motor)"
+    elif [ "$GESTOR" = pacman ]; then paso "actualizar Arch entero (pacman -Syu: Arch no admite instalar sin actualizar; eso no se deshace) e instalar el motor con pacman: $(paquetes_motor); si se actualiza el kernel, hay que reiniciar a la mitad y volver a correr la misma orden"
     elif [ "$GESTOR" = apt ] && ! apt-cache show docker.io >/dev/null 2>&1; then paso "instalar el motor con apt: $(paquetes_motor) (y docker-cli e iptables si la distro los trae aparte)"   # sin la lista de paquetes aún
     else paso "instalar el motor con $GESTOR: $(paquetes_motor)"; fi
   fi
@@ -254,7 +256,17 @@ poner_motor() {
     [ -e "$SIS$d" ] || anotar estado "$SIS$d"
   done
   [ "$GESTOR" != apt ] || [ -n "$(repo_docker)" ] || apt-get update   # las imágenes cloud traen la lista de paquetes vacía
-  [ "$GESTOR" != pacman ] || pacman -Syu --noconfirm   # Arch no admite instalar sin actualizar (la base de la imagen envejece)
+  if [ "$GESTOR" = pacman ]; then   # Arch no admite instalar sin actualizar (la base de la imagen envejece)
+    # si -Syu trae un kernel nuevo, Arch borra los módulos del que corre y el motor no arranca hasta reiniciar: se para aquí, limpio
+    k=$SIS/usr/lib/modules/$(uname -r); habia=0; [ ! -d "$k" ] || habia=1
+    pacman -Syu --noconfirm
+    if [ "$habia" = 1 ] && [ ! -d "$k" ]; then
+      printf 'tonatiuh: Arch actualizó el kernel y el motor no puede arrancar hasta reiniciar (ya no están los módulos del kernel que corre).\n' >&2
+      printf 'Reinicia el equipo y vuelve a correr la misma orden; sigue desde aquí:\n  sudo sh %s/instalar.sh %s\n' "$AQUI" "$ORDEN" >&2
+      printf 'Lo hecho está anotado en %s; para deshacerlo: sudo sh %s/tonatiuh desinstalar\n' "$MANIFIESTO" "$AQUI" >&2
+      exit 3
+    fi
+  fi
   # shellcheck disable=SC2046  # una palabra por paquete
   instalar_paquetes $(paquetes_motor)
   case $MOTOR_DISTRO:$INIT in
@@ -441,6 +453,7 @@ EOF
 }
 
 instalar() {
+  ORDEN=$*   # para decir qué repetir si hay que reiniciar a la mitad
   SOLO_PLAN=0; SI=0; INSTALAR_MOTOR=0; CORTAFUEGOS_SI=; AVAHI_SI=; PUERTO_HTTPS=443; PUERTO_HTTP=80
   PUERTO_SYSLOG=5514; PUERTO_WEBRTC=8555; PUERTO_MQTT=1883; PUERTO_MQTT_AGENTES=8883
   while [ $# -gt 0 ]; do

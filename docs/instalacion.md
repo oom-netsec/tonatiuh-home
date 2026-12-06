@@ -17,6 +17,8 @@ Tonatiuh se instala con un comando en cualquier Linux de la lista de abajo, en u
 
 Hace falta Docker 24 o más nuevo, o Podman 4.9 o más nuevo, con compose v2. Si no hay motor, el instalador ofrece instalarlo con el gestor de paquetes de tu distribución. En Debian 12 (y Raspberry Pi OS Bookworm), AlmaLinux y Rocky lo que trae la distribución no alcanza, así que ofrece agregar el repositorio oficial de Docker (download.docker.com). En los dos casos lo dice en el plan y lo anota para poder quitarlo.
 
+En Arch, instalar el motor actualiza el sistema entero (`pacman -Syu`: Arch no admite otra cosa). Si eso trae un kernel nuevo, el motor no puede arrancar hasta reiniciar: el instalador se detiene ahí, te dice la orden exacta y la repites después de reiniciar; sigue desde donde se quedó. Si prefieres no seguir, `sudo sh tonatiuh desinstalar` desde el paquete deshace lo hecho.
+
 Para una casa, 1 GB de memoria libre y 2 GB de disco bastan. Los contenedores juntos usan como máximo 750 MB.
 
 ## Instalar

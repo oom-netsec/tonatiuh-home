@@ -44,7 +44,7 @@ func TestCamaraONVIFaCamaras(t *testing.T) {
 func TestSocket(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "d.sock")
 	e := &estado{}
-	e.poner([]descubre.Equipo{{IP: "192.0.2.40", MAC: "00:00:5e:00:53:a0", Nombre: "Equipo 1"}}, netip.MustParsePrefix("192.0.2.0/24"))
+	e.poner([]descubre.Equipo{{IP: "192.0.2.40", MAC: "00:00:5e:00:53:a0", Nombre: "Equipo 1"}}, netip.MustParsePrefix("192.0.2.0/24"), netip.MustParseAddr("192.0.2.1"))
 	l, err := escuchar(sock)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestSocket(t *testing.T) {
 	}
 	var x lectura.DatosObservados
 	json.NewDecoder(w.Body).Decode(&x)
-	if len(x.Equipos) != 1 || x.Equipos[0].Nombre != "Equipo 1" || x.Red != "192.0.2.0/24" { // 0.2: también la subred
+	if len(x.Equipos) != 1 || x.Equipos[0].Nombre != "Equipo 1" || x.Red != "192.0.2.0/24" || x.Puerta != "192.0.2.1" { // 0.2: también la subred
 		t.Fatal(x)
 	}
 	if w, _ := c.Post("http://descubridor/observados", "", nil); w.StatusCode != 405 {

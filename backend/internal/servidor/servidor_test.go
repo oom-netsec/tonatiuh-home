@@ -261,8 +261,9 @@ type banco struct {
 	quieto    time.Time // con él, el reloj no corre (solo con pasa)
 	conLimite bool
 	op        *base.Base
-	agentes   string // la carpeta del archivo del host
-	datos     string // la del núcleo
+	agentes   string   // la carpeta del archivo del host
+	datos     string   // la del núcleo
+	cambios   []string // las marcas de cambio que avisó vivo (resumen, internet…)
 }
 
 func (b *banco) ahora() time.Time {
@@ -310,7 +311,7 @@ func nuevoBanco(t *testing.T) *banco {
 		t.Fatal(err)
 	}
 	b.centro = eventos.Nuevo(func(bool) {})
-	b.v, err = vivo.Nuevo(ctx, his, inv.Foto, b.ahora, log, vivo.Avisos{Version: func(l []lectura.Version) { b.s.Software.Recibir(ctx, l) }, Estado: func(string, string, time.Time) {}, Trafico: func(time.Time, []lectura.Puerto) {}, Red: func(series.Evento) {}, Cambio: func(string) {}, Fuente: func(vivo.Fuente) {}})
+	b.v, err = vivo.Nuevo(ctx, his, inv.Foto, b.ahora, log, vivo.Avisos{Version: func(l []lectura.Version) { b.s.Software.Recibir(ctx, l) }, Estado: func(string, string, time.Time) {}, Trafico: func(time.Time, []lectura.Puerto) {}, Red: func(series.Evento) {}, Cambio: func(q string) { b.mu.Lock(); b.cambios = append(b.cambios, q); b.mu.Unlock() }, Fuente: func(vivo.Fuente) {}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -438,5 +438,9 @@ type Observado struct {
 // DatosObservados: una vuelta del descubridor.
 type DatosObservados struct {
 	Equipos []Observado `json:"equipos"`
-	Red     string      `json:"red,omitempty"` // 0.2: la subred de la ruta por defecto; sin red importada, la de la casa
+	Red     string      `json:"red,omitempty"`    // 0.2: la subred de la ruta por defecto; sin red importada, la de la casa
+	Puerta  string      `json:"puerta,omitempty"` // 0.2: su puerta de enlace; sin equipos que vigilar, la mide sondas
 }
+
+// SondaPuerta: el «equipo» de la sonda de la puerta de enlace, cuando el inventario no tiene equipos que vigilar.
+const SondaPuerta = "puerta-de-enlace"

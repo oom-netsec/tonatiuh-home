@@ -71,7 +71,7 @@ func correr(ruta string, log *slog.Logger) error {
 		arranque.Cada(ctx, log, "vuelta", cada, func(ctx context.Context) error {
 			l, red, err := vuelta(ctx)
 			if err == nil {
-				e.poner(l, red)
+				e.poner(l, red, puerta())
 			}
 			return err
 		})
@@ -104,14 +104,15 @@ func correr(ruta string, log *slog.Logger) error {
 
 // estado: la última vuelta.
 type estado struct {
-	mu  sync.Mutex
-	l   []descubre.Equipo
-	red netip.Prefix // la subred real de la ruta por defecto
+	mu     sync.Mutex
+	l      []descubre.Equipo
+	red    netip.Prefix // la subred real de la ruta por defecto
+	puerta netip.Addr   // su puerta de enlace
 }
 
-func (e *estado) poner(l []descubre.Equipo, red netip.Prefix) {
+func (e *estado) poner(l []descubre.Equipo, red netip.Prefix, puerta netip.Addr) {
 	e.mu.Lock()
-	e.l, e.red = l, red
+	e.l, e.red, e.puerta = l, red, puerta
 	e.mu.Unlock()
 }
 
@@ -129,6 +130,9 @@ func (e *estado) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	x := lectura.DatosObservados{Equipos: []lectura.Observado{}}
 	if e.red.IsValid() {
 		x.Red = e.red.String()
+	}
+	if e.puerta.IsValid() {
+		x.Puerta = e.puerta.String()
 	}
 	for _, q := range e.l {
 		x.Equipos = append(x.Equipos, lectura.Observado{IP: q.IP, MAC: q.MAC, Nombre: q.Nombre})
@@ -280,4 +284,15 @@ func anunciar(ctx context.Context, nombre string) error {
 			_, _ = c.WriteToUDPAddrPort(r, mdns)
 		}
 	}
+}
+
+// puerta de enlace de la ruta por defecto; sin ella, la vacía.
+func puerta() netip.Addr {
+	f, err := os.Open("/proc/net/route")
+	if err != nil {
+		return netip.Addr{}
+	}
+	defer f.Close()
+	p, _ := descubre.Puerta(f)
+	return p
 }

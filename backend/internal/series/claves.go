@@ -49,6 +49,7 @@ var clases = []clase{
 	{regexp.MustCompile(`^sw-` + clave + `\.poe_w$`), "W", 1, 0, huecoNormal},                            //
 	{regexp.MustCompile(`^sw-` + clave + `\.` + nombrePuerto + `\.poe_uso_w$`), "W", .3, 0, huecoNormal}, //
 	{regexp.MustCompile(`^eq\.[0-9a-f-]+\.(latencia|perdida)$`), "ms o %", 1, .1, huecoNormal},           // equipos con «calidad»
+	{regexp.MustCompile(`^net\.puerta\.(latencia|perdida)$`), "ms o %", 1, .1, huecoNormal},              // 0.2: la puerta de enlace, sin equipos que vigilar
 	{regexp.MustCompile(`^pc\.[a-z0-9-]+\.(cpu|ram)$`), "%", 2, 0, 600},                                  // gráfica de 24 h de la computadora
 	{regexp.MustCompile(`^host\.temperatura$`), "°C", 1, 0, huecoNormal},                                 // Operación → Host
 	{regexp.MustCompile(`^host\.bajo_voltaje$`), "0/1", 0, 0, huecoNormal},                               // Operación → Host

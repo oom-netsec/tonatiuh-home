@@ -68,6 +68,26 @@ func Subred(rutas io.Reader, ifaces []Interfaz) (barrer, real netip.Prefix, err 
 	return barrer, real, errors.New(nombre + " no tiene dirección IPv4")
 }
 
+// Puerta de enlace de la ruta por defecto de menor métrica por una interfaz de la casa (/proc/net/route, en hexadecimal al revés).
+func Puerta(rutas io.Reader) (netip.Addr, bool) {
+	s := bufio.NewScanner(rutas)
+	var r netip.Addr
+	metrica := uint64(1 << 63)
+	for s.Scan() {
+		f := strings.Fields(s.Text())
+		if len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" || Ignorada(f[0]) {
+			continue
+		}
+		m, err1 := strconv.ParseUint(f[6], 10, 64)
+		g, err2 := strconv.ParseUint(f[2], 16, 32)
+		if err1 != nil || err2 != nil || m >= metrica {
+			continue
+		}
+		metrica, r = m, netip.AddrFrom4([4]byte{byte(g), byte(g >> 8), byte(g >> 16), byte(g >> 24)})
+	}
+	return r, r.IsValid() && !r.IsUnspecified()
+}
+
 // Direcciones que se tocan de barrer: sin la propia ni la de red y la de difusión de la subred real (una /22 recortada de una /16 no
 // tiene ni una ni otra en sus extremos).
 func Direcciones(barrer, real netip.Prefix, propia netip.Addr) []netip.Addr {

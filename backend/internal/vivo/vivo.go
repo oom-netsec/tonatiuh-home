@@ -64,6 +64,8 @@ type Foto struct {
 	Host         *lectura.DatosHost
 	Nombres      map[string]string // 0.1: MAC → el nombre que el aparato dijo de sí (mDNS), de la última vuelta del descubridor
 	RedVista     netip.Prefix      // 0.2: la subred que reporta el descubridor (la última que sirve); sin red importada, la de la casa
+	PuertaVista  netip.Addr        // 0.2: su puerta de enlace; sin equipos que vigilar, la mide sondas
+	SondaPuerta  *lectura.Sonda    // 0.2: lo último que midió sondas de ella; nil si no la mide
 	Camaras      map[string]lectura.DatosCamara
 	Sondas       map[string]lectura.Sonda
 }
@@ -139,6 +141,8 @@ type Fuente struct {
 	UltimaBuena *time.Time
 	Error       *string
 	CadaS       int
+	Nota        string // 0.2: clave del texto de algo que conviene saber de una fuente sana (fuente.sondas.*)
+	NotaIP      string // su dato
 
 	fallas  int  // lecturas fallidas seguidas
 	parcial bool // la última trajo datos y error
@@ -443,10 +447,14 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 			}
 			red, e := netip.ParsePrefix(x.Red)
 			sirve := e == nil && red.Addr().Is4() && red.Bits() >= 16 && red.Bits() <= 30
+			puerta, e := netip.ParseAddr(x.Puerta)
 			v.poner(func(f *Foto) {
 				f.Nombres = n
 				if sirve {
 					f.RedVista = red.Masked()
+				}
+				if e == nil && lectura.IPDeAparato(x.Puerta) {
+					f.PuertaVista = puerta
 				}
 			})
 		}
@@ -732,7 +740,28 @@ func (v *Vivo) aplicarSondas(l lectura.Lote) (map[string]float64, error) {
 		return nil, err
 	}
 	s, m, inv := map[string]lectura.Sonda{}, map[string]float64{}, v.inv()
+	nota, ip := "", ""
+	switch {
+	case len(d) == 0:
+		nota = "fuente.sondas.nada"
+	case len(d) == 1 && d[0].Equipo == lectura.SondaPuerta:
+		nota, ip = "fuente.sondas.puerta", v.Foto().PuertaVista.String()
+	}
+	v.mu.Lock() // antes de anotarFuente: la primera vez todavía no está
+	f := v.fuentes[l.Fuente]
+	f.Nota, f.NotaIP = nota, ip
+	v.fuentes[l.Fuente] = f
+	v.mu.Unlock()
+	var puerta *lectura.Sonda
 	for _, x := range d {
+		if x.Equipo == lectura.SondaPuerta { // como un objetivo más: su pérdida y su latencia
+			puerta = &x
+			m["net.puerta.perdida"] = x.PerdidaPct
+			if x.LatenciaMs != nil {
+				m["net.puerta.latencia"] = *x.LatenciaMs
+			}
+			continue
+		}
 		e := inv.Equipo(x.Equipo)
 		if e == nil { // se borró mientras se vigilaba
 			continue
@@ -745,7 +774,11 @@ func (v *Vivo) aplicarSondas(l lectura.Lote) (map[string]float64, error) {
 			}
 		}
 	}
-	v.poner(func(f *Foto) { f.Sondas = s })
+	antes := v.Foto().SondaPuerta
+	v.poner(func(f *Foto) { f.Sondas, f.SondaPuerta = s, puerta })
+	if (antes == nil || antes.OK) != (puerta == nil || puerta.OK) { // cayó o volvió: la portada la cuenta como un equipo caído
+		defer v.avisos.Cambio("resumen")
+	}
 	return m, nil
 }
 
@@ -979,6 +1012,9 @@ func (v *Vivo) ordenes() lectura.Ordenes {
 			}
 			o.Camaras = append(o.Camaras, c)
 		}
+	}
+	if len(o.Objetivos) == 0 && f.PuertaVista.IsValid() { // 0.2: sin equipos que vigilar, la salud de la red es la puerta de enlace
+		o.Objetivos = append(o.Objetivos, lectura.Objetivo{Equipo: lectura.SondaPuerta, IP: f.PuertaVista.String(), Tipo: "ping"})
 	}
 	return o
 }

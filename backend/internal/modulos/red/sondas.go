@@ -88,8 +88,8 @@ type Sondas struct {
 
 // Leer todos los objetivos, unos pocos a la vez.
 func (s Sondas) Leer(ctx context.Context, o lectura.Ordenes) (any, error) {
-	if len(o.Objetivos) == 0 {
-		return nil, nil
+	if len(o.Objetivos) == 0 { // una lectura vacía: «nada que medir», no «no se sabe»
+		return []lectura.Sonda{}, nil
 	}
 	r := make([]lectura.Sonda, len(o.Objetivos))
 	var propio error // un error nuestro (sin permiso de ping, sin red) no es que todo se cayó

@@ -14,6 +14,8 @@
   const delApi = $derived(r.datos?.find((x) => x.id === p.id));
   const cuartos = $derived(cuartosDe(p.id, delApi?.cuartos));
   // 0.2: la imagen que subió el usuario, estirada a la medida del piso y debajo de los cuartos dibujados.
+  // Sin medidas propias (un plano importado), la del terreno. En la casa el piso empieza en x = 0, y = 0; en la pantalla, la calle (y = fondo) va a la izquierda.
+  const ancho = $derived(delApi?.anchoCm ?? casa.ancho), largo = $derived(delApi?.fondoCm ?? casa.fondo);
   const fondo = $derived(delApi?.fondo ? `/api/v1/casa/pisos/${encodeURIComponent(p.id)}/fondo?v=${encodeURIComponent(delApi.fondo.cambiado)}` : null);
   // Cada cuarto tapa al anterior, como en el plano de la casa: donde dos se traslapan queda un solo muro. Lo punteado va debajo.
   const enOrden = $derived([...cuartos].sort((a, b) => Number(b.estilo === 'punteado') - Number(a.estilo === 'punteado')));
@@ -26,7 +28,7 @@
 <div class="hoja" class:chica>
 <svg class:con-fondo={!!fondo} viewBox="{-ORILLA.x} {-ORILLA.y} {casa.fondo + 2 * ORILLA.x} {casa.ancho + 2 * ORILLA.y}" role={rol} aria-label={etiqueta} data-piso={p.id}>
   <defs><pattern id="{id}-rayas" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="raya-e" d="M0 0V16" /></pattern></defs>
-  {#if fondo}<image class="fondo" href={fondo} x="0" y="0" width={casa.fondo} height={casa.ancho} preserveAspectRatio="none" />{/if}
+  {#if fondo}<image class="fondo" href={fondo} x={casa.fondo - largo} y="0" width={largo} height={ancho} preserveAspectRatio="none" />{/if}
   {#each enOrden as c, i (i)}
     <polygon class="cuarto {c.estilo ?? ''}" data-cuarto={c.nombre} points={puntos(c.poligono)} />
     {#if c.estilo === 'pergola'}<path class="pergola-v" d={rayas(c.poligono, 44)} />{:else if c.tipo === 'escalera'}<path class="huella" d={rayas(c.poligono, 28)} />{/if}

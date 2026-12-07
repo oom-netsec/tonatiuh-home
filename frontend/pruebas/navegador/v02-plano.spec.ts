@@ -102,7 +102,7 @@ test('sin plano: la portada y la pantalla del plano dicen cómo poner uno', asyn
   await expect(page.getByText('Todavía no hay plano de la casa.')).toBeVisible();
   await page.getByRole('link', { name: 'Poner el plano' }).click();
   await expect(page.getByRole('heading', { name: 'Todavía no hay plano de la casa' })).toBeVisible();
-  await expect(page.getByText(/Importa el plano/)).toBeVisible();
+  await expect(page.getByText(/importa el plano/)).toBeVisible();
 });
 
 test('el lector ve el plano, pero no sube, no importa ni arrastra', async ({ page, casa }) => {
@@ -112,4 +112,51 @@ test('el lector ve el plano, pero no sube, no importa ni arrastra', async ({ pag
   await expect(page.getByRole('img', { name: 'Módem' })).toBeVisible();
   for (const n of ['Subir fondo', 'Importar plano', 'Mover Módem']) await expect(page.getByText(n, { exact: true }).or(page.getByRole('button', { name: n }))).toHaveCount(0);
   await expect(page.locator('.bandeja')).toHaveCount(0);
+});
+
+test('desde cero: crear el primer piso con sus medidas, editarlo y quitarlo; el fondo se estira a su medida', async ({ page, casa }) => {
+  await casa.sim({ sinPlano: true });
+  await entrar(page, casa);
+  await ir(page, casa, '/ajustes/plano');
+  await page.getByRole('button', { name: 'Crear el primer piso' }).click();
+  const d = page.getByRole('dialog');
+  await d.getByLabel('Nombre del piso').fill('Departamento');
+  await d.getByLabel('Ancho (cm)').fill('50');
+  await d.getByLabel('Fondo (cm)').fill('1200');
+  await d.getByRole('button', { name: 'Crear piso' }).click();
+  await expect(d.getByRole('alert')).toHaveText('Ancho y fondo en cm enteros, de 100 a 100000.');
+  await d.getByLabel('Ancho (cm)').fill('800');
+  const pide = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/casa/pisos'));
+  await d.getByRole('button', { name: 'Crear piso' }).click();
+  expect((await pide).postDataJSON()).toEqual({ titulo: 'Departamento', orden: 0, anchoCm: 800, fondoCm: 1200 });
+  await expect(page.getByRole('group', { name: 'Piso' }).getByRole('button')).toHaveText(['Departamento']);
+  await subir(page, 'piso.png', 'image/png', PNG);
+  const img = page.locator('.editor svg image.fondo');
+  await expect(img).toHaveAttribute('width', '1200');
+  await expect(img).toHaveAttribute('height', '800');
+  // Otro piso, más chico: su fondo, a su medida y no a la del terreno.
+  await page.getByRole('button', { name: 'Nuevo piso' }).click();
+  await d.getByLabel('Nombre del piso').fill('Azotea');
+  await d.getByLabel('Ancho (cm)').fill('400');
+  await d.getByLabel('Fondo (cm)').fill('600');
+  await d.getByRole('button', { name: 'Crear piso' }).click();
+  await expect(page.getByRole('group', { name: 'Piso' }).getByRole('button', { name: 'Azotea' })).toHaveAttribute('aria-pressed', 'true');
+  await subir(page, 'azotea.png', 'image/png', PNG);
+  await expect(img).toHaveAttribute('width', '600');
+  await expect(img).toHaveAttribute('x', '600'); // pegado al fondo del terreno: la calle queda a la izquierda
+  await page.getByRole('button', { name: 'Editar piso' }).click();
+  await d.getByLabel('Nombre del piso').fill('Terraza');
+  await d.getByRole('button', { name: 'Guardar piso' }).click();
+  await expect(page.getByRole('group', { name: 'Piso' }).getByRole('button')).toHaveText(['Departamento', 'Terraza']);
+  await page.getByRole('button', { name: 'Quitar piso' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Quitar piso' }).click();
+  await expect(page.getByRole('group', { name: 'Piso' }).getByRole('button')).toHaveText(['Departamento']);
+});
+
+test('hasta 8 pisos: el noveno no se ofrece', async ({ page, casa }) => {
+  await entrar(page, casa);
+  for (let i = 0; i < 6; i++) await page.evaluate(async (n) => fetch('/api/v1/casa/pisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ titulo: `Piso ${n}`, anchoCm: 500, fondoCm: 500 }) }), i + 3);
+  await ir(page, casa, '/ajustes/plano');
+  await expect(page.getByRole('group', { name: 'Piso' }).getByRole('button')).toHaveCount(8);
+  await expect(page.getByRole('button', { name: 'Nuevo piso' })).toBeDisabled();
 });

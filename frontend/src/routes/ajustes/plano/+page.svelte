@@ -12,9 +12,10 @@
   import { deCasa, enPlano } from '#lib/casa/plano';
   import Icono from '#lib/componentes/Icono.svelte';
   import Titulo from '#lib/componentes/Titulo.svelte';
+  import Dialogo from '#lib/componentes/Dialogo.svelte';
 
   const TOPE = 2 * 1024 * 1024, TIPOS = ['image/png', 'image/jpeg', 'image/svg+xml'];
-  const edita = sesion.puede('moverEquipo'), sube = sesion.puede('ponerFondoPiso'), importa = sesion.puede('importarPisos');
+  const edita = sesion.puede('moverEquipo'), sube = sesion.puede('ponerFondoPiso'), importa = sesion.puede('importarPisos'), arma = sesion.puede('crearPiso');
   const rP = usarPisos(), rE = usarEquipos();
   let vuelta = $state(0), piso = $state(casa.pisos[0]?.id ?? ''), error = $state(''), ocupado = $state(false);
   const pisos = $derived((void vuelta, casa.pisos.map((p) => ({ id: p.id, titulo: p.titulo }))));
@@ -80,6 +81,27 @@
     } catch (f) { falla(f); } finally { ocupado = false; }
   }
   const quitarFondo = () => (ui.confirma = { titulo: di('ajustes.quitarFondo'), texto: di('ajustes.quitarFondoTexto'), boton: di('ajustes.quitarFondo'), peligro: true, hacer: async () => { await pedir(api.DELETE('/casa/pisos/{piso}/fondo', { params: { path: { piso } } })); refrescar('casa'); } });
+  // Pisos desde cero (contrato 0.2): nombre, medidas en cm y su lugar en la lista. Hasta 8.
+  type Forma = { id: string | null; titulo: string; anchoCm: number | null; fondoCm: number | null; orden: number };
+  let forma = $state<Forma | null>(null), errorForma = $state('');
+  const nuevo = () => { errorForma = ''; forma = { id: null, titulo: '', anchoCm: null, fondoCm: null, orden: pisos.length }; };
+  const editar = () => { const d = rP.datos?.find((x) => x.id === piso); errorForma = ''; forma = { id: piso, titulo: pisos.find((x) => x.id === piso)?.titulo ?? '', anchoCm: d?.anchoCm ?? casa.ancho, fondoCm: d?.fondoCm ?? casa.fondo, orden: pisos.findIndex((x) => x.id === piso) }; };
+  const medida = (v: number | null) => v != null && Number.isInteger(v) && v >= 100 && v <= 100000;
+  async function rehacer(elegir?: string) { await laCasa.renovar(); refrescar('casa'); vuelta++; piso = elegir && casa.pisos.some((p) => p.id === elegir) ? elegir : casa.pisos.some((p) => p.id === piso) ? piso : (casa.pisos[0]?.id ?? ''); }
+  async function guardarPiso(ev: SubmitEvent) {
+    ev.preventDefault();
+    const f = forma!;
+    if (!f.titulo.trim()) return void (errorForma = di('ajustes.pisoSinNombre'));
+    if (!medida(f.anchoCm) || !medida(f.fondoCm)) return void (errorForma = di('ajustes.pisoMedidas'));
+    ocupado = true;
+    try {
+      const body = { titulo: f.titulo.trim(), orden: f.orden, anchoCm: f.anchoCm!, fondoCm: f.fondoCm! };
+      const x = f.id ? await pedir(api.PUT('/casa/pisos/{piso}', { params: { path: { piso: f.id } }, body })) : await pedir(api.POST('/casa/pisos', { body }));
+      forma = null;
+      await rehacer(x.id);
+    } catch (e) { errorForma = e instanceof Falla ? e.message : di('ajustes.algoFallo'); } finally { ocupado = false; }
+  }
+  const quitarPiso = () => (ui.confirma = { titulo: di('ajustes.quitarPisoN', { piso: pisos.find((x) => x.id === piso)?.titulo ?? piso }), texto: di('ajustes.quitarPisoTexto'), boton: di('ajustes.quitarPiso'), peligro: true, hacer: async () => { await pedir(api.DELETE('/casa/pisos/{piso}', { params: { path: { piso } } })); refrescar('inventario'); await rehacer(); } });
   async function importar(ev: Event) {
     const i = ev.currentTarget as HTMLInputElement, a = i.files?.[0];
     i.value = '';
@@ -109,10 +131,12 @@
     <section class="vacio-plano">
       <h2>{di('ajustes.sinPlano')}</h2>
       <p>{importa ? di('ajustes.sinPlanoAdmin') : di('ajustes.sinPlanoOtros')}</p>
+      {#if arma}<button class="boton principal" onclick={nuevo}>{di('ajustes.crearPrimerPiso')}</button>{/if}
     </section>
   {:else}
     <div class="fila cab">
       <div class="fila" role="group" aria-label={di('ajustes.piso')}>{#each pisos as p (p.id)}<button class="boton chico" aria-pressed={piso === p.id} onclick={() => { piso = p.id; poniendo = null; }}>{p.titulo}</button>{/each}</div>
+      {#if arma}<div class="fila"><button class="boton chico" onclick={nuevo} disabled={pisos.length >= 8} title={pisos.length >= 8 ? di('ajustes.pisosTope') : undefined}>{di('ajustes.nuevoPiso')}</button><button class="boton chico" onclick={editar}>{di('ajustes.editarPiso')}</button><button class="boton chico plano" onclick={quitarPiso}>{di('ajustes.quitarPiso')}</button></div>{/if}
       {#if sube}
         <div class="fila">
           <label class="boton chico" class:ocupado><Icono n="subir" t={16} /> {fondo ? di('ajustes.cambiarFondo') : di('ajustes.subirFondo')}<input class="solo-lector" type="file" accept={TIPOS.join(',')} onchange={subir} disabled={ocupado} /></label>
@@ -145,11 +169,25 @@
   {/if}
 {/key}
 
+<Dialogo abierto={!!forma} titulo={forma?.id ? di('ajustes.editarPiso') : di('ajustes.nuevoPiso')} ancho="30rem" alCerrar={() => (forma = null)}>
+  {#if forma}
+    <form class="forma-piso" novalidate onsubmit={guardarPiso}>
+      <label class="etiqueta">{di('ajustes.nombrePiso')} <input class="campo" bind:value={forma.titulo} maxlength="40" required /></label>
+      <div class="fila"><label class="etiqueta">{di('ajustes.anchoCm')} <input class="campo" type="number" min="100" max="100000" step="1" bind:value={forma.anchoCm} required /></label><label class="etiqueta">{di('ajustes.fondoCm')} <input class="campo" type="number" min="100" max="100000" step="1" bind:value={forma.fondoCm} required /></label></div>
+      <p class="tenue">{di('ajustes.medidasAyuda')}</p>
+      {#if pisos.length > (forma.id ? 1 : 0)}<label class="etiqueta">{di('ajustes.lugarEnLista')} <select class="campo" bind:value={forma.orden}>{#each Array.from({ length: pisos.length + (forma.id ? 0 : 1) }, (_, i) => i) as i (i)}<option value={i}>{i + 1}</option>{/each}</select></label>{/if}
+      {#if errorForma}<p class="error-campo" role="alert">{errorForma}</p>{/if}
+      <div class="pie-dialogo"><button type="button" class="boton plano" onclick={() => (forma = null)}>{di('ajustes.cancelar')}</button><button class="boton principal" disabled={ocupado}>{forma.id ? di('ajustes.guardarPiso') : di('ajustes.crearPiso')}</button></div>
+    </form>
+  {/if}
+</Dialogo>
+
 <style>
   .cab { justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; } .ocupado { opacity: 0.6; pointer-events: none; }
   .editor { margin: 1rem 0 2rem; border: 1px solid var(--filo); } .poniendo { cursor: crosshair; }
   .eq circle { fill: var(--luz); stroke: #08080a; stroke-width: 5; } .eq text { fill: var(--t1); font-size: 30px; text-anchor: middle; paint-order: stroke; stroke: #08080a; stroke-width: 6px; }
   .mueve { cursor: grab; touch-action: none; } .mueve:focus-visible circle { stroke: var(--metal); stroke-width: 9; } .eq { outline: none; }
   .bandeja ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.4rem 2rem; } .bandeja li { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--filo); }
-  .vacio-plano { max-width: 40rem; padding: 3rem 0; } .vacio-plano h2 { margin-bottom: 1rem; }
+  .vacio-plano { max-width: 40rem; padding: 3rem 0; } .vacio-plano h2 { margin-bottom: 1rem; } .vacio-plano .boton { margin-top: 1rem; }
+  .forma-piso { display: grid; gap: 1rem; } .forma-piso .fila { gap: 1rem; } .forma-piso .fila .etiqueta { flex: 1; }
 </style>

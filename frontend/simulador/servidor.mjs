@@ -153,7 +153,7 @@ export function crear() {
   const bloques = new Map([['ipp', { id: 'ipp', campos: { 'impresora.url': 'http://192.0.2.76:631/ipp/print' }, secretos: {}, cambiado: D.hace(60 * 24 * 3), quien: 'admin', rearme: { estado: 'al_dia', cambiado: D.hace(60 * 24 * 3), armado: D.hace(60 * 24 * 3), error: null } }], ['cisco-ios', { id: 'cisco-ios', campos: { 'switch.host': '192.0.2.12' }, secretos: { SW_USUARIO: true, SW_AUTH: true, SW_PRIV: true }, cambiado: D.hace(60 * 24 * 9), quien: 'admin', rearme: { estado: 'al_dia', cambiado: D.hace(60 * 24 * 9), armado: D.hace(60 * 24 * 9), error: null } }]]);
   let pruebaMal = null, duraPrueba = 400, probando = false;
   // 0.2: «Pared» con el plano de cada casa. La geometría es de esta instancia (importar la cambia); los fondos, por piso, en memoria. `sinPlano` en /__sim: una casa sin pisos.
-  const casa = { maqueta: MAQUETA, armada: CASA }, fondos = new Map();
+  const casa = { maqueta: MAQUETA, armada: CASA }, fondos = new Map(), medidas = new Map(); // medidas: piso → [anchoCm, fondoCm], de los pisos hechos desde cero
   const ponerFondo = (piso, x) => {
     if (!casa.maqueta.pisos.some((p) => p.id === piso)) no(404, 'no_existe', 'Ese piso no existe', undefined, { mensaje: { clave: 'error.plano.piso', datos: {} } });
     if (x.length > 2097152) no(400, 'fondo_grande', 'La imagen pasa de 2 MB', undefined, { mensaje: { clave: 'error.plano.fondo_grande', datos: {} } });
@@ -163,6 +163,8 @@ export function crear() {
     fondos.set(piso, { meta, bytes: x });
     return meta;
   };
+  /** El terreno alcanza al piso más grande (y a los cuartos que haya). */
+  const conTerreno = (pisos) => ({ terreno: [Math.max(100, ...pisos.map((x) => medidas.get(x.id)?.[0] ?? casa.maqueta.terreno[0] ?? 0)), Math.max(100, ...pisos.map((x) => medidas.get(x.id)?.[1] ?? casa.maqueta.terreno[1] ?? 0))], pisos });
   const ponerMaqueta = (m) => { casa.maqueta = m; casa.armada = construir(m); for (const k of fondos.keys()) if (!m.pisos.some((p) => p.id === k)) fondos.delete(k); }; // contrato 1.12: con `switches` en /__sim hay un segundo switch, «sotano»; con `sotanoLee`, solo se lee
   const SOLO = (c) => [`En «${c}» por ahora no hay planes de puerto: solo en el principal`, { clave: 'error.switch.solo_acciones', datos: { clave: c } }];
   const LEE = ['Este switch solo se lee: el ejecutor no lo tiene configurado para escribir', { clave: 'accion.motivo_no.sin_escritura', datos: {} }];
@@ -262,7 +264,7 @@ export function crear() {
   const H = {
     casaResumen: resumen, presencia: () => D.presencia,
     maqueta: () => casa.maqueta,
-    casaPisos: () => casa.maqueta.pisos.map(({ id, titulo }, i) => ({ id, titulo, alturaCm: 260, ...(fondos.has(id) ? { fondo: fondos.get(id).meta } : {}), muros: casa.armada.pisos[i].muros.map((m) => [...m.a, ...m.b]), cuartos: casa.armada.pisos[i].salas.map((c) => { const xs = c.poligono.map((v) => v[0]), ys = c.poligono.map((v) => v[1]), [x, y] = [Math.min(...xs), Math.min(...ys)]; return { nombre: c.nombre, x, y, ancho: Math.max(...xs) - x, fondo: Math.max(...ys) - y, ...(c.poligono.length > 4 ? { puntos: c.poligono } : {}) }; }) })),
+    casaPisos: () => casa.maqueta.pisos.map(({ id, titulo }, i) => ({ id, titulo, alturaCm: 260, anchoCm: medidas.get(id)?.[0] ?? null, fondoCm: medidas.get(id)?.[1] ?? null, ...(fondos.has(id) ? { fondo: fondos.get(id).meta } : {}), muros: casa.armada.pisos[i].muros.map((m) => [...m.a, ...m.b]), cuartos: casa.armada.pisos[i].salas.map((c) => { const xs = c.poligono.map((v) => v[0]), ys = c.poligono.map((v) => v[1]), [x, y] = [Math.min(...xs), Math.min(...ys)]; return { nombre: c.nombre, x, y, ancho: Math.max(...xs) - x, fondo: Math.max(...ys) - y, ...(c.poligono.length > 4 ? { puntos: c.poligono } : {}) }; }) })),
     presenciaLinea: () => { const ya = (m) => new Date(Date.now() - m * 6e4).toISOString(); /* con la hora de ahora: si no, tras unos minutos sale otro hueco al final */ return [{ desde: ya(1440), hasta: ya(800), enCasa: true, piso: 'p1' }, { desde: ya(800), hasta: ya(600), enCasa: false, piso: null } /* 1.16: de 600 a 330 min no hubo lectura: hueco */, { desde: ya(330), hasta: ya(0), enCasa: true, piso: 'pb' }]; },
     diagrama: diag,
     guardarDiagrama: ({ b }) => { const aqui = b.nodos.filter((n) => n.grupo === AUTO).map((n) => e.equipos.find((x) => x.id === n.equipo)); if (aqui.some((x) => x && !PERSONAL.includes(x.tipo) && x.tipo !== 'otro')) no(400, 'solo_comunes', 'Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)'); /* 1.21: el código que decidió el Arquitecto; sin textos, para probar que basta el código */ if (b.revision !== e.diagrama.revision) no(409, 'conflicto', 'Alguien guardó antes', { actual: diag() }); Object.assign(e.diagrama, { nodos: b.nodos.filter((n) => n.grupo !== AUTO), grupos: b.grupos.filter((g) => !g.automatico && g.id !== AUTO), revision: e.diagrama.revision + 1 }); emitir('inventario', { objeto: 'diagrama', id: 'principal', revision: e.diagrama.revision }); return diag(); },
@@ -335,6 +337,28 @@ export function crear() {
       const ext = b.flatMap((p) => p.cuartos.flatMap((c) => c.puntos ?? [[c.x + c.ancho, c.y + c.fondo]])), terreno = [Math.max(100, ...ext.map((q) => q[0])), Math.max(100, ...ext.map((q) => q[1]))];
       ponerMaqueta({ terreno, pisos: b.map((p) => ({ id: p.id, titulo: p.titulo, cuartos: p.cuartos.map((c) => ({ nombre: c.nombre, tipo: 'cuarto', abierto: false, poligono: c.puntos ?? [[c.x, c.y], [c.x + c.ancho, c.y], [c.x + c.ancho, c.y + c.fondo], [c.x, c.y + c.fondo]], estilo: null, nota: null, etiqueta: null, acostado: null })), escalera: null, entrada: null })) });
       return H.casaPisos();
+    },
+    crearPiso: ({ b }) => {
+      const l = casa.maqueta.pisos;
+      if (l.length >= 8) no(409, 'pisos_tope', 'Hasta 8 pisos');
+      let n = l.length; while (l.some((x) => x.id === `p${n}`)) n++;
+      const id = `p${n}`, nuevo = { id, titulo: b.titulo, cuartos: [], escalera: null, entrada: null };
+      medidas.set(id, [b.anchoCm, b.fondoCm]);
+      ponerMaqueta(conTerreno([...l.slice(0, b.orden ?? l.length), nuevo, ...l.slice(b.orden ?? l.length)]));
+      return H.casaPisos().find((x) => x.id === id);
+    },
+    editarPiso: ({ p, b }) => {
+      const l = casa.maqueta.pisos.filter((x) => x.id !== p.piso), este = casa.maqueta.pisos.find((x) => x.id === p.piso) ?? no(404, 'no_existe', 'Ese piso no existe', undefined, { mensaje: { clave: 'error.plano.piso', datos: {} } });
+      medidas.set(p.piso, [b.anchoCm, b.fondoCm]);
+      const i = b.orden ?? casa.maqueta.pisos.indexOf(este);
+      ponerMaqueta(conTerreno([...l.slice(0, i), { ...este, titulo: b.titulo }, ...l.slice(i)]));
+      return H.casaPisos().find((x) => x.id === p.piso);
+    },
+    quitarPiso: ({ p }) => {
+      if (!casa.maqueta.pisos.some((x) => x.id === p.piso)) no(404, 'no_existe', 'Ese piso no existe', undefined, { mensaje: { clave: 'error.plano.piso', datos: {} } });
+      medidas.delete(p.piso);
+      ponerMaqueta(conTerreno(casa.maqueta.pisos.filter((x) => x.id !== p.piso)));
+      for (const x of e.equipos) if (x.lugar?.piso === p.piso) x.lugar = null;
     },
     quitarFondoPiso: ({ p }) => { if (!fondos.delete(p.piso)) no(404, 'no_existe', 'Ese piso no tiene fondo'); },
     tiposConector: () => TIPOS_CON,

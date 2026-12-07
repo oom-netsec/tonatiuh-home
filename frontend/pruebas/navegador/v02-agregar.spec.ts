@@ -7,13 +7,13 @@ test('agregar: se elige el tipo, se llenan sus campos y secretos, se prueba y se
   await page.getByRole('link', { name: 'Agregar aparato' }).click();
   await expect(page.getByRole('heading', { name: 'Agregar aparato', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
-  const url = page.getByLabel('ewc.url'), huella = page.getByLabel('ewc.huella');
+  const url = page.getByLabel(/URL de RESTCONF/), huella = page.getByLabel(/Huella SHA-256 del certificado/);
   await url.fill('ftp://192.0.2.2');
   await expect(page.getByText('Una dirección que empiece con http o https')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Probar conexión' })).toBeDisabled();
   await url.fill('https://192.0.2.2/restconf/data/');
   await huella.fill('ab'.repeat(32));
-  await page.getByLabel(/EWC_CONTRASENA/).fill('de-ensayo');
+  await page.getByLabel(/Contraseña del controlador/).fill('de-ensayo');
   const pide = page.waitForRequest((r) => r.url().endsWith('/conectores/cisco-ewc/probar'));
   await page.getByRole('button', { name: 'Probar conexión' }).click();
   expect((await pide).postDataJSON()).toEqual({ campos: { 'ewc.url': 'https://192.0.2.2/restconf/data/', 'ewc.huella': 'ab'.repeat(32) }, secretos: { EWC_CONTRASENA: 'de-ensayo' } });
@@ -28,9 +28,9 @@ test('agregar: se elige el tipo, se llenan sus campos y secretos, se prueba y se
   // El secreto nunca vuelve: solo «Puesto».
   await fila.getByRole('link', { name: 'Configurar cisco-ewc' }).click();
   await expect(page.getByRole('heading', { name: 'Configurar aparato', level: 1 })).toBeVisible();
-  await expect(page.getByLabel('ewc.url')).toHaveValue('https://192.0.2.2/restconf/data/');
-  await expect(page.locator('.secreto', { hasText: 'EWC_CONTRASENA' })).toContainText('Puesto');
-  await expect(page.locator('input[type=password]')).toHaveCount(1); // EWC_USUARIO, que no se puso
+  await expect(page.getByLabel(/URL de RESTCONF/)).toHaveValue('https://192.0.2.2/restconf/data/');
+  await expect(page.locator('.secreto', { hasText: 'Contraseña del controlador' })).toContainText('Puesto');
+  await expect(page.locator('input[type=password]')).toHaveCount(1); // el usuario del controlador, que no se puso
   expect(await page.content()).not.toContain('de-ensayo');
 });
 
@@ -39,10 +39,10 @@ test('probar: lo que falló se dice, y un cambio deja vieja la prueba', async ({
   await entrar(page, casa);
   await ir(page, casa, '/equipos/aparatos/agregar');
   await page.getByRole('button', { name: /IPP/ }).click();
-  await page.getByLabel(/impresora\.ip/).fill('192.0.2.76');
+  await page.getByLabel(/^IP de la impresora/).fill('192.0.2.76');
   await page.getByRole('button', { name: 'Probar conexión' }).click();
   await expect(page.getByRole('alert')).toHaveText('No pudo leer: No contestó en 5 s');
-  await page.getByLabel(/impresora\.ip/).fill('192.0.2.77');
+  await page.getByLabel(/^IP de la impresora/).fill('192.0.2.77');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText('Sin probar')).toBeVisible();
 });
@@ -50,13 +50,13 @@ test('probar: lo que falló se dice, y un cambio deja vieja la prueba', async ({
 test('editar: un secreto puesto se cambia; quitar uno obligatorio no deja guardar; lo que no se toca no viaja', async ({ page, casa }) => {
   await entrar(page, casa);
   await ir(page, casa, '/equipos/aparatos/agregar?conector=cisco-ios');
-  await expect(page.getByLabel('switch.host')).toHaveValue('192.0.2.12');
-  await page.locator('.secreto', { hasText: 'SW_AUTH' }).getByRole('button', { name: 'Cambiar' }).click();
-  await page.getByLabel(/SW_AUTH/).fill('nueva-clave');
-  await page.locator('.secreto', { hasText: 'SW_PRIV' }).getByRole('button', { name: 'Quitar' }).click();
-  await expect(page.locator('.secreto', { hasText: 'SW_PRIV' })).toContainText('Se quitará al guardar');
+  await expect(page.getByLabel(/^IP del switch/)).toHaveValue('192.0.2.12');
+  await page.locator('.secreto', { hasText: 'Clave de autenticación SNMPv3' }).getByRole('button', { name: 'Cambiar' }).click();
+  await page.getByLabel(/Clave de autenticación SNMPv3/).fill('nueva-clave');
+  await page.locator('.secreto', { hasText: 'Clave de privacidad SNMPv3' }).getByRole('button', { name: 'Quitar' }).click();
+  await expect(page.locator('.secreto', { hasText: 'Clave de privacidad SNMPv3' })).toContainText('Se quitará al guardar');
   await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled(); // sin un secreto obligatorio, el bloque queda a medias
-  await page.locator('.secreto', { hasText: 'SW_PRIV' }).getByRole('button', { name: 'Deshacer' }).click();
+  await page.locator('.secreto', { hasText: 'Clave de privacidad SNMPv3' }).getByRole('button', { name: 'Deshacer' }).click();
   const guarda = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/conectores/cisco-ios/bloque'));
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   expect((await guarda).postDataJSON()).toEqual({ campos: { 'switch.host': '192.0.2.12' }, secretos: { SW_AUTH: 'nueva-clave' } });
@@ -81,4 +81,13 @@ test('el lector no agrega ni configura', async ({ page, casa }) => {
   await expect(page.getByText('Solo quien administra agrega o configura aparatos.')).toBeVisible();
   await ir(page, casa, '/ajustes/fuentes');
   await expect(page.locator('.aparatos')).toHaveCount(0);
+});
+
+test('en inglés, cada campo con su etiqueta traducida, y lo que se manda usa el nombre de siempre', async ({ page, casa }) => {
+  await entrar(page, casa, 'admin', { idioma: 'en' });
+  await ir(page, casa, '/equipos/aparatos/agregar?conector=ipp');
+  await page.getByLabel('Printer IP (optional)').fill('192.0.2.76');
+  const pide = page.waitForRequest((r) => r.url().endsWith('/conectores/ipp/probar'));
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  expect((await pide).postDataJSON().campos).toMatchObject({ 'impresora.ip': '192.0.2.76' });
 });

@@ -19,11 +19,13 @@ const fijas = (r) => r.split('/').filter((x) => x.startsWith('{')).length;
 export const ops = Object.entries(api.paths).flatMap(([ruta, p]) => Object.entries(p).filter(([m]) => m !== 'parameters').map(([m, o]) => ({ ruta, m: m.toUpperCase(), ...o, re: new RegExp(`^${ruta.replace(/\{([^}]+)\}/g, '(?<$1>[^/]+)')}$`) }))).sort((a, b) => fijas(a.ruta) - fijas(b.ruta));
 
 // Como el núcleo: de conectores.yaml, lo que se pide en «Agregar aparato»; lo de la instalación (rutas, go2rtc, syslog.escucha) no sale.
+const TEXTOS_ES = YAML.parse(readFileSync(`${REPO}contrato/textos/es.yaml`, 'utf8'));
+const conEtiqueta = (nombre, clave) => ({ etiqueta: TEXTOS_ES[clave]?.texto ?? nombre, ...(TEXTOS_ES[clave] ? { textos: { etiqueta: { clave, datos: {} } } } : {}) });
 const CONECTORES = YAML.parse(readFileSync(`${REPO}contrato/conectores.yaml`, 'utf8')).conectores, DE_FABRICA = ['descubrimiento', 'host', 'sondas', 'internet', 'velocidad'];
 const TIPOS_CON = Object.entries(CONECTORES).map(([id, c]) => ({
   id, version: c.version, fuentes: c.fuentes, reconoce: (c.reconoce ?? []).map(({ marca, modelo }) => ({ marca, modelo })), deFabrica: DE_FABRICA.includes(id), saleAInternet: id === 'velocidad',
-  campos: Object.entries(c.configuracion?.recolector ?? {}).filter(([n, t]) => !t.startsWith('ruta') && n !== 'go2rtc' && n !== 'syslog.escucha').map(([nombre, t]) => ({ nombre, tipo: t.replace('?', ''), opcional: t.endsWith('?') })),
-  secretos: (c.secretos?.recolector ?? []).map((s) => ({ nombre: s.replace('?', ''), opcional: s.endsWith('?') })), tope: c.tope, noSabe: c.noSabe ?? [],
+  campos: Object.entries(c.configuracion?.recolector ?? {}).filter(([n, t]) => !t.startsWith('ruta') && n !== 'go2rtc' && n !== 'syslog.escucha').map(([nombre, t]) => ({ nombre, ...conEtiqueta(nombre, `conector.campo.${nombre.toLowerCase().replaceAll('.', '_')}`), tipo: t.replace('?', ''), opcional: t.endsWith('?') })),
+  secretos: (c.secretos?.recolector ?? []).map((s) => ({ nombre: s.replace('?', ''), ...conEtiqueta(s.replace('?', ''), `conector.secreto.${s.replace('?', '').toLowerCase()}`), opcional: s.endsWith('?') })), tope: c.tope, noSabe: c.noSabe ?? [],
 }));
 /** Como el núcleo: solo PNG, JPEG o SVG de hasta 2 MB; el tipo se mira en los bytes, no en lo que diga el archivo. */
 const tipoImagen = (x) => (x[0] === 0x89 && x.toString('latin1', 1, 4) === 'PNG' ? 'image/png' : x[0] === 0xff && x[1] === 0xd8 ? 'image/jpeg' : /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(x.toString('utf8', 0, 512)) ? 'image/svg+xml' : null);

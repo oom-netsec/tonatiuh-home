@@ -27,7 +27,6 @@
   let listoPara = '';
   // Al elegir otro tipo (o al llegar lo guardado), los campos empiezan de nuevo; los secretos nunca vienen.
   $effect(() => { const k = `${id}|${!!rB?.datos}`; if (tipo && k !== listoPara) { listoPara = k; valores = valoresDe(tipo, guardado?.campos); secretos = {}; prueba = null; error = ''; } });
-  const etiqueta = (x: { nombre: string }) => (x as { etiqueta?: string }).etiqueta ?? x.nombre;
   const titulo = (t: E['TipoConector']) => (t.reconoce[0] ? `${t.reconoce[0].marca} · ${t.reconoce[0].modelo}` : t.id);
   const FALLAS: Record<FallaCampo, () => string> = { falta: () => di('equipos.faltaEste'), ip: () => di('equipos.fallaIp'), puerto: () => di('equipos.fallaPuerto'), url: () => di('equipos.fallaUrl'), huella: () => di('equipos.fallaHuella'), mac: () => di('equipos.fallaMac'), direccion: () => di('equipos.fallaDireccion'), json: () => di('equipos.fallaJson') };
   const fallas = $derived(tipo ? tipo.campos.map((c) => [c.nombre, falla(c.tipo, valores[c.nombre] ?? '', c.opcional)] as const).filter(([, f]) => f) : []);
@@ -70,25 +69,25 @@
       {#if tipo.saleAInternet}<p class="t-aviso fila"><Icono n="aviso" t={16} /> {di('equipos.saleAInternet')}</p>{/if}
       <form class="campos" onsubmit={(e) => e.preventDefault()}>
         {#each tipo.campos as c (c.nombre)}{@const f = falla(c.tipo, valores[c.nombre] ?? '', c.opcional)}
-          {#if c.tipo === 'si'}<label class="casilla ancho"><input type="checkbox" bind:checked={() => !!valores[c.nombre], (v) => (valores[c.nombre] = v)} /> {etiqueta(c)}</label>
+          {#if c.tipo === 'si'}<label class="casilla ancho"><input type="checkbox" bind:checked={() => !!valores[c.nombre], (v) => (valores[c.nombre] = v)} /> {c.etiqueta}</label>
           {:else if c.tipo === 'lista' || c.tipo === 'mapa' || c.tipo === 'campos'}
-            <label class="etiqueta ancho">{etiqueta(c)}{c.opcional ? ` ${di('equipos.opcional')}` : ''} <textarea class="campo mono" rows="3" spellcheck="false" bind:value={() => String(valores[c.nombre] ?? ''), (v) => (valores[c.nombre] = v)} aria-invalid={!!f && String(valores[c.nombre] ?? '').trim() !== ''}></textarea></label>
+            <label class="etiqueta ancho">{c.etiqueta}{c.opcional ? ` ${di('equipos.opcional')}` : ''} <textarea class="campo mono" rows="3" spellcheck="false" bind:value={() => String(valores[c.nombre] ?? ''), (v) => (valores[c.nombre] = v)} aria-invalid={!!f && String(valores[c.nombre] ?? '').trim() !== ''}></textarea></label>
             {#if f && String(valores[c.nombre] ?? '').trim()}<p class="error-campo ancho">{FALLAS[f]()}</p>{/if}
           {:else}
-            <div><label class="etiqueta">{etiqueta(c)}{c.opcional ? ` ${di('equipos.opcional')}` : ''} <input class="campo mono" spellcheck="false" autocapitalize="none" bind:value={() => String(valores[c.nombre] ?? ''), (v) => (valores[c.nombre] = v)} aria-invalid={!!f && String(valores[c.nombre] ?? '').trim() !== ''} /></label>
+            <div><label class="etiqueta">{c.etiqueta}{c.opcional ? ` ${di('equipos.opcional')}` : ''} <input class="campo mono" spellcheck="false" autocapitalize="none" bind:value={() => String(valores[c.nombre] ?? ''), (v) => (valores[c.nombre] = v)} aria-invalid={!!f && String(valores[c.nombre] ?? '').trim() !== ''} /></label>
             {#if f && f !== 'falta'}<p class="error-campo">{FALLAS[f]()}</p>{/if}</div>
           {/if}
         {/each}
         {#each tipo.secretos as s (s.nombre)}
           <div class="secreto">
             {#if puesto(s.nombre)}
-              <p class="etiqueta">{etiqueta(s)}</p>
+              <p class="etiqueta">{s.etiqueta}</p>
               <p class="fila"><span class="chip">{di('equipos.puesto')}</span><button type="button" class="boton chico" onclick={() => (secretos[s.nombre] = '')}>{di('equipos.cambiar')}</button><button type="button" class="boton chico plano" onclick={() => (secretos[s.nombre] = null)}>{di('equipos.quitar')}</button></p>
             {:else if secretos[s.nombre] === null}
-              <p class="etiqueta">{etiqueta(s)}</p>
+              <p class="etiqueta">{s.etiqueta}</p>
               <p class="fila"><span class="t-aviso">{di('equipos.seQuitara')}</span><button type="button" class="boton chico plano" onclick={() => (secretos[s.nombre] = undefined)}>{di('equipos.deshacer')}</button></p>
             {:else}
-              <label class="etiqueta">{etiqueta(s)}{s.opcional ? ` ${di('equipos.opcional')}` : ''} <input class="campo" type="password" autocomplete="new-password" bind:value={() => secretos[s.nombre] ?? '', (v) => (secretos[s.nombre] = v)} /></label>
+              <label class="etiqueta">{s.etiqueta}{s.opcional ? ` ${di('equipos.opcional')}` : ''} <input class="campo" type="password" autocomplete="new-password" bind:value={() => secretos[s.nombre] ?? '', (v) => (secretos[s.nombre] = v)} /></label>
             {/if}
           </div>
         {/each}

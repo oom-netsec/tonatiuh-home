@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"tonatiuh/backend/internal/api"
+	"tonatiuh/backend/internal/bitacora"
 	"tonatiuh/backend/internal/fallo"
 	"tonatiuh/backend/internal/sesiones"
 )
@@ -143,4 +144,28 @@ func leerCA(donde string) ([]byte, error) {
 		return nil, fmt.Errorf("la puerta dijo %d", r.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(r.Body, 64<<10))
+}
+
+// MoverAjustes, al arrancar (de 0.1 a 0.2): en 0.1 ajustes.json quedaba en la carpeta de datos. Si en la de ajustes no hay y en datos
+// sí, se copia (0640: el recolector lo lee por grupo) y se anota; el viejo se queda.
+func (s *Servidor) MoverAjustes(ctx context.Context) error {
+	viejo, nuevo := filepath.Join(s.c.Datos, ArchivoAjustes), s.rutaAjustes()
+	if filepath.Clean(viejo) == filepath.Clean(nuevo) {
+		return nil
+	}
+	if _, err := os.Stat(nuevo); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	b, err := os.ReadFile(viejo)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_ = os.Remove(nuevo + ".nuevo")
+	if err := errors.Join(os.WriteFile(nuevo+".nuevo", b, 0o640), os.Chmod(nuevo+".nuevo", 0o640), os.Rename(nuevo+".nuevo", nuevo)); err != nil {
+		return err
+	}
+	return s.Libro.Asentar(ctx, bitacora.Asiento{Quien: "núcleo", Desde: "núcleo", Que: "ajustes movidos", OK: true, Detalle: "de " + viejo + " a " + nuevo})
 }

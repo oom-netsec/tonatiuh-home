@@ -13,7 +13,9 @@ import (
 
 	"tonatiuh/backend/internal/conector"
 	"tonatiuh/backend/internal/lectura"
+	"tonatiuh/backend/internal/modulos/casa"
 	"tonatiuh/backend/internal/recolector"
+	"tonatiuh/backend/internal/registro"
 )
 
 func enMarchaDePrueba(t *testing.T, cfg string) (*enMarcha, string) {
@@ -161,5 +163,52 @@ func TestFuentesCamarasDeTapoYDahua(t *testing.T) {
 	escribir(map[string]conector.Bloque{"dahua": {Campos: map[string]any{"fuentesCamaras": map[string]any{"0197a000-0000-7000-8000-000000000001": "rtsp://127.0.0.1:8554/b"}}, Cambiado: c}})
 	if e := porID(v); e["tapo"].Armado.Equal(antes) || e["tapo"].Estado != "corre" || e["dahua"].Estado != "corre" {
 		t.Fatalf("el bloque de dahua rearma el módulo de cámaras: %+v %+v", e["tapo"], e["dahua"])
+	}
+}
+
+// Auditoría 0.2: un bloque descartado al migrar no se arma (#5); un pánico al armar se queda en su conector (#7); una prueba colgada que
+// no respeta ctx no deja lanzar otra encima (#8).
+func TestArmarConCuidado(t *testing.T) {
+	v, d := enMarchaDePrueba(t, `{}`)
+	c := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	conector.EscribirBloques(filepath.Join(d, conector.ArchivoBloques), map[string]conector.Bloque{
+		"ipp": {Campos: map[string]any{"impresora.ip": "192.0.2.6"}, Cambiado: c, Descartado: "No pasó la migración"}})
+	v.revisar()
+	if e := porID(v)["ipp"]; e.Estado != "apagado" {
+		t.Fatalf("descartado: %+v", e)
+	}
+
+	ipp := armadores["ipp"]
+	defer func() { armadores["ipp"] = ipp }()
+	armadores["ipp"] = armador{func(config) bool { return true }, func(*slog.Logger, config, map[string]registro.Secreto, casa.Almacen, *salidas) ([]recolector.Modulo, error) {
+		panic("se rompió")
+	}}
+	conector.EscribirBloques(filepath.Join(d, conector.ArchivoBloques), map[string]conector.Bloque{"ipp": {Campos: map[string]any{"impresora.ip": "192.0.2.6"}, Cambiado: c}})
+	v.revisar()
+	if e := porID(v); e["ipp"].Estado != "incompleto" || !strings.Contains(e["ipp"].Fallo, "se rompió") || e["host"].Estado != "corre" {
+		t.Fatalf("%+v", e["ipp"])
+	}
+	if p := v.Probar(context.Background(), "ipp", map[string]any{"impresora.ip": "192.0.2.6"}, nil); p.OK || p.Error == nil || !strings.Contains(*p.Error, "se rompió") {
+		t.Fatalf("%+v", p)
+	}
+
+	suelta := make(chan struct{})
+	armadores["ipp"] = armador{func(config) bool { return true }, func(*slog.Logger, config, map[string]registro.Secreto, casa.Almacen, *salidas) ([]recolector.Modulo, error) {
+		return []recolector.Modulo{{Fuente: "impresora", Leer: func(context.Context, lectura.Ordenes) (any, error) { <-suelta; return 1, nil }}}, nil // no respeta ctx
+	}}
+	antes := esperaPrueba
+	esperaPrueba = 50 * time.Millisecond
+	defer func() { esperaPrueba = antes }()
+	if p := v.Probar(context.Background(), "ipp", nil, nil); !p.Tiempo {
+		t.Fatalf("%+v", p)
+	}
+	if p := v.Probar(context.Background(), "ipp", nil, nil); p.Error == nil || !strings.Contains(*p.Error, "colgada") {
+		t.Fatalf("con la anterior colgada: %+v", p)
+	}
+	close(suelta)
+	for fin := time.Now().Add(5 * time.Second); v.colgadas.Load() > 0 && time.Now().Before(fin); time.Sleep(time.Millisecond) {
+	}
+	if p := v.Probar(context.Background(), "ipp", nil, nil); !p.OK {
+		t.Fatalf("ya terminó la colgada: %+v", p)
 	}
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { di } from '#lib/idioma/idioma.svelte';
+  import { sesion } from '#lib/estado/sesion.svelte';
     // La casa en volumen, sin WebGL: tres láminas SVG calculadas al compilar y apiladas. La cámara es un transform.
   import type { E } from '#lib/api/cliente';
   import { nivel } from '#lib/estado/nivel.svelte';
@@ -67,6 +68,10 @@
   const mal = (id: string) => porPiso(id).filter((e) => ['caido', 'aviso'].includes(estadoDe(e))).length;
 </script>
 
+{#if !casa.pisos.length}
+<!-- 0.2: sin plano, se dice cómo poner uno. -->
+<div class="sin-plano"><p>{di('casa.sinPlano')}</p>{#if sesion.puede('importarPisos')}<a class="boton" href="/ajustes/plano">{di('casa.ponerPlano')}</a>{:else}<p class="tenue">{di('casa.sinPlanoPide')}</p>{/if}</div>
+{:else}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="casa" class:cerca={piso} bind:this={caja} onpointermove={mueve} onpointerleave={suelta}>
   <div class="camara" style:--razon={CAJA.ancho / CAJA.alto} style:transform={camara} bind:clientWidth={ancho} bind:clientHeight={alto}>
@@ -133,8 +138,10 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
+  .sin-plano { display: grid; place-content: center; justify-items: center; gap: 1rem; min-height: 16rem; height: 100%; text-align: center; padding: 2rem; } .sin-plano p { max-width: 26rem; margin: 0; }
   .casa { position: relative; width: 100%; height: 100%; container-type: size; display: grid; place-items: center; }
   /* la caja de la maqueta: CAJA en iso.ts */
   .camara { position: relative; aspect-ratio: var(--razon); width: min(100cqw, calc(100cqh * var(--razon))); transition: transform 900ms var(--peso); }

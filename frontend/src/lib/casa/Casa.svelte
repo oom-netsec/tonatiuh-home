@@ -3,9 +3,10 @@
   import type { E } from '#lib/api/cliente';
   import { nivel } from '#lib/estado/nivel.svelte';
   import CasaIso from './CasaIso.svelte';
+  import { casa } from './iso';
   interface Props { equipos: E['Equipo'][]; enlaces?: E['Enlace'][]; trafico?: E['Resumen']['trafico']; estadoDe: (e: E['Equipo']) => E['Equipo']['estado']; piso?: string | null; elegido?: string | null; sinMandos?: boolean }
   let { piso = $bindable(null), elegido = $bindable(null), ...resto }: Props = $props();
-  const tresd = $derived(nivel.actual === 'tresd');
+  const tresd = $derived(nivel.actual === 'tresd' && casa.pisos.length > 0); // sin plano, la isométrica dice cómo poner uno
 </script>
 
 {#if tresd}

@@ -90,4 +90,7 @@ export default {
   enInventario: 'En el inventario',
   porAprobar: 'Por aprobar',
   sinNombre: 'Sin nombre',
+  sinPlano: 'Todavía no hay plano de la casa.',
+  ponerPlano: 'Poner el plano',
+  sinPlanoPide: 'Quien administra lo pone en Ajustes → Plano.',
 } as const;

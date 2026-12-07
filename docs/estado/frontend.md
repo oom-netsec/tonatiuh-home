@@ -19,3 +19,14 @@
 | `REGION` (`es-MX`/`en-US`) para fechas y números | no se hará en 0.1 | no es un idioma fijo: es el formato que corresponde a cada idioma configurado. Pasar a `es` cambia `1,234.5` por `1.234,5` en toda la interfaz; queda a decisión del arquitecto |
 | Encabezado `Retry-After` en el 429 del simulador | no se hará | la interfaz no lo usa: muestra el mensaje del servidor, que ya dice cuántos segundos esperar |
 | «Agregar aparato» con guías y «Pared» con el plano del usuario | no se hará en 0.1 | son de la 0.2 según la hoja de ruta del diseño |
+
+## 0.2
+
+| Qué | Estado | Dónde / por qué |
+|---|---|---|
+| «Agregar aparato»: asistente por tipo de conector, campos con su etiqueta (es/en), secretos que solo dicen «puesto», probar conexión y guardar | hecho | `routes/equipos/aparatos/agregar`, `lib/equipos/conectores.ts`; «Configurar» en Ajustes → Fuentes |
+| Solo lectura: el ejecutor (escrituras) no se configura en la interfaz | no se hará en 0.2 | lo dice el diseño 0.2: otra superficie de riesgo, con su propio diseño después |
+| «Pared» con el plano: pisos desde cero (crear, editar, quitar, hasta 8) con medidas, fondo por piso debajo de los cuartos y estirado a su medida, importar el plano, poner y arrastrar equipos con ratón y teclado, estado vacío | hecho | `routes/ajustes/plano`, `lib/casa/Plano.svelte`, `CasaIso.svelte` |
+| Calibrar el fondo con dos puntos | no se hará en 0.2 | decisión del arquitecto: el fondo se estira a las medidas del piso |
+| Pruebas | hecho | unidad (`conectores.test.ts`), navegador (`v02-agregar.spec.ts`, `v02-plano.spec.ts`) y real (`5-v02.spec.ts`, contra el núcleo 0.2) |
+| El simulador no decodifica las imágenes (solo mira la cabecera) | no se hará | el núcleo sí: la prueba real cubre la imagen ilegible |

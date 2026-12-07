@@ -333,4 +333,5 @@ export default {
   pasoEscribiendo: 'writing',
   pasoSacando: 'asking it to drop the device',
   exportarImportar: 'Export and import',
+  plano: 'Floor plan',
 } as const satisfies Traduccion<typeof es>;

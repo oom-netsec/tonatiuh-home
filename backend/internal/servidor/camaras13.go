@@ -2,6 +2,7 @@ package servidor
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"sync"
 	"time"
@@ -26,9 +27,20 @@ var motivosPrueba = map[string]string{
 	"otra_direccion": "La cámara dio una URL hacia otra dirección: se descarta", "sin_video": "Contesta, pero no hay video por esa URL", "no_entiendo": "La cámara contestó algo que no se entiende",
 }
 
-// deLaCasa: una IP de la red de la casa (la del inventario) que puede ser un aparato.
+// redDeLaCasa: la importada; sin ella (instalación nueva), la subred que reporta el descubridor.
+func (s *Servidor) redDeLaCasa() (netip.Prefix, error) {
+	if p := s.Inventario.Foto().Red.Prefijo; p != "" {
+		return netip.ParsePrefix(p)
+	}
+	if r := s.Vivo.Foto().RedVista; r.IsValid() {
+		return r, nil
+	}
+	return netip.Prefix{}, errors.New("todavía no se sabe la red de la casa")
+}
+
+// deLaCasa: una IP de la red de la casa que puede ser un aparato.
 func (s *Servidor) deLaCasa(ip string) bool {
-	red, err := netip.ParsePrefix(s.Inventario.Foto().Red.Prefijo)
+	red, err := s.redDeLaCasa()
 	a, e2 := netip.ParseAddr(ip)
 	if err != nil || e2 != nil || !a.Is4() || !red.Contains(a) || a == red.Masked().Addr() || !lectura.IPDeAparato(ip) {
 		return false

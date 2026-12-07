@@ -69,9 +69,9 @@ func correr(ruta string, log *slog.Logger) error {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		arranque.Cada(ctx, log, "vuelta", cada, func(ctx context.Context) error {
-			l, err := vuelta(ctx)
+			l, red, err := vuelta(ctx)
 			if err == nil {
-				e.poner(l)
+				e.poner(l, red)
 			}
 			return err
 		})
@@ -104,13 +104,14 @@ func correr(ruta string, log *slog.Logger) error {
 
 // estado: la última vuelta.
 type estado struct {
-	mu sync.Mutex
-	l  []descubre.Equipo
+	mu  sync.Mutex
+	l   []descubre.Equipo
+	red netip.Prefix // la subred real de la ruta por defecto
 }
 
-func (e *estado) poner(l []descubre.Equipo) {
+func (e *estado) poner(l []descubre.Equipo, red netip.Prefix) {
 	e.mu.Lock()
-	e.l = l
+	e.l, e.red = l, red
 	e.mu.Unlock()
 }
 
@@ -126,6 +127,9 @@ func (e *estado) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	e.mu.Lock()
 	x := lectura.DatosObservados{Equipos: []lectura.Observado{}}
+	if e.red.IsValid() {
+		x.Red = e.red.String()
+	}
 	for _, q := range e.l {
 		x.Equipos = append(x.Equipos, lectura.Observado{IP: q.IP, MAC: q.MAC, Nombre: q.Nombre})
 	}
@@ -176,10 +180,10 @@ func subred() (barrer, real netip.Prefix, propia netip.Addr, err error) {
 }
 
 // vuelta: barrer (un datagrama a cada dirección hace que el kernel pregunte por ARP), preguntar por mDNS y SSDP, y leer la tabla ARP.
-func vuelta(ctx context.Context) ([]descubre.Equipo, error) {
+func vuelta(ctx context.Context) ([]descubre.Equipo, netip.Prefix, error) {
 	p, real, propia, err := subred()
 	if err != nil {
-		return nil, err
+		return nil, real, err
 	}
 	for _, a := range descubre.Direcciones(p, real, propia) {
 		if c, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(a, 9))); err == nil { // discard: nadie contesta
@@ -187,7 +191,7 @@ func vuelta(ctx context.Context) ([]descubre.Equipo, error) {
 			c.Close()
 		}
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, real, ctx.Err()
 		}
 	}
 	nombres := map[string]string{}
@@ -195,7 +199,7 @@ func vuelta(ctx context.Context) ([]descubre.Equipo, error) {
 	preguntar(ctx, ssdp, descubre.MSearch, func([]byte, netip.Addr) {}) // quien contesta queda en la tabla ARP
 	f, err := os.Open("/proc/net/arp")
 	if err != nil {
-		return nil, err
+		return nil, real, err
 	}
 	defer f.Close()
 	var r []descubre.Equipo
@@ -205,7 +209,7 @@ func vuelta(ctx context.Context) ([]descubre.Equipo, error) {
 			r = append(r, e)
 		}
 	}
-	return r, nil
+	return r, real, nil
 }
 
 // preguntar por multicast y oír 2 s las respuestas que lleguen a este puerto.

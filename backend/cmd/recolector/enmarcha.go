@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"tonatiuh/backend/internal/arranque"
@@ -34,6 +35,8 @@ type enMarcha struct {
 	almacen   casa.Almacen
 	motor     *recolector.Motor
 	bloques   string // ajustes/conectores.json; vacío sin carpeta de ajustes
+
+	colgadas atomic.Int32 // lecturas de prueba que siguen vivas (un módulo que no respeta ctx)
 
 	mu      sync.Mutex
 	estados map[string]recolector.EstadoConector
@@ -92,7 +95,7 @@ func (v *enMarcha) revisar() {
 		f, _ := conector.De(id)
 		var campos map[string]any
 		var cambiado *time.Time
-		if b, hay := bloques[id]; hay {
+		if b, hay := bloques[id]; hay && b.Descartado == "" { // uno descartado al migrar no se arma
 			campos, cambiado = b.Campos, &b.Cambiado
 			if campos == nil {
 				campos = map[string]any{}
@@ -196,7 +199,7 @@ func (v *enMarcha) traerPortada(ctx context.Context) ([]byte, error) {
 var errSinPortada = fallo.NoDisponible("bambu", "La impresora 3D no está configurada").T("error.bambu.sin_configurar")
 
 // esperaPrueba: lo más que tarda probar un bloque.
-const esperaPrueba = 30 * time.Second
+var esperaPrueba = 30 * time.Second
 
 // Probar una lectura con el bloque propuesto, sin guardar nada: los secretos que no vienen son los guardados. Lo que dice nunca trae
 // un secreto (como el error de un conector).
@@ -205,6 +208,9 @@ func (v *enMarcha) Probar(ctx context.Context, id string, campos map[string]any,
 	p.Leido = []recolector.Leido{}
 	defer func() { p.DuracionMs = int(time.Since(inicio) / time.Millisecond) }()
 	mal := func(m string) recolector.Prueba { p.Error = &m; return p }
+	if v.colgadas.Load() > 0 { // una lectura que no respetó el tope sigue viva: no se lanza otra encima
+		return mal("una prueba anterior sigue colgada: espera a que termine")
+	}
 	f, hay := conector.De(id)
 	if !hay || !f.DeLectura() {
 		return mal("no hay un conector de lectura con ese nombre")
@@ -240,7 +246,7 @@ func (v *enMarcha) Probar(ctx context.Context, id string, campos map[string]any,
 		return mal("con este bloque queda apagado")
 	}
 	var x salidas
-	mods, err := a.armar(v.log, c, s, v.almacen, &x)
+	mods, err := armarSeguro(a, v.log, c, s, v.almacen, &x)
 	if err != nil {
 		return mal(err.Error())
 	}
@@ -280,10 +286,15 @@ func (v *enMarcha) leerUna(ctx context.Context, m recolector.Modulo) (any, error
 	r := make(chan leido, 1)
 	ctx, fin := context.WithCancel(ctx)
 	defer fin()
+	v.colgadas.Add(1)
 	go func() {
+		defer v.colgadas.Add(-1)
 		defer func() {
 			if x := recover(); x != nil {
-				r <- leido{err: fmt.Errorf("error interno del módulo: %v", x)}
+				select { // puede que ya haya entregado
+				case r <- leido{err: fmt.Errorf("error interno del módulo: %v", x)}:
+				default:
+				}
 			}
 		}()
 		if m.Leer != nil {
@@ -337,7 +348,7 @@ func camarasDe(bloques map[string]conector.Bloque) (map[string]any, *time.Time) 
 	var cambiado *time.Time
 	for _, id := range []string{"tapo", "dahua", "onvif", "rtsp"} {
 		b, hay := bloques[id]
-		if !hay {
+		if !hay || b.Descartado != "" {
 			continue
 		}
 		if campos == nil {

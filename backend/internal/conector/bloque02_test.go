@@ -2,6 +2,7 @@ package conector
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -164,5 +165,26 @@ func TestCadaCampoYSecretoTieneEtiqueta(t *testing.T) {
 	}
 	if Etiqueta("conector.secreto.sw_auth") != "Clave de autenticación SNMPv3" {
 		t.Fatal(Etiqueta("conector.secreto.sw_auth"))
+	}
+}
+
+// Auditoría 0.2: los textos no llevan caracteres de control (un salto de línea en un campo) y los mapas tienen tope.
+func TestTextosSinControlYMapasConTope(t *testing.T) {
+	pc, _ := De("pc")
+	for _, v := range []string{"pc\nestado", "pc\x00", "pc\x7f"} {
+		if clave(pc.Validar(map[string]any{"computadora.tema": v}, nil)) != "error.conector.campo:computadora.tema" {
+			t.Errorf("%q", v)
+		}
+	}
+	m := map[string]any{}
+	for i := range 64 {
+		m[fmt.Sprint("k", i)] = "v"
+	}
+	if err := pc.Validar(map[string]any{"computadora.campos": m}, nil); err != nil {
+		t.Fatal("64 sí:", err)
+	}
+	m["k64"] = "v"
+	if clave(pc.Validar(map[string]any{"computadora.campos": m}, nil)) != "error.conector.campo:computadora.campos" {
+		t.Fatal("65 no")
 	}
 }

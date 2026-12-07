@@ -2,6 +2,8 @@
 //
 //	recolector -config /etc/tonatiuh/recolector.json    atiende
 //	recolector -config … -syslog-previo /var/log/red    trae el syslog que guardaba rsyslog; se puede repetir, con el servicio detenido
+//
+// Los bloques de lectura (0.2) los escribe el núcleo en ajustes/conectores.json; el recolector rearma en caliente solo el que cambió.
 package main
 
 import (
@@ -16,7 +18,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,7 +39,6 @@ import (
 	"tonatiuh/backend/internal/reloj"
 	"tonatiuh/backend/internal/snmp"
 	"tonatiuh/backend/internal/syslogred"
-	"tonatiuh/backend/internal/wsd"
 )
 
 // Un bloque ausente apaga su módulo.
@@ -100,7 +100,7 @@ type config struct {
 	// Convivencia: equipo → rtsp://IP:puerto/flujo de un go2rtc que ya tiene esa cámara; sin ella, directo.
 	FuentesCamaras map[string]string `json:"fuentesCamaras"`
 	WSD            *struct {
-		Carpeta string `json:"carpeta"` // donde «recolector -wsd» (en la red del servidor) deja lo que contestó la LAN
+		Carpeta string `json:"carpeta"` // donde el descubridor (en la red del servidor) deja lo que contestó la LAN
 	} `json:"wsd"`
 	Syslog *struct {
 		Escucha string `json:"escucha"`
@@ -114,21 +114,11 @@ func main() {
 	slog.SetDefault(log)
 	ruta := flag.String("config", "/etc/tonatiuh/recolector.json", "configuración")
 	previo := flag.String("syslog-previo", "", "importar el syslog que guardaba rsyslog en esta carpeta y salir")
-	carpetaWSD := flag.String("wsd", "", "preguntar en la LAN qué cámaras ONVIF hay, dejarlo en esta carpeta y salir")
-	lan := flag.String("lan", "", "con -wsd: la red de la casa (varias, con coma)")
-	puertoWSD := flag.Int("puerto", 0, "con -wsd: el puerto UDP fijo de donde sale el Probe y adonde llegan las respuestas")
 	unaVez := flag.Bool("tplink-una-vez", false, "entrar al TP-Link, leer, salir, decir cuántos clientes vio y si cerró la sesión, y salir")
 	flag.Parse()
 	if *unaVez {
 		if err := tplinkUnaVez(*ruta, os.Stdout); err != nil {
 			log.Error("tplink", "error", err)
-			os.Exit(1)
-		}
-		return
-	}
-	if *carpetaWSD != "" {
-		if err := preguntarLAN(*carpetaWSD, *lan, *puertoWSD, nil); err != nil {
-			log.Error("wsd", "error", err)
 			os.Exit(1)
 		}
 		return
@@ -160,24 +150,25 @@ func correr(ruta, previo string, log *slog.Logger) error {
 			return err
 		}
 	}
-	almacen := casa.Almacen{Carpeta: c.Almacen}
-	mods, ewc, portada, estados := modulos(log, c, s, almacen)
+	m := recolector.Nuevo(log, c.Sombra, time.Now, recolector.PorSocket(firma.NuevoCliente(c.Nucleo, llave)))
+	if err := m.Guardar(filepath.Join(c.Almacen, "conectores-mayor.json")); err != nil { // Sobrevive a reinicios e instalaciones
+		log.Warn("la entrega más grande guardada no se pudo leer: se vuelve a medir", "error", err)
+	}
+	v, err := nuevoEnMarcha(log, ruta, s, m)
+	if err != nil {
+		return err
+	}
 	l, err := firma.Escuchar(c.Socket)
 	if err != nil {
 		return err
 	}
 	ctx, fin := arranque.Contexto()
 	defer fin()
-	var leer func(context.Context) ([]byte, error)
-	if ewc != nil {
-		leer = ewc.Config
-	}
-	m := recolector.Nuevo(log, c.Sombra, time.Now, recolector.PorSocket(firma.NuevoCliente(c.Nucleo, llave)))
-	if err := m.Guardar(filepath.Join(c.Almacen, "conectores-mayor.json")); err != nil { // Sobrevive a reinicios e instalaciones
-		log.Warn("la entrega más grande guardada no se pudo leer: se vuelve a medir", "error", err)
-	}
 	var wg sync.WaitGroup
-	wg.Go(func() { m.Correr(ctx, mods) })
+	wg.Go(func() { m.Correr(ctx, nil) })
+	wg.Go(func() { // el primero arma todo; luego, solo lo que cambió
+		arranque.Cada(ctx, log, "rearmar conectores", 2*time.Second, func(context.Context) error { v.revisar(); return nil })
+	})
 	if c.Syslog != nil {
 		hora := reloj.Nueva(filepath.Join(c.Almacen, "reloj.json"), time.Now)
 		wg.Go(func() {
@@ -187,18 +178,8 @@ func correr(ruta, previo string, log *slog.Logger) error {
 			})
 		})
 	}
-	log.Info("escuchando", "socket", c.Socket, "modulos", len(mods), "sombra", c.Sombra, "version", arranque.Version)
-	err = arranque.Servir(ctx, l, firma.Exigir(llave, time.Now, recolector.Servidor(almacen, leer, portada, func() []recolector.EstadoConector {
-		r := make([]recolector.EstadoConector, len(estados))
-		for i, e := range estados {
-			r[i] = e
-			if k, ok := m.MayorKb(e.ID); ok {
-				d, _ := m.MayorDesde(e.ID)
-				r[i].MayorKb, r[i].MayorKbDesde = &k, &d
-			}
-		}
-		return r
-	}, carpetaWSD(c))), 90*time.Second)
+	log.Info("escuchando", "socket", c.Socket, "sombra", c.Sombra, "version", arranque.Version)
+	err = arranque.Servir(ctx, l, firma.Exigir(llave, time.Now, recolector.Servidor(v.almacen, v.configEWC, v.traerPortada, v, carpetaWSD(c))), 90*time.Second)
 	fin()
 	wg.Wait()
 	return err
@@ -314,9 +295,8 @@ var armadores = map[string]armador{
 			v.URL = cmp.Or(c.Velocidad.URL, v.URL)
 		}
 		leer := func(ctx context.Context, o lectura.Ordenes) (any, error) {
-			// Sin bloque, solo mide si el primer arranque dijo que sí: antes nadie sale a internet. Se relee en cada vuelta, así que
-			// decir que sí no pide reiniciar.
-			// shortcut: si se dice que no con el recolector corriendo, no mide pero sigue «corre» hasta el siguiente arranque
+			// Sin bloque, solo mide si el primer arranque dijo que sí: antes nadie sale a internet. Decir que no la apaga en caliente
+			// (enMarcha rearma velocidad cuando cambia lo contestado).
 			if si, _ := velocidadDicho(c); c.Velocidad == nil && !si {
 				return nil, nil
 			}
@@ -364,6 +344,7 @@ var armadores = map[string]armador{
 		return []recolector.Modulo{{Fuente: lectura.Bambu, Cada: time.Minute, EsperaMax: 5 * time.Minute, Correr: m.Correr}}, nil
 	}},
 	// tapo y dahua son el mismo módulo (go2rtc según el tipo de flujo del inventario): lo arma tapo y dahua lo comparte.
+	// shortcut: con bloques (0.2), fuentesCamaras se toma solo del bloque de tapo; si alguien la pone en el de dahua, juntarlas.
 	"tapo": {camaras, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, almacen casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
 		cam, err := casa.NuevasCamaras(c.Go2rtc, almacen, c.FuentesCamaras, web(10*time.Second), red.Tocar)
 		if err != nil {
@@ -415,6 +396,20 @@ func otroSwitch(clave, host string, puerto uint16, s map[string]registro.Secreto
 // modulos arma cada conector por su cuenta: uno sin su bloque queda apagado, y uno a medias o que no se puede armar queda incompleto sin
 // tumbar a los demás (antes, cualquiera de esos detenía al recolector entero).
 func modulos(log *slog.Logger, c config, s map[string]registro.Secreto, almacen casa.Almacen) (r []recolector.Modulo, ewc *cisco.EWC, portada func(context.Context) ([]byte, error), estados []recolector.EstadoConector) {
+	var x salidas
+	porID := map[string]recolector.EstadoConector{}
+	for _, id := range orden {
+		mods, e := armarUno(log, id, c, s, almacen, &x, porID)
+		r = append(r, mods...)
+		porID[id] = e
+		estados = append(estados, e)
+	}
+	return r, x.ewc, x.portada, estados
+}
+
+// armarUno: los módulos y el estado de un conector con esa configuración. previo: los estados ya armados (el que comparte módulo
+// toma el de quien lo arma). Fallo: lo que no dejó armarlo con todo lo requerido puesto.
+func armarUno(log *slog.Logger, id string, c config, s map[string]registro.Secreto, almacen casa.Almacen, x *salidas, previo map[string]recolector.EstadoConector) (r []recolector.Modulo, e recolector.EstadoConector) {
 	var mapa map[string]any
 	j, _ := json.Marshal(c)
 	_ = json.Unmarshal(j, &mapa)
@@ -422,39 +417,33 @@ func modulos(log *slog.Logger, c config, s map[string]registro.Secreto, almacen 
 	for k, v := range s {
 		hay[k] = v.Valor() != ""
 	}
-	var x salidas
-	porID := map[string]recolector.EstadoConector{}
-	for _, id := range orden {
-		f, _ := conector.De(id)
-		a := armadores[id]
-		e := recolector.EstadoConector{ID: id, Estado: "apagado", Falta: []string{}}
-		switch {
-		case !a.presente(c):
-		case len(f.Falta(mapa, hay)) > 0:
-			e.Estado, e.Falta = "incompleto", f.Falta(mapa, hay)
-			e.Error = faltan(e.Falta)
-		case a.armar == nil: // comparte el módulo de otro: tiene su estado
-			e.Estado, e.Error = porID[comparten[id]].Estado, porID[comparten[id]].Error
-		default:
-			x.avisos = nil
-			mods, err := a.armar(log, c, s, almacen, &x)
-			if err != nil {
-				e.Estado, e.Error = "incompleto", err.Error()
-				break
-			}
-			e.Estado, e.Error = "corre", strings.Join(x.avisos, "; ")
-			for _, m := range mods {
-				m.Conector, m.LecturaKb, m.Minimo = id, f.Tope.LecturaKb, time.Duration(f.Tope.MinimoS)*time.Second
-				r = append(r, m)
-			}
+	f, _ := conector.De(id)
+	a := armadores[id]
+	e = recolector.EstadoConector{ID: id, Estado: "apagado", Falta: []string{}}
+	switch {
+	case !a.presente(c):
+	case len(f.Falta(mapa, hay)) > 0:
+		e.Estado, e.Falta = "incompleto", f.Falta(mapa, hay)
+		e.Error = faltan(e.Falta)
+	case a.armar == nil: // comparte el módulo de otro: tiene su estado
+		e.Estado, e.Error = previo[comparten[id]].Estado, previo[comparten[id]].Error
+	default:
+		x.avisos = nil
+		mods, err := a.armar(log, c, s, almacen, x)
+		if err != nil {
+			e.Estado, e.Error, e.Fallo = "incompleto", err.Error(), err.Error()
+			break
 		}
-		if e.Error != "" {
-			log.Warn("conector sin correr", "conector", id, "error", e.Error)
+		e.Estado, e.Error = "corre", strings.Join(x.avisos, "; ")
+		for _, m := range mods {
+			m.Conector, m.LecturaKb, m.Minimo = id, f.Tope.LecturaKb, time.Duration(f.Tope.MinimoS)*time.Second
+			r = append(r, m)
 		}
-		porID[id] = e
-		estados = append(estados, e)
 	}
-	return r, x.ewc, x.portada, estados
+	if e.Error != "" {
+		log.Warn("conector sin correr", "conector", id, "error", e.Error)
+	}
+	return r, e
 }
 
 // faltan «a», «a y b», «a, b y c».
@@ -463,34 +452,6 @@ func faltan(l []string) string {
 		return "falta " + l[0]
 	}
 	return "faltan " + strings.Join(l[:len(l)-1], ", ") + " y " + l[len(l)-1]
-}
-
-// preguntarLAN: un WS-Discovery en la red del servidor (lo corre Release con --network host). Con un error de red no escribe nada.
-// destinos: nulo = el multicast; en pruebas, direcciones de cámaras de mentira.
-func preguntarLAN(carpeta, lan string, puerto int, destinos []string) error {
-	var redes []netip.Prefix
-	for _, x := range strings.Split(lan, ",") {
-		p, err := netip.ParsePrefix(strings.TrimSpace(x))
-		if err != nil || !p.Addr().Is4() {
-			return fmt.Errorf("-lan: %q no es una red IPv4", x)
-		}
-		redes = append(redes, p.Masked())
-	}
-	o := wsd.Opciones{LAN: redes, Puerto: puerto}
-	for _, d := range destinos {
-		a, err := netip.ParseAddrPort(d)
-		if err != nil {
-			return err
-		}
-		o.Destino = append(o.Destino, a)
-	}
-	ctx, fin := context.WithTimeout(context.Background(), 5*time.Second)
-	defer fin()
-	r, err := wsd.Preguntar(ctx, o)
-	if err != nil {
-		return err
-	}
-	return wsd.Escribir(carpeta, r)
 }
 
 func carpetaWSD(c config) string {

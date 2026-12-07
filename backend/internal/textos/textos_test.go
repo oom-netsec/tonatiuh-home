@@ -19,9 +19,9 @@ import (
 // Solo lo oyen otros servicios, no una persona.
 var entreServicios = []string{"internal/firma/", "internal/vivo/", "internal/importador/"}
 
-// pendientes de mandar: se quitan conforme se hacen. «conector.nosabe.» no es pendiente: la clave se arma con el id del conector
+// pendientes de mandar: se quitan conforme se hacen. «conector.nosabe.», «conector.campo.» y «conector.secreto.» no son pendientes: la clave se arma con el id o el nombre (conector.TestCadaCampoYSecretoTieneEtiqueta las cubre)
 // (servidor/conectores.go), y contrato.test.mjs comprueba que cada una tenga su conector y su texto.
-var pendientes = []string{"conector.nosabe.", "camara.prueba.", "error.camara.descubrir_tope", "importar.aviso.convertido"} // importar.aviso.convertido: hasta que haya un formato 2. camara.prueba.<motivo> se arma con el motivo
+var pendientes = []string{"conector.nosabe.", "conector.campo.", "conector.secreto.", "camara.prueba.", "error.camara.descubrir_tope", "importar.aviso.convertido"} // importar.aviso.convertido: hasta que haya un formato 2. camara.prueba.<motivo> se arma con el motivo
 
 // Cada clave del código está en el catálogo con esos datos, cada error que ve una persona lleva la suya, y no hay claves de sobra.
 func TestClavesDelCodigo(t *testing.T) {

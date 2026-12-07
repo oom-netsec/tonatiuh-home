@@ -1,6 +1,26 @@
-# Backend: estado 0.1
+# Backend: estado 0.2
 
-## Hecho (Task 2 y Task 3)
+## Hecho (0.2)
+
+- Contrato 0.2 (`contrato/README.md`, «## 0.2»).
+- Pared:
+  - pisos desde cero (crear, editar, quitar, hasta 8) e importar la geometría; migración `operacion/0005_pared.sql` (medidas y fondo de cada piso);
+  - fondo PNG, JPEG o SVG hasta 2 MB, reconocido por su contenido y guardado saneado (`internal/fondo`): PNG y JPEG se recodifican (sin metadatos); de un SVG queda solo dibujo y texto (sin scripts, manejadores, `foreignObject`, imágenes, enlaces ni entidades);
+  - se sirve con `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'` y `X-Content-Type-Options: nosniff`; el archivo va en `<datos>/fondos/<piso>` (0600).
+  - La puerta acepta `application/octet-stream` solo en la operación que lo declara (el fondo), con su propio tope.
+- Agregar aparato (lectura):
+  - `GET /conectores/tipos` sale de `conectores.yaml`, sin los campos de la instalación;
+  - el núcleo escribe los bloques en `ajustes/conectores.json` (0640, sin secretos); los secretos van al recolector, que los guarda cifrados (AES-256-GCM) en su almacén, con la llave en otro archivo del almacén;
+  - por secreto: si no viene se queda, `null` lo quita (también uno del archivo de secretos de antes) y un texto lo reemplaza;
+  - quitar un bloque quita sus secretos, salvo los que usa otro conector que sigue con bloque (MQTT de `pc` y `agente`);
+  - la bitácora dice qué campos y qué secretos cambiaron, nunca sus valores;
+  - probar: una lectura en el recolector con el bloque propuesto, 30 s de tope, una a la vez, sin guardar nada.
+- Rearme en caliente: el recolector relee cada 2 s los bloques, sus secretos y lo contestado sobre velocidad, y rearma solo el conector cuya configuración cambió (`Motor.Armar`). `GET /ajustes/conectores` trae `rearme`. Esto cierra el atajo de velocidad: decir que no la apaga sin reiniciar.
+- Migración única: la primera vez que hace falta (al arrancar el núcleo, o antes de escribir un bloque) los bloques de lectura de `recolector.json` pasan a `ajustes/conectores.json`, con quien «migración» y un asiento en la bitácora. Desde entonces el recolector ignora esos campos de `recolector.json`; el archivo de secretos de antes sigue valiendo debajo de los guardados.
+- Fuera `recolector -wsd` (y `-lan`, `-puerto`): WS-Discovery lo hace el descubridor desde 0.1.
+- La copia cifrada lleva también `conectores.json`.
+
+## Hecho en 0.1 (Task 2 y Task 3)
 
 - Contrato 0.1 (`contrato/README.md`, «## 0.1»).
 - Fuera: GitHub (conector, módulo, lectura, ruta) y las pruebas que comparaban con la app anterior (`internal/paridad`, `legado/`).
@@ -54,7 +74,10 @@ Nada.
 
 - La zona `Etc/GMT+6` de las pruebas se queda. Por qué: es un desfase genérico (−06:00, el de buena parte de América Central y del Norte), no una ciudad; cambiarla obliga a recalcular a mano unas 25 pruebas de programadas, permisos y agenda que fijan horas en UTC, con riesgo de romper lo que cuidan (el horario de verano y los saltos de reloj) a cambio de una pista muy débil.
 
-- El subcomando `recolector -wsd` se queda, aunque desde 0.1 WS-Discovery lo hace el descubridor. Por qué: no estorba, tiene su prueba, y quitarlo sin que Release confirme que ninguna pieza lo llama podría romper una instalación. Se quita en 0.2.
 - Un agente de referencia: 0.1 publica el protocolo y un ejemplo mínimo (`docs/agentes.md`). Por qué: lo decidió el arquitecto (diseño, §12 bis); el agente de referencia queda para después de la 1.0.
 
-- `velocidad` no cambia de estado en caliente. Sin su bloque, se arma salvo que el primer arranque haya dicho que no, y solo mide cuando el primer arranque dijo que sí (antes no sale a internet). Se relee en cada vuelta: decir que sí no pide reiniciar. Si se dice que no con el recolector corriendo, deja de medir, pero el conector sigue «corre» hasta el siguiente arranque, y entonces sale «apagado». Por qué: los conectores se arman una sola vez al arrancar, y rearmar uno en caliente es otra pieza del motor del recolector; el caso pasa una sola vez y no mide de más. Queda anotado en el código como `shortcut:`.
+## Atajos de 0.2 (anotados como `shortcut:` en el código)
+
+- La llave de los secretos guardados está en el mismo disco que ellos: protege una copia del almacén sin la llave, no a quien lee el disco entero.
+- Probar adivina el conteo y la versión de cada fuente (la lista más larga; `version` o `firmware`).
+- `fuentesCamaras` de `dahua` no se lee: el módulo de cámaras lo arma `tapo` con su propio bloque.

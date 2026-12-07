@@ -177,7 +177,12 @@ func (f *Foto) comparar(d Datos) (p Plan, dst destino, err error) {
 	for _, x := range f.Pisos {
 		aqui[x.ID] = x
 	}
-	for _, x := range d.Pisos {
+	for i := range d.Pisos {
+		if h, hay := aqui[d.Pisos[i].ID]; hay && d.Pisos[i].Fondo == nil && d.Pisos[i].AnchoCm == nil && d.Pisos[i].FondoCm == nil {
+			// el archivo no trae el fondo (es una imagen aparte) ni, en formato 1, las medidas: se quedan las de aquí
+			d.Pisos[i].Fondo, d.Pisos[i].AnchoCm, d.Pisos[i].FondoCm = h.Fondo, h.AnchoCm, h.FondoCm
+		}
+		x := d.Pisos[i]
 		t, err := texto("titulo", x.Titulo, 60, false)
 		if x.ID == "" || len(x.ID) > 40 || pisos[x.ID] || err != nil || t != x.Titulo {
 			return p, dst, malArchivo("Piso sin id, repetido o con un título que no se puede guardar: %q", x.ID)
@@ -528,7 +533,7 @@ func (c *cambio) traer(d destino) error {
 			if err := errors.Join(err1, err2, err3); err != nil {
 				return err
 			}
-			if err := c.exec("INSERT INTO pisos VALUES (?,?,?,?,?,?,?)", p.ID, n, p.Titulo, p.AlturaCm, string(muros), string(cuartos), string(dibujo)); err != nil {
+			if err := c.insertarPiso(n, p, muros, cuartos, dibujo); err != nil {
 				return err
 			}
 		}

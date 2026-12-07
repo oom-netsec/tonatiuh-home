@@ -464,3 +464,16 @@ test("pared: fondo de hasta 2 MB en PNG, JPEG o SVG, y los pisos en el formato d
   assert.ok(!S.Piso.required.includes("anchoCm") && S.Piso.properties.anchoCm.nullable, "un piso de antes no trae medidas");
   assert.match(S.BloqueNuevo.properties.secretos.description, /no viene, se queda como está.*null lo quita.*texto lo reemplaza/s);
 });
+
+test("primer arranque: sin PIN no se termina (el panel quedaría sin dueño de las escrituras)", () => {
+  const S = api.components.schemas.TerminarPrimerArranque;
+  assert.deepEqual(["ficha", "admin", "pin"].filter((c) => !S.required.includes(c)), [], "ficha, admin y pin son obligatorios");
+  assert.equal(S.properties.pin.format, "password");
+  assert.equal(porId.terminarPrimerArranque.requestBody.required, true);
+});
+
+test("exportar: un piso lleva sus medidas y nunca su fondo", () => {
+  const P = api.components.schemas.PisoExportado.properties;
+  for (const m of ["anchoCm", "fondoCm"]) assert.ok(P[m] && P[m].nullable && !api.components.schemas.PisoExportado.required.includes(m), `${m}: opcional`);
+  assert.ok(!P.fondo, "la imagen no viaja en el archivo");
+});

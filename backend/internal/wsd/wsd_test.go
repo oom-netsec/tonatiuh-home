@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -92,5 +93,20 @@ func TestEntender(t *testing.T) {
 func TestLimpioPorRunas(t *testing.T) {
 	if s := limpio(strings.Repeat("ñ", 100)); !utf8.ValidString(s) || utf8.RuneCountInString(s) != 64 {
 		t.Error(len(s))
+	}
+}
+
+// v0.1.0 en la Pi: el descubridor (otro usuario) escribe y el recolector lo lee por grupo. CreateTemp lo dejaba en 0600 y «descubrir»
+// salía vacío en cualquier instalación. Una prueba sin root no puede cambiar de uid: se comprueba el modo, y que no lo cambie el umask.
+func TestLoEscritoLoLeeElGrupo(t *testing.T) {
+	d := t.TempDir()
+	viejo := syscall.Umask(0o077)
+	defer syscall.Umask(viejo)
+	if err := Escribir(d, Resultado{Camaras: []Camara{}}); err != nil {
+		t.Fatal(err)
+	}
+	i, err := os.Stat(filepath.Join(d, Archivo))
+	if err != nil || i.Mode().Perm() != 0o640 {
+		t.Fatal(i.Mode(), err)
 	}
 }

@@ -3,6 +3,10 @@
 # el voltaje y la temperatura que lee el conector host. El bajo voltaje se anota pero no es rojo (puede faltarle su fuente).
 # OJO: la Pi está en una LAN real. Nada de lo que ve entra al repo: el resultado lleva solo verde o rojo, la duración y conteos.
 # Los registros se quedan en ~/.cache/tonatiuh-producto/pi-real y se borran al terminar (con CONSERVAR=1 se quedan, para diagnosticar).
+# pi-real-lectura (una celda cuyo nombre empieza así): con los equipos de la casa SOLO PARA LEER y sin credenciales. Sin PIN, el
+# ejecutor no puede escribir: se comprueba que no tenga PIN ni bloques antes de leer y antes de desinstalar (si los tiene, aborta).
+# Lee módem (UPnP), impresora (IPP), cámaras ONVIF (solo WS-Discovery), mDNS/SSDP, sondas e internet; de cada uno, solo conteos.
+# Los bloques los escribe lectura-descubre.py en la Pi: las direcciones de la casa nunca salen de ella. No reinicia (eso es pi-real).
 # Uso: PI_SSH=usuario@ip PI_LLAVE=<llave ssh> pi-real.sh <nombre de la celda> <tonatiuh-<versión>.tar.gz>
 set -uo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd)
@@ -12,7 +16,8 @@ ip=${PI_SSH#*@}
 T=$HOME/.cache/tonatiuh-producto/pi-real/$celda; rm -rf "$T"; mkdir -p "$T"; chmod 700 "$T"
 v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
-t0=$SECONDS paso=0
+t0=$SECONDS paso=0 lectura='' total=8
+case $celda in pi-real-lectura*) lectura=1 total=10 ;; esac
 bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: $2"; }
 fin() { # una fila en el resultado (sin nada de la LAN) y, salvo CONSERVAR=1, sin registros
   local res=$1 det=$2 seg=$((SECONDS - t0)) r=${RESULTADO:-$aqui/resultado-pi-real-${v%.*}.md}
@@ -52,16 +57,42 @@ codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Z
 ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo1\"}" | jq -r .ficha)
 [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
-r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
+conpin=",\"pin\":\"$pin\""; [ -z "$lectura" ] || conpin=   # en lectura, sin PIN: el ejecutor no puede escribir nada
+r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}$conpin,\"velocidad\":false}")
 [ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
-bien "primer arranque" "código reclamado, terminar 204, sesión 200"
+bien "primer arranque" "código reclamado, terminar 204, sesión 200${lectura:+, sin PIN}"
+
+# ejecutor_inerte: sin PIN y sin más configuración que la de fábrica (solo los nombres de las llaves; nada de secretos se lee)
+ejecutor_inerte() {
+  "${S[@]}" 'sudo test ! -s /opt/tonatiuh/pin/pin.env && sudo python3 -I -c "import json,sys; k=set(json.load(open(\"/opt/tonatiuh/config/ejecutor.json\"))); sys.exit(bool(k - {\"socket\",\"llave\",\"secretos\",\"pin\",\"protegidos\",\"diario\",\"tftp\",\"ipPropia\",\"lan\"}))"'
+}
+if [ -n "$lectura" ]; then
+  ejecutor_inerte || rojo "el ejecutor tiene PIN o bloques: se aborta sin leer la casa"
+  bien "ejecutor inerte" "sin PIN y sin bloques: no puede escribir en ningún equipo"
+fi
 
 # «En tu red» en una LAN real: solo se cuenta, nunca se guarda lo que muestra
 cuantos() { api /red/observados | jq '[.. | objects | select(.ip?)] | length' 2>/dev/null || echo 0; }
 hasta=$((SECONDS + 300)); n=0
 until [ "$n" -ge 1 ]; do n=$(cuantos); [ "$n" -ge 1 ] || { [ $SECONDS -lt $hasta ] || rojo "«En tu red» vacía"; sleep 15; }; done
 bien "«En tu red»" "$n equipos vistos (solo el conteo)"
+
+if [ -n "$lectura" ]; then
+  # cámaras ONVIF: solo el Probe de WS-Discovery (no escribe en ninguna)
+  hasta=$((SECONDS + 180)); nc=0
+  until [ "$nc" -ge 1 ]; do nc=$(api /camaras/descubrir -X POST | jq '.datos | length' 2>/dev/null || echo 0); [ "$nc" -ge 1 ] || { [ $SECONDS -lt $hasta ] || rojo "WS-Discovery no vio cámaras ONVIF"; sleep 65; }; done
+  bien "cámaras ONVIF" "$nc contestaron al WS-Discovery (solo el conteo)"
+  # módem e impresora: lectura-descubre.py los busca y escribe sus bloques en la Pi; aquí solo llega «upnp=N ipp=N»
+  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$aqui/lectura-descubre.py" "$PI_SSH:" || rojo "no se copió lectura-descubre.py"
+  hallado=$("${S[@]}" 'sudo python3 -I lectura-descubre.py /opt/tonatiuh/config/recolector.json; rm -f lectura-descubre.py')
+  [ "$hallado" = "upnp=1 ipp=1" ] || rojo "no se encontraron el módem UPnP y la impresora IPP ($hallado)"
+  "${S[@]}" 'cd /opt/tonatiuh && sudo docker compose --env-file tonatiuh.env -f compose/compose.yml restart recolector' >/dev/null 2>&1 || rojo "no reinició el recolector"
+  # leyó: estado ok (o aviso) y una entrega guardada (mayorKb); upnp necesita dos vueltas de un minuto, ipp lee cada 5
+  leyo() { api /ajustes/conectores | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.estado == "ok" or .estado == "aviso") and .mayorKb != null' >/dev/null 2>&1; }
+  for c in upnp ipp sondas internet; do esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min"; done
+  bien "conectores de lectura" "upnp, ipp, sondas e internet leyeron (estado y entrega guardada)"
+fi
 
 h=$(api /operacion/host)
 [ "$(jq -r .esRaspberry <<<"$h")" = true ] || rojo "el conector host no reconoce la Raspberry Pi"
@@ -71,6 +102,7 @@ bajo=$(jq -r '.bajoVoltajeAhora' <<<"$h"); desde=$(jq -r '.bajoVoltajeDesdeArran
 [ "$bajo" = true ] || [ "$bajo" = false ] || rojo "el conector host no da el bajo voltaje de ahora"
 bien "conector host" "esRaspberry; temperatura $temp °C; bajo voltaje ahora: $bajo (sin su fuente es esperado), desde el arranque: $desde"
 
+if [ -z "$lectura" ]; then
 arranque1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 "${S[@]}" 'sudo reboot' >/dev/null 2>&1; sleep 30
 esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
@@ -80,6 +112,8 @@ esperar 900 sano || rojo "tras reiniciar, la portada o /viva no contestan"
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
 [ "$(api /primer-arranque | jq -r .pendiente)" = false ] || rojo "tras reiniciar el primer arranque volvió a estar pendiente"
 bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"
+fi
+[ -z "$lectura" ] || ejecutor_inerte || rojo "al terminar, el ejecutor tiene PIN o bloques"
 
 "${S[@]}" 'sed -n "s/^  {\"tipo\": \"\([a-z]*\)\", \"valor\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/instalacion.json' >"$T/manifiesto.txt"
 [ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto"
@@ -101,6 +135,6 @@ quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "vol
 [ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"
 bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker"
 
-[ "$paso" = 8 ] || rojo "solo hubo $paso de 8 pasos"
+[ "$paso" = "$total" ] || rojo "solo hubo $paso de $total pasos"
 echo "  ✓ $celda: verde"
 fin verde "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"

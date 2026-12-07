@@ -4,21 +4,30 @@
 # motor se queda, todo eso se queda con él.
 source "$(dirname "$0")/comun.sh"
 echo "desinstalar: grupo docker y red"
-# iptables de mentira: una cadena y sus reglas por tabla en $ESTADO/ipt-<tabla>, como las escribe «iptables -S»
+# iptables de mentira: una cadena y sus reglas por tabla en $ESTADO/ipt-<tabla>, como las escribe «iptables -S». Borrar solo por
+# número («-D CADENA N»): así se prueba que nadie vuelve a interpretar el texto de una regla
 ipt_falso() {
   falso iptables 't=filter; [ "$1" = -t ] && { t=$2; shift 2; }; f="$ESTADO/ipt-$t"
   case "$1" in
-    -S) cat "$f" 2>/dev/null ;;
-    -D) shift; grep -vxF -- "-A $*" "$f" >"$f.n"; mv "$f.n" "$f" ;;
+    -S) if [ -n "${2:-}" ]; then grep -E -- "^-(P|N) $2( |\$)|^-A $2 " "$f"; else cat "$f" 2>/dev/null; fi ;;
+    -D) case "${3:-}" in ""|*[!0-9]*) echo "solo por número en esta prueba" >&2; exit 2;; esac
+        awk -v c="-A $2 " -v n="$3" "index(\$0, c) == 1 && ++i == n { next } { print }" "$f" >"$f.n"; mv "$f.n" "$f" ;;
     -F) grep -v -- "^-A $2 " "$f" >"$f.n"; mv "$f.n" "$f" ;;
     -X) grep -q -- "-j $2\( \|$\)" "$f" && { echo "iptables: Too many links." >&2; exit 1; }; grep -vxF -- "-N $2" "$f" >"$f.n"; mv "$f.n" "$f" ;;
     *) ;;
   esac; exit 0'
-  printf '%s\n' '-P INPUT ACCEPT' '-P FORWARD DROP' '-N DOCKER' '-N DOCKER-USER' '-N DOCKER-ISOLATION-STAGE-1' \
+  # de dockerd: sus cadenas (DOCKER, DOCKER-ISOLATION-STAGE-1, DOCKER-FORWARD), los saltos a ellas y su MASQUERADE de docker0.
+  # Del usuario: DOCKER-USER (la cadena que Docker le reserva) con su regla, y una regla suya en FORWARD que nombra docker0.
+  # Un comentario con $(…) y comillas: si alguien lo evalúa, crea $ESTADO/evaluado.
+  printf '%s\n' '-P INPUT ACCEPT' '-P FORWARD DROP' '-N DOCKER' '-N DOCKER-USER' '-N DOCKER-ISOLATION-STAGE-1' '-N DOCKER-FORWARD' \
     '-A FORWARD -j DOCKER-USER' '-A FORWARD -j DOCKER-ISOLATION-STAGE-1' '-A FORWARD -o docker0 -j DOCKER' \
-    '-A FORWARD -i br-ajeno -j ACCEPT' '-A DOCKER-USER -j RETURN' '-A DOCKER-ISOLATION-STAGE-1 -i docker0 ! -o docker0 -j DROP' >"$ESTADO/ipt-filter"
-  printf '%s\n' '-P POSTROUTING ACCEPT' '-N DOCKER' '-A PREROUTING -m addrtype --dst-type LOCAL -j DOCKER' \
+    "-A FORWARD -m comment --comment \"de docker \$(touch $ESTADO/evaluado) 'x'\" -j DOCKER-FORWARD" \
+    '-A FORWARD -i br-ajeno -j ACCEPT' "-A FORWARD -i docker0 -o eth0 -m comment --comment \"mía \$(touch $ESTADO/evaluado) \\\"q\\\"\" -j ACCEPT" \
+    '-A DOCKER-USER -s 198.51.100.7/32 -j DROP' '-A DOCKER-USER -j RETURN' '-A DOCKER-ISOLATION-STAGE-1 -i docker0 ! -o docker0 -j DROP' \
+    '-A DOCKER-FORWARD -o docker0 -j DOCKER' >"$ESTADO/ipt-filter"
+  printf '%s\n' '-P PREROUTING ACCEPT' '-P OUTPUT ACCEPT' '-P POSTROUTING ACCEPT' '-N DOCKER' '-A PREROUTING -m addrtype --dst-type LOCAL -j DOCKER' \
     '-A POSTROUTING -s 198.51.100.0/24 ! -o docker0 -j MASQUERADE' '-A POSTROUTING -s 192.0.2.0/24 -j MASQUERADE' >"$ESTADO/ipt-nat"
+  cp "$ESTADO/ipt-filter" "$ESTADO/ipt-filter.antes"
   falso ip 'case "$1 ${2:-} ${3:-}" in "link show "*) grep -qx "$3" "$ESTADO/enlaces" 2>/dev/null;; "link delete "*) grep -vx "$3" "$ESTADO/enlaces" >"$ESTADO/e2"; mv "$ESTADO/e2" "$ESTADO/enlaces";; *) exit 1;; esac'
   printf '%s\n' docker0 eth0 >"$ESTADO/enlaces"
 }
@@ -37,7 +46,11 @@ grep -q '"tipo": "grupo", "valor": "docker"' "$RAIZ/instalacion.json" && bien "e
 desinstalar
 ! grep -q '^docker:' "$SIS/etc/group" && grep -q '^users:' "$SIS/etc/group" && bien "se va el grupo docker; los demás se quedan" || mal "grupos: $(cat "$SIS/etc/group" | tr '\n' ' ')"
 [ "$(cat "$ESTADO/enlaces")" = eth0 ] && bien "se va docker0; eth0 se queda" || mal "enlaces: $(cat "$ESTADO/enlaces" | tr '\n' ' ')"
-if grep -qi docker "$ESTADO/ipt-filter" "$ESTADO/ipt-nat"; then mal "quedan reglas de Docker: $(grep -hi docker "$ESTADO/ipt-filter" "$ESTADO/ipt-nat" | tr '\n' ' ')"; else bien "sin reglas ni cadenas de Docker"; fi
+sin_usuario() { grep -v -e DOCKER-USER "$@"; }
+if sin_usuario "$ESTADO/ipt-filter" "$ESTADO/ipt-nat" | grep -qE 'DOCKER|! -o docker0 -j MASQUERADE'; then mal "quedan reglas de dockerd: $(sin_usuario -h "$ESTADO/ipt-filter" "$ESTADO/ipt-nat" | grep -E 'DOCKER|MASQUERADE' | tr '\n' ' ')"; else bien "sin las cadenas de dockerd, sus saltos ni su MASQUERADE"; fi
+[ "$(grep DOCKER-USER "$ESTADO/ipt-filter")" = "$(grep DOCKER-USER "$ESTADO/ipt-filter.antes")" ] && bien "DOCKER-USER (del usuario) queda intacta, con su regla y su salto" || mal "tocó DOCKER-USER: $(grep DOCKER-USER "$ESTADO/ipt-filter" | tr '\n' ' ')"
+grep -qF -- '-A FORWARD -i docker0 -o eth0 -m comment --comment "mía' "$ESTADO/ipt-filter" && bien "una regla del usuario que nombra docker0 se queda" || mal "quitó la regla del usuario con docker0"
+[ ! -e "$ESTADO/evaluado" ] && bien "el texto de las reglas nunca se evalúa (comentario con \$(…) y comillas)" || mal "se evaluó el texto de una regla"
 grep -qxF -- '-A FORWARD -i br-ajeno -j ACCEPT' "$ESTADO/ipt-filter" && grep -qxF -- '-A POSTROUTING -s 192.0.2.0/24 -j MASQUERADE' "$ESTADO/ipt-nat" &&
   grep -qxF -- '-P FORWARD DROP' "$ESTADO/ipt-filter" && bien "las reglas ajenas y las políticas se quedan" || mal "tocó reglas ajenas"
 ! grep -q 'reinici' "$tmp/d" && bien "no pide reiniciar" || mal "pide reiniciar: $(grep reinici "$tmp/d")"

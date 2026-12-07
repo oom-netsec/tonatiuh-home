@@ -166,12 +166,12 @@ sobra=$("${S[@]}" 'while read -r tipo valor; do
     esac
   done; true' <"$T/manifiesto.txt")
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
-# si se fue un Docker que puso Tonatiuh, sin reiniciar tampoco quedan docker0 ni sus reglas (iptables o nft)
+# si se fue un Docker que puso Tonatiuh, sin reiniciar tampoco quedan docker0 ni las reglas de dockerd (iptables o nft); DOCKER-USER es del usuario y se queda
 red=0
 if grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then
   red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1
-    for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -iE "docker"; done; done
-    command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker"; } | wc -l')
+    for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -iE "docker" | grep -v DOCKER-USER; done; done
+    command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker" | grep -v DOCKER-USER; } | wc -l')
   [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker (docker0 o reglas) sin reiniciar"
   red="; docker0 y reglas de Docker: ninguna"
 fi

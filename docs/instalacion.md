@@ -154,7 +154,7 @@ sudo tonatiuh desinstalar --borrar-datos
 
 Esta vez pide que escribas «borrar datos» para confirmarlo.
 
-Si Tonatiuh instaló el motor y este se va, también se van su grupo `docker` (si no existía antes), su interfaz `docker0` y sus reglas del cortafuegos: no hace falta reiniciar. Las reglas y redes que no son de Docker no se tocan.
+Si Tonatiuh instaló el motor y este se va, también se van su grupo `docker` (si no existía antes), su interfaz `docker0` y las reglas que puso Docker (sus cadenas, los saltos a ellas y su MASQUERADE): no hace falta reiniciar. La cadena `DOCKER-USER` es tuya y se queda con tus reglas, igual que cualquier regla tuya aunque nombre `docker0`.
 
 ## Dónde vive todo
 

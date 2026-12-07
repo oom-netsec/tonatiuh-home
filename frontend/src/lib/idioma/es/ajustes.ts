@@ -158,4 +158,11 @@ export default {
   obj_silencio: 'Silencio',
   simulando: 'Simulando…',
   cambioResimulado: 'Algo cambió desde el simulacro: este es el nuevo. Revísalo antes de importar.',
+  aparatosConfigurados: 'Aparatos configurados aquí',
+  ningunAparatoConfigurado: 'Ninguno todavía: los de fábrica leen solos, y los demás se agregan con «Agregar aparato».',
+  configurar: 'Configurar',
+  configurarN: 'Configurar {nombre}',
+  rearmeAlDia: 'Al día',
+  rearmePendiente: 'Aplicando el cambio…',
+  rearmeFallo: 'No se pudo aplicar: {error}',
 } as const;

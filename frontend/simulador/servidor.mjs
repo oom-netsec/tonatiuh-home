@@ -18,6 +18,21 @@ const ejemplo = (n) => JSON.parse(readFileSync(`${REPO}contrato/ejemplos/${n}.js
 const fijas = (r) => r.split('/').filter((x) => x.startsWith('{')).length;
 export const ops = Object.entries(api.paths).flatMap(([ruta, p]) => Object.entries(p).filter(([m]) => m !== 'parameters').map(([m, o]) => ({ ruta, m: m.toUpperCase(), ...o, re: new RegExp(`^${ruta.replace(/\{([^}]+)\}/g, '(?<$1>[^/]+)')}$`) }))).sort((a, b) => fijas(a.ruta) - fijas(b.ruta));
 
+// Como el núcleo: de conectores.yaml, lo que se pide en «Agregar aparato»; lo de la instalación (rutas, go2rtc, syslog.escucha) no sale.
+const CONECTORES = YAML.parse(readFileSync(`${REPO}contrato/conectores.yaml`, 'utf8')).conectores, DE_FABRICA = ['descubrimiento', 'host', 'sondas', 'internet', 'velocidad'];
+const TIPOS_CON = Object.entries(CONECTORES).map(([id, c]) => ({
+  id, version: c.version, fuentes: c.fuentes, reconoce: (c.reconoce ?? []).map(({ marca, modelo }) => ({ marca, modelo })), deFabrica: DE_FABRICA.includes(id), saleAInternet: id === 'velocidad',
+  campos: Object.entries(c.configuracion?.recolector ?? {}).filter(([n, t]) => !t.startsWith('ruta') && n !== 'go2rtc' && n !== 'syslog.escucha').map(([nombre, t]) => ({ nombre, tipo: t.replace('?', ''), opcional: t.endsWith('?') })),
+  secretos: (c.secretos?.recolector ?? []).map((s) => ({ nombre: s.replace('?', ''), opcional: s.endsWith('?') })), tope: c.tope, noSabe: c.noSabe ?? [],
+}));
+const revisaBloque = (id, b) => {
+  const t = TIPOS_CON.find((x) => x.id === id) ?? no(404, 'no_existe', 'Ese conector no existe');
+  const sobra = Object.keys(b.campos).find((k) => !t.campos.some((c) => c.nombre === k));
+  if (sobra) no(400, 'campo', `${sobra} no es válido`, { campo: sobra }, { mensaje: { clave: 'error.conector.campo', datos: { campo: sobra } } });
+  const falta = t.campos.find((c) => !c.opcional && !(c.nombre in b.campos));
+  if (falta) no(400, 'campo', `${falta.nombre} no es válido`, { campo: falta.nombre }, { mensaje: { clave: 'error.conector.campo', datos: { campo: falta.nombre } } });
+  return t;
+};
 const MAQUETA = maqueta(fileURLToPath(new URL('./casa-ejemplo.yaml', import.meta.url))), CASA = construir(MAQUETA);
 class Falla extends Error { constructor(c, codigo, mensaje, detalle, textos) { super(mensaje); Object.assign(this, { c, codigo, detalle, textos }); } }
 const no = (c, codigo, m, d, textos) => { throw new Falla(c, codigo, m, d, textos); };
@@ -129,7 +144,10 @@ export function crear() {
   const planes = new Map(), pegado = new Set(), auditorias = D.auditoria(), sotano = structuredClone(D.puertosSotano);
   let switches = false, sotanoLee = false, sotanoSinCdp = false;
   // 0.1: primer arranque (código de un uso ABCD2345; 5 fallas lo topan) y el host, Raspberry o no. Con `primerArranque` en /__sim queda pendiente.
-  const arranque = { pendiente: false, fallas: 0, ficha: null }; let host = { esRaspberry: true }; // contrato 1.12: con `switches` en /__sim hay un segundo switch, «sotano»; con `sotanoLee`, solo se lee
+  const arranque = { pendiente: false, fallas: 0, ficha: null }; let host = { esRaspberry: true };
+  // 0.2: «Agregar aparato». Los tipos salen de conectores.yaml como en el núcleo; los bloques, en memoria. Con `pruebaMal` en /__sim la prueba falla con ese texto; `duraPrueba`, cuánto tarda.
+  const bloques = new Map([['ipp', { id: 'ipp', campos: { 'impresora.url': 'http://192.0.2.76:631/ipp/print' }, secretos: {}, cambiado: D.hace(60 * 24 * 3), quien: 'admin', rearme: { estado: 'al_dia', cambiado: D.hace(60 * 24 * 3), armado: D.hace(60 * 24 * 3), error: null } }], ['cisco-ios', { id: 'cisco-ios', campos: { 'switch.host': '192.0.2.12' }, secretos: { SW_USUARIO: true, SW_AUTH: true, SW_PRIV: true }, cambiado: D.hace(60 * 24 * 9), quien: 'admin', rearme: { estado: 'al_dia', cambiado: D.hace(60 * 24 * 9), armado: D.hace(60 * 24 * 9), error: null } }]]);
+  let pruebaMal = null, duraPrueba = 400, probando = false; // contrato 1.12: con `switches` en /__sim hay un segundo switch, «sotano»; con `sotanoLee`, solo se lee
   const SOLO = (c) => [`En «${c}» por ahora no hay planes de puerto: solo en el principal`, { clave: 'error.switch.solo_acciones', datos: { clave: c } }];
   const LEE = ['Este switch solo se lee: el ejecutor no lo tiene configurado para escribir', { clave: 'accion.motivo_no.sin_escritura', datos: {} }];
   const SIN_CDP = ['No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch', { clave: 'accion.motivo_no.sin_cdp', datos: {} }];
@@ -297,6 +315,25 @@ export function crear() {
     observados: () => [...e.equipos.filter((x) => x.etapa === 'en_uso').flatMap((x) => x.interfaces.map((i) => ({ ip: i.ip, mac: i.mac, fabricante: i.fabricante || null, nombreSugerido: x.nombre, vistoUltimo: i.vista ?? D.hace(0), conectado: x.estado !== 'caido', enInventario: true }))), ...e.porAprobar.map((x) => ({ ip: x.ip, mac: x.mac, fabricante: x.fabricante || null, nombreSugerido: x.fabricante ? `Equipo de ${x.fabricante}` : null, vistoUltimo: x.ultima, conectado: true, enInventario: false }))],
     aprobarTodos: () => { const l = e.porAprobar; for (const x of l) H.crearEquipo({ b: { nombre: x.fabricante ? `Equipo de ${x.fabricante}` : x.mac, tipo: 'otro', macs: [x.mac] } }); return { aprobados: l.length }; },
     energia: () => ({ watts: 38.6, kwhMes: 27.8, horas: 215, huecos: [{ desde: D.hace(60 * 24 * 9), hasta: D.hace(60 * 24 * 8.5) }], puertos: e.puertos.filter((x) => x.poe?.watts).map((x) => ({ puerto: x.puerto, descripcion: x.descripcion, watts: x.poe.watts, kwhMes: Math.round(x.poe.watts * 7.2) / 10 })) }),
+    tiposConector: () => TIPOS_CON,
+    bloquesConector: () => [...bloques.values()],
+    ponerBloqueConector: ({ p, b, ses }) => {
+      const t = revisaBloque(p.conector, b), antes = bloques.get(t.id), ahora = new Date().toISOString();
+      const secretos = Object.fromEntries(t.secretos.map((x) => [x.nombre, b.secretos && x.nombre in b.secretos ? b.secretos[x.nombre] !== null : !!antes?.secretos[x.nombre]]));
+      const x = { id: t.id, campos: b.campos, secretos, cambiado: ahora, quien: ses.usuario ?? 'admin', rearme: { estado: 'pendiente', cambiado: ahora, armado: antes?.rearme.armado ?? null, error: null } };
+      bloques.set(t.id, x);
+      setTimeout(() => { if (bloques.get(t.id) === x) x.rearme = { ...x.rearme, estado: 'al_dia', armado: new Date().toISOString() }; }, 300).unref();
+      return x;
+    },
+    quitarBloqueConector: ({ p }) => { if (!bloques.delete(p.conector)) no(404, 'no_existe', 'Ese conector no tiene bloque'); },
+    probarConector: async ({ p, b }) => {
+      const t = revisaBloque(p.conector, b);
+      if (probando) no(429, 'prueba_ocupada', 'Ya hay una prueba en curso: espera a que termine', undefined, { mensaje: { clave: 'error.conector.prueba_ocupada', datos: {} } });
+      probando = true;
+      try { await new Promise((ok) => setTimeout(ok, duraPrueba).unref()); } finally { probando = false; }
+      const mal = pruebaMal ?? (JSON.stringify(b.campos).includes('192.0.2.250') ? 'No contestó en 5 s' : null);
+      return mal ? { ok: false, duracionMs: duraPrueba, leido: [], error: mal } : { ok: true, duracionMs: duraPrueba, leido: t.fuentes.map((f, i) => ({ fuente: f, conteo: [16, 4, 12][i % 3], version: i ? null : 'EJ 1.2' })), error: null };
+    },
     saludHost: () => (host.esRaspberry ? { esRaspberry: true, temperatura: 54.2, bajoVoltajeAhora: false, bajoVoltajeDesdeArranque: false, frenadaAhora: false, frenadaDesdeArranque: false, discoPct: 38, discoLibreGb: 17.4, ramPct: 41, carga: 0.62, encendidoH: 612, ...host } : { esRaspberry: false, temperatura: null, discoPct: 38, discoLibreGb: 17.4, ramPct: 41, carga: 0.62, encendidoH: 612, ...host }),
     syslog: ({ q }) => ({ datos: [['switch', 5, '%LINK-3-UPDOWN', 'Interface GigabitEthernet0/7, changed state to up', 92], ['switch', 3, '%LINK-3-UPDOWN', 'Interface GigabitEthernet0/7, changed state to down', 94], ['wifi', 6, '%CLIENT-6-JOIN', 'Cliente 00:00:5e:00:53:16 entró en AP Sur', 3], ['wifi', 4, '%RADIO-4-POWER', 'AP Azotea bajó potencia en 5 GHz', 220], ['switch', 6, '%SYS-6-CONFIG_I', 'Configured from console by admin on vty0', 1400]].map(([emisor, severidad, codigo, texto, m]) => ({ cuando: D.hace(m), emisor, severidad, codigo, texto })).filter((x) => (!q.get('emisor') || x.emisor === q.get('emisor')) && (!q.get('severidad') || x.severidad <= Number(q.get('severidad')))), siguiente: null }),
     configCambios: () => [{ cuando: D.hace(1400), emisor: 'switch', quien: 'admin', desde: '192.0.2.60', texto: 'Configuró desde vty0' }, { cuando: D.hace(9000), emisor: 'wifi', quien: 'admin', desde: '192.0.2.60', texto: 'Cambió el canal de AP Norte' }],
@@ -480,7 +517,7 @@ export function crear() {
     const url = new URL(pide.url, 'http://x');
     let cuerpo = '';
     for await (const t of pide) cuerpo += t;
-    if (url.pathname === '/__sim') { const c = JSON.parse(cuerpo); if ('silencio' in c) silencio = c.silencio; if ('primerArranque' in c) Object.assign(arranque, { pendiente: c.primerArranque, fallas: 0, ficha: null }); if (c.host) host = c.host; if (c.sinInventario) e.equipos = []; if ('disponible' in c) disponible = c.disponible; if ('antesGrande' in c) antesGrande = c.antesGrande; if ('tplink' in c) tplinkSim = c.tplink; if ('ewcSinDatos' in c) ewcSinDatos = c.ewcSinDatos; if ('conectorCerca' in c) conectorCerca = c.conectorCerca; if (c.tplinkFuente) tplinkFuente = c.tplinkFuente; if (c.cambioImportar) importados++; /* lo guardado cambió: la huella del simulacro ya no sirve */ if (c.dura) dura = c.dura; if (c.duraTarea) duraTarea = c.duraTarea; if ('tareaMal' in c) tareaMal = c.tareaMal; if (c.bloqueo) Object.assign(bloqueo, c.bloqueo); if ('planMal' in c) planMal = c.planMal; if ('sinVivo' in c) sinVivo = c.sinVivo; if ('switches' in c) switches = c.switches; if ('sotanoLee' in c) sotanoLee = c.sotanoLee; if ('sotanoSinCdp' in c) sotanoSinCdp = c.sotanoSinCdp; if (c.broker === 'aplicado') acusar(); if (c.repetir_plan) emitir('plan', [...planes.values()].at(-1)); if (c.cortar_plan) for (const y of planes.values()) if (y.fase === 'en_curso') { Object.assign(y, { fase: 'revisar', paso: null, renglon: null, fin: new Date().toISOString(), detalle: 'se cortó a la mitad: revisa el puerto', textos: { detalle: { clave: 'planestado.revisar.cortado', datos: {} } } }); for (const r of y.renglones) if (r.hace === 'tonatiuh' && r.cuando) r.resultado = 'no_se_sabe'; ofrece(y); emitir('plan', y); } for (const x of c.pegado ?? []) pegado.add(x); if (c.puerto) Object.assign(puertoDe(c.puerto.puerto), c.puerto); for (const [u, m] of Object.entries(c.paneles ?? {})) paneles.set(u, { abre: null, maximo: { paneles: 12, piezas: 24, bytes: 65536 }, ...m }); if (c.evento) emitir(c.evento, c.datos); if (c.resumen) emitir('resumen', { ...resumen(), ...(c.resumen === true ? {} : c.resumen) }); if (c.cortar) for (const o of oyentes) o.destroy(); if (c.revision) e.diagrama.revision += 1; if (c.cerrarSesiones) sesiones.clear(); if ('fallar' in c) fallar = c.fallar; for (let i = 0; i < (c.rafaga ?? 0); i++) emitir(...rafaga(i)); return json(200, { n, oyentes: oyentes.size }); }
+    if (url.pathname === '/__sim') { const c = JSON.parse(cuerpo); if ('silencio' in c) silencio = c.silencio; if ('primerArranque' in c) Object.assign(arranque, { pendiente: c.primerArranque, fallas: 0, ficha: null }); if (c.host) host = c.host; if ('pruebaMal' in c) pruebaMal = c.pruebaMal; if (c.duraPrueba) duraPrueba = c.duraPrueba; if (c.sinInventario) e.equipos = []; if ('disponible' in c) disponible = c.disponible; if ('antesGrande' in c) antesGrande = c.antesGrande; if ('tplink' in c) tplinkSim = c.tplink; if ('ewcSinDatos' in c) ewcSinDatos = c.ewcSinDatos; if ('conectorCerca' in c) conectorCerca = c.conectorCerca; if (c.tplinkFuente) tplinkFuente = c.tplinkFuente; if (c.cambioImportar) importados++; /* lo guardado cambió: la huella del simulacro ya no sirve */ if (c.dura) dura = c.dura; if (c.duraTarea) duraTarea = c.duraTarea; if ('tareaMal' in c) tareaMal = c.tareaMal; if (c.bloqueo) Object.assign(bloqueo, c.bloqueo); if ('planMal' in c) planMal = c.planMal; if ('sinVivo' in c) sinVivo = c.sinVivo; if ('switches' in c) switches = c.switches; if ('sotanoLee' in c) sotanoLee = c.sotanoLee; if ('sotanoSinCdp' in c) sotanoSinCdp = c.sotanoSinCdp; if (c.broker === 'aplicado') acusar(); if (c.repetir_plan) emitir('plan', [...planes.values()].at(-1)); if (c.cortar_plan) for (const y of planes.values()) if (y.fase === 'en_curso') { Object.assign(y, { fase: 'revisar', paso: null, renglon: null, fin: new Date().toISOString(), detalle: 'se cortó a la mitad: revisa el puerto', textos: { detalle: { clave: 'planestado.revisar.cortado', datos: {} } } }); for (const r of y.renglones) if (r.hace === 'tonatiuh' && r.cuando) r.resultado = 'no_se_sabe'; ofrece(y); emitir('plan', y); } for (const x of c.pegado ?? []) pegado.add(x); if (c.puerto) Object.assign(puertoDe(c.puerto.puerto), c.puerto); for (const [u, m] of Object.entries(c.paneles ?? {})) paneles.set(u, { abre: null, maximo: { paneles: 12, piezas: 24, bytes: 65536 }, ...m }); if (c.evento) emitir(c.evento, c.datos); if (c.resumen) emitir('resumen', { ...resumen(), ...(c.resumen === true ? {} : c.resumen) }); if (c.cortar) for (const o of oyentes) o.destroy(); if (c.revision) e.diagrama.revision += 1; if (c.cerrarSesiones) sesiones.clear(); if ('fallar' in c) fallar = c.fallar; for (let i = 0; i < (c.rafaga ?? 0); i++) emitir(...rafaga(i)); return json(200, { n, oyentes: oyentes.size }); }
     const ruta = url.pathname.replace(/^\/api\/v1/, ''), op = ops.find((o) => o.m === pide.method && o.re.test(ruta));
     try {
       if (!op) no(404, 'no_existe', 'No existe');

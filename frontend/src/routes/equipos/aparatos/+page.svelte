@@ -43,7 +43,9 @@
 </script>
 
 {#snippet callada(e: E['Equipo'], leido: string | null)}{@const [a, b] = silencio(e, leido)}<div class="callada" role="status"><p>{a}</p><p class="tenue">{b} <button class="enlace" onclick={rPc.cargar}>{di('equipos.volverLeer')}</button></p></div>{/snippet}
-<Titulo titulo={di('equipos.aparatos')} />
+<Titulo titulo={di('equipos.aparatos')}>
+  {#snippet acciones()}{#if sesion.puede('ponerBloqueConector')}<a class="boton principal" href="/equipos/aparatos/agregar">{di('equipos.agregarAparato')}</a>{/if}{/snippet}
+</Titulo>
 
 <Cargar r={rBambu}>
   {#snippet children()}

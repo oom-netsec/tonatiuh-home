@@ -160,4 +160,11 @@ export default {
   obj_silencio: 'Silence',
   simulando: 'Simulating…',
   cambioResimulado: 'Something changed since the simulation: this is the new one. Review it before importing.',
+  aparatosConfigurados: 'Devices configured here',
+  ningunAparatoConfigurado: 'None yet: the built-in ones read on their own, and the rest are added with «Add device».',
+  configurar: 'Configure',
+  configurarN: 'Configure {nombre}',
+  rearmeAlDia: 'Up to date',
+  rearmePendiente: 'Applying the change…',
+  rearmeFallo: 'Couldn\'t apply it: {error}',
 } as const satisfies Traduccion<typeof es>;

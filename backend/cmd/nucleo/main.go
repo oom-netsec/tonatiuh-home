@@ -493,6 +493,9 @@ func (n *nucleo) atender(c config) error {
 			arranque.Cada(ctx, n.log, "copia cifrada", time.Hour, func(ctx context.Context) error { _, err := r.Correr(ctx); return err })
 		})
 	}
+	if err := s.MoverAjustes(ctx); err != nil { // 0.1 → 0.2: ajustes.json estaba en datos; sin él, el recolector no ve lo contestado
+		n.log.Error("no se pudo pasar ajustes.json a su carpeta", "error", err)
+	}
 	wg.Go(func() { // 0.2: una vez, en cuanto conteste el recolector; después solo comprueba que el archivo está
 		arranque.Cada(ctx, n.log, "migrar los bloques de los conectores", 30*time.Second, s.MigrarConectores)
 	})

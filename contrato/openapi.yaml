@@ -9791,6 +9791,10 @@ components:
           type: string
           nullable: true
           description: 'Completo solo para admin. Lector y pared reciben el texto público (sin direcciones, usuarios ni URLs), aquí y en el evento `fuente`'
+        nota:
+          type: string
+          nullable: true
+          description: 'Lo que conviene saber de una fuente sana (0.2): sondas sin equipos en el inventario mide la puerta de enlace (`fuente.sondas.puerta`) o no tiene nada que medir (`fuente.sondas.nada`), y está ok, nunca «no se sabe». Su texto en textos.nota'
         textos:
           $ref: '#/components/schemas/Textos'
         cadaS:
@@ -10289,6 +10293,7 @@ components:
           $ref: '#/components/schemas/Internet'
         problemas:
           type: integer
+          description: 'Equipos en uso caídos o con aviso. Sin equipos que vigilar (0.2), también la puerta de enlace que no contesta: cuenta uno y el estado es caido'
         porRevisar:
           type: integer
         desconocidosHoy:

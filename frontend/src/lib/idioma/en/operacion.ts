@@ -438,4 +438,6 @@ export default {
   abrirFicha: 'Open its record',
   garantiasPorVencer: { one: '{n} warranty about to expire', other: '{n} warranties about to expire' },
   poeSolo: 'PoE',
+  puertaLatencia: 'Router: latency',
+  puertaPerdida: 'Router: loss',
 } as const satisfies Traduccion<typeof es>;

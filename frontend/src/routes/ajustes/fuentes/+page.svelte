@@ -23,7 +23,7 @@
 <Titulo titulo={di('ajustes.fuentes')} nota={di('ajustes.dondeLeeTonatiuhCada')} />
 <Cargar {r} forma="tabla" vacio={di('ajustes.ningunRecolectorHaReportado')}>{#snippet children(l)}
   <div class="tabla-caja"><OrdenarPor o={orden} /><table class="tabla fichas"><thead><tr><CabOrden o={orden} k="fuente">{di('ajustes.fuente')}</CabOrden><CabOrden o={orden} k="estado">{di('ajustes.estado')}</CabOrden><CabOrden o={orden} k="cada" clase="der">{di('ajustes.leeCada')}</CabOrden><CabOrden o={orden} k="ultima" clase="der">{di('ajustes.ultimaBuena')}</CabOrden><CabOrden o={orden} k="detalle">{di('ajustes.detalle')}</CabOrden></tr></thead>
-    <tbody>{#each orden.ordenar(l) as f (f.id)}<tr><td class="principal">{FUENTE[f.id] ?? f.id}</td><td data-e={di('ajustes.estado')}><Estado e={f.estado} /></td><td data-e={di('ajustes.leeCada')} class="der nums">{cada(f.cadaS)}</td><td data-e={di('ajustes.ultimaBuena')} class="der">{hace(f.ultimaBuena)}</td><td data-e={di('ajustes.detalle')} class:t-aviso={!!f.error}>{f.error ?? '—'}</td></tr>{/each}</tbody></table></div>
+    <tbody>{#each orden.ordenar(l) as f (f.id)}<tr><td class="principal">{FUENTE[f.id] ?? f.id}</td><td data-e={di('ajustes.estado')}><Estado e={f.estado} /></td><td data-e={di('ajustes.leeCada')} class="der nums">{cada(f.cadaS)}</td><td data-e={di('ajustes.ultimaBuena')} class="der">{hace(f.ultimaBuena)}</td><td data-e={di('ajustes.detalle')} class:t-aviso={!!f.error}>{f.error ?? f.nota ?? '—'}</td></tr>{/each}</tbody></table></div>
 {/snippet}</Cargar>
 {#if rB}
   <section class="aparatos">

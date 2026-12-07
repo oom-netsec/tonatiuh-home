@@ -62,6 +62,8 @@ Agregar aparato (lado de lectura) y Pared con el plano de cada casa. Lo del ejec
 
 **Ajustes al implementar (0.2)**
 - `CampoConector` y cada secreto de `TipoConector` traen `etiqueta` (en español); `textos.etiqueta`, porque `nombre` es la clave técnica y nunca se traduce.
+- `Fuente` trae `nota` (opcional). Sondas sin equipos en el inventario mide la puerta de enlace de la ruta por defecto (`fuente.sondas.puerta`); sin ella, está ok con «nada que medir» (`fuente.sondas.nada`), nunca «no se sabe».
+- La puerta de enlace que mide sondas (sin equipos que vigilar) tiene sus métricas, `net.puerta.latencia` y `net.puerta.perdida`, como cualquier objetivo. Si no contesta, `Resumen` la cuenta en `problemas` y su estado es `caido`; la fuente sigue ok mientras la lectura funcione.
 - Probar con otro destino (los campos de tipo ip, url, direccion o lista distintos de los del bloque guardado) no usa los secretos guardados: los obligatorios van en el cuerpo, o 400 `error.conector.otro_destino`. Así una prueba no puede mandar las contraseñas guardadas a otro equipo.
 - `PisoExportado` trae `anchoCm` y `fondoCm`, opcionales. El fondo (la imagen) no viaja en el archivo: exportar nunca falla por él, y al importar un piso que ya existe conserva su fondo y, si el archivo no trae medidas, las suyas.
 

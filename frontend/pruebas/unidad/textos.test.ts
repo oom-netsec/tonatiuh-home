@@ -39,6 +39,7 @@ describe('métricas', () => {
   it('cada clave del servidor tiene nombre', () => {
     const n = (k: string) => metrica(k, (id) => (id === 'abc-1' ? 'PC' : undefined));
     expect(['sw.Gi0/4.poe_uso_w', 'ap.Norte.2.4.uso_canal', 'ap.Norte.clientes', 'pc.abc-1.cpu', 'eq.abc-2.perdida', 'net.perdida'].map(n)).toEqual(['PoE de Gi0/4', 'Uso del canal en Norte, 2.4 GHz', 'Clientes en Norte', 'Procesador de PC', 'Pérdida de un equipo retirado', 'Pérdida de internet']);
+    expect(['net.puerta.latencia', 'net.puerta.perdida'].map(n)).toEqual(['Router: latencia', 'Router: pérdida']); // 0.2: la puerta de enlace, sin equipos que vigilar
   });
 });
 

@@ -436,4 +436,6 @@ export default {
   abrirFicha: 'Abrir su ficha',
   garantiasPorVencer: { one: '{n} garantía por vencer', other: '{n} garantías por vencer' },
   poeSolo: 'PoE',
+  puertaLatencia: 'Router: latencia',
+  puertaPerdida: 'Router: pérdida',
 } as const;

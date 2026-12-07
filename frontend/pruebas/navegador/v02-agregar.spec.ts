@@ -119,3 +119,13 @@ test('otro destino sin secretos: el servidor lo rechaza y se dice', async ({ pag
   const r = await page.evaluate(async () => { const x = await fetch('/api/v1/conectores/cisco-ios/probar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ campos: { 'switch.host': '192.0.2.13' } }) }); return [x.status, (await x.json()).codigo]; });
   expect(r).toEqual([400, 'otro_destino']);
 });
+
+test('fuentes: la nota de una fuente sana se ve (sondas midiendo la puerta de enlace), en es y en', async ({ page, casa }) => {
+  await casa.sim({ sinInventario: true });
+  await entrar(page, casa);
+  await ir(page, casa, '/ajustes/fuentes');
+  await expect(page.locator('tbody tr', { hasText: 'Vigilancia' })).toContainText('El inventario no tiene equipos que vigilar: se mide la puerta de enlace (192.0.2.1)');
+  await entrar(page, casa, 'admin', { idioma: 'en' });
+  await ir(page, casa, '/ajustes/fuentes');
+  await expect(page.locator('tbody tr', { hasText: 'Monitoring' })).toContainText('measuring the default gateway (192.0.2.1)');
+});

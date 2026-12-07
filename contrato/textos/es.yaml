@@ -735,3 +735,46 @@ error.pin.puesto: {datos: {}, texto: "Ya hay PIN: no se cambia desde el asistent
 error.sin_datos.ca: {datos: {}, texto: "Todavía no hay CA local: espera a que arranque la puerta"}
 lugar.red: {datos: {}, texto: "en la red"}
 error.switch.no_configurado: {datos: {}, texto: "No hay switch configurado en el ejecutor"}
+# Agregar aparato y Pared (0.2)
+conector.campo.switch_host: {datos: {}, texto: "IP del switch (SNMPv3, solo lectura)"}
+conector.campo.switch_puerto: {datos: {}, texto: "Puerto SNMP; vacío es 161"}
+conector.campo.switches: {datos: {}, texto: "Otros switches: clave, IP y puerto"}
+conector.campo.ewc_url: {datos: {}, texto: "URL de RESTCONF del controlador, por ejemplo https://192.0.2.2/restconf/data/"}
+conector.campo.ewc_huella: {datos: {}, texto: "Huella SHA-256 del certificado del controlador"}
+conector.campo.fuentescamaras: {datos: {}, texto: "Cámaras que ya están en otro go2rtc: equipo → URL RTSP"}
+conector.campo.bambu_servidor: {datos: {}, texto: "Servidor MQTT de la impresora 3D"}
+conector.campo.impresora_url: {datos: {}, texto: "URL IPP de la impresora, por ejemplo http://192.0.2.6:631/ipp/print"}
+conector.campo.impresora_ip: {datos: {}, texto: "IP de la impresora"}
+conector.campo.computadora_broker: {datos: {}, texto: "Broker MQTT donde publica la PC (host:puerto)"}
+conector.campo.computadora_tema: {datos: {}, texto: "Tema MQTT de la PC"}
+conector.campo.computadora_mac: {datos: {}, texto: "MAC de la PC, para saber qué equipo es"}
+conector.campo.computadora_campos: {datos: {}, texto: "Si sus claves no son las de siempre: dato → clave"}
+conector.campo.modem: {datos: {}, texto: "IP del módem"}
+conector.campo.upnp_descripcion: {datos: {}, texto: "URL de la descripción UPnP del módem; vacía, se busca"}
+conector.campo.tplink_url: {datos: {}, texto: "URL de la página del TP-Link, por ejemplo http://192.0.2.7"}
+conector.campo.tplink_puerto: {datos: {}, texto: "Puerto del switch donde cuelga el TP-Link, si no se deduce"}
+conector.campo.sondas: {datos: {}, texto: "Medir si los equipos contestan"}
+conector.campo.internet: {datos: {}, texto: "Medir la salida a internet"}
+conector.campo.velocidad_url: {datos: {}, texto: "Servidor de la prueba de velocidad; vacío, speed.cloudflare.com"}
+conector.secreto.sw_usuario: {datos: {}, texto: "Usuario SNMPv3 de lectura"}
+conector.secreto.sw_auth: {datos: {}, texto: "Clave de autenticación SNMPv3"}
+conector.secreto.sw_priv: {datos: {}, texto: "Clave de privacidad SNMPv3"}
+conector.secreto.ewc_usuario: {datos: {}, texto: "Usuario del controlador"}
+conector.secreto.ewc_contrasena: {datos: {}, texto: "Contraseña del controlador"}
+conector.secreto.bambu_uid: {datos: {}, texto: "UID de la cuenta Bambu"}
+conector.secreto.bambu_serie: {datos: {}, texto: "Número de serie de la impresora 3D"}
+conector.secreto.bambu_token: {datos: {}, texto: "Ficha de acceso de la impresora 3D"}
+conector.secreto.mqtt_usuario: {datos: {}, texto: "Usuario MQTT"}
+conector.secreto.mqtt_contrasena: {datos: {}, texto: "Contraseña MQTT"}
+conector.secreto.tplink_usuario: {datos: {}, texto: "Usuario del TP-Link; vacío, admin"}
+conector.secreto.tplink_contrasena: {datos: {}, texto: "Contraseña del TP-Link"}
+error.conector.no_existe: {datos: {}, texto: "No hay un conector de lectura con ese nombre"}
+error.conector.campo: {datos: {campo: campo}, texto: "{campo} no es válido"}
+error.conector.de_mas: {datos: {campo: campo}, texto: "{campo} no es de este conector"}
+error.conector.prueba_ocupada: {datos: {}, texto: "Ya hay una prueba en curso: espera a que termine"}
+error.conector.prueba_tiempo: {datos: {}, texto: "La prueba tardó más de 30 s"}
+error.plano.fondo_grande: {datos: {}, texto: "La imagen pasa de 2 MB"}
+error.plano.fondo_tipo: {datos: {}, texto: "Solo PNG, JPEG o SVG"}
+error.plano.fondo_ilegible: {datos: {}, texto: "La imagen no se entiende"}
+error.plano.pisos: {datos: {motivo: cadena}, texto: "Los pisos no son válidos: {motivo}"}
+error.plano.sin_fondo: {datos: {}, texto: "Ese piso no tiene fondo"}

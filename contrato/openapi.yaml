@@ -1,9 +1,9 @@
-# Contrato 0.1 de Tonatiuh. x-roles: quién puede · x-pin: además pide PIN (cabecera X-Pin). Lo revisa release/contrato.
+# Contrato 0.2 de Tonatiuh. x-roles: quién puede · x-pin: además pide PIN (cabecera X-Pin). Lo revisa release/contrato.
 openapi: 3.0.3
 info:
   title: Tonatiuh
-  version: 0.1.0
-  description: Contrato 0.1. Frontera entre backend y frontend. Cambiarlo es un PR
+  version: 0.2.0
+  description: Contrato 0.2. Frontera entre backend y frontend. Cambiarlo es un PR
     que revisa el arquitecto.
 servers:
 - url: /api/v1
@@ -3705,7 +3705,7 @@ paths:
     get:
       operationId: conectores
       summary: Cada conector, lo que sabe hacer y lo que le falta
-      description: La lista cerrada de conectores.yaml con su estado. Solo lectura; no se configura desde aquí.
+      description: 'La lista cerrada de conectores.yaml con su estado y el de su rearme. Los bloques de lectura se configuran en /conectores (0.2); los del ejecutor, en sus archivos'
       tags:
       - ajustes
       x-roles:
@@ -3725,6 +3725,269 @@ paths:
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+  /conectores/tipos:
+    get:
+      operationId: tiposConector
+      summary: 'Agregar aparato: qué pide cada conector de lectura (campos y secretos de su bloque)'
+      description: 'Sale de conectores.yaml, compilado dentro: los campos y secretos del recolector de cada conector, con su tipo y si son opcionales. Lo del ejecutor (escrituras) no se configura aquí. Los campos de la instalación (de tipo ruta, go2rtc y syslog.escucha) los pone el instalador y no salen'
+      tags:
+      - conectores
+      x-roles:
+      - admin
+      x-pin: false
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TipoConector'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /conectores/bloques:
+    get:
+      operationId: bloquesConector
+      summary: Los bloques de lectura puestos, sin secretos (solo si están puestos)
+      tags:
+      - conectores
+      x-roles:
+      - admin
+      x-pin: false
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BloqueConector'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /conectores/{conector}/bloque:
+    parameters:
+    - $ref: '#/components/parameters/IdConector'
+    put:
+      operationId: ponerBloqueConector
+      summary: Poner o cambiar el bloque de lectura de un conector; el recolector rearma solo ese
+      description: 'Admin, sin PIN: no escribe en ningún aparato. Los campos se validan contra su tipo (TipoConector). Un secreto con valor se guarda cifrado; con null se quita; si no viene, se queda como estaba. Los secretos nunca se devuelven. Queda en la bitácora sin valores. Un conector del ejecutor o que no existe: 404'
+      tags:
+      - conectores
+      x-roles:
+      - admin
+      x-pin: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BloqueNuevo'
+      responses:
+        '200':
+          description: Hecho; el rearme sigue aparte (BloqueConector.rearme)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BloqueConector'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+    delete:
+      operationId: quitarBloqueConector
+      summary: Quitar el bloque (y sus secretos); el conector se apaga, o vuelve a lo de fábrica si es de fábrica
+      tags:
+      - conectores
+      x-roles:
+      - admin
+      x-pin: false
+      responses:
+        '204':
+          description: Hecho
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+  /conectores/{conector}/probar:
+    parameters:
+    - $ref: '#/components/parameters/IdConector'
+    post:
+      operationId: probarConector
+      summary: Una lectura con el bloque propuesto, sin guardarlo
+      description: 'Corre una sola lectura, con tope de tiempo (30 s) y el mismo tope de lectura del conector. Lo que no venga en secretos se toma de lo guardado. Dice qué leyó (conteos y versión) o qué falló, nunca los secretos. Una prueba a la vez: si hay otra, 429. Admin, sin PIN: solo lee'
+      tags:
+      - conectores
+      x-roles:
+      - admin
+      x-pin: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BloqueNuevo'
+      responses:
+        '200':
+          description: Hecho (también si la lectura falló; ok lo dice)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PruebaConector'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /casa/pisos/importar:
+    post:
+      operationId: importarPisos
+      summary: 'Pared: poner la geometría de la casa en el formato de GET /casa/pisos'
+      description: 'Reemplaza los pisos (y sus cuartos y muros). Los equipos que estaban en un piso que ya no viene se quedan sin lugar. Los fondos de los pisos que siguen se conservan. Queda en la bitácora'
+      tags:
+      - casa
+      x-roles:
+      - admin
+      x-pin: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              minItems: 1
+              maxItems: 8
+              items:
+                $ref: '#/components/schemas/Piso'
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Piso'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+  /casa/pisos/{piso}/fondo:
+    parameters:
+    - name: piso
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-z0-9][a-z0-9_-]{0,23}$
+    get:
+      operationId: fondoPiso
+      summary: La imagen de fondo del piso, ya saneada
+      tags:
+      - casa
+      x-roles:
+      - admin
+      - lector
+      - pared
+      x-pin: false
+      responses:
+        '200':
+          description: Hecho
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+    put:
+      operationId: ponerFondoPiso
+      summary: Subir la imagen de fondo del piso (PNG, JPEG o SVG; hasta 2 MB)
+      description: 'El tipo se reconoce por el contenido. Se guarda saneada: sin metadatos (EXIF, XMP, comentarios); un SVG, sin scripts, manejadores de eventos, foreignObject ni referencias externas. Más de 2 MB, un tipo distinto o una imagen que no se entiende: 400 (error.plano.fondo_*)'
+      tags:
+      - casa
+      x-roles:
+      - admin
+      x-pin: false
+      requestBody:
+        required: true
+        description: La imagen tal cual. El tipo se reconoce por su contenido (PNG, JPEG o SVG), no por el encabezado
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              maxLength: 2097152
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FondoPiso'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+    delete:
+      operationId: quitarFondoPiso
+      summary: Quitar la imagen de fondo del piso
+      tags:
+      - casa
+      x-roles:
+      - admin
+      x-pin: false
+      responses:
+        '204':
+          description: Hecho
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
   /ajustes/acerca:
     get:
       operationId: acerca
@@ -5317,6 +5580,14 @@ components:
         type: string
         minLength: 6
         maxLength: 32
+    IdConector:
+      name: conector
+      in: path
+      required: true
+      description: Uno de conectores.yaml que lee (los del ejecutor no se configuran por aquí)
+      schema:
+        type: string
+        pattern: ^[a-z][a-z0-9-]{1,30}$
     ClaveSwitch:
       name: switch
       in: query
@@ -6515,6 +6786,11 @@ components:
             type: array
             items:
               type: number
+        fondo:
+          allOf:
+          - $ref: '#/components/schemas/FondoPiso'
+          nullable: true
+          description: 'La imagen de fondo del piso (0.2); se pide en GET /casa/pisos/{piso}/fondo. Falta o nula: sin fondo'
         cuartos:
           type: array
           items:
@@ -9520,6 +9796,8 @@ components:
           type: array
           items:
             type: string
+        rearme:
+          $ref: '#/components/schemas/Rearme'
         textos:
           $ref: '#/components/schemas/Textos'
       required:
@@ -9535,6 +9813,267 @@ components:
       - reconoce
       - tope
       - noSabe
+      - rearme
+    Rearme:
+      type: object
+      additionalProperties: false
+      description: 'Cómo va el rearme en caliente del conector tras cambiar su bloque (0.2): al_dia = corre con el bloque guardado; pendiente = el recolector todavía no lo toma; fallo = no se pudo armar con el bloque nuevo (sigue apagado o con el anterior, error lo dice). El recolector rearma solo ese conector, sin reiniciarse'
+      properties:
+        estado:
+          type: string
+          enum:
+          - al_dia
+          - pendiente
+          - fallo
+        cambiado:
+          type: string
+          format: date-time
+          nullable: true
+          description: Cuándo se guardó su bloque por última vez; nulo si nunca (de fábrica o sin bloque)
+        armado:
+          type: string
+          format: date-time
+          nullable: true
+          description: Cuándo lo armó el recolector con el bloque de ahora; nulo si todavía no
+        error:
+          type: string
+          nullable: true
+      required:
+      - estado
+      - cambiado
+      - armado
+      - error
+    TipoConector:
+      type: object
+      additionalProperties: false
+      description: Lo que pide el bloque de lectura de un conector, de conectores.yaml
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{1,30}$
+        version:
+          type: string
+        fuentes:
+          type: array
+          items:
+            type: string
+        reconoce:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              marca:
+                type: string
+              modelo:
+                type: string
+            required:
+            - marca
+            - modelo
+        deFabrica:
+          type: boolean
+          description: Corre sin bloque (descubrimiento, host, sondas, internet; velocidad según el primer arranque)
+        saleAInternet:
+          type: boolean
+          description: Su lectura sale de la red de la casa (velocidad, internet); el asistente lo avisa
+        campos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CampoConector'
+        secretos:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              nombre:
+                type: string
+                pattern: ^[A-Z][A-Z0-9_]{1,40}$
+              opcional:
+                type: boolean
+              textos:
+                $ref: '#/components/schemas/Textos'
+            required:
+            - nombre
+            - opcional
+        tope:
+          type: object
+          additionalProperties: false
+          properties:
+            lecturaKb:
+              type: integer
+            minimoS:
+              type: integer
+          required:
+          - lecturaKb
+          - minimoS
+        noSabe:
+          type: array
+          items:
+            type: string
+        textos:
+          $ref: '#/components/schemas/Textos'
+      required:
+      - id
+      - version
+      - fuentes
+      - reconoce
+      - deFabrica
+      - saleAInternet
+      - campos
+      - secretos
+      - tope
+      - noSabe
+    CampoConector:
+      type: object
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          pattern: ^[a-zA-Z][a-zA-Z0-9.]{0,40}$
+          description: Como en conectores.yaml (switch.host); en el bloque va igual, con punto
+        tipo:
+          type: string
+          enum:
+          - ip
+          - puerto
+          - url
+          - huella
+          - direccion
+          - texto
+          - mac
+          - campos
+          - lista
+          - mapa
+          - si
+          description: 'ip: IPv4; puerto: 1 a 65535 (o un puerto del switch, en tplink.puerto); url: http(s), sin usuario ni contraseña; huella: SHA-256 en hex; direccion: host:puerto; si: booleano; campos y mapa: objeto de texto a texto; lista: los demás switches, [{clave, host, puerto?}]'
+        opcional:
+          type: boolean
+        textos:
+          $ref: '#/components/schemas/Textos'
+      required:
+      - nombre
+      - tipo
+      - opcional
+    BloqueNuevo:
+      type: object
+      additionalProperties: false
+      properties:
+        campos:
+          type: object
+          description: 'Nombre del campo (con punto, como en CampoConector) → su valor. Solo los de su tipo; los de más: 400'
+          additionalProperties: true
+          maxProperties: 16
+        secretos:
+          type: object
+          description: 'Nombre → valor (se guarda cifrado) o null (se quita). Lo que no viene se queda como estaba'
+          maxProperties: 8
+          additionalProperties:
+            type: string
+            format: password
+            maxLength: 512
+            nullable: true
+      required:
+      - campos
+    BloqueConector:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        campos:
+          type: object
+          additionalProperties: true
+        secretos:
+          type: object
+          description: Nombre → si está puesto. Nunca el valor
+          additionalProperties:
+            type: boolean
+        cambiado:
+          type: string
+          format: date-time
+        quien:
+          type: string
+        rearme:
+          $ref: '#/components/schemas/Rearme'
+      required:
+      - id
+      - campos
+      - secretos
+      - cambiado
+      - quien
+      - rearme
+    PruebaConector:
+      type: object
+      additionalProperties: false
+      properties:
+        ok:
+          type: boolean
+        duracionMs:
+          type: integer
+          minimum: 0
+        leido:
+          type: array
+          description: Por fuente, qué trajo la lectura
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              fuente:
+                type: string
+              conteo:
+                type: integer
+                nullable: true
+                description: Cuántos (puertos, clientes, cámaras…); nulo si la fuente no cuenta nada
+              version:
+                type: string
+                nullable: true
+                description: La que dijo el aparato; nula si no la dice
+            required:
+            - fuente
+            - conteo
+            - version
+        error:
+          type: string
+          nullable: true
+          description: Por qué falló, sin secretos (como el error del conector)
+        textos:
+          $ref: '#/components/schemas/Textos'
+      required:
+      - ok
+      - duracionMs
+      - leido
+      - error
+    FondoPiso:
+      type: object
+      additionalProperties: false
+      properties:
+        tipo:
+          type: string
+          enum:
+          - image/png
+          - image/jpeg
+          - image/svg+xml
+        bytes:
+          type: integer
+          minimum: 1
+          maximum: 2097152
+        ancho:
+          type: integer
+          nullable: true
+          description: En píxeles; nulo en un SVG sin medidas
+        alto:
+          type: integer
+          nullable: true
+        cambiado:
+          type: string
+          format: date-time
+      required:
+      - tipo
+      - bytes
+      - ancho
+      - alto
+      - cambiado
     Acerca:
       type: object
       additionalProperties: false

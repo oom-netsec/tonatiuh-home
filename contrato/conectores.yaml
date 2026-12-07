@@ -1,6 +1,7 @@
 # Conectores: todo lo que Tonatiuh lee, descubre o escribe pasa por uno de estos. Lista cerrada, compilada dentro; no se cargan en caliente.
-version: 0.1.0
+version: 0.2.0
 reglas:
+- Desde 0.2, los bloques de lectura los escribe el núcleo en ajustes/conectores.json (y sus secretos, cifrados, en su almacén); el recolector rearma solo el conector que cambió, sin reiniciarse. Los del ejecutor siguen en sus archivos
 - Leer no escribe. Escribir es solo del ejecutor, con su lista cerrada (escribe), PIN y bitácora
 - Cada conector dice qué fuentes llena; una fuente es de un solo conector, salvo camaras (tapo, dahua, onvif, rtsp y descubrimiento)
 - Encendidos de fábrica, sin bloque: descubrimiento, host, sondas e internet; velocidad, según lo que se contestó en el primer arranque (sale a internet). Ningún otro sale a internet sin su bloque

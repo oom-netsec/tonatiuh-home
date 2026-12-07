@@ -1,0 +1,12 @@
+{
+ "ok": true,
+ "duracionMs": 840,
+ "leido": [
+  {
+   "fuente": "impresora",
+   "conteo": 4,
+   "version": "EJ 1.2"
+  }
+ ],
+ "error": null
+}

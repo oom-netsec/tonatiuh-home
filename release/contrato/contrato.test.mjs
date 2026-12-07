@@ -39,7 +39,7 @@ test("solo admin cambia cosas", () => {
 });
 
 test("el lector y la pared leen lo mismo, salvo lo que es solo de admin", () => {
-  const soloAdmin = ["descargarRespaldo", "exportarBitacora", "listarUsuarios", "listarLlavesPared", "listarSesiones", "simularProgramada", "camarasDescubiertas", "exportar"];
+  const soloAdmin = ["descargarRespaldo", "exportarBitacora", "listarUsuarios", "listarLlavesPared", "listarSesiones", "simularProgramada", "camarasDescubiertas", "exportar", "tiposConector", "bloquesConector"];
   const soloPared = ["panelPared"];
   const sinPared = ["plantillasPuerto", "simulacro", "planEstado", "auditoria", "lineaTiempo", "paneles", "programadas", "corridasProgramada", "reportes", "reporte", "tendencias", "bloqueosWifi", "cambioBloqueoWifi", "puedeBloquear", "etiquetas", "versiones", "conectores", "agente", "computadoras", "observados"]; // traen configuración, o son de la cuenta; observados: IP y MAC de toda la red
   for (const o of ops.filter((o) => o.metodo === "get" && !o["x-roles"].includes("publico"))) {
@@ -132,7 +132,7 @@ test("textos: los de los ejemplos existen, cumplen sus tipos y son de un campo q
 
 test("textos: quién los lleva, siempre opcionales; la bitácora y el historial no", () => {
   const S = api.components.schemas, con = Object.keys(S).filter((k) => JSON.stringify(S[k]).includes("schemas/Textos"));
-  assert.deepEqual(con.sort(), ["AccionDisponible", "AccionEstado", "Ap", "Direccion", "Error", "Hallado", "Hallazgo", "Incidente", "Interfaz", "Grupo", "Auditoria", "BloqueoWifi", "BloqueosWifi", "PuedeBloquear", "Versiones", "Conector", "ResultadoPrueba", "CambioBloqueoWifi", "CambioLinea", "Cobertura", "CorridaProgramada", "Programada", "Reporte", "SinHistoria", "Tendencia", "HallazgoAuditoria", "Plan", "PlanEstado", "PlantillaPuerto", "RenglonPlan", "RenglonSimulacro", "Simulacro", "PorAprobar", "Presencia", "RespaldosEquipo", "Tarea", "CambioImportado", "AvisoImportacion", "FichaWifi", "ClienteTplink", "Fuente"].sort());
+  assert.deepEqual(con.sort(), ["AccionDisponible", "AccionEstado", "Ap", "Direccion", "Error", "Hallado", "Hallazgo", "Incidente", "Interfaz", "Grupo", "Auditoria", "BloqueoWifi", "BloqueosWifi", "PuedeBloquear", "Versiones", "Conector", "ResultadoPrueba", "CambioBloqueoWifi", "CambioLinea", "Cobertura", "CorridaProgramada", "Programada", "Reporte", "SinHistoria", "Tendencia", "HallazgoAuditoria", "Plan", "PlanEstado", "PlantillaPuerto", "RenglonPlan", "RenglonSimulacro", "Simulacro", "PorAprobar", "Presencia", "RespaldosEquipo", "Tarea", "CambioImportado", "AvisoImportacion", "FichaWifi", "ClienteTplink", "Fuente", "TipoConector", "CampoConector", "PruebaConector"].sort());
   for (const k of con) assert.ok(!S[k].required.includes("textos"), k);
   for (const k of ["Preferencias", "LlavePared"]) { assert.deepEqual(S[k].properties.idioma.enum, ["es", "en"]); assert.ok(!S[k].required.includes("idioma"), k); }
   for (const id of ["guias", "exportarPlano", "exportarPlanos"]) assert.equal(porId[id].params.find((p) => p.name === "idioma")?.required, false, id);
@@ -402,4 +402,46 @@ test("agentes: publican y nada más; credencial por equipo que se ve una vez; el
   assert.ok(S.FuenteVersion.enum.includes("agente"));
   for (const k of ["servicios", "so", "parches", "parchesRevisado"]) assert.ok(!S.Computadora.required.includes(k), k);
   assert.ok(!ops.some((o) => o.ruta.includes("agente") && /orden|ejecutar|comando/.test(o.ruta)), "ninguna ruta le manda nada a un agente");
+});
+
+// ── 0.2: agregar aparato y pared ─────────────────────────────────────────
+test("agregar aparato: el catálogo sale de conectores.yaml, los secretos nunca vuelven y nada pide PIN", () => {
+  const c = yaml("contrato/conectores.yaml"), S = api.components.schemas;
+  const instalacion = ["go2rtc", "syslog.escucha"]; // los pone el instalador, como las rutas
+  const tipos = S.CampoConector.properties.tipo.enum;
+  for (const [id, x] of Object.entries(c.conectores)) {
+    for (const [campo, tipo] of Object.entries(x.configuracion.recolector ?? {})) {
+      const t = tipo.replace(/\?$/, "");
+      if (t === "ruta" || instalacion.includes(campo)) continue;
+      assert.ok(tipos.includes(t), `${id}.${campo}: ${t}`);
+      const clave = "conector.campo." + campo.replaceAll(".", "_").toLowerCase();
+      assert.ok(es[clave] && en[clave], `${id}: falta el texto ${clave}`);
+    }
+    for (const s of x.secretos.recolector ?? []) {
+      const clave = "conector.secreto." + s.replace(/\?$/, "").toLowerCase();
+      assert.ok(es[clave] && en[clave], `${id}: falta el texto ${clave}`);
+    }
+  }
+  assert.ok(!tipos.includes("ruta"));
+  assert.equal(S.BloqueConector.properties.secretos.additionalProperties.type, "boolean", "de un secreto solo se dice si está puesto");
+  assert.equal(S.BloqueNuevo.properties.secretos.additionalProperties.format, "password");
+  assert.ok(!Object.keys(S.PruebaConector.properties).some((k) => /contrasena|secreto|password/i.test(k)), "la prueba no trae secretos");
+  for (const id of ["tiposConector", "bloquesConector", "ponerBloqueConector", "quitarBloqueConector", "probarConector"]) {
+    assert.deepEqual(porId[id]["x-roles"], ["admin"], id);
+    assert.equal(porId[id]["x-pin"], false, `${id}: no escribe en ningún aparato`);
+  }
+  assert.ok(porId.probarConector.responses["429"], "una prueba a la vez");
+  assert.ok(!ops.some((o) => o.ruta.startsWith("/conectores") && /ejecutor|escrib/i.test(o.ruta)), "lo del ejecutor no se configura por aquí");
+  assert.deepEqual(S.Rearme.properties.estado.enum, ["al_dia", "pendiente", "fallo"]);
+});
+
+test("pared: fondo de hasta 2 MB en PNG, JPEG o SVG, y los pisos en el formato de siempre", () => {
+  const S = api.components.schemas, tipos = ["image/png", "image/jpeg", "image/svg+xml"];
+  assert.equal(S.FondoPiso.properties.bytes.maximum, 2 * 1024 * 1024);
+  assert.deepEqual(S.FondoPiso.properties.tipo.enum, tipos);
+  assert.deepEqual(Object.keys(porId.ponerFondoPiso.requestBody.content), ["application/octet-stream"], "el tipo se reconoce por el contenido");
+  assert.deepEqual(Object.keys(porId.fondoPiso.responses["200"].content), tipos);
+  assert.equal(porId.importarPisos.requestBody.content["application/json"].schema.items.$ref, "#/components/schemas/Piso");
+  assert.ok(!S.Piso.required.includes("fondo"), "un piso de antes, sin fondo, sigue valiendo");
+  for (const id of ["ponerFondoPiso", "quitarFondoPiso", "importarPisos"]) assert.deepEqual(porId[id]["x-roles"], ["admin"], id);
 });

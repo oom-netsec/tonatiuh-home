@@ -41,6 +41,12 @@
     "clave": "conector.nosabe.cisco_ios.1",
     "datos": {}
    }
+  },
+  "rearme": {
+   "estado": "al_dia",
+   "cambiado": null,
+   "armado": "2026-12-07T17:00:00Z",
+   "error": null
   }
  },
  {
@@ -86,6 +92,12 @@
     "clave": "conector.nosabe.cisco_ewc.1",
     "datos": {}
    }
+  },
+  "rearme": {
+   "estado": "al_dia",
+   "cambiado": null,
+   "armado": "2026-12-07T17:00:00Z",
+   "error": null
   }
  },
  {
@@ -113,6 +125,12 @@
     "clave": "conector.nosabe.velocidad.0",
     "datos": {}
    }
+  },
+  "rearme": {
+   "estado": "al_dia",
+   "cambiado": null,
+   "armado": "2026-12-07T17:00:00Z",
+   "error": null
   }
  },
  {
@@ -156,6 +174,12 @@
     "clave": "conector.nosabe.descubrimiento.1",
     "datos": {}
    }
+  },
+  "rearme": {
+   "estado": "al_dia",
+   "cambiado": null,
+   "armado": "2026-12-07T17:00:00Z",
+   "error": null
   }
  }
 ]

@@ -27,6 +27,13 @@ fin() { # una fila en el resultado (sin nada de la LAN) y, salvo CONSERVAR=1, si
   [ "${CONSERVAR:-}" = 1 ] || rm -rf "$T"
 }
 rojo() { echo "  ✗ $celda: $1"; fin rojo "paso $((paso + 1)): $1"; exit 1; }
+# al salir sin verde (roja o un error del guion) después de instalar: se desinstala igual y la Pi queda limpia (CONSERVAR=1: no)
+limpiar() {
+  [ -n "${instale:-}" ] && [ -z "${verde:-}" ] && [ "${CONSERVAR:-}" != 1 ] || return 0
+  "${S[@]}" "[ ! -f /opt/tonatiuh/instalacion.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta sh $v/tonatiuh desinstalar --si --borrar-datos; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
+    echo "  ✗ $celda: no se pudo desinstalar al salir: limpia la Pi a mano"
+}
+trap limpiar EXIT
 
 S=(ssh -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$T/known_hosts" -o ConnectTimeout=10 -o BatchMode=yes "$PI_SSH")
 esperar() { local hasta=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $hasta ] || return 1; sleep 5; done; }
@@ -41,6 +48,7 @@ codigo=$("${S[@]}" '. /etc/os-release; echo $VERSION_CODENAME')
 grep -q 'Raspberry Pi' <<<"$modelo" || rojo "no es una Raspberry Pi"
 bien "Pi lista y limpia" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
 
+instale=1   # desde aquí, una roja desinstala
 scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
 "${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
@@ -52,16 +60,40 @@ bien "instalado" "$motor; instalar dijo «Listo»"
 esperar 600 sano || rojo "la portada o /viva no contestan"
 bien "portada y API" "portada 200 y /api/v1/viva 200"
 
-codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
-[ -n "$codigo1" ] || rojo "tonatiuh estado no dio el código de un uso"
-ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo1\"}" | jq -r .ficha)
-[ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
-conpin=",\"pin\":\"$pin\""; [ -z "$lectura" ] || conpin=   # en lectura, sin PIN: el ejecutor no puede escribir nada
-r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}$conpin,\"velocidad\":false}")
-[ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
+if [ -z "$lectura" ]; then
+  codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
+  [ -n "$codigo1" ] || rojo "tonatiuh estado no dio el código de un uso"
+  ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo1\"}" | jq -r .ficha)
+  [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
+  r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
+  [ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
+  como="código reclamado, terminar 204"
+else
+  # lectura: sin PIN. El asistente lo exige, así que la cuenta sale de la consola (tonatiuh crear-admin, que lee la contraseña de
+  # una terminal: ssh -tt y se la escribe dos veces) y el ejecutor se queda sin PIN: no puede escribir en nada
+  # se contesta cuando aparece cada pregunta (el núcleo recién instalado tarda en pedirla); la contraseña nunca va al registro
+  coproc CA { timeout 300 "${S[@]}" -tt 'sudo tonatiuh crear-admin jefe; echo "crear-admin=$?"' 2>&1; }
+  ca=${CA_PID:-}   # bash lo borra en cuanto el coproc termina
+  exec {ent}<&"${CA[0]}" {sal}>&"${CA[1]}"   # copias: bash cierra las del coproc en cuanto termina
+  hecho=; pidio=0; trozo=
+  while IFS= read -r -t 240 -d ':' trozo <&"$ent"; do
+    case $trozo in
+      *Contraseña* | *Repítela*) printf '%s\r' "$clave" >&"$sal"; pidio=$((pidio + 1)) ;;
+      *crear-admin=*) hecho=${trozo##*crear-admin=} ;;
+    esac
+    case $trozo in *crear-admin=*) break ;; esac
+    printf '%s\n' "$trozo" | tr -d '\r' >>"$T/crear-admin.log"
+  done
+  # el «crear-admin=N» llega sin «:» detrás: queda en el último trozo, el que read dejó al llegar al final
+  [ -n "$hecho" ] || hecho=$(tr -d '\r' <<<"$trozo" | sed -n 's/.*crear-admin=\([0-9]*\).*/\1/p' | head -1)
+  exec {ent}<&- {sal}>&-; wait "$ca" 2>/dev/null
+  [ "$pidio" = 2 ] && [ "${hecho%%[!0-9]*}" = 0 ] || rojo "tonatiuh crear-admin no creó la cuenta (pidió $pidio veces la contraseña)"
+  esperar 300 sano || rojo "tras crear-admin, la portada o /viva no contestan"
+  como="cuenta por tonatiuh crear-admin, sin PIN"
+fi
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
-bien "primer arranque" "código reclamado, terminar 204, sesión 200${lectura:+, sin PIN}"
+bien "primer arranque" "$como, sesión 200"
 
 # ejecutor_inerte: sin PIN y sin más configuración que la de fábrica (solo los nombres de las llaves; nada de secretos se lee)
 ejecutor_inerte() {
@@ -136,5 +168,5 @@ quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "vol
 bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker"
 
 [ "$paso" = "$total" ] || rojo "solo hubo $paso de $total pasos"
-echo "  ✓ $celda: verde"
+verde=1; echo "  ✓ $celda: verde"
 fin verde "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"

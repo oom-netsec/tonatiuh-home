@@ -1,4 +1,6 @@
-# Estado de Release (0.1)
+# Estado de Release
+
+## 0.1
 
 | Tema | Estado | Por qué |
 |---|---|---|
@@ -6,6 +8,17 @@
 | Podman necesita `/etc/resolv.conf` | hecho (documentado) | Su DNS interno (aardvark-dns) no arranca sin él. Todo equipo normal lo tiene; en la matriz, la VM aislada escribe uno mínimo. |
 | Arch: `pacman -Syu` al instalar el motor | hecho | Arch no admite instalar sin actualizar; el plan lo avisa antes y no se deshace. |
 | Matriz completa con un solo paquete | hecho | 23 de 23 VMs y pi-real Trixie en verde con el paquete de 6e7cb7c (hoy 637fcd5, mismo árbol) (`release/matriz/resultado-0.1.md`). |
-| Grupo `docker` y limpieza de red sin reiniciar al desinstalar | hecho en 0.2 | Solo si el motor lo instaló Tonatiuh y se va: el grupo `docker` (si no existía; queda anotado), `docker0` y lo que pone dockerd con su forma exacta: sus cadenas (DOCKER, DOCKER-ISOLATION-STAGE-*, DOCKER-FORWARD…), los saltos a ellas, su MASQUERADE y sus 3 ACCEPT de `docker0` en FORWARD, o la tabla nft `docker-bridges`. `DOCKER-USER` solo si está vacía o con un único `-j RETURN`. La política de FORWARD se anota antes del motor y se devuelve solo si hoy está en DROP y antes no. Lo parecido o del usuario se queda. Por número de regla, sin `eval` (auditoría 0.2 #3 y #6, y lo que dejó Docker 26 en la Pi). |
-| Raspberry Pi OS Bookworm en hardware real | no se hará en 0.1, va a 0.3 | Su base es Debian 12, cuya celda arm64 salió verde, y el hardware de la Pi ya se probó con Trixie. Se prueba en 0.3, con la imagen de SD. |
 | shellcheck en CI | hecho | A nivel warning: las notas de estilo (SC2015 en el patrón `prueba && bien || mal`, SC2016 en comillas simples a propósito) no son defectos. Las 5 SC2086 se revisaron a mano: ninguna se rompe con espacios ni vacía (un código de salida numérico y una lista fija que se parte a propósito). De paso: `comun.sh` se carga con source y no tiene que ser ejecutable, y la prueba del medidor de peso ya no falla en rutas con espacios. |
+
+## 0.2
+
+| Tema | Estado | Por qué |
+|---|---|---|
+| Grupo `docker` y limpieza de red sin reiniciar al desinstalar | hecho en 0.2 | Solo si el motor lo instaló Tonatiuh y se va: el grupo `docker` (si no existía; queda anotado), `docker0` y lo que pone dockerd con su forma exacta: sus cadenas (DOCKER, DOCKER-ISOLATION-STAGE-*, DOCKER-FORWARD…), los saltos a ellas, su MASQUERADE y sus 3 ACCEPT de `docker0` en FORWARD, o la tabla nft `docker-bridges`. `DOCKER-USER` solo si está vacía o con un único `-j RETURN`. La política de FORWARD se anota antes del motor y se devuelve solo si hoy está en DROP y antes no. Lo parecido o del usuario se queda. Por número de regla, sin `eval` (auditoría 0.2 #3 y #6, y lo que dejó Docker 26 en la Pi). |
+| `pi-real-lectura` (equipos de la casa, solo lectura) | hecho | Sin credenciales y sin PIN: cuenta por `tonatiuh crear-admin`, ejecutor inerte comprobado antes de leer y antes de desinstalar; «En tu red», cámaras ONVIF, upnp, ipp, internet, sondas (1 objetivo, la puerta de enlace: nota `fuente.sondas.puerta` y métrica `net.puerta.latencia`) y host. Los bloques los pone `lectura-descubre.py` desde la Pi, por su API: las direcciones de la casa nunca salen de ella. Solo conteos en `release/matriz/resultado-0.2.md`; registros borrados y la Pi limpia. |
+| La carpeta de ajustes del núcleo | hecho | `nucleo.json` no decía `ajustes`, así que el núcleo los guardaba en `/datos` y el recolector los buscaba en `/ajustes`; ahora apuntan a la misma carpeta y la política lo comprueba. De 0.1 a 0.2, el núcleo copia el `ajustes.json` viejo. |
+| Compose e instalador para `ajustes/conectores.json` y el almacén de secretos | hecho | La carpeta `ajustes` (2750: escribe el núcleo, lee el recolector) y el almacén del recolector (700; secretos y llave en 0600, los crea el código) ya estaban; `tonatiuh respaldar` los lleva, y su prueba lo exige. |
+| `release/novedades.json` | hecho desde 0.2 | En 0.1 no se hizo. Desde 0.2, cada versión trae su entrada en es y en, y la CI lo exige. |
+| Matriz completa con un solo paquete | hecho con el sello | `release/ensayar.sh` sobre el commit de cierre: CI, paquete y las 23 VMs; el sello queda en `release/salida/ensayado-<commit>`. |
+| `tonatiuh restaurar` | no se hará en 0.2 | El mismo porqué que en 0.1; `tonatiuh respaldar` ya lleva todo lo de 0.2 (conectores y secretos guardados con su llave) y el manual dice cómo restaurar a mano. |
+| Raspberry Pi OS Bookworm en hardware real | no se hará en 0.2, va a 0.3 | Su base es Debian 12, cuya celda arm64 salió verde; el hardware de la Pi ya se probó con Trixie (`pi-real` y `pi-real-lectura`) y 0.2 no cambió nada físico. Se prueba en 0.3 con la imagen de SD. |

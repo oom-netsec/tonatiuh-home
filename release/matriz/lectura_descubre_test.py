@@ -43,4 +43,9 @@ ver([(m, x) for m, x, _ in pedidos] == [("POST", "/conectores/upnp/probar"), ("P
     "prueba y luego pone cada bloque")
 ver(all(c == {"campos": pedidos[0][2]["campos"]} or c == {"campos": pedidos[2][2]["campos"]} for _, _, c in pedidos) and all("secretos" not in c for _, _, c in pedidos), "sin secretos: solo campos")
 ver(r == "upnp=1 ipp=1 probar-upnp=ok probar-ipp=falla" and "192.0.2" not in r, f"dice solo conteos y ok/falla, nunca direcciones ni el error ({r})")
+# un aparato dormido (la impresora) puede no contestar la primera vez: se pregunta otra vez, hasta n
+veces = []
+ver(ld.reintentar(lambda: (veces.append(1), None if len(veces) < 3 else "x")[1], 5, 0) == "x" and len(veces) == 3, "reintenta hasta que contesta")
+veces.clear()
+ver(ld.reintentar(lambda: (veces.append(1), None)[1], 4, 0) is None and len(veces) == 4, "y se rinde tras n intentos")
 print("lectura-descubre: " + ("todo verde" if not mal else f"{mal} rojos")); sys.exit(1 if mal else 0)

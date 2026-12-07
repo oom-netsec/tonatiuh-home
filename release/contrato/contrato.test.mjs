@@ -423,6 +423,19 @@ test("agregar aparato: el catálogo sale de conectores.yaml, los secretos nunca 
     }
   }
   assert.ok(!tipos.includes("ruta"));
+  // nombre es la clave técnica y nunca se traduce; lo que se enseña es etiqueta (en español) y, en otro idioma, textos.etiqueta
+  const secreto = S.TipoConector.properties.secretos.items;
+  for (const [x, que] of [[S.CampoConector, "campo"], [secreto, "secreto"]]) {
+    assert.ok(x.required.includes("etiqueta") && x.properties.etiqueta.type === "string", `${que} sin etiqueta`);
+  }
+  for (const t of JSON.parse(leer("contrato/ejemplos/tiposConector.json"))) {
+    for (const x of [...t.campos, ...t.secretos]) {
+      const clave = x.textos?.etiqueta?.clave;
+      assert.ok(!x.textos?.nombre, `${t.id}.${x.nombre}: el nombre no se traduce`);
+      assert.ok(clave && es[clave] && en[clave], `${t.id}.${x.nombre}: su etiqueta en es y en`);
+      assert.equal(x.etiqueta, es[clave].texto ?? es[clave], `${t.id}.${x.nombre}: la etiqueta es el texto en español`);
+    }
+  }
   assert.equal(S.BloqueConector.properties.secretos.additionalProperties.type, "boolean", "de un secreto solo se dice si está puesto");
   assert.equal(S.BloqueNuevo.properties.secretos.additionalProperties.format, "password");
   assert.ok(!Object.keys(S.PruebaConector.properties).some((k) => /contrasena|secreto|password/i.test(k)), "la prueba no trae secretos");

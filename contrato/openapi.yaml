@@ -9998,12 +9998,17 @@ components:
               nombre:
                 type: string
                 pattern: ^[A-Z][A-Z0-9_]{1,40}$
+                description: Clave técnica del secreto; nunca se traduce
+              etiqueta:
+                type: string
+                description: Lo que se enseña, en español (conector.secreto.<nombre en minúsculas>); en otro idioma, textos.etiqueta
               opcional:
                 type: boolean
               textos:
                 $ref: '#/components/schemas/Textos'
             required:
             - nombre
+            - etiqueta
             - opcional
         tope:
           type: object
@@ -10040,7 +10045,10 @@ components:
         nombre:
           type: string
           pattern: ^[a-zA-Z][a-zA-Z0-9.]{0,40}$
-          description: Como en conectores.yaml (switch.host); en el bloque va igual, con punto
+          description: Como en conectores.yaml (switch.host); en el bloque va igual, con punto. Clave técnica; nunca se traduce
+        etiqueta:
+          type: string
+          description: Lo que se enseña, en español (conector.campo.<nombre con _ y en minúsculas>); en otro idioma, textos.etiqueta
         tipo:
           type: string
           enum:
@@ -10062,6 +10070,7 @@ components:
           $ref: '#/components/schemas/Textos'
       required:
       - nombre
+      - etiqueta
       - tipo
       - opcional
     BloqueNuevo:

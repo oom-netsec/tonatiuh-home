@@ -27,7 +27,7 @@ Agregar aparato (lado de lectura) y Pared con el plano de cada casa. Lo del ejec
 **Nuevo: agregar aparato**
 - `GET /conectores/tipos` → `[TipoConector]`: de cada conector de lectura, sus campos (`nombre`, `tipo`, `opcional`) y sus secretos (`nombre`, `opcional`), sacados de `conectores.yaml`; además `deFabrica`, `saleAInternet`, `reconoce`, `tope` y `noSabe`.
   - Los campos de la instalación no salen: los de tipo `ruta`, `go2rtc` y `syslog.escucha`, que pone el instalador.
-  - Cada campo y cada secreto trae su texto: `conector.campo.<nombre con _ y en minúsculas>` y `conector.secreto.<nombre en minúsculas>`.
+  - Cada campo y cada secreto trae `etiqueta`, lo que se enseña en español, y su texto en `textos.etiqueta`: `conector.campo.<nombre con _ y en minúsculas>` y `conector.secreto.<nombre en minúsculas>`. `nombre` es la clave técnica del bloque (`impresora.url`) y nunca se traduce.
 - `GET /conectores/bloques` → `[BloqueConector]`: los bloques puestos con sus campos; de cada secreto solo si está puesto (`true`/`false`), nunca su valor.
 - `PUT /conectores/{conector}/bloque` `{campos, secretos?}` → `BloqueConector`.
   - Los campos se validan contra su tipo; uno de más: 400 `error.conector.de_mas`; uno mal: 400 `error.conector.campo`.

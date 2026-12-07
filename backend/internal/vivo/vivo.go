@@ -65,6 +65,7 @@ type Foto struct {
 	Nombres      map[string]string // 0.1: MAC → el nombre que el aparato dijo de sí (mDNS), de la última vuelta del descubridor
 	RedVista     netip.Prefix      // 0.2: la subred que reporta el descubridor (la última que sirve); sin red importada, la de la casa
 	PuertaVista  netip.Addr        // 0.2: su puerta de enlace; sin equipos que vigilar, la mide sondas
+	SondaPuerta  *lectura.Sonda    // 0.2: lo último que midió sondas de ella; nil si no la mide
 	Camaras      map[string]lectura.DatosCamara
 	Sondas       map[string]lectura.Sonda
 }
@@ -751,7 +752,16 @@ func (v *Vivo) aplicarSondas(l lectura.Lote) (map[string]float64, error) {
 	f.Nota, f.NotaIP = nota, ip
 	v.fuentes[l.Fuente] = f
 	v.mu.Unlock()
+	var puerta *lectura.Sonda
 	for _, x := range d {
+		if x.Equipo == lectura.SondaPuerta { // como un objetivo más: su pérdida y su latencia
+			puerta = &x
+			m["net.puerta.perdida"] = x.PerdidaPct
+			if x.LatenciaMs != nil {
+				m["net.puerta.latencia"] = *x.LatenciaMs
+			}
+			continue
+		}
 		e := inv.Equipo(x.Equipo)
 		if e == nil { // se borró mientras se vigilaba
 			continue
@@ -764,7 +774,11 @@ func (v *Vivo) aplicarSondas(l lectura.Lote) (map[string]float64, error) {
 			}
 		}
 	}
-	v.poner(func(f *Foto) { f.Sondas = s })
+	antes := v.Foto().SondaPuerta
+	v.poner(func(f *Foto) { f.Sondas, f.SondaPuerta = s, puerta })
+	if (antes == nil || antes.OK) != (puerta == nil || puerta.OK) { // cayó o volvió: la portada la cuenta como un equipo caído
+		defer v.avisos.Cambio("resumen")
+	}
 	return m, nil
 }
 

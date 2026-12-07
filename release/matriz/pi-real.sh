@@ -130,10 +130,18 @@ if [ -n "$lectura" ]; then
   [ "$hallado" = "upnp=1 ipp=1 probar-upnp=ok probar-ipp=ok" ] || rojo "el módem UPnP o la impresora IPP: no se hallaron o su prueba falló ($hallado)"
   # leyó: estado ok (o aviso) y una entrega guardada (mayorKb); upnp necesita dos vueltas de un minuto, ipp lee cada 5
   leyo() { api /ajustes/conectores | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.estado == "ok" or .estado == "aviso") and .mayorKb != null' >/dev/null 2>&1; }
-  for c in upnp ipp sondas internet; do
+  for c in upnp ipp internet; do
     esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min ($(api /ajustes/conectores | jq -r --arg i "$c" '[.. | objects | select(.id? == $i)][0] | "estado \(.estado), entrega \(if .mayorKb == null then "ninguna" else "sí" end)"' 2>/dev/null))"
   done
-  bien "conectores de lectura" "upnp, ipp, sondas e internet leyeron (estado y entrega guardada)"
+  # sondas: sin inventario no tiene a quién medir. Backend hará que mida el gateway de la ruta por defecto; hasta entonces,
+  # EXIGIR_SONDAS=0 lo anota sin exigirlo (no se aprueban equipos para forzarlo: la celda prueba lo que vive un usuario nuevo)
+  if [ "${EXIGIR_SONDAS:-1}" = 1 ]; then
+    esperar 300 leyo sondas || rojo "sondas no leyó en 5 min ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0] | "estado \(.estado)"' 2>/dev/null))"
+    sondas="sondas leyó"
+  else
+    sondas="sondas pendiente del arreglo de Backend ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0].estado' 2>/dev/null))"
+  fi
+  bien "conectores de lectura" "upnp, ipp e internet leyeron (estado y entrega guardada); $sondas"
 fi
 
 h=$(api /operacion/host)

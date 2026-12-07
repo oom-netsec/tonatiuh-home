@@ -178,9 +178,11 @@ func (f *Foto) comparar(d Datos) (p Plan, dst destino, err error) {
 		aqui[x.ID] = x
 	}
 	for i := range d.Pisos {
-		if h, hay := aqui[d.Pisos[i].ID]; hay && d.Pisos[i].Fondo == nil && d.Pisos[i].AnchoCm == nil && d.Pisos[i].FondoCm == nil {
-			// el archivo no trae el fondo (es una imagen aparte) ni, en formato 1, las medidas: se quedan las de aquí
-			d.Pisos[i].Fondo, d.Pisos[i].AnchoCm, d.Pisos[i].FondoCm = h.Fondo, h.AnchoCm, h.FondoCm
+		if h, hay := aqui[d.Pisos[i].ID]; hay { // el archivo no trae el fondo (es una imagen aparte); sin medidas, se quedan las de aquí
+			d.Pisos[i].Fondo = h.Fondo
+			if d.Pisos[i].AnchoCm == nil && d.Pisos[i].FondoCm == nil {
+				d.Pisos[i].AnchoCm, d.Pisos[i].FondoCm = h.AnchoCm, h.FondoCm
+			}
 		}
 		x := d.Pisos[i]
 		t, err := texto("titulo", x.Titulo, 60, false)
@@ -353,6 +355,11 @@ func validarPiso(x Piso) error {
 	mal := func(que string) error { return malArchivo("Piso «%s»: %s", x.ID, que) }
 	if x.AlturaCm < 100 || x.AlturaCm > 2000 {
 		return mal("altura fuera de 100 a 2000 cm")
+	}
+	for _, m := range []*int{x.AnchoCm, x.FondoCm} {
+		if m != nil && (*m < 100 || *m > 100000) {
+			return mal("medidas fuera de 100 a 100000 cm")
+		}
 	}
 	if len(x.Muros) > maxMuros || len(x.Cuartos) > maxCuartos {
 		return mal("demasiados muros o cuartos")

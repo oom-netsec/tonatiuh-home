@@ -98,6 +98,9 @@ func (v *enMarcha) revisar() {
 				campos = map[string]any{}
 			}
 		}
+		if id == "tapo" { // arma el módulo de todas las cámaras
+			campos, cambiado = camarasDe(bloques)
+		}
 		c, m := v.configDe(f, campos, migrado)
 		h := sha256.New()
 		_ = json.NewEncoder(h).Encode([]any{f.Suyo(m), cambiado, v.firmas[comparten[id]]})
@@ -325,4 +328,35 @@ func contar(datos any) (n *int, version *string) {
 		}
 	}
 	return n, version
+}
+
+// camarasDe: el bloque con que se arma el módulo de cámaras: las fuentesCamaras de todos los conectores de cámaras con bloque (tapo y
+// dahua la piden; onvif y rtsp no tienen campos) y el cambio más reciente. Sin ninguno, nil: sin bloque.
+func camarasDe(bloques map[string]conector.Bloque) (map[string]any, *time.Time) {
+	var campos map[string]any
+	var cambiado *time.Time
+	for _, id := range []string{"tapo", "dahua", "onvif", "rtsp"} {
+		b, hay := bloques[id]
+		if !hay {
+			continue
+		}
+		if campos == nil {
+			campos = map[string]any{}
+		}
+		if cambiado == nil || b.Cambiado.After(*cambiado) {
+			c := b.Cambiado
+			cambiado = &c
+		}
+		if f, ok := b.Campos["fuentesCamaras"].(map[string]any); ok {
+			todas, _ := campos["fuentesCamaras"].(map[string]any)
+			if todas == nil {
+				todas = map[string]any{}
+				campos["fuentesCamaras"] = todas
+			}
+			for k, v := range f {
+				todas[k] = v
+			}
+		}
+	}
+	return campos, cambiado
 }

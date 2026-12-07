@@ -344,7 +344,7 @@ var armadores = map[string]armador{
 		return []recolector.Modulo{{Fuente: lectura.Bambu, Cada: time.Minute, EsperaMax: 5 * time.Minute, Correr: m.Correr}}, nil
 	}},
 	// tapo y dahua son el mismo módulo (go2rtc según el tipo de flujo del inventario): lo arma tapo y dahua lo comparte.
-	// shortcut: con bloques (0.2), fuentesCamaras se toma solo del bloque de tapo; si alguien la pone en el de dahua, juntarlas.
+	// Con bloques (0.2), enMarcha le da a tapo las fuentesCamaras de todos los conectores de cámaras (camarasDe).
 	"tapo": {camaras, func(_ *slog.Logger, c config, _ map[string]registro.Secreto, almacen casa.Almacen, _ *salidas) ([]recolector.Modulo, error) {
 		cam, err := casa.NuevasCamaras(c.Go2rtc, almacen, c.FuentesCamaras, web(10*time.Second), red.Tocar)
 		if err != nil {

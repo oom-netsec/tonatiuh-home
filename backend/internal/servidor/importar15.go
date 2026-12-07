@@ -65,8 +65,7 @@ func (s *Servidor) exportacion(ctx context.Context, f *inventario.Foto, sils []a
 	}
 	pisos := slices.Clone(d.Pisos)
 	for i := range pisos { // el fondo es una imagen aparte y no viaja en el archivo
-		// shortcut: PisoExportado (contrato) no tiene anchoCm ni fondoCm: no salen; cuando el contrato los tenga, que viajen
-		pisos[i].Fondo, pisos[i].AnchoCm, pisos[i].FondoCm = nil, nil, nil
+		pisos[i].Fondo = nil
 	}
 	if x.Datos.Pisos, err = pasar[[]api.PisoExportado](pisos); err != nil {
 		return x, err

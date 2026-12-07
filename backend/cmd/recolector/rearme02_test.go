@@ -135,3 +135,31 @@ func TestConteoYVersion(t *testing.T) {
 		t.Fatal(n, ver)
 	}
 }
+
+// fuentesCamaras vale en el bloque de cualquier conector de cámaras que la pida (tapo o dahua): el módulo es uno, lo arma tapo con todas.
+func TestFuentesCamarasDeTapoYDahua(t *testing.T) {
+	c := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	campos, cambiado := camarasDe(map[string]conector.Bloque{
+		"tapo":  {Campos: map[string]any{"fuentesCamaras": map[string]any{"a": "rtsp://192.0.2.8:8554/a"}}, Cambiado: c},
+		"dahua": {Campos: map[string]any{"fuentesCamaras": map[string]any{"b": "rtsp://192.0.2.9:8554/b"}}, Cambiado: c.Add(time.Hour)}})
+	if f := campos["fuentesCamaras"].(map[string]any); len(f) != 2 || cambiado == nil || !cambiado.Equal(c.Add(time.Hour)) {
+		t.Fatal(campos, cambiado)
+	}
+	if campos, cambiado := camarasDe(map[string]conector.Bloque{"ipp": {}}); campos != nil || cambiado != nil {
+		t.Fatal("sin bloques de cámaras, tapo va sin bloque", campos)
+	}
+
+	v, d := enMarchaDePrueba(t, `{"go2rtc": "http://127.0.0.1:1"}`)
+	escribir := func(b map[string]conector.Bloque) {
+		if err := conector.EscribirBloques(filepath.Join(d, conector.ArchivoBloques), b); err != nil {
+			t.Fatal(err)
+		}
+		v.revisar()
+	}
+	escribir(map[string]conector.Bloque{})
+	antes := *porID(v)["tapo"].Armado
+	escribir(map[string]conector.Bloque{"dahua": {Campos: map[string]any{"fuentesCamaras": map[string]any{"0197a000-0000-7000-8000-000000000001": "rtsp://127.0.0.1:8554/b"}}, Cambiado: c}})
+	if e := porID(v); e["tapo"].Armado.Equal(antes) || e["tapo"].Estado != "corre" || e["dahua"].Estado != "corre" {
+		t.Fatalf("el bloque de dahua rearma el módulo de cámaras: %+v %+v", e["tapo"], e["dahua"])
+	}
+}

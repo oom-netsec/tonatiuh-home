@@ -4,6 +4,7 @@
   "error": null,
   "estado": "ok",
   "id": "computadora",
+  "nota": null,
   "ultimaBuena": "…"
  },
  {
@@ -11,6 +12,7 @@
   "error": null,
   "estado": "ok",
   "id": "ewc",
+  "nota": null,
   "ultimaBuena": "…"
  },
  {
@@ -18,6 +20,7 @@
   "error": null,
   "estado": "ok",
   "id": "host",
+  "nota": null,
   "ultimaBuena": "…"
  },
  {
@@ -25,6 +28,7 @@
   "error": "el descubridor no contesta: Get \"http://descubridor/observados\": dial unix /run/descubridor/descubridor.sock: connect: no such file or directory",
   "estado": "caido",
   "id": "observados",
+  "nota": null,
   "ultimaBuena": "…"
  },
  {
@@ -32,6 +36,7 @@
   "error": null,
   "estado": "ok",
   "id": "switch",
+  "nota": null,
   "ultimaBuena": "…"
  },
  {
@@ -39,6 +44,7 @@
   "error": null,
   "estado": "ok",
   "id": "syslog",
+  "nota": null,
   "ultimaBuena": "…"
  },
  {
@@ -46,6 +52,7 @@
   "error": null,
   "estado": "ok",
   "id": "vecinos",
+  "nota": null,
   "ultimaBuena": "…"
  }
 ]

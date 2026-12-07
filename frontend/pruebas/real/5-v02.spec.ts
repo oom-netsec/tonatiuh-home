@@ -44,3 +44,15 @@ test('plano desde cero: crear un piso, subirle fondo (servido solo con sesión) 
   expect((await pide).status()).toBe(200);
   await expect(page.getByRole('button', { name: `Mover ${nombre}` })).toBeVisible();
 });
+
+test('otro destino: el núcleo no manda las contraseñas guardadas a otra IP, y la pantalla las pide de nuevo', async ({ page, casa }) => {
+  const b = (await casa.pedir('admin', 'GET', '/conectores/bloques')).find((x: any) => x.id === 'cisco-ios');
+  expect(b?.secretos.SW_USUARIO).toBe(true); // el bloque del switch, migrado de recolector.json con sus secretos
+  const r = await casa.pedir('admin', 'POST', '/conectores/cisco-ios/probar', { campos: { ...b.campos, 'switch.host': '192.0.2.99' } }).then(() => 'contestó 200', (x: Error) => x.message);
+  expect(r).toMatch(/: 400 .*"codigo":"otro_destino"/);
+  await casa.sesion(page.context(), 'admin');
+  await ir(page, casa, '/equipos/aparatos/agregar?conector=cisco-ios');
+  await page.getByLabel(/^IP del switch/).fill('192.0.2.99');
+  await expect(page.getByText(/Cambió adónde se conecta/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Probar conexión' })).toBeDisabled();
+});

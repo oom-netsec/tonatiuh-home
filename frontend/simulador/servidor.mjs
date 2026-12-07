@@ -373,7 +373,10 @@ export function crear() {
     },
     quitarBloqueConector: ({ p }) => { if (!bloques.delete(p.conector)) no(404, 'no_existe', 'Ese conector no tiene bloque'); },
     probarConector: async ({ p, b }) => {
-      const t = revisaBloque(p.conector, b);
+      const t = revisaBloque(p.conector, b), antes = bloques.get(t.id);
+      // Como el núcleo (auditoría 0.2): con otro destino, los secretos guardados no se usan.
+      const destino = (c) => JSON.stringify(t.campos.filter((x) => ['ip', 'url', 'direccion', 'lista'].includes(x.tipo)).map((x) => c?.[x.nombre] ?? null));
+      if (antes && t.secretos.length && destino(antes.campos) !== destino(b.campos) && !Object.keys(b.secretos ?? {}).length) { const l = t.secretos.map((x) => x.nombre).join(', '); no(400, 'otro_destino', `Con otro destino, escribe sus secretos para probar (${l}): los guardados solo van adonde ya iban`, { secretos: l }, { mensaje: { clave: 'error.conector.otro_destino', datos: { secretos: l } } }); }
       if (probando) no(429, 'prueba_ocupada', 'Ya hay una prueba en curso: espera a que termine', undefined, { mensaje: { clave: 'error.conector.prueba_ocupada', datos: {} } });
       probando = true;
       try { await new Promise((ok) => setTimeout(ok, duraPrueba).unref()); } finally { probando = false; }

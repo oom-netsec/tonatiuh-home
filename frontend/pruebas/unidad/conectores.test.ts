@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armarBloque, falla, valoresDe } from '../../src/lib/equipos/conectores';
+import { armarBloque, falla, otroDestino, valoresDe } from '../../src/lib/equipos/conectores';
 
 describe('campos de un conector', () => {
   it('cada tipo dice si está mal, y lo opcional vacío está bien', () => {
@@ -47,5 +47,20 @@ describe('el bloque que se manda', () => {
   it('lo guardado vuelve a los campos para editarlo, sin secretos', () => {
     expect(valoresDe(tipo as never, { 'switch.host': '192.0.2.5', 'switch.puerto': 1161, switches: [{ clave: 'b' }], sondas: true })).toEqual({ 'switch.host': '192.0.2.5', 'switch.puerto': '1161', switches: '[{"clave":"b"}]', sondas: true });
     expect(valoresDe(tipo as never, undefined)).toEqual({ 'switch.host': '', 'switch.puerto': '', switches: '', sondas: false });
+  });
+});
+
+describe('otro destino (auditoría 0.2)', () => {
+  const tipo = { campos: [{ nombre: 'ewc.url', tipo: 'url', opcional: false }, { nombre: 'ewc.huella', tipo: 'huella', opcional: false }, { nombre: 'switches', tipo: 'lista', opcional: true }, { nombre: 'modem', tipo: 'ip', opcional: true }, { nombre: 'pc.broker', tipo: 'direccion', opcional: true }], secretos: [] } as const;
+  const guardado = { 'ewc.url': 'https://192.0.2.2/restconf/data/', 'ewc.huella': 'ab'.repeat(32), switches: [{ clave: 'b' }] };
+  const con = (x: Record<string, string>) => ({ 'ewc.url': 'https://192.0.2.2/restconf/data/', 'ewc.huella': 'ab'.repeat(32), switches: '[{"clave":"b"}]', modem: '', 'pc.broker': '', ...x });
+  it('sin nada guardado no hay destino anterior', () => { expect(otroDestino(tipo as never, con({}), undefined)).toBe(false); });
+  it('igual a lo guardado, aunque con espacios: el mismo', () => { expect(otroDestino(tipo as never, con({ 'ewc.url': ' https://192.0.2.2/restconf/data/ ' }), guardado)).toBe(false); });
+  it('la huella no es destino', () => { expect(otroDestino(tipo as never, con({ 'ewc.huella': 'cd'.repeat(32) }), guardado)).toBe(false); });
+  it('otra url, otra lista, una ip o una dirección nuevas: otro destino', () => {
+    expect(otroDestino(tipo as never, con({ 'ewc.url': 'https://192.0.2.3/restconf/data/' }), guardado)).toBe(true);
+    expect(otroDestino(tipo as never, con({ switches: '[{"clave":"c"}]' }), guardado)).toBe(true);
+    expect(otroDestino(tipo as never, con({ modem: '192.0.2.1' }), guardado)).toBe(true);
+    expect(otroDestino(tipo as never, con({ 'pc.broker': '192.0.2.9:1883' }), guardado)).toBe(true);
   });
 });

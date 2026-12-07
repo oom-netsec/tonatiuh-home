@@ -446,4 +446,5 @@ export default {
   quitarAparatoTexto: 'Se borran sus datos y sus contraseñas, y Tonatiuh deja de leerlo.',
   quitarAparatoFabrica: 'Se borran sus datos y vuelve a como viene de fábrica.',
   conectorNoExiste: 'Ese aparato no se puede configurar aquí.',
+  otroDestino: 'Cambió adónde se conecta: escribe de nuevo sus contraseñas para este destino.',
 } as const;

@@ -448,4 +448,5 @@ export default {
   quitarAparatoTexto: 'Its settings and passwords are deleted, and Tonatiuh stops reading it.',
   quitarAparatoFabrica: 'Its settings are deleted and it goes back to how it comes out of the box.',
   conectorNoExiste: 'That device can\'t be configured here.',
+  otroDestino: 'Where it connects changed: type its passwords again for this destination.',
 } as const satisfies Traduccion<typeof es>;

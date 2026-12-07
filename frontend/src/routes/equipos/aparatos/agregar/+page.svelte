@@ -8,7 +8,7 @@
   import { sesion } from '#lib/estado/sesion.svelte';
   import { ui } from '#lib/estado/ui.svelte';
   import { num } from '#lib/formato';
-  import { armarBloque, falla, valoresDe, type Falla as FallaCampo, type Valor } from '#lib/equipos/conectores';
+  import { armarBloque, falla, otroDestino, valoresDe, type Falla as FallaCampo, type Valor } from '#lib/equipos/conectores';
   import { FUENTE } from '#lib/operacion/nombres';
   import Icono from '#lib/componentes/Icono.svelte';
   import Letras from '#lib/movimiento/Letras.svelte';
@@ -30,8 +30,11 @@
   const titulo = (t: E['TipoConector']) => (t.reconoce[0] ? `${t.reconoce[0].marca} · ${t.reconoce[0].modelo}` : t.id);
   const FALLAS: Record<FallaCampo, () => string> = { falta: () => di('equipos.faltaEste'), ip: () => di('equipos.fallaIp'), puerto: () => di('equipos.fallaPuerto'), url: () => di('equipos.fallaUrl'), huella: () => di('equipos.fallaHuella'), mac: () => di('equipos.fallaMac'), direccion: () => di('equipos.fallaDireccion'), json: () => di('equipos.fallaJson') };
   const fallas = $derived(tipo ? tipo.campos.map((c) => [c.nombre, falla(c.tipo, valores[c.nombre] ?? '', c.opcional)] as const).filter(([, f]) => f) : []);
-  const puesto = (n: string) => !!guardado?.secretos[n] && secretos[n] === undefined;
-  const faltaSecreto = $derived(!!tipo?.secretos.some((s) => !s.opcional && !puesto(s.nombre) && !secretos[s.nombre]));
+  // Con otro destino, lo guardado no viaja: cada secreto que estaba puesto se vuelve a escribir (auditoría 0.2).
+  const otro = $derived(!!tipo && otroDestino(tipo, valores, guardado?.campos));
+  const puesto = (n: string) => !otro && !!guardado?.secretos[n] && secretos[n] === undefined;
+  const pide = (s: { nombre: string; opcional: boolean }) => !s.opcional || (otro && !!guardado?.secretos[s.nombre]);
+  const faltaSecreto = $derived(!!tipo?.secretos.some((s) => pide(s) && !puesto(s.nombre) && !secretos[s.nombre]));
   const completo = $derived(!!tipo && !fallas.length && !faltaSecreto);
   const bloque = () => armarBloque(tipo!, valores, secretos);
   const elegir = (t: string) => { id = t; paso = 1; };
@@ -83,15 +86,16 @@
             {#if puesto(s.nombre)}
               <p class="etiqueta">{s.etiqueta}</p>
               <p class="fila"><span class="chip">{di('equipos.puesto')}</span><button type="button" class="boton chico" onclick={() => (secretos[s.nombre] = '')}>{di('equipos.cambiar')}</button><button type="button" class="boton chico plano" onclick={() => (secretos[s.nombre] = null)}>{di('equipos.quitar')}</button></p>
-            {:else if secretos[s.nombre] === null}
+            {:else if secretos[s.nombre] === null && !otro}
               <p class="etiqueta">{s.etiqueta}</p>
               <p class="fila"><span class="t-aviso">{di('equipos.seQuitara')}</span><button type="button" class="boton chico plano" onclick={() => (secretos[s.nombre] = undefined)}>{di('equipos.deshacer')}</button></p>
             {:else}
-              <label class="etiqueta">{s.etiqueta}{s.opcional ? ` ${di('equipos.opcional')}` : ''} <input class="campo" type="password" autocomplete="new-password" bind:value={() => secretos[s.nombre] ?? '', (v) => (secretos[s.nombre] = v)} /></label>
+              <label class="etiqueta">{s.etiqueta}{s.opcional && !pide(s) ? ` ${di('equipos.opcional')}` : ''} <input class="campo" type="password" autocomplete="new-password" bind:value={() => secretos[s.nombre] ?? '', (v) => (secretos[s.nombre] = v)} /></label>
             {/if}
           </div>
         {/each}
       </form>
+      {#if otro && tipo.secretos.some((s) => guardado?.secretos[s.nombre])}<p class="t-aviso fila" role="status"><Icono n="aviso" t={16} /> {di('equipos.otroDestino')}</p>{/if}
       <p class="tenue">{di('equipos.secretosNuncaSeMuestran')}</p>
 
       <section class="probar" aria-live="polite">

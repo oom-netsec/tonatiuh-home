@@ -50,3 +50,11 @@ export function valoresDe(t: Pick<E['TipoConector'], 'campos'>, guardado: Record
     return [c.nombre, v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)];
   }));
 }
+
+const DESTINO = new Set(['ip', 'url', 'direccion', 'lista']);
+/** Como el núcleo (auditoría 0.2): si cambió adónde se conecta, los secretos guardados no se usan; hay que escribirlos de nuevo. */
+export function otroDestino(t: Pick<E['TipoConector'], 'campos'>, valores: Record<string, Valor | undefined>, guardado: Record<string, unknown> | undefined): boolean {
+  if (!guardado) return false;
+  const ahora = armarBloque({ campos: t.campos, secretos: [] }, valores, {}).campos;
+  return t.campos.some((c) => DESTINO.has(c.tipo) && JSON.stringify(ahora[c.nombre] ?? null) !== JSON.stringify(guardado[c.nombre] ?? null));
+}

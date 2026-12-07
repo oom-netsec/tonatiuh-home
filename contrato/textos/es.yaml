@@ -773,6 +773,7 @@ error.conector.campo: {datos: {campo: campo}, texto: "{campo} no es válido"}
 error.conector.de_mas: {datos: {campo: campo}, texto: "{campo} no es de este conector"}
 error.conector.prueba_ocupada: {datos: {}, texto: "Ya hay una prueba en curso: espera a que termine"}
 error.conector.prueba_tiempo: {datos: {}, texto: "La prueba tardó más de 30 s"}
+error.conector.otro_destino: {datos: {secretos: cadena}, texto: "Con otro destino, escribe sus secretos para probar ({secretos}): los guardados solo van adonde ya iban"}
 error.plano.fondo_grande: {datos: {}, texto: "La imagen pasa de 2 MB"}
 error.plano.fondo_tipo: {datos: {}, texto: "Solo PNG, JPEG o SVG"}
 error.plano.fondo_ilegible: {datos: {}, texto: "La imagen no se entiende"}

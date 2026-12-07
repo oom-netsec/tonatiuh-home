@@ -91,3 +91,31 @@ test('en inglés, cada campo con su etiqueta traducida, y lo que se manda usa el
   await page.getByRole('button', { name: 'Test connection' }).click();
   expect((await pide).postDataJSON().campos).toMatchObject({ 'impresora.ip': '192.0.2.76' });
 });
+
+test('otro destino: al cambiar adónde se conecta, las contraseñas guardadas no viajan y hay que escribirlas de nuevo', async ({ page, casa }) => {
+  await entrar(page, casa);
+  await ir(page, casa, '/equipos/aparatos/agregar?conector=cisco-ios');
+  const ip = page.getByLabel(/^IP del switch/), probar = page.getByRole('button', { name: 'Probar conexión' });
+  await expect(page.locator('.secreto', { hasText: 'Usuario SNMPv3 de lectura' })).toContainText('Puesto');
+  await ip.fill('192.0.2.13');
+  await expect(page.getByText('Cambió adónde se conecta: escribe de nuevo sus contraseñas para este destino.')).toBeVisible();
+  await expect(page.locator('.secreto', { hasText: 'Usuario SNMPv3 de lectura' })).not.toContainText('Puesto');
+  await expect(probar).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled();
+  await page.getByLabel(/Usuario SNMPv3 de lectura/).fill('lector');
+  await page.getByLabel(/Clave de autenticación SNMPv3/).fill('clave-a');
+  await page.getByLabel(/Clave de privacidad SNMPv3/).fill('clave-p');
+  const pide = page.waitForRequest((r) => r.url().endsWith('/conectores/cisco-ios/probar'));
+  await probar.click();
+  expect((await pide).postDataJSON()).toEqual({ campos: { 'switch.host': '192.0.2.13' }, secretos: { SW_USUARIO: 'lector', SW_AUTH: 'clave-a', SW_PRIV: 'clave-p' } });
+  await expect(page.getByText(/Leyó bien, en/)).toBeVisible();
+  // De regreso al destino guardado, las guardadas valen otra vez.
+  await ip.fill('192.0.2.12');
+  await expect(page.getByText(/Cambió adónde se conecta/)).toHaveCount(0);
+});
+
+test('otro destino sin secretos: el servidor lo rechaza y se dice', async ({ page, casa }) => {
+  await entrar(page, casa);
+  const r = await page.evaluate(async () => { const x = await fetch('/api/v1/conectores/cisco-ios/probar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ campos: { 'switch.host': '192.0.2.13' } }) }); return [x.status, (await x.json()).codigo]; });
+  expect(r).toEqual([400, 'otro_destino']);
+});

@@ -1,0 +1,35 @@
+[
+ {
+  "id": "pb",
+  "titulo": "Planta baja",
+  "alturaCm": 260,
+  "muros": [
+   [
+    0,
+    0,
+    800,
+    0,
+    800,
+    1000
+   ]
+  ],
+  "fondo": {
+   "tipo": "image/png",
+   "bytes": 184320,
+   "ancho": 1600,
+   "alto": 2000,
+   "cambiado": "2026-12-07T18:10:00Z"
+  },
+  "cuartos": [
+   {
+    "nombre": "Estancia",
+    "x": 0,
+    "y": 0,
+    "ancho": 300,
+    "fondo": 250
+   }
+  ],
+  "anchoCm": 800,
+  "fondoCm": 1000
+ }
+]

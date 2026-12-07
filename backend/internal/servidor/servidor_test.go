@@ -193,6 +193,11 @@ type recolectorFalso struct {
 	prueba     casa.Resultado // lo que contesta POST /camaras/probar
 	wsd        wsd.Resultado  // lo que contesta descubrir
 	probada    []casa.Prueba
+	// 0.2, los bloques
+	heredados      map[string]map[string]any
+	puestos        map[string]bool
+	secretos       []map[string]*string // lo que se le mandó a PUT /conectores/secretos
+	pruebaConector recolector.Prueba
 }
 
 func (r *recolectorFalso) Pedir(_ context.Context, m, ruta string, datos, destino any) error {
@@ -202,6 +207,23 @@ func (r *recolectorFalso) Pedir(_ context.Context, m, ruta string, datos, destin
 	}
 	if d, es := destino.(*[]byte); es {
 		*d = []byte("\x89PNG")
+	}
+	switch d := destino.(type) {
+	case *map[string]map[string]any:
+		*d = r.heredados
+	case *map[string]bool:
+		*d = r.puestos
+	case *recolector.Prueba:
+		*d = r.pruebaConector
+	}
+	if c, es := datos.(map[string]*string); es && ruta == "/conectores/secretos" {
+		r.secretos = append(r.secretos, c)
+		if r.puestos == nil {
+			r.puestos = map[string]bool{}
+		}
+		for n, v := range c {
+			r.puestos[n] = v != nil
+		}
 	}
 	if d, es := destino.(*[]recolector.EstadoConector); es {
 		*d = r.conectores
@@ -575,6 +597,9 @@ func (b *banco) llenar() map[string]string {
 	b.bien(pedido{metodo: "POST", ruta: "/api/v1/acciones", rol: "admin", cuerpo: map[string]any{"accion": "apagar", "puerto": "Gi0/9"}, cab: map[string]string{"X-Pin": pin}}, &a)
 	r["accion"] = a.Id
 	b.s.Acciones.Esperar()
+	if c, x := b.fondo("pb", pngConMetadatos(b.t)); c != 200 { // 0.2: que el fondo de pb tenga qué contestar
+		b.t.Fatal(c, x)
+	}
 	return r
 }
 

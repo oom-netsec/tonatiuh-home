@@ -62,6 +62,14 @@ type Motor struct {
 	desde        map[string]time.Time // desde cuándo se mide
 	guardar      string               // archivo donde se guarda; vacío: solo en memoria
 	juntar       map[*Modulo]*juntado // por Minimo
+	ctx          context.Context      // el de Correr
+	vivos        map[string]*armado   // por conector: sus módulos corriendo (0.2: se rearma uno sin tocar a los demás)
+	wg           sync.WaitGroup
+}
+
+type armado struct {
+	fin  context.CancelFunc
+	mods []*Modulo
 }
 
 type juntado struct {
@@ -72,7 +80,7 @@ type juntado struct {
 // Nuevo motor. mandar entrega un lote y trae órdenes.
 func Nuevo(log *slog.Logger, sombra bool, ahora func() time.Time, mandar func(context.Context, lectura.Lote) (lectura.Ordenes, error)) *Motor {
 	m := &Motor{log: log, mandar: mandar, ahora: ahora, factor: 1, hay: make(chan struct{}, 1), cambio: make(chan struct{}), espera: esperaA, tope: esperaB,
-		mayor: map[string]int{}, desde: map[string]time.Time{}, juntar: map[*Modulo]*juntado{}}
+		mayor: map[string]int{}, desde: map[string]time.Time{}, juntar: map[*Modulo]*juntado{}, vivos: map[string]*armado{}}
 	if sombra {
 		m.factor = 2
 	}
@@ -85,11 +93,48 @@ func (m *Motor) Ordenes() lectura.Ordenes { return *m.ordenes.Load() }
 
 // Correr hasta que termina ctx.
 func (m *Motor) Correr(ctx context.Context, modulos []Modulo) {
-	var wg sync.WaitGroup
-	wg.Go(func() { m.entregar(ctx) })
+	m.mu.Lock()
+	m.ctx = ctx
+	m.mu.Unlock()
+	m.wg.Go(func() { m.entregar(ctx) })
+	por, ids := map[string][]Modulo{}, []string{}
+	for _, x := range modulos {
+		if por[x.Conector] == nil {
+			ids = append(ids, x.Conector)
+		}
+		por[x.Conector] = append(por[x.Conector], x)
+	}
+	for _, id := range ids {
+		m.Armar(id, por[id])
+	}
+	<-ctx.Done()
+	m.wg.Wait()
+}
+
+// Armar los módulos de un conector en lugar de los que tenía (ninguno: apagado). Los de antes se cancelan; una lectura colgada no se
+// puede matar, pero lo que traiga ya no se entrega. Falso si Correr no anda (todavía no, o ya no): no se armó nada.
+func (m *Motor) Armar(conector string, modulos []Modulo) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if v := m.vivos[conector]; v != nil {
+		v.fin()
+		for _, x := range v.mods {
+			delete(m.juntar, x)
+		}
+		delete(m.vivos, conector)
+	}
+	if m.ctx == nil || m.ctx.Err() != nil {
+		return false
+	}
+	if len(modulos) == 0 {
+		return true
+	}
+	ctx, fin := context.WithCancel(m.ctx)
+	v := &armado{fin: fin}
 	for i := range modulos {
 		x := &modulos[i]
-		wg.Go(func() {
+		v.mods = append(v.mods, x)
+		m.wg.Go(func() {
 			if x.Correr != nil {
 				m.continuo(ctx, x)
 			} else {
@@ -97,7 +142,8 @@ func (m *Motor) Correr(ctx context.Context, modulos []Modulo) {
 			}
 		})
 	}
-	wg.Wait()
+	m.vivos[conector] = v
+	return true
 }
 
 // Guardar: la entrega más grande de cada conector se guarda en ese archivo del almacén, con desde cuándo se mide; aquí se lee

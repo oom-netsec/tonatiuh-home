@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"tonatiuh/backend/internal/fondo"
 	"tonatiuh/backend/internal/primer"
 	"tonatiuh/backend/internal/textos"
 
@@ -45,7 +46,7 @@ const (
 	maxIPs       = 4096
 )
 
-var cuerpos = map[string]int64{"subirRespaldo": maxSubida, "guardarDiagrama": maxDiagrama, "simularImportacion": int64(topeArchivo) + maxCuerpo, "importar": int64(topeArchivo) + maxCuerpo}
+var cuerpos = map[string]int64{"ponerFondoPiso": fondo.Max + maxCuerpo, "subirRespaldo": maxSubida, "guardarDiagrama": maxDiagrama, "simularImportacion": int64(topeArchivo) + maxCuerpo, "importar": int64(topeArchivo) + maxCuerpo}
 
 // operacion del contrato.
 type operacion struct {
@@ -266,8 +267,16 @@ func (s *Servidor) forma(r *http.Request, o operacion, w http.ResponseWriter, to
 		if n, _ := io.CopyN(io.Discard, r.Body, 1); n > 0 {
 			return fallo.Invalido("cuerpo", "Esta petición no lleva cuerpo").T("error.peticion.sin_cuerpo")
 		}
-	} else if t, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); !strings.EqualFold(strings.TrimSpace(t), "application/json") {
-		return fallo.Invalido("tipo", "Solo JSON").T("error.peticion.solo_json")
+	}
+	binario := o.ruta.Operation.RequestBody != nil && o.ruta.Operation.RequestBody.Value.Content.Get("application/octet-stream") != nil // 0.2: el fondo de un piso
+	if o.ruta.Operation.RequestBody != nil {
+		quiero := "application/json"
+		if binario {
+			quiero = "application/octet-stream"
+		}
+		if t, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); !strings.EqualFold(strings.TrimSpace(t), quiero) {
+			return fallo.Invalido("tipo", "Solo JSON").T("error.peticion.solo_json")
+		}
 	}
 	ruta := map[string]string{}
 	for _, q := range append(slices.Clone(o.ruta.PathItem.Parameters), o.ruta.Operation.Parameters...) {
@@ -276,7 +285,7 @@ func (s *Servidor) forma(r *http.Request, o operacion, w http.ResponseWriter, to
 		}
 	}
 	err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{Request: r, PathParams: ruta, Route: o.ruta,
-		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, SkipSettingDefaults: true}})
+		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, SkipSettingDefaults: true, ExcludeRequestBody: binario}}) // lo binario lo revisa su manejador
 	if err == nil {
 		p := de(r.Context())
 		if p.cuerpo, err = io.ReadAll(r.Body); err == nil {

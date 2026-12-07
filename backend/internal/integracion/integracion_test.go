@@ -265,6 +265,7 @@ func TestLosTresServicios(t *testing.T) {
 	kr, ke := llave("llave-r"), llave("llave-e")
 	c.archivo("pin.env", "PIN_HASH="+hashPIN+hashDe(t)+"\n")
 	c.config("nucleo.json", map[string]any{"escucha": puerto, "hosts": []string{"tonatiuh.local"}, "puertas": []string{}, "zona": "Etc/GMT+6", "datos": c.ruta("datos"), "syslog": c.ruta("syslog"), "oui": "", "ancla": c.ruta("ancla.json"),
+		"ajustes": filepath.Dir(c.ruta("ajustes.json")), // la de ajustes.json y conectores.json, la misma que lee el recolector (0.2)
 		"avisos":  filepath.Dir(c.archivo("copias.json", `{"cuando":"2026-11-30T03:00:00+00:00","llaves":1,"aviso":"falta la llave de respaldo 2"}`)),
 		"interno": c.ruta("n.sock"), "recolector": map[string]string{"socket": c.ruta("r.sock"), "llave": kr}, "ejecutor": map[string]string{"socket": c.ruta("e.sock"), "llave": ke}})
 	sp := fmt.Sprint(c.ag.Puerto)

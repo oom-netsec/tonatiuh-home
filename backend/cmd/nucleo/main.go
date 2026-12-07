@@ -40,6 +40,7 @@ import (
 	"tonatiuh/backend/internal/base"
 	"tonatiuh/backend/internal/bitacora"
 	"tonatiuh/backend/internal/bloqueos"
+	"tonatiuh/backend/internal/conector"
 	"tonatiuh/backend/internal/eventos"
 	"tonatiuh/backend/internal/firma"
 	"tonatiuh/backend/internal/importador"
@@ -477,16 +478,24 @@ func (n *nucleo) atender(c config) error {
 			arranque.Cada(ctx, n.log, "certificado del MQTT", 12*time.Hour, func(context.Context) error { _, err := m.Revisar(); return err })
 		})
 	}
-	if c.Copias != nil { // días 1 y 15: las dos bases (copia consistente) y los ajustes del primer arranque, cifrados con age
+	if c.Copias != nil { // días 1 y 15: las dos bases (copia consistente), los ajustes del primer arranque y los bloques de los conectores (sin secretos), cifrados con age
 		r := mantenimiento.Respaldo{Destino: c.Copias.Destino, Destinatarios: c.Copias.Destinatarios, Ahora: func() time.Time { return time.Now().In(n.zona) },
 			Preparar: func(d string) error {
-				b, _ := os.ReadFile(filepath.Join(cmp.Or(c.Ajustes, c.Datos), servidor.ArchivoAjustes))
-				return errors.Join(n.operacion.Copiar(ctx, filepath.Join(d, "operacion.db")), n.series.Copiar(ctx, filepath.Join(d, "series.db")), os.WriteFile(filepath.Join(d, servidor.ArchivoAjustes), b, 0o600))
+				err := errors.Join(n.operacion.Copiar(ctx, filepath.Join(d, "operacion.db")), n.series.Copiar(ctx, filepath.Join(d, "series.db")))
+				for _, a := range []string{servidor.ArchivoAjustes, conector.ArchivoBloques} {
+					if b, e := os.ReadFile(filepath.Join(cmp.Or(c.Ajustes, c.Datos), a)); e == nil {
+						err = errors.Join(err, os.WriteFile(filepath.Join(d, a), b, 0o600))
+					}
+				}
+				return err
 			}}
 		wg.Go(func() {
 			arranque.Cada(ctx, n.log, "copia cifrada", time.Hour, func(ctx context.Context) error { _, err := r.Correr(ctx); return err })
 		})
 	}
+	wg.Go(func() { // 0.2: una vez, en cuanto conteste el recolector; después solo comprueba que el archivo está
+		arranque.Cada(ctx, n.log, "migrar los bloques de los conectores", 30*time.Second, s.MigrarConectores)
+	})
 	wg.Go(func() {
 		arranque.Cada(ctx, n.log, "PIN del ejecutor", 30*time.Second, func(ctx context.Context) error {
 			return revisarPIN(ctx, ejec, n.ses.HayAdmin, s.Primer)

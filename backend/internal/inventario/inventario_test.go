@@ -30,7 +30,7 @@ func abrir(t *testing.T) (*Inventario, *bitacora.Bitacora, *[]string) {
 	bit := bitacora.Nueva(b, "", time.Now)
 	avisos := &[]string{}
 	if err := b.Tx(ctx, func(tx base.Consultor) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO pisos VALUES ('pb', 0, 'Planta baja', 260, '[]', '[]', '{}')")
+		_, err := tx.ExecContext(ctx, "INSERT INTO pisos (id, orden, titulo, altura_cm, muros, cuartos, dibujo) VALUES ('pb', 0, 'Planta baja', 260, '[]', '[]', '{}')")
 		return err
 	}); err != nil {
 		t.Fatal(err)

@@ -45,7 +45,7 @@ func (v *Inventario) Importar(ctx context.Context, a Actor, i Importacion) error
 			if err != nil {
 				return err
 			}
-			if err := c.exec("INSERT INTO pisos VALUES (?,?,?,?,?,?,?)", p.ID, n, p.Titulo, p.AlturaCm, string(muros), string(cuartos), string(dibujo)); err != nil {
+			if err := c.insertarPiso(n, p, muros, cuartos, dibujo); err != nil {
 				return err
 			}
 			c.f.Pisos = append(c.f.Pisos, p)

@@ -59,21 +59,26 @@ func (s *Servidor) PresenciaLinea(ctx context.Context, q api.PresenciaLineaReque
 func (s *Servidor) CasaPisos(context.Context, api.CasaPisosRequestObject) (api.CasaPisosResponseObject, error) {
 	l := []map[string]any{}
 	for _, p := range s.Inventario.Foto().Pisos {
-		c := []map[string]any{}
-		for _, q := range p.Cuartos {
-			m := map[string]any{"nombre": q.Nombre, "x": q.X, "y": q.Y, "ancho": q.Ancho, "fondo": q.Fondo}
-			if len(q.Puntos) > 2 {
-				m["puntos"] = q.Puntos
-			}
-			c = append(c, m)
-		}
-		muros := p.Muros
-		if muros == nil {
-			muros = [][]float64{}
-		}
-		l = append(l, map[string]any{"id": p.ID, "titulo": p.Titulo, "alturaCm": p.AlturaCm, "muros": muros, "cuartos": c})
+		l = append(l, pisoAPI(p))
 	}
 	return pasar[api.CasaPisos200JSONResponse](l)
+}
+
+// pisoAPI: un piso en la forma del contrato (0.2: con sus medidas y su fondo).
+func pisoAPI(p inventario.Piso) map[string]any {
+	c := []map[string]any{}
+	for _, q := range p.Cuartos {
+		m := map[string]any{"nombre": q.Nombre, "x": q.X, "y": q.Y, "ancho": q.Ancho, "fondo": q.Fondo}
+		if len(q.Puntos) > 2 {
+			m["puntos"] = q.Puntos
+		}
+		c = append(c, m)
+	}
+	muros := p.Muros
+	if muros == nil {
+		muros = [][]float64{}
+	}
+	return map[string]any{"id": p.ID, "titulo": p.Titulo, "alturaCm": p.AlturaCm, "muros": muros, "cuartos": c, "anchoCm": p.AnchoCm, "fondoCm": p.FondoCm, "fondo": p.Fondo}
 }
 
 // Internet en la forma del contrato (también sale por el flujo en vivo).

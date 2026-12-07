@@ -29,6 +29,7 @@ func (s *Servidor) Conectores(ctx context.Context, _ api.ConectoresRequestObject
 	if err != nil {
 		dichos = nil
 	}
+	bloques, _, _ := conector.LeerBloques(s.rutaBloques()) // ilegible: como sin bloques; el rearme sale pendiente
 	por := map[string]recolector.EstadoConector{}
 	for _, d := range dichos {
 		por[d.ID] = d
@@ -58,6 +59,11 @@ func (s *Servidor) Conectores(ctx context.Context, _ api.ConectoresRequestObject
 			t = t.Con(fmt.Sprint("noSabe.", i), textos.T("conector.nosabe."+strings.ReplaceAll(f.ID, "-", "_")+"."+fmt.Sprint(i)))
 		}
 		x.Textos = enAPI(t)
+		var b *conector.Bloque
+		if x, hay := bloques[f.ID]; hay {
+			b = &x
+		}
+		x.Rearme = rearme(b, por[f.ID], err == nil)
 		if d, ok := por[f.ID]; ok {
 			switch d.Estado {
 			case "apagado":

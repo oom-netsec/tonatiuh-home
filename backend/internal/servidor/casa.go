@@ -262,6 +262,10 @@ func (s *Servidor) Resumen(ctx context.Context) (api.Resumen, error) {
 		Estado api.ResumenEquiposEstado `json:"estado"`
 		Id     openapi_types.UUID       `json:"id"`
 	}{}
+	if p := s.Vivo.Foto().SondaPuerta; p != nil && !p.OK && s.fuenteFresca(lectura.Sondas) { // 0.2: sin equipos que vigilar, la puerta de enlace
+		r.Problemas++
+		r.Estado = "caido"
+	}
 	for _, e := range s.Inventario.Foto().Vigentes() {
 		estado, _ := s.Vivo.Estado(e.ID)
 		r.Equipos = append(r.Equipos, struct {
@@ -354,4 +358,14 @@ func (s *Servidor) FlujoCamara(ctx context.Context, q api.FlujoCamaraRequestObje
 		}
 	}
 	return nil, fallo.NoExiste("Esa cámara no existe").T("error.camara.no_existe")
+}
+
+// fuenteFresca: ya leyó y no está caída (una vieja no dice cómo están las cosas ahora).
+func (s *Servidor) fuenteFresca(id string) bool {
+	for _, f := range s.Vivo.Fuentes() {
+		if f.ID == id {
+			return f.Estado != "caido"
+		}
+	}
+	return false
 }

@@ -115,7 +115,7 @@ func (s *Servidor) Fuentes(ctx context.Context, _ api.FuentesRequestObject) (api
 		if !admin {
 			f.Error = errorPublico(f.Error)
 		}
-		r = append(r, s.Fuente(f.ID, f.Estado, f.UltimaBuena, f.Error, f.CadaS))
+		r = append(r, s.Fuente(f, f.Error))
 	}
 	return r, nil
 }
@@ -131,16 +131,27 @@ func errorPublico(e *string) *string {
 
 // PublicarFuente por el flujo en vivo: completo solo al admin.
 func (s *Servidor) PublicarFuente(f vivo.Fuente) {
-	s.Eventos.PublicarAdmin("fuente", s.Fuente(f.ID, f.Estado, f.UltimaBuena, f.Error, f.CadaS), s.Fuente(f.ID, f.Estado, f.UltimaBuena, errorPublico(f.Error), f.CadaS))
+	s.Eventos.PublicarAdmin("fuente", s.Fuente(f, f.Error), s.Fuente(f, errorPublico(f.Error)))
 }
 
 // Fuente en la forma del contrato (también sale por el flujo en vivo).
-func (s *Servidor) Fuente(id, estado string, buena *time.Time, err *string, cadaS int) api.Fuente {
-	r := api.Fuente{Id: id, Estado: api.FuenteEstado(estado), UltimaBuena: buena, Error: err, CadaS: cadaS}
+// err: el que ve quien lo pide (completo o público).
+func (s *Servidor) Fuente(f vivo.Fuente, err *string) api.Fuente {
+	r := api.Fuente{Id: f.ID, Estado: api.FuenteEstado(f.Estado), UltimaBuena: f.UltimaBuena, Error: err, CadaS: f.CadaS}
+	t := textos.Textos{}
 	if err != nil {
 		if k := porqueFuente[*err]; k != "" { // TP-Link y Bambu rechazada: el porqué en los dos idiomas
-			r.Textos = enAPI(textos.Textos{"error": textos.T(k)})
+			t["error"] = textos.T(k)
 		}
+	}
+	switch f.Nota { // lo que conviene saber de una fuente sana
+	case "fuente.sondas.nada":
+		r.Nota, t["nota"] = new("Nada que medir: el inventario no tiene equipos que vigilar y no se conoce la puerta de enlace"), textos.T(f.Nota)
+	case "fuente.sondas.puerta":
+		r.Nota, t["nota"] = new("El inventario no tiene equipos que vigilar: se mide la puerta de enlace ("+f.NotaIP+")"), textos.T(f.Nota, "ip", f.NotaIP)
+	}
+	if len(t) > 0 {
+		r.Textos = enAPI(t)
 	}
 	return r
 }

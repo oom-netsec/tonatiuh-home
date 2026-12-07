@@ -20,6 +20,41 @@ En `release/contrato` (Node): `npm ci`, `npm test` (reglas), `npm run generar` (
 
 Antes de la 1.0, cualquier cambio sube la versión menor y se anota aquí. Desde la 1.0: compatible, menor; si rompe, mayor.
 
+## 0.2 (2026-12-07)
+
+Agregar aparato (lado de lectura) y Pared con el plano de cada casa. Lo del ejecutor (escrituras) no cambia: se sigue configurando con archivos.
+
+**Nuevo: agregar aparato**
+- `GET /conectores/tipos` → `[TipoConector]`: de cada conector de lectura, sus campos (`nombre`, `tipo`, `opcional`) y sus secretos (`nombre`, `opcional`), sacados de `conectores.yaml`; además `deFabrica`, `saleAInternet`, `reconoce`, `tope` y `noSabe`.
+  - Los campos de la instalación no salen: los de tipo `ruta`, `go2rtc` y `syslog.escucha`, que pone el instalador.
+  - Cada campo y cada secreto trae su texto: `conector.campo.<nombre con _ y en minúsculas>` y `conector.secreto.<nombre en minúsculas>`.
+- `GET /conectores/bloques` → `[BloqueConector]`: los bloques puestos con sus campos; de cada secreto solo si está puesto (`true`/`false`), nunca su valor.
+- `PUT /conectores/{conector}/bloque` `{campos, secretos?}` → `BloqueConector`.
+  - Los campos se validan contra su tipo; uno de más: 400 `error.conector.de_mas`; uno mal: 400 `error.conector.campo`.
+  - Un secreto con valor se guarda cifrado; con `null` se quita; si no viene, se queda.
+  - Queda en la bitácora sin valores. El recolector rearma solo ese conector.
+- `DELETE /conectores/{conector}/bloque` → 204: el conector se apaga, o vuelve a lo de fábrica si es de fábrica.
+- `POST /conectores/{conector}/probar` `{campos, secretos?}` → `PruebaConector {ok, duracionMs, leido: [{fuente, conteo, version}], error}`.
+  - Una sola lectura con el bloque propuesto, sin guardarlo, con tope de 30 s (`error.conector.prueba_tiempo`) y el tope de lectura del conector. Los secretos que no vienen se toman de lo guardado. Nunca devuelve secretos.
+  - Una prueba a la vez: 429 `error.conector.prueba_ocupada`.
+- Todo esto es solo admin y sin PIN: no escribe en ningún aparato. Un conector que no existe o que es solo del ejecutor: 404 `error.conector.no_existe`.
+- `Conector` (en `GET /ajustes/conectores`) trae `rearme {estado: al_dia | pendiente | fallo, cambiado, armado, error}`.
+
+**Nuevo: Pared**
+- `POST /casa/pisos/importar` `[Piso]` → `[Piso]`: la geometría de la casa en el formato de `GET /casa/pisos` (el que ya existe). Reemplaza los pisos; los equipos de un piso que ya no viene se quedan sin lugar; los fondos de los pisos que siguen se conservan. Mal: 400 `error.plano.pisos`.
+- `PUT /casa/pisos/{piso}/fondo` (la imagen, `application/octet-stream`) → `FondoPiso {tipo, bytes, ancho, alto, cambiado}`.
+  - El tipo se reconoce por el contenido: PNG, JPEG o SVG; hasta 2 MB.
+  - Se guarda saneada: sin metadatos; un SVG sin scripts, manejadores de eventos, `foreignObject` ni referencias externas.
+  - Errores: `error.plano.fondo_grande`, `error.plano.fondo_tipo` y `error.plano.fondo_ilegible`.
+- `GET /casa/pisos/{piso}/fondo` → la imagen saneada (admin, lector y pared); sin fondo, 404 `error.plano.sin_fondo`. `DELETE` lo quita.
+- `Piso` trae `fondo` (opcional; nulo, sin fondo).
+- La posición de cada equipo es la de siempre: `PUT /equipos/{equipo}/lugar` con su `piso`, `x` e `y`.
+
+**`conectores.yaml`**
+- Versión 0.2.0. Regla nueva: los bloques de lectura los escribe el núcleo en `ajustes/conectores.json` (y sus secretos, cifrados, en su almacén); el recolector rearma solo el conector que cambió. Los del ejecutor siguen en sus archivos.
+
+**Versión:** el contrato en `0.2.0`.
+
 ## 0.1 (2026-12-04)
 
 Primera versión del producto. Rompe con lo anterior sin migración: no hay instalaciones previas.

@@ -1,0 +1,115 @@
+[
+ {
+  "id": "ipp",
+  "version": "0.1.0",
+  "fuentes": [
+   "impresora"
+  ],
+  "reconoce": [
+   {
+    "marca": "cualquiera",
+    "modelo": "IPP (RFC 8011)"
+   }
+  ],
+  "deFabrica": false,
+  "saleAInternet": false,
+  "campos": [
+   {
+    "nombre": "impresora.url",
+    "tipo": "url",
+    "opcional": true,
+    "textos": {
+     "nombre": {
+      "clave": "conector.campo.impresora_url",
+      "datos": {}
+     }
+    }
+   },
+   {
+    "nombre": "impresora.ip",
+    "tipo": "ip",
+    "opcional": true,
+    "textos": {
+     "nombre": {
+      "clave": "conector.campo.impresora_ip",
+      "datos": {}
+     }
+    }
+   }
+  ],
+  "secretos": [],
+  "tope": {
+   "lecturaKb": 512,
+   "minimoS": 300
+  },
+  "noSabe": [
+   "Lo que la impresora no publica por IPP"
+  ],
+  "textos": {
+   "noSabe.0": {
+    "clave": "conector.nosabe.ipp.0",
+    "datos": {}
+   }
+  }
+ },
+ {
+  "id": "cisco-ios",
+  "version": "0.1.0",
+  "fuentes": [
+   "switch"
+  ],
+  "reconoce": [
+   {
+    "marca": "Cisco",
+    "modelo": "IOS por SNMPv3"
+   }
+  ],
+  "deFabrica": false,
+  "saleAInternet": false,
+  "campos": [
+   {
+    "nombre": "switch.host",
+    "tipo": "ip",
+    "opcional": false
+   },
+   {
+    "nombre": "switch.puerto",
+    "tipo": "puerto",
+    "opcional": true
+   },
+   {
+    "nombre": "switches",
+    "tipo": "lista",
+    "opcional": true
+   }
+  ],
+  "secretos": [
+   {
+    "nombre": "SW_USUARIO",
+    "opcional": false,
+    "textos": {
+     "nombre": {
+      "clave": "conector.secreto.sw_usuario",
+      "datos": {}
+     }
+    }
+   },
+   {
+    "nombre": "SW_AUTH",
+    "opcional": false
+   },
+   {
+    "nombre": "SW_PRIV",
+    "opcional": false
+   }
+  ],
+  "tope": {
+   "lecturaKb": 512,
+   "minimoS": 10
+  },
+  "noSabe": [
+   "Switches de otra marca: solo Cisco IOS por SNMP",
+   "La configuración guardada solo se ve en los respaldos"
+  ]
+ }
+]

@@ -10,7 +10,9 @@ go mod tidy -diff
 go vet ./...
 # -race necesita cgo (gcc). La integración compila ./cmd/... con go build al correr: la caché de go test no ve esos cambios y
 # repetiría un «ok» viejo, así que va siempre con -count=1.
-CGO_ENABLED=1 go test -race -timeout 10m $(go list ./... | grep -v '/internal/integracion$')
+mapfile -t paquetes < <(go list ./... | grep -v '/internal/integracion$')
+[ "${#paquetes[@]}" -gt 0 ] || { echo "go list no dio paquetes"; exit 1; }
+CGO_ENABLED=1 go test -race -timeout 10m "${paquetes[@]}"
 CGO_ENABLED=1 go test -race -count=1 -timeout 10m ./internal/integracion
 if [ "${TONATIUH_SIN_RED:-}" = 1 ]; then
   echo "govulncheck: se salta sin red (TONATIUH_SIN_RED=1); la CI lo corre"

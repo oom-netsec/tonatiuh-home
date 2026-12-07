@@ -471,3 +471,9 @@ test("primer arranque: sin PIN no se termina (el panel quedaría sin dueño de l
   assert.equal(S.properties.pin.format, "password");
   assert.equal(porId.terminarPrimerArranque.requestBody.required, true);
 });
+
+test("exportar: un piso lleva sus medidas y nunca su fondo", () => {
+  const P = api.components.schemas.PisoExportado.properties;
+  for (const m of ["anchoCm", "fondoCm"]) assert.ok(P[m] && P[m].nullable && !api.components.schemas.PisoExportado.required.includes(m), `${m}: opcional`);
+  assert.ok(!P.fondo, "la imagen no viaja en el archivo");
+});

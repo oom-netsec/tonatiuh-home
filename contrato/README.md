@@ -60,6 +60,10 @@ Agregar aparato (lado de lectura) y Pared con el plano de cada casa. Lo del ejec
 **`conectores.yaml`**
 - Versión 0.2.0. Regla nueva: los bloques de lectura los escribe el núcleo en `ajustes/conectores.json` (y sus secretos, cifrados, en su almacén); el recolector rearma solo el conector que cambió. Los del ejecutor siguen en sus archivos.
 
+**Ajustes al implementar (0.2)**
+- `CampoConector` y cada secreto de `TipoConector` traen `etiqueta` (en español); `textos.etiqueta`, porque `nombre` es la clave técnica y nunca se traduce.
+- `PisoExportado` trae `anchoCm` y `fondoCm`, opcionales. El fondo (la imagen) no viaja en el archivo: exportar nunca falla por él, y al importar un piso que ya existe conserva su fondo y, si el archivo no trae medidas, las suyas.
+
 **Versión:** el contrato en `0.2.0`.
 
 ## 0.1 (2026-12-04)

@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,6 +32,8 @@ type Bloque struct {
 	Campos   map[string]any `json:"campos"`
 	Cambiado time.Time      `json:"cambiado"`
 	Quien    string         `json:"quien"`
+	// Descartado: lo que se migró de recolector.json y no pasa la validación (por qué). El recolector no lo arma; hay que ponerlo otra vez.
+	Descartado string `json:"descartado,omitempty"`
 }
 
 // Campo de un bloque; Secreto, su nombre. Sin valores.
@@ -229,6 +232,17 @@ func valido(tipo, nombre string, v any) bool {
 		return true
 	}
 	return false
+}
+
+// MismoDestino: los campos que dicen adónde se conecta (ip, url, direccion y lista) son iguales en los dos bloques. Solo con el
+// mismo destino se pueden usar los secretos guardados.
+func (f Ficha) MismoDestino(a, b map[string]any) bool {
+	for _, c := range f.Campos() {
+		if (c.Tipo == "ip" || c.Tipo == "url" || c.Tipo == "direccion" || c.Tipo == "lista") && !reflect.DeepEqual(a[c.Nombre], b[c.Nombre]) {
+			return false
+		}
+	}
+	return true
 }
 
 // camposDeLectura de todos los conectores: los que, migrado, ya no se toman de recolector.json.

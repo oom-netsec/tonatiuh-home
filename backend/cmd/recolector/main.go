@@ -429,7 +429,7 @@ func armarUno(log *slog.Logger, id string, c config, s map[string]registro.Secre
 		e.Estado, e.Error = previo[comparten[id]].Estado, previo[comparten[id]].Error
 	default:
 		x.avisos = nil
-		mods, err := a.armar(log, c, s, almacen, x)
+		mods, err := armarSeguro(a, log, c, s, almacen, x)
 		if err != nil {
 			e.Estado, e.Error, e.Fallo = "incompleto", err.Error(), err.Error()
 			break
@@ -509,4 +509,14 @@ func observados(sock string) func(context.Context, lectura.Ordenes) (any, error)
 		}
 		return x, nil
 	}
+}
+
+// armarSeguro: un pánico al armar es un fallo de ese conector, no del recolector.
+func armarSeguro(a armador, log *slog.Logger, c config, s map[string]registro.Secreto, almacen casa.Almacen, x *salidas) (mods []recolector.Modulo, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			mods, err = nil, fmt.Errorf("error interno al armar: %v", p)
+		}
+	}()
+	return a.armar(log, c, s, almacen, x)
 }

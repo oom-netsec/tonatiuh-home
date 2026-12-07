@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"image/png"
 	"io"
@@ -17,8 +18,27 @@ import (
 
 const (
 	Max        = 2 << 20  // bytes: 2 MB
-	maxPixeles = 40 << 20 // una imagen chica que se descomprime en gigas no pasa
+	maxPixeles = 16 << 20 // una imagen chica que se descomprime en gigas no pasa (el núcleo tiene 192 MB)
+	maxMemoria = 64 << 20 // bytes ya decodificada: ancho × alto × bytes por pixel
 )
+
+// bytesPorPixel de lo que va a asignar image.Decode para ese modelo de color; lo desconocido, como el más caro.
+func bytesPorPixel(m color.Model) int {
+	switch m {
+	case color.GrayModel, color.AlphaModel:
+		return 1
+	case color.Gray16Model, color.Alpha16Model:
+		return 2
+	case color.RGBAModel, color.NRGBAModel, color.CMYKModel:
+		return 4
+	case color.YCbCrModel:
+		return 3
+	}
+	if _, paleta := m.(color.Palette); paleta {
+		return 1
+	}
+	return 8
+}
 
 var (
 	ErrGrande   = errors.New("pasa de 2 MB")
@@ -52,7 +72,7 @@ func Sanear(d []byte) (Imagen, error) {
 // recodificar decodifica y vuelve a codificar: lo que no son pixeles (EXIF, XMP, comentarios, trozos de texto) no sobrevive.
 func recodificar(d []byte, tipo string) (Imagen, error) {
 	c, _, err := image.DecodeConfig(bytes.NewReader(d))
-	if err != nil || c.Width <= 0 || c.Height <= 0 || c.Width*c.Height > maxPixeles {
+	if err != nil || c.Width <= 0 || c.Height <= 0 || c.Width*c.Height > maxPixeles || c.Width*c.Height*bytesPorPixel(c.ColorModel) > maxMemoria {
 		return Imagen{}, ErrIlegible
 	}
 	img, _, err := image.Decode(bytes.NewReader(d))

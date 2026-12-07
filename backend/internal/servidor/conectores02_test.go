@@ -183,7 +183,7 @@ func TestProbarConector(t *testing.T) {
 		Error  string
 		Textos map[string]struct{ Clave string }
 	}
-	b.bien(pedido{metodo: "POST", ruta: prefijo + "/conectores/tplink/probar", rol: "admin", cuerpo: map[string]any{"campos": map[string]any{"tplink.url": "http://192.0.2.7"}}}, &p)
+	b.bien(pedido{metodo: "POST", ruta: prefijo + "/conectores/tplink/probar", rol: "admin", cuerpo: map[string]any{"campos": map[string]any{"tplink.url": "http://192.0.2.7"}, "secretos": map[string]any{"TPLINK_CONTRASENA": "c"}}}, &p)
 	if p.Ok || p.Error != msg || p.Textos["error"].Clave != "error.conector.prueba_tiempo" || !slices.Contains(b.re.pidio, "POST /conectores/tplink/probar") {
 		t.Fatalf("%+v %v", p, b.re.pidio)
 	}
@@ -191,7 +191,91 @@ func TestProbarConector(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	b.re.err = firma.ErrSinServicio
-	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/conectores/tplink/probar", rol: "admin", cuerpo: map[string]any{"campos": map[string]any{}}}); w.Code != 503 {
+	if w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/conectores/ipp/probar", rol: "admin", cuerpo: map[string]any{"campos": map[string]any{}}}); w.Code != 503 {
 		t.Fatal(w.Code, w.Body)
+	}
+}
+
+// Auditoría 0.2 #1: los secretos guardados solo van al destino guardado. Con otro destino, los obligatorios van en el cuerpo (si no,
+// 400 sin abrir nada) y los opcionales que no vienen no se usan.
+func TestProbarNoMandaSecretosAOtroDestino(t *testing.T) {
+	b := nuevoBanco(t)
+	b.re.heredados = map[string]map[string]any{}
+	b.bien(pedido{metodo: "PUT", ruta: prefijo + "/conectores/tplink/bloque", rol: "admin", cuerpo: map[string]any{"campos": map[string]any{"tplink.url": "http://192.0.2.7"},
+		"secretos": map[string]any{"TPLINK_USUARIO": "u", "TPLINK_CONTRASENA": "guardada"}}}, nil)
+	b.re.pruebaConector = recolector.Prueba{OK: true, Leido: []recolector.Leido{}}
+	probar := func(id string, cuerpo map[string]any) (int, string) {
+		w := b.pedir(pedido{metodo: "POST", ruta: prefijo + "/conectores/" + id + "/probar", rol: "admin", cuerpo: cuerpo})
+		return w.Code, w.Body.String()
+	}
+	for _, c := range []struct {
+		id     string
+		cuerpo map[string]any
+	}{
+		{"tplink", map[string]any{"campos": map[string]any{"tplink.url": "http://198.51.100.9"}}},
+		{"tplink", map[string]any{"campos": map[string]any{}}}, // sin destino no es el guardado
+		{"cisco-ios", map[string]any{"campos": map[string]any{"switch.host": "198.51.100.9"}}},
+	} {
+		if k, s := probar(c.id, c.cuerpo); k != 400 || !strings.Contains(s, "error.conector.otro_destino") {
+			t.Fatal(c, k, s)
+		}
+	}
+	if len(b.re.probados) != 0 {
+		t.Fatal("no se abrió nada:", b.re.probados)
+	}
+	// Mismo destino: los guardados valen (no se mandan nulos).
+	if k, s := probar("tplink", map[string]any{"campos": map[string]any{"tplink.url": "http://192.0.2.7"}}); k != 200 || len(b.re.probados) != 1 || b.re.probados[0]["secretos"] != nil && len(b.re.probados[0]["secretos"].(map[string]*string)) != 0 {
+		t.Fatal(k, s, b.re.probados)
+	}
+	// Otro destino con la contraseña en el cuerpo: el usuario guardado (opcional) no viaja.
+	if k, s := probar("tplink", map[string]any{"campos": map[string]any{"tplink.url": "http://198.51.100.9"}, "secretos": map[string]any{"TPLINK_CONTRASENA": "otra"}}); k != 200 {
+		t.Fatal(k, s)
+	}
+	s := b.re.probados[1]["secretos"].(map[string]*string)
+	if u, hay := s["TPLINK_USUARIO"]; !hay || u != nil || *s["TPLINK_CONTRASENA"] != "otra" {
+		t.Fatal(s)
+	}
+}
+
+// Auditoría 0.2 #5: lo que no pasa la validación al migrar no se pierde en silencio: queda en la bitácora como descartado y su rearme
+// dice fallo (el recolector lo trata como sin bloque).
+func TestMigracionAnotaLoDescartado(t *testing.T) {
+	b := nuevoBanco(t)
+	b.re.heredados = map[string]map[string]any{"cisco-ios": {"switch.host": "switch.lan"}, "ipp": {"impresora.ip": "192.0.2.6"}}
+	var l []struct {
+		Id     string
+		Campos map[string]any
+		Rearme struct {
+			Estado string
+			Error  *string
+		}
+	}
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/conectores/bloques", rol: "admin"}, &l)
+	if len(l) != 2 || l[0].Id != "cisco-ios" || l[0].Rearme.Estado != "fallo" || l[0].Rearme.Error == nil || !strings.Contains(*l[0].Rearme.Error, "switch.host") || l[0].Campos["switch.host"] != "switch.lan" {
+		t.Fatalf("%+v", l)
+	}
+	a, _ := b.bit.Pagina(ctx, 0, 50)
+	j, _ := json.Marshal(a)
+	if !strings.Contains(string(j), "descartados: cisco-ios") {
+		t.Fatal(string(j))
+	}
+	// Ponerlo bien lo arregla.
+	var x struct{ Rearme struct{ Estado string } }
+	b.bien(pedido{metodo: "PUT", ruta: prefijo + "/conectores/cisco-ios/bloque", rol: "admin", cuerpo: map[string]any{"campos": map[string]any{"switch.host": "192.0.2.1"}}}, &x)
+	if x.Rearme.Estado != "pendiente" {
+		t.Fatal(x)
+	}
+}
+
+// Auditoría 0.2 #9: sin estados a medias. Si conectores.json no se puede escribir, los secretos no se mandan.
+func TestBloqueSinEstadosAMedias(t *testing.T) {
+	b := nuevoBanco(t)
+	b.re.heredados = map[string]map[string]any{}
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/conectores/bloques", rol: "admin"}, nil) // migra: el archivo ya existe
+	os.Chmod(b.ajustes, 0o500)
+	defer os.Chmod(b.ajustes, 0o750)
+	w := b.pedir(pedido{metodo: "PUT", ruta: prefijo + "/conectores/tplink/bloque", rol: "admin", cuerpo: map[string]any{"campos": map[string]any{"tplink.url": "http://192.0.2.7"}, "secretos": map[string]any{"TPLINK_CONTRASENA": "c"}}})
+	if w.Code/100 == 2 || len(b.re.secretos) != 0 {
+		t.Fatal(w.Code, b.re.secretos)
 	}
 }

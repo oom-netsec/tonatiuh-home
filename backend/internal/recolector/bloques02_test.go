@@ -130,3 +130,18 @@ func TestArmarSoloUnConector(t *testing.T) {
 		}
 	})
 }
+
+// Auditoría 0.2: cada escritura lleva su nonce al azar (con uno fijo, GCM se rompe al repetir la llave).
+func TestCadaCifradoConSuNonce(t *testing.T) {
+	d := t.TempDir()
+	g := Guardados{Carpeta: d}
+	leer := func() []byte {
+		g.Cambiar(map[string]*string{"A": new("x")})
+		b, _ := os.ReadFile(filepath.Join(d, ArchivoGuardados))
+		return b
+	}
+	uno, dos := leer(), leer()
+	if len(uno) < 12 || bytes.Equal(uno[:12], dos[:12]) || bytes.Equal(uno, dos) {
+		t.Fatal("el mismo nonce dos veces")
+	}
+}

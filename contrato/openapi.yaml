@@ -3860,7 +3860,7 @@ paths:
     post:
       operationId: probarConector
       summary: Una lectura con el bloque propuesto, sin guardarlo
-      description: 'Corre una sola lectura, con tope de tiempo (30 s) y el mismo tope de lectura del conector. Lo que no venga en secretos se toma de lo guardado. Dice qué leyó (conteos y versión) o qué falló, nunca los secretos. Una prueba a la vez: si hay otra, 429. Admin, sin PIN: solo lee'
+      description: 'Corre una sola lectura, con tope de tiempo (30 s) y el mismo tope de lectura del conector. Lo que no venga en secretos se toma de lo guardado, solo si el destino (los campos ip, url, direccion y lista) es el del bloque guardado; con otro destino, los secretos obligatorios van en el cuerpo o es 400 `error.conector.otro_destino`, y los opcionales que no vienen no se usan. Dice qué leyó (conteos y versión) o qué falló, nunca los secretos. Una prueba a la vez: si hay otra, 429. Admin, sin PIN: solo lee'
       tags:
       - conectores
       x-roles:

@@ -198,6 +198,7 @@ type recolectorFalso struct {
 	puestos        map[string]bool
 	secretos       []map[string]*string // lo que se le mandó a PUT /conectores/secretos
 	pruebaConector recolector.Prueba
+	probados       []map[string]any // lo que se le mandó a POST /conectores/{id}/probar
 }
 
 func (r *recolectorFalso) Pedir(_ context.Context, m, ruta string, datos, destino any) error {
@@ -215,6 +216,9 @@ func (r *recolectorFalso) Pedir(_ context.Context, m, ruta string, datos, destin
 		*d = r.puestos
 	case *recolector.Prueba:
 		*d = r.pruebaConector
+	}
+	if c, es := datos.(map[string]any); es && strings.HasSuffix(ruta, "/probar") && strings.HasPrefix(ruta, "/conectores/") {
+		r.probados = append(r.probados, c)
 	}
 	if c, es := datos.(map[string]*string); es && ruta == "/conectores/secretos" {
 		r.secretos = append(r.secretos, c)

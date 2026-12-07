@@ -1,6 +1,6 @@
 #!/bin/bash
 # Arma el paquete de una versión en release/salida/<versión>/: imágenes amd64 y arm64, SBOM, compose, plantillas de configuración,
-# instalar.sh, la CLI y SHA256SUMS; y el mismo paquete en release/salida/tonatiuh-<versión>.tar.gz. Nada sale de la laptop.
+# instalar.sh, la CLI y SHA256SUMS; y el mismo paquete en release/salida/tonatiuh-<versión>.tar.gz, con su .sha256 al lado. Nada sale de la laptop.
 # Uso: construir.sh [--arq amd64|arm64|todas]   (por defecto, todas)
 # Las imágenes solo copian archivos: no corre nada ajeno ni hace falta emular. Las imágenes base salen de lo ya guardado en podman
 # (por su digest y su arquitectura); si falta una, se detiene: bajarla es decisión del dueño.
@@ -96,4 +96,6 @@ printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arqs" 
 chmod -R u=rwX,go=rX "$salida"; chmod 755 "$salida/instalar.sh" "$salida/tonatiuh"
 (cd "$salida" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sumas"; mv "$T/sumas" "$salida/SHA256SUMS"
 tar -C release/salida --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -czf "release/salida/tonatiuh-$version.tar.gz" "$version"
-echo "$salida ($(du -sh "$salida" | cut -f1)) y release/salida/tonatiuh-$version.tar.gz"
+# la suma del paquete, junto a él, para la Release: quien lo baja la comprueba con «sha256sum -c tonatiuh-<versión>.tar.gz.sha256»
+(cd release/salida && sha256sum "tonatiuh-$version.tar.gz" >"tonatiuh-$version.tar.gz.sha256")
+echo "$salida ($(du -sh "$salida" | cut -f1)), release/salida/tonatiuh-$version.tar.gz y su .sha256"

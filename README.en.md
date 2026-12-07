@@ -16,7 +16,7 @@
   <img src="docs/capturas/en/portada.png" alt="Tonatiuh's home page" width="820">
 </p>
 
-Tonatiuh is a web page you open in the browser of your computer, tablet or phone. It runs on **your** machine (an old PC, a server or a Raspberry Pi), and nothing about your network leaves your home: no cloud, no third-party accounts.
+Tonatiuh is a web page you open in the browser of your computer, tablet or phone. It runs on **your** machine (an old PC, a server or a Raspberry Pi), with no cloud and no third-party accounts. Nothing about your network leaves your home; only the speed test and the internet check go out, and you decide on the speed test at first start.
 
 ## What it does
 
@@ -50,7 +50,13 @@ For a home, **1 GB of free memory and 2 GB of disk** are enough; everything toge
 
 ## Install
 
-Download the `tonatiuh-0.2.0.tar.gz` package, unpack it and run the installer as root:
+Download `tonatiuh-0.2.0.tar.gz` and its checksum, `tonatiuh-0.2.0.tar.gz.sha256`, from the [Releases](../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
+
+```bash
+sha256sum -c tonatiuh-0.2.0.tar.gz.sha256
+```
+
+Unpack it and run the installer as root:
 
 ```bash
 tar xzf tonatiuh-0.2.0.tar.gz
@@ -107,7 +113,7 @@ sudo tonatiuh desinstalar --borrar-datos
 | [User guide](docs/en/user.md) | Every screen, with screenshots. |
 | [Connectors](docs/en/connectors.md) | Which devices it reads and how to add a new one. |
 | [Agents](docs/en/agents.md) | So your computers can tell Tonatiuh how they are doing. |
-| [Installation guide](docs/instalacion.md) | Options, backups, updates, uninstalling and troubleshooting (Spanish). |
+| [Installation guide](docs/instalacion.md) | Options, backups, updates, uninstalling and troubleshooting. — (Spanish for now) |
 
 ## Status
 

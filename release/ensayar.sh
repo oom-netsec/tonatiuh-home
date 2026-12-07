@@ -15,6 +15,8 @@ commit=$(git rev-parse HEAD); T=$(mktemp -d "$TONATIUH_CACHE/tmp/ensayo.XXXXXX")
 git clone -q --no-hardlinks "$RAIZ" "$T/repo"; git -C "$T/repo" checkout -q --detach "$commit"; cd "$T/repo"
 release/ci/todo.sh
 release/construir.sh
+# el paquete que se publica trae su suma al lado, y la suma coincide (lo que hará quien lo baje)
+(cd release/salida && sha256sum -c "tonatiuh-$(cat ../version).tar.gz.sha256")
 # la matriz de distros (Task 7): sin ella no hay sello
 [ -x release/matriz/matriz.sh ] || { echo "falta release/matriz/matriz.sh: sin la matriz completa no hay sello" >&2; exit 1; }
 release/matriz/matriz.sh --completa "release/salida/tonatiuh-$(cat release/version).tar.gz"

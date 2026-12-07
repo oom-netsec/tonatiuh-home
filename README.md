@@ -17,7 +17,7 @@
   <img src="docs/capturas/portada.png" alt="La portada de Tonatiuh" width="820">
 </p>
 
-Tonatiuh es una página que abres en el navegador de tu computadora, tableta o teléfono. Corre en **tu** equipo (una PC vieja, un servidor o una Raspberry Pi) y nada de tu red sale de tu casa: sin nubes ni cuentas de nadie.
+Tonatiuh es una página que abres en el navegador de tu computadora, tableta o teléfono. Corre en **tu** equipo (una PC vieja, un servidor o una Raspberry Pi), sin nubes ni cuentas de nadie. Nada de tu red sale de tu casa; solo la prueba de velocidad y la de internet salen, y la de velocidad la decides tú en el primer arranque.
 
 ## Qué hace
 
@@ -51,7 +51,13 @@ Para una casa bastan **1 GB de memoria libre y 2 GB de disco**; todo junto usa c
 
 ## Instalar
 
-Descarga el paquete `tonatiuh-0.2.0.tar.gz`, descomprímelo y corre el instalador como root:
+Descarga `tonatiuh-0.2.0.tar.gz` y su suma, `tonatiuh-0.2.0.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+
+```bash
+sha256sum -c tonatiuh-0.2.0.tar.gz.sha256
+```
+
+Descomprímelo y corre el instalador como root:
 
 ```bash
 tar xzf tonatiuh-0.2.0.tar.gz
@@ -106,7 +112,7 @@ sudo tonatiuh desinstalar --borrar-datos
 | Español | English | Qué trae |
 |---|---|---|
 | [Manual de uso](docs/usuario.md) | [User guide](docs/en/user.md) | Cada pantalla, con capturas. |
-| [Manual de instalación](docs/instalacion.md) | — | Opciones, respaldos, actualizar, desinstalar y qué hacer si algo falla. |
+| [Manual de instalación](docs/instalacion.md) | — (en español por ahora) | Opciones, respaldos, actualizar, desinstalar y qué hacer si algo falla. |
 | [Conectores](docs/conectores.md) | [Connectors](docs/en/connectors.md) | Qué aparatos lee y cómo agregar uno nuevo. |
 | [Agentes](docs/agentes.md) | [Agents](docs/en/agents.md) | Para que tus computadoras le cuenten a Tonatiuh cómo están. |
 

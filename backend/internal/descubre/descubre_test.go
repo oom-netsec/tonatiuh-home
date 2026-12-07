@@ -138,3 +138,20 @@ func TestSSDP(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+// 0.2: la puerta de enlace de la ruta por defecto de menor métrica, por una interfaz de la casa; sin ella, nada.
+func TestPuertaDeEnlace(t *testing.T) {
+	r := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
+		"docker0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n" +
+		"wlan0\t00000000\t016433C6\t0003\t0\t0\t600\t00000000\t0\t0\t0\n" +
+		"eth0\t00000000\t010200C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
+	if p, ok := Puerta(strings.NewReader(r)); !ok || p != netip.MustParseAddr("192.0.2.1") {
+		t.Fatal(p, ok)
+	}
+	if _, ok := Puerta(strings.NewReader("eth0\t0002000C\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n")); ok {
+		t.Fatal("sin ruta por defecto")
+	}
+	if _, ok := Puerta(strings.NewReader("eth0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n")); ok {
+		t.Fatal("una ruta por defecto sin puerta (punto a punto)")
+	}
+}

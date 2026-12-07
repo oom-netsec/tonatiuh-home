@@ -44,9 +44,6 @@ func TestSondas(t *testing.T) {
 	if err != nil || !r[0].OK || *r[0].LatenciaMs != 2 || !r[1].OK || r[1].PerdidaPct != 66 || r[2].OK || r[2].PerdidaPct != 100 || !r[3].OK || r[4].OK {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if x, err := s.Leer(ctx, lectura.Ordenes{}); x != nil || err != nil {
-		t.Fatal("sin objetivos no hay nada que mandar")
-	}
 	s.Eco = func(context.Context, string, int) (time.Duration, error) { return 0, syscall.EACCES }
 	if _, err := s.Leer(ctx, lectura.Ordenes{Objetivos: []lectura.Objetivo{{IP: "192.0.2.1", Tipo: "ping"}}}); err == nil {
 		t.Fatal("sin permiso de ping no es «todo se cayó»")
@@ -348,5 +345,13 @@ func TestConsumoConexionCortada(t *testing.T) {
 	cortes.Store(2)
 	if _, err := c.Leer(ctx, lectura.Ordenes{}); err == nil {
 		t.Fatal("una sola vez: dos cortes seguidos sí son una falla")
+	}
+}
+
+// 0.2: sin objetivos se entrega una lectura vacía (la fuente está ok con «nada que medir»), no nada (quedaba en «no se sabe»).
+func TestSondasSinObjetivosEntreganVacio(t *testing.T) {
+	d, err := Sondas{}.Leer(context.Background(), lectura.Ordenes{})
+	if l, es := d.([]lectura.Sonda); err != nil || !es || l == nil || len(l) != 0 {
+		t.Fatalf("%#v %v", d, err)
 	}
 }

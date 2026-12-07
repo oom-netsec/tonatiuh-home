@@ -582,3 +582,35 @@ func TestIdaYVueltaConservaLaProgramadaConAviso(t *testing.T) {
 		t.Fatalf("%+v %v", x, err)
 	}
 }
+
+// 0.2: las medidas del piso van y vuelven en el archivo; el fondo (una imagen aparte) no viaja y el piso que ya existe conserva el suyo.
+func TestMedidasDelPisoVanYVuelven(t *testing.T) {
+	b := nuevoBanco(t)
+	b.llenar() // pb con fondo
+	b.bien(pedido{metodo: "PUT", ruta: prefijo + "/casa/pisos/pb", rol: "admin", cuerpo: map[string]any{"titulo": "Planta baja", "anchoCm": 800, "fondoCm": 1000}}, nil)
+	_, m := b.exportar()
+	p := datosArchivo(m)["pisos"].([]any)[0].(map[string]any)
+	if p["anchoCm"] != float64(800) || p["fondoCm"] != float64(1000) || p["fondo"] != nil {
+		t.Fatalf("%v", p)
+	}
+	p["anchoCm"] = 900
+	p["cuartos"] = p["cuartos"].([]any)[:1] // el otro cuarto es hostil a propósito y no se puede volver a guardar
+	importa := func() {
+		t.Helper()
+		if c, x := b.importar(m, b.simular(m, false).Huella, false); c != 200 {
+			t.Fatal(c, x)
+		}
+	}
+	importa()
+	pb, _ := b.s.piso("pb")
+	if pb.AnchoCm == nil || *pb.AnchoCm != 900 || *pb.FondoCm != 1000 || pb.Fondo == nil {
+		t.Fatalf("%+v", pb)
+	}
+	delete(p, "anchoCm")
+	delete(p, "fondoCm")
+	p["titulo"] = "Otra"
+	importa()
+	if pb, _ = b.s.piso("pb"); pb.AnchoCm == nil || *pb.AnchoCm != 900 || pb.Fondo == nil || pb.Titulo != "Otra" {
+		t.Fatalf("sin medidas en el archivo, se quedan las de aquí: %+v", pb)
+	}
+}

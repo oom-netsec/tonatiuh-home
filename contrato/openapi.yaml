@@ -12625,7 +12625,7 @@ components:
     PisoExportado:
       type: object
       additionalProperties: false
-      description: Un piso como se guarda
+      description: 'Un piso como se guarda. El fondo (la imagen) no viaja en el archivo: al importar, un piso que ya existe conserva el suyo'
       properties:
         id:
           type: string
@@ -12658,6 +12658,17 @@ components:
               type: string
             entrada:
               $ref: '#/components/schemas/PuntosExportados'
+        anchoCm:
+          type: integer
+          nullable: true
+          minimum: 100
+          maximum: 100000
+          description: 'Medidas del piso (0.2), las que estiran el fondo. Opcionales: sin ellas, un piso que ya existe conserva las suyas'
+        fondoCm:
+          type: integer
+          nullable: true
+          minimum: 100
+          maximum: 100000
       required:
       - id
       - titulo

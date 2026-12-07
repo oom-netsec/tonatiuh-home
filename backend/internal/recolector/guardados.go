@@ -15,7 +15,7 @@ import (
 
 // 0.2: los secretos de los bloques de lectura, que manda el núcleo. Cifrados (AES-256-GCM) en el almacén; la llave va en su propio
 // archivo para que una copia del almacén sin ella no los enseñe.
-// shortcut: la llave está en el mismo disco que los secretos; si algún día hay TPM o systemd-creds, pasarla allí.
+// Decidido para 0.2: la llave va en el mismo almacén (y en el respaldo, para que restaurar funcione); no protege de quien lee el disco entero.
 const (
 	ArchivoGuardados = "conectores-secretos"
 	ArchivoLlave     = "conectores-secretos.llave"

@@ -18,7 +18,9 @@
 - Rearme en caliente: el recolector relee cada 2 s los bloques, sus secretos y lo contestado sobre velocidad, y rearma solo el conector cuya configuración cambió (`Motor.Armar`). `GET /ajustes/conectores` trae `rearme`. Esto cierra el atajo de velocidad: decir que no la apaga sin reiniciar.
 - Migración única: la primera vez que hace falta (al arrancar el núcleo, o antes de escribir un bloque) los bloques de lectura de `recolector.json` pasan a `ajustes/conectores.json`, con quien «migración» y un asiento en la bitácora. Desde entonces el recolector ignora esos campos de `recolector.json`; el archivo de secretos de antes sigue valiendo debajo de los guardados.
 - Fuera `recolector -wsd` (y `-lan`, `-puerto`): WS-Discovery lo hace el descubridor desde 0.1.
-- La copia cifrada lleva también `conectores.json`.
+- La copia cifrada lleva también `conectores.json`; `tonatiuh respaldar` ya llevaba el almacén entero (los secretos y su llave) y la carpeta de ajustes.
+- `fuentesCamaras` vale en el bloque de cualquier conector de cámaras que la pida (`tapo` o `dahua`): el módulo es uno y se arma con todas.
+- Exportar lleva `anchoCm` y `fondoCm` de cada piso y nunca su fondo; importar conserva el fondo del piso que ya existe y, si el archivo no trae medidas, las suyas.
 
 ## Hecho en 0.1 (Task 2 y Task 3)
 
@@ -78,6 +80,8 @@ Nada.
 
 ## Atajos de 0.2 (anotados como `shortcut:` en el código)
 
-- La llave de los secretos guardados está en el mismo disco que ellos: protege una copia del almacén sin la llave, no a quien lee el disco entero.
 - Probar adivina el conteo y la versión de cada fuente (la lista más larga; `version` o `firmware`).
-- `fuentesCamaras` de `dahua` no se lee: el módulo de cámaras lo arma `tapo` con su propio bloque.
+
+## No se hará en 0.2
+
+- La llave de los secretos guardados se queda junto a ellos, en otro archivo del almacén (0600). Protege una copia del almacén sin la llave, no a quien lee el disco entero. Por qué: lo decidió el arquitecto; sacarla a un TPM o a systemd-creds depende del equipo y de la instalación, y `tonatiuh respaldar` necesita llevar las dos para que restaurar funcione. Está en el manual de instalación.

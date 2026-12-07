@@ -106,6 +106,12 @@ Al terminar, el asistente deja de existir. Lo primero que ves es «En tu red»: 
 
 Las **copias cifradas** (días 1 y 15, seis meses) las hace el propio Tonatiuh en `/opt/tonatiuh/copias`, solo si le das una o más llaves públicas de [age](https://age-encryption.org) en `copias.destinatarios` de `/opt/tonatiuh/config/nucleo.json`. Sin llaves no copia nada: nunca guarda una copia sin cifrar.
 
+Qué lleva cada uno:
+- `tonatiuh respaldar` lleva todo, también el almacén del recolector: las contraseñas de las cámaras y los secretos de los aparatos agregados, cifrados, junto con su llave (`conectores-secretos.llave`). Por eso restaura completo.
+- Las copias cifradas de los días 1 y 15 las hace el núcleo, que no puede leer el almacén: llevan las bases, los ajustes y los bloques de los aparatos (`conectores.json`, sin secretos). Si restauras desde una de ellas, vuelve a escribir las contraseñas de los aparatos y de las cámaras.
+
+Los secretos de los aparatos se guardan cifrados, con su llave en otro archivo del mismo almacén. Eso protege una copia del almacén que no lleve la llave; no protege de quien puede leer todo el disco. Cuida el respaldo como cuidarías esas contraseñas.
+
 ## Restaurar un respaldo
 
 En la 0.1 no hay una orden para restaurar; se hace a mano, con la misma versión instalada:

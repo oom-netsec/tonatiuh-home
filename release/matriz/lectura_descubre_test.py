@@ -1,5 +1,5 @@
 """Prueba de lectura-descubre.py con respuestas de mentira (direcciones de documentación): SSDP del módem y mDNS de la impresora."""
-import importlib.util, json, os, struct, sys, tempfile
+import importlib.util, os, struct, sys
 spec = importlib.util.spec_from_file_location("ld", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lectura-descubre.py"))
 ld = importlib.util.module_from_spec(spec); spec.loader.exec_module(ld)
 mal = 0
@@ -27,12 +27,20 @@ comp = struct.pack(">HHHHHH", 0, 0x8400, 0, 1, 0, 2) + rr("_ipp._tcp.local", 12,
 ver(ld.de_mdns(comp) == [], "mDNS sin la dirección de la impresora: nada (no se inventa)")
 ver(ld.de_mdns(b"\0\0") == [], "mDNS roto: nada, sin tronar")
 
-with tempfile.TemporaryDirectory() as d:
-    p = os.path.join(d, "recolector.json"); json.dump({"socket": "/s"}, open(p, "w"))
-    n = ld.escribir(p, "192.0.2.1", "http://192.0.2.1:5000/rootDesc.xml", ("192.0.2.50", 631, "ipp/print"))
-    c = json.load(open(p))
-    ver(c == {"socket": "/s", "modem": "192.0.2.1", "upnp": {"descripcion": "http://192.0.2.1:5000/rootDesc.xml"},
-              "impresora": {"ip": "192.0.2.50", "url": "http://192.0.2.50:631/ipp/print"}} and n == "upnp=1 ipp=1", f"escribe los bloques y dice solo conteos ({n})")
-    json.dump({"socket": "/s"}, open(p, "w"))
-    ver(ld.escribir(p, "192.0.2.1", None, None) == "upnp=0 ipp=0" and json.load(open(p)) == {"socket": "/s", "modem": "192.0.2.1"}, "sin módem UPnP ni impresora: solo el módem")
+# 0.2: los bloques se ponen por la API (PUT /conectores/{id}/bloque) después de probarlos (POST …/probar); a la salida, solo conteos
+ver(ld.bloques("192.0.2.1", "http://192.0.2.1:5000/rootDesc.xml", ("192.0.2.50", 631, "ipp/print")) ==
+    {"upnp": {"modem": "192.0.2.1", "upnp.descripcion": "http://192.0.2.1:5000/rootDesc.xml"},
+     "ipp": {"impresora.ip": "192.0.2.50", "impresora.url": "http://192.0.2.50:631/ipp/print"}}, "los bloques de upnp e ipp con los campos del contrato")
+ver(ld.bloques("192.0.2.1", None, None) == {}, "sin módem UPnP ni impresora: ningún bloque")
+pedidos = []
+def api(metodo, ruta, cuerpo):
+    pedidos.append((metodo, ruta, cuerpo))
+    if ruta.endswith("/probar"):
+        return 200, {"ok": "upnp" in ruta, "duracionMs": 5, "leido": [{"fuente": "consumo", "conteo": None, "version": None}], "error": None if "upnp" in ruta else "no contesta 192.0.2.50"}
+    return 200, {}
+r = ld.poner(api, ld.bloques("192.0.2.1", "http://192.0.2.1:5000/rootDesc.xml", ("192.0.2.50", 631, "ipp/print")))
+ver([(m, x) for m, x, _ in pedidos] == [("POST", "/conectores/upnp/probar"), ("PUT", "/conectores/upnp/bloque"), ("POST", "/conectores/ipp/probar"), ("PUT", "/conectores/ipp/bloque")],
+    "prueba y luego pone cada bloque")
+ver(all(c == {"campos": pedidos[0][2]["campos"]} or c == {"campos": pedidos[2][2]["campos"]} for _, _, c in pedidos) and all("secretos" not in c for _, _, c in pedidos), "sin secretos: solo campos")
+ver(r == "upnp=1 ipp=1 probar-upnp=ok probar-ipp=falla" and "192.0.2" not in r, f"dice solo conteos y ok/falla, nunca direcciones ni el error ({r})")
 print("lectura-descubre: " + ("todo verde" if not mal else f"{mal} rojos")); sys.exit(1 if mal else 0)

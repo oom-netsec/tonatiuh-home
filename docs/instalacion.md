@@ -148,7 +148,7 @@ sudo tonatiuh desinstalar --borrar-datos
 
 Esta vez pide que escribas «borrar datos» para confirmarlo.
 
-Para dejar la red como estaba, reinicia después de desinstalar: el motor deja su interfaz (`docker0`), sus reglas del cortafuegos y `/run/docker` hasta el siguiente arranque. Si Tonatiuh instaló Docker, el grupo `docker` puede quedar vacío; sin el motor no da acceso a nada.
+Si Tonatiuh instaló el motor y este se va, también se van su grupo `docker` (si no existía antes), su interfaz `docker0` y sus reglas del cortafuegos: no hace falta reiniciar. Las reglas y redes que no son de Docker no se tocan.
 
 ## Dónde vive todo
 

@@ -14,6 +14,7 @@ for p in release/pruebas/instalador/*_test.sh; do "$p" >/dev/null || { echo "  �
 (cd release/herramientas/salud && test -z "$(gofmt -l .)" && go vet ./... && go test ./... >/dev/null); echo "  ✓ salud"
 node --test release/pruebas/presupuesto.test.mjs >/dev/null; echo "  ✓ medidor de peso"
 python3 -I release/pruebas/tplink_test.py 2>/dev/null; echo "  ✓ el TP-Link de mentira"
+python3 -I release/matriz/lectura_descubre_test.py >/dev/null; echo "  ✓ lectura-descubre (pi-real-lectura)"
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # lo de terceros que compilamos: módulos íntegros y sin vulnerabilidades conocidas
 for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/AlexxIT/go2rtc; do
   cd "release/herramientas/${x%%:*}"

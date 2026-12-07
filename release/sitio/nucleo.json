@@ -4,6 +4,7 @@
   "puertas": ["${RED_BASE}.16/28"],
   "zona": "${TZ}",
   "datos": "/datos",
+  "ajustes": "/ajustes",
   "syslog": "/syslog",
   "oui": "/usr/share/ieee-data/oui.txt",
   "ancla": "/ancla/bitacora.json",

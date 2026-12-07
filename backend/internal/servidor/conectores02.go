@@ -3,6 +3,7 @@ package servidor
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -101,17 +102,29 @@ func (s *Servidor) bloques(ctx context.Context) (map[string]conector.Bloque, err
 		return nil, fallo.Conflicto("recolector", "El recolector no contesta").T("error.recolector.no_contesta")
 	}
 	ahora := s.c.Ahora().UTC()
-	for id, campos := range h {
-		if f, err := fichaDeLectura(id); err == nil && f.Validar(campos, nil) == nil { // uno mal escrito se queda fuera; lo dirá su estado
-			b[id] = conector.Bloque{Campos: campos, Cambiado: ahora, Quien: "migración"}
+	var ids, fuera []string
+	for _, id := range slices.Sorted(maps.Keys(h)) {
+		f, err := fichaDeLectura(id)
+		if err != nil {
+			continue
 		}
+		x := conector.Bloque{Campos: h[id], Cambiado: ahora, Quien: "migración"}
+		if err := f.Validar(h[id], nil); err != nil { // se guarda tal cual, marcado: el recolector no lo arma y su rearme dice fallo
+			x.Descartado = "No pasó la migración: " + fallo.De(err).Mensaje + "; vuelve a ponerlo"
+			fuera = append(fuera, id+" ("+fallo.De(err).Mensaje+")")
+		} else {
+			ids = append(ids, id)
+		}
+		b[id] = x
 	}
 	if err := conector.EscribirBloques(s.rutaBloques(), b); err != nil {
 		return nil, err
 	}
-	ids := slices.Sorted(maps.Keys(b))
-	return b, s.Libro.Asentar(ctx, bitacora.Asiento{Quien: "núcleo", Desde: "núcleo", Que: "conectores migrados", OK: true,
-		Detalle: "de recolector.json a ajustes/conectores.json: " + cmp.Or(strings.Join(ids, ", "), "ninguno")})
+	d := "de recolector.json a ajustes/conectores.json: " + cmp.Or(strings.Join(ids, ", "), "ninguno")
+	if len(fuera) > 0 {
+		d += "; descartados: " + strings.Join(fuera, ", ")
+	}
+	return b, s.Libro.Asentar(ctx, bitacora.Asiento{Quien: "núcleo", Desde: "núcleo", Que: "conectores migrados", OK: true, Detalle: d})
 }
 
 // MigrarConectores, al arrancar y hasta que se pueda: los bloques de recolector.json pasan a ajustes/conectores.json.
@@ -152,6 +165,10 @@ func rearme(b *conector.Bloque, e recolector.EstadoConector, hay bool) api.Rearm
 	r := api.Rearme{Estado: "pendiente"}
 	if b != nil {
 		r.Cambiado = &b.Cambiado
+	}
+	if b != nil && b.Descartado != "" {
+		r.Estado, r.Error = "fallo", &b.Descartado
+		return r
 	}
 	mismo := b == nil && e.Bloque == nil || b != nil && e.Bloque != nil && e.Bloque.Equal(b.Cambiado)
 	if !hay || !mismo || e.Armado == nil {
@@ -200,6 +217,18 @@ func (s *Servidor) BloquesConector(ctx context.Context, _ api.BloquesConectorReq
 	return r, nil
 }
 
+// guardarBloques sin estados a medias: primero conectores.json; luego los secretos, y si el recolector no los toma, vuelve el archivo
+// de antes (409). Si el archivo no se puede escribir, los secretos ni se mandan.
+func (s *Servidor) guardarBloques(ctx context.Context, nuevo, viejo map[string]conector.Bloque, sec map[string]*string) error {
+	if err := conector.EscribirBloques(s.rutaBloques(), nuevo); err != nil {
+		return err
+	}
+	if err := s.mandarSecretos(ctx, sec); err != nil {
+		return errors.Join(err, conector.EscribirBloques(s.rutaBloques(), viejo))
+	}
+	return nil
+}
+
 // mandarSecretos al recolector; sin él, 409 y no se cambia nada.
 func (s *Servidor) mandarSecretos(ctx context.Context, c map[string]*string) error {
 	if len(c) == 0 {
@@ -239,13 +268,11 @@ func (s *Servidor) PonerBloqueConector(ctx context.Context, q api.PonerBloqueCon
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mandarSecretos(ctx, sec); err != nil {
-		return nil, err
-	}
 	a := s.actor(ctx)
 	x := conector.Bloque{Campos: sinNulos(q.Body.Campos), Cambiado: s.c.Ahora().UTC(), Quien: a.Quien}
+	viejo := maps.Clone(b)
 	b[f.ID] = x
-	if err := conector.EscribirBloques(s.rutaBloques(), b); err != nil {
+	if err := s.guardarBloques(ctx, b, viejo, sec); err != nil {
 		return nil, err
 	}
 	var d []string // solo nombres
@@ -282,6 +309,7 @@ func (s *Servidor) QuitarBloqueConector(ctx context.Context, q api.QuitarBloqueC
 	if _, hay := b[f.ID]; !hay {
 		return api.QuitarBloqueConector204Response{}, nil
 	}
+	viejo := maps.Clone(b)
 	delete(b, f.ID)
 	quitar := map[string]*string{}
 	for _, c := range f.SecretosDeLectura() {
@@ -295,10 +323,7 @@ func (s *Servidor) QuitarBloqueConector(ctx context.Context, q api.QuitarBloqueC
 			quitar[c.Nombre] = nil
 		}
 	}
-	if err := s.mandarSecretos(ctx, quitar); err != nil {
-		return nil, err
-	}
-	if err := conector.EscribirBloques(s.rutaBloques(), b); err != nil {
+	if err := s.guardarBloques(ctx, b, viejo, quitar); err != nil {
 		return nil, err
 	}
 	a, id := s.actor(ctx), f.ID
@@ -315,6 +340,9 @@ func (s *Servidor) ProbarConector(ctx context.Context, q api.ProbarConectorReque
 		sec = *q.Body.Secretos
 	}
 	if err := f.Validar(q.Body.Campos, sec); err != nil {
+		return nil, err
+	}
+	if sec, err = s.secretosDePrueba(ctx, f, q.Body.Campos, sec); err != nil {
 		return nil, err
 	}
 	c, fin := context.WithTimeout(ctx, esperaProbar)
@@ -334,6 +362,40 @@ func (s *Servidor) ProbarConector(ctx context.Context, q api.ProbarConectorReque
 	}
 	if p.Tiempo {
 		r.Textos = enAPI(textos.Textos{"error": textos.T("error.conector.prueba_tiempo")})
+	}
+	return r, nil
+}
+
+// secretosDePrueba: con el destino del bloque guardado, los que no vienen se toman de lo guardado. Con otro destino, nunca: los
+// obligatorios tienen que venir (si no, 400 sin abrir nada) y los demás guardados se mandan nulos, para que el recolector no los use.
+// Así una prueba no puede llevar las contraseñas guardadas a otro equipo.
+func (s *Servidor) secretosDePrueba(ctx context.Context, f conector.Ficha, campos map[string]any, sec map[string]*string) (map[string]*string, error) {
+	b, _, _ := conector.LeerBloques(s.rutaBloques())
+	if g, hay := b[f.ID]; hay && f.MismoDestino(g.Campos, campos) {
+		return sec, nil
+	}
+	r := maps.Clone(sec)
+	if r == nil {
+		r = map[string]*string{}
+	}
+	var faltan []string
+	for _, x := range f.SecretosDeLectura() {
+		if _, viene := r[x.Nombre]; !viene {
+			if !x.Opcional {
+				faltan = append(faltan, x.Nombre)
+			}
+			r[x.Nombre] = nil
+		}
+	}
+	if len(faltan) > 0 {
+		l := strings.Join(faltan, ", ")
+		return nil, fallo.Invalido("otro_destino", "Con otro destino, escribe sus secretos para probar (%s): los guardados solo van adonde ya iban", l).
+			T("error.conector.otro_destino", "secretos", l)
+	}
+	for n := range s.puestos(ctx) { // los de los demás switches
+		if _, viene := r[n]; !viene && f.TieneSecreto(n) {
+			r[n] = nil
+		}
 	}
 	return r, nil
 }

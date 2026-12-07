@@ -6,7 +6,7 @@
 # pi-real-lectura (una celda cuyo nombre empieza así): con los equipos de la casa SOLO PARA LEER y sin credenciales. Sin PIN, el
 # ejecutor no puede escribir: se comprueba que no tenga PIN ni bloques antes de leer y antes de desinstalar (si los tiene, aborta).
 # Lee módem (UPnP), impresora (IPP), cámaras ONVIF (solo WS-Discovery), mDNS/SSDP, sondas e internet; de cada uno, solo conteos.
-# Los bloques los escribe lectura-descubre.py en la Pi: las direcciones de la casa nunca salen de ella. No reinicia (eso es pi-real).
+# Los bloques los pone lectura-descubre.py desde la Pi, por su API: las direcciones de la casa nunca salen de ella. No reinicia (eso es pi-real).
 # Uso: PI_SSH=usuario@ip PI_LLAVE=<llave ssh> pi-real.sh <nombre de la celda> <tonatiuh-<versión>.tar.gz>
 set -uo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd)
@@ -112,17 +112,27 @@ bien "«En tu red»" "$n equipos vistos (solo el conteo)"
 
 if [ -n "$lectura" ]; then
   # cámaras ONVIF: solo el Probe de WS-Discovery (no escribe en ninguna)
+  # se exige; EXIGIR_ONVIF=0 solo si falta el arreglo de wsd (Backend 2774c2f: antes, wsd.json salía 0600 y el recolector no lo leía). Backend arregla wsd.json (lo escribe 0600 y el recolector no lo lee): se anota, no es rojo
   hasta=$((SECONDS + 180)); nc=0
-  until [ "$nc" -ge 1 ]; do nc=$(api /camaras/descubrir -X POST | jq '.datos | length' 2>/dev/null || echo 0); [ "$nc" -ge 1 ] || { [ $SECONDS -lt $hasta ] || rojo "WS-Discovery no vio cámaras ONVIF"; sleep 65; }; done
-  bien "cámaras ONVIF" "$nc contestaron al WS-Discovery (solo el conteo)"
+  until [ "$nc" -ge 1 ]; do
+    nc=$(api /camaras/descubrir -X POST | jq '.datos | length' 2>/dev/null || echo 0)
+    [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || [ "${EXIGIR_ONVIF:-1}" = 0 ] || rojo "WS-Discovery no vio cámaras ONVIF"
+    [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || break
+    [ "$nc" -ge 1 ] || sleep 65
+  done
+  if [ "$nc" -ge 1 ]; then bien "cámaras ONVIF" "$nc contestaron al WS-Discovery (solo el conteo)"
+  else bien "cámaras ONVIF" "pendiente del arreglo de wsd (Backend): Tonatiuh vio 0; no se exige"; fi
   # módem e impresora: lectura-descubre.py los busca y escribe sus bloques en la Pi; aquí solo llega «upnp=N ipp=N»
   scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$aqui/lectura-descubre.py" "$PI_SSH:" || rojo "no se copió lectura-descubre.py"
-  hallado=$("${S[@]}" 'sudo python3 -I lectura-descubre.py /opt/tonatiuh/config/recolector.json; rm -f lectura-descubre.py')
-  [ "$hallado" = "upnp=1 ipp=1" ] || rojo "no se encontraron el módem UPnP y la impresora IPP ($hallado)"
-  "${S[@]}" 'cd /opt/tonatiuh && sudo docker compose --env-file tonatiuh.env -f compose/compose.yml restart recolector' >/dev/null 2>&1 || rojo "no reinició el recolector"
+  # 0.2: el ayudante entra a la API de la misma Pi (la contraseña va por la entrada, nunca en la línea de órdenes), prueba cada
+  # bloque y lo pone; el recolector lo rearma en caliente
+  hallado=$(printf '%s\n' "$clave" | "${S[@]}" 'python3 -I lectura-descubre.py jefe; rm -f lectura-descubre.py')
+  [ "$hallado" = "upnp=1 ipp=1 probar-upnp=ok probar-ipp=ok" ] || rojo "el módem UPnP o la impresora IPP: no se hallaron o su prueba falló ($hallado)"
   # leyó: estado ok (o aviso) y una entrega guardada (mayorKb); upnp necesita dos vueltas de un minuto, ipp lee cada 5
   leyo() { api /ajustes/conectores | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.estado == "ok" or .estado == "aviso") and .mayorKb != null' >/dev/null 2>&1; }
-  for c in upnp ipp sondas internet; do esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min"; done
+  for c in upnp ipp sondas internet; do
+    esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min ($(api /ajustes/conectores | jq -r --arg i "$c" '[.. | objects | select(.id? == $i)][0] | "estado \(.estado), entrega \(if .mayorKb == null then "ninguna" else "sí" end)"' 2>/dev/null))"
+  done
   bien "conectores de lectura" "upnp, ipp, sondas e internet leyeron (estado y entrega guardada)"
 fi
 

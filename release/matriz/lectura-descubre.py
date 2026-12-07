@@ -1,8 +1,9 @@
 """Corre EN la Pi de la celda pi-real-lectura (python3, solo biblioteca estándar): busca el módem (SSDP, su descripción UPnP) y
-la impresora (mDNS, _ipp._tcp) de la LAN real y escribe sus bloques en el recolector.json que se le da. Las direcciones no salen
-de la Pi: a la salida van solo conteos («upnp=1 ipp=1»). Solo pregunta por multidifusión; no escribe en ningún equipo.
-Uso: python3 -I lectura-descubre.py <recolector.json>"""
-import json, os, socket, struct, sys, time
+la impresora (mDNS, _ipp._tcp) de la LAN real y pone sus bloques de lectura por la API local de Tonatiuh (0.2: primero los
+prueba, luego PUT /conectores/{id}/bloque). Las direcciones no salen de la Pi: a la salida van solo conteos y ok/falla
+(«upnp=1 ipp=1 probar-upnp=ok probar-ipp=ok»). Solo pregunta por multidifusión; no escribe en ningún equipo; sin secretos.
+Uso: python3 -I lectura-descubre.py <usuario>   (la contraseña, por la entrada estándar)"""
+import http.client, json, socket, ssl, struct, sys, time
 
 IGD = "urn:schemas-upnp-org:device:InternetGatewayDevice:1"
 
@@ -77,17 +78,49 @@ def preguntar(destino, pedido, segundos=3):
     s.close(); return r
 
 
-def escribir(ruta, modem, descripcion, impresora):
-    c = json.load(open(ruta))
-    if modem:
-        c["modem"] = modem
+def bloques(modem, descripcion, impresora):
+    """Los bloques de lectura (campos de contrato/conectores.yaml) de lo hallado; sin secretos."""
+    b = {}
     if descripcion:
-        c["upnp"] = {"descripcion": descripcion}
+        b["upnp"] = {"modem": modem, "upnp.descripcion": descripcion}
     if impresora:
         ip, puerto, rp = impresora
-        c["impresora"] = {"ip": ip, "url": f"http://{ip}:{puerto}/{rp.lstrip('/')}"}
-    t = ruta + ".nuevo"; json.dump(c, open(t, "w"), indent=2); os.chmod(t, os.stat(ruta).st_mode & 0o777); os.replace(t, ruta)
-    return f"upnp={int(bool(descripcion))} ipp={int(bool(impresora))}"
+        b["ipp"] = {"impresora.ip": ip, "impresora.url": f"http://{ip}:{puerto}/{rp.lstrip('/')}"}
+    return b
+
+
+def poner(api, b):
+    """Prueba y pone cada bloque con api(método, ruta, cuerpo) → (código, json). Devuelve solo conteos y ok/falla."""
+    dice = [f"upnp={int('upnp' in b)}", f"ipp={int('ipp' in b)}"]
+    for id, campos in b.items():
+        _, p = api("POST", f"/conectores/{id}/probar", {"campos": campos})
+        puesto, _ = api("PUT", f"/conectores/{id}/bloque", {"campos": campos})
+        dice.append(f"probar-{id}={'ok' if p.get('ok') else 'falla'}")
+        if puesto != 200:
+            dice.append(f"poner-{id}={puesto}")   # solo el código: el cuerpo puede traer los campos
+    return " ".join(dice)
+
+
+class Local(http.client.HTTPSConnection):
+    """La puerta de esta misma Pi, con el nombre tonatiuh.local (SNI y Host) y su certificado propio (no se verifica: es local)."""
+    def connect(self):
+        s = socket.create_connection(("127.0.0.1", 443), 15)
+        self.sock = self._context.wrap_socket(s, server_hostname="tonatiuh.local")
+
+
+def api_local(usuario, contrasena):
+    ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+    galleta = []
+    def api(metodo, ruta, cuerpo):
+        c = Local("tonatiuh.local", 443, context=ctx, timeout=60)
+        h = {"Content-Type": "application/json"} | ({"Cookie": "; ".join(galleta)} if galleta else {})
+        c.request(metodo, "/api/v1" + ruta, json.dumps(cuerpo), h)
+        r = c.getresponse(); d = r.read()
+        galleta.extend(v.split(";")[0] for k, v in r.getheaders() if k.lower() == "set-cookie")
+        return r.status, (json.loads(d) if d.strip() else {})
+    if api("POST", "/sesion", {"usuario": usuario, "contrasena": contrasena})[0] != 200:
+        raise SystemExit("no se pudo entrar")
+    return api
 
 
 if __name__ == "__main__":
@@ -97,4 +130,4 @@ if __name__ == "__main__":
     desc = next((d for b, (ip, _) in preguntar(("239.255.255.250", 1900), m) if ip == modem and (d := de_ssdp(b))), None)
     q = struct.pack(">HHHHHH", 0, 0, 1, 0, 0, 0) + b"".join(bytes([len(p)]) + p.encode() for p in "_ipp._tcp.local".split(".")) + b"\0" + struct.pack(">HH", 12, 0x8001)
     imp = next((x for b, _ in preguntar(("224.0.0.251", 5353), q) for x in de_mdns(b)), None)
-    print(escribir(sys.argv[1], modem, desc, imp))
+    print(poner(api_local(sys.argv[1], sys.stdin.readline().strip()), bloques(modem, desc, imp)))

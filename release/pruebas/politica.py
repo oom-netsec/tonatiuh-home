@@ -28,6 +28,10 @@ ETIQUETA = "tonatiuh-producto"
 REQUIERE = {"nucleo": {"/mqtt", "/ajustes", "/copias", "/agentes"}, "recolector": {"/ajustes", "/wsd", "/run/descubridor"},
             "descubridor": {"/wsd", "/run/descubridor"}, "ejecutor": {"/pin"}, "mosquitto": {"/agentes", "/mqtt"}}
 TOPE_MB = 750
+# carpetas que comparten dos servicios: la ruta que dice la configuración de cada uno (release/sitio) tiene que ser donde está montada
+# esa carpeta del host. (servicio, llave, carpeta del host, la llave nombra un archivo dentro de ella)
+COMPARTIDAS = [("nucleo", "ajustes", RAIZ + "/ajustes", False), ("recolector", "ajustes", RAIZ + "/ajustes", True)]
+SITIO = {n: json.loads((R / f"release/sitio/{n}.json").read_text()) for n in ("nucleo", "recolector", "ejecutor", "descubridor")}
 PROHIBIDO = ("privileged", "cap_add", "devices", "device_cgroup_rules", "pid", "ipc", "userns_mode", "uts", "cgroup", "cgroup_parent", "volumes_from", "env_file", "extra_hosts", "build", "gpus", "credential_spec", "oom_kill_disable", "runtime", "use_api_socket", "network_mode")
 
 
@@ -42,9 +46,14 @@ def cargar(*extra):
     return json.loads(r.stdout)
 
 
-def revisar(c, tftp=False):
+def revisar(c, tftp=False, sitio=SITIO):
     mal = []
     def no(x): mal.append(x)
+    for n, llave, host, archivo in COMPARTIDAS:
+        donde = {v["target"] for v in c["services"][n].get("volumes", []) if v.get("source") == host}
+        dice = sitio[n].get(llave)
+        if dice and archivo: dice = dice.rsplit("/", 1)[0]
+        if dice not in donde: no(f"{n}: su configuración dice «{llave}» en {dice}, pero {host} está montada en {sorted(donde)}")
     if c.get("name") != ETIQUETA: no(f"proyecto de compose {c.get('name')}")
     if set(c["services"]) != set(UID): no(f"servicios: {sorted(c['services'])}")
     for n, s in c["services"].items():
@@ -160,5 +169,9 @@ if __name__ == "__main__":
         c = copy.deepcopy(base); romper(c)
         if not revisar(c): print(f"  ✗ pasó y no debía: {nombre}"); fallos += 1
     if not revisar(cargar("compose.tftp.yml")): print("  ✗ pasó y no debía: tftp sin permiso"); fallos += 1
+    sin = copy.deepcopy(SITIO); sin["nucleo"].pop("ajustes", None)
+    if not revisar(base, sitio=sin): print("  ✗ pasó y no debía: nucleo.json sin «ajustes»"); fallos += 1
+    otro = copy.deepcopy(base); next(v for v in otro["services"]["recolector"]["volumes"] if v["source"].endswith("/ajustes")).update(target="/otro")
+    if not revisar(otro): print("  ✗ pasó y no debía: el recolector monta los ajustes en otro lado"); fallos += 1
     print(f"  ✓ {len(MALOS) + 1} casos malos en rojo; memoria {sum(int(x['mem_limit']) for x in base['services'].values()) // 2**20} MB de {TOPE_MB}") if not fallos else None
     sys.exit(bool(fallos))

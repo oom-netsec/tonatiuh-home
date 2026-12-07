@@ -169,9 +169,9 @@ sobra=$("${S[@]}" 'while read -r tipo valor; do
     esac
   done; true' <"$T/manifiesto.txt" | wc -l)
 [ "$sobra" = 0 ] || rojo "desinstalar dejó $sobra cosas del manifiesto"
-# sin reiniciar: ni docker0 ni reglas de Docker (solo se cuentan renglones)
-red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1; command -v iptables >/dev/null && for t in filter nat raw mangle; do sudo iptables -t $t -S 2>/dev/null | grep -i docker; done
-  command -v nft >/dev/null && sudo nft list ruleset 2>/dev/null | grep -i docker; } | wc -l')
+# sin reiniciar: ni docker0 ni las reglas de dockerd (DOCKER-USER es del usuario y se queda; solo se cuentan renglones)
+red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1; command -v iptables >/dev/null && for t in filter nat raw mangle; do sudo iptables -t $t -S 2>/dev/null | grep -i docker | grep -v DOCKER-USER; done
+  command -v nft >/dev/null && sudo nft list ruleset 2>/dev/null | grep -i docker | grep -v DOCKER-USER; } | wc -l')
 [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker sin reiniciar"
 quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l)
 [ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"

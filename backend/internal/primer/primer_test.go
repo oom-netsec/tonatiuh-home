@@ -230,7 +230,7 @@ func TestReabrirSinPIN(t *testing.T) {
 	if err != nil || q.Pendiente() || q.Reanudado() {
 		t.Fatal(err)
 	}
-	if err := q.Reabrir(); err != nil { // el ejecutor dijo que no hay PIN
+	if err := q.Revisar(func() (bool, error) { return true, nil }); err != nil { // el ejecutor dijo que no hay PIN
 		t.Fatal(err)
 	}
 	if !q.Pendiente() || !q.Reanudado() {
@@ -251,7 +251,7 @@ func TestReabrirSinPIN(t *testing.T) {
 	if err != nil || q.Terminar(g) != nil || q.Pendiente() {
 		t.Fatal(err)
 	}
-	if err := q.Reabrir(); err != nil || !q.Pendiente() {
+	if err := q.Revisar(func() (bool, error) { return true, nil }); err != nil || !q.Pendiente() {
 		t.Fatal("se puede volver a reanudar si otra vez falta el PIN")
 	}
 }

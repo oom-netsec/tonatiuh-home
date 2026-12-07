@@ -183,7 +183,7 @@ func TestReanudarNoCreaOtraCuenta(t *testing.T) {
 	b.bien(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/reclamar", cuerpo: map[string]any{"codigo": c}}, &f)
 	b.bien(pedido{metodo: "POST", ruta: prefijo + "/primer-arranque/terminar", cuerpo: map[string]any{"ficha": f.Ficha, "admin": map[string]any{"usuario": "duena", "contrasena": "una-contrasena-larga"}, "pin": "24681357"}}, nil)
 	b.ej.fijado = "" // el ejecutor perdió el PIN (o nunca lo guardó)
-	if err := b.s.Primer.Reabrir(); err != nil {
+	if err := b.s.Primer.Revisar(func() (bool, error) { return true, nil }); err != nil {
 		t.Fatal(err)
 	}
 	d, _ := os.ReadFile(filepath.Join(b.datos, "nueva", primer.ArchivoCodigo))

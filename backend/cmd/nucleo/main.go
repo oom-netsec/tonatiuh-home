@@ -743,15 +743,23 @@ func (a *avisador) avisos() vivo.Avisos {
 // revisarPIN: con la cuenta admin creada y el ejecutor sin PIN (por ejemplo, no contestó al terminar el asistente), el asistente se
 // reanuda con un código nuevo para fijarlo; si no, el panel quedaría sin PIN y sin asistente. Si el ejecutor no contesta, no se sabe.
 func revisarPIN(ctx context.Context, e acciones.Ejecutor, hayAdmin func(context.Context) (bool, error), p *primer.Primer) error {
-	var x map[string]bool
-	if err := e.Pedir(ctx, "GET", "/salud", nil, &x); err != nil {
-		return err
+	sinPIN := func() (bool, error) {
+		c, fin := context.WithTimeout(ctx, 10*time.Second) // bajo el candado del primer arranque: que no lo retenga de más
+		defer fin()
+		var x map[string]bool
+		if err := e.Pedir(c, "GET", "/salud", nil, &x); err != nil {
+			return false, err
+		}
+		return !x["pin"], nil
 	}
-	if x["pin"] || p.Pendiente() {
-		return nil
-	}
-	if si, err := hayAdmin(ctx); err != nil || !si {
-		return err
-	}
-	return p.Reabrir()
+	// Todo bajo el candado de terminar: una lectura de antes de que el asistente fijara el PIN y cerrara no puede reabrirlo.
+	return p.Revisar(func() (bool, error) {
+		if si, err := sinPIN(); err != nil || !si {
+			return false, err
+		}
+		if si, err := hayAdmin(ctx); err != nil || !si {
+			return false, err
+		}
+		return sinPIN() // otra vez, justo antes de reabrir
+	})
 }

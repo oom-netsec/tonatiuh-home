@@ -86,13 +86,18 @@ func (p *Primer) nuevo(reanudado bool) error {
 	return p.guardar()
 }
 
-// Reabrir el asistente cuando ya hay admin pero falta el PIN (el ejecutor no lo tiene): código nuevo, y al terminar solo se fija el PIN.
-// Si ya está pendiente, no hace nada.
-func (p *Primer) Reabrir() error {
+// Revisar, bajo el mismo candado que Hacer (terminar no puede pasar en medio): con el asistente ya terminado, f mira si hay que
+// reabrirlo (hay admin pero el ejecutor no tiene PIN), y si dice que sí, se reabre con un código nuevo; al terminar solo se fija el
+// PIN. Con el asistente abierto no hace nada.
+func (p *Primer) Revisar(f func() (reabrir bool, err error)) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !p.e.Terminado {
 		return nil
+	}
+	si, err := f()
+	if err != nil || !si {
+		return err
 	}
 	return p.nuevo(true)
 }

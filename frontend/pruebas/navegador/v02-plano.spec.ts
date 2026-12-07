@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { entrar, expect, ir, test, uid } from './base';
 
 // Un PNG de 2×1 píxeles, sin metadatos.
-const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000002000000010806000000f478d4fa0000000d49444154789c63f8cf00000001000101005bb0e3b00000000049454e44ae426082', 'hex');
+const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000002000000010806000000f4227f8a0000000e49444154789c63f8cfc00042ff010ff903fd851199760000000049454e44ae426082', 'hex');
 const subir = (page: Page, nombre: string, mimeType: string, buffer: Buffer) => page.locator('input[type=file][accept*="image/png"]').setInputFiles({ name: nombre, mimeType, buffer });
 const marca = (page: Page, nombre: string) => page.getByRole('button', { name: `Mover ${nombre}` });
 const centro = async (page: Page, nombre: string) => { const b = (await marca(page, nombre).locator('circle').boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };

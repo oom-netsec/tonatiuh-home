@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -186,6 +187,18 @@ type Piso struct {
 	Muros    [][]float64 `json:"muros"`
 	Cuartos  []Cuarto    `json:"cuartos"`
 	Dibujo   Dibujo      `json:"dibujo"`
+	AnchoCm  *int        `json:"anchoCm,omitempty"` // 0.2: las medidas que estiran la imagen de fondo; nulas en un piso de antes
+	FondoCm  *int        `json:"fondoCm,omitempty"`
+	Fondo    *Fondo      `json:"fondo,omitempty"` // lo que se sabe de su imagen de fondo; el archivo lo guarda el servidor
+}
+
+// Fondo: la imagen de fondo de un piso, ya saneada.
+type Fondo struct {
+	Tipo     string    `json:"tipo"`
+	Bytes    int       `json:"bytes"`
+	Ancho    *int      `json:"ancho"`
+	Alto     *int      `json:"alto"`
+	Cambiado time.Time `json:"cambiado"`
 }
 
 // Cuarto con su contorno real (Puntos) y cómo se pinta en el plano imprimible.

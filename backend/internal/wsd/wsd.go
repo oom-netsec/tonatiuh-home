@@ -158,7 +158,8 @@ func limpio(s string) string {
 	return s
 }
 
-// Escribir el resultado en la carpeta, entero o nada (temporal y rename).
+// Escribir el resultado en la carpeta, entero o nada (temporal y rename). 0640: lo escribe el descubridor y lo lee el recolector, otro
+// usuario del mismo grupo (CreateTemp lo deja en 0600).
 func Escribir(carpeta string, r Resultado) error {
 	d, err := json.Marshal(r)
 	if err != nil {
@@ -169,7 +170,7 @@ func Escribir(carpeta string, r Resultado) error {
 		return err
 	}
 	_, err = f.Write(d)
-	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+	if err = errors.Join(err, f.Chmod(0o640), f.Sync(), f.Close()); err != nil {
 		return errors.Join(err, os.Remove(f.Name()))
 	}
 	return os.Rename(f.Name(), filepath.Join(carpeta, Archivo))

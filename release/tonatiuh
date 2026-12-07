@@ -267,6 +267,8 @@ poner_motor() {
       exit 3
     fi
   fi
+  # el paquete de Docker crea el grupo «docker» y quitarlo no lo borra: si no existía, es nuestro
+  [ "$MOTOR_DISTRO" != docker ] || grep -q '^docker:' "$SIS/etc/group" 2>/dev/null || anotar grupo docker
   # shellcheck disable=SC2046  # una palabra por paquete
   instalar_paquetes $(paquetes_motor)
   case $MOTOR_DISTRO:$INIT in
@@ -567,6 +569,30 @@ parar_motor() {
   fi
 }
 
+# quitar_red_docker: lo que el Docker que instaló Tonatiuh dejó en la red al pararse y solo se iría al reiniciar: docker0 y sus
+# reglas (cadenas DOCKER*, los saltos a ellas y lo que nombra docker0, en iptables o en la tabla nft de Docker). Lo demás no se toca.
+# shellcheck disable=SC2120  # sus "$@" son los de «set --» con cada regla, no argumentos
+quitar_red_docker() {
+  printf '%s\n' "$lista" | grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' || return 0
+  for ipt in iptables ip6tables; do
+    command -v "$ipt" >/dev/null 2>&1 || continue
+    for t in filter nat raw mangle; do
+      r=$("$ipt" -t "$t" -S 2>/dev/null) || continue
+      printf '%s\n' "$r" | grep -E '^-A ' | grep -vE '^-A DOCKER' | grep -E -- '-j DOCKER|docker0' | while read -r x; do
+        eval "set -- ${x#-A }"   # el renglón ya viene citado por iptables -S
+        "$ipt" -t "$t" -D "$@" >/dev/null 2>&1 || true
+      done
+      cadenas=$(printf '%s\n' "$r" | sed -n 's/^-N \(DOCKER[A-Za-z0-9_-]*\)$/\1/p')
+      for c in $cadenas; do "$ipt" -t "$t" -F "$c" >/dev/null 2>&1 || true; done
+      for c in $cadenas; do "$ipt" -t "$t" -X "$c" >/dev/null 2>&1 || true; done
+    done
+  done
+  if command -v nft >/dev/null 2>&1; then
+    for f in ip ip6; do ! nft list table "$f" docker-bridges >/dev/null 2>&1 || nft delete table "$f" docker-bridges || true; done
+  fi
+  ! ip link show docker0 >/dev/null 2>&1 || ip link delete docker0 >/dev/null 2>&1 || true
+}
+
 # quitar_arrastre: lo que trajo el motor de arrastre se va, salvo lo que algo ajeno necesita; lo decide el gestor, no una regla
 # casera (alternativas, ciclos y orden de quitado los resuelve él). Nada que no esté anotado se toca.
 quitar_arrastre() {
@@ -681,12 +707,13 @@ desinstalar() {
             for x in $h; do nft delete rule inet filter input handle "$x"; done ;;
           iptables) iptables -D INPUT -p tcp --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
-      estado) ;;   # después de los paquetes: mientras el demonio siga instalado, lo vuelve a crear
+      estado | grupo) ;;   # después de los paquetes: mientras el demonio siga instalado, lo vuelve a crear
       paquete) ;;   # todos juntos, abajo: el gestor resuelve el orden entre ellos
     esac
   done
   if [ "$MOTOR_SE_QUEDA" = 0 ]; then
     parar_motor
+    quitar_red_docker
     for g in apt dnf zypper pacman apk; do
       ps=$(printf '%s\n' "$lista" | sed -n "s/^paquete $g://p" | tr '\n' ' ')
       [ -n "$ps" ] || continue
@@ -698,6 +725,7 @@ desinstalar() {
       esac >/dev/null 2>&1 || decir "No se pudieron quitar todos los paquetes del motor ($g: $ps); quítalos a mano."
     done
     quitar_arrastre
+    printf '%s\n' "$lista" | sed -n 's/^grupo //p' | while read -r g; do groupdel "$g" >/dev/null 2>&1 || delgroup "$g" >/dev/null 2>&1 || true; done   # delgroup: busybox (Alpine)
     # el estado que el motor creó al correr (solo lo que no existía al instalar), ya con sus paquetes fuera
     printf '%s\n' "$lista" | sed -n 's/^estado //p' | while read -r d; do rm -rf "$d"; done
   fi
@@ -711,7 +739,7 @@ desinstalar() {
   [ -d "$RAIZ" ] && printf '%s\n' "$lista" | sed '1!G;h;$!d' | while read -r tipo valor; do
     case $tipo in
       dir | archivo) [ ! -e "$valor" ] || anotar "$tipo" "$valor" ;;
-      paquete | arrastre | estado) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
+      paquete | arrastre | estado | grupo) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
     esac
   done
   if [ "$BORRAR" = 1 ]; then decir "Desinstalado, con los datos."; else decir "Desinstalado. Los datos siguen en $RAIZ."; fi

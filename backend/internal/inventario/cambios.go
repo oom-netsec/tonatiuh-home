@@ -70,7 +70,8 @@ type cambio struct {
 	grupo   string
 	revs    []Revision
 	despues []func()
-	otro    bool // cambió algo que no lleva revisión (la red, los pisos): la foto se vuelve a leer
+	otro    bool              // cambió algo que no lleva revisión (la red, los pisos): la foto se vuelve a leer
+	asiento *bitacora.Asiento // 0.2: lo que va a la bitácora cuando no hay revisión (los pisos)
 }
 
 func (v *Inventario) cambiar(ctx context.Context, a Actor, que, objeto string, f func(*cambio) error) ([]Revision, error) {
@@ -94,6 +95,11 @@ func (v *Inventario) cambiar(ctx context.Context, a Actor, que, objeto string, f
 			return err
 		}
 		if len(c.revs) == 0 {
+			if c.asiento != nil {
+				x := *c.asiento
+				x.Quien, x.Desde = a.Quien, a.Desde
+				return v.bit.Anotar(ctx, tx, x)
+			}
 			return nil
 		}
 		r := c.revs[0]

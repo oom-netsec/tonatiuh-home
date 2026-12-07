@@ -155,6 +155,7 @@ bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra;
 sobra=$("${S[@]}" 'while read -r tipo valor; do
     case $tipo in
       archivo | dir | estado) [ ! -e "$valor" ] || echo "$valor" ;;
+      grupo) ! grep -q "^$valor:" /etc/group || echo "grupo $valor" ;;
       paquete | arrastre) g=${valor%%:*} p=${valor#*:}   # en una VM recién hecha, nada ajeno necesita lo de arrastre
         case $g in
           apt) dpkg-query -W -f "\${Status}" "$p" 2>/dev/null | grep -q "ok installed" && echo "paquete $p" ;;
@@ -165,7 +166,16 @@ sobra=$("${S[@]}" 'while read -r tipo valor; do
     esac
   done; true' <"$T/manifiesto.txt")
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
+# si se fue un Docker que puso Tonatiuh, sin reiniciar tampoco quedan docker0 ni sus reglas (iptables o nft)
+red=0
+if grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then
+  red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1
+    for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -iE "docker"; done; done
+    command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker"; } | wc -l')
+  [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker (docker0 o reglas) sin reiniciar"
+  red="; docker0 y reglas de Docker: ninguna"
+fi
 quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true')
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes, volúmenes o redes: $quedan"
-bien "desinstalado" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; nada con la etiqueta en el motor"
+bien "desinstalado" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; nada con la etiqueta en el motor${red#0}"
 verde=1; echo "  ✓ $celda: verde"

@@ -206,13 +206,19 @@ func leerFoto(ctx context.Context, c base.Consultor) (*Foto, error) {
 	if err := recorrer(ctx, c, func(r *sql.Rows) error {
 		var p Piso
 		var muros, cuartos, dibujo string
-		if err := r.Scan(&p.ID, &p.Titulo, &p.AlturaCm, &muros, &cuartos, &dibujo); err != nil {
+		var fondo sql.NullString
+		if err := r.Scan(&p.ID, &p.Titulo, &p.AlturaCm, &muros, &cuartos, &dibujo, &p.AnchoCm, &p.FondoCm, &fondo); err != nil {
 			return err
 		}
 		f.Pisos = append(f.Pisos, p)
 		u := &f.Pisos[len(f.Pisos)-1]
-		return errors.Join(json.Unmarshal([]byte(muros), &u.Muros), json.Unmarshal([]byte(cuartos), &u.Cuartos), json.Unmarshal([]byte(dibujo), &u.Dibujo))
-	}, "SELECT id, titulo, altura_cm, muros, cuartos, dibujo FROM pisos ORDER BY orden"); err != nil {
+		err := errors.Join(json.Unmarshal([]byte(muros), &u.Muros), json.Unmarshal([]byte(cuartos), &u.Cuartos), json.Unmarshal([]byte(dibujo), &u.Dibujo))
+		if fondo.Valid {
+			u.Fondo = &Fondo{}
+			err = errors.Join(err, json.Unmarshal([]byte(fondo.String), u.Fondo))
+		}
+		return err
+	}, "SELECT id, titulo, altura_cm, muros, cuartos, dibujo, ancho_cm, fondo_cm, fondo FROM pisos ORDER BY orden"); err != nil {
 		return nil, err
 	}
 	var red string

@@ -142,12 +142,12 @@ func TestPanicoEnContinuoTambienEsperaMasCadaVez(t *testing.T) {
 
 func TestElServidorDiceComoVaCadaConector(t *testing.T) {
 	dos := 2
-	h := Servidor(casa.Almacen{Carpeta: t.TempDir()}, nil, nil, func() []EstadoConector {
+	h := Servidor(casa.Almacen{Carpeta: t.TempDir()}, nil, nil, estados(func() []EstadoConector {
 		return []EstadoConector{{ID: "cisco-ios", Estado: "corre", Falta: []string{}, MayorKb: &dos}, {ID: "bambu", Estado: "incompleto", Falta: []string{"BAMBU_TOKEN"}, Error: "falta BAMBU_TOKEN"}}
-	}, "")
+	}), "")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/conectores", nil))
-	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `[{"id":"cisco-ios","estado":"corre","falta":[],"mayorKb":2},{"id":"bambu","estado":"incompleto","falta":["BAMBU_TOKEN"],"error":"falta BAMBU_TOKEN","mayorKb":null}]` {
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `[{"id":"cisco-ios","estado":"corre","falta":[],"mayorKb":2,"bloque":null,"armado":null},{"id":"bambu","estado":"incompleto","falta":["BAMBU_TOKEN"],"error":"falta BAMBU_TOKEN","mayorKb":null,"bloque":null,"armado":null}]` {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
@@ -195,14 +195,14 @@ func TestPanicoEnElSegundoDeGracia(t *testing.T) {
 // Descubrir cámaras: sin carpeta, no está; pedir deja «pedir» y espera a que quien pregunta en la LAN escriba; a lo más una vez
 // por minuto.
 func TestDescubrirCamaras(t *testing.T) {
-	sin := Servidor(casa.Almacen{Carpeta: t.TempDir()}, nil, nil, func() []EstadoConector { return nil }, "")
+	sin := Servidor(casa.Almacen{Carpeta: t.TempDir()}, nil, nil, estados(nil), "")
 	w := httptest.NewRecorder()
 	sin.ServeHTTP(w, httptest.NewRequest("POST", "/camaras/descubrir", nil))
 	if w.Code != 503 {
 		t.Fatal(w.Code, w.Body)
 	}
 	d := t.TempDir()
-	h := Servidor(casa.Almacen{Carpeta: t.TempDir()}, nil, nil, func() []EstadoConector { return nil }, d)
+	h := Servidor(casa.Almacen{Carpeta: t.TempDir()}, nil, nil, estados(nil), d)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/camaras/descubiertas", nil))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"camaras":[]`) {
@@ -228,4 +228,20 @@ func TestDescubrirCamaras(t *testing.T) {
 	if w.Code != 429 {
 		t.Fatal("dos veces en un minuto:", w.Code)
 	}
+}
+
+// estados: un Conectores que solo dice cómo va cada uno.
+type estados func() []EstadoConector
+
+func (e estados) Estados() []EstadoConector {
+	if e == nil {
+		return nil
+	}
+	return e()
+}
+func (estados) Puestos() map[string]bool                 { return nil }
+func (estados) CambiarSecretos(map[string]*string) error { return nil }
+func (estados) Heredados() map[string]map[string]any     { return nil }
+func (estados) Probar(context.Context, string, map[string]any, map[string]*string) Prueba {
+	return Prueba{}
 }

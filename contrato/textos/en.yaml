@@ -777,3 +777,5 @@ error.plano.fondo_tipo: "Only PNG, JPEG or SVG"
 error.plano.fondo_ilegible: "The image can't be read"
 error.plano.pisos: "The floors aren't valid: {motivo}"
 error.plano.sin_fondo: "That floor has no background"
+error.plano.piso_no_existe: "That floor doesn't exist"
+error.plano.demasiados_pisos: {one: "At most {n} floor", other: "At most {n} floors"}

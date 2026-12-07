@@ -443,5 +443,11 @@ test("pared: fondo de hasta 2 MB en PNG, JPEG o SVG, y los pisos en el formato d
   assert.deepEqual(Object.keys(porId.fondoPiso.responses["200"].content), tipos);
   assert.equal(porId.importarPisos.requestBody.content["application/json"].schema.items.$ref, "#/components/schemas/Piso");
   assert.ok(!S.Piso.required.includes("fondo"), "un piso de antes, sin fondo, sigue valiendo");
-  for (const id of ["ponerFondoPiso", "quitarFondoPiso", "importarPisos"]) assert.deepEqual(porId[id]["x-roles"], ["admin"], id);
+  for (const id of ["ponerFondoPiso", "quitarFondoPiso", "importarPisos", "crearPiso", "editarPiso", "quitarPiso"]) assert.deepEqual(porId[id]["x-roles"], ["admin"], id);
+  const cab = porId.fondoPiso.responses["200"].headers;
+  assert.deepEqual(cab["Content-Security-Policy"].schema.enum, ["sandbox; default-src 'none'; style-src 'unsafe-inline'"], "un SVG abierto directo no ejecuta nada");
+  assert.deepEqual(cab["X-Content-Type-Options"].schema.enum, ["nosniff"]);
+  assert.deepEqual(S.PisoNuevo.required.sort(), ["anchoCm", "fondoCm", "titulo"], "un piso vacío: nombre y medidas; sin cuartos");
+  assert.ok(!S.Piso.required.includes("anchoCm") && S.Piso.properties.anchoCm.nullable, "un piso de antes no trae medidas");
+  assert.match(S.BloqueNuevo.properties.secretos.description, /no viene, se queda como está.*null lo quita.*texto lo reemplaza/s);
 });

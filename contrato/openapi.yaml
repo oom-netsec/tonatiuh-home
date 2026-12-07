@@ -347,6 +347,36 @@ paths:
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+    post:
+      operationId: crearPiso
+      summary: 'Pared desde cero: un piso vacío con su nombre, su orden y sus medidas'
+      description: 'Sin cuartos ni muros: se dibujan después, encima, y son opcionales. anchoCm y fondoCm son las medidas del piso, las que estiran la imagen de fondo. El id lo pone el núcleo. Queda en la bitácora'
+      tags:
+      - casa
+      x-roles:
+      - admin
+      x-pin: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PisoNuevo'
+      responses:
+        '201':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Piso'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
   /casa/presencia:
     get:
       operationId: presencia
@@ -3776,7 +3806,7 @@ paths:
     put:
       operationId: ponerBloqueConector
       summary: Poner o cambiar el bloque de lectura de un conector; el recolector rearma solo ese
-      description: 'Admin, sin PIN: no escribe en ningún aparato. Los campos se validan contra su tipo (TipoConector). Un secreto con valor se guarda cifrado; con null se quita; si no viene, se queda como estaba. Los secretos nunca se devuelven. Queda en la bitácora sin valores. Un conector del ejecutor o que no existe: 404'
+      description: 'Admin, sin PIN: no escribe en ningún aparato. Los campos se validan contra su tipo (TipoConector). Por secreto: si no viene, se queda como está; null lo quita; un texto lo reemplaza (se guarda cifrado). Así se cambian los campos sin volver a pedir las contraseñas. Los secretos nunca se devuelven. Queda en la bitácora sin valores. Un conector del ejecutor o que no existe: 404'
       tags:
       - conectores
       x-roles:
@@ -3861,6 +3891,64 @@ paths:
           $ref: '#/components/responses/E429'
         '503':
           $ref: '#/components/responses/E503'
+  /casa/pisos/{piso}:
+    parameters:
+    - name: piso
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-z0-9][a-z0-9_-]{0,23}$
+    put:
+      operationId: editarPiso
+      summary: Cambiar nombre, orden o medidas de un piso (sus cuartos, muros y fondo se quedan)
+      tags:
+      - casa
+      x-roles:
+      - admin
+      x-pin: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PisoNuevo'
+      responses:
+        '200':
+          description: Hecho
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Piso'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+    delete:
+      operationId: quitarPiso
+      summary: Quitar un piso (con su fondo); sus equipos se quedan sin lugar
+      tags:
+      - casa
+      x-roles:
+      - admin
+      x-pin: false
+      responses:
+        '204':
+          description: Hecho
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
   /casa/pisos/importar:
     post:
       operationId: importarPisos
@@ -3909,6 +3997,7 @@ paths:
     get:
       operationId: fondoPiso
       summary: La imagen de fondo del piso, ya saneada
+      description: 'Se sirve con su tipo (image/png, image/jpeg o image/svg+xml), Content-Security-Policy «sandbox; default-src ''none''; style-src ''unsafe-inline''» y X-Content-Type-Options «nosniff», además del saneado: aunque se abra directo en el navegador, un SVG no ejecuta nada ni carga nada de fuera'
       tags:
       - casa
       x-roles:
@@ -3919,6 +4008,19 @@ paths:
       responses:
         '200':
           description: Hecho
+          headers:
+            Content-Security-Policy:
+              required: true
+              schema:
+                type: string
+                enum:
+                - sandbox; default-src 'none'; style-src 'unsafe-inline'
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                enum:
+                - nosniff
           content:
             image/png:
               schema:
@@ -6786,6 +6888,13 @@ components:
             type: array
             items:
               type: number
+        anchoCm:
+          type: integer
+          nullable: true
+          description: 'Medidas del piso (0.2): las que estiran la imagen de fondo. Nulas en un piso de antes: salen de sus muros'
+        fondoCm:
+          type: integer
+          nullable: true
         fondo:
           allOf:
           - $ref: '#/components/schemas/FondoPiso'
@@ -9966,7 +10075,7 @@ components:
           maxProperties: 16
         secretos:
           type: object
-          description: 'Nombre → valor (se guarda cifrado) o null (se quita). Lo que no viene se queda como estaba'
+          description: 'Por secreto: si no viene, se queda como está (el asistente puede cambiar los campos sin volver a pedir contraseñas); null lo quita; un texto lo reemplaza (se guarda cifrado)'
           maxProperties: 8
           additionalProperties:
             type: string
@@ -10044,6 +10153,31 @@ components:
       - duracionMs
       - leido
       - error
+    PisoNuevo:
+      type: object
+      additionalProperties: false
+      properties:
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 40
+        orden:
+          type: integer
+          minimum: 0
+          maximum: 7
+          description: Su lugar entre los pisos, de 0 (el primero); si falta, al final. Los demás se recorren
+        anchoCm:
+          type: integer
+          minimum: 100
+          maximum: 100000
+        fondoCm:
+          type: integer
+          minimum: 100
+          maximum: 100000
+      required:
+      - titulo
+      - anchoCm
+      - fondoCm
     FondoPiso:
       type: object
       additionalProperties: false

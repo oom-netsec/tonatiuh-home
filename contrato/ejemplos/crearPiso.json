@@ -1,0 +1,10 @@
+{
+ "id": "p2",
+ "titulo": "Planta alta",
+ "alturaCm": 260,
+ "anchoCm": 800,
+ "fondoCm": 1000,
+ "muros": [],
+ "fondo": null,
+ "cuartos": []
+}

@@ -27,11 +27,11 @@ Agregar aparato (lado de lectura) y Pared con el plano de cada casa. Lo del ejec
 **Nuevo: agregar aparato**
 - `GET /conectores/tipos` → `[TipoConector]`: de cada conector de lectura, sus campos (`nombre`, `tipo`, `opcional`) y sus secretos (`nombre`, `opcional`), sacados de `conectores.yaml`; además `deFabrica`, `saleAInternet`, `reconoce`, `tope` y `noSabe`.
   - Los campos de la instalación no salen: los de tipo `ruta`, `go2rtc` y `syslog.escucha`, que pone el instalador.
-  - Cada campo y cada secreto trae su texto: `conector.campo.<nombre con _ y en minúsculas>` y `conector.secreto.<nombre en minúsculas>`.
+  - Cada campo y cada secreto trae `etiqueta`, lo que se enseña en español, y su texto en `textos.etiqueta`: `conector.campo.<nombre con _ y en minúsculas>` y `conector.secreto.<nombre en minúsculas>`. `nombre` es la clave técnica del bloque (`impresora.url`) y nunca se traduce.
 - `GET /conectores/bloques` → `[BloqueConector]`: los bloques puestos con sus campos; de cada secreto solo si está puesto (`true`/`false`), nunca su valor.
 - `PUT /conectores/{conector}/bloque` `{campos, secretos?}` → `BloqueConector`.
   - Los campos se validan contra su tipo; uno de más: 400 `error.conector.de_mas`; uno mal: 400 `error.conector.campo`.
-  - Un secreto con valor se guarda cifrado; con `null` se quita; si no viene, se queda.
+  - Por secreto: si no viene, se queda como está (el asistente cambia los campos sin volver a pedir contraseñas); `null` lo quita; un texto lo reemplaza (se guarda cifrado).
   - Queda en la bitácora sin valores. El recolector rearma solo ese conector.
 - `DELETE /conectores/{conector}/bloque` → 204: el conector se apaga, o vuelve a lo de fábrica si es de fábrica.
 - `POST /conectores/{conector}/probar` `{campos, secretos?}` → `PruebaConector {ok, duracionMs, leido: [{fuente, conteo, version}], error}`.
@@ -47,6 +47,13 @@ Agregar aparato (lado de lectura) y Pared con el plano de cada casa. Lo del ejec
   - Se guarda saneada: sin metadatos; un SVG sin scripts, manejadores de eventos, `foreignObject` ni referencias externas.
   - Errores: `error.plano.fondo_grande`, `error.plano.fondo_tipo` y `error.plano.fondo_ilegible`.
 - `GET /casa/pisos/{piso}/fondo` → la imagen saneada (admin, lector y pared); sin fondo, 404 `error.plano.sin_fondo`. `DELETE` lo quita.
+- `GET /casa/pisos/{piso}/fondo` sirve un SVG con `Content-Type: image/svg+xml`, `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'` y `X-Content-Type-Options: nosniff`, además del saneado: abierto directo en el navegador, no ejecuta nada.
+- Pared desde cero:
+  - `POST /casa/pisos` `PisoNuevo {titulo, orden?, anchoCm, fondoCm}` → 201 `Piso`: un piso vacío, sin cuartos ni muros. El id lo pone el núcleo.
+  - `PUT /casa/pisos/{piso}` (el mismo cuerpo) cambia nombre, orden o medidas; sus cuartos, muros y fondo se quedan.
+  - `DELETE /casa/pisos/{piso}` lo quita con su fondo; sus equipos se quedan sin lugar.
+  - Hasta 8 pisos (`error.plano.demasiados_pisos`); uno que no existe: 404 `error.plano.piso_no_existe`.
+- `Piso` trae `anchoCm` y `fondoCm`, las medidas que estiran la imagen de fondo; los cuartos dibujados van encima y son opcionales. Nulas en un piso de antes: salen de sus muros.
 - `Piso` trae `fondo` (opcional; nulo, sin fondo).
 - La posición de cada equipo es la de siempre: `PUT /equipos/{equipo}/lugar` con su `piso`, `x` e `y`.
 

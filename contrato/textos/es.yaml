@@ -778,3 +778,5 @@ error.plano.fondo_tipo: {datos: {}, texto: "Solo PNG, JPEG o SVG"}
 error.plano.fondo_ilegible: {datos: {}, texto: "La imagen no se entiende"}
 error.plano.pisos: {datos: {motivo: cadena}, texto: "Los pisos no son válidos: {motivo}"}
 error.plano.sin_fondo: {datos: {}, texto: "Ese piso no tiene fondo"}
+error.plano.piso_no_existe: {datos: {}, texto: "Ese piso no existe"}
+error.plano.demasiados_pisos: {datos: {n: entero}, texto: {one: "A lo más {n} piso", other: "A lo más {n} pisos"}}

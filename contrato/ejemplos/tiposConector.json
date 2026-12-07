@@ -16,10 +16,11 @@
   "campos": [
    {
     "nombre": "impresora.url",
+    "etiqueta": "URL IPP de la impresora, por ejemplo http://192.0.2.6:631/ipp/print",
     "tipo": "url",
     "opcional": true,
     "textos": {
-     "nombre": {
+     "etiqueta": {
       "clave": "conector.campo.impresora_url",
       "datos": {}
      }
@@ -27,10 +28,11 @@
    },
    {
     "nombre": "impresora.ip",
+    "etiqueta": "IP de la impresora",
     "tipo": "ip",
     "opcional": true,
     "textos": {
-     "nombre": {
+     "etiqueta": {
       "clave": "conector.campo.impresora_ip",
       "datos": {}
      }
@@ -69,26 +71,48 @@
   "campos": [
    {
     "nombre": "switch.host",
+    "etiqueta": "IP del switch (SNMPv3, solo lectura)",
     "tipo": "ip",
-    "opcional": false
+    "opcional": false,
+    "textos": {
+     "etiqueta": {
+      "clave": "conector.campo.switch_host",
+      "datos": {}
+     }
+    }
    },
    {
     "nombre": "switch.puerto",
+    "etiqueta": "Puerto SNMP; vacío es 161",
     "tipo": "puerto",
-    "opcional": true
+    "opcional": true,
+    "textos": {
+     "etiqueta": {
+      "clave": "conector.campo.switch_puerto",
+      "datos": {}
+     }
+    }
    },
    {
     "nombre": "switches",
+    "etiqueta": "Otros switches: clave, IP y puerto",
     "tipo": "lista",
-    "opcional": true
+    "opcional": true,
+    "textos": {
+     "etiqueta": {
+      "clave": "conector.campo.switches",
+      "datos": {}
+     }
+    }
    }
   ],
   "secretos": [
    {
     "nombre": "SW_USUARIO",
+    "etiqueta": "Usuario SNMPv3 de lectura",
     "opcional": false,
     "textos": {
-     "nombre": {
+     "etiqueta": {
       "clave": "conector.secreto.sw_usuario",
       "datos": {}
      }
@@ -96,11 +120,25 @@
    },
    {
     "nombre": "SW_AUTH",
-    "opcional": false
+    "etiqueta": "Clave de autenticación SNMPv3",
+    "opcional": false,
+    "textos": {
+     "etiqueta": {
+      "clave": "conector.secreto.sw_auth",
+      "datos": {}
+     }
+    }
    },
    {
     "nombre": "SW_PRIV",
-    "opcional": false
+    "etiqueta": "Clave de privacidad SNMPv3",
+    "opcional": false,
+    "textos": {
+     "etiqueta": {
+      "clave": "conector.secreto.sw_priv",
+      "datos": {}
+     }
+    }
    }
   ],
   "tope": {

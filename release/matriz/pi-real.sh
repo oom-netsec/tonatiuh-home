@@ -88,13 +88,18 @@ bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra;
 sobra=$("${S[@]}" 'while read -r tipo valor; do
     case $tipo in
       archivo | dir | estado) sudo test ! -e "$valor" || echo x ;;
+      grupo) ! grep -q "^$valor:" /etc/group || echo x ;;
       paquete | arrastre) dpkg-query -W -f "\${Status}" "${valor#*:}" 2>/dev/null | grep -q "ok installed" && echo x ;;   # en una Pi limpia, nada depende de lo de arrastre
     esac
   done; true' <"$T/manifiesto.txt" | wc -l)
 [ "$sobra" = 0 ] || rojo "desinstalar dejó $sobra cosas del manifiesto"
+# sin reiniciar: ni docker0 ni reglas de Docker (solo se cuentan renglones)
+red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1; command -v iptables >/dev/null && for t in filter nat raw mangle; do sudo iptables -t $t -S 2>/dev/null | grep -i docker; done
+  command -v nft >/dev/null && sudo nft list ruleset 2>/dev/null | grep -i docker; } | wc -l')
+[ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker sin reiniciar"
 quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l)
 [ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"
-bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda"
+bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker"
 
 [ "$paso" = 8 ] || rojo "solo hubo $paso de 8 pasos"
 echo "  ✓ $celda: verde"

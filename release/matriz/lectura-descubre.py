@@ -78,6 +78,16 @@ def preguntar(destino, pedido, segundos=3):
     s.close(); return r
 
 
+def reintentar(f, intentos=5, pausa=5):
+    """f() hasta que dé algo (un aparato dormido puede no contestar a la primera), a lo más «intentos» veces."""
+    for i in range(intentos):
+        if (r := f()) is not None:
+            return r
+        if i < intentos - 1:
+            time.sleep(pausa)
+    return None
+
+
 def bloques(modem, descripcion, impresora):
     """Los bloques de lectura (campos de contrato/conectores.yaml) de lo hallado; sin secretos."""
     b = {}
@@ -127,7 +137,7 @@ if __name__ == "__main__":
     modem = puerta()
     m = f"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: {IGD}\r\n\r\n".encode()
     # solo el módem: la descripción de cualquier otro aparato no sirve (el conector ignora lo ajeno al módem)
-    desc = next((d for b, (ip, _) in preguntar(("239.255.255.250", 1900), m) if ip == modem and (d := de_ssdp(b))), None)
+    desc = reintentar(lambda: next((d for b, (ip, _) in preguntar(("239.255.255.250", 1900), m) if ip == modem and (d := de_ssdp(b))), None))
     q = struct.pack(">HHHHHH", 0, 0, 1, 0, 0, 0) + b"".join(bytes([len(p)]) + p.encode() for p in "_ipp._tcp.local".split(".")) + b"\0" + struct.pack(">HH", 12, 0x8001)
-    imp = next((x for b, _ in preguntar(("224.0.0.251", 5353), q) for x in de_mdns(b)), None)
+    imp = reintentar(lambda: next((x for b, _ in preguntar(("224.0.0.251", 5353), q) for x in de_mdns(b)), None))
     print(poner(api_local(sys.argv[1], sys.stdin.readline().strip()), bloques(modem, desc, imp)))

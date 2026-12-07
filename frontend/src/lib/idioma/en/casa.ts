@@ -92,4 +92,7 @@ export default {
   enInventario: 'In the inventory',
   porAprobar: 'Pending approval',
   sinNombre: 'No name',
+  sinPlano: 'There\'s no floor plan of the house yet.',
+  ponerPlano: 'Set up the plan',
+  sinPlanoPide: 'The administrator sets it in Settings → Floor plan.',
 } as const satisfies Traduccion<typeof es>;

@@ -11,7 +11,10 @@
   const id = $props.id();
   const p = $derived(casa.pisos.find((x) => x.id === piso) ?? casa.pisos[0] ?? { id: '', titulo: '', entrada: null, muros: [] as Casa['pisos'][number]['muros'] });
   const r = usarPisos();
-  const cuartos = $derived(cuartosDe(p.id, r.datos?.find((x) => x.id === p.id)?.cuartos));
+  const delApi = $derived(r.datos?.find((x) => x.id === p.id));
+  const cuartos = $derived(cuartosDe(p.id, delApi?.cuartos));
+  // 0.2: la imagen que subió el usuario, estirada a la medida del piso y debajo de los cuartos dibujados.
+  const fondo = $derived(delApi?.fondo ? `/api/v1/casa/pisos/${encodeURIComponent(p.id)}/fondo?v=${encodeURIComponent(delApi.fondo.cambiado)}` : null);
   // Cada cuarto tapa al anterior, como en el plano de la casa: donde dos se traslapan queda un solo muro. Lo punteado va debajo.
   const enOrden = $derived([...cuartos].sort((a, b) => Number(b.estilo === 'punteado') - Number(a.estilo === 'punteado')));
   /** Vigas a lo ancho, como en la casa; huellas a lo largo de la escalera. */
@@ -21,8 +24,9 @@
 </script>
 
 <div class="hoja" class:chica>
-<svg viewBox="{-ORILLA.x} {-ORILLA.y} {casa.fondo + 2 * ORILLA.x} {casa.ancho + 2 * ORILLA.y}" role={rol} aria-label={etiqueta} data-piso={p.id}>
+<svg class:con-fondo={!!fondo} viewBox="{-ORILLA.x} {-ORILLA.y} {casa.fondo + 2 * ORILLA.x} {casa.ancho + 2 * ORILLA.y}" role={rol} aria-label={etiqueta} data-piso={p.id}>
   <defs><pattern id="{id}-rayas" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="raya-e" d="M0 0V16" /></pattern></defs>
+  {#if fondo}<image class="fondo" href={fondo} x="0" y="0" width={casa.fondo} height={casa.ancho} preserveAspectRatio="none" />{/if}
   {#each enOrden as c, i (i)}
     <polygon class="cuarto {c.estilo ?? ''}" data-cuarto={c.nombre} points={puntos(c.poligono)} />
     {#if c.estilo === 'pergola'}<path class="pergola-v" d={rayas(c.poligono, 44)} />{:else if c.tipo === 'escalera'}<path class="huella" d={rayas(c.poligono, 28)} />{/if}
@@ -48,7 +52,7 @@
 
 <style>
   svg { display: block; width: 100%; height: auto; overflow: hidden; }
-  .cuarto { fill: #16151a; stroke: #85796a; stroke-width: 5; } .cuarto.punteado { fill: #0b0b0e; stroke-dasharray: 14 10; }
+  .cuarto { fill: #16151a; stroke: #85796a; stroke-width: 5; } .con-fondo .cuarto { fill-opacity: 0.3; } .fondo { opacity: 0.85; } .cuarto.punteado { fill: #0b0b0e; stroke-dasharray: 14 10; }
   .cuarto.pergola { fill: color-mix(in srgb, var(--metal) 5%, #0e0e11); } .pergola-v { fill: none; stroke: var(--brasa); stroke-width: 5; opacity: 0.8; }
   .huella { fill: none; stroke: #35322f; stroke-width: 2.5; }
   .escalera { stroke: var(--hondo); stroke-width: 4; stroke-dasharray: 12 8; } .raya-e { stroke: var(--hondo); stroke-width: 3; opacity: 0.55; }

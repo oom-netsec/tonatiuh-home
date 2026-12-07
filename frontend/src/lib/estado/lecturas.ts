@@ -24,5 +24,5 @@ export const usarSwitches = () => usar('switches', () => pedir(api.GET('/red/swi
 export const usarPorAprobar = () => usar('por-aprobar', () => pedir(api.GET('/equipos/por-aprobar')), 'inventario');
 /** Le abre sesión al controlador (a lo más una vez por minuto): solo en Red › Wi-Fi. */
 export const usarBloqueos = () => usar('bloqueos', () => pedir(api.GET('/red/wifi/bloqueos')), 'bloqueos');
-export const usarPisos = () => usar('pisos', () => pedir(api.GET('/casa/pisos')));
+export const usarPisos = () => usar('pisos', () => pedir(api.GET('/casa/pisos')), 'casa');
 export const usarCatalogos = () => usar('catalogos', () => pedir(api.GET('/equipos/catalogos')));

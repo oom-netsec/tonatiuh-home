@@ -331,4 +331,5 @@ export default {
   pasoEscribiendo: 'escribiendo',
   pasoSacando: 'pidiendo que lo saque',
   exportarImportar: 'Exportar e importar',
+  plano: 'Plano',
 } as const;

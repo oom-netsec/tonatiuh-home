@@ -28,6 +28,8 @@ class LaCasa {
       if (mio === this.#turno && (f as { estado?: number }).estado !== 401) this.#t = setTimeout(() => void this.#pedir(() => this.vuelta++), REINTENTO);
     }
   }
+  /** Otra vez, ya: tras cambiar la geometría (importar un plano). Quien la pinta se vuelve a montar por su cuenta. */
+  async renovar(): Promise<void> { await this.#pedir(() => {}); }
   olvidar() { this.#turno++; clearTimeout(this.#t); ponerCasa(VACIA); }
 }
 export const laCasa = new LaCasa();

@@ -10293,6 +10293,7 @@ components:
           $ref: '#/components/schemas/Internet'
         problemas:
           type: integer
+          description: 'Equipos en uso caídos o con aviso. Sin equipos que vigilar (0.2), también la puerta de enlace que no contesta: cuenta uno y el estado es caido'
         porRevisar:
           type: integer
         desconocidosHoy:

@@ -3,7 +3,9 @@ package servidor
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
+	"time"
 
 	"tonatiuh/backend/internal/lectura"
 )
@@ -67,5 +69,54 @@ func TestSondasSinInventario(t *testing.T) {
 	b.recibir(lectura.Sondas, []lectura.Sonda{{Equipo: o.Objetivos[0].Equipo, OK: true}})
 	if f := b.fuenteSondas(); f.Estado != "ok" || f.Nota != nil {
 		t.Fatalf("%+v", f)
+	}
+}
+
+// Una puerta de enlace que no contesta se ve: su pérdida y su latencia son métricas como las de cualquier objetivo, y la portada la
+// cuenta como un equipo caído (con la misma marca de cambio «resumen»). La fuente sigue ok mientras la lectura funcione.
+func TestPuertaCaidaSeVe(t *testing.T) {
+	b := nuevoBanco(t)
+	b.recibir(lectura.Observados, lectura.DatosObservados{Equipos: []lectura.Observado{}, Puerta: "192.0.2.1"})
+	resumen := func() (r struct {
+		Estado    string
+		Problemas int
+	}) {
+		b.bien(pedido{metodo: "GET", ruta: prefijo + "/casa", rol: "admin"}, &r)
+		return r
+	}
+	b.recibir(lectura.Sondas, []lectura.Sonda{{Equipo: lectura.SondaPuerta, OK: true, LatenciaMs: new(2.5)}})
+	if r := resumen(); r.Estado != "ok" || r.Problemas != 0 {
+		t.Fatalf("%+v", r)
+	}
+	b.mu.Lock()
+	b.cambios = nil
+	b.mu.Unlock()
+	b.pasa(time.Minute)
+	b.recibir(lectura.Sondas, []lectura.Sonda{{Equipo: lectura.SondaPuerta, OK: false, PerdidaPct: 100}})
+	if r := resumen(); r.Estado != "caido" || r.Problemas != 1 {
+		t.Fatalf("%+v", r)
+	}
+	b.mu.Lock()
+	avisado := slices.Contains(b.cambios, "resumen")
+	b.mu.Unlock()
+	if !avisado {
+		t.Fatal("sin aviso:", b.cambios)
+	}
+	if f := b.fuenteSondas(); f.Estado != "ok" {
+		t.Fatalf("la fuente funciona: %+v", f)
+	}
+	var s struct{ Puntos []struct{ V *float64 } }
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/operacion/metricas/net.puerta.perdida", rol: "admin"}, &s)
+	if len(s.Puntos) == 0 || s.Puntos[len(s.Puntos)-1].V == nil || *s.Puntos[len(s.Puntos)-1].V != 100 {
+		t.Fatalf("%+v", s)
+	}
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/operacion/metricas/net.puerta.latencia", rol: "admin"}, &s)
+	if len(s.Puntos) == 0 {
+		t.Fatal("latencia")
+	}
+	b.pasa(time.Minute)
+	b.recibir(lectura.Sondas, []lectura.Sonda{{Equipo: lectura.SondaPuerta, OK: true}})
+	if r := resumen(); r.Estado != "ok" || r.Problemas != 0 {
+		t.Fatalf("volvió: %+v", r)
 	}
 }

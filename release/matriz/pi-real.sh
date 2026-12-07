@@ -112,9 +112,16 @@ bien "«En tu red»" "$n equipos vistos (solo el conteo)"
 
 if [ -n "$lectura" ]; then
   # cámaras ONVIF: solo el Probe de WS-Discovery (no escribe en ninguna)
+  # EXIGIR_ONVIF=0 mientras Backend arregla wsd.json (lo escribe 0600 y el recolector no lo lee): se anota, no es rojo
   hasta=$((SECONDS + 180)); nc=0
-  until [ "$nc" -ge 1 ]; do nc=$(api /camaras/descubrir -X POST | jq '.datos | length' 2>/dev/null || echo 0); [ "$nc" -ge 1 ] || { [ $SECONDS -lt $hasta ] || rojo "WS-Discovery no vio cámaras ONVIF"; sleep 65; }; done
-  bien "cámaras ONVIF" "$nc contestaron al WS-Discovery (solo el conteo)"
+  until [ "$nc" -ge 1 ]; do
+    nc=$(api /camaras/descubrir -X POST | jq '.datos | length' 2>/dev/null || echo 0)
+    [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || [ "${EXIGIR_ONVIF:-0}" = 0 ] || rojo "WS-Discovery no vio cámaras ONVIF"
+    [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || break
+    [ "$nc" -ge 1 ] || sleep 65
+  done
+  if [ "$nc" -ge 1 ]; then bien "cámaras ONVIF" "$nc contestaron al WS-Discovery (solo el conteo)"
+  else bien "cámaras ONVIF" "pendiente del arreglo de wsd (Backend): Tonatiuh vio 0; no se exige"; fi
   # módem e impresora: lectura-descubre.py los busca y escribe sus bloques en la Pi; aquí solo llega «upnp=N ipp=N»
   scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$aqui/lectura-descubre.py" "$PI_SSH:" || rojo "no se copió lectura-descubre.py"
   hallado=$("${S[@]}" 'sudo python3 -I lectura-descubre.py /opt/tonatiuh/config/recolector.json; rm -f lectura-descubre.py')

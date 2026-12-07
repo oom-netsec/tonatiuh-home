@@ -63,6 +63,7 @@ type Foto struct {
 	TplinkDesde  time.Time // desde cuándo vale lo deducido: lo guardado antes no se reetiqueta
 	Host         *lectura.DatosHost
 	Nombres      map[string]string // 0.1: MAC → el nombre que el aparato dijo de sí (mDNS), de la última vuelta del descubridor
+	RedVista     netip.Prefix      // 0.2: la subred que reporta el descubridor (la última que sirve); sin red importada, la de la casa
 	Camaras      map[string]lectura.DatosCamara
 	Sondas       map[string]lectura.Sonda
 }
@@ -440,7 +441,14 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 					n[o.MAC] = o.Nombre
 				}
 			}
-			v.poner(func(f *Foto) { f.Nombres = n })
+			red, e := netip.ParsePrefix(x.Red)
+			sirve := e == nil && red.Addr().Is4() && red.Bits() >= 16 && red.Bits() <= 30
+			v.poner(func(f *Foto) {
+				f.Nombres = n
+				if sirve {
+					f.RedVista = red.Masked()
+				}
+			})
 		}
 	case lectura.Vecinos:
 		var x []lectura.Vecino

@@ -17,6 +17,9 @@
   - probar: una lectura en el recolector con el bloque propuesto, 30 s de tope, una a la vez, sin guardar nada.
 - Rearme en caliente: el recolector relee cada 2 s los bloques, sus secretos y lo contestado sobre velocidad, y rearma solo el conector cuya configuración cambió (`Motor.Armar`). `GET /ajustes/conectores` trae `rearme`. Esto cierra el atajo de velocidad: decir que no la apaga sin reiniciar.
 - Migración única: la primera vez que hace falta (al arrancar el núcleo, o antes de escribir un bloque) los bloques de lectura de `recolector.json` pasan a `ajustes/conectores.json`, con quien «migración» y un asiento en la bitácora. Desde entonces el recolector ignora esos campos de `recolector.json`; el archivo de secretos de antes sigue valiendo debajo de los guardados.
+- Red de la casa en una instalación nueva: sin prefijo importado, es la subred de la ruta por defecto que reporta el descubridor (`DatosObservados.red`); un prefijo importado sigue mandando. Antes, sin importar, descubrir cámaras salía vacío y probar rechazaba toda IP.
+- De 0.1 a 0.2: si `ajustes.json` está en datos y no en su carpeta, el núcleo lo copia (0640), lo anota en la bitácora y deja el viejo.
+- `wsd.json` en 0640: el recolector lo lee por grupo (en v0.1.0 salía en 0600 y descubrir no veía nada).
 - Fuera `recolector -wsd` (y `-lan`, `-puerto`): WS-Discovery lo hace el descubridor desde 0.1.
 - La copia cifrada lleva también `conectores.json`; `tonatiuh respaldar` ya llevaba el almacén entero (los secretos y su llave) y la carpeta de ajustes.
 - `fuentesCamaras` vale en el bloque de cualquier conector de cámaras que la pida (`tapo` o `dahua`): el módulo es uno y se arma con todas.

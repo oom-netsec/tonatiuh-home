@@ -438,4 +438,5 @@ type Observado struct {
 // DatosObservados: una vuelta del descubridor.
 type DatosObservados struct {
 	Equipos []Observado `json:"equipos"`
+	Red     string      `json:"red,omitempty"` // 0.2: la subred de la ruta por defecto; sin red importada, la de la casa
 }

@@ -143,7 +143,12 @@ if [ -n "$lectura" ]; then
   # EXIGIR_SONDAS=0 lo anota sin exigirlo (no se aprueban equipos para forzarlo: la celda prueba lo que vive un usuario nuevo)
   if [ "${EXIGIR_SONDAS:-1}" = 1 ]; then
     esperar 300 leyo sondas || rojo "sondas no leyó en 5 min ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0] | "estado \(.estado)"' 2>/dev/null))"
-    sondas="sondas leyó"
+    # sin inventario mide 1 objetivo, la puerta de enlace: la nota de su fuente lo dice y su latencia sale como métrica
+    nota=$(api /ajustes/fuentes | jq -r '[.. | objects | select(.id? == "sondas")][0].nota // empty' 2>/dev/null)
+    [ "$nota" = fuente.sondas.puerta ] || rojo "la fuente sondas no dice que mide la puerta de enlace (nota «$nota»)"
+    tiene_metrica() { api /operacion/metricas | jq -e 'index("net.puerta.latencia") != null' >/dev/null 2>&1; }
+    esperar 120 tiene_metrica || rojo "no hay métrica net.puerta.latencia"
+    sondas="sondas leyó (1 objetivo, la puerta de enlace: nota fuente.sondas.puerta y métrica net.puerta.latencia)"
   else
     sondas="sondas pendiente del arreglo de Backend ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0].estado' 2>/dev/null))"
   fi

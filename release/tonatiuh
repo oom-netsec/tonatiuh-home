@@ -269,6 +269,8 @@ poner_motor() {
   fi
   # el paquete de Docker crea el grupo «docker» y quitarlo no lo borra: si no existía, es nuestro
   [ "$MOTOR_DISTRO" != docker ] || grep -q '^docker:' "$SIS/etc/group" 2>/dev/null || anotar grupo docker
+  # dockerd pone la política de FORWARD en DROP: la de antes queda anotada para devolverla al quitarlo (si nadie la cambió)
+  [ "$MOTOR_DISTRO" != docker ] || anotar politica "iptables:FORWARD:$(politica_forward)"
   # shellcheck disable=SC2046  # una palabra por paquete
   instalar_paquetes $(paquetes_motor)
   case $MOTOR_DISTRO:$INIT in
@@ -569,24 +571,50 @@ parar_motor() {
   fi
 }
 
-# quitar_red_docker: lo que el Docker que instaló Tonatiuh dejó en la red al pararse y solo se iría al reiniciar: docker0 y sus
-# reglas (cadenas DOCKER*, los saltos a ellas y lo que nombra docker0, en iptables o en la tabla nft de Docker). Lo demás no se toca.
-# shellcheck disable=SC2120  # sus "$@" son los de «set --» con cada regla, no argumentos
+# politica_forward: la política de FORWARD (IPv4) de hoy. Sin iptables, la de la tabla de nft que usa iptables-nft; sin esa
+# cadena (o sin nada), el núcleo deja pasar: ACCEPT.
+politica_forward() {
+  if command -v iptables >/dev/null 2>&1; then iptables -S FORWARD 2>/dev/null | sed -n 's/^-P FORWARD \([A-Z]*\).*/\1/p' | head -1
+  elif command -v nft >/dev/null 2>&1 && nft list chain ip filter FORWARD 2>/dev/null | grep -q 'policy drop'; then echo DROP
+  else echo ACCEPT; fi
+}
+
+# quitar_red_docker: lo que el Docker que instaló Tonatiuh dejó en la red al pararse y solo se iría al reiniciar: docker0, las
+# cadenas que crea dockerd (DOCKER, DOCKER-ISOLATION-STAGE-*, DOCKER-FORWARD…), los saltos a ellas y su MASQUERADE de docker0
+# (la regla exacta que pone él) y sus 3 ACCEPT de docker0 en FORWARD (también exactos), en iptables, o su tabla nft. DOCKER-USER
+# es del usuario: se va solo si tiene lo que pone Docker (nada o un «-j RETURN»). Nada que solo nombre docker0 o se parezca. La
+# política de FORWARD vuelve a la anotada solo si hoy está en DROP y antes no. Se borra por número de regla: el texto de una
+# regla nunca se vuelve a interpretar.
 quitar_red_docker() {
   printf '%s\n' "$lista" | grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' || return 0
   for ipt in iptables ip6tables; do
     command -v "$ipt" >/dev/null 2>&1 || continue
     for t in filter nat raw mangle; do
       r=$("$ipt" -t "$t" -S 2>/dev/null) || continue
-      printf '%s\n' "$r" | grep -E '^-A ' | grep -vE '^-A DOCKER' | grep -E -- '-j DOCKER|docker0' | while read -r x; do
-        eval "set -- ${x#-A }"   # el renglón ya viene citado por iptables -S
-        "$ipt" -t "$t" -D "$@" >/dev/null 2>&1 || true
+      suyas=$(printf '%s\n' "$r" | sed -n 's/^-N \(DOCKER[A-Za-z0-9_-]*\)$/\1/p' | grep -vx DOCKER-USER | tr '\n' ' ')
+      if printf '%s\n' "$r" | grep -qx -- '-N DOCKER-USER' &&
+        [ -z "$(printf '%s\n' "$r" | grep -- '^-A DOCKER-USER ' | grep -vx -- '-A DOCKER-USER -j RETURN')" ] &&
+        [ "$(printf '%s\n' "$r" | grep -c -- '^-A DOCKER-USER ')" -le 1 ]; then suyas="$suyas DOCKER-USER"; fi
+      [ -n "$suyas" ] || [ "$t" = nat ] || continue
+      # en cada cadena que no es suya, los números (de atrás para adelante) de sus reglas que saltan a una suya o son su MASQUERADE
+      for c in $(printf '%s\n' "$r" | sed -n 's/^-[PN] \([^ ]*\).*/\1/p'); do
+        case " $suyas " in *" $c "*) continue ;; esac
+        "$ipt" -t "$t" -S "$c" 2>/dev/null | grep '^-A ' | awk -v suyas=" $suyas " '
+          { n++; ir = 0
+            for (i = 1; i < NF; i++) if ($i == "-j" || $i == "-g") ir = (index(suyas, " " $(i + 1) " ") > 0)
+            if (ir || $0 ~ /^-A POSTROUTING -s [0-9.\/]+ ! -o docker0 -j MASQUERADE$/ ||
+              $0 == "-A FORWARD -o docker0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT" ||
+              $0 == "-A FORWARD -i docker0 ! -o docker0 -j ACCEPT" || $0 == "-A FORWARD -i docker0 -o docker0 -j ACCEPT") print n }' | sort -rn |
+          while read -r n; do "$ipt" -t "$t" -D "$c" "$n" >/dev/null 2>&1 || true; done
       done
-      cadenas=$(printf '%s\n' "$r" | sed -n 's/^-N \(DOCKER[A-Za-z0-9_-]*\)$/\1/p')
-      for c in $cadenas; do "$ipt" -t "$t" -F "$c" >/dev/null 2>&1 || true; done
-      for c in $cadenas; do "$ipt" -t "$t" -X "$c" >/dev/null 2>&1 || true; done
+      for c in $suyas; do "$ipt" -t "$t" -F "$c" >/dev/null 2>&1 || true; done
+      for c in $suyas; do "$ipt" -t "$t" -X "$c" >/dev/null 2>&1 || true; done
     done
   done
+  antes=$(printf '%s\n' "$lista" | sed -n 's/^politica iptables:FORWARD://p' | head -1)
+  if [ -n "$antes" ] && [ "$antes" != DROP ] && [ "$(politica_forward)" = DROP ] && command -v iptables >/dev/null 2>&1; then
+    iptables -P FORWARD "$antes" >/dev/null 2>&1 || true
+  fi
   if command -v nft >/dev/null 2>&1; then
     for f in ip ip6; do ! nft list table "$f" docker-bridges >/dev/null 2>&1 || nft delete table "$f" docker-bridges || true; done
   fi
@@ -707,7 +735,7 @@ desinstalar() {
             for x in $h; do nft delete rule inet filter input handle "$x"; done ;;
           iptables) iptables -D INPUT -p tcp --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
-      estado | grupo) ;;   # después de los paquetes: mientras el demonio siga instalado, lo vuelve a crear
+      estado | grupo | politica) ;;   # después de los paquetes: mientras el demonio siga instalado, lo vuelve a crear
       paquete) ;;   # todos juntos, abajo: el gestor resuelve el orden entre ellos
     esac
   done
@@ -739,7 +767,7 @@ desinstalar() {
   [ -d "$RAIZ" ] && printf '%s\n' "$lista" | sed '1!G;h;$!d' | while read -r tipo valor; do
     case $tipo in
       dir | archivo) [ ! -e "$valor" ] || anotar "$tipo" "$valor" ;;
-      paquete | arrastre | estado | grupo) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
+      paquete | arrastre | estado | grupo | politica) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
     esac
   done
   if [ "$BORRAR" = 1 ]; then decir "Desinstalado, con los datos."; else decir "Desinstalado. Los datos siguen en $RAIZ."; fi

@@ -48,6 +48,12 @@ codigo=$("${S[@]}" '. /etc/os-release; echo $VERSION_CODENAME')
 grep -q 'Raspberry Pi' <<<"$modelo" || rojo "no es una Raspberry Pi"
 bien "Pi lista y limpia" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
 
+pol() { # la política de FORWARD (IPv4): de iptables si está; si no, de la tabla de nft que usa iptables-nft; sin nada, ACCEPT
+  "${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'POL'
+{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }
+POL
+}
+pol0=$(pol)   # la política de FORWARD antes del motor
 instale=1   # desde aquí, una roja desinstala
 scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
 "${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
@@ -130,10 +136,18 @@ if [ -n "$lectura" ]; then
   [ "$hallado" = "upnp=1 ipp=1 probar-upnp=ok probar-ipp=ok" ] || rojo "el módem UPnP o la impresora IPP: no se hallaron o su prueba falló ($hallado)"
   # leyó: estado ok (o aviso) y una entrega guardada (mayorKb); upnp necesita dos vueltas de un minuto, ipp lee cada 5
   leyo() { api /ajustes/conectores | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.estado == "ok" or .estado == "aviso") and .mayorKb != null' >/dev/null 2>&1; }
-  for c in upnp ipp sondas internet; do
+  for c in upnp ipp internet; do
     esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min ($(api /ajustes/conectores | jq -r --arg i "$c" '[.. | objects | select(.id? == $i)][0] | "estado \(.estado), entrega \(if .mayorKb == null then "ninguna" else "sí" end)"' 2>/dev/null))"
   done
-  bien "conectores de lectura" "upnp, ipp, sondas e internet leyeron (estado y entrega guardada)"
+  # sondas: sin inventario no tiene a quién medir. Backend hará que mida el gateway de la ruta por defecto; hasta entonces,
+  # EXIGIR_SONDAS=0 lo anota sin exigirlo (no se aprueban equipos para forzarlo: la celda prueba lo que vive un usuario nuevo)
+  if [ "${EXIGIR_SONDAS:-1}" = 1 ]; then
+    esperar 300 leyo sondas || rojo "sondas no leyó en 5 min ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0] | "estado \(.estado)"' 2>/dev/null))"
+    sondas="sondas leyó"
+  else
+    sondas="sondas pendiente del arreglo de Backend ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0].estado' 2>/dev/null))"
+  fi
+  bien "conectores de lectura" "upnp, ipp e internet leyeron (estado y entrega guardada); $sondas"
 fi
 
 h=$(api /operacion/host)
@@ -169,13 +183,20 @@ sobra=$("${S[@]}" 'while read -r tipo valor; do
     esac
   done; true' <"$T/manifiesto.txt" | wc -l)
 [ "$sobra" = 0 ] || rojo "desinstalar dejó $sobra cosas del manifiesto"
-# sin reiniciar: ni docker0 ni reglas de Docker (solo se cuentan renglones)
-red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1; command -v iptables >/dev/null && for t in filter nat raw mangle; do sudo iptables -t $t -S 2>/dev/null | grep -i docker; done
-  command -v nft >/dev/null && sudo nft list ruleset 2>/dev/null | grep -i docker; } | wc -l')
+# sin reiniciar: ni docker0 ni nada de dockerd (en la Pi limpia, DOCKER-USER tampoco es del usuario; solo se cuentan renglones), y la
+# política de FORWARD como antes de instalar
+# como root y con /usr/sbin en el PATH: iptables y nft viven ahí, y sin él «command -v» fallaba y la revisión no se hacía
+red=$("${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'REVISA' | wc -l
+ip link show docker0 2>/dev/null | head -1
+for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -i docker; done; done
+command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -i docker; true
+REVISA
+)
 [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker sin reiniciar"
+pol1=$(pol); [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
 quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l)
 [ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"
-bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker"
+bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker; FORWARD en $pol1, como antes"
 
 [ "$paso" = "$total" ] || rojo "solo hubo $paso de $total pasos"
 verde=1; echo "  ✓ $celda: verde"

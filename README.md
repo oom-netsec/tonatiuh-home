@@ -75,6 +75,10 @@ sudo ./0.2.0/instalar.sh --plan
 
 Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--puerto-https 8443 --puerto-http 8080`). Todas las opciones están en el [manual de instalación](docs/instalacion.md).
 
+### Raspberry Pi: la imagen lista
+
+¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal y sin internet. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-primer-arranque.txt` (o con `sudo tonatiuh estado`). Paso por paso: [grabar la imagen](docs/instalacion.md#raspberry-pi-grabar-la-imagen).
+
 ### El primer arranque
 
 Al terminar, el instalador te da dos cosas: **la dirección** (`https://tonatiuh.local` o `https://<IP de tu equipo>`) y un **código de un uso** de 8 letras y números.

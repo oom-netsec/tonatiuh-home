@@ -22,11 +22,11 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in es*) ES=1 ;; *) ES= ;; esac
 t() { if [ -n "$ES" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 uso() {
   t "Uso: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
-                        [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no]
+                        [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no] [--limitar si|no]
      tonatiuh estado | registro [servicio] | recuperar | respaldar | actualizar <paquete> | crear-admin <usuario>
      tonatiuh desinstalar [--si] [--borrar-datos]
 " "Usage: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
-                          [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no]
+                          [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no] [--limitar si|no]
        tonatiuh estado | registro [service] | recuperar | respaldar | actualizar <package> | crear-admin <user>
        tonatiuh desinstalar [--si] [--borrar-datos]
 " >&2
@@ -59,15 +59,23 @@ detectar() {
     case $c in
       firewalld) command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1 && CORTAFUEGOS=$c ;;
       ufw) command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active' && CORTAFUEGOS=$c ;;
-      nftables) command -v nft >/dev/null 2>&1 && [ -n "$(nft list ruleset 2>/dev/null)" ] && CORTAFUEGOS=$c ;;
+      # nftables only counts with a chain on the input hook that drops (Docker's own nat tables are no firewall); the rule goes there
+      nftables) command -v nft >/dev/null 2>&1 && NFT_CADENA=$(nft list ruleset 2>/dev/null | awk '
+          $1 == "table" { t = $2 " " $3 } $1 == "chain" { c = $2 }
+          /hook input/ && /policy drop/ { print t " " c; exit }') && [ -n "$NFT_CADENA" ] && CORTAFUEGOS=$c ;;
       iptables) command -v iptables >/dev/null 2>&1 && iptables -S INPUT 2>/dev/null | grep -q -- '-P INPUT DROP' && CORTAFUEGOS=$c ;;
     esac
     [ -n "$CORTAFUEGOS" ] && break
   done
   AVAHI=no
   { command -v avahi-daemon >/dev/null 2>&1 || [ -d "$SIS/etc/avahi/services" ]; } && AVAHI=si
-  # el motor y el gestor de paquetes que van con la distro (diseño §6)
-  case $DISTRO in
+  # the engine and package manager that go with the distribution (design §6); a derived one (Mint, Pop!_OS, Kali, Manjaro,
+  # EndeavourOS…) by the first of its ID_LIKE that is known
+  FAMILIA=
+  for f in "$DISTRO" $(sed -n 's/^ID_LIKE=//p' "$SIS/etc/os-release" | tr -d '"'); do
+    case $f in debian | raspbian | ubuntu | fedora | almalinux | rocky | rhel | centos | opensuse* | arch | alpine) FAMILIA=$f; break ;; esac
+  done
+  case $FAMILIA in
     debian | raspbian | ubuntu) GESTOR=apt; MOTOR_DISTRO=docker ;;
     fedora | almalinux | rocky | rhel | centos) GESTOR=dnf; MOTOR_DISTRO=podman ;;
     opensuse-tumbleweed | opensuse-leap | opensuse*) GESTOR=zypper; MOTOR_DISTRO=podman ;;
@@ -133,9 +141,12 @@ cosas() { sed -n 's/^  {"tipo": "\([^"]*\)", "valor": "\([^"]*\)"},$/\1 \2/p' "$
 # dueño: «uid» o «uid:gid»
 duenio() { case $1 in *:*) echo "$1" ;; *) echo "$1:$1" ;; esac; }
 poner_dir() { # ruta modo [dueño]   (las carpetas de arriba que falten se crean y se anotan también)
-  [ -d "$1" ] && return 0
-  [ -d "$(dirname "$1")" ] || poner_dir "$(dirname "$1")" 755
-  anotar dir "$1"; mkdir "$1"
+  # one that is already there is left alone, unless it is ours (a cut after its mkdir): then it still gets its mode and owner
+  if [ -d "$1" ]; then grep -qxF "  {\"tipo\": \"dir\", \"valor\": \"$1\"}," "$MANIFIESTO" 2>/dev/null || return 0
+  else
+    [ -d "$(dirname "$1")" ] || poner_dir "$(dirname "$1")" 755
+    anotar dir "$1"; mkdir "$1"
+  fi
   [ -z "${3:-}" ] || chown "$(duenio "$3")" "$1"
   chmod "$2" "$1"   # después del chown, que borra el setgid
 }
@@ -156,6 +167,24 @@ poner_archivo() { # ruta modo [dueño] < contenido
   [ -z "${3:-}" ] || chown "$(duenio "$3")" "$1.nuevo"
   mv "$1.nuevo" "$1"
 }
+# validar_raiz: --raiz / TONATIUH_RAIZ is where everything goes and what uninstalling deletes, so it must be a plain absolute
+# path of its own: not /, not a system folder, nothing a shell could split; outside the tests, owned by root and writable only by it
+validar_raiz() {
+  r=$RAIZ; while [ "${r%/}" != "$r" ] && [ "$r" != / ]; do r=${r%/}; done
+  m=
+  case $r in /*) ;; *) m=$(t "debe ser absoluta" "it must be absolute") ;; esac
+  case $r in *[!A-Za-z0-9/._-]* | *//* | */./* | */../* | */. | */..) m=$(t "solo letras sin acento, números y / . _ -" "only plain letters, digits and / . _ -") ;; esac
+  case ${r#"$SIS"} in / | "" | /bin | /boot | /dev | /etc | /home | /lib | /lib32 | /lib64 | /media | /mnt | /opt | /proc | /root | /run | /sbin | /srv | /sys | /tmp | /usr | /usr/* | /var | /var/lib | /var/log | /var/cache | /var/tmp | /var/run | /etc/*)
+    m=$(t "es una carpeta del sistema" "it is a system folder") ;; esac
+  if [ -z "$m" ] && [ -z "$SIS" ]; then
+    d=$r; while [ ! -e "$d" ]; do d=$(dirname "$d"); done
+    # shellcheck disable=SC2046  # «uid modo»
+    set -- $(stat -c '%u %a' "$d")
+    [ "$1" = 0 ] && [ $(( 0$2 & 022 )) = 0 ] || m=$(t "$d debe ser de root y solo root puede escribir en ella" "$d must belong to root and only root may write to it")
+  fi
+  [ -z "$m" ] || morir "--raiz $RAIZ: $m"
+  RAIZ=$r; MANIFIESTO=$RAIZ/instalacion.json
+}
 azar() { head -c 32 /dev/urandom | od -An -vtx1 | tr -d ' \n'; }
 
 # ---- instalar -----------------------------------------------------------------------------------------------------
@@ -174,7 +203,7 @@ plan() {
     if [ -n "$(repo_docker)" ]; then paso "$(t "agregar el repo oficial de Docker (download.docker.com/linux/$(repo_docker)) e instalar $(paquetes_motor)" "add Docker's official repository (download.docker.com/linux/$(repo_docker)) and install $(paquetes_motor)")"
     elif [ "$GESTOR" = pacman ]; then paso "$(t "actualizar Arch entero (pacman -Syu: Arch no admite instalar sin actualizar; eso no se deshace) e instalar el motor con pacman: $(paquetes_motor); si se actualiza el kernel, hay que reiniciar a la mitad y volver a correr la misma orden" "upgrade all of Arch (pacman -Syu: Arch does not support installing without upgrading; that is not undone) and install the engine with pacman: $(paquetes_motor); if the kernel is upgraded, you reboot halfway and run the same command again")"
     elif [ "$GESTOR" = apt ] && ! apt-cache show docker.io >/dev/null 2>&1; then paso "$(t "instalar el motor con apt: $(paquetes_motor) (y docker-cli e iptables si la distro los trae aparte)" "install the engine with apt: $(paquetes_motor) (and docker-cli and iptables if the distribution ships them separately)")"   # sin la lista de paquetes aún
-    else paso "$(t "instalar el motor con $GESTOR: $(paquetes_motor)" "install the engine with $GESTOR: $(paquetes_motor)")"; fi
+    elif [ -n "$GESTOR" ]; then paso "$(t "instalar el motor con $GESTOR: $(paquetes_motor)" "install the engine with $GESTOR: $(paquetes_motor)")"; fi
   fi
   paso "$(t "crear $RAIZ y sus carpetas (datos, configuración y secretos propios de Tonatiuh)" "create $RAIZ and its folders (Tonatiuh's own data, configuration and secrets)")"
   paso "$(t "cargar las imágenes de Tonatiuh ($ARQ) en ${MOTOR:-$MOTOR_DISTRO}" "load Tonatiuh's images ($ARQ) into ${MOTOR:-$MOTOR_DISTRO}")"
@@ -204,14 +233,13 @@ paquetes_motor() {
   esac
   case $GESTOR in
     apt) # el CLI e iptables van explícitos si el gestor los tiene aparte: con --no-install-recommends no llegan solos (Debian 13)
-      c=docker-compose; [ "$DISTRO" = ubuntu ] && c=docker-compose-v2
+      c=docker-compose; [ "$FAMILIA" = ubuntu ] && c=docker-compose-v2
       l=docker.io; for p in docker-cli $c iptables; do [ "$p" = "$c" ] || apt-cache show "$p" >/dev/null 2>&1 && l="$l $p"; done
       echo "$l" ;;
     dnf) echo "podman docker-compose" ;;
     zypper) echo "podman docker-compose" ;;
     pacman) echo "docker docker-compose" ;;
     apk) echo "docker docker-cli-compose" ;;
-    *) t "(no sé con qué gestor)" "(unknown package manager)"; echo ;;
   esac
 }
 
@@ -241,7 +269,6 @@ instalar_paquetes() { # paquetes…
   for p in "$@"; do
     instalados | grep -qx "$p" && continue
     antes=$(instalados)
-    anotar paquete "$GESTOR:$p"
     case $GESTOR in
       apt) espejo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$p" ;;   # sin git, perl ni dnsmasq-base de arrastre
       dnf) espejo dnf install -y --setopt=install_weak_deps=False "$p" ;;   # sin lo recomendado: docker-compose recomienda un Docker entero
@@ -249,6 +276,7 @@ instalar_paquetes() { # paquetes…
       pacman) espejo pacman -S --noconfirm "$p" ;;
       apk) espejo apk add "$p" ;;
     esac
+    anotar paquete "$GESTOR:$p"   # after it is in (espejo stops on failure): a failed install never claims the package
     # lo que trajo de arrastre también es nuestro: desinstalar lo quita
     # shortcut: un corte durante la instalación deja las dependencias sin anotar; si molesta, anotar la lista antes con el plan del gestor
     printf '%s\n' "$antes" >"$RAIZ/.antes"
@@ -276,11 +304,12 @@ poner_motor() {
     centos)
       curl -fsSL --proto '=https' https://download.docker.com/linux/centos/docker-ce.repo | poner_archivo "$SIS/etc/yum.repos.d/docker-ce.repo" 644 ;;
   esac
-  # lo que el motor crea al correr también se anota: se va con él (si no tiene nada ajeno al desinstalar)
-  # (y lo que los paquetes dejan aunque se quiten: carpetas sin dueño en el gestor)
+  # what the engine creates when it runs goes with it (if it holds nothing foreign at uninstall), and so does what the packages
+  # leave behind (folders no package owns). Only what is missing now, and recorded once the engine is in: never ahead of it.
+  nuevos=
   for d in /var/lib/docker /var/lib/containerd /opt/containerd /etc/docker /etc/cni /var/lib/containers \
     /etc/containers /usr/share/containers /usr/libexec/docker /etc/pki/sigstore; do
-    [ -e "$SIS$d" ] || anotar estado "$SIS$d"
+    [ -e "$SIS$d" ] || nuevos="$nuevos $SIS$d"
   done
   if [ "$GESTOR" = pacman ]; then   # Arch no admite instalar sin actualizar (la base de la imagen envejece)
     # si -Syu trae un kernel nuevo, Arch borra los módulos del que corre y el motor no arranca hasta reiniciar: se para aquí, limpio
@@ -296,12 +325,15 @@ poner_motor() {
       exit 3
     fi
   fi
-  # el paquete de Docker crea el grupo «docker» y quitarlo no lo borra: si no existía, es nuestro
-  [ "$MOTOR_DISTRO" != docker ] || grep -q '^docker:' "$SIS/etc/group" 2>/dev/null || anotar grupo docker
-  # dockerd pone la política de FORWARD en DROP: la de antes queda anotada para devolverla al quitarlo (si nadie la cambió)
-  [ "$MOTOR_DISTRO" != docker ] || anotar politica "iptables:FORWARD:$(politica_forward)"
+  # the Docker package creates the «docker» group and removing it does not delete it: ours if it was not there
+  grupo=; [ "$MOTOR_DISTRO" != docker ] || grep -q '^docker:' "$SIS/etc/group" 2>/dev/null || grupo=docker
+  # dockerd sets the FORWARD policy to DROP: the one from before is recorded to restore it on removal (if nobody changed it)
+  politica=; [ "$MOTOR_DISTRO" != docker ] || politica=$(politica_forward)
   # shellcheck disable=SC2046  # una palabra por paquete
   instalar_paquetes $(paquetes_motor)
+  for d in $nuevos; do anotar estado "$d"; done
+  [ -z "$grupo" ] || anotar grupo "$grupo"
+  [ "$MOTOR_DISTRO" != docker ] || anotar politica "iptables:FORWARD:$politica"
   case $MOTOR_DISTRO:$INIT in
     docker:systemd) habilitar_systemd docker.service ;;
     docker:openrc) habilitar_openrc docker ;;
@@ -385,6 +417,7 @@ escribir_config() {
 TONATIUH_VERSION=$VERSION
 TONATIUH_RAIZ=$RAIZ
 IP_LAN=$IP_LAN
+RED_LAN=${RED_LAN:-$IP_LAN/32}
 NOMBRE=tonatiuh.local
 TZ=$TZ_HOST
 RED_BASE=$RED_BASE
@@ -397,6 +430,7 @@ PUERTO_MQTT_AGENTES=$PUERTO_MQTT_AGENTES
 DOS_PUNTOS_HTTPS=$DOS_PUNTOS
 SELINUX_TMPFS=$SELINUX_TMPFS
 TONATIUH_MOTOR=$MOTOR
+LIMITAR=
 EOF
   # tonatiuh.local lo anuncia avahi si lo hay y se usa; si no, el descubridor
   ANUNCIAR=tonatiuh.local; [ "$AVAHI" = si ] && [ "$AVAHI_SI" != no ] && ANUNCIAR=
@@ -405,6 +439,8 @@ EOF
       -e "s|\${RED_BASE}|$RED_BASE|g" -e "s|\${RED_LAN}|${RED_LAN:-$IP_LAN/32}|g" "$AQUI/config/$s.json" |
       poner_archivo "$RAIZ/config/$s.json" 644
   done
+  # what was baked into the JSON files, so «recuperar» can carry an edit of tonatiuh.env into them
+  printf 'IP_LAN=%s\nTZ=%s\nRED_LAN=%s\n' "$IP_LAN" "$TZ_HOST" "${RED_LAN:-$IP_LAN/32}" | poner_archivo "$RAIZ/config/horneado.env" 644
   for f in compose.yml compose.tftp.yml; do poner_archivo "$RAIZ/compose/$f" 644 <"$AQUI/$f"; done
   poner_archivo "$RAIZ/tonatiuh" 755 <"$AQUI/tonatiuh"
   poner_archivo "$SIS/usr/local/bin/tonatiuh" 755 <<EOF
@@ -435,6 +471,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+ExecStartPre=/bin/sh $RAIZ/tonatiuh limitar
 ExecStart=$arriba up -d --wait
 ExecStop=$arriba stop
 
@@ -447,7 +484,7 @@ EOF
 #!/sbin/openrc-run
 description="Tonatiuh"
 depend() { need net $( [ "$MOTOR" = docker ] && echo docker); }
-start() { $arriba up -d; }
+start() { /bin/sh $RAIZ/tonatiuh limitar && $arriba up -d; }
 stop() { $arriba stop; }
 EOF
       habilitar_openrc tonatiuh ;;
@@ -460,16 +497,68 @@ poner_cortafuegos() {
   case $CORTAFUEGOS_SI in
     no) return 0 ;;
     si) ;;
-    *) [ "$SI" = 1 ] && return 0; preguntar "$(t "¿Abro $PUERTO_HTTPS y $PUERTO_HTTP en $CORTAFUEGOS?" "Open $PUERTO_HTTPS and $PUERTO_HTTP in $CORTAFUEGOS?")" || return 0 ;;
+    *) [ "$SI" = 1 ] && return 0; preguntar "$(t "¿Abro $PUERTO_HTTPS y $PUERTO_HTTP${ANUNCIAR:+ (y 5353/udp para tonatiuh.local)} en $CORTAFUEGOS?" "Open $PUERTO_HTTPS and $PUERTO_HTTP${ANUNCIAR:+ (and 5353/udp for tonatiuh.local)} in $CORTAFUEGOS?")" || return 0 ;;
   esac
-  for p in "$PUERTO_HTTPS" "$PUERTO_HTTP"; do
+  # without Avahi the descubridor answers tonatiuh.local itself (host network): mDNS has to get in too
+  for p in "$PUERTO_HTTPS/tcp" "$PUERTO_HTTP/tcp" ${ANUNCIAR:+5353/udp}; do
+    n=${p%/*} pr=${p#*/}
+    # a port that is already open stays as it is and is not ours: uninstalling never closes it
     case $CORTAFUEGOS in
-      firewalld) anotar cortafuegos "firewalld:$p/tcp"; firewall-cmd -q --permanent --add-port="$p/tcp"; firewall-cmd -q --reload ;;
-      ufw) anotar cortafuegos "ufw:$p/tcp"; ufw allow "$p/tcp" >/dev/null ;;
-      nftables) anotar cortafuegos "nftables:$p/tcp"; nft add rule inet filter input tcp dport "$p" accept comment tonatiuh ;;
-      iptables) anotar cortafuegos "iptables:$p/tcp"; iptables -I INPUT -p tcp --dport "$p" -m comment --comment tonatiuh -j ACCEPT ;;
+      firewalld) firewall-cmd -q --query-port="$p" 2>/dev/null && continue
+        firewall-cmd -q --permanent --add-port="$p"; firewall-cmd -q --reload; anotar cortafuegos "firewalld:$p" ;;
+      ufw) ufw status 2>/dev/null | grep -qE "^$p +ALLOW +Anywhere\$" && continue
+        ufw allow "$p" >/dev/null; anotar cortafuegos "ufw:$p" ;;
+      nftables) nft -a list chain $NFT_CADENA 2>/dev/null | grep -q "$pr dport $n accept comment \"tonatiuh\"" && continue
+        # shellcheck disable=SC2086  # «familia tabla cadena»
+        nft add rule $NFT_CADENA "$pr" dport "$n" accept comment tonatiuh; anotar cortafuegos "nftables:$NFT_CADENA:$p" ;;
+      iptables) iptables -C INPUT -p "$pr" --dport "$n" -m comment --comment tonatiuh -j ACCEPT 2>/dev/null && continue
+        iptables -I INPUT -p "$pr" --dport "$n" -m comment --comment tonatiuh -j ACCEPT; anotar cortafuegos "iptables:$p" ;;
     esac
   done
+}
+
+# I10 (audit 0.3). Docker publishes 5514/udp, 8555 and 8883 past INPUT, so ufw, firewalld or an INPUT rule do not filter them:
+# on a host with a public IP, «--limitar si» sends them through TONATIUH-PRIVADAS in DOCKER-USER (only private networks get in).
+# iptables rules do not survive a reboot: the unit runs «tonatiuh limitar» before every start.
+# shortcut: IPv4 and Docker only (no ip6tables, no Podman); the manual says to filter by hand there
+PRIVADAS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 127.0.0.0/8"
+puertos_limitados() { echo "udp:$PUERTO_SYSLOG tcp:$PUERTO_WEBRTC udp:$PUERTO_WEBRTC tcp:$PUERTO_MQTT_AGENTES"; }
+ip_publica() {   # a global IPv4 address outside the private ranges
+  for a in $(ip -4 -o addr show scope global 2>/dev/null | awk '{ split($4, x, "/"); print x[1] }'); do
+    case $a in 10.* | 192.168.* | 127.* | 169.254.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | 100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*) ;;
+      *) echo "$a"; return 0 ;; esac
+  done
+  return 1
+}
+poner_limite() {
+  case $LIMITAR_SI in
+    no) return 0 ;;
+    si) ;;
+    *) a=$(ip_publica) || return 0
+      if [ "$MOTOR" != docker ] || ! command -v iptables >/dev/null 2>&1 || [ "$SI" = 1 ]; then
+        decir "$(t "Aviso: este equipo tiene una IP pública ($a): filtra $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC y $PUERTO_MQTT_AGENTES para que solo entren redes privadas (ver el manual)." "Warning: this machine has a public IP ($a): filter $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC and $PUERTO_MQTT_AGENTES so only private networks get in (see the manual).")"
+        return 0
+      fi
+      preguntar "$(t "Este equipo tiene una IP pública ($a). ¿Limito $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC y $PUERTO_MQTT_AGENTES a redes privadas?" "This machine has a public IP ($a). Limit $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC and $PUERTO_MQTT_AGENTES to private networks?")" || return 0 ;;
+  esac
+  [ "$MOTOR" = docker ] || morir "$(t "--limitar si solo sabe hacerlo con Docker; con $MOTOR, filtra esos puertos a mano (ver el manual)" "--limitar si only works with Docker; with $MOTOR, filter those ports by hand (see the manual)")"
+  LIMITAR=si; limitar; anotar limite "iptables:$(puertos_limitados | tr ' ' ,)"
+}
+# limitar: the rules, again if they are missing (the unit calls it before every start)
+limitar() {
+  [ "${LIMITAR:-}" = si ] || return 0
+  iptables -N TONATIUH-PRIVADAS 2>/dev/null || iptables -F TONATIUH-PRIVADAS
+  for r in $PRIVADAS; do iptables -A TONATIUH-PRIVADAS -s "$r" -j RETURN; done
+  iptables -A TONATIUH-PRIVADAS -j DROP
+  iptables -N DOCKER-USER 2>/dev/null || true
+  for x in $(puertos_limitados); do
+    set -- -p "${x%%:*}" -m conntrack --ctorigdstport "${x#*:}" --ctdir ORIGINAL -j TONATIUH-PRIVADAS
+    iptables -C DOCKER-USER "$@" 2>/dev/null || iptables -I DOCKER-USER "$@"
+  done
+}
+quitar_limite() { # «tcp:8555,udp:8555,…» as recorded
+  for x in $(echo "$1" | tr , ' '); do iptables -D DOCKER-USER -p "${x%%:*}" -m conntrack --ctorigdstport "${x#*:}" --ctdir ORIGINAL -j TONATIUH-PRIVADAS 2>/dev/null || true; done
+  iptables -F TONATIUH-PRIVADAS 2>/dev/null || true; iptables -X TONATIUH-PRIVADAS 2>/dev/null || true
 }
 
 poner_avahi() {
@@ -487,7 +576,7 @@ EOF
 
 instalar() {
   ORDEN=$*   # para decir qué repetir si hay que reiniciar a la mitad
-  SOLO_PLAN=0; SI=0; INSTALAR_MOTOR=0; CORTAFUEGOS_SI=; AVAHI_SI=; PUERTO_HTTPS=443; PUERTO_HTTP=80
+  SOLO_PLAN=0; SI=0; INSTALAR_MOTOR=0; CORTAFUEGOS_SI=; AVAHI_SI=; LIMITAR_SI=; LIMITAR=; PUERTO_HTTPS=443; PUERTO_HTTP=80
   PUERTO_SYSLOG=5514; PUERTO_WEBRTC=8555; PUERTO_MQTT=1883; PUERTO_MQTT_AGENTES=8883
   while [ $# -gt 0 ]; do
     case $1 in
@@ -503,6 +592,7 @@ instalar() {
       --instalar-motor) INSTALAR_MOTOR=1 ;;
       --cortafuegos) CORTAFUEGOS_SI=$2; shift ;;
       --avahi) AVAHI_SI=$2; shift ;;
+      --limitar) LIMITAR_SI=$2; shift ;;
       *) uso; exit 2 ;;
     esac
     shift
@@ -517,6 +607,7 @@ instalar() {
     for y in $vistos; do [ "${y#*=}" != "$v" ] || morir "$(t "el puerto $v está repetido (${y%%=*} y $o): cada uno necesita el suyo" "port $v is repeated (${y%%=*} and $o): each one needs its own")"; done
     vistos="$vistos $o=$v"
   done
+  validar_raiz
   [ -r "$AQUI/version.txt" ] || morir "$(t "corre instalar desde el paquete (falta version.txt junto a este guion)" "run the installer from the package (version.txt is missing next to this script)")"
   VERSION=$(sed -n 's/^version=//p' "$AQUI/version.txt")
   detectar; detectar_red
@@ -531,7 +622,9 @@ instalar() {
     set -- $x
     puerto_ocupado "$1" "$2" && malo="$malo\n  - $(t "el puerto $1/$2 ya está ocupado: usa" "port $1/$2 is already in use: use") $3 $(libre_desde $(($1 + 10000)) "$2")"
   done
-  if [ -z "$MOTOR" ] && [ "$INSTALAR_MOTOR" = 0 ] && [ "$SOLO_PLAN" = 0 ]; then
+  if [ -z "$MOTOR" ] && [ -z "$GESTOR" ]; then
+    malo="$malo\n  - $(t "no hay motor y no sé cuál es el gestor de paquetes de $DISTRO: instala a mano Docker ≥ 24 o Podman ≥ 4.9 con compose v2 y vuelve a correr la misma orden" "there is no container engine and the package manager of $DISTRO is unknown: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 by hand and run the same command again")"
+  elif [ -z "$MOTOR" ] && [ "$INSTALAR_MOTOR" = 0 ] && [ "$SOLO_PLAN" = 0 ]; then
     [ "$SI" = 1 ] || preguntar "$(t "No hay motor (Docker ≥ 24 o Podman ≥ 4.9 con compose v2). ¿Lo instalo con $GESTOR?" "There is no container engine (Docker ≥ 24 or Podman ≥ 4.9 with compose v2). Install one with $GESTOR?")" && INSTALAR_MOTOR=1
     [ "$INSTALAR_MOTOR" = 1 ] || malo="$malo\n  - $(t "sin motor: instala Docker ≥ 24 o Podman ≥ 4.9 con compose v2 (o usa --instalar-motor)" "no container engine: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 (or use --instalar-motor)")"
   fi
@@ -551,6 +644,8 @@ instalar() {
   if [ -n "$SELINUX_TMPFS" ]; then chcon -R -t container_file_t "$RAIZ"; fi
   poner_arranque
   poner_cortafuegos
+  poner_limite
+  if [ "$LIMITAR" = si ]; then sed "s/^LIMITAR=.*/LIMITAR=si/" "$RAIZ/tonatiuh.env" >"$RAIZ/tonatiuh.env.nuevo" && mv "$RAIZ/tonatiuh.env.nuevo" "$RAIZ/tonatiuh.env"; fi
   poner_avahi
   decir "$(t "Arrancando…" "Starting…")"
   $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" up -d --wait
@@ -579,6 +674,22 @@ cargar_entorno() {
   TONATIUH_MOTOR=$(sed -n 's/^TONATIUH_MOTOR=//p' "$RAIZ/tonatiuh.env")
   detectar_motor
   [ -n "$MOTOR" ] || morir "$(t "no encuentro el motor (docker o podman)" "I can't find the container engine (docker or podman)")"
+}
+valor_env() { sed -n "s/^$1=//p" "$RAIZ/tonatiuh.env" | tail -1; }
+# rehornear: IP_LAN, TZ and RED_LAN edited in tonatiuh.env reach the JSON files (each was baked as a whole JSON string, so only
+# that exact string is replaced and nothing else the user changed there)
+rehornear() {
+  h=$RAIZ/config/horneado.env; [ -r "$h" ] || return 0
+  for v in IP_LAN TZ RED_LAN; do
+    viejo=$(sed -n "s/^$v=//p" "$h") nuevo=$(valor_env "$v")
+    [ -n "$nuevo" ] && [ "$viejo" != "$nuevo" ] || continue
+    case "$viejo$nuevo" in *[!A-Za-z0-9./:_+-]*) morir "$v=$nuevo: $(t "valor no válido" "invalid value")" ;; esac
+    for f in "$RAIZ"/config/*.json; do
+      awk -v a="\"$viejo\"" -v b="\"$nuevo\"" '{ while ((i = index($0, a)) > 0) $0 = substr($0, 1, i - 1) b substr($0, i + length(a)); print }' "$f" >"$f.nuevo"
+      chmod 644 "$f.nuevo"; mv "$f.nuevo" "$f"
+    done
+    sed "s|^$v=.*|$v=$nuevo|" "$h" >"$h.nuevo" && mv "$h.nuevo" "$h"
+  done
 }
 compose() { $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" "$@"; }
 
@@ -700,6 +811,7 @@ quitar_arrastre() {
 desinstalar() {
   SI=0; BORRAR=0
   while [ $# -gt 0 ]; do case $1 in --si) SI=1 ;; --borrar-datos) BORRAR=1 ;; *) morir "$(t "uso" "usage"): desinstalar [--si] [--borrar-datos]" ;; esac; shift; done
+  validar_raiz
   [ -f "$MANIFIESTO" ] || morir "$(t "no hay manifiesto en $MANIFIESTO: nada que deshacer" "there is no manifest at $MANIFIESTO: nothing to undo")"
   VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFIESTO")
   DATOS="$RAIZ/datos $RAIZ/ancla $RAIZ/agentes $RAIZ/almacen $RAIZ/ejecutor $RAIZ/puerta $RAIZ/mosquitto $RAIZ/syslog $RAIZ/secretos $RAIZ/respaldos
@@ -746,6 +858,13 @@ desinstalar() {
     }
     porque=
     if hay_ajeno ps -a || hay_ajeno images || hay_ajeno volume ls; then ajeno=1; fi
+    # rootless Podman keeps each user's containers and images in their home, where root's podman does not look
+    if [ -z "$ajeno" ] && [ "$MOTOR" = podman ]; then
+      for d in "$SIS"/home/*/.local/share/containers/storage "$SIS"/root/.local/share/containers/storage; do
+        cat "$d/overlay-containers/containers.json" "$d/overlay-images/images.json" 2>/dev/null | grep -q '"id"' || continue
+        ajeno=1; porque=$(t "hay contenedores o imágenes de Podman sin root en ${d%/.local/*}" "there are rootless Podman containers or images in ${d%/.local/*}"); break
+      done
+    fi
     if [ -n "$ajeno" ]; then
       MOTOR_SE_QUEDA=1
       decir "$(t "El motor se queda" "The engine stays"): $porque.$([ "$BORRAR" = 1 ] && t ' Desde ahora es tuyo.' ' From now on it is yours.')"
@@ -763,17 +882,25 @@ desinstalar() {
         elif ! es_dato "$valor"; then rmdir "$valor" 2>/dev/null || true
         elif [ "$BORRAR" = 1 ]; then rm -rf "$valor"; fi ;;
       imagen) [ -z "$MOTOR" ] || $MOTOR rmi "$valor" >/dev/null 2>&1 || true ;;
-      systemd) systemctl disable --now "$valor" >/dev/null 2>&1 || true; [ "$valor" != tonatiuh.service ] || systemctl daemon-reload ;;
-      openrc) rc-service "$valor" stop >/dev/null 2>&1 || true; rc-update del "$valor" default >/dev/null 2>&1 || true ;;
+      # the engine's own services stay with it when it stays
+      systemd) [ "$MOTOR_SE_QUEDA" = 1 ] && [ "$valor" != tonatiuh.service ] && continue
+        systemctl disable --now "$valor" >/dev/null 2>&1 || true; [ "$valor" != tonatiuh.service ] || systemctl daemon-reload ;;
+      openrc) [ "$MOTOR_SE_QUEDA" = 1 ] && [ "$valor" != tonatiuh ] && continue
+        rc-service "$valor" stop >/dev/null 2>&1 || true; rc-update del "$valor" default >/dev/null 2>&1 || true ;;
       cortafuegos)
         p=${valor#*:}
         case ${valor%%:*} in
           firewalld) firewall-cmd -q --permanent --remove-port="$p" && firewall-cmd -q --reload ;;
           ufw) ufw delete allow "$p" >/dev/null ;;
-          nftables) h=$(nft -a list chain inet filter input | awk -v p="dport ${p%/*} " 'index($0, p) && /comment "tonatiuh"/ { print $NF }')
-            for x in $h; do nft delete rule inet filter input handle "$x"; done ;;
-          iptables) iptables -D INPUT -p tcp --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
+          nftables) # «nftables:familia tabla cadena:443/tcp» (before 0.3: «nftables:443/tcp», in inet filter input)
+            c="inet filter input"; case $p in *:*) c=${p%:*}; p=${p##*:} ;; esac
+            # shellcheck disable=SC2086  # «familia tabla cadena»
+            h=$(nft -a list chain $c | awk -v p="${p#*/} dport ${p%/*} " 'index($0, p) && /comment "tonatiuh"/ { print $NF }')
+            # shellcheck disable=SC2086
+            for x in $h; do nft delete rule $c handle "$x"; done ;;
+          iptables) iptables -D INPUT -p "${p#*/}" --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
+      limite) quitar_limite "${valor#*:}" ;;
       estado | grupo | politica) ;;   # después de los paquetes: mientras el demonio siga instalado, lo vuelve a crear
       paquete) ;;   # todos juntos, abajo: el gestor resuelve el orden entre ellos
     esac
@@ -807,6 +934,7 @@ desinstalar() {
     case $tipo in
       dir | archivo) [ ! -e "$valor" ] || anotar "$tipo" "$valor" ;;
       paquete | arrastre | estado | grupo | politica) [ "$MOTOR_SE_QUEDA" = 0 ] || anotar "$tipo" "$valor" ;;
+      systemd | openrc) [ "$MOTOR_SE_QUEDA" = 0 ] || [ "${valor%.service}" = tonatiuh ] || anotar "$tipo" "$valor" ;;
     esac
   done
   if [ "$BORRAR" = 1 ]; then decir "$(t "Desinstalado, con los datos." "Uninstalled, data included.")"; else decir "$(t "Desinstalado. Los datos siguen en $RAIZ." "Uninstalled. The data is still in $RAIZ.")"; fi
@@ -848,11 +976,13 @@ respaldar() {
   que=; for x in datos ancla agentes almacen ejecutor puerta pin secretos mqtt ajustes config tonatiuh.env; do [ -e "$RAIZ/$x" ] && que="$que $x"; done
   # con destinatarios age en nucleo.json, cifrado (con el age de la imagen del núcleo, sin red)
   r=; for k in $(sed -n '/"destinatarios"/s/.*\[\(.*\)\].*/\1/p' "$RAIZ/config/nucleo.json" | tr -d '" ' | tr ',' ' '); do r="$r -r $k"; done
-  # el núcleo se pausa mientras: la base de datos queda consistente
-  compose stop nucleo >/dev/null
+  # every service pauses meanwhile (each writes its own folder: the copy is consistent), and starts again even after a Ctrl-C
+  trap 'compose start >/dev/null 2>&1; rm -f "$f.parte"; exit 130' INT TERM HUP
+  compose stop >/dev/null
   # shellcheck disable=SC2086  # una palabra por carpeta
-  if ! tar -C "$RAIZ" -czf "$f.parte" $que; then compose start nucleo >/dev/null; rm -f "$f.parte"; morir "$(t "no se pudo respaldar" "the backup failed")"; fi
-  compose start nucleo >/dev/null
+  if ! tar -C "$RAIZ" -czf "$f.parte" $que; then compose start >/dev/null; rm -f "$f.parte"; morir "$(t "no se pudo respaldar" "the backup failed")"; fi
+  trap - INT TERM HUP
+  compose start >/dev/null
   if [ -n "$r" ]; then
     # shellcheck disable=SC2086  # «-r llave» por destinatario
     if ! $MOTOR run --rm -i --network none --entrypoint /age "$ETIQUETA/nucleo:$VERSION" $r <"$f.parte" >"$f.age"; then
@@ -864,17 +994,37 @@ respaldar() {
 }
 
 actualizar() {
-  p=${1:-}; [ -r "$p/version.txt" ] || morir "$(t "uso: actualizar <carpeta del paquete nuevo>" "usage: actualizar <new package folder>")"
+  p=; SI=0
+  for x in "$@"; do case $x in --si) SI=1 ;; *) p=$x ;; esac; done
+  [ -r "$p/version.txt" ] || morir "$(t "uso: actualizar <carpeta del paquete nuevo> [--si]" "usage: actualizar <new package folder> [--si]")"
   cargar_entorno
   nueva=$(sed -n 's/^version=//p' "$p/version.txt")
-  decir "$(t "De $VERSION a $nueva: se cargan las imágenes nuevas, se cambian el compose y la CLI, y se reinicia." "From $VERSION to $nueva: the new images are loaded, the compose file and the CLI are replaced, and it restarts.")"
+  # never backwards: the data of a newer version may not be readable by an older one
+  [ "$nueva" != "$VERSION" ] && version_al_menos "$nueva" "$VERSION" ||
+    morir "$(t "el paquete es $nueva y aquí está $VERSION: solo se actualiza a una versión más nueva" "the package is $nueva and $VERSION is installed: only a newer version can be installed over it")"
+  decir "$(t "De $VERSION a $nueva: se cargan las imágenes nuevas, se cambian el compose y la CLI, y se reinicia. Si no arranca, se vuelve a $VERSION." "From $VERSION to $nueva: the new images are loaded, the compose file and the CLI are replaced, and it restarts. If it does not start, it goes back to $VERSION.")"
   preguntar "$(t "¿Sigo?" "Continue?")" || exit 1
   detectar
+  vieja=$VERSION
+  # what is replaced is kept until the new version is up
+  for f in compose/compose.yml compose/compose.tftp.yml tonatiuh tonatiuh.env; do cp -p "$RAIZ/$f" "$RAIZ/$f.anterior"; done
+  volver() {
+    for f in compose/compose.yml compose/compose.tftp.yml tonatiuh tonatiuh.env; do mv "$RAIZ/$f.anterior" "$RAIZ/$f"; done
+    compose up -d --wait || true
+    morir "$(t "$nueva no arrancó; se volvió a $vieja (sus imágenes siguen cargadas). «tonatiuh registro» dice por qué." "$nueva did not start; it went back to $vieja (its images are still loaded). «tonatiuh registro» says why.")"
+  }
   AQUI=$p; VERSION=$nueva; cargar_imagenes
   for f in compose.yml compose.tftp.yml; do cp "$p/$f" "$RAIZ/compose/$f.nuevo" && mv "$RAIZ/compose/$f.nuevo" "$RAIZ/compose/$f"; done
   cp "$p/tonatiuh" "$RAIZ/tonatiuh.nuevo" && mv "$RAIZ/tonatiuh.nuevo" "$RAIZ/tonatiuh"
   sed "s/^TONATIUH_VERSION=.*/TONATIUH_VERSION=$nueva/" "$RAIZ/tonatiuh.env" >"$RAIZ/tonatiuh.env.nuevo" && mv "$RAIZ/tonatiuh.env.nuevo" "$RAIZ/tonatiuh.env"
-  compose up -d --wait
+  compose up -d --wait || volver
+  for f in compose/compose.yml compose/compose.tftp.yml tonatiuh tonatiuh.env; do rm -f "$RAIZ/$f.anterior"; done
+  # the old version's images go, and leave the manifest with them
+  cosas | sed -n "s|^imagen \($ETIQUETA/[^:]*:$vieja\)\$|\1|p" | while read -r i; do
+    awk '{ print $1 }' "$p/imagenes-$ARQ.txt" | grep -qxF "$i" && continue   # still used by the new version
+    $MOTOR rmi "$i" >/dev/null 2>&1 || true
+    grep -vxF "  {\"tipo\": \"imagen\", \"valor\": \"$i\"}," "$MANIFIESTO" >"$MANIFIESTO.nuevo" && mv "$MANIFIESTO.nuevo" "$MANIFIESTO"
+  done
   decir "$(t "Actualizado a $nueva." "Updated to $nueva.")"
 }
 
@@ -885,7 +1035,9 @@ case $orden in
   desinstalar) desinstalar "$@" ;;
   estado) estado ;;
   registro) cargar_entorno; compose logs --tail 200 "$@" ;;
-  recuperar) cargar_entorno; compose up -d --wait ;;
+  recuperar) cargar_entorno; rehornear; compose up -d --wait ;;
+  limitar) cargar_entorno; LIMITAR=$(sed -n 's/^LIMITAR=//p' "$RAIZ/tonatiuh.env"); PUERTO_SYSLOG=$(valor_env PUERTO_SYSLOG)
+    PUERTO_WEBRTC=$(valor_env PUERTO_WEBRTC); PUERTO_MQTT_AGENTES=$(valor_env PUERTO_MQTT_AGENTES); limitar ;;
   crear-admin) crear_admin "$@" ;;
   respaldar) respaldar ;;
   actualizar) actualizar "$@" ;;

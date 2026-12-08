@@ -64,10 +64,11 @@ Al terminar te da dos cosas:
 | `--si` | Contesta que sí a todo, salvo al cortafuegos, que nunca se impone. |
 | `--instalar-motor` | Si no hay motor, lo instala sin preguntar. |
 | `--cortafuegos si\|no` | Abre (o no) los puertos de Tonatiuh en el cortafuegos que detecte. |
+| `--limitar si\|no` | En un equipo con IP pública, deja (o no) que solo las redes privadas lleguen a 5514/udp, 8555 y 8883 (Docker). |
 | `--avahi si\|no` | Anuncia (o no) `tonatiuh.local` con avahi, si lo hay. |
 | `--puerto-https N`, `--puerto-http N` | Usa otros puertos si el 443 o el 80 ya están ocupados. |
 | `--puerto-mqtt N`, `--puerto-mqtt-agentes N`, `--puerto-syslog N`, `--puerto-webrtc N` | Lo mismo para 1883, 8883, 5514/udp y 8555 (tcp y udp). |
-| `--raiz DIR` | Instala en otra carpeta en vez de `/opt/tonatiuh`. |
+| `--raiz DIR` | Instala en otra carpeta en vez de `/opt/tonatiuh`: una ruta absoluta propia (letras sin acento, números y `/ . _ -`), de root y que solo root pueda escribir; nunca `/` ni una carpeta del sistema. |
 
 ### Si un puerto está ocupado
 
@@ -81,7 +82,9 @@ La dirección queda como `https://<IP>:8443`.
 
 ### Cortafuegos
 
-Si el equipo tiene un cortafuegos activo (firewalld, ufw, nftables o iptables, en ese orden), el instalador **ofrece** abrir los puertos de Tonatiuh y te muestra cuáles. Solo lo hace si dices que sí, y anota cada regla para quitarla al desinstalar. Aunque no abras nada, Tonatiuh solo atiende a direcciones de redes privadas (tu LAN y tu VPN).
+Si el equipo tiene un cortafuegos activo (firewalld, ufw, una cadena de nftables que descarta la entrada, o iptables, en ese orden), el instalador **ofrece** abrir los puertos de Tonatiuh y te muestra cuáles: 443 y 80, y 5353/udp cuando Tonatiuh anuncia `tonatiuh.local` por su cuenta. Solo lo hace si dices que sí, y anota cada regla para quitarla al desinstalar. Un puerto que ya estaba abierto se queda abierto. Aunque no abras nada, el panel web solo atiende a direcciones de redes privadas (tu LAN y tu VPN).
+
+El MQTT en claro (1883) solo se publica en el propio equipo. **En un equipo con IP pública** (un servidor en internet, no una LAN de casa), syslog (5514/udp), el video (8555) y el MQTT de los agentes (8883) quedarían abiertos a internet: Docker los publica por fuera de ufw y firewalld. El instalador nota la IP pública y ofrece `--limitar si`, que deja llegar a esos puertos solo a las redes privadas (reglas de iptables en `DOCKER-USER`, que se vuelven a poner en cada arranque). Con Podman, o para IPv6, fíltralos a mano en tu cortafuegos.
 
 ### tonatiuh.local
 
@@ -141,9 +144,9 @@ Al terminar, el asistente deja de existir. Lo primero que ves es «En tu red»: 
 |---|---|
 | `sudo tonatiuh estado` | Versión, estado de cada servicio y, si sigue pendiente, el código de un uso. |
 | `sudo tonatiuh registro [servicio]` | Los últimos renglones del registro. |
-| `sudo tonatiuh recuperar` | Levanta todo otra vez y espera a que esté sano. |
+| `sudo tonatiuh recuperar` | Levanta todo otra vez y espera a que esté sano. Si editaste `IP_LAN`, `TZ` o `RED_LAN` en `/opt/tonatiuh/tonatiuh.env`, antes los lleva a la configuración. |
 | `sudo tonatiuh respaldar` | Copia todo lo necesario para restaurar (datos, credenciales, PIN, certificados, ajustes y configuración) en `/opt/tonatiuh/respaldos`, solo legible por root. Pausa el núcleo unos segundos. Con destinatarios age (abajo), sale cifrado. |
-| `sudo tonatiuh actualizar <carpeta del paquete nuevo>` | Carga las imágenes nuevas, cambia el compose y la CLI, y reinicia. Los datos se quedan. |
+| `sudo tonatiuh actualizar <carpeta del paquete nuevo>` | Carga las imágenes nuevas, cambia el compose y la CLI, y reinicia. Los datos se quedan. Si la nueva no arranca, vuelve a la que tenías; nunca baja a una versión anterior. |
 | `sudo tonatiuh crear-admin <usuario>` | Crea otro administrador si perdiste el acceso (pide la contraseña). |
 | `sudo tonatiuh desinstalar [--borrar-datos]` | Deshace la instalación (abajo). |
 

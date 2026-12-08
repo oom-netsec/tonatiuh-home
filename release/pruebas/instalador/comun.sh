@@ -93,11 +93,11 @@ esac'
   falso apt-mark '[ "$1" = auto ] && { shift; printf "%s\n" "$@" >>"$ESTADO/auto"; }; exit 0'
   falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
   # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos
-  falso firewall-cmd '[ "$1" != --state ] || grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null'
+  falso firewall-cmd 'case "$*" in --state) grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null;; *--query-port=*) exit 1;; esac'
   falso ufw '[ "$1" != status ] || { grep -qx ufw "$ESTADO/cortafuegos" 2>/dev/null && echo "Status: active"; }; exit 0'
-  falso nft '[ "$1 ${2:-}" != "list ruleset" ] || { grep -qx nftables "$ESTADO/cortafuegos" 2>/dev/null && echo "table inet filter {}"; }
+  falso nft '[ "$1 ${2:-}" != "list ruleset" ] || { grep -qx nftables "$ESTADO/cortafuegos" 2>/dev/null && printf "table inet filter {\n\tchain input {\n\t\ttype filter hook input priority filter; policy drop;\n\t}\n}\n"; }
 [ "$1 ${2:-}" != "-a list" ] || cat "$ESTADO/nft" 2>/dev/null; exit 0'
-  falso iptables '[ "$1" != -S ] || { grep -qx iptables "$ESTADO/cortafuegos" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
+  falso iptables '[ "$1" != -C ] || exit 1; [ "$1" != -S ] || { grep -qx iptables "$ESTADO/cortafuegos" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
   falso dpkg 'case "$1" in -s) exit 1;; --print-architecture) echo amd64;; esac'
   # rpm: lo instalado en $ESTADO/rpm («nombre» o «gpg-pubkey-id-fecha|Packager»); lo que algo ajeno necesita, en $ESTADO/necesarios-rpm
   falso rpm 'case "$1" in

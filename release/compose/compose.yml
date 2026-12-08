@@ -146,7 +146,7 @@ services:
     cpus: 0.5
     environment: {TZ: "${TZ:-UTC}"}
     networks: [mqtt, mqtt-lan]
-    ports: ["0.0.0.0:${PUERTO_MQTT:-1883}:1883/tcp", "0.0.0.0:${PUERTO_MQTT_AGENTES:-8883}:8883/tcp"] # 8883: los agentes, con TLS
+    ports: ["127.0.0.1:${PUERTO_MQTT:-1883}:1883/tcp", "0.0.0.0:${PUERTO_MQTT_AGENTES:-8883}:8883/tcp"] # 1883 in the clear: this host only; 8883: the agents, with TLS
     depends_on: {nucleo: {condition: service_healthy}} # el núcleo genera el certificado de 8883 al arrancar
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:

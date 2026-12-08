@@ -88,7 +88,8 @@ const TIPOS = {
 };
 function verTexto(t, donde = "") {
   const d = es[t.clave]?.datos;
-  assert.ok(d, `${donde}: ${t.clave} no está en es.yaml`);
+  assert.ok(en[t.clave] !== undefined, `${donde}: ${t.clave} is not in en.yaml (the canonical catalog)`);
+  assert.ok(d, `${donde}: ${t.clave} is not in es.yaml`);
   assert.deepEqual(Object.keys(t.datos).sort(), Object.keys(d).sort(), `${donde} ${t.clave}`);
   for (const [k, v] of Object.entries(t.datos)) assert.ok(TIPOS[d[k]](v), `${donde} ${t.clave}: ${k} no es ${d[k]}`);
 }
@@ -98,14 +99,17 @@ test("textos en inglés: comillas inglesas, no «»", () => {
   assert.deepEqual(malos, []);
 });
 
-test("textos: las mismas claves, datos y formas en los dos idiomas", () => {
-  assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort());
-  for (const [k, { datos, texto, ...mas }] of Object.entries(es)) {
+test("texts: en.yaml is the reference; es.yaml has the same keys, placeholders and forms, both ways", () => {
+  const faltan = (a, b) => Object.keys(a).filter((k) => !(k in b)).sort();
+  assert.deepEqual(faltan(en, es), [], "in en.yaml but not translated in es.yaml");
+  assert.deepEqual(faltan(es, en), [], "in es.yaml but not in the canonical en.yaml");
+  for (const [k, texto] of Object.entries(en)) {
+    const { datos, texto: traduccion, ...mas } = es[k];
     assert.match(k, /^[a-z0-9_]+(\.[a-z0-9_]+)+$/);
     assert.deepEqual(mas, {}, k);
     for (const t of Object.values(datos)) assert.ok(t in TIPOS, `${k}: tipo ${t}`);
-    assert.equal(typeof texto, typeof en[k], `${k}: plural en un solo idioma`);
-    for (const m of [texto, en[k]]) {
+    assert.equal(typeof texto, typeof traduccion, `${k}: plural in only one language`);
+    for (const m of [texto, traduccion]) {
       assert.ok(formas(m).every((t) => esTexto(t) && t.trim()), k);
       if (typeof m !== "string") { assert.deepEqual(Object.keys(m), ["one", "other"], k); assert.equal(datos.n, "entero", `${k}: un plural cuenta n`); }
       assert.ok(formas(m).every((t) => !/[{}]/.test(t.replace(/\{[a-z]\w*\}/g, ""))), `${k}: solo {dato}`);

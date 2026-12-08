@@ -225,7 +225,7 @@ func TestPared(t *testing.T) {
 	if err != nil || ses.Rol != Pared {
 		t.Fatalf("%+v %v", ses, err)
 	}
-	if p, err := s.GuardarPreferencias(ctx, ses, Preferencias{Tema: "marfil", Nivel: "base"}); err != nil || p.Idioma != "es" {
+	if p, err := s.GuardarPreferencias(ctx, ses, Preferencias{Tema: "marfil", Nivel: "base"}); err != nil || p.Idioma != "en" { // en, the default since 0.3
 		t.Fatal(err)
 	}
 	if ses, _ = s.Validar(ctx, cookie); ses.Preferencias.Tema != "marfil" {

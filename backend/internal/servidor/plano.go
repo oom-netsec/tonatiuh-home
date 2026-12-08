@@ -220,7 +220,7 @@ func (s *Servidor) equiposDePlano(pedidos *bool) []*inventario.Equipo {
 func (s *Servidor) ExportarPlano(_ context.Context, q api.ExportarPlanoRequestObject) (api.ExportarPlanoResponseObject, error) {
 	for _, p := range s.Inventario.Foto().Pisos {
 		if p.ID == q.Piso {
-			t := plano(p, s.equiposDePlano(q.Params.Equipos), rotulosDe[string(o(q.Params.Idioma, "es"))])
+			t := plano(p, s.equiposDePlano(q.Params.Equipos), rotulosDe[string(o(q.Params.Idioma, "en"))])
 			return api.ExportarPlano200ImagesvgXmlResponse{Body: strings.NewReader(t), ContentLength: int64(len(t))}, nil
 		}
 	}
@@ -229,6 +229,6 @@ func (s *Servidor) ExportarPlano(_ context.Context, q api.ExportarPlanoRequestOb
 
 // ExportarPlanos en una hoja.
 func (s *Servidor) ExportarPlanos(_ context.Context, q api.ExportarPlanosRequestObject) (api.ExportarPlanosResponseObject, error) {
-	t := hoja(s.Inventario.Foto().Pisos, s.equiposDePlano(q.Params.Equipos), rotulosDe[string(o(q.Params.Idioma, "es"))])
+	t := hoja(s.Inventario.Foto().Pisos, s.equiposDePlano(q.Params.Equipos), rotulosDe[string(o(q.Params.Idioma, "en"))])
 	return api.ExportarPlanos200ImagesvgXmlResponse{Body: strings.NewReader(t), ContentLength: int64(len(t))}, nil
 }

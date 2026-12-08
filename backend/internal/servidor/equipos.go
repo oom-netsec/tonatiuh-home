@@ -381,7 +381,7 @@ func (s *Servidor) Catalogos(context.Context, api.CatalogosRequestObject) (api.C
 }
 
 func (s *Servidor) Guias(_ context.Context, q api.GuiasRequestObject) (api.GuiasResponseObject, error) {
-	return api.Guias200JSONResponse(s.guias[string(o(q.Params.Idioma, "es"))]), nil
+	return api.Guias200JSONResponse(s.guias[string(o(q.Params.Idioma, "en"))]), nil
 }
 
 // ── aparatos ────────────────────────────────────────────────────────────────

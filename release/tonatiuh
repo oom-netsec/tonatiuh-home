@@ -787,6 +787,9 @@ desinstalar() {
 }
 
 estado() {
+  # con la imagen de SD: la nota del primer arranque (código y huella, o por qué falló), aunque todavía no haya instalación
+  n=$SIS/boot/firmware/tonatiuh-primer-arranque.txt
+  if [ -r "$n" ]; then decir "Primer arranque de la imagen de SD ($n):"; sed 's/^/  /' "$n"; [ -f "$MANIFIESTO" ] || exit 0; fi
   cargar_entorno
   decir "Tonatiuh $VERSION en $RAIZ ($MOTOR)"
   compose ps

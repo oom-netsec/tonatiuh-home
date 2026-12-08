@@ -19,30 +19,30 @@ escribir() { # el archivo se cambia entero de una vez (nunca queda a medias en l
 if [ "${1:-}" = --nota ]; then
   [ -f "$A" ] && grep -q 'One-time code' "$A" || exit 0
   [ ! -e "$SIS/opt/tonatiuh/datos/primer-arranque.txt" ] || exit 0
-  nueva=$(sed 's|^Código de un uso / One-time code:.*|Código de un uso / One-time code:   ya se usó / already used|; /sirve una sola vez/d' "$A")
+  nueva=$(sed 's|^One-time code / Código de un uso:.*|One-time code / Código de un uso:   already used / ya se usó|; /works once/d' "$A")
   escribir "$nueva"
   systemctl disable --now tonatiuh-nota.timer >/dev/null 2>&1 || true
   exit 0
 fi
 v=$(ls "$PAQ" 2>/dev/null | head -1)
-[ -n "$v" ] && [ -r "$PAQ/$v/instalar.sh" ] || { escribir "Tonatiuh: no se encontró el paquete en /opt/tonatiuh-paquete." \
-  "Tonatiuh: the package was not found in /opt/tonatiuh-paquete."; exit 1; }
+[ -n "$v" ] && [ -r "$PAQ/$v/instalar.sh" ] || { escribir "Tonatiuh: the package was not found in /opt/tonatiuh-paquete." \
+  "Tonatiuh: no se encontró el paquete en /opt/tonatiuh-paquete."; exit 1; }
 sinred() {
-  escribir "Tonatiuh $v: conecta la Pi a internet (Wi-Fi o cable) para instalar el motor, una sola vez; se reintenta sola." \
-    "Tonatiuh $v: connect the Pi to the internet (Wi-Fi or cable) to install the engine, just once; it retries by itself." "" "$@"
+  escribir "Tonatiuh $v: connect the Pi to the internet (Wi-Fi or cable) to install the engine, just once; it retries by itself." \
+    "Tonatiuh $v: conecta la Pi a internet (Wi-Fi o cable) para instalar el motor, una sola vez; se reintenta sola." "" "$@"
   exit 1
 }
 [ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] || sinred "(sin ruta por defecto / no default route)"   # IPv4 o IPv6
 # si un corte llegó después de que la instalación terminó (los contenedores ya escuchan), no se repite: solo falta la nota
 if grep -q '"tipo": "fin", "valor": "completa"' "$SIS/opt/tonatiuh/instalacion.json" 2>/dev/null; then salida=
 else
-escribir "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)" "Tonatiuh $v: installing… (a few minutes; this note changes when done)"
+escribir "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
 if ! salida=$(TONATIUH_SISTEMA="$SIS" sh "$PAQ/$v/instalar.sh" --si --instalar-motor --cortafuegos no 2>&1); then
   # no pudo bajar el motor: un espejo caído o la Pi sin salida a internet
-  printf '%s\n' "$salida" | grep -qE 'espejo de tu distro falló|Temporary failure resolving|Could not resolve|Network is unreachable' &&
+  printf '%s\n' "$salida" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
     sinred "$(printf '%s\n' "$salida" | tail -3)"
-  escribir "Tonatiuh $v: la instalación falló; se vuelve a intentar sola. En la Pi: sudo journalctl -u tonatiuh-primer-arranque" \
-    "Tonatiuh $v: the installation failed; it retries by itself." "" "$(printf '%s\n' "$salida" | tail -5)"
+  escribir "Tonatiuh $v: the installation failed; it retries by itself. On the Pi: sudo journalctl -u tonatiuh-primer-arranque" \
+    "Tonatiuh $v: la instalación falló; se vuelve a intentar sola." "" "$(printf '%s\n' "$salida" | tail -5)"
   exit 1
 fi
 fi
@@ -59,10 +59,10 @@ while [ -z "$huella" ] && [ $i -lt 24 ]; do
   [ -n "$huella" ] || sleep 5; i=$((i + 1))
 done
 escribir "Tonatiuh $v" "" \
-  "Abre / Open:            https://tonatiuh.local   (o / or https://${ip:-<IP de la Pi>})" \
-  "Código de un uso / One-time code:   ${codigo:-(sudo tonatiuh estado)}" \
-  "Huella del certificado / Certificate fingerprint (SHA-256):" "  ${huella:-(la muestra el asistente / shown by the wizard)}" "" \
-  "El código sirve una sola vez y vence en 24 horas. / The code works once and expires in 24 hours."
+  "Open / Abre:            https://tonatiuh.local   (or / o https://${ip:-<the Pi IP / la IP de la Pi>})" \
+  "One-time code / Código de un uso:   ${codigo:-(sudo tonatiuh estado)}" \
+  "Certificate fingerprint / Huella del certificado (SHA-256):" "  ${huella:-(shown by the wizard / la muestra el asistente)}" "" \
+  "The code works once and expires in 24 hours. / El código sirve una sola vez y vence en 24 horas."
 systemctl disable tonatiuh-primer-arranque.service >/dev/null 2>&1 || true
 systemctl enable --now tonatiuh-nota.timer >/dev/null 2>&1 || true   # para que la nota diga «ya se usó» cuando se termine el asistente
 rm -rf "$PAQ"

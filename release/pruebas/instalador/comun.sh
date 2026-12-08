@@ -44,6 +44,8 @@ preparar() {
   export TONATIUH_SISTEMA=$SIS TONATIUH_RAIZ=$RAIZ TONATIUH_TTY=$tmp/caso/respuestas IP_LAN=192.0.2.10 RED_LAN=192.0.2.0/24
   : >"$TONATIUH_TTY"
   export PATH=$FALSOS:$BASE LOG ESTADO
+  # these tests check the Spanish messages; idioma_test.sh checks English (the default) and the language choice
+  export LANG=es_MX.UTF-8; unset LC_ALL LC_MESSAGES
 }
 
 # distro <nombre-versión>: su /etc/os-release (inventado, con los campos que importan)

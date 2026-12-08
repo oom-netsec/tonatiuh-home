@@ -8,6 +8,7 @@
         "Pared con el plano de tu casa: sube tu propia imagen de fondo y acomoda tus equipos encima, por piso.",
         "Las sondas miden tu router sin configurar nada y avisan si se cae.",
         "Desinstalar deja la red como estaba, sin reiniciar: se van docker0, las reglas que puso Docker y su grupo, y la política de FORWARD vuelve a la de antes.",
+        "Si el servidor de paquetes de tu distribución falla a ratos, el instalador lo reintenta y, si sigue fallando, te dice qué pasó sin dejar nada a medias.",
         "Arreglado de 0.1: el descubrimiento de cámaras ONVIF salía vacío.",
         "Arreglado de 0.1: los ajustes del primer arranque se guardaban en una carpeta que el recolector no leía."
       ],
@@ -17,6 +18,7 @@
         "Wall with your own floor plan: upload your own background image and place your devices on it, per floor.",
         "Probes measure your router with no setup and warn you if it goes down.",
         "Uninstall leaves the network as it was, without a reboot: docker0, the rules Docker added and its group go away, and the FORWARD policy goes back to what it was.",
+        "If your distribution's package server fails now and then, the installer retries and, if it keeps failing, tells you what happened without leaving anything half done.",
         "Fixed from 0.1: ONVIF camera discovery came back empty.",
         "Fixed from 0.1: first-boot settings were saved to a folder the collector did not read."
       ]

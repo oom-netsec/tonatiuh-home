@@ -174,4 +174,5 @@ En Fedora, AlmaLinux y Rocky (SELinux activo), las carpetas se montan con la eti
 - `sudo tonatiuh estado` dice qué servicio no está sano.
 - `sudo tonatiuh registro <servicio>` dice por qué.
 - `sudo tonatiuh recuperar` vuelve a levantar todo.
+- Si el instalador dice que **el espejo de tu distro falló**, es el servidor de paquetes de tu distribución (a veces está a medio actualizar): ya lo intentó 3 veces. Espera unos minutos y repite la misma orden; si falló antes de tocar nada lo dice, y si no, sigue desde donde se quedó.
 - Si cambiaste de red y el equipo tiene otra IP, vuelve a correr el instalador del mismo paquete: reescribe la configuración y conserva los datos.

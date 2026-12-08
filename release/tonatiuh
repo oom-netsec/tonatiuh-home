@@ -210,17 +210,29 @@ instalados() {
   esac 2>/dev/null | sort -u
 }
 
+# espejo <orden…>: una orden que baja de los espejos de la distro. Uno a medio sincronizar («Hash Sum mismatch», un 5xx) falla a
+# ratos, también en la casa de cualquiera: hasta 3 intentos, con una espera corta. Si sigue, se detiene con un mensaje claro.
+espejo() {
+  i=1
+  until "$@"; do
+    q=$1; [ "$q" != env ] || q=$3   # «env DEBIAN_FRONTEND=… apt-get …»: lo que importa es apt-get
+    [ "$i" -lt 3 ] || morir "el espejo de tu distro falló ($q, 3 intentos); vuelve a intentar en unos minutos. $(
+      if [ -f "$MANIFIESTO" ]; then echo "Lo hecho está anotado: repetir la misma orden sigue desde ahí, y «sudo sh $AQUI/tonatiuh desinstalar» lo deshace."; else echo "No se tocó nada."; fi)"
+    i=$((i + 1)); sleep 10
+  done
+}
+
 instalar_paquetes() { # paquetes…
   for p in "$@"; do
     instalados | grep -qx "$p" && continue
     antes=$(instalados)
     anotar paquete "$GESTOR:$p"
     case $GESTOR in
-      apt) DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$p" ;;   # sin git, perl ni dnsmasq-base de arrastre
-      dnf) dnf install -y --setopt=install_weak_deps=False "$p" ;;   # sin lo recomendado: docker-compose recomienda un Docker entero
-      zypper) zypper --non-interactive install --no-recommends "$p" ;;
-      pacman) pacman -S --noconfirm "$p" ;;
-      apk) apk add "$p" ;;
+      apt) espejo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$p" ;;   # sin git, perl ni dnsmasq-base de arrastre
+      dnf) espejo dnf install -y --setopt=install_weak_deps=False "$p" ;;   # sin lo recomendado: docker-compose recomienda un Docker entero
+      zypper) espejo zypper --non-interactive install --no-recommends "$p" ;;
+      pacman) espejo pacman -S --noconfirm "$p" ;;
+      apk) espejo apk add "$p" ;;
     esac
     # lo que trajo de arrastre también es nuestro: desinstalar lo quita
     # shortcut: un corte durante la instalación deja las dependencias sin anotar; si molesta, anotar la lista antes con el plan del gestor
@@ -245,7 +257,7 @@ poner_motor() {
       codigo=$(sed -n 's/^VERSION_CODENAME=//p' "$SIS/etc/os-release")
       echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $codigo stable" |
         poner_archivo "$SIS/etc/apt/sources.list.d/docker.list" 644
-      apt-get update ;;
+      espejo apt-get update ;;
     centos)
       curl -fsSL --proto '=https' https://download.docker.com/linux/centos/docker-ce.repo | poner_archivo "$SIS/etc/yum.repos.d/docker-ce.repo" 644 ;;
   esac
@@ -255,11 +267,10 @@ poner_motor() {
     /etc/containers /usr/share/containers /usr/libexec/docker /etc/pki/sigstore; do
     [ -e "$SIS$d" ] || anotar estado "$SIS$d"
   done
-  [ "$GESTOR" != apt ] || [ -n "$(repo_docker)" ] || apt-get update   # las imágenes cloud traen la lista de paquetes vacía
   if [ "$GESTOR" = pacman ]; then   # Arch no admite instalar sin actualizar (la base de la imagen envejece)
     # si -Syu trae un kernel nuevo, Arch borra los módulos del que corre y el motor no arranca hasta reiniciar: se para aquí, limpio
     k=$SIS/usr/lib/modules/$(uname -r); habia=0; [ ! -d "$k" ] || habia=1
-    pacman -Syu --noconfirm
+    espejo pacman -Syu --noconfirm
     if [ "$habia" = 1 ] && [ ! -d "$k" ]; then
       printf 'tonatiuh: Arch actualizó el kernel y el motor no puede arrancar hasta reiniciar (ya no están los módulos del kernel que corre).\n' >&2
       printf 'Reinicia el equipo y vuelve a correr la misma orden; sigue desde aquí:\n  sudo sh %s/instalar.sh %s\n' "$AQUI" "$ORDEN" >&2
@@ -510,6 +521,8 @@ instalar() {
   [ "$SOLO_PLAN" = 1 ] && { decir "(solo el plan: no se tocó nada)"; exit 0; }
   [ -n "$SIS" ] || [ "$(id -u)" = 0 ] || morir "instalar necesita root (sudo)"
   preguntar "¿Sigo?" || { decir "No se tocó nada."; exit 1; }
+  # las imágenes cloud traen la lista de paquetes vacía: se refresca antes de tocar nada, así un espejo caído no deja nada a medias
+  [ -n "$MOTOR" ] || [ "$GESTOR" != apt ] || [ -n "$(repo_docker)" ] || espejo apt-get update
   poner_raiz_primero
   poner_motor
   poner_raiz

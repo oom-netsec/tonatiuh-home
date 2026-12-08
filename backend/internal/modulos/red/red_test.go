@@ -355,3 +355,35 @@ func TestSondasSinObjetivosEntreganVacio(t *testing.T) {
 		t.Fatalf("%#v %v", d, err)
 	}
 }
+
+// Audit 0.3: past the time limit the whole reading was lost, also the targets already measured. Now those are delivered, with an error
+// that says how many weren't measured (the motor keeps a reading with data and error: it serves halfway); the rest is not «down».
+func TestSondasParcialesAlTope(t *testing.T) {
+	s := Sondas{
+		Eco: func(ctx context.Context, ip string, _ int) (time.Duration, error) {
+			if ip == "192.0.2.9" { // this one takes longer than the limit
+				<-ctx.Done()
+				return 0, ctx.Err()
+			}
+			return time.Millisecond, nil
+		},
+		Tocar: func(context.Context, string, int) (time.Duration, error) { return time.Millisecond, nil },
+	}
+	c, fin := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer fin()
+	x, err := s.Leer(c, lectura.Ordenes{Objetivos: []lectura.Objetivo{{Equipo: "a", IP: "192.0.2.1", Tipo: "ping"}, {Equipo: "lento", IP: "192.0.2.9", Tipo: "ping"},
+		{Equipo: "d", IP: "192.0.2.4", Tipo: "tcp", Puerto: 1}}})
+	r, _ := x.([]lectura.Sonda)
+	if err == nil || !strings.Contains(err.Error(), "1 de 3") || len(r) != 2 || r[0].Equipo != "a" || !r[0].OK || r[1].Equipo != "d" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestSondasNingunaATiempo(t *testing.T) {
+	s := Sondas{Eco: func(ctx context.Context, _ string, _ int) (time.Duration, error) { <-ctx.Done(); return 0, ctx.Err() }}
+	c, fin := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer fin()
+	if x, err := s.Leer(c, lectura.Ordenes{Objetivos: []lectura.Objetivo{{Equipo: "a", IP: "192.0.2.1", Tipo: "ping"}}}); x != nil || err == nil {
+		t.Fatal("none measured is an error without data, not an empty reading:", x, err)
+	}
+}

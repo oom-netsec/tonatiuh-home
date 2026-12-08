@@ -19,6 +19,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	"tonatiuh/backend/internal/atomico"
 	"tonatiuh/backend/internal/fallo"
 )
 
@@ -373,7 +374,5 @@ func EscribirBloques(ruta string, b map[string]Bloque) error {
 	if err != nil {
 		return err
 	}
-	n := ruta + ".nuevo"
-	_ = os.Remove(n)
-	return errors.Join(os.WriteFile(n, j, 0o640), os.Chmod(n, 0o640), os.Rename(n, ruta))
+	return atomico.Escribir(ruta, j, 0o640) // all or nothing (audit 0.3 E2)
 }

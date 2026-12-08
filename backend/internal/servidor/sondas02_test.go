@@ -120,3 +120,30 @@ func TestPuertaCaidaSeVe(t *testing.T) {
 		t.Fatalf("volvió: %+v", r)
 	}
 }
+
+// Audit 0.3: what syslog didn't store (from devices that aren't emitters, debug or over the limit) is said on its source.
+func TestSyslogDiceLoQueNoGuardo(t *testing.T) {
+	b := nuevoBanco(t)
+	b.recibir(lectura.Syslog, lectura.DatosSyslog{Guardados: 5, Descartados: 2, Ajenos: 7})
+	var l []struct {
+		Id     string
+		Nota   *string
+		Textos map[string]struct {
+			Clave string
+			Datos map[string]any
+		}
+	}
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/ajustes/fuentes", rol: "lector"}, &l)
+	for _, f := range l {
+		if f.Id == lectura.Syslog && (f.Nota == nil || f.Textos["nota"].Clave != "fuente.syslog.descartados" || f.Textos["nota"].Datos["ajenos"] != float64(7)) {
+			t.Fatalf("%+v", f)
+		}
+	}
+	b.recibir(lectura.Syslog, lectura.DatosSyslog{Guardados: 6})
+	b.bien(pedido{metodo: "GET", ruta: prefijo + "/ajustes/fuentes", rol: "lector"}, &l)
+	for _, f := range l {
+		if f.Id == lectura.Syslog && f.Nota != nil {
+			t.Fatal("nothing dropped, no note:", *f.Nota)
+		}
+	}
+}

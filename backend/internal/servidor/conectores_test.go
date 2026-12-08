@@ -40,7 +40,7 @@ func TestConectoresJuntaLoDelRecolectorConSusFuentes(t *testing.T) {
 	}
 	b.bien(pedido{metodo: "GET", ruta: "/api/v1/ajustes/fuentes", rol: "lector"}, &fuentes)
 	var l []conectorVisto
-	b.bien(pedido{metodo: "GET", ruta: "/api/v1/ajustes/conectores", rol: "lector"}, &l)
+	b.bien(pedido{metodo: "GET", ruta: "/api/v1/ajustes/conectores", rol: "admin"} /* the whole error is the admin's (audit 0.3 N3) */, &l)
 	if len(l) != len(conector.Lista()) || l[0].Id != "cisco-ios" || l[1].Id != "cisco-ewc" {
 		t.Fatal(l)
 	}
@@ -90,7 +90,7 @@ func TestOtroSwitchCaidoSeVeEnSuConector(t *testing.T) {
 		t.Fatal(err)
 	}
 	var l []conectorVisto
-	b.bien(pedido{metodo: "GET", ruta: "/api/v1/ajustes/conectores", rol: "lector"}, &l)
+	b.bien(pedido{metodo: "GET", ruta: "/api/v1/ajustes/conectores", rol: "admin"} /* the whole error is the admin's (audit 0.3 N3) */, &l)
 	if l[0].Id != "cisco-ios" || l[0].Estado == "no_se_sabe" || l[0].Estado == "ok" || l[0].Error == nil || *l[0].Error != "faltan SW_SOTANO_AUTH y SW_SOTANO_PRIV" {
 		t.Errorf("%+v", l[0])
 	}
@@ -104,7 +104,7 @@ func TestConectorQueCorreConAvisos(t *testing.T) {
 		t.Fatal(err)
 	}
 	var l []conectorVisto
-	b.bien(pedido{metodo: "GET", ruta: "/api/v1/ajustes/conectores", rol: "lector"}, &l)
+	b.bien(pedido{metodo: "GET", ruta: "/api/v1/ajustes/conectores", rol: "admin"} /* the whole error is the admin's (audit 0.3 N3) */, &l)
 	if l[0].Estado != "aviso" || l[0].Error == nil || *l[0].Error != "switch «bodega» fuera: no tiene host" {
 		t.Errorf("%+v", l[0])
 	}

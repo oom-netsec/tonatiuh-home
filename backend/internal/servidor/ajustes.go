@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -144,11 +145,24 @@ func (s *Servidor) Fuente(f vivo.Fuente, err *string) api.Fuente {
 			t["error"] = textos.T(k)
 		}
 	}
+	dato := func(k string) any { // from the key/value pairs
+		for i := 0; i+1 < len(f.NotaDatos); i += 2 {
+			if f.NotaDatos[i] == k {
+				return f.NotaDatos[i+1]
+			}
+		}
+		return nil
+	}
 	switch f.Nota { // lo que conviene saber de una fuente sana
 	case "fuente.sondas.nada":
-		r.Nota, t["nota"] = new("Nada que medir: el inventario no tiene equipos que vigilar y no se conoce la puerta de enlace"), textos.T(f.Nota)
+		r.Nota = new("Nada que medir: el inventario no tiene equipos que vigilar y no se conoce la puerta de enlace")
 	case "fuente.sondas.puerta":
-		r.Nota, t["nota"] = new("El inventario no tiene equipos que vigilar: se mide la puerta de enlace ("+f.NotaIP+")"), textos.T(f.Nota, "ip", f.NotaIP)
+		r.Nota = new(fmt.Sprintf("El inventario no tiene equipos que vigilar: se mide la puerta de enlace (%v)", dato("ip")))
+	case "fuente.syslog.descartados":
+		r.Nota = new(fmt.Sprintf("Sin guardar desde que arrancó: %v de equipos que no están en el inventario y %v de depuración o de más", dato("ajenos"), dato("descartados")))
+	}
+	if r.Nota != nil {
+		t["nota"] = textos.T(f.Nota, f.NotaDatos...)
 	}
 	if len(t) > 0 {
 		r.Textos = enAPI(t)

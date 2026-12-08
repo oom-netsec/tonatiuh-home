@@ -16,7 +16,6 @@ import (
 
 	"tonatiuh/backend/internal/api"
 	"tonatiuh/backend/internal/bitacora"
-	"tonatiuh/backend/internal/bloqueos"
 	"tonatiuh/backend/internal/fallo"
 	"tonatiuh/backend/internal/informes"
 	"tonatiuh/backend/internal/lectura"
@@ -425,8 +424,13 @@ func (s *Servidor) Bitacora(ctx context.Context, q api.BitacoraRequestObject) (a
 		}
 		rol := de(ctx).ses.Rol
 		a.Antes, a.Despues = sinReservaJSON(a.Que, a.Antes, rol), sinReservaJSON(a.Que, a.Despues, rol)
-		if rol != sesiones.Admin && strings.HasPrefix(a.Que, "wifi: ") {
-			a.Detalle, _, _ = strings.Cut(a.Detalle, bloqueos.SoloAdmin)
+		if rol != sesiones.Admin { // what a device said, with its addresses, is for the admin only (audit 0.3 N2)
+			var crudo bool
+			a.Detalle, _, crudo = strings.Cut(a.Detalle, bitacora.SoloAdmin)
+			antes, _ := time.Parse(time.RFC3339Nano, a.Cuando)
+			if !crudo && !a.OK && strings.HasPrefix(a.Que, "accion: ") && antes.Before(s.Desde) { // written by a version before 0.3: a failed action kept only the raw text
+				a.Detalle = "Lo que dijo el equipo solo lo ve el administrador"
+			}
 		}
 		x, err := asiento(a)
 		if err != nil {

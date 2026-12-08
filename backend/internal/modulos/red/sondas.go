@@ -92,13 +92,18 @@ func (s Sondas) Leer(ctx context.Context, o lectura.Ordenes) (any, error) {
 		return []lectura.Sonda{}, nil
 	}
 	r := make([]lectura.Sonda, len(o.Objetivos))
-	var propio error // un error nuestro (sin permiso de ping, sin red) no es que todo se cayó
+	hecha := make([]bool, len(o.Objetivos)) // measured before the limit
+	var propio error                        // un error nuestro (sin permiso de ping, sin red) no es que todo se cayó
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	turno := make(chan struct{}, aLaVez)
 	for i, x := range o.Objetivos {
 		wg.Go(func() {
-			turno <- struct{}{}
+			select {
+			case turno <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
 			defer func() { <-turno }()
 			var err error
 			if r[i], err = s.una(ctx, x); err != nil {
@@ -106,16 +111,28 @@ func (s Sondas) Leer(ctx context.Context, o lectura.Ordenes) (any, error) {
 				propio = err
 				mu.Unlock()
 			}
+			hecha[i] = ctx.Err() == nil // cut by the limit: not measured, not «down»
 		})
 	}
 	wg.Wait()
-	if propio == nil {
-		propio = ctx.Err()
-	}
 	if propio != nil {
 		return nil, propio
 	}
-	return r, nil
+	if ctx.Err() == nil {
+		return r, nil
+	}
+	// Past the limit: what was measured goes, with an error that says how many weren't (audit 0.3; it used to lose everything).
+	var parte []lectura.Sonda
+	for i := range r {
+		if hecha[i] {
+			parte = append(parte, r[i])
+		}
+	}
+	err := fmt.Errorf("%d de %d objetivos sin medir a tiempo", len(r)-len(parte), len(r))
+	if len(parte) == 0 {
+		return nil, err // not «nothing to measure»
+	}
+	return parte, err
 }
 
 func (s Sondas) una(ctx context.Context, x lectura.Objetivo) (lectura.Sonda, error) {

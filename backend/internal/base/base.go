@@ -99,6 +99,7 @@ func (b *Base) Tx(ctx context.Context, f func(Consultor) error) error {
 		return err
 	}
 	c := &conGanchos{Tx: tx}
+	defer tx.Rollback() // a panic in f must not keep the only write connection (audit 0.3 D4); after Commit it does nothing
 	if err := f(c); err != nil {
 		return errors.Join(err, ignorarCerrada(tx.Rollback()))
 	}

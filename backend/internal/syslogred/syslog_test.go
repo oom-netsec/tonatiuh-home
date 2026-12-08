@@ -437,3 +437,20 @@ func TestConfigLargoVaAlCupoNormal(t *testing.T) {
 		t.Fatal("el corto de verdad ya no entra:", len(m))
 	}
 }
+
+// Audit 0.3: what came from a device that isn't an inventory emitter, or couldn't be read, was dropped without counting it. Now it
+// is counted apart (Ajenos) and reported with the rest. (Plain UDP syslog can't prove who sent it: that's why only inventory
+// emitters are stored at all.)
+func TestSyslogCuentaLoAjeno(t *testing.T) {
+	r := &Receptor{Carpeta: t.TempDir(), Ahora: time.Now, archivos: map[string]*archivo{}}
+	em := []lectura.Emisor{{IP: "192.0.2.2", Nombre: "switch"}}
+	t0 := time.Date(2026, 11, 20, 12, 0, 0, 0, time.Local)
+	for range 3 {
+		r.llega([]byte("<189>%A-5-B: x"), &net.UDPAddr{IP: net.ParseIP("192.0.2.99")}, t0, em) // not an emitter
+	}
+	r.llega([]byte("<191>debug: x"), &net.UDPAddr{IP: net.ParseIP("192.0.2.2")}, t0, em) // below the stored severity
+	r.llega([]byte("<189>%A-5-B: x"), &net.UDPAddr{IP: net.ParseIP("192.0.2.2")}, t0, em)
+	if d := r.datos(); d.Ajenos != 3 || d.Descartados != 1 || d.Guardados != 1 {
+		t.Fatalf("%+v", d)
+	}
+}

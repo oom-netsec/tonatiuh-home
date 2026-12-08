@@ -278,6 +278,20 @@ func (s *Servidor) forma(r *http.Request, o operacion, w http.ResponseWriter, to
 			return fallo.Invalido("tipo", "Solo JSON").T("error.peticion.solo_json")
 		}
 	}
+	if o.id == "importar" || o.id == "simularImportacion" { // before anything decodes it (audit 0.3 N1)
+		b, err := io.ReadAll(r.Body)
+		var grande *http.MaxBytesError
+		if errors.As(err, &grande) {
+			return archivoGrande()
+		}
+		if err != nil {
+			return err
+		}
+		if err := medirJSON(b); err != nil {
+			return err
+		}
+		r.Body = io.NopCloser(bytes.NewReader(b))
+	}
 	ruta := map[string]string{}
 	for _, q := range append(slices.Clone(o.ruta.PathItem.Parameters), o.ruta.Operation.Parameters...) {
 		if q.Value.In == "path" {
@@ -425,4 +439,47 @@ func (c *cubeta) pasa(ip string) bool {
 	}
 	g.n--
 	return true
+}
+
+// What an import file may become once decoded: a few MB of «{}» turn into gigabytes of maps and structs (audit 0.3 N1).
+const (
+	maxElementos = 5000    // items in one list or members in one object (a house has at most 500 devices)
+	maxValores   = 300_000 // values in the whole file
+	maxHondo     = 64      // nesting
+)
+
+// medirJSON walks the tokens without building anything and says no past the limits. Malformed JSON is left to the decoder after it.
+func medirJSON(b []byte) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	type abierto struct {
+		objeto bool
+		n      int // tokens so far: in an object, key and value
+	}
+	var pila []abierto
+	demasiados := fallo.Invalido("demasiados", "El archivo trae una lista o un objeto de más de %d elementos, o demasiados valores: no es una exportación de Tonatiuh", maxElementos).
+		T("error.importar.demasiados", "n", maxElementos)
+	for n := 0; ; n++ {
+		t, err := d.Token()
+		if err != nil {
+			return nil
+		}
+		if n > maxValores {
+			return demasiados
+		}
+		if c, es := t.(json.Delim); es && (c == '}' || c == ']') {
+			pila = pila[:max(0, len(pila)-1)]
+			continue
+		}
+		if len(pila) > 0 {
+			a := &pila[len(pila)-1]
+			if a.n++; a.objeto && (a.n+1)/2 > maxElementos || !a.objeto && a.n > maxElementos {
+				return demasiados
+			}
+		}
+		if c, es := t.(json.Delim); es && (c == '{' || c == '[') {
+			if pila = append(pila, abierto{objeto: c == '{'}); len(pila) > maxHondo {
+				return demasiados
+			}
+		}
+	}
 }

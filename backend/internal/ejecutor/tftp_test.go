@@ -236,7 +236,7 @@ func TestTFTPSoloDelQueEmpezo(t *testing.T) {
 		sw.ReadFromUDP(buf)
 	}()
 	d, err := r.esperar(c)
-	if err != nil || string(d) != "bueno" {
-		t.Fatalf("%q %v", d, err)
+	if err != nil || string(d) != "bueno" || r.ignorados != 1 { // audit 0.3: what is ignored is counted
+		t.Fatalf("%q %v %d", d, err, r.ignorados)
 	}
 }

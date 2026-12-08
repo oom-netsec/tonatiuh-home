@@ -3,7 +3,34 @@
 
 ## 0.3 (in English from here on)
 
+- Full audit 0.3 (`diseno/auditoria-completa-0.3.md`), backend part, each with its test:
+  - E1: a truncated mDNS record drops the packet (it used to loop forever); at most 64 records per packet.
+  - E4: mDNS only names the sender's own address.
+  - D1: the port rules S13–S20 recognize every IOS interface name (Fast, Gigabit, 2.5/5/10/25/40/100 G, Ethernet; stacked and abbreviated); with an unrecognized one, «no se sabe», never «cumple».
+  - E2: secrets, their key, `conectores.json`, floor backgrounds, `ajustes.json`, the Bambu client id and the MQTT keys are written all or nothing (`internal/atomico`: temporary file, fsync, rename only if the write went well, fsync of the folder).
+  - E3: a CDP «switch» only protects a port configured as a trunk; the neighbor's name arrives cleaned.
+  - D2: the encrypted copy prepares its plain-text files in a private folder (`datos/copia-en-preparacion`), and every run removes what a dead run left.
+  - D3: after a while with the clock ahead, readings are saved again (a new segment) and the hourly summary resumes.
+  - D4: `base.Tx` rolls back on a panic: the write connection is never kept.
+  - D5: the encrypted copy also carries `respaldos/` and `fondos/`.
+  - N1: an import file is measured before decoding it (5000 items per list or object, 300 000 values, depth 64): `error.importar.demasiados`.
+  - N2: what a device said goes after a marker in the bitácora; the wall and the reader get only the clean part (entries from before 0.3 of failed actions: a generic text).
+  - N3: `/ajustes/conectores` hides the error from the reader, like `/ajustes/fuentes`.
+  - Low: no Basic over `rtsps` either (the certificate is not verified); neighbor SSIDs cleaned; import uses the API's floor id rule; rotating an agent's credential marks it pending.
 - English is the canonical language (phase 1): every language default is `en` (first-run settings, new accounts and wall keys, plans and guides without `idioma`); `contrato/textos/en.yaml` is the reference for the text tests, checked both ways against `es.yaml`. Renaming code, API and contract to English is phase 2 (0.4).
+
+
+### Audit 0.3, low (all fixed in 0.3, by the owner's decision)
+
+- `anunciar` only looks at questions for its name, caches its address a minute and answers at most once a second (RFC 6762 §6).
+- Syslog counts what it doesn't store (from devices that aren't emitters, debug, over the limit) and says it on its source (`fuente.syslog.descartados`); TFTP counts and logs the packets it ignores. What can't be fixed: plain UDP syslog and TFTP can't prove who sent a packet. That's why syslog only stores inventory emitters and TFTP only takes the switch's address, the transfer's own port and a random one-time file name; proving the sender would take syslog over TLS (RFC 5425) and a copy over SCP, which the supported switches don't do with this setup.
+- Sondas past their limit deliver what was measured, with an error that says how many weren't; none measured is an error, not «nothing to measure».
+- `Vaciar` retries a failed batch one write at a time: what can never be written is dropped and counted (`Imposibles`), the rest is saved.
+- `revisiones` are pruned with the same clock guard as the history: older than 6 months, beyond the last 20 of each object, whole groups only; how many is kept (`revisiones_podadas`, migration 0006) so a device that comes back keeps counting.
+- `vistos` at 2048 MACs lets the oldest one that isn't an inventory device go, like the switch's edge MACs, and Salud is told.
+- A computer that hasn't published in a day leaves the live maps.
+- The encrypted copy: days configurable (`copias.dias`), asked for at any time with a `pedir` file next to the copies, checked every minute, and its pruning passes the clock guard.
+- First run: 5 wrong codes lock that origin for 15 min; everyone waits only past 100 wrong codes in 15 min (31⁸ codes).
 
 ## Hecho (0.2)
 

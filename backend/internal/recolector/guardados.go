@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"tonatiuh/backend/internal/atomico"
 	"tonatiuh/backend/internal/registro"
 )
 
@@ -40,11 +41,7 @@ func (g Guardados) llave(crear bool) ([]byte, error) {
 	return k, err
 }
 
-func escribir600(ruta string, d []byte) error {
-	n := ruta + ".nuevo"
-	_ = os.Remove(n)
-	return errors.Join(os.WriteFile(n, d, 0o600), os.Rename(n, ruta))
-}
+func escribir600(ruta string, d []byte) error { return atomico.Escribir(ruta, d, 0o600) } // all or nothing (audit 0.3 E2)
 
 // leer lo guardado: nombre → valor; nil, quitado (tapa al del archivo de secretos de antes).
 func (g Guardados) leer() (map[string]*string, error) {

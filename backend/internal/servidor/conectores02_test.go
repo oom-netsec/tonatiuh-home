@@ -279,3 +279,17 @@ func TestBloqueSinEstadosAMedias(t *testing.T) {
 		t.Fatal(w.Code, b.re.secretos)
 	}
 }
+
+// Audit 0.3 N3: /ajustes/conectores gave the reader the connector's error as is (addresses, users); like /ajustes/fuentes, only the
+// admin sees it whole.
+func TestConectoresTapaElErrorAlLector(t *testing.T) {
+	b := nuevoBanco(t)
+	b.re.conectores = []recolector.EstadoConector{{ID: "bambu", Estado: "incompleto", Falta: []string{}, Error: "dial tcp 192.0.2.8:8883: usuario-raro rechazado"}}
+	if s := b.pedir(pedido{metodo: "GET", ruta: prefijo + "/ajustes/conectores", rol: "admin"}).Body.String(); !strings.Contains(s, "192.0.2.8") {
+		t.Fatalf("the admin sees it: %.300s", s)
+	}
+	w := b.pedir(pedido{metodo: "GET", ruta: prefijo + "/ajustes/conectores", rol: "lector"})
+	if w.Code != 200 || strings.Contains(w.Body.String(), "192.0.2.8") || strings.Contains(w.Body.String(), "usuario-raro") {
+		t.Fatalf("%d %.2000s", w.Code, w.Body)
+	}
+}

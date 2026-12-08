@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -126,30 +127,42 @@ func LeerARP(r io.Reader) []Equipo {
 	return l
 }
 
+// maxRegistros read from one mDNS packet; the rest is ignored.
+const maxRegistros = 64
+
 // NombresMDNS de una respuesta mDNS: IP → nombre. Gana el de la instancia (lo que el aparato dice de sí, «Equipo 1»); si no, el host sin .local.
-func NombresMDNS(m []byte, r map[string]string) {
+// Only the sender's own address gets a name (origen): a device can't name another one. A record that can't be read drops the whole
+// packet (it used to loop forever). Returns how many records were read.
+func NombresMDNS(m []byte, origen netip.Addr, r map[string]string) (leidos int) {
 	var p dnsmessage.Parser
 	if _, err := p.Start(m); err != nil || p.SkipAllQuestions() != nil {
-		return
+		return 0
 	}
 	host, instancia := map[string]string{}, map[string]string{} // host → IP; host → instancia
-	for {
+	for ; leidos < maxRegistros; leidos++ {
 		h, err := p.AnswerHeader()
-		if err != nil {
+		if errors.Is(err, dnsmessage.ErrSectionDone) {
 			break
 		}
-		leerRegistro(&p, h, host, instancia, false)
+		if err != nil || leerRegistro(&p, h, host, instancia, false) != nil {
+			return leidos
+		}
 	}
-	if p.SkipAllAuthorities() == nil {
-		for { // las adicionales traen lo mismo
+	if leidos < maxRegistros && p.SkipAllAuthorities() == nil {
+		for ; leidos < maxRegistros; leidos++ { // las adicionales traen lo mismo
 			h, err := p.AdditionalHeader()
-			if err != nil {
+			if errors.Is(err, dnsmessage.ErrSectionDone) {
 				break
 			}
-			leerRegistro(&p, h, host, instancia, true)
+			if err != nil || leerRegistro(&p, h, host, instancia, true) != nil {
+				return leidos
+			}
 		}
 	}
 	for h, ip := range host {
+		if ip != origen.String() {
+			continue
+		}
 		n := strings.TrimSuffix(h, ".local.")
 		if i, hay := instancia[h]; hay {
 			n = i
@@ -158,32 +171,34 @@ func NombresMDNS(m []byte, r map[string]string) {
 			r[ip] = n
 		}
 	}
+	return leidos
 }
 
-func leerRegistro(p *dnsmessage.Parser, h dnsmessage.ResourceHeader, host, instancia map[string]string, adicional bool) {
-	saltar := func() {
-		if adicional {
-			_ = p.SkipAdditional()
-		} else {
-			_ = p.SkipAnswer()
-		}
-	}
+// leerRegistro: an error means the parser can't move on; the caller drops the packet.
+func leerRegistro(p *dnsmessage.Parser, h dnsmessage.ResourceHeader, host, instancia map[string]string, adicional bool) error {
 	switch h.Type {
 	case dnsmessage.TypeA:
-		if x, err := p.AResource(); err == nil {
-			host[strings.ToLower(h.Name.String())] = netip.AddrFrom4(x.A).String()
+		x, err := p.AResource()
+		if err != nil {
+			return err
 		}
+		host[strings.ToLower(h.Name.String())] = netip.AddrFrom4(x.A).String()
 	case dnsmessage.TypeSRV:
 		x, err := p.SRVResource()
-		if err == nil {
-			n := h.Name.String()
-			if i := strings.Index(n, "._"); i > 0 {
-				instancia[strings.ToLower(x.Target.String())] = limpio(n[:i])
-			}
+		if err != nil {
+			return err
+		}
+		n := h.Name.String()
+		if i := strings.Index(n, "._"); i > 0 {
+			instancia[strings.ToLower(x.Target.String())] = limpio(n[:i])
 		}
 	default:
-		saltar()
+		if adicional {
+			return p.SkipAdditional()
+		}
+		return p.SkipAnswer()
 	}
+	return nil
 }
 
 // limpio: un nombre de instancia sin escapes ni caracteres de control, a lo más 60.
@@ -231,6 +246,60 @@ func Responder(pide []byte, nombre string, ip netip.Addr) ([]byte, bool) {
 	_ = b.AResource(dnsmessage.ResourceHeader{Name: n, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET | 0x8000, TTL: 120}, dnsmessage.AResource{A: ip.As4()})
 	m, err := b.Finish()
 	return m, err == nil
+}
+
+// Contestador answers mDNS questions for our name, without working for every packet on the LAN: it parses first, caches its
+// address a minute and answers at most once a second (RFC 6762 §6).
+type Contestador struct {
+	Nombre string
+	IP     func() (netip.Addr, error) // our address in the house network
+	Ahora  func() time.Time
+
+	ultima, ipEn time.Time
+	ip           netip.Addr
+}
+
+// Contestar a packet: the answer, if it is a question for us and it's time.
+func (c *Contestador) Contestar(pide []byte) ([]byte, bool) {
+	if !preguntaPor(pide, c.Nombre) {
+		return nil, false
+	}
+	ahora := c.Ahora()
+	if ahora.Sub(c.ultima) < time.Second {
+		return nil, false
+	}
+	if !c.ip.IsValid() || ahora.Sub(c.ipEn) > time.Minute {
+		ip, err := c.IP()
+		if err != nil {
+			return nil, false
+		}
+		c.ip, c.ipEn = ip, ahora
+	}
+	r, ok := Responder(pide, c.Nombre, c.ip)
+	if ok {
+		c.ultima = ahora
+	}
+	return r, ok
+}
+
+// preguntaPor: a question (not an answer) asking for the A record of nombre.
+func preguntaPor(pide []byte, nombre string) bool {
+	var p dnsmessage.Parser
+	h, err := p.Start(pide)
+	if err != nil || h.Response {
+		return false
+	}
+	n := strings.TrimSuffix(nombre, ".") + "."
+	for range maxRegistros {
+		q, err := p.Question()
+		if err != nil {
+			return false
+		}
+		if (q.Type == dnsmessage.TypeA || q.Type == dnsmessage.TypeALL) && strings.EqualFold(q.Name.String(), n) {
+			return true
+		}
+	}
+	return false
 }
 
 // MSearch de SSDP: que se anuncie todo lo que hable UPnP.

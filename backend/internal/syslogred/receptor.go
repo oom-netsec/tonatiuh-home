@@ -24,6 +24,7 @@ type Receptor struct {
 	Ahora   func() time.Time
 
 	guardados, descartados atomic.Int64
+	ajenos                 atomic.Int64 // from addresses that aren't inventory emitters (audit 0.3: counted, not stored)
 	configTopado           atomic.Int64 // la última vez (unix) que se descartó un CONFIG_I por su tope
 	archivos               map[string]*archivo
 	cupos                  map[string]cupo
@@ -83,7 +84,7 @@ func (r *Receptor) atender(ctx context.Context, c net.PacketConn, ordenes func()
 		}
 		if t.Sub(informe) >= time.Minute {
 			informe = t
-			entregar(lectura.DatosSyslog{Guardados: r.guardados.Load(), Descartados: r.descartados.Load(), ConfigTopado: r.configTopado.Load()}, nil)
+			entregar(r.datos(), nil)
 		}
 	}
 }
@@ -116,6 +117,7 @@ func (r *Receptor) llega(d []byte, de net.Addr, t time.Time, emisores []lectura.
 		}
 	}
 	if equipo == "" {
+		r.ajenos.Add(1)
 		return nil
 	}
 	if r.cupos == nil {
@@ -123,6 +125,7 @@ func (r *Receptor) llega(d []byte, de net.Addr, t time.Time, emisores []lectura.
 	}
 	m, sirve := Interpretar(d, ip, equipo, t)
 	if !sirve {
+		r.descartados.Add(1)
 		return nil
 	}
 	config := m.Cisco == "SYS-5-CONFIG_I" && len(d) <= maxConfig // uno de verdad mide menos de 300 bytes; uno largo va al cupo normal
@@ -198,4 +201,9 @@ func (r *Receptor) cerrarTodo() (err error) {
 		delete(r.archivos, k)
 	}
 	return err
+}
+
+// datos: what the receiver counts since it started.
+func (r *Receptor) datos() lectura.DatosSyslog {
+	return lectura.DatosSyslog{Guardados: r.guardados.Load(), Descartados: r.descartados.Load(), Ajenos: r.ajenos.Load(), ConfigTopado: r.configTopado.Load()}
 }

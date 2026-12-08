@@ -641,3 +641,30 @@ func TestUnFalloAisladoNoEsAviso(t *testing.T) {
 		t.Errorf("no lo repite: %+v", y)
 	}
 }
+
+// Audit 0.3: a neighbor network's name is whatever someone else broadcasts: it arrives without control characters and at most 32
+// bytes (an SSID's limit) before it is stored or shown.
+func TestSSIDVecinoLimpio(t *testing.T) {
+	x := nuevo(t)
+	x.manda(lectura.Vecinos, []lectura.Vecino{{MAC: mac(50), SSID: "red\n\x1b[2Jajena" + strings.Repeat("x", 40), RSSI: -60, AP: "Norte", Banda: "2.4 GHz", Canal: 6}})
+	v := x.v.Foto().Vecinos
+	if len(v) != 1 || strings.ContainsAny(v[0].SSID, "\n\x1b") || len(v[0].SSID) > 32 || !strings.HasPrefix(v[0].SSID, "red[2Jajena") {
+		t.Fatalf("%+v", v)
+	}
+}
+
+// Audit 0.3: the computers' maps were never emptied: a MAC that stops publishing (the block changed, the computer is gone) stayed
+// forever. After a day without saying anything, it leaves.
+func TestPCsQueYaNoHablanSalen(t *testing.T) {
+	x := nuevo(t)
+	x.manda(lectura.PC, lectura.DatosPC{MAC: mac(60), CPU: new(1.0), Leido: x.ahora})
+	x.ahora = x.ahora.Add(25 * time.Hour)
+	x.manda(lectura.PC, lectura.DatosPC{MAC: mac(61), CPU: new(2.0), Leido: x.ahora})
+	f := x.v.Foto()
+	if _, hay := f.PCs[mac(60)]; hay || len(f.PCs) != 1 {
+		t.Fatalf("%+v", f.PCs)
+	}
+	if _, hay := f.PCsEscucha[mac(60)]; hay {
+		t.Fatalf("%+v", f.PCsEscucha)
+	}
+}

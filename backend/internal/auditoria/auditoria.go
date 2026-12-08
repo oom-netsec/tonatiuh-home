@@ -2,6 +2,7 @@
 package auditoria
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"math"
@@ -32,14 +33,14 @@ var Reglas = []Regla{
 	{"S10", "alta", "Entrada sin usuario", "No se sabe quién entró: todos comparten una contraseña.", "auditoria.s10.titulo", "auditoria.s10.porque", s10},
 	{"S11", "media", "Una sesión que nunca se cierra sola", "Con exec-timeout 0 0, una consola abierta se queda abierta.", "auditoria.s11.titulo", "auditoria.s11.porque", s11},
 	{"S12", "media", "SSH versión 1 permitido", "Es vulnerable; se fija la versión 2.", "auditoria.s12.titulo", "auditoria.s12.porque", s12},
-	{"S13", "media", "Troncal con todas las VLAN", "Una troncal sin lista deja pasar también las que no hacen falta.", "auditoria.s13.titulo", "auditoria.s13.porque", s13},
-	{"S14", "media", "Troncal con la VLAN nativa 1", "La VLAN 1 va sin etiqueta por la troncal.", "auditoria.s14.titulo", "auditoria.s14.porque", s14},
-	{"S15", "media", "Puerto que negocia si es troncal", "Un aparato podría pedir ser troncal y ver otras VLAN.", "auditoria.s15.titulo", "auditoria.s15.porque", s15},
-	{"S16", "baja", "Equipo final sin portfast", "Tarda medio minuto en tener red al conectarse.", "auditoria.s16.titulo", "auditoria.s16.porque", s16},
-	{"S17", "alta", "Portfast hacia otro equipo de red", "Ahí un lazo tardaría en detenerse.", "auditoria.s17.titulo", "auditoria.s17.porque", s17},
-	{"S18", "media", "Portfast sin protección contra lazos", "Si alguien conecta un switch en ese puerto, no se bloquea.", "auditoria.s18.titulo", "auditoria.s18.porque", s18},
-	{"S19", "media", "Puerto libre prendido", "Quien se conecte ahí entra a la red de la casa.", "auditoria.s19.titulo", "auditoria.s19.porque", s19},
-	{"S20", "baja", "Puerto en uso sin descripción, o que no dice quién está", "Al fallar cuesta saber qué hay del otro lado.", "auditoria.s20.titulo", "auditoria.s20.porque", s20},
+	{"S13", "media", "Troncal con todas las VLAN", "Una troncal sin lista deja pasar también las que no hacen falta.", "auditoria.s13.titulo", "auditoria.s13.porque", conPuertos(s13)},
+	{"S14", "media", "Troncal con la VLAN nativa 1", "La VLAN 1 va sin etiqueta por la troncal.", "auditoria.s14.titulo", "auditoria.s14.porque", conPuertos(s14)},
+	{"S15", "media", "Puerto que negocia si es troncal", "Un aparato podría pedir ser troncal y ver otras VLAN.", "auditoria.s15.titulo", "auditoria.s15.porque", conPuertos(s15)},
+	{"S16", "baja", "Equipo final sin portfast", "Tarda medio minuto en tener red al conectarse.", "auditoria.s16.titulo", "auditoria.s16.porque", conPuertos(s16)},
+	{"S17", "alta", "Portfast hacia otro equipo de red", "Ahí un lazo tardaría en detenerse.", "auditoria.s17.titulo", "auditoria.s17.porque", conPuertos(s17)},
+	{"S18", "media", "Portfast sin protección contra lazos", "Si alguien conecta un switch en ese puerto, no se bloquea.", "auditoria.s18.titulo", "auditoria.s18.porque", conPuertos(s18)},
+	{"S19", "media", "Puerto libre prendido", "Quien se conecte ahí entra a la red de la casa.", "auditoria.s19.titulo", "auditoria.s19.porque", conPuertos(s19)},
+	{"S20", "baja", "Puerto en uso sin descripción, o que no dice quién está", "Al fallar cuesta saber qué hay del otro lado.", "auditoria.s20.titulo", "auditoria.s20.porque", conPuertos(s20)},
 	{"S21", "media", "Sin hora en los mensajes o sin reloj de red", "Los mensajes no se pueden ordenar con lo demás.", "auditoria.s21.titulo", "auditoria.s21.porque", s21},
 	{"S22", "media", "Mensajes que no llegan al servidor", "Sin ellos no hay incidentes ni línea de tiempo.", "auditoria.s22.titulo", "auditoria.s22.porque", s22},
 	{"S23", "baja", "Sin registro de comandos", "De un cambio hecho por consola solo se sabe que hubo uno.", "auditoria.s23.titulo", "auditoria.s23.porque", s23},
@@ -209,7 +210,7 @@ func idDe(regla, objeto string) string {
 	return regla + "." + t[:min(len(t), 48)] + "_" + corta(objeto)
 }
 
-var simple = regexp.MustCompile(`^(?:(?:Gi|Te)\d+/\d+|Po\d+|[A-Za-z0-9 -]+)$`)
+var simple = regexp.MustCompile(`^(?:(?:Fa|Gi|Te|Tw|Fi|Twe|Fo|Hu|Et)\d+(?:/\d+){1,2}|Po\d+|[A-Za-z0-9 -]+)$`)
 
 const (
 	maxHallazgos = 64 // por regla: una configuración rara no llena la memoria ni la pantalla
@@ -345,9 +346,40 @@ type puesto struct {
 	general bool
 }
 
-var fisica = regexp.MustCompile(`^interface (GigabitEthernet|TenGigabitEthernet)(\d+/\d+)$`)
+// fisica: an IOS switch port, by its full or abbreviated name, with or without the stack member (Gi1/0/1). Audit 0.3 D1: only
+// GigabitEthernetN/N used to be recognized, and the port rules said «cumple» on any other switch.
+var fisica = regexp.MustCompile(`^interface (FastEthernet|GigabitEthernet|TenGigabitEthernet|TwoGigabitEthernet|FiveGigabitEthernet|TwentyFiveGigE|` +
+	`FortyGigabitEthernet|HundredGigE|Ethernet|Fa|Gi|Te|Tw|Fi|Twe|Fo|Hu|Et)(\d+(?:/\d+){1,2})$`)
+
+// corto: the abbreviation IOS uses for each port type (the one the switch reading uses too).
+var corto = map[string]string{"FastEthernet": "Fa", "GigabitEthernet": "Gi", "TenGigabitEthernet": "Te", "TwoGigabitEthernet": "Tw",
+	"FiveGigabitEthernet": "Fi", "TwentyFiveGigE": "Twe", "FortyGigabitEthernet": "Fo", "HundredGigE": "Hu", "Ethernet": "Et"}
 
 var agregada = regexp.MustCompile(`^interface Port-channel(\d+)$`)
+
+// virtual: interfaces that are not switch ports (management, routing, app hosting); the port rules don't look at them.
+var virtual = regexp.MustCompile(`^interface (Vlan|Loopback|Tunnel|Null|BDI|Dialer|Virtual-|NVI|Bluetooth|AppGigabitEthernet|Async|Group-Async)`)
+
+// desconocidas: interfaces that look like ports but whose name isn't recognized. With any of them, the port rules can't say «cumple».
+func (c *config) desconocidas() (r []string) {
+	for _, b := range c.bloques {
+		if strings.HasPrefix(b.t, "interface ") && !fisica.MatchString(b.t) && !agregada.MatchString(b.t) && !virtual.MatchString(b.t) {
+			r = append(r, b.t)
+		}
+	}
+	return r
+}
+
+// conPuertos: a port rule that, with unrecognized interfaces and nothing found, says «no se sabe» instead of «cumple».
+func conPuertos(f func(*config) respuesta) func(*config) respuesta {
+	return func(c *config) respuesta {
+		r := f(c)
+		if len(r.h) == 0 && len(c.desconocidas()) > 0 {
+			r.motivo = NoReconocido
+		}
+		return r
+	}
+}
 
 type interfaz struct {
 	bloque
@@ -360,7 +392,7 @@ func (c *config) interfaces() (r []interfaz) {
 			r = append(r, interfaz{b, "Po" + m[1]})
 		}
 		if m := fisica.FindStringSubmatch(b.t); m != nil {
-			r = append(r, interfaz{b, map[string]string{"GigabitEthernet": "Gi", "TenGigabitEthernet": "Te"}[m[1]] + m[2]})
+			r = append(r, interfaz{b, cmp.Or(corto[m[1]], m[1]) + m[2]})
 		}
 	}
 	return r

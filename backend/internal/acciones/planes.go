@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"tonatiuh/backend/internal/base"
@@ -426,7 +425,7 @@ func (a *Acciones) cerrarPlan(ctx context.Context, p Plan, e ordenes.EstadoPlan)
 				return err
 			}
 		}
-		return a.bit.Anotar(ctx, tx, bitacora.Asiento{Quien: c.Quien, Desde: c.Desde, Que: que, Objeto: &p.Puerto, OK: e.Fase == ordenes.Hecha || c.Parte == Regresar && p.Fase == ordenes.Deshecha, Detalle: p.Plantilla + ": " + cmp.Or(strings.Join(slices.DeleteFunc([]string{e.Detalle, e.Crudo}, func(x string) bool { return x == "" }), " · "), e.Fase)})
+		return a.bit.Anotar(ctx, tx, bitacora.Asiento{Quien: c.Quien, Desde: c.Desde, Que: que, Objeto: &p.Puerto, OK: e.Fase == ordenes.Hecha || c.Parte == Regresar && p.Fase == ordenes.Deshecha, Detalle: p.Plantilla + ": " + bitacora.ConCrudo(cmp.Or(e.Detalle, e.Fase), e.Crudo)}) // the raw part, admin only (audit 0.3 N2)
 	})
 	if err != nil {
 		return err

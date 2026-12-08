@@ -26,8 +26,9 @@ import (
 func TestEnlaceConOtroSwitchSiempreProtegido(t *testing.T) {
 	b := nuevoBanco(t)
 	s, ag := b.otro("sotano", `{"Gi0/7":{"aviso":"cámara"}}`)
+	ag.Poner(oidModo+"."+idx(9), 1)                               // configured as a trunk: a real link
 	ag.Poner(oidCDPCapacidad+"."+idx(9)+".1", "\x00\x00\x00\x28") // Switch + IGMP
-	ag.Poner(oidCDPNombre+"."+idx(9)+".1", "principal.casa")
+	ag.Poner(oidCDPNombre+"."+idx(9)+".1", "principal.casa\n\x07\x1b")
 	for _, acc := range []string{"apagar", "bounce", "vlan", "poe_apagar", "poe_reiniciar", "probar_cable"} {
 		p, v := "Gi0/9", "10"
 		_, err := s.Ejecutar(ctx, ordenes.Accion{ID: ids.Nuevo(), Accion: acc, Puerto: &p, Valor: &v, PIN: pin, Origen: lan, Confirmado: true})
@@ -321,5 +322,22 @@ func TestPermisoYPlanDeOtroSwitch(t *testing.T) {
 	}
 	if err := cl.Pedir(ctx, "POST", "/planes", ordenes.Plan{Switch: "sotano", ID: ids.Nuevo(), Puerto: "Gi0/7", PIN: pin, Origen: lan}, nil); fallo.De(err) == nil || fallo.De(err).Codigo != "solo_acciones" {
 		t.Error(err)
+	}
+}
+
+// Audit 0.3 E3: a device on an access port could make its own port «protected» by announcing itself as a switch over CDP, and the
+// owner could no longer turn it off. CDP only protects a port configured as a trunk; the neighbor's name arrives cleaned.
+func TestCDPFalsoNoProtegeSuPuerto(t *testing.T) {
+	b := nuevoBanco(t)
+	s, ag := b.otro("sotano", `{"Gi0/7":{"aviso":"cámara"}}`)
+	ag.Poner(oidCDPCapacidad+"."+idx(8)+".1", "\x00\x00\x00\x28") // it says it is a switch, on an access port
+	ag.Poner(oidCDPNombre+"."+idx(8)+".1", "principal.casa")
+	p := "Gi0/8"
+	if _, err := s.Ejecutar(ctx, ordenes.Accion{ID: ids.Nuevo(), Accion: "apagar", Puerto: &p, PIN: pin, Origen: lan}); err != nil {
+		t.Fatal("an access port is not a link because its device says so:", err)
+	}
+	s.Esperar()
+	if pr, err := s.Protegidos(ctx); err != nil || pr["Gi0/8"].Aviso != "" {
+		t.Fatal(pr, err)
 	}
 }

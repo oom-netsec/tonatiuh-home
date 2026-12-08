@@ -1,10 +1,12 @@
 package descubre
 
 import (
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -96,11 +98,52 @@ func TestNombresMDNS(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := map[string]string{}
-	NombresMDNS(m, r)
-	if r["192.0.2.40"] != "Equipo 1" || r["192.0.2.41"] != "impresora" {
-		t.Fatal("el nombre de la instancia gana al del host; sin instancia, el host sin .local:", r)
+	NombresMDNS(m, netip.MustParseAddr("192.0.2.40"), r)
+	if r["192.0.2.40"] != "Equipo 1" || r["192.0.2.41"] != "" {
+		t.Fatal("the instance name wins over the host's; only the sender's own IP gets a name (audit 0.3 E4):", r)
 	}
-	NombresMDNS([]byte("basura"), r) // no truena
+	NombresMDNS(m, netip.MustParseAddr("192.0.2.41"), r)
+	if r["192.0.2.41"] != "impresora" || r["192.0.2.40"] != "Equipo 1" {
+		t.Fatal("without an instance, the host without .local:", r)
+	}
+	NombresMDNS([]byte("basura"), netip.MustParseAddr("192.0.2.40"), r) // does not panic
+}
+
+// Audit 0.3 E1: a truncated record used to leave the parser looping forever. Now the whole packet is dropped, and a packet with
+// too many records is cut off.
+func TestMDNSCortadoNoSeCuelga(t *testing.T) {
+	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{Response: true})
+	b.StartAnswers()
+	h := dnsmessage.ResourceHeader{Name: dnsmessage.MustNewName("equipo-1.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 120}
+	b.AResource(h, dnsmessage.AResource{A: [4]byte{192, 0, 2, 40}})
+	b.AResource(h, dnsmessage.AResource{A: [4]byte{192, 0, 2, 40}})
+	m, _ := b.Finish()
+	listo := make(chan map[string]string, 1)
+	go func() {
+		r := map[string]string{}
+		NombresMDNS(m[:len(m)-2], netip.MustParseAddr("192.0.2.40"), r) // the last A record, 2 bytes short
+		listo <- r
+	}()
+	select {
+	case r := <-listo:
+		if len(r) != 0 {
+			t.Fatal("a broken packet names nobody:", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the parser hangs on a truncated record")
+	}
+
+	muchos := dnsmessage.NewBuilder(nil, dnsmessage.Header{Response: true})
+	muchos.StartAnswers()
+	for i := range maxRegistros + 10 {
+		muchos.AResource(dnsmessage.ResourceHeader{Name: dnsmessage.MustNewName(fmt.Sprintf("h%d.local.", i)), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET},
+			dnsmessage.AResource{A: [4]byte{192, 0, 2, 40}})
+	}
+	m, _ = muchos.Finish()
+	r := map[string]string{}
+	if n := NombresMDNS(m, netip.MustParseAddr("192.0.2.40"), r); r["192.0.2.40"] == "" || n != maxRegistros {
+		t.Fatal("at most maxRegistros records per packet:", n, r)
+	}
 }
 
 func TestRespondeTonatiuhLocal(t *testing.T) {
@@ -153,5 +196,47 @@ func TestPuertaDeEnlace(t *testing.T) {
 	}
 	if _, ok := Puerta(strings.NewReader("eth0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n")); ok {
 		t.Fatal("una ruta por defecto sin puerta (punto a punto)")
+	}
+}
+
+// Audit 0.3: anunciar did work for every mDNS packet on the LAN (it reread the routes and interfaces each time) and answered without
+// a limit. Now: only questions for our name are looked at, the address is cached a minute, and at most one answer per second
+// (RFC 6762 §6).
+func TestContestadorConRitmo(t *testing.T) {
+	q := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
+	q.StartQuestions()
+	q.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("tonatiuh.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	pide, _ := q.Finish()
+	o := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
+	o.StartQuestions()
+	o.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("otro.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	otro, _ := o.Finish()
+	ahora, buscadas := time.Unix(1_800_000_000, 0), 0
+	c := &Contestador{Nombre: "tonatiuh.local", Ahora: func() time.Time { return ahora },
+		IP: func() (netip.Addr, error) { buscadas++; return netip.MustParseAddr("192.0.2.61"), nil }}
+	for range 1000 {
+		if _, ok := c.Contestar(otro); ok {
+			t.Fatal("answered a question for another name")
+		}
+	}
+	if buscadas != 0 {
+		t.Fatal("looked up the address for packets that aren't for us:", buscadas)
+	}
+	n := 0
+	for range 100 {
+		if _, ok := c.Contestar(pide); ok {
+			n++
+		}
+	}
+	if n != 1 || buscadas != 1 {
+		t.Fatal("one answer per second, one lookup:", n, buscadas)
+	}
+	ahora = ahora.Add(1100 * time.Millisecond)
+	if _, ok := c.Contestar(pide); !ok || buscadas != 1 {
+		t.Fatal("a second later it answers again, with the cached address:", buscadas)
+	}
+	ahora = ahora.Add(2 * time.Minute)
+	if r, ok := c.Contestar(pide); !ok || buscadas != 2 || len(r) == 0 {
+		t.Fatal("the address is looked up again after a minute:", buscadas)
 	}
 }

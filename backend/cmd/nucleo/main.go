@@ -84,6 +84,7 @@ type config struct {
 	Copias *struct {
 		Destino       string   `json:"destino"`
 		Destinatarios []string `json:"destinatarios"` // llaves públicas age; sin ninguna, no se copia (nunca en claro)
+		Dias          []int    `json:"dias"`          // days of the month with a copy; empty: 1 and 15 (0.3)
 	} `json:"copias"`
 	Agentes *struct {
 		Carpeta string `json:"carpeta"` // donde se deja agentes.json para que el host arme el passwd y la ACL de mosquitto
@@ -480,6 +481,10 @@ func (n *nucleo) atender(c config) error {
 	}
 	if c.Copias != nil { // días 1 y 15: las dos bases (copia consistente), los ajustes del primer arranque y los bloques de los conectores (sin secretos), cifrados con age
 		r := mantenimiento.Respaldo{Destino: c.Copias.Destino, Destinatarios: c.Copias.Destinatarios, Ahora: func() time.Time { return time.Now().In(n.zona) },
+			Taller: filepath.Join(c.Datos, "copia-en-preparacion"), // private: the plain-text databases never sit next to the copies
+			Dias:   c.Copias.Dias, HoraBuena: hora.Confiable,       // pruning only with a trusted clock (audit 0.3)
+			// what the databases point to: switch configuration backups and floor backgrounds (audit 0.3 D5)
+			Carpetas: map[string]string{"respaldos": filepath.Join(c.Datos, "respaldos"), "fondos": filepath.Join(c.Datos, "fondos")},
 			Preparar: func(d string) error {
 				err := errors.Join(n.operacion.Copiar(ctx, filepath.Join(d, "operacion.db")), n.series.Copiar(ctx, filepath.Join(d, "series.db")))
 				for _, a := range []string{servidor.ArchivoAjustes, conector.ArchivoBloques} {
@@ -490,7 +495,8 @@ func (n *nucleo) atender(c config) error {
 				return err
 			}}
 		wg.Go(func() {
-			arranque.Cada(ctx, n.log, "copia cifrada", time.Hour, func(ctx context.Context) error { _, err := r.Correr(ctx); return err })
+			// every minute: a copy asked for (copias/pedir) doesn't wait an hour; otherwise it is a stat or two
+			arranque.Cada(ctx, n.log, "copia cifrada", time.Minute, func(ctx context.Context) error { _, err := r.Correr(ctx); return err })
 		})
 	}
 	if err := s.MoverAjustes(ctx); err != nil { // 0.1 → 0.2: ajustes.json estaba en datos; sin él, el recolector no ve lo contestado
@@ -612,7 +618,12 @@ func (n *nucleo) tareas(ctx context.Context, wg *sync.WaitGroup, c config, v *vi
 		if err == nil && !ok {
 			n.log.Warn("todavía no se poda: se observa la hora un día entero (recién instalada, o la hora saltó) y sigue sola")
 		}
-		return errors.Join(err, n.his.Mantener(ctx, ok))
+		err = errors.Join(err, n.his.Mantener(ctx, ok))
+		if ok { // revisions too, with the same clock guard (audit 0.3)
+			_, e := n.inv.PodarRevisiones(ctx, time.Now().AddDate(0, 0, -series.DiasLargo))
+			err = errors.Join(err, e)
+		}
+		return err
 	})
 	cada("sesiones vencidas", time.Hour, n.ses.Podar)
 	cada("vigilar", 30*time.Second, func(context.Context) error { v.Vigilar(); return nil }) // lo que dejó de llegar también cambia estados

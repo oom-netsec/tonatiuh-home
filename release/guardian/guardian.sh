@@ -6,7 +6,10 @@ set -uo pipefail
 export LC_ALL=C
 aqui=$(cd "$(dirname "$0")" && pwd)
 permitidos="$aqui/permitidos.txt"
-gitleaks_bin=${GITLEAKS:-$(command -v gitleaks || echo "$HOME/.cache/tonatiuh-producto/herramientas/gitleaks-8.30.1")}
+# gitleaks: the version pinned in release/herramientas/traer.sh (its cached copy first); any other version is a finding
+gitleaks_version=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$aqui/../herramientas/traer.sh")
+gitleaks_bin=${GITLEAKS:-$HOME/.cache/tonatiuh-producto/herramientas/gitleaks-$gitleaks_version}
+[ -n "${GITLEAKS:-}" ] || [ -x "$gitleaks_bin" ] || gitleaks_bin=$(command -v gitleaks || echo "$gitleaks_bin")
 autor_nombre=zylant
 autor_correo=zylant@casa-panel.local
 # Menciones de asistentes de IA; los corchetes evitan que este archivo se delate a sí mismo.
@@ -72,6 +75,12 @@ revisar() {
     find . -type f -not -path './.git/*' "${nm[@]}" -printf '%P\n' | sort >"$tmp/todos"
     # text: everything that is not binary at the start; content after a late NUL is still read (-a), not skipped
     grep -rIl "${excl[@]}" '' . | sed 's|^\./||' | sort >"$tmp/texto"
+
+    # Links: never out of the tree (absolute or climbing up), and their target through the blacklist (grep -r does not follow them)
+    find . -type l -not -path './.git/*' "${nm[@]}" -printf '%P\t%l\n' | while IFS=$'\t' read -r f l; do
+      case $l in /*) echo "$f:0:enlace" ;; *) case $(realpath -m --relative-base=. "$(dirname "$f")/$l") in /*) echo "$f:0:enlace" ;; esac ;; esac
+      [ -s "$tmp/terminos" ] && printf '%s\n' "$l" | LC_ALL=C.UTF-8 grep -qiF -f "$tmp/terminos" && echo "$f:0:lista-negra"
+    done
 
     # IPs privadas (RFC1918, CGNAT, link-local) fuera de las redes permitidas.
     tr '\n' '\0' <"$tmp/texto" | xargs -0 -r grep -HnoaP '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?!\.?[0-9])' |
@@ -147,6 +156,7 @@ revisar() {
 gitleaks() {
   local raiz=$1; shift
   if ! [ -x "$gitleaks_bin" ]; then echo "gitleaks:0:gitleaks-falta" >>"$hallazgos"; return; fi
+  "$gitleaks_bin" version 2>/dev/null | grep -qx "v\?$gitleaks_version" || { echo "gitleaks:0:gitleaks-version" >>"$hallazgos"; return; }
   local conf=()
   [ -f "$raiz/.gitleaks.toml" ] && conf=(-c "$raiz/.gitleaks.toml")
   printf '%s' '{{range .}}{{if .Commit}}{{printf "%.7s" .Commit}}:{{end}}{{.File}}:{{.StartLine}}:gitleaks-{{.RuleID}}

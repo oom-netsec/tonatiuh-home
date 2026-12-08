@@ -15,7 +15,7 @@ source release/entorno.sh
 [ -z "$(git status --porcelain)" ] || { echo "hay cambios sin commit: se ensaya un commit" >&2; exit 1; }
 for x in podman docker node go python3 jq; do command -v "$x" >/dev/null || { echo "falta $x: sin eso no hay sello" >&2; exit 1; }; done
 commit=$(git rev-parse HEAD); T=$(mktemp -d "$TONATIUH_CACHE/tmp/ensayo.XXXXXX"); trap 'chmod -R u+w "${T:?}" 2>/dev/null; rm -rf "${T:?}"' EXIT
-git clone -q --no-hardlinks "$RAIZ" "$T/repo"; git -C "$T/repo" checkout -q --detach "$commit"; cd "$T/repo"
+git clone -q --no-hardlinks "$RAIZ" "$T/repo"; git -C "$T/repo" checkout -q --detach "$commit"; git -C "$T/repo" config core.hooksPath .githooks; cd "$T/repo"
 release/ci/todo.sh
 release/construir.sh
 # reproducible: the same commit built again in another clone (another path) gives the same package, byte for byte

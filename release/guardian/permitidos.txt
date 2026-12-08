@@ -27,14 +27,23 @@ red-archivo release/pruebas/puerta_test.py 100.64.0.0/10
 red-archivo release/ci/release.sh 100.64.0.0/10
 red-archivo docs/estado/release.md 100.64.0.0/10
 
-# IPs privadas genéricas en pruebas que necesitan justo eso (¿es privada?, ¿es link-local?, el puente de Docker)
-red-archivo **_test.go 10.0.0.0/30
-red-archivo **_test.go 10.0.5.0/24
-red-archivo **_test.go 10.9.9.9/32
-red-archivo **_test.go 192.168.0.2/32
-red-archivo **_test.go 192.168.1.0/30
-red-archivo **_test.go 172.17.0.1/32
-red-archivo **_test.go 169.254.0.0/16
+# IPs privadas genéricas en pruebas que necesitan justo eso (¿es privada?, ¿es link-local?, el puente de Docker): each in its own file (audit 0.3)
+red-archivo backend/internal/ejecutor/release_test.go 10.0.0.0/30
+red-archivo backend/internal/inventario/ficha_test.go 10.0.0.0/30
+red-archivo backend/internal/modulos/casa/casa_test.go 10.0.0.0/30
+red-archivo backend/internal/modulos/red/red_test.go 10.0.0.0/30
+red-archivo backend/internal/servidor/servidor_test.go 10.0.0.0/30
+red-archivo backend/internal/servidor/servidor_test.go 10.0.5.0/24
+red-archivo backend/internal/servidor/camaras13_test.go 10.9.9.9/32
+red-archivo backend/internal/modulos/casa/casa_test.go 192.168.0.2/32
+red-archivo backend/internal/controlador/controlador_test.go 192.168.1.0/30
+red-archivo backend/internal/ejecutor/release_test.go 192.168.1.0/30
+red-archivo backend/internal/inventario/ficha_test.go 192.168.1.0/30
+red-archivo backend/internal/modulos/red/red_test.go 192.168.1.0/30
+red-archivo backend/internal/descubre/descubre_test.go 172.17.0.1/32
+red-archivo backend/internal/ejecutor/ejecutor_test.go 172.17.0.1/32
+red-archivo backend/internal/modulos/casa/casa_test.go 169.254.0.0/16
+red-archivo backend/internal/vivo/vivo_test.go 169.254.0.0/16
 red-archivo frontend/pruebas/** 10.0.0.1/32
 red-archivo frontend/pruebas/** 169.254.0.0/16
 

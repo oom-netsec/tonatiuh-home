@@ -1,0 +1,20 @@
+#!/bin/bash
+# Before a push, what the remote does not have yet goes through the guardian (--rango): also what a «--no-verify» let in.
+# git gives one line per ref: <local ref> <local sha> <remote ref> <remote sha>. Requires TONATIUH_LISTA_NEGRA=<file>.
+set -uo pipefail
+g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
+[ -r "${TONATIUH_LISTA_NEGRA:-}" ] || { echo "pre-push: falta la lista negra: TONATIUH_LISTA_NEGRA=<archivo legible> (the blacklist is required)" >&2; exit 1; }
+cero=0000000000000000000000000000000000000000
+mal=0
+while read -r _ local _ remoto; do
+  [ "$local" = "$cero" ] && continue   # a delete
+  c=$(git rev-parse "$local^{commit}" 2>/dev/null) || continue
+  if [ "$remoto" != "$cero" ] && git cat-file -e "$remoto^{commit}" 2>/dev/null; then rango=$remoto..$c
+  else   # a new ref: what no remote has; all of it if nothing is anywhere yet
+    primero=$(git rev-list --reverse "$c" --not --remotes | head -1)
+    [ -n "$primero" ] || continue
+    if git rev-parse -q --verify "$primero^" >/dev/null; then rango=$primero^..$c; else rango=$c; fi
+  fi
+  "$g" --lista-negra "$TONATIUH_LISTA_NEGRA" --rango "$rango" || mal=1
+done
+[ "$mal" = 0 ] || { echo "pre-push: el guardián encontró lo de arriba; no se hace el push" >&2; exit 1; }

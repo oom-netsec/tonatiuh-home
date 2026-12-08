@@ -39,8 +39,10 @@ base64 -d <<<"$png" >"$d/marca/logo.png"
 verde "documentación, red de compose y logo permitido" "$g" --arbol "$d"
 verde "con lista negra y nada de ella" "$g" --lista-negra "$tmp/negra.txt" --arbol "$d"
 
-d=$(arbol prueba); printf 'ip := "%s"\n' "10.0"".0.1" >"$d/red_test.go"
+d=$(arbol prueba); mkdir -p "$d/backend/internal/modulos/red"; printf 'ip := "%s"\n' "10.0"".0.1" >"$d/backend/internal/modulos/red/red_test.go"
 verde "IP privada genérica permitida solo en pruebas" "$g" --arbol "$d"
+d=$(arbol prueba_otra); mkdir -p "$d/backend/internal/nuevo"; printf 'ip := "%s"\n' "10.0"".0.1" >"$d/backend/internal/nuevo/nuevo_test.go"
+rojo "the same IP in a test the allowance does not name (audit 0.3)" "nuevo_test.go:1:ip-privada" "$g" --arbol "$d"
 
 echo "guardián: rojo en árbol"
 d=$(arbol noprueba); printf 'ip := "%s"\n' "10.0"".0.1" >"$d/red.go"
@@ -117,6 +119,13 @@ d=$(arbol acento); printf 'vive en %s\n' "patz""cuaro" >"$d/a.txt"; rojo "the bl
 d=$(arbol b64t); printf 'x=%s\n' "$(printf 'vive en %s, sala' "Casa""inventada" | base64 -w0)" >"$d/a.txt"; rojo "the blacklist in base64, other capitalisation" "a.txt:1:lista-negra-base64" "$g" --lista-negra "$tmp/negra.txt" --arbol "$d"
 d=$(arbol sinleaks); echo limpio >"$d/a.txt"; rojo "without gitleaks it is not clean" "gitleaks-falta" env GITLEAKS=/no/existe "$g" --arbol "$d"
 
+d=$(arbol enlace_abs); echo x >"$d/a.txt"; ln -s /etc/hostname "$d/b"; rojo "a link that points outside the tree (absolute)" "b:0:enlace" "$g" --arbol "$d"
+d=$(arbol enlace_fuera); mkdir -p "$d/c"; ln -s ../../fuera "$d/c/b"; rojo "a link that climbs out of the tree" "c/b:0:enlace" "$g" --arbol "$d"
+d=$(arbol enlace_term); echo x >"$d/a.txt"; ln -s "a-$termino.txt" "$d/b"; rojo "the blacklist in a link's target" "b:0:lista-negra" "$g" --lista-negra "$tmp/negra.txt" --arbol "$d"
+d=$(arbol enlace_bien); mkdir -p "$d/c"; echo x >"$d/a.txt"; ln -s ../a.txt "$d/c/b"; verde "a link inside the tree" "$g" --lista-negra "$tmp/negra.txt" --arbol "$d"
+printf '#!/bin/sh\necho "gitleaks version 8.0.0"\n' >"$tmp/gitleaks-viejo"; chmod +x "$tmp/gitleaks-viejo"
+d=$(arbol gl_viejo); echo limpio >"$d/a.txt"; rojo "a gitleaks of another version is not used" "gitleaks-version" env GITLEAKS="$tmp/gitleaks-viejo" "$g" --arbol "$d"
+
 echo "guardian: range, audit 0.3"
 r2="$tmp/repo2"; git init -q -b main "$r2"
 cm2() { git -C "$r2" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q "$@"; }
@@ -154,6 +163,17 @@ printf 'equipo %s\n' "192.168"".7.7" >"$h/mal.txt"; git -C "$h" add mal.txt
 rojo "detiene una IP privada preparada" "mal.txt:1:ip-privada" git -C "$h" commit -q -m Sucio
 git -C "$h" rm -q --cached mal.txt
 rojo "detiene otro autor" "el autor debe ser" git -C "$h" -c user.name=otra commit -q --allow-empty -m Ajeno
+
+git -C "$h" reset -q
+rojo "commit-msg: a private IP in the message" "mensaje:1:ip-privada" git -C "$h" commit -q --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
+rojo "commit-msg: the blacklist in the message" "mensaje:1:lista-negra" git -C "$h" commit -q --allow-empty -m "Visit $termino"
+verde "commit-msg: git's own comment lines do not count" bash -c "printf 'Clean\n# a comment with %s\n' '192.168''.7.7' >'$tmp/msg' && git -C '$h' commit -q --allow-empty --cleanup=strip -F '$tmp/msg' 2>&1"
+echo "pre-push"
+remoto="$tmp/remoto.git"; git init -q --bare "$remoto"; git -C "$h" remote add origin "$remoto"
+verde "pre-push lets a clean history go" bash -c "git -C '$h' push -q origin main 2>&1"
+git -C "$h" commit -q --no-verify --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
+rojo "pre-push stops a commit that skipped the hooks" ":mensaje:1:ip-privada" git -C "$h" push -q origin main
+git -C "$h" checkout -q -b nueva; rojo "pre-push on a new branch checks what the remote does not have" ":mensaje:1:ip-privada" git -C "$h" push -q origin nueva
 
 echo
 [ "$fallos" -eq 0 ] && echo "guardián: todo verde" || echo "guardián: $fallos rojos"

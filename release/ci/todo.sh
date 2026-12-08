@@ -17,6 +17,8 @@ case "${1:-}" in --lista) echo "$PASOS"; exit;; '') ;; *) sed -n '2,3p' "$0" >&2
 [ -r "${TONATIUH_LISTA_NEGRA:-}" ] || { echo "falta la lista negra: TONATIUH_LISTA_NEGRA=<archivo legible> (the blacklist is required)" >&2; exit 1; }
 export TONATIUH_LISTA_NEGRA
 RAIZ=$(readlink -f "$(dirname "$(readlink -f "$0")")/../.."); cd "$RAIZ"
+# the hooks have to be on: without core.hooksPath a commit, a merge or a push skips the guardian (audit 0.3)
+[ "$(git config core.hooksPath)" = .githooks ] || { echo "los ganchos no están activos: git config core.hooksPath .githooks (the hooks are off)" >&2; exit 1; }
 # shellcheck source=../entorno.sh
 source release/entorno.sh
 [ -z "$(git status --porcelain)" ] || { echo "hay cambios sin commit: la CI corre sobre un commit" >&2; exit 1; }

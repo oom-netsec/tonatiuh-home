@@ -1,0 +1,11 @@
+#!/bin/bash
+# The commit message through every rule of the guardian (audit 0.3): an IP, a MAC or a term of the blacklist in a message is
+# published just like a file. git's own comment lines (#) are not part of the message.
+# Requires TONATIUH_LISTA_NEGRA=<file> (the blacklist, which never lives in the repo).
+set -uo pipefail
+g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
+[ -r "${TONATIUH_LISTA_NEGRA:-}" ] || { echo "commit-msg: falta la lista negra: TONATIUH_LISTA_NEGRA=<archivo legible> (the blacklist is required)" >&2; exit 1; }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/m"; grep -v '^#' "$1" >"$tmp/m/mensaje" || true
+"$g" --lista-negra "$TONATIUH_LISTA_NEGRA" --arbol "$tmp/m" ||
+  { echo "commit-msg: el guardián encontró lo de arriba en el mensaje; no se hace el commit" >&2; exit 1; }

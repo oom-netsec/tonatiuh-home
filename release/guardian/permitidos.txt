@@ -49,3 +49,6 @@ binario frontend/static/*.woff2
 # manual screenshots: only from the simulator, with sample data (npm run capturas)
 binario docs/screenshots/*.png
 binario docs/es/capturas/*.png
+# where the screenshots lived until 0.3 (still in the history, which --rango checks)
+binario docs/capturas/*.png
+binario docs/capturas/en/*.png

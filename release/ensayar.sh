@@ -20,5 +20,9 @@ release/construir.sh
 # la matriz de distros (Task 7): sin ella no hay sello
 [ -x release/matriz/matriz.sh ] || { echo "falta release/matriz/matriz.sh: sin la matriz completa no hay sello" >&2; exit 1; }
 release/matriz/matriz.sh --completa "release/salida/tonatiuh-$(cat release/version).tar.gz"
-mkdir -p "$RAIZ/release/salida"; echo "CI, paquete y matriz $(date -u +%Y-%m-%dT%H:%MZ)" >"$RAIZ/release/salida/ensayado-$commit"
+# el paquete que se probó y su suma, junto al sello: el clon se borra al salir, y lo que se publica es esto, no uno rehecho
+v=$(cat release/version); mkdir -p "$RAIZ/release/salida"
+cp "release/salida/tonatiuh-$v.tar.gz" "release/salida/tonatiuh-$v.tar.gz.sha256" "$RAIZ/release/salida/"
+(cd "$RAIZ/release/salida" && sha256sum -c "tonatiuh-$v.tar.gz.sha256")
+echo "CI, paquete y matriz $(date -u +%Y-%m-%dT%H:%MZ)" >"$RAIZ/release/salida/ensayado-$commit"
 echo "ensayado $commit en $((SECONDS / 60)) min"

@@ -15,6 +15,7 @@ for p in release/pruebas/instalador/*_test.sh; do "$p" >/dev/null || { echo "  �
 node --test release/pruebas/presupuesto.test.mjs >/dev/null; echo "  ✓ medidor de peso"
 python3 -I release/pruebas/tplink_test.py 2>/dev/null; echo "  ✓ el TP-Link de mentira"
 python3 -I release/matriz/lectura_descubre_test.py >/dev/null; echo "  ✓ lectura-descubre (pi-real-lectura)"
+release/pruebas/ensayar_test.sh >/dev/null; echo "  ✓ ensayar deja el paquete probado junto al sello"
 # novedades: la versión de release/version tiene su entrada, en es y en, con lo mismo en los dos
 python3 -I -c 'import json,sys; v=open("release/version").read().strip(); n=json.load(open("release/novedades.json")); e=[x for x in n["versiones"] if x["version"]==v]; sys.exit(0 if len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"]) else "novedades.json: sin la entrada de "+v+" en es y en")'; echo "  ✓ novedades de la versión"
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # lo de terceros que compilamos: módulos íntegros y sin vulnerabilidades conocidas

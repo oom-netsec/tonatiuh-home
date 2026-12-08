@@ -5,7 +5,7 @@ set -u
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; mal=0
 r=$tmp/repo; mkdir -p "$r/release/ci" "$r/release/matriz" "$tmp/bin"
 cp "$R/release/ensayar.sh" "$R/release/entorno.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"
-printf '#!/bin/sh\nexit 0\n' >"$r/release/ci/todo.sh"; printf '#!/bin/sh\nexit 0\n' >"$r/release/matriz/matriz.sh"
+printf '#!/bin/sh\necho "$TONATIUH_LISTA_NEGRA" >"%s/lista-vista"\nexit 0\n' "$tmp" >"$r/release/ci/todo.sh"; printf '#!/bin/sh\nexit 0\n' >"$r/release/matriz/matriz.sh"
 cat >"$r/release/construir.sh" <<'C'
 #!/bin/sh
 mkdir -p release/salida && echo paquete >release/salida/tonatiuh-9.9.9.tar.gz && (cd release/salida && sha256sum tonatiuh-9.9.9.tar.gz >tonatiuh-9.9.9.tar.gz.sha256)
@@ -14,7 +14,12 @@ chmod +x "$r"/release/*.sh "$r"/release/ci/*.sh "$r"/release/matriz/*.sh
 for x in podman docker node go python3 jq; do printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/$x"; chmod +x "$tmp/bin/$x"; done
 printf 'release/salida/\n' >"$r/.gitignore"
 git -C "$r" init -q; git -C "$r" add -A; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qm x
-PATH="$tmp/bin:$PATH" "$r/release/ensayar.sh" >"$tmp/s" 2>&1 || { echo "  ✗ ensayar falló: $(tail -2 "$tmp/s")"; exit 1; }
+# without the blacklist it does not even start (audit 0.3, G1)
+if env -u TONATIUH_LISTA_NEGRA PATH="$tmp/bin:$PATH" "$r/release/ensayar.sh" >"$tmp/s" 2>&1; then echo "  ✗ without the blacklist it should stop"; mal=1
+else grep -q 'lista negra' "$tmp/s" && echo "  ✓ without the blacklist it stops" || { echo "  ✗ stopped for something else: $(tail -1 "$tmp/s")"; mal=1; }; fi
+echo "termino" >"$tmp/negra"
+TONATIUH_LISTA_NEGRA="$tmp/negra" PATH="$tmp/bin:$PATH" "$r/release/ensayar.sh" >"$tmp/s" 2>&1 || { echo "  ✗ ensayar falló: $(tail -2 "$tmp/s")"; exit 1; }
+[ "$(cat "$tmp/lista-vista" 2>/dev/null)" = "$tmp/negra" ] && echo "  ✓ the CI gets the blacklist (through env -i)" || { echo "  ✗ the CI did not get the blacklist"; mal=1; }
 c=$(git -C "$r" rev-parse HEAD)
 [ -f "$r/release/salida/ensayado-$c" ] && echo "  ✓ deja el sello" || { echo "  ✗ sin sello"; mal=1; }
 (cd "$r/release/salida" && sha256sum -c tonatiuh-9.9.9.tar.gz.sha256 >/dev/null 2>&1) && echo "  ✓ y el paquete que probó, con su .sha256, junto al sello" || { echo "  ✗ sin el paquete probado junto al sello: $(ls "$r/release/salida")"; mal=1; }

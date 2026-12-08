@@ -87,12 +87,68 @@ git -C "$r" add viejo.txt; cm zylant zylant@casa-panel.local "Agrega"
 git -C "$r" rm -q viejo.txt; cm zylant zylant@casa-panel.local "Quita"
 rojo "IP en la historia aunque ya no esté" "viejo.txt:1:ip-privada" bash -c "cd '$r' && '$g' --rango $base..HEAD"
 
+echo "guardian: audit 0.3 (G2-G10)"
+mac="b8:27:eb"":12:34:56"
+d=$(arbol macpunto2); printf 'the device %s.\n' "$mac" >"$d/a.txt"; rojo "MAC followed by a full stop" "a.txt:1:mac" "$g" --arbol "$d"
+d=$(arbol macpegada); printf 'mac:%s\n' "$mac" >"$d/a.txt"; rojo "MAC right after «mac:»" "a.txt:1:mac" "$g" --arbol "$d"
+d=$(arbol machw); printf 'HWaddr-%s\n' "$mac" >"$d/a.txt"; rojo "MAC right after «HWaddr-»" "a.txt:1:mac" "$g" --arbol "$d"
+d=$(arbol macsin); printf 'mac %s\n' "b827eb""123456" >"$d/a.txt"; rojo "MAC without separators (on a line about one)" "a.txt:1:mac" "$g" --arbol "$d"
+d=$(arbol uuid); printf 'mac %s, id %s\n' "00:00:5e:00:53:01" "0197a000-0000-7000-8000-0000000""00031" >"$d/a.txt"; verde "the last block of a UUID is not a MAC" "$g" --arbol "$d"
+d=$(arbol salt); printf 'salt %s\n' "0123456789ab" >"$d/a.txt"; verde "12 hex digits on a line about something else (a salt)" "$g" --arbol "$d"
+d=$(arbol v6gen); printf 'addrs %s %s\n' "fe80::1" "fd00::1" >"$d/a.txt"; verde "generic IPv6 (fe80::1, fd00::1)" "$g" --arbol "$d"
+d=$(arbol macguion); printf 'id %s\n' "b8-27-eb""-12-34-56" >"$d/a.txt"; rojo "MAC with dashes" "a.txt:1:mac" "$g" --arbol "$d"
+d=$(arbol v6ll); printf 'addr %s\n' "fe80::ba27:""ebff:fe12:3456" >"$d/a.txt"; rojo "IPv6 link-local (EUI-64)" "a.txt:1:ip" "$g" --arbol "$d"
+d=$(arbol v6ula); printf 'addr %s\n' "fd12:3456:""789a::1" >"$d/a.txt"; rojo "IPv6 ULA" "a.txt:1:ip" "$g" --arbol "$d"
+d=$(arbol v6eui); printf 'addr %s\n' "2803:1234:5678:1:ba27:""ebff:fe12:3456" >"$d/a.txt"; rojo "global IPv6 with an EUI-64 suffix" "a.txt:1:ip" "$g" --arbol "$d"
+d=$(arbol v6doc); printf 'addr %s\n' "2001:db8::1" >"$d/a.txt"; verde "IPv6 for documentation (2001:db8::/32)" "$g" --arbol "$d"
+d=$(arbol v4dec); printf 'go to http://%s/\n' "32322""37319" >"$d/a.txt"; rojo "private IPv4 as a decimal number in a URL" "a.txt:1:ip" "$g" --arbol "$d"
+d=$(arbol v4hex); printf 'x = %s\n' "0xC0A8""0707" >"$d/a.txt"; rojo "private IPv4 in hex" "a.txt:1:ip" "$g" --arbol "$d"
+d=$(arbol v4guion); printf 'host %s\n' "192-168""-7-7" >"$d/a.txt"; rojo "private IPv4 with dashes" "a.txt:1:ip" "$g" --arbol "$d"
+d=$(arbol ip172); printf 'x %s\n' "172.16"".4.4" >"$d/a.txt"; rojo "IP 172.16/12" "a.txt:1:ip-privada" "$g" --arbol "$d"
+d=$(arbol ip169); printf 'x %s\n' "169.254"".4.4" >"$d/a.txt"; rojo "IP 169.254/16" "a.txt:1:ip-privada" "$g" --arbol "$d"
+d=$(arbol nul); { head -c 200000 /dev/zero | tr '\0' a; printf '\0\nserver %s\n' "10"".1.2.3"; } >"$d/a.txt"; rojo "an IP after a late NUL (read past the NUL, or the file is a disallowed binary)" "a.txt:" "$g" --arbol "$d"
+d=$(arbol pnggz); mkdir -p "$d/marca"; printf 'vive en %s\n' "$termino" | gzip >"$d/marca/logo.png"; rojo "an allowed .png that is not a PNG" "marca/logo.png:0:binario" "$g" --lista-negra "$tmp/negra.txt" --arbol "$d"
+d=$(arbol pngip); mkdir -p "$d/marca"; { base64 -d <<<"$png"; printf 'server %s\n' "10"".1.2.3"; } >"$d/marca/logo.png"; rojo "an IP inside an allowed PNG" "marca/logo.png" "$g" --arbol "$d"
+d=$(arbol pngterm); mkdir -p "$d/marca"; { base64 -d <<<"$png"; printf '%s' "$termino"; } >"$d/marca/logo.png"; rojo "the blacklist inside an allowed PNG" "marca/logo.png:0:lista-negra" "$g" --lista-negra "$tmp/negra.txt" --arbol "$d"
+d=$(arbol pnghondo); mkdir -p "$d/marca/otra"; base64 -d <<<"$png" >"$d/marca/otra/logo.png"; rojo "«*» in an allowed pattern does not cross folders" "marca/otra/logo.png:0:binario" "$g" --arbol "$d"
+printf '%s\n' "Ñandú""landia" "Pátz""cuaro" >"$tmp/negra2.txt"
+d=$(arbol enie); printf 'vive en %s\n' "ñandú""landia" >"$d/a.txt"; rojo "the blacklist folds Ñ/ñ" "a.txt:1:lista-negra" "$g" --lista-negra "$tmp/negra2.txt" --arbol "$d"
+d=$(arbol acento); printf 'vive en %s\n' "patz""cuaro" >"$d/a.txt"; rojo "the blacklist ignores accents" "a.txt:1:lista-negra" "$g" --lista-negra "$tmp/negra2.txt" --arbol "$d"
+d=$(arbol b64t); printf 'x=%s\n' "$(printf 'vive en %s, sala' "Casa""inventada" | base64 -w0)" >"$d/a.txt"; rojo "the blacklist in base64, other capitalisation" "a.txt:1:lista-negra-base64" "$g" --lista-negra "$tmp/negra.txt" --arbol "$d"
+d=$(arbol sinleaks); echo limpio >"$d/a.txt"; rojo "without gitleaks it is not clean" "gitleaks-falta" env GITLEAKS=/no/existe "$g" --arbol "$d"
+
+echo "guardian: range, audit 0.3"
+r2="$tmp/repo2"; git init -q -b main "$r2"
+cm2() { git -C "$r2" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q "$@"; }
+cm2 --allow-empty -m "Start"; base2=$(git -C "$r2" rev-parse HEAD)
+git -C "$r2" checkout -q -b rama; cm2 --allow-empty -m "On the branch"; git -C "$r2" checkout -q main; cm2 --allow-empty -m "On main"
+git -C "$r2" -c user.name=zylant -c user.email=zylant@casa-panel.local merge -q --no-ff --no-commit rama
+printf 'equipo %s\n' "192.168"".7.7" >"$r2/escondido.txt"; git -C "$r2" add escondido.txt; cm2 -m "Merge"
+git -C "$r2" rm -q escondido.txt; cm2 -m "Remove"
+rojo "a merge that adds something (against its first parent)" "escondido.txt:1:ip-privada" bash -c "cd '$r2' && '$g' --rango $base2..HEAD"
+r3="$tmp/repo3"; git init -q -b main "$r3"; git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Start"; base3=$(git -C "$r3" rev-parse HEAD)
+git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
+rojo "a private IP in a commit message" ":mensaje:1:ip-privada" bash -c "cd '$r3' && '$g' --rango $base3..HEAD"
+git -C "$r3" reset -q --hard HEAD~1; git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Visit $termino"
+rojo "the blacklist in a commit message" ":mensaje:1:lista-negra" bash -c "cd '$r3' && '$g' --lista-negra '$tmp/negra.txt' --rango $base3..HEAD"
+git -C "$r3" reset -q --hard HEAD~1; git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Clean"
+git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local tag -a v9 -m "Release for $termino"
+rojo "the blacklist in a tag message" "v9:1:lista-negra" bash -c "cd '$r3' && '$g' --lista-negra '$tmp/negra.txt' --rango $base3..HEAD"
+git -C "$r3" tag -d v9 >/dev/null; git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local -c committer.name=otra commit -q --allow-empty -m "Committed by someone else"
+GIT_COMMITTER_NAME=otra git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Committer"
+rojo "a committer other than zylant" ":0:autor" bash -c "cd '$r3' && '$g' --rango $base3..HEAD"
+r4="$tmp/repo4"; git init -q -b main "$r4"; git -C "$r4" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Start"; base4=$(git -C "$r4" rev-parse HEAD)
+mkdir -p "$r4/node_modules/x"; printf 'server %s\n' "10"".1.2.3" >"$r4/node_modules/x/a.js"; git -C "$r4" add -f node_modules; git -C "$r4" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "Vendored"
+rojo "node_modules committed to the history is checked" "node_modules/x/a.js:1:ip-privada" bash -c "cd '$r4' && '$g' --rango $base4..HEAD"
+
 echo "pre-commit"
 h="$tmp/gancho"
 git init -q -b main "$h"
 git -C "$h" config core.hooksPath "$aqui/../../.githooks"
 git -C "$h" config user.name zylant; git -C "$h" config user.email zylant@casa-panel.local
 printf 'demo %s\n' "192.0.2.5" >"$h/bien.txt"; git -C "$h" add bien.txt
+rojo "without the blacklist, pre-commit stops (G1)" "lista negra" env -u TONATIUH_LISTA_NEGRA git -C "$h" commit -q -m Limpio
+export TONATIUH_LISTA_NEGRA="$tmp/negra.txt"
 verde "deja pasar lo limpio" bash -c "git -C '$h' commit -q -m Limpio 2>&1"
 printf 'equipo %s\n' "192.168"".7.7" >"$h/mal.txt"; git -C "$h" add mal.txt
 rojo "detiene una IP privada preparada" "mal.txt:1:ip-privada" git -C "$h" commit -q -m Sucio

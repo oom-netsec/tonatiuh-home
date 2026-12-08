@@ -31,19 +31,25 @@ hallazgos="$tmp/hallazgos"
 : >"$hallazgos"
 
 permitido() { awk -v t="$1" '$1 == t { print $2 }' "$permitidos"; }
+# patron_re <pattern>: the pattern as a regex; «*» does not cross folders, «**» does
+patron_re() { printf '%s' "$1" | sed -e 's/[.[\^$+?(){}|]/\\&/g' -e 's/\*\*/\x01/g' -e 's/\*/[^\/]*/g' -e 's/\x01/.*/g'; }
 coincide() { # coincide <ruta> <tipo>: ¿la ruta cae en algún patrón de ese tipo?
-  local p
-  # shellcheck disable=SC2053  # el patrón es a propósito
-  while read -r p; do [[ $1 == $p ]] && return 0; done < <(permitido "$2")
+  local p re
+  while read -r p; do re=$(patron_re "$p"); [[ $1 =~ ^${re}$ ]] && return 0; done < <(permitido "$2")
   return 1
 }
 
 # Los términos de la lista negra (sin comentarios ni vacíos) y sus formas en base64.
 if [ -n "$negra" ]; then
-  grep -v '^[[:space:]]*\(#\|$\)' "$negra" | sed 's/[[:space:]]*$//' >"$tmp/terminos"
+  # each term, also without accents (Pátzcuaro → Patzcuaro); case is folded by grep in a UTF-8 locale
+  grep -v '^[[:space:]]*\(#\|$\)' "$negra" | sed 's/[[:space:]]*$//' | python3 -I -c '
+import sys, unicodedata
+for t in sys.stdin.read().splitlines():
+    for v in {t, "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn")}:
+        print(v)' | sort -u >"$tmp/terminos"
   # Un término dentro de base64 cambia según dónde cae: se buscan las 3 alineaciones, solo la parte que no depende de lo de alrededor.
   while IFS= read -r t; do
-    for v in "$t" "${t,,}" "${t^^}"; do
+    for v in "$t" "${t,,}" "${t^^}" "$(tr '[:upper:]' '[:lower:]' <<<"$t" | sed 's/^./\U&/')"; do   # as is, lower, UPPER and Capitalised
       for k in 0 1 2; do
         pre=$(head -c "$k" /dev/zero | tr '\0' x)
         b=$(printf '%s%s' "$pre" "$v" | base64 -w0)
@@ -60,12 +66,15 @@ revisar() {
   local dir=$1 pre=$2 f
   (
     cd "$dir" || exit 1
-    find . -type f -not -path './.git/*' -not -path '*/node_modules/*' -printf '%P\n' | sort >"$tmp/todos"
-    grep -rIl --exclude-dir=.git --exclude-dir=node_modules '' . | sed 's|^\./||' | sort >"$tmp/texto"
-    excl=(--exclude-dir=.git --exclude-dir=node_modules)
+    # node_modules is skipped only in a working tree (installed, not versioned); in the history everything is checked
+    nm=(-not -path '*/node_modules/*'); excl=(--exclude-dir=.git --exclude-dir=node_modules)
+    [ -n "$arbol" ] || { nm=(); excl=(--exclude-dir=.git); }
+    find . -type f -not -path './.git/*' "${nm[@]}" -printf '%P\n' | sort >"$tmp/todos"
+    # text: everything that is not binary at the start; content after a late NUL is still read (-a), not skipped
+    grep -rIl "${excl[@]}" '' . | sed 's|^\./||' | sort >"$tmp/texto"
 
     # IPs privadas (RFC1918, CGNAT, link-local) fuera de las redes permitidas.
-    grep -rnoIP "${excl[@]}" '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?!\.?[0-9])' . |
+    tr '\n' '\0' <"$tmp/texto" | xargs -0 -r grep -HnoaP '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?!\.?[0-9])' |
       awk -F: -v redes="$(permitido red | tr '\n' ' ')" '
         function num(ip,  o) { split(ip, o, "."); return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
         function en(ip, cidr,  c, m) { split(cidr, c, "/"); m = 2 ^ (32 - c[2]); return int(num(ip) / m) == int(num(c[1]) / m) }
@@ -79,8 +88,8 @@ revisar() {
       while IFS=: read -r f l r ip; do # las permitidas solo en ciertos archivos (pruebas que necesitan una IP privada)
         awk -v f="$f" '$1 == "red-archivo" { print $2, $3 }' "$permitidos" | {
           while read -r pat cidr; do
-            # shellcheck disable=SC2053
-            [[ $f == $pat ]] && awk -v ip="$ip" -v c="$cidr" '
+            re=$(patron_re "$pat")
+            [[ $f =~ ^${re}$ ]] && awk -v ip="$ip" -v c="$cidr" '
               function num(x,  o) { split(x, o, "."); return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
               BEGIN { split(c, p, "/"); m = 2 ^ (32 - p[2]); exit !(int(num(ip) / m) == int(num(p[1]) / m)) }' && exit 0
           done
@@ -89,7 +98,11 @@ revisar() {
       done
 
     # MACs fuera de 00:00:5E:00:53 (con dos puntos, guiones o a la Cisco).
-    grep -rnoIiP "${excl[@]}" '(?<![0-9a-f:.-])(?:[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}|[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})(?![0-9a-f:.-])' . |
+    # also right after a word and a separator (mac:…, HWaddr-…), with punctuation after, and 12 hex digits without separators
+    # (12 hex digits without separators count only on a line that talks about a MAC, and not as part of a UUID: salts and hashes look the same)
+    { tr '\n' '\0' <"$tmp/texto" | xargs -0 -r grep -HnoaiP '(?:^|[^0-9a-f:.-]|[g-z][0-9a-z]*[:-])\K(?:[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}|[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})(?![0-9a-f]|[:.-][0-9a-f])'
+      tr '\n' '\0' <"$tmp/texto" | xargs -0 -r grep -HnaiP '\b(mac|hwaddr|bssid|ether|lladdr|chaddr)\b' | grep -oaiP '^[^:]+:[0-9]+:|(?<![0-9a-z-])[0-9a-f]{12}(?![0-9a-z-])' |
+        awk '/:$/ { p = $0; next } { print p $0 }'; } |
       while IFS=: read -r f l m; do
         f=${f#./}; m=${m,,}; m=${m//[:.-]/}
         [[ $m == 00005e0053* ]] && continue
@@ -98,6 +111,11 @@ revisar() {
         echo "$f:$l:mac"
       done
 
+    # IPv6 of the home and other IPv4 forms (python: ips.py)
+    mapfile -t redes < <(permitido red)
+    sed 's|^|./|' "$tmp/texto" | python3 -I "$aqui/ips.py" "${redes[@]}" | while IFS=: read -r f l r _; do
+      f=${f#./}; coincide "$f" ip-archivo || echo "$f:$l:$r"; done
+
     # Menciones de asistentes de IA.
     grep -rnoIiE "${excl[@]}" "$ia_re" . | while IFS=: read -r f l _; do
       f=${f#./}; coincide "$f" ia-archivo || echo "$f:$l:ia"; done
@@ -105,16 +123,22 @@ revisar() {
     # Binarios: solo los permitidos, y ninguno con EXIF o XMP.
     comm -23 "$tmp/todos" "$tmp/texto" | while IFS= read -r f; do
       [ -s "$f" ] || continue
-      coincide "$f" binario || echo "$f:0:binario"
+      if ! coincide "$f" binario; then echo "$f:0:binario"
+      else # an allowed binary has to be what its name says, and plain text inside it is checked too
+        m=$(od -An -tx1 -N8 "$f" | tr -d ' \n')
+        case $f in *.png) [ "$m" = 89504e470d0a1a0a ] ;; *.ico) [ "${m:0:8}" = 00000100 ] ;; *.woff2) [ "${m:0:8}" = 774f4632 ] ;; *) false ;; esac || echo "$f:0:binario"
+        grep -aoP '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])' "$f" | awk -F. '($1 == 10 || ($1 == 172 && $2 >= 16 && $2 <= 31) || ($1 == 192 && $2 == 168) || ($1 == 169 && $2 == 254)) && $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255 { print; exit }' |
+          grep -q . && echo "$f:0:ip-privada-en-binario"
+      fi
       grep -qaP 'Exif\x00\x00|eXIf|x:xmpmeta' "$f" && echo "$f:0:exif"
     done
 
     # Lista negra: en el texto sin importar mayúsculas, en base64, en binarios y en los nombres de archivo.
     if [ -s "$tmp/terminos" ]; then
-      grep -rnIiF "${excl[@]}" -f "$tmp/terminos" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":lista-negra" }'
+      tr '\n' '\0' <"$tmp/texto" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiF -f "$tmp/terminos" | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":lista-negra" }'
       [ -s "$tmp/base64" ] && grep -rnIF "${excl[@]}" -f "$tmp/base64" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":lista-negra-base64" }'
-      comm -23 "$tmp/todos" "$tmp/texto" | while IFS= read -r f; do grep -qaiF -f "$tmp/terminos" "$f" && echo "$f:0:lista-negra"; done
-      grep -iF -f "$tmp/terminos" "$tmp/todos" | sed 's/$/:0:lista-negra-nombre/'
+      comm -23 "$tmp/todos" "$tmp/texto" | while IFS= read -r f; do LC_ALL=C.UTF-8 grep -qaiF -f "$tmp/terminos" "$f" && echo "$f:0:lista-negra"; done
+      LC_ALL=C.UTF-8 grep -iF -f "$tmp/terminos" "$tmp/todos" | sed 's/$/:0:lista-negra-nombre/'
     fi
   ) | sed "s|^|$pre|" >>"$hallazgos"
 }
@@ -147,12 +171,29 @@ else
     { [ "$an" = "$autor_nombre" ] && [ "$ae" = "$autor_correo" ] && [ "$cn" = "$autor_nombre" ] && [ "$ce" = "$autor_correo" ]; } ||
       echo "$corto:0:autor" >>"$hallazgos"
     git log -1 --format=%B "$c" | grep -qiE "$ia_re" && echo "$corto:0:ia" >>"$hallazgos"
+    # the message itself goes through every content rule
+    dm="$tmp/m/$corto"; mkdir -p "$dm"; git log -1 --format=%B "$c" >"$dm/mensaje"; revisar "$dm" "$corto:"
     # Lo que el commit agrega o cambia, tal como quedó en ese commit.
     d="$tmp/c/$corto"; mkdir -p "$d"
-    git diff-tree --no-commit-id -r -z --name-only --diff-filter=ACMR --root "$c" |
+    # a merge is compared with its first parent: what it brings in is what it adds (without -m, diff-tree lists nothing)
+    if [ "$(git rev-list --parents -n1 "$c" | wc -w)" -gt 2 ]; then contra=("$c^1" "$c"); else contra=(--root "$c"); fi
+    git diff-tree --no-commit-id -r -z --name-only --diff-filter=ACMR "${contra[@]}" |
       while IFS= read -r -d '' f; do mkdir -p "$d/$(dirname "$f")"; git show "$c:$f" >"$d/$f"; done
     revisar "$d" "$corto:"
   done
+  # tags on these commits: author rule for annotated ones, and their name and message through every content rule
+  git for-each-ref refs/tags --format='%(refname:short)%09%(objecttype)%09%(*objectname)%(objectname)' |
+    while IFS=$'\t' read -r et tipo obj; do
+      [ "$tipo" = tag ] && obj=${obj:0:40}
+      grep -qx "${obj:0:40}" <<<"$commits" || continue
+      de="$tmp/e/$et"; mkdir -p "$de"
+      if [ "$tipo" = tag ]; then
+        IFS=$'\t' read -r tn te < <(git for-each-ref "refs/tags/$et" --format=$'%(taggername)\t%(taggeremail:trim)')
+        { [ "$tn" = "$autor_nombre" ] && [ "$te" = "$autor_correo" ]; } || echo "etiqueta:$et:0:autor" >>"$hallazgos"
+        git for-each-ref "refs/tags/$et" --format='%(contents)' >"$de/$et"
+      else : >"$de/$et"; fi
+      revisar "$de" "etiqueta:"
+    done
   gitleaks "$raiz" git --log-opts="$rango" "$raiz"
 fi
 

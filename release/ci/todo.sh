@@ -2,8 +2,8 @@
 # La CI en la laptop (no hay CI de pago): sobre un clon limpio del commit actual, con su historial; se detiene en la primera falla
 # y no instala nada global. Uso: todo.sh [--lista]
 set -euo pipefail
-PASOS='guardián|.|release/guardian/guardian.sh --rango HEAD
-guardián|.|release/guardian/guardian.sh --arbol .
+PASOS='guardián|.|release/guardian/guardian.sh --lista-negra "$TONATIUH_LISTA_NEGRA" --rango HEAD
+guardián|.|release/guardian/guardian.sh --lista-negra "$TONATIUH_LISTA_NEGRA" --arbol .
 contrato|release/contrato|npm ci --no-fund
 contrato|release/contrato|npm test
 contrato|release/contrato|npm run generar
@@ -13,6 +13,9 @@ frontend|.|release/ci/frontend.sh
 release|.|release/ci/release.sh
 secretos|.|release/ci/secretos.sh'
 case "${1:-}" in --lista) echo "$PASOS"; exit;; '') ;; *) sed -n '2,3p' "$0" >&2; exit 2;; esac
+# the blacklist is required: without it the house's data would not be looked for (audit 0.3, G1)
+[ -r "${TONATIUH_LISTA_NEGRA:-}" ] || { echo "falta la lista negra: TONATIUH_LISTA_NEGRA=<archivo legible> (the blacklist is required)" >&2; exit 1; }
+export TONATIUH_LISTA_NEGRA
 RAIZ=$(readlink -f "$(dirname "$(readlink -f "$0")")/../.."); cd "$RAIZ"
 # shellcheck source=../entorno.sh
 source release/entorno.sh

@@ -4,7 +4,10 @@
 # Uso: ensayar.sh
 set -euo pipefail
 # entorno limpio: ninguna variable de quien llama recorta o cambia el ensayo
-if [ "${ENSAYO_LIMPIO:-}" != "$$" ]; then exec env -i ENSAYO_LIMPIO="$$" HOME="${HOME:-}" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" bash "$(readlink -f "$0")" "$@"; fi
+# (the blacklist goes through: the CI requires it, audit 0.3 G1)
+if [ "${ENSAYO_LIMPIO:-}" != "$$" ]; then exec env -i ENSAYO_LIMPIO="$$" HOME="${HOME:-}" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" TONATIUH_LISTA_NEGRA="${TONATIUH_LISTA_NEGRA:-}" bash "$(readlink -f "$0")" "$@"; fi
+[ -r "${TONATIUH_LISTA_NEGRA:-}" ] || { echo "falta la lista negra: TONATIUH_LISTA_NEGRA=<archivo legible> (the blacklist is required)" >&2; exit 1; }
+export TONATIUH_LISTA_NEGRA
 unset ENSAYO_LIMPIO
 RAIZ=$(readlink -f "$(dirname "$(readlink -f "$0")")/.."); cd "$RAIZ"
 # shellcheck source=entorno.sh

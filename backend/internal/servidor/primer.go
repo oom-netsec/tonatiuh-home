@@ -79,7 +79,7 @@ func (s *Servidor) ReclamarPrimerArranque(_ context.Context, q api.ReclamarPrime
 // se reusa, y el PIN va al final porque fijarlo dos veces da 409.
 func (s *Servidor) TerminarPrimerArranque(ctx context.Context, q api.TerminarPrimerArranqueRequestObject) (api.TerminarPrimerArranqueResponseObject, error) {
 	b := q.Body
-	a := Ajustes{Idioma: "es", Velocidad: true, Proveedor: o(b.Proveedor, ""), Casa: o(b.Casa, "")}
+	a := Ajustes{Idioma: "en", Velocidad: true, Proveedor: o(b.Proveedor, ""), Casa: o(b.Casa, "")}
 	if b.Idioma != nil {
 		a.Idioma = string(*b.Idioma)
 	}

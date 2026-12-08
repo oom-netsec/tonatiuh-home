@@ -55,7 +55,7 @@ type Preferencias struct {
 	Idioma            string `json:"idioma"` // es | en
 }
 
-var deFabrica = Preferencias{Tema: "oro", Nivel: "auto", Idioma: "es"}
+var deFabrica = Preferencias{Tema: "oro", Nivel: "auto", Idioma: "en"} // English is the canonical language since 0.3
 
 // Sesion es una sesión válida.
 type Sesion struct {

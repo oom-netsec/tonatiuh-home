@@ -77,7 +77,7 @@ func TestPrimerArranque(t *testing.T) {
 		t.Fatal("en su carpeta, legible por el recolector (grupo)", i, err)
 	}
 	d, _ := os.ReadFile(filepath.Join(b.ajustes, ArchivoAjustes))
-	if json.Unmarshal(d, &aj); aj.Idioma != "es" || !aj.Velocidad || aj.Proveedor != "Mi Proveedor" {
+	if json.Unmarshal(d, &aj); aj.Idioma != "en" || !aj.Velocidad || aj.Proveedor != "Mi Proveedor" {
 		t.Fatal("idioma y velocidad por omisión", aj)
 	}
 	var pv struct{ Nombre *string }

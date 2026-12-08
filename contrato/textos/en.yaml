@@ -1,4 +1,5 @@
-# Mismas claves y datos que es.yaml. El inglés lo cierra Frontend.
+# Canonical texts (since 0.3): es.yaml is the translation, with exactly the same keys, placeholders and plural forms.
+# The data types of each key still live in es.yaml until phase 2 (0.4).
 
 # Errores: ejecutor y acciones
 error.ejecutor.sin_leer: "The switch hasn't been read yet"

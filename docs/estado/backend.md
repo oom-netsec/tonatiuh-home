@@ -1,5 +1,10 @@
 # Backend: estado 0.2
 
+
+## 0.3 (in English from here on)
+
+- English is the canonical language (phase 1): every language default is `en` (first-run settings, new accounts and wall keys, plans and guides without `idioma`); `contrato/textos/en.yaml` is the reference for the text tests, checked both ways against `es.yaml`. Renaming code, API and contract to English is phase 2 (0.4).
+
 ## Hecho (0.2)
 
 - Contrato 0.2 (`contrato/README.md`, «## 0.2»).

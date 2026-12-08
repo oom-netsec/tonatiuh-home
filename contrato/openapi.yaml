@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Tonatiuh
-  version: 0.2.0
+  version: 0.3.0
   description: Contrato 0.2. Frontera entre backend y frontend. Cambiarlo es un PR
     que revisa el arquitecto.
 servers:
@@ -491,13 +491,13 @@ paths:
       - name: idioma
         in: query
         required: false
-        description: Por omisión, es
+        description: Por omisión, en (el idioma canónico desde 0.3)
         schema:
           type: string
           enum:
           - es
           - en
-          default: es
+          default: en
       - name: equipos
         in: query
         required: false
@@ -1663,13 +1663,13 @@ paths:
       - name: idioma
         in: query
         required: false
-        description: Por omisión, es
+        description: Por omisión, en (el idioma canónico desde 0.3)
         schema:
           type: string
           enum:
           - es
           - en
-          default: es
+          default: en
       responses:
         '200':
           description: Hecho
@@ -4179,13 +4179,13 @@ paths:
       - name: idioma
         in: query
         required: false
-        description: Por omisión, es
+        description: Por omisión, en (el idioma canónico desde 0.3)
         schema:
           type: string
           enum:
           - es
           - en
-          default: es
+          default: en
       - name: equipos
         in: query
         required: false
@@ -5820,7 +5820,7 @@ components:
           maxLength: 128
         idioma:
           type: string
-          default: es
+          default: en
           enum:
           - es
           - en

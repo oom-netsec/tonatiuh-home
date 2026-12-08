@@ -1199,7 +1199,7 @@ func TestNombreEnHallazgosYEventos(t *testing.T) {
 func TestPlanoEscapaTexto(t *testing.T) {
 	b := nuevoBanco(t)
 	ids := b.llenar()
-	w := b.pedir(pedido{metodo: "GET", ruta: prefijo + "/casa/planos/pb", rol: "pared"})
+	w := b.pedir(pedido{metodo: "GET", ruta: prefijo + "/casa/planos/pb?idioma=es", rol: "pared"}) // the Spanish labels; the default is en since 0.3
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Planta &lt;baja&gt;") || !strings.Contains(w.Body.String(), "Sala &amp; más") || !strings.HasPrefix(w.Header().Get("Content-Type"), "image/svg+xml") {
 		t.Fatal(w.Body)
 	}
@@ -1375,7 +1375,7 @@ func TestHojaDePlanos(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	con, sin := pide(""), pide("?equipos=false")
+	con, sin := pide("?idioma=es"), pide("?equipos=false&idioma=es") // the Spanish labels; the default is en since 0.3
 	for _, x := range []string{"Planta &lt;baja&gt;", "frente 8.00 m · fondo 10.00 m", "CALLE ↓", "muro con la casa vecina", ">fondo<", "Sala &amp; más", "Rayado rojo"} {
 		if !strings.Contains(con, x) || !strings.Contains(sin, x) {
 			t.Error("falta", x)
@@ -2088,11 +2088,11 @@ func TestIdioma(t *testing.T) {
 		}
 		soy(rol, quiero)
 	}
-	soy("admin", "es")
-	pon("admin", "", "es")
-	pon("admin", "en", "en")
+	soy("admin", "en") // English is the default since 0.3
 	pon("admin", "", "en")
-	soy("lector", "es")
+	pon("admin", "es", "es")
+	pon("admin", "", "es")
+	soy("lector", "en")
 	if w := b.pedir(pedido{metodo: "PUT", ruta: prefijo + "/sesion/preferencias", rol: "admin", cuerpo: map[string]any{"tema": "oro", "nivel": "auto", "reducirMovimiento": false, "idioma": "fr"}}); w.Code != 400 {
 		t.Error(w.Code)
 	}
@@ -2100,18 +2100,18 @@ func TestIdioma(t *testing.T) {
 		Llave string
 		Datos struct{ Idioma string }
 	}
-	b.bien(pedido{metodo: "POST", ruta: prefijo + "/ajustes/paredes", rol: "admin", cuerpo: map[string]any{"nombre": "Cocina", "idioma": "en"}, cab: map[string]string{"X-Pin": "482913"}}, &l)
+	b.bien(pedido{metodo: "POST", ruta: prefijo + "/ajustes/paredes", rol: "admin", cuerpo: map[string]any{"nombre": "Cocina", "idioma": "es"}, cab: map[string]string{"X-Pin": "482913"}}, &l)
 	var todas []struct{ Nombre, Idioma string }
 	b.bien(pedido{metodo: "GET", ruta: prefijo + "/ajustes/paredes", rol: "admin"}, &todas)
-	if l.Datos.Idioma != "en" || len(todas) != 2 || todas[0].Idioma != "es" || todas[1].Idioma != "en" {
+	if l.Datos.Idioma != "es" || len(todas) != 2 || todas[0].Idioma != "en" || todas[1].Idioma != "es" {
 		t.Error(l, todas)
 	}
 	b.bien(pedido{metodo: "POST", ruta: prefijo + "/sesion/pared", cuerpo: map[string]any{"llave": l.Llave}}, &s)
-	if s.Preferencias.Idioma != "en" {
+	if s.Preferencias.Idioma != "es" {
 		t.Error(s)
 	}
-	soy("pared", "es")
-	pon("pared", "en", "en")
+	soy("pared", "en")
+	pon("pared", "es", "es")
 }
 
 // Cada error lleva su frase por clave, también los que vienen del ejecutor o del recolector.
@@ -2197,7 +2197,7 @@ func TestTextosEnCadaPantalla(t *testing.T) {
 	cuenta("/respaldos", "nombre")
 }
 
-// Guías y planos en el idioma que se pide; sin pedirlo, en español y lo mismo de siempre. Lo que escribió el dueño no cambia.
+// Guías y planos en el idioma que se pide; sin pedirlo, en inglés (el canónico desde 0.3). Lo que escribió el dueño no cambia.
 func TestGuiasYPlanosPorIdioma(t *testing.T) {
 	b := nuevoBanco(t)
 	b.llenar()
@@ -2208,7 +2208,7 @@ func TestGuiasYPlanosPorIdioma(t *testing.T) {
 	for q, d := range map[string]any{"?idioma=es": &es, "?idioma=en": &en, "": &sin} {
 		b.bien(pedido{metodo: "GET", ruta: prefijo + "/equipos/guias" + q, rol: "lector"}, d)
 	}
-	if !reflect.DeepEqual(es, sin) || len(es) == 0 || len(en) != len(es) {
+	if !reflect.DeepEqual(en, sin) || len(es) == 0 || len(en) != len(es) {
 		t.Fatal(len(es), len(en), len(sin))
 	}
 	for i := range es {
@@ -2230,7 +2230,7 @@ func TestGuiasYPlanosPorIdioma(t *testing.T) {
 	}
 	for _, r := range []string{"/casa/planos", "/casa/planos/pb"} {
 		a, z := svg(r), svg(r+"?idioma=en")
-		if a != svg(r+"?idioma=es") || !strings.Contains(a, "CALLE ↓") || !strings.Contains(z, "STREET ↓") {
+		if a != z || !strings.Contains(svg(r+"?idioma=es"), "CALLE ↓") || !strings.Contains(z, "STREET ↓") {
 			t.Error(r)
 		}
 		for _, p := range []string{"CALLE", "fondo<", "entrada<", "muro con", "frente ", "Cuartos aproximados", "Rayado rojo", "Cuadros azules", "Escalera "} {

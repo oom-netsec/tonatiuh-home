@@ -20,6 +20,16 @@ En `release/contrato` (Node): `npm ci`, `npm test` (reglas), `npm run generar` (
 
 Antes de la 1.0, cualquier cambio sube la versión menor y se anota aquí. Desde la 1.0: compatible, menor; si rompe, mayor.
 
+## 0.3 (2026-12-08)
+
+English is the product's canonical language; Spanish is a translation. Phase 1 (this version) changes defaults and references only; renaming the code, the API and the contract to English is phase 2 (0.4).
+
+**Changes**
+- Every language default is now `en`: `TerminarPrimerArranque.idioma`, the `idioma` parameter of `exportarPlanos`, `exportarPlano` and `guias`, and the preferences of a new account.
+- `textos/en.yaml` is the canonical text catalog and the reference for the contract tests; `es.yaml` must have exactly the same keys, placeholders and plural forms (checked both ways). `es.yaml` still holds each key's data types until phase 2.
+
+**Version:** the contract is at `0.3.0`.
+
 ## 0.2 (2026-12-07)
 
 Agregar aparato (lado de lectura) y Pared con el plano de cada casa. Lo del ejecutor (escrituras) no cambia: se sigue configurando con archivos.

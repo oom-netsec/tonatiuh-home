@@ -208,4 +208,7 @@ export default {
   crearPiso: 'Crear piso',
   pisoSinNombre: 'Ponle un nombre.',
   pisoMedidas: 'Ancho y fondo en cm enteros, de 100 a 100000.',
+  importarPlanoTitulo: '¿Importar este plano?',
+  importarReemplaza: 'Los pisos de ahora ({ahora}) se reemplazan por los del archivo ({nuevos}). Sus fondos se borran y los equipos de un piso que ya no esté quedan sin lugar.',
+  importarPone: 'Se ponen los pisos del archivo: {nuevos}.',
 } as const;

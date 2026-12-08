@@ -3,7 +3,7 @@
   import OrdenarPor from '#lib/componentes/OrdenarPor.svelte';
   import { Orden } from '#lib/componentes/orden.svelte';
   import { di } from '#lib/idioma/idioma.svelte';
-  import { api, pedir, type E } from '#lib/api/cliente';
+  import { api, Falla, pedir, type E } from '#lib/api/cliente';
   import { usar } from '#lib/estado/recurso.svelte';
   import { sesion } from '#lib/estado/sesion.svelte';
   import { ui } from '#lib/estado/ui.svelte';
@@ -13,17 +13,25 @@
   import Icono from '#lib/componentes/Icono.svelte';
   import Titulo from '#lib/componentes/Titulo.svelte';
   const r = sesion.puede('listarUsuarios') ? usar('usuarios', () => pedir(api.GET('/ajustes/usuarios'))) : null; // el lector ni lo pide
-  let abierto = $state(false), edita = $state.raw<E['Usuario'] | null>(null);
+  let abierto = $state(false), edita = $state.raw<E['Usuario'] | null>(null), errorF = $state('');
   let f = $state({ usuario: '', nombre: '', rol: 'lector' as 'admin' | 'lector', contrasena: '', activo: true });
-  function abrir(u: E['Usuario'] | null) { edita = u; f = u ? { usuario: u.usuario, nombre: u.nombre, rol: u.rol, contrasena: '', activo: u.activo } : { usuario: '', nombre: '', rol: 'lector', contrasena: '', activo: true }; abierto = true; }
+  function abrir(u: E['Usuario'] | null) { edita = u; f = u ? { usuario: u.usuario, nombre: u.nombre, rol: u.rol, contrasena: '', activo: u.activo } : { usuario: '', nombre: '', rol: 'lector', contrasena: '', activo: true }; errorF = ''; abierto = true; }
   function guardar(ev: SubmitEvent) {
     ev.preventDefault();
+    errorF = '';
     const u = edita, { contrasena, ...d } = $state.snapshot(f), body = { ...d, usuario: d.usuario.trim(), nombre: d.nombre.trim(), ...(contrasena ? { contrasena } : {}) };
     abierto = false;
     f.contrasena = '';
     ui.pin = { titulo: u ? di('ajustes.cambiar2', { nombre: u.nombre }) : di('ajustes.crearUsuario'), texto: di('ajustes.administrarUsuariosPidePin'), boton: u ? di('ajustes.guardar') : di('ajustes.crear'), hacer: async (pin) => {
       const header = { 'X-Pin': pin };
-      if (u) await pedir(api.PATCH('/ajustes/usuarios/{usuario}', { params: { path: { usuario: u.id }, header }, body })); else await pedir(api.POST('/ajustes/usuarios', { params: { header }, body }));
+      try {
+        if (u) await pedir(api.PATCH('/ajustes/usuarios/{usuario}', { params: { path: { usuario: u.id }, header }, body })); else await pedir(api.POST('/ajustes/usuarios', { params: { header }, body }));
+      } catch (x) {
+        if (!(x instanceof Falla) || ['pin', 'bloqueado'].includes(x.codigo)) throw x; // the PIN dialog says it
+        // Audit: the server said no to the data, so back to the form with everything that was typed.
+        f.contrasena = contrasena ?? ''; errorF = x.message; abierto = true;
+        return;
+      }
       ui.avisar(u ? di('ajustes.guardado') : di('ajustes.usuarioCreado'));
       await r?.cargar();
     } };
@@ -46,6 +54,7 @@
     <label class="etiqueta">{di('ajustes.papel')} <select class="campo" bind:value={f.rol}><option value="lector">{di('ajustes.veTodoCambiaNada')}</option><option value="admin">{di('ajustes.administra')}</option></select></label>
     <label class="etiqueta">{edita ? di('ajustes.contrasenaNuevaVaciaCambia') : di('ajustes.contrasena')} <input class="campo" type="password" bind:value={f.contrasena} required={!edita} minlength="12" autocomplete="new-password" /><span>{di('ajustes.doceCaracteresMas')}</span></label>
     <label class="casilla"><input type="checkbox" bind:checked={f.activo} /> {di('ajustes.puedeEntrar')}</label>
+    {#if errorF}<p class="error-campo" role="alert">{errorF}</p>{/if}
     <div class="pie-dialogo"><button type="button" class="boton plano" onclick={() => (abierto = false)}>{di('ajustes.cancelar')}</button><button class="boton principal">{di('ajustes.seguirPin')}</button></div>
   </form>
 </Dialogo>

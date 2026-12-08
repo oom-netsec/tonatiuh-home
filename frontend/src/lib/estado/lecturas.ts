@@ -1,11 +1,14 @@
 // Lecturas que usan varias vistas: una clave, un grupo de refresco.
 import { api, pedir } from '#lib/api/cliente';
 import { usar } from './recurso.svelte';
+import { juntarPaginas } from '#lib/api/juntar';
 import { idioma } from '#lib/idioma/idioma.svelte';
 
-export const usarEquipos = () => usar('equipos', async () => (await pedir(api.GET('/equipos', { params: { query: { limite: 500 } } }))).datos, 'inventario');
+/** Every device, page by page (audit: they were cut at 500). */
+export const todosLosEquipos = (etapa?: 'retirado') => juntarPaginas((cursor) => pedir(api.GET('/equipos', { params: { query: { limite: 500, cursor, etapa } } })));
+export const usarEquipos = () => usar('equipos', () => todosLosEquipos(), 'inventario');
 /** El núcleo los manda solo si se piden por su etapa. */
-export const usarRetirados = () => usar('retirados', async () => (await pedir(api.GET('/equipos', { params: { query: { limite: 500, etapa: 'retirado' } } }))).datos, 'inventario');
+export const usarRetirados = () => usar('retirados', () => todosLosEquipos('retirado'), 'inventario');
 export const usarDiagrama = () => usar('diagrama', () => pedir(api.GET('/red/diagramas/{diagrama}', { params: { path: { diagrama: 'principal' } } })), 'inventario');
 const leerCasa = () => pedir(api.GET('/casa'));
 let casaPedida: { t: number; idioma: string; p: ReturnType<typeof leerCasa> } | null = null;

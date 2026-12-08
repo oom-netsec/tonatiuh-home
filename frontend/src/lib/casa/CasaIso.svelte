@@ -88,13 +88,13 @@
             <path class="sombra" d={p.sombra} />
             {#each p.canto as c (c)}<path class="canto" d={c} />{/each}
             <path class="losa" d={p.losa} />
-            {#each p.cuartos as c (c.d)}<path class="cuarto" class:abierto={c.abierto} d={c.d} />{/each}
+            {#each p.cuartos as c, ci (ci)}<path class="cuarto" class:abierto={c.abierto} d={c.d} />{/each}
             {#each p.escalones as e, k (k)}<path class="escalon" d={e} />{/each}
             <path class="contorno" d={p.contorno} />
             {#each p.muros as m, k (k)}<path class="muro {m.cara}" class:ext={m.ext} d={m.d} /><path class="arista" class:ext={m.ext} d={m.filo} />{/each}
             {#each p.vigas as v, k (k)}<path class="viga" d={v} />{/each}
             <path class="filo-losa" d={p.filo} />
-            {#if piso === p.id}{#each p.cuartos as c (c.d)}<text class="nombre" x={c.cx} y={c.cy}>{c.nombre}</text>{/each}{/if}
+            {#if piso === p.id}{#each p.cuartos as c, ci (ci)}<text class="nombre" x={c.cx} y={c.cy}>{c.nombre}</text>{/each}{/if}
           </g>
         </svg>
       </div>

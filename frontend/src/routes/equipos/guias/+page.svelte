@@ -10,7 +10,7 @@
 <Titulo titulo={di('equipos.guias')} nota={di('equipos.hacerCuandoAlgoAnda')} />
 <Cargar {r} forma="tarjetas" vacio={di('equipos.todaviaHayGuias')}>
   {#snippet children(l)}
-    <div class="guias">{#each l as g (g.equipo)}<section><h2>{g.equipo}</h2><ol>{#each g.pasos as p (p)}<li>{p}</li>{/each}</ol></section>{/each}</div>
+    <div class="guias">{#each l as g, gi (gi)}<section><h2>{g.equipo}</h2><ol>{#each g.pasos as p, pi (pi)}<li>{p}</li>{/each}</ol></section>{/each}</div>
   {/snippet}
 </Cargar>
 

@@ -447,4 +447,7 @@ export default {
   quitarAparatoFabrica: 'Se borran sus datos y vuelve a como viene de fábrica.',
   conectorNoExiste: 'Ese aparato no se puede configurar aquí.',
   otroDestino: 'Cambió adónde se conecta: escribe de nuevo sus contraseñas para este destino.',
+  cualInterfaz: '¿Cuál interfaz cambió?',
+  cualInterfazTexto: '{nombre} tiene varias interfaces. Elige la que ahora usa {mac}; las demás se quedan como están.',
+  enLugarDe: 'Reemplaza a {vieja}.',
 } as const;

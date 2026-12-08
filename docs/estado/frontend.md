@@ -30,3 +30,26 @@
 | Calibrar el fondo con dos puntos | no se hará en 0.2 | decisión del arquitecto: el fondo se estira a las medidas del piso |
 | Pruebas | hecho | unidad (`conectores.test.ts`), navegador (`v02-agregar.spec.ts`, `v02-plano.spec.ts`) y real (`5-v02.spec.ts`, contra el núcleo 0.2) |
 | El simulador no decodifica las imágenes (solo mira la cabecera) | no se hará | el núcleo sí: la prueba real cubre la imagen ilegible |
+
+## 0.3 — audit (2026-12-08)
+
+| What | Status | Where / why |
+|---|---|---|
+| F1: the live «since» comes from the live change, not the old reading | done | `vivo.desdeDe`; unit and browser tests |
+| F2: charts with no fixed range draw negative series (dBm) | done | `grafica.ts` `ejeAuto`; unit and browser tests |
+| F3: «Import plan» confirms which floors it replaces | done | `ajustes/plano`; browser test |
+| F4: the wall keeps its key through a network error; only a real 401 forgets it | done | `pared/+page.svelte`; browser test |
+| Global dialogs outlive a lost session | done | the layout closes them when the session ends; browser test |
+| The camera «cinema» picks by index | done | it follows the camera by id |
+| `video.ts`: endless retry on 403/404; unguarded `JSON.parse` | done | 403/404 stop with «no video»; a bad message ends the try; browser test (403) |
+| «Pending»: ticked MACs that are no longer pending | done | unticked when the list changes; browser test |
+| A server refusal of a new user loses what was typed | done | the form comes back with the data and the reason; browser test |
+| The plan editor hides later changes | done | after saving, the server's place stands again; browser test |
+| Putting a device with no place needs a pointer | done | with the keyboard it goes to the middle of the floor and its marker takes the focus; browser test |
+| Tests: no browser in another time zone | done | scheduling with the browser in Asia/Tokyo still speaks in the house time |
+| Tests: branches that depend on a race | done | the common cause (an event sent before the page opens its live connection) is fixed in the simulator: a new connection gets the test events of the last 2 s; browser test with a late connection |
+| Lists cut at 500 and 200 without saying so | done | the inventory, the retired list and the palette follow every page (`lib/api/juntar.ts`); unit and browser tests |
+| «Give it this MAC» may change the wrong interface | done | with several interfaces the person picks which one, and the confirmation says which MAC it replaces; browser test |
+| `{#each}` keys that may repeat | done | lists from the server with no unique field (steps, labels, rooms, times, AP names, discovered cameras…) are keyed by position; browser test with repeated steps |
+| Gate (Caddy): `handle_errors` without security headers | Release | it lives in Release's Caddyfile; the architect passed it to Release |
+| Gate (Caddy): no HSTS | by design | with a local CA per installation, after a reinstall HSTS would make the browser block the panel with no way to accept the new certificate |

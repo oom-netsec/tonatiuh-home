@@ -34,7 +34,7 @@
     {#if plan}
       <div class="plan llega">
         <h3>{di('equipos.hereda', { nombre: plan.nombre })}</h3><p class="tenue">{plan.hereda.join(', ')}.</p>
-        <h3>{di('equipos.faltaMano')}</h3><ol>{#each plan.pasos as p (p)}<li>{p}</li>{:else}<li>{di('equipos.nada')}</li>{/each}</ol>
+        <h3>{di('equipos.faltaMano')}</h3><ol>{#each plan.pasos as p, pi (pi)}<li>{p}</li>{:else}<li>{di('equipos.nada')}</li>{/each}</ol>
       </div>
     {/if}
     {#if error}<p class="error-campo" role="alert">{error}</p>{/if}

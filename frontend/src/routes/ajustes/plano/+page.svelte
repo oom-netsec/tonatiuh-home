@@ -8,6 +8,7 @@
   import { ui } from '#lib/estado/ui.svelte';
   import { laCasa } from '#lib/casa/maqueta.svelte';
   import { casa } from '#lib/casa/iso';
+  import { tick } from 'svelte';
   import Plano from '#lib/casa/Plano.svelte';
   import { deCasa, enPlano } from '#lib/casa/plano';
   import Icono from '#lib/componentes/Icono.svelte';
@@ -29,7 +30,9 @@
 
   const falla = (f: unknown) => (error = f instanceof Falla ? f.message : di('ajustes.algoFallo'));
   async function guardar(e: E['Equipo'], l: E['Lugar']) {
-    try { await pedir(api.PUT('/equipos/{equipo}/lugar', { params: { path: { equipo: e.id } }, body: l })); refrescar('inventario'); } catch (f) { falla(f); delete movidos[e.id]; }
+    try { await pedir(api.PUT('/equipos/{equipo}/lugar', { params: { path: { equipo: e.id } }, body: l })); refrescar('inventario'); await rE.cargar(); } catch (f) { falla(f); }
+    // Audit: once saved (or refused), the server's place stands again, so later changes from other screens show.
+    if (JSON.stringify(movidos[e.id]) === JSON.stringify(l)) delete movidos[e.id]; // by value: the state keeps a proxy, never the same object
   }
   const esperas = new Map<string, ReturnType<typeof setTimeout>>();
   function mover(e: E['Equipo'], x: number, y: number, espera: number) {
@@ -57,6 +60,13 @@
     if (!paso) return;
     ev.preventDefault();
     mover(e, l.x + paso[0]!, l.y + paso[1]!, 700);
+  }
+  /** Audit: with the keyboard (no pointer), the device goes to the middle of the floor and its marker takes the focus, to move it with the arrows. */
+  async function alCentro(e: E['Equipo']) {
+    poniendo = null;
+    mover(e, casa.ancho / 2, casa.fondo / 2, 0);
+    await tick();
+    document.querySelector<SVGElement>(`.editor [aria-label="${CSS.escape(di('ajustes.moverN', { nombre: e.nombre }))}"]`)?.focus();
   }
   function toca(ev: MouseEvent) {
     const e = (rE.datos ?? []).find((x) => x.id === poniendo);
@@ -109,6 +119,12 @@
     if (!a) return;
     let l: E['Piso'][];
     try { l = JSON.parse(await a.text()); } catch { return void (error = di('ajustes.planoNoSeEntiende')); }
+    if (!Array.isArray(l) || !l.every((x) => x && typeof x.titulo === 'string')) return void (error = di('ajustes.planoNoSeEntiende'));
+    // Audit F3: importing replaces every floor; say which ones before doing it.
+    const ahora = pisos.map((p) => p.titulo).join(', '), nuevos = l.map((p) => p.titulo).join(', ');
+    ui.confirma = { titulo: di('ajustes.importarPlanoTitulo'), texto: pisos.length ? di('ajustes.importarReemplaza', { ahora, nuevos }) : di('ajustes.importarPone', { nuevos }), boton: di('ajustes.importarPlano'), peligro: pisos.length > 0, hacer: () => aplicarPlano(l) };
+  }
+  async function aplicarPlano(l: E['Piso'][]) {
     ocupado = true;
     try {
       await pedir(api.POST('/casa/pisos/importar', { body: l }));
@@ -162,7 +178,7 @@
       <section class="bandeja">
         <h2>{di('ajustes.sinLugar', { n: sinLugar.length })}</h2>
         {#if poniendo}<p class="t-aviso">{di('ajustes.tocaDonde')}</p>{/if}
-        <ul>{#each sinLugar as e (e.id)}<li><span>{e.nombre}</span><button class="boton chico" aria-pressed={poniendo === e.id} onclick={() => (poniendo = poniendo === e.id ? null : e.id)}>{di('ajustes.ponerEnPlano')}</button></li>{:else}<li class="tenue">{di('ajustes.todosTienenLugar')}</li>{/each}</ul>
+        <ul>{#each sinLugar as e (e.id)}<li><span>{e.nombre}</span><button class="boton chico" aria-pressed={poniendo === e.id} onclick={(ev) => (ev.detail === 0 ? void alCentro(e) : (poniendo = poniendo === e.id ? null : e.id))}>{di('ajustes.ponerEnPlano')}</button></li>{:else}<li class="tenue">{di('ajustes.todosTienenLugar')}</li>{/each}</ul>
         <p class="tenue">{di('ajustes.conTeclado')}</p>
       </section>
     {/if}

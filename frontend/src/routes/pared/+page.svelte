@@ -16,7 +16,8 @@
   const tema = $derived(sesion.datos?.preferencias.tema ?? 'oro');
 
   async function entrar(k: string) {
-    try { await sesion.entrarPared(k); enMemoria = k; error = ''; pideLlave = false; fallos = 0; } catch (f) {
+    enMemoria = k; // audit F4: a network error keeps the key for the next try; only a real 401 forgets it
+    try { await sesion.entrarPared(k); error = ''; pideLlave = false; fallos = 0; } catch (f) {
       if (f instanceof Falla && f.estado === 401) enMemoria = null; // revocada o mal escrita: no se martilla
       error = f instanceof Falla ? f.message : di('casa.algoFallo');
     }

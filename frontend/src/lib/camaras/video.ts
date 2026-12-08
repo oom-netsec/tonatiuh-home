@@ -46,7 +46,8 @@ export function ver(camara: string, v: HTMLVideoElement, al: (e: Estado, mensaje
     s.onerror = s.onclose = () => romper('ws');
     s.onmessage = (e) => {
       if (typeof e.data !== 'string') return;
-      const m = JSON.parse(e.data) as { type: string; value: string };
+      let m: { type: string; value: string };
+      try { m = JSON.parse(e.data); } catch { return romper('mensaje'); } // audit: a bad message ends this try, it doesn't throw
       if (m.type === 'webrtc/answer') void pc.setRemoteDescription({ type: 'answer', sdp: m.value }).catch(() => romper('sdp'));
       else if (m.type === 'webrtc/candidate') void pc.addIceCandidate({ candidate: m.value, sdpMid: '0' }).catch(() => {});
       else if (m.type === 'error') romper(m.value);
@@ -86,7 +87,8 @@ export function ver(camara: string, v: HTMLVideoElement, al: (e: Estado, mensaje
     };
     s.onmessage = (e) => {
       if (typeof e.data === 'string') {
-        const d = JSON.parse(e.data) as { type: string; value: string };
+        let d: { type: string; value: string };
+        try { d = JSON.parse(e.data); } catch { return romper('mensaje'); }
         if (d.type === 'error') romper(d.value);
         if (d.type === 'mse') try { sb = m.addSourceBuffer(d.value); sb.mode = 'segments'; sb.addEventListener('updateend', mete); } catch { romper('codec'); }
         return;
@@ -123,6 +125,7 @@ export function ver(camara: string, v: HTMLVideoElement, al: (e: Estado, mensaje
           suelta();
           if (cerrado) return;
           if (f instanceof Falla && f.estado === 401) return; // ya no hay sesión: se va a entrar
+          if (f instanceof Falla && (f.estado === 403 || f.estado === 404)) { al('sin_video', f.message); return; } // audit: not allowed or gone, retrying won't change it
           if (f instanceof Falla) { mensaje = f.message; break; } // no hay permiso: el otro camino tampoco servirá
           if (vivo) break; // se cortó en vivo: se espera y se empieza de nuevo
         }

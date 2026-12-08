@@ -210,4 +210,7 @@ export default {
   crearPiso: 'Create floor',
   pisoSinNombre: 'Give it a name.',
   pisoMedidas: 'Width and depth in whole cm, from 100 to 100000.',
+  importarPlanoTitulo: 'Import this plan?',
+  importarReemplaza: 'The current floors ({ahora}) are replaced by the file\'s ({nuevos}). Their backgrounds are deleted, and devices on a floor that no longer exists are left without a place.',
+  importarPone: 'The file\'s floors are set: {nuevos}.',
 } as const satisfies Traduccion<typeof es>;

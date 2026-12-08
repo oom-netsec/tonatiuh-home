@@ -75,11 +75,11 @@
             </summary>
             {#if hayMas(c)}<div class="mas">
               {#if c.candidatos.length}<p>{di('operacion.pudoSer')}</p><ul class="cand">{#each c.candidatos as x, i (i)}<li>{x.quien ?? di('operacion.alguienSinNombre')}{x.desde ? di('operacion.desdeDonde', { desde: x.desde }) : ''}, {momento(x.cuando)}</li>{/each}</ul>{/if}
-              {#each c.bloques as b (b.bloque)}<h4 class="mono">{b.bloque}</h4><div class="cod">{#each b.filas as f, i (i)}<Renglon {f} {angosto} />{/each}</div>{/each}
+              {#each c.bloques as b, bi (bi)}<h4 class="mono">{b.bloque}</h4><div class="cod">{#each b.filas as f, i (i)}<Renglon {f} {angosto} />{/each}</div>{/each}
               {#if c.corta}<p class="apunte">{di('operacion.hayMasRenglones')}</p>{/if}
               {#if c.respaldoA && c.respaldoB}<a class="boton chico" href="/operacion/respaldos?{new URLSearchParams({ equipo: c.equipo, a: c.respaldoA, b: c.respaldoB })}"><Icono n="comparar" t={16} /> {di('operacion.compararEnteros')}</a>{/if}
               {#if c.equipoId}<a class="boton chico" href="/equipos/{c.equipoId}">{di('operacion.abrirFicha')}</a>{/if}
-              {#each c.noSeSabe as x (x.campo)}<p class="apunte"><Icono n="desconocido" t={16} /> {x.campo === 'quien' ? di('operacion.noSeSabeQuien') : x.campo === 'desde' ? di('operacion.noSeSabeDesde') : x.campo === 'bloques' ? di('operacion.noSeSabeRenglones') : di('operacion.noSeSabeCuando')}: {x.motivo}</p>{/each}
+              {#each c.noSeSabe as x, xi (xi)}<p class="apunte"><Icono n="desconocido" t={16} /> {x.campo === 'quien' ? di('operacion.noSeSabeQuien') : x.campo === 'desde' ? di('operacion.noSeSabeDesde') : x.campo === 'bloques' ? di('operacion.noSeSabeRenglones') : di('operacion.noSeSabeCuando')}: {x.motivo}</p>{/each}
               {#if !c.bloques.length && !falta(c, 'bloques') && c.carril === 'configuracion' && c.tipo !== 'guardado' && !c.quedoIgual}<p class="apunte">{di('operacion.sinRenglones')}</p>{/if}
               {#each c.enlazados as x, i (i)}<p class="tenue"><Icono n="flecha" t={14} /> {hora(x.cuando)} {x.texto}</p>{/each}
               {#if c.origenes.length}<p class="muy-tenue">{di('operacion.seSabePor', { origenes: [...new Set(c.origenes.map((o) => nombre(ORIGEN, o.tipo)))].join(', ') })}</p>{/if}

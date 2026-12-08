@@ -34,7 +34,7 @@
   const reporta = (leido: string | null) => !!leido && Date.now() - new Date(leido).getTime() < 6e5;
   function silencio(e: E['Equipo'], leido: string | null) {
     const s = vivo.estados.get(e.id) ?? e.estado, vista = e.interfaces.map((i) => i.vista).filter((v) => v !== null).sort().at(-1) ?? null;
-    const fuera = s === 'ok' || s === 'aviso' ? null : ((s === e.estado ? e.estadoDesde : null) ?? vista), cuando = (c: string) => `${desdeCuando(c)} (${hace(c)})`;
+    const fuera = s === 'ok' || s === 'aviso' ? null : (vivo.desdeDe(e) ?? vista), cuando = (c: string) => `${desdeCuando(c)} (${hace(c)})`;
     return [leido ? di('equipos.reportaDesde', { leido: cuando(leido) }) : di('equipos.sinReportar'), fuera ? di('equipos.estaApagadaFueraRed', { fuera: cuando(fuera) }) : s === 'ok' || s === 'aviso' ? di('equipos.estaRedPeroLector') : vista ? di('equipos.vioRed', { vista: hace(vista) }) : ''];
   }
   const desdeCuando = (c: string) => { const m = momento(c); return m.includes(',') ? di('equipos.elDia', { m }) : di('equipos.lasHora', { m }); };

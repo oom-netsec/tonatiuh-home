@@ -13,7 +13,7 @@
 
 <details class="plegable" ontoggle={(e) => { if (e.currentTarget.open && !p.listo) void p.empezar(); }}>
   <summary>{di('red.comoHaSalido')}</summary>
-  <ul>{#each p.datos as c (c.tocaba)}{@const x = COMO_SALIO[c.resultado] ?? COMO_SALIO.no_se_hizo}<li><time class="nums tenue">{f(c.tocaba)}</time> <span class={x.clase}><Icono n={x.icono} t={15} /> {x.dice()}</span>{#if c.motivo && c.resultado !== 'hecha'} <span class="tenue">{c.motivo}</span>{/if}</li>{/each}</ul>
+  <ul>{#each p.datos as c, ci (ci)}{@const x = COMO_SALIO[c.resultado] ?? COMO_SALIO.no_se_hizo}<li><time class="nums tenue">{f(c.tocaba)}</time> <span class={x.clase}><Icono n={x.icono} t={15} /> {x.dice()}</span>{#if c.motivo && c.resultado !== 'hecha'} <span class="tenue">{c.motivo}</span>{/if}</li>{/each}</ul>
   <Pie {p} vacio={di('red.sinCorrer')} />
 </details>
 

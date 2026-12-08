@@ -87,7 +87,7 @@
         {#each orden.ordenar(g.l) as e (e.id)}
           <tr>
             <td class="principal"><a class="nombre" href="/equipos/{e.id}" onclick={(ev) => abrir(e, ev)}><span class="marco"><Icono n={e.icono} t={22} /></span><span><b>{e.nombre}</b><small>{tipo(e.tipo)}{e.fabricante ? `, ${e.fabricante}` : ''}</small>{#if e.etiquetas?.length}<small class="tags">{e.etiquetas.slice(0, 3).join(' · ')}{e.etiquetas.length > 3 ? ` ${di('equipos.yMas', { n: e.etiquetas.length - 3 })}` : ''}</small>{/if}</span></a>{#if conWifi(e)}<button class="boton chico icono plano ficha-w" aria-label={di('comun.fichaWifiDe', { nombre: e.nombre })} title={di('comun.fichaWifi')} onclick={() => (ui.fichaWifi = { mac: conWifi(e)!, nombre: e.nombre })}><Icono n="ap" t={16} /></button>{/if}</td>
-            <td data-e={di('equipos.estado')}>{#if e.etapa === 'retirado'}<span class="muy-tenue">{ETAPA.retirado}</span>{:else}<span><Estado e={estadoDe(e)} />{#if estadoDe(e) !== 'ok' && e.estadoDesde}<small>{hace(e.estadoDesde)}</small>{/if}</span>{/if}</td>
+            <td data-e={di('equipos.estado')}>{#if e.etapa === 'retirado'}<span class="muy-tenue">{ETAPA.retirado}</span>{:else}<span><Estado e={estadoDe(e)} />{#if estadoDe(e) !== 'ok' && vivo.desdeDe(e)}<small>{hace(vivo.desdeDe(e))}</small>{/if}</span>{/if}</td>
             <td data-e={di('equipos.direccion')}><Ip interfaces={e.interfaces} nada="—" /></td>
             <td data-e={di('equipos.conectado')}>{e.interfaces[0]?.donde ?? '—'}</td>
             <td data-e={di('equipos.dueno')}>{e.dueno || '—'}</td>

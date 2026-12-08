@@ -449,4 +449,7 @@ export default {
   quitarAparatoFabrica: 'Its settings are deleted and it goes back to how it comes out of the box.',
   conectorNoExiste: 'That device can\'t be configured here.',
   otroDestino: 'Where it connects changed: type its passwords again for this destination.',
+  cualInterfaz: 'Which interface changed?',
+  cualInterfazTexto: '{nombre} has several interfaces. Pick the one that now uses {mac}; the others stay as they are.',
+  enLugarDe: 'It replaces {vieja}.',
 } as const satisfies Traduccion<typeof es>;

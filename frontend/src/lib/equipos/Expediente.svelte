@@ -55,7 +55,7 @@
         <span class="marco" {@attach aterrizar(id)}><Icono n={e.icono} t={52} /></span>
         <div class="crece">
           <h1><Letras texto={e.nombre} /></h1>
-          <p class="sub"><span>{tipo(e.tipo)}{e.modelo ? `, ${e.modelo}` : ''}</span>{#if e.etapa === 'retirado'}<span class="chip">{ETAPA.retirado}</span>{:else}<span class="est"><Estado e={est} />{#if e.estadoDesde}<span class="tenue">{hace(e.estadoDesde)}</span>{/if}</span>{/if}</p>
+          <p class="sub"><span>{tipo(e.tipo)}{e.modelo ? `, ${e.modelo}` : ''}</span>{#if e.etapa === 'retirado'}<span class="chip">{ETAPA.retirado}</span>{:else}<span class="est"><Estado e={est} />{#if vivo.desdeDe(e)}<span class="tenue">{hace(vivo.desdeDe(e))}</span>{/if}</span>{/if}</p>
         </div>
         {#if sesion.puede('editarEquipo')}
           <div class="fila">

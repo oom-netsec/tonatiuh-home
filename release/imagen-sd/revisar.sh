@@ -31,7 +31,8 @@ for b in usr/bin/docker usr/sbin/dockerd usr/bin/docker-compose usr/sbin/iptable
 [ ! -e "$M/opt/tonatiuh" ] && bien "Tonatiuh sin instalar (lo instala el primer arranque)" || mal "ya trae /opt/tonatiuh"
 
 # ninguna llave: ni SSH de host ni privadas en lo que no es de un paquete del sistema
-ls "$M"/etc/ssh/ssh_host_*key 2>/dev/null | grep -q . && mal "trae llaves SSH de host" || bien "sin llaves SSH de host (cada Pi hace las suyas)"
+hay=; for k in "$M"/etc/ssh/ssh_host_*key; do [ -e "$k" ] && hay=1; done
+[ -z "$hay" ] && bien "sin llaves SSH de host (cada Pi hace las suyas)" || mal "trae llaves SSH de host"
 privadas=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M/root" "$M/home" "$M/opt" "$M/usr/local" "$M/boot/firmware" "$M/var/lib/cloud" 2>/dev/null | sed "s|^$M||")
 [ -z "$privadas" ] && bien "sin llaves privadas" || mal "llaves privadas: $(tr '\n' ' ' <<<"$privadas")"
 

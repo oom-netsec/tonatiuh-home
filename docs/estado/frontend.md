@@ -47,8 +47,8 @@
 | The plan editor hides later changes | done | after saving, the server's place stands again; browser test |
 | Putting a device with no place needs a pointer | done | with the keyboard it goes to the middle of the floor and its marker takes the focus; browser test |
 | Tests: no browser in another time zone | done | scheduling with the browser in Asia/Tokyo still speaks in the house time |
-| Tests: branches that depend on a race | not in 0.3 | the one found (wifi-ficha, events before the live connection) was fixed in 0.1; no other one is known, and finding them needs a dedicated pass |
-| Lists cut at 500 and 200 without saying so | not in 0.3 | a home does not reach 500 devices; the contract's paging (`siguiente`) will be followed when it is needed |
-| «Give it this MAC» may change the wrong interface | not in 0.3 | the contract does not say which interface changed; it picks the one with a fixed IP, or the first, and the dialog says which MAC it puts |
-| `{#each}` keys that may repeat | not in 0.3 | no concrete case was found; Svelte reports a repeated key in development, and the browser suite runs without that report |
-| Gate (Caddy): `handle_errors` without security headers; no HSTS | not frontend | Release's Caddyfile; HSTS is left out on purpose (local CA) |
+| Tests: branches that depend on a race | done | the common cause (an event sent before the page opens its live connection) is fixed in the simulator: a new connection gets the test events of the last 2 s; browser test with a late connection |
+| Lists cut at 500 and 200 without saying so | done | the inventory, the retired list and the palette follow every page (`lib/api/juntar.ts`); unit and browser tests |
+| «Give it this MAC» may change the wrong interface | done | with several interfaces the person picks which one, and the confirmation says which MAC it replaces; browser test |
+| `{#each}` keys that may repeat | done | lists from the server with no unique field (steps, labels, rooms, times, AP names, discovered cameras…) are keyed by position; browser test with repeated steps |
+| Gate (Caddy): `handle_errors` without security headers; no HSTS | pending | it lives in Release's Caddyfile: asked the architect who changes it |

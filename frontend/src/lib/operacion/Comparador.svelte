@@ -116,7 +116,7 @@
       {/if}</div>{/each}
     </div>
     {#if !solo && d.filas.length}
-      <div class="mapa" aria-hidden="true">{#each bs as b, k (b.desde)}<button tabindex="-1" title={di('operacion.irDiferencia', { k: k + 1 })} class={b.t} class:aqui={k === en} style:top="{(b.desde / d.filas.length) * 100}%" style:height="max(3px, {((b.hasta - b.desde + 1) / d.filas.length) * 100}%)" onclick={() => { en = k; ver(b.desde); }}></button>{/each}</div>
+      <div class="mapa" aria-hidden="true">{#each bs as b, k (k)}<button tabindex="-1" title={di('operacion.irDiferencia', { k: k + 1 })} class={b.t} class:aqui={k === en} style:top="{(b.desde / d.filas.length) * 100}%" style:height="max(3px, {((b.hasta - b.desde + 1) / d.filas.length) * 100}%)" onclick={() => { en = k; ver(b.desde); }}></button>{/each}</div>
     {/if}
   </div>
 </section>

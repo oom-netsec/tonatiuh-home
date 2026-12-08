@@ -21,7 +21,7 @@
 <Cargar {r} vacio={di('equipos.sinDatosPresencia')}>
   {#snippet children(l)}
     <LineaDia {l} />
-    <ul>{#each [...l].reverse() as t (t.desde)}<li><span class="nums">{momento(t.desde)} a {hora(t.hasta)}</span><span class="crece der">{t.enCasa ? piso(t.piso) : di('equipos.fuera')}</span></li>{/each}</ul>
+    <ul>{#each [...l].reverse() as t, ti (ti)}<li><span class="nums">{momento(t.desde)} a {hora(t.hasta)}</span><span class="crece der">{t.enCasa ? piso(t.piso) : di('equipos.fuera')}</span></li>{/each}</ul>
   {/snippet}
 </Cargar>
 

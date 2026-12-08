@@ -45,7 +45,7 @@
 </script>
 
 <figure>
-  {#if datos.length > 1}<figcaption>{#each datos as d, k (d.nombre)}<span class="leyenda s{k}"><i></i>{d.nombre}</span>{/each}</figcaption>{/if}
+  {#if datos.length > 1}<figcaption>{#each datos as d, k (k)}<span class="leyenda s{k}"><i></i>{d.nombre}</span>{/each}</figcaption>{/if}
   {#if !hay}<p class="vacio">{di('comun.sinDatosEsteRato')}</p>{:else}
     <div class="eje-caja" style:height="{alto}rem">
       <div class="ejes" aria-hidden="true">{#each [1, 0.5, 0] as f (f)}<span style:top="{(1 - f) * 100}%">{num(fondo + t * f, t < 10 ? 1 : 0)}{f === 1 ? ` ${u}` : ''}</span>{/each}</div>
@@ -62,10 +62,10 @@
         {#each ultimos as u, k (k)}{#if u}<div class="pto fin s{k}" style:left="{u.x * 100}%" style:top="{alto100(u.v)}%"></div>{/if}{/each}
         {#if i !== null && base[i]}
           <div class="cruz" style:left="{frac * 100}%"></div>
-          {#each datos as d, k (d.nombre)}{@const p = en(k, base[i]!.ms)}{#if p && p.v !== null}<div class="pto s{k}" style:left="{frac * 100}%" style:top="{alto100(p.v)}%"></div>{/if}{/each}
+          {#each datos as _d, k (k)}{@const p = en(k, base[i]!.ms)}{#if p && p.v !== null}<div class="pto s{k}" style:left="{frac * 100}%" style:top="{alto100(p.v)}%"></div>{/if}{/each}
           <div class="globo" class:izq={frac > 0.6} style:left="{frac * 100}%">
             <b>{momento(base[i]!.t)}</b>
-            {#each datos as d, k (d.nombre)}{@const p = en(k, base[i]!.ms)}<span class="leyenda s{k}">{#if datos.length > 1}<i></i>{d.nombre}{/if} <span class="nums">{p?.v == null ? di('comun.sinDato') : `${num(p.v, decimales)} ${d.u}`}</span></span>{/each}
+            {#each datos as d, k (k)}{@const p = en(k, base[i]!.ms)}<span class="leyenda s{k}">{#if datos.length > 1}<i></i>{d.nombre}{/if} <span class="nums">{p?.v == null ? di('comun.sinDato') : `${num(p.v, decimales)} ${d.u}`}</span></span>{/each}
           </div>
         {/if}
       </div>

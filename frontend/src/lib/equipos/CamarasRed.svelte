@@ -20,7 +20,7 @@
   <p role="status" class="t-aviso">{dice}</p>
   {#if r.datos?.datos.length}
     <ul>
-      {#each r.datos.datos as c (c.ip)}
+      {#each r.datos.datos as c, ci (ci)}
         <li>
           <div><b>{c.nombre ?? c.hardware ?? c.ip}</b><span class="tenue mono">{c.ip}{c.mac ? ` · ${c.mac}` : ''}</span><span class="tenue">{[c.hardware, hace(c.visto)].filter(Boolean).join(' · ')}</span></div>
           {#if c.equipo}<a class="enlace" href="/equipos/{c.equipo}">{di('equipos.yaInventario')}</a>{:else}<button class="boton chico" onclick={() => alUsar(c)}>{di('equipos.usarCamara')}</button>{/if}

@@ -80,7 +80,7 @@
 </Dialogo>
 
 <Dialogo abierto={!!ui.resultado} titulo={ui.resultado?.titulo ?? ''} alCerrar={() => (ui.resultado = null)} ancho="32rem">
-  <ul class="resultado">{#each ui.resultado?.lineas ?? [] as l (l.texto)}<li><Icono n={l.ok ? 'ok' : 'aviso'} t={18} /> {l.texto}</li>{/each}</ul>
+  <ul class="resultado">{#each ui.resultado?.lineas ?? [] as l, li (li)}<li><Icono n={l.ok ? 'ok' : 'aviso'} t={18} /> {l.texto}</li>{/each}</ul>
   <div class="pie-dialogo"><button class="boton principal" onclick={() => (ui.resultado = null)}>{di('comun.cerrar')}</button></div>
 </Dialogo>
 

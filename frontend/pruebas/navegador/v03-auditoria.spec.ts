@@ -146,3 +146,54 @@ test('low: in a browser on another time zone, the schedule still speaks in the h
   await expect(f.getByRole('status')).toContainText(/Le toca:.*sábado.*04:30/);
   await c.close();
 });
+
+test('low: the inventory follows every page, it is not cut at the first one', async ({ page, casa }) => {
+  await page.route(/\/api\/v1\/equipos\?/, async (r) => {
+    const u = new URL(r.request().url()), cursor = u.searchParams.get('cursor');
+    u.searchParams.delete('cursor');
+    const x = await (await r.fetch({ url: u.toString() })).json();
+    await r.fulfill({ json: cursor ? { datos: x.datos.slice(5), siguiente: null } : { datos: x.datos.slice(0, 5), siguiente: 'resto' } });
+  });
+  await entrar(page, casa);
+  await ir(page, casa, '/equipos');
+  await expect(page.locator('tbody tr', { has: page.locator('.principal b', { hasText: /^Disco de red$/ }) })).toBeVisible(); // the 26th: on the second page
+});
+
+test('low: «Give it this MAC» on a device with two interfaces asks which one, and changes that one', async ({ page, casa }) => {
+  await page.route(/\/api\/v1\/equipos\?/, async (r) => {
+    const x = await (await r.fetch()).json();
+    for (const e of x.datos) if (e.id === uid(8)) e.interfaces = [{ ...e.interfaces[0] }, { ...e.interfaces[0], id: 'segunda', mac: '00:00:5e:00:53:e8', ip: '192.0.2.188', ipEsperada: null, modoIp: 'dhcp' }];
+    await r.fulfill({ json: x });
+  });
+  await page.route('**/api/v1/equipos/por-aprobar', async (r) => { const x = await (await r.fetch()).json(); x[0].macCambiadaDe = uid(8); await r.fulfill({ json: x }); });
+  await entrar(page, casa);
+  await ir(page, casa, '/equipos/por-aprobar');
+  await page.getByRole('button', { name: 'Ponerle esta MAC' }).first().click();
+  const d = page.getByRole('dialog');
+  await expect(d).toContainText('¿Cuál interfaz cambió?');
+  await d.getByRole('button', { name: /00:00:5e:00:53:e8/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Reemplaza a 00:00:5e:00:53:e8.');
+  const pide = page.waitForRequest((x) => x.method() === 'PATCH' && x.url().endsWith(`/equipos/${uid(8)}`));
+  await page.getByRole('dialog').getByRole('button', { name: 'Ponerle esta MAC' }).click();
+  const macs = (await pide).postDataJSON().cambios.interfaces.map((i: { mac: string }) => i.mac);
+  expect(macs).toEqual(['00:00:5e:00:53:08', '00:00:5e:00:53:5a']);
+});
+
+test('low: repeated items from the server (two equal steps, two APs with one name) do not break the page', async ({ page, casa, quejas }) => {
+  await page.route('**/api/v1/equipos/guias*', (r) => r.fulfill({ json: [{ equipo: 'AP', pasos: ['Revisa el cable', 'Revisa el cable', 'Reinícialo'] }, { equipo: 'AP', pasos: ['Otra vez'] }] }));
+  await entrar(page, casa);
+  await ir(page, casa, '/equipos/guias');
+  await expect(page.locator('li', { hasText: 'Revisa el cable' })).toHaveCount(2);
+  await expect(page.locator('li', { hasText: 'Otra vez' })).toHaveCount(1);
+  expect(quejas.filter((q) => /each_key_duplicate|duplicate key/i.test(q))).toEqual([]);
+});
+
+test('low (tests): an event sent while the page is still opening its live connection is not lost', async ({ page, casa }) => {
+  await casa.sim({ silencio: true });
+  await entrar(page, casa);
+  // The live connection opens late on purpose: the event below goes out before it exists.
+  await page.route('**/api/v1/eventos*', async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.fallback(); });
+  await ir(page, casa, '/equipos');
+  await casa.sim({ evento: 'estado', datos: { equipo: uid(3), estado: 'caido', desde: new Date(Date.now() - 60_000).toISOString() } });
+  await expect(page.locator('tbody tr', { has: page.locator('.principal b', { hasText: /^AP Norte$/ }) }).locator('[data-e="Estado"] small')).toHaveText('hace 1 min');
+});

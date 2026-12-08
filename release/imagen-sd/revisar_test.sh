@@ -16,7 +16,7 @@ arbol() { # $1: si es «otro», el paquete de la imagen no es el sellado
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-paquete/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = otro ] && echo cambiado >"$r/opt/tonatiuh-paquete/9.9.9/version.txt.extra"
   cp "$R/release/imagen-sd/tonatiuh-primer-arranque.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-primer-arranque.service "$r/etc/systemd/system/multi-user.target.wants/"
-  cp "$R/release/imagen-sd/primer-arranque.sh" "$r/usr/local/lib/tonatiuh/"
+  cp "$R/release/imagen-sd/primer-arranque.sh" "$r/usr/local/lib/tonatiuh/"; cp "$R/release/imagen-sd/tonatiuh-nota.service" "$R/release/imagen-sd/tonatiuh-nota.timer" "$r/etc/systemd/system/"
   echo "imagen" | xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
 mkdir -p "$tmp/s" "$tmp/sellos"; echo "Ciudad_Falsa" >"$tmp/negra"

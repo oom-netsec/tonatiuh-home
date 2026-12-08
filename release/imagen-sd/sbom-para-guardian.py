@@ -5,7 +5,8 @@ import json, sys
 
 
 def zona(ruta, valor):
-    return ruta.endswith(".fileName") and isinstance(valor, str) and valor.startswith("usr/share/zoneinfo/")
+    # solo el campo fileName, la diagonal tras zoneinfo y sin «..» (que saldría del catálogo)
+    return ruta.endswith(".fileName") and isinstance(valor, str) and valor.startswith("usr/share/zoneinfo/") and ".." not in valor.split("/")
 
 
 def andar(x, ruta):

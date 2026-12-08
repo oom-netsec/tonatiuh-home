@@ -10,10 +10,21 @@ set -u
 SIS=${TONATIUH_SISTEMA:-}
 PAQ=$SIS/opt/tonatiuh-paquete
 A=$SIS/boot/firmware/tonatiuh-primer-arranque.txt
-v=$(ls "$PAQ" 2>/dev/null | head -1)
-escribir() { # el archivo se cambia entero de una vez: nunca queda a medias en la tarjeta
+escribir() { # el archivo se cambia entero de una vez (nunca queda a medias en la tarjeta) y solo si su texto cambió: la FAT se cuida
+  printf '%s\n' "$@" | cmp -s - "$A" 2>/dev/null && return 0
   printf '%s\n' "$@" >"$A.nuevo" && mv "$A.nuevo" "$A"
 }
+# --nota (tonatiuh-nota.timer, cada rato): cuando el asistente se termina, el núcleo borra el código; la nota pasa a «ya se usó», sin
+# el código, y el temporizador se apaga. Mientras siga pendiente, no cambia nada.
+if [ "${1:-}" = --nota ]; then
+  [ -f "$A" ] && grep -q 'One-time code' "$A" || exit 0
+  [ ! -e "$SIS/opt/tonatiuh/datos/primer-arranque.txt" ] || exit 0
+  nueva=$(sed 's|^Código de un uso / One-time code:.*|Código de un uso / One-time code:   ya se usó / already used|; /sirve una sola vez/d' "$A")
+  escribir "$nueva"
+  systemctl disable --now tonatiuh-nota.timer >/dev/null 2>&1 || true
+  exit 0
+fi
+v=$(ls "$PAQ" 2>/dev/null | head -1)
 [ -n "$v" ] && [ -r "$PAQ/$v/instalar.sh" ] || { escribir "Tonatiuh: no se encontró el paquete en /opt/tonatiuh-paquete." \
   "Tonatiuh: the package was not found in /opt/tonatiuh-paquete."; exit 1; }
 sinred() {
@@ -21,7 +32,7 @@ sinred() {
     "Tonatiuh $v: connect the Pi to the internet (Wi-Fi or cable) to install the engine, just once; it retries by itself." "" "$@"
   exit 1
 }
-[ -n "$(ip -4 route show default 2>/dev/null)" ] || sinred "(sin ruta por defecto / no default route)"
+[ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] || sinred "(sin ruta por defecto / no default route)"   # IPv4 o IPv6
 # si un corte llegó después de que la instalación terminó (los contenedores ya escuchan), no se repite: solo falta la nota
 if grep -q '"tipo": "fin", "valor": "completa"' "$SIS/opt/tonatiuh/instalacion.json" 2>/dev/null; then salida=
 else
@@ -53,4 +64,5 @@ escribir "Tonatiuh $v" "" \
   "Huella del certificado / Certificate fingerprint (SHA-256):" "  ${huella:-(la muestra el asistente / shown by the wizard)}" "" \
   "El código sirve una sola vez y vence en 24 horas. / The code works once and expires in 24 hours."
 systemctl disable tonatiuh-primer-arranque.service >/dev/null 2>&1 || true
+systemctl enable --now tonatiuh-nota.timer >/dev/null 2>&1 || true   # para que la nota diga «ya se usó» cuando se termine el asistente
 rm -rf "$PAQ"

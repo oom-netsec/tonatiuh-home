@@ -542,8 +542,15 @@ instalar() {
   codigo
 }
 
+# codigo_vigente: el código de un uso todavía sirve: está (el núcleo lo borra al terminar el asistente) y no venció (24 h)
+codigo_vigente() {
+  [ -r "$RAIZ/datos/primer-arranque.txt" ] || return 1
+  creado=$(sed -n 's/.*"creado": *\([0-9]*\).*/\1/p' "$RAIZ/datos/primer-arranque.json" 2>/dev/null)
+  [ -z "$creado" ] || [ $(( $(date +%s) - creado )) -lt 86400 ]
+}
 codigo() {
-  if [ -r "$RAIZ/datos/primer-arranque.txt" ]; then decir "Código de un uso para el primer arranque: $(cat "$RAIZ/datos/primer-arranque.txt")"
+  if codigo_vigente; then decir "Código de un uso para el primer arranque: $(cat "$RAIZ/datos/primer-arranque.txt")"
+  elif [ -r "$RAIZ/datos/primer-arranque.txt" ]; then decir "El código de un uso venció (24 h): crea la cuenta desde aquí con «sudo tonatiuh crear-admin <usuario>»"
   else decir "El código de un uso aparece con «tonatiuh estado» en cuanto el núcleo lo genere."; fi
 }
 
@@ -790,7 +797,15 @@ desinstalar() {
 estado() {
   # con la imagen de SD: la nota del primer arranque (código y huella, o por qué falló), aunque todavía no haya instalación
   n=$SIS/boot/firmware/tonatiuh-primer-arranque.txt
-  if [ -r "$n" ]; then decir "Primer arranque de la imagen de SD ($n):"; sed 's/^/  /' "$n"; [ -f "$MANIFIESTO" ] || exit 0; fi
+  if [ -r "$n" ]; then
+    decir "Primer arranque de la imagen de SD ($n):"
+    if ! grep -q 'One-time code' "$n" || [ ! -f "$MANIFIESTO" ] || codigo_vigente; then sed 's/^/  /' "$n"
+    else   # el código de la nota ya no sirve: no se repite
+      que="ya se usó / already used"; [ ! -r "$RAIZ/datos/primer-arranque.txt" ] || que="venció / expired"
+      sed "s|^\(Código de un uso / One-time code:\).*|\1   $que|; s/^/  /" "$n"
+    fi
+    [ -f "$MANIFIESTO" ] || exit 0
+  fi
   cargar_entorno
   decir "Tonatiuh $VERSION en $RAIZ ($MOTOR)"
   compose ps

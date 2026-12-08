@@ -31,6 +31,8 @@ grep -qx "version=$v" "$M/opt/tonatiuh-paquete/$v/version.txt" 2>/dev/null && [ 
 [ -f "$M/etc/systemd/system/tonatiuh-primer-arranque.service" ] && [ -L "$M/etc/systemd/system/multi-user.target.wants/tonatiuh-primer-arranque.service" ] &&
   cmp -s "$aqui/tonatiuh-primer-arranque.service" "$M/etc/systemd/system/tonatiuh-primer-arranque.service" && bien "la unidad de primer arranque, habilitada" || mal "sin la unidad de primer arranque habilitada"
 cmp -s "$aqui/primer-arranque.sh" "$M/usr/local/lib/tonatiuh/primer-arranque.sh" && bien "su guion" || mal "sin el guion de primer arranque"
+cmp -s "$aqui/tonatiuh-nota.service" "$M/etc/systemd/system/tonatiuh-nota.service" && cmp -s "$aqui/tonatiuh-nota.timer" "$M/etc/systemd/system/tonatiuh-nota.timer" &&
+  bien "la unidad y el temporizador de la nota" || mal "sin tonatiuh-nota.service o .timer"
 mkdir -p "$T/sellado"; tar -xzf "$paquete" -C "$T/sellado" --no-same-owner
 diff -r "$T/sellado/$v" "$M/opt/tonatiuh-paquete/$v" >/dev/null 2>&1 && bien "el paquete de la imagen es igual al sellado" || mal "el paquete de la imagen no es igual al sellado"
 [ ! -e "$M/opt/tonatiuh" ] && bien "Tonatiuh sin instalar (lo instala el primer arranque)" || mal "ya trae /opt/tonatiuh"

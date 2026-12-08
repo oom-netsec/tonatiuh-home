@@ -53,6 +53,7 @@ sudo mkdir -p "$M/opt/tonatiuh-paquete" "$M/usr/local/lib/tonatiuh"
 sudo tar -xzf "$paquete" -C "$M/opt/tonatiuh-paquete" --no-same-owner
 sudo install -m 755 "$aqui/primer-arranque.sh" "$M/usr/local/lib/tonatiuh/primer-arranque.sh"
 sudo install -m 644 "$aqui/tonatiuh-primer-arranque.service" "$M/etc/systemd/system/tonatiuh-primer-arranque.service"
+sudo install -m 644 "$aqui/tonatiuh-nota.service" "$aqui/tonatiuh-nota.timer" "$M/etc/systemd/system/"   # el primer arranque lo enciende
 sudo ln -sf /etc/systemd/system/tonatiuh-primer-arranque.service "$M/etc/systemd/system/multi-user.target.wants/tonatiuh-primer-arranque.service"
 sudo chown -R root:root "$M/opt/tonatiuh-paquete"
 

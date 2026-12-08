@@ -105,10 +105,10 @@ En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada e
 4. **Abre `https://tonatiuh.local`** desde cualquier computadora o teléfono de tu red. Si no abre, usa la IP de la Pi (la ves en tu módem).
 
 5. **El código de un uso y la huella** quedan en la tarjeta, en el archivo `tonatiuh-primer-arranque.txt` de la partición de arranque (la que tu computadora ve como `bootfs`). Para leerlo:
-   - con SSH: `sudo tonatiuh estado`;
+   - con SSH: `cat /boot/firmware/tonatiuh-primer-arranque.txt`; cuando la instalación termina, también `sudo tonatiuh estado` (antes esa orden todavía no existe: el avance está en `systemctl status tonatiuh-primer-arranque`);
    - sin terminal: apaga la Pi (desconéctala cuando el LED verde deje de parpadear), pon la tarjeta en tu computadora y abre ese archivo.
 
-   Con el código, el asistente sigue igual que en la sección siguiente. Si la instalación falló, ese mismo archivo dice por qué; la Pi lo vuelve a intentar sola cada 30 segundos. Si dice **«conecta la Pi a internet»**, revisa el cable o el Wi-Fi: en cuanto tenga red, sigue sola.
+   Con el código, el asistente sigue igual que en la sección siguiente. Cuando lo terminas, la nota dice «ya se usó» y ya no trae el código. Si la instalación falló, ese mismo archivo dice por qué; la Pi lo vuelve a intentar sola cada 30 segundos. Si dice **«conecta la Pi a internet»**, revisa el cable o el Wi-Fi: en cuanto tenga red, sigue sola.
 
 ## Primer arranque
 

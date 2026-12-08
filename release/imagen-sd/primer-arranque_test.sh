@@ -18,7 +18,8 @@ echo "Listo: https://192.0.2.10 (o https://tonatiuh.local)"
 I
   printf '#!/bin/sh\necho "systemctl $*" >>"$E/log"\n' >"$F/systemctl"
   printf '#!/bin/sh\necho "curl $*" >>"$E/log"\necho %s\n' "'{\"huellaCA\":\"0123abcd\",\"pendiente\":true}'" >"$F/curl"
-  printf '#!/bin/sh\nexit 0\n' >"$F/sleep"
+  printf '#!/bin/sh\necho "sleep $*" >>"$E/log"\nexit 0\n' >"$F/sleep"
+  printf '#!/bin/sh\necho "mv $*" >>"$E/log"\nexec /usr/bin/mv "$@"\n' >"$F/mv"
   # ip de mentira: con red, una ruta por defecto (salvo que $E/sinred exista)
   printf '#!/bin/sh\n[ -e "$E/sinred" ] && exit 0\ncase "$*" in *"route get"*) echo "192.0.2.1 dev eth0 src 192.0.2.10 uid 0";; *) echo "default via 192.0.2.1 dev eth0";; esac\n' >"$F/ip"
   chmod +x "$F"/*
@@ -52,10 +53,38 @@ preparar 0
 printf '#!/bin/sh\necho "instalar $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-paquete/9.9.9/instalar.sh"
 correr; a | grep -q 'conecta la Pi a internet' && bien "si no pudo bajar el motor, también pide internet" || mal "sin internet para el motor: $(a)"
 
+# la nota se cambia entera de una vez (un archivo nuevo y mv), y no se reescribe si no cambió: la FAT de arranque se cuida
+preparar 0; correr
+grep -q "^mv $S/boot/firmware/tonatiuh-primer-arranque.txt.nuevo $S/boot/firmware/tonatiuh-primer-arranque.txt$" "$E/log" && bien "la nota se escribe aparte y se cambia de una vez (mv)" || mal "la nota no se cambia de una vez"
+preparar 0; touch "$E/sinred"; correr; correr; n=$(grep -c "^mv .*tonatiuh-primer-arranque.txt.nuevo" "$E/log")
+[ "$n" = 1 ] && bien "sin red dos veces: la nota se escribe una sola vez (no cambió)" || mal "la nota se reescribió $n veces"
+# esperas con tope: si el núcleo nunca da el código ni la puerta la huella, termina igual (60 × 5 s y 24 × 5 s a lo más)
+preparar 0; sed -i '/primer-arranque.txt/d' "$S/opt/tonatiuh-paquete/9.9.9/instalar.sh"; printf '#!/bin/sh\nexit 0\n' >"$F/curl"
+if timeout 20 env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/imagen-sd/primer-arranque.sh" >"$tmp/s" 2>&1; then
+  n=$(grep -c '^sleep' "$E/log"); [ "$n" -le 84 ] && bien "sin código ni huella: termina tras esperas con tope ($n)" || mal "esperó $n veces"
+else mal "sin código ni huella no terminó (¿espera sin tope?)"; fi
+# sin el paquete: no sigue
+preparar 0; rm -rf "$S/opt/tonatiuh-paquete/9.9.9"
+correr && mal "sin el paquete debía salir mal" || { ! grep -q '^instalar' "$E/log" && a | grep -q 'no se encontró el paquete' && bien "sin el paquete: no sigue y lo dice" || mal "sin el paquete siguió: $(a)"; }
+# IPv6: una ruta por defecto IPv6 también cuenta como red
+preparar 0; printf '#!/bin/sh\ncase "$*" in *"-6 route show default"*) echo "default via 2001:db8::1 dev eth0";; *) ;; esac\n' >"$F/ip"; chmod +x "$F/ip"
+correr && a | grep -q 'QWERTY23' && bien "solo con ruta IPv6: instala" || mal "solo IPv6: $(a)"
+# la nota con el código: cuando el asistente se termina (el núcleo borra su código), dice «ya se usó», sin el código, y apaga el temporizador
+preparar 0; correr; rm "$S/opt/tonatiuh/datos/primer-arranque.txt"; : >"$E/log"
+env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/imagen-sd/primer-arranque.sh" --nota >"$tmp/s" 2>&1
+! a | grep -q 'QWERTY23' && a | grep -q 'ya se usó' && bien "asistente terminado: la nota dice «ya se usó», sin el código" || mal "nota: $(a)"
+grep -q 'systemctl disable --now tonatiuh-nota.timer' "$E/log" && bien "y apaga su temporizador" || mal "no apagó el temporizador"
+preparar 0; correr; grep -q 'systemctl enable --now tonatiuh-nota.timer' "$E/log" && bien "al terminar el primer arranque, enciende el temporizador de la nota" || mal "no encendió el temporizador"
+preparar 0; correr; : >"$E/log"; env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/imagen-sd/primer-arranque.sh" --nota >/dev/null 2>&1
+a | grep -q 'QWERTY23' && ! grep -q 'disable --now tonatiuh-nota.timer' "$E/log" && bien "con el asistente pendiente, la nota no cambia" || mal "cambió la nota antes de tiempo"
+
 # la unidad: de una sola vez, después de la red, reintenta si falla y nunca sin el paquete
 u=$R/release/imagen-sd/tonatiuh-primer-arranque.service
 grep -q '^After=.*network-online.target' "$u" && grep -q '^Wants=network-online.target' "$u" && bien "unidad: después de la red" || mal "unidad sin network-online"
 grep -q '^ConditionPathExists=/opt/tonatiuh-paquete' "$u" && bien "unidad: solo si está el paquete" || mal "unidad sin ConditionPathExists"
 grep -q '^Restart=on-failure' "$u" && grep -q '^StartLimitIntervalSec=0' "$u" && bien "unidad: reintenta si falla" || mal "unidad sin reintentos"
 grep -q '^WantedBy=multi-user.target' "$u" && bien "unidad: arranca con el sistema" || mal "unidad sin WantedBy"
+grep -q '^RestartSec=30s' "$u" && grep -q '^TimeoutStartSec=' "$u" && bien "unidad: reintenta cada 30 s y con tope de tiempo" || mal "unidad sin RestartSec o TimeoutStartSec"
+grep -q '^ExecStart=.*primer-arranque.sh --nota' "$R/release/imagen-sd/tonatiuh-nota.service" 2>/dev/null && grep -q '^OnUnitActiveSec=' "$R/release/imagen-sd/tonatiuh-nota.timer" 2>/dev/null &&
+  bien "temporizador de la nota: revisa cada rato" || mal "sin tonatiuh-nota.service y .timer"
 echo; [ "$fallos" = 0 ] && echo "primer arranque: todo verde" || echo "primer arranque: $fallos rojos"; exit "$fallos"

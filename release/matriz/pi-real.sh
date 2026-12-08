@@ -9,7 +9,8 @@
 # Los bloques los pone lectura-descubre.py desde la Pi, por su API: las direcciones de la casa nunca salen de ella. No reinicia (eso es pi-real).
 # pi-imagen (una celda cuyo nombre empieza así): la Pi arrancó de la imagen de SD (release/imagen-sd), sin instalar nada a mano. Se
 # espera su primer arranque (el código y la huella en /boot/firmware, la unidad deshabilitada y la copia del paquete borrada) y se
-# siguen los mismos pasos; el motor vino con la imagen, así que no es de Tonatiuh y se queda al desinstalar (con su red).
+# siguen los mismos pasos. Con PREPARAR_IMAGEN=1 no hace falta grabar la tarjeta: en una Pi limpia se ponen el paquete, el guion
+# y la unidad tal como quedan en la imagen (habilitada con un enlace), se reinicia y se sigue igual; al final se quitan.
 # Uso: PI_SSH=usuario@ip PI_LLAVE=<llave ssh> pi-real.sh <nombre de la celda> <tonatiuh-<versión>.tar.gz>
 set -uo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +23,8 @@ commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//
 t0=$SECONDS paso=0 lectura='' imagen='' total=8
 case $celda in pi-real-lectura*) lectura=1 total=10 ;; pi-imagen*) imagen=1 ;; esac
 nota=/boot/firmware/tonatiuh-primer-arranque.txt
+# lo que la imagen trae además de Raspberry Pi OS (con PREPARAR_IMAGEN=1 lo pone la celda, y al terminar lo quita)
+de_la_imagen="/opt/tonatiuh-paquete /usr/local/lib/tonatiuh /etc/systemd/system/tonatiuh-primer-arranque.service /etc/systemd/system/multi-user.target.wants/tonatiuh-primer-arranque.service $nota"
 bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: $2"; }
 fin() { # una fila en el resultado (sin nada de la LAN) y, salvo CONSERVAR=1, sin registros
   local res=$1 det=$2 seg=$((SECONDS - t0)) r=${RESULTADO:-$aqui/resultado-pi-real-${v%.*}.md}
@@ -32,11 +35,13 @@ fin() { # una fila en el resultado (sin nada de la LAN) y, salvo CONSERVAR=1, si
 }
 rojo() { echo "  ✗ $celda: $1"; fin rojo "paso $((paso + 1)): $1"; exit 1; }
 # al salir sin verde (roja o un error del guion) después de instalar: se desinstala igual y la Pi queda limpia (CONSERVAR=1: no)
+quitar_preparado() { [ "${PREPARAR_IMAGEN:-}" = 1 ] && [ -n "${preparado:-}" ] && "${S[@]}" "sudo rm -rf $de_la_imagen && sudo systemctl daemon-reload" >/dev/null 2>&1; true; }
 limpiar() {
-  [ -n "${instale:-}" ] && [ -z "${verde:-}" ] && [ "${CONSERVAR:-}" != 1 ] || return 0
+  [ -n "${instale:-}" ] && [ -z "${verde:-}" ] && [ "${CONSERVAR:-}" != 1 ] || { [ "${CONSERVAR:-}" = 1 ] || [ -n "${verde:-}" ] || quitar_preparado; return 0; }
   local cli="sh $v/tonatiuh"; [ -z "$imagen" ] || cli=tonatiuh   # la imagen borra su copia del paquete al terminar
   "${S[@]}" "[ ! -f /opt/tonatiuh/instalacion.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli desinstalar --si --borrar-datos; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
     echo "  ✗ $celda: no se pudo desinstalar al salir: limpia la Pi a mano"
+  quitar_preparado
 }
 trap limpiar EXIT
 
@@ -45,8 +50,27 @@ esperar() { local hasta=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do
 web() { curl -sk --max-time 20 --resolve "tonatiuh.local:443:$ip" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local/api/v1$1" "${@:2}"; }
 sano() { [ "$(web -o /dev/null -w '%{http_code}' https://tonatiuh.local/)" = 200 ] && api /viva -o /dev/null -f; }
+pol() { # la política de FORWARD (IPv4): de iptables si está; si no, de la tabla de nft que usa iptables-nft; sin nada, ACCEPT
+  "${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'POL'
+{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }
+POL
+}
 
 esperar 120 "${S[@]}" true || rojo "la Pi no contesta por SSH"
+if [ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" = 1 ]; then
+  # sin grabar la tarjeta: lo de la imagen, puesto en una Pi limpia como lo pone armar.sh, y a reiniciar
+  "${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || rojo "la Pi no está limpia (hay Tonatiuh o un motor)"
+  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$aqui/../imagen-sd/primer-arranque.sh" \
+    "$aqui/../imagen-sd/tonatiuh-primer-arranque.service" "$PI_SSH:" || rojo "no se copió lo de la imagen"
+  pol0=$(pol)   # la política de FORWARD antes de todo (el primer arranque instala el motor)
+  preparado=1
+  "${S[@]}" "sudo mkdir -p /opt/tonatiuh-paquete /usr/local/lib/tonatiuh && sudo tar -xzf ${paquete##*/} -C /opt/tonatiuh-paquete --no-same-owner &&
+    sudo install -m 755 primer-arranque.sh /usr/local/lib/tonatiuh/ && sudo install -m 644 tonatiuh-primer-arranque.service /etc/systemd/system/ &&
+    sudo ln -sf /etc/systemd/system/tonatiuh-primer-arranque.service /etc/systemd/system/multi-user.target.wants/ &&
+    rm -f ${paquete##*/} primer-arranque.sh tonatiuh-primer-arranque.service" || rojo "no se pudo poner lo de la imagen"
+  "${S[@]}" 'sudo reboot' >/dev/null 2>&1; sleep 30
+  esperar 900 "${S[@]}" true || rojo "no volvió del reinicio tras poner lo de la imagen"
+fi
 if [ -n "$imagen" ]; then
   "${S[@]}" '[ -x /usr/local/lib/tonatiuh/primer-arranque.sh ]' >/dev/null 2>&1 || rojo "la Pi no arrancó de la imagen de SD"
 else
@@ -58,12 +82,7 @@ grep -q 'Raspberry Pi' <<<"$modelo" || rojo "no es una Raspberry Pi"
 como="Pi lista y limpia"; [ -z "$imagen" ] || como="Pi lista, arrancada de la imagen"
 bien "$como" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
 
-pol() { # la política de FORWARD (IPv4): de iptables si está; si no, de la tabla de nft que usa iptables-nft; sin nada, ACCEPT
-  "${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'POL'
-{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }
-POL
-}
-pol0=$(pol)   # la política de FORWARD antes del motor
+[ -n "${pol0:-}" ] || pol0=$(pol)   # la política de FORWARD antes del motor
 instale=1   # desde aquí, una roja desinstala
 if [ -n "$imagen" ]; then
   # el primer arranque de la imagen: sin tocar nada, hasta que la nota diga el código (o que falló)
@@ -205,6 +224,8 @@ fi
 
 "${S[@]}" 'sed -n "s/^  {\"tipo\": \"\([a-z]*\)\", \"valor\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/instalacion.json' >"$T/manifiesto.txt"
 [ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto"
+# con la imagen grabada, el motor ya estaba al empezar la celda: la política de antes es la que anotó el instalador
+if [ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" != 1 ]; then a=$(sed -n 's/^politica iptables:FORWARD://p' "$T/manifiesto.txt"); [ -z "$a" ] || pol0=$a; fi
 "${S[@]}" "echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta tonatiuh desinstalar --si --borrar-datos; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló"
 sobra=$("${S[@]}" 'while read -r tipo valor; do
@@ -233,5 +254,6 @@ quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "vol
 bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker; FORWARD en $pol1, como antes"
 
 [ "$paso" = "$total" ] || rojo "solo hubo $paso de $total pasos"
+quitar_preparado   # con PREPARAR_IMAGEN=1, lo de la imagen se quita: la Pi queda como estaba
 verde=1; echo "  ✓ $celda: verde"
 fin verde "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"

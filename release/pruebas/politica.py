@@ -12,6 +12,10 @@ EXCEPCION = {"descubridor": {"network_mode": "host"}}
 PUERTOS = {"puerta": {(8443, "tcp"), (8081, "tcp")}, "recolector": {(5514, "udp")}, "go2rtc": {(8555, "tcp"), (8555, "udp")}, "mosquitto": {(1883, "tcp"), (8883, "tcp")}}
 REDES = {"descubridor": set(), "puerta": {"entrada", "interna"}, "nucleo": {"interna"}, "recolector": {"lectura", "mqtt"}, "ejecutor": {"escritura"}, "go2rtc": {"video"}, "mosquitto": {"mqtt", "mqtt-lan"}}
 INTERNAS = {"interna", "mqtt"}
+# where each port is published: 1883 is MQTT in the clear, for this host only (audit 0.3, I10); the rest, the LAN
+EN_HOST = {(1883, "tcp")}
+# Go services: GOMEMLIMIT near 80 % of mem_limit, so the garbage collector holds back before the kernel kills the container
+GO = {"puerta", "nucleo", "recolector", "ejecutor", "descubridor", "go2rtc"}
 RAIZ = "/opt/tonatiuh"
 # quién escribe en cada cosa; lo demás se monta de solo lectura
 ESCRIBE = {"puerta": {RAIZ + "/puerta"}, "nucleo": {RAIZ + "/datos", RAIZ + "/ancla", RAIZ + "/agentes", RAIZ + "/mqtt", RAIZ + "/ajustes", RAIZ + "/copias", "zocalo-nucleo"}, "recolector": {RAIZ + "/almacen", RAIZ + "/syslog", RAIZ + "/wsd", "zocalo-recolector"},
@@ -73,6 +77,9 @@ def revisar(c, tftp=False, sitio=SITIO):
         if (s.get("labels") or {}).get("proyecto") != ETIQUETA: falta(f"sin etiqueta proyecto={ETIQUETA}")
         if (s.get("sysctls") or {}) != ({"net.ipv4.ping_group_range": "2002 2002"} if n == "recolector" else {}): falta(f"sysctls {s.get('sysctls')}")
         if not int(s.get("mem_limit") or 0): falta("sin límite de memoria")
+        if n in GO:
+            g = re.fullmatch(r"(\d+)MiB", str((s.get("environment") or {}).get("GOMEMLIMIT", "")))
+            if not g or not 0.7 <= int(g[1]) * 2**20 / max(int(s.get("mem_limit") or 1), 1) <= 0.9: falta(f"GOMEMLIMIT {(s.get('environment') or {}).get('GOMEMLIMIT')} no es ~80 % de mem_limit")
         if not 0 < (s.get("pids_limit") or 0) <= 128: falta("sin límite de procesos")
         if not s.get("cpus"): falta("sin límite de CPU")
         if s.get("restart") != "unless-stopped": falta("restart")
@@ -87,7 +94,8 @@ def revisar(c, tftp=False, sitio=SITIO):
         permitidos = set(PUERTOS.get(n, set())) | ({(6969, "udp")} if tftp and n == "ejecutor" else set())
         for p in s.get("ports", []):
             if (p["target"], p["protocol"]) not in permitidos: falta(f"publica {p['target']}/{p['protocol']}")
-            if p.get("host_ip") != "0.0.0.0": falta(f"publica en {p.get('host_ip') or 'todas, con IPv6'}")
+            quiere = "127.0.0.1" if (p["target"], p["protocol"]) in EN_HOST else "0.0.0.0"
+            if p.get("host_ip") != quiere: falta(f"publica {p['target']} en {p.get('host_ip') or 'todas, con IPv6'}")
         for v in s.get("volumes", []):
             f = v["source"]
             if v["type"] == "bind":
@@ -152,6 +160,9 @@ MALOS = {
     "mosquitto escribe el certificado": lambda c: next(v for v in c["services"]["mosquitto"]["volumes"] if v["source"].endswith("/mqtt")).pop("read_only"),
     "el ejecutor a los ajustes": monta("ejecutor", type="bind", source=RAIZ + "/ajustes", target="/a", read_only=True, bind=BIND),
     "descubridor con NET_RAW": s("descubridor", cap_add=["NET_RAW"]), "descubridor en una red de compose": s("descubridor", network_mode=None, networks={"lectura": None}),
+    "MQTT en claro a la LAN": lambda c: next(p for p in c["services"]["mosquitto"]["ports"] if p["target"] == 1883).update(host_ip="0.0.0.0"),
+    "sin GOMEMLIMIT": lambda c: c["services"]["recolector"]["environment"].pop("GOMEMLIMIT", None),
+    "GOMEMLIMIT igual al tope": lambda c: c["services"]["nucleo"]["environment"].update(GOMEMLIMIT="192MiB"),
     "descubridor publica": publica("descubridor", "0.0.0.0", 5353, "udp"), "descubridor escribible": s("descubridor", read_only=False),
     "el núcleo al socket del descubridor": monta("nucleo", type="volume", source="zocalo-descubridor", target="/d", read_only=True),
     "dice TFTP sin publicarlo": lambda c: c["services"]["ejecutor"].setdefault("environment", {}).update(TFTP_PUBLICADO="si"),

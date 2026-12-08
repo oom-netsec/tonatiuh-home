@@ -18,7 +18,7 @@ copias 2001:2001 700
 wsd 2007:2107 2770
 C
 for f in agentes.passwd agentes.acl; do
-  [ -f "$RAIZ/agentes/$f" ] && [ "$(stat -c %a "$RAIZ/agentes/$f")" = 640 ] && grep -qx "chown 2001:2006 $RAIZ/agentes/$f.nuevo" "$LOG" &&
+  [ -f "$RAIZ/agentes/$f" ] && [ "$(stat -c %a "$RAIZ/agentes/$f")" = 640 ] && grep -qxE "chown 2001:2006 $RAIZ/agentes/$f\\.[A-Za-z0-9]{6}" "$LOG" &&
     bien "agentes/$f vacío, 0640, para que mosquitto arranque" || mal "agentes/$f"
 done
 grep -q '"anunciar": "tonatiuh.local"' "$RAIZ/config/descubridor.json" && bien "sin avahi, el descubridor anuncia tonatiuh.local" || mal "descubridor.json: $(cat "$RAIZ/config/descubridor.json")"

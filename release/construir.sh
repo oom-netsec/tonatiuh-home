@@ -41,7 +41,7 @@ cp -r frontend/build "$T/sitio"; node release/ci/presupuesto.mjs "$T/sitio" 200;
 cp -r release/imagenes/puerta/instalar release/imagenes/puerta/Caddyfile release/imagenes/go2rtc/go2rtc.yaml release/imagenes/mosquitto/{mosquitto.conf,acl,vigilante.sh} "$T/"
 cp "$(release/herramientas/traer.sh oui)" "$T/oui.txt"
 # el Caddyfile se adapta al arrancar: aquí se comprueba que se puede, con valores de ejemplo
-(cd release/herramientas/caddy && go build -mod=readonly -o "$T/caddy-aqui" github.com/caddyserver/caddy/v2/cmd/caddy)
+(cd release/herramientas/caddy && go build -trimpath -mod=readonly -o "$T/caddy-aqui" github.com/caddyserver/caddy/v2/cmd/caddy)
 IP_LAN=192.0.2.10 NOMBRE=tonatiuh.local DOS_PUNTOS_HTTPS="" "$T/caddy-aqui" adapt --config "$T/Caddyfile" --adapter caddyfile >/dev/null 2>"$T/avisos" ||
   { cat "$T/avisos" >&2; exit 1; }
 rm "$T/caddy-aqui"
@@ -49,12 +49,12 @@ rm "$T/caddy-aqui"
 # 2. por arquitectura: binarios estáticos e imágenes
 for arq in $arqs; do
   export CGO_ENABLED=0 GOOS=linux GOARCH=$arq
-  (cd release/herramientas/salud && go build -ldflags '-s -w' -o "$T/salud" .)
-  (cd release/herramientas/caddy && go build -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
-  (cd release/herramientas/go2rtc && go build -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
-  (cd release/herramientas/age && go build -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # cifra «tonatiuh respaldar»
+  (cd release/herramientas/salud && go build -trimpath -ldflags '-s -w' -o "$T/salud" .)
+  (cd release/herramientas/caddy && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
+  (cd release/herramientas/go2rtc && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
+  (cd release/herramientas/age && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # cifra «tonatiuh respaldar»
   for s in nucleo recolector ejecutor descubridor; do
-    (cd backend && go build -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
+    (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
   done
   find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{salud,caddy,go2rtc,age,nucleo,recolector,ejecutor,descubridor}
   imagenes=()
@@ -85,7 +85,8 @@ for arq in $arqs; do
   for i in "${imagenes[@]}"; do n=${i##*/}; podman save -q --format docker-archive -o "$T/una.tar" "$i"
     # con nombre y versión propios: sin ellos, syft nombra el documento con la ruta local del tar (el $HOME de quien construye)
     SYFT_CHECK_FOR_APP_UPDATE=false "$syft" scan -q --source-name "tonatiuh-producto/${n%%:*}" --source-version "$version" \
-      "docker-archive:$T/una.tar" -o "spdx-json=$salida/sbom/${n%%:*}-$arq.spdx.json"; rm "$T/una.tar"; done
+      "docker-archive:$T/una.tar" -o "spdx-json=$salida/sbom/${n%%:*}-$arq.spdx.json"; rm "$T/una.tar"
+    python3 -I release/sbom_fijo.py "$salida/sbom/${n%%:*}-$arq.spdx.json" "$epoca" "${n%%:*}" "$version" "$arq"; done   # the same SBOM from the same commit
   podman rmi -f "${imagenes[@]}" >/dev/null; hechas=()   # quedan en el paquete; la siguiente arquitectura usa los mismos nombres
 done
 # un solo archivo con las imágenes de todas las arquitecturas; instalar.sh carga la suya
@@ -97,7 +98,7 @@ cp release/sitio/{nucleo,recolector,ejecutor,descubridor}.json "$salida/config/"
 printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arqs" >"$salida/version.txt"
 chmod -R u=rwX,go=rX "$salida"; chmod 755 "$salida/instalar.sh" "$salida/tonatiuh"
 (cd "$salida" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sumas"; mv "$T/sumas" "$salida/SHA256SUMS"
-tar -C release/salida --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -czf "release/salida/tonatiuh-$version.tar.gz" "$version"
+tar -C release/salida --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -cf - "$version" | gzip -n -9 >"release/salida/tonatiuh-$version.tar.gz"   # -n: no time in the gzip
 # nada de esta laptop ni rutas de construcción en lo que se publica (también dentro de los tar)
 release/limpio.sh "release/salida/tonatiuh-$version.tar.gz" || { echo "el paquete trae algo de esta laptop: no se publica" >&2; rm -f "release/salida/tonatiuh-$version.tar.gz"; exit 1; }
 # la suma del paquete, junto a él, para la Release: quien lo baja la comprueba con «sha256sum -c tonatiuh-<versión>.tar.gz.sha256»

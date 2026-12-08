@@ -24,11 +24,11 @@ uso() {
   t "Uso: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
                         [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no] [--limitar si|no]
      tonatiuh estado | registro [servicio] | recuperar | respaldar | actualizar <paquete> | crear-admin <usuario>
-     tonatiuh desinstalar [--si] [--borrar-datos]
+     tonatiuh desinstalar [--si] [--borrar-datos] [--raiz DIR]
 " "Usage: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
                           [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no] [--limitar si|no]
        tonatiuh estado | registro [service] | recuperar | respaldar | actualizar <package> | crear-admin <user>
-       tonatiuh desinstalar [--si] [--borrar-datos]
+       tonatiuh desinstalar [--si] [--borrar-datos] [--raiz DIR]
 " >&2
 }
 decir() { printf '%s\n' "$*"; }
@@ -111,7 +111,7 @@ puerto_ocupado() {
   cat "$SIS/proc/net/$pr" "$SIS/proc/net/${pr}6" 2>/dev/null | awk -v h=":$h" -v e="$estado" '$4 == e && substr($2, length($2) - 4) == h { x = 1 } END { exit !x }'
 }
 # libre_desde <n> <tcp|udp>: el primer puerto libre de n en adelante (para ofrecer otro)
-libre_desde() { n=$1; while puerto_ocupado "$n" "$2"; do n=$((n + 1)); done; echo "$n"; }
+libre_desde() { n=$1; [ "$n" -le 65535 ] || n=20000; while puerto_ocupado "$n" "$2"; do n=$((n + 1)); [ "$n" -le 65535 ] || n=1024; done; echo "$n"; }
 
 # la IP de la LAN: la de la ruta por defecto
 detectar_red() {
@@ -163,9 +163,10 @@ poner_raiz_primero() {
 poner_archivo() { # ruta modo [dueño] < contenido
   [ -d "$(dirname "$1")" ] || poner_dir "$(dirname "$1")" 755
   [ -e "$1" ] || anotar archivo "$1"
-  cat >"$1.nuevo"; chmod "$2" "$1.nuevo"
-  [ -z "${3:-}" ] || chown "$(duenio "$3")" "$1.nuevo"
-  mv "$1.nuevo" "$1"
+  # mktemp creates it exclusively: a link a container planted next to the file (agentes/ is theirs too) is never followed
+  n=$(mktemp "$1.XXXXXX"); cat >"$n"; chmod "$2" "$n"
+  [ -z "${3:-}" ] || chown "$(duenio "$3")" "$n"
+  mv "$n" "$1"
 }
 # validar_raiz: --raiz / TONATIUH_RAIZ is where everything goes and what uninstalling deletes, so it must be a plain absolute
 # path of its own: not /, not a system folder, nothing a shell could split; outside the tests, owned by root and writable only by it
@@ -296,7 +297,8 @@ poner_motor() {
     debian)
       poner_dir "$SIS/etc/apt/keyrings" 755
       k=$SIS/etc/apt/keyrings/docker.asc
-      [ -e "$k" ] || { anotar archivo "$k"; curl -fsSL --proto '=https' https://download.docker.com/linux/debian/gpg -o "$k"; chmod 644 "$k"; }
+      [ -e "$k" ] || { anotar archivo "$k"; curl -fsSL --proto '=https' https://download.docker.com/linux/debian/gpg -o "$k.bajando" || { rm -f "$k.bajando"; morir "$(t "no se pudo bajar la llave de Docker; repite la misma orden" "could not download Docker's key; run the same command again")"; }
+        chmod 644 "$k.bajando"; mv "$k.bajando" "$k"; }   # a cut download never stays as the key
       codigo=$(sed -n 's/^VERSION_CODENAME=//p' "$SIS/etc/os-release")
       echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $codigo stable" |
         poner_archivo "$SIS/etc/apt/sources.list.d/docker.list" 644
@@ -474,6 +476,7 @@ RemainAfterExit=yes
 ExecStartPre=/bin/sh $RAIZ/tonatiuh limitar
 ExecStart=$arriba up -d --wait
 ExecStop=$arriba stop
+TimeoutStopSec=150
 
 [Install]
 WantedBy=multi-user.target
@@ -777,7 +780,12 @@ quitar_arrastre() {
   queda=
   for g in apt dnf zypper; do
     GESTOR=$g; pend=
-    for p in $(printf '%s\n' "$lista" | sed -n "s/^arrastre $g://p"); do instalados | grep -qx "$p" && pend="$pend $p"; done
+    manual=; [ "$g" != apt ] || manual=$(apt-mark showmanual 2>/dev/null)
+    for p in $(printf '%s\n' "$lista" | sed -n "s/^arrastre $g://p"); do
+      # one the user has since marked as manual (apt install of something already there) is theirs
+      printf '%s\n' "$manual" | grep -qx "$p" && { queda="$queda $p"; continue; }
+      instalados | grep -qx "$p" && pend="$pend $p"
+    done
     [ -n "$pend" ] || continue
     if [ "$g" = apt ]; then
       # que apt simule un autoremove sin contar recomendaciones, y de lo que quitaría, solo lo nuestro (nada de autoremove de verdad)
@@ -810,9 +818,10 @@ quitar_arrastre() {
 
 desinstalar() {
   SI=0; BORRAR=0
-  while [ $# -gt 0 ]; do case $1 in --si) SI=1 ;; --borrar-datos) BORRAR=1 ;; *) morir "$(t "uso" "usage"): desinstalar [--si] [--borrar-datos]" ;; esac; shift; done
+  while [ $# -gt 0 ]; do case $1 in --si) SI=1 ;; --borrar-datos) BORRAR=1 ;; --raiz) RAIZ=${2:-}; shift ;; *) morir "$(t "uso" "usage"): desinstalar [--si] [--borrar-datos] [--raiz DIR]" ;; esac; shift; done
   validar_raiz
   [ -f "$MANIFIESTO" ] || morir "$(t "no hay manifiesto en $MANIFIESTO: nada que deshacer" "there is no manifest at $MANIFIESTO: nothing to undo")"
+  if [ -z "$(cosas)" ]; then rm -f "$MANIFIESTO"; decir "$(t "El manifiesto $MANIFIESTO está vacío: nada que deshacer." "The manifest $MANIFIESTO is empty: nothing to undo.")"; return 0; fi
   VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFIESTO")
   DATOS="$RAIZ/datos $RAIZ/ancla $RAIZ/agentes $RAIZ/almacen $RAIZ/ejecutor $RAIZ/puerta $RAIZ/mosquitto $RAIZ/syslog $RAIZ/secretos $RAIZ/respaldos
     $RAIZ/copias $RAIZ/mqtt $RAIZ/ajustes $RAIZ/pin $RAIZ/wsd"

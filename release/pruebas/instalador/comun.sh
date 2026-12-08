@@ -81,7 +81,8 @@ case "$1 ${2:-}" in
 esac'
   # podman: existe si $ESTADO/podman tiene versión; su compose, si hay lista de rpm, solo con docker-compose instalado
   falso podman '[ -s "$ESTADO/podman" ] || exit 127; case "$1 ${2:-}" in "version "*) cat "$ESTADO/podman";; "compose version") [ ! -f "$ESTADO/rpm" ] || grep -q "^docker-compose" "$ESTADO/rpm" || exit 1; echo v2;; esac'
-  falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null;; enable) echo "$3" >>"$ESTADO/habilitadas";; is-active) exit 3;; esac; exit 0'
+  # is-enabled answers for real: only what was enabled (so the «systemd» entries of the manifest are exercised)
+  falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null; exit;; enable) echo "$3" >>"$ESTADO/habilitadas";; is-active) exit 3;; esac; exit 0'
   for o in dnf zypper pacman apk rc-update rc-service curl; do falso "$o" 'exit 0'; done
   # apt: instalar un paquete trae una dependencia; los instalados viven en $ESTADO/paquetes
   falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;;

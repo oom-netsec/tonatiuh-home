@@ -18,6 +18,13 @@ commit=$(git rev-parse HEAD); T=$(mktemp -d "$TONATIUH_CACHE/tmp/ensayo.XXXXXX")
 git clone -q --no-hardlinks "$RAIZ" "$T/repo"; git -C "$T/repo" checkout -q --detach "$commit"; cd "$T/repo"
 release/ci/todo.sh
 release/construir.sh
+# reproducible: the same commit built again in another clone (another path) gives the same package, byte for byte
+git clone -q --no-hardlinks "$RAIZ" "$T/otro"; git -C "$T/otro" checkout -q --detach "$commit"
+(cd "$T/otro" && release/construir.sh >/dev/null)
+v=$(cat release/version); a=$(sha256sum <"release/salida/tonatiuh-$v.tar.gz"); b=$(sha256sum <"$T/otro/release/salida/tonatiuh-$v.tar.gz")
+[ "$a" = "$b" ] || { echo "el paquete no es reproducible: dos construcciones del mismo commit dan ${a%% *} y ${b%% *}" >&2; exit 1; }
+echo "  ✓ reproducible: two builds in two clones, the same package (${a%% *})"
+rm -rf "${T:?}/otro"
 # el paquete que se publica trae su suma al lado, y la suma coincide (lo que hará quien lo baje)
 (cd release/salida && sha256sum -c "tonatiuh-$(cat ../version).tar.gz.sha256")
 # la matriz de distros (Task 7): sin ella no hay sello

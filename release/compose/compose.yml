@@ -24,7 +24,7 @@ services:
     group_add: ["2105"] # socket de video
     mem_limit: 96m
     cpus: 1
-    environment: {TZ: "${TZ:-UTC}", IP_LAN: "${IP_LAN:?}", NOMBRE: "${NOMBRE:-tonatiuh.local}", DOS_PUNTOS_HTTPS: "${DOS_PUNTOS_HTTPS:-}"}
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 77MiB, IP_LAN: "${IP_LAN:?}", NOMBRE: "${NOMBRE:-tonatiuh.local}", DOS_PUNTOS_HTTPS: "${DOS_PUNTOS_HTTPS:-}"}
     networks: [entrada, interna]
     ports:
       - "0.0.0.0:${PUERTO_HTTPS:-443}:8443/tcp" # LAN y tonatiuh.local
@@ -43,7 +43,7 @@ services:
     group_add: ["2102", "2103", "2106"] # sockets del recolector y del ejecutor; leer el syslog
     mem_limit: 192m
     cpus: 2
-    environment: {TZ: "${TZ:-UTC}"}
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 154MiB} # ~80 % of mem_limit: Go collects before the kernel kills it
     depends_on: {ejecutor: {condition: service_healthy}} # al arrancar le pide lo pendiente
     networks: [interna] # sin salida: el núcleo no habla con ningún equipo
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
@@ -69,7 +69,7 @@ services:
     mem_limit: 28m # el tope de 750 MB del conjunto
     cpus: 0.5
     network_mode: host
-    environment: {TZ: "${TZ:-UTC}"}
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 22MiB}
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:
       - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/descubridor.json", target: /etc/tonatiuh/descubridor.json, read_only: true, bind: {create_host_path: false, selinux: z}}
@@ -84,7 +84,7 @@ services:
     group_add: ["2101", "2105", "2107"] # sockets del núcleo, de video y del descubridor
     mem_limit: 160m
     cpus: 1
-    environment: {TZ: "${TZ:-UTC}"}
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 128MiB}
     sysctls: {net.ipv4.ping_group_range: "2002 2002"} # pings sin privilegios, solo para su grupo y solo en su red
     networks: [lectura, mqtt]
     ports: ["0.0.0.0:${PUERTO_SYSLOG:-5514}:5514/udp"]
@@ -110,7 +110,7 @@ services:
     user: "2003:2003"
     mem_limit: 48m
     cpus: 0.5
-    environment: {TZ: "${TZ:-UTC}"}
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 38MiB}
     networks: [escritura]
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
@@ -127,7 +127,7 @@ services:
     user: "2005:2105"
     mem_limit: 192m
     cpus: 2
-    environment: {TZ: "${TZ:-UTC}", IP_LAN: "${IP_LAN:?}", PUERTO_WEBRTC: "${PUERTO_WEBRTC:-8555}"}
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 154MiB, IP_LAN: "${IP_LAN:?}", PUERTO_WEBRTC: "${PUERTO_WEBRTC:-8555}"}
     networks: [video]
     ports:
       - "0.0.0.0:${PUERTO_WEBRTC:-8555}:8555/tcp"

@@ -8,9 +8,8 @@
 source "$(dirname "$0")/comun.sh"
 cd "$tmp" || exit 1  # a relative --raiz must never land in the repo
 echo "audit 0.3: installer"
-# I1 (systemctl that answers is-enabled for real: only what was enabled)
+# I1
 preparar debian-13; : >"$ESTADO/paquetes"; falso sleep "exit 0"
-falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null; exit;; enable) echo "$3" >>"$ESTADO/habilitadas";; esac; exit 0'
 falso apt-get 'case "$1" in install) p=${*: -1}; echo "$p" >>"$ESTADO/paquetes"; [ "$p" = docker.io ] && echo 27.3.1 >"$ESTADO/docker";; esac; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "I1: install failed"
 grep -q '"tipo": "systemd", "valor": "docker.service"' "$RAIZ/instalacion.json" || mal "I1: docker.service not recorded (test setup)"

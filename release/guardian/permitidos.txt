@@ -21,6 +21,11 @@ red-archivo release/tonatiuh 172.16.0.0/12
 red-archivo release/tonatiuh 192.168.0.0/16
 red-archivo release/tonatiuh 100.64.0.0/10
 red-archivo release/tonatiuh 169.254.0.0/16
+# the gate counts CGNAT (Tailscale) as private, and its test, CI and status say so (audit 0.3)
+red-archivo release/imagenes/puerta/Caddyfile 100.64.0.0/10
+red-archivo release/pruebas/puerta_test.py 100.64.0.0/10
+red-archivo release/ci/release.sh 100.64.0.0/10
+red-archivo docs/estado/release.md 100.64.0.0/10
 
 # IPs privadas genéricas en pruebas que necesitan justo eso (¿es privada?, ¿es link-local?, el puente de Docker)
 red-archivo **_test.go 10.0.0.0/30

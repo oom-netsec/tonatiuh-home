@@ -51,4 +51,5 @@
 | Lists cut at 500 and 200 without saying so | done | the inventory, the retired list and the palette follow every page (`lib/api/juntar.ts`); unit and browser tests |
 | «Give it this MAC» may change the wrong interface | done | with several interfaces the person picks which one, and the confirmation says which MAC it replaces; browser test |
 | `{#each}` keys that may repeat | done | lists from the server with no unique field (steps, labels, rooms, times, AP names, discovered cameras…) are keyed by position; browser test with repeated steps |
-| Gate (Caddy): `handle_errors` without security headers; no HSTS | pending | it lives in Release's Caddyfile: asked the architect who changes it |
+| Gate (Caddy): `handle_errors` without security headers | Release | it lives in Release's Caddyfile; the architect passed it to Release |
+| Gate (Caddy): no HSTS | by design | with a local CA per installation, after a reinstall HSTS would make the browser block the panel with no way to accept the new certificate |

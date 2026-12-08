@@ -26,7 +26,7 @@ if [ -f "$paq.sig" ] && [ -f "$paq" ] && [ -f "$pub" ] && command -v ssh-keygen 
   [ "$ok" = 1 ] || {
     t "tonatiuh: la firma de $paq NO es válida: no se instala." "tonatiuh: the signature of $paq is NOT valid: not installing." >&2; exit 1; }
   # the folder is what was signed: its SHA256SUMS is the one inside the signed tar.gz
-  tar -xzOf "$paq" "$v/SHA256SUMS" 2>/dev/null | cmp -s - "$AQUI/SHA256SUMS" || {
+  [ "$(tar -xzOf "$paq" "$v/SHA256SUMS" 2>/dev/null | sha256sum)" = "$(sha256sum <"$AQUI/SHA256SUMS")" ] || {
     t "tonatiuh: esta carpeta no es la del paquete firmado: no se instala." "tonatiuh: this folder is not the signed package's: not installing." >&2; exit 1; }
   t "Firma OK ($paq.sig, tonatiuh-release)." "Good signature ($paq.sig, tonatiuh-release)."
 elif [ "$exigir" = 1 ]; then

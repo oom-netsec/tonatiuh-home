@@ -78,7 +78,7 @@ When it finishes it gives you two things:
 | `--instalar-motor` | If there is no container engine, installs one without asking. |
 | `--cortafuegos si\|no` | Opens (or not) Tonatiuh's ports in the firewall it detects. |
 | `--avahi si\|no` | Announces (or not) `tonatiuh.local` with avahi, if it is there. |
-| `--limitar si\|no` | On a machine with a public IP, lets (or not) only private networks reach 5514/udp, 8555 and 8883 (Docker). |
+| `--limitar si\|no` | On a machine with a public IP, lets (or not) only private networks reach 5514/udp, 8555 and 8883. |
 | `--puerto-https N`, `--puerto-http N` | Uses other ports if 443 or 80 are taken. |
 | `--puerto-mqtt N`, `--puerto-mqtt-agentes N`, `--puerto-syslog N`, `--puerto-webrtc N` | The same for 1883, 8883, 5514/udp and 8555 (tcp and udp). |
 | `--raiz DIR` | Installs in another folder instead of `/opt/tonatiuh`: an absolute path of its own (letters, digits and `/ . _ -`), owned by root and writable only by it; never `/` or a system folder. |
@@ -97,7 +97,7 @@ The address becomes `https://<IP>:8443`.
 
 If the machine has an active firewall (firewalld, ufw, an nftables chain that drops input, or iptables, in that order), the installer **offers** to open Tonatiuh's ports and shows you which: 443 and 80, and 5353/udp when Tonatiuh announces `tonatiuh.local` itself. It only does it if you say yes, and records each rule so it can remove it when uninstalling. A port that was already open stays open. Even if you open nothing, the web panel only answers private network addresses (your LAN and your VPN).
 
-MQTT in the clear (1883) is only published on the machine itself. **On a machine with a public IP** (a server on the internet, not a home LAN), syslog (5514/udp), video (8555) and the agents' MQTT (8883) would be open to the internet: Docker publishes them past ufw and firewalld. The installer notices the public IP and offers `--limitar si`, which lets only private networks reach those ports (iptables rules in `DOCKER-USER`, put back on every start). With Podman, or for IPv6, filter them by hand in your firewall.
+MQTT in the clear (1883) is only published on the machine itself. **On a machine with a public IP** (a server on the internet, not a home LAN), syslog (5514/udp), video (8555) and the agents' MQTT (8883) would be open to the internet: Docker and Podman publish them past ufw and firewalld. The installer notices the public IP and offers `--limitar si`, which lets only private networks reach those ports, over IPv4 and IPv6, with Docker or Podman (rules in the `raw` table of iptables and ip6tables, before the engine's own, put back on every start).
 
 ### tonatiuh.local
 
@@ -159,7 +159,7 @@ When you finish, the wizard is gone. The first thing you see is "On your network
 | `sudo tonatiuh registro [service]` | The latest lines of the log. |
 | `sudo tonatiuh recuperar` | Brings everything up again and waits until it is healthy. If you edited `IP_LAN`, `TZ` or `RED_LAN` in `/opt/tonatiuh/tonatiuh.env`, it carries them into the configuration first. |
 | `sudo tonatiuh respaldar` | Copies everything needed to restore (data, credentials, PIN, certificates, settings and configuration) to `/opt/tonatiuh/respaldos`, readable only by root. Pauses the core for a few seconds. With age recipients (below), it comes out encrypted. |
-| `sudo tonatiuh actualizar <new package folder>` | Loads the new images, replaces the compose file and the CLI, and restarts. Your data stays. If the new version does not start, it goes back to the one you had; it never goes to an older version. |
+| `sudo tonatiuh actualizar <new package folder>` | Loads the new images, replaces the compose file and the CLI, and restarts. Your data stays. If the new version does not start, it goes back to the one you had; it never goes to an older version. It also rewrites the startup unit and the configuration in `config/`; a file you edited stays, with the new one next to it as `<name>.json.nuevo`. From 0.2 to 0.3, run the new package's own CLI: `sudo sh ./0.3.0/tonatiuh actualizar ./0.3.0`. |
 | `sudo tonatiuh crear-admin <user>` | Creates another administrator if you lost access (asks for the password). |
 | `sudo tonatiuh desinstalar [--borrar-datos]` | Undoes the installation (below). |
 

@@ -39,4 +39,18 @@ falso apt-mark 'case "$1" in auto) shift; printf "%s\n" "$@" >>"$ESTADO/auto";; 
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "install failed"
 : >"$LOG"; tonatiuh desinstalar --si >/dev/null 2>&1
 grep -qx dep-de-docker.io "$ESTADO/paquetes" && ! grep -qx dep-de-docker.io "$ESTADO/auto" 2>/dev/null && bien "a dependency marked manual stays" || mal "touched a manual package: $(cat "$ESTADO/auto" 2>/dev/null)"
+# the recolector's MQTT password never goes on a command line (ps shows it to everyone)
+preparar debian-13; con_docker
+tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "install failed"
+c=$(sed -n 's/^MQTT_CONTRASENA=//p' "$RAIZ/secretos/recolector/recolector.env")
+[ -n "$c" ] && ! grep -qF "$c" "$LOG" && grep -q 'mosquitto_passwd' "$LOG" && bien "the MQTT password is not on any command line" || mal "the MQTT password is on a command line"
+# actualizar: run by the new version's CLI; the unit is written again, and the configuration too unless the user edited it
+cp -r "$PAQ" "$tmp/nuevo"; sed -i 's/^version=.*/version=0.2.0/' "$tmp/nuevo/version.txt"; cp "$PAQ/tonatiuh-imagenes-0.1.0.tar" "$tmp/nuevo/tonatiuh-imagenes-0.2.0.tar"
+sed -i 's/^  "zona"/  "nuevaLlave": 1,\n  "zona"/' "$tmp/nuevo/config/nucleo.json"; echo '# 0.2.0' >>"$tmp/nuevo/tonatiuh"
+echo ' ' >>"$RAIZ/config/ejecutor.json"   # the user edited this one
+sed -i '/^TimeoutStopSec=/d' "$SIS/etc/systemd/system/tonatiuh.service"   # an older unit
+: >"$LOG"; sh "$RAIZ/tonatiuh" actualizar "$tmp/nuevo" --si >"$tmp/s" 2>&1 </dev/null || mal "actualizar failed: $(tail -2 "$tmp/s")"
+grep -q '"nuevaLlave": 1' "$RAIZ/config/nucleo.json" && grep -q '"192.0.2.10"' "$RAIZ/config/nucleo.json" && bien "an unedited configuration takes the new template" || mal "nucleo.json: $(head -3 "$RAIZ/config/nucleo.json")"
+[ -f "$RAIZ/config/ejecutor.json.nuevo" ] && tail -1 "$RAIZ/config/ejecutor.json" | grep -qx ' ' && grep -q 'ejecutor.json' "$tmp/s" && bien "an edited one stays, with the new one next to it and a word about it" || mal "ejecutor.json: $(ls "$RAIZ/config")"
+grep -q '^TimeoutStopSec=150$' "$SIS/etc/systemd/system/tonatiuh.service" && bien "the unit is written again" || mal "the unit was not written again"
 fin "audit 0.3: installer (low)"

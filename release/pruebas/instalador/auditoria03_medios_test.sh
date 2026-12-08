@@ -63,13 +63,21 @@ grep -q 'El motor se queda' "$tmp/s" && ! grep -q '^dnf remove' "$LOG" && bien "
 # I10: MQTT 1883 only on the host; the other ports can be limited to private networks
 grep -q '"127.0.0.1:${PUERTO_MQTT:-1883}:1883/tcp"' "$REPO/release/compose/compose.yml" && ! grep -q '0.0.0.0:${PUERTO_MQTT:-1883}' "$REPO/release/compose/compose.yml" && bien "I10: 1883 published on 127.0.0.1 only" || mal "I10: 1883 still public"
 preparar debian-13; con_docker; falso ip 'case "$*" in *"addr show"*) echo "2: eth0    inet 203.0.113.10/24 brd 203.0.113.255 scope global eth0";; *) exit 1;; esac'
-falso iptables 'echo "$*" >>"$ESTADO/ipt"; case "$1" in -S) echo "-P INPUT ACCEPT";; -C) exit 1;; esac; exit 0'
+falso iptables 'echo "$*" >>"$ESTADO/ipt"; case "$1" in -S) echo "-P INPUT ACCEPT";; -C) exit 1;; esac; case "$*" in *" -C "*) exit 1;; esac; exit 0'
+falso ip6tables 'echo "$*" >>"$ESTADO/ipt6"; case "$*" in *" -C "*) exit 1;; esac; exit 0'
 tonatiuh instalar --si --cortafuegos no --limitar si >"$tmp/s" 2>&1 || mal "I10: install --limitar si failed: $(tail -2 "$tmp/s")"
-grep -q -- '-I DOCKER-USER -p udp -m conntrack --ctorigdstport 5514 --ctdir ORIGINAL -j TONATIUH-PRIVADAS' "$ESTADO/ipt" &&
-  grep -q -- '--ctorigdstport 8883' "$ESTADO/ipt" && grep -q -- '-A TONATIUH-PRIVADAS -j DROP' "$ESTADO/ipt" && grep -q 'tonatiuh limitar' "$SIS/etc/systemd/system/tonatiuh.service" &&
-  bien "I10: --limitar si: 5514/udp, 8555 and 8883 only from private networks, again on every start" || mal "I10: $(cat "$ESTADO/ipt" 2>/dev/null | head -5)"
-: >"$ESTADO/ipt"; tonatiuh desinstalar --si >/dev/null 2>&1
-grep -q -- '-D DOCKER-USER -p udp -m conntrack --ctorigdstport 5514' "$ESTADO/ipt" && grep -q -- '-X TONATIUH-PRIVADAS' "$ESTADO/ipt" && bien "I10: uninstalling removes the limit" || mal "I10: $(cat "$ESTADO/ipt")"
+# in the raw table, before any engine's DNAT: the same for Docker and Podman, and for IPv6
+grep -q -- '-t raw -I PREROUTING -p udp --dport 5514 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVADAS' "$ESTADO/ipt" &&
+  grep -q -- '--dport 8883 ' "$ESTADO/ipt" && grep -q -- '-t raw -A TONATIUH-PRIVADAS -j DROP' "$ESTADO/ipt" && grep -q 'tonatiuh limitar' "$SIS/etc/systemd/system/tonatiuh.service" &&
+  bien "I10: --limitar si: 5514/udp, 8555 and 8883 only from private networks, again on every start" || mal "I10: $(head -5 "$ESTADO/ipt" 2>/dev/null)"
+grep -q -- '-t raw -I PREROUTING -p tcp --dport 8555 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVADAS' "$ESTADO/ipt6" && grep -q -- '-s fc00::/7 -j RETURN' "$ESTADO/ipt6" &&
+  bien "I10: and for IPv6 (ip6tables, ULA and link-local count as private)" || mal "I10: IPv6: $(head -3 "$ESTADO/ipt6" 2>/dev/null)"
+: >"$ESTADO/ipt"; : >"$ESTADO/ipt6"; tonatiuh desinstalar --si >/dev/null 2>&1
+grep -q -- '-t raw -D PREROUTING -p udp --dport 5514' "$ESTADO/ipt" && grep -q -- '-t raw -X TONATIUH-PRIVADAS' "$ESTADO/ipt" && grep -q -- '-t raw -X TONATIUH-PRIVADAS' "$ESTADO/ipt6" &&
+  bien "I10: uninstalling removes the limit (both families)" || mal "I10: $(cat "$ESTADO/ipt")"
+preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; falso ip 'case "$*" in *"addr show"*) echo "2: eth0    inet 203.0.113.10/24 brd 203.0.113.255 scope global eth0";; *) exit 1;; esac'
+falso iptables 'echo "$*" >>"$ESTADO/ipt"; case "$*" in *" -C "*|-C*) exit 1;; esac; exit 0'
+tonatiuh instalar --si --cortafuegos no --limitar si >"$tmp/s" 2>&1 && grep -q -- '--dport 5514 ' "$ESTADO/ipt" && bien "I10: --limitar works with Podman too" || mal "I10: podman: $(tail -2 "$tmp/s")"
 preparar debian-13; con_docker; falso ip 'case "$*" in *"addr show"*) echo "2: eth0    inet 203.0.113.10/24 brd 203.0.113.255 scope global eth0";; *) exit 1;; esac'; printf 's\nn\n' >"$TONATIUH_TTY"
 tonatiuh instalar --cortafuegos no >"$tmp/s" 2>&1
 grep -q 'redes privadas' "$tmp/s" && bien "I10: with a public IP, the limit is offered" || mal "I10: not offered: $(tail -4 "$tmp/s")"

@@ -14,7 +14,7 @@ fin() { echo; if [ "$fallos" -eq 0 ]; then echo "$1: todo verde"; else echo "$1:
 BASE=$tmp/base
 mkdir -p "$BASE"
 for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp dirname cut printf id date \
-  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm; do
+  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm tail; do
   ln -s "$(command -v "$o")" "$BASE/$o"
 done
 

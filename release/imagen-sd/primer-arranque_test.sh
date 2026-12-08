@@ -20,7 +20,7 @@ I
   printf '#!/bin/sh\necho "curl $*" >>"$E/log"\necho %s\n' "'{\"huellaCA\":\"0123abcd\",\"pendiente\":true}'" >"$F/curl"
   printf '#!/bin/sh\nexit 0\n' >"$F/sleep"
   # ip de mentira: con red, una ruta por defecto (salvo que $E/sinred exista)
-  printf '#!/bin/sh\n[ -e "$E/sinred" ] || echo "default via 192.0.2.1 dev eth0"\n' >"$F/ip"
+  printf '#!/bin/sh\n[ -e "$E/sinred" ] && exit 0\ncase "$*" in *"route get"*) echo "192.0.2.1 dev eth0 src 192.0.2.10 uid 0";; *) echo "default via 192.0.2.1 dev eth0";; esac\n' >"$F/ip"
   chmod +x "$F"/*
 }
 correr() { env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/imagen-sd/primer-arranque.sh" >"$tmp/s" 2>&1; }

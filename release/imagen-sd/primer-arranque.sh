@@ -22,6 +22,9 @@ sinred() {
   exit 1
 }
 [ -n "$(ip -4 route show default 2>/dev/null)" ] || sinred "(sin ruta por defecto / no default route)"
+# si un corte llegó después de que la instalación terminó (los contenedores ya escuchan), no se repite: solo falta la nota
+if grep -q '"tipo": "fin", "valor": "completa"' "$SIS/opt/tonatiuh/instalacion.json" 2>/dev/null; then salida=
+else
 escribir "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)" "Tonatiuh $v: installing… (a few minutes; this note changes when done)"
 if ! salida=$(TONATIUH_SISTEMA="$SIS" sh "$PAQ/$v/instalar.sh" --si --instalar-motor --cortafuegos no 2>&1); then
   # no pudo bajar el motor: un espejo caído o la Pi sin salida a internet
@@ -31,7 +34,9 @@ if ! salida=$(TONATIUH_SISTEMA="$SIS" sh "$PAQ/$v/instalar.sh" --si --instalar-m
     "Tonatiuh $v: the installation failed; it retries by itself." "" "$(printf '%s\n' "$salida" | tail -5)"
   exit 1
 fi
-ip=$(printf '%s\n' "$salida" | sed -n 's|^Listo: https://\([^ ]*\).*|\1|p' | head -1)
+fi
+# la IP de la Pi, de su ruta (la salida del instalador no está si se saltó)
+ip=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
 # el código lo genera el núcleo en cuanto arranca: se espera hasta 5 minutos
 i=0; while [ ! -s "$SIS/opt/tonatiuh/datos/primer-arranque.txt" ] && [ $i -lt 60 ]; do sleep 5; i=$((i + 1)); done
 codigo=$(cat "$SIS/opt/tonatiuh/datos/primer-arranque.txt" 2>/dev/null)

@@ -536,6 +536,7 @@ instalar() {
   poner_avahi
   decir "Arrancando…"
   $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" up -d --wait
+  anotar fin completa   # la instalación terminó: el primer arranque de la imagen de SD no la repite (desinstalar no hace nada con esto)
   url="https://$IP_LAN$DOS_PUNTOS"
   decir "Listo: $url (o https://tonatiuh.local$DOS_PUNTOS)"
   codigo

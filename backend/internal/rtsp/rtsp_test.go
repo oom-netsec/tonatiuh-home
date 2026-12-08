@@ -4,10 +4,16 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/md5"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"strings"
 	"sync"
@@ -171,6 +177,62 @@ func TestPideBasic(t *testing.T) {
 	select {
 	case c := <-mandada:
 		t.Fatal("mandó Basic en claro:", c)
+	default:
+	}
+}
+
+// Audit 0.3: over rtsps the certificate is not verified (a camera's is self-signed), so whoever answers could be impersonating it:
+// Basic is not sent there either, only Digest.
+func TestPideBasicPorRTSPS(t *testing.T) {
+	llave, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	plantilla := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, plantilla, plantilla, &llave.PublicKey, llave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: llave}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	mandada := make(chan string, 1)
+	go func() {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		r := bufio.NewReader(c)
+		for {
+			cab := ""
+			for {
+				h, err := r.ReadString('\n')
+				if err != nil {
+					return
+				}
+				if strings.TrimSpace(h) == "" {
+					break
+				}
+				cab += h
+			}
+			switch {
+			case strings.HasPrefix(cab, "OPTIONS"):
+				fmt.Fprint(c, "RTSP/1.0 200 OK\r\nCSeq: 1\r\n\r\n")
+			case strings.Contains(cab, "Basic "):
+				mandada <- cab
+				fmt.Fprint(c, "RTSP/1.0 200 OK\r\nCSeq: 3\r\nContent-Length: 0\r\n\r\n")
+			default:
+				fmt.Fprint(c, "RTSP/1.0 401 Unauthorized\r\nCSeq: 2\r\nWWW-Authenticate: Basic realm=\"x\"\r\n\r\n")
+			}
+		}
+	}()
+	d, err := Describir(ctx, "rtsps://"+l.Addr().String()+"/x", "u", "c")
+	if !errors.Is(err, ErrSoloBasic) || !d.Basica {
+		t.Fatal(d, err)
+	}
+	select {
+	case c := <-mandada:
+		t.Fatal("sent Basic to an unverified peer:", c)
 	default:
 	}
 }

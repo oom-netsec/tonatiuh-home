@@ -707,6 +707,7 @@ hallazgo.objeto.mqtt: {datos: {}, texto: "Certificado del MQTT de los agentes"}
 hallazgo.mqtt.que: {datos: {aviso: cadena}, texto: "{aviso}"}
 error.importar.formato: {datos: {}, texto: "No es un archivo exportado de Tonatiuh, o está dañado"}
 error.importar.grande: {datos: {mb: entero}, texto: "El archivo pasa de {mb} MB"}
+error.importar.demasiados: {datos: {n: entero}, texto: "El archivo trae una lista o un objeto de más de {n} elementos, o demasiados valores: no es una exportación de Tonatiuh"}
 error.importar.mas_nueva: {datos: {formato: entero, version: cadena, esta: cadena}, texto: "Es de Tonatiuh {version} (formato {formato}), más nueva que esta ({esta}): pon esta al día antes de importarlo"}
 error.importar.cambio: {datos: {}, texto: "Algo cambió desde el simulacro: vuelve a simularlo"}
 error.importar.conflicto: {datos: {n: entero}, texto: {one: "Hay {n} conflicto: resuélvelo antes de importar", other: "Hay {n} conflictos: resuélvelos antes de importar"}}

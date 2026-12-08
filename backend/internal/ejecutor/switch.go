@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"tonatiuh/backend/internal/snmp"
 	"tonatiuh/backend/internal/textos"
@@ -114,8 +115,11 @@ func leerVista(ctx context.Context, e equipo, ahora time.Time) (*vista, error) {
 	for i, c := range caps { // un vecino que dice ser switch: el puerto es un enlace entre switches (un AP dice «trans-bridge», no switch)
 		if b := []byte(c.Texto); len(b) == 4 && b[3]&0x08 != 0 {
 			ifIndex, _, _ := strings.Cut(i, ".")
-			if p, hay := t[0][ifIndex]; hay && formaPuerto.MatchString(p.Texto) {
-				v.enlaces[p.Texto] = cmp.Or(strings.TrimSpace(nombres[i].Texto), "otro switch")
+			// Only on a port configured as a trunk (1, or 5 without negotiating): on an access port the «switch» is the port's own
+			// device, and saying so must not make its port untouchable (audit 0.3 E3). The operational state is not enough: a dynamic
+			// port can be talked into trunking by that same device.
+			if p, hay := t[0][ifIndex]; hay && formaPuerto.MatchString(p.Texto) && (t[6][ifIndex].Num == 1 || t[6][ifIndex].Num == 5) {
+				v.enlaces[p.Texto] = cmp.Or(nombreCDP(nombres[i].Texto), "otro switch")
 			}
 		}
 	}
@@ -232,4 +236,18 @@ func guardarConfig(ctx context.Context, e equipo, fila int, esperar esperador, l
 		esperar(ctx, time.Second)
 	}
 	return "tiempo agotado esperando al switch", nil
+}
+
+// nombreCDP: what a neighbor says it is called, without control characters and at most 64 characters (it ends up in messages).
+func nombreCDP(s string) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || r == utf8.RuneError {
+			return -1
+		}
+		return r
+	}, s))
+	if r := []rune(s); len(r) > 64 {
+		s = string(r[:64])
+	}
+	return s
 }

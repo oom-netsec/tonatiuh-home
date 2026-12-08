@@ -199,7 +199,7 @@ func vuelta(ctx context.Context) ([]descubre.Equipo, netip.Prefix, error) {
 		}
 	}
 	nombres := map[string]string{}
-	preguntar(ctx, mdns, descubre.Pregunta(), func(b []byte, _ netip.Addr) { descubre.NombresMDNS(b, nombres) })
+	preguntar(ctx, mdns, descubre.Pregunta(), func(b []byte, de netip.Addr) { descubre.NombresMDNS(b, de, nombres) })
 	preguntar(ctx, ssdp, descubre.MSearch, func([]byte, netip.Addr) {}) // quien contesta queda en la tabla ARP
 	f, err := os.Open("/proc/net/arp")
 	if err != nil {

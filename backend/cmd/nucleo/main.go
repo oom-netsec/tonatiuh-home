@@ -480,6 +480,9 @@ func (n *nucleo) atender(c config) error {
 	}
 	if c.Copias != nil { // días 1 y 15: las dos bases (copia consistente), los ajustes del primer arranque y los bloques de los conectores (sin secretos), cifrados con age
 		r := mantenimiento.Respaldo{Destino: c.Copias.Destino, Destinatarios: c.Copias.Destinatarios, Ahora: func() time.Time { return time.Now().In(n.zona) },
+			Taller: filepath.Join(c.Datos, "copia-en-preparacion"), // private: the plain-text databases never sit next to the copies
+			// what the databases point to: switch configuration backups and floor backgrounds (audit 0.3 D5)
+			Carpetas: map[string]string{"respaldos": filepath.Join(c.Datos, "respaldos"), "fondos": filepath.Join(c.Datos, "fondos")},
 			Preparar: func(d string) error {
 				err := errors.Join(n.operacion.Copiar(ctx, filepath.Join(d, "operacion.db")), n.series.Copiar(ctx, filepath.Join(d, "series.db")))
 				for _, a := range []string{servidor.ArchivoAjustes, conector.ArchivoBloques} {

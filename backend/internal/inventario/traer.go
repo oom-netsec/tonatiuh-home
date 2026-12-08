@@ -186,7 +186,7 @@ func (f *Foto) comparar(d Datos) (p Plan, dst destino, err error) {
 		}
 		x := d.Pisos[i]
 		t, err := texto("titulo", x.Titulo, 60, false)
-		if x.ID == "" || len(x.ID) > 40 || pisos[x.ID] || err != nil || t != x.Titulo {
+		if !idPiso.MatchString(x.ID) || pisos[x.ID] || err != nil || t != x.Titulo { // the API's own rule (audit 0.3): what is imported can be edited later
 			return p, dst, malArchivo("Piso sin id, repetido o con un título que no se puede guardar: %q", x.ID)
 		}
 		pisos[x.ID] = true

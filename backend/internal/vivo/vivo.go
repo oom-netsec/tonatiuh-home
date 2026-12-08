@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"tonatiuh/backend/internal/fallo"
 	"tonatiuh/backend/internal/inventario"
@@ -461,6 +462,9 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 	case lectura.Vecinos:
 		var x []lectura.Vecino
 		if x, err = leer[[]lectura.Vecino](l); err == nil {
+			for i := range x { // someone else's broadcast name (audit 0.3)
+				x[i].SSID = ssidLimpio(x[i].SSID)
+			}
 			v.poner(func(f *Foto) { f.Vecinos, f.VecinosLeido = x, l.Cuando })
 		}
 	case lectura.Sondas:
@@ -1239,4 +1243,19 @@ func (v *Vivo) Olvidar() error {
 		}
 	}
 	return nil
+}
+
+// ssidLimpio: without control characters or broken UTF-8, and at most 32 bytes, an SSID's limit (whole characters).
+func ssidLimpio(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || r == utf8.RuneError {
+			return -1
+		}
+		return r
+	}, s)
+	for len(s) > 32 {
+		_, n := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-n]
+	}
+	return s
 }

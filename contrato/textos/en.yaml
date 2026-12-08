@@ -707,6 +707,7 @@ hallazgo.objeto.mqtt: "Agents MQTT certificate"
 hallazgo.mqtt.que: "{aviso}"
 error.importar.formato: "Not a Tonatiuh export, or it is damaged"
 error.importar.grande: "The file is larger than {mb} MB"
+error.importar.demasiados: "The file has a list or an object with more than {n} items, or too many values: it is not a Tonatiuh export"
 error.importar.mas_nueva: "It comes from Tonatiuh {version} (format {formato}), newer than this one ({esta}): update this one before importing it"
 error.importar.cambio: "Something changed since the dry run: run it again"
 error.importar.conflicto: {one: "There is {n} conflict: resolve it before importing", other: "There are {n} conflicts: resolve them before importing"}

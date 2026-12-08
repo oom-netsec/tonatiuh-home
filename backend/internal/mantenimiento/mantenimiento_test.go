@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,5 +160,74 @@ func TestCambioDeCAReemite(t *testing.T) {
 	}
 	if certDe(t, filepath.Join(d, "servidor.crt")).CheckSignatureFrom(certDe(t, filepath.Join(d, "ca.crt"))) != nil {
 		t.Fatal("firmado por la CA de ahora")
+	}
+}
+
+// Audit 0.3 D2: if the process died halfway, the plain-text copies of the databases stayed next to the encrypted ones (a NAS, a USB).
+// Now they are prepared in a private folder (Taller), and any leftover, there or next to the copies, is removed on the next run.
+func TestRespaldoNoDejaNadaEnClaro(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	destino, taller := filepath.Join(d, "copias"), filepath.Join(d, "datos", "copia-en-preparacion")
+	for _, r := range []string{filepath.Join(destino, ".preparando-123", "operacion.db"), filepath.Join(taller, ".preparando-456", "operacion.db")} {
+		os.MkdirAll(filepath.Dir(r), 0o700)
+		os.WriteFile(r, []byte("base en claro"), 0o600)
+	}
+	os.WriteFile(filepath.Join(destino, ".nuevo-789"), []byte("a medias"), 0o600)
+	dia := 3
+	r := Respaldo{Destino: destino, Taller: taller, Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return time.Date(2026, 12, dia, 3, 0, 0, 0, time.UTC) },
+		Preparar: func(dir string) error {
+			if !strings.HasPrefix(dir, taller+string(filepath.Separator)) {
+				t.Errorf("prepared in %s, outside the private folder", dir)
+			}
+			return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600)
+		}}
+	if hizo, err := r.Correr(t.Context()); hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	for _, c := range []string{destino, taller} {
+		if l, _ := os.ReadDir(c); len(l) != 0 {
+			t.Fatal("leftovers stay even on a day without a copy:", c, l)
+		}
+	}
+	dia = 15
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	if l, _ := os.ReadDir(destino); len(l) != 1 {
+		t.Fatal("only the encrypted copy:", l)
+	}
+}
+
+// Audit 0.3 D5: the copy also carries the folders the databases point to (switch configuration backups, floor backgrounds); without
+// them, a restored database names files that don't exist. They are read in place, not copied first.
+func TestRespaldoLlevaLasCarpetas(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	resp, fondos := filepath.Join(d, "respaldos"), filepath.Join(d, "fondos")
+	os.MkdirAll(filepath.Join(resp, "sw"), 0o700)
+	os.MkdirAll(fondos, 0o700)
+	os.WriteFile(filepath.Join(resp, "sw", "20261201.cfg"), []byte("hostname SW"), 0o600)
+	os.WriteFile(filepath.Join(fondos, "pb"), []byte("<svg/>"), 0o600)
+	r := Respaldo{Destino: filepath.Join(d, "copias"), Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC) },
+		Carpetas: map[string]string{"respaldos": resp, "fondos": fondos, "nada": filepath.Join(d, "no-existe")},
+		Preparar: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	f, _ := os.Open(filepath.Join(d, "copias", "20261215.tar.gz.age"))
+	c, err := age.Decrypt(f, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, _ := gzip.NewReader(c)
+	tr := tar.NewReader(z)
+	hay := map[string]string{}
+	for h, err := tr.Next(); err == nil; h, err = tr.Next() {
+		b, _ := io.ReadAll(tr)
+		hay[h.Name] = string(b)
+	}
+	if hay["o.db"] != "base" || hay["respaldos/sw/20261201.cfg"] != "hostname SW" || hay["fondos/pb"] != "<svg/>" || len(hay) != 3 {
+		t.Fatal(hay)
 	}
 }

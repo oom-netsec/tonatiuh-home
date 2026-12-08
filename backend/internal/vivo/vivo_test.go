@@ -641,3 +641,14 @@ func TestUnFalloAisladoNoEsAviso(t *testing.T) {
 		t.Errorf("no lo repite: %+v", y)
 	}
 }
+
+// Audit 0.3: a neighbor network's name is whatever someone else broadcasts: it arrives without control characters and at most 32
+// bytes (an SSID's limit) before it is stored or shown.
+func TestSSIDVecinoLimpio(t *testing.T) {
+	x := nuevo(t)
+	x.manda(lectura.Vecinos, []lectura.Vecino{{MAC: mac(50), SSID: "red\n\x1b[2Jajena" + strings.Repeat("x", 40), RSSI: -60, AP: "Norte", Banda: "2.4 GHz", Canal: 6}})
+	v := x.v.Foto().Vecinos
+	if len(v) != 1 || strings.ContainsAny(v[0].SSID, "\n\x1b") || len(v[0].SSID) > 32 || !strings.HasPrefix(v[0].SSID, "red[2Jajena") {
+		t.Fatalf("%+v", v)
+	}
+}

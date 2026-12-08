@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"tonatiuh/backend/internal/api"
+	"tonatiuh/backend/internal/atomico"
 	"tonatiuh/backend/internal/fallo"
 	"tonatiuh/backend/internal/fondo"
 	"tonatiuh/backend/internal/inventario"
@@ -131,7 +132,7 @@ func (s *Servidor) PonerFondoPiso(ctx context.Context, q api.PonerFondoPisoReque
 	if err := os.MkdirAll(filepath.Dir(ruta), 0o700); err != nil {
 		return nil, err
 	}
-	if err := errors.Join(os.WriteFile(ruta+".nuevo", img.Datos, 0o600), os.Rename(ruta+".nuevo", ruta)); err != nil {
+	if err := atomico.Escribir(ruta, img.Datos, 0o600); err != nil {
 		return nil, err
 	}
 	f := &inventario.Fondo{Tipo: img.Tipo, Bytes: len(img.Datos), Ancho: img.Ancho, Alto: img.Alto, Cambiado: s.c.Ahora().UTC()}

@@ -542,3 +542,27 @@ func TestTopeDeMACsDesalojaLaMasVieja(t *testing.T) {
 		t.Fatal(s.TopeMACs())
 	}
 }
+
+// Audit 0.3 D3: a while with the clock ahead left an hourly summary in the future, and once the clock was right again no new hour was
+// summarized until it caught up (300 minutes later: no rows; the 6-month reports stopped getting data).
+func TestResumenPorHoraTrasRelojAdelantado(t *testing.T) {
+	s, _, ahora := nueva(t)
+	*ahora = t0 + 10*3600 // clock 10 h ahead
+	s.Metricas(*ahora, map[string]float64{"sw.cpu": 99})
+	*ahora += 3700
+	if err := s.Mantener(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	*ahora = t0 + 3*3600 // fixed: the right time again
+	for i := range int64(120) {
+		s.Metricas(*ahora+i*60, map[string]float64{"sw.cpu": 20})
+	}
+	*ahora += 3*3600 + 100
+	if err := s.Mantener(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	h, err := s.MetricaHoras(ctx, "sw.cpu", t0+3*3600, t0+5*3600)
+	if err != nil || len(h) != 2 || h[0].Prom != 20 {
+		t.Fatalf("the hours after the clock came back are summarized: %+v %v", h, err)
+	}
+}

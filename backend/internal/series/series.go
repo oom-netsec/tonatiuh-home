@@ -189,8 +189,12 @@ func (s *Series) Metricas(ts int64, valores map[string]float64) error {
 			continue
 		}
 		a := s.metricas[k]
-		if a != nil && ts <= a.hasta { // reloj atrasado o lectura repetida
+		if a != nil && ts <= a.hasta && a.hasta-ts <= c.huecoS { // lectura repetida o que llegó un poco tarde
 			continue
+		}
+		if a != nil && ts < a.hasta { // the clock came back from being ahead: a new segment, or nothing would be saved until it
+			s.cerrarMetrica(a) // caught up (audit 0.3 D3)
+			a = nil
 		}
 		if a != nil && ts-a.hasta <= c.huecoS && c.igual(a.valor, v) {
 			a.hasta = ts
@@ -610,7 +614,8 @@ WHERE peso > 0 GROUP BY clave`
 func (s *Series) resumirHoras(ctx context.Context, ts int64) error {
 	fin := ts / 3600 * 3600
 	var ultima, primera sql.NullInt64
-	if err := s.b.Lee().QueryRowContext(ctx, "SELECT MAX(ts) FROM metricas_hora").Scan(&ultima); err != nil {
+	// Only hours before now: one summarized while the clock was ahead must not stop the hours after it (audit 0.3 D3).
+	if err := s.b.Lee().QueryRowContext(ctx, "SELECT MAX(ts) FROM metricas_hora WHERE ts < ?", fin).Scan(&ultima); err != nil {
 		return err
 	}
 	if err := s.b.Lee().QueryRowContext(ctx, "SELECT MIN(desde) FROM metricas").Scan(&primera); err != nil {

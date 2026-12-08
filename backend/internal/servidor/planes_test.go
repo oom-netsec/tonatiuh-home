@@ -273,6 +273,16 @@ func TestPlanQueSeDeshizo(t *testing.T) {
 	if strings.Contains(w.Body.String(), "crudo") {
 		t.Error("salió lo crudo")
 	}
+	// Audit 0.3 N2: the bitácora gives the wall and the reader only the clean part; what the device said is for the admin.
+	b.s.Acciones.Esperar()
+	if s := b.pedir(pedido{metodo: "GET", ruta: "/api/v1/operacion/bitacora", rol: "admin"}).Body.String(); !strings.Contains(s, "crudo 192.0.2.1") {
+		t.Errorf("the admin sees it all: %.500s", s)
+	}
+	for _, rol := range []string{"lector", "pared"} {
+		if s := b.pedir(pedido{metodo: "GET", ruta: "/api/v1/operacion/bitacora", rol: rol}).Body.String(); strings.Contains(s, "crudo 192.0.2.1") || !strings.Contains(s, "PC no volvió en 120 s") {
+			t.Errorf("%s: %.800s", rol, s)
+		}
+	}
 }
 
 // Si no se pudo regresar: se dice por renglón lo que se sabe, con motivos honestos, y se puede insistir.

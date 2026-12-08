@@ -3,7 +3,32 @@
 
 ## 0.3 (in English from here on)
 
+- Full audit 0.3 (`diseno/auditoria-completa-0.3.md`), backend part, each with its test:
+  - E1: a truncated mDNS record drops the packet (it used to loop forever); at most 64 records per packet.
+  - E4: mDNS only names the sender's own address.
+  - D1: the port rules S13–S20 recognize every IOS interface name (Fast, Gigabit, 2.5/5/10/25/40/100 G, Ethernet; stacked and abbreviated); with an unrecognized one, «no se sabe», never «cumple».
+  - E2: secrets, their key, `conectores.json`, floor backgrounds, `ajustes.json`, the Bambu client id and the MQTT keys are written all or nothing (`internal/atomico`: temporary file, fsync, rename only if the write went well, fsync of the folder).
+  - E3: a CDP «switch» only protects a port configured as a trunk; the neighbor's name arrives cleaned.
+  - D2: the encrypted copy prepares its plain-text files in a private folder (`datos/copia-en-preparacion`), and every run removes what a dead run left.
+  - D3: after a while with the clock ahead, readings are saved again (a new segment) and the hourly summary resumes.
+  - D4: `base.Tx` rolls back on a panic: the write connection is never kept.
+  - D5: the encrypted copy also carries `respaldos/` and `fondos/`.
+  - N1: an import file is measured before decoding it (5000 items per list or object, 300 000 values, depth 64): `error.importar.demasiados`.
+  - N2: what a device said goes after a marker in the bitácora; the wall and the reader get only the clean part (entries from before 0.3 of failed actions: a generic text).
+  - N3: `/ajustes/conectores` hides the error from the reader, like `/ajustes/fuentes`.
+  - Low: no Basic over `rtsps` either (the certificate is not verified); neighbor SSIDs cleaned; import uses the API's floor id rule; rotating an agent's credential marks it pending.
 - English is the canonical language (phase 1): every language default is `en` (first-run settings, new accounts and wall keys, plans and guides without `idioma`); `contrato/textos/en.yaml` is the reference for the text tests, checked both ways against `es.yaml`. Renaming code, API and contract to English is phase 2 (0.4).
+
+
+### Not done in 0.3 (audit 0.3, low)
+
+- `anunciar` answers every mDNS packet without a rate limit. Why: each answer is a parse and at most one small packet on the LAN; a token bucket is worth it only if a real network shows load.
+- Syslog and TFTP trust the source address, and what they drop is not counted. Why: both listen only on the house network by design; counting drops needs a new metric and its text (0.4).
+- Sondas lose the whole reading past its 28 s limit. Why: keeping partial results needs a per-target deadline in the module; a slow target is already visible as lost packets.
+- `Vaciar` is all or nothing, `revisiones` is never pruned, `vistos` stops at 2048 MACs without saying so, and the PC maps in `vivo` are not evicted. Why: none has been seen to grow in a real house; each needs its own limit and warning text (0.4).
+- The encrypted copy only runs on days 1 and 15 (it retries every hour of those days), and its pruning doesn't pass the clock guard. Why: copies are named by date, so a wrong clock can at most keep or drop one copy; tying it to the guard is part of the 0.4 maintenance rework.
+- 64 KB bodies without a session cost about 2.8 MB each, and there is no `GOMEMLIMIT`. Why: `GOMEMLIMIT` belongs in the compose file (Release); the rate limit per IP already bounds how many arrive at once.
+- A device on the LAN can lock the first-run claim with 5 wrong codes every 15 min, and first run could stall if the PIN fails after the token expires (probable). Why: the lock protects the code from being guessed; the installer shows the code on the console, and a new code is issued on restart. A per-IP limit is for 0.4.
 
 ## Hecho (0.2)
 

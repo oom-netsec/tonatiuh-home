@@ -32,7 +32,7 @@ const (
 )
 
 // SoloAdmin separa, en el detalle de un asiento, lo que dijo el controlador (con sus direcciones).
-const SoloAdmin = " · lo que dijo: "
+const SoloAdmin = bitacora.SoloAdmin
 
 // Cambio con lo que solo sabe el núcleo.
 type Cambio struct {

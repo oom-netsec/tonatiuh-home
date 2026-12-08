@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 
+	"tonatiuh/backend/internal/atomico"
 	"tonatiuh/backend/internal/mqtt"
 	"tonatiuh/backend/internal/registro"
 )
@@ -64,10 +65,7 @@ func clienteUnico(ruta string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(ruta), 0o700); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(ruta+".nuevo", []byte(id), 0o600); err != nil {
-		return "", err
-	}
-	return id, os.Rename(ruta+".nuevo", ruta)
+	return id, atomico.Escribir(ruta, []byte(id), 0o600)
 }
 
 func (c Cuenta) reporte() string  { return "device/" + c.Serie + "/report" }

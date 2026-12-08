@@ -141,7 +141,7 @@ Las **copias cifradas** (días 1 y 15, seis meses) las hace el propio Tonatiuh e
 
 Qué lleva cada uno:
 - `tonatiuh respaldar` lleva todo, también el almacén del recolector: las contraseñas de las cámaras y los secretos de los aparatos agregados, cifrados, junto con su llave (`conectores-secretos.llave`). Por eso restaura completo.
-- Las copias cifradas de los días 1 y 15 las hace el núcleo, que no puede leer el almacén: llevan las bases, los ajustes y los bloques de los aparatos (`conectores.json`, sin secretos). Si restauras desde una de ellas, vuelve a escribir las contraseñas de los aparatos y de las cámaras.
+- Las copias cifradas de los días 1 y 15 las hace el núcleo, que no puede leer el almacén: llevan las bases, los ajustes, los bloques de los aparatos (`conectores.json`, sin secretos), los respaldos de configuración del switch (`respaldos/`) y los fondos de los pisos (`fondos/`). Esas dos carpetas van en `datos` al restaurar. Si restauras desde una de ellas, vuelve a escribir las contraseñas de los aparatos y de las cámaras.
 
 Los secretos de los aparatos se guardan cifrados, con su llave en otro archivo del mismo almacén. Eso protege una copia del almacén que no lleve la llave; no protege de quien puede leer todo el disco. Cuida el respaldo como cuidarías esas contraseñas.
 

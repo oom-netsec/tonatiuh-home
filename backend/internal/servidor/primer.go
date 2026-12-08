@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"tonatiuh/backend/internal/api"
+	"tonatiuh/backend/internal/atomico"
 	"tonatiuh/backend/internal/bitacora"
 	"tonatiuh/backend/internal/fallo"
 	"tonatiuh/backend/internal/sesiones"
@@ -107,8 +108,7 @@ func (s *Servidor) TerminarPrimerArranque(ctx context.Context, q api.TerminarPri
 		}
 		j, _ := json.Marshal(a)
 		t := s.rutaAjustes()
-		_ = os.Remove(t + ".nuevo")
-		if err := errors.Join(os.WriteFile(t+".nuevo", j, 0o640), os.Chmod(t+".nuevo", 0o640), os.Rename(t+".nuevo", t)); err != nil { // el recolector lo lee por grupo
+		if err := atomico.Escribir(t, j, 0o640); err != nil { // el recolector lo lee por grupo
 			return err
 		}
 		if h.pin == b.Pin { // ya puesto con esta ficha: falló lo de después (guardar que se terminó)
@@ -163,8 +163,7 @@ func (s *Servidor) MoverAjustes(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_ = os.Remove(nuevo + ".nuevo")
-	if err := errors.Join(os.WriteFile(nuevo+".nuevo", b, 0o640), os.Chmod(nuevo+".nuevo", 0o640), os.Rename(nuevo+".nuevo", nuevo)); err != nil {
+	if err := atomico.Escribir(nuevo, b, 0o640); err != nil {
 		return err
 	}
 	return s.Libro.Asentar(ctx, bitacora.Asiento{Quien: "núcleo", Desde: "núcleo", Que: "ajustes movidos", OK: true, Detalle: "de " + viejo + " a " + nuevo})

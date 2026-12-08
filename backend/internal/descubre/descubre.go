@@ -126,30 +126,42 @@ func LeerARP(r io.Reader) []Equipo {
 	return l
 }
 
+// maxRegistros read from one mDNS packet; the rest is ignored.
+const maxRegistros = 64
+
 // NombresMDNS de una respuesta mDNS: IP → nombre. Gana el de la instancia (lo que el aparato dice de sí, «Equipo 1»); si no, el host sin .local.
-func NombresMDNS(m []byte, r map[string]string) {
+// Only the sender's own address gets a name (origen): a device can't name another one. A record that can't be read drops the whole
+// packet (it used to loop forever). Returns how many records were read.
+func NombresMDNS(m []byte, origen netip.Addr, r map[string]string) (leidos int) {
 	var p dnsmessage.Parser
 	if _, err := p.Start(m); err != nil || p.SkipAllQuestions() != nil {
-		return
+		return 0
 	}
 	host, instancia := map[string]string{}, map[string]string{} // host → IP; host → instancia
-	for {
+	for ; leidos < maxRegistros; leidos++ {
 		h, err := p.AnswerHeader()
-		if err != nil {
+		if errors.Is(err, dnsmessage.ErrSectionDone) {
 			break
 		}
-		leerRegistro(&p, h, host, instancia, false)
+		if err != nil || leerRegistro(&p, h, host, instancia, false) != nil {
+			return leidos
+		}
 	}
-	if p.SkipAllAuthorities() == nil {
-		for { // las adicionales traen lo mismo
+	if leidos < maxRegistros && p.SkipAllAuthorities() == nil {
+		for ; leidos < maxRegistros; leidos++ { // las adicionales traen lo mismo
 			h, err := p.AdditionalHeader()
-			if err != nil {
+			if errors.Is(err, dnsmessage.ErrSectionDone) {
 				break
 			}
-			leerRegistro(&p, h, host, instancia, true)
+			if err != nil || leerRegistro(&p, h, host, instancia, true) != nil {
+				return leidos
+			}
 		}
 	}
 	for h, ip := range host {
+		if ip != origen.String() {
+			continue
+		}
 		n := strings.TrimSuffix(h, ".local.")
 		if i, hay := instancia[h]; hay {
 			n = i
@@ -158,32 +170,34 @@ func NombresMDNS(m []byte, r map[string]string) {
 			r[ip] = n
 		}
 	}
+	return leidos
 }
 
-func leerRegistro(p *dnsmessage.Parser, h dnsmessage.ResourceHeader, host, instancia map[string]string, adicional bool) {
-	saltar := func() {
-		if adicional {
-			_ = p.SkipAdditional()
-		} else {
-			_ = p.SkipAnswer()
-		}
-	}
+// leerRegistro: an error means the parser can't move on; the caller drops the packet.
+func leerRegistro(p *dnsmessage.Parser, h dnsmessage.ResourceHeader, host, instancia map[string]string, adicional bool) error {
 	switch h.Type {
 	case dnsmessage.TypeA:
-		if x, err := p.AResource(); err == nil {
-			host[strings.ToLower(h.Name.String())] = netip.AddrFrom4(x.A).String()
+		x, err := p.AResource()
+		if err != nil {
+			return err
 		}
+		host[strings.ToLower(h.Name.String())] = netip.AddrFrom4(x.A).String()
 	case dnsmessage.TypeSRV:
 		x, err := p.SRVResource()
-		if err == nil {
-			n := h.Name.String()
-			if i := strings.Index(n, "._"); i > 0 {
-				instancia[strings.ToLower(x.Target.String())] = limpio(n[:i])
-			}
+		if err != nil {
+			return err
+		}
+		n := h.Name.String()
+		if i := strings.Index(n, "._"); i > 0 {
+			instancia[strings.ToLower(x.Target.String())] = limpio(n[:i])
 		}
 	default:
-		saltar()
+		if adicional {
+			return p.SkipAdditional()
+		}
+		return p.SkipAnswer()
 	}
+	return nil
 }
 
 // limpio: un nombre de instancia sin escapes ni caracteres de control, a lo más 60.

@@ -145,3 +145,21 @@ func TestCadaCommitQuedaEnDisco(t *testing.T) {
 		t.Fatal("Rapida es NORMAL:", n, err)
 	}
 }
+
+// Audit 0.3 D4: a panic inside Tx used to keep the only write connection taken: the next Tx waited forever.
+func TestPanicoEnTxSueltaLaConexion(t *testing.T) {
+	b, err := Abrir(ctx, filepath.Join(t.TempDir(), "x.db"), fsys(map[string]string{"0001_a.sql": uno}), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Cerrar()
+	func() {
+		defer func() { _ = recover() }()
+		_ = b.Tx(ctx, func(Consultor) error { panic("boom") })
+	}()
+	c, fin := context.WithTimeout(ctx, 5*time.Second)
+	defer fin()
+	if err := b.Tx(c, func(Consultor) error { return nil }); err != nil {
+		t.Fatal("the write connection stayed taken:", err)
+	}
+}

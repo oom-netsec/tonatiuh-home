@@ -33,6 +33,18 @@ Descarga el paquete `tonatiuh-<versión>.tar.gz` y su suma, `tonatiuh-<versión>
 sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
 ```
 
+La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.3.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/firma/tonatiuh-release.pub`](../../release/firma/tonatiuh-release.pub) en este repositorio (debe decir `Good "tonatiuh-release" signature`):
+
+```bash
+printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
+```
+
+```bash
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.0.tar.gz.sig <tonatiuh-0.3.0.tar.gz
+```
+
+Con el `.sig` junto al paquete, `instalar.sh` la comprueba solo; con `--exigir-firma` se detiene si no hay firma que comprobar.
+
 Descomprímelo y corre el instalador como root:
 
 ```bash
@@ -61,6 +73,7 @@ Al terminar te da dos cosas:
 | Opción | Qué hace |
 |---|---|
 | `--plan` | Solo muestra el plan. |
+| `--exigir-firma` | Se detiene si no está la firma de la versión (`tonatiuh-<versión>.tar.gz.sig` junto al paquete) para comprobarla. |
 | `--si` | Contesta que sí a todo, salvo al cortafuegos, que nunca se impone. |
 | `--instalar-motor` | Si no hay motor, lo instala sin preguntar. |
 | `--cortafuegos si\|no` | Abre (o no) los puertos de Tonatiuh en el cortafuegos que detecte. |

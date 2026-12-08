@@ -1,0 +1,30 @@
+#!/bin/bash
+# The release signature (ssh-keygen -Y, namespace tonatiuh-release): firmar.sh signs with the key whose PATH it gets, and
+# instalar.sh checks the package's SHA256SUMS always and, when the .sig is next to the package, its signature; without a .sig it
+# warns and goes on, and with --exigir-firma it stops. A TEST key, made here in a temporary folder.
+set -u
+R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+fallos=0; bien() { echo "  ✓ $1"; }; mal() { echo "  ✗ $1"; fallos=$((fallos + 1)); }
+echo "firma"
+ssh-keygen -q -t ed25519 -N '' -C prueba -f "$tmp/llave"; ssh-keygen -q -t ed25519 -N '' -C otra -f "$tmp/otra"
+armar() { # a package 9.9.9 next to its tar.gz, with a fake «tonatiuh» that only says it ran
+  rm -rf "$tmp/d"; mkdir -p "$tmp/d/9.9.9/firma"
+  cp "$R/release/instalar.sh" "$tmp/d/9.9.9/"; printf '#!/bin/sh\necho "instalar corrió: $*"\n' >"$tmp/d/9.9.9/tonatiuh"
+  printf 'version=9.9.9\n' >"$tmp/d/9.9.9/version.txt"; cp "$tmp/llave.pub" "$tmp/d/9.9.9/firma/tonatiuh-release.pub"
+  (cd "$tmp/d/9.9.9" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum >SHA256SUMS)
+  tar -C "$tmp/d" -czf "$tmp/d/tonatiuh-9.9.9.tar.gz" 9.9.9
+}
+corre() { LANG=C.UTF-8 sh "$tmp/d/9.9.9/instalar.sh" "$@" >"$tmp/s" 2>&1; }
+armar; "$R/release/firmar.sh" "$tmp/llave" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 || mal "firmar.sh failed"
+[ -s "$tmp/d/tonatiuh-9.9.9.tar.gz.sig" ] && bien "firmar.sh leaves the .sig next to the file" || mal "no .sig"
+corre --plan && grep -q 'instalar corrió: instalar --plan' "$tmp/s" && grep -qi 'signature.*ok\|good signature' "$tmp/s" && bien "a good signature: it installs, and says so" || mal "good signature: $(cat "$tmp/s")"
+corre --exigir-firma --plan && grep -q 'instalar corrió: instalar --plan$' "$tmp/s" && bien "--exigir-firma with a good signature: goes on, without passing the option along" || mal "--exigir-firma: $(cat "$tmp/s")"
+echo cambiado >>"$tmp/d/9.9.9/tonatiuh"; corre --plan; ! grep -q 'instalar corrió' "$tmp/s" && grep -q SHA256SUMS "$tmp/s" && bien "a changed file in the folder: stops (SHA256SUMS)" || mal "changed file: $(cat "$tmp/s")"
+armar; ssh-keygen -q -Y sign -f "$tmp/otra" -n tonatiuh-release "$tmp/d/tonatiuh-9.9.9.tar.gz" 2>/dev/null
+corre --plan; ! grep -q 'instalar corrió' "$tmp/s" && bien "a signature by another key: stops" || mal "another key: $(cat "$tmp/s")"
+armar; ssh-keygen -q -Y sign -f "$tmp/llave" -n otro-espacio "$tmp/d/tonatiuh-9.9.9.tar.gz" 2>/dev/null
+corre --plan; ! grep -q 'instalar corrió' "$tmp/s" && bien "a signature in another namespace: stops" || mal "another namespace: $(cat "$tmp/s")"
+armar; corre --plan; grep -q 'instalar corrió' "$tmp/s" && grep -qi 'not signed\|no signature\|without a signature' "$tmp/s" && bien "without a .sig: warns and goes on with SHA-256" || mal "no sig: $(cat "$tmp/s")"
+corre --exigir-firma --plan; ! grep -q 'instalar corrió' "$tmp/s" && bien "without a .sig and --exigir-firma: stops" || mal "no sig + --exigir-firma: $(cat "$tmp/s")"
+"$R/release/firmar.sh" "$tmp/no-existe" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 && mal "firmar.sh with a missing key should fail" || bien "firmar.sh without the key: fails"
+echo; [ "$fallos" = 0 ] && echo "firma: todo verde" || echo "firma: $fallos rojos"; [ "$fallos" = 0 ]

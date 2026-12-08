@@ -17,6 +17,7 @@ python3 -I release/pruebas/tplink_test.py 2>/dev/null; echo "  ✓ el TP-Link de
 python3 -I release/matriz/lectura_descubre_test.py >/dev/null; echo "  ✓ lectura-descubre (pi-real-lectura)"
 release/pruebas/ensayar_test.sh >/dev/null; echo "  ✓ ensayar deja el paquete probado junto al sello"
 release/pruebas/reproducible_test.sh >/dev/null; echo "  ✓ reproducible: -trimpath, gzip -n, SBOM without time"
+release/pruebas/firma_test.sh >/dev/null; echo "  ✓ release signature: firmar.sh and instalar.sh (--exigir-firma)"
 release/imagen-sd/primer-arranque_test.sh >/dev/null; echo "  ✓ primer arranque de la imagen de SD"
 release/imagen-sd/armar_test.sh >/dev/null; echo "  ✓ armar la imagen de SD: base fijada y solo su loop"
 release/pruebas/limpio_test.sh >/dev/null; echo "  ✓ limpio: nada de la laptop en lo que se publica"

@@ -1,4 +1,39 @@
 #!/bin/sh
 # Instala Tonatiuh en este equipo desde el paquete donde está este guion. Primero dice el plan y pide confirmación.
-# Uso: sudo ./instalar.sh [--plan] [--si] [más opciones: ./tonatiuh instalar --ayuda]
-exec sh "$(dirname "$0")/tonatiuh" instalar "$@"
+# Uso: sudo ./instalar.sh [--exigir-firma] [--plan] [--si] [más opciones: ./tonatiuh instalar --ayuda]
+# Before anything: every file of the package against its SHA256SUMS and, if the release signature (tonatiuh-<v>.tar.gz.sig) is next
+# to the package's tar.gz, that signature with the release public key. Without a signature it warns and goes on; --exigir-firma stops.
+set -eu
+AQUI=$(cd "$(dirname "$0")" && pwd)
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in es*) ES=1 ;; *) ES= ;; esac
+t() { if [ -n "$ES" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+exigir=0
+for a in "$@"; do [ "$a" != --exigir-firma ] || exigir=1; done
+if [ "$exigir" = 1 ]; then   # the option is ours: it is not passed along
+  n=$#; i=0
+  while [ "$i" -lt "$n" ]; do a=$1; shift; [ "$a" = --exigir-firma ] || set -- "$@" "$a"; i=$((i + 1)); done
+fi
+(cd "$AQUI" && sha256sum -c SHA256SUMS >/dev/null 2>&1) || {
+  t "tonatiuh: el paquete no coincide con su SHA256SUMS (un archivo cambió o falta): no se instala. Vuelve a bajarlo." \
+    "tonatiuh: the package does not match its SHA256SUMS (a file changed or is missing): not installing. Download it again." >&2; exit 1; }
+v=$(sed -n 's/^version=//p' "$AQUI/version.txt")
+paq=$(dirname "$AQUI")/tonatiuh-$v.tar.gz pub=$AQUI/firma/tonatiuh-release.pub
+if [ -f "$paq.sig" ] && [ -f "$paq" ] && [ -f "$pub" ] && command -v ssh-keygen >/dev/null 2>&1; then
+  firmantes=$(mktemp)
+  printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 "$pub")" >"$firmantes"
+  ok=0; ssh-keygen -q -Y verify -f "$firmantes" -I tonatiuh-release -n tonatiuh-release -s "$paq.sig" <"$paq" >/dev/null 2>&1 && ok=1
+  rm -f "$firmantes"
+  [ "$ok" = 1 ] || {
+    t "tonatiuh: la firma de $paq NO es válida: no se instala." "tonatiuh: the signature of $paq is NOT valid: not installing." >&2; exit 1; }
+  # the folder is what was signed: its SHA256SUMS is the one inside the signed tar.gz
+  tar -xzOf "$paq" "$v/SHA256SUMS" 2>/dev/null | cmp -s - "$AQUI/SHA256SUMS" || {
+    t "tonatiuh: esta carpeta no es la del paquete firmado: no se instala." "tonatiuh: this folder is not the signed package's: not installing." >&2; exit 1; }
+  t "Firma OK ($paq.sig, tonatiuh-release)." "Good signature ($paq.sig, tonatiuh-release)."
+elif [ "$exigir" = 1 ]; then
+  t "tonatiuh: --exigir-firma, y no hay firma que comprobar (falta $paq.sig, el paquete o ssh-keygen): no se instala." \
+    "tonatiuh: --exigir-firma, and there is no signature to check ($paq.sig, the package or ssh-keygen is missing): not installing." >&2; exit 1
+else
+  t "Aviso: sin firma que comprobar (no está $paq.sig junto al paquete): solo se comprobó el SHA-256. El manual dice cómo verificarla a mano." \
+    "Warning: not signed here (there is no $paq.sig next to the package): only the SHA-256 was checked. The manual says how to verify it by hand." >&2
+fi
+exec sh "$AQUI/tonatiuh" instalar "$@"

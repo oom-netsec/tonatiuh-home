@@ -33,6 +33,18 @@ Download the `tonatiuh-<version>.tar.gz` package and its checksum, `tonatiuh-<ve
 sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
 ```
 
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.0.tar.gz.sig` and check it with the release public key, [`release/firma/tonatiuh-release.pub`](../release/firma/tonatiuh-release.pub) in this repository (it should say `Good "tonatiuh-release" signature`):
+
+```bash
+printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
+```
+
+```bash
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.0.tar.gz.sig <tonatiuh-0.3.0.tar.gz
+```
+
+With the `.sig` next to the package, `instalar.sh` checks it by itself; `--exigir-firma` makes it stop if there is no signature to check.
+
 Unpack it and run the installer as root:
 
 ```bash
@@ -61,6 +73,7 @@ When it finishes it gives you two things:
 | Option | What it does |
 |---|---|
 | `--plan` | Only shows the plan. |
+| `--exigir-firma` | Stops if the release signature (`tonatiuh-<version>.tar.gz.sig` next to the package) is not there to check. |
 | `--si` | Answers yes to everything, except the firewall, which is never forced. |
 | `--instalar-motor` | If there is no container engine, installs one without asking. |
 | `--cortafuegos si\|no` | Opens (or not) Tonatiuh's ports in the firewall it detects. |

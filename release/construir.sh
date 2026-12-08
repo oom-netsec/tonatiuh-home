@@ -95,8 +95,6 @@ done
 # 3. lo demás que viaja
 cp release/compose/compose.yml release/compose/compose.tftp.yml release/instalar.sh release/tonatiuh "$salida/"
 cp release/sitio/{nucleo,recolector,ejecutor,descubridor}.json "$salida/config/"
-# the release public key travels with the package: instalar.sh checks the signature with it (firmar.sh signs after the seal)
-if [ -f release/firma/tonatiuh-release.pub ]; then mkdir -p "$salida/firma"; cp release/firma/tonatiuh-release.pub "$salida/firma/"; fi
 printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arqs" >"$salida/version.txt"
 chmod -R u=rwX,go=rX "$salida"; chmod 755 "$salida/instalar.sh" "$salida/tonatiuh"
 (cd "$salida" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sumas"; mv "$T/sumas" "$salida/SHA256SUMS"

@@ -57,7 +57,7 @@ Descarga `tonatiuh-0.3.0.tar.gz` y su suma, `tonatiuh-0.3.0.tar.gz.sha256`, de l
 sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
 ```
 
-La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.3.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/firma/tonatiuh-release.pub`](release/firma/tonatiuh-release.pub) en este repositorio (debe decir `Good "tonatiuh-release" signature`):
+La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.3.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/firma/tonatiuh-release.pub`](release/firma/tonatiuh-release.pub) en este repositorio y en la página de Releases (debe decir `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
@@ -67,7 +67,7 @@ printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 
 ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.0.tar.gz.sig <tonatiuh-0.3.0.tar.gz
 ```
 
-Con el `.sig` junto al paquete, `instalar.sh` la comprueba solo; con `--exigir-firma` se detiene si no hay firma que comprobar.
+Con el `.sig` y `tonatiuh-release.pub` (también en la página de Releases) junto al paquete, `instalar.sh` la comprueba solo; `--llave <ruta>` le da la llave desde otro lado, y con `--exigir-firma` se detiene si no se puede comprobar la firma.
 
 Descomprímelo y corre el instalador como root:
 

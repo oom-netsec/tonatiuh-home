@@ -56,7 +56,7 @@ Download `tonatiuh-0.3.0.tar.gz` and its checksum, `tonatiuh-0.3.0.tar.gz.sha256
 sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
 ```
 
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.0.tar.gz.sig` and check it with the release public key, [`release/firma/tonatiuh-release.pub`](release/firma/tonatiuh-release.pub) in this repository (it should say `Good "tonatiuh-release" signature`):
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.0.tar.gz.sig` and check it with the release public key, [`release/firma/tonatiuh-release.pub`](release/firma/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
@@ -66,7 +66,7 @@ printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 
 ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.0.tar.gz.sig <tonatiuh-0.3.0.tar.gz
 ```
 
-With the `.sig` next to the package, `instalar.sh` checks it by itself; `--exigir-firma` makes it stop if there is no signature to check.
+With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to the package, `instalar.sh` checks it by itself; `--llave <path>` gives it the key from elsewhere, and `--exigir-firma` makes it stop if the signature cannot be checked.
 
 Unpack it and run the installer as root:
 

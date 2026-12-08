@@ -87,6 +87,7 @@ type Series struct {
 	mu          sync.Mutex // la memoria; nunca se tiene mientras se escribe la base
 	pendientes  []operacion
 	Descartadas int64 // escrituras perdidas por tope (la base no aceptó a tiempo)
+	Imposibles  int64 // writes dropped because the database can never take them (audit 0.3); s.escribe guards it
 	metricas    map[string]*tramoMetrica
 	wifi        map[string]*TramoWiFi
 	cable       map[string]*tramoCable
@@ -274,7 +275,7 @@ func (s *Series) Descubiertos(ts int64, l []lectura.Observado) []Evento {
 			v = s.macPuerto[o.MAC]
 		}
 		if v == nil {
-			if len(s.vistos) >= maxMACs {
+			if len(s.vistos) >= maxMACs && !s.desalojar(s.vistos, "vistos", ts) { // audit 0.3: it used to stop recording, silently
 				continue
 			}
 			lugar := EnLaRed
@@ -438,10 +439,13 @@ func (s *Series) macEnPuerto(ev *[]Evento, ts int64, m lectura.MACPuerto, puerto
 
 // desalojarMAC: al tope, sale la vista hace más tiempo que no es de un equipo del inventario; así una inundación no deja ciego al
 // detector de equipos nuevos. Queda dicho cuándo se topó, para Salud.
-func (s *Series) desalojarMAC(ts int64) bool {
+func (s *Series) desalojarMAC(ts int64) bool { return s.desalojar(s.macPuerto, "mac_puerto", ts) }
+
+// desalojar from m (saved in tabla) the one seen longest ago that isn't an inventory device; the limit is noted for Salud.
+func (s *Series) desalojar(m map[string]*macVista, tabla string, ts int64) bool {
 	s.topeMACs = ts
 	vieja, cuando := "", int64(0)
-	for mac, v := range s.macPuerto {
+	for mac, v := range m {
 		if (vieja == "" || v.ultima < cuando) && (s.conocida == nil || !s.conocida(mac)) {
 			vieja, cuando = mac, v.ultima
 		}
@@ -449,8 +453,8 @@ func (s *Series) desalojarMAC(ts int64) bool {
 	if vieja == "" {
 		return false
 	}
-	delete(s.macPuerto, vieja)
-	s.encolar("DELETE FROM mac_puerto WHERE mac = ?", vieja)
+	delete(m, vieja)
+	s.encolar("DELETE FROM "+tabla+" WHERE mac = ?", vieja)
 	return true
 }
 
@@ -578,7 +582,20 @@ func (s *Series) Vaciar(ctx context.Context, todo bool) error {
 		}
 		return nil
 	}); err != nil {
-		return fmt.Errorf("series: %w", err)
+		if ctx.Err() != nil {
+			return fmt.Errorf("series: %w", err)
+		}
+		// One write that can never succeed used to block the whole history, again on every try (audit 0.3): one by one, what
+		// can't be written is dropped and counted, and the rest is saved.
+		for _, op := range ops {
+			if err := s.b.Tx(ctx, func(tx base.Consultor) error { return op(ctx, tx) }); err != nil {
+				if ctx.Err() != nil {
+					return fmt.Errorf("series: %w", err)
+				}
+				s.Imposibles++
+				s.log.Error("series: a write that can't be done was dropped", "error", err)
+			}
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

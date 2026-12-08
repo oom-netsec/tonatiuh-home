@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -245,6 +246,60 @@ func Responder(pide []byte, nombre string, ip netip.Addr) ([]byte, bool) {
 	_ = b.AResource(dnsmessage.ResourceHeader{Name: n, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET | 0x8000, TTL: 120}, dnsmessage.AResource{A: ip.As4()})
 	m, err := b.Finish()
 	return m, err == nil
+}
+
+// Contestador answers mDNS questions for our name, without working for every packet on the LAN: it parses first, caches its
+// address a minute and answers at most once a second (RFC 6762 §6).
+type Contestador struct {
+	Nombre string
+	IP     func() (netip.Addr, error) // our address in the house network
+	Ahora  func() time.Time
+
+	ultima, ipEn time.Time
+	ip           netip.Addr
+}
+
+// Contestar a packet: the answer, if it is a question for us and it's time.
+func (c *Contestador) Contestar(pide []byte) ([]byte, bool) {
+	if !preguntaPor(pide, c.Nombre) {
+		return nil, false
+	}
+	ahora := c.Ahora()
+	if ahora.Sub(c.ultima) < time.Second {
+		return nil, false
+	}
+	if !c.ip.IsValid() || ahora.Sub(c.ipEn) > time.Minute {
+		ip, err := c.IP()
+		if err != nil {
+			return nil, false
+		}
+		c.ip, c.ipEn = ip, ahora
+	}
+	r, ok := Responder(pide, c.Nombre, c.ip)
+	if ok {
+		c.ultima = ahora
+	}
+	return r, ok
+}
+
+// preguntaPor: a question (not an answer) asking for the A record of nombre.
+func preguntaPor(pide []byte, nombre string) bool {
+	var p dnsmessage.Parser
+	h, err := p.Start(pide)
+	if err != nil || h.Response {
+		return false
+	}
+	n := strings.TrimSuffix(nombre, ".") + "."
+	for range maxRegistros {
+		q, err := p.Question()
+		if err != nil {
+			return false
+		}
+		if (q.Type == dnsmessage.TypeA || q.Type == dnsmessage.TypeALL) && strings.EqualFold(q.Name.String(), n) {
+			return true
+		}
+	}
+	return false
 }
 
 // MSearch de SSDP: que se anuncie todo lo que hable UPnP.

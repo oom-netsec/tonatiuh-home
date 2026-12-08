@@ -198,3 +198,45 @@ func TestPuertaDeEnlace(t *testing.T) {
 		t.Fatal("una ruta por defecto sin puerta (punto a punto)")
 	}
 }
+
+// Audit 0.3: anunciar did work for every mDNS packet on the LAN (it reread the routes and interfaces each time) and answered without
+// a limit. Now: only questions for our name are looked at, the address is cached a minute, and at most one answer per second
+// (RFC 6762 §6).
+func TestContestadorConRitmo(t *testing.T) {
+	q := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
+	q.StartQuestions()
+	q.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("tonatiuh.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	pide, _ := q.Finish()
+	o := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
+	o.StartQuestions()
+	o.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("otro.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	otro, _ := o.Finish()
+	ahora, buscadas := time.Unix(1_800_000_000, 0), 0
+	c := &Contestador{Nombre: "tonatiuh.local", Ahora: func() time.Time { return ahora },
+		IP: func() (netip.Addr, error) { buscadas++; return netip.MustParseAddr("192.0.2.61"), nil }}
+	for range 1000 {
+		if _, ok := c.Contestar(otro); ok {
+			t.Fatal("answered a question for another name")
+		}
+	}
+	if buscadas != 0 {
+		t.Fatal("looked up the address for packets that aren't for us:", buscadas)
+	}
+	n := 0
+	for range 100 {
+		if _, ok := c.Contestar(pide); ok {
+			n++
+		}
+	}
+	if n != 1 || buscadas != 1 {
+		t.Fatal("one answer per second, one lookup:", n, buscadas)
+	}
+	ahora = ahora.Add(1100 * time.Millisecond)
+	if _, ok := c.Contestar(pide); !ok || buscadas != 1 {
+		t.Fatal("a second later it answers again, with the cached address:", buscadas)
+	}
+	ahora = ahora.Add(2 * time.Minute)
+	if r, ok := c.Contestar(pide); !ok || buscadas != 2 || len(r) == 0 {
+		t.Fatal("the address is looked up again after a minute:", buscadas)
+	}
+}

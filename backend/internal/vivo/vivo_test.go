@@ -652,3 +652,19 @@ func TestSSIDVecinoLimpio(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+// Audit 0.3: the computers' maps were never emptied: a MAC that stops publishing (the block changed, the computer is gone) stayed
+// forever. After a day without saying anything, it leaves.
+func TestPCsQueYaNoHablanSalen(t *testing.T) {
+	x := nuevo(t)
+	x.manda(lectura.PC, lectura.DatosPC{MAC: mac(60), CPU: new(1.0), Leido: x.ahora})
+	x.ahora = x.ahora.Add(25 * time.Hour)
+	x.manda(lectura.PC, lectura.DatosPC{MAC: mac(61), CPU: new(2.0), Leido: x.ahora})
+	f := x.v.Foto()
+	if _, hay := f.PCs[mac(60)]; hay || len(f.PCs) != 1 {
+		t.Fatalf("%+v", f.PCs)
+	}
+	if _, hay := f.PCsEscucha[mac(60)]; hay {
+		t.Fatalf("%+v", f.PCsEscucha)
+	}
+}

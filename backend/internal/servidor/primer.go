@@ -67,8 +67,8 @@ func (s *Servidor) PrimerArranque(context.Context, api.PrimerArranqueRequestObje
 	return api.PrimerArranque200JSONResponse{Pendiente: s.Primer.Pendiente(), HuellaCA: h}, nil
 }
 
-func (s *Servidor) ReclamarPrimerArranque(_ context.Context, q api.ReclamarPrimerArranqueRequestObject) (api.ReclamarPrimerArranqueResponseObject, error) {
-	f, vence, err := s.Primer.Reclamar(q.Body.Codigo)
+func (s *Servidor) ReclamarPrimerArranque(ctx context.Context, q api.ReclamarPrimerArranqueRequestObject) (api.ReclamarPrimerArranqueResponseObject, error) {
+	f, vence, err := s.Primer.Reclamar(q.Body.Codigo, s.actor(ctx).Desde) // the limit is per origin (audit 0.3)
 	if err != nil {
 		return nil, err
 	}

@@ -333,6 +333,7 @@ lugar.wifi_tplink: {datos: {}, texto: "Wi-Fi del TP-Link"}
 lugar.tplink: {datos: {}, texto: "vía TP-Link"}
 tplink.sin_senal: {datos: {}, texto: "El TP-Link no da la señal"}
 fuente.sondas.puerta: {datos: {ip: ip}, texto: "El inventario no tiene equipos que vigilar: se mide la puerta de enlace ({ip})"}
+fuente.syslog.descartados: {datos: {ajenos: entero, descartados: entero}, texto: "Sin guardar desde que arrancó: {ajenos} de equipos que no están en el inventario y {descartados} de depuración o de más"}
 fuente.sondas.nada: {datos: {}, texto: "Nada que medir: el inventario no tiene equipos que vigilar y no se conoce la puerta de enlace"}
 tplink.ocupado: {datos: {}, texto: "Hay otra sesión de administrador abierta en el TP-Link: no se expulsa; se reintenta en la siguiente vuelta"}
 tplink.bloqueado: {datos: {}, texto: "El TP-Link bloqueó la entrada por demasiados intentos (2 h): no se reintenta hasta que pase"}

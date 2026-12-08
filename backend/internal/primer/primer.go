@@ -24,13 +24,21 @@ const (
 	ArchivoCodigo = "primer-arranque.txt"  // el código en claro, solo para el host (instalador y «tonatiuh estado»)
 	archivoEstado = "primer-arranque.json" // su hash y si ya se terminó
 
-	alfabeto  = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // sin 0, O, 1, I ni L
-	largo     = 8
-	vida      = 24 * time.Hour
-	vidaFicha = 30 * time.Minute
-	fallosMax = 5
-	bloqueo   = 15 * time.Minute
+	alfabeto     = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // sin 0, O, 1, I ni L
+	largo        = 8
+	vida         = 24 * time.Hour
+	vidaFicha    = 30 * time.Minute
+	fallosMax    = 5   // per origin (audit 0.3: it used to be for everyone, so any device on the LAN could lock the owner out)
+	fallosGlobal = 100 // from all origins within bloqueo: 31⁸ codes, so this gets nowhere, and a device changing its IP still waits
+	maxOrigenes  = 1024
+	bloqueo      = 15 * time.Minute
 )
+
+// intentos of one origin.
+type intentos struct {
+	fallos int
+	hasta  time.Time // locked until
+}
 
 type estado struct {
 	Hash      string `json:"hash"`
@@ -44,12 +52,14 @@ type Primer struct {
 	carpeta string
 	ahora   func() time.Time
 
-	mu     sync.Mutex
-	e      estado
-	fallos int
-	hasta  time.Time // bloqueado hasta, para todos
-	ficha  [32]byte  // hash de la vigente; cero = ninguna
-	vence  time.Time
+	mu       sync.Mutex
+	e        estado
+	fallos   int       // from every origin, since desde
+	desde    time.Time // when the global count started
+	hasta    time.Time // bloqueado hasta, para todos (past fallosGlobal)
+	origenes map[string]*intentos
+	ficha    [32]byte // hash de la vigente; cero = ninguna
+	vence    time.Time
 }
 
 // Abrir lee el estado, o lo crea con un código nuevo. hayAdmin: ya hay una cuenta admin (la CLI), así que no hay asistente.
@@ -134,15 +144,37 @@ func hecho() error {
 }
 
 // Reclamar cambia el código por una ficha de un uso. 5 fallos seguidos bloquean 15 minutos para todos.
-func (p *Primer) Reclamar(codigo string) (string, time.Time, error) {
+func (p *Primer) Reclamar(codigo, origen string) (string, time.Time, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	ahora := p.ahora()
+	if p.origenes == nil {
+		p.origenes = map[string]*intentos{}
+	}
+	o := p.origenes[origen]
+	if o == nil {
+		for k, x := range p.origenes { // bounded: the ones whose lock is over go first
+			if len(p.origenes) < maxOrigenes {
+				break
+			}
+			if !ahora.Before(x.hasta) {
+				delete(p.origenes, k)
+			}
+		}
+		o = &intentos{}
+		if len(p.origenes) < maxOrigenes {
+			p.origenes[origen] = o
+		}
+	}
+	hasta := p.hasta
+	if o.hasta.After(hasta) {
+		hasta = o.hasta
+	}
 	switch {
 	case p.e.Terminado:
 		return "", time.Time{}, hecho()
-	case ahora.Before(p.hasta):
-		s := int(math.Ceil(p.hasta.Sub(ahora).Seconds()))
+	case ahora.Before(hasta):
+		s := int(math.Ceil(hasta.Sub(ahora).Seconds()))
 		return "", time.Time{}, fallo.Demasiados("Demasiados intentos: espera %d s", s).T("error.primer_arranque.tope", "segundos", s).Con(map[string]any{"segundos": s})
 	case ahora.Sub(time.Unix(p.e.Creado, 0)) >= vida:
 		return "", time.Time{}, fallo.SinSesion("codigo_vencido", "El código venció: crea la cuenta desde la consola, como dice el manual de instalación").T("error.primer_arranque.vencido")
@@ -151,12 +183,18 @@ func (p *Primer) Reclamar(codigo string) (string, time.Time, error) {
 	}
 	h := sha256.Sum256([]byte(strings.ToUpper(strings.TrimSpace(codigo))))
 	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(h[:])), []byte(p.e.Hash)) != 1 {
-		if p.fallos++; p.fallos >= fallosMax {
+		if o.fallos++; o.fallos >= fallosMax {
+			o.fallos, o.hasta = 0, ahora.Add(bloqueo)
+		}
+		if ahora.Sub(p.desde) >= bloqueo {
+			p.fallos, p.desde = 0, ahora
+		}
+		if p.fallos++; p.fallos >= fallosGlobal {
 			p.fallos, p.hasta = 0, ahora.Add(bloqueo)
 		}
 		return "", time.Time{}, fallo.SinSesion("codigo", "Ese código no es").T("error.primer_arranque.codigo")
 	}
-	p.fallos = 0
+	o.fallos = 0
 	f := rand.Text() + rand.Text() // 52 caracteres base32, 260 bits
 	p.ficha, p.vence = sha256.Sum256([]byte(f)), ahora.Add(vidaFicha)
 	return f, p.vence, nil

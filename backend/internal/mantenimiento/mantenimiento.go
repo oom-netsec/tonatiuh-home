@@ -152,7 +152,14 @@ type Respaldo struct {
 	Taller string
 	// Carpetas also go into the copy, read in place: name inside the copy → folder (audit 0.3 D5). One that doesn't exist is skipped.
 	Carpetas map[string]string
+	// Dias of the month with a copy; empty: 1 and 15. Besides, a file named Pedir next to the copies asks for one now (audit 0.3).
+	Dias []int
+	// HoraBuena: whether the clock can be trusted to prune (a clock ahead would delete every copy); nil, always (audit 0.3).
+	HoraBuena func() (bool, error)
 }
+
+// Pedir: leaving a file with this name next to the copies asks for a copy now; it is removed once done.
+const Pedir = "pedir"
 
 // limpiar what a run that died halfway left behind: plain-text folders and half-written copies.
 func (r Respaldo) limpiar() error {
@@ -174,7 +181,7 @@ func (r Respaldo) limpiar() error {
 	return errors.Join(errs...)
 }
 
-var copia = regexp.MustCompile(`^(\d{8})\.tar\.gz\.age$`)
+var copia = regexp.MustCompile(`^(\d{8})(?:-\d{6})?\.tar\.gz\.age$`) // a copy asked for carries its time
 
 // Correr si toca hoy y no se ha hecho. Dice si hizo una copia.
 func (r Respaldo) Correr(ctx context.Context) (bool, error) {
@@ -182,12 +189,21 @@ func (r Respaldo) Correr(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	ahora := r.Ahora()
-	if d := ahora.Day(); d != 1 && d != 15 {
-		return false, nil
-	}
 	final := filepath.Join(r.Destino, ahora.Format("20060102")+".tar.gz.age")
-	if _, err := os.Stat(final); err == nil {
-		return false, nil
+	_, pedida := os.Stat(filepath.Join(r.Destino, Pedir))
+	if pedida == nil {
+		final = filepath.Join(r.Destino, ahora.Format("20060102-150405")+".tar.gz.age")
+	} else {
+		dias := r.Dias
+		if len(dias) == 0 {
+			dias = []int{1, 15}
+		}
+		if !slices.Contains(dias, ahora.Day()) {
+			return false, nil
+		}
+		if _, err := os.Stat(final); err == nil {
+			return false, nil
+		}
 	}
 	var para []age.Recipient
 	for _, d := range r.Destinatarios {
@@ -230,6 +246,16 @@ func (r Respaldo) Correr(ctx context.Context) (bool, error) {
 	}
 	if err != nil {
 		return false, errors.Join(err, os.Remove(f.Name()))
+	}
+	if pedida == nil {
+		if err := os.Remove(filepath.Join(r.Destino, Pedir)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return true, err
+		}
+	}
+	if r.HoraBuena != nil {
+		if ok, err := r.HoraBuena(); err != nil || !ok {
+			return true, err
+		}
 	}
 	return true, r.podar(ahora)
 }

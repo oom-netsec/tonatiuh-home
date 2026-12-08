@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net"
 	"net/netip"
@@ -85,7 +86,11 @@ func (c *Copiador) copiar(ctx context.Context, origen int) ([]byte, error) {
 		snmp.Cambio{OID: columnaCopia(fila, 6), Valor: nombre}, snmp.Cambio{OID: columnaCopia(fila, 14), Valor: 4}); err != nil {
 		return nil, err
 	}
-	return r.esperar(ctx)
+	d, err := r.esperar(ctx)
+	if r.ignorados > 0 { // TFTP can't prove who sent a packet: what didn't fit is at least counted
+		slog.Warn("tftp: packets ignored during a configuration copy (another address, port or file name)", "ignored", r.ignorados, "switch", c.Switch)
+	}
+	return d, err
 }
 
 func (c *Copiador) miIP() (netip.Addr, error) {

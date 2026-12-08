@@ -231,3 +231,64 @@ func TestRespaldoLlevaLasCarpetas(t *testing.T) {
 		t.Fatal(hay)
 	}
 }
+
+// Audit 0.3: the encrypted copy only ran on days 1 and 15. The days can be configured, and a copy can be asked for at any time by
+// leaving a file named «pedir» next to the copies (the host's CLI does it); it is removed when the copy is done.
+func TestRespaldoDiasYAPedido(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	dia := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	destino := filepath.Join(d, "copias")
+	r := Respaldo{Destino: destino, Destinatarios: []string{id.Recipient().String()}, Dias: []int{7, 21}, Ahora: func() time.Time { return dia },
+		Preparar: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
+	if hizo, err := r.Correr(t.Context()); hizo || err != nil {
+		t.Fatal("day 1 isn't one of its days:", hizo, err)
+	}
+	dia = time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC)
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal("day 7 is:", hizo, err)
+	}
+	dia = time.Date(2026, 12, 9, 14, 30, 5, 0, time.UTC)
+	os.WriteFile(filepath.Join(destino, Pedir), nil, 0o600)
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal("asked for:", hizo, err)
+	}
+	if _, err := os.Stat(filepath.Join(destino, Pedir)); err == nil {
+		t.Fatal("the request stays")
+	}
+	if _, err := os.Stat(filepath.Join(destino, "20261209-143005.tar.gz.age")); err != nil {
+		t.Fatal("named with its time:", err)
+	}
+	dia = dia.AddDate(1, 0, 0) // a year later both are older than 6 months
+	os.WriteFile(filepath.Join(destino, Pedir), nil, 0o600)
+	r.Correr(t.Context())
+	if l, _ := os.ReadDir(destino); len(l) != 1 {
+		t.Fatal("copies asked for are pruned like the others:", l)
+	}
+}
+
+// Audit 0.3: pruning the copies didn't pass the clock guard: a clock a year ahead would delete every copy. Without a trusted
+// clock, nothing is pruned.
+func TestPodarCopiasConLaGuardiaDelReloj(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	destino := filepath.Join(d, "copias")
+	os.MkdirAll(destino, 0o700)
+	os.WriteFile(filepath.Join(destino, "20261201.tar.gz.age"), nil, 0o600)
+	confiable := false
+	r := Respaldo{Destino: destino, Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return time.Date(2028, 1, 1, 3, 0, 0, 0, time.UTC) },
+		HoraBuena: func() (bool, error) { return confiable, nil },
+		Preparar:  func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	if _, err := os.Stat(filepath.Join(destino, "20261201.tar.gz.age")); err != nil {
+		t.Fatal("pruned with a clock that isn't trusted")
+	}
+	confiable = true
+	os.WriteFile(filepath.Join(destino, Pedir), nil, 0o600)
+	r.Correr(t.Context())
+	if _, err := os.Stat(filepath.Join(destino, "20261201.tar.gz.age")); err == nil {
+		t.Fatal("with a trusted clock, it is pruned")
+	}
+}

@@ -137,7 +137,13 @@ Al terminar, el asistente deja de existir. Lo primero que ves es «En tu red»: 
 | `sudo tonatiuh crear-admin <usuario>` | Crea otro administrador si perdiste el acceso (pide la contraseña). |
 | `sudo tonatiuh desinstalar [--borrar-datos]` | Deshace la instalación (abajo). |
 
-Las **copias cifradas** (días 1 y 15, seis meses) las hace el propio Tonatiuh en `/opt/tonatiuh/copias`, solo si le das una o más llaves públicas de [age](https://age-encryption.org) en `copias.destinatarios` de `/opt/tonatiuh/config/nucleo.json`. Sin llaves no copia nada: nunca guarda una copia sin cifrar.
+Las **copias cifradas** (días 1 y 15, seis meses) las hace el propio Tonatiuh en `/opt/tonatiuh/copias`, solo si le das una o más llaves públicas de [age](https://age-encryption.org) en `copias.destinatarios` de `/opt/tonatiuh/config/nucleo.json`. Sin llaves no copia nada: nunca guarda una copia sin cifrar. Los días se cambian con `copias.dias` (por ejemplo `[1, 8, 15, 22]`), y una copia se pide en cualquier momento dejando un archivo `pedir` junto a las copias:
+
+```bash
+sudo touch /opt/tonatiuh/copias/pedir
+```
+
+En menos de un minuto aparece la copia (con la hora en su nombre) y el archivo `pedir` se borra. Las copias de más de 6 meses se podan solo cuando la hora del equipo es de fiar.
 
 Qué lleva cada uno:
 - `tonatiuh respaldar` lleva todo, también el almacén del recolector: las contraseñas de las cámaras y los secretos de los aparatos agregados, cifrados, junto con su llave (`conectores-secretos.llave`). Por eso restaura completo.

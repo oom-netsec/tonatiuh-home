@@ -1,6 +1,6 @@
 #!/bin/bash
 # Revisa una imagen de SD ya armada, montada de solo lectura: trae el paquete de Tonatiuh de su versión, la unidad de primer arranque
-# (habilitada) y su guion, el motor (docker, compose e iptables), y nada de la casa ni secretos: el guardián con la lista negra sobre
+# (habilitada) y su guion (el motor no: lo instala el primer arranque), y nada de la casa ni secretos: el guardián con la lista negra sobre
 # lo que podría traerlos (lo nuestro, etc, boot, root, home y lo de cloud-init) y ninguna llave privada ni llave SSH de host
 # (una imagen compartida no puede traer llaves: serían las mismas en todas las Pi).
 # Uso: TONATIUH_LISTA_NEGRA=<archivo> revisar.sh <tonatiuh-<versión>-raspberrypi-arm64.img.xz>   (sudo sin contraseña: loop y montar)
@@ -24,10 +24,6 @@ grep -qx "version=$v" "$M/opt/tonatiuh-paquete/$v/version.txt" 2>/dev/null && [ 
 [ -f "$M/etc/systemd/system/tonatiuh-primer-arranque.service" ] && [ -L "$M/etc/systemd/system/multi-user.target.wants/tonatiuh-primer-arranque.service" ] &&
   cmp -s "$aqui/tonatiuh-primer-arranque.service" "$M/etc/systemd/system/tonatiuh-primer-arranque.service" && bien "la unidad de primer arranque, habilitada" || mal "sin la unidad de primer arranque habilitada"
 cmp -s "$aqui/primer-arranque.sh" "$M/usr/local/lib/tonatiuh/primer-arranque.sh" && bien "su guion" || mal "sin el guion de primer arranque"
-for b in usr/bin/docker usr/sbin/dockerd usr/bin/docker-compose usr/sbin/iptables; do [ -e "$M/$b" ] || mal "sin /$b"; done
-[ -L "$M/etc/systemd/system/multi-user.target.wants/docker.service" ] || [ -L "$M/etc/systemd/system/sockets.target.wants/docker.socket" ] &&
-  bien "el motor (docker, compose e iptables), habilitado" || mal "docker no queda habilitado al arrancar"
-[ ! -e "$M/usr/sbin/policy-rc.d" ] && bien "sin el bloqueo de servicios del armado" || mal "quedó /usr/sbin/policy-rc.d (los servicios no arrancarían)"
 [ ! -e "$M/opt/tonatiuh" ] && bien "Tonatiuh sin instalar (lo instala el primer arranque)" || mal "ya trae /opt/tonatiuh"
 
 # ninguna llave: ni SSH de host ni privadas en lo que no es de un paquete del sistema

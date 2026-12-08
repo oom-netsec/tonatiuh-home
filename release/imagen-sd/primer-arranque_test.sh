@@ -19,6 +19,8 @@ I
   printf '#!/bin/sh\necho "systemctl $*" >>"$E/log"\n' >"$F/systemctl"
   printf '#!/bin/sh\necho "curl $*" >>"$E/log"\necho %s\n' "'{\"huellaCA\":\"0123abcd\",\"pendiente\":true}'" >"$F/curl"
   printf '#!/bin/sh\nexit 0\n' >"$F/sleep"
+  # ip de mentira: con red, una ruta por defecto (salvo que $E/sinred exista)
+  printf '#!/bin/sh\n[ -e "$E/sinred" ] || echo "default via 192.0.2.1 dev eth0"\n' >"$F/ip"
   chmod +x "$F"/*
 }
 correr() { env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/imagen-sd/primer-arranque.sh" >"$tmp/s" 2>&1; }
@@ -26,7 +28,7 @@ a() { cat "$S/boot/firmware/tonatiuh-primer-arranque.txt" 2>/dev/null; }
 
 preparar 0
 correr && bien "sale bien" || mal "salió mal: $(tail -2 "$tmp/s")"
-grep -q '^instalar --si --cortafuegos no$' "$E/log" && bien "instala del paquete local, sin preguntar" || mal "instalar: $(grep instalar "$E/log")"
+grep -q '^instalar --si --instalar-motor --cortafuegos no$' "$E/log" && bien "instala del paquete local, con el motor, sin preguntar" || mal "instalar: $(grep instalar "$E/log")"
 a | grep -q 'QWERTY23' && a | grep -q '0123abcd' && a | grep -q 'https://tonatiuh.local' && bien "código, huella y dirección en /boot/firmware" || mal "archivo: $(a)"
 a | grep -q '192.0.2.10' && bien "y la IP, por si tonatiuh.local no resuelve" || mal "sin la IP: $(a)"
 grep -q 'systemctl disable tonatiuh-primer-arranque.service' "$E/log" && bien "se deshabilita al terminar" || mal "no se deshabilitó"
@@ -38,6 +40,17 @@ correr && mal "con instalar fallando debía salir mal" || bien "si instalar fall
 a | grep -q 'el motor no contesta' && bien "y deja escrito el error en /boot/firmware" || mal "sin el error: $(a)"
 ! grep -q 'systemctl disable' "$E/log" && [ -d "$S/opt/tonatiuh-paquete" ] && bien "sin deshabilitarse ni borrar el paquete" || mal "se deshabilitó o borró tras fallar"
 correr && a | grep -q 'QWERTY23' && grep -q 'systemctl disable' "$E/log" && bien "la siguiente vez retoma y termina" || mal "no retomó: $(a)"
+
+# sin red (ni cable ni Wi-Fi): la nota lo dice, no se intenta instalar y la unidad reintenta; con red, sigue
+preparar 0; touch "$E/sinred"
+correr && mal "sin red debía salir mal" || bien "sin red sale mal (la unidad lo reintenta)"
+a | grep -q 'conecta la Pi a internet' && a | grep -qi 'connect the Pi to the internet' && bien "y la nota pide conectarla a internet (es y en)" || mal "nota sin red: $(a)"
+! grep -q '^instalar' "$E/log" && bien "sin intentar instalar" || mal "intentó instalar sin red"
+rm "$E/sinred"; correr && a | grep -q 'QWERTY23' && bien "con red, la siguiente vez termina" || mal "con red no terminó: $(a)"
+# el motor no se pudo bajar (un espejo caído o sin salida a internet): la nota también pide internet
+preparar 0
+printf '#!/bin/sh\necho "instalar $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-paquete/9.9.9/instalar.sh"
+correr; a | grep -q 'conecta la Pi a internet' && bien "si no pudo bajar el motor, también pide internet" || mal "sin internet para el motor: $(a)"
 
 # la unidad: de una sola vez, después de la red, reintenta si falla y nunca sin el paquete
 u=$R/release/imagen-sd/tonatiuh-primer-arranque.service

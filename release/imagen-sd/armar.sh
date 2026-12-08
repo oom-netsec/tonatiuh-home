@@ -11,7 +11,7 @@ aqui=$(cd "$(dirname "$0")" && pwd); raiz=$(cd "$aqui/../.." && pwd)
 paquete=$(readlink -f "${1:?uso: armar.sh <tonatiuh-<versión>.tar.gz>}")
 v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p'); [ -n "$v" ] || { echo "el paquete no dice su versión" >&2; exit 1; }
 cache=$HOME/.cache/tonatiuh-producto; base=$cache/vm/raspios-trixie-arm64.xz
-read -r suma _ url < <(grep ' raspios-trixie-arm64 ' "$raiz/release/matriz/imagenes.sha256")
+read -r suma _ url < <(grep ' raspios-trixie-arm64 ' "${TONATIUH_IMAGENES:-$raiz/release/matriz/imagenes.sha256}")   # otra, solo en las pruebas
 case $url in https://downloads.raspberrypi.com/*) ;; *) echo "la imagen base solo se baja de downloads.raspberrypi.com: $url" >&2; exit 1 ;; esac
 command -v qemu-aarch64-static >/dev/null || [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] || { echo "falta qemu-user-static (Fedora: qemu-user-static-aarch64) para el chroot arm64" >&2; exit 1; }
 
@@ -31,10 +31,11 @@ limpiar() { # al revés de como se montó; nunca deja montajes ni el loop
 trap limpiar EXIT
 xz -dc "$base" >"$img"
 truncate -s +1536M "$img"   # espacio para el motor y el paquete; al primer arranque, Raspberry Pi OS agranda la partición a la tarjeta
-conectar() {
-  loop=$(sudo losetup -fP --show "$img")
-  [[ $loop =~ ^/dev/loop[0-9]+$ ]] && [ "$(sudo losetup -nO BACK-FILE "$loop" | sed 's/ (deleted)$//')" = "$(readlink -f "$img")" ] ||
-    { echo "el loop $loop no es el de la imagen: no se toca nada" >&2; exit 1; }
+conectar() { # el loop se da por nuestro (y el trap lo suelta) solo si su archivo es esta imagen
+  local l; l=$(sudo losetup -fP --show "$img")
+  [[ $l =~ ^/dev/loop[0-9]+$ ]] && [ "$(sudo losetup -nO BACK-FILE "$l" | sed 's/ (deleted)$//')" = "$(readlink -f "$img")" ] ||
+    { echo "el loop $l no es el de la imagen: no se toca nada" >&2; exit 1; }
+  loop=$l
 }
 conectar
 sudo parted -s "$loop" resizepart 2 100%

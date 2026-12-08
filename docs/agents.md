@@ -1,6 +1,6 @@
 # Agents: how a PC tells Tonatiuh how it's doing
 
-*Español: [../agentes.md](../agentes.md)*
+*Español: [es/agentes.md](es/agentes.md)*
 
 An **agent** is a small program that runs on a PC or server at home and publishes, every minute, how that machine is doing: CPU, RAM, disks, services and patches. Tonatiuh shows it on the device's page and warns when something goes down.
 

@@ -1,11 +1,11 @@
-// Capturas del manual (docs/capturas): solo del simulador, con datos de ejemplo. PNG de Chromium (sin EXIF). Pide `npm run build` antes.
+// Manual screenshots (docs/screenshots in English, docs/es/capturas in Spanish): solo del simulador, con datos de ejemplo. PNG de Chromium (sin EXIF). Pide `npm run build` antes.
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { crear } from '../simulador/servidor.mjs';
 import { servir } from './servir.mjs';
 
-const SALIDA = fileURLToPath(new URL('../../docs/capturas/', import.meta.url));
+const SALIDA = { en: fileURLToPath(new URL('../../docs/screenshots/', import.meta.url)), es: fileURLToPath(new URL('../../docs/es/capturas/', import.meta.url)) };
 const abre = (s) => new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(s.address().port)));
 
 /** nombre, ruta, ¿con sesión?, lo que se hace antes de la foto */
@@ -35,7 +35,7 @@ const sim = crear().servidor, pa = await abre(sim), web = servir(`http://127.0.0
 const nav = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium-browser' });
 try {
   for (const idioma of ['es', 'en']) {
-    const dir = idioma === 'es' ? SALIDA : `${SALIDA}en/`;
+    const dir = SALIDA[idioma];
     mkdirSync(dir, { recursive: true });
     await fetch(`http://127.0.0.1:${pa}/__sim`, { method: 'POST', body: JSON.stringify({ primerArranque: true, silencio: true }) });
     const ctx = await nav.newContext({ viewport: { width: 1280, height: 800 }, locale: idioma, timezoneId: 'UTC', reducedMotion: 'reduce' });

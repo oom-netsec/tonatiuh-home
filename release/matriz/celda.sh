@@ -100,14 +100,14 @@ pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev
 instalar() { "${S[@]}" "cd /root && env $proxy_env sh $v/instalar.sh --si --instalar-motor --cortafuegos si" >>"$T/instalar.log" 2>&1; }
 instalar; e=$? kernel=
 # Arch: si su -Syu trajo un kernel nuevo, el instalador para con 3 y pide reiniciar y repetir la misma orden; eso hace un usuario
-if [ $e = 3 ] && grep -q 'Arch actualizó el kernel' "$T/instalar.log"; then
+if [ $e = 3 ] && grep -qE 'Arch actualizó el kernel|Arch updated the kernel' "$T/instalar.log"; then
   b1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id'); "${S[@]}" 'reboot' >/dev/null 2>&1; sleep 20
   esperar 900 "${S[@]}" true || rojo "no volvió del reinicio que pidió el kernel nuevo"
   [ "$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')" != "$b1" ] || rojo "no se reinició para el kernel nuevo (mismo boot_id)"
   instalar; e=$? kernel="; kernel nuevo: reinició a la mitad y repitió la orden ($("${S[@]}" 'uname -r'))"
 fi
 [ $e = 0 ] || rojo "instalar falló: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
-grep -q '^Listo: https://' "$T/instalar.log" || rojo "instalar no dijo «Listo»"
+grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || rojo "instalar no dijo «Listo» ni «Ready»"
 motor=$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; [ "$TONATIUH_MOTOR" = docker ] && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null)
 [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
 bien "instalado" "$motor; instalar dijo «Listo»$kernel"
@@ -115,7 +115,7 @@ bien "instalado" "$motor; instalar dijo «Listo»$kernel"
 esperar 300 sano || rojo "la portada o /viva no contestan"
 bien "portada y API" "portada 200 y /api/v1/viva 200"
 
-codigo=$("${S[@]}" 'tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
+codigo=$("${S[@]}" 'tonatiuh estado' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
 [ -n "$codigo" ] || rojo "tonatiuh estado no dio el código de un uso"
 ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo\"}" | jq -r .ficha)
 [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"

@@ -3,61 +3,60 @@
 </p>
 
 <p align="center">
-  <b>Panel de red para tu casa: ve qué hay en tu red y cómo va tu internet, sin configurar nada.</b>
+  <b>A network dashboard for your home: see what's on your network and how your internet is doing, with nothing to configure.</b>
 </p>
 
 <p align="center">
-  <a href="#instalar">Instalar</a> ·
-  <a href="docs/usuario.md">Manual de uso</a> ·
-  <a href="docs/instalacion.md">Manual de instalación</a> ·
-  <a href="README.en.md"><b>English</b></a>
+  <a href="#install">Install</a> ·
+  <a href="docs/user.md">User guide</a> ·
+  <a href="README.es.md"><b>Español</b></a>
 </p>
 
 <p align="center">
-  <img src="docs/capturas/portada.png" alt="La portada de Tonatiuh" width="820">
+  <img src="docs/screenshots/portada.png" alt="Tonatiuh's home page" width="820">
 </p>
 
-Tonatiuh es una página que abres en el navegador de tu computadora, tableta o teléfono. Corre en **tu** equipo (una PC vieja, un servidor o una Raspberry Pi), sin nubes ni cuentas de nadie. Nada de tu red sale de tu casa; solo la prueba de velocidad y la de internet salen, y la de velocidad la decides tú en el primer arranque.
+Tonatiuh is a web page you open in the browser of your computer, tablet or phone. It runs on **your** machine (an old PC, a server or a Raspberry Pi), with no cloud and no third-party accounts. Nothing about your network leaves your home; only the speed test and the internet check go out, and you decide on the speed test at first start.
 
-## Qué hace
+## What it does
 
-- **«En tu red», sin configurar nada.** Desde el primer minuto ves cada aparato conectado a tu casa: su dirección, su fabricante, si está en línea ahora y cuándo se vio por última vez. Lo nuevo entra a tu inventario solo cuando tú lo apruebas.
-- **La salud de tu internet y de tu router.** Latencia, pérdida y velocidad; si el router se cae, te avisa. Un informe de cuánto tiempo estuviste sin internet y **de quién fue la culpa** (del proveedor o de tu casa), listo para imprimir y reclamar.
-- **Tus cámaras ONVIF y RTSP** en una sola pantalla, con el video apagado hasta que lo pides para cuidar tu red.
-- **«Agregar aparato», con *Probar conexión*.** Para técnicos: switches y Wi-Fi Cisco, TP-Link, impresoras 3D Bambu, impresoras por IPP y computadoras con su agente MQTT. Escribes sus datos, pruebas que lee bien y lo guardas; se pone a trabajar al instante, sin reiniciar nada.
-- **«Pared» con el plano de tu casa.** Sube tu propio plano y acomoda tus aparatos encima, piso por piso, para una pantalla fija en la pared.
-- **Mirar nunca cambia nada.** Lo que sí cambia algo en un aparato (bloquear a alguien del Wi-Fi, apagar un puerto) pide un **PIN** y queda en la **bitácora**: quién, cuándo y qué pasó.
+- **"On your network", with nothing to configure.** From the first minute you see every device connected at home: its address, its manufacturer, whether it is online now and when it was last seen. New devices join your inventory only when you approve them.
+- **The health of your internet and your router.** Latency, loss and speed; if the router goes down, it tells you. A report of how long you were offline and **whose fault it was** (your ISP's or your home's), ready to print and send to your ISP.
+- **Your ONVIF and RTSP cameras** on one screen, with video off until you ask for it, to spare your network.
+- **"Add device", with *Test connection*.** For technicians: Cisco switches and Wi-Fi, TP-Link, Bambu 3D printers, IPP printers and computers with their MQTT agent. Enter its details, test that it reads, and save it; it starts working right away, with no restart.
+- **"Wall" with your own floor plan.** Upload your floor plan and place your devices on it, floor by floor, for a screen on the wall.
+- **Looking never changes anything.** Anything that does change a device (blocking someone from the Wi-Fi, turning a port off) asks for a **PIN** and goes into the **log**: who, when and what happened.
 
 <p align="center">
-  <img src="docs/capturas/en-tu-red.png" alt="La pantalla «En tu red»" width="820">
+  <img src="docs/screenshots/en-tu-red.png" alt="The &quot;On your network&quot; screen" width="820">
 </p>
 
-## Dónde corre
+## Where it runs
 
-En cualquiera de estos Linux, en contenedores con **Docker o Podman** (si no tienes ninguno, el instalador ofrece ponerlo):
+On any of these Linux distributions, in containers with **Docker or Podman** (if you have neither, the installer offers to set one up):
 
-| Linux | PC (amd64) | ARM (arm64) | Motor |
+| Linux | PC (amd64) | ARM (arm64) | Engine |
 |---|:-:|:-:|---|
-| Debian 12 y 13 | ✅ | ✅ | Docker |
-| Ubuntu 24.04 y 26.04 LTS | ✅ | ✅ | Docker |
-| Fedora 44 y 45 | ✅ | ✅ | Podman |
-| AlmaLinux 9 y 10, Rocky Linux 10 | ✅ | ✅ | Podman |
+| Debian 12 and 13 | ✅ | ✅ | Docker |
+| Ubuntu 24.04 and 26.04 LTS | ✅ | ✅ | Docker |
+| Fedora 44 and 45 | ✅ | ✅ | Podman |
+| AlmaLinux 9 and 10, Rocky Linux 10 | ✅ | ✅ | Podman |
 | Arch Linux | ✅ | — | Docker |
 | openSUSE Tumbleweed | ✅ | ✅ | Podman |
-| Alpine (estable, con OpenRC) | ✅ | ✅ | Docker |
-| Raspberry Pi OS 64 bits, en Raspberry Pi 4 y 5 | — | ✅ | Docker |
+| Alpine (current stable, with OpenRC) | ✅ | ✅ | Docker |
+| Raspberry Pi OS 64-bit, on Raspberry Pi 4 and 5 | — | ✅ | Docker |
 
-Para una casa bastan **1 GB de memoria libre y 2 GB de disco**; todo junto usa como máximo 750 MB de memoria.
+For a home, **1 GB of free memory and 2 GB of disk** are enough; everything together uses at most 750 MB of memory.
 
-## Instalar
+## Install
 
-Descarga `tonatiuh-0.3.0.tar.gz` y su suma, `tonatiuh-0.3.0.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+Download `tonatiuh-0.3.0.tar.gz` and its checksum, `tonatiuh-0.3.0.tar.gz.sha256`, from the [Releases](../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
 
 ```bash
 sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
 ```
 
-Descomprímelo y corre el instalador como root:
+Unpack it and run the installer as root:
 
 ```bash
 tar xzf tonatiuh-0.3.0.tar.gz
@@ -67,72 +66,72 @@ tar xzf tonatiuh-0.3.0.tar.gz
 sudo ./0.3.0/instalar.sh
 ```
 
-Primero detecta tu sistema y te muestra **el plan, paso por paso**; luego pregunta «¿Sigo?». Si contestas que no, no toca nada. Para ver solo el plan:
+It first detects your system and shows you **the plan, step by step**; then it asks before going on («¿Sigo?»). If you say no, it touches nothing. To see only the plan:
 
 ```bash
 sudo ./0.3.0/instalar.sh --plan
 ```
 
-Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--puerto-https 8443 --puerto-http 8080`). Todas las opciones están en el [manual de instalación](docs/instalacion.md).
+Everything it installs lives in `/opt/tonatiuh`, and it records each thing it adds so it can remove it. If ports 80 or 443 are taken, it tells you beforehand and suggests others (`--puerto-https 8443 --puerto-http 8080`). The installer speaks Spanish for now; all its options are in the [installation guide](docs/installation.md).
 
-### Raspberry Pi: la imagen lista
+### Raspberry Pi: the ready-made image
 
-¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal; necesita internet una vez, para bajar el motor. **Beta:** probada por partes (el contenido de la imagen y el primer arranque en una Pi real), todavía no grabada en una tarjeta de punta a punta. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-primer-arranque.txt` (o, por SSH, `cat /boot/firmware/tonatiuh-primer-arranque.txt`). Paso por paso: [grabar la imagen](docs/instalacion.md#raspberry-pi-grabar-la-imagen).
+Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal; it needs the internet once, to download the container engine. **Beta:** tested in parts (the image's contents and the first start on a real Pi), not yet written to a card end to end. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-primer-arranque.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-primer-arranque.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
 
-### El primer arranque
+### First start
 
-Al terminar, el instalador te da dos cosas: **la dirección** (`https://tonatiuh.local` o `https://<IP de tu equipo>`) y un **código de un uso** de 8 letras y números.
+When it finishes, the installer gives you two things: **the address** (`https://tonatiuh.local` or `https://<your machine's IP>`) and an 8-character **one-time code**.
 
-1. Abre la dirección en el navegador. La primera vez avisará que la conexión «no es privada»: es normal, el certificado lo hizo tu propio servidor. El asistente te da una **huella** para comprobar que es tu Tonatiuh ([cómo](docs/usuario.md#2-el-aviso-del-navegador-y-la-huella)).
-2. Escribe el código de un uso. Elige idioma, crea tu cuenta de administrador y tu PIN. Listo.
+1. Open the address in your browser. The first time it will warn that the connection "is not private": that's expected, your own server made the certificate. The wizard gives you a **fingerprint** to check it is your Tonatiuh ([how](docs/user.md#2-the-browser-warning-and-the-fingerprint)).
+2. Enter the one-time code. Pick a language, create your admin account and your PIN. Done.
 
-¿Perdiste el código? En el servidor, `sudo tonatiuh estado` lo vuelve a mostrar. Sirve una sola vez y vence a las 24 horas: nadie más en tu Wi-Fi puede quedarse con el panel sin él.
+Lost the code? On the server, `sudo tonatiuh estado` shows it again. It works only once and expires after 24 hours: nobody else on your Wi-Fi can take over the dashboard without it.
 
-### El día a día
+### Day to day
 
-| Para… | Escribe |
+| To… | Run |
 |---|---|
-| Ver si todo está bien (y el código de un uso) | `sudo tonatiuh estado` |
-| Ver qué pasó con un servicio | `sudo tonatiuh registro <servicio>` |
-| Levantar todo otra vez | `sudo tonatiuh recuperar` |
-| Guardar un respaldo completo | `sudo tonatiuh respaldar` |
-| Actualizar a una versión nueva | `sudo tonatiuh actualizar <carpeta del paquete nuevo>` |
-| Crear otro administrador si perdiste el acceso | `sudo tonatiuh crear-admin <usuario>` |
+| Check that everything is fine (and see the one-time code) | `sudo tonatiuh estado` |
+| See what happened to a service | `sudo tonatiuh registro <service>` |
+| Bring everything back up | `sudo tonatiuh recuperar` |
+| Save a full backup | `sudo tonatiuh respaldar` |
+| Update to a new version | `sudo tonatiuh actualizar <new package folder>` |
+| Create another admin if you lost access | `sudo tonatiuh crear-admin <user>` |
 
-### Desinstalar
+### Uninstall
 
 ```bash
 sudo tonatiuh desinstalar
 ```
 
-Muestra lo que va a deshacer y pide confirmación. Quita exactamente lo que la instalación anotó y nada que ya tuvieras; si el motor lo puso Tonatiuh y no tiene nada tuyo, también se va, y la red queda como estaba, sin reiniciar. Tus datos se quedan en `/opt/tonatiuh`; para borrarlos también:
+It shows what it will undo and asks for confirmation. It removes exactly what the installation recorded and nothing you already had; if Tonatiuh installed the container engine and it holds nothing of yours, the engine goes too, and the network is left as it was, with no reboot. Your data stays in `/opt/tonatiuh`; to delete it as well:
 
 ```bash
 sudo tonatiuh desinstalar --borrar-datos
 ```
 
-## Documentación
+## Documentation
 
-| Español | English | Qué trae |
-|---|---|---|
-| [Manual de uso](docs/usuario.md) | [User guide](docs/en/user.md) | Cada pantalla, con capturas. |
-| [Manual de instalación](docs/instalacion.md) | — (en español por ahora) | Opciones, respaldos, actualizar, desinstalar y qué hacer si algo falla. |
-| [Conectores](docs/conectores.md) | [Connectors](docs/en/connectors.md) | Qué aparatos lee y cómo agregar uno nuevo. |
-| [Agentes](docs/agentes.md) | [Agents](docs/en/agents.md) | Para que tus computadoras le cuenten a Tonatiuh cómo están. |
+| | |
+|---|---|
+| [User guide](docs/user.md) | Every screen, with screenshots. |
+| [Connectors](docs/connectors.md) | Which devices it reads and how to add a new one. |
+| [Agents](docs/agents.md) | So your computers can tell Tonatiuh how they are doing. |
+| [Installation guide](docs/installation.md) | Options, backups, updates, uninstalling, troubleshooting and the Raspberry Pi image. |
 
-## Estado
+## Status
 
-**0.3, en desarrollo; probado en 23 sistemas y en una Raspberry Pi real.** Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en [`release/novedades.json`](release/novedades.json).
+**0.3, in development; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/novedades.json`](release/novedades.json).
 
-**Hoja de ruta:**
+**Roadmap:**
 
-- **0.3 (esta):** imagen de SD para Raspberry Pi, en beta: la grabas, la conectas y listo.
-- **1.0:** la primera versión estable.
+- **0.3 (this one):** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
+- **1.0:** the first stable release.
 
-## Seguridad
+## Security
 
-Si encuentras una vulnerabilidad, **no la publiques en un issue abierto**: repórtala en privado con *Report a vulnerability* en la pestaña **Security** de este repositorio (GitHub Security Advisories). Si no puedes usarla, abre un issue con la etiqueta `security` que solo diga que hay algo que reportar, sin los detalles, y te contactamos.
+If you find a vulnerability, **don't post it in a public issue**: report it privately with *Report a vulnerability* in this repository's **Security** tab (GitHub Security Advisories). If you can't use that, open an issue labeled `security` that only says there is something to report, without the details, and we'll get in touch.
 
-## Licencia
+## License
 
 [Apache-2.0](LICENSE).

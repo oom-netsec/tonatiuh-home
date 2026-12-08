@@ -1,6 +1,10 @@
 # Instalar Tonatiuh
 
+*English: [../installation.md](../installation.md).*
+
 Tonatiuh se instala con un comando en cualquier Linux de la lista de abajo, en una PC, un servidor o una Raspberry Pi. Corre en contenedores (Docker o Podman) y todo lo suyo vive en una sola carpeta, `/opt/tonatiuh`. Antes de tocar el equipo dice qué va a hacer y pide que confirmes, y todo lo que pone se puede deshacer.
+
+El instalador y la orden `tonatiuh` hablan inglés; hablan español si tu `LANG` (o `LC_ALL`) empieza con `es`. Las órdenes y opciones (`instalar.sh`, `tonatiuh estado`, `--si`…) son las mismas en los dos idiomas.
 
 ## Dónde funciona
 
@@ -185,7 +189,7 @@ Los datos se quedan en `/opt/tonatiuh` y una instalación nueva los vuelve a usa
 sudo tonatiuh desinstalar --borrar-datos
 ```
 
-Esta vez pide que escribas «borrar datos» para confirmarlo.
+Esta vez pide que escribas «borrar datos» (o «delete data») para confirmarlo.
 
 Si Tonatiuh instaló el motor y este se va, también se van su grupo `docker` (si no existía antes), su interfaz `docker0` y las reglas que puso Docker (sus cadenas, los saltos a ellas, su MASQUERADE y sus reglas de `docker0` en FORWARD, solo con la forma exacta que él usa), y la política de FORWARD vuelve a la de antes de instalar si sigue en DROP: no hace falta reiniciar. La cadena `DOCKER-USER` se va solo si tiene lo que puso Docker; con cualquier regla tuya se queda entera, igual que cualquier regla tuya aunque se parezca o nombre `docker0`.
 

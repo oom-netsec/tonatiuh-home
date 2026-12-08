@@ -1,6 +1,6 @@
 # How to add a connector
 
-*Español: [../conectores.md](../conectores.md)*
+*Español: [es/conectores.md](es/conectores.md)*
 
 Everything Tonatiuh reads, discovers or writes goes through a **connector**. The list is closed and compiled in: there are no hot-loaded or third-party connectors. Adding one is a PR that touches the contract, the collector, the core and their tests.
 

@@ -58,8 +58,8 @@
 
 ## Hecho (Task 7, parte técnica de la documentación)
 
-- `docs/conectores.md` y `docs/en/connectors.md`: cómo agregar un conector, con `ipp` como ejemplo.
-- `docs/agentes.md` y `docs/en/agents.md`: el protocolo de los agentes y un agente mínimo.
+- `docs/connectors.md` y `docs/es/conectores.md`: cómo agregar un conector, con `ipp` como ejemplo.
+- `docs/agents.md` y `docs/es/agentes.md`: el protocolo de los agentes y un agente mínimo.
 - `contrato/agentes.yaml` sin referencias a la casa.
 - Después de la revisión: la CA de la puerta se pide por URL, las llaves y archivos que lee mosquitto van en 0640, y `ajustes.json` vive en su propia carpeta.
 
@@ -87,7 +87,7 @@ Nada.
 
 - La zona `Etc/GMT+6` de las pruebas se queda. Por qué: es un desfase genérico (−06:00, el de buena parte de América Central y del Norte), no una ciudad; cambiarla obliga a recalcular a mano unas 25 pruebas de programadas, permisos y agenda que fijan horas en UTC, con riesgo de romper lo que cuidan (el horario de verano y los saltos de reloj) a cambio de una pista muy débil.
 
-- Un agente de referencia: 0.1 publica el protocolo y un ejemplo mínimo (`docs/agentes.md`). Por qué: lo decidió el arquitecto (diseño, §12 bis); el agente de referencia queda para después de la 1.0.
+- Un agente de referencia: 0.1 publica el protocolo y un ejemplo mínimo (`docs/agents.md`). Por qué: lo decidió el arquitecto (diseño, §12 bis); el agente de referencia queda para después de la 1.0.
 
 ## Atajos de 0.2 (anotados como `shortcut:` en el código)
 

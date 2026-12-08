@@ -88,7 +88,7 @@ if [ -n "$imagen" ]; then
   # el primer arranque de la imagen: sin tocar nada, hasta que la nota diga el código (o que falló)
   listo() { "${S[@]}" "sudo grep -q 'One-time code' $nota"; }
   esperar 1800 listo || rojo "el primer arranque no terminó en 30 min: $("${S[@]}" "sudo head -1 $nota" 2>/dev/null)"
-  "${S[@]}" "sudo grep -q 'falló' $nota" && rojo "el primer arranque falló: $("${S[@]}" "sudo head -1 $nota")"
+  "${S[@]}" "sudo grep -qE 'falló|failed' $nota" && rojo "el primer arranque falló: $("${S[@]}" "sudo head -1 $nota")"
   [ "$("${S[@]}" 'systemctl is-enabled tonatiuh-primer-arranque.service 2>/dev/null')" = disabled ] || rojo "la unidad de primer arranque sigue habilitada"
   "${S[@]}" '[ ! -e /opt/tonatiuh-paquete ]' || rojo "quedó la copia del paquete en /opt/tonatiuh-paquete"
   "${S[@]}" "sudo grep -Eq 'Certificate fingerprint|[0-9a-f]{64}' $nota" || rojo "la nota no trae la huella"
@@ -99,7 +99,7 @@ else
 scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
 "${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
-grep -q '^Listo: https://' "$T/instalar.log" || rojo "instalar no dijo «Listo»"
+grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || rojo "instalar no dijo «Listo» ni «Ready»"
 motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
 [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
 bien "instalado" "$motor; instalar dijo «Listo»"
@@ -110,9 +110,9 @@ bien "portada y API" "portada 200 y /api/v1/viva 200"
 
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
 if [ -z "$lectura" ]; then
-  codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
+  codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
   if [ -n "$imagen" ]; then   # el de la nota en la tarjeta tiene que ser el mismo que da el núcleo
-    enlanota=$("${S[@]}" "sudo sed -n 's/.*One-time code: *\([A-Za-z0-9]\{8\}\).*/\1/p' $nota")
+    enlanota=$("${S[@]}" "sudo sed -n 's/^One-time code[^:]*: *\([A-Za-z0-9]\{8\}\).*/\1/p' $nota")
     [ -n "$enlanota" ] && [ "$enlanota" = "$codigo1" ] || rojo "el código de /boot/firmware no es el del núcleo"
   fi
   [ -n "$codigo1" ] || rojo "tonatiuh estado no dio el código de un uso"

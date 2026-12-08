@@ -19,7 +19,7 @@ npm run build && npm run servir   # lo compilado con la CSP de verdad, en http:/
 | `npm run medir` | fps, reposo y memoria por aparato y nivel (unos 8 min) |
 | `npm run identica` | Compila dos veces y compara byte a byte (`TONATIUH_VERSION` fija la versión) |
 | `LARGA=8 npx playwright test v11 -g 24/7` | Pared larga, unos 4 min |
-| `npm run capturas` | Rehace `docs/capturas/` |
+| `npm run capturas` | Rehace `docs/screenshots/` (inglés) y `docs/es/capturas/` (español) |
 
 **Dónde está cada cosa.** `herramientas/generar.mjs` saca del contrato los tipos, quién puede qué y los eventos; de `casa.yaml`, la maqueta; y del logo, sus capas.
 `src/lib/api` cliente y SSE · `src/lib/estado` sesión, vivo, niveles, lecturas · `src/lib/casa` isométrica, 3D, planos, pared · `src/lib/red` editor y switch ·

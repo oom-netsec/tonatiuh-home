@@ -4,7 +4,7 @@ Tonatiuh es un panel para ver tu red de casa: qué aparatos están conectados, s
 
 Este manual es para usarlo. Para instalarlo, lee [el manual de instalación](instalacion.md).
 
-> *English version: [docs/en/user.md](en/user.md).*
+> *English version: [docs/user.md](../user.md).*
 
 ## 1. El primer arranque
 

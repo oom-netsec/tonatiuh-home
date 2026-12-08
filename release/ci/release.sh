@@ -18,6 +18,7 @@ python3 -I release/matriz/lectura_descubre_test.py >/dev/null; echo "  ✓ lectu
 release/pruebas/ensayar_test.sh >/dev/null; echo "  ✓ ensayar deja el paquete probado junto al sello"
 release/imagen-sd/primer-arranque_test.sh >/dev/null; echo "  ✓ primer arranque de la imagen de SD"
 release/imagen-sd/armar_test.sh >/dev/null; echo "  ✓ armar la imagen de SD: base fijada y solo su loop"
+release/pruebas/limpio_test.sh >/dev/null; echo "  ✓ limpio: nada de la laptop en lo que se publica"
 # novedades: la versión de release/version tiene su entrada, en es y en, con lo mismo en los dos
 python3 -I -c 'import json,sys; v=open("release/version").read().strip(); n=json.load(open("release/novedades.json")); e=[x for x in n["versiones"] if x["version"]==v]; sys.exit(0 if len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"]) else "novedades.json: sin la entrada de "+v+" en es y en")'; echo "  ✓ novedades de la versión"
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # lo de terceros que compilamos: módulos íntegros y sin vulnerabilidades conocidas

@@ -44,4 +44,6 @@ negra=(); [ -n "${TONATIUH_LISTA_NEGRA:-}" ] && negra=(--lista-negra "$TONATIUH_
 casa=$(grep -E ':(lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||")
 [ -z "$casa" ] && bien "nada de la casa ni secretos (guardián con la lista negra)" || mal "el guardián encontró: $(head -5 <<<"$casa" | tr '\n' ' ')"
 
+"$raiz/release/limpio.sh" "$a" >"$T/limpio" 2>&1 && bien "nada de la laptop que la armó ni rutas de construcción" || mal "trae algo de la laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
+
 echo; [ "$fallos" = 0 ] && echo "imagen de SD: todo verde" || echo "imagen de SD: $fallos rojos"; exit "$fallos"

@@ -83,7 +83,9 @@ for arq in $arqs; do
   gzip -n -9 -f "$T/imagenes-$arq.tar"; rm "$T/imagenes.tar"
   syft=$(release/herramientas/traer.sh syft)
   for i in "${imagenes[@]}"; do n=${i##*/}; podman save -q --format docker-archive -o "$T/una.tar" "$i"
-    SYFT_CHECK_FOR_APP_UPDATE=false "$syft" scan -q "docker-archive:$T/una.tar" -o "spdx-json=$salida/sbom/${n%%:*}-$arq.spdx.json"; rm "$T/una.tar"; done
+    # con nombre y versión propios: sin ellos, syft nombra el documento con la ruta local del tar (el $HOME de quien construye)
+    SYFT_CHECK_FOR_APP_UPDATE=false "$syft" scan -q --source-name "tonatiuh-producto/${n%%:*}" --source-version "$version" \
+      "docker-archive:$T/una.tar" -o "spdx-json=$salida/sbom/${n%%:*}-$arq.spdx.json"; rm "$T/una.tar"; done
   podman rmi -f "${imagenes[@]}" >/dev/null; hechas=()   # quedan en el paquete; la siguiente arquitectura usa los mismos nombres
 done
 # un solo archivo con las imágenes de todas las arquitecturas; instalar.sh carga la suya
@@ -96,6 +98,8 @@ printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arqs" 
 chmod -R u=rwX,go=rX "$salida"; chmod 755 "$salida/instalar.sh" "$salida/tonatiuh"
 (cd "$salida" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sumas"; mv "$T/sumas" "$salida/SHA256SUMS"
 tar -C release/salida --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -czf "release/salida/tonatiuh-$version.tar.gz" "$version"
+# nada de esta laptop ni rutas de construcción en lo que se publica (también dentro de los tar)
+release/limpio.sh "release/salida/tonatiuh-$version.tar.gz" || { echo "el paquete trae algo de esta laptop: no se publica" >&2; rm -f "release/salida/tonatiuh-$version.tar.gz"; exit 1; }
 # la suma del paquete, junto a él, para la Release: quien lo baja la comprueba con «sha256sum -c tonatiuh-<versión>.tar.gz.sha256»
 (cd release/salida && sha256sum "tonatiuh-$version.tar.gz" >"tonatiuh-$version.tar.gz.sha256")
 echo "$salida ($(du -sh "$salida" | cut -f1)), release/salida/tonatiuh-$version.tar.gz y su .sha256"

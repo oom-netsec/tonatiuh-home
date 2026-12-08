@@ -20,6 +20,7 @@ release/imagen-sd/primer-arranque_test.sh >/dev/null; echo "  ✓ primer arranqu
 release/imagen-sd/armar_test.sh >/dev/null; echo "  ✓ armar la imagen de SD: base fijada y solo su loop"
 release/pruebas/limpio_test.sh >/dev/null; echo "  ✓ limpio: nada de la laptop en lo que se publica"
 release/pruebas/todo_test.sh >/dev/null; echo "  ✓ the CI requires the blacklist"
+release/matriz/traer_test.sh >/dev/null; echo "  ✓ VM images: the pinned sum wins"
 release/imagen-sd/sbom_test.sh >/dev/null; echo "  ✓ SBOM para el guardián: solo sin el catálogo de zoneinfo"
 release/imagen-sd/revisar_test.sh >/dev/null; echo "  ✓ revisar la imagen: guardián que corre y paquete sellado"
 # novedades: la versión de release/version tiene su entrada, en es y en, con lo mismo en los dos

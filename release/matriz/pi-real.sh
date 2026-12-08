@@ -83,7 +83,9 @@ como="Pi lista y limpia"; [ -z "$imagen" ] || como="Pi lista, arrancada de la im
 bien "$como" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
 
 [ -n "${pol0:-}" ] || pol0=$(pol)   # la política de FORWARD antes del motor
-instale=1   # desde aquí, una roja desinstala
+# from here a red uninstalls — but only what this run put there (audit 0.3, G12): with an already-written card, the Pi is taken
+# as ours only once we know its first start is still pending (nobody uses it yet); a Pi in use is never uninstalled
+[ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" != 1 ] || instale=1
 if [ -n "$imagen" ]; then
   # el primer arranque de la imagen: sin tocar nada, hasta que la nota diga el código (o que falló)
   listo() { "${S[@]}" "sudo grep -q 'One-time code' $nota"; }
@@ -94,6 +96,11 @@ if [ -n "$imagen" ]; then
   "${S[@]}" "sudo grep -Eq 'Certificate fingerprint|[0-9a-f]{64}' $nota" || rojo "la nota no trae la huella"
   motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
   [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
+  if [ -z "${instale:-}" ]; then
+    esperar 600 sano || rojo "la portada o /viva no contestan"
+    [ "$(api /primer-arranque | jq -r .pendiente)" = true ] || rojo "la Pi ya está en uso (su primer arranque ya se terminó): no se toca"
+    instale=1
+  fi
   bien "primer arranque de la imagen" "$motor (lo instaló el primer arranque); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
 else
 scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"

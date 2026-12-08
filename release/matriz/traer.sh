@@ -20,12 +20,18 @@ oficial() {
 }
 grep -v '^#' "$aqui/celdas.txt" | grep -- "${1:-}" | while read -r celda url; do
   f=$d/$celda.${url##*.}
-  if [ -f "$f" ] && grep -q " $celda " "$fijas"; then echo "  = $celda"; continue; fi
-  o=$(oficial "$url") || { echo "  ✗ $celda: su proyecto no publica una suma que encuentre; no se baja" >&2; exit 1; }
-  curl -fSL --retry 3 --proto '=https' --max-time 3600 -o "$f.parte" "$url"
-  [ "$("${o%% *}sum" "$f.parte" | cut -d' ' -f1)" = "${o#* }" ] || { rm -f "$f.parte"; echo "  ✗ $celda: la suma no coincide con la oficial" >&2; exit 1; }
+  # the pinned sum (versioned in imagenes.sha256) wins: a cached image is checked against it every time, a download has to match
+  # it, and it is never overwritten (audit 0.3, G11). Without a pin, the project's published sum is used and becomes the pin.
+  fija=$(awk -v c="$celda" '$2 == c { print $1 }' "$fijas")
+  if [ -n "$fija" ] && [ -f "$f" ]; then
+    [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$fija" ] && { echo "  = $celda"; continue; }
+    echo "  ✗ $celda: the cached image does not match its pinned sum; it is downloaded again" >&2; rm -f "$f"
+  fi
+  if [ -n "$fija" ]; then o="sha256 $fija"
+  else o=$(oficial "$url") || { echo "  ✗ $celda: su proyecto no publica una suma que encuentre; no se baja" >&2; exit 1; }; fi
+  curl -fSL --retry 3 --proto '=https' --proto-redir '=https' --max-time 3600 -o "$f.parte" "$url"
+  [ "$("${o%% *}sum" "$f.parte" | cut -d' ' -f1)" = "${o#* }" ] || { rm -f "$f.parte"; echo "  ✗ $celda: la suma no coincide con la ${fija:+fijada}${fija:-oficial}" >&2; exit 1; }
   mv "$f.parte" "$f"
-  grep -v " $celda " "$fijas" >"$fijas.n" || true
-  printf '%s %s %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$celda" "$url" >>"$fijas.n"; sort -k2 "$fijas.n" >"$fijas"; rm "$fijas.n"
-  echo "  ✓ $celda (${o%% *} oficial)"
+  [ -n "$fija" ] || { printf '%s %s %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$celda" "$url" >>"$fijas"; sort -k2 -o "$fijas" "$fijas"; }
+  echo "  ✓ $celda (${fija:+pinned}${fija:-${o%% *} oficial, now pinned})"
 done

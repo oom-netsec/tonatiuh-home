@@ -27,14 +27,20 @@ Para una casa, 1 GB de memoria libre y 2 GB de disco bastan. Los contenedores ju
 
 ## Instalar
 
-Descarga el paquete `tonatiuh-<versión>.tar.gz`, descomprímelo y corre el instalador como root:
+Descarga el paquete `tonatiuh-<versión>.tar.gz` y su suma, `tonatiuh-<versión>.tar.gz.sha256`, de la página de [Releases](../../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
 
 ```bash
-tar xzf tonatiuh-0.1.0.tar.gz
+sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
+```
+
+Descomprímelo y corre el instalador como root:
+
+```bash
+tar xzf tonatiuh-0.3.0.tar.gz
 ```
 
 ```bash
-sudo ./0.1.0/instalar.sh
+sudo ./0.3.0/instalar.sh
 ```
 
 Primero detecta tu distribución, la arquitectura, el motor, el sistema de arranque (systemd, OpenRC u otro), el cortafuegos y si hay avahi. Después muestra el plan, paso por paso, y pregunta «¿Sigo?». Si contestas que no, no toca nada.
@@ -42,7 +48,7 @@ Primero detecta tu distribución, la arquitectura, el motor, el sistema de arran
 Para ver solo el plan, sin tocar nada:
 
 ```bash
-sudo ./0.1.0/instalar.sh --plan
+sudo ./0.3.0/instalar.sh --plan
 ```
 
 Al terminar te da dos cosas:
@@ -68,7 +74,7 @@ Al terminar te da dos cosas:
 Antes de tocar nada, el instalador revisa todos los puertos que usa Tonatiuh: 443 y 80, 1883 y 8883 (MQTT), 5514/udp (syslog) y 8555 (video). Si alguno está ocupado (es común tener otro Mosquitto en 1883), lo dice, propone uno libre y no instala. Por ejemplo:
 
 ```bash
-sudo ./0.1.0/instalar.sh --puerto-https 8443 --puerto-http 8080
+sudo ./0.3.0/instalar.sh --puerto-https 8443 --puerto-http 8080
 ```
 
 La dirección queda como `https://<IP>:8443`.

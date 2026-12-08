@@ -51,6 +51,8 @@
   $effect(() => { nivel.pared = enPared || sesion.rol === 'pared'; });
 
   void sesion.mirar();
+  // Audit: with the session gone, a PIN or confirm dialog from before has nothing left to do.
+  $effect(() => { if (sesion.estado !== 'dentro') untrack(() => { ui.pin = null; ui.confirma = null; }); });
   // Sin sesión y sin primera cuenta: al asistente (contrato 0.1).
   $effect(() => { if (sesion.estado === 'fuera' && !enAsistente) untrack(() => void pedir(api.GET('/primer-arranque')).then((p) => { if (p.pendiente) void goto('/primer-arranque', { replaceState: true }); }, () => {})); });
   $effect(() => {

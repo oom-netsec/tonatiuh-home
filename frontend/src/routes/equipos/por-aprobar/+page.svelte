@@ -13,6 +13,8 @@
   const r = usarPorAprobar(), eq = usarEquipos();
   const sin = usar('sin-identificar', () => pedir(api.GET('/red/wifi/sin-identificar')), 'wifi');
   let marcadas = $state<string[]>([]), reemplaza = $state<{ mac: string; viejo: string | null } | null>(null);
+  // Audit: a MAC that is no longer pending can't stay ticked.
+  $effect(() => { const hay = new Set((r.datos ?? []).map((x) => x.mac)); if (marcadas.some((m) => !hay.has(m))) marcadas = marcadas.filter((m) => hay.has(m)); });
   const aprobar = (macs: string[]) => ui.intentar(async () => { await pedir(api.POST('/equipos/por-aprobar', { body: { macs } })); marcadas = []; refrescar('inventario'); }, di('equipos.aprobadoAvisaComoDesconocido'));
   /** De una misma marca y más de uno. Lo que parece ser un equipo conocido no entra: ese se resuelve aparte. */
   function porMarca(l: E['PorAprobar'][]) {

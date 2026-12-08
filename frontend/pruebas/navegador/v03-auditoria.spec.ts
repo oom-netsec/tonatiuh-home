@@ -44,3 +44,105 @@ test('F4: the wall keeps its key through a network error and gets in on its own'
   await expect(page.getByRole('heading', { name: /tiene acceso|Esta pantalla/ })).toBeVisible();
   await expect(page.locator('.pared')).toBeVisible({ timeout: 15_000 });
 });
+
+test('low: a PIN dialog left open closes when the session is gone', async ({ page, casa }) => {
+  await casa.sim({ silencio: true });
+  await entrar(page, casa);
+  await ir(page, casa, '/ajustes/usuarios');
+  await page.getByRole('button', { name: 'Crear usuario' }).click();
+  const d = page.getByRole('dialog');
+  await d.getByLabel('Nombre', { exact: true }).fill('Visita');
+  await d.getByLabel('Usuario', { exact: true }).fill('visita');
+  await d.getByLabel(/^Contraseña/).fill('una-contrasena-larga');
+  await d.getByRole('button', { name: 'Seguir al PIN' }).click();
+  await expect(page.getByRole('dialog').getByLabel('PIN')).toBeVisible();
+  // The session expired meanwhile: the request comes back 401.
+  await page.route('**/api/v1/ajustes/usuarios', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 401, json: { codigo: 'sin_sesion', mensaje: 'Entra primero', idPeticion: '-' } }) : r.fallback()));
+  await page.getByRole('dialog').getByLabel('PIN').fill('1234');
+  await page.getByRole('dialog').getByRole('button', { name: 'Crear' }).click();
+  await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
+  await expect(page.getByLabel('PIN')).toHaveCount(0);
+});
+
+test('low: when the server refuses a new user, what was typed comes back with the reason', async ({ page, casa }) => {
+  await entrar(page, casa);
+  await ir(page, casa, '/ajustes/usuarios');
+  await page.getByRole('button', { name: 'Crear usuario' }).click();
+  const d = page.getByRole('dialog');
+  await d.getByLabel('Nombre', { exact: true }).fill('Otra admin');
+  await d.getByLabel('Usuario', { exact: true }).fill('admin');
+  await d.getByLabel(/^Contraseña/).fill('una-contrasena-larga');
+  await d.getByRole('button', { name: 'Seguir al PIN' }).click();
+  await page.getByRole('dialog').getByLabel('PIN').fill('1234');
+  await page.getByRole('dialog').getByRole('button', { name: 'Crear' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Ya hay un usuario «admin»');
+  await expect(page.getByRole('dialog').getByLabel('Nombre', { exact: true })).toHaveValue('Otra admin');
+  await expect(page.getByRole('dialog').getByLabel(/^Contraseña/)).toHaveValue('una-contrasena-larga');
+});
+
+test('low: a camera that is forbidden is not asked for again and again', async ({ page, casa }) => {
+  let pedidas = 0;
+  await page.route('**/api/v1/camaras/*/flujo', (r) => { pedidas++; return r.fulfill({ status: 403, json: { codigo: 'sin_permiso', mensaje: 'Tu rol no puede', idPeticion: '-' } }); });
+  await entrar(page, casa);
+  await ir(page, casa, '/camaras');
+  await page.getByRole('button', { name: 'Encender todas' }).click();
+  await page.waitForTimeout(5000);
+  const n = (await page.locator('.camara').count());
+  expect(pedidas).toBeLessThanOrEqual(n); // one try per camera, no retry loop
+});
+
+test('low: a ticked MAC that is no longer pending is unticked', async ({ page, casa }) => {
+  await casa.sim({ silencio: true });
+  await entrar(page, casa);
+  await ir(page, casa, '/equipos/por-aprobar');
+  await page.getByRole('checkbox', { name: /00:00:5e:00:53:5a/ }).check();
+  await expect(page.getByRole('button', { name: 'Aprobar 1', exact: true })).toBeVisible();
+  await page.route('**/api/v1/equipos/por-aprobar', async (r) => { const x = await (await r.fetch()).json(); await r.fulfill({ json: x.filter((m: { mac: string }) => m.mac !== '00:00:5e:00:53:5a') }); });
+  await casa.sim({ evento: 'inventario', datos: { objeto: 'equipo', id: '', revision: 9 } });
+  await expect(page.getByRole('checkbox', { name: /00:00:5e:00:53:5a/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Aprobar 1', exact: true })).toHaveCount(0);
+});
+
+test('low: a device with no place can be put on the plan with the keyboard alone', async ({ page, casa }) => {
+  await casa.sim({ silencio: true });
+  await entrar(page, casa);
+  await ir(page, casa, '/ajustes/plano');
+  const boton = page.locator('.bandeja li', { hasText: 'Foco del pasillo' }).getByRole('button', { name: 'Poner en el plano' });
+  await boton.focus();
+  const pide = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith(`/equipos/${uid(28)}/lugar`));
+  await page.keyboard.press('Enter');
+  expect((await pide).postDataJSON()).toMatchObject({ piso: 'pb', x: 400, y: 500 });
+  await expect(page.getByRole('button', { name: 'Mover Foco del pasillo' })).toBeFocused();
+});
+
+test('low: after a drag is saved, a later change from another screen shows on the plan', async ({ page, casa }) => {
+  await casa.sim({ silencio: true });
+  await entrar(page, casa);
+  await ir(page, casa, '/ajustes/plano');
+  const m = page.getByRole('button', { name: 'Mover Módem' });
+  await m.focus();
+  const pide = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/equipos/${uid(1)}/lugar`));
+  await page.keyboard.press('ArrowLeft');
+  await pide;
+  await page.waitForTimeout(300);
+  // Another screen moves it far away; the plan follows the server, not the old drag.
+  await page.evaluate(async (id) => fetch(`/api/v1/equipos/${id}/lugar`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ piso: 'pb', x: 700, y: 100, angulo: null, etiqueta: null }) }), uid(1));
+  await casa.sim({ evento: 'inventario', datos: { objeto: 'equipo', id: uid(1), revision: 9 } });
+  await expect(m).toHaveAttribute('transform', /^translate\(900 700\)$/);
+});
+
+test('low: in a browser on another time zone, the schedule still speaks in the house time', async ({ browser, casa }) => {
+  await casa.sim({ silencio: true });
+  const c = await browser.newContext({ locale: 'es', timezoneId: 'Asia/Tokyo' }), page = await c.newPage();
+  await entrar(page, casa);
+  await ir(page, casa, '/red/switch?puerto=Gi0/10');
+  await page.getByRole('button', { name: 'Configs' }).click();
+  await page.getByRole('menuitem', { name: /^Programar/ }).click();
+  const f = page.getByRole('form', { name: 'Programar' });
+  await f.getByLabel('Qué hace').selectOption('poe_reiniciar');
+  await f.getByLabel('Cada semana').check();
+  await f.getByLabel('sábado').check();
+  await f.getByLabel('Hora').fill('04:30');
+  await expect(f.getByRole('status')).toContainText(/Le toca:.*sábado.*04:30/);
+  await c.close();
+});

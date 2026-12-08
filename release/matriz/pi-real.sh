@@ -7,6 +7,9 @@
 # ejecutor no puede escribir: se comprueba que no tenga PIN ni bloques antes de leer y antes de desinstalar (si los tiene, aborta).
 # Lee módem (UPnP), impresora (IPP), cámaras ONVIF (solo WS-Discovery), mDNS/SSDP, sondas e internet; de cada uno, solo conteos.
 # Los bloques los pone lectura-descubre.py desde la Pi, por su API: las direcciones de la casa nunca salen de ella. No reinicia (eso es pi-real).
+# pi-imagen (una celda cuyo nombre empieza así): la Pi arrancó de la imagen de SD (release/imagen-sd), sin instalar nada a mano. Se
+# espera su primer arranque (el código y la huella en /boot/firmware, la unidad deshabilitada y la copia del paquete borrada) y se
+# siguen los mismos pasos; el motor vino con la imagen, así que no es de Tonatiuh y se queda al desinstalar (con su red).
 # Uso: PI_SSH=usuario@ip PI_LLAVE=<llave ssh> pi-real.sh <nombre de la celda> <tonatiuh-<versión>.tar.gz>
 set -uo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd)
@@ -16,8 +19,9 @@ ip=${PI_SSH#*@}
 T=$HOME/.cache/tonatiuh-producto/pi-real/$celda; rm -rf "$T"; mkdir -p "$T"; chmod 700 "$T"
 v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
-t0=$SECONDS paso=0 lectura='' total=8
-case $celda in pi-real-lectura*) lectura=1 total=10 ;; esac
+t0=$SECONDS paso=0 lectura='' imagen='' total=8
+case $celda in pi-real-lectura*) lectura=1 total=10 ;; pi-imagen*) imagen=1 ;; esac
+nota=/boot/firmware/tonatiuh-primer-arranque.txt
 bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: $2"; }
 fin() { # una fila en el resultado (sin nada de la LAN) y, salvo CONSERVAR=1, sin registros
   local res=$1 det=$2 seg=$((SECONDS - t0)) r=${RESULTADO:-$aqui/resultado-pi-real-${v%.*}.md}
@@ -30,7 +34,8 @@ rojo() { echo "  ✗ $celda: $1"; fin rojo "paso $((paso + 1)): $1"; exit 1; }
 # al salir sin verde (roja o un error del guion) después de instalar: se desinstala igual y la Pi queda limpia (CONSERVAR=1: no)
 limpiar() {
   [ -n "${instale:-}" ] && [ -z "${verde:-}" ] && [ "${CONSERVAR:-}" != 1 ] || return 0
-  "${S[@]}" "[ ! -f /opt/tonatiuh/instalacion.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta sh $v/tonatiuh desinstalar --si --borrar-datos; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
+  local cli="sh $v/tonatiuh"; [ -z "$imagen" ] || cli=tonatiuh   # la imagen borra su copia del paquete al terminar
+  "${S[@]}" "[ ! -f /opt/tonatiuh/instalacion.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli desinstalar --si --borrar-datos; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
     echo "  ✗ $celda: no se pudo desinstalar al salir: limpia la Pi a mano"
 }
 trap limpiar EXIT
@@ -42,11 +47,16 @@ api() { web -H 'Content-Type: application/json' "https://tonatiuh.local/api/v1$1
 sano() { [ "$(web -o /dev/null -w '%{http_code}' https://tonatiuh.local/)" = 200 ] && api /viva -o /dev/null -f; }
 
 esperar 120 "${S[@]}" true || rojo "la Pi no contesta por SSH"
-"${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || rojo "la Pi no está limpia (hay Tonatiuh o un motor)"
+if [ -n "$imagen" ]; then
+  "${S[@]}" '[ -x /usr/local/lib/tonatiuh/primer-arranque.sh ]' >/dev/null 2>&1 || rojo "la Pi no arrancó de la imagen de SD"
+else
+  "${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || rojo "la Pi no está limpia (hay Tonatiuh o un motor)"
+fi
 modelo=$("${S[@]}" "tr -d '\\0' </proc/device-tree/model | sed 's/ Rev.*//'")
 codigo=$("${S[@]}" '. /etc/os-release; echo $VERSION_CODENAME')
 grep -q 'Raspberry Pi' <<<"$modelo" || rojo "no es una Raspberry Pi"
-bien "Pi lista y limpia" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
+como="Pi lista y limpia"; [ -z "$imagen" ] || como="Pi lista, arrancada de la imagen"
+bien "$como" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
 
 pol() { # la política de FORWARD (IPv4): de iptables si está; si no, de la tabla de nft que usa iptables-nft; sin nada, ACCEPT
   "${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'POL'
@@ -55,6 +65,18 @@ POL
 }
 pol0=$(pol)   # la política de FORWARD antes del motor
 instale=1   # desde aquí, una roja desinstala
+if [ -n "$imagen" ]; then
+  # el primer arranque de la imagen: sin tocar nada, hasta que la nota diga el código (o que falló)
+  listo() { "${S[@]}" "sudo grep -q 'One-time code' $nota"; }
+  esperar 1800 listo || rojo "el primer arranque no terminó en 30 min: $("${S[@]}" "sudo head -1 $nota" 2>/dev/null)"
+  "${S[@]}" "sudo grep -q 'falló' $nota" && rojo "el primer arranque falló: $("${S[@]}" "sudo head -1 $nota")"
+  [ "$("${S[@]}" 'systemctl is-enabled tonatiuh-primer-arranque.service 2>/dev/null')" = disabled ] || rojo "la unidad de primer arranque sigue habilitada"
+  "${S[@]}" '[ ! -e /opt/tonatiuh-paquete ]' || rojo "quedó la copia del paquete en /opt/tonatiuh-paquete"
+  "${S[@]}" "sudo grep -Eq 'Certificate fingerprint|[0-9a-f]{64}' $nota" || rojo "la nota no trae la huella"
+  motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
+  [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
+  bien "primer arranque de la imagen" "$motor (de la imagen); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
+else
 scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
 "${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
@@ -62,6 +84,7 @@ grep -q '^Listo: https://' "$T/instalar.log" || rojo "instalar no dijo «Listo»
 motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
 [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
 bien "instalado" "$motor; instalar dijo «Listo»"
+fi
 
 esperar 600 sano || rojo "la portada o /viva no contestan"
 bien "portada y API" "portada 200 y /api/v1/viva 200"
@@ -69,6 +92,10 @@ bien "portada y API" "portada 200 y /api/v1/viva 200"
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
 if [ -z "$lectura" ]; then
   codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*primer arranque: \([A-Za-z0-9]\{8\}\).*/\1/p')
+  if [ -n "$imagen" ]; then   # el de la nota en la tarjeta tiene que ser el mismo que da el núcleo
+    enlanota=$("${S[@]}" "sudo sed -n 's/.*One-time code: *\([A-Za-z0-9]\{8\}\).*/\1/p' $nota")
+    [ -n "$enlanota" ] && [ "$enlanota" = "$codigo1" ] || rojo "el código de /boot/firmware no es el del núcleo"
+  fi
   [ -n "$codigo1" ] || rojo "tonatiuh estado no dio el código de un uso"
   ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo1\"}" | jq -r .ficha)
   [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
@@ -197,6 +224,8 @@ for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in f
 command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -i docker; true
 REVISA
 )
+# con la imagen, el motor no es de Tonatiuh: se queda, y con él su red
+if [ -n "$imagen" ] && ! grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then red=0; fi
 [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker sin reiniciar"
 pol1=$(pol); [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
 quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l)

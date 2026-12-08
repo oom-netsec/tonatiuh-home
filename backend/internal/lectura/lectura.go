@@ -418,6 +418,7 @@ type ClienteTplink struct {
 type DatosSyslog struct {
 	Guardados   int64 `json:"guardados"`
 	Descartados int64 `json:"descartados"`
+	Ajenos      int64 `json:"ajenos,omitempty"` // 0.3: from addresses that aren't inventory emitters (not stored)
 	// ConfigTopado: la última vez (unix) que se descartó un CONFIG_I por pasar de su tope por minuto; 0 si nunca
 	ConfigTopado int64 `json:"configTopado,omitempty"`
 }

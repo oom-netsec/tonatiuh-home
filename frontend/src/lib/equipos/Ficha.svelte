@@ -34,7 +34,7 @@
     {#if l?.modelo}<div><dt>{di('equipos.modeloLeido')}</dt><dd><span class="mono">{l.modelo}</span></dd></div>{/if}
     {#if e.compra}<div><dt>{di('comun.compra')}</dt><dd>{dia(e.compra)}</dd></div>{/if}
     {#if e.garantia}{@const v = vence(e)}<div><dt>{di('comun.garantia')}</dt><dd><p class={v === 'pronto' ? 't-aviso' : ''}>{#if v}<Icono n={v === 'pronto' ? 'aviso' : 'reloj'} t={14} /> {/if}{dia(e.garantia)}{#if v && e.garantiaDias != null}, {diceGarantia(e.garantiaDias)}{/if}</p></dd></div>{/if}
-    {#if e.etiquetas?.length}<div><dt>{di('equipos.etiquetas')}</dt><dd class="fila">{#each e.etiquetas as t (t)}<a class="chip" href="/equipos?{new URLSearchParams({ etiqueta: t })}">{t}</a>{/each}</dd></div>{/if}
+    {#if e.etiquetas?.length}<div><dt>{di('equipos.etiquetas')}</dt><dd class="fila">{#each e.etiquetas as t, ti (ti)}<a class="chip" href="/equipos?{new URLSearchParams({ etiqueta: t })}">{t}</a>{/each}</dd></div>{/if}
     {#if docs.length}<div><dt>{di('equipos.documentos')}</dt><dd>{#each docs as d, i (i)}{@const u = d.tipo === 'enlace' ? enlace(d.valor) : null}<p class="doc"><b>{d.titulo}</b> {#if u}<a href={u.href} target="_blank" rel="noopener noreferrer">{u.host}{u.pathname === '/' ? '' : u.pathname}<span class="solo-lector"> ({di('equipos.abreAparte')})</span></a>{:else}<span>{d.valor}</span>{/if}</p>{/each}</dd></div>{/if}
   </dl>
   {#if l || r.datos?.datos.length}<details class="plegable" ontoggle={(ev) => { if (ev.currentTarget.open && !p.listo) void p.empezar(); }}>

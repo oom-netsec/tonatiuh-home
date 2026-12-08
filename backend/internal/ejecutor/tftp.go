@@ -21,9 +21,10 @@ const (
 )
 
 type receptor struct {
-	con    *net.UDPConn
-	origen netip.Addr
-	nombre string
+	con       *net.UDPConn
+	origen    netip.Addr
+	nombre    string
+	ignorados int // packets from another address, port or name: counted, never answered (audit 0.3)
 }
 
 func abrirReceptor(escucha netip.AddrPort, origen netip.Addr, nombre string) (*receptor, error) {
@@ -31,7 +32,7 @@ func abrirReceptor(escucha netip.AddrPort, origen netip.Addr, nombre string) (*r
 	if err != nil {
 		return nil, err
 	}
-	return &receptor{c, origen.Unmap(), nombre}, nil
+	return &receptor{con: c, origen: origen.Unmap(), nombre: nombre}, nil
 }
 
 func (r *receptor) cerrar() { _ = r.con.Close() }
@@ -64,11 +65,13 @@ func (r *receptor) esperar(ctx context.Context) ([]byte, error) {
 			return nil, err
 		}
 		if n < 4 || de.Addr() != r.origen || binary.BigEndian.Uint16(buf) != opWRQ {
+			r.ignorados++
 			continue
 		}
 		if nombre, _, hay := strings.Cut(string(buf[2:n]), "\x00"); hay && nombre == r.nombre {
 			return r.transferir(ctx, de)
 		}
+		r.ignorados++
 	}
 }
 
@@ -99,6 +102,7 @@ func (r *receptor) transferir(ctx context.Context, quien netip.AddrPort) ([]byte
 			continue
 		}
 		if de != quien || n < 4 {
+			r.ignorados++
 			continue
 		}
 		switch binary.BigEndian.Uint16(buf) {

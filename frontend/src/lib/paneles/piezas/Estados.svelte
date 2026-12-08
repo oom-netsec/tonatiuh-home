@@ -17,7 +17,7 @@
 <Cargar {r} forma="lineas" filas={3}>
   {#snippet children(l)}<ul>{#each lista(l) as e (typeof e === 'string' ? e : e.id)}
     {#if typeof e === 'string'}<li class="tenue"><Icono n="desconocido" t={15} /> {di('paneles.equipoNoExiste')}</li>
-    {:else}<li><Estado e={de(e)} texto={false} />{#if enlaces}<a class="crece" href="/equipos/{e.id}">{e.nombre}</a>{:else}<span class="crece">{e.nombre}</span>{/if}{#if de(e) !== 'ok'}<span class="tenue">{hace(e.estadoDesde)}</span>{/if}</li>{/if}
+    {:else}<li><Estado e={de(e)} texto={false} />{#if enlaces}<a class="crece" href="/equipos/{e.id}">{e.nombre}</a>{:else}<span class="crece">{e.nombre}</span>{/if}{#if de(e) !== 'ok'}<span class="tenue">{hace(vivo.desdeDe(e))}</span>{/if}</li>{/if}
   {:else}<li class="tenue">{atender ? di('paneles.nadaPorAtender') : di('paneles.sinEquipos')}</li>{/each}</ul>{/snippet}
 </Cargar>
 

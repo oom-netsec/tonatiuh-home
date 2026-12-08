@@ -10,5 +10,5 @@
 </script>
 
 <label class="etiqueta">{di('equipos.nombreControladorWiFi')} <input class="campo" list="aps-{id}" value={rol.ap ?? ''} oninput={(e) => (rol.ap = e.currentTarget.value.trim() || null)} placeholder={di('equipos.soloPuntoAcceso')} /></label>
-<datalist id="aps-{id}">{#each aps.datos ?? [] as a (a.nombre)}<option value={a.nombre}></option>{/each}</datalist>
+<datalist id="aps-{id}">{#each aps.datos ?? [] as a, ai (ai)}<option value={a.nombre}></option>{/each}</datalist>
 <label class="etiqueta">{di('equipos.reglaEstado')} <select class="campo" value={rol.regla ?? ''} onchange={(e) => (rol.regla = e.currentTarget.value || null)}><option value="">{di('equipos.vigilancia')}</option>{#each REGLAS as [k, t] (k)}<option value={k}>{t}</option>{/each}</select></label>

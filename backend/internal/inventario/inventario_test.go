@@ -496,3 +496,46 @@ func TestReemplazoDejaElSecretoEnFalta(t *testing.T) {
 		t.Fatalf("%+v %v", n, err)
 	}
 }
+
+// Audit 0.3: revisions were never pruned. Older than the limit and beyond the last 20 of each object, whole groups only, they go;
+// how many is remembered, so a device that is deleted and comes back still counts past its old revision numbers.
+func TestPodarRevisiones(t *testing.T) {
+	v, _, _ := abrir(t)
+	a := crear(t, v, "A", 1)
+	for i := range 30 {
+		if _, err := v.Editar(ctx, yo, a.ID, i+1, &Nuevo{Nombre: fmt.Sprint("A", i), Tipo: "camara"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if v.Foto().Equipo(a.ID).Revision != 31 {
+		t.Fatal(v.Foto().Equipo(a.ID).Revision)
+	}
+	viejo := time.Now().AddDate(-1, 0, 0).Unix()
+	if err := v.b.Tx(ctx, func(tx base.Consultor) error {
+		_, err := tx.ExecContext(ctx, "UPDATE revisiones SET cuando = ?", viejo)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	n, err := v.PodarRevisiones(ctx, time.Now().AddDate(0, 0, -183))
+	if err != nil || n != 10 { // 31 - the last 20 - the alta, whose group also holds a recent revision of the diagram (groups go whole)
+		t.Fatal(n, err)
+	}
+	if r, _ := v.Revisiones(ctx, "equipo", a.ID, 0, 100); len(r) != 21 {
+		t.Fatal("the last 20 and the alta stay:", len(r))
+	}
+	if err := v.Borrar(ctx, yo, a.ID, v.Foto().Equipo(a.ID).Nombre); err != nil {
+		t.Fatal(err)
+	}
+	revs, _ := v.Revisiones(ctx, "equipo", a.ID, 0, 1)
+	if _, err := v.Deshacer(ctx, yo, revs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if r := v.Foto().Equipo(a.ID).Revision; r <= 31 {
+		t.Fatal("it comes back with a revision an old edit could pass for:", r)
+	}
+	v.PodarRevisiones(ctx, time.Now().AddDate(0, 0, -183)) // the two new ones push two old ones out of the last 20
+	if r, _ := v.Revisiones(ctx, "equipo", a.ID, 0, 100); len(r) < guardarRevisiones {
+		t.Fatal("never fewer than the last 20:", len(r))
+	}
+}

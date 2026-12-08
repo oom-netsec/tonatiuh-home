@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"tonatiuh/backend/internal/fallo"
 	"tonatiuh/backend/internal/inventario"
@@ -141,8 +142,8 @@ type Fuente struct {
 	UltimaBuena *time.Time
 	Error       *string
 	CadaS       int
-	Nota        string // 0.2: clave del texto de algo que conviene saber de una fuente sana (fuente.sondas.*)
-	NotaIP      string // su dato
+	Nota        string // 0.2: clave del texto de algo que conviene saber de una fuente sana (fuente.sondas.*, fuente.syslog.*)
+	NotaDatos   []any  // its data, as key/value pairs
 
 	fallas  int  // lecturas fallidas seguidas
 	parcial bool // la última trajo datos y error
@@ -461,6 +462,9 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 	case lectura.Vecinos:
 		var x []lectura.Vecino
 		if x, err = leer[[]lectura.Vecino](l); err == nil {
+			for i := range x { // someone else's broadcast name (audit 0.3)
+				x[i].SSID = ssidLimpio(x[i].SSID)
+			}
 			v.poner(func(f *Foto) { f.Vecinos, f.VecinosLeido = x, l.Cuando })
 		}
 	case lectura.Sondas:
@@ -519,6 +523,11 @@ func (v *Vivo) aplicar(l lectura.Lote) error {
 		var x lectura.DatosSyslog
 		if x, err = leer[lectura.DatosSyslog](l); err == nil {
 			v.poner(func(f *Foto) { f.Syslog = &x })
+			if x.Ajenos+x.Descartados > 0 { // what wasn't stored is said (audit 0.3)
+				v.notar(l.Fuente, "fuente.syslog.descartados", "ajenos", x.Ajenos, "descartados", x.Descartados)
+			} else {
+				v.notar(l.Fuente, "")
+			}
 		}
 	case lectura.Host:
 		var x lectura.DatosHost
@@ -740,18 +749,14 @@ func (v *Vivo) aplicarSondas(l lectura.Lote) (map[string]float64, error) {
 		return nil, err
 	}
 	s, m, inv := map[string]lectura.Sonda{}, map[string]float64{}, v.inv()
-	nota, ip := "", ""
 	switch {
 	case len(d) == 0:
-		nota = "fuente.sondas.nada"
+		v.notar(l.Fuente, "fuente.sondas.nada")
 	case len(d) == 1 && d[0].Equipo == lectura.SondaPuerta:
-		nota, ip = "fuente.sondas.puerta", v.Foto().PuertaVista.String()
+		v.notar(l.Fuente, "fuente.sondas.puerta", "ip", v.Foto().PuertaVista.String())
+	default:
+		v.notar(l.Fuente, "")
 	}
-	v.mu.Lock() // antes de anotarFuente: la primera vez todavía no está
-	f := v.fuentes[l.Fuente]
-	f.Nota, f.NotaIP = nota, ip
-	v.fuentes[l.Fuente] = f
-	v.mu.Unlock()
 	var puerta *lectura.Sonda
 	for _, x := range d {
 		if x.Equipo == lectura.SondaPuerta { // como un objetivo más: su pérdida y su latencia
@@ -897,6 +902,9 @@ func (v *Vivo) aplicarAgentes(l []lectura.DatosAgente) map[string]float64 {
 	return m
 }
 
+// pcOlvidada: after this long without publishing, a computer leaves the live maps.
+const pcOlvidada = 24 * time.Hour
+
 func (v *Vivo) aplicarPC(x lectura.DatosPC) map[string]float64 {
 	v.poner(func(f *Foto) {
 		if _, hay := f.PCsEscucha[x.MAC]; !hay {
@@ -907,7 +915,16 @@ func (v *Vivo) aplicarPC(x lectura.DatosPC) map[string]float64 {
 	if x.Leido.IsZero() {
 		return nil
 	}
-	v.poner(func(f *Foto) { f.PCs = maps.Clone(f.PCs); f.PCs[x.MAC] = x })
+	v.poner(func(f *Foto) {
+		f.PCs, f.PCsEscucha = maps.Clone(f.PCs), maps.Clone(f.PCsEscucha)
+		f.PCs[x.MAC] = x
+		for m, d := range f.PCs { // one that hasn't said anything in a day leaves (audit 0.3: they stayed forever)
+			if x.Leido.Sub(d.Leido) > pcOlvidada {
+				delete(f.PCs, m)
+				delete(f.PCsEscucha, m)
+			}
+		}
+	})
 	m := map[string]float64{}
 	e := v.inv().DeMAC(x.MAC)
 	if e == nil { // aún no está en el inventario: no hay a quién ponérselo
@@ -1239,4 +1256,28 @@ func (v *Vivo) Olvidar() error {
 		}
 	}
 	return nil
+}
+
+// ssidLimpio: without control characters or broken UTF-8, and at most 32 bytes, an SSID's limit (whole characters).
+func ssidLimpio(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || r == utf8.RuneError {
+			return -1
+		}
+		return r
+	}, s)
+	for len(s) > 32 {
+		_, n := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-n]
+	}
+	return s
+}
+
+// notar on a source what is worth knowing (the key of its text and its data); before anotarFuente, the first time it isn't there yet.
+func (v *Vivo) notar(fuente, clave string, datos ...any) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	f := v.fuentes[fuente]
+	f.Nota, f.NotaDatos = clave, datos
+	v.fuentes[fuente] = f
 }

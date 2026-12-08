@@ -4,7 +4,7 @@
   import { di } from '#lib/idioma/idioma.svelte';
   import type { E } from '#lib/api/cliente';
   import { momento, num } from '#lib/formato';
-  import { tope, trazos } from './grafica';
+  import { ejeAuto, trazos } from './grafica';
 
   let { series, alto = 11, banda = true, escala = (v: number) => v, unidad, decimales = 1, rango, guias = [] }:
     { series: { nombre: string; serie: E['Serie']; unidad?: string }[]; /** Eje fijo [mínimo, máximo]; sin él va de cero a lo más alto */ rango?: [number, number]; guias?: number[]; alto?: number; banda?: boolean; escala?: (v: number) => number; unidad?: string; decimales?: number } = $props();
@@ -17,8 +17,8 @@
   /** Lo que valía esa serie en ese momento: su último punto hasta entonces */
   function en(k: number, ms: number): E['Punto'] | null { const l = tiempos[k]!; let a = 0, z = l.length; while (a < z) { const m = (a + z) >> 1; if (l[m]! <= ms) a = m + 1; else z = m; } return datos[k]!.puntos[a - 1] ?? null; }
   const desde = $derived(base[0]?.ms ?? 0), hasta = $derived(base.at(-1)?.ms ?? 1);
-  const fondo = $derived(rango?.[0] ?? 0);
-  const t = $derived(rango ? rango[1] - rango[0] : tope(Math.max(0, ...datos.flatMap((d) => d.puntos.flatMap((p) => [p.v ?? 0, banda && datos.length === 1 ? (p.max ?? 0) : 0])))));
+  const eje = $derived(rango ?? ejeAuto(datos.flatMap((d) => d.puntos.flatMap((p) => [p.v ?? 0, ...(banda && datos.length === 1 ? [p.max ?? 0, p.min ?? 0] : [])]))));
+  const fondo = $derived(eje[0]), t = $derived(eje[1] - eje[0]);
   const curvas = $derived(datos.map((d) => trazos(fondo ? d.puntos.map((p) => ({ ...p, v: p.v === null ? null : Math.max(0, p.v - fondo), min: p.min === null ? null : Math.max(0, p.min - fondo), max: p.max === null ? null : Math.max(0, p.max - fondo) })) : d.puntos, desde, hasta, t)));
   const alto100 = (v: number) => (1 - Math.max(0, Math.min(1, (v - fondo) / t))) * 100;
   const hay = $derived(datos.some((d) => d.puntos.some((p) => p.v !== null)));
@@ -45,7 +45,7 @@
 </script>
 
 <figure>
-  {#if datos.length > 1}<figcaption>{#each datos as d, k (d.nombre)}<span class="leyenda s{k}"><i></i>{d.nombre}</span>{/each}</figcaption>{/if}
+  {#if datos.length > 1}<figcaption>{#each datos as d, k (k)}<span class="leyenda s{k}"><i></i>{d.nombre}</span>{/each}</figcaption>{/if}
   {#if !hay}<p class="vacio">{di('comun.sinDatosEsteRato')}</p>{:else}
     <div class="eje-caja" style:height="{alto}rem">
       <div class="ejes" aria-hidden="true">{#each [1, 0.5, 0] as f (f)}<span style:top="{(1 - f) * 100}%">{num(fondo + t * f, t < 10 ? 1 : 0)}{f === 1 ? ` ${u}` : ''}</span>{/each}</div>
@@ -62,10 +62,10 @@
         {#each ultimos as u, k (k)}{#if u}<div class="pto fin s{k}" style:left="{u.x * 100}%" style:top="{alto100(u.v)}%"></div>{/if}{/each}
         {#if i !== null && base[i]}
           <div class="cruz" style:left="{frac * 100}%"></div>
-          {#each datos as d, k (d.nombre)}{@const p = en(k, base[i]!.ms)}{#if p && p.v !== null}<div class="pto s{k}" style:left="{frac * 100}%" style:top="{alto100(p.v)}%"></div>{/if}{/each}
+          {#each datos as _d, k (k)}{@const p = en(k, base[i]!.ms)}{#if p && p.v !== null}<div class="pto s{k}" style:left="{frac * 100}%" style:top="{alto100(p.v)}%"></div>{/if}{/each}
           <div class="globo" class:izq={frac > 0.6} style:left="{frac * 100}%">
             <b>{momento(base[i]!.t)}</b>
-            {#each datos as d, k (d.nombre)}{@const p = en(k, base[i]!.ms)}<span class="leyenda s{k}">{#if datos.length > 1}<i></i>{d.nombre}{/if} <span class="nums">{p?.v == null ? di('comun.sinDato') : `${num(p.v, decimales)} ${d.u}`}</span></span>{/each}
+            {#each datos as d, k (k)}{@const p = en(k, base[i]!.ms)}<span class="leyenda s{k}">{#if datos.length > 1}<i></i>{d.nombre}{/if} <span class="nums">{p?.v == null ? di('comun.sinDato') : `${num(p.v, decimales)} ${d.u}`}</span></span>{/each}
           </div>
         {/if}
       </div>

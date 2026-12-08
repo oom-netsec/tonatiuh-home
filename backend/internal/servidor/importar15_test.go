@@ -3,9 +3,12 @@ package servidor
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -612,5 +615,68 @@ func TestMedidasDelPisoVanYVuelven(t *testing.T) {
 	importa()
 	if pb, _ = b.s.piso("pb"); pb.AnchoCm == nil || *pb.AnchoCm != 900 || pb.Fondo == nil || pb.Titulo != "Otra" {
 		t.Fatalf("sin medidas en el archivo, se quedan las de aquí: %+v", pb)
+	}
+}
+
+// Audit 0.3 N1: an 8 MB file of «{}» in datos.equipos took the núcleo's heap to 4.6 GB (512 KB: 479 MB). The size of what a file
+// would become is checked before decoding it.
+func TestImportarConDemasiadosElementos(t *testing.T) {
+	b := nuevoBanco(t)
+	gasta := func(c string) (uint64, *httptest.ResponseRecorder) {
+		var antes, despues runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&antes)
+		w := b.pedir(pedido{metodo: "POST", ruta: "/api/v1/ajustes/importar/simulacro", rol: "admin", cuerpo: c})
+		runtime.ReadMemStats(&despues)
+		return despues.TotalAlloc - antes.TotalAlloc, w
+	}
+	base, _ := gasta(`{"formato":1}`) // what any request costs in this test bench (it rereads the contract)
+	for _, c := range []string{
+		`{"formato":1,"datos":{"equipos":[` + strings.Repeat(`{},`, 200_000) + `{}]}}`,
+		`{"formato":1,"datos":{"equipos":[` + strings.Repeat(`[`, 200) + strings.Repeat(`]`, 200) + `]}}`,
+	} {
+		d, w := gasta(c)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), "error.importar.demasiados") {
+			t.Fatalf("%d %.300s", w.Code, w.Body)
+		}
+		if d > base+16<<20 {
+			t.Fatalf("allocated %d MB more than a tiny request to say no", (d-base)>>20)
+		}
+	}
+}
+
+func TestMedirJSON(t *testing.T) {
+	lista := func(n int) string { return "[" + strings.TrimSuffix(strings.Repeat("1,", n), ",") + "]" }
+	objeto := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, `"k%d":1,`, i)
+		}
+		return "{" + strings.TrimSuffix(b.String(), ",") + "}"
+	}
+	for c, bien := range map[string]bool{lista(maxElementos): true, lista(maxElementos + 1): false, objeto(maxElementos): true, objeto(maxElementos + 1): false,
+		strings.Repeat("[", maxHondo) + strings.Repeat("]", maxHondo): true, strings.Repeat("[", maxHondo+1) + strings.Repeat("]", maxHondo+1): false} {
+		if err := medirJSON([]byte(c)); (err == nil) != bien {
+			t.Errorf("%.40s…: %v", c, err)
+		}
+	}
+}
+
+// Audit 0.3: importing accepted floor ids that the API then rejects (so the floor could never be edited); now the same rule.
+func TestImportarIdDePisoComoLaAPI(t *testing.T) {
+	b := nuevoBanco(t)
+	b.llenar()
+	_, m := b.exportar()
+	d := datosArchivo(m)
+	otro := func(id string) {
+		d["pisos"] = append(d["pisos"].([]any)[:1], map[string]any{"id": id, "titulo": "Azotea", "alturaCm": 260, "muros": []any{}, "cuartos": []any{}, "dibujo": map[string]any{}})
+	}
+	otro("azotea")
+	if w := b.pedir(pedido{metodo: "POST", ruta: "/api/v1/ajustes/importar/simulacro", rol: "admin", cuerpo: m}); w.Code != 200 {
+		t.Fatalf("a good id: %d %.300s", w.Code, w.Body)
+	}
+	otro("Planta Baja")
+	if w := b.pedir(pedido{metodo: "POST", ruta: "/api/v1/ajustes/importar/simulacro", rol: "admin", cuerpo: m}); w.Code != 400 {
+		t.Fatalf("%d %.300s", w.Code, w.Body)
 	}
 }

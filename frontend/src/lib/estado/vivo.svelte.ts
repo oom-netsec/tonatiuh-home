@@ -42,6 +42,14 @@ class Vivo {
   trafico = new SvelteMap<string, { entradaBps: number; salidaBps: number }>();
   /** equipo → último estado avisado */
   estados = new SvelteMap<string, E['Equipo']['estado']>();
+  /** Since when, from the live change (audit F1): the list's estadoDesde belongs to the old reading. */
+  desdes = new SvelteMap<string, string>();
+  desdeDe(e: Pick<E['Equipo'], 'id' | 'estado' | 'estadoDesde'>): string | null {
+    const d = this.desdes.get(e.id);
+    if (d) return d;
+    const s = this.estados.get(e.id);
+    return s && s !== e.estado ? null : (e.estadoDesde ?? null); // changed without a date: unknown, never the old one
+  }
   /** Cuántas veces se perdió el hilo: quien junta lo que llega lo vuelve a pedir */
   perdidas = $state(0);
   recientes = $state.raw<E['EventoRed'][]>([]);
@@ -83,7 +91,7 @@ class Vivo {
     this.#dijo429 = false;
     this.resumen = this.internet = this.bambu = null;
     this.trafico.clear();
-    this.estados.clear();
+    this.estados.clear(); this.desdes.clear();
     this.recientes = [];
     curso.limpiar();
   }
@@ -147,7 +155,7 @@ class Vivo {
   #deNuevo() {
     this.resumen = this.internet = this.bambu = null;
     this.trafico.clear();
-    this.estados.clear();
+    this.estados.clear(); this.desdes.clear();
     this.recientes = [];
     this.perdidas++;
     refrescar(null);
@@ -180,7 +188,7 @@ class Vivo {
       }
       case 'internet': { const antes = this.internet?.enLinea; this.internet = d as E['Internet']; if (antes !== this.internet.enLinea) refrescar('salud'); break; }
       case 'bambu': this.bambu = d as E['Bambu']; break;
-      case 'estado': { const e = d as Datos['estado']; this.estados.set(e.equipo, e.estado); refrescar('salud'); break; }
+      case 'estado': { const e = d as Datos['estado']; this.estados.set(e.equipo, e.estado); this.desdes.set(e.equipo, e.desde); refrescar('salud'); break; }
       case 'trafico': { const t = d as Datos['trafico']; for (const p of t.puertos) this.trafico.set(llave(p.puerto, t.switch), p); break; }
       case 'wifi': {
         const e = d as E['EventoRed'];

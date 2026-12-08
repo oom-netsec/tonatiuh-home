@@ -6,6 +6,7 @@
   import { sesion } from '#lib/estado/sesion.svelte';
   import { ui } from '#lib/estado/ui.svelte';
   import { SECCIONES } from '#lib/secciones';
+  import { todosLosEquipos } from '#lib/estado/lecturas';
   import { buscable, direccionTexto, hace, tipo } from '#lib/formato';
   import Icono from './Icono.svelte';
 
@@ -16,7 +17,7 @@
 
   $effect(() => {
     if (!d) return;
-    if (ui.paleta && !d.open) { d.showModal(); q = ''; sel = 0; hallados = []; void pedir(api.GET('/equipos', { params: { query: { limite: 200 } } })).then((r) => (equipos = r.datos)).catch(() => {}); }
+    if (ui.paleta && !d.open) { d.showModal(); q = ''; sel = 0; hallados = []; void todosLosEquipos().then((l) => (equipos = l)).catch(() => {}); }
     if (!ui.paleta && d.open) d.close();
   });
 

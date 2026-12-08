@@ -12,6 +12,7 @@ import (
 	"tonatiuh/backend/internal/informes"
 	"tonatiuh/backend/internal/lectura"
 	"tonatiuh/backend/internal/recolector"
+	"tonatiuh/backend/internal/sesiones"
 	"tonatiuh/backend/internal/textos"
 )
 
@@ -86,6 +87,9 @@ func (s *Servidor) Conectores(ctx context.Context, _ api.ConectoresRequestObject
 					x.Estado, x.Error = "aviso", &d.Error
 				}
 			}
+		}
+		if de(ctx).ses.Rol != sesiones.Admin { // like /ajustes/fuentes: addresses and users only for the admin (audit 0.3 N3)
+			x.Error, x.Rearme.Error = errorPublico(x.Error), errorPublico(x.Rearme.Error)
 		}
 		r = append(r, x)
 	}

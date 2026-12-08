@@ -205,3 +205,21 @@ func TestQuitarEnLaMismaTransaccion(t *testing.T) {
 		t.Fatal("sin agente no hace nada", err)
 	}
 }
+
+// Audit 0.3: rotating a credential didn't mark it pending, so the agent was shown as working while the broker still had the old one.
+func TestRotarQuedaPendiente(t *testing.T) {
+	s, carpeta, _ := nuevo(t)
+	if _, _, err := s.Crear(t.Context(), equipo, "jefe", "192.0.2.9"); err != nil {
+		t.Fatal(err)
+	}
+	acusar(t, carpeta, cambiado(t, carpeta))
+	if o := s.Ordenes(); len(o) != 1 || o[0].Pendiente || s.Pendiente() {
+		t.Fatal("acknowledged:", o)
+	}
+	if _, _, err := s.Rotar(t.Context(), equipo, "jefe", "192.0.2.9"); err != nil {
+		t.Fatal(err)
+	}
+	if o := s.Ordenes(); len(o) != 1 || !o[0].Pendiente || !s.Pendiente() {
+		t.Fatal("rotated: pending until the host acknowledges the new credential:", o)
+	}
+}

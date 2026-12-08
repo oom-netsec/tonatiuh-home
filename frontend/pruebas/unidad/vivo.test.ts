@@ -47,3 +47,16 @@ describe('vivo', () => {
     expect(sse.escuchar.mock.calls.length).toBe(antes + 1);
   });
 });
+
+describe('since when (audit F1)', () => {
+  const eq = (id: string, estado: 'ok' | 'caido', estadoDesde: string | null) => ({ id, estado, estadoDesde }) as never;
+  it('a live change brings its own «since», not the old reading', () => {
+    vivo.aplicar('estado', { equipo: 'cam-1', estado: 'caido', desde: '2026-12-08T10:00:00Z' });
+    expect(vivo.desdeDe(eq('cam-1', 'ok', '2026-12-05T10:00:00Z'))).toBe('2026-12-08T10:00:00Z');
+  });
+  it('a state from the summary with no «since» is unknown, not the old one', () => {
+    vivo.aplicar('resumen', { equipos: [{ id: 'cam-2', estado: 'caido' }], internet: null } as never);
+    expect(vivo.desdeDe(eq('cam-2', 'ok', '2026-12-05T10:00:00Z'))).toBe(null);
+  });
+  it('with no live news, the reading stands', () => { expect(vivo.desdeDe(eq('cam-3', 'ok', '2026-12-05T10:00:00Z'))).toBe('2026-12-05T10:00:00Z'); });
+});

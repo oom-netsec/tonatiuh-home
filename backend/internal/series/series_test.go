@@ -542,3 +542,73 @@ func TestTopeDeMACsDesalojaLaMasVieja(t *testing.T) {
 		t.Fatal(s.TopeMACs())
 	}
 }
+
+// Audit 0.3 D3: a while with the clock ahead left an hourly summary in the future, and once the clock was right again no new hour was
+// summarized until it caught up (300 minutes later: no rows; the 6-month reports stopped getting data).
+func TestResumenPorHoraTrasRelojAdelantado(t *testing.T) {
+	s, _, ahora := nueva(t)
+	*ahora = t0 + 10*3600 // clock 10 h ahead
+	s.Metricas(*ahora, map[string]float64{"sw.cpu": 99})
+	*ahora += 3700
+	if err := s.Mantener(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	*ahora = t0 + 3*3600 // fixed: the right time again
+	for i := range int64(120) {
+		s.Metricas(*ahora+i*60, map[string]float64{"sw.cpu": 20})
+	}
+	*ahora += 3*3600 + 100
+	if err := s.Mantener(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	h, err := s.MetricaHoras(ctx, "sw.cpu", t0+3*3600, t0+5*3600)
+	if err != nil || len(h) != 2 || h[0].Prom != 20 {
+		t.Fatalf("the hours after the clock came back are summarized: %+v %v", h, err)
+	}
+}
+
+// Audit 0.3: Vaciar was all or nothing: one write that can never succeed blocked the whole history, again on every try. Now the
+// batch is retried one by one; what can't be written is dropped and counted, and the rest is saved.
+func TestVaciarNoSeAtoraConUnaImposible(t *testing.T) {
+	s, _, _ := nueva(t)
+	s.Metricas(t0, map[string]float64{"sw.cpu": 5})
+	s.mu.Lock()
+	s.encolar("INSERT INTO no_existe VALUES (1)")
+	s.mu.Unlock()
+	if err := s.Vaciar(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if filas(t, s, "metricas") != 1 || s.Imposibles != 1 {
+		t.Fatal("the rest is saved and the impossible one is counted:", filas(t, s, "metricas"), s.Imposibles)
+	}
+	s.Metricas(t0+3600, map[string]float64{"sw.cpu": 50})
+	if err := s.Vaciar(ctx, true); err != nil || filas(t, s, "metricas") != 2 {
+		t.Fatal("and it doesn't come back:", err)
+	}
+}
+
+// Audit 0.3: past 2048 MACs, what the discoverer saw stopped being recorded without saying so. Now the oldest one that isn't an
+// inventory device leaves (like the switch's edge MACs) and Salud is told (TopeMACs).
+func TestVistosAlTopeDesalojaYAvisa(t *testing.T) {
+	s, _, _ := nueva(t)
+	macDe := func(i int) string { return fmt.Sprintf("00:00:5e:%02x:%02x:%02x", i>>16, (i>>8)&0xff, i&0xff) }
+	s.Inventariadas(func(m string) bool { return m == macDe(0) })
+	for i := range maxMACs {
+		s.Descubiertos(t0+int64(i), []lectura.Observado{{IP: "192.0.2.10", MAC: macDe(i)}})
+	}
+	if s.TopeMACs() != 0 {
+		t.Fatal("not at the limit yet")
+	}
+	ev := s.Descubiertos(t0+5000, []lectura.Observado{{IP: "192.0.2.11", MAC: macDe(maxMACs)}})
+	if len(ev) != 1 || ev[0].Tipo != "mac_nueva" || s.TopeMACs() == 0 {
+		t.Fatal("the new one enters and the limit is said:", ev, s.TopeMACs())
+	}
+	s.mu.Lock()
+	_, inv := s.vistos[macDe(0)]
+	_, vieja := s.vistos[macDe(1)]
+	n := len(s.vistos)
+	s.mu.Unlock()
+	if !inv || vieja || n != maxMACs {
+		t.Fatal("the oldest one that isn't in the inventory leaves:", inv, vieja, n)
+	}
+}

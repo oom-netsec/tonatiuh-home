@@ -10,9 +10,13 @@
   import Icono from '#lib/componentes/Icono.svelte';
   import Titulo from '#lib/componentes/Titulo.svelte';
   import Reemplazo from '#lib/equipos/Reemplazo.svelte';
+  import Dialogo from '#lib/componentes/Dialogo.svelte';
+  import { tick } from 'svelte';
   const r = usarPorAprobar(), eq = usarEquipos();
   const sin = usar('sin-identificar', () => pedir(api.GET('/red/wifi/sin-identificar')), 'wifi');
   let marcadas = $state<string[]>([]), reemplaza = $state<{ mac: string; viejo: string | null } | null>(null);
+  // Audit: a MAC that is no longer pending can't stay ticked.
+  $effect(() => { const hay = new Set((r.datos ?? []).map((x) => x.mac)); if (marcadas.some((m) => !hay.has(m))) marcadas = marcadas.filter((m) => hay.has(m)); });
   const aprobar = (macs: string[]) => ui.intentar(async () => { await pedir(api.POST('/equipos/por-aprobar', { body: { macs } })); marcadas = []; refrescar('inventario'); }, di('equipos.aprobadoAvisaComoDesconocido'));
   /** De una misma marca y más de uno. Lo que parece ser un equipo conocido no entra: ese se resuelve aparte. */
   function porMarca(l: E['PorAprobar'][]) {
@@ -22,10 +26,14 @@
   }
   const todos = (f: string, macs: string[]) => (ui.confirma = { titulo: di('equipos.aprobar4', { cuantos: macs.length, f }), texto: di('equipos.dejanAvisarComoDesconocidos'), boton: di('equipos.aprobar5'), hacer: async () => { await aprobar(macs); } });
   /** El mismo aparato con otra MAC: cambia la de su interfaz con IP puesta y conserva lo demás. */
-  const ponerMac = (e: E['Equipo'], mac: string) => (ui.confirma = {
-    titulo: di('equipos.cambioMac', { nombre: e.nombre }), texto: [di('equipos.macPasaSerConserva', { mac }), (e.flujos ?? []).some((x) => x.secreto === 'puesto') ? di('equipos.macBorraContrasena') : ''].filter(Boolean).join(' '), peligro: (e.flujos ?? []).some((x) => x.secreto === 'puesto'), boton: di('equipos.ponerleEstaMac'),
+  // Audit: with several interfaces, which one changed is not guessed: the person picks it.
+  let eligeInterfaz = $state<{ e: E['Equipo']; mac: string } | null>(null);
+  /** The picker closes first: one modal dialog at a time. */
+  async function elegir(x: { e: E['Equipo']; mac: string }, k: number) { eligeInterfaz = null; await tick(); confirmarMac(x.e, x.mac, k); }
+  const ponerMac = (e: E['Equipo'], mac: string) => (e.interfaces.length > 1 ? (eligeInterfaz = { e, mac }) : confirmarMac(e, mac, 0));
+  const confirmarMac = (e: E['Equipo'], mac: string, donde: number) => (ui.confirma = {
+    titulo: di('equipos.cambioMac', { nombre: e.nombre }), texto: [di('equipos.macPasaSerConserva', { mac }), e.interfaces.length > 1 ? di('equipos.enLugarDe', { vieja: e.interfaces[donde]?.mac ?? '' }) : '', (e.flujos ?? []).some((x) => x.secreto === 'puesto') ? di('equipos.macBorraContrasena') : ''].filter(Boolean).join(' '), peligro: (e.flujos ?? []).some((x) => x.secreto === 'puesto'), boton: di('equipos.ponerleEstaMac'),
     hacer: async () => {
-      const i = e.interfaces.findIndex((x) => x.ipEsperada), donde = i < 0 ? 0 : i;
       const interfaces = e.interfaces.flatMap((x, k) => (k === donde ? [{ mac, modoIp: x.modoIp, ipEsperada: x.ipEsperada }] : x.mac ? [{ mac: x.mac, modoIp: x.modoIp, ipEsperada: x.ipEsperada }] : []));
       await pedir(api.PATCH('/equipos/{equipo}', { params: { path: { equipo: e.id } }, body: { revision: e.revision, cambios: { nombre: e.nombre, tipo: e.tipo, interfaces } } }));
       refrescar('inventario');
@@ -75,6 +83,7 @@
 {#if reemplaza}<Reemplazo mac={reemplaza.mac} viejo={reemplaza.viejo} equipos={eq.datos ?? []} alCerrar={() => (reemplaza = null)} />{/if}
 
 <style>
+  .interfaces { display: grid; gap: 0.5rem; margin: 1rem 0; } .interfaces .boton { width: 100%; justify-content: space-between; gap: 1rem; }
   li { display: grid; grid-template-columns: auto minmax(13rem, 1.1fr) 2fr auto; align-items: center; gap: 1rem 2rem; padding: 1.3rem 0; border-bottom: 1px solid var(--filo); }
   li.chica { display: flex; flex-wrap: wrap; padding: 0.8rem 0; }
   .quien { display: grid; gap: 0.25rem; justify-items: start; } .quien b { font: 400 1.1rem var(--titulos); }
@@ -82,3 +91,11 @@
   .marcas { margin-bottom: 1rem; } section { margin-top: 3.5rem; }
   @media (max-width: 1200px) { li { grid-template-columns: auto 1fr; } li > dl, li > .fila { grid-column: 1 / -1; } }
 </style>
+
+<Dialogo abierto={!!eligeInterfaz} titulo={di('equipos.cualInterfaz')} ancho="34rem" alCerrar={() => (eligeInterfaz = null)}>
+  {#if eligeInterfaz}{@const x = eligeInterfaz}
+    <p>{di('equipos.cualInterfazTexto', { nombre: x.e.nombre, mac: x.mac })}</p>
+    <ul class="interfaces">{#each x.e.interfaces as i, k (k)}<li><button class="boton" onclick={() => elegir(x, k)}><span class="mono">{i.mac ?? di('equipos.sinMacTodavia')}</span>{#if i.ip || i.ipEsperada}<span class="tenue">{i.ip ?? i.ipEsperada}</span>{/if}</button></li>{/each}</ul>
+    <div class="pie-dialogo"><button class="boton plano" onclick={() => (eligeInterfaz = null)}>{di('equipos.cancelar')}</button></div>
+  {/if}
+</Dialogo>

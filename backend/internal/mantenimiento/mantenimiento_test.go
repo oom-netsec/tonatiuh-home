@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,5 +160,135 @@ func TestCambioDeCAReemite(t *testing.T) {
 	}
 	if certDe(t, filepath.Join(d, "servidor.crt")).CheckSignatureFrom(certDe(t, filepath.Join(d, "ca.crt"))) != nil {
 		t.Fatal("firmado por la CA de ahora")
+	}
+}
+
+// Audit 0.3 D2: if the process died halfway, the plain-text copies of the databases stayed next to the encrypted ones (a NAS, a USB).
+// Now they are prepared in a private folder (Taller), and any leftover, there or next to the copies, is removed on the next run.
+func TestRespaldoNoDejaNadaEnClaro(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	destino, taller := filepath.Join(d, "copias"), filepath.Join(d, "datos", "copia-en-preparacion")
+	for _, r := range []string{filepath.Join(destino, ".preparando-123", "operacion.db"), filepath.Join(taller, ".preparando-456", "operacion.db")} {
+		os.MkdirAll(filepath.Dir(r), 0o700)
+		os.WriteFile(r, []byte("base en claro"), 0o600)
+	}
+	os.WriteFile(filepath.Join(destino, ".nuevo-789"), []byte("a medias"), 0o600)
+	dia := 3
+	r := Respaldo{Destino: destino, Taller: taller, Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return time.Date(2026, 12, dia, 3, 0, 0, 0, time.UTC) },
+		Preparar: func(dir string) error {
+			if !strings.HasPrefix(dir, taller+string(filepath.Separator)) {
+				t.Errorf("prepared in %s, outside the private folder", dir)
+			}
+			return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600)
+		}}
+	if hizo, err := r.Correr(t.Context()); hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	for _, c := range []string{destino, taller} {
+		if l, _ := os.ReadDir(c); len(l) != 0 {
+			t.Fatal("leftovers stay even on a day without a copy:", c, l)
+		}
+	}
+	dia = 15
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	if l, _ := os.ReadDir(destino); len(l) != 1 {
+		t.Fatal("only the encrypted copy:", l)
+	}
+}
+
+// Audit 0.3 D5: the copy also carries the folders the databases point to (switch configuration backups, floor backgrounds); without
+// them, a restored database names files that don't exist. They are read in place, not copied first.
+func TestRespaldoLlevaLasCarpetas(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	resp, fondos := filepath.Join(d, "respaldos"), filepath.Join(d, "fondos")
+	os.MkdirAll(filepath.Join(resp, "sw"), 0o700)
+	os.MkdirAll(fondos, 0o700)
+	os.WriteFile(filepath.Join(resp, "sw", "20261201.cfg"), []byte("hostname SW"), 0o600)
+	os.WriteFile(filepath.Join(fondos, "pb"), []byte("<svg/>"), 0o600)
+	r := Respaldo{Destino: filepath.Join(d, "copias"), Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC) },
+		Carpetas: map[string]string{"respaldos": resp, "fondos": fondos, "nada": filepath.Join(d, "no-existe")},
+		Preparar: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	f, _ := os.Open(filepath.Join(d, "copias", "20261215.tar.gz.age"))
+	c, err := age.Decrypt(f, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, _ := gzip.NewReader(c)
+	tr := tar.NewReader(z)
+	hay := map[string]string{}
+	for h, err := tr.Next(); err == nil; h, err = tr.Next() {
+		b, _ := io.ReadAll(tr)
+		hay[h.Name] = string(b)
+	}
+	if hay["o.db"] != "base" || hay["respaldos/sw/20261201.cfg"] != "hostname SW" || hay["fondos/pb"] != "<svg/>" || len(hay) != 3 {
+		t.Fatal(hay)
+	}
+}
+
+// Audit 0.3: the encrypted copy only ran on days 1 and 15. The days can be configured, and a copy can be asked for at any time by
+// leaving a file named «pedir» next to the copies (the host's CLI does it); it is removed when the copy is done.
+func TestRespaldoDiasYAPedido(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	dia := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	destino := filepath.Join(d, "copias")
+	r := Respaldo{Destino: destino, Destinatarios: []string{id.Recipient().String()}, Dias: []int{7, 21}, Ahora: func() time.Time { return dia },
+		Preparar: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
+	if hizo, err := r.Correr(t.Context()); hizo || err != nil {
+		t.Fatal("day 1 isn't one of its days:", hizo, err)
+	}
+	dia = time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC)
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal("day 7 is:", hizo, err)
+	}
+	dia = time.Date(2026, 12, 9, 14, 30, 5, 0, time.UTC)
+	os.WriteFile(filepath.Join(destino, Pedir), nil, 0o600)
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal("asked for:", hizo, err)
+	}
+	if _, err := os.Stat(filepath.Join(destino, Pedir)); err == nil {
+		t.Fatal("the request stays")
+	}
+	if _, err := os.Stat(filepath.Join(destino, "20261209-143005.tar.gz.age")); err != nil {
+		t.Fatal("named with its time:", err)
+	}
+	dia = dia.AddDate(1, 0, 0) // a year later both are older than 6 months
+	os.WriteFile(filepath.Join(destino, Pedir), nil, 0o600)
+	r.Correr(t.Context())
+	if l, _ := os.ReadDir(destino); len(l) != 1 {
+		t.Fatal("copies asked for are pruned like the others:", l)
+	}
+}
+
+// Audit 0.3: pruning the copies didn't pass the clock guard: a clock a year ahead would delete every copy. Without a trusted
+// clock, nothing is pruned.
+func TestPodarCopiasConLaGuardiaDelReloj(t *testing.T) {
+	d := t.TempDir()
+	id, _ := age.GenerateX25519Identity()
+	destino := filepath.Join(d, "copias")
+	os.MkdirAll(destino, 0o700)
+	os.WriteFile(filepath.Join(destino, "20261201.tar.gz.age"), nil, 0o600)
+	confiable := false
+	r := Respaldo{Destino: destino, Destinatarios: []string{id.Recipient().String()}, Ahora: func() time.Time { return time.Date(2028, 1, 1, 3, 0, 0, 0, time.UTC) },
+		HoraBuena: func() (bool, error) { return confiable, nil },
+		Preparar:  func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
+	if hizo, err := r.Correr(t.Context()); !hizo || err != nil {
+		t.Fatal(hizo, err)
+	}
+	if _, err := os.Stat(filepath.Join(destino, "20261201.tar.gz.age")); err != nil {
+		t.Fatal("pruned with a clock that isn't trusted")
+	}
+	confiable = true
+	os.WriteFile(filepath.Join(destino, Pedir), nil, 0o600)
+	r.Correr(t.Context())
+	if _, err := os.Stat(filepath.Join(destino, "20261201.tar.gz.age")); err == nil {
+		t.Fatal("with a trusted clock, it is pruned")
 	}
 }

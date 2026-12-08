@@ -76,7 +76,7 @@ func TestRevisarPINNoReabreConLecturaVieja(t *testing.T) {
 		t.Fatal(err)
 	}
 	codigo, _ := os.ReadFile(filepath.Join(d, primer.ArchivoCodigo))
-	ficha, _, err := p.Reclamar(strings.TrimSpace(string(codigo)))
+	ficha, _, err := p.Reclamar(strings.TrimSpace(string(codigo)), "192.0.2.9")
 	if err != nil {
 		t.Fatal(err)
 	}

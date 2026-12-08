@@ -2,7 +2,6 @@
 package acciones
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -388,7 +387,7 @@ func (a *Acciones) cerrar(ctx context.Context, e ordenes.Estado, quien, desde st
 		if n, err := r.RowsAffected(); err != nil || n == 0 {
 			return err
 		}
-		return a.bit.Anotar(ctx, tx, bitacora.Asiento{Quien: quien, Desde: desde, Que: "accion: " + e.Accion, Objeto: objeto, Antes: e.Antes, Despues: e.Despues, OK: e.Fase == ordenes.Hecha, Detalle: cmp.Or(e.Crudo, e.Detalle)})
+		return a.bit.Anotar(ctx, tx, bitacora.Asiento{Quien: quien, Desde: desde, Que: "accion: " + e.Accion, Objeto: objeto, Antes: e.Antes, Despues: e.Despues, OK: e.Fase == ordenes.Hecha, Detalle: bitacora.ConCrudo(e.Detalle, e.Crudo)}) // the raw part, admin only (audit 0.3 N2)
 	})
 	if err != nil {
 		return err

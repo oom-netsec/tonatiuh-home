@@ -16,6 +16,17 @@ import (
 )
 
 // Asiento es un renglón. N, Cuando y Hash los pone la bitácora.
+// SoloAdmin separates, in an entry's detail, what a device said (with its addresses): only the admin sees what follows it.
+const SoloAdmin = " · lo que dijo: "
+
+// ConCrudo: the detail, plus what the device said after SoloAdmin (when it says something else).
+func ConCrudo(detalle, crudo string) string {
+	if crudo == "" || crudo == detalle {
+		return detalle
+	}
+	return detalle + SoloAdmin + crudo
+}
+
 type Asiento struct {
 	N       int64   `json:"n"`
 	Cuando  string  `json:"cuando"`

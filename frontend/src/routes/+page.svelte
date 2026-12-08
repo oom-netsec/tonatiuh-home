@@ -83,7 +83,7 @@
         <h2>{di('casa.atender')}</h2>
         <ul>
           {#each malos.slice(0, 4) as e (e.id)}
-            <li><button class="renglon" onclick={() => (elegido = e.id)}><Estado e={estadoDe(e)} texto={false} /><span class="crece">{e.nombre}</span><span class="tenue">{hace(e.estadoDesde).replace('hace ', '')}</span></button></li>
+            <li><button class="renglon" onclick={() => (elegido = e.id)}><Estado e={estadoDe(e)} texto={false} /><span class="crece">{e.nombre}</span><span class="tenue">{hace(vivo.desdeDe(e)).replace('hace ', '')}</span></button></li>
           {:else}<li class="tenue renglon">{di('casa.nadaPideAtencion')}</li>{/each}
         </ul>
       </div>

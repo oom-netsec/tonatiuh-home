@@ -182,7 +182,12 @@ func (s *Servicio) Rotar(ctx context.Context, equipo, quien, desde string) (Agen
 	c, h := nueva()
 	t := s.ahora().UTC()
 	a.hash, a.Rotado = h, &t
-	return a, c, s.cambiar(ctx, equipo, &a, "agente: rotar", quien, desde)
+	err := s.cambiar(ctx, equipo, &a, "agente: rotar", quien, desde)
+	if err == nil {
+		delete(s.aplicados, equipo) // like an alta: pending until the host acknowledges the new credential (audit 0.3)
+		s.pendiente()
+	}
+	return a, c, err
 }
 
 // Revocar el agente de un equipo.

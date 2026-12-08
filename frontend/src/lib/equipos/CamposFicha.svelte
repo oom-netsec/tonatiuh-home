@@ -31,7 +31,7 @@
     <label class="etiqueta">{di('equipos.diaGarantia')} <input class="campo" type="date" bind:value={f.garantia} min={f.compra || undefined} /></label>
     <div class="ancho">
       <label class="etiqueta" for="{id}-e">{di('equipos.agregaEtiqueta')}</label>
-      {#if f.etiquetas.length}<ul class="fila">{#each f.etiquetas as t (t)}<li class="chip">{t}<button type="button" aria-label={di('equipos.quitarEtiqueta', { etiqueta: t })} onclick={() => saca(t)}><Icono n="cerrar" t={14} /></button></li>{/each}</ul>{/if}
+      {#if f.etiquetas.length}<ul class="fila">{#each f.etiquetas as t, ti (ti)}<li class="chip">{t}<button type="button" aria-label={di('equipos.quitarEtiqueta', { etiqueta: t })} onclick={() => saca(t)}><Icono n="cerrar" t={14} /></button></li>{/each}</ul>{/if}
       <input class="campo" id="{id}-e" bind:value={nueva} maxlength="24" list="{id}-l" autocomplete="off" aria-describedby="{id}-a" onkeydown={tecla} onblur={pon} disabled={f.etiquetas.length >= 12} />
       <datalist id="{id}-l">{#each sugeridas as x (x.etiqueta)}<option value={x.etiqueta}></option>{/each}</datalist>
       <p class="nota" id="{id}-a">{di('equipos.etiquetaAyuda')}</p>

@@ -193,7 +193,7 @@ func (c *cambio) ponerEquipo(e *Equipo, resumen string) error {
 	e.Revision = 1
 	if antes != nil {
 		e.Revision = antes.Revision + 1
-	} else if err := c.tx.QueryRowContext(c.ctx, "SELECT COUNT(*) + 1 FROM revisiones WHERE objeto = 'equipo' AND objeto_id = ?", e.ID).Scan(&e.Revision); err != nil {
+	} else if err := c.tx.QueryRowContext(c.ctx, "SELECT COUNT(*) + 1 + COALESCE((SELECT n FROM revisiones_podadas WHERE objeto = 'equipo' AND objeto_id = ?1), 0) FROM revisiones WHERE objeto = 'equipo' AND objeto_id = ?1", e.ID).Scan(&e.Revision); err != nil {
 		return err // uno que se borró y vuelve sigue contando: una edición vieja no puede pasar por nueva
 	}
 	if e.Etapa != Retirado {
@@ -514,4 +514,32 @@ func (c *cambio) quitado(id string) error {
 		c.despues = append(c.despues, f)
 	}
 	return err
+}
+
+// guardarRevisiones of each object, however old.
+const guardarRevisiones = 20
+
+// podables: revisions older than ?1, beyond the last guardarRevisiones of their object, in groups that go whole (undoing half a
+// group would leave a mess).
+const podables = `WITH viejas AS (
+  SELECT n, grupo, objeto, objeto_id FROM revisiones r WHERE cuando < ?1
+    AND n NOT IN (SELECT n FROM revisiones x WHERE x.objeto = r.objeto AND x.objeto_id = r.objeto_id ORDER BY n DESC LIMIT ?2)),
+borrar AS (SELECT * FROM viejas WHERE grupo IN (
+  SELECT grupo FROM viejas GROUP BY grupo HAVING COUNT(*) = (SELECT COUNT(*) FROM revisiones y WHERE y.grupo = viejas.grupo)))`
+
+// PodarRevisiones older than antes (audit 0.3: they were never pruned). Says how many went.
+func (v *Inventario) PodarRevisiones(ctx context.Context, antes time.Time) (n int64, err error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return n, v.b.Tx(ctx, func(tx base.Consultor) error {
+		if _, err := tx.ExecContext(ctx, podables+` INSERT INTO revisiones_podadas (objeto, objeto_id, n) SELECT objeto, objeto_id, COUNT(*) FROM borrar WHERE true
+  GROUP BY objeto, objeto_id ON CONFLICT (objeto, objeto_id) DO UPDATE SET n = n + excluded.n`, antes.Unix(), guardarRevisiones); err != nil {
+			return err
+		}
+		r, err := tx.ExecContext(ctx, podables+` DELETE FROM revisiones WHERE n IN (SELECT n FROM borrar)`, antes.Unix(), guardarRevisiones)
+		if err == nil {
+			n, err = r.RowsAffected()
+		}
+		return err
+	})
 }

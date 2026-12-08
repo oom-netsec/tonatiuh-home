@@ -199,7 +199,7 @@ func vuelta(ctx context.Context) ([]descubre.Equipo, netip.Prefix, error) {
 		}
 	}
 	nombres := map[string]string{}
-	preguntar(ctx, mdns, descubre.Pregunta(), func(b []byte, _ netip.Addr) { descubre.NombresMDNS(b, nombres) })
+	preguntar(ctx, mdns, descubre.Pregunta(), func(b []byte, de netip.Addr) { descubre.NombresMDNS(b, de, nombres) })
 	preguntar(ctx, ssdp, descubre.MSearch, func([]byte, netip.Addr) {}) // quien contesta queda en la tabla ARP
 	f, err := os.Open("/proc/net/arp")
 	if err != nil {
@@ -271,16 +271,13 @@ func anunciar(ctx context.Context, nombre string) error {
 	}
 	go func() { <-ctx.Done(); c.Close() }()
 	b := make([]byte, 9000)
+	x := &descubre.Contestador{Nombre: nombre, Ahora: time.Now, IP: func() (netip.Addr, error) { _, _, ip, err := subred(); return ip, err }}
 	for {
 		n, _, err := c.ReadFromUDPAddrPort(b)
 		if err != nil {
 			return err
 		}
-		_, _, ip, err := subred()
-		if err != nil {
-			continue
-		}
-		if r, ok := descubre.Responder(b[:n], nombre, ip); ok {
+		if r, ok := x.Contestar(b[:n]); ok {
 			_, _ = c.WriteToUDPAddrPort(r, mdns)
 		}
 	}

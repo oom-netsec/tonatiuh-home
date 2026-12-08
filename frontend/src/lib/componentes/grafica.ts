@@ -7,6 +7,12 @@ export function tope(max: number): number {
   return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((k) => k * p).find((k) => k >= max)!;
 }
 
+/** Axis with no fixed range (audit F2): from zero to the top, or from the bottom when there are negatives (dBm), each side rounded. */
+export function ejeAuto(valores: number[]): [number, number] {
+  const max = Math.max(0, ...valores), min = Math.min(0, ...valores);
+  return [min < 0 ? -tope(-min) : 0, max > 0 || min === 0 ? tope(max) : 0];
+}
+
 /** Trazos de una serie en una caja 1000×100; donde falta el dato, la línea se corta: no se inventa. */
 export function trazos(puntos: E['Punto'][], desde: number, hasta: number, t: number): { linea: string; banda: string } {
   const x = (p: E['Punto']) => (((new Date(p.t).getTime() - desde) / Math.max(1, hasta - desde)) * 1000).toFixed(1);

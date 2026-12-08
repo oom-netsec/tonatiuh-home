@@ -38,7 +38,7 @@
   {#each puestos as x (x.mac)}<circle class="rango" cx={x.a.p.x} cy={x.a.p.y} r={(x.dMinCm + x.dMaxCm) / 2} stroke-width={Math.max(8, x.dMaxCm - x.dMinCm)} /><circle class="anillo" cx={x.a.p.x} cy={x.a.p.y} r={x.dCm} />{/each}
   {#each puestos as x (x.mac)}{#if x.real}<path class="real" d="M{x.real[0]} {x.real[1] - 11}l11 11-11 11-11-11z" />{/if}{/each}
   {#each puestos as x (x.mac)}<circle class="cliente" cx={x.px} cy={x.py} r="7" /><text class="rot" class:izq={x.izq} x={x.px + (x.izq ? -14 : 14)} y={x.py + 7}>{x.nombre}</text>{/each}
-  {#each aqui as a (a.ap)}<circle class="ap" cx={a.p.x} cy={a.p.y} r="15" /><text class="rot ap-t" x={a.p.x} y={a.p.y - 24}>{a.ap}</text>{/each}
+  {#each aqui as a, ai (ai)}<circle class="ap" cx={a.p.x} cy={a.p.y} r="15" /><text class="rot ap-t" x={a.p.x} y={a.p.y - 24}>{a.ap}</text>{/each}
 </Plano>
 </div>
 

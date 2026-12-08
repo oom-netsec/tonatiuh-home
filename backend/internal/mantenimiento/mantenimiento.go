@@ -4,6 +4,7 @@ package mantenimiento
 
 import (
 	"archive/tar"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/ecdsa"
@@ -16,12 +17,16 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 	"time"
+	"tonatiuh/backend/internal/atomico"
 
 	"filippo.io/age"
 )
@@ -133,21 +138,8 @@ func leerLlave(ruta string) (*ecdsa.PrivateKey, error) {
 	return x509.ParseECPrivateKey(p.Bytes)
 }
 
-// poner entero o nada (temporal y rename), con su modo.
-func poner(ruta string, b []byte, modo os.FileMode) error {
-	f, err := os.CreateTemp(filepath.Dir(ruta), ".nuevo-")
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(b)
-	if err = errors.Join(err, f.Chmod(modo), f.Close()); err == nil {
-		err = os.Rename(f.Name(), ruta)
-	}
-	if err != nil {
-		return errors.Join(err, os.Remove(f.Name()))
-	}
-	return nil
-}
+// poner entero o nada, con su modo: temporal, fsync, rename y fsync de la carpeta (audit 0.3: the keys had no fsync).
+func poner(ruta string, b []byte, modo os.FileMode) error { return atomico.Escribir(ruta, b, modo) }
 
 // Respaldo: los días 1 y 15, lo que deja Preparar, en tar.gz cifrado con age para los destinatarios. Se guardan 6 meses.
 type Respaldo struct {
@@ -155,19 +147,63 @@ type Respaldo struct {
 	Destinatarios []string               // llaves públicas age (age1…); sin ninguna no se respalda: nunca en claro
 	Preparar      func(dir string) error // pone en dir lo que va (copias consistentes de las bases, por ejemplo)
 	Ahora         func() time.Time
+	// Taller: a private folder where the plain-text files are prepared (audit 0.3 D2), not next to the copies (a NAS, a USB).
+	// Empty: next to the copies, as before.
+	Taller string
+	// Carpetas also go into the copy, read in place: name inside the copy → folder (audit 0.3 D5). One that doesn't exist is skipped.
+	Carpetas map[string]string
+	// Dias of the month with a copy; empty: 1 and 15. Besides, a file named Pedir next to the copies asks for one now (audit 0.3).
+	Dias []int
+	// HoraBuena: whether the clock can be trusted to prune (a clock ahead would delete every copy); nil, always (audit 0.3).
+	HoraBuena func() (bool, error)
 }
 
-var copia = regexp.MustCompile(`^(\d{8})\.tar\.gz\.age$`)
+// Pedir: leaving a file with this name next to the copies asks for a copy now; it is removed once done.
+const Pedir = "pedir"
+
+// limpiar what a run that died halfway left behind: plain-text folders and half-written copies.
+func (r Respaldo) limpiar() error {
+	var errs []error
+	for _, c := range []string{r.Destino, r.Taller} {
+		if c == "" {
+			continue
+		}
+		l, err := os.ReadDir(c)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
+		for _, x := range l {
+			if strings.HasPrefix(x.Name(), ".preparando-") || strings.HasPrefix(x.Name(), ".nuevo-") {
+				errs = append(errs, os.RemoveAll(filepath.Join(c, x.Name())))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+var copia = regexp.MustCompile(`^(\d{8})(?:-\d{6})?\.tar\.gz\.age$`) // a copy asked for carries its time
 
 // Correr si toca hoy y no se ha hecho. Dice si hizo una copia.
 func (r Respaldo) Correr(ctx context.Context) (bool, error) {
-	ahora := r.Ahora()
-	if d := ahora.Day(); d != 1 && d != 15 {
-		return false, nil
+	if err := r.limpiar(); err != nil { // every run, the first one after a restart included
+		return false, err
 	}
+	ahora := r.Ahora()
 	final := filepath.Join(r.Destino, ahora.Format("20060102")+".tar.gz.age")
-	if _, err := os.Stat(final); err == nil {
-		return false, nil
+	_, pedida := os.Stat(filepath.Join(r.Destino, Pedir))
+	if pedida == nil {
+		final = filepath.Join(r.Destino, ahora.Format("20060102-150405")+".tar.gz.age")
+	} else {
+		dias := r.Dias
+		if len(dias) == 0 {
+			dias = []int{1, 15}
+		}
+		if !slices.Contains(dias, ahora.Day()) {
+			return false, nil
+		}
+		if _, err := os.Stat(final); err == nil {
+			return false, nil
+		}
 	}
 	var para []age.Recipient
 	for _, d := range r.Destinatarios {
@@ -183,7 +219,11 @@ func (r Respaldo) Correr(ctx context.Context) (bool, error) {
 	if err := os.MkdirAll(r.Destino, 0o700); err != nil {
 		return false, err
 	}
-	dir, err := os.MkdirTemp(r.Destino, ".preparando-") // junto a las copias, no en /tmp (en el contenedor es un tmpfs chico)
+	taller := cmp.Or(r.Taller, r.Destino) // no en /tmp: en el contenedor es un tmpfs chico
+	if err := os.MkdirAll(taller, 0o700); err != nil {
+		return false, err
+	}
+	dir, err := os.MkdirTemp(taller, ".preparando-")
 	if err != nil {
 		return false, err
 	}
@@ -195,24 +235,52 @@ func (r Respaldo) Correr(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	err = cifrar(ctx, f, dir, para)
+	carpetas := maps.Clone(r.Carpetas)
+	if carpetas == nil {
+		carpetas = map[string]string{}
+	}
+	carpetas["."] = dir
+	err = cifrar(ctx, f, para, carpetas)
 	if err = errors.Join(err, f.Chmod(0o600), f.Sync(), f.Close()); err == nil {
 		err = os.Rename(f.Name(), final)
 	}
 	if err != nil {
 		return false, errors.Join(err, os.Remove(f.Name()))
 	}
+	if pedida == nil {
+		if err := os.Remove(filepath.Join(r.Destino, Pedir)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return true, err
+		}
+	}
+	if r.HoraBuena != nil {
+		if ok, err := r.HoraBuena(); err != nil || !ok {
+			return true, err
+		}
+	}
 	return true, r.podar(ahora)
 }
 
-func cifrar(ctx context.Context, w io.Writer, dir string, para []age.Recipient) error {
+// cifrar every folder (name inside the copy → folder; «.» at the top) into one age-encrypted tar.gz.
+func cifrar(ctx context.Context, w io.Writer, para []age.Recipient, carpetas map[string]string) error {
 	c, err := age.Encrypt(w, para...)
 	if err != nil {
 		return err
 	}
 	z := gzip.NewWriter(c)
 	t := tar.NewWriter(z)
-	err = filepath.WalkDir(dir, func(ruta string, d fs.DirEntry, err error) error {
+	for _, nombre := range slices.Sorted(maps.Keys(carpetas)) {
+		if _, e := os.Stat(carpetas[nombre]); errors.Is(e, os.ErrNotExist) {
+			continue
+		}
+		if err = meter(ctx, t, nombre, carpetas[nombre]); err != nil {
+			break
+		}
+	}
+	return errors.Join(err, t.Close(), z.Close(), c.Close())
+}
+
+func meter(ctx context.Context, t *tar.Writer, nombre, dir string) error {
+	return filepath.WalkDir(dir, func(ruta string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || ctx.Err() != nil {
 			return errors.Join(err, ctx.Err())
 		}
@@ -221,6 +289,7 @@ func cifrar(ctx context.Context, w io.Writer, dir string, para []age.Recipient) 
 			return err
 		}
 		n, _ := filepath.Rel(dir, ruta)
+		n = filepath.ToSlash(filepath.Join(nombre, n))
 		if err := t.WriteHeader(&tar.Header{Name: n, Mode: 0o600, Size: i.Size(), ModTime: i.ModTime()}); err != nil {
 			return err
 		}
@@ -232,7 +301,6 @@ func cifrar(ctx context.Context, w io.Writer, dir string, para []age.Recipient) 
 		_, err = io.Copy(t, a)
 		return err
 	})
-	return errors.Join(err, t.Close(), z.Close(), c.Close())
 }
 
 // podar las copias propias de más de 6 meses; lo ajeno no se toca.

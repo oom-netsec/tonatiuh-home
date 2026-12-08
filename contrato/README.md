@@ -28,6 +28,8 @@ English is the product's canonical language; Spanish is a translation. Phase 1 (
 - Every language default is now `en`: `TerminarPrimerArranque.idioma`, the `idioma` parameter of `exportarPlanos`, `exportarPlano` and `guias`, and the preferences of a new account.
 - `textos/en.yaml` is the canonical text catalog and the reference for the contract tests; `es.yaml` must have exactly the same keys, placeholders and plural forms (checked both ways). `es.yaml` still holds each key's data types until phase 2.
 
+- Import (`simularImportacion`, `importar`): besides the 8 MB limit, a list or an object with more than 5000 items, more than 300 000 values in all, or nesting deeper than 64 is rejected before decoding it: 400 `error.importar.demasiados` (audit 0.3 N1).
+
 **Version:** the contract is at `0.3.0`.
 
 ## 0.2 (2026-12-07)

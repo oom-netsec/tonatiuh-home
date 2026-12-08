@@ -99,10 +99,11 @@ describe('texto', () => {
 });
 
 describe('catálogos', () => {
-  it('mismas secciones y claves', () => { expect(plano(en).map(([k]) => k).sort()).toEqual(plano(es).map(([k]) => k).sort()); });
+  // English is the canonical catalog (0.3): Spanish is its translation, key for key.
+  it('mismas secciones y claves', () => { expect(plano(es).map(([k]) => k).sort()).toEqual(plano(en).map(([k]) => k).sort()); });
   it('mismos datos y misma forma', () => {
-    const E = new Map(plano(en)), mal: string[] = [];
-    for (const [k, m] of plano(es)) {
+    const E = new Map(plano(es)), mal: string[] = [];
+    for (const [k, m] of plano(en)) {
       const o = E.get(k)!;
       if (typeof m !== typeof o) { mal.push(`${k}: forma`); continue; }
       if (typeof m === 'string') { if (huecos(m).join() !== huecos(o as string).join()) mal.push(`${k}: ${huecos(m).join()} / ${huecos(o as string).join()}`); } else {
@@ -114,7 +115,7 @@ describe('catálogos', () => {
     expect(mal).toEqual([]);
   });
   it('nada vacío ni con llaves sueltas', () => { for (const c of [es, en]) for (const [k, m] of plano(c)) for (const s of typeof m === 'string' ? [m] : [m.one, m.other]) { expect(s.trim(), k).not.toBe(''); expect(s.replace(/\{\w+\}/g, ''), k).not.toMatch(/[{}]/); } });
-  it('ninguna clave sin usar', () => { const todo = fuentes.map((x) => x.t).join('\n'); expect(plano(es).map(([k]) => k).filter((k) => !todo.includes(`'${k}'`))).toEqual([]); });
+  it('ninguna clave sin usar', () => { const todo = fuentes.map((x) => x.t).join('\n'); expect(plano(en).map(([k]) => k).filter((k) => !todo.includes(`'${k}'`))).toEqual([]); });
 });
 
 describe('carga', () => {

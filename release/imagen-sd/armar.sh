@@ -62,10 +62,13 @@ minimo=$(sudo resize2fs -P "${loop}p2" 2>/dev/null | awk -F': *' '/minimum size/
 bloques=$(( minimo + 2 * 1024 * 1024 * 1024 / tam ))
 actual=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Block count: *//p'); [ "$bloques" -lt "$actual" ] || bloques=$actual
 sudo resize2fs "${loop}p2" "$bloques" >/dev/null
-inicio=$(sudo sfdisk -d "$loop" | sed -n "s|^${loop}p2 : start= *\([0-9]*\).*|\1|p")
-sectores=$(( (bloques * tam + 16 * 1024 * 1024) / 512 ))   # el sistema de archivos más 16 MiB de holgura
-echo "$inicio,$sectores" | sudo sfdisk -q --no-reread -N 2 "$loop" >/dev/null
 sudo losetup -d "$loop"; loop=
+# la partición se ajusta en el archivo de la imagen, ya sin loop (así no hay que avisarle al kernel)
+inicio=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *\([0-9]*\).*|\1|p')
+sectores=$(( (bloques * tam + 16 * 1024 * 1024) / 512 ))   # el sistema de archivos más 16 MiB de holgura
+ahora=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *[0-9]*, size= *\([0-9]*\).*|\1|p')
+[ "$sectores" -lt "$ahora" ] || sectores=$ahora   # sin nada que encoger, se queda como está
+echo "$inicio,$sectores" | sfdisk -q -N 2 "$img" >/dev/null
 truncate -s $(( (inicio + sectores + 2048) * 512 )) "$img"
 
 salida=${TONATIUH_SALIDA:-$raiz/release/salida}; mkdir -p "$salida"; s=$salida/tonatiuh-$v-raspberrypi-arm64.img.xz   # otra, solo en las pruebas

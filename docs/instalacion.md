@@ -79,7 +79,9 @@ Si tu equipo tiene avahi, el instalador registra ahí el nombre `tonatiuh.local`
 
 ## Raspberry Pi: grabar la imagen
 
-En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada en Raspberry Pi OS Lite de 64 bits (Trixie), que ya trae el motor y Tonatiuh. En el primer arranque se instala sola, **sin internet**.
+En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada en Raspberry Pi OS Lite de 64 bits (Trixie), que ya trae Tonatiuh. En el primer arranque se instala sola. **Necesita internet esa vez** (por el Wi-Fi o el cable que configures en Raspberry Pi Imager): baja el motor de los repositorios de Raspberry Pi OS. Después ya no hace falta.
+
+> **Beta:** la imagen está probada por partes (su contenido, revisado automáticamente, y el primer arranque, en una Raspberry Pi real), pero todavía no grabada en una tarjeta de punta a punta. Si algo falla, el [método normal](#instalar) funciona igual en la Pi.
 
 1. **Baja la imagen y su suma** de la página de Releases: `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` y `tonatiuh-0.3.0-raspberrypi-arm64.img.xz.sha256`. Comprueba que llegó completa (debe decir `OK`):
 
@@ -95,10 +97,10 @@ En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada e
    - *Almacenamiento*: tu tarjeta. Todo lo que tenga se borra.
    - Cuando pregunte si quieres **personalizar el sistema**, di que sí y pon:
      - un **usuario y contraseña** (la imagen no trae ninguno);
-     - tu **Wi-Fi** (nombre, contraseña y país), si la Pi no va por cable;
+     - tu **Wi-Fi** (nombre, contraseña y país), si la Pi no va por cable: el primer arranque necesita internet;
      - **SSH** encendido, si quieres entrar por terminal (opcional).
 
-3. **Pon la tarjeta en la Pi y préndela.** El primer arranque tarda unos minutos: agranda la tarjeta, carga Tonatiuh y lo arranca.
+3. **Pon la tarjeta en la Pi y préndela.** El primer arranque tarda unos minutos: agranda la tarjeta, instala el motor (de internet), carga Tonatiuh y lo arranca.
 
 4. **Abre `https://tonatiuh.local`** desde cualquier computadora o teléfono de tu red. Si no abre, usa la IP de la Pi (la ves en tu módem).
 
@@ -106,7 +108,7 @@ En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada e
    - con SSH: `sudo tonatiuh estado`;
    - sin terminal: apaga la Pi (desconéctala cuando el LED verde deje de parpadear), pon la tarjeta en tu computadora y abre ese archivo.
 
-   Con el código, el asistente sigue igual que en la sección siguiente. Si la instalación falló, ese mismo archivo dice por qué; la Pi lo vuelve a intentar sola cada 30 segundos.
+   Con el código, el asistente sigue igual que en la sección siguiente. Si la instalación falló, ese mismo archivo dice por qué; la Pi lo vuelve a intentar sola cada 30 segundos. Si dice **«conecta la Pi a internet»**, revisa el cable o el Wi-Fi: en cuanto tenga red, sigue sola.
 
 ## Primer arranque
 

@@ -77,7 +77,7 @@ Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quit
 
 ### Raspberry Pi: la imagen lista
 
-¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal y sin internet. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-primer-arranque.txt` (o con `sudo tonatiuh estado`). Paso por paso: [grabar la imagen](docs/instalacion.md#raspberry-pi-grabar-la-imagen).
+¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal; necesita internet una vez, para bajar el motor. **Beta:** probada por partes (el contenido de la imagen y el primer arranque en una Pi real), todavía no grabada en una tarjeta de punta a punta. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-primer-arranque.txt` (o con `sudo tonatiuh estado`). Paso por paso: [grabar la imagen](docs/instalacion.md#raspberry-pi-grabar-la-imagen).
 
 ### El primer arranque
 

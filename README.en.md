@@ -76,7 +76,7 @@ Everything it installs lives in `/opt/tonatiuh`, and it records each thing it ad
 
 ### Raspberry Pi: the ready-made image
 
-Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal and no internet. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-primer-arranque.txt` (or run `sudo tonatiuh estado`). Step by step: [writing the image](docs/instalacion.md#raspberry-pi-grabar-la-imagen) (Spanish).
+Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal; it needs the internet once, to download the container engine. **Beta:** tested in parts (the image's contents and the first start on a real Pi), not yet written to a card end to end. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-primer-arranque.txt` (or run `sudo tonatiuh estado`). Step by step: [writing the image](docs/instalacion.md#raspberry-pi-grabar-la-imagen) (Spanish).
 
 ### First start
 

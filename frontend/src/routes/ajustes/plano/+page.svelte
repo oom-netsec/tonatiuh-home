@@ -109,6 +109,12 @@
     if (!a) return;
     let l: E['Piso'][];
     try { l = JSON.parse(await a.text()); } catch { return void (error = di('ajustes.planoNoSeEntiende')); }
+    if (!Array.isArray(l) || !l.every((x) => x && typeof x.titulo === 'string')) return void (error = di('ajustes.planoNoSeEntiende'));
+    // Audit F3: importing replaces every floor; say which ones before doing it.
+    const ahora = pisos.map((p) => p.titulo).join(', '), nuevos = l.map((p) => p.titulo).join(', ');
+    ui.confirma = { titulo: di('ajustes.importarPlanoTitulo'), texto: pisos.length ? di('ajustes.importarReemplaza', { ahora, nuevos }) : di('ajustes.importarPone', { nuevos }), boton: di('ajustes.importarPlano'), peligro: pisos.length > 0, hacer: () => aplicarPlano(l) };
+  }
+  async function aplicarPlano(l: E['Piso'][]) {
     ocupado = true;
     try {
       await pedir(api.POST('/casa/pisos/importar', { body: l }));

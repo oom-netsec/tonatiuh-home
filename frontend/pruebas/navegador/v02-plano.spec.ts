@@ -89,6 +89,7 @@ test('importar: un JSON que no es plano se dice; uno bueno cambia los pisos', as
   const pisos = [{ id: 'unico', titulo: 'Departamento', alturaCm: 250, muros: [], cuartos: [{ nombre: 'Estancia', x: 0, y: 0, ancho: 600, fondo: 900 }] }];
   const pide = page.waitForRequest((r) => r.url().endsWith('/casa/pisos/importar'));
   await archivo.setInputFiles({ name: 'casa.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pisos)) });
+  await page.getByRole('dialog').getByRole('button', { name: 'Importar plano' }).click();
   expect((await pide).postDataJSON()).toEqual(pisos);
   await expect(page.locator('.aviso', { hasText: 'Plano importado: 1 piso.' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Piso' }).getByRole('button')).toHaveText(['Departamento']);

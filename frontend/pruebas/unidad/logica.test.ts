@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { E } from '../../src/lib/api/cliente';
 import { separador, type Mensaje } from '../../src/lib/api/sse';
-import { tope, trazos } from '../../src/lib/componentes/grafica';
+import { ejeAuto, tope, trazos } from '../../src/lib/componentes/grafica';
 import { camino, cuadros, fraccion, separar, subida } from '../../src/lib/casa/iso';
 import { duracion, hace, num, tasa } from '../../src/lib/formato';
 import { bloques, cercanas, marcar, renglones, type Fila } from '../../src/lib/operacion/comparar';
@@ -126,4 +126,10 @@ describe('rutas de los cables', () => {
     for (const { puntos } of r.values()) for (let i = 1; i < puntos.length; i++) expect(puntos[i]![0] === puntos[i - 1]![0] || puntos[i]![1] === puntos[i - 1]![1]).toBe(true);
   });
   it('con tarjetas encimadas igual da una ruta', () => { expect(trazarRutas([n('a', 0, 0), n('b', 20, 10)], [l('x', 'a', 'b')]).get('x')).toBeTruthy(); });
+});
+
+describe('automatic chart axis (audit F2)', () => {
+  it('positive values: from zero to a round top, as before', () => { expect(ejeAuto([3, 37])).toEqual([0, 40]); expect(ejeAuto([])).toEqual([0, 1]); });
+  it('only negatives (dBm): from a round bottom to zero, so the line is drawn', () => { expect(ejeAuto([-52, -67, -81])).toEqual([-100, 0]); });
+  it('both signs: round on each side', () => { expect(ejeAuto([-3, 12])).toEqual([-3, 15]); });
 });

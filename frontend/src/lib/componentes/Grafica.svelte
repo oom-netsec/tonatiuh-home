@@ -4,7 +4,7 @@
   import { di } from '#lib/idioma/idioma.svelte';
   import type { E } from '#lib/api/cliente';
   import { momento, num } from '#lib/formato';
-  import { tope, trazos } from './grafica';
+  import { ejeAuto, trazos } from './grafica';
 
   let { series, alto = 11, banda = true, escala = (v: number) => v, unidad, decimales = 1, rango, guias = [] }:
     { series: { nombre: string; serie: E['Serie']; unidad?: string }[]; /** Eje fijo [mínimo, máximo]; sin él va de cero a lo más alto */ rango?: [number, number]; guias?: number[]; alto?: number; banda?: boolean; escala?: (v: number) => number; unidad?: string; decimales?: number } = $props();
@@ -17,8 +17,8 @@
   /** Lo que valía esa serie en ese momento: su último punto hasta entonces */
   function en(k: number, ms: number): E['Punto'] | null { const l = tiempos[k]!; let a = 0, z = l.length; while (a < z) { const m = (a + z) >> 1; if (l[m]! <= ms) a = m + 1; else z = m; } return datos[k]!.puntos[a - 1] ?? null; }
   const desde = $derived(base[0]?.ms ?? 0), hasta = $derived(base.at(-1)?.ms ?? 1);
-  const fondo = $derived(rango?.[0] ?? 0);
-  const t = $derived(rango ? rango[1] - rango[0] : tope(Math.max(0, ...datos.flatMap((d) => d.puntos.flatMap((p) => [p.v ?? 0, banda && datos.length === 1 ? (p.max ?? 0) : 0])))));
+  const eje = $derived(rango ?? ejeAuto(datos.flatMap((d) => d.puntos.flatMap((p) => [p.v ?? 0, ...(banda && datos.length === 1 ? [p.max ?? 0, p.min ?? 0] : [])]))));
+  const fondo = $derived(eje[0]), t = $derived(eje[1] - eje[0]);
   const curvas = $derived(datos.map((d) => trazos(fondo ? d.puntos.map((p) => ({ ...p, v: p.v === null ? null : Math.max(0, p.v - fondo), min: p.min === null ? null : Math.max(0, p.min - fondo), max: p.max === null ? null : Math.max(0, p.max - fondo) })) : d.puntos, desde, hasta, t)));
   const alto100 = (v: number) => (1 - Math.max(0, Math.min(1, (v - fondo) / t))) * 100;
   const hay = $derived(datos.some((d) => d.puntos.some((p) => p.v !== null)));

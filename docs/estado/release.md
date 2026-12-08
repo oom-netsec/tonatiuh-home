@@ -22,3 +22,15 @@
 | Matriz completa con un solo paquete | hecho con el sello | `release/ensayar.sh` sobre el commit de cierre: CI, paquete y las 23 VMs; el sello queda en `release/salida/ensayado-<commit>`. |
 | `tonatiuh restaurar` | no se hará en 0.2 | El mismo porqué que en 0.1; `tonatiuh respaldar` ya lleva todo lo de 0.2 (conectores y secretos guardados con su llave) y el manual dice cómo restaurar a mano. |
 | Raspberry Pi OS Bookworm en hardware real | no se hará en 0.2, va a 0.3 | Su base es Debian 12, cuya celda arm64 salió verde; el hardware de la Pi ya se probó con Trixie (`pi-real` y `pi-real-lectura`) y 0.2 no cambió nada físico. Se prueba en 0.3 con la imagen de SD. |
+
+## 0.3
+
+| Tema | Estado | Por qué |
+|---|---|---|
+| Imagen de SD para Raspberry Pi (beta) | hecho | `release/imagen-sd/armar.sh` parte de la imagen oficial de Raspberry Pi OS Lite Trixie arm64 (SHA-256 fijado, solo de downloads.raspberrypi.com) y agrega el paquete y la unidad de primer arranque, sin chroot ni qemu: el motor lo instala el primer arranque (internet una vez). `revisar.sh` la monta y comprueba contenido, llaves, lista negra y `limpio.sh`. «Beta, probada por partes»: el contenido, con `revisar.sh`, y el primer arranque, en una Pi real (`pi-imagen`, preparada sin grabar la tarjeta). |
+| Grabar la imagen en una tarjeta y probarla de punta a punta | no se hará en 0.3 | El dueño decidió no hacer cambios físicos en esta versión. La imagen se publica como beta y la prueba con la tarjeta grabada queda para cuando se pueda cambiar la tarjeta de la Pi de prueba. |
+| Motor preinstalado en la imagen | no se hará en 0.3 | Necesita un chroot arm64 (qemu-user-static) en la máquina que arma la imagen; por decisión del dueño, la 0.3 sale sin qemu y el primer arranque instala el motor. |
+| SBOM sin datos de la máquina que construye | hecho | syft con `--source-name` y `--source-version`; `construir.sh` falla si `limpio.sh` encuentra el $HOME, el usuario, el nombre de la máquina o rutas de construcción, también dentro de los tar. El paquete v0.2.0 publicado los trae en sus SBOM: la 0.3 lo reemplaza como «latest». |
+| Catálogo de zonas de tzdata en las SBOM | hecho (excepción acotada) | El guardián sobre una SBOM excluye solo los `fileName` en `usr/share/zoneinfo/`: es el catálogo de zonas de Debian, no un dato de la casa. Lo demás de la SBOM se revisa con la lista negra (`sbom_test.sh`). |
+| `ensayar.sh` guarda el paquete probado | hecho | Copia junto al sello el paquete y el `.sha256` que probó: el clon se borra al salir, y lo que se publica es lo probado. |
+

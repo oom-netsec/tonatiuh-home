@@ -1,6 +1,21 @@
 {
   "versiones": [
     {
+      "version": "0.3.0",
+      "es": [
+        "Imagen de SD para Raspberry Pi 4 y 5 (beta): la grabas con Raspberry Pi Imager, la Pi se instala sola en el primer arranque y deja el código de un uso y la huella en la tarjeta. Necesita internet una vez, para bajar el motor. Probada por partes: el contenido de la imagen y el primer arranque en una Pi real; todavía no grabada en una tarjeta de punta a punta.",
+        "Los SBOM del paquete ya no traen datos de la máquina que lo construye (su carpeta de usuario).",
+        "Una revisión nueva, limpio.sh, comprueba que nada de la máquina que construye (su usuario, su nombre o rutas de construcción) va en el paquete ni en la imagen, también dentro de sus archivos comprimidos.",
+        "El README explica cómo grabar la imagen de SD y cómo comprobar la suma de lo que bajas."
+      ],
+      "en": [
+        "SD card image for Raspberry Pi 4 and 5 (beta): write it with Raspberry Pi Imager, the Pi installs itself on first start and leaves the one-time code and the fingerprint on the card. It needs the internet once, to download the container engine. Tested in parts: the image's contents and the first start on a real Pi; not yet written to a card end to end.",
+        "The package's SBOMs no longer carry data from the machine that builds it (its user folder).",
+        "A new check, limpio.sh, makes sure nothing from the building machine (its user, its name or build paths) goes into the package or the image, also inside their compressed files.",
+        "The README explains how to write the SD card image and how to check the checksum of what you download."
+      ]
+    },
+    {
       "version": "0.2.0",
       "es": [
         "«Agregar aparato»: el asistente pide los datos de cada conector de lectura, prueba la conexión sin guardar nada y luego lo guarda.",

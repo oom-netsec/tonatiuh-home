@@ -51,26 +51,26 @@ Para una casa bastan **1 GB de memoria libre y 2 GB de disco**; todo junto usa c
 
 ## Instalar
 
-Descarga `tonatiuh-0.2.0.tar.gz` y su suma, `tonatiuh-0.2.0.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+Descarga `tonatiuh-0.3.0.tar.gz` y su suma, `tonatiuh-0.3.0.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
 
 ```bash
-sha256sum -c tonatiuh-0.2.0.tar.gz.sha256
+sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
 ```
 
 Descomprímelo y corre el instalador como root:
 
 ```bash
-tar xzf tonatiuh-0.2.0.tar.gz
+tar xzf tonatiuh-0.3.0.tar.gz
 ```
 
 ```bash
-sudo ./0.2.0/instalar.sh
+sudo ./0.3.0/instalar.sh
 ```
 
 Primero detecta tu sistema y te muestra **el plan, paso por paso**; luego pregunta «¿Sigo?». Si contestas que no, no toca nada. Para ver solo el plan:
 
 ```bash
-sudo ./0.2.0/instalar.sh --plan
+sudo ./0.3.0/instalar.sh --plan
 ```
 
 Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--puerto-https 8443 --puerto-http 8080`). Todas las opciones están en el [manual de instalación](docs/instalacion.md).
@@ -122,11 +122,11 @@ sudo tonatiuh desinstalar --borrar-datos
 
 ## Estado
 
-**0.2, en desarrollo; probado en 23 sistemas y en una Raspberry Pi real.** Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en [`release/novedades.json`](release/novedades.json).
+**0.3, en desarrollo; probado en 23 sistemas y en una Raspberry Pi real.** Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en [`release/novedades.json`](release/novedades.json).
 
 **Hoja de ruta:**
 
-- **0.3:** imagen de SD para Raspberry Pi: la grabas, la conectas y listo.
+- **0.3 (esta):** imagen de SD para Raspberry Pi, en beta: la grabas, la conectas y listo.
 - **1.0:** la primera versión estable.
 
 ## Seguridad

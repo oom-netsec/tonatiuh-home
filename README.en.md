@@ -50,26 +50,26 @@ For a home, **1 GB of free memory and 2 GB of disk** are enough; everything toge
 
 ## Install
 
-Download `tonatiuh-0.2.0.tar.gz` and its checksum, `tonatiuh-0.2.0.tar.gz.sha256`, from the [Releases](../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
+Download `tonatiuh-0.3.0.tar.gz` and its checksum, `tonatiuh-0.3.0.tar.gz.sha256`, from the [Releases](../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
 
 ```bash
-sha256sum -c tonatiuh-0.2.0.tar.gz.sha256
+sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
 ```
 
 Unpack it and run the installer as root:
 
 ```bash
-tar xzf tonatiuh-0.2.0.tar.gz
+tar xzf tonatiuh-0.3.0.tar.gz
 ```
 
 ```bash
-sudo ./0.2.0/instalar.sh
+sudo ./0.3.0/instalar.sh
 ```
 
 It first detects your system and shows you **the plan, step by step**; then it asks before going on («¿Sigo?»). If you say no, it touches nothing. To see only the plan:
 
 ```bash
-sudo ./0.2.0/instalar.sh --plan
+sudo ./0.3.0/instalar.sh --plan
 ```
 
 Everything it installs lives in `/opt/tonatiuh`, and it records each thing it adds so it can remove it. If ports 80 or 443 are taken, it tells you beforehand and suggests others (`--puerto-https 8443 --puerto-http 8080`). The installer speaks Spanish for now; all its options are in the [installation guide](docs/instalacion.md) (Spanish).
@@ -121,11 +121,11 @@ sudo tonatiuh desinstalar --borrar-datos
 
 ## Status
 
-**0.2, in development; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/novedades.json`](release/novedades.json).
+**0.3, in development; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/novedades.json`](release/novedades.json).
 
 **Roadmap:**
 
-- **0.3:** an SD card image for Raspberry Pi: flash it, plug it in, done.
+- **0.3 (this one):** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
 - **1.0:** the first stable release.
 
 ## Security

@@ -165,7 +165,7 @@ sobra=$("${S[@]}" 'while read -r tipo valor; do
           apk) apk info -e "$p" >/dev/null 2>&1 && echo "paquete $p" ;;
         esac ;;
     esac
-  done; true' <"$T/manifiesto.txt")
+  done; true' <"$T/manifiesto.txt") || rojo "no se pudo revisar lo que quedó: falló el SSH"
 [ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
 # si se fue un Docker que puso Tonatiuh, sin reiniciar tampoco quedan docker0 ni nada de dockerd (en una VM nueva, DOCKER-USER tampoco es
 # del usuario) y la política de FORWARD vuelve a la de antes de instalar
@@ -173,13 +173,13 @@ red=0
 if grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then
   red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1
     for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -iE "docker"; done; done
-    command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker"; } | wc -l')
+    command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker"; } | wc -l') || rojo "no se pudo revisar lo que quedó: falló el SSH"
   [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker (docker0 o reglas) sin reiniciar"
   pol1=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')
   [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
   red="; docker0 y reglas de Docker: ninguna; FORWARD en $pol1, como antes"
 fi
-quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true')
+quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true') || rojo "no se pudo revisar lo que quedó: falló el SSH"
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes, volúmenes o redes: $quedan"
 bien "desinstalado" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; nada con la etiqueta en el motor${red#0}"
 verde=1; echo "  ✓ $celda: verde"

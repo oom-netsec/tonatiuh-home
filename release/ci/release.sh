@@ -23,6 +23,8 @@ release/imagen-sd/armar_test.sh >/dev/null; echo "  ✓ armar la imagen de SD: b
 release/pruebas/limpio_test.sh >/dev/null; echo "  ✓ limpio: nada de la laptop en lo que se publica"
 release/pruebas/todo_test.sh >/dev/null; echo "  ✓ the CI requires the blacklist"
 release/matriz/traer_test.sh >/dev/null; echo "  ✓ VM images: the pinned sum wins"
+release/herramientas/traer_test.sh >/dev/null; echo "  ✓ cached tools: checked again on every use"
+release/matriz/sin_ssh_test.sh >/dev/null; echo "  ✓ cells: a failed SSH never reads as «nothing left»; the Pi keeps its host key"
 release/matriz/matriz_test.sh >/dev/null; release/matriz/proxy_test.sh >/dev/null; echo "  ✓ matrix: fake cell and proxy"
 release/imagen-sd/sbom_test.sh >/dev/null; echo "  ✓ SBOM para el guardián: solo sin el catálogo de zoneinfo"
 release/imagen-sd/revisar_test.sh >/dev/null; echo "  ✓ revisar la imagen: guardián que corre y paquete sellado"

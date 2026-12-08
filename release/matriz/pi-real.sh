@@ -20,6 +20,9 @@ ip=${PI_SSH#*@}
 T=$HOME/.cache/tonatiuh-producto/pi-real/$celda; rm -rf "$T"; mkdir -p "$T"; chmod 700 "$T"
 v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
+# both go into orders run on the Pi: only plain values (a package is data, not a script)
+[[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "  ✗ $celda: «$v» no es una versión válida" >&2; exit 1; }
+[[ ${paquete##*/} =~ ^[A-Za-z0-9._-]+$ ]] || { echo "  ✗ $celda: el nombre del paquete no es válido" >&2; exit 1; }
 t0=$SECONDS paso=0 lectura='' imagen='' total=8
 case $celda in pi-real-lectura*) lectura=1 total=10 ;; pi-imagen*) imagen=1 ;; esac
 nota=/boot/firmware/tonatiuh-primer-arranque.txt
@@ -45,7 +48,11 @@ limpiar() {
 }
 trap limpiar EXIT
 
-S=(ssh -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$T/known_hosts" -o ConnectTimeout=10 -o BatchMode=yes "$PI_SSH")
+# the Pi's host key is kept between runs (accept-new: the first time; a changed key stops the cell). A re-flashed Pi has a new key:
+# PI_LLAVE_NUEVA=1 forgets the old one, on purpose. Hashed (HashKnownHosts): the file does not say the Pi's address
+K=$HOME/.cache/tonatiuh-producto/pi-real-known_hosts; touch "$K"; chmod 600 "$K"
+[ "${PI_LLAVE_NUEVA:-}" != 1 ] || ssh-keygen -q -R "$ip" -f "$K" >/dev/null 2>&1
+S=(ssh -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" -o ConnectTimeout=10 -o BatchMode=yes "$PI_SSH")
 esperar() { local hasta=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $hasta ] || return 1; sleep 5; done; }
 web() { curl -sk --max-time 20 --resolve "tonatiuh.local:443:$ip" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local/api/v1$1" "${@:2}"; }
@@ -60,7 +67,7 @@ esperar 120 "${S[@]}" true || rojo "la Pi no contesta por SSH"
 if [ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" = 1 ]; then
   # sin grabar la tarjeta: lo de la imagen, puesto en una Pi limpia como lo pone armar.sh, y a reiniciar
   "${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || rojo "la Pi no está limpia (hay Tonatiuh o un motor)"
-  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$aqui/../imagen-sd/primer-arranque.sh" \
+  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$paquete" "$aqui/../imagen-sd/primer-arranque.sh" \
     "$aqui/../imagen-sd/tonatiuh-primer-arranque.service" "$aqui/../imagen-sd/tonatiuh-nota.service" "$aqui/../imagen-sd/tonatiuh-nota.timer" "$PI_SSH:" || rojo "no se copió lo de la imagen"
   pol0=$(pol)   # la política de FORWARD antes de todo (el primer arranque instala el motor)
   preparado=1
@@ -103,7 +110,7 @@ if [ -n "$imagen" ]; then
   fi
   bien "primer arranque de la imagen" "$motor (lo instaló el primer arranque); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
 else
-scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
+scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
 "${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
 grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || rojo "instalar no dijo «Listo» ni «Ready»"
@@ -182,7 +189,7 @@ if [ -n "$lectura" ]; then
   if [ "$nc" -ge 1 ]; then bien "cámaras ONVIF" "$nc contestaron al WS-Discovery (solo el conteo)"
   else bien "cámaras ONVIF" "pendiente del arreglo de wsd (Backend): Tonatiuh vio 0; no se exige"; fi
   # módem e impresora: lectura-descubre.py los busca y escribe sus bloques en la Pi; aquí solo llega «upnp=N ipp=N»
-  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$aqui/lectura-descubre.py" "$PI_SSH:" || rojo "no se copió lectura-descubre.py"
+  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$aqui/lectura-descubre.py" "$PI_SSH:" || rojo "no se copió lectura-descubre.py"
   # 0.2: el ayudante entra a la API de la misma Pi (la contraseña va por la entrada, nunca en la línea de órdenes), prueba cada
   # bloque y lo pone; el recolector lo rearma en caliente
   hallado=$(printf '%s\n' "$clave" | "${S[@]}" 'python3 -I lectura-descubre.py jefe; rm -f lectura-descubre.py')
@@ -241,7 +248,7 @@ sobra=$("${S[@]}" 'while read -r tipo valor; do
       grupo) ! grep -q "^$valor:" /etc/group || echo x ;;
       paquete | arrastre) dpkg-query -W -f "\${Status}" "${valor#*:}" 2>/dev/null | grep -q "ok installed" && echo x ;;   # en una Pi limpia, nada depende de lo de arrastre
     esac
-  done; true' <"$T/manifiesto.txt" | wc -l)
+  done; true' <"$T/manifiesto.txt" | wc -l) || rojo "no se pudo revisar lo que quedó: falló el SSH"
 [ "$sobra" = 0 ] || rojo "desinstalar dejó $sobra cosas del manifiesto"
 # sin reiniciar: ni docker0 ni nada de dockerd (en la Pi limpia, DOCKER-USER tampoco es del usuario; solo se cuentan renglones), y la
 # política de FORWARD como antes de instalar
@@ -251,12 +258,12 @@ ip link show docker0 2>/dev/null | head -1
 for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -i docker; done; done
 command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -i docker; true
 REVISA
-)
+) || rojo "no se pudo revisar lo que quedó: falló el SSH"
 # con la imagen, el motor no es de Tonatiuh: se queda, y con él su red
 if [ -n "$imagen" ] && ! grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then red=0; fi
 [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker sin reiniciar"
 pol1=$(pol); [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
-quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l)
+quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l) || rojo "no se pudo revisar lo que quedó: falló el SSH"
 [ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"
 bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker; FORWARD en $pol1, como antes"
 

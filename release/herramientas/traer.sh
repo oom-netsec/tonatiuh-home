@@ -14,11 +14,14 @@ case "${1:-}" in
   *) echo "uso: traer.sh gitleaks|shellcheck|syft|oui" >&2; exit 2;;
 esac
 d="${HOME:?}/.cache/tonatiuh-producto/herramientas"; destino="$d/$1-$v"; mkdir -p "$d"
+# the cached copy is checked again on every use (its sum, written when it was fetched and verified): a changed one is fetched again
+[ -x "$destino" ] && (cd "$d" && sha256sum -c --quiet --status "${destino##*/}.sha256" 2>/dev/null) || rm -f "$destino" "$destino.sha256"
 if [ ! -x "$destino" ]; then
   t=$(mktemp -d "$d/.bajando.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
   curl -sSfL --retry 3 --proto '=https' -o "$t/a" "$u"
   echo "$h  $t/a" | sha256sum -c --quiet >&2 || { echo "$1 $v: el SHA256 no coincide; no se usa" >&2; exit 1; }
   if [ "$1" = oui ]; then ar p "$t/a" data.tar.xz >"$t/d"; mv "$t/d" "$t/a"; fi
   tar -xf "$t/a" -C "$t" "$dentro"; chmod 755 "$t/$dentro"; mv -f "$t/$dentro" "$destino"   # mv al final: nunca queda a medias
+  (cd "$d" && sha256sum "${destino##*/}" >"${destino##*/}.sha256")
 fi
 echo "$destino"

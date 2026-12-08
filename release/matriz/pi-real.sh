@@ -94,7 +94,7 @@ if [ -n "$imagen" ]; then
   "${S[@]}" "sudo grep -Eq 'Certificate fingerprint|[0-9a-f]{64}' $nota" || rojo "la nota no trae la huella"
   motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
   [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
-  bien "primer arranque de la imagen" "$motor (de la imagen); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
+  bien "primer arranque de la imagen" "$motor (lo instaló el primer arranque); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
 else
 scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$T/known_hosts" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
 "${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||

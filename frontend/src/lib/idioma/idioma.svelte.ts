@@ -14,7 +14,9 @@ const PARTES = {
 };
 export const REGION = { es: 'es-MX', en: 'en-US' } as const;
 const CLAVE = 'tonatiuh.idioma';
-const guardado = (): Idioma => { try { const g = localStorage.getItem(CLAVE); if (g === 'es' || g === 'en') return g; } catch { /* sin almacenamiento */ } return typeof navigator !== 'undefined' && /^en\b/i.test(navigator.language ?? '') ? 'en' : 'es'; };
+/** English is the canonical language (0.3): a saved choice wins; without one, Spanish only if the browser asks for it. */
+export const idiomaInicial = (g: string | null, navegador: string | undefined): Idioma => (g === 'es' || g === 'en' ? g : /^es\b/i.test(navegador ?? '') ? 'es' : 'en');
+const guardado = (): Idioma => { let g: string | null = null; try { g = localStorage.getItem(CLAVE); } catch { /* no storage */ } return idiomaInicial(g, typeof navigator !== 'undefined' ? navigator.language : undefined); };
 
 export class Idiomas {
   actual = $state<Idioma>(guardado());

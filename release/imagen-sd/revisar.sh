@@ -38,6 +38,8 @@ for d in opt/tonatiuh-paquete usr/local/lib/tonatiuh etc boot/firmware root home
   [ -e "$M/$d" ] && sudo cp -a --parents "$M/$d" "$a" 2>/dev/null
 done
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
+# las SBOM, aplanadas y sin el catálogo de zonas de tzdata (usr/share/zoneinfo/): lo demás de ellas se revisa entero
+while IFS= read -r -d '' j; do python3 -I "$aqui/sbom-para-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || mal "no se pudo leer la SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)
 negra=(); [ -n "${TONATIUH_LISTA_NEGRA:-}" ] && negra=(--lista-negra "$TONATIUH_LISTA_NEGRA")
 [ ${#negra[@]} -gt 0 ] || mal "sin TONATIUH_LISTA_NEGRA: no se puede revisar la lista negra"
 "$raiz/release/guardian/guardian.sh" "${negra[@]}" --arbol "$a" >"$T/guardian" 2>&1

@@ -2,31 +2,21 @@
   "versiones": [
     {
       "version": "0.3.0",
-      "es": [
-        "Imagen de SD para Raspberry Pi 4 y 5 (beta): la grabas con Raspberry Pi Imager, la Pi se instala sola en el primer arranque y deja el código de un uso y la huella en la tarjeta. Necesita internet una vez, para bajar el motor. Probada por partes: el contenido de la imagen y el primer arranque en una Pi real; todavía no grabada en una tarjeta de punta a punta.",
-        "Los SBOM del paquete ya no traen datos de la máquina que lo construye (su carpeta de usuario).",
-        "Una revisión nueva, limpio.sh, comprueba que nada de la máquina que construye (su usuario, su nombre o rutas de construcción) va en el paquete ni en la imagen: en el contenido, en las cabeceras y nombres de los tar, en los destinos de enlaces y dentro de tar, gzip, xz, zstd, bzip2 y zip; lo que no puede leer o abrir lo da por sucio.",
-        "El README explica cómo grabar la imagen de SD y cómo comprobar la suma de lo que bajas."
-      ],
       "en": [
         "SD card image for Raspberry Pi 4 and 5 (beta): write it with Raspberry Pi Imager, the Pi installs itself on first start and leaves the one-time code and the fingerprint on the card. It needs the internet once, to download the container engine. Tested in parts: the image's contents and the first start on a real Pi; not yet written to a card end to end.",
         "The package's SBOMs no longer carry data from the machine that builds it (its user folder).",
         "A new check, limpio.sh, makes sure nothing from the building machine (its user, its name or build paths) goes into the package or the image: in file contents, in tar headers and names, in link targets and inside tar, gzip, xz, zstd, bzip2 and zip; anything it cannot read or open counts as dirty.",
         "The README explains how to write the SD card image and how to check the checksum of what you download."
+      ],
+      "es": [
+        "Imagen de SD para Raspberry Pi 4 y 5 (beta): la grabas con Raspberry Pi Imager, la Pi se instala sola en el primer arranque y deja el código de un uso y la huella en la tarjeta. Necesita internet una vez, para bajar el motor. Probada por partes: el contenido de la imagen y el primer arranque en una Pi real; todavía no grabada en una tarjeta de punta a punta.",
+        "Los SBOM del paquete ya no traen datos de la máquina que lo construye (su carpeta de usuario).",
+        "Una revisión nueva, limpio.sh, comprueba que nada de la máquina que construye (su usuario, su nombre o rutas de construcción) va en el paquete ni en la imagen: en el contenido, en las cabeceras y nombres de los tar, en los destinos de enlaces y dentro de tar, gzip, xz, zstd, bzip2 y zip; lo que no puede leer o abrir lo da por sucio.",
+        "El README explica cómo grabar la imagen de SD y cómo comprobar la suma de lo que bajas."
       ]
     },
     {
       "version": "0.2.0",
-      "es": [
-        "«Agregar aparato»: el asistente pide los datos de cada conector de lectura, prueba la conexión sin guardar nada y luego lo guarda.",
-        "Rearme en caliente: al cambiar un aparato, el recolector rearma solo ese conector, sin reiniciar nada.",
-        "Pared con el plano de tu casa: sube tu propia imagen de fondo y acomoda tus equipos encima, por piso.",
-        "Las sondas miden tu router sin configurar nada y avisan si se cae.",
-        "Desinstalar deja la red como estaba, sin reiniciar: se van docker0, las reglas que puso Docker y su grupo, y la política de FORWARD vuelve a la de antes.",
-        "Si el servidor de paquetes de tu distribución falla a ratos, el instalador lo reintenta y, si sigue fallando, te dice qué pasó sin dejar nada a medias.",
-        "Arreglado de 0.1: el descubrimiento de cámaras ONVIF salía vacío.",
-        "Arreglado de 0.1: los ajustes del primer arranque se guardaban en una carpeta que el recolector no leía."
-      ],
       "en": [
         "“Add device”: the wizard asks for each read connector's details, tests the connection without saving anything, and then saves it.",
         "Hot reload: when you change a device, the collector reloads only that connector, without restarting anything.",
@@ -36,6 +26,16 @@
         "If your distribution's package server fails now and then, the installer retries and, if it keeps failing, tells you what happened without leaving anything half done.",
         "Fixed from 0.1: ONVIF camera discovery came back empty.",
         "Fixed from 0.1: first-boot settings were saved to a folder the collector did not read."
+      ],
+      "es": [
+        "«Agregar aparato»: el asistente pide los datos de cada conector de lectura, prueba la conexión sin guardar nada y luego lo guarda.",
+        "Rearme en caliente: al cambiar un aparato, el recolector rearma solo ese conector, sin reiniciar nada.",
+        "Pared con el plano de tu casa: sube tu propia imagen de fondo y acomoda tus equipos encima, por piso.",
+        "Las sondas miden tu router sin configurar nada y avisan si se cae.",
+        "Desinstalar deja la red como estaba, sin reiniciar: se van docker0, las reglas que puso Docker y su grupo, y la política de FORWARD vuelve a la de antes.",
+        "Si el servidor de paquetes de tu distribución falla a ratos, el instalador lo reintenta y, si sigue fallando, te dice qué pasó sin dejar nada a medias.",
+        "Arreglado de 0.1: el descubrimiento de cámaras ONVIF salía vacío.",
+        "Arreglado de 0.1: los ajustes del primer arranque se guardaban en una carpeta que el recolector no leía."
       ]
     }
   ]

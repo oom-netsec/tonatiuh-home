@@ -1,6 +1,6 @@
 # Cómo agregar un conector
 
-*English: [en/connectors.md](en/connectors.md)*
+*English: [../connectors.md](../connectors.md)*
 
 Todo lo que Tonatiuh lee, descubre o escribe pasa por un **conector**. La lista es cerrada y se compila dentro: no hay conectores cargados en caliente ni de terceros. Agregar uno es un PR que toca el contrato, el recolector, el núcleo y sus pruebas.
 

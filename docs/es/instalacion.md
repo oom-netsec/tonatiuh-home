@@ -1,5 +1,7 @@
 # Instalar Tonatiuh
 
+*English: [../installation.md](../installation.md).*
+
 Tonatiuh se instala con un comando en cualquier Linux de la lista de abajo, en una PC, un servidor o una Raspberry Pi. Corre en contenedores (Docker o Podman) y todo lo suyo vive en una sola carpeta, `/opt/tonatiuh`. Antes de tocar el equipo dice qué va a hacer y pide que confirmes, y todo lo que pone se puede deshacer.
 
 ## Dónde funciona

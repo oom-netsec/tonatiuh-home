@@ -1,0 +1,221 @@
+# Installing Tonatiuh
+
+*Versión en español: [docs/es/instalacion.md](es/instalacion.md).*
+
+Tonatiuh installs with one command on any Linux in the list below, on a PC, a server or a Raspberry Pi. It runs in containers (Docker or Podman) and everything it owns lives in a single folder, `/opt/tonatiuh`. Before touching your machine it says what it is going to do and asks you to confirm, and everything it adds can be undone.
+
+The installer and the `tonatiuh` command speak English; they speak Spanish if your `LANG` (or `LC_ALL`) starts with `es`. The commands and options themselves (`instalar.sh`, `tonatiuh estado`, `--si`…) are the same in both languages.
+
+## Where it runs
+
+| Distribution | amd64 | arm64 | Engine |
+|---|---|---|---|
+| Debian 12 and 13 | yes | yes | Docker |
+| Ubuntu 24.04 and 26.04 LTS | yes | yes | Docker |
+| Fedora 44 and 45 | yes | yes | Podman |
+| AlmaLinux 9 and 10, Rocky Linux 10 | yes | yes | Podman |
+| Arch Linux | yes | — | Docker |
+| openSUSE Tumbleweed | yes | yes | Podman |
+| Alpine (current stable, with OpenRC) | yes | yes | Docker |
+| Raspberry Pi OS 64-bit (Bookworm and Trixie), Pi 4 and Pi 5 | — | yes | Docker |
+
+You need Docker 24 or newer, or Podman 4.9 or newer, with compose v2. If there is no container engine, the installer offers to install one with your distribution's package manager. On Debian 12 (and Raspberry Pi OS Bookworm), AlmaLinux and Rocky what the distribution ships is not enough, so it offers to add Docker's official repository (download.docker.com). Either way it says so in the plan and records it so it can be removed.
+
+On Arch, installing the engine upgrades the whole system (`pacman -Syu`: Arch does not support anything else). If that brings a new kernel, the engine cannot start until you reboot: the installer stops there, tells you the exact command, and you run it again after rebooting; it picks up where it left off. If you would rather not go on, `sudo sh tonatiuh desinstalar` from the package undoes what was done.
+
+For a home, 1 GB of free memory and 2 GB of disk are enough. All the containers together use at most 750 MB.
+
+## Install
+
+Download the `tonatiuh-<version>.tar.gz` package and its checksum, `tonatiuh-<version>.tar.gz.sha256`, from the [Releases](../../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
+
+```bash
+sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
+```
+
+Unpack it and run the installer as root:
+
+```bash
+tar xzf tonatiuh-0.3.0.tar.gz
+```
+
+```bash
+sudo ./0.3.0/instalar.sh
+```
+
+It first detects your distribution, the architecture, the container engine, the init system (systemd, OpenRC or other), the firewall and whether avahi is there. Then it shows the plan, step by step, and asks "Continue?". If you answer no, it touches nothing.
+
+To see only the plan, without touching anything:
+
+```bash
+sudo ./0.3.0/instalar.sh --plan
+```
+
+When it finishes it gives you two things:
+
+- the address: `https://<this machine's IP>` or `https://tonatiuh.local`;
+- the **one-time code** for the first start. `sudo tonatiuh estado` shows it again.
+
+### Options
+
+| Option | What it does |
+|---|---|
+| `--plan` | Only shows the plan. |
+| `--si` | Answers yes to everything, except the firewall, which is never forced. |
+| `--instalar-motor` | If there is no container engine, installs one without asking. |
+| `--cortafuegos si\|no` | Opens (or not) Tonatiuh's ports in the firewall it detects. |
+| `--avahi si\|no` | Announces (or not) `tonatiuh.local` with avahi, if it is there. |
+| `--puerto-https N`, `--puerto-http N` | Uses other ports if 443 or 80 are taken. |
+| `--puerto-mqtt N`, `--puerto-mqtt-agentes N`, `--puerto-syslog N`, `--puerto-webrtc N` | The same for 1883, 8883, 5514/udp and 8555 (tcp and udp). |
+| `--raiz DIR` | Installs in another folder instead of `/opt/tonatiuh`. |
+
+### If a port is taken
+
+Before touching anything, the installer checks every port Tonatiuh uses: 443 and 80, 1883 and 8883 (MQTT), 5514/udp (syslog) and 8555 (video). If one is taken (another Mosquitto on 1883 is common), it says so, suggests a free one and does not install. For example:
+
+```bash
+sudo ./0.3.0/instalar.sh --puerto-https 8443 --puerto-http 8080
+```
+
+The address becomes `https://<IP>:8443`.
+
+### Firewall
+
+If the machine has an active firewall (firewalld, ufw, nftables or iptables, in that order), the installer **offers** to open Tonatiuh's ports and shows you which. It only does it if you say yes, and records each rule so it can remove it when uninstalling. Even if you open nothing, Tonatiuh only answers private network addresses (your LAN and your VPN).
+
+### tonatiuh.local
+
+If your machine has avahi, the installer registers the name `tonatiuh.local` there. If not, Tonatiuh announces it itself.
+
+## Raspberry Pi: writing the image
+
+On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image, based on Raspberry Pi OS Lite 64-bit (Trixie), that already carries Tonatiuh. It installs itself on the first start. **It needs the internet that one time** (through the Wi-Fi or cable you set up in Raspberry Pi Imager): it downloads the container engine from Raspberry Pi OS's repositories. After that it is not needed.
+
+> **Beta:** the image is tested in parts (its contents, checked automatically, and the first start, on a real Raspberry Pi), but not yet written to a card end to end. If something fails, the [normal method](#install) works just as well on the Pi.
+
+1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.3.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
+
+   ```bash
+   sha256sum -c tonatiuh-0.3.0-raspberrypi-arm64.img.xz.sha256
+   ```
+
+   On Windows: `certutil -hashfile tonatiuh-0.3.0-raspberrypi-arm64.img.xz SHA256`, and compare the result with the one in the `.sha256` file.
+
+2. **Write it with Raspberry Pi Imager** (from raspberrypi.com/software):
+   - *Device*: your Raspberry Pi 4 or 5.
+   - *Operating system*: scroll down to **Use custom** and pick the `.img.xz`. No need to unpack it.
+   - *Storage*: your card. Everything on it is erased.
+   - When it asks whether you want to **customise the OS settings**, say yes and set:
+     - a **username and password** (the image has none);
+     - your **Wi-Fi** (name, password and country), if the Pi is not on a cable: the first start needs the internet;
+     - **SSH** on, if you want to log in from a terminal (optional).
+
+3. **Put the card in the Pi and power it on.** The first start takes a few minutes: it grows the card, installs the engine (from the internet), loads Tonatiuh and starts it.
+
+4. **Open `https://tonatiuh.local`** from any computer or phone on your network. If it does not open, use the Pi's IP (your router shows it).
+
+5. **The one-time code and the fingerprint** are left on the card, in the file `tonatiuh-primer-arranque.txt` on the boot partition (the one your computer sees as `bootfs`). To read it:
+   - over SSH: `cat /boot/firmware/tonatiuh-primer-arranque.txt`; once the installation is done, also `sudo tonatiuh estado` (before that the command does not exist yet: the progress is in `systemctl status tonatiuh-primer-arranque`);
+   - without a terminal: shut the Pi down (unplug it once the green LED stops blinking), put the card in your computer and open that file.
+
+   With the code, the wizard goes on as in the next section. When you finish it, the note says "already used" and no longer carries the code. If the installation failed, that same file says why; the Pi tries again by itself every 30 seconds. If it says **"connect the Pi to the internet"**, check the cable or the Wi-Fi: as soon as it has a network, it carries on by itself.
+
+## First start
+
+Open the address in your browser. The first time it warns that the certificate is not trusted: Tonatiuh creates its own local certificate authority (CA) on every installation. You can go on, or install the CA, which you can download from `http://<IP>/ca.crt`. Its fingerprint is shown at the end of the wizard so you can check that it is yours.
+
+The wizard asks for:
+
+1. the one-time code (it expires after 24 hours; after 5 failed attempts it locks for 15 minutes);
+2. the language (English or Spanish);
+3. the administrator account (the password, 12 characters or more);
+4. the 6-to-8-digit PIN, which is asked for any write (blocking a device, changing a port);
+5. whether to measure the internet speed: it goes out to speed.cloudflare.com and is on by default;
+6. the name of your internet provider and of your home (optional).
+
+When you finish, the wizard is gone. The first thing you see is "On your network": what Tonatiuh found on your network (IP, MAC, maker, when it was last seen). From there you approve devices one by one or with "Approve all".
+
+## The `tonatiuh` command
+
+| Command | What it does |
+|---|---|
+| `sudo tonatiuh estado` | Version, the state of each service and, if still pending, the one-time code. |
+| `sudo tonatiuh registro [service]` | The latest lines of the log. |
+| `sudo tonatiuh recuperar` | Brings everything up again and waits until it is healthy. |
+| `sudo tonatiuh respaldar` | Copies everything needed to restore (data, credentials, PIN, certificates, settings and configuration) to `/opt/tonatiuh/respaldos`, readable only by root. Pauses the core for a few seconds. With age recipients (below), it comes out encrypted. |
+| `sudo tonatiuh actualizar <new package folder>` | Loads the new images, replaces the compose file and the CLI, and restarts. Your data stays. |
+| `sudo tonatiuh crear-admin <user>` | Creates another administrator if you lost access (asks for the password). |
+| `sudo tonatiuh desinstalar [--borrar-datos]` | Undoes the installation (below). |
+
+**Encrypted copies** (on days 1 and 15, kept six months) are made by Tonatiuh itself in `/opt/tonatiuh/copias`, only if you give it one or more [age](https://age-encryption.org) public keys in `copias.destinatarios` of `/opt/tonatiuh/config/nucleo.json`. Without keys it copies nothing: it never keeps an unencrypted copy.
+
+What each one carries:
+- `tonatiuh respaldar` carries everything, including the collector's store: the cameras' passwords and the secrets of the devices you added, encrypted, together with their key (`conectores-secretos.llave`). That is why it restores completely.
+- The encrypted copies of days 1 and 15 are made by the core, which cannot read the store: they carry the databases, the settings and the devices' blocks (`conectores.json`, without secrets). If you restore from one of them, type the devices' and cameras' passwords again.
+
+The devices' secrets are kept encrypted, with their key in another file of the same store. That protects a copy of the store that does not carry the key; it does not protect against someone who can read the whole disk. Look after the backup as you would look after those passwords.
+
+## Restoring a backup
+
+There is no restore command yet; it is done by hand, with the same version installed:
+
+```bash
+sudo systemctl stop tonatiuh
+```
+
+If the backup is encrypted (`.tar.gz.age`), decrypt it first with your age private key, on your own machine:
+
+```bash
+age -d -i your-key.txt tonatiuh-YYYYMMDD-HHMMSS.tar.gz.age > tonatiuh-YYYYMMDD-HHMMSS.tar.gz
+```
+
+Then, on the Tonatiuh machine, replace the folders with those from the backup and start again:
+
+```bash
+sudo tar -xzf tonatiuh-YYYYMMDD-HHMMSS.tar.gz -C /opt/tonatiuh
+```
+
+```bash
+sudo tonatiuh recuperar
+```
+
+The backup keeps each folder's owners and permissions. If you restore on another machine, install the same version there first.
+
+## Uninstall
+
+```bash
+sudo tonatiuh desinstalar
+```
+
+It shows what it will undo and asks for confirmation. It undoes exactly what the installation recorded in `/opt/tonatiuh/instalacion.json`, in reverse: containers, images, the startup unit, the firewall rules, the avahi announcement, the configuration and, if Tonatiuh installed them, the container engine and the dependencies it brought in (only those nothing else uses). The engine only goes if it holds nothing else: if it finds containers, images or volumes that are not Tonatiuh's, or if the engine does not answer, it leaves it and tells you why. It never touches anything that was there before. If the installation was cut halfway, it undoes only what it got to do.
+
+Your data stays in `/opt/tonatiuh` and a new installation uses it again. To delete it too:
+
+```bash
+sudo tonatiuh desinstalar --borrar-datos
+```
+
+This time it asks you to type "delete data" to confirm.
+
+If Tonatiuh installed the engine and the engine goes, its `docker` group (if it did not exist before), its `docker0` interface and the rules Docker added (its chains, the jumps to them, its MASQUERADE and its `docker0` rules in FORWARD, only in the exact form it uses) go too, and the FORWARD policy goes back to what it was before installing if it is still DROP: no reboot needed. The `DOCKER-USER` chain only goes if it holds just what Docker put there; with any rule of yours it stays whole, as does any rule of yours even if it looks similar or names `docker0`.
+
+## Where everything lives
+
+Everything is in `/opt/tonatiuh`. Outside it there are only the `/usr/local/bin/tonatiuh` command, the startup unit (`/etc/systemd/system/tonatiuh.service` or `/etc/init.d/tonatiuh`) and, if you said yes, the avahi announcement and the firewall rules. All of it is recorded in the manifest.
+
+| Folder | What it holds |
+|---|---|
+| `datos`, `ancla` | The database and the audit log. |
+| `config`, `compose`, `tonatiuh.env` | The configuration the installer wrote. |
+| `secretos` | The keys between services and the devices' credentials, each service in its own folder. |
+| `copias`, `respaldos` | The encrypted copies and the `tonatiuh respaldar` backups. |
+
+On Fedora, AlmaLinux and Rocky (SELinux on), the folders are mounted with the label SELinux needs; there is no need to turn it off.
+
+## If something fails
+
+- `sudo tonatiuh estado` says which service is not healthy.
+- `sudo tonatiuh registro <service>` says why.
+- `sudo tonatiuh recuperar` brings everything up again.
+- If the installer says **your distribution's mirror failed**, it is your distribution's package server (sometimes it is halfway through an update): it already tried 3 times. Wait a few minutes and run the same command again; if it failed before touching anything it says so, and if not, it picks up where it left off.
+- If you changed networks and the machine has another IP, run the installer from the same package again: it rewrites the configuration and keeps your data.

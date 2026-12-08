@@ -18,4 +18,6 @@ PATH="$tmp/bin:$PATH" "$r/release/ensayar.sh" >"$tmp/s" 2>&1 || { echo "  ✗ en
 c=$(git -C "$r" rev-parse HEAD)
 [ -f "$r/release/salida/ensayado-$c" ] && echo "  ✓ deja el sello" || { echo "  ✗ sin sello"; mal=1; }
 (cd "$r/release/salida" && sha256sum -c tonatiuh-9.9.9.tar.gz.sha256 >/dev/null 2>&1) && echo "  ✓ y el paquete que probó, con su .sha256, junto al sello" || { echo "  ✗ sin el paquete probado junto al sello: $(ls "$r/release/salida")"; mal=1; }
+grep -qx "paquete $(sha256sum "$r/release/salida/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1) tonatiuh-9.9.9.tar.gz" "$r/release/salida/ensayado-$c" &&
+  echo "  ✓ el sello dice qué paquete selló (su suma)" || { echo "  ✗ el sello no lleva la suma del paquete: $(cat "$r/release/salida/ensayado-$c")"; mal=1; }
 [ "$mal" = 0 ] && echo "ensayar: todo verde"; exit "$mal"

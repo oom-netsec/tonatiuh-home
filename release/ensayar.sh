@@ -24,5 +24,5 @@ release/matriz/matriz.sh --completa "release/salida/tonatiuh-$(cat release/versi
 v=$(cat release/version); mkdir -p "$RAIZ/release/salida"
 cp "release/salida/tonatiuh-$v.tar.gz" "release/salida/tonatiuh-$v.tar.gz.sha256" "$RAIZ/release/salida/"
 (cd "$RAIZ/release/salida" && sha256sum -c "tonatiuh-$v.tar.gz.sha256")
-echo "CI, paquete y matriz $(date -u +%Y-%m-%dT%H:%MZ)" >"$RAIZ/release/salida/ensayado-$commit"
+printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$RAIZ/release/salida/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz" >"$RAIZ/release/salida/ensayado-$commit"   # qué paquete se selló
 echo "ensayado $commit en $((SECONDS / 60)) min"

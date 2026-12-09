@@ -41,7 +41,7 @@ export default {
   calle: 'STREET',
   fondo: 'back',
   muroCasaVecina: 'wall shared with the neighbors',
-  escalera: 'Escalera {nombre}',
+  escalera: 'Stairs {nombre}',
   piso: 'Floor',
   buena: 'Good',
   regular: 'Fair',

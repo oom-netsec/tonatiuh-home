@@ -24,6 +24,7 @@ class Sesion {
     try {
       await this.#entra(await pedir(api.GET('/sesion')));
     } catch (f) {
+      if (this.estado === 'dentro') return; // a key or a password got in while this check was on its way
       this.datos = null;
       this.estado = f instanceof Falla && f.estado === 401 ? 'fuera' : 'sin_red';
       this.motivo = f instanceof Falla && f.estado ? f.message : '';

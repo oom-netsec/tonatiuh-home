@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/es/capturas/portada.png" alt="La portada de Tonatiuh" width="820">
+  <img src="docs/img/home.png" alt="La portada de Tonatiuh: la casa, lo que pide atención y el internet ahora mismo" width="820">
 </p>
 
 Tonatiuh es una página que abres en el navegador de tu computadora, tableta o teléfono. Corre en **tu** equipo (una PC vieja, un servidor o una Raspberry Pi), sin nubes ni cuentas de nadie. Nada de tu red sale de tu casa; solo la prueba de velocidad y la de internet salen, y la de velocidad la decides tú en el primer arranque.
@@ -31,6 +31,19 @@ Tonatiuh es una página que abres en el navegador de tu computadora, tableta o t
 <p align="center">
   <img src="docs/es/capturas/en-tu-red.png" alt="La pantalla «En tu red»" width="820">
 </p>
+
+## Capturas
+
+Todas las capturas usan datos de ejemplo inventados: direcciones IP y MAC de documentación (192.0.2.0/24) y una casa inventada. La interfaz se ve en inglés; también está en español.
+
+| | |
+|---|---|
+| <img src="docs/img/devices.png" alt="La lista de equipos" width="400"> | <img src="docs/img/device.png" alt="La página de un equipo, con su lugar en el plano" width="400"> |
+| **Equipos**: todo tu inventario, su estado, su dirección y dónde se conecta. | **Un equipo**: sus interfaces, cómo se vigila y su lugar en el plano. |
+| <img src="docs/img/health.png" alt="La página de Salud: hallazgos, internet y el servidor" width="400"> | <img src="docs/img/wall.png" alt="La Pared: una pantalla fija con la casa y lo que pide atención" width="400"> |
+| **Salud**: lo que conviene revisar, el internet y la máquina donde corre Tonatiuh. | **Pared**: una pantalla para la pared, con tu plano y lo que pide atención. |
+| <img src="docs/img/first-start.png" alt="El asistente de primer arranque" width="400"> | <img src="docs/img/phone.png" alt="La portada en un teléfono" width="200"> |
+| **Primer arranque**: el código de un uso, el idioma, tu cuenta y el PIN. | **En el teléfono**: el mismo panel, hecho para una pantalla chica. |
 
 ## Dónde corre
 

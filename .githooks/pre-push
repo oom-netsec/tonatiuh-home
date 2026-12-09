@@ -16,5 +16,10 @@ while read -r _ local _ remoto; do
     if git rev-parse -q --verify "$primero^" >/dev/null; then rango=$primero^..$c; else rango=$c; fi
   fi
   "$g" --lista-negra "$TONATIUH_LISTA_NEGRA" --rango "$rango" || mal=1
+  # commits made on this machine (not fetched into a remote or pull request ref) must have zylant as committer:
+  # this catches one made as someone else with --no-verify; outside contributions arrive through those refs
+  git log --format='%h %cn <%ce>' "$rango" --not --remotes --glob='refs/pull/*' | while read -r h quien; do
+    [ "$quien" = "zylant <zylant@casa-panel.local>" ] || echo "$h: the committer must be zylant <zylant@casa-panel.local>, not $quien"
+  done | grep . >&2 && mal=1
 done
 [ "$mal" = 0 ] || { echo "pre-push: el guardián encontró lo de arriba; no se hace el push" >&2; exit 1; }

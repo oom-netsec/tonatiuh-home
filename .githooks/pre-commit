@@ -3,9 +3,11 @@
 # Requires TONATIUH_LISTA_NEGRA=<file> (the blacklist, which never lives in the repo).
 set -uo pipefail
 g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
-autor=$(git var GIT_AUTHOR_IDENT | sed 's/ [0-9]* [-+][0-9]*$//')
-if [ "$autor" != "zylant <zylant@casa-panel.local>" ]; then
-  echo "pre-commit: el autor debe ser zylant <zylant@casa-panel.local>, no $autor" >&2
+# A commit made on this machine is the maintainer's: its committer must be zylant. The author may be someone else
+# (a contributor's patch applied with --author keeps its authorship); the guardian checks both identities on push.
+quien=$(git var GIT_COMMITTER_IDENT | sed 's/ [0-9]* [-+][0-9]*$//')
+if [ "$quien" != "zylant <zylant@casa-panel.local>" ]; then
+  echo "pre-commit: the committer must be zylant <zylant@casa-panel.local>, not $quien" >&2
   exit 1
 fi
 tmp=$(mktemp -d)

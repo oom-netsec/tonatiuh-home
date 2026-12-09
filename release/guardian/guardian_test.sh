@@ -81,8 +81,17 @@ verde "commits limpios" bash -c "cd '$r' && '$g' --rango $base..HEAD"
 cm zylant zylant@casa-panel.local "$(printf 'Cambio\n\n%s: Otro <o@ejemplo.invalid>' "Co-Authored""-By")"
 rojo "trailer de coautoría" ":0:ia" bash -c "cd '$r' && '$g' --rango $base..HEAD"
 git -C "$r" reset -q --hard HEAD~1
-cm otra otra@ejemplo.invalid "Cambio ajeno"
-rojo "autor distinto de zylant" ":0:autor" bash -c "cd '$r' && '$g' --rango $base..HEAD"
+cm otra otra@ejemplo.invalid "Outside contribution"
+verde "an outside contributor keeps their authorship" bash -c "cd '$r' && '$g' --lista-negra '$tmp/negra.txt' --rango $base..HEAD"
+git -C "$r" reset -q --hard HEAD~1
+cm "Ana $termino" ana@ejemplo.invalid "Change"
+rojo "an author name on the blacklist" ":0:autor" bash -c "cd '$r' && '$g' --lista-negra '$tmp/negra.txt' --rango $base..HEAD"
+git -C "$r" reset -q --hard HEAD~1
+GIT_COMMITTER_EMAIL="x@$termino.invalid" cm otra otra@ejemplo.invalid "Change"
+rojo "a committer email on the blacklist" ":0:autor" bash -c "cd '$r' && '$g' --lista-negra '$tmp/negra.txt' --rango $base..HEAD"
+git -C "$r" reset -q --hard HEAD~1
+cm otra "noreply@$(printf '%s' "anth""ropic").com" "Change"
+rojo "an assistant's identity as the author" ":0:ia" bash -c "cd '$r' && '$g' --rango $base..HEAD"
 git -C "$r" reset -q --hard HEAD~1
 printf 'equipo %s\n' "10"".9.9.9" >"$r/viejo.txt"
 git -C "$r" add viejo.txt; cm zylant zylant@casa-panel.local "Agrega"
@@ -145,7 +154,7 @@ git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local tag -a v9
 rojo "the blacklist in a tag message" "v9:1:lista-negra" bash -c "cd '$r3' && '$g' --lista-negra '$tmp/negra.txt' --rango $base3..HEAD"
 git -C "$r3" tag -d v9 >/dev/null; git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local -c committer.name=otra commit -q --allow-empty -m "Committed by someone else"
 GIT_COMMITTER_NAME=otra git -C "$r3" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Committer"
-rojo "a committer other than zylant" ":0:autor" bash -c "cd '$r3' && '$g' --rango $base3..HEAD"
+verde "a committer other than zylant (an outside contribution)" bash -c "cd '$r3' && '$g' --rango $base3..HEAD"
 r4="$tmp/repo4"; git init -q -b main "$r4"; git -C "$r4" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m "Start"; base4=$(git -C "$r4" rev-parse HEAD)
 mkdir -p "$r4/node_modules/x"; printf 'server %s\n' "10"".1.2.3" >"$r4/node_modules/x/a.js"; git -C "$r4" add -f node_modules; git -C "$r4" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "Vendored"
 rojo "node_modules committed to the history is checked" "node_modules/x/a.js:1:ip-privada" bash -c "cd '$r4' && '$g' --rango $base4..HEAD"
@@ -162,7 +171,8 @@ verde "deja pasar lo limpio" bash -c "git -C '$h' commit -q -m Limpio 2>&1"
 printf 'equipo %s\n' "192.168"".7.7" >"$h/mal.txt"; git -C "$h" add mal.txt
 rojo "detiene una IP privada preparada" "mal.txt:1:ip-privada" git -C "$h" commit -q -m Sucio
 git -C "$h" rm -q --cached mal.txt
-rojo "detiene otro autor" "el autor debe ser" git -C "$h" -c user.name=otra commit -q --allow-empty -m Ajeno
+rojo "a local commit with another identity" "must be zylant" git -C "$h" -c user.name=otra commit -q --allow-empty -m Ajeno
+verde "a contributor's patch applied here keeps its author (committer zylant)" bash -c "git -C '$h' commit -q --allow-empty --author='Otra <otra@ejemplo.invalid>' -m 'Applied patch' 2>&1"
 
 git -C "$h" reset -q
 rojo "commit-msg: a private IP in the message" "mensaje:1:ip-privada" git -C "$h" commit -q --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
@@ -174,6 +184,13 @@ verde "pre-push lets a clean history go" bash -c "git -C '$h' push -q origin mai
 git -C "$h" commit -q --no-verify --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
 rojo "pre-push stops a commit that skipped the hooks" ":mensaje:1:ip-privada" git -C "$h" push -q origin main
 git -C "$h" checkout -q -b nueva; rojo "pre-push on a new branch checks what the remote does not have" ":mensaje:1:ip-privada" git -C "$h" push -q origin nueva
+git -C "$h" checkout -q main; git -C "$h" reset -q --hard origin/main
+git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --no-verify --allow-empty -m "Made here as someone else"
+rojo "pre-push stops a commit made here by another committer" "must be zylant" git -C "$h" push -q origin main
+git -C "$h" reset -q --hard origin/main
+c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree -p HEAD -m "From a pull request" "HEAD^{tree}")
+git -C "$h" update-ref refs/pull/1/head "$c"; git -C "$h" merge -q --ff-only "$c"
+verde "pre-push lets an outside contribution from a pull request ref go" bash -c "git -C '$h' push -q origin main 2>&1"
 
 echo
 [ "$fallos" -eq 0 ] && echo "guardián: todo verde" || echo "guardián: $fallos rojos"

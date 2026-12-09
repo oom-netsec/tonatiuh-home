@@ -178,8 +178,13 @@ else
   for c in $commits; do
     corto=${c:0:7}
     IFS=$'\t' read -r an ae cn ce < <(git log -1 --format=$'%an\t%ae\t%cn\t%ce' "$c")
-    { [ "$an" = "$autor_nombre" ] && [ "$ae" = "$autor_correo" ] && [ "$cn" = "$autor_nombre" ] && [ "$ce" = "$autor_correo" ]; } ||
-      echo "$corto:0:autor" >>"$hallazgos"
+    # outside contributors keep their own identity; it only must not carry the house (the blacklist) or an assistant's signature.
+    # Requiring the maintainer's identity is the job of the local hooks, for commits made on that machine.
+    for id in "$an <$ae>" "$cn <$ce>"; do
+      [ "$id" = "$autor_nombre <$autor_correo>" ] && continue
+      [ -s "$tmp/terminos" ] && printf '%s\n' "$id" | LC_ALL=C.UTF-8 grep -qiF -f "$tmp/terminos" && echo "$corto:0:autor" >>"$hallazgos"
+      printf '%s\n' "$id" | grep -qiE "$ia_re" && echo "$corto:0:ia" >>"$hallazgos"
+    done
     git log -1 --format=%B "$c" | grep -qiE "$ia_re" && echo "$corto:0:ia" >>"$hallazgos"
     # the message itself goes through every content rule
     dm="$tmp/m/$corto"; mkdir -p "$dm"; git log -1 --format=%B "$c" >"$dm/mensaje"; revisar "$dm" "$corto:"

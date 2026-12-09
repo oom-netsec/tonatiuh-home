@@ -71,12 +71,14 @@ release/guardian/guardian.sh --arbol .
 
 In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/permitidos.txt` and say why in the pull request.
 
-The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-push) run the guardian on every commit, merge and push. They are set up for the maintainers' machines; you don't need to enable them. Running the guardian by hand as above is enough, and the maintainers run the full CI with the hooks when they merge.
+The guardian also checks every commit of a pull request: the author and committer names and emails, and the message, must not contain an AI assistant's signature (no co-author trailers from one either) or anything from a private list of personal data the maintainers keep. Your own name and email are fine.
+
+The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-push) run the guardian on every commit, merge and push. They are set up for the maintainers' machines (they need that private list and require the maintainers' identity for commits made there), so you don't need to enable them. Running the guardian by hand as above is enough; the maintainers run the full CI with the hooks when they merge, and your commits keep your authorship.
 
 ## Commits and pull requests
 
 - Commit messages in English: a short summary line, then the why if it isn't obvious.
-- Use whatever author name and email you like; GitHub's `noreply` address works. A Developer Certificate of Origin sign-off is **not** required.
+- Use whatever author name and email you like; GitHub's `noreply` address works. Your commits are merged with your authorship. A Developer Certificate of Origin sign-off is **not** required.
 - One topic per pull request, with its tests and, if it changes what users see, the manuals in both languages (`docs/` and `docs/es/`).
 - User-facing text has an English and a Spanish version: the web app's dictionaries in `frontend/`, and `t "<es>" "<en>"` in the installer and the `tonatiuh` command.
 - If you change the API, change `contrato/` first; the backend and the frontend are generated from it and checked against it.

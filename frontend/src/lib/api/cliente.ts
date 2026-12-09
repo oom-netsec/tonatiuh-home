@@ -26,10 +26,11 @@ export const cuandoSePierda = (f: () => void) => (alPerderSesion = f);
 
 export const api = createClient<paths>({ baseUrl: '/api/v1', credentials: 'same-origin' });
 
-function falla(estado: number, cuerpo: unknown): Falla {
+function falla(estado: number, cuerpo: unknown, ruta = ''): Falla {
   const c = (cuerpo && typeof cuerpo === 'object' ? traducir(cuerpo) : {}) as Partial<E['Error']>;
   // Contrato 1.1: `pin` y `credencial` no tocan la sesión; cualquier otro 401 es que ya no hay.
-  if (estado === 401 && c.codigo !== 'pin' && c.codigo !== 'credencial') alPerderSesion();
+  // The session check itself answering 401 is not a lost session: whoever asked handles it, and a late one must not undo a login that won the race.
+  if (estado === 401 && c.codigo !== 'pin' && c.codigo !== 'credencial' && !ruta.endsWith('/api/v1/sesion')) alPerderSesion();
   const clave = (c as { textos?: { mensaje?: { clave?: string } } }).textos?.mensaje?.clave;
   return new Falla(c.codigo ?? `http_${estado}`, c.mensaje ?? di('comun.servidorContesto', { estado }), estado, c.detalle, c.idPeticion, clave);
 }
@@ -43,7 +44,7 @@ export async function pedir<T>(p: Promise<{ data?: T; error?: unknown; response:
     throw new Falla('sin_red', di('comun.hayRespuestaTonatiuh'), 0);
   }
   await listo(!r.response.ok);
-  if (!r.response.ok) throw falla(r.response.status, r.error);
+  if (!r.response.ok) throw falla(r.response.status, r.error, new URL(r.response.url, location.href).pathname);
   return traducir(r.data as T);
 }
 

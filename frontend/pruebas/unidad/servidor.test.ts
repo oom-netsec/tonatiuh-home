@@ -92,7 +92,7 @@ describe('intérprete', () => {
     expect(d('lugar.ap', { ap: 'Sala' })).toBe('AP Sala'); // lo normal, sin marcas invisibles
     expect(d('error.equipo.mac_repetida', { mac: 'm', de: 'שלום' })).toBe('MAC m already belongs to “\u2068שלום\u2069”');
     expect(d('lugar.ap', { ap: 'a\u202eb' })).toBe('AP \u2068ab\u2069');
-    expect(di('casa.escalera', { nombre: 'سلم' })).toBe('Escalera \u2068سلم\u2069');
+    expect(di('casa.escalera', { nombre: 'سلم' })).toBe('Stairs \u2068سلم\u2069');
   });
   it('en español no cambia nada', () => {
     idioma.poner('es', { ...esBase, ...esResto });

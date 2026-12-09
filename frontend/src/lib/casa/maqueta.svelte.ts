@@ -8,11 +8,13 @@ class LaCasa {
   vuelta = $state(0);
   #turno = 0;
   #t: ReturnType<typeof setTimeout> | undefined;
+  /** One request at a time: two entries at once (the first session check and a wall key) share it, so neither drops the other's house. */
+  #enCurso: Promise<void> | null = null;
 
   /** Antes de enseñar lo de adentro. Si tarda o falla no detiene a nadie: se entra sin ella y llega después. */
   async traer(): Promise<void> {
     let tarde = false;
-    const llega = this.#pedir(() => { if (tarde) this.vuelta++; });
+    const llega = this.#enCurso ?? (this.#enCurso = this.#pedir(() => { if (tarde) this.vuelta++; }).finally(() => { this.#enCurso = null; }));
     await Promise.race([llega, new Promise((ok) => setTimeout(ok, PLAZO))]);
     tarde = true;
   }
@@ -30,6 +32,6 @@ class LaCasa {
   }
   /** Otra vez, ya: tras cambiar la geometría (importar un plano). Quien la pinta se vuelve a montar por su cuenta. */
   async renovar(): Promise<void> { await this.#pedir(() => {}); }
-  olvidar() { this.#turno++; clearTimeout(this.#t); ponerCasa(VACIA); }
+  olvidar() { this.#enCurso = null; this.#turno++; clearTimeout(this.#t); ponerCasa(VACIA); }
 }
 export const laCasa = new LaCasa();

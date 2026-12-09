@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/portada.png" alt="Tonatiuh's home page" width="820">
+  <img src="docs/img/home.png" alt="Tonatiuh's home page: the house, what needs attention and the internet right now" width="820">
 </p>
 
 Tonatiuh is a web page you open in the browser of your computer, tablet or phone. It runs on **your** machine (an old PC, a server or a Raspberry Pi), with no cloud and no third-party accounts. Nothing about your network leaves your home; only the speed test and the internet check go out, and you decide on the speed test at first start.
@@ -30,6 +30,19 @@ Tonatiuh is a web page you open in the browser of your computer, tablet or phone
 <p align="center">
   <img src="docs/screenshots/en-tu-red.png" alt="The &quot;On your network&quot; screen" width="820">
 </p>
+
+## Screenshots
+
+All screenshots use made-up demo data: documentation IP addresses (192.0.2.0/24), documentation MAC addresses and an invented house.
+
+| | |
+|---|---|
+| <img src="docs/img/devices.png" alt="The device list" width="400"> | <img src="docs/img/device.png" alt="A device's page, with its place on the floor plan" width="400"> |
+| **Devices**: everything in your inventory, its status, address and where it connects. | **A device**: its interfaces, how it is watched and its place on the plan. |
+| <img src="docs/img/health.png" alt="The Health page: findings, internet and the server" width="400"> | <img src="docs/img/wall.png" alt="The Wall: a fixed screen with the house and what needs attention" width="400"> |
+| **Health**: what needs a look, the internet and the machine Tonatiuh runs on. | **Wall**: a screen for the wall, with your floor plan and what needs attention. |
+| <img src="docs/img/first-start.png" alt="The first-start wizard" width="400"> | <img src="docs/img/phone.png" alt="The home page on a phone" width="200"> |
+| **First start**: a one-time code, the language, your account and the PIN. | **On a phone**: the same panel, made for a small screen. |
 
 ## Where it runs
 

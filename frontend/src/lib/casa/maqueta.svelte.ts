@@ -14,7 +14,10 @@ class LaCasa {
   /** Antes de enseñar lo de adentro. Si tarda o falla no detiene a nadie: se entra sin ella y llega después. */
   async traer(): Promise<void> {
     let tarde = false;
-    const llega = this.#enCurso ?? (this.#enCurso = this.#pedir(() => { if (tarde) this.vuelta++; }).finally(() => { this.#enCurso = null; }));
+    let llega = this.#enCurso;
+    if (!llega) {
+      const esta: Promise<void> = (llega = this.#enCurso = this.#pedir(() => { if (tarde) this.vuelta++; }).finally(() => { if (this.#enCurso === esta) this.#enCurso = null; })); // after olvidar() a newer one may own the slot
+    }
     await Promise.race([llega, new Promise((ok) => setTimeout(ok, PLAZO))]);
     tarde = true;
   }

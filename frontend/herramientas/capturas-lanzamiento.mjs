@@ -1,6 +1,7 @@
 // README screenshots for the launch (docs/img): the simulator only, with invented data, the UI in English.
-// The simulator's example names are Spanish; here they are swapped for generic English ones on the way to the page. Needs `npm run build` first.
-import { mkdirSync } from 'node:fs';
+// The simulator's example names are Spanish; here they are swapped for generic English ones on the way to the page. Needs `npm run build` first; run with `npm run capturas:lanzamiento`.
+import { existsSync, mkdirSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { crear } from '../simulador/servidor.mjs';
@@ -31,12 +32,24 @@ const NOMBRES = Object.entries({
   'El resto del switch siguió con enlace.': 'The rest of the switch kept its links.', 'Cayeron a la vez el switch, los AP y el módem.': 'The switch, the APs and the modem went down together.',
   'El módem contestó todo el tiempo y la casa siguió: fue del proveedor.': 'The modem answered the whole time and the house kept going: it was the ISP.', 'No contesta por RESTCONF': 'Not answering over RESTCONF', 'Patio': 'Patio', 'Calle': 'Street', 'Escalera': 'Stairs', 'Oficina': 'Office', 'Sala': 'Living room',
 }).sort((a, b) => b[0].length - a[0].length);
-const DUENO = { Casa: 'Home', Oficina: 'Office' };
-const cambia = (s) => { if (DUENO[s]) return DUENO[s]; for (const [a, b] of NOMBRES) s = s.split(a).join(b); return s; };
-const pasa = (x) => (typeof x === 'string' ? cambia(x) : Array.isArray(x) ? x.map(pasa) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'textos' ? v : pasa(v)])) : x);
+// Only fields people read as names or prose; ids, enum values and every other field reach the page as the simulator sent them.
+const CAMPOS = new Set(['nombre', 'fabricante', 'donde', 'ap', 'descripcion', 'ssid', 'ssids', 'etiquetas', 'titulo', 'revisar', 'nota', 'que', 'porque', 'tarea', 'error']);
+// The simulator gives every fifth device to «Oficina», a washing machine included: here only work devices belong to the office.
+const OFICINA = new Set(['computadora', 'laptop', 'impresora']);
+const cambia = (s) => { for (const [a, b] of NOMBRES) s = s.split(a).join(b); return s; };
+const nombres = (v) => (typeof v === 'string' ? cambia(v) : Array.isArray(v) ? v.map(nombres) : pasa(v));
+const pasa = (x) => {
+  if (Array.isArray(x)) return x.map(pasa);
+  if (!x || typeof x !== 'object') return x;
+  const y = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'textos' ? v : CAMPOS.has(k) ? nombres(v) : pasa(v)]));
+  if (typeof y.dueno === 'string' && y.dueno) y.dueno = OFICINA.has(y.tipo) ? 'Office' : 'Home';
+  return y;
+};
 
 const sim = crear().servidor, pa = await abre(sim), web = servir(`http://127.0.0.1:${pa}`), pw = await abre(web), base = `http://localhost:${pw}`;
-const nav = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium-browser' });
+// CHROMIUM, else the first Chromium on PATH, else Playwright's own browser.
+const enRuta = (n) => (process.env.PATH ?? '').split(delimiter).map((d) => join(d, n)).find((f) => existsSync(f));
+const nav = await chromium.launch({ executablePath: process.env.CHROMIUM || ['chromium-browser', 'chromium', 'google-chrome'].map(enRuta).find(Boolean) });
 const ajusta = (o) => fetch(`http://127.0.0.1:${pa}/__sim`, { method: 'POST', body: JSON.stringify(o) });
 mkdirSync(SALIDA, { recursive: true });
 

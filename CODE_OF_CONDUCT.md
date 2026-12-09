@@ -40,7 +40,9 @@ This Code of Conduct applies within all community spaces of this project (its re
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainers **privately through this repository**: use **Report a vulnerability** in the **Security** tab, start the title with `Code of Conduct`, and describe what happened, where (links help) and who was involved. Only the maintainers can read these reports. If you can't use that, open an issue that only asks the maintainers to contact you, with no details.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainers **privately through this repository**: use **Report a vulnerability** in the **Security** tab, start the title with `Code of Conduct`, and describe what happened, where (links help) and who was involved. Only the maintainers can read these reports. Both ways need a GitHub account. If you can't use that, open an issue that only asks the maintainers to contact you, with no details.
+
+If your report is about a maintainer, use GitHub's own **Report abuse** (on the person's profile or on the comment) instead: it goes to GitHub, not to this project's maintainers.
 
 All complaints will be reviewed and investigated promptly and fairly.
 

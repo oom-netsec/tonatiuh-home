@@ -3,13 +3,12 @@
 # Requires TONATIUH_LISTA_NEGRA=<file> (the blacklist, which never lives in the repo).
 set -uo pipefail
 g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
-# A commit made on this machine is the maintainer's: its committer must be zylant. The author may be someone else
-# (a contributor's patch applied with --author keeps its authorship); the guardian checks both identities on push.
-quien=$(git var GIT_COMMITTER_IDENT | sed 's/ [0-9]* [-+][0-9]*$//')
-if [ "$quien" != "zylant <zylant@casa-panel.local>" ]; then
-  echo "pre-commit: the committer must be zylant <zylant@casa-panel.local>, not $quien" >&2
-  exit 1
-fi
+# A commit made on this machine is the maintainer's: author and committer must be zylant (audit 0.3.1, R1). Contributions
+# arrive only as pull requests, with their own authorship, and are fetched into refs/pull/* (see CONTRIBUTING, for maintainers).
+for v in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+  quien=$(git var "$v" | sed 's/ [0-9]* [-+][0-9]*$//')
+  [ "$quien" = "zylant <zylant@casa-panel.local>" ] || { echo "pre-commit: author and committer must be zylant <zylant@casa-panel.local>, not $quien" >&2; exit 1; }
+done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git checkout-index -a --prefix="$tmp/indice/"

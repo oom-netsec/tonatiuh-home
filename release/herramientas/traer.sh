@@ -13,6 +13,13 @@ case "${1:-}" in
               u="https://snapshot.debian.org/archive/debian/20260915T000000Z/pool/main/i/ieee-data/ieee-data_${v}_all.deb";;
   *) echo "uso: traer.sh gitleaks|shellcheck|syft|oui" >&2; exit 2;;
 esac
+# the pinned binaries are Linux x86-64 (audit 0.3.1, R9): elsewhere, the tool on PATH, and only at the pinned version
+if [ "$1" != oui ] && [ "$(uname -sm)" != "Linux x86_64" ]; then
+  b=$(command -v "$1" || true)
+  if [ -n "$b" ] && grep -qwE "v?${v//./\\.}" <<<"$("$b" version 2>/dev/null; "$b" --version 2>/dev/null)"; then echo "$b"; exit 0; fi
+  echo "traer.sh: the pinned $1 is for Linux x86-64 and this is $(uname -sm): install $1 $v (that exact version) and put it on your PATH${b:+ (the one at $b is another version)}" >&2
+  exit 1
+fi
 d="${HOME:?}/.cache/tonatiuh-producto/herramientas"; destino="$d/$1-$v"; mkdir -p "$d"
 # the cached copy is checked again on every use (its sum, written when it was fetched and verified): a changed one is fetched again
 [ -x "$destino" ] && (cd "$d" && sha256sum -c --quiet --status "${destino##*/}.sha256" 2>/dev/null) || rm -f "$destino" "$destino.sha256"

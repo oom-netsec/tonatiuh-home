@@ -22,10 +22,10 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 
 - Go (la versión de `backend/go.mod`) y gcc (las pruebas de Go corren con `-race`)
 - Node.js 22 o posterior
-- Python 3 y Bash
+- Linux con las herramientas de GNU, Python 3 y Bash (en macOS, corre los guiones en una VM o un contenedor de Linux)
 - Podman, solo para armar las imágenes de contenedor y el paquete
 
-Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/herramientas/traer.sh`, que comprueba cada una contra su SHA-256.
+Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/herramientas/traer.sh`, que comprueba cada una contra su SHA-256. Esas descargas son para Linux x86-64; en otra plataforma (arm64, por ejemplo) `traer.sh` usa la copia de tu `PATH` si es esa versión exacta y, si no, te dice qué versión instalar.
 
 ## Compilar y correr
 
@@ -57,7 +57,7 @@ release/ci/frontend.sh   # npm audit, lint, tipos, pruebas unitarias, la compila
 release/ci/release.sh    # shellcheck, las pruebas del instalador y la CLI, y todo lo de release/ que no necesita contenedores ni VMs
 ```
 
-`release/ci/todo.sh` corre todo sobre un clon limpio del commit actual. Antes de cada versión, los mantenedores corren además `release/ensayar.sh`: arma el paquete dos veces (tiene que ser reproducible byte a byte) y lo instala, lo usa, reinicia y lo desinstala en cada distribución de Linux de la tabla del README, en VMs. Tú no necesitas correrlo.
+`release/ci/todo.sh` es para los mantenedores: corre todo lo anterior más el guardián sobre el historial con una lista privada de datos personales, en un clon limpio, y se detiene de inmediato sin esa lista o sin los ganchos. No lo necesitas; los tres guiones de arriba y el guardián (abajo) son la CI de quien contribuye. Antes de cada versión, los mantenedores corren además `release/ensayar.sh`: arma el paquete dos veces (tiene que ser reproducible byte a byte) y lo instala, lo usa, reinicia y lo desinstala en cada distribución de Linux de la tabla del README, en VMs. Tú no necesitas correrlo.
 
 Cada cambio trae una prueba que falla sin él. Si arreglas una falla, agrega la prueba que la habría detectado.
 
@@ -71,17 +71,33 @@ release/guardian/guardian.sh --arbol .
 
 En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/permitidos.txt` y explica por qué en el pull request.
 
-El guardián también revisa cada commit de un pull request: los nombres y correos de autor y de quien hace el commit, y el mensaje, no pueden llevar la firma de un asistente de IA (tampoco sus líneas de coautoría) ni nada de una lista privada de datos personales que guardan los mantenedores. Tu propio nombre y correo están bien.
+El guardián también revisa cada commit de un pull request. Tu propio nombre y correo están bien; cuando el guardián rechaza algo, dice la regla, nunca lo que coincidió:
 
-Los ganchos de git de `.githooks/` (pre-commit, commit-msg, pre-merge-commit y pre-push) corren el guardián en cada commit, merge y push. Están preparados para los equipos de los mantenedores (necesitan esa lista privada y exigen la identidad de los mantenedores para los commits hechos ahí), así que no necesitas activarlos. Basta con correr el guardián a mano como arriba; los mantenedores corren la CI completa, con los ganchos, al integrar, y tus commits conservan tu autoría.
+| Regla | Qué significa |
+|---|---|
+| `identidad-ia` | el autor o quien hace el commit es un asistente de IA (su nombre, la dirección noreply de su empresa o su cuenta bot) |
+| `identidad-lista-negra` | una palabra o un campo del nombre o del correo está en la lista privada de datos personales de los mantenedores |
+| `identidad-ip`, `identidad-mac` | el correo lleva una IP privada o una MAC (a menudo una dirección `usuario@equipo` que generó la máquina: configura `user.email`) |
+| `ia`, o `mensaje:…` con `lista-negra`, `ip-privada` o `mac` | lo mismo en el mensaje del commit; la línea de coautoría de un asistente también cuenta |
+
+Si crees que un rechazo está mal, dilo en el pull request; los mantenedores pueden revisarlo sin que les cuentes nada privado.
+
+Los ganchos de git de `.githooks/` (pre-commit, commit-msg, pre-merge-commit y pre-push) corren el guardián en cada commit, merge y push. Son para los equipos de los mantenedores (necesitan esa lista privada y exigen la identidad de los mantenedores en todo commit hecho ahí), así que no los actives. Basta con correr el guardián a mano como arriba.
 
 ## Commits y pull requests
 
 - Mensajes de commit en inglés: una línea corta de resumen y, si no es obvio, el porqué.
-- Usa el nombre y el correo de autor que quieras; sirve la dirección `noreply` de GitHub. Tus commits se integran con tu autoría. **No** hace falta firmar el Developer Certificate of Origin.
+- Usa el nombre y el correo de autor que quieras; sirve la dirección `noreply` de GitHub. **No** hace falta firmar el Developer Certificate of Origin.
+- Las contribuciones llegan solo como pull requests y se integran con tu autoría: con los botones *rebase* o *squash* de GitHub, o por un mantenedor en su equipo a partir de los commits del propio pull request. Los commits de merge están desactivados en el repositorio.
 - Un tema por pull request, con sus pruebas y, si cambia lo que ve la gente, los manuales en los dos idiomas (`docs/` y `docs/es/`).
 - Todo texto para el usuario tiene versión en inglés y en español: los diccionarios de la aplicación web en `frontend/`, y `t "<es>" "<en>"` en el instalador y el comando `tonatiuh`.
 - Si cambias la API, cambia primero `contrato/`; el backend y el frontend se generan de él y se comprueban contra él.
+
+## Para los mantenedores
+
+- Activa los ganchos (`git config core.hooksPath .githooks`) y exporta `TONATIUH_LISTA_NEGRA` en cada commit, merge y push.
+- Todo commit hecho en tu equipo debe tener la identidad del mantenedor como autor y como quien hace el commit: pre-commit lo revisa, y pre-push lo revisa otra vez para lo que se saltó pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
+- Un pull request se integra con el botón *rebase* o *squash* de GitHub, o en tu equipo después de `git fetch origin pull/N/head:refs/pull/N/head`: pre-push solo exime lo que `origin` ya tiene y lo que está en `refs/pull/*`, así que los commits de quien contribuye pasan por el guardián con su autoría y no se confunden con los tuyos. Nunca vuelvas a hacer el commit del cambio de alguien con tu identidad, ni el tuyo con la suya.
 
 Al contribuir, aceptas que tu contribución queda bajo la [Licencia Apache 2.0](LICENSE) del proyecto.
 

@@ -22,10 +22,10 @@ Security problems are the exception: never in a public issue. See [SECURITY.md](
 
 - Go (the version in `backend/go.mod`) and gcc (the Go tests run with `-race`)
 - Node.js 22 or later
-- Python 3 and Bash
+- Linux with the GNU tools, Python 3 and Bash (on macOS, run the scripts in a Linux VM or container)
 - Podman, only to build the container images and the release package
 
-The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothing globally. Pinned tools (shellcheck, gitleaks, syft) are downloaded there by `release/herramientas/traer.sh`, which checks each one against its SHA-256.
+The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothing globally. Pinned tools (shellcheck, gitleaks, syft) are downloaded there by `release/herramientas/traer.sh`, which checks each one against its SHA-256. Those downloads are for Linux x86-64; on any other platform (arm64, for example) `traer.sh` uses the copy on your `PATH` if it is that exact version, and otherwise tells you which version to install.
 
 ## Build and run
 
@@ -57,7 +57,7 @@ release/ci/frontend.sh   # npm audit, lint, types, unit tests, the build and its
 release/ci/release.sh    # shellcheck, the installer and CLI tests, and everything in release/ that needs no containers or VMs
 ```
 
-`release/ci/todo.sh` runs all of them on a clean clone of the current commit. The maintainers also run `release/ensayar.sh` before every release: it builds the package twice (it must be byte-for-byte reproducible) and installs, uses, reboots and uninstalls it on every Linux distribution in the README table, in VMs. You don't need to run that.
+`release/ci/todo.sh` is for maintainers: it runs all of the above plus the guardian over the history with a private list of personal data, on a clean clone, and stops at once without that list or without the hooks. You don't need it; the three scripts above and the guardian (below) are the contributor's CI. The maintainers also run `release/ensayar.sh` before every release: it builds the package twice (it must be byte-for-byte reproducible) and installs, uses, reboots and uninstalls it on every Linux distribution in the README table, in VMs. You don't need to run that.
 
 Every change comes with a test that fails without it. If you fix a bug, add the test that would have caught it.
 
@@ -71,17 +71,33 @@ release/guardian/guardian.sh --arbol .
 
 In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/permitidos.txt` and say why in the pull request.
 
-The guardian also checks every commit of a pull request: the author and committer names and emails, and the message, must not contain an AI assistant's signature (no co-author trailers from one either) or anything from a private list of personal data the maintainers keep. Your own name and email are fine.
+The guardian also checks every commit of a pull request. Your own name and email are fine; when the guardian rejects something, it names the rule, never what matched:
 
-The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-push) run the guardian on every commit, merge and push. They are set up for the maintainers' machines (they need that private list and require the maintainers' identity for commits made there), so you don't need to enable them. Running the guardian by hand as above is enough; the maintainers run the full CI with the hooks when they merge, and your commits keep your authorship.
+| Rule | What it means |
+|---|---|
+| `identidad-ia` | the author or committer is an AI assistant (its name, its vendor's noreply address, or its bot account) |
+| `identidad-lista-negra` | a word or field of the name or email is on the maintainers' private list of personal data |
+| `identidad-ip`, `identidad-mac` | the email carries a private IP or a MAC address (often a machine-generated `user@host` address: set `user.email`) |
+| `ia`, or `mensaje:…` with `lista-negra`, `ip-privada` or `mac` | the same in the commit message; an assistant's co-author trailer counts too |
+
+If you think a rejection is wrong, say so in the pull request; the maintainers can check it without you telling them anything private.
+
+The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-push) run the guardian on every commit, merge and push. They are for the maintainers' machines (they need that private list and require the maintainers' identity for every commit made there), so don't enable them. Running the guardian by hand as above is enough.
 
 ## Commits and pull requests
 
 - Commit messages in English: a short summary line, then the why if it isn't obvious.
-- Use whatever author name and email you like; GitHub's `noreply` address works. Your commits are merged with your authorship. A Developer Certificate of Origin sign-off is **not** required.
+- Use whatever author name and email you like; GitHub's `noreply` address works. A Developer Certificate of Origin sign-off is **not** required.
+- Contributions arrive only as pull requests, and they are merged with your authorship: with GitHub's *rebase* or *squash* buttons, or by a maintainer locally from the pull request's own commits. Merge commits are off in the repository.
 - One topic per pull request, with its tests and, if it changes what users see, the manuals in both languages (`docs/` and `docs/es/`).
 - User-facing text has an English and a Spanish version: the web app's dictionaries in `frontend/`, and `t "<es>" "<en>"` in the installer and the `tonatiuh` command.
 - If you change the API, change `contrato/` first; the backend and the frontend are generated from it and checked against it.
+
+## For maintainers
+
+- Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_LISTA_NEGRA` for every commit, merge and push.
+- Every commit made on your machine must have the maintainer identity as both author and committer: pre-commit checks it, and pre-push checks it again for anything that skipped pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
+- A pull request is merged with GitHub's *rebase* or *squash* button, or locally after `git fetch origin pull/N/head:refs/pull/N/head`: pre-push exempts only what `origin` already has and what is under `refs/pull/*`, so the contributor's commits go through the guardian with their authorship and are not taken for yours. Never re-commit a contributor's change under your identity, nor yours under theirs.
 
 By contributing you agree that your contribution is licensed under the project's [Apache License 2.0](LICENSE).
 

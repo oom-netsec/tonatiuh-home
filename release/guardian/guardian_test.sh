@@ -84,15 +84,27 @@ git -C "$r" reset -q --hard HEAD~1
 cm otra otra@ejemplo.invalid "Outside contribution"
 verde "an outside contributor keeps their authorship" bash -c "cd '$r' && '$g' --lista-negra '$tmp/negra.txt' --rango $base..HEAD"
 git -C "$r" reset -q --hard HEAD~1
-cm "Ana $termino" ana@ejemplo.invalid "Change"
-rojo "an author name on the blacklist" ":0:autor" bash -c "cd '$r' && '$g' --lista-negra '$tmp/negra.txt' --rango $base..HEAD"
-git -C "$r" reset -q --hard HEAD~1
-GIT_COMMITTER_EMAIL="x@$termino.invalid" cm otra otra@ejemplo.invalid "Change"
-rojo "a committer email on the blacklist" ":0:autor" bash -c "cd '$r' && '$g' --lista-negra '$tmp/negra.txt' --rango $base..HEAD"
-git -C "$r" reset -q --hard HEAD~1
-cm otra "noreply@$(printf '%s' "anth""ropic").com" "Change"
-rojo "an assistant's identity as the author" ":0:ia" bash -c "cd '$r' && '$g' --rango $base..HEAD"
-git -C "$r" reset -q --hard HEAD~1
+# identities (audit 0.3.1, R2-R7): each rule says its name and never the private term
+idr() { local caso=$1 regla=$2 lista=$3; shift 3; "$@"
+  rojo "$caso" ":0:$regla" bash -c "cd '$r' && '$g' --lista-negra '$lista' --rango $base..HEAD"
+  bash -c "cd '$r' && '$g' --lista-negra '$lista' --rango $base..HEAD" 2>&1 | grep -qiF "$(head -c 3 <<<"$termino")" && { echo "  ✗ $caso: the output shows the private term"; fallos=$((fallos + 1)); }
+  git -C "$r" reset -q --hard HEAD~1; }
+idv() { local caso=$1 lista=$2; shift 2; "$@"; verde "$caso" bash -c "cd '$r' && '$g' --lista-negra '$lista' --rango $base..HEAD"; git -C "$r" reset -q --hard HEAD~1; }
+limpio=(env GIT_COMMITTER_NAME=otra GIT_COMMITTER_EMAIL=otra@ejemplo.invalid)
+printf '%s\n' "Sol" >"$tmp/negra-corta.txt"
+idr "a blacklisted author with a clean committer" identidad-lista-negra "$tmp/negra.txt" "${limpio[@]}" bash -c "$(declare -f cm); r='$r'; cm 'Ana $termino' ana@ejemplo.invalid Change"
+idr "a committer email on the blacklist" identidad-lista-negra "$tmp/negra.txt" env GIT_COMMITTER_EMAIL="x@$termino.invalid" bash -c "$(declare -f cm); r='$r'; cm otra otra@ejemplo.invalid Change"
+idr "the blacklist in an identity, in capitals" identidad-lista-negra "$tmp/negra.txt" cm "ANA ${termino^^}" ana@ejemplo.invalid "Change"
+idv "a short term inside an unrelated name passes" "$tmp/negra-corta.txt" cm "Solange Martin" solange@ejemplo.invalid "Change"
+idr "a short term as a whole word of a name" identidad-lista-negra "$tmp/negra-corta.txt" cm "Ana Sol" ana@ejemplo.invalid "Change"
+idr "a short term as a field of an email" identidad-lista-negra "$tmp/negra-corta.txt" cm "Ana" ana.sol@ejemplo.invalid "Change"
+idr "an assistant's vendor noreply address" identidad-ia "$tmp/negra.txt" cm otra "noreply@$(printf '%s' "anth""ropic").com" "Change"
+idr "an assistant's name as the whole identity" identidad-ia "$tmp/negra.txt" cm "$(printf '%s' "Cl""aude")" otra@ejemplo.invalid "Change"
+idr "an assistant bot on GitHub's noreply domain" identidad-ia "$tmp/negra.txt" cm "$(printf '%s' "Cop""ilot")" "$(printf '%s' "198982749+Cop""ilot@users.noreply.github.com")" "Change"
+idv "a person whose name contains an assistant's word" "$tmp/negra.txt" cm "$(printf '%s' "Jean-Cl""aude Dupont")" jc@ejemplo.invalid "Change"
+idv "an email whose domain contains an assistant's word" "$tmp/negra.txt" cm Ana "$(printf '%s' "ana@cop""ilot-kitchens.example")" "Change"
+idr "a private IP inside an identity's email" identidad-ip "$tmp/negra.txt" cm Ana "$(printf '%s' "ana@pc.192.168"".7.7.nip.io")" "Change"
+idr "a MAC inside an identity's email" identidad-mac "$tmp/negra.txt" cm Ana "$(printf '%s' "ana@b8-27-eb""-12-34-56.lan")" "Change"
 printf 'equipo %s\n' "10"".9.9.9" >"$r/viejo.txt"
 git -C "$r" add viejo.txt; cm zylant zylant@casa-panel.local "Agrega"
 git -C "$r" rm -q viejo.txt; cm zylant zylant@casa-panel.local "Quita"
@@ -172,7 +184,7 @@ printf 'equipo %s\n' "192.168"".7.7" >"$h/mal.txt"; git -C "$h" add mal.txt
 rojo "detiene una IP privada preparada" "mal.txt:1:ip-privada" git -C "$h" commit -q -m Sucio
 git -C "$h" rm -q --cached mal.txt
 rojo "a local commit with another identity" "must be zylant" git -C "$h" -c user.name=otra commit -q --allow-empty -m Ajeno
-verde "a contributor's patch applied here keeps its author (committer zylant)" bash -c "git -C '$h' commit -q --allow-empty --author='Otra <otra@ejemplo.invalid>' -m 'Applied patch' 2>&1"
+rojo "a commit made here with another author (R1)" "must be zylant" git -C "$h" commit -q --allow-empty --author='Otra <otra@ejemplo.invalid>' -m 'Applied patch'
 
 git -C "$h" reset -q
 rojo "commit-msg: a private IP in the message" "mensaje:1:ip-privada" git -C "$h" commit -q --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
@@ -187,6 +199,11 @@ git -C "$h" checkout -q -b nueva; rojo "pre-push on a new branch checks what the
 git -C "$h" checkout -q main; git -C "$h" reset -q --hard origin/main
 git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --no-verify --allow-empty -m "Made here as someone else"
 rojo "pre-push stops a commit made here by another committer" "must be zylant" git -C "$h" push -q origin main
+git -C "$h" reset -q --hard origin/main
+git -C "$h" commit -q --no-verify --allow-empty --author='Otra <otra@ejemplo.invalid>' -m "Made here, another author"
+rojo "pre-push stops a commit made here by another author (R1)" "must be zylant" git -C "$h" push -q origin main
+respaldo="$tmp/respaldo.git"; git init -q --bare "$respaldo"; git -C "$h" remote add respaldo "$respaldo"; git -C "$h" push -q --no-verify respaldo main
+rojo "pre-push: what another remote has is not exempt on the push to origin (R6)" "must be zylant" git -C "$h" push -q origin main
 git -C "$h" reset -q --hard origin/main
 c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree -p HEAD -m "From a pull request" "HEAD^{tree}")
 git -C "$h" update-ref refs/pull/1/head "$c"; git -C "$h" merge -q --ff-only "$c"

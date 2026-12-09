@@ -15,6 +15,7 @@ red 172.31.252.0/23
 # este archivo nombra redes privadas para permitirlas
 red-archivo release/guardian/permitidos.txt 0.0.0.0/0
 red-archivo release/guardian/ips.py 0.0.0.0/0
+red-archivo release/guardian/identidad.py 0.0.0.0/0
 # the installer limits ports to the private networks (audit 0.3, I10): it names them
 red-archivo release/tonatiuh 10.0.0.0/8
 red-archivo release/tonatiuh 172.16.0.0/12

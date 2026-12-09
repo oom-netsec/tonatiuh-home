@@ -9,7 +9,7 @@ body:
 
         **A security problem? Don't report it here:** use *Report a vulnerability* in the Security tab (see SECURITY.md).
 
-        **Please don't post data about your home:** no real IP or MAC addresses, network (Wi-Fi) names, people's or devices' names, floor plans, passwords or keys. Replace them with `192.0.2.x` and `00:00:5E:00:53:xx`.
+        **Please don't post data about your home:** no real IP or MAC addresses, network (Wi-Fi) names, people's or devices' names, floor plans, passwords, tokens, keys or URLs with a user or password in them. Replace them with `192.0.2.x` and `00:00:5E:00:53:xx`.
   - type: input
     id: version
     attributes:
@@ -58,7 +58,7 @@ body:
       label: Output of `sudo tonatiuh estado`
       description: |
         **Before pasting, remove personal data:** the one-time code and the certificate fingerprint if it shows them, and any IP or MAC address, host name or path with your name in it.
-        If a service is failing, `sudo tonatiuh registro <service>` shows its log; remove personal data from it too.
+        If a service is failing, `sudo tonatiuh registro <service>` shows its log. A connector's errors can carry a device's user, password or token, or a URL with them: remove those, and the personal data above, before pasting.
       render: text
   - type: textarea
     id: mas
@@ -70,5 +70,5 @@ body:
     attributes:
       label: Privacy
       options:
-        - label: I removed personal data (addresses, names, codes, keys) from everything above.
+        - label: I removed personal data (addresses, names, codes, passwords, tokens, keys) from everything above.
           required: true

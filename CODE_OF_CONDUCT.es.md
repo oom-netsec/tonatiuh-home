@@ -42,7 +42,9 @@ Este Código de conducta aplica en todos los espacios de la comunidad de este pr
 
 ## Aplicación
 
-Los casos de comportamiento abusivo, acosador o de otro modo inaceptable se pueden reportar a los mantenedores **en privado a través de este repositorio**: usa **Report a vulnerability** en la pestaña **Security**, empieza el título con `Code of Conduct` y describe qué pasó, dónde (los enlaces ayudan) y quiénes participaron. Solo los mantenedores pueden leer esos reportes. Si no puedes usarlo, abre un issue que solo pida a los mantenedores que te contacten, sin detalles.
+Los casos de comportamiento abusivo, acosador o de otro modo inaceptable se pueden reportar a los mantenedores **en privado a través de este repositorio**: usa **Report a vulnerability** en la pestaña **Security**, empieza el título con `Code of Conduct` y describe qué pasó, dónde (los enlaces ayudan) y quiénes participaron. Solo los mantenedores pueden leer esos reportes. Las dos vías necesitan una cuenta de GitHub. Si no puedes usarlo, abre un issue que solo pida a los mantenedores que te contacten, sin detalles.
+
+Si tu reporte es sobre un mantenedor, usa en su lugar el **Report abuse** de GitHub (en el perfil de la persona o en el comentario): llega a GitHub, no a los mantenedores de este proyecto.
 
 Todas las quejas se revisarán e investigarán con prontitud y de forma justa.
 

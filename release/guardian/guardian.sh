@@ -155,8 +155,9 @@ revisar() {
 # gitleaks <args...>: secretos con las reglas de siempre más el .gitleaks.toml del repo, si hay.
 gitleaks() {
   local raiz=$1; shift
-  if ! [ -x "$gitleaks_bin" ]; then echo "gitleaks:0:gitleaks-falta" >>"$hallazgos"; return; fi
-  "$gitleaks_bin" version 2>/dev/null | grep -qx "v\?$gitleaks_version" || { echo "gitleaks:0:gitleaks-version" >>"$hallazgos"; return; }
+  local falta="guardian: it needs gitleaks $gitleaks_version: on Linux x86-64, release/herramientas/traer.sh gitleaks; elsewhere, install that exact version on your PATH"
+  if ! [ -x "$gitleaks_bin" ]; then echo "gitleaks:0:gitleaks-falta" >>"$hallazgos"; echo "$falta" >&2; return; fi
+  "$gitleaks_bin" version 2>/dev/null | grep -qx "v\?$gitleaks_version" || { echo "gitleaks:0:gitleaks-version" >>"$hallazgos"; echo "$falta (found another version at $gitleaks_bin)" >&2; return; }
   local conf=()
   [ -f "$raiz/.gitleaks.toml" ] && conf=(-c "$raiz/.gitleaks.toml")
   printf '%s' '{{range .}}{{if .Commit}}{{printf "%.7s" .Commit}}:{{end}}{{.File}}:{{.StartLine}}:gitleaks-{{.RuleID}}
@@ -178,12 +179,10 @@ else
   for c in $commits; do
     corto=${c:0:7}
     IFS=$'\t' read -r an ae cn ce < <(git log -1 --format=$'%an\t%ae\t%cn\t%ce' "$c")
-    # outside contributors keep their own identity; it only must not carry the house (the blacklist) or an assistant's signature.
+    # outside contributors keep their own identity; identidad.py checks it (blacklist, assistant signatures, IPs, MACs).
     # Requiring the maintainer's identity is the job of the local hooks, for commits made on that machine.
     for id in "$an <$ae>" "$cn <$ce>"; do
-      [ "$id" = "$autor_nombre <$autor_correo>" ] && continue
-      [ -s "$tmp/terminos" ] && printf '%s\n' "$id" | LC_ALL=C.UTF-8 grep -qiF -f "$tmp/terminos" && echo "$corto:0:autor" >>"$hallazgos"
-      printf '%s\n' "$id" | grep -qiE "$ia_re" && echo "$corto:0:ia" >>"$hallazgos"
+      [ "$id" = "$autor_nombre <$autor_correo>" ] || printf '%s\t%s\n' "$corto" "$id" >>"$tmp/identidades"
     done
     git log -1 --format=%B "$c" | grep -qiE "$ia_re" && echo "$corto:0:ia" >>"$hallazgos"
     # the message itself goes through every content rule
@@ -196,6 +195,8 @@ else
       while IFS= read -r -d '' f; do mkdir -p "$d/$(dirname "$f")"; git show "$c:$f" >"$d/$f"; done
     revisar "$d" "$corto:"
   done
+  [ -s "$tmp/identidades" ] && python3 -I "$aqui/identidad.py" "$( [ -s "$tmp/terminos" ] && echo "$tmp/terminos" || echo -)" \
+    "$(permitido red | paste -sd,)" "$(permitido mac | paste -sd,)" <"$tmp/identidades" >>"$hallazgos"
   # tags on these commits: author rule for annotated ones, and their name and message through every content rule
   git for-each-ref refs/tags --format='%(refname:short)%09%(objecttype)%09%(*objectname)%(objectname)' |
     while IFS=$'\t' read -r et tipo obj; do

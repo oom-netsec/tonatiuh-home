@@ -53,4 +53,10 @@ sed -i '/^TimeoutStopSec=/d' "$SIS/etc/systemd/system/tonatiuh.service"   # an o
 grep -q '"nuevaLlave": 1' "$RAIZ/config/nucleo.json" && grep -q '"192.0.2.10"' "$RAIZ/config/nucleo.json" && bien "an unedited configuration takes the new template" || mal "nucleo.json: $(head -3 "$RAIZ/config/nucleo.json")"
 [ -f "$RAIZ/config/ejecutor.json.nuevo" ] && tail -1 "$RAIZ/config/ejecutor.json" | grep -qx ' ' && grep -q 'ejecutor.json' "$tmp/s" && bien "an edited one stays, with the new one next to it and a word about it" || mal "ejecutor.json: $(ls "$RAIZ/config")"
 grep -q '^TimeoutStopSec=150$' "$SIS/etc/systemd/system/tonatiuh.service" && bien "the unit is written again" || mal "the unit was not written again"
+# on a system without apt (Fedora, Arch, Alpine…) uninstalling never trips over apt's tools (found by the 0.3 ensayo)
+preparar fedora-45; : >"$ESTADO/paquetes"
+falso dnf 'case "$1" in install) echo 5.4.0 >"$ESTADO/podman";; esac; exit 0'
+rm -f "$FALSOS/apt-get" "$FALSOS/apt-mark" "$FALSOS/apt-cache" "$FALSOS/dpkg-query" "$FALSOS/dpkg"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "fedora without apt: install failed"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1 && grep -q 'Desinstalado' "$tmp/s" && bien "without apt's tools, desinstalar finishes" || mal "without apt: $(tail -2 "$tmp/s")"
 fin "audit 0.3: installer (low)"

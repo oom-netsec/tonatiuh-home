@@ -796,7 +796,7 @@ quitar_arrastre() {
   queda=
   for g in apt dnf zypper; do
     GESTOR=$g; pend=
-    manual=; [ "$g" != apt ] || manual=$(apt-mark showmanual 2>/dev/null)
+    manual=; [ "$g" != apt ] || manual=$(apt-mark showmanual 2>/dev/null || true)   # without apt (Fedora, Arch…) there is no apt-mark
     for p in $(printf '%s\n' "$lista" | sed -n "s/^arrastre $g://p"); do
       # one the user has since marked as manual (apt install of something already there) is theirs
       printf '%s\n' "$manual" | grep -qx "$p" && { queda="$queda $p"; continue; }

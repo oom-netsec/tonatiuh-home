@@ -1,7 +1,7 @@
 # Glossary: Spanish → English (0.4, phase A)
 
 The single source for the 0.4 rename (design: `diseno/2026-12-09-0.4-design.md`, §A). Backend, Frontend and Release rename **only** with
-this table. Nothing is renamed until the arquitecto approves it.
+this table. Approved by the arquitecto on 2026-12-09 (decisions and the persisted plan), after a correction pass on compound word order.
 
 How to read it:
 - One table per area, Spanish → English. A row whose English is the same as the Spanish stays as it is (protocols, brands, `Tonatiuh`,
@@ -13,8 +13,10 @@ How to read it:
 - The UI texts don't change (English is canonical since 0.3 and Spanish is the translation); only the **keys** of the texts are renamed.
 - Everything that already lives on users' machines or on other computers is listed again in «Persisted: needs migration or compatibility»
   at the end (design §A.4–A.6).
+- Compound keys read as English: modifier before noun (`printer_url`, `bad_signal`), state after the thing in snake keys and enum
+  values (`radio_off`, `channel_full`), negations as English negations (`never_seen`, `not_found`, `unchecked`).
 
-## Decisions to approve (terms where English is ambiguous)
+## Decisions (approved; terms where English is ambiguous)
 
 | Spanish | Recommended | Alternatives | Why |
 |---|---|---|---|
@@ -36,7 +38,7 @@ How to read it:
 | ficha (device datasheet, Wi-Fi client) | **detail** (`wifiClientDetail`) / **profile** | card | Two meanings in Spanish: kept apart in English. |
 | fondo | **background** (floor image) / **depth** (`depthCm`, a room's depth) | | Two meanings in Spanish: `Piso.fondo` is the image, `Cuarto.fondo`/`fondoCm` the depth. |
 | lugar | **location** | place, position | Where a device sits on the floor plan. |
-| plano / piso / cuarto / muro / maqueta / terreno | **floorPlan / floor / room / wall / layout / lot** | | `wall` (muro) vs `wall` (pared): different areas (drawing vs screens), flagged for review. |
+| plano / piso / cuarto / muro / maqueta / terreno | **floorPlan / floor / room / wallSegment / layout / lot** | | `muro` (a segment drawn on the floor plan) is **wallSegment**, so `wall` stays the screen (`pared`). |
 | rearme | **reload** | rearm | Hot reload of one connector. |
 | sondas | **probes** | | Connector and source `probes`. |
 | velocidad (connector, source) | **speedtest** | speed | The connector measures with a speed test; the field stays `speed`. |
@@ -354,7 +356,7 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 |---|---|
 | `version` | `version` |
 | `reglas` | `rules` |
-| `Probar antes de dar de alta` | `Probar antes de dar de alta` |
+| `Probar antes de dar de alta` | `Test before adding` |
 | `onvif` | `onvif` |
 | `device` | `device` |
 | `media` | `media` |
@@ -375,12 +377,12 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 |---|---|
 | `version` | `version` |
 | `reglas` | `rules` |
-| `Encendidos de fábrica, sin bloque` | `Encendidos de fábrica, sin bloque` |
-| `configuracion y secretos van por servicio` | `configuracion y secretos van por servicio` |
-| `Un campo o un secreto con «?» es opcional` | `Un campo o un secreto con «?» es opcional` |
-| `Un pánico se reintenta con espera creciente (el doble cada vez, hasta 30 min; vuelve a su ritmo al leer bien) y el error dice cuándo. Una lectura colgada no se puede matar` | `Un pánico se reintenta con espera creciente (el doble cada vez, hasta 30 min; vuelve a su ritmo al leer bien) y el error dice cuándo. Una lectura colgada no se puede matar` |
+| `Encendidos de fábrica, sin bloque` | `On out of the box, with no block` |
+| `configuracion y secretos van por servicio` | `configuration and secrets go per service` |
+| `Un campo o un secreto con «?» es opcional` | `A field or secret marked «?» is optional` |
+| `Un pánico se reintenta con espera creciente (el doble cada vez, hasta 30 min; vuelve a su ritmo al leer bien) y el error dice cuándo. Una lectura colgada no se puede matar` | `A panic is retried with a growing wait (doubling each time, up to 30 min; back to its pace after a good read) and the error says when. A hung read cannot be killed` |
 | `Memoria` | `Memory` |
-| `Descubrir (descubre) solo propone` | `Descubrir (descubre) solo propone` |
+| `Descubrir (descubre) solo propone` | `Discovery only proposes` |
 | `escribe` | `writes` |
 | `acciones` | `actions` |
 | `plantillas` | `templates` |
@@ -446,7 +448,7 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 | `host.disco` | `host.disk` |
 | `descubrimiento` | `discovery` |
 | `mDNS` | `mDNS` |
-| `SSDP o WS-Discovery` | `SSDP o WS-Discovery` |
+| `SSDP o WS-Discovery` | `SSDP or WS-Discovery` |
 | `descubridor.socket` | `discovery.socket` |
 | `wsd.carpeta` | `wsd.folder` |
 | `syslog` | `syslog` |
@@ -459,7 +461,7 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 |---|---|
 | `version` | `version` |
 | `reglas` | `rules` |
-| `Prender es aparte y al final` | `Prender es aparte y al final` |
+| `Prender es aparte y al final` | `Enabling is separate and last` |
 | `prohibidos` | `forbidden` |
 | `variables` | `variables` |
 | `descripcion` | `description` |
@@ -661,51 +663,53 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 
 ### value vocabulary entries (83)
 
+Entries with a space or a colon (`accion: apagar`, `borrar usuario`…) are **stored audit-log values** (`asientos.que`): persisted, read as-is, mapped by the API to the English shown here. The camelCase ones are operationIds stored the same way and map to the operation's English name.
+
 | Spanish | English |
 |---|---|
-| `accion: apagar` | `accion: apagar` |
-| `accion: prender` | `accion: prender` |
-| `accion: bounce` | `accion: bounce` |
-| `accion: descripcion` | `accion: descripcion` |
-| `accion: vlan` | `accion: vlan` |
-| `accion: poe_apagar` | `accion: poe_apagar` |
-| `accion: poe_prender` | `accion: poe_prender` |
-| `accion: poe_reiniciar` | `accion: poe_reiniciar` |
-| `accion: probar_cable` | `accion: probar_cable` |
-| `accion: guardar` | `accion: guardar` |
+| `accion: apagar` | `action: off` |
+| `accion: prender` | `action: on` |
+| `accion: bounce` | `action: bounce` |
+| `accion: descripcion` | `action: description` |
+| `accion: vlan` | `action: vlan` |
+| `accion: poe_apagar` | `action: poe_off` |
+| `accion: poe_prender` | `action: poe_on` |
+| `accion: poe_reiniciar` | `action: poe_restart` |
+| `accion: probar_cable` | `action: cable_test` |
+| `accion: guardar` | `action: save` |
 | `bloqueo` | `block` |
-| `luz de la impresora 3D` | `luz de la impresora 3D` |
+| `luz de la impresora 3D` | `3D printer light` |
 | `entrar` | `login` |
-| `entrar pared` | `entrar pared` |
+| `entrar pared` | `wall login` |
 | `salir` | `logout` |
-| `cerrar sesión` | `cerrar sesión` |
-| `crear usuario` | `crear usuario` |
-| `editar usuario` | `editar usuario` |
-| `borrar usuario` | `borrar usuario` |
-| `crear llave de pared` | `crear llave de pared` |
-| `revocar llave de pared` | `revocar llave de pared` |
-| `respaldo: tomar` | `respaldo: tomar` |
-| `respaldo: subir` | `respaldo: subir` |
-| `respaldo: importar` | `respaldo: importar` |
-| `respaldo: descargar` | `respaldo: descargar` |
-| `respaldo: borrar` | `respaldo: borrar` |
-| `respaldo: podar` | `respaldo: podar` |
-| `inventario: alta` | `inventario: alta` |
-| `inventario: edición` | `inventario: edición` |
-| `inventario: lugar` | `inventario: lugar` |
-| `inventario: retiro` | `inventario: retiro` |
-| `inventario: reactivación` | `inventario: reactivación` |
-| `inventario: borrado` | `inventario: borrado` |
-| `inventario: aprobación` | `inventario: aprobación` |
-| `inventario: reemplazo` | `inventario: reemplazo` |
-| `inventario: enlace` | `inventario: enlace` |
-| `inventario: diagrama` | `inventario: diagrama` |
-| `inventario: contraseña de cámara` | `inventario: contraseña de cámara` |
-| `inventario: deshacer` | `inventario: deshacer` |
-| `inventario: importación` | `inventario: importación` |
-| `importar historial` | `importar historial` |
-| `exportar bitácora` | `exportar bitácora` |
-| `reanclar bitácora` | `reanclar bitácora` |
+| `cerrar sesión` | `close session` |
+| `crear usuario` | `create user` |
+| `editar usuario` | `edit user` |
+| `borrar usuario` | `delete user` |
+| `crear llave de pared` | `create wall key` |
+| `revocar llave de pared` | `revoke wall key` |
+| `respaldo: tomar` | `backup: take` |
+| `respaldo: subir` | `backup: upload` |
+| `respaldo: importar` | `backup: import` |
+| `respaldo: descargar` | `backup: download` |
+| `respaldo: borrar` | `backup: delete` |
+| `respaldo: podar` | `backup: prune` |
+| `inventario: alta` | `inventory: enroll` |
+| `inventario: edición` | `inventory: edit` |
+| `inventario: lugar` | `inventory: location` |
+| `inventario: retiro` | `inventory: retire` |
+| `inventario: reactivación` | `inventory: reactivate` |
+| `inventario: borrado` | `inventory: delete` |
+| `inventario: aprobación` | `inventory: approve` |
+| `inventario: reemplazo` | `inventory: replace` |
+| `inventario: enlace` | `inventory: link` |
+| `inventario: diagrama` | `inventory: diagram` |
+| `inventario: contraseña de cámara` | `inventory: camera password` |
+| `inventario: deshacer` | `inventory: undo` |
+| `inventario: importación` | `inventory: import` |
+| `importar historial` | `import history` |
+| `exportar bitácora` | `export audit log` |
+| `reanclar bitácora` | `reanchor audit log` |
 | `despliegue` | `deployment` |
 | `descargarRespaldo` | `downloadBackup` |
 | `borrarRespaldo` | `deleteBackup` |
@@ -714,34 +718,34 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 | `borrarUsuario` | `deleteUser` |
 | `crearLlavePared` | `createWallKey` |
 | `revocarLlavePared` | `revokeWallKey` |
-| `plan: aplicar` | `plan: aplicar` |
-| `plan: deshacer` | `plan: deshacer` |
-| `auditoría: silenciar` | `auditoría: silenciar` |
-| `auditoría: oír` | `auditoría: oír` |
-| `plan: prender` | `plan: prender` |
+| `plan: aplicar` | `plan: apply` |
+| `plan: deshacer` | `plan: undo` |
+| `auditoría: silenciar` | `audit: silence` |
+| `auditoría: oír` | `audit: unsilence` |
+| `plan: prender` | `plan: enable` |
 | `aplicarPlan` | `applyPlan` |
 | `prenderPlan` | `enablePlanPort` |
 | `deshacerPlan` | `undoPlan` |
-| `plan: regresar` | `plan: regresar` |
-| `plan: dar por bueno` | `plan: dar por bueno` |
+| `plan: regresar` | `plan: revert` |
+| `plan: dar por bueno` | `plan: accept` |
 | `regresarPlan` | `revertPlan` |
 | `darPorBueno` | `acceptPlan` |
 | `programar` | `scheduleChange` |
-| `programada: crear` | `programada: crear` |
-| `programada: cancelar` | `programada: cancelar` |
-| `programada: confirmar` | `programada: confirmar` |
-| `programada: no se hizo` | `programada: no se hizo` |
-| `pared: panel` | `pared: panel` |
+| `programada: crear` | `scheduled change: create` |
+| `programada: cancelar` | `scheduled change: cancel` |
+| `programada: confirmar` | `scheduled change: confirm` |
+| `programada: no se hizo` | `scheduled change: not done` |
+| `pared: panel` | `wall: panel` |
 | `cambiarBloqueoWifi` | `changeWifiBlock` |
-| `wifi: bloquear` | `wifi: bloquear` |
-| `wifi: desbloquear` | `wifi: desbloquear` |
-| `wifi: huella del controlador` | `wifi: huella del controlador` |
+| `wifi: bloquear` | `wifi: block` |
+| `wifi: desbloquear` | `wifi: unblock` |
+| `wifi: huella del controlador` | `wifi: controller fingerprint` |
 | `crearAgente` | `createAgent` |
 | `rotarAgente` | `rotateAgent` |
 | `revocarAgente` | `revokeAgent` |
-| `agente: alta` | `agente: alta` |
-| `agente: rotar` | `agente: rotar` |
-| `agente: revocar` | `agente: revocar` |
+| `agente: alta` | `agent: enroll` |
+| `agente: rotar` | `agent: rotate` |
+| `agente: revocar` | `agent: revoke` |
 | `exportar` | `export` |
 | `importar` | `import` |
 | `confirmarProgramada` | `confirmScheduledChange` |
@@ -760,7 +764,7 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 | `restante` | `remaining` |
 | `codigo` | `code` |
 | `mac` | `mac` |
-| `de` | `de` |
+| `de` | `from` |
 | `ip` | `ip` |
 | `ap` | `ap` |
 | `campo` | `field` |
@@ -808,7 +812,7 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 | `respaldo` | `backup` |
 | `vista` | `view` |
 | `vecino` | `neighbor` |
-| `a` | `a` |
+| `a` | `to` |
 | `resumen` | `summary` |
 | `plantilla` | `template` |
 | `que` | `what` |
@@ -818,7 +822,7 @@ Agent protocol v1 (Spanish) stays accepted until 1.0 (design §A.5); v2 uses the
 | `nombre` | `name` |
 | `libre` | `free` |
 | `nombres` | `names` |
-| `por` | `por` |
+| `por` | `via` |
 | `clave` | `key` |
 | `formato` | `format` |
 | `version` | `version` |
@@ -850,69 +854,69 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 
 | Spanish | English |
 |---|---|
-| `error.ejecutor.sin_leer` | `error.executor.no_read` |
+| `error.ejecutor.sin_leer` | `error.executor.not_read` |
 | `error.ejecutor.no_contesta` | `error.executor.not_answering` |
-| `error.ejecutor.no_reconoce` | `error.executor.not_recognizes` |
+| `error.ejecutor.no_reconoce` | `error.executor.not_recognized` |
 | `error.ejecutor.no_se_sabe` | `error.executor.unknown` |
 | `error.ejecutor.luz_no_se_sabe` | `error.executor.light_unknown` |
 | `error.ejecutor.protegidos` | `error.executor.protected` |
-| `error.ejecutor.sin_anotar` | `error.executor.no_record` |
+| `error.ejecutor.sin_anotar` | `error.executor.not_recorded` |
 | `error.ejecutor.sin_pin` | `error.executor.no_pin` |
 | `error.accion.no_existe` | `error.action.not_found` |
 | `error.accion.origen` | `error.action.origin` |
 | `error.accion.desconocida` | `error.action.unknown` |
-| `error.accion.guardar_sin_puerto` | `error.action.save_no_port` |
-| `error.accion.falta_puerto` | `error.action.port_missing` |
-| `error.accion.puerto_inexistente` | `error.action.missing_port` |
+| `error.accion.guardar_sin_puerto` | `error.action.save_without_port` |
+| `error.accion.falta_puerto` | `error.action.missing_port` |
+| `error.accion.puerto_inexistente` | `error.action.port_not_found` |
 | `error.accion.protegido` | `error.action.protected` |
 | `error.accion.vpn` | `error.action.vpn` |
 | `error.accion.sin_poe` | `error.action.no_poe` |
 | `error.accion.descripcion` | `error.action.description` |
 | `error.accion.vlan_invalida` | `error.action.invalid_vlan` |
 | `error.accion.troncal` | `error.action.trunk` |
-| `error.accion.vlan_no_existe` | `error.action.not_exists_vlan` |
+| `error.accion.vlan_no_existe` | `error.action.vlan_not_found` |
 | `error.accion.confirmar` | `error.action.confirm` |
 | `error.accion.falta_id` | `error.action.missing_id` |
 | `error.accion.ocupado` | `error.action.busy` |
-| `error.accion.ocupado_con` | `error.action.with_busy` |
-| `error.accion.ocupado_con_switch` | `error.action.with_switch_busy` |
-| `error.accion.ocupado_de_mas` | `error.action.more_busy` |
-| `error.accion.ocupado_de_mas_switch` | `error.action.more_switch_busy` |
+| `error.accion.ocupado_con` | `error.action.busy_with` |
+| `error.accion.ocupado_con_switch` | `error.action.busy_with_switch` |
+| `error.accion.ocupado_de_mas` | `error.action.too_busy` |
+| `error.accion.ocupado_de_mas_switch` | `error.action.too_busy_switch` |
 | `error.switch.no_contesta` | `error.switch.not_answering` |
 | `error.aparato.no_contesta` | `error.device.not_answering` |
-| `error.switch.copia_cual` | `error.switch.copy_which` |
+| `error.switch.copia_cual` | `error.switch.which_copy` |
 | `error.switch.copia_ocupada` | `error.switch.copy_busy` |
-| `error.switch.copia` | `error.switch.archive` |
+| `error.switch.copia` | `error.switch.copy` |
 | `error.switch.sin_tftp` | `error.switch.no_tftp` |
 | `error.pin.bloqueado` | `error.pin.blocked` |
 | `error.pin.incorrecto` | `error.pin.wrong` |
 | `error.pin.falta` | `error.pin.missing` |
 | `error.bambu.sin_portada` | `error.bambu.no_cover` |
-| `error.bambu.sin_portada_nube` | `error.bambu.cloud_no_cover` |
+| `error.bambu.sin_portada_nube` | `error.bambu.no_cloud_cover` |
 | `error.bambu.ilegible` | `error.bambu.unreadable` |
 | `error.bambu.servidor` | `error.bambu.server` |
 | `error.bambu.no_png` | `error.bambu.not_png` |
 | `error.bambu.direccion` | `error.bambu.address` |
 | `error.bambu.no_contesta` | `error.bambu.not_answering` |
-| `error.bambu.respondio` | `error.bambu.answered` |
-| `error.bambu.cortada` | `error.bambu.cut` |
+| `error.bambu.respondio` | `error.bambu.replied` |
+| `error.bambu.cortada` | `error.bambu.cut_off` |
 | `error.bambu.rechazada` | `error.bambu.rejected` |
 | `error.bambu.sin_ejecutor` | `error.bambu.no_executor` |
-| `error.bambu.sin_configurar` | `error.bambu.no_configure` |
-| `error.bambu.luz_ocupada` | `error.bambu.busy_light` |
-| `error.bambu.luz_negada` | `error.bambu.denied_light` |
+| `error.bambu.sin_configurar` | `error.bambu.not_configured` |
+| `error.bambu.luz_ocupada` | `error.bambu.light_busy` |
+| `error.bambu.luz_negada` | `error.bambu.light_denied` |
 | `error.bambu.desconectada` | `error.bambu.disconnected` |
 | `error.bambu.otro` | `error.bambu.other` |
 | `error.equipo.no_existe` | `error.device.not_found` |
-| `error.equipo.ya_no_existe` | `error.device.already_not_exists` |
-| `error.equipo.no_hay_impresora3d` | `error.device.printer3d_not_there` |
-| `error.equipo.no_hay_impresora` | `error.device.printer_not_there` |
-| `error.equipo.no_hay_router` | `error.device.router_not_there` |
-| `error.equipo.mac_repetida` | `error.device.repeated_mac` |
-| `error.equipo.ip_repetida` | `error.device.repeated_ip` |
-| `error.equipo.ap_repetido` | `error.device.repeated_ap` |
-| `error.equipo.demasiados` | `error.device.tooMany` |
-| `error.equipo.pasaria` | `error.device.wouldExceed` |
+| `error.equipo.ya_no_existe` | `error.device.no_longer_exists` |
+| `error.equipo.no_hay_impresora3d` | `error.device.no_printer3d` |
+| `error.equipo.no_hay_impresora` | `error.device.no_printer` |
+| `error.equipo.no_hay_router` | `error.device.no_router` |
+| `error.equipo.mac_repetida` | `error.device.duplicate_mac` |
+| `error.equipo.ip_repetida` | `error.device.duplicate_ip` |
+| `error.equipo.ap_repetido` | `error.device.duplicate_ap` |
+| `error.equipo.demasiados` | `error.device.too_many` |
+| `error.equipo.pasaria` | `error.device.would_exceed` |
 | `error.equipo.revision` | `error.device.revision` |
 | `error.equipo.sin_lugar` | `error.device.no_location` |
 | `error.equipo.ya_retirado` | `error.device.already_retired` |
@@ -921,7 +925,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.equipo.aprobar` | `error.device.approve` |
 | `error.equipo.mac_invalida` | `error.device.invalid_mac` |
 | `error.equipo.mac_invalida_cual` | `error.device.invalid_mac_which` |
-| `error.equipo.mac_invalida_o_repetida` | `error.device.repeated_or_invalid_mac` |
+| `error.equipo.mac_invalida_o_repetida` | `error.device.invalid_or_duplicate_mac` |
 | `error.equipo.no_visto` | `error.device.not_seen` |
 | `error.equipo.no_en_uso` | `error.device.not_in_use` |
 | `error.equipo.mismo` | `error.device.same` |
@@ -935,25 +939,25 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.equipo.ip_invalida` | `error.device.invalid_ip` |
 | `error.equipo.flujos` | `error.device.streams` |
 | `error.equipo.flujo` | `error.device.stream` |
-| `error.equipo.flujo_repetido` | `error.device.repeated_stream` |
+| `error.equipo.flujo_repetido` | `error.device.duplicate_stream` |
 | `error.equipo.piso` | `error.device.floor` |
 | `error.equipo.coordenada` | `error.device.coordinate` |
 | `error.equipo.etiqueta` | `error.device.label` |
 | `error.equipo.angulo` | `error.device.angle` |
 | `error.equipo.vigilancia` | `error.device.monitoring` |
-| `error.equipo.vigilancia_puerto` | `error.device.port_monitoring` |
+| `error.equipo.vigilancia_puerto` | `error.device.monitoring_port` |
 | `error.equipo.regla` | `error.device.rule` |
 | `error.equipo.sin_video` | `error.device.no_video` |
 | `error.equipo.secreto` | `error.device.secret` |
-| `error.equipo.nunca_visto` | `error.device.seen_never` |
+| `error.equipo.nunca_visto` | `error.device.never_seen` |
 | `error.inventario.no_vacio` | `error.inventory.not_empty` |
 | `error.inventario.red` | `error.inventory.network` |
-| `error.inventario.sin_importar` | `error.inventory.no_import` |
+| `error.inventario.sin_importar` | `error.inventory.not_imported` |
 | `error.historial.no_existe` | `error.history.not_found` |
 | `error.historial.ya_deshecha` | `error.history.already_undone` |
-| `error.historial.cambio_despues` | `error.history.after_change` |
+| `error.historial.cambio_despues` | `error.history.later_change` |
 | `error.enlace.no_existe` | `error.link.not_found` |
-| `error.enlace.extremo_no_existe` | `error.link.not_exists_end` |
+| `error.enlace.extremo_no_existe` | `error.link.end_not_found` |
 | `error.enlace.tipo` | `error.link.type` |
 | `error.enlace.distintos` | `error.link.different` |
 | `error.enlace.extremo` | `error.link.end` |
@@ -970,7 +974,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.respaldo.danado` | `error.backup.damaged` |
 | `error.respaldo.a_mano` | `error.backup.manual` |
 | `error.respaldo.ocupado` | `error.backup.busy` |
-| `error.respaldo.incompleta_sin_guardar` | `error.backup.no_save_incomplete` |
+| `error.respaldo.incompleta_sin_guardar` | `error.backup.incomplete_unsaved` |
 | `error.respaldo.incompleta` | `error.backup.incomplete` |
 | `error.respaldo.automatico` | `error.backup.automatic` |
 | `error.respaldo.tamano` | `error.backup.size` |
@@ -989,21 +993,21 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.sin_datos.wifi` | `error.no_data.wifi` |
 | `error.wifi.no_visto` | `error.wifi.not_seen` |
 | `error.sin_datos.switch` | `error.no_data.switch` |
-| `error.sin_datos.vecinas` | `error.no_data.neighbor` |
+| `error.sin_datos.vecinas` | `error.no_data.neighbors` |
 | `error.sin_datos.internet` | `error.no_data.internet` |
 | `error.sin_datos.host` | `error.no_data.host` |
 | `error.sin_datos.impresora` | `error.no_data.printer` |
 | `error.sin_datos.impresora3d` | `error.no_data.printer3d` |
-| `error.camara.no_lista` | `error.camera.not_list` |
+| `error.camara.no_lista` | `error.camera.not_ready` |
 | `error.camara.no_existe` | `error.camera.not_found` |
 | `error.red.puerto` | `error.network.port` |
 | `error.operacion.cuando` | `error.operations.when` |
 | `error.operacion.metrica` | `error.operations.metric` |
 | `error.peticion.cursor` | `error.request.cursor` |
-| `error.sesion.entra` | `error.session.enters` |
+| `error.sesion.entra` | `error.session.login` |
 | `error.sesion.credencial` | `error.session.credential` |
 | `error.sesion.llave` | `error.session.key` |
-| `error.sesion.demasiados` | `error.session.tooMany` |
+| `error.sesion.demasiados` | `error.session.too_many` |
 | `error.sesion.solo_lectura` | `error.session.read_only` |
 | `error.sesion.pantallas` | `error.session.screens` |
 | `error.cuenta.usuario` | `error.account.user` |
@@ -1011,20 +1015,20 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.cuenta.rol` | `error.account.role` |
 | `error.cuenta.contrasena` | `error.account.password` |
 | `error.cuenta.no_existe` | `error.account.not_found` |
-| `error.cuenta.falta_contrasena` | `error.account.password_missing` |
+| `error.cuenta.falta_contrasena` | `error.account.missing_password` |
 | `error.cuenta.repetido` | `error.account.repeated` |
 | `error.cuenta.ultimo_admin` | `error.account.last_admin` |
 | `error.peticion.no_existe` | `error.request.not_found` |
 | `error.peticion.host` | `error.request.host` |
 | `error.peticion.origen` | `error.request.origin` |
-| `error.peticion.demasiadas` | `error.request.tooMany` |
+| `error.peticion.demasiadas` | `error.request.too_many` |
 | `error.peticion.sin_cuerpo` | `error.request.no_body` |
 | `error.peticion.solo_json` | `error.request.json_only` |
-| `error.peticion.muy_grande` | `error.request.large_very` |
+| `error.peticion.muy_grande` | `error.request.too_large` |
 | `error.peticion.forma` | `error.request.shape` |
-| `error.peticion.no_cumple` | `error.request.not_passes` |
+| `error.peticion.no_cumple` | `error.request.invalid` |
 | `error.peticion.campo` | `error.request.field` |
-| `error.peticion.tardo` | `error.request.took` |
+| `error.peticion.tardo` | `error.request.timeout` |
 | `error.peticion.interno` | `error.request.internal` |
 | `error.video.direccion` | `error.video.address` |
 | `error.video.vencido` | `error.video.expired` |
@@ -1043,10 +1047,10 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `hallazgo.puerto_lento.revisar` | `finding.slow_port.review` |
 | `hallazgo.half_duplex.que` | `finding.half_duplex.what` |
 | `hallazgo.half_duplex.revisar` | `finding.half_duplex.review` |
-| `hallazgo.macs_tope.que` | `finding.limit_macs.what` |
-| `hallazgo.macs_tope.revisar` | `finding.limit_macs.review` |
-| `hallazgo.config_topado.que` | `finding.capped_config.what` |
-| `hallazgo.config_topado.revisar` | `finding.capped_config.review` |
+| `hallazgo.macs_tope.que` | `finding.mac_limit.what` |
+| `hallazgo.macs_tope.revisar` | `finding.mac_limit.review` |
+| `hallazgo.config_topado.que` | `finding.config_capped.what` |
+| `hallazgo.config_topado.revisar` | `finding.config_capped.review` |
 | `hallazgo.poe_falla.que` | `finding.poe_failure.what` |
 | `hallazgo.poe_falla.revisar` | `finding.poe_failure.review` |
 | `hallazgo.errores.que` | `finding.errors.what` |
@@ -1055,20 +1059,20 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `hallazgo.descartes.revisar` | `finding.discards.review` |
 | `hallazgo.caidas.que` | `finding.outages.what` |
 | `hallazgo.caidas.revisar` | `finding.outages.review` |
-| `hallazgo.radio_apagada.que` | `finding.off_radio.what` |
-| `hallazgo.radio_apagada.revisar` | `finding.off_radio.review` |
-| `hallazgo.radio_apagada.motivo_que` | `finding.off_radio.reason_what` |
-| `hallazgo.radio_apagada.motivo_revisar` | `finding.off_radio.reason_review` |
-| `hallazgo.canal_lleno.que` | `finding.full_channel.what` |
-| `hallazgo.canal_lleno.sin_datos_que` | `finding.full_channel.no_data_what` |
-| `hallazgo.canal_lleno.revisar` | `finding.full_channel.review` |
-| `hallazgo.pegado_24.que` | `finding.24_pasted.what` |
-| `hallazgo.pegado_24.revisar` | `finding.24_pasted.review` |
-| `hallazgo.mala_senal.que` | `finding.signal_bad.what` |
-| `hallazgo.mala_senal.revisar` | `finding.signal_bad.review` |
-| `hallazgo.saltos.que` | `finding.jumps.what` |
-| `hallazgo.saltos.fijo_que` | `finding.jumps.fixed_what` |
-| `hallazgo.saltos.revisar` | `finding.jumps.review` |
+| `hallazgo.radio_apagada.que` | `finding.radio_off.what` |
+| `hallazgo.radio_apagada.revisar` | `finding.radio_off.review` |
+| `hallazgo.radio_apagada.motivo_que` | `finding.radio_off.reason_what` |
+| `hallazgo.radio_apagada.motivo_revisar` | `finding.radio_off.reason_review` |
+| `hallazgo.canal_lleno.que` | `finding.channel_full.what` |
+| `hallazgo.canal_lleno.sin_datos_que` | `finding.channel_full.no_data_what` |
+| `hallazgo.canal_lleno.revisar` | `finding.channel_full.review` |
+| `hallazgo.pegado_24.que` | `finding.stuck_24.what` |
+| `hallazgo.pegado_24.revisar` | `finding.stuck_24.review` |
+| `hallazgo.mala_senal.que` | `finding.bad_signal.what` |
+| `hallazgo.mala_senal.revisar` | `finding.bad_signal.review` |
+| `hallazgo.saltos.que` | `finding.hops.what` |
+| `hallazgo.saltos.fijo_que` | `finding.hops.fixed_what` |
+| `hallazgo.saltos.revisar` | `finding.hops.review` |
 | `hallazgo.reconexiones.que` | `finding.reconnections.what` |
 | `hallazgo.reconexiones.revisar` | `finding.reconnections.review` |
 | `hallazgo.respaldo.sin_tftp_que` | `finding.backup.no_tftp_what` |
@@ -1079,8 +1083,8 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `hallazgo.protegidos.revisar` | `finding.protected.review` |
 | `hallazgo.ip_distinta.que` | `finding.different_ip.what` |
 | `hallazgo.ip_distinta.revisar` | `finding.different_ip.review` |
-| `hallazgo.mac_cambiada.que` | `finding.changed_mac.what` |
-| `hallazgo.mac_cambiada.revisar` | `finding.changed_mac.review` |
+| `hallazgo.mac_cambiada.que` | `finding.mac_changed.what` |
+| `hallazgo.mac_cambiada.revisar` | `finding.mac_changed.review` |
 | `hallazgo.objeto.copias` | `finding.object.archives` |
 | `hallazgo.objeto.bitacora` | `finding.object.auditLog` |
 | `hallazgo.objeto.protegidos` | `finding.object.protected` |
@@ -1104,30 +1108,30 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `incidente.ap_fuera.titulo` | `incident.ap_away.title` |
 | `incidente.ap_fuera.porque` | `incident.ap_away.why` |
 | `incidente.rebotes` | `incident.flaps` |
-| `incidente.linea.enlace_arriba` | `incident.line.up_link` |
-| `incidente.linea.enlace_abajo` | `incident.line.down_link` |
-| `incidente.linea.switch` | `incident.line.switch` |
-| `incidente.linea.ap_fuera` | `incident.line.ap_away` |
-| `incidente.linea.internet` | `incident.line.internet` |
-| `incidente.linea.volvio` | `incident.line.returned` |
-| `incidente.linea.se_fue` | `incident.line.was` |
-| `incidente.linea.config` | `incident.line.config` |
-| `incidente.linea.config_desde` | `incident.line.config_since` |
-| `incidente.linea.config_alguien` | `incident.line.someone_config` |
-| `incidente.linea.accion` | `incident.line.action` |
+| `incidente.linea.enlace_arriba` | `incident.timeline.link_up` |
+| `incidente.linea.enlace_abajo` | `incident.timeline.link_down` |
+| `incidente.linea.switch` | `incident.timeline.switch` |
+| `incidente.linea.ap_fuera` | `incident.timeline.ap_away` |
+| `incidente.linea.internet` | `incident.timeline.internet` |
+| `incidente.linea.volvio` | `incident.timeline.came_back` |
+| `incidente.linea.se_fue` | `incident.timeline.went_away` |
+| `incidente.linea.config` | `incident.timeline.config` |
+| `incidente.linea.config_desde` | `incident.timeline.config_since` |
+| `incidente.linea.config_alguien` | `incident.timeline.config_by_someone` |
+| `incidente.linea.accion` | `incident.timeline.action` |
 | `accion.estado.arriba` | `action.state.up` |
 | `accion.estado.apagado` | `action.state.off` |
 | `accion.estado.prendido` | `action.state.on` |
 | `accion.estado.sin_enlace` | `action.state.no_link` |
 | `accion.cambio` | `action.change` |
-| `accion.cambio_valor` | `action.value_change` |
-| `accion.cambio_de_vacia` | `action.empty_change` |
-| `accion.cambio_a_vacia` | `action.empty_a_change` |
-| `accion.ya_estaba` | `action.already_was` |
-| `accion.ya_estaba_valor` | `action.value_already_was` |
-| `accion.ya_estaba_vacia` | `action.empty_already_was` |
+| `accion.cambio_valor` | `action.change_value` |
+| `accion.cambio_de_vacia` | `action.change_from_empty` |
+| `accion.cambio_a_vacia` | `action.change_to_empty` |
+| `accion.ya_estaba` | `action.already_set` |
+| `accion.ya_estaba_valor` | `action.already_set_value` |
+| `accion.ya_estaba_vacia` | `action.already_set_empty` |
 | `accion.reiniciado` | `action.restarted` |
-| `accion.sin_enlace_como_antes` | `action.before_how_no_link` |
+| `accion.sin_enlace_como_antes` | `action.no_link_as_before` |
 | `accion.guardada` | `action.saved` |
 | `accion.cable` | `action.cable` |
 | `accion.fallo.interno` | `action.failed.internal` |
@@ -1140,30 +1144,30 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `accion.fallo.sin_comprobar` | `action.failed.unchecked` |
 | `accion.fallo.apagado` | `action.failed.off` |
 | `accion.fallo.desconocido` | `action.failed.unknown` |
-| `accion.fallo.quedo_abajo` | `action.failed.down_remained` |
-| `accion.fallo.no_volvio` | `action.failed.not_returned` |
+| `accion.fallo.quedo_abajo` | `action.failed.stayed_down` |
+| `accion.fallo.no_volvio` | `action.failed.did_not_come_back` |
 | `accion.fallo.poe_apagado` | `action.failed.poe_off` |
-| `accion.fallo.no_apago` | `action.failed.not_turned_off` |
-| `accion.fallo.cable_tiempo` | `action.failed.time_cable` |
-| `accion.fallo.cable_recursos` | `action.failed.resources_cable` |
-| `accion.fallo.cable_interno` | `action.failed.internal_cable` |
-| `accion.fallo.cable_corriendo` | `action.failed.running_cable` |
-| `accion.fallo.cable_apagado` | `action.failed.off_cable` |
-| `accion.fallo.cable_no_pudo` | `action.failed.not_could_cable` |
-| `accion.fallo.cable_sin_resultado` | `action.failed.no_result_cable` |
+| `accion.fallo.no_apago` | `action.failed.did_not_turn_off` |
+| `accion.fallo.cable_tiempo` | `action.failed.cable_timeout` |
+| `accion.fallo.cable_recursos` | `action.failed.cable_resources` |
+| `accion.fallo.cable_interno` | `action.failed.cable_internal` |
+| `accion.fallo.cable_corriendo` | `action.failed.cable_running` |
+| `accion.fallo.cable_apagado` | `action.failed.cable_off` |
+| `accion.fallo.cable_no_pudo` | `action.failed.cable_failed` |
+| `accion.fallo.cable_sin_resultado` | `action.failed.cable_no_result` |
 | `accion.fallo.guardar` | `action.failed.save` |
-| `accion.fallo.guardar_tiempo` | `action.failed.save_time` |
+| `accion.fallo.guardar_tiempo` | `action.failed.save_timeout` |
 | `lugar.ap` | `location.ap` |
-| `lugar.ap_detalle` | `location.detail_ap` |
+| `lugar.ap_detalle` | `location.ap_detail` |
 | `lugar.switch` | `location.switch` |
-| `lugar.switch_descripcion` | `location.description_switch` |
+| `lugar.switch_descripcion` | `location.switch_description` |
 | `lugar.switch_detras` | `location.behind_switch` |
 | `lugar.no_esta` | `location.absent` |
 | `lugar.fuera` | `location.outside` |
 | `lugar.wifi_tplink` | `location.wifi_tplink` |
 | `lugar.tplink` | `location.tplink` |
 | `tplink.sin_senal` | `tplink.no_signal` |
-| `fuente.sondas.puerta` | `source.probes.edge` |
+| `fuente.sondas.puerta` | `source.probes.gateway` |
 | `fuente.syslog.descartados` | `source.syslog.dropped` |
 | `fuente.sondas.nada` | `source.probes.nothing` |
 | `tplink.ocupado` | `tplink.busy` |
@@ -1172,8 +1176,8 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `tplink.sesion_propia` | `tplink.own_session` |
 | `error.bloqueo.solo_cisco` | `error.block.cisco_only` |
 | `error.diagrama.solo_comunes` | `error.diagram.common_only` |
-| `hallazgo.conector_cerca_tope.que` | `finding.limit_near_connector.what` |
-| `hallazgo.conector_cerca_tope.revisar` | `finding.limit_near_connector.review` |
+| `hallazgo.conector_cerca_tope.que` | `finding.connector_near_limit.what` |
+| `hallazgo.conector_cerca_tope.revisar` | `finding.connector_near_limit.review` |
 | `diagrama.grupo.comunes` | `diagram.group.common` |
 | `tplink.rechazo` | `tplink.rejection` |
 | `hallazgo.tplink_bloqueado.que` | `finding.tplink_blocked.what` |
@@ -1183,12 +1187,12 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `hallazgo.tplink_rechazo.que` | `finding.tplink_rejection.what` |
 | `hallazgo.tplink_rechazo.revisar` | `finding.tplink_rejection.review` |
 | `lugar.visto_hace` | `location.seen_ago` |
-| `direccion.se_ve` | `address.sees` |
-| `direccion.se_vio` | `address.seen` |
+| `direccion.se_ve` | `address.visible` |
+| `direccion.se_vio` | `address.was_seen` |
 | `direccion.se_vio_hace` | `address.seen_ago` |
-| `direccion.la_usa` | `address.uses` |
-| `direccion.la_usan_dos` | `address.two_use` |
-| `direccion.no_se_ve` | `address.not_sees` |
+| `direccion.la_usa` | `address.used_by` |
+| `direccion.la_usan_dos` | `address.used_by_two` |
+| `direccion.no_se_ve` | `address.not_visible` |
 | `plan.hereda.nombre` | `plan.inherits.name` |
 | `plan.hereda.tipo` | `plan.inherits.type` |
 | `plan.hereda.notas` | `plan.inherits.notes` |
@@ -1230,7 +1234,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `accion.no_aplica.troncal` | `action.not_applicable.trunk` |
 | `accion.no_aplica.ya_apagado` | `action.not_applicable.already_off` |
 | `accion.no_aplica.ya_prendido` | `action.not_applicable.already_on` |
-| `accion.no_aplica.puerto_apagado` | `action.not_applicable.off_port` |
+| `accion.no_aplica.puerto_apagado` | `action.not_applicable.port_off` |
 | `accion.no_aplica.poe_ya_apagado` | `action.not_applicable.poe_already_off` |
 | `accion.no_aplica.poe_ya_prendido` | `action.not_applicable.poe_already_on` |
 | `accion.no_aplica.rechazada` | `action.not_applicable.rejected` |
@@ -1243,67 +1247,67 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.plan.sin_puerto` | `error.plan.no_port` |
 | `error.plan.variable` | `error.plan.variable` |
 | `error.plan.nada` | `error.plan.nothing` |
-| `error.plan.falta_comprobar` | `error.plan.check_missing` |
+| `error.plan.falta_comprobar` | `error.plan.missing_check` |
 | `error.plan.sin_deshacer` | `error.plan.no_undo` |
 | `planpuerto.aviso.vieja` | `portPlan.warning.old` |
-| `planpuerto.aviso.sin_guardar` | `portPlan.warning.no_save` |
+| `planpuerto.aviso.sin_guardar` | `portPlan.warning.unsaved` |
 | `planpuerto.aviso.vecino` | `portPlan.warning.neighbor` |
 | `planpuerto.aviso.sin_vecino` | `portPlan.warning.no_neighbor` |
 | `planpuerto.aviso.corta` | `portPlan.warning.cuts` |
 | `planpuerto.aviso.comprobar` | `portPlan.warning.check` |
 | `planpuerto.aviso.energia` | `portPlan.warning.power` |
-| `planpuerto.aviso.prender_aparte` | `portPlan.warning.on_separate` |
-| `planpuerto.motivo.heredado` | `portPlan.reason.legacy` |
-| `planpuerto.motivo.nada_hecho` | `portPlan.reason.done_nothing` |
+| `planpuerto.aviso.prender_aparte` | `portPlan.warning.enable_separately` |
+| `planpuerto.motivo.heredado` | `portPlan.reason.inherited` |
+| `planpuerto.motivo.nada_hecho` | `portPlan.reason.nothing_done` |
 | `planpuerto.motivo.ya_prendido` | `portPlan.reason.already_on` |
-| `planpuerto.motivo.nada_pegado` | `portPlan.reason.pasted_nothing` |
-| `planpuerto.motivo.corre` | `portPlan.reason.runs` |
+| `planpuerto.motivo.nada_pegado` | `portPlan.reason.nothing_applied` |
+| `planpuerto.motivo.corre` | `portPlan.reason.running` |
 | `planpuerto.motivo.deshecho` | `portPlan.reason.undone` |
 | `planpuerto.motivo.cambio` | `portPlan.reason.change` |
 | `planpuerto.motivo.protegido` | `portPlan.reason.protected` |
 | `planpuerto.motivo.prohibido` | `portPlan.reason.forbidden` |
-| `planestado.falta_prender` | `planState.on_missing` |
-| `planestado.falta_pegar` | `planState.paste_missing` |
+| `planestado.falta_prender` | `planState.enable_pending` |
+| `planestado.falta_pegar` | `planState.apply_pending` |
 | `planestado.revisar.cortado` | `planState.review.cut` |
 | `planestado.revisar.sin_contestar` | `planState.review.no_answer` |
 | `planestado.deshecha.sin_contestar` | `planState.undone.no_answer` |
-| `planestado.deshecha.sin_anotar` | `planState.undone.no_record` |
-| `planestado.sin_tocar` | `planState.no_touch` |
+| `planestado.deshecha.sin_anotar` | `planState.undone.not_recorded` |
+| `planestado.sin_tocar` | `planState.untouched` |
 | `planpuerto.motivo.cerrado` | `portPlan.reason.closed` |
-| `planpuerto.motivo.sin_resolver` | `portPlan.reason.no_resolve` |
+| `planpuerto.motivo.sin_resolver` | `portPlan.reason.unresolved` |
 | `planpuerto.motivo.nada_que_regresar` | `portPlan.reason.nothing_to_revert` |
-| `error.plan.sin_vivo` | `error.plan.no_live` |
+| `error.plan.sin_vivo` | `error.plan.not_live` |
 | `planestado.revisar.indice` | `planState.review.index` |
-| `error.plan.sin_cerrar` | `error.plan.no_close` |
-| `error.plan.no_reconozco` | `error.plan.not_recognize` |
+| `error.plan.sin_cerrar` | `error.plan.not_closed` |
+| `error.plan.no_reconozco` | `error.plan.not_recognized` |
 | `planestado.hecha` | `planState.done` |
 | `planestado.regresada` | `planState.reverted` |
 | `planestado.deshecha.no_quedo` | `planState.undone.not_applied` |
 | `planestado.deshecha.vecino` | `planState.undone.neighbor` |
 | `planestado.fallo` | `planState.failed` |
-| `linea.motivo.sin_syslog` | `line.reason.no_syslog` |
-| `linea.motivo.sin_leer` | `line.reason.no_read` |
-| `linea.accion_fallo` | `line.failed_action` |
-| `linea.motivo.sin_probar` | `line.reason.no_test` |
-| `linea.motivo.varios` | `line.reason.several` |
-| `linea.motivo.sin_respaldo` | `line.reason.no_backup` |
-| `linea.motivo.no_lo_dice` | `line.reason.not_stated` |
-| `linea.enlazado.puerto` | `line.linked.port` |
-| `linea.enlazado.inventario` | `line.linked.inventory` |
-| `linea.accion` | `line.action` |
-| `linea.plan` | `line.plan` |
-| `linea.guardado` | `line.saved` |
-| `linea.sesion_alguien` | `line.someone_session` |
-| `linea.igual` | `line.same` |
-| `linea.cambio` | `line.change` |
-| `linea.uno_de` | `line.one_of` |
-| `linea.no_se_sabe` | `line.unknown` |
+| `linea.motivo.sin_syslog` | `timeline.reason.no_syslog` |
+| `linea.motivo.sin_leer` | `timeline.reason.not_read` |
+| `linea.accion_fallo` | `timeline.action_failed` |
+| `linea.motivo.sin_probar` | `timeline.reason.not_tested` |
+| `linea.motivo.varios` | `timeline.reason.several` |
+| `linea.motivo.sin_respaldo` | `timeline.reason.no_backup` |
+| `linea.motivo.no_lo_dice` | `timeline.reason.not_stated` |
+| `linea.enlazado.puerto` | `timeline.linked.port` |
+| `linea.enlazado.inventario` | `timeline.linked.inventory` |
+| `linea.accion` | `timeline.action` |
+| `linea.plan` | `timeline.plan` |
+| `linea.guardado` | `timeline.saved` |
+| `linea.sesion_alguien` | `timeline.session_by_someone` |
+| `linea.igual` | `timeline.same` |
+| `linea.cambio` | `timeline.change` |
+| `linea.uno_de` | `timeline.one_of` |
+| `linea.no_se_sabe` | `timeline.unknown` |
 | `auditoria.motivo.sin_respaldo` | `audit.reason.no_backup` |
-| `auditoria.motivo.nada_revisado` | `audit.reason.reviewed_nothing` |
+| `auditoria.motivo.nada_revisado` | `audit.reason.nothing_reviewed` |
 | `auditoria.motivo.fabrica` | `audit.reason.factory` |
 | `auditoria.motivo.dos_respaldos` | `audit.reason.two_backups` |
 | `auditoria.motivo.no_reconocido` | `audit.reason.not_recognized` |
-| `auditoria.motivo.no_se_ve` | `audit.reason.not_sees` |
+| `auditoria.motivo.no_se_ve` | `audit.reason.not_visible` |
 | `error.auditoria.no_existe` | `error.audit.not_found` |
 | `auditoria.s1.titulo` | `audit.s1.title` |
 | `auditoria.s1.porque` | `audit.s1.why` |
@@ -1369,20 +1373,20 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.programada.igual` | `error.scheduledChange.same` |
 | `error.programada.reloj` | `error.scheduledChange.clock` |
 | `error.programada.acabada` | `error.scheduledChange.finished` |
-| `error.programada.no_por_confirmar` | `error.scheduledChange.not_confirm` |
+| `error.programada.no_por_confirmar` | `error.scheduledChange.not_pending_confirmation` |
 | `programada.hecha` | `scheduledChange.done` |
-| `programada.no.protegido` | `scheduledChange.not.protected` |
-| `programada.no.estado` | `scheduledChange.not.state` |
-| `programada.no.cambio` | `scheduledChange.not.change` |
-| `programada.no.plan` | `scheduledChange.not.plan` |
-| `programada.no.ocupado` | `scheduledChange.not.busy` |
-| `programada.no.usuario` | `scheduledChange.not.user` |
-| `programada.no.pin` | `scheduledChange.not.pin` |
-| `programada.no.apagado` | `scheduledChange.not.off` |
-| `programada.no.reloj` | `scheduledChange.not.clock` |
-| `programada.no.permiso` | `scheduledChange.not.permission` |
-| `programada.no.aviso` | `scheduledChange.not.warning` |
-| `programada.no.pin_cambio` | `scheduledChange.not.change_pin` |
+| `programada.no.protegido` | `scheduledChange.skipped.protected` |
+| `programada.no.estado` | `scheduledChange.skipped.state` |
+| `programada.no.cambio` | `scheduledChange.skipped.change` |
+| `programada.no.plan` | `scheduledChange.skipped.plan` |
+| `programada.no.ocupado` | `scheduledChange.skipped.busy` |
+| `programada.no.usuario` | `scheduledChange.skipped.user` |
+| `programada.no.pin` | `scheduledChange.skipped.pin` |
+| `programada.no.apagado` | `scheduledChange.skipped.off` |
+| `programada.no.reloj` | `scheduledChange.skipped.clock` |
+| `programada.no.permiso` | `scheduledChange.skipped.permission` |
+| `programada.no.aviso` | `scheduledChange.skipped.warning` |
+| `programada.no.pin_cambio` | `scheduledChange.skipped.pin_change` |
 | `programada.fallo.sin_contestar` | `scheduledChange.failed.no_answer` |
 | `hallazgo.programada.que` | `finding.scheduledChange.what` |
 | `hallazgo.programada.revisar` | `finding.scheduledChange.review` |
@@ -1391,7 +1395,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `reporte.cobertura.podado` | `report.coverage.pruned` |
 | `reporte.cobertura.huecos` | `report.coverage.gaps` |
 | `reporte.cobertura.nada` | `report.coverage.nothing` |
-| `error.reporte.no_hay` | `error.report.not_there` |
+| `error.reporte.no_hay` | `error.report.none` |
 | `tendencia.cambio` | `trend.change` |
 | `tendencia.estable` | `trend.stable` |
 | `tendencia.velocidad` | `trend.speed` |
@@ -1400,11 +1404,11 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `tendencia.regla.velocidad` | `trend.rule.speed` |
 | `tendencia.regla.senal` | `trend.rule.signal` |
 | `tendencia.regla.cable` | `trend.rule.cable` |
-| `tendencia.puede.equipo` | `trend.can.device` |
-| `tendencia.puede.velocidad` | `trend.can.speed` |
-| `tendencia.puede.ap` | `trend.can.ap` |
-| `tendencia.puede.canal` | `trend.can.channel` |
-| `tendencia.puede.accion` | `trend.can.action` |
+| `tendencia.puede.equipo` | `trend.maybe.device` |
+| `tendencia.puede.velocidad` | `trend.maybe.speed` |
+| `tendencia.puede.ap` | `trend.maybe.ap` |
+| `tendencia.puede.canal` | `trend.maybe.channel` |
+| `tendencia.puede.accion` | `trend.maybe.action` |
 | `tendencia.sin_historia` | `trend.no_history` |
 | `tendencia.sin_pruebas` | `trend.no_tests` |
 | `tendencia.revisar.cable` | `trend.review.cable` |
@@ -1412,7 +1416,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.bloqueo.no_configurado` | `error.block.not_configured` |
 | `error.bloqueo.intocables` | `error.block.untouchables` |
 | `error.bloqueo.intocable` | `error.block.untouchable` |
-| `error.bloqueo.propio` | `error.block.own` |
+| `error.bloqueo.propio` | `error.block.self` |
 | `error.bloqueo.de_la_red` | `error.block.network` |
 | `error.bloqueo.mac` | `error.block.mac` |
 | `error.bloqueo.no_visto` | `error.block.not_seen` |
@@ -1424,7 +1428,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.bloqueo.ya` | `error.block.already` |
 | `error.bloqueo.no_esta` | `error.block.absent` |
 | `error.bloqueo.del_controlador` | `error.block.from_controller` |
-| `error.bloqueo.no_reconoce` | `error.block.not_recognizes` |
+| `error.bloqueo.no_reconoce` | `error.block.not_recognized` |
 | `error.bloqueo.tope` | `error.block.limit` |
 | `error.bloqueo.no_existe` | `error.block.not_found` |
 | `error.controlador.no_contesta` | `error.controller.not_answering` |
@@ -1433,32 +1437,32 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.controlador.rechaza` | `error.controller.rejects` |
 | `error.controlador.ilegible` | `error.controller.unreadable` |
 | `bloqueo.detalle.bloqueado` | `block.detail.blocked` |
-| `bloqueo.detalle.sin_sacar` | `block.detail.no_eject` |
+| `bloqueo.detalle.sin_sacar` | `block.detail.not_dropped` |
 | `bloqueo.detalle.libre` | `block.detail.free` |
 | `bloqueo.detalle.no_quedo` | `block.detail.not_applied` |
-| `bloqueo.detalle.sigue` | `block.detail.continues` |
+| `bloqueo.detalle.sigue` | `block.detail.still_there` |
 | `bloqueo.detalle.no_se_sabe` | `block.detail.unknown` |
 | `bloqueo.aviso.reinicio` | `block.warning.restart` |
-| `bloqueo.aviso.alcance` | `block.warning.reach` |
+| `bloqueo.aviso.alcance` | `block.warning.scope` |
 | `bloqueo.aviso.otros` | `block.warning.others` |
 | `bloqueo.aviso.mac_rotatoria` | `block.warning.rotating_mac` |
-| `bloqueo.aviso.no_llega` | `block.warning.not_arrives` |
+| `bloqueo.aviso.no_llega` | `block.warning.unreachable` |
 | `bloqueo.aviso.desde` | `block.warning.since` |
-| `linea.bloqueo.bloquear` | `line.block.block` |
-| `linea.bloqueo.desbloquear` | `line.block.unblock` |
-| `linea.bloqueo.revisar` | `line.block.review` |
-| `error.ficha.fecha` | `error.token.date` |
-| `error.ficha.garantia` | `error.token.warranty` |
-| `error.ficha.etiquetas` | `error.token.labels` |
-| `error.ficha.etiqueta` | `error.token.label` |
-| `error.ficha.documentos` | `error.token.documents` |
-| `error.ficha.documento` | `error.token.document` |
-| `error.ficha.enlace` | `error.token.link` |
-| `linea.version.so` | `line.version.os` |
-| `linea.version.version` | `line.version.version` |
-| `linea.version.serie` | `line.version.serial` |
-| `linea.version.modelo` | `line.version.model` |
-| `linea.motivo.version` | `line.reason.version` |
+| `linea.bloqueo.bloquear` | `timeline.block.block` |
+| `linea.bloqueo.desbloquear` | `timeline.block.unblock` |
+| `linea.bloqueo.revisar` | `timeline.block.review` |
+| `error.ficha.fecha` | `error.profile.date` |
+| `error.ficha.garantia` | `error.profile.warranty` |
+| `error.ficha.etiquetas` | `error.profile.labels` |
+| `error.ficha.etiqueta` | `error.profile.label` |
+| `error.ficha.documentos` | `error.profile.documents` |
+| `error.ficha.documento` | `error.profile.document` |
+| `error.ficha.enlace` | `error.profile.link` |
+| `linea.version.so` | `timeline.version.os` |
+| `linea.version.version` | `timeline.version.version` |
+| `linea.version.serie` | `timeline.version.serial` |
+| `linea.version.modelo` | `timeline.version.model` |
+| `linea.motivo.version` | `timeline.reason.version` |
 | `version.no_se_lee` | `version.unreadable` |
 | `version.no_contesta` | `version.not_answering` |
 | `version.no_lo_dice` | `version.not_stated` |
@@ -1480,13 +1484,13 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `conector.nosabe.velocidad.0` | `connector.unknowns.speed.0` |
 | `conector.nosabe.syslog.0` | `connector.unknowns.syslog.0` |
 | `error.switch.no_existe` | `error.switch.not_found` |
-| `accion.motivo_no.sin_escritura` | `action.not_reason.no_write` |
-| `accion.motivo_no.sin_protegidos` | `action.not_reason.no_protected` |
+| `accion.motivo_no.sin_escritura` | `action.why_not.no_write_access` |
+| `accion.motivo_no.sin_protegidos` | `action.why_not.no_protected_ports` |
 | `accion.protegido.enlace_switch` | `action.protected.switch_link` |
-| `error.switch.sin_escritura` | `error.switch.no_write` |
+| `error.switch.sin_escritura` | `error.switch.no_write_access` |
 | `error.switch.solo_acciones` | `error.switch.actions_only` |
 | `respaldo.equipo.otro_switch` | `backup.device.other_switch` |
-| `accion.motivo_no.sin_cdp` | `action.not_reason.no_cdp` |
+| `accion.motivo_no.sin_cdp` | `action.why_not.no_cdp` |
 | `error.ejecutor.sin_cdp` | `error.executor.no_cdp` |
 | `conector.nosabe.onvif.0` | `connector.unknowns.onvif.0` |
 | `conector.nosabe.onvif.1` | `connector.unknowns.onvif.1` |
@@ -1497,28 +1501,28 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `camara.prueba.otra_direccion` | `camera.test.other_address` |
 | `camara.prueba.sin_video` | `camera.test.no_video` |
 | `camara.prueba.no_entiendo` | `camera.test.not_understood` |
-| `camara.prueba.basic_sin_cifrar` | `camera.test.no_encrypt_basic` |
-| `error.camara.ip_fuera` | `error.camera.outside_ip` |
+| `camara.prueba.basic_sin_cifrar` | `camera.test.basic_unencrypted` |
+| `error.camara.ip_fuera` | `error.camera.ip_outside` |
 | `error.camara.descubrir_tope` | `error.camera.discover_limit` |
 | `error.camara.no_disponible` | `error.camera.unavailable` |
 | `error.equipo.flujo_generico` | `error.device.generic_stream` |
 | `error.camara.probar_uno` | `error.camera.test_one` |
-| `error.camara.descubrir_no` | `error.camera.discover_not` |
+| `error.camara.descubrir_no` | `error.camera.discovery_unavailable` |
 | `conector.nosabe.agente.0` | `connector.unknowns.agent.0` |
 | `conector.nosabe.agente.1` | `connector.unknowns.agent.1` |
 | `error.agente.ya` | `error.agent.already` |
-| `error.agente.no_hay` | `error.agent.not_there` |
+| `error.agente.no_hay` | `error.agent.none` |
 | `error.agente.tope` | `error.agent.limit` |
 | `error.agente.broker` | `error.agent.broker` |
-| `error.equipo.ruta_clave` | `error.device.key_path` |
-| `error.ficha.servicio` | `error.token.service` |
-| `error.ficha.servicios` | `error.token.services` |
+| `error.equipo.ruta_clave` | `error.device.path_with_secret` |
+| `error.ficha.servicio` | `error.profile.service` |
+| `error.ficha.servicios` | `error.profile.services` |
 | `hallazgo.objeto.mqtt` | `finding.object.mqtt` |
 | `hallazgo.mqtt.que` | `finding.mqtt.what` |
 | `error.importar.formato` | `error.import.format` |
 | `error.importar.grande` | `error.import.large` |
-| `error.importar.demasiados` | `error.import.tooMany` |
-| `error.importar.mas_nueva` | `error.import.more_new` |
+| `error.importar.demasiados` | `error.import.too_many` |
+| `error.importar.mas_nueva` | `error.import.newer` |
 | `error.importar.cambio` | `error.import.change` |
 | `error.importar.conflicto` | `error.import.conflict` |
 | `importar.conflicto.mac` | `import.conflict.mac` |
@@ -1529,7 +1533,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `importar.aviso.camara` | `import.warning.camera` |
 | `importar.aviso.programadas` | `import.warning.scheduledChanges` |
 | `importar.conflicto.ap` | `import.conflict.ap` |
-| `importar.aviso.antes_grande` | `import.warning.large_before` |
+| `importar.aviso.antes_grande` | `import.warning.previous_too_large` |
 | `importar.conflicto.equipo` | `import.conflict.device` |
 | `importar.aviso.por_confirmar` | `import.warning.to_confirm` |
 | `error.exportar.grande` | `error.export.large` |
@@ -1544,30 +1548,30 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.primer_arranque.hecho` | `error.first_run.done` |
 | `error.primer_arranque.tope` | `error.first_run.limit` |
 | `error.pin.formato` | `error.pin.format` |
-| `error.pin.puesto` | `error.pin.set` |
+| `error.pin.puesto` | `error.pin.already_set` |
 | `error.sin_datos.ca` | `error.no_data.ca` |
 | `lugar.red` | `location.network` |
 | `error.switch.no_configurado` | `error.switch.not_configured` |
 | `conector.campo.switch_host` | `connector.field.switch_host` |
-| `conector.campo.switch_puerto` | `connector.field.port_switch` |
+| `conector.campo.switch_puerto` | `connector.field.switch_port` |
 | `conector.campo.switches` | `connector.field.switches` |
 | `conector.campo.ewc_url` | `connector.field.ewc_url` |
 | `conector.campo.ewc_huella` | `connector.field.ewc_fingerprint` |
-| `conector.campo.fuentescamaras` | `connector.field.cameraSources` |
+| `conector.campo.fuentescamaras` | `connector.field.camera_sources` |
 | `conector.campo.bambu_servidor` | `connector.field.bambu_server` |
-| `conector.campo.impresora_url` | `connector.field.url_printer` |
+| `conector.campo.impresora_url` | `connector.field.printer_url` |
 | `conector.campo.impresora_ip` | `connector.field.printer_ip` |
-| `conector.campo.computadora_broker` | `connector.field.broker_computer` |
-| `conector.campo.computadora_tema` | `connector.field.topic_computer` |
+| `conector.campo.computadora_broker` | `connector.field.computer_broker` |
+| `conector.campo.computadora_tema` | `connector.field.computer_topic` |
 | `conector.campo.computadora_mac` | `connector.field.computer_mac` |
-| `conector.campo.computadora_campos` | `connector.field.fields_computer` |
+| `conector.campo.computadora_campos` | `connector.field.computer_fields` |
 | `conector.campo.modem` | `connector.field.modem` |
-| `conector.campo.upnp_descripcion` | `connector.field.description_upnp` |
+| `conector.campo.upnp_descripcion` | `connector.field.upnp_description` |
 | `conector.campo.tplink_url` | `connector.field.tplink_url` |
 | `conector.campo.tplink_puerto` | `connector.field.tplink_port` |
 | `conector.campo.sondas` | `connector.field.probes` |
 | `conector.campo.internet` | `connector.field.internet` |
-| `conector.campo.velocidad_url` | `connector.field.url_speed` |
+| `conector.campo.velocidad_url` | `connector.field.speed_url` |
 | `conector.secreto.sw_usuario` | `connector.secret.sw_user` |
 | `conector.secreto.sw_auth` | `connector.secret.sw_auth` |
 | `conector.secreto.sw_priv` | `connector.secret.sw_priv` |
@@ -1582,16 +1586,16 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `conector.secreto.tplink_contrasena` | `connector.secret.tplink_password` |
 | `error.conector.no_existe` | `error.connector.not_found` |
 | `error.conector.campo` | `error.connector.field` |
-| `error.conector.de_mas` | `error.connector.more` |
+| `error.conector.de_mas` | `error.connector.too_many` |
 | `error.conector.prueba_ocupada` | `error.connector.test_busy` |
 | `error.conector.prueba_tiempo` | `error.connector.test_timeout` |
 | `error.conector.otro_destino` | `error.connector.other_destination` |
-| `error.plano.fondo_grande` | `error.floorPlan.large_background` |
-| `error.plano.fondo_tipo` | `error.floorPlan.type_background` |
-| `error.plano.fondo_ilegible` | `error.floorPlan.unreadable_background` |
+| `error.plano.fondo_grande` | `error.floorPlan.background_too_large` |
+| `error.plano.fondo_tipo` | `error.floorPlan.background_type` |
+| `error.plano.fondo_ilegible` | `error.floorPlan.background_unreadable` |
 | `error.plano.pisos` | `error.floorPlan.floors` |
 | `error.plano.sin_fondo` | `error.floorPlan.no_background` |
-| `error.plano.piso_no_existe` | `error.floorPlan.not_exists_floor` |
+| `error.plano.piso_no_existe` | `error.floorPlan.floor_not_found` |
 | `error.plano.demasiados_pisos` | `error.floorPlan.too_many_floors` |
 
 ## API (`/api/v1`)
@@ -2130,7 +2134,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `EquipoNuevo` | `NewDevice` |
 | `Equipo` | `Device` |
 | `Documento` | `Document` |
-| `SoftwareLeido` | `SoftwareRead` |
+| `SoftwareLeido` | `SoftwareReading` |
 | `FuenteVersion` | `VersionSource` |
 | `EscritoPor` | `WrittenBy` |
 | `Versiones` | `Versions` |
@@ -2193,7 +2197,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `Proveedor` | `Provider` |
 | `Energia` | `Power` |
 | `Hueco` | `Gap` |
-| `EstadisticaDia` | `StatisticDay` |
+| `EstadisticaDia` | `DailyStatistic` |
 | `Foto` | `Snapshot` |
 | `Syslog` | `Syslog` |
 | `CambioConfig` | `ConfigChange` |
@@ -2225,7 +2229,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `Guia` | `Guide` |
 | `Resumen` | `Summary` |
 | `InterfazNueva` | `NewInterface` |
-| `ExpedienteMac` | `RecordMac` |
+| `ExpedienteMac` | `MacRecord` |
 | `Texto` | `Text` |
 | `Textos` | `Texts` |
 | `Tarea` | `Task` |
@@ -2261,7 +2265,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `SilencioExportado` | `ExportedSilence` |
 | `PisoExportado` | `ExportedFloor` |
 | `CuartoExportado` | `ExportedRoom` |
-| `PuntosExportados` | `ExportedColon` |
+| `PuntosExportados` | `ExportedPoints` |
 | `ArchivoImportado` | `ImportedFile` |
 | `ImportacionAplicar` | `ImportApply` |
 | `SimulacroImportacion` | `ImportDryRun` |
@@ -2354,7 +2358,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `reemplazaA` | `replaces` |
 | `revision` | `revision` |
 | `garantiaDias` | `warrantyDays` |
-| `softwareLeido` | `readSoftware` |
+| `softwareLeido` | `softwareReading` |
 | `titulo` | `title` |
 | `valor` | `value` |
 | `so` | `os` |
@@ -2376,7 +2380,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `macCambiadaDe` | `macChangedFrom` |
 | `hereda` | `inherits` |
 | `pasos` | `steps` |
-| `a` | `a` |
+| `a` | `a` (a link's end, next to `b`) / `to` (next to `from`) |
 | `b` | `b` |
 | `origen` | `origin` |
 | `mbps` | `mbps` |
@@ -2403,12 +2407,12 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `prom` | `avg` |
 | `max` | `max` |
 | `porHora` | `perHour` |
-| `saltos` | `jumps` |
+| `saltos` | `hops` |
 | `salidas` | `exits` |
 | `ips` | `ips` |
 | `puertos` | `ports` |
 | `alturaCm` | `heightCm` |
-| `muros` | `walls` |
+| `muros` | `wallSegments` |
 | `anchoCm` | `widthCm` |
 | `fondoCm` | `depthCm` |
 | `fondo` | `background` |
@@ -2451,7 +2455,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `subidaBps` | `uploadBps` |
 | `leido` | `read` |
 | `cambiosAp` | `apChanges` |
-| `de` | `de` |
+| `de` | `from` |
 | `desconexiones` | `disconnections` |
 | `huecos` | `gaps` |
 | `accion` | `action` |
@@ -2459,9 +2463,9 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `confirmado` | `confirmed` |
 | `marca` | `brand` |
 | `puede` | `can` |
-| `motivoNo` | `reasonNot` |
+| `motivoNo` | `whyNot` |
 | `entraPor` | `entersVia` |
-| `por` | `por` |
+| `por` | `via` |
 | `bloqueado` | `blocked` |
 | `avisos` | `notices` |
 | `faltan` | `missing` |
@@ -2926,7 +2930,7 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `entregando` | `delivering` |
 | `falla` | `failure` |
 | `prueba` | `test` |
-| `otra falla` | `otra falla` |
+| `otra falla` | `other_fault` |
 | `?` | `?` |
 | `conecta` | `connected` |
 | `desconecta` | `disconnected` |
@@ -2934,14 +2938,14 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `velocidad` | `speed` |
 | `poe` | `poe` |
 | `mac_nueva` | `new_mac` |
-| `mac_movida` | `moved_mac` |
+| `mac_movida` | `mac_moved` |
 | `visto` | `seen` |
-| `en espera` | `en espera` |
+| `en espera` | `idle` |
 | `preparando` | `preparing` |
 | `laminando` | `laminating` |
 | `iniciando` | `starting` |
 | `imprimiendo` | `printing` |
-| `en pausa` | `en pausa` |
+| `en pausa` | `paused` |
 | `terminada` | `finished` |
 | `falló` | `failed` |
 | `lista` | `ready` |
@@ -2971,7 +2975,7 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `apagando` | `turningOff` |
 | `esperando` | `waiting` |
 | `prendiendo` | `turningOn` |
-| `esperando_enlace` | `waiting_link` |
+| `esperando_enlace` | `waiting_for_link` |
 | `midiendo` | `measuring` |
 | `guardando` | `saving` |
 | `rechazada` | `rejected` |
@@ -3009,7 +3013,7 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `distinto` | `different` |
 | `deshecha` | `undone` |
 | `aplicando` | `applying` |
-| `esperando_vecino` | `waiting_neighbor` |
+| `esperando_vecino` | `waiting_for_neighbor` |
 | `deshaciendo` | `undoing` |
 | `comprobar` | `check` |
 | `deshacer` | `undo` |
@@ -3212,7 +3216,7 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `carpeta` | `folder` |
 | `wsd` | `wsd` |
 | `escucha` | `listen` |
-| `topeMb` | `limitMb` |
+| `topeMb` | `maxMb` |
 | `syslog` | `syslog` |
 
 ### config keys (ejecutor.json) (17)
@@ -3291,7 +3295,7 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `go2rtc` | `go2rtc` |
 | `syslog` | `syslog` |
 | `escucha` | `listen` |
-| `topeMb` | `limitMb` |
+| `topeMb` | `maxMb` |
 
 ### site config keys (ejecutor.json) (9)
 
@@ -3517,7 +3521,7 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `configTopado` | `configCapped` |
 | `equipos` | `devices` |
 | `red` | `network` |
-| `puerta` | `edge` |
+| `puerta` | `gateway` |
 
 ### internal socket routes (recolector) (10)
 
@@ -3610,7 +3614,7 @@ Area-specific meanings: severity `alta/media/baja` → `high/medium/low`; printe
 | `leido` | `read` |
 | `excluidos` | `excluded` |
 | `intocables` | `untouchables` |
-| `motivoNo` | `reasonNot` |
+| `motivoNo` | `whyNot` |
 | `maximo` | `max` |
 | `quedan` | `remain` |
 | `libre` | `free` |
@@ -3700,21 +3704,21 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `pisos` | `floors` |
 | `revisiones` | `revisions` |
 | `respaldos` | `backups` |
-| `respaldo_intentos` | `attempts_backup` |
+| `respaldo_intentos` | `backup_attempts` |
 | `acciones` | `actions` |
-| `respaldos_nueva` | `new_backups` |
+| `respaldos_nueva` | `backups_new` |
 | `aparatos` | `devices` |
 | `revisiones_podadas` | `pruned_revisions` |
 | `muestras` | `samples` |
 | `eventos` | `events` |
 | `vistos` | `seen` |
 | `presentes` | `present` |
-| `puertos_muestras` | `samples_ports` |
-| `puertos_estado` | `state_ports` |
-| `mac_puerto` | `port_mac` |
+| `puertos_muestras` | `port_samples` |
+| `puertos_estado` | `port_state` |
+| `mac_puerto` | `mac_port` |
 | `muestras_cable` | `cable_samples` |
 | `metricas` | `metrics` |
-| `metricas_hora` | `hour_metrics` |
+| `metricas_hora` | `hourly_metrics` |
 | `estados` | `states` |
 | `caidas_internet` | `internet_outages` |
 | `importaciones` | `imports` |
@@ -3769,7 +3773,7 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `modo_ip` | `ip_mode` |
 | `ip_esperada` | `expected_ip` |
 | `orden` | `order` |
-| `a` | `a` |
+| `a` | `a` (enlaces: a link's end) / `to_value` (eventos; `to` is an SQL keyword) |
 | `a_puerto` | `a_port` |
 | `b` | `b` |
 | `b_puerto` | `b_port` |
@@ -3778,7 +3782,7 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `nodos` | `nodes` |
 | `grupos` | `groups` |
 | `altura_cm` | `height_cm` |
-| `muros` | `walls` |
+| `muros` | `wallSegments` |
 | `cuartos` | `rooms` |
 | `grupo` | `group` |
 | `objeto_id` | `object_id` |
@@ -3807,7 +3811,7 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `mbps` | `mbps` |
 | `ip` | `ip` |
 | `ts` | `ts` |
-| `de` | `de` |
+| `de` | `from_value` |
 | `primera` | `first` |
 | `donde` | `where` |
 | `segundos` | `seconds` |
@@ -3825,18 +3829,18 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 
 | Spanish | English |
 |---|---|
-| `sesiones_ultima` | `last_sessions` |
-| `interfaces_equipo` | `device_interfaces` |
+| `sesiones_ultima` | `sessions_last_login` |
+| `interfaces_equipo` | `interfaces_device` |
 | `interfaces_mac` | `interfaces_mac` |
-| `revisiones_objeto` | `object_revisions` |
-| `revisiones_grupo` | `group_revisions` |
-| `muestras_hasta` | `until_samples` |
+| `revisiones_objeto` | `revisions_object` |
+| `revisiones_grupo` | `revisions_group` |
+| `muestras_hasta` | `samples_until` |
 | `eventos_ts` | `events_ts` |
-| `eventos_objeto` | `object_events` |
-| `puertos_muestras_ts` | `samples_ports_ts` |
-| `muestras_cable_hasta` | `until_cable_samples` |
-| `metricas_hasta` | `until_metrics` |
-| `metricas_hora_ts` | `hour_metrics_ts` |
+| `eventos_objeto` | `events_object` |
+| `puertos_muestras_ts` | `port_samples_ts` |
+| `muestras_cable_hasta` | `cable_samples_until` |
+| `metricas_hasta` | `metrics_until` |
+| `metricas_hora_ts` | `hourly_metrics_ts` |
 
 ## CLI
 
@@ -3879,11 +3883,11 @@ Only the Spanish flags change; flags of external tools (`--no-deps`, `--env-file
 | `--limitar` | `--limit` |
 | `--state` | `--state` |
 | `--format` | `--format` |
-| `--no-install-recommends` | `--recommends-not-install` |
+| `--no-install-recommends` | `--no-install-recommends` |
 | `--qf` | `--qf` |
 | `--setopt` | `--setopt` |
 | `--non-interactive` | `--non-interactive` |
-| `--no-recommends` | `--not-recommends` |
+| `--no-recommends` | `--no-recommends` |
 | `--noconfirm` | `--noconfirm` |
 | `--proto` | `--proto` |
 | `--print-architecture` | `--print-architecture` |
@@ -3908,7 +3912,7 @@ Only the Spanish flags change; flags of external tools (`--no-deps`, `--env-file
 | `--filter` | `--filter` |
 | `--remove-port` | `--remove-port` |
 | `--clean-deps` | `--clean-deps` |
-| `--no-deps` | `--not-deps` |
+| `--no-deps` | `--no-deps` |
 | `--network` | `--network` |
 | `--tail` | `--tail` |
 

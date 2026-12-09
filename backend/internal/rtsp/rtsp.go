@@ -22,46 +22,46 @@ import (
 
 // Errores que se distinguen.
 var (
-	ErrCredencial = errors.New("la cámara no aceptó el usuario o la contraseña")
-	ErrSinVideo   = errors.New("contesta, pero no hay video por esa URL")
-	ErrNoContesta = errors.New("la cámara no contesta")
-	ErrNoEntiendo = errors.New("la cámara contestó algo que no se entiende")
-	ErrSoloBasic  = errors.New("la cámara solo acepta la contraseña sin cifrar")
+	ErrCredential    = errors.New("la cámara no aceptó el usuario o la contraseña")
+	ErrNoVideo       = errors.New("contesta, pero no hay video por esa URL")
+	ErrNotAnswers    = errors.New("la cámara no contesta")
+	ErrNotUnderstood = errors.New("la cámara contestó algo que no se entiende")
+	ErrBasicOnly     = errors.New("la cámara solo acepta la contraseña sin cifrar")
 )
 
 var rtpmap = regexp.MustCompile(`(?m)^a=rtpmap:\d+ ([A-Za-z0-9.-]+)/`)
 
 const (
-	maxSDP       = 64 << 10
-	maxRespuesta = 128 << 10 // por respuesta, todo junto: un aparato que mande sin parar no llena la memoria
-	maxRenglon   = 4 << 10
+	maxSDP      = 64 << 10
+	maxResponse = 128 << 10 // por respuesta, todo junto: un aparato que mande sin parar no llena la memoria
+	maxLine     = 4 << 10
 )
 
 // Descripcion de lo que contestó: el códec del video, y si pidió Basic (usuario y contraseña sin cifrar por la LAN).
-type Descripcion struct {
-	Codec  string
-	Basica bool
+type Description struct {
+	Codec string
+	Basic bool
 }
 
 // Describir el video de uri (sin usuario ni contraseña: van aparte). rtsps se acepta con el certificado de la cámara, sin comprobarlo:
 // es de la casa y la IP ya se comprobó.
-func Describir(ctx context.Context, uri, usuario, contrasena string) (Descripcion, error) {
-	var d Descripcion
-	codec, err := describir(ctx, uri, usuario, contrasena, &d.Basica)
+func Describe(ctx context.Context, uri, user, password string) (Description, error) {
+	var d Description
+	codec, err := describe(ctx, uri, user, password, &d.Basic)
 	d.Codec = codec
 	return d, err
 }
 
-func describir(ctx context.Context, uri, usuario, contrasena string, basica *bool) (string, error) {
+func describe(ctx context.Context, uri, user, password string, basic *bool) (string, error) {
 	u, err := url.Parse(uri)
 	if err != nil || (u.Scheme != "rtsp" && u.Scheme != "rtsps") || u.User != nil || u.Hostname() == "" {
-		return "", ErrNoEntiendo
+		return "", ErrNotUnderstood
 	}
-	puerto := u.Port()
-	if puerto == "" {
-		puerto = map[string]string{"rtsp": "554", "rtsps": "322"}[u.Scheme]
+	port := u.Port()
+	if port == "" {
+		port = map[string]string{"rtsp": "554", "rtsps": "322"}[u.Scheme]
 	}
-	dir := net.JoinHostPort(u.Hostname(), puerto)
+	dir := net.JoinHostPort(u.Hostname(), port)
 	d := net.Dialer{}
 	var c net.Conn
 	if u.Scheme == "rtsps" {
@@ -70,7 +70,7 @@ func describir(ctx context.Context, uri, usuario, contrasena string, basica *boo
 		c, err = d.DialContext(ctx, "tcp", dir)
 	}
 	if err != nil {
-		return "", ErrNoContesta
+		return "", ErrNotAnswers
 	}
 	defer c.Close()
 	if t, ok := ctx.Deadline(); ok {
@@ -78,91 +78,91 @@ func describir(ctx context.Context, uri, usuario, contrasena string, basica *boo
 	} else {
 		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
 	}
-	r := bufio.NewReaderSize(io.LimitReader(c, 3*maxRespuesta), maxRenglon) // OPTIONS, DESCRIBE y quizá otro DESCRIBE
+	r := bufio.NewReaderSize(io.LimitReader(c, 3*maxResponse), maxLine) // OPTIONS, DESCRIBE y quizá otro DESCRIBE
 	cseq := 0
-	pedir := func(metodo, auth string) (int, map[string]string, []byte, error) {
+	ask := func(method, auth string) (int, map[string]string, []byte, error) {
 		cseq++
-		q := fmt.Sprintf("%s %s RTSP/1.0\r\nCSeq: %d\r\nUser-Agent: Tonatiuh\r\n", metodo, uri, cseq)
-		if metodo == "DESCRIBE" {
+		q := fmt.Sprintf("%s %s RTSP/1.0\r\nCSeq: %d\r\nUser-Agent: Tonatiuh\r\n", method, uri, cseq)
+		if method == "DESCRIBE" {
 			q += "Accept: application/sdp\r\n"
 		}
 		if auth != "" {
 			q += "Authorization: " + auth + "\r\n"
 		}
 		if _, err := io.WriteString(c, q+"\r\n"); err != nil {
-			return 0, nil, nil, ErrNoContesta
+			return 0, nil, nil, ErrNotAnswers
 		}
-		return leer(r)
+		return read(r)
 	}
-	if _, _, _, err := pedir("OPTIONS", ""); err != nil {
+	if _, _, _, err := ask("OPTIONS", ""); err != nil {
 		return "", err
 	}
-	codigo, cab, cuerpo, err := pedir("DESCRIBE", "")
+	code, cab, body, err := ask("DESCRIBE", "")
 	if err != nil {
 		return "", err
 	}
-	if codigo == 401 {
-		auth := autorizar(cab["www-authenticate"], "DESCRIBE", uri, usuario, contrasena)
-		*basica = strings.HasPrefix(auth, "Basic ")
+	if code == 401 {
+		auth := authorize(cab["www-authenticate"], "DESCRIBE", uri, user, password)
+		*basic = strings.HasPrefix(auth, "Basic ")
 		if auth == "" {
-			return "", ErrCredencial
+			return "", ErrCredential
 		}
-		if *basica { // La contraseña no viaja en claro, ni para probar; por rtsps tampoco: el certificado no se verifica y quien contesta podría no ser la cámara (audit 0.3)
-			return "", ErrSoloBasic
+		if *basic { // La contraseña no viaja en claro, ni para probar; por rtsps tampoco: el certificado no se verifica y quien contesta podría no ser la cámara (audit 0.3)
+			return "", ErrBasicOnly
 		}
-		if codigo, _, cuerpo, err = pedir("DESCRIBE", auth); err != nil {
+		if code, _, body, err = ask("DESCRIBE", auth); err != nil {
 			return "", err
 		}
-		if codigo == 401 {
-			return "", ErrCredencial
+		if code == 401 {
+			return "", ErrCredential
 		}
 	}
-	if codigo != 200 {
-		return "", ErrSinVideo
+	if code != 200 {
+		return "", ErrNoVideo
 	}
 	video := false
-	for _, renglon := range strings.Split(string(cuerpo), "\n") {
-		renglon = strings.TrimSpace(renglon)
-		if strings.HasPrefix(renglon, "m=") {
-			video = strings.HasPrefix(renglon, "m=video")
+	for _, line := range strings.Split(string(body), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "m=") {
+			video = strings.HasPrefix(line, "m=video")
 		}
-		if m := rtpmap.FindStringSubmatch(renglon); m != nil && video {
+		if m := rtpmap.FindStringSubmatch(line); m != nil && video {
 			return m[1], nil
 		}
 	}
-	return "", ErrSinVideo
+	return "", ErrNoVideo
 }
 
 // renglon: uno, de a lo más maxRenglon; uno más largo no se entiende (y no se sigue leyendo).
-func renglon(r *bufio.Reader) (string, error) {
+func line(r *bufio.Reader) (string, error) {
 	l, err := r.ReadSlice('\n')
 	if errors.Is(err, bufio.ErrBufferFull) {
-		return "", ErrNoEntiendo
+		return "", ErrNotUnderstood
 	}
 	return string(l), err
 }
 
-func leer(r *bufio.Reader) (int, map[string]string, []byte, error) {
-	l, err := renglon(r)
-	if errors.Is(err, ErrNoEntiendo) {
+func read(r *bufio.Reader) (int, map[string]string, []byte, error) {
+	l, err := line(r)
+	if errors.Is(err, ErrNotUnderstood) {
 		return 0, nil, nil, err
 	}
 	if err != nil {
-		return 0, nil, nil, ErrNoContesta
+		return 0, nil, nil, ErrNotAnswers
 	}
 	p := strings.Fields(l)
 	if len(p) < 2 || !strings.HasPrefix(p[0], "RTSP/") {
-		return 0, nil, nil, ErrNoEntiendo
+		return 0, nil, nil, ErrNotUnderstood
 	}
-	codigo, err := strconv.Atoi(p[1])
+	code, err := strconv.Atoi(p[1])
 	if err != nil {
-		return 0, nil, nil, ErrNoEntiendo
+		return 0, nil, nil, ErrNotUnderstood
 	}
 	cab := map[string]string{}
 	for n := 0; ; n++ {
-		h, err := renglon(r)
+		h, err := line(r)
 		if err != nil || n > 64 {
-			return 0, nil, nil, ErrNoEntiendo
+			return 0, nil, nil, ErrNotUnderstood
 		}
 		if strings.TrimSpace(h) == "" {
 			break
@@ -174,31 +174,31 @@ func leer(r *bufio.Reader) (int, map[string]string, []byte, error) {
 	}
 	n, _ := strconv.Atoi(cab["content-length"])
 	if n < 0 || n > maxSDP {
-		return 0, nil, nil, ErrNoEntiendo
+		return 0, nil, nil, ErrNotUnderstood
 	}
-	cuerpo := make([]byte, n)
-	if _, err := io.ReadFull(r, cuerpo); err != nil {
-		return 0, nil, nil, ErrNoEntiendo
+	body := make([]byte, n)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return 0, nil, nil, ErrNotUnderstood
 	}
-	return codigo, cab, cuerpo, nil
+	return code, cab, body, nil
 }
 
-var parametro = regexp.MustCompile(`(\w+)="([^"]*)"`)
+var parameter = regexp.MustCompile(`(\w+)="([^"]*)"`)
 
 // autorizar: Digest (MD5, sin qop) o Basic, como pide la cámara; vacío si pide otra cosa.
-func autorizar(pide, metodo, uri, usuario, contrasena string) string {
+func authorize(asks, method, uri, user, password string) string {
 	switch {
-	case strings.HasPrefix(strings.ToLower(pide), "digest"):
+	case strings.HasPrefix(strings.ToLower(asks), "digest"):
 		p := map[string]string{}
-		for _, m := range parametro.FindAllStringSubmatch(pide, -1) {
+		for _, m := range parameter.FindAllStringSubmatch(asks, -1) {
 			p[strings.ToLower(m[1])] = m[2]
 		}
-		ha1 := md5.Sum([]byte(usuario + ":" + p["realm"] + ":" + contrasena))
-		ha2 := md5.Sum([]byte(metodo + ":" + uri))
+		ha1 := md5.Sum([]byte(user + ":" + p["realm"] + ":" + password))
+		ha2 := md5.Sum([]byte(method + ":" + uri))
 		r := md5.Sum([]byte(hex.EncodeToString(ha1[:]) + ":" + p["nonce"] + ":" + hex.EncodeToString(ha2[:])))
-		return fmt.Sprintf(`Digest username="%s", realm="%s", nonce="%s", uri="%s", response="%s"`, usuario, p["realm"], p["nonce"], uri, hex.EncodeToString(r[:]))
-	case strings.HasPrefix(strings.ToLower(pide), "basic"):
-		return "Basic " + base64.StdEncoding.EncodeToString([]byte(usuario+":"+contrasena))
+		return fmt.Sprintf(`Digest username="%s", realm="%s", nonce="%s", uri="%s", response="%s"`, user, p["realm"], p["nonce"], uri, hex.EncodeToString(r[:]))
+	case strings.HasPrefix(strings.ToLower(asks), "basic"):
+		return "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+password))
 	}
 	return ""
 }

@@ -1,0 +1,90 @@
+package inventory
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"tonatiuh/backend/internal/fault"
+)
+
+func floorsList(f *Snapshot) string {
+	var l []string
+	for _, p := range f.Floors {
+		l = append(l, p.ID+":"+p.Title)
+	}
+	return strings.Join(l, " ")
+}
+
+// 0.2, Pared desde cero: un piso vacío con nombre, orden y medidas; se edita, se reordena y se quita (sus equipos se quedan sin lugar).
+func TestFloorsSinceZero(t *testing.T) {
+	v, bit, _ := open(t)
+	e := create(t, v, "Cámara", 1) // en pb
+	p, err := v.CreateFloor(ctx, me, NewFloor{Title: "Planta alta", WidthCm: 800, BackgroundCm: 1000})
+	if err != nil || p.ID == "" || p.ID == "pb" || *p.WidthCm != 800 || *p.BackgroundCm != 1000 || len(p.Rooms) != 0 {
+		t.Fatal(p, err)
+	}
+	if floorsList(v.Snapshot()) != "pb:Planta baja "+p.ID+":Planta alta" {
+		t.Fatal("al final si no se dice el orden:", floorsList(v.Snapshot()))
+	}
+	zero := 0
+	if _, err := v.EditFloor(ctx, me, p.ID, NewFloor{Title: "Arriba", Order: &zero, WidthCm: 900, BackgroundCm: 1000}); err != nil {
+		t.Fatal(err)
+	}
+	if floorsList(v.Snapshot()) != p.ID+":Arriba pb:Planta baja" {
+		t.Fatal("los demás se recorren:", floorsList(v.Snapshot()))
+	}
+	if _, err := v.EditFloor(ctx, me, "no-hay", NewFloor{Title: "x", WidthCm: 100, BackgroundCm: 100}); fault.De(err) == nil || fault.De(err).HTTP != 404 {
+		t.Fatal(err)
+	}
+	if err := v.RemoveFloor(ctx, me, "pb"); err != nil {
+		t.Fatal(err)
+	}
+	if floorsList(v.Snapshot()) != p.ID+":Arriba" || v.Snapshot().Device(e.ID).Location != nil {
+		t.Fatal("se quitó, y su equipo se quedó sin lugar", floorsList(v.Snapshot()), v.Snapshot().Device(e.ID).Location)
+	}
+	for range 7 {
+		if _, err := v.CreateFloor(ctx, me, NewFloor{Title: "otro", WidthCm: 100, BackgroundCm: 100}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := v.CreateFloor(ctx, me, NewFloor{Title: "noveno", WidthCm: 100, BackgroundCm: 100}); fault.De(err) == nil || fault.De(err).HTTP != 409 {
+		t.Fatal("a lo más 8", err)
+	}
+	var trace strings.Builder
+	bit.Export(ctx, &trace)
+	if !strings.Contains(trace.String(), "inventario: piso") {
+		t.Fatal("queda en la bitácora", trace.String())
+	}
+}
+
+// Importar los pisos: reemplaza la geometría, conserva el fondo de los que siguen y deja sin lugar a los equipos de los que se van.
+func TestImportFloors(t *testing.T) {
+	v, _, _ := open(t)
+	e := create(t, v, "Cámara", 1)
+	if err := v.SetBackground(ctx, me, "pb", &Background{Type: "image/png", Bytes: 10, Changed: time.Unix(1_800_000_000, 0).UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	new := []Floor{{ID: "pb", Title: "Planta baja", HeightCm: 260, Rooms: []Room{{Name: "Estancia", Width: 300, Background: 250}}}, {ID: "p1", Title: "Planta alta", HeightCm: 260}}
+	if err := v.ImportFloors(ctx, me, new); err != nil {
+		t.Fatal(err)
+	}
+	f := v.Snapshot()
+	if len(f.Floors) != 2 || f.Floors[0].Background == nil || f.Floors[0].Background.Bytes != 10 || len(f.Floors[0].Rooms) != 1 || f.Device(e.ID).Location == nil {
+		t.Fatal("pb sigue con su fondo y su equipo", f.Floors)
+	}
+	if err := v.ImportFloors(ctx, me, []Floor{{ID: "p1", Title: "Planta alta", HeightCm: 260}}); err != nil {
+		t.Fatal(err)
+	}
+	if f := v.Snapshot(); len(f.Floors) != 1 || f.Device(e.ID).Location != nil {
+		t.Fatal("pb se fue: su equipo se queda sin lugar", f.Floors)
+	}
+	for _, bad := range [][]Floor{{{ID: "P B", Title: "x"}}, {{ID: "a", Title: ""}}, {{ID: "a", Title: "x"}, {ID: "a", Title: "y"}}} {
+		if err := v.ImportFloors(ctx, me, bad); fault.De(err) == nil || fault.De(err).HTTP != 400 {
+			t.Error(bad, err)
+		}
+	}
+	if err := v.RemoveBackground(ctx, me, "p1"); fault.De(err) == nil || fault.De(err).HTTP != 404 {
+		t.Fatal("sin fondo que quitar", err)
+	}
+}

@@ -8,65 +8,65 @@ import (
 	"sync"
 	"time"
 
-	"tonatiuh/backend/internal/lectura"
+	"tonatiuh/backend/internal/reading"
 )
 
 const (
-	maxCache     = 2048
-	maxBusquedas = 30 // por minuto: cada una recorre oui.txt bajo candado
+	maxCache    = 2048
+	maxSearches = 30 // por minuto: cada una recorre oui.txt bajo candado
 )
 
 // Lista en un archivo; sin archivo no hay fabricante, nada más.
-type Lista struct {
-	ruta  string
+type List struct {
+	rpath string
 	mu    sync.Mutex
 	cache map[string]string
-	ahora func() time.Time
+	now   func() time.Time
 
-	minuto    time.Time
-	busquedas int
+	minute   time.Time
+	searches int
 }
 
 // Nueva lista.
-func Nueva(ruta string) *Lista {
-	return &Lista{ruta: ruta, cache: map[string]string{}, ahora: time.Now}
+func New(rpath string) *List {
+	return &List{rpath: rpath, cache: map[string]string{}, now: time.Now}
 }
 
 // Fabricante de una MAC; vacío si no se sabe o es privada.
-func (l *Lista) Fabricante(mac string) string {
-	if l.ruta == "" || len(mac) < 8 || lectura.MACPrivada(mac) {
+func (l *List) Vendor(mac string) string {
+	if l.rpath == "" || len(mac) < 8 || reading.PrivateMAC(mac) {
 		return ""
 	}
 	p := strings.ToUpper(strings.ReplaceAll(mac[:8], ":", "-"))
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if f, hay := l.cache[p]; hay {
+	if f, there := l.cache[p]; there {
 		return f
 	}
-	if t := l.ahora(); t.Sub(l.minuto) >= time.Minute || t.Before(l.minuto) {
-		l.minuto, l.busquedas = t, 0
+	if t := l.now(); t.Sub(l.minute) >= time.Minute || t.Before(l.minute) {
+		l.minute, l.searches = t, 0
 	}
-	if l.busquedas >= maxBusquedas { // sin recordarlo: se busca otro minuto
+	if l.searches >= maxSearches { // sin recordarlo: se busca otro minuto
 		return ""
 	}
-	l.busquedas++
+	l.searches++
 	if len(l.cache) >= maxCache {
 		clear(l.cache)
 	}
-	f := l.buscar(p)
+	f := l.search(p)
 	l.cache[p] = f
 	return f
 }
 
-func (l *Lista) buscar(prefijo string) string {
-	a, err := os.Open(l.ruta)
+func (l *List) search(prefix string) string {
+	a, err := os.Open(l.rpath)
 	if err != nil {
 		return ""
 	}
 	defer a.Close()
 	for s := bufio.NewScanner(a); s.Scan(); {
-		if t := s.Text(); strings.HasPrefix(t, prefijo) {
-			if _, n, hay := strings.Cut(t, "(hex)"); hay {
+		if t := s.Text(); strings.HasPrefix(t, prefix) {
+			if _, n, there := strings.Cut(t, "(hex)"); there {
 				return strings.ToValidUTF8(strings.TrimSpace(n), "")
 			}
 		}

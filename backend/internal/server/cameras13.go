@@ -1,0 +1,169 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"sync"
+	"time"
+
+	"tonatiuh/backend/internal/api"
+	"tonatiuh/backend/internal/fault"
+	"tonatiuh/backend/internal/inventory"
+	"tonatiuh/backend/internal/modules/home"
+	"tonatiuh/backend/internal/reading"
+	"tonatiuh/backend/internal/texts"
+	"tonatiuh/backend/internal/wsd"
+)
+
+// Cámaras ONVIF y RTSP.
+
+// probando: una prueba a la vez en toda la casa.
+var underTest sync.Mutex
+
+// motivosPrueba: el texto de cada motivo (camara.prueba.<motivo>).
+var testReasons = map[string]string{
+	"no_contesta": "La cámara no contesta", "credencial": "La cámara no aceptó el usuario o la contraseña", "sin_perfiles": "La cámara no tiene perfiles de video",
+	"otra_direccion": "La cámara dio una URL hacia otra dirección: se descarta", "sin_video": "Contesta, pero no hay video por esa URL", "no_entiendo": "La cámara contestó algo que no se entiende",
+}
+
+// redDeLaCasa: la importada; sin ella (instalación nueva), la subred que reporta el descubridor.
+func (s *Server) homeNetwork() (netip.Prefix, error) {
+	if p := s.Inventory.Snapshot().Network.Prefix; p != "" {
+		return netip.ParsePrefix(p)
+	}
+	if r := s.LiveHub.Snapshot().SeenNetwork; r.IsValid() {
+		return r, nil
+	}
+	return netip.Prefix{}, errors.New("todavía no se sabe la red de la casa")
+}
+
+// deLaCasa: una IP de la red de la casa que puede ser un aparato.
+func (s *Server) home(ip string) bool {
+	network, err := s.homeNetwork()
+	a, e2 := netip.ParseAddr(ip)
+	if err != nil || e2 != nil || !a.Is4() || !network.Contains(a) || a == network.Masked().Addr() || !reading.DeviceIP(ip) {
+		return false
+	}
+	last := network.Masked().Addr().As4() // la de difusión tampoco es un aparato
+	for i := network.Bits(); i < 32; i++ {
+		last[i/8] |= 1 << (7 - i%8)
+	}
+	return a != netip.AddrFrom4(last)
+}
+
+func (s *Server) TestCamera(ctx context.Context, q api.TestCameraRequestObject) (api.TestCameraResponseObject, error) {
+	b := q.Body
+	if !s.home(b.Ip) {
+		return nil, fault.Invalid("ip", "%s no es una dirección de la casa", b.Ip).T("error.camara.ip_fuera", "ip", b.Ip)
+	}
+	if b.Path != nil && inventory.PathWithKey(*b.Path) {
+		return nil, fault.Invalid("ruta", "La ruta lleva usuario o contraseña: van en el secreto de la cámara").T("error.equipo.ruta_clave")
+	}
+	if !underTest.TryLock() {
+		return nil, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.camara.probar_uno")
+	}
+	defer underTest.Unlock()
+	p := home.Test{IP: b.Ip, Type: string(b.Type), Path: b.Path, Profile: b.Profile, User: b.User, Password: b.Password}
+	if b.Port != nil {
+		p.Port = *b.Port
+	}
+	c, end := context.WithTimeout(ctx, home.TestLimit+2*time.Second)
+	defer end()
+	var r home.Result
+	if err := s.Collector.Request(c, "POST", "/camaras/probar", p, &r); err != nil {
+		return nil, noCollector(err)
+	}
+	x := api.TestCamera200JSONResponse{Ok: r.OK, Basic: r.Basic, Vendor: notEmpty(r.Vendor), Model: notEmpty(r.Model), Version: notEmpty(r.Version), Serial: notEmpty(r.Serial),
+		Chosen: notEmpty(r.Chosen), Codec: notEmpty(r.Codec)}
+	for _, l := range r.Profiles {
+		x.Profiles = append(x.Profiles, struct {
+			Height *int    `json:"alto"`
+			Width  *int    `json:"ancho"`
+			Codec  *string `json:"codec"`
+			Name   string  `json:"nombre"`
+			Token  string  `json:"token"`
+		}{notIZero(l.Height), notIZero(l.Width), notEmpty(l.Codec), l.Name, l.Token})
+	}
+	if x.Profiles == nil {
+		x.Profiles = make([]struct {
+			Height *int    `json:"alto"`
+			Width  *int    `json:"ancho"`
+			Codec  *string `json:"codec"`
+			Name   string  `json:"nombre"`
+			Token  string  `json:"token"`
+		}, 0)
+	}
+	if m, there := testReasons[r.Reason]; there && !r.OK {
+		x.Reason = &m
+		x.Texts = inAPI(texts.Texts{"motivo": texts.T("camara.prueba." + r.Reason)})
+	}
+	return x, nil
+}
+
+func notEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func notIZero(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}
+
+func (s *Server) DiscoveredCameras(ctx context.Context, _ api.DiscoveredCamerasRequestObject) (api.DiscoveredCamerasResponseObject, error) {
+	r, err := s.discover(ctx, "GET", "/camaras/descubiertas", connectorsWait)
+	return api.DiscoveredCameras200JSONResponse(r), err
+}
+
+func (s *Server) DiscoverCameras(ctx context.Context, _ api.DiscoverCamerasRequestObject) (api.DiscoverCamerasResponseObject, error) {
+	r, err := s.discover(ctx, "POST", "/camaras/descubrir", 8*time.Second)
+	return api.DiscoverCameras200JSONResponse(r), err
+}
+
+// descubrir: lo que contestó la LAN (lo pregunta el recolector), con la MAC que se ve en esa IP y el equipo si ya lo es. Solo propone.
+func (s *Server) discover(ctx context.Context, method, rpath string, waitTime time.Duration) (api.DiscoveredCameras, error) {
+	c, end := context.WithTimeout(ctx, waitTime)
+	defer end()
+	var w wsd.Result
+	if err := s.Collector.Request(c, method, rpath, nil, &w); err != nil {
+		return api.DiscoveredCameras{}, noCollector(err)
+	}
+	r := api.DiscoveredCameras{Data: []api.DiscoveredCamera{}, When: notZero(w.Asked)}
+	inv := s.Inventory.Snapshot()
+	macOf := map[string]string{}
+	if ips, _ := s.ipsNow(); ips != nil {
+		for m, l := range ips {
+			for _, ip := range l {
+				macOf[ip] = m
+			}
+		}
+	}
+	for _, x := range w.Cameras {
+		if !s.home(x.IP) {
+			continue
+		}
+		d := api.DiscoveredCamera{Ip: x.IP, Port: x.Port, Name: notEmpty(x.Name), Hardware: notEmpty(x.Hardware), Seen: x.Seen}
+		if m := macOf[x.IP]; m != "" {
+			d.Mac = &m
+		}
+		device := ""
+		if d.Mac != nil {
+			if e := inv.FromMAC(*d.Mac); e != nil && e.Stage != inventory.Retired {
+				device = e.ID
+			}
+		}
+		if device == "" {
+			device = s.deviceWith(x.IP)
+		}
+		if device != "" {
+			d.Device = uidP(&device)
+		}
+		r.Data = append(r.Data, d)
+	}
+	return r, nil
+}

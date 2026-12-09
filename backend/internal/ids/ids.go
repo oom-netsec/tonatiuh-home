@@ -4,7 +4,7 @@ package ids
 import "github.com/google/uuid"
 
 // Nuevo devuelve un UUIDv7.
-func Nuevo() string { return uuid.Must(uuid.NewV7()).String() }
+func New() string { return uuid.Must(uuid.NewV7()).String() }
 
 // UUID convierte un texto ya validado; un texto inválido da el UUID cero.
 func UUID(s string) uuid.UUID {
@@ -16,7 +16,7 @@ func UUID(s string) uuid.UUID {
 }
 
 // Valido dice si s es un UUID en su forma canónica (36, minúsculas): otra forma se guardaría cruda y la API la devolvería distinta.
-func Valido(s string) bool {
+func Valid(s string) bool {
 	u, err := uuid.Parse(s)
 	return err == nil && u.String() == s
 }

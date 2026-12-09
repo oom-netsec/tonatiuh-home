@@ -3,16 +3,16 @@ package series
 import (
 	"testing"
 
-	"tonatiuh/backend/internal/lectura"
+	"tonatiuh/backend/internal/reading"
 )
 
-func delTplink(_, ap string) bool { return ap == lectura.APTplink }
-func delEWC(_, ap string) bool    { return ap != lectura.APTplink }
+func fromTplink(_, ap string) bool { return ap == reading.APTplink }
+func fromEWC(_, ap string) bool    { return ap != reading.APTplink }
 
-func tiposDe(ev []Evento, mac string) (r []string) {
+func typesOf(ev []Event, mac string) (r []string) {
 	for _, e := range ev {
-		if e.Objeto == mac {
-			r = append(r, e.Tipo)
+		if e.Object == mac {
+			r = append(r, e.Type)
 		}
 	}
 	return r
@@ -20,61 +20,61 @@ func tiposDe(ev []Evento, mac string) (r []string) {
 
 // Cada fuente cierra solo lo suyo. La vuelta del TP-Link no da por idos a los del controlador (tampoco al arrancar
 // con su lote primero) ni los estira; la del controlador no toca a los del TP-Link. Quien falta en una vuelta buena de su fuente, se fue.
-func TestCadaFuenteCierraSoloLoSuyo(t *testing.T) {
-	s, abrir, _ := nueva(t)
-	norte := lectura.Cliente{MAC: "00:00:5e:00:53:01", AP: "Norte", Banda: "5 GHz", Canal: 36, RSSI: -50, SNR: 30}
-	tp := lectura.Cliente{MAC: "00:00:5e:00:53:62", AP: lectura.APTplink, Banda: "5 GHz", RSSI: lectura.SinSenal, Mbps: 72}
-	s.WiFi(t0, []lectura.Cliente{norte})
-	if err := s.Vaciar(ctx, true); err != nil {
+func TestEverySourceClosesOnlyIts(t *testing.T) {
+	s, open, _ := newOne(t)
+	north := reading.Client{MAC: "00:00:5e:00:53:01", AP: "Norte", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30}
+	tp := reading.Client{MAC: "00:00:5e:00:53:62", AP: reading.APTplink, Band: "5 GHz", RSSI: reading.NoSignal, Mbps: 72}
+	s.WiFi(t0, []reading.Client{north})
+	if err := s.Empty(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	s = abrir() // el núcleo arranca y llega primero el lote del TP-Link, 12 min después
-	if ev := s.WiFiDe(t0+720, []lectura.Cliente{tp}, delTplink); len(tiposDe(ev, norte.MAC)) != 0 || len(tiposDe(ev, tp.MAC)) == 0 {
+	s = open() // el núcleo arranca y llega primero el lote del TP-Link, 12 min después
+	if ev := s.WiFiOf(t0+720, []reading.Client{tp}, fromTplink); len(typesOf(ev, north.MAC)) != 0 || len(typesOf(ev, tp.MAC)) == 0 {
 		t.Fatalf("la vuelta del TP-Link tocó al del controlador: %+v", ev)
 	}
-	if ev := s.WiFiDe(t0+780, []lectura.Cliente{norte}, delEWC); len(tiposDe(ev, tp.MAC)) != 0 {
+	if ev := s.WiFiOf(t0+780, []reading.Client{north}, fromEWC); len(typesOf(ev, tp.MAC)) != 0 {
 		t.Fatalf("la del controlador tocó al del TP-Link: %+v", ev)
 	}
-	if ev := s.WiFiDe(t0+720+900, []lectura.Cliente{}, delTplink); len(tiposDe(ev, tp.MAC)) != 1 || tiposDe(ev, tp.MAC)[0] != "desconecta" || len(tiposDe(ev, norte.MAC)) != 0 {
+	if ev := s.WiFiOf(t0+720+900, []reading.Client{}, fromTplink); len(typesOf(ev, tp.MAC)) != 1 || typesOf(ev, tp.MAC)[0] != "desconecta" || len(typesOf(ev, north.MAC)) != 0 {
 		t.Fatalf("quien falta en una vuelta buena del TP-Link: %+v", ev)
 	}
-	if ev := s.WiFiDe(t0+720+960, []lectura.Cliente{}, delEWC); len(tiposDe(ev, norte.MAC)) != 1 {
+	if ev := s.WiFiOf(t0+720+960, []reading.Client{}, fromEWC); len(typesOf(ev, north.MAC)) != 1 {
 		t.Fatalf("quien falta en una vuelta del controlador: %+v", ev)
 	}
 }
 
 // Los tramos del TP-Link van a su ritmo: lecturas cada 15 min son un solo tramo.
-func TestTramoDelTplinkASuRitmo(t *testing.T) {
-	s, _, _ := nueva(t)
-	tp := lectura.Cliente{MAC: "00:00:5e:00:53:62", AP: lectura.APTplink, Banda: "5 GHz", RSSI: lectura.SinSenal, Mbps: 72}
+func TestSegmentOfTplinkToItsRate(t *testing.T) {
+	s, _, _ := newOne(t)
+	tp := reading.Client{MAC: "00:00:5e:00:53:62", AP: reading.APTplink, Band: "5 GHz", RSSI: reading.NoSignal, Mbps: 72}
 	for i := range int64(4) {
-		s.WiFiDe(t0+i*900, []lectura.Cliente{tp}, delTplink)
+		s.WiFiOf(t0+i*900, []reading.Client{tp}, fromTplink)
 	}
-	if err := s.Vaciar(ctx, true); err != nil {
+	if err := s.Empty(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	tr, err := s.DeCliente(ctx, tp.MAC, t0, t0+3600)
-	if err != nil || len(tr) != 1 || tr[0].Desde != t0 || tr[0].Hasta != t0+2700 {
+	tr, err := s.FromClient(ctx, tp.MAC, t0, t0+3600)
+	if err != nil || len(tr) != 1 || tr[0].Since != t0 || tr[0].Until != t0+2700 {
 		t.Fatal(err, tr)
 	}
 }
 
 // Visto de una MAC, sin copiar todo el mapa; igual que en Vistos.
-func TestVistoDeUna(t *testing.T) {
-	s, _, _ := nueva(t)
-	tp := lectura.Cliente{MAC: "00:00:5e:00:53:62", AP: lectura.APTplink, Banda: "5 GHz", RSSI: lectura.SinSenal}
-	s.WiFiDe(t0, []lectura.Cliente{tp}, delTplink)
-	s.Switch(t0+60, []lectura.Puerto{{Puerto: "Gi0/9", Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: "00:00:5e:00:53:63"}}}}, "", func(string) bool { return false })
+func TestSeenOfA(t *testing.T) {
+	s, _, _ := newOne(t)
+	tp := reading.Client{MAC: "00:00:5e:00:53:62", AP: reading.APTplink, Band: "5 GHz", RSSI: reading.NoSignal}
+	s.WiFiOf(t0, []reading.Client{tp}, fromTplink)
+	s.Switch(t0+60, []reading.Port{{Port: "Gi0/9", State: "arriba", MACs: []reading.MACPort{{MAC: "00:00:5e:00:53:63"}}}}, "", func(string) bool { return false })
 	for _, m := range []string{tp.MAC, "00:00:5e:00:53:63"} {
-		v, hay := s.Visto(m)
-		if w := s.Vistos()[m]; !hay || v != w {
+		v, there := s.Seen(m)
+		if w := s.SeenAll()[m]; !there || v != w {
 			t.Fatal(m, v, w)
 		}
 	}
-	if v, hay := s.Visto(tp.MAC); v.Donde != lectura.ViaTplink || !hay {
+	if v, there := s.Seen(tp.MAC); v.Where != reading.ViaTplink || !there {
 		t.Fatal(v)
 	}
-	if _, hay := s.Visto("00:00:5e:00:53:99"); hay {
+	if _, there := s.Seen("00:00:5e:00:53:99"); there {
 		t.Fatal("una que no se ha visto")
 	}
 }

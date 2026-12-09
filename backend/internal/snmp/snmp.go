@@ -12,49 +12,49 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
-	"tonatiuh/backend/internal/registro"
+	"tonatiuh/backend/internal/logging"
 )
 
 // Config de acceso a un equipo.
 type Config struct {
-	Host, Usuario string
-	Auth, Priv    registro.Secreto
-	Puerto        uint16        // 0 = 161
-	Espera        time.Duration // por intento; 0 = 5 s
-	MaxFilas      int           // tope por tabla; 0 = 5000
+	Host, User string
+	Auth, Priv logging.Secret
+	Port       uint16        // 0 = 161
+	Wait       time.Duration // por intento; 0 = 5 s
+	MaxRows    int           // tope por tabla; 0 = 5000
 }
 
 // Cliente de un equipo. Una petición a la vez.
-type Cliente struct {
+type Client struct {
 	c  Config
 	mu sync.Mutex
 	g  *gosnmp.GoSNMP
 }
 
 // Nuevo no toca la red: conecta al primer uso.
-func Nuevo(c Config) (*Cliente, error) {
-	if c.Host == "" || c.Usuario == "" || len(c.Auth.Valor()) < 8 || len(c.Priv.Valor()) < 8 {
+func New(c Config) (*Client, error) {
+	if c.Host == "" || c.User == "" || len(c.Auth.Value()) < 8 || len(c.Priv.Value()) < 8 {
 		return nil, errors.New("SNMP: faltan host, usuario o contraseñas (8 caracteres o más)")
 	}
-	if c.Puerto == 0 {
-		c.Puerto = 161
+	if c.Port == 0 {
+		c.Port = 161
 	}
-	if c.Espera == 0 {
-		c.Espera = 5 * time.Second
+	if c.Wait == 0 {
+		c.Wait = 5 * time.Second
 	}
-	if c.MaxFilas == 0 {
-		c.MaxFilas = 5000
+	if c.MaxRows == 0 {
+		c.MaxRows = 5000
 	}
-	return &Cliente{c: c}, nil
+	return &Client{c: c}, nil
 }
 
-func (c *Cliente) conexion(ctx context.Context) (*gosnmp.GoSNMP, error) {
+func (c *Client) connection(ctx context.Context) (*gosnmp.GoSNMP, error) {
 	if c.g == nil {
-		g := &gosnmp.GoSNMP{Target: c.c.Host, Port: c.c.Puerto, Version: gosnmp.Version3, Timeout: c.c.Espera, Retries: 1, MaxRepetitions: 25, MaxOids: 60,
-			SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv, SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: c.c.Usuario,
-				AuthenticationProtocol: gosnmp.SHA, AuthenticationPassphrase: c.c.Auth.Valor(), PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: c.c.Priv.Valor()}}
+		g := &gosnmp.GoSNMP{Target: c.c.Host, Port: c.c.Port, Version: gosnmp.Version3, Timeout: c.c.Wait, Retries: 1, MaxRepetitions: 25, MaxOids: 60,
+			SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv, SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: c.c.User,
+				AuthenticationProtocol: gosnmp.SHA, AuthenticationPassphrase: c.c.Auth.Value(), PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: c.c.Priv.Value()}}
 		if err := g.ConnectIPv4(); err != nil {
-			return nil, limpio(err)
+			return nil, clean(err)
 		}
 		c.g = g
 	}
@@ -63,24 +63,24 @@ func (c *Cliente) conexion(ctx context.Context) (*gosnmp.GoSNMP, error) {
 }
 
 // con da la conexión a f y la tira si algo falla: el siguiente intento negocia de nuevo (el equipo pudo reiniciarse).
-func (c *Cliente) con(ctx context.Context, f func(*gosnmp.GoSNMP) error) error {
+func (c *Client) with(ctx context.Context, f func(*gosnmp.GoSNMP) error) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	g, err := c.conexion(ctx)
+	g, err := c.connection(ctx)
 	if err == nil {
 		err = f(g)
 	}
 	if err != nil {
-		c.cerrar()
-		return limpio(err)
+		c.closeFn()
+		return clean(err)
 	}
 	return nil
 }
 
-func (c *Cliente) cerrar() {
+func (c *Client) closeFn() {
 	if c.g != nil && c.g.Conn != nil {
 		_ = c.g.Conn.Close()
 	}
@@ -88,9 +88,9 @@ func (c *Cliente) cerrar() {
 }
 
 // Cerrar suelta la conexión.
-func (c *Cliente) Cerrar() { c.mu.Lock(); c.cerrar(); c.mu.Unlock() }
+func (c *Client) Close() { c.mu.Lock(); c.closeFn(); c.mu.Unlock() }
 
-func limpio(err error) error {
+func clean(err error) error {
 	t := err.Error()
 	if len(t) > 160 {
 		t = t[:160]
@@ -99,41 +99,41 @@ func limpio(err error) error {
 }
 
 // ErrRechazado: el equipo contestó que no. Distinto de no contestar: aquí se sabe que no se aplicó.
-var ErrRechazado = errors.New("SNMP: el equipo rechazó la escritura")
+var ErrRejected = errors.New("SNMP: el equipo rechazó la escritura")
 
 // ErrSinPermiso: lo rechazó porque no está en su vista de escritura.
-var ErrSinPermiso = fmt.Errorf("%w: sin permiso", ErrRechazado)
+var ErrNoPermission = fmt.Errorf("%w: sin permiso", ErrRejected)
 
 // Valor de un OID: Entero si es número; si no, Texto (bytes tal cual).
-type Valor struct {
+type Value struct {
 	Num   int64
-	Texto string
-	EsNum bool
+	Text  string
+	IsNum bool
 }
 
-func convertir(p gosnmp.SnmpPDU) (Valor, bool) {
+func convert(p gosnmp.SnmpPDU) (Value, bool) {
 	switch p.Type {
 	case gosnmp.OctetString:
 		b, _ := p.Value.([]byte)
-		return Valor{Texto: string(b)}, true
+		return Value{Text: string(b)}, true
 	case gosnmp.Integer, gosnmp.Counter32, gosnmp.Gauge32, gosnmp.TimeTicks, gosnmp.Counter64, gosnmp.Uinteger32:
-		return Valor{Num: gosnmp.ToBigInt(p.Value).Int64(), EsNum: true}, true
+		return Value{Num: gosnmp.ToBigInt(p.Value).Int64(), IsNum: true}, true
 	case gosnmp.IPAddress, gosnmp.ObjectIdentifier:
 		s, _ := p.Value.(string)
-		return Valor{Texto: s}, true
+		return Value{Text: s}, true
 	}
-	return Valor{}, false // NoSuchObject, EndOfMib…
+	return Value{}, false // NoSuchObject, EndOfMib…
 }
 
 // Tabla recorre un OID: sufijo → valor.
-func (c *Cliente) Tabla(ctx context.Context, oid string) (map[string]Valor, error) {
-	r := map[string]Valor{}
-	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
+func (c *Client) Table(ctx context.Context, oid string) (map[string]Value, error) {
+	r := map[string]Value{}
+	err := c.with(ctx, func(g *gosnmp.GoSNMP) error {
 		return g.BulkWalk(oid, func(p gosnmp.SnmpPDU) error {
-			if len(r) >= c.c.MaxFilas {
-				return fmt.Errorf("la tabla %s pasa de %d filas", oid, c.c.MaxFilas)
+			if len(r) >= c.c.MaxRows {
+				return fmt.Errorf("la tabla %s pasa de %d filas", oid, c.c.MaxRows)
 			}
-			if v, sirve := convertir(p); sirve && strings.HasPrefix(p.Name, oid+".") {
+			if v, serves := convert(p); serves && strings.HasPrefix(p.Name, oid+".") {
 				r[p.Name[len(oid)+1:]] = v
 			}
 			return nil
@@ -143,9 +143,9 @@ func (c *Cliente) Tabla(ctx context.Context, oid string) (map[string]Valor, erro
 }
 
 // Leer lee un OID.
-func (c *Cliente) Leer(ctx context.Context, oid string) (Valor, error) {
-	var v Valor
-	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
+func (c *Client) Read(ctx context.Context, oid string) (Value, error) {
+	var v Value
+	err := c.with(ctx, func(g *gosnmp.GoSNMP) error {
 		r, err := g.Get([]string{oid})
 		if err != nil {
 			return err
@@ -153,8 +153,8 @@ func (c *Cliente) Leer(ctx context.Context, oid string) (Valor, error) {
 		if r.Error != gosnmp.NoError || len(r.Variables) != 1 {
 			return fmt.Errorf("sin valor para %s (%s)", oid, r.Error)
 		}
-		sirve := false
-		if v, sirve = convertir(r.Variables[0]); !sirve {
+		serves := false
+		if v, serves = convert(r.Variables[0]); !serves {
 			return fmt.Errorf("sin valor para %s", oid)
 		}
 		return nil
@@ -163,19 +163,19 @@ func (c *Cliente) Leer(ctx context.Context, oid string) (Valor, error) {
 }
 
 // Cambio de un OID. Tipos: entero, texto o IP.
-type Cambio struct {
+type Change struct {
 	OID   string
-	Valor any // int → INTEGER, string → OCTET STRING, IP → IpAddress
+	Value any // int → INTEGER, string → OCTET STRING, IP → IpAddress
 }
 
 // IP es una dirección para un Cambio.
 type IP string
 
 // Escribir manda todos los cambios en UNA petición (necesario para crear filas).
-func (c *Cliente) Escribir(ctx context.Context, cambios ...Cambio) error {
-	pdus := make([]gosnmp.SnmpPDU, len(cambios))
-	for i, x := range cambios {
-		switch v := x.Valor.(type) {
+func (c *Client) Write(ctx context.Context, changes ...Change) error {
+	pdus := make([]gosnmp.SnmpPDU, len(changes))
+	for i, x := range changes {
+		switch v := x.Value.(type) {
 		case int:
 			pdus[i] = gosnmp.SnmpPDU{Name: x.OID, Type: gosnmp.Integer, Value: v}
 		case string:
@@ -186,25 +186,25 @@ func (c *Cliente) Escribir(ctx context.Context, cambios ...Cambio) error {
 			return fmt.Errorf("SNMP: tipo %T no soportado", v)
 		}
 	}
-	var no error
-	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
+	var not error
+	err := c.with(ctx, func(g *gosnmp.GoSNMP) error {
 		g.Retries = 0 // un SET sin respuesta no se reenvía: el segundo caería sobre lo ya hecho
 		defer func() { g.Retries = 1 }()
 		r, err := g.Set(pdus)
 		if err == nil && r.Error != gosnmp.NoError {
-			no = fmt.Errorf("%w: %s", ErrRechazado, r.Error)
+			not = fmt.Errorf("%w: %s", ErrRejected, r.Error)
 			switch r.Error {
 			case gosnmp.NoAccess, gosnmp.NotWritable, gosnmp.AuthorizationError:
-				no = fmt.Errorf("%w: %s", ErrSinPermiso, r.Error)
+				not = fmt.Errorf("%w: %s", ErrNoPermission, r.Error)
 			}
 		}
 		return err
 	})
-	return errors.Join(err, no)
+	return errors.Join(err, not)
 }
 
 // Ultimo número de un sufijo «1.10» → 10.
-func Ultimo(sufijo string) int {
-	n, _ := strconv.Atoi(sufijo[strings.LastIndex(sufijo, ".")+1:])
+func Last(suffix string) int {
+	n, _ := strconv.Atoi(suffix[strings.LastIndex(suffix, ".")+1:])
 	return n
 }

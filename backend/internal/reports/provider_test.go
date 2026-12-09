@@ -1,0 +1,67 @@
+package reports
+
+import (
+	"context"
+	"log/slog"
+	"path/filepath"
+	"testing"
+	"time"
+	"tonatiuh/backend/internal/db"
+	"tonatiuh/backend/internal/migrations"
+	"tonatiuh/backend/internal/series"
+)
+
+var ctx = context.Background()
+
+// Una caída importada de HA, de cuando aquí no se medía, cuenta en Proveedor igual que en internet; y una medida y guardada no cuenta dos veces.
+func TestProviderAccountSavedOutages(t *testing.T) {
+	timezone, _ := time.LoadLocation("Etc/GMT+6")
+	now := time.Date(2026, 6, 10, 12, 0, 0, 0, timezone)
+	clock := func() time.Time { return now }
+	b, err := db.Open(ctx, filepath.Join(t.TempDir(), "s.db"), migrations.Series, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	s, err := series.Open(ctx, b, clock, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := func(d, h, m int) int64 { return time.Date(2026, 6, d, h, m, 0, 0, timezone).Unix() }
+	for ts := in(9, 0, 0); ts < in(10, 0, 0); ts += 60 { // ayer: medido, con 10 min caído que también se guardaron
+		v := 1.0
+		if ts >= in(9, 5, 0) && ts < in(9, 5, 10) {
+			v = 0
+		}
+		if err := s.Metrics(ts, map[string]float64{"net.internet": v, "net.proveedor_falla": 1 - v}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []series.Outage{{Start: in(9, 5, 0), End: in(9, 5, 10)}, {Start: in(9, 8, 0), End: in(9, 8, 5)}, {Start: in(4, 10, 0), End: in(4, 10, 24)}, {Start: in(2, 23, 50), End: in(3, 0, 20)}} {
+		s.SetOutage(c)
+	}
+	if err := s.Empty(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Keep(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	days, months, err := Base{S: s, Timezone: timezone, Today: now}.Provider(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// ayer: 10 medidos (y guardados) y 5 que HA vio y la medición no
+	want := map[string][4]int{"2026-06-09": {1440, 15, 15, 0}, "2026-06-04": {1440, 24, 24, 0}, "2026-06-03": {1440, 20, 20, 0}, "2026-06-02": {1440, 10, 10, 0}}
+	for _, p := range days {
+		if w := want[p.Name]; w != [4]int{p.Minutes, p.NoInternet, p.ByProvider, p.InHome} {
+			t.Errorf("%+v", p)
+		}
+		delete(want, p.Name)
+	}
+	if len(want) != 0 {
+		t.Error("faltan", want)
+	}
+	if len(months) != 1 || months[0].NoInternet != 69 || months[0].ByProvider != 69 || months[0].Minutes != 4*1440 || months[0].Availability < 98.7 || months[0].Availability > 98.9 {
+		t.Errorf("%+v", months)
+	}
+}

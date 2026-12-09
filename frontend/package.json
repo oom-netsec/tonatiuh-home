@@ -20,7 +20,8 @@
     "identica": "node herramientas/identica.mjs",
     "pesar": "node herramientas/pesar.mjs",
     "medir": "node herramientas/medir.mjs",
-    "capturas": "node herramientas/capturas.mjs"
+    "capturas": "node herramientas/capturas.mjs",
+    "capturas:lanzamiento": "node herramientas/capturas-lanzamiento.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

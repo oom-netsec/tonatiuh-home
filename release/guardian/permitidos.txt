@@ -69,7 +69,7 @@ binario frontend/static/**.png
 binario frontend/static/**.ico
 binario frontend/static/**.woff2
 
-# manual screenshots: only from the simulator, with sample data (npm run capturas)
+# manual screenshots: only from the simulator, with sample data (npm run capturas; docs/img: npm run capturas:lanzamiento)
 binario docs/screenshots/*.png
 binario docs/es/capturas/*.png
 binario docs/img/*.png

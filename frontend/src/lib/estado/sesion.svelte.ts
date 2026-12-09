@@ -24,20 +24,34 @@ class Sesion {
     try {
       await this.#entra(await pedir(api.GET('/sesion')));
     } catch (f) {
-      if (this.estado === 'dentro') return; // a key or a password got in while this check was on its way
-      this.datos = null;
-      this.estado = f instanceof Falla && f.estado === 401 ? 'fuera' : 'sin_red';
-      this.motivo = f instanceof Falla && f.estado ? f.message : '';
+      // A key or a password got in, or is getting in (waiting for the house), while this check was on its way: its answer is older.
+      if (this.estado === 'dentro' || this.#entrando) return;
+      this.#sin(f);
     }
   }
 
-  async entrar(usuario: string, contrasena: string) {
-    await this.#entra(await pedir(api.POST('/sesion', { body: { usuario, contrasena } })));
+  #sin(f: unknown) {
+    this.datos = null;
+    this.estado = f instanceof Falla && f.estado === 401 ? 'fuera' : 'sin_red';
+    this.motivo = f instanceof Falla && f.estado ? f.message : '';
   }
 
-  async entrarPared(llave: string) {
-    await this.#entra(await pedir(api.POST('/sesion/pared', { body: { llave } })));
+  #entrando = 0;
+  async #con(p: Parameters<typeof pedir<E['Sesion']>>[0]) {
+    this.#entrando++;
+    try {
+      await this.#entra(await pedir(p));
+    } catch (f) {
+      if (this.estado === 'mirando') this.#sin(f); // a session check it silenced still leaves an answer on screen
+      throw f;
+    } finally {
+      this.#entrando--;
+    }
   }
+
+  entrar(usuario: string, contrasena: string) { return this.#con(api.POST('/sesion', { body: { usuario, contrasena } })); }
+
+  entrarPared(llave: string) { return this.#con(api.POST('/sesion/pared', { body: { llave } })); }
 
   async salir() {
     try {

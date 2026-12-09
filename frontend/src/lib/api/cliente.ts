@@ -44,7 +44,7 @@ export async function pedir<T>(p: Promise<{ data?: T; error?: unknown; response:
     throw new Falla('sin_red', di('comun.hayRespuestaTonatiuh'), 0);
   }
   await listo(!r.response.ok);
-  if (!r.response.ok) throw falla(r.response.status, r.error, new URL(r.response.url, location.href).pathname);
+  if (!r.response.ok) throw falla(r.response.status, r.error, new URL(r.response.url, 'file:///').pathname /* absolute in the browser; the base only serves node */);
   return traducir(r.data as T);
 }
 

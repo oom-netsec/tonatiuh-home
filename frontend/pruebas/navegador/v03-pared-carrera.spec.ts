@@ -20,3 +20,26 @@ for (const tarde of ['answers 200 late (the key got in first)', 'answers 401 lat
     expect(entradas).toBe(1); // never thrown out and back in
     await expect(page.locator('.pared .casa')).toBeVisible();
   });
+
+// Audit 0.3.1 F2: a slow house (a Pi taking 3–4 s) keeps the key waiting past the 3 s retry timer.
+test('a 401 from the first session check while the key waits for a slow house: no "no access", no second key', async ({ page, casa }) => {
+  let entradas = 0, sinAcceso = false;
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/sesion/pared')) entradas++; });
+  await page.exposeFunction('sinAcceso', () => { sinAcceso = true; });
+  await page.addInitScript(() => {
+    new MutationObserver(() => { if (document.querySelector('main h1')?.textContent?.includes('access')) (window as unknown as { sinAcceso: () => void }).sinAcceso(); }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await page.route('**/api/v1/sesion', async (r) => {
+    if (r.request().method() !== 'GET') return r.fallback();
+    const x = await r.fetch(); // asked before the key: 401
+    await new Promise((ok) => setTimeout(ok, 500));
+    return r.fulfill({ response: x });
+  });
+  await page.route('**/api/v1/casa/maqueta', async (r) => { await new Promise((ok) => setTimeout(ok, 3600)); await r.fallback(); });
+  await page.addInitScript(() => { sessionStorage.setItem('tonatiuh.entrada', '1'); localStorage.setItem('tonatiuh.idioma', 'en'); });
+  await page.goto(`${casa.base}/pared#llave=llave-de-ensayo`);
+  await expect(page.locator('.pared .casa')).toBeVisible({ timeout: 8000 });
+  await page.waitForTimeout(1500);
+  expect(entradas).toBe(1);
+  expect(sinAcceso).toBe(false);
+});

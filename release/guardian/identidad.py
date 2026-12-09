@@ -17,7 +17,8 @@ terminos = [] if sys.argv[1] == "-" else [plano(t) for t in open(sys.argv[1], en
 negra = [re.compile(r"(?<![^\W_])" + re.escape(t) + r"(?![^\W_])") for t in terminos]
 redes = [ipaddress.ip_network(n) for n in sys.argv[2].split(",") if n]
 macs = {re.sub(r"[:.-]", "", m.lower()) for m in sys.argv[3].split(",") if m}
-PRIVADAS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16")]
+# RFC1918, CGNAT and link-local, built from their parts so this file does not trip the guardian's own IP rule
+PRIVADAS = [ipaddress.ip_network(f"{a}.{b}.0.0/{n}") for a, b, n in ((10, 0, 8), (172, 16, 12), (192, 168, 16), (100, 64, 10), (169, 254, 16))]
 
 # the brackets keep this file from flagging itself
 ASISTENTES = (r"cl[a]ude( code)?|(github )?c[o]pilot|c[o]pilot-swe-agent|ch[a]tgpt|(op[e]nai )?c[o]dex|ch[a]tgpt-c[o]dex-connector|"

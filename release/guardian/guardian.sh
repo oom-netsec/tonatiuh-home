@@ -5,6 +5,10 @@
 set -uo pipefail
 export LC_ALL=C
 aqui=$(cd "$(dirname "$0")" && pwd)
+# the allow list is the one of what is being checked, so a commit gets the same answer from pre-commit and pre-push whichever
+# checkout runs them: the tree's in --arbol; in --rango, each commit's own list (what pre-commit saw) plus the list at the tip
+# of the range (an allowance added later covers the history before it); outside this repo's layout, the guardian's own list
+propio=release/guardian/permitidos.txt
 permitidos="$aqui/permitidos.txt"
 # gitleaks: the version pinned in release/herramientas/traer.sh (its cached copy first); any other version is a finding
 gitleaks_version=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$aqui/../herramientas/traer.sh")
@@ -171,13 +175,19 @@ gitleaks() {
 if [ -n "$arbol" ]; then
   [ -d "$arbol" ] || { echo "no existe el árbol: $arbol" >&2; exit 2; }
   arbol=$(cd "$arbol" && pwd)
+  [ -f "$arbol/$propio" ] && permitidos="$arbol/$propio"
   revisar "$arbol" ""
   gitleaks "$arbol" dir "$arbol"
 else
   raiz=$(git rev-parse --show-toplevel) || exit 2
   commits=$(git rev-list "$rango") || exit 2
+  mkdir -p "$tmp/p"
+  # identities and tags: the list at the tip of the range
+  git show "${rango##*..}:$propio" >"$tmp/p/punta" 2>/dev/null && permitidos="$tmp/p/punta"
+  punta=$permitidos
   for c in $commits; do
     corto=${c:0:7}
+    { git show "$c:$propio" 2>/dev/null; cat "$punta"; } >"$tmp/p/$corto"; permitidos="$tmp/p/$corto"
     IFS=$'\t' read -r an ae cn ce < <(git log -1 --format=$'%an\t%ae\t%cn\t%ce' "$c")
     # outside contributors keep their own identity; identidad.py checks it (blacklist, assistant signatures, IPs, MACs).
     # Requiring the maintainer's identity is the job of the local hooks, for commits made on that machine.
@@ -195,6 +205,7 @@ else
       while IFS= read -r -d '' f; do mkdir -p "$d/$(dirname "$f")"; git show "$c:$f" >"$d/$f"; done
     revisar "$d" "$corto:"
   done
+  permitidos=$punta
   [ -s "$tmp/identidades" ] && python3 -I "$aqui/identidad.py" "$( [ -s "$tmp/terminos" ] && echo "$tmp/terminos" || echo -)" \
     "$(permitido red | paste -sd,)" "$(permitido mac | paste -sd,)" <"$tmp/identidades" >>"$hallazgos"
   # tags on these commits: author rule for annotated ones, and their name and message through every content rule

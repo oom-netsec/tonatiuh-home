@@ -147,16 +147,21 @@ sudo tonatiuh desinstalar --borrar-datos
 
 ## Estado
 
-**0.3, en desarrollo; probado en 23 sistemas y en una Raspberry Pi real.** Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en [`release/novedades.json`](release/novedades.json).
+**0.3, beta pública; probado en 23 sistemas y en una Raspberry Pi real.** Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en [`release/novedades.json`](release/novedades.json).
 
 **Hoja de ruta:**
 
 - **0.3 (esta):** imagen de SD para Raspberry Pi, en beta: la grabas, la conectas y listo.
+- **0.4:** el código mismo en inglés (identificadores, API y contrato), para que sea más fácil contribuir.
 - **1.0:** la primera versión estable.
 
 ## Seguridad
 
-Si encuentras una vulnerabilidad, **no la publiques en un issue abierto**: repórtala en privado con *Report a vulnerability* en la pestaña **Security** de este repositorio (GitHub Security Advisories). Si no puedes usarla, abre un issue con la etiqueta `security` que solo diga que hay algo que reportar, sin los detalles, y te contactamos.
+Si encuentras una vulnerabilidad, **no la publiques en un issue abierto**: repórtala en privado con *Report a vulnerability* en la pestaña **Security** de este repositorio (GitHub Security Advisories). Si no puedes usarla, abre un issue con la etiqueta `security` que solo diga que hay algo que reportar, sin los detalles, y te contactamos. La política completa está en [SECURITY.es.md](SECURITY.es.md).
+
+## Contribuir
+
+Los issues y pull requests son bienvenidos: lee primero [CONTRIBUTING.es.md](CONTRIBUTING.es.md). Todos los que participan siguen el [Código de conducta](CODE_OF_CONDUCT.es.md).
 
 ## Licencia
 

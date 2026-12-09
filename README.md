@@ -146,16 +146,21 @@ sudo tonatiuh desinstalar --borrar-datos
 
 ## Status
 
-**0.3, in development; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/novedades.json`](release/novedades.json).
+**0.3, public beta; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/novedades.json`](release/novedades.json).
 
 **Roadmap:**
 
 - **0.3 (this one):** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
+- **0.4:** the code itself in English (identifiers, API and contract), to make contributing easier.
 - **1.0:** the first stable release.
 
 ## Security
 
-If you find a vulnerability, **don't post it in a public issue**: report it privately with *Report a vulnerability* in this repository's **Security** tab (GitHub Security Advisories). If you can't use that, open an issue labeled `security` that only says there is something to report, without the details, and we'll get in touch.
+If you find a vulnerability, **don't post it in a public issue**: report it privately with *Report a vulnerability* in this repository's **Security** tab (GitHub Security Advisories). If you can't use that, open an issue labeled `security` that only says there is something to report, without the details, and we'll get in touch. The full policy is in [SECURITY.md](SECURITY.md).
+
+## Contributing
+
+Issues and pull requests are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

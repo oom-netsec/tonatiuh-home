@@ -30,17 +30,17 @@ For a home, 1 GB of free memory and 2 GB of disk are enough. All the containers 
 Download the `tonatiuh-<version>.tar.gz` package and its checksum, `tonatiuh-<version>.tar.gz.sha256`, from the [Releases](../../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
 
 ```bash
-sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
+sha256sum -c tonatiuh-0.3.1.tar.gz.sha256
 ```
 
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.0.tar.gz.sig` and check it with the release public key, [`release/firma/tonatiuh-release.pub`](../release/firma/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.1.tar.gz.sig` and check it with the release public key, [`release/firma/tonatiuh-release.pub`](../release/firma/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.0.tar.gz.sig <tonatiuh-0.3.0.tar.gz
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.1.tar.gz.sig <tonatiuh-0.3.1.tar.gz
 ```
 
 With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to the package, `instalar.sh` checks it by itself; `--llave <path>` gives it the key from elsewhere, and `--exigir-firma` makes it stop if the signature cannot be checked.
@@ -48,11 +48,11 @@ With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to t
 Unpack it and run the installer as root:
 
 ```bash
-tar xzf tonatiuh-0.3.0.tar.gz
+tar xzf tonatiuh-0.3.1.tar.gz
 ```
 
 ```bash
-sudo ./0.3.0/instalar.sh
+sudo ./0.3.1/instalar.sh
 ```
 
 It first detects your distribution, the architecture, the container engine, the init system (systemd, OpenRC or other), the firewall and whether avahi is there. Then it shows the plan, step by step, and asks "Continue?". If you answer no, it touches nothing.
@@ -60,7 +60,7 @@ It first detects your distribution, the architecture, the container engine, the 
 To see only the plan, without touching anything:
 
 ```bash
-sudo ./0.3.0/instalar.sh --plan
+sudo ./0.3.1/instalar.sh --plan
 ```
 
 When it finishes it gives you two things:
@@ -89,7 +89,7 @@ When it finishes it gives you two things:
 Before touching anything, the installer checks every port Tonatiuh uses: 443 and 80, 1883 and 8883 (MQTT), 5514/udp (syslog) and 8555 (video). If one is taken (another Mosquitto on 1883 is common), it says so, suggests a free one and does not install. For example:
 
 ```bash
-sudo ./0.3.0/instalar.sh --puerto-https 8443 --puerto-http 8080
+sudo ./0.3.1/instalar.sh --puerto-https 8443 --puerto-http 8080
 ```
 
 The address becomes `https://<IP>:8443`.
@@ -110,13 +110,13 @@ On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image,
 
 > **Beta:** the image is tested in parts (its contents, checked automatically, and the first start, on a real Raspberry Pi), but not yet written to a card end to end. If something fails, the [normal method](#install) works just as well on the Pi.
 
-1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.3.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
+1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.3.1-raspberrypi-arm64.img.xz` and `tonatiuh-0.3.1-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
 
    ```bash
-   sha256sum -c tonatiuh-0.3.0-raspberrypi-arm64.img.xz.sha256
+   sha256sum -c tonatiuh-0.3.1-raspberrypi-arm64.img.xz.sha256
    ```
 
-   On Windows: `certutil -hashfile tonatiuh-0.3.0-raspberrypi-arm64.img.xz SHA256`, and compare the result with the one in the `.sha256` file.
+   On Windows: `certutil -hashfile tonatiuh-0.3.1-raspberrypi-arm64.img.xz SHA256`, and compare the result with the one in the `.sha256` file.
 
 2. **Write it with Raspberry Pi Imager** (from raspberrypi.com/software):
    - *Device*: your Raspberry Pi 4 or 5.
@@ -161,7 +161,7 @@ When you finish, the wizard is gone. The first thing you see is "On your network
 | `sudo tonatiuh recuperar` | Brings everything up again and waits until it is healthy. If you edited `IP_LAN`, `TZ` or `RED_LAN` in `/opt/tonatiuh/tonatiuh.env`, it carries them into the configuration first. |
 | `sudo tonatiuh respaldar` | Copies everything needed to restore (data, credentials, PIN, certificates, settings and configuration) to `/opt/tonatiuh/respaldos`, readable only by root. Pauses all the services for a few seconds (and starts them again even if you press Ctrl-C). With age recipients (below), it comes out encrypted. |
 | `sudo tonatiuh copiar` | Asks the core for its encrypted copy now, without waiting for the 1st or the 15th: within a minute or two it is in `/opt/tonatiuh/copias/<YYYYMMDD-HHMMSS>.tar.gz.age`. It needs age recipients in `config/nucleo.json` (`copias.destinatarios`); without them there are no copies, never in the clear. |
-| `sudo tonatiuh actualizar <new package folder>` | Loads the new images, replaces the compose file and the CLI, and restarts. Your data stays. If the new version does not start, it goes back to the one you had; it never goes to an older version. It also rewrites the startup unit and the configuration in `config/`; a file you edited stays, with the new one next to it as `<name>.json.nuevo`. From 0.2 to 0.3, run the new package's own CLI: `sudo sh ./0.3.0/tonatiuh actualizar ./0.3.0`. |
+| `sudo tonatiuh actualizar <new package folder>` | Loads the new images, replaces the compose file and the CLI, and restarts. Your data stays. If the new version does not start, it goes back to the one you had; it never goes to an older version. It also rewrites the startup unit and the configuration in `config/`; a file you edited stays, with the new one next to it as `<name>.json.nuevo`. From 0.2 to 0.3, run the new package's own CLI: `sudo sh ./0.3.1/tonatiuh actualizar ./0.3.1`. |
 | `sudo tonatiuh crear-admin <user>` | Creates another administrator if you lost access (asks for the password). |
 | `sudo tonatiuh desinstalar [--borrar-datos]` | Undoes the installation (below). |
 

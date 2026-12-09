@@ -1,6 +1,21 @@
 {
   "versiones": [
     {
+      "version": "0.3.1",
+      "en": [
+        "Fixed: the wall opened with its key (for a screen on the wall) no longer loses its home to the first session check.",
+        "Fixed: in English, the stairs on the floor plan said “Escalera”; they now say “Stairs”.",
+        "The repository is ready for contributors: a security policy with private reporting, a contributing guide and a code of conduct, in English and Spanish, plus issue forms and a pull request template.",
+        "Outside contributors keep their authorship: the guardian checks their name, email and messages for personal data and assistant signatures instead of requiring the maintainer's identity."
+      ],
+      "es": [
+        "Arreglado: la pared abierta con su llave (para una pantalla en la pared) ya no pierde su casa con la primera revisión de la sesión.",
+        "Arreglado: en inglés, la escalera del plano decía «Escalera»; ahora dice «Stairs».",
+        "El repositorio queda listo para quien quiera contribuir: una política de seguridad con reporte privado, una guía para contribuir y un código de conducta, en inglés y en español, además de formularios para issues y una plantilla de pull request.",
+        "Quien contribuye desde fuera conserva su autoría: el guardián revisa su nombre, correo y mensajes en busca de datos personales y firmas de asistentes, en lugar de exigir la identidad del mantenedor."
+      ]
+    },
+    {
       "version": "0.3.0",
       "en": [
         "SD card image for Raspberry Pi 4 and 5 (beta): write it with Raspberry Pi Imager, the Pi installs itself on first start and leaves the one-time code and the fingerprint on the card. It needs the internet once, to download the container engine. Tested in parts: the image's contents and the first start on a real Pi; not yet written to a card end to end.",

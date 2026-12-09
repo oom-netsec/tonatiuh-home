@@ -64,20 +64,20 @@ Para una casa bastan **1 GB de memoria libre y 2 GB de disco**; todo junto usa c
 
 ## Instalar
 
-Descarga `tonatiuh-0.3.0.tar.gz` y su suma, `tonatiuh-0.3.0.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+Descarga `tonatiuh-0.3.1.tar.gz` y su suma, `tonatiuh-0.3.1.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
 
 ```bash
-sha256sum -c tonatiuh-0.3.0.tar.gz.sha256
+sha256sum -c tonatiuh-0.3.1.tar.gz.sha256
 ```
 
-La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.3.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/firma/tonatiuh-release.pub`](release/firma/tonatiuh-release.pub) en este repositorio y en la página de Releases (debe decir `Good "tonatiuh-release" signature`):
+La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.3.1.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/firma/tonatiuh-release.pub`](release/firma/tonatiuh-release.pub) en este repositorio y en la página de Releases (debe decir `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.0.tar.gz.sig <tonatiuh-0.3.0.tar.gz
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.1.tar.gz.sig <tonatiuh-0.3.1.tar.gz
 ```
 
 Con el `.sig` y `tonatiuh-release.pub` (también en la página de Releases) junto al paquete, `instalar.sh` la comprueba solo; `--llave <ruta>` le da la llave desde otro lado, y con `--exigir-firma` se detiene si no se puede comprobar la firma.
@@ -85,24 +85,24 @@ Con el `.sig` y `tonatiuh-release.pub` (también en la página de Releases) junt
 Descomprímelo y corre el instalador como root:
 
 ```bash
-tar xzf tonatiuh-0.3.0.tar.gz
+tar xzf tonatiuh-0.3.1.tar.gz
 ```
 
 ```bash
-sudo ./0.3.0/instalar.sh
+sudo ./0.3.1/instalar.sh
 ```
 
 Primero detecta tu sistema y te muestra **el plan, paso por paso**; luego pregunta «¿Sigo?». Si contestas que no, no toca nada. Para ver solo el plan:
 
 ```bash
-sudo ./0.3.0/instalar.sh --plan
+sudo ./0.3.1/instalar.sh --plan
 ```
 
 Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--puerto-https 8443 --puerto-http 8080`). Todas las opciones están en el [manual de instalación](docs/es/instalacion.md).
 
 ### Raspberry Pi: la imagen lista
 
-¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.3.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal; necesita internet una vez, para bajar el motor. **Beta:** probada por partes (el contenido de la imagen y el primer arranque en una Pi real), todavía no grabada en una tarjeta de punta a punta. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-primer-arranque.txt` (o, por SSH, `cat /boot/firmware/tonatiuh-primer-arranque.txt`). Paso por paso: [grabar la imagen](docs/es/instalacion.md#raspberry-pi-grabar-la-imagen).
+¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.3.1-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal; necesita internet una vez, para bajar el motor. **Beta:** probada por partes (el contenido de la imagen y el primer arranque en una Pi real), todavía no grabada en una tarjeta de punta a punta. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-primer-arranque.txt` (o, por SSH, `cat /boot/firmware/tonatiuh-primer-arranque.txt`). Paso por paso: [grabar la imagen](docs/es/instalacion.md#raspberry-pi-grabar-la-imagen).
 
 ### El primer arranque
 

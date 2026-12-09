@@ -14,8 +14,8 @@ body:
     id: version
     attributes:
       label: Tonatiuh version
-      description: '`sudo tonatiuh estado` shows it ("Tonatiuh 0.3.0 in …")'
-      placeholder: 0.3.0
+      description: '`sudo tonatiuh estado` shows it ("Tonatiuh 0.3.1 in …")'
+      placeholder: 0.3.1
     validations:
       required: true
   - type: dropdown

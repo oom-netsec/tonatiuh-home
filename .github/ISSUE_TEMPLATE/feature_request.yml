@@ -1,0 +1,34 @@
+name: Feature request
+description: An idea to make Tonatiuh better. / Una idea para mejorar Tonatiuh.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! You can write in English or Spanish. / ¡Gracias! Puedes escribir en inglés o en español.
+
+        Please search the existing issues first; if your idea is there, a 👍 on it helps us know what matters.
+  - type: textarea
+    id: problema
+    attributes:
+      label: The problem
+      description: What do you want to do, or what bothers you today? Who is it for (someone at home, a technician)?
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: What you'd like
+      description: How you imagine it working. For a new device, its brand, model and how it can be read (web API, SNMP, MQTT, ONVIF…).
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternatives you've considered
+  - type: checkboxes
+    id: ayuda
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to help build it (see CONTRIBUTING.md).

@@ -1,0 +1,74 @@
+name: Bug report
+description: Something doesn't work as it should. / Algo no funciona como debería.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! You can write in English or Spanish. / ¡Gracias! Puedes escribir en inglés o en español.
+
+        **A security problem? Don't report it here:** use *Report a vulnerability* in the Security tab (see SECURITY.md).
+
+        **Please don't post data about your home:** no real IP or MAC addresses, network (Wi-Fi) names, people's or devices' names, floor plans, passwords or keys. Replace them with `192.0.2.x` and `00:00:5E:00:53:xx`.
+  - type: input
+    id: version
+    attributes:
+      label: Tonatiuh version
+      description: '`sudo tonatiuh estado` shows it ("Tonatiuh 0.3.0 in …")'
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: instalacion
+    attributes:
+      label: Install method
+      options:
+        - Release package (instalar.sh)
+        - Raspberry Pi SD card image
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: System
+      description: Linux distribution and version with its architecture (amd64 or arm64), or the Raspberry Pi model. Docker or Podman, if you know.
+      placeholder: "Debian 13 arm64, Docker / Raspberry Pi 5, 8 GB"
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open "On your network"
+        2. Click on …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: What you expected and what happened instead
+      description: Screenshots help; blur anything about your home first.
+    validations:
+      required: true
+  - type: textarea
+    id: estado
+    attributes:
+      label: Output of `sudo tonatiuh estado`
+      description: |
+        **Before pasting, remove personal data:** the one-time code and the certificate fingerprint if it shows them, and any IP or MAC address, host name or path with your name in it.
+        If a service is failing, `sudo tonatiuh registro <service>` shows its log; remove personal data from it too.
+      render: text
+  - type: textarea
+    id: mas
+    attributes:
+      label: Anything else
+      description: Browser, the device involved (brand and model only), when it started, whether it happens every time.
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed personal data (addresses, names, codes, keys) from everything above.
+          required: true

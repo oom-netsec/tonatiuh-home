@@ -1,0 +1,21 @@
+{
+  "/rest/system/identity": {"name": "router"},
+  "/rest/system/resource": {"uptime": "1d2h3m4s", "version": "7.25.3 (stable)", "board-name": "Made-up RB", "architecture-name": "x86_64", "cpu-load": "1"},
+  "/rest/ip/dhcp-server/lease": [
+    {".id": "*1", "address": "192.0.2.21", "mac-address": "00:00:5E:00:53:21", "host-name": "laptop", "status": "bound", "dynamic": "true"},
+    {".id": "*2", "address": "192.0.2.22", "mac-address": "00:00:5E:00:53:22", "status": "bound", "dynamic": "true"},
+    {".id": "*3", "address": "192.0.2.40", "mac-address": "00:00:5E:00:53:40", "status": "waiting", "dynamic": "false", "host-name": "printer"}
+  ],
+  "/rest/interface": [
+    {".id": "*1", "name": "ether1", "type": "ether", "running": "true", "disabled": "false", "rx-byte": "1000000", "tx-byte": "2000000", "rx-error": "0", "tx-error": "0"},
+    {".id": "*2", "name": "ether2", "type": "ether", "running": "false", "disabled": "true", "rx-byte": "0", "tx-byte": "0", "rx-error": "0", "tx-error": "0"},
+    {".id": "*3", "name": "bridge", "type": "bridge", "running": "true", "disabled": "false", "rx-byte": "5", "tx-byte": "5", "rx-error": "0", "tx-error": "0"},
+    {".id": "*4", "name": "lo", "type": "loopback", "running": "true", "disabled": "false", "rx-byte": "5", "tx-byte": "5"}
+  ],
+  "/rest/interface/wifi/registration-table": [
+    {".id": "*1", "interface": "wifi1", "mac-address": "00:00:5E:00:53:21", "signal": "-58", "band": "5ghz-ax"}
+  ],
+  "/rest/caps-man/registration-table": [
+    {".id": "*1", "interface": "cap-wifi2", "mac-address": "00:00:5E:00:53:23", "rx-signal": "-66", "band": "2ghz-n"}
+  ]
+}

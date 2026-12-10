@@ -790,6 +790,23 @@ error.floor_plan.floors: {data: {reason: string}, text: "Los pisos no son válid
 error.floor_plan.no_background: {data: {}, text: "Ese piso no tiene fondo"}
 error.floor_plan.floor_not_found: {data: {}, text: "Ese piso no existe"}
 error.floor_plan.too_many_floors: {data: {n: integer}, text: {one: "A lo más {n} piso", other: "A lo más {n} pisos"}}
+connector.unknowns.openwrt.0: {data: {}, text: "Sin la ACL de solo lectura de rpcd para su usuario, nada"}
+connector.unknowns.openwrt.1: {data: {}, text: "Las radios Wi-Fi no se han verificado en el software del fabricante (las VMs del laboratorio no tienen)"}
+connector.field.openwrt_url: {data: {}, text: "Dirección del OpenWrt, por ejemplo https://192.0.2.1"}
+connector.field.openwrt_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
+connector.secret.openwrt_user: {data: {}, text: "Usuario de solo lectura del OpenWrt (rpcd)"}
+connector.secret.openwrt_password: {data: {}, text: "Contraseña de ese usuario"}
+connector.unknowns.mikrotik.0: {data: {}, text: "RouterOS 6 (no tiene REST)"}
+connector.unknowns.mikrotik.1: {data: {}, text: "Las radios Wi-Fi no se han verificado en el software del fabricante (las VMs del laboratorio no tienen)"}
+connector.field.mikrotik_url: {data: {}, text: "Dirección del RouterOS, por ejemplo https://192.0.2.1"}
+connector.field.mikrotik_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
+connector.secret.mikrotik_user: {data: {}, text: "Usuario de solo lectura del RouterOS (read y rest-api)"}
+connector.secret.mikrotik_password: {data: {}, text: "Contraseña de ese usuario"}
+connector.unknowns.opnsense.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
+connector.field.opnsense_url: {data: {}, text: "Dirección del OPNsense, por ejemplo https://192.0.2.1"}
+connector.field.opnsense_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del firewall"}
+connector.secret.opnsense_key: {data: {}, text: "Llave de API del usuario lector"}
+connector.secret.opnsense_secret: {data: {}, text: "Secreto de API de esa llave"}
 
 # Equipos soportados (devices.yaml)
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}
@@ -823,7 +840,7 @@ device.tplink_archer.sees.1: {data: {}, text: "La WAN del router y su tráfico"}
 device.tplink_archer.misses.0: {data: {}, text: "Otros modelos Archer: solo se conoce la página del AXE75"}
 device.tplink_archer.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
 device.tplink_archer.steps.0: {data: {}, text: "Ten a la mano la contraseña de la página del router"}
-device.tplink_archer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tplink_archer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
 device.tplink_jetstream.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.tplink_jetstream.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.tplink_jetstream.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -873,7 +890,7 @@ device.netgear_router.sees.1: {data: {}, text: "El tráfico de internet"}
 device.netgear_router.misses.0: {data: {}, text: "Qué modelos y firmware responden: cambia con cada uno"}
 device.netgear_router.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
 device.netgear_router.steps.0: {data: {}, text: "Ten a la mano la contraseña de administrador del router"}
-device.netgear_router.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.netgear_router.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
 device.mikrotik.sees.0: {data: {}, text: "Arrendamientos DHCP e interfaces"}
 device.mikrotik.sees.1: {data: {}, text: "Clientes Wi-Fi y de CAPsMAN"}
 device.mikrotik.sees.2: {data: {}, text: "CPU, memoria y tiempo encendido"}
@@ -978,19 +995,25 @@ device.rtsp_camera.steps.1: {data: {}, text: "Agrega la cámara en Tonatiuh con 
 device.ipp_printer.sees.0: {data: {}, text: "Estado, tinta o tóner y papel"}
 device.ipp_printer.misses.0: {data: {}, text: "Los trabajos de impresión y su contenido: no se leen"}
 device.ipp_printer.steps.0: {data: {}, text: "Asegúrate de que IPP esté activo (casi siempre lo está)"}
-device.ipp_printer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
-device.bambu.sees.0: {data: {}, text: "Avance de la impresión, temperaturas y la portada de la cámara"}
-device.bambu.misses.0: {data: {}, text: "La versión (habría que mandarle un comando)"}
-device.bambu.steps.0: {data: {}, text: "Activa el modo LAN y copia el código de acceso"}
-device.bambu.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
-device.pc_agent.sees.0: {data: {}, text: "CPU, memoria, disco, temperatura y tiempo encendido"}
-device.pc_agent.misses.0: {data: {}, text: "Nada fuera de lo que dice agents.yaml: no ejecuta comandos"}
-device.pc_agent.steps.0: {data: {}, text: "En «Agregar aparato», crea un agente y copia su línea"}
-device.pc_agent.steps.1: {data: {}, text: "Corre esa línea en la PC"}
+device.ipp_printer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}
+device.bambu.sees.0: {data: {}, text: "Avance de la impresión, temperaturas y la vista previa del trabajo"}
+device.bambu.misses.0: {data: {}, text: "Va por el MQTT de la nube de Bambu, no por el modo LAN: sale a internet"}
+device.bambu.misses.1: {data: {}, text: "El token de Bambu no separa leer de escribir: Tonatiuh solo lee con él, y la luz es su única escritura, por el ejecutor"}
+device.bambu.misses.2: {data: {}, text: "La versión (habría que mandarle un comando)"}
+device.bambu.steps.0: {data: {}, text: "Necesitas tres cosas: el UID de tu cuenta de la nube de Bambu (solo dígitos), el número de serie de la impresora y un token de acceso"}
+device.bambu.steps.1: {data: {}, text: "Tonatiuh no consigue el token por ti; una fuente conocida es una integración Bambu Lab de Home Assistant en la que ya iniciaste sesión"}
+device.bambu.steps.2: {data: {}, text: "En «Agregar aparato», escríbelos y presiona «Probar»"}
+device.bambu.steps.3: {data: {}, text: "Si la nube rechaza el token, el panel te dice que vuelvas a enlazar la impresora"}
+device.pc_agent.sees.0: {data: {}, text: "CPU, memoria, discos, tiempo encendido, los servicios que elijas y parches pendientes"}
+device.pc_agent.misses.0: {data: {}, text: "Tonatiuh todavía no trae un agente: la PC necesita uno que publique lo que dice agents.yaml"}
+device.pc_agent.misses.1: {data: {}, text: "Nada fuera de lo que dice agents.yaml: no ejecuta comandos"}
+device.pc_agent.steps.0: {data: {}, text: "Enciende el conector «agent» (no necesita campos)"}
+device.pc_agent.steps.1: {data: {}, text: "En la página del aparato, crea su credencial de agente con el PIN: la contraseña se ve una sola vez"}
+device.pc_agent.steps.2: {data: {}, text: "Configura el agente en la PC con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883)"}
 device.upnp_modem.sees.0: {data: {}, text: "Estado y tráfico de la WAN"}
 device.upnp_modem.misses.0: {data: {}, text: "Los equipos conectados: UPnP no los lista"}
 device.upnp_modem.steps.0: {data: {}, text: "Asegúrate de que UPnP esté activo en el módem"}
-device.upnp_modem.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.upnp_modem.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}
 device.syslog_sender.sees.0: {data: {}, text: "Sus mensajes de registro, conforme llegan"}
 device.syslog_sender.misses.0: {data: {}, text: "Lo que no mandan"}
 device.syslog_sender.steps.0: {data: {}, text: "Apunta el syslog del equipo a la dirección de Tonatiuh (UDP)"}

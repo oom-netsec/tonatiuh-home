@@ -1,9 +1,12 @@
 package server
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
 	"tonatiuh/backend/internal/devices"
+	"tonatiuh/backend/internal/reading"
 )
 
 // 0.4: the supported-device catalog, read only, for whoever is signed in; an upcoming connector shows as not available.
@@ -27,7 +30,7 @@ func TestSupportedDevices(t *testing.T) {
 	if x := l[by["cisco_ewc"]]; !x.Available || x.Connector != "cisco-ewc" || x.Verified != nil || x.Texts["misses.0"].Key != "device.cisco_ewc.misses.0" || x.Texts["steps.2"].Key != "device.cisco_ewc.steps.2" || len(x.Steps) != 3 {
 		t.Errorf("%+v", x)
 	}
-	if x := l[by["openwrt"]]; x.Available || x.Verified != nil {
+	if x := l[by["tplink_omada"]]; x.Available || x.Verified != nil {
 		t.Errorf("upcoming: %+v", x)
 	}
 	if x := l[by["upnp_modem"]]; x.Verified == nil || x.Verified.Level != "hardware" || x.Verified.Tonatiuh == "" {
@@ -80,12 +83,39 @@ func TestNeighborSaysVia(t *testing.T) {
 	}
 }
 
-// Routers and controllers: none is compiled in yet, so there is nothing to list (never a made-up entry).
-func TestNetworkControllersEmptyUntilBuilt(t *testing.T) {
+// Routers and controllers: only those that run or have delivered; their reading as it came, with when.
+func TestNetworkControllers(t *testing.T) {
 	b := newBench(t)
-	var l []any
+	var l []struct {
+		Connector string
+		When      *time.Time
+		Error     *string
+		Data      *struct {
+			Clients []struct {
+				Mac       string
+				Ip        *string
+				LeaseOnly bool
+			}
+			DroppedNoMac int
+		}
+	}
 	b.good(req{method: "GET", rpath: "/api/v1/network/controllers", role: "wall"}, &l)
 	if l == nil || len(l) != 0 {
 		t.Fatal(l)
+	}
+	ip := "192.0.2.21"
+	d := reading.NewNetworkData()
+	d.Clients, d.DroppedNoMac = []reading.NetClient{{MAC: "00:00:5e:00:53:21", IP: &ip, LeaseOnly: true}}, 1
+	j, _ := json.Marshal(d)
+	if _, err := b.v.Receive(ctx, reading.Batch{Source: "openwrt", When: b.now(), EveryS: 30, Data: j}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.v.Receive(ctx, reading.Batch{Source: "mikrotik", When: b.now(), EveryS: 30, Error: "MikroTik did not answer in 5 s"}); err != nil {
+		t.Fatal(err)
+	}
+	b.good(req{method: "GET", rpath: "/api/v1/network/controllers", role: "viewer"}, &l)
+	if len(l) != 2 || l[0].Connector != "openwrt" || l[0].When == nil || l[0].Data == nil || l[0].Data.Clients[0].Mac != "00:00:5e:00:53:21" || !l[0].Data.Clients[0].LeaseOnly || l[0].Data.DroppedNoMac != 1 ||
+		l[1].Connector != "mikrotik" || l[1].Data != nil || l[1].Error == nil {
+		t.Fatalf("%+v", l)
 	}
 }

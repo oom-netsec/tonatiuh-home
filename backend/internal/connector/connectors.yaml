@@ -191,6 +191,44 @@ connectors:
     - PoE power per port (POWER-ETHERNET has only its state and class)
     - Which client is on Wi-Fi and its signal
     - 'With v2c: the community travels in clear text'
+  openwrt:
+    version: 0.1.0
+    sources: [openwrt]
+    discovers: [macs]
+    recognizes: [{brand: OpenWrt, model: OpenWrt and GL.iNet over ubus (rpcd), how: configuration}]
+    configuration:
+      collector: {openwrt.url: url, openwrt.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [OPENWRT_USER, OPENWRT_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Without the read-only rpcd ACL for its user, nothing
+    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
+  mikrotik:
+    version: 0.1.0
+    sources: [mikrotik]
+    discovers: [macs]
+    recognizes: [{brand: MikroTik, model: RouterOS 7 over REST, how: configuration}]
+    configuration:
+      collector: {mikrotik.url: url, mikrotik.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [MIKROTIK_USER, MIKROTIK_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - RouterOS 6 (it has no REST)
+    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
+  opnsense:
+    version: 0.1.0
+    sources: [opnsense]
+    discovers: [macs]
+    recognizes: [{brand: OPNsense, model: OPNsense over its REST API with a key, how: configuration}]
+    configuration:
+      collector: {opnsense.url: url, opnsense.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [OPNSENSE_KEY, OPNSENSE_SECRET]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
   probes:
     version: 0.1.0
     sources: [probes]
@@ -275,32 +313,6 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  openwrt:
-    version: 0.1.0
-    sources: [openwrt]
-    discovers: [macs]
-    recognizes: [{brand: OpenWrt, model: OpenWrt and GL.iNet over ubus (rpcd), how: configuration}]
-    configuration:
-      collector: {openwrt.url: url, openwrt.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: [OPENWRT_USER, OPENWRT_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - Without the read-only rpcd ACL for its user, nothing
-    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
-  mikrotik:
-    version: 0.1.0
-    sources: [mikrotik]
-    discovers: [macs]
-    recognizes: [{brand: MikroTik, model: RouterOS 7 over REST, how: configuration}]
-    configuration:
-      collector: {mikrotik.url: url, mikrotik.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: [MIKROTIK_USER, MIKROTIK_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - RouterOS 6 (it has no REST)
-    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
   unifi:
     version: 0.1.0
     sources: [unifi]
@@ -327,18 +339,6 @@ upcoming:
     unknowns:
     - 'The Viewer role keeps one write: «statics», its own statistics view'
     - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
-  opnsense:
-    version: 0.1.0
-    sources: [opnsense]
-    discovers: [macs]
-    recognizes: [{brand: OPNsense, model: OPNsense over its REST API with a key, how: configuration}]
-    configuration:
-      collector: {opnsense.url: url, opnsense.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: [OPNSENSE_KEY, OPNSENSE_SECRET]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
   tr064:
     version: 0.1.0
     sources: [tr064]

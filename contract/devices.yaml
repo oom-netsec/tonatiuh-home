@@ -10,7 +10,7 @@ rules:
 - "A device with no possible integration is still seen by discovery, and its entry says exactly that"
 levels: [hardware, vendor_software, recorded, community]
 # Connectors of phase B (0.4) not compiled in yet: their entries show, with nothing verified.
-upcoming: [openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear]
+upcoming: [unifi, omada, tr064, netgear]
 devices:
   cisco_ios:
     brand: "Cisco"
@@ -79,7 +79,7 @@ devices:
     - "It has no read-only user: the admin password is used, and only to read"
     steps:
     - "Have the router's web password at hand"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the admin password, then press “Test”"
   tplink_jetstream:
     brand: "TP-Link"
     family: "JetStream and Omada switches (standalone)"
@@ -201,7 +201,7 @@ devices:
     - "It has no read-only user: the admin password is used, and only to read"
     steps:
     - "Have the router's admin password at hand"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the admin password, then press “Test”"
   mikrotik:
     brand: "MikroTik"
     family: "RouterOS 7 (routers, CHR and CRS in router mode)"
@@ -451,33 +451,39 @@ devices:
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test”"
   bambu:
     brand: "Bambu Lab"
-    family: "3D printers in LAN mode"
+    family: "3D printers linked to a Bambu account"
     models: ["X1*", "P1*", "A1*"]
     connector: bambu
     guide: docs/devices/printers.md#bambu
     sees:
-    - "Print progress, temperatures and the camera cover"
+    - "Print progress, temperatures and the preview of the job"
     misses:
+    - "It goes through the Bambu cloud's MQTT, not LAN mode: it reaches the internet"
+    - "Bambu's token does not separate reading from writing: Tonatiuh only reads with it, and the light is its one write, through the executor"
     - "The version (it would need a command sent)"
     steps:
-    - "Turn on LAN mode and copy the access code"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "You need three things: your Bambu cloud account's UID (digits only), the printer's serial number and an access token"
+    - "Tonatiuh does not get the token for you; one known source is a Home Assistant Bambu Lab integration you are already logged in to"
+    - "In “Add device”, fill them in, then press “Test”"
+    - "If the cloud rejects the token, the panel says to link the printer again"
   pc_agent:
     brand: "any"
-    family: "PCs and servers with the Tonatiuh agent"
+    family: "PCs and servers with an agent"
     models: ["*"]
     connector: agent
     guide: docs/devices/pcs.md#agent
     sees:
-    - "CPU, memory, disk, temperature and uptime"
+    - "CPU, memory, disks, uptime, the services you chose and pending patches"
     misses:
-    - "Nothing beyond what agents.yaml lists: it runs no commands"
+    - "Tonatiuh ships no agent yet: the PC needs one that publishes what agents.yaml says"
+    - "Nothing beyond agents.yaml: it runs no commands"
     steps:
-    - "In “Add device”, create an agent and copy its line"
-    - "Run that line on the PC"
+    - "Turn on the “agent” connector (no fields needed)"
+    - "In the device's page, create its agent credential with the PIN: the password is shown only once"
+    - "Set up the agent on the PC with that credential and Tonatiuh's broker (MQTT over TLS, port 8883)"
   upnp_modem:
     brand: "any"
     family: "Modems and routers with UPnP IGD"
@@ -491,7 +497,7 @@ devices:
     - "Connected devices: UPnP does not list them"
     steps:
     - "Make sure UPnP is on in the modem"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test”"
   syslog_sender:
     brand: "any"
     family: "Devices that send syslog"

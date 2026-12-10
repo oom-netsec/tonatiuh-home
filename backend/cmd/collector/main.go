@@ -33,7 +33,10 @@ import (
 	"tonatiuh/backend/internal/logging"
 	"tonatiuh/backend/internal/modules/cisco"
 	"tonatiuh/backend/internal/modules/home"
+	"tonatiuh/backend/internal/modules/mikrotik"
 	netmod "tonatiuh/backend/internal/modules/net"
+	"tonatiuh/backend/internal/modules/openwrt"
+	"tonatiuh/backend/internal/modules/opnsense"
 	"tonatiuh/backend/internal/modules/snmpswitch"
 	"tonatiuh/backend/internal/modules/tplink"
 	"tonatiuh/backend/internal/mqtt"
@@ -68,6 +71,18 @@ type config struct {
 			Version string `json:"version,omitempty"` // v3 (also if missing) | v2c
 		} `json:"devices"`
 	} `json:"snmp"` // SNMP_<KEY>_USER, _AUTH, _PRIV (v3) or SNMP_<KEY>_COMMUNITY (v2c)
+	OpenWrt *struct {
+		URL         string `json:"url"`
+		Fingerprint string `json:"fingerprint,omitempty"`
+	} `json:"openwrt"` // OPENWRT_USER, OPENWRT_PASSWORD
+	MikroTik *struct {
+		URL         string `json:"url"`
+		Fingerprint string `json:"fingerprint,omitempty"`
+	} `json:"mikrotik"` // MIKROTIK_USER, MIKROTIK_PASSWORD
+	OPNsense *struct {
+		URL         string `json:"url"`
+		Fingerprint string `json:"fingerprint,omitempty"`
+	} `json:"opnsense"` // OPNSENSE_KEY, OPNSENSE_SECRET
 	EWC *struct {
 		URL         string `json:"url"`
 		Fingerprint string `json:"fingerprint"`
@@ -231,7 +246,7 @@ type builder struct {
 var share = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
 // order in which they are built (the usual one: parity compares it); they are the ones in connectors.yaml.
-var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "discovery"}
+var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "openwrt", "mikrotik", "opnsense", "discovery"}
 
 var factoryDefault = func(config) bool { return true } // 0.1: they run without a block
 
@@ -395,6 +410,27 @@ var builders = map[string]builder{
 			r = append(r, readSwitch(x.Key, snmpDevice(x.Key, x.Host, x.Port, x.Version == "v2c", s)))
 		}
 		return r, nil
+	}},
+	"openwrt": {func(c config) bool { return c.OpenWrt != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		r, err := openwrt.New(c.OpenWrt.URL, c.OpenWrt.Fingerprint, s["OPENWRT_USER"].Value(), s["OPENWRT_PASSWORD"].Value(), time.Now)
+		if err != nil {
+			return nil, err
+		}
+		return []collector.Module{{Source: "openwrt", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+	}},
+	"mikrotik": {func(c config) bool { return c.MikroTik != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		r, err := mikrotik.New(c.MikroTik.URL, c.MikroTik.Fingerprint, s["MIKROTIK_USER"].Value(), s["MIKROTIK_PASSWORD"].Value(), time.Now)
+		if err != nil {
+			return nil, err
+		}
+		return []collector.Module{{Source: "mikrotik", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+	}},
+	"opnsense": {func(c config) bool { return c.OPNsense != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		r, err := opnsense.New(c.OPNsense.URL, c.OPNsense.Fingerprint, s["OPNSENSE_KEY"].Value(), s["OPNSENSE_SECRET"].Value(), time.Now)
+		if err != nil {
+			return nil, err
+		}
+		return []collector.Module{{Source: "opnsense", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
 	}},
 	"dahua": {cameras, nil},
 	"onvif": {cameras, nil},

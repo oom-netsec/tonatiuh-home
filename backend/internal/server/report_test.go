@@ -105,6 +105,7 @@ func TestReportOfThatAlreadyNotKnows(t *testing.T) {
 	if _, err := b.s.incidentsOf(c, m, b.now(), nil); !errors.Is(err, context.Canceled) {
 		t.Error("not cut short", err)
 	}
+	incidentsLimit = 5 * time.Minute // «with time»: 200 000 lines under -race on a loaded machine can take longer than production's 8 s
 	if i, err := b.s.incidentsOf(ctx, m, b.now(), nil); err != nil || i == nil {
 		t.Error(i, err)
 	}

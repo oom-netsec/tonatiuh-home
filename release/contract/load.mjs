@@ -1,10 +1,12 @@
 // Reads the contract and resolves references. Used by the tests and the simulator.
+// CONTRACT_ROOT points at another checkout's root (its contract/ folder is read); by default, this repository's.
 import { readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 
-export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-export const read = (r) => readFileSync(ROOT + r, "utf8");
+export const CONTRACT = resolve(process.env.CONTRACT_ROOT || fileURLToPath(new URL("../../", import.meta.url)), "contract") + "/";
+export const read = (r) => readFileSync(CONTRACT + r, "utf8");
 export const yaml = (r) => YAML.parse(read(r));
 export const METHODS = ["get", "post", "put", "patch", "delete"];
 
@@ -26,4 +28,4 @@ export function goodResponse(op) {   // [status, JSON content | null] of the suc
   return [Number(c), op.responses[c]?.content?.["application/json"]?.schema || null];
 }
 
-export const examples = () => readdirSync(ROOT + "contrato/ejemplos").filter((f) => f.endsWith(".json"));
+export const examples = () => readdirSync(CONTRACT + "examples").filter((f) => f.endsWith(".json"));

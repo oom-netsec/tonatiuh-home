@@ -10,7 +10,7 @@ rules:
 - "A device with no possible integration is still seen by discovery, and its entry says exactly that"
 levels: [hardware, vendor_software, recorded, community]
 # Connectors of phase B (0.4) not compiled in yet: their entries show, with nothing verified.
-upcoming: [unifi, omada, tr064, netgear]
+upcoming: []
 devices:
   cisco_ios:
     brand: "Cisco"
@@ -105,6 +105,7 @@ devices:
     family: "Omada controller (software, OC hardware controller or gateway)"
     models: ["Omada*", "OC*", "ER*"]
     connector: omada
+    verified: {level: vendor_software, testedOn: "Omada Network Application 6.3.0.112, in a VM: token, Viewer role and site (nothing adopted)", tonatiuh: "0.4"}
     guide: docs/devices/tp-link.md#omada
     sees:
     - "Clients, with their AP or port and signal"
@@ -207,6 +208,7 @@ devices:
     family: "RouterOS 7 (routers, CHR and CRS in router mode)"
     models: ["*"]
     connector: mikrotik
+    verified: {level: vendor_software, testedOn: "RouterOS 7.25.3 (CHR, in a VM)", tonatiuh: "0.4"}
     guide: docs/devices/mikrotik.md#routeros
     sees:
     - "DHCP leases and interfaces"
@@ -216,7 +218,7 @@ devices:
     - "RouterOS 6: it has no REST API"
     - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
     steps:
-    - "Create a group with only read and rest-api, and a user in it"
+    - "Create a group with only read, api and rest-api (without api, REST answers nothing), and a user in it"
     - "Turn on the www-ssl service"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   ubiquiti_unifi:
@@ -224,6 +226,7 @@ devices:
     family: "UniFi Network (application or console)"
     models: ["*"]
     connector: unifi
+    verified: {level: vendor_software, testedOn: "UniFi Network 10.6.109 application, in a VM: login, role and site (nothing adopted)", tonatiuh: "0.4"}
     guide: docs/devices/ubiquiti.md#unifi
     sees:
     - "Clients, with their AP or switch port"
@@ -259,6 +262,7 @@ devices:
     family: "OpenWrt routers"
     models: ["*"]
     connector: openwrt
+    verified: {level: vendor_software, testedOn: "OpenWrt 25.12.6 (x86-64, in a VM)", tonatiuh: "0.4"}
     guide: docs/devices/openwrt.md#openwrt
     sees:
     - "DHCP clients"
@@ -289,12 +293,14 @@ devices:
     family: "OPNsense firewalls"
     models: ["*"]
     connector: opnsense
+    verified: {level: vendor_software, testedOn: "OPNsense 26.7 (nano image, in a VM)", tonatiuh: "0.4"}
     guide: docs/devices/opnsense.md#opnsense
     sees:
-    - "DHCP leases"
-    - "Interfaces, gateways and their state"
+    - "DHCP leases (Dnsmasq)"
+    - "Interfaces with their state and speed, the WAN among them"
     misses:
     - "There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq"
+    - "Traffic rates and gateway status: outside the guide's privileges"
     steps:
     - "Create a user with only the privileges the guide lists, and an API key for it"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"

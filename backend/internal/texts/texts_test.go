@@ -1,6 +1,7 @@
 package texts_test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -129,5 +130,14 @@ func TestReview(t *testing.T) {
 	a := texts.Texts{}.Con("a", texts.T("error.pin.missing"))
 	if b := a.Con("b", texts.T("error.pin.missing")); len(a) != 1 || len(b) != 2 {
 		t.Error(a, b)
+	}
+}
+
+// English uses English quotes: «» belong to the Spanish translation (the contract test says the same; this one runs in backend CI).
+func TestEnglishHasNoGuillemets(t *testing.T) {
+	for k, e := range catalog.Read() {
+		if s := fmt.Sprint(e.Text); strings.ContainsAny(s, "«»") {
+			t.Errorf("%s: %s", k, s)
+		}
 	}
 }

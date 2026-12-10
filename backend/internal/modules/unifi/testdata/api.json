@@ -1,0 +1,17 @@
+{
+  "/api/s/default/stat/sysinfo": {"meta": {"rc": "ok"}, "data": [{"version": "10.6.109", "hostname": "controller", "name": "Home", "uptime": 86400}]},
+  "/api/s/default/stat/sta": {"meta": {"rc": "ok"}, "data": [
+    {"mac": "00:00:5e:00:53:21", "ip": "192.0.2.21", "hostname": "laptop", "is_wired": false, "ap_mac": "00:00:5e:00:53:a1", "radio": "na", "signal": -58, "essid": "Home"},
+    {"mac": "00:00:5e:00:53:22", "ip": "192.0.2.22", "name": "Desk PC", "hostname": "desk", "is_wired": true, "sw_mac": "00:00:5e:00:53:b1", "sw_port": 5},
+    {"mac": "00:00:5e:00:53:23", "is_wired": false, "ap_mac": "00:00:5e:00:53:a1", "radio": "ng", "signal": -70},
+    {"ip": "192.0.2.24", "hostname": "no-mac"}
+  ]},
+  "/api/s/default/stat/device": {"meta": {"rc": "ok"}, "data": [
+    {"mac": "00:00:5e:00:53:a1", "name": "AP Hall", "model": "U6LR", "type": "uap", "num_sta": 2, "state": 1},
+    {"mac": "00:00:5e:00:53:b1", "name": "Switch", "model": "USL8LP", "type": "usw", "state": 1, "port_table": [
+      {"port_idx": 1, "name": "Port 1", "up": true, "speed": 1000, "poe_enable": true, "poe_power": "3.2"},
+      {"port_idx": 5, "name": "Port 5", "up": true, "speed": 100, "poe_enable": false},
+      {"port_idx": 8, "name": "Port 8", "up": false, "speed": 0}
+    ]}
+  ]}
+}

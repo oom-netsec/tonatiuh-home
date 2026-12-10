@@ -58,6 +58,8 @@ func (r *Reader) get(ctx context.Context, p string, into any) error {
 			return errors.New("RouterOS didn't accept the user or password")
 		case strings.Contains(err.Error(), "answered 400") || strings.Contains(err.Error(), "answered 404"):
 			return fmt.Errorf("%s: %w", p, errMissing)
+		case strings.Contains(err.Error(), "answered 500"): // what RouterOS 7.25.3 answers a user whose group lacks api (lab)
+			return fmt.Errorf("%s answered 500: the user's group needs read, api and rest-api", p)
 		}
 		return err
 	}

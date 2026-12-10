@@ -229,6 +229,60 @@ connectors:
     limit: {readingKb: 512, minIntervalS: 30}
     unknowns:
     - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
+    - 'Traffic rates and gateway status: outside the guide''s privileges (OPNsense answers 403)'
+  unifi:
+    version: 0.1.0
+    sources: [unifi]
+    discovers: [macs]
+    recognizes: [{brand: Ubiquiti, model: UniFi Network application or console, how: configuration}]
+    configuration:
+      collector: {unifi.url: url, unifi.fingerprint: 'fingerprint?', unifi.site: 'text?'}
+    secrets:
+      collector: [UNIFI_USER, UNIFI_PASSWORD]
+    limit: {readingKb: 1024, minIntervalS: 30}
+    unknowns:
+    - Cloud-only setups (no local console)
+    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+  omada:
+    version: 0.1.0
+    sources: [omada]
+    discovers: [macs]
+    recognizes: [{brand: TP-Link, model: Omada controller over OpenAPI (client credentials), how: configuration}]
+    configuration:
+      collector: {omada.url: url, omada.fingerprint: 'fingerprint?', omada.id: text}
+    secrets:
+      collector: [OMADA_CLIENT_ID, OMADA_CLIENT_SECRET]
+    limit: {readingKb: 1024, minIntervalS: 30}
+    unknowns:
+    - 'The Viewer role keeps one write: “statics”, its own statistics view'
+    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+  tr064:
+    version: 0.1.0
+    sources: [tr064]
+    discovers: [macs]
+    recognizes: [{brand: AVM, model: FRITZ!Box over TR-064, how: configuration}, {brand: any, model: router with TR-064, how: configuration}]
+    configuration:
+      collector: {tr064.url: url, tr064.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: ['TR064_USER?', TR064_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Built from the public specification; no real responses recorded yet
+    - Many providers turn TR-064 off
+  netgear:
+    version: 0.1.0
+    sources: [netgear]
+    discovers: [macs]
+    recognizes: [{brand: Netgear, model: Nighthawk and Orbi over their SOAP interface, how: configuration}]
+    configuration:
+      collector: {netgear.url: url, netgear.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: ['NETGEAR_USER?', NETGEAR_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Built from the public specification; no real responses recorded yet
+    - Which models and firmware answer changes with each one
+    - 'It has no read-only user: the admin password is used, and only to read'
   probes:
     version: 0.1.0
     sources: [probes]
@@ -313,56 +367,3 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  unifi:
-    version: 0.1.0
-    sources: [unifi]
-    discovers: [macs]
-    recognizes: [{brand: Ubiquiti, model: UniFi Network application or console, how: configuration}]
-    configuration:
-      collector: {unifi.url: url, unifi.fingerprint: 'fingerprint?', unifi.site: 'text?'}
-    secrets:
-      collector: [UNIFI_USER, UNIFI_PASSWORD]
-    limit: {readingKb: 1024, minIntervalS: 30}
-    unknowns:
-    - Cloud-only setups (no local console)
-    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
-  omada:
-    version: 0.1.0
-    sources: [omada]
-    discovers: [macs]
-    recognizes: [{brand: TP-Link, model: Omada controller over OpenAPI (client credentials), how: configuration}]
-    configuration:
-      collector: {omada.url: url, omada.fingerprint: 'fingerprint?', omada.id: text}
-    secrets:
-      collector: [OMADA_CLIENT_ID, OMADA_CLIENT_SECRET]
-    limit: {readingKb: 1024, minIntervalS: 30}
-    unknowns:
-    - 'The Viewer role keeps one write: «statics», its own statistics view'
-    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
-  tr064:
-    version: 0.1.0
-    sources: [tr064]
-    discovers: [macs]
-    recognizes: [{brand: AVM, model: FRITZ!Box over TR-064, how: configuration}, {brand: any, model: router with TR-064, how: configuration}]
-    configuration:
-      collector: {tr064.url: url, tr064.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: ['TR064_USER?', TR064_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - Built from the public specification; no real responses recorded yet
-    - Many providers turn TR-064 off
-  netgear:
-    version: 0.1.0
-    sources: [netgear]
-    discovers: [macs]
-    recognizes: [{brand: Netgear, model: Nighthawk and Orbi over their SOAP interface, how: configuration}]
-    configuration:
-      collector: {netgear.url: url, netgear.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: ['NETGEAR_USER?', NETGEAR_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - Built from the public specification; no real responses recorded yet
-    - Which models and firmware answer changes with each one
-    - 'It has no read-only user: the admin password is used, and only to read'

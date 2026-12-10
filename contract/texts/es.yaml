@@ -803,12 +803,42 @@ connector.field.mikrotik_fingerprint: {data: {}, text: "Huella SHA-256 del certi
 connector.secret.mikrotik_user: {data: {}, text: "Usuario de solo lectura del RouterOS (read y rest-api)"}
 connector.secret.mikrotik_password: {data: {}, text: "Contraseña de ese usuario"}
 connector.unknowns.opnsense.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
+connector.unknowns.opnsense.1: {data: {}, text: "Las tasas de tráfico y el estado de los gateways: fuera de los privilegios de la guía (OPNsense contesta 403)"}
 connector.field.opnsense_url: {data: {}, text: "Dirección del OPNsense, por ejemplo https://192.0.2.1"}
 connector.field.opnsense_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del firewall"}
 connector.secret.opnsense_key: {data: {}, text: "Llave de API del usuario lector"}
 connector.secret.opnsense_secret: {data: {}, text: "Secreto de API de esa llave"}
+connector.unknowns.unifi.0: {data: {}, text: "Instalaciones solo en la nube (sin consola local)"}
+connector.unknowns.unifi.1: {data: {}, text: "Las radios Wi-Fi y los equipos adoptados no se han verificado en el software del fabricante (el laboratorio no tiene qué adoptar)"}
+connector.field.unifi_url: {data: {}, text: "Dirección de UniFi Network, por ejemplo https://192.0.2.5:8443"}
+connector.field.unifi_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
+connector.field.unifi_site: {data: {}, text: "Nombre del sitio; vacío, default"}
+connector.secret.unifi_user: {data: {}, text: "Administrador local con el rol View Only"}
+connector.secret.unifi_password: {data: {}, text: "Contraseña de ese administrador"}
+connector.unknowns.omada.0: {data: {}, text: "El rol Viewer conserva una escritura: «statics», su propia vista de estadísticas"}
+connector.unknowns.omada.1: {data: {}, text: "Las radios Wi-Fi y los equipos adoptados no se han verificado en el software del fabricante (el laboratorio no tiene qué adoptar)"}
+connector.field.omada_url: {data: {}, text: "Dirección del controlador Omada, por ejemplo https://192.0.2.5:8043"}
+connector.field.omada_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
+connector.field.omada_id: {data: {}, text: "ID del controlador (omadacId, en su página de Open API)"}
+connector.secret.omada_client_id: {data: {}, text: "Client ID de la aplicación de Open API (rol Viewer)"}
+connector.secret.omada_client_secret: {data: {}, text: "Client secret de esa aplicación"}
+connector.unknowns.tr064.0: {data: {}, text: "Hecho con la especificación pública; todavía sin respuestas reales grabadas"}
+connector.unknowns.tr064.1: {data: {}, text: "Muchos proveedores apagan TR-064"}
+connector.field.tr064_url: {data: {}, text: "Dirección de TR-064, por ejemplo http://192.0.2.1:49000 o https://192.0.2.1:49443"}
+connector.field.tr064_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
+connector.secret.tr064_user: {data: {}, text: "Usuario del router sin permisos de ajustes; vacío si no tiene"}
+connector.secret.tr064_password: {data: {}, text: "Contraseña de ese usuario"}
+connector.unknowns.netgear.0: {data: {}, text: "Hecho con descripciones públicas de esta interfaz; todavía sin respuestas reales grabadas"}
+connector.unknowns.netgear.1: {data: {}, text: "Qué modelos y firmware contestan cambia con cada uno"}
+connector.unknowns.netgear.2: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
+connector.field.netgear_url: {data: {}, text: "Dirección SOAP del router, por ejemplo http://192.0.2.1:5000"}
+connector.field.netgear_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
+connector.secret.netgear_user: {data: {}, text: "Usuario del router; vacío, admin"}
+connector.secret.netgear_password: {data: {}, text: "Contraseña de administrador del router"}
 
 # Equipos soportados (devices.yaml)
+device.brand.any: {data: {}, text: "Cualquier marca"}
+device.cisco_ios.family: {data: {}, text: "Switches Catalyst con IOS"}
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}
 device.cisco_ios.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.cisco_ios.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, las VLAN y los vecinos CDP"}
@@ -819,6 +849,7 @@ device.cisco_ios.misses.1: {data: {}, text: "Qué cliente está en Wi-Fi y su se
 device.cisco_ios.steps.0: {data: {}, text: "Crea un usuario SNMPv3 con authPriv y una vista de solo lectura"}
 device.cisco_ios.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.cisco_ios.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.cisco_small_business.family: {data: {}, text: "Switches Small Business y CBS"}
 device.cisco_small_business.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.cisco_small_business.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.cisco_small_business.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -829,18 +860,21 @@ device.cisco_small_business.steps.0: {data: {}, text: "Activa SNMP v3 con un usu
 device.cisco_small_business.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.cisco_small_business.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.cisco_small_business.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.cisco_ewc.family: {data: {}, text: "Controlador inalámbrico integrado Catalyst 9800 (EWC)"}
 device.cisco_ewc.sees.0: {data: {}, text: "Clientes Wi-Fi: en qué AP, en qué banda y su señal"}
 device.cisco_ewc.sees.1: {data: {}, text: "Los APs y sus vecinos"}
 device.cisco_ewc.misses.0: {data: {}, text: "Lo que entra por cable o por otro router"}
 device.cisco_ewc.steps.0: {data: {}, text: "Crea un usuario de solo lectura (privilegio 1) para RESTCONF"}
 device.cisco_ewc.steps.1: {data: {}, text: "Copia la huella del certificado del controlador"}
 device.cisco_ewc.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tplink_archer.family: {data: {}, text: "Routers Archer"}
 device.tplink_archer.sees.0: {data: {}, text: "Equipos conectados, por banda, con su nombre y dirección"}
 device.tplink_archer.sees.1: {data: {}, text: "La WAN del router y su tráfico"}
 device.tplink_archer.misses.0: {data: {}, text: "Otros modelos Archer: solo se conoce la página del AXE75"}
 device.tplink_archer.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
 device.tplink_archer.steps.0: {data: {}, text: "Ten a la mano la contraseña de la página del router"}
 device.tplink_archer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
+device.tplink_jetstream.family: {data: {}, text: "Switches JetStream y Omada (solos)"}
 device.tplink_jetstream.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.tplink_jetstream.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.tplink_jetstream.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -852,25 +886,30 @@ device.tplink_jetstream.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario
 device.tplink_jetstream.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.tplink_jetstream.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.tplink_jetstream.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tplink_omada.family: {data: {}, text: "Controlador Omada (software, controlador OC o gateway)"}
 device.tplink_omada.sees.0: {data: {}, text: "Clientes, con su AP o puerto y su señal"}
 device.tplink_omada.sees.1: {data: {}, text: "Los APs, switches y gateways que maneja el controlador"}
 device.tplink_omada.misses.0: {data: {}, text: "El rol Viewer conserva una escritura: «statics», su propia vista de estadísticas"}
 device.tplink_omada.misses.1: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.tplink_omada.steps.0: {data: {}, text: "En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer"}
 device.tplink_omada.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tplink_easy_smart.family: {data: {}, text: "Switches Easy Smart"}
 device.tplink_easy_smart.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.tplink_easy_smart.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.tplink_easy_smart.misses.0: {data: {}, text: "Sus puertos y tráfico: no tiene SNMP y su utilidad no es una interfaz que Tonatiuh pueda leer"}
 device.tplink_easy_smart.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
+device.tplink_deco.family: {data: {}, text: "Malla Deco"}
 device.tplink_deco.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.tplink_deco.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.tplink_deco.misses.0: {data: {}, text: "Sus clientes, puertos y tráfico: solo tiene app en la nube, sin interfaz local que Tonatiuh pueda leer"}
 device.tplink_deco.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
+device.tapo.family: {data: {}, text: "Cámaras Tapo"}
 device.tapo.sees.0: {data: {}, text: "El video en vivo, por RTSP"}
 device.tapo.sees.1: {data: {}, text: "Si responde"}
 device.tapo.misses.0: {data: {}, text: "La versión (habría que abrirle sesión)"}
 device.tapo.steps.0: {data: {}, text: "En la app Tapo, crea una cuenta de cámara (Ajustes avanzados)"}
 device.tapo.steps.1: {data: {}, text: "Agrega la cámara en Tonatiuh con esa cuenta"}
+device.netgear_managed.family: {data: {}, text: "Switches smart y administrables"}
 device.netgear_managed.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.netgear_managed.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.netgear_managed.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -881,30 +920,35 @@ device.netgear_managed.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario 
 device.netgear_managed.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.netgear_managed.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.netgear_managed.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.netgear_plus.family: {data: {}, text: "Switches Plus"}
 device.netgear_plus.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.netgear_plus.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.netgear_plus.misses.0: {data: {}, text: "Sus puertos y tráfico: los switches Plus no tienen SNMP"}
 device.netgear_plus.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
+device.netgear_router.family: {data: {}, text: "Routers Nighthawk y Orbi"}
 device.netgear_router.sees.0: {data: {}, text: "Equipos conectados, con su nombre y dirección"}
 device.netgear_router.sees.1: {data: {}, text: "El tráfico de internet"}
 device.netgear_router.misses.0: {data: {}, text: "Qué modelos y firmware responden: cambia con cada uno"}
 device.netgear_router.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
 device.netgear_router.steps.0: {data: {}, text: "Ten a la mano la contraseña de administrador del router"}
 device.netgear_router.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
+device.mikrotik.family: {data: {}, text: "RouterOS 7 (routers, CHR y CRS en modo router)"}
 device.mikrotik.sees.0: {data: {}, text: "Arrendamientos DHCP e interfaces"}
 device.mikrotik.sees.1: {data: {}, text: "Clientes Wi-Fi y de CAPsMAN"}
 device.mikrotik.sees.2: {data: {}, text: "CPU, memoria y tiempo encendido"}
 device.mikrotik.misses.0: {data: {}, text: "RouterOS 6: no tiene API REST"}
 device.mikrotik.misses.1: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
-device.mikrotik.steps.0: {data: {}, text: "Crea un grupo solo con read y rest-api, y un usuario en él"}
+device.mikrotik.steps.0: {data: {}, text: "Crea un grupo solo con read, api y rest-api (sin api, REST no contesta nada), y un usuario en él"}
 device.mikrotik.steps.1: {data: {}, text: "Activa el servicio www-ssl"}
 device.mikrotik.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.ubiquiti_unifi.family: {data: {}, text: "UniFi Network (aplicación o consola)"}
 device.ubiquiti_unifi.sees.0: {data: {}, text: "Clientes, con su AP o puerto del switch"}
 device.ubiquiti_unifi.sees.1: {data: {}, text: "Los APs, los switches y sus puertos"}
 device.ubiquiti_unifi.misses.0: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.ubiquiti_unifi.misses.1: {data: {}, text: "Instalaciones de Ubiquiti solo en la nube (sin consola local)"}
 device.ubiquiti_unifi.steps.0: {data: {}, text: "Crea un usuario local con el rol «View Only»"}
 device.ubiquiti_unifi.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.ubiquiti_switch.family: {data: {}, text: "EdgeSwitch y switches solos (SNMP)"}
 device.ubiquiti_switch.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.ubiquiti_switch.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.ubiquiti_switch.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -916,6 +960,7 @@ device.ubiquiti_switch.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario 
 device.ubiquiti_switch.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.ubiquiti_switch.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.ubiquiti_switch.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.openwrt.family: {data: {}, text: "Routers OpenWrt"}
 device.openwrt.sees.0: {data: {}, text: "Clientes DHCP"}
 device.openwrt.sees.1: {data: {}, text: "Clientes Wi-Fi con su señal"}
 device.openwrt.sees.2: {data: {}, text: "Interfaces y sistema"}
@@ -923,27 +968,33 @@ device.openwrt.misses.0: {data: {}, text: "Clientes y radios Wi-Fi: aún sin ver
 device.openwrt.misses.1: {data: {}, text: "Sin la ACL de rpcd para el usuario de Tonatiuh, no ve nada"}
 device.openwrt.steps.0: {data: {}, text: "Instala la ACL de solo lectura de rpcd de la guía y crea su usuario"}
 device.openwrt.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.glinet.family: {data: {}, text: "Routers GL.iNet (con OpenWrt dentro)"}
 device.glinet.sees.0: {data: {}, text: "Lo mismo que OpenWrt: clientes DHCP y Wi-Fi, interfaces y sistema"}
 device.glinet.misses.0: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.glinet.misses.1: {data: {}, text: "Solo por la interfaz de OpenWrt (LuCI/ubus), no por la página propia de GL.iNet"}
 device.glinet.steps.0: {data: {}, text: "Activa los ajustes avanzados de OpenWrt (LuCI) y sigue los pasos de OpenWrt"}
 device.glinet.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
-device.opnsense.sees.0: {data: {}, text: "Arrendamientos DHCP"}
-device.opnsense.sees.1: {data: {}, text: "Interfaces, gateways y su estado"}
+device.opnsense.family: {data: {}, text: "Firewalls OPNsense"}
+device.opnsense.sees.0: {data: {}, text: "Arrendamientos DHCP (Dnsmasq)"}
+device.opnsense.sees.1: {data: {}, text: "Interfaces con su estado y velocidad, la WAN incluida"}
 device.opnsense.misses.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
+device.opnsense.misses.1: {data: {}, text: "Las tasas de tráfico y el estado de los gateways: fuera de los privilegios de la guía"}
 device.opnsense.steps.0: {data: {}, text: "Crea un usuario solo con los privilegios que dice la guía, y una llave de API para él"}
 device.opnsense.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.fritzbox.family: {data: {}, text: "FRITZ!Box"}
 device.fritzbox.sees.0: {data: {}, text: "Equipos conectados"}
 device.fritzbox.sees.1: {data: {}, text: "La WAN y su tráfico"}
 device.fritzbox.misses.0: {data: {}, text: "Los FRITZ!Repeater y los detalles de la malla"}
 device.fritzbox.steps.0: {data: {}, text: "Activa «Permitir acceso para aplicaciones» (TR-064)"}
 device.fritzbox.steps.1: {data: {}, text: "Crea un usuario de FRITZ!Box sin permisos de ajustes"}
 device.fritzbox.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tr064_router.family: {data: {}, text: "Routers de proveedor con TR-064"}
 device.tr064_router.sees.0: {data: {}, text: "Equipos conectados"}
 device.tr064_router.sees.1: {data: {}, text: "La WAN y su tráfico"}
 device.tr064_router.misses.0: {data: {}, text: "Si el tuyo responde: muchos proveedores apagan TR-064"}
 device.tr064_router.steps.0: {data: {}, text: "Revisa en la página del router si se puede activar TR-064"}
 device.tr064_router.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.dlink_dgs.family: {data: {}, text: "Switches DGS smart y administrables"}
 device.dlink_dgs.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.dlink_dgs.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.dlink_dgs.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -954,6 +1005,7 @@ device.dlink_dgs.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de sol
 device.dlink_dgs.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.dlink_dgs.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.dlink_dgs.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.zyxel_gs.family: {data: {}, text: "Switches GS y XGS smart y administrables"}
 device.zyxel_gs.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.zyxel_gs.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.zyxel_gs.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -964,6 +1016,7 @@ device.zyxel_gs.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo
 device.zyxel_gs.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.zyxel_gs.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.zyxel_gs.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.hpe_aruba.family: {data: {}, text: "Switches Aruba Instant On, ProCurve y CX"}
 device.hpe_aruba.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.hpe_aruba.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
 device.hpe_aruba.sees.2: {data: {}, text: "Qué MAC está detrás de cada puerto, y los vecinos LLDP"}
@@ -974,28 +1027,34 @@ device.hpe_aruba.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de sol
 device.hpe_aruba.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.hpe_aruba.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.hpe_aruba.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.dahua.family: {data: {}, text: "DVRs y NVRs"}
 device.dahua.sees.0: {data: {}, text: "El video en vivo de los canales 1 a 32, por RTSP"}
 device.dahua.misses.0: {data: {}, text: "La versión (nadie ha visto lo que responde)"}
 device.dahua.steps.0: {data: {}, text: "Crea un usuario solo con vista en vivo"}
 device.dahua.steps.1: {data: {}, text: "Agrega el DVR en Tonatiuh con ese usuario"}
+device.hikvision.family: {data: {}, text: "Cámaras y NVRs"}
 device.hikvision.sees.0: {data: {}, text: "El video en vivo, por ONVIF"}
 device.hikvision.misses.0: {data: {}, text: "Los eventos de movimiento (pedirlos crea una suscripción en la cámara)"}
 device.hikvision.steps.0: {data: {}, text: "Activa ONVIF y crea un usuario ONVIF con el nivel «Media user»"}
 device.hikvision.steps.1: {data: {}, text: "Agrega la cámara en Tonatiuh con ese usuario"}
+device.onvif_camera.family: {data: {}, text: "Cámaras ONVIF Profile S"}
 device.onvif_camera.sees.0: {data: {}, text: "La cámara, encontrada por WS-Discovery"}
 device.onvif_camera.sees.1: {data: {}, text: "Su modelo, versión y video en vivo"}
 device.onvif_camera.misses.0: {data: {}, text: "Los eventos de movimiento (pedirlos crea una suscripción en la cámara)"}
 device.onvif_camera.misses.1: {data: {}, text: "Mover la cámara, el audio y los ajustes: no se tocan"}
 device.onvif_camera.steps.0: {data: {}, text: "Crea un usuario ONVIF con el nivel más bajo que muestre video"}
 device.onvif_camera.steps.1: {data: {}, text: "Agrega la cámara en Tonatiuh con ese usuario"}
+device.rtsp_camera.family: {data: {}, text: "Cámaras RTSP"}
 device.rtsp_camera.sees.0: {data: {}, text: "El video en vivo"}
 device.rtsp_camera.misses.0: {data: {}, text: "Modelo y versión (RTSP no lo dice)"}
 device.rtsp_camera.steps.0: {data: {}, text: "Busca la dirección RTSP de la cámara en su manual"}
 device.rtsp_camera.steps.1: {data: {}, text: "Agrega la cámara en Tonatiuh con esa dirección"}
+device.ipp_printer.family: {data: {}, text: "Impresoras de red (IPP)"}
 device.ipp_printer.sees.0: {data: {}, text: "Estado, tinta o tóner y papel"}
 device.ipp_printer.misses.0: {data: {}, text: "Los trabajos de impresión y su contenido: no se leen"}
 device.ipp_printer.steps.0: {data: {}, text: "Asegúrate de que IPP esté activo (casi siempre lo está)"}
 device.ipp_printer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}
+device.bambu.family: {data: {}, text: "Impresoras 3D enlazadas a una cuenta Bambu"}
 device.bambu.sees.0: {data: {}, text: "Avance de la impresión, temperaturas y la vista previa del trabajo"}
 device.bambu.misses.0: {data: {}, text: "Va por el MQTT de la nube de Bambu, no por el modo LAN: sale a internet"}
 device.bambu.misses.1: {data: {}, text: "El token de Bambu no separa leer de escribir: Tonatiuh solo lee con él, y la luz es su única escritura, por el ejecutor"}
@@ -1004,27 +1063,33 @@ device.bambu.steps.0: {data: {}, text: "Necesitas tres cosas: el UID de tu cuent
 device.bambu.steps.1: {data: {}, text: "Tonatiuh no consigue el token por ti; una fuente conocida es una integración Bambu Lab de Home Assistant en la que ya iniciaste sesión"}
 device.bambu.steps.2: {data: {}, text: "En «Agregar aparato», escríbelos y presiona «Probar»"}
 device.bambu.steps.3: {data: {}, text: "Si la nube rechaza el token, el panel te dice que vuelvas a enlazar la impresora"}
+device.pc_agent.family: {data: {}, text: "PCs y servidores con un agente"}
 device.pc_agent.sees.0: {data: {}, text: "CPU, memoria, discos, tiempo encendido, los servicios que elijas y parches pendientes"}
 device.pc_agent.misses.0: {data: {}, text: "Tonatiuh todavía no trae un agente: la PC necesita uno que publique lo que dice agents.yaml"}
 device.pc_agent.misses.1: {data: {}, text: "Nada fuera de lo que dice agents.yaml: no ejecuta comandos"}
 device.pc_agent.steps.0: {data: {}, text: "Enciende el conector «agent» (no necesita campos)"}
 device.pc_agent.steps.1: {data: {}, text: "En la página del aparato, crea su credencial de agente con el PIN: la contraseña se ve una sola vez"}
 device.pc_agent.steps.2: {data: {}, text: "Configura el agente en la PC con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883)"}
+device.upnp_modem.family: {data: {}, text: "Módems y routers con UPnP IGD"}
 device.upnp_modem.sees.0: {data: {}, text: "Estado y tráfico de la WAN"}
 device.upnp_modem.misses.0: {data: {}, text: "Los equipos conectados: UPnP no los lista"}
 device.upnp_modem.steps.0: {data: {}, text: "Asegúrate de que UPnP esté activo en el módem"}
 device.upnp_modem.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}
+device.syslog_sender.family: {data: {}, text: "Aparatos que mandan syslog"}
 device.syslog_sender.sees.0: {data: {}, text: "Sus mensajes de registro, conforme llegan"}
 device.syslog_sender.misses.0: {data: {}, text: "Lo que no mandan"}
 device.syslog_sender.steps.0: {data: {}, text: "Apunta el syslog del equipo a la dirección de Tonatiuh (UDP)"}
+device.eero.family: {data: {}, text: "Malla eero"}
 device.eero.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.eero.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.eero.misses.0: {data: {}, text: "Sus clientes, puertos y tráfico: solo tiene app en la nube, sin interfaz local que Tonatiuh pueda leer"}
 device.eero.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
+device.google_wifi.family: {data: {}, text: "Google Wifi y Nest Wifi"}
 device.google_wifi.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.google_wifi.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.google_wifi.misses.0: {data: {}, text: "Sus clientes, puertos y tráfico: solo tiene app en la nube, sin interfaz local que Tonatiuh pueda leer"}
 device.google_wifi.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
+device.anything_else.family: {data: {}, text: "Cualquier otro"}
 device.anything_else.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.anything_else.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.anything_else.misses.0: {data: {}, text: "Sus puertos, clientes y tráfico: sin conector Tonatiuh solo ve lo que muestra la red"}

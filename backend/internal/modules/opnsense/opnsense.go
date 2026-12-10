@@ -140,6 +140,9 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	}
 	now, secs := map[string]counters{}, t.Sub(r.at).Seconds()
 	for _, i := range ifs.Rows {
+		if i.Identifier == "" || strings.HasPrefix(i.Device, "lo") { // unassigned (enc0, pflog0) and the loopback are not interfaces of the network
+			continue
+		}
 		name := i.Description
 		if name == "" {
 			name = i.Identifier

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"time"
@@ -54,7 +55,8 @@ func New(base, fingerprint string, wait time.Duration, limit int64) (*Client, er
 			}
 			return nil
 		}}}
-	return &Client{base: strings.TrimRight(base, "/"), limit: limit, h: &http.Client{Transport: t, Timeout: wait,
+	jar, _ := cookiejar.New(nil) // a login's session cookie (unifi), only for this device
+	return &Client{base: strings.TrimRight(base, "/"), limit: limit, h: &http.Client{Transport: t, Timeout: wait, Jar: jar,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
@@ -74,9 +76,18 @@ func (c *Client) Post(ctx context.Context, rpath, contentType string, body []byt
 
 // Do one request; anything but a 2xx is an error with its status.
 func (c *Client) Do(ctx context.Context, method, rpath, contentType string, body []byte, headers map[string]string) ([]byte, error) {
+	status, _, b, err := c.Exchange(ctx, method, rpath, contentType, body, headers)
+	if err == nil && (status < 200 || status > 299) {
+		err = fmt.Errorf("%s answered %d", rpath, status)
+	}
+	return b, err
+}
+
+// Exchange is Do that also gives the status and the headers, with no error for a status (a digest login reads its 401).
+func (c *Client) Exchange(ctx context.Context, method, rpath, contentType string, body []byte, headers map[string]string) (int, http.Header, []byte, error) {
 	r, err := http.NewRequestWithContext(ctx, method, c.base+rpath, bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return 0, nil, nil, err
 	}
 	if contentType != "" {
 		r.Header.Set("Content-Type", contentType)
@@ -86,18 +97,15 @@ func (c *Client) Do(ctx context.Context, method, rpath, contentType string, body
 	}
 	w, err := c.h.Do(r)
 	if err != nil {
-		return nil, err
+		return 0, nil, nil, err
 	}
 	defer w.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(w.Body, c.limit+1))
 	if err != nil {
-		return nil, err
+		return 0, nil, nil, err
 	}
 	if int64(len(b)) > c.limit {
-		return nil, fmt.Errorf("%s answered more than %d KB", rpath, c.limit/1024)
+		return 0, nil, nil, fmt.Errorf("%s answered more than %d KB", rpath, c.limit/1024)
 	}
-	if w.StatusCode < 200 || w.StatusCode > 299 {
-		return b, fmt.Errorf("%s answered %d", rpath, w.StatusCode)
-	}
-	return b, nil
+	return w.StatusCode, w.Header, b, nil
 }

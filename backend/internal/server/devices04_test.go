@@ -27,11 +27,17 @@ func TestSupportedDevices(t *testing.T) {
 	for i, x := range l {
 		by[x.Id] = i
 	}
+	if x := l[by["anything_else"]]; x.Texts["family"].Key != "device.anything_else.family" || x.Texts["brand"].Key != "device.brand.any" {
+		t.Errorf("family and «any» carry their texts: %+v", x.Texts)
+	}
+	if x := l[by["cisco_ewc"]]; x.Texts["brand"].Key != "" || x.Texts["family"].Key != "device.cisco_ewc.family" {
+		t.Errorf("a brand name is not translated: %+v", x.Texts)
+	}
 	if x := l[by["cisco_ewc"]]; !x.Available || x.Connector != "cisco-ewc" || x.Verified != nil || x.Texts["misses.0"].Key != "device.cisco_ewc.misses.0" || x.Texts["steps.2"].Key != "device.cisco_ewc.steps.2" || len(x.Steps) != 3 {
 		t.Errorf("%+v", x)
 	}
-	if x := l[by["tplink_omada"]]; x.Available || x.Verified != nil {
-		t.Errorf("upcoming: %+v", x)
+	if x := l[by["netgear_router"]]; !x.Available || x.Verified != nil { // compiled in, from the specification only: not verified
+		t.Errorf("%+v", x)
 	}
 	if x := l[by["upnp_modem"]]; x.Verified == nil || x.Verified.Level != "hardware" || x.Verified.Tonatiuh == "" {
 		t.Errorf("%+v", x)

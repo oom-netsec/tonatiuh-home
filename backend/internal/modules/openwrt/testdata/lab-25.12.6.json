@@ -1,0 +1,413 @@
+{
+ "iwinfo devices": {
+  "devices": []
+ },
+ "luci-rpc getDHCPLeases": {
+  "dhcp_leases": [
+   {
+    "expires": 43180,
+    "hostname": "lab-client",
+    "macaddr": "00:00:5E:00:53:20",
+    "ipaddr": "192.0.2.123"
+   }
+  ],
+  "dhcp6_leases": []
+ },
+ "luci-rpc getNetworkDevices": {
+  "eth1": {
+   "name": "eth1",
+   "wireless": false,
+   "up": true,
+   "mtu": 1500,
+   "qlen": 1000,
+   "devtype": "ethernet",
+   "ipaddrs": [
+    {
+     "address": "198.51.100.1",
+     "netmask": "255.255.255.0",
+     "broadcast": "198.51.100.2"
+    }
+   ],
+   "ip6addrs": [
+    {
+     "address": "2001:db8::1",
+     "netmask": "2001:db8::2"
+    }
+   ],
+   "mac": "00:00:5e:00:53:e0",
+   "type": 1,
+   "ifindex": 3,
+   "stats": {
+    "rx_bytes": 12251,
+    "tx_bytes": 14050,
+    "tx_errors": 0,
+    "rx_errors": 0,
+    "tx_packets": 111,
+    "rx_packets": 130,
+    "multicast": 0,
+    "collisions": 0,
+    "rx_dropped": 0,
+    "tx_dropped": 0
+   },
+   "flags": {
+    "up": true,
+    "broadcast": true,
+    "promisc": false,
+    "loopback": false,
+    "noarp": false,
+    "multicast": true,
+    "pointtopoint": false
+   },
+   "link": {
+    "speed": -1,
+    "duplex": "unknown",
+    "carrier": true,
+    "changes": 2,
+    "up_count": 1,
+    "down_count": 1
+   }
+  },
+  "br-lan": {
+   "name": "br-lan",
+   "bridge": true,
+   "ports": [
+    "eth0"
+   ],
+   "id": "7fff.00005e0053f2",
+   "stp": false,
+   "wireless": false,
+   "up": true,
+   "mtu": 1500,
+   "qlen": 1000,
+   "devtype": "bridge",
+   "ipaddrs": [
+    {
+     "address": "192.0.2.2",
+     "netmask": "255.255.255.0",
+     "broadcast": "192.0.2.255"
+    }
+   ],
+   "ip6addrs": [
+    {
+     "address": "2001:db8::3",
+     "netmask": "2001:db8::4"
+    },
+    {
+     "address": "2001:db8::5",
+     "netmask": "2001:db8::2"
+    }
+   ],
+   "mac": "00:00:5E:00:53:F2",
+   "type": 1,
+   "ifindex": 4,
+   "stats": {
+    "rx_bytes": 2420,
+    "tx_bytes": 4997,
+    "tx_errors": 0,
+    "rx_errors": 0,
+    "tx_packets": 38,
+    "rx_packets": 25,
+    "multicast": 12,
+    "collisions": 0,
+    "rx_dropped": 0,
+    "tx_dropped": 2
+   },
+   "flags": {
+    "up": true,
+    "broadcast": true,
+    "promisc": false,
+    "loopback": false,
+    "noarp": false,
+    "multicast": true,
+    "pointtopoint": false
+   },
+   "link": {
+    "speed": -1,
+    "duplex": "unknown",
+    "carrier": true,
+    "changes": 2,
+    "up_count": 1,
+    "down_count": 1
+   }
+  },
+  "eth0": {
+   "name": "eth0",
+   "master": "br-lan",
+   "wireless": false,
+   "up": true,
+   "mtu": 1500,
+   "qlen": 1000,
+   "devtype": "ethernet",
+   "ipaddrs": [],
+   "ip6addrs": [],
+   "mac": "00:00:5E:00:53:F2",
+   "type": 1,
+   "ifindex": 2,
+   "stats": {
+    "rx_bytes": 6274,
+    "tx_bytes": 9685,
+    "tx_errors": 0,
+    "rx_errors": 0,
+    "tx_packets": 48,
+    "rx_packets": 67,
+    "multicast": 0,
+    "collisions": 0,
+    "rx_dropped": 0,
+    "tx_dropped": 0
+   },
+   "flags": {
+    "up": true,
+    "broadcast": true,
+    "promisc": false,
+    "loopback": false,
+    "noarp": false,
+    "multicast": true,
+    "pointtopoint": false
+   },
+   "link": {
+    "speed": -1,
+    "duplex": "unknown",
+    "carrier": true,
+    "changes": 4,
+    "up_count": 2,
+    "down_count": 2
+   }
+  },
+  "lo": {
+   "name": "lo",
+   "wireless": false,
+   "up": true,
+   "mtu": 65536,
+   "qlen": 1000,
+   "devtype": "ethernet",
+   "ipaddrs": [
+    {
+     "address": "127.0.0.1",
+     "netmask": "255.0.0.0"
+    }
+   ],
+   "ip6addrs": [
+    {
+     "address": "::1",
+     "netmask": "2001:db8::6"
+    }
+   ],
+   "type": 772,
+   "ifindex": 1,
+   "stats": {
+    "rx_bytes": 7564,
+    "tx_bytes": 7564,
+    "tx_errors": 0,
+    "rx_errors": 0,
+    "tx_packets": 97,
+    "rx_packets": 97,
+    "multicast": 0,
+    "collisions": 0,
+    "rx_dropped": 0,
+    "tx_dropped": 0
+   },
+   "flags": {
+    "up": true,
+    "broadcast": false,
+    "promisc": false,
+    "loopback": true,
+    "noarp": false,
+    "multicast": false,
+    "pointtopoint": false
+   },
+   "link": {
+    "carrier": true,
+    "changes": 0,
+    "up_count": 0,
+    "down_count": 0
+   }
+  }
+ },
+ "network.interface dump": {
+  "interface": [
+   {
+    "interface": "lan",
+    "up": true,
+    "pending": false,
+    "available": true,
+    "autostart": true,
+    "dynamic": false,
+    "uptime": 31,
+    "l3_device": "br-lan",
+    "proto": "static",
+    "device": "br-lan",
+    "updated": [
+     "addresses"
+    ],
+    "metric": 0,
+    "dns_metric": 0,
+    "delegation": true,
+    "ipv4-address": [
+     {
+      "address": "192.0.2.2",
+      "mask": 24
+     }
+    ],
+    "ipv6-address": [],
+    "ipv6-prefix": [],
+    "ipv6-prefix-assignment": [
+     {
+      "address": "2001:db8::7",
+      "mask": 60,
+      "local-address": {
+       "address": "2001:db8::3",
+       "mask": 60
+      }
+     }
+    ],
+    "route": [],
+    "dns-server": [],
+    "dns-search": [],
+    "neighbors": [],
+    "inactive": {
+     "ipv4-address": [],
+     "ipv6-address": [],
+     "route": [],
+     "dns-server": [],
+     "dns-search": [],
+     "neighbors": []
+    },
+    "data": {}
+   },
+   {
+    "interface": "loopback",
+    "up": true,
+    "pending": false,
+    "available": true,
+    "autostart": true,
+    "dynamic": false,
+    "uptime": 31,
+    "l3_device": "lo",
+    "proto": "static",
+    "device": "lo",
+    "updated": [
+     "addresses"
+    ],
+    "metric": 0,
+    "dns_metric": 0,
+    "delegation": true,
+    "ipv4-address": [
+     {
+      "address": "127.0.0.1",
+      "mask": 8
+     }
+    ],
+    "ipv6-address": [],
+    "ipv6-prefix": [],
+    "ipv6-prefix-assignment": [],
+    "route": [],
+    "dns-server": [],
+    "dns-search": [],
+    "neighbors": [],
+    "inactive": {
+     "ipv4-address": [],
+     "ipv6-address": [],
+     "route": [],
+     "dns-server": [],
+     "dns-search": [],
+     "neighbors": []
+    },
+    "data": {}
+   },
+   {
+    "interface": "mgmt",
+    "up": true,
+    "pending": false,
+    "available": true,
+    "autostart": true,
+    "dynamic": false,
+    "uptime": 31,
+    "l3_device": "eth1",
+    "proto": "dhcp",
+    "device": "eth1",
+    "updated": [
+     "addresses",
+     "data"
+    ],
+    "metric": 0,
+    "dns_metric": 0,
+    "delegation": true,
+    "ipv4-address": [
+     {
+      "address": "198.51.100.1",
+      "mask": 24
+     }
+    ],
+    "ipv6-address": [],
+    "ipv6-prefix": [],
+    "ipv6-prefix-assignment": [],
+    "route": [],
+    "dns-server": [],
+    "dns-search": [],
+    "neighbors": [],
+    "inactive": {
+     "ipv4-address": [],
+     "ipv6-address": [],
+     "route": [],
+     "dns-server": [],
+     "dns-search": [],
+     "neighbors": []
+    },
+    "data": {
+     "dhcpserver": "198.51.100.3",
+     "leasetime": 86400
+    }
+   }
+  ]
+ },
+ "system board": {
+  "kernel": "6.12.112",
+  "hostname": "lab-openwrt",
+  "system": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "model": "QEMU Standard PC (i440FX + PIIX, 1996)",
+  "board_name": "qemu-standard-pc-i440fx-piix-1996",
+  "rootfs_type": "ext4",
+  "release": {
+   "distribution": "OpenWrt",
+   "version": "25.12.6",
+   "firmware_url": "https://downloads.openwrt.org/",
+   "revision": "r33311-981c978eff",
+   "target": "x86/64",
+   "description": "OpenWrt 25.12.6 r33311-981c978eff",
+   "builddate": "1792273538"
+  }
+ },
+ "system info": {
+  "localtime": 1796924718,
+  "uptime": 38,
+  "load": [
+   3072,
+   896,
+   160
+  ],
+  "memory": {
+   "total": 242266112,
+   "free": 178782208,
+   "shared": 192512,
+   "buffered": 1126400,
+   "available": 162426880,
+   "cached": 14897152
+  },
+  "root": {
+   "total": 100692,
+   "free": 77476,
+   "used": 23216,
+   "avail": 75348
+  },
+  "tmp": {
+   "total": 118292,
+   "free": 118104,
+   "used": 188,
+   "avail": 118104
+  },
+  "swap": {
+   "total": 0,
+   "free": 0
+  }
+ }
+}

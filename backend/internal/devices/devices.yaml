@@ -259,6 +259,7 @@ devices:
     family: "OpenWrt routers"
     models: ["*"]
     connector: openwrt
+    verified: {level: vendor_software, testedOn: "OpenWrt 25.12.6 (x86-64, in a VM)", tonatiuh: "0.4"}
     guide: docs/devices/openwrt.md#openwrt
     sees:
     - "DHCP clients"

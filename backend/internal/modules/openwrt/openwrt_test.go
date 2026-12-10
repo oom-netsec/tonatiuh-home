@@ -75,9 +75,11 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reply(`"result":[0,` + string(a) + `]`)
 }
 
-func fixture(t *testing.T) *sim {
+func fixture(t *testing.T) *sim { t.Helper(); return fixtureFrom(t, "testdata/ubus.json") }
+
+func fixtureFrom(t *testing.T, file string) *sim {
 	t.Helper()
-	b, err := os.ReadFile("testdata/ubus.json")
+	b, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,5 +182,51 @@ func TestClientWithoutMACIsDropped(t *testing.T) {
 	d, err := r.Read(t.Context())
 	if err != nil || d.DroppedNoMac != 1 || !slices.ContainsFunc(d.Clients, func(c reading.NetClient) bool { return c.MAC == "00:00:5e:00:53:31" }) {
 		t.Fatal(err, d.DroppedNoMac, d.Clients)
+	}
+}
+
+// The answers OpenWrt 25.12.6 gave in Release's lab (release/lab, the read-only ACL of the guide), scrubbed to documentation
+// addresses. No radios in a VM: the Wi-Fi part stays with the made-up fixture.
+func TestLabRecording(t *testing.T) {
+	s := fixtureFrom(t, "testdata/lab-25.12.6.json")
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", time.Now)
+	d, err := r.Read(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *d.System.Version != "OpenWrt 25.12.6" || *d.System.Name != "lab-openwrt" || d.System.UptimeS == nil {
+		t.Fatalf("%+v", d.System)
+	}
+	if len(d.Clients) != 1 || d.Clients[0].MAC != "00:00:5e:00:53:20" || !d.Clients[0].LeaseOnly || *d.Clients[0].IP != "192.0.2.123" || *d.Clients[0].Name != "lab-client" {
+		t.Fatalf("%+v", d.Clients)
+	}
+	if len(d.Interfaces) != 2 || d.Interfaces[0].Name != "lan" || *d.Interfaces[0].State != "up" || d.Interfaces[0].Mbps != nil {
+		t.Fatalf("a bridge's speed is -1: unknown, %+v", d.Interfaces)
+	}
+}
+
+// TestLab reads the lab's OpenWrt itself when LAB_OPENWRT_URL is set (with LAB_OPENWRT_USER and LAB_OPENWRT_PASS); otherwise skipped.
+func TestLab(t *testing.T) {
+	u := os.Getenv("LAB_OPENWRT_URL")
+	if u == "" {
+		t.Skip("no lab")
+	}
+	r, err := New(u, "", os.Getenv("LAB_OPENWRT_USER"), os.Getenv("LAB_OPENWRT_PASS"), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		d, err := r.Read(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(d)
+		t.Logf("%d clients, %d interfaces, %s", len(d.Clients), len(d.Interfaces), b[:min(len(b), 200)])
+		if d.System.Version == nil || len(d.Interfaces) == 0 {
+			t.Fatal("empty")
+		}
+		time.Sleep(2 * time.Second)
 	}
 }

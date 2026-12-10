@@ -1,0 +1,18 @@
+{
+  "listen": "0.0.0.0:8080",
+  "hosts": ["${IP_LAN}", "${NAME}", "127.0.0.1"],
+  "trustedProxies": ["${NETWORK_BASE}.16/28"],
+  "timezone": "${TZ}",
+  "data": "/data",
+  "settings": "/settings",
+  "syslog": "/syslog",
+  "oui": "/usr/share/ieee-data/oui.txt",
+  "anchor": "/anchor/audit-log.json",
+  "ca": "http://edge:8081/ca.crt",
+  "mqtt": {"folder": "/mqtt"},
+  "archives": {"destination": "/archives", "recipients": []},
+  "internal": "/run/core/core.sock",
+  "collector": {"socket": "/run/collector/collector.sock", "key": "/run/secrets/collector-key"},
+  "agents": {"folder": "/agents"},
+  "executor": {"socket": "/run/executor/executor.sock", "key": "/run/secrets/executor-key"}
+}

@@ -16,7 +16,7 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 | `release/` | Las imágenes de contenedor, el instalador y el comando `tonatiuh` (POSIX `sh`), la imagen de SD, la matriz de pruebas y la CI en la laptop |
 | `docs/` | Los manuales, en inglés; en español, en `docs/es/` |
 
-**Los identificadores internos siguen en español** (funciones, variables, carpetas, guiones como `construir.sh` o `ensayar.sh`), igual que muchos comentarios viejos. Pasarlos al inglés está previsto para la 0.4. Mientras tanto, usa los nombres que ya usa el código de alrededor; los comentarios nuevos, los manuales y los mensajes de commit van en inglés.
+**Todo está en inglés desde la 0.4**: los identificadores, la API, el contrato, la configuración y los guiones (`release/build.sh`, `release/rehearse.sh`…). [docs/glossary.md](docs/glossary.md) da el nombre en inglés de cada nombre en español de la 0.3; úsalo cuando encuentres un nombre viejo en un issue o en una instalación 0.3. Algunos comentarios viejos pueden seguir en español: tradúcelos cuando toques ese código. Los comentarios, los manuales y los mensajes de commit van en inglés.
 
 ## Qué necesitas
 
@@ -25,7 +25,7 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 - Linux con las herramientas de GNU, Python 3 y Bash (en macOS, corre los guiones en una VM o un contenedor de Linux)
 - Podman, solo para armar las imágenes de contenedor y el paquete
 
-Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/herramientas/traer.sh`, que comprueba cada una contra su SHA-256. Esas descargas son para Linux x86-64; en otra plataforma (arm64, por ejemplo) `traer.sh` usa la copia de tu `PATH` si es esa versión exacta y, si no, te dice qué versión instalar.
+Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/tools/fetch.sh`, que comprueba cada una contra su SHA-256. Esas descargas son para Linux x86-64; en otra plataforma (arm64, por ejemplo) `fetch.sh` usa la copia de tu `PATH` si es esa versión exacta y, si no, te dice qué versión instalar.
 
 ## Compilar y correr
 
@@ -38,7 +38,7 @@ cd frontend && npm run dev                 # la aplicación web en modo desarrol
 ```
 
 ```bash
-release/construir.sh                       # el paquete (imágenes de contenedor amd64 y arm64) en release/salida/
+release/build.sh                       # el paquete (imágenes de contenedor amd64 y arm64) en release/output/
 ```
 
 ## Pruebas
@@ -57,28 +57,28 @@ release/ci/frontend.sh   # npm audit, lint, tipos, pruebas unitarias, la compila
 release/ci/release.sh    # shellcheck, las pruebas del instalador y la CLI, y todo lo de release/ que no necesita contenedores ni VMs
 ```
 
-`release/ci/todo.sh` es para los mantenedores: corre todo lo anterior más el guardián sobre el historial con una lista privada de datos personales, en un clon limpio, y se detiene de inmediato sin esa lista o sin los ganchos. No lo necesitas; los tres guiones de arriba y el guardián (abajo) son la CI de quien contribuye. Antes de cada versión, los mantenedores corren además `release/ensayar.sh`: arma el paquete dos veces (tiene que ser reproducible byte a byte) y lo instala, lo usa, reinicia y lo desinstala en cada distribución de Linux de la tabla del README, en VMs. Tú no necesitas correrlo.
+`release/ci/all.sh` es para los mantenedores: corre todo lo anterior más el guardián sobre el historial con una lista privada de datos personales, en un clon limpio, y se detiene de inmediato sin esa lista o sin los ganchos. No lo necesitas; los tres guiones de arriba y el guardián (abajo) son la CI de quien contribuye. Antes de cada versión, los mantenedores corren además `release/rehearse.sh`: arma el paquete dos veces (tiene que ser reproducible byte a byte) y lo instala, lo usa, reinicia y lo desinstala en cada distribución de Linux de la tabla del README, en VMs. Tú no necesitas correrlo.
 
 Cada cambio trae una prueba que falla sin él. Si arreglas una falla, agrega la prueba que la habría detectado.
 
 ## El guardián y gitleaks
 
-Tonatiuh corre en casas de personas, así que nada personal puede llegar a este repositorio: ni IPs ni MACs reales, nombres de redes, de personas o de aparatos, planos, llaves ni certificados. `release/guardian/guardian.sh` busca justo eso, y corre [gitleaks](https://github.com/gitleaks/gitleaks) (la versión fijada en `release/herramientas/traer.sh`) para los secretos:
+Tonatiuh corre en casas de personas, así que nada personal puede llegar a este repositorio: ni IPs ni MACs reales, nombres de redes, de personas o de aparatos, planos, llaves ni certificados. `release/guardian/guardian.sh` busca justo eso, y corre [gitleaks](https://github.com/gitleaks/gitleaks) (la versión fijada en `release/tools/fetch.sh`) para los secretos:
 
 ```bash
-release/guardian/guardian.sh --arbol .
+release/guardian/guardian.sh --tree .
 ```
 
-En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/permitidos.txt` y explica por qué en el pull request.
+En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/allowlist.txt` (`network-file`) y explica por qué en el pull request.
 
 El guardián también revisa cada commit de un pull request. Tu propio nombre y correo están bien; cuando el guardián rechaza algo, dice la regla, nunca lo que coincidió:
 
 | Regla | Qué significa |
 |---|---|
-| `identidad-ia` | el autor o quien hace el commit es un asistente de IA (su nombre, la dirección noreply de su empresa o su cuenta bot) |
-| `identidad-lista-negra` | una palabra o un campo del nombre o del correo está en la lista privada de datos personales de los mantenedores |
-| `identidad-ip`, `identidad-mac` | el correo lleva una IP privada o una MAC (a menudo una dirección `usuario@equipo` que generó la máquina: configura `user.email`) |
-| `ia`, o `mensaje:…` con `lista-negra`, `ip-privada` o `mac` | lo mismo en el mensaje del commit; la línea de coautoría de un asistente también cuenta |
+| `identity-ai` | el autor o quien hace el commit es un asistente de IA (su nombre, la dirección noreply de su empresa o su cuenta bot) |
+| `identity-blocklist` | una palabra o un campo del nombre o del correo está en la lista privada de datos personales de los mantenedores |
+| `identity-ip`, `identity-mac` | el correo lleva una IP privada o una MAC (a menudo una dirección `usuario@equipo` que generó la máquina: configura `user.email`) |
+| `ai`, o `message:…` con `blocklist`, `private-ip` o `mac` | lo mismo en el mensaje del commit; la línea de coautoría de un asistente también cuenta |
 
 Si crees que un rechazo está mal, dilo en el pull request; los mantenedores pueden revisarlo sin que les cuentes nada privado.
 

@@ -60,7 +60,7 @@ Si el conector trae datos nuevos para la interfaz, súmalos también a `contrato
 Comprueba el contrato:
 
 ```bash
-cd release/contrato && npm ci && npm test && npm run generar
+cd release/contract && npm ci && npm test && npm run generar
 ```
 
 ```bash
@@ -143,7 +143,7 @@ Cada conector se prueba contra un aparato de mentira, nunca contra uno real:
 - **Lo chico, en la misma prueba, con `httptest`.** `ipp` arma una respuesta IPP de verdad (`respuestaIPP` en `backend/internal/modulos/casa/casa_test.go`) y la sirve con `httptest.NewServer`.
 - **Lo grande, en su propio paquete `…falso`**, que también usan las pruebas de punta a punta. Ejemplos: `internal/snmp/agentefalso` (un switch por SNMPv3), `internal/controlador/ewcfalso` (el controlador Wi-Fi) y `internal/modulos/tplink/tplinkfalso`.
 
-Para la prueba real con el compose, `release/pruebas` trae simuladores de red. Si tu aparato hace falta ahí, se coordina con Release.
+Para la prueba real con el compose, `release/tests` trae simuladores de red. Si tu aparato hace falta ahí, se coordina con Release.
 
 Los datos de los simuladores y de los ejemplos usan solo direcciones de documentación: IP `192.0.2.0/24`, `198.51.100.0/24` y `203.0.113.0/24`, y MAC `00:00:5e:00:53:xx`. El guardián (`release/guardian/guardian.sh`) rechaza cualquier otra.
 

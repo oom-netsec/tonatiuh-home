@@ -8,7 +8,7 @@ Este manual es para usarlo. Para instalarlo, lee [el manual de instalación](ins
 
 ## 1. El primer arranque
 
-Al terminar, el instalador imprime dos cosas: la dirección del panel (normalmente `https://tonatiuh.local`) y un **código de un uso** de 8 letras y números. Si lo perdiste, en el servidor escribe `tonatiuh estado` y lo vuelve a mostrar.
+Al terminar, el instalador imprime dos cosas: la dirección del panel (normalmente `https://tonatiuh.local`) y un **código de un uso** de 8 letras y números. Si lo perdiste, en el servidor escribe `tonatiuh status` y lo vuelve a mostrar.
 
 1. Abre la dirección en el navegador. La primera vez el navegador avisará que la conexión «no es privada» o que el certificado «no es de confianza»: lee la sección 2 antes de seguir.
 2. Escribe el código de un uso y oprime **Seguir**.
@@ -115,6 +115,6 @@ Cada persona tiene su propia cuenta y sus preferencias: idioma, tema y si quiere
 
 ## 8. Si algo no funciona
 
-- **No abre `tonatiuh.local`:** usa la dirección IP del servidor (la imprime el instalador y la repite `tonatiuh estado`).
+- **No abre `tonatiuh.local`:** usa la dirección IP del servidor (la imprime el instalador y la repite `tonatiuh status`).
 - **Olvidé la contraseña:** otro administrador te pone una nueva en **Ajustes → Usuarios**. Si no hay otro, se hace desde la consola del servidor (manual de instalación).
 - **Un aparato aparece como caído:** su ficha dice desde cuándo y qué revisar. En **Operación → Salud** están los avisos de toda la red.

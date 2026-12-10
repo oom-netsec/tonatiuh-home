@@ -1,0 +1,11 @@
+{
+  "socket": "/run/executor/executor.sock",
+  "key": "/run/secrets/core-key",
+  "secrets": "/run/secrets/executor.env",
+  "pin": "/pin/pin.env",
+  "protected": "/run/secrets/protected.json",
+  "journal": "/state/actions.jsonl",
+  "tftp": "0.0.0.0:6969",
+  "ownIp": "${IP_LAN}",
+  "lan": ["${LAN_NETWORK}"]
+}

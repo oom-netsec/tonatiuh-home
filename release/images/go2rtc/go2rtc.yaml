@@ -1,0 +1,10 @@
+# No passwords: the cameras go in /run/secrets/cameras.yaml (600) or the core sends them at runtime over the socket.
+# «modules» leaves out exec, ffmpeg, echo and everything that could run programs.
+app: {modules: [api, ws, rtsp, webrtc, mse, mp4, hls]}
+api: {listen: "", unix_listen: /run/video/go2rtc.sock}
+rtsp: {listen: ""}
+webrtc:
+  listen: ":8555"
+  candidates: ["${IP_LAN}:${WEBRTC_PORT}"]
+  ice_servers: [] # no STUN from the internet: everything stays in the LAN
+log: {level: warn}

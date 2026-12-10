@@ -9,7 +9,7 @@
 | 0.3.x | ✅ |
 | < 0.3 | ❌ |
 
-Fixes go into the latest 0.3.x release. Update with `sudo tonatiuh actualizar <package>` or by flashing the new SD image.
+Fixes go into the latest 0.3.x release. Update with `sudo tonatiuh update <package>` or by flashing the new SD image.
 
 ## Reporting a vulnerability
 
@@ -19,7 +19,7 @@ Report it privately from this repository's **Security** tab with **Report a vuln
 
 Please include:
 
-- the Tonatiuh version (`sudo tonatiuh estado` shows it) and how it was installed (package or SD image);
+- the Tonatiuh version (`sudo tonatiuh status` shows it) and how it was installed (package or SD image);
 - the system: Linux distribution and architecture, or the Raspberry Pi model;
 - what an attacker needs (on your home network, on the internet, signed in, with the PIN…) and what they can do;
 - the steps to reproduce it, and a proof of concept if you have one;

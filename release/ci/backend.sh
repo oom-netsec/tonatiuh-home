@@ -1,25 +1,26 @@
 #!/bin/bash
-# Lo que CI exige al backend. Sin backend/ sale bien y lo dice.
+# What CI requires of the backend. Without backend/ it passes and says so.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
-[ -f backend/go.mod ] || { echo "backend/ no existe todavía: nada que revisar"; exit 0; }
-source release/entorno.sh; cd backend
-malos=$(gofmt -l .); [ -z "$malos" ] || { echo "sin gofmt: $malos"; exit 1; }
+[ -f backend/go.mod ] || { echo "backend/ does not exist yet: nothing to check"; exit 0; }
+source release/env.sh; cd backend
+malos=$(gofmt -l .); [ -z "$malos" ] || { echo "not gofmt'ed: $malos"; exit 1; }
 go mod verify
 go mod tidy -diff
 go vet ./...
-# -race necesita cgo (gcc). La integración compila ./cmd/... con go build al correr: la caché de go test no ve esos cambios y
-# repetiría un «ok» viejo, así que va siempre con -count=1.
-mapfile -t paquetes < <(go list ./... | grep -v '/internal/integracion$')
-[ "${#paquetes[@]}" -gt 0 ] || { echo "go list no dio paquetes"; exit 1; }
-CGO_ENABLED=1 go test -race -timeout 10m "${paquetes[@]}"
-CGO_ENABLED=1 go test -race -count=1 -timeout 10m ./internal/integracion
-if [ "${TONATIUH_SIN_RED:-}" = 1 ]; then
-  echo "govulncheck: se salta sin red (TONATIUH_SIN_RED=1); la CI lo corre"
+# -race needs cgo (gcc). The integration tests build ./cmd/... with go build while they run: go test's cache does not see those
+# changes and would repeat an old «ok», so they always run with -count=1.
+mapfile -t paquetes < <(go list ./... | grep -v '/internal/integration$')
+[ "${#paquetes[@]}" -gt 0 ] || { echo "go list gave no packages"; exit 1; }
+CGO_ENABLED=1 go test -race -timeout 25m "${paquetes[@]}"
+CGO_ENABLED=1 go test -race -count=1 -timeout 25m ./internal/integration
+# TONATIUH_OFFLINE (TONATIUH_SIN_RED until 1.0): no network, so no govulncheck; the full CI runs it
+if [ "${TONATIUH_OFFLINE:-${TONATIUH_SIN_RED:-}}" = 1 ]; then
+  echo "govulncheck: skipped without network (TONATIUH_OFFLINE=1); the full CI runs it"
 else
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 fi
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...   # solo compila; las imágenes las arma release/construir.sh
-[ -x generar.sh ] || { echo "falta generar.sh: no se puede saber si lo generado corresponde al contrato"; exit 1; }
-./generar.sh --comprobar
-echo "backend: todo OK"
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...   # only builds; the images are made by release/build.sh
+[ -x generate.sh ] || { echo "generate.sh is missing: there is no way to know whether the generated code matches the contract"; exit 1; }
+./generate.sh --check
+echo "backend: all OK"

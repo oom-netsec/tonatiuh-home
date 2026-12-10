@@ -1,0 +1,3 @@
+# recolector (the collector's MQTT user): only reads what devices and agents publish.
+user recolector
+topic read tonatiuh/agente/#

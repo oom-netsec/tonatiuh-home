@@ -1,0 +1,39 @@
+#!/bin/bash
+# Rehearses the current commit and, only if everything comes out green, leaves the seal release/output/rehearsed-<commit>.
+# Runs from a clean clone of THAT commit: the CI on the laptop, the package for both architectures and the VM matrix.
+# Usage: rehearse.sh
+set -euo pipefail
+# clean environment: no variable of the caller trims or changes the rehearsal
+# (the blacklist goes through: the CI requires it, audit 0.3 G1)
+if [ "${REHEARSAL_CLEAN_ENV:-}" != "$$" ]; then exec env -i REHEARSAL_CLEAN_ENV="$$" HOME="${HOME:-}" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" TONATIUH_BLOCKLIST="${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}" bash "$(readlink -f "$0")" "$@"; fi
+[ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
+export TONATIUH_BLOCKLIST
+unset REHEARSAL_CLEAN_ENV
+ROOT=$(readlink -f "$(dirname "$(readlink -f "$0")")/.."); cd "$ROOT"
+# shellcheck source=env.sh
+source release/env.sh
+[ -z "$(git status --porcelain)" ] || { echo "uncommitted changes: a commit is what gets rehearsed" >&2; exit 1; }
+for x in podman docker node go python3 jq; do command -v "$x" >/dev/null || { echo "$x is missing: without it there is no seal" >&2; exit 1; }; done
+commit=$(git rev-parse HEAD); T=$(mktemp -d "$TONATIUH_CACHE/tmp/rehearsal.XXXXXX"); trap 'chmod -R u+w "${T:?}" 2>/dev/null; rm -rf "${T:?}"' EXIT
+git clone -q --no-hardlinks "$ROOT" "$T/repo"; git -C "$T/repo" checkout -q --detach "$commit"; git -C "$T/repo" config core.hooksPath .githooks; cd "$T/repo"
+release/ci/all.sh
+release/build.sh
+# reproducible: the same commit built again in another clone (another path) gives the same package, byte for byte
+git clone -q --no-hardlinks "$ROOT" "$T/other"; git -C "$T/other" checkout -q --detach "$commit"
+(cd "$T/other" && release/build.sh >/dev/null)
+v=$(cat release/version); a=$(sha256sum <"release/output/tonatiuh-$v.tar.gz"); b=$(sha256sum <"$T/other/release/output/tonatiuh-$v.tar.gz")
+[ "$a" = "$b" ] || { echo "the package is not reproducible: two builds of the same commit give ${a%% *} and ${b%% *}" >&2; exit 1; }
+echo "  ✓ reproducible: two builds in two clones, the same package (${a%% *})"
+rm -rf "${T:?}/other"
+# the package that is published carries its sum next to it, and the sum matches (what whoever downloads it will do)
+(cd release/output && sha256sum -c "tonatiuh-$(cat ../version).tar.gz.sha256")
+# the distro matrix (Task 7): without it there is no seal
+[ -x release/matrix/matrix.sh ] || { echo "release/matrix/matrix.sh is missing: without the full matrix there is no seal" >&2; exit 1; }
+release/matrix/matrix.sh --full "release/output/tonatiuh-$(cat release/version).tar.gz"
+# the tested package and its sum, next to the seal: the clone is deleted on exit, and what gets published is this, not a rebuilt one
+v=$(cat release/version); mkdir -p "$ROOT/release/output"
+cp "release/output/tonatiuh-$v.tar.gz" "release/output/tonatiuh-$v.tar.gz.sha256" "$ROOT/release/output/"
+(cd "$ROOT/release/output" && sha256sum -c "tonatiuh-$v.tar.gz.sha256")
+# the seal's format is read by release/sd-image/check.sh («paquete <sum> <file>»): it stays as it is
+printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$ROOT/release/output/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz" >"$ROOT/release/output/rehearsed-$commit"   # which package was sealed
+echo "rehearsed $commit in $((SECONDS / 60)) min"

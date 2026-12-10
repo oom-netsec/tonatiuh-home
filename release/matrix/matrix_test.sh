@@ -1,0 +1,42 @@
+#!/bin/bash
+# matrix.sh with a fake cell: green only with the 7 steps recorded, each with its evidence, and a minimum duration.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+failures=0; ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
+mkdir -p "$tmp/0.1.0" "$tmp/corrida"; printf 'version=0.1.0\ncommit=abc1234567\n' >"$tmp/0.1.0/version.txt"; tar -C "$tmp" -czf "$tmp/paquete.tar.gz" 0.1.0
+# the fake cell: exits 0 and writes into pasos.tsv the steps $STEPS says (with evidence except step $MISSING)
+cat >"$tmp/cell.sh" <<'C'
+#!/bin/bash
+d=${RUN_DIR:-$CORRIDA}/$1; mkdir -p "$d"; : >"$d/pasos.tsv"
+for n in $(seq 1 "$STEPS"); do printf '%s\tstep %s\t%s\n' "$n" "$n" "$([ "$n" = "${MISSING:-0}" ] || echo "evidence $n")" >>"$d/pasos.tsv"; done
+exit 0
+C
+chmod +x "$tmp/cell.sh"
+run() { CELL=$tmp/cell.sh RUN_DIR=$tmp/corrida RESULT=$tmp/r.md "$@" "$here/matrix.sh" debian12-amd64 "$tmp/paquete.tar.gz" >/dev/null 2>&1; }
+row() { grep '^| debian12-amd64 ' "$tmp/r.md"; }
+rm -f "$tmp/r.md"; STEPS=7 MINIMUM=0 run env && row | grep -q '| verde |' && ok "7 steps with evidence: green" || fail "7 steps: $(row)"
+rm -f "$tmp/r.md"; STEPS=6 MINIMUM=0 run env; row | grep -q '| rojo | .*6 of 7 steps' && ok "6 steps and exits 0: red" || fail "6 steps: $(row)"
+rm -f "$tmp/r.md"; STEPS=7 MISSING=4 MINIMUM=0 run env; row | grep -q '| rojo | .*step 4 without evidence' && ok "a step without evidence: red" || fail "no evidence: $(row)"
+rm -f "$tmp/r.md"; STEPS=7 MINIMUM=60 run env; row | grep -q '| rojo | .*too fast' && ok "7 steps in less than the minimum: red" || fail "fast: $(row)"
+# the old Spanish names still work
+rm -f "$tmp/r.md"; CELDA=$tmp/cell.sh CORRIDA=$tmp/corrida RESULTADO=$tmp/r.md STEPS=7 MINIMO=0 "$here/matrix.sh" debian12-amd64 "$tmp/paquete.tar.gz" >/dev/null 2>&1
+row | grep -q '| verde |' && ok "CELDA, CORRIDA, RESULTADO and MINIMO still work" || fail "old names: $(row)"
+# retries (RETRY): a cell that fails for an outside reason is repeated up to 3 times, and it is noted
+cat >"$tmp/cell2.sh" <<'C'
+#!/bin/bash
+n=$(( $(cat "$RUN_DIR/attempts" 2>/dev/null || echo 0) + 1 )); echo $n >"$RUN_DIR/attempts"
+d=${RUN_DIR:-$CORRIDA}/$1; mkdir -p "$d"; : >"$d/pasos.tsv"
+[ $n -ge 2 ] || { echo "  ✗ $1: Error code: 500"; exit 1; }
+for i in 1 2 3 4 5 6 7; do printf '%s\tstep\tevidence %s\n' "$i" "$i" >>"$d/pasos.tsv"; done
+C
+chmod +x "$tmp/cell2.sh"; rm -f "$tmp/r.md" "$tmp/corrida/attempts"
+CELL=$tmp/cell2.sh RUN_DIR=$tmp/corrida RESULT=$tmp/r.md MINIMUM=0 RETRY=debian12-amd64 "$here/matrix.sh" debian12-amd64 "$tmp/paquete.tar.gz" >/dev/null 2>&1
+row | grep -q '| verde |.*attempt 2 of 3' && ok "fails and then passes: green, noting the attempt" || fail "retry: $(row)"
+rm -f "$tmp/r.md" "$tmp/corrida/attempts"
+CELL=$tmp/cell2.sh RUN_DIR=$tmp/corrida RESULT=$tmp/r.md MINIMUM=0 REINTENTAR=debian12-amd64 "$here/matrix.sh" debian12-amd64 "$tmp/paquete.tar.gz" >/dev/null 2>&1
+row | grep -q '| verde |.*attempt 2 of 3' && ok "REINTENTAR (old name) still retries" || fail "REINTENTAR: $(row)"
+rm -f "$tmp/r.md" "$tmp/corrida/attempts"
+CELL=$tmp/cell2.sh RUN_DIR=$tmp/corrida RESULT=$tmp/r.md MINIMUM=0 "$here/matrix.sh" debian12-amd64 "$tmp/paquete.tar.gz" >/dev/null 2>&1
+row | grep -q '| rojo |' && ok "without RETRY, no retry" || fail "retried without being asked: $(row)"
+echo; [ "$failures" -eq 0 ] && echo "matrix: all green" || echo "matrix: $failures failed"; [ "$failures" -eq 0 ]

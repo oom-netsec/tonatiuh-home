@@ -5,26 +5,26 @@ current folder) and prints «file:line:ip-<form>:<value>».
 Usage: python3 -I ips.py <allowed cidr>... < files"""
 import ipaddress, re, sys
 
-PRIVADAS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16")]
-PERMITIDAS = [ipaddress.ip_network(n) for n in sys.argv[1:]]
+PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16")]
+ALLOWED = [ipaddress.ip_network(n) for n in sys.argv[1:]]
 DOC6 = ipaddress.ip_network("2001:db8::/32")
 V6 = re.compile(r"(?<![0-9A-Za-z:.])((?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4})(?:%[0-9A-Za-z]+)?(?![0-9A-Za-z:])")
-GUION = re.compile(r"(?<![0-9-])(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})(?![0-9-])")
+DASHED = re.compile(r"(?<![0-9-])(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})(?![0-9-])")
 HEX = re.compile(r"\b0[xX]([0-9A-Fa-f]{8})\b")
 URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://(\d{8,10})(?![\d.])")
 
 
-def privada4(n):
+def private4(n):
     try:
         ip = ipaddress.IPv4Address(n)
     except ValueError:
         return False
-    return any(ip in r for r in PRIVADAS) and not any(ip in r for r in PERMITIDAS)
+    return any(ip in r for r in PRIVATE) and not any(ip in r for r in ALLOWED)
 
 
-def de_casa6(texto):
+def home6(text):
     try:
-        ip = ipaddress.IPv6Address(texto)
+        ip = ipaddress.IPv6Address(text)
     except ValueError:
         return False
     if ip in DOC6 or ip.is_loopback or ip.is_unspecified or ip.is_multicast:
@@ -38,19 +38,19 @@ def de_casa6(texto):
 
 for f in sys.stdin.read().splitlines():
     try:
-        lineas = open(f, encoding="utf-8", errors="replace").read().splitlines()
+        lines = open(f, encoding="utf-8", errors="replace").read().splitlines()
     except OSError:
         continue
-    for i, l in enumerate(lineas, 1):
+    for i, l in enumerate(lines, 1):
         for m in V6.finditer(l):
-            if m.group(1).count(":") >= 2 and de_casa6(m.group(1)):
+            if m.group(1).count(":") >= 2 and home6(m.group(1)):
                 print(f"{f}:{i}:ip-v6:{m.group(1)}")
-        for m in GUION.finditer(l):
-            if all(int(x) <= 255 for x in m.groups()) and privada4(".".join(m.groups())):
-                print(f"{f}:{i}:ip-guiones:{m.group(0)}")
+        for m in DASHED.finditer(l):
+            if all(int(x) <= 255 for x in m.groups()) and private4(".".join(m.groups())):
+                print(f"{f}:{i}:ip-dashes:{m.group(0)}")
         for m in HEX.finditer(l):
-            if privada4(int(m.group(1), 16)):
+            if private4(int(m.group(1), 16)):
                 print(f"{f}:{i}:ip-hex:{m.group(0)}")
         for m in URL.finditer(l):
-            if int(m.group(1)) < 2**32 and privada4(int(m.group(1))):
+            if int(m.group(1)) < 2**32 and private4(int(m.group(1))):
                 print(f"{f}:{i}:ip-decimal:{m.group(1)}")

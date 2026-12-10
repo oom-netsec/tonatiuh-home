@@ -1,0 +1,52 @@
+#!/bin/bash
+# clean.sh: nothing from the laptop that built it (its $HOME, its user, its host name) and no build paths may go into what is
+# published, through any route: content, tar headers (uname/gname), names of files and folders, link targets, files without
+# permission, and inside tar, gzip, xz, zstd, bzip2 and zip at any depth. Fails closed: what it cannot read or open is red.
+# With fake terms (TONATIUH_PRIVATE_TERMS, which only counts with TONATIUH_TEST=1).
+set -u
+R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT; failures=0
+ok() { echo "  ✓ $1"; }; bad() { echo "  ✗ $1"; failures=$((failures + 1)); }
+echo "clean"
+export TONATIUH_TEST=1 TONATIUH_PRIVATE_TERMS="/home/fulano fulano equipo-de-fulano"
+is_clean() { "$R/release/clean.sh" "$1" >"$tmp/s" 2>&1; }
+d=$tmp/d
+fresh() { chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$d" "$tmp/w"; mkdir -p "$d" "$tmp/w"; echo "nothing odd" >"$d/version.txt"; }
+red() { if is_clean "$d"; then bad "$1: should have been red"; else ok "$1: red"; fi; }
+green() { if is_clean "$d"; then ok "$1: passes"; else bad "$1: did not pass: $(head -2 "$tmp/s")"; fi; }
+
+fresh; green "something clean"
+fresh; echo '{"name":"/home/fulano/.cache/x/una.tar"}' >"$d/a.spdx.json"; red "\$HOME in a file"; grep -q 'a.spdx.json' "$tmp/s" && ok "and it says which" || bad "it did not say which"
+fresh; echo 'hecho por fulano' >"$d/x.txt"; red "the user"
+fresh; echo 'en equipo-de-fulano' >"$d/x.txt"; red "the host name"
+fresh; echo 'capa de /var/x/.cache/tonatiuh-producto/tmp/construir.Ab12/y' >"$d/x.txt"; red "a build path"
+# the raw tar: the user in the header (uname/gname), even if the files inside are clean
+fresh; echo clean >"$tmp/w/f"; tar -C "$tmp/w" --owner=fulano:1000 --group=fulano:1000 -cf "$d/p.tar" f; red "the user in the tar header"
+fresh; mkdir -p "$tmp/w/fulano"; echo clean >"$tmp/w/fulano/f"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/p.tar" fulano; red "the user in the name of a folder in the tar"
+fresh; echo clean >"$tmp/w/de-fulano.txt"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/p.tar" de-fulano.txt; red "the user in the name of a file in the tar"
+fresh; ln -s /home/fulano/x "$d/enlace"; red "\$HOME in a link target"
+fresh; ln -s /home/fulano/x "$tmp/w/enlace"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/p.tar" enlace; red "\$HOME in a link target inside the tar"
+fresh; echo "/home/fulano" >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 --mode=000 -czf "$d/p.tar.gz" f; red "a mode 000 file inside the tar.gz"
+fresh; echo clean >"$d/cerrado"; chmod 000 "$d/cerrado"; red "a file that cannot be read"
+# compressed files: they get opened, or red
+fresh; echo "/home/fulano" | gzip >"$d/suelto.gz"; red "a loose .gz"
+fresh; echo "/home/fulano" >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 -cJf "$d/p.tar.xz" f; red "a .tar.xz"
+fresh; echo "/home/fulano" | zstd -q >"$d/x.zst"; red "a .zst"
+fresh; echo "/home/fulano" | bzip2 >"$d/x.bz2"; red "a .bz2"
+fresh; echo "/home/fulano" >"$tmp/w/f"; (cd "$tmp/w" && zip -q "$d/x.zip" f); red "a zip"
+fresh; echo "/home/fulano" >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/P.TAR" f; red "an upper-case .TAR"
+fresh; printf '7z\274\257\047\034\000\004algo' >"$d/x.7z"; red "a compressed format it cannot open (7z)"
+fresh; echo "not a gzip" >"$d/roto.tar.gz"; red "a tar.gz that cannot be opened"; grep -q 'could not be opened' "$tmp/s" && ok "and it says so" || bad "it did not say «could not be opened»"
+fresh; echo clean >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 -czf "$d/p.tar.gz" f; echo clean | xz >"$d/l.xz"; green "clean compressed files"
+# nested: tar → tar.gz → tar with the file inside; and nested too deep
+fresh; mkdir -p "$tmp/w/c"; echo "ruta /home/fulano/src" >"$tmp/w/c/f"; tar -C "$tmp/w/c" --owner=0 --group=0 -cf "$tmp/w/capa.tar" f
+tar -C "$tmp/w" --owner=0 --group=0 -czf "$tmp/w/img.tar.gz" capa.tar; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/imagenes.tar" img.tar.gz
+red "inside tar → tar.gz → tar"; grep -q 'imagenes.tar!img.tar.gz' "$tmp/s" && ok "and it says where" || bad "it did not say where: $(head -1 "$tmp/s")"
+fresh; echo clean >"$tmp/w/f"; a=f; for i in $(seq 1 13); do tar -C "$tmp/w" --owner=0 --group=0 -cf "$tmp/w/n$i.tar" "$a"; a=n$i.tar; done; cp "$tmp/w/$a" "$d/"
+red "nested too deep"; grep -q 'nested too deep' "$tmp/s" && ok "and it says so" || bad "it did not say «nested too deep»"
+# the old variable names (TONATIUH_PRUEBA, TONATIUH_PRIVADOS) still work
+fresh; echo 'hecho por mengano' >"$d/x.txt"
+if env -u TONATIUH_TEST -u TONATIUH_PRIVATE_TERMS TONATIUH_PRUEBA=1 TONATIUH_PRIVADOS="mengano" "$R/release/clean.sh" "$d" >"$tmp/s" 2>&1; then bad "the old names TONATIUH_PRUEBA and TONATIUH_PRIVADOS no longer work"; else ok "the old names TONATIUH_PRUEBA and TONATIUH_PRIVADOS still work"; fi
+# the real terms: without the test flag, TONATIUH_PRIVATE_TERMS does not count and the real $HOME is searched
+fresh; echo "$HOME/algo" >"$d/x.txt"
+if env -u TONATIUH_TEST -u TONATIUH_PRUEBA "$R/release/clean.sh" "$d" >"$tmp/s" 2>&1; then bad "without the test flag it should search the real \$HOME"; else ok "without the test flag, TONATIUH_PRIVATE_TERMS does not count: it searches the real terms"; fi
+echo; [ "$failures" = 0 ] && echo "clean: all green" || echo "clean: $failures red"; exit "$failures"

@@ -6,8 +6,8 @@ __pycache__/
 build/
 dist/
 # lo que se baja o se compila nunca entra
-release/herramientas/*/bin/
-release/salida/
+release/tools/*/bin/
+release/output/
 *.key
 *.pem
 *.age

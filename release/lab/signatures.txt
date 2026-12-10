@@ -1,0 +1,5 @@
+# Vendor signatures over their checksum files: <name> <gpg|openssl> <checksum file> <signature> <key> <key pin>.
+# gpg: the pin is the primary key's fingerprint (OpenWrt Build System, Nitrokey3; it signs with a subkey), from OpenWrt's keyring.
+# openssl: the pin is the SHA-256 of the release's PEM public key (OPNsense publishes one per release, signed by the previous one).
+openwrt gpg https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums.asc https://git.openwrt.org/keyring/plain/gpg/0x1D53D1877742E911.asc 8A8BC12F46B836C0F9CDB36F1D53D1877742E911
+opnsense openssl https://pkg.opnsense.org/releases/26.7/OPNsense-26.7-checksums-amd64.sha256 https://pkg.opnsense.org/releases/26.7/OPNsense-26.7-checksums-amd64.sha256.sig https://pkg.opnsense.org/releases/26.7/OPNsense-26.7.pub 9f3b76ffef38fb6405595038b324b61043c9a2c375ae5c151d628508e9a845ce

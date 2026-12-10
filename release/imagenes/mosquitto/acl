@@ -1,3 +1,0 @@
-# recolector: solo lee lo que publican los equipos y los agentes.
-user recolector
-topic read tonatiuh/agente/#

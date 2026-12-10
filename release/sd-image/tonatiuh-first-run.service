@@ -1,0 +1,16 @@
+[Unit]
+Description=Tonatiuh: first run of the SD image
+Wants=network-online.target
+After=network-online.target avahi-daemon.service
+ConditionPathExists=/opt/tonatiuh-paquete
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/tonatiuh/first-run.sh
+Restart=on-failure
+RestartSec=30s
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

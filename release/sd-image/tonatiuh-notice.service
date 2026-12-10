@@ -1,0 +1,7 @@
+[Unit]
+Description=Tonatiuh: the first-run note says when the code was already used
+ConditionPathExists=/boot/firmware/tonatiuh-first-run.txt
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/tonatiuh/first-run.sh --notice

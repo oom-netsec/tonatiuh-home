@@ -1,0 +1,192 @@
+# Tonatiuh's edge. It travels inside the image and Caddy adapts it at startup with the environment variables (compose, tonatiuh.env).
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	auto_https disable_redirects
+	default_sni {$IP_LAN} # whoever comes in by IP sends no name
+	storage file_system /data
+	grace_period 5s
+	log {
+		level WARN
+		# an error logs the whole request: neither the PIN nor the video key («clave») may stay in the log (Caddy already hides the cookie)
+		format filter {
+			wrap json
+			request>headers>X-Pin delete
+			request>uri query {
+				replace clave REDACTED
+			}
+		}
+	}
+	pki {
+		# each installation's own local CA: Caddy creates it the first time in /data/pki/authorities/local (storage /data)
+		ca local {
+			name Tonatiuh
+		}
+	}
+	servers {
+		protocols h1 h2
+		max_header_size 32KB
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+# The security headers of every answer of the site, errors included (audit 0.3). No HSTS on purpose: each installation has its own
+# local CA, so after a reinstall the browser would refuse to enter even accepting the warning; and it would force HTTPS on the port
+# that hands out the certificate (and on an IP it does not apply).
+(security_headers) {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		-Server
+		-Via
+		defer
+	}
+}
+
+(site) {
+	tls {
+		issuer internal {
+			ca local
+			lifetime 48h
+		}
+	}
+
+	# Docker publishes ahead of the firewall: here we repeat that only private networks get in (the LAN, the user's VPN and the bridge;
+	# 100.64.0.0/10: Tailscale and other VPNs with CGNAT addresses)
+	@outside not remote_ip private_ranges 100.64.0.0/10
+
+	# route: in the written order. Without it, Caddy reorders and the network filter would end up after everything
+	route {
+		abort @outside
+
+		import security_headers
+
+		handle /api/v1/* {
+			# import accepts a file of up to 8 MiB: there, 9 MiB for the file and its wrapping; everything else, 4 MB
+			@import path /api/v1/settings/import /api/v1/settings/import/*
+			@other not path /api/v1/settings/import /api/v1/settings/import/*
+			request_body @import {
+				max_size 9MiB
+			}
+			request_body @other {
+				max_size 4MB
+			}
+			header ?Cache-Control no-store
+			reverse_proxy core:8080 {
+				# SSE: each event goes out right away, with no duration limit
+				flush_interval -1
+				transport http {
+					dial_timeout 3s
+					compression off
+				}
+			}
+		}
+
+		# Video: only these two go2rtc routes, only with the core's permission and only with a camera name.
+		# The rest of its API knows passwords or creates streams; and «src» with a URL would make go2rtc open it.
+		@stream {
+			path /video/ws /video/mse /video/webrtc
+			method GET POST
+			vars_regexp {query.src} ^[a-z0-9_-]{1,64}$
+		}
+		handle @stream {
+			request_body {
+				max_size 64KB
+			}
+			header ?Cache-Control no-store
+			route {
+				forward_auth core:8080 {
+					uri /internal/video
+				}
+				# the same WebSocket serves WebRTC and MSE; only «src» goes through, already checked
+				@ws path /video/ws /video/mse
+				rewrite @ws /api/ws?src={query.src}
+				rewrite /video/webrtc /api/webrtc?src={query.src}
+				reverse_proxy unix//run/video/go2rtc.sock {
+					header_up -Cookie
+					header_up -Authorization
+					# permission is checked on opening; at 12 h (an idle session) it is cut and the interface asks again
+				stream_timeout 12h
+					flush_interval -1
+				}
+			}
+		}
+		handle /video/* {
+			respond 404
+		}
+
+		handle /_app/* {
+			root * /sitio
+			header /_app/immutable/* Cache-Control "public, max-age=31536000, immutable"
+			file_server {
+				precompressed br zstd gzip
+			}
+		}
+		handle {
+			root * /sitio
+			@bad_method not method GET HEAD
+			respond @bad_method 405
+			header Cache-Control no-cache
+			try_files {path} /index.html
+			file_server {
+				precompressed br zstd gzip
+			}
+		}
+	}
+
+	handle_errors {
+		import security_headers
+		respond "{err.status_code}"
+	}
+}
+
+https://{$IP_LAN}:8443, https://{$NAME}:8443 {
+	import site
+}
+
+# Unencrypted: only the CA, how to install it and a push to HTTPS. No cookies, no API.
+http://:8081 {
+	@health {
+		path /health
+		remote_ip 127.0.0.1
+	}
+	@outside not remote_ip private_ranges 100.64.0.0/10
+	@by_name host {$NAME}
+
+	route {
+		respond @health 200
+		abort @outside
+		header {
+			Content-Security-Policy "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+			Cache-Control no-store
+			-Server
+			defer
+		}
+		handle /ca.crt {
+			header Content-Type application/x-x509-ca-cert
+			header Content-Disposition `attachment; filename="tonatiuh-ca.crt"`
+			rewrite * /root.crt
+			root * /data/pki/authorities/local
+			file_server
+		}
+		handle /instalar* {
+			root * /sitio-instalar
+			uri strip_prefix /instalar
+			try_files {path} /index.html
+			file_server
+		}
+		redir @by_name https://{$NAME}{$HTTPS_COLON}{uri} 302
+		redir https://{$IP_LAN}{$HTTPS_COLON}{uri} 302
+	}
+}

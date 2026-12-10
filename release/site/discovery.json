@@ -1,0 +1,6 @@
+{
+  "socket": "/run/discovery/discovery.sock",
+  "wsd": "/wsd",
+  "announce": "${ANNOUNCE}",
+  "intervalS": 60
+}

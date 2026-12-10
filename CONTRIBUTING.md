@@ -16,7 +16,7 @@ Security problems are the exception: never in a public issue. See [SECURITY.md](
 | `release/` | Container images, the installer and `tonatiuh` command (POSIX `sh`), the SD image, the test matrix and the laptop CI |
 | `docs/` | The manuals, in English, with the Spanish ones in `docs/es/` |
 
-**Internal identifiers are still in Spanish** (functions, variables, folders, scripts such as `construir.sh` or `ensayar.sh`), and so are many older comments. Renaming them to English is planned for 0.4. Until then, keep the names the surrounding code uses; new comments, docs and commit messages are in English.
+**Everything is in English since 0.4**: identifiers, the API, the contract, the configuration and the scripts (`release/build.sh`, `release/rehearse.sh`…). [docs/glossary.md](docs/glossary.md) maps every 0.3 Spanish name to its English one; use it when you meet an old name in an issue or a 0.3 install. Some older comments may still be in Spanish: translate them when you touch that code. Comments, docs and commit messages are in English.
 
 ## What you need
 
@@ -25,7 +25,7 @@ Security problems are the exception: never in a public issue. See [SECURITY.md](
 - Linux with the GNU tools, Python 3 and Bash (on macOS, run the scripts in a Linux VM or container)
 - Podman, only to build the container images and the release package
 
-The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothing globally. Pinned tools (shellcheck, gitleaks, syft) are downloaded there by `release/herramientas/traer.sh`, which checks each one against its SHA-256. Those downloads are for Linux x86-64; on any other platform (arm64, for example) `traer.sh` uses the copy on your `PATH` if it is that exact version, and otherwise tells you which version to install.
+The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothing globally. Pinned tools (shellcheck, gitleaks, syft) are downloaded there by `release/tools/fetch.sh`, which checks each one against its SHA-256. Those downloads are for Linux x86-64; on any other platform (arm64, for example) `fetch.sh` uses the copy on your `PATH` if it is that exact version, and otherwise tells you which version to install.
 
 ## Build and run
 
@@ -38,7 +38,7 @@ cd frontend && npm run dev                 # the web app in development mode
 ```
 
 ```bash
-release/construir.sh                       # the release package (container images for amd64 and arm64) in release/salida/
+release/build.sh                       # the release package (container images for amd64 and arm64) in release/output/
 ```
 
 ## Tests
@@ -57,28 +57,28 @@ release/ci/frontend.sh   # npm audit, lint, types, unit tests, the build and its
 release/ci/release.sh    # shellcheck, the installer and CLI tests, and everything in release/ that needs no containers or VMs
 ```
 
-`release/ci/todo.sh` is for maintainers: it runs all of the above plus the guardian over the history with a private list of personal data, on a clean clone, and stops at once without that list or without the hooks. You don't need it; the three scripts above and the guardian (below) are the contributor's CI. The maintainers also run `release/ensayar.sh` before every release: it builds the package twice (it must be byte-for-byte reproducible) and installs, uses, reboots and uninstalls it on every Linux distribution in the README table, in VMs. You don't need to run that.
+`release/ci/all.sh` is for maintainers: it runs all of the above plus the guardian over the history with a private list of personal data, on a clean clone, and stops at once without that list or without the hooks. You don't need it; the three scripts above and the guardian (below) are the contributor's CI. The maintainers also run `release/rehearse.sh` before every release: it builds the package twice (it must be byte-for-byte reproducible) and installs, uses, reboots and uninstalls it on every Linux distribution in the README table, in VMs. You don't need to run that.
 
 Every change comes with a test that fails without it. If you fix a bug, add the test that would have caught it.
 
 ## The guardian and gitleaks
 
-Tonatiuh runs in people's homes, so nothing personal may reach this repository: no real IP or MAC addresses, network names, people's or devices' names, floor plans, keys or certificates. `release/guardian/guardian.sh` looks for exactly that, and runs [gitleaks](https://github.com/gitleaks/gitleaks) (the version pinned in `release/herramientas/traer.sh`) for secrets:
+Tonatiuh runs in people's homes, so nothing personal may reach this repository: no real IP or MAC addresses, network names, people's or devices' names, floor plans, keys or certificates. `release/guardian/guardian.sh` looks for exactly that, and runs [gitleaks](https://github.com/gitleaks/gitleaks) (the version pinned in `release/tools/fetch.sh`) for secrets:
 
 ```bash
-release/guardian/guardian.sh --arbol .
+release/guardian/guardian.sh --tree .
 ```
 
-In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/permitidos.txt` and say why in the pull request.
+In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/allowlist.txt` (`network-file`) and say why in the pull request.
 
 The guardian also checks every commit of a pull request. Your own name and email are fine; when the guardian rejects something, it names the rule, never what matched:
 
 | Rule | What it means |
 |---|---|
-| `identidad-ia` | the author or committer is an AI assistant (its name, its vendor's noreply address, or its bot account) |
-| `identidad-lista-negra` | a word or field of the name or email is on the maintainers' private list of personal data |
-| `identidad-ip`, `identidad-mac` | the email carries a private IP or a MAC address (often a machine-generated `user@host` address: set `user.email`) |
-| `ia`, or `mensaje:…` with `lista-negra`, `ip-privada` or `mac` | the same in the commit message; an assistant's co-author trailer counts too |
+| `identity-ai` | the author or committer is an AI assistant (its name, its vendor's noreply address, or its bot account) |
+| `identity-blocklist` | a word or field of the name or email is on the maintainers' private list of personal data |
+| `identity-ip`, `identity-mac` | the email carries a private IP or a MAC address (often a machine-generated `user@host` address: set `user.email`) |
+| `ai`, or `message:…` with `blocklist`, `private-ip` or `mac` | the same in the commit message; an assistant's co-author trailer counts too |
 
 If you think a rejection is wrong, say so in the pull request; the maintainers can check it without you telling them anything private.
 

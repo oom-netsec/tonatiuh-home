@@ -1,0 +1,81 @@
+#!/bin/bash
+# build.sh without root or qemu, with fake commands: what protects the machine. It only downloads the base image from downloads.raspberrypi.com,
+# does not use a base image whose SHA-256 does not match the pinned one, never touches a loop that is not its image's (not even to release it:
+# it is not its own), and cleans its folder on exit.
+set -u
+R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; failures=0
+ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
+echo "build the SD image (without root)"
+F=$tmp/fakes; L=$tmp/log; H=$tmp/home; mkdir -p "$F" "$H/.cache/tonatiuh-producto/vm" "$H/.cache/tonatiuh-producto/tmp"; : >"$L"
+fake() { printf '#!/bin/bash\necho "%s $*" >>"%s"\n%s\n' "$1" "$L" "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
+fake sudo 'exec "$@"'
+for o in parted mount umount e2fsck resize2fs chroot dumpe2fs sfdisk tee install ln mkdir chown dd sync; do fake "$o"; done   # fake dd: the real one would fill the disk
+fake mountpoint 'exit 1'
+# a loop that is NOT the image's: its backing file is something else
+fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) echo /other/thing.img;; esac; exit 0'
+fake curl 'o=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; [ -n "$o" ] && echo "other image" | xz >"$o"; exit 0'
+pkg=$tmp/tonatiuh-9.9.9.tar.gz; mkdir -p "$tmp/p/9.9.9"; echo version=9.9.9 >"$tmp/p/9.9.9/version.txt"; tar -C "$tmp/p" -czf "$pkg" 9.9.9
+base=$H/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz; echo "official image" | xz >"$base"
+mkdir -p "$tmp/out"
+run() { env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1; }
+
+# 1. the base image only from downloads.raspberrypi.com
+echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://mirror.invalid/raspios.img.xz" >"$tmp/pins"
+run && fail "with another URL it should not go on" || { grep -q 'only downloaded from downloads.raspberrypi.com' "$tmp/s" && ok "only downloads from downloads.raspberrypi.com" || fail "other URL: $(tail -1 "$tmp/s")"; }
+# 2. a base that does not match its pinned sum: downloaded again and, if that does not match either, not used
+echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
+: >"$L"; run && fail "with the wrong sum it should not go on" || { grep -q 'does not match its pinned SHA-256' "$tmp/s" && ! grep -q '^losetup' "$L" && ok "does not use a base that does not match its sum (nor touches a loop)" || fail "sum: $(tail -1 "$tmp/s")"; }
+# 3. the loop losetup returns is not the image's: nothing is touched, and it is not released on exit
+echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
+: >"$L"; run && fail "with someone else's loop it should not go on" || { grep -q "is not the image's" "$tmp/s" && ok "stops with someone else's loop" || fail "loop: $(tail -1 "$tmp/s")"; }
+! grep -qE '^(parted|mount|e2fsck|resize2fs|chroot|sfdisk) ' "$L" && ok "and does not touch that device (no parted, mount or fsck)" || fail "touched: $(grep -E '^(parted|mount|e2fsck|resize2fs|chroot|sfdisk) ' "$L" | head -2)"
+! grep -q '^losetup -d /dev/loop7' "$L" && ok "nor releases it on exit: someone else's loop is not ours" || fail "released someone else's loop"
+[ -z "$(ls "$H/.cache/tonatiuh-producto/tmp")" ] && ok "and deletes its work folder" || fail "left: $(ls "$H/.cache/tonatiuh-producto/tmp")"
+# 4. with the image's loop: no chroot or qemu (the first run installs the engine), and it copies the package and the enabled unit
+fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
+fake dumpe2fs 'printf "Block count: 1000\nBlock size: 4096\n"'; fake resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
+fake sfdisk 'case "$*" in *-d*) echo "/dev/loop7p2 : start=     1064960, size= 5013504, type=83";; esac; exit 0'
+fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
+: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1 || fail "build failed: $(tail -2 "$tmp/s")"
+! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
+grep -q '^tar -xzf .*opt/tonatiuh-paquete' "$L" && ok "copies the package into /opt/tonatiuh-paquete" || fail "no package: $(grep '^tar' "$L")"
+grep -q '^ln -sf /etc/systemd/system/tonatiuh-first-run.service .*multi-user.target.wants/' "$L" && ok "and enables the unit with a link (no systemctl)" || fail "no link for the unit"
+grep -q '^umount ' "$L" && grep -q '^losetup -d /dev/loop7' "$L" && ok "unmounts and releases its loop at the end" || fail "did not unmount or did not release its loop"
+
+(cd "$tmp/out" && sha256sum -c tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256 >/dev/null 2>&1) && ok "leaves the .img.xz image with its .sha256" || fail "no image or no .sha256"
+
+# 5. the URL filter is the exact host, and curl only over https (also when following a redirect)
+echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-trixie-arm64 https://downloads.raspberrypi.com.other.invalid/x.img.xz" >"$tmp/pins"
+: >"$L"; run && fail "with a look-alike host it should not go on" || { ! grep -q '^curl' "$L" && ok "a look-alike host (downloads.raspberrypi.com.other): no download" || fail "downloaded from a look-alike host"; }
+echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
+: >"$L"; run; grep -q '^curl .*--proto =https .*--proto-redir =https' "$L" && ok "curl only over https, also on redirects" || fail "curl: $(grep '^curl' "$L")"
+# 6. without the test flag, TONATIUH_IMAGES does not count: the real pinned sums are used
+: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1
+url=$(awk '$2 == "raspios-trixie-arm64" { print $3 }' "$R/release/matrix/images.sha256")
+grep -qF "$url" "$L" && ok "without TONATIUH_TEST=1, the test variables do not count" || fail "used TONATIUH_IMAGES without the flag: $(grep '^curl' "$L")"
+# the old names (TONATIUH_PRUEBA, TONATIUH_IMAGENES) still work
+echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://mirror.invalid/raspios.img.xz" >"$tmp/pins"
+env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1
+grep -q 'mirror.invalid' "$tmp/s" && ok "TONATIUH_PRUEBA and TONATIUH_IMAGENES still work" || fail "old names: $(tail -1 "$tmp/s")"
+# 7. a device that is not /dev/loopN, even if it claims to be the image's: not touched or released
+echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
+fake losetup 'case "$*" in *--show*) echo /dev/sda;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
+: >"$L"; run && fail "with /dev/sda it should not go on" || { ! grep -qE '^(parted|mount|e2fsck) ' "$L" && ! grep -q '^losetup -d /dev/sda' "$L" && ok "/dev/sda is not a loop: neither touched nor released" || fail "touched /dev/sda"; }
+# 8. the shrink: fsck first, never below the minimum plus 2 GiB free, partition ≥ file system, image ≥ partition
+fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
+fake dumpe2fs 'printf "Block count: 2000000\nBlock size: 4096\n"'; fake resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
+fake sfdisk 'case "$*" in *-d*) echo "imagen.img2 : start=     1064960, size= 5013504, type=83";; *-N*) read -r l; echo "sfdisk-input $l" >>"'"$L"'";; esac; exit 0'
+rm -f "$tmp/out"/*; : >"$L"; run || fail "build failed: $(tail -2 "$tmp/s")"
+fsck=$(grep -n '^e2fsck' "$L" | tail -1 | cut -d: -f1); shrink=$(grep -nE '^resize2fs /dev/loop7p2 [0-9]+$' "$L" | tail -1 | cut -d: -f1)
+[ -n "$fsck" ] && [ -n "$shrink" ] && [ "$fsck" -lt "$shrink" ] && ok "fsck before shrinking" || fail "shrinks without fsck first"
+bl=$(grep -E '^resize2fs /dev/loop7p2 [0-9]+$' "$L" | tail -1 | awk '{ print $3 }')
+[ -n "$bl" ] && [ "$bl" -ge $((500 + 2 * 1024 * 1024 * 1024 / 4096)) ] && ok "does not shrink below the minimum plus 2 GiB ($bl blocks)" || fail "shrinks to $bl blocks"
+sec=$(sed -n 's/^sfdisk-input [0-9]*,\([0-9]*\)$/\1/p' "$L")
+[ -n "$sec" ] && [ $((sec * 512)) -ge $((bl * 4096)) ] && ok "the partition is not smaller than the file system" || fail "partition of $sec sectors for $bl blocks"
+size=$(xz --robot -l "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" 2>/dev/null | awk '$1 == "totals" { print $5 }')
+[ -n "$size" ] && [ -n "$sec" ] && [ "$size" -ge $(( (1064960 + sec) * 512 )) ] && ok "the image reaches the end of the partition" || fail "the image ($size bytes) does not reach the end of the partition"
+# 9. if sfdisk does not say where the partition starts, it stops: no image trimmed to 1 MiB
+fake sfdisk 'exit 0'; rm -f "$tmp/out"/*; : >"$L"
+run && fail "without the partition's start it should not go on" || { [ ! -e "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" ] && ok "without the partition's start: stops, no image" || fail "left an image"; }
+
+echo; [ "$failures" = 0 ] && echo "build: all green" || echo "build: $failures failed"; exit "$failures"

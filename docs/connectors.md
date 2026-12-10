@@ -62,7 +62,7 @@ If the connector brings new data for the interface, add it to `contrato/openapi.
 Check the contract:
 
 ```bash
-cd release/contrato && npm ci && npm test && npm run generar
+cd release/contract && npm ci && npm test && npm run generar
 ```
 
 ```bash
@@ -145,7 +145,7 @@ Every connector is tested against a fake device, never a real one:
 - **Small ones, inside the test, with `httptest`.** `ipp` builds a real IPP response (`respuestaIPP` in `backend/internal/modulos/casa/casa_test.go`) and serves it with `httptest.NewServer`.
 - **Big ones, in their own `…falso` package**, which the end-to-end tests also use. Examples: `internal/snmp/agentefalso` (a switch over SNMPv3), `internal/controlador/ewcfalso` (the Wi-Fi controller) and `internal/modulos/tplink/tplinkfalso`.
 
-For the real test with the compose, `release/pruebas` has network simulators. If your device is needed there, coordinate with Release.
+For the real test with the compose, `release/tests` has network simulators. If your device is needed there, coordinate with Release.
 
 Simulator and example data use documentation addresses only: IPs `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24`, and MACs `00:00:5e:00:53:xx`. The guardian (`release/guardian/guardian.sh`) rejects anything else.
 

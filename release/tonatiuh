@@ -578,11 +578,12 @@ limitar() {
     done
   done
 }
-quitar_limite() { # «tcp:8555,udp:8555,…» as recorded
+quitar_limite() { # «tcp:8555,udp:8555,…» as recorded [chain]
+  cadena=${2:-TONATIUH-PRIVATE}
   for i in iptables ip6tables; do
     command -v "$i" >/dev/null 2>&1 || continue
-    for x in $(echo "$1" | tr , ' '); do $i -t raw -D PREROUTING -p "${x%%:*}" --dport "${x#*:}" -m addrtype --dst-type LOCAL -j TONATIUH-PRIVATE 2>/dev/null || true; done
-    $i -t raw -F TONATIUH-PRIVATE 2>/dev/null || true; $i -t raw -X TONATIUH-PRIVATE 2>/dev/null || true
+    for x in $(echo "$1" | tr , ' '); do $i -t raw -D PREROUTING -p "${x%%:*}" --dport "${x#*:}" -m addrtype --dst-type LOCAL -j "$cadena" 2>/dev/null || true; done
+    $i -t raw -F "$cadena" 2>/dev/null || true; $i -t raw -X "$cadena" 2>/dev/null || true
   done
 }
 
@@ -700,7 +701,15 @@ cargar_entorno() {
   detectar_motor
   [ -n "$MOTOR" ] || morir "$(t "no encuentro el motor (docker o podman)" "I can't find the container engine (docker or podman)")"
 }
-valor_env() { sed -n "s/^$1=//p" "$RAIZ/tonatiuh.env" | tail -1; }
+# ENV_03: each tonatiuh.env key and its 0.3 name; valor_env reads the 0.4 key, or its 0.3 name in a file not yet migrated
+ENV_03="TONATIUH_ROOT:TONATIUH_RAIZ LAN_NETWORK:RED_LAN NAME:NOMBRE NETWORK_BASE:RED_BASE HTTPS_PORT:PUERTO_HTTPS HTTP_PORT:PUERTO_HTTP
+  SYSLOG_PORT:PUERTO_SYSLOG WEBRTC_PORT:PUERTO_WEBRTC MQTT_PORT:PUERTO_MQTT AGENTS_MQTT_PORT:PUERTO_MQTT_AGENTES HTTPS_COLON:DOS_PUNTOS_HTTPS
+  TONATIUH_ENGINE:TONATIUH_MOTOR LIMIT:LIMITAR"
+valor_env() {
+  v=$(sed -n "s/^$1=//p" "$RAIZ/tonatiuh.env" | tail -1)
+  if [ -z "$v" ]; then for x in $ENV_03; do [ "${x%%:*}" != "$1" ] || v=$(sed -n "s/^${x#*:}=//p" "$RAIZ/tonatiuh.env" | tail -1); done; fi
+  printf '%s\n' "$v"
+}
 # rehornear: IP_LAN, TZ and RED_LAN edited in tonatiuh.env reach the JSON files (each was baked as a whole JSON string, so only
 # that exact string is replaced and nothing else the user changed there)
 rehornear() {
@@ -1036,6 +1045,93 @@ copiar() {
   ( umask 077; : >"$f" ); chown 2001:2001 "$f"; chmod 600 "$f"   # the core's (uid 2001): it removes it once the copy is done
   decir "$(t "Pedida. En un minuto o dos queda en $RAIZ/archives/<AAAAMMDD-HHMMSS>.tar.gz.age, cifrada para tus destinatarios age; $f se borra al terminar." "Asked for. Within a minute or two it is in $RAIZ/archives/<YYYYMMDD-HHMMSS>.tar.gz.age, encrypted for your age recipients; $f is removed when done.")"
 }
+# ---- update from 0.3.x (design §A.4) ------------------------------------------------------------------------------------
+# The root is copied whole first. Then «core -upgrade /host» (Backend) renames and rewrites what the services read (data,
+# settings, store, secrets, configuration, agents) and migrates both databases; the CLI renames its own files (glossary «Host
+# names the CLI writes»). If anything fails until 0.4 is up and healthy, the half-migrated tree is moved aside and the copy
+# goes back, with 0.3's unit, CLI and images: 0.3 starts again with its data.
+DE_03="datos:data ancla:anchor copias:archives agentes:agents ajustes:settings almacen:store ejecutor:executor puerta:edge avisos:notices
+  secretos/nucleo:secrets/core secretos/recolector:secrets/collector secretos/ejecutor:secrets/executor secretos:secrets respaldos:backups
+  config/nucleo.json:config/core.json config/recolector.json:config/collector.json config/ejecutor.json:config/executor.json
+  config/descubridor.json:config/discovery.json config/horneado.env:config/baked.env"
+# manifiesto_03: instalacion.json → install.json: its keys, its types, and the paths under the root that 0.4 renames
+manifiesto_03() {
+  awk -v raiz="$RAIZ" -v de="$DE_03 secrets/core/llave-recolector:secrets/core/collector-key secrets/core/llave-ejecutor:secrets/core/executor-key
+    secrets/collector/llave-nucleo:secrets/collector/core-key secrets/executor/llave-nucleo:secrets/executor/core-key
+    secrets/collector/recolector.env:secrets/collector/collector.env secrets/executor/ejecutor.env:secrets/executor/executor.env
+    secrets/executor/protegidos.json:secrets/executor/protected.json secrets/go2rtc/camaras.yaml:secrets/go2rtc/cameras.yaml
+    agents/agentes.passwd:agents/agents.passwd agents/agentes.acl:agents/agents.acl" -v version="$1" '
+    BEGIN { n = split(de, d, /[ \n]+/)
+      split("paquete:package arrastre:dependency imagen:image cortafuegos:firewall estado:state grupo:group politica:policy archivo:file limite:limit fin:done", t, " ")
+      for (i in t) { split(t[i], x, ":"); tipo[x[1]] = x[2] } }
+    NR == 1 { sub(/"version": "[^"]*"/, "\"version\": \"" version "\""); sub(/"cosas"/, "\"items\""); print; next }
+    match($0, /^  \{"tipo": "[^"]*", "valor": "[^"]*"\},$/) {
+      split($0, q, "\""); ty = q[4]; v = q[8]
+      if (ty in tipo) ty = tipo[ty]; if (v == "completa") v = "complete"
+      # each renamed path, in order: a folder first, then what is inside it under its new name
+      for (i = 1; i <= n; i++) { if (d[i] == "") continue; split(d[i], x, ":"); a = raiz "/" x[1]
+        if (v == a || index(v, a "/") == 1) v = raiz "/" x[2] substr(v, length(a) + 1) }
+      printf "  {\"type\": \"%s\", \"value\": \"%s\"},\n", ty, v; next }
+    { print }' "$RAIZ/instalacion.json"
+}
+actualizar_03() { # <package> <version>: the 0.3-only steps; the common path finishes (new compose, CLI, unit, start)
+  p=$1 nueva=$2
+  # room for the copy, before touching anything (a copy that runs out of disk would leave both halves broken)
+  usado=$(du -sk "$RAIZ" | cut -f1); libre=${TONATIUH_TEST_FREE_KB:-$(df -Pk "$(dirname "$RAIZ")" | awk 'NR == 2 { print $4 }')}
+  [ "$libre" -ge $((usado * 2 + 102400)) ] || morir "$(t "no hay disco para copiar $RAIZ antes de actualizar: hacen falta $((usado * 2 + 102400)) KB libres y hay $libre. No se tocó nada." "not enough disk to copy $RAIZ before updating: it needs $((usado * 2 + 102400)) KB free and there are $libre. Nothing was touched.")"
+  # the new images first (the core's runs the migration), not recorded yet: the manifest is converted below
+  t=$(mktemp -d)
+  tar -xf "$p/tonatiuh-imagenes-$nueva.tar" -C "$t" "imagenes-$ARQ.tar.gz" && $MOTOR load -q -i "$t/imagenes-$ARQ.tar.gz" >/dev/null ||
+    { rm -rf "$t"; morir "$(t "no se pudieron cargar las imágenes de $nueva; no se tocó nada" "could not load $nueva's images; nothing was touched")"; }
+  rm -rf "$t"; SIN_CARGAR=1
+  decir "$(t "Deteniendo $vieja y copiando $RAIZ…" "Stopping $vieja and copying $RAIZ…")"
+  compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
+  COPIA=$RAIZ.$vieja-backup-$(date +%Y%m%d-%H%M%S)
+  if ! cp -a "$RAIZ" "$COPIA"; then rm -rf "$COPIA"; compose up -d >/dev/null 2>&1; morir "$(t "no se pudo copiar $RAIZ; $vieja sigue igual" "could not copy $RAIZ; $vieja is unchanged")"; fi
+  # what lives outside the root and changes too: the unit (or OpenRC service) and the CLI's wrapper
+  for f in "$unidad" "$SIS/usr/local/bin/tonatiuh"; do [ ! -f "$f" ] || cp -p "$f" "$COPIA.${f##*/}.03"; done
+  ES_03=1
+  # which configuration files the user never edited: they take the 0.4 template below
+  sin_editar=; for x in nucleo:core recolector:collector ejecutor:executor descubridor:discovery; do
+    iguales "$RAIZ/config/${x%%:*}.json" "$RAIZ/config/${x%%:*}.json.instalado" && sin_editar="$sin_editar ${x#*:}"; done
+  decir "$(t "Migrando los datos y la configuración (core -upgrade)…" "Migrating the data and configuration (core -upgrade)…")"
+  if ! $MOTOR run --rm --network none --user 0 -v "$RAIZ:/host:z" "$ETIQUETA/core:$nueva" -upgrade /host >"$COPIA.upgrade.log" 2>&1; then
+    volver_03 "core -upgrade: $(tail -1 "$COPIA.upgrade.log")"
+  fi
+  # the CLI's own files
+  manifiesto_03 "$nueva" >"$RAIZ/install.json.new" && mv "$RAIZ/install.json.new" "$RAIZ/install.json" && rm -f "$RAIZ/instalacion.json" || volver_03 "install.json"
+  for x in nucleo:core recolector:collector ejecutor:executor descubridor:discovery; do
+    o=$RAIZ/config/${x%%:*}.json.instalado n=$RAIZ/config/${x#*:}.json.installed
+    [ -f "$o" ] || continue
+    case " $sin_editar " in *" ${x#*:} "*) cp -p "$RAIZ/config/${x#*:}.json" "$n" ;; *) cp -p "$o" "$n" ;; esac && rm -f "$o" || volver_03 "config/${x#*:}.json.installed"
+  done
+  if [ -f "$RAIZ/config/horneado.env" ]; then sed 's/^RED_LAN=/LAN_NETWORK=/' "$RAIZ/config/horneado.env" >"$RAIZ/config/baked.env" && rm -f "$RAIZ/config/horneado.env" || volver_03 "config/baked.env"; fi
+  [ ! -d "$RAIZ/respaldos" ] || [ -e "$RAIZ/backups" ] || mv "$RAIZ/respaldos" "$RAIZ/backups" || volver_03 "backups/"
+  # tonatiuh.env: the same values under the 0.4 keys
+  awk -v m="$ENV_03" 'BEGIN { n = split(m, x, /[ \n]+/); for (i = 1; i <= n; i++) { split(x[i], par, ":"); if (par[2] != "") nuevo[par[2]] = par[1] } }
+    /^# / { print "# This machine'"'"'s values, for compose. Written by «tonatiuh install»; edit it, then run «tonatiuh recover»."; next }
+    { i = index($0, "="); k = substr($0, 1, i - 1); if (k in nuevo) $0 = nuevo[k] substr($0, i); print }' "$RAIZ/tonatiuh.env" >"$RAIZ/tonatiuh.env.new" &&
+    mv "$RAIZ/tonatiuh.env.new" "$RAIZ/tonatiuh.env" || volver_03 "tonatiuh.env"
+  # the firewall limit: 0.3's chain goes; «tonatiuh limit» puts 0.4's back on every start
+  [ "$(valor_env LIMIT)" != si ] || quitar_limite "$(cosas | sed -n 's/^limit iptables://p' | head -1)" TONATIUH-PRIVADAS
+  n=$SIS/boot/firmware/tonatiuh-primer-arranque.txt; [ ! -f "$n" ] || mv "$n" "$SIS/boot/firmware/tonatiuh-first-run.txt" || true
+  # the CLI's wrapper names the root with the 0.4 variable
+  printf '#!/bin/sh\nTONATIUH_ROOT=%s exec sh %s/tonatiuh "$@"\n' "$RAIZ" "$RAIZ" | poner_archivo "$SIS/usr/local/bin/tonatiuh" 755
+  # 0.4's images, recorded now that the manifest is 0.4's
+  awk '{ print $1 }' "$p/imagenes-$ARQ.txt" | while read -r i; do anotar image "$i"; done
+}
+# volver_03 <why>: back to 0.3 with its data, and stop here
+volver_03() {
+  compose down >/dev/null 2>&1 || true
+  fallido=$RAIZ.$nueva-failed-$(date +%Y%m%d-%H%M%S)
+  mv "$RAIZ" "$fallido" && mv "$COPIA" "$RAIZ"
+  for f in "$unidad" "$SIS/usr/local/bin/tonatiuh"; do c=$COPIA.${f##*/}.03; [ ! -f "$c" ] || mv "$c" "$f"; done
+  mv "$COPIA.upgrade.log" "$fallido.upgrade.log" 2>/dev/null || true
+  [ "$INIT" != systemd ] || systemctl daemon-reload
+  $COMPOSE --env-file "$RAIZ/tonatiuh.env" -f "$RAIZ/compose/compose.yml" up -d --wait >/dev/null 2>&1 || true
+  morir "$(t "la actualización a $nueva falló ($1): se volvió a $vieja con sus datos. Lo migrado a medias quedó en $fallido." "the update to $nueva failed ($1): it went back to $vieja with its data. The half-migrated tree is in $fallido.")"
+}
+
 actualizar() {
   p=; SI=0
   for x in "$@"; do case $x in --yes | --si) SI=1 ;; *) p=$x ;; esac; done
@@ -1055,14 +1151,18 @@ actualizar() {
   # what is replaced is kept until the new version is up
   guardados="$RAIZ/compose/compose.yml $RAIZ/compose/compose.tftp.yml $RAIZ/tonatiuh $RAIZ/tonatiuh.env $unidad"
   for s in core collector executor discovery; do guardados="$guardados $RAIZ/config/$s.json"; [ ! -f "$RAIZ/config/$s.json.installed" ] || guardados="$guardados $RAIZ/config/$s.json.installed"; done
+  ES_03=; SIN_CARGAR=
+  # a 0.3.x root (its manifest is still instalacion.json) is migrated first; then the common path
+  if [ -f "$RAIZ/instalacion.json" ] && [ ! -f "$RAIZ/install.json" ]; then actualizar_03 "$p" "$nueva"; fi
   for f in $guardados; do [ ! -f "$f" ] || cp -p "$f" "$f.previous"; done
   volver() {
+    [ -z "$ES_03" ] || volver_03 "$nueva did not start healthy"
     for f in $guardados; do [ ! -f "$f.previous" ] || mv "$f.previous" "$f"; done
     [ "$INIT" != systemd ] || systemctl daemon-reload
     compose up -d --wait || true
     morir "$(t "$nueva no arrancó; se volvió a $vieja (sus imágenes siguen cargadas). «tonatiuh logs» dice por qué." "$nueva did not start; it went back to $vieja (its images are still loaded). «tonatiuh logs» says why.")"
   }
-  AQUI=$p; VERSION=$nueva; cargar_imagenes
+  AQUI=$p; VERSION=$nueva; [ -n "$SIN_CARGAR" ] || cargar_imagenes
   for f in compose.yml compose.tftp.yml; do cp "$p/$f" "$RAIZ/compose/$f.new" && mv "$RAIZ/compose/$f.new" "$RAIZ/compose/$f"; done
   cp "$p/tonatiuh" "$RAIZ/tonatiuh.new" && mv "$RAIZ/tonatiuh.new" "$RAIZ/tonatiuh"
   sed "s/^TONATIUH_VERSION=.*/TONATIUH_VERSION=$nueva/" "$RAIZ/tonatiuh.env" >"$RAIZ/tonatiuh.env.new" && mv "$RAIZ/tonatiuh.env.new" "$RAIZ/tonatiuh.env"
@@ -1083,6 +1183,17 @@ actualizar() {
   poner_arranque   # the unit (or the OpenRC service) of the new version
   compose up -d --wait || volver
   for f in $guardados; do rm -f "$f.previous"; done
+  if [ -n "$ES_03" ]; then   # 0.3's images (another name) and what compose left with 0.3's label; the copy stays
+    cosas | sed -n 's|^image \(tonatiuh-producto/.*\)$|\1|p' | while read -r i; do
+      $MOTOR rmi "$i" >/dev/null 2>&1 || true
+      grep -vxF "  {\"type\": \"image\", \"value\": \"$i\"}," "$MANIFIESTO" >"$MANIFIESTO.new" && mv "$MANIFIESTO.new" "$MANIFIESTO"
+    done
+    for o in network volume; do
+      for x in $($MOTOR $o ls -q --filter label=proyecto=tonatiuh-producto 2>/dev/null); do $MOTOR $o rm "$x" >/dev/null 2>&1 || true; done
+    done
+    rm -f "$COPIA".*.03
+    decir "$(t "La copia de $vieja quedó en $COPIA (y su registro en $COPIA.upgrade.log); bórrala cuando 0.4 te convenza: sudo rm -rf $COPIA $COPIA.upgrade.log" "The copy of $vieja is in $COPIA (and its log in $COPIA.upgrade.log); delete it once 0.4 has convinced you: sudo rm -rf $COPIA $COPIA.upgrade.log")"
+  fi
   # the old version's images go, and leave the manifest with them
   cosas | sed -n "s|^image \($ETIQUETA/[^:]*:$vieja\)\$|\1|p" | while read -r i; do
     awk '{ print $1 }' "$p/imagenes-$ARQ.txt" | grep -qxF "$i" && continue   # still used by the new version

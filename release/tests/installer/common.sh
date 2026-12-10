@@ -14,7 +14,7 @@ fin() { echo; if [ "$fallos" -eq 0 ]; then echo "$1: todo verde"; else echo "$1:
 BASE=$tmp/base
 mkdir -p "$BASE"
 for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp dirname cut printf id date \
-  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm tail; do
+  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm tail du df; do
   ln -s "$(command -v "$o")" "$BASE/$o"
 done
 
@@ -71,6 +71,10 @@ falsos() {
   falso docker '
 [ -f "$ESTADO/corte" ] && { n=$(( $(cat "$ESTADO/cuenta" 2>/dev/null || echo 0) + 1 )); echo $n >"$ESTADO/cuenta"; [ "$n" -ge "$(cat "$ESTADO/corte")" ] && { kill -9 -- "-$(cut -d" " -f5 /proc/$$/stat)"; exit 1; }; }
 [ -s "$ESTADO/docker" ] || exit 127
+# 0.4 update: «run … core -upgrade /host» runs $ESTADO/upgrade.sh with the mounted root (missing: it does nothing and says 0);
+# a compose «up» fails once if $ESTADO/up-fails exists (an unhealthy start)
+case " $* " in *" -upgrade /host "*) r=$(printf "%s\n" "$@" | sed -n "s|^\(.*\):/host:z$|\1|p"); [ ! -x "$ESTADO/upgrade.sh" ] || exec "$ESTADO/upgrade.sh" "$r"; exit 0;; esac
+case " $* " in *" up "*) [ ! -f "$ESTADO/up-fails" ] || { rm -f "$ESTADO/up-fails"; exit 1; };; esac
 case "$1 ${2:-}" in
   "version "*) cat "$ESTADO/docker";;
   "compose version") echo "Docker Compose version v2.30.0";;

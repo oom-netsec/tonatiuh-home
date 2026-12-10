@@ -826,7 +826,7 @@ Entries with a space or a colon (`accion: apagar`, `borrar usuario`…) are **st
 | `clave` | `key` |
 | `formato` | `format` |
 | `version` | `version` |
-| `esta` | `is` |
+| `esta` | `current` |
 | `segundos` | `seconds` |
 | `secretos` | `secrets` |
 
@@ -1138,12 +1138,12 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `accion.fallo.equipo` | `action.failed.device` |
 | `accion.fallo.rechazado` | `action.failed.rejected` |
 | `accion.fallo.reinicio` | `action.failed.restart` |
-| `accion.fallo.no_sabe` | `action.failed.unknown` |
+| `accion.fallo.no_sabe` | `action.failed.outcome_unknown` |
 | `accion.fallo.no_quedo` | `action.failed.not_applied` |
 | `accion.fallo.indice` | `action.failed.index` |
 | `accion.fallo.sin_comprobar` | `action.failed.unchecked` |
 | `accion.fallo.apagado` | `action.failed.off` |
-| `accion.fallo.desconocido` | `action.failed.unknown` |
+| `accion.fallo.desconocido` | `action.failed.state_unknown` |
 | `accion.fallo.quedo_abajo` | `action.failed.stayed_down` |
 | `accion.fallo.no_volvio` | `action.failed.did_not_come_back` |
 | `accion.fallo.poe_apagado` | `action.failed.poe_off` |
@@ -2154,7 +2154,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `Incidente` | `Incident` |
 | `Hallazgo` | `Finding` |
 | `Punto` | `Point` |
-| `Serie` | `Serial` |
+| `Serie` | `Series` |
 | `ClienteWifi` | `WifiClient` |
 | `ProtocoloWifi` | `WifiProtocol` |
 | `CalidadWifi` | `WifiQuality` |
@@ -2303,7 +2303,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `vistoUltimo` | `lastSeen` |
 | `conectado` | `connected` |
 | `enInventario` | `inInventory` |
-| `tema` | `topic` |
+| `tema` | `theme` (the screen's: preferences, scene) / `topic` (an agent's MQTT topic) |
 | `nivel` | `level` |
 | `reducirMovimiento` | `reduceMotion` |
 | `rol` | `role` |
@@ -2317,7 +2317,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `donde` | `where` |
 | `piso` | `floor` |
 | `x` | `x` |
-| `y` | `and` |
+| `y` | `y` |
 | `angulo` | `angle` |
 | `etiqueta` | `label` |
 | `tipo` | `type` |
@@ -2417,7 +2417,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `fondoCm` | `depthCm` |
 | `fondo` | `background` |
 | `cuartos` | `rooms` |
-| `puntos` | `colon` |
+| `puntos` | `points` |
 | `enCasa` | `atHome` |
 | `inicio` | `start` |
 | `fin` | `end` |
@@ -2758,7 +2758,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `pisos` | `floors` |
 | `escalera` | `stairs` |
 | `poligono` | `polygon` |
-| `entrada` | `in` |
+| `entrada` | `entrance` |
 | `abierto` | `open` |
 | `estilo` | `style` |
 | `acostado` | `lying` |
@@ -3679,14 +3679,14 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | Spanish | English |
 |---|---|
 | `backend/internal/migraciones/operacion/0001_base.sql` | `backend/internal/migrations/operations/0001_base.sql` |
-| `backend/internal/migraciones/operacion/0002_inventario.sql` | `backend/internal/migrations/operations/inventory_0002.sql` |
-| `backend/internal/migraciones/operacion/0003_respaldos_acciones.sql` | `backend/internal/migrations/operations/actions_backups_0003.sql` |
-| `backend/internal/migraciones/operacion/0004_contrato11.sql` | `backend/internal/migrations/operations/contract11_0004.sql` |
-| `backend/internal/migraciones/operacion/0005_pared.sql` | `backend/internal/migrations/operations/wall_0005.sql` |
-| `backend/internal/migraciones/operacion/0006_revisiones_podadas.sql` | `backend/internal/migrations/operations/pruned_revisions_0006.sql` |
+| `backend/internal/migraciones/operacion/0002_inventario.sql` | `backend/internal/migrations/operations/0002_inventario.sql` |
+| `backend/internal/migraciones/operacion/0003_respaldos_acciones.sql` | `backend/internal/migrations/operations/0003_respaldos_acciones.sql` |
+| `backend/internal/migraciones/operacion/0004_contrato11.sql` | `backend/internal/migrations/operations/0004_contrato11.sql` |
+| `backend/internal/migraciones/operacion/0005_pared.sql` | `backend/internal/migrations/operations/0005_pared.sql` |
+| `backend/internal/migraciones/operacion/0006_revisiones_podadas.sql` | `backend/internal/migrations/operations/0006_revisiones_podadas.sql` |
 | `backend/internal/migraciones/series/0001_base.sql` | `backend/internal/migrations/series/0001_base.sql` |
-| `backend/internal/migraciones/series/0002_estados.sql` | `backend/internal/migrations/series/states_0002.sql` |
-| `backend/internal/migraciones/series/0003_importaciones.sql` | `backend/internal/migrations/series/imports_0003.sql` |
+| `backend/internal/migraciones/series/0002_estados.sql` | `backend/internal/migrations/series/0002_estados.sql` |
+| `backend/internal/migraciones/series/0003_importaciones.sql` | `backend/internal/migrations/series/0003_importaciones.sql` |
 
 ### SQLite tables (30)
 
@@ -3707,7 +3707,7 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `respaldo_intentos` | `backup_attempts` |
 | `acciones` | `actions` |
 | `respaldos_nueva` | `backups_new` |
-| `aparatos` | `devices` |
+| `aparatos` | `user_devices` |
 | `revisiones_podadas` | `pruned_revisions` |
 | `muestras` | `samples` |
 | `eventos` | `events` |
@@ -3745,7 +3745,7 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `aparato` | `device` |
 | `inicio` | `start` |
 | `n` | `n` |
-| `cuando` | `when` |
+| `cuando` | `at` |
 | `quien` | `who` |
 | `que` | `what` |
 | `objeto` | `object` |
@@ -3772,7 +3772,7 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `mac` | `mac` |
 | `modo_ip` | `ip_mode` |
 | `ip_esperada` | `expected_ip` |
-| `orden` | `order` |
+| `orden` | `position` |
 | `a` | `a` (enlaces: a link's end) / `to_value` (eventos; `to` is an SQL keyword) |
 | `a_puerto` | `a_port` |
 | `b` | `b` |
@@ -3782,9 +3782,9 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `nodos` | `nodes` |
 | `grupos` | `groups` |
 | `altura_cm` | `height_cm` |
-| `muros` | `wallSegments` |
+| `muros` | `wall_segments` |
 | `cuartos` | `rooms` |
-| `grupo` | `group` |
+| `grupo` | `group_id` |
 | `objeto_id` | `object_id` |
 | `resumen` | `summary` |
 | `deshecha` | `undone` |
@@ -3813,7 +3813,7 @@ Published migrations are never rewritten: the rename is a new migration (0007) t
 | `ts` | `ts` |
 | `de` | `from_value` |
 | `primera` | `first` |
-| `donde` | `where` |
+| `donde` | `location` |
 | `segundos` | `seconds` |
 | `entrada_bps` | `in_bps` |
 | `salida_bps` | `out_bps` |
@@ -4237,3 +4237,140 @@ backup first, and back to the previous version **with its data** if anything fai
 | Environment variables set by users or CI | `TONATIUH_RAIZ`, `TONATIUH_MOTOR`, `TONATIUH_VERSION`, `TONATIUH_LISTA_NEGRA`… | Both names read until 1.0; the English one wins. |
 | Wall screens already paired | Their key and saved preferences in the browser (`localStorage`, Frontend) | Frontend reads the old keys once and writes the new ones. |
 | Bookmarks and integrations on the API | `/api/v1/*` paths | No double API (design §A.3): breaking change, said in the release notes. |
+
+## Added during phase A
+
+Boundary names the first extraction missed, and decisions taken while renaming. They follow the same rules as the tables above.
+
+### Roles (`x-roles`) and shared API parameters
+
+| Spanish | English |
+|---|---|
+| `admin` | `admin` |
+| `lector` | `viewer` |
+| `pared` | `wall` |
+| `publico` | `public` |
+| `ClaveSwitch` (components/parameters) | `SwitchKey` |
+| `IdConector` | `ConnectorId` |
+| `Pin` | `Pin` |
+| `PinOpcional` | `OptionalPin` |
+
+### API error codes (`error.code`)
+
+Most codes are the last segment of their text key and follow the «text keys» table (`no_existe` → `not_found`, `ocupado` → `busy`,
+`sin_datos` → `no_data`…). The rest:
+
+| Spanish | English |
+|---|---|
+| `sin_sesion` | `no_session` |
+| `sin_permiso` | `no_permission` |
+| `codigo_vencido` | `code_expired` |
+| `demasiados_intentos` | `too_many_attempts` |
+| `pin_bloqueado` | `pin_blocked` |
+| `pin_puesto` | `pin_already_set` |
+| `falta_confirmar` | `confirm_missing` |
+| `equipo_no_responde` | `device_not_responding` |
+| `enlace_repetido` | `duplicate_link` |
+| `usuario_repetido` | `duplicate_user` |
+| `firma`, `firma_vieja`, `firma_repetida` | `signature`, `signature_old`, `signature_replayed` |
+| `no_se_puede` | `cannot` |
+
+### HTTP headers
+
+| Spanish | English |
+|---|---|
+| `X-Id-Peticion` | `X-Request-Id` |
+| `X-Tonatiuh-Firma` (between services) | `X-Tonatiuh-Signature` |
+
+### Agents: protocol v2
+
+| | v1 (0.3, read until 1.0) | v2 (0.4) |
+|---|---|---|
+| Topic | `tonatiuh/agente/{usuario}/estado` | `tonatiuh/agent/{user}/state` |
+| `v` | `1` | `2` |
+| Fields | `enviado`, `encendido_h`, `discos[{nombre, pct, libre_gb}]`, `servicios[{nombre, activo}]`, `so{nombre, version}`, `parches{pendientes, revisado}` | `sent`, `uptime_h`, `disks[{name, pct, free_gb}]`, `services[{name, active}]`, `os{name, version}`, `patches{pending, reviewed}` |
+| Legacy flat format (connector `pc`) | `disco_c`, `disco_e`, `encendido_h`, `sshd` («activo») | `disk_c`, `disk_e`, `uptime_h`, `sshd` (both read) |
+
+Each topic carries its own version: a v2 message on the v1 topic (or the other way round) is ignored. The broker ACL allows both topics
+for each agent. Usernames (`agente-<hex>`) stay: they are credentials.
+
+### Metric keys (stored in `series.db`, `GET /operations/metrics/{key}`)
+
+| Spanish | English |
+|---|---|
+| `net.bajada`, `net.subida` | `net.download`, `net.upload` |
+| `net.consumo_bajada`, `net.consumo_subida` | `net.usage_download`, `net.usage_upload` |
+| `net.latencia`, `net.perdida` | `net.latency`, `net.loss` |
+| `net.puerta.latencia`, `net.puerta.perdida` | `net.gateway.latency`, `net.gateway.loss` |
+| `net.proveedor_falla` | `net.provider_outage` |
+| `host.bajo_voltaje`, `host.temperatura`, `sw.temperatura` | `host.undervoltage`, `host.temperature`, `sw.temperature` |
+| `tplink.medido` | `tplink.measured` |
+| suffixes `.entrada`, `.salida`, `.descartes` | `.in`, `.out`, `.discards` |
+| suffixes `.clientes`, `.uso_canal`, `.poe_uso_w`, `.latencia`, `.perdida` | `.clients`, `.channel_utilization`, `.poe_used_w`, `.latency`, `.loss` |
+
+Port names, AP names and device ids inside a key are data and stay as they are (`sw.Gi0/9.in`, `ap.North.5.channel_utilization`).
+
+### Settings table keys (`operations.db`, `settings.key`)
+
+| Spanish | English |
+|---|---|
+| `red` | `network` |
+| `acerca desde`, `version desde` | `about since`, `version since` |
+| `agente <id>`, `bloqueo <id>`, `ficha <id>`, `programada <id>` | `agent <id>`, `block <id>`, `profile <id>`, `scheduled_change <id>` |
+| `pared panel <key>`, `paneles <user>`, `silencio <device> <finding>` | `wall panel <key>`, `panels <user>`, `silence <device> <finding>` |
+| `plan <port>`, `version <id>` | unchanged |
+
+### SQLite, decisions
+
+| Spanish | English | Why |
+|---|---|---|
+| `cuando` (columns) | `at` | `when` is an SQL keyword |
+| `grupo` (revisions) | `group_id` | `group` is an SQL keyword |
+| `orden` (interfaces, floors) | `position` | `order` is an SQL keyword |
+| `donde` (seen) | `location` | `where` is an SQL keyword |
+| `muros` (floors) | `wall_segments` | columns are snake_case |
+| `eventos.de`, `eventos.a` | `from_value`, `to_value` | `from` and `to` are SQL keywords |
+| `migraciones` (the applied-migrations table) | `migrations` (`n, name, sum, at`) | renamed by the migration runner when it finds 0.3's |
+| migration files | unchanged names (`0001_base.sql`…), folders `migrations/operations` and `migrations/series` | published migrations are never rewritten; new: `operations/0007_english.sql`, `series/0004_english.sql` |
+| copies before a migration | `<db>.before-NNNN-<time>` (0.3's `.antes-…` still count and age out) | |
+
+### Host secrets (`/opt/tonatiuh/secrets`, mounted at `/run/secrets`)
+
+| Spanish | English |
+|---|---|
+| `secretos/{nucleo,recolector,ejecutor}` | `secrets/{core,collector,executor}` |
+| `llave-recolector`, `llave-ejecutor`, `llave-nucleo` | `collector-key`, `executor-key`, `core-key` |
+| `recolector.env`, `ejecutor.env` | `collector.env`, `executor.env` |
+| `protegidos.json` | `protected.json` |
+| `go2rtc/camaras.yaml` | `go2rtc/cameras.yaml` |
+| `ewc_usuario`, `ewc_intocables.json` | `ewc_user`, `ewc_untouchables.json` |
+| `SW_<CLAVE>_USUARIO` (other switches) | `SW_<KEY>_USER` |
+
+### Backend, other
+
+| Spanish | English |
+|---|---|
+| `backend/generar.sh` (`--comprobar`) | `backend/generate.sh` (`--check`) |
+| `backend/verde.sh` | `backend/green.sh` |
+| `internal/api/generador.yaml` | `internal/api/generator.yaml` |
+| embedded copies `conectores.yaml`, `etiquetas.yaml`, `plantillas.yaml`, `guias.json`/`guias.en.json` | `connectors.yaml`, `labels.yaml`, `templates.yaml`, `guides.json` (English) / `guides.es.json` |
+| — | new packages `internal/compat` (reads what 0.3 wrote) and `internal/upgrade` (the 0.3 → 0.4 update of the host root) |
+| — | new flag `core -upgrade <root>`: what `tonatiuh update` calls, services stopped, after its own backup |
+| export file `formato: 1` | `format: 2`; import still takes format 1 until 1.0 |
+| `Go file names` | translated like their package (`camaras13_test.go` → `cameras13_test.go`) |
+
+### Corrections to rows above
+
+| Area | Spanish | Was | Now |
+|---|---|---|---|
+| text keys | `accion.fallo.no_sabe`, `accion.fallo.desconocido` | both `action.failed.unknown` | `action.failed.outcome_unknown`, `action.failed.state_unknown` |
+| SQLite tables | `aparatos` | `devices` (collided with `equipos`) | `user_devices` |
+| api JSON fields | `puntos` | `colon` | `points` |
+| api JSON fields | `entrada` (stairs) | `in` | `entrance` |
+| api JSON fields | `y` (coordinate) | `and` | `y` |
+| api JSON fields | `tema` | `topic` | `theme` (screen) / `topic` (agent) |
+| api schema names | `Serie` | `Serial` | `Series` |
+| text data names | `esta` | `is` | `current` |
+| text data types | `numero` | — | `number` |
+| events | resume object `todo` | — | `all` |
+| Go packages | `modulos/tplink/tplinkfalso` | — | `modules/tplink/faketplink` |

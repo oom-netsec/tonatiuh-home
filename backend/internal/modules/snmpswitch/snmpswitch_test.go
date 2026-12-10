@@ -1,0 +1,130 @@
+package snmpswitch
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"tonatiuh/backend/internal/snmp"
+)
+
+type tables map[string]map[string]snmp.Value
+
+func (t tables) Table(_ context.Context, oid string) (map[string]snmp.Value, error) {
+	if t["fail"] != nil {
+		return nil, errors.New("timeout")
+	}
+	return t[oid], nil
+}
+
+func n(x int64) snmp.Value  { return snmp.Value{Num: x, IsNum: true} }
+func s(x string) snmp.Value { return snmp.Value{Text: x} }
+
+// A made-up 3-port switch of no particular brand: port 1 up with a phone (PoE) and an LLDP neighbour, port 2 down, port 3 shut; a VLAN interface.
+func device() tables {
+	return tables{
+		sysUpTime:     {"0": n(360000)},
+		ifType:        {"1": n(6), "2": n(6), "3": n(6), "100": n(53)},
+		ifName:        {"1": s("ge1"), "2": s("ge2"), "3": s(""), "100": s("vlan1")},
+		ifDescr:       {"1": s("Port 1"), "2": s("Port 2"), "3": s("Port 3"), "100": s("VLAN 1")},
+		ifAlias:       {"1": s("desk"), "2": s(""), "3": s("")},
+		ifAdmin:       {"1": n(1), "2": n(1), "3": n(2)},
+		ifOper:        {"1": n(1), "2": n(2), "3": n(2)},
+		ifHighSpeed:   {"1": n(1000), "2": n(0), "3": n(0)},
+		ifHCIn:        {"1": n(1000), "2": n(0), "3": n(0)},
+		ifHCOut:       {"1": n(2000), "2": n(0), "3": n(0)},
+		ifInErrors:    {"1": n(0), "2": n(0), "3": n(0)},
+		ifOutDiscards: {"1": n(0), "2": n(0), "3": n(0)},
+		basePortIf:    {"1": n(1), "2": n(2), "3": n(3)},
+		qFdbPort:      {"1.0.0.94.0.83.1": n(1), "1.0.0.94.0.83.2": n(1), "1.0.0.94.0.83.9": n(2)},
+		qFdbStatus:    {"1.0.0.94.0.83.1": n(3), "1.0.0.94.0.83.2": n(3), "1.0.0.94.0.83.9": n(4)}, // 4 = self: the switch's own MAC
+		lldpRemName:   {"0.1.1": s("ap-hall")},
+		lldpRemPort:   {"0.1.1": s("eth0")},
+		lldpRemDesc:   {"0.1.1": s("Made-up AP")},
+		poeStatus:     {"1.1": n(3), "1.2": n(2)},
+		poeClass:      {"1.1": n(3), "1.2": n(1)},
+		poeBudget:     {"1": n(60)},
+		poeUsed:       {"1": n(7)},
+		sensorType:    {"1001": n(8), "1002": n(5)},
+		sensorValue:   {"1001": n(415), "1002": n(3)},
+		sensorPrec:    {"1001": n(1), "1002": n(0)},
+	}
+}
+
+func TestReadsStandardMIBs(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	d := device()
+	r := New(d, func() time.Time { return now })
+	x, err := r.Read(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(x.Ports) != 3 || x.Ports[0].Port != "ge1" || x.Ports[2].Port != "Port 3" || x.Ports[0].Description != "desk" || x.Ports[0].IfIndex != 1 || x.Ports[0].N != 1 {
+		t.Fatalf("%+v", x.Ports)
+	}
+	if p := x.Ports; p[0].State != "up" || p[0].Mbps != 1000 || p[1].State != "down" || p[2].State != "off" || p[0].InBps != nil {
+		t.Fatalf("%+v", p) // no rate on the first reading
+	}
+	if m := x.Ports[0].MACs; len(m) != 2 || m[0].MAC != "00:00:5e:00:53:01" || len(x.Ports[1].MACs) != 0 {
+		t.Fatalf("learned only: %+v / %+v", m, x.Ports[1].MACs)
+	}
+	if nb := x.Ports[0].Neighbor; nb == nil || nb.Name != "ap-hall" || nb.Port != "eth0" || nb.Platform != "Made-up AP" {
+		t.Fatalf("%+v", nb)
+	}
+	if p := x.Ports[0].PoE; p == nil || p.State != "delivering" || p.Class != 2 || x.Ports[1].PoE == nil || x.Ports[1].PoE.State != "searching" || x.Ports[2].PoE != nil {
+		t.Fatalf("%+v %+v", p, x.Ports[1].PoE)
+	}
+	if *x.PoEBudgetW != 60 || *x.PoEUsedW != 7 || *x.Temperature != 41.5 || *x.OnS != 3600 || x.CPU != nil {
+		t.Fatalf("%v %v %v %v", *x.PoEBudgetW, *x.PoEUsedW, *x.Temperature, *x.OnS)
+	}
+	// 10 s later: rates from the 64-bit counters
+	now = now.Add(10 * time.Second)
+	d[ifHCIn]["1"], d[ifHCOut]["1"] = n(1000+12500), n(2000+1250)
+	x, _ = r.Read(context.Background())
+	if p := x.Ports[0]; p.InBps == nil || *p.InBps != 10000 || *p.OutBps != 1000 || *p.Errors != 0 || p.Seconds != 10 {
+		t.Fatalf("%+v", p)
+	}
+	// a reset counter gives no rate, never a negative one
+	now = now.Add(10 * time.Second)
+	d[ifHCIn]["1"] = n(5)
+	if x, _ = r.Read(context.Background()); x.Ports[0].InBps != nil {
+		t.Fatal(*x.Ports[0].InBps)
+	}
+}
+
+// Without Q-BRIDGE the plain BRIDGE-MIB table is used; without 64-bit counters, the 32-bit ones; what is not published stays null.
+func TestFallsBackAndSaysNothingItDoesNotKnow(t *testing.T) {
+	d := device()
+	d[fdbPort], d[fdbStatus] = d[qFdbPort], d[qFdbStatus]
+	for k := range d[fdbPort] { // dot1dTpFdb has no FDB id: the suffix is the MAC alone
+		d[fdbPort][k[2:]], d[fdbStatus][k[2:]] = d[qFdbPort][k], d[qFdbStatus][k]
+		delete(d[fdbPort], k)
+		delete(d[fdbStatus], k)
+	}
+	d[qFdbPort], d[qFdbStatus] = nil, nil
+	d[ifInOctets], d[ifOutOctets], d[ifHCIn], d[ifHCOut] = d[ifHCIn], d[ifHCOut], nil, nil
+	for _, k := range []string{poeStatus, poeClass, poeBudget, poeUsed, sensorType, sensorValue, sensorPrec, lldpRemName} {
+		d[k] = nil
+	}
+	x, err := New(d, time.Now).Read(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(x.Ports[0].MACs) != 2 || x.Ports[0].PoE != nil || x.Ports[0].Neighbor != nil || x.Temperature != nil || x.PoEBudgetW != nil || x.PoEUsedW != nil {
+		t.Fatalf("%+v", x)
+	}
+	if !slices.Contains(x.Unknowns, "counters32") || !slices.Contains(x.Unknowns, "poe") || !slices.Contains(x.Unknowns, "lldp") || !slices.Contains(x.Unknowns, "temperature") {
+		t.Fatal(x.Unknowns)
+	}
+}
+
+func TestErrorsAreErrors(t *testing.T) {
+	if _, err := New(tables{"fail": {}}, time.Now).Read(context.Background()); err == nil {
+		t.Fatal("a timeout is a failed reading, not an empty switch")
+	}
+	if _, err := New(tables{}, time.Now).Read(context.Background()); err == nil {
+		t.Fatal("no ports: error")
+	}
+}

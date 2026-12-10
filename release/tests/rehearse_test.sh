@@ -2,6 +2,8 @@
 # rehearse.sh leaves, next to the seal, the package it tested and its .sha256 (the temporary clone is deleted on exit: without this, what
 # was tested was lost). With a fake repo: fake CI, build and matrix; only what rehearse.sh does with their results is tested.
 set -u
+# the maintainer's own blocklist (all.sh exports it) would win over the test's: the test uses only its own
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; failed=0
 r=$tmp/repo; mkdir -p "$r/release/ci" "$r/release/matrix" "$tmp/bin"
 cp "$R/release/rehearse.sh" "$R/release/env.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"

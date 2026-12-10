@@ -2,6 +2,8 @@
 # check.sh without root: a fake mount copies a tree built here. Green with everything in order; red if the guardian does not get to run
 # (unreadable blocklist: exits 2), if the package is not one sealed by a rehearsal, or if the image's copy does not equal the sealed one.
 set -u
+# the maintainer's own blocklist (all.sh exports it) would win over the test's: the test uses only its own
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT; failures=0
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
 echo "check the SD image (without root)"

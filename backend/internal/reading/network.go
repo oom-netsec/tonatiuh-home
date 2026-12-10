@@ -1,7 +1,21 @@
 package reading
 
+import (
+	"slices"
+	"strings"
+)
+
 // Controllers: the sources of the router and controller connectors, one each, named as the connector.
 var Controllers = []string{"openwrt", "mikrotik", "unifi", "omada", "opnsense", "tr064", "netgear"}
+
+// ControllerAP: the AP a controller connector's Wi-Fi client is on, as presence keeps it: «openwrt/phy1-ap0».
+func ControllerAP(connector, ap string) string { return connector + "/" + ap }
+
+// FromController: that AP is some controller connector's (and not the EWC's or the TP-Link's).
+func FromController(ap string) bool {
+	c, _, ok := strings.Cut(ap, "/")
+	return ok && slices.Contains(Controllers, c)
+}
 
 // NetworkData is what a router or controller connector delivers (openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear), the
 // same for all of them (contract: NetworkData). nil is «not known», never 0.

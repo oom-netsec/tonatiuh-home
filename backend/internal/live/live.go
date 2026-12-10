@@ -535,6 +535,28 @@ func (v *LiveHub) apply(l reading.Batch) error {
 			for _, e := range v.s.Discovered(ts, seen) {
 				v.notices.Network(e)
 			}
+			var wifi []reading.Client // presence: its own Wi-Fi clients; one the EWC sees now is the EWC's
+			f := v.Snapshot()
+			for _, c := range x.Clients {
+				if c.Wired == nil || *c.Wired || c.AP == nil || inEWC(f, c.MAC, l.When) {
+					continue
+				}
+				y := reading.Client{MAC: c.MAC, AP: reading.ControllerAP(l.Source, *c.AP), RSSI: reading.NoSignal}
+				if c.IP != nil {
+					y.IP = *c.IP
+				}
+				if c.Band != nil {
+					y.Band = *c.Band
+				}
+				if c.RSSI != nil {
+					y.RSSI = *c.RSSI
+				}
+				wifi = append(wifi, y)
+			}
+			its := func(_, ap string) bool { return strings.HasPrefix(ap, l.Source+"/") }
+			for _, e := range v.s.WiFiOf(ts, wifi, its) {
+				v.notices.Network(e)
+			}
 			v.set(func(f *Snapshot) {
 				if f.Controllers == nil {
 					f.Controllers = map[string]Controller{}
@@ -753,7 +775,9 @@ func (v *LiveHub) applyWiFi(l reading.Batch, ts int64) (map[string]float64, erro
 	d.Versions = nil
 	f := v.Snapshot()
 	// It closes only its own; whoever left the controller and is now seen by the TP-Link is carried over by the TP-Link round (no exit)
-	its := func(mac, ap string) bool { return ap != reading.APTplink && !inTplink(f, mac, l.When) }
+	its := func(mac, ap string) bool {
+		return ap != reading.APTplink && !reading.FromController(ap) && !inTplink(f, mac, l.When)
+	}
 	for _, e := range v.s.WiFiOf(ts, d.Clients, its) {
 		v.notices.Network(e)
 	}

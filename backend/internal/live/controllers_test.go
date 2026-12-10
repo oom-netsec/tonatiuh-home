@@ -30,3 +30,27 @@ func TestControllerReadingKept(t *testing.T) {
 		t.Fatal("not a source")
 	}
 }
+
+// A controller's Wi-Fi clients are presence, like the EWC's and the TP-Link's: each source closes only its own.
+func TestControllerWiFiIsPresence(t *testing.T) {
+	x := newer(t)
+	no, band, rssi, ap := false, "5 GHz", -58, "phy1-ap0"
+	wifi := reading.NetClient{MAC: "00:00:5e:00:53:21", Wired: &no, Band: &band, RSSI: &rssi, AP: &ap}
+	lease := reading.NetClient{MAC: "00:00:5e:00:53:22", LeaseOnly: true}
+	d := reading.NewNetworkData()
+	d.Clients = []reading.NetClient{wifi, lease}
+	x.sends("openwrt", d)
+	if !slices.Contains(x.av, "connected") {
+		t.Fatal(x.av)
+	}
+	x.av = nil
+	x.sends("ewc", reading.WiFiData{Clients: []reading.Client{}}) // the controller's round does not close what OpenWrt sees
+	if slices.Contains(x.av, "disconnected") {
+		t.Fatal(x.av)
+	}
+	d.Clients = []reading.NetClient{lease}
+	x.sends("openwrt", d) // gone from OpenWrt's own round: it left
+	if !slices.Contains(x.av, "disconnected") {
+		t.Fatal(x.av)
+	}
+}

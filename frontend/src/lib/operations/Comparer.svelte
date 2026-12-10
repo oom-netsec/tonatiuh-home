@@ -43,8 +43,11 @@
   const stops = $derived(rs.flatMap((x) => (x.type === 'row' && hs.has(x.i) ? [x.i] : [])));
   let in2 = $state(-1);
   $effect(() => { const or = { regex, caps }, text = q; untrack(() => searches.search(text, or)); });
-  $effect(() => { void r; const n = stops.length; untrack(() => { in2 = n ? 0 : -1; if (n) requestAnimationFrame(() => view(stops[0]!)); }); });
+  // A new result goes to its first match, unless the person has jumped since (on a busy machine the frame comes late).
+  $effect(() => { void r; const n = stops.length; untrack(() => { in2 = n ? 0 : -1; const g = going; if (n) requestAnimationFrame(() => { if (g === going) view(stops[0]!); }); }); });
   const here = $derived(in2 >= 0 ? stops[in2] : undefined);
+  // The current match's block is always painted: a late IntersectionObserver report must not drop it while it is on screen.
+  const hereBlock = $derived(here === undefined ? -1 : Math.floor(rs.findIndex((x) => x.type === 'row' && x.i === here) / BLOCK));
 
   let going = 0;
   /** Se pinta su bloque, se va, y se vuelve a centrar: al pintarse lo de junto cambia de alto. */
@@ -107,7 +110,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="lines" class:narrow bind:this={box} tabindex="0" role="region" aria-label={tr('operations.against', { to: nameOf(d.a), b: nameOf(d.b) })}>
       <div class="sides"><b>{nameOf(d.a)}</b><b>{nameOf(d.b)}</b></div>
-      {#each byBlock as xs, k (k)}<div {@attach monitors(k)} style:height={near.has(k) || byBlock.length === 1 ? undefined : `${heights[k] ?? xs.length * LINE}px`}>{#if near.has(k) || byBlock.length === 1}
+      {#each byBlock as xs, k (k)}<div {@attach monitors(k)} style:height={near.has(k) || k === hereBlock || byBlock.length === 1 ? undefined : `${heights[k] ?? xs.length * LINE}px`}>{#if near.has(k) || k === hereBlock || byBlock.length === 1}
       {#each xs as x (`${x.type}${x.i}`)}
         {#if x.type === 'gap'}<button class="gap" onclick={() => { only = onlyFinds = false; }}>{x.equal ? tr('operations.identicalLines', { n: x.n }) : tr('operations.moreLines', { n: x.n })}</button>
         {:else}<DiffLine f={x.f} i={x.i} found={hs.get(x.i)} {narrow} here={x.i === here} current={!!current && x.i >= current.since && x.i <= current.until} />

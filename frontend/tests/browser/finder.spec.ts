@@ -130,3 +130,16 @@ test('los dos filtros sin cruce lo dicen', async ({ page, home }) => {
   await page.getByRole('button', { name: 'Solo lo que coincide' }).click();
   await expect(said(page)).toContainText('Coincide, pero en ninguna línea distinta.');
 });
+
+test('un salto que llega tarde no deshace el que la persona ya hizo: Mayús Enter al último se queda en el último', async ({ page, home }) => {
+  // Frames late on purpose, as on a busy machine: the first-match jump of a new result must not land after the person's own jump.
+  await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { setTimeout(() => raf(f), 400); return 0; }; });
+  await opens(page, home, ROWS(2000) as never);
+  await field(page).fill('linea');
+  await expect(said(page)).toContainText('a la izquierda');
+  await page.keyboard.press('Shift+Enter');
+  await expect(said(page)).toContainText(/Coincidencia 2,?000 de 2,?000/);
+  await page.waitForTimeout(1200); // the late frame has come and gone
+  await expect(said(page)).toContainText(/Coincidencia 2,?000 de 2,?000/);
+  await expect(page.locator('.r.here .h').first()).toBeInViewport();
+});

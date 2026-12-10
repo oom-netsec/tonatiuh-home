@@ -1,4 +1,4 @@
-// Rendimiento: corre al final, sola (proyecto «rendimiento» en playwright.config.ts), porque mide tareas largas y con otras pruebas a la vez la máquina compartida las alarga.
+// Rendimiento: corre al final, sola (proyecto «performance» en playwright.config.ts), porque mide tareas largas y con otras pruebas a la vez la máquina compartida las alarga.
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, type Home } from './base';
 

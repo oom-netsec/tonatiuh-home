@@ -283,11 +283,12 @@ func (v *running) readA(ctx context.Context, m collector.Module) (any, error) {
 		data any
 		err  error
 	}
-	r := make(chan wasRead, 1)
+	r, done := make(chan wasRead, 1), make(chan struct{})
 	ctx, end := context.WithCancel(ctx)
 	defer end()
 	v.hung.Add(1)
 	go func() {
+		defer close(done)
 		defer v.hung.Add(-1)
 		defer func() {
 			if x := recover(); x != nil {
@@ -308,11 +309,21 @@ func (v *running) readA(ctx context.Context, m collector.Module) (any, error) {
 	}()
 	select {
 	case x := <-r:
+		// it delivered: told to stop, it is done once it returns. Waiting a moment for that keeps «hung» for one that really
+		// ignores its context; without it, the next test found this one's counter still up and was refused (seen under load).
+		end()
+		select {
+		case <-done:
+		case <-time.After(stopGrace):
+		}
 		return x.data, x.err
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 }
+
+// stopGrace: how long a module that delivered gets to return once told to stop.
+const stopGrace = 2 * time.Second
 
 // count what was read: if it is a list, how many; if it is an object, its longest list. version: the one the object gives (version or firmware).
 // shortcut: each source has its own shape and this guesses; if a test needs to say something precise, the module should say it.

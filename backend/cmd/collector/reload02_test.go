@@ -107,11 +107,11 @@ func TestTestABlock(t *testing.T) {
 	v, d := runningFromTest(t, `{}`)
 	p := v.RunTest(context.Background(), "host", map[string]any{}, nil)
 	if !p.OK || len(p.Read) != 1 || p.Read[0].Source != "host" || p.Error != nil {
-		t.Fatalf("%+v", p)
+		t.Fatalf("%+v: %s", p, deref(p.Error))
 	}
 	p = v.RunTest(context.Background(), "tplink", map[string]any{"tplink.url": "http://192.0.2.7"}, map[string]*string{"TPLINK_USER": new("muy-secreto")})
 	if p.OK || p.Error == nil || *p.Error != "missing TPLINK_PASSWORD" {
-		t.Fatalf("%+v", p)
+		t.Fatalf("%+v: %s", p, deref(p.Error))
 	}
 	if _, err := os.Stat(filepath.Join(d, connector.BlocksFile)); err == nil {
 		t.Fatal("testing does not save")
@@ -210,5 +210,37 @@ func TestBuildWithCareful(t *testing.T) {
 	}
 	if p := v.RunTest(context.Background(), "ipp", nil, nil); !p.OK {
 		t.Fatalf("the hung one has finished: %+v", p)
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// A test's reading counts as hung only if it is really still alive: one that delivered and stops when told (a Run module takes a
+// moment) is done when readA returns, so the next test is not refused with «a previous test is still hung» (it was, under load).
+func TestReadAWaitsForAModuleThatStops(t *testing.T) {
+	v, _ := runningFromTest(t, `{}`)
+	stops := collector.Module{Source: "x", Run: func(ctx context.Context, _ func() reading.Orders, deliver func(any, error)) error {
+		deliver(1, nil)
+		<-ctx.Done()
+		time.Sleep(50 * time.Millisecond) // a well-behaved module closing its connection
+		return nil
+	}}
+	if _, err := v.readA(context.Background(), stops); err != nil || v.hung.Load() != 0 {
+		t.Fatal(err, v.hung.Load())
+	}
+	stuck := make(chan struct{})
+	defer close(stuck)
+	ignores := collector.Module{Source: "y", Run: func(_ context.Context, _ func() reading.Orders, deliver func(any, error)) error {
+		deliver(1, nil)
+		<-stuck // ignores its context: really hung
+		return nil
+	}}
+	if _, err := v.readA(context.Background(), ignores); err != nil || v.hung.Load() != 1 {
+		t.Fatal("one that ignores its context is still counted", err, v.hung.Load())
 	}
 }

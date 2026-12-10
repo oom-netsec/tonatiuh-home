@@ -119,6 +119,16 @@ for mib in "IF-MIB .1.3.6.1.2.1.2.2.1" "IF-MIB/ifXTable .1.3.6.1.2.1.31.1.1.1" "
   grep -q "^${mib#* }\." "$aqui/snmp/seed.txt" && ok "seed has ${mib% *}" || mal "seed lacks ${mib% *}"
 done
 
+# every variable a target's smoke() expands is one it sets, one run.env or common.sh gives, or a positional: a renamed local that
+# is left unset turns a check into one about nothing (omada.sh asked /sites//clients after «sitio» became «site»)
+known=" $(sed -n 's/^\([A-Z_]*\)=.*/\1/p' "$aqui/common.sh" | tr '\n' ' ') $(grep -o '^[A-Z_]*=' "$aqui/common.sh" | tr -d = | tr '\n' ' ') R TARGET LAN_HOST LAN_VENDOR CLIENT_MAC aqui "
+for t in "$aqui"/targets/*.sh; do
+  body=$(awk '/^smoke\(\)/ { on = 1 } on { print } on && /^}/ { exit }' "$t")
+  set_here=" $(grep -oE '(local [a-z_ ]+|[a-z_]+=)' <<<"$body" | sed 's/^local //; s/=$//' | tr '\n' ' ') $(grep -oE '^ *[A-Z_]+=' "$t" | tr -d ' =' | tr '\n' ' ') $(grep -oE '\bLAB_[A-Z_]+|\bP_[A-Z_]+|\b[A-Z]+_CLIENT_[A-Z_]+' "$aqui/common.sh" "$t" | sed 's/.*://' | tr '\n' ' ') "
+  unset_vars=$(sed "s/'[^']*'//g" <<<"$body" | grep -oE '\$\{?[a-z_]+' | tr -d '${' | sort -u | while read -r v; do case "$known$set_here" in *" $v "*) ;; *) echo "$v" ;; esac; done)
+  [ -z "$unset_vars" ] && ok "${t##*/}: smoke() expands only variables it has" || { echo "  ✗ ${t##*/}: smoke() expands unset: $unset_vars"; fallos=$((fallos + 1)); }
+done
+
 echo
 [ "$fallos" -eq 0 ] && echo "lab: all green" || echo "lab: $fallos red"
 [ "$fallos" -eq 0 ]

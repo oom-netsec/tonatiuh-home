@@ -56,7 +56,7 @@ TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the
 blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--blocklist "$TONATIUH_BLOCKLIST")
 [ ${#blocklist[@]} -gt 0 ] || fail "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
 "$root/release/guardian/guardian.sh" "${blocklist[@]}" --tree "$a" >"$T/guardian" 2>&1; g=$?
-home=$(grep -E ':(lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||")
+home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||")
 if [ "$g" -ge 2 ]; then fail "the guardian did not run (exited $g): $(head -1 "$T/guardian")"
 elif [ -z "$home" ]; then ok "nothing from the home and no secrets (guardian with the blocklist)"
 else fail "the guardian found: $(head -5 <<<"$home" | tr '\n' ' ')"; fi

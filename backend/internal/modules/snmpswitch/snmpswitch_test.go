@@ -97,11 +97,9 @@ func TestReadsStandardMIBs(t *testing.T) {
 // Without Q-BRIDGE the plain BRIDGE-MIB table is used; without 64-bit counters, the 32-bit ones; what is not published stays null.
 func TestFallsBackAndSaysNothingItDoesNotKnow(t *testing.T) {
 	d := device()
-	d[fdbPort], d[fdbStatus] = d[qFdbPort], d[qFdbStatus]
-	for k := range d[fdbPort] { // dot1dTpFdb has no FDB id: the suffix is the MAC alone
+	d[fdbPort], d[fdbStatus] = map[string]snmp.Value{}, map[string]snmp.Value{}
+	for k := range d[qFdbPort] { // dot1dTpFdb has no FDB id: the suffix is the MAC alone
 		d[fdbPort][k[2:]], d[fdbStatus][k[2:]] = d[qFdbPort][k], d[qFdbStatus][k]
-		delete(d[fdbPort], k)
-		delete(d[fdbStatus], k)
 	}
 	d[qFdbPort], d[qFdbStatus] = nil, nil
 	d[ifInOctets], d[ifOutOctets], d[ifHCIn], d[ifHCOut] = d[ifHCIn], d[ifHCOut], nil, nil

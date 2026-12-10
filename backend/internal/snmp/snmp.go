@@ -19,9 +19,10 @@ import (
 type Config struct {
 	Host, User string
 	Auth, Priv logging.Secret
-	Port       uint16        // 0 = 161
-	Wait       time.Duration // per attempt; 0 = 5 s
-	MaxRows    int           // cap per table; 0 = 5000
+	Community  logging.Secret // v2c instead of v3: read only (Write refuses)
+	Port       uint16         // 0 = 161
+	Wait       time.Duration  // per attempt; 0 = 5 s
+	MaxRows    int            // cap per table; 0 = 5000
 }
 
 // Client of a device. One request at a time.
@@ -33,7 +34,11 @@ type Client struct {
 
 // New does not touch the network: it connects on first use.
 func New(c Config) (*Client, error) {
-	if c.Host == "" || c.User == "" || len(c.Auth.Value()) < 8 || len(c.Priv.Value()) < 8 {
+	if c.Community.Value() != "" {
+		if c.Host == "" || len(c.Community.Value()) < 8 {
+			return nil, errors.New("SNMP v2c: host or community missing (8 characters or more)")
+		}
+	} else if c.Host == "" || c.User == "" || len(c.Auth.Value()) < 8 || len(c.Priv.Value()) < 8 {
 		return nil, errors.New("SNMP: host, user or passwords missing (8 characters or more)")
 	}
 	if c.Port == 0 {
@@ -53,6 +58,9 @@ func (c *Client) connection(ctx context.Context) (*gosnmp.GoSNMP, error) {
 		g := &gosnmp.GoSNMP{Target: c.c.Host, Port: c.c.Port, Version: gosnmp.Version3, Timeout: c.c.Wait, Retries: 1, MaxRepetitions: 25, MaxOids: 60,
 			SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv, SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: c.c.User,
 				AuthenticationProtocol: gosnmp.SHA, AuthenticationPassphrase: c.c.Auth.Value(), PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: c.c.Priv.Value()}}
+		if c.c.Community.Value() != "" {
+			g.Version, g.Community, g.SecurityModel, g.MsgFlags, g.SecurityParameters = gosnmp.Version2c, c.c.Community.Value(), 0, gosnmp.NoAuthNoPriv, nil
+		}
 		if err := g.ConnectIPv4(); err != nil {
 			return nil, clean(err)
 		}
@@ -173,6 +181,9 @@ type IP string
 
 // Write sends all the changes in ONE request (needed to create rows).
 func (c *Client) Write(ctx context.Context, changes ...Change) error {
+	if c.c.Community.Value() != "" {
+		return errors.New("SNMP v2c is only for reading")
+	}
 	pdus := make([]gosnmp.SnmpPDU, len(changes))
 	for i, x := range changes {
 		switch v := x.Value.(type) {

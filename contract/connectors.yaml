@@ -15,6 +15,7 @@ rules:
 - minIntervalS is the most often it delivers (today, live or on a change); if it delivers sooner, the latest is kept and goes out when the time is up
 - Memory: Go does not measure it per connector; the limit is readingKb per delivery and the usual queue (256 batches, 8 MB) for all of them. readingKb is 512 KB (1024 for syslog and tplink), more than 50 times the largest delivery measured (cisco-ewc, about 10 KB). Health warns (connector_near_limit) if a delivery goes over half of its readingKb
 - What it does not know is said (unknowns); what was not read is «not known», never a zero
+- 'agent: without computer.broker it reads the broker the installer sets up, mosquitto:1883; a block that names another one overrides it (pc has no default: its broker is the PC''s own)'
 - Discovery only proposes: what is new goes to «pending», never straight into the inventory
 # What each one can write: the file with the closed list, or the only thing it does.
 writes:

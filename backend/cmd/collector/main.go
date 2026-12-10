@@ -401,12 +401,19 @@ var builders = map[string]builder{
 	"rtsp":  {cameras, nil},
 	// The agents publish on 8883 with TLS; the collector reads from the same broker with the PC's account, with another ClientID.
 	"agent": {func(c config) bool { return c.Computer != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
-		return []collector.Module{{Source: reading.Agents, Every: time.Minute, Run: home.Agents{MQTT: mqtt.Options{Dir: c.Computer.Broker, ClientID: "tonatiuh-agents", User: s["MQTT_USER"].Value(), Password: s["MQTT_PASSWORD"]}, Now: time.Now}.Run}}, nil
+		return []collector.Module{{Source: reading.Agents, Every: time.Minute, Run: home.Agents{MQTT: agentsMQTT(c, s), Now: time.Now}.Run}}, nil
 	}},
 	"syslog": {func(c config) bool { return c.Syslog != nil }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		rec := &syslogd.Receiver{Listen: c.Syslog.Listen, Folder: c.Syslog.Folder, Now: time.Now}
 		return []collector.Module{{Source: reading.Syslog, Every: time.Minute, Run: rec.Run}}, nil
 	}},
+}
+
+// DefaultBroker is the agents' broker the installer sets up; computer.broker overrides it.
+const DefaultBroker = "mosquitto:1883"
+
+func agentsMQTT(c config, s map[string]logging.Secret) mqtt.Options {
+	return mqtt.Options{Dir: cmp.Or(c.Computer.Broker, DefaultBroker), ClientID: "tonatiuh-agents", User: s["MQTT_USER"].Value(), Password: s["MQTT_PASSWORD"]}
 }
 
 // readSwitch: the same pace for every switch; each one with its source.

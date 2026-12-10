@@ -280,3 +280,18 @@ func TestSNMPDevicesAreMoreSwitches(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// 0.4: the agents' broker is the one the installer sets up unless the block says another.
+func TestAgentsBrokerDefault(t *testing.T) {
+	var c config
+	if err := json.Unmarshal([]byte(`{"computer": {}}`), &c); err != nil {
+		t.Fatal(err)
+	}
+	if o := agentsMQTT(c, nil); o.Dir != "mosquitto:1883" || o.ClientID != "tonatiuh-agents" {
+		t.Fatal(o.Dir)
+	}
+	c.Computer.Broker = "192.0.2.40:1883"
+	if o := agentsMQTT(c, nil); o.Dir != "192.0.2.40:1883" {
+		t.Fatal(o.Dir)
+	}
+}

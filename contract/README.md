@@ -27,6 +27,7 @@ Everything renamed to English (contract, API, keys); see `docs/glossary.md`. Bre
 
 - New: `devices.yaml`, the supported-device catalog, and `GET /connectors/devices` → `[SupportedDevice]` (admin, viewer, wall; read only). `verified` is missing until a device was tested; `available: false` marks a phase-B connector that is not compiled in yet (`upcoming`). Texts: `device.<id>.sees|misses|steps.<i>`.
 - Phase B connectors (snmp, openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear) are designed in `connectors.yaml` under `upcoming` (version 0.3.0) and move up to `connectors` as each is built. snmp delivers more switches (`SwitchData`); the other seven deliver `NetworkData`, listed by `GET /network/controllers` → `[ControllerReading]` (empty until one is built). `Port.neighbor` carries `via: cdp | lldp` (a reading saved before 0.4 is CDP).
+- agent connector: `computer.broker` stays optional and defaults to `mosquitto:1883`, the broker the installer sets up.
 - `About` carries `docsBase` (the guides of the running version: `v<version>/`, or `main/` for a build that is not a release) and `deviceReportUrl`: the web app holds no outside addresses.
 
 ## 0.3 (2026-12-08)

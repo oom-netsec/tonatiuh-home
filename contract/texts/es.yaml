@@ -802,6 +802,11 @@ connector.field.mikrotik_url: {data: {}, text: "Dirección del RouterOS, por eje
 connector.field.mikrotik_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
 connector.secret.mikrotik_user: {data: {}, text: "Usuario de solo lectura del RouterOS (read y rest-api)"}
 connector.secret.mikrotik_password: {data: {}, text: "Contraseña de ese usuario"}
+connector.unknowns.opnsense.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
+connector.field.opnsense_url: {data: {}, text: "Dirección del OPNsense, por ejemplo https://192.0.2.1"}
+connector.field.opnsense_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del firewall"}
+connector.secret.opnsense_key: {data: {}, text: "Llave de API del usuario lector"}
+connector.secret.opnsense_secret: {data: {}, text: "Secreto de API de esa llave"}
 
 # Equipos soportados (devices.yaml)
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}

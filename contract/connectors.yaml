@@ -217,6 +217,18 @@ connectors:
     unknowns:
     - RouterOS 6 (it has no REST)
     - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
+  opnsense:
+    version: 0.1.0
+    sources: [opnsense]
+    discovers: [macs]
+    recognizes: [{brand: OPNsense, model: OPNsense over its REST API with a key, how: configuration}]
+    configuration:
+      collector: {opnsense.url: url, opnsense.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [OPNSENSE_KEY, OPNSENSE_SECRET]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
   probes:
     version: 0.1.0
     sources: [probes]
@@ -327,18 +339,6 @@ upcoming:
     unknowns:
     - 'The Viewer role keeps one write: «statics», its own statistics view'
     - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
-  opnsense:
-    version: 0.1.0
-    sources: [opnsense]
-    discovers: [macs]
-    recognizes: [{brand: OPNsense, model: OPNsense over its REST API with a key, how: configuration}]
-    configuration:
-      collector: {opnsense.url: url, opnsense.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: [OPNSENSE_KEY, OPNSENSE_SECRET]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
   tr064:
     version: 0.1.0
     sources: [tr064]

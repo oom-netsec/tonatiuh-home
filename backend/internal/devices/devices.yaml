@@ -462,10 +462,13 @@ devices:
     - "Print progress, temperatures and the preview of the job"
     misses:
     - "It goes through the Bambu cloud's MQTT, not LAN mode: it reaches the internet"
+    - "Bambu's token does not separate reading from writing: Tonatiuh only reads with it, and the light is its one write, through the executor"
     - "The version (it would need a command sent)"
     steps:
-    - "Have your Bambu account's user ID, the printer's serial number and an access token"
+    - "You need three things: your Bambu cloud account's UID (digits only), the printer's serial number and an access token"
+    - "Tonatiuh does not get the token for you; one known source is a Home Assistant Bambu Lab integration you are already logged in to"
     - "In “Add device”, fill them in, then press “Test”"
+    - "If the cloud rejects the token, the panel says to link the printer again"
   pc_agent:
     brand: "any"
     family: "PCs and servers with an agent"

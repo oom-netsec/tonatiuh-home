@@ -993,9 +993,12 @@ device.ipp_printer.steps.0: {data: {}, text: "Asegúrate de que IPP esté activo
 device.ipp_printer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}
 device.bambu.sees.0: {data: {}, text: "Avance de la impresión, temperaturas y la vista previa del trabajo"}
 device.bambu.misses.0: {data: {}, text: "Va por el MQTT de la nube de Bambu, no por el modo LAN: sale a internet"}
-device.bambu.misses.1: {data: {}, text: "La versión (habría que mandarle un comando)"}
-device.bambu.steps.0: {data: {}, text: "Ten a la mano el ID de usuario de tu cuenta Bambu, el número de serie de la impresora y un token de acceso"}
-device.bambu.steps.1: {data: {}, text: "En «Agregar aparato», escríbelos y presiona «Probar»"}
+device.bambu.misses.1: {data: {}, text: "El token de Bambu no separa leer de escribir: Tonatiuh solo lee con él, y la luz es su única escritura, por el ejecutor"}
+device.bambu.misses.2: {data: {}, text: "La versión (habría que mandarle un comando)"}
+device.bambu.steps.0: {data: {}, text: "Necesitas tres cosas: el UID de tu cuenta de la nube de Bambu (solo dígitos), el número de serie de la impresora y un token de acceso"}
+device.bambu.steps.1: {data: {}, text: "Tonatiuh no consigue el token por ti; una fuente conocida es una integración Bambu Lab de Home Assistant en la que ya iniciaste sesión"}
+device.bambu.steps.2: {data: {}, text: "En «Agregar aparato», escríbelos y presiona «Probar»"}
+device.bambu.steps.3: {data: {}, text: "Si la nube rechaza el token, el panel te dice que vuelvas a enlazar la impresora"}
 device.pc_agent.sees.0: {data: {}, text: "CPU, memoria, discos, tiempo encendido, los servicios que elijas y parches pendientes"}
 device.pc_agent.misses.0: {data: {}, text: "Tonatiuh todavía no trae un agente: la PC necesita uno que publique lo que dice agents.yaml"}
 device.pc_agent.misses.1: {data: {}, text: "Nada fuera de lo que dice agents.yaml: no ejecuta comandos"}

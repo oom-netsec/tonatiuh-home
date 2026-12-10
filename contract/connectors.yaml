@@ -1,5 +1,5 @@
 # Connectors: everything Tonatiuh reads, discovers or writes goes through one of these. Closed list, compiled in; they are not loaded at runtime.
-version: 0.2.0
+version: 0.3.0
 rules:
 - Since 0.2, the core writes the reading blocks to settings/connectors.json (and their secrets, encrypted, to its store); the collector reloads only the connector that changed, without restarting. The executor's stay in its files
 - Reading does not write. Writing belongs only to the executor, with its closed list (writes), PIN and audit log
@@ -245,3 +245,122 @@ connectors:
     limit: {readingKb: 1024, minIntervalS: 60}
     unknowns:
     - What devices not in the inventory send (it is dropped)
+# Phase B (0.4): designed and not compiled in yet. Each one moves up to connectors when it is built, with its tests; until then «Add
+# device» shows it as not available (devices.yaml, upcoming). All read only: a closed list of read operations per connector, checked
+# against this file by a test (as cameras.yaml with ONVIF). Shared rules:
+# - https needs the device's certificate fingerprint; without it nothing is read, and the error (and «Test») says the fingerprint seen,
+#   for the wizard to propose pinning it. Over plain http there is no fingerprint (tr064 and netgear on their http ports)
+# - per request 5 s, per reading 20 s, at most 5000 rows per table; past readingKb the reading is discarded (as in the others)
+# - snmp delivers [SwitchData] (one per device, with key): they are more switches, on the Switch and Power screens. The others deliver
+#   NetworkData (openapi.yaml): null for what is not known, never 0. A client with no MAC is dropped and counted in unknowns: presence
+#   never keys on an IP alone
+# - snmp: devices [{key, host, port?, version: v3 | v2c}] (v3 if missing, at most 8). Secrets per device: SNMP_<KEY>_USER, _AUTH and
+#   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
+#   travels in clear text
+upcoming:
+  snmp:
+    version: 0.1.0
+    sources: [snmp]
+    discovers: [macs]
+    recognizes: [{brand: any, model: switch with SNMP v3 or v2c (IF-MIB, BRIDGE/Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR), how: configuration}]
+    configuration:
+      collector: {snmp.devices: list}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 10}
+    unknowns:
+    - What each model leaves out of its MIBs (PoE, temperature or LLDP), said per switch
+    - PoE power per port (POWER-ETHERNET has only its state and class)
+    - Which client is on Wi-Fi and its signal
+    - 'With v2c: the community travels in clear text'
+  openwrt:
+    version: 0.1.0
+    sources: [openwrt]
+    discovers: [macs]
+    recognizes: [{brand: OpenWrt, model: OpenWrt and GL.iNet over ubus (rpcd), how: configuration}]
+    configuration:
+      collector: {openwrt.url: url, openwrt.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [OPENWRT_USER, OPENWRT_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Without the read-only rpcd ACL for its user, nothing
+    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
+  mikrotik:
+    version: 0.1.0
+    sources: [mikrotik]
+    discovers: [macs]
+    recognizes: [{brand: MikroTik, model: RouterOS 7 over REST, how: configuration}]
+    configuration:
+      collector: {mikrotik.url: url, mikrotik.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [MIKROTIK_USER, MIKROTIK_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - RouterOS 6 (it has no REST)
+    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
+  unifi:
+    version: 0.1.0
+    sources: [unifi]
+    discovers: [macs]
+    recognizes: [{brand: Ubiquiti, model: UniFi Network application or console, how: configuration}]
+    configuration:
+      collector: {unifi.url: url, unifi.fingerprint: 'fingerprint?', unifi.site: 'text?'}
+    secrets:
+      collector: [UNIFI_USER, UNIFI_PASSWORD]
+    limit: {readingKb: 1024, minIntervalS: 30}
+    unknowns:
+    - Cloud-only setups (no local console)
+    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+  omada:
+    version: 0.1.0
+    sources: [omada]
+    discovers: [macs]
+    recognizes: [{brand: TP-Link, model: Omada controller over OpenAPI (client credentials), how: configuration}]
+    configuration:
+      collector: {omada.url: url, omada.fingerprint: 'fingerprint?', omada.id: text}
+    secrets:
+      collector: [OMADA_CLIENT_ID, OMADA_CLIENT_SECRET]
+    limit: {readingKb: 1024, minIntervalS: 30}
+    unknowns:
+    - 'The Viewer role keeps one write: «statics», its own statistics view'
+    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+  opnsense:
+    version: 0.1.0
+    sources: [opnsense]
+    discovers: [macs]
+    recognizes: [{brand: OPNsense, model: OPNsense over its REST API with a key, how: configuration}]
+    configuration:
+      collector: {opnsense.url: url, opnsense.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [OPNSENSE_KEY, OPNSENSE_SECRET]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
+  tr064:
+    version: 0.1.0
+    sources: [tr064]
+    discovers: [macs]
+    recognizes: [{brand: AVM, model: FRITZ!Box over TR-064, how: configuration}, {brand: any, model: router with TR-064, how: configuration}]
+    configuration:
+      collector: {tr064.url: url, tr064.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: ['TR064_USER?', TR064_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Built from the public specification; no real responses recorded yet
+    - Many providers turn TR-064 off
+  netgear:
+    version: 0.1.0
+    sources: [netgear]
+    discovers: [macs]
+    recognizes: [{brand: Netgear, model: Nighthawk and Orbi over their SOAP interface, how: configuration}]
+    configuration:
+      collector: {netgear.url: url, netgear.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: ['NETGEAR_USER?', NETGEAR_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Built from the public specification; no real responses recorded yet
+    - Which models and firmware answer changes with each one
+    - 'It has no read-only user: the admin password is used, and only to read'

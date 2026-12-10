@@ -85,7 +85,7 @@ export const ports = Object.entries(PORTS).map(([port, description], i) => {
     port, description, state: up ? 'up' : n === 16 ? 'off' : 'down', mbps: n === 7 ? 100 : up ? 1000 : 0, duplex: 'full', vlan: 1, trunk: n === 4,
     inBps: up ? BPS[i] : 0, outBps: up ? BPS[(i + 3) % 12] : 0, errors: n === 7 ? 14 : 0, discards: n === 10 ? 231 : 0,
     poe: n >= 9 && n <= 12 ? { state: 'delivering', class: 4, watts: [9.5, 11.2, 9.8, 8.1][n - 9] } : n <= 8 ? { state: 'searching', class: 0, watts: 0 } : null,
-    neighbor: n >= 9 && n <= 12 ? { name: description, port: 'Gi0', platform: 'EJ-AP1800' } : null,
+    neighbor: n >= 9 && n <= 12 ? { via: 'cdp', name: description, port: 'Gi0', platform: 'EJ-AP1800' } : null,
     macs: eq ? [{ mac: eq.interfaces[0].mac, device: eq.id, ip: eq.interfaces[0].ip }] : [], changedAgoS: n === 7 ? 5400 : 86400 * (n + 2),
     protected: n === 8 ? { blocks: [], warning: 'Es el módem: apagarlo deja a la casa sin internet.' } : n === 2 ? { blocks: ['off', 'bounce', 'vlan'], warning: 'Puerto protegido: desde aquí se administra la red.' } : null,
     slow: n === 7,

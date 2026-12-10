@@ -60,7 +60,7 @@ export default {
   none: 'no tiene',
   errorsDrops: 'Errores y descartes',
   noData: 'sin dato',
-  neighbor: 'Vecino',
+  neighborVia: 'Vecino ({via})',
   addressesBehind: 'Direcciones detrás',
   device: 'Equipo',
   noneRightNow: 'Ninguna ahora.',

@@ -368,7 +368,7 @@ export function create() {
       for (const x of e.devices) if (x.location?.floor === p.floor) x.location = null;
     },
     removeFloorBackground: ({ p }) => { if (!backgrounds.delete(p.floor)) not(404, 'not_found', 'Ese piso no tiene fondo'); },
-    connectorTypes: () => WITH_TYPES, supportedDevices: () => DEVICES,
+    connectorTypes: () => WITH_TYPES, supportedDevices: () => DEVICES, networkControllers: () => [], // like the core: nothing until a phase-B connector is built
     connectorBlocks: () => [...blocks.values()],
     setConnectorBlock: ({ p, b, sess }) => {
       const t = blockChecks(p.connector, b), before = blocks.get(t.id), now = new Date().toISOString();

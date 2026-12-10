@@ -15,5 +15,10 @@ TONATIUH_SIN_RED=1 TONATIUH_OFFLINE=1 ../release/ci/backend.sh
 step "guardian"
 tree=$(mktemp -d); trap 'rm -rf "${tree:?}"' EXIT # what goes into the repo (without what is ignored, like node_modules)
 (cd .. && git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$tree")
-../release/guardian/guardian.sh ${TONATIUH_LISTA_NEGRA:+--lista-negra "$TONATIUH_LISTA_NEGRA"} --arbol "$tree"
+bl=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}
+if grep -q -- '--blocklist' ../release/guardian/guardian.sh; then # release-0.4 renamed the options (the Spanish ones stay until 1.0)
+  ../release/guardian/guardian.sh ${bl:+--blocklist "$bl"} --tree "$tree"
+else
+  ../release/guardian/guardian.sh ${bl:+--lista-negra "$bl"} --arbol "$tree"
+fi
 printf '\ngreen\n'

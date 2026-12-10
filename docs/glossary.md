@@ -7530,6 +7530,8 @@ Rule names it prints:
 | `exif` | `exif` (unchanged) |
 | `identidad-{ia,lista-negra,ip,mac}` | `identity-{ai,blocklist,ip,mac}` |
 | `gitleaks-falta` | `gitleaks-missing` |
+| `ip-guiones` (ips.py) | `ip-dashes` |
+| `etiqueta:<tag>:0:autor` (tag finding) | `tag:<tag>:0:author` |
 | `gitleaks-version`, `gitleaks-error` | unchanged |
 | `mensaje:` (output prefix) | `message:` |
 | `etiqueta:` (output prefix) | `tag:` |

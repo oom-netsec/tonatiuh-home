@@ -11,8 +11,8 @@ test('buscar, elegir y ver qué verás, qué no, el nivel, los pasos y la guía;
   await page.getByRole('link', { name: 'Agregar aparato' }).click();
   await search(page).fill('9800');
   await expect(page.locator('.finder').getByRole('status')).toHaveText('1 resultado');
-  await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
-  const entry = page.getByRole('region', { name: /Cisco · Catalyst 9800/ });
+  await page.getByRole('button', { name: /Cisco · Controlador inalámbrico integrado Catalyst 9800/ }).click();
+  const entry = page.getByRole('region', { name: /Cisco · Controlador inalámbrico integrado Catalyst 9800/ });
   await expect(entry.getByRole('heading', { level: 2 })).toBeFocused();
   await expect(entry.getByRole('list', { name: 'Lo que verás' })).toContainText('Clientes Wi-Fi: en qué AP, en qué banda y su señal');
   await expect(entry.getByRole('list', { name: 'Lo que no' })).toContainText('Lo que entra por cable o por otro router');
@@ -34,8 +34,8 @@ test('un modelo completo encuentra su entrada por el patrón; solo por descubrim
   await login(page, home);
   await go(page, home, ADD);
   await search(page).fill('GS308E');
-  await page.getByRole('button', { name: /Netgear · Plus switches/ }).click();
-  const entry = page.getByRole('region', { name: /Netgear · Plus switches/ });
+  await page.getByRole('button', { name: /Netgear · Switches Plus/ }).click();
+  const entry = page.getByRole('region', { name: /Netgear · Switches Plus/ });
   await expect(entry).toContainText('Solo por descubrimiento');
   await expect(entry).toContainText('igual aparece en tu red');
   await expect(entry.getByRole('list', { name: 'Lo que no' })).toContainText('los switches Plus no tienen SNMP');
@@ -43,12 +43,14 @@ test('un modelo completo encuentra su entrada por el patrón; solo por descubrim
 });
 
 test('un conector que llega en la 0.4 se enseña, pero no se configura todavía', async ({ page, home }) => {
+  // Every phase-B connector is built now (upcoming: []); the core would say available: false for one that is not.
+  await page.route('**/api/v1/connectors/devices', async (r) => { const l = await (await r.fetch()).json(); return r.fulfill({ json: l.map((e: { id: string }) => (e.id === 'tplink_omada' ? { ...e, available: false } : e)) }); });
   await login(page, home);
   await go(page, home, ADD);
   await search(page).fill('OC200');
-  await expect(page.getByRole('button', { name: /TP-Link · Omada/ })).toContainText('Llega en la 0.4');
-  await page.getByRole('button', { name: /TP-Link · Omada/ }).click();
-  const entry = page.getByRole('region', { name: /TP-Link · Omada/ });
+  await expect(page.getByRole('button', { name: /TP-Link · Controlador Omada/ })).toContainText('Llega en la 0.4');
+  await page.getByRole('button', { name: /TP-Link · Controlador Omada/ }).click();
+  const entry = page.getByRole('region', { name: /TP-Link · Controlador Omada/ });
   await expect(entry).toContainText('Esta conexión llega en la 0.4');
   await expect(entry.getByRole('button', { name: 'Configurar la conexión' })).toHaveCount(0);
 });
@@ -109,6 +111,17 @@ test('con las direcciones del núcleo (un release): guía de la versión que cor
   await expect(report).toHaveAttribute('target', '_blank');
   await expect(report).toHaveAttribute('rel', 'noopener noreferrer');
   await search(page).fill('9800');
-  await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
+  await page.getByRole('button', { name: /Cisco · Controlador inalámbrico integrado Catalyst 9800/ }).click();
   await expect(page.getByRole('link', { name: /Guía: Cisco/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/cisco.md#ewc');
+});
+
+test('la familia se dice en el idioma de la pantalla y se busca en él; «cualquier marca» no es una marca que buscar', async ({ page, home }) => {
+  await login(page, home);
+  await go(page, home, ADD);
+  await search(page).fill('impresoras');
+  await page.getByRole('button', { name: /Cualquier marca · Impresoras de red \(IPP\)/ }).click();
+  await expect(page.getByRole('region', { name: 'Cualquier marca · Impresoras de red (IPP)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  await search(page).fill('marca');
+  await expect(page.locator('.finder').getByRole('status')).toHaveText('Nada con «marca».');
 });

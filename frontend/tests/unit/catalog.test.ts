@@ -28,6 +28,8 @@ describe('find', () => {
     expect(ids(find(ALL, 'tp-link oc200'))).toEqual(['tl_omada']);
     expect(ids(find(ALL, 'netgear oc200'))).toEqual([]);
     expect(ids(find(ALL, 'anything'))).toEqual(['else']);
+    // Translated, «any» arrives in the language's words and keeps its text key: still not a brand.
+    expect(ids(find([{ ...ALL[4]!, brand: 'Cualquier marca', texts: { brand: { key: 'device.brand.any', data: {} } } }], 'marca'))).toEqual([]);
   });
 });
 

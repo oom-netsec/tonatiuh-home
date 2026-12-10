@@ -12,13 +12,15 @@ export const guideUrl = (base: string, g: string) => new URL(g, base).href;
 const flat = (s: string) => searchable(s).replace(/[^a-z0-9 ]/g, '');
 const glob = (p: string) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.')}$`, 'i');
 const real = (p: string) => /[^*?\s]/.test(p);
+/** Not one brand's: «any», or its translation, which keeps the text key. */
+export const anyBrand = (e: Entry) => e.brand === 'any' || !!e.texts?.brand;
 
 /** In catalog order: entries where every typed word is in the brand, family or a model, or whose model pattern takes what was typed. */
 export function find(entries: Entry[], q: string): Entry[] {
   const words = flat(q).split(/\s+/).filter(Boolean), model = q.trim();
   if (!words.length) return entries;
   return entries.filter((e) => {
-    const h = flat([e.brand === 'any' ? '' : e.brand, e.family, ...e.models.filter(real)].join(' '));
+    const h = flat([anyBrand(e) ? '' : e.brand, e.family, ...e.models.filter(real)].join(' '));
     return words.every((w) => h.includes(w)) || e.models.some((p) => real(p) && glob(p).test(model));
   });
 }

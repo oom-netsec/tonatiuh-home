@@ -12,7 +12,7 @@
   import { SOURCE } from '#lib/operations/names';
   import Icon from '#lib/components/Icon.svelte';
   import Letters from '#lib/motion/Letters.svelte';
-  import { find, guideUrl, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
+  import { anyBrand, find, guideUrl, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
   const rT = can ? use('connector-types', () => request(api.GET('/connectors/types'))) : null;
@@ -24,7 +24,7 @@
   const rA = can ? use('about', () => request(api.GET('/settings/about'))) : null;
   const links = $derived<Partial<E['About']>>(rA?.data ?? {});
   const found = $derived(find(rD?.data ?? [], q));
-  const named = (e: Entry) => `${e.brand === 'any' ? tr('devices.anyBrand') : e.brand} · ${e.family}`;
+  const named = (e: Entry) => `${anyBrand(e) ? tr('devices.anyBrand') : e.brand} · ${e.family}`;
   const LEVEL: Record<Level, () => string> = { hardware: () => tr('devices.levelHardware'), vendor_software: () => tr('devices.levelVendorSoftware'), recorded: () => tr('devices.levelRecorded'), community: () => tr('devices.levelCommunity') };
   // Each step puts the focus on its heading (or the search box), so a screen reader hears where it landed; not on the first load.
   const lands = (n: HTMLElement) => { if (moved) n.focus(); };

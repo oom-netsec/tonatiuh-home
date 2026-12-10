@@ -7,7 +7,7 @@ test('agregar: se elige el tipo, se llenan sus campos y secretos, se prueba y se
   await page.getByRole('link', { name: 'Agregar aparato' }).click();
   await expect(page.getByRole('heading', { name: 'Agregar aparato', level: 1 })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Busca la marca o el modelo' }).fill('9800');
-  await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
+  await page.getByRole('button', { name: /Cisco · Controlador inalámbrico integrado Catalyst 9800/ }).click();
   await page.getByRole('button', { name: 'Configurar la conexión' }).click();
   const url = page.getByLabel(/URL de RESTCONF/), fingerprint = page.getByLabel(/Huella SHA-256 del certificado/);
   await url.fill('ftp://192.0.2.2');

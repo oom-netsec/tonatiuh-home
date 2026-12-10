@@ -191,6 +191,19 @@ connectors:
     - PoE power per port (POWER-ETHERNET has only its state and class)
     - Which client is on Wi-Fi and its signal
     - 'With v2c: the community travels in clear text'
+  openwrt:
+    version: 0.1.0
+    sources: [openwrt]
+    discovers: [macs]
+    recognizes: [{brand: OpenWrt, model: OpenWrt and GL.iNet over ubus (rpcd), how: configuration}]
+    configuration:
+      collector: {openwrt.url: url, openwrt.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [OPENWRT_USER, OPENWRT_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Without the read-only rpcd ACL for its user, nothing
+    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
   probes:
     version: 0.1.0
     sources: [probes]
@@ -275,19 +288,6 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  openwrt:
-    version: 0.1.0
-    sources: [openwrt]
-    discovers: [macs]
-    recognizes: [{brand: OpenWrt, model: OpenWrt and GL.iNet over ubus (rpcd), how: configuration}]
-    configuration:
-      collector: {openwrt.url: url, openwrt.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: [OPENWRT_USER, OPENWRT_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - Without the read-only rpcd ACL for its user, nothing
-    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
   mikrotik:
     version: 0.1.0
     sources: [mikrotik]

@@ -1,0 +1,24 @@
+{
+  "system board": {"kernel": "6.12.0", "hostname": "router", "system": "Made-up CPU", "model": "Made-up Router 3000", "board_name": "made-up-router-3000", "release": {"distribution": "OpenWrt", "version": "25.12.6", "revision": "r0-made-up", "target": "x86/64", "description": "OpenWrt 25.12.6 r0-made-up"}},
+  "system info": {"localtime": 1796990400, "uptime": 86400, "load": [0, 0, 0], "memory": {"total": 268435456, "free": 134217728}},
+  "luci-rpc getDHCPLeases": {"dhcp_leases": [
+    {"hostname": "laptop", "ipaddr": "192.0.2.21", "macaddr": "00:00:5E:00:53:21", "expires": 43000},
+    {"ipaddr": "192.0.2.22", "macaddr": "00:00:5E:00:53:22", "expires": 41000}
+  ], "dhcp6_leases": []},
+  "network.interface dump": {"interface": [
+    {"interface": "lan", "up": true, "l3_device": "br-lan", "device": "br-lan", "ipv4-address": [{"address": "192.0.2.1", "mask": 24}]},
+    {"interface": "guest", "up": false, "device": "br-guest"},
+    {"interface": "loopback", "up": true, "l3_device": "lo", "device": "lo"}
+  ]},
+  "luci-rpc getNetworkDevices": {
+    "br-lan": {"name": "br-lan", "up": true, "devtype": "bridge", "mac": "00:00:5e:00:53:f2", "stats": {"rx_bytes": 1000000, "tx_bytes": 2000000, "rx_errors": 0, "tx_errors": 0}, "link": {"speed": 1000, "duplex": "full", "carrier": true}},
+    "lo": {"name": "lo", "up": true, "stats": {"rx_bytes": 1, "tx_bytes": 1, "rx_errors": 0, "tx_errors": 0}}
+  },
+  "iwinfo devices": {"devices": ["phy0-ap0", "phy1-ap0"]},
+  "iwinfo info phy0-ap0": {"phy": "phy0", "ssid": "Home", "mode": "Master", "channel": 6, "frequency": 2437},
+  "iwinfo info phy1-ap0": {"phy": "phy1", "ssid": "Home", "mode": "Master", "channel": 36, "frequency": 5180},
+  "iwinfo info": {},
+  "iwinfo assoclist": {"results": []},
+  "iwinfo assoclist phy0-ap0": {"results": [{"mac": "00:00:5E:00:53:23", "signal": -66, "noise": -95, "inactive": 20}]},
+  "iwinfo assoclist phy1-ap0": {"results": [{"mac": "00:00:5E:00:53:21", "signal": -58, "noise": -95, "inactive": 10}]}
+}

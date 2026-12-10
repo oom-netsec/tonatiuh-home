@@ -34,6 +34,7 @@ import (
 	"tonatiuh/backend/internal/modules/cisco"
 	"tonatiuh/backend/internal/modules/home"
 	netmod "tonatiuh/backend/internal/modules/net"
+	"tonatiuh/backend/internal/modules/openwrt"
 	"tonatiuh/backend/internal/modules/snmpswitch"
 	"tonatiuh/backend/internal/modules/tplink"
 	"tonatiuh/backend/internal/mqtt"
@@ -68,6 +69,10 @@ type config struct {
 			Version string `json:"version,omitempty"` // v3 (also if missing) | v2c
 		} `json:"devices"`
 	} `json:"snmp"` // SNMP_<KEY>_USER, _AUTH, _PRIV (v3) or SNMP_<KEY>_COMMUNITY (v2c)
+	OpenWrt *struct {
+		URL         string `json:"url"`
+		Fingerprint string `json:"fingerprint,omitempty"`
+	} `json:"openwrt"` // OPENWRT_USER, OPENWRT_PASSWORD
 	EWC *struct {
 		URL         string `json:"url"`
 		Fingerprint string `json:"fingerprint"`
@@ -231,7 +236,7 @@ type builder struct {
 var share = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
 // order in which they are built (the usual one: parity compares it); they are the ones in connectors.yaml.
-var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "discovery"}
+var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "openwrt", "discovery"}
 
 var factoryDefault = func(config) bool { return true } // 0.1: they run without a block
 
@@ -395,6 +400,13 @@ var builders = map[string]builder{
 			r = append(r, readSwitch(x.Key, snmpDevice(x.Key, x.Host, x.Port, x.Version == "v2c", s)))
 		}
 		return r, nil
+	}},
+	"openwrt": {func(c config) bool { return c.OpenWrt != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		r, err := openwrt.New(c.OpenWrt.URL, c.OpenWrt.Fingerprint, s["OPENWRT_USER"].Value(), s["OPENWRT_PASSWORD"].Value(), time.Now)
+		if err != nil {
+			return nil, err
+		}
+		return []collector.Module{{Source: "openwrt", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
 	}},
 	"dahua": {cameras, nil},
 	"onvif": {cameras, nil},

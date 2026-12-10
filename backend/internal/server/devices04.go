@@ -7,6 +7,7 @@ import (
 	"tonatiuh/backend/internal/api"
 	"tonatiuh/backend/internal/connector"
 	"tonatiuh/backend/internal/devices"
+	"tonatiuh/backend/internal/reading"
 	"tonatiuh/backend/internal/texts"
 )
 
@@ -36,8 +37,29 @@ func (s *Server) SupportedDevices(context.Context, api.SupportedDevicesRequestOb
 	return r, nil
 }
 
-// NetworkControllers: the latest reading of each router or controller connector with a block. None is compiled in yet (connectors.yaml,
-// upcoming): each one adds itself here when it is built.
+// NetworkControllers: the latest reading of each router or controller connector the collector runs (its source exists) or that has
+// delivered; with an error, data is the last good one.
 func (s *Server) NetworkControllers(context.Context, api.NetworkControllersRequestObject) (api.NetworkControllersResponseObject, error) {
-	return api.NetworkControllers200JSONResponse{}, nil
+	r := api.NetworkControllers200JSONResponse{}
+	f, sources := s.LiveHub.Snapshot(), map[string]*string{}
+	for _, x := range s.LiveHub.Sources() {
+		sources[x.ID] = x.Error
+	}
+	for _, id := range reading.Controllers {
+		c, read := f.Controllers[id]
+		e, running := sources[id]
+		if !read && !running {
+			continue
+		}
+		x := api.ControllerReading{Connector: api.ControllerReadingConnector(id), Error: e}
+		if read {
+			d, err := pass[api.NetworkData](c.Data)
+			if err != nil {
+				return nil, err
+			}
+			x.When, x.Data = &c.Read, &d
+		}
+		r = append(r, x)
+	}
+	return r, nil
 }

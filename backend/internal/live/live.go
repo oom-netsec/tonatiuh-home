@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -69,6 +70,13 @@ type Snapshot struct {
 	GatewayProbe  *reading.Probe    // 0.2: the last probes measurement of it; nil if not measured
 	Cameras       map[string]reading.CameraData
 	Probes        map[string]reading.Probe
+	Controllers   map[string]Controller // 0.4: routers and controllers, by connector
+}
+
+// Controller reading of a router or controller connector.
+type Controller struct {
+	Data reading.NetworkData
+	Read time.Time
 }
 
 // PC of a device, by any of its MACs.
@@ -357,7 +365,8 @@ func read[T any](l reading.Batch) (T, error) {
 // Receive a batch. What is invalid is rejected with 400 and the collector does not repeat it.
 func (v *LiveHub) Receive(ctx context.Context, l reading.Batch) (reading.Orders, error) {
 	if _, sw := reading.SwitchKey(l.Source); !sw && !slices.Contains([]string{reading.WiFi, reading.Neighbors, reading.Probes, reading.Internet, reading.Speed, reading.Usage, reading.PC,
-		reading.Printer, reading.Host, reading.ObservedSet, reading.Cameras, reading.Syslog, reading.Bambu, reading.Agents, reading.Tplink}, l.Source) {
+		reading.Printer, reading.Host, reading.ObservedSet, reading.Cameras, reading.Syslog, reading.Bambu, reading.Agents, reading.Tplink}, l.Source) &&
+		!slices.Contains(reading.Controllers, l.Source) {
 		return reading.Orders{}, fault.Invalid("source", "Unknown source")
 	}
 	if d := v.now().Sub(l.When); d < -lead || d > lag {
@@ -507,6 +516,21 @@ func (v *LiveHub) apply(l reading.Batch) error {
 		if x, err = read[reading.BambuData](l); err == nil {
 			v.set(func(f *Snapshot) { f.Bambu = &x })
 			defer v.notices.Change("bambu")
+		}
+	case reading.Controllers[0], reading.Controllers[1], reading.Controllers[2], reading.Controllers[3], reading.Controllers[4], reading.Controllers[5], reading.Controllers[6]:
+		var x reading.NetworkData
+		if x, err = read[reading.NetworkData](l); err == nil {
+			for _, c := range x.Clients {
+				if _, e := net.ParseMAC(c.MAC); e != nil || len(c.MAC) != 17 || c.MAC != strings.ToLower(c.MAC) {
+					return fmt.Errorf("%s: a client without a valid MAC (%q)", l.Source, c.MAC)
+				}
+			}
+			v.set(func(f *Snapshot) {
+				if f.Controllers == nil {
+					f.Controllers = map[string]Controller{}
+				}
+				f.Controllers[l.Source] = Controller{x, l.When}
+			})
 		}
 	case reading.Tplink:
 		var x reading.TplinkData

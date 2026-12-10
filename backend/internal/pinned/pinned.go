@@ -1,0 +1,103 @@
+// Package pinned is the HTTP client of the read-only connectors of 0.4 (openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear):
+// over https it accepts only the certificate with the pinned SHA-256 fingerprint (these devices are self-signed); without one it
+// reads nothing and its error says the fingerprint seen, for the wizard to propose it. Every request has a time and a size cap,
+// and redirects are not followed.
+package pinned
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Client of one device.
+type Client struct {
+	base  string
+	h     *http.Client
+	limit int64
+}
+
+// New: base is http(s)://host[:port]; fingerprint, the certificate's SHA-256 (hex, colons and case ignored), for https; wait, the cap
+// per request; limit, the most bytes one response may have.
+func New(base, fingerprint string, wait time.Duration, limit int64) (*Client, error) {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+		return nil, errors.New("the address must be http:// or https:// with a host")
+	}
+	fp := strings.ToLower(strings.ReplaceAll(fingerprint, ":", ""))
+	if b, err := hex.DecodeString(fp); fp != "" && (err != nil || len(b) != sha256.Size) {
+		return nil, errors.New("the fingerprint must be the certificate's SHA-256 (64 hex digits)")
+	}
+	t := &http.Transport{MaxConnsPerHost: 2, IdleConnTimeout: 2 * time.Minute, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12,
+		InsecureSkipVerify: true, // self-signed: the chain says nothing, the fingerprint is compared
+		VerifyPeerCertificate: func(c [][]byte, _ [][]*x509.Certificate) error {
+			if len(c) == 0 {
+				return errors.New("the device sent no certificate")
+			}
+			s := sha256.Sum256(c[0])
+			seen := hex.EncodeToString(s[:])
+			switch {
+			case fp == "":
+				return fmt.Errorf("https without a fingerprint: nothing is read; the device's certificate is %s", seen)
+			case seen != fp:
+				return fmt.Errorf("the device's certificate changed: it is %s, not the one pinned", seen)
+			}
+			return nil
+		}}}
+	return &Client{base: strings.TrimRight(base, "/"), limit: limit, h: &http.Client{Transport: t, Timeout: wait,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+}
+
+// Get a path.
+func (c *Client) Get(ctx context.Context, rpath string, headers ...map[string]string) ([]byte, error) {
+	var h map[string]string
+	if len(headers) > 0 {
+		h = headers[0]
+	}
+	return c.Do(ctx, http.MethodGet, rpath, "", nil, h)
+}
+
+// Post a body. Reading APIs ask with POST too (JSON-RPC, SOAP, logins): what is sent is each connector's closed list.
+func (c *Client) Post(ctx context.Context, rpath, contentType string, body []byte, headers map[string]string) ([]byte, error) {
+	return c.Do(ctx, http.MethodPost, rpath, contentType, body, headers)
+}
+
+// Do one request; anything but a 2xx is an error with its status.
+func (c *Client) Do(ctx context.Context, method, rpath, contentType string, body []byte, headers map[string]string) ([]byte, error) {
+	r, err := http.NewRequestWithContext(ctx, method, c.base+rpath, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	if contentType != "" {
+		r.Header.Set("Content-Type", contentType)
+	}
+	for k, v := range headers {
+		r.Header.Set(k, v)
+	}
+	w, err := c.h.Do(r)
+	if err != nil {
+		return nil, err
+	}
+	defer w.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(w.Body, c.limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > c.limit {
+		return nil, fmt.Errorf("%s answered more than %d KB", rpath, c.limit/1024)
+	}
+	if w.StatusCode < 200 || w.StatusCode > 299 {
+		return b, fmt.Errorf("%s answered %d", rpath, w.StatusCode)
+	}
+	return b, nil
+}

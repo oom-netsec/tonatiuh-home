@@ -790,6 +790,12 @@ error.floor_plan.floors: "The floors aren't valid: {reason}"
 error.floor_plan.no_background: "That floor has no background"
 error.floor_plan.floor_not_found: "That floor doesn't exist"
 error.floor_plan.too_many_floors: {one: "At most {n} floor", other: "At most {n} floors"}
+connector.unknowns.openwrt.0: "Without the read-only rpcd ACL for its user, nothing"
+connector.unknowns.openwrt.1: "Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)"
+connector.field.openwrt_url: "OpenWrt address, for example https://192.0.2.1"
+connector.field.openwrt_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
+connector.secret.openwrt_user: "OpenWrt read-only user (rpcd)"
+connector.secret.openwrt_password: "Password of that user"
 
 # Supported devices (devices.yaml)
 device.cisco_ios.sees.0: "System: uptime, temperature and CPU"

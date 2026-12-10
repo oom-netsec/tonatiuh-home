@@ -238,12 +238,14 @@ func TestDiscoveryReadsOfSocket(t *testing.T) {
 // clear text. A key cisco-ios already uses, or a bad one, is left out on its own; one without its secrets says what it lacks.
 func TestSNMPDevicesAreMoreSwitches(t *testing.T) {
 	a := fakeagent.New(t, map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1, ".1.3.6.1.2.1.31.1.1.1.15.1": 1000})
+	c := fakeagent.NewSHA256(t, map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1})
 	b := fakeagent.New(t, map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1, ".1.3.6.1.2.1.31.1.1.1.15.1": 1000})
 	b.SetCommunity("made-up-community")
 	s := map[string]logging.Secret{"SNMP_GARAGE_USER": fakeagent.User, "SNMP_GARAGE_AUTH": fakeagent.Auth, "SNMP_GARAGE_PRIV": fakeagent.Priv, "SNMP_ATTIC_COMMUNITY": "made-up-community",
+		"SNMP_LOFT_USER": fakeagent.User, "SNMP_LOFT_AUTH": fakeagent.Auth, "SNMP_LOFT_PRIV": fakeagent.Priv,
 		"SW_SOTANO_USER": "u", "SW_SOTANO_AUTH": "authentication", "SW_SOTANO_PRIV": "privacidad"}
 	cfg := fmt.Sprintf(`{"switches": [{"key": "sotano", "host": "192.0.2.3"}], "snmp": {"devices": [{"key": "garage", "host": "127.0.0.1", "port": %d}, {"key": "attic", "host": "localhost", "port": %d, "version": "v2c"},
-		{"key": "sotano", "host": "192.0.2.9"}, {"key": "Bad", "host": "192.0.2.10"}, {"key": "shed", "host": "192.0.2.11"}]}}`, a.Port, b.Port)
+		{"key": "sotano", "host": "192.0.2.9"}, {"key": "Bad", "host": "192.0.2.10"}, {"key": "shed", "host": "192.0.2.11"}, {"key": "loft", "host": "127.0.0.1", "port": %d}]}}`, a.Port, b.Port, c.Port)
 	mods, e := build(t, cfg, s)
 	got := map[string]collector.Module{}
 	for _, m := range mods {
@@ -251,10 +253,10 @@ func TestSNMPDevicesAreMoreSwitches(t *testing.T) {
 			got[m.Source] = m
 		}
 	}
-	if len(got) != 3 || e["snmp"].State != "running" || !strings.Contains(e["snmp"].Error, "sotano") || !strings.Contains(e["snmp"].Error, "Bad") {
+	if len(got) != 4 || e["snmp"].State != "running" || !strings.Contains(e["snmp"].Error, "sotano") || !strings.Contains(e["snmp"].Error, "Bad") {
 		t.Fatal(slices.Collect(maps.Keys(got)), e["snmp"])
 	}
-	for src, v2c := range map[string]bool{"sw-garage": false, "sw-attic": true} {
+	for src, v2c := range map[string]bool{"sw-garage": false, "sw-attic": true, "sw-loft": false} { // loft: v3 with SHA-256, found by itself
 		m := got[src]
 		if m.Every != time.Minute || m.Live != 10*time.Second {
 			t.Errorf("%s: %+v", src, m)

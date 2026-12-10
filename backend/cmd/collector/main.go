@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -365,11 +366,12 @@ var builders = map[string]builder{
 	"snmp": {func(c config) bool { return c.SNMP != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, x2 *exits) ([]collector.Module, error) {
 		var r []collector.Module
 		keys, hosts := map[string]bool{}, map[string]bool{}
-		for _, x := range c.Switches { // cisco-ios's: a key or host is one switch's only
-			keys[x.Key], hosts[x.Host] = true, true
+		at := func(h string, p uint16) string { return net.JoinHostPort(h, strconv.Itoa(int(cmp.Or(p, 161)))) } // one agent per address and port
+		for _, x := range c.Switches {                                                                          // cisco-ios's: a key or agent is one switch's only
+			keys[x.Key], hosts[at(x.Host, x.Port)] = true, true
 		}
 		if c.Switch != nil {
-			hosts[c.Switch.Host] = true
+			hosts[at(c.Switch.Host, c.Switch.Port)] = true
 		}
 		for i, x := range c.SNMP.Devices { // a badly set one is left out on its own, and the reason is given
 			outside := ""
@@ -380,8 +382,8 @@ var builders = map[string]builder{
 				outside = "the key is repeated (also among cisco-ios's switches) or not valid (lowercase letters, digits and hyphens, up to 24)"
 			case x.Host == "":
 				outside = "it has no host"
-			case hosts[x.Host]:
-				outside = "its host " + x.Host + " is another switch's"
+			case hosts[at(x.Host, x.Port)]:
+				outside = "its host " + at(x.Host, x.Port) + " is another switch's"
 			case x.Version != "" && x.Version != "v3" && x.Version != "v2c":
 				outside = "its version is not v3 or v2c"
 			}
@@ -389,7 +391,7 @@ var builders = map[string]builder{
 				x2.notices = append(x2.notices, fmt.Sprintf("switch «%s» left out: %s", x.Key, outside))
 				continue
 			}
-			keys[x.Key], hosts[x.Host] = true, true
+			keys[x.Key], hosts[at(x.Host, x.Port)] = true, true
 			r = append(r, readSwitch(x.Key, snmpDevice(x.Key, x.Host, x.Port, x.Version == "v2c", s)))
 		}
 		return r, nil
@@ -444,8 +446,23 @@ func snmpDevice(keyName, host string, port uint16, v2c bool, s map[string]loggin
 	sw, err := snmp.New(cfg)
 	if err == nil {
 		m := snmpswitch.New(sw, time.Now)
+		var other *snmpswitch.Reader // v3: SHA-1 or SHA-256, whichever the switch takes; it stays with the one that answered
+		if !v2c {
+			cfg.SHA256 = true
+			if sw2, err := snmp.New(cfg); err == nil {
+				other = snmpswitch.New(sw2, time.Now)
+			}
+		}
 		return func(ctx context.Context, _ reading.Orders) (any, error) {
 			d, err := m.Read(ctx)
+			if err != nil && other != nil {
+				if d2, err2 := other.Read(ctx); err2 == nil {
+					m, d, err = other, d2, nil
+				}
+			}
+			if err == nil {
+				other = nil // settled
+			}
 			if err != nil {
 				return nil, err
 			}

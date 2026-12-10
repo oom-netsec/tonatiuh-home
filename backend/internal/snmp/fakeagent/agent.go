@@ -55,8 +55,21 @@ func New(t testing.TB, values map[string]any) *Agent {
 	return a
 }
 
+// NewSHA256 is New with SHA-256 authentication (SHA-1 in New).
+func NewSHA256(t testing.TB, values map[string]any) *Agent {
+	t.Helper()
+	a, closeFn, err := open(values, gosnmp.SHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeFn)
+	return a
+}
+
 // Open starts the agent outside a test.
-func Open(values map[string]any) (*Agent, func(), error) {
+func Open(values map[string]any) (*Agent, func(), error) { return open(values, gosnmp.SHA) }
+
+func open(values map[string]any, auth gosnmp.SnmpV3AuthProtocol) (*Agent, func(), error) {
 	con, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return nil, nil, err
@@ -64,7 +77,7 @@ func Open(values map[string]any) (*Agent, func(), error) {
 	a := &Agent{v: values, con: con, Port: uint16(con.LocalAddr().(*net.UDPAddr).Port)}
 	a.g = &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv, MaxOids: 60,
 		Logger: gosnmp.NewLogger(log.New(io.Discard, "", 0)), SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: User, AuthoritativeEngineID: engine,
-			AuthenticationProtocol: gosnmp.SHA, AuthenticationPassphrase: Auth, PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: Priv}}
+			AuthenticationProtocol: auth, AuthenticationPassphrase: Auth, PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: Priv}}
 	if err := a.g.SecurityParameters.InitSecurityKeys(); err != nil {
 		return nil, nil, err
 	}

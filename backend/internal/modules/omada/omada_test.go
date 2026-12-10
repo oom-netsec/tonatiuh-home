@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -128,5 +129,66 @@ func TestWrongSecretAndID(t *testing.T) {
 	}
 	if _, err := New(h.URL, "", "../x", "c", "s"); err == nil {
 		t.Fatal("the controller ID is hex, not a path")
+	}
+}
+
+// replay serves what Omada 6.3.0.112 answered in Release's lab to the Viewer client (scrubbed; the controller ID made up).
+type replay struct{ rec map[string]json.RawMessage }
+
+func (p replay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var site string
+	json.Unmarshal(p.rec["siteId"], &site)
+	base := "/openapi/v1/" + cid + "/sites"
+	switch {
+	case r.URL.Path == "/openapi/authorize/token" && r.Method == "POST":
+		w.Write(p.rec["token"])
+	case r.Header.Get("Authorization") != "AccessToken=made-up-token":
+		w.Write([]byte(`{"errorCode":-44112,"msg":"expired"}`))
+	case r.URL.Path == base:
+		w.Write(p.rec["sites"])
+	case r.URL.Path == base+"/"+site+"/clients":
+		w.Write(p.rec["clients"])
+	case r.URL.Path == base+"/"+site+"/devices":
+		w.Write(p.rec["devices"])
+	default:
+		w.Write([]byte(`{"errorCode":-1007,"msg":"no permission"}`))
+	}
+}
+
+// Nothing is adopted in the lab: the controller's token, site and paged answers are real; clients and devices are empty.
+func TestLabRecording(t *testing.T) {
+	b, err := os.ReadFile("testdata/lab-6.3.0.112.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec map[string]json.RawMessage
+	if err := json.Unmarshal(b, &rec); err != nil {
+		t.Fatal(err)
+	}
+	h := httptest.NewServer(replay{rec})
+	defer h.Close()
+	r, _ := New(h.URL, "", cid, "made-up-client", "made-up-secret")
+	d, err := r.Read(t.Context())
+	if err != nil || len(d.Clients)+len(d.APs)+len(d.Switches) != 0 {
+		t.Fatal(err, d)
+	}
+}
+
+// TestLab reads the lab's controller when LAB_OMADA_URL is set (LAB_OMADA_FINGERPRINT, _ID, _CLIENT, _SECRET); otherwise skipped.
+func TestLab(t *testing.T) {
+	u := os.Getenv("LAB_OMADA_URL")
+	if u == "" {
+		t.Skip("no lab")
+	}
+	r, err := New(u, os.Getenv("LAB_OMADA_FINGERPRINT"), os.Getenv("LAB_OMADA_ID"), os.Getenv("LAB_OMADA_CLIENT"), os.Getenv("LAB_OMADA_SECRET"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		d, err := r.Read(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%d clients, %d APs, %d switches", len(d.Clients), len(d.APs), len(d.Switches))
 	}
 }

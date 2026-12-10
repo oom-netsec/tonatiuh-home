@@ -1,0 +1,90 @@
+{
+ "token": {
+  "errorCode": 0,
+  "msg": "Open API Get Access Token successfully.",
+  "result": {
+   "accessToken": "made-up-token",
+   "tokenType": "bearer",
+   "expiresIn": 7200,
+   "refreshToken": "made-up-refresh"
+  }
+ },
+ "sites": {
+  "errorCode": 0,
+  "msg": "Success.",
+  "result": {
+   "totalRows": 1,
+   "currentPage": 1,
+   "currentSize": 1000,
+   "data": [
+    {
+     "siteId": "6b1aeb2dbef5e270a4f604d3",
+     "name": "lab-omada",
+     "region": "United States",
+     "timeZone": "UTC",
+     "scenario": "General",
+     "type": 0,
+     "supportES": true,
+     "supportL2": true,
+     "primary": false
+    }
+   ]
+  }
+ },
+ "clients": {
+  "errorCode": 0,
+  "msg": "Success.",
+  "result": {
+   "totalRows": 0,
+   "currentPage": 1,
+   "currentSize": 1000,
+   "data": [],
+   "clientStat": {
+    "total": 0,
+    "wireless": 0,
+    "wired": 0,
+    "numOffline": 0,
+    "num2g": 0,
+    "num5g": 0,
+    "num6g": 0,
+    "numUser": 0,
+    "numGuest": 0,
+    "ipc": 0,
+    "numWirelessUser": 0,
+    "numWirelessGuest": 0,
+    "num2gUser": 0,
+    "num5gUser": 0,
+    "num6gUser": 0,
+    "num2gGuest": 0,
+    "num5gGuest": 0,
+    "num6gGuest": 0,
+    "poor": 0,
+    "fair": 0,
+    "noData": 0,
+    "good": 0
+   },
+   "clientTypeStat": {
+    "total": 0,
+    "mobile": 0,
+    "office": 0,
+    "camera": 0,
+    "audioVideo": 0,
+    "smartHome": 0,
+    "network": 0,
+    "other": 0
+   }
+  }
+ },
+ "devices": {
+  "errorCode": 0,
+  "msg": "Success.",
+  "result": {
+   "totalRows": 0,
+   "currentPage": 1,
+   "currentSize": 1000,
+   "data": []
+  }
+ },
+ "omadacId": "0123456789abcdef0123456789abcdef",
+ "siteId": "6b1aeb2dbef5e270a4f604d3"
+}

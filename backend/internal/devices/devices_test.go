@@ -119,7 +119,8 @@ func TestCatalogFollowsTheContract(t *testing.T) {
 			t.Errorf("brand %s missing", b)
 		}
 	}
-	if regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b|([0-9a-fA-F]{2}:){5}`).Match(src) {
+	scan := regexp.MustCompile(`(?m)^.*testedOn: .*$`).ReplaceAll(src, nil) // a version there (Omada 6.3.0.112) looks like an address
+	if regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b|([0-9a-fA-F]{2}:){5}`).Match(scan) {
 		t.Fatal("no addresses in the catalog")
 	}
 }

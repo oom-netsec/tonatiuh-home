@@ -105,6 +105,7 @@ devices:
     family: "Omada controller (software, OC hardware controller or gateway)"
     models: ["Omada*", "OC*", "ER*"]
     connector: omada
+    verified: {level: vendor_software, testedOn: "Omada Network Application 6.3.0.112, in a VM: token, Viewer role and site (nothing adopted)", tonatiuh: "0.4"}
     guide: docs/devices/tp-link.md#omada
     sees:
     - "Clients, with their AP or port and signal"

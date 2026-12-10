@@ -1,0 +1,23 @@
+// camaras: español, la lengua de origen (ADR 0011).
+export default {
+  video: 'Video de {name}',
+  requestingVideo: 'Pidiendo video…',
+  videoDropped: 'Se cortó el video. ',
+  requestingAgain: 'Volviendo a pedirlo…',
+  noVideoArrivedStill: 'No llegó video; se sigue intentando',
+  retry: 'Reintentar',
+  viewLarge: 'Ver {name} en grande',
+  lastFrame: 'Última imagen {lastImage}',
+  noMse: 'sin MSE',
+  cameras: 'Cámaras',
+  camerasLive: { one: '{n} cámara viendo de {total}', other: '{n} cámaras viendo de {total}' },
+  allLive: 'Todas en vivo',
+  turnThemAll: 'Encender todas',
+  noCamerasInventory: 'No hay cámaras en el inventario.',
+  camera: 'Cámara',
+  previousCamera: 'Cámara anterior',
+  nextCamera: 'Cámara siguiente',
+  fullScreen: 'Pantalla completa',
+  close: 'Cerrar',
+  waitingTurnVideosOnce: 'Espera su turno: {n} videos a la vez',
+} as const;

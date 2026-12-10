@@ -1,0 +1,237 @@
+- main:
+  - heading "Switch" [level=1]
+  - button "Guardar en el switch"
+  - navigation "Vistas":
+    - link "Diagrama":
+      - /url: /network
+    - link "Switch":
+      - /url: /network/switch
+    - link "Programados":
+      - /url: /network/scheduled-changes
+    - link "Wi-Fi":
+      - /url: /network/wifi
+    - link "Distancia":
+      - /url: /network/distance
+    - link "Vecinos":
+      - /url: /network/neighbors
+    - link "Direcciones":
+      - /url: /network/addresses
+  - term: Pasando ahora
+  - definition: /\d+ Mb\/s/
+  - term: Puertos arriba
+  - definition: /\d+ de \d+/
+  - term: Temperatura
+  - definition: /\d+ °C/
+  - term: Procesador
+  - definition: /\d+ %/
+  - term: PoE usado
+  - definition: /\d+\.\d+ de \d+ W/
+  - term: Encendido
+  - definition: /\d+ d/
+  - term: Cambios de STP
+  - definition: "3"
+  - 'button /1 Disco de red, Gi0\/1: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale 0\.4 Mb\/s/'
+  - 'button /2 Servidor, Gi0\/2: arriba a \d+ Mb\/s, entra 4\.0 Mb\/s, sale 9\.0 Mb\/s, protegido/'
+  - 'button /3 Estación de trabajo, Gi0\/3: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale \d+ Mb\/s/'
+  - 'button /4 Router TP-Link, Gi0\/4: arriba a \d+ Mb\/s, entra 0\.4 Mb\/s, sale 0\.1 Mb\/s/'
+  - 'button /5 Grabador, Gi0\/5: arriba a \d+ Mb\/s, entra 9\.0 Mb\/s, sale 3\.0 Mb\/s/'
+  - 'button /6 Televisión, Gi0\/6: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale 6\.0 Mb\/s/'
+  - 'button /7 Consola, Gi0\/7: arriba a \d+ Mb\/s, entra 0\.1 Mb\/s, sale \d+ Mb\/s, lento/'
+  - 'button /8 Módem, Gi0\/8: arriba a \d+ Mb\/s, entra 3\.0 Mb\/s, sale 8\.0 Mb\/s, protegido/'
+  - 'button /9 AP Norte, Gi0\/9: arriba a \d+ Mb\/s, entra 6\.0 Mb\/s, sale 2\.0 Mb\/s/'
+  - 'button /\d+ AP Centro, Gi0\/\d+: arriba a \d+ Mb\/s, entra \d+ Mb\/s, sale \d+ Mb\/s/'
+  - 'button /\d+ AP Sur, Gi0\/\d+: arriba a \d+ Mb\/s, entra 8\.0 Mb\/s, sale 4\.0 Mb\/s/'
+  - 'button /\d+ AP Azotea, Gi0\/\d+: arriba a \d+ Mb\/s, entra 2\.0 Mb\/s, sale \d+ Mb\/s/'
+  - 'button /\d+ libre, Gi0\/\d+: abajo/'
+  - 'button /\d+ libre, Gi0\/\d+: abajo/'
+  - 'button /\d+ libre, Gi0\/\d+: abajo/'
+  - 'button /\d+ Reserva, Gi0\/\d+: apagado/'
+  - table:
+    - rowgroup:
+      - row "Puerto Conectado Enlace VLAN Entra Sale PoE Errores Descartes":
+        - columnheader "Puerto"
+        - columnheader "Conectado"
+        - columnheader "Enlace"
+        - columnheader "VLAN"
+        - columnheader "Entra"
+        - columnheader "Sale"
+        - columnheader "PoE"
+        - columnheader "Errores"
+        - columnheader "Descartes"
+    - rowgroup:
+      - row /Gi0\/1 Disco de red \d+,\d+ Mb\/s 1 \d+ Mb\/s 0\.4 Mb\/s buscando 0 0/:
+        - cell "Gi0/1":
+          - button "Gi0/1"
+        - cell "Disco de red"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell /\d+ Mb\/s/
+        - cell "0.4 Mb/s"
+        - cell "buscando"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/2 Servidor \d+,\d+ Mb\/s 1 4\.0 Mb\/s 9\.0 Mb\/s buscando 0 0/:
+        - cell "Gi0/2":
+          - button "Gi0/2"
+        - cell "Servidor"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell "4.0 Mb/s"
+        - cell "9.0 Mb/s"
+        - cell "buscando"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/3 Estación de trabajo \d+,\d+ Mb\/s 1 \d+ Mb\/s \d+ Mb\/s buscando 0 0/:
+        - cell "Gi0/3":
+          - button "Gi0/3"
+        - cell "Estación de trabajo"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell /\d+ Mb\/s/
+        - cell /\d+ Mb\/s/
+        - cell "buscando"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/4 Router TP-Link \d+,\d+ Mb\/s troncal 0\.4 Mb\/s 0\.1 Mb\/s buscando 0 0/:
+        - cell "Gi0/4":
+          - button "Gi0/4"
+        - cell "Router TP-Link"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "troncal"
+        - cell "0.4 Mb/s"
+        - cell "0.1 Mb/s"
+        - cell "buscando"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/5 Grabador \d+,\d+ Mb\/s 1 9\.0 Mb\/s 3\.0 Mb\/s buscando 0 0/:
+        - cell "Gi0/5":
+          - button "Gi0/5"
+        - cell "Grabador"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell "9.0 Mb/s"
+        - cell "3.0 Mb/s"
+        - cell "buscando"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/6 Televisión \d+,\d+ Mb\/s 1 \d+ Mb\/s 6\.0 Mb\/s buscando 0 0/:
+        - cell "Gi0/6":
+          - button "Gi0/6"
+        - cell "Televisión"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell /\d+ Mb\/s/
+        - cell "6.0 Mb/s"
+        - cell "buscando"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/7 Consola \d+ Mb\/s, lento 1 0\.1 Mb\/s \d+ Mb\/s buscando \d+ 0/:
+        - cell "Gi0/7":
+          - button "Gi0/7"
+        - cell "Consola"
+        - cell /\d+ Mb\/s, lento/
+        - cell "1"
+        - cell "0.1 Mb/s"
+        - cell /\d+ Mb\/s/
+        - cell "buscando"
+        - cell /\d+/
+        - cell "0"
+      - row /Gi0\/8 Módem \d+,\d+ Mb\/s 1 3\.0 Mb\/s 8\.0 Mb\/s buscando 0 0/:
+        - cell "Gi0/8":
+          - button "Gi0/8"
+        - cell "Módem"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell "3.0 Mb/s"
+        - cell "8.0 Mb/s"
+        - cell "buscando"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/9 AP Norte \d+,\d+ Mb\/s 1 6\.0 Mb\/s 2\.0 Mb\/s 9\.5 W 0 0/:
+        - cell "Gi0/9":
+          - button "Gi0/9"
+        - cell "AP Norte"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell "6.0 Mb/s"
+        - cell "2.0 Mb/s"
+        - cell "9.5 W"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/\d+ AP Centro \d+,\d+ Mb\/s 1 \d+ Mb\/s \d+ Mb\/s \d+\.\d+ W 0 \d+/:
+        - cell /Gi0\/\d+/:
+          - button /Gi0\/\d+/
+        - cell "AP Centro"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell /\d+ Mb\/s/
+        - cell /\d+ Mb\/s/
+        - cell /\d+\.\d+ W/
+        - cell "0"
+        - cell /\d+/
+      - row /Gi0\/\d+ AP Sur \d+,\d+ Mb\/s 1 8\.0 Mb\/s 4\.0 Mb\/s 9\.8 W 0 0/:
+        - cell /Gi0\/\d+/:
+          - button /Gi0\/\d+/
+        - cell "AP Sur"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell "8.0 Mb/s"
+        - cell "4.0 Mb/s"
+        - cell "9.8 W"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/\d+ AP Azotea \d+,\d+ Mb\/s 1 2\.0 Mb\/s \d+ Mb\/s 8\.1 W 0 0/:
+        - cell /Gi0\/\d+/:
+          - button /Gi0\/\d+/
+        - cell "AP Azotea"
+        - cell /\d+,\d+ Mb\/s/
+        - cell "1"
+        - cell "2.0 Mb/s"
+        - cell /\d+ Mb\/s/
+        - cell "8.1 W"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/\d+ sin descripción abajo 1 0 kb\/s 0 kb\/s — 0 0/:
+        - cell /Gi0\/\d+/:
+          - button /Gi0\/\d+/
+        - cell "sin descripción"
+        - cell "abajo"
+        - cell "1"
+        - cell "0 kb/s"
+        - cell "0 kb/s"
+        - cell "—"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/\d+ sin descripción abajo 1 0 kb\/s 0 kb\/s — 0 0/:
+        - cell /Gi0\/\d+/:
+          - button /Gi0\/\d+/
+        - cell "sin descripción"
+        - cell "abajo"
+        - cell "1"
+        - cell "0 kb/s"
+        - cell "0 kb/s"
+        - cell "—"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/\d+ sin descripción abajo 1 0 kb\/s 0 kb\/s — 0 0/:
+        - cell /Gi0\/\d+/:
+          - button /Gi0\/\d+/
+        - cell "sin descripción"
+        - cell "abajo"
+        - cell "1"
+        - cell "0 kb/s"
+        - cell "0 kb/s"
+        - cell "—"
+        - cell "0"
+        - cell "0"
+      - row /Gi0\/\d+ Reserva apagado 1 0 kb\/s 0 kb\/s — 0 0/:
+        - cell /Gi0\/\d+/:
+          - button /Gi0\/\d+/
+        - cell "Reserva"
+        - cell "apagado"
+        - cell "1"
+        - cell "0 kb/s"
+        - cell "0 kb/s"
+        - cell "—"
+        - cell "0"
+        - cell "0"

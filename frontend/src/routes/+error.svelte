@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { di } from '#lib/idioma/idioma.svelte';
+  import { tr } from '#lib/language/language.svelte';
   import { page } from '$app/state';
-  import Icono from '#lib/componentes/Icono.svelte';
+  import Icon from '#lib/components/Icon.svelte';
 </script>
 
 <section>
-  <h1>{page.status === 404 ? di('comun.esaPaginaExiste') : di('comun.algoRompio')}</h1>
-  <hr class="horizonte" />
-  <p class="tenue">{page.status === 404 ? di('comun.direccionLlevaNingunaSeccion') : di('comun.interfazFalloAbrirEsta')}</p>
-  <a class="boton principal" href="/"><Icono n="casa" t={18} /> {di('comun.irCasa')}</a>
+  <h1>{page.status === 404 ? tr('common.pageDoesntExist') : tr('common.somethingBroke')}</h1>
+  <hr class="horizon" />
+  <p class="dim">{page.status === 404 ? tr('common.addressDoesntLeadAnywhere') : tr('common.interfaceFailedOpenView')}</p>
+  <a class="button main" href="/"><Icon n="home" t={18} /> {tr('common.goHome')}</a>
 </section>
 
 <style>

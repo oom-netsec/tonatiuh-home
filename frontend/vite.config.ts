@@ -7,7 +7,7 @@ import { defineConfig } from 'vitest/config';
 function version(): string {
   const v = process.env.TONATIUH_VERSION?.trim();
   if (v) return v;
-  try { return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return 'sin-commit'; }
+  try { return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return 'no-commit'; }
 }
 const api = process.env.API ?? 'http://127.0.0.1:4010';
 
@@ -15,9 +15,9 @@ export default defineConfig({
   plugins: [
     {
       // El anunciador de SvelteKit trae style="" en su plantilla y la CSP lo rechaza: su estilo vive en app.css.
-      name: 'sin-estilo-en-linea',
+      name: 'in-line-no-style',
       enforce: 'pre',
-      transform: (codigo, id) => (id.includes('/runtime/components/root.svelte') ? codigo.replace(/style="position: absolute[^"]*"/, '') : null),
+      transform: (code, id) => (id.includes('/runtime/components/root.svelte') ? code.replace(/style="position: absolute[^"]*"/, '') : null),
     },
     sveltekit({
       compilerOptions: { runes: ({ filename }) => (filename.includes('node_modules') ? undefined : true) },
@@ -28,5 +28,5 @@ export default defineConfig({
   ],
   build: { target: 'es2022', assetsInlineLimit: 0 }, // sin data: en la CSP
   server: { proxy: { '/api': api }, fs: { allow: ['..'] } },
-  test: { setupFiles: ['pruebas/unidad/idioma.setup.ts'], include: ['pruebas/unidad/**/*.test.ts'], environment: 'node' },
+  test: { setupFiles: ['tests/unit/language.setup.ts'], include: ['tests/unit/**/*.test.ts'], environment: 'node' },
 });

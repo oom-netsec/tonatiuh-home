@@ -1,0 +1,8 @@
+# Vendor software for the lab: <sha256 or -> <name> <url> <official|tofu>. Used only on this laptop for testing, never
+# redistributed or committed. "official": the sum is the vendor's own (OpenWrt sha256sums, MikroTik .sha256, OPNsense
+# checksums file, Ubiquiti's firmware API). "tofu": the vendor publishes no sum, so fetch.sh pins the first download.
+f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499 openwrt https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz official
+ef2a64816834a4b178a7e21e2976377b3dd5c79dff4cba9d2e3deb3b0518b1d5 routeros https://download.mikrotik.com/routeros/7.25.3/chr-7.25.3.img.zip official
+28d5e2f37e40d87468a924e3006ef10e2ddc6de485b85333d9e3958c84d0cb9d opnsense https://pkg.opnsense.org/releases/26.7/OPNsense-26.7-nano-amd64.img.bz2 official
+bbbd514b786c27bfc13c2e075e0ecd3b279dab12aa80077b4b351c3501662bf2 unifi https://fw-download.ubnt.com/data/unifi-controller/9f76-debian-10.6.109-4677f4e1-43c8-4302-ad07-de4a0af832c9.deb official
+34add53e734dbe4a27c568d8f98e005ca294b88844707d0963f0fda2c3ad0bf9 omada https://static.tp-link.com/upload/software/2026/202611/20261125/Omada_Network_Application_v6.3.0.112_linux_x64_20261111091128.deb tofu

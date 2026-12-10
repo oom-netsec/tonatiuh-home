@@ -50,6 +50,9 @@ red-archivo frontend/pruebas/** 169.254.0.0/16
 # la matriz: la LAN simulada dentro de cada VM y la red de QEMU en modo usuario (nada de la casa)
 red-archivo release/matriz/** 10.66.0.0/24
 red-archivo release/matriz/** 10.0.2.0/24
+# the vendor lab: the same simulated LAN and QEMU user network (release/lab/README.md)
+red-archivo release/lab/** 10.66.0.0/24
+red-archivo release/lab/** 10.0.2.0/24
 
 # MACs de todos y de nadie
 mac ff:ff:ff:ff:ff:ff

@@ -1,0 +1,124 @@
+#!/bin/bash
+# Offline checks for the vendor lab: nothing is downloaded and no VM or container runs.
+set -u
+aqui=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+fallos=0
+ok() { echo "  ✓ $1"; }
+mal() { echo "  ✗ $1"; fallos=$((fallos + 1)); }
+check() { local caso=$1; shift; if "$@" >"$tmp/out" 2>&1; then ok "$caso"; else mal "$caso"; sed 's/^/      /' "$tmp/out"; fi; }
+refuse() { local caso=$1 quiere=$2; shift 2; if ! "$@" >"$tmp/out" 2>&1 && grep -qF -- "$quiere" "$tmp/out"; then ok "$caso"; else mal "$caso (expected «$quiere»)"; sed 's/^/      /' "$tmp/out"; fi; }
+
+TARGETS="openwrt routeros opnsense unifi omada snmp"
+
+echo "lab: pins"
+# <sha256 or -> <name> <https url> <official|tofu>: official sums are copied from the vendor's own checksum; tofu means the
+# vendor publishes none, so the first download is pinned and every later one must match it
+pins_ok() {
+  awk '!/^#/ && NF {
+    if (NF != 4) { print "fields: " $0; bad = 1; next }
+    if ($1 != "-" && $1 !~ /^[0-9a-f]{64}$/) { print "sum: " $2; bad = 1 }
+    if ($3 !~ /^https:\/\//) { print "not https: " $2; bad = 1 }
+    if ($4 != "official" && $4 != "tofu") { print "source: " $2; bad = 1 }
+    if ($4 == "official" && $1 == "-") { print "official without a sum: " $2; bad = 1 }
+  } END { exit bad }' "$aqui/pins.txt"
+}
+check "every pin has a sum (or is tofu), an https url and its source" pins_ok
+# official hosts only: never a mirror or a community image
+hosts_ok() { awk '!/^#/ && NF { split($3, u, "/"); print u[3] }' "$aqui/pins.txt" |
+  grep -vxE 'downloads\.openwrt\.org|download\.mikrotik\.com|pkg\.opnsense\.org|fw-download\.ubnt\.com|static\.tp-link\.com' && return 1 || return 0; }
+check "every pin comes from its vendor's own host" hosts_ok
+
+echo "lab: fetch.sh"
+# a fake curl that serves files from a folder: no network
+mkdir -p "$tmp/bin" "$tmp/www" "$tmp/cache"
+cat >"$tmp/bin/curl" <<'EOF'
+#!/bin/bash
+out=''; url=''
+while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done
+f="$FAKE_WWW/${url##*/}"; [ -f "$f" ] || exit 22
+if [ -n "$out" ]; then cp "$f" "$out"; else cat "$f"; fi
+EOF
+chmod +x "$tmp/bin/curl"
+printf 'vendor image\n' >"$tmp/www/img.bin"
+suma=$(sha256sum "$tmp/www/img.bin" | cut -d' ' -f1)
+fetch() { PATH="$tmp/bin:$PATH" FAKE_WWW="$tmp/www" LAB_CACHE="$tmp/cache" LAB_PINS="$tmp/pins" "$aqui/fetch.sh" "$@"; }
+printf '%s demo https://downloads.openwrt.org/x/img.bin official\n' "$suma" >"$tmp/pins"
+check "an official pin downloads and matches" fetch demo
+check "a cached file is checked again and kept" fetch demo
+printf '%s demo https://downloads.openwrt.org/x/img.bin official\n' "$(printf '%064d' 0)" >"$tmp/pins"; rm -f "$tmp/cache/img.bin"
+refuse "a download that does not match its pin is refused" "does not match" fetch demo
+[ ! -e "$tmp/cache/img.bin" ] && ok "and nothing is left in the cache" || mal "a bad download stayed in the cache"
+printf -- '- demo https://static.tp-link.com/x/img.bin tofu\n' >"$tmp/pins"
+check "a tofu pin is recorded on the first download" fetch demo
+grep -q "^$suma demo " "$tmp/pins" && ok "with its sum in the pins file" || mal "the tofu sum was not recorded"
+printf 'changed\n' >"$tmp/www/img.bin"; rm -f "$tmp/cache/img.bin"
+refuse "after that, a different file is refused" "does not match" fetch demo
+refuse "an unknown name is refused" "unknown" fetch nada
+
+echo "lab: vendor signatures"
+# signatures.txt: <name> <kind gpg|openssl> <checksum file url> <signature url> <key url> <key pin>; the key pin is the GPG
+# fingerprint or the SHA-256 of the PEM key. fetch.sh verifies the signature, then that the signed file lists the pinned sum.
+printf 'vendor image\n' >"$tmp/www/img.bin"; suma=$(sha256sum "$tmp/www/img.bin" | cut -d' ' -f1)
+printf '%s demo https://downloads.openwrt.org/x/img.bin official\n' "$suma" >"$tmp/pins"; rm -f "$tmp/cache/img.bin"
+export GNUPGHOME="$tmp/gpg"; mkdir -m 700 "$GNUPGHOME"
+gpg -q --batch --passphrase "" --quick-gen-key "lab test <lab@example.invalid>" ed25519 sign never >/dev/null 2>&1
+fpr=$(gpg --with-colons --list-keys 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
+gpg -q --armor --export 2>/dev/null >"$tmp/www/key.asc"
+printf '%s *img.bin\n' "$suma" >"$tmp/www/sums"; gpg -q --batch --armor --detach-sign -o "$tmp/www/sums.asc" "$tmp/www/sums" 2>/dev/null
+unset GNUPGHOME
+firma() { printf 'demo gpg https://downloads.openwrt.org/x/sums https://downloads.openwrt.org/x/sums.asc https://downloads.openwrt.org/x/key.asc %s\n' "$1" >"$tmp/firmas"; }
+fetchf() { LAB_SIGS="$tmp/firmas" fetch "$@"; }
+firma "$fpr"; check "gpg: a good signature over a file that lists the sum" fetchf demo
+firma "$(printf '%040d' 0)"; rm -f "$tmp/cache/img.bin"; refuse "gpg: a key with another fingerprint is refused" "fingerprint" fetchf demo
+firma "$fpr"; cp "$tmp/www/sums" "$tmp/sums.bak"; printf 'x\n' >>"$tmp/www/sums"; rm -f "$tmp/cache/img.bin"
+refuse "gpg: a checksum file changed after signing is refused" "signature" fetchf demo
+cp "$tmp/sums.bak" "$tmp/www/sums"
+openssl genrsa -out "$tmp/rsa.key" 2048 2>/dev/null; openssl rsa -in "$tmp/rsa.key" -pubout -out "$tmp/www/vendor.pub" 2>/dev/null
+printf 'SHA256 (img.bin) = %s\n' "$suma" >"$tmp/www/sums2"
+openssl dgst -sha256 -sign "$tmp/rsa.key" "$tmp/www/sums2" | openssl base64 >"$tmp/www/sums2.sig"
+kp=$(sha256sum "$tmp/www/vendor.pub" | cut -d' ' -f1)
+firma2() { printf 'demo openssl https://pkg.opnsense.org/x/sums2 https://pkg.opnsense.org/x/sums2.sig https://pkg.opnsense.org/x/vendor.pub %s\n' "$1" >"$tmp/firmas"; }
+firma2 "$kp"; rm -f "$tmp/cache/img.bin"; check "openssl: a good signature over a file that lists the sum" fetchf demo
+firma2 "$(printf '%064d' 0)"; rm -f "$tmp/cache/img.bin"; refuse "openssl: a key with another sum is refused" "key" fetchf demo
+firma2 "$kp"; printf 'SHA256 (img.bin) = %064d\n' 0 >"$tmp/www/sums2"; openssl dgst -sha256 -sign "$tmp/rsa.key" "$tmp/www/sums2" | openssl base64 >"$tmp/www/sums2.sig"; rm -f "$tmp/cache/img.bin"
+refuse "a signed file that lists another sum is refused" "does not list" fetchf demo
+sig_pins() { awk '!/^#/ && NF { print $1 }' "$aqui/signatures.txt" | sort | tr '\n' ' '; }
+[ "$(sig_pins)" = "openwrt opnsense " ] && ok "OpenWrt and OPNsense have their vendor signatures pinned" || mal "signatures.txt: $(sig_pins)"
+
+echo "lab: targets"
+for t in $TARGETS; do
+  f="$aqui/targets/$t.sh"
+  if [ -f "$f" ] && bash -n "$f" && grep -q '^up()' "$f" && grep -q '^smoke()' "$f" && grep -q '^RAM_MB=' "$f" && grep -q '^DISK_MB=' "$f"; then
+    ok "$t: up, smoke, RAM and disk"
+  else mal "$t: targets/$t.sh needs up(), smoke(), RAM_MB and DISK_MB"; fi
+  grep -q "| \`$t\` |" "$aqui/README.md" && ok "$t: in the README table" || mal "$t: missing from the README table"
+done
+refuse "lab.sh refuses an unknown target" "unknown target" "$aqui/lab.sh" nada
+
+echo "lab: no credentials in the repository"
+# passwords, keys and secrets are generated per run in the run folder; the repo only names the variables
+creds_ok() { ! grep -rnE "(password|passwd|secret|community|authpass|privpass)[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'\$]{4,}" "$aqui" --include='*.sh' --include='*.py' --include='*.json' --include='*.conf' | grep -v lab_test.sh; }
+check "no literal password, secret or community" creds_ok
+
+echo "lab: snmp seed"
+seed() { python3 -I "$aqui/snmp/passpersist.py" "$aqui/snmp/seed.txt" "$@"; }
+# pass_persist protocol: PING → PONG; get <oid> → oid, type, value; getnext walks in OID order (numeric, not text)
+proto() { printf 'PING\nget\n.1.3.6.1.2.1.2.2.1.2.1\ngetnext\n.1.3.6.1.2.1.2.2.1.2.9\ngetnext\n.1.3.6.1.2.1.2.2.1.2.10\n' | seed; }
+proto >"$tmp/pp"
+[ "$(sed -n 1p "$tmp/pp")" = PONG ] && ok "PING answers PONG" || mal "PING"
+[ "$(sed -n 2,4p "$tmp/pp" | tr '\n' '|')" = ".1.3.6.1.2.1.2.2.1.2.1|string|port1|" ] && ok "get returns a seeded value" || { mal "get"; cat "$tmp/pp"; }
+[ "$(sed -n 5p "$tmp/pp")" = ".1.3.6.1.2.1.2.2.1.2.10" ] && ok "getnext orders OIDs numerically (…2.9 → …2.10)" || { mal "getnext order"; cat "$tmp/pp"; }
+# with a prefix (one pass_persist per subtree), getnext never leaves it: snmpd moves on to the next registration itself
+printf 'getnext\n.1.3.6.1.2.1.2.2.1.20.10\n' | seed .1.3.6.1.2.1.2 >"$tmp/pp"
+[ "$(cat "$tmp/pp")" = NONE ] && ok "getnext stops at the end of its prefix" || { mal "getnext left its prefix"; cat "$tmp/pp"; }
+printf 'get\n.1.3.6.1.2.1.31.1.1.1.1.1\n' | seed .1.3.6.1.2.1.2 >"$tmp/pp"
+[ "$(cat "$tmp/pp")" = NONE ] && ok "get outside the prefix is NONE" || mal "get outside the prefix"
+for mib in "IF-MIB .1.3.6.1.2.1.2.2.1" "IF-MIB/ifXTable .1.3.6.1.2.1.31.1.1.1" "BRIDGE-MIB .1.3.6.1.2.1.17.4.3.1" "Q-BRIDGE-MIB .1.3.6.1.2.1.17.7.1.2.2.1" \
+  "LLDP-MIB .1.0.8802.1.1.2.1.4.1.1" "POWER-ETHERNET-MIB .1.3.6.1.2.1.105.1.1.1" "ENTITY-SENSOR-MIB .1.3.6.1.2.1.99.1.1.1"; do
+  grep -q "^${mib#* }\." "$aqui/snmp/seed.txt" && ok "seed has ${mib% *}" || mal "seed lacks ${mib% *}"
+done
+
+echo
+[ "$fallos" -eq 0 ] && echo "lab: all green" || echo "lab: $fallos red"
+[ "$fallos" -eq 0 ]

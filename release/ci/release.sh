@@ -6,7 +6,7 @@ mapfile -d '' guiones < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.gi
 "$(release/herramientas/traer.sh shellcheck)" -S warning -x -P SCRIPTDIR "${guiones[@]}"; echo "  ✓ shellcheck (${#guiones[@]} guiones)"
 # instalar.sh y la CLI corren en sh (Alpine no trae bash)
 "$(release/herramientas/traer.sh shellcheck)" -S warning -s sh release/instalar.sh release/tonatiuh release/imagenes/mosquitto/vigilante.sh; echo "  ✓ POSIX sh: instalar.sh, tonatiuh y el vigilante"
-for g in "${guiones[@]}"; do [[ $g =~ ^release/(entorno.sh|contrato/|pruebas/instalador/comun.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g no es ejecutable"; exit 1; }; done
+for g in "${guiones[@]}"; do [[ $g =~ ^release/(entorno.sh|contrato/|pruebas/instalador/comun.sh|lab/common.sh|lab/targets/) ]] || [ -x "$g" ] || { echo "  ✗ $g no es ejecutable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ el guardián se pone rojo con lo que debe"
 for r in 172.31.250 172.31.251; do RED_BASE=$r python3 -I release/pruebas/politica.py >/dev/null; done; echo "  ✓ política de contenedores"
 release/pruebas/vigilante_test.sh >/dev/null; echo "  ✓ vigilante de mosquitto"
@@ -26,6 +26,7 @@ release/matriz/traer_test.sh >/dev/null; echo "  ✓ VM images: the pinned sum w
 release/herramientas/traer_test.sh >/dev/null; echo "  ✓ cached tools: checked again on every use"
 release/matriz/sin_ssh_test.sh >/dev/null; echo "  ✓ cells: a failed SSH never reads as «nothing left»; the Pi keeps its host key"
 release/matriz/matriz_test.sh >/dev/null; release/matriz/proxy_test.sh >/dev/null; echo "  ✓ matrix: fake cell and proxy"
+release/lab/lab_test.sh >/dev/null; echo "  ✓ vendor lab: pins, signatures, targets and the SNMP seed (offline)"
 release/imagen-sd/sbom_test.sh >/dev/null; echo "  ✓ SBOM para el guardián: solo sin el catálogo de zoneinfo"
 release/imagen-sd/revisar_test.sh >/dev/null; echo "  ✓ revisar la imagen: guardián que corre y paquete sellado"
 # novedades: la versión de release/version tiene su entrada, en es y en, con lo mismo en los dos

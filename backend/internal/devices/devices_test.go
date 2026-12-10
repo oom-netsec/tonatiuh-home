@@ -119,8 +119,7 @@ func TestCatalogFollowsTheContract(t *testing.T) {
 			t.Errorf("brand %s missing", b)
 		}
 	}
-	scan := regexp.MustCompile(`(?m)^.*testedOn: .*$`).ReplaceAll(src, nil) // a version there (Omada 6.3.0.112) looks like an address
-	if regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b|([0-9a-fA-F]{2}:){5}`).Match(scan) {
+	if hasAddress(src) {
 		t.Fatal("no addresses in the catalog")
 	}
 }
@@ -148,5 +147,29 @@ func TestMatches(t *testing.T) {
 	}
 	if o, _ := From("anything_else"); o.Connector != "discovery" || !o.Matches("whatever") {
 		t.Fatal(o)
+	}
+}
+
+var (
+	address = regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b|([0-9a-fA-F]{2}:){5}`)
+	// a version right after the name of the product it was tested on («Omada Network Application 6.3.0.112» looks like an address)
+	productVersion = regexp.MustCompile(`\b(OpenWrt|RouterOS|OPNsense|UniFi Network|Omada Network Application|Tonatiuh) \d+(\.\d+){1,3}\b`)
+)
+
+// hasAddress: an IP or a MAC anywhere in the catalog, a testedOn included; only a product's version is let through.
+func hasAddress(src []byte) bool { return address.Match(productVersion.ReplaceAll(src, []byte("$1"))) }
+
+func TestAddressGuard(t *testing.T) {
+	for s, want := range map[string]bool{
+		`testedOn: "Omada Network Application 6.3.0.112, in a VM"`: false,
+		`testedOn: "OpenWrt 25.12.6 (x86-64, in a VM)"`:            false,
+		`testedOn: "OpenWrt 25.12.6 at 192.0.2.1"`:                 true,
+		`testedOn: "a router at 198.51.100.7"`:                     true,
+		`testedOn: "version 6.3.0.112"`:                            true, // not after a product name: it could be anything
+		`sees: ["its MAC 00:00:5e:00:53:01"]`:                      true,
+	} {
+		if hasAddress([]byte(s)) != want {
+			t.Errorf("%s: %v", s, !want)
+		}
 	}
 }

@@ -37,8 +37,10 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(a)
 }
 
-func fixture(t *testing.T) *sim {
-	b, err := os.ReadFile("testdata/rest.json")
+func fixture(t *testing.T) *sim { return fixtureFrom(t, "testdata/rest.json") }
+
+func fixtureFrom(t *testing.T, file string) *sim {
+	b, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,5 +115,47 @@ func TestWrongPasswordAndMissingPermission(t *testing.T) {
 	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", time.Now)
 	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "/rest/ip/dhcp-server/lease") {
 		t.Fatal("what it needs is an error, not an empty list", err)
+	}
+}
+
+// What RouterOS 7.25.3 (CHR) answered in Release's lab to a read,api,rest-api user, scrubbed to documentation addresses. No radios:
+// the wifi table is empty and the other two packages are not there (400).
+func TestLabRecording(t *testing.T) {
+	s := fixtureFrom(t, "testdata/lab-7.25.3.json")
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", time.Now)
+	d, err := r.Read(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *d.System.Version != "RouterOS 7.25.3" || *d.System.UptimeS != 28 || d.System.Model == nil {
+		t.Fatalf("%+v", d.System)
+	}
+	if len(d.Clients) != 1 || d.Clients[0].MAC != "00:00:5e:00:53:20" || *d.Clients[0].IP != "192.0.2.150" || !d.Clients[0].LeaseOnly {
+		t.Fatalf("%+v", d.Clients)
+	}
+	if len(d.Interfaces) != 2 || *d.Interfaces[0].State != "up" {
+		t.Fatalf("%+v", d.Interfaces)
+	}
+}
+
+// TestLab reads the lab's RouterOS itself when LAB_ROUTEROS_URL is set (LAB_ROUTEROS_USER, LAB_ROUTEROS_PASS); otherwise skipped.
+func TestLab(t *testing.T) {
+	u := os.Getenv("LAB_ROUTEROS_URL")
+	if u == "" {
+		t.Skip("no lab")
+	}
+	r, err := New(u, "", os.Getenv("LAB_ROUTEROS_USER"), os.Getenv("LAB_ROUTEROS_PASS"), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		d, err := r.Read(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s: %d clients, %d interfaces", *d.System.Version, len(d.Clients), len(d.Interfaces))
+		time.Sleep(2 * time.Second)
 	}
 }

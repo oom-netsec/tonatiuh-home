@@ -910,7 +910,7 @@ device.mikrotik.sees.1: {data: {}, text: "Clientes Wi-Fi y de CAPsMAN"}
 device.mikrotik.sees.2: {data: {}, text: "CPU, memoria y tiempo encendido"}
 device.mikrotik.misses.0: {data: {}, text: "RouterOS 6: no tiene API REST"}
 device.mikrotik.misses.1: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
-device.mikrotik.steps.0: {data: {}, text: "Crea un grupo solo con read y rest-api, y un usuario en él"}
+device.mikrotik.steps.0: {data: {}, text: "Crea un grupo solo con read, api y rest-api (sin api, REST no contesta nada), y un usuario en él"}
 device.mikrotik.steps.1: {data: {}, text: "Activa el servicio www-ssl"}
 device.mikrotik.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.ubiquiti_unifi.sees.0: {data: {}, text: "Clientes, con su AP o puerto del switch"}

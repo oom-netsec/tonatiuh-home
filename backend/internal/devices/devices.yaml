@@ -207,6 +207,7 @@ devices:
     family: "RouterOS 7 (routers, CHR and CRS in router mode)"
     models: ["*"]
     connector: mikrotik
+    verified: {level: vendor_software, testedOn: "RouterOS 7.25.3 (CHR, in a VM)", tonatiuh: "0.4"}
     guide: docs/devices/mikrotik.md#routeros
     sees:
     - "DHCP leases and interfaces"
@@ -216,7 +217,7 @@ devices:
     - "RouterOS 6: it has no REST API"
     - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
     steps:
-    - "Create a group with only read and rest-api, and a user in it"
+    - "Create a group with only read, api and rest-api (without api, REST answers nothing), and a user in it"
     - "Turn on the www-ssl service"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   ubiquiti_unifi:

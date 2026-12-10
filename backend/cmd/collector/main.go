@@ -33,6 +33,7 @@ import (
 	"tonatiuh/backend/internal/modules/cisco"
 	"tonatiuh/backend/internal/modules/home"
 	netmod "tonatiuh/backend/internal/modules/net"
+	"tonatiuh/backend/internal/modules/snmpswitch"
 	"tonatiuh/backend/internal/modules/tplink"
 	"tonatiuh/backend/internal/mqtt"
 	"tonatiuh/backend/internal/reading"
@@ -58,6 +59,14 @@ type config struct {
 		Host string `json:"host"`
 		Port uint16 `json:"port,omitempty"`
 	} `json:"switches"` // SW_<KEY>_USER, SW_<KEY>_AUTH, SW_<KEY>_PRIV
+	SNMP *struct {
+		Devices []struct { // at most 8; each one is one more switch, source sw-<key>
+			Key     string `json:"key"`
+			Host    string `json:"host"`
+			Port    uint16 `json:"port,omitempty"`
+			Version string `json:"version,omitempty"` // v3 (also if missing) | v2c
+		} `json:"devices"`
+	} `json:"snmp"` // SNMP_<KEY>_USER, _AUTH, _PRIV (v3) or SNMP_<KEY>_COMMUNITY (v2c)
 	EWC *struct {
 		URL         string `json:"url"`
 		Fingerprint string `json:"fingerprint"`
@@ -221,7 +230,7 @@ type builder struct {
 var share = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
 // order in which they are built (the usual one: parity compares it); they are the ones in connectors.yaml.
-var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "discovery"}
+var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "discovery"}
 
 var factoryDefault = func(config) bool { return true } // 0.1: they run without a block
 
@@ -353,6 +362,38 @@ var builders = map[string]builder{
 		return []collector.Module{{Source: reading.Cameras, Every: time.Minute, Limit: 30 * time.Second, Read: cam.Read},
 			{Source: reading.Cameras, Every: time.Minute, Run: cam.Watch}}, nil
 	}},
+	"snmp": {func(c config) bool { return c.SNMP != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, x2 *exits) ([]collector.Module, error) {
+		var r []collector.Module
+		keys, hosts := map[string]bool{}, map[string]bool{}
+		for _, x := range c.Switches { // cisco-ios's: a key or host is one switch's only
+			keys[x.Key], hosts[x.Host] = true, true
+		}
+		if c.Switch != nil {
+			hosts[c.Switch.Host] = true
+		}
+		for i, x := range c.SNMP.Devices { // a badly set one is left out on its own, and the reason is given
+			outside := ""
+			switch {
+			case i >= 8:
+				outside = "at most 8"
+			case !reading.OtherSwitchKey(x.Key) || keys[x.Key]:
+				outside = "the key is repeated (also among cisco-ios's switches) or not valid (lowercase letters, digits and hyphens, up to 24)"
+			case x.Host == "":
+				outside = "it has no host"
+			case hosts[x.Host]:
+				outside = "its host " + x.Host + " is another switch's"
+			case x.Version != "" && x.Version != "v3" && x.Version != "v2c":
+				outside = "its version is not v3 or v2c"
+			}
+			if outside != "" {
+				x2.notices = append(x2.notices, fmt.Sprintf("switch «%s» left out: %s", x.Key, outside))
+				continue
+			}
+			keys[x.Key], hosts[x.Host] = true, true
+			r = append(r, readSwitch(x.Key, snmpDevice(x.Key, x.Host, x.Port, x.Version == "v2c", s)))
+		}
+		return r, nil
+	}},
 	"dahua": {cameras, nil},
 	"onvif": {cameras, nil},
 	"rtsp":  {cameras, nil},
@@ -383,6 +424,40 @@ func otherSwitch(keyName, host string, port uint16, s map[string]logging.Secret)
 	}
 	var missing []string
 	for _, n := range []string{"USER", "AUTH", "PRIV"} {
+		if s[p+n].Value() == "" {
+			missing = append(missing, p+n)
+		}
+	}
+	if len(missing) > 0 {
+		err = errors.New(lacking(missing))
+	}
+	return func(context.Context, reading.Orders) (any, error) { return nil, err }
+}
+
+// snmpDevice: its reading (any brand, standard MIBs) or, without its secrets, one that says what is missing.
+func snmpDevice(keyName, host string, port uint16, v2c bool, s map[string]logging.Secret) func(context.Context, reading.Orders) (any, error) {
+	p := "SNMP_" + strings.ToUpper(strings.ReplaceAll(keyName, "-", "_")) + "_"
+	cfg, need := snmp.Config{Host: host, Port: port, User: s[p+"USER"].Value(), Auth: s[p+"AUTH"], Priv: s[p+"PRIV"]}, []string{"USER", "AUTH", "PRIV"}
+	if v2c {
+		cfg, need = snmp.Config{Host: host, Port: port, Community: s[p+"COMMUNITY"]}, []string{"COMMUNITY"}
+	}
+	sw, err := snmp.New(cfg)
+	if err == nil {
+		m := snmpswitch.New(sw, time.Now)
+		return func(ctx context.Context, _ reading.Orders) (any, error) {
+			d, err := m.Read(ctx)
+			if err != nil {
+				return nil, err
+			}
+			d.Host = host
+			if v2c {
+				d.Unknowns = append(d.Unknowns, "clear_text") // the community travels in clear text: v3 is the recommended one
+			}
+			return d, nil
+		}
+	}
+	var missing []string
+	for _, n := range need {
 		if s[p+n].Value() == "" {
 			missing = append(missing, p+n)
 		}

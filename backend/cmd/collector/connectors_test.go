@@ -20,6 +20,7 @@ import (
 	"tonatiuh/backend/internal/logging"
 	"tonatiuh/backend/internal/modules/home"
 	"tonatiuh/backend/internal/reading"
+	"tonatiuh/backend/internal/snmp/fakeagent"
 )
 
 func build(t *testing.T, cfg string, s map[string]logging.Secret) ([]collector.Module, map[string]collector.ConnectorState) {
@@ -81,7 +82,8 @@ func TestEveryModuleCarriesOfItsConnector(t *testing.T) {
 	mods, e := build(t, completeConfig(t.TempDir()), completeSecrets)
 	for _, m := range mods {
 		f, ok := connector.From(m.Connector)
-		if !ok || !slices.Contains(f.Sources, m.Source) || m.ReadingKb != f.Limit.ReadingKb || m.Min != time.Duration(f.Limit.MinS)*time.Second {
+		_, sw := reading.SwitchKey(m.Source) // an snmp device is one more switch
+		if !ok || !slices.Contains(f.Sources, m.Source) && !(m.Connector == "snmp" && sw) || m.ReadingKb != f.Limit.ReadingKb || m.Min != time.Duration(f.Limit.MinS)*time.Second {
 			t.Errorf("%s: %+v", m.Source, m)
 		}
 	}
@@ -230,4 +232,49 @@ func TestDiscoveryReadsOfSocket(t *testing.T) {
 		return
 	}
 	t.Fatal("no observed module")
+}
+
+// 0.4 snmp: each device is one more switch, with its source sw-<key>; v3 if the version is missing, v2c by community and flagged as
+// clear text. A key cisco-ios already uses, or a bad one, is left out on its own; one without its secrets says what it lacks.
+func TestSNMPDevicesAreMoreSwitches(t *testing.T) {
+	a := fakeagent.New(t, map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1, ".1.3.6.1.2.1.31.1.1.1.15.1": 1000})
+	b := fakeagent.New(t, map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1, ".1.3.6.1.2.1.31.1.1.1.15.1": 1000})
+	b.SetCommunity("made-up-community")
+	s := map[string]logging.Secret{"SNMP_GARAGE_USER": fakeagent.User, "SNMP_GARAGE_AUTH": fakeagent.Auth, "SNMP_GARAGE_PRIV": fakeagent.Priv, "SNMP_ATTIC_COMMUNITY": "made-up-community",
+		"SW_SOTANO_USER": "u", "SW_SOTANO_AUTH": "authentication", "SW_SOTANO_PRIV": "privacidad"}
+	cfg := fmt.Sprintf(`{"switches": [{"key": "sotano", "host": "192.0.2.3"}], "snmp": {"devices": [{"key": "garage", "host": "127.0.0.1", "port": %d}, {"key": "attic", "host": "localhost", "port": %d, "version": "v2c"},
+		{"key": "sotano", "host": "192.0.2.9"}, {"key": "Bad", "host": "192.0.2.10"}, {"key": "shed", "host": "192.0.2.11"}]}}`, a.Port, b.Port)
+	mods, e := build(t, cfg, s)
+	got := map[string]collector.Module{}
+	for _, m := range mods {
+		if m.Connector == "snmp" {
+			got[m.Source] = m
+		}
+	}
+	if len(got) != 3 || e["snmp"].State != "running" || !strings.Contains(e["snmp"].Error, "sotano") || !strings.Contains(e["snmp"].Error, "Bad") {
+		t.Fatal(slices.Collect(maps.Keys(got)), e["snmp"])
+	}
+	for src, v2c := range map[string]bool{"sw-garage": false, "sw-attic": true} {
+		m := got[src]
+		if m.Every != time.Minute || m.Live != 10*time.Second {
+			t.Errorf("%s: %+v", src, m)
+		}
+		x, err := m.Read(t.Context(), reading.Orders{})
+		if err != nil {
+			t.Fatal(src, err)
+		}
+		b, _ := json.Marshal(x)
+		var d struct {
+			Host     string
+			Ports    []reading.Port
+			Unknowns []string
+		}
+		_ = json.Unmarshal(b, &d)
+		if len(d.Ports) != 1 || d.Ports[0].Port != "ge1" || d.Host == "" || slices.Contains(d.Unknowns, "clear_text") != v2c {
+			t.Errorf("%s: %s", src, b)
+		}
+	}
+	if _, err := got["sw-shed"].Read(t.Context(), reading.Orders{}); err == nil || err.Error() != "missing SNMP_SHED_USER, SNMP_SHED_AUTH and SNMP_SHED_PRIV" {
+		t.Error(err)
+	}
 }

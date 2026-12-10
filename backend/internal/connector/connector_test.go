@@ -14,7 +14,7 @@ func TestListIsOfContractInItsOrder(t *testing.T) {
 			t.Errorf("%s incomplete: %+v", f.ID, f)
 		}
 	}
-	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agent", "upnp", "tplink", "probes", "internet", "speedtest", "host", "discovery", "syslog"}; !slices.Equal(ids, want) {
+	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agent", "upnp", "tplink", "snmp", "probes", "internet", "speedtest", "host", "discovery", "syslog"}; !slices.Equal(ids, want) {
 		t.Fatal(ids)
 	}
 	if f, _ := From("cisco-ewc"); !slices.Equal(f.Writes, []string{"blocks"}) || !slices.Equal(f.Discovers, []string{"macs"}) || !slices.Equal(f.Secrets["executor"], []string{"ewc_ed25519", "ewc_user", "ewc_host", "ewc_untouchables.json"}) {
@@ -65,10 +65,44 @@ func TestRequiredIsThatCodeRequired(t *testing.T) {
 		"rtsp":      {"go2rtc"},
 		"bambu":     {"bambu.server", "BAMBU_UID", "BAMBU_SERIAL", "BAMBU_TOKEN"}, // bambu.NewAccount
 		"tplink":    {"tplink.url", "TPLINK_PASSWORD"},                            // Without them it doesn't log in; the user is «admin» if missing
+		"snmp":      {"snmp.devices"},                                             // each device's secrets are said by its own source (as cisco-ios's other switches)
 	}
 	for _, f := range List() {
 		if got := f.Required(); !slices.Equal(got, want[f.ID]) {
 			t.Errorf("%s: %v, want %v", f.ID, got, want[f.ID])
 		}
+	}
+}
+
+// snmp: devices [{key, host, port?, version?}] (v3 if missing), at most 8; secrets per device, never another connector's.
+func TestSNMPBlock(t *testing.T) {
+	f, ok := From("snmp")
+	if !ok || !slices.Equal(f.Sources, []string{"snmp"}) {
+		t.Fatal(f)
+	}
+	dev := func(m map[string]any) map[string]any { return map[string]any{"snmp.devices": []any{m}} }
+	for _, good := range []map[string]any{dev(map[string]any{"key": "garage", "host": "192.0.2.30"}), dev(map[string]any{"key": "garage", "host": "192.0.2.30", "port": float64(1161), "version": "v2c"}),
+		dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v3"})} {
+		if err := f.Validate(good, nil); err != nil {
+			t.Errorf("%v: %v", good, err)
+		}
+	}
+	for _, bad := range []map[string]any{dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v1"}), dev(map[string]any{"key": "garage", "host": "192.0.2.30", "community": "x"}),
+		dev(map[string]any{"key": "Garage!", "host": "192.0.2.30"}), dev(map[string]any{"host": "192.0.2.30"})} {
+		if err := f.Validate(bad, nil); err == nil {
+			t.Errorf("accepted %v", bad)
+		}
+	}
+	c, _ := From("cisco-ios")
+	if err := c.Validate(map[string]any{"switches": []any{map[string]any{"key": "a", "host": "192.0.2.3", "version": "v3"}}}, nil); err == nil {
+		t.Error("version is only snmp's")
+	}
+	for n, own := range map[string]bool{"SNMP_GARAGE_USER": true, "SNMP_GARAGE_AUTH": true, "SNMP_GARAGE_PRIV": true, "SNMP_GARAGE_COMMUNITY": true, "SW_GARAGE_USER": false, "SNMP_X_TOKEN": false} {
+		if f.SecretHas(n) != own {
+			t.Errorf("%s: %v", n, !own)
+		}
+	}
+	if c.SecretHas("SNMP_GARAGE_USER") {
+		t.Error("not cisco-ios's")
 	}
 }

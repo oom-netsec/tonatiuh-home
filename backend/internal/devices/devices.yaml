@@ -1,7 +1,7 @@
 # Supported devices: what «Add device» searches. One entry per brand and family, in the order shown.
 # Each one says which connector reads it (discovery = discovery only), what is seen and what is not, how far it was verified and how to
 # enable it. Texts: device.<id>.sees|misses|steps.<i> in texts/en.yaml (the same English as here) and es.yaml.
-version: 0.1.0
+version: 0.2.0
 rules:
 - "Never more than was tested: verified is missing until it was, and says on what and with which Tonatiuh version"
 - "Levels, from most to least: hardware (a real device), vendor_software (the vendor's system in a VM or container), recorded (real responses, replayed), community (a “Device report”)"
@@ -10,7 +10,7 @@ rules:
 - "A device with no possible integration is still seen by discovery, and its entry says exactly that"
 levels: [hardware, vendor_software, recorded, community]
 # Connectors of phase B (0.4) not compiled in yet: their entries show, with nothing verified.
-upcoming: [snmp, openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear]
+upcoming: [openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear]
 devices:
   cisco_ios:
     brand: "Cisco"

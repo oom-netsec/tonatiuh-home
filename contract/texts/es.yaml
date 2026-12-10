@@ -666,6 +666,10 @@ connector.unknowns.upnp.0: {data: {}, text: "El consumo de cada equipo; solo el 
 connector.unknowns.tplink.0: {data: {}, text: "La señal de cada cliente (este firmware no la da)"}
 connector.unknowns.tplink.1: {data: {}, text: "Lo que pasa entre una lectura y otra (cada 15 min)"}
 connector.unknowns.tplink.2: {data: {}, text: "Si hay otra sesión de administrador abierta, esa vuelta no lee (no la expulsa)"}
+connector.unknowns.snmp.0: {data: {}, text: "Lo que cada modelo deja fuera de sus MIB (PoE, temperatura o LLDP), dicho por switch"}
+connector.unknowns.snmp.1: {data: {}, text: "La potencia PoE de cada puerto (POWER-ETHERNET solo da su estado y su clase)"}
+connector.unknowns.snmp.2: {data: {}, text: "Qué cliente está en Wi-Fi y su señal"}
+connector.unknowns.snmp.3: {data: {}, text: "Con v2c: la comunidad viaja en texto claro"}
 connector.unknowns.probes.0: {data: {}, text: "Por qué un equipo no contesta; solo que no contesta"}
 connector.unknowns.internet.0: {data: {}, text: "Si la caída es del módem o de la compañía"}
 connector.unknowns.speed.0: {data: {}, text: "La velocidad entre una medición y otra"}
@@ -756,6 +760,7 @@ connector.field.computer_fields: {data: {}, text: "Si sus claves no son las de s
 connector.field.modem: {data: {}, text: "IP del módem"}
 connector.field.upnp_description: {data: {}, text: "URL de la descripción UPnP del módem; vacía, se busca"}
 connector.field.tplink_url: {data: {}, text: "URL de la página del TP-Link, por ejemplo http://192.0.2.7"}
+connector.field.snmp_devices: {data: {}, text: "Switches: clave, dirección, puerto y versión de SNMP (v3 o v2c), hasta 8"}
 connector.field.tplink_port: {data: {}, text: "Puerto del switch donde cuelga el TP-Link, si no se deduce"}
 connector.field.probes: {data: {}, text: "Medir si los equipos contestan"}
 connector.field.internet: {data: {}, text: "Medir la salida a internet"}

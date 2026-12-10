@@ -175,6 +175,21 @@ connectors:
     - Each client's signal (this firmware doesn't report it)
     - What happens between one reading and the next (every 15 min)
     - If another administrator session is open, that round doesn't read (it doesn't kick it out)
+  snmp:
+    version: 0.1.0
+    sources: [snmp]
+    discovers: [macs]
+    recognizes: [{brand: any, model: switch with SNMP v3 or v2c (IF-MIB, BRIDGE/Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR), how: configuration}]
+    configuration:
+      collector: {snmp.devices: list}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 10}
+    unknowns:
+    - What each model leaves out of its MIBs (PoE, temperature or LLDP), said per switch
+    - PoE power per port (POWER-ETHERNET has only its state and class)
+    - Which client is on Wi-Fi and its signal
+    - 'With v2c: the community travels in clear text'
   probes:
     version: 0.1.0
     sources: [probes]
@@ -251,28 +266,14 @@ connectors:
 # - https needs the device's certificate fingerprint; without it nothing is read, and the error (and «Test») says the fingerprint seen,
 #   for the wizard to propose pinning it. Over plain http there is no fingerprint (tr064 and netgear on their http ports)
 # - per request 5 s, per reading 20 s, at most 5000 rows per table; past readingKb the reading is discarded (as in the others)
-# - snmp delivers [SwitchData] (one per device, with key): they are more switches, on the Switch and Power screens. The others deliver
+# - snmp (compiled in since 0.4) reads each device as one more switch: its batches go out as source sw-<key>, like cisco-ios's other
+#   switches, so they show on the Switch and Power screens and in /network/switches; a key is unique among both. The others deliver
 #   NetworkData (openapi.yaml): null for what is not known, never 0. A client with no MAC is dropped and counted in unknowns: presence
 #   never keys on an IP alone
 # - snmp: devices [{key, host, port?, version: v3 | v2c}] (v3 if missing, at most 8). Secrets per device: SNMP_<KEY>_USER, _AUTH and
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  snmp:
-    version: 0.1.0
-    sources: [snmp]
-    discovers: [macs]
-    recognizes: [{brand: any, model: switch with SNMP v3 or v2c (IF-MIB, BRIDGE/Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR), how: configuration}]
-    configuration:
-      collector: {snmp.devices: list}
-    secrets:
-      collector: []
-    limit: {readingKb: 512, minIntervalS: 10}
-    unknowns:
-    - What each model leaves out of its MIBs (PoE, temperature or LLDP), said per switch
-    - PoE power per port (POWER-ETHERNET has only its state and class)
-    - Which client is on Wi-Fi and its signal
-    - 'With v2c: the community travels in clear text'
   openwrt:
     version: 0.1.0
     sources: [openwrt]

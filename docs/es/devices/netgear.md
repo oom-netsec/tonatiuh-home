@@ -1,0 +1,83 @@
+# Netgear
+
+*English: [devices/netgear.md](../../devices/netgear.md)*
+
+Netgear tiene switches que Tonatiuh lee por SNMP, switches Plus que solo puede ver en la red y routers cuyo conector llega en una actualización próxima.
+
+<a id="managed-switches"></a>
+## Switches inteligentes y administrables
+
+Switches inteligentes y administrables (GS7…, GS3…, GS5…, GS1…T…, GC…, M4…, MS5…, XS7…). Los lee el conector genérico **snmp**, con MIB estándar (IF-MIB, BRIDGE y Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).
+
+**Verificado:** todavía no en un switch Netgear real. La lectura SNMP genérica se comprobó en el laboratorio contra net-snmp con tablas de switch sembradas, no con el firmware de Netgear.
+
+### Crea el usuario de solo lectura
+
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). Los ajustes de SNMP suelen estar en **System → SNMP** en la página web. Elige autenticación SHA y privacidad AES si el switch las ofrece. En algunos modelos SNMPv3 va atado a una cuenta existente en vez de a un usuario aparte: entonces usa la cuenta de solo lectura (invitado) del switch si la tiene, nunca la de administrador.
+2. Solo si el switch no tiene v3, o v3 solo funciona con la cuenta de administrador: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
+3. Permítelo solo desde la dirección de Tonatiuh (el equipo permitido de la comunidad o la lista de acceso de administración).
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+
+Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
+
+### Lo que ves
+
+- Sistema: nombre, modelo, tiempo encendido y temperatura si la publica
+- Cada puerto: enlace, velocidad, tráfico y errores
+- Qué MAC está detrás de cada puerto, y los vecinos LLDP
+- PoE por puerto, si el switch lo tiene
+
+### Lo que no ves
+
+- Qué cliente está en Wi-Fi y su señal: un switch no lo sabe
+- Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)
+- La potencia PoE por puerto: la MIB estándar solo tiene su estado y su clase
+
+<a id="plus"></a>
+## Switches Plus
+
+Switches Plus (GS1…E, GS3…E, GS1…PE, JGS5…E). Tonatiuh solo los ve por **descubrimiento**.
+
+Los switches Plus no tienen SNMP, y la utilidad de configuración de Netgear no es una interfaz que Tonatiuh pueda leer, así que no hay forma de entrar solo a leer.
+
+### Prepáralo
+
+1. Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra.
+
+### Lo que ves
+
+- Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia
+- Si responde, y desde cuándo
+
+### Lo que no ves
+
+- Sus puertos y tráfico: los switches Plus no tienen SNMP
+- El descubrimiento solo mira la subred de la ruta por defecto (hasta 1024 direcciones)
+
+<a id="nighthawk-orbi"></a>
+## Routers Nighthawk y Orbi
+
+Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). Los leerá el conector **netgear** por la interfaz SOAP de los routers.
+
+**Estado:** el conector netgear llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Se hizo a partir de la especificación pública; aún no se han grabado respuestas reales.
+
+### Prepáralo
+
+Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambiará un ajuste con ella, y la guarda cifrada en su almacén.
+
+1. Ten a la mano la contraseña de administrador del router.
+2. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+
+### Lo que verás
+
+- Equipos conectados, con su nombre y dirección
+- El tráfico de internet
+
+### Lo que no verás
+
+- Qué modelos y firmware responden: cambia con cada uno
+- No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer
+
+## Reporta tu modelo
+
+Si tu modelo funciona (o no), cuéntanos con el formulario **Device report** («Reporte de equipo») en GitHub ([.github/ISSUE_TEMPLATE/device_report.yml](../../../.github/ISSUE_TEMPLATE/device_report.yml)). Di la marca, el modelo y la versión del firmware, y qué mostró Tonatiuh. Nunca pegues direcciones IP, direcciones MAC, números de serie ni contraseñas.

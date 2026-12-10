@@ -57,3 +57,7 @@ connector.field.tr064_url: "TR-064 address, for example http://192.0.2.1:49000 o
 connector.field.tr064_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
 connector.secret.tr064_user: "Router user without settings rights; empty if it has none"
 connector.secret.tr064_password: "Password of that user"
+connector.field.netgear_url: "Router SOAP address, for example http://192.0.2.1:5000"
+connector.field.netgear_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
+connector.secret.netgear_user: "Router user; empty, admin"
+connector.secret.netgear_password: "Router admin password"

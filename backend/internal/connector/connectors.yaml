@@ -268,6 +268,20 @@ connectors:
     unknowns:
     - Built from the public specification; no real responses recorded yet
     - Many providers turn TR-064 off
+  netgear:
+    version: 0.1.0
+    sources: [netgear]
+    discovers: [macs]
+    recognizes: [{brand: Netgear, model: Nighthawk and Orbi over their SOAP interface, how: configuration}]
+    configuration:
+      collector: {netgear.url: url, netgear.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: ['NETGEAR_USER?', NETGEAR_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Built from the public specification; no real responses recorded yet
+    - Which models and firmware answer changes with each one
+    - 'It has no read-only user: the admin password is used, and only to read'
   probes:
     version: 0.1.0
     sources: [probes]
@@ -352,17 +366,3 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  netgear:
-    version: 0.1.0
-    sources: [netgear]
-    discovers: [macs]
-    recognizes: [{brand: Netgear, model: Nighthawk and Orbi over their SOAP interface, how: configuration}]
-    configuration:
-      collector: {netgear.url: url, netgear.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: ['NETGEAR_USER?', NETGEAR_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - Built from the public specification; no real responses recorded yet
-    - Which models and firmware answer changes with each one
-    - 'It has no read-only user: the admin password is used, and only to read'

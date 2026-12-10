@@ -35,6 +35,7 @@ import (
 	"tonatiuh/backend/internal/modules/home"
 	"tonatiuh/backend/internal/modules/mikrotik"
 	netmod "tonatiuh/backend/internal/modules/net"
+	"tonatiuh/backend/internal/modules/netgear"
 	"tonatiuh/backend/internal/modules/omada"
 	"tonatiuh/backend/internal/modules/openwrt"
 	"tonatiuh/backend/internal/modules/opnsense"
@@ -100,6 +101,10 @@ type config struct {
 		URL         string `json:"url"`
 		Fingerprint string `json:"fingerprint,omitempty"`
 	} `json:"tr064"` // TR064_USER?, TR064_PASSWORD
+	Netgear *struct {
+		URL         string `json:"url"`
+		Fingerprint string `json:"fingerprint,omitempty"`
+	} `json:"netgear"` // NETGEAR_USER?, NETGEAR_PASSWORD
 	EWC *struct {
 		URL         string `json:"url"`
 		Fingerprint string `json:"fingerprint"`
@@ -263,7 +268,7 @@ type builder struct {
 var share = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
 // order in which they are built (the usual one: parity compares it); they are the ones in connectors.yaml.
-var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "openwrt", "mikrotik", "opnsense", "unifi", "omada", "tr064", "discovery"}
+var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "openwrt", "mikrotik", "opnsense", "unifi", "omada", "tr064", "netgear", "discovery"}
 
 var factoryDefault = func(config) bool { return true } // 0.1: they run without a block
 
@@ -469,6 +474,13 @@ var builders = map[string]builder{
 			return nil, err
 		}
 		return []collector.Module{{Source: "tr064", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+	}},
+	"netgear": {func(c config) bool { return c.Netgear != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		r, err := netgear.New(c.Netgear.URL, c.Netgear.Fingerprint, s["NETGEAR_USER"].Value(), s["NETGEAR_PASSWORD"].Value())
+		if err != nil {
+			return nil, err
+		}
+		return []collector.Module{{Source: "netgear", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
 	}},
 	"dahua": {cameras, nil},
 	"onvif": {cameras, nil},

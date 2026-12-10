@@ -30,8 +30,8 @@ func TestSupportedDevices(t *testing.T) {
 	if x := l[by["cisco_ewc"]]; !x.Available || x.Connector != "cisco-ewc" || x.Verified != nil || x.Texts["misses.0"].Key != "device.cisco_ewc.misses.0" || x.Texts["steps.2"].Key != "device.cisco_ewc.steps.2" || len(x.Steps) != 3 {
 		t.Errorf("%+v", x)
 	}
-	if x := l[by["netgear_router"]]; x.Available || x.Verified != nil {
-		t.Errorf("upcoming: %+v", x)
+	if x := l[by["netgear_router"]]; !x.Available || x.Verified != nil { // compiled in, from the specification only: not verified
+		t.Errorf("%+v", x)
 	}
 	if x := l[by["upnp_modem"]]; x.Verified == nil || x.Verified.Level != "hardware" || x.Verified.Tonatiuh == "" {
 		t.Errorf("%+v", x)

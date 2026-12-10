@@ -827,6 +827,13 @@ connector.field.tr064_url: {data: {}, text: "Dirección de TR-064, por ejemplo h
 connector.field.tr064_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
 connector.secret.tr064_user: {data: {}, text: "Usuario del router sin permisos de ajustes; vacío si no tiene"}
 connector.secret.tr064_password: {data: {}, text: "Contraseña de ese usuario"}
+connector.unknowns.netgear.0: {data: {}, text: "Hecho con descripciones públicas de esta interfaz; todavía sin respuestas reales grabadas"}
+connector.unknowns.netgear.1: {data: {}, text: "Qué modelos y firmware contestan cambia con cada uno"}
+connector.unknowns.netgear.2: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
+connector.field.netgear_url: {data: {}, text: "Dirección SOAP del router, por ejemplo http://192.0.2.1:5000"}
+connector.field.netgear_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
+connector.secret.netgear_user: {data: {}, text: "Usuario del router; vacío, admin"}
+connector.secret.netgear_password: {data: {}, text: "Contraseña de administrador del router"}
 
 # Equipos soportados (devices.yaml)
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}

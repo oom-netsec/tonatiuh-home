@@ -827,6 +827,13 @@ connector.field.tr064_url: "TR-064 address, for example http://192.0.2.1:49000 o
 connector.field.tr064_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
 connector.secret.tr064_user: "Router user without settings rights; empty if it has none"
 connector.secret.tr064_password: "Password of that user"
+connector.unknowns.netgear.0: "Built from the public specification; no real responses recorded yet"
+connector.unknowns.netgear.1: "Which models and firmware answer changes with each one"
+connector.unknowns.netgear.2: "It has no read-only user: the admin password is used, and only to read"
+connector.field.netgear_url: "Router SOAP address, for example http://192.0.2.1:5000"
+connector.field.netgear_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
+connector.secret.netgear_user: "Router user; empty, admin"
+connector.secret.netgear_password: "Router admin password"
 
 # Supported devices (devices.yaml)
 device.cisco_ios.sees.0: "System: uptime, temperature and CPU"

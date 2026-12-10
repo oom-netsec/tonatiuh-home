@@ -14,41 +14,41 @@ func TestListIsOfContractInItsOrder(t *testing.T) {
 			t.Errorf("%s incompleta: %+v", f.ID, f)
 		}
 	}
-	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agente", "upnp", "tplink", "sondas", "internet", "velocidad", "host", "descubrimiento", "syslog"}; !slices.Equal(ids, want) {
+	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agent", "upnp", "tplink", "probes", "internet", "speedtest", "host", "discovery", "syslog"}; !slices.Equal(ids, want) {
 		t.Fatal(ids)
 	}
-	if f, _ := De("cisco-ewc"); !slices.Equal(f.Writes, []string{"bloqueos"}) || !slices.Equal(f.Discovers, []string{"macs"}) || !slices.Equal(f.Secrets["ejecutor"], []string{"ewc_ed25519", "ewc_usuario", "ewc_host", "ewc_intocables.json"}) {
+	if f, _ := From("cisco-ewc"); !slices.Equal(f.Writes, []string{"blocks"}) || !slices.Equal(f.Discovers, []string{"macs"}) || !slices.Equal(f.Secrets["executor"], []string{"ewc_ed25519", "ewc_user", "ewc_host", "ewc_untouchables.json"}) {
 		t.Fatalf("%+v", f)
 	}
-	if _, ok := De("otro"); ok {
+	if _, ok := From("other"); ok {
 		t.Fatal("no existe")
 	}
 }
 
 func TestMissingRequiredNamesThatNotIs(t *testing.T) {
-	f, _ := De("cisco-ios")
-	cfg := map[string]any{"switch": map[string]any{"host": "", "puerto": nil}}
-	if got := f.Missing(cfg, map[string]bool{"SW_USUARIO": true}); !slices.Equal(got, []string{"switch.host", "SW_AUTH", "SW_PRIV"}) {
+	f, _ := From("cisco-ios")
+	cfg := map[string]any{"switch": map[string]any{"host": "", "port": nil}}
+	if got := f.Missing(cfg, map[string]bool{"SW_USER": true}); !slices.Equal(got, []string{"switch.host", "SW_AUTH", "SW_PRIV"}) {
 		t.Fatal(got) // switch.puerto es opcional; los de escribir no son de leer
 	}
 	cfg = map[string]any{"switch": map[string]any{"host": "192.0.2.1"}}
-	if got := f.Missing(cfg, map[string]bool{"SW_USUARIO": true, "SW_AUTH": true, "SW_PRIV": true}); len(got) != 0 {
+	if got := f.Missing(cfg, map[string]bool{"SW_USER": true, "SW_AUTH": true, "SW_PRIV": true}); len(got) != 0 {
 		t.Fatal(got)
 	}
-	s, _ := De("sondas")
+	s, _ := From("probes")
 	if got := s.Missing(map[string]any{}, nil); len(got) != 0 {
 		t.Fatal("de fábrica: sin bloque corre", got)
 	}
-	if got := s.Missing(map[string]any{"sondas": true}, nil); len(got) != 0 {
+	if got := s.Missing(map[string]any{"probes": true}, nil); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
 
 func TestEverySourceOfWho(t *testing.T) {
-	if got := FromSource("camaras"); !slices.Equal(got, []string{"tapo", "dahua", "onvif", "rtsp", "descubrimiento"}) {
+	if got := FromSource("cameras"); !slices.Equal(got, []string{"tapo", "dahua", "onvif", "rtsp", "discovery"}) {
 		t.Fatal(got)
 	}
-	if got := FromSource("vecinos"); !slices.Equal(got, []string{"cisco-ewc"}) {
+	if got := FromSource("neighbors"); !slices.Equal(got, []string{"cisco-ewc"}) {
 		t.Fatal(got)
 	}
 }
@@ -57,14 +57,14 @@ func TestEverySourceOfWho(t *testing.T) {
 // si algo falta, falla al leer). Los encendidos de fábrica (sondas, internet, host, descubrimiento) no exigen nada.
 func TestRequiredIsThatCodeRequired(t *testing.T) {
 	want := map[string][]string{
-		"cisco-ios": {"switch.host", "SW_USUARIO", "SW_AUTH", "SW_PRIV"}, // snmp.Nuevo
-		"cisco-ewc": {"ewc.url", "ewc.huella"},                           // cisco.NuevoEWC; el usuario y la contraseña no se revisaban
-		"tapo":      {"go2rtc"},                                          // «fuentesCamaras necesita go2rtc»
+		"cisco-ios": {"switch.host", "SW_USER", "SW_AUTH", "SW_PRIV"}, // snmp.Nuevo
+		"cisco-ewc": {"ewc.url", "ewc.fingerprint"},                   // cisco.NuevoEWC; el usuario y la contraseña no se revisaban
+		"tapo":      {"go2rtc"},                                       // «fuentesCamaras necesita go2rtc»
 		"dahua":     {"go2rtc"},
 		"onvif":     {"go2rtc"},
 		"rtsp":      {"go2rtc"},
-		"bambu":     {"bambu.servidor", "BAMBU_UID", "BAMBU_SERIE", "BAMBU_TOKEN"}, // bambu.NuevaCuenta
-		"tplink":    {"tplink.url", "TPLINK_CONTRASENA"},                           // Sin ellos no entra; el usuario es «admin» si falta
+		"bambu":     {"bambu.server", "BAMBU_UID", "BAMBU_SERIAL", "BAMBU_TOKEN"}, // bambu.NuevaCuenta
+		"tplink":    {"tplink.url", "TPLINK_PASSWORD"},                            // Sin ellos no entra; el usuario es «admin» si falta
 	}
 	for _, f := range List() {
 		if got := f.Required(); !slices.Equal(got, want[f.ID]) {

@@ -30,8 +30,8 @@ func (s *Server) auditedPorts() map[string]audit.Port {
 	fromNetwork := map[string]bool{"router": true, "modem": true, "switch": true}
 	r := map[string]audit.Port{}
 	for _, p := range f.Ports() {
-		x := audit.Port{Up: p.State == "arriba", Untouchable: forbidden(p.Port)}
-		if p.State == "abajo" && p.ChangeAgoS != nil {
+		x := audit.Port{Up: p.State == "up", Untouchable: forbidden(p.Port)}
+		if p.State == "down" && p.ChangeAgoS != nil {
 			x.DownS = *p.ChangeAgoS
 		}
 		if p.Neighbor != nil {
@@ -78,46 +78,46 @@ func (s *Server) Audit(ctx context.Context, _ api.AuditRequestObject) (api.Audit
 			name = e.Name
 		}
 	}
-	m := map[string]any{"equipo": reading.Switch, "nombre": name, "respaldo": text(c.ID), "tomado": notZero(c.Taken), "calificacion": nil, "motivo": nil, "revisadas": 0, "total": len(audit.Rules), "cumplen": 0}
-	hs, not, tt := []map[string]any{}, []map[string]any{}, texts.Texts{}
+	m := map[string]any{"device": reading.Switch, "name": name, "backup": text(c.ID), "taken": notZero(c.Taken), "rating": nil, "reason": nil, "reviewed": 0, "total": len(audit.Rules), "pass": 0}
+	hs, no, tt := []map[string]any{}, []map[string]any{}, texts.Texts{}
 	if l == nil {
-		m["motivo"], tt["motivo"] = "Todavía no hay un respaldo", texts.T("auditoria.motivo.sin_respaldo")
+		m["reason"], tt["reason"] = "Todavía no hay un respaldo", texts.T("audit.reason.no_backup")
 	} else {
-		muted, err := s.Silences.De(ctx, reading.Switch)
+		muted, err := s.Silences.From(ctx, reading.Switch)
 		if err != nil {
 			return nil, err
 		}
 		reviewed, pass, note := audit.Account(l, func(h audit.Finding) bool { return muted[h.ID].Fingerprint == h.Fingerprint })
-		m["revisadas"], m["cumplen"], m["calificacion"] = reviewed, pass, note
+		m["reviewed"], m["pass"], m["rating"] = reviewed, pass, note
 		if note == nil {
-			m["motivo"], tt["motivo"] = "No se pudo revisar ninguna regla", texts.T("auditoria.motivo.nada_revisado")
+			m["reason"], tt["reason"] = "No se pudo revisar ninguna regla", texts.T("audit.reason.nothing_reviewed")
 		}
 		for _, r := range l {
 			if r.Reason != "" {
-				not = append(not, map[string]any{"regla": r.ID, "que": r.Title, "motivo": auditReasons[r.Reason], "textos": inAPI(texts.Texts{"que": texts.T(r.TitleKey), "motivo": texts.T(r.Reason)})})
+				no = append(no, map[string]any{"rule": r.ID, "what": r.Title, "reason": auditReasons[r.Reason], "texts": inAPI(texts.Texts{"what": texts.T(r.TitleKey), "reason": texts.T(r.Reason)})})
 			}
 			for _, h := range r.Findings {
 				var mute any
 				if x := muted[h.ID]; x.Fingerprint == h.Fingerprint { // si los renglones cambiaron, es otra cosa
-					mute = map[string]any{"motivo": x.Reason, "quien": x.Who, "cuando": x.When}
+					mute = map[string]any{"reason": x.Reason, "who": x.Who, "when": x.When}
 				}
 				lines := []map[string]any{}
 				for _, x := range h.Lines {
-					lines = append(lines, map[string]any{"n": x.N, "texto": x.Text})
+					lines = append(lines, map[string]any{"n": x.N, "text": x.Text})
 				}
-				hs = append(hs, map[string]any{"id": h.ID, "regla": r.ID, "gravedad": r.Severity, "que": r.Title, "porque": r.Why, "objeto": h.Object, "puerto": text(h.Port), "bloque": text(h.Block), "lineas": lines, "falta": h.Missing,
-					"comando": h.Command, "revisar": nil, "plantilla": text(h.Template), "silenciado": mute, "textos": inAPI(texts.Texts{"que": texts.T(r.TitleKey), "porque": texts.T(r.WhyKey)})})
+				hs = append(hs, map[string]any{"id": h.ID, "rule": r.ID, "severity": r.Severity, "what": r.Title, "why": r.Why, "object": h.Object, "port": text(h.Port), "block": text(h.Block), "lines": lines, "missing": h.Missing,
+					"command": h.Command, "review": nil, "template": text(h.Template), "silenced": mute, "texts": inAPI(texts.Texts{"what": texts.T(r.TitleKey), "why": texts.T(r.WhyKey)})})
 			}
 		}
 	}
-	if m["hallazgos"], m["noSeSabe"] = hs, not; len(tt) > 0 {
-		m["textos"] = inAPI(tt)
+	if m["findings"], m["unknown"] = hs, no; len(tt) > 0 {
+		m["texts"] = inAPI(tt)
 	}
 	return pass[api.Audit200JSONResponse]([]any{m})
 }
 
 func noFinding() error {
-	return fault.NotFound("Ese hallazgo no existe").T("error.auditoria.no_existe")
+	return fault.NotFound("Ese hallazgo no existe").T("error.audit.not_found")
 }
 
 // SilenciarHallazgo que hoy existe.
@@ -136,7 +136,7 @@ func (s *Server) SilenceFinding(ctx context.Context, q api.SilenceFindingRequest
 		return r
 	}, q.Body.Reason))
 	if len([]rune(reason)) < 3 {
-		return nil, fault.Invalid("motivo", "Petición inválida").T("error.peticion.forma")
+		return nil, fault.Invalid("reason", "Petición inválida").T("error.request.shape")
 	}
 	for _, r := range l {
 		for _, h := range r.Findings {
@@ -146,7 +146,7 @@ func (s *Server) SilenceFinding(ctx context.Context, q api.SilenceFindingRequest
 			p := de(ctx)
 			err := s.Silences.Set(ctx, q.Device, h.ID, h.Fingerprint, reason, p.ses.User, p.ip)
 			if err == nil {
-				s.Change("auditoria", q.Device)
+				s.Change("audit", q.Device)
 			}
 			return api.SilenceFinding204Response{}, err
 		}
@@ -159,14 +159,14 @@ func (s *Server) UnsilenceFinding(ctx context.Context, q api.UnsilenceFindingReq
 	p := de(ctx)
 	err := s.Silences.Remove(ctx, q.Device, q.Finding, p.ses.User, p.ip)
 	if err == nil {
-		s.Change("auditoria", q.Device)
+		s.Change("audit", q.Device)
 	}
 	return api.UnsilenceFinding204Response{}, err
 }
 
 // Cambio avisa que hay que volver a pedir algo que no es del inventario (auditoría, línea de tiempo).
 func (s *Server) Change(object, id string) {
-	s.Events.Publish("inventario", map[string]any{"objeto": object, "id": id, "revision": 0})
+	s.Events.Publish("inventory", map[string]any{"object": object, "id": id, "revision": 0})
 }
 
 // protegidosAuditados: los de protegidos.json del switch principal, con el ifIndex que leyó el recolector. Sin lista, ninguno.

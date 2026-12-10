@@ -67,55 +67,55 @@ import (
 )
 
 type config struct {
-	Listen         string         `json:"escucha"` // 127.0.0.1:8080, o unix:/run/…/api.sock; delante va la puerta con TLS
+	Listen         string         `json:"listen"` // 127.0.0.1:8080, o unix:/run/…/api.sock; delante va la puerta con TLS
 	Hosts          []string       `json:"hosts"`
-	TrustedProxies []netip.Prefix `json:"puertas"` // de quién se cree X-Forwarded-For
-	Timezone       string         `json:"zona"`    // vacía: la de TZ (la del host, que pone el instalador); sin TZ, UTC
-	Data           string         `json:"datos"`
+	TrustedProxies []netip.Prefix `json:"trustedProxies"` // de quién se cree X-Forwarded-For
+	Timezone       string         `json:"timezone"`       // vacía: la de TZ (la del host, que pone el instalador); sin TZ, UTC
+	Data           string         `json:"data"`
 	Syslog         string         `json:"syslog"`
 	OUI            string         `json:"oui"`
-	Anchor         string         `json:"ancla"`   // archivo del último renglón verificado de la bitácora, fuera de datos
-	Notices        string         `json:"avisos"`  // carpeta con lo que release deja dicho para Salud; sin ella, /avisos
-	CA             string         `json:"ca"`      // la CA local de la puerta, para su huella en el primer arranque: ruta o URL (http://puerta:8081/ca.crt)
-	Settings       string         `json:"ajustes"` // carpeta de ajustes.json (0640), que lee el recolector; vacía, datos
+	Anchor         string         `json:"anchor"`   // archivo del último renglón verificado de la bitácora, fuera de datos
+	Notices        string         `json:"notices"`  // carpeta con lo que release deja dicho para Salud; sin ella, /avisos
+	CA             string         `json:"ca"`       // la CA local de la puerta, para su huella en el primer arranque: ruta o URL (http://puerta:8081/ca.crt)
+	Settings       string         `json:"settings"` // carpeta de ajustes.json (0640), que lee el recolector; vacía, datos
 	MQTT           *struct {
-		Folder string `json:"carpeta"` // CA y certificado del broker de los agentes; mosquitto la monta y recarga (0.1)
+		Folder string `json:"folder"` // CA y certificado del broker de los agentes; mosquitto la monta y recarga (0.1)
 	} `json:"mqtt"`
 	Archives *struct {
-		Destination string   `json:"destino"`
-		Recipients  []string `json:"destinatarios"` // llaves públicas age; sin ninguna, no se copia (nunca en claro)
-		Days        []int    `json:"dias"`          // days of the month with a copy; empty: 1 and 15 (0.3)
-	} `json:"copias"`
+		Destination string   `json:"destination"`
+		Recipients  []string `json:"recipients"` // llaves públicas age; sin ninguna, no se copia (nunca en claro)
+		Days        []int    `json:"days"`       // days of the month with a copy; empty: 1 and 15 (0.3)
+	} `json:"archives"`
 	Agents *struct {
-		Folder string `json:"carpeta"` // donde se deja agentes.json para que el host arme el passwd y la ACL de mosquitto
-	} `json:"agentes"`
-	Internal  string `json:"interno"` // socket para el recolector
+		Folder string `json:"folder"` // donde se deja agentes.json para que el host arme el passwd y la ACL de mosquitto
+	} `json:"agents"`
+	Internal  string `json:"internal"` // socket para el recolector
 	Collector struct {
 		Socket string `json:"socket"`
-		Key    string `json:"llave"`
-	} `json:"recolector"`
+		Key    string `json:"key"`
+	} `json:"collector"`
 	Executor struct {
 		Socket string `json:"socket"`
-		Key    string `json:"llave"`
-	} `json:"ejecutor"`
+		Key    string `json:"key"`
+	} `json:"executor"`
 }
 
 func main() {
-	log := logging.New(os.Stderr, slog.LevelInfo, "nucleo")
+	log := logging.New(os.Stderr, slog.LevelInfo, "core")
 	slog.SetDefault(log)
-	rpath := flag.String("config", "/etc/tonatiuh/nucleo.json", "configuración")
-	admin := flag.String("crear-admin", "", "crear un administrador y salir")
-	inv := flag.String("importar", "", "importar este inventario.yaml y salir")
-	home := flag.String("casa", "", "con -importar: el casa.yaml")
-	prot := flag.String("protegidos", "protegidos.json", "con -importar: dónde dejar los puertos protegidos para el ejecutor")
-	history := flag.String("historial", "", "importar el historial de esta base de la app anterior (una copia) y salir")
-	haHistory := flag.String("historial-ha", "", "importar caídas y velocidades de esta home-assistant_v2.db (una copia) y salir")
-	previous := flag.String("respaldos-previos", "", "importar los respaldos de equipos de esta carpeta de la app anterior y salir")
-	layout := flag.String("maqueta", "", "poner los rótulos acostados de este casa.yaml, y nada más, y salir")
-	reanchor := flag.String("reanclar", "", "aceptar la punta actual de la bitácora tras restaurar, con este motivo, y salir")
-	exported := flag.String("verificar-exportada", "", "verificar una bitácora exportada (ndjson), sin base ni configuración, y salir")
-	seenIn := flag.String("visto", "bitacora-vista.json", "con -verificar-exportada: dónde recordar la última punta vista")
-	verify := flag.Bool("verificar", false, "verificar la bitácora y salir")
+	rpath := flag.String("config", "/etc/tonatiuh/core.json", "configuration")
+	admin := flag.String("create-admin", "", "crear un administrador y salir")
+	inv := flag.String("import", "", "importar este inventario.yaml y salir")
+	home := flag.String("home", "", "con -importar: el casa.yaml")
+	prot := flag.String("protected", "protected.json", "con -importar: dónde dejar los puertos protegidos para el ejecutor")
+	history := flag.String("import-history", "", "importar el historial de esta base de la app anterior (una copia) y salir")
+	haHistory := flag.String("import-ha-history", "", "importar caídas y velocidades de esta home-assistant_v2.db (una copia) y salir")
+	previous := flag.String("import-config-backups", "", "importar los respaldos de equipos de esta carpeta de la app anterior y salir")
+	layout := flag.String("layout", "", "poner los rótulos acostados de este casa.yaml, y nada más, y salir")
+	reanchor := flag.String("reanchor", "", "aceptar la punta actual de la bitácora tras restaurar, con este motivo, y salir")
+	exported := flag.String("verify-exported", "", "verificar una bitácora exportada (ndjson), sin base ni configuración, y salir")
+	seenIn := flag.String("seen", "audit-log-seen.json", "con -verificar-exportada: dónde recordar la última punta vista")
+	verify := flag.Bool("verify", false, "verificar la bitácora y salir")
 	flag.Parse()
 	err := func() error {
 		if *exported != "" {
@@ -124,7 +124,7 @@ func main() {
 				err = fmt.Errorf("la bitácora no cuadra en el renglón %d", *v.FirstFailure)
 			}
 			if err == nil {
-				log.Info("bitácora exportada", "integra", true, "renglones", v.Lines)
+				log.Info("bitácora exportada", "intact", true, "lines", v.Lines)
 			}
 			return err
 		}
@@ -186,7 +186,7 @@ func open(c config, log *slog.Logger) (n *core, err error) {
 		return nil, err
 	}
 	ctx := context.Background()
-	if n.operations, err = db.Open(ctx, filepath.Join(c.Data, "operacion.db"), migrations.Operations, time.Now); err != nil {
+	if n.operations, err = db.Open(ctx, filepath.Join(c.Data, "operations.db"), migrations.Operations, time.Now); err != nil {
 		return nil, err
 	}
 	if n.series, err = db.Open(ctx, filepath.Join(c.Data, "series.db"), migrations.Series, time.Now, db.Fast); err != nil {
@@ -194,7 +194,7 @@ func open(c config, log *slog.Logger) (n *core, err error) {
 	}
 	n.bit = auditlog.New(n.operations, c.Anchor, time.Now)
 	if n.ses, err = sessions.New(ctx, n.operations, n.bit, time.Now); err == nil {
-		if n.inv, err = inventory.Open(ctx, n.operations, n.bit, time.Now, func(or, id string, r int) { n.notify(or, id, r) }); err == nil {
+		if n.inv, err = inventory.Open(ctx, n.operations, n.bit, time.Now, func(o, id string, r int) { n.notify(o, id, r) }); err == nil {
 			n.his, err = series.Open(ctx, n.series, time.Now, log)
 		}
 	}
@@ -252,13 +252,13 @@ func (n *core) imp(inv, home, prot string) error {
 	if err != nil {
 		return err
 	}
-	if err := n.inv.Import(context.Background(), inventory.Actor{Who: "importador", Since: "127.0.0.1"}, r.Import); err != nil {
+	if err := n.inv.Import(context.Background(), inventory.Actor{Who: "importer", Since: "127.0.0.1"}, r.Import); err != nil {
 		return err
 	}
 	for _, a := range r.Notices {
-		n.log.Warn("importación", "aviso", a)
+		n.log.Warn("import", "warning", a)
 	}
-	n.log.Info("importado", "equipos", len(r.Devices), "enlaces", len(r.Links), "pisos", len(r.Floors))
+	n.log.Info("imported", "devices", len(r.Devices), "links", len(r.Links), "floors", len(r.Floors))
 	return os.WriteFile(prot, append(j, '\n'), 0o600)
 }
 
@@ -280,21 +280,21 @@ func (n *core) layout(rpath, data string) error {
 	}
 	assigned, bad, err := n.inv.SetLabels(context.Background(), inventory.Actor{Who: "la consola", Since: "127.0.0.1"}, l)
 	for _, m := range bad {
-		n.log.Error("rótulo que no casa", "cual", m)
+		n.log.Error("rótulo que no casa", "which", m)
 	}
 	if err == nil && len(bad) > 0 {
 		err = errors.New("hay rótulos que no casan: no se escribió nada")
 	}
-	n.log.Info("rótulos acostados", "puestos", assigned, "en el archivo", len(l))
+	n.log.Info("rótulos acostados", "assigned", assigned, "en el archivo", len(l))
 	return err
 }
 
 func (n *core) importBackups(c config, folder string) error {
-	k, skipped, err := backups.New(filepath.Join(c.Data, "respaldos"), n.operations, n.bit, time.Now, n.log, nil, nil).Import(context.Background(), folder, n.timezone)
+	k, skipped, err := backups.New(filepath.Join(c.Data, "backups"), n.operations, n.bit, time.Now, n.log, nil, nil).Import(context.Background(), folder, n.timezone)
 	for _, s := range skipped {
-		n.log.Warn("respaldo sin importar", "cual", s)
+		n.log.Warn("respaldo sin importar", "which", s)
 	}
-	n.log.Info("respaldos importados", "nuevos", k)
+	n.log.Info("respaldos importados", "new", k)
 	return err
 }
 
@@ -303,7 +303,7 @@ func (n *core) verify() error {
 	if err != nil {
 		return err
 	}
-	n.log.Info("bitácora", "integra", v.Intact, "renglones", v.Lines)
+	n.log.Info("auditLog", "intact", v.Intact, "lines", v.Lines)
 	if !v.Intact {
 		return fmt.Errorf("la bitácora no cuadra en el renglón %d", *v.FirstFailure)
 	}
@@ -316,7 +316,7 @@ func (n *core) serve(c config) error {
 	}
 	lock, err := bootstrap.Lock(c.Data, false)
 	if err != nil { // no detiene a la casa
-		n.log.Error("candado", "error", err)
+		n.log.Error("lock", "error", err)
 	} else {
 		defer lock.Close()
 	}
@@ -333,7 +333,7 @@ func (n *core) serve(c config) error {
 	}
 	exec, rec := signing.NewClient(c.Executor.Socket, eKey), signing.NewClient(c.Collector.Socket, rKey)
 	s, err := server.New(server.Config{Hosts: c.Hosts, TrustedProxies: c.TrustedProxies, Timezone: n.timezone, Syslog: c.Syslog, Version: bootstrap.Version, Commit: bootstrap.Commit, Now: time.Now,
-		Data: c.Data, Notices: cmp.Or(c.Notices, "/avisos"), CA: c.CA, Settings: c.Settings}, n.log)
+		Data: c.Data, Notices: cmp.Or(c.Notices, "/notices"), CA: c.CA, Settings: c.Settings}, n.log)
 	if err != nil {
 		return err
 	}
@@ -348,9 +348,9 @@ func (n *core) serve(c config) error {
 		n.log.Error("no se sabe desde cuándo corre esta versión", "error", err) // Acerca va sin «desde»
 	}
 	var v *live.LiveHub
-	center := events.New(func(yes bool) {
+	center := events.New(func(si bool) {
 		if v != nil {
-			v.Live(yes)
+			v.Live(si)
 		}
 	})
 	av := &notifier{s: s, c: center, ctx: ctx, log: n.log, pending: make(chan struct{}, 1), what: map[string]bool{}}
@@ -374,19 +374,19 @@ func (n *core) serve(c config) error {
 	n.inv.OnRemove = func(ctx context.Context, tx db.Querier, device string, a inventory.Actor) (func(), error) {
 		return s.Agents.RemoveIn(ctx, tx, device, a.Who, a.Since)
 	}
-	n.notify = func(or, id string, r int) {
-		center.Publish("inventario", map[string]any{"objeto": or, "id": id, "revision": r})
-		av.mark("resumen")
+	n.notify = func(o, id string, r int) {
+		center.Publish("inventory", map[string]any{"object": o, "id": id, "revision": r})
+		av.mark("summary")
 	}
 	s.Sessions, s.Book, s.Inventory, s.Series, s.LiveHub, s.Events, s.Collector, s.OUI = n.ses, n.bit, n.inv, n.his, v, center, rec, oui.New(c.OUI)
 	s.Actions = actions.New(ctx, exec, n.operations, n.bit, time.Now, n.log, func(e orders.State) {
-		center.PublishFor("accion", s.Action(e), s.WallAction(e))
+		center.PublishFor("action", s.Action(e), s.WallAction(e))
 		if e.Phase != orders.InProgress {
-			s.Change("linea", "switch")
+			s.Change("line", "switch")
 		}
-		av.mark("resumen")
+		av.mark("summary")
 	})
-	s.Tasks = tasks.New(time.Now, func(t tasks.Task) { center.Publish("tarea", s.Task(t)); av.mark("resumen") })
+	s.Tasks = tasks.New(time.Now, func(t tasks.Task) { center.Publish("task", s.Task(t)); av.mark("summary") })
 	s.Actions.Tasks = s.Tasks
 	s.Actions.NotifyPlan = func(p actions.Plan) {
 		x, err := s.Plan(p)
@@ -396,9 +396,9 @@ func (n *core) serve(c config) error {
 		}
 		center.PublishFor("plan", x, server.WallPlan(x))
 		if p.Phase != orders.InProgress {
-			s.Change("linea", "switch")
+			s.Change("line", "switch")
 		}
-		av.mark("resumen")
+		av.mark("summary")
 	}
 	ask := func(cl *signing.Client, rpath string) backups.Source {
 		return func(ctx context.Context) (d []byte, err error) {
@@ -406,7 +406,7 @@ func (n *core) serve(c config) error {
 			return d, err
 		}
 	}
-	s.Backups = backups.New(filepath.Join(c.Data, "respaldos"), n.operations, n.bit, time.Now, n.log,
+	s.Backups = backups.New(filepath.Join(c.Data, "backups"), n.operations, n.bit, time.Now, n.log,
 		map[string]backups.Source{"switch": ask(exec, "/config/"+orders.Running), "ewc": ask(rec, "/ewc/config")},
 		map[string]backups.Source{"switch": ask(exec, "/config/"+orders.Start)})
 	s.Backups.Tasks = s.Tasks
@@ -422,8 +422,8 @@ func (n *core) serve(c config) error {
 		return s.Actions.Changing()
 	}
 	s.Backups.Saved = func(device string) {
-		s.Change("auditoria", device)
-		s.Change("linea", device)
+		s.Change("audit", device)
+		s.Change("line", device)
 	}
 	n.scheduler(ctx, s, center, av.mark, software)
 	s.Silences = audit.NewSilences(n.operations, n.bit, time.Now)
@@ -457,7 +457,7 @@ func (n *core) serve(c config) error {
 		return errors.Join(err, internal.Close())
 	}
 	var wg sync.WaitGroup
-	hour := clock.New(filepath.Join(c.Data, "reloj.json"), time.Now)
+	hour := clock.New(filepath.Join(c.Data, "clock.json"), time.Now)
 	own := n.tasks(ctx, &wg, c, v, hour)
 	s.Own = func() []reports.Finding { return append(own(), s.Backups.Findings(ctx)...) }
 	wg.Go(func() {
@@ -481,12 +481,12 @@ func (n *core) serve(c config) error {
 	}
 	if c.Archives != nil { // días 1 y 15: las dos bases (copia consistente), los ajustes del primer arranque y los bloques de los conectores (sin secretos), cifrados con age
 		r := maintenance.Backup{Destination: c.Archives.Destination, Recipients: c.Archives.Recipients, Now: func() time.Time { return time.Now().In(n.timezone) },
-			Workshop: filepath.Join(c.Data, "copia-en-preparacion"), // private: the plain-text databases never sit next to the copies
-			Days:     c.Archives.Days, GoodHour: hour.Trusted,       // pruning only with a trusted clock (audit 0.3)
+			Workshop: filepath.Join(c.Data, "archive-staging"), // private: the plain-text databases never sit next to the copies
+			Days:     c.Archives.Days, GoodHour: hour.Trusted,  // pruning only with a trusted clock (audit 0.3)
 			// what the databases point to: switch configuration backups and floor backgrounds (audit 0.3 D5)
-			Folders: map[string]string{"respaldos": filepath.Join(c.Data, "respaldos"), "fondos": filepath.Join(c.Data, "fondos")},
+			Folders: map[string]string{"backups": filepath.Join(c.Data, "backups"), "backgrounds": filepath.Join(c.Data, "backgrounds")},
 			Prepare: func(d string) error {
-				err := errors.Join(n.operations.Copy(ctx, filepath.Join(d, "operacion.db")), n.series.Copy(ctx, filepath.Join(d, "series.db")))
+				err := errors.Join(n.operations.Copy(ctx, filepath.Join(d, "operations.db")), n.series.Copy(ctx, filepath.Join(d, "series.db")))
 				for _, a := range []string{server.SettingsFile, connector.BlocksFile} {
 					if b, e := os.ReadFile(filepath.Join(cmp.Or(c.Settings, c.Data), a)); e == nil {
 						err = errors.Join(err, os.WriteFile(filepath.Join(d, a), b, 0o600))
@@ -525,7 +525,7 @@ func (n *core) serve(c config) error {
 		}
 	})
 	go func() { <-ctx.Done(); s.Finish() }()
-	n.log.Info("escuchando", "escucha", c.Listen, "version", bootstrap.Version)
+	n.log.Info("listening", "listen", c.Listen, "version", bootstrap.Version)
 	err = bootstrap.Serve(ctx, l, h, 0)
 	end()
 	wg.Wait()
@@ -538,39 +538,39 @@ func (n *core) serve(c config) error {
 func (n *core) scheduler(ctx context.Context, s *server.Server, center *events.Center, mark func(string), software *versions.Service) {
 	s.Sets = panels.New(n.operations, n.bit)
 	s.Sets.Notify = func(user string, walls []string, panel string, revision int) {
-		center.PublishOnly("inventario", map[string]any{"objeto": "panel", "id": panel, "revision": revision}, append(walls, user)...)
+		center.PublishOnly("inventory", map[string]any{"object": "panel", "id": panel, "revision": revision}, append(walls, user)...)
 	}
 	s.Scheduler = scheduled.New(n.operations, n.bit, s.Actions, n.timezone, time.Now, clock.Synced, n.log)
 	s.Scheduler.IsAdmin = n.ses.IsAdmin
 	s.Scheduler.Notify = func(p scheduled.Scheduled) {
 		x, err := s.Scheduled(p)
 		if err != nil {
-			n.log.Error("programada", "error", err)
+			n.log.Error("scheduledChange", "error", err)
 			return
 		}
-		center.PublishWithoutWall("programada", x)
-		mark("resumen")
+		center.PublishWithoutWall("scheduledChange", x)
+		mark("summary")
 	}
 	s.Actions.OnClose = s.Scheduler.Closed
 	s.Blocks = blocks.New(ctx, n.operations, n.bit, s.Actions, time.Now, n.log)
 	s.Blocks.Notify = func(c blocks.Change) {
 		x, err := s.BlockChange(c)
 		if err != nil {
-			n.log.Error("bloqueo", "error", err)
+			n.log.Error("block", "error", err)
 			return
 		}
-		center.PublishWithoutWall("bloqueoWifi", x)
+		center.PublishWithoutWall("wifiBlock", x)
 	}
 	s.Blocks.List = func() {
-		center.PublishWithoutWall("inventario", map[string]any{"objeto": "bloqueos", "id": "", "revision": 0})
+		center.PublishWithoutWall("inventory", map[string]any{"object": "blocks", "id": "", "revision": 0})
 	}
-	s.Blocks.Timeline = func() { s.Change("linea", "ewc") }
+	s.Blocks.Timeline = func() { s.Change("line", "ewc") }
 	s.Software = software
 	software.Match, software.Name = s.Match, s.Online
 	software.Change = func(device string) {
-		s.Change("equipo", device)
-		_, in := s.Online(device)
-		s.Change("linea", in)
+		s.Change("device", device)
+		_, en := s.Online(device)
+		s.Change("line", en)
 	}
 }
 
@@ -587,17 +587,17 @@ func (n *core) deployment() error {
 func recordDeployment(ctx context.Context, op *db.Base, bit *auditlog.AuditLog, version string) error {
 	return op.Tx(ctx, func(tx db.Querier) error {
 		var before string
-		err := tx.QueryRowContext(ctx, "SELECT valor FROM ajustes WHERE clave = 'version'").Scan(&before)
+		err := tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = 'version'").Scan(&before)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if before == version {
 			return nil
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES ('version', ?)", version); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES ('version', ?)", version); err != nil {
 			return err
 		}
-		return bit.Record(ctx, tx, auditlog.AuditEntry{Who: "despliegue", Since: "127.0.0.1", What: "despliegue", Object: auditlog.Text("nucleo"), Before: auditlog.Text(before), After: &version, OK: true})
+		return bit.Record(ctx, tx, auditlog.AuditEntry{Who: "deployment", Since: "127.0.0.1", What: "deployment", Object: auditlog.Text("core"), Before: auditlog.Text(before), After: &version, OK: true})
 	})
 }
 
@@ -626,8 +626,8 @@ func (n *core) tasks(ctx context.Context, wg *sync.WaitGroup, c config, v *live.
 		return err
 	})
 	every("sesiones vencidas", time.Hour, n.ses.Prune)
-	every("vigilar", 30*time.Second, func(context.Context) error { v.Watch(); return nil }) // lo que dejó de llegar también cambia estados
-	var failure atomic.Int64                                                                // primer renglón que no cuadra
+	every("watch", 30*time.Second, func(context.Context) error { v.Watch(); return nil }) // lo que dejó de llegar también cambia estados
+	var failure atomic.Int64                                                              // primer renglón que no cuadra
 	every("verificar bitácora", 24*time.Hour, func(ctx context.Context) error {
 		x, err := n.bit.Verify(ctx)
 		if err == nil && !x.Intact {
@@ -638,14 +638,14 @@ func (n *core) tasks(ctx context.Context, wg *sync.WaitGroup, c config, v *live.
 	})
 	return func() (r []reports.Finding) {
 		if f := failure.Load(); f > 0 {
-			r = append(r, reports.Finding{Level: "problema", Rule: "bitacora", Object: "Bitácora", What: fmt.Sprintf("No cuadra en el renglón %d: alguien la alteró o la base se dañó", f), Review: "Comparar con la copia más reciente",
-				Texts: texts.Texts{"objeto": texts.T("hallazgo.objeto.bitacora"), "que": texts.T("hallazgo.bitacora.que", "renglon", f), "revisar": texts.T("hallazgo.bitacora.revisar")}})
+			r = append(r, reports.Finding{Level: "problem", Rule: "auditLog", Object: "Bitácora", What: fmt.Sprintf("No cuadra en el renglón %d: alguien la alteró o la base se dañó", f), Review: "Comparar con la copia más reciente",
+				Texts: texts.Texts{"object": texts.T("finding.object.auditLog"), "what": texts.T("finding.auditLog.what", "line", f), "review": texts.T("finding.auditLog.review")}})
 		}
 		if i, err := os.Stat(n.operations.Path); err == nil && i.Size() > maxAuditLog {
-			r = append(r, reports.Finding{Level: "info", Rule: "bitacora_grande", Object: "Bitácora", What: fmt.Sprintf("La base de operación pesa %d MB", i.Size()>>20), Review: "La bitácora no se poda: exportarla y decidir qué archivar",
-				Texts: texts.Texts{"objeto": texts.T("hallazgo.objeto.bitacora"), "que": texts.T("hallazgo.bitacora_grande.que", "mb", i.Size()>>20), "revisar": texts.T("hallazgo.bitacora_grande.revisar")}})
+			r = append(r, reports.Finding{Level: "info", Rule: "large_audit_log", Object: "Bitácora", What: fmt.Sprintf("La base de operación pesa %d MB", i.Size()>>20), Review: "La bitácora no se poda: exportarla y decidir qué archivar",
+				Texts: texts.Texts{"object": texts.T("finding.object.auditLog"), "what": texts.T("finding.large_audit_log.what", "mb", i.Size()>>20), "review": texts.T("finding.large_audit_log.review")}})
 		}
-		return append(r, notices(cmp.Or(c.Notices, "/avisos"), n.timezone)...)
+		return append(r, notices(cmp.Or(c.Notices, "/notices"), n.timezone)...)
 	}
 }
 
@@ -709,9 +709,9 @@ func (a *notifier) publish(what map[string]bool) {
 		}
 	}
 	if r, err := a.s.Summary(a.ctx); err == nil {
-		a.c.PublishFor("resumen", r, server.WallSummary(r))
+		a.c.PublishFor("summary", r, server.WallSummary(r))
 	} else if a.ctx.Err() == nil {
-		a.log.Error("resumen", "error", err)
+		a.log.Error("summary", "error", err)
 	}
 }
 
@@ -720,27 +720,27 @@ func traffic(t time.Time, ps []reading.Port) map[string]any {
 	l := []map[string]any{}
 	for _, p := range ps {
 		if p.InBps != nil && p.OutBps != nil {
-			l = append(l, map[string]any{"puerto": p.Port, "entradaBps": *p.InBps, "salidaBps": *p.OutBps})
+			l = append(l, map[string]any{"port": p.Port, "inBps": *p.InBps, "outBps": *p.OutBps})
 		}
 	}
-	return map[string]any{"cuando": t.UTC(), "puertos": l}
+	return map[string]any{"when": t.UTC(), "ports": l}
 }
 
 func (a *notifier) notices() live.Notices {
 	return live.Notices{
 		State: func(id, state string, since time.Time) {
-			a.c.Publish("estado", map[string]any{"equipo": id, "estado": state, "desde": since})
+			a.c.Publish("state", map[string]any{"device": id, "state": state, "since": since})
 		},
-		Traffic: func(t time.Time, ps []reading.Port) { a.c.Publish("trafico", traffic(t, ps)) },
+		Traffic: func(t time.Time, ps []reading.Port) { a.c.Publish("traffic", traffic(t, ps)) },
 		TrafficOf: func(c string, t time.Time, ps []reading.Port) {
 			x := traffic(t, ps)
 			x["switch"] = c
-			a.c.Publish("trafico", x)
+			a.c.Publish("traffic", x)
 		},
 		Network: func(e series.Event) {
 			typ := "wifi"
-			if e.Type == "puerto" || e.Type == "velocidad" || e.Type == "poe" {
-				typ = "puerto"
+			if e.Type == "port" || e.Type == "speed" || e.Type == "poe" {
+				typ = "port"
 			}
 			a.c.Publish(typ, a.s.NetworkEvent(e))
 		},
@@ -758,17 +758,17 @@ func reviewPIN(ctx context.Context, e actions.Executor, hasAdmin func(context.Co
 		c, end := context.WithTimeout(ctx, 10*time.Second) // bajo el candado del primer arranque: que no lo retenga de más
 		defer end()
 		var x map[string]bool
-		if err := e.Request(c, "GET", "/salud", nil, &x); err != nil {
+		if err := e.Request(c, "GET", "/health", nil, &x); err != nil {
 			return false, err
 		}
 		return !x["pin"], nil
 	}
 	// Todo bajo el candado de terminar: una lectura de antes de que el asistente fijara el PIN y cerrara no puede reabrirlo.
 	return p.Review(func() (bool, error) {
-		if yes, err := noPIN(); err != nil || !yes {
+		if si, err := noPIN(); err != nil || !si {
 			return false, err
 		}
-		if yes, err := hasAdmin(ctx); err != nil || !yes {
+		if si, err := hasAdmin(ctx); err != nil || !si {
 			return false, err
 		}
 		return noPIN() // otra vez, justo antes de reabrir

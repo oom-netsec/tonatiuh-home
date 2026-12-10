@@ -18,11 +18,11 @@ import (
 
 // Datos es lo que escribió el dueño en el inventario, como se exporta y se importa.
 type Data struct {
-	Network Network   `json:"red"`
-	Devices []*Device `json:"equipos"`
-	Links   []Link    `json:"enlaces"`
-	Diagram Diagram   `json:"diagrama"`
-	Floors  []Floor   `json:"pisos"`
+	Network Network   `json:"network"`
+	Devices []*Device `json:"devices"`
+	Links   []Link    `json:"links"`
+	Diagram Diagram   `json:"diagram"`
+	Floors  []Floor   `json:"floors"`
 }
 
 // Datos de la foto. Comparte memoria con ella: no se modifica.
@@ -49,7 +49,7 @@ type Plan struct {
 }
 
 // Objetos en el orden en que se enseñan.
-var Objects = []string{"red", "equipo", "enlace", "diagrama", "piso", "maqueta", "programada", "silencio"}
+var Objects = []string{"network", "device", "link", "diagram", "floor", "layout", "scheduledChange", "silence"}
 
 // Ordenar los cambios por objeto y nombre.
 func Sort(l []Change) {
@@ -74,7 +74,7 @@ var errViewOnly = errors.New("solo ver")
 // antes de escribir, con lo que había; su error deshace todo.
 func (v *Inventory) Fetch(ctx context.Context, a Actor, d Data, apply bool, together func(tx db.Querier, f *Snapshot, p Plan) error) (Plan, error) {
 	var p Plan
-	_, err := v.change(ctx, a, "importar", "", func(c *change) error {
+	_, err := v.change(ctx, a, "import", "", func(c *change) error {
 		var dst destination
 		var err error
 		if p, dst, err = c.f.compare(d); err != nil {
@@ -89,7 +89,7 @@ func (v *Inventory) Fetch(ctx context.Context, a Actor, d Data, apply bool, toge
 			return errViewOnly
 		}
 		if n := len(p.Conflicts); n > 0 {
-			return fault.Conflict("conflicto", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.importar.conflicto", "n", n)
+			return fault.Conflict("conflict", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.import.conflict", "n", n)
 		}
 		return c.fetch(dst)
 	})
@@ -101,7 +101,7 @@ func (v *Inventory) Fetch(ctx context.Context, a Actor, d Data, apply bool, toge
 
 // malArchivo: el mensaje es el de su texto (los dos idiomas dicen lo mismo); el porqué, en el detalle.
 func badFile(format string, a ...any) error {
-	return fault.Invalid("formato", "No es un archivo exportado de Tonatiuh, o está dañado").T("error.importar.formato").With(map[string]any{"motivo": fmt.Sprintf(format, a...)})
+	return fault.Invalid("format", "No es un archivo exportado de Tonatiuh, o está dañado").T("error.import.format").Con(map[string]any{"reason": fmt.Sprintf(format, a...)})
 }
 
 // mapa de un objeto en JSON, para comparar campo por campo.
@@ -120,8 +120,8 @@ func different(a, b any, outside ...string) (r []string) {
 			mb[k] = nil
 		}
 	}
-	for k, and := range mb {
-		if !slices.Contains(outside, k) && !reflect.DeepEqual(ma[k], and) {
+	for k, y := range mb {
+		if !slices.Contains(outside, k) && !reflect.DeepEqual(ma[k], y) {
 			r = append(r, k)
 		}
 	}
@@ -147,8 +147,8 @@ func normal(e *Device) *Device {
 
 func deviceFields(a, b *Device) []string {
 	r := different(normal(a), normal(b), "revision")
-	if i := slices.Index(r, "servicios"); i >= 0 {
-		r[i] = "serviciosVigilados" // como se llama en el contrato
+	if i := slices.Index(r, "services"); i >= 0 {
+		r[i] = "watchedServices" // como se llama en el contrato
 	}
 	return r
 }
@@ -169,7 +169,7 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 			return p, dst, err
 		}
 		dst.network = &d.Network
-		p.Changes = append(p.Changes, Change{Object: "red", ID: "red", Name: "Red de la casa", Fields: different(f.Network, d.Network)})
+		p.Changes = append(p.Changes, Change{Object: "network", ID: "network", Name: "Red de la casa", Fields: different(f.Network, d.Network)})
 	}
 
 	// pisos
@@ -185,7 +185,7 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 			}
 		}
 		x := d.Floors[i]
-		t, err := text("titulo", x.Title, 60, false)
+		t, err := text("title", x.Title, 60, false)
 		if !floorId.MatchString(x.ID) || floors[x.ID] || err != nil || t != x.Title { // the API's own rule (audit 0.3): what is imported can be edited later
 			return p, dst, badFile("Piso sin id, repetido o con un título que no se puede guardar: %q", x.ID)
 		}
@@ -199,9 +199,9 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 			return p, dst, err
 		}
 		if !there {
-			p.Adds = append(p.Adds, Change{Object: "piso", ID: x.ID, Name: x.Title})
+			p.Adds = append(p.Adds, Change{Object: "floor", ID: x.ID, Name: x.Title})
 		} else {
-			p.Changes = append(p.Changes, Change{Object: "piso", ID: x.ID, Name: x.Title, Fields: c})
+			p.Changes = append(p.Changes, Change{Object: "floor", ID: x.ID, Name: x.Title, Fields: c})
 		}
 	}
 	if len(d.Floors) > maxFloors {
@@ -209,10 +209,10 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 	}
 	for _, h := range f.Floors {
 		if !floors[h.ID] {
-			p.Removes = append(p.Removes, Change{Object: "piso", ID: h.ID, Name: h.Title})
+			p.Removes = append(p.Removes, Change{Object: "floor", ID: h.ID, Name: h.Title})
 		}
 	}
-	if !reflect.DeepEqual(mp(struct{ P []Floor }{f.Floors}), mp(struct{ P []Floor }{d.Floors})) { // también el orden
+	if !reflect.DeepEqual(mp(struct{ P []Floor }{P: f.Floors}), mp(struct{ P []Floor }{P: d.Floors})) { // también el orden
 		dst.floors = slices.Clone(d.Floors)
 	}
 
@@ -233,7 +233,7 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 			return p, dst, err
 		}
 		h := f.byID[n.ID]
-		secret := "falta" // el archivo no manda en las contraseñas: siguen en el recolector, por id
+		secret := "missing" // el archivo no manda en las contraseñas: siguen en el recolector, por id
 		if h != nil && len(h.Streams) > 0 {
 			secret = h.Streams[0].Secret
 		}
@@ -250,9 +250,9 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 		final[n.ID] = n
 		switch {
 		case h == nil:
-			p.Adds = append(p.Adds, Change{Object: "equipo", ID: n.ID, Name: n.Name})
+			p.Adds = append(p.Adds, Change{Object: "device", ID: n.ID, Name: n.Name})
 		case len(deviceFields(h, n)) > 0:
-			p.Changes = append(p.Changes, Change{Object: "equipo", ID: n.ID, Name: n.Name, Fields: deviceFields(h, n)})
+			p.Changes = append(p.Changes, Change{Object: "device", ID: n.ID, Name: n.Name, Fields: deviceFields(h, n)})
 			if n.Stage == Retired && h.Stage != Retired {
 				p.Retired = append(p.Retired, n.ID)
 			}
@@ -277,10 +277,10 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 		}
 		if h.Stage != Retired {
 			n.PreviousStage, n.Stage = h.Stage, Retired
-			p.Removes = append(p.Removes, Change{Object: "equipo", ID: n.ID, Name: n.Name})
+			p.Removes = append(p.Removes, Change{Object: "device", ID: n.ID, Name: n.Name})
 			p.Retired = append(p.Retired, n.ID)
 		} else if n.Location == nil && h.Location != nil {
-			p.Changes = append(p.Changes, Change{Object: "equipo", ID: n.ID, Name: n.Name, Fields: []string{"lugar"}})
+			p.Changes = append(p.Changes, Change{Object: "device", ID: n.ID, Name: n.Name, Fields: []string{"location"}})
 		} else {
 			continue
 		}
@@ -303,9 +303,9 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 		links[x.ID] = true
 		name := final[x.A.Device].Name + " – " + final[x.B.Device].Name
 		if h, there := fromHere[x.ID]; !there {
-			p.Adds = append(p.Adds, Change{Object: "enlace", ID: x.ID, Name: name})
-		} else if c := different(h, x, "origen"); len(c) > 0 { // el origen es de quien lo creó
-			p.Changes = append(p.Changes, Change{Object: "enlace", ID: x.ID, Name: name, Fields: c})
+			p.Adds = append(p.Adds, Change{Object: "link", ID: x.ID, Name: name})
+		} else if c := different(h, x, "origin"); len(c) > 0 { // el origen es de quien lo creó
+			p.Changes = append(p.Changes, Change{Object: "link", ID: x.ID, Name: name, Fields: c})
 		} else {
 			continue
 		}
@@ -314,7 +314,7 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 	for _, h := range f.Links {
 		if !links[h.ID] {
 			name := final[h.A.Device].Name + " – " + final[h.B.Device].Name
-			p.Removes = append(p.Removes, Change{Object: "enlace", ID: h.ID, Name: name})
+			p.Removes = append(p.Removes, Change{Object: "link", ID: h.ID, Name: name})
 			dst.remove = append(dst.remove, h.ID)
 		}
 	}
@@ -327,7 +327,7 @@ func (f *Snapshot) compare(d Data) (p Plan, dst destination, err error) {
 	if c := different(h, x, "revision", "id"); len(c) > 0 {
 		x.Revision = h.Revision
 		dst.diagram = &x
-		p.Changes = append(p.Changes, Change{Object: "diagrama", ID: x.ID, Name: x.Title, Fields: c})
+		p.Changes = append(p.Changes, Change{Object: "diagram", ID: x.ID, Name: x.Title, Fields: c})
 	}
 	for _, l := range [][]Change{p.Adds, p.Changes, p.Removes, p.Conflicts} {
 		Sort(l)
@@ -382,16 +382,16 @@ func validateFloor(x Floor) error {
 	}
 	pair := func(l []float64) bool { return len(l) == 0 || len(l) == 2 && near(l...) }
 	for _, c := range x.Rooms {
-		n, err1 := text("nombre", c.Name, 60, false)
-		note, err2 := text("nota", c.Note, 200, false)
-		style, err3 := text("estilo", c.Style, 20, false)
+		n, err1 := text("name", c.Name, 60, false)
+		note, err2 := text("note", c.Note, 200, false)
+		style, err3 := text("style", c.Style, 20, false)
 		if errors.Join(err1, err2, err3) != nil || n != c.Name || note != c.Note || style != c.Style || (c.Color != "" && !color.MatchString(c.Color)) ||
-			!near(c.X, c.And, c.Width, c.Background) || c.Width < 0 || c.Background < 0 || !points(c.Points, 3) || !pair(c.Label) || !pair(c.Lying) {
+			!near(c.X, c.Y, c.Width, c.Depth) || c.Width < 0 || c.Depth < 0 || !points(c.Points, 3) || !pair(c.Label) || !pair(c.Lying) {
 			return bad("un cuarto no se puede dibujar")
 		}
 	}
-	n, err := text("escaleraNombre", x.Drawing.NameStairs, 60, false)
-	if err != nil || n != x.Drawing.NameStairs || !points(x.Drawing.Stairs, 3) || !points(x.Drawing.In, 2) {
+	n, err := text("stairsName", x.Drawing.NameStairs, 60, false)
+	if err != nil || n != x.Drawing.NameStairs || !points(x.Drawing.Stairs, 3) || !points(x.Drawing.Entrance, 2) {
 		return bad("la escalera o la entrada no se pueden dibujar")
 	}
 	return nil
@@ -451,27 +451,27 @@ func conflicts(final map[string]*Device) (r []Change) {
 	macs, ips, aps := map[string]*Device{}, map[string]*Device{}, map[string]*Device{}
 	for _, e := range l {
 		for _, m := range e.MACs() {
-			if or := macs[m]; or != nil {
-				r = append(r, Change{Object: "equipo", ID: e.ID, Name: e.Name, Fields: []string{"interfaces.mac"}, Message: "La MAC " + m + " ya es de «" + or.Name + "»",
-					Text: &texts.Text{Key: "importar.conflicto.mac", Data: map[string]any{"mac": m, "de": or.Name}}})
+			if o := macs[m]; o != nil {
+				r = append(r, Change{Object: "device", ID: e.ID, Name: e.Name, Fields: []string{"interfaces.mac"}, Message: "La MAC " + m + " ya es de «" + o.Name + "»",
+					Text: &texts.Text{Key: "import.conflict.mac", Data: map[string]any{"mac": m, "de": o.Name}}})
 			}
 			macs[m] = e
 		}
 		for _, i := range e.Interfaces {
-			if i.ExpectedIP == nil || (i.IPMode != "fija" && i.IPMode != "reserva") {
+			if i.ExpectedIP == nil || (i.IPMode != "fixed" && i.IPMode != "reservation") {
 				continue
 			}
-			if or := ips[*i.ExpectedIP]; or != nil && or != e {
-				r = append(r, Change{Object: "equipo", ID: e.ID, Name: e.Name, Fields: []string{"interfaces.ipEsperada"}, Message: "La IP " + *i.ExpectedIP + " ya es de «" + or.Name + "»",
-					Text: &texts.Text{Key: "importar.conflicto.ip", Data: map[string]any{"ip": *i.ExpectedIP, "de": or.Name}}})
+			if o := ips[*i.ExpectedIP]; o != nil && o != e {
+				r = append(r, Change{Object: "device", ID: e.ID, Name: e.Name, Fields: []string{"interfaces.expectedIp"}, Message: "La IP " + *i.ExpectedIP + " ya es de «" + o.Name + "»",
+					Text: &texts.Text{Key: "import.conflict.ip", Data: map[string]any{"ip": *i.ExpectedIP, "de": o.Name}}})
 			}
 			ips[*i.ExpectedIP] = e
 		}
 		if e.NetworkRole.AP != nil {
 			k := strings.ToLower(*e.NetworkRole.AP)
-			if or := aps[k]; or != nil {
-				r = append(r, Change{Object: "equipo", ID: e.ID, Name: e.Name, Fields: []string{"rolRed.ap"}, Message: "«" + or.Name + "» ya es el AP " + *e.NetworkRole.AP,
-					Text: &texts.Text{Key: "importar.conflicto.ap", Data: map[string]any{"ap": *e.NetworkRole.AP, "de": or.Name}}})
+			if o := aps[k]; o != nil {
+				r = append(r, Change{Object: "device", ID: e.ID, Name: e.Name, Fields: []string{"networkRole.ap"}, Message: "«" + o.Name + "» ya es el AP " + *e.NetworkRole.AP,
+					Text: &texts.Text{Key: "import.conflict.ap", Data: map[string]any{"ap": *e.NetworkRole.AP, "de": o.Name}}})
 			}
 			aps[k] = e
 		}
@@ -479,14 +479,14 @@ func conflicts(final map[string]*Device) (r []Change) {
 	return r
 }
 
-func fetchedLink(x Link, final map[string]*Device, already map[string]bool) error {
-	if !ids.Valid(x.ID) || already[x.ID] || !slices.Contains([]string{"cable", "wifi", "logico"}, x.Type) || !slices.Contains([]string{"manual", "descubierto"}, x.Origin) ||
+func fetchedLink(x Link, final map[string]*Device, ya map[string]bool) error {
+	if !ids.Valid(x.ID) || ya[x.ID] || !slices.Contains([]string{"cable", "wifi", "logical"}, x.Type) || !slices.Contains([]string{"manual", "discovered"}, x.Origin) ||
 		x.A.Device == x.B.Device || final[x.A.Device] == nil || final[x.B.Device] == nil {
 		return badFile("Enlace repetido, que no se entiende o con un equipo que el archivo no trae")
 	}
 	for _, p := range []*string{x.A.Port, x.B.Port} {
 		if p != nil {
-			if t, err := text("puerto", *p, 32, true); err != nil || t != *p {
+			if t, err := text("port", *p, 32, true); err != nil || t != *p {
 				return badFile("Enlace con un puerto inválido")
 			}
 		}
@@ -495,24 +495,24 @@ func fetchedLink(x Link, final map[string]*Device, already map[string]bool) erro
 }
 
 func fetchedDiagram(d Diagram, final map[string]*Device) error {
-	t, err := text("titulo", d.Title, 60, true)
+	t, err := text("title", d.Title, 60, true)
 	if d.ID != Main || err != nil || t != d.Title || len(d.Groups) > maxGroups {
 		return badFile("El diagrama no se entiende")
 	}
 	groups := map[string]bool{}
 	for _, g := range d.Groups {
-		if t, err := text("titulo", g.Title, 60, false); err != nil || t != g.Title || !color.MatchString(g.Color) || !ids.Valid(g.ID) || groups[g.ID] ||
-			!finite(g.X, g.And, g.Width, g.Height) || g.Width < 0 || g.Height < 0 {
+		if t, err := text("title", g.Title, 60, false); err != nil || t != g.Title || !color.MatchString(g.Color) || !ids.Valid(g.ID) || groups[g.ID] ||
+			!finite(g.X, g.Y, g.Width, g.Height) || g.Width < 0 || g.Height < 0 {
 			return badFile("Grupo del diagrama inválido o repetido")
 		}
 		groups[g.ID] = true
 	}
-	already := map[string]bool{}
+	ya := map[string]bool{}
 	for _, n := range d.Nodes {
-		if final[n.Device] == nil || already[n.Device] || !finite(n.X, n.And) || (n.Group != nil && !groups[*n.Group]) {
+		if final[n.Device] == nil || ya[n.Device] || !finite(n.X, n.Y) || (n.Group != nil && !groups[*n.Group]) {
 			return badFile("Nodo del diagrama inválido, repetido o de un equipo que el archivo no trae")
 		}
-		already[n.Device] = true
+		ya[n.Device] = true
 	}
 	return nil
 }
@@ -524,13 +524,13 @@ func (c *change) fetch(d destination) error {
 		if err != nil {
 			return err
 		}
-		if err := c.exec("INSERT OR REPLACE INTO ajustes VALUES ('red', ?)", string(j)); err != nil {
+		if err := c.exec("INSERT OR REPLACE INTO settings VALUES ('network', ?)", string(j)); err != nil {
 			return err
 		}
 		c.other = true
 	}
 	if d.floors != nil {
-		if err := c.exec("DELETE FROM pisos"); err != nil {
+		if err := c.exec("DELETE FROM floors"); err != nil {
 			return err
 		}
 		for n, p := range d.floors {
@@ -547,7 +547,7 @@ func (c *change) fetch(d destination) error {
 		c.f.Floors, c.other = d.floors, true
 	}
 	for _, e := range d.devices { // sueltan sus interfaces: un intercambio de tarjetas no choca consigo mismo
-		if err := c.exec("DELETE FROM interfaces WHERE equipo = ?", e.ID); err != nil {
+		if err := c.exec("DELETE FROM interfaces WHERE device = ?", e.ID); err != nil {
 			return err
 		}
 	}

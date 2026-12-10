@@ -61,7 +61,7 @@ func TestMetricKeepsOnlyIfChanges(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := rows(t, s, "metricas"); n != 2 {
+	if n := rows(t, s, "metrics"); n != 2 {
 		t.Fatalf("filas=%d", n)
 	}
 	m, err := s.Metric(ctx, "sw.cpu", t0, t0+3600)
@@ -70,10 +70,10 @@ func TestMetricKeepsOnlyIfChanges(t *testing.T) {
 		t.Fatalf("%v %v", m, err)
 	}
 	for range 20 {
-		if err := s.Metrics(t0+7200, map[string]float64{"sw.inventada": 1, "sw.temperatura": 5}); err == nil {
+		if err := s.Metrics(t0+7200, map[string]float64{"sw.inventada": 1, "sw.temperature": 5}); err == nil {
 			t.Fatal("aceptó una métrica que nadie usa")
 		}
-		if m, _ := s.Metric(ctx, "sw.temperatura", t0+7200, t0+7300); len(m) != 1 {
+		if m, _ := s.Metric(ctx, "sw.temperature", t0+7200, t0+7300); len(m) != 1 {
 			t.Fatal("una que sobra se llevó a las demás")
 		}
 	}
@@ -109,7 +109,7 @@ func TestExtendWritesFewTimes(t *testing.T) {
 }
 
 func client(mac, ap string, rssi int) reading.Client {
-	return reading.Client{MAC: mac, AP: ap, SSID: "red", Band: "5 GHz", Channel: 36, RSSI: rssi, SNR: 30, Mbps: 300, IP: "192.0.2.10"}
+	return reading.Client{MAC: mac, AP: ap, SSID: "network", Band: "5 GHz", Channel: 36, RSSI: rssi, SNR: 30, Mbps: 300, IP: "192.0.2.10"}
 }
 
 const a1, a2 = "00:00:5e:00:53:01", "00:00:5e:00:53:02"
@@ -129,7 +129,7 @@ func TestEventsWifiAndRestart(t *testing.T) {
 			t.Fatalf("%v, se esperaba %v", types(e), w)
 		}
 	}
-	waitTime(s.WiFi(t0, []reading.Client{client(a1, "Norte", -50)}), "nuevo", "conecta")
+	waitTime(s.WiFi(t0, []reading.Client{client(a1, "Norte", -50)}), "new", "connected")
 	waitTime(s.WiFi(t0+60, []reading.Client{client(a1, "Norte", -52)}))
 	waitTime(s.WiFi(t0+120, []reading.Client{client(a1, "Sur", -60)}), "roaming")
 	if err := s.Empty(ctx, true); err != nil {
@@ -137,11 +137,11 @@ func TestEventsWifiAndRestart(t *testing.T) {
 	}
 	s = open() // reinicio: no se inventan «nuevo» ni «conecta»
 	waitTime(s.WiFi(t0+180, []reading.Client{client(a1, "Sur", -60)}))
-	waitTime(s.WiFi(t0+240, nil), "desconecta")
-	waitTime(s.WiFi(t0+300, []reading.Client{client(a1, "Sur", -60)}), "conecta")
+	waitTime(s.WiFi(t0+240, nil), "disconnected")
+	waitTime(s.WiFi(t0+300, []reading.Client{client(a1, "Sur", -60)}), "connected")
 	s.Empty(ctx, true)
 	ev, err := s.Events(ctx, EventsFilter{Objects: []string{a1}, Limit: 2})
-	if err != nil || len(ev) != 2 || ev[0].Type != "conecta" || ev[1].Type != "desconecta" {
+	if err != nil || len(ev) != 2 || ev[0].Type != "connected" || ev[1].Type != "disconnected" {
 		t.Fatalf("%v %v", ev, err)
 	}
 	ev, _ = s.Events(ctx, EventsFilter{Objects: []string{a1}, Before: ev[1].N, Limit: 10})
@@ -198,18 +198,18 @@ func TestEventsSwitch(t *testing.T) {
 		}
 		return r
 	}
-	not := func(string) bool { return false }
-	if e := s.Switch(t0, []reading.Port{p("arriba", 1000, "entregando")}, "Gi0/3", not); len(e) != 0 {
+	no := func(string) bool { return false }
+	if e := s.Switch(t0, []reading.Port{p("up", 1000, "delivering")}, "Gi0/3", no); len(e) != 0 {
 		t.Fatal("la primera lectura solo fija el punto de partida", e)
 	}
-	e := s.Switch(t0+60, []reading.Port{p("arriba", 100, "entregando", a1)}, "Gi0/3", not)
-	if !reflect.DeepEqual(types(e), []string{"velocidad", "mac_nueva"}) || *e[0].De != "1000" {
+	e := s.Switch(t0+60, []reading.Port{p("up", 100, "delivering", a1)}, "Gi0/3", no)
+	if !reflect.DeepEqual(types(e), []string{"speed", "new_mac"}) || *e[0].From != "1000" {
 		t.Fatal(types(e))
 	}
 	s.Empty(ctx, true)
 	s = open()
-	e = s.Switch(t0+120, []reading.Port{p("abajo", 0, "buscando")}, "Gi0/3", not)
-	if !reflect.DeepEqual(types(e), []string{"puerto", "poe"}) {
+	e = s.Switch(t0+120, []reading.Port{p("down", 0, "searching")}, "Gi0/3", no)
+	if !reflect.DeepEqual(types(e), []string{"port", "poe"}) {
 		t.Fatal(types(e))
 	}
 	s.Empty(ctx, true)
@@ -225,10 +225,10 @@ func TestEventsSwitch(t *testing.T) {
 func TestInLiveFullNotSd(t *testing.T) {
 	s, _, _ := newOne(t)
 	for i := range int64(60) { // 10 min leyendo cada 10 s
-		s.Switch(t0+i*10, []reading.Port{{Port: "Gi0/9", State: "arriba", Seconds: 10, InBps: integer(100), OutBps: integer(0)}}, "", func(string) bool { return false })
+		s.Switch(t0+i*10, []reading.Port{{Port: "Gi0/9", State: "up", Seconds: 10, InBps: integer(100), OutBps: integer(0)}}, "", func(string) bool { return false })
 	}
 	s.Empty(ctx, true)
-	if n := rows(t, s, "puertos_muestras"); n != 10 {
+	if n := rows(t, s, "port_samples"); n != 10 {
 		t.Fatalf("filas=%d", n)
 	}
 }
@@ -256,16 +256,16 @@ func TestByHourAndRetention(t *testing.T) {
 	}
 	*now = t0 + 31*Day
 	s.Keep(ctx, false)
-	if rows(t, s, "metricas") == 0 || rows(t, s, "muestras") == 0 {
+	if rows(t, s, "metrics") == 0 || rows(t, s, "samples") == 0 {
 		t.Fatal("podó sin confiar en la hora")
 	}
 	s.Keep(ctx, true)
-	if rows(t, s, "metricas") != 0 || rows(t, s, "muestras") != 0 || rows(t, s, "metricas_hora") != 2 || rows(t, s, "eventos") != 3 {
+	if rows(t, s, "metrics") != 0 || rows(t, s, "samples") != 0 || rows(t, s, "hourly_metrics") != 2 || rows(t, s, "events") != 3 {
 		t.Fatal("30 días crudo, 6 meses lo demás")
 	}
 	*now = t0 + 184*Day
 	s.Keep(ctx, true)
-	if rows(t, s, "metricas_hora") != 0 || rows(t, s, "eventos") != 0 || rows(t, s, "vistos") != 0 || len(s.SeenAll()) != 0 {
+	if rows(t, s, "hourly_metrics") != 0 || rows(t, s, "events") != 0 || rows(t, s, "seen") != 0 || len(s.SeenAll()) != 0 {
 		t.Fatal("pasó de 6 meses")
 	}
 }
@@ -277,14 +277,14 @@ func TestWeightedAverages(t *testing.T) {
 		if i == 9 {
 			v = 100
 		}
-		s.Metrics(t0+i*60, map[string]float64{"ap.Norte.5.uso_canal": v})
+		s.Metrics(t0+i*60, map[string]float64{"ap.Norte.5.channel_utilization": v})
 	}
 	s.Empty(ctx, true)
-	p, err := s.Averages(ctx, "ap.*.uso_canal", t0)
-	if err != nil || p["ap.Norte.5.uso_canal"] != 10 {
+	p, err := s.Averages(ctx, "ap.*.channel_utilization", t0)
+	if err != nil || p["ap.Norte.5.channel_utilization"] != 10 {
 		t.Fatalf("%v %v", p, err)
 	}
-	if u, _ := Unit("sw.Gi0/9.entrada"); u != "bit/s" {
+	if u, _ := Unit("sw.Gi0/9.in"); u != "bit/s" {
 		t.Fatal(u)
 	}
 }
@@ -297,7 +297,7 @@ func TestBusyBaseNotLosesNorGrows(t *testing.T) {
 	if s.Empty(cancelled, true) == nil {
 		t.Fatal("no falló")
 	}
-	if err := s.Empty(ctx, true); err != nil || rows(t, s, "metricas") != 1 {
+	if err := s.Empty(ctx, true); err != nil || rows(t, s, "metrics") != 1 {
 		t.Fatal("se perdió lo que no se pudo escribir", err)
 	}
 	for i := range int64(maxPending + 10) {
@@ -315,7 +315,7 @@ func TestWriteNotStopsToThatRead(t *testing.T) {
 	s, _, _ := newOne(t)
 	mac := "00:00:5e:00:53:01"
 	view := func(ts int64, port string) {
-		s.Switch(ts, []reading.Port{{Port: port, State: "arriba", Mbps: 1000, MACs: []reading.MACPort{{MAC: mac}}}}, "", func(string) bool { return false })
+		s.Switch(ts, []reading.Port{{Port: port, State: "up", Mbps: 1000, MACs: []reading.MACPort{{MAC: mac}}}}, "", func(string) bool { return false })
 	}
 	view(t0, "Gi0/1")
 	busy, release := make(chan struct{}), make(chan struct{})
@@ -340,7 +340,7 @@ func TestWriteNotStopsToThatRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	var p string
-	if err := s.b.Reads().QueryRowContext(ctx, "SELECT puerto FROM mac_puerto WHERE mac = ?", mac).Scan(&p); err != nil || p != "Gi0/2" {
+	if err := s.b.Reads().QueryRowContext(ctx, "SELECT port FROM mac_port WHERE mac = ?", mac).Scan(&p); err != nil || p != "Gi0/2" {
 		t.Error("el cambio que entró mientras se escribía no se guardó", p, err)
 	}
 }
@@ -349,10 +349,10 @@ func TestKeysThatLeaveSavedOf(t *testing.T) {
 	s, _, clock := newOne(t)
 	for i := range int64(3) {
 		*clock += 60
-		s.Switch(*clock, []reading.Port{{Port: "Gi0/5", State: "arriba", InBps: integer(1), OutBps: integer(1), Errors: integer(0), Discards: integer(10 * i), Seconds: 60}}, "", func(string) bool { return false })
+		s.Switch(*clock, []reading.Port{{Port: "Gi0/5", State: "up", InBps: integer(1), OutBps: integer(1), Errors: integer(0), Discards: integer(10 * i), Seconds: 60}}, "", func(string) bool { return false })
 		s.WiFi(*clock, []reading.Client{client("00:00:5e:00:53:01", "Norte", -50)})
 	}
-	for k, u := range map[string]string{"sw.Gi0/5.descartes": "paquetes/h", "wifi.00:00:5e:00:53:01.rssi": "dBm", "host.bajo_voltaje": "0/1"} {
+	for k, u := range map[string]string{"sw.Gi0/5.discards": "packets/h", "wifi.00:00:5e:00:53:01.rssi": "dBm", "host.undervoltage": "0/1"} {
 		if x, there := Unit(k); !there || x != u {
 			t.Error(k, x, there)
 		}
@@ -362,13 +362,13 @@ func TestKeysThatLeaveSavedOf(t *testing.T) {
 			t.Error(k)
 		}
 	}
-	for _, k := range []string{"sw.Gi0/5.descartes", "wifi.00:00:5e:00:53:01.rssi"} {
+	for _, k := range []string{"sw.Gi0/5.discards", "wifi.00:00:5e:00:53:01.rssi"} {
 		if !slices.Contains(s.Keys(), k) {
 			t.Error("no se ofrece", k, s.Keys())
 		}
 	}
 	before := len(s.metrics)
-	if err := s.Empty(ctx, true); err != nil || len(s.metrics) != before || rows(t, s, "metricas") != 0 {
+	if err := s.Empty(ctx, true); err != nil || len(s.metrics) != before || rows(t, s, "metrics") != 0 {
 		t.Error("salen de lo que ya se guarda: ni una fila más", err)
 	}
 }
@@ -392,12 +392,12 @@ func TestSignalsWithoutMeasurement(t *testing.T) {
 
 // Lo no medido nunca se une con lo medido, en ningún sentido: ni se inventa una medición ni se pierde.
 func TestMeasuredNotNotJoins(t *testing.T) {
-	base := reading.Client{MAC: "00:00:5e:00:53:01", AP: "Norte", SSID: "red", Band: "5 GHz", Channel: 36, RSSI: -97, SNR: 4, Mbps: 100}
-	with := func(f func(*reading.Client)) reading.Client { c := base; f(&c); return c }
+	base := reading.Client{MAC: "00:00:5e:00:53:01", AP: "Norte", SSID: "network", Band: "5 GHz", Channel: 36, RSSI: -97, SNR: 4, Mbps: 100}
+	con := func(f func(*reading.Client)) reading.Client { c := base; f(&c); return c }
 	for what, p := range map[string][2]reading.Client{
-		"rssi": {with(func(c *reading.Client) { c.RSSI = reading.NoSignal }), base},
-		"snr":  {with(func(c *reading.Client) { c.SNR = 0 }), base},
-		"mbps": {with(func(c *reading.Client) { c.Mbps = 0 }), base},
+		"rssi": {con(func(c *reading.Client) { c.RSSI = reading.NoSignal }), base},
+		"snr":  {con(func(c *reading.Client) { c.SNR = 0 }), base},
+		"mbps": {con(func(c *reading.Client) { c.Mbps = 0 }), base},
 	} {
 		for _, l := range [][2]reading.Client{p, {p[1], p[0]}} {
 			s, _, clock := newOne(t)
@@ -415,7 +415,7 @@ func TestMeasuredNotNotJoins(t *testing.T) {
 		}
 	}
 	s, _, clock := newOne(t)
-	for _, c := range []reading.Client{base, with(func(c *reading.Client) { c.RSSI, c.SNR, c.Mbps = -95, 6, 80 })} {
+	for _, c := range []reading.Client{base, con(func(c *reading.Client) { c.RSSI, c.SNR, c.Mbps = -95, 6, 80 })} {
 		*clock += 60
 		s.WiFi(*clock, []reading.Client{c})
 	}
@@ -490,15 +490,15 @@ func TestConsecutiveReadingsNotInflateHour(t *testing.T) {
 // B6: una inundación de MACs en un puerto de orilla no crea una entrada y un evento por cada una sin fin.
 func TestFloodOfMacsWithLimit(t *testing.T) {
 	s, _, _ := newOne(t)
-	s.Switch(t0, []reading.Port{{Port: "Gi0/5", State: "arriba"}}, "Gi0/3", func(string) bool { return false })
+	s.Switch(t0, []reading.Port{{Port: "Gi0/5", State: "up"}}, "Gi0/3", func(string) bool { return false })
 	var new int
 	for l := range int64(20) {
-		p := reading.Port{Port: "Gi0/5", State: "arriba"}
+		p := reading.Port{Port: "Gi0/5", State: "up"}
 		for i := range 1000 {
 			p.MACs = append(p.MACs, reading.MACPort{MAC: fmt.Sprintf("00:00:5e:%02x:%02x:%02x", l, i/256, i%256)})
 		}
 		for _, e := range s.Switch(t0+60*(l+1), []reading.Port{p}, "Gi0/3", func(string) bool { return false }) {
-			if e.Type == "mac_nueva" {
+			if e.Type == "new_mac" {
 				new++
 			}
 		}
@@ -514,13 +514,13 @@ func TestLimitOfMacsEvictsOldMore(t *testing.T) {
 	s, _, _ := newOne(t)
 	known := "00:00:5e:00:53:c0"
 	s.Inventoried(func(m string) bool { return m == known })
-	not := func(string) bool { return false }
+	no := func(string) bool { return false }
 	reads := func(ts int64, macs ...string) []Event {
-		p := reading.Port{Port: "Gi0/5", State: "arriba"}
+		p := reading.Port{Port: "Gi0/5", State: "up"}
 		for _, m := range macs {
 			p.MACs = append(p.MACs, reading.MACPort{MAC: m})
 		}
-		return s.Switch(ts, []reading.Port{p}, "Gi0/3", not)
+		return s.Switch(ts, []reading.Port{p}, "Gi0/3", no)
 	}
 	reads(t0)
 	reads(t0+1, known) // la del inventario, la primera de todas
@@ -532,7 +532,7 @@ func TestLimitOfMacsEvictsOldMore(t *testing.T) {
 	}
 	newOne := "00:00:5e:00:53:c1"
 	ev := reads(t0+5000, newOne)
-	if !slices.ContainsFunc(ev, func(e Event) bool { return e.Type == "mac_nueva" && e.Object == newOne }) {
+	if !slices.ContainsFunc(ev, func(e Event) bool { return e.Type == "new_mac" && e.Object == newOne }) {
 		t.Fatal("la nueva no se vio:", ev)
 	}
 	if s.portMac[newOne] == nil || s.portMac[known] == nil || s.portMac["00:00:5e:00:53:c2"] != nil || len(s.portMac) > maxMACs {
@@ -578,11 +578,11 @@ func TestEmptyNotStallsWithAImpossible(t *testing.T) {
 	if err := s.Empty(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	if rows(t, s, "metricas") != 1 || s.Impossible != 1 {
-		t.Fatal("the rest is saved and the impossible one is counted:", rows(t, s, "metricas"), s.Impossible)
+	if rows(t, s, "metrics") != 1 || s.Impossible != 1 {
+		t.Fatal("the rest is saved and the impossible one is counted:", rows(t, s, "metrics"), s.Impossible)
 	}
 	s.Metrics(t0+3600, map[string]float64{"sw.cpu": 50})
-	if err := s.Empty(ctx, true); err != nil || rows(t, s, "metricas") != 2 {
+	if err := s.Empty(ctx, true); err != nil || rows(t, s, "metrics") != 2 {
 		t.Fatal("and it doesn't come back:", err)
 	}
 }
@@ -600,7 +600,7 @@ func TestSeenToLimitEvictsAndWarns(t *testing.T) {
 		t.Fatal("not at the limit yet")
 	}
 	ev := s.Discovered(t0+5000, []reading.Observed{{IP: "192.0.2.11", MAC: macOf(maxMACs)}})
-	if len(ev) != 1 || ev[0].Type != "mac_nueva" || s.MACsLimit() == 0 {
+	if len(ev) != 1 || ev[0].Type != "new_mac" || s.MACsLimit() == 0 {
 		t.Fatal("the new one enters and the limit is said:", ev, s.MACsLimit())
 	}
 	s.mu.Lock()

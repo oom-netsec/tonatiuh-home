@@ -11,7 +11,7 @@ import (
 )
 
 func (s *Server) Trends(ctx context.Context, _ api.TrendsRequestObject) (api.TrendsResponseObject, error) {
-	return remember(&s.memo, "tendencias", 10*time.Minute, func() (r api.Trends200JSONResponse, err error) {
+	return remember(&s.memo, "trends", 10*time.Minute, func() (r api.Trends200JSONResponse, err error) {
 		ctx := context.WithoutCancel(ctx)
 		b, ports := s.statusReport(), s.LiveHub.Snapshot().Ports()
 		as, err := s.Actions.Between(ctx, b.Today.AddDate(0, 0, -series.LengthDays), b.Today)
@@ -21,7 +21,7 @@ func (s *Server) Trends(ctx context.Context, _ api.TrendsRequestObject) (api.Tre
 		var tests []reports.Test
 		var done []reports.DoneIn
 		for _, a := range as {
-			if a.Action == "probar_cable" {
+			if a.Action == "cable_test" {
 				if strings.HasPrefix(a.After, "par ") {
 					tests = append(tests, reports.Test{Port: a.Port, Text: a.After, When: a.End})
 				}
@@ -29,10 +29,10 @@ func (s *Server) Trends(ctx context.Context, _ api.TrendsRequestObject) (api.Tre
 				done = append(done, reports.DoneIn{Port: a.Port, TS: a.End.Unix()})
 			}
 		}
-		l, no, err := b.Trends(ctx, ports, s.unique(ports), tests, done)
+		l, sin, err := b.Trends(ctx, ports, s.unique(ports), tests, done)
 		if err != nil {
 			return r, err
 		}
-		return pass[api.Trends200JSONResponse](map[string]any{"datos": l, "sinHistoria": no, "calculado": b.Today.UTC()})
+		return pass[api.Trends200JSONResponse](map[string]any{"data": l, "noHistory": sin, "computed": b.Today.UTC()})
 	})
 }

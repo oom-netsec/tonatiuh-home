@@ -47,14 +47,14 @@ func (f *fake) Request(_ context.Context, method, rpath string, data, destinatio
 		if f.asks != nil {
 			return f.asks
 		}
-		or := data.(orders.Block)
-		r = orders.WifiChange{ID: or.ID, Action: or.Action, MAC: or.MAC, Phase: orders.InProgress, Start: time.Now().UTC()}
-	case strings.HasPrefix(rpath, "/wifi/cambios/"):
+		o := data.(orders.Block)
+		r = orders.WifiChange{ID: o.ID, Action: o.Action, MAC: o.MAC, Phase: orders.InProgress, Start: time.Now().UTC()}
+	case strings.HasPrefix(rpath, "/wifi/changes/"):
 		if f.c == nil {
 			return fault.NotFound("no")
 		}
 		c := *f.c
-		c.ID = strings.TrimPrefix(rpath, "/wifi/cambios/")
+		c.ID = strings.TrimPrefix(rpath, "/wifi/changes/")
 		r = c
 	}
 	j, _ := json.Marshal(r)
@@ -66,7 +66,7 @@ type bench struct {
 	f        *fake
 	bit      *auditlog.AuditLog
 	mu       sync.Mutex
-	goes     []Change
+	va       []Change
 	list     int
 	timeline int
 }
@@ -74,29 +74,29 @@ type bench struct {
 func newer(t *testing.T) *bench {
 	t.Helper()
 	d := t.TempDir()
-	op, err := db.Open(t.Context(), filepath.Join(d, "operacion.db"), migrations.Operations, time.Now)
+	op, err := db.Open(t.Context(), filepath.Join(d, "operations.db"), migrations.Operations, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bit := auditlog.New(op, filepath.Join(d, "ancla"), time.Now)
+	bit := auditlog.New(op, filepath.Join(d, "anchor"), time.Now)
 	ctx, end := context.WithCancel(context.Background())
 	b := &bench{f: &fake{}, bit: bit}
 	log := slog.New(slog.DiscardHandler)
 	ac := actions.New(ctx, b.f, op, bit, time.Now, log, func(orders.State) {})
 	b.s = New(ctx, op, bit, ac, time.Now, log)
-	b.s.Notify = func(c Change) { b.mu.Lock(); b.goes = append(b.goes, c); b.mu.Unlock() }
+	b.s.Notify = func(c Change) { b.mu.Lock(); b.va = append(b.va, c); b.mu.Unlock() }
 	b.s.List = func() { b.mu.Lock(); b.list++; b.mu.Unlock() }
 	b.s.Timeline = func() { b.mu.Lock(); b.timeline++; b.mu.Unlock() }
 	t.Cleanup(func() { end(); b.s.Wait(); ac.Wait(); op.Close() })
 	return b
 }
 
-func (b *bench) with(f func(*fake)) { b.f.mu.Lock(); f(b.f); b.f.mu.Unlock() }
+func (b *bench) con(f func(*fake)) { b.f.mu.Lock(); f(b.f); b.f.mu.Unlock() }
 
 func (b *bench) changes(t *testing.T) Change {
 	t.Helper()
 	n := "Tableta"
-	c, err := b.s.Change(t.Context(), orders.Block{Action: "bloquear", MAC: "00:00:5e:00:53:09"}, &n, "porque sí", "admin")
+	c, err := b.s.Change(t.Context(), orders.Block{Action: "block", MAC: "00:00:5e:00:53:09"}, &n, "porque sí", "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,27 +105,27 @@ func (b *bench) changes(t *testing.T) Change {
 
 func TestContinuesAndCloses(t *testing.T) {
 	b := newer(t)
-	b.with(func(f *fake) {
-		f.c = &orders.WifiChange{Action: "bloquear", MAC: "00:00:5e:00:53:09", Phase: orders.InProgress, Step: "leyendo"}
+	b.con(func(f *fake) {
+		f.c = &orders.WifiChange{Action: "block", MAC: "00:00:5e:00:53:09", Phase: orders.InProgress, Step: "reading"}
 	})
 	c := b.changes(t)
 	time.Sleep(2 * probe)
-	if x, err := b.s.One(t.Context(), c.ID); err != nil || x.Step != "leyendo" {
+	if x, err := b.s.One(t.Context(), c.ID); err != nil || x.Step != "reading" {
 		t.Errorf("%v %+v", err, x)
 	}
 	end := time.Now().UTC()
-	b.with(func(f *fake) {
-		f.c = &orders.WifiChange{Action: "bloquear", MAC: "00:00:5e:00:53:09", Phase: orders.Done, Remained: "bloqueado", Detail: "Bloqueado", Raw: "lo crudo 192.0.2.2", End: &end}
+	b.con(func(f *fake) {
+		f.c = &orders.WifiChange{Action: "block", MAC: "00:00:5e:00:53:09", Phase: orders.Done, Remained: "blocked", Detail: "Bloqueado", Raw: "lo crudo 192.0.2.2", End: &end}
 	})
 	b.s.Wait()
 	x, err := b.s.One(t.Context(), c.ID)
 	if err != nil || x.Phase != orders.Done || x.Raw != "" || x.Reason != "porque sí" || *x.Name != "Tableta" {
 		t.Errorf("%v %+v", err, x)
 	}
-	if len(b.goes) != 3 || b.goes[2].Raw != "" || b.timeline != 1 {
-		t.Errorf("%d %+v", b.timeline, b.goes)
+	if len(b.va) != 3 || b.va[2].Raw != "" || b.timeline != 1 {
+		t.Errorf("%d %+v", b.timeline, b.va)
 	}
-	l, err := b.bit.De(t.Context(), "wifi: bloquear", "00:00:5e:00:53:09", time.Time{})
+	l, err := b.bit.From(t.Context(), "wifi: block", "00:00:5e:00:53:09", time.Time{})
 	if err != nil || len(l) != 2 || !strings.Contains(l[0].Detail+l[1].Detail, "lo crudo") {
 		t.Errorf("%v %+v", err, l)
 	}
@@ -135,7 +135,7 @@ func TestContinuesAndCloses(t *testing.T) {
 			t.Fatal(err)
 		}
 		e, err := b.s.Between(t.Context(), end.Add(-time.Minute), end.Add(time.Minute))
-		if err != nil || (len(e) == 1) != (f != orders.Failed) || f == orders.Review && e[0].T.Key != "linea.bloqueo.revisar" {
+		if err != nil || (len(e) == 1) != (f != orders.Failed) || f == orders.Review && e[0].T.Key != "timeline.block.review" {
 			t.Error(f, e, err)
 		}
 	}
@@ -151,24 +151,24 @@ func TestNotKnows(t *testing.T) {
 		t.Error("se rindió antes de tiempo", x)
 	}
 	b.s.Wait()
-	if x, err := b.s.One(t.Context(), c.ID); err != nil || x.Phase != orders.Review || x.Remained != "no_se_sabe" || x.End == nil {
+	if x, err := b.s.One(t.Context(), c.ID); err != nil || x.Phase != orders.Review || x.Remained != "unknown" || x.End == nil {
 		t.Errorf("%v %+v", err, x)
 	}
 }
 
 func TestRejectionAndNotKnows(t *testing.T) {
 	b := newer(t)
-	b.with(func(f *fake) { f.asks = fault.Conflict("ya", "no") })
-	if _, err := b.s.Change(t.Context(), orders.Block{Action: "bloquear", MAC: "00:00:5e:00:53:09"}, nil, "x", "admin"); err == nil {
+	b.con(func(f *fake) { f.asks = fault.Conflict("already", "no") })
+	if _, err := b.s.Change(t.Context(), orders.Block{Action: "block", MAC: "00:00:5e:00:53:09"}, nil, "x", "admin"); err == nil {
 		t.Fatal()
 	}
 	if l, err := b.s.All(t.Context()); err != nil || len(l) != 0 {
 		t.Error("lo negado no queda", l, err)
 	}
-	b.with(func(f *fake) { f.asks = signing.ErrNoResponse })
+	b.con(func(f *fake) { f.asks = signing.ErrNoResponse })
 	b.s.waitTime = probe
-	_, err := b.s.Change(t.Context(), orders.Block{Action: "bloquear", MAC: "00:00:5e:00:53:09"}, nil, "x", "admin")
-	if f := fault.De(err); f == nil || f.Text.Key != "error.ejecutor.no_se_sabe" || f.Detail["cambio"] == nil {
+	_, err := b.s.Change(t.Context(), orders.Block{Action: "block", MAC: "00:00:5e:00:53:09"}, nil, "x", "admin")
+	if f := fault.From(err); f == nil || f.Text.Key != "error.executor.unknown" || f.Detail["change"] == nil {
 		t.Error(err)
 	}
 	b.s.Wait()
@@ -182,19 +182,19 @@ func TestListAndFingerprint(t *testing.T) {
 	a, z := orders.Excluded{MAC: "00:00:5e:00:53:0a"}, orders.Excluded{MAC: "00:00:5e:00:53:0b"}
 	watches := func(state string, l *[]orders.Excluded, read bool) {
 		t.Helper()
-		b.with(func(f *fake) { f.w = orders.Wifi{State: state, Excluded: l} })
+		b.con(func(f *fake) { f.w = orders.Wifi{State: state, Excluded: l} })
 		if _, err := b.s.View(t.Context(), read); err != nil {
 			t.Fatal(err)
 		}
 	}
-	watches("listo", &[]orders.Excluded{a, z}, true)
-	watches("listo", &[]orders.Excluded{z, a}, true) // el orden no es un cambio
-	watches("no_contesta", nil, true)                // ni dejar de saber
-	watches("listo", &[]orders.Excluded{a, z}, true)
+	watches("ready", &[]orders.Excluded{a, z}, true)
+	watches("ready", &[]orders.Excluded{z, a}, true) // el orden no es un cambio
+	watches("not_answering", nil, true)              // ni dejar de saber
+	watches("ready", &[]orders.Excluded{a, z}, true)
 	if b.list != 0 {
 		t.Error(b.list)
 	}
-	watches("listo", &[]orders.Excluded{a}, true)
+	watches("ready", &[]orders.Excluded{a}, true)
 	if b.list != 1 {
 		t.Error(b.list)
 	}
@@ -203,19 +203,19 @@ func TestListAndFingerprint(t *testing.T) {
 		if err := b.bit.Export(t.Context(), &w); err != nil {
 			t.Fatal(err)
 		}
-		return strings.Count(w.String(), "wifi: huella del controlador")
+		return strings.Count(w.String(), "wifi: controller fingerprint")
 	}
-	watches("huella", nil, false)
+	watches("fingerprint", nil, false)
 	for range 3 {
-		watches("huella", nil, true)
+		watches("fingerprint", nil, true)
 	}
-	watches("no_contesta", nil, true)
-	watches("huella", nil, true)
+	watches("not_answering", nil, true)
+	watches("fingerprint", nil, true)
 	if n := count(); n != 1 {
 		t.Error("un renglón por cambio", n)
 	}
-	watches("listo", &[]orders.Excluded{a}, true)
-	watches("huella", nil, true)
+	watches("ready", &[]orders.Excluded{a}, true)
+	watches("fingerprint", nil, true)
 	if n := count(); n != 2 {
 		t.Error(n)
 	}
@@ -225,10 +225,10 @@ func TestListAndFingerprint(t *testing.T) {
 func TestNotWait(t *testing.T) {
 	b := newer(t)
 	caps := make(chan struct{})
-	b.with(func(f *fake) { f.caps = caps; f.w = orders.Wifi{State: "listo", Excluded: &[]orders.Excluded{}} })
+	b.con(func(f *fake) { f.caps = caps; f.w = orders.Wifi{State: "ready", Excluded: &[]orders.Excluded{}} })
 	ini := time.Now()
 	_, err := b.s.Recent(t.Context())
-	if f := fault.De(err); f == nil || f.HTTP != 503 || time.Since(ini) > 2*time.Second {
+	if f := fault.From(err); f == nil || f.HTTP != 503 || time.Since(ini) > 2*time.Second {
 		t.Error(err, time.Since(ini))
 	}
 	close(caps)
@@ -236,13 +236,13 @@ func TestNotWait(t *testing.T) {
 	if b.list != 1 {
 		t.Error("al llegar no avisó", b.list)
 	}
-	b.with(func(f *fake) { f.caps = nil })
-	if w, err := b.s.Recent(t.Context()); err != nil || w.State != "listo" || b.list != 1 {
+	b.con(func(f *fake) { f.caps = nil })
+	if w, err := b.s.Recent(t.Context()); err != nil || w.State != "ready" || b.list != 1 {
 		t.Error(w, err, b.list)
 	}
 	caps = make(chan struct{})
-	b.with(func(f *fake) { f.caps = caps })
-	if w, err := b.s.Recent(t.Context()); err != nil || w.State != "listo" {
+	b.con(func(f *fake) { f.caps = caps })
+	if w, err := b.s.Recent(t.Context()); err != nil || w.State != "ready" {
 		t.Error("lo sabido hace poco vale", w, err)
 	}
 	b.s.now = func() time.Time { return time.Now().Add(time.Hour) }
@@ -251,15 +251,15 @@ func TestNotWait(t *testing.T) {
 	}
 	close(caps)
 	b.s.Wait()
-	b.with(func(f *fake) { f.caps = nil; f.view = fault.Device("x") })
-	if _, err := b.s.Recent(t.Context()); fault.De(err) == nil || fault.De(err).HTTP != 503 {
+	b.con(func(f *fake) { f.caps = nil; f.view = fault.Device("x") })
+	if _, err := b.s.Recent(t.Context()); fault.From(err) == nil || fault.From(err).HTTP != 503 {
 		t.Error(err)
 	}
 }
 
 func TestLastOnly(t *testing.T) {
 	b := newer(t)
-	b.with(func(f *fake) { f.asks = errors.New("x") })
+	b.con(func(f *fake) { f.asks = errors.New("x") })
 	if err := b.s.b.Tx(t.Context(), func(tx db.Querier) error {
 		for i := range maximum + 20 {
 			c := Change{WifiChange: orders.WifiChange{ID: time.Unix(int64(i), 0).Format("20060102150405"), Phase: orders.Done}}
@@ -267,7 +267,7 @@ func TestLastOnly(t *testing.T) {
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(t.Context(), "INSERT INTO ajustes VALUES ('otra cosa', 'x')"); err != nil {
+		if _, err := tx.ExecContext(t.Context(), "INSERT INTO settings VALUES ('otra cosa', 'x')"); err != nil {
 			return err
 		}
 		return b.s.prune(t.Context(), tx)

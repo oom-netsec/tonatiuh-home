@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	CodeFile  = "primer-arranque.txt"  // el código en claro, solo para el host (instalador y «tonatiuh estado»)
-	stateFile = "primer-arranque.json" // su hash y si ya se terminó
+	CodeFile  = "first-run.txt"  // el código en claro, solo para el host (instalador y «tonatiuh estado»)
+	stateFile = "first-run.json" // su hash y si ya se terminó
 
 	alphabet       = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // sin 0, O, 1, I ni L
 	length         = 8
@@ -42,9 +42,9 @@ type attempts struct {
 
 type state struct {
 	Hash     string `json:"hash"`
-	Created  int64  `json:"creado"`
-	Finished bool   `json:"terminado"`
-	Resumed  bool   `json:"reanudado,omitempty"` // ya hay admin; solo falta el PIN
+	Created  int64  `json:"created"`
+	Finished bool   `json:"finished"`
+	Resumed  bool   `json:"resumed,omitempty"` // ya hay admin; solo falta el PIN
 }
 
 // Primer guarda el estado en su carpeta. Los fallos y la ficha viven en memoria: reiniciar el núcleo exige acceso al host.
@@ -105,8 +105,8 @@ func (p *First) Review(f func() (reopen bool, err error)) error {
 	if !p.e.Finished {
 		return nil
 	}
-	yes, err := f()
-	if err != nil || !yes {
+	si, err := f()
+	if err != nil || !si {
 		return err
 	}
 	return p.newer(true)
@@ -140,7 +140,7 @@ func (p *First) Pending() bool {
 }
 
 func done() error {
-	return fault.NotFound("El primer arranque ya se hizo").T("error.primer_arranque.hecho")
+	return fault.NotFound("El primer arranque ya se hizo").T("error.first_run.done")
 }
 
 // Reclamar cambia el código por una ficha de un uso. 5 fallos seguidos bloquean 15 minutos para todos.
@@ -151,8 +151,8 @@ func (p *First) Claim(code, origin string) (string, time.Time, error) {
 	if p.origins == nil {
 		p.origins = map[string]*attempts{}
 	}
-	or := p.origins[origin]
-	if or == nil {
+	o := p.origins[origin]
+	if o == nil {
 		for k, x := range p.origins { // bounded: the ones whose lock is over go first
 			if len(p.origins) < maxOrigins {
 				break
@@ -161,30 +161,30 @@ func (p *First) Claim(code, origin string) (string, time.Time, error) {
 				delete(p.origins, k)
 			}
 		}
-		or = &attempts{}
+		o = &attempts{}
 		if len(p.origins) < maxOrigins {
-			p.origins[origin] = or
+			p.origins[origin] = o
 		}
 	}
 	until := p.until
-	if or.until.After(until) {
-		until = or.until
+	if o.until.After(until) {
+		until = o.until
 	}
 	switch {
 	case p.e.Finished:
 		return "", time.Time{}, done()
 	case now.Before(until):
 		s := int(math.Ceil(until.Sub(now).Seconds()))
-		return "", time.Time{}, fault.TooMany("Demasiados intentos: espera %d s", s).T("error.primer_arranque.tope", "segundos", s).With(map[string]any{"segundos": s})
+		return "", time.Time{}, fault.TooMany("Demasiados intentos: espera %d s", s).T("error.first_run.limit", "seconds", s).Con(map[string]any{"seconds": s})
 	case now.Sub(time.Unix(p.e.Created, 0)) >= life:
-		return "", time.Time{}, fault.NoSession("codigo_vencido", "El código venció: crea la cuenta desde la consola, como dice el manual de instalación").T("error.primer_arranque.vencido")
+		return "", time.Time{}, fault.NoSession("code_expired", "El código venció: crea la cuenta desde la consola, como dice el manual de instalación").T("error.first_run.expired")
 	case p.token != [32]byte{} && now.Before(p.expires): // de un uso: mientras su ficha vale, ya se gastó
-		return "", time.Time{}, fault.NoSession("codigo", "Ese código no es").T("error.primer_arranque.codigo")
+		return "", time.Time{}, fault.NoSession("code", "Ese código no es").T("error.first_run.code")
 	}
 	h := sha256.Sum256([]byte(strings.ToUpper(strings.TrimSpace(code))))
 	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(h[:])), []byte(p.e.Hash)) != 1 {
-		if or.failures++; or.failures >= maxFailures {
-			or.failures, or.until = 0, now.Add(block)
+		if o.failures++; o.failures >= maxFailures {
+			o.failures, o.until = 0, now.Add(block)
 		}
 		if now.Sub(p.since) >= block {
 			p.failures, p.since = 0, now
@@ -192,9 +192,9 @@ func (p *First) Claim(code, origin string) (string, time.Time, error) {
 		if p.failures++; p.failures >= globalFailures {
 			p.failures, p.until = 0, now.Add(block)
 		}
-		return "", time.Time{}, fault.NoSession("codigo", "Ese código no es").T("error.primer_arranque.codigo")
+		return "", time.Time{}, fault.NoSession("code", "Ese código no es").T("error.first_run.code")
 	}
-	or.failures = 0
+	o.failures = 0
 	f := rand.Text() + rand.Text() // 52 caracteres base32, 260 bits
 	p.token, p.expires = sha256.Sum256([]byte(f)), now.Add(tokenLife)
 	return f, p.expires, nil
@@ -202,8 +202,8 @@ func (p *First) Claim(code, origin string) (string, time.Time, error) {
 
 // Espera: los segundos de Retry-After de un error de Reclamar; 0 si no es por el tope.
 func Wait(err error) int {
-	if f := fault.De(err); f != nil && f.HTTP == 429 {
-		s, _ := f.Detail["segundos"].(int)
+	if f := fault.From(err); f != nil && f.HTTP == 429 {
+		s, _ := f.Detail["seconds"].(int)
 		return s
 	}
 	return 0
@@ -222,7 +222,7 @@ func (p *First) validate(token string) error {
 	}
 	h := sha256.Sum256([]byte(token))
 	if p.token == [32]byte{} || subtle.ConstantTimeCompare(h[:], p.token[:]) != 1 || !p.now().Before(p.expires) {
-		return fault.NoSession("ficha", "La ficha no vale o venció: vuelve a escribir el código").T("error.primer_arranque.ficha")
+		return fault.NoSession("profile", "La ficha no vale o venció: vuelve a escribir el código").T("error.first_run.token")
 	}
 	return nil
 }
@@ -266,7 +266,7 @@ func save(folder string, e state) error {
 
 // escribir de una vez (temporal y rename), 0600.
 func write(rpath string, b []byte) error {
-	t := rpath + ".nuevo"
+	t := rpath + ".new"
 	if err := os.WriteFile(t, b, 0o600); err != nil {
 		return err
 	}

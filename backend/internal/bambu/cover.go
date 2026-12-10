@@ -47,7 +47,7 @@ type Covers struct {
 func (p *Covers) Fetch(ctx context.Context) ([]byte, error) {
 	id := p.Module.task()
 	if id == "" {
-		return nil, fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.sin_portada")
+		return nil, fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.no_cover")
 	}
 	p.mu.Lock() // una descarga a la vez: los demás esperan la misma
 	defer p.mu.Unlock()
@@ -56,7 +56,7 @@ func (p *Covers) Fetch(ctx context.Context) ([]byte, error) {
 		return p.png, p.err
 	}
 	if p.rejected {
-		return nil, fault.NotAvailable("bambu", "%v", ErrRejected).T("error.bambu.rechazada")
+		return nil, fault.NotAvailable("bambu", "%v", ErrRejected).T("error.bambu.rejected")
 	}
 	c, end := context.WithTimeout(context.WithoutCancel(ctx), fetchLimit) // que quien mira se vaya no es que la nube falle
 	defer end()
@@ -78,7 +78,7 @@ func (p *Covers) lower(ctx context.Context, id string) ([]byte, error) {
 		} `json:"hits"`
 	}
 	if json.Unmarshal(d, &l) != nil {
-		return nil, fault.NotAvailable("bambu", "La nube de Bambu contestó algo ilegible").T("error.bambu.ilegible")
+		return nil, fault.NotAvailable("bambu", "La nube de Bambu contestó algo ilegible").T("error.bambu.unreadable")
 	}
 	for _, h := range l.Hits {
 		if h.Id.String() != id || h.Serial != p.Module.Account.Serial || h.Cover == "" {
@@ -89,25 +89,25 @@ func (p *Covers) lower(ctx context.Context, id string) ([]byte, error) {
 			if err == nil {
 				p.Log.Warn("portada en un host que no está en la lista", "host", u.Hostname()) // sin la ruta: va firmada
 			}
-			return nil, fault.NotAvailable("bambu", "La portada está en un servidor no permitido").T("error.bambu.servidor")
+			return nil, fault.NotAvailable("bambu", "La portada está en un servidor no permitido").T("error.bambu.server")
 		}
 		if d, err = p.read(ctx, h.Cover, maxCover, false); err != nil {
 			return nil, err
 		}
 		c, err := png.DecodeConfig(bytes.NewReader(d))
 		if err != nil || c.Width > maxSide || c.Height > maxSide {
-			return nil, fault.NotAvailable("bambu", "La portada no es una imagen PNG válida").T("error.bambu.no_png")
+			return nil, fault.NotAvailable("bambu", "La portada no es una imagen PNG válida").T("error.bambu.not_png")
 		}
 		return d, nil
 	}
-	return nil, fault.NotFound("La nube de Bambu no tiene portada de esa tarea").T("error.bambu.sin_portada_nube")
+	return nil, fault.NotFound("La nube de Bambu no tiene portada de esa tarea").T("error.bambu.no_cloud_cover")
 }
 
 // leer nunca devuelve el error original: lleva la dirección firmada.
 func (p *Covers) read(ctx context.Context, dir string, limit int64, withToken bool) ([]byte, error) {
 	q, err := http.NewRequestWithContext(ctx, http.MethodGet, dir, nil)
 	if err != nil {
-		return nil, fault.NotAvailable("bambu", "Dirección de portada inválida").T("error.bambu.direccion")
+		return nil, fault.NotAvailable("bambu", "Dirección de portada inválida").T("error.bambu.address")
 	}
 	q.Header.Set("User-Agent", "tonatiuh")
 	if withToken {
@@ -115,22 +115,22 @@ func (p *Covers) read(ctx context.Context, dir string, limit int64, withToken bo
 	}
 	r, err := p.H.Do(q)
 	if err != nil {
-		return nil, fault.NotAvailable("bambu", "La nube de Bambu no contesta").T("error.bambu.no_contesta")
+		return nil, fault.NotAvailable("bambu", "La nube de Bambu no contesta").T("error.bambu.not_answering")
 	}
 	defer r.Body.Close()
 	if withToken && r.StatusCode == http.StatusUnauthorized {
 		p.rejected = true
-		return nil, fault.NotAvailable("bambu", "%v", ErrRejected).T("error.bambu.rechazada")
+		return nil, fault.NotAvailable("bambu", "%v", ErrRejected).T("error.bambu.rejected")
 	}
 	if r.StatusCode != http.StatusOK {
-		return nil, fault.NotAvailable("bambu", "La nube de Bambu respondió %d", r.StatusCode).T("error.bambu.respondio", "codigo", r.StatusCode)
+		return nil, fault.NotAvailable("bambu", "La nube de Bambu respondió %d", r.StatusCode).T("error.bambu.replied", "code", r.StatusCode)
 	}
 	d, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err == nil && int64(len(d)) > limit {
 		err = errors.New("demasiado grande")
 	}
 	if err != nil {
-		return nil, fault.NotAvailable("bambu", "La respuesta de la nube de Bambu se cortó o es demasiado grande").T("error.bambu.cortada")
+		return nil, fault.NotAvailable("bambu", "La respuesta de la nube de Bambu se cortó o es demasiado grande").T("error.bambu.cut_off")
 	}
 	return d, nil
 }

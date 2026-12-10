@@ -23,16 +23,16 @@ func TestTokenOutboundAndRound(t *testing.T) {
 		t.Error("sin ficha no se guarda nada", n)
 	}
 	e, err = v.Edit(t.Context(), a, e.ID, e.Revision, &New{Name: "Switch", Type: "switch", Token: NewToken{Serial: s(" EJ1 "), Purchase: s("2025-03-01"), Warranty: s("2027-03-01"), Labels: &[]string{"Sala", " sala ", "red  de   casa"},
-		Documents: &[]Document{{"Manual", "enlace", "https://ejemplo.invalid/m"}, {"Nota", "nota", "uno\ndos"}}}})
+		Documents: &[]Document{{"Manual", "link", "https://ejemplo.invalid/m"}, {"Nota", "note", "uno\ndos"}}}})
 	if err != nil || e.Serial != "EJ1" || strings.Join(e.Labels, "|") != "Sala|red de casa" || len(e.Documents) != 2 {
 		t.Fatalf("%v %+v", err, e)
 	}
-	l, err := v.Revisions(t.Context(), "equipo", e.ID, 0, 1)
+	l, err := v.Revisions(t.Context(), "device", e.ID, 0, 1)
 	if err != nil || l[0].Summary != "Cambió serie, compra, garantia, etiquetas, documentos de Switch" {
 		t.Error(err, l[0].Summary)
 	}
-	x, err := v.Written(t.Context(), e, "serie", "softwareVersion")
-	if err != nil || x["serie"].Who != "admin" || x["softwareVersion"].Who != "" {
+	x, err := v.Written(t.Context(), e, "serial", "softwareVersion")
+	if err != nil || x["serial"].Who != "admin" || x["softwareVersion"].Who != "" {
 		t.Error(x, err)
 	}
 	// lo que no se manda no cambia; lo vacío se quita
@@ -40,7 +40,7 @@ func TestTokenOutboundAndRound(t *testing.T) {
 	if err != nil || e.Serial != "EJ1" || e.Purchase == "" {
 		t.Fatalf("%v %+v", err, e)
 	}
-	if x, err := v.Written(t.Context(), e, "serie"); err != nil || x["serie"].Who != "admin" {
+	if x, err := v.Written(t.Context(), e, "serial"); err != nil || x["serial"].Who != "admin" {
 		t.Error("lo puso quien lo puso", x, err)
 	}
 	if err := v.reload(t.Context()); err != nil || v.Snapshot().Device(e.ID).Serial != "EJ1" {
@@ -51,14 +51,14 @@ func TestTokenOutboundAndRound(t *testing.T) {
 		t.Fatalf("%v %+v", err, e)
 	}
 	// se deshace como todo
-	l, _ = v.Revisions(t.Context(), "equipo", e.ID, 0, 1)
+	l, _ = v.Revisions(t.Context(), "device", e.ID, 0, 1)
 	if _, err := v.Undo(t.Context(), a, l[0].ID); err != nil || v.Snapshot().Device(e.ID).Serial != "EJ1" || len(v.Snapshot().Device(e.ID).Documents) != 2 {
 		t.Error(err)
 	}
 	if err := v.Delete(t.Context(), a, e.ID, "Switch 2"); err != nil || profilesAccount(t, b) != 0 {
 		t.Error("borrado, no deja ficha", err)
 	}
-	l, _ = v.Revisions(t.Context(), "equipo", e.ID, 0, 1)
+	l, _ = v.Revisions(t.Context(), "device", e.ID, 0, 1)
 	if _, err := v.Undo(t.Context(), a, l[0].ID); err != nil || v.Snapshot().Device(e.ID).Serial != "EJ1" {
 		t.Error(err)
 	}
@@ -69,53 +69,53 @@ func TestInvalidToken(t *testing.T) {
 	many, docs := []string{}, []Document{}
 	for i := range 13 {
 		many = append(many, string(rune('a'+i)))
-		docs = append(docs, Document{"t", "nota", "x"})
+		docs = append(docs, Document{"t", "note", "x"})
 	}
-	link := func(u string) NewToken { return NewToken{Documents: &[]Document{{"t", "enlace", u}}} }
+	link := func(u string) NewToken { return NewToken{Documents: &[]Document{{"t", "link", u}}} }
 	for n, x := range map[string]struct {
 		f       NewToken
 		keyName string
 	}{
-		"serie larga":       {NewToken{Serial: s(strings.Repeat("x", 65))}, "error.equipo.hasta"},
-		"control":           {NewToken{SoftwareVersion: s("a\x00b")}, "error.equipo.control"},
-		"30 de febrero":     {NewToken{Purchase: s("2026-02-30")}, "error.ficha.fecha"},
-		"garantía antes":    {NewToken{Purchase: s("2026-02-02"), Warranty: s("2026-02-01")}, "error.ficha.garantia"},
-		"etiqueta vacía":    {NewToken{Labels: &[]string{"  "}}, "error.ficha.etiqueta"},
-		"etiqueta larga":    {NewToken{Labels: &[]string{length}}, "error.ficha.etiqueta"},
-		"etiqueta control":  {NewToken{Labels: &[]string{"a\tb"}}, "error.ficha.etiqueta"},
-		"etiquetas":         {NewToken{Labels: &many}, "error.ficha.etiquetas"},
-		"documentos":        {NewToken{Documents: &docs}, "error.ficha.documentos"},
-		"sin título":        {NewToken{Documents: &[]Document{{" ", "nota", "x"}}}, "error.ficha.documento"},
-		"otro tipo":         {NewToken{Documents: &[]Document{{"t", "archivo", "x"}}}, "error.ficha.documento"},
-		"sin valor":         {NewToken{Documents: &[]Document{{"t", "nota", "\n"}}}, "error.ficha.documento"},
-		"javascript":        {link("javascript:alert(1)"), "error.ficha.enlace"},
-		"data":              {link("data:text/html,x"), "error.ficha.enlace"},
-		"archivo":           {link("file:///etc/passwd"), "error.ficha.enlace"},
-		"con clave":         {link("https://u:p@ejemplo.invalid"), "error.ficha.enlace"},
-		"http a internet":   {link("http://ejemplo.invalid/"), "error.ficha.enlace"},
-		"http a IP ajena":   {link("http://203.0.113.9/"), "error.ficha.enlace"},
-		"sin equipo":        {link("https:///x"), "error.ficha.enlace"},
-		"con comillas":      {link(`https://ejemplo.invalid/"x`), "error.ficha.enlace"},
-		"IP en decimal":     {link("http://134744072/"), "error.ficha.enlace"},
-		"IP en hex":         {link("http://0x08080808/"), "error.ficha.enlace"},
-		"IP en octal":       {link("http://010.8.8.8/"), "error.ficha.enlace"},
-		"IP corta":          {link("http://10.1/"), "error.ficha.enlace"},
-		"punto ideográfico": {link("http://example。com/"), "error.ficha.enlace"},
-		"punto codificado":  {link("http://example%E3%80%82com/"), "error.ficha.enlace"},
-		"IP pública .local": {link("http://8.8.8.8.local/"), "error.ficha.enlace"},
-		"solo dígitos .lan": {link("http://12345.lan/"), "error.ficha.enlace"},
-		"ñ en el nombre":    {link("http://cámara.local/"), "error.ficha.enlace"},
-		"https ideográfico": {link("https://example。com/"), "error.ficha.enlace"},
-		"https codificado":  {link("https://example%E3%80%82com/"), "error.ficha.enlace"},
-		"varios .local":     {link("http://a.b.local/"), "error.ficha.enlace"},
+		"serie larga":       {f: NewToken{Serial: s(strings.Repeat("x", 65))}, keyName: "error.device.until"},
+		"control":           {f: NewToken{SoftwareVersion: s("a\x00b")}, keyName: "error.device.control"},
+		"30 de febrero":     {f: NewToken{Purchase: s("2026-02-30")}, keyName: "error.profile.date"},
+		"garantía antes":    {f: NewToken{Purchase: s("2026-02-02"), Warranty: s("2026-02-01")}, keyName: "error.profile.warranty"},
+		"etiqueta vacía":    {f: NewToken{Labels: &[]string{"  "}}, keyName: "error.profile.label"},
+		"etiqueta larga":    {f: NewToken{Labels: &[]string{length}}, keyName: "error.profile.label"},
+		"etiqueta control":  {f: NewToken{Labels: &[]string{"a\tb"}}, keyName: "error.profile.label"},
+		"labels":            {f: NewToken{Labels: &many}, keyName: "error.profile.labels"},
+		"documents":         {f: NewToken{Documents: &docs}, keyName: "error.profile.documents"},
+		"sin título":        {f: NewToken{Documents: &[]Document{{" ", "note", "x"}}}, keyName: "error.profile.document"},
+		"otro tipo":         {f: NewToken{Documents: &[]Document{{"t", "file", "x"}}}, keyName: "error.profile.document"},
+		"sin valor":         {f: NewToken{Documents: &[]Document{{"t", "note", "\n"}}}, keyName: "error.profile.document"},
+		"javascript":        {f: link("javascript:alert(1)"), keyName: "error.profile.link"},
+		"data":              {f: link("data:text/html,x"), keyName: "error.profile.link"},
+		"file":              {f: link("file:///etc/passwd"), keyName: "error.profile.link"},
+		"con clave":         {f: link("https://u:p@ejemplo.invalid"), keyName: "error.profile.link"},
+		"http a internet":   {f: link("http://ejemplo.invalid/"), keyName: "error.profile.link"},
+		"http a IP ajena":   {f: link("http://203.0.113.9/"), keyName: "error.profile.link"},
+		"sin equipo":        {f: link("https:///x"), keyName: "error.profile.link"},
+		"con comillas":      {f: link(`https://ejemplo.invalid/"x`), keyName: "error.profile.link"},
+		"IP en decimal":     {f: link("http://134744072/"), keyName: "error.profile.link"},
+		"IP en hex":         {f: link("http://0x08080808/"), keyName: "error.profile.link"},
+		"IP en octal":       {f: link("http://010.8.8.8/"), keyName: "error.profile.link"},
+		"IP corta":          {f: link("http://10.1/"), keyName: "error.profile.link"},
+		"punto ideográfico": {f: link("http://example。com/"), keyName: "error.profile.link"},
+		"punto codificado":  {f: link("http://example%E3%80%82com/"), keyName: "error.profile.link"},
+		"IP pública .local": {f: link("http://8.8.8.8.local/"), keyName: "error.profile.link"},
+		"solo dígitos .lan": {f: link("http://12345.lan/"), keyName: "error.profile.link"},
+		"ñ en el nombre":    {f: link("http://cámara.local/"), keyName: "error.profile.link"},
+		"https ideográfico": {f: link("https://example。com/"), keyName: "error.profile.link"},
+		"https codificado":  {f: link("https://example%E3%80%82com/"), keyName: "error.profile.link"},
+		"varios .local":     {f: link("http://a.b.local/"), keyName: "error.profile.link"},
 	} {
 		var f Token
 		err := x.f.apply(&f)
-		if g := fault.De(err); g == nil || g.Text.Key != x.keyName {
+		if g := fault.From(err); g == nil || g.Text.Key != x.keyName {
 			t.Errorf("%s: %v", n, err)
 		}
 	}
-	for _, u := range []string{"https://ejemplo.invalid/a?b=c#d", "http://192.168.1.1/", "http://equipo.local:8080/x", "http://equipo/x", "http://router.lan", "https://[fd00::1]/", "http://10.0.0.1:8080/x", "http://nas-1.local/"} {
+	for _, u := range []string{"https://ejemplo.invalid/a?b=c#d", "http://192.168.1.1/", "http://equipo.local:8080/x", "http://device/x", "http://router.lan", "https://[fd00::1]/", "http://10.0.0.1:8080/x", "http://nas-1.local/"} {
 		var f Token
 		if err := link(u).apply(&f); err != nil {
 			t.Error(u, err)
@@ -143,7 +143,7 @@ func TestDaysOfWarranty(t *testing.T) {
 func TestTokenToReplace(t *testing.T) {
 	v, _ := file(t)
 	a := Actor{Who: "admin"}
-	e, err := v.Create(t.Context(), a, New{Name: "AP", Type: "ap", MACs: &[]string{"00:00:5e:00:53:04"}, Token: NewToken{Serial: s("EJ4"), Warranty: s("2027-01-01"), SoftwareVersion: s("1"), Labels: &[]string{"sala"}, Documents: &[]Document{{"t", "nota", "x"}}}})
+	e, err := v.Create(t.Context(), a, New{Name: "AP", Type: "ap", MACs: &[]string{"00:00:5e:00:53:04"}, Token: NewToken{Serial: s("EJ4"), Warranty: s("2027-01-01"), SoftwareVersion: s("1"), Labels: &[]string{"sala"}, Documents: &[]Document{{"t", "note", "x"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestDamagedToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := b.Tx(t.Context(), func(tx db.Querier) error {
-		_, err := tx.ExecContext(context.Background(), "UPDATE ajustes SET valor = '{' WHERE clave = ?", tokenKey+e.ID)
+		_, err := tx.ExecContext(context.Background(), "UPDATE settings SET value = '{' WHERE key = ?", tokenKey+e.ID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestDamagedToken(t *testing.T) {
 
 func profilesAccount(t *testing.T, b *db.Base) (n int) {
 	t.Helper()
-	if err := b.Reads().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM ajustes WHERE clave LIKE 'ficha %'").Scan(&n); err != nil {
+	if err := b.Reads().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM settings WHERE key LIKE 'profile %'").Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

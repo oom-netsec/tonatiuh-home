@@ -58,8 +58,8 @@ func secret(t *testing.T, texts ...string) {
 }
 
 func TestAccount(t *testing.T) {
-	rpath := filepath.Join(t.TempDir(), "x", "bambu-cliente")
-	s := map[string]logging.Secret{"BAMBU_UID": "1234", "BAMBU_SERIE": serial, "BAMBU_TOKEN": token}
+	rpath := filepath.Join(t.TempDir(), "x", "bambu-client")
+	s := map[string]logging.Secret{"BAMBU_UID": "1234", "BAMBU_SERIAL": serial, "BAMBU_TOKEN": token}
 	a, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, s)
 	if err != nil {
 		t.Fatal(err)
@@ -83,8 +83,8 @@ func TestAccount(t *testing.T) {
 			t.Error("aceptó", h)
 		}
 	}
-	for k, v := range map[string]logging.Secret{"BAMBU_UID": "u_1", "BAMBU_SERIE": "SERIE/+/#", "BAMBU_TOKEN": "con espacio secreta y salto\n"} {
-		m := map[string]logging.Secret{"BAMBU_UID": "1234", "BAMBU_SERIE": serial, "BAMBU_TOKEN": token}
+	for k, v := range map[string]logging.Secret{"BAMBU_UID": "u_1", "BAMBU_SERIAL": "SERIE/+/#", "BAMBU_TOKEN": "con espacio secreta y salto\n"} {
+		m := map[string]logging.Secret{"BAMBU_UID": "1234", "BAMBU_SERIAL": serial, "BAMBU_TOKEN": token}
 		m[k] = v
 		if _, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, m); err == nil {
 			t.Error("aceptó", k)
@@ -102,33 +102,33 @@ const complete = `{"print":{"gcode_state":"RUNNING","mc_percent":42,"mc_remainin
 func TestPartialAccumulates(t *testing.T) {
 	a := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	e := newState()
-	if d := e.data(a); d.Online || d.Read != nil || d.State != "desconocido" || d.AMS == nil || d.Errors == nil {
+	if d := e.data(a); d.Online || d.Read != nil || d.State != "unknown" || d.AMS == nil || d.Errors == nil {
 		t.Fatalf("%+v", d)
 	}
 	set := func(s string) reading.BambuData {
 		t.Helper()
 		if _, ok := e.apply([]byte(s), a); !ok {
-			t.Fatal("ilegible", s)
+			t.Fatal("unreadable", s)
 		}
 		return e.data(a)
 	}
 	d := set(complete)
 	j, _ := json.Marshal(d)
-	const want = `{"enLinea":true,"estado":"imprimiendo","avance":42,"capa":50,"capas":120,"restanteS":3600,"termina":"2026-01-02T04:04:05Z","tarea":"pieza","portada":true,"boquilla":{"actual":219.5,"objetivo":220},"cama":{"actual":60,"objetivo":60},"luz":true,` +
-		`"ams":[{"bandeja":1,"material":"PLA","color":"#ff0000","activa":false},{"bandeja":2,"material":"PETG","color":"#111111","activa":true}],"humedadAms":3,"errores":["Error 0300-400C","Aviso HMS_0300_0100_0001_0007"],"leido":"2026-01-02T03:04:05Z"}`
+	const want = `{"online":true,"state":"printing","progress":42,"layer":50,"layers":120,"remainingS":3600,"ends":"2026-01-02T04:04:05Z","task":"pieza","cover":true,"nozzle":{"current":219.5,"target":220},"bed":{"current":60,"target":60},"light":true,` +
+		`"ams":[{"tray":1,"material":"PLA","color":"#ff0000","active":false},{"tray":2,"material":"PETG","color":"#111111","active":true}],"amsHumidity":3,"errors":["Error 0300-400C","Aviso HMS_0300_0100_0001_0007"],"read":"2026-01-02T03:04:05Z"}`
 	if string(j) != want {
 		t.Fatalf("\n%s\n%s", j, want)
 	}
 	a = a.Add(time.Minute)
 	d = set(`{"print":{"mc_percent":43,"mc_remaining_time":"59","nozzle_temper":"no sé","ams":{"tray_now":"0"}}}`)
-	if *d.Progress != 43 || *d.RemainingS != 3540 || d.Nozzle.Current != 219.5 || !*d.Light || len(d.AMS) != 2 || !d.AMS[0].Active || *d.Task != "pieza" || d.Ends.Minute() != 4 {
+	if *d.Progress != 43 || *d.RemainingS != 3540 || d.Nozzle.Current != 219.5 || !*d.Light || len(d.AMS) != 2 || !d.AMS[0].Active || *d.Task != "piece" || d.Ends.Minute() != 4 {
 		t.Fatalf("reemplazó en vez de acumular: %+v", d)
 	}
 	d = set(`{"print":{"print_error":0,"hms":[],"lights_report":[{"node":"chamber_light","mode":"off"}],"ams":{"ams":[{"id":"0","tray":[{"id":"1"}]}]}}}`)
 	if len(d.Errors) != 0 || *d.Light || len(d.AMS) != 1 {
 		t.Fatalf("%+v", d)
 	}
-	if d = set(`{"print":{"gcode_state":"FINISH","task_id":"0"}}`); d.State != "terminada" || d.RemainingS != nil || d.Ends != nil || d.Cover {
+	if d = set(`{"print":{"gcode_state":"FINISH","task_id":"0"}}`); d.State != "finished" || d.RemainingS != nil || d.Ends != nil || d.Cover {
 		t.Fatalf("%+v", d)
 	}
 	if d = set(`{"event":{"event":"client.disconnected"}}`); d.Online {
@@ -209,7 +209,7 @@ func TestModuleSubscribesAsksAndReconnects(t *testing.T) {
 	ended := make(chan error, 1)
 	run := func() { go func() { ended <- m.Run(c, nil, r.set) }() }
 	run()
-	until(t, "primera entrega", func() bool { n, d, _ := r.last(); return n > 0 && *d.Task == "pieza" })
+	until(t, "primera entrega", func() bool { n, d, _ := r.last(); return n > 0 && *d.Task == "piece" })
 	b.View(func() {
 		p := b.Published["device/"+serial+"/request"]
 		if b.User != "u_1234" || b.Password != token || b.ClientID != m.Account.ClientID || len(b.Topics) != 1 || b.Topics[0] != "device/"+serial+"/report" || len(p) != 1 || p[0] != requestAll || len(b.Published) != 1 {
@@ -229,7 +229,7 @@ func TestModuleSubscribesAsksAndReconnects(t *testing.T) {
 	}
 	secret(t, err.Error())
 	run() // lo que hace el motor
-	until(t, "conserva lo sabido al reconectar", func() bool { _, d, _ := r.last(); return d.Progress != nil && *d.Progress == 90 && *d.Task == "pieza" })
+	until(t, "conserva lo sabido al reconectar", func() bool { _, d, _ := r.last(); return d.Progress != nil && *d.Progress == 90 && *d.Task == "piece" })
 	end()
 	<-ended
 }
@@ -341,29 +341,29 @@ func TestLight(t *testing.T) {
 		b *fakebroker.Broker
 		e error
 	}{
-		"confirmada": {responds(func(n, _ string) string {
+		"confirmada": {b: responds(func(n, _ string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"` + n + `","result":"success"}}`
-		}), nil},
-		"por reporte": {responds(func(_, m string) string {
+		}), e: nil},
+		"por reporte": {b: responds(func(_, m string) string {
 			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"` + m + `"}]}}`
-		}), nil},
-		"negada": {responds(func(n, _ string) string {
+		}), e: nil},
+		"negada": {b: responds(func(n, _ string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"` + n + `","result":"failed"}}`
-		}), ErrDenied},
-		"de otro": {responds(func(string, string) string {
+		}), e: ErrDenied},
+		"de otro": {b: responds(func(string, string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"x","result":"success"}}`
-		}), ErrNoConfirm},
-		"al revés": {responds(func(string, string) string {
-			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"otro"}]}}`
-		}), ErrNoConfirm},
-		"rechazada": {&fakebroker.Broker{Code: 5}, ErrRejected},
+		}), e: ErrNoConfirm},
+		"al revés": {b: responds(func(string, string) string {
+			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"other"}]}}`
+		}), e: ErrNoConfirm},
+		"rejected": {b: &fakebroker.Broker{Code: 5}, e: ErrRejected},
 	} {
-		for _, yes := range []bool{true, false} {
+		for _, si := range []bool{true, false} {
 			c, end := context.WithTimeout(ctx, 500*time.Millisecond)
-			err := cloud(t, x.b).Light(c, yes)
+			err := cloud(t, x.b).Light(c, si)
 			end()
 			if !errors.Is(err, x.e) || x.e == nil && err != nil {
-				t.Error(name, yes, err)
+				t.Error(name, si, err)
 			}
 			if err != nil {
 				secret(t, err.Error())
@@ -452,7 +452,7 @@ func TestCover(t *testing.T) {
 		t.Fatal("tarea nueva, portada nueva", err, x.requested())
 	}
 	p.Module.e.apply([]byte(`{"print":{"task_id":"0"}}`), time.Now())
-	if _, err := p.Fetch(ctx); fault.De(err) == nil || fault.De(err).HTTP != 404 || len(x.requested()) != 4 {
+	if _, err := p.Fetch(ctx); fault.From(err) == nil || fault.From(err).HTTP != 404 || len(x.requested()) != 4 {
 		t.Fatal(err)
 	}
 }
@@ -477,26 +477,26 @@ func TestBadCover(t *testing.T) {
 		requested int
 		http      int
 	}{
-		"host ajeno":      {&store{cover: "https://ajeno.test/a.png?firma=secreta"}, 1, 503},
-		"host parecido":   {&store{cover: "https://public-cdn.bblmw.com.ajeno.test/a.png"}, 1, 503},
-		"casa":            {&store{cover: "https://127.0.0.1/a.png"}, 1, 503},
-		"otra región":     {&store{cover: "https://or-cloud-model-prod.s3.us-east-1.amazonaws.com/a.png"}, 1, 503},
-		"otro bucket":     {&store{cover: "https://ajeno.s3.us-west-2.amazonaws.com/or-cloud-model-prod/a.png"}, 1, 503},
-		"otro puerto":     {&store{cover: "https://public-cdn.bblmw.com:8443/a.png"}, 1, 503},
-		"con usuario":     {&store{cover: "https://public-cdn.bblmw.com@ajeno.test/a.png"}, 1, 503},
-		"sin cifrar":      {&store{cover: "http://public-cdn.bblmw.com/a.png", body: img(t, 9)}, 1, 503},
-		"sin portada":     {&store{}, 1, 404},
-		"redirige":        {&store{cover: good, state: 302}, 1, 503},
-		"enorme":          {&store{cover: good, body: append(img(t, 9), make([]byte, maxCover)...)}, 2, 503},
-		"lado enorme":     {&store{cover: good, body: img(t, maxSide+1)}, 2, 503},
-		"no es imagen":    {&store{cover: good, body: []byte("<svg onload=alert(1)>")}, 2, 503},
-		"token rechazado": {&store{cover: good, state: 401}, 1, 503},
+		"host ajeno":      {x: &store{cover: "https://ajeno.test/a.png?firma=secreta"}, requested: 1, http: 503},
+		"host parecido":   {x: &store{cover: "https://public-cdn.bblmw.com.ajeno.test/a.png"}, requested: 1, http: 503},
+		"home":            {x: &store{cover: "https://127.0.0.1/a.png"}, requested: 1, http: 503},
+		"otra región":     {x: &store{cover: "https://or-cloud-model-prod.s3.us-east-1.amazonaws.com/a.png"}, requested: 1, http: 503},
+		"otro bucket":     {x: &store{cover: "https://ajeno.s3.us-west-2.amazonaws.com/or-cloud-model-prod/a.png"}, requested: 1, http: 503},
+		"otro puerto":     {x: &store{cover: "https://public-cdn.bblmw.com:8443/a.png"}, requested: 1, http: 503},
+		"con usuario":     {x: &store{cover: "https://public-cdn.bblmw.com@ajeno.test/a.png"}, requested: 1, http: 503},
+		"sin cifrar":      {x: &store{cover: "http://public-cdn.bblmw.com/a.png", body: img(t, 9)}, requested: 1, http: 503},
+		"sin portada":     {x: &store{}, requested: 1, http: 404},
+		"redirige":        {x: &store{cover: good, state: 302}, requested: 1, http: 503},
+		"enorme":          {x: &store{cover: good, body: append(img(t, 9), make([]byte, maxCover)...)}, requested: 2, http: 503},
+		"lado enorme":     {x: &store{cover: good, body: img(t, maxSide+1)}, requested: 2, http: 503},
+		"no es imagen":    {x: &store{cover: good, body: []byte("<svg onload=alert(1)>")}, requested: 2, http: 503},
+		"token rechazado": {x: &store{cover: good, state: 401}, requested: 1, http: 503},
 	} {
 		var b bytes.Buffer
 		p, a := covers(t, c.x, slog.New(slog.NewTextHandler(&b, nil)))
 		for range 3 { // tras fallar no insiste
 			d, err := p.Fetch(ctx)
-			if f := fault.De(err); d != nil || f == nil || f.HTTP != c.http {
+			if f := fault.From(err); d != nil || f == nil || f.HTTP != c.http {
 				t.Error(name, err)
 				continue
 			}

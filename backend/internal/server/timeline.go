@@ -27,7 +27,7 @@ const (
 
 var timelineDevices = []string{"switch", "ewc"}
 
-var timelineTypes = []string{"accion", "plan", "sesion", "renglones", "guardado", "inventario", "efecto", "version"}
+var timelineTypes = []string{"action", "plan", "session", "lines", "saved", "inventory", "effect", "version"}
 
 // configs recuerda los avisos de configuración de cada día ya cerrado: un mes de syslog no se vuelve a descomprimir.
 type configs struct {
@@ -61,9 +61,9 @@ func (c *configs) between(ctx context.Context, folder string, since, until, now,
 				c.days[k] = x
 			}
 		}
-		for _, and := range x {
-			if !and.When.Before(since) && !and.When.After(until) {
-				l = append(l, and)
+		for _, y := range x {
+			if !y.When.Before(since) && !y.When.After(until) {
+				l = append(l, y)
 			}
 		}
 		wasRead = day
@@ -109,7 +109,7 @@ func (s *Server) segment(ctx context.Context, ini, end, limit time.Time) ([]time
 			since = suelo
 		}
 		for _, e := range timelineDevices {
-			l, err := s.Book.De(ctx, "respaldo: tomar", e, since)
+			l, err := s.Book.From(ctx, "backup: take", e, since)
 			if err != nil {
 				return nil, err
 			}
@@ -156,13 +156,13 @@ func (s *Server) segment(ctx context.Context, ini, end, limit time.Time) ([]time
 		for _, r := range rs {
 			f.Revisions = append(f.Revisions, timeline.Revision{ID: r.ID, Who: r.Who, Summary: r.Summary, When: r.When})
 		}
-		is, err := s.Series.Events(ctx, series.EventsFilter{Since: ini.Add(-timelineMargin).Unix(), Until: end.Add(timelineMargin).Unix(), Types: []string{"puerto", "velocidad", "poe"}, Ascending: true})
+		es, err := s.Series.Events(ctx, series.EventsFilter{Since: ini.Add(-timelineMargin).Unix(), Until: end.Add(timelineMargin).Unix(), Types: []string{"port", "speed", "poe"}, Ascending: true})
 		if err != nil {
 			return nil, err
 		}
-		for _, e := range is {
+		for _, e := range es {
 			if strings.HasPrefix(e.Object, "Gi") {
-				f.Effects = append(f.Effects, timeline.Effect{N: e.N, Port: e.Object, De: or(e.De, "?"), A: or(e.A, "?"), When: date(e.TS)})
+				f.Effects = append(f.Effects, timeline.Effect{N: e.N, Port: e.Object, From: o(e.From, "?"), A: o(e.A, "?"), When: date(e.TS)})
 			}
 		}
 		l := timeline.Join(f)
@@ -182,11 +182,11 @@ func (s *Server) Timeline(ctx context.Context, q api.TimelineRequestObject) (api
 		suelo = p.Since.UTC()
 	}
 	after := "" // el último que ya se entregó, de ese mismo momento
-	if c := or(p.Cursor, ""); c != "" {
+	if c := o(p.Cursor, ""); c != "" {
 		moment, id, there := strings.Cut(c, "~")
 		n, err := strconv.ParseInt(moment, 10, 64)
 		if err != nil || !there || n <= 0 {
-			return nil, fault.Invalid("cursor", "Cursor inválido").T("error.peticion.cursor")
+			return nil, fault.Invalid("cursor", "Cursor inválido").T("error.request.cursor")
 		}
 		t := time.Unix(0, n).UTC()
 		if id != "" {
@@ -205,7 +205,7 @@ func (s *Server) Timeline(ctx context.Context, q api.TimelineRequestObject) (api
 			r.ComparableSince = t
 		}
 	}
-	bound := or(p.Limit, 100)
+	bound := o(p.Limit, 100)
 	limit := time.Now().Add(timelineLimit)
 	for n := 0; len(r.Data) == 0 && end.After(suelo) && (n == 0 || time.Now().Before(limit)); n++ {
 		ini := end.Add(-timelineWindow)
@@ -227,7 +227,7 @@ func (s *Server) Timeline(ctx context.Context, q api.TimelineRequestObject) (api
 			if after != "" && c.Order().Add(1).Equal(end) && c.ID >= after { // los de ese momento ya entregados
 				continue
 			}
-			if !passes(c, p) || c.T.Key == "linea.version.serie" && de(ctx).ses.Role != sessions.Admin {
+			if !passes(c, p) || c.T.Key == "timeline.version.serial" && de(ctx).ses.Role != sessions.Admin {
 				continue
 			}
 			x, err := apiChange(c)
@@ -268,10 +268,10 @@ func passes(c timeline.Change, p api.TimelineParams) bool {
 	if p.Device != nil && string(*p.Device) != c.Device || p.Who != nil && !slices.ContainsFunc(who(c), func(q string) bool { return q == *p.Who }) {
 		return false
 	}
-	if t := string(or(p.Type, "")); t != "" && t != c.Type || t == "" && c.Type == "efecto" {
+	if t := string(o(p.Type, "")); t != "" && t != c.Type || t == "" && c.Type == "effect" {
 		return false
 	}
-	searches := strings.ToLower(strings.TrimSpace(or(p.Q, "")))
+	searches := strings.ToLower(strings.TrimSpace(o(p.Q, "")))
 	if searches == "" {
 		return true
 	}
@@ -296,26 +296,26 @@ func passes(c timeline.Change, p api.TimelineParams) bool {
 
 func apiChange(c timeline.Change) (api.TimelineChange, error) {
 	list := func() []map[string]any { return []map[string]any{} }
-	or, ca, bl, not, in := list(), list(), list(), list(), list()
+	or, ca, bl, no, en := list(), list(), list(), list(), list()
 	for _, x := range c.Origins {
-		or = append(or, map[string]any{"tipo": x.Type, "ref": x.Ref, "cuando": x.When})
+		or = append(or, map[string]any{"type": x.Type, "ref": x.Ref, "when": x.When})
 	}
 	for _, x := range c.Candidates {
-		ca = append(ca, map[string]any{"quien": x.Who, "desde": x.Since, "cuando": x.When})
+		ca = append(ca, map[string]any{"who": x.Who, "since": x.Since, "when": x.When})
 	}
 	for _, x := range c.Blocks {
 		fs := list()
 		for _, f := range x.Rows {
 			fs = append(fs, map[string]any{"t": f.T, "a": f.A, "b": f.B, "na": f.NA, "nb": f.NB})
 		}
-		bl = append(bl, map[string]any{"bloque": x.Name, "filas": fs})
+		bl = append(bl, map[string]any{"block": x.Name, "rows": fs})
 	}
 	for _, x := range c.Unknown {
-		not = append(not, map[string]any{"campo": x.Field, "motivo": x.Reason, "textos": inAPI(texts.Texts{"motivo": x.T})})
+		no = append(no, map[string]any{"field": x.Field, "reason": x.Reason, "texts": inAPI(texts.Texts{"reason": x.T})})
 	}
 	for _, x := range c.Linked {
-		in = append(in, map[string]any{"cuando": x.When, "tipo": x.Type, "puerto": text(x.Port), "texto": x.Text, "textos": inAPI(texts.Texts{"texto": x.T})})
+		en = append(en, map[string]any{"when": x.When, "type": x.Type, "port": text(x.Port), "text": x.Text, "texts": inAPI(texts.Texts{"text": x.T})})
 	}
-	return pass[api.TimelineChange](map[string]any{"id": c.ID, "cuando": c.When.UTC(), "hasta": c.Until, "equipo": c.Device, "equipoId": text(c.DeviceID), "carril": c.Lane, "tipo": c.Type, "que": c.What, "quien": c.Who, "desde": c.Since, "puerto": text(c.Port),
-		"origenes": or, "candidatos": ca, "quedoIgual": c.Same, "sinComprobar": c.NoCheck, "bloques": bl, "corta": c.Cuts, "respaldoA": text(c.A), "respaldoB": text(c.B), "noSeSabe": not, "enlazados": in, "textos": inAPI(texts.Texts{"que": c.T})})
+	return pass[api.TimelineChange](map[string]any{"id": c.ID, "when": c.When.UTC(), "until": c.Until, "device": c.Device, "deviceId": text(c.DeviceID), "lane": c.Lane, "type": c.Type, "what": c.What, "who": c.Who, "since": c.Since, "port": text(c.Port),
+		"origins": or, "candidates": ca, "unchanged": c.Same, "unchecked": c.NoCheck, "blocks": bl, "cuts": c.Cuts, "backupA": text(c.A), "backupB": text(c.B), "unknown": no, "linked": en, "texts": inAPI(texts.Texts{"what": c.T})})
 }

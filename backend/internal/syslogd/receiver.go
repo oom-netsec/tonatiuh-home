@@ -106,8 +106,8 @@ func (c slot) add(t time.Time) slot {
 // Un CONFIG_I no cuenta en el cupo ni en el tope del día de lo demás (B4): una ráfaga con la IP del switch no lo tira. Tiene su propio
 // tope por emisor y por minuto: una ráfaga de CONFIG_I falsos solo ciega ese minuto y no llena el disco; se dice cuándo, para Salud.
 func (r *Receiver) arrives(d []byte, de net.Addr, t time.Time, senders []reading.Sender) error {
-	u, is := de.(*net.UDPAddr)
-	if !is {
+	u, es := de.(*net.UDPAddr)
+	if !es {
 		return nil
 	}
 	ip, device := u.IP.String(), ""

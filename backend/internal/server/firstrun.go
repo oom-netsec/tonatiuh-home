@@ -24,14 +24,14 @@ import (
 )
 
 // ArchivoAjustes: lo que se contestó en el primer arranque, en la carpeta de datos. El recolector lo lee para encender velocidad.
-const SettingsFile = "ajustes.json"
+const SettingsFile = "settings.json"
 
 // Ajustes de la instalación (0.1).
 type Settings struct {
-	Language string `json:"idioma"`
-	Speed    bool   `json:"velocidad"`
-	Provider string `json:"proveedor,omitempty"`
-	Home     string `json:"casa,omitempty"`
+	Language string `json:"language"`
+	Speed    bool   `json:"speed"`
+	Provider string `json:"provider,omitempty"`
+	Home     string `json:"home,omitempty"`
 }
 
 func (s *Server) settingsPath() string {
@@ -50,7 +50,7 @@ func (s *Server) settings() (a Settings) {
 func (s *Server) caFingerprint() (string, error) {
 	b, err := readCA(s.c.CA)
 	if err != nil {
-		return "", fault.NotAvailable("sin_datos", "Todavía no hay CA local: espera a que arranque la puerta").T("error.sin_datos.ca")
+		return "", fault.NotAvailable("no_data", "Todavía no hay CA local: espera a que arranque la puerta").T("error.no_data.ca")
 	}
 	if p, _ := pem.Decode(b); p != nil {
 		b = p.Bytes
@@ -80,7 +80,7 @@ func (s *Server) ClaimFirstRun(ctx context.Context, q api.ClaimFirstRunRequestOb
 // se reusa, y el PIN va al final porque fijarlo dos veces da 409.
 func (s *Server) FinishFirstRun(ctx context.Context, q api.FinishFirstRunRequestObject) (api.FinishFirstRunResponseObject, error) {
 	b := q.Body
-	a := Settings{Language: "en", Speed: true, Provider: or(b.Provider, ""), Home: or(b.Home, "")}
+	a := Settings{Language: "en", Speed: true, Provider: o(b.Provider, ""), Home: o(b.Home, "")}
 	if b.Language != nil {
 		a.Language = string(*b.Language)
 	}
@@ -166,5 +166,5 @@ func (s *Server) MoveSettings(ctx context.Context) error {
 	if err := atomic.Write(newer, b, 0o640); err != nil {
 		return err
 	}
-	return s.Book.Append(ctx, auditlog.AuditEntry{Who: "núcleo", Since: "núcleo", What: "ajustes movidos", OK: true, Detail: "de " + old + " a " + newer})
+	return s.Book.Append(ctx, auditlog.AuditEntry{Who: "core", Since: "core", What: "ajustes movidos", OK: true, Detail: "de " + old + " a " + newer})
 }

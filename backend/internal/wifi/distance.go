@@ -32,7 +32,7 @@ func realDistance(a, b inventory.Location, floors []inventory.Floor) (float64, b
 	for _, p := range floors[min(i, j):max(i, j)] {
 		dz += float64(p.HeightCm)
 	}
-	return math.Sqrt((a.X-b.X)*(a.X-b.X) + (a.And-b.And)*(a.And-b.And) + dz*dz), true
+	return math.Sqrt((a.X-b.X)*(a.X-b.X) + (a.Y-b.Y)*(a.Y-b.Y) + dz*dz), true
 }
 
 type point struct{ rssi, cm float64 }
@@ -109,12 +109,12 @@ func Map(f *inventory.Snapshot, clients []reading.Client, rssi func(reading.Clie
 		if e.NetworkRole.AP == nil || e.Location == nil {
 			continue
 		}
-		a := APMap{AP: *e.NetworkRole.AP, Location: *e.Location, Source: "propia"}
+		a := APMap{AP: *e.NetworkRole.AP, Location: *e.Location, Source: "own"}
 		var n int
 		if a.P0, a.N, n = calibrate(byAP[a.AP]); n == 0 {
-			a.P0, a.N, a.Source = cp0, cn, "tipica"
+			a.P0, a.N, a.Source = cp0, cn, "typical"
 			if cusados > 0 {
-				a.Source = "casa"
+				a.Source = "home"
 			}
 		}
 		cal[a.AP] = a
@@ -140,16 +140,16 @@ func Map(f *inventory.Snapshot, clients []reading.Client, rssi func(reading.Clie
 func SNRQuality(snr float64) string {
 	switch {
 	case snr >= 25:
-		return "buena"
+		return "good"
 	case snr >= 15:
 		return "regular"
 	}
-	return "mala"
+	return "bad"
 }
 
 // Peor de dos calidades; vacía si faltan las dos.
 func Worst(a, b string) string {
-	order := map[string]int{"": 0, "buena": 1, "regular": 2, "mala": 3}
+	order := map[string]int{"": 0, "good": 1, "regular": 2, "bad": 3}
 	if order[b] > order[a] {
 		return b
 	}
@@ -160,9 +160,9 @@ func Worst(a, b string) string {
 func Quality(rssi float64) string {
 	switch {
 	case rssi >= -67:
-		return "buena"
+		return "good"
 	case rssi >= -75:
 		return "regular"
 	}
-	return "mala"
+	return "bad"
 }

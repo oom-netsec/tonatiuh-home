@@ -22,19 +22,19 @@ func svg(t *testing.T, s string) string {
 // Una prueba por defensa del saneado del SVG: cada una muere si se quita la suya.
 func TestSvgWithoutNothingThatLoadsOrRuns(t *testing.T) {
 	cases := []struct{ enters, notExits, continues string }{
-		{`<svg><rect fill="url(http://192.0.2.1/x)" stroke="red"/></svg>`, "url(", `stroke="red"`},
-		{`<svg><rect fill="javascript:alert(1)" stroke="red"/></svg>`, "javascript", `stroke="red"`},
-		{`<svg><rect fill="data:text/html,x" stroke="red"/></svg>`, "data:", `stroke="red"`},
-		{`<svg><rect fill="expression(alert(1))" stroke="red"/></svg>`, "expression", `stroke="red"`},
-		{`<svg xmlns:x="urn:x"><rect x:fill="blue" stroke="red"/></svg>`, "blue", `stroke="red"`}, // un atributo con espacio de nombres no pasa
-		{`<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="javascript:x"><text>Sala</text></a></svg>`, "href", "Sala"},
-		{`<svg><image href="http://192.0.2.1/x.png" width="9"/><rect/></svg>`, "image", "<rect"},
-		{`<svg><script>alert(1)</script><rect/></svg>`, "alert", "<rect"},
-		{`<svg onload="alert(1)"><rect onclick="x()"/></svg>`, "alert", "<rect"},
-		{`<svg><foreignObject><div>hola</div></foreignObject><rect/></svg>`, "hola", "<rect"},
-		{`<svg><style>rect{fill:url(x)}</style><rect/></svg>`, "fill:", "<rect"},
-		{`<svg><use href="#a"/><rect/></svg>`, "use", "<rect"},
-		{`<svg><!-- nota --><?proc x?><rect/></svg>`, "nota", "<rect"},
+		{enters: `<svg><rect fill="url(http://192.0.2.1/x)" stroke="red"/></svg>`, notExits: "url(", continues: `stroke="red"`},
+		{enters: `<svg><rect fill="javascript:alert(1)" stroke="red"/></svg>`, notExits: "javascript", continues: `stroke="red"`},
+		{enters: `<svg><rect fill="data:text/html,x" stroke="red"/></svg>`, notExits: "data:", continues: `stroke="red"`},
+		{enters: `<svg><rect fill="expression(alert(1))" stroke="red"/></svg>`, notExits: "expression", continues: `stroke="red"`},
+		{enters: `<svg xmlns:x="urn:x"><rect x:fill="blue" stroke="red"/></svg>`, notExits: "blue", continues: `stroke="red"`}, // un atributo con espacio de nombres no pasa
+		{enters: `<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="javascript:x"><text>Sala</text></a></svg>`, notExits: "href", continues: "Sala"},
+		{enters: `<svg><image href="http://192.0.2.1/x.png" width="9"/><rect/></svg>`, notExits: "image", continues: "<rect"},
+		{enters: `<svg><script>alert(1)</script><rect/></svg>`, notExits: "alert", continues: "<rect"},
+		{enters: `<svg onload="alert(1)"><rect onclick="x()"/></svg>`, notExits: "alert", continues: "<rect"},
+		{enters: `<svg><foreignObject><div>hola</div></foreignObject><rect/></svg>`, notExits: "hola", continues: "<rect"},
+		{enters: `<svg><style>rect{fill:url(x)}</style><rect/></svg>`, notExits: "fill:", continues: "<rect"},
+		{enters: `<svg><use href="#a"/><rect/></svg>`, notExits: "use", continues: "<rect"},
+		{enters: `<svg><!-- nota --><?proc x?><rect/></svg>`, notExits: "note", continues: "<rect"},
 	}
 	for _, c := range cases {
 		s := svg(t, c.enters)

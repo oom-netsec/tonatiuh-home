@@ -31,7 +31,7 @@ var (
 )
 
 // temporalPrevio empieza el nombre de lo que se está importando; si se corta, Ordenar lo quita.
-const previousTemporary = ".previo-"
+const previousTemporary = ".previous-"
 
 var errNotFits = errors.New("no cabe en el tope")
 
@@ -148,7 +148,7 @@ func previousDays(root *os.Root, now time.Time) (l []previousDay, skipped []stri
 			}
 		}
 	}
-	slices.SortStableFunc(l, func(x, and previousDay) int { return strings.Compare(and.date, x.date) })
+	slices.SortStableFunc(l, func(x, y previousDay) int { return strings.Compare(y.date, x.date) })
 	return l, skipped, nil
 }
 

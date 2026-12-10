@@ -49,7 +49,7 @@ func (b *bench) restarts() {
 	}
 	s.Name = func(e string) (string, string) {
 		if e == ap {
-			return "AP Norte", "otro"
+			return "AP Norte", "other"
 		}
 		return "Switch", "switch"
 	}
@@ -63,7 +63,7 @@ func (b *bench) reads(v reading.Version) *Read {
 		v.Read = b.now
 	}
 	b.s.Receive(b.t.Context(), []reading.Version{v})
-	return b.s.De(ap)
+	return b.s.From(ap)
 }
 
 func TestHistory(t *testing.T) {
@@ -84,7 +84,7 @@ func TestHistory(t *testing.T) {
 	}
 	b.restarts() // lo sabido sobrevive
 	b.now = b.now.Add(6 * time.Hour)
-	x = b.reads(reading.Version{Version: "17.15.6", Serial: "EJ1", OS: "IOS XE"})
+	x = b.reads(reading.Version{Version: "17.15.6", Serial: "EJ1", SO: "IOS XE"})
 	if len(x.Changes) != 1 || x.Changes[0].Before != "17.15.5" || x.Changes[0].After != "17.15.6" || x.Changes[0].Field != "version" || !x.Changes[0].When.Equal(seen) || !x.Changes[0].Until.Equal(b.now) || !x.First.Equal(b.now) {
 		t.Fatalf("%+v", x)
 	}
@@ -92,11 +92,11 @@ func TestHistory(t *testing.T) {
 		t.Error(b.notices)
 	}
 	b.restarts()
-	if and := b.s.De(ap); len(and.Changes) != 1 || and.Changes[0].ID != x.Changes[0].ID {
-		t.Fatalf("%+v", and)
+	if y := b.s.From(ap); len(y.Changes) != 1 || y.Changes[0].ID != x.Changes[0].ID {
+		t.Fatalf("%+v", y)
 	}
 	l := b.s.Between(b.now.Add(-time.Minute), b.now.Add(time.Minute))
-	if len(l) != 1 || l[0].Who != nil || l[0].Type != "version" || l[0].Lane != "otros" || l[0].DeviceID != ap || l[0].Device != "otro" || l[0].Unknown[0].Field != "quien" || l[0].What != "Se vio otra versión en AP Norte: 17.15.5 → 17.15.6" {
+	if len(l) != 1 || l[0].Who != nil || l[0].Type != "version" || l[0].Lane != "others" || l[0].DeviceID != ap || l[0].Device != "other" || l[0].Unknown[0].Field != "who" || l[0].What != "Se vio otra versión en AP Norte: 17.15.5 → 17.15.6" {
 		t.Errorf("%+v", l)
 	}
 	if l := b.s.Between(b.now.Add(time.Minute), b.now.Add(time.Hour)); len(l) != 0 {
@@ -118,11 +118,11 @@ func TestNotAttributes(t *testing.T) {
 		{IP: "192.0.2.4", Source: "snmp", Read: b.now},
 		{IP: "192.0.2.4", Version: "1", Source: "snmp", Read: b.now.Add(time.Hour)},
 	})
-	if x := b.s.De(ap); x != nil {
+	if x := b.s.From(ap); x != nil {
 		t.Errorf("%+v", x)
 	}
-	b.s.Receive(t.Context(), []reading.Version{{Version: "6.6", Source: "sistema", Read: b.now}})
-	if x := b.s.De(sw); x == nil || x.Source != "sistema" {
+	b.s.Receive(t.Context(), []reading.Version{{Version: "6.6", Source: "system", Read: b.now}})
+	if x := b.s.From(sw); x == nil || x.Source != "system" {
 		t.Errorf("%+v", x)
 	}
 }
@@ -144,8 +144,8 @@ func TestOldAndHour(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 	b.restarts()
-	if and := b.s.De(ap); !and.Last.Equal(b.now) {
-		t.Errorf("%+v", and)
+	if y := b.s.From(ap); !y.Last.Equal(b.now) {
+		t.Errorf("%+v", y)
 	}
 }
 
@@ -153,7 +153,7 @@ func TestOldAndHour(t *testing.T) {
 func TestFewWrites(t *testing.T) {
 	b := newer(t)
 	reads := func() (v string) {
-		if err := b.op.Reads().QueryRowContext(t.Context(), "SELECT valor FROM ajustes WHERE clave = ?", keyName+ap).Scan(&v); err != nil {
+		if err := b.op.Reads().QueryRowContext(t.Context(), "SELECT value FROM settings WHERE key = ?", keyName+ap).Scan(&v); err != nil {
 			t.Fatal(err)
 		}
 		return v
@@ -167,7 +167,7 @@ func TestFewWrites(t *testing.T) {
 	if reads() != before {
 		t.Error("escribió")
 	}
-	if !b.s.De(ap).Last.Equal(b.now) {
+	if !b.s.From(ap).Last.Equal(b.now) {
 		t.Error("en memoria sí se sabe")
 	}
 	b.now = b.now.Add(5 * time.Minute)
@@ -179,7 +179,7 @@ func TestFewWrites(t *testing.T) {
 		b.now = b.now.Add(5 * time.Hour) // sin llegar al tope del día
 		b.reads(reading.Version{Version: strings.Repeat("x", 1+i%2)})
 	}
-	if x := b.s.De(ap); len(x.Changes) != maxChanges || !x.Changes[0].Until.Equal(b.now) {
+	if x := b.s.From(ap); len(x.Changes) != maxChanges || !x.Changes[0].Until.Equal(b.now) {
 		t.Error(len(x.Changes))
 	}
 }
@@ -187,7 +187,7 @@ func TestFewWrites(t *testing.T) {
 func TestDamaged(t *testing.T) {
 	b := newer(t)
 	if err := b.op.Tx(t.Context(), func(tx db.Querier) error {
-		_, err := tx.ExecContext(t.Context(), "INSERT INTO ajustes VALUES (?, '{')", keyName+ap)
+		_, err := tx.ExecContext(t.Context(), "INSERT INTO settings VALUES (?, '{')", keyName+ap)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -205,7 +205,7 @@ func TestOscillates(t *testing.T) {
 		b.now = b.now.Add(10 * time.Minute)
 		b.reads(reading.Version{Version: []string{"1", "2"}[i%2]})
 	}
-	x := b.s.De(ap)
+	x := b.s.From(ap)
 	if len(x.Changes) != maxByDay || x.Now["version"] != "2" {
 		t.Fatalf("%d %+v", len(x.Changes), x.Now)
 	}
@@ -219,7 +219,7 @@ func TestOscillates(t *testing.T) {
 func TestOfACameraOnvif(t *testing.T) {
 	b := newer(t)
 	b.s.Receive(t.Context(), []reading.Version{{IP: "192.0.2.4", Model: "IPC-1", Version: "V2.1", Source: reading.ByONVIF, Read: b.now}})
-	if l := b.s.De(ap); l == nil || l.Source != "onvif" || l.Now["version"] != "V2.1" {
+	if l := b.s.From(ap); l == nil || l.Source != "onvif" || l.Now["version"] != "V2.1" {
 		t.Fatalf("%+v", l)
 	}
 }
@@ -227,16 +227,16 @@ func TestOfACameraOnvif(t *testing.T) {
 // Por agente: el equipo viene con la versión, sin casar por IP; con otra fuente, el equipo que traiga no cuenta.
 func TestOfAAgent(t *testing.T) {
 	b := newer(t)
-	b.s.Receive(t.Context(), []reading.Version{{OS: "Windows 11 Pro 10.0.26100", Source: reading.ByAgent, Device: "0197a000-0000-7000-8000-000000000077", Read: b.now}})
-	if x := b.s.De("0197a000-0000-7000-8000-000000000077"); x == nil || x.Source != reading.ByAgent || x.Now["so"] != "Windows 11 Pro 10.0.26100" {
+	b.s.Receive(t.Context(), []reading.Version{{SO: "Windows 11 Pro 10.0.26100", Source: reading.ByAgent, Device: "0197a000-0000-7000-8000-000000000077", Read: b.now}})
+	if x := b.s.From("0197a000-0000-7000-8000-000000000077"); x == nil || x.Source != reading.ByAgent || x.Now["os"] != "Windows 11 Pro 10.0.26100" {
 		t.Fatal(x)
 	}
-	b.s.Receive(t.Context(), []reading.Version{{IP: "192.0.2.4", OS: "x", Source: reading.BySNMP, Device: "0197a000-0000-7000-8000-000000000078", Read: b.now}})
-	if b.s.De("0197a000-0000-7000-8000-000000000078") != nil || b.s.De(ap) == nil {
+	b.s.Receive(t.Context(), []reading.Version{{IP: "192.0.2.4", SO: "x", Source: reading.BySNMP, Device: "0197a000-0000-7000-8000-000000000078", Read: b.now}})
+	if b.s.From("0197a000-0000-7000-8000-000000000078") != nil || b.s.From(ap) == nil {
 		t.Error("con SNMP se casa por IP")
 	}
-	b.s.Receive(t.Context(), []reading.Version{{OS: "y", Source: reading.ByAgent, Read: b.now}})
-	if b.s.De(sw) != nil {
+	b.s.Receive(t.Context(), []reading.Version{{SO: "y", Source: reading.ByAgent, Read: b.now}})
+	if b.s.From(sw) != nil {
 		t.Error("por agente sin equipo no es de nadie")
 	}
 }

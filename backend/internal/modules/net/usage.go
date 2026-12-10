@@ -30,10 +30,10 @@ type Usage struct {
 	H           *http.Client
 	now         func() time.Time
 
-	discover func(ctx context.Context, destination string) (string, error)
-	control  string
-	in, out  uint32
-	when     time.Time
+	discover      func(ctx context.Context, destination string) (string, error)
+	control       string
+	entrance, out uint32
+	when          time.Time
 }
 
 // NuevoConsumo del módem.
@@ -58,9 +58,9 @@ func (c *Usage) Read(ctx context.Context, _ reading.Orders) (any, error) {
 		return nil, err
 	}
 	t := c.now()
-	eBefore, beforeS, seg := c.in, c.out, t.Sub(c.when).Seconds()
+	eBefore, beforeS, seg := c.entrance, c.out, t.Sub(c.when).Seconds()
 	first := c.when.IsZero()
-	c.in, c.out, c.when = e, s, t
+	c.entrance, c.out, c.when = e, s, t
 	if first || seg <= 0 {
 		return nil, nil
 	}
@@ -170,7 +170,7 @@ func (c *Usage) counter(ctx context.Context, action, field string) (uint32, erro
 		if err != nil {
 			return 0, fmt.Errorf("UPnP: respuesta sin %s", field)
 		}
-		if e, is := t.(xml.StartElement); is && e.Name.Local == field {
+		if e, es := t.(xml.StartElement); es && e.Name.Local == field {
 			var v string
 			if err := x.DecodeElement(&v, &e); err != nil {
 				return 0, fmt.Errorf("UPnP: respuesta ilegible")

@@ -23,7 +23,7 @@ type Tip struct {
 // si se va la luz en medio, la punta es una de las dos. Cualquier otra cosa es un corte o un renglón metido.
 type anchorPath struct {
 	Tip
-	Pending *Tip `json:"pendiente,omitempty"`
+	Pending *Tip `json:"pending,omitempty"`
 }
 
 func (a anchorPath) accepts(p Tip) bool {
@@ -53,7 +53,7 @@ func (l *AuditLog) saveAnchor(a anchorPath) error {
 }
 
 func write(rpath string, d []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(rpath), ".ancla-") // 600
+	f, err := os.CreateTemp(filepath.Dir(rpath), ".anchor-") // 600
 	if err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func (l *AuditLog) anchor(tx db.Querier, previous, newOne Tip) error {
 	if err := l.saveAnchor(anchorPath{Tip: firm, Pending: &newOne}); err != nil {
 		return err // sin ancla no hay asiento, y sin asiento no hay cambio
 	}
-	if c, is := tx.(interface{ OnConfirm(func()) }); is {
+	if c, es := tx.(interface{ OnConfirm(func()) }); es {
 		c.OnConfirm(func() {
 			l.mu.Lock()
 			defer l.mu.Unlock()
@@ -100,13 +100,13 @@ func (l *AuditLog) anchor(tx db.Querier, previous, newOne Tip) error {
 
 // misma: el renglón previo lo escribió esta misma transacción (dos asientos en un cambio).
 func (l *AuditLog) same(tx db.Querier, p Tip) bool {
-	m, is := tx.(interface{ Datum(string) any })
-	return is && m.Datum("punta") == p
+	m, es := tx.(interface{ Datum(string) any })
+	return es && m.Datum("peak") == p
 }
 
 func (l *AuditLog) remember(tx db.Querier, p Tip) {
-	if m, is := tx.(interface{ SetDatum(string, any) }); is {
-		m.SetDatum("punta", p)
+	if m, es := tx.(interface{ SetDatum(string, any) }); es {
+		m.SetDatum("peak", p)
 	}
 }
 
@@ -132,7 +132,7 @@ func (l *AuditLog) Reanchor(ctx context.Context, reason string) error {
 	if err != nil {
 		return err
 	}
-	return l.Append(ctx, AuditEntry{Who: "la consola", Since: "127.0.0.1", What: "reanclar bitácora", OK: true, Detail: reason})
+	return l.Append(ctx, AuditEntry{Who: "la consola", Since: "127.0.0.1", What: "reanchor audit log", OK: true, Detail: reason})
 }
 
 // cadena recorre renglones y anota la primera falla.

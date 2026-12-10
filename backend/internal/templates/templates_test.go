@@ -11,7 +11,7 @@ import (
 )
 
 func TestArchiveOfContract(t *testing.T) {
-	d, err := os.ReadFile("../../../contrato/plantillas.yaml")
+	d, err := os.ReadFile("../../../contract/templates.yaml")
 	if err != nil || !bytes.Equal(d, raw) {
 		t.Fatal("plantillas.yaml no es la del contrato: corre backend/generar.sh", err)
 	}
@@ -42,9 +42,9 @@ func view(ps []Step) string {
 }
 
 func TestSimulatePc(t *testing.T) {
-	blk := []string{" description libre", " switchport mode trunk", " power inline port priority high", " spanning-tree portfast", " spanning-tree bpduguard enable", " shutdown"}
-	ps := Simulate("pc", Values{"PC Oficina", 10}, Config{Block: blk}, Today{Description: "libre", VLAN: one(1), VLANs: []int{1, 10}, Off: true, PoE: true})
-	if v := view(ps); v != "descripcion=cambia(description libre) modo=cambia(switchport mode trunk) vlan=cambia(switchport access vlan 1) negociar=cambia poe=cambia tormenta=cambia portfast=cambia(spanning-tree portfast) bpduguard=ya_esta(spanning-tree bpduguard enable) prender=cambia(shutdown)" {
+	blk := []string{" description free", " switchport mode trunk", " power inline port priority high", " spanning-tree portfast", " spanning-tree bpduguard enable", " shutdown"}
+	ps := Simulate("pc", Values{"PC Oficina", 10}, Config{Block: blk}, Today{Description: "free", VLAN: one(1), VLANs: []int{1, 10}, Off: true, PoE: true})
+	if v := view(ps); v != "description=change(description free) mode=change(switchport mode trunk) vlan=change(switchport access vlan 1) negotiate=change poe=change storm=change portfast=change(spanning-tree portfast) bpduguard=already_set(spanning-tree bpduguard enable) on=change(shutdown)" {
 		t.Fatal(v)
 	}
 	c, i := Copy("Gi0/9", ps)
@@ -55,7 +55,7 @@ func TestSimulatePc(t *testing.T) {
 		t.Fatal(i)
 	}
 	for _, p := range ps {
-		if p.Action == "vlan" && (*p.Value != "10" || p.Yes != "1") || p.Action == "prender" && p.Yes != "apagado" {
+		if p.Action == "vlan" && (*p.Value != "10" || p.Si != "1") || p.Action == "on" && p.Si != "off" {
 			t.Error(p)
 		}
 	}
@@ -105,14 +105,14 @@ func TestFingerprint(t *testing.T) {
 func TestCheck(t *testing.T) {
 	ps := Simulate("pc", Values{"PC", 1}, Config{}, Today{Off: true, PoE: true})
 	c := Config{Block: []string{" description PC", " switchport mode trunk", " power inline never", " spanning-tree portfast edge", " shutdown"}}
-	want := map[string]string{"descripcion": "quedo", "modo": "distinto", "vlan": "quedo", "negociar": "falta", "poe": "quedo", "tormenta": "falta", "portfast": "quedo", "bpduguard": "falta", "prender": "pendiente"}
+	want := map[string]string{"description": "outcome", "mode": "different", "vlan": "outcome", "negotiate": "missing", "poe": "outcome", "storm": "missing", "portfast": "outcome", "bpduguard": "missing", "on": "pending"}
 	for _, p := range ps {
 		r, l := Check("pc", p, c)
-		if r != want[p.ID] || (r == "distinto") != (l != nil && *l == "switchport mode trunk") {
+		if r != want[p.ID] || (r == "different") != (l != nil && *l == "switchport mode trunk") {
 			t.Error(p.ID, r, l)
 		}
 	}
-	if r, _ := Check("pc", ps[8], Config{}); r != "quedo" {
+	if r, _ := Check("pc", ps[8], Config{}); r != "outcome" {
 		t.Error(r)
 	}
 	if r, _ := Check("pc", ps[6], Config{General: []string{"spanning-tree portfast edge default"}}); r != UnknownKnows {
@@ -121,8 +121,8 @@ func TestCheck(t *testing.T) {
 }
 
 func TestValidDescription(t *testing.T) {
-	for d, yes := range map[string]bool{"PC Oficina": true, "": false, " x": false, "ñ": false, "a\nb": false, strings.Repeat("x", 65): false} {
-		if ValidDescription(d) != yes {
+	for d, si := range map[string]bool{"PC Oficina": true, "": false, " x": false, "ñ": false, "a\nb": false, strings.Repeat("x", 65): false} {
+		if ValidDescription(d) != si {
 			t.Errorf("%q", d)
 		}
 	}
@@ -143,11 +143,11 @@ func TestReverseOfPoe(t *testing.T) {
 }
 
 func TestUnknown(t *testing.T) {
-	for l, yes := range map[string]bool{" description a b": true, " shutdown": true, " switchport access vlan 10": true, " switchport mode access": true, " switchport nonegotiate": true, " power inline static max 15400": true, " storm-control broadcast level 5.00": true,
+	for l, si := range map[string]bool{" description a b": true, " shutdown": true, " switchport access vlan 10": true, " switchport mode access": true, " switchport nonegotiate": true, " power inline static max 15400": true, " storm-control broadcast level 5.00": true,
 		" spanning-tree portfast edge": true, " spanning-tree bpduguard enable": true, " no cdp enable": true, " load-interval 30": true, " no lldp transmit": true,
 		" switchport mode trunk": false, " switchport mode dynamic desirable": false, " switchport trunk allowed vlan 1": false, " source template X": false, " no switchport": false, " channel-group 1 mode active": false, " switchport access vlan dynamic": false,
 		" spanning-tree portfast trunk": false, " service-policy input x": false, " switchport voice vlan 2": false, " switchport port-security": false, " power inline never raro": false, " power inline static max x": false, " power inline auto otra cosa": false, " power inline port lo que sea": false, " storm-control broadcast level": false, " storm-control broadcast level alto": false, " storm-control broadcast level 5.00 raro": false, " storm-control action raro": false, " storm-control broadcast level pps 1k": true, " storm-control action trap": true, " power inline police action log": true, " descriptionx": false, " shutdown x": false} {
-		if (Unknown([]string{" description x", l}) == "") != yes {
+		if (Unknown([]string{" description x", l}) == "") != si {
 			t.Error(l)
 		}
 	}

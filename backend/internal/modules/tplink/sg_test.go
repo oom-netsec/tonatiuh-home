@@ -42,12 +42,12 @@ func TestCertificationDecidesMode(t *testing.T) {
 		cert []string
 		m    mode
 	}{
-		{[]string{"US FCC", "SG CLS L1 STAGE2"}, mode{sha256: true, oaep: true, replace: true}}, // las cadenas exactas del firmware
-		{[]string{"EU CE RED"}, mode{sha256: true}},
-		{[]string{"IMDA TS RG-SEC"}, mode{sha256: true}},
-		{[]string{"EU CE", "US FCC", "South Korea KC", "Egypt NTRA"}, mode{}},
-		{[]string{"RG", "CE_RED", "SG_L1_S2"}, mode{}}, // los nombres del enum no son lo que dice el aparato
-		{nil, mode{}},
+		{cert: []string{"US FCC", "SG CLS L1 STAGE2"}, m: mode{sha256: true, oaep: true, replace: true}}, // las cadenas exactas del firmware
+		{cert: []string{"EU CE RED"}, m: mode{sha256: true}},
+		{cert: []string{"IMDA TS RG-SEC"}, m: mode{sha256: true}},
+		{cert: []string{"EU CE", "US FCC", "South Korea KC", "Egypt NTRA"}, m: mode{}},
+		{cert: []string{"RG", "CE_RED", "SG_L1_S2"}, m: mode{}}, // los nombres del enum no son lo que dice el aparato
+		{cert: nil, m: mode{}},
 	} {
 		if got := modeOf(c.cert); got != c.m {
 			t.Errorf("%v: %+v, quiero %+v", c.cert, got, c.m)
@@ -88,12 +88,12 @@ func TestPasswordPkcs1With1024(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := encryptRSA(&key{k.N, big.NewInt(int64(k.E))}, "clave")
+	h, err := encryptRSA(&key{k.N, big.NewInt(int64(k.E))}, "key")
 	if err != nil || len(h) != 256 {
 		t.Fatal(err, len(h))
 	}
 	c, _ := hex.DecodeString(h)
-	if p, err := rsa.DecryptPKCS1v15(nil, k, c); err != nil || string(p) != "clave" {
+	if p, err := rsa.DecryptPKCS1v15(nil, k, c); err != nil || string(p) != "key" {
 		t.Fatal(err, string(p))
 	}
 }
@@ -124,7 +124,7 @@ func TestForbiddenIsRejection(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c", Forbidden: true})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrRejection) {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestTransientConfigNotEnters(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c", StateConfig: 503})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
 	_, err := m.Read(ctx, reading.Orders{})
 	if err == nil || errors.Is(err, ErrPassword) || errors.Is(err, ErrRejection) || slices.Contains(a.Touched, "/login?form=login") {
 		t.Fatal(err, a.Touched)
@@ -176,10 +176,10 @@ func TestTransientConfigNotEnters(t *testing.T) {
 // La huella de la contraseña mala lleva el esquema con que se intentó. Una marca vieja (sin esquema) no aplica al
 // esquema nuevo: se intenta una vez con él, y con el mismo esquema ya no; mientras espera no toca el aparato.
 func TestFingerprintWithSchema(t *testing.T) {
-	a := faketplink.New(t, &faketplink.Device{Password: "buena", Certification: []string{"SG CLS L1 STAGE2"}})
+	a := faketplink.New(t, &faketplink.Device{Password: "good", Certification: []string{"SG CLS L1 STAGE2"}})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-bloqueo"), "mala"
+	m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-lockout"), "bad"
 	out := "00112233445566778899aabbccddeeff"
 	old := sha256.Sum256([]byte(out + "\x00admin\x00mala")) // como la guardaba 1.17
 	if err := os.WriteFile(m.Brand, []byte(`{"contrasenaMala":"`+out+`:`+hex.EncodeToString(old[:])+`"}`), 0o600); err != nil {
@@ -193,7 +193,7 @@ func TestFingerprintWithSchema(t *testing.T) {
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) || !configOnly(a.Touched[n:]) {
 		t.Fatal("con el mismo esquema tocó el aparato:", err, a.Touched[n:])
 	}
-	if fingerprint(out+":x", "admin", "mala", "1.18/sg") == fingerprint(out+":x", "admin", "mala", "1.18/1.17") {
+	if fingerprint(out+":x", "admin", "bad", "1.18/sg") == fingerprint(out+":x", "admin", "bad", "1.18/1.17") {
 		t.Fatal("el esquema no cuenta en la huella")
 	}
 }
@@ -249,7 +249,7 @@ func TestSsidWithoutPassword(t *testing.T) {
 	now := time.Now()
 	m := module(a, &now)
 	dir := t.TempDir()
-	m.Brand = filepath.Join(dir, "tplink-bloqueo")
+	m.Brand = filepath.Join(dir, "tplink-lockout")
 	var log strings.Builder
 	m.Log = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	x, err := m.Read(ctx, reading.Orders{})
@@ -353,10 +353,10 @@ func configOnly(l []string) bool {
 // Con la marca de contraseña mala (o de rechazo) se lee device_config antes de decidir: si la certificación cambió de esquema, se
 // intenta una vez con el nuevo; si no, nada más que esa lectura. Si device_config falla, no se intenta.
 func TestNewCertificationTriesATime(t *testing.T) {
-	old := faketplink.New(t, &faketplink.Device{Password: "buena"}) // sin device_config: esquema de 1.17
+	old := faketplink.New(t, &faketplink.Device{Password: "good"}) // sin device_config: esquema de 1.17
 	now := time.Now()
 	m := module(old, &now)
-	m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-bloqueo"), "mala"
+	m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-lockout"), "bad"
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) {
 		t.Fatal(err)
 	}
@@ -365,9 +365,9 @@ func TestNewCertificationTriesATime(t *testing.T) {
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) || !configOnly(old.Touched[n:]) || len(old.Touched) != n+1 {
 		t.Fatal("con la misma certificación:", err, old.Touched[n:])
 	}
-	newer := faketplink.New(t, &faketplink.Device{Password: "buena", Certification: []string{"SG CLS L1 STAGE2"}}) // firmware nuevo
+	newer := faketplink.New(t, &faketplink.Device{Password: "good", Certification: []string{"SG CLS L1 STAGE2"}}) // firmware nuevo
 	other := module(newer, &now)
-	other.Brand, other.Password = m.Brand, "mala"
+	other.Brand, other.Password = m.Brand, "bad"
 	if _, err := other.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) || !slices.Contains(newer.Touched, "/login?form=login") {
 		t.Fatal("con la certificación nueva no lo intentó:", err, newer.Touched)
 	}
@@ -386,10 +386,10 @@ func TestNewCertificationTriesATime(t *testing.T) {
 // Con la marca puesta solo cuenta como cambio una certificación que device_config dio bien; un 404, un rechazo o un
 // fallo no. Si el aparato alterna entre contestar y no, con la misma certificación: ningún login.
 func TestCertificationThatAlternatesNotSpendsAttempts(t *testing.T) {
-	a := faketplink.New(t, &faketplink.Device{Password: "buena", Certification: []string{"SG CLS L1 STAGE2"}})
+	a := faketplink.New(t, &faketplink.Device{Password: "good", Certification: []string{"SG CLS L1 STAGE2"}})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-bloqueo"), "mala"
+	m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-lockout"), "bad"
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) {
 		t.Fatal(err)
 	}
@@ -398,7 +398,7 @@ func TestCertificationThatAlternatesNotSpendsAttempts(t *testing.T) {
 		a.StateConfig = state
 		now = now.Add(15 * time.Minute)
 		if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) || !configOnly(a.Touched[n:]) {
-			t.Fatal("vuelta", i, state, err, a.Touched[n:])
+			t.Fatal("round", i, state, err, a.Touched[n:])
 		}
 	}
 }

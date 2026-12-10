@@ -28,10 +28,10 @@ import (
 )
 
 type config struct {
-	Socket   string `json:"socket"`   // /run/descubridor/descubridor.sock; lo lee el recolector
-	WSD      string `json:"wsd"`      // carpeta compartida con el recolector: wsd.json y el pedido «pedir»
-	Announce string `json:"anunciar"` // «tonatiuh.local» si el host no tiene avahi (lo decide el instalador); vacío, no se anuncia
-	EveryS   int    `json:"cadaS"`    // cada cuánto una vuelta; 0, 60
+	Socket   string `json:"socket"`    // /run/descubridor/descubridor.sock; lo lee el recolector
+	WSD      string `json:"wsd"`       // carpeta compartida con el recolector: wsd.json y el pedido «pedir»
+	Announce string `json:"announce"`  // «tonatiuh.local» si el host no tiene avahi (lo decide el instalador); vacío, no se anuncia
+	EveryS   int    `json:"intervalS"` // cada cuánto una vuelta; 0, 60
 }
 
 var (
@@ -40,9 +40,9 @@ var (
 )
 
 func main() {
-	log := logging.New(os.Stderr, slog.LevelInfo, "descubridor")
+	log := logging.New(os.Stderr, slog.LevelInfo, "discovery")
 	slog.SetDefault(log)
-	rpath := flag.String("config", "/etc/tonatiuh/descubridor.json", "configuración")
+	rpath := flag.String("config", "/etc/tonatiuh/discovery.json", "configuration")
 	flag.Parse()
 	if err := run(*rpath, log); err != nil {
 		log.Error("el descubridor terminó", "error", err)
@@ -68,7 +68,7 @@ func run(rpath string, log *slog.Logger) error {
 	e := &state{}
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		bootstrap.Every(ctx, log, "vuelta", every, func(ctx context.Context) error {
+		bootstrap.Every(ctx, log, "round", every, func(ctx context.Context) error {
 			l, network, err := round(ctx)
 			if err == nil {
 				e.set(l, network, gateway())
@@ -91,11 +91,11 @@ func run(rpath string, log *slog.Logger) error {
 	if c.Announce != "" {
 		wg.Go(func() {
 			if err := announce(ctx, c.Announce); err != nil && ctx.Err() == nil {
-				log.Error("anunciar", "nombre", c.Announce, "error", err)
+				log.Error("announce", "name", c.Announce, "error", err)
 			}
 		})
 	}
-	log.Info("escuchando", "socket", c.Socket, "anunciar", c.Announce, "version", bootstrap.Version)
+	log.Info("listening", "socket", c.Socket, "announce", c.Announce, "version", bootstrap.Version)
 	err = bootstrap.Serve(ctx, l, e, 10*time.Second)
 	end()
 	wg.Wait()
@@ -118,7 +118,7 @@ func (e *state) set(l []discover.Device, network netip.Prefix, gateway netip.Add
 
 // ServeHTTP: GET /observados, lo último que se vio.
 func (e *state) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/observados" {
+	if r.URL.Path != "/observed" {
 		http.NotFound(w, r)
 		return
 	}

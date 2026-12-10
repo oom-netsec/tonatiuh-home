@@ -23,21 +23,21 @@ func TestSetLabels(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := func(n string, a ...float64) Room {
-		return Room{Name: n, Width: 1, Background: 1, Color: "#fff", Lying: a}
+		return Room{Name: n, Width: 1, Depth: 1, Color: "#fff", Lying: a}
 	}
-	if err := inv.Import(ctx, me, Import{Network: Network{Prefix: "192.0.2.0/24", DHCPSince: "192.0.2.71", Until: 80}, Diagram: Diagram{ID: Main, Title: "x", Nodes: []Node{}, Groups: []Group{}},
+	if err := inv.Import(ctx, yo, Import{Network: Network{Prefix: "192.0.2.0/24", DHCPSince: "192.0.2.71", Until: 80}, Diagram: Diagram{ID: Main, Title: "x", Nodes: []Node{}, Groups: []Group{}},
 		Floors: []Floor{{ID: "pb", Title: "PB", Rooms: []Room{c("Sala"), c("Baño"), c("Baño"), c("Cocina", 1, 2)}}, {ID: "p1", Title: "P1", Rooms: []Room{c("Sala")}}}}); err != nil {
 		t.Fatal(err)
 	}
 	before := inv.Snapshot()
-	if n, bad, err := inv.SetLabels(ctx, me, []Label{{"pb", "Sala", []float64{5, 6}}, {"pb", "Oficina", []float64{1, 1}}, {"pb", "Baño", []float64{1, 1}}, {"p1", "Sala", []float64{1}}}); err != nil || n != 0 || len(bad) != 3 || !strings.Contains(strings.Join(bad, "|"), "hay 2") {
+	if n, bad, err := inv.SetLabels(ctx, yo, []Label{{"pb", "Sala", []float64{5, 6}}, {"pb", "Oficina", []float64{1, 1}}, {"pb", "Baño", []float64{1, 1}}, {"p1", "Sala", []float64{1}}}); err != nil || n != 0 || len(bad) != 3 || !strings.Contains(strings.Join(bad, "|"), "hay 2") {
 		t.Fatal(n, bad, err)
 	}
 	if !reflect.DeepEqual(before.Floors, inv.Snapshot().Floors) {
 		t.Fatal("escribió aunque no casaban")
 	}
 	for i, assigned := range []int{1, 0} { // repetirlo no cambia nada
-		n, bad, err := inv.SetLabels(ctx, me, []Label{{"pb", "Sala", []float64{5, 6}}, {"pb", "Cocina", []float64{9, 9}}})
+		n, bad, err := inv.SetLabels(ctx, yo, []Label{{"pb", "Sala", []float64{5, 6}}, {"pb", "Cocina", []float64{9, 9}}})
 		if err != nil || n != assigned || len(bad) != 0 {
 			t.Fatal(i, n, bad, err)
 		}

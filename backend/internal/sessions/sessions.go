@@ -27,8 +27,8 @@ const (
 // Roles.
 const (
 	Admin  = "admin"
-	Viewer = "lector"
-	Wall   = "pared"
+	Viewer = "viewer"
+	Wall   = "wall"
 )
 
 // Cuenta de la sesión; vacía si es de una pared.
@@ -49,13 +49,13 @@ func (s Session) Key() string {
 
 // Preferencias de quien mira.
 type Preferences struct {
-	Topic        string `json:"tema"`
-	Level        string `json:"nivel"`
-	ReduceMotion bool   `json:"reducirMovimiento"`
-	Language     string `json:"idioma"` // es | en
+	Theme        string `json:"theme"`
+	Level        string `json:"level"`
+	ReduceMotion bool   `json:"reduceMotion"`
+	Language     string `json:"language"` // es | en
 }
 
-var factoryDefault = Preferences{Topic: "oro", Level: "auto", Language: "en"} // English is the canonical language since 0.3
+var factoryDefault = Preferences{Theme: "gold", Level: "auto", Language: "en"} // English is the canonical language since 0.3
 
 // Sesion es una sesión válida.
 type Session struct {
@@ -117,7 +117,7 @@ func (s *Service) Login(ctx context.Context, user, password, since, device strin
 	}
 	var id, role, saved string
 	var active bool
-	err = s.b.Reads().QueryRowContext(ctx, "SELECT id, rol, clave, activo FROM usuarios WHERE usuario = ?", account).Scan(&id, &role, &saved, &active)
+	err = s.b.Reads().QueryRowContext(ctx, "SELECT id, role, key, active FROM users WHERE user = ?", account).Scan(&id, &role, &saved, &active)
 	exists := err == nil
 	if errors.Is(err, sql.ErrNoRows) {
 		saved, err = s.decoy, nil
@@ -133,16 +133,16 @@ func (s *Service) Login(ctx context.Context, user, password, since, device strin
 		return Session{}, "", err
 	}
 	if !good || !exists || !active {
-		who := "desconocido"
+		who := "unknown"
 		if exists { // un nombre que no existe no se guarda: suele ser la contraseña tecleada en el campo equivocado
 			who = account
 		}
 		if err := s.b.Tx(ctx, func(tx db.Querier) error {
-			return s.record(ctx, tx, who, since, "entrar", "", false, "usuario o contraseña incorrectos")
+			return s.record(ctx, tx, who, since, "login", "", false, "usuario o contraseña incorrectos")
 		}); err != nil {
 			return Session{}, "", err
 		}
-		return Session{}, "", fault.NoSession("credencial", "Usuario o contraseña incorrectos").T("error.sesion.credencial")
+		return Session{}, "", fault.NoSession("credential", "Usuario o contraseña incorrectos").T("error.session.credential")
 	}
 	s.byPair.forget(pair)
 	s.byIP.ret(since)
@@ -161,15 +161,15 @@ func (s *Service) WallLogin(ctx context.Context, key, since, device string) (Ses
 		return Session{}, "", tooMany()
 	}
 	var id, name string
-	err := s.b.Reads().QueryRowContext(ctx, "SELECT id, nombre FROM llaves_pared WHERE huella = ? AND revocada IS NULL", fingerprint(key)).Scan(&id, &name)
+	err := s.b.Reads().QueryRowContext(ctx, "SELECT id, name FROM wall_keys WHERE fingerprint = ? AND revoked IS NULL", fingerprint(key)).Scan(&id, &name)
 	ctx = context.WithoutCancel(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		if err := s.b.Tx(ctx, func(tx db.Querier) error {
-			return s.record(ctx, tx, "desconocido", since, "entrar pared", "", false, "llave desconocida o revocada")
+			return s.record(ctx, tx, "unknown", since, "wall login", "", false, "llave desconocida o revocada")
 		}); err != nil {
 			return Session{}, "", err
 		}
-		return Session{}, "", fault.NoSession("credencial", "Llave desconocida o revocada").T("error.sesion.llave")
+		return Session{}, "", fault.NoSession("credential", "Llave desconocida o revocada").T("error.session.key")
 	}
 	if err != nil {
 		return Session{}, "", err
@@ -178,18 +178,18 @@ func (s *Service) WallLogin(ctx context.Context, key, since, device string) (Ses
 	if !s.good.take("llave " + id) {
 		return Session{}, "", tooMany()
 	}
-	return s.open(ctx, nil, &id, "", "pared: "+name, since, device)
+	return s.open(ctx, nil, &id, "", "wall: "+name, since, device)
 }
 
 // conocido: esa cuenta entró desde esa IP en los últimos 30 días.
-func (s *Service) known(ctx context.Context, account, since string) (yes bool, err error) {
-	err = s.b.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM aparatos a JOIN usuarios u ON u.id = a.usuario WHERE u.usuario = ? AND a.desde = ? AND a.ultima > ?)",
-		account, since, s.now().Add(-MaxLife).Unix()).Scan(&yes)
-	return yes, err
+func (s *Service) known(ctx context.Context, account, since string) (si bool, err error) {
+	err = s.b.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM user_devices a JOIN users u ON u.id = a.user WHERE u.user = ? AND a.since = ? AND a.last > ?)",
+		account, since, s.now().Add(-MaxLife).Unix()).Scan(&si)
+	return si, err
 }
 
 func tooMany() error {
-	return fault.TooMany("Demasiados intentos. Espera 15 minutos.").T("error.sesion.demasiados")
+	return fault.TooMany("Demasiados intentos. Espera 15 minutos.").T("error.session.too_many")
 }
 
 // abrir una sesión, si la contraseña (clave) o la llave siguen valiendo: pudieron cambiar mientras se comprobaban.
@@ -198,35 +198,35 @@ func (s *Service) open(ctx context.Context, user, key *string, keyName, who, sin
 	t := s.now().Unix()
 	err := s.b.Tx(ctx, func(tx db.Querier) error {
 		var ok bool
-		q, args := "SELECT EXISTS (SELECT 1 FROM usuarios WHERE id = ? AND clave = ? AND activo)", []any{user, keyName}
+		q, args := "SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND key = ? AND active)", []any{user, keyName}
 		if key != nil {
-			q, args = "SELECT EXISTS (SELECT 1 FROM llaves_pared WHERE id = ? AND revocada IS NULL)", []any{key}
+			q, args = "SELECT EXISTS (SELECT 1 FROM wall_keys WHERE id = ? AND revoked IS NULL)", []any{key}
 		}
 		if err := tx.QueryRowContext(ctx, q, args...).Scan(&ok); err != nil {
 			return err
 		}
 		if !ok {
-			return fault.NoSession("credencial", "Usuario o contraseña incorrectos").T("error.sesion.credencial")
+			return fault.NoSession("credential", "Usuario o contraseña incorrectos").T("error.session.credential")
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO sesiones VALUES (?,?,?,?,?,?,?,?)", ids.New(), h, user, key, since, trim(device, 200), t, t); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?)", ids.New(), h, user, key, since, trim(device, 200), t, t); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sesiones WHERE (usuario IS ?1 AND llave IS ?2) AND id NOT IN (
-			SELECT id FROM sesiones WHERE usuario IS ?1 AND llave IS ?2 ORDER BY inicio DESC, rowid DESC LIMIT ?3)`, user, key, maxSessions); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE (user IS ?1 AND key IS ?2) AND id NOT IN (
+			SELECT id FROM sessions WHERE user IS ?1 AND key IS ?2 ORDER BY start DESC, rowid DESC LIMIT ?3)`, user, key, maxSessions); err != nil {
 			return err
 		}
 		var id *string
-		q, id = "UPDATE usuarios SET ultima_entrada = ? WHERE id = ?", user
+		q, id = "UPDATE users SET last_login = ? WHERE id = ?", user
 		if key != nil {
-			q, id = "UPDATE llaves_pared SET ultima = ? WHERE id = ?", key
+			q, id = "UPDATE wall_keys SET last = ? WHERE id = ?", key
 		}
 		if _, err := tx.ExecContext(ctx, q, t, *id); err != nil {
 			return err
 		}
-		what := "entrar"
+		what := "login"
 		if key != nil {
-			what = "entrar pared"
-		} else if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO aparatos VALUES (?,?,?)", *user, since, t); err != nil {
+			what = "wall login"
+		} else if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO user_devices VALUES (?,?,?)", *user, since, t); err != nil {
 			return err
 		}
 		return s.record(ctx, tx, who, since, what, "", true, "")
@@ -268,8 +268,8 @@ func (s *Service) validate(ctx context.Context, secret string, use bool) (Sessio
 	var prefs string
 	var start, last int64
 	var revoked sql.NullInt64
-	err := s.b.Reads().QueryRowContext(ctx, `SELECT s.id, s.usuario, s.llave, s.inicio, s.ultima, u.usuario, u.rol, u.activo, l.nombre, l.revocada, COALESCE(u.preferencias, l.preferencias)
-		FROM sesiones s LEFT JOIN usuarios u ON u.id = s.usuario LEFT JOIN llaves_pared l ON l.id = s.llave WHERE s.huella = ?`, fingerprint(secret)).
+	err := s.b.Reads().QueryRowContext(ctx, `SELECT s.id, s.user, s.key, s.start, s.last, u.user, u.role, u.active, l.name, l.revoked, COALESCE(u.preferences, l.preferences)
+		FROM sessions s LEFT JOIN users u ON u.id = s.user LEFT JOIN wall_keys l ON l.id = s.key WHERE s.fingerprint = ?`, fingerprint(secret)).
 		Scan(&ses.ID, &ses.userID, &ses.key, &start, &last, &user, &role, &active, &wall, &revoked, &prefs)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, noSession()
@@ -288,12 +288,12 @@ func (s *Service) validate(ctx context.Context, secret string, use bool) (Sessio
 	}
 	ses.User, ses.Role = user.String, role.String
 	if ses.key != nil {
-		ses.User, ses.Role = "pared: "+wall.String, Wall
+		ses.User, ses.Role = "wall: "+wall.String, Wall
 	}
 	ses.Preferences = readPreferences(prefs)
 	if use && t.Sub(time.Unix(last, 0)) >= touchEvery {
 		if err := s.b.Tx(ctx, func(tx db.Querier) error {
-			_, err := tx.ExecContext(ctx, "UPDATE sesiones SET ultima = ? WHERE id = ?", t.Unix(), ses.ID)
+			_, err := tx.ExecContext(ctx, "UPDATE sessions SET last = ? WHERE id = ?", t.Unix(), ses.ID)
 			return err
 		}); err != nil {
 			return Session{}, err
@@ -306,7 +306,9 @@ func (s *Service) validate(ctx context.Context, secret string, use bool) (Sessio
 	return ses, nil
 }
 
-func noSession() error { return fault.NoSession("sin_sesion", "Entra primero").T("error.sesion.entra") }
+func noSession() error {
+	return fault.NoSession("no_session", "Entra primero").T("error.session.login")
+}
 
 func readPreferences(t string) Preferences {
 	p := factoryDefault
@@ -321,23 +323,23 @@ func readPreferences(t string) Preferences {
 // Salir cierra la sesión.
 func (s *Service) Logout(ctx context.Context, ses Session, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM sesiones WHERE id = ?", ses.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE id = ?", ses.ID); err != nil {
 			return err
 		}
-		return s.record(ctx, tx, ses.User, since, "salir", "", true, "")
+		return s.record(ctx, tx, ses.User, since, "logout", "", true, "")
 	})
 }
 
 // GuardarPreferencias guarda las de la propia cuenta o pared.
 func (s *Service) SavePreferences(ctx context.Context, ses Session, p Preferences) (Preferences, error) {
 	err := s.b.Tx(ctx, func(tx db.Querier) error {
-		table, id := "usuarios", ses.userID
+		table, id := "users", ses.userID
 		if ses.key != nil {
-			table, id = "llaves_pared", ses.key
+			table, id = "wall_keys", ses.key
 		}
 		if p.Language == "" { // sin decirlo no cambia; se lee aquí: otra pantalla pudo cambiarlo
 			var before string
-			if err := tx.QueryRowContext(ctx, "SELECT preferencias FROM "+table+" WHERE id = ?", *id).Scan(&before); err != nil {
+			if err := tx.QueryRowContext(ctx, "SELECT preferences FROM "+table+" WHERE id = ?", *id).Scan(&before); err != nil {
 				return err
 			}
 			p.Language = readPreferences(before).Language
@@ -346,7 +348,7 @@ func (s *Service) SavePreferences(ctx context.Context, ses Session, p Preference
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE "+table+" SET preferencias = ? WHERE id = ?", string(j), *id)
+		_, err = tx.ExecContext(ctx, "UPDATE "+table+" SET preferences = ? WHERE id = ?", string(j), *id)
 		return err
 	})
 	return p, err
@@ -361,9 +363,9 @@ type Open struct {
 // Abiertas lista las sesiones vigentes.
 func (s *Service) Open(ctx context.Context) ([]Open, error) {
 	t := s.now()
-	rows, err := s.b.Reads().QueryContext(ctx, `SELECT s.id, COALESCE(u.usuario, 'pared: ' || l.nombre), s.desde, s.aparato, s.inicio, s.ultima
-		FROM sesiones s LEFT JOIN usuarios u ON u.id = s.usuario LEFT JOIN llaves_pared l ON l.id = s.llave
-		WHERE s.ultima > ? AND (s.llave IS NOT NULL OR s.inicio > ?) ORDER BY s.ultima DESC`, t.Add(-NoUse).Unix(), t.Add(-MaxLife).Unix())
+	rows, err := s.b.Reads().QueryContext(ctx, `SELECT s.id, COALESCE(u.user, 'wall: ' || l.name), s.since, s.device, s.start, s.last
+		FROM sessions s LEFT JOIN users u ON u.id = s.user LEFT JOIN wall_keys l ON l.id = s.key
+		WHERE s.last > ? AND (s.key IS NOT NULL OR s.start > ?) ORDER BY s.last DESC`, t.Add(-NoUse).Unix(), t.Add(-MaxLife).Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -384,10 +386,10 @@ func (s *Service) Open(ctx context.Context) ([]Open, error) {
 // Cerrar revoca una sesión.
 func (s *Service) Close(ctx context.Context, id, who, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
-		if err := one(tx.ExecContext(ctx, "DELETE FROM sesiones WHERE id = ?", id)); err != nil {
+		if err := one(tx.ExecContext(ctx, "DELETE FROM sessions WHERE id = ?", id)); err != nil {
 			return err
 		}
-		return s.record(ctx, tx, who, since, "cerrar sesión", id, true, "")
+		return s.record(ctx, tx, who, since, "close session", id, true, "")
 	})
 }
 
@@ -395,9 +397,9 @@ func (s *Service) Close(ctx context.Context, id, who, since string) error {
 func (s *Service) Prune(ctx context.Context) error {
 	t := s.now()
 	return s.b.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "DELETE FROM sesiones WHERE ultima <= ? OR (llave IS NULL AND inicio <= ?)", t.Add(-NoUse).Unix(), t.Add(-MaxLife).Unix())
+		_, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE last <= ? OR (key IS NULL AND start <= ?)", t.Add(-NoUse).Unix(), t.Add(-MaxLife).Unix())
 		if err == nil {
-			_, err = tx.ExecContext(ctx, "DELETE FROM aparatos WHERE ultima <= ?", t.Add(-MaxLife).Unix())
+			_, err = tx.ExecContext(ctx, "DELETE FROM user_devices WHERE last <= ?", t.Add(-MaxLife).Unix())
 		}
 		return err
 	})
@@ -408,7 +410,7 @@ func one(r sql.Result, err error) error {
 		return err
 	}
 	if n, err := r.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, fault.NotFound("No existe").T("error.peticion.no_existe"))
+		return errors.Join(err, fault.NotFound("No existe").T("error.request.not_found"))
 	}
 	return nil
 }

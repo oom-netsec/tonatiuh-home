@@ -53,7 +53,7 @@ func TestLightOfPrinter3d(t *testing.T) {
 	defer srv.Close()
 	go srv.Serve(ls)
 	ask := func(k signing.Key) *fault.Failed {
-		return fault.De(signing.NewClient(socket, k).Request(context.Background(), "POST", "/luz", orders.Light{On: true}, nil))
+		return fault.From(signing.NewClient(socket, k).Request(context.Background(), "POST", "/light", orders.Light{On: true}, nil))
 	}
 	if f := ask(key); f == nil || f.HTTP != 503 || f.Code != "bambu" {
 		t.Fatal("sin configurar", f)
@@ -70,7 +70,7 @@ func TestLightOfPrinter3d(t *testing.T) {
 		t.Fatal(f)
 	}
 	light.mu.Lock()
-	if f := ask(key); f == nil || f.Code != "ocupado" {
+	if f := ask(key); f == nil || f.Code != "busy" {
 		t.Fatal(f)
 	}
 	light.mu.Unlock()

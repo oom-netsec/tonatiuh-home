@@ -41,13 +41,13 @@ const (
 type Device struct{ ID, Name string }
 
 // Equipos: los dos que se respaldan solos y los que se suben a mano.
-var Devices = []Device{{"switch", "Switch"}, {"ewc", "EWC (Wi-Fi Cisco)"}, {"modem", "Módem Proveedor"}, {"tplink", "TP-Link"}, {"dvr", "DVR de cámaras"}, {"otro", "Otro equipo"}}
+var Devices = []Device{{"switch", "Switch"}, {"ewc", "EWC (Wi-Fi Cisco)"}, {"modem", "Módem Proveedor"}, {"tplink", "TP-Link"}, {"dvr", "DVR de cámaras"}, {"other", "Otro equipo"}}
 
-var nameKey = map[string]string{"switch": "respaldo.equipo.switch", "ewc": "respaldo.equipo.ewc", "modem": "respaldo.equipo.modem", "tplink": "respaldo.equipo.tplink", "dvr": "respaldo.equipo.dvr", "otro": "respaldo.equipo.otro"}
+var nameKey = map[string]string{"switch": "backup.device.switch", "ewc": "backup.device.ewc", "modem": "backup.device.modem", "tplink": "backup.device.tplink", "dvr": "backup.device.dvr", "other": "backup.device.other"}
 
-var typeOf = map[string]string{"switch": "texto", "ewc": "json"}
+var typeOf = map[string]string{"switch": "text", "ewc": "json"}
 
-var extension = map[string]string{"texto": ".cfg", "json": ".json", "binario": ".bin"}
+var extension = map[string]string{"text": ".cfg", "json": ".json", "binary": ".bin"}
 
 // Fuente da la configuración de un equipo ahora.
 type Source func(context.Context) ([]byte, error)
@@ -111,7 +111,7 @@ func New(folder string, b *db.Base, bit *auditlog.AuditLog, now func() time.Time
 
 func (r *Backups) known(device string) error {
 	if !slices.ContainsFunc(r.devices(), func(e Device) bool { return e.ID == device }) {
-		return fault.NotFound("Ese equipo no se respalda").T("error.respaldo.equipo")
+		return fault.NotFound("Ese equipo no se respalda").T("error.backup.device")
 	}
 	return nil
 }
@@ -154,7 +154,7 @@ func (r *Backups) fromStart(device string) Source {
 
 func (r *Backups) typ(device string) string {
 	if r.isOther(device) {
-		return "texto"
+		return "text"
 	}
 	return typeOf[device]
 }
@@ -181,7 +181,7 @@ func (r *Backups) tName(device string) texts.Text {
 	if r.OtherName != nil {
 		n = r.OtherName(device)
 	}
-	return texts.T("respaldo.equipo.otro_switch", "nombre", n)
+	return texts.T("backup.device.other_switch", "name", n)
 }
 
 func complete(device string, d []byte) bool {
@@ -195,7 +195,7 @@ func complete(device string, d []byte) bool {
 const columns = "equipo, id, archivo, tipo, bytes, tomado, origen, suma"
 
 func readRows(ctx context.Context, c db.Querier, where string, a ...any) ([]Backup, error) {
-	f, err := c.QueryContext(ctx, "SELECT "+columns+" FROM respaldos "+where, a...)
+	f, err := c.QueryContext(ctx, "SELECT "+columns+" FROM backups "+where, a...)
 	if err != nil {
 		return nil, err
 	}
@@ -222,22 +222,22 @@ func (r *Backups) List(ctx context.Context) ([]FromDevice, error) {
 	l := []FromDevice{}
 	for _, e := range r.devices() {
 		x := FromDevice{Device: e, Automatic: r.source(e.ID) != nil, Start: r.fromStart(e.ID) != nil, Backups: []Backup{}}
-		x.Texts = texts.Texts{"nombre": r.tName(e.ID)}
+		x.Texts = texts.Texts{"name": r.tName(e.ID)}
 		if x.Automatic {
-			yes := true
+			si := true
 			if r.ready(e.ID) == nil {
-				x.Live = &yes
+				x.Live = &si
 			} else if m, there := r.noTry.Load(e.ID); there {
 				x.LiveNot = m.(string)
-				if yes = x.LiveNot == ""; !yes {
-					x.Texts = x.Texts.With("enVivoNo", texts.T("error.switch.sin_tftp"))
+				if si = x.LiveNot == ""; !si {
+					x.Texts = x.Texts.Con("liveUnavailable", texts.T("error.switch.no_tftp"))
 				}
-				x.Live = &yes
+				x.Live = &si
 			}
 		}
-		for _, and := range all {
-			if and.Device == e.ID {
-				x.Backups = append(x.Backups, and)
+		for _, y := range all {
+			if y.Device == e.ID {
+				x.Backups = append(x.Backups, y)
 			}
 		}
 		l = append(l, x)
@@ -249,12 +249,12 @@ func (r *Backups) one(ctx context.Context, device, id string) (Backup, error) {
 	if err := r.known(device); err != nil {
 		return Backup{}, err
 	}
-	l, err := readRows(ctx, r.b.Reads(), "WHERE equipo = ? AND id = ?", device, id)
+	l, err := readRows(ctx, r.b.Reads(), "WHERE device = ? AND id = ?", device, id)
 	if err != nil {
 		return Backup{}, err
 	}
 	if len(l) == 0 {
-		return Backup{}, fault.NotFound("Ese respaldo no existe").T("error.respaldo.no_existe")
+		return Backup{}, fault.NotFound("Ese respaldo no existe").T("error.backup.not_found")
 	}
 	return l[0], nil
 }
@@ -265,7 +265,7 @@ func (r *Backups) read(x Backup) ([]byte, error) {
 		return nil, err
 	}
 	if s := sha256.Sum256(d); hex.EncodeToString(s[:]) != x.sum {
-		return nil, fault.Conflict("danado", "El archivo del respaldo cambió o está dañado").T("error.respaldo.danado")
+		return nil, fault.Conflict("damaged", "El archivo del respaldo cambió o está dañado").T("error.backup.damaged")
 	}
 	return d, nil
 }
@@ -291,7 +291,7 @@ func (r *Backups) saveFile(ctx context.Context, device, typ, origin string, d []
 	for {
 		x.ID, x.Taken = t.Format("20060102-150405"), t
 		x.file = x.ID + extension[typ]
-		l, err := readRows(ctx, r.b.Reads(), "WHERE equipo = ? AND id = ?", device, x.ID)
+		l, err := readRows(ctx, r.b.Reads(), "WHERE device = ? AND id = ?", device, x.ID)
 		if err != nil {
 			return Backup{}, err
 		}
@@ -304,7 +304,7 @@ func (r *Backups) saveFile(ctx context.Context, device, typ, origin string, d []
 		return Backup{}, err
 	}
 	err := r.b.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO respaldos ("+columns+") VALUES (?,?,?,?,?,?,?,?)", x.Device, x.ID, x.file, x.Type, x.Bytes, x.Taken.Unix(), x.Origin, x.sum); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO backups ("+columns+") VALUES (?,?,?,?,?,?,?,?)", x.Device, x.ID, x.file, x.Type, x.Bytes, x.Taken.Unix(), x.Origin, x.sum); err != nil {
 			return err
 		}
 		if together != nil {
@@ -319,7 +319,7 @@ func (r *Backups) saveFile(ctx context.Context, device, typ, origin string, d []
 }
 
 func write(rpath string, d []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(rpath), ".parcial-") // 600
+	f, err := os.CreateTemp(filepath.Dir(rpath), ".partial-") // 600
 	if err != nil {
 		return err
 	}
@@ -331,15 +331,15 @@ func write(rpath string, d []byte) error {
 }
 
 func (r *Backups) auditEntry(who, since, what, device string) auditlog.AuditEntry {
-	return auditlog.AuditEntry{Who: who, Since: since, What: "respaldo: " + what, Object: auditlog.Text(device)}
+	return auditlog.AuditEntry{Who: who, Since: since, What: "backup: " + what, Object: auditlog.Text(device)}
 }
 
 func (r *Backups) fail(ctx context.Context, a auditlog.AuditEntry, err error) error {
 	a.Detail = "no se pudo"
-	if f := fault.De(err); f != nil {
+	if f := fault.From(err); f != nil {
 		a.Detail = f.Message
 	} else {
-		r.log.Error("respaldo", "que", a.What, "error", err)
+		r.log.Error("backup", "what", a.What, "error", err)
 	}
 	return errors.Join(err, r.bit.Append(context.WithoutCancel(ctx), a))
 }
@@ -351,10 +351,10 @@ func (r *Backups) Take(ctx context.Context, device, origin, who, since string) (
 	}
 	f := r.source(device)
 	if f == nil {
-		return x, false, fault.Conflict("a_mano", "Ese equipo no se deja respaldar solo: expórtalo de su página y súbelo").T("error.respaldo.a_mano")
+		return x, false, fault.Conflict("manual", "Ese equipo no se deja respaldar solo: expórtalo de su página y súbelo").T("error.backup.manual")
 	}
 	if !r.mu.TryLock() {
-		return x, false, fault.Conflict("ocupado", "Hay otro respaldo en curso").T("error.respaldo.ocupado")
+		return x, false, fault.Conflict("busy", "Hay otro respaldo en curso").T("error.backup.busy")
 	}
 	defer r.mu.Unlock()
 	defer func() {
@@ -362,14 +362,14 @@ func (r *Backups) Take(ctx context.Context, device, origin, who, since string) (
 			err = r.recordAttempt(context.WithoutCancel(ctx), device, 0)
 		}
 	}()
-	a := r.auditEntry(who, since, "tomar", device)
+	a := r.auditEntry(who, since, "take", device)
 	t := r.task(tasks.Backup, device, who)
 	defer t.Safe()
 	x, newer, err = r.take(ctx, device, origin, f, a, t)
 	if newer {
-		t.Finish(err, "guardado "+x.ID, texts.T("tarea.respaldo.guardado", "respaldo", x.ID))
+		t.Finish(err, "guardado "+x.ID, texts.T("task.backup.saved", "backup", x.ID))
 	} else {
-		t.Finish(err, "sin cambios desde "+x.ID, texts.T("tarea.respaldo.sin_cambios", "respaldo", x.ID))
+		t.Finish(err, "sin cambios desde "+x.ID, texts.T("task.backup.no_changes", "backup", x.ID))
 	}
 	return x, newer, err
 }
@@ -380,18 +380,18 @@ func (r *Backups) take(ctx context.Context, device, origin string, f Source, a a
 	r.flightMu.Unlock()
 	d, err := r.ask(ctx, device, f)
 	if err == nil && !r.complete(device, d) {
-		err = fault.Device("La configuración llegó incompleta; no se guardó").T("error.respaldo.incompleta_sin_guardar")
+		err = fault.Device("La configuración llegó incompleta; no se guardó").T("error.backup.incomplete_unsaved")
 	}
 	if err != nil {
 		return x, false, r.fail(ctx, a, err)
 	}
-	t.Step("guardando")
+	t.Step("saving")
 	r.flightMu.Lock()
 	if time == r.forgotten {
-		r.readItems[device+"/ahora"] = saved{d, r.now()}
+		r.readItems[device+"/running"] = saved{d, r.now()}
 	}
 	r.flightMu.Unlock()
-	l, err := readRows(ctx, r.b.Reads(), "WHERE equipo = ? AND tipo <> 'binario' ORDER BY id DESC LIMIT 1", device)
+	l, err := readRows(ctx, r.b.Reads(), "WHERE device = ? AND type <> 'binary' ORDER BY id DESC LIMIT 1", device)
 	if err != nil {
 		return x, false, err
 	}
@@ -416,8 +416,8 @@ func (r *Backups) task(class, device, who string) *tasks.Live {
 			name = e.Name
 		}
 	}
-	t := r.Tasks.Start(tasks.Task{Class: class, Device: device, Name: name, Who: who, Texts: texts.Texts{"nombre": r.tName(device)}})
-	t.Step("leyendo")
+	t := r.Tasks.Start(tasks.Task{Class: class, Device: device, Name: name, Who: who, Texts: texts.Texts{"name": r.tName(device)}})
+	t.Step("reading")
 	return t
 }
 
@@ -427,14 +427,14 @@ func (r *Backups) Upload(ctx context.Context, device string, d []byte, who, sinc
 		return Backup{}, err
 	}
 	if r.source(device) != nil {
-		return Backup{}, fault.Conflict("automatico", "Ese equipo se respalda con su botón").T("error.respaldo.automatico")
+		return Backup{}, fault.Conflict("automatic", "Ese equipo se respalda con su botón").T("error.backup.automatic")
 	}
 	if len(d) == 0 || len(d) > maximum {
-		return Backup{}, fault.Invalid("archivo", "El archivo está vacío o pasa de 1 MB").T("error.respaldo.tamano")
+		return Backup{}, fault.Invalid("file", "El archivo está vacío o pasa de 1 MB").T("error.backup.size")
 	}
 	r.mu.Lock() // elegir nombre y guardar van juntos
 	defer r.mu.Unlock()
-	return r.save(ctx, device, "binario", "subido", d, r.now(), r.auditEntry(who, since, "subir", device), nil)
+	return r.save(ctx, device, "binary", "uploaded", d, r.now(), r.auditEntry(who, since, "upload", device), nil)
 }
 
 // Ver un respaldo con sus secretos tapados.
@@ -443,8 +443,8 @@ func (r *Backups) View(ctx context.Context, device, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if x.Type == "binario" {
-		return "", fault.Conflict("binario", "Es un archivo binario: solo se puede descargar").T("error.respaldo.binario")
+	if x.Type == "binary" {
+		return "", fault.Conflict("binary", "Es un archivo binario: solo se puede descargar").T("error.backup.binary")
 	}
 	d, err := r.read(x)
 	if err != nil {
@@ -463,7 +463,7 @@ func (r *Backups) Download(ctx context.Context, device, id, who, since string) (
 	if err != nil {
 		return nil, "", err
 	}
-	a := r.auditEntry(who, since, "descargar", device)
+	a := r.auditEntry(who, since, "download", device)
 	a.OK, a.Detail = true, id
 	return d, device + "-" + x.file, r.bit.Append(ctx, a) // sin rastro no se entrega
 }
@@ -474,14 +474,14 @@ func (r *Backups) Delete(ctx context.Context, device, id, who, since string) err
 	if err != nil {
 		return err
 	}
-	a := r.auditEntry(who, since, "borrar", device)
+	a := r.auditEntry(who, since, "delete", device)
 	a.OK, a.Before = true, &id
 	return r.remove(ctx, x, a)
 }
 
 func (r *Backups) remove(ctx context.Context, x Backup, a auditlog.AuditEntry) error {
 	if err := r.b.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM respaldos WHERE equipo = ? AND id = ?", x.Device, x.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM backups WHERE device = ? AND id = ?", x.Device, x.ID); err != nil {
 			return err
 		}
 		return r.bit.Record(ctx, tx, a)
@@ -507,15 +507,15 @@ func (r *Backups) Config(ctx context.Context, device string, now bool, who strin
 	var d []byte
 	if now {
 		if r.source(device) == nil {
-			return c, fault.NotFound("Ese equipo no se deja leer así").T("error.respaldo.no_se_lee")
+			return c, fault.NotFound("Ese equipo no se deja leer así").T("error.backup.unreadable")
 		}
-		d, err = r.live(ctx, device, "ahora", who, r.source(device))
+		d, err = r.live(ctx, device, "running", who, r.source(device))
 		r.flightMu.Lock()
-		c.Taken = r.readItems[device+"/ahora"].t.UTC() // pudo leerse hace un momento para otro
+		c.Taken = r.readItems[device+"/running"].t.UTC() // pudo leerse hace un momento para otro
 		r.flightMu.Unlock()
 	} else {
 		var l []Backup
-		if l, err = readRows(ctx, r.b.Reads(), "WHERE equipo = ? AND tipo <> 'binario' ORDER BY id DESC LIMIT 1", device); err != nil || len(l) == 0 {
+		if l, err = readRows(ctx, r.b.Reads(), "WHERE device = ? AND type <> 'binary' ORDER BY id DESC LIMIT 1", device); err != nil || len(l) == 0 {
 			return c, err
 		}
 		c.ID, c.Taken = l[0].ID, l[0].Taken
@@ -525,10 +525,10 @@ func (r *Backups) Config(ctx context.Context, device string, now bool, who strin
 		return c, err
 	}
 	c.Lines = lines(strings.ToValidUTF8(string(d), "�"))
-	if r.typ(device) != "texto" {
+	if r.typ(device) != "text" {
 		return c, nil
 	}
-	t, err := r.caps.cap(d, "texto")
+	t, err := r.caps.cap(d, "text")
 	if c.Capped = lines(t); err == nil && len(c.Capped) != len(c.Lines) { // sin parejas no se sabría cuál enseñar
 		err = errors.New("tapar cambió cuántos renglones hay")
 	}
@@ -547,7 +547,7 @@ const maxRemembered = 64
 
 // Cambios de los respaldos tomados en ese lapso, del más viejo al más nuevo, y cuándo se tomó el primero de todos.
 func (r *Backups) Changes(ctx context.Context, device string, since, until time.Time) (l []Change, first time.Time, err error) {
-	all, err := readRows(ctx, r.b.Reads(), "WHERE equipo = ? AND tipo <> 'binario' ORDER BY id", device)
+	all, err := readRows(ctx, r.b.Reads(), "WHERE device = ? AND type <> 'binary' ORDER BY id", device)
 	if err != nil {
 		return nil, first, err
 	}
@@ -580,7 +580,7 @@ func (r *Backups) blocks(ctx context.Context, a, b Backup) ([]timeline.Block, er
 		return l, nil
 	}
 	c, err := r.Compare(ctx, a.Device, a.ID, b.ID, "")
-	if f := fault.De(err); f != nil && f.Code == "danado" || errors.Is(err, os.ErrNotExist) { // dañado o sin archivo no tira la línea: de ese lapso no se sabe qué cambió
+	if f := fault.From(err); f != nil && f.Code == "damaged" || errors.Is(err, os.ErrNotExist) { // dañado o sin archivo no tira la línea: de ese lapso no se sabe qué cambió
 		return nil, nil
 	}
 	if err != nil {
@@ -620,8 +620,8 @@ func (r *Backups) Forget(device string) {
 	r.flightMu.Lock()
 	defer r.flightMu.Unlock()
 	r.forgotten++
-	delete(r.readItems, device+"/ahora")
-	delete(r.flights, device+"/ahora") // la que va en camino empezó antes
+	delete(r.readItems, device+"/running")
+	delete(r.flights, device+"/running") // la que va en camino empezó antes
 }
 
 // TapadosDePuerto: los mismos renglones que DePuerto, uno a uno, tapados.
@@ -646,13 +646,13 @@ func (r *Backups) side(ctx context.Context, device, value, who string) (string, 
 	var d []byte
 	typ := r.typ(device)
 	switch value {
-	case "ahora", "arranque":
+	case "running", "startup":
 		f := r.source(device)
-		if value == "arranque" {
+		if value == "startup" {
 			f = r.fromStart(device)
 		}
 		if f == nil {
-			return "", fault.NotFound("Ese equipo no se deja leer así").T("error.respaldo.no_se_lee")
+			return "", fault.NotFound("Ese equipo no se deja leer así").T("error.backup.unreadable")
 		}
 		var err error
 		if d, err = r.live(ctx, device, value, who, f); err != nil {
@@ -663,15 +663,15 @@ func (r *Backups) side(ctx context.Context, device, value, who string) (string, 
 		if err != nil {
 			return "", err
 		}
-		if x.Type == "binario" {
-			return "", fault.NotFound("Es un archivo binario: solo se puede descargar").T("error.respaldo.binario")
+		if x.Type == "binary" {
+			return "", fault.NotFound("Es un archivo binario: solo se puede descargar").T("error.backup.binary")
 		}
 		if d, err = r.read(x); err != nil {
 			return "", err
 		}
 		typ = x.Type
 	}
-	if typ == "texto" {
+	if typ == "text" {
 		d = certificate.ReplaceAll(d, []byte("$1\n"))
 	}
 	return r.caps.cap(d, typ)
@@ -689,28 +689,28 @@ func (r *Backups) busy(device string) bool {
 	if r.Busy == nil {
 		return false
 	}
-	yes, _ := r.Busy(device)
-	return yes
+	si, _ := r.Busy(device)
+	return si
 }
 
 // pedir la configuración, si nada la está cambiando; si empezó a cambiar mientras se leía, no vale.
 func (r *Backups) ask(ctx context.Context, device string, f Source) ([]byte, error) {
-	var yes bool
+	var si bool
 	var time int64
 	if r.Busy != nil {
-		yes, time = r.Busy(device)
+		si, time = r.Busy(device)
 	}
 	var d []byte
 	var err error
-	if !yes {
+	if !si {
 		if d, err = f(ctx); err != nil || r.Busy == nil {
 			return d, err
 		}
 		x, other := r.Busy(device)
-		yes = x || other != time
+		si = x || other != time
 	}
-	if yes {
-		return nil, fault.Conflict("ocupado", "Hay otra acción en curso: vuelve a intentarlo").T("error.accion.ocupado")
+	if si {
+		return nil, fault.Conflict("busy", "Hay otra acción en curso: vuelve a intentarlo").T("error.action.busy")
 	}
 	return d, nil
 }
@@ -748,7 +748,7 @@ func (r *Backups) fly(ctx context.Context, v *flight, device, value, who string,
 	v.err = errInterrupted
 	defer func() {
 		if x := recover(); x != nil { // fuera de la petición: un pánico aquí tiraría el núcleo
-			r.log.Error("lectura en vivo", "equipo", device, "error", fmt.Sprint(x))
+			r.log.Error("lectura en vivo", "device", device, "error", fmt.Sprint(x))
 		}
 		r.flightMu.Lock()
 		if r.flights[k] == v { // si se olvidó mientras iba, lo suyo ya no vale para los demás
@@ -775,13 +775,13 @@ func (r *Backups) fly(ctx context.Context, v *flight, device, value, who string,
 	defer t.Safe()
 	d, err := r.ask(ctx, device, f)
 	if err == nil && !r.complete(device, d) {
-		err = fault.Device("La configuración llegó incompleta").T("error.respaldo.incompleta")
+		err = fault.Device("La configuración llegó incompleta").T("error.backup.incomplete")
 	}
 	if err != nil {
-		r.log.Warn("lectura en vivo", "equipo", device, "error", err)
+		r.log.Warn("lectura en vivo", "device", device, "error", err)
 	}
 	v.d, v.err = d, err
-	t.Finish(err, "configuración leída", texts.T("tarea.leida"))
+	t.Finish(err, "configuración leída", texts.T("task.read"))
 }
 
 var errInterrupted = errors.New("la lectura se interrumpió")
@@ -795,39 +795,39 @@ func (r *Backups) Compare(ctx context.Context, device, a, b, who string) (Compar
 	if err != nil {
 		return Comparison{}, err
 	}
-	and, err := r.side(ctx, device, b, who)
+	y, err := r.side(ctx, device, b, who)
 	if err != nil {
 		return Comparison{}, err
 	}
-	return r.aComparison(ctx, lines(x), lines(and), a, b)
+	return r.aComparison(ctx, lines(x), lines(y), a, b)
 }
 
 // unaComparacion a la vez: las demás esperan su turno mientras su petición siga viva.
-func (r *Backups) aComparison(ctx context.Context, x, and []string, a, b string) (Comparison, error) {
+func (r *Backups) aComparison(ctx context.Context, x, y []string, a, b string) (Comparison, error) {
 	select {
 	case r.turn <- struct{}{}:
 	case <-ctx.Done():
 		return Comparison{}, ctx.Err()
 	}
 	defer func() { <-r.turn }()
-	return compare(ctx, x, and, a, b)
+	return compare(ctx, x, y, a, b)
 }
 
 // CompararPuertos de un mismo respaldo del switch.
 func (r *Backups) ComparePorts(ctx context.Context, device, backup, a, b, who string) (Comparison, error) {
 	if device != "switch" && !r.isOther(device) {
-		return Comparison{}, fault.NotFound("Solo el switch tiene puertos que comparar").T("error.respaldo.solo_switch")
+		return Comparison{}, fault.NotFound("Solo el switch tiene puertos que comparar").T("error.backup.switch_only")
 	}
 	t, err := r.side(ctx, device, backup, who)
 	if err != nil {
 		return Comparison{}, err
 	}
 	x, hasA := portLines(t, a)
-	and, hasB := portLines(t, b)
+	y, hasB := portLines(t, b)
 	if !hasA || !hasB {
-		return Comparison{}, fault.NotFound("Ese puerto no está en el respaldo").T("error.respaldo.puerto")
+		return Comparison{}, fault.NotFound("Ese puerto no está en el respaldo").T("error.backup.port")
 	}
-	return r.aComparison(ctx, x, and, a, b)
+	return r.aComparison(ctx, x, y, a, b)
 }
 
 // Automatico: uno por semana; si falla, espera cada vez más, y sin TFTP propio ni lo intenta. Un equipo que falla no detiene al otro. Y poda.
@@ -851,8 +851,8 @@ func (r *Backups) Automatic(ctx context.Context, goodHour bool) error {
 		if r.now().Sub(when) < waitTime {
 			continue
 		}
-		_, _, err = r.Take(ctx, e.ID, "semanal", "automático", "127.0.0.1")
-		if f := fault.De(err); f != nil && f.Code == "ocupado" { // chocó con otro: en la vuelta siguiente, sin contarlo como falla
+		_, _, err = r.Take(ctx, e.ID, "weekly", "automatic", "127.0.0.1")
+		if f := fault.From(err); f != nil && f.Code == "busy" { // chocó con otro: en la vuelta siguiente, sin contarlo como falla
 			continue
 		}
 		if err != nil {
@@ -875,7 +875,7 @@ func (r *Backups) prune(ctx context.Context) error {
 	for _, e := range r.devices() {
 		ids = append(ids, e.ID)
 	}
-	f, err := r.b.Reads().QueryContext(ctx, "SELECT DISTINCT equipo FROM respaldos")
+	f, err := r.b.Reads().QueryContext(ctx, "SELECT DISTINCT device FROM backups")
 	if err != nil {
 		return err
 	}
@@ -893,13 +893,13 @@ func (r *Backups) prune(ctx context.Context) error {
 		return err
 	}
 	for _, e := range ids {
-		l, err := readRows(ctx, r.b.Reads(), "WHERE equipo = ? AND origen <> 'subido' ORDER BY id DESC", e)
+		l, err := readRows(ctx, r.b.Reads(), "WHERE device = ? AND origin <> 'uploaded' ORDER BY id DESC", e)
 		if err != nil {
 			return err
 		}
 		for i, x := range l {
 			if i > 0 && x.Taken.Unix() < cut {
-				a := r.auditEntry("automático", "127.0.0.1", "podar", e)
+				a := r.auditEntry("automatic", "127.0.0.1", "prune", e)
 				a.OK, a.Before, a.Detail = true, &x.ID, "más de 6 meses"
 				if err := r.remove(ctx, x, a); err != nil {
 					return err
@@ -916,14 +916,14 @@ func (r *Backups) prune(ctx context.Context) error {
 // huerfanos: archivos de la carpeta de un equipo sin fila (o un .parcial de una escritura cortada), de hace más de una hora.
 func (r *Backups) orphan(ctx context.Context, device string) error {
 	d := filepath.Join(r.folder, device)
-	is, err := os.ReadDir(d)
+	es, err := os.ReadDir(d)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	l, err := readRows(ctx, r.b.Reads(), "WHERE equipo = ?", device)
+	l, err := readRows(ctx, r.b.Reads(), "WHERE device = ?", device)
 	if err != nil {
 		return err
 	}
@@ -931,7 +931,7 @@ func (r *Backups) orphan(ctx context.Context, device string) error {
 	for _, x := range l {
 		withRow[x.file] = true
 	}
-	for _, x := range is {
+	for _, x := range es {
 		i, err := x.Info()
 		if err != nil || x.IsDir() || withRow[x.Name()] || r.now().Sub(i.ModTime()) < time.Hour {
 			continue
@@ -954,7 +954,7 @@ func failuresKey(device string) string { return "respaldo_fallas " + device }
 func (r *Backups) attempt(ctx context.Context, device string) (when time.Time, failures int, err error) {
 	var t int64
 	var ok bool
-	err = r.b.Reads().QueryRowContext(ctx, "SELECT cuando, ok, COALESCE((SELECT CAST(valor AS INTEGER) FROM ajustes WHERE clave = ?), 1) FROM respaldo_intentos WHERE equipo = ?", failuresKey(device), device).Scan(&t, &ok, &failures)
+	err = r.b.Reads().QueryRowContext(ctx, "SELECT at, ok, COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?), 1) FROM backup_attempts WHERE device = ?", failuresKey(device), device).Scan(&t, &ok, &failures)
 	if errors.Is(err, sql.ErrNoRows) {
 		return time.Time{}, 0, nil
 	}
@@ -966,10 +966,10 @@ func (r *Backups) attempt(ctx context.Context, device string) (when time.Time, f
 
 func (r *Backups) recordAttempt(ctx context.Context, device string, failures int) error {
 	return r.b.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO respaldo_intentos VALUES (?,?,?)", device, r.now().Unix(), failures == 0); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO backup_attempts VALUES (?,?,?)", device, r.now().Unix(), failures == 0); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", failuresKey(device), strconv.Itoa(failures))
+		_, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", failuresKey(device), strconv.Itoa(failures))
 		return err
 	})
 }
@@ -992,12 +992,12 @@ func (r *Backups) review(ctx context.Context, device string) {
 		return
 	}
 	err := ready(ctx)
-	switch f := fault.De(err); {
+	switch f := fault.From(err); {
 	case err == nil:
 		r.noTry.Store(device, "")
-	case f != nil && f.Code == "sin_tftp":
+	case f != nil && f.Code == "no_tftp":
 		if before, _ := r.noTry.Swap(device, f.Message); before != f.Message {
-			r.log.Warn("no se le puede pedir la configuración", "equipo", device, "motivo", noTFTP)
+			r.log.Warn("no se le puede pedir la configuración", "device", device, "reason", noTFTP)
 		}
 	default:
 		r.noTry.Delete(device)
@@ -1015,10 +1015,10 @@ func (r *Backups) Findings(ctx context.Context) (l []reports.Finding) {
 		if r.source(e.ID) == nil {
 			continue
 		}
-		h := reports.Finding{Level: "revisar", Rule: "respaldo", Object: e.Name, Texts: texts.Texts{"objeto": r.tName(e.ID)}}
+		h := reports.Finding{Level: "review", Rule: "backup", Object: e.Name, Texts: texts.Texts{"object": r.tName(e.ID)}}
 		if r.unknownCan(e.ID) {
 			h.What = "No se respalda solo: " + noTFTP
-			h.Texts = h.Texts.With("que", texts.T("hallazgo.respaldo.sin_tftp_que")).With("revisar", texts.T("hallazgo.respaldo.sin_tftp_revisar"))
+			h.Texts = h.Texts.Con("what", texts.T("finding.backup.no_tftp_what")).Con("review", texts.T("finding.backup.no_tftp_review"))
 			h.Review = "Cuando la app anterior ya no use el puerto 69, poner la capa tftp; el respaldo se toma solo en la hora siguiente"
 			l = append(l, h)
 			continue
@@ -1035,7 +1035,7 @@ func (r *Backups) Findings(ctx context.Context) (l []reports.Finding) {
 			h.What = "El último respaldo automático falló"
 		}
 		h.Review = fmt.Sprintf("El motivo está en la bitácora. Espera %d h entre intento e intento; «Tomar respaldo» lo intenta ya", int(afterWait(n).Hours()))
-		h.Texts = h.Texts.With("que", texts.T("hallazgo.respaldo.fallo_que", "n", n)).With("revisar", texts.T("hallazgo.respaldo.fallo_revisar", "espera", int(afterWait(n).Seconds())))
+		h.Texts = h.Texts.Con("what", texts.T("finding.backup.failed_what", "n", n)).Con("review", texts.T("finding.backup.failed_review", "wait", int(afterWait(n).Seconds())))
 		l = append(l, h)
 	}
 	return l

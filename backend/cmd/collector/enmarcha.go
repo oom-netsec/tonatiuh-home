@@ -92,7 +92,7 @@ func (v *running) review() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	for _, id := range order {
-		f, _ := connector.De(id)
+		f, _ := connector.From(id)
 		var fields map[string]any
 		var changed *time.Time
 		if b, there := blocks[id]; there && b.Dropped == "" { // uno descartado al migrar no se arma
@@ -112,9 +112,9 @@ func (v *running) review() {
 				fmt.Fprintf(h, "%s=%s\n", n, s[n].Value())
 			}
 		}
-		if id == "velocidad" {
-			yes, said := saidSpeed(c)
-			fmt.Fprint(h, yes, said)
+		if id == "speedtest" {
+			si, said := saidSpeed(c)
+			fmt.Fprint(h, si, said)
 		}
 		signing := hex.EncodeToString(h.Sum(nil))
 		if signing == v.signatures[id] {
@@ -184,7 +184,7 @@ func (v *running) configEWC(ctx context.Context) ([]byte, error) {
 	return e.Config(ctx)
 }
 
-var errNoEWC = fault.NotAvailable("recolector", "El EWC no está configurado").T("error.recolector.ewc")
+var errNoEWC = fault.NotAvailable("collector", "El EWC no está configurado").T("error.collector.ewc")
 
 func (v *running) fetchCover(ctx context.Context) ([]byte, error) {
 	v.mu.Lock()
@@ -196,7 +196,7 @@ func (v *running) fetchCover(ctx context.Context) ([]byte, error) {
 	return p(ctx)
 }
 
-var errNoCover = fault.NotAvailable("bambu", "La impresora 3D no está configurada").T("error.bambu.sin_configurar")
+var errNoCover = fault.NotAvailable("bambu", "La impresora 3D no está configurada").T("error.bambu.not_configured")
 
 // esperaPrueba: lo más que tarda probar un bloque.
 var testWait = 30 * time.Second
@@ -211,7 +211,7 @@ func (v *running) RunTest(ctx context.Context, id string, fields map[string]any,
 	if v.hung.Load() > 0 { // una lectura que no respetó el tope sigue viva: no se lanza otra encima
 		return bad("una prueba anterior sigue colgada: espera a que termine")
 	}
-	f, there := connector.De(id)
+	f, there := connector.From(id)
 	if !there || !f.FromReading() {
 		return bad("no hay un conector de lectura con ese nombre")
 	}
@@ -331,8 +331,8 @@ func count(data any) (n *int, version *string) {
 				break
 			}
 		}
-		for _, and := range v {
-			if l, ok := and.([]any); ok && (n == nil || len(l) > *n) {
+		for _, y := range v {
+			if l, ok := y.([]any); ok && (n == nil || len(l) > *n) {
 				k := len(l)
 				n = &k
 			}
@@ -358,11 +358,11 @@ func camerasOf(blocks map[string]connector.Block) (map[string]any, *time.Time) {
 			c := b.Changed
 			changed = &c
 		}
-		if f, ok := b.Fields["fuentesCamaras"].(map[string]any); ok {
-			all, _ := fields["fuentesCamaras"].(map[string]any)
+		if f, ok := b.Fields["cameraSources"].(map[string]any); ok {
+			all, _ := fields["cameraSources"].(map[string]any)
 			if all == nil {
 				all = map[string]any{}
-				fields["fuentesCamaras"] = all
+				fields["cameraSources"] = all
 			}
 			for k, v := range f {
 				all[k] = v

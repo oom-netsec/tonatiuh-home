@@ -27,21 +27,21 @@ import (
 )
 
 const (
-	File       = "agentes.json"   // lo vigila el host (Release)
-	Applied    = "aplicado.json"  // el acuse del host: {cambiado, aplicado}; lo escribe solo él
-	Passwd     = "agentes.passwd" // 0.1: los lee mosquitto, que los vigila y recarga (el vigilante escribe el acuse)
-	ACL        = "agentes.acl"
+	File       = "agents.json"   // lo vigila el host (Release)
+	Applied    = "applied.json"  // el acuse del host: {cambiado, aplicado}; lo escribe solo él
+	Passwd     = "agents.passwd" // 0.1: los lee mosquitto, que los vigila y recarga (el vigilante escribe el acuse)
+	ACL        = "agents.acl"
 	Max        = 24
-	keyName    = "agente " // en ajustes, con el id del equipo
+	keyName    = "agent " // en ajustes, con el id del equipo
 	iterations = 10000
 )
 
 // Agente de un equipo.
 type Agent struct {
-	Device  string     `json:"equipo"`
-	User    string     `json:"usuario"`
-	Created time.Time  `json:"creado"`
-	Rotated *time.Time `json:"rotado"`
+	Device  string     `json:"device"`
+	User    string     `json:"user"`
+	Created time.Time  `json:"created"`
+	Rotated *time.Time `json:"rotated"`
 	Topic   string     `json:"-"`
 	// Revocado: solo en los revocados que el broker aún no acusa
 	Revoked *time.Time `json:"-"`
@@ -70,7 +70,7 @@ type Service struct {
 // Nuevo: lo guardado, y el archivo del host al día.
 func New(ctx context.Context, b *db.Base, bit *auditlog.AuditLog, folder string, now func() time.Time) (*Service, error) {
 	s := &Service{b: b, bit: bit, folder: folder, now: now, l: map[string]Agent{}, revoked: map[string]Agent{}, applied: map[string]time.Time{}}
-	f, err := b.Reads().QueryContext(ctx, "SELECT valor FROM ajustes WHERE substr(clave, 1, ?) = ?", len(keyName), keyName)
+	f, err := b.Reads().QueryContext(ctx, "SELECT value FROM settings WHERE substr(key, 1, ?) = ?", len(keyName), keyName)
 	if err != nil {
 		return nil, err
 	}
@@ -101,10 +101,10 @@ func User(device string) string {
 }
 
 // Tema donde publica.
-func Topic(user string) string { return "tonatiuh/agente/" + user + "/estado" }
+func Topic(user string) string { return "tonatiuh/agent/" + user + "/state" }
 
 // De un equipo.
-func (s *Service) De(device string) (Agent, bool) {
+func (s *Service) From(device string) (Agent, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a, ok := s.l[device]
@@ -145,25 +145,25 @@ func (s *Service) Applied(device string) (time.Time, bool) {
 }
 
 func noBroker() error {
-	return fault.NotAvailable("agente", "No se pudo poner la credencial en el broker de la casa: no se dio de alta").T("error.agente.broker")
+	return fault.NotAvailable("agent", "No se pudo poner la credencial en el broker de la casa: no se dio de alta").T("error.agent.broker")
 }
 
-func none() error { return fault.NotFound("Este equipo no tiene agente").T("error.agente.no_hay") }
+func none() error { return fault.NotFound("Este equipo no tiene agente").T("error.agent.none") }
 
 // Crear el agente de un equipo. La contraseña regresa una sola vez.
 func (s *Service) Create(ctx context.Context, device, who, since string) (Agent, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.l[device]; ok {
-		return Agent{}, "", fault.Conflict("ya", "Este equipo ya tiene agente: rota su contraseña o revócalo").T("error.agente.ya")
+		return Agent{}, "", fault.Conflict("already", "Este equipo ya tiene agente: rota su contraseña o revócalo").T("error.agent.already")
 	}
 	if len(s.l) >= Max {
-		return Agent{}, "", fault.Conflict("tope", "Ya hay %d agentes: es el tope", Max).T("error.agente.tope", "n", Max)
+		return Agent{}, "", fault.Conflict("limit", "Ya hay %d agentes: es el tope", Max).T("error.agent.limit", "n", Max)
 	}
 	c, h := newOne()
 	u := User(device)
 	a := Agent{Device: device, User: u, Created: s.now().UTC(), Topic: Topic(u), hash: h}
-	err := s.change(ctx, device, &a, "agente: alta", who, since)
+	err := s.change(ctx, device, &a, "agent: enroll", who, since)
 	if err == nil {
 		delete(s.applied, device) // pendiente hasta el acuse de esta credencial
 		s.pending()
@@ -182,7 +182,7 @@ func (s *Service) Rotate(ctx context.Context, device, who, since string) (Agent,
 	c, h := newOne()
 	t := s.now().UTC()
 	a.hash, a.Rotated = h, &t
-	err := s.change(ctx, device, &a, "agente: rotar", who, since)
+	err := s.change(ctx, device, &a, "agent: rotate", who, since)
 	if err == nil {
 		delete(s.applied, device) // like an alta: pending until the host acknowledges the new credential (audit 0.3)
 		s.pending()
@@ -197,7 +197,7 @@ func (s *Service) Revoke(ctx context.Context, device, who, since string) error {
 	if _, ok := s.l[device]; !ok {
 		return none()
 	}
-	return s.change(ctx, device, nil, "agente: revocar", who, since)
+	return s.change(ctx, device, nil, "agent: revoke", who, since)
 }
 
 // cambiar: primero el archivo del host (sin él, nada cambia), luego lo guardado con su renglón de bitácora; si eso falla, el archivo vuelve.
@@ -217,7 +217,7 @@ func (s *Service) change(ctx context.Context, device string, a *Agent, what, who
 	}
 	err := s.b.Tx(context.WithoutCancel(ctx), func(tx db.Querier) error {
 		if a == nil {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE clave = ?", keyName+device); err != nil {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", keyName+device); err != nil {
 				return err
 			}
 		} else {
@@ -225,7 +225,7 @@ func (s *Service) change(ctx context.Context, device string, a *Agent, what, who
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", keyName+device, string(j)); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", keyName+device, string(j)); err != nil {
 				return err
 			}
 		}
@@ -253,10 +253,10 @@ func (s *Service) RemoveIn(ctx context.Context, tx db.Querier, device, who, sinc
 	if !ok {
 		return nil, nil
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE clave = ?", keyName+device); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", keyName+device); err != nil {
 		return nil, err
 	}
-	if err := s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "agente: revocar", Object: auditlog.Text(a.User), OK: true, Detail: "equipo " + device + ", al quitarlo del inventario"}); err != nil {
+	if err := s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "agent: revoke", Object: auditlog.Text(a.User), OK: true, Detail: "equipo " + device + ", al quitarlo del inventario"}); err != nil {
 		return nil, err
 	}
 	return func() {
@@ -287,7 +287,7 @@ func (s *Service) pending() bool {
 		s.dirty = s.write(s.l) != nil
 	}
 	var x struct {
-		Changed string `json:"cambiado"`
+		Changed string `json:"changed"`
 	}
 	d, err := os.ReadFile(filepath.Join(s.folder, Applied))
 	if s.dirty || err != nil || json.Unmarshal(d, &x) != nil || x.Changed != s.written {
@@ -319,7 +319,7 @@ func (s *Service) Revoked(device string) (Agent, bool) {
 // escribir <carpeta>/agentes.json entero o nada (temporal y rename, que es lo que vigila el host).
 func (s *Service) write(l map[string]Agent) error {
 	type one struct {
-		User string `json:"usuario"`
+		User string `json:"user"`
 		Hash string `json:"hash"`
 	}
 	t := s.now().UTC()
@@ -327,9 +327,9 @@ func (s *Service) write(l map[string]Agent) error {
 		t = e.Add(time.Microsecond) // cada archivo con su propio «cambiado»: es lo que acusa el host
 	}
 	x := struct {
-		Changed string `json:"cambiado"`
-		Agents  []one  `json:"agentes"`
-	}{t.Format(time.RFC3339Nano), []one{}}
+		Changed string `json:"changed"`
+		Agents  []one  `json:"agents"`
+	}{Changed: t.Format(time.RFC3339Nano), Agents: []one{}}
 	for _, a := range l {
 		x.Agents = append(x.Agents, one{a.User, a.hash})
 	}
@@ -348,7 +348,7 @@ func (s *Service) write(l map[string]Agent) error {
 		n    string
 		d    []byte
 		mode os.FileMode
-	}{{ACL, []byte(acl.String()), 0o640}, {Passwd, []byte(passwd.String()), 0o640}, {File, d, 0o640}} {
+	}{{n: ACL, d: []byte(acl.String()), mode: 0o640}, {n: Passwd, d: []byte(passwd.String()), mode: 0o640}, {n: File, d: d, mode: 0o640}} {
 		if err := s.set(x.n, x.d, x.mode); err != nil {
 			return err
 		}
@@ -359,7 +359,7 @@ func (s *Service) write(l map[string]Agent) error {
 
 // poner un archivo de la carpeta entero o nada (temporal y rename).
 func (s *Service) set(name string, d []byte, mode os.FileMode) error {
-	f, err := os.CreateTemp(s.folder, ".agentes-")
+	f, err := os.CreateTemp(s.folder, ".agents-")
 	if err != nil {
 		return err
 	}

@@ -30,10 +30,10 @@ const (
 
 // Evento de la red: Wi-Fi (nuevo, conecta, desconecta, roaming) o switch (puerto, velocidad, poe, mac_nueva, mac_movida).
 type Event struct {
-	TS     int64
-	Type   string
-	Object string
-	De, A  *string
+	TS      int64
+	Type    string
+	Object  string
+	From, A *string
 }
 
 // Visto es la última vez que se vio una MAC, por Wi-Fi o por cable (gana lo más reciente).
@@ -105,7 +105,7 @@ type Series struct {
 
 type portAcc struct {
 	seconds         float64
-	in, out         float64 // bits
+	entrance, out   float64 // bits
 	errors, discard int64
 	since           int64
 }
@@ -118,21 +118,21 @@ func Open(ctx context.Context, b *db.Base, now func() time.Time, log *slog.Logge
 		q string
 		f func(*sql.Rows) error
 	}{
-		{"SELECT mac, ap FROM presentes", func(r *sql.Rows) error {
+		{q: "SELECT mac, ap FROM present", f: func(r *sql.Rows) error {
 			var m, ap string
 			err := r.Scan(&m, &ap)
 			s.present[m] = ap
 			return err
 		}},
-		{"SELECT puerto, estado, mbps, poe FROM puertos_estado", func(r *sql.Rows) error {
+		{q: "SELECT port, state, mbps, poe FROM port_state", f: func(r *sql.Rows) error {
 			var p string
 			var e portState
 			err := r.Scan(&p, &e.state, &e.mbps, &e.poe)
 			s.ports[p] = e
 			return err
 		}},
-		{"SELECT mac, donde, ip, primera, ultima FROM vistos", func(r *sql.Rows) error { return loadSeen(r, s.seen) }},
-		{"SELECT mac, puerto, '', primera, ultima FROM mac_puerto", func(r *sql.Rows) error { return loadSeen(r, s.portMac) }},
+		{q: "SELECT mac, location, ip, first, last FROM seen", f: func(r *sql.Rows) error { return loadSeen(r, s.seen) }},
+		{q: "SELECT mac, port, '', first, last FROM mac_port", f: func(r *sql.Rows) error { return loadSeen(r, s.portMac) }},
 	}
 	for _, c := range loads {
 		if err := every(ctx, b.Reads(), c.f, c.q); err != nil {
@@ -216,17 +216,17 @@ func (s *Series) closeMetric(a *metricSegment) {
 }
 
 const (
-	metricKeeps = "INSERT INTO metricas VALUES (?,?,?,?) ON CONFLICT (clave, desde) DO UPDATE SET hasta = excluded.hasta"
-	wifiKeeps   = "INSERT INTO muestras VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (mac, desde) DO UPDATE SET hasta = excluded.hasta"
-	cableKeeps  = "INSERT INTO muestras_cable VALUES (?,?,?,?) ON CONFLICT (mac, desde) DO UPDATE SET hasta = excluded.hasta"
-	seenKeeps   = "INSERT INTO vistos VALUES (?,?,?,?,?) ON CONFLICT (mac) DO UPDATE SET ultima = excluded.ultima, ip = excluded.ip, donde = excluded.donde"
-	ptoMacKeeps = "INSERT INTO mac_puerto VALUES (?,?,?,?) ON CONFLICT (mac) DO UPDATE SET puerto = excluded.puerto, ultima = excluded.ultima"
+	metricKeeps = "INSERT INTO metrics VALUES (?,?,?,?) ON CONFLICT (key, since) DO UPDATE SET until = excluded.until"
+	wifiKeeps   = "INSERT INTO samples VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (mac, since) DO UPDATE SET until = excluded.until"
+	cableKeeps  = "INSERT INTO cable_samples VALUES (?,?,?,?) ON CONFLICT (mac, since) DO UPDATE SET until = excluded.until"
+	seenKeeps   = "INSERT INTO seen VALUES (?,?,?,?,?) ON CONFLICT (mac) DO UPDATE SET last = excluded.last, ip = excluded.ip, location = excluded.location"
+	ptoMacKeeps = "INSERT INTO mac_port VALUES (?,?,?,?) ON CONFLICT (mac) DO UPDATE SET port = excluded.port, last = excluded.last"
 )
 
 func (s *Series) event(ev *[]Event, ts int64, typ, object string, de, a *string) {
 	e := Event{ts, typ, object, de, a}
 	*ev = append(*ev, e)
-	s.enqueue("INSERT INTO eventos VALUES (?,?,?,?,?)", ts, typ, object, de, a)
+	s.enqueue("INSERT INTO events VALUES (?,?,?,?,?)", ts, typ, object, de, a)
 }
 
 func abs(n int) int {
@@ -266,25 +266,25 @@ func (s *Series) Discovered(ts int64, l []reading.Observed) []Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ev []Event
-	for _, or := range l {
-		if !reading.ValidMAC(or.MAC) {
+	for _, o := range l {
+		if !reading.ValidMAC(o.MAC) {
 			continue
 		}
-		v := s.seen[or.MAC]
+		v := s.seen[o.MAC]
 		if v == nil {
-			v = s.portMac[or.MAC]
+			v = s.portMac[o.MAC]
 		}
 		if v == nil {
-			if len(s.seen) >= maxMACs && !s.evict(s.seen, "vistos", ts) { // audit 0.3: it used to stop recording, silently
+			if len(s.seen) >= maxMACs && !s.evict(s.seen, "seen", ts) { // audit 0.3: it used to stop recording, silently
 				continue
 			}
 			location := InNetwork
-			s.event(&ev, ts, "mac_nueva", or.MAC, nil, &location)
+			s.event(&ev, ts, "new_mac", o.MAC, nil, &location)
 			v = &seenMac{location: InNetwork, first: ts, persisted: -1}
-			s.seen[or.MAC] = v
+			s.seen[o.MAC] = v
 		}
-		if v.ip == "" && or.IP != "" {
-			v.ip, v.persisted = or.IP, changed(v.persisted)
+		if v.ip == "" && o.IP != "" {
+			v.ip, v.persisted = o.IP, changed(v.persisted)
 		}
 		v.last = max(v.last, ts)
 	}
@@ -303,17 +303,17 @@ func (s *Series) WiFiOf(ts int64, clients []reading.Client, its func(mac, ap str
 		now[c.MAC] = c.AP
 		v := s.seen[c.MAC]
 		if v == nil {
-			s.event(&ev, ts, "nuevo", c.MAC, nil, &c.AP)
+			s.event(&ev, ts, "new", c.MAC, nil, &c.AP)
 			v = &seenMac{first: ts, persisted: -1}
 			s.seen[c.MAC] = v
 		}
 		before, was := s.present[c.MAC]
 		if !was {
-			s.event(&ev, ts, "conecta", c.MAC, nil, &c.AP)
-			s.enqueue("INSERT OR REPLACE INTO presentes VALUES (?,?)", c.MAC, c.AP)
+			s.event(&ev, ts, "connected", c.MAC, nil, &c.AP)
+			s.enqueue("INSERT OR REPLACE INTO present VALUES (?,?)", c.MAC, c.AP)
 		} else if before != c.AP {
 			s.event(&ev, ts, "roaming", c.MAC, &before, &c.AP)
-			s.enqueue("INSERT OR REPLACE INTO presentes VALUES (?,?)", c.MAC, c.AP)
+			s.enqueue("INSERT OR REPLACE INTO present VALUES (?,?)", c.MAC, c.AP)
 		}
 		location, ip := "AP "+c.AP, c.IP
 		if c.AP == reading.APTplink { // No es un AP del controlador
@@ -345,8 +345,8 @@ func (s *Series) WiFiOf(ts int64, clients []reading.Client, its func(mac, ap str
 				remain[mac] = ap
 				continue
 			}
-			s.event(&ev, ts, "desconecta", mac, &ap, nil)
-			s.enqueue("DELETE FROM presentes WHERE mac = ?", mac)
+			s.event(&ev, ts, "disconnected", mac, &ap, nil)
+			s.enqueue("DELETE FROM present WHERE mac = ?", mac)
 		}
 	}
 	for mac, t := range s.wifi {
@@ -385,10 +385,10 @@ func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, prese
 		n := portState{p.State, p.Mbps, poe}
 		if was { // la primera lectura solo fija el punto de partida
 			if a.state != p.State {
-				s.event(&ev, ts, "puerto", p.Port, &a.state, &n.state)
-			} else if p.State == "arriba" && a.mbps != p.Mbps {
+				s.event(&ev, ts, "port", p.Port, &a.state, &n.state)
+			} else if p.State == "up" && a.mbps != p.Mbps {
 				de, aa := fmt.Sprint(a.mbps), fmt.Sprint(p.Mbps)
-				s.event(&ev, ts, "velocidad", p.Port, &de, &aa)
+				s.event(&ev, ts, "speed", p.Port, &de, &aa)
 			}
 			if poe != nil && !textSame(a.poe, poe) {
 				s.event(&ev, ts, "poe", p.Port, a.poe, poe)
@@ -396,7 +396,7 @@ func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, prese
 		}
 		if !was || a.state != n.state || a.mbps != n.mbps || !textSame(a.poe, poe) {
 			s.ports[p.Port] = n
-			s.enqueue("INSERT OR REPLACE INTO puertos_estado VALUES (?,?,?,?)", p.Port, n.state, n.mbps, n.poe)
+			s.enqueue("INSERT OR REPLACE INTO port_state VALUES (?,?,?,?)", p.Port, n.state, n.mbps, n.poe)
 		}
 		if p.Neighbor == nil { // puerto de orilla: aquí una MAC = un equipo por cable (o detrás del TP-Link)
 			for _, m := range p.MACs {
@@ -422,13 +422,13 @@ func (s *Series) macInPort(ev *[]Event, ts int64, m reading.MACPort, port string
 	switch {
 	case v == nil:
 		if s.new++; s.new <= maxNewByReading {
-			s.event(ev, ts, "mac_nueva", m.MAC, nil, &port)
+			s.event(ev, ts, "new_mac", m.MAC, nil, &port)
 		}
 		v = &seenMac{location: port, first: ts, persisted: -1}
 		s.portMac[m.MAC] = v
 	case v.location != port:
 		de := v.location
-		s.event(ev, ts, "mac_movida", m.MAC, &de, &port)
+		s.event(ev, ts, "mac_moved", m.MAC, &de, &port)
 		v.location, v.persisted = port, changed(v.persisted)
 	}
 	if m.IP != "" {
@@ -439,7 +439,7 @@ func (s *Series) macInPort(ev *[]Event, ts int64, m reading.MACPort, port string
 
 // desalojarMAC: al tope, sale la vista hace más tiempo que no es de un equipo del inventario; así una inundación no deja ciego al
 // detector de equipos nuevos. Queda dicho cuándo se topó, para Salud.
-func (s *Series) evictMAC(ts int64) bool { return s.evict(s.portMac, "mac_puerto", ts) }
+func (s *Series) evictMAC(ts int64) bool { return s.evict(s.portMac, "mac_port", ts) }
 
 // desalojar from m (saved in tabla) the one seen longest ago that isn't an inventory device; the limit is noted for Salud.
 func (s *Series) evict(m map[string]*seenMac, table string, ts int64) bool {
@@ -508,7 +508,7 @@ func (s *Series) closeCable(t *cableSegment) {
 
 // trafico junta lecturas (en vivo llegan cada 10 s) hasta un minuto por fila.
 func (s *Series) traffic(ts int64, p reading.Port) {
-	if p.State != "arriba" || p.InBps == nil || p.OutBps == nil || p.Seconds <= 0 {
+	if p.State != "up" || p.InBps == nil || p.OutBps == nil || p.Seconds <= 0 {
 		return
 	}
 	a := s.byPort[p.Port]
@@ -517,7 +517,7 @@ func (s *Series) traffic(ts int64, p reading.Port) {
 		s.byPort[p.Port] = a
 	}
 	a.seconds += p.Seconds
-	a.in += float64(*p.InBps) * p.Seconds
+	a.entrance += float64(*p.InBps) * p.Seconds
 	a.out += float64(*p.OutBps) * p.Seconds
 	if p.Errors != nil {
 		a.errors += *p.Errors
@@ -526,8 +526,8 @@ func (s *Series) traffic(ts int64, p reading.Port) {
 		a.discard += *p.Discards
 	}
 	if a.seconds >= EveryReading-5 {
-		s.enqueue("INSERT OR IGNORE INTO puertos_muestras VALUES (?,?,?,?,?,?,?)", p.Port, ts, int64(a.seconds),
-			int64(a.in/a.seconds), int64(a.out/a.seconds), a.errors, a.discard)
+		s.enqueue("INSERT OR IGNORE INTO port_samples VALUES (?,?,?,?,?,?,?)", p.Port, ts, int64(a.seconds),
+			int64(a.entrance/a.seconds), int64(a.out/a.seconds), a.errors, a.discard)
 		delete(s.byPort, p.Port)
 	}
 }
@@ -621,21 +621,21 @@ func (s *Series) Keep(ctx context.Context, goodHour bool) error {
 	return s.prune(ctx, ts)
 }
 
-const hourResume = `INSERT OR REPLACE INTO metricas_hora
-SELECT clave, ?1, MIN(valor), SUM(valor * peso) / SUM(peso), MAX(valor), SUM(peso) FROM (
-  SELECT clave, valor, MIN(hasta + ?3, ?2, COALESCE(sig, ?2)) - MAX(desde, ?1) AS peso FROM (
-    SELECT clave, valor, desde, hasta, LEAD(desde) OVER (PARTITION BY clave ORDER BY desde) AS sig
-    FROM metricas WHERE hasta >= ?1 - ?3 AND desde < ?2))
-WHERE peso > 0 GROUP BY clave`
+const hourResume = `INSERT OR REPLACE INTO hourly_metrics
+SELECT key, ?1, MIN(value), SUM(value * peso) / SUM(peso), MAX(value), SUM(peso) FROM (
+  SELECT key, value, MIN(until + ?3, ?2, COALESCE(sig, ?2)) - MAX(since, ?1) AS peso FROM (
+    SELECT key, value, since, until, LEAD(since) OVER (PARTITION BY key ORDER BY since) AS sig
+    FROM metrics WHERE until >= ?1 - ?3 AND since < ?2))
+WHERE peso > 0 GROUP BY key`
 
 func (s *Series) summarizeHours(ctx context.Context, ts int64) error {
 	end := ts / 3600 * 3600
 	var last, first sql.NullInt64
 	// Only hours before now: one summarized while the clock was ahead must not stop the hours after it (audit 0.3 D3).
-	if err := s.b.Reads().QueryRowContext(ctx, "SELECT MAX(ts) FROM metricas_hora WHERE ts < ?", end).Scan(&last); err != nil {
+	if err := s.b.Reads().QueryRowContext(ctx, "SELECT MAX(ts) FROM hourly_metrics WHERE ts < ?", end).Scan(&last); err != nil {
 		return err
 	}
-	if err := s.b.Reads().QueryRowContext(ctx, "SELECT MIN(desde) FROM metricas").Scan(&first); err != nil {
+	if err := s.b.Reads().QueryRowContext(ctx, "SELECT MIN(since) FROM metrics").Scan(&first); err != nil {
 		return err
 	}
 	if !first.Valid {
@@ -671,9 +671,9 @@ func (s *Series) prune(ctx context.Context, ts int64) error {
 		q   string
 		cut int64
 	}{
-		{"DELETE FROM muestras WHERE hasta < ?", raw}, {"DELETE FROM muestras_cable WHERE hasta < ?", raw}, {"DELETE FROM metricas WHERE hasta < ?", raw},
-		{"DELETE FROM puertos_muestras WHERE ts < ?", raw}, {"DELETE FROM metricas_hora WHERE ts < ?", length}, {"DELETE FROM eventos WHERE ts < ?", length},
-		{"DELETE FROM caidas_internet WHERE inicio < ?", length}, {"DELETE FROM vistos WHERE ultima < ?", length}, {"DELETE FROM mac_puerto WHERE ultima < ?", length},
+		{q: "DELETE FROM samples WHERE until < ?", cut: raw}, {q: "DELETE FROM cable_samples WHERE until < ?", cut: raw}, {q: "DELETE FROM metrics WHERE until < ?", cut: raw},
+		{q: "DELETE FROM port_samples WHERE ts < ?", cut: raw}, {q: "DELETE FROM hourly_metrics WHERE ts < ?", cut: length}, {q: "DELETE FROM events WHERE ts < ?", cut: length},
+		{q: "DELETE FROM internet_outages WHERE start < ?", cut: length}, {q: "DELETE FROM seen WHERE last < ?", cut: length}, {q: "DELETE FROM mac_port WHERE last < ?", cut: length},
 	} {
 		if err := s.b.Tx(ctx, func(tx db.Querier) error { _, err := tx.ExecContext(ctx, p.q, p.cut); return err }); err != nil {
 			return err

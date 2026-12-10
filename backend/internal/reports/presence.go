@@ -36,7 +36,7 @@ func (b Base) Presence(clients []reading.Client, ports []reading.Port) []Present
 	seen := b.S.SeenAll()
 	r := []Present{}
 	for _, e := range b.Inv.Presence() {
-		x, t := Present{Device: e, Where: "fuera"}, texts.T("lugar.fuera")
+		x, t := Present{Device: e, Where: "outside"}, texts.T("location.outside")
 		macs := e.MACs()
 		for _, m := range macs {
 			if v, there := seen[m]; there && (x.Seen == nil || v.Last > *x.Seen) {
@@ -47,19 +47,19 @@ func (b Base) Presence(clients []reading.Client, ports []reading.Port) []Present
 		now := b.now()
 		if i := slices.IndexFunc(clients, func(c reading.Client) bool { return slices.Contains(macs, c.MAC) }); i >= 0 {
 			x.InHome, x.Floor, x.Where, x.Seen = true, b.Inv.APFloor(clients[i].AP), "AP "+clients[i].AP, &now
-			t = texts.T("lugar.ap", "ap", clients[i].AP)
+			t = texts.T("location.ap", "ap", clients[i].AP)
 		} else if i := slices.IndexFunc(macs, func(m string) bool { return cable[m] != "" }); i >= 0 {
 			x.InHome, x.Seen, x.Where = true, &now, "switch "+cable[macs[i]]
-			t = texts.T("lugar.switch", "puerto", cable[macs[i]])
+			t = texts.T("location.switch", "port", cable[macs[i]])
 			if b.TplinkPort != "" && cable[macs[i]] == b.TplinkPort { // 0.1: sin puerto fijo; el piso, si se sabe, el del TP-Link en el plano
 				x.Where = "Wi-Fi del TP-Link"
-				t = texts.T("lugar.wifi_tplink")
+				t = texts.T("location.wifi_tplink")
 			}
 		} else if x.Seen != nil && now-*x.Seen <= grace {
 			x.InHome, x.Where = true, fmt.Sprintf("visto hace %d min", (now-*x.Seen)/60)
-			t = texts.T("lugar.visto_hace", "hace", (now-*x.Seen)/60*60)
+			t = texts.T("location.seen_ago", "ago", (now-*x.Seen)/60*60)
 		}
-		x.Texts = texts.Texts{"donde": t}
+		x.Texts = texts.Texts{"where": t}
 		r = append(r, x)
 	}
 	return r
@@ -116,7 +116,7 @@ func (b Base) PresenceTimeline(ctx context.Context, e *inventory.Device, hours i
 	for _, x := range []struct {
 		uses    bool
 		pattern string
-	}{{byEWC, "ap.*"}, {byTplink, "tplink.*"}, {len(cable) > 0, "sw.*"}} { // lo que se guarda en cada lectura del EWC (sus AP), del TP-Link y del switch
+	}{{uses: byEWC, pattern: "ap.*"}, {uses: byTplink, pattern: "tplink.*"}, {uses: len(cable) > 0, pattern: "sw.*"}} { // lo que se guarda en cada lectura del EWC (sus AP), del TP-Link y del switch
 		if !x.uses {
 			continue
 		}

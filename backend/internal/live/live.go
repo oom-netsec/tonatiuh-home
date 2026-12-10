@@ -123,8 +123,8 @@ func (f Snapshot) FromSwitch(keyName string) (*reading.SwitchData, time.Time) {
 	if keyName == reading.Main {
 		return f.Switch, f.ReadSwitch
 	}
-	or := f.Others[keyName]
-	return or.Data, or.Read
+	o := f.Others[keyName]
+	return o.Data, o.Read
 }
 
 // Puertos del switch ahora.
@@ -200,7 +200,7 @@ func New(ctx context.Context, s *series.Series, inv func() *inventory.Snapshot, 
 // ultimaVelocidad guardada (también la importada): se mide cada tantas horas y un reinicio no la olvida.
 func lastSpeed(ctx context.Context, s *series.Series, now time.Time) (*reading.SpeedData, time.Time, error) {
 	var t [2]series.Segment
-	for i, k := range []string{"net.bajada", "net.subida"} {
+	for i, k := range []string{"net.download", "net.upload"} {
 		l, err := s.Metric(ctx, k, now.Unix()-series.RawDays*series.Day, now.Unix()+1)
 		if err != nil || len(l) == 0 {
 			return nil, time.Time{}, err
@@ -223,8 +223,8 @@ const (
 func fromTplink(x reading.TplinkData, f Snapshot, now time.Time) []reading.Client {
 	r := []reading.Client{}
 	for _, c := range x.Clients {
-		if and, is := c.Client(now); is && !inEWC(f, c.MAC, now) {
-			r = append(r, and)
+		if y, es := c.Client(now); es && !inEWC(f, c.MAC, now) {
+			r = append(r, y)
 		}
 	}
 	return r
@@ -287,7 +287,7 @@ func inferTplink(sw *reading.SwitchData, tp *reading.TplinkData, inv *inventory.
 }
 
 // EnVivo: alguien mira.
-func (v *LiveHub) Live(yes bool) { v.mu.Lock(); v.live = yes; v.mu.Unlock() }
+func (v *LiveHub) Live(si bool) { v.mu.Lock(); v.live = si; v.mu.Unlock() }
 
 // Estado de un equipo; desconocido si no hay con qué saberlo.
 func (v *LiveHub) State(device string) (string, *time.Time) {
@@ -295,7 +295,7 @@ func (v *LiveHub) State(device string) (string, *time.Time) {
 	defer v.mu.RUnlock()
 	e, there := v.states[device]
 	if !there {
-		return "desconocido", nil
+		return "unknown", nil
 	}
 	t := time.Unix(e.Since, 0).UTC()
 	return e.State, &t
@@ -321,23 +321,23 @@ func (v *LiveHub) age(f Source) Source {
 	if f.ID == reading.Tplink && f.Error != nil { // Otra sesión abierta, o la nuestra sin caducar, es un aviso; el bloqueo de 2 h y la contraseña mala, caído
 		switch *f.Error {
 		case reading.TplinkBusy, reading.TplinkOwnSession:
-			f.State = "aviso"
+			f.State = "warning"
 			return f
 		case reading.TplinkBlocked, reading.TplinkPassword, reading.TplinkRejection:
-			f.State = "caido"
+			f.State = "down"
 			return f
 		}
 	}
 	if f.LastGood == nil {
-		f.State = "caido"
+		f.State = "down"
 		return f
 	}
 	c := every(f.EveryS)
 	switch d := v.now().Sub(*f.LastGood); {
 	case d > 2*late*c+time.Minute:
-		f.State = "caido"
+		f.State = "down"
 	case d > late*c, f.Error != nil && (f.partial || f.failures > 1 || c > 10*time.Minute || slices.Contains(continuous, f.ID)): // una sola falla se espera a la siguiente, si es pronto
-		f.State = "aviso"
+		f.State = "warning"
 	default:
 		f.State, f.Error = "ok", nil // el de una falla suelta no es noticia; quedó en el log
 	}
@@ -349,7 +349,7 @@ func read[T any](l reading.Batch) (T, error) {
 	d := json.NewDecoder(bytes.NewReader(l.Data))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&x); err != nil {
-		return x, fault.Invalid("datos", "Datos ilegibles de %s", l.Source)
+		return x, fault.Invalid("data", "Datos ilegibles de %s", l.Source)
 	}
 	return x, nil
 }
@@ -358,10 +358,10 @@ func read[T any](l reading.Batch) (T, error) {
 func (v *LiveHub) Receive(ctx context.Context, l reading.Batch) (reading.Orders, error) {
 	if _, sw := reading.SwitchKey(l.Source); !sw && !slices.Contains([]string{reading.WiFi, reading.Neighbors, reading.Probes, reading.Internet, reading.Speed, reading.Usage, reading.PC,
 		reading.Printer, reading.Host, reading.ObservedSet, reading.Cameras, reading.Syslog, reading.Bambu, reading.Agents, reading.Tplink}, l.Source) {
-		return reading.Orders{}, fault.Invalid("fuente", "Fuente desconocida")
+		return reading.Orders{}, fault.Invalid("source", "Fuente desconocida")
 	}
 	if d := v.now().Sub(l.When); d < -lead || d > lag {
-		return reading.Orders{}, fault.Invalid("hora", "Lote fuera de tiempo")
+		return reading.Orders{}, fault.Invalid("hour", "Lote fuera de tiempo")
 	}
 	v.followListen(l)
 	if l.WithData() {
@@ -441,9 +441,9 @@ func (v *LiveHub) apply(l reading.Batch) error {
 				v.notices.Network(e)
 			}
 			n := map[string]string{}
-			for _, or := range x.Devices {
-				if or.Name != "" && reading.ValidMAC(or.MAC) {
-					n[or.MAC] = or.Name
+			for _, o := range x.Devices {
+				if o.Name != "" && reading.ValidMAC(o.MAC) {
+					n[o.MAC] = o.Name
 				}
 			}
 			network, e := netip.ParsePrefix(x.Network)
@@ -475,14 +475,14 @@ func (v *LiveHub) apply(l reading.Batch) error {
 		var x reading.SpeedData
 		if x, err = read[reading.SpeedData](l); err == nil {
 			v.set(func(f *Snapshot) { f.Speed, f.SpeedIn = &x, l.When })
-			m = map[string]float64{"net.bajada": x.DownloadMbps, "net.subida": x.UploadMbps}
+			m = map[string]float64{"net.download": x.DownloadMbps, "net.upload": x.UploadMbps}
 			defer v.notices.Change("internet")
 		}
 	case reading.Usage:
 		var x reading.UsageData
 		if x, err = read[reading.UsageData](l); err == nil {
 			v.set(func(f *Snapshot) { f.Usage = &x })
-			m = map[string]float64{"net.consumo_bajada": x.DownloadBps, "net.consumo_subida": x.UploadBps}
+			m = map[string]float64{"net.usage_download": x.DownloadBps, "net.usage_upload": x.UploadBps}
 			defer v.notices.Change("internet")
 		}
 	case reading.PC:
@@ -516,7 +516,7 @@ func (v *LiveHub) apply(l reading.Batch) error {
 			for _, e := range v.s.WiFiOf(l.When.Unix(), fromTplink(x, v.Snapshot(), l.When), func(_, ap string) bool { return ap == reading.APTplink }) {
 				v.notices.Network(e)
 			}
-			m = map[string]float64{"tplink.medido": 1} // cuándo se midió el TP-Link: lo demás es hueco de sus clientes
+			m = map[string]float64{"tplink.measured": 1} // cuándo se midió el TP-Link: lo demás es hueco de sus clientes
 			v.set(func(f *Snapshot) { f.Tplink, f.TplinkRead = &x, l.When; tplinkIn(f, inv, l.When) })
 		}
 	case reading.Syslog:
@@ -524,7 +524,7 @@ func (v *LiveHub) apply(l reading.Batch) error {
 		if x, err = read[reading.SyslogData](l); err == nil {
 			v.set(func(f *Snapshot) { f.Syslog = &x })
 			if x.Foreign+x.Dropped > 0 { // what wasn't stored is said (audit 0.3)
-				v.notice(l.Source, "fuente.syslog.descartados", "ajenos", x.Foreign, "descartados", x.Dropped)
+				v.notice(l.Source, "source.syslog.dropped", "foreign", x.Foreign, "dropped", x.Dropped)
 			} else {
 				v.notice(l.Source, "")
 			}
@@ -537,10 +537,10 @@ func (v *LiveHub) apply(l reading.Batch) error {
 			v.set(func(f *Snapshot) { f.Host = &x })
 			m = map[string]float64{}
 			if x.Temperature != nil {
-				m["host.temperatura"] = *x.Temperature
+				m["host.temperature"] = *x.Temperature
 			}
 			if x.Undervoltage != nil {
-				m["host.bajo_voltaje"] = one(*x.Undervoltage)
+				m["host.undervoltage"] = one(*x.Undervoltage)
 			}
 		}
 	case reading.Cameras:
@@ -563,7 +563,7 @@ func (v *LiveHub) apply(l reading.Batch) error {
 		return err
 	}
 	if err := v.s.Metrics(ts, m); err != nil { // error de programación, no del lote
-		v.log.Error("métricas", "fuente", l.Source, "error", err)
+		v.log.Error("metrics", "source", l.Source, "error", err)
 	}
 	return nil
 }
@@ -590,14 +590,14 @@ func (v *LiveHub) applySwitch(l reading.Batch, ts int64) (map[string]float64, er
 	v.set(func(f *Snapshot) { f.Switch, f.ReadSwitch = &d, l.When; tplinkIn(f, inv, l.When) })
 	v.notices.Traffic(l.When, d.Ports)
 	m := map[string]float64{}
-	for k, x := range map[string]*float64{"sw.temperatura": d.Temperature, "sw.cpu": d.CPU, "sw.poe_w": d.PoEUsedW} {
+	for k, x := range map[string]*float64{"sw.temperature": d.Temperature, "sw.cpu": d.CPU, "sw.poe_w": d.PoEUsedW} {
 		if x != nil {
 			m[k] = *x
 		}
 	}
 	for _, p := range d.Ports {
 		if p.PoE != nil {
-			m["sw."+p.Port+".poe_uso_w"] = p.PoE.Watts
+			m["sw."+p.Port+".poe_used_w"] = p.PoE.Watts
 		}
 	}
 	return m, nil
@@ -633,14 +633,14 @@ func (v *LiveHub) applyOtherSwitch(keyName string, l reading.Batch, ts int64) (m
 	}
 	pre := "sw-" + keyName + "."
 	m := map[string]float64{}
-	for k, x := range map[string]*float64{"temperatura": d.Temperature, "cpu": d.CPU, "poe_w": d.PoEUsedW} {
+	for k, x := range map[string]*float64{"temperature": d.Temperature, "cpu": d.CPU, "poe_w": d.PoEUsedW} {
 		if x != nil {
 			m[pre+k] = *x
 		}
 	}
 	for _, p := range d.Ports {
 		if p.PoE != nil {
-			m[pre+p.Port+".poe_uso_w"] = p.PoE.Watts
+			m[pre+p.Port+".poe_used_w"] = p.PoE.Watts
 		}
 	}
 	return m, nil
@@ -707,7 +707,7 @@ func (v *LiveHub) applyWiFi(l reading.Batch, ts int64) (map[string]float64, erro
 	}
 	for _, c := range d.Clients {
 		if !reading.ValidMAC(c.MAC) {
-			return nil, fault.Invalid("datos", "Cliente inválido")
+			return nil, fault.Invalid("data", "Cliente inválido")
 		}
 	}
 	for i, inv := 0, v.inv(); i < len(d.Clients); i++ {
@@ -733,10 +733,10 @@ func (v *LiveHub) applyWiFi(l reading.Batch, ts int64) (map[string]float64, erro
 			}
 		}
 		k := "ap." + strings.ReplaceAll(a.Name, ".", "-") // el punto separa las partes de la clave
-		m[k+".clientes"] = float64(n)
+		m[k+".clients"] = float64(n)
 		for _, r := range a.Radios {
 			if r.On && r.ChannelUse != nil && r.Band != "?" {
-				m[k+"."+strings.TrimSuffix(r.Band, " GHz")+".uso_canal"] = float64(*r.ChannelUse)
+				m[k+"."+strings.TrimSuffix(r.Band, " GHz")+".channel_utilization"] = float64(*r.ChannelUse)
 			}
 		}
 	}
@@ -751,9 +751,9 @@ func (v *LiveHub) applyProbes(l reading.Batch) (map[string]float64, error) {
 	s, m, inv := map[string]reading.Probe{}, map[string]float64{}, v.inv()
 	switch {
 	case len(d) == 0:
-		v.notice(l.Source, "fuente.sondas.nada")
+		v.notice(l.Source, "source.probes.nothing")
 	case len(d) == 1 && d[0].Device == reading.GatewayProbe:
-		v.notice(l.Source, "fuente.sondas.puerta", "ip", v.Snapshot().SeenGateway.String())
+		v.notice(l.Source, "source.probes.gateway", "ip", v.Snapshot().SeenGateway.String())
 	default:
 		v.notice(l.Source, "")
 	}
@@ -761,9 +761,9 @@ func (v *LiveHub) applyProbes(l reading.Batch) (map[string]float64, error) {
 	for _, x := range d {
 		if x.Device == reading.GatewayProbe { // como un objetivo más: su pérdida y su latencia
 			gateway = &x
-			m["net.puerta.perdida"] = x.LossPct
+			m["net.puerta.loss"] = x.LossPct
 			if x.LatencyMs != nil {
-				m["net.puerta.latencia"] = *x.LatencyMs
+				m["net.puerta.latency"] = *x.LatencyMs
 			}
 			continue
 		}
@@ -773,16 +773,16 @@ func (v *LiveHub) applyProbes(l reading.Batch) (map[string]float64, error) {
 		}
 		s[x.Device] = x
 		if e.Monitoring.Quality {
-			m["eq."+x.Device+".perdida"] = x.LossPct
+			m["eq."+x.Device+".loss"] = x.LossPct
 			if x.LatencyMs != nil {
-				m["eq."+x.Device+".latencia"] = *x.LatencyMs
+				m["eq."+x.Device+".latency"] = *x.LatencyMs
 			}
 		}
 	}
 	before := v.Snapshot().GatewayProbe
 	v.set(func(f *Snapshot) { f.Probes, f.GatewayProbe = s, gateway })
 	if (before == nil || before.OK) != (gateway == nil || gateway.OK) { // cayó o volvió: la portada la cuenta como un equipo caído
-		defer v.notices.Change("resumen")
+		defer v.notices.Change("summary")
 	}
 	return m, nil
 }
@@ -809,12 +809,12 @@ func (v *LiveHub) applyInternet(l reading.Batch, ts int64) (map[string]float64, 
 		v.outage = nil
 	}
 	v.mu.Unlock()
-	m := map[string]float64{"net.internet": one(d.Online), "net.modem": one(d.Modem), "net.proveedor_falla": one(provider)}
+	m := map[string]float64{"net.internet": one(d.Online), "net.modem": one(d.Modem), "net.provider_outage": one(provider)}
 	if d.LatencyMs != nil {
-		m["net.latencia"] = *d.LatencyMs
+		m["net.latency"] = *d.LatencyMs
 	}
 	if d.LossPct != nil {
-		m["net.perdida"] = *d.LossPct
+		m["net.loss"] = *d.LossPct
 	}
 	v.notices.Change("internet")
 	return m, nil
@@ -840,8 +840,8 @@ func (v *LiveHub) followListen(l reading.Batch) {
 func (v *LiveHub) agentsList() map[string]reading.OrderAgent {
 	r := map[string]reading.OrderAgent{}
 	if v.Agents != nil {
-		for _, or := range v.Agents() {
-			r[or.User] = or
+		for _, o := range v.Agents() {
+			r[o.User] = o
 		}
 	}
 	return r
@@ -864,16 +864,16 @@ func (v *LiveHub) applyAgents(l []reading.AgentData) map[string]float64 {
 	newer, m := map[string]reading.AgentData{}, map[string]float64{}
 	var vers []reading.Version
 	for _, d := range l {
-		or, there := who[d.User]
+		o, there := who[d.User]
 		if !there {
 			continue
 		}
-		eq := or.Device
+		eq := o.Device
 		d.Device = eq
-		if or.Pending || d.Read.Before(or.Since) { // llegó antes del acuse de la credencial vigente: puede ser del revocado
+		if o.Pending || d.Read.Before(o.Since) { // llegó antes del acuse de la credencial vigente: puede ser del revocado
 			d = reading.AgentData{User: d.User, Device: eq, Dropped: d.Dropped}
 		}
-		if a, there := before[eq]; there && !or.Pending && !a.Read.Before(or.Since) && !d.Read.After(a.Read) { // nada nuevo (p. ej. el recolector se reinició): se queda lo último, con su cuenta
+		if a, there := before[eq]; there && !o.Pending && !a.Read.Before(o.Since) && !d.Read.After(a.Read) { // nada nuevo (p. ej. el recolector se reinició): se queda lo último, con su cuenta
 			a.Dropped = d.Dropped
 			newer[eq] = a
 			continue
@@ -888,8 +888,8 @@ func (v *LiveHub) applyAgents(l []reading.AgentData) map[string]float64 {
 		if d.RAM != nil {
 			m["pc."+eq+".ram"] = *d.RAM
 		}
-		if d.OS != "" {
-			vers = append(vers, reading.Version{OS: d.OS, Source: reading.ByAgent, Read: d.Read, Device: eq})
+		if d.SO != "" {
+			vers = append(vers, reading.Version{SO: d.SO, Source: reading.ByAgent, Read: d.Read, Device: eq})
 		}
 	}
 	v.set(func(f *Snapshot) {
@@ -992,9 +992,9 @@ func (v *LiveHub) orders() reading.Orders {
 	v.mu.RLock()
 	live := v.live
 	v.mu.RUnlock()
-	or := reading.Orders{Live: live, Targets: []reading.Target{}, Senders: []reading.Sender{}, Cameras: []reading.Camera{}}
+	o := reading.Orders{Live: live, Targets: []reading.Target{}, Senders: []reading.Sender{}, Cameras: []reading.Camera{}}
 	if v.Agents != nil {
-		or.Agents = v.Agents()
+		o.Agents = v.Agents()
 	}
 	f := v.Snapshot()
 	several, hosts := len(f.Others) > 0, switchesHosts(f)
@@ -1008,13 +1008,13 @@ func (v *LiveHub) orders() reading.Orders {
 			if e.Monitoring.Port != nil {
 				x.Port = *e.Monitoring.Port
 			}
-			or.Targets = append(or.Targets, x)
+			o.Targets = append(o.Targets, x)
 		}
 		if e.NetworkRole.SyslogSender {
-			or.Senders = append(or.Senders, reading.Sender{IP: ip, Name: senderOf(e, several, hosts)})
+			o.Senders = append(o.Senders, reading.Sender{IP: ip, Name: senderOf(e, several, hosts)})
 		}
 		for _, x := range e.Streams {
-			c := reading.Camera{Device: e.ID, IP: ip, Type: x.Type, Stream: Stream(e, x), NoSecret: x.Secret != "puesto"}
+			c := reading.Camera{Device: e.ID, IP: ip, Type: x.Type, Stream: Stream(e, x), NoSecret: x.Secret != "set"}
 			if x.Channel != nil {
 				c.Channel = *x.Channel
 			}
@@ -1027,13 +1027,13 @@ func (v *LiveHub) orders() reading.Orders {
 			if x.Profile != nil {
 				c.Profile = *x.Profile
 			}
-			or.Cameras = append(or.Cameras, c)
+			o.Cameras = append(o.Cameras, c)
 		}
 	}
-	if len(or.Targets) == 0 && f.SeenGateway.IsValid() { // 0.2: sin equipos que vigilar, la salud de la red es la puerta de enlace
-		or.Targets = append(or.Targets, reading.Target{Device: reading.GatewayProbe, IP: f.SeenGateway.String(), Type: "ping"})
+	if len(o.Targets) == 0 && f.SeenGateway.IsValid() { // 0.2: sin equipos que vigilar, la salud de la red es la puerta de enlace
+		o.Targets = append(o.Targets, reading.Target{Device: reading.GatewayProbe, IP: f.SeenGateway.String(), Type: "ping"})
 	}
-	return or
+	return o
 }
 
 // hostsDeSwitches: dirección de cada switch leído → su clave.
@@ -1042,9 +1042,9 @@ func switchesHosts(f Snapshot) map[string]string {
 	if f.Switch != nil && f.Switch.Host != "" {
 		r[f.Switch.Host] = reading.Main
 	}
-	for c, or := range f.Others {
-		if or.Data != nil && or.Data.Host != "" {
-			r[or.Data.Host] = c
+	for c, o := range f.Others {
+		if o.Data != nil && o.Data.Host != "" {
+			r[o.Data.Host] = c
 		}
 	}
 	return r
@@ -1075,7 +1075,7 @@ func Sender(e *inventory.Device) string {
 	switch e.Type {
 	case "switch":
 		return "switch"
-	case "controlador":
+	case "controller":
 		return "ewc"
 	}
 	return strings.Trim(Key(e.Name), "-")
@@ -1105,7 +1105,7 @@ func (v *LiveHub) Watch() {
 	v.mu.Lock()
 	for _, e := range inv.Current() {
 		n := stateOf(e, f, sources, v.now())
-		if a, there := v.states[e.ID]; !there && n == "desconocido" || there && a.State == n {
+		if a, there := v.states[e.ID]; !there && n == "unknown" || there && a.State == n {
 			continue
 		}
 		x := series.State{State: n, Since: v.now().Unix()}
@@ -1118,61 +1118,61 @@ func (v *LiveHub) Watch() {
 		v.notices.State(c.id, c.e.State, time.Unix(c.e.Since, 0).UTC())
 	}
 	if len(changes) > 0 {
-		v.notices.Change("resumen")
+		v.notices.Change("summary")
 	}
 }
 
 func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now time.Time) string {
-	fresh := func(id string) bool { x, there := sources[id]; return there && x.State != "caido" }
-	off := "caido"
+	fresh := func(id string) bool { x, there := sources[id]; return there && x.State != "down" }
+	off := "down"
 	if e.Monitoring.PurposeToTurnsoff {
-		off = "aviso"
+		off = "warning"
 	}
 	online := func() string {
 		s, there := f.Probes[e.ID]
 		switch {
 		case !there || !fresh(reading.Probes):
-			return "desconocido"
+			return "unknown"
 		case !s.OK:
 			if other, _ := f.OtherIP(e); other != "" {
-				return "aviso" // está, pero no donde debe
+				return "warning" // está, pero no donde debe
 			}
 			return off
 		case e.Monitoring.Quality && (s.LossPct > maxLoss || s.LatencyMs != nil && *s.LatencyMs > maxLatency):
-			return "aviso"
+			return "warning"
 		}
 		return "ok"
 	}
-	if _, has := f.Agents[e.ID]; has && e.Rule() == "en_linea" && e.Monitoring.Type == "fuente" { // un servidor con agente
+	if _, has := f.Agents[e.ID]; has && e.Rule() == "online" && e.Monitoring.Type == "source" { // un servidor con agente
 		return agentState(e, f, fresh(reading.Agents), off, now)
 	}
 	switch e.Rule() {
-	case "fijo":
+	case "fixed":
 		return "ok"
 	case "internet":
 		continues := f.Internet == nil || f.Internet.RecentLossPct == nil || *f.Internet.RecentLossPct > 0 // el porcentaje tarda 10 min en olvidar un corte; el estado, 3
 		switch i := f.Internet; {
 		case i == nil || !fresh(reading.Internet):
-			return "desconocido"
+			return "unknown"
 		case !i.Online:
-			return "caido"
+			return "down"
 		case i.LossPct != nil && *i.LossPct > maxLoss && continues || i.LatencyMs != nil && *i.LatencyMs > maxLatency:
-			return "aviso"
+			return "warning"
 		}
 		return "ok"
 	case "switch":
 		n := online()
-		if n == "caido" || n == "desconocido" {
+		if n == "down" || n == "unknown" {
 			return n
 		}
 		c := deviceKey(e, len(f.Others) > 0, switchesHosts(f)) // con varios, la lectura del suyo
-		if x, _ := f.FromSwitch(c); x == nil || sources[reading.SwitchSource(c)].State == "caido" || x.CPU != nil && *x.CPU > cpuMax || x.Temperature != nil && *x.Temperature > tempMax {
-			return "aviso"
+		if x, _ := f.FromSwitch(c); x == nil || sources[reading.SwitchSource(c)].State == "down" || x.CPU != nil && *x.CPU > cpuMax || x.Temperature != nil && *x.Temperature > tempMax {
+			return "warning"
 		}
 		return n
-	case "camaras":
+	case "cameras":
 		if !fresh(reading.Cameras) || len(e.Streams) == 0 {
-			return "desconocido"
+			return "unknown"
 		}
 		bad := 0
 		for _, x := range e.Streams {
@@ -1184,41 +1184,41 @@ func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now tim
 		case 0:
 			return "ok"
 		case len(e.Streams):
-			return "caido"
+			return "down"
 		}
-		return "aviso"
-	case "computadora":
-		if n := agentState(e, f, fresh(reading.Agents), off, now); n != "desconocido" {
+		return "warning"
+	case "computer":
+		if n := agentState(e, f, fresh(reading.Agents), off, now); n != "unknown" {
 			return n
 		}
 		x, there := f.PC(e)
 		since, listen := f.listen(e)
 		switch {
 		case !fresh(reading.PC): // sin quien escuche no se sabe
-			return "desconocido"
+			return "unknown"
 		case there && now.Sub(x.Read) <= pcQuiet:
 			if x.SSH != nil && !*x.SSH {
-				return "aviso"
+				return "warning"
 			}
 			return "ok"
-		case listen && now.Sub(since) > pcQuiet && e.Monitoring.Type != "ninguna":
+		case listen && now.Sub(since) > pcQuiet && e.Monitoring.Type != "none":
 			return off
 		}
-		return "desconocido"
-	case "impresora": // nunca es crítica
+		return "unknown"
+	case "printer": // nunca es crítica
 		if n := online(); n != "ok" {
-			if n == "desconocido" {
+			if n == "unknown" {
 				return n
 			}
-			return "aviso"
+			return "warning"
 		}
-		if f.Printer == nil || sources[reading.Printer].State == "caido" || f.Printer.State == "detenida" {
-			return "aviso"
+		if f.Printer == nil || sources[reading.Printer].State == "down" || f.Printer.State == "stopped" {
+			return "warning"
 		}
 		return "ok"
 	}
 	if t := e.Monitoring.Type; t != "ping" && t != "tcp" {
-		return "desconocido"
+		return "unknown"
 	}
 	return online()
 }
@@ -1228,18 +1228,18 @@ func agentState(e *inventory.Device, f Snapshot, fresh bool, off string, now tim
 	d, has := f.Agents[e.ID]
 	switch {
 	case !has || !fresh:
-		return "desconocido"
+		return "unknown"
 	case !d.Read.IsZero() && now.Sub(d.Read) <= pcQuiet:
 		for _, s := range d.Services {
 			if !s.Active && slices.Contains(e.Token.Services, s.Name) {
-				return "aviso"
+				return "warning"
 			}
 		}
 		return "ok"
-	case !f.AgentsSince.IsZero() && now.Sub(f.AgentsSince) > pcQuiet && e.Monitoring.Type != "ninguna":
+	case !f.AgentsSince.IsZero() && now.Sub(f.AgentsSince) > pcQuiet && e.Monitoring.Type != "none":
 		return off
 	}
-	return "desconocido"
+	return "unknown"
 }
 
 // Olvidar el estado de equipos que ya no existen.

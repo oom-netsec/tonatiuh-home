@@ -21,7 +21,7 @@ func TestReportAndTrendsByHttp(t *testing.T) {
 	b.fill()
 	for i, d := range []string{"par 1-2 bien (10 m)", "par 1-2 abierto a 4 m"} {
 		if err := b.op.Tx(ctx, func(tx db.Querier) error {
-			_, err := tx.ExecContext(ctx, "INSERT INTO acciones (id, accion, puerto, fase, despues, detalle, inicio, fin, quien, desde) VALUES (?,'probar_cable','Gi0/9','hecha',?,'',?,?,'admin','')", []string{"0197a000-0000-7000-8000-000000000041", "0197a000-0000-7000-8000-000000000042"}[i], d, time.Now().Unix()-100, time.Now().Unix()-int64(50-i))
+			_, err := tx.ExecContext(ctx, "INSERT INTO actions (id, action, port, phase, after, detail, start, end, who, since) VALUES (?,'cable_test','Gi0/9','done',?,'',?,?,'admin','')", []string{"0197a000-0000-7000-8000-000000000041", "0197a000-0000-7000-8000-000000000042"}[i], d, time.Now().Unix()-100, time.Now().Unix()-int64(50-i))
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -33,34 +33,34 @@ func TestReportAndTrendsByHttp(t *testing.T) {
 	}
 	view := func(id, rpath string, destination any) {
 		t.Helper()
-		p := req{method: "GET", rpath: prefix + rpath, role: "lector"}
+		p := req{method: "GET", rpath: prefix + rpath, role: "viewer"}
 		b.good(p, destination)
 		l := all(t)
-		b.as(l[slices.IndexFunc(l, func(or operations) bool { return or.id == id })], p.rpath, b.ask(p))
+		b.as(l[slices.IndexFunc(l, func(o operations) bool { return o.id == id })], p.rpath, b.ask(p))
 	}
 	var ms []struct{ Month string }
-	view("reportes", "/operacion/reportes", &ms)
+	view("reports", "/operations/reportes", &ms)
 	if len(ms) == 0 {
 		t.Fatal("ningún mes")
 	}
 	var r api.Report
-	view("reporte", "/operacion/reportes/"+ms[0].Month, &r)
+	view("report", "/operations/reportes/"+ms[0].Month, &r)
 	if len(r.Days) < 28 || len(r.Changes.Actions) != 2 || r.Changes.Actions[1].Done != 2 || len(r.Changes.List) == 0 || r.Internet.Availability == nil {
 		t.Errorf("%+v", r.Changes)
 	}
 	var d api.Trends200JSONResponse
-	view("tendencias", "/operacion/tendencias", &d)
-	if len(d.Data) != 1 || d.Data[0].Verdict != "se_degrada" || len(d.NoHistory) == 0 {
+	view("trends", "/operations/tendencias", &d)
+	if len(d.Data) != 1 || d.Data[0].Verdict != "degrades" || len(d.NoHistory) == 0 {
 		t.Errorf("%+v", d)
 	}
-	for rpath, k := range map[string]int{"/operacion/reportes/2019-01": 404, "/operacion/reportes/2026-13": 400} {
-		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "lector"}); w.Code != k {
+	for rpath, k := range map[string]int{"/operations/reportes/2019-01": 404, "/operations/reportes/2026-13": 400} {
+		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "viewer"}); w.Code != k {
 			t.Error(rpath, w.Code)
 		}
 	}
-	for _, rpath := range []string{"/operacion/reportes", "/operacion/reportes/" + ms[0].Month, "/operacion/tendencias"} {
-		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "pared"}); w.Code != 403 {
-			t.Error("pared", rpath, w.Code)
+	for _, rpath := range []string{"/operations/reportes", "/operations/reportes/" + ms[0].Month, "/operations/tendencias"} {
+		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "wall"}); w.Code != 403 {
+			t.Error("wall", rpath, w.Code)
 		}
 	}
 }

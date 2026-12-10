@@ -25,39 +25,39 @@ const (
 // Pieza de un panel. Los topes de texto y listas los pone el contrato.
 type Piece struct {
 	ID      string   `json:"id"`
-	Type    string   `json:"tipo"`
-	Width   int      `json:"ancho"`
-	Height  int      `json:"alto"`
-	Title   *string  `json:"titulo"`
-	Cameras []string `json:"camaras,omitempty"`
-	Devices []string `json:"equipos,omitempty"`
-	Metric  *string  `json:"metrica,omitempty"`
-	Hours   *int     `json:"horas,omitempty"`
-	Port    *string  `json:"puerto,omitempty"`
-	Floor   *string  `json:"piso,omitempty"`
-	People  []string `json:"personas,omitempty"`
+	Type    string   `json:"type"`
+	Width   int      `json:"width"`
+	Height  int      `json:"height"`
+	Title   *string  `json:"title"`
+	Cameras []string `json:"cameras,omitempty"`
+	Devices []string `json:"devices,omitempty"`
+	Metric  *string  `json:"metric,omitempty"`
+	Hours   *int     `json:"hours,omitempty"`
+	Port    *string  `json:"port,omitempty"`
+	Floor   *string  `json:"floor,omitempty"`
+	People  []string `json:"people,omitempty"`
 }
 
 // Escena: lo que un panel cambia en su pantalla mientras está abierto.
 type Scene struct {
-	Topic   *string  `json:"tema"`
-	Cameras []string `json:"camaras"`
-	Icon    string   `json:"icono"`
+	Theme   *string  `json:"theme"`
+	Cameras []string `json:"cameras"`
+	Icon    string   `json:"icon"`
 }
 
 // Panel de una cuenta.
 type Panel struct {
 	ID       string  `json:"id"`
 	Revision int     `json:"revision"`
-	Name     string  `json:"nombre"`
-	Pieces   []Piece `json:"piezas"`
-	Scene    *Scene  `json:"escena"`
+	Name     string  `json:"name"`
+	Pieces   []Piece `json:"pieces"`
+	Scene    *Scene  `json:"scene"`
 }
 
 // Juego de una cuenta, en su orden.
 type Set struct {
-	Panels []Panel `json:"paneles"`
-	Opens  *string `json:"abre"`
+	Panels []Panel `json:"panels"`
+	Opens  *string `json:"opens"`
 }
 
 // Paneles guardados.
@@ -73,12 +73,12 @@ func New(b *db.Base, bit *auditlog.AuditLog) *Panels {
 	return &Panels{b: b, bit: bit, Notify: func(string, []string, string, int) {}}
 }
 
-func notFound() error { return fault.NotFound("Ese panel no existe").T("error.panel.no_existe") }
+func notFound() error { return fault.NotFound("Ese panel no existe").T("error.panel.not_found") }
 
 func read(ctx context.Context, c db.Querier, user string) (j Set, err error) {
 	j.Panels = []Panel{}
 	var t string
-	err = c.QueryRowContext(ctx, "SELECT valor FROM ajustes WHERE clave = ?", "paneles "+user).Scan(&t)
+	err = c.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = ?", "panels "+user).Scan(&t)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, nil
 	}
@@ -89,7 +89,7 @@ func read(ctx context.Context, c db.Querier, user string) (j Set, err error) {
 }
 
 // De una cuenta.
-func (p *Panels) De(ctx context.Context, user string) (Set, error) {
+func (p *Panels) From(ctx context.Context, user string) (Set, error) {
 	return read(ctx, p.b.Reads(), user)
 }
 
@@ -107,9 +107,9 @@ func (p *Panels) change(ctx context.Context, user string, f func(*Set) error) (j
 			return err
 		}
 		if len(d) > MaxBytes {
-			return fault.Invalid("grande", "Tus paneles pasan de %d KB", MaxBytes>>10).T("error.panel.grande", "n", MaxBytes>>10)
+			return fault.Invalid("large", "Tus paneles pasan de %d KB", MaxBytes>>10).T("error.panel.large", "n", MaxBytes>>10)
 		}
-		_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", "paneles "+user, string(d))
+		_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", "panels "+user, string(d))
 		return err
 	})
 	return j, err
@@ -121,25 +121,25 @@ func (p *Panels) notify(ctx context.Context, user, panel string, revision int) {
 }
 
 // campos que pide (true) o admite (false) cada tipo de pieza.
-var fields = map[string]map[string]bool{"camaras": {"camaras": true}, "plano": {"piso": false}, "presencia": {"personas": false}, "internet": {}, "estados": {"equipos": false}, "cifra": {"metrica": true},
-	"grafica": {"metrica": true, "horas": true}, "puerto": {"puerto": true}, "impresion": {}, "atender": {}}
+var fields = map[string]map[string]bool{"cameras": {"cameras": true}, "floorPlan": {"floor": false}, "presence": {"people": false}, "internet": {}, "states": {"devices": false}, "number": {"metric": true},
+	"chart": {"metric": true, "hours": true}, "port": {"port": true}, "print": {}, "serve": {}}
 
 func validate(x Panel) error {
 	views := map[string]bool{}
-	for _, and := range x.Pieces {
-		if views[and.ID] {
-			return fault.Invalid("pieza", "Hay dos piezas %s", and.ID).T("error.panel.repetida", "pieza", and.ID)
+	for _, y := range x.Pieces {
+		if views[y.ID] {
+			return fault.Invalid("piece", "Hay dos piezas %s", y.ID).T("error.panel.repeated", "piece", y.ID)
 		}
-		views[and.ID] = true
-		c, known := fields[and.Type]
-		fetches := map[string]bool{"camaras": and.Cameras != nil, "equipos": and.Devices != nil, "metrica": and.Metric != nil, "horas": and.Hours != nil, "puerto": and.Port != nil, "piso": and.Floor != nil, "personas": and.People != nil}
+		views[y.ID] = true
+		c, known := fields[y.Type]
+		fetches := map[string]bool{"cameras": y.Cameras != nil, "devices": y.Devices != nil, "metric": y.Metric != nil, "hours": y.Hours != nil, "port": y.Port != nil, "floor": y.Floor != nil, "people": y.People != nil}
 		bad := !known
 		for k, there := range fetches {
 			asks, admits := c[k]
 			bad = bad || there && !admits || asks && !there
 		}
 		if bad {
-			return fault.Invalid("pieza", "A la pieza %s le falta o le sobra algo", and.ID).T("error.panel.pieza", "pieza", and.ID)
+			return fault.Invalid("piece", "A la pieza %s le falta o le sobra algo", y.ID).T("error.panel.piece", "piece", y.ID)
 		}
 	}
 	return nil
@@ -153,7 +153,7 @@ func (p *Panels) Create(ctx context.Context, user string, x Panel) (Panel, error
 	x.ID, x.Revision = ids.New(), 1
 	_, err := p.change(ctx, user, func(j *Set) error {
 		if len(j.Panels) >= MaxPanels {
-			return fault.Conflict("tope", "A lo más %d paneles", MaxPanels).T("error.panel.tope", "n", MaxPanels)
+			return fault.Conflict("limit", "A lo más %d paneles", MaxPanels).T("error.panel.limit", "n", MaxPanels)
 		}
 		j.Panels = append(j.Panels, x)
 		return nil
@@ -167,7 +167,7 @@ func (p *Panels) Create(ctx context.Context, user string, x Panel) (Panel, error
 // ErrRevision con lo que hay ahora.
 type ErrRevision struct{ Current Panel }
 
-func (ErrRevision) Error() string { return "revisión" }
+func (ErrRevision) Error() string { return "revision" }
 
 // Guardar uno suyo, si nadie lo guardó antes.
 func (p *Panels) Save(ctx context.Context, user string, x Panel) (Panel, error) {
@@ -175,7 +175,7 @@ func (p *Panels) Save(ctx context.Context, user string, x Panel) (Panel, error) 
 		return x, err
 	}
 	_, err := p.change(ctx, user, func(j *Set) error {
-		i := slices.IndexFunc(j.Panels, func(and Panel) bool { return and.ID == x.ID })
+		i := slices.IndexFunc(j.Panels, func(y Panel) bool { return y.ID == x.ID })
 		if i < 0 {
 			return notFound()
 		}
@@ -196,7 +196,7 @@ func (p *Panels) Save(ctx context.Context, user string, x Panel) (Panel, error) 
 func (p *Panels) Delete(ctx context.Context, user, id string) error {
 	_, err := p.change(ctx, user, func(j *Set) error {
 		n := len(j.Panels)
-		if j.Panels = slices.DeleteFunc(j.Panels, func(and Panel) bool { return and.ID == id }); len(j.Panels) == n {
+		if j.Panels = slices.DeleteFunc(j.Panels, func(y Panel) bool { return y.ID == id }); len(j.Panels) == n {
 			return notFound()
 		}
 		if j.Opens != nil && *j.Opens == id {
@@ -214,12 +214,12 @@ func (p *Panels) Delete(ctx context.Context, user, id string) error {
 func (p *Panels) Sort(ctx context.Context, user string, order []string, opens *string) (Set, error) {
 	j, err := p.change(ctx, user, func(j *Set) error {
 		bad := func() error {
-			return fault.Invalid("orden", "El orden debe traer todos tus paneles, cada uno una vez").T("error.panel.orden")
+			return fault.Invalid("order", "El orden debe traer todos tus paneles, cada uno una vez").T("error.panel.order")
 		}
 		var l []Panel
 		for _, id := range order {
-			i := slices.IndexFunc(j.Panels, func(and Panel) bool { return and.ID == id })
-			if i < 0 || slices.ContainsFunc(l, func(and Panel) bool { return and.ID == id }) {
+			i := slices.IndexFunc(j.Panels, func(y Panel) bool { return y.ID == id })
+			if i < 0 || slices.ContainsFunc(l, func(y Panel) bool { return y.ID == id }) {
 				return bad()
 			}
 			l = append(l, j.Panels[i])
@@ -242,14 +242,14 @@ func (p *Panels) Sort(ctx context.Context, user string, order []string, opens *s
 // ── pared ───────────────────────────────────────────────────────────────────
 
 type inWall struct {
-	User  string `json:"usuario"`
+	User  string `json:"user"`
 	Panel string `json:"panel"`
 }
 
-const wallKey = "pared panel "
+const wallKey = "wall panel "
 
 func (p *Panels) fromWalls(ctx context.Context) (map[string]inWall, error) {
-	f, err := p.b.Reads().QueryContext(ctx, "SELECT substr(clave, ?), valor FROM ajustes WHERE substr(clave, 1, ?) = ?", len(wallKey)+1, len(wallKey), wallKey)
+	f, err := p.b.Reads().QueryContext(ctx, "SELECT substr(key, ?), value FROM settings WHERE substr(key, 1, ?) = ?", len(wallKey)+1, len(wallKey), wallKey)
 	if err != nil {
 		return nil, err
 	}
@@ -289,13 +289,13 @@ func (p *Panels) FromWall(ctx context.Context) (map[string]Panel, error) {
 	}
 	r := map[string]Panel{}
 	for k, x := range m {
-		j, err := p.De(ctx, x.User)
+		j, err := p.From(ctx, x.User)
 		if err != nil {
 			return nil, err
 		}
-		for _, and := range j.Panels {
-			if and.ID == x.Panel {
-				r[k] = and
+		for _, y := range j.Panels {
+			if y.ID == x.Panel {
+				r[k] = y
 			}
 		}
 	}
@@ -305,9 +305,9 @@ func (p *Panels) FromWall(ctx context.Context) (map[string]Panel, error) {
 // PonerEnPared uno de quien lo pone; nulo, ninguno. Que la llave exista lo mira quien llama.
 func (p *Panels) SetInWall(ctx context.Context, key, name, user string, panel *string, who, since string) error {
 	err := p.b.Tx(ctx, func(tx db.Querier) error {
-		a := auditlog.AuditEntry{Who: who, Since: since, What: "pared: panel", Object: auditlog.Text(name), OK: true, Detail: "ninguno"}
+		a := auditlog.AuditEntry{Who: who, Since: since, What: "wall: panel", Object: auditlog.Text(name), OK: true, Detail: "none"}
 		if panel == nil {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE clave = ?", wallKey+key); err != nil {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", wallKey+key); err != nil {
 				return err
 			}
 			return p.bit.Record(ctx, tx, a)
@@ -316,7 +316,7 @@ func (p *Panels) SetInWall(ctx context.Context, key, name, user string, panel *s
 		if err != nil {
 			return err
 		}
-		i := slices.IndexFunc(j.Panels, func(and Panel) bool { return and.ID == *panel })
+		i := slices.IndexFunc(j.Panels, func(y Panel) bool { return y.ID == *panel })
 		if i < 0 {
 			return notFound()
 		}
@@ -324,7 +324,7 @@ func (p *Panels) SetInWall(ctx context.Context, key, name, user string, panel *s
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", wallKey+key, string(d)); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", wallKey+key, string(d)); err != nil {
 			return err
 		}
 		a.After, a.Detail = panel, j.Panels[i].Name

@@ -20,7 +20,7 @@ import (
 )
 
 // Version y Commit los pone el enlazador (-X).
-var Version, Commit = "desarrollo", "desconocido"
+var Version, Commit = "desarrollo", "unknown"
 
 // LeerConfig lee un JSON sin campos de más: un error de dedo no se ignora.
 func ReadConfig(rpath string, destination any) error {

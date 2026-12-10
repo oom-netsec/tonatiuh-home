@@ -33,7 +33,7 @@ func TestAsksAndResponds(t *testing.T) {
 			return
 		}
 		if x["a"] == "mal" {
-			Respond(w, fault.Conflict("ocupado", "Hay otra"))
+			Respond(w, fault.Conflict("busy", "Hay otra"))
 			return
 		}
 		Respond(w, map[string]string{"eco": x["a"] + r.URL.Query().Get("q")})
@@ -45,10 +45,10 @@ func TestAsksAndResponds(t *testing.T) {
 	if err := c.Request(context.Background(), "POST", "/x?q=z", map[string]string{"a": "hola"}, &r); err != nil || r["eco"] != "holaz" {
 		t.Fatal(r, err)
 	}
-	if f := fault.De(c.Request(context.Background(), "POST", "/x", map[string]string{"a": "mal"}, &r)); f == nil || f.HTTP != 409 || f.Code != "ocupado" {
+	if f := fault.From(c.Request(context.Background(), "POST", "/x", map[string]string{"a": "mal"}, &r)); f == nil || f.HTTP != 409 || f.Code != "busy" {
 		t.Fatal(f)
 	}
-	if f := fault.De(NewClient(s, Key("otra-llave-otra-llave-otra-llave-")).Request(context.Background(), "POST", "/x", map[string]string{}, nil)); f == nil || f.HTTP != 401 {
+	if f := fault.From(NewClient(s, Key("otra-llave-otra-llave-otra-llave-")).Request(context.Background(), "POST", "/x", map[string]string{}, nil)); f == nil || f.HTTP != 401 {
 		t.Fatal("aceptó otra llave", f)
 	}
 }
@@ -64,12 +64,12 @@ func TestNotRepeatsNorExpiresNorTampers(t *testing.T) {
 		return w.Code
 	}
 	a := time.Now()
-	for i, c := range []struct{ gives, w int }{
-		{sends(a, "x", "x", "1"), 204}, {sends(a, "x", "x", "1"), 401}, {sends(a, "y", "x", "2"), 401},
-		{sends(a.Add(-time.Minute), "x", "x", "3"), 401}, {sends(a.Add(time.Minute), "x", "x", "4"), 401},
+	for i, c := range []struct{ da, w int }{
+		{da: sends(a, "x", "x", "1"), w: 204}, {da: sends(a, "x", "x", "1"), w: 401}, {da: sends(a, "y", "x", "2"), w: 401},
+		{da: sends(a.Add(-time.Minute), "x", "x", "3"), w: 401}, {da: sends(a.Add(time.Minute), "x", "x", "4"), w: 401},
 	} {
-		if c.gives != c.w {
-			t.Errorf("%d: %d", i, c.gives)
+		if c.da != c.w {
+			t.Errorf("%d: %d", i, c.da)
 		}
 	}
 }
@@ -84,7 +84,7 @@ func TestKey(t *testing.T) {
 	if k, err := ReadKey(r); err != nil || string(k) != string(key) {
 		t.Fatal(err)
 	}
-	os.WriteFile(r, []byte("corta"), 0o600)
+	os.WriteFile(r, []byte("cuts"), 0o600)
 	if _, err := ReadKey(r); err == nil {
 		t.Fatal("aceptó una llave corta")
 	}
@@ -107,7 +107,7 @@ func TestUniqueFull(t *testing.T) {
 			t.Fatal(i, w.Code)
 		}
 	}
-	if w := sends("otro"); w.Code != 401 || !bytes.Contains(w.Body.Bytes(), []byte("firma_repetida")) {
+	if w := sends("other"); w.Code != 401 || !bytes.Contains(w.Body.Bytes(), []byte("signature_replayed")) {
 		t.Fatal(w.Code, w.Body)
 	}
 }

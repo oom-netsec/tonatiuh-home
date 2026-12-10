@@ -42,7 +42,7 @@ func (s *Server) Health(ctx context.Context, _ api.HealthRequestObject) (api.Hea
 }
 
 func (s *Server) Incidents(ctx context.Context, q api.IncidentsRequestObject) (api.IncidentsResponseObject, error) {
-	l, err := s.incidents(ctx, or(q.Params.Days, 7))
+	l, err := s.incidents(ctx, o(q.Params.Days, 7))
 	return api.Incidents200JSONResponse(l), err
 }
 
@@ -50,7 +50,7 @@ func (s *Server) Snapshot(ctx context.Context, q api.SnapshotRequestObject) (api
 	t, err := time.Parse(time.RFC3339, q.Params.When)
 	now := s.c.Now()
 	if err != nil || t.After(now.Add(time.Minute)) || !series.HasRawData(t.Unix(), now) {
-		return nil, fault.Invalid("cuando", "Un momento de los últimos %d días", series.RawDays).T("error.operacion.cuando", "n", series.RawDays)
+		return nil, fault.Invalid("when", "Un momento de los últimos %d días", series.RawDays).T("error.operations.when", "n", series.RawDays)
 	}
 	c, when, p, err := s.statusReport().Snapshot(ctx, t.Unix(), s.LiveHub.Snapshot().Ports())
 	if err != nil {
@@ -68,13 +68,13 @@ func (s *Server) Snapshot(ctx context.Context, q api.SnapshotRequestObject) (api
 	}
 	pu := []map[string]any{}
 	for _, x := range p {
-		pu = append(pu, map[string]any{"puerto": x.Port, "descripcion": x.Description, "estado": x.State, "mbps": x.Mbps, "entradaBps": x.In, "salidaBps": x.Out})
+		pu = append(pu, map[string]any{"port": x.Port, "description": x.Description, "state": x.State, "mbps": x.Mbps, "inBps": x.Entrance, "outBps": x.Out})
 	}
-	return pass[api.Snapshot200JSONResponse](map[string]any{"cuando": t.UTC(), "cuandoWifi": cw, "clientes": forWall(ctx, s.clients(l)), "puertos": pu, "anillos": rings(inv, an)})
+	return pass[api.Snapshot200JSONResponse](map[string]any{"when": t.UTC(), "wifiSince": cw, "clients": forWall(ctx, s.clients(l)), "ports": pu, "rings": rings(inv, an)})
 }
 
 func (s *Server) Statistics(ctx context.Context, q api.StatisticsRequestObject) (api.StatisticsResponseObject, error) {
-	days := or(q.Params.Days, 7)
+	days := o(q.Params.Days, 7)
 	l, err := remember(&s.memo, "estadisticas "+strconv.Itoa(days), time.Minute, func() ([]reports.Day, error) { return s.statusReport().Statistics(context.WithoutCancel(ctx), days) })
 	if err != nil {
 		return nil, err
@@ -83,9 +83,9 @@ func (s *Server) Statistics(ctx context.Context, q api.StatisticsRequestObject) 
 	for _, d := range l {
 		top := []map[string]any{}
 		for _, t := range d.Top {
-			top = append(top, map[string]any{"puerto": t.Port, "bytes": t.Bytes})
+			top = append(top, map[string]any{"port": t.Port, "bytes": t.Bytes})
 		}
-		r = append(r, map[string]any{"fecha": d.Date, "maxClientes": d.MaxClients, "horaMax": d.MaxHour, "nuevos": d.New, "saltos": d.Jumps, "caidasPuertos": d.PortsOutages, "topPuertos": top, "presenciaMin": d.MinPresence})
+		r = append(r, map[string]any{"date": d.Date, "maxClients": d.MaxClients, "peakHour": d.MaxHour, "new": d.New, "hops": d.Jumps, "portOutages": d.PortsOutages, "topPorts": top, "presenceMinutes": d.MinPresence})
 	}
 	return pass[api.Statistics200JSONResponse](r)
 }
@@ -97,17 +97,17 @@ func (s *Server) MetricKeys(context.Context, api.MetricKeysRequestObject) (api.M
 func flot(v float64) *float32 { x := float32(math.Round(v*100) / 100); return &x }
 
 // serie de una clave: cruda hasta 24 h; por hora para más.
-func (s *Server) serial(ctx context.Context, keyName string, hours int) (api.Serial, error) {
+func (s *Server) serial(ctx context.Context, keyName string, hours int) (api.Series, error) {
 	unit, there := series.Unit(keyName)
 	if !there {
-		return api.Serial{}, fault.NotFound("Esa métrica no existe").T("error.operacion.metrica")
+		return api.Series{}, fault.NotFound("Esa métrica no existe").T("error.operations.metric")
 	}
 	end := s.c.Now().Unix() + 1
 	ini := end - int64(hours)*3600
-	r := api.Serial{Key: keyName, Unit: unit, PerHour: hours > 24, Colon: []api.Point{}}
-	if p, direction, is := series.RatePort(keyName); is {
+	r := api.Series{Key: keyName, Unit: unit, PerHour: hours > 24, Points: []api.Point{}}
+	if p, direction, es := series.RatePort(keyName); es {
 		since := ini
-		if direction == "descartes" {
+		if direction == "discards" {
 			since -= discardsWindow
 		}
 		l, err := s.Series.Port(ctx, p, since, end)
@@ -115,14 +115,14 @@ func (s *Server) serial(ctx context.Context, keyName string, hours int) (api.Ser
 			return r, err
 		}
 		switch direction {
-		case "entrada":
+		case "in":
 			return rates(r, l, func(m series.PortSample) float64 { return float64(m.InBps) }, end), nil
-		case "salida":
+		case "out":
 			return rates(r, l, func(m series.PortSample) float64 { return float64(m.OutBps) }, end), nil
 		}
 		return discards(r, l, ini, end), nil
 	}
-	if mac, is := series.SignalClient(keyName); is {
+	if mac, es := series.SignalClient(keyName); es {
 		w, err := s.Series.FromClient(ctx, mac, ini, end)
 		l := []series.Segment{}
 		for _, t := range w {
@@ -162,41 +162,41 @@ func rawSince(l []series.Hour, ini, end int64) int64 {
 
 // horasGuardadas (MetricaHoras): una hora sin resumen es hueco. Las que aún no se resumen (la que corre) salen de las crudas, como en
 // porHora; el hueco final solo si de verdad no se midió.
-func savedHours(r api.Serial, l []series.Hour, raw []series.Segment, ini, end int64) api.Serial {
+func savedHours(r api.Series, l []series.Hour, raw []series.Segment, ini, end int64) api.Series {
 	for i, h := range l {
 		if i > 0 && h.TS-l[i-1].TS > 3600 {
-			r.Colon = append(r.Colon, empty(l[i-1].TS+3600))
+			r.Points = append(r.Points, empty(l[i-1].TS+3600))
 		}
-		r.Colon = append(r.Colon, api.Point{T: date(h.TS), V: flot(h.Avg), Min: flot(h.Min), Max: flot(h.Max)})
+		r.Points = append(r.Points, api.Point{T: date(h.TS), V: flot(h.Avg), Min: flot(h.Min), Max: flot(h.Max)})
 	}
 	if len(l) == 0 && len(raw) == 0 {
 		return r
 	}
 	if n := len(l); n > 0 && len(raw) > 0 && raw[0].Since >= l[n-1].TS+2*3600 { // un apagón que «resumir» aún no vio: hueco, no línea
-		r.Colon = append(r.Colon, empty(l[n-1].TS+3600))
+		r.Points = append(r.Points, empty(l[n-1].TS+3600))
 	}
 	return byHour(r, raw, rawSince(l, ini, end), end)
 }
 
 // tramos: uno son dos puntos; un hueco se ve como hueco, no como línea, también el del final del rango.
-func segments(r api.Serial, l []series.Segment, ini, end int64) api.Serial {
+func segments(r api.Series, l []series.Segment, ini, end int64) api.Series {
 	for i, t := range l {
 		if i > 0 && t.Since-l[i-1].Until > 3*series.EveryReading {
-			r.Colon = append(r.Colon, api.Point{T: date(l[i-1].Until + series.EveryReading)})
+			r.Points = append(r.Points, api.Point{T: date(l[i-1].Until + series.EveryReading)})
 		}
-		r.Colon = append(r.Colon, api.Point{T: date(max(t.Since, ini)), V: flot(t.V)})
+		r.Points = append(r.Points, api.Point{T: date(max(t.Since, ini)), V: flot(t.V)})
 		if t.Until > max(t.Since, ini) {
-			r.Colon = append(r.Colon, api.Point{T: date(t.Until), V: flot(t.V)})
+			r.Points = append(r.Points, api.Point{T: date(t.Until), V: flot(t.V)})
 		}
 	}
 	if n := len(l); n > 0 && end-l[n-1].Until > 3*series.EveryReading {
-		r.Colon = append(r.Colon, empty(l[n-1].Until+series.EveryReading))
+		r.Points = append(r.Points, empty(l[n-1].Until+series.EveryReading))
 	}
 	return r
 }
 
 // porHora resume tramos que no tienen resumen guardado.
-func byHour(r api.Serial, l []series.Segment, ini, end int64) api.Serial {
+func byHour(r api.Series, l []series.Segment, ini, end int64) api.Series {
 	for h, i := ini/3600*3600, 0; h < end; h += 3600 {
 		for i < len(l) && l[i].Until+series.EveryReading <= h {
 			i++
@@ -212,25 +212,25 @@ func byHour(r api.Serial, l []series.Segment, ini, end int64) api.Serial {
 			}
 		}
 		if seg > 0 {
-			r.Colon = append(r.Colon, api.Point{T: date(h), V: flot(sum / seg), Min: flot(mn), Max: flot(mx)})
-		} else if n := len(r.Colon); n > 0 && r.Colon[n-1].V != nil { // una hora sin medir: hueco (uno basta para cortar)
-			r.Colon = append(r.Colon, empty(h))
+			r.Points = append(r.Points, api.Point{T: date(h), V: flot(sum / seg), Min: flot(mn), Max: flot(mx)})
+		} else if n := len(r.Points); n > 0 && r.Points[n-1].V != nil { // una hora sin medir: hueco (uno basta para cortar)
+			r.Points = append(r.Points, empty(h))
 		}
 	}
 	return r
 }
 
 // tasas de un puerto; lo no medido (en medio y al final del rango) es hueco.
-func rates(r api.Serial, l []series.PortSample, value func(series.PortSample) float64, end int64) api.Serial {
+func rates(r api.Series, l []series.PortSample, value func(series.PortSample) float64, end int64) api.Series {
 	if !r.PerHour {
 		for i, m := range l {
 			if i > 0 && m.TS-l[i-1].TS > 3*series.EveryReading {
-				r.Colon = append(r.Colon, empty(l[i-1].TS+series.EveryReading))
+				r.Points = append(r.Points, empty(l[i-1].TS+series.EveryReading))
 			}
-			r.Colon = append(r.Colon, api.Point{T: date(m.TS), V: flot(value(m))})
+			r.Points = append(r.Points, api.Point{T: date(m.TS), V: flot(value(m))})
 		}
 		if n := len(l); n > 0 && end-l[n-1].TS > 3*series.EveryReading {
-			r.Colon = append(r.Colon, empty(l[n-1].TS+series.EveryReading))
+			r.Points = append(r.Points, empty(l[n-1].TS+series.EveryReading))
 		}
 		return r
 	}
@@ -238,7 +238,7 @@ func rates(r api.Serial, l []series.PortSample, value func(series.PortSample) fl
 	for i := 0; i < len(l); {
 		h := l[i].TS / 3600
 		if before >= 0 && h-before > 1 {
-			r.Colon = append(r.Colon, empty((before+1)*3600))
+			r.Points = append(r.Points, empty((before+1)*3600))
 		}
 		before = h
 		var sum, seg float64
@@ -247,10 +247,10 @@ func rates(r api.Serial, l []series.PortSample, value func(series.PortSample) fl
 			v := value(l[i])
 			sum, seg, mn, mx = sum+v*float64(l[i].Seconds), seg+float64(l[i].Seconds), min(mn, v), max(mx, v)
 		}
-		r.Colon = append(r.Colon, api.Point{T: date(h * 3600), V: flot(sum / seg), Min: flot(mn), Max: flot(mx)})
+		r.Points = append(r.Points, api.Point{T: date(h * 3600), V: flot(sum / seg), Min: flot(mn), Max: flot(mx)})
 	}
 	if n := len(l); n > 0 && end-l[n-1].TS > 3*series.EveryReading && (before+1)*3600 < end { // la hora recién empezada no es hueco si la última muestra es reciente
-		r.Colon = append(r.Colon, empty((before+1)*3600))
+		r.Points = append(r.Points, empty((before+1)*3600))
 	}
 	return r
 }
@@ -258,7 +258,7 @@ func rates(r api.Serial, l []series.PortSample, value func(series.PortSample) fl
 const discardsWindow = 900 // s: la misma de hoy (derivative de 15 min en HA)
 
 // descartes por hora: los de los últimos 15 min, llevados a una hora. Lo anterior a ini solo llena la primera ventana.
-func discards(r api.Serial, l []series.PortSample, ini, end int64) api.Serial {
+func discards(r api.Series, l []series.PortSample, ini, end int64) api.Series {
 	var d, seg int64
 	j, byMoment := 0, map[int64]float64{}
 	for _, m := range l {
@@ -272,13 +272,13 @@ func discards(r api.Serial, l []series.PortSample, ini, end int64) api.Serial {
 }
 
 func (s *Server) Metric(ctx context.Context, q api.MetricRequestObject) (api.MetricResponseObject, error) {
-	r, err := s.serial(ctx, q.Key, or(q.Params.Hours, 24))
+	r, err := s.serial(ctx, q.Key, o(q.Params.Hours, 24))
 	return api.Metric200JSONResponse(r), err
 }
 
 func (s *Server) Internet(ctx context.Context, _ api.InternetRequestObject) (api.InternetResponseObject, error) {
 	if s.LiveHub.Snapshot().Internet == nil {
-		return nil, noData("del internet", "error.sin_datos.internet")
+		return nil, noData("del internet", "error.no_data.internet")
 	}
 	r, err := s.InternetNow(ctx)
 	return api.Internet200JSONResponse(r), err
@@ -286,7 +286,7 @@ func (s *Server) Internet(ctx context.Context, _ api.InternetRequestObject) (api
 
 func (s *Server) Provider(ctx context.Context, _ api.ProviderRequestObject) (api.ProviderResponseObject, error) {
 	type two struct{ days, months []reports.Period }
-	x, err := remember(&s.memo, "proveedor", time.Minute, func() (d two, err error) {
+	x, err := remember(&s.memo, "provider", time.Minute, func() (d two, err error) {
 		d.days, d.months, err = s.statusReport().Provider(context.WithoutCancel(ctx))
 		return
 	})
@@ -311,19 +311,19 @@ func (s *Server) Power(ctx context.Context, _ api.PowerRequestObject) (api.Power
 	}
 	gaps := []map[string]any{}
 	for _, h := range hs {
-		gaps = append(gaps, map[string]any{"desde": date(h[0]), "hasta": date(h[1])})
+		gaps = append(gaps, map[string]any{"since": date(h[0]), "until": date(h[1])})
 	}
 	p := []map[string]any{}
 	for _, x := range l {
-		p = append(p, map[string]any{"puerto": x.Port, "descripcion": x.Description, "watts": x.Watts, "kwhMes": x.KWhMonth})
+		p = append(p, map[string]any{"port": x.Port, "description": x.Description, "watts": x.Watts, "kwhPerMonth": x.KWhMonth})
 	}
-	return pass[api.Power200JSONResponse](map[string]any{"watts": t.Watts, "kwhMes": t.KWhMonth, "horas": hours, "huecos": gaps, "puertos": p})
+	return pass[api.Power200JSONResponse](map[string]any{"watts": t.Watts, "kwhPerMonth": t.KWhMonth, "hours": hours, "gaps": gaps, "ports": p})
 }
 
 func (s *Server) HostHealth(context.Context, api.HostHealthRequestObject) (api.HostHealthResponseObject, error) {
 	d := s.LiveHub.Snapshot().Host
 	if d == nil {
-		return nil, noData("del servidor", "error.sin_datos.host")
+		return nil, noData("del servidor", "error.no_data.host")
 	}
 	return pass[api.HostHealth200JSONResponse](d)
 }
@@ -331,13 +331,13 @@ func (s *Server) HostHealth(context.Context, api.HostHealthRequestObject) (api.H
 const syslogDays = 14 // por vuelta; el cursor sigue hacia atrás hasta los 6 meses
 
 func (s *Server) Syslog(ctx context.Context, q api.SyslogRequestObject) (api.SyslogResponseObject, error) {
-	p := syslogd.Request{Sender: or(q.Params.Sender, ""), MaxSev: or(q.Params.Severity, 6), Limit: or(q.Params.Limit, 100), Days: syslogDays}
-	if c := or(q.Params.Cursor, ""); c != "" {
+	p := syslogd.Request{Sender: o(q.Params.Sender, ""), MaxSev: o(q.Params.Severity, 6), Limit: o(q.Params.Limit, 100), Days: syslogDays}
+	if c := o(q.Params.Cursor, ""); c != "" {
 		ns, n, _ := strings.Cut(c, "-")
 		t, err := strconv.ParseInt(ns, 10, 64)
 		k, err2 := strconv.Atoi(n)
 		if err != nil || err2 != nil || k < 0 || k > 10_000 {
-			return nil, fault.Invalid("cursor", "Cursor inválido").T("error.peticion.cursor")
+			return nil, fault.Invalid("cursor", "Cursor inválido").T("error.request.cursor")
 		}
 		p.Before, p.Skips = time.Unix(0, t), k
 	}
@@ -410,7 +410,7 @@ func (s *Server) AuditLog(ctx context.Context, q api.AuditLogRequestObject) (api
 	if err != nil {
 		return nil, err
 	}
-	bound := or(q.Params.Limit, 100)
+	bound := o(q.Params.Limit, 100)
 	l, err := s.Book.Page(ctx, n, bound+1)
 	if err != nil {
 		return nil, err
@@ -428,7 +428,7 @@ func (s *Server) AuditLog(ctx context.Context, q api.AuditLogRequestObject) (api
 			var raw bool
 			a.Detail, _, raw = strings.Cut(a.Detail, auditlog.AdminOnly)
 			before, _ := time.Parse(time.RFC3339Nano, a.When)
-			if !raw && !a.OK && strings.HasPrefix(a.What, "accion: ") && before.Before(s.Since) { // written by a version before 0.3: a failed action kept only the raw text
+			if !raw && !a.OK && strings.HasPrefix(a.What, "action: ") && before.Before(s.Since) { // written by a version before 0.3: a failed action kept only the raw text
 				a.Detail = "Lo que dijo el equipo solo lo ve el administrador"
 			}
 		}
@@ -442,7 +442,7 @@ func (s *Server) AuditLog(ctx context.Context, q api.AuditLogRequestObject) (api
 }
 
 func (s *Server) VerifyAuditLog(ctx context.Context, _ api.VerifyAuditLogRequestObject) (api.VerifyAuditLogResponseObject, error) {
-	v, err := remember(&s.memo, "bitacora", time.Minute, func() (auditlog.Verification, error) { return s.Book.Verify(context.WithoutCancel(ctx)) })
+	v, err := remember(&s.memo, "auditLog", time.Minute, func() (auditlog.Verification, error) { return s.Book.Verify(context.WithoutCancel(ctx)) })
 	if err != nil {
 		return nil, err
 	}
@@ -462,7 +462,7 @@ func (e exports) VisitExportAuditLogResponse(w http.ResponseWriter) error {
 
 func (s *Server) ExportAuditLog(ctx context.Context, _ api.ExportAuditLogRequestObject) (api.ExportAuditLogResponseObject, error) {
 	p := de(ctx)
-	return exports{s, ctx}, s.Book.Append(ctx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "exportar bitácora", OK: true})
+	return exports{s, ctx}, s.Book.Append(ctx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "export audit log", OK: true})
 }
 
 // ── respaldos ───────────────────────────────────────────────────────────────
@@ -476,8 +476,8 @@ func (s *Server) ListBackups(ctx context.Context, _ api.ListBackupsRequestObject
 	r := api.ListBackups200JSONResponse{}
 	for _, e := range l {
 		x := api.DeviceConfigBackups{Device: e.ID, Name: e.Name, Automatic: e.Automatic, Start: e.Start, Live: e.Live, LiveUnavailable: text(e.LiveNot), Texts: inAPI(e.Texts), Backups: []api.Backup{}}
-		for _, and := range e.Backups {
-			x.Backups = append(x.Backups, backup(and))
+		for _, y := range e.Backups {
+			x.Backups = append(x.Backups, backup(y))
 		}
 		r = append(r, x)
 	}
@@ -490,7 +490,7 @@ func (s *Server) TakeBackup(ctx context.Context, q api.TakeBackupRequestObject) 
 	p := de(ctx)
 	ctx, end := context.WithTimeout(context.WithoutCancel(ctx), backupLimit) // cerrar la app no lo deja a medias
 	defer end()
-	x, newer, err := s.Backups.Take(ctx, q.Device, "boton", p.ses.User, p.ip)
+	x, newer, err := s.Backups.Take(ctx, q.Device, "button", p.ses.User, p.ip)
 	return api.TakeBackup200JSONResponse{Backup: backup(x), New: newer}, err
 }
 
@@ -498,7 +498,7 @@ func (s *Server) UploadBackup(ctx context.Context, q api.UploadBackupRequestObje
 	p := de(ctx)
 	d, err := base64.StdEncoding.DecodeString(q.Body.Base64)
 	if err != nil {
-		return nil, fault.Invalid("archivo", "Archivo inválido").T("error.respaldo.archivo")
+		return nil, fault.Invalid("file", "Archivo inválido").T("error.backup.file")
 	}
 	x, err := s.Backups.Upload(ctx, q.Device, d, p.ses.User, p.ip)
 	return api.UploadBackup200JSONResponse(backup(x)), err
@@ -520,8 +520,8 @@ func comparison(c backups.Comparison) api.Comparison {
 
 // soloGuardados: «ahora» y «arranque» le piden una copia al switch (escribe por SNMP y abre TFTP): solo admin.
 func savedOnly(ctx context.Context, sides ...string) error {
-	if de(ctx).ses.Role != sessions.Admin && (slices.Contains(sides, "ahora") || slices.Contains(sides, "arranque")) {
-		return fault.Forbidden("sin_permiso", "Pedirle la configuración al equipo es solo del administrador; compara respaldos guardados").T("error.respaldo.solo_admin")
+	if de(ctx).ses.Role != sessions.Admin && (slices.Contains(sides, "now") || slices.Contains(sides, "start")) {
+		return fault.Forbidden("no_permission", "Pedirle la configuración al equipo es solo del administrador; compara respaldos guardados").T("error.backup.admin_only")
 	}
 	return nil
 }
@@ -581,7 +581,7 @@ func (s *Server) Action(e orders.State) api.ActionState {
 // AccionPared: la pared sabe qué corre y cómo acabó, no lo que se escribió en un puerto.
 func (s *Server) WallAction(e orders.State) api.ActionState {
 	e.Scheduled = ""
-	if e.Action == "descripcion" || e.Action == "vlan" {
+	if e.Action == "description" || e.Action == "vlan" {
 		e.Before, e.After, e.Detail, e.Texts = nil, nil, "", nil
 	}
 	return s.Action(e)
@@ -610,12 +610,12 @@ func (s *Server) AvailableActions(_ context.Context, q api.AvailableActionsReque
 		r := api.AvailableActions200JSONResponse{}
 		d, _ := s.LiveHub.Snapshot().FromSwitch(keyName)
 		if d == nil {
-			return nil, noData("del switch", "error.sin_datos.switch")
+			return nil, noData("del switch", "error.no_data.switch")
 		}
 		for _, p := range d.Ports {
-			t := texts.T("accion.motivo_no.sin_escritura")
+			t := texts.T("action.why_not.no_write_access")
 			r = append(r, api.AvailableAction{Port: text(p.Port), Actions: []api.AvailableActionActions{}, WhyNot: text("Este switch solo se lee: el ejecutor no lo tiene configurado para escribir"),
-				Texts: inAPI(texts.Texts{"motivoNo": t})})
+				Texts: inAPI(texts.Texts{"whyNot": t})})
 		}
 		return r, nil
 	}
@@ -629,17 +629,17 @@ func (s *Server) AvailableActions(_ context.Context, q api.AvailableActionsReque
 		t := texts.Texts{}
 		switch {
 		case r[i].WhyNot != nil && *r[i].WhyNot == orders.NoProtected:
-			t["motivoNo"] = texts.T("accion.motivo_no.sin_protegidos")
+			t["whyNot"] = texts.T("action.why_not.no_protected_ports")
 		case r[i].WhyNot != nil && *r[i].WhyNot == orders.NoCDP:
-			t["motivoNo"] = texts.T("accion.motivo_no.sin_cdp")
+			t["whyNot"] = texts.T("action.why_not.no_cdp")
 		case r[i].WhyNot != nil:
-			t["motivoNo"] = texts.T("accion.sin_pin")
+			t["whyNot"] = texts.T("action.no_pin")
 		}
 		if r[i].Port != nil && r[i].Warning != nil && prot[*r[i].Port].Link != "" {
-			t["aviso"] = texts.T("accion.protegido.enlace_switch", "nombre", prot[*r[i].Port].Link)
+			t["warning"] = texts.T("action.protected.switch_link", "name", prot[*r[i].Port].Link)
 		}
 		if r[i].NotSchedulable != nil && r[i].Port != nil {
-			t["noProgramable"] = texts.T("error.programada.puerto", "puerto", *r[i].Port)
+			t["notSchedulable"] = texts.T("error.scheduledChange.port", "port", *r[i].Port)
 		}
 		r[i].Texts = inAPI(t)
 	}
@@ -655,7 +655,7 @@ func (s *Server) RunAction(ctx context.Context, q api.RunActionRequestObject) (a
 		keyName = ""
 	}
 	p := de(ctx)
-	e, err := s.Actions.Run(ctx, orders.Action{Switch: keyName, Action: string(q.Body.Action), Port: q.Body.Port, Value: q.Body.Value, PIN: q.Params.XPin, Origin: p.ip, Confirmed: or(q.Body.Confirmed, false)}, p.ses.User)
+	e, err := s.Actions.Run(ctx, orders.Action{Switch: keyName, Action: string(q.Body.Action), Port: q.Body.Port, Value: q.Body.Value, PIN: q.Params.XPin, Origin: p.ip, Confirmed: o(q.Body.Confirmed, false)}, p.ses.User)
 	return api.RunAction202JSONResponse(s.Action(e)), err
 }
 

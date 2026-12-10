@@ -16,11 +16,11 @@ func (s *Server) panel(x panels.Panel) (api.Panel, error) { return pass[api.Pane
 func (s *Server) set(j panels.Set) (r api.Panels, err error) {
 	r.Panels = []api.Panel{}
 	for _, x := range j.Panels {
-		and, err := s.panel(x)
+		y, err := s.panel(x)
 		if err != nil {
 			return r, err
 		}
-		r.Panels = append(r.Panels, and)
+		r.Panels = append(r.Panels, y)
 	}
 	r.Opens = uidP(j.Opens)
 	r.Max.Panels, r.Max.Pieces, r.Max.Bytes = panels.MaxPanels, panels.MaxPieces, panels.MaxBytes
@@ -29,7 +29,7 @@ func (s *Server) set(j panels.Set) (r api.Panels, err error) {
 
 // Paneles de quien pregunta.
 func (s *Server) Panels(ctx context.Context, _ api.PanelsRequestObject) (api.PanelsResponseObject, error) {
-	j, err := s.Sets.De(ctx, de(ctx).ses.Account())
+	j, err := s.Sets.From(ctx, de(ctx).ses.Account())
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Server) SavePanel(ctx context.Context, q api.SavePanelRequestObject) (a
 		if err != nil {
 			return nil, err
 		}
-		return nil, fault.Conflict("revision", "Otra pantalla guardó ese panel: se muestra lo último").T("error.panel.revision").With(map[string]any{"actual": current})
+		return nil, fault.Conflict("revision", "Otra pantalla guardó ese panel: se muestra lo último").T("error.panel.revision").Con(map[string]any{"current": current})
 	}
 	if err != nil {
 		return nil, err
@@ -104,11 +104,11 @@ func (s *Server) WallPanel(ctx context.Context, _ api.WallPanelRequestObject) (a
 	}
 	var r api.WallPanel200JSONResponse
 	if x, there := m[de(ctx).ses.Key()]; there {
-		and, err := s.panel(x)
+		y, err := s.panel(x)
 		if err != nil {
 			return nil, err
 		}
-		r.Panel = &and
+		r.Panel = &y
 	}
 	return r, nil
 }
@@ -124,5 +124,5 @@ func (s *Server) SetWallPanel(ctx context.Context, q api.SetWallPanelRequestObje
 			return api.SetWallPanel204Response{}, s.Sets.SetInWall(ctx, x.ID, x.Name, p.ses.Account(), textID(q.Body.Panel), p.ses.User, p.ip)
 		}
 	}
-	return nil, fault.NotFound("No existe").T("error.peticion.no_existe")
+	return nil, fault.NotFound("No existe").T("error.request.not_found")
 }

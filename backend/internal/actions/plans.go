@@ -21,51 +21,51 @@ import (
 
 // Qué parte de un plan corre.
 const (
-	Apply  = "aplicar"
-	On     = "prender"
-	Undo   = "deshacer"
-	Revert = "regresar" // insistir con lo que no se pudo regresar
+	Apply  = "apply"
+	On     = "on"
+	Undo   = "undo"
+	Revert = "revert" // insistir con lo que no se pudo regresar
 )
 
 // RenglonPlan es un paso y cómo quedó.
 type PlanLine struct {
 	templates.Step
-	Result string     `json:"resultado"`
-	Read   *string    `json:"leido"`
-	When   *time.Time `json:"cuando"`
-	Did    bool       `json:"hizo"` // lo escribió Tonatiuh y sigue, o no se sabe: es lo que se regresa
+	Result string     `json:"result"`
+	Read   *string    `json:"read"`
+	When   *time.Time `json:"when"`
+	Did    bool       `json:"did"` // lo escribió Tonatiuh y sigue, o no se sabe: es lo que se regresa
 }
 
 // Plan de un puerto. Se guarda el último de cada uno (ajustes).
 type Plan struct {
 	ID        string           `json:"id"`
-	Port      string           `json:"puerto"`
-	Template  string           `json:"plantilla"`
-	Who       string           `json:"quien"`
-	Phase     string           `json:"fase"`
-	Step      string           `json:"paso,omitempty"`
-	Line      string           `json:"renglon,omitempty"`
-	Lines     []PlanLine       `json:"renglones"`
-	Copy      []string         `json:"copiar"`
-	Reverse   []string         `json:"inverso"`
-	Neighbor  *orders.Neighbor `json:"vecino"`
-	NeighborS int              `json:"vecinoS"`
-	Detail    string           `json:"detalle"`
-	Texts     texts.Texts      `json:"textos,omitempty"`
-	Start     time.Time        `json:"inicio"`
-	End       *time.Time       `json:"fin"`
-	LastsS    int              `json:"duraS,omitempty"`
-	Closed    *time.Time       `json:"cerrado,omitempty"` // se dio por bueno
-	Checked   *time.Time       `json:"comprobado"`
-	Runs      *Run             `json:"corre,omitempty"`
+	Port      string           `json:"port"`
+	Template  string           `json:"template"`
+	Who       string           `json:"who"`
+	Phase     string           `json:"phase"`
+	Step      string           `json:"step,omitempty"`
+	Line      string           `json:"line,omitempty"`
+	Lines     []PlanLine       `json:"lines"`
+	Copy      []string         `json:"copy"`
+	Reverse   []string         `json:"reverse"`
+	Neighbor  *orders.Neighbor `json:"neighbor"`
+	NeighborS int              `json:"neighborS"`
+	Detail    string           `json:"detail"`
+	Texts     texts.Texts      `json:"texts,omitempty"`
+	Start     time.Time        `json:"start"`
+	End       *time.Time       `json:"end"`
+	LastsS    int              `json:"durationS,omitempty"`
+	Closed    *time.Time       `json:"closed,omitempty"` // se dio por bueno
+	Checked   *time.Time       `json:"checked"`
+	Runs      *Run             `json:"runs,omitempty"`
 }
 
 // Corrida en el ejecutor: su id, qué parte es y quién la pidió.
 type Run struct {
 	ID    string `json:"id"`
-	Part  string `json:"parte"`
-	Who   string `json:"quien"`
-	Since string `json:"desde"`
+	Part  string `json:"part"`
+	Who   string `json:"who"`
+	Since string `json:"since"`
 }
 
 func (p Plan) clone() Plan {
@@ -104,12 +104,12 @@ func (a *Actions) savePlan(ctx context.Context, c db.Querier, p Plan) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", planKey+p.Port, string(j))
+	_, err = c.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", planKey+p.Port, string(j))
 	return err
 }
 
 func (a *Actions) plans(ctx context.Context, where string, args ...any) (l []Plan, err error) {
-	f, err := a.b.Reads().QueryContext(ctx, "SELECT valor FROM ajustes WHERE "+where, args...)
+	f, err := a.b.Reads().QueryContext(ctx, "SELECT value FROM settings WHERE "+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (a *Actions) Plan(ctx context.Context, id string) (Plan, error) {
 			return p, nil
 		}
 	}
-	return Plan{}, fault.NotFound("Ese plan no existe").T("error.plan.no_existe")
+	return Plan{}, fault.NotFound("Ese plan no existe").T("error.plan.not_found")
 }
 
 // PlanActual es el que corre ahora; nulo si ninguno.
@@ -183,7 +183,7 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 	defer a.muPlan.Unlock()
 	ctx = context.WithoutCancel(ctx)
 	if a.CurrentPlan() != nil { // ni uno que no escribe nada lo pisa
-		return Plan{}, fault.Conflict("ocupado", "Hay otra acción en curso: vuelve a intentarlo").T("error.accion.ocupado")
+		return Plan{}, fault.Conflict("busy", "Hay otra acción en curso: vuelve a intentarlo").T("error.action.busy")
 	}
 	x, err := decide()
 	p, changes := x.Plan, x.Changes
@@ -196,7 +196,7 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 		return p, err
 	}
 	if part == Apply && before != nil && before.Open() {
-		return p, fault.Conflict("sin_cerrar", "%s tiene un plan sin cerrar: deshazlo, regrésalo o dalo por bueno", p.Port).T("error.plan.sin_cerrar", "puerto", p.Port).With(map[string]any{"plan": before.ID})
+		return p, fault.Conflict("not_closed", "%s tiene un plan sin cerrar: deshazlo, regrésalo o dalo por bueno", p.Port).T("error.plan.not_closed", "port", p.Port).Con(map[string]any{"plan": before.ID})
 	}
 	if len(changes) == 0 {
 		if err := a.PIN(ctx, pin, who, since, what, p.Port); err != nil {
@@ -226,11 +226,11 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 	asks, end := context.WithTimeout(ctx, requestLimit)
 	defer end()
 	var e orders.PlanState
-	err = a.e.Request(asks, "POST", "/planes", orders.Plan{ID: p.Runs.ID, Port: p.Port, Changes: changes, Neighbor: x.Neighbor, NeighborS: x.NeighborS, Part: part, PIN: pin, Origin: since, Confirmed: confirmed}, &e)
+	err = a.e.Request(asks, "POST", "/plans", orders.Plan{ID: p.Runs.ID, Port: p.Port, Changes: changes, Neighbor: x.Neighbor, NeighborS: x.NeighborS, Part: part, PIN: pin, Origin: since, Confirmed: confirmed}, &e)
 	if errors.Is(err, signing.ErrNoResponse) {
 		a.setPlan(p)
 		a.followPlan(p)
-		return p, fault.NotAvailable("ejecutor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.ejecutor.no_se_sabe").With(map[string]any{"plan": p.ID})
+		return p, fault.NotAvailable("executor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.executor.unknown").Con(map[string]any{"plan": p.ID})
 	}
 	if err != nil {
 		err = noExecutor(err)
@@ -238,7 +238,7 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 		if before != nil {
 			e2 = save(*before)
 		} else {
-			e2 = a.exec(ctx, "DELETE FROM ajustes WHERE clave = ?", planKey+p.Port)
+			e2 = a.exec(ctx, "DELETE FROM settings WHERE key = ?", planKey+p.Port)
 		}
 		return p, errors.Join(err, e2, a.recordPIN(ctx, err, who, since, what, p.Port))
 	}
@@ -278,11 +278,11 @@ func (a *Actions) followPlan(p Plan) {
 			case <-time.After(waitTime):
 			}
 			var e orders.PlanState
-			if err := a.e.Request(ctx, "GET", "/planes/"+p.Runs.ID, nil, &e); err != nil {
-				if f := fault.De(err); f == nil || f.HTTP != 404 || time.Since(start) < a.notKnows {
+			if err := a.e.Request(ctx, "GET", "/plans/"+p.Runs.ID, nil, &e); err != nil {
+				if f := fault.From(err); f == nil || f.HTTP != 404 || time.Since(start) < a.notKnows {
 					continue
 				}
-				e = orders.PlanState{Phase: orders.Review, Detail: "el ejecutor no sabe cómo terminó: revisa el puerto", Texts: texts.Texts{"detalle": texts.T("accion.fallo.no_sabe")}}
+				e = orders.PlanState{Phase: orders.Review, Detail: "el ejecutor no sabe cómo terminó: revisa el puerto", Texts: texts.Texts{"detail": texts.T("action.failed.outcome_unknown")}}
 			}
 			if e.Phase == orders.InProgress {
 				x := withDone(p.clone(), e)
@@ -343,11 +343,11 @@ func (a *Actions) ready(p Plan) Plan {
 	p.Phase = orders.Done
 	switch {
 	case slices.ContainsFunc(p.Lines, func(r PlanLine) bool { return r.ID == On && r.Result == orders.Pending }):
-		p.Detail, p.Texts = "listo; falta comprobar lo pegado y prender", texts.Texts{"detalle": texts.T("planestado.falta_prender")}
+		p.Detail, p.Texts = "listo; falta comprobar lo pegado y prender", texts.Texts{"detail": texts.T("planState.enable_pending")}
 	case p.PasteMissing(a.now()):
-		p.Detail, p.Texts = "listo; falta comprobar lo pegado", texts.Texts{"detalle": texts.T("planestado.falta_pegar")}
+		p.Detail, p.Texts = "listo; falta comprobar lo pegado", texts.Texts{"detail": texts.T("planState.apply_pending")}
 	default:
-		p.Detail, p.Texts = "quedó como el simulacro", texts.Texts{"detalle": texts.T("planestado.hecha")}
+		p.Detail, p.Texts = "quedó como el simulacro", texts.Texts{"detail": texts.T("planState.done")}
 	}
 	return p
 }
@@ -363,11 +363,11 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 	p.End = e.End
 	switch {
 	case e.Phase == orders.Done && c.Part == Undo:
-		p.Phase, p.Detail, p.Texts = orders.Undone, "se regresó todo", texts.Texts{"detalle": texts.T("planestado.regresada")}
+		p.Phase, p.Detail, p.Texts = orders.Undone, "se regresó todo", texts.Texts{"detail": texts.T("planState.reverted")}
 	case e.Phase == orders.Done:
 		p = a.ready(p)
 	case e.Phase == orders.Undone && c.Part == Revert:
-		p.Phase, p.Detail, p.Texts = orders.Undone, "se regresó todo", texts.Texts{"detalle": texts.T("planestado.regresada")}
+		p.Phase, p.Detail, p.Texts = orders.Undone, "se regresó todo", texts.Texts{"detail": texts.T("planState.reverted")}
 		if slices.ContainsFunc(p.Lines, func(r PlanLine) bool { return r.Did }) {
 			p.Phase = orders.Failed
 		}
@@ -390,7 +390,7 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 	p.Step, p.Line, p.Runs = "", "", nil
 	err := a.b.Tx(ctx, func(tx db.Querier) error {
 		var live int
-		err := tx.QueryRowContext(ctx, "SELECT 1 FROM ajustes WHERE clave = ? AND valor LIKE ?", planKey+p.Port, "%"+c.ID+"%").Scan(&live)
+		err := tx.QueryRowContext(ctx, "SELECT 1 FROM settings WHERE key = ? AND value LIKE ?", planKey+p.Port, "%"+c.ID+"%").Scan(&live)
 		if errors.Is(err, sql.ErrNoRows) { // ya se cerró
 			return nil
 		}
@@ -405,11 +405,11 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 			if !w.OK {
 				phase = orders.Failed
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT INTO acciones (id, accion, puerto, fase, antes, despues, detalle, inicio, fin, quien, desde) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+			if _, err := tx.ExecContext(ctx, "INSERT INTO actions (id, action, port, phase, before, after, detail, start, end, who, since) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
 				ids.New(), w.Action, p.Port, phase, w.Before, w.After, planDetail+p.Template+" "+c.ID, w.Start.Unix(), w.When.Unix(), c.Who, c.Since); err != nil {
 				return err
 			}
-			if err := a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: c.Who, Since: c.Since, What: "accion: " + w.Action, Object: &p.Port, Before: &w.Before, After: &w.After, OK: w.OK, Detail: "plan: " + c.Part}); err != nil {
+			if err := a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: c.Who, Since: c.Since, What: "action: " + w.Action, Object: &p.Port, Before: &w.Before, After: &w.After, OK: w.OK, Detail: "plan: " + c.Part}); err != nil {
 				return err
 			}
 		}
@@ -417,11 +417,11 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 			if r.Action == "" || r.Result != orders.UnknownKnows {
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT INTO acciones (id, accion, puerto, fase, antes, despues, detalle, inicio, fin, quien, desde) VALUES (?,?,?,?,?,NULL,?,?,?,?,?)",
-				ids.New(), r.Action, p.Port, orders.Failed, r.Yes, planDetail+p.Template+" "+c.ID, p.Start.Unix(), p.End.Unix(), c.Who, c.Since); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO actions (id, action, port, phase, before, after, detail, start, end, who, since) VALUES (?,?,?,?,?,NULL,?,?,?,?,?)",
+				ids.New(), r.Action, p.Port, orders.Failed, r.Si, planDetail+p.Template+" "+c.ID, p.Start.Unix(), p.End.Unix(), c.Who, c.Since); err != nil {
 				return err
 			}
-			if err := a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: c.Who, Since: c.Since, What: "accion: " + r.Action, Object: &p.Port, Before: auditlog.Text(r.Yes), Detail: "plan: " + c.Part + ": se mandó y no se sabe si quedó"}); err != nil {
+			if err := a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: c.Who, Since: c.Since, What: "action: " + r.Action, Object: &p.Port, Before: auditlog.Text(r.Si), Detail: "plan: " + c.Part + ": se mandó y no se sabe si quedó"}); err != nil {
 				return err
 			}
 		}
@@ -456,7 +456,7 @@ func (a *Actions) Close(ctx context.Context, id, pin, who, since string, can fun
 	if err == nil {
 		err = can(p)
 	}
-	const what = "plan: dar por bueno"
+	const what = "plan: accept"
 	if err == nil {
 		err = a.PIN(ctx, pin, who, since, what, p.Port)
 	}
@@ -486,7 +486,7 @@ func (a *Actions) Checked(ctx context.Context, id string, changes func(*Plan)) (
 		return p, err
 	}
 	if p.Phase == orders.InProgress {
-		return p, fault.Conflict("corre", "El plan todavía corre").T("planpuerto.motivo.corre")
+		return p, fault.Conflict("running", "El plan todavía corre").T("portPlan.reason.running")
 	}
 	changes(&p)
 	if p.Phase == orders.Done {

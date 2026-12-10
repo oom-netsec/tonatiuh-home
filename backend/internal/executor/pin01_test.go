@@ -43,7 +43,7 @@ func TestSetPin(t *testing.T) {
 func TestWithoutPinNothingWrites(t *testing.T) {
 	b := newBench(t)
 	b.a.guard = NewGuard(filepath.Join(t.TempDir(), "no-hay"), b.clock.now)
-	if _, err := b.ask(req{action: "apagar"}); code(err) != 503 {
+	if _, err := b.ask(req{action: "off"}); code(err) != 503 {
 		t.Fatal(err)
 	}
 	if len(b.ag.Writes()) != 0 {

@@ -45,14 +45,14 @@ func newer(t *testing.T) (*Service, *clock, *auditlog.AuditLog) {
 		t.Fatal(err)
 	}
 	p := keyName
-	if _, err := s.Create(ctx, Data{User: "jefe", Name: "Jefe", Role: Admin, Password: &p}, "prueba", "local"); err != nil {
+	if _, err := s.Create(ctx, Data{User: "jefe", Name: "Jefe", Role: Admin, Password: &p}, "test", "local"); err != nil {
 		t.Fatal(err)
 	}
 	return s, r, bit
 }
 
 func code(err error) int {
-	if f := fault.De(err); f != nil {
+	if f := fault.From(err); f != nil {
 		return f.HTTP
 	}
 	return 0
@@ -99,7 +99,7 @@ func TestLoginAndExpire(t *testing.T) {
 func TestAttempts(t *testing.T) {
 	s, r, bit := newer(t)
 	for range 5 {
-		if _, _, err := s.Login(ctx, "jefe", "mala", "192.0.2.1", ""); code(err) != 401 {
+		if _, _, err := s.Login(ctx, "jefe", "bad", "192.0.2.1", ""); code(err) != 401 {
 			t.Fatal(err)
 		}
 	}
@@ -122,7 +122,7 @@ func TestAttempts(t *testing.T) {
 			t.Fatal("un nombre inexistente quedó en la bitácora")
 		}
 	}
-	if p[0].OK || p[0].What != "entrar" || p[0].Since != "192.0.2.3" {
+	if p[0].OK || p[0].What != "login" || p[0].Since != "192.0.2.3" {
 		t.Fatalf("%+v", p[0])
 	}
 }
@@ -134,7 +134,7 @@ func TestConcurrentAttempts(t *testing.T) {
 	account := map[int]int{}
 	for range 12 {
 		wg.Go(func() {
-			_, _, err := s.Login(ctx, "jefe", "mala", "192.0.2.1", "")
+			_, _, err := s.Login(ctx, "jefe", "bad", "192.0.2.1", "")
 			mu.Lock()
 			account[code(err)]++
 			mu.Unlock()
@@ -163,7 +163,7 @@ func TestAccounts(t *testing.T) {
 	if _, err := s.Create(ctx, Data{User: "jefe", Name: "x", Role: Viewer, Password: &p}, "j", "x"); code(err) != 409 {
 		t.Fatal(err)
 	}
-	cuts := "corta"
+	cuts := "cuts"
 	for _, d := range []Data{{User: "A", Name: "x", Role: Viewer, Password: &p}, {User: "ana", Name: " ", Role: Viewer, Password: &p},
 		{User: "ana", Name: "x", Role: Wall, Password: &p}, {User: "ana", Name: "x", Role: Viewer, Password: &cuts}, {User: "ana", Name: "x", Role: Viewer}} {
 		if _, err := s.Create(ctx, d, "j", "x"); code(err) != 400 {
@@ -184,8 +184,8 @@ func TestAccounts(t *testing.T) {
 	if _, err := s.Validate(ctx, cookie); err != nil {
 		t.Fatal("cambiar el nombre no debe cerrar su sesión")
 	}
-	not := false
-	if _, err := s.Edit(ctx, c.ID, Data{User: "ana", Name: "Ana", Role: Viewer, Active: &not}, "jefe", "x"); err != nil {
+	no := false
+	if _, err := s.Edit(ctx, c.ID, Data{User: "ana", Name: "Ana", Role: Viewer, Active: &no}, "jefe", "x"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Validate(ctx, cookie); code(err) != 401 {
@@ -225,10 +225,10 @@ func TestWall(t *testing.T) {
 	if err != nil || ses.Role != Wall {
 		t.Fatalf("%+v %v", ses, err)
 	}
-	if p, err := s.SavePreferences(ctx, ses, Preferences{Topic: "marfil", Level: "base"}); err != nil || p.Language != "en" { // en, the default since 0.3
+	if p, err := s.SavePreferences(ctx, ses, Preferences{Theme: "ivory", Level: "base"}); err != nil || p.Language != "en" { // en, the default since 0.3
 		t.Fatal(err)
 	}
-	if ses, _ = s.Validate(ctx, cookie); ses.Preferences.Topic != "marfil" {
+	if ses, _ = s.Validate(ctx, cookie); ses.Preferences.Theme != "ivory" {
 		t.Fatalf("%+v", ses)
 	}
 	for range 80 { // en uso no tiene vida máxima
@@ -273,13 +273,13 @@ func TestWall(t *testing.T) {
 func TestCloseAndLogout(t *testing.T) {
 	s, _, _ := newer(t)
 	a, ca, _ := s.Login(ctx, "jefe", keyName, "192.0.2.1", "uno")
-	_, cb, _ := s.Login(ctx, "jefe", keyName, "192.0.2.2", "dos")
+	_, cb, _ := s.Login(ctx, "jefe", keyName, "192.0.2.2", "two")
 	ab, _ := s.Open(ctx)
 	if len(ab) != 2 {
 		t.Fatal(ab)
 	}
 	for _, x := range ab {
-		if x.Device == "dos" {
+		if x.Device == "two" {
 			if err := s.Close(ctx, x.ID, "jefe", "x"); err != nil {
 				t.Fatal(err)
 			}
@@ -323,7 +323,7 @@ func TestCutConnectionNotDeletesTrace(t *testing.T) {
 	c, cut := context.WithCancel(ctx)
 	turn <- struct{}{} // el cálculo espera: da tiempo de cortar
 	end := make(chan struct{})
-	go func() { defer close(end); s.Login(c, "jefe", "mala", "192.0.2.66", "") }()
+	go func() { defer close(end); s.Login(c, "jefe", "bad", "192.0.2.66", "") }()
 	time.Sleep(50 * time.Millisecond)
 	cut()
 	<-turn
@@ -360,7 +360,7 @@ func TestOwnerEntersSinceItsDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 40 { // alguien bloquea la cuenta desde otras IP
-		s.Login(ctx, "jefe", "mala", fmt.Sprint("198.51.100.", i), "")
+		s.Login(ctx, "jefe", "bad", fmt.Sprint("198.51.100.", i), "")
 	}
 	if _, _, err := s.Login(ctx, "jefe", keyName, "198.51.100.200", ""); code(err) != 429 {
 		t.Fatal("desde un aparato nuevo, la cuenta está bloqueada", err)
@@ -369,7 +369,7 @@ func TestOwnerEntersSinceItsDevice(t *testing.T) {
 		t.Fatal("el dueño quedó fuera de su propio aparato", err)
 	}
 	for range 5 {
-		s.Login(ctx, "jefe", "mala", "192.0.2.50", "")
+		s.Login(ctx, "jefe", "bad", "192.0.2.50", "")
 	}
 	if _, _, err := s.Login(ctx, "jefe", keyName, "192.0.2.50", ""); code(err) != 429 {
 		t.Fatal("un aparato conocido también tiene su tope", err)
@@ -378,7 +378,7 @@ func TestOwnerEntersSinceItsDevice(t *testing.T) {
 
 func TestIsAdmin(t *testing.T) {
 	s, _, _ := newer(t)
-	p, not := keyName, false
+	p, no := keyName, false
 	enroll := func(u, role string) string {
 		c, err := s.Create(ctx, Data{User: u, Name: u, Role: role, Password: &p}, "jefe", "x")
 		if err != nil {
@@ -389,15 +389,15 @@ func TestIsAdmin(t *testing.T) {
 	a, l := enroll("otra", Admin), enroll("lectora", Viewer)
 	view := func(id string, want bool) {
 		t.Helper()
-		if yes, err := s.IsAdmin(ctx, id); err != nil || yes != want {
-			t.Error(id, yes, err)
+		if si, err := s.IsAdmin(ctx, id); err != nil || si != want {
+			t.Error(id, si, err)
 		}
 	}
 	view(a, true)
 	view(l, false)
 	view("otra", false) // por su id, no por su nombre
 	view("", false)
-	if _, err := s.Edit(ctx, a, Data{User: "otra", Name: "x", Role: Admin, Active: &not}, "jefe", "x"); err != nil {
+	if _, err := s.Edit(ctx, a, Data{User: "otra", Name: "x", Role: Admin, Active: &no}, "jefe", "x"); err != nil {
 		t.Fatal(err)
 	}
 	view(a, false)
@@ -458,7 +458,7 @@ func TestGoodEntriesWithLimit(t *testing.T) {
 		}
 	}
 	var active int
-	if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM sesiones WHERE usuario IS NOT NULL").Scan(&active); err != nil || active > maxSessions {
+	if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions WHERE user IS NOT NULL").Scan(&active); err != nil || active > maxSessions {
 		t.Fatal("sesiones vivas:", active, err)
 	}
 	if _, err := s.Validate(ctx, cookies[len(cookies)-1]); err != nil {
@@ -469,8 +469,8 @@ func TestGoodEntriesWithLimit(t *testing.T) {
 // Cambiar el rol o desactivar la cuenta también cierra las sesiones que ya estaban abiertas.
 func TestChangeRoleOrDisableClosesSessions(t *testing.T) {
 	for name, changes := range map[string]func(*Data){
-		"rol":        func(d *Data) { d.Role = Viewer },
-		"desactivar": func(d *Data) { not := false; d.Active = &not },
+		"role":       func(d *Data) { d.Role = Viewer },
+		"desactivar": func(d *Data) { no := false; d.Active = &no },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _, _ := newer(t)
@@ -489,7 +489,7 @@ func TestChangeRoleOrDisableClosesSessions(t *testing.T) {
 				t.Fatal(err)
 			}
 			var n int
-			if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM sesiones WHERE usuario = ?", c.ID).Scan(&n); err != nil || n != 0 {
+			if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions WHERE user = ?", c.ID).Scan(&n); err != nil || n != 0 {
 				t.Fatal("quedaron sesiones:", n, err)
 			}
 			if _, err := s.Validate(ctx, g); code(err) != 401 {

@@ -27,7 +27,7 @@ func (b *bench) ninePort(changes func(*reading.Port)) {
 	}
 }
 
-func withAP(p *reading.Port) { p.State, p.Neighbor = "arriba", &reading.CDPNeighbor{Name: "NORTE"} }
+func withAP(p *reading.Port) { p.State, p.Neighbor = "up", &reading.CDPNeighbor{Name: "NORTE"} }
 
 func passJSON(t *testing.T, j []byte, x any) {
 	t.Helper()
@@ -40,16 +40,16 @@ func passJSON(t *testing.T, j []byte, x any) {
 func TestAppearedSomethingAfterDryRun(t *testing.T) {
 	b := newBench(t)
 	b.withPorts(false)
-	b.ninePort(func(p *reading.Port) { p.State = "abajo" })
-	m := b.dryRun("Gi0/9", "plantilla=pc&descripcion=PC&vlan=10&leer=true")
+	b.ninePort(func(p *reading.Port) { p.State = "down" })
+	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
 	b.ninePort(withAP)
-	for _, yes := range []bool{false, true} {
-		w := b.ask(b.withPIN("POST", "/red/switch/puertos/Gi0%2F9/plan", map[string]any{"plantilla": "pc", "descripcion": "PC", "vlan": 10, "huella": *m.Fingerprint, "confirmado": yes}))
-		if w.Code != 409 || code(w) != "cambio" {
-			t.Errorf("confirmado %v: %d %s", yes, w.Code, w.Body)
+	for _, si := range []bool{false, true} {
+		w := b.ask(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", map[string]any{"template": "pc", "description": "PC", "vlan": 10, "fingerprint": *m.Fingerprint, "confirmed": si}))
+		if w.Code != 409 || code(w) != "change" {
+			t.Errorf("confirmado %v: %d %s", si, w.Code, w.Body)
 		}
 	}
-	if b.eg.plan.ID != "" {
+	if b.ej.plan.ID != "" {
 		t.Error("llegó al ejecutor")
 	}
 }
@@ -57,30 +57,30 @@ func TestAppearedSomethingAfterDryRun(t *testing.T) {
 // 2. Lo que se pega y venía en un respaldo viejo no cuenta como comprobado; y comprobar caduca.
 func TestOnRequiresCheckOfTruth(t *testing.T) {
 	b := newBench(t)
-	b.eg.ends = allRemains
+	b.ej.ends = allRemains
 	c := b.withPorts(true)
 	pasted := " description libre\n switchport mode access\n switchport nonegotiate\n storm-control broadcast level 5.00\n spanning-tree portfast edge\n spanning-tree bpduguard enable\n"
 	*c = strings.Replace(*c, " description libre\n", pasted, 1)
 	b.backup()
-	m := b.dryRun("Gi0/9", "plantilla=pc&descripcion=PC&vlan=10&leer=true")
+	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
 	var e api.PlanState
-	b.good(b.withPIN("POST", "/red/switch/puertos/Gi0%2F9/plan", map[string]any{"plantilla": "pc", "descripcion": "PC", "vlan": 10, "huella": *m.Fingerprint}), &e)
+	b.good(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", map[string]any{"template": "pc", "description": "PC", "vlan": 10, "fingerprint": *m.Fingerprint}), &e)
 	q := b.plan(e.Id.String())
-	if !strings.Contains(results(q), "modo=pendiente") {
+	if !strings.Contains(results(q), "modo=pending") {
 		t.Error("un respaldo no comprueba:", results(q))
 	}
-	on := b.withPIN("POST", "/red/planes/"+e.Id.String()+"/prender", map[string]any{})
-	if w := b.ask(on); w.Code != 409 || code(w) != "falta_comprobar" {
+	on := b.withPIN("POST", "/network/planes/"+e.Id.String()+"/on", map[string]any{})
+	if w := b.ask(on); w.Code != 409 || code(w) != "missing_check" {
 		t.Error("prendió sin comprobar", w.Code)
 	}
 	*c = strings.Replace(*c, " description libre\n", " description PC\n switchport access vlan 10\n power inline never\n", 1)
-	check := req{method: "POST", rpath: "/api/v1/red/planes/" + e.Id.String() + "/comprobar", role: "admin"}
+	check := req{method: "POST", rpath: "/api/v1/network/planes/" + e.Id.String() + "/check", role: "admin"}
 	b.good(check, &q)
-	if !strings.Contains(strings.Join(can(q), " "), "prender") {
+	if !strings.Contains(strings.Join(can(q), " "), "on") {
 		t.Fatal(results(q))
 	}
 	b.passes(11 * time.Minute)
-	if w := b.ask(on); w.Code != 409 || code(w) != "falta_comprobar" {
+	if w := b.ask(on); w.Code != 409 || code(w) != "missing_check" {
 		t.Error("lo comprobado hace rato no sirve", w.Code)
 	}
 	b.good(check, nil)
@@ -100,17 +100,17 @@ func TestPlanForPasteNotOverwritesToThatRuns(t *testing.T) {
 	b := newBench(t)
 	b.withPorts(false)
 	b.backup()
-	m := b.dryRun("Gi0/9", "plantilla=pc&descripcion=PC&vlan=10&leer=true")
+	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
 	var e api.PlanState
-	b.good(b.withPIN("POST", "/red/switch/puertos/Gi0%2F9/plan", map[string]any{"plantilla": "pc", "descripcion": "PC", "vlan": 10, "huella": *m.Fingerprint, "confirmado": true}), &e)
-	m = b.dryRun("Gi0/9", "plantilla=ap&descripcion=libre&leer=true")
-	if w := b.ask(b.withPIN("POST", "/red/switch/puertos/Gi0%2F9/plan", map[string]any{"plantilla": "ap", "descripcion": "libre", "huella": *m.Fingerprint, "confirmado": true})); w.Code != 409 || code(w) != "ocupado" {
+	b.good(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", map[string]any{"template": "pc", "description": "PC", "vlan": 10, "fingerprint": *m.Fingerprint, "confirmed": true}), &e)
+	m = b.dryRun("Gi0/9", "template=ap&description=free&read=true")
+	if w := b.ask(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", map[string]any{"template": "ap", "description": "free", "fingerprint": *m.Fingerprint, "confirmed": true})); w.Code != 409 || code(w) != "busy" {
 		t.Error(w.Code, w.Body)
 	}
-	b.eg.mu.Lock()
-	b.eg.ends = allRemains
-	b.eg.mu.Unlock()
-	if q := b.plan(e.Id.String()); q.Template != "pc" || !strings.Contains(strings.Join(can(q), " "), "deshacer") {
+	b.ej.mu.Lock()
+	b.ej.ends = allRemains
+	b.ej.mu.Unlock()
+	if q := b.plan(e.Id.String()); q.Template != "pc" || !strings.Contains(strings.Join(can(q), " "), "undo") {
 		t.Errorf("%+v", q)
 	}
 }
@@ -121,11 +121,11 @@ func TestConfiguredTrunkNotCarriesTemplateOfPc(t *testing.T) {
 	c := b.withPorts(true)
 	*c = strings.Replace(*c, " description libre\n", " description libre\n switchport mode trunk\n", 1)
 	b.backup()
-	if w := b.ask(req{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/simulacro?plantilla=pc&descripcion=PC", role: "admin"}); w.Code != 403 || code(w) != "no_reconozco" || !strings.Contains(w.Body.String(), "switchport mode trunk") {
+	if w := b.ask(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/simulacro?template=pc&description=PC", role: "admin"}); w.Code != 403 || code(w) != "not_recognized" || !strings.Contains(w.Body.String(), "switchport mode trunk") {
 		t.Error(w.Code, w.Body)
 	}
 	var r api.PortTemplates200JSONResponse
-	b.good(req{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/plantillas", role: "admin"}, &r)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/templates", role: "admin"}, &r)
 	if r.Templates[1].WhyNot == nil {
 		t.Error("se ofrece en un troncal")
 	}
@@ -137,11 +137,11 @@ func TestBoundSilenceToLines(t *testing.T) {
 	c := b.withPorts(false)
 	*c = strings.Replace(*c, "hostname SW\n", "hostname SW\nsnmp-server community una RO\n", 1)
 	b.backup()
-	rpath := "/api/v1/operacion/auditoria/switch/S1/silencio"
-	b.good(req{method: "PUT", rpath: rpath, role: "admin", body: map[string]any{"motivo": "la usa el NAS"}}, nil)
+	rpath := "/api/v1/operations/audit/switch/S1/silencio"
+	b.good(req{method: "PUT", rpath: rpath, role: "admin", body: map[string]any{"reason": "la usa el NAS"}}, nil)
 	mute := func() bool {
 		var r api.Audit200JSONResponse
-		b.good(req{method: "GET", rpath: "/api/v1/operacion/auditoria", role: "admin"}, &r)
+		b.good(req{method: "GET", rpath: "/api/v1/operations/audit", role: "admin"}, &r)
 		for _, h := range r[0].Findings {
 			if h.Id == "S1" {
 				return h.Silenced != nil
@@ -164,14 +164,14 @@ func TestBoundSilenceToLines(t *testing.T) {
 // Menor: deshacer lo que corta pide «Entiendo».
 func TestUndoAsksUnderstood(t *testing.T) {
 	b := newBench(t)
-	b.eg.ends = allRemains
+	b.ej.ends = allRemains
 	b.withPorts(true)
 	b.backup()
-	m := b.dryRun("Gi0/9", "plantilla=pc&descripcion=PC&vlan=10&leer=true")
+	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
 	var e api.PlanState
-	b.good(b.withPIN("POST", "/red/switch/puertos/Gi0%2F9/plan", map[string]any{"plantilla": "pc", "descripcion": "PC", "vlan": 10, "huella": *m.Fingerprint}), &e)
+	b.good(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", map[string]any{"template": "pc", "description": "PC", "vlan": 10, "fingerprint": *m.Fingerprint}), &e)
 	b.plan(e.Id.String())
-	if w := b.ask(b.withPIN("POST", "/red/planes/"+e.Id.String()+"/deshacer", map[string]any{})); w.Code != 428 {
+	if w := b.ask(b.withPIN("POST", "/network/planes/"+e.Id.String()+"/undo", map[string]any{})); w.Code != 428 {
 		t.Error(w.Code)
 	}
 }
@@ -183,9 +183,9 @@ func TestThatNotCouldRevertApplies(t *testing.T) {
 	*c = strings.Replace(*c, " description libre\n", " description Cámara\n power inline static max 15400\n switchport access vlan 20\n", 1)
 	b.live("Cámara", 20, true, 0)
 	b.backup()
-	m := b.dryRun("Gi0/9", "plantilla=pc&descripcion=PC&vlan=10&leer=true")
+	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
 	for _, r := range m.Lines {
-		if (r.Id == "descripcion" || r.Id == "poe" || r.Id == "vlan") && r.Ago != "a_mano" {
+		if (r.Id == "description" || r.Id == "poe" || r.Id == "vlan") && r.Ago != "manual" {
 			t.Error(r.Id, r.Ago)
 		}
 	}
@@ -202,7 +202,7 @@ func TestOldSnapshotNotSimula(t *testing.T) {
 	b.withPorts(true)
 	b.backup()
 	b.passes(time.Hour)
-	if w := b.ask(req{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/simulacro?plantilla=pc&descripcion=PC", role: "admin"}); w.Code != 503 {
+	if w := b.ask(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/simulacro?template=pc&description=PC", role: "admin"}); w.Code != 503 {
 		t.Error(w.Code)
 	}
 }
@@ -211,10 +211,10 @@ func TestOldSnapshotNotSimula(t *testing.T) {
 func TestTimelineCursorFuture(t *testing.T) {
 	b := newBench(t)
 	b.withPorts(false)
-	if w := b.ask(req{method: "GET", rpath: "/api/v1/operacion/linea-tiempo?cursor=9223372036854775807~", role: "lector"}); w.Code != 200 && w.Code != 400 {
+	if w := b.ask(req{method: "GET", rpath: "/api/v1/operations/timeline?cursor=9223372036854775807~", role: "viewer"}); w.Code != 200 && w.Code != 400 {
 		t.Error(w.Code)
 	}
-	r := b.timeline("cursor=9000000000000000000~&hasta=2026-01-01T00:00:00Z")
+	r := b.timeline("cursor=9000000000000000000~&until=2026-01-01T00:00:00Z")
 	if len(r.Data) != 0 {
 		t.Error(say(r))
 	}

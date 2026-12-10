@@ -51,14 +51,14 @@ func (s *Server) WifiClientDetail(ctx context.Context, q api.WifiClientDetailReq
 	}
 	r.Blockable = r.Connection == api.WifiClientDetailConnectionWifi // Solo lo del controlador se bloquea
 	if !wall {
-		h, err := s.wifiHistory(ctx, mac, now, int64(or(q.Params.Hours, 24))*3600, r.Connection != api.WifiClientDetailConnectionNone)
+		h, err := s.wifiHistory(ctx, mac, now, int64(o(q.Params.Hours, 24))*3600, r.Connection != api.WifiClientDetailConnectionNone)
 		if err != nil {
 			return nil, err
 		}
 		r.History, seen = h, seen || len(h.Signal) > 0
 	}
 	if _, there := s.Series.SeenAll()[mac]; !seen && !there {
-		return nil, fault.NotFound("No se ha visto esa MAC").T("error.wifi.no_visto")
+		return nil, fault.NotFound("No se ha visto esa MAC").T("error.wifi.not_seen")
 	}
 	return api.WifiClientDetail200JSONResponse(r), nil
 }
@@ -113,8 +113,8 @@ func (s *Server) wifiState(ctx context.Context, c reading.Client, now time.Time,
 
 // estadoTplink: «ahora» de uno que solo ve el TP-Link, de lo que él dice; sin señal, canal ni calidad. Nulo si va por cable.
 func tplinkState(c reading.TplinkClient, wasRead time.Time, wall bool) *api.WifiState {
-	x, is := c.Client(wasRead)
-	if !is {
+	x, es := c.Client(wasRead)
+	if !es {
 		return nil
 	}
 	r := &api.WifiState{Ap: x.AP, Ssid: text(x.SSID), Mbps: c.Mbps, ConnectedSince: x.Since}
@@ -130,7 +130,7 @@ func tplinkState(c reading.TplinkClient, wasRead time.Time, wall bool) *api.Wifi
 // clienteTplinkFicha: lo que dice el TP-Link; su firmware no da la señal.
 func tokenTplinkClient(c reading.TplinkClient, wasRead time.Time, wall bool) *api.TplinkClient {
 	r := &api.TplinkClient{Name: text(c.Name), Wired: c.Wired, Guest: c.Guest, Read: wasRead.UTC(), Note: text("El TP-Link no da la señal"),
-		Texts: inAPI(texts.Texts{"nota": texts.T("tplink.sin_senal")})}
+		Texts: inAPI(texts.Texts{"note": texts.T("tplink.no_signal")})}
 	if !wall {
 		r.Ip = text(c.IP)
 	}
@@ -178,9 +178,9 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 		}
 		gaps = joinGaps(append(gaps, h...))
 	}
-	h := map[string]any{"desde": date(ini), "hasta": now.UTC(), "cambiosAp": []any{}, "desconexiones": []any{}, "huecos": []any{}, "senal": []any{}}
+	h := map[string]any{"since": date(ini), "until": now.UTC(), "apChanges": []any{}, "disconnections": []any{}, "gaps": []any{}, "signal": []any{}}
 	for _, x := range gaps {
-		h["huecos"] = append(h["huecos"].([]any), map[string]any{"desde": date(x[0]), "hasta": date(x[1])})
+		h["gaps"] = append(h["gaps"].([]any), map[string]any{"since": date(x[0]), "until": date(x[1])})
 	}
 	measured := func(a, z int64) (r [][2]int64) { // el corte, sin lo que el controlador no midió
 		for _, x := range gaps {
@@ -211,7 +211,7 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 				if x[1] >= end {
 					until = now.UTC()
 				}
-				h["desconexiones"] = append(h["desconexiones"].([]any), map[string]any{"desde": date(x[0]), "hasta": until})
+				h["disconnections"] = append(h["disconnections"].([]any), map[string]any{"since": date(x[0]), "until": until})
 			}
 		}
 	}
@@ -227,20 +227,20 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 		disconnections(max(ini, before[len(before)-1].Until+series.EveryReading), z, minimum(before[len(before)-1].AP, ap))
 	}
 	for i, t := range tr {
-		p := map[string]any{"desde": date(t.Since), "hasta": date(t.Until), "ap": t.AP, "rssi": nil, "snr": nil}
+		p := map[string]any{"since": date(t.Since), "until": date(t.Until), "ap": t.AP, "rssi": nil, "snr": nil}
 		if t.SNR > 0 {
 			p["snr"] = t.SNR
 		}
 		if t.WithSignal() {
 			p["rssi"] = t.RSSI
 		}
-		h["senal"] = append(h["senal"].([]any), p)
+		h["signal"] = append(h["signal"].([]any), p)
 		if i == 0 {
 			continue
 		}
 		a := tr[i-1]
 		if a.AP != t.AP {
-			h["cambiosAp"] = append(h["cambiosAp"].([]any), map[string]any{"cuando": date(t.Since), "de": a.AP, "a": t.AP})
+			h["apChanges"] = append(h["apChanges"].([]any), map[string]any{"when": date(t.Since), "de": a.AP, "a": t.AP})
 		}
 		disconnections(a.Until+series.EveryReading, t.Since, minimum(a.AP, t.AP))
 	}

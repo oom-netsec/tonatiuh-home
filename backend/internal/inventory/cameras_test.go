@@ -17,8 +17,8 @@ func TestStreamsOnvifAndRtsp(t *testing.T) {
 		{{Type: "onvif"}},
 		{{Type: "onvif", Profile: s("perfil_2"), Port: n(8080)}},
 	} {
-		e, err := v.Create(ctx, me, New{Name: "c", Type: "camara", Streams: &fl})
-		if err != nil || len(e.Streams) != 1 || e.Streams[0].Secret != "falta" {
+		e, err := v.Create(ctx, yo, New{Name: "c", Type: "camera", Streams: &fl})
+		if err != nil || len(e.Streams) != 1 || e.Streams[0].Secret != "missing" {
 			t.Errorf("%d: %+v %v", i, e.Streams, err)
 		}
 	}
@@ -37,7 +37,7 @@ func TestStreamsOnvifAndRtsp(t *testing.T) {
 		{{Type: "dahua", Channel: n(1), Port: n(554)}},   // ni Dahua puerto
 		{{Type: "onvif"}, {Type: "tapo"}},                // ni se mezcla
 	} {
-		if _, err := v.Create(ctx, me, New{Name: "c", Type: "camara", Streams: &fl}); code(err) != 400 {
+		if _, err := v.Create(ctx, yo, New{Name: "c", Type: "camera", Streams: &fl}); code(err) != 400 {
 			t.Errorf("%d: %v", i, err)
 		}
 	}
@@ -46,10 +46,10 @@ func TestStreamsOnvifAndRtsp(t *testing.T) {
 // Una ruta con usuario o contraseña en la consulta se rechaza: van en el secreto de la cámara.
 func TestPathWithoutKey(t *testing.T) {
 	v, _, _ := open(t)
-	for _, r := range []string{"/s?pwd=x", "/s?user=a&x=1", "/s?a=1&Password=x", "/s?usuario=a", "/s?contrasena=b", "/s?passwd=x", "/s?clave=x", "/s?username=a"} {
+	for _, r := range []string{"/s?pwd=x", "/s?user=a&x=1", "/s?a=1&Password=x", "/s?user=a", "/s?contrasena=b", "/s?passwd=x", "/s?key=x", "/s?username=a"} {
 		fl := []Stream{{Type: "rtsp", Path: &r}}
-		_, err := v.Create(ctx, me, New{Name: "c", Type: "camara", Streams: &fl})
-		if f := fault.De(err); f == nil || f.HTTP != 400 || f.Text == nil || f.Text.Key != "error.equipo.ruta_clave" {
+		_, err := v.Create(ctx, yo, New{Name: "c", Type: "camera", Streams: &fl})
+		if f := fault.From(err); f == nil || f.HTTP != 400 || f.Text == nil || f.Text.Key != "error.device.path_with_secret" {
 			t.Errorf("%s: %v", r, err)
 		}
 	}

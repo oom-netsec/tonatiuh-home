@@ -89,7 +89,7 @@ func compress(rpath string) (string, error) {
 		return "", err
 	}
 	defer e.Close()
-	destination, partial := rpath+".zst", rpath+".zst.parcial"
+	destination, partial := rpath+".zst", rpath+".zst.partial"
 	s, err := os.OpenFile(partial, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o640)
 	if err != nil {
 		return "", err

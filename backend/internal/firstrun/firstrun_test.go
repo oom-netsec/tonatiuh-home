@@ -33,7 +33,7 @@ func newer(t *testing.T) (*First, *clock, string, string) {
 }
 
 func code(err error) (int, string) {
-	if f := fault.De(err); f != nil && f.Text != nil {
+	if f := fault.From(err); f != nil && f.Text != nil {
 		return f.HTTP, f.Text.Key
 	}
 	return 0, ""
@@ -55,7 +55,7 @@ func TestClaimCode(t *testing.T) {
 	}
 	if _, _, err := p.Claim("XXXXXXXX", "192.0.2.9"); err == nil {
 		t.Fatal("código malo")
-	} else if h, k := code(err); h != 401 || k != "error.primer_arranque.codigo" {
+	} else if h, k := code(err); h != 401 || k != "error.first_run.code" {
 		t.Fatal(h, k)
 	}
 	f, expires, err := p.Claim(strings.ToLower(c), "192.0.2.9") // se escribe como sea
@@ -69,7 +69,7 @@ func TestClaimCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.passes(31 * time.Minute)
-	if h, k := code(p.Validate(f)); h != 401 || k != "error.primer_arranque.ficha" {
+	if h, k := code(p.Validate(f)); h != 401 || k != "error.first_run.token" {
 		t.Fatal("vencida", h, k)
 	}
 	// reabrir (reinicio del núcleo) conserva el mismo código
@@ -81,7 +81,7 @@ func TestClaimCode(t *testing.T) {
 		t.Fatal("el mismo código sigue", err)
 	}
 	r.passes(24 * time.Hour)
-	if h, k := code(func() error { _, _, err := q.Claim(c, "192.0.2.9"); return err }()); h != 401 || k != "error.primer_arranque.vencido" {
+	if h, k := code(func() error { _, _, err := q.Claim(c, "192.0.2.9"); return err }()); h != 401 || k != "error.first_run.expired" {
 		t.Fatal("vence a las 24 h", h, k)
 	}
 }
@@ -96,7 +96,7 @@ func TestClaimLimit(t *testing.T) {
 	}
 	_, _, err := p.Claim(c, "192.0.2.9")
 	h, k := code(err)
-	if h != 429 || k != "error.primer_arranque.tope" {
+	if h != 429 || k != "error.first_run.limit" {
 		t.Fatal("5 fallos bloquean, también al bueno", h, k)
 	}
 	if s := Wait(err); s != 15*60 {
@@ -125,7 +125,7 @@ func TestFinishATime(t *testing.T) {
 		t.Fatal("el código se borra al terminar", err)
 	}
 	for _, err := range []error{p.Finish(f), p.Validate(f), func() error { _, _, err := p.Claim(c, "192.0.2.9"); return err }()} {
-		if h, k := code(err); h != 404 || k != "error.primer_arranque.hecho" {
+		if h, k := code(err); h != 404 || k != "error.first_run.done" {
 			t.Fatal(h, k)
 		}
 	}
@@ -265,7 +265,7 @@ func TestClaimLimitByOrigin(t *testing.T) {
 	for range 5 {
 		p.Claim("ZZZZZZZZ", "192.0.2.66")
 	}
-	if h, k := code(func() error { _, _, err := p.Claim(c, "192.0.2.66"); return err }()); h != 429 || k != "error.primer_arranque.tope" {
+	if h, k := code(func() error { _, _, err := p.Claim(c, "192.0.2.66"); return err }()); h != 429 || k != "error.first_run.limit" {
 		t.Fatal("the origin that failed is locked, also with the good code:", h, k)
 	}
 	if _, _, err := p.Claim(c, "192.0.2.9"); err != nil {

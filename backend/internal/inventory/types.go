@@ -18,22 +18,22 @@ import (
 
 // Etapas de un equipo.
 const (
-	Approved = "aprobado"
-	InUse    = "en_uso"
-	Retired  = "retirado"
+	Approved = "approved"
+	InUse    = "in_use"
+	Retired  = "retired"
 )
 
 // Principal es el diagrama que siempre existe.
-const Main = "principal"
+const Main = "main"
 
 // Catálogos: lista cerrada, para que el frontend tenga un dibujo de cada uno.
 var (
-	Types = []string{"internet", "modem", "switch", "controlador", "ap", "router", "camara", "dvr", "servidor", "computadora", "laptop", "telefono", "tableta",
-		"tv", "bocina", "impresora", "impresora3d", "lavadora", "enchufe", "consola", "iot", "otro"}
+	Types = []string{"internet", "modem", "switch", "controller", "ap", "router", "camera", "dvr", "server", "computer", "laptop", "telefono", "tablet",
+		"tv", "bocina", "printer", "printer3d", "lavadora", "enchufe", "console", "iot", "other"}
 	Icons = Types
-	Rules = []string{"en_linea", "internet", "switch", "camaras", "computadora", "impresora", "fijo"}
+	Rules = []string{"online", "internet", "switch", "cameras", "computer", "printer", "fixed"}
 	// Personales: van al grupo automático «Dispositivos comunes» mientras no tengan nodo; al darse de alta no reciben uno.
-	Personal = []string{"telefono", "tableta", "computadora", "laptop"}
+	Personal = []string{"telefono", "tablet", "computer", "laptop"}
 )
 
 // Comunes: el id fijo del grupo automático «Dispositivos comunes»; no se guarda.
@@ -42,20 +42,20 @@ const Common = "00000000-0000-4000-8000-00000000c0e5"
 // Equipo es un aparato.
 type Device struct {
 	ID            string      `json:"id"`
-	Name          string      `json:"nombre"`
-	Type          string      `json:"tipo"`
-	Icon          string      `json:"icono"`
-	Model         string      `json:"modelo"`
-	Owner         string      `json:"dueno"`
-	Notes         string      `json:"notas"`
-	Stage         string      `json:"etapa"`
-	PreviousStage string      `json:"etapaPrevia,omitempty"`
+	Name          string      `json:"name"`
+	Type          string      `json:"type"`
+	Icon          string      `json:"icon"`
+	Model         string      `json:"model"`
+	Owner         string      `json:"owner"`
+	Notes         string      `json:"notes"`
+	Stage         string      `json:"stage"`
+	PreviousStage string      `json:"previousStage,omitempty"`
 	Interfaces    []Interface `json:"interfaces"`
-	Location      *Location   `json:"lugar"`
-	Monitoring    Monitoring  `json:"vigilancia"`
-	NetworkRole   NetworkRole `json:"rolRed"`
-	Streams       []Stream    `json:"flujos"`
-	ToReplaces    *string     `json:"reemplazaA"`
+	Location      *Location   `json:"location"`
+	Monitoring    Monitoring  `json:"monitoring"`
+	NetworkRole   NetworkRole `json:"networkRole"`
+	Streams       []Stream    `json:"streams"`
+	ToReplaces    *string     `json:"replaces"`
 	Revision      int         `json:"revision"`
 	Token
 }
@@ -64,44 +64,44 @@ type Device struct {
 type Interface struct {
 	ID         string  `json:"id"`
 	MAC        *string `json:"mac"`
-	IPMode     string  `json:"modoIp"` // fija | reserva | dhcp | ninguna
-	ExpectedIP *string `json:"ipEsperada"`
+	IPMode     string  `json:"ipMode"` // fija | reserva | dhcp | ninguna
+	ExpectedIP *string `json:"expectedIp"`
 }
 
 // Lugar en cm reales de la casa.
 type Location struct {
-	Floor string    `json:"piso"`
+	Floor string    `json:"floor"`
 	X     float64   `json:"x"`
-	And   float64   `json:"y"`
-	Angle *float64  `json:"angulo"`
-	Label []float64 `json:"etiqueta"`
+	Y     float64   `json:"y"`
+	Angle *float64  `json:"angle"`
+	Label []float64 `json:"label"`
 }
 
 // Vigilancia dice cómo se sabe si está bien.
 type Monitoring struct {
-	Type              string `json:"tipo"` // ping | tcp | fuente | ninguna
-	Port              *int   `json:"puerto"`
-	Quality           bool   `json:"calidad"`
-	PurposeToTurnsoff bool   `json:"seApagaAProposito"`
+	Type              string `json:"type"` // ping | tcp | fuente | ninguna
+	Port              *int   `json:"port"`
+	Quality           bool   `json:"quality"`
+	PurposeToTurnsoff bool   `json:"offOnPurpose"`
 }
 
 // RolRed es su papel en la red.
 type NetworkRole struct {
-	SyslogSender bool    `json:"emisorSyslog"`
-	Presence     bool    `json:"presencia"`
-	FixedPoint   bool    `json:"puntoFijo"`
-	AP           *string `json:"ap"`    // nombre del AP como lo llama el EWC
-	Rule         *string `json:"regla"` // regla de estado propia
+	SyslogSender bool    `json:"syslogSender"`
+	Presence     bool    `json:"presence"`
+	FixedPoint   bool    `json:"fixedPoint"`
+	AP           *string `json:"ap"`   // nombre del AP como lo llama el EWC
+	Rule         *string `json:"rule"` // regla de estado propia
 }
 
 // Flujo de una cámara. Secreto lo pone el núcleo, no quien edita.
 type Stream struct {
-	Type    string  `json:"tipo"` // tapo | dahua | onvif | rtsp
-	Channel *int    `json:"canal"`
-	Secret  string  `json:"secreto"`          // puesto | falta
-	Path    *string `json:"ruta,omitempty"`   // rtsp: ruta y consulta en la cámara
-	Port    *int    `json:"puerto,omitempty"` // rtsp: RTSP (sin él, 554); onvif: el del servicio (sin él, 80)
-	Profile *string `json:"perfil,omitempty"` // onvif: token del perfil (sin él, el de menor resolución)
+	Type    string  `json:"type"` // tapo | dahua | onvif | rtsp
+	Channel *int    `json:"channel"`
+	Secret  string  `json:"secret"`            // puesto | falta
+	Path    *string `json:"path,omitempty"`    // rtsp: ruta y consulta en la cámara
+	Port    *int    `json:"port,omitempty"`    // rtsp: RTSP (sin él, 554); onvif: el del servicio (sin él, 80)
+	Profile *string `json:"profile,omitempty"` // onvif: token del perfil (sin él, el de menor resolución)
 }
 
 // RutaRTSP: la de un flujo rtsp, sin usuario ni contraseña (esos van en el secreto).
@@ -112,7 +112,7 @@ func PathWithKey(rpath string) bool {
 	_, q, _ := strings.Cut(rpath, "?")
 	for _, pair := range strings.FieldsFunc(q, func(r rune) bool { return r == '&' || r == ';' }) {
 		k, _, _ := strings.Cut(pair, "=")
-		if k, err := url.QueryUnescape(k); err == nil && slices.Contains([]string{"user", "usuario", "username", "pass", "pwd", "password", "passwd", "contrasena", "clave", "secret"}, strings.ToLower(k)) {
+		if k, err := url.QueryUnescape(k); err == nil && slices.Contains([]string{"user", "user", "username", "pass", "pwd", "password", "passwd", "password", "key", "secret"}, strings.ToLower(k)) {
 			return true
 		}
 	}
@@ -138,8 +138,8 @@ func okStream(f Stream) bool {
 
 // Extremo de un enlace.
 type End struct {
-	Device string  `json:"equipo"`
-	Port   *string `json:"puerto"`
+	Device string  `json:"device"`
+	Port   *string `json:"port"`
 }
 
 // Enlace entre dos equipos.
@@ -147,88 +147,88 @@ type Link struct {
 	ID     string `json:"id"`
 	A      End    `json:"a"`
 	B      End    `json:"b"`
-	Type   string `json:"tipo"` // cable | wifi | logico
-	Origin string `json:"origen"`
+	Type   string `json:"type"` // cable | wifi | logico
+	Origin string `json:"origin"`
 }
 
 // Nodo de un diagrama.
 type Node struct {
-	Device string  `json:"equipo"`
+	Device string  `json:"device"`
 	X      float64 `json:"x"`
-	And    float64 `json:"y"`
-	Group  *string `json:"grupo"`
+	Y      float64 `json:"y"`
+	Group  *string `json:"group"`
 }
 
 // Grupo de un diagrama.
 type Group struct {
 	ID     string  `json:"id"`
-	Title  string  `json:"titulo"`
+	Title  string  `json:"title"`
 	Color  string  `json:"color"`
 	X      float64 `json:"x"`
-	And    float64 `json:"y"`
-	Width  float64 `json:"ancho"`
-	Height float64 `json:"alto"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
 }
 
 // Diagrama es una vista: dónde va cada nodo.
 type Diagram struct {
 	ID       string  `json:"id"`
-	Title    string  `json:"titulo"`
+	Title    string  `json:"title"`
 	Revision int     `json:"revision"`
-	Nodes    []Node  `json:"nodos"`
-	Groups   []Group `json:"grupos"`
+	Nodes    []Node  `json:"nodes"`
+	Groups   []Group `json:"groups"`
 }
 
 // Piso de la casa. Muros: cada uno es una línea [x1, y1, x2, y2, …].
 type Floor struct {
 	ID           string      `json:"id"`
-	Title        string      `json:"titulo"`
-	HeightCm     int         `json:"alturaCm"`
-	Walls        [][]float64 `json:"muros"`
-	Rooms        []Room      `json:"cuartos"`
-	Drawing      Drawing     `json:"dibujo"`
-	WidthCm      *int        `json:"anchoCm,omitempty"` // 0.2: las medidas que estiran la imagen de fondo; nulas en un piso de antes
-	BackgroundCm *int        `json:"fondoCm,omitempty"`
-	Background   *Background `json:"fondo,omitempty"` // lo que se sabe de su imagen de fondo; el archivo lo guarda el servidor
+	Title        string      `json:"title"`
+	HeightCm     int         `json:"heightCm"`
+	Walls        [][]float64 `json:"wallSegments"`
+	Rooms        []Room      `json:"rooms"`
+	Drawing      Drawing     `json:"drawing"`
+	WidthCm      *int        `json:"widthCm,omitempty"` // 0.2: las medidas que estiran la imagen de fondo; nulas en un piso de antes
+	BackgroundCm *int        `json:"depthCm,omitempty"`
+	Background   *Background `json:"background,omitempty"` // lo que se sabe de su imagen de fondo; el archivo lo guarda el servidor
 }
 
 // Fondo: la imagen de fondo de un piso, ya saneada.
 type Background struct {
-	Type    string    `json:"tipo"`
+	Type    string    `json:"type"`
 	Bytes   int       `json:"bytes"`
-	Width   *int      `json:"ancho"`
-	Height  *int      `json:"alto"`
-	Changed time.Time `json:"cambiado"`
+	Width   *int      `json:"width"`
+	Height  *int      `json:"height"`
+	Changed time.Time `json:"changed"`
 }
 
 // Cuarto con su contorno real (Puntos) y cómo se pinta en el plano imprimible.
 type Room struct {
-	Name       string      `json:"nombre"`
-	X          float64     `json:"x"`
-	And        float64     `json:"y"`
-	Width      float64     `json:"ancho"`
-	Background float64     `json:"fondo"`
-	Points     [][]float64 `json:"puntos,omitempty"`
-	Color      string      `json:"color,omitempty"`
-	Note       string      `json:"nota,omitempty"`
-	Style      string      `json:"estilo,omitempty"` // punteado | pergola
-	Label      []float64   `json:"etiqueta,omitempty"`
-	Vertical   bool        `json:"vertical,omitempty"`
-	Lying      []float64   `json:"acostado,omitempty"` // dónde va el nombre en la versión acostada
+	Name     string      `json:"name"`
+	X        float64     `json:"x"`
+	Y        float64     `json:"y"`
+	Width    float64     `json:"width"`
+	Depth    float64     `json:"depth"`
+	Points   [][]float64 `json:"points,omitempty"`
+	Color    string      `json:"color,omitempty"`
+	Note     string      `json:"note,omitempty"`
+	Style    string      `json:"style,omitempty"` // punteado | pergola
+	Label    []float64   `json:"label,omitempty"`
+	Vertical bool        `json:"vertical,omitempty"`
+	Lying    []float64   `json:"lying,omitempty"` // dónde va el nombre en la versión acostada
 }
 
 // Dibujo es lo que el plano imprimible lleva además de los cuartos.
 type Drawing struct {
-	Stairs     [][]float64 `json:"escalera,omitempty"`
-	NameStairs string      `json:"escaleraNombre,omitempty"`
-	In         [][]float64 `json:"entrada,omitempty"`
+	Stairs     [][]float64 `json:"stairs,omitempty"`
+	NameStairs string      `json:"stairsName,omitempty"`
+	Entrance   [][]float64 `json:"entrance,omitempty"`
 }
 
 // Red son las direcciones de la casa.
 type Network struct {
-	Prefix    string `json:"prefijo"`   // 192.0.2.0/24
-	DHCPSince string `json:"dhcpDesde"` // primera que reparte el módem
-	Until     int    `json:"hasta"`     // de la app anterior: ya no acota nada
+	Prefix    string `json:"prefix"`    // 192.0.2.0/24
+	DHCPSince string `json:"dhcpStart"` // primera que reparte el módem
+	Until     int    `json:"until"`     // de la app anterior: ya no acota nada
 }
 
 // Nuevo son los campos que se pueden poner; nulo = sin cambio.
@@ -256,22 +256,22 @@ type NewInterface struct {
 func text(field, t string, max int, required bool) (string, error) {
 	t = strings.TrimSpace(t)
 	if !utf8.ValidString(t) || utf8.RuneCountInString(t) > max || (required && t == "") {
-		return "", fault.Invalid(field, "%s: hasta %d caracteres", field, max).T("error.equipo.hasta", "campo", field, "n", max)
+		return "", fault.Invalid(field, "%s: hasta %d caracteres", field, max).T("error.device.until", "field", field, "n", max)
 	}
 	for _, r := range t {
-		if unicode.IsControl(r) && (r != '\n' || field != "notas") {
-			return "", fault.Invalid(field, "%s: sin caracteres de control", field).T("error.equipo.control", "campo", field)
+		if unicode.IsControl(r) && (r != '\n' || field != "notes") {
+			return "", fault.Invalid(field, "%s: sin caracteres de control", field).T("error.device.control", "field", field)
 		}
 	}
 	return t, nil
 }
 
 func (n New) apply(e *Device, floors map[string]bool) (err error) {
-	if e.Name, err = text("nombre", n.Name, 40, true); err != nil {
+	if e.Name, err = text("name", n.Name, 40, true); err != nil {
 		return err
 	}
 	if !slices.Contains(Types, n.Type) {
-		return fault.Invalid("tipo", "Tipo desconocido: %s", n.Type).T("error.equipo.tipo", "tipo", n.Type)
+		return fault.Invalid("type", "Tipo desconocido: %s", n.Type).T("error.device.type", "type", n.Type)
 	}
 	e.Type = n.Type
 	for _, c := range []struct {
@@ -279,7 +279,7 @@ func (n New) apply(e *Device, floors map[string]bool) (err error) {
 		field       string
 		max         int
 		destination *string
-	}{{n.Icon, "icono", 40, &e.Icon}, {n.Model, "modelo", 60, &e.Model}, {n.Owner, "dueno", 40, &e.Owner}, {n.Notes, "notas", 2000, &e.Notes}} {
+	}{{v: n.Icon, field: "icon", max: 40, destination: &e.Icon}, {v: n.Model, field: "model", max: 60, destination: &e.Model}, {v: n.Owner, field: "owner", max: 40, destination: &e.Owner}, {v: n.Notes, field: "notes", max: 2000, destination: &e.Notes}} {
 		if c.v != nil {
 			if *c.destination, err = text(c.field, *c.v, c.max, false); err != nil {
 				return err
@@ -290,7 +290,7 @@ func (n New) apply(e *Device, floors map[string]bool) (err error) {
 		e.Icon = e.Type
 	}
 	if !slices.Contains(Icons, e.Icon) {
-		return fault.Invalid("icono", "Icono desconocido: %s", e.Icon).T("error.equipo.icono", "icono", e.Icon)
+		return fault.Invalid("icon", "Icono desconocido: %s", e.Icon).T("error.device.icon", "icon", e.Icon)
 	}
 	if err := n.Token.apply(&e.Token); err != nil {
 		return err
@@ -330,12 +330,12 @@ func (n New) apply(e *Device, floors map[string]bool) (err error) {
 
 func (e *Device) setMACs(macs []string) error {
 	if len(macs) > 16 {
-		return fault.Invalid("macs", "Hasta 16 interfaces por equipo").T("error.equipo.interfaces", "n", 16)
+		return fault.Invalid("macs", "Hasta 16 interfaces por equipo").T("error.device.interfaces", "n", 16)
 	}
 	var r []Interface
 	for i, m := range macs {
 		if !reading.ValidMAC(m) || slices.Contains(macs[:i], m) {
-			return fault.Invalid("macs", "MAC inválida o repetida: %s", m).T("error.equipo.mac_invalida_o_repetida", "mac", m)
+			return fault.Invalid("macs", "MAC inválida o repetida: %s", m).T("error.device.invalid_or_duplicate_mac", "mac", m)
 		}
 		k := slices.IndexFunc(e.Interfaces, func(x Interface) bool { return x.MAC != nil && *x.MAC == m })
 		if k >= 0 {
@@ -363,13 +363,13 @@ func (e *Device) setInterfaces(l []NewInterface) error {
 		return err
 	}
 	for _, x := range l {
-		i := &e.Interfaces[slices.IndexFunc(e.Interfaces, func(and Interface) bool { return and.MAC != nil && *and.MAC == x.MAC })]
+		i := &e.Interfaces[slices.IndexFunc(e.Interfaces, func(y Interface) bool { return y.MAC != nil && *y.MAC == x.MAC })]
 		if x.IPMode != nil {
-			if !slices.Contains([]string{"fija", "reserva", "dhcp", "ninguna"}, *x.IPMode) {
-				return fault.Invalid("modoIp", "Modo de IP desconocido").T("error.equipo.modo_ip")
+			if !slices.Contains([]string{"fixed", "reservation", "dhcp", "none"}, *x.IPMode) {
+				return fault.Invalid("ipMode", "Modo de IP desconocido").T("error.device.ip_mode")
 			}
 			i.IPMode = *x.IPMode
-			if (i.IPMode == "dhcp" || i.IPMode == "ninguna") && !x.IPSets {
+			if (i.IPMode == "dhcp" || i.IPMode == "none") && !x.IPSets {
 				i.ExpectedIP = nil
 			}
 		}
@@ -385,17 +385,17 @@ func (e *Device) setInterfaces(l []NewInterface) error {
 
 // validarIP: el modo, y la IP esperada con «fija» o «reserva» y solo con ellas. La deja en su forma corta.
 func (i *Interface) validateIP() error {
-	if !slices.Contains([]string{"fija", "reserva", "dhcp", "ninguna"}, i.IPMode) {
-		return fault.Invalid("modoIp", "Modo de IP desconocido").T("error.equipo.modo_ip")
+	if !slices.Contains([]string{"fixed", "reservation", "dhcp", "none"}, i.IPMode) {
+		return fault.Invalid("ipMode", "Modo de IP desconocido").T("error.device.ip_mode")
 	}
-	fixed := i.IPMode == "fija" || i.IPMode == "reserva"
+	fixed := i.IPMode == "fixed" || i.IPMode == "reservation"
 	if fixed != (i.ExpectedIP != nil) {
-		return fault.Invalid("ipEsperada", "La IP esperada va con «fija» o «reserva», y solo con ellas").T("error.equipo.ip_esperada")
+		return fault.Invalid("expectedIp", "La IP esperada va con «fija» o «reserva», y solo con ellas").T("error.device.expected_ip")
 	}
 	if i.ExpectedIP != nil {
 		a, err := netip.ParseAddr(*i.ExpectedIP)
 		if err != nil || !a.Is4() || a.IsLoopback() || a.IsUnspecified() || a.IsMulticast() {
-			return fault.Invalid("ipEsperada", "IP inválida").T("error.equipo.ip_invalida")
+			return fault.Invalid("expectedIp", "IP inválida").T("error.device.invalid_ip")
 		}
 		t := a.String()
 		i.ExpectedIP = &t
@@ -405,25 +405,25 @@ func (i *Interface) validateIP() error {
 
 func (e *Device) setStreams(fl []Stream) error {
 	if len(fl) > 16 {
-		return fault.Invalid("flujos", "Hasta 16 flujos por equipo").T("error.equipo.flujos", "n", 16)
+		return fault.Invalid("streams", "Hasta 16 flujos por equipo").T("error.device.streams", "n", 16)
 	}
-	secret := "falta"
+	secret := "missing"
 	if len(e.Streams) > 0 {
 		secret = e.Streams[0].Secret // la contraseña es del equipo, no del canal
 	}
 	r := []Stream{}
 	for i, f := range fl {
 		if f.Path != nil && PathWithKey(*f.Path) {
-			return fault.Invalid("flujos", "La ruta lleva usuario o contraseña: van en el secreto de la cámara").T("error.equipo.ruta_clave")
+			return fault.Invalid("streams", "La ruta lleva usuario o contraseña: van en el secreto de la cámara").T("error.device.path_with_secret")
 		}
 		if generic(f.Type) && (!okStream(f) || len(fl) > 1) { // una cámara onvif o rtsp es un solo flujo
-			return fault.Invalid("flujos", "Flujo inválido: rtsp con su ruta, onvif sin ella; uno solo por cámara").T("error.equipo.flujo_generico")
+			return fault.Invalid("streams", "Flujo inválido: rtsp con su ruta, onvif sin ella; uno solo por cámara").T("error.device.generic_stream")
 		}
 		if !okStream(f) {
-			return fault.Invalid("flujos", "Flujo inválido: tapo sin canal, o dahua con canal del 1 al 32").T("error.equipo.flujo")
+			return fault.Invalid("streams", "Flujo inválido: tapo sin canal, o dahua con canal del 1 al 32").T("error.device.stream")
 		}
-		if slices.ContainsFunc(fl[:i], func(or Stream) bool { return or.Type == f.Type && ptrSame(or.Channel, f.Channel) }) {
-			return fault.Invalid("flujos", "Flujo repetido").T("error.equipo.flujo_repetido")
+		if slices.ContainsFunc(fl[:i], func(o Stream) bool { return o.Type == f.Type && ptrSame(o.Channel, f.Channel) }) {
+			return fault.Invalid("streams", "Flujo repetido").T("error.device.duplicate_stream")
 		}
 		f.Secret = secret
 		r = append(r, f)
@@ -436,28 +436,28 @@ func ptrSame[T comparable](a, b *T) bool { return (a == nil) == (b == nil) && (a
 
 func (l *Location) validate(floors map[string]bool) error {
 	if !floors[l.Floor] {
-		return fault.Invalid("lugar", "Piso desconocido: %s", l.Floor).T("error.equipo.piso", "piso", l.Floor)
+		return fault.Invalid("location", "Piso desconocido: %s", l.Floor).T("error.device.floor", "floor", l.Floor)
 	}
-	for _, v := range append([]float64{l.X, l.And}, l.Label...) {
+	for _, v := range append([]float64{l.X, l.Y}, l.Label...) {
 		if v < -100_000 || v > 100_000 || v != v {
-			return fault.Invalid("lugar", "Coordenada fuera de rango").T("error.equipo.coordenada")
+			return fault.Invalid("location", "Coordenada fuera de rango").T("error.device.coordinate")
 		}
 	}
 	if len(l.Label) != 0 && len(l.Label) != 2 {
-		return fault.Invalid("lugar", "La etiqueta es [dx, dy]").T("error.equipo.etiqueta")
+		return fault.Invalid("location", "La etiqueta es [dx, dy]").T("error.device.label")
 	}
 	if l.Angle != nil && (*l.Angle < -360 || *l.Angle > 360 || *l.Angle != *l.Angle) {
-		return fault.Invalid("lugar", "Ángulo fuera de rango").T("error.equipo.angulo")
+		return fault.Invalid("location", "Ángulo fuera de rango").T("error.device.angle")
 	}
 	return nil
 }
 
 func (v Monitoring) validate() error {
-	if !slices.Contains([]string{"ping", "tcp", "fuente", "ninguna"}, v.Type) {
-		return fault.Invalid("vigilancia", "Vigilancia desconocida: %s", v.Type).T("error.equipo.vigilancia", "tipo", v.Type)
+	if !slices.Contains([]string{"ping", "tcp", "source", "none"}, v.Type) {
+		return fault.Invalid("monitoring", "Vigilancia desconocida: %s", v.Type).T("error.device.monitoring", "type", v.Type)
 	}
 	if (v.Type == "tcp") != (v.Port != nil) || (v.Port != nil && (*v.Port < 1 || *v.Port > 65535)) {
-		return fault.Invalid("vigilancia", "El puerto va solo con tcp, del 1 al 65535").T("error.equipo.vigilancia_puerto")
+		return fault.Invalid("monitoring", "El puerto va solo con tcp, del 1 al 65535").T("error.device.monitoring_port")
 	}
 	return nil
 }
@@ -469,7 +469,7 @@ func (r NetworkRole) validate() error {
 		}
 	}
 	if r.Rule != nil && !slices.Contains(Rules, *r.Rule) {
-		return fault.Invalid("regla", "Regla desconocida: %s", *r.Rule).T("error.equipo.regla", "regla", *r.Rule)
+		return fault.Invalid("rule", "Regla desconocida: %s", *r.Rule).T("error.device.rule", "rule", *r.Rule)
 	}
 	return nil
 }
@@ -487,7 +487,7 @@ func (e *Device) MACs() (r []string) {
 // IPFija es la IP que debe tener (fija o reservada), si la hay.
 func (e *Device) FixedIP() string {
 	for _, i := range e.Interfaces {
-		if i.ExpectedIP != nil && (i.IPMode == "fija" || i.IPMode == "reserva") {
+		if i.ExpectedIP != nil && (i.IPMode == "fixed" || i.IPMode == "reservation") {
 			return *i.ExpectedIP
 		}
 	}
@@ -499,17 +499,17 @@ func (e *Device) Rule() string {
 	if e.NetworkRole.Rule != nil {
 		return *e.NetworkRole.Rule
 	}
-	if e.Type == "computadora" && e.Monitoring.Type == "fuente" { // el alta de la interfaz no pone regla
-		return "computadora"
+	if e.Type == "computer" && e.Monitoring.Type == "source" { // el alta de la interfaz no pone regla
+		return "computer"
 	}
-	return "en_linea"
+	return "online"
 }
 
 func validateNetwork(r Network) error {
 	p, err := netip.ParsePrefix(r.Prefix)
 	d, err2 := netip.ParseAddr(r.DHCPSince)
 	if err != nil || err2 != nil || !p.Addr().Is4() || !p.Contains(d) || r.Until < 1 || r.Until > 254 {
-		return fault.Invalid("red", "Direcciones inválidas").T("error.inventario.red")
+		return fault.Invalid("network", "Direcciones inválidas").T("error.inventory.network")
 	}
 	return nil
 }

@@ -21,7 +21,7 @@ import (
 const maxReason = 100
 
 // deLaRed: lo que nunca se bloquea por ser parte de ella, además de los intocables del ejecutor.
-var network = []string{"internet", "modem", "switch", "controlador", "ap", "router"}
+var network = []string{"internet", "modem", "switch", "controller", "ap", "router"}
 
 // avisoBloqueo lo que se dice de lo que no alcanza.
 type blockWarning struct {
@@ -32,19 +32,19 @@ type blockWarning struct {
 func byWarning(l []blockWarning) (said []string, tt texts.Texts) {
 	said, tt = []string{}, texts.Texts{}
 	for i, a := range l {
-		said, tt["avisos."+strconv.Itoa(i)] = append(said, a.said), a.t
+		said, tt["notices."+strconv.Itoa(i)] = append(said, a.said), a.t
 	}
 	return said, tt
 }
 
 func rotatingWarning() blockWarning {
-	return blockWarning{"Un aparato que cambia de MAC puede volver a entrar con otra", texts.T("bloqueo.aviso.mac_rotatoria")}
+	return blockWarning{"Un aparato que cambia de MAC puede volver a entrar con otra", texts.T("block.warning.rotating_mac")}
 }
 
 // avisosBloqueo generales, siempre a la vista.
 func (s *Server) blockNotices() []blockWarning {
-	l := []blockWarning{{"Nunca se guarda en el controlador: si se reinicia, puede perderse", texts.T("bloqueo.aviso.reinicio")},
-		{"Solo alcanza a los AP de este controlador: no a lo que entra por cable o por otro router", texts.T("bloqueo.aviso.alcance")}}
+	l := []blockWarning{{"Nunca se guarda en el controlador: si se reinicia, puede perderse", texts.T("block.warning.restart")},
+		{"Solo alcanza a los AP de este controlador: no a lo que entra por cable o por otro router", texts.T("block.warning.scope")}}
 	var others []string
 	for _, e := range s.Inventory.Snapshot().Current() {
 		if e.Type == "router" {
@@ -52,7 +52,7 @@ func (s *Server) blockNotices() []blockWarning {
 		}
 	}
 	if len(others) > 0 {
-		l = append(l, blockWarning{"No alcanza a lo que entra por " + strings.Join(others, ", "), texts.T("bloqueo.aviso.otros", "nombres", others)})
+		l = append(l, blockWarning{"No alcanza a lo que entra por " + strings.Join(others, ", "), texts.T("block.warning.others", "names", others)})
 	}
 	return append(l, rotatingWarning())
 }
@@ -63,12 +63,12 @@ func (s *Server) entersBy(mac string) (por, name string) {
 	if t.Sub(f.ReadWiFi) <= whileAgo {
 		for _, c := range f.Clients() {
 			if c.MAC == mac {
-				return "controlador", c.AP
+				return "controller", c.AP
 			}
 		}
 	}
 	if f.Switch == nil || t.Sub(f.ReadSwitch) > whileAgo {
-		return "no_se_sabe", ""
+		return "unknown", ""
 	}
 	inv := s.Inventory.Snapshot()
 	for _, p := range f.Ports() {
@@ -79,15 +79,15 @@ func (s *Server) entersBy(mac string) (por, name string) {
 			if e := inv.FromMAC(m.MAC); e != nil && m.MAC != mac {
 				switch e.Type {
 				case "router":
-					return "otro_router", e.Name
-				case "ap", "controlador", "switch", "modem":
-					return "no_se_sabe", ""
+					return "other_router", e.Name
+				case "ap", "controller", "switch", "modem":
+					return "unknown", ""
 				}
 			}
 		}
 		return "cable", p.Port
 	}
-	return "no_se_sabe", ""
+	return "unknown", ""
 }
 
 // avisosDe esa MAC. propia: se sabe cuál es el aparato de quien pide.
@@ -95,11 +95,11 @@ func noticesOf(mac, enters, por string, own bool) (l []blockWarning) {
 	if reading.PrivateMAC(mac) {
 		l = append(l, rotatingWarning())
 	}
-	if enters == "otro_router" || enters == "cable" {
-		l = append(l, blockWarning{"Ahora entra por " + por + ": bloquearlo no lo saca de ahí", texts.T("bloqueo.aviso.no_llega", "por", por)})
+	if enters == "other_router" || enters == "cable" {
+		l = append(l, blockWarning{"Ahora entra por " + por + ": bloquearlo no lo saca de ahí", texts.T("block.warning.unreachable", "via", por)})
 	}
 	if !own {
-		l = append(l, blockWarning{"No se sabe cuál es tu aparato: comprueba que no sea este", texts.T("bloqueo.aviso.desde")})
+		l = append(l, blockWarning{"No se sabe cuál es tu aparato: comprueba que no sea este", texts.T("block.warning.since")})
 	}
 	return l
 }
@@ -123,11 +123,11 @@ func (s *Server) fromIP(ip string) (l []string) {
 }
 
 func reasonOf(err error) (*string, texts.Texts) {
-	f := fault.De(err)
+	f := fault.From(err)
 	if f == nil || f.Text == nil {
-		f = fault.NotAvailable("ejecutor", "El ejecutor no contesta").T("error.ejecutor.no_contesta")
+		f = fault.NotAvailable("executor", "El ejecutor no contesta").T("error.executor.not_answering")
 	}
-	return &f.Message, texts.Texts{"motivoNo": *f.Text}
+	return &f.Message, texts.Texts{"whyNot": *f.Text}
 }
 
 // vistaEnWifi alguna vez, hasta donde llega la historia.
@@ -160,11 +160,11 @@ func (s *Server) tplinkOnly(mac string) bool {
 
 func (s *Server) isNetwork(mac string) error {
 	if e := s.Inventory.Snapshot().FromMAC(mac); e != nil && slices.Contains(network, e.Type) {
-		return fault.Forbidden("de_la_red", "«%s» es parte de la red: no se bloquea", e.Name).T("error.bloqueo.de_la_red", "nombre", e.Name)
+		return fault.Forbidden("network", "«%s» es parte de la red: no se bloquea", e.Name).T("error.block.network", "name", e.Name)
 	}
 	for _, a := range s.LiveHub.Snapshot().APs() {
 		if a.MACRadio == mac {
-			return fault.Forbidden("de_la_red", "«%s» es parte de la red: no se bloquea", a.Name).T("error.bloqueo.de_la_red", "nombre", a.Name)
+			return fault.Forbidden("network", "«%s» es parte de la red: no se bloquea", a.Name).T("error.block.network", "name", a.Name)
 		}
 	}
 	return nil
@@ -176,23 +176,23 @@ func wifiReason(state string) (*string, *texts.Text) {
 	case orders.ReadyWifi:
 		return nil, nil
 	case orders.NotConfiguredWifi:
-		return di("Bloquear en el Wi-Fi no está configurado en el ejecutor", "error.bloqueo.no_configurado")
+		return di("Bloquear en el Wi-Fi no está configurado en el ejecutor", "error.block.not_configured")
 	case orders.FingerprintWifi:
-		return di("La huella SSH del controlador no es la guardada: no se le manda nada", "error.controlador.huella")
+		return di("La huella SSH del controlador no es la guardada: no se le manda nada", "error.controller.fingerprint")
 	case orders.KeyWifi:
-		return di("El controlador no aceptó la llave de Tonatiuh", "error.controlador.llave")
+		return di("El controlador no aceptó la llave de Tonatiuh", "error.controller.key")
 	case orders.RejectsWifi:
-		return di("El controlador rechazó la orden", "error.controlador.rechaza")
+		return di("El controlador rechazó la orden", "error.controller.rejects")
 	case orders.UnreadableWifi:
-		return di("El controlador contestó algo que Tonatiuh no reconoce", "error.controlador.ilegible")
+		return di("El controlador contestó algo que Tonatiuh no reconoce", "error.controller.unreadable")
 	}
-	return di("El controlador Wi-Fi no contesta", "error.controlador.no_contesta")
+	return di("El controlador Wi-Fi no contesta", "error.controller.not_answering")
 }
 
 // CambioBloqueo en la forma del contrato (también sale por el flujo en vivo).
 func (s *Server) BlockChange(c blocks.Change) (api.WifiBlockChange, error) {
-	return pass[api.WifiBlockChange](map[string]any{"id": c.ID, "accion": c.Action, "mac": c.MAC, "nombre": c.Name, "fase": c.Phase, "paso": text(c.Step), "quedo": text(c.Remained), "sesion": text(c.Session), "detalle": c.Detail,
-		"inicio": c.Start, "fin": c.End, "duraS": lasts0(c.LastsS), "quien": text(c.Who), "textos": inAPI(c.Texts)})
+	return pass[api.WifiBlockChange](map[string]any{"id": c.ID, "action": c.Action, "mac": c.MAC, "name": c.Name, "phase": c.Phase, "step": text(c.Step), "outcome": text(c.Remained), "session": text(c.Session), "detail": c.Detail,
+		"start": c.Start, "end": c.End, "durationS": lasts0(c.LastsS), "who": text(c.Who), "texts": inAPI(c.Texts)})
 }
 
 func lasts0(n int) *int {
@@ -219,7 +219,7 @@ func (s *Server) WifiBlocks(ctx context.Context, _ api.WifiBlocksRequestObject) 
 	said, tt := byWarning(s.blockNotices())
 	m, t := wifiReason(w.State)
 	if r.Notices, r.Reason = said, m; t != nil {
-		tt["motivo"] = *t
+		tt["reason"] = *t
 	}
 	r.Texts = inAPI(tt)
 	r.PerHour.Max, r.PerHour.Remain, r.PerHour.Free = w.Max, w.Remain, w.Free
@@ -241,12 +241,12 @@ func (s *Server) WifiBlocks(ctx context.Context, _ api.WifiBlocksRequestObject) 
 				b.Who, b.Since, b.Reason = &done[i].Who, done[i].End, text(done[i].Reason)
 			}
 			if !b.Can {
-				not := fault.Conflict("no_reconoce", "No se sabe por qué está excluida: quítala en el controlador").T("error.bloqueo.no_reconoce")
+				no := fault.Conflict("not_recognized", "No se sabe por qué está excluida: quítala en el controlador").T("error.block.not_recognized")
 				if x.Type == orders.ControllerWifi {
-					not = fault.Conflict("del_controlador", "La excluyó el controlador por su cuenta: él la quita").T("error.bloqueo.del_controlador")
+					no = fault.Conflict("from_controller", "La excluyó el controlador por su cuenta: él la quita").T("error.block.from_controller")
 				}
 				var tt texts.Texts
-				b.WhyNot, tt = reasonOf(not)
+				b.WhyNot, tt = reasonOf(no)
 				b.Texts = inAPI(tt)
 			}
 			l = append(l, b)
@@ -284,7 +284,7 @@ func (s *Server) canBlock(mac, ip string) (own bool, err error) {
 	}
 	l := s.fromIP(ip)
 	if slices.Contains(l, mac) {
-		return true, fault.Forbidden("propio", "Es el aparato desde el que lo pides: te cortarías a ti mismo").T("error.bloqueo.propio")
+		return true, fault.Forbidden("self", "Es el aparato desde el que lo pides: te cortarías a ti mismo").T("error.block.self")
 	}
 	return len(l) > 0, nil
 }
@@ -293,7 +293,7 @@ func (s *Server) CanBlock(ctx context.Context, q api.CanBlockRequestObject) (api
 	mac := q.Mac
 	if e := s.Inventory.Snapshot().FromMAC(mac); e == nil {
 		if _, there := s.Series.SeenAll()[mac]; !there {
-			return nil, fault.NotFound("Eso nunca se ha visto en la red").T("error.equipo.nunca_visto")
+			return nil, fault.NotFound("Eso nunca se ha visto en la red").T("error.device.never_seen")
 		}
 	}
 	w, err := s.Blocks.Recent(ctx)
@@ -309,43 +309,43 @@ func (s *Server) CanBlock(ctx context.Context, q api.CanBlockRequestObject) (api
 	i := -1
 	if w.Excluded != nil {
 		i = slices.IndexFunc(*w.Excluded, func(x orders.Excluded) bool { return x.MAC == mac })
-		yes := i >= 0 && (*w.Excluded)[i].Type != orders.ControllerWifi
+		si := i >= 0 && (*w.Excluded)[i].Type != orders.ControllerWifi
 		if i < 0 || (*w.Excluded)[i].Type != orders.NotKnowsWifi {
-			r.Blocked = &yes
+			r.Blocked = &si
 		}
 	}
 	seen, err := s.seenInWifi(ctx, mac)
 	if err != nil {
 		return nil, err
 	}
-	not := func() error {
+	no := func() error {
 		if m, t := wifiReason(w.State); t != nil {
 			return &fault.Failed{Message: *m, Text: t}
 		}
 		if w.Untouchables == nil {
-			return fault.NotAvailable("ejecutor", "La lista de intocables no sirve (%s): no se toca nada", w.NotReason).T("error.bloqueo.intocables", "motivo", w.NotReason)
+			return fault.NotAvailable("executor", "La lista de intocables no sirve (%s): no se toca nada", w.NotReason).T("error.block.untouchables", "reason", w.NotReason)
 		}
 		if j := slices.IndexFunc(*w.Untouchables, func(x orders.Untouchable) bool { return x.MAC == mac }); j >= 0 {
 			n := cmp.Or(inv.Name(mac), (*w.Untouchables)[j].Name, (*w.Untouchables)[j].Why)
-			return fault.Forbidden("intocable", "«%s» (%s) es intocable: no se bloquea", n, mac).T("error.bloqueo.intocable", "mac", mac, "nombre", n)
+			return fault.Forbidden("untouchable", "«%s» (%s) es intocable: no se bloquea", n, mac).T("error.block.untouchable", "mac", mac, "name", n)
 		}
 		switch {
 		case !oneMac(mac):
-			return fault.Invalid("mac", "Esa MAC no es de un solo aparato: no se puede bloquear").T("error.bloqueo.mac")
+			return fault.Invalid("mac", "Esa MAC no es de un solo aparato: no se puede bloquear").T("error.block.mac")
 		case errN != nil:
 			return errN
 		case !seen:
-			return fault.NotFound("%s no se ha visto en el Wi-Fi", mac).T("error.bloqueo.no_visto", "mac", mac)
+			return fault.NotFound("%s no se ha visto en el Wi-Fi", mac).T("error.block.not_seen", "mac", mac)
 		case i >= 0 && (r.Blocked == nil || *r.Blocked):
-			return fault.Conflict("ya", "%s ya está bloqueada", mac).T("error.bloqueo.ya", "mac", mac)
+			return fault.Conflict("already", "%s ya está bloqueada", mac).T("error.block.already", "mac", mac)
 		case w.Remain != nil && *w.Remain == 0 && w.Free != nil:
-			return fault.TooMany("A lo más %d bloqueos por hora; el siguiente, desde %s", w.Max, w.Free).T("error.bloqueo.tope", "n", w.Max, "libre", *w.Free)
+			return fault.TooMany("A lo más %d bloqueos por hora; el siguiente, desde %s", w.Max, w.Free).T("error.block.limit", "n", w.Max, "free", *w.Free)
 		}
 		return nil
 	}()
-	if r.Can = not == nil; not != nil {
-		m, t := reasonOf(not)
-		r.WhyNot, tt["motivoNo"] = m, t["motivoNo"]
+	if r.Can = no == nil; no != nil {
+		m, t := reasonOf(no)
+		r.WhyNot, tt["whyNot"] = m, t["whyNot"]
 	}
 	if len(tt) > 0 {
 		r.Texts = inAPI(tt)
@@ -365,12 +365,12 @@ func validReason(m string) bool {
 
 func (s *Server) ChangeWifiBlock(ctx context.Context, q api.ChangeWifiBlockRequestObject) (api.ChangeWifiBlockResponseObject, error) {
 	p, x := de(ctx), q.Body
-	b := orders.Block{Action: string(x.Action), MAC: x.Mac, PIN: q.Params.XPin, Origin: p.ip, Confirmed: or(x.Confirmed, false)}
-	reason := strings.TrimSpace(or(x.Reason, ""))
+	b := orders.Block{Action: string(x.Action), MAC: x.Mac, PIN: q.Params.XPin, Origin: p.ip, Confirmed: o(x.Confirmed, false)}
+	reason := strings.TrimSpace(o(x.Reason, ""))
 	c, err := func() (blocks.Change, error) {
 		// Lo primero, haya o no bloqueos en el servidor: el controlador no lo ve y bloquearlo ahí no lo saca del TP-Link
 		if b.Action == orders.BlockClient && s.tplinkOnly(b.MAC) {
-			return blocks.Change{}, fault.Conflict("mac", "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link").T("error.bloqueo.solo_cisco")
+			return blocks.Change{}, fault.Conflict("mac", "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link").T("error.block.cisco_only")
 		}
 		// si no está puesto, no se mira nada más ni se gasta el PIN
 		w, err := s.Blocks.View(ctx, false)
@@ -378,17 +378,17 @@ func (s *Server) ChangeWifiBlock(ctx context.Context, q api.ChangeWifiBlockReque
 			return blocks.Change{}, err
 		}
 		if w.State == orders.NotConfiguredWifi {
-			return blocks.Change{}, fault.NotAvailable("ejecutor", "Bloquear en el Wi-Fi no está configurado en el ejecutor").T("error.bloqueo.no_configurado").With(map[string]any{"motivo": "no_configurado"})
+			return blocks.Change{}, fault.NotAvailable("executor", "Bloquear en el Wi-Fi no está configurado en el ejecutor").T("error.block.not_configured").Con(map[string]any{"reason": "not_configured"})
 		}
 		if b.Action == orders.BlockClient && !validReason(reason) || reason != "" && !validReason(reason) {
-			return blocks.Change{}, fault.Invalid("motivo", "Motivo: de 1 a %d caracteres, sin caracteres de control", maxReason).T("error.bloqueo.motivo", "n", maxReason)
+			return blocks.Change{}, fault.Invalid("reason", "Motivo: de 1 a %d caracteres, sin caracteres de control", maxReason).T("error.block.reason", "n", maxReason)
 		}
 		if !oneMac(b.MAC) {
-			return blocks.Change{}, fault.Invalid("mac", "Esa MAC no es de un solo aparato: no se puede bloquear").T("error.bloqueo.mac")
+			return blocks.Change{}, fault.Invalid("mac", "Esa MAC no es de un solo aparato: no se puede bloquear").T("error.block.mac")
 		}
 		name := text(s.Inventory.Snapshot().Name(b.MAC))
-		if or(name, "") != or(x.Name, "") {
-			return blocks.Change{}, fault.Conflict("nombre", "Su nombre ya no es ese: vuelve a mirar a quién es").T("error.bloqueo.nombre").With(map[string]any{"actual": name})
+		if o(name, "") != o(x.Name, "") {
+			return blocks.Change{}, fault.Conflict("name", "Su nombre ya no es ese: vuelve a mirar a quién es").T("error.block.name").Con(map[string]any{"current": name})
 		}
 		var notices []blockWarning
 		if b.Action == orders.BlockClient {
@@ -397,20 +397,20 @@ func (s *Server) ChangeWifiBlock(ctx context.Context, q api.ChangeWifiBlockReque
 				return blocks.Change{}, err
 			}
 			if seen, err := s.seenInWifi(ctx, b.MAC); err != nil || !seen {
-				return blocks.Change{}, errors.Join(err, fault.NotFound("%s no se ha visto en el Wi-Fi", b.MAC).T("error.bloqueo.no_visto", "mac", b.MAC))
+				return blocks.Change{}, errors.Join(err, fault.NotFound("%s no se ha visto en el Wi-Fi", b.MAC).T("error.block.not_seen", "mac", b.MAC))
 			}
 			enters, por := s.entersBy(b.MAC)
 			notices = noticesOf(b.MAC, enters, por, own)
 		}
 		c, err := s.Blocks.Change(ctx, b, name, reason, p.ses.User)
-		if f := fault.De(err); f != nil && f.HTTP == 428 {
+		if f := fault.From(err); f != nil && f.HTTP == 428 {
 			said, tt := byWarning(notices)
-			err = f.With(map[string]any{"nombre": name, "mac": b.MAC, "avisos": said, "textos": inAPI(tt)})
+			err = f.Con(map[string]any{"name": name, "mac": b.MAC, "notices": said, "texts": inAPI(tt)})
 		}
 		return c, err
 	}()
 	if err != nil {
-		if f := fault.De(err); f != nil && f.Detail["motivo"] != "no_configurado" && f.Detail["cambio"] == nil { // todo intento queda en la bitácora
+		if f := fault.From(err); f != nil && f.Detail["reason"] != "not_configured" && f.Detail["change"] == nil { // todo intento queda en la bitácora
 			err = errors.Join(err, s.Actions.RecordRejection(ctx, err, p.ses.User, p.ip, "wifi: "+b.Action, b.MAC))
 		}
 		return nil, err

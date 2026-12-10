@@ -22,8 +22,8 @@ func TestOfDescr(t *testing.T) {
 		"X, Version " + strings.Repeat("9", 80) + ", y": {"", ""},
 		"Algo\nVersion 1.2,":                            {"Algo", ""},
 	} {
-		if os, v := fromDescr(d); os != q[0] || v != q[1] {
-			t.Errorf("%q: %q %q", d, os, v)
+		if so, v := fromDescr(d); so != q[0] || v != q[1] {
+			t.Errorf("%q: %q %q", d, so, v)
 		}
 	}
 }
@@ -55,7 +55,7 @@ func TestVersionOfSwitch(t *testing.T) {
 		t.Fatal("insistió antes de una hora")
 	}
 	now = now.Add(time.Hour)
-	q := []reading.Version{{IP: "192.0.2.2", OS: "Cisco IOS Software", Version: "15.2(7)E10", Serial: "EJ0000001", Model: "EJ-1", Source: "snmp", Read: now.UTC()}}
+	q := []reading.Version{{IP: "192.0.2.2", SO: "Cisco IOS Software", Version: "15.2(7)E10", Serial: "EJ0000001", Model: "EJ-1", Source: "snmp", Read: now.UTC()}}
 	if l := reads(); !reflect.DeepEqual(l, q) {
 		t.Fatalf("%+v", l)
 	}
@@ -89,11 +89,11 @@ func TestVersionOfEwc(t *testing.T) {
 		routes map[string]string
 		q      []string
 	}{
-		"todo": {map[string]string{"device-system-data": `{"x:device-system-data":{"software-version":"Cisco IOS Software [Ejemplo], C9800-AP Software, Version 17.15.6, RELEASE"}}`, "capwap-data": ap},
-			[]string{"127.0.0.1 17.15.6  ", "192.0.2.4 17.15.6.23 EJ0000004 EJ-AP", "192.0.2.5 17.15.6.23  "}},
-		"nada":     {map[string]string{}, nil},
-		"ilegible": {map[string]string{"device-system-data": `[1]`, "capwap-data": `{"x":{"y":1}}`}, nil},
-		"solo AP":  {map[string]string{"capwap-data": ap}, []string{"192.0.2.4 17.15.6.23 EJ0000004 EJ-AP", "192.0.2.5 17.15.6.23  "}},
+		"todo": {routes: map[string]string{"device-system-data": `{"x:device-system-data":{"software-version":"Cisco IOS Software [Ejemplo], C9800-AP Software, Version 17.15.6, RELEASE"}}`, "capwap-data": ap},
+			q: []string{"127.0.0.1 17.15.6  ", "192.0.2.4 17.15.6.23 EJ0000004 EJ-AP", "192.0.2.5 17.15.6.23  "}},
+		"nada":       {routes: map[string]string{}, q: nil},
+		"unreadable": {routes: map[string]string{"device-system-data": `[1]`, "capwap-data": `{"x":{"y":1}}`}, q: nil},
+		"solo AP":    {routes: map[string]string{"capwap-data": ap}, q: []string{"192.0.2.4 17.15.6.23 EJ0000004 EJ-AP", "192.0.2.5 17.15.6.23  "}},
 	} {
 		e, _ := ewcFake(t, x.routes)
 		var l []string

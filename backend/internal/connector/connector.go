@@ -10,34 +10,34 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-//go:embed conectores.yaml
+//go:embed connectors.yaml
 var raw []byte // copia de contrato/conectores.yaml; generar.sh la pone y CI la compara
 
 // Reconoce un modelo, y cómo.
 type Recognizes struct {
-	Brand string `yaml:"marca"`
-	Model string `yaml:"modelo"`
-	How   string `yaml:"como"`
+	Brand string `yaml:"brand"`
+	Model string `yaml:"model"`
+	How   string `yaml:"how"`
 }
 
 // Tope de un conector.
 type Limit struct {
-	ReadingKb int `yaml:"lecturaKb"`
-	MinS      int `yaml:"minimoS"`
+	ReadingKb int `yaml:"readingKb"`
+	MinS      int `yaml:"minIntervalS"`
 }
 
 // Ficha de un conector.
 type Token struct {
 	ID            string
 	Version       string                       `yaml:"version"`
-	Sources       []string                     `yaml:"fuentes"`
-	Discovers     []string                     `yaml:"descubre"`
-	Writes        []string                     `yaml:"escribe"`
-	Recognizes    []Recognizes                 `yaml:"reconoce"`
-	Configuration map[string]map[string]string `yaml:"configuracion"` // por servicio: campo → tipo («?» al final = opcional)
-	Secrets       map[string][]string          `yaml:"secretos"`      // por servicio («?» al final = opcional)
-	Limit         Limit                        `yaml:"tope"`
-	NotKnows      []string                     `yaml:"noSabe"`
+	Sources       []string                     `yaml:"sources"`
+	Discovers     []string                     `yaml:"discovers"`
+	Writes        []string                     `yaml:"writes"`
+	Recognizes    []Recognizes                 `yaml:"recognizes"`
+	Configuration map[string]map[string]string `yaml:"configuration"` // por servicio: campo → tipo («?» al final = opcional)
+	Secrets       map[string][]string          `yaml:"secrets"`       // por servicio («?» al final = opcional)
+	Limit         Limit                        `yaml:"limit"`
+	NotKnows      []string                     `yaml:"unknowns"`
 	order         []string                     // campos de leer en el orden del archivo
 }
 
@@ -45,7 +45,7 @@ var list = load()
 
 func load() []Token {
 	var d struct {
-		Connectors yaml.Node `yaml:"conectores"`
+		Connectors yaml.Node `yaml:"connectors"`
 	}
 	if err := yaml.Unmarshal(raw, &d); err != nil {
 		panic(err)
@@ -66,12 +66,12 @@ func load() []Token {
 // camposDeLeer en el orden del archivo (un mapa de Go lo pierde, y falta los nombra en ese orden).
 func readFields(n *yaml.Node) []string {
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value != "configuracion" {
+		if n.Content[i].Value != "configuration" {
 			continue
 		}
 		c := n.Content[i+1].Content
 		for j := 0; j+1 < len(c); j += 2 {
-			if c[j].Value == "recolector" {
+			if c[j].Value == "collector" {
 				var r []string
 				for k := 0; k+1 < len(c[j+1].Content); k += 2 {
 					r = append(r, c[j+1].Content[k].Value)
@@ -87,7 +87,7 @@ func readFields(n *yaml.Node) []string {
 func List() []Token { return list }
 
 // De un id.
-func De(id string) (Token, bool) {
+func From(id string) (Token, bool) {
 	for _, f := range list {
 		if f.ID == id {
 			return f, true
@@ -113,11 +113,11 @@ func FromSource(source string) []string {
 func (f Token) Missing(cfg map[string]any, secrets map[string]bool) []string {
 	var r []string
 	for _, c := range f.order {
-		if !strings.HasSuffix(f.Configuration["recolector"][c], "?") && empty(search(cfg, c)) {
+		if !strings.HasSuffix(f.Configuration["collector"][c], "?") && empty(search(cfg, c)) {
 			r = append(r, c)
 		}
 	}
-	for _, s := range f.Secrets["recolector"] {
+	for _, s := range f.Secrets["collector"] {
 		if !strings.HasSuffix(s, "?") && !secrets[s] {
 			r = append(r, s)
 		}

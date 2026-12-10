@@ -19,7 +19,7 @@ func TestResume(t *testing.T) {
 	c, live := newer()
 	a, _ := c.Open("yo", "yo", "", true, true)
 	for i := range 5 {
-		c.Publish("estado", map[string]int{"i": i})
+		c.Publish("state", map[string]int{"i": i})
 	}
 	var e Event
 	for range 3 {
@@ -31,7 +31,7 @@ func TestResume(t *testing.T) {
 	}
 	c.Close(a)
 	c.Close(a)
-	c.Publish("latido", 1)
+	c.Publish("heartbeat", 1)
 	b, _ := c.Open("yo", "yo", last, true, true)
 	if b.All || len(b.c) != 2 {
 		t.Fatal(b.All, len(b.c))
@@ -45,7 +45,7 @@ func TestResume(t *testing.T) {
 		}
 	}
 	for i := range saved {
-		c.Publish("estado", i)
+		c.Publish("state", i)
 	}
 	if f, _ := c.Open("yo", "yo", last, true, true); !f.All {
 		t.Fatal("ya no estaba: hay que pedir todo")
@@ -60,7 +60,7 @@ func TestSlowCuts(t *testing.T) {
 	f, _ := c.Open("yo", "yo", "", true, true)
 	other, _ := c.Open("yo", "yo", "", true, true)
 	for i := range inQueue + 1 {
-		c.Publish("estado", i)
+		c.Publish("state", i)
 		<-other.C
 	}
 	n := 0
@@ -98,18 +98,18 @@ func TestLimits(t *testing.T) {
 func TestForWho(t *testing.T) {
 	c := New(func(bool) {})
 	f, _ := c.Open("s", "s", "", true, true)
-	c.PublishOnly("inventario", 1, "cuenta", "llave")
-	c.PublishWithoutWall("programada", 2)
-	c.PublishOnly("inventario", 3) // a nadie
+	c.PublishOnly("inventory", 1, "account", "key")
+	c.PublishWithoutWall("scheduledChange", 2)
+	c.PublishOnly("inventory", 3) // a nadie
 	c.Publish("x", 4)
 	a, b, d := <-f.C, <-f.C, <-f.C
 	for i, x := range []struct {
 		e    Event
 		who  string
 		wall bool
-		yes  bool
-	}{{a, "cuenta", false, true}, {a, "llave", true, true}, {a, "otra", false, false}, {a, "", false, false}, {b, "cuenta", false, true}, {b, "llave", true, false}, {d, "otra", true, true}} {
-		if x.e.For(x.who, x.wall) != x.yes {
+		si   bool
+	}{{e: a, who: "account", wall: false, si: true}, {e: a, who: "key", wall: true, si: true}, {e: a, who: "otra", wall: false, si: false}, {e: a, who: "", wall: false, si: false}, {e: b, who: "account", wall: false, si: true}, {e: b, who: "key", wall: true, si: false}, {e: d, who: "otra", wall: true, si: true}} {
+		if x.e.Para(x.who, x.wall) != x.si {
 			t.Error(i)
 		}
 	}
@@ -121,7 +121,7 @@ func TestAKeyNotLeavesWithoutLiveToAdmin(t *testing.T) {
 	n := 0
 	for s := range 20 {
 		for range bySession {
-			if _, ok := c.Open(fmt.Sprint("sesion", s), "llave-pared", "", false, false); ok {
+			if _, ok := c.Open(fmt.Sprint("session", s), "llave-pared", "", false, false); ok {
 				n++
 			}
 		}
@@ -130,7 +130,7 @@ func TestAKeyNotLeavesWithoutLiveToAdmin(t *testing.T) {
 		t.Fatal("una llave abrió", n)
 	}
 	for s := range 60 { // cuentas no admin hasta que ya no caben
-		c.Open(fmt.Sprint("lector", s), fmt.Sprint("cuenta", s), "", true, false)
+		c.Open(fmt.Sprint("viewer", s), fmt.Sprint("account", s), "", true, false)
 	}
 	if _, ok := c.Open("admin1", "cuenta-admin", "", true, true); !ok {
 		t.Fatal("el admin se quedó sin vivo")

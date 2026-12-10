@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	header    = "X-Tonatiuh-Firma"
+	header    = "X-Tonatiuh-Signature"
 	window    = 30 * time.Second
 	maxBody   = 4 << 20
 	minKey    = 32
@@ -90,7 +90,7 @@ func (c *Client) Request(ctx context.Context, method, rpath string, data, destin
 			return err
 		}
 	}
-	p, err := http.NewRequestWithContext(ctx, method, "http://interno"+rpath, bytes.NewReader(body))
+	p, err := http.NewRequestWithContext(ctx, method, "http://internal"+rpath, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -140,13 +140,13 @@ func Require(l Key, now func() time.Time, continues http.Handler) http.Handler {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 		parts := strings.Fields(r.Header.Get(header))
 		if err != nil || len(parts) != 3 || !hmac.Equal([]byte(parts[2]), []byte(l.sum(r.Method, r.URL.RequestURI(), parts[0], parts[1], body))) {
-			Respond(w, fault.NoSession("firma", "Petición sin firma válida"))
+			Respond(w, fault.NoSession("signature", "Petición sin firma válida"))
 			return
 		}
 		t, err := strconv.ParseInt(parts[0], 10, 64)
 		a := now()
 		if d := a.Sub(time.Unix(t, 0)); err != nil || d > window || d < -window {
-			Respond(w, fault.NoSession("firma_vieja", "Petición fuera de tiempo: revisa el reloj"))
+			Respond(w, fault.NoSession("signature_old", "Petición fuera de tiempo: revisa el reloj"))
 			return
 		}
 		mu.Lock()
@@ -167,7 +167,7 @@ func Require(l Key, now func() time.Time, continues http.Handler) http.Handler {
 		}
 		mu.Unlock()
 		if repeated || full {
-			Respond(w, fault.NoSession("firma_repetida", "Petición repetida"))
+			Respond(w, fault.NoSession("signature_replayed", "Petición repetida"))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -178,10 +178,10 @@ func Require(l Key, now func() time.Time, continues http.Handler) http.Handler {
 // Responder manda datos en JSON, o un error con su formato.
 func Respond(w http.ResponseWriter, data any) {
 	w.Header().Set("Content-Type", "application/json")
-	if err, is := data.(error); is {
-		f := fault.De(err)
+	if err, es := data.(error); es {
+		f := fault.From(err)
 		if f == nil {
-			f = (&fault.Failed{HTTP: 500, Code: "interno", Message: "Error interno"}).T("error.peticion.interno")
+			f = (&fault.Failed{HTTP: 500, Code: "internal", Message: "Error interno"}).T("error.request.internal")
 		}
 		w.WriteHeader(f.HTTP)
 		data = f

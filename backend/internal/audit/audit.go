@@ -21,30 +21,30 @@ type Rule struct {
 
 // Reglas, en orden (contrato/textos, auditoria.*).
 var Rules = []Rule{
-	{"S1", "alta", "Comunidad SNMP v1 o v2c", "Una comunidad viaja en claro y quien la oiga puede usarla.", "auditoria.s1.titulo", "auditoria.s1.porque", s1},
-	{"S2", "alta", "SNMPv3 sin cifrar", "Sin «priv» se puede leer lo que se pide y lo que contesta.", "auditoria.s2.titulo", "auditoria.s2.porque", s2},
-	{"S3", "alta", "Escritura SNMP sin lista de acceso", "Cualquiera en la red puede probar esa credencial.", "auditoria.s3.titulo", "auditoria.s3.porque", s3},
-	{"S4", "alta", "La vista de escritura alcanza un puerto intocable o todo el equipo", "Quien tenga la credencial podría cortar por donde se llega al servidor o a internet.", "auditoria.s4.titulo", "auditoria.s4.porque", s4},
-	{"S5", "alta", "Entrada por Telnet", "La contraseña viaja en claro.", "auditoria.s5.titulo", "auditoria.s5.porque", s5},
-	{"S6", "alta", "Entrada remota sin lista de acceso", "Se puede intentar entrar desde cualquier aparato de la casa.", "auditoria.s6.titulo", "auditoria.s6.porque", s6},
-	{"S7", "media", "Página web sin cifrar", "La sesión de administración viaja en claro.", "auditoria.s7.titulo", "auditoria.s7.porque", s7},
-	{"S8", "alta", "Contraseña en claro o reversible", "Con la configuración en la mano se lee la contraseña.", "auditoria.s8.titulo", "auditoria.s8.porque", s8},
-	{"S9", "media", "Contraseña con un cifrado viejo", "El tipo 5 se prueba muy rápido si alguien tiene la configuración.", "auditoria.s9.titulo", "auditoria.s9.porque", s9},
-	{"S10", "alta", "Entrada sin usuario", "No se sabe quién entró: todos comparten una contraseña.", "auditoria.s10.titulo", "auditoria.s10.porque", s10},
-	{"S11", "media", "Una sesión que nunca se cierra sola", "Con exec-timeout 0 0, una consola abierta se queda abierta.", "auditoria.s11.titulo", "auditoria.s11.porque", s11},
-	{"S12", "media", "SSH versión 1 permitido", "Es vulnerable; se fija la versión 2.", "auditoria.s12.titulo", "auditoria.s12.porque", s12},
-	{"S13", "media", "Troncal con todas las VLAN", "Una troncal sin lista deja pasar también las que no hacen falta.", "auditoria.s13.titulo", "auditoria.s13.porque", withPorts(s13)},
-	{"S14", "media", "Troncal con la VLAN nativa 1", "La VLAN 1 va sin etiqueta por la troncal.", "auditoria.s14.titulo", "auditoria.s14.porque", withPorts(s14)},
-	{"S15", "media", "Puerto que negocia si es troncal", "Un aparato podría pedir ser troncal y ver otras VLAN.", "auditoria.s15.titulo", "auditoria.s15.porque", withPorts(s15)},
-	{"S16", "baja", "Equipo final sin portfast", "Tarda medio minuto en tener red al conectarse.", "auditoria.s16.titulo", "auditoria.s16.porque", withPorts(s16)},
-	{"S17", "alta", "Portfast hacia otro equipo de red", "Ahí un lazo tardaría en detenerse.", "auditoria.s17.titulo", "auditoria.s17.porque", withPorts(s17)},
-	{"S18", "media", "Portfast sin protección contra lazos", "Si alguien conecta un switch en ese puerto, no se bloquea.", "auditoria.s18.titulo", "auditoria.s18.porque", withPorts(s18)},
-	{"S19", "media", "Puerto libre prendido", "Quien se conecte ahí entra a la red de la casa.", "auditoria.s19.titulo", "auditoria.s19.porque", withPorts(s19)},
-	{"S20", "baja", "Puerto en uso sin descripción, o que no dice quién está", "Al fallar cuesta saber qué hay del otro lado.", "auditoria.s20.titulo", "auditoria.s20.porque", withPorts(s20)},
-	{"S21", "media", "Sin hora en los mensajes o sin reloj de red", "Los mensajes no se pueden ordenar con lo demás.", "auditoria.s21.titulo", "auditoria.s21.porque", s21},
-	{"S22", "media", "Mensajes que no llegan al servidor", "Sin ellos no hay incidentes ni línea de tiempo.", "auditoria.s22.titulo", "auditoria.s22.porque", s22},
-	{"S23", "baja", "Sin registro de comandos", "De un cambio hecho por consola solo se sabe que hubo uno.", "auditoria.s23.titulo", "auditoria.s23.porque", s23},
-	{"S24", "media", "Lo que corre no es lo que está guardado", "Si se va la luz se pierde lo que no se guardó.", "auditoria.s24.titulo", "auditoria.s24.porque", s24},
+	{"S1", "high", "Comunidad SNMP v1 o v2c", "Una comunidad viaja en claro y quien la oiga puede usarla.", "audit.s1.title", "audit.s1.why", s1},
+	{"S2", "high", "SNMPv3 sin cifrar", "Sin «priv» se puede leer lo que se pide y lo que contesta.", "audit.s2.title", "audit.s2.why", s2},
+	{"S3", "high", "Escritura SNMP sin lista de acceso", "Cualquiera en la red puede probar esa credencial.", "audit.s3.title", "audit.s3.why", s3},
+	{"S4", "high", "La vista de escritura alcanza un puerto intocable o todo el equipo", "Quien tenga la credencial podría cortar por donde se llega al servidor o a internet.", "audit.s4.title", "audit.s4.why", s4},
+	{"S5", "high", "Entrada por Telnet", "La contraseña viaja en claro.", "audit.s5.title", "audit.s5.why", s5},
+	{"S6", "high", "Entrada remota sin lista de acceso", "Se puede intentar entrar desde cualquier aparato de la casa.", "audit.s6.title", "audit.s6.why", s6},
+	{"S7", "medium", "Página web sin cifrar", "La sesión de administración viaja en claro.", "audit.s7.title", "audit.s7.why", s7},
+	{"S8", "high", "Contraseña en claro o reversible", "Con la configuración en la mano se lee la contraseña.", "audit.s8.title", "audit.s8.why", s8},
+	{"S9", "medium", "Contraseña con un cifrado viejo", "El tipo 5 se prueba muy rápido si alguien tiene la configuración.", "audit.s9.title", "audit.s9.why", s9},
+	{"S10", "high", "Entrada sin usuario", "No se sabe quién entró: todos comparten una contraseña.", "audit.s10.title", "audit.s10.why", s10},
+	{"S11", "medium", "Una sesión que nunca se cierra sola", "Con exec-timeout 0 0, una consola abierta se queda abierta.", "audit.s11.title", "audit.s11.why", s11},
+	{"S12", "medium", "SSH versión 1 permitido", "Es vulnerable; se fija la versión 2.", "audit.s12.title", "audit.s12.why", s12},
+	{"S13", "medium", "Troncal con todas las VLAN", "Una troncal sin lista deja pasar también las que no hacen falta.", "audit.s13.title", "audit.s13.why", withPorts(s13)},
+	{"S14", "medium", "Troncal con la VLAN nativa 1", "La VLAN 1 va sin etiqueta por la troncal.", "audit.s14.title", "audit.s14.why", withPorts(s14)},
+	{"S15", "medium", "Puerto que negocia si es troncal", "Un aparato podría pedir ser troncal y ver otras VLAN.", "audit.s15.title", "audit.s15.why", withPorts(s15)},
+	{"S16", "low", "Equipo final sin portfast", "Tarda medio minuto en tener red al conectarse.", "audit.s16.title", "audit.s16.why", withPorts(s16)},
+	{"S17", "high", "Portfast hacia otro equipo de red", "Ahí un lazo tardaría en detenerse.", "audit.s17.title", "audit.s17.why", withPorts(s17)},
+	{"S18", "medium", "Portfast sin protección contra lazos", "Si alguien conecta un switch en ese puerto, no se bloquea.", "audit.s18.title", "audit.s18.why", withPorts(s18)},
+	{"S19", "medium", "Puerto libre prendido", "Quien se conecte ahí entra a la red de la casa.", "audit.s19.title", "audit.s19.why", withPorts(s19)},
+	{"S20", "low", "Puerto en uso sin descripción, o que no dice quién está", "Al fallar cuesta saber qué hay del otro lado.", "audit.s20.title", "audit.s20.why", withPorts(s20)},
+	{"S21", "medium", "Sin hora en los mensajes o sin reloj de red", "Los mensajes no se pueden ordenar con lo demás.", "audit.s21.title", "audit.s21.why", s21},
+	{"S22", "medium", "Mensajes que no llegan al servidor", "Sin ellos no hay incidentes ni línea de tiempo.", "audit.s22.title", "audit.s22.why", s22},
+	{"S23", "low", "Sin registro de comandos", "De un cambio hecho por consola solo se sabe que hubo uno.", "audit.s23.title", "audit.s23.why", s23},
+	{"S24", "medium", "Lo que corre no es lo que está guardado", "Si se va la luz se pierde lo que no se guardó.", "audit.s24.title", "audit.s24.why", s24},
 }
 
 // Puerto es lo que se sabe de uno además de su configuración.
@@ -99,10 +99,10 @@ type Result struct {
 
 // Por qué no se sabe.
 const (
-	Factory       = "auditoria.motivo.fabrica"
-	TwoBackups    = "auditoria.motivo.dos_respaldos"
-	UnknownSees   = "auditoria.motivo.no_se_ve"
-	NotRecognized = "auditoria.motivo.no_reconocido"
+	Factory       = "audit.reason.factory"
+	TwoBackups    = "audit.reason.two_backups"
+	UnknownSees   = "audit.reason.not_visible"
+	NotRecognized = "audit.reason.not_recognized"
 )
 
 type line struct {
@@ -171,10 +171,10 @@ func Review(d Data) []Result {
 		for i := range a.h {
 			h := &a.h[i]
 			h.ID = idOf(x.ID, h.Object)
-			if slices.ContainsFunc(a.h[:i], func(or Finding) bool { return or.ID == h.ID }) { // del mismo objeto, otro renglón
+			if slices.ContainsFunc(a.h[:i], func(o Finding) bool { return o.ID == h.ID }) { // del mismo objeto, otro renglón
 				h.ID = h.ID[:min(len(h.ID), 50)] + "_" + cuts(append([]string{h.Block}, h.raw...)...)
 			}
-			for n := 2; slices.ContainsFunc(a.h[:i], func(or Finding) bool { return or.ID == h.ID }); n++ { // hasta repetido entero
+			for n := 2; slices.ContainsFunc(a.h[:i], func(o Finding) bool { return o.ID == h.ID }); n++ { // hasta repetido entero
 				h.ID = h.ID[:min(len(h.ID), 58)] + "_" + strconv.Itoa(n)
 			}
 			h.Fingerprint = fingerprint(append(append([]string{h.ID, h.Block}, h.raw...), h.Command...)...)
@@ -221,7 +221,7 @@ var warning = regexp.MustCompile(`^(?:banner \S+|menu \S+ title) (\^.|\S+)`)
 
 var shape = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 
-var weight = map[string]float64{"alta": 10, "media": 4, "baja": 1}
+var weight = map[string]float64{"high": 10, "medium": 4, "low": 1}
 
 // Cuenta de lo revisado. Lo que no se sabe y lo silenciado no cuentan. Nota nula: nada que calificar.
 func Account(l []Result, silenced func(Finding) bool) (reviewed, pass int, note *int) {
@@ -295,7 +295,7 @@ func (c *config) what(prefix string) (r []blk) {
 	return r
 }
 
-func (b blk) with(p *regexp.Regexp) (r []line) {
+func (b blk) con(p *regexp.Regexp) (r []line) {
 	for _, x := range b.inside {
 		if p.MatchString(x.t) {
 			r = append(r, x)
@@ -309,7 +309,7 @@ func (b blk) says(t string) bool {
 }
 
 // en un bloque: los renglones que fallan, o el bloque mismo si falta algo.
-func (c *config) in(b blk, object, port string, l []line, command ...string) Finding {
+func (c *config) en(b blk, object, port string, l []line, command ...string) Finding {
 	h := Finding{Object: object, Port: port, Block: b.t, Lines: c.lines(l), Missing: len(l) == 0, Command: []string{}, raw: raw(l)}
 	if len(command) > 0 {
 		h.Command = append([]string{b.t}, command...)

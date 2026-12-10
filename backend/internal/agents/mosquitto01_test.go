@@ -13,7 +13,7 @@ func TestPasswdYaclForMosquitto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	x, _ := s.De(device)
+	x, _ := s.From(device)
 	p, err := os.ReadFile(filepath.Join(folder, Passwd))
 	if err != nil || string(p) != a.User+":"+x.hash+"\n" {
 		t.Fatalf("%q %v", p, err)

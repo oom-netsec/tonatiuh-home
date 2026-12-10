@@ -112,13 +112,13 @@ func (e *fakeExecutor) Request(ctx context.Context, method, rpath string, data, 
 	bad := func(p string) error {
 		e.pins++
 		if p != pin {
-			return fault.NoSession("pin", "PIN incorrecto").T("error.pin.incorrecto")
+			return fault.NoSession("pin", "PIN incorrecto").T("error.pin.wrong")
 		}
 		return nil
 	}
-	if x, is := data.(orders.PIN); is && rpath == "/pin/fijar" {
+	if x, es := data.(orders.PIN); es && rpath == "/pin/set" {
 		if e.pinned != "" { // como el de verdad: con PIN puesto no se cambia por aquí
-			return fault.Conflict("pin_puesto", "Ya hay PIN: no se cambia desde el asistente").T("error.pin.puesto")
+			return fault.Conflict("pin_already_set", "Ya hay PIN: no se cambia desde el asistente").T("error.pin.already_set")
 		}
 		e.pinned = x.PIN
 		return nil
@@ -127,8 +127,8 @@ func (e *fakeExecutor) Request(ctx context.Context, method, rpath string, data, 
 	case orders.PIN:
 		return bad(x.PIN)
 	case orders.Action:
-		if x.Action == "apagar" && !x.Confirmed && x.Port != nil && *x.Port == "Gi0/11" {
-			return fault.ConfirmMissing("se corta internet").T("error.accion.confirmar", "aviso", "se corta internet")
+		if x.Action == "off" && !x.Confirmed && x.Port != nil && *x.Port == "Gi0/11" {
+			return fault.ConfirmMissing("se corta internet").T("error.action.confirm", "warning", "se corta internet")
 		}
 		if err := bad(x.PIN); err != nil {
 			return err
@@ -136,9 +136,9 @@ func (e *fakeExecutor) Request(ctx context.Context, method, rpath string, data, 
 		*destination.(*orders.State) = orders.State{ID: x.ID, Switch: x.Switch, Action: x.Action, Port: x.Port, Phase: orders.InProgress, Start: time.Now().UTC()}
 		return nil
 	}
-	if x, is := data.(orders.NewPermission); is {
+	if x, es := data.(orders.NewPermission); es {
 		if a, there := e.notices[x.Port]; there && !x.Confirmed {
-			return fault.ConfirmMissing("%s", a).T("error.accion.confirmar", "aviso", a)
+			return fault.ConfirmMissing("%s", a).T("error.action.confirm", "warning", a)
 		}
 		if err := bad(x.PIN); err != nil {
 			return err
@@ -148,20 +148,20 @@ func (e *fakeExecutor) Request(ctx context.Context, method, rpath string, data, 
 		*destination.(*orders.Permission) = x.Permission
 		return nil
 	}
-	if x, is := data.(orders.Plan); is {
+	if x, es := data.(orders.Plan); es {
 		if err := bad(x.PIN); err != nil {
 			return err
 		}
 		e.plan = x
-		*destination.(*orders.PlanState) = orders.PlanState{ID: x.ID, Port: x.Port, Phase: orders.InProgress, Step: "aplicando", LastsS: 30, Start: time.Now().UTC()}
+		*destination.(*orders.PlanState) = orders.PlanState{ID: x.ID, Port: x.Port, Phase: orders.InProgress, Step: "applying", LastsS: 30, Start: time.Now().UTC()}
 		return nil
 	}
 	if strings.HasSuffix(rpath, "?switch=sotano") {
 		switch d := destination.(type) {
 		case *[]orders.Available:
-			*d = []orders.Available{{Actions: []string{"guardar"}}, {Port: txt("Gi0/9"), Actions: []string{"apagar"}}, {Port: txt("Gi0/24"), Actions: []string{}, Warning: txt("Enlace con principal.casa")}}
+			*d = []orders.Available{{Actions: []string{"save"}}, {Port: txt("Gi0/9"), Actions: []string{"off"}}, {Port: txt("Gi0/24"), Actions: []string{}, Warning: txt("Enlace con principal.casa")}}
 		case *map[string]orders.Protected:
-			*d = map[string]orders.Protected{"Gi0/24": {Blocks: []string{"apagar"}, Warning: "Enlace con principal.casa", Link: "principal.casa"}}
+			*d = map[string]orders.Protected{"Gi0/24": {Blocks: []string{"off"}, Warning: "Enlace con principal.casa", Link: "main.home"}}
 		}
 		return nil
 	}
@@ -169,19 +169,19 @@ func (e *fakeExecutor) Request(ctx context.Context, method, rpath string, data, 
 	case *[]string: // GET /switches
 		*d = append([]string{"switch"}, e.others...)
 	case *orders.PlanState:
-		*d = orders.PlanState{ID: e.plan.ID, Port: e.plan.Port, Phase: orders.InProgress, Step: "aplicando"}
+		*d = orders.PlanState{ID: e.plan.ID, Port: e.plan.Port, Phase: orders.InProgress, Step: "applying"}
 		if e.ends != nil {
 			e.ends(e.plan, d)
 		}
 	case *[]orders.Available:
-		*d = []orders.Available{{Actions: []string{"guardar"}}, {Port: txt("Gi0/9"), Actions: []string{"apagar"}, Schedulable: []string{"apagar", "bounce"}}}
+		*d = []orders.Available{{Actions: []string{"save"}}, {Port: txt("Gi0/9"), Actions: []string{"off"}, Schedulable: []string{"off", "bounce"}}}
 		for p, a := range e.notices {
-			*d = append(*d, orders.Available{Port: txt(p), Actions: []string{"apagar"}, Schedulable: []string{"apagar", "bounce"}, Warning: txt(a)})
+			*d = append(*d, orders.Available{Port: txt(p), Actions: []string{"off"}, Schedulable: []string{"off", "bounce"}, Warning: txt(a)})
 		}
 	case *map[string]orders.Protected:
-		*d = map[string]orders.Protected{"Gi0/13": {Blocks: []string{"apagar"}, Warning: "x"}}
+		*d = map[string]orders.Protected{"Gi0/13": {Blocks: []string{"off"}, Warning: "x"}}
 	case *orders.State:
-		*d = orders.State{ID: rpath[len("/acciones/"):], Action: "apagar", Phase: orders.Done, After: txt("apagado")}
+		*d = orders.State{ID: rpath[len("/actions/"):], Action: "off", Phase: orders.Done, After: txt("off")}
 	}
 	return nil
 }
@@ -206,7 +206,7 @@ func (r *fakeCollector) Request(_ context.Context, m, rpath string, data, destin
 	if r.err != nil {
 		return r.err
 	}
-	if d, is := destination.(*[]byte); is {
+	if d, es := destination.(*[]byte); es {
 		*d = []byte("\x89PNG")
 	}
 	switch d := destination.(type) {
@@ -217,10 +217,10 @@ func (r *fakeCollector) Request(_ context.Context, m, rpath string, data, destin
 	case *collector.Test:
 		*d = r.connectorTest
 	}
-	if c, is := data.(map[string]any); is && strings.HasSuffix(rpath, "/probar") && strings.HasPrefix(rpath, "/conectores/") {
+	if c, es := data.(map[string]any); es && strings.HasSuffix(rpath, "/test") && strings.HasPrefix(rpath, "/connectors/") {
 		r.tested = append(r.tested, c)
 	}
-	if c, is := data.(map[string]*string); is && rpath == "/conectores/secretos" {
+	if c, es := data.(map[string]*string); es && rpath == "/connectors/secrets" {
 		r.secrets = append(r.secrets, c)
 		if r.assigned == nil {
 			r.assigned = map[string]bool{}
@@ -229,13 +229,13 @@ func (r *fakeCollector) Request(_ context.Context, m, rpath string, data, destin
 			r.assigned[n] = v != nil
 		}
 	}
-	if d, is := destination.(*[]collector.ConnectorState); is {
+	if d, es := destination.(*[]collector.ConnectorState); es {
 		*d = r.connectors
 	}
-	if d, is := destination.(*wsd.Result); is {
+	if d, es := destination.(*wsd.Result); es {
 		*d = r.wsd
 	}
-	if d, is := destination.(*home.Result); is {
+	if d, es := destination.(*home.Result); es {
 		r.testedOne = append(r.testedOne, data.(home.Test))
 		*d = r.test
 	}
@@ -249,7 +249,7 @@ type bench struct {
 	settings  string // carpeta de ajustes.json (0.1)
 	s         *Server
 	h         http.Handler
-	eg        *fakeExecutor
+	ej        *fakeExecutor
 	re        *fakeCollector
 	bit       *auditlog.AuditLog
 	cookie    map[string]string // rol → cookie
@@ -282,7 +282,7 @@ func newBench(t *testing.T) *bench {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	d := t.TempDir()
-	b := &bench{t: t, eg: &fakeExecutor{}, re: &fakeCollector{}, cookie: map[string]string{}}
+	b := &bench{t: t, ej: &fakeExecutor{}, re: &fakeCollector{}, cookie: map[string]string{}}
 	open := func(n string, op bool) *db.Base {
 		m := migrations.Series
 		if op {
@@ -297,7 +297,7 @@ func newBench(t *testing.T) *bench {
 	}
 	op, se := open("o.db", true), open("s.db", false)
 	b.op = op
-	b.bit = auditlog.New(op, filepath.Join(d, "ancla"), b.now)
+	b.bit = auditlog.New(op, filepath.Join(d, "anchor"), b.now)
 	ses, err := sessions.New(ctx, op, b.bit, b.now)
 	if err != nil {
 		t.Fatal(err)
@@ -316,18 +316,18 @@ func newBench(t *testing.T) *bench {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(d, "ca.der"), []byte("CA de prueba"), 0o644)
-	b.s, err = New(Config{Hosts: []string{host, "192.0.2.61"}, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Timezone: time.UTC, Syslog: filepath.Join(d, "syslog"), Version: "prueba", Commit: "abc", Now: b.now, Data: d, Notices: filepath.Join(d, "avisos"), CA: filepath.Join(d, "ca.der"), Settings: filepath.Join(d, "ajustes")}, log)
-	b.settings = filepath.Join(d, "ajustes")
+	b.s, err = New(Config{Hosts: []string{host, "192.0.2.61"}, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Timezone: time.UTC, Syslog: filepath.Join(d, "syslog"), Version: "test", Commit: "abc", Now: b.now, Data: d, Notices: filepath.Join(d, "notices"), CA: filepath.Join(d, "ca.der"), Settings: filepath.Join(d, "settings")}, log)
+	b.settings = filepath.Join(d, "settings")
 	os.MkdirAll(b.settings, 0o750)
 	b.data = d
 	if err != nil {
 		t.Fatal(err)
 	}
 	c, end := context.WithCancel(ctx)
-	ac := actions.New(c, b.eg, op, b.bit, b.now, log, func(orders.State) {})
+	ac := actions.New(c, b.ej, op, b.bit, b.now, log, func(orders.State) {})
 	t.Cleanup(func() { end(); ac.Wait() })
 	b.s.Sessions, b.s.Book, b.s.Inventory, b.s.Series, b.s.LiveHub, b.s.Events, b.s.Actions, b.s.Collector, b.s.OUI = ses, b.bit, inv, his, b.v, b.center, ac, b.re, oui.New("")
-	b.s.Backups = backups.New(filepath.Join(d, "respaldos"), op, b.bit, b.now, log,
+	b.s.Backups = backups.New(filepath.Join(d, "backups"), op, b.bit, b.now, log,
 		map[string]backups.Source{"switch": func(context.Context) ([]byte, error) { return []byte(cfg), nil }},
 		map[string]backups.Source{"switch": func(context.Context) ([]byte, error) { return []byte(cfg), nil }})
 	b.s.Sets = panels.New(op, b.bit)
@@ -339,7 +339,7 @@ func newBench(t *testing.T) *bench {
 	}
 	b.s.Software.Match, b.s.Software.Name = b.s.Match, b.s.Online
 	b.s.Blocks = blocks.New(c, op, b.bit, ac, b.now, log)
-	agentsFolder := filepath.Join(d, "agentes")
+	agentsFolder := filepath.Join(d, "agents")
 	b.agents = agentsFolder
 	os.MkdirAll(agentsFolder, 0o700)
 	if b.s.Agents, err = agents.New(c, op, b.bit, agentsFolder, b.now); err != nil {
@@ -360,20 +360,20 @@ func newBench(t *testing.T) *bench {
 	}
 	for _, u := range []string{sessions.Admin, sessions.Viewer} {
 		p := keyName
-		if _, err := ses.Create(ctx, sessions.Data{User: u, Name: u, Role: u, Password: &p}, "prueba", "127.0.0.1"); err != nil {
+		if _, err := ses.Create(ctx, sessions.Data{User: u, Name: u, Role: u, Password: &p}, "test", "127.0.0.1"); err != nil {
 			t.Fatal(err)
 		}
-		_, g, err := ses.Login(ctx, u, keyName, "192.0.2.9", "prueba")
+		_, g, err := ses.Login(ctx, u, keyName, "192.0.2.9", "test")
 		if err != nil {
 			t.Fatal(err)
 		}
 		b.cookie[u] = g
 	}
-	_, b.wall, err = ses.CreateKey(ctx, "Sala", "", "prueba", "127.0.0.1")
+	_, b.wall, err = ses.CreateKey(ctx, "Sala", "", "test", "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, b.cookie[sessions.Wall], err = ses.WallLogin(ctx, b.wall, "192.0.2.10", "prueba"); err != nil {
+	if _, b.cookie[sessions.Wall], err = ses.WallLogin(ctx, b.wall, "192.0.2.10", "test"); err != nil {
 		t.Fatal(err)
 	}
 	return b
@@ -389,7 +389,7 @@ func (b *bench) ask(p req) *httptest.ResponseRecorder {
 	b.t.Helper()
 	var r io.Reader
 	if p.body != nil {
-		if t, is := p.body.(string); is {
+		if t, es := p.body.(string); es {
 			r = strings.NewReader(t)
 		} else {
 			j, err := json.Marshal(p.body)
@@ -425,9 +425,7 @@ func (b *bench) ask(p req) *httptest.ResponseRecorder {
 }
 
 func exact(t *testing.T, method string, parts []string) bool {
-	return slices.ContainsFunc(all(t), func(or operations) bool {
-		return or.rpath.Method == method && or.rpath.Path == strings.Join(parts, "/")
-	})
+	return slices.ContainsFunc(all(t), func(o operations) bool { return o.rpath.Method == method && o.rpath.Path == strings.Join(parts, "/") })
 }
 
 // de toda operación: la forma, la sesión, el permiso, el ritmo y un error propio (contrato/README.md).
@@ -437,19 +435,19 @@ var fromAll = []int{400, 401, 403, 429, 500}
 func (b *bench) reviewCode(q *http.Request, code int) {
 	b.t.Helper()
 	parts := strings.Split(strings.TrimPrefix(q.URL.EscapedPath(), prefix), "/")
-	for _, or := range all(b.t) {
-		l := strings.Split(or.rpath.Path, "/")
-		equal := or.rpath.Method == q.Method && len(l) == len(parts)
+	for _, o := range all(b.t) {
+		l := strings.Split(o.rpath.Path, "/")
+		equal := o.rpath.Method == q.Method && len(l) == len(parts)
 		for i := 0; equal && i < len(l); i++ {
 			equal = strings.HasPrefix(l[i], "{") || l[i] == parts[i]
 		}
-		if !equal || strings.Contains(or.rpath.Path, "{") && exact(b.t, q.Method, parts) {
+		if !equal || strings.Contains(o.rpath.Path, "{") && exact(b.t, q.Method, parts) {
 			continue
 		}
-		if slices.Contains(fromAll, code) || or.rpath.Operation.Responses.Status(code) != nil {
+		if slices.Contains(fromAll, code) || o.rpath.Operation.Responses.Status(code) != nil {
 			return
 		}
-		b.t.Errorf("%s %s contestó %d y el contrato no lo dice", or.id, q.URL.Path, code)
+		b.t.Errorf("%s %s contestó %d y el contrato no lo dice", o.id, q.URL.Path, code)
 		return
 	}
 }
@@ -471,11 +469,11 @@ func (b *bench) reviewTexts(w *httptest.ResponseRecorder) {
 	view = func(x any) {
 		switch x := x.(type) {
 		case []any:
-			for _, and := range x {
-				view(and)
+			for _, y := range x {
+				view(y)
 			}
 		case map[string]any:
-			l, _ := x["textos"].(map[string]any)
+			l, _ := x["texts"].(map[string]any)
 			for k, v := range l {
 				j, _ := json.Marshal(v)
 				var t texts.Text
@@ -486,12 +484,12 @@ func (b *bench) reviewTexts(w *httptest.ResponseRecorder) {
 				}
 				field, _, _ := strings.Cut(k, ".")
 				var err error
-				switch is := x[field].(type) {
+				switch es := x[field].(type) {
 				case string:
-					err = catalog.Same(fromJSON(l), map[string]string{field: is})
+					err = catalog.Same(fromJSON(l), map[string]string{field: es})
 				case []any:
-					if i, e := strconv.Atoi(k[len(field)+1:]); e != nil || i >= len(is) || !catalog.Says(is[i].(string), t) {
-						err = fmt.Errorf("%v", is)
+					if i, e := strconv.Atoi(k[len(field)+1:]); e != nil || i >= len(es) || !catalog.Says(es[i].(string), t) {
+						err = fmt.Errorf("%v", es)
 					}
 				default:
 					err = errors.New("sin su campo")
@@ -500,15 +498,15 @@ func (b *bench) reviewTexts(w *httptest.ResponseRecorder) {
 					b.t.Errorf("textos.%s: %v", k, err)
 				}
 			}
-			for k, and := range x {
-				if k != "textos" {
-					view(and)
+			for k, y := range x {
+				if k != "texts" {
+					view(y)
 				}
 			}
 		}
 	}
 	view(x)
-	if m, _ := x.(map[string]any); w.Code >= 400 && m["textos"] == nil {
+	if m, _ := x.(map[string]any); w.Code >= 400 && m["texts"] == nil {
 		b.t.Errorf("error sin textos: %d %s", w.Code, w.Body)
 	}
 }
@@ -539,34 +537,34 @@ func code(w *httptest.ResponseRecorder) string {
 func (b *bench) fill() map[string]string {
 	b.t.Helper()
 	if err := b.s.Inventory.Import(ctx, inventory.Actor{Who: "p", Since: "127.0.0.1"}, inventory.Import{
-		Network: inventory.Network{Prefix: "192.0.2.0/24", DHCPSince: "192.0.2.71", Until: 80}, Diagram: inventory.Diagram{ID: "principal", Title: "x", Nodes: []inventory.Node{}, Groups: []inventory.Group{}},
-		Floors: []inventory.Floor{{ID: "pb", Title: "Planta <baja>", HeightCm: 260, Walls: [][]float64{{0, 0, 800, 0, 800, 1000}}, Rooms: []inventory.Room{{Name: "Sala & más", Width: 10, Background: 10, Color: "#dbeafe", Points: [][]float64{{0, 0}, {10, 0}, {10, 10}, {5, 12}, {0, 10}}}, {Name: "Patio", Color: "\"><script>", Width: 300, Background: 300, Note: "sin <techo>"}}, Drawing: inventory.Drawing{Stairs: [][]float64{{0, 0}, {5, 0}, {5, 5}}, NameStairs: "a", In: [][]float64{{1, 2}, {3, 2}}}}}}); err != nil {
+		Network: inventory.Network{Prefix: "192.0.2.0/24", DHCPSince: "192.0.2.71", Until: 80}, Diagram: inventory.Diagram{ID: "main", Title: "x", Nodes: []inventory.Node{}, Groups: []inventory.Group{}},
+		Floors: []inventory.Floor{{ID: "pb", Title: "Planta <baja>", HeightCm: 260, Walls: [][]float64{{0, 0, 800, 0, 800, 1000}}, Rooms: []inventory.Room{{Name: "Sala & más", Width: 10, Depth: 10, Color: "#dbeafe", Points: [][]float64{{0, 0}, {10, 0}, {10, 10}, {5, 12}, {0, 10}}}, {Name: "Patio", Color: "\"><script>", Width: 300, Depth: 300, Note: "sin <techo>"}}, Drawing: inventory.Drawing{Stairs: [][]float64{{0, 0}, {5, 0}, {5, 5}}, NameStairs: "a", Entrance: [][]float64{{1, 2}, {3, 2}}}}}}); err != nil {
 		b.t.Fatal(err)
 	}
 	r := map[string]string{}
 	enroll := func(name, typ string, n int, extra map[string]any) {
-		c := map[string]any{"nombre": name, "tipo": typ, "macs": []string{mac(n)}, "lugar": map[string]any{"piso": "pb", "x": 10 * n, "y": 20, "angulo": nil, "etiqueta": nil}}
+		c := map[string]any{"name": name, "type": typ, "macs": []string{mac(n)}, "location": map[string]any{"floor": "pb", "x": 10 * n, "y": 20, "angle": nil, "label": nil}}
 		for k, v := range extra {
 			c[k] = v
 		}
 		var e struct{ Id string }
-		b.good(req{method: "POST", rpath: "/api/v1/equipos", role: "admin", body: c}, &e)
+		b.good(req{method: "POST", rpath: "/api/v1/devices", role: "admin", body: c}, &e)
 		r[name] = e.Id
 	}
 	role := func(ap any, presence bool, rule any) map[string]any {
-		return map[string]any{"rolRed": map[string]any{"emisorSyslog": false, "presencia": presence, "puntoFijo": !presence, "ap": ap, "regla": rule}}
+		return map[string]any{"networkRole": map[string]any{"syslogSender": false, "presence": presence, "fixedPoint": !presence, "ap": ap, "rule": rule}}
 	}
 	enroll("Switch", "switch", 2, role(nil, false, "switch"))
 	enroll("AP Norte", "ap", 4, role("Norte", false, nil))
 	enroll("Teléfono", "telefono", 1, role(nil, true, nil))
-	enroll("PC", "computadora", 5, role(nil, false, "computadora"))
-	enroll("HP", "impresora", 6, role(nil, false, "impresora"))
-	enroll("3D", "impresora3d", 7, nil)
+	enroll("PC", "computer", 5, role(nil, false, "computer"))
+	enroll("HP", "printer", 6, role(nil, false, "printer"))
+	enroll("3D", "printer3d", 7, nil)
 	enroll("Router", "router", 8, nil)
-	enroll("DVR", "dvr", 9, map[string]any{"flujos": []any{map[string]any{"tipo": "dahua", "canal": 1, "secreto": "falta"}, map[string]any{"tipo": "dahua", "canal": 2, "secreto": "falta"}}})
+	enroll("DVR", "dvr", 9, map[string]any{"streams": []any{map[string]any{"type": "dahua", "channel": 1, "secret": "missing"}, map[string]any{"type": "dahua", "channel": 2, "secret": "missing"}}})
 	n := func(v int64) *int64 { return &v }
 	f := func(v float64) *float64 { return &v }
-	k, yes := func(v int) *int { return &v }, true
+	k, si := func(v int) *int { return &v }, true
 	batch := func(source string, d any, ago time.Duration) {
 		j, _ := json.Marshal(d)
 		if _, err := b.v.Receive(ctx, reading.Batch{Source: source, When: b.now().Add(-ago), EveryS: 60, Data: j}); err != nil {
@@ -574,10 +572,10 @@ func (b *bench) fill() map[string]string {
 		}
 	}
 	for _, ago := range []time.Duration{2 * time.Minute, time.Minute, 0} {
-		batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(1), IP: "192.0.2.100", AP: "Norte", SSID: "red", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30, Mbps: 300},
-			{MAC: mac(40), AP: "Norte", SSID: "red", Band: "2.4 GHz", Channel: 6, RSSI: -70}}, APs: []reading.AP{{Name: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Model: "EJ", Radios: []reading.Radio{{Band: "5 GHz", Channel: k(36), On: true, ChannelUse: k(10), Stations: k(1)}, {Band: "2.4 GHz"}}}}}, ago)
-		p := reading.Port{Port: "Gi0/9", N: 9, Description: "DVR", State: "arriba", Mbps: 100, Duplex: "full", VLAN: k(1), InBps: n(1000), OutBps: n(2000), Errors: n(0), Discards: n(0), Seconds: 60,
-			PoE: &reading.PoE{State: "entregando", Class: 4, Watts: 9.5}, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}, ChangeAgoS: n(5)}
+		batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(1), IP: "192.0.2.100", AP: "Norte", SSID: "network", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30, Mbps: 300},
+			{MAC: mac(40), AP: "Norte", SSID: "network", Band: "2.4 GHz", Channel: 6, RSSI: -70}}, APs: []reading.AP{{Name: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Model: "EJ", Radios: []reading.Radio{{Band: "5 GHz", Channel: k(36), On: true, ChannelUse: k(10), Stations: k(1)}, {Band: "2.4 GHz"}}}}}, ago)
+		p := reading.Port{Port: "Gi0/9", N: 9, Description: "DVR", State: "up", Mbps: 100, Duplex: "full", VLAN: k(1), InBps: n(1000), OutBps: n(2000), Errors: n(0), Discards: n(0), Seconds: 60,
+			PoE: &reading.PoE{State: "delivering", Class: 4, Watts: 9.5}, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}, ChangeAgoS: n(5)}
 		q := p
 		q.Port, q.N, q.Neighbor, q.MACs = "Gi0/5", 5, &reading.CDPNeighbor{Name: "NORTE"}, []reading.MACPort{}
 		z := p
@@ -588,21 +586,21 @@ func (b *bench) fill() map[string]string {
 	batch(reading.Neighbors, []reading.Neighbor{{MAC: mac(50), SSID: "ajena", RSSI: -60, AP: "Norte", Band: "2.4 GHz", Channel: 6}}, 0)
 	batch(reading.Speed, reading.SpeedData{DownloadMbps: 95, UploadMbps: 90}, 0)
 	batch(reading.Usage, reading.UsageData{DownloadBps: 1e6, UploadBps: 2e5}, 0)
-	batch(reading.PC, reading.PCData{MAC: mac(5), CPU: f(2), RAM: f(20), Disk: f(5), OnH: f(5), SSH: &yes, Read: b.now().UTC()}, 0)
-	batch(reading.Printer, reading.PrinterData{Versions: []reading.Version{{IP: "192.0.2.6", Version: "1", Source: "ipp", Read: b.now()}}, IP: "192.0.2.76", State: "lista", Inks: []reading.Ink{{Color: "negro", Percentage: k(80)}, {Color: "cian"}}}, 0)
-	batch(reading.Bambu, reading.BambuData{Online: true, State: "imprimiendo", Progress: f(42), Cover: true, Light: &yes, AMS: []reading.Tray{{Tray: 1, Material: "PLA", Color: "#ff0000", Active: true}}, Errors: []string{}, Nozzle: &reading.Temperature{Current: 1, Target: 2}}, 0)
-	batch(reading.Host, reading.HostData{Versions: []reading.Version{{Version: "6.6", Source: "sistema", Read: b.now()}}, Temperature: new(50.0), DiskPct: 10, RAMPct: 20, Load: .5, OnH: 3}, 0)
+	batch(reading.PC, reading.PCData{MAC: mac(5), CPU: f(2), RAM: f(20), Disk: f(5), OnH: f(5), SSH: &si, Read: b.now().UTC()}, 0)
+	batch(reading.Printer, reading.PrinterData{Versions: []reading.Version{{IP: "192.0.2.6", Version: "1", Source: "ipp", Read: b.now()}}, IP: "192.0.2.76", State: "list", Inks: []reading.Ink{{Color: "negro", Percentage: k(80)}, {Color: "cian"}}}, 0)
+	batch(reading.Bambu, reading.BambuData{Online: true, State: "printing", Progress: f(42), Cover: true, Light: &si, AMS: []reading.Tray{{Tray: 1, Material: "PLA", Color: "#ff0000", Active: true}}, Errors: []string{}, Nozzle: &reading.Temperature{Current: 1, Target: 2}}, 0)
+	batch(reading.Host, reading.HostData{Versions: []reading.Version{{Version: "6.6", Source: "system", Read: b.now()}}, Temperature: new(50.0), DiskPct: 10, RAMPct: 20, Load: .5, OnH: 3}, 0)
 	batch(reading.Cameras, []reading.CameraData{{Stream: r["DVR"] + "-1", OK: true, Codec: "h264"}, {Stream: r["DVR"] + "-2"}}, 0)
 	batch(reading.Probes, []reading.Probe{{Device: r["Switch"], OK: true, LatencyMs: f(1)}, {Device: r["HP"], OK: true}, {Device: r["Router"], OK: true}}, 0)
 	if err := b.s.Series.Empty(ctx, true); err != nil {
 		b.t.Fatal(err)
 	}
 	var e struct{ Backup struct{ Id string } }
-	b.good(req{method: "POST", rpath: "/api/v1/respaldos/switch", role: "admin"}, &e)
-	r["respaldo"] = e.Backup.Id
+	b.good(req{method: "POST", rpath: "/api/v1/backups/switch", role: "admin"}, &e)
+	r["backup"] = e.Backup.Id
 	var a struct{ Id string }
-	b.good(req{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"accion": "apagar", "puerto": "Gi0/9"}, cab: map[string]string{"X-Pin": pin}}, &a)
-	r["accion"] = a.Id
+	b.good(req{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9"}, cab: map[string]string{"X-Pin": pin}}, &a)
+	r["action"] = a.Id
 	b.s.Actions.Wait()
 	if c, x := b.background("pb", pngWithMetadata(b.t)); c != 200 { // 0.2: que el fondo de pb tenga qué contestar
 		b.t.Fatal(c, x)
@@ -611,16 +609,16 @@ func (b *bench) fill() map[string]string {
 }
 
 // rutaDe pone ids reales en una ruta del contrato.
-func pathOf(or operations, ids map[string]string) string {
-	p := map[string]string{"equipo": ids["DVR"], "piso": "pb", "diagrama": "principal", "puerto": "Gi0%2F9", "clave": "sw.cpu", "respaldo": ids["respaldo"], "accion": ids["accion"], "camara": ids["DVR"] + "-1",
-		"enlace": "x", "usuario": "x", "sesion": "x", "llave": "x", "revision": "x", "mes": "2026-11", "cambio": ids["accion"]}
-	if strings.HasPrefix(or.rpath.Path, "/respaldos") {
-		p["equipo"] = "switch"
+func pathOf(o operations, ids map[string]string) string {
+	p := map[string]string{"device": ids["DVR"], "floor": "pb", "diagram": "main", "port": "Gi0%2F9", "key": "sw.cpu", "backup": ids["backup"], "action": ids["action"], "camera": ids["DVR"] + "-1",
+		"link": "x", "user": "x", "session": "x", "revision": "x", "month": "2026-11", "change": ids["action"]}
+	if strings.HasPrefix(o.rpath.Path, "/backups") {
+		p["device"] = "switch"
 	}
-	if or.id == "expediente" || or.id == "presenciaLinea" {
-		p["equipo"] = ids["Teléfono"]
+	if o.id == "record" || o.id == "presenceTimeline" {
+		p["device"] = ids["Teléfono"]
 	}
-	r := or.rpath.Path
+	r := o.rpath.Path
 	for k, v := range p {
 		if v == "" {
 			v = "x"
@@ -629,12 +627,12 @@ func pathOf(or operations, ids map[string]string) string {
 	}
 	r = strings.ReplaceAll(r, "{mac}", mac(40))
 	q := url.Values{}
-	for _, x := range or.rpath.Operation.Parameters {
+	for _, x := range o.rpath.Operation.Parameters {
 		if x.Value.In == "query" && x.Value.Required {
-			q.Set(x.Value.Name, map[string]string{"q": "02:00", "viejo": ids["DVR"], "mac": mac(40), "cuando": time.Now().UTC().Format(time.RFC3339), "a": ids["respaldo"], "b": ids["respaldo"], "confirmo": "si", "respaldo": ids["respaldo"]}[x.Value.Name])
+			q.Set(x.Value.Name, map[string]string{"q": "02:00", "old": ids["DVR"], "mac": mac(40), "when": time.Now().UTC().Format(time.RFC3339), "a": ids["backup"], "b": ids["backup"], "confirm": "yes", "backup": ids["backup"]}[x.Value.Name])
 		}
 	}
-	if or.id == "compararPuertos" {
+	if o.id == "comparePorts" {
 		q.Set("a", "Gi0/1")
 		q.Set("b", "Gi0/2")
 	}
@@ -652,8 +650,8 @@ func all(t *testing.T) []operations {
 		t.Fatal(err)
 	}
 	var r []operations
-	for _, or := range ops {
-		r = append(r, or)
+	for _, o := range ops {
+		r = append(r, o)
 	}
 	sort.Slice(r, func(i, j int) bool { return r[i].id < r[j].id })
 	return r
@@ -668,35 +666,35 @@ func TestMatrixOfRoles(t *testing.T) {
 	}
 	ids := map[string]string{"DVR": "0197a000-0000-7000-8000-000000000001"}
 	n := 0
-	for _, or := range ops {
+	for _, o := range ops {
 		for _, role := range []string{"", sessions.Viewer, sessions.Wall, sessions.Admin} {
-			if or.id == "eventosVivos" && slices.Contains(or.roles, role) {
+			if o.id == "liveEvents" && slices.Contains(o.roles, role) {
 				continue // abierto para siempre: tiene su prueba
 			}
-			if or.id == "salir" && role != "" {
+			if o.id == "logout" && role != "" {
 				continue // cerraría la sesión de la matriz: tiene su prueba
 			}
-			w := b.ask(req{method: or.rpath.Method, rpath: pathOf(or, ids), role: role})
+			w := b.ask(req{method: o.rpath.Method, rpath: pathOf(o, ids), role: role})
 			n++
-			allowed := slices.Contains(or.roles, public) || slices.Contains(or.roles, role)
+			allowed := slices.Contains(o.roles, public) || slices.Contains(o.roles, role)
 			c := code(w)
 			switch {
-			case allowed && (c == "sin_sesion" || c == "sin_permiso"):
-				t.Errorf("%s como %q: %d %s", or.id, role, w.Code, c)
-			case allowed && or.pin && (w.Code != 401 || c != "pin"):
-				t.Errorf("%s sin PIN: %d %s", or.id, w.Code, c)
-			case !allowed && role == "" && (w.Code != 401 || c != "sin_sesion"):
-				t.Errorf("%s sin sesión: %d %s", or.id, w.Code, c)
-			case !allowed && role != "" && (w.Code != 403 || c != "sin_permiso"):
-				t.Errorf("%s como %s: %d %s", or.id, role, w.Code, c)
+			case allowed && (c == "no_session" || c == "no_permission"):
+				t.Errorf("%s como %q: %d %s", o.id, role, w.Code, c)
+			case allowed && o.pin && (w.Code != 401 || c != "pin"):
+				t.Errorf("%s sin PIN: %d %s", o.id, w.Code, c)
+			case !allowed && role == "" && (w.Code != 401 || c != "no_session"):
+				t.Errorf("%s sin sesión: %d %s", o.id, w.Code, c)
+			case !allowed && role != "" && (w.Code != 403 || c != "no_permission"):
+				t.Errorf("%s como %s: %d %s", o.id, role, w.Code, c)
 			}
 			if w.Code >= 500 && w.Code != 503 {
-				t.Errorf("%s como %q: %d %s", or.id, role, w.Code, w.Body)
+				t.Errorf("%s como %q: %d %s", o.id, role, w.Code, w.Body)
 			}
 		}
 	}
-	if n < 350 || b.eg.pins != 0 {
-		t.Fatal(n, b.eg.pins)
+	if n < 350 || b.ej.pins != 0 {
+		t.Fatal(n, b.ej.pins)
 	}
 }
 
@@ -704,24 +702,24 @@ func TestMatrixOfRoles(t *testing.T) {
 func TestNoneReadingWaitToADevice(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
-	b.eg.mu.Lock()
-	b.eg.mute = true
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	b.ej.mute = true
+	b.ej.mu.Unlock()
 	go b.s.Actions.Refresh() // y alguien ya está preguntando
 	n := 0
-	for _, or := range all(t) {
+	for _, o := range all(t) {
 		b.mu.Lock()
 		b.skew += 3 * time.Minute // nada de lo recordado sirve ya
 		b.mu.Unlock()
 		// el flujo queda abierto; la portada de la impresora se baja al pedirla
-		if or.rpath.Method != "GET" || or.id == "eventosVivos" || or.id == "portadaBambu" {
+		if o.rpath.Method != "GET" || o.id == "liveEvents" || o.id == "bambuCover" {
 			continue
 		}
 		n++
 		ini := time.Now()
-		w := b.ask(req{method: "GET", rpath: pathOf(or, ids), role: "admin", cab: map[string]string{"X-Pin": pin}})
+		w := b.ask(req{method: "GET", rpath: pathOf(o, ids), role: "admin", cab: map[string]string{"X-Pin": pin}})
 		if d := time.Since(ini); d > 2*time.Second {
-			t.Errorf("%s tardó %v (%d)", or.id, d.Round(time.Millisecond), w.Code)
+			t.Errorf("%s tardó %v (%d)", o.id, d.Round(time.Millisecond), w.Code)
 		}
 	}
 	if n < 40 {
@@ -730,7 +728,7 @@ func TestNoneReadingWaitToADevice(t *testing.T) {
 	var p struct {
 		Port struct{ Protected *struct{ Blocks []string } }
 	}
-	b.good(req{method: "GET", rpath: prefix + "/red/switch/puertos/Gi0%2F13", role: "lector"}, &p)
+	b.good(req{method: "GET", rpath: prefix + "/network/switch/ports/Gi0%2F13", role: "viewer"}, &p)
 	if p.Port.Protected == nil {
 		t.Error("un puerto protegido no deja de verse protegido porque el switch no conteste")
 	}
@@ -741,14 +739,14 @@ func TestViewerNotChangesNothing(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
 	before := b.snapshot()
-	for _, or := range all(t) {
-		if or.rpath.Method == "GET" || slices.Contains(or.roles, public) || slices.Contains(or.roles, sessions.Viewer) {
+	for _, o := range all(t) {
+		if o.rpath.Method == "GET" || slices.Contains(o.roles, public) || slices.Contains(o.roles, sessions.Viewer) {
 			continue
 		}
 		for _, role := range []string{sessions.Viewer, sessions.Wall} {
-			w := b.ask(req{method: or.rpath.Method, rpath: pathOf(or, ids), role: role, body: map[string]any{"nombre": "x", "tipo": "tv", "accion": "guardar"}, cab: map[string]string{"X-Pin": pin}})
+			w := b.ask(req{method: o.rpath.Method, rpath: pathOf(o, ids), role: role, body: map[string]any{"name": "x", "type": "tv", "action": "save"}, cab: map[string]string{"X-Pin": pin}})
 			if w.Code != 403 {
-				t.Errorf("%s como %s: %d", or.id, role, w.Code)
+				t.Errorf("%s como %s: %d", o.id, role, w.Code)
 			}
 		}
 	}
@@ -765,12 +763,12 @@ func (b *bench) snapshot() string {
 }
 
 // conforme: la respuesta tiene la forma exacta del contrato.
-func (b *bench) as(or operations, rpath string, w *httptest.ResponseRecorder) {
+func (b *bench) as(o operations, rpath string, w *httptest.ResponseRecorder) {
 	b.t.Helper()
 	q := httptest.NewRequest("GET", "http://"+host+rpath, nil)
-	if err := openapi3filter.ValidateResponse(ctx, &openapi3filter.ResponseValidationInput{RequestValidationInput: &openapi3filter.RequestValidationInput{Request: q, Route: or.rpath}, Status: 200, Header: w.Header(),
+	if err := openapi3filter.ValidateResponse(ctx, &openapi3filter.ResponseValidationInput{RequestValidationInput: &openapi3filter.RequestValidationInput{Request: q, Route: o.rpath}, Status: 200, Header: w.Header(),
 		Body: io.NopCloser(bytes.NewReader(w.Body.Bytes())), Options: &openapi3filter.Options{IncludeResponseStatus: true, ExcludeResponseBody: !strings.Contains(w.Header().Get("Content-Type"), "json") || strings.Contains(w.Header().Get("Content-Type"), "ndjson")}}); err != nil {
-		b.t.Errorf("%s: %.600v", or.id, err)
+		b.t.Errorf("%s: %.600v", o.id, err)
 	}
 }
 
@@ -783,28 +781,28 @@ func TestResponsesPassContract(t *testing.T) {
 			ids = b.fill()
 		}
 		n := 0
-		for _, or := range all(t) {
-			if or.rpath.Method != "GET" || or.id == "eventosVivos" {
+		for _, o := range all(t) {
+			if o.rpath.Method != "GET" || o.id == "liveEvents" {
 				continue
 			}
 			role := "admin"
-			if !slices.Contains(or.roles, role) { // lo de la pared
-				role = or.roles[0]
+			if !slices.Contains(o.roles, role) { // lo de la pared
+				role = o.roles[0]
 			}
-			w := b.ask(req{method: "GET", rpath: pathOf(or, ids), role: role, cab: map[string]string{"X-Pin": pin}})
+			w := b.ask(req{method: "GET", rpath: pathOf(o, ids), role: role, cab: map[string]string{"X-Pin": pin}})
 			if w.Code != 200 {
-				if !empty && or.id != "planEstado" && or.id != "simulacro" && or.id != "reporte" && or.id != "corridasProgramada" && or.id != "simularProgramada" && or.id != "cambioBloqueoWifi" && or.id != "agente" { // piden un plan y un puerto de la configuración: planes_test.go
-					t.Errorf("%s: %d %s", or.id, w.Code, w.Body)
+				if !empty && o.id != "planState" && o.id != "dryRun" && o.id != "report" && o.id != "scheduledChangeRuns" && o.id != "simulateScheduledChange" && o.id != "wifiBlockChange" && o.id != "agent" { // piden un plan y un puerto de la configuración: planes_test.go
+					t.Errorf("%s: %d %s", o.id, w.Code, w.Body)
 				}
 				if empty && w.Code != 404 && w.Code != 400 && w.Code != 503 && w.Code != 409 {
-					t.Errorf("%s vacío: %d %s", or.id, w.Code, w.Body)
+					t.Errorf("%s vacío: %d %s", o.id, w.Code, w.Body)
 				}
 				continue
 			}
 			n++
-			b.as(or, pathOf(or, ids), w)
-			if or.id != "acerca" && strings.Contains(w.Body.String(), pin) {
-				t.Errorf("%s: salió el PIN", or.id)
+			b.as(o, pathOf(o, ids), w)
+			if o.id != "about" && strings.Contains(w.Body.String(), pin) {
+				t.Errorf("%s: salió el PIN", o.id)
 			}
 		}
 		if n < 30 {
@@ -815,7 +813,7 @@ func TestResponsesPassContract(t *testing.T) {
 
 func TestLoginAndLogout(t *testing.T) {
 	b := newBench(t)
-	w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"usuario": "admin", "contrasena": keyName}})
+	w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"user": "admin", "password": keyName}})
 	g := w.Result().Cookies()
 	if w.Code != 200 || len(g) != 1 || g[0].Name != "__Host-tonatiuh" || !g[0].Secure || !g[0].HttpOnly || g[0].SameSite != http.SameSiteStrictMode || g[0].Path != "/" || g[0].Domain != "" {
 		t.Fatal(w.Code, g)
@@ -833,7 +831,7 @@ func TestLoginAndLogout(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	for i := range 6 {
-		w = b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"usuario": "admin", "contrasena": "mala"}})
+		w = b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"user": "admin", "password": "bad"}})
 		if w.Code != map[bool]int{true: 401, false: 429}[i < 5] {
 			t.Fatal(i, w.Code)
 		}
@@ -841,43 +839,43 @@ func TestLoginAndLogout(t *testing.T) {
 	if w.Header().Get("Retry-After") == "" {
 		t.Fatal("sin Retry-After")
 	}
-	w = b.ask(req{method: "POST", rpath: prefix + "/sesion/pared", body: map[string]string{"llave": b.wall}})
+	w = b.ask(req{method: "POST", rpath: prefix + "/sesion/wall", body: map[string]string{"key": b.wall}})
 	if c := w.Result().Cookies(); len(c) != 1 || time.Duration(c[0].MaxAge)*time.Second <= sessions.MaxLife {
 		t.Fatal("la cookie de la pared caduca a los 30 días", c)
 	}
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"rol":"pared"`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"role":"wall"`) {
 		t.Fatal(w.Code, w.Body)
 	}
 	var p struct{ Topic string }
-	b.good(req{method: "PUT", rpath: prefix + "/sesion/preferencias", role: "lector", body: map[string]any{"tema": "marfil", "nivel": "base", "reducirMovimiento": true}}, &p)
-	if p.Topic != "marfil" {
+	b.good(req{method: "PUT", rpath: prefix + "/sesion/preferencias", role: "viewer", body: map[string]any{"topic": "ivory", "level": "base", "reduceMotion": true}}, &p)
+	if p.Topic != "ivory" {
 		t.Fatal(p)
 	}
 }
 
 func TestOriginHostAndType(t *testing.T) {
 	b := newBench(t)
-	n := map[string]string{"usuario": "admin", "contrasena": keyName}
+	n := map[string]string{"user": "admin", "password": keyName}
 	for i, c := range []struct {
 		cab map[string]string
 		w   int
-	}{{map[string]string{"Host": "malo.example"}, 403}, {map[string]string{"Origin": "https://malo.example"}, 403}, {map[string]string{"Sec-Fetch-Site": "cross-site"}, 403}, {map[string]string{"Sec-Fetch-Site": "same-site"}, 403},
-		{map[string]string{"Content-Type": "text/plain"}, 400}, {map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, 400}, {map[string]string{"Origin": "null"}, 403},
-		{map[string]string{"Origin": "https://" + host, "Sec-Fetch-Site": "same-origin"}, 200}, {map[string]string{"Host": host + ":8443", "Origin": "https://" + host + ":8443"}, 200}, {map[string]string{"Host": "192.0.2.61"}, 200}} {
+	}{{cab: map[string]string{"Host": "malo.example"}, w: 403}, {cab: map[string]string{"Origin": "https://malo.example"}, w: 403}, {cab: map[string]string{"Sec-Fetch-Site": "cross-site"}, w: 403}, {cab: map[string]string{"Sec-Fetch-Site": "same-site"}, w: 403},
+		{cab: map[string]string{"Content-Type": "text/plain"}, w: 400}, {cab: map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, w: 400}, {cab: map[string]string{"Origin": "null"}, w: 403},
+		{cab: map[string]string{"Origin": "https://" + host, "Sec-Fetch-Site": "same-origin"}, w: 200}, {cab: map[string]string{"Host": host + ":8443", "Origin": "https://" + host + ":8443"}, w: 200}, {cab: map[string]string{"Host": "192.0.2.61"}, w: 200}} {
 		if w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: n, cab: c.cab}); w.Code != c.w {
 			t.Errorf("%d: %d %s", i, w.Code, w.Body)
 		}
 	}
-	w := b.ask(req{method: "GET", rpath: prefix + "/viva"})
+	w := b.ask(req{method: "GET", rpath: prefix + "/live"})
 	for k, v := range map[string]string{"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"} {
 		if w.Header().Get(k) != v {
 			t.Error(k)
 		}
 	}
-	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'none'") || w.Header().Get("X-Id-Peticion") == "" {
+	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'none'") || w.Header().Get("X-Request-Id") == "" {
 		t.Error(w.Header())
 	}
-	for _, r := range []string{"/", "/api/v1/no-existe", "/api/v2/equipos", "/api/v1/../../etc/passwd"} {
+	for _, r := range []string{"/", "/api/v1/no-existe", "/api/v2/devices", "/api/v1/../../etc/passwd"} {
 		if w := b.ask(req{method: "GET", rpath: r, role: "admin"}); w.Code == 200 || w.Code >= 500 {
 			t.Error(r, w.Code)
 		}
@@ -903,22 +901,22 @@ func TestValidAgainstContract(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
 	for _, p := range []req{
-		{method: "POST", rpath: prefix + "/equipos", body: "{mal"},
-		{method: "POST", rpath: prefix + "/equipos", body: map[string]any{"tipo": "tv"}},
-		{method: "POST", rpath: prefix + "/equipos", body: map[string]any{"nombre": "x", "tipo": "tv", "deMas": 1}},
-		{method: "POST", rpath: prefix + "/equipos", body: map[string]any{"nombre": 5, "tipo": "tv"}},
-		{method: "POST", rpath: prefix + "/equipos", body: map[string]any{"nombre": "x", "tipo": "tv", "macs": []string{"AA:BB"}}},
-		{method: "POST", rpath: prefix + "/equipos", body: map[string]any{"nombre": strings.Repeat("x", 100_000), "tipo": "tv"}},
-		{method: "POST", rpath: prefix + "/equipos"},
-		{method: "GET", rpath: prefix + "/equipos?limite=0"}, {method: "GET", rpath: prefix + "/equipos?limite=9999"}, {method: "GET", rpath: prefix + "/equipos?limite=x"}, {method: "GET", rpath: prefix + "/equipos?cursor=x"},
-		{method: "GET", rpath: prefix + "/operacion/foto"}, {method: "GET", rpath: prefix + "/operacion/foto?cuando=ayer"}, {method: "GET", rpath: prefix + "/operacion/foto?cuando=2020-01-01T00:00:00Z"},
-		{method: "GET", rpath: prefix + "/operacion/incidentes?dias=31"}, {method: "GET", rpath: prefix + "/operacion/syslog?severidad=9"}, {method: "GET", rpath: prefix + "/operacion/syslog?cursor=zz"},
-		{method: "POST", rpath: prefix + "/acciones", body: map[string]any{"accion": "formatear"}, cab: map[string]string{"X-Pin": pin}},
-		{method: "POST", rpath: prefix + "/acciones", body: map[string]any{"accion": "guardar"}, cab: map[string]string{"X-Pin": "1"}},
-		{method: "PUT", rpath: prefix + "/sesion/preferencias", body: map[string]any{"tema": "rosa", "nivel": "base", "reducirMovimiento": true}},
-		{method: "PUT", rpath: prefix + "/respaldos/modem", body: map[string]any{"base64": "***"}},
-		{method: "POST", rpath: prefix + "/equipos/por-aprobar", body: map[string]any{"macs": []string{}}},
-		{method: "GET", rpath: prefix + "/equipos", body: map[string]any{"x": 1}},
+		{method: "POST", rpath: prefix + "/devices", body: "{mal"},
+		{method: "POST", rpath: prefix + "/devices", body: map[string]any{"type": "tv"}},
+		{method: "POST", rpath: prefix + "/devices", body: map[string]any{"name": "x", "type": "tv", "deMas": 1}},
+		{method: "POST", rpath: prefix + "/devices", body: map[string]any{"name": 5, "type": "tv"}},
+		{method: "POST", rpath: prefix + "/devices", body: map[string]any{"name": "x", "type": "tv", "macs": []string{"AA:BB"}}},
+		{method: "POST", rpath: prefix + "/devices", body: map[string]any{"name": strings.Repeat("x", 100_000), "type": "tv"}},
+		{method: "POST", rpath: prefix + "/devices"},
+		{method: "GET", rpath: prefix + "/devices?limit=0"}, {method: "GET", rpath: prefix + "/devices?limit=9999"}, {method: "GET", rpath: prefix + "/devices?limit=x"}, {method: "GET", rpath: prefix + "/devices?cursor=x"},
+		{method: "GET", rpath: prefix + "/operations/snapshot"}, {method: "GET", rpath: prefix + "/operations/snapshot?when=ayer"}, {method: "GET", rpath: prefix + "/operations/snapshot?when=2020-01-01T00:00:00Z"},
+		{method: "GET", rpath: prefix + "/operations/incidentes?days=31"}, {method: "GET", rpath: prefix + "/operations/syslog?severity=9"}, {method: "GET", rpath: prefix + "/operations/syslog?cursor=zz"},
+		{method: "POST", rpath: prefix + "/actions", body: map[string]any{"action": "formatear"}, cab: map[string]string{"X-Pin": pin}},
+		{method: "POST", rpath: prefix + "/actions", body: map[string]any{"action": "save"}, cab: map[string]string{"X-Pin": "1"}},
+		{method: "PUT", rpath: prefix + "/sesion/preferencias", body: map[string]any{"topic": "rosa", "level": "base", "reduceMotion": true}},
+		{method: "PUT", rpath: prefix + "/backups/modem", body: map[string]any{"base64": "***"}},
+		{method: "POST", rpath: prefix + "/devices/pending", body: map[string]any{"macs": []string{}}},
+		{method: "GET", rpath: prefix + "/devices", body: map[string]any{"x": 1}},
 	} {
 		p.role = "admin"
 		w := b.ask(p)
@@ -926,7 +924,7 @@ func TestValidAgainstContract(t *testing.T) {
 			t.Errorf("%s %s %.60v: %d %s", p.method, p.rpath, p.body, w.Code, w.Body)
 		}
 	}
-	w := b.ask(req{method: "POST", rpath: prefix + "/ajustes/usuarios", role: "admin", cab: map[string]string{"X-Pin": pin}, body: map[string]any{"usuario": "ana", "nombre": "Ana", "rol": "lector", "contrasena": "Secreta-1"}})
+	w := b.ask(req{method: "POST", rpath: prefix + "/settings/users", role: "admin", cab: map[string]string{"X-Pin": pin}, body: map[string]any{"user": "ana", "name": "Ana", "role": "viewer", "password": "Secreta-1"}})
 	if w.Code != 400 || strings.Contains(w.Body.String(), "Secreta-1") {
 		t.Error("el error repitió la contraseña", w.Body)
 	}
@@ -936,29 +934,29 @@ func TestValidAgainstContract(t *testing.T) {
 func TestPinInThatTouches(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
-	r := prefix + "/respaldos/switch/" + ids["respaldo"]
-	if w := b.ask(req{method: "GET", rpath: r + "/archivo", role: "admin", cab: map[string]string{"X-Pin": "999999"}}); w.Code != 401 || code(w) != "pin" {
+	r := prefix + "/backups/switch/" + ids["backup"]
+	if w := b.ask(req{method: "GET", rpath: r + "/file", role: "admin", cab: map[string]string{"X-Pin": "999999"}}); w.Code != 401 || code(w) != "pin" {
 		t.Fatal(w.Code, w.Body)
 	}
-	w := b.ask(req{method: "GET", rpath: r + "/archivo", role: "admin", cab: map[string]string{"X-Pin": pin}})
+	w := b.ask(req{method: "GET", rpath: r + "/file", role: "admin", cab: map[string]string{"X-Pin": pin}})
 	if w.Code != 200 || w.Body.String() != cfg || !strings.Contains(w.Header().Get("Content-Disposition"), "switch-") {
 		t.Fatal(w.Code, w.Header())
 	}
-	b.eg.mu.Lock()
-	b.eg.down = true
-	b.eg.mu.Unlock()
-	for _, p := range []req{{method: "DELETE", rpath: r}, {method: "POST", rpath: prefix + "/ajustes/paredes", body: map[string]any{"nombre": "x"}}} {
+	b.ej.mu.Lock()
+	b.ej.down = true
+	b.ej.mu.Unlock()
+	for _, p := range []req{{method: "DELETE", rpath: r}, {method: "POST", rpath: prefix + "/settings/paredes", body: map[string]any{"name": "x"}}} {
 		p.role, p.cab = "admin", map[string]string{"X-Pin": pin}
 		if w := b.ask(p); w.Code != 503 {
 			t.Error("sin ejecutor no hay PIN que valga", p.rpath, w.Code)
 		}
 	}
-	if w := b.ask(req{method: "GET", rpath: r, role: "lector"}); w.Code != 200 || strings.Contains(w.Body.String(), "abc") {
+	if w := b.ask(req{method: "GET", rpath: r, role: "viewer"}); w.Code != 200 || strings.Contains(w.Body.String(), "abc") {
 		t.Error("el lector ve, sin secretos", w.Body)
 	}
-	b.eg.mu.Lock()
-	b.eg.down = false
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	b.ej.down = false
+	b.ej.mu.Unlock()
 	b.good(req{method: "DELETE", rpath: r, role: "admin", cab: map[string]string{"X-Pin": pin}}, nil)
 	var trace strings.Builder
 	if err := b.bit.Export(ctx, &trace); err != nil || strings.Contains(trace.String(), pin) || strings.Contains(trace.String(), "999999") || !strings.Contains(trace.String(), "PIN incorrecto") {
@@ -973,30 +971,30 @@ func TestActions(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	a := func(c map[string]any, p string) *httptest.ResponseRecorder {
-		return b.ask(req{method: "POST", rpath: prefix + "/acciones", role: "admin", body: c, cab: map[string]string{"X-Pin": p}})
+		return b.ask(req{method: "POST", rpath: prefix + "/actions", role: "admin", body: c, cab: map[string]string{"X-Pin": p}})
 	}
-	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11"}, pin); w.Code != 428 || code(w) != "falta_confirmar" {
+	if w := a(map[string]any{"action": "off", "port": "Gi0/11"}, pin); w.Code != 428 || code(w) != "confirm_missing" {
 		t.Fatal(w.Code, w.Body)
 	}
-	if w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11", "confirmado": true}, "000000"); w.Code != 401 {
+	if w := a(map[string]any{"action": "off", "port": "Gi0/11", "confirmed": true}, "000000"); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
-	w := a(map[string]any{"accion": "apagar", "puerto": "Gi0/11", "confirmado": true}, pin)
+	w := a(map[string]any{"action": "off", "port": "Gi0/11", "confirmed": true}, pin)
 	if w.Code != 202 {
 		t.Fatal(w.Code, w.Body)
 	}
 	var e struct{ Id, Phase string }
 	json.Unmarshal(w.Body.Bytes(), &e)
 	for range 40 {
-		b.good(req{method: "GET", rpath: prefix + "/acciones/" + e.Id, role: "lector"}, &e)
-		if e.Phase == "hecha" {
+		b.good(req{method: "GET", rpath: prefix + "/actions/" + e.Id, role: "viewer"}, &e)
+		if e.Phase == "done" {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	var sw struct{ NoSave bool }
-	b.good(req{method: "GET", rpath: prefix + "/red/switch", role: "lector"}, &sw)
-	if e.Phase != "hecha" || !sw.NoSave {
+	b.good(req{method: "GET", rpath: prefix + "/network/switch", role: "viewer"}, &sw)
+	if e.Phase != "done" || !sw.NoSave {
 		t.Fatal(e, sw)
 	}
 }
@@ -1009,15 +1007,15 @@ func TestInventoryByApi(t *testing.T) {
 		Revision        int
 		Interfaces      []struct{ Ip *string }
 	}
-	b.good(req{method: "GET", rpath: prefix + "/equipos/" + ids["DVR"], role: "pared"}, &e)
+	b.good(req{method: "GET", rpath: prefix + "/devices/" + ids["DVR"], role: "wall"}, &e)
 	if e.Interfaces[0].Ip == nil || *e.Interfaces[0].Ip != "192.0.2.10" {
 		t.Fatal(e)
 	}
-	b.good(req{method: "PATCH", rpath: prefix + "/equipos/" + ids["DVR"], role: "admin", body: map[string]any{"revision": e.Revision, "cambios": map[string]any{"nombre": "DVR 2", "tipo": "dvr"}}}, &e)
+	b.good(req{method: "PATCH", rpath: prefix + "/devices/" + ids["DVR"], role: "admin", body: map[string]any{"revision": e.Revision, "changes": map[string]any{"name": "DVR 2", "type": "dvr"}}}, &e)
 	if e.Name != "DVR 2" {
 		t.Fatal(e)
 	}
-	w := b.ask(req{method: "PATCH", rpath: prefix + "/equipos/" + ids["DVR"], role: "admin", body: map[string]any{"revision": 1, "cambios": map[string]any{"nombre": "X", "tipo": "dvr"}}})
+	w := b.ask(req{method: "PATCH", rpath: prefix + "/devices/" + ids["DVR"], role: "admin", body: map[string]any{"revision": 1, "changes": map[string]any{"name": "X", "type": "dvr"}}})
 	if w.Code != 409 || !strings.Contains(w.Body.String(), "DVR 2") {
 		t.Fatal(w.Code, w.Body)
 	}
@@ -1028,17 +1026,17 @@ func TestInventoryByApi(t *testing.T) {
 		}
 		Next *string
 	}
-	b.good(req{method: "GET", rpath: prefix + "/equipos/" + ids["DVR"] + "/revisiones?limite=1", role: "lector"}, &rv)
-	if len(rv.Data) != 1 || rv.Next == nil || rv.Data[0].Before["nombre"] != "DVR" {
+	b.good(req{method: "GET", rpath: prefix + "/devices/" + ids["DVR"] + "/revisiones?limit=1", role: "viewer"}, &rv)
+	if len(rv.Data) != 1 || rv.Next == nil || rv.Data[0].Before["name"] != "DVR" {
 		t.Fatalf("%+v", rv)
 	}
-	b.good(req{method: "POST", rpath: prefix + "/revisiones/" + rv.Data[0].Id + "/deshacer", role: "admin"}, nil)
-	b.good(req{method: "GET", rpath: prefix + "/equipos/" + ids["DVR"], role: "lector"}, &e)
+	b.good(req{method: "POST", rpath: prefix + "/revisiones/" + rv.Data[0].Id + "/undo", role: "admin"}, nil)
+	b.good(req{method: "GET", rpath: prefix + "/devices/" + ids["DVR"], role: "viewer"}, &e)
 	if e.Name != "DVR" {
 		t.Fatal(e)
 	}
-	b.good(req{method: "PUT", rpath: prefix + "/equipos/" + ids["DVR"] + "/secreto", role: "admin", body: map[string]any{"usuario": "u", "contrasena": "muy-secreta"}}, nil)
-	if len(b.re.requested) != 1 || b.re.requested[0] != "PUT /camaras/"+ids["DVR"]+"/secreto" {
+	b.good(req{method: "PUT", rpath: prefix + "/devices/" + ids["DVR"] + "/secret", role: "admin", body: map[string]any{"user": "u", "password": "muy-secreta"}}, nil)
+	if len(b.re.requested) != 1 || b.re.requested[0] != "PUT /camaras/"+ids["DVR"]+"/secret" {
 		t.Fatal(b.re.requested)
 	}
 	var trace strings.Builder
@@ -1047,33 +1045,33 @@ func TestInventoryByApi(t *testing.T) {
 		t.Fatal("la contraseña quedó en la bitácora")
 	}
 	var pa []struct{ Mac string }
-	b.good(req{method: "GET", rpath: prefix + "/equipos/por-aprobar", role: "lector"}, &pa)
+	b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa)
 	if len(pa) != 1 || pa[0].Mac != mac(40) {
 		t.Fatal(pa)
 	}
 	var plan struct{ Steps, Inherits []string }
-	b.good(req{method: "GET", rpath: prefix + "/equipos/reemplazo?viejo=" + ids["DVR"] + "&mac=" + mac(40), role: "lector"}, &plan)
+	b.good(req{method: "GET", rpath: prefix + "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(40), role: "viewer"}, &plan)
 	if len(plan.Steps) < 3 {
 		t.Fatal(plan)
 	}
-	b.good(req{method: "POST", rpath: prefix + "/equipos/reemplazo", role: "admin", body: map[string]any{"viejo": ids["DVR"], "mac": mac(40)}}, &e)
+	b.good(req{method: "POST", rpath: prefix + "/devices/replacement", role: "admin", body: map[string]any{"old": ids["DVR"], "mac": mac(40)}}, &e)
 	if e.Name != "DVR" || e.Id == ids["DVR"] {
 		t.Fatal(e)
 	}
-	b.good(req{method: "POST", rpath: prefix + "/equipos/" + e.Id + "/retiro", role: "admin"}, &e)
-	b.good(req{method: "DELETE", rpath: prefix + "/equipos/" + e.Id + "/retiro", role: "admin"}, &e)
-	if e.Stage != "en_uso" {
+	b.good(req{method: "POST", rpath: prefix + "/devices/" + e.Id + "/retirement", role: "admin"}, &e)
+	b.good(req{method: "DELETE", rpath: prefix + "/devices/" + e.Id + "/retirement", role: "admin"}, &e)
+	if e.Stage != "in_use" {
 		t.Fatal(e)
 	}
-	b.good(req{method: "DELETE", rpath: prefix + "/equipos/" + e.Id + "?confirmo=DVR", role: "admin"}, nil)
+	b.good(req{method: "DELETE", rpath: prefix + "/devices/" + e.Id + "?confirm=DVR", role: "admin"}, nil)
 	var all struct {
 		Data []struct{ Name string }
 		Next *string
 	}
 	seen := 0
-	for rpath := prefix + "/equipos?limite=3"; ; rpath = prefix + "/equipos?limite=3&cursor=" + *all.Next {
+	for rpath := prefix + "/devices?limit=3"; ; rpath = prefix + "/devices?limit=3&cursor=" + *all.Next {
 		all.Next = nil
-		b.good(req{method: "GET", rpath: rpath, role: "lector"}, &all)
+		b.good(req{method: "GET", rpath: rpath, role: "viewer"}, &all)
 		seen += len(all.Data)
 		if all.Next == nil {
 			break
@@ -1100,11 +1098,11 @@ func TestDiagramDiscoversLinks(t *testing.T) {
 			Mbps *int
 		}
 	}
-	read := func() { b.good(req{method: "GET", rpath: prefix + "/red/diagramas/principal", role: "lector"}, &d) }
+	read := func() { b.good(req{method: "GET", rpath: prefix + "/network/diagrams/principal", role: "viewer"}, &d) }
 	read()
 	one := func(a, z string) bool {
 		for _, e := range d.Links {
-			if e.A.Device == a && e.B.Device == z && e.Origin == "descubierto" {
+			if e.A.Device == a && e.B.Device == z && e.Origin == "discovered" {
 				return true
 			}
 		}
@@ -1118,18 +1116,18 @@ func TestDiagramDiscoversLinks(t *testing.T) {
 	if d.Links[0].Id != id {
 		t.Fatal("el id de un enlace descubierto no cambia")
 	}
-	b.good(req{method: "POST", rpath: prefix + "/red/enlaces", role: "admin", body: map[string]any{"a": map[string]any{"equipo": ids["DVR"], "puerto": nil}, "b": map[string]any{"equipo": ids["Switch"], "puerto": "Gi0/9"}, "tipo": "cable"}}, nil)
+	b.good(req{method: "POST", rpath: prefix + "/network/links", role: "admin", body: map[string]any{"a": map[string]any{"device": ids["DVR"], "port": nil}, "b": map[string]any{"device": ids["Switch"], "port": "Gi0/9"}, "type": "cable"}}, nil)
 	read()
 	if len(d.Links) != 5 || one(ids["DVR"], ids["Switch"]) {
 		t.Fatalf("hecho a mano gana: %+v", d.Links)
 	}
 	var r struct{ Traffic []struct{ Link string } }
-	b.good(req{method: "GET", rpath: prefix + "/casa", role: "pared"}, &r)
+	b.good(req{method: "GET", rpath: prefix + "/home", role: "wall"}, &r)
 	if len(r.Traffic) != 3 {
 		t.Fatal(r)
 	}
-	b.good(req{method: "PUT", rpath: prefix + "/red/diagramas/principal", role: "admin", body: map[string]any{"revision": d.Revision, "nodos": d.Nodes[:2], "grupos": []any{}}}, nil)
-	if w := b.ask(req{method: "PUT", rpath: prefix + "/red/diagramas/principal", role: "admin", body: map[string]any{"revision": d.Revision, "nodos": d.Nodes, "grupos": []any{}}}); w.Code != 409 || !strings.Contains(w.Body.String(), `"actual"`) {
+	b.good(req{method: "PUT", rpath: prefix + "/network/diagrams/principal", role: "admin", body: map[string]any{"revision": d.Revision, "nodes": d.Nodes[:2], "groups": []any{}}}, nil)
+	if w := b.ask(req{method: "PUT", rpath: prefix + "/network/diagrams/principal", role: "admin", body: map[string]any{"revision": d.Revision, "nodes": d.Nodes, "groups": []any{}}}); w.Code != 409 || !strings.Contains(w.Body.String(), `"actual"`) {
 		t.Fatal(w.Code, w.Body)
 	}
 }
@@ -1145,16 +1143,16 @@ func TestRecordOfAMac(t *testing.T) {
 		Ssids, Ports  []string
 		ByHour        []int
 	}
-	b.good(req{method: "GET", rpath: prefix + "/red/expediente/" + mac(40) + "?dias=3", role: "lector"}, &e)
-	if e.Mac != mac(40) || e.Days != 3 || e.Minutes < 2 || e.ByAp["Norte"] < 2 || !slices.Equal(e.Ssids, []string{"red"}) || len(e.ByHour) != 24 {
+	b.good(req{method: "GET", rpath: prefix + "/network/record/" + mac(40) + "?days=3", role: "viewer"}, &e)
+	if e.Mac != mac(40) || e.Days != 3 || e.Minutes < 2 || e.ByAp["Norte"] < 2 || !slices.Equal(e.Ssids, []string{"network"}) || len(e.ByHour) != 24 {
 		t.Fatalf("%+v", e)
 	}
-	b.good(req{method: "GET", rpath: prefix + "/red/expediente/" + mac(9), role: "pared"}, &e) // con alta y por cable
+	b.good(req{method: "GET", rpath: prefix + "/network/record/" + mac(9), role: "wall"}, &e) // con alta y por cable
 	if !slices.Equal(e.Ports, []string{"Gi0/9"}) {
 		t.Fatalf("%+v", e)
 	}
 	for rpath, c := range map[string]int{mac(99): 404, "00:00:5E:00:53:28": 400, "x": 400} {
-		if w := b.ask(req{method: "GET", rpath: prefix + "/red/expediente/" + rpath, role: "lector"}); w.Code != c {
+		if w := b.ask(req{method: "GET", rpath: prefix + "/network/record/" + rpath, role: "viewer"}); w.Code != c {
 			t.Error(rpath, w.Code, w.Body)
 		}
 	}
@@ -1164,11 +1162,11 @@ func TestRecordOfAMac(t *testing.T) {
 func TestNameInFindingsAndEvents(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	type with struct {
+	type con struct {
 		Rule, Object, Type string
 		Name               *string
 	}
-	de := func(l []with, object string) *string {
+	de := func(l []con, object string) *string {
 		for _, x := range l {
 			if x.Object == object {
 				return x.Name
@@ -1177,23 +1175,23 @@ func TestNameInFindingsAndEvents(t *testing.T) {
 		t.Fatal("no está ", object, l)
 		return nil
 	}
-	var h []with
-	b.good(req{method: "GET", rpath: prefix + "/operacion/salud", role: "lector"}, &h)
+	var h []con
+	b.good(req{method: "GET", rpath: prefix + "/operations/salud", role: "viewer"}, &h)
 	if n := de(h, "Gi0/9"); n == nil || *n != "DVR" {
 		t.Error("puerto: ", h)
 	}
 	if n := de(h, "AP Norte · 2.4 GHz"); n == nil || *n != "AP Norte" {
 		t.Error("equipo: ", h)
 	}
-	var ev struct{ Data []with }
-	b.good(req{method: "GET", rpath: prefix + "/red/eventos", role: "lector"}, &ev)
+	var ev struct{ Data []con }
+	b.good(req{method: "GET", rpath: prefix + "/network/eventos", role: "viewer"}, &ev)
 	if n := de(ev.Data, mac(1)); n == nil || *n != "Teléfono" {
 		t.Error("evento de un equipo: ", ev)
 	}
 	if n := de(ev.Data, mac(40)); n != nil {
 		t.Error("sin alta no hay nombre: ", *n)
 	}
-	if x := b.s.NetworkEvent(series.Event{TS: 1, Type: "puerto", Object: "Gi0/9"}); x.Name == nil || *x.Name != "DVR" {
+	if x := b.s.NetworkEvent(series.Event{TS: 1, Type: "port", Object: "Gi0/9"}); x.Name == nil || *x.Name != "DVR" {
 		t.Error("evento de un puerto")
 	}
 }
@@ -1201,13 +1199,13 @@ func TestNameInFindingsAndEvents(t *testing.T) {
 func TestFloorPlanEscapesText(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
-	w := b.ask(req{method: "GET", rpath: prefix + "/casa/planos/pb?idioma=es", role: "pared"}) // the Spanish labels; the default is en since 0.3
+	w := b.ask(req{method: "GET", rpath: prefix + "/home/planos/pb?language=es", role: "wall"}) // the Spanish labels; the default is en since 0.3
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Planta &lt;baja&gt;") || !strings.Contains(w.Body.String(), "Sala &amp; más") || !strings.HasPrefix(w.Header().Get("Content-Type"), "image/svg+xml") {
 		t.Fatal(w.Body)
 	}
-	for _, x := range []string{`points="0,0 10,0 10,10 5,12 0,10" fill="#dbeafe"`, "sin &lt;techo&gt;", "≈ 9.0 m²", "Escalera a", "entrada", "url(#rayas)", "Teléfono"} {
+	for _, x := range []string{`points="0,0 10,0 10,10 5,12 0,10" fill="#dbeafe"`, "sin &lt;techo&gt;", "≈ 9.0 m²", "Escalera a", "in", "url(#rayas)", "Teléfono"} {
 		if !strings.Contains(w.Body.String(), x) {
-			t.Error("falta", x)
+			t.Error("missing", x)
 		}
 	}
 	if strings.Contains(w.Body.String(), "<script") {
@@ -1216,7 +1214,7 @@ func TestFloorPlanEscapesText(t *testing.T) {
 	var p []struct {
 		Rooms []struct{ Points [][]float64 }
 	}
-	b.good(req{method: "GET", rpath: prefix + "/casa/pisos", role: "pared"}, &p)
+	b.good(req{method: "GET", rpath: prefix + "/home/floors", role: "wall"}, &p)
 	if len(p[0].Rooms[0].Points) != 5 || p[0].Rooms[1].Points != nil {
 		t.Error(p)
 	}
@@ -1228,19 +1226,19 @@ func TestMetricsDiscardsAndSignal(t *testing.T) {
 	for i := range int64(70) { // 1 descarte por minuto, y un hueco al final
 		l = append(l, series.PortSample{TS: 3600 + 60*i, Seconds: 60, Discards: 1})
 	}
-	r := discards(api.Serial{}, l, 3600, 3600+60*71)
-	if len(r.Colon) != 70 || *r.Colon[69].V != 60 || *r.Colon[0].V != 60 {
-		t.Fatalf("por hora, con la ventana de 15 min de hoy: %v %v", *r.Colon[0].V, *r.Colon[69].V)
+	r := discards(api.Series{}, l, 3600, 3600+60*71)
+	if len(r.Points) != 70 || *r.Points[69].V != 60 || *r.Points[0].V != 60 {
+		t.Fatalf("por hora, con la ventana de 15 min de hoy: %v %v", *r.Points[0].V, *r.Points[69].V)
 	}
 	l = append(l, series.PortSample{TS: 3600 + 60*70, Seconds: 60, Discards: 301})
-	if r = discards(api.Serial{}, l, 3600, 3600+60*71); *r.Colon[70].V != (14+301)*4 {
-		t.Fatal(*r.Colon[70].V)
+	if r = discards(api.Series{}, l, 3600, 3600+60*71); *r.Points[70].V != (14+301)*4 {
+		t.Fatal(*r.Points[70].V)
 	}
-	if r = discards(api.Serial{PerHour: true}, l, 3600, 3600+60*71); len(r.Colon) != 2 || *r.Colon[0].V != 60 || *r.Colon[0].Max != 60 || *r.Colon[1].Max != (14+301)*4 {
+	if r = discards(api.Series{PerHour: true}, l, 3600, 3600+60*71); len(r.Points) != 2 || *r.Points[0].V != 60 || *r.Points[0].Max != 60 || *r.Points[1].Max != (14+301)*4 {
 		t.Fatalf("%+v", r)
 	}
-	if r = discards(api.Serial{}, l, 3600+60*60, 3600+60*71); len(r.Colon) != 11 {
-		t.Fatal("lo de antes solo sirve para la ventana", len(r.Colon))
+	if r = discards(api.Series{}, l, 3600+60*60, 3600+60*71); len(r.Points) != 11 {
+		t.Fatal("lo de antes solo sirve para la ventana", len(r.Points))
 	}
 	b := newBench(t)
 	b.fill()
@@ -1249,12 +1247,12 @@ func TestMetricsDiscardsAndSignal(t *testing.T) {
 		Points []struct{ V *float64 }
 	}
 	for _, h := range []string{"24", "48"} {
-		b.good(req{method: "GET", rpath: prefix + "/operacion/metricas/wifi." + mac(1) + ".rssi?horas=" + h, role: "lector"}, &s)
+		b.good(req{method: "GET", rpath: prefix + "/operations/metricas/wifi." + mac(1) + ".rssi?hours=" + h, role: "viewer"}, &s)
 		if s.Unit != "dBm" || len(s.Points) == 0 || *s.Points[0].V != -50 {
 			t.Fatal(h, s)
 		}
-		b.good(req{method: "GET", rpath: prefix + "/operacion/metricas/sw.Gi0%2F9.descartes?horas=" + h, role: "lector"}, &s)
-		if s.Unit != "paquetes/h" || len(s.Points) == 0 || *s.Points[0].V != 0 {
+		b.good(req{method: "GET", rpath: prefix + "/operations/metricas/sw.Gi0%2F9.descartes?hours=" + h, role: "viewer"}, &s)
+		if s.Unit != "packets/h" || len(s.Points) == 0 || *s.Points[0].V != 0 {
 			t.Fatal(h, s)
 		}
 	}
@@ -1276,51 +1274,51 @@ func TestStoppedPrinterContinuesInTimeline(t *testing.T) {
 		State  string
 		Online bool
 	}
-	sees := func(what, state string, online bool) {
+	ve := func(what, state string, online bool) {
 		t.Helper()
-		b.good(req{method: "GET", rpath: prefix + "/equipos/impresora", role: "lector"}, &i)
+		b.good(req{method: "GET", rpath: prefix + "/devices/printer", role: "viewer"}, &i)
 		if i.State != state || i.Online != online {
 			t.Error(what, i)
 		}
 	}
-	sees("lista", "lista", true)
-	b.batch(reading.Printer, reading.PrinterData{State: "detenida", Inks: []reading.Ink{}}, 0)
-	sees("detenida", "detenida", true)
-	if e, _ := b.v.State(ids["HP"]); e != "aviso" {
+	ve("list", "list", true)
+	b.batch(reading.Printer, reading.PrinterData{State: "stopped", Inks: []reading.Ink{}}, 0)
+	ve("stopped", "stopped", true)
+	if e, _ := b.v.State(ids["HP"]); e != "warning" {
 		t.Error("pide atención", e)
 	}
 	b.batch(reading.Probes, []reading.Probe{{Device: ids["HP"], LossPct: 100}}, 0)
-	sees("no contesta", "detenida", false)
+	ve("no contesta", "stopped", false)
 	b.batch(reading.Probes, []reading.Probe{{Device: ids["Switch"], OK: true}}, 0)
-	sees("sin ping, pero contesta su estado", "detenida", true)
+	ve("sin ping, pero contesta su estado", "stopped", true)
 	b.mu.Lock()
 	b.skew = 2 * time.Hour
 	b.mu.Unlock()
-	sees("hace mucho que no se lee nada", "detenida", false)
+	ve("hace mucho que no se lee nada", "stopped", false)
 }
 
 // «Piden atención» cuenta equipos en uso caídos o en aviso: la misma lista que se enseña.
 func TestSummaryAccountDevices(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
-	sees := func(what string, there int) {
+	ve := func(what string, there int) {
 		t.Helper()
 		var r struct {
 			State              string
 			Problems, ByReview int
 		}
-		b.good(req{method: "GET", rpath: prefix + "/casa", role: "pared"}, &r)
+		b.good(req{method: "GET", rpath: prefix + "/home", role: "wall"}, &r)
 		var l struct {
 			Data []struct{ Stage, State string }
 		}
-		b.good(req{method: "GET", rpath: prefix + "/equipos", role: "pared"}, &l)
+		b.good(req{method: "GET", rpath: prefix + "/devices", role: "wall"}, &l)
 		var h []struct{ Level string }
-		b.good(req{method: "GET", rpath: prefix + "/operacion/salud", role: "pared"}, &h)
+		b.good(req{method: "GET", rpath: prefix + "/operations/salud", role: "wall"}, &h)
 		n, rev, worst := 0, 0, "ok"
 		for _, e := range l.Data {
-			if e.Stage == "en_uso" && (e.State == "caido" || e.State == "aviso") {
+			if e.Stage == "in_use" && (e.State == "down" || e.State == "warning") {
 				n++
-				if worst != "caido" {
+				if worst != "down" {
 					worst = e.State
 				}
 			}
@@ -1334,12 +1332,12 @@ func TestSummaryAccountDevices(t *testing.T) {
 			t.Errorf("%s: %+v, en la lista %d, hallazgos %d, peor %s", what, r, n, rev, worst)
 		}
 	}
-	sees("todo bien, con hallazgos por revisar", 0)
-	not := false
-	b.batch(reading.PC, reading.PCData{MAC: mac(5), SSH: &not, Read: b.now().UTC()}, 0)
-	sees("uno en aviso", 1)
+	ve("todo bien, con hallazgos por revisar", 0)
+	no := false
+	b.batch(reading.PC, reading.PCData{MAC: mac(5), SSH: &no, Read: b.now().UTC()}, 0)
+	ve("uno en aviso", 1)
 	b.batch(reading.Probes, []reading.Probe{{Device: ids["Switch"], OK: true}, {Device: ids["Router"]}}, 0)
-	sees("y uno caído", 2)
+	ve("y uno caído", 2)
 }
 
 func TestDownMinutesInSevenDays(t *testing.T) {
@@ -1357,7 +1355,7 @@ func TestDownMinutesInSevenDays(t *testing.T) {
 		DownMin7d *float64
 		Outages7d int
 	}
-	b.good(req{method: "GET", rpath: prefix + "/operacion/internet", role: "lector"}, &i)
+	b.good(req{method: "GET", rpath: prefix + "/operations/internet", role: "viewer"}, &i)
 	if i.DownMin7d == nil || *i.DownMin7d != 11.5 {
 		t.Fatal("10 min de la que empezó antes de los 7 días y 1.5 de la otra: ", i.DownMin7d)
 	}
@@ -1368,7 +1366,7 @@ func TestLeafOfFloorPlans(t *testing.T) {
 	b.fill()
 	asks := func(rpath string) string {
 		t.Helper()
-		w := b.ask(req{method: "GET", rpath: prefix + "/casa/planos" + rpath, role: "pared"})
+		w := b.ask(req{method: "GET", rpath: prefix + "/home/planos" + rpath, role: "wall"})
 		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "image/svg+xml") {
 			t.Fatal(rpath, w.Code, w.Body)
 		}
@@ -1377,16 +1375,16 @@ func TestLeafOfFloorPlans(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	with, no := asks("?idioma=es"), asks("?equipos=false&idioma=es") // the Spanish labels; the default is en since 0.3
+	con, sin := asks("?language=es"), asks("?devices=false&language=es") // the Spanish labels; the default is en since 0.3
 	for _, x := range []string{"Planta &lt;baja&gt;", "frente 8.00 m · fondo 10.00 m", "CALLE ↓", "muro con la casa vecina", ">fondo<", "Sala &amp; más", "Rayado rojo"} {
-		if !strings.Contains(with, x) || !strings.Contains(no, x) {
-			t.Error("falta", x)
+		if !strings.Contains(con, x) || !strings.Contains(sin, x) {
+			t.Error("missing", x)
 		}
 	}
-	if !strings.Contains(with, "Teléfono") || !strings.Contains(with, "puntos azules") || strings.Contains(no, "Teléfono") || strings.Contains(no, "puntos azules") {
-		t.Error("equipos")
+	if !strings.Contains(con, "Teléfono") || !strings.Contains(con, "puntos azules") || strings.Contains(sin, "Teléfono") || strings.Contains(sin, "puntos azules") {
+		t.Error("devices")
 	}
-	if x := asks("/pb?equipos=false"); strings.Contains(x, "Teléfono") || !strings.Contains(x, "Patio") {
+	if x := asks("/pb?devices=false"); strings.Contains(x, "Teléfono") || !strings.Contains(x, "Patio") {
 		t.Error("un piso sin equipos")
 	}
 	p := inventory.Floor{Title: "Alta", Walls: [][]float64{{0, 0, 400, 900}}}
@@ -1394,7 +1392,7 @@ func TestLeafOfFloorPlans(t *testing.T) {
 	if strings.Count(two, "CALLE ↓") != 2 || strings.Count(two, "frente 8.00 m · fondo 10.00 m") != 2 || !strings.Contains(two, `translate(90 120)`) || !strings.Contains(two, `translate(1065 120)`) || strings.Count(two, "<defs>") != 1 {
 		t.Error("los pisos van lado a lado, con el terreno entero", two)
 	}
-	if w := newBench(t).ask(req{method: "GET", rpath: prefix + "/casa/planos", role: ""}); w.Code != 401 {
+	if w := newBench(t).ask(req{method: "GET", rpath: prefix + "/home/planos", role: ""}); w.Code != 401 {
 		t.Error(w.Code)
 	}
 }
@@ -1403,18 +1401,18 @@ func TestVideo(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
 	var f struct{ Key, Webrtc string }
-	b.good(req{method: "GET", rpath: prefix + "/camaras/" + ids["DVR"] + "-2/flujo", role: "pared"}, &f)
+	b.good(req{method: "GET", rpath: prefix + "/cameras/" + ids["DVR"] + "-2/stream", role: "wall"}, &f)
 	asks := func(role, uri string) int {
 		return b.ask(req{method: "GET", rpath: "/interno/video", role: role, cab: map[string]string{"X-Forwarded-Uri": uri}}).Code
 	}
 	uri := f.Webrtc // ya lleva la clave: se usa tal cual
-	if c := asks("pared", uri); c != 204 {
+	if c := asks("wall", uri); c != 204 {
 		t.Fatal(c)
 	}
 	for _, x := range []struct {
 		role, uri string
 		w         int
-	}{{"", uri, 401}, {"lector", uri, 403}, {"pared", strings.Replace(uri, "-2", "-1", 1), 403}, {"pared", strings.Split(f.Webrtc, "?")[0] + "?src=" + ids["DVR"] + "-2", 403}, {"pared", "/otra" + strings.TrimPrefix(f.Webrtc, "/video"), 403}} {
+	}{{role: "", uri: uri, w: 401}, {role: "viewer", uri: uri, w: 403}, {role: "wall", uri: strings.Replace(uri, "-2", "-1", 1), w: 403}, {role: "wall", uri: strings.Split(f.Webrtc, "?")[0] + "?src=" + ids["DVR"] + "-2", w: 403}, {role: "wall", uri: "/otra" + strings.TrimPrefix(f.Webrtc, "/video"), w: 403}} {
 		if c := asks(x.role, x.uri); c != x.w {
 			t.Error(x, c)
 		}
@@ -1422,7 +1420,7 @@ func TestVideo(t *testing.T) {
 	b.mu.Lock()
 	b.skew = 3 * time.Minute
 	b.mu.Unlock()
-	if c := asks("pared", uri); c != 403 {
+	if c := asks("wall", uri); c != 403 {
 		t.Fatal("el permiso no venció", c)
 	}
 }
@@ -1432,14 +1430,14 @@ func TestLimitByIp(t *testing.T) {
 	b.withLimit = true
 	n := 0
 	for range burst + 50 {
-		if b.ask(req{method: "GET", rpath: prefix + "/viva"}).Code == 429 {
+		if b.ask(req{method: "GET", rpath: prefix + "/live"}).Code == 429 {
 			n++
 		}
 	}
 	if n < 20 {
 		t.Fatal(n)
 	}
-	if b.ask(req{method: "GET", rpath: prefix + "/viva", cab: map[string]string{"X-Forwarded-For": "192.0.2.200"}}).Code != 200 {
+	if b.ask(req{method: "GET", rpath: prefix + "/live", cab: map[string]string{"X-Forwarded-For": "192.0.2.200"}}).Code != 200 {
 		t.Fatal("otro aparato no debe quedar fuera")
 	}
 }
@@ -1476,25 +1474,25 @@ func TestStreamInLive(t *testing.T) {
 			}
 		}
 	}
-	r, f := open("lector", "")
+	r, f := open("viewer", "")
 	if r.StatusCode != 200 || r.Header.Get("Content-Type") != "text/event-stream" {
 		t.Fatal(r.StatusCode, r.Header)
 	}
 	f.ReadString('\n')
-	b.center.Publish("estado", map[string]string{"equipo": "a"})
-	id, d := until(f, "estado")
-	if d != `{"equipo":"a"}` || id == "" {
+	b.center.Publish("state", map[string]string{"device": "a"})
+	id, d := until(f, "state")
+	if d != `{"device":"a"}` || id == "" {
 		t.Fatal(id, d)
 	}
 	r.Body.Close()
-	b.center.Publish("estado", map[string]string{"equipo": "b"}) // mientras no estaba
-	r, f = open("lector", id)
-	if _, d = until(f, "estado"); d != `{"equipo":"b"}` {
+	b.center.Publish("state", map[string]string{"device": "b"}) // mientras no estaba
+	r, f = open("viewer", id)
+	if _, d = until(f, "state"); d != `{"device":"b"}` {
 		t.Fatal(d)
 	}
 	r.Body.Close()
-	r, f = open("pared", "otro-99")
-	if _, d = until(f, "inventario"); d != `{"objeto":"todo","id":"","revision":0}` {
+	r, f = open("wall", "otro-99")
+	if _, d = until(f, "inventory"); d != `{"object":"todo","id":"","revision":0}` {
 		t.Fatal(d)
 	}
 	b.s.Finish()
@@ -1507,8 +1505,8 @@ func TestStreamInLive(t *testing.T) {
 func TestPanicNotDropsService(t *testing.T) {
 	b := newBench(t)
 	b.s.LiveHub = nil
-	w := b.ask(req{method: "GET", rpath: prefix + "/red/switch", role: "admin"})
-	if w.Code != 500 || code(w) != "interno" || strings.Contains(w.Body.String(), "nil") {
+	w := b.ask(req{method: "GET", rpath: prefix + "/network/switch", role: "admin"})
+	if w.Code != 500 || code(w) != "internal" || strings.Contains(w.Body.String(), "nil") {
 		t.Fatal(w.Code, w.Body)
 	}
 }
@@ -1516,16 +1514,16 @@ func TestPanicNotDropsService(t *testing.T) {
 func TestCompareAgainstDeviceIsOnlyOfAdmin(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
-	r := prefix + "/respaldos/switch/"
-	for _, x := range []string{"comparar?a=ahora&b=" + ids["respaldo"], "comparar?b=arranque&a=" + ids["respaldo"], "puertos?respaldo=ahora&a=Gi0%2F1&b=Gi0%2F2", "puertos?respaldo=arranque&a=Gi0%2F1&b=Gi0%2F2"} {
-		for role, w := range map[string]int{"admin": 200, "lector": 403, "pared": 403} {
-			if d := b.ask(req{method: "GET", rpath: r + x, role: role}); d.Code != w || w == 403 && code(d) != "sin_permiso" {
+	r := prefix + "/backups/switch/"
+	for _, x := range []string{"compare?a=running&b=" + ids["backup"], "compare?b=startup&a=" + ids["backup"], "ports?backup=running&a=Gi0%2F1&b=Gi0%2F2", "ports?backup=startup&a=Gi0%2F1&b=Gi0%2F2"} {
+		for role, w := range map[string]int{"admin": 200, "viewer": 403, "wall": 403} {
+			if d := b.ask(req{method: "GET", rpath: r + x, role: role}); d.Code != w || w == 403 && code(d) != "no_permission" {
 				t.Error(x, role, d.Code, d.Body)
 			}
 		}
 	}
-	for _, role := range []string{"lector", "pared"} {
-		for _, x := range []string{"comparar?a=" + ids["respaldo"] + "&b=" + ids["respaldo"], "puertos?respaldo=" + ids["respaldo"] + "&a=Gi0%2F1&b=Gi0%2F2"} {
+	for _, role := range []string{"viewer", "wall"} {
+		for _, x := range []string{"compare?a=" + ids["backup"] + "&b=" + ids["backup"], "ports?backup=" + ids["backup"] + "&a=Gi0%2F1&b=Gi0%2F2"} {
 			b.good(req{method: "GET", rpath: r + x, role: role}, nil)
 		}
 	}
@@ -1533,29 +1531,29 @@ func TestCompareAgainstDeviceIsOnlyOfAdmin(t *testing.T) {
 
 func TestWithoutDataAndCodes(t *testing.T) {
 	b := newBench(t)
-	for _, r := range []string{"/red/wifi/clientes", "/red/wifi/aps", "/red/wifi/vecinos", "/red/wifi/mapa", "/red/wifi/sin-identificar", "/red/switch", "/red/switch/puertos/Gi0%2F9", "/red/direcciones", "/red/buscar?q=xx",
-		"/equipos/por-aprobar", "/red/observados", "/operacion/internet", "/operacion/host"} {
-		if w := b.ask(req{method: "GET", rpath: prefix + r, role: "lector"}); w.Code != 503 || code(w) != "sin_datos" {
+	for _, r := range []string{"/network/wifi/clientes", "/network/wifi/aps", "/network/wifi/vecinos", "/network/wifi/map", "/network/wifi/sin-identificar", "/network/switch", "/network/switch/ports/Gi0%2F9", "/network/direcciones", "/network/search?q=xx",
+		"/devices/pending", "/network/observados", "/operations/internet", "/operations/host"} {
+		if w := b.ask(req{method: "GET", rpath: prefix + r, role: "viewer"}); w.Code != 503 || code(w) != "no_data" {
 			t.Error(r, w.Code, w.Body)
 		}
 	}
-	for _, r := range []string{"/equipos/bambu", "/equipos/bambu/portada", "/equipos/impresora", "/equipos/router"} {
-		if w := b.ask(req{method: "GET", rpath: prefix + r, role: "lector"}); w.Code != 404 {
+	for _, r := range []string{"/devices/bambu", "/devices/bambu/cover", "/devices/printer", "/devices/router"} {
+		if w := b.ask(req{method: "GET", rpath: prefix + r, role: "viewer"}); w.Code != 404 {
 			t.Error(r, w.Code)
 		}
 	}
-	b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "3D", "tipo": "impresora3d"}}, nil)
-	if w := b.ask(req{method: "PUT", rpath: prefix + "/equipos/bambu/luz", role: "admin", body: map[string]any{"encendida": true}}); w.Code != 503 || code(w) != "sin_datos" {
+	b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "3D", "type": "printer3d"}}, nil)
+	if w := b.ask(req{method: "PUT", rpath: prefix + "/devices/bambu/light", role: "admin", body: map[string]any{"on": true}}); w.Code != 503 || code(w) != "no_data" {
 		t.Error(w.Code, w.Body)
 	}
-	if w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"usuario": "admin", "contrasena": "x"}}); w.Code != 401 || code(w) != "credencial" {
+	if w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"user": "admin", "password": "x"}}); w.Code != 401 || code(w) != "credential" {
 		t.Error(w.Code, w.Body)
 	}
-	b.eg.mu.Lock()
-	b.eg.down = true
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	b.ej.down = true
+	b.ej.mu.Unlock()
 	b.s.Actions.Refresh()
-	if w := b.ask(req{method: "GET", rpath: prefix + "/acciones", role: "lector"}); w.Code != 503 || code(w) != "ejecutor" {
+	if w := b.ask(req{method: "GET", rpath: prefix + "/actions", role: "viewer"}); w.Code != 503 || code(w) != "executor" {
 		t.Error(w.Code, w.Body)
 	}
 }
@@ -1574,29 +1572,29 @@ func TestInterfacesAndLocationByApi(t *testing.T) {
 	}
 	var e eq
 	edits := func(l ...map[string]any) int {
-		b.good(req{method: "GET", rpath: prefix + "/equipos/" + ids["DVR"], role: "lector"}, &e)
-		w := b.ask(req{method: "PATCH", rpath: prefix + "/equipos/" + ids["DVR"], role: "admin", body: map[string]any{"revision": e.Revision, "cambios": map[string]any{"nombre": "DVR", "tipo": "dvr", "macs": []string{mac(77)}, "interfaces": l}}})
+		b.good(req{method: "GET", rpath: prefix + "/devices/" + ids["DVR"], role: "viewer"}, &e)
+		w := b.ask(req{method: "PATCH", rpath: prefix + "/devices/" + ids["DVR"], role: "admin", body: map[string]any{"revision": e.Revision, "changes": map[string]any{"name": "DVR", "type": "dvr", "macs": []string{mac(77)}, "interfaces": l}}})
 		e = eq{}
 		json.Unmarshal(w.Body.Bytes(), &e)
 		return w.Code
 	}
-	if c := edits(map[string]any{"mac": mac(9), "modoIp": "fija", "ipEsperada": "192.0.2.10"}); c != 200 || len(e.Interfaces) != 1 || *e.Interfaces[0].ExpectedIp != "192.0.2.10" {
+	if c := edits(map[string]any{"mac": mac(9), "ipMode": "fixed", "expectedIp": "192.0.2.10"}); c != 200 || len(e.Interfaces) != 1 || *e.Interfaces[0].ExpectedIp != "192.0.2.10" {
 		t.Fatal(c, e)
 	}
-	if c := edits(map[string]any{"mac": mac(9)}); c != 200 || e.Interfaces[0].IpMode != "fija" || e.Interfaces[0].ExpectedIp == nil {
+	if c := edits(map[string]any{"mac": mac(9)}); c != 200 || e.Interfaces[0].IpMode != "fixed" || e.Interfaces[0].ExpectedIp == nil {
 		t.Fatal("lo que no se manda se conserva", c, e)
 	}
-	if c := edits(map[string]any{"mac": mac(9), "ipEsperada": nil}); c != 400 {
+	if c := edits(map[string]any{"mac": mac(9), "expectedIp": nil}); c != 400 {
 		t.Fatal("fija sin IP", c)
 	}
-	if c := edits(map[string]any{"mac": mac(9), "modoIp": "dhcp", "ipEsperada": nil}); c != 200 || e.Interfaces[0].ExpectedIp != nil {
+	if c := edits(map[string]any{"mac": mac(9), "ipMode": "dhcp", "expectedIp": nil}); c != 200 || e.Interfaces[0].ExpectedIp != nil {
 		t.Fatal(c, e)
 	}
-	b.good(req{method: "DELETE", rpath: prefix + "/equipos/" + ids["DVR"] + "/lugar", role: "admin"}, &e)
+	b.good(req{method: "DELETE", rpath: prefix + "/devices/" + ids["DVR"] + "/location", role: "admin"}, &e)
 	if e.Location != nil {
 		t.Fatal(e)
 	}
-	if w := b.ask(req{method: "DELETE", rpath: prefix + "/equipos/" + ids["DVR"] + "?confirmo=si", role: "admin"}); w.Code != 409 || code(w) != "confirmacion" {
+	if w := b.ask(req{method: "DELETE", rpath: prefix + "/devices/" + ids["DVR"] + "?confirm=yes", role: "admin"}); w.Code != 409 || code(w) != "confirmacion" {
 		t.Fatal(w.Code)
 	}
 }
@@ -1604,7 +1602,7 @@ func TestInterfacesAndLocationByApi(t *testing.T) {
 func TestBambu(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
-	const r = prefix + "/equipos/bambu"
+	const r = prefix + "/devices/bambu"
 	var d struct {
 		Online bool
 		State  string
@@ -1626,47 +1624,47 @@ func TestBambu(t *testing.T) {
 	view := func() {
 		t.Helper()
 		d.Errors, d.Cover = nil, nil
-		b.good(req{method: "GET", rpath: r, role: "pared"}, &d)
+		b.good(req{method: "GET", rpath: r, role: "wall"}, &d)
 	}
-	if view(); !d.Online || d.State != "imprimiendo" || d.Cover == nil || *d.Cover != r+"/portada" {
+	if view(); !d.Online || d.State != "printing" || d.Cover == nil || *d.Cover != r+"/cover" {
 		t.Fatalf("%+v", d)
 	}
-	w := b.ask(req{method: "GET", rpath: r + "/portada", role: "pared"})
+	w := b.ask(req{method: "GET", rpath: r + "/cover", role: "wall"})
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || w.Body.String() != "\x89PNG" {
 		t.Fatal(w.Code, w.Header())
 	}
 	for _, c := range []struct {
 		e    error
 		http int
-	}{{signing.ErrNoService, 503}, {fault.NotAvailable("bambu", "x").T("error.bambu.otro", "motivo", "x"), 503}, {fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.sin_portada"), 404}} {
+	}{{e: signing.ErrNoService, http: 503}, {e: fault.NotAvailable("bambu", "x").T("error.bambu.other", "reason", "x"), http: 503}, {e: fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.no_cover"), http: 404}} {
 		b.re.err = c.e
-		if w := b.ask(req{method: "GET", rpath: r + "/portada", role: "lector"}); w.Code != c.http {
+		if w := b.ask(req{method: "GET", rpath: r + "/cover", role: "viewer"}); w.Code != c.http {
 			t.Error(c.e, w.Code)
 		}
 	}
 	light := func(role string) *httptest.ResponseRecorder {
-		return b.ask(req{method: "PUT", rpath: r + "/luz", role: role, body: map[string]any{"encendida": false}})
+		return b.ask(req{method: "PUT", rpath: r + "/light", role: role, body: map[string]any{"on": false}})
 	}
-	for role, c := range map[string]int{"": 401, "lector": 403, "pared": 403} {
+	for role, c := range map[string]int{"": 401, "viewer": 403, "wall": 403} {
 		if w := light(role); w.Code != c {
 			t.Error(role, w.Code)
 		}
 	}
-	if len(b.eg.requested) > 0 && strings.Contains(strings.Join(b.eg.requested, " "), "/luz") {
+	if len(b.ej.requested) > 0 && strings.Contains(strings.Join(b.ej.requested, " "), "/light") {
 		t.Fatal("llegó al ejecutor sin ser admin")
 	}
 	if w := light("admin"); w.Code != 204 {
 		t.Fatal(w.Code, w.Body)
 	}
 	p, _ := b.bit.Page(ctx, 0, 1)
-	if p[0].What != "luz de la impresora 3D" || p[0].Who != "admin" || *p[0].Before != "encendida" || *p[0].After != "apagada" || *p[0].Object != ids["3D"] {
+	if p[0].What != "3D printer light" || p[0].Who != "admin" || *p[0].Before != "on" || *p[0].After != "off" || *p[0].Object != ids["3D"] {
 		t.Fatalf("%+v", p[0])
 	}
 	batch(reading.BambuData{State: "en espera"}, "")
 	if w := light("admin"); w.Code != 409 || code(w) != "desconectada" {
 		t.Error(w.Code, w.Body)
 	}
-	if w := b.ask(req{method: "GET", rpath: r + "/portada", role: "lector"}); w.Code != 404 {
+	if w := b.ask(req{method: "GET", rpath: r + "/cover", role: "viewer"}); w.Code != 404 {
 		t.Error(w.Code)
 	}
 	batch(reading.BambuData{Online: true, State: "en espera"}, "")
@@ -1688,11 +1686,11 @@ func TestBambu(t *testing.T) {
 
 func TestRejectedBambuSinceStart(t *testing.T) {
 	b := newBench(t)
-	b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "3D", "tipo": "impresora3d"}}, nil)
+	b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "3D", "type": "printer3d"}}, nil)
 	if _, err := b.v.Receive(ctx, reading.Batch{Source: reading.Bambu, When: b.now().UTC(), EveryS: 60, Error: bambu.ErrRejected.Error()}); err != nil {
 		t.Fatal(err)
 	}
-	if w := b.ask(req{method: "GET", rpath: prefix + "/equipos/bambu", role: "lector"}); w.Code != 503 || code(w) != "sin_datos" || !strings.Contains(w.Body.String(), "Vuelve a vincular") {
+	if w := b.ask(req{method: "GET", rpath: prefix + "/devices/bambu", role: "viewer"}); w.Code != 503 || code(w) != "no_data" || !strings.Contains(w.Body.String(), "Vuelve a vincular") {
 		t.Fatal(w.Code, w.Body)
 	}
 }
@@ -1702,27 +1700,27 @@ func TestComputerWithoutRule(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	enroll := func(n int, rule any) (e struct{ Id string }) {
-		b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "PC " + mac(n), "tipo": "computadora", "macs": []string{mac(n)},
-			"rolRed": map[string]any{"emisorSyslog": false, "presencia": false, "puntoFijo": false, "ap": nil, "regla": rule}}}, &e)
+		b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "PC " + mac(n), "type": "computer", "macs": []string{mac(n)},
+			"networkRole": map[string]any{"syslogSender": false, "presence": false, "fixedPoint": false, "ap": nil, "rule": rule}}}, &e)
 		return
 	}
-	no, other := enroll(61, nil), enroll(62, "en_linea")
+	sin, other := enroll(61, nil), enroll(62, "online")
 	b.batch(reading.PC, reading.PCData{MAC: mac(61), CPU: func() *float64 { v := 7.0; return &v }(), Read: b.now().UTC()}, 0)
 	var l []struct {
 		Device string
 		Cpu    *float64
 	}
-	b.good(req{method: "GET", rpath: prefix + "/equipos/computadoras", role: "lector"}, &l)
-	var is bool
+	b.good(req{method: "GET", rpath: prefix + "/devices/computadoras", role: "viewer"}, &l)
+	var esta bool
 	for _, x := range l {
-		if x.Device == no.Id {
-			is = x.Cpu != nil && *x.Cpu == 7
+		if x.Device == sin.Id {
+			esta = x.Cpu != nil && *x.Cpu == 7
 		}
 		if x.Device == other.Id {
 			t.Error("su regla dice que no es la que reporta")
 		}
 	}
-	if !is || len(l) != 2 {
+	if !esta || len(l) != 2 {
 		t.Errorf("%+v", l)
 	}
 }
@@ -1734,7 +1732,7 @@ func TestClientWithoutSignal(t *testing.T) {
 	data := func(withSignal bool) reading.WiFiData {
 		l := []reading.Client{{MAC: mac(40), AP: "Norte", Band: "5 GHz", RSSI: -100}, {MAC: mac(41), AP: "Norte", Band: "5 GHz", RSSI: -100}}
 		if withSignal {
-			l = append(l, reading.Client{MAC: mac(1), AP: "Norte", SSID: "red", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30})
+			l = append(l, reading.Client{MAC: mac(1), AP: "Norte", SSID: "network", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30})
 		}
 		return reading.WiFiData{Clients: l, APs: []reading.AP{{Name: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Radios: []reading.Radio{}}}}
 	}
@@ -1744,19 +1742,19 @@ func TestClientWithoutSignal(t *testing.T) {
 		Quality       string
 	}
 	var aps []ap
-	for _, yes := range []bool{false, true} {
-		b.batch(reading.WiFi, data(yes), 0)
-		b.good(req{method: "GET", rpath: prefix + "/red/wifi/aps", role: "lector"}, &aps)
+	for _, si := range []bool{false, true} {
+		b.batch(reading.WiFi, data(si), 0)
+		b.good(req{method: "GET", rpath: prefix + "/network/wifi/aps", role: "viewer"}, &aps)
 		x := aps[0]
-		if !yes && (x.Clients != 2 || x.AverageSignal != nil || x.Quality != "sin_senal") {
+		if !si && (x.Clients != 2 || x.AverageSignal != nil || x.Quality != "no_signal") {
 			t.Errorf("nadie con señal: %+v", x)
 		}
-		if yes && (x.Clients != 3 || x.AverageSignal == nil || *x.AverageSignal != -50 || x.Quality != "buena") {
+		if si && (x.Clients != 3 || x.AverageSignal == nil || *x.AverageSignal != -50 || x.Quality != "good") {
 			t.Errorf("el promedio los contó: %+v", x)
 		}
 	}
 	var m struct{ Rings []struct{ Mac string } }
-	b.good(req{method: "GET", rpath: prefix + "/red/wifi/mapa", role: "lector"}, &m)
+	b.good(req{method: "GET", rpath: prefix + "/network/wifi/map", role: "viewer"}, &m)
 	for _, a := range m.Rings {
 		if a.Mac == mac(41) {
 			t.Error("le inventó una distancia")
@@ -1766,13 +1764,13 @@ func TestClientWithoutSignal(t *testing.T) {
 		t.Error("los demás sí tienen anillo")
 	}
 	var e struct{ Signal *struct{ Min float64 } }
-	b.good(req{method: "GET", rpath: prefix + "/red/expediente/" + mac(41), role: "lector"}, &e)
+	b.good(req{method: "GET", rpath: prefix + "/network/record/" + mac(41), role: "viewer"}, &e)
 	if e.Signal != nil {
 		t.Error("señal en el expediente:", *e.Signal)
 	}
 	var s struct{ Points []struct{ V *float64 } }
 	for _, h := range []string{"24", "48"} {
-		b.good(req{method: "GET", rpath: prefix + "/operacion/metricas/wifi." + mac(41) + ".rssi?horas=" + h, role: "lector"}, &s)
+		b.good(req{method: "GET", rpath: prefix + "/operations/metricas/wifi." + mac(41) + ".rssi?hours=" + h, role: "viewer"}, &s)
 		for _, p := range s.Points {
 			if p.V != nil && *p.V <= -100 {
 				t.Error("punto en la gráfica de", h, "h:", *p.V)
@@ -1785,8 +1783,8 @@ func TestClientWithoutSignal(t *testing.T) {
 func TestClientWithoutMeasureExitsNull(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(41), IP: "192.0.2.141", AP: "Norte", Band: "5 GHz", RSSI: -100}, {MAC: mac(42), AP: "Norte", SSID: "red", Band: "6 GHz", RSSI: -60, SNR: 20, Mbps: 100},
-		{MAC: mac(43), AP: "Norte", SSID: "red", Band: "2.4 GHz", Channel: 6, RSSI: -80, SNR: 9, Mbps: 20}},
+	b.batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(41), IP: "192.0.2.141", AP: "Norte", Band: "5 GHz", RSSI: -100}, {MAC: mac(42), AP: "Norte", SSID: "network", Band: "6 GHz", RSSI: -60, SNR: 20, Mbps: 100},
+		{MAC: mac(43), AP: "Norte", SSID: "network", Band: "2.4 GHz", Channel: 6, RSSI: -80, SNR: 9, Mbps: 20}},
 		APs: []reading.AP{{Name: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Radios: []reading.Radio{}}}}, 0)
 	want := map[string]string{
 		mac(41): `null null null null null null null`,
@@ -1795,18 +1793,18 @@ func TestClientWithoutMeasureExitsNull(t *testing.T) {
 	}
 	var live []map[string]any
 	var snapshot struct{ Clients []map[string]any }
-	b.good(req{method: "GET", rpath: prefix + "/red/wifi/clientes", role: "lector"}, &live)
-	b.good(req{method: "GET", rpath: prefix + "/operacion/foto?cuando=" + b.now().UTC().Format(time.RFC3339), role: "lector"}, &snapshot)
-	for where, l := range map[string][]map[string]any{"clientes": live, "foto": snapshot.Clients} {
+	b.good(req{method: "GET", rpath: prefix + "/network/wifi/clientes", role: "viewer"}, &live)
+	b.good(req{method: "GET", rpath: prefix + "/operations/snapshot?when=" + b.now().UTC().Format(time.RFC3339), role: "viewer"}, &snapshot)
+	for where, l := range map[string][]map[string]any{"clients": live, "snapshot": snapshot.Clients} {
 		n := 0
 		for _, c := range l {
-			w, is := want[c["mac"].(string)]
-			if !is {
+			w, es := want[c["mac"].(string)]
+			if !es {
 				continue
 			}
 			n++
 			var p []string
-			for _, k := range []string{"ssid", "banda", "canal", "rssi", "snr", "mbps", "calidad"} {
+			for _, k := range []string{"ssid", "band", "channel", "rssi", "snr", "mbps", "quality"} {
 				j, _ := json.Marshal(c[k])
 				p = append(p, string(j))
 			}
@@ -1814,7 +1812,7 @@ func TestClientWithoutMeasureExitsNull(t *testing.T) {
 				t.Errorf("%s: %s, se esperaba %s", where, v, w)
 			}
 		}
-		if n != 3 && where == "clientes" || n == 0 {
+		if n != 3 && where == "clients" || n == 0 {
 			t.Errorf("%s: solo %d", where, n)
 		}
 	}
@@ -1823,12 +1821,12 @@ func TestClientWithoutMeasureExitsNull(t *testing.T) {
 		Ssids   []string
 		Minutes int
 	}
-	b.good(req{method: "GET", rpath: prefix + "/red/expediente/" + mac(41), role: "lector"}, &e)
+	b.good(req{method: "GET", rpath: prefix + "/network/record/" + mac(41), role: "viewer"}, &e)
 	if len(e.ByBand) != 0 || len(e.Ssids) != 0 || e.Minutes == 0 {
 		t.Errorf("expediente: %+v", e)
 	}
 	var d []struct{ Where string }
-	b.good(req{method: "GET", rpath: prefix + "/red/buscar?q=" + mac(41), role: "lector"}, &d)
+	b.good(req{method: "GET", rpath: prefix + "/network/search?q=" + mac(41), role: "viewer"}, &d)
 	if len(d) != 1 || d[0].Where != "AP Norte" {
 		t.Errorf("buscar: %+v", d)
 	}
@@ -1838,16 +1836,16 @@ func TestRecordWithoutHistory(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	var id struct{ Id string }
-	b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "Nunca visto", "tipo": "tv", "macs": []string{mac(90)}}}, &id)
+	b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "Nunca visto", "type": "tv", "macs": []string{mac(90)}}}, &id)
 	var e map[string]any
-	b.good(req{method: "GET", rpath: prefix + "/equipos/" + id.Id + "/expediente", role: "lector"}, &e)
+	b.good(req{method: "GET", rpath: prefix + "/devices/" + id.Id + "/record", role: "viewer"}, &e)
 	j, _ := json.Marshal(e)
-	if w := `{"dias":7,"equipo":"` + id.Id + `","ips":[],"minutos":0,"porAp":{},"porBanda":{},"porHora":[` + strings.TrimSuffix(strings.Repeat("0,", 24), ",") +
-		`],"primera":null,"puertos":[],"salidas":0,"saltos":0,"senal":null,"ssids":[],"ultima":null}`; string(j) != w {
+	if w := `{"days":7,"device":"` + id.Id + `","ips":[],"minutes":0,"byAp":{},"byBand":{},"perHour":[` + strings.TrimSuffix(strings.Repeat("0,", 24), ",") +
+		`],"first":null,"ports":[],"exits":0,"hops":0,"signal":null,"ssids":[],"last":null}`; string(j) != w {
 		t.Errorf("\n%s\n%s", j, w)
 	}
-	for rpath, c := range map[string]int{"/equipos/01a22cb7-2a65-7000-8000-000000000000/expediente": 404, "/red/expediente/" + mac(90): 404} {
-		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "lector"}); w.Code != c {
+	for rpath, c := range map[string]int{"/devices/01a22cb7-2a65-7000-8000-000000000000/record": 404, "/network/record/" + mac(90): 404} {
+		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "viewer"}); w.Code != c {
 			t.Error(rpath, w.Code, w.Body)
 		}
 	}
@@ -1862,15 +1860,15 @@ func TestSummaryNotWarnsWithoutNothingThatShow(t *testing.T) {
 	d.Ports[0].Duplex = "half"
 	b.batch(reading.Switch, d, -time.Second)
 	var h []struct{ Level string }
-	b.good(req{method: "GET", rpath: prefix + "/operacion/salud", role: "lector"}, &h)
-	if !slices.ContainsFunc(h, func(x struct{ Level string }) bool { return x.Level == "problema" }) {
+	b.good(req{method: "GET", rpath: prefix + "/operations/salud", role: "viewer"}, &h)
+	if !slices.ContainsFunc(h, func(x struct{ Level string }) bool { return x.Level == "problem" }) {
 		t.Fatal("falta el hallazgo", h)
 	}
 	var r struct {
 		State              string
 		Problems, ByReview int
 	}
-	b.good(req{method: "GET", rpath: prefix + "/casa", role: "pared"}, &r)
+	b.good(req{method: "GET", rpath: prefix + "/home", role: "wall"}, &r)
 	if r.State != "ok" || r.Problems != 0 || r.ByReview == 0 {
 		t.Errorf("%+v", r)
 	}
@@ -1881,9 +1879,9 @@ func (b *bench) health() (l []struct {
 	Texts              map[string]any
 }) {
 	clear(b.s.memo.m)
-	b.good(req{method: "GET", rpath: prefix + "/operacion/salud", role: "lector"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/operations/salud", role: "viewer"}, &l)
 	for _, h := range l {
-		if h.Texts["que"] == nil || h.Texts["revisar"] == nil {
+		if h.Texts["what"] == nil || h.Texts["review"] == nil {
 			b.t.Errorf("hallazgo sin clave: %+v", h)
 		}
 	}
@@ -1895,8 +1893,8 @@ func TestOddAddresses(t *testing.T) {
 	b.fill()
 	fixed := func(n int, ip string) string {
 		var e struct{ Id string }
-		b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "Fijo " + ip, "tipo": "telefono",
-			"interfaces": []any{map[string]any{"mac": mac(n), "modoIp": "fija", "ipEsperada": ip}}}}, &e)
+		b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "Fijo " + ip, "type": "telefono",
+			"interfaces": []any{map[string]any{"mac": mac(n), "ipMode": "fixed", "expectedIp": ip}}}}, &e)
 		return e.Id
 	}
 	changed := fixed(71, "192.0.2.60")
@@ -1907,7 +1905,7 @@ func TestOddAddresses(t *testing.T) {
 		{MAC: mac(72), IP: "192.0.2.155", AP: "Norte"}, {MAC: noIP, IP: "192.0.2.60", AP: "Norte"}}}, 0)
 	there := map[string]string{}
 	for _, h := range b.health() {
-		if h.Rule == "mac_cambiada" || h.Rule == "ip_distinta" {
+		if h.Rule == "mac_changed" || h.Rule == "different_ip" {
 			there[h.Rule+" "+h.Object] = h.What
 		}
 	}
@@ -1918,7 +1916,7 @@ func TestOddAddresses(t *testing.T) {
 		Mac, Where   string
 		ChangedMacOf *string
 	}
-	b.good(req{method: "GET", rpath: prefix + "/equipos/por-aprobar", role: "lector"}, &pa)
+	b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa)
 	views := 0
 	for _, x := range pa {
 		if x.Mac == private {
@@ -1935,12 +1933,12 @@ func TestOddAddresses(t *testing.T) {
 
 func TestComputersWithoutReport(t *testing.T) {
 	b := newBench(t)
-	b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "PC", "tipo": "computadora", "macs": []string{mac(61)}}}, nil)
+	b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "PC", "type": "computer", "macs": []string{mac(61)}}}, nil)
 	var l []struct {
 		Device string
 		Read   *time.Time
 	}
-	b.good(req{method: "GET", rpath: prefix + "/equipos/computadoras", role: "lector"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/devices/computadoras", role: "viewer"}, &l)
 	if len(l) != 1 || l[0].Read != nil {
 		t.Fatalf("%+v", l)
 	}
@@ -1983,7 +1981,7 @@ func TestAddressesAllNetwork(t *testing.T) {
 	b := newBench(t)
 	b.fill() // /24, con «tabla hasta» 80
 	_, m := b.addresses()
-	if len(m) != 254 || m["192.0.2.1"].Ip == "" || m["192.0.2.254"].Mode != "libre" || m["192.0.2.0"].Ip != "" || m["192.0.2.255"].Ip != "" {
+	if len(m) != 254 || m["192.0.2.1"].Ip == "" || m["192.0.2.254"].Mode != "free" || m["192.0.2.0"].Ip != "" || m["192.0.2.255"].Ip != "" {
 		t.Fatal(len(m))
 	}
 }
@@ -1993,9 +1991,9 @@ func TestUseful(t *testing.T) {
 		network, dhcp, first, last string
 		n                          int
 		cuts                       bool
-	}{{"192.0.2.0/24", "192.0.2.71", "192.0.2.1", "192.0.2.254", 254, false}, {"192.0.2.77/24", "192.0.2.71", "192.0.2.1", "192.0.2.254", 254, false},
-		{"192.0.2.64/26", "192.0.2.71", "192.0.2.65", "192.0.2.126", 62, false}, {"10.0.0.0/8", "10.0.5.100", "10.0.5.0", "10.0.5.255", 256, true},
-		{"192.0.2.0/23", "192.0.3.9", "192.0.3.0", "192.0.3.254", 255, true}, {"192.0.2.4/31", "192.0.2.4", "192.0.2.4", "192.0.2.5", 2, false}, {"192.0.2.4/32", "192.0.2.4", "192.0.2.4", "192.0.2.4", 1, false}} {
+	}{{network: "192.0.2.0/24", dhcp: "192.0.2.71", first: "192.0.2.1", last: "192.0.2.254", n: 254, cuts: false}, {network: "192.0.2.77/24", dhcp: "192.0.2.71", first: "192.0.2.1", last: "192.0.2.254", n: 254, cuts: false},
+		{network: "192.0.2.64/26", dhcp: "192.0.2.71", first: "192.0.2.65", last: "192.0.2.126", n: 62, cuts: false}, {network: "10.0.0.0/8", dhcp: "10.0.5.100", first: "10.0.5.0", last: "10.0.5.255", n: 256, cuts: true},
+		{network: "192.0.2.0/23", dhcp: "192.0.3.9", first: "192.0.3.0", last: "192.0.3.254", n: 255, cuts: true}, {network: "192.0.2.4/31", dhcp: "192.0.2.4", first: "192.0.2.4", last: "192.0.2.5", n: 2, cuts: false}, {network: "192.0.2.4/32", dhcp: "192.0.2.4", first: "192.0.2.4", last: "192.0.2.4", n: 1, cuts: false}} {
 		p, list := netip.MustParsePrefix(c.network), []netip.Addr{}
 		de, there := helpers(p, netip.MustParseAddr(c.dhcp))
 		for a := de.Addr(); de.Contains(a); a = a.Next() {
@@ -2013,15 +2011,15 @@ func TestUseful(t *testing.T) {
 func TestAddressesOfAgoDays(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "Fija", "tipo": "telefono",
-		"interfaces": []any{map[string]any{"mac": mac(70), "modoIp": "fija", "ipEsperada": "192.0.2.50"}}}}, nil)
+	b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "Fija", "type": "telefono",
+		"interfaces": []any{map[string]any{"mac": mac(70), "ipMode": "fixed", "expectedIp": "192.0.2.50"}}}}, nil)
 	wifi := func(c ...reading.Client) { b.batch(reading.WiFi, reading.WiFiData{Clients: c}, 0) }
 	cl := func(n, ip int) reading.Client {
 		return reading.Client{MAC: mac(n), IP: fmt.Sprintf("192.0.2.%d", ip), AP: "Norte"}
 	}
 	wifi(cl(71, 92), cl(72, 93), cl(73, 92), cl(74, 95), cl(75, 50), cl(70, 51))
 	_, m := b.addresses()
-	if d := m["192.0.2.92"]; d.Difference == nil || !strings.Contains(*d.Difference, "dos") || !strings.Contains(*d.Difference, mac(71)) && !strings.Contains(*d.Difference, mac(73)) {
+	if d := m["192.0.2.92"]; d.Difference == nil || !strings.Contains(*d.Difference, "two") || !strings.Contains(*d.Difference, mac(71)) && !strings.Contains(*d.Difference, mac(73)) {
 		t.Errorf("dos a la vez: %+v", d)
 	}
 	if d := m["192.0.2.50"]; d.Difference == nil || *d.Difference != "Se ve en 192.0.2.51" {
@@ -2041,7 +2039,7 @@ func TestAddressesOfAgoDays(t *testing.T) {
 		}
 	}
 	for _, ip := range []string{"192.0.2.93", "192.0.2.95"} { // sus aparatos están ahora en otra
-		if d := m[ip]; d.Mode != "libre" || d.Mac != nil {
+		if d := m[ip]; d.Mode != "free" || d.Mac != nil {
 			t.Errorf("%s: %+v", ip, d)
 		}
 	}
@@ -2081,9 +2079,9 @@ func TestLanguage(t *testing.T) {
 	}
 	set := func(role, language, want string) {
 		t.Helper()
-		c := map[string]any{"tema": "marfil", "nivel": "base", "reducirMovimiento": true}
+		c := map[string]any{"topic": "ivory", "level": "base", "reduceMotion": true}
 		if language != "" {
-			c["idioma"] = language
+			c["language"] = language
 		}
 		var p struct{ Language string }
 		b.good(req{method: "PUT", rpath: prefix + "/sesion/preferencias", role: role, body: c}, &p)
@@ -2096,26 +2094,26 @@ func TestLanguage(t *testing.T) {
 	set("admin", "", "en")
 	set("admin", "es", "es")
 	set("admin", "", "es")
-	me("lector", "en")
-	if w := b.ask(req{method: "PUT", rpath: prefix + "/sesion/preferencias", role: "admin", body: map[string]any{"tema": "oro", "nivel": "auto", "reducirMovimiento": false, "idioma": "fr"}}); w.Code != 400 {
+	me("viewer", "en")
+	if w := b.ask(req{method: "PUT", rpath: prefix + "/sesion/preferencias", role: "admin", body: map[string]any{"topic": "gold", "level": "auto", "reduceMotion": false, "language": "fr"}}); w.Code != 400 {
 		t.Error(w.Code)
 	}
 	var l struct {
 		Key  string
 		Data struct{ Language string }
 	}
-	b.good(req{method: "POST", rpath: prefix + "/ajustes/paredes", role: "admin", body: map[string]any{"nombre": "Cocina", "idioma": "es"}, cab: map[string]string{"X-Pin": "482913"}}, &l)
+	b.good(req{method: "POST", rpath: prefix + "/settings/paredes", role: "admin", body: map[string]any{"name": "Cocina", "language": "es"}, cab: map[string]string{"X-Pin": "482913"}}, &l)
 	var all []struct{ Name, Language string }
-	b.good(req{method: "GET", rpath: prefix + "/ajustes/paredes", role: "admin"}, &all)
+	b.good(req{method: "GET", rpath: prefix + "/settings/paredes", role: "admin"}, &all)
 	if l.Data.Language != "es" || len(all) != 2 || all[0].Language != "en" || all[1].Language != "es" {
 		t.Error(l, all)
 	}
-	b.good(req{method: "POST", rpath: prefix + "/sesion/pared", body: map[string]any{"llave": l.Key}}, &s)
+	b.good(req{method: "POST", rpath: prefix + "/sesion/wall", body: map[string]any{"key": l.Key}}, &s)
 	if s.Preferences.Language != "es" {
 		t.Error(s)
 	}
-	me("pared", "en")
-	set("pared", "es", "es")
+	me("wall", "en")
+	set("wall", "es", "es")
 }
 
 // Cada error lleva su frase por clave, también los que vienen del ejecutor o del recolector.
@@ -2132,23 +2130,23 @@ func TestErrorsWithKey(t *testing.T) {
 		}
 		w := b.ask(p)
 		json.Unmarshal(w.Body.Bytes(), &e)
-		if x := e.Texts["mensaje"]; x.Key != keyName || !reflect.DeepEqual(x.Data, data) {
+		if x := e.Texts["message"]; x.Key != keyName || !reflect.DeepEqual(x.Data, data) {
 			t.Errorf("%s %s: %d %s", p.method, p.rpath, w.Code, w.Body)
 		}
 	}
 	nothing := map[string]any{}
-	asks(req{method: "GET", rpath: prefix + "/equipos"}, "error.sesion.entra", nothing)
-	asks(req{method: "GET", rpath: prefix + "/no-hay", role: "admin"}, "error.peticion.no_existe", nothing)
-	asks(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "Otro", "tipo": "tv", "macs": []string{mac(9)}}}, "error.equipo.mac_repetida", map[string]any{"mac": mac(9), "de": "DVR"})
-	asks(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": 3, "tipo": "tv"}}, "error.peticion.campo", map[string]any{"campo": "nombre"})
-	asks(req{method: "GET", rpath: prefix + "/operacion/metricas/no.hay", role: "lector"}, "error.operacion.metrica", nothing)
-	b.re.err = fault.NotAvailable("recolector", "No se pudo guardar la contraseña").T("error.recolector.secreto")
-	asks(req{method: "PUT", rpath: prefix + "/equipos/" + ids["DVR"] + "/secreto", role: "admin", body: map[string]any{"usuario": "u", "contrasena": "c"}}, "error.recolector.secreto", nothing)
+	asks(req{method: "GET", rpath: prefix + "/devices"}, "error.session.login", nothing)
+	asks(req{method: "GET", rpath: prefix + "/no-hay", role: "admin"}, "error.request.not_found", nothing)
+	asks(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "Otro", "type": "tv", "macs": []string{mac(9)}}}, "error.device.duplicate_mac", map[string]any{"mac": mac(9), "de": "DVR"})
+	asks(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": 3, "type": "tv"}}, "error.request.field", map[string]any{"field": "name"})
+	asks(req{method: "GET", rpath: prefix + "/operations/metricas/no.hay", role: "viewer"}, "error.operations.metric", nothing)
+	b.re.err = fault.NotAvailable("collector", "No se pudo guardar la contraseña").T("error.collector.secret")
+	asks(req{method: "PUT", rpath: prefix + "/devices/" + ids["DVR"] + "/secret", role: "admin", body: map[string]any{"user": "u", "password": "c"}}, "error.collector.secret", nothing)
 }
 
 func TestErrorBetweenServicesKeepsItsKey(t *testing.T) {
 	w := httptest.NewRecorder()
-	signing.Respond(w, fault.Conflict("x", "y").T("error.accion.vlan_no_existe", "vlan", 7))
+	signing.Respond(w, fault.Conflict("x", "y").T("error.action.vlan_not_found", "vlan", 7))
 	var f fault.Failed
 	if err := json.Unmarshal(w.Body.Bytes(), &f); err != nil || f.Text == nil || catalog.Review(*f.Text) != nil {
 		t.Fatalf("%s %v", w.Body, err)
@@ -2159,9 +2157,9 @@ func TestErrorBetweenServicesKeepsItsKey(t *testing.T) {
 func TestTextsInEveryScreen(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
-	b.good(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: map[string]any{"nombre": "Fija", "tipo": "telefono",
-		"interfaces": []any{map[string]any{"mac": mac(70), "modoIp": "fija", "ipEsperada": "192.0.2.50"}}}}, nil)
-	b.batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(70), IP: "192.0.2.51", AP: "Norte", SSID: "red", Channel: 36, Band: "5 GHz"}, {MAC: mac(41), IP: "192.0.2.41", AP: "Norte"}}}, 0)
+	b.good(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: map[string]any{"name": "Fija", "type": "telefono",
+		"interfaces": []any{map[string]any{"mac": mac(70), "ipMode": "fixed", "expectedIp": "192.0.2.50"}}}}, nil)
+	b.batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(70), IP: "192.0.2.51", AP: "Norte", SSID: "network", Channel: 36, Band: "5 GHz"}, {MAC: mac(41), IP: "192.0.2.41", AP: "Norte"}}}, 0)
 	account := func(rpath string, fields ...string) {
 		t.Helper()
 		var x any
@@ -2171,17 +2169,17 @@ func TestTextsInEveryScreen(t *testing.T) {
 		view = func(x any) {
 			switch x := x.(type) {
 			case []any:
-				for _, and := range x {
-					view(and)
+				for _, y := range x {
+					view(y)
 				}
 			case map[string]any:
-				l, _ := x["textos"].(map[string]any)
+				l, _ := x["texts"].(map[string]any)
 				for k := range l {
 					field, _, _ := strings.Cut(k, ".")
 					there[field]++
 				}
-				for _, and := range x {
-					view(and)
+				for _, y := range x {
+					view(y)
 				}
 			}
 		}
@@ -2192,49 +2190,49 @@ func TestTextsInEveryScreen(t *testing.T) {
 			}
 		}
 	}
-	account("/red/direcciones", "diferencia")
-	account("/red/buscar?q=00:00", "donde")
-	account("/equipos/por-aprobar", "donde")
-	account("/equipos/"+ids["Teléfono"], "donde")
-	account("/casa/presencia", "donde")
-	account("/equipos/reemplazo?viejo="+ids["DVR"]+"&mac="+mac(41), "hereda", "pasos")
-	account("/respaldos", "nombre")
+	account("/network/direcciones", "difference")
+	account("/network/search?q=00:00", "where")
+	account("/devices/pending", "where")
+	account("/devices/"+ids["Teléfono"], "where")
+	account("/home/presence", "where")
+	account("/devices/replacement?old="+ids["DVR"]+"&mac="+mac(41), "inherits", "steps")
+	account("/backups", "name")
 }
 
 // Guías y planos en el idioma que se pide; sin pedirlo, en inglés (el canónico desde 0.3). Lo que escribió el dueño no cambia.
 func TestGuidesAndFloorPlansByLanguage(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	var is, in, no []struct {
+	var es, en, sin []struct {
 		Device string
 		Steps  []string
 	}
-	for q, d := range map[string]any{"?idioma=es": &is, "?idioma=en": &in, "": &no} {
-		b.good(req{method: "GET", rpath: prefix + "/equipos/guias" + q, role: "lector"}, d)
+	for q, d := range map[string]any{"?language=es": &es, "?language=en": &en, "": &sin} {
+		b.good(req{method: "GET", rpath: prefix + "/devices/guias" + q, role: "viewer"}, d)
 	}
-	if !reflect.DeepEqual(in, no) || len(is) == 0 || len(in) != len(is) {
-		t.Fatal(len(is), len(in), len(no))
+	if !reflect.DeepEqual(en, sin) || len(es) == 0 || len(en) != len(es) {
+		t.Fatal(len(es), len(en), len(sin))
 	}
-	for i := range is {
-		if len(is[i].Steps) != len(in[i].Steps) {
-			t.Errorf("%s: %d pasos y %d", is[i].Device, len(is[i].Steps), len(in[i].Steps))
+	for i := range es {
+		if len(es[i].Steps) != len(en[i].Steps) {
+			t.Errorf("%s: %d pasos y %d", es[i].Device, len(es[i].Steps), len(en[i].Steps))
 		}
-		for j, p := range in[i].Steps {
-			if p == "" || p == is[i].Steps[j] {
+		for j, p := range en[i].Steps {
+			if p == "" || p == es[i].Steps[j] {
 				t.Errorf("sin traducir: %s", p)
 			}
 		}
 	}
 	svg := func(rpath string) string {
-		w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "lector"})
+		w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "viewer"})
 		if w.Code != 200 {
 			t.Fatal(rpath, w.Code)
 		}
 		return w.Body.String()
 	}
-	for _, r := range []string{"/casa/planos", "/casa/planos/pb"} {
-		a, z := svg(r), svg(r+"?idioma=en")
-		if a != z || !strings.Contains(svg(r+"?idioma=es"), "CALLE ↓") || !strings.Contains(z, "STREET ↓") {
+	for _, r := range []string{"/home/planos", "/home/planos/pb"} {
+		a, z := svg(r), svg(r+"?language=en")
+		if a != z || !strings.Contains(svg(r+"?language=es"), "CALLE ↓") || !strings.Contains(z, "STREET ↓") {
 			t.Error(r)
 		}
 		for _, p := range []string{"CALLE", "fondo<", "entrada<", "muro con", "frente ", "Cuartos aproximados", "Rayado rojo", "Cuadros azules", "Escalera "} {
@@ -2246,59 +2244,59 @@ func TestGuidesAndFloorPlansByLanguage(t *testing.T) {
 			t.Error("los nombres son del dueño", r)
 		}
 	}
-	if w := b.ask(req{method: "GET", rpath: prefix + "/casa/planos?idioma=fr", role: "lector"}); w.Code != 400 {
+	if w := b.ask(req{method: "GET", rpath: prefix + "/home/planos?language=fr", role: "viewer"}); w.Code != 400 {
 		t.Error(w.Code)
 	}
 }
 
 // Con los otros servicios caídos o el aparato mudo, cada operación contesta algo que el contrato declara.
 func TestCodesWithDownServices(t *testing.T) {
-	device := fault.Device("El switch no contesta: x").T("error.switch.no_contesta", "motivo", "x")
-	busy := fault.Conflict("ocupado", "Hay otra copia en curso").T("error.switch.copia_ocupada")
-	noPIN := fault.NotAvailable("ejecutor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.ejecutor.sin_pin")
-	blocked := fault.Blocked("Demasiados intentos: bloqueado %d min", 3).T("error.pin.bloqueado", "n", 3)
-	noCollector := fault.NotAvailable("recolector", "El EWC no está configurado").T("error.recolector.ewc")
+	device := fault.Device("El switch no contesta: x").T("error.switch.not_answering", "reason", "x")
+	busy := fault.Conflict("busy", "Hay otra copia en curso").T("error.switch.copy_busy")
+	noPIN := fault.NotAvailable("executor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.executor.no_pin")
+	blocked := fault.Blocked("Demasiados intentos: bloqueado %d min", 3).T("error.pin.blocked", "n", 3)
+	noCollector := fault.NotAvailable("collector", "El EWC no está configurado").T("error.collector.ewc")
 	for _, c := range []struct{ pin, rest, archive, collector error }{
-		{signing.ErrNoService, signing.ErrNoService, signing.ErrNoService, signing.ErrNoService},
-		{signing.ErrNoResponse, signing.ErrNoResponse, signing.ErrNoResponse, signing.ErrNoResponse},
-		{noPIN, noPIN, busy, noCollector}, {blocked, device, device, noCollector}, {nil, device, device, noCollector},
+		{pin: signing.ErrNoService, rest: signing.ErrNoService, archive: signing.ErrNoService, collector: signing.ErrNoService},
+		{pin: signing.ErrNoResponse, rest: signing.ErrNoResponse, archive: signing.ErrNoResponse, collector: signing.ErrNoResponse},
+		{pin: noPIN, rest: noPIN, archive: busy, collector: noCollector}, {pin: blocked, rest: device, archive: device, collector: noCollector}, {pin: nil, rest: device, archive: device, collector: noCollector},
 	} {
 		b := newBench(t)
 		ids := b.fill()
-		b.eg.mu.Lock()
-		b.eg.err = func(rpath string) error {
+		b.ej.mu.Lock()
+		b.ej.err = func(rpath string) error {
 			switch {
-			case rpath == "/pin" || rpath == "/acciones" && c.pin != nil:
+			case rpath == "/pin" || rpath == "/actions" && c.pin != nil:
 				return c.pin
-			case rpath == "/luz": // su dominio es la nube de Bambu: no da 423 ni 502
+			case rpath == "/light": // su dominio es la nube de Bambu: no da 423 ni 502
 				return signing.ErrNoService
 			}
 			return c.rest
 		}
-		b.eg.mu.Unlock()
+		b.ej.mu.Unlock()
 		b.re.err = c.collector
 		failure := map[string]backups.Source{"switch": func(context.Context) ([]byte, error) { return nil, c.archive }}
 		b.s.Backups = backups.New(t.TempDir(), b.op, b.bit, b.now, slog.New(slog.DiscardHandler), failure, failure)
 		b.s.Actions.Refresh()
-		for _, or := range all(t) {
-			if or.id == "eventosVivos" || or.id == "salir" {
+		for _, o := range all(t) {
+			if o.id == "liveEvents" || o.id == "logout" {
 				continue
 			}
-			p := req{method: or.rpath.Method, rpath: pathOf(or, ids), role: "admin", cab: map[string]string{"X-Pin": pin}}
-			if or.rpath.Operation.RequestBody != nil {
-				p.body = map[string]any{"accion": "guardar", "encendida": true, "usuario": "u", "contrasena": "c", "nombre": "x"}
-				switch or.id {
-				case "ejecutarAccion":
-					p.body = map[string]any{"accion": "guardar"}
-				case "luzBambu":
-					p.body = map[string]any{"encendida": true}
-				case "ponerSecreto":
-					p.body = map[string]any{"usuario": "u", "contrasena": "c"}
+			p := req{method: o.rpath.Method, rpath: pathOf(o, ids), role: "admin", cab: map[string]string{"X-Pin": pin}}
+			if o.rpath.Operation.RequestBody != nil {
+				p.body = map[string]any{"action": "save", "on": true, "user": "u", "password": "c", "name": "x"}
+				switch o.id {
+				case "runAction":
+					p.body = map[string]any{"action": "save"}
+				case "bambuLight":
+					p.body = map[string]any{"on": true}
+				case "setSecret":
+					p.body = map[string]any{"user": "u", "password": "c"}
 				}
 			}
 			b.ask(p)
 		}
-		for _, r := range []string{"/respaldos/switch/comparar?a=ahora&b=arranque", "/respaldos/switch/puertos?respaldo=ahora&a=Gi0%2F1&b=Gi0%2F2", "/equipos/reemplazo?viejo=" + ids["DVR"] + "&mac=" + mac(9), "/equipos/reemplazo?viejo=" + ids["DVR"] + "&mac=" + mac(99)} {
+		for _, r := range []string{"/backups/switch/compare?a=running&b=startup", "/backups/switch/ports?backup=running&a=Gi0%2F1&b=Gi0%2F2", "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(9), "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(99)} {
 			b.ask(req{method: "GET", rpath: prefix + r, role: "admin"})
 		}
 	}
@@ -2309,7 +2307,7 @@ func TestAddressOfMacThatNotRemembers(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	ago := 2 * time.Minute
-	b.batch(reading.Switch, reading.SwitchData{VLANs: []int{}, ARP: map[string]string{mac(88): "192.0.2.88"}, Ports: []reading.Port{{Port: "Gi0/5", N: 5, State: "arriba", Duplex: "full",
+	b.batch(reading.Switch, reading.SwitchData{VLANs: []int{}, ARP: map[string]string{mac(88): "192.0.2.88"}, Ports: []reading.Port{{Port: "Gi0/5", N: 5, State: "up", Duplex: "full",
 		Neighbor: &reading.CDPNeighbor{Name: "NORTE"}, MACs: []reading.MACPort{{MAC: mac(88), IP: "192.0.2.88"}}}}}, ago)
 	if _, there := b.s.Series.SeenAll()[mac(88)]; there {
 		t.Fatal("ya no sirve la prueba")
@@ -2331,34 +2329,34 @@ func TestThatRunsInSummary(t *testing.T) {
 		Tasks  []struct{ Task, Device, Name, Phase, Step, Who string }
 	}, raw string) {
 		t.Helper()
-		w := b.ask(req{method: "GET", rpath: prefix + "/casa", role: role})
+		w := b.ask(req{method: "GET", rpath: prefix + "/home", role: role})
 		if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil || w.Code != 200 {
 			t.Fatal(w.Code, err)
 		}
 		return r, w.Body.String()
 	}
-	if r, c := view("pared"); r.Action != nil || len(r.Tasks) != 0 || !strings.Contains(c, `"accion":null`) || !strings.Contains(c, `"tareas":[]`) {
+	if r, c := view("wall"); r.Action != nil || len(r.Tasks) != 0 || !strings.Contains(c, `"action":null`) || !strings.Contains(c, `"tasks":[]`) {
 		t.Fatal(c)
 	}
-	v := b.s.Tasks.Start(tasks.Task{Class: tasks.Backup, Device: "switch", Name: "Switch", Who: "admin", Texts: texts.Texts{"nombre": texts.T("respaldo.equipo.switch")}})
-	v.Step("leyendo")
-	if w := b.ask(req{method: "POST", rpath: prefix + "/acciones", role: "admin", body: map[string]any{"accion": "vlan", "puerto": "Gi0/9", "valor": "10"}, cab: map[string]string{"X-Pin": pin}}); w.Code != 202 {
+	v := b.s.Tasks.Start(tasks.Task{Class: tasks.Backup, Device: "switch", Name: "Switch", Who: "admin", Texts: texts.Texts{"name": texts.T("backup.device.switch")}})
+	v.Step("reading")
+	if w := b.ask(req{method: "POST", rpath: prefix + "/actions", role: "admin", body: map[string]any{"action": "vlan", "port": "Gi0/9", "value": "10"}, cab: map[string]string{"X-Pin": pin}}); w.Code != 202 {
 		t.Fatal(w.Code, w.Body)
 	}
-	for _, role := range []string{"admin", "lector", "pared"} {
+	for _, role := range []string{"admin", "viewer", "wall"} {
 		r, c := view(role)
-		if r.Action == nil || r.Action.Who != "admin" || r.Action.Phase != "en_curso" || len(r.Tasks) != 1 || r.Tasks[0].Step != "leyendo" || r.Tasks[0].Who != "admin" {
+		if r.Action == nil || r.Action.Who != "admin" || r.Action.Phase != "in_progress" || len(r.Tasks) != 1 || r.Tasks[0].Step != "reading" || r.Tasks[0].Who != "admin" {
 			t.Errorf("%s: %s", role, c)
 		}
-		for _, not := range []string{pin, "192.0.2.9", `"valor"`, `"desde"`, `"pin"`} {
-			if strings.Contains(c, not) {
-				t.Errorf("%s ve %s", role, not)
+		for _, no := range []string{pin, "192.0.2.9", `"valor"`, `"desde"`, `"pin"`} {
+			if strings.Contains(c, no) {
+				t.Errorf("%s ve %s", role, no)
 			}
 		}
 	}
-	v.Finish(nil, "guardado x", texts.T("tarea.respaldo.guardado", "respaldo", "x"))
+	v.Finish(nil, "guardado x", texts.T("task.backup.saved", "backup", "x"))
 	b.s.Actions.Wait()
-	if r, c := view("pared"); r.Action != nil || len(r.Tasks) != 0 {
+	if r, c := view("wall"); r.Action != nil || len(r.Tasks) != 0 {
 		t.Error(c)
 	}
 }
@@ -2375,7 +2373,7 @@ func TestCloseAppNotCutsBackup(t *testing.T) {
 	}}, nil)
 	b.s.Backups.Tasks = b.s.Tasks
 	c, closeFn := context.WithCancel(ctx)
-	q := httptest.NewRequest("POST", "http://"+host+prefix+"/respaldos/switch", nil).WithContext(c)
+	q := httptest.NewRequest("POST", "http://"+host+prefix+"/backups/switch", nil).WithContext(c)
 	q.RemoteAddr = "127.0.0.1:5000"
 	q.Header.Set("X-Forwarded-For", "192.0.2.9")
 	q.AddCookie(&http.Cookie{Name: cookie, Value: b.cookie["admin"]})
@@ -2398,40 +2396,40 @@ func TestCloseAppNotCutsBackup(t *testing.T) {
 func TestWhoReadsThat(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.eg.mu.Lock()
-	b.eg.err = func(string) error {
-		return fault.Device("El switch no contesta: 192.0.2.2 timeout").T("error.switch.no_contesta", "motivo", "192.0.2.2 timeout")
+	b.ej.mu.Lock()
+	b.ej.err = func(string) error {
+		return fault.Device("El switch no contesta: 192.0.2.2 timeout").T("error.switch.not_answering", "reason", "192.0.2.2 timeout")
 	}
-	b.eg.mu.Unlock()
+	b.ej.mu.Unlock()
 	b.s.Actions.Refresh()
-	for role, sees := range map[string]bool{"admin": true, "lector": false, "pared": false} {
-		w := b.ask(req{method: "GET", rpath: prefix + "/acciones", role: role})
-		if w.Code != 502 || strings.Contains(w.Body.String(), "192.0.2.2") != sees {
+	for role, ve := range map[string]bool{"admin": true, "viewer": false, "wall": false} {
+		w := b.ask(req{method: "GET", rpath: prefix + "/actions", role: role})
+		if w.Code != 502 || strings.Contains(w.Body.String(), "192.0.2.2") != ve {
 			t.Errorf("%s: %d %s", role, w.Code, w.Body)
 		}
 	}
-	b.eg.mu.Lock()
-	b.eg.err = nil
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	b.ej.err = nil
+	b.ej.mu.Unlock()
 	de := func(action, before, after, phase string) orders.State {
 		e := orders.State{ID: "0197a000-0000-7000-8000-000000000008", Action: action, Phase: phase, Before: &before, After: &after, Detail: before + " → " + after,
-			Texts: texts.Texts{"detalle": texts.T("accion.cambio_valor", "antes", before, "despues", after)}}
+			Texts: texts.Texts{"detail": texts.T("action.change_value", "before", before, "after", after)}}
 		return e
 	}
 	for _, c := range []struct {
-		e    orders.State
-		sees bool
-		det  string
-	}{{de("descripcion", "uno", "secreto", "hecha"), false, ""}, {de("vlan", "uno", "secreto", "hecha"), false, ""}, {de("descripcion", "uno", "secreto", "fallo"), false, ""}, {de("apagar", "arriba", "secreto", "hecha"), true, "arriba → secreto"}} {
+		e   orders.State
+		ve  bool
+		det string
+	}{{e: de("description", "uno", "secret", "done"), ve: false, det: ""}, {e: de("vlan", "uno", "secret", "done"), ve: false, det: ""}, {e: de("description", "uno", "secret", "failed"), ve: false, det: ""}, {e: de("off", "up", "secret", "done"), ve: true, det: "arriba → secreto"}} {
 		j, _ := json.Marshal(b.s.WallAction(c.e))
-		if strings.Contains(string(j), "secreto") != c.sees {
+		if strings.Contains(string(j), "secret") != c.ve {
 			t.Errorf("%s", j)
 		}
-		if j, _ := json.Marshal(b.s.Action(c.e)); !strings.Contains(string(j), "secreto") {
+		if j, _ := json.Marshal(b.s.Action(c.e)); !strings.Contains(string(j), "secret") {
 			t.Error("al lector y al admin sí", string(j))
 		}
 	}
-	for role, sees := range map[string]bool{"lector": true, "pared": false} {
+	for role, ve := range map[string]bool{"viewer": true, "wall": false} {
 		c, end := context.WithCancel(ctx)
 		q := httptest.NewRequest("GET", "http://"+host+prefix+"/eventos", nil).WithContext(c)
 		q.RemoteAddr = "127.0.0.1:5000"
@@ -2440,12 +2438,12 @@ func TestWhoReadsThat(t *testing.T) {
 		w := httptest.NewRecorder()
 		go func() {
 			time.Sleep(200 * time.Millisecond)
-			b.center.PublishFor("accion", b.s.Action(de("vlan", "uno", "secreto", "hecha")), b.s.WallAction(de("vlan", "uno", "secreto", "hecha")))
+			b.center.PublishFor("action", b.s.Action(de("vlan", "uno", "secret", "done")), b.s.WallAction(de("vlan", "uno", "secret", "done")))
 			time.Sleep(200 * time.Millisecond)
 			end()
 		}()
 		b.h.ServeHTTP(w, q)
-		if s := w.Body.String(); !strings.Contains(s, "event: accion") || strings.Contains(s, "secreto") != sees {
+		if s := w.Body.String(); !strings.Contains(s, "event: accion") || strings.Contains(s, "secret") != ve {
 			t.Errorf("%s: %s", role, s)
 		}
 	}
@@ -2456,14 +2454,14 @@ func TestActionStateToWall(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	var e struct{ Id string }
-	w := b.ask(req{method: "POST", rpath: prefix + "/acciones", role: "admin", body: map[string]any{"accion": "descripcion", "puerto": "Gi0/9", "valor": "secreta"}, cab: map[string]string{"X-Pin": pin}})
+	w := b.ask(req{method: "POST", rpath: prefix + "/actions", role: "admin", body: map[string]any{"action": "description", "port": "Gi0/9", "value": "secreta"}, cab: map[string]string{"X-Pin": pin}})
 	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &e) != nil {
 		t.Fatal(w.Code, w.Body)
 	}
 	b.s.Actions.Wait()
-	for role, sees := range map[string]bool{"admin": true, "pared": false} { // el ejecutor falso contesta «apagado» como lo que quedó
-		w := b.ask(req{method: "GET", rpath: prefix + "/acciones/" + e.Id, role: role})
-		if w.Code != 200 || strings.Contains(w.Body.String(), `"despues":"apagado"`) != sees {
+	for role, ve := range map[string]bool{"admin": true, "wall": false} { // el ejecutor falso contesta «apagado» como lo que quedó
+		w := b.ask(req{method: "GET", rpath: prefix + "/actions/" + e.Id, role: role})
+		if w.Code != 200 || strings.Contains(w.Body.String(), `"after":"off"`) != ve {
 			t.Errorf("%s: %d %s", role, w.Code, w.Body)
 		}
 	}
@@ -2472,8 +2470,8 @@ func TestActionStateToWall(t *testing.T) {
 // Mutación puerta.go: un cuerpo de más de 64 KB se rechaza en el núcleo (afuera solo está Caddy, que deja más).
 func TestBodyLargeVery(t *testing.T) {
 	b := newBench(t)
-	w := b.ask(req{method: "POST", rpath: prefix + "/equipos", role: "admin", body: `{"x":"` + strings.Repeat("a", 64<<10) + `"}`})
-	if w.Code != 400 || !strings.Contains(w.Body.String(), "muy_grande") {
+	w := b.ask(req{method: "POST", rpath: prefix + "/devices", role: "admin", body: `{"x":"` + strings.Repeat("a", 64<<10) + `"}`})
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "too_large") {
 		t.Fatal(w.Code, w.Body)
 	}
 }
@@ -2486,13 +2484,13 @@ func TestErrorOfPublicSource(t *testing.T) {
 	if _, err := b.v.Receive(ctx, reading.Batch{Source: reading.Switch, When: b.now(), EveryS: 60, Error: raw}); err != nil {
 		t.Fatal(err)
 	}
-	for role, sees := range map[string]bool{"admin": true, "lector": false, "pared": false} {
-		w := b.ask(req{method: "GET", rpath: prefix + "/ajustes/fuentes", role: role})
-		if w.Code != 200 || strings.Contains(w.Body.String(), "192.0.2.2") != sees || !strings.Contains(w.Body.String(), `"error":"`) {
+	for role, ve := range map[string]bool{"admin": true, "viewer": false, "wall": false} {
+		w := b.ask(req{method: "GET", rpath: prefix + "/settings/fuentes", role: role})
+		if w.Code != 200 || strings.Contains(w.Body.String(), "192.0.2.2") != ve || !strings.Contains(w.Body.String(), `"error":"`) {
 			t.Errorf("%s: %d %s", role, w.Code, w.Body)
 		}
 	}
-	for role, sees := range map[string]bool{"admin": true, "lector": false, "pared": false} {
+	for role, ve := range map[string]bool{"admin": true, "viewer": false, "wall": false} {
 		c, end := context.WithCancel(ctx)
 		q := httptest.NewRequest("GET", "http://"+host+prefix+"/eventos", nil).WithContext(c)
 		q.RemoteAddr = "127.0.0.1:5000"
@@ -2501,12 +2499,12 @@ func TestErrorOfPublicSource(t *testing.T) {
 		w := httptest.NewRecorder()
 		go func() {
 			time.Sleep(200 * time.Millisecond)
-			b.s.PublishSource(live.Source{ID: "switch", State: "caido", Error: &raw, EveryS: 60})
+			b.s.PublishSource(live.Source{ID: "switch", State: "down", Error: &raw, EveryS: 60})
 			time.Sleep(200 * time.Millisecond)
 			end()
 		}()
 		b.h.ServeHTTP(w, q)
-		if s := w.Body.String(); !strings.Contains(s, "event: fuente") || strings.Contains(s, "192.0.2.2") != sees {
+		if s := w.Body.String(); !strings.Contains(s, "event: fuente") || strings.Contains(s, "192.0.2.2") != ve {
 			t.Errorf("evento a %s: %s", role, s)
 		}
 	}
@@ -2515,8 +2513,8 @@ func TestErrorOfPublicSource(t *testing.T) {
 // La pared ya no lee las computadoras (sistema, servicios y parches).
 func TestWallWithoutComputers(t *testing.T) {
 	b := newBench(t)
-	for role, k := range map[string]int{"admin": 200, "lector": 200, "pared": 403} {
-		if w := b.ask(req{method: "GET", rpath: prefix + "/equipos/computadoras", role: role}); w.Code != k {
+	for role, k := range map[string]int{"admin": 200, "viewer": 200, "wall": 403} {
+		if w := b.ask(req{method: "GET", rpath: prefix + "/devices/computadoras", role: role}); w.Code != k {
 			t.Errorf("%s: %d %s", role, w.Code, w.Body)
 		}
 	}
@@ -2526,7 +2524,7 @@ func TestWallWithoutComputers(t *testing.T) {
 func TestPowerSaysTheirGaps(t *testing.T) {
 	b := newBench(t)
 	var e api.Power
-	b.good(req{method: "GET", rpath: prefix + "/operacion/energia", role: "lector"}, &e)
+	b.good(req{method: "GET", rpath: prefix + "/operations/power", role: "viewer"}, &e)
 	if e.Gaps == nil || len(*e.Gaps) != 1 || e.Hours != 0 {
 		t.Fatalf("%+v", e)
 	}
@@ -2539,32 +2537,32 @@ func TestEditCameraWithoutPinRemovesSecret(t *testing.T) {
 	ids := b.fill()
 	id := ids["DVR"]
 	edit := func(pin string) (int, api.Device) {
-		b.good(req{method: "PUT", rpath: prefix + "/equipos/" + id + "/secreto", role: "admin", body: map[string]any{"usuario": "u", "contrasena": "c"}}, nil)
+		b.good(req{method: "PUT", rpath: prefix + "/devices/" + id + "/secret", role: "admin", body: map[string]any{"user": "u", "password": "c"}}, nil)
 		var e api.Device
-		b.good(req{method: "GET", rpath: prefix + "/equipos/" + id, role: "admin"}, &e)
+		b.good(req{method: "GET", rpath: prefix + "/devices/" + id, role: "admin"}, &e)
 		fl := []map[string]any{}
 		for _, f := range e.Streams {
 			c := 2
 			if f.Channel != nil && *f.Channel == 2 {
 				c = 3
 			}
-			fl = append(fl, map[string]any{"tipo": f.Type, "canal": c, "secreto": f.Secret})
+			fl = append(fl, map[string]any{"type": f.Type, "channel": c, "secret": f.Secret})
 		}
-		q := req{method: "PATCH", rpath: prefix + "/equipos/" + id, role: "admin", body: map[string]any{"revision": e.Revision, "cambios": map[string]any{"nombre": e.Name, "tipo": e.Type, "flujos": fl}}}
+		q := req{method: "PATCH", rpath: prefix + "/devices/" + id, role: "admin", body: map[string]any{"revision": e.Revision, "changes": map[string]any{"name": e.Name, "type": e.Type, "streams": fl}}}
 		if pin != "" {
 			q.cab = map[string]string{"X-Pin": pin}
 		}
 		w := b.ask(q)
-		b.good(req{method: "GET", rpath: prefix + "/equipos/" + id, role: "admin"}, &e)
+		b.good(req{method: "GET", rpath: prefix + "/devices/" + id, role: "admin"}, &e)
 		return w.Code, e
 	}
-	if k, e := edit(""); k != 200 || e.Streams[0].Secret != "falta" {
+	if k, e := edit(""); k != 200 || e.Streams[0].Secret != "missing" {
 		t.Fatal("sin PIN:", k, e.Streams)
 	}
-	if k, e := edit(pin); k != 200 || e.Streams[0].Secret != "puesto" {
+	if k, e := edit(pin); k != 200 || e.Streams[0].Secret != "set" {
 		t.Fatal("con PIN:", k, e.Streams)
 	}
-	if k, e := edit("000000"); k == 200 || e.Streams[0].Secret != "puesto" { // sin cambiar nada
+	if k, e := edit("000000"); k == 200 || e.Streams[0].Secret != "set" { // sin cambiar nada
 		t.Fatal("PIN malo:", k, e.Streams)
 	}
 }
@@ -2572,8 +2570,8 @@ func TestEditCameraWithoutPinRemovesSecret(t *testing.T) {
 // Menor: entrar con una cookie vigente cierra la sesión de esa cookie: no se quedan dos abiertas por el mismo aparato.
 func TestLoginPreviousCloses(t *testing.T) {
 	b := newBench(t)
-	old := b.cookie["lector"]
-	w := b.ask(req{method: "POST", rpath: prefix + "/sesion", role: "lector", body: map[string]any{"usuario": "lector", "contrasena": keyName}})
+	old := b.cookie["viewer"]
+	w := b.ask(req{method: "POST", rpath: prefix + "/sesion", role: "viewer", body: map[string]any{"user": "viewer", "password": keyName}})
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body)
 	}
@@ -2587,8 +2585,8 @@ func TestHealthWarnsLimitOfConfig(t *testing.T) {
 	b := newBench(t)
 	there := func() bool {
 		b.passes(31 * time.Second) // lo recordado
-		w := b.ask(req{method: "GET", rpath: prefix + "/operacion/salud", role: "lector"})
-		return strings.Contains(w.Body.String(), `"regla":"config_topado"`)
+		w := b.ask(req{method: "GET", rpath: prefix + "/operations/salud", role: "viewer"})
+		return strings.Contains(w.Body.String(), `"rule":"config_capped"`)
 	}
 	if there() {
 		t.Fatal("sin tope no avisa")

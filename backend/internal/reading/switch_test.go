@@ -3,7 +3,7 @@ package reading
 import "testing"
 
 func TestSourceAndKeyOfEverySwitch(t *testing.T) {
-	for _, c := range []struct{ keyName, source string }{{"switch", "switch"}, {"sotano", "sw-sotano"}, {"sw-2", "sw-sw-2"}} {
+	for _, c := range []struct{ keyName, source string }{{keyName: "switch", source: "switch"}, {keyName: "sotano", source: "sw-sotano"}, {keyName: "sw-2", source: "sw-sw-2"}} {
 		if f := SwitchSource(c.keyName); f != c.source {
 			t.Error(c.keyName, f)
 		}
@@ -29,7 +29,7 @@ func TestSourceAndKeyOfEverySwitch(t *testing.T) {
 }
 
 func TestInternalPortOfEverySwitch(t *testing.T) {
-	for _, c := range []struct{ keyName, port, internal string }{{"switch", "Gi0/9", "Gi0/9"}, {"sotano", "Gi0/9", "sotano Gi0/9"}, {"sw-2", "1:2", "sw-2 1:2"}} {
+	for _, c := range []struct{ keyName, port, internal string }{{keyName: "switch", port: "Gi0/9", internal: "Gi0/9"}, {keyName: "sotano", port: "Gi0/9", internal: "sotano Gi0/9"}, {keyName: "sw-2", port: "1:2", internal: "sw-2 1:2"}} {
 		if i := InternalPort(c.keyName, c.port); i != c.internal {
 			t.Error(c, i)
 		}

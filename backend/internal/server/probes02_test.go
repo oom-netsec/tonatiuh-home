@@ -13,11 +13,11 @@ import (
 func (b *bench) receive(source string, d any) reading.Orders {
 	b.t.Helper()
 	j, _ := json.Marshal(d)
-	or, err := b.v.Receive(context.Background(), reading.Batch{Source: source, When: b.now(), EveryS: 30, Data: j})
+	o, err := b.v.Receive(context.Background(), reading.Batch{Source: source, When: b.now(), EveryS: 30, Data: j})
 	if err != nil {
 		b.t.Fatal(source, err)
 	}
-	return or
+	return o
 }
 
 func (b *bench) probesSource() (f struct {
@@ -27,11 +27,11 @@ func (b *bench) probesSource() (f struct {
 }) {
 	b.t.Helper()
 	var l []json.RawMessage
-	b.good(req{method: "GET", rpath: prefix + "/ajustes/fuentes", role: "admin"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/settings/fuentes", role: "admin"}, &l)
 	for _, x := range l {
-		var and struct{ Id string }
-		json.Unmarshal(x, &and)
-		if and.Id == reading.Probes {
+		var y struct{ Id string }
+		json.Unmarshal(x, &y)
+		if y.Id == reading.Probes {
 			json.Unmarshal(x, &f)
 		}
 	}
@@ -42,31 +42,31 @@ func (b *bench) probesSource() (f struct {
 // «no se sabe». Con equipos en el inventario, como siempre.
 func TestProbesWithoutInventory(t *testing.T) {
 	b := newBench(t)
-	if or := b.receive(reading.Probes, []reading.Probe{}); len(or.Targets) != 0 {
-		t.Fatal(or.Targets)
+	if o := b.receive(reading.Probes, []reading.Probe{}); len(o.Targets) != 0 {
+		t.Fatal(o.Targets)
 	}
-	if f := b.probesSource(); f.State != "ok" || f.Note == nil || f.Texts["nota"].Key != "fuente.sondas.nada" {
+	if f := b.probesSource(); f.State != "ok" || f.Note == nil || f.Texts["note"].Key != "source.probes.nothing" {
 		t.Fatalf("%+v", f)
 	}
-	or := b.receive(reading.ObservedSet, reading.ObservedData{Devices: []reading.Observed{}, Network: "192.0.2.0/24", Gateway: "192.0.2.1"})
-	if len(or.Targets) != 1 || or.Targets[0] != (reading.Target{Device: reading.GatewayProbe, IP: "192.0.2.1", Type: "ping"}) {
-		t.Fatal(or.Targets)
+	o := b.receive(reading.ObservedSet, reading.ObservedData{Devices: []reading.Observed{}, Network: "192.0.2.0/24", Gateway: "192.0.2.1"})
+	if len(o.Targets) != 1 || o.Targets[0] != (reading.Target{Device: reading.GatewayProbe, IP: "192.0.2.1", Type: "ping"}) {
+		t.Fatal(o.Targets)
 	}
 	b.receive(reading.Probes, []reading.Probe{{Device: reading.GatewayProbe, OK: true}})
-	if f := b.probesSource(); f.State != "ok" || f.Note == nil || f.Texts["nota"].Key != "fuente.sondas.puerta" {
+	if f := b.probesSource(); f.State != "ok" || f.Note == nil || f.Texts["note"].Key != "source.probes.gateway" {
 		t.Fatalf("%+v", f)
 	}
 	b.fill() // con equipos que vigilar, la puerta no se mide y no hay nota
-	or = b.receive(reading.ObservedSet, reading.ObservedData{Devices: []reading.Observed{}, Gateway: "192.0.2.1"})
-	for _, x := range or.Targets {
+	o = b.receive(reading.ObservedSet, reading.ObservedData{Devices: []reading.Observed{}, Gateway: "192.0.2.1"})
+	for _, x := range o.Targets {
 		if x.Device == reading.GatewayProbe {
-			t.Fatal(or.Targets)
+			t.Fatal(o.Targets)
 		}
 	}
-	if len(or.Targets) == 0 {
+	if len(o.Targets) == 0 {
 		t.Fatal("los del inventario")
 	}
-	b.receive(reading.Probes, []reading.Probe{{Device: or.Targets[0].Device, OK: true}})
+	b.receive(reading.Probes, []reading.Probe{{Device: o.Targets[0].Device, OK: true}})
 	if f := b.probesSource(); f.State != "ok" || f.Note != nil {
 		t.Fatalf("%+v", f)
 	}
@@ -81,7 +81,7 @@ func TestGatewayOutageSees(t *testing.T) {
 		State    string
 		Problems int
 	}) {
-		b.good(req{method: "GET", rpath: prefix + "/casa", role: "admin"}, &r)
+		b.good(req{method: "GET", rpath: prefix + "/home", role: "admin"}, &r)
 		return r
 	}
 	b.receive(reading.Probes, []reading.Probe{{Device: reading.GatewayProbe, OK: true, LatencyMs: new(2.5)}})
@@ -93,11 +93,11 @@ func TestGatewayOutageSees(t *testing.T) {
 	b.mu.Unlock()
 	b.passes(time.Minute)
 	b.receive(reading.Probes, []reading.Probe{{Device: reading.GatewayProbe, OK: false, LossPct: 100}})
-	if r := summary(); r.State != "caido" || r.Problems != 1 {
+	if r := summary(); r.State != "down" || r.Problems != 1 {
 		t.Fatalf("%+v", r)
 	}
 	b.mu.Lock()
-	warned := slices.Contains(b.changes, "resumen")
+	warned := slices.Contains(b.changes, "summary")
 	b.mu.Unlock()
 	if !warned {
 		t.Fatal("sin aviso:", b.changes)
@@ -106,11 +106,11 @@ func TestGatewayOutageSees(t *testing.T) {
 		t.Fatalf("la fuente funciona: %+v", f)
 	}
 	var s struct{ Points []struct{ V *float64 } }
-	b.good(req{method: "GET", rpath: prefix + "/operacion/metricas/net.puerta.perdida", role: "admin"}, &s)
+	b.good(req{method: "GET", rpath: prefix + "/operations/metricas/net.puerta.perdida", role: "admin"}, &s)
 	if len(s.Points) == 0 || s.Points[len(s.Points)-1].V == nil || *s.Points[len(s.Points)-1].V != 100 {
 		t.Fatalf("%+v", s)
 	}
-	b.good(req{method: "GET", rpath: prefix + "/operacion/metricas/net.puerta.latencia", role: "admin"}, &s)
+	b.good(req{method: "GET", rpath: prefix + "/operations/metricas/net.puerta.latencia", role: "admin"}, &s)
 	if len(s.Points) == 0 {
 		t.Fatal("latencia")
 	}
@@ -133,14 +133,14 @@ func TestSyslogSaysThatNotSaved(t *testing.T) {
 			Data map[string]any
 		}
 	}
-	b.good(req{method: "GET", rpath: prefix + "/ajustes/fuentes", role: "lector"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/settings/fuentes", role: "viewer"}, &l)
 	for _, f := range l {
-		if f.Id == reading.Syslog && (f.Note == nil || f.Texts["nota"].Key != "fuente.syslog.descartados" || f.Texts["nota"].Data["ajenos"] != float64(7)) {
+		if f.Id == reading.Syslog && (f.Note == nil || f.Texts["note"].Key != "source.syslog.dropped" || f.Texts["note"].Data["foreign"] != float64(7)) {
 			t.Fatalf("%+v", f)
 		}
 	}
 	b.receive(reading.Syslog, reading.SyslogData{Saved: 6})
-	b.good(req{method: "GET", rpath: prefix + "/ajustes/fuentes", role: "lector"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/settings/fuentes", role: "viewer"}, &l)
 	for _, f := range l {
 		if f.Id == reading.Syslog && f.Note != nil {
 			t.Fatal("nothing dropped, no note:", *f.Note)

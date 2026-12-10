@@ -70,7 +70,7 @@ type device struct {
 	FloorPlan *struct {
 		Floor string    `yaml:"piso"`
 		X     float64   `yaml:"x"`
-		And   float64   `yaml:"y"`
+		Y     float64   `yaml:"y"`
 		Angle *float64  `yaml:"angulo"`
 		Label []float64 `yaml:"etiqueta"`
 		WiFi  string    `yaml:"wifi"`
@@ -104,7 +104,7 @@ type home struct {
 			Name    string      `yaml:"nombre"`
 			Polygon [][]float64 `yaml:"poligono"`
 		} `yaml:"escalera"`
-		In [][]float64 `yaml:"entrada"`
+		Entrance [][]float64 `yaml:"entrada"`
 	} `yaml:"pisos"`
 }
 
@@ -195,9 +195,9 @@ func (r *Result) home(c home) {
 				x0, y0, x1, y1 = min(x0, pt[0]), min(y0, pt[1]), max(x1, pt[0]), max(y1, pt[1])
 			}
 			n.Walls = append(n.Walls, wallSegment)
-			n.Rooms = append(n.Rooms, inventory.Room{Name: q.Name, X: x0, And: y0, Width: x1 - x0, Background: y1 - y0, Points: q.Polygon, Color: q.Color, Note: q.Note, Style: q.Style, Label: q.Label, Vertical: q.Vertical, Lying: q.Lying})
+			n.Rooms = append(n.Rooms, inventory.Room{Name: q.Name, X: x0, Y: y0, Width: x1 - x0, Depth: y1 - y0, Points: q.Polygon, Color: q.Color, Note: q.Note, Style: q.Style, Label: q.Label, Vertical: q.Vertical, Lying: q.Lying})
 		}
-		n.Drawing.In = p.In
+		n.Drawing.Entrance = p.Entrance
 		if p.Stairs != nil {
 			n.Drawing.Stairs, n.Drawing.NameStairs = p.Stairs.Polygon, p.Stairs.Name
 		}
@@ -211,7 +211,7 @@ func (r *Result) blocks(v old) error {
 		if len(b.Box) != 4 {
 			return fmt.Errorf("el bloque %q no tiene caja", b.Title)
 		}
-		g := inventory.Group{ID: ids.New(), Title: b.Title, Color: b.Color, X: b.Box[0], And: b.Box[1], Width: b.Box[2], Height: b.Box[3]}
+		g := inventory.Group{ID: ids.New(), Title: b.Title, Color: b.Color, X: b.Box[0], Y: b.Box[1], Width: b.Box[2], Height: b.Box[3]}
 		r.Diagram.Groups = append(r.Diagram.Groups, g)
 		for _, s := range b.Subsections {
 			if len(s.Box) != 4 || s.Columns < 1 {
@@ -238,7 +238,7 @@ func (r *Result) blocks(v old) error {
 				bySlug[e.Slug] = n.ID
 				r.Devices = append(r.Devices, n)
 				r.Diagram.Nodes = append(r.Diagram.Nodes, inventory.Node{Device: n.ID, Group: &g.ID,
-					X: s.Box[0] + width*(cells[i][0]+.5) - 100, And: s.Box[1] + 40 + height*(cells[i][1]+.5) - 30}) // la esquina de la tarjeta de 200 × 60 del editor
+					X: s.Box[0] + width*(cells[i][0]+.5) - 100, Y: s.Box[1] + 40 + height*(cells[i][1]+.5) - 30}) // la esquina de la tarjeta de 200 × 60 del editor
 			}
 		}
 	}
@@ -322,7 +322,7 @@ func convert(network string, e device) (*inventory.Device, error) {
 	}
 	n.NetworkRole.SyslogSender = e.Syslog
 	if p := e.FloorPlan; p != nil {
-		n.Location = &inventory.Location{Floor: p.Floor, X: p.X, And: p.And, Angle: p.Angle, Label: p.Label}
+		n.Location = &inventory.Location{Floor: p.Floor, X: p.X, Y: p.Y, Angle: p.Angle, Label: p.Label}
 		n.NetworkRole.FixedPoint = e.MAC != ""
 		if p.WiFi != "" {
 			ap := strings.ToUpper(p.WiFi[:1]) + p.WiFi[1:]

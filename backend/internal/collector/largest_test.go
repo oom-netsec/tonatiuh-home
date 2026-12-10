@@ -11,7 +11,7 @@ import (
 // La entrega más grande de cada conector se guarda en el almacén, con desde cuándo se mide: sobrevive a reinicios e instalaciones.
 func TestLargestSurvivesToRestart(t *testing.T) {
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
-	rpath := filepath.Join(t.TempDir(), "conectores-mayor.json")
+	rpath := filepath.Join(t.TempDir(), "connector-largest.json")
 	newer := func() *Engine {
 		m := New(slog.New(slog.DiscardHandler), false, func() time.Time { return now }, nil)
 		if err := m.Save(rpath); err != nil {
@@ -43,7 +43,7 @@ func TestLargestSurvivesToRestart(t *testing.T) {
 	if d, _ := m.LargestSince("c"); !d.Equal(since) { // desde cuándo se mide, no cuándo fue la mayor
 		t.Fatal(d)
 	}
-	if l, _ := os.ReadDir(filepath.Dir(rpath)); len(l) != 1 || l[0].Name() != "conectores-mayor.json" { // sin temporales sueltos
+	if l, _ := os.ReadDir(filepath.Dir(rpath)); len(l) != 1 || l[0].Name() != "connector-largest.json" { // sin temporales sueltos
 		t.Fatal(l)
 	}
 }

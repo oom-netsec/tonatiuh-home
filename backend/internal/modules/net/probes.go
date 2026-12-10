@@ -61,8 +61,8 @@ func Eco(ctx context.Context, ip string, sec int) (time.Duration, error) {
 		if err != nil || r.Type != ipv4.ICMPTypeEchoReply {
 			continue
 		}
-		if u, is := de.(*net.UDPAddr); is && u.IP.Equal(destination) {
-			if e, is := r.Body.(*icmp.Echo); is && e.Seq == sec {
+		if u, es := de.(*net.UDPAddr); es && u.IP.Equal(destination) {
+			if e, es := r.Body.(*icmp.Echo); es && e.Seq == sec {
 				return time.Since(t), nil
 			}
 		}
@@ -87,17 +87,17 @@ type Probes struct {
 }
 
 // Leer todos los objetivos, unos pocos a la vez.
-func (s Probes) Read(ctx context.Context, or reading.Orders) (any, error) {
-	if len(or.Targets) == 0 { // una lectura vacía: «nada que medir», no «no se sabe»
+func (s Probes) Read(ctx context.Context, o reading.Orders) (any, error) {
+	if len(o.Targets) == 0 { // una lectura vacía: «nada que medir», no «no se sabe»
 		return []reading.Probe{}, nil
 	}
-	r := make([]reading.Probe, len(or.Targets))
-	done := make([]bool, len(or.Targets)) // measured before the limit
-	var own error                         // un error nuestro (sin permiso de ping, sin red) no es que todo se cayó
+	r := make([]reading.Probe, len(o.Targets))
+	done := make([]bool, len(o.Targets)) // measured before the limit
+	var own error                        // un error nuestro (sin permiso de ping, sin red) no es que todo se cayó
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	turn := make(chan struct{}, atOnce)
-	for i, x := range or.Targets {
+	for i, x := range o.Targets {
 		wg.Go(func() {
 			select {
 			case turn <- struct{}{}:

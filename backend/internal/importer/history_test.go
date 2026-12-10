@@ -35,20 +35,20 @@ func TestHistoryHa(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eg := func(q string, a ...any) {
+	ej := func(q string, a ...any) {
 		t.Helper()
 		if _, err := x.Exec(q, a...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	eg("CREATE TABLE states_meta (metadata_id INTEGER PRIMARY KEY, entity_id TEXT); CREATE TABLE states (state_id INTEGER PRIMARY KEY, state TEXT, last_updated_ts REAL, metadata_id INTEGER)")
-	eg("INSERT INTO states_meta VALUES (1,'binary_sensor.internet_caido'),(2,'sensor.internet_bajada'),(3,'sensor.internet_subida'),(4,'sensor.otra')")
+	ej("CREATE TABLE states_meta (metadata_id INTEGER PRIMARY KEY, entity_id TEXT); CREATE TABLE states (state_id INTEGER PRIMARY KEY, state TEXT, last_updated_ts REAL, metadata_id INTEGER)")
+	ej("INSERT INTO states_meta VALUES (1,'binary_sensor.internet_caido'),(2,'sensor.internet_bajada'),(3,'sensor.internet_subida'),(4,'sensor.otra')")
 	for _, e := range []struct {
 		m     int
 		min   float64
 		value any
-	}{{1, 0, "off"}, {1, 10.01, "on"}, {1, 34.5, "off"}, {1, 60, "on"}, {1, 61, "unavailable"}, {1, 70, "off"}, {1, 200, "on"}, {2, 17, "95.5"}, {2, 18, "unknown"}, {2, 20, nil}, {2, 257, "90.5"}, {3, 17, "40"}, {3, 257, "-5"}, {4, 17, "7"}} {
-		eg("INSERT INTO states (state, last_updated_ts, metadata_id) VALUES (?,?,?)", e.value, float64(t0)+e.min*60, e.m)
+	}{{m: 1, min: 0, value: "off"}, {m: 1, min: 10.01, value: "on"}, {m: 1, min: 34.5, value: "off"}, {m: 1, min: 60, value: "on"}, {m: 1, min: 61, value: "unavailable"}, {m: 1, min: 70, value: "off"}, {m: 1, min: 200, value: "on"}, {m: 2, min: 17, value: "95.5"}, {m: 2, min: 18, value: "unknown"}, {m: 2, min: 20, value: nil}, {m: 2, min: 257, value: "90.5"}, {m: 3, min: 17, value: "40"}, {m: 3, min: 257, value: "-5"}, {m: 4, min: 17, value: "7"}} {
+		ej("INSERT INTO states (state, last_updated_ts, metadata_id) VALUES (?,?,?)", e.value, float64(t0)+e.min*60, e.m)
 	}
 	x.Close()
 	op, err := db.Open(ctx, filepath.Join(d, "o.db"), migrations.Operations, time.Now)

@@ -57,7 +57,7 @@ func TestSocket(t *testing.T) {
 	c := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
 	}}}
-	w, err := c.Get("http://descubridor/observados")
+	w, err := c.Get("http://discovery/observed")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestSocket(t *testing.T) {
 	if len(x.Devices) != 1 || x.Devices[0].Name != "Equipo 1" || x.Network != "192.0.2.0/24" || x.Gateway != "192.0.2.1" { // 0.2: también la subred
 		t.Fatal(x)
 	}
-	if w, _ := c.Post("http://descubridor/observados", "", nil); w.StatusCode != 405 {
+	if w, _ := c.Post("http://discovery/observed", "", nil); w.StatusCode != 405 {
 		t.Fatal(w.StatusCode)
 	}
 }

@@ -35,7 +35,7 @@ func (s *Server) switchKey(c *string) (string, error) {
 	if slices.Contains(s.othersSwitches(), *c) {
 		return *c, nil
 	}
-	return "", fault.NotFound("No hay un switch «%s»", *c).T("error.switch.no_existe", "clave", *c)
+	return "", fault.NotFound("No hay un switch «%s»", *c).T("error.switch.not_found", "key", *c)
 }
 
 // escribe: si el ejecutor escribe en ese switch (el principal, siempre).
@@ -47,7 +47,7 @@ func (s *Server) writes(keyName string) bool {
 func (s *Server) writable(c *string) (string, error) {
 	keyName, err := s.switchKey(c)
 	if err == nil && !s.writes(keyName) {
-		err = fault.Conflict("sin_escritura", "El switch «%s» solo se lee: el ejecutor no lo tiene configurado para escribir", keyName).T("error.switch.sin_escritura", "clave", keyName)
+		err = fault.Conflict("no_write_access", "El switch «%s» solo se lee: el ejecutor no lo tiene configurado para escribir", keyName).T("error.switch.no_write_access", "key", keyName)
 	}
 	return keyName, err
 }
@@ -56,7 +56,7 @@ func (s *Server) writable(c *string) (string, error) {
 func (s *Server) actionsOnly(c *string) error {
 	keyName, err := s.writable(c)
 	if err == nil && keyName != main {
-		err = fault.Conflict("solo_acciones", "En «%s» por ahora no hay planes de puerto: solo en el principal", keyName).T("error.switch.solo_acciones", "clave", keyName)
+		err = fault.Conflict("actions_only", "En «%s» por ahora no hay planes de puerto: solo en el principal", keyName).T("error.switch.actions_only", "key", keyName)
 	}
 	return err
 }

@@ -25,7 +25,7 @@ func TestRestartWithOldAck(t *testing.T) {
 	defer b.Close()
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	folder := filepath.Join(d, "agentes")
+	folder := filepath.Join(d, "agents")
 	os.MkdirAll(folder, 0o700)
 	bit := auditlog.New(b, "", clock)
 	s, err := New(ctx, b, bit, folder, clock)
@@ -39,17 +39,17 @@ func TestRestartWithOldAck(t *testing.T) {
 	var x struct{ Changed string }
 	j, _ := os.ReadFile(filepath.Join(folder, File))
 	json.Unmarshal(j, &x)
-	ack, _ := json.Marshal(map[string]string{"cambiado": x.Changed, "aplicado": "2026-12-02T12:00:00Z"})
+	ack, _ := json.Marshal(map[string]string{"changed": x.Changed, "applied": "2026-12-02T12:00:00Z"})
 	os.WriteFile(filepath.Join(folder, Applied), ack, 0o600)
-	if or := s.Orders(); len(or) != 1 || or[0].Pending {
-		t.Fatal("acusada:", or)
+	if o := s.Orders(); len(o) != 1 || o[0].Pending {
+		t.Fatal("acusada:", o)
 	}
 	now = now.Add(time.Hour)
 	s, err = New(ctx, b, bit, folder, clock) // el núcleo arranca de nuevo: reescribe agentes.json, el acuse es el de antes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if or := s.Orders(); len(or) != 1 || or[0].Pending || !or[0].Since.Equal(a.Created) {
-		t.Fatal("tras reiniciar se quedó sin datos:", or)
+	if o := s.Orders(); len(o) != 1 || o[0].Pending || !o[0].Since.Equal(a.Created) {
+		t.Fatal("tras reiniciar se quedó sin datos:", o)
 	}
 }

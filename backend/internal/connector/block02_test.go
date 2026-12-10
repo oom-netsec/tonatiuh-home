@@ -14,17 +14,17 @@ import (
 )
 
 func TestFieldsOfReadingWithoutOfInstallation(t *testing.T) {
-	f, _ := De("cisco-ios")
-	if got := f.Fields(); !slices.Equal(got, []Field{{"switch.host", "ip", false}, {"switch.puerto", "puerto", true}, {"switches", "lista", true}}) {
+	f, _ := From("cisco-ios")
+	if got := f.Fields(); !slices.Equal(got, []Field{{"switch.host", "ip", false}, {"switch.port", "port", true}, {"switches", "list", true}}) {
 		t.Fatal(got)
 	}
-	if got := f.ReadingSecrets(); !slices.Equal(got, []Secret{{"SW_USUARIO", false}, {"SW_AUTH", false}, {"SW_PRIV", false}}) {
+	if got := f.ReadingSecrets(); !slices.Equal(got, []Secret{{"SW_USER", false}, {"SW_AUTH", false}, {"SW_PRIV", false}}) {
 		t.Fatal(got)
 	}
-	for _, id := range []string{"tapo", "syslog", "descubrimiento", "host"} { // go2rtc, syslog.escucha y las rutas los pone el instalador
-		f, _ := De(id)
+	for _, id := range []string{"tapo", "syslog", "discovery", "host"} { // go2rtc, syslog.escucha y las rutas los pone el instalador
+		f, _ := From(id)
 		for _, c := range f.Fields() {
-			if c.Type == "ruta" || c.Name == "go2rtc" || c.Name == "syslog.escucha" {
+			if c.Type == "path" || c.Name == "go2rtc" || c.Name == "syslog.listen" {
 				t.Errorf("%s: %+v", id, c)
 			}
 		}
@@ -38,7 +38,7 @@ func TestFieldsOfReadingWithoutOfInstallation(t *testing.T) {
 			internet = append(internet, f.ID)
 		}
 	}
-	if !slices.Equal(factory, []string{"sondas", "internet", "velocidad", "host", "descubrimiento"}) || !slices.Equal(internet, []string{"internet", "velocidad"}) {
+	if !slices.Equal(factory, []string{"probes", "internet", "speedtest", "host", "discovery"}) || !slices.Equal(internet, []string{"internet", "speedtest"}) {
 		t.Fatal(factory, internet)
 	}
 }
@@ -48,14 +48,14 @@ func keyName(err error) string {
 	if !errors.As(err, &f) || f.Text == nil {
 		return "?"
 	}
-	c, _ := f.Text.Data["campo"].(string)
+	c, _ := f.Text.Data["field"].(string)
 	return f.Text.Key + ":" + c
 }
 
 func TestValidateByType(t *testing.T) {
-	ios, _ := De("cisco-ios")
-	good := map[string]any{"switch.host": "192.0.2.1", "switch.puerto": float64(1161), "switches": []any{map[string]any{"clave": "patio", "host": "192.0.2.3"}}}
-	if err := ios.Validate(good, map[string]*string{"SW_USUARIO": new("u"), "SW_AUTH": nil, "SW_PATIO_PRIV": new("p")}); err != nil {
+	ios, _ := From("cisco-ios")
+	good := map[string]any{"switch.host": "192.0.2.1", "switch.port": float64(1161), "switches": []any{map[string]any{"key": "patio", "host": "192.0.2.3"}}}
+	if err := ios.Validate(good, map[string]*string{"SW_USER": new("u"), "SW_AUTH": nil, "SW_PATIO_PRIV": new("p")}); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -64,37 +64,37 @@ func TestValidateByType(t *testing.T) {
 		secrets map[string]*string
 		want    string
 	}{
-		{"cisco-ios", map[string]any{"switch.host": "nadie"}, nil, "error.conector.campo:switch.host"},
-		{"cisco-ios", map[string]any{"switch.host": "2001:db8::1"}, nil, "error.conector.campo:switch.host"},
-		{"cisco-ios", map[string]any{"switch.puerto": float64(70000)}, nil, "error.conector.campo:switch.puerto"},
-		{"cisco-ios", map[string]any{"switch.puerto": 1.5}, nil, "error.conector.campo:switch.puerto"},
-		{"cisco-ios", map[string]any{"switches": []any{map[string]any{"clave": "a", "host": "x"}}}, nil, "error.conector.campo:switches"},
-		{"cisco-ios", map[string]any{"go2rtc": "unix:/x"}, nil, "error.conector.de_mas:go2rtc"},
-		{"cisco-ios", nil, map[string]*string{"EWC_USUARIO": new("u")}, "error.conector.de_mas:EWC_USUARIO"},
-		{"cisco-ewc", map[string]any{"ewc.url": "https://u:p@192.0.2.2/"}, nil, "error.conector.campo:ewc.url"},
-		{"cisco-ewc", map[string]any{"ewc.url": "ftp://192.0.2.2/"}, nil, "error.conector.campo:ewc.url"},
-		{"cisco-ewc", map[string]any{"ewc.huella": "abc"}, nil, "error.conector.campo:ewc.huella"},
-		{"pc", map[string]any{"computadora.broker": "192.0.2.5"}, nil, "error.conector.campo:computadora.broker"},
-		{"pc", map[string]any{"computadora.mac": "nada"}, nil, "error.conector.campo:computadora.mac"},
-		{"pc", map[string]any{"computadora.campos": map[string]any{"cpu": 3}}, nil, "error.conector.campo:computadora.campos"},
-		{"sondas", map[string]any{"sondas": "si"}, nil, "error.conector.campo:sondas"},
-		{"syslog", map[string]any{"syslog.escucha": ":514"}, nil, "error.conector.de_mas:syslog.escucha"},
+		{f: "cisco-ios", fields: map[string]any{"switch.host": "nadie"}, secrets: nil, want: "error.connector.field:switch.host"},
+		{f: "cisco-ios", fields: map[string]any{"switch.host": "2001:db8::1"}, secrets: nil, want: "error.connector.field:switch.host"},
+		{f: "cisco-ios", fields: map[string]any{"switch.port": float64(70000)}, secrets: nil, want: "error.connector.field:switch.port"},
+		{f: "cisco-ios", fields: map[string]any{"switch.port": 1.5}, secrets: nil, want: "error.connector.field:switch.port"},
+		{f: "cisco-ios", fields: map[string]any{"switches": []any{map[string]any{"key": "a", "host": "x"}}}, secrets: nil, want: "error.connector.field:switches"},
+		{f: "cisco-ios", fields: map[string]any{"go2rtc": "unix:/x"}, secrets: nil, want: "error.connector.too_many:go2rtc"},
+		{f: "cisco-ios", fields: nil, secrets: map[string]*string{"EWC_USER": new("u")}, want: "error.connector.too_many:EWC_USER"},
+		{f: "cisco-ewc", fields: map[string]any{"ewc.url": "https://u:p@192.0.2.2/"}, secrets: nil, want: "error.connector.field:ewc.url"},
+		{f: "cisco-ewc", fields: map[string]any{"ewc.url": "ftp://192.0.2.2/"}, secrets: nil, want: "error.connector.field:ewc.url"},
+		{f: "cisco-ewc", fields: map[string]any{"ewc.fingerprint": "abc"}, secrets: nil, want: "error.connector.field:ewc.fingerprint"},
+		{f: "pc", fields: map[string]any{"computer.broker": "192.0.2.5"}, secrets: nil, want: "error.connector.field:computer.broker"},
+		{f: "pc", fields: map[string]any{"computer.mac": "nada"}, secrets: nil, want: "error.connector.field:computer.mac"},
+		{f: "pc", fields: map[string]any{"computer.fields": map[string]any{"cpu": 3}}, secrets: nil, want: "error.connector.field:computer.fields"},
+		{f: "probes", fields: map[string]any{"probes": "yes"}, secrets: nil, want: "error.connector.field:probes"},
+		{f: "syslog", fields: map[string]any{"syslog.listen": ":514"}, secrets: nil, want: "error.connector.too_many:syslog.listen"},
 	}
 	for _, c := range cases {
-		f, _ := De(c.f)
+		f, _ := From(c.f)
 		if got := keyName(f.Validate(c.fields, c.secrets)); got != c.want {
 			t.Errorf("%s %v %v: %s, quiero %s", c.f, c.fields, c.secrets, got, c.want)
 		}
 	}
 	ok := map[string]map[string]any{
-		"cisco-ewc": {"ewc.url": "https://192.0.2.2/restconf/data/", "ewc.huella": strings.Repeat("aB", 32)},
-		"pc":        {"computadora.broker": "192.0.2.5:8883", "computadora.mac": "00:00:5E:00:53:01", "computadora.tema": "pc/estado", "computadora.campos": map[string]any{"cpu": "c"}},
-		"tplink":    {"tplink.url": "http://192.0.2.7", "tplink.puerto": "Gi1/0/5"},
-		"sondas":    {"sondas": false},
-		"tapo":      {"fuentesCamaras": map[string]any{"cam": "rtsp://192.0.2.8:8554/cam"}},
+		"cisco-ewc": {"ewc.url": "https://192.0.2.2/restconf/data/", "ewc.fingerprint": strings.Repeat("aB", 32)},
+		"pc":        {"computer.broker": "192.0.2.5:8883", "computer.mac": "00:00:5E:00:53:01", "computer.topic": "pc/state", "computer.fields": map[string]any{"cpu": "c"}},
+		"tplink":    {"tplink.url": "http://192.0.2.7", "tplink.port": "Gi1/0/5"},
+		"probes":    {"probes": false},
+		"tapo":      {"cameraSources": map[string]any{"cam": "rtsp://192.0.2.8:8554/cam"}},
 	}
 	for id, c := range ok {
-		f, _ := De(id)
+		f, _ := From(id)
 		if err := f.Validate(c, nil); err != nil {
 			t.Errorf("%s: %v", id, err)
 		}
@@ -103,25 +103,25 @@ func TestValidateByType(t *testing.T) {
 
 func TestBlocksOverConfiguration(t *testing.T) {
 	base := map[string]any{"socket": "/run/r.sock", "go2rtc": "unix:/v.sock", "modem": "192.0.2.254", "upnp": map[string]any{},
-		"switch": map[string]any{"host": "192.0.2.1"}, "sondas": false, "syslog": map[string]any{"escucha": ":514", "carpeta": "/s", "topeMb": float64(9)}}
+		"switch": map[string]any{"host": "192.0.2.1"}, "probes": false, "syslog": map[string]any{"listen": ":514", "folder": "/s", "maxMb": float64(9)}}
 	h := Legacy(base)
-	if len(h["cisco-ios"]) != 1 || h["cisco-ios"]["switch.host"] != "192.0.2.1" || h["sondas"]["sondas"] != false || h["upnp"] == nil || h["upnp"]["modem"] != "192.0.2.254" {
+	if len(h["cisco-ios"]) != 1 || h["cisco-ios"]["switch.host"] != "192.0.2.1" || h["probes"]["probes"] != false || h["upnp"] == nil || h["upnp"]["modem"] != "192.0.2.254" {
 		t.Fatal(h)
 	}
 	if _, there := h["syslog"]; there {
 		t.Fatal("syslog no tiene campos de lectura: es de la instalación", h)
 	}
 	// Sin migrar, recolector.json manda; migrado, sus campos de lectura no cuentan y cada conector se arma con su bloque encima.
-	ios, _ := De("cisco-ios")
-	upnp, _ := De("upnp")
+	ios, _ := From("cisco-ios")
+	upnp, _ := From("upnp")
 	if m := ios.Mix(base, nil, false); m["switch"] == nil {
 		t.Fatal(m)
 	}
-	m := upnp.Mix(base, map[string]any{"upnp.descripcion": "http://192.0.2.254/d.xml"}, true)
-	if m["switch"] != nil || m["modem"] != nil || m["sondas"] != nil || m["socket"] != "/run/r.sock" || m["go2rtc"] != "unix:/v.sock" {
+	m := upnp.Mix(base, map[string]any{"upnp.description": "http://192.0.2.254/d.xml"}, true)
+	if m["switch"] != nil || m["modem"] != nil || m["probes"] != nil || m["socket"] != "/run/r.sock" || m["go2rtc"] != "unix:/v.sock" {
 		t.Fatal(m)
 	}
-	if m["upnp"].(map[string]any)["descripcion"] != "http://192.0.2.254/d.xml" || m["syslog"].(map[string]any)["topeMb"] != float64(9) {
+	if m["upnp"].(map[string]any)["description"] != "http://192.0.2.254/d.xml" || m["syslog"].(map[string]any)["maxMb"] != float64(9) {
 		t.Fatal(m)
 	}
 	if m := upnp.Mix(base, map[string]any{"modem": "192.0.2.253"}, true); m["upnp"] == nil || m["modem"] != "192.0.2.253" {
@@ -163,16 +163,16 @@ func TestEveryFieldAndSecretHasLabel(t *testing.T) {
 			}
 		}
 	}
-	if Label("conector.secreto.sw_auth") != "Clave de autenticación SNMPv3" {
-		t.Fatal(Label("conector.secreto.sw_auth"))
+	if Label("connector.secret.sw_auth") != "Clave de autenticación SNMPv3" {
+		t.Fatal(Label("connector.secret.sw_auth"))
 	}
 }
 
 // Auditoría 0.2: los textos no llevan caracteres de control (un salto de línea en un campo) y los mapas tienen tope.
 func TestTextsWithoutControlAndMapsWithLimit(t *testing.T) {
-	pc, _ := De("pc")
+	pc, _ := From("pc")
 	for _, v := range []string{"pc\nestado", "pc\x00", "pc\x7f"} {
-		if keyName(pc.Validate(map[string]any{"computadora.tema": v}, nil)) != "error.conector.campo:computadora.tema" {
+		if keyName(pc.Validate(map[string]any{"computer.topic": v}, nil)) != "error.connector.field:computer.topic" {
 			t.Errorf("%q", v)
 		}
 	}
@@ -180,11 +180,11 @@ func TestTextsWithoutControlAndMapsWithLimit(t *testing.T) {
 	for i := range 64 {
 		m[fmt.Sprint("k", i)] = "v"
 	}
-	if err := pc.Validate(map[string]any{"computadora.campos": m}, nil); err != nil {
+	if err := pc.Validate(map[string]any{"computer.fields": m}, nil); err != nil {
 		t.Fatal("64 sí:", err)
 	}
 	m["k64"] = "v"
-	if keyName(pc.Validate(map[string]any{"computadora.campos": m}, nil)) != "error.conector.campo:computadora.campos" {
+	if keyName(pc.Validate(map[string]any{"computer.fields": m}, nil)) != "error.connector.field:computer.fields" {
 		t.Fatal("65 no")
 	}
 }

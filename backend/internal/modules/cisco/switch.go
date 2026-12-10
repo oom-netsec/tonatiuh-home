@@ -27,16 +27,16 @@ var fast = map[string]string{
 	"out_oct":  ".1.3.6.1.2.1.31.1.1.1.10", // tráfico
 	"in_err":   ".1.3.6.1.2.1.2.2.1.14",    // regla errores
 	"out_desc": ".1.3.6.1.2.1.2.2.1.19",    // regla descartes
-	"arranque": ".1.3.6.1.2.1.1.3",         // encendido, hace cuánto cambió
-	"cambio":   ".1.3.6.1.2.1.2.2.1.9",     // hace cuánto cambió
+	"start":    ".1.3.6.1.2.1.1.3",         // encendido, hace cuánto cambió
+	"change":   ".1.3.6.1.2.1.2.2.1.9",     // hace cuánto cambió
 }
 
 var slow = map[string]string{
-	"nombre":          ".1.3.6.1.2.1.31.1.1.1.1",
-	"descripcion":     ".1.3.6.1.2.1.31.1.1.1.18",       // pantalla Switch
+	"name":            ".1.3.6.1.2.1.31.1.1.1.1",
+	"description":     ".1.3.6.1.2.1.31.1.1.1.18",       // pantalla Switch
 	"duplex":          ".1.3.6.1.2.1.10.7.2.1.19",       // regla half_duplex
 	"vlan":            ".1.3.6.1.4.1.9.9.68.1.2.2.1.2",  // pantalla Switch, acción vlan
-	"troncal":         ".1.3.6.1.4.1.9.9.46.1.6.1.1.14", // pantalla Switch
+	"trunk":           ".1.3.6.1.4.1.9.9.46.1.6.1.1.14", // pantalla Switch
 	"fdb_puerto":      ".1.3.6.1.2.1.17.4.3.1.2",        // ¿dónde está? (y la presencia detrás del TP-Link, VLAN 1)
 	"fdb_estado":      ".1.3.6.1.2.1.17.4.3.1.3",
 	"puente_if":       ".1.3.6.1.2.1.17.1.4.1.2",
@@ -49,14 +49,14 @@ var slow = map[string]string{
 	"poe_presupuesto": ".1.3.6.1.2.1.105.1.3.1.1.2",     // pantalla Switch
 	"poe_usado":       ".1.3.6.1.2.1.105.1.3.1.1.4",     // pantalla Switch
 	"arp":             ".1.3.6.1.2.1.4.22.1.2",          // IP de lo que va por cable
-	"temperatura":     ".1.3.6.1.4.1.9.9.13.1.3.1.3",    // pantalla Switch
+	"temperature":     ".1.3.6.1.4.1.9.9.13.1.3.1.3",    // pantalla Switch
 	"cpu":             ".1.3.6.1.4.1.9.9.109.1.1.1.1.8", // pantalla Switch
 	"vlans":           ".1.3.6.1.4.1.9.9.46.1.3.1.1.2",  // acción vlan
 	"stp":             ".1.3.6.1.2.1.17.2.4",            // cambios de STP
 }
 
 var (
-	poeState = map[int64]string{1: "apagado", 2: "buscando", 3: "entregando", 4: "falla", 5: "prueba", 6: "otra falla"}
+	poeState = map[int64]string{1: "off", 2: "searching", 3: "delivering", 4: "failure", 5: "test", 6: "otra falla"}
 	duplex   = map[int64]string{2: "half", 3: "full"}
 	giShape  = regexp.MustCompile(`^Gi\d+/(\d+)$`)
 )
@@ -67,7 +67,7 @@ type viewer interface {
 	Table(context.Context, string) (map[string]snmp.Value, error)
 }
 
-type counters struct{ in, out, errors, discards int64 }
+type counters struct{ entrance, out, errors, discards int64 }
 
 // Switch recuerda la lectura anterior para sacar tasas.
 type Switch struct {
@@ -169,8 +169,8 @@ func largestIP(a, b string) bool {
 	if err != nil {
 		return false
 	}
-	and, err := netip.ParseAddr(b)
-	return err != nil || and.Less(x)
+	y, err := netip.ParseAddr(b)
+	return err != nil || y.Less(x)
 }
 
 func cut(s string) (string, string) {
@@ -199,7 +199,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 			d.IPs[m] = l
 		}
 	}
-	start := first(c["arranque"])
+	start := first(c["start"])
 	macs := map[string][]reading.MACPort{}
 	for suf, bp := range c["fdb_puerto"] {
 		idx := c["puente_if"][strconv.FormatInt(bp.Num, 10)]
@@ -214,27 +214,27 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 		neighbors[idx] = &reading.CDPNeighbor{Name: n.Text, Port: c["cdp_puerto"][suf].Text, Platform: c["cdp_plataforma"][suf].Text}
 	}
 	cont := map[string]counters{}
-	for idx, name := range c["nombre"] {
+	for idx, name := range c["name"] {
 		m := giShape.FindStringSubmatch(name.Text)
 		if m == nil {
 			continue // Vlan1 y Null0 no son puertos
 		}
 		n, _ := strconv.Atoi(m[1])
 		ifIndex, _ := strconv.Atoi(idx)
-		p := reading.Port{Port: name.Text, N: n, IfIndex: ifIndex, Description: c["descripcion"][idx].Text, State: "abajo", Duplex: duplex[c["duplex"][idx].Num],
-			Trunk: c["troncal"][idx].Num == 1, Neighbor: neighbors[idx], MACs: macs[idx]}
+		p := reading.Port{Port: name.Text, N: n, IfIndex: ifIndex, Description: c["description"][idx].Text, State: "down", Duplex: duplex[c["duplex"][idx].Num],
+			Trunk: c["trunk"][idx].Num == 1, Neighbor: neighbors[idx], MACs: macs[idx]}
 		switch {
 		case c["oper"][idx].Num == 1:
-			p.State, p.Mbps = "arriba", int(c["mbps"][idx].Num)
+			p.State, p.Mbps = "up", int(c["mbps"][idx].Num)
 		case c["admin"][idx].Num == 2:
-			p.State = "apagado"
+			p.State = "off"
 		}
 		if v, there := c["vlan"][idx]; there {
 			x := int(v.Num)
 			p.VLAN = &x
 		}
 		if start != nil && *start > 0 {
-			x := max(0, (*start-c["cambio"][idx].Num)/100)
+			x := max(0, (*start-c["change"][idx].Num)/100)
 			p.ChangeAgoS = &x
 		}
 		sort.Slice(p.MACs, func(i, j int) bool { return p.MACs[i].MAC < p.MACs[j].MAC })
@@ -251,16 +251,16 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 		x := counters{c["in_oct"][idx].Num, c["out_oct"][idx].Num, c["in_err"][idx].Num, c["out_desc"][idx].Num}
 		cont[p.Port] = x
 		if a, there := previous[p.Port]; there && seconds > 0 {
-			and := counters{x.in - a.in, x.out - a.out, x.errors - a.errors, x.discards - a.discards}
-			if and.in >= 0 && and.out >= 0 && and.errors >= 0 && and.discards >= 0 { // contador reiniciado: esta vez no hay tasa
-				e, s := int64(float64(and.in)*8/seconds+.5), int64(float64(and.out)*8/seconds+.5)
-				p.InBps, p.OutBps, p.Errors, p.Discards, p.Seconds = &e, &s, &and.errors, &and.discards, seconds
+			y := counters{x.entrance - a.entrance, x.out - a.out, x.errors - a.errors, x.discards - a.discards}
+			if y.entrance >= 0 && y.out >= 0 && y.errors >= 0 && y.discards >= 0 { // contador reiniciado: esta vez no hay tasa
+				e, s := int64(float64(y.entrance)*8/seconds+.5), int64(float64(y.out)*8/seconds+.5)
+				p.InBps, p.OutBps, p.Errors, p.Discards, p.Seconds = &e, &s, &y.errors, &y.discards, seconds
 			}
 		}
 		d.Ports = append(d.Ports, p)
 	}
 	sort.Slice(d.Ports, func(i, j int) bool { return d.Ports[i].N < d.Ports[j].N })
-	d.Temperature, d.CPU = floating(first(c["temperatura"])), floating(first(c["cpu"]))
+	d.Temperature, d.CPU = floating(first(c["temperature"])), floating(first(c["cpu"]))
 	d.PoEUsedW, d.PoEBudgetW, d.STPChanges = floating(first(c["poe_usado"])), floating(first(c["poe_presupuesto"])), first(c["stp"])
 	if start != nil {
 		x := *start / 100

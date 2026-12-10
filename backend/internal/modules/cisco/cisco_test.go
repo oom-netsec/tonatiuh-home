@@ -31,24 +31,24 @@ func agent(t *testing.T) (*fakeagent.Agent, *snmp.Client) {
 		}
 		v[oid+"."+suf] = x
 	}
-	set("nombre", "1", "Vl1")
+	set("name", "1", "Vl1")
 	for i, e := range [][3]int{{1, 1, 1000}, {1, 2, 10}, {2, 2, 10}} { // admin, oper, mbps
 		idx := fmt.Sprint(10101 + i)
-		set("nombre", idx, fmt.Sprintf("Gi0/%d", i+1))
-		set("descripcion", idx, "puerto ejemplo")
+		set("name", idx, fmt.Sprintf("Gi0/%d", i+1))
+		set("description", idx, "puerto ejemplo")
 		set("admin", idx, e[0])
 		set("oper", idx, e[1])
 		set("mbps", idx, e[2])
 		set("duplex", idx, 3)
 		set("vlan", idx, 1)
-		set("troncal", idx, 2)
-		set("cambio", idx, 5000)
+		set("trunk", idx, 2)
+		set("change", idx, 5000)
 		for _, k := range []string{"in_oct", "out_oct", "in_err", "out_desc"} {
 			set(k, idx, int64(1000))
 		}
 		set("puente_if", fmt.Sprint(i+1), 10101+i)
 	}
-	set("arranque", "0", int64(100000))
+	set("start", "0", int64(100000))
 	set("fdb_puerto", "0.0.94.0.83.9", 1)
 	set("fdb_estado", "0.0.94.0.83.9", 3)
 	set("fdb_puerto", "0.0.94.0.83.8", 1)
@@ -62,7 +62,7 @@ func agent(t *testing.T) (*fakeagent.Agent, *snmp.Client) {
 	set("poe_mw", "1.1", 13449)
 	set("poe_presupuesto", "1", 240)
 	set("poe_usado", "1", 38)
-	set("temperatura", "1004", 52)
+	set("temperature", "1004", 52)
 	set("cpu", "1", 24)
 	set("stp", "0", 7)
 	for _, n := range []int{1, 10, 1002} {
@@ -91,11 +91,11 @@ func TestSwitchBySnmp(t *testing.T) {
 		t.Error(d.Host)
 	}
 	p := d.Ports[0]
-	if len(d.Ports) != 3 || p.State != "arriba" || p.InBps != nil || p.PoE.Watts != 13.4 || p.PoE.Class != 4 || *p.ChangeAgoS != 950 ||
+	if len(d.Ports) != 3 || p.State != "up" || p.InBps != nil || p.PoE.Watts != 13.4 || p.PoE.Class != 4 || *p.ChangeAgoS != 950 ||
 		!reflect.DeepEqual(p.MACs, []reading.MACPort{{MAC: mac(9), IP: "192.0.2.9"}}) {
 		t.Fatalf("%+v", p)
 	}
-	if d.Ports[1].State != "abajo" || d.Ports[1].Mbps != 0 || d.Ports[1].Neighbor.Name != "NORTE" || d.Ports[2].State != "apagado" || d.Ports[2].PoE != nil {
+	if d.Ports[1].State != "down" || d.Ports[1].Mbps != 0 || d.Ports[1].Neighbor.Name != "NORTE" || d.Ports[2].State != "off" || d.Ports[2].PoE != nil {
 		t.Fatalf("%+v", d.Ports)
 	}
 	if !reflect.DeepEqual(d.VLANs, []int{1, 10}) || *d.STPChanges != 7 || *d.Temperature != 52 || *d.OnS != 1000 {
@@ -103,7 +103,7 @@ func TestSwitchBySnmp(t *testing.T) {
 	}
 	a.Set(fast["in_oct"]+".10101", int64(1000+75_000))
 	a.Set(fast["in_err"]+".10101", int64(1003))
-	a.Set(slow["descripcion"]+".10101", "otra") // dentro del minuto no se relee
+	a.Set(slow["description"]+".10101", "otra") // dentro del minuto no se relee
 	now = now.Add(10 * time.Second)
 	x, err = s.Read(ctx, reading.Orders{})
 	if err != nil {
@@ -129,7 +129,7 @@ func ewcFake(t *testing.T, routes map[string]string) (*EWC, *[]string) {
 	requested := &[]string{}
 	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, p, _ := r.BasicAuth()
-		if r.Method != http.MethodGet || u != "lector" || p != "secreta" {
+		if r.Method != http.MethodGet || u != "viewer" || p != "secreta" {
 			w.WriteHeader(401)
 			return
 		}
@@ -163,7 +163,7 @@ func ewcFake(t *testing.T, routes map[string]string) (*EWC, *[]string) {
 	}))
 	t.Cleanup(s.Close)
 	h := sha256.Sum256(s.Certificate().Raw)
-	e, err := NewEWC(s.URL+"/restconf/data/", "lector", "secreta", hex.EncodeToString(h[:]))
+	e, err := NewEWC(s.URL+"/restconf/data/", "viewer", "secreta", hex.EncodeToString(h[:]))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestEwcOddCases(t *testing.T) {
 func TestEwcOnlyItsCertificate(t *testing.T) {
 	s := httptest.NewTLSServer(http.NotFoundHandler())
 	defer s.Close()
-	e, err := NewEWC(s.URL, "lector", "secreta", strings.Repeat("ab", 32))
+	e, err := NewEWC(s.URL, "viewer", "secreta", strings.Repeat("ab", 32))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,11 +223,11 @@ func TestEwcOnlyItsCertificate(t *testing.T) {
 func TestConfigEwc(t *testing.T) {
 	routes := map[string]string{}
 	for _, m := range Models {
-		routes[m] = `{"` + m + `":{"b":1,"a":2}}`
+		routes[m] = `{"` + m + `":{"b":1,"to":2}}`
 	}
 	e, _ := ewcFake(t, routes)
 	d, err := e.Config(ctx)
-	if err != nil || strings.Count(string(d), "native:native") != 2 || strings.Index(string(d), `"a": 2`) > strings.Index(string(d), `"b": 1`) {
+	if err != nil || strings.Count(string(d), "native:native") != 2 || strings.Index(string(d), `"to": 2`) > strings.Index(string(d), `"b": 1`) {
 		t.Fatal(string(d), err)
 	}
 	delete(routes, Models[3])
@@ -250,7 +250,7 @@ func TestSeveralIpsInAMac(t *testing.T) {
 func TestEwcDataOfClient(t *testing.T) {
 	aps := `{"x:capwap-data":[{"wtp-mac":"00:00:5e:00:53:01","name":"NORTE","ip-addr":"192.0.2.4"}]}`
 	main := `{"x:client-oper-data":{"common-oper-data":[{"client-mac":"00:00:5E:00:53:09","ap-name":"SUR"}],
-		"dot11-oper-data":[{"ms-mac-address":"00:00:5E:00:53:09","current-channel":36,"vap-ssid":"casa","ewlc-ms-phy-type":"client-dot11ax-5ghz-prot"}],
+		"dot11-oper-data":[{"ms-mac-address":"00:00:5E:00:53:09","current-channel":36,"vap-ssid":"home","ewlc-ms-phy-type":"client-dot11ax-5ghz-prot"}],
 		"traffic-stats":[{"ms-mac-address":"00:00:5E:00:53:09","most-recent-rssi":-50,"speed":"866"}]}}`
 	extras := `{"x:client-oper-data":{"traffic-stats":[{"ms-mac-address":"00:00:5E:00:53:09","spatial-stream":2}],
 		"policy-data":[{"mac":"00:00:5E:00:53:09","res-vlan-id":10}],

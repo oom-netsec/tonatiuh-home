@@ -64,7 +64,7 @@ end
 `
 
 // protegidos de prueba (como los de protegidos.json): Gi0/7 no se apaga, ni su PoE, ni su VLAN; Gi0/8 solo no cambia de VLAN.
-var protected = map[string]Protected{"Gi0/7": {IfIndex: 10107, N: 7, Blocks: []string{"apagar", "bounce", "poe_apagar", "poe_reiniciar", "vlan"}}, "Gi0/8": {IfIndex: 10108, N: 8, Blocks: []string{"vlan"}}}
+var protected = map[string]Protected{"Gi0/7": {IfIndex: 10107, N: 7, Blocks: []string{"off", "bounce", "poe_off", "poe_restart", "vlan"}}, "Gi0/8": {IfIndex: 10108, N: 8, Blocks: []string{"vlan"}}}
 
 var ports = map[string]Port{"Gi0/1": {Up: true, FromNetwork: true, Untouchable: true}, "Gi0/5": {Up: true, IsAP: true}, "Gi0/9": {Up: true, Final: true}, "Gi0/16": {DownS: 30 * 24 * 3600}}
 
@@ -79,9 +79,9 @@ func review(t *testing.T, cfg string, p map[string]Port) map[string]Result {
 	for _, x := range Review(Data{Lines: l, Capped: cappedCount, Ports: p, Pi: []string{"192.0.2.61"}, Protected: protected}) {
 		r[x.ID] = x
 		for _, h := range x.Findings {
-			for _, and := range h.Lines {
-				if !strings.HasPrefix(and.Text, "T") || cappedCount[and.N-1] != and.Text {
-					t.Error(x.ID, "enseña sin tapar", and)
+			for _, y := range h.Lines {
+				if !strings.HasPrefix(y.Text, "T") || cappedCount[y.N-1] != y.Text {
+					t.Error(x.ID, "enseña sin tapar", y)
 				}
 			}
 			if h.Command == nil || h.Missing != (len(h.Lines) == 0) || len(h.ID) > 64 {
@@ -104,7 +104,7 @@ func TestGood(t *testing.T) {
 	}
 	for _, x := range Rules {
 		c := catalog.Read()
-		if c[x.TitleKey].Text != x.Title || c[x.WhyKey].Text != x.Why || x.TitleKey != "auditoria."+strings.ToLower(x.ID)+".titulo" {
+		if c[x.TitleKey].Text != x.Title || c[x.WhyKey].Text != x.Why || x.TitleKey != "audit."+strings.ToLower(x.ID)+".titulo" {
 			t.Error(x.ID, "su texto no es el del catálogo")
 		}
 	}
@@ -114,38 +114,38 @@ func TestEveryRule(t *testing.T) {
 	removes := func(q string) string { return strings.Replace(good, q+"\n", "", 1) }
 	set := func(q, p string) string { return strings.Replace(good, q+"\n", p+"\n", 1) }
 	for i, c := range []struct{ id, cfg, finding, timeline string }{
-		{"S1", set("ntp server 192.0.2.1", "ntp server 192.0.2.1\nsnmp-server community secreta RO"), "S1", "community"},
-		{"S2", set("snmp-server group LEE v3 priv read V access 10", "snmp-server group LEE v3 auth read V access 10"), "S2.LEE", "group LEE"},
-		{"S2", set("snmp-server group LEE v3 priv read V access 10", "snmp-server group LEE v2c"), "S2.LEE", "group LEE"},
-		{"S3", set("snmp-server group ESCRIBE v3 priv write W access 10", "snmp-server group ESCRIBE v3 priv write W"), "S3.ESCRIBE", "group ESCRIBE"},
-		{"S4", removes("snmp-server view W ifAdminStatus.10107 excluded"), "S4.W", "ifAdminStatus included"},
-		{"S4", removes("snmp-server view W vmMembershipEntry.2.10108 excluded"), "S4.W", "vmMembershipEntry.2 included"},
-		{"S4", removes("snmp-server view W pethPsePortAdminEnable.1.7 excluded"), "S4.W", "pethPse"},
-		{"S4", removes("snmp-server tftp-server-list 20"), "S4.W", "ccCopyTable"},
-		{"S4", set("snmp-server view W ccCopyTable included", "snmp-server view W iso included"), "S4.W", "iso"},
-		{"S5", set(" transport input ssh", " transport input telnet ssh"), "S5.line_vty_0_4", "telnet"},
-		{"S5", set(" transport input ssh", " transport input all"), "S5.line_vty_0_4", "all"},
-		{"S6", removes(" access-class 10 in"), "S6.line_vty_0_4", ""},
-		{"S7", set("no ip http server", "ip http server"), "S7", "ip http server"},
-		{"S8", set("enable secret 9 x", "enable password x"), "S8.enable", "enable password"},
-		{"S8", set("username jefe privilege 15 secret 9 x", "username jefe privilege 15 password 7 x"), "S8.username_jefe", "username"},
-		{"S8", set(" access-class 10 in", " access-class 10 in\n password 7 x"), "S8.line_vty_0_4", "password 7"},
-		{"S9", set("enable secret 9 x", "enable secret 5 x"), "S9.enable", "secret 5"},
-		{"S10", strings.Replace(removes("aaa new-model"), " login local", " login", 1), "S10.line_con_0", "login"},
-		{"S11", strings.Replace(good, "exec-timeout 10 0", "exec-timeout 0 0", 1), "S11.line_con_0", "exec-timeout 0 0"},
-		{"S12", set("ip ssh version 2", "ip ssh version 1"), "S12", "version 1"},
-		{"S13", removes(" switchport trunk allowed vlan 1,10"), "S13.Gi0-5", "mode trunk"},
-		{"S15", strings.Replace(good, "switchport mode access", "switchport mode dynamic auto", 1), "S15.Gi0-1", "dynamic"},
-		{"S16", removes(" spanning-tree portfast edge"), "S16.Gi0-9", ""},
-		{"S17", set(" description modem", " description modem\n spanning-tree portfast"), "S17.Gi0-1", "portfast"},
-		{"S18", removes("spanning-tree portfast edge bpduguard default"), "S18.Gi0-9", ""},
-		{"S19", removes(" shutdown"), "S19.Gi0-16", ""},
-		{"S20", removes(" description PC"), "S20.Gi0-9", ""},
-		{"S21", removes("ntp server 192.0.2.1"), "S21.ntp", ""},
-		{"S21", removes("service timestamps log datetime msec"), "S21.service_timestamps", ""},
-		{"S22", set("logging host 192.0.2.61", "logging host 192.0.2.99"), "S22.logging_host", "192.0.2.99"},
-		{"S22", set("logging trap informational", "logging trap errors"), "S22.logging_trap", "errors"},
-		{"S23", removes("  logging enable"), "S23", ""},
+		{id: "S1", cfg: set("ntp server 192.0.2.1", "ntp server 192.0.2.1\nsnmp-server community secreta RO"), finding: "S1", timeline: "community"},
+		{id: "S2", cfg: set("snmp-server group LEE v3 priv read V access 10", "snmp-server group LEE v3 auth read V access 10"), finding: "S2.LEE", timeline: "group LEE"},
+		{id: "S2", cfg: set("snmp-server group LEE v3 priv read V access 10", "snmp-server group LEE v2c"), finding: "S2.LEE", timeline: "group LEE"},
+		{id: "S3", cfg: set("snmp-server group ESCRIBE v3 priv write W access 10", "snmp-server group ESCRIBE v3 priv write W"), finding: "S3.ESCRIBE", timeline: "group ESCRIBE"},
+		{id: "S4", cfg: removes("snmp-server view W ifAdminStatus.10107 excluded"), finding: "S4.W", timeline: "ifAdminStatus included"},
+		{id: "S4", cfg: removes("snmp-server view W vmMembershipEntry.2.10108 excluded"), finding: "S4.W", timeline: "vmMembershipEntry.2 included"},
+		{id: "S4", cfg: removes("snmp-server view W pethPsePortAdminEnable.1.7 excluded"), finding: "S4.W", timeline: "pethPse"},
+		{id: "S4", cfg: removes("snmp-server tftp-server-list 20"), finding: "S4.W", timeline: "ccCopyTable"},
+		{id: "S4", cfg: set("snmp-server view W ccCopyTable included", "snmp-server view W iso included"), finding: "S4.W", timeline: "iso"},
+		{id: "S5", cfg: set(" transport input ssh", " transport input telnet ssh"), finding: "S5.line_vty_0_4", timeline: "telnet"},
+		{id: "S5", cfg: set(" transport input ssh", " transport input all"), finding: "S5.line_vty_0_4", timeline: "all"},
+		{id: "S6", cfg: removes(" access-class 10 in"), finding: "S6.line_vty_0_4", timeline: ""},
+		{id: "S7", cfg: set("no ip http server", "ip http server"), finding: "S7", timeline: "ip http server"},
+		{id: "S8", cfg: set("enable secret 9 x", "enable password x"), finding: "S8.enable", timeline: "enable password"},
+		{id: "S8", cfg: set("username jefe privilege 15 secret 9 x", "username jefe privilege 15 password 7 x"), finding: "S8.username_jefe", timeline: "username"},
+		{id: "S8", cfg: set(" access-class 10 in", " access-class 10 in\n password 7 x"), finding: "S8.line_vty_0_4", timeline: "password 7"},
+		{id: "S9", cfg: set("enable secret 9 x", "enable secret 5 x"), finding: "S9.enable", timeline: "secret 5"},
+		{id: "S10", cfg: strings.Replace(removes("aaa new-model"), " login local", " login", 1), finding: "S10.line_con_0", timeline: "login"},
+		{id: "S11", cfg: strings.Replace(good, "exec-timeout 10 0", "exec-timeout 0 0", 1), finding: "S11.line_con_0", timeline: "exec-timeout 0 0"},
+		{id: "S12", cfg: set("ip ssh version 2", "ip ssh version 1"), finding: "S12", timeline: "version 1"},
+		{id: "S13", cfg: removes(" switchport trunk allowed vlan 1,10"), finding: "S13.Gi0-5", timeline: "mode trunk"},
+		{id: "S15", cfg: strings.Replace(good, "switchport mode access", "switchport mode dynamic auto", 1), finding: "S15.Gi0-1", timeline: "dynamic"},
+		{id: "S16", cfg: removes(" spanning-tree portfast edge"), finding: "S16.Gi0-9", timeline: ""},
+		{id: "S17", cfg: set(" description modem", " description modem\n spanning-tree portfast"), finding: "S17.Gi0-1", timeline: "portfast"},
+		{id: "S18", cfg: removes("spanning-tree portfast edge bpduguard default"), finding: "S18.Gi0-9", timeline: ""},
+		{id: "S19", cfg: removes(" shutdown"), finding: "S19.Gi0-16", timeline: ""},
+		{id: "S20", cfg: removes(" description PC"), finding: "S20.Gi0-9", timeline: ""},
+		{id: "S21", cfg: removes("ntp server 192.0.2.1"), finding: "S21.ntp", timeline: ""},
+		{id: "S21", cfg: removes("service timestamps log datetime msec"), finding: "S21.service_timestamps", timeline: ""},
+		{id: "S22", cfg: set("logging host 192.0.2.61", "logging host 192.0.2.99"), finding: "S22.logging_host", timeline: "192.0.2.99"},
+		{id: "S22", cfg: set("logging trap informational", "logging trap errors"), finding: "S22.logging_trap", timeline: "errors"},
+		{id: "S23", cfg: removes("  logging enable"), finding: "S23", timeline: ""},
 	} {
 		x := review(t, c.cfg, ports)[c.id]
 		if len(x.Findings) != 1 || x.Findings[0].ID != c.finding {
@@ -192,7 +192,7 @@ func TestAccount(t *testing.T) {
 		}
 		return x
 	}
-	l := []Result{r("S1", "alta", ""), r("S2", "media", "", "S2.a", "S2.b"), r("S3", "baja", ""), r("S4", "alta", Factory)}
+	l := []Result{r("S1", "high", ""), r("S2", "medium", "", "S2.a", "S2.b"), r("S3", "low", ""), r("S4", "high", Factory)}
 	view := func(muted ...string) (int, int, int) {
 		a, b, n := Account(l, func(h Finding) bool { return slices.Contains(muted, h.ID) })
 		if n == nil {

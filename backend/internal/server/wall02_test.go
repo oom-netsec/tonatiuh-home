@@ -33,7 +33,7 @@ func pngWithMetadata(t *testing.T) []byte {
 
 func (b *bench) background(floor string, d []byte) (int, string) {
 	b.t.Helper()
-	w := b.ask(req{method: "PUT", rpath: prefix + "/casa/pisos/" + floor + "/fondo", role: "admin", body: string(d), cab: map[string]string{"Content-Type": "application/octet-stream"}})
+	w := b.ask(req{method: "PUT", rpath: prefix + "/home/floors/" + floor + "/background", role: "admin", body: string(d), cab: map[string]string{"Content-Type": "application/octet-stream"}})
 	return w.Code, code(w)
 }
 
@@ -42,11 +42,11 @@ func TestBackgroundOfFloor(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	var p struct{ Id string }
-	b.good(req{method: "POST", rpath: prefix + "/casa/pisos", role: "admin", body: map[string]any{"titulo": "Planta alta", "anchoCm": 800, "fondoCm": 1000}}, &p)
+	b.good(req{method: "POST", rpath: prefix + "/home/floors", role: "admin", body: map[string]any{"title": "Planta alta", "widthCm": 800, "depthCm": 1000}}, &p)
 	if c, _ := b.background(p.Id, pngWithMetadata(t)); c != 200 {
 		t.Fatal(c)
 	}
-	w := b.ask(req{method: "GET", rpath: prefix + "/casa/pisos/" + p.Id + "/fondo", role: "pared"})
+	w := b.ask(req{method: "GET", rpath: prefix + "/home/floors/" + p.Id + "/background", role: "wall"})
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Content-Security-Policy") != "sandbox; default-src 'none'; style-src 'unsafe-inline'" {
 		t.Fatal(w.Code, w.Header())
 	}
@@ -67,22 +67,22 @@ func TestBackgroundOfFloor(t *testing.T) {
 	if c, _ := b.background(p.Id, []byte(svg)); c != 200 {
 		t.Fatal("svg", c)
 	}
-	w = b.ask(req{method: "GET", rpath: prefix + "/casa/pisos/" + p.Id + "/fondo", role: "lector"})
+	w = b.ask(req{method: "GET", rpath: prefix + "/home/floors/" + p.Id + "/background", role: "viewer"})
 	s := w.Body.String()
 	if w.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(s, "<rect") || !strings.Contains(s, "Sala") {
 		t.Fatal(w.Header(), s)
 	}
-	for _, bad := range []string{"script", "onload", "onclick", "foreignObject", "href", "javascript", "ejemplo.invalid", "<style", "alert"} {
+	for _, bad := range []string{"script", "onload", "onclick", "foreignObject", "href", "javascript", "example.invalid", "<style", "alert"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("el SVG guardado trae %q: %s", bad, s)
 		}
 	}
-	for d, want := range map[string]string{"GIF89a....": "fondo_tipo", "\x89PNG\r\n\x1a\nroto": "fondo_ilegible", `<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg>&x;</svg>`: "fondo_ilegible"} {
+	for d, want := range map[string]string{"GIF89a....": "background_type", "\x89PNG\r\n\x1a\nroto": "background_unreadable", `<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg>&x;</svg>`: "background_unreadable"} {
 		if c, k := b.background(p.Id, []byte(d)); c != 400 || k != want {
 			t.Errorf("%.12q: %d %s", d, c, k)
 		}
 	}
-	if c, k := b.background(p.Id, append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 2<<20)...)); c != 400 || k != "fondo_grande" {
+	if c, k := b.background(p.Id, append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 2<<20)...)); c != 400 || k != "background_too_large" {
 		t.Error("más de 2 MB", c, k)
 	}
 	if c, _ := b.background("no-hay", j.Bytes()); c != 404 {
@@ -92,17 +92,17 @@ func TestBackgroundOfFloor(t *testing.T) {
 		Id         string
 		Background *struct{ Type string }
 	}
-	b.good(req{method: "GET", rpath: prefix + "/casa/pisos", role: "lector"}, &floors)
+	b.good(req{method: "GET", rpath: prefix + "/home/floors", role: "viewer"}, &floors)
 	if floors[len(floors)-1].Background == nil || floors[len(floors)-1].Background.Type != "image/svg+xml" {
 		t.Fatal(floors)
 	}
-	b.good(req{method: "DELETE", rpath: prefix + "/casa/pisos/" + p.Id + "/fondo", role: "admin"}, nil)
-	if w := b.ask(req{method: "GET", rpath: prefix + "/casa/pisos/" + p.Id + "/fondo", role: "lector"}); w.Code != 404 {
+	b.good(req{method: "DELETE", rpath: prefix + "/home/floors/" + p.Id + "/background", role: "admin"}, nil)
+	if w := b.ask(req{method: "GET", rpath: prefix + "/home/floors/" + p.Id + "/background", role: "viewer"}); w.Code != 404 {
 		t.Fatal(w.Code)
 	}
 	b.background(p.Id, j.Bytes())
-	b.good(req{method: "DELETE", rpath: prefix + "/casa/pisos/" + p.Id, role: "admin"}, nil)
-	if _, err := os.Stat(filepath.Join(b.data, "fondos", p.Id)); err == nil {
+	b.good(req{method: "DELETE", rpath: prefix + "/home/floors/" + p.Id, role: "admin"}, nil)
+	if _, err := os.Stat(filepath.Join(b.data, "backgrounds", p.Id)); err == nil {
 		t.Fatal("al quitar el piso se va su fondo")
 	}
 }
@@ -111,30 +111,30 @@ func TestBackgroundOfFloor(t *testing.T) {
 func TestFloorsByApi(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	if w := b.ask(req{method: "POST", rpath: prefix + "/casa/pisos", role: "lector", body: map[string]any{"titulo": "x", "anchoCm": 800, "fondoCm": 1000}}); w.Code != 403 {
+	if w := b.ask(req{method: "POST", rpath: prefix + "/home/floors", role: "viewer", body: map[string]any{"title": "x", "widthCm": 800, "depthCm": 1000}}); w.Code != 403 {
 		t.Fatal(w.Code)
 	}
 	var p struct {
 		Id, Title             string
 		WidthCm, BackgroundCm *int
 	}
-	b.good(req{method: "POST", rpath: prefix + "/casa/pisos", role: "admin", body: map[string]any{"titulo": "Planta alta", "orden": 0, "anchoCm": 800, "fondoCm": 1000}}, &p)
+	b.good(req{method: "POST", rpath: prefix + "/home/floors", role: "admin", body: map[string]any{"title": "Planta alta", "order": 0, "widthCm": 800, "depthCm": 1000}}, &p)
 	if p.Id == "" || *p.WidthCm != 800 {
 		t.Fatal(p)
 	}
-	b.good(req{method: "PUT", rpath: prefix + "/casa/pisos/" + p.Id, role: "admin", body: map[string]any{"titulo": "Arriba", "anchoCm": 900, "fondoCm": 1000}}, &p)
+	b.good(req{method: "PUT", rpath: prefix + "/home/floors/" + p.Id, role: "admin", body: map[string]any{"title": "Arriba", "widthCm": 900, "depthCm": 1000}}, &p)
 	if p.Title != "Arriba" || *p.WidthCm != 900 {
 		t.Fatal(p)
 	}
-	if w := b.ask(req{method: "PUT", rpath: prefix + "/casa/pisos/no-hay", role: "admin", body: map[string]any{"titulo": "x", "anchoCm": 800, "fondoCm": 1000}}); w.Code != 404 {
+	if w := b.ask(req{method: "PUT", rpath: prefix + "/home/floors/no-hay", role: "admin", body: map[string]any{"title": "x", "widthCm": 800, "depthCm": 1000}}); w.Code != 404 {
 		t.Fatal(w.Code)
 	}
 	var l []struct{ Id string }
-	b.good(req{method: "POST", rpath: prefix + "/casa/pisos/importar", role: "admin", body: []map[string]any{{"id": "pb", "titulo": "Planta baja", "alturaCm": 260, "muros": [][]float64{}, "cuartos": []any{}}}}, &l)
+	b.good(req{method: "POST", rpath: prefix + "/home/floors/import", role: "admin", body: []map[string]any{{"id": "pb", "title": "Planta baja", "heightCm": 260, "wallSegments": [][]float64{}, "rooms": []any{}}}}, &l)
 	if len(l) != 1 || l[0].Id != "pb" {
 		t.Fatal(l)
 	}
-	if w := b.ask(req{method: "POST", rpath: prefix + "/casa/pisos/importar", role: "admin", body: []map[string]any{{"id": "A B", "titulo": "x", "alturaCm": 260, "muros": [][]float64{}, "cuartos": []any{}}}}); w.Code != 400 {
+	if w := b.ask(req{method: "POST", rpath: prefix + "/home/floors/import", role: "admin", body: []map[string]any{{"id": "A B", "title": "x", "heightCm": 260, "wallSegments": [][]float64{}, "rooms": []any{}}}}); w.Code != 400 {
 		t.Fatal(w.Code)
 	}
 }

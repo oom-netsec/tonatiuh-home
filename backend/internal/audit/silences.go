@@ -13,10 +13,10 @@ import (
 
 // Silencio de un hallazgo: no lo borra, deja de contar.
 type Silence struct {
-	Reason      string    `json:"motivo"`
-	Who         string    `json:"quien"`
-	When        time.Time `json:"cuando"`
-	Fingerprint string    `json:"huella"` // de los renglones que se silenciaron
+	Reason      string    `json:"reason"`
+	Who         string    `json:"who"`
+	When        time.Time `json:"when"`
+	Fingerprint string    `json:"fingerprint"` // de los renglones que se silenciaron
 }
 
 // Silencios guardados en ajustes: sin tabla nueva, volver a la versión anterior no exige reponer datos.
@@ -31,12 +31,12 @@ func NewSilences(b *db.Base, bit *auditlog.AuditLog, now func() time.Time) *Sile
 	return &Silences{b, bit, now}
 }
 
-func keyName(device, id string) string { return "silencio " + device + " " + id }
+func keyName(device, id string) string { return "silence " + device + " " + id }
 
 // De un equipo, por hallazgo.
-func (s *Silences) De(ctx context.Context, device string) (map[string]Silence, error) {
+func (s *Silences) From(ctx context.Context, device string) (map[string]Silence, error) {
 	pre := keyName(device, "")
-	f, err := s.b.Reads().QueryContext(ctx, "SELECT clave, valor FROM ajustes WHERE substr(clave, 1, ?) = ?", len(pre), pre)
+	f, err := s.b.Reads().QueryContext(ctx, "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?", len(pre), pre)
 	if err != nil {
 		return nil, err
 	}
@@ -63,26 +63,26 @@ func (s *Silences) Set(ctx context.Context, device, id, fingerprint, reason, who
 		return err
 	}
 	return s.b.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", keyName(device, id), string(j)); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", keyName(device, id), string(j)); err != nil {
 			return err
 		}
-		return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "auditoría: silenciar", Object: auditlog.Text(device + " " + id), OK: true, Detail: reason})
+		return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "audit: silence", Object: auditlog.Text(device + " " + id), OK: true, Detail: reason})
 	})
 }
 
 // Quitar uno.
 func (s *Silences) Remove(ctx context.Context, device, id, who, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
-		r, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE clave = ?", keyName(device, id))
+		r, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", keyName(device, id))
 		if err != nil {
 			return err
 		}
 		if n, err := r.RowsAffected(); err != nil {
 			return err
 		} else if n == 0 {
-			return fault.NotFound("Ese hallazgo no existe").T("error.auditoria.no_existe")
+			return fault.NotFound("Ese hallazgo no existe").T("error.audit.not_found")
 		}
-		return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "auditoría: oír", Object: auditlog.Text(device + " " + id), OK: true})
+		return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "audit: unsilence", Object: auditlog.Text(device + " " + id), OK: true})
 	})
 }
 
@@ -94,11 +94,11 @@ type Silenced struct {
 
 // Todos, de todos los equipos, en orden. Sin c, lo guardado.
 func (s *Silences) All(ctx context.Context, c db.Querier) ([]Silenced, error) {
-	pre := "silencio "
+	pre := "silence "
 	if c == nil {
 		c = s.b.Reads()
 	}
-	f, err := c.QueryContext(ctx, "SELECT clave, valor FROM ajustes WHERE substr(clave, 1, ?) = ? ORDER BY clave", len(pre), pre)
+	f, err := c.QueryContext(ctx, "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ? ORDER BY key", len(pre), pre)
 	if err != nil {
 		return nil, err
 	}
@@ -123,12 +123,12 @@ func (s *Silences) All(ctx context.Context, c db.Querier) ([]Silenced, error) {
 func (s *Silences) SetIn(ctx context.Context, tx db.Querier, x Silenced) error {
 	j, err := json.Marshal(x.Silence)
 	if err == nil {
-		_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", keyName(x.Device, x.Finding), string(j))
+		_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", keyName(x.Device, x.Finding), string(j))
 	}
 	return err
 }
 
 func (s *Silences) RemoveIn(ctx context.Context, tx db.Querier, device, id string) error {
-	_, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE clave = ?", keyName(device, id))
+	_, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", keyName(device, id))
 	return err
 }

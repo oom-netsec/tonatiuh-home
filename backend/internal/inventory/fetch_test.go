@@ -42,7 +42,7 @@ func noNothing(t *testing.T, p Plan) {
 
 func fetch(t *testing.T, v *Inventory, d Data, apply bool) Plan {
 	t.Helper()
-	p, err := v.Fetch(ctx, me, d, apply, nil)
+	p, err := v.Fetch(ctx, yo, d, apply, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +61,13 @@ func deviceOf(d Data, name string) *Device {
 func TestSameFetchNotChangesNothing(t *testing.T) {
 	v, _, _ := open(t)
 	a, b := create(t, v, "A", 1), create(t, v, "B", 2)
-	if err := v.SetSecret(ctx, me, a.ID); err != nil {
+	if err := v.SetSecret(ctx, yo, a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.CreateLink(ctx, me, Link{A: End{Device: a.ID}, B: End{Device: b.ID}, Type: "cable"}); err != nil {
+	if _, err := v.CreateLink(ctx, yo, Link{A: End{Device: a.ID}, B: End{Device: b.ID}, Type: "cable"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.Retire(ctx, me, b.ID); err != nil {
+	if _, err := v.Retire(ctx, yo, b.ID); err != nil {
 		t.Fatal(err)
 	}
 	d := dataArchive(t, v.Snapshot().Data())
@@ -83,12 +83,12 @@ func TestSameFetchNotChangesNothing(t *testing.T) {
 
 func TestFetchAddsChangesAndRetires(t *testing.T) {
 	v, _, _ := open(t)
-	a, err := v.Create(ctx, me, New{Name: "A", Type: "camara", MACs: &[]string{mac(1)}, Streams: &[]Stream{{Type: "tapo"}}})
+	a, err := v.Create(ctx, yo, New{Name: "A", Type: "camera", MACs: &[]string{mac(1)}, Streams: &[]Stream{{Type: "tapo"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	b := create(t, v, "B", 2)
-	if err := v.SetSecret(ctx, me, a.ID); err != nil {
+	if err := v.SetSecret(ctx, yo, a.ID); err != nil {
 		t.Fatal(err)
 	}
 	removed := []string{}
@@ -98,19 +98,19 @@ func TestFetchAddsChangesAndRetires(t *testing.T) {
 	}
 	d := dataArchive(t, v.Snapshot().Data())
 	ea := deviceOf(d, "A")
-	ea.Name, ea.Streams = "A bis", []Stream{{Type: "tapo", Secret: "falta"}} // el archivo no manda en el secreto
+	ea.Name, ea.Streams = "A bis", []Stream{{Type: "tapo", Secret: "missing"}} // el archivo no manda en el secreto
 	d.Devices = slices.DeleteFunc(d.Devices, func(e *Device) bool { return e.Name == "B" })
-	newer := &Device{ID: "0197a000-0000-7000-8000-0000000000c1", Name: "C", Type: "camara", Icon: "camara", Stage: InUse, Interfaces: []Interface{},
-		Monitoring: Monitoring{Type: "ping"}, Streams: []Stream{{Type: "tapo", Secret: "puesto"}}}
+	newer := &Device{ID: "0197a000-0000-7000-8000-0000000000c1", Name: "C", Type: "camera", Icon: "camera", Stage: InUse, Interfaces: []Interface{},
+		Monitoring: Monitoring{Type: "ping"}, Streams: []Stream{{Type: "tapo", Secret: "set"}}}
 	d.Devices = append(d.Devices, newer)
-	d.Floors = append(d.Floors, Floor{ID: "pa", Title: "Planta alta", HeightCm: 260, Rooms: []Room{{Name: "Oficina", Width: 1, Background: 1, Color: "#ffffff"}}})
+	d.Floors = append(d.Floors, Floor{ID: "pa", Title: "Planta alta", HeightCm: 260, Rooms: []Room{{Name: "Oficina", Width: 1, Depth: 1, Color: "#ffffff"}}})
 	d.Floors[0].Title = "Planta baja bis"
 
 	p := fetch(t, v, d, false)
 	if got := names(p.Adds); !slices.Equal(got, []string{"equipo C", "piso Planta alta"}) {
 		t.Fatalf("agrega %v", got)
 	}
-	if got := names(p.Changes); !slices.Equal(got, []string{"equipo A bis", "piso Planta baja bis"}) || !slices.Equal(p.Changes[0].Fields, []string{"nombre"}) {
+	if got := names(p.Changes); !slices.Equal(got, []string{"equipo A bis", "piso Planta baja bis"}) || !slices.Equal(p.Changes[0].Fields, []string{"name"}) {
 		t.Fatalf("cambia %+v", p.Changes)
 	}
 	if got := names(p.Removes); !slices.Equal(got, []string{"equipo B"}) || !slices.Equal(p.Retired, []string{b.ID}) {
@@ -122,10 +122,10 @@ func TestFetchAddsChangesAndRetires(t *testing.T) {
 
 	fetch(t, v, d, true)
 	f := v.Snapshot()
-	if f.Device(a.ID).Name != "A bis" || f.Device(a.ID).Streams[0].Secret != "puesto" {
+	if f.Device(a.ID).Name != "A bis" || f.Device(a.ID).Streams[0].Secret != "set" {
 		t.Fatalf("%+v", f.Device(a.ID))
 	}
-	if c := f.Device(newer.ID); c == nil || c.Streams[0].Secret != "falta" || c.Revision != 1 {
+	if c := f.Device(newer.ID); c == nil || c.Streams[0].Secret != "missing" || c.Revision != 1 {
 		t.Fatalf("%+v", c)
 	}
 	if f.Device(b.ID).Stage != Retired || !slices.Equal(removed, []string{b.ID}) {
@@ -165,10 +165,10 @@ func TestFetchConflictsAndExchanges(t *testing.T) {
 	d = dataArchive(t, v.Snapshot().Data())
 	deviceOf(d, "B").Interfaces[0].MAC = deviceOf(d, "A").Interfaces[0].MAC
 	p := fetch(t, v, d, false)
-	if len(p.Conflicts) != 1 || p.Conflicts[0].Text == nil || p.Conflicts[0].Text.Key != "importar.conflicto.mac" || !slices.Equal(p.Conflicts[0].Fields, []string{"interfaces.mac"}) {
+	if len(p.Conflicts) != 1 || p.Conflicts[0].Text == nil || p.Conflicts[0].Text.Key != "import.conflict.mac" || !slices.Equal(p.Conflicts[0].Fields, []string{"interfaces.mac"}) {
 		t.Fatalf("%+v", p.Conflicts)
 	}
-	if _, err := v.Fetch(ctx, me, d, true, nil); code(err) != 409 || fault.De(err).Text.Key != "error.importar.conflicto" {
+	if _, err := v.Fetch(ctx, yo, d, true, nil); code(err) != 409 || fault.From(err).Text.Key != "error.import.conflict" {
 		t.Fatalf("%v", err)
 	}
 	if v.Snapshot().FromMAC(mac(2)).ID != a.ID {
@@ -193,7 +193,7 @@ func TestFetchBadFile(t *testing.T) {
 		"lugar en un piso que no trae": func(d *Data) { d.Devices[0].Location = &Location{Floor: "sotano"} },
 		"id que no es uuid":            func(d *Data) { d.Devices[0].ID = "a" },
 		"id en mayúsculas":             func(d *Data) { d.Devices[0].ID = strings.ToUpper(d.Devices[0].ID) },
-		"etapa nuevo":                  func(d *Data) { d.Devices[0].Stage = "nuevo" },
+		"etapa nuevo":                  func(d *Data) { d.Devices[0].Stage = "new" },
 		"equipo nuevo con id en mayúsculas": func(d *Data) { // aislado: sin chocar con nada de aquí
 			e := *d.Devices[0]
 			m := mac(9)
@@ -209,18 +209,18 @@ func TestFetchBadFile(t *testing.T) {
 		"equipo repetido":                func(d *Data) { d.Devices = append(d.Devices, d.Devices[0]) },
 		"red mala":                       func(d *Data) { d.Network.Prefix = "x" },
 		"tipo desconocido":               func(d *Data) { d.Devices[0].Type = "nave" },
-		"otro diagrama":                  func(d *Data) { d.Diagram.ID = "otro" },
+		"otro diagrama":                  func(d *Data) { d.Diagram.ID = "other" },
 		"interfaz sin MAC con modo raro": noMAC("rara", nil),
-		"interfaz sin MAC fija sin IP":   noMAC("fija", nil),
-		"interfaz sin MAC con IP mala":   noMAC("fija", &badIP),
+		"interfaz sin MAC fija sin IP":   noMAC("fixed", nil),
+		"interfaz sin MAC con IP mala":   noMAC("fixed", &badIP),
 		"interfaz sin MAC dhcp con IP":   noMAC("dhcp", &ip),
 		"id de interfaz repetido":        func(d *Data) { d.Devices[1].Interfaces[0].ID = d.Devices[0].Interfaces[0].ID },
-		"color de cuarto":                func(d *Data) { d.Floors[0].Rooms = []Room{{Name: "S", Width: 1, Background: 1, Color: "rojo"}} },
+		"color de cuarto":                func(d *Data) { d.Floors[0].Rooms = []Room{{Name: "S", Width: 1, Depth: 1, Color: "rojo"}} },
 		"altura del piso":                func(d *Data) { d.Floors[0].HeightCm = 0 },
 		"demasiados cuartos":             func(d *Data) { d.Floors[0].Rooms = make([]Room, 201) },
 		"muro impar":                     func(d *Data) { d.Floors[0].Walls = [][]float64{{0, 0, 1}} },
 		"etiqueta de cuarto": func(d *Data) {
-			d.Floors[0].Rooms = []Room{{Name: "S", Width: 1, Background: 1, Label: []float64{1}}}
+			d.Floors[0].Rooms = []Room{{Name: "S", Width: 1, Depth: 1, Label: []float64{1}}}
 		},
 		"interfaz de uno que no trae": func(d *Data) {
 			d.Devices[1].Interfaces = append(d.Devices[1].Interfaces, Interface{ID: d.Devices[0].Interfaces[0].ID, IPMode: "dhcp"})
@@ -230,7 +230,7 @@ func TestFetchBadFile(t *testing.T) {
 		d := dataArchive(t, v.Snapshot().Data())
 		d.Network = Network{Prefix: "192.0.2.0/24", DHCPSince: "192.0.2.100", Until: 200}
 		bad(&d)
-		if _, err := v.Fetch(ctx, me, d, false, nil); code(err) != 400 {
+		if _, err := v.Fetch(ctx, yo, d, false, nil); code(err) != 400 {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -240,11 +240,11 @@ func TestFetchWithTogether(t *testing.T) {
 	v, _, _ := open(t)
 	create(t, v, "A", 1)
 	d := dataArchive(t, v.Snapshot().Data())
-	deviceOf(d, "A").Notes = "nota"
+	deviceOf(d, "A").Notes = "note"
 	seen := false
-	_, err := v.Fetch(ctx, me, d, true, func(tx db.Querier, f *Snapshot, p Plan) error {
+	_, err := v.Fetch(ctx, yo, d, true, func(tx db.Querier, f *Snapshot, p Plan) error {
 		seen = f.Device(deviceOf(d, "A").ID).Notes == "" && len(p.Changes) == 1
-		return fault.Conflict("cambio", "x")
+		return fault.Conflict("change", "x")
 	})
 	if !seen || code(err) != 409 || v.Snapshot().Device(deviceOf(d, "A").ID).Notes != "" {
 		t.Fatalf("junto ve lo de antes y su error deshace todo: %v %v", seen, err)

@@ -103,7 +103,7 @@ func (v *Inventory) change(ctx context.Context, a Actor, what, object string, f 
 			return nil
 		}
 		r := c.revs[0]
-		return v.bit.Record(ctx, tx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "inventario: " + what, Object: auditlog.Text(object),
+		return v.bit.Record(ctx, tx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "inventory: " + what, Object: auditlog.Text(object),
 			Before: r.Before, After: r.After, OK: true, Detail: r.Summary + " (revisión " + r.ID + ")"})
 	})
 	if err != nil {
@@ -118,11 +118,11 @@ func (v *Inventory) change(ctx context.Context, a Actor, what, object string, f 
 	for _, r := range c.revs {
 		rev := 0
 		switch r.Object {
-		case "equipo":
+		case "device":
 			if e := v.Snapshot().Device(r.ObjectID); e != nil {
 				rev = e.Revision
 			}
-		case "diagrama":
+		case "diagram":
 			rev = v.Snapshot().Diagrams[r.ObjectID].Revision
 		}
 		v.notify(r.Object, r.ObjectID, rev)
@@ -145,7 +145,7 @@ func (c *change) record(object, id, summary string, before, after any) error {
 		return err
 	}
 	c.revs = append(c.revs, r)
-	return c.exec("INSERT INTO revisiones (id, grupo, cuando, quien, objeto, objeto_id, resumen, antes, despues) VALUES (?,?,?,?,?,?,?,?,?)",
+	return c.exec("INSERT INTO revisions (id, group_id, at, who, object, object_id, summary, before, after) VALUES (?,?,?,?,?,?,?,?,?)",
 		r.ID, r.Group, r.When.Unix(), r.Who, object, id, summary, r.Before, r.After)
 }
 
@@ -166,7 +166,7 @@ func inJSON(x any) (*string, error) {
 func (c *change) device(id string) (*Device, error) {
 	e := c.f.byID[id]
 	if e == nil {
-		return nil, fault.NotFound("Ese equipo no existe").T("error.equipo.no_existe")
+		return nil, fault.NotFound("Ese equipo no existe").T("error.device.not_found")
 	}
 	return archive(e), nil
 }
@@ -193,15 +193,15 @@ func (c *change) setDevice(e *Device, summary string) error {
 	e.Revision = 1
 	if before != nil {
 		e.Revision = before.Revision + 1
-	} else if err := c.tx.QueryRowContext(c.ctx, "SELECT COUNT(*) + 1 + COALESCE((SELECT n FROM revisiones_podadas WHERE objeto = 'equipo' AND objeto_id = ?1), 0) FROM revisiones WHERE objeto = 'equipo' AND objeto_id = ?1", e.ID).Scan(&e.Revision); err != nil {
+	} else if err := c.tx.QueryRowContext(c.ctx, "SELECT COUNT(*) + 1 + COALESCE((SELECT n FROM pruned_revisions WHERE object = 'device' AND object_id = ?1), 0) FROM revisions WHERE object = 'device' AND object_id = ?1", e.ID).Scan(&e.Revision); err != nil {
 		return err // uno que se borró y vuelve sigue contando: una edición vieja no puede pasar por nueva
 	}
 	if e.Stage != Retired {
 		for _, m := range e.MACs() {
 			var other string
-			err := c.tx.QueryRowContext(c.ctx, "SELECT e.nombre FROM interfaces i JOIN equipos e ON e.id = i.equipo WHERE i.mac = ? AND e.etapa <> 'retirado' AND e.id <> ?", m, e.ID).Scan(&other)
+			err := c.tx.QueryRowContext(c.ctx, "SELECT e.name FROM interfaces i JOIN devices e ON e.id = i.device WHERE i.mac = ? AND e.stage <> 'retired' AND e.id <> ?", m, e.ID).Scan(&other)
 			if err == nil {
-				return fault.Conflict("mac_repetida", "La MAC %s ya es de «%s»", m, other).T("error.equipo.mac_repetida", "mac", m, "de", other)
+				return fault.Conflict("duplicate_mac", "La MAC %s ya es de «%s»", m, other).T("error.device.duplicate_mac", "mac", m, "from", other)
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
@@ -212,18 +212,18 @@ func (c *change) setDevice(e *Device, summary string) error {
 				continue
 			}
 			var other string
-			err := c.tx.QueryRowContext(c.ctx, "SELECT e.nombre FROM interfaces i JOIN equipos e ON e.id = i.equipo WHERE i.ip_esperada = ? AND e.etapa <> 'retirado' AND e.id <> ?", *i.ExpectedIP, e.ID).Scan(&other)
+			err := c.tx.QueryRowContext(c.ctx, "SELECT e.name FROM interfaces i JOIN devices e ON e.id = i.device WHERE i.expected_ip = ? AND e.stage <> 'retired' AND e.id <> ?", *i.ExpectedIP, e.ID).Scan(&other)
 			if err == nil {
-				return fault.Conflict("ip_repetida", "La IP %s ya es de «%s»", *i.ExpectedIP, other).T("error.equipo.ip_repetida", "ip", *i.ExpectedIP, "de", other)
+				return fault.Conflict("duplicate_ip", "La IP %s ya es de «%s»", *i.ExpectedIP, other).T("error.device.duplicate_ip", "ip", *i.ExpectedIP, "from", other)
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
 		}
 		if e.NetworkRole.AP != nil {
-			for _, or := range c.f.Current() {
-				if or.ID != e.ID && or.NetworkRole.AP != nil && strings.EqualFold(*or.NetworkRole.AP, *e.NetworkRole.AP) {
-					return fault.Conflict("ap_repetido", "«%s» ya es el AP %s", or.Name, *or.NetworkRole.AP).T("error.equipo.ap_repetido", "de", or.Name, "ap", *or.NetworkRole.AP)
+			for _, o := range c.f.Current() {
+				if o.ID != e.ID && o.NetworkRole.AP != nil && strings.EqualFold(*o.NetworkRole.AP, *e.NetworkRole.AP) {
+					return fault.Conflict("duplicate_ap", "«%s» ya es el AP %s", o.Name, *o.NetworkRole.AP).T("error.device.duplicate_ap", "from", o.Name, "ap", *o.NetworkRole.AP)
 				}
 			}
 		}
@@ -244,14 +244,14 @@ func (c *change) setDevice(e *Device, summary string) error {
 	if err := errors.Join(err1, err2, err3); err != nil {
 		return err
 	}
-	if err := c.exec(`INSERT INTO equipos (id, nombre, tipo, icono, modelo, dueno, notas, etapa, etapa_previa, lugar, vigilancia, rol_red, flujos, reemplaza_a, revision)
-		VALUES (?,?,?,?,?,?,?,?,NULLIF(?,''),?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET nombre = excluded.nombre, tipo = excluded.tipo, icono = excluded.icono,
-		modelo = excluded.modelo, dueno = excluded.dueno, notas = excluded.notas, etapa = excluded.etapa, etapa_previa = excluded.etapa_previa, lugar = excluded.lugar,
-		vigilancia = excluded.vigilancia, rol_red = excluded.rol_red, flujos = excluded.flujos, reemplaza_a = excluded.reemplaza_a, revision = excluded.revision`,
+	if err := c.exec(`INSERT INTO devices (id, name, type, icon, model, owner, notes, stage, previous_stage, location, monitoring, network_role, streams, replaces, revision)
+		VALUES (?,?,?,?,?,?,?,?,NULLIF(?,''),?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, type = excluded.type, icon = excluded.icon,
+		model = excluded.model, owner = excluded.owner, notes = excluded.notes, stage = excluded.stage, previous_stage = excluded.previous_stage, location = excluded.location,
+		monitoring = excluded.monitoring, network_role = excluded.network_role, streams = excluded.streams, replaces = excluded.replaces, revision = excluded.revision`,
 		e.ID, e.Name, e.Type, e.Icon, e.Model, e.Owner, e.Notes, e.Stage, e.PreviousStage, location, watch, role, flu, e.ToReplaces, e.Revision); err != nil {
 		return err
 	}
-	if err := c.exec("DELETE FROM interfaces WHERE equipo = ?", e.ID); err != nil {
+	if err := c.exec("DELETE FROM interfaces WHERE device = ?", e.ID); err != nil {
 		return err
 	}
 	for n, i := range e.Interfaces {
@@ -268,7 +268,7 @@ func (c *change) setDevice(e *Device, summary string) error {
 		c.f.Devices[slices.Index(c.f.Devices, before)] = e
 	}
 	c.f.index()
-	return c.record("equipo", e.ID, summary, before, e)
+	return c.record("device", e.ID, summary, before, e)
 }
 
 // borrarEquipo con sus enlaces y sus sitios en los diagramas, cada uno con su revisión: deshacer lo regresa todo.
@@ -278,7 +278,7 @@ func (c *change) deleteDevice(id, summary string) error {
 	}
 	before := c.f.byID[id]
 	if before == nil {
-		return fault.Conflict("ya_no_existe", "Ese equipo ya no existe").T("error.equipo.ya_no_existe")
+		return fault.Conflict("no_longer_exists", "Ese equipo ya no existe").T("error.device.no_longer_exists")
 	}
 	for _, x := range slices.Clone(c.f.Links) {
 		if x.A.Device == id || x.B.Device == id {
@@ -290,7 +290,7 @@ func (c *change) deleteDevice(id, summary string) error {
 	if err := c.removeDiagrams(id, before.Name); err != nil {
 		return err
 	}
-	if err := c.exec("DELETE FROM equipos WHERE id = ?", id); err != nil {
+	if err := c.exec("DELETE FROM devices WHERE id = ?", id); err != nil {
 		return err
 	}
 	if err := c.saveToken(id, Token{}); err != nil {
@@ -298,35 +298,35 @@ func (c *change) deleteDevice(id, summary string) error {
 	}
 	c.f.Devices = slices.DeleteFunc(c.f.Devices, func(e *Device) bool { return e.ID == id })
 	c.f.index()
-	return c.record("equipo", id, summary, before, nil)
+	return c.record("device", id, summary, before, nil)
 }
 
 func (c *change) setLink(x Link, summary string) error {
 	var before any
-	if i := slices.IndexFunc(c.f.Links, func(or Link) bool { return or.ID == x.ID }); i >= 0 {
+	if i := slices.IndexFunc(c.f.Links, func(o Link) bool { return o.ID == x.ID }); i >= 0 {
 		before = c.f.Links[i]
 		c.f.Links[i] = x
 	} else {
 		c.f.Links = append(c.f.Links, x)
 	}
-	if err := c.exec(`INSERT INTO enlaces VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET a = excluded.a, a_puerto = excluded.a_puerto, b = excluded.b,
-		b_puerto = excluded.b_puerto, tipo = excluded.tipo`, x.ID, x.A.Device, x.A.Port, x.B.Device, x.B.Port, x.Type, x.Origin); err != nil {
+	if err := c.exec(`INSERT INTO links VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET a = excluded.a, a_port = excluded.a_port, b = excluded.b,
+		b_port = excluded.b_port, type = excluded.type`, x.ID, x.A.Device, x.A.Port, x.B.Device, x.B.Port, x.Type, x.Origin); err != nil {
 		return err
 	}
-	return c.record("enlace", x.ID, summary, before, x)
+	return c.record("link", x.ID, summary, before, x)
 }
 
 func (c *change) deleteLink(id, summary string) error {
-	i := slices.IndexFunc(c.f.Links, func(or Link) bool { return or.ID == id })
+	i := slices.IndexFunc(c.f.Links, func(o Link) bool { return o.ID == id })
 	if i < 0 {
-		return fault.NotFound("Ese enlace no existe").T("error.enlace.no_existe")
+		return fault.NotFound("Ese enlace no existe").T("error.link.not_found")
 	}
 	before := c.f.Links[i]
 	c.f.Links = slices.Delete(c.f.Links, i, i+1)
-	if err := c.exec("DELETE FROM enlaces WHERE id = ?", id); err != nil {
+	if err := c.exec("DELETE FROM links WHERE id = ?", id); err != nil {
 		return err
 	}
-	return c.record("enlace", id, summary, before, nil)
+	return c.record("link", id, summary, before, nil)
 }
 
 func (c *change) setDiagram(d Diagram, summary string) error {
@@ -340,11 +340,11 @@ func (c *change) setDiagram(d Diagram, summary string) error {
 	if err := errors.Join(err1, err2); err != nil {
 		return err
 	}
-	if err := c.exec("INSERT OR REPLACE INTO diagramas VALUES (?,?,?,?,?)", d.ID, d.Title, d.Revision, nodes, groups); err != nil {
+	if err := c.exec("INSERT OR REPLACE INTO diagrams VALUES (?,?,?,?,?)", d.ID, d.Title, d.Revision, nodes, groups); err != nil {
 		return err
 	}
 	c.f.Diagrams[d.ID] = d
-	return c.record("diagrama", d.ID, summary, before, d)
+	return c.record("diagram", d.ID, summary, before, d)
 }
 
 // Revisiones de un objeto, de la más nueva a la más vieja, anteriores a antesDe (0 = desde el final).
@@ -352,12 +352,12 @@ func (v *Inventory) Revisions(ctx context.Context, object, id string, beforeOf i
 	if beforeOf <= 0 {
 		beforeOf = 1 << 62
 	}
-	return v.revisions(ctx, v.b.Reads(), "objeto = ? AND objeto_id = ? AND n < ? ORDER BY n DESC LIMIT ?", object, id, beforeOf, bound)
+	return v.revisions(ctx, v.b.Reads(), "object = ? AND object_id = ? AND n < ? ORDER BY n DESC LIMIT ?", object, id, beforeOf, bound)
 }
 
 // RevisionesEntre dos momentos, de todo el inventario, en orden.
 func (v *Inventory) RevisionsBetween(ctx context.Context, since, until time.Time) ([]Revision, error) {
-	return v.revisions(ctx, v.b.Reads(), "cuando BETWEEN ? AND ? ORDER BY n", since.Unix(), until.Unix())
+	return v.revisions(ctx, v.b.Reads(), "at BETWEEN ? AND ? ORDER BY n", since.Unix(), until.Unix())
 }
 
 func (v *Inventory) revisions(ctx context.Context, c db.Querier, where string, a ...any) ([]Revision, error) {
@@ -369,19 +369,19 @@ func (v *Inventory) revisions(ctx context.Context, c db.Querier, where string, a
 		x.When = time.Unix(t, 0).UTC()
 		r = append(r, x)
 		return err
-	}, "SELECT n, id, grupo, cuando, quien, objeto, objeto_id, resumen, antes, despues, deshecha FROM revisiones WHERE "+where, a...)
+	}, "SELECT n, id, group_id, at, who, object, object_id, summary, before, after, undone FROM revisions WHERE "+where, a...)
 }
 
 // Deshacer regresa un cambio entero (todo su grupo) si nada de lo que tocó volvió a cambiar. Deshacer un «deshizo» es rehacer.
 func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, error) {
 	var requested Revision
-	revs, err := v.change(ctx, a, "deshacer", id, func(c *change) error {
-		l, err := v.revisions(ctx, c.tx, "grupo = (SELECT grupo FROM revisiones WHERE id = ?) ORDER BY n DESC", id)
+	revs, err := v.change(ctx, a, "undo", id, func(c *change) error {
+		l, err := v.revisions(ctx, c.tx, "group_id = (SELECT group_id FROM revisions WHERE id = ?) ORDER BY n DESC", id)
 		if err != nil {
 			return err
 		}
 		if len(l) == 0 {
-			return fault.NotFound("Esa revisión no existe").T("error.historial.no_existe")
+			return fault.NotFound("Esa revisión no existe").T("error.history.not_found")
 		}
 		last := map[string]bool{}
 		for _, r := range l {
@@ -389,7 +389,7 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 				requested = r
 			}
 			if r.Undone {
-				return fault.Conflict("ya_deshecha", "Ese cambio ya se deshizo").T("error.historial.ya_deshecha")
+				return fault.Conflict("already_undone", "Ese cambio ya se deshizo").T("error.history.already_undone")
 			}
 			k := r.Object + r.ObjectID
 			if !last[k] { // solo la última del grupo se compara con lo de ahora
@@ -403,7 +403,7 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 					return err
 				}
 				if !equal {
-					return fault.Conflict("cambio_despues", "Eso volvió a cambiar después; deshaz primero lo más nuevo").T("error.historial.cambio_despues")
+					return fault.Conflict("later_change", "Eso volvió a cambiar después; deshaz primero lo más nuevo").T("error.history.later_change")
 				}
 			}
 		}
@@ -412,13 +412,13 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 				return err
 			}
 		}
-		if err := c.exec("UPDATE revisiones SET deshace = ? WHERE grupo = ?", requested.Group, c.group); err != nil {
+		if err := c.exec("UPDATE revisions SET undoes = ? WHERE group_id = ?", requested.Group, c.group); err != nil {
 			return err
 		}
-		if err := c.exec("UPDATE revisiones SET deshecha = 0 WHERE grupo = (SELECT deshace FROM revisiones WHERE id = ?)", id); err != nil {
+		if err := c.exec("UPDATE revisions SET undone = 0 WHERE group_id = (SELECT undoes FROM revisions WHERE id = ?)", id); err != nil {
 			return err // deshacer un «deshizo» revive el cambio original
 		}
-		return c.exec("UPDATE revisiones SET deshecha = 1 WHERE grupo = ?", requested.Group)
+		return c.exec("UPDATE revisions SET undone = 1 WHERE group_id = ?", requested.Group)
 	})
 	if err != nil {
 		return Revision{}, err
@@ -433,9 +433,9 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 
 func (c *change) current(object, id string) (*string, error) {
 	switch object {
-	case "equipo":
+	case "device":
 		return inJSON(c.f.byID[id])
-	case "enlace":
+	case "link":
 		for _, x := range c.f.Links {
 			if x.ID == id {
 				return inJSON(x)
@@ -454,19 +454,19 @@ func sameState(a, b *string) (bool, error) {
 	if a == nil || b == nil {
 		return a == b, nil
 	}
-	var x, and map[string]any
-	if err := errors.Join(json.Unmarshal([]byte(*a), &x), json.Unmarshal([]byte(*b), &and)); err != nil {
+	var x, y map[string]any
+	if err := errors.Join(json.Unmarshal([]byte(*a), &x), json.Unmarshal([]byte(*b), &y)); err != nil {
 		return false, err
 	}
 	delete(x, "revision")
-	delete(and, "revision")
-	return reflect.DeepEqual(x, and), nil
+	delete(y, "revision")
+	return reflect.DeepEqual(x, y), nil
 }
 
 func (c *change) revert(r Revision) error {
 	summary := "Deshizo: " + r.Summary
 	switch r.Object {
-	case "equipo":
+	case "device":
 		if r.Before == nil {
 			return c.deleteDevice(r.ObjectID, summary)
 		}
@@ -480,7 +480,7 @@ func (c *change) revert(r Revision) error {
 			}
 		}
 		return c.setDevice(e, summary)
-	case "enlace":
+	case "link":
 		if r.Before == nil {
 			return c.deleteLink(r.ObjectID, summary)
 		}
@@ -489,7 +489,7 @@ func (c *change) revert(r Revision) error {
 			return err
 		}
 		if c.f.byID[x.A.Device] == nil || c.f.byID[x.B.Device] == nil {
-			return fault.Conflict("extremo", "Uno de sus equipos ya no existe: recupéralo primero").T("error.enlace.extremo_no_existe")
+			return fault.Conflict("end", "Uno de sus equipos ya no existe: recupéralo primero").T("error.link.end_not_found")
 		}
 		return c.setLink(x, summary)
 	default:
@@ -522,21 +522,21 @@ const saveRevisions = 20
 // podables: revisions older than ?1, beyond the last guardarRevisiones of their object, in groups that go whole (undoing half a
 // group would leave a mess).
 const prunable = `WITH viejas AS (
-  SELECT n, grupo, objeto, objeto_id FROM revisiones r WHERE cuando < ?1
-    AND n NOT IN (SELECT n FROM revisiones x WHERE x.objeto = r.objeto AND x.objeto_id = r.objeto_id ORDER BY n DESC LIMIT ?2)),
-borrar AS (SELECT * FROM viejas WHERE grupo IN (
-  SELECT grupo FROM viejas GROUP BY grupo HAVING COUNT(*) = (SELECT COUNT(*) FROM revisiones y WHERE y.grupo = viejas.grupo)))`
+  SELECT n, group_id, object, object_id FROM revisions r WHERE at < ?1
+    AND n NOT IN (SELECT n FROM revisions x WHERE x.object = r.object AND x.object_id = r.object_id ORDER BY n DESC LIMIT ?2)),
+borrar AS (SELECT * FROM viejas WHERE group_id IN (
+  SELECT group_id FROM viejas GROUP BY group_id HAVING COUNT(*) = (SELECT COUNT(*) FROM revisions y WHERE y.group_id = viejas.grupo)))`
 
 // PodarRevisiones older than antes (audit 0.3: they were never pruned). Says how many went.
 func (v *Inventory) PruneRevisions(ctx context.Context, before time.Time) (n int64, err error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return n, v.b.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, prunable+` INSERT INTO revisiones_podadas (objeto, objeto_id, n) SELECT objeto, objeto_id, COUNT(*) FROM borrar WHERE true
-  GROUP BY objeto, objeto_id ON CONFLICT (objeto, objeto_id) DO UPDATE SET n = n + excluded.n`, before.Unix(), saveRevisions); err != nil {
+		if _, err := tx.ExecContext(ctx, prunable+` INSERT INTO pruned_revisions (object, object_id, n) SELECT object, object_id, COUNT(*) FROM borrar WHERE true
+  GROUP BY object, object_id ON CONFLICT (object, object_id) DO UPDATE SET n = n + excluded.n`, before.Unix(), saveRevisions); err != nil {
 			return err
 		}
-		r, err := tx.ExecContext(ctx, prunable+` DELETE FROM revisiones WHERE n IN (SELECT n FROM borrar)`, before.Unix(), saveRevisions)
+		r, err := tx.ExecContext(ctx, prunable+` DELETE FROM revisions WHERE n IN (SELECT n FROM borrar)`, before.Unix(), saveRevisions)
 		if err == nil {
 			n, err = r.RowsAffected()
 		}

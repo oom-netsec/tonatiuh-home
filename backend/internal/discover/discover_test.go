@@ -103,7 +103,7 @@ func TestNamesMdns(t *testing.T) {
 		t.Fatal("the instance name wins over the host's; only the sender's own IP gets a name (audit 0.3 E4):", r)
 	}
 	MDNSNames(m, netip.MustParseAddr("192.0.2.41"), r)
-	if r["192.0.2.41"] != "impresora" || r["192.0.2.40"] != "Equipo 1" {
+	if r["192.0.2.41"] != "printer" || r["192.0.2.40"] != "Equipo 1" {
 		t.Fatal("without an instance, the host without .local:", r)
 	}
 	MDNSNames([]byte("basura"), netip.MustParseAddr("192.0.2.40"), r) // does not panic
@@ -207,10 +207,10 @@ func TestResponderWithRate(t *testing.T) {
 	q.StartQuestions()
 	q.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("tonatiuh.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
 	asks, _ := q.Finish()
-	or := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
-	or.StartQuestions()
-	or.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("otro.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
-	other, _ := or.Finish()
+	o := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
+	o.StartQuestions()
+	o.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("otro.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	other, _ := o.Finish()
 	now, searched := time.Unix(1_800_000_000, 0), 0
 	c := &Responder{Name: "tonatiuh.local", Now: func() time.Time { return now },
 		IP: func() (netip.Addr, error) { searched++; return netip.MustParseAddr("192.0.2.61"), nil }}

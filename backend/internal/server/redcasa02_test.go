@@ -19,7 +19,7 @@ func TestNetworkOfHomeWithoutImport(t *testing.T) {
 	b.re.wsd = wsd.Result{Asked: now, Cameras: []wsd.Camera{{IP: "192.0.2.40", Port: 80, Seen: now}, {IP: "198.51.100.5", Port: 80, Seen: now}}}
 	discovered := func() string {
 		t.Helper()
-		w := b.ask(req{method: "GET", rpath: prefix + "/camaras/descubiertas", role: "admin"})
+		w := b.ask(req{method: "GET", rpath: prefix + "/cameras/discovered", role: "admin"})
 		if w.Code != 200 {
 			t.Fatal(w.Code, w.Body)
 		}
@@ -27,8 +27,8 @@ func TestNetworkOfHomeWithoutImport(t *testing.T) {
 	}
 	test := func(ip string) bool { // ¿se rechaza por estar fuera de la casa?
 		t.Helper()
-		w := b.ask(req{method: "POST", rpath: prefix + "/camaras/probar", role: "admin", body: map[string]any{"ip": ip, "tipo": "onvif", "usuario": "lector", "contrasena": "secreto-camara-prueba"}})
-		return strings.Contains(w.Body.String(), "error.camara.ip_fuera")
+		w := b.ask(req{method: "POST", rpath: prefix + "/cameras/test", role: "admin", body: map[string]any{"ip": ip, "type": "onvif", "user": "viewer", "password": "secreto-camara-prueba"}})
+		return strings.Contains(w.Body.String(), "error.camera.ip_outside")
 	}
 	if s := discovered(); strings.Contains(s, "192.0.2.40") {
 		t.Fatal("sin red conocida, ninguna:", s)
@@ -58,23 +58,23 @@ func TestNetworkOfHomeWithoutImport(t *testing.T) {
 func TestSettingsFrom01MoveToTheirFolder(t *testing.T) {
 	b := newBench(t)
 	old, newer := filepath.Join(b.data, SettingsFile), filepath.Join(b.settings, SettingsFile)
-	os.WriteFile(old, []byte(`{"idioma":"en","velocidad":false}`), 0o600)
+	os.WriteFile(old, []byte(`{"language":"en","speed":false}`), 0o600)
 	if err := b.s.MoveSettings(ctx); err != nil {
 		t.Fatal(err)
 	}
 	d, err := os.ReadFile(newer)
 	i, _ := os.Stat(newer)
-	if err != nil || string(d) != `{"idioma":"en","velocidad":false}` || i.Mode().Perm() != 0o640 {
+	if err != nil || string(d) != `{"language":"en","speed":false}` || i.Mode().Perm() != 0o640 {
 		t.Fatal(string(d), err, i)
 	}
 	if _, err := os.Stat(old); err != nil {
 		t.Fatal("el viejo se queda")
 	}
-	os.WriteFile(old, []byte(`{"idioma":"es"}`), 0o600)
+	os.WriteFile(old, []byte(`{"language":"es"}`), 0o600)
 	if err := b.s.MoveSettings(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := os.ReadFile(newer); string(d) != `{"idioma":"en","velocidad":false}` {
+	if d, _ := os.ReadFile(newer); string(d) != `{"language":"en","speed":false}` {
 		t.Fatal("con ajustes en su carpeta, no se toca:", string(d))
 	}
 	a, _ := b.bit.Page(ctx, 0, 50)

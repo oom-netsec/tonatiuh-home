@@ -29,15 +29,15 @@ func TestNext(t *testing.T) {
 		since string
 		want  string // vacío: ya no hay
 	}{
-		{When{Type: "una", Date: "2026-12-02", Hour: "04:00"}, fixed, "2026-12-01T18:00:00Z", "2026-12-02T10:00:00Z"},
-		{When{Type: "una", Date: "2026-12-02", Hour: "04:00"}, fixed, "2026-12-02T10:00:00Z", ""}, // justo a esa hora ya no es «después»
-		{When{Type: "semanal", Hour: "23:30", Days: []string{"lunes"}}, fixed, "2026-12-01T18:00:00Z", "2026-12-08T05:30:00Z"},
-		{When{Type: "semanal", Hour: "23:30", Days: []string{"martes", "lunes"}}, fixed, "2026-12-01T18:00:00Z", "2026-12-02T05:30:00Z"},
-		{When{Type: "semanal", Hour: "23:30", Days: []string{"martes"}}, fixed, "2026-12-02T05:30:00Z", "2026-12-09T05:30:00Z"},
-		{When{Type: "una", Date: "2026-03-08", Hour: "02:30"}, ny, "2026-03-01T00:00:00Z", "2026-03-08T07:00:00Z"},
-		{When{Type: "una", Date: "2026-11-01", Hour: "01:30"}, ny, "2026-10-31T00:00:00Z", "2026-11-01T05:30:00Z"},
-		{When{Type: "semanal", Hour: "02:30", Days: []string{"domingo"}}, ny, "2026-03-07T00:00:00Z", "2026-03-08T07:00:00Z"},
-		{When{Type: "semanal", Hour: "01:30", Days: []string{"domingo"}}, ny, "2026-11-01T05:30:00Z", "2026-11-08T06:30:00Z"}, // la segunda 1:30 no cuenta
+		{c: When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T10:00:00Z"},
+		{c: When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, z: fixed, since: "2026-12-02T10:00:00Z", want: ""}, // justo a esa hora ya no es «después»
+		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"monday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-08T05:30:00Z"},
+		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"tuesday", "monday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T05:30:00Z"},
+		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"tuesday"}}, z: fixed, since: "2026-12-02T05:30:00Z", want: "2026-12-09T05:30:00Z"},
+		{c: When{Type: "once", Date: "2026-03-08", Hour: "02:30"}, z: ny, since: "2026-03-01T00:00:00Z", want: "2026-03-08T07:00:00Z"},
+		{c: When{Type: "once", Date: "2026-11-01", Hour: "01:30"}, z: ny, since: "2026-10-31T00:00:00Z", want: "2026-11-01T05:30:00Z"},
+		{c: When{Type: "weekly", Hour: "02:30", Days: []string{"sunday"}}, z: ny, since: "2026-03-07T00:00:00Z", want: "2026-03-08T07:00:00Z"},
+		{c: When{Type: "weekly", Hour: "01:30", Days: []string{"sunday"}}, z: ny, since: "2026-11-01T05:30:00Z", want: "2026-11-08T06:30:00Z"}, // la segunda 1:30 no cuenta
 	} {
 		x, there := c.c.Next(de(c.since), c.z)
 		if there != (c.want != "") || there && !x.Equal(de(c.want)) {
@@ -51,17 +51,17 @@ func TestNext(t *testing.T) {
 
 func TestValid(t *testing.T) {
 	for i, c := range []struct {
-		c   When
-		yes bool
-	}{{When{Type: "una", Date: "2026-02-28", Hour: "04:00"}, true}, {When{Type: "una", Date: "2026-02-30", Hour: "04:00"}, false}, {When{Type: "una", Hour: "04:00"}, false}, {When{Type: "una", Date: "2026-02-28", Hour: "4:00"}, false},
-		{When{Type: "una", Date: "2026-02-28", Hour: "04:00", Days: []string{"lunes"}}, false}, {When{Type: "semanal", Hour: "04:00"}, false}, {When{Type: "semanal", Hour: "04:00", Days: []string{"lunes", "lunes"}}, false},
-		{When{Type: "semanal", Hour: "04:00", Days: []string{"monday"}}, false}, {When{Type: "semanal", Hour: "04:00", Days: []string{"lunes"}, Date: "2026-01-01"}, false}, {When{Type: "diario", Hour: "04:00"}, false}} {
-		if c.c.Valid() != c.yes {
+		c  When
+		si bool
+	}{{c: When{Type: "once", Date: "2026-02-28", Hour: "04:00"}, si: true}, {c: When{Type: "once", Date: "2026-02-30", Hour: "04:00"}, si: false}, {c: When{Type: "once", Hour: "04:00"}, si: false}, {c: When{Type: "once", Date: "2026-02-28", Hour: "4:00"}, si: false},
+		{c: When{Type: "once", Date: "2026-02-28", Hour: "04:00", Days: []string{"monday"}}, si: false}, {c: When{Type: "weekly", Hour: "04:00"}, si: false}, {c: When{Type: "weekly", Hour: "04:00", Days: []string{"monday", "monday"}}, si: false},
+		{c: When{Type: "weekly", Hour: "04:00", Days: []string{"lunes"}}, si: false}, {c: When{Type: "weekly", Hour: "04:00", Days: []string{"monday"}, Date: "2026-01-01"}, si: false}, {c: When{Type: "journal", Hour: "04:00"}, si: false}} {
+		if c.c.Valid() != c.si {
 			t.Error(i)
 		}
 	}
-	a, b := When{Type: "semanal", Hour: "04:00", Days: []string{"lunes", "martes"}}, When{Type: "semanal", Hour: "04:00", Days: []string{"martes", "lunes"}}
-	if !a.Same(b) || a.Same(When{Type: "semanal", Hour: "04:01", Days: b.Days}) {
-		t.Error("igual")
+	a, b := When{Type: "weekly", Hour: "04:00", Days: []string{"monday", "tuesday"}}, When{Type: "weekly", Hour: "04:00", Days: []string{"tuesday", "monday"}}
+	if !a.Same(b) || a.Same(When{Type: "weekly", Hour: "04:01", Days: b.Days}) {
+		t.Error("same")
 	}
 }

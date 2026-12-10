@@ -1,0 +1,32 @@
+connector.field.switch_host: {data: {}, text: "IP del switch (SNMPv3, solo lectura)"}
+connector.field.switch_port: {data: {}, text: "Puerto SNMP; vacío es 161"}
+connector.field.switches: {data: {}, text: "Otros switches: clave, IP y puerto"}
+connector.field.ewc_url: {data: {}, text: "URL de RESTCONF del controlador, por ejemplo https://192.0.2.2/restconf/data/"}
+connector.field.ewc_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
+connector.field.camera_sources: {data: {}, text: "Cámaras que ya están en otro go2rtc: equipo → URL RTSP"}
+connector.field.bambu_server: {data: {}, text: "Servidor MQTT de la impresora 3D"}
+connector.field.printer_url: {data: {}, text: "URL IPP de la impresora, por ejemplo http://192.0.2.6:631/ipp/print"}
+connector.field.printer_ip: {data: {}, text: "IP de la impresora"}
+connector.field.computer_broker: {data: {}, text: "Broker MQTT donde publica la PC (host:puerto)"}
+connector.field.computer_topic: {data: {}, text: "Tema MQTT de la PC"}
+connector.field.computer_mac: {data: {}, text: "MAC de la PC, para saber qué equipo es"}
+connector.field.computer_fields: {data: {}, text: "Si sus claves no son las de siempre: dato → clave"}
+connector.field.modem: {data: {}, text: "IP del módem"}
+connector.field.upnp_description: {data: {}, text: "URL de la descripción UPnP del módem; vacía, se busca"}
+connector.field.tplink_url: {data: {}, text: "URL de la página del TP-Link, por ejemplo http://192.0.2.7"}
+connector.field.tplink_port: {data: {}, text: "Puerto del switch donde cuelga el TP-Link, si no se deduce"}
+connector.field.probes: {data: {}, text: "Medir si los equipos contestan"}
+connector.field.internet: {data: {}, text: "Medir la salida a internet"}
+connector.field.speed_url: {data: {}, text: "Servidor de la prueba de velocidad; vacío, speed.cloudflare.com"}
+connector.secret.sw_user: {data: {}, text: "Usuario SNMPv3 de lectura"}
+connector.secret.sw_auth: {data: {}, text: "Clave de autenticación SNMPv3"}
+connector.secret.sw_priv: {data: {}, text: "Clave de privacidad SNMPv3"}
+connector.secret.ewc_user: {data: {}, text: "Usuario del controlador"}
+connector.secret.ewc_password: {data: {}, text: "Contraseña del controlador"}
+connector.secret.bambu_uid: {data: {}, text: "UID de la cuenta Bambu"}
+connector.secret.bambu_serial: {data: {}, text: "Número de serie de la impresora 3D"}
+connector.secret.bambu_token: {data: {}, text: "Ficha de acceso de la impresora 3D"}
+connector.secret.mqtt_user: {data: {}, text: "Usuario MQTT"}
+connector.secret.mqtt_password: {data: {}, text: "Contraseña MQTT"}
+connector.secret.tplink_user: {data: {}, text: "Usuario del TP-Link; vacío, admin"}
+connector.secret.tplink_password: {data: {}, text: "Contraseña del TP-Link"}

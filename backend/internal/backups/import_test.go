@@ -43,7 +43,7 @@ func TestImportOfPreviousApp(t *testing.T) {
 	set("desconocido/20260101-120000.bin", "x")
 	os.Symlink(outside, filepath.Join(old, "switch/20260521-080000.cfg"))
 	os.Symlink(filepath.Dir(outside), filepath.Join(old, "dvr"))
-	before, err := x.r.Upload(ctx, "modem", []byte("nuevo"), "jefe", "192.0.2.9")
+	before, err := x.r.Upload(ctx, "modem", []byte("new"), "jefe", "192.0.2.9")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +53,8 @@ func TestImportOfPreviousApp(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, e := range l {
-			for _, and := range e.Backups {
-				r = append(r, strings.Join([]string{e.ID, and.ID, and.Type, and.Origin}, " "))
+			for _, y := range e.Backups {
+				r = append(r, strings.Join([]string{e.ID, y.ID, y.Type, y.Origin}, " "))
 			}
 		}
 		return r
@@ -65,7 +65,7 @@ func TestImportOfPreviousApp(t *testing.T) {
 		t.Fatal(n, err, list())
 	}
 	for _, s := range []string{"20260511-080000.cfg", "20260521-080000.cfg", "20260512-080000.json", "20260101-120000.bin", "dvr", "20270101-080000.cfg"} {
-		if !slices.ContainsFunc(skipped, func(and string) bool { return strings.Contains(and, s) }) {
+		if !slices.ContainsFunc(skipped, func(y string) bool { return strings.Contains(y, s) }) {
 			t.Error("no dijo que saltó", s, skipped)
 		}
 	}
@@ -97,7 +97,7 @@ func TestImportOfPreviousApp(t *testing.T) {
 	if err := x.r.prune(ctx); err != nil || len(list()) != 5 {
 		t.Error(list(), err)
 	}
-	link := filepath.Join(t.TempDir(), "enlace")
+	link := filepath.Join(t.TempDir(), "link")
 	os.Symlink(old, link)
 	if _, _, err := x.r.Import(ctx, link, mx); err == nil {
 		t.Error("la carpeta no puede ser un enlace")

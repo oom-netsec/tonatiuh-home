@@ -44,11 +44,11 @@ func TestHostNotPi(t *testing.T) {
 	if r.Temperature == nil || *r.Temperature != 51.5 || r.RAMPct != 75 || r.Load != .42 || r.OnH != 2 || r.DiskPct <= 0 || r.FreeDiskGb <= 0 {
 		t.Fatalf("%+v", r)
 	}
-	if len(r.Versions) != 1 || r.Versions[0].Version != "6.6.0-ejemplo" || r.Versions[0].OS != "" {
+	if len(r.Versions) != 1 || r.Versions[0].Version != "6.6.0-ejemplo" || r.Versions[0].SO != "" {
 		t.Error("el os-release del contenedor no es el del host", r.Versions)
 	}
-	set("anfitrion/os-release", "NAME=x\nPRETTY_NAME=\"Sistema Ejemplo 13\"\n")
-	if r := readHost(t, &Host{Root: d, Disk: d}); r.Versions[0].OS != "Sistema Ejemplo 13" || r.Versions[0].Source != "sistema" {
+	set("host/os-release", "NAME=x\nPRETTY_NAME=\"Sistema Ejemplo 13\"\n")
+	if r := readHost(t, &Host{Root: d, Disk: d}); r.Versions[0].SO != "Sistema Ejemplo 13" || r.Versions[0].Source != "system" {
 		t.Error(r.Versions)
 	}
 	os.Remove(filepath.Join(d, "sys/class/thermal/thermal_zone0/temp"))

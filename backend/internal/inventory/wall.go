@@ -28,14 +28,16 @@ type NewFloor struct {
 func (n NewFloor) validate() error {
 	switch {
 	case n.Title == "" || len([]rune(n.Title)) > 40:
-		return fault.Invalid("titulo", "Los pisos no son válidos: titulo").T("error.plano.pisos", "motivo", "titulo")
+		return fault.Invalid("title", "Los pisos no son válidos: titulo").T("error.floorPlan.floors", "reason", "title")
 	case n.WidthCm < 100 || n.WidthCm > 100000 || n.BackgroundCm < 100 || n.BackgroundCm > 100000:
-		return fault.Invalid("medidas", "Los pisos no son válidos: medidas").T("error.plano.pisos", "motivo", "medidas")
+		return fault.Invalid("measurements", "Los pisos no son válidos: medidas").T("error.floorPlan.floors", "reason", "measurements")
 	}
 	return nil
 }
 
-func noneFloor() error { return fault.NotFound("Ese piso no existe").T("error.plano.piso_no_existe") }
+func noneFloor() error {
+	return fault.NotFound("Ese piso no existe").T("error.floorPlan.floor_not_found")
+}
 
 // insertarPiso con sus columnas por nombre (la tabla crece con las migraciones).
 func (c *change) insertFloor(n int, p Floor, walls, rooms, drawing []byte) error {
@@ -48,13 +50,13 @@ func (c *change) insertFloor(n int, p Floor, walls, rooms, drawing []byte) error
 		s := string(j)
 		background = &s
 	}
-	return c.exec("INSERT INTO pisos (id, orden, titulo, altura_cm, muros, cuartos, dibujo, ancho_cm, fondo_cm, fondo) VALUES (?,?,?,?,?,?,?,?,?,?)",
+	return c.exec("INSERT INTO floors (id, position, title, height_cm, wall_segments, rooms, drawing, width_cm, depth_cm, background) VALUES (?,?,?,?,?,?,?,?,?,?)",
 		p.ID, n, p.Title, p.HeightCm, string(walls), string(rooms), string(drawing), p.WidthCm, p.BackgroundCm, background)
 }
 
 // guardarPisos: los pisos, en ese orden, en lugar de los que había. Los equipos de un piso que ya no está se quedan sin lugar.
 func (c *change) saveFloors(l []Floor, what, object string) error {
-	if err := c.exec("DELETE FROM pisos"); err != nil {
+	if err := c.exec("DELETE FROM floors"); err != nil {
 		return err
 	}
 	remain := map[string]bool{}
@@ -83,7 +85,7 @@ func (c *change) saveFloors(l []Floor, what, object string) error {
 		}
 	}
 	c.other = true
-	c.auditEntry = &auditlog.AuditEntry{What: "inventario: " + what, Object: auditlog.Text(object), OK: true}
+	c.auditEntry = &auditlog.AuditEntry{What: "inventory: " + what, Object: auditlog.Text(object), OK: true}
 	return nil
 }
 
@@ -97,9 +99,9 @@ func (v *Inventory) CreateFloor(ctx context.Context, a Actor, n NewFloor) (*Floo
 		return nil, err
 	}
 	var r Floor
-	_, err := v.change(ctx, a, "piso", n.Title, func(c *change) error {
+	_, err := v.change(ctx, a, "floor", n.Title, func(c *change) error {
 		if len(c.f.Floors) >= MaxFloors {
-			return fault.Conflict("demasiados", "A lo más %d pisos", MaxFloors).T("error.plano.demasiados_pisos", "n", MaxFloors)
+			return fault.Conflict("too_many", "A lo más %d pisos", MaxFloors).T("error.floorPlan.too_many_floors", "n", MaxFloors)
 		}
 		id := "p" + ids.New()[len(ids.New())-8:]
 		for c.floorIndex(id) >= 0 {
@@ -111,7 +113,7 @@ func (v *Inventory) CreateFloor(ctx context.Context, a Actor, n NewFloor) (*Floo
 		if n.Order != nil {
 			i = min(*n.Order, len(l))
 		}
-		return c.saveFloors(slices.Insert(l, i, r), "piso", "creó «"+n.Title+"»")
+		return c.saveFloors(slices.Insert(l, i, r), "floor", "creó «"+n.Title+"»")
 	})
 	return &r, err
 }
@@ -122,7 +124,7 @@ func (v *Inventory) EditFloor(ctx context.Context, a Actor, id string, n NewFloo
 		return nil, err
 	}
 	var r Floor
-	_, err := v.change(ctx, a, "piso", id, func(c *change) error {
+	_, err := v.change(ctx, a, "floor", id, func(c *change) error {
 		i := c.floorIndex(id)
 		if i < 0 {
 			return noneFloor()
@@ -133,19 +135,19 @@ func (v *Inventory) EditFloor(ctx context.Context, a Actor, id string, n NewFloo
 		if n.Order != nil {
 			i = min(*n.Order, len(l))
 		}
-		return c.saveFloors(slices.Insert(l, i, r), "piso", "cambió «"+n.Title+"»")
+		return c.saveFloors(slices.Insert(l, i, r), "floor", "cambió «"+n.Title+"»")
 	})
 	return &r, err
 }
 
 // QuitarPiso con su fondo; sus equipos se quedan sin lugar.
 func (v *Inventory) RemoveFloor(ctx context.Context, a Actor, id string) error {
-	_, err := v.change(ctx, a, "piso", id, func(c *change) error {
+	_, err := v.change(ctx, a, "floor", id, func(c *change) error {
 		i := c.floorIndex(id)
 		if i < 0 {
 			return noneFloor()
 		}
-		return c.saveFloors(slices.Delete(slices.Clone(c.f.Floors), i, i+1), "piso", "quitó «"+c.f.Floors[i].Title+"»")
+		return c.saveFloors(slices.Delete(slices.Clone(c.f.Floors), i, i+1), "floor", "quitó «"+c.f.Floors[i].Title+"»")
 	})
 	return err
 }
@@ -156,16 +158,16 @@ func (v *Inventory) ImportFloors(ctx context.Context, a Actor, l []Floor) error 
 	for i, p := range l {
 		switch {
 		case !floorId.MatchString(p.ID) || seen[p.ID]:
-			return fault.Invalid("pisos", "Los pisos no son válidos: id %d", i+1).T("error.plano.pisos", "motivo", "id "+strconv.Itoa(i+1))
+			return fault.Invalid("floors", "Los pisos no son válidos: id %d", i+1).T("error.floorPlan.floors", "reason", "id "+strconv.Itoa(i+1))
 		case p.Title == "" || len([]rune(p.Title)) > 40:
-			return fault.Invalid("pisos", "Los pisos no son válidos: titulo %d", i+1).T("error.plano.pisos", "motivo", "titulo "+strconv.Itoa(i+1))
+			return fault.Invalid("floors", "Los pisos no son válidos: titulo %d", i+1).T("error.floorPlan.floors", "reason", "titulo "+strconv.Itoa(i+1))
 		}
 		seen[p.ID] = true
 	}
 	if len(l) == 0 || len(l) > MaxFloors {
-		return fault.Invalid("pisos", "Los pisos no son válidos: cantidad").T("error.plano.pisos", "motivo", "cantidad")
+		return fault.Invalid("floors", "Los pisos no son válidos: cantidad").T("error.floorPlan.floors", "reason", "cantidad")
 	}
-	_, err := v.change(ctx, a, "piso", "importó los pisos", func(c *change) error {
+	_, err := v.change(ctx, a, "floor", "importó los pisos", func(c *change) error {
 		n := slices.Clone(l)
 		for i := range n {
 			if j := c.floorIndex(n[i].ID); j >= 0 {
@@ -174,7 +176,7 @@ func (v *Inventory) ImportFloors(ctx context.Context, a Actor, l []Floor) error 
 				n[i].Background = nil
 			}
 		}
-		return c.saveFloors(n, "piso", "importó "+strconv.Itoa(len(n))+" pisos")
+		return c.saveFloors(n, "floor", "importó "+strconv.Itoa(len(n))+" pisos")
 	})
 	return err
 }
@@ -187,7 +189,7 @@ func (v *Inventory) SetBackground(ctx context.Context, a Actor, id string, f *Ba
 			return noneFloor()
 		}
 		if f == nil && c.f.Floors[i].Background == nil {
-			return fault.NotFound("Ese piso no tiene fondo").T("error.plano.sin_fondo")
+			return fault.NotFound("Ese piso no tiene fondo").T("error.floorPlan.no_background")
 		}
 		var j *string
 		if f != nil {
@@ -200,7 +202,7 @@ func (v *Inventory) SetBackground(ctx context.Context, a Actor, id string, f *Ba
 		}
 		c.other = true
 		c.auditEntry = &auditlog.AuditEntry{What: "inventario: fondo de piso", Object: auditlog.Text(id), OK: true}
-		return c.exec("UPDATE pisos SET fondo = ? WHERE id = ?", j, id)
+		return c.exec("UPDATE floors SET background = ? WHERE id = ?", j, id)
 	})
 	return err
 }

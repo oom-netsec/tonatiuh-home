@@ -32,8 +32,8 @@ func newer(t *testing.T) (*Service, string, *auditlog.AuditLog) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { op.Close() })
-	bit := auditlog.New(op, filepath.Join(d, "ancla"), time.Now)
-	folder := filepath.Join(d, "agentes")
+	bit := auditlog.New(op, filepath.Join(d, "anchor"), time.Now)
+	folder := filepath.Join(d, "agents")
 	os.MkdirAll(folder, 0o700)
 	s, err := New(t.Context(), op, bit, folder, time.Now)
 	if err != nil {
@@ -62,7 +62,7 @@ const device = "0197a000-0000-7000-8000-00000000a1b2"
 func TestEnrollRotateRevoke(t *testing.T) {
 	s, folder, _ := newer(t)
 	a, keyName, err := s.Create(t.Context(), device, "jefe", "192.0.2.9")
-	if err != nil || a.User != "agente-0197a00000007000800000000000a1b2" || len(keyName) < 32 || a.Topic != "tonatiuh/agente/agente-0197a00000007000800000000000a1b2/estado" {
+	if err != nil || a.User != "agente-0197a00000007000800000000000a1b2" || len(keyName) < 32 || a.Topic != "tonatiuh/agent/agente-0197a00000007000800000000000a1b2/state" {
 		t.Fatal(a, err)
 	}
 	f := read(t, folder)
@@ -73,35 +73,35 @@ func TestEnrollRotateRevoke(t *testing.T) {
 	if strings.Contains(string(d), keyName) {
 		t.Fatal("la contraseña en el archivo")
 	}
-	if _, _, err := s.Create(t.Context(), device, "jefe", "192.0.2.9"); fault.De(err) == nil || fault.De(err).HTTP != 409 {
+	if _, _, err := s.Create(t.Context(), device, "jefe", "192.0.2.9"); fault.From(err) == nil || fault.From(err).HTTP != 409 {
 		t.Fatal("dos veces:", err)
 	}
-	if x, ok := s.De(device); !ok || x.Rotated != nil || !Matches(keyName, x.hash) {
+	if x, ok := s.From(device); !ok || x.Rotated != nil || !Matches(keyName, x.hash) {
 		t.Fatal(x)
 	}
-	if or := s.Orders(); len(or) != 1 || or[0].User != a.User || or[0].Device != device {
-		t.Fatal("el recolector sabe de quién es:", or)
+	if o := s.Orders(); len(o) != 1 || o[0].User != a.User || o[0].Device != device {
+		t.Fatal("el recolector sabe de quién es:", o)
 	}
 	_, other, err := s.Rotate(t.Context(), device, "jefe", "192.0.2.9")
 	if err != nil || other == keyName {
 		t.Fatal(err)
 	}
-	if x, _ := s.De(device); x.Rotated == nil || Matches(keyName, x.hash) || !Matches(other, x.hash) || read(t, folder).Agents[0].Hash != x.hash {
+	if x, _ := s.From(device); x.Rotated == nil || Matches(keyName, x.hash) || !Matches(other, x.hash) || read(t, folder).Agents[0].Hash != x.hash {
 		t.Fatal("la anterior sigue sirviendo")
 	}
 	if err := s.Revoke(t.Context(), device, "jefe", "192.0.2.9"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.De(device); ok || len(read(t, folder).Agents) != 0 {
+	if _, ok := s.From(device); ok || len(read(t, folder).Agents) != 0 {
 		t.Fatal("sigue")
 	}
 	if len(s.Orders()) != 0 {
 		t.Fatal("revocado: fuera de las órdenes en el acto")
 	}
-	if err := s.Revoke(t.Context(), device, "jefe", "192.0.2.9"); fault.De(err) == nil || fault.De(err).HTTP != 404 {
+	if err := s.Revoke(t.Context(), device, "jefe", "192.0.2.9"); fault.From(err) == nil || fault.From(err).HTTP != 404 {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Rotate(t.Context(), device, "jefe", "192.0.2.9"); fault.De(err) == nil || fault.De(err).HTTP != 404 {
+	if _, _, err := s.Rotate(t.Context(), device, "jefe", "192.0.2.9"); fault.From(err) == nil || fault.From(err).HTTP != 404 {
 		t.Fatal(err)
 	}
 }
@@ -113,14 +113,14 @@ func TestLimitAndWithoutFolder(t *testing.T) {
 			t.Fatal(i, err)
 		}
 	}
-	if _, _, err := s.Create(t.Context(), device, "jefe", "x"); fault.De(err) == nil || fault.De(err).Text.Key != "error.agente.tope" {
+	if _, _, err := s.Create(t.Context(), device, "jefe", "x"); fault.From(err) == nil || fault.From(err).Text.Key != "error.agent.limit" {
 		t.Fatal(err)
 	}
 	s.folder = filepath.Join(t.TempDir(), "no-existe")
-	if err := s.Revoke(t.Context(), fmt.Sprintf("0197a000-0000-7000-8000-%012d", 0), "jefe", "x"); fault.De(err) == nil || fault.De(err).HTTP != 503 {
+	if err := s.Revoke(t.Context(), fmt.Sprintf("0197a000-0000-7000-8000-%012d", 0), "jefe", "x"); fault.From(err) == nil || fault.From(err).HTTP != 503 {
 		t.Fatal("sin poder escribir el archivo no se cambia nada:", err)
 	}
-	if _, ok := s.De(fmt.Sprintf("0197a000-0000-7000-8000-%012d", 0)); !ok {
+	if _, ok := s.From(fmt.Sprintf("0197a000-0000-7000-8000-%012d", 0)); !ok {
 		t.Fatal("se revocó sin avisar al broker")
 	}
 }
@@ -128,7 +128,7 @@ func TestLimitAndWithoutFolder(t *testing.T) {
 // El host acusa en aplicado.json (Release): hasta que su «cambiado» sea el último que escribió el núcleo, el broker está pendiente.
 func ack(t *testing.T, folder, changed string) {
 	t.Helper()
-	d, _ := json.Marshal(map[string]string{"cambiado": changed, "aplicado": "2026-12-02T18:00:00Z"})
+	d, _ := json.Marshal(map[string]string{"changed": changed, "applied": "2026-12-02T18:00:00Z"})
 	if err := os.WriteFile(filepath.Join(folder, Applied), d, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestRemoveSameInTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	after()
-	if _, there := s.De(device); there || len(read(t, folder).Agents) != 0 || len(s.Orders()) != 0 {
+	if _, there := s.From(device); there || len(read(t, folder).Agents) != 0 || len(s.Orders()) != 0 {
 		t.Fatal("sigue")
 	}
 	if _, there := s.Revoked(device); !there {
@@ -213,13 +213,13 @@ func TestRotatePendingRemains(t *testing.T) {
 		t.Fatal(err)
 	}
 	ack(t, folder, changed(t, folder))
-	if or := s.Orders(); len(or) != 1 || or[0].Pending || s.Pending() {
-		t.Fatal("acknowledged:", or)
+	if o := s.Orders(); len(o) != 1 || o[0].Pending || s.Pending() {
+		t.Fatal("acknowledged:", o)
 	}
 	if _, _, err := s.Rotate(t.Context(), device, "jefe", "192.0.2.9"); err != nil {
 		t.Fatal(err)
 	}
-	if or := s.Orders(); len(or) != 1 || !or[0].Pending || !s.Pending() {
-		t.Fatal("rotated: pending until the host acknowledges the new credential:", or)
+	if o := s.Orders(); len(o) != 1 || !o[0].Pending || !s.Pending() {
+		t.Fatal("rotated: pending until the host acknowledges the new credential:", o)
 	}
 }

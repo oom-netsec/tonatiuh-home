@@ -21,12 +21,12 @@ import (
 func runningFromTest(t *testing.T, cfg string) (*running, string) {
 	t.Helper()
 	d := t.TempDir()
-	os.MkdirAll(filepath.Join(d, "almacen"), 0o700)
-	settings := filepath.Join(d, "ajustes.json")
-	os.WriteFile(settings, []byte(`{"velocidad": false}`), 0o640)
-	cfg = strings.Replace(cfg, "{", `{"almacen": "`+filepath.Join(d, "almacen")+`", "ajustes": "`+settings+`", `, 1)
+	os.MkdirAll(filepath.Join(d, "store"), 0o700)
+	settings := filepath.Join(d, "settings.json")
+	os.WriteFile(settings, []byte(`{"speed": false}`), 0o640)
+	cfg = strings.Replace(cfg, "{", `{"almacen": "`+filepath.Join(d, "store")+`", "ajustes": "`+settings+`", `, 1)
 	cfg = strings.Replace(cfg, ", }", "}", 1)
-	r := filepath.Join(d, "recolector.json")
+	r := filepath.Join(d, "collector.json")
 	os.WriteFile(r, []byte(cfg), 0o600)
 	m := collector.New(slog.New(slog.DiscardHandler), false, time.Now, func(context.Context, reading.Batch) (reading.Orders, error) { return reading.Orders{}, nil })
 	ctx, end := context.WithCancel(context.Background())
@@ -58,10 +58,10 @@ func byID(v *running) map[string]collector.ConnectorState {
 func TestReloadHotIn(t *testing.T) {
 	v, d := runningFromTest(t, `{"impresora": {"ip": "192.0.2.6"}}`)
 	e := byID(v)
-	if e["ipp"].State != "corre" || e["ipp"].Block != nil || e["velocidad"].State != "apagado" || e["host"].State != "corre" {
+	if e["ipp"].State != "running" || e["ipp"].Block != nil || e["speedtest"].State != "off" || e["host"].State != "running" {
 		t.Fatalf("%+v", e)
 	}
-	if h := v.Legacy(); len(h) != 1 || h["ipp"]["impresora.ip"] != "192.0.2.6" {
+	if h := v.Legacy(); len(h) != 1 || h["ipp"]["printer.ip"] != "192.0.2.6" {
 		t.Fatal(h)
 	}
 	host := *e["host"].Armed
@@ -74,27 +74,27 @@ func TestReloadHotIn(t *testing.T) {
 	}
 	v.review()
 	e = byID(v)
-	if e["ipp"].State != "apagado" || e["tplink"].State != "incompleto" || !slices.Equal(e["tplink"].Missing, []string{"TPLINK_CONTRASENA"}) {
+	if e["ipp"].State != "off" || e["tplink"].State != "incomplete" || !slices.Equal(e["tplink"].Missing, []string{"TPLINK_PASSWORD"}) {
 		t.Fatalf("%+v %+v", e["ipp"], e["tplink"])
 	}
 	if e["tplink"].Block == nil || !e["tplink"].Block.Equal(changed) || e["tplink"].Armed == nil || !e["host"].Armed.Equal(host) {
 		t.Fatalf("solo se rearman los que cambiaron: %+v %+v", e["tplink"], e["host"])
 	}
-	if err := v.ChangeSecrets(map[string]*string{"TPLINK_CONTRASENA": new("c")}); err != nil {
+	if err := v.ChangeSecrets(map[string]*string{"TPLINK_PASSWORD": new("c")}); err != nil {
 		t.Fatal(err)
 	}
-	if !v.Set()["TPLINK_CONTRASENA"] {
+	if !v.Set()["TPLINK_PASSWORD"] {
 		t.Fatal(v.Set())
 	}
 	v.review()
-	if e = byID(v); e["tplink"].State != "corre" || !e["host"].Armed.Equal(host) {
+	if e = byID(v); e["tplink"].State != "running" || !e["host"].Armed.Equal(host) {
 		t.Fatalf("%+v", e["tplink"])
 	}
 	// Decir que sí a velocidad con el recolector corriendo la enciende (antes, hasta el siguiente arranque).
-	os.WriteFile(filepath.Join(d, "ajustes.json"), []byte(`{"velocidad": true}`), 0o640)
+	os.WriteFile(filepath.Join(d, "settings.json"), []byte(`{"speed": true}`), 0o640)
 	v.review()
-	if e = byID(v); e["velocidad"].State != "corre" {
-		t.Fatalf("%+v", e["velocidad"])
+	if e = byID(v); e["speedtest"].State != "running" {
+		t.Fatalf("%+v", e["speedtest"])
 	}
 	j, _ := json.Marshal(v.States())
 	if strings.Contains(string(j), `"c"`) {
@@ -109,14 +109,14 @@ func TestTestABlock(t *testing.T) {
 	if !p.OK || len(p.Read) != 1 || p.Read[0].Source != "host" || p.Error != nil {
 		t.Fatalf("%+v", p)
 	}
-	p = v.RunTest(context.Background(), "tplink", map[string]any{"tplink.url": "http://192.0.2.7"}, map[string]*string{"TPLINK_USUARIO": new("muy-secreto")})
+	p = v.RunTest(context.Background(), "tplink", map[string]any{"tplink.url": "http://192.0.2.7"}, map[string]*string{"TPLINK_USER": new("muy-secreto")})
 	if p.OK || p.Error == nil || *p.Error != "falta TPLINK_CONTRASENA" {
 		t.Fatalf("%+v", p)
 	}
 	if _, err := os.Stat(filepath.Join(d, connector.BlocksFile)); err == nil {
 		t.Fatal("probar no guarda")
 	}
-	if v.Set()["TPLINK_USUARIO"] {
+	if v.Set()["TPLINK_USER"] {
 		t.Fatal("probar no guarda secretos")
 	}
 	p = v.RunTest(context.Background(), "nadie", nil, nil)
@@ -126,14 +126,14 @@ func TestTestABlock(t *testing.T) {
 }
 
 func TestCountAndVersion(t *testing.T) {
-	n, view := count(map[string]any{"version": "1.2", "clientes": []any{1, 2, 3}, "otros": []any{1}})
+	n, view := count(map[string]any{"version": "1.2", "clients": []any{1, 2, 3}, "others": []any{1}})
 	if n == nil || *n != 3 || view == nil || *view != "1.2" {
 		t.Fatal(n, view)
 	}
 	if n, view := count([]any{1, 2}); n == nil || *n != 2 || view != nil {
 		t.Fatal(n, view)
 	}
-	if n, view := count(map[string]any{"temperatura": 40}); n != nil || view != nil {
+	if n, view := count(map[string]any{"temperature": 40}); n != nil || view != nil {
 		t.Fatal(n, view)
 	}
 }
@@ -142,9 +142,9 @@ func TestCountAndVersion(t *testing.T) {
 func TestSourcesCamerasOfTapoAndDahua(t *testing.T) {
 	c := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	fields, changed := camerasOf(map[string]connector.Block{
-		"tapo":  {Fields: map[string]any{"fuentesCamaras": map[string]any{"a": "rtsp://192.0.2.8:8554/a"}}, Changed: c},
-		"dahua": {Fields: map[string]any{"fuentesCamaras": map[string]any{"b": "rtsp://192.0.2.9:8554/b"}}, Changed: c.Add(time.Hour)}})
-	if f := fields["fuentesCamaras"].(map[string]any); len(f) != 2 || changed == nil || !changed.Equal(c.Add(time.Hour)) {
+		"tapo":  {Fields: map[string]any{"cameraSources": map[string]any{"a": "rtsp://192.0.2.8:8554/a"}}, Changed: c},
+		"dahua": {Fields: map[string]any{"cameraSources": map[string]any{"b": "rtsp://192.0.2.9:8554/b"}}, Changed: c.Add(time.Hour)}})
+	if f := fields["cameraSources"].(map[string]any); len(f) != 2 || changed == nil || !changed.Equal(c.Add(time.Hour)) {
 		t.Fatal(fields, changed)
 	}
 	if fields, changed := camerasOf(map[string]connector.Block{"ipp": {}}); fields != nil || changed != nil {
@@ -160,8 +160,8 @@ func TestSourcesCamerasOfTapoAndDahua(t *testing.T) {
 	}
 	write(map[string]connector.Block{})
 	before := *byID(v)["tapo"].Armed
-	write(map[string]connector.Block{"dahua": {Fields: map[string]any{"fuentesCamaras": map[string]any{"0197a000-0000-7000-8000-000000000001": "rtsp://127.0.0.1:8554/b"}}, Changed: c}})
-	if e := byID(v); e["tapo"].Armed.Equal(before) || e["tapo"].State != "corre" || e["dahua"].State != "corre" {
+	write(map[string]connector.Block{"dahua": {Fields: map[string]any{"cameraSources": map[string]any{"0197a000-0000-7000-8000-000000000001": "rtsp://127.0.0.1:8554/b"}}, Changed: c}})
+	if e := byID(v); e["tapo"].Armed.Equal(before) || e["tapo"].State != "running" || e["dahua"].State != "running" {
 		t.Fatalf("el bloque de dahua rearma el módulo de cámaras: %+v %+v", e["tapo"], e["dahua"])
 	}
 }
@@ -172,9 +172,9 @@ func TestBuildWithCareful(t *testing.T) {
 	v, d := runningFromTest(t, `{}`)
 	c := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	connector.WriteBlocks(filepath.Join(d, connector.BlocksFile), map[string]connector.Block{
-		"ipp": {Fields: map[string]any{"impresora.ip": "192.0.2.6"}, Changed: c, Dropped: "No pasó la migración"}})
+		"ipp": {Fields: map[string]any{"printer.ip": "192.0.2.6"}, Changed: c, Dropped: "No pasó la migración"}})
 	v.review()
-	if e := byID(v)["ipp"]; e.State != "apagado" {
+	if e := byID(v)["ipp"]; e.State != "off" {
 		t.Fatalf("descartado: %+v", e)
 	}
 
@@ -183,18 +183,18 @@ func TestBuildWithCareful(t *testing.T) {
 	builders["ipp"] = builder{func(config) bool { return true }, func(*slog.Logger, config, map[string]logging.Secret, home.Store, *exits) ([]collector.Module, error) {
 		panic("se rompió")
 	}}
-	connector.WriteBlocks(filepath.Join(d, connector.BlocksFile), map[string]connector.Block{"ipp": {Fields: map[string]any{"impresora.ip": "192.0.2.6"}, Changed: c}})
+	connector.WriteBlocks(filepath.Join(d, connector.BlocksFile), map[string]connector.Block{"ipp": {Fields: map[string]any{"printer.ip": "192.0.2.6"}, Changed: c}})
 	v.review()
-	if e := byID(v); e["ipp"].State != "incompleto" || !strings.Contains(e["ipp"].Failed, "se rompió") || e["host"].State != "corre" {
+	if e := byID(v); e["ipp"].State != "incomplete" || !strings.Contains(e["ipp"].Failed, "se rompió") || e["host"].State != "running" {
 		t.Fatalf("%+v", e["ipp"])
 	}
-	if p := v.RunTest(context.Background(), "ipp", map[string]any{"impresora.ip": "192.0.2.6"}, nil); p.OK || p.Error == nil || !strings.Contains(*p.Error, "se rompió") {
+	if p := v.RunTest(context.Background(), "ipp", map[string]any{"printer.ip": "192.0.2.6"}, nil); p.OK || p.Error == nil || !strings.Contains(*p.Error, "se rompió") {
 		t.Fatalf("%+v", p)
 	}
 
 	loose := make(chan struct{})
 	builders["ipp"] = builder{func(config) bool { return true }, func(*slog.Logger, config, map[string]logging.Secret, home.Store, *exits) ([]collector.Module, error) {
-		return []collector.Module{{Source: "impresora", Read: func(context.Context, reading.Orders) (any, error) { <-loose; return 1, nil }}}, nil // no respeta ctx
+		return []collector.Module{{Source: "printer", Read: func(context.Context, reading.Orders) (any, error) { <-loose; return 1, nil }}}, nil // no respeta ctx
 	}}
 	before := testWait
 	testWait = 50 * time.Millisecond

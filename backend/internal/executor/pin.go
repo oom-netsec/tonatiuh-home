@@ -64,8 +64,8 @@ func NewGuard(rpath string, now func() time.Time) *Guard {
 	}
 	l := bufio.NewScanner(bytes.NewReader(d))
 	for l.Scan() {
-		v, is := strings.CutPrefix(strings.TrimSpace(l.Text()), "PIN_HASH=")
-		if m := pinFormat.FindStringSubmatch(v); is && m != nil {
+		v, es := strings.CutPrefix(strings.TrimSpace(l.Text()), "PIN_HASH=")
+		if m := pinFormat.FindStringSubmatch(v); es && m != nil {
 			g.n, _ = strconv.Atoi(m[1])
 			g.out, _ = hex.DecodeString(m[2])
 			g.hash, _ = hex.DecodeString(m[3])
@@ -88,18 +88,18 @@ var newPin = regexp.MustCompile(`^[0-9]{6,8}$`)
 // Fijar el PIN del primer arranque (0.1): solo si no hay uno. Se escribe de una vez, 0600, y vale sin reiniciar.
 func (g *Guard) Set(pin string) error {
 	if !newPin.MatchString(pin) {
-		return fault.Invalid("pin", "El PIN es de 6 a 8 dígitos").T("error.pin.formato")
+		return fault.Invalid("pin", "El PIN es de 6 a 8 dígitos").T("error.pin.format")
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.active() {
-		return fault.Conflict("pin_puesto", "Ya hay PIN: no se cambia desde el asistente").T("error.pin.puesto")
+		return fault.Conflict("pin_already_set", "Ya hay PIN: no se cambia desde el asistente").T("error.pin.already_set")
 	}
 	h, err := HashPIN(pin)
 	if err != nil {
 		return err
 	}
-	t := g.rpath + ".nuevo"
+	t := g.rpath + ".new"
 	if err := os.WriteFile(t, []byte("PIN_HASH="+h+"\n"), 0o600); err != nil {
 		return err
 	}
@@ -120,7 +120,7 @@ func (g *Guard) Fingerprint() string {
 	if !g.active() {
 		return ""
 	}
-	h := sha256.Sum256(append(append([]byte("permiso"), g.out...), g.hash...))
+	h := sha256.Sum256(append(append([]byte("permission"), g.out...), g.hash...))
 	return hex.EncodeToString(h[:8])
 }
 
@@ -129,10 +129,10 @@ func (g *Guard) Verify(pin string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.active() {
-		return fault.NotAvailable("ejecutor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.ejecutor.sin_pin").With(map[string]any{"motivo": "sin_pin"})
+		return fault.NotAvailable("executor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.executor.no_pin").Con(map[string]any{"reason": "no_pin"})
 	}
 	if r := g.until.Sub(g.now()); r > 0 {
-		return fault.Blocked("Demasiados intentos: bloqueado %d min", int(r/time.Minute)+1).T("error.pin.bloqueado", "n", int(r/time.Minute)+1)
+		return fault.Blocked("Demasiados intentos: bloqueado %d min", int(r/time.Minute)+1).T("error.pin.blocked", "n", int(r/time.Minute)+1)
 	}
 	if pin = strings.TrimSpace(pin); pin != "" && len(pin) <= 64 {
 		k, err := pbkdf2.Key(sha256.New, pin, g.out, g.n, sha256.Size)
@@ -145,10 +145,10 @@ func (g *Guard) Verify(pin string) error {
 		}
 	}
 	g.failures++
-	f := fault.NoSession("pin", "PIN incorrecto").T("error.pin.incorrecto")
+	f := fault.NoSession("pin", "PIN incorrecto").T("error.pin.wrong")
 	if g.failures >= maxFailures {
 		g.failures, g.until = 0, g.now().Add(block)
-		f = f.With(map[string]any{"bloqueo": true})
+		f = f.Con(map[string]any{"block": true})
 	}
 	return f
 }

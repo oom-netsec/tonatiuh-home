@@ -16,17 +16,17 @@ import (
 func TestConnectorNearOfLimit(t *testing.T) {
 	b := newBench(t)
 	k51, k49 := 262, 250 // de 512
-	b.re.connectors = []collector.ConnectorState{{ID: "cisco-ewc", State: "corre", Missing: []string{}, LargestKb: &k51}, {ID: "cisco-ios", State: "corre", Missing: []string{}, LargestKb: &k49}}
+	b.re.connectors = []collector.ConnectorState{{ID: "cisco-ewc", State: "running", Missing: []string{}, LargestKb: &k51}, {ID: "cisco-ios", State: "running", Missing: []string{}, LargestKb: &k49}}
 	var l []struct {
 		Rule, Object string
 		Texts        map[string]struct{ Key string }
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/operacion/salud", role: "lector"}, &l)
+	b.good(req{method: "GET", rpath: "/api/v1/operations/salud", role: "viewer"}, &l)
 	var de []string
 	for _, h := range l {
-		if h.Rule == "conector_cerca_tope" {
+		if h.Rule == "connector_near_limit" {
 			de = append(de, h.Object)
-			if h.Texts["que"].Key != "hallazgo.conector_cerca_tope.que" {
+			if h.Texts["what"].Key != "finding.connector_near_limit.what" {
 				t.Fatal(h)
 			}
 		}
@@ -43,7 +43,7 @@ func TestPublicErrorOfSourceWithItsKey(t *testing.T) {
 	b := newBench(t)
 	source := func(role string) api.Source {
 		var l []api.Source
-		b.good(req{method: "GET", rpath: "/api/v1/ajustes/fuentes", role: role}, &l)
+		b.good(req{method: "GET", rpath: "/api/v1/settings/fuentes", role: role}, &l)
 		for _, f := range l {
 			if f.Id == reading.Bambu {
 				return f
@@ -55,15 +55,15 @@ func TestPublicErrorOfSourceWithItsKey(t *testing.T) {
 	if _, err := b.v.Receive(ctx, reading.Batch{Source: reading.Bambu, When: b.now(), EveryS: 60, Error: bambu.ErrRejected.Error()}); err != nil {
 		t.Fatal(err)
 	}
-	f := source("lector")
-	if f.Error == nil || *f.Error != bambu.ErrRejected.Error() || f.Texts == nil || (*f.Texts)["error"].Key != "error.bambu.rechazada" {
+	f := source("viewer")
+	if f.Error == nil || *f.Error != bambu.ErrRejected.Error() || f.Texts == nil || (*f.Texts)["error"].Key != "error.bambu.rejected" {
 		t.Fatalf("rechazada para el lector: %+v", f)
 	}
 	b.passes(time.Minute)
 	if _, err := b.v.Receive(ctx, reading.Batch{Source: reading.Bambu, When: b.now(), EveryS: 60, Error: "dial tcp 192.0.2.5:8883: connection refused"}); err != nil {
 		t.Fatal(err)
 	}
-	if f = source("lector"); f.Error == nil || *f.Error != "El equipo no contesta" || f.Texts != nil {
+	if f = source("viewer"); f.Error == nil || *f.Error != "El equipo no contesta" || f.Texts != nil {
 		t.Fatalf("error de red para el lector: %+v", f)
 	}
 	if f = source("admin"); f.Error == nil || !strings.Contains(*f.Error, "192.0.2.5") {

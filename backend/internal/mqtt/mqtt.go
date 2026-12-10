@@ -46,8 +46,8 @@ func text(b []byte, s string) []byte {
 }
 
 // Conectar y autenticarse. Al terminar ctx se cierra la conexión.
-func Connect(ctx context.Context, or Options) (*Connection, error) {
-	if len(or.ClientID) > 255 || len(or.User) > 1024 || len(or.Password.Value()) > 60_000 {
+func Connect(ctx context.Context, o Options) (*Connection, error) {
+	if len(o.ClientID) > 255 || len(o.User) > 1024 || len(o.Password.Value()) > 60_000 {
 		return nil, errors.New("MQTT: opciones inválidas")
 	}
 	bound, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -55,32 +55,32 @@ func Connect(ctx context.Context, or Options) (*Connection, error) {
 	var d interface {
 		DialContext(context.Context, string, string) (net.Conn, error)
 	} = &net.Dialer{}
-	if or.TLS != nil {
-		d = &tls.Dialer{Config: or.TLS}
+	if o.TLS != nil {
+		d = &tls.Dialer{Config: o.TLS}
 	}
-	n, err := d.DialContext(bound, "tcp", or.Dir)
+	n, err := d.DialContext(bound, "tcp", o.Dir)
 	if err != nil {
 		return nil, fmt.Errorf("MQTT: %w", err)
 	}
 	c := newFor(n)
 	c.ready = context.AfterFunc(ctx, func() { _ = n.Close() })
-	if err := c.greet(or); err != nil {
+	if err := c.greet(o); err != nil {
 		c.Close()
 		return nil, err
 	}
 	return c, nil
 }
 
-func (c *Connection) greet(or Options) error {
+func (c *Connection) greet(o Options) error {
 	flags := byte(2) // sesión limpia
-	if or.User != "" {
+	if o.User != "" {
 		flags |= 0xC0
 	}
 	p := append(text(nil, "MQTT"), 4, flags)
 	p = binary.BigEndian.AppendUint16(p, uint16(heartbeat*2/time.Second))
-	p = text(p, or.ClientID)
-	if or.User != "" {
-		p = text(text(p, or.User), or.Password.Value())
+	p = text(p, o.ClientID)
+	if o.User != "" {
+		p = text(text(p, o.User), o.Password.Value())
 	}
 	if err := c.send(0x10, p); err != nil {
 		return err

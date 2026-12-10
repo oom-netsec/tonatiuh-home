@@ -1,0 +1,1 @@
+{"ok": true, "reason": null, "vendor": "Ejemplo", "model": "IPC-EJEMPLO", "version": "V1.0.0", "serial": "EJ000000", "profiles": [{"token": "perfil_1", "name": "Principal", "width": 1920, "height": 1080, "codec": "H264"}, {"token": "perfil_2", "name": "Secundario", "width": 640, "height": 360, "codec": "H264"}], "chosen": "perfil_2", "codec": "H264", "basic": false}

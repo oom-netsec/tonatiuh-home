@@ -93,7 +93,7 @@ type fromOther struct {
 // Nuevas. ctx termina con el servicio.
 func New(ctx context.Context, e Executor, b *db.Base, bit *auditlog.AuditLog, now func() time.Time, log *slog.Logger, notify func(orders.State)) *Actions {
 	return &Actions{ctx: ctx, e: e, b: b, bit: bit, now: now, log: log, notify: notify, recall: map[string]orders.State{}, scheduled: map[string]string{}, notKnows: requestLimit + 5*time.Second,
-		dispE: fault.NotAvailable("ejecutor", "Todavía no se lee el switch").T("error.ejecutor.sin_leer")}
+		dispE: fault.NotAvailable("executor", "Todavía no se lee el switch").T("error.executor.not_read")}
 }
 
 // Esperar a los que siguen una acción.
@@ -101,10 +101,10 @@ func (a *Actions) Wait() { a.active.Wait() }
 
 func noExecutor(err error) error {
 	if errors.Is(err, signing.ErrNoService) || errors.Is(err, signing.ErrNoResponse) {
-		return fault.NotAvailable("ejecutor", "El ejecutor no contesta").T("error.ejecutor.no_contesta")
+		return fault.NotAvailable("executor", "El ejecutor no contesta").T("error.executor.not_answering")
 	}
-	if f := fault.De(err); f != nil && strings.HasPrefix(f.Code, "firma") { // su 401 es entre servicios, no del usuario
-		return fault.NotAvailable("ejecutor", "El ejecutor no reconoce al núcleo: revisa la llave y el reloj").T("error.ejecutor.no_reconoce")
+	if f := fault.From(err); f != nil && strings.HasPrefix(f.Code, "signature") { // su 401 es entre servicios, no del usuario
+		return fault.NotAvailable("executor", "El ejecutor no reconoce al núcleo: revisa la llave y el reloj").T("error.executor.not_recognized")
 	}
 	return err
 }
@@ -125,15 +125,15 @@ func (a *Actions) PIN(ctx context.Context, pin, who, since, what, object string)
 func (a *Actions) SetPIN(ctx context.Context, pin string) error {
 	ctx, end := context.WithTimeout(context.WithoutCancel(ctx), pinLimit)
 	defer end()
-	return noExecutor(a.e.Request(ctx, "POST", "/pin/fijar", orders.PIN{PIN: pin}, nil))
+	return noExecutor(a.e.Request(ctx, "POST", "/pin/set", orders.PIN{PIN: pin}, nil))
 }
 
 func (a *Actions) recordPIN(ctx context.Context, err error, who, since, what, object string) error {
-	f := fault.De(err)
+	f := fault.From(err)
 	if f == nil {
 		return nil
 	}
-	if progress, _ := f.Detail["id"].(string); f.Code == "ocupado" && progress != "" { // el PIN era bueno: repetir lo mismo mientras corre esa acción no dice nada nuevo
+	if progress, _ := f.Detail["id"].(string); f.Code == "busy" && progress != "" { // el PIN era bueno: repetir lo mismo mientras corre esa acción no dice nada nuevo
 		a.rejectionMu.Lock()
 		defer a.rejectionMu.Unlock()
 		if a.progressOf != progress {
@@ -152,25 +152,25 @@ func (a *Actions) recordPIN(ctx context.Context, err error, who, since, what, ob
 	if e := a.bit.Append(ctx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: auditlog.Text(object), Detail: f.Message}); e != nil {
 		return e
 	}
-	if f.Detail["bloqueo"] == true {
-		return a.bit.Append(ctx, auditlog.AuditEntry{Who: who, Since: since, What: "bloqueo", Detail: "acciones bloqueadas 15 min tras 5 PIN incorrectos"})
+	if f.Detail["block"] == true {
+		return a.bit.Append(ctx, auditlog.AuditEntry{Who: who, Since: since, What: "block", Detail: "acciones bloqueadas 15 min tras 5 PIN incorrectos"})
 	}
 	return nil
 }
 
 // Ejecutar pide una acción. Regresa en cuanto el ejecutor la acepta; el avance llega por el flujo en vivo.
-func (a *Actions) Run(ctx context.Context, or orders.Action, who string) (orders.State, error) {
-	or.ID = ids.New()
+func (a *Actions) Run(ctx context.Context, o orders.Action, who string) (orders.State, error) {
+	o.ID = ids.New()
 	object := ""
-	if or.Port != nil {
-		object = clean(*or.Port)
+	if o.Port != nil {
+		object = clean(*o.Port)
 	}
-	if or.Switch != "" && or.Switch != reading.Main { // en la tabla y en la bitácora, «<clave> <puerto>»
-		object = strings.TrimSpace(or.Switch + " " + object)
+	if o.Switch != "" && o.Switch != reading.Main { // en la tabla y en la bitácora, «<clave> <puerto>»
+		object = strings.TrimSpace(o.Switch + " " + object)
 	}
-	e, err := a.ask(ctx, orders.State{ID: or.ID, Action: clean(or.Action), Port: auditlog.Text(object)}, "/acciones", or, who, or.Origin)
+	e, err := a.ask(ctx, orders.State{ID: o.ID, Action: clean(o.Action), Port: auditlog.Text(object)}, "/actions", o, who, o.Origin)
 	if err != nil && e.Phase == "" { // rechazada, o no hubo a quién pedirla: todo intento queda en la bitácora
-		err = errors.Join(err, a.recordPIN(context.WithoutCancel(ctx), err, who, or.Origin, "accion: "+e.Action, object))
+		err = errors.Join(err, a.recordPIN(context.WithoutCancel(ctx), err, who, o.Origin, "action: "+e.Action, object))
 	}
 	return e, err
 }
@@ -180,7 +180,7 @@ func (a *Actions) RunScheduled(ctx context.Context, id, permission, action, port
 	a.liveMu.Lock()
 	a.scheduled[id] = permission
 	a.liveMu.Unlock()
-	return a.ask(ctx, orders.State{ID: id, Action: action, Port: &port, Scheduled: permission}, "/permisos/"+permission+"/correr", orders.Occasion{ID: id, Due: due}, who, since)
+	return a.ask(ctx, orders.State{ID: id, Action: action, Port: &port, Scheduled: permission}, "/permissions/"+permission+"/run", orders.Occasion{ID: id, Due: due}, who, since)
 }
 
 // DeProgramada recuerda qué acción en curso pidió un cambio programado (tras un reinicio).
@@ -220,7 +220,7 @@ func (a *Actions) RecordRejection(ctx context.Context, err error, who, since, wh
 func (a *Actions) ask(ctx context.Context, e orders.State, rpath string, data any, who, since string) (orders.State, error) {
 	// se anota antes de pedirla: si el núcleo muere a la mitad, Recuperar sabe que existió
 	e.Phase, e.Start = orders.InProgress, a.now().UTC()
-	if err := a.exec(ctx, "INSERT INTO acciones (id, accion, puerto, fase, detalle, inicio, quien, desde) VALUES (?,?,?,?,'',?,?,?)",
+	if err := a.exec(ctx, "INSERT INTO actions (id, action, port, phase, detail, start, who, since) VALUES (?,?,?,?,'',?,?,?)",
 		e.ID, e.Action, e.Port, e.Phase, e.Start.Unix(), who, since); err != nil {
 		e.Phase = ""
 		return e, err
@@ -232,16 +232,16 @@ func (a *Actions) ask(ctx context.Context, e orders.State, rpath string, data an
 	e.Scheduled = scheduled
 	if errors.Is(err, signing.ErrNoResponse) { // no se sabe si alcanzó a aceptarla: se pregunta
 		a.follow(e.ID, who, since)
-		return e, fault.NotAvailable("ejecutor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.ejecutor.no_se_sabe").With(map[string]any{"accion": e.ID})
+		return e, fault.NotAvailable("executor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.executor.unknown").Con(map[string]any{"action": e.ID})
 	}
 	if err != nil {
 		e.Phase = ""
 		a.liveMu.Lock()
 		delete(a.scheduled, e.ID)
 		a.liveMu.Unlock()
-		return e, errors.Join(noExecutor(err), a.exec(context.WithoutCancel(ctx), "DELETE FROM acciones WHERE id = ?", e.ID))
+		return e, errors.Join(noExecutor(err), a.exec(context.WithoutCancel(ctx), "DELETE FROM actions WHERE id = ?", e.ID))
 	}
-	if err := a.bit.Append(context.WithoutCancel(ctx), auditlog.AuditEntry{Who: who, Since: since, What: "accion: " + e.Action, Object: object, OK: true, Detail: "aceptada"}); err != nil {
+	if err := a.bit.Append(context.WithoutCancel(ctx), auditlog.AuditEntry{Who: who, Since: since, What: "action: " + e.Action, Object: object, OK: true, Detail: "accepted"}); err != nil {
 		a.log.Error("acción aceptada sin anotar", "id", e.ID, "error", err)
 	}
 	e = a.setProgress(e, who)
@@ -274,41 +274,41 @@ func (a *Actions) Current() *orders.State {
 func (a *Actions) Light(ctx context.Context, on bool, before *bool, who, since, device, name string) (err error) {
 	ctx, end := context.WithTimeout(context.WithoutCancel(ctx), lightLimit) // que quien pide se vaya no la deja a medias
 	defer end()
-	mode := func(yes bool) *string {
-		if yes {
-			return auditlog.Text("encendida")
+	mode := func(si bool) *string {
+		if si {
+			return auditlog.Text("on")
 		}
-		return auditlog.Text("apagada")
+		return auditlog.Text("off")
 	}
-	x := auditlog.AuditEntry{Who: who, Since: since, What: "luz de la impresora 3D", Object: auditlog.Text(device), After: mode(on), OK: true, Detail: "pedida"}
+	x := auditlog.AuditEntry{Who: who, Since: since, What: "3D printer light", Object: auditlog.Text(device), After: mode(on), OK: true, Detail: "requested"}
 	if before != nil {
 		x.Before = mode(*before)
 	}
 	if err := a.bit.Append(ctx, x); err != nil {
 		return err
 	}
-	keys := map[bool]string{true: "tarea.luz.encendida", false: "tarea.luz.apagada"}
-	tt := texts.Texts{"despues": texts.T(keys[on])}
+	keys := map[bool]string{true: "task.light.on", false: "task.light.off"}
+	tt := texts.Texts{"after": texts.T(keys[on])}
 	if before != nil {
-		tt["antes"] = texts.T(keys[*before])
+		tt["before"] = texts.T(keys[*before])
 	}
 	t := a.Tasks.Start(tasks.Task{Class: tasks.Light, Device: device, Name: name, Who: who, Before: x.Before, After: x.After, Texts: tt})
 	defer t.Safe()
-	err = a.e.Request(ctx, "POST", "/luz", orders.Light{On: on}, nil)
-	x.Detail = "hecha"
+	err = a.e.Request(ctx, "POST", "/light", orders.Light{On: on}, nil)
+	x.Detail = "done"
 	if errors.Is(err, signing.ErrNoResponse) {
-		err = fault.NotAvailable("ejecutor", "No se sabe si la luz cambió: revísala").T("error.ejecutor.luz_no_se_sabe")
+		err = fault.NotAvailable("executor", "No se sabe si la luz cambió: revísala").T("error.executor.light_unknown")
 	} else {
 		err = noExecutor(err)
 	}
 	if err != nil {
-		x.OK, x.Detail = false, "falló"
-		if f := fault.De(err); f != nil {
+		x.OK, x.Detail = false, "failed"
+		if f := fault.From(err); f != nil {
 			x.Detail = f.Message
 		}
 	}
 	err = errors.Join(err, a.bit.Append(context.WithoutCancel(ctx), x))
-	t.Finish(err, *x.After, tt["despues"])
+	t.Finish(err, *x.After, tt["after"])
 	return err
 }
 
@@ -340,9 +340,9 @@ func (a *Actions) follow(id, who, since string) {
 			case <-time.After(waitTime):
 			}
 			var e orders.State
-			if err := a.e.Request(ctx, "GET", "/acciones/"+id, nil, &e); err != nil {
-				if f := fault.De(err); f != nil && f.HTTP == 404 && time.Since(start) >= a.notKnows { // antes de eso puede estar formada, esperando el PIN
-					e = orders.State{ID: id, Phase: orders.Failed, Detail: notKnowsDetail, Texts: texts.Texts{"detalle": texts.T("accion.fallo.no_sabe")}}
+			if err := a.e.Request(ctx, "GET", "/actions/"+id, nil, &e); err != nil {
+				if f := fault.From(err); f != nil && f.HTTP == 404 && time.Since(start) >= a.notKnows { // antes de eso puede estar formada, esperando el PIN
+					e = orders.State{ID: id, Phase: orders.Failed, Detail: notKnowsDetail, Texts: texts.Texts{"detail": texts.T("action.failed.outcome_unknown")}}
 				} else {
 					continue
 				}
@@ -375,19 +375,19 @@ func (a *Actions) closeFn(ctx context.Context, e orders.State, who, since string
 			p = *e.Port
 		}
 		if !strings.HasPrefix(p, e.Switch+" ") && p != e.Switch {
-			or := strings.TrimSpace(e.Switch + " " + p)
-			object = &or
+			o := strings.TrimSpace(e.Switch + " " + p)
+			object = &o
 		}
 	}
 	err := a.b.Tx(ctx, func(tx db.Querier) error {
-		r, err := tx.ExecContext(ctx, "UPDATE acciones SET fase = ?, antes = ?, despues = ?, detalle = ?, fin = ? WHERE id = ? AND fase = 'en_curso'", e.Phase, e.Before, e.After, e.Detail, e.End.Unix(), e.ID)
+		r, err := tx.ExecContext(ctx, "UPDATE actions SET phase = ?, before = ?, after = ?, detail = ?, end = ? WHERE id = ? AND phase = 'in_progress'", e.Phase, e.Before, e.After, e.Detail, e.End.Unix(), e.ID)
 		if err != nil {
 			return err
 		}
 		if n, err := r.RowsAffected(); err != nil || n == 0 {
 			return err
 		}
-		return a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "accion: " + e.Action, Object: object, Before: e.Before, After: e.After, OK: e.Phase == orders.Done, Detail: auditlog.WithRaw(e.Detail, e.Raw)}) // the raw part, admin only (audit 0.3 N2)
+		return a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "action: " + e.Action, Object: object, Before: e.Before, After: e.After, OK: e.Phase == orders.Done, Detail: auditlog.WithRaw(e.Detail, e.Raw)}) // the raw part, admin only (audit 0.3 N2)
 	})
 	if err != nil {
 		return err
@@ -416,7 +416,7 @@ func (a *Actions) closeFn(ctx context.Context, e orders.State, who, since string
 
 // Recuperar sigue las acciones que quedaron en curso cuando el núcleo se apagó.
 func (a *Actions) Recover(ctx context.Context) error {
-	f, err := a.b.Reads().QueryContext(ctx, "SELECT id, quien, desde FROM acciones WHERE fase = 'en_curso'")
+	f, err := a.b.Reads().QueryContext(ctx, "SELECT id, who, since FROM actions WHERE phase = 'in_progress'")
 	if err != nil {
 		return err
 	}
@@ -448,14 +448,14 @@ func scan(f interface{ Scan(...any) error }) (e orders.State, err error) {
 		e.End = &t
 	}
 	if errors.Is(err, sql.ErrNoRows) {
-		err = fault.NotFound("Esa acción no existe").T("error.accion.no_existe")
+		err = fault.NotFound("Esa acción no existe").T("error.action.not_found")
 	}
 	return e, err
 }
 
 // Estado de una acción.
 func (a *Actions) State(ctx context.Context, id string) (orders.State, error) {
-	e, err := scan(a.b.Reads().QueryRowContext(ctx, "SELECT "+columns+" FROM acciones WHERE id = ?", id))
+	e, err := scan(a.b.Reads().QueryRowContext(ctx, "SELECT "+columns+" FROM actions WHERE id = ?", id))
 	a.liveMu.Lock()
 	defer a.liveMu.Unlock()
 	if e.Phase == orders.InProgress {
@@ -488,17 +488,17 @@ func (a *Actions) NoSave(ctx context.Context) (bool, error) {
 	var x string
 	// solo las del principal: las de otro switch van como «<clave> …» (B18)
 	// y lo que acabó «no se sabe»: pudo cambiarla
-	err := a.b.Reads().QueryRowContext(ctx, `SELECT accion FROM acciones WHERE (fase = 'hecha' OR fase = 'fallo' AND (detalle LIKE ? OR detalle = ?)) AND accion <> 'probar_cable'
-		AND (puerto IS NULL OR puerto = '' OR instr(puerto, ' ') = 0 AND instr(puerto, '/') > 0) ORDER BY n DESC LIMIT 1`, planDetail+"%", notKnowsDetail).Scan(&x)
+	err := a.b.Reads().QueryRowContext(ctx, `SELECT action FROM actions WHERE (phase = 'done' OR phase = 'failed' AND (detail LIKE ? OR detail = ?)) AND action <> 'cable_test'
+		AND (port IS NULL OR port = '' OR instr(port, ' ') = 0 AND instr(port, '/') > 0) ORDER BY n DESC LIMIT 1`, planDetail+"%", notKnowsDetail).Scan(&x)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
-	return err == nil && x != "guardar", err
+	return err == nil && x != "save", err
 }
 
 // Hechas desde ini, para los incidentes.
 func (a *Actions) Done(ctx context.Context, ini int64) ([]reports.Action, error) {
-	f, err := a.b.Reads().QueryContext(ctx, "SELECT fin, quien, accion, COALESCE(puerto, '') FROM acciones WHERE fase = 'hecha' AND fin >= ? ORDER BY n", ini)
+	f, err := a.b.Reads().QueryContext(ctx, "SELECT end, who, action, COALESCE(port, '') FROM actions WHERE phase = 'done' AND end >= ? ORDER BY n", ini)
 	if err != nil {
 		return nil, err
 	}
@@ -516,7 +516,7 @@ func (a *Actions) Done(ctx context.Context, ini int64) ([]reports.Action, error)
 
 // Entre dos momentos, las acabadas (bien o mal), para la línea de tiempo.
 func (a *Actions) Between(ctx context.Context, since, until time.Time) ([]timeline.Action, error) {
-	f, err := a.b.Reads().QueryContext(ctx, "SELECT id, accion, COALESCE(puerto, ''), COALESCE(antes, ''), COALESCE(despues, ''), detalle, inicio, fin, quien, desde, fase FROM acciones WHERE fase <> 'en_curso' AND fin BETWEEN ? AND ? ORDER BY n", since.Unix(), until.Unix())
+	f, err := a.b.Reads().QueryContext(ctx, "SELECT id, action, COALESCE(port, ''), COALESCE(before, ''), COALESCE(after, ''), detail, start, end, who, since, phase FROM actions WHERE phase <> 'in_progress' AND end BETWEEN ? AND ? ORDER BY n", since.Unix(), until.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -566,8 +566,8 @@ func (a *Actions) Refresh() {
 		disp []orders.Available
 		prot map[string]orders.Protected
 	)
-	errP := a.e.Request(ctx, "GET", "/protegidos", nil, &prot) // no necesita al switch
-	err := a.e.Request(ctx, "GET", "/disponibles", nil, &disp)
+	errP := a.e.Request(ctx, "GET", "/protected", nil, &prot) // no necesita al switch
+	err := a.e.Request(ctx, "GET", "/available", nil, &disp)
 	var keys []string
 	others := map[string]*fromOther{}
 	cs, endS := context.WithTimeout(a.ctx, dispLimit)
@@ -579,10 +579,10 @@ func (a *Actions) Refresh() {
 			}
 			x := &fromOther{}
 			cx, xEnd := context.WithTimeout(a.ctx, dispLimit) // cada switch su tiempo: si el principal lo agota, los otros no quedan sin leer
-			if e := a.e.Request(cx, "GET", "/protegidos?switch="+c, nil, &x.prot); e != nil {
+			if e := a.e.Request(cx, "GET", "/protected?switch="+c, nil, &x.prot); e != nil {
 				x.prot = nil
 			}
-			x.dispE = noExecutor(a.e.Request(cx, "GET", "/disponibles?switch="+c, nil, &x.disp))
+			x.dispE = noExecutor(a.e.Request(cx, "GET", "/available?switch="+c, nil, &x.disp))
 			xEnd()
 			others[c] = x
 		}
@@ -615,7 +615,7 @@ func (a *Actions) AvailableOf(keyName string) ([]orders.Available, error) {
 	defer a.mu.Unlock()
 	x := a.others[keyName]
 	if x == nil {
-		return nil, fault.NotAvailable("ejecutor", "Todavía no se lee el switch").T("error.ejecutor.sin_leer")
+		return nil, fault.NotAvailable("executor", "Todavía no se lee el switch").T("error.executor.not_read")
 	}
 	if x.dispE != nil {
 		return nil, x.dispE

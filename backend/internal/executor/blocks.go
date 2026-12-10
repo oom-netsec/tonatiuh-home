@@ -76,13 +76,13 @@ func (b *Blocks) Wait() { b.active.Wait() }
 func (b *Blocks) lacking() []string {
 	l := b.c.Missing()
 	if _, err := os.Stat(b.c.Untouchables()); err != nil { // que exista y no sirva es otra cosa: se dice
-		l = append(l, "intocables")
+		l = append(l, "untouchables")
 	}
 	return l
 }
 
 func notConfigured() error {
-	return fault.NotAvailable("ejecutor", "Bloquear en el Wi-Fi no está configurado en el ejecutor").T("error.bloqueo.no_configurado").With(map[string]any{"motivo": "no_configurado"})
+	return fault.NotAvailable("executor", "Bloquear en el Wi-Fi no está configurado en el ejecutor").T("error.block.not_configured").Con(map[string]any{"reason": "not_configured"})
 }
 
 // intocables se relee cada vez: editarla no pide reiniciar. Vacía o con algo raro, no vale ninguna.
@@ -118,7 +118,7 @@ func (b *Blocks) untouchables() ([]orders.Untouchable, error) {
 }
 
 func noUntouchables(err error) error {
-	return fault.NotAvailable("ejecutor", "La lista de intocables no sirve (%v): no se toca nada", err).T("error.bloqueo.intocables", "motivo", err.Error()).With(map[string]any{"motivo": "intocables"})
+	return fault.NotAvailable("executor", "La lista de intocables no sirve (%v): no se toca nada", err).T("error.block.untouchables", "reason", err.Error()).Con(map[string]any{"reason": "untouchables"})
 }
 
 // estadoDe un error del controlador.
@@ -142,15 +142,15 @@ func stateOf(err error) string {
 func fromController(err error) *fault.Failed {
 	switch stateOf(err) {
 	case orders.FingerprintWifi:
-		return fault.Device("La huella SSH del controlador no es la guardada: no se le manda nada").T("error.controlador.huella").With(map[string]any{"motivo": "huella"})
+		return fault.Device("La huella SSH del controlador no es la guardada: no se le manda nada").T("error.controller.fingerprint").Con(map[string]any{"reason": "fingerprint"})
 	case orders.KeyWifi:
-		return fault.Device("El controlador no aceptó la llave de Tonatiuh").T("error.controlador.llave")
+		return fault.Device("El controlador no aceptó la llave de Tonatiuh").T("error.controller.key")
 	case orders.RejectsWifi:
-		return fault.Device("El controlador rechazó la orden").T("error.controlador.rechaza")
+		return fault.Device("El controlador rechazó la orden").T("error.controller.rejects")
 	case orders.UnreadableWifi:
-		return fault.Device("El controlador contestó algo que Tonatiuh no reconoce").T("error.controlador.ilegible")
+		return fault.Device("El controlador contestó algo que Tonatiuh no reconoce").T("error.controller.unreadable")
 	}
-	return fault.Device("El controlador Wi-Fi no contesta").T("error.controlador.no_contesta")
+	return fault.Device("El controlador Wi-Fi no contesta").T("error.controller.not_answering")
 }
 
 func (b *Blocks) set(l []orders.Excluded, err error) {
@@ -197,7 +197,7 @@ func (b *Blocks) View(ctx context.Context, read bool) orders.Wifi {
 	r := orders.Wifi{State: orders.NotConfiguredWifi, Missing: b.lacking(), Max: byHour}
 	if l, err := b.untouchables(); err == nil {
 		r.Untouchables = &l
-	} else if !slices.Contains(r.Missing, "intocables") {
+	} else if !slices.Contains(r.Missing, "untouchables") {
 		r.NotReason = err.Error()
 	}
 	if len(r.Missing) == 0 {
@@ -239,21 +239,21 @@ func (b *Blocks) remain() (int, *time.Time) {
 }
 
 // validar lo que se sabe sin el PIN.
-func (b *Blocks) validate(ctx context.Context, or orders.Block) error {
+func (b *Blocks) validate(ctx context.Context, o orders.Block) error {
 	if len(b.lacking()) > 0 { // sin controlador no hay nada que cuidar: se dice primero (0.1, de fábrica)
 		return notConfigured()
 	}
-	if b.network(or.Origin) == "" {
-		return fault.Forbidden("origen", "Solo desde la red de la casa o la VPN").T("error.accion.origen")
+	if b.network(o.Origin) == "" {
+		return fault.Forbidden("origin", "Solo desde la red de la casa o la VPN").T("error.action.origin")
 	}
-	if or.Action != orders.BlockClient && or.Action != orders.Unblock {
-		return fault.Invalid("accion", "Acción desconocida").T("error.accion.desconocida")
+	if o.Action != orders.BlockClient && o.Action != orders.Unblock {
+		return fault.Invalid("action", "Acción desconocida").T("error.action.unknown")
 	}
-	if controller.Point(or.MAC) == "" {
-		return fault.Invalid("mac", "Esa MAC no es de un solo aparato: no se puede bloquear").T("error.bloqueo.mac")
+	if controller.Point(o.MAC) == "" {
+		return fault.Invalid("mac", "Esa MAC no es de un solo aparato: no se puede bloquear").T("error.block.mac")
 	}
-	if or.Action == orders.BlockClient {
-		if err := b.touchable(or.MAC); err != nil {
+	if o.Action == orders.BlockClient {
+		if err := b.touchable(o.MAC); err != nil {
 			return err
 		}
 	}
@@ -261,26 +261,26 @@ func (b *Blocks) validate(ctx context.Context, or orders.Block) error {
 	if err != nil {
 		return fromController(err)
 	}
-	if err := inList(l, or.Action, or.MAC); err != nil {
+	if err := inList(l, o.Action, o.MAC); err != nil {
 		return err
 	}
-	if or.Action == orders.BlockClient {
+	if o.Action == orders.BlockClient {
 		b.mu.Lock()
 		n, free := b.remain()
 		b.mu.Unlock()
 		if n == 0 {
-			f := fault.TooMany("A lo más %d bloqueos por hora; el siguiente, desde %s", byHour, free.Format(time.RFC3339)).T("error.bloqueo.tope", "n", byHour, "libre", *free)
-			f.Code = "tope"
+			f := fault.TooMany("A lo más %d bloqueos por hora; el siguiente, desde %s", byHour, free.Format(time.RFC3339)).T("error.block.limit", "n", byHour, "free", *free)
+			f.Code = "limit"
 			return f
 		}
 	}
 	switch {
-	case or.Confirmed:
+	case o.Confirmed:
 		return nil
-	case or.Action == orders.BlockClient:
-		return fault.ConfirmMissing("Confirma que es %s: se queda sin este Wi-Fi", or.MAC).T("error.bloqueo.confirmar", "mac", or.MAC)
+	case o.Action == orders.BlockClient:
+		return fault.ConfirmMissing("Confirma que es %s: se queda sin este Wi-Fi", o.MAC).T("error.block.confirm", "mac", o.MAC)
 	}
-	return fault.ConfirmMissing("Confirma que es %s: podrá volver a entrar", or.MAC).T("error.bloqueo.confirmar_quitar", "mac", or.MAC)
+	return fault.ConfirmMissing("Confirma que es %s: podrá volver a entrar", o.MAC).T("error.block.confirm_remove", "mac", o.MAC)
 }
 
 func (b *Blocks) touchable(mac string) error {
@@ -291,7 +291,7 @@ func (b *Blocks) touchable(mac string) error {
 	}
 	if i := slices.IndexFunc(l, func(x orders.Untouchable) bool { return x.MAC == mac }); i >= 0 {
 		n := cmp.Or(l[i].Name, l[i].Why) // Release escribe solo el porqué; el nombre lo pone el núcleo con el inventario
-		return fault.Forbidden("intocable", "«%s» (%s) es intocable: no se bloquea", n, mac).T("error.bloqueo.intocable", "mac", mac, "nombre", n)
+		return fault.Forbidden("untouchable", "«%s» (%s) es intocable: no se bloquea", n, mac).T("error.block.untouchable", "mac", mac, "name", n)
 	}
 	return nil
 }
@@ -301,56 +301,56 @@ func inList(l []orders.Excluded, action, mac string) error {
 	i := slices.IndexFunc(l, func(x orders.Excluded) bool { return x.MAC == mac })
 	switch {
 	case action == orders.BlockClient && i >= 0 && l[i].Type != orders.ControllerWifi: // a la que excluyó él por un rato sí se le pone la de a mano
-		return fault.Conflict("ya", "%s ya está bloqueada", mac).T("error.bloqueo.ya", "mac", mac)
+		return fault.Conflict("already", "%s ya está bloqueada", mac).T("error.block.already", "mac", mac)
 	case action == orders.BlockClient:
 		return nil
 	case i < 0:
-		return fault.Conflict("no_esta", "%s no está en la lista del controlador", mac).T("error.bloqueo.no_esta", "mac", mac)
+		return fault.Conflict("absent", "%s no está en la lista del controlador", mac).T("error.block.absent", "mac", mac)
 	case l[i].Type == orders.ControllerWifi:
-		return fault.Conflict("del_controlador", "La excluyó el controlador por su cuenta: él la quita").T("error.bloqueo.del_controlador")
+		return fault.Conflict("from_controller", "La excluyó el controlador por su cuenta: él la quita").T("error.block.from_controller")
 	case l[i].Type != orders.HandToWifi:
-		return fault.Conflict("no_reconoce", "No se sabe por qué está excluida: quítala en el controlador").T("error.bloqueo.no_reconoce")
+		return fault.Conflict("not_recognized", "No se sabe por qué está excluida: quítala en el controlador").T("error.block.not_recognized")
 	}
 	return nil
 }
 
 // Cambiar acepta uno (o dice por qué no) y lo corre aparte.
-func (b *Blocks) Change(ctx context.Context, or orders.Block) (orders.WifiChange, error) {
+func (b *Blocks) Change(ctx context.Context, o orders.Block) (orders.WifiChange, error) {
 	nothing := orders.WifiChange{}
-	if !ids.Valid(or.ID) {
-		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.accion.falta_id")
+	if !ids.Valid(o.ID) {
+		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.action.missing_id")
 	}
-	if err := b.validate(ctx, or); err != nil {
+	if err := b.validate(ctx, o); err != nil {
 		return nothing, err
 	}
-	if err := b.guard.Verify(or.PIN); err != nil {
+	if err := b.guard.Verify(o.PIN); err != nil {
 		return nothing, err
 	}
 	if ctx.Err() != nil { // quien pidió ya no espera
-		return nothing, fault.NotAvailable("ejecutor", "El ejecutor no contesta").T("error.ejecutor.no_contesta")
+		return nothing, fault.NotAvailable("executor", "El ejecutor no contesta").T("error.executor.not_answering")
 	}
 	if !b.turn.TryLock() {
-		return nothing, fault.Conflict("ocupado", "Hay otro bloqueo en curso: vuelve a intentarlo").T("error.bloqueo.ocupado")
+		return nothing, fault.Conflict("busy", "Hay otro bloqueo en curso: vuelve a intentarlo").T("error.block.busy")
 	}
 	b.mu.Lock()
 	n, free := b.remain() // otra vez, ya con el turno: dos a la vez no pasan del tope
-	repeated := b.done[or.ID] != nil
+	repeated := b.done[o.ID] != nil
 	b.mu.Unlock()
-	if or.Action == orders.BlockClient && n == 0 {
+	if o.Action == orders.BlockClient && n == 0 {
 		b.turn.Unlock()
-		f := fault.TooMany("A lo más %d bloqueos por hora; el siguiente, desde %s", byHour, free.Format(time.RFC3339)).T("error.bloqueo.tope", "n", byHour, "libre", *free)
-		f.Code = "tope"
+		f := fault.TooMany("A lo más %d bloqueos por hora; el siguiente, desde %s", byHour, free.Format(time.RFC3339)).T("error.block.limit", "n", byHour, "free", *free)
+		f.Code = "limit"
 		return nothing, f
 	}
 	if repeated {
 		b.turn.Unlock()
-		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.accion.falta_id")
+		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.action.missing_id")
 	}
-	c := orders.WifiChange{ID: or.ID, Action: or.Action, MAC: or.MAC, Phase: orders.InProgress, Start: b.now().UTC(), LastsS: blockLasts}
+	c := orders.WifiChange{ID: o.ID, Action: o.Action, MAC: o.MAC, Phase: orders.InProgress, Start: b.now().UTC(), LastsS: blockLasts}
 	if err := b.remember(c, true); err != nil {
 		b.turn.Unlock()
 		b.log.Error("diario de bloqueos", "error", err)
-		return nothing, fault.NotAvailable("ejecutor", "No se pudo anotar la acción: no se hizo nada").T("error.ejecutor.sin_anotar").With(map[string]any{"motivo": "diario"})
+		return nothing, fault.NotAvailable("executor", "No se pudo anotar la acción: no se hizo nada").T("error.executor.not_recorded").Con(map[string]any{"reason": "journal"})
 	}
 	b.active.Go(func() {
 		defer b.turn.Unlock()
@@ -368,7 +368,7 @@ func (b *Blocks) State(id string) (orders.WifiChange, error) {
 	if c := b.done[id]; c != nil {
 		return *c, nil
 	}
-	return orders.WifiChange{}, fault.NotFound("Ese cambio no existe").T("error.bloqueo.no_existe")
+	return orders.WifiChange{}, fault.NotFound("Ese cambio no existe").T("error.block.not_found")
 }
 
 func (b *Blocks) step(c *orders.WifiChange, p string) {
@@ -381,19 +381,19 @@ func (b *Blocks) run(ctx context.Context, c orders.WifiChange) {
 		if x := recover(); x != nil { // ningún intento se queda sin final
 			b.log.Error("bloqueo interrumpido", "error", fmt.Sprint(x))
 			c.Remained = orders.StayedUnknownKnows
-			b.closeFn(c, orders.Review, "bloqueo.detalle.no_se_sabe", nil)
+			b.closeFn(c, orders.Review, "block.detail.unknown", nil)
 		}
 	}()
 	bad := func(err error) { // sin haber mandado nada que cambie algo
-		f := fault.De(err)
+		f := fault.From(err)
 		if f == nil {
 			f = fromController(err)
 		}
-		c.Detail, c.Texts = f.Message, texts.Texts{"detalle": *f.Text}
+		c.Detail, c.Texts = f.Message, texts.Texts{"detail": *f.Text}
 		b.closeFn(c, orders.Failed, "", err)
 	}
-	b.step(&c, "conectando")
-	c.Remained, c.Session = orders.StayedUnknownKnows, "no_aplica"
+	b.step(&c, "connecting")
+	c.Remained, c.Session = orders.StayedUnknownKnows, "not_applicable"
 	s, err := b.open(ctx, b.c.Config)
 	if err != nil {
 		b.set(nil, err)
@@ -414,7 +414,7 @@ func (b *Blocks) run(ctx context.Context, c orders.WifiChange) {
 		bad(err)
 		return
 	}
-	b.step(&c, "escribiendo")
+	b.step(&c, "writing")
 	if c.Action == orders.BlockClient {
 		err = s.BlockClient(ctx, c.MAC, orders.Brand(c.ID))
 	} else {
@@ -426,14 +426,14 @@ func (b *Blocks) run(ctx context.Context, c orders.WifiChange) {
 	}
 	write := err
 	if err == nil && c.Action == orders.BlockClient {
-		b.step(&c, "sacando")
-		c.Session = "se_pidio"
+		b.step(&c, "ejecting")
+		c.Session = "requested"
 		if err := s.Eject(ctx, c.MAC); err != nil {
-			c.Session = "no_se_pudo"
+			c.Session = "failed"
 			c.Raw = trim(err.Error())
 		}
 	}
-	b.step(&c, "leyendo")
+	b.step(&c, "reading")
 	l, err = s.Read(ctx)
 	if err != nil { // se cortó: se vuelve a leer, una vez. Nunca se repite lo escrito
 		s.Close()
@@ -446,26 +446,26 @@ func (b *Blocks) run(ctx context.Context, c orders.WifiChange) {
 	b.set(l, err)
 	if err != nil {
 		c.Remained = orders.StayedUnknownKnows
-		b.closeFn(c, orders.Review, "bloqueo.detalle.no_se_sabe", errors.Join(write, err))
+		b.closeFn(c, orders.Review, "block.detail.unknown", errors.Join(write, err))
 		return
 	}
 	c.Remained = remained(l, c.MAC)
 	switch {
-	case c.Action == orders.BlockClient && c.Remained == orders.StayedBlocked && c.Session != "se_pidio":
-		c.Session = "no_se_pudo"
-		b.closeFn(c, orders.Done, "bloqueo.detalle.sin_sacar", write)
+	case c.Action == orders.BlockClient && c.Remained == orders.StayedBlocked && c.Session != "requested":
+		c.Session = "failed"
+		b.closeFn(c, orders.Done, "block.detail.not_dropped", write)
 	case c.Action == orders.BlockClient && c.Remained == orders.StayedBlocked:
-		b.closeFn(c, orders.Done, "bloqueo.detalle.bloqueado", nil)
+		b.closeFn(c, orders.Done, "block.detail.blocked", nil)
 	case c.Action == orders.Unblock && c.Remained == orders.StayedFree:
-		b.closeFn(c, orders.Done, "bloqueo.detalle.libre", write)
+		b.closeFn(c, orders.Done, "block.detail.free", write)
 	case c.Remained == orders.StayedUnknownKnows:
-		b.closeFn(c, orders.Review, "bloqueo.detalle.no_se_sabe", write)
+		b.closeFn(c, orders.Review, "block.detail.unknown", write)
 	case write != nil:
 		bad(write)
 	case c.Action == orders.BlockClient:
-		b.closeFn(c, orders.Failed, "bloqueo.detalle.no_quedo", nil)
+		b.closeFn(c, orders.Failed, "block.detail.not_applied", nil)
 	default:
-		b.closeFn(c, orders.Failed, "bloqueo.detalle.sigue", nil)
+		b.closeFn(c, orders.Failed, "block.detail.still_there", nil)
 	}
 }
 
@@ -482,19 +482,19 @@ func remained(l []orders.Excluded, mac string) string {
 }
 
 var blockDetail = map[string]string{
-	"bloqueo.detalle.bloqueado":  "Bloqueado: está en la lista del controlador",
-	"bloqueo.detalle.sin_sacar":  "Bloqueado, pero no se le pudo pedir que lo sacara: puede seguir conectado",
-	"bloqueo.detalle.libre":      "Desbloqueado: ya no está en la lista del controlador",
-	"bloqueo.detalle.no_quedo":   "El controlador aceptó la orden, pero no quedó en su lista",
-	"bloqueo.detalle.sigue":      "El controlador aceptó la orden, pero sigue en su lista",
-	"bloqueo.detalle.no_se_sabe": "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista",
+	"block.detail.blocked":     "Bloqueado: está en la lista del controlador",
+	"block.detail.not_dropped": "Bloqueado, pero no se le pudo pedir que lo sacara: puede seguir conectado",
+	"block.detail.free":        "Desbloqueado: ya no está en la lista del controlador",
+	"block.detail.not_applied": "El controlador aceptó la orden, pero no quedó en su lista",
+	"block.detail.still_there": "El controlador aceptó la orden, pero sigue en su lista",
+	"block.detail.unknown":     "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista",
 }
 
 func (b *Blocks) closeFn(c orders.WifiChange, phase, keyName string, raw error) {
 	t := b.now().UTC()
 	c.Phase, c.Step, c.End, c.LastsS = phase, "", &t, 0
 	if keyName != "" {
-		c.Detail, c.Texts = blockDetail[keyName], texts.Texts{"detalle": texts.T(keyName)}
+		c.Detail, c.Texts = blockDetail[keyName], texts.Texts{"detail": texts.T(keyName)}
 	}
 	if raw != nil && c.Raw == "" {
 		c.Raw = trim(raw.Error())
@@ -567,7 +567,7 @@ func (b *Blocks) readJournal() error {
 		if c.Phase == orders.InProgress { // se cortó con el servicio
 			x := *c
 			x.Remained = orders.StayedUnknownKnows
-			b.closeFn(x, orders.Review, "bloqueo.detalle.no_se_sabe", errors.New("el ejecutor se reinició a la mitad"))
+			b.closeFn(x, orders.Review, "block.detail.unknown", errors.New("el ejecutor se reinició a la mitad"))
 		}
 	}
 	return nil
@@ -589,4 +589,4 @@ func trim(t string) string {
 }
 
 // RutaBloqueos es el diario, junto al de las acciones.
-func BlocksPath(journal string) string { return filepath.Join(filepath.Dir(journal), "bloqueos.jsonl") }
+func BlocksPath(journal string) string { return filepath.Join(filepath.Dir(journal), "blocks.jsonl") }

@@ -21,21 +21,21 @@ var (
 )
 
 // varian: campos que dependen de cuándo se pidió (estado de las sondas, mediciones, edades).
-var vary = map[string]bool{"ultimaBuena": true}
+var vary = map[string]bool{"lastGood": true}
 
 func mask(x any) any {
 	switch v := x.(type) {
 	case map[string]any:
-		for k, and := range v {
+		for k, y := range v {
 			if vary[k] {
 				v[k] = "…"
 			} else {
-				v[k] = mask(and)
+				v[k] = mask(y)
 			}
 		}
 	case []any:
-		for i, and := range v {
-			v[i] = mask(and)
+		for i, y := range v {
+			v[i] = mask(y)
 		}
 	case string:
 		if moment.MatchString(v) {
@@ -50,7 +50,7 @@ func mask(x any) any {
 
 func (c *home) parity() {
 	c.t.Helper()
-	for _, r := range []struct{ rpath, file string }{{"/ajustes/fuentes", "fuentes.json"}, {"/equipos", "equipos.json"}, {"/acciones", "acciones.json"}} {
+	for _, r := range []struct{ rpath, file string }{{rpath: "/settings/fuentes", file: "sources.json"}, {rpath: "/devices", file: "devices.json"}, {rpath: "/actions", file: "actions.json"}} {
 		k, d := c.ask("GET", r.rpath, "admin", nil, nil)
 		if k != 200 {
 			c.t.Fatalf("%s: %d %s", r.rpath, k, d)
@@ -59,7 +59,7 @@ func (c *home) parity() {
 		if err := json.Unmarshal(d, &x); err != nil {
 			c.t.Fatal(r.rpath, err)
 		}
-		if l, ok := x.([]any); ok && r.file == "fuentes.json" { // el orden de las fuentes es el de llegada
+		if l, ok := x.([]any); ok && r.file == "sources.json" { // el orden de las fuentes es el de llegada
 			slices.SortFunc(l, func(a, b any) int {
 				return strings.Compare(a.(map[string]any)["id"].(string), b.(map[string]any)["id"].(string))
 			})
@@ -67,7 +67,7 @@ func (c *home) parity() {
 		today, _ := json.MarshalIndent(mask(x), "", " ")
 		today = append(today, '\n')
 		golden := filepath.Join("testdata", "paridad", r.file)
-		if os.Getenv("PARIDAD_ESCRIBIR") == "1" {
+		if os.Getenv("PARITY_WRITE") == "1" {
 			os.MkdirAll(filepath.Dir(golden), 0o755)
 			if err := os.WriteFile(golden, today, 0o644); err != nil {
 				c.t.Fatal(err)
@@ -88,7 +88,7 @@ func (c *home) parity() {
 func (c *home) connectors() {
 	c.t.Helper()
 	c.until("ver los conectores", 20*time.Second, func() bool {
-		k, d := c.ask("GET", "/ajustes/conectores", "lector", nil, nil)
+		k, d := c.ask("GET", "/settings/conectores", "viewer", nil, nil)
 		var l []struct {
 			Id, State string
 			LargestKb *int
@@ -103,6 +103,6 @@ func (c *home) connectors() {
 				return false
 			}
 		}
-		return e["cisco-ios"] == "ok" && e["cisco-ewc"] == "ok" && e["host"] == "ok" && e["velocidad"] == "apagado" && e["bambu"] == "apagado"
+		return e["cisco-ios"] == "ok" && e["cisco-ewc"] == "ok" && e["host"] == "ok" && e["speed"] == "off" && e["bambu"] == "off"
 	})
 }

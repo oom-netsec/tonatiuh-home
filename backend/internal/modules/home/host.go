@@ -90,10 +90,10 @@ func (h *Host) version() []reading.Version {
 	if k, err := h.text("proc/sys/kernel/osrelease"); err == nil {
 		v.Version = reading.FromDevice(k)
 	}
-	if d, err := h.text("anfitrion/os-release"); err == nil && len(d) <= maxHost {
+	if d, err := h.text("host/os-release"); err == nil && len(d) <= maxHost {
 		for l := range strings.Lines(d) {
-			if x, is := strings.CutPrefix(strings.TrimSpace(l), "PRETTY_NAME="); is {
-				v.OS = reading.FromDevice(strings.Trim(x, `"'`))
+			if x, es := strings.CutPrefix(strings.TrimSpace(l), "PRETTY_NAME="); es {
+				v.SO = reading.FromDevice(strings.Trim(x, `"'`))
 			}
 		}
 	}

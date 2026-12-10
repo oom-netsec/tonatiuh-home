@@ -23,7 +23,7 @@ const maxChanges = 50 // de la línea de tiempo, en un reporte
 var incidentsLimit = 8 * time.Second // lo que un reporte lee de syslog
 
 func (s *Server) months(ctx context.Context) ([]reports.Month, error) {
-	return remember(&s.memo, "meses", time.Minute, func() ([]reports.Month, error) { return s.statusReport().Months(context.WithoutCancel(ctx)) })
+	return remember(&s.memo, "months", time.Minute, func() ([]reports.Month, error) { return s.statusReport().Months(context.WithoutCancel(ctx)) })
 }
 
 func (s *Server) Reports(ctx context.Context, _ api.ReportsRequestObject) (api.ReportsResponseObject, error) {
@@ -41,7 +41,7 @@ func (s *Server) Report(ctx context.Context, q api.ReportRequestObject) (api.Rep
 	}
 	i := slices.IndexFunc(l, func(m reports.Month) bool { return m.Month == q.Month })
 	if i < 0 {
-		return nil, fault.NotFound("De ese mes no hay datos").T("error.reporte.no_hay")
+		return nil, fault.NotFound("De ese mes no hay datos").T("error.report.none")
 	}
 	return remember(&s.memo, "reporte "+q.Month, 10*time.Minute, func() (api.Report200JSONResponse, error) {
 		r, err := s.report(ctx, l[i]) // quien se va corta la lectura; lo que no acabó no se recuerda
@@ -61,7 +61,7 @@ func (s *Server) report(ctx context.Context, m reports.Month) (r api.Report, err
 	b := s.statusReport()
 	ports := s.LiveHub.Snapshot().Ports()
 	x, err := b.Monthly(ctx, m, func(p string) string {
-		i := slices.IndexFunc(ports, func(and reading.Port) bool { return and.Port == p })
+		i := slices.IndexFunc(ports, func(y reading.Port) bool { return y.Port == p })
 		if i < 0 {
 			return ""
 		}
@@ -78,27 +78,27 @@ func (s *Server) report(ctx context.Context, m reports.Month) (r api.Report, err
 	if err != nil {
 		return r, err
 	}
-	changes["cobertura"] = x.CInternet
+	changes["coverage"] = x.CInternet
 	backups, err := s.backupsOf(ctx, ini, until)
 	if err != nil {
 		return r, err
 	}
-	internet := map[string]any{"disponibilidad": nil, "minutos": nil, "sinInternet": nil, "porProveedor": nil, "enCasa": nil, "latenciaMs": x.Internet.Latency, "bajadaMbps": x.Internet.Download, "subidaMbps": x.Internet.Upload, "cobertura": x.CInternet}
+	internet := map[string]any{"availability": nil, "minutes": nil, "noInternet": nil, "byProvider": nil, "atHome": nil, "latencyMs": x.Internet.Latency, "downloadMbps": x.Internet.Download, "uploadMbps": x.Internet.Upload, "coverage": x.CInternet}
 	if p := x.Internet; x.Measured {
-		internet["disponibilidad"], internet["minutos"], internet["sinInternet"] = p.Availability, p.Minutes, p.NoInternet
+		internet["availability"], internet["minutes"], internet["noInternet"] = p.Availability, p.Minutes, p.NoInternet
 		if x.Provider {
-			internet["porProveedor"], internet["enCasa"] = p.ByProvider, p.InHome
+			internet["byProvider"], internet["atHome"] = p.ByProvider, p.InHome
 		}
 	}
-	outages := map[string]any{"total": x.OutagesTotal, "lista": x.Outages, "corta": x.OutagesTotal > len(x.Outages), "cobertura": x.CInternet}
+	outages := map[string]any{"total": x.OutagesTotal, "list": x.Outages, "cuts": x.OutagesTotal > len(x.Outages), "coverage": x.CInternet}
 	if !x.Measured {
-		outages["total"], outages["lista"], outages["corta"] = nil, []any{}, false
+		outages["total"], outages["list"], outages["cuts"] = nil, []any{}, false
 	}
-	return pass[api.Report](map[string]any{"mes": m.Month, "zona": s.c.Timezone.String(), "desde": ini.UTC(), "hasta": until.UTC(), "completo": m.Complete, "dias": x.Days, "internet": internet,
-		"caidas":  outages,
-		"consumo": map[string]any{"bajadaGb": x.Download, "subidaGb": x.Upload, "puertos": x.Ports, "cobertura": x.CUsage, "coberturaPuertos": x.CPorts},
-		"energia": map[string]any{"kwh": x.KWh, "cobertura": x.CKWh}, "cambios": changes,
-		"salud": map[string]any{"incidentes": incidents, "equipos": x.Devices, "cobertura": x.CEvents}, "respaldos": backups})
+	return pass[api.Report](map[string]any{"month": m.Month, "timezone": s.c.Timezone.String(), "since": ini.UTC(), "until": until.UTC(), "complete": m.Complete, "days": x.Days, "internet": internet,
+		"outages": outages,
+		"usage":   map[string]any{"downloadGb": x.Download, "uploadGb": x.Upload, "ports": x.Ports, "coverage": x.CUsage, "portCoverage": x.CPorts},
+		"power":   map[string]any{"kwh": x.KWh, "coverage": x.CKWh}, "changes": changes,
+		"health": map[string]any{"incidents": incidents, "devices": x.Devices, "coverage": x.CEvents}, "backups": backups})
 }
 
 // unicos: el equipo que hoy está solo en su puerto.
@@ -158,7 +158,7 @@ func (s *Server) incidentsOf(ctx context.Context, m reports.Month, until time.Ti
 	slices.SortStableFunc(causes, func(a, b string) int { return cmp.Compare(n[b], n[a]) })
 	r := []map[string]any{}
 	for _, c := range causes {
-		r = append(r, map[string]any{"causa": c, "total": n[c]})
+		r = append(r, map[string]any{"cause": c, "total": n[c]})
 	}
 	return r, nil
 }
@@ -173,12 +173,12 @@ func (s *Server) changesOf(ctx context.Context, ini, until time.Time) (map[strin
 	if err != nil {
 		return nil, err
 	}
-	l = slices.DeleteFunc(slices.Clone(l), func(c timeline.Change) bool { return c.Type == "efecto" })
+	l = slices.DeleteFunc(slices.Clone(l), func(c timeline.Change) bool { return c.Type == "effect" })
 	n, list := map[string]int{}, []map[string]any{}
 	for _, c := range l {
 		n[c.Type]++
 		if len(list) < maxChanges {
-			list = append(list, map[string]any{"cuando": c.Order().UTC(), "que": c.What, "quien": c.Who, "tipo": c.Type, "textos": inAPI(texts.Texts{"que": c.T})})
+			list = append(list, map[string]any{"when": c.Order().UTC(), "what": c.What, "who": c.Who, "type": c.Type, "texts": inAPI(texts.Texts{"what": c.T})})
 		}
 	}
 	as, err := s.Actions.Between(ctx, ini, until)
@@ -204,7 +204,7 @@ func (s *Server) changesOf(ctx context.Context, ini, until time.Time) (map[strin
 	}
 	actions := []map[string]any{}
 	for _, k := range order {
-		actions = append(actions, map[string]any{"accion": k, "hechas": por[k].done, "fallidas": por[k].failed})
+		actions = append(actions, map[string]any{"action": k, "done": por[k].done, "failed": por[k].failed})
 	}
 	ps, err := s.Scheduler.List(ctx)
 	if err != nil {
@@ -219,11 +219,11 @@ func (s *Server) changesOf(ctx context.Context, ini, until time.Time) (map[strin
 		}
 	}
 	var configuration *int // sin leer todo el mes no se sabe
-	if k := n["sesion"] + n["renglones"]; !wasRead.After(ini) {
+	if k := n["session"] + n["lines"]; !wasRead.After(ini) {
 		configuration = &k
 	}
-	return map[string]any{"acciones": actions, "planes": len(plans), "lista": list, "corta": len(l) > len(list), "inventario": n["inventario"], "configuracion": configuration,
-		"programadas": map[string]any{"hechas": pr[scheduled.Done], "fallidas": pr[scheduled.Failed], "noHechas": pr[scheduled.UnknownDid]}}, nil
+	return map[string]any{"actions": actions, "plans": len(plans), "list": list, "cuts": len(l) > len(list), "inventory": n["inventory"], "configuration": configuration,
+		"scheduledChanges": map[string]any{"done": pr[scheduled.Done], "failed": pr[scheduled.Failed], "notDone": pr[scheduled.UnknownDid]}}, nil
 }
 
 func (s *Server) backupsOf(ctx context.Context, ini, until time.Time) ([]map[string]any, error) {
@@ -246,7 +246,7 @@ func (s *Server) backupsOf(ctx context.Context, ini, until time.Time) ([]map[str
 		if !ini.Before(s.c.Now().AddDate(0, -backups.Months, 0)) { // más atrás ya se podaron
 			total = &n
 		}
-		r = append(r, map[string]any{"equipo": e.ID, "nombre": e.Name, "total": total, "ultimo": last})
+		r = append(r, map[string]any{"device": e.ID, "name": e.Name, "total": total, "last": last})
 	}
 	return r, nil
 }

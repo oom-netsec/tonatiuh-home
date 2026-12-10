@@ -13,7 +13,7 @@ var write = (*os.File).Write // tests make it fail
 // Escribir d in ruta with that mode. On any error the old file stays as it was.
 func Write(rpath string, d []byte, mode os.FileMode) error {
 	folder := filepath.Dir(rpath)
-	f, err := os.CreateTemp(folder, "."+filepath.Base(rpath)+".nuevo-")
+	f, err := os.CreateTemp(folder, "."+filepath.Base(rpath)+".new-")
 	if err != nil {
 		return err
 	}

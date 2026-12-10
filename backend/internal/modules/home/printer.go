@@ -122,9 +122,9 @@ func readIPP(d []byte) (map[string][]ippValue, error) {
 }
 
 func (i Printer) build(a map[string][]ippValue) reading.PrinterData {
-	d := reading.PrinterData{IP: i.IP, State: "desconocido", Inks: []reading.Ink{}}
+	d := reading.PrinterData{IP: i.IP, State: "unknown", Inks: []reading.Ink{}}
 	if s := a["printer-state"]; len(s) > 0 {
-		if t := map[int]string{3: "lista", 4: "imprimiendo", 5: "detenida"}[s[0].num]; t != "" {
+		if t := map[int]string{3: "list", 4: "printing", 5: "stopped"}[s[0].num]; t != "" {
 			d.State = t
 		}
 	}
@@ -161,9 +161,9 @@ func color(t string) string {
 	if c := colors[t]; c != "" {
 		return c
 	}
-	for _, in := range []string{"black", "cyan", "magenta", "yellow"} {
-		if strings.Contains(t, in) {
-			return colors[in]
+	for _, en := range []string{"black", "cyan", "magenta", "yellow"} {
+		if strings.Contains(t, en) {
+			return colors[en]
 		}
 	}
 	return ""

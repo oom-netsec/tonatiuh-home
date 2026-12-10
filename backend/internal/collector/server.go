@@ -19,32 +19,32 @@ import (
 // EstadoConector es lo que el recolector sabe de un conector: si corre y, si corre, su entrega más grande.
 type ConnectorState struct {
 	ID        string   `json:"id"`
-	State     string   `json:"estado"` // apagado | incompleto | corre
-	Missing   []string `json:"falta"`
+	State     string   `json:"state"` // apagado | incompleto | corre
+	Missing   []string `json:"missing"`
 	Error     string   `json:"error,omitempty"`
-	LargestKb *int     `json:"mayorKb"`
+	LargestKb *int     `json:"largestKb"`
 	// MayorKbDesde: desde cuándo se mide MayorKb.
-	LargestKbSince *time.Time `json:"mayorKbDesde,omitempty"`
+	LargestKbSince *time.Time `json:"largestKbSince,omitempty"`
 	// 0.2, el rearme: Bloque es el cambiado del bloque con que se armó (nulo: sin bloque); Armado, cuándo; Fallo, por qué no se
 	// pudo armar con él.
-	Block  *time.Time `json:"bloque"`
-	Armed  *time.Time `json:"armado"`
-	Failed string     `json:"fallo,omitempty"`
+	Block  *time.Time `json:"block"`
+	Armed  *time.Time `json:"armed"`
+	Failed string     `json:"failed,omitempty"`
 }
 
 // Prueba de un bloque propuesto: una lectura, sin guardarlo. Tiempo: se pasó de su tope. Nunca trae secretos.
 type Test struct {
 	OK         bool    `json:"ok"`
-	DurationMs int     `json:"duracionMs"`
-	Read       []Read  `json:"leido"`
+	DurationMs int     `json:"durationMs"`
+	Read       []Read  `json:"read"`
 	Error      *string `json:"error"`
-	Time       bool    `json:"tiempo,omitempty"`
+	Time       bool    `json:"time,omitempty"`
 }
 
 // Leido por fuente.
 type Read struct {
-	Source  string  `json:"fuente"`
-	Count   *int    `json:"conteo"`
+	Source  string  `json:"source"`
+	Count   *int    `json:"count"`
 	Version *string `json:"version"`
 }
 
@@ -61,7 +61,7 @@ type Connectors interface {
 // cada conector. Va detrás de firma.Exigir.
 func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error), connectors Connectors, wsdFolder string) http.Handler {
 	m := http.NewServeMux()
-	noWSD := fault.NotAvailable("recolector", "Descubrir cámaras no está configurado en esta instalación").T("error.camara.no_disponible")
+	noWSD := fault.NotAvailable("collector", "Descubrir cámaras no está configurado en esta instalación").T("error.camera.unavailable")
 	m.HandleFunc("GET /camaras/descubiertas", func(w http.ResponseWriter, _ *http.Request) { // Lo último que contestó la LAN
 		if wsdFolder == "" {
 			signing.Respond(w, noWSD)
@@ -72,7 +72,7 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 			r, err = wsd.Result{Cameras: []wsd.Camera{}}, nil
 		}
 		if err != nil {
-			signing.Respond(w, fault.NotAvailable("recolector", "No se pudo preguntar en la LAN").T("error.camara.descubrir_no"))
+			signing.Respond(w, fault.NotAvailable("collector", "No se pudo preguntar en la LAN").T("error.camera.discovery_unavailable"))
 			return
 		}
 		signing.Respond(w, r)
@@ -86,12 +86,12 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 		asking.Lock()
 		defer asking.Unlock()
 		if x, err := wsd.Read(wsdFolder); err == nil && time.Since(x.Asked) < time.Minute {
-			signing.Respond(w, fault.TooMany("Ya se preguntó hace menos de un minuto: espera un poco").T("error.camara.descubrir_tope"))
+			signing.Respond(w, fault.TooMany("Ya se preguntó hace menos de un minuto: espera un poco").T("error.camera.discover_limit"))
 			return
 		}
 		since := time.Now().Add(-time.Second)
 		if err := os.WriteFile(filepath.Join(wsdFolder, wsd.Request), nil, 0o660); err != nil {
-			signing.Respond(w, fault.NotAvailable("recolector", "No se pudo preguntar en la LAN").T("error.camara.descubrir_no"))
+			signing.Respond(w, fault.NotAvailable("collector", "No se pudo preguntar en la LAN").T("error.camera.discovery_unavailable"))
 			return
 		}
 		for end := time.Now().Add(6 * time.Second); time.Now().Before(end) && r.Context().Err() == nil; time.Sleep(200 * time.Millisecond) {
@@ -100,7 +100,7 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 				return
 			}
 		}
-		signing.Respond(w, fault.NotAvailable("recolector", "No se pudo preguntar en la LAN").T("error.camara.descubrir_no"))
+		signing.Respond(w, fault.NotAvailable("collector", "No se pudo preguntar en la LAN").T("error.camera.discovery_unavailable"))
 	})
 	var underTest sync.Mutex
 	m.HandleFunc("POST /camaras/probar", func(w http.ResponseWriter, r *http.Request) { // Una a la vez, a lo más 10 s, solo esos puertos
@@ -110,7 +110,7 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 			return
 		}
 		if !underTest.TryLock() {
-			signing.Respond(w, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.camara.probar_uno"))
+			signing.Respond(w, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.camera.test_one"))
 			return
 		}
 		defer underTest.Unlock()
@@ -130,7 +130,7 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 			return
 		}
 		if err := connectors.ChangeSecrets(c); err != nil {
-			signing.Respond(w, fault.NotAvailable("recolector", "No se pudo guardar la contraseña").T("error.recolector.secreto"))
+			signing.Respond(w, fault.NotAvailable("collector", "No se pudo guardar la contraseña").T("error.collector.secret"))
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -138,19 +138,19 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 	var blockTesting sync.Mutex
 	m.HandleFunc("POST /conectores/{conector}/probar", func(w http.ResponseWriter, r *http.Request) { // una a la vez
 		var b struct {
-			Fields  map[string]any     `json:"campos"`
-			Secrets map[string]*string `json:"secretos"`
+			Fields  map[string]any     `json:"fields"`
+			Secrets map[string]*string `json:"secrets"`
 		}
 		if err := signing.Read(r, &b); err != nil {
 			signing.Respond(w, err)
 			return
 		}
 		if !blockTesting.TryLock() {
-			signing.Respond(w, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.conector.prueba_ocupada"))
+			signing.Respond(w, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.connector.test_busy"))
 			return
 		}
 		defer blockTesting.Unlock()
-		signing.Respond(w, connectors.RunTest(r.Context(), r.PathValue("conector"), b.Fields, b.Secrets))
+		signing.Respond(w, connectors.RunTest(r.Context(), r.PathValue("connector"), b.Fields, b.Secrets))
 	})
 	var one sync.Mutex
 	m.HandleFunc("PUT /camaras/{equipo}/secreto", func(w http.ResponseWriter, r *http.Request) {
@@ -159,19 +159,19 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 			signing.Respond(w, err)
 			return
 		}
-		if err := a.Set(r.PathValue("equipo"), c); err != nil {
-			signing.Respond(w, fault.NotAvailable("recolector", "No se pudo guardar la contraseña").T("error.recolector.secreto"))
+		if err := a.Set(r.PathValue("device"), c); err != nil {
+			signing.Respond(w, fault.NotAvailable("collector", "No se pudo guardar la contraseña").T("error.collector.secret"))
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	m.HandleFunc("POST /ewc/config", func(w http.ResponseWriter, r *http.Request) {
 		if configEWC == nil {
-			signing.Respond(w, fault.NotAvailable("recolector", "El EWC no está configurado").T("error.recolector.ewc"))
+			signing.Respond(w, fault.NotAvailable("collector", "El EWC no está configurado").T("error.collector.ewc"))
 			return
 		}
 		if !one.TryLock() {
-			signing.Respond(w, fault.Conflict("ocupado", "Ya se está leyendo el EWC").T("error.recolector.ewc_ocupado"))
+			signing.Respond(w, fault.Conflict("busy", "Ya se está leyendo el EWC").T("error.collector.ewc_busy"))
 			return
 		}
 		defer one.Unlock()
@@ -184,7 +184,7 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 			return
 		}
 		if err != nil {
-			signing.Respond(w, fault.Device("%v", err).T("error.recolector.otro", "motivo", err.Error()))
+			signing.Respond(w, fault.Device("%v", err).T("error.collector.other", "reason", err.Error()))
 			return
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
@@ -192,7 +192,7 @@ func Server(a home.Store, configEWC, cover func(context.Context) ([]byte, error)
 	})
 	m.HandleFunc("GET /bambu/portada", func(w http.ResponseWriter, r *http.Request) {
 		if cover == nil {
-			signing.Respond(w, fault.NotAvailable("bambu", "La impresora 3D no está configurada").T("error.bambu.sin_configurar"))
+			signing.Respond(w, fault.NotAvailable("bambu", "La impresora 3D no está configurada").T("error.bambu.not_configured"))
 			return
 		}
 		d, err := cover(r.Context())

@@ -33,9 +33,9 @@ func (s *Server) blocksPath() string {
 }
 
 func readingToken(id string) (connector.Token, error) {
-	f, there := connector.De(id)
+	f, there := connector.From(id)
 	if !there || !f.FromReading() {
-		return f, fault.NotFound("No hay un conector de lectura con ese nombre").T("error.conector.no_existe")
+		return f, fault.NotFound("No hay un conector de lectura con ese nombre").T("error.connector.not_found")
 	}
 	return f, nil
 }
@@ -53,34 +53,34 @@ func (s *Server) ConnectorTypes(context.Context, api.ConnectorTypesRequestObject
 		x.Limit.ReadingKb, x.Limit.MinIntervalS = f.Limit.ReadingKb, f.Limit.MinS
 		for _, q := range f.Recognizes {
 			x.Recognizes = append(x.Recognizes, struct {
-				Brand string `json:"marca"`
-				Model string `json:"modelo"`
-			}{q.Brand, q.Model})
+				Brand string `json:"brand"`
+				Model string `json:"model"`
+			}{Brand: q.Brand, Model: q.Model})
 		}
 		if x.Recognizes == nil {
 			x.Recognizes = []struct {
-				Brand string `json:"marca"`
-				Model string `json:"modelo"`
+				Brand string `json:"brand"`
+				Model string `json:"model"`
 			}{}
 		}
 		for _, c := range f.Fields() {
 			k := connector.FieldKey(c.Name) // nombre es la clave técnica; lo que se enseña es la etiqueta
 			x.Fields = append(x.Fields, api.ConnectorField{Name: c.Name, Label: connector.Label(k), Type: api.ConnectorFieldType(c.Type), Optional: c.Optional,
-				Texts: inAPI(texts.Texts{"etiqueta": texts.T(k)})})
+				Texts: inAPI(texts.Texts{"label": texts.T(k)})})
 		}
 		x.Secrets = make([]struct {
-			Label    string     `json:"etiqueta"`
-			Name     string     `json:"nombre"`
-			Optional bool       `json:"opcional"`
-			Texts    *api.Texts `json:"textos,omitempty"`
+			Label    string     `json:"label"`
+			Name     string     `json:"name"`
+			Optional bool       `json:"optional"`
+			Texts    *api.Texts `json:"texts,omitempty"`
 		}, len(f.ReadingSecrets()))
 		for i, c := range f.ReadingSecrets() {
 			k := connector.SecretKey(c.Name)
-			x.Secrets[i].Label, x.Secrets[i].Name, x.Secrets[i].Optional, x.Secrets[i].Texts = connector.Label(k), c.Name, c.Optional, inAPI(texts.Texts{"etiqueta": texts.T(k)})
+			x.Secrets[i].Label, x.Secrets[i].Name, x.Secrets[i].Optional, x.Secrets[i].Texts = connector.Label(k), c.Name, c.Optional, inAPI(texts.Texts{"label": texts.T(k)})
 		}
 		t := texts.Texts{}
 		for i := range f.NotKnows {
-			t = t.With(fmt.Sprint("noSabe.", i), texts.T("conector.nosabe."+textKey(f.ID)+"."+fmt.Sprint(i)))
+			t = t.Con(fmt.Sprint("unknowns.", i), texts.T("connector.unknowns."+textKey(f.ID)+"."+fmt.Sprint(i)))
 		}
 		x.Texts = inAPI(t)
 		r = append(r, x)
@@ -98,8 +98,8 @@ func (s *Server) blocks(ctx context.Context) (map[string]connector.Block, error)
 	var h map[string]map[string]any
 	c, end := context.WithTimeout(ctx, connectorsWait)
 	defer end()
-	if err := s.Collector.Request(c, "GET", "/conectores/heredados", nil, &h); err != nil {
-		return nil, fault.Conflict("recolector", "El recolector no contesta").T("error.recolector.no_contesta")
+	if err := s.Collector.Request(c, "GET", "/connectors/legacy", nil, &h); err != nil {
+		return nil, fault.Conflict("collector", "El recolector no contesta").T("error.collector.not_answering")
 	}
 	now := s.c.Now().UTC()
 	var ids, outside []string
@@ -108,10 +108,10 @@ func (s *Server) blocks(ctx context.Context) (map[string]connector.Block, error)
 		if err != nil {
 			continue
 		}
-		x := connector.Block{Fields: h[id], Changed: now, Who: "migración"}
+		x := connector.Block{Fields: h[id], Changed: now, Who: "migration"}
 		if err := f.Validate(h[id], nil); err != nil { // se guarda tal cual, marcado: el recolector no lo arma y su rearme dice fallo
-			x.Dropped = "No pasó la migración: " + fault.De(err).Message + "; vuelve a ponerlo"
-			outside = append(outside, id+" ("+fault.De(err).Message+")")
+			x.Dropped = "No pasó la migración: " + fault.From(err).Message + "; vuelve a ponerlo"
+			outside = append(outside, id+" ("+fault.From(err).Message+")")
 		} else {
 			ids = append(ids, id)
 		}
@@ -120,11 +120,11 @@ func (s *Server) blocks(ctx context.Context) (map[string]connector.Block, error)
 	if err := connector.WriteBlocks(s.blocksPath(), b); err != nil {
 		return nil, err
 	}
-	d := "de recolector.json a ajustes/conectores.json: " + cmp.Or(strings.Join(ids, ", "), "ninguno")
+	d := "de recolector.json a ajustes/conectores.json: " + cmp.Or(strings.Join(ids, ", "), "none")
 	if len(outside) > 0 {
 		d += "; descartados: " + strings.Join(outside, ", ")
 	}
-	return b, s.Book.Append(ctx, auditlog.AuditEntry{Who: "núcleo", Since: "núcleo", What: "conectores migrados", OK: true, Detail: d})
+	return b, s.Book.Append(ctx, auditlog.AuditEntry{Who: "core", Since: "core", What: "conectores migrados", OK: true, Detail: d})
 }
 
 // MigrarConectores, al arrancar y hasta que se pueda: los bloques de recolector.json pasan a ajustes/conectores.json.
@@ -140,7 +140,7 @@ func (s *Server) collectorStates(ctx context.Context) (map[string]collector.Conn
 	var l []collector.ConnectorState
 	c, end := context.WithTimeout(ctx, connectorsWait)
 	defer end()
-	if s.Collector.Request(c, "GET", "/conectores", nil, &l) != nil {
+	if s.Collector.Request(c, "GET", "/connectors", nil, &l) != nil {
 		return nil, false
 	}
 	r := map[string]collector.ConnectorState{}
@@ -154,7 +154,7 @@ func (s *Server) assigned(ctx context.Context) map[string]bool {
 	var p map[string]bool
 	c, end := context.WithTimeout(ctx, connectorsWait)
 	defer end()
-	if s.Collector.Request(c, "GET", "/conectores/secretos", nil, &p) != nil {
+	if s.Collector.Request(c, "GET", "/connectors/secrets", nil, &p) != nil {
 		return nil
 	}
 	return p
@@ -162,21 +162,21 @@ func (s *Server) assigned(ctx context.Context) map[string]bool {
 
 // rearme: al_dia si el recolector lo armó con el bloque guardado (o, sin bloque, sin bloque); fallo si con ese no se pudo armar.
 func reload(b *connector.Block, e collector.ConnectorState, there bool) api.Reload {
-	r := api.Reload{State: "pendiente"}
+	r := api.Reload{State: "pending"}
 	if b != nil {
 		r.Changed = &b.Changed
 	}
 	if b != nil && b.Dropped != "" {
-		r.State, r.Error = "fallo", &b.Dropped
+		r.State, r.Error = "failed", &b.Dropped
 		return r
 	}
 	same := b == nil && e.Block == nil || b != nil && e.Block != nil && e.Block.Equal(b.Changed)
 	if !there || !same || e.Armed == nil {
 		return r
 	}
-	r.State, r.Armed = "al_dia", e.Armed
+	r.State, r.Armed = "up_to_date", e.Armed
 	if e.Failed != "" {
-		r.State, r.Error = "fallo", &e.Failed
+		r.State, r.Error = "failed", &e.Failed
 	}
 	return r
 }
@@ -234,8 +234,8 @@ func (s *Server) sendSecrets(ctx context.Context, c map[string]*string) error {
 	if len(c) == 0 {
 		return nil
 	}
-	if err := s.Collector.Request(ctx, "PUT", "/conectores/secretos", c, nil); err != nil {
-		return fault.Conflict("recolector", "No se pudo guardar la contraseña").T("error.recolector.secreto")
+	if err := s.Collector.Request(ctx, "PUT", "/connectors/secrets", c, nil); err != nil {
+		return fault.Conflict("collector", "No se pudo guardar la contraseña").T("error.collector.secret")
 	}
 	return nil
 }
@@ -315,7 +315,7 @@ func (s *Server) RemoveConnectorBlock(ctx context.Context, q api.RemoveConnector
 	for _, c := range f.ReadingSecrets() {
 		used := false
 		for id := range b {
-			if or, _ := connector.De(id); or.SecretHas(c.Name) {
+			if o, _ := connector.From(id); o.SecretHas(c.Name) {
 				used = true
 			}
 		}
@@ -348,20 +348,20 @@ func (s *Server) TestConnector(ctx context.Context, q api.TestConnectorRequestOb
 	c, end := context.WithTimeout(ctx, testWait)
 	defer end()
 	var p collector.Test
-	if err := s.Collector.Request(c, "POST", "/conectores/"+f.ID+"/probar", map[string]any{"campos": noNull(q.Body.Fields), "secretos": sec}, &p); err != nil {
+	if err := s.Collector.Request(c, "POST", "/connectors/"+f.ID+"/test", map[string]any{"fields": noNull(q.Body.Fields), "secrets": sec}, &p); err != nil {
 		return nil, noCollector(err)
 	}
 	r := api.TestConnector200JSONResponse{Ok: p.OK, DurationMs: p.DurationMs, Error: p.Error}
 	r.Read = make([]struct {
-		Count   *int    `json:"conteo"`
-		Source  string  `json:"fuente"`
+		Count   *int    `json:"count"`
+		Source  string  `json:"source"`
 		Version *string `json:"version"`
 	}, len(p.Read))
 	for i, l := range p.Read {
 		r.Read[i].Count, r.Read[i].Source, r.Read[i].Version = l.Count, l.Source, l.Version
 	}
 	if p.Time {
-		r.Texts = inAPI(texts.Texts{"error": texts.T("error.conector.prueba_tiempo")})
+		r.Texts = inAPI(texts.Texts{"error": texts.T("error.connector.test_timeout")})
 	}
 	return r, nil
 }
@@ -389,8 +389,8 @@ func (s *Server) testSecrets(ctx context.Context, f connector.Token, fields map[
 	}
 	if len(lacking) > 0 {
 		l := strings.Join(lacking, ", ")
-		return nil, fault.Invalid("otro_destino", "Con otro destino, escribe sus secretos para probar (%s): los guardados solo van adonde ya iban", l).
-			T("error.conector.otro_destino", "secretos", l)
+		return nil, fault.Invalid("other_destination", "Con otro destino, escribe sus secretos para probar (%s): los guardados solo van adonde ya iban", l).
+			T("error.connector.other_destination", "secrets", l)
 	}
 	for n := range s.assigned(ctx) { // los de los demás switches
 		if _, comes := r[n]; !comes && f.SecretHas(n) {

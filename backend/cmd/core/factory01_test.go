@@ -18,9 +18,9 @@ func TestStartsWithMin(t *testing.T) {
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	listen := l.Addr().String()
 	l.Close()
-	key := filepath.Join(d, "llave")
+	key := filepath.Join(d, "key")
 	os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0o600)
-	cfg := config{Listen: listen, Hosts: []string{"tonatiuh.local"}, Data: filepath.Join(d, "datos"), Anchor: filepath.Join(d, "ancla.json"), Internal: filepath.Join(d, "n.sock")}
+	cfg := config{Listen: listen, Hosts: []string{"tonatiuh.local"}, Data: filepath.Join(d, "data"), Anchor: filepath.Join(d, "anchor.json"), Internal: filepath.Join(d, "n.sock")}
 	cfg.Collector.Socket, cfg.Collector.Key = filepath.Join(d, "r.sock"), key
 	cfg.Executor.Socket, cfg.Executor.Key = filepath.Join(d, "e.sock"), key
 	n, err := open(cfg, slog.New(slog.DiscardHandler))
@@ -29,7 +29,7 @@ func TestStartsWithMin(t *testing.T) {
 	}
 	term := make(chan error, 1)
 	go func() { term <- n.serve(cfg) }()
-	q, _ := http.NewRequest("GET", "http://"+listen+"/api/v1/viva", nil)
+	q, _ := http.NewRequest("GET", "http://"+listen+"/api/v1/live", nil)
 	q.Host = "tonatiuh.local"
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		select {
@@ -44,7 +44,7 @@ func TestStartsWithMin(t *testing.T) {
 			t.Fatal("no contesta")
 		}
 	}
-	if _, err := os.Stat(filepath.Join(cfg.Data, "primer-arranque.txt")); err != nil {
+	if _, err := os.Stat(filepath.Join(cfg.Data, "first-run.txt")); err != nil {
 		t.Fatal("sin cuentas, el asistente espera con su código", err)
 	}
 	p, _ := os.FindProcess(os.Getpid())

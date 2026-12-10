@@ -24,7 +24,7 @@ const (
 )
 
 // TemaAgentes: el de todos; cada uno publica en el suyo.
-const AgentsTopic = "tonatiuh/agente/+/estado"
+const AgentsTopic = "tonatiuh/agent/+/state"
 
 var agentTopic = regexp.MustCompile(`^tonatiuh/agente/(agente-[0-9a-f]{32})/estado$`)
 
@@ -48,12 +48,12 @@ func (a Agents) Run(ctx context.Context, orders func() reading.Orders, deliver f
 	last, taken, dropped := map[string]reading.AgentData{}, map[string]time.Time{}, map[string]int{}
 	snapshot := func() []reading.AgentData {
 		r := []reading.AgentData{}
-		for _, or := range orders().Agents {
-			d := last[or.User]
-			if or.Pending || d.Read.Before(or.Since) { // llegó antes del acuse de la credencial vigente: del revocado
+		for _, o := range orders().Agents {
+			d := last[o.User]
+			if o.Pending || d.Read.Before(o.Since) { // llegó antes del acuse de la credencial vigente: del revocado
 				d = reading.AgentData{}
 			}
-			d.User, d.Device, d.Dropped = or.User, or.Device, dropped[or.User]
+			d.User, d.Device, d.Dropped = o.User, o.Device, dropped[o.User]
 			r = append(r, d)
 		}
 		slices.SortFunc(r, func(p, q reading.AgentData) int { return strings.Compare(p.User, q.User) })
@@ -78,7 +78,7 @@ func (a Agents) Run(ctx context.Context, orders func() reading.Orders, deliver f
 	return x.ReadWithBrand(func(topic string, d []byte, retained bool) {
 		m := agentTopic.FindStringSubmatch(topic)
 		ords := orders().Agents
-		i := slices.IndexFunc(ords, func(or reading.OrderAgent) bool { return m != nil && or.User == m[1] })
+		i := slices.IndexFunc(ords, func(o reading.OrderAgent) bool { return m != nil && o.User == m[1] })
 		if i < 0 {
 			return // de nadie (o revocado): ni se cuenta
 		}
@@ -101,32 +101,32 @@ func (a Agents) Run(ctx context.Context, orders func() reading.Orders, deliver f
 func readAgent(d []byte, now time.Time) (reading.AgentData, error) {
 	var x struct {
 		V     int    `json:"v"`
-		Sent  string `json:"enviado"`
+		Sent  string `json:"sent"`
 		Cpu   any    `json:"cpu"`
 		Ram   any    `json:"ram"`
-		OnH   any    `json:"encendido_h"`
+		OnH   any    `json:"uptime_h"`
 		Disks []struct {
-			Name string `json:"nombre"`
+			Name string `json:"name"`
 			Pct  any    `json:"pct"`
-		} `json:"discos"`
+		} `json:"disks"`
 		Services []struct {
-			Name   string `json:"nombre"`
-			Active bool   `json:"activo"`
-		} `json:"servicios"`
+			Name   string `json:"name"`
+			Active bool   `json:"active"`
+		} `json:"services"`
 		Os *struct {
 			Name, Version string
-		} `json:"so"`
+		} `json:"os"`
 		Patches *struct {
-			Pending  *int   `json:"pendientes"`
-			Reviewed string `json:"revisado"`
-		} `json:"parches"`
+			Pending  *int   `json:"pending"`
+			Reviewed string `json:"reviewed"`
+		} `json:"patches"`
 	}
 	r := reading.AgentData{Read: now.UTC()}
 	if json.Unmarshal(d, &x) != nil || x.V != 1 {
-		return r, errors.New("ilegible")
+		return r, errors.New("unreadable")
 	}
-	if _, is := x.Cpu.(string); is {
-		return r, errors.New("ilegible")
+	if _, es := x.Cpu.(string); es {
+		return r, errors.New("unreadable")
 	}
 	r.CPU, r.RAM, r.OnH = numberOf(x.Cpu, 0, 100), numberOf(x.Ram, 0, 100), numberOf(x.OnH, 0, 1e6)
 	if t, err := time.Parse(time.RFC3339, x.Sent); err == nil && (t.Sub(now) > hourAgent || now.Sub(t) > hourAgent) {
@@ -143,7 +143,7 @@ func readAgent(d []byte, now time.Time) (reading.AgentData, error) {
 		}
 	}
 	if x.Os != nil {
-		r.OS = reading.FromDevice(strings.TrimSpace(x.Os.Name + " " + x.Os.Version))
+		r.SO = reading.FromDevice(strings.TrimSpace(x.Os.Name + " " + x.Os.Version))
 	}
 	if p := x.Patches; p != nil {
 		if p.Pending != nil && *p.Pending >= 0 && *p.Pending < 100000 {

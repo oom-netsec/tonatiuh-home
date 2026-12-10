@@ -132,10 +132,10 @@ func readSeen(ctx context.Context, e device, now time.Time) (*seen, error) {
 }
 
 var (
-	adminState   = map[int64]string{1: "arriba", 2: "apagado"}
-	poeState     = map[int64]string{1: "prendido", 2: "apagado"}
+	adminState   = map[int64]string{1: "up", 2: "off"}
+	poeState     = map[int64]string{1: "on", 2: "off"}
 	pairs        = []string{"1-2", "3-6", "4-5", "7-8"}
-	pairState    = map[int64]string{2: "bien", 3: "sin terminar", 4: "no se puede medir", 5: "abierto", 6: "en corto", 7: "impedancia mala", 8: "roto", 9: "indeterminado"}
+	pairState    = map[int64]string{2: "ok", 3: "sin terminar", 4: "no se puede medir", 5: "open", 6: "en corto", 7: "impedancia mala", 8: "roto", 9: "indeterminado"}
 	pairUnit     = map[int64]string{2: "m", 3: "cm", 4: "km"}
 	cableFailure = map[int64]string{3: "sin recursos en el switch", 4: "error interno del switch", 5: "ya hay una prueba corriendo", 6: "el puerto está apagado"}
 )
@@ -186,22 +186,22 @@ func testCable(ctx context.Context, e device, idx string, wait waiter, limitS in
 		}
 		state, location := pairState[c[8]], ""
 		if state == "" {
-			state = "desconocido"
+			state = "unknown"
 		}
 		p := texts.Pair{Pins: pins, State: state}
-		in := func(n int64, is string) {
+		en := func(n int64, es string) {
 			d := int(n)
-			p.Distance, p.IsDistance = &d, &is
+			p.Distance, p.IsDistance = &d, &es
 			if u := pairUnit[c[7]]; u != "" {
 				p.Unit = &u
 			}
 		}
 		if u := pairUnit[c[7]]; c[8] > 4 && c[5] >= 0 {
 			location = fmt.Sprintf(" a %d %s", c[5], u)
-			in(c[5], "falla")
+			en(c[5], "failure")
 		} else if c[3] >= 0 {
 			location = fmt.Sprintf(" (%d %s)", c[3], u)
-			in(c[3], "largo")
+			en(c[3], "length")
 		}
 		pp = append(pp, p)
 		t = append(t, "par "+pins+" "+state+location)

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	User   = "prueba"
+	User   = "test"
 	Auth   = "clave-auth-prueba"
 	Priv   = "clave-priv-prueba"
 	engine = "\x80\x00\x00\x09\x03\x02\x00\x5e\x00\x00\x01"
@@ -30,7 +30,7 @@ type Agent struct {
 	// se llama con el candado puesto; puede negar (error) o reaccionar cambiando v. mudo = aplica pero no contesta.
 	onWrite func(v map[string]any, e Write) (mute bool, err error)
 	mute    bool
-	with    *net.UDPConn
+	con     *net.UDPConn
 	g       *gosnmp.GoSNMP
 }
 
@@ -56,11 +56,11 @@ func New(t testing.TB, values map[string]any) *Agent {
 
 // Abrir arranca el agente fuera de una prueba.
 func Open(values map[string]any) (*Agent, func(), error) {
-	with, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	con, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return nil, nil, err
 	}
-	a := &Agent{v: values, with: with, Port: uint16(with.LocalAddr().(*net.UDPAddr).Port)}
+	a := &Agent{v: values, con: con, Port: uint16(con.LocalAddr().(*net.UDPAddr).Port)}
 	a.g = &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv, MaxOids: 60,
 		Logger: gosnmp.NewLogger(log.New(io.Discard, "", 0)), SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: User, AuthoritativeEngineID: engine,
 			AuthenticationProtocol: gosnmp.SHA, AuthenticationPassphrase: Auth, PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: Priv}}
@@ -69,7 +69,7 @@ func Open(values map[string]any) (*Agent, func(), error) {
 	}
 	end := make(chan struct{})
 	go func() { defer close(end); a.serve() }()
-	return a, func() { _ = with.Close(); <-end }, nil
+	return a, func() { _ = con.Close(); <-end }, nil
 }
 
 // Poner cambia un valor.
@@ -88,12 +88,12 @@ func (a *Agent) Writes() []Write {
 func (a *Agent) serve() {
 	buf := make([]byte, 65535)
 	for {
-		n, who, err := a.with.ReadFromUDP(buf)
+		n, who, err := a.con.ReadFromUDP(buf)
 		if err != nil {
 			return
 		}
 		if r := a.answer(append([]byte{}, buf[:n]...)); r != nil {
-			_, _ = a.with.WriteToUDP(r, who)
+			_, _ = a.con.WriteToUDP(r, who)
 		}
 	}
 }
@@ -111,9 +111,9 @@ func (a *Agent) pkg(p *gosnmp.SnmpPacket, typ gosnmp.PDUType, vars []gosnmp.Snmp
 func (a *Agent) answer(b []byte) []byte {
 	p, err := a.g.UnmarshalTrap(b, false) // verifica firma y descifra
 	if err != nil || p == nil || p.MsgFlags&gosnmp.AuthPriv != gosnmp.AuthPriv {
-		no := &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, Logger: a.g.Logger,
+		sin := &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, Logger: a.g.Logger,
 			SecurityParameters: &gosnmp.UsmSecurityParameters{Logger: a.g.Logger}}
-		d, err := no.UnmarshalTrap(b, false)
+		d, err := sin.UnmarshalTrap(b, false)
 		if err != nil || d == nil || d.MsgFlags&gosnmp.AuthNoPriv != 0 {
 			return nil // firma o usuario malos: silencio
 		}
@@ -140,10 +140,10 @@ func (a *Agent) answer(b []byte) []byte {
 	case gosnmp.SetRequest:
 		for _, x := range p.Variables {
 			e := Write{x.Name, x.Value}
-			if t, is := x.Value.([]byte); is {
+			if t, es := x.Value.([]byte); es {
 				e.Value = string(t)
 			}
-			if s, is := x.Value.(string); is && x.Type == gosnmp.IPAddress {
+			if s, es := x.Value.(string); es && x.Type == gosnmp.IPAddress {
 				e.Value = IP(s)
 			}
 			if a.onWrite != nil {
@@ -202,15 +202,15 @@ func (a *Agent) next(oid string, n int) (r []gosnmp.SnmpPDU) {
 }
 
 func smaller(a, b string) bool {
-	x, and := strings.Split(strings.TrimPrefix(a, "."), "."), strings.Split(strings.TrimPrefix(b, "."), ".")
-	for i := range min(len(x), len(and)) {
-		if x[i] != and[i] {
+	x, y := strings.Split(strings.TrimPrefix(a, "."), "."), strings.Split(strings.TrimPrefix(b, "."), ".")
+	for i := range min(len(x), len(y)) {
+		if x[i] != y[i] {
 			m, _ := strconv.Atoi(x[i])
-			n, _ := strconv.Atoi(and[i])
+			n, _ := strconv.Atoi(y[i])
 			return m < n
 		}
 	}
-	return len(x) < len(and)
+	return len(x) < len(y)
 }
 
 // Reaccionar fija qué pasa con cada escritura.
@@ -221,4 +221,4 @@ func (a *Agent) React(f func(v map[string]any, e Write) (mute bool, err error)) 
 }
 
 // Mudo deja de contestar (o vuelve a hacerlo) lecturas y escrituras.
-func (a *Agent) Mute(yes bool) { a.mu.Lock(); a.mute = yes; a.mu.Unlock() }
+func (a *Agent) Mute(si bool) { a.mu.Lock(); a.mute = si; a.mu.Unlock() }

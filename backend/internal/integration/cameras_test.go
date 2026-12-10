@@ -64,42 +64,42 @@ func TestNoneOutSaysPasswordOfACamera(t *testing.T) {
 	key := func(n string) string { return c.file(n, strings.Repeat(n, 12)) }
 	kr, ke := key("llave-r"), key("llave-e")
 	c.file("pin.env", "PIN_HASH="+hashPIN+hashOf(t)+"\n")
-	c.config("nucleo.json", map[string]any{"escucha": port, "hosts": []string{"tonatiuh.local"}, "puertas": []string{}, "zona": "Etc/GMT+6", "datos": c.rpath("datos"), "syslog": c.rpath("syslog"), "oui": "", "ancla": c.rpath("ancla.json"),
-		"avisos":  filepath.Dir(c.file("copias.json", `{"cuando":"2026-11-30T03:00:00+00:00","llaves":1}`)),
-		"interno": c.rpath("n.sock"), "recolector": map[string]string{"socket": c.rpath("r.sock"), "llave": kr}, "ejecutor": map[string]string{"socket": c.rpath("e.sock"), "llave": ke}})
-	c.config("ejecutor.json", map[string]any{"socket": c.rpath("e.sock"), "llave": ke, "secretos": c.file("rw.env", "SW_RW_USUARIO=prueba\nSW_RW_AUTH="+fakeagent.Auth+"\nSW_RW_PRIV="+fakeagent.Priv+"\n"), "pin": c.rpath("pin.env"),
-		"protegidos": c.rpath("protegidos.json"), "diario": c.rpath("acciones.jsonl"), "switch": "127.0.0.1", "puerto": json.Number(fmt.Sprint(c.ag.Port)), "tftp": "127.0.0.1:0", "lan": []string{"127.0.0.0/8", "192.0.2.0/24"}, "vpn": []string{}})
-	c.config("recolector.json", map[string]any{"socket": c.rpath("r.sock"), "llave": kr, "nucleo": c.rpath("n.sock"), "almacen": c.rpath("camaras"), "sombra": false, "modem": "127.0.0.1", "sondas": false, "internet": false,
-		"secretos": c.file("ro.env", ""), "go2rtc": "unix:" + socket, "wsd": map[string]string{"carpeta": c.rpath("wsd")}})
+	c.config("core.json", map[string]any{"listen": port, "hosts": []string{"tonatiuh.local"}, "trustedProxies": []string{}, "timezone": "Etc/GMT+6", "data": c.rpath("data"), "syslog": c.rpath("syslog"), "oui": "", "anchor": c.rpath("anchor.json"),
+		"notices":  filepath.Dir(c.file("archives.json", `{"when":"2026-11-30T03:00:00+00:00","llaves":1}`)),
+		"internal": c.rpath("n.sock"), "collector": map[string]string{"socket": c.rpath("r.sock"), "key": kr}, "executor": map[string]string{"socket": c.rpath("e.sock"), "key": ke}})
+	c.config("executor.json", map[string]any{"socket": c.rpath("e.sock"), "key": ke, "secrets": c.file("rw.env", "SW_RW_USUARIO=prueba\nSW_RW_AUTH="+fakeagent.Auth+"\nSW_RW_PRIV="+fakeagent.Priv+"\n"), "pin": c.rpath("pin.env"),
+		"protected": c.rpath("protected.json"), "journal": c.rpath("actions.jsonl"), "switch": "127.0.0.1", "port": json.Number(fmt.Sprint(c.ag.Port)), "tftp": "127.0.0.1:0", "lan": []string{"127.0.0.0/8", "192.0.2.0/24"}, "vpn": []string{}})
+	c.config("collector.json", map[string]any{"socket": c.rpath("r.sock"), "key": kr, "core": c.rpath("n.sock"), "store": c.rpath("cameras"), "shadow": false, "modem": "127.0.0.1", "probes": false, "internet": false,
+		"secrets": c.file("ro.env", ""), "go2rtc": "unix:" + socket, "wsd": map[string]string{"folder": c.rpath("wsd")}})
 	os.MkdirAll(c.rpath("wsd"), 0o700) // lo que deja el descubridor en la carpeta compartida
 	if err := wsd.Write(c.rpath("wsd"), wsd.Result{Asked: time.Now().UTC(), Cameras: []wsd.Camera{{IP: "192.0.2.31", Port: 80, Name: "Patio", Seen: time.Now().UTC()}}}); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := exec.Command(c.rpath("bin/nucleo"), "-config", c.rpath("nucleo.json"), "-importar", "../importador/testdata/inventario.yaml", "-casa", "../importador/testdata/casa.yaml", "-protegidos", c.rpath("protegidos.json")).CombinedOutput(); err != nil {
+	if d, err := exec.Command(c.rpath("bin/core"), "-config", c.rpath("core.json"), "-importar", "../importador/testdata/inventario.yaml", "-casa", "../importador/testdata/casa.yaml", "-protegidos", c.rpath("protected.json")).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, d)
 	}
 	c.accounts()
-	for _, n := range []string{"ejecutor", "nucleo", "recolector"} {
+	for _, n := range []string{"executor", "core", "collector"} {
 		c.launch(n)
 	}
-	c.until("que conteste", 15*time.Second, func() bool { k, _ := c.ask("GET", "/viva", "", nil, nil); return k == 200 })
-	if k, d := c.ask("POST", "/sesion", "admin", map[string]string{"usuario": "admin", "contrasena": keyName}, nil); k != 200 {
+	c.until("que conteste", 15*time.Second, func() bool { k, _ := c.ask("GET", "/live", "", nil, nil); return k == 200 })
+	if k, d := c.ask("POST", "/sesion", "admin", map[string]string{"user": "admin", "password": keyName}, nil); k != 200 {
 		t.Fatal(k, string(d))
 	}
 	// una cámara rtsp nueva, y la contraseña de las dos
-	k, d := c.ask("POST", "/equipos", "admin", map[string]any{"nombre": "Patio", "tipo": "camara", "interfaces": []any{map[string]any{"mac": "00:00:5e:00:53:31", "modoIp": "fija", "ipEsperada": "192.0.2.31"}},
-		"flujos": []map[string]any{{"tipo": "rtsp", "canal": nil, "secreto": "falta", "ruta": "/stream1"}}}, nil)
+	k, d := c.ask("POST", "/devices", "admin", map[string]any{"name": "Patio", "type": "camera", "interfaces": []any{map[string]any{"mac": "00:00:5e:00:53:31", "ipMode": "fixed", "expectedIp": "192.0.2.31"}},
+		"streams": []map[string]any{{"type": "rtsp", "channel": nil, "secret": "missing", "path": "/stream1"}}}, nil)
 	var e struct{ Id string }
 	if json.Unmarshal(d, &e); k != 201 {
 		t.Fatal(k, string(d))
 	}
-	k, d = c.ask("GET", "/equipos?q=DVR", "admin", nil, nil)
+	k, d = c.ask("GET", "/devices?q=DVR", "admin", nil, nil)
 	var l2 struct{ Data []struct{ Id string } }
 	if json.Unmarshal(d, &l2); k != 200 || len(l2.Data) == 0 {
 		t.Fatal(k, string(d))
 	}
 	for _, id := range []string{e.Id, l2.Data[0].Id} {
-		if k, d := c.ask("PUT", "/equipos/"+id+"/secreto", "admin", map[string]string{"usuario": "admin", "contrasena": camSecret}, nil); k != 204 {
+		if k, d := c.ask("PUT", "/devices/"+id+"/secret", "admin", map[string]string{"user": "admin", "password": camSecret}, nil); k != 204 {
 			t.Fatal(k, string(d))
 		}
 	}
@@ -115,8 +115,8 @@ func TestNoneOutSaysPasswordOfACamera(t *testing.T) {
 		return n >= 2
 	})
 	// probar con la contraseña: lo que contesta no la trae
-	k, d = c.ask("POST", "/camaras/probar", "admin", map[string]any{"ip": "192.0.2.31", "tipo": "rtsp", "ruta": "/x", "puerto": 1, "usuario": "admin", "contrasena": camSecret}, nil)
-	exits := map[string][]byte{"probar": d}
+	k, d = c.ask("POST", "/cameras/test", "admin", map[string]any{"ip": "192.0.2.31", "type": "rtsp", "path": "/x", "port": 1, "user": "admin", "password": camSecret}, nil)
+	exits := map[string][]byte{"test": d}
 	if k != 200 {
 		t.Fatal(k, string(d))
 	}
@@ -131,27 +131,27 @@ func TestNoneOutSaysPasswordOfACamera(t *testing.T) {
 		t.Fatal(err)
 	}
 	var r json.RawMessage
-	if err := signing.NewClient(c.rpath("r.sock"), rKey).Request(ctx, "POST", "/camaras/probar", modcasa.Test{IP: "127.0.0.1", Type: "onvif", Port: hp, User: "admin", Password: camSecret}, &r); err != nil {
+	if err := signing.NewClient(c.rpath("r.sock"), rKey).Request(ctx, "POST", "/cameras/test", modcasa.Test{IP: "127.0.0.1", Type: "onvif", Port: hp, User: "admin", Password: camSecret}, &r); err != nil {
 		t.Fatal(err)
 	}
 	exits["probar hostil"] = r
-	if !strings.Contains(string(r), "‹oculto›") {
+	if !strings.Contains(string(r), "‹hidden›") {
 		t.Fatal("el hostil no contestó lo que se esperaba:", string(r))
 	}
-	for _, r := range []string{"/equipos", "/equipos/" + e.Id, "/equipos/" + l2.Data[0].Id, "/equipos/" + e.Id + "/revisiones", "/camaras", "/ajustes/fuentes", "/ajustes/conectores",
-		"/operacion/bitacora", "/operacion/bitacora/exportar", "/operacion/salud", "/operacion/incidentes", "/red/eventos", "/operacion/linea-tiempo", "/equipos/por-aprobar", "/camaras/descubiertas"} {
+	for _, r := range []string{"/devices", "/devices/" + e.Id, "/devices/" + l2.Data[0].Id, "/devices/" + e.Id + "/revisiones", "/cameras", "/settings/fuentes", "/settings/conectores",
+		"/operations/auditLog", "/operations/auditLog/export", "/operations/salud", "/operations/incidentes", "/network/eventos", "/operations/timeline", "/devices/pending", "/cameras/discovered"} {
 		k, d := c.ask("GET", r, "admin", nil, nil)
 		if k != 200 {
 			t.Logf("%s: %d", r, k)
 		}
 		exits[r] = d
 	}
-	_, exits["descubrir"] = c.ask("POST", "/camaras/descubrir", "admin", nil, nil) // recién preguntado: 429
-	for _, n := range []string{"ejecutor", "nucleo", "recolector"} {
+	_, exits["discover"] = c.ask("POST", "/cameras/discover", "admin", nil, nil) // recién preguntado: 429
+	for _, n := range []string{"executor", "core", "collector"} {
 		c.stop(n)
 	}
 	exits["registros"] = []byte(c.log.String())
-	filepath.WalkDir(c.rpath("datos"), func(r string, x fs.DirEntry, err error) error {
+	filepath.WalkDir(c.rpath("data"), func(r string, x fs.DirEntry, err error) error {
 		if err == nil && !x.IsDir() {
 			d, _ := os.ReadFile(r)
 			exits[r] = d

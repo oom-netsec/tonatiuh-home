@@ -12,14 +12,14 @@ const MaxDays = 366
 
 // Cuando le toca. Una: fecha y hora; semanal: días y hora.
 type When struct {
-	Type string   `json:"tipo"`
-	Date string   `json:"fecha,omitempty"`
-	Hour string   `json:"hora"`
-	Days []string `json:"dias,omitempty"`
+	Type string   `json:"type"`
+	Date string   `json:"date,omitempty"`
+	Hour string   `json:"hour"`
+	Days []string `json:"days,omitempty"`
 }
 
 // Dias de la semana, desde el domingo.
-var Days = []string{"domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"}
+var Days = []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}
 
 var hourShape = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
@@ -29,10 +29,10 @@ func (c When) Valid() bool {
 		return false
 	}
 	switch c.Type {
-	case "una":
+	case "once":
 		_, err := time.Parse("2006-01-02", c.Date)
 		return err == nil && len(c.Days) == 0
-	case "semanal":
+	case "weekly":
 		for i, d := range c.Days {
 			if !slices.Contains(Days, d) || slices.Contains(c.Days[:i], d) {
 				return false
@@ -44,11 +44,11 @@ func (c When) Valid() bool {
 }
 
 // Igual, sin que importe el orden de los días.
-func (c When) Same(or When) bool {
-	a, b := slices.Clone(c.Days), slices.Clone(or.Days)
+func (c When) Same(o When) bool {
+	a, b := slices.Clone(c.Days), slices.Clone(o.Days)
 	slices.Sort(a)
 	slices.Sort(b)
-	return c.Type == or.Type && c.Date == or.Date && c.Hour == or.Hour && slices.Equal(a, b)
+	return c.Type == o.Type && c.Date == o.Date && c.Hour == o.Hour && slices.Equal(a, b)
 }
 
 // momento de esa hora ese día. Si no existe, el primero que sigue; si existe dos veces, la primera.
@@ -67,7 +67,7 @@ func (c When) Next(since time.Time, z *time.Location) (time.Time, bool) {
 	if !c.Valid() {
 		return time.Time{}, false
 	}
-	if c.Type == "una" {
+	if c.Type == "once" {
 		d, _ := time.Parse("2006-01-02", c.Date)
 		t := moment(d, c.Hour, z)
 		return t, t.After(since)

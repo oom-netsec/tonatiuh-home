@@ -7,7 +7,7 @@ import (
 	"regexp"
 )
 
-const hidden = "‹oculto›"
+const hidden = "‹hidden›"
 
 var (
 	forbidden = regexp.MustCompile(`(?i)contras|passw|secret|token|cookie|llave|autoriz|authoriz|passphrase|clave|hash|^x?-?pin$`)
@@ -48,5 +48,5 @@ func New(out io.Writer, level slog.Level, service string) *slog.Logger {
 		}
 		return a
 	}})
-	return slog.New(m).With("servicio", service)
+	return slog.New(m).With("service", service)
 }

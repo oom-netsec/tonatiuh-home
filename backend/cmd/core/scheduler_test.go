@@ -25,12 +25,12 @@ import (
 type fakeExecutor struct{}
 
 func (fakeExecutor) Request(_ context.Context, method, rpath string, data, destination any) error {
-	if x, is := data.(orders.NewPermission); is {
+	if x, es := data.(orders.NewPermission); es {
 		x.Created = time.Now().UTC()
 		*destination.(*orders.Permission) = x.Permission
 	}
-	if e, is := destination.(*orders.State); is {
-		*e = orders.State{ID: strings.TrimPrefix(rpath, "/acciones/"), Action: "bounce", Phase: orders.Done}
+	if e, es := destination.(*orders.State); es {
+		*e = orders.State{ID: strings.TrimPrefix(rpath, "/actions/"), Action: "bounce", Phase: orders.Done}
 	}
 	return nil
 }
@@ -39,7 +39,7 @@ func (fakeExecutor) Request(_ context.Context, method, rpath string, data, desti
 func TestJoinedScheduler(t *testing.T) {
 	ctx, end := context.WithCancel(context.Background())
 	d := t.TempDir()
-	n, err := open(config{Data: d, Hosts: []string{"x"}, Anchor: filepath.Join(d, "ancla"), Timezone: "Etc/GMT+6"}, slog.New(slog.DiscardHandler))
+	n, err := open(config{Data: d, Hosts: []string{"x"}, Anchor: filepath.Join(d, "anchor"), Timezone: "Etc/GMT+6"}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,17 +61,17 @@ func TestJoinedScheduler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if yes, err := s.Scheduler.IsAdmin(ctx, c.ID); err != nil || !yes {
-		t.Fatal(yes, err)
+	if si, err := s.Scheduler.IsAdmin(ctx, c.ID); err != nil || !si {
+		t.Fatal(si, err)
 	}
-	if yes, _ := s.Scheduler.IsAdmin(ctx, "nadie"); yes {
+	if si, _ := s.Scheduler.IsAdmin(ctx, "nadie"); si {
 		t.Fatal("cualquiera puede")
 	}
-	x, err := s.Scheduler.Create(ctx, scheduled.Scheduled{Action: "bounce", Port: "Gi0/9", When: scheduler.When{Type: "semanal", Hour: "04:00", Days: []string{"lunes"}}, Who: "jefe", Account: c.ID}, "1", true)
+	x, err := s.Scheduler.Create(ctx, scheduled.Scheduled{Action: "bounce", Port: "Gi0/9", When: scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"monday"}}, Who: "jefe", Account: c.ID}, "1", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := <-f.C; !e.For("s", false) || e.For("s", true) {
+	if e := <-f.C; !e.Para("s", false) || e.Para("s", true) {
 		t.Fatal("la pared lo recibe, o nadie")
 	}
 	if n.ses == nil || s.Sets == nil {
@@ -80,10 +80,10 @@ func TestJoinedScheduler(t *testing.T) {
 	// quedó una en curso: al arrancar se sigue, y su final se apunta
 	id := "0197a000-0000-7000-8000-000000000061"
 	if err := n.operations.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO acciones (id, accion, puerto, fase, detalle, inicio, quien, desde) VALUES (?,'bounce','Gi0/9','en_curso','',?,'jefe','')", id, time.Now().Unix()); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO actions (id, action, port, phase, detail, start, who, since) VALUES (?,'bounce','Gi0/9','in_progress','',?,'jefe','')", id, time.Now().Unix()); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "UPDATE ajustes SET valor = json_set(valor, '$.corridas', json(?)) WHERE clave = ?", `[{"n":1,"tocaba":"2026-12-01T10:00:00Z","cuando":null,"resultado":"en_curso","accion":"`+id+`","motivo":""}]`, "programada "+x.ID)
+		_, err := tx.ExecContext(ctx, "UPDATE settings SET value = json_set(value, '$.corridas', json(?)) WHERE key = ?", `[{"n":1,"due":"2026-12-01T10:00:00Z","when":null,"result":"in_progress","action":"`+id+`","reason":""}]`, "programada "+x.ID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestJoinedScheduler(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 300 {
-		if and, err := s.Scheduler.A(ctx, x.ID); err == nil && and.Runs[0].Result == scheduled.Done {
+		if y, err := s.Scheduler.Una(ctx, x.ID); err == nil && y.Runs[0].Result == scheduled.Done {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -102,7 +102,7 @@ func TestJoinedScheduler(t *testing.T) {
 
 func TestLayoutAsksStoppedCore(t *testing.T) {
 	d := t.TempDir()
-	n, err := open(config{Data: d, Hosts: []string{"x"}, Anchor: filepath.Join(d, "ancla"), Timezone: "UTC"}, slog.New(slog.DiscardHandler))
+	n, err := open(config{Data: d, Hosts: []string{"x"}, Anchor: filepath.Join(d, "anchor"), Timezone: "UTC"}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestLayoutAsksStoppedCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	home := filepath.Join(d, "casa.yaml")
+	home := filepath.Join(d, "home.yaml")
 	if err := os.WriteFile(home, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

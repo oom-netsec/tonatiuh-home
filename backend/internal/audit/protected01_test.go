@@ -23,7 +23,7 @@ func TestSeenExcludesProtected(t *testing.T) {
 		t.Fatal("sin S4")
 		return nil
 	}
-	only7 := map[string]Protected{"Gi0/7": {IfIndex: 10107, N: 7, Blocks: []string{"apagar"}}}
+	only7 := map[string]Protected{"Gi0/7": {IfIndex: 10107, N: 7, Blocks: []string{"off"}}}
 	if h := s4(cfg(false), only7); len(h) != 1 || !strings.Contains(strings.Join(h[0].Command, "\n"), "snmp-server view W ifAdminStatus.10107 excluded") {
 		t.Fatal("la vista que no excluye Gi0/7 es hallazgo", h)
 	}

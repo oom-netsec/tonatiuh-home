@@ -58,23 +58,23 @@ func split(ls []string) []chunk {
 }
 
 // parecido 0–1: palabras en común; 0 si no son la misma orden (primera palabra y sangría): eso es quitar y agregar, no cambiar.
-func similar(x, and chunk) float64 {
-	if x.ignores || and.ignores {
-		if x.ignores && and.ignores {
+func similar(x, y chunk) float64 {
+	if x.ignores || y.ignores {
+		if x.ignores && y.ignores {
 			return .5
 		}
 		return 0
 	}
-	if x.order != and.order || x.indent != and.indent {
+	if x.order != y.order || x.indent != y.indent {
 		return 0
 	}
 	n := 0
 	for p := range x.unique {
-		if and.unique[p] {
+		if y.unique[p] {
 			n++
 		}
 	}
-	return float64(n) / float64(max(x.words, and.words))
+	return float64(n) / float64(max(x.words, y.words))
 }
 
 // trabajo acota lo que cuesta una comparación: la puede pedir cualquiera con sesión. Al acabarse, lo que falta sale como reemplazo en bloque.
@@ -166,7 +166,7 @@ func matches(t *job, a, b []string) []blk {
 			return
 		}
 		best := blk{i0, j0, 0}
-		in := func(i int) []int { // los lugares de a[i] dentro de [j0, j1)
+		en := func(i int) []int { // los lugares de a[i] dentro de [j0, j1)
 			l := where[a[i]]
 			d, _ := slices.BinarySearch(l, j0)
 			h, _ := slices.BinarySearch(l, j1)
@@ -175,7 +175,7 @@ func matches(t *job, a, b []string) []blk {
 		var before []int // lo que hay que limpiar de largos
 		continues := true
 		for i := i0; i < i1 && continues; i++ {
-			l := in(i)
+			l := en(i)
 			for _, j := range l {
 				k := long[j] + 1
 				new[j+1] = k
@@ -230,15 +230,15 @@ func compare(ctx context.Context, a, b []string, na, nb string) (Comparison, err
 		nothing := func(x *string) bool { return x == nil || ignorable(*x) }
 		switch {
 		case f.A != nil && f.B != nil && *f.A == *f.B, nothing(f.A) && nothing(f.B):
-			f.T = "igual"
+			f.T = "same"
 		case f.A == nil:
-			f.T = "agrega"
+			f.T = "add"
 			c.Adds++
 		case f.B == nil:
-			f.T = "quita"
+			f.T = "remove"
 			c.Removes++
 		default:
-			f.T = "cambia"
+			f.T = "change"
 			c.Changes++
 		}
 		c.Rows = append(c.Rows, f)

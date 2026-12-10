@@ -44,77 +44,77 @@ import (
 // Un bloque ausente apaga su módulo.
 type config struct {
 	Socket  string `json:"socket"` // el propio
-	Key     string `json:"llave"`  // archivo con la llave compartida con el núcleo
-	Core    string `json:"nucleo"` // socket del núcleo
-	Secrets string `json:"secretos"`
-	Shadow  bool   `json:"sombra"` // todo al doble de intervalo, junto a la app anterior
-	Store   string `json:"almacen"`
+	Key     string `json:"key"`    // archivo con la llave compartida con el núcleo
+	Core    string `json:"core"`   // socket del núcleo
+	Secrets string `json:"secrets"`
+	Shadow  bool   `json:"shadow"` // todo al doble de intervalo, junto a la app anterior
+	Store   string `json:"store"`
 	Switch  *struct {
 		Host string `json:"host"`
-		Port uint16 `json:"puerto,omitempty"` // 0 = 161; otro solo para ensayar con un equipo simulado
+		Port uint16 `json:"port,omitempty"` // 0 = 161; otro solo para ensayar con un equipo simulado
 	} `json:"switch"` // SW_USUARIO, SW_AUTH, SW_PRIV
 	Switches []struct { // los demás, a lo más 8
-		Key  string `json:"clave"`
+		Key  string `json:"key"`
 		Host string `json:"host"`
-		Port uint16 `json:"puerto,omitempty"`
+		Port uint16 `json:"port,omitempty"`
 	} `json:"switches"` // SW_<CLAVE>_USUARIO, SW_<CLAVE>_AUTH, SW_<CLAVE>_PRIV
 	EWC *struct {
 		URL         string `json:"url"`
-		Fingerprint string `json:"huella"`
+		Fingerprint string `json:"fingerprint"`
 	} `json:"ewc"` // EWC_USUARIO, EWC_CONTRASENA
 	Modem    string `json:"modem"`
-	Probes   *bool  `json:"sondas"`   // de fábrica: sin decirlo, sí; false lo apaga
+	Probes   *bool  `json:"probes"`   // de fábrica: sin decirlo, sí; false lo apaga
 	Internet *bool  `json:"internet"` // igual
 	Speed    *struct {
 		URL string `json:"url"`
-	} `json:"velocidad"`
+	} `json:"speed"`
 	UPnP *struct {
-		Description string `json:"descripcion"`
+		Description string `json:"description"`
 	} `json:"upnp"`
 	Computer *struct {
 		Broker string            `json:"broker"`
-		Topic  string            `json:"tema"`
+		Topic  string            `json:"topic"`
 		MAC    string            `json:"mac"`
-		Fields map[string]string `json:"campos"`
-	} `json:"computadora"` // MQTT_USUARIO, MQTT_CONTRASENA
+		Fields map[string]string `json:"fields"`
+	} `json:"computer"` // MQTT_USUARIO, MQTT_CONTRASENA
 	Printer *struct {
 		IP  string `json:"ip"`
 		URL string `json:"url"`
-	} `json:"impresora"`
+	} `json:"printer"`
 	Tplink *struct {
 		URL  string `json:"url"`
-		Port string `json:"puerto"` // el del switch donde cuelga, si no se deduce (lo usa el núcleo)
+		Port string `json:"port"` // el del switch donde cuelga, si no se deduce (lo usa el núcleo)
 	} `json:"tplink"` // TPLINK_USUARIO (opcional, «admin»), TPLINK_CONTRASENA
 	Host *struct {
-		Root string `json:"raiz"`  // donde está montado el / del host; sin bloque, «/»
-		Disk string `json:"disco"` // qué sistema de archivos se mide; sin bloque, «/»
+		Root string `json:"root"` // donde está montado el / del host; sin bloque, «/»
+		Disk string `json:"disk"` // qué sistema de archivos se mide; sin bloque, «/»
 	} `json:"host"`
 	Discovery *struct {
 		Socket string `json:"socket"` // sin bloque, /run/descubridor/descubridor.sock
-	} `json:"descubridor"`
-	Settings string `json:"ajustes"` // ajustes.json del núcleo (primer arranque): si se dijo que no a velocidad
+	} `json:"discovery"`
+	Settings string `json:"settings"` // ajustes.json del núcleo (primer arranque): si se dijo que no a velocidad
 	Bambu    *struct {
-		Server string `json:"servidor"`
+		Server string `json:"server"`
 	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN
 	Go2rtc string `json:"go2rtc"` // unix:/run/video/go2rtc.sock, o http://…
 	// Convivencia: equipo → rtsp://IP:puerto/flujo de un go2rtc que ya tiene esa cámara; sin ella, directo.
-	CamerasSources map[string]string `json:"fuentesCamaras"`
+	CamerasSources map[string]string `json:"cameraSources"`
 	WSD            *struct {
-		Folder string `json:"carpeta"` // donde el descubridor (en la red del servidor) deja lo que contestó la LAN
+		Folder string `json:"folder"` // donde el descubridor (en la red del servidor) deja lo que contestó la LAN
 	} `json:"wsd"`
 	Syslog *struct {
-		Listen  string `json:"escucha"`
-		Folder  string `json:"carpeta"`
-		LimitMb int64  `json:"topeMb"` // 0: 2048; lo más viejo se borra al pasar de ahí (además de los 183 días)
+		Listen  string `json:"listen"`
+		Folder  string `json:"folder"`
+		LimitMb int64  `json:"maxMb"` // 0: 2048; lo más viejo se borra al pasar de ahí (además de los 183 días)
 	} `json:"syslog"`
 }
 
 func main() {
-	log := logging.New(os.Stderr, slog.LevelInfo, "recolector")
+	log := logging.New(os.Stderr, slog.LevelInfo, "collector")
 	slog.SetDefault(log)
-	rpath := flag.String("config", "/etc/tonatiuh/recolector.json", "configuración")
-	previous := flag.String("syslog-previo", "", "importar el syslog que guardaba rsyslog en esta carpeta y salir")
-	once := flag.Bool("tplink-una-vez", false, "entrar al TP-Link, leer, salir, decir cuántos clientes vio y si cerró la sesión, y salir")
+	rpath := flag.String("config", "/etc/tonatiuh/collector.json", "configuration")
+	previous := flag.String("import-syslog", "", "importar el syslog que guardaba rsyslog en esta carpeta y salir")
+	once := flag.Bool("tplink-once", false, "entrar al TP-Link, leer, salir, decir cuántos clientes vio y si cerró la sesión, y salir")
 	flag.Parse()
 	if *once {
 		if err := tplinkATime(*rpath, os.Stdout); err != nil {
@@ -151,7 +151,7 @@ func run(rpath, previous string, log *slog.Logger) error {
 		}
 	}
 	m := collector.New(log, c.Shadow, time.Now, collector.BySocket(signing.NewClient(c.Core, key)))
-	if err := m.Save(filepath.Join(c.Store, "conectores-mayor.json")); err != nil { // Sobrevive a reinicios e instalaciones
+	if err := m.Save(filepath.Join(c.Store, "connector-largest.json")); err != nil { // Sobrevive a reinicios e instalaciones
 		log.Warn("la entrega más grande guardada no se pudo leer: se vuelve a medir", "error", err)
 	}
 	v, err := newInRunning(log, rpath, s, m)
@@ -170,7 +170,7 @@ func run(rpath, previous string, log *slog.Logger) error {
 		bootstrap.Every(ctx, log, "rearmar conectores", 2*time.Second, func(context.Context) error { v.review(); return nil })
 	})
 	if c.Syslog != nil {
-		hour := clock.New(filepath.Join(c.Store, "reloj.json"), time.Now)
+		hour := clock.New(filepath.Join(c.Store, "clock.json"), time.Now)
 		wg.Go(func() {
 			bootstrap.Every(ctx, log, "ordenar el syslog", 6*time.Hour, func(context.Context) error {
 				ok, err := hour.Trusted()
@@ -178,7 +178,7 @@ func run(rpath, previous string, log *slog.Logger) error {
 			})
 		})
 	}
-	log.Info("escuchando", "socket", c.Socket, "sombra", c.Shadow, "version", bootstrap.Version)
+	log.Info("listening", "socket", c.Socket, "shadow", c.Shadow, "version", bootstrap.Version)
 	err = bootstrap.Serve(ctx, l, signing.Require(key, time.Now, collector.Server(v.store, v.configEWC, v.fetchCover, v, wsdFolder(c))), 90*time.Second)
 	end()
 	wg.Wait()
@@ -193,9 +193,9 @@ func importSyslog(c config, folder string, log *slog.Logger) error {
 	defer end()
 	n, skipped, err := syslogd.Import(ctx, folder, c.Syslog.Folder, time.Now())
 	for _, s := range skipped {
-		log.Warn("syslog sin importar", "cual", s)
+		log.Warn("syslog sin importar", "which", s)
 	}
-	log.Info("syslog importado", "mensajes", n)
+	log.Info("syslog importado", "messages", n)
 	return err
 }
 
@@ -221,12 +221,12 @@ type builder struct {
 var share = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
 // orden en que se arman (el de siempre: la paridad lo compara); son los de conectores.yaml.
-var order = []string{"cisco-ios", "cisco-ewc", "sondas", "internet", "velocidad", "upnp", "pc", "agente", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "descubrimiento"}
+var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "discovery"}
 
 var factoryDefault = func(config) bool { return true } // 0.1: corren sin bloque
 
 // velocidadDicho: lo que se contestó en el primer arranque sobre velocidad; dicho falso si todavía no se contesta.
-func saidSpeed(c config) (yes, said bool) {
+func saidSpeed(c config) (si, said bool) {
 	var a struct{ Speed *bool }
 	if b, err := os.ReadFile(c.Settings); err == nil && json.Unmarshal(b, &a) == nil && a.Speed != nil {
 		return *a.Speed, true
@@ -235,13 +235,13 @@ func saidSpeed(c config) (yes, said bool) {
 }
 
 // velocidadSi: se arma salvo que se haya dicho que no (sin contestar todavía, se arma pero no mide).
-func yesSpeed(c config) bool { yes, said := saidSpeed(c); return yes || !said }
+func yesSpeed(c config) bool { si, said := saidSpeed(c); return si || !said }
 
 var cameras = func(c config) bool { return c.Go2rtc != "" || len(c.CamerasSources) > 0 }
 
 var builders = map[string]builder{
 	"cisco-ios": {func(c config) bool { return c.Switch != nil || len(c.Switches) > 0 }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, x2 *exits) ([]collector.Module, error) {
-		sw, err := snmp.New(snmp.Config{Host: c.Switch.Host, Port: c.Switch.Port, User: s["SW_USUARIO"].Value(), Auth: s["SW_AUTH"], Priv: s["SW_PRIV"]})
+		sw, err := snmp.New(snmp.Config{Host: c.Switch.Host, Port: c.Switch.Port, User: s["SW_USER"].Value(), Auth: s["SW_AUTH"], Priv: s["SW_PRIV"]})
 		if err != nil {
 			return nil, err
 		}
@@ -271,7 +271,7 @@ var builders = map[string]builder{
 		return r, nil
 	}},
 	"cisco-ewc": {func(c config) bool { return c.EWC != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, x *exits) ([]collector.Module, error) {
-		ewc, err := cisco.NewEWC(c.EWC.URL, s["EWC_USUARIO"].Value(), s["EWC_CONTRASENA"], c.EWC.Fingerprint)
+		ewc, err := cisco.NewEWC(c.EWC.URL, s["EWC_USER"].Value(), s["EWC_PASSWORD"], c.EWC.Fingerprint)
 		if err != nil {
 			return nil, err
 		}
@@ -279,28 +279,28 @@ var builders = map[string]builder{
 		return []collector.Module{{Source: reading.WiFi, Every: time.Minute, Live: 30 * time.Second, Limit: 45 * time.Second, Read: ewc.Read},
 			{Source: reading.Neighbors, Every: 15 * time.Minute, Limit: 45 * time.Second, Read: ewc.Neighbors}}, nil
 	}},
-	"sondas": {func(c config) bool { return c.Probes == nil || *c.Probes }, func(*slog.Logger, config, map[string]logging.Secret, home.Store, *exits) ([]collector.Module, error) {
+	"probes": {func(c config) bool { return c.Probes == nil || *c.Probes }, func(*slog.Logger, config, map[string]logging.Secret, home.Store, *exits) ([]collector.Module, error) {
 		return []collector.Module{{Source: reading.Probes, Every: 30 * time.Second, Limit: 28 * time.Second, Read: netmod.Probes{Eco: netmod.Eco, Touch: netmod.Touch}.Read}}, nil
 	}},
 	"internet": {func(c config) bool { return c.Internet == nil || *c.Internet }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		return []collector.Module{{Source: reading.Internet, Every: time.Minute, Limit: 30 * time.Second, Read: (&netmod.Internet{Modem: c.Modem, Touch: netmod.Touch}).Read}}, nil
 	}},
-	"velocidad": {func(c config) bool { return c.Speed != nil || yesSpeed(c) }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+	"speedtest": {func(c config) bool { return c.Speed != nil || yesSpeed(c) }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		every, real := 4*time.Hour, 4*time.Hour
 		if c.Shadow { // la app anterior ya mide cada 4 h: una al día basta para ver que funciona (el motor dobla el ritmo)
 			every, real = 12*time.Hour, 24*time.Hour
 		}
-		v := netmod.Speed{URL: "https://speed.cloudflare.com", H: web(30 * time.Second), Brand: filepath.Join(c.Store, "velocidad")}
+		v := netmod.Speed{URL: "https://speed.cloudflare.com", H: web(30 * time.Second), Brand: filepath.Join(c.Store, "speedtest")}
 		if c.Speed != nil {
 			v.URL = cmp.Or(c.Speed.URL, v.URL)
 		}
-		read := func(ctx context.Context, or reading.Orders) (any, error) {
+		read := func(ctx context.Context, o reading.Orders) (any, error) {
 			// Sin bloque, solo mide si el primer arranque dijo que sí: antes nadie sale a internet. Decir que no la apaga en caliente
 			// (enMarcha rearma velocidad cuando cambia lo contestado).
-			if yes, _ := saidSpeed(c); c.Speed == nil && !yes {
+			if si, _ := saidSpeed(c); c.Speed == nil && !si {
 				return nil, nil
 			}
-			return v.Read(ctx, or)
+			return v.Read(ctx, o)
 		}
 		return []collector.Module{{Source: reading.Speed, Every: every, Limit: time.Minute, Delay: max(10*time.Minute, v.Missing(real, time.Now())), Read: read}}, nil
 	}},
@@ -309,7 +309,7 @@ var builders = map[string]builder{
 	}},
 	"pc": {func(c config) bool { return c.Computer != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		x := c.Computer
-		return []collector.Module{{Source: reading.PC, Every: time.Minute, Run: home.Computer{MQTT: mqtt.Options{Dir: x.Broker, ClientID: "tonatiuh", User: s["MQTT_USUARIO"].Value(), Password: s["MQTT_CONTRASENA"]},
+		return []collector.Module{{Source: reading.PC, Every: time.Minute, Run: home.Computer{MQTT: mqtt.Options{Dir: x.Broker, ClientID: "tonatiuh", User: s["MQTT_USER"].Value(), Password: s["MQTT_PASSWORD"]},
 			Topic: x.Topic, MAC: reading.MAC(x.MAC), Fields: x.Fields, Every: 30 * time.Second, Now: time.Now}.Run}}, nil
 	}},
 	"ipp": {func(c config) bool { return c.Printer != nil }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
@@ -327,15 +327,15 @@ var builders = map[string]builder{
 		}
 		return []collector.Module{{Source: reading.Host, Every: time.Minute, Limit: 20 * time.Second, Read: h.Read}}, nil
 	}},
-	"descubrimiento": {factoryDefault, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
-		sock := "/run/descubridor/descubridor.sock"
+	"discovery": {factoryDefault, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		sock := "/run/discovery/discovery.sock"
 		if c.Discovery != nil {
 			sock = cmp.Or(c.Discovery.Socket, sock)
 		}
 		return []collector.Module{{Source: reading.ObservedSet, Every: time.Minute, Limit: 10 * time.Second, Read: observed(sock)}}, nil
 	}},
 	"bambu": {func(c config) bool { return c.Bambu != nil }, func(log *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, x *exits) ([]collector.Module, error) {
-		account, err := bambu.NewAccount(c.Bambu.Server, filepath.Join(c.Store, "bambu-cliente"), s)
+		account, err := bambu.NewAccount(c.Bambu.Server, filepath.Join(c.Store, "bambu-client"), s)
 		if err != nil {
 			return nil, err
 		}
@@ -357,8 +357,8 @@ var builders = map[string]builder{
 	"onvif": {cameras, nil},
 	"rtsp":  {cameras, nil},
 	// Los agentes publican en 8883 con TLS; el recolector lee del mismo broker con la cuenta de la PC, con otro ClienteID.
-	"agente": {func(c config) bool { return c.Computer != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
-		return []collector.Module{{Source: reading.Agents, Every: time.Minute, Run: home.Agents{MQTT: mqtt.Options{Dir: c.Computer.Broker, ClientID: "tonatiuh-agentes", User: s["MQTT_USUARIO"].Value(), Password: s["MQTT_CONTRASENA"]}, Now: time.Now}.Run}}, nil
+	"agent": {func(c config) bool { return c.Computer != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		return []collector.Module{{Source: reading.Agents, Every: time.Minute, Run: home.Agents{MQTT: mqtt.Options{Dir: c.Computer.Broker, ClientID: "tonatiuh-agents", User: s["MQTT_USER"].Value(), Password: s["MQTT_PASSWORD"]}, Now: time.Now}.Run}}, nil
 	}},
 	"syslog": {func(c config) bool { return c.Syslog != nil }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		rec := &syslogd.Receiver{Listen: c.Syslog.Listen, Folder: c.Syslog.Folder, Now: time.Now}
@@ -417,13 +417,13 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 	for k, v := range s {
 		there[k] = v.Value() != ""
 	}
-	f, _ := connector.De(id)
+	f, _ := connector.From(id)
 	a := builders[id]
-	e = collector.ConnectorState{ID: id, State: "apagado", Missing: []string{}}
+	e = collector.ConnectorState{ID: id, State: "off", Missing: []string{}}
 	switch {
 	case !a.present(c):
 	case len(f.Missing(mp, there)) > 0:
-		e.State, e.Missing = "incompleto", f.Missing(mp, there)
+		e.State, e.Missing = "incomplete", f.Missing(mp, there)
 		e.Error = lacking(e.Missing)
 	case a.build == nil: // comparte el módulo de otro: tiene su estado
 		e.State, e.Error = previous[share[id]].State, previous[share[id]].Error
@@ -431,17 +431,17 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 		x.notices = nil
 		mods, err := buildSafe(a, log, c, s, store, x)
 		if err != nil {
-			e.State, e.Error, e.Failed = "incompleto", err.Error(), err.Error()
+			e.State, e.Error, e.Failed = "incomplete", err.Error(), err.Error()
 			break
 		}
-		e.State, e.Error = "corre", strings.Join(x.notices, "; ")
+		e.State, e.Error = "running", strings.Join(x.notices, "; ")
 		for _, m := range mods {
 			m.Connector, m.ReadingKb, m.Min = id, f.Limit.ReadingKb, time.Duration(f.Limit.MinS)*time.Second
 			r = append(r, m)
 		}
 	}
 	if e.Error != "" {
-		log.Warn("conector sin correr", "conector", id, "error", e.Error)
+		log.Warn("conector sin correr", "connector", id, "error", e.Error)
 	}
 	return r, e
 }
@@ -463,8 +463,8 @@ func wsdFolder(c config) string {
 
 // nuevoTplink: el módulo, con su marca en el almacén (bloqueo, contraseña mala y sesión sin cerrar sobreviven al reinicio).
 func newTplink(log *slog.Logger, c config, s map[string]logging.Secret) *tplink.TPLink {
-	return &tplink.TPLink{URL: c.Tplink.URL, Port: c.Tplink.Port, Brand: filepath.Join(c.Store, "tplink-bloqueo"), User: s["TPLINK_USUARIO"].Value(),
-		Password: s["TPLINK_CONTRASENA"], H: web(20 * time.Second), Now: time.Now, Log: log}
+	return &tplink.TPLink{URL: c.Tplink.URL, Port: c.Tplink.Port, Brand: filepath.Join(c.Store, "tplink-lockout"), User: s["TPLINK_USER"].Value(),
+		Password: s["TPLINK_PASSWORD"], H: web(20 * time.Second), Now: time.Now, Log: log}
 }
 
 // tplinkUnaVez (recolector -tplink-una-vez): una sola vuelta del TP-Link para el ensayo supervisado con el aparato real.
@@ -491,7 +491,7 @@ func observed(sock string) func(context.Context, reading.Orders) (any, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
 	}}}
 	return func(ctx context.Context, _ reading.Orders) (any, error) {
-		q, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://descubridor/observados", nil)
+		q, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://discovery/observed", nil)
 		if err != nil {
 			return nil, err
 		}

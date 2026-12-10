@@ -74,9 +74,9 @@ type Revision struct {
 
 // Efecto en un puerto.
 type Effect struct {
-	N           int64
-	Port, De, A string
-	When        time.Time
+	N             int64
+	Port, From, A string
+	When          time.Time
 }
 
 // Fuentes de todo lo que hay en el lapso, cada una en orden de tiempo.
@@ -146,7 +146,7 @@ func (c Change) Order() time.Time {
 	return c.When
 }
 
-func in(t, since, until time.Time) bool { return !t.Before(since) && !t.After(until) }
+func en(t, since, until time.Time) bool { return !t.Before(since) && !t.After(until) }
 
 func pointer(s string) *string {
 	if s == "" {
@@ -155,12 +155,12 @@ func pointer(s string) *string {
 	return &s
 }
 
-func noSyslog() texts.Text { return texts.T("linea.motivo.sin_syslog") }
-func notSays() texts.Text  { return texts.T("linea.motivo.no_lo_dice") }
-func several() texts.Text  { return texts.T("linea.motivo.varios") }
-func noBackup() texts.Text { return texts.T("linea.motivo.sin_respaldo") }
+func noSyslog() texts.Text { return texts.T("timeline.reason.no_syslog") }
+func notSays() texts.Text  { return texts.T("timeline.reason.not_stated") }
+func several() texts.Text  { return texts.T("timeline.reason.several") }
+func noBackup() texts.Text { return texts.T("timeline.reason.no_backup") }
 
-var said = map[string]string{"linea.motivo.sin_syslog": "No hay mensaje del switch de ese cambio", "linea.motivo.no_lo_dice": "El mensaje del switch no lo dice", "linea.motivo.varios": "Hubo varios en ese lapso", "linea.motivo.sin_respaldo": "No hubo un respaldo entre medio", "linea.motivo.sin_probar": "Ese renglón no prueba quién fue", "linea.motivo.sin_leer": "Faltan por leer mensajes viejos del switch: vuelve a pedirla"}
+var said = map[string]string{"timeline.reason.no_syslog": "No hay mensaje del switch de ese cambio", "timeline.reason.not_stated": "El mensaje del switch no lo dice", "timeline.reason.several": "Hubo varios en ese lapso", "timeline.reason.no_backup": "No hubo un respaldo entre medio", "timeline.reason.not_tested": "Ese renglón no prueba quién fue", "timeline.reason.not_read": "Faltan por leer mensajes viejos del switch: vuelve a pedirla"}
 
 func (c *Change) unknown(field string, t texts.Text) {
 	c.Unknown = append(c.Unknown, Unknown{field, said[t.Key], t})
@@ -182,7 +182,7 @@ func Join(f Sources) []Change {
 				continue
 			}
 		}
-		s := Change{ID: fmt.Sprintf("s-%s-%d", x.Device, x.When.UnixNano()), Device: x.Device, Lane: "configuracion", Type: "sesion", When: x.When, session: x.When, Candidates: []Candidate{{x.Who, x.Since, x.When}}, Origins: []Origin{{"syslog", "SYS-5-CONFIG_I", x.When}}}
+		s := Change{ID: fmt.Sprintf("s-%s-%d", x.Device, x.When.UnixNano()), Device: x.Device, Lane: "configuration", Type: "session", When: x.When, session: x.When, Candidates: []Candidate{{x.Who, x.Since, x.When}}, Origins: []Origin{{"syslog", "SYS-5-CONFIG_I", x.When}}}
 		sessions = append(sessions, s)
 	}
 	var loose []Change
@@ -198,16 +198,16 @@ func Join(f Sources) []Change {
 	l := slices.Concat(done, sessions, loose)
 	link(l, f)
 	for _, r := range f.Revisions {
-		l = append(l, Change{ID: "i-" + r.ID, Device: "switch", Lane: "otros", Type: "inventario", When: r.When, What: r.Summary, T: texts.T("linea.enlazado.inventario", "resumen", r.Summary), Who: pointer(r.Who), Origins: []Origin{{"revision", r.ID, r.When}}})
+		l = append(l, Change{ID: "i-" + r.ID, Device: "switch", Lane: "others", Type: "inventory", When: r.When, What: r.Summary, T: texts.T("timeline.linked.inventory", "summary", r.Summary), Who: pointer(r.Who), Origins: []Origin{{"revision", r.ID, r.When}}})
 	}
 	for _, e := range f.Effects {
 		t, x := e.text()
-		l = append(l, Change{ID: "e-" + strconv.FormatInt(e.N, 10), Device: "switch", Lane: "otros", Type: "efecto", When: e.When, What: t, T: x, Port: e.Port, Origins: []Origin{{"evento", strconv.FormatInt(e.N, 10), e.When}}})
+		l = append(l, Change{ID: "e-" + strconv.FormatInt(e.N, 10), Device: "switch", Lane: "others", Type: "effect", When: e.When, What: t, T: x, Port: e.Port, Origins: []Origin{{"event", strconv.FormatInt(e.N, 10), e.When}}})
 	}
 	l = append(l, f.Others...)
 	for i := range l { // sin autenticación: hasta que algo leído lo confirme (la configuración vista o renglones de un respaldo)
 		c := &l[i]
-		c.NoCheck = len(c.Origins) > 0 && !c.Same && len(c.Blocks) == 0 && !slices.ContainsFunc(c.Origins, func(or Origin) bool { return or.Type != "syslog" })
+		c.NoCheck = len(c.Origins) > 0 && !c.Same && len(c.Blocks) == 0 && !slices.ContainsFunc(c.Origins, func(o Origin) bool { return o.Type != "syslog" })
 	}
 	slices.SortStableFunc(l, func(a, b Change) int { return cmp.Or(b.Order().Compare(a.Order()), cmp.Compare(b.ID, a.ID)) })
 	return l
@@ -219,16 +219,16 @@ func equal(a, b *string) bool { return a == nil && b == nil || a != nil && b != 
 func fromActions(as []Action) (l []Change) {
 	plans := map[string]int{}
 	for _, a := range as {
-		if a.Action == "probar_cable" {
+		if a.Action == "cable_test" {
 			continue
 		}
-		f := Row{T: "cambia", A: pointer(a.Before), B: pointer(a.After)}
+		f := Row{T: "change", A: pointer(a.Before), B: pointer(a.After)}
 		rows := []Row{f}
 		switch {
 		case f.A == nil:
-			f.T = "agrega"
+			f.T = "add"
 		case f.B == nil:
-			f.T = "quita"
+			f.T = "remove"
 		}
 		rows[0] = f
 		if a.Failed { // lo que dice que leyó puede no ser lo que quedó
@@ -237,27 +237,27 @@ func fromActions(as []Action) (l []Change) {
 		if i, there := plans[a.Plan]; a.Plan != "" && there {
 			l[i].end, l[i].actions = a.End, append(l[i].actions, a)
 			l[i].Blocks[0].Rows = append(l[i].Blocks[0].Rows, rows...)
-			l[i].Origins = append(l[i].Origins, Origin{"accion", a.ID, a.End})
+			l[i].Origins = append(l[i].Origins, Origin{"action", a.ID, a.End})
 			continue
 		}
-		c := Change{ID: "a-" + a.ID, Device: "switch", Lane: "configuracion", Type: "accion", When: a.End, session: a.Start, end: a.End, Who: pointer(a.Who), Since: pointer(a.Since), Port: a.Port, Origins: []Origin{{"accion", a.ID, a.End}}}
+		c := Change{ID: "a-" + a.ID, Device: "switch", Lane: "configuration", Type: "action", When: a.End, session: a.Start, end: a.End, Who: pointer(a.Who), Since: pointer(a.Since), Port: a.Port, Origins: []Origin{{"action", a.ID, a.End}}}
 		switch {
-		case a.Action == "guardar":
-			c.Type, c.What, c.T = "guardado", "Se guardó la configuración", texts.T("linea.guardado")
+		case a.Action == "save":
+			c.Type, c.What, c.T = "saved", "Se guardó la configuración", texts.T("timeline.saved")
 		case a.Plan != "":
-			name, t := "Para PC", texts.T("plantilla.pc.nombre")
+			name, t := "Para PC", texts.T("template.pc.name")
 			if a.Template == "ap" {
-				name, t = "Para AP", texts.T("plantilla.ap.nombre")
+				name, t = "Para AP", texts.T("template.ap.name")
 			}
 			plans[a.Plan] = len(l)
-			c.ID, c.Type, c.What, c.T = "p-"+a.Plan, "plan", name+" en "+a.Port, texts.T("linea.plan", "plantilla", t, "puerto", a.Port)
+			c.ID, c.Type, c.What, c.T = "p-"+a.Plan, "plan", name+" en "+a.Port, texts.T("timeline.plan", "template", t, "port", a.Port)
 			c.Origins = append([]Origin{{"plan", a.Plan, a.End}}, c.Origins...)
 			c.Blocks = []Block{{iface(a.Port), rows}}
 		default:
-			c.What, c.T = orders.Name(a.Action)+" en "+a.Port, texts.T("linea.accion", "accion", a.Action, "puerto", a.Port)
+			c.What, c.T = orders.Name(a.Action)+" en "+a.Port, texts.T("timeline.action", "action", a.Action, "port", a.Port)
 			c.Blocks = []Block{{iface(a.Port), rows}}
 			if a.Failed {
-				c.What, c.T = c.What+", que no acabó bien", texts.T("linea.accion_fallo", "accion", a.Action, "puerto", a.Port)
+				c.What, c.T = c.What+", que no acabó bien", texts.T("timeline.action_failed", "action", a.Action, "port", a.Port)
 				c.Blocks = nil
 			}
 		}
@@ -283,7 +283,7 @@ func portOf(blk string) string {
 // deUna: un aviso por SNMP de la hora de una acción es esa acción.
 func fromA(l []Change, x Config) bool {
 	for i := range l {
-		if x.Device == l[i].Device && in(x.When, l[i].session.Add(-beforeOf), l[i].end.Add(afterOf)) {
+		if x.Device == l[i].Device && en(x.When, l[i].session.Add(-beforeOf), l[i].end.Add(afterOf)) {
 			l[i].Origins = append(l[i].Origins, Origin{"syslog", "SYS-5-CONFIG_I", x.When})
 			return true
 		}
@@ -299,21 +299,21 @@ func (a Action) explains(f Row) bool {
 		}
 		return strings.TrimSpace(*s)
 	}
-	x, and := view(f.A), view(f.B)
-	something := func(p string) bool { return strings.HasPrefix(x, p) || strings.HasPrefix(and, p) }
+	x, y := view(f.A), view(f.B)
+	something := func(p string) bool { return strings.HasPrefix(x, p) || strings.HasPrefix(y, p) }
 	switch a.Action {
-	case "descripcion":
-		return a.After == "" && and == "" && something("description ") || and == "description "+a.After
+	case "description":
+		return a.After == "" && y == "" && something("description ") || y == "description "+a.After
 	case "vlan":
-		return and == "switchport access vlan "+a.After || and == "" && a.After == "1" && something("switchport access vlan ")
-	case "apagar":
-		return and == "shutdown"
-	case "prender", "bounce":
-		return x == "shutdown" && and == "" || and == "no shutdown"
-	case "poe_apagar":
-		return and == "power inline never"
-	case "poe_prender":
-		return x == "power inline never" && and != x
+		return y == "switchport access vlan "+a.After || y == "" && a.After == "1" && something("switchport access vlan ")
+	case "off":
+		return y == "shutdown"
+	case "on", "bounce":
+		return x == "shutdown" && y == "" || y == "no shutdown"
+	case "poe_off":
+		return y == "power inline never"
+	case "poe_on":
+		return x == "power inline never" && y != x
 	}
 	return false
 }
@@ -343,15 +343,15 @@ func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change)
 		if only && len(own) == 1 {
 			h := &done[own[0]]
 			h.A, h.B, h.Blocks = r.Before, r.ID, []Block{b}
-			h.Origins = append(h.Origins, Origin{"respaldo", r.ID, r.Taken})
+			h.Origins = append(h.Origins, Origin{"backup", r.ID, r.Taken})
 			continue
 		}
 		until := r.Taken
-		c := Change{ID: fmt.Sprintf("r-%s-%s-%d-%s", r.Device, r.ID, n, clean(b.Name)), Device: r.Device, Lane: "configuracion", Type: "renglones", When: r.Same, Until: &until, Port: p, Blocks: []Block{b}, A: r.Before, B: r.ID, Origins: []Origin{{"respaldo", r.ID, r.Taken}}}
+		c := Change{ID: fmt.Sprintf("r-%s-%s-%d-%s", r.Device, r.ID, n, clean(b.Name)), Device: r.Device, Lane: "configuration", Type: "lines", When: r.Same, Until: &until, Port: p, Blocks: []Block{b}, A: r.Before, B: r.ID, Origins: []Origin{{"backup", r.ID, r.Taken}}}
 		what := nameOf(b)
 		if only && sameWho(done, own) {
 			c.Who = done[own[0]].Who
-			c.What, c.T = fmt.Sprintf("Cambió %s, por %s", what, *c.Who), texts.T("linea.cambio", "que", what, "quien", *c.Who)
+			c.What, c.T = fmt.Sprintf("Cambió %s, por %s", what, *c.Who), texts.T("timeline.change", "what", what, "who", *c.Who)
 			for _, i := range own {
 				c.Origins = append(c.Origins, done[i].Origins[0])
 			}
@@ -369,19 +369,19 @@ func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change)
 			}
 		}
 		k := len(c.Candidates)
-		c.What, c.T = fmt.Sprintf("Cambió %s; pudo ser uno de %d", what, k), texts.T("linea.uno_de", "que", what, "n", k)
+		c.What, c.T = fmt.Sprintf("Cambió %s; pudo ser uno de %d", what, k), texts.T("timeline.one_of", "what", what, "n", k)
 		switch {
 		case !complete, k == 0:
-			c.What, c.T = "Cambió "+what+"; no se sabe quién", texts.T("linea.no_se_sabe", "que", what)
-			if c.unknown("quien", noSyslog()); !complete {
+			c.What, c.T = "Cambió "+what+"; no se sabe quién", texts.T("timeline.unknown", "what", what)
+			if c.unknown("who", noSyslog()); !complete {
 				c.Unknown = nil
-				c.unknown("quien", texts.T("linea.motivo.sin_leer"))
+				c.unknown("who", texts.T("timeline.reason.not_read"))
 			}
 		case k == 1:
 			c.What = "Cambió " + what + "; hay un candidato, sin probar"
-			c.unknown("quien", texts.T("linea.motivo.sin_probar"))
+			c.unknown("who", texts.T("timeline.reason.not_tested"))
 		default:
-			c.unknown("quien", several())
+			c.unknown("who", several())
 		}
 		l = append(l, c)
 	}
@@ -391,9 +391,9 @@ func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change)
 // clase de lo que una acción cambia: de cada una solo vale la última.
 func (a Action) class() string {
 	switch a.Action {
-	case "apagar", "prender", "bounce":
-		return "puerto"
-	case "poe_apagar", "poe_prender", "poe_reiniciar":
+	case "off", "on", "bounce":
+		return "port"
+	case "poe_off", "poe_on", "poe_restart":
 		return "poe"
 	}
 	return a.Action
@@ -470,10 +470,10 @@ func clean(s string) string {
 
 // cerrarSesion: alguien dejó «conf t». De qué cambió solo se afirma que quedó igual, y solo con la configuración vista antes de entrar y después de salir.
 func closeSession(s *Change, f Sources) {
-	s.unknown("quien", notSays())
+	s.unknown("who", notSays())
 	if s.Candidates[0].Who != nil {
 		s.Unknown = nil
-		s.unknown("quien", texts.T("linea.motivo.sin_probar"))
+		s.unknown("who", texts.T("timeline.reason.not_tested"))
 	}
 	before, after, equal := false, time.Time{}, false
 	for _, v := range f.SeenAll {
@@ -493,38 +493,38 @@ func closeSession(s *Change, f Sources) {
 		if !r.Taken.Before(s.session) && (after.IsZero() || !after.Before(r.Taken)) {
 			after, equal = r.Taken, false
 		}
-		if r.Before != "" && in(r.Taken, s.When.Add(-inside), s.session) { // se vio otra cosa mientras pudo estar dentro
+		if r.Before != "" && en(r.Taken, s.When.Add(-inside), s.session) { // se vio otra cosa mientras pudo estar dentro
 			before = false
 		}
 	}
 	if s.Same = before && equal; s.Same {
-		s.What, s.T = "Se tocó y quedó igual, o se regresó", texts.T("linea.igual")
+		s.What, s.T = "Se tocó y quedó igual, o se regresó", texts.T("timeline.same")
 		return
 	}
 	if after.IsZero() {
-		s.unknown("bloques", noBackup())
+		s.unknown("blocks", noBackup())
 	} else {
-		s.unknown("bloques", texts.T("linea.motivo.sin_probar"))
+		s.unknown("blocks", texts.T("timeline.reason.not_tested"))
 	}
-	s.What, s.T = "Alguien tocó la configuración", texts.T("linea.sesion_alguien")
+	s.What, s.T = "Alguien tocó la configuración", texts.T("timeline.session_by_someone")
 }
 
 // sinRenglones: lo que una acción dejó se sabe; los renglones, solo con un respaldo después.
 func noLines(c *Change) {
-	if c.B == "" && c.Type != "guardado" { // también si lo de después no lo prueba
-		c.unknown("bloques", noBackup())
+	if c.B == "" && c.Type != "saved" { // también si lo de después no lo prueba
+		c.unknown("blocks", noBackup())
 	}
 }
 
 func (e Effect) text() (string, texts.Text) {
-	return fmt.Sprintf("%s: %s → %s", e.Port, e.De, e.A), texts.T("linea.enlazado.puerto", "puerto", e.Port, "de", e.De, "a", e.A)
+	return fmt.Sprintf("%s: %s → %s", e.Port, e.From, e.A), texts.T("timeline.linked.port", "port", e.Port, "from", e.From, "to", e.A)
 }
 
 // enlazar por hora y puerto. Nunca cuenta como cambio de configuración.
 func link(l []Change, f Sources) {
 	for i := range l {
 		c := &l[i]
-		if c.Until != nil || c.Port == "" || c.Type == "guardado" {
+		if c.Until != nil || c.Port == "" || c.Type == "saved" {
 			continue
 		}
 		since, until := c.When, c.When
@@ -535,9 +535,9 @@ func link(l []Change, f Sources) {
 			until = c.end
 		}
 		for _, e := range f.Effects {
-			if e.Port == c.Port && in(e.When, since.Add(-beforeOf), until.Add(effectIn)) {
+			if e.Port == c.Port && en(e.When, since.Add(-beforeOf), until.Add(effectIn)) {
 				t, x := e.text()
-				c.Linked = append(c.Linked, Linked{e.When, "efecto", e.Port, t, x})
+				c.Linked = append(c.Linked, Linked{e.When, "effect", e.Port, t, x})
 			}
 		}
 	}
@@ -574,14 +574,14 @@ func Split(rows []Row, json bool) (l []Block) {
 	var a, b string
 	for _, f := range rows {
 		x, toEnc := level(f.A)
-		and, encB := level(f.B)
+		y, encB := level(f.B)
 		if toEnc {
 			a = x
 		}
 		if encB {
-			b = and
+			b = y
 		}
-		if f.T == "igual" {
+		if f.T == "same" {
 			continue
 		}
 		name := b

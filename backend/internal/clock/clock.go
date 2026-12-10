@@ -25,9 +25,9 @@ type Guard struct {
 }
 
 type seen struct {
-	Good  time.Time `json:"buena"`           // última hora en que se confió
-	Since time.Time `json:"desde,omitzero"`  // tras un salto: desde cuándo se observa
-	Last  time.Time `json:"ultima,omitzero"` // y la última observación
+	Good  time.Time `json:"good"`           // última hora en que se confió
+	Since time.Time `json:"since,omitzero"` // tras un salto: desde cuándo se observa
+	Last  time.Time `json:"last,omitzero"`  // y la última observación
 }
 
 // Nueva guardia.
@@ -68,7 +68,7 @@ func (g *Guard) save(v seen) error {
 	if err := os.MkdirAll(filepath.Dir(g.rpath), 0o700); err != nil {
 		return err
 	}
-	tmp := g.rpath + ".parcial"
+	tmp := g.rpath + ".partial"
 	if err := os.WriteFile(tmp, d, 0o600); err != nil {
 		return err
 	}

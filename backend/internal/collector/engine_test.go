@@ -64,10 +64,10 @@ func read(d any, err error) func(context.Context, reading.Orders) (any, error) {
 func TestIsolated(t *testing.T) {
 	test(t, false, []Module{
 		{Source: "bueno", Every: time.Minute, Limit: 10 * time.Second, Read: read(1, nil)},
-		{Source: "falla", Every: time.Minute, Limit: 10 * time.Second, Read: read(nil, errors.New("no contesta"))},
+		{Source: "failure", Every: time.Minute, Limit: 10 * time.Second, Read: read(nil, errors.New("no contesta"))},
 		{Source: "nada", Every: time.Minute, Limit: 10 * time.Second, Read: read(nil, nil)},
 		{Source: "panico", Every: time.Minute, Limit: 10 * time.Second, Read: func(context.Context, reading.Orders) (any, error) { var m map[string]int; m["x"] = 1; return 1, nil }},
-		{Source: "lento", Every: time.Minute, Limit: 10 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { <-ctx.Done(); return nil, ctx.Err() }},
+		{Source: "slow", Every: time.Minute, Limit: 10 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { <-ctx.Done(); return nil, ctx.Err() }},
 		{Source: "terco", Every: time.Minute, Limit: 10 * time.Second, Read: func(context.Context, reading.Orders) (any, error) { time.Sleep(150 * time.Second); return 1, nil }},
 	}, func(m *Engine, n *core) {
 		time.Sleep(4*time.Minute + 30*time.Second)
@@ -78,7 +78,7 @@ func TestIsolated(t *testing.T) {
 		if l := n.de("panico"); len(l) != 2 || l[0].Data != nil || !strings.HasSuffix(l[1].Error, "otra vez en 4m0s") {
 			t.Errorf("panico: %+v", l)
 		}
-		for _, f := range []string{"falla", "lento"} {
+		for _, f := range []string{"failure", "slow"} {
 			l := n.de(f)
 			if len(l) != 5 || l[0].Error == "" || l[0].Data != nil {
 				t.Errorf("%s: %+v", f, l)
@@ -140,7 +140,7 @@ func TestBoundedQueueIfNotThereCore(t *testing.T) {
 func TestRejectedBatchNotCapsQueue(t *testing.T) {
 	test(t, false, []Module{{Source: "x", Every: time.Minute, Limit: time.Second, Read: read(1, nil)}}, func(m *Engine, n *core) {
 		n.mu.Lock()
-		n.fail = fault.Invalid("fuente", "no")
+		n.fail = fault.Invalid("source", "no")
 		n.mu.Unlock()
 		time.Sleep(5 * time.Second)
 		synctest.Wait()

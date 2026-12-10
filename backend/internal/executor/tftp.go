@@ -21,7 +21,7 @@ const (
 )
 
 type receiver struct {
-	with    *net.UDPConn
+	con     *net.UDPConn
 	origin  netip.Addr
 	name    string
 	ignored int // packets from another address, port or name: counted, never answered (audit 0.3)
@@ -32,10 +32,10 @@ func openReceiver(listen netip.AddrPort, origin netip.Addr, name string) (*recei
 	if err != nil {
 		return nil, err
 	}
-	return &receiver{with: c, origin: origin.Unmap(), name: name}, nil
+	return &receiver{con: c, origin: origin.Unmap(), name: name}, nil
 }
 
-func (r *receiver) closeFn() { _ = r.with.Close() }
+func (r *receiver) closeFn() { _ = r.con.Close() }
 
 func readUntil(ctx context.Context, c *net.UDPConn, buf []byte, waitTime time.Duration) (int, netip.AddrPort, error) {
 	bound := time.Now().Add(waitTime)
@@ -56,7 +56,7 @@ func (r *receiver) wait(ctx context.Context) ([]byte, error) {
 		if ctx.Err() != nil {
 			return nil, errors.New("el equipo no mandó la configuración a tiempo")
 		}
-		n, de, err := readUntil(ctx, r.with, buf, time.Second)
+		n, de, err := readUntil(ctx, r.con, buf, time.Second)
 		if err != nil {
 			var ne net.Error
 			if errors.As(err, &ne) && ne.Timeout() {
@@ -76,7 +76,7 @@ func (r *receiver) wait(ctx context.Context) ([]byte, error) {
 }
 
 func (r *receiver) transfer(ctx context.Context, who netip.AddrPort) ([]byte, error) {
-	local := r.with.LocalAddr().(*net.UDPAddr)
+	local := r.con.LocalAddr().(*net.UDPAddr)
 	t, err := net.ListenUDP("udp4", &net.UDPAddr{IP: local.IP})
 	if err != nil {
 		return nil, err

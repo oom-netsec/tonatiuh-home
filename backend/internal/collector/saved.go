@@ -18,8 +18,8 @@ import (
 // archivo para que una copia del almacén sin ella no los enseñe.
 // Decidido para 0.2: la llave va en el mismo almacén (y en el respaldo, para que restaurar funcione); no protege de quien lee el disco entero.
 const (
-	SavedFile = "conectores-secretos"
-	KeyFile   = "conectores-secretos.llave"
+	SavedFile = "connector-secrets"
+	KeyFile   = "connector-secrets.key"
 )
 
 var saving sync.Mutex // un cambio a la vez (leer, mezclar, escribir)

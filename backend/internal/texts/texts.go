@@ -6,8 +6,8 @@ import "maps"
 
 // Texto por clave. Los datos van sin formato y con el tipo que dice el catálogo.
 type Text struct {
-	Key  string         `json:"clave"`
-	Data map[string]any `json:"datos"`
+	Key  string         `json:"key"`
+	Data map[string]any `json:"data"`
 }
 
 // Textos: campo → su texto.
@@ -15,19 +15,19 @@ type Texts map[string]Text
 
 // Puerto con su descripción, si tiene.
 type Port struct {
-	Port        string  `json:"puerto"`
-	Description *string `json:"descripcion"`
+	Port        string  `json:"port"`
+	Description *string `json:"description"`
 }
 
 // Par de una prueba de cable.
 type Pair struct {
-	Pins     string  `json:"pines"`
-	State    string  `json:"estado"`
-	Distance *int    `json:"distancia"`
-	Unit     *string `json:"unidad"`
+	Pins     string  `json:"pins"`
+	State    string  `json:"state"`
+	Distance *int    `json:"distance"`
+	Unit     *string `json:"unit"`
 	// DistanciaEs: «largo» si es el largo del par (bien, sin terminar); «falla» si es la distancia a la falla (abierto, en corto…).
 	// Nula sin distancia.
-	IsDistance *string `json:"distanciaEs"`
+	IsDistance *string `json:"isDistance"`
 }
 
 // Vigia la ponen las pruebas: comprueba cada texto que se arma contra el catálogo. En servicio es nula.
@@ -46,7 +46,7 @@ func T(keyName string, data ...any) Text {
 }
 
 // Con agrega uno; nunca cambia el que recibe.
-func (t Texts) With(field string, x Text) Texts {
+func (t Texts) Con(field string, x Text) Texts {
 	r := maps.Clone(t)
 	if r == nil {
 		r = Texts{}

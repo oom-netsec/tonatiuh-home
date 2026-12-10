@@ -103,10 +103,10 @@ type Server struct {
 	once   sync.Once
 }
 
-//go:embed guias.json
+//go:embed guides.es.json
 var jsonGuides []byte
 
-//go:embed guias.en.json
+//go:embed guides.json
 var guidesInJSON []byte
 
 // Nuevo servidor; los dominios se ponen antes de Manejador.
@@ -137,22 +137,22 @@ func (s *Server) Handler() (http.Handler, error) {
 		}
 	}
 	r := &routes{mux: http.NewServeMux(), s: s, ops: ops}
-	yes := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
+	si := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, q *http.Request, _ error) {
-			s.fail(w, q, fault.Invalid("forma", "Petición inválida").T("error.peticion.forma"))
+			s.fail(w, q, fault.Invalid("shape", "Petición inválida").T("error.request.shape"))
 		},
 		ResponseErrorHandlerFunc: s.fail,
 	})
-	api.HandlerWithOptions(yes, api.StdHTTPServerOptions{BaseURL: prefix, BaseRouter: r,
+	api.HandlerWithOptions(si, api.StdHTTPServerOptions{BaseURL: prefix, BaseRouter: r,
 		ErrorHandlerFunc: func(w http.ResponseWriter, q *http.Request, _ error) {
-			s.fail(w, q, fault.Invalid("forma", "Petición inválida").T("error.peticion.forma"))
+			s.fail(w, q, fault.Invalid("shape", "Petición inválida").T("error.request.shape"))
 		}})
 	if r.n != len(ops) {
 		return nil, fmt.Errorf("el contrato tiene %d operaciones y se sirven %d", len(ops), r.n)
 	}
 	r.mux.HandleFunc("GET /interno/video", s.videoPermission)
 	r.mux.HandleFunc("/", func(w http.ResponseWriter, q *http.Request) {
-		s.fail(w, q, fault.NotFound("No existe").T("error.peticion.no_existe"))
+		s.fail(w, q, fault.NotFound("No existe").T("error.request.not_found"))
 	})
 	return s.handler(r), nil
 }
@@ -280,7 +280,7 @@ func notZero(t time.Time) *time.Time {
 	return &u
 }
 
-func or[T any](p *T, def T) T {
+func o[T any](p *T, def T) T {
 	if p == nil {
 		return def
 	}
@@ -305,7 +305,7 @@ func cursor(c *string) (int64, error) {
 	}
 	n, err := strconv.ParseInt(*c, 10, 64)
 	if err != nil || n <= 0 {
-		return 0, fault.Invalid("cursor", "Cursor inválido").T("error.peticion.cursor")
+		return 0, fault.Invalid("cursor", "Cursor inválido").T("error.request.cursor")
 	}
 	return n, nil
 }
@@ -314,7 +314,7 @@ func location(l *inventory.Location) *api.Location {
 	if l == nil {
 		return nil
 	}
-	r := &api.Location{Floor: l.Floor, X: float32(l.X), And: float32(l.And), Angle: f32(l.Angle)}
+	r := &api.Location{Floor: l.Floor, X: float32(l.X), Y: float32(l.Y), Angle: f32(l.Angle)}
 	if len(l.Label) == 2 {
 		r.Label = &[]float32{float32(l.Label[0]), float32(l.Label[1])}
 	}
@@ -325,7 +325,7 @@ func fromLocation(l *api.Location) *inventory.Location {
 	if l == nil {
 		return nil
 	}
-	r := &inventory.Location{Floor: l.Floor, X: float64(l.X), And: float64(l.And)}
+	r := &inventory.Location{Floor: l.Floor, X: float64(l.X), Y: float64(l.Y)}
 	if l.Angle != nil {
 		a := float64(*l.Angle)
 		r.Angle = &a
@@ -341,7 +341,7 @@ func fromLocation(l *api.Location) *inventory.Location {
 func (s *Server) device(ctx context.Context, e *inventory.Device) api.Device {
 	state, since := s.LiveHub.State(e.ID)
 	if e.Stage == inventory.Retired {
-		state, since = "desconocido", nil
+		state, since = "unknown", nil
 	}
 	r := api.Device{Id: uid(e.ID), Name: e.Name, Type: e.Type, Icon: e.Icon, Model: e.Model, Owner: e.Owner, Notes: e.Notes, Stage: api.DeviceStage(e.Stage),
 		State: api.DeviceState(state), StateSince: since, Interfaces: []api.Interface{}, Location: location(e.Location), Streams: []api.Stream{}, Replaces: uidP(e.ToReplaces), Revision: e.Revision,
@@ -388,8 +388,8 @@ func (s *Server) interfaces(ctx context.Context, rpath ...string) *[]inventory.N
 	}
 	r := []inventory.NewInterface{}
 	for _, x := range l {
-		n := inventory.NewInterface{MAC: or(x["mac"], ""), IPMode: x["modoIp"], IP: x["ipEsperada"]}
-		_, n.IPSets = x["ipEsperada"]
+		n := inventory.NewInterface{MAC: o(x["mac"], ""), IPMode: x["ipMode"], IP: x["expectedIp"]}
+		_, n.IPSets = x["expectedIp"]
 		r = append(r, n)
 	}
 	return &r
@@ -454,7 +454,7 @@ func (s *Server) tplinkClient(c reading.TplinkClient, wasRead time.Time) api.Wif
 	if b := api.WifiClientBand(c.Band); b != "" {
 		r.Band = &b
 	}
-	if x, is := c.Client(wasRead); is {
+	if x, es := c.Client(wasRead); es {
 		r.Since = x.Since
 	}
 	return r
@@ -464,7 +464,7 @@ const apTplink = reading.APTplink
 
 // EventoRed en la forma del contrato (también sale por el flujo en vivo).
 func (s *Server) NetworkEvent(e series.Event) api.NetworkEvent {
-	r := api.NetworkEvent{When: date(e.TS), Type: api.NetworkEventType(e.Type), Object: e.Object, Device: deviceId(s.Inventory.Snapshot().FromMAC(e.Object)), From: s.locationOf(e.De), To: s.locationOf(e.A)}
+	r := api.NetworkEvent{When: date(e.TS), Type: api.NetworkEventType(e.Type), Object: e.Object, Device: deviceId(s.Inventory.Snapshot().FromMAC(e.Object)), From: s.locationOf(e.From), To: s.locationOf(e.A)}
 	if c, p, ok := reading.FromOtherSwitch(e.Object); ok { // un puerto de otro switch: su clave aparte
 		r.Switch, r.Object = &c, p
 		if d, _ := s.LiveHub.Snapshot().FromSwitch(c); d != nil {
@@ -509,7 +509,7 @@ func (s *Server) name(object string, device *string) *string {
 
 // sinDatos: la fuente aún no entrega su primera lectura.
 func noData(what, keyName string) error {
-	return fault.NotAvailable("sin_datos", "Aún no hay lectura %s", what).T(keyName)
+	return fault.NotAvailable("no_data", "Aún no hay lectura %s", what).T(keyName)
 }
 
 // ── video ───────────────────────────────────────────────────────────────────
@@ -527,7 +527,7 @@ func (s *Server) videoPermission(w http.ResponseWriter, r *http.Request) {
 	err := func() error {
 		g, err := r.Cookie(cookie)
 		if err != nil {
-			return fault.NoSession("sin_sesion", "Entra primero").T("error.sesion.entra")
+			return fault.NoSession("no_session", "Entra primero").T("error.session.login")
 		}
 		ses, err := s.Sessions.Validate(r.Context(), g.Value)
 		if err != nil {
@@ -535,13 +535,13 @@ func (s *Server) videoPermission(w http.ResponseWriter, r *http.Request) {
 		}
 		u, err := url.Parse(r.Header.Get("X-Forwarded-Uri"))
 		if err != nil || !strings.HasPrefix(u.Path, "/video/") || r.Method != http.MethodGet {
-			return fault.Forbidden("video", "Dirección inválida").T("error.video.direccion")
+			return fault.Forbidden("video", "Dirección inválida").T("error.video.address")
 		}
 		q := u.Query()
-		v, _, _ := strings.Cut(q.Get("clave"), ".")
+		v, _, _ := strings.Cut(q.Get("key"), ".")
 		expires, err := strconv.ParseInt(v, 36, 64)
-		if err != nil || s.c.Now().Unix() > expires || !hmac.Equal([]byte(q.Get("clave")), []byte(s.videoSigning(q.Get("src"), ses.ID, expires))) {
-			return fault.Forbidden("video", "Permiso de video vencido").T("error.video.vencido")
+		if err != nil || s.c.Now().Unix() > expires || !hmac.Equal([]byte(q.Get("key")), []byte(s.videoSigning(q.Get("src"), ses.ID, expires))) {
+			return fault.Forbidden("video", "Permiso de video vencido").T("error.video.expired")
 		}
 		return nil
 	}()

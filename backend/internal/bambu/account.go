@@ -38,7 +38,7 @@ type Account struct {
 
 // NuevaCuenta sale del archivo de secretos (BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN). El token solo puede ir a la nube de Bambu.
 func NewAccount(server, clientPath string, s map[string]logging.Secret) (Account, error) {
-	c := Account{Server: server, UID: s["BAMBU_UID"].Value(), Serial: s["BAMBU_SERIE"].Value(), Token: s["BAMBU_TOKEN"], TLS: &tls.Config{MinVersion: tls.VersionTLS12}}
+	c := Account{Server: server, UID: s["BAMBU_UID"].Value(), Serial: s["BAMBU_SERIAL"].Value(), Token: s["BAMBU_TOKEN"], TLS: &tls.Config{MinVersion: tls.VersionTLS12}}
 	switch {
 	case !hostShape.MatchString(server):
 		return Account{}, errors.New("bambu: el servidor debe ser algo.mqtt.bambulab.com:8883")

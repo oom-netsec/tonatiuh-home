@@ -16,10 +16,10 @@ func TestInYouNetworkAndApproveAll(t *testing.T) {
 	ids := b.fill()
 	newer, old := "00:00:5e:00:53:80", "00:00:5e:00:53:81"
 	b.batch(reading.Switch, reading.SwitchData{ARP: map[string]string{old: "192.0.2.81"}, Ports: []reading.Port{
-		{Port: "Gi0/7", State: "arriba", MACs: []reading.MACPort{{MAC: old}}}}}, 0)
+		{Port: "Gi0/7", State: "up", MACs: []reading.MACPort{{MAC: old}}}}}, 0)
 	b.passes(time.Hour)
 	b.batch(reading.Switch, reading.SwitchData{ARP: map[string]string{newer: "192.0.2.80"}, Ports: []reading.Port{
-		{Port: "Gi0/7", State: "arriba", MACs: []reading.MACPort{{MAC: newer}, {MAC: mac(1)}}}}}, 0)
+		{Port: "Gi0/7", State: "up", MACs: []reading.MACPort{{MAC: newer}, {MAC: mac(1)}}}}}, 0)
 	var ob []struct {
 		Ip, Mac       *string
 		Vendor        *string
@@ -28,10 +28,10 @@ func TestInYouNetworkAndApproveAll(t *testing.T) {
 		Connected     bool
 		InInventory   bool
 	}
-	for _, role := range []string{"admin", "lector"} {
-		b.good(req{method: "GET", rpath: prefix + "/red/observados", role: role}, &ob)
+	for _, role := range []string{"admin", "viewer"} {
+		b.good(req{method: "GET", rpath: prefix + "/network/observados", role: role}, &ob)
 	}
-	if w := b.ask(req{method: "GET", rpath: prefix + "/red/observados", role: "pared"}); w.Code != 403 {
+	if w := b.ask(req{method: "GET", rpath: prefix + "/network/observados", role: "wall"}); w.Code != 403 {
 		t.Fatal("la pared no ve las IP y MAC de la red", w.Code)
 	}
 	por := map[string]int{}
@@ -40,7 +40,7 @@ func TestInYouNetworkAndApproveAll(t *testing.T) {
 	}
 	for _, m := range []string{newer, old, mac(1)} {
 		if _, there := por[m]; !there {
-			t.Fatal("falta", m, ob)
+			t.Fatal("missing", m, ob)
 		}
 	}
 	if x := ob[por[newer]]; !x.Connected || x.InInventory || *x.Ip != "192.0.2.80" {
@@ -52,23 +52,23 @@ func TestInYouNetworkAndApproveAll(t *testing.T) {
 	if x := ob[por[mac(1)]]; !x.InInventory {
 		t.Errorf("ya es del inventario: %+v", x)
 	}
-	if w := b.ask(req{method: "POST", rpath: prefix + "/equipos/por-aprobar/todos", role: "lector"}); w.Code != 403 {
+	if w := b.ask(req{method: "POST", rpath: prefix + "/devices/pending/todos", role: "viewer"}); w.Code != 403 {
 		t.Fatal("solo admin", w.Code)
 	}
 	var pa []struct{ Mac string }
-	b.good(req{method: "GET", rpath: prefix + "/equipos/por-aprobar", role: "lector"}, &pa)
+	b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa)
 	var r struct{ Approved int }
-	b.good(req{method: "POST", rpath: prefix + "/equipos/por-aprobar/todos", role: "admin"}, &r)
+	b.good(req{method: "POST", rpath: prefix + "/devices/pending/todos", role: "admin"}, &r)
 	if r.Approved != len(pa) || len(pa) < 2 {
 		t.Fatal(r, pa)
 	}
-	if b.good(req{method: "GET", rpath: prefix + "/equipos/por-aprobar", role: "lector"}, &pa); len(pa) != 0 {
+	if b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa); len(pa) != 0 {
 		t.Fatal("quedó pendiente", pa)
 	}
 	if e := b.s.Inventory.Snapshot().FromMAC(newer); e == nil || e.Name == "" {
 		t.Fatal("sin nombre", e)
 	}
-	if b.good(req{method: "POST", rpath: prefix + "/equipos/por-aprobar/todos", role: "admin"}, &r); r.Approved != 0 {
+	if b.good(req{method: "POST", rpath: prefix + "/devices/pending/todos", role: "admin"}, &r); r.Approved != 0 {
 		t.Fatal("sin pendientes son 0", r)
 	}
 	_ = ids
@@ -87,7 +87,7 @@ func TestVendorOui(t *testing.T) {
 		SuggestedName *string
 		Connected     bool
 	}
-	b.good(req{method: "GET", rpath: prefix + "/red/observados", role: "lector"}, &ob)
+	b.good(req{method: "GET", rpath: prefix + "/network/observados", role: "viewer"}, &ob)
 	n := map[string]string{}
 	for _, x := range ob {
 		if x.Vendor == nil || *x.Vendor != "Fabricante Ejemplo" || !x.Connected {
@@ -99,7 +99,7 @@ func TestVendorOui(t *testing.T) {
 		t.Fatal(n)
 	}
 	var pa []struct{ Mac, Where string }
-	b.good(req{method: "GET", rpath: prefix + "/equipos/por-aprobar", role: "lector"}, &pa)
+	b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa)
 	if len(pa) != 2 || pa[0].Where != "en la red" {
 		t.Fatal(pa)
 	}

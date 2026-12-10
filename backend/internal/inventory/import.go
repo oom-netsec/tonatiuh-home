@@ -18,9 +18,9 @@ type Import struct {
 
 // Importar llena un inventario vacío. Con algo ya guardado se niega: la verdad vive aquí, no en el archivo.
 func (v *Inventory) Import(ctx context.Context, a Actor, i Import) error {
-	_, err := v.change(ctx, a, "importación", "", func(c *change) error {
+	_, err := v.change(ctx, a, "import", "", func(c *change) error {
 		if len(c.f.Devices) > 0 || len(c.f.Floors) > 0 {
-			return fault.Conflict("no_vacio", "El inventario no está vacío: la importación es de una sola vez").T("error.inventario.no_vacio")
+			return fault.Conflict("not_empty", "El inventario no está vacío: la importación es de una sola vez").T("error.inventory.not_empty")
 		}
 		if err := validateNetwork(i.Network); err != nil {
 			return err
@@ -29,7 +29,7 @@ func (v *Inventory) Import(ctx context.Context, a Actor, i Import) error {
 		if err != nil {
 			return err
 		}
-		if err := c.exec("INSERT INTO ajustes VALUES ('red', ?)", string(network)); err != nil {
+		if err := c.exec("INSERT INTO settings VALUES ('network', ?)", string(network)); err != nil {
 			return err
 		}
 		for n, p := range i.Floors {

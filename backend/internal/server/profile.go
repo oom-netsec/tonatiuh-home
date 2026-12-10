@@ -21,9 +21,9 @@ func reserved(role string) []string {
 	case sessions.Admin:
 		return nil
 	case sessions.Viewer:
-		return []string{"serie", "documentos"}
+		return []string{"serial", "documents"}
 	}
-	return []string{"serie", "documentos", "softwareSO", "softwareVersion", "compra", "garantia", "etiquetas"}
+	return []string{"serial", "documents", "softwareOs", "softwareVersion", "purchase", "warranty", "labels"}
 }
 
 func noReservation(m map[string]any, role string) (removed bool) {
@@ -37,7 +37,7 @@ func noReservation(m map[string]any, role string) (removed bool) {
 
 // sinReservaJSON de un asiento del inventario, que lleva el equipo entero.
 func noJSONReservation(what string, j *string, role string) *string {
-	if j == nil || role == sessions.Admin || !strings.HasPrefix(what, "inventario: ") {
+	if j == nil || role == sessions.Admin || !strings.HasPrefix(what, "inventory: ") {
 		return j
 	}
 	m := map[string]any{}
@@ -74,10 +74,10 @@ func (s *Server) token(r *api.Device, e *inventory.Device, role string) {
 		}
 		r.Serial, r.Documents = &f.Serial, &l
 	}
-	if x := s.Software.De(e.ID); x != nil {
-		v := api.SoftwareReading{Os: text(x.Now["so"]), Version: text(x.Now["version"]), Model: text(x.Now["modelo"]), Source: api.VersionSource(x.Source), First: x.First, Last: x.Last}
+	if x := s.Software.From(e.ID); x != nil {
+		v := api.SoftwareReading{Os: text(x.Now["os"]), Version: text(x.Now["version"]), Model: text(x.Now["model"]), Source: api.VersionSource(x.Source), First: x.First, Last: x.Last}
 		if admin {
-			v.Serial = text(x.Now["serie"])
+			v.Serial = text(x.Now["serial"])
 		}
 		r.SoftwareReading = &v
 	}
@@ -113,16 +113,16 @@ func (s *Server) Labels(context.Context, api.LabelsRequestObject) (api.LabelsRes
 			if !there {
 				i, where[k] = len(r), len(r)
 				r = append(r, struct {
-					Devices int    `json:"equipos"`
-					Label   string `json:"etiqueta"`
-				}{0, t})
+					Devices int    `json:"devices"`
+					Label   string `json:"label"`
+				}{Devices: 0, Label: t})
 			}
 			r[i].Devices++
 		}
 	}
 	slices.SortFunc(r, func(a, b struct {
-		Devices int    `json:"equipos"`
-		Label   string `json:"etiqueta"`
+		Devices int    `json:"devices"`
+		Label   string `json:"label"`
 	}) int {
 		return strings.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label))
 	})
@@ -130,7 +130,7 @@ func (s *Server) Labels(context.Context, api.LabelsRequestObject) (api.LabelsRes
 }
 
 // seLee dice si hay con qué leer solo a un equipo de ese tipo.
-var reads = []string{"switch", "controlador", "ap", "servidor", "impresora"}
+var reads = []string{"switch", "controller", "ap", "server", "printer"}
 
 func (s *Server) Versions(ctx context.Context, q api.VersionsRequestObject) (api.VersionsResponseObject, error) {
 	e, err := s.find(q.Device)
@@ -143,34 +143,34 @@ func (s *Server) Versions(ctx context.Context, q api.VersionsRequestObject) (api
 	}
 	admin := de(ctx).ses.Role == sessions.Admin
 	r := api.Versions200JSONResponse{Data: []api.VersionChange{}}
-	not := func(m, k string) { r.UnreadReason, r.Texts = &m, inAPI(texts.Texts{"leidoNo": texts.T(k)}) }
-	x := s.Software.De(e.ID)
+	no := func(m, k string) { r.UnreadReason, r.Texts = &m, inAPI(texts.Texts{"unreadReason": texts.T(k)}) }
+	x := s.Software.From(e.ID)
 	switch {
 	case x == nil && slices.Contains(reads, e.Type):
-		not("Todavía no se ha podido leer", "version.no_contesta")
+		no("Todavía no se ha podido leer", "version.not_answering")
 	case x == nil:
-		not("Este equipo no se lee solo: se escribe a mano", "version.no_se_lee")
+		no("Este equipo no se lee solo: se escribe a mano", "version.unreadable")
 	case x.Now["version"] == "":
-		not("Contesta, pero no lo dice", "version.no_lo_dice")
+		no("Contesta, pero no lo dice", "version.not_stated")
 	}
-	written, err := s.Inventory.Written(ctx, e, "softwareSO", "softwareVersion", "serie")
+	written, err := s.Inventory.Written(ctx, e, "softwareOs", "softwareVersion", "serial")
 	if err != nil {
 		return nil, err
 	}
 	por := func(k string) *api.WrittenBy {
-		if and, there := written[k]; there {
-			return &api.WrittenBy{Who: and.Who, When: and.When}
+		if y, there := written[k]; there {
+			return &api.WrittenBy{Who: y.Who, When: y.When}
 		}
 		return nil
 	}
-	r.Written.Os, r.Written.Version = por("softwareSO"), por("softwareVersion")
+	r.Written.Os, r.Written.Version = por("softwareOs"), por("softwareVersion")
 	if admin {
-		r.Written.Serial = por("serie")
+		r.Written.Serial = por("serial")
 	}
 	if x == nil {
 		return r, nil
 	}
-	l := slices.DeleteFunc(slices.Clone(x.Changes), func(c versions.Change) bool { return c.Field == "serie" && !admin })
+	l := slices.DeleteFunc(slices.Clone(x.Changes), func(c versions.Change) bool { return c.Field == "serial" && !admin })
 	if int(min(n, int64(len(l)))) > 0 {
 		l = l[min(int(n), len(l)):]
 	}
@@ -243,8 +243,8 @@ func (s *Server) Online(id string) (name, device string) {
 	switch e.Type {
 	case "switch":
 		return e.Name, "switch"
-	case "controlador":
+	case "controller":
 		return e.Name, "ewc"
 	}
-	return e.Name, "otro"
+	return e.Name, "other"
 }

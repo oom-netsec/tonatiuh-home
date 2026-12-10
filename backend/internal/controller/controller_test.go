@@ -50,7 +50,7 @@ func TestOutboundAndRound(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Set("0000.5e00.530a", fakeewc.Row{Reason: "Wrong PSK", Subtracts: "58"})
-	e.Set("0000.5e00.530b", fakeewc.Row{Description: "Vecino", Reason: "Manually excluded", Subtracts: "N/A"})
+	e.Set("0000.5e00.530b", fakeewc.Row{Description: "Neighbor", Reason: "Manually excluded", Subtracts: "N/A"})
 	e.Set("0000.5e00.530c", fakeewc.Row{Reason: "Quién sabe", Subtracts: "quizá"})
 	l, err := s.Read(t.Context())
 	m := map[string]orders.Excluded{}
@@ -60,7 +60,7 @@ func TestOutboundAndRound(t *testing.T) {
 	want := map[string]orders.Excluded{
 		"00:00:5e:00:53:09": {MAC: "00:00:5e:00:53:09", Type: orders.HandToWifi, Brand: brand},
 		"00:00:5e:00:53:0a": {MAC: "00:00:5e:00:53:0a", Type: orders.ControllerWifi},
-		"00:00:5e:00:53:0b": {MAC: "00:00:5e:00:53:0b", Type: orders.HandToWifi, Brand: "Vecino"},
+		"00:00:5e:00:53:0b": {MAC: "00:00:5e:00:53:0b", Type: orders.HandToWifi, Brand: "Neighbor"},
 		"00:00:5e:00:53:0c": {MAC: "00:00:5e:00:53:0c", Type: orders.NotKnowsWifi},
 	}
 	if err != nil || !reflect.DeepEqual(m, want) {
@@ -74,7 +74,7 @@ func TestOutboundAndRound(t *testing.T) {
 	}
 	allowed := map[string]bool{"terminal length 0": true, "configure terminal": true, "end": true, "show wireless exclusionlist": true, "wireless exclusionlist 0000.5e00.5309 description " + brand: true,
 		"no wireless exclusionlist 0000.5e00.5309": true, "wireless client mac-address 0000.5e00.5309 deauthenticate": true}
-	e.With(func(e *fakeewc.Controller) {
+	e.Con(func(e *fakeewc.Controller) {
 		for _, d := range e.Said {
 			if !allowed[d] {
 				t.Errorf("mandó %q", d)
@@ -90,7 +90,7 @@ func TestFingerprint(t *testing.T) {
 	if _, err := Open(t.Context(), c); !errors.Is(err, ErrFingerprint) {
 		t.Fatal(err)
 	}
-	e.With(func(e *fakeewc.Controller) {
+	e.Con(func(e *fakeewc.Controller) {
 		if e.Entered != 0 || len(e.Said) != 0 {
 			t.Error("entró o mandó algo", e.Entered, e.Said)
 		}
@@ -99,7 +99,7 @@ func TestFingerprint(t *testing.T) {
 
 func TestKeyAndConnection(t *testing.T) {
 	e, c := bench(t)
-	e.With(func(e *fakeewc.Controller) { e.Key = nil })
+	e.Con(func(e *fakeewc.Controller) { e.Key = nil })
 	if _, err := Open(t.Context(), c); !errors.Is(err, ErrKey) {
 		t.Error(err)
 	}
@@ -110,14 +110,14 @@ func TestKeyAndConnection(t *testing.T) {
 	if err := os.Chmod(filepath.Join(c.Folder, KeyFile), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if f := c.Missing(); !reflect.DeepEqual(f, []string{"llave"}) {
+	if f := c.Missing(); !reflect.DeepEqual(f, []string{"key"}) {
 		t.Error("una llave que otros leen no vale", f)
 	}
-	if f := (Config{Folder: t.TempDir()}).Missing(); !reflect.DeepEqual(f, []string{"direccion", "usuario", "llave", "huella"}) {
+	if f := (Config{Folder: t.TempDir()}).Missing(); !reflect.DeepEqual(f, []string{"address", "user", "key", "fingerprint"}) {
 		t.Error(f)
 	}
 	for _, d := range []string{"8.8.8.8:22", "equipo:22", "192.168.1.2", "192.168.1.2:0", "192.168.1.2:2222", "127.0.0.1:0"} {
-		if f := (Config{Address: d, Folder: c.Folder}).Missing(); f[0] != "direccion" {
+		if f := (Config{Address: d, Folder: c.Folder}).Missing(); f[0] != "address" {
 			t.Error(d, f)
 		}
 	}
@@ -128,7 +128,7 @@ func TestRejections(t *testing.T) {
 		t.Run(order, func(t *testing.T) {
 			e, c := bench(t)
 			s := open(t, c)
-			e.With(func(e *fakeewc.Controller) {
+			e.Con(func(e *fakeewc.Controller) {
 				e.Denies[order] = "% Invalid input detected at '^' marker."
 			})
 			_, errL := s.Read(t.Context())
@@ -193,12 +193,12 @@ func TestForeignWarning(t *testing.T) {
 	e, c := bench(t)
 	s := open(t, c)
 	enc := "MAC Address   Description   Exclusion Reason   Time Remaining\n"
-	e.With(func(e *fakeewc.Controller) { e.Out = enc + "OTRO#\x01\n0000.5e00.5309 a b N/A\n" })
+	e.Con(func(e *fakeewc.Controller) { e.Out = enc + "OTRO#\x01\n0000.5e00.5309 a b N/A\n" })
 	if l, err := s.Read(t.Context()); !errors.Is(err, ErrUnreadable) {
 		t.Error(l, err)
 	}
 	// y partida en dos, se lee entera
-	e.With(func(e *fakeewc.Controller) {
+	e.Con(func(e *fakeewc.Controller) {
 		e.Out = enc + "0000.5e00.5309 a b N/\x01A\n0000.5e00.530a a b N/A\n"
 	})
 	if l, err := s.Read(t.Context()); err != nil || len(l) != 2 {
@@ -210,7 +210,7 @@ func TestForeignWarning(t *testing.T) {
 func TestNotEnteredToConfigure(t *testing.T) {
 	e, c := bench(t)
 	s := open(t, c)
-	e.With(func(e *fakeewc.Controller) { e.Denies["configure terminal"] = "Enter configuration commands" })
+	e.Con(func(e *fakeewc.Controller) { e.Denies["configure terminal"] = "Enter configuration commands" })
 	if err := s.BlockClient(t.Context(), "00:00:5e:00:53:09", brand); !errors.Is(err, ErrRejects) || len(e.Orders()) != 0 || s.Wrote {
 		t.Error(err, e.Orders())
 	}
@@ -219,11 +219,11 @@ func TestNotEnteredToConfigure(t *testing.T) {
 func TestCuts(t *testing.T) {
 	e, c := bench(t)
 	s := open(t, c)
-	e.With(func(e *fakeewc.Controller) { e.Cuts, e.AlreadyCuts = "wireless exclusionlist", true })
+	e.Con(func(e *fakeewc.Controller) { e.Cuts, e.AlreadyCuts = "wireless exclusionlist", true })
 	if err := s.BlockClient(t.Context(), "00:00:5e:00:53:09", brand); !errors.Is(err, ErrNotAnswers) || !s.Wrote {
 		t.Error(err, s.Wrote)
 	}
-	e.With(func(e *fakeewc.Controller) { e.Cuts, e.Silences = "", "show wireless" })
+	e.Con(func(e *fakeewc.Controller) { e.Cuts, e.Silences = "", "show wireless" })
 	s2 := open(t, c)
 	ctx, end := context.WithCancel(t.Context())
 	end()
@@ -234,7 +234,7 @@ func TestCuts(t *testing.T) {
 
 // Las órdenes de aquí son las del contrato, ni una más.
 func TestContract(t *testing.T) {
-	d, err := os.ReadFile("../../../contrato/bloqueos.yaml")
+	d, err := os.ReadFile("../../../contract/blocks.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,13 +247,13 @@ func TestContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := map[string]string{}
-	for k, or := range x.Orders {
-		m[k] = or.Mode + " " + or.Order
+	for k, o := range x.Orders {
+		m[k] = o.Mode + " " + o.Order
 	}
-	if !reflect.DeepEqual(m, map[string]string{"leer": "exec " + readOrder, "bloquear": "configure " + blockOrder, "desbloquear": "configure " + unblockOrder, "sacar": "exec " + ejectOrder}) {
+	if !reflect.DeepEqual(m, map[string]string{"read": "exec " + readOrder, "block": "configure " + blockOrder, "unblock": "configure " + unblockOrder, "eject": "exec " + ejectOrder}) {
 		t.Error(m)
 	}
-	if !reflect.DeepEqual(x.Session, sessionOrders) || x.Variables["mac"] != macShape.String() || x.Variables["marca"] != brandShape.String() {
+	if !reflect.DeepEqual(x.Session, sessionOrders) || x.Variables["mac"] != macShape.String() || x.Variables["brand"] != brandShape.String() {
 		t.Error(x.Session, x.Variables)
 	}
 }
@@ -281,7 +281,7 @@ func TestUntilJoinsAndCaps(t *testing.T) {
 // Quien acepta la conexión y no saluda no deja nada colgado.
 func TestNotGreets(t *testing.T) {
 	e, c := bench(t)
-	e.With(func(e *fakeewc.Controller) { e.Mute = true })
+	e.Con(func(e *fakeewc.Controller) { e.Mute = true })
 	ctx, end := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer end()
 	ini := time.Now()
@@ -294,7 +294,7 @@ func TestNotGreets(t *testing.T) {
 func TestOtherEco(t *testing.T) {
 	e, c := bench(t)
 	s := open(t, c)
-	e.With(func(e *fakeewc.Controller) { e.OtherEco = true })
+	e.Con(func(e *fakeewc.Controller) { e.OtherEco = true })
 	if _, err := s.Read(t.Context()); !errors.Is(err, ErrUnreadable) {
 		t.Error(err)
 	}

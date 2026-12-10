@@ -165,7 +165,7 @@ func readSnapshot(ctx context.Context, c db.Querier) (*Snapshot, error) {
 		f.Devices = append(f.Devices, e)
 		byID[e.ID] = e
 		return err
-	}, "SELECT "+deviceColumns+" FROM equipos"); err != nil {
+	}, "SELECT "+deviceColumns+" FROM devices"); err != nil {
 		return nil, err
 	}
 	if err := walk(ctx, c, func(r *sql.Rows) error {
@@ -177,7 +177,7 @@ func readSnapshot(ctx context.Context, c db.Querier) (*Snapshot, error) {
 			e.Token = Token{} // una dañada no deja sin inventario
 		}
 		return nil
-	}, "SELECT clave, valor FROM ajustes WHERE substr(clave, 1, ?) = ?", len(tokenKey), tokenKey); err != nil {
+	}, "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?", len(tokenKey), tokenKey); err != nil {
 		return nil, err
 	}
 	if err := walk(ctx, c, func(r *sql.Rows) error {
@@ -186,21 +186,21 @@ func readSnapshot(ctx context.Context, c db.Querier) (*Snapshot, error) {
 			e.Interfaces = append(e.Interfaces, i)
 		}
 		return err
-	}, "SELECT "+interfaceColumns+" FROM interfaces ORDER BY equipo, orden"); err != nil {
+	}, "SELECT "+interfaceColumns+" FROM interfaces ORDER BY device, position"); err != nil {
 		return nil, err
 	}
 	if err := walk(ctx, c, func(r *sql.Rows) error {
 		x, err := scanLink(r)
 		f.Links = append(f.Links, x)
 		return err
-	}, "SELECT "+linkColumns+" FROM enlaces ORDER BY id"); err != nil {
+	}, "SELECT "+linkColumns+" FROM links ORDER BY id"); err != nil {
 		return nil, err
 	}
 	if err := walk(ctx, c, func(r *sql.Rows) error {
 		d, err := scanDiagram(r)
 		f.Diagrams[d.ID] = d
 		return err
-	}, "SELECT "+diagramColumns+" FROM diagramas"); err != nil {
+	}, "SELECT "+diagramColumns+" FROM diagrams"); err != nil {
 		return nil, err
 	}
 	if err := walk(ctx, c, func(r *sql.Rows) error {
@@ -218,11 +218,11 @@ func readSnapshot(ctx context.Context, c db.Querier) (*Snapshot, error) {
 			err = errors.Join(err, json.Unmarshal([]byte(background.String), u.Background))
 		}
 		return err
-	}, "SELECT id, titulo, altura_cm, muros, cuartos, dibujo, ancho_cm, fondo_cm, fondo FROM pisos ORDER BY orden"); err != nil {
+	}, "SELECT id, title, height_cm, wall_segments, rooms, drawing, width_cm, depth_cm, background FROM floors ORDER BY position"); err != nil {
 		return nil, err
 	}
 	var network string
-	err := c.QueryRowContext(ctx, "SELECT valor FROM ajustes WHERE clave = 'red'").Scan(&network)
+	err := c.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = 'network'").Scan(&network)
 	if err == nil {
 		err = json.Unmarshal([]byte(network), &f.Network)
 	}

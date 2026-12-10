@@ -102,7 +102,7 @@ func (c *Center) PublishWithoutWall(typ string, data any) {
 }
 
 // Para dice si le toca a esa sesión: su cuenta o su llave, y si es una pared.
-func (e Event) For(who string, wall bool) bool {
+func (e Event) Para(who string, wall bool) bool {
 	return !(wall && e.never) && (e.only == nil || slices.Contains(e.only, who))
 }
 
@@ -111,7 +111,7 @@ func (c *Center) publish(e Event) {
 	defer c.mu.Unlock()
 	c.n++
 	e.n = c.n
-	if e.typ != "latido" {
+	if e.typ != "heartbeat" {
 		if c.last = append(c.last, e); len(c.last) > saved {
 			c.last = append([]Event{}, c.last[1:]...)
 		}

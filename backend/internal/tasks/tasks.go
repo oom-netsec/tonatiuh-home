@@ -17,9 +17,9 @@ import (
 
 // Clases de tarea.
 const (
-	Backup     = "respaldo"
-	ReadConfig = "leer_config"
-	Light      = "luz"
+	Backup     = "backup"
+	ReadConfig = "read_config"
+	Light      = "light"
 )
 
 var lastsS = map[string]int{Backup: 30, ReadConfig: 30, Light: 10} // lo que suele tardar como mucho
@@ -119,13 +119,13 @@ func (v *Live) Finish(err error, detail string, tt texts.Text) {
 	end := v.r.now().UTC()
 	t.End, t.Step, t.Phase = &end, "", orders.Done
 	if err != nil {
-		t.Phase, detail, tt = orders.Failed, "Error interno", texts.T("error.peticion.interno") // el detalle de lo inesperado va al log, no a una pantalla
-		if f := fault.De(err); f != nil {
+		t.Phase, detail, tt = orders.Failed, "Error interno", texts.T("error.request.internal") // el detalle de lo inesperado va al log, no a una pantalla
+		if f := fault.From(err); f != nil {
 			f = f.Public() // lo ven todas las pantallas
 			detail, tt = f.Message, *f.Text
 		}
 	}
 	t.Detail = detail
-	t.Texts = t.Texts.With("detalle", tt)
+	t.Texts = t.Texts.Con("detail", tt)
 	v.r.notify(t)
 }

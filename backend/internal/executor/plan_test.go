@@ -17,8 +17,8 @@ import (
 	"tonatiuh/backend/internal/texts/catalog"
 )
 
-func planChange(action, value, yes string) orders.PlanChange {
-	c := orders.PlanChange{Line: action, Action: action, Yes: yes}
+func planChange(action, value, si string) orders.PlanChange {
+	c := orders.PlanChange{Line: action, Action: action, Si: si}
 	if value != "" {
 		c.Value = &value
 	}
@@ -26,42 +26,42 @@ func planChange(action, value, yes string) orders.PlanChange {
 }
 
 func three() []orders.PlanChange {
-	return []orders.PlanChange{planChange("descripcion", "PC", ""), planChange("vlan", "10", "1"), planChange("poe_apagar", "", "prendido")}
+	return []orders.PlanChange{planChange("description", "PC", ""), planChange("vlan", "10", "1"), planChange("poe_off", "", "on")}
 }
 
-func (b *bench) plan(or orders.Plan) (orders.PlanState, error) {
+func (b *bench) plan(o orders.Plan) (orders.PlanState, error) {
 	b.t.Helper()
-	if or.ID == "" {
-		or.ID = ids.New()
+	if o.ID == "" {
+		o.ID = ids.New()
 	}
-	if or.Port == "" {
-		or.Port = "Gi0/5"
+	if o.Port == "" {
+		o.Port = "Gi0/5"
 	}
-	if or.PIN == "" {
-		or.PIN = pin
+	if o.PIN == "" {
+		o.PIN = pin
 	}
-	if or.Origin == "" {
-		or.Origin = lan
+	if o.Origin == "" {
+		o.Origin = lan
 	}
-	if or.Part == "" {
-		or.Part = orders.ApplyPart
+	if o.Part == "" {
+		o.Part = orders.ApplyPart
 	}
 	b.read("")
-	if or.Neighbor == nil {
-		or.Neighbor = &orders.Neighbor{Type: "enlace", Name: "PC"}
+	if o.Neighbor == nil {
+		o.Neighbor = &orders.Neighbor{Type: "link", Name: "PC"}
 	}
-	if _, err := b.a.RunPlan(ctx, or); err != nil {
+	if _, err := b.a.RunPlan(ctx, o); err != nil {
 		return orders.PlanState{}, err
 	}
 	b.a.Wait()
-	return b.planState(or.ID)
+	return b.planState(o.ID)
 }
 
 func (b *bench) planState(id string) (orders.PlanState, error) {
 	b.t.Helper()
 	e, err := b.a.PlanState(id)
 	if err == nil && e.Phase != orders.InProgress {
-		if m := catalog.Same(e.Texts, map[string]string{"detalle": e.Detail}); m != nil {
+		if m := catalog.Same(e.Texts, map[string]string{"detail": e.Detail}); m != nil {
 			b.t.Error(m)
 		}
 	}
@@ -104,37 +104,37 @@ func TestPlanRemains(t *testing.T) {
 	if e, err := b.planState(e.ID); err != nil || e.Phase != orders.Done {
 		t.Fatal(e, err)
 	}
-	b.good(req{action: "descripcion", value: text("otra")}) // el turno quedó libre
+	b.good(req{action: "description", value: text("otra")}) // el turno quedó libre
 }
 
 func TestRejectedPlan(t *testing.T) {
 	b := newBench(t)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{"Gi0/8":{"bloquea":["vlan"]},"Gi0/7":{"bloquea":["apagar"]},"Gi0/5":{"bloquea":["apagar"],"aviso":"AP"},"Gi0/9":{"aviso":"cuidado"}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/8":{"blocks":["vlan"]},"Gi0/7":{"blocks":["apagar"]},"Gi0/5":{"blocks":["apagar"],"warning":"AP"},"Gi0/9":{"warning":"cuidado"}}`), 0o600)
 	for name, c := range map[string]struct {
-		or   orders.Plan
+		o    orders.Plan
 		http int
 	}{
-		"prohibido":                    {orders.Plan{Port: "Gi0/8", Changes: three(), Confirmed: true}, 403},
-		"prohibido 3":                  {orders.Plan{Port: "Gi0/7", Changes: three()[:1], Confirmed: true}, 403},
-		"nada":                         {orders.Plan{}, 409},
-		"acción ajena":                 {orders.Plan{Changes: []orders.PlanChange{planChange("bounce", "", "")}}, 400},
-		"guardar":                      {orders.Plan{Changes: []orders.PlanChange{planChange("guardar", "", "")}}, 400},
-		"repetida":                     {orders.Plan{Changes: []orders.PlanChange{three()[0], three()[0]}}, 400},
-		"no se podría regresar":        {orders.Plan{Part: orders.OnPart, Changes: []orders.PlanChange{planChange("prender", "", "apagado")}}, 403},
-		"fuera de orden":               {orders.Plan{Changes: []orders.PlanChange{three()[1], three()[0]}}, 400},
-		"otra parte":                   {orders.Plan{Changes: []orders.PlanChange{planChange("prender", "", "apagado")}}, 400},
-		"parte que no hay":             {orders.Plan{Part: "x", Changes: three()}, 400},
-		"VLAN de antes que no hay":     {orders.Plan{Changes: []orders.PlanChange{planChange("vlan", "10", "77")}}, 400},
-		"descripción que no se repone": {orders.Plan{Changes: []orders.PlanChange{planChange("descripcion", "PC", "Cámara")}}, 400},
-		"sin confirmar":                {orders.Plan{Port: "Gi0/9", Changes: three()[:1]}, 428},
-		"ya no está así":               {orders.Plan{Changes: []orders.PlanChange{three()[0], planChange("vlan", "10", "2")}}, 409},
-		"VLAN que no hay":              {orders.Plan{Changes: []orders.PlanChange{planChange("vlan", "77", "1")}}, 400},
-		"PIN malo":                     {orders.Plan{Changes: three(), PIN: "000000"}, 401},
-		"de fuera":                     {orders.Plan{Changes: three(), Origin: "203.0.113.9"}, 403},
-		"puerto raro":                  {orders.Plan{Port: "Gi0/05", Changes: three()}, 400},
+		"prohibido":                    {o: orders.Plan{Port: "Gi0/8", Changes: three(), Confirmed: true}, http: 403},
+		"prohibido 3":                  {o: orders.Plan{Port: "Gi0/7", Changes: three()[:1], Confirmed: true}, http: 403},
+		"nada":                         {o: orders.Plan{}, http: 409},
+		"acción ajena":                 {o: orders.Plan{Changes: []orders.PlanChange{planChange("bounce", "", "")}}, http: 400},
+		"save":                         {o: orders.Plan{Changes: []orders.PlanChange{planChange("save", "", "")}}, http: 400},
+		"repetida":                     {o: orders.Plan{Changes: []orders.PlanChange{three()[0], three()[0]}}, http: 400},
+		"no se podría regresar":        {o: orders.Plan{Part: orders.OnPart, Changes: []orders.PlanChange{planChange("on", "", "off")}}, http: 403},
+		"fuera de orden":               {o: orders.Plan{Changes: []orders.PlanChange{three()[1], three()[0]}}, http: 400},
+		"otra parte":                   {o: orders.Plan{Changes: []orders.PlanChange{planChange("on", "", "off")}}, http: 400},
+		"parte que no hay":             {o: orders.Plan{Part: "x", Changes: three()}, http: 400},
+		"VLAN de antes que no hay":     {o: orders.Plan{Changes: []orders.PlanChange{planChange("vlan", "10", "77")}}, http: 400},
+		"descripción que no se repone": {o: orders.Plan{Changes: []orders.PlanChange{planChange("description", "PC", "Cámara")}}, http: 400},
+		"sin confirmar":                {o: orders.Plan{Port: "Gi0/9", Changes: three()[:1]}, http: 428},
+		"ya no está así":               {o: orders.Plan{Changes: []orders.PlanChange{three()[0], planChange("vlan", "10", "2")}}, http: 409},
+		"VLAN que no hay":              {o: orders.Plan{Changes: []orders.PlanChange{planChange("vlan", "77", "1")}}, http: 400},
+		"PIN malo":                     {o: orders.Plan{Changes: three(), PIN: "000000"}, http: 401},
+		"de fuera":                     {o: orders.Plan{Changes: three(), Origin: "203.0.113.9"}, http: 403},
+		"puerto raro":                  {o: orders.Plan{Port: "Gi0/05", Changes: three()}, http: 400},
 	} {
-		c.or.Confirmed = name != "sin confirmar"
-		if _, err := b.plan(c.or); code(err) != c.http {
+		c.o.Confirmed = name != "sin confirmar"
+		if _, err := b.plan(c.o); code(err) != c.http {
 			t.Error(name, err)
 		}
 	}
@@ -157,15 +157,15 @@ func TestPlanUndoesOnly(t *testing.T) {
 		react    func(map[string]any, fakeagent.Write) (bool, error)
 		detail   string
 	}{
-		"el switch rechaza el último": {nil, func(_ map[string]any, e fakeagent.Write) (bool, error) {
+		"el switch rechaza el último": {neighbor: nil, react: func(_ map[string]any, e fakeagent.Write) (bool, error) {
 			if strings.HasPrefix(e.OID, poeOid) {
 				return false, errors.New("no")
 			}
 			return false, nil
-		}, "«Cortar PoE» no quedó"},
-		"el enlace no vuelve": {&orders.Neighbor{Type: "enlace", Name: "PC"}, yesFalls(vlanOid+"."+idx(5), 10), "PC no volvió en 60 s"},
-		"el vecino no vuelve": {&orders.Neighbor{Type: "cdp", Name: "NORTE"}, nil, "NORTE no volvió en 120 s"},
-		"la MAC está en otro": {&orders.Neighbor{Type: "mac", Name: "PC", MAC: "00:00:5e:00:53:0a"}, nil, "PC no volvió en 120 s"},
+		}, detail: "«Cortar PoE» no quedó"},
+		"el enlace no vuelve": {neighbor: &orders.Neighbor{Type: "link", Name: "PC"}, react: yesFalls(vlanOid+"."+idx(5), 10), detail: "PC no volvió en 60 s"},
+		"el vecino no vuelve": {neighbor: &orders.Neighbor{Type: "cdp", Name: "NORTE"}, react: nil, detail: "NORTE no volvió en 120 s"},
+		"la MAC está en otro": {neighbor: &orders.Neighbor{Type: "mac", Name: "PC", MAC: "00:00:5e:00:53:0a"}, react: nil, detail: "PC no volvió en 120 s"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newBench(t)
@@ -202,7 +202,7 @@ func TestPlanWithoutWait(t *testing.T) {
 	if e, err := b.plan(orders.Plan{Changes: three()[:1], Neighbor: &orders.Neighbor{Type: "cdp", Name: "NORTE"}, NeighborS: 120}); err != nil || e.Phase != orders.Done || len(b.waits) != 0 {
 		t.Fatalf("%+v %v %v", e, err, b.waits)
 	}
-	if e, err := b.plan(orders.Plan{Port: "Gi0/16", Part: orders.OnPart, Changes: []orders.PlanChange{planChange("prender", "", "apagado")}}); err != nil || e.Phase != orders.Done || b.ag.Value(adminOid+"."+idx(16)) != 1 {
+	if e, err := b.plan(orders.Plan{Port: "Gi0/16", Part: orders.OnPart, Changes: []orders.PlanChange{planChange("on", "", "off")}}); err != nil || e.Phase != orders.Done || b.ag.Value(adminOid+"."+idx(16)) != 1 {
 		t.Fatalf("%+v %v", e, err)
 	}
 }
@@ -252,7 +252,7 @@ func TestToStartNotWrites(t *testing.T) {
 		for _, state := range []string{orders.Tried, orders.Remained, orders.Returned, orders.Pending} {
 			b := newBench(t)
 			e := &orders.PlanState{ID: ids.New(), Port: port, Phase: orders.InProgress, Start: b.clock.now(), Done: []orders.PlanDone{
-				{Line: "descripcion", Action: "descripcion", Before: "", Want: "PC", State: orders.Remained}, {Line: "vlan", Action: "vlan", Before: "1", Want: "10", State: state}}}
+				{Line: "description", Action: "description", Before: "", Want: "PC", State: orders.Remained}, {Line: "vlan", Action: "vlan", Before: "1", Want: "10", State: state}}}
 			if err := b.a.recordPlan(e, true); err != nil {
 				t.Fatal(err)
 			}
@@ -294,8 +294,8 @@ func TestHonestReasons(t *testing.T) {
 	n := 0
 	b.ag.React(func(_ map[string]any, e fakeagent.Write) (bool, error) {
 		if n++; n == 1 { // ya escribió lo primero: el diario deja de poderse escribir
-			os.Remove(filepath.Join(b.dir, "acciones.jsonl"))
-			os.Mkdir(filepath.Join(b.dir, "acciones.jsonl"), 0o700)
+			os.Remove(filepath.Join(b.dir, "actions.jsonl"))
+			os.Mkdir(filepath.Join(b.dir, "actions.jsonl"), 0o700)
 		}
 		return false, nil
 	})
@@ -329,11 +329,11 @@ func (b *bench) read(line string) {
 // M1, D7. El ejecutor decide con lo que él leyó, y hace poco; y niega lo mismo que el núcleo.
 func TestExecutorDecidesWithLive(t *testing.T) {
 	b := newBench(t)
-	or := orders.Plan{ID: ids.New(), Port: "Gi0/5", Part: orders.ApplyPart, Changes: three(), PIN: pin, Origin: lan, Neighbor: &orders.Neighbor{Type: "enlace", Name: "PC"}}
+	o := orders.Plan{ID: ids.New(), Port: "Gi0/5", Part: orders.ApplyPart, Changes: three(), PIN: pin, Origin: lan, Neighbor: &orders.Neighbor{Type: "link", Name: "PC"}}
 	asks := func(what string, http int) {
 		t.Helper()
 		n := len(b.ag.Writes())
-		if _, err := b.a.RunPlan(ctx, or); code(err) != http || len(b.ag.Writes()) != n || strings.Contains(fmt.Sprint(err), "secreta") {
+		if _, err := b.a.RunPlan(ctx, o); code(err) != http || len(b.ag.Writes()) != n || strings.Contains(fmt.Sprint(err), "secreta") {
 			t.Error(what, err)
 		}
 	}
@@ -344,10 +344,10 @@ func TestExecutorDecidesWithLive(t *testing.T) {
 	b.clock.passes(readLasts + time.Second)
 	asks("leída hace mucho", 409)
 	b.read("")
-	b.good(req{action: "descripcion", port: "Gi0/9", value: text("z")})
+	b.good(req{action: "description", port: "Gi0/9", value: text("z")})
 	asks("cambió algo desde que se leyó", 409)
 	time := b.a.time()
-	b.good(req{action: "descripcion", port: "Gi0/9", value: text("y")})
+	b.good(req{action: "description", port: "Gi0/9", value: text("y")})
 	b.a.Read([]byte("interface GigabitEthernet0/5\n description x\nend\n"), time)
 	asks("cambió mientras se leía", 409)
 	b.a.Read([]byte("interface GigabitEthernet0/9\n description x\nend\n"), b.a.time())
@@ -356,7 +356,7 @@ func TestExecutorDecidesWithLive(t *testing.T) {
 
 func TestPlanWithoutJournalNotTouchesNothing(t *testing.T) {
 	b := newBench(t)
-	b.a.c.Journal = filepath.Join(b.dir, "no", "existe")
+	b.a.c.Journal = filepath.Join(b.dir, "no", "exists")
 	if _, err := b.plan(orders.Plan{Changes: three()}); code(err) != 503 || len(b.ag.Writes()) != 0 {
 		t.Fatal(err, b.ag.Writes())
 	}
@@ -377,17 +377,17 @@ func TestBusyPlan(t *testing.T) {
 		}
 		return false, nil
 	})
-	or := orders.Plan{ID: ids.New(), Port: "Gi0/5", Part: orders.ApplyPart, Changes: three(), PIN: pin, Origin: lan, Neighbor: &orders.Neighbor{Type: "enlace", Name: "PC"}}
+	o := orders.Plan{ID: ids.New(), Port: "Gi0/5", Part: orders.ApplyPart, Changes: three(), PIN: pin, Origin: lan, Neighbor: &orders.Neighbor{Type: "link", Name: "PC"}}
 	b.read("")
-	if _, err := b.a.RunPlan(ctx, or); err != nil {
+	if _, err := b.a.RunPlan(ctx, o); err != nil {
 		t.Fatal(err)
 	}
 	<-waitTime
 	if b.a.turn.TryLock() {
 		t.Error("el turno está libre")
 	}
-	f := fault.De(b.a.busy())
-	if f == nil || f.Detail["id"] != or.ID || f.Detail["puerto"] != "Gi0/5" {
+	f := fault.From(b.a.busy())
+	if f == nil || f.Detail["id"] != o.ID || f.Detail["port"] != "Gi0/5" {
 		t.Error(f)
 	}
 	close(loose)
@@ -406,9 +406,9 @@ func TestLiveWithActionInProgress(t *testing.T) {
 		t.Fatal("sin nada en curso sí vale:", err)
 	}
 	a.mu.Lock()
-	a.progress = &orders.State{Action: "apagar"}
+	a.progress = &orders.State{Action: "off"}
 	a.mu.Unlock()
-	if _, err := a.live("Gi0/5"); code(err) != 409 || fault.De(err).Code != "sin_config" {
+	if _, err := a.live("Gi0/5"); code(err) != 409 || fault.From(err).Code != "no_config" {
 		t.Fatal(err)
 	}
 }
@@ -418,11 +418,11 @@ func TestLiveWithActionInProgress(t *testing.T) {
 func TestValidRevertThatWrites(t *testing.T) {
 	b := newBench(t)
 	length := strings.Repeat("ñ", 225) // 450 bytes, no ASCII
-	c := []orders.PlanChange{{Line: "descripcion", Action: "descripcion", Yes: length}}
+	c := []orders.PlanChange{{Line: "description", Action: "description", Si: length}}
 	if _, err := b.plan(orders.Plan{Part: orders.RevertPart, Changes: c}); code(err) != 400 {
 		t.Fatal("descripción sin validar:", err)
 	}
-	c = []orders.PlanChange{{Line: "vlan", Action: "vlan", Yes: " 10"}}
+	c = []orders.PlanChange{{Line: "vlan", Action: "vlan", Si: " 10"}}
 	if _, err := b.plan(orders.Plan{Part: orders.RevertPart, Changes: c}); code(err) != 400 {
 		t.Fatal("vlan sin validar:", err)
 	}

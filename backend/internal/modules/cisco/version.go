@@ -31,15 +31,15 @@ var (
 )
 
 // deDescr saca sistema y versión de lo que dicen los Cisco de sí mismos; vacíos si no se reconoce.
-func fromDescr(t string) (os, version string) {
+func fromDescr(t string) (so, version string) {
 	t, _, _ = strings.Cut(strings.TrimSpace(strings.ReplaceAll(t, "\r", "")), "\n")
-	if os, _, _ = strings.Cut(t, ","); !osShape.MatchString(os) {
-		os = ""
+	if so, _, _ = strings.Cut(t, ","); !osShape.MatchString(so) {
+		so = ""
 	}
 	if m := inDescr.FindStringSubmatch(t); m != nil {
 		version = reading.FromDevice(m[1])
 	}
-	return reading.FromDevice(os), version
+	return reading.FromDevice(so), version
 }
 
 // cuando toca leer la versión: cada 6 h, o en una hora si no se pudo.
@@ -68,7 +68,7 @@ func (s *Switch) version(ctx context.Context) []reading.Version {
 	v := reading.Version{IP: s.Host, Source: reading.BySNMP, Read: s.now().UTC()}
 	if t, err := s.l.Table(ctx, descrSysOid); err == nil && len(t) == 1 {
 		for _, x := range t {
-			v.OS, v.Version = fromDescr(x.Text)
+			v.SO, v.Version = fromDescr(x.Text)
 		}
 	}
 	if classes, err := s.l.Table(ctx, classOid); err == nil {
@@ -94,8 +94,8 @@ func (s *Switch) version(ctx context.Context) []reading.Version {
 
 // Dónde está la versión en el EWC: lo suyo y lo de cada AP, en consultas aparte. Los campos no se han visto en el equipo del dueño: lo que no venga queda vacío.
 var versionQueries = map[string][2]string{
-	"sistema": {"Cisco-IOS-XE-device-hardware-oper:device-hardware-data/device-hardware/device-system-data", "software-version"},
-	"aps":     {"Cisco-IOS-XE-wireless-access-point-oper:access-point-oper-data/capwap-data", "wtp-mac;ip-addr;device-detail/wtp-version;device-detail/static-info/board-data;device-detail/static-info/ap-models/model"},
+	"system": {"Cisco-IOS-XE-device-hardware-oper:device-hardware-data/device-hardware/device-system-data", "software-version"},
+	"aps":    {"Cisco-IOS-XE-wireless-access-point-oper:access-point-oper-data/capwap-data", "wtp-mac;ip-addr;device-detail/wtp-version;device-detail/static-info/board-data;device-detail/static-info/ap-models/model"},
 }
 
 func (e *EWC) host() string {
@@ -111,14 +111,14 @@ func (e *EWC) host() string {
 
 func (e *EWC) versions(ctx context.Context) (l []reading.Version) {
 	t := time.Now().UTC()
-	if d, err := e.get(ctx, versionQueries["sistema"][0], versionQueries["sistema"][1]); err == nil {
+	if d, err := e.get(ctx, versionQueries["system"][0], versionQueries["system"][1]); err == nil {
 		var x map[string]struct {
 			Version string `json:"software-version"`
 		}
 		if json.Unmarshal(d, &x) == nil && len(x) == 1 && e.host() != "" {
-			for _, and := range x {
+			for _, y := range x {
 				v := reading.Version{IP: e.host(), Source: reading.ByRESTCONF, Read: t}
-				v.OS, v.Version = fromDescr(and.Version)
+				v.SO, v.Version = fromDescr(y.Version)
 				l = append(l, v)
 			}
 		}

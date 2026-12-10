@@ -30,7 +30,7 @@ func (s *Server) ListDevices(ctx context.Context, q api.ListDevicesRequestObject
 	if err != nil {
 		return nil, err
 	}
-	bound, searches := or(q.Params.Limit, 100), strings.ToLower(strings.TrimSpace(or(q.Params.Q, "")))
+	bound, searches := o(q.Params.Limit, 100), strings.ToLower(strings.TrimSpace(o(q.Params.Q, "")))
 	role := de(ctx).ses.Role
 	var l []*inventory.Device
 	for _, e := range s.Inventory.Snapshot().Devices {
@@ -60,7 +60,7 @@ func (s *Server) find(id string) (*inventory.Device, error) {
 	if e := s.Inventory.Snapshot().Device(id); e != nil {
 		return e, nil
 	}
-	return nil, fault.NotFound("Ese equipo no existe").T("error.equipo.no_existe")
+	return nil, fault.NotFound("Ese equipo no existe").T("error.device.not_found")
 }
 
 func (s *Server) Device(ctx context.Context, q api.DeviceRequestObject) (api.DeviceResponseObject, error) {
@@ -82,12 +82,12 @@ func (s *Server) CreateDevice(ctx context.Context, q api.CreateDeviceRequestObje
 func (s *Server) EditDevice(ctx context.Context, q api.EditDeviceRequestObject) (api.EditDeviceResponseObject, error) {
 	var n *inventory.New
 	if q.Body.Changes != nil {
-		x := newer(*q.Body.Changes, s.interfaces(ctx, "cambios", "interfaces"))
+		x := newer(*q.Body.Changes, s.interfaces(ctx, "changes", "interfaces"))
 		n = &x
 	}
 	if q.Params.XPin != nil { // Con PIN bueno, cambiar IP, MAC o flujo no quita la contraseña de video; uno malo no cambia nada
 		p := de(ctx)
-		if err := s.Actions.PIN(ctx, *q.Params.XPin, p.ses.User, p.ip, "editarEquipo", "/equipos/"+q.Device); err != nil {
+		if err := s.Actions.PIN(ctx, *q.Params.XPin, p.ses.User, p.ip, "editDevice", "/devices/"+q.Device); err != nil {
 			return nil, err
 		}
 		if n != nil {
@@ -96,9 +96,9 @@ func (s *Server) EditDevice(ctx context.Context, q api.EditDeviceRequestObject) 
 	}
 	e, err := s.Inventory.Edit(ctx, s.actor(ctx), q.Device, q.Body.Revision, n)
 	if err != nil {
-		if f := fault.De(err); f != nil && f.Code == "revision" { // para que se vea la diferencia
+		if f := fault.From(err); f != nil && f.Code == "revision" { // para que se vea la diferencia
 			if x := s.Inventory.Snapshot().Device(q.Device); x != nil {
-				return nil, f.With(map[string]any{"actual": s.device(ctx, x)})
+				return nil, f.Con(map[string]any{"current": s.device(ctx, x)})
 			}
 		}
 		return nil, err
@@ -151,20 +151,20 @@ func (s *Server) SetSecret(ctx context.Context, q api.SetSecretRequestObject) (a
 		return nil, err
 	}
 	if len(e.Streams) == 0 {
-		return nil, fault.Conflict("sin_video", "Ese equipo no tiene video").T("error.equipo.sin_video")
+		return nil, fault.Conflict("no_video", "Ese equipo no tiene video").T("error.device.no_video")
 	}
 	if q.Body.User == "" || q.Body.Password == "" || len(q.Body.User) > 64 || len(q.Body.Password) > 128 {
-		return nil, fault.Invalid("secreto", "Usuario hasta 64 y contraseña hasta 128 caracteres").T("error.equipo.secreto")
+		return nil, fault.Invalid("secret", "Usuario hasta 64 y contraseña hasta 128 caracteres").T("error.device.secret")
 	}
-	if err := s.Collector.Request(ctx, "PUT", "/camaras/"+e.ID+"/secreto", home.Credential{User: q.Body.User, Password: q.Body.Password}, nil); err != nil {
+	if err := s.Collector.Request(ctx, "PUT", "/cameras/"+e.ID+"/secret", home.Credential{User: q.Body.User, Password: q.Body.Password}, nil); err != nil {
 		return nil, noCollector(err)
 	}
 	return api.SetSecret204Response{}, s.Inventory.SetSecret(ctx, s.actor(ctx), e.ID)
 }
 
 func noCollector(err error) error {
-	if f := fault.De(err); f == nil || strings.HasPrefix(f.Code, "firma") {
-		return fault.NotAvailable("recolector", "El recolector no contesta").T("error.recolector.no_contesta")
+	if f := fault.From(err); f == nil || strings.HasPrefix(f.Code, "signature") {
+		return fault.NotAvailable("collector", "El recolector no contesta").T("error.collector.not_answering")
 	}
 	return err
 }
@@ -174,7 +174,7 @@ func revision(r inventory.Revision, role string) (api.Revision, error) {
 	for _, p := range []struct {
 		de *string
 		a  **map[string]any
-	}{{r.Before, &x.Before}, {r.After, &x.After}} {
+	}{{de: r.Before, a: &x.Before}, {de: r.After, a: &x.After}} {
 		if p.de != nil {
 			m := map[string]any{}
 			if err := json.Unmarshal([]byte(*p.de), &m); err != nil {
@@ -192,13 +192,13 @@ func (s *Server) Revisions(ctx context.Context, q api.RevisionsRequestObject) (a
 	if err != nil {
 		return nil, err
 	}
-	bound := or(q.Params.Limit, 100)
-	l, err := s.Inventory.Revisions(ctx, "equipo", q.Device, n, bound+1)
+	bound := o(q.Params.Limit, 100)
+	l, err := s.Inventory.Revisions(ctx, "device", q.Device, n, bound+1)
 	if err != nil {
 		return nil, err
 	}
 	if len(l) == 0 && n == 0 { // un equipo borrado conserva las suyas
-		return nil, fault.NotFound("Ese equipo no existe").T("error.equipo.no_existe")
+		return nil, fault.NotFound("Ese equipo no existe").T("error.device.not_found")
 	}
 	r := api.Revisions200JSONResponse{Data: []api.Revision{}}
 	for i, x := range l {
@@ -207,11 +207,11 @@ func (s *Server) Revisions(ctx context.Context, q api.RevisionsRequestObject) (a
 			r.Next = &c
 			break
 		}
-		and, err := revision(x, de(ctx).ses.Role)
+		y, err := revision(x, de(ctx).ses.Role)
 		if err != nil {
 			return nil, err
 		}
-		r.Data = append(r.Data, and)
+		r.Data = append(r.Data, y)
 	}
 	return r, nil
 }
@@ -263,21 +263,21 @@ func (s *Server) oddAddresses() (l []reports.Finding) {
 	f := s.LiveHub.Snapshot()
 	for _, e := range s.Inventory.Snapshot().Current() {
 		if ip, must := f.OtherIP(e); ip != "" {
-			l = append(l, reports.Finding{Level: "revisar", Rule: "ip_distinta", Object: e.Name, Device: &e.ID, What: "Se ve en otra IP: " + ip + "; debe tener " + must, Review: "La reserva del módem o la IP puesta en el equipo. Se sigue vigilando la que debe tener",
-				Texts: texts.Texts{"que": texts.T("hallazgo.ip_distinta.que", "ip", ip, "debe", must), "revisar": texts.T("hallazgo.ip_distinta.revisar")}})
+			l = append(l, reports.Finding{Level: "review", Rule: "different_ip", Object: e.Name, Device: &e.ID, What: "Se ve en otra IP: " + ip + "; debe tener " + must, Review: "La reserva del módem o la IP puesta en el equipo. Se sigue vigilando la que debe tener",
+				Texts: texts.Texts{"what": texts.T("finding.different_ip.what", "ip", ip, "must", must), "review": texts.T("finding.different_ip.review")}})
 		}
 	}
 	m := s.changedMac()
 	for _, k := range slices.Sorted(maps.Keys(m)) {
-		l = append(l, reports.Finding{Level: "revisar", Rule: "mac_cambiada", Object: m[k].Name, Device: &m[k].ID, What: "Parece que cambió de MAC: " + k + " (privada) usa su IP " + m[k].FixedIP(), Review: "Si es el mismo aparato, pon esa MAC en su ficha o desactiva la MAC privada en él",
-			Texts: texts.Texts{"que": texts.T("hallazgo.mac_cambiada.que", "mac", k, "ip", m[k].FixedIP()), "revisar": texts.T("hallazgo.mac_cambiada.revisar")}})
+		l = append(l, reports.Finding{Level: "review", Rule: "mac_changed", Object: m[k].Name, Device: &m[k].ID, What: "Parece que cambió de MAC: " + k + " (privada) usa su IP " + m[k].FixedIP(), Review: "Si es el mismo aparato, pon esa MAC en su ficha o desactiva la MAC privada en él",
+			Texts: texts.Texts{"what": texts.T("finding.mac_changed.what", "mac", k, "ip", m[k].FixedIP()), "review": texts.T("finding.mac_changed.review")}})
 	}
 	return l
 }
 
 func (s *Server) ListPending(context.Context, api.ListPendingRequestObject) (api.ListPendingResponseObject, error) {
 	if s.readNothing() {
-		return nil, noData("de la red", "error.sin_datos.red")
+		return nil, noData("de la red", "error.no_data.network")
 	}
 	r := api.ListPending200JSONResponse{}
 	changed := s.changedMac()
@@ -325,45 +325,45 @@ func (s *Server) ReplacementPlan(_ context.Context, q api.ReplacementPlanRequest
 	}
 	n, there := s.seen(q.Params.Mac)
 	if !there {
-		return nil, fault.Invalid("mac", "%s no se ha visto en la red", q.Params.Mac).T("error.equipo.no_visto", "mac", q.Params.Mac)
+		return nil, fault.Invalid("mac", "%s no se ha visto en la red", q.Params.Mac).T("error.device.not_seen", "mac", q.Params.Mac)
 	}
-	p := api.Plan{Name: e.Name, Inherits: []string{"nombre", "tipo", "notas", "vigilancia"}, Steps: []string{}}
-	tt := texts.Texts{"hereda.0": texts.T("plan.hereda.nombre"), "hereda.1": texts.T("plan.hereda.tipo"), "hereda.2": texts.T("plan.hereda.notas"), "hereda.3": texts.T("plan.hereda.vigilancia")}
-	inherits := func(yes bool, t string, x texts.Text) {
-		if yes {
-			tt["hereda."+strconv.Itoa(len(p.Inherits))] = x
+	p := api.Plan{Name: e.Name, Inherits: []string{"name", "type", "notes", "monitoring"}, Steps: []string{}}
+	tt := texts.Texts{"inherits.0": texts.T("plan.inherits.name"), "inherits.1": texts.T("plan.inherits.type"), "inherits.2": texts.T("plan.inherits.notes"), "inherits.3": texts.T("plan.inherits.monitoring")}
+	inherits := func(si bool, t string, x texts.Text) {
+		if si {
+			tt["inherits."+strconv.Itoa(len(p.Inherits))] = x
 			p.Inherits = append(p.Inherits, t)
 		}
 	}
-	step := func(yes bool, t string, x texts.Text) {
-		if yes {
-			tt["pasos."+strconv.Itoa(len(p.Steps))] = x
+	step := func(si bool, t string, x texts.Text) {
+		if si {
+			tt["steps."+strconv.Itoa(len(p.Steps))] = x
 			p.Steps = append(p.Steps, t)
 		}
 	}
 	if ip := s.LiveHub.IPOf(e); ip != "" && !strings.HasPrefix(ip, "169.254.") { // esa se la inventa el equipo cuando no hay DHCP
-		step(true, "Si "+ip+" está reservada en el módem, cambia la reserva a la MAC "+n.MAC+"; si es fija en el equipo, ponla en el nuevo.", texts.T("plan.paso.ip", "ip", ip, "mac", n.MAC))
+		step(true, "Si "+ip+" está reservada en el módem, cambia la reserva a la MAC "+n.MAC+"; si es fija en el equipo, ponla en el nuevo.", texts.T("plan.step.ip", "ip", ip, "mac", n.MAC))
 	}
 	vs := s.Series.SeenAll()
 	for _, m := range e.MACs() {
 		if v, there := s.seen(m); there && v.Where != n.Where {
-			goes, nd := s.rawWhere(m, v.Where, vs[m].Last), s.rawWhere(n.MAC, n.Where, vs[n.MAC].Last)
-			a, z := s.tWhere(goes)["donde"], s.tWhere(nd)["donde"]
-			if t := "El anterior estaba en " + goes + " y el nuevo está en " + nd + ": revisa que sea el lugar correcto."; a.Key != "" && z.Key != "" {
-				step(true, t, texts.T("plan.paso.lugar_distinto", "antes", a, "ahora", z))
+			va, nd := s.rawWhere(m, v.Where, vs[m].Last), s.rawWhere(n.MAC, n.Where, vs[n.MAC].Last)
+			a, z := s.tWhere(va)["where"], s.tWhere(nd)["where"]
+			if t := "El anterior estaba en " + va + " y el nuevo está en " + nd + ": revisa que sea el lugar correcto."; a.Key != "" && z.Key != "" {
+				step(true, t, texts.T("plan.step.different_location", "before", a, "now", z))
 			} else {
 				p.Steps = append(p.Steps, t)
 			}
 			break
 		}
 	}
-	inherits(e.Location != nil, "lugar en el plano", texts.T("plan.hereda.lugar"))
-	step(e.Location != nil, "Hereda su lugar en el plano: que quede instalado en el mismo sitio.", texts.T("plan.paso.lugar"))
-	inherits(e.NetworkRole.Presence, "presencia", texts.T("plan.hereda.presencia"))
-	inherits(len(e.Streams) > 0, "video", texts.T("plan.hereda.video"))
-	step(len(e.Streams) > 0, "Vuelve a poner la contraseña de la cámara: la anterior era del otro aparato.", texts.T("plan.paso.video"))
-	inherits(slices.ContainsFunc(f.Links, func(x inventory.Link) bool { return x.A.Device == e.ID || x.B.Device == e.ID }), "enlaces y sitio en el diagrama", texts.T("plan.hereda.enlaces"))
-	step(reading.PrivateMAC(n.MAC), "El nuevo usa MAC privada: desactívala en el equipo o su nombre se perderá cuando cambie.", texts.T("plan.paso.mac_privada"))
+	inherits(e.Location != nil, "lugar en el plano", texts.T("plan.inherits.location"))
+	step(e.Location != nil, "Hereda su lugar en el plano: que quede instalado en el mismo sitio.", texts.T("plan.step.location"))
+	inherits(e.NetworkRole.Presence, "presence", texts.T("plan.inherits.presence"))
+	inherits(len(e.Streams) > 0, "video", texts.T("plan.inherits.video"))
+	step(len(e.Streams) > 0, "Vuelve a poner la contraseña de la cámara: la anterior era del otro aparato.", texts.T("plan.step.video"))
+	inherits(slices.ContainsFunc(f.Links, func(x inventory.Link) bool { return x.A.Device == e.ID || x.B.Device == e.ID }), "enlaces y sitio en el diagrama", texts.T("plan.inherits.links"))
+	step(reading.PrivateMAC(n.MAC), "El nuevo usa MAC privada: desactívala en el equipo o su nombre se perderá cuando cambie.", texts.T("plan.step.private_mac"))
 	p.Texts = inAPI(tt)
 	return api.ReplacementPlan200JSONResponse(p), nil
 }
@@ -381,7 +381,7 @@ func (s *Server) Catalogs(context.Context, api.CatalogsRequestObject) (api.Catal
 }
 
 func (s *Server) Guides(_ context.Context, q api.GuidesRequestObject) (api.GuidesResponseObject, error) {
-	return api.Guides200JSONResponse(s.guides[string(or(q.Params.Language, "en"))]), nil
+	return api.Guides200JSONResponse(s.guides[string(o(q.Params.Language, "en"))]), nil
 }
 
 // ── aparatos ────────────────────────────────────────────────────────────────
@@ -403,7 +403,7 @@ func (s *Server) Bambu(context.Context, api.BambuRequestObject) (api.BambuRespon
 
 // bambu: el equipo y lo último leído. EnLinea exige además que la fuente siga viva.
 func (s *Server) bambu() (e *inventory.Device, d reading.BambuData, rejected bool, err error) {
-	if e, err = s.fromType("impresora3d", "impresora 3D", "error.equipo.no_hay_impresora3d"); err != nil {
+	if e, err = s.fromType("printer3d", "impresora 3D", "error.device.no_printer3d"); err != nil {
 		return nil, d, false, err
 	}
 	for _, f := range s.LiveHub.Sources() {
@@ -411,15 +411,15 @@ func (s *Server) bambu() (e *inventory.Device, d reading.BambuData, rejected boo
 			rejected = f.Error != nil && *f.Error == bambu.ErrRejected.Error()
 			if x := s.LiveHub.Snapshot().Bambu; x != nil {
 				d = *x
-				d.Online = d.Online && f.State != "caido" && !rejected
+				d.Online = d.Online && f.State != "down" && !rejected
 				return e, d, rejected, nil
 			}
 		}
 	}
 	if rejected {
-		return nil, d, true, fault.NotAvailable("sin_datos", "%v", bambu.ErrRejected).T("error.bambu.rechazada")
+		return nil, d, true, fault.NotAvailable("no_data", "%v", bambu.ErrRejected).T("error.bambu.rejected")
 	}
-	return nil, d, false, noData("de la impresora 3D", "error.sin_datos.impresora3d")
+	return nil, d, false, noData("de la impresora 3D", "error.no_data.printer3d")
 }
 
 // BambuAhora en la forma del contrato (también sale por el flujo en vivo).
@@ -434,11 +434,11 @@ func (s *Server) BambuNow() (api.Bambu, error) {
 	}
 	var cover *string
 	if d.Cover {
-		x := "/api/v1/equipos/bambu/portada"
+		x := "/api/v1/devices/bambu/cover"
 		cover = &x
 	}
-	return pass[api.Bambu](map[string]any{"equipo": e.ID, "enLinea": d.Online, "estado": d.State, "avance": d.Progress, "capa": d.Layer, "capas": d.Layers, "restanteS": d.RemainingS, "termina": d.Ends,
-		"tarea": d.Task, "portada": cover, "camara": nil, "boquilla": d.Nozzle, "cama": d.Bed, "luz": d.Light, "ams": d.AMS, "humedadAms": d.AMSHumidity, "errores": errors, "leido": d.Read})
+	return pass[api.Bambu](map[string]any{"device": e.ID, "online": d.Online, "state": d.State, "progress": d.Progress, "layer": d.Layer, "layers": d.Layers, "remainingS": d.RemainingS, "ends": d.Ends,
+		"task": d.Task, "cover": cover, "camera": nil, "nozzle": d.Nozzle, "bed": d.Bed, "light": d.Light, "ams": d.AMS, "amsHumidity": d.AMSHumidity, "errors": errors, "read": d.Read})
 }
 
 func (s *Server) BambuCover(ctx context.Context, _ api.BambuCoverRequestObject) (api.BambuCoverResponseObject, error) {
@@ -447,12 +447,12 @@ func (s *Server) BambuCover(ctx context.Context, _ api.BambuCoverRequestObject) 
 		return nil, err
 	}
 	if !d.Cover {
-		return nil, fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.sin_portada")
+		return nil, fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.no_cover")
 	}
 	ctx, end := context.WithTimeout(ctx, 30*time.Second)
 	defer end()
 	var img []byte
-	if err := s.Collector.Request(ctx, "GET", "/bambu/portada", nil, &img); err != nil {
+	if err := s.Collector.Request(ctx, "GET", "/bambu/cover", nil, &img); err != nil {
 		return nil, noCollector(err)
 	}
 	return api.BambuCover200ImagepngResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img))}, nil
@@ -465,20 +465,20 @@ func (s *Server) BambuLight(ctx context.Context, q api.BambuLightRequestObject) 
 		return nil, err
 	}
 	if !d.Online {
-		return nil, fault.Conflict("desconectada", "La impresora 3D está desconectada").T("error.bambu.desconectada")
+		return nil, fault.Conflict("disconnected", "La impresora 3D está desconectada").T("error.bambu.disconnected")
 	}
 	p := de(ctx)
 	return api.BambuLight204Response{}, s.Actions.Light(ctx, q.Body.On, d.Light, p.ses.User, p.ip, e.ID, e.Name)
 }
 
 func (s *Server) Printer(context.Context, api.PrinterRequestObject) (api.PrinterResponseObject, error) {
-	e, err := s.fromType("impresora", "impresora", "error.equipo.no_hay_impresora")
+	e, err := s.fromType("printer", "printer", "error.device.no_printer")
 	if err != nil {
 		return nil, err
 	}
 	d := s.LiveHub.Snapshot().Printer
 	if d == nil {
-		return nil, noData("de la impresora", "error.sin_datos.impresora")
+		return nil, noData("de la impresora", "error.no_data.printer")
 	}
 	// en línea = contesta; detenida o sin papel es otra cosa (eso va en su estado)
 	sources := map[string]string{}
@@ -486,54 +486,54 @@ func (s *Server) Printer(context.Context, api.PrinterRequestObject) (api.Printer
 		sources[f.ID] = f.State
 	}
 	online := sources[reading.Printer] == "ok"
-	if x, there := s.LiveHub.Snapshot().Probes[e.ID]; there && sources[reading.Probes] != "caido" {
+	if x, there := s.LiveHub.Snapshot().Probes[e.ID]; there && sources[reading.Probes] != "down" {
 		online = x.OK
 	}
-	return pass[api.Printer200JSONResponse](map[string]any{"equipo": e.ID, "estado": d.State, "enLinea": online, "tintas": d.Inks})
+	return pass[api.Printer200JSONResponse](map[string]any{"device": e.ID, "state": d.State, "online": online, "inks": d.Inks})
 }
 
 func (s *Server) Computers(context.Context, api.ComputersRequestObject) (api.ComputersResponseObject, error) {
 	r, f := api.Computers200JSONResponse{}, s.LiveHub.Snapshot()
 	for _, e := range s.Inventory.Snapshot().Current() {
 		_, withAgent := f.Agents[e.ID]
-		if !withAgent && e.Rule() != "computadora" && (e.NetworkRole.Rule != nil || e.Type != "computadora") { // el alta de la interfaz no pone regla
+		if !withAgent && e.Rule() != "computer" && (e.NetworkRole.Rule != nil || e.Type != "computer") { // el alta de la interfaz no pone regla
 			continue
 		}
 		x := api.Computer{Device: uid(e.ID)}
 		if d, there := f.PC(e); there {
 			x.Cpu, x.Ram, x.Disk, x.UptimeH, x.Ssh, x.Read = f32(d.CPU), f32(d.RAM), f32(d.Disk), f32(d.OnH), d.SSH, notZero(d.Read)
 			disks := make([]struct {
-				Name string   `json:"nombre"`
+				Name string   `json:"name"`
 				Pct  *float32 `json:"pct"`
 			}, len(d.Disks))
-			for i, and := range d.Disks {
-				disks[i].Name, disks[i].Pct = and.Name, f32(and.Pct)
+			for i, y := range d.Disks {
+				disks[i].Name, disks[i].Pct = y.Name, f32(y.Pct)
 			}
 			x.Disks = &disks
 		}
 		if d, there := f.Agent(e); there { // lo del agente va sobre lo de la PC por MQTT
 			x.Cpu, x.Ram, x.UptimeH, x.Read, x.Patches, x.PatchesCheckedAt = f32(d.CPU), f32(d.RAM), f32(d.OnH), notZero(d.Read), d.Patches, d.ReviewedPatches
-			if d.OS != "" {
-				x.Os = &d.OS
+			if d.SO != "" {
+				x.Os = &d.SO
 			}
 			disks := make([]struct {
-				Name string   `json:"nombre"`
+				Name string   `json:"name"`
 				Pct  *float32 `json:"pct"`
 			}, len(d.Disks))
-			for i, and := range d.Disks {
-				disks[i].Name, disks[i].Pct = and.Name, f32(and.Pct)
+			for i, y := range d.Disks {
+				disks[i].Name, disks[i].Pct = y.Name, f32(y.Pct)
 			}
 			x.Disks = &disks
 			var services []struct {
-				Active bool   `json:"activo"`
-				Name   string `json:"nombre"`
+				Active bool   `json:"active"`
+				Name   string `json:"name"`
 			}
-			for _, and := range d.Services {
-				if slices.Contains(e.Token.Services, and.Name) {
+			for _, y := range d.Services {
+				if slices.Contains(e.Token.Services, y.Name) {
 					services = append(services, struct {
-						Active bool   `json:"activo"`
-						Name   string `json:"nombre"`
-					}{and.Active, and.Name})
+						Active bool   `json:"active"`
+						Name   string `json:"name"`
+					}{Active: y.Active, Name: y.Name})
 				}
 			}
 			if d.Services != nil {
@@ -547,26 +547,26 @@ func (s *Server) Computers(context.Context, api.ComputersRequestObject) (api.Com
 
 // RouterTplink: sus clientes son las MAC que el switch aprendió por su puerto, sin contarlo a él.
 func (s *Server) RouterTplink(context.Context, api.RouterTplinkRequestObject) (api.RouterTplinkResponseObject, error) {
-	e, err := s.fromType("router", "router", "error.equipo.no_hay_router")
+	e, err := s.fromType("router", "router", "error.device.no_router")
 	if err != nil {
 		return nil, err
 	}
 	if s.LiveHub.Snapshot().Switch == nil {
-		return nil, noData("del switch", "error.sin_datos.switch")
+		return nil, noData("del switch", "error.no_data.switch")
 	}
 	state, _ := s.LiveHub.State(e.ID)
-	r := api.RouterTplink200JSONResponse{Device: uid(e.ID), Online: state == "ok" || state == "aviso"}
+	r := api.RouterTplink200JSONResponse{Device: uid(e.ID), Online: state == "ok" || state == "warning"}
 	theirs := e.MACs()
 	for _, p := range s.LiveHub.Snapshot().Ports() {
-		n, is := 0, false
+		n, es := 0, false
 		for _, m := range p.MACs {
 			if slices.Contains(theirs, m.MAC) {
-				is = true
+				es = true
 			} else {
 				n++
 			}
 		}
-		if is {
+		if es {
 			r.Clients = &n
 		}
 	}
@@ -575,7 +575,7 @@ func (s *Server) RouterTplink(context.Context, api.RouterTplinkRequestObject) (a
 
 // historia de unas MAC en la forma del contrato. Vacía, con primera y última nulas, si nunca se han visto.
 func (s *Server) history(ctx context.Context, macs []string, days *int) (api.Record, error) {
-	r := api.Record{Days: or(days, 7)}
+	r := api.Record{Days: o(days, 7)}
 	x, err := s.statusReport().Record(ctx, macs, r.Days)
 	if err != nil {
 		return r, err
@@ -589,10 +589,10 @@ func (s *Server) history(ctx context.Context, macs []string, days *int) (api.Rec
 	r.PerHour, r.Hops, r.Exits, r.Ips, r.Ports = x.ByHour[:], x.Jumps, x.Exits, x.IPs, x.Ports
 	if v := x.Signal; v != nil {
 		r.Signal = &struct {
+			Avg float32 `json:"avg"`
 			Max float32 `json:"max"`
 			Min float32 `json:"min"`
-			Avg float32 `json:"prom"`
-		}{float32(v.Max), float32(v.Min), float32(v.Avg)}
+		}{Max: float32(v.Max), Min: float32(v.Min), Avg: float32(v.Avg)}
 	}
 	return r, nil
 }
@@ -610,7 +610,7 @@ func (s *Server) Record(ctx context.Context, q api.RecordRequestObject) (api.Rec
 func (s *Server) MacRecord(ctx context.Context, q api.MacRecordRequestObject) (api.MacRecordResponseObject, error) {
 	r, err := s.history(ctx, []string{q.Mac}, q.Params.Days)
 	if err == nil && r.First == nil {
-		err = fault.NotFound("Eso nunca se ha visto en la red").T("error.equipo.nunca_visto")
+		err = fault.NotFound("Eso nunca se ha visto en la red").T("error.device.never_seen")
 	}
 	if err != nil {
 		return nil, err

@@ -61,14 +61,14 @@ func (b Base) Record(ctx context.Context, macs []string, days int) (*Record, err
 			}
 			if x := float64(t.RSSI); t.WithSignal() {
 				if r.Signal == nil {
-					r.Signal = &struct{ Min, Avg, Max float64 }{x, 0, x}
+					r.Signal = &struct{ Min, Avg, Max float64 }{Min: x, Avg: 0, Max: x}
 				}
 				r.Signal.Min, r.Signal.Max = min(r.Signal.Min, x), max(r.Signal.Max, x)
 				total, sum = total+float64(s), sum+float64(s)*x
 			}
 			b.byHours(max(t.Since, ini), min(t.Until+series.EveryReading, end+series.EveryReading), &hour)
 		}
-		ev, err := b.S.Events(ctx, series.EventsFilter{Since: ini, Objects: []string{m}, Types: []string{"roaming", "desconecta"}})
+		ev, err := b.S.Events(ctx, series.EventsFilter{Since: ini, Objects: []string{m}, Types: []string{"roaming", "disconnected"}})
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +117,7 @@ func byValue(m map[string]int64) []string {
 	for k := range m {
 		r = append(r, k)
 	}
-	slices.SortFunc(r, func(x, and string) int { return cmp.Or(cmp.Compare(m[and], m[x]), cmp.Compare(x, and)) })
+	slices.SortFunc(r, func(x, y string) int { return cmp.Or(cmp.Compare(m[y], m[x]), cmp.Compare(x, y)) })
 	return r
 }
 
@@ -155,17 +155,17 @@ func (b Base) aDay(ctx context.Context, t time.Time) (Day, error) {
 		h := time.Unix(when, 0).In(b.Timezone).Format("15:04")
 		d.MaxClients, d.MaxHour = n, &h
 	}
-	ev, err := b.S.Events(ctx, series.EventsFilter{Since: ini, Until: end - 1, Types: []string{"nuevo", "roaming", "puerto"}})
+	ev, err := b.S.Events(ctx, series.EventsFilter{Since: ini, Until: end - 1, Types: []string{"new", "roaming", "port"}})
 	if err != nil {
 		return d, err
 	}
 	for _, e := range ev {
 		switch {
-		case e.Type == "nuevo":
+		case e.Type == "new":
 			d.New++
 		case e.Type == "roaming":
 			d.Jumps++
-		case text(e.A) == "abajo":
+		case text(e.A) == "down":
 			d.PortsOutages++
 		}
 	}
@@ -192,12 +192,12 @@ func (b Base) aDay(ctx context.Context, t time.Time) (Day, error) {
 
 // pico de clientes Wi-Fi sumando todos los AP.
 func (b Base) peak(ctx context.Context, ini, end int64) (int, int64, error) {
-	keys, err := b.S.KeysOf(ctx, "ap.*.clientes", ini)
+	keys, err := b.S.KeysOf(ctx, "ap.*.clients", ini)
 	if err != nil {
 		return 0, 0, err
 	}
 	for _, k := range b.S.Keys() {
-		if len(k) > 12 && k[:3] == "ap." && k[len(k)-9:] == ".clientes" && !slices.Contains(keys, k) {
+		if len(k) > 12 && k[:3] == "ap." && k[len(k)-9:] == ".clients" && !slices.Contains(keys, k) {
 			keys = append(keys, k)
 		}
 	}
@@ -285,13 +285,13 @@ func (a accumulated) period(name string) (Period, bool) {
 	if s == 0 {
 		return Period{}, false
 	}
-	p := Period{Name: name, Minutes: int(math.Round(s / 60)), NoInternet: int(math.Round((s - a.sum["net.internet"]) / 60)), ByProvider: int(math.Round(a.sum["net.proveedor_falla"] / 60)),
-		Availability: round(100*a.sum["net.internet"]/s, 100), Latency: a.avg("net.latencia"), Download: a.avg("net.bajada"), Upload: a.avg("net.subida")}
+	p := Period{Name: name, Minutes: int(math.Round(s / 60)), NoInternet: int(math.Round((s - a.sum["net.internet"]) / 60)), ByProvider: int(math.Round(a.sum["net.provider_outage"] / 60)),
+		Availability: round(100*a.sum["net.internet"]/s, 100), Latency: a.avg("net.latency"), Download: a.avg("net.download"), Upload: a.avg("net.upload")}
 	p.InHome = max(0, p.NoInternet-p.ByProvider)
 	return p, true
 }
 
-var providerKeys = []string{"net.internet", "net.proveedor_falla", "net.latencia", "net.bajada", "net.subida"}
+var providerKeys = []string{"net.internet", "net.provider_outage", "net.latency", "net.download", "net.upload"}
 
 // Proveedor: calidad por día (30 días, crudo) y por mes (6 meses, por hora), de lo más nuevo a lo más viejo.
 func (b Base) Provider(ctx context.Context) (days, months []Period, err error) {
@@ -372,10 +372,10 @@ func (b Base) outagesInDays(l []series.Outage, since int64, segments map[string]
 				}
 				seg, good = lasts, lasts
 			}
-			_, provider := cruce("net.proveedor_falla", a, z)
+			_, provider := cruce("net.provider_outage", a, z)
 			d.seg["net.internet"] += max(0, lasts-seg)
 			d.sum["net.internet"] -= good
-			d.sum["net.proveedor_falla"] += max(0, lasts-provider)
+			d.sum["net.provider_outage"] += max(0, lasts-provider)
 			a = z
 		}
 	}
@@ -388,7 +388,7 @@ func (b Base) outagesByHour(l []series.Outage, hours map[string][]series.Hour, p
 	for _, h := range hours["net.internet"] {
 		measured[day(h.TS)], network[h.TS] = true, h
 	}
-	for _, h := range hours["net.proveedor_falla"] {
+	for _, h := range hours["net.provider_outage"] {
 		provider[h.TS] = h.Avg * float64(h.Seconds)
 	}
 	down := map[int64]float64{}
@@ -415,7 +415,7 @@ func (b Base) outagesByHour(l []series.Outage, hours map[string][]series.Hour, p
 		}
 		m.seg["net.internet"] += min(missing, free)
 		m.sum["net.internet"] -= max(0, missing-free)
-		m.sum["net.proveedor_falla"] += max(0, s-provider[h])
+		m.sum["net.provider_outage"] += max(0, s-provider[h])
 	}
 }
 
@@ -443,7 +443,7 @@ func (b Base) Power(ctx context.Context, ports []reading.Port) (total PoEPort, h
 	if gaps, err = b.S.Gaps(ctx, ini, b.now()+1, grace, "sw.poe_w"); err != nil {
 		return
 	}
-	h, err := b.S.HoursOf(ctx, "sw.Gi*.poe_uso_w", ini)
+	h, err := b.S.HoursOf(ctx, "sw.Gi*.poe_used_w", ini)
 	if err != nil {
 		return
 	}
@@ -456,7 +456,7 @@ func (b Base) Power(ctx context.Context, ports []reading.Port) (total PoEPort, h
 		if x.Avg == 0 {
 			continue
 		}
-		n := k[len("sw.") : len(k)-len(".poe_uso_w")]
+		n := k[len("sw.") : len(k)-len(".poe_used_w")]
 		e := PoEPort{Port: n, Watts: round(x.Avg, 10), KWhMonth: month(x.Avg)}
 		if p := portOf(ports, n); p != nil {
 			e.Description = p.Description
@@ -473,7 +473,7 @@ func (b Base) Power(ctx context.Context, ports []reading.Port) (total PoEPort, h
 type SnapshotPort struct {
 	Port, Description, State string
 	Mbps                     int
-	In, Out                  *int64
+	Entrance, Out            *int64
 }
 
 const near = 150 // s: si no hay lectura así de cerca, no se inventa nada
@@ -483,14 +483,14 @@ func (b Base) Snapshot(ctx context.Context, ts int64, ports []reading.Port) (cli
 	if clients, when, err = b.S.ClientsIn(ctx, ts, near); err != nil {
 		return
 	}
-	ev, err := b.S.Events(ctx, series.EventsFilter{Since: ts + 1, Types: []string{"puerto", "velocidad"}, Ascending: true})
+	ev, err := b.S.Events(ctx, series.EventsFilter{Since: ts + 1, Types: []string{"port", "speed"}, Ascending: true})
 	if err != nil {
 		return
 	}
 	before := map[string]string{} // valor justo antes de su primer evento posterior
 	for _, e := range ev {
 		if k := e.Type + e.Object; before[k] == "" {
-			before[k] = text(e.De)
+			before[k] = text(e.From)
 		}
 	}
 	tr, err := b.S.PortsIn(ctx, ts, near)
@@ -503,16 +503,16 @@ func (b Base) Snapshot(ctx context.Context, ts int64, ports []reading.Port) (cli
 	}
 	for _, p := range ports {
 		x := SnapshotPort{Port: p.Port, Description: p.Description, State: p.State}
-		if v := before["puerto"+p.Port]; v != "" {
+		if v := before["port"+p.Port]; v != "" {
 			x.State = v
 		}
-		if x.State == "arriba" {
+		if x.State == "up" {
 			x.Mbps = p.Mbps
-			if v, e := strconv.Atoi(before["velocidad"+p.Port]); e == nil && v > 0 {
+			if v, e := strconv.Atoi(before["speed"+p.Port]); e == nil && v > 0 {
 				x.Mbps = v
 			}
 			if t, there := tr[p.Port]; there {
-				x.In, x.Out = &t.InBps, &t.OutBps
+				x.Entrance, x.Out = &t.InBps, &t.OutBps
 			}
 		}
 		exits = append(exits, x)

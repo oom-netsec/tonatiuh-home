@@ -32,15 +32,15 @@ const ByConfigMinute = 60
 
 // Mensaje es un renglón guardado.
 type Message struct {
-	Received string `json:"recibido"`
-	Device   string `json:"equipo"`
+	Received string `json:"received"`
+	Device   string `json:"device"`
 	IP       string `json:"ip"`
-	Facility string `json:"facilidad"`
-	Severity int    `json:"severidad"`
-	Level    string `json:"nivel"`
+	Facility string `json:"facility"`
+	Severity int    `json:"severity"`
+	Level    string `json:"level"`
 	Cisco    string `json:"cisco"`
-	Text     string `json:"texto"`
-	Raw      string `json:"crudo"`
+	Text     string `json:"text"`
+	Raw      string `json:"raw"`
 }
 
 // Cuando se recibió; cero si el renglón está dañado.

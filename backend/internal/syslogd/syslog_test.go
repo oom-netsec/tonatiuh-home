@@ -64,8 +64,8 @@ func receive(t *testing.T, orders reading.Orders, now func() time.Time, f func(n
 
 func TestReceiverOnlySenders(t *testing.T) {
 	today := time.Date(2026, 11, 20, 12, 0, 0, 0, time.Local)
-	or := reading.Orders{Senders: []reading.Sender{{IP: "127.0.0.1", Name: "switch"}}}
-	d, _ := receive(t, or, func() time.Time { return today }, func(c net.Conn) {
+	o := reading.Orders{Senders: []reading.Sender{{IP: "127.0.0.1", Name: "switch"}}}
+	d, _ := receive(t, o, func() time.Time { return today }, func(c net.Conn) {
 		for range 400 {
 			fmt.Fprint(c, "<189>%LINK-3-UPDOWN: Interface GigabitEthernet0/5, changed state to up") // CONFIG_I no cuenta en el cupo
 		}
@@ -78,8 +78,8 @@ func TestReceiverOnlySenders(t *testing.T) {
 	if err != nil || len(m) != strings.Count(string(b), "\n") || m[0].Device != "switch" {
 		t.Fatal(len(m), err)
 	}
-	for _, or := range []reading.Orders{{}, {Senders: []reading.Sender{{IP: "192.0.2.9", Name: "otro"}}}, {Senders: []reading.Sender{{IP: "127.0.0.1", Name: "../fuera"}}}} {
-		d, _ := receive(t, or, time.Now, func(c net.Conn) { fmt.Fprint(c, "<189>x") })
+	for _, o := range []reading.Orders{{}, {Senders: []reading.Sender{{IP: "192.0.2.9", Name: "other"}}}, {Senders: []reading.Sender{{IP: "127.0.0.1", Name: "../fuera"}}}} {
+		d, _ := receive(t, o, time.Now, func(c net.Conn) { fmt.Fprint(c, "<189>x") })
 		if l, _ := os.ReadDir(d); len(l) != 0 {
 			t.Fatal("guardó de un desconocido", l)
 		}
@@ -154,7 +154,7 @@ func TestSortAndCompressedRead(t *testing.T) {
 		t.Fatal("borró lo ajeno")
 	}
 	m, err := Between(ctx, d, old.Add(-time.Hour), today.Add(time.Hour), "A-6-B")
-	if err != nil || len(m) != 15 || m[0].Text != "viejo" || m[14].Text != "hoy" {
+	if err != nil || len(m) != 15 || m[0].Text != "old" || m[14].Text != "today" {
 		t.Fatal(len(m), err)
 	}
 	if err := sortItems(d, today, 1, true); err != nil {
@@ -201,7 +201,7 @@ func TestRecentPage(t *testing.T) {
 	}
 	for i := 1; i < len(all); i++ {
 		if all[i].When().After(all[i-1].When()) {
-			t.Fatal("orden")
+			t.Fatal("order")
 		}
 	}
 	if m, _, _ := Recent(ctx, d, today.Add(time.Hour), Request{Sender: "ewc", MaxSev: 6, Limit: 100, Days: 1}); len(m) != 10 {
@@ -225,7 +225,7 @@ func TestAHugeLineNotHidesRest(t *testing.T) {
 		b.WriteString(strings.Repeat("x", 2*maxLine) + "A-6-B\n")
 	}
 	os.WriteFile(r, []byte(b.String()), 0o640)
-	if m, err := Between(ctx, d, today.Add(-time.Hour), today.Add(time.Hour), "A-6-B"); err != nil || len(m) != 3 || m[2].Text != "dos" {
+	if m, err := Between(ctx, d, today.Add(-time.Hour), today.Add(time.Hour), "A-6-B"); err != nil || len(m) != 3 || m[2].Text != "two" {
 		t.Fatal(len(m), err)
 	}
 }
@@ -243,7 +243,7 @@ func TestLastOfADayLengthExits(t *testing.T) {
 	}
 	f.Write(append(j, '\n'))
 	f.Close()
-	if m, _, err := Recent(ctx, d, today.Add(21*time.Hour), Request{MaxSev: 6, Limit: 1, Days: 1}); err != nil || m[0].Text != "ultima" {
+	if m, _, err := Recent(ctx, d, today.Add(21*time.Hour), Request{MaxSev: 6, Limit: 1, Days: 1}); err != nil || m[0].Text != "last" {
 		t.Fatal(m, err)
 	}
 }

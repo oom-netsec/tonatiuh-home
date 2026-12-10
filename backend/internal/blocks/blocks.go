@@ -22,8 +22,8 @@ import (
 )
 
 const (
-	keyName   = "bloqueo " // en ajustes, con su id: sin tabla nueva
-	maximum   = 200        // los que se recuerdan
+	keyName   = "block " // en ajustes, con su id: sin tabla nueva
+	maximum   = 200      // los que se recuerdan
 	probe     = 500 * time.Millisecond
 	notKnows  = 50 * time.Second        // cuánto se espera antes de creer que el ejecutor no lo recibió
 	patience  = 1500 * time.Millisecond // lo que espera quien mira
@@ -37,10 +37,10 @@ const AdminOnly = auditlog.AdminOnly
 // Cambio con lo que solo sabe el núcleo.
 type Change struct {
 	orders.WifiChange
-	Name   *string `json:"nombre"`
-	Reason string  `json:"motivo"`
-	Who    string  `json:"quien"`
-	Since  string  `json:"desde"`
+	Name   *string `json:"name"`
+	Reason string  `json:"reason"`
+	Who    string  `json:"who"`
+	Since  string  `json:"since"`
 }
 
 // Servicio de bloqueos.
@@ -64,7 +64,7 @@ type Service struct {
 	known       time.Time
 	bad         error
 	asks        chan struct{} // se cierra al contestar; nulo: nadie pregunta
-	no          bool          // a alguien se le contestó sin esperar
+	sin         bool          // a alguien se le contestó sin esperar
 	fingerprint bool          // la última vez la huella no era
 	waitTime    time.Duration
 }
@@ -81,7 +81,7 @@ func (s *Service) Wait() { s.live.Wait() }
 func (s *Service) View(ctx context.Context, read bool) (w orders.Wifi, err error) {
 	rpath := "/wifi"
 	if !read {
-		rpath += "/puesto"
+		rpath += "/set"
 	}
 	if err := s.ac.Ask(ctx, rpath, &w); err != nil || !read {
 		return w, err
@@ -102,11 +102,11 @@ func (s *Service) Recent(ctx context.Context) (orders.Wifi, error) {
 			_, err := s.View(c, true)
 			s.mu.Lock()
 			s.bad, s.asks = err, nil
-			no := s.no
-			s.no = false
+			sin := s.sin
+			s.sin = false
 			s.mu.Unlock()
 			close(ready)
-			if no && err == nil {
+			if sin && err == nil {
 				s.List()
 			}
 		})
@@ -125,17 +125,17 @@ func (s *Service) Recent(ctx context.Context) (orders.Wifi, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.no = s.no || late && s.asks != nil
+	s.sin = s.sin || late && s.asks != nil
 	if s.knows != nil && (!late && s.bad == nil || late && s.now().Sub(s.known) < current) {
 		return *s.knows, nil
 	}
-	if f := fault.De(s.bad); f != nil && f.HTTP == 503 {
+	if f := fault.From(s.bad); f != nil && f.HTTP == 503 {
 		return orders.Wifi{}, f
 	}
 	if late && s.bad == nil {
-		return orders.Wifi{}, fault.NotAvailable("sin_datos", "Aún no hay lectura del Wi-Fi").T("error.sin_datos.wifi")
+		return orders.Wifi{}, fault.NotAvailable("no_data", "Aún no hay lectura del Wi-Fi").T("error.no_data.wifi")
 	}
-	return orders.Wifi{}, fault.NotAvailable("ejecutor", "El ejecutor no contesta").T("error.ejecutor.no_contesta")
+	return orders.Wifi{}, fault.NotAvailable("executor", "El ejecutor no contesta").T("error.executor.not_answering")
 }
 
 // mirar si la lista o la huella cambiaron.
@@ -164,16 +164,16 @@ func (s *Service) watch(ctx context.Context, w orders.Wifi) {
 		s.List()
 	}
 	if newOne {
-		if err := s.bit.Append(context.WithoutCancel(ctx), auditlog.AuditEntry{Who: "sistema", What: "wifi: huella del controlador", Detail: "La huella SSH del controlador no es la guardada: no se le manda nada"}); err != nil {
+		if err := s.bit.Append(context.WithoutCancel(ctx), auditlog.AuditEntry{Who: "system", What: "wifi: controller fingerprint", Detail: "La huella SSH del controlador no es la guardada: no se le manda nada"}); err != nil {
 			s.log.Error("huella del controlador sin anotar", "error", err)
 		}
 	}
 }
 
 // Cambiar pide uno. Regresa en cuanto el ejecutor lo acepta.
-func (s *Service) Change(ctx context.Context, or orders.Block, name *string, reason, who string) (Change, error) {
-	or.ID = ids.New()
-	c := Change{WifiChange: orders.WifiChange{ID: or.ID, Action: or.Action, MAC: or.MAC, Phase: orders.InProgress, Start: s.now().UTC()}, Name: name, Reason: reason, Who: who, Since: or.Origin}
+func (s *Service) Change(ctx context.Context, o orders.Block, name *string, reason, who string) (Change, error) {
+	o.ID = ids.New()
+	c := Change{WifiChange: orders.WifiChange{ID: o.ID, Action: o.Action, MAC: o.MAC, Phase: orders.InProgress, Start: s.now().UTC()}, Name: name, Reason: reason, Who: who, Since: o.Origin}
 	// se anota antes de pedirlo: si el núcleo muere a la mitad, se sabe que existió
 	if err := s.b.Tx(ctx, func(tx db.Querier) error {
 		if err := s.set(ctx, tx, c); err != nil {
@@ -184,20 +184,20 @@ func (s *Service) Change(ctx context.Context, or orders.Block, name *string, rea
 		return c, err
 	}
 	x := orders.WifiChange{}
-	err := s.ac.Call(ctx, "POST", "/wifi", or, &x)
+	err := s.ac.Call(ctx, "POST", "/wifi", o, &x)
 	ctx = context.WithoutCancel(ctx)
 	if errors.Is(err, actions.ErrUnknownKnows) { // pudo aceptarlo: se pregunta
 		s.follow(c)
-		return c, fault.NotAvailable("ejecutor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.ejecutor.no_se_sabe").With(map[string]any{"cambio": c.ID})
+		return c, fault.NotAvailable("executor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.executor.unknown").Con(map[string]any{"change": c.ID})
 	}
 	if err != nil {
 		return c, errors.Join(err, s.b.Tx(ctx, func(tx db.Querier) error {
-			_, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE clave = ?", keyName+c.ID)
+			_, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", keyName+c.ID)
 			return err
 		}))
 	}
 	c.WifiChange = x
-	if err := s.bit.Append(ctx, s.auditEntry(c, true, "aceptada")); err != nil {
+	if err := s.bit.Append(ctx, s.auditEntry(c, true, "accepted")); err != nil {
 		s.log.Error("bloqueo aceptado sin anotar", "id", c.ID, "error", err)
 	}
 	s.passes(c)
@@ -220,19 +220,19 @@ func (s *Service) set(ctx context.Context, tx db.Querier, c Change) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES (?,?)", keyName+c.ID, string(j))
+	_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", keyName+c.ID, string(j))
 	return err
 }
 
 // podar los más viejos: el id lleva la hora.
 func (s *Service) prune(ctx context.Context, tx db.Querier) error {
-	_, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE substr(clave, 1, ?) = ? AND clave NOT IN (SELECT clave FROM ajustes WHERE substr(clave, 1, ?) = ? ORDER BY clave DESC LIMIT ?)", len(keyName), keyName, len(keyName), keyName, maximum)
+	_, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE substr(key, 1, ?) = ? AND key NOT IN (SELECT key FROM settings WHERE substr(key, 1, ?) = ? ORDER BY key DESC LIMIT ?)", len(keyName), keyName, len(keyName), keyName, maximum)
 	return err
 }
 
 // Todos los que se recuerdan, del más nuevo.
 func (s *Service) All(ctx context.Context) ([]Change, error) {
-	f, err := s.b.Reads().QueryContext(ctx, "SELECT valor FROM ajustes WHERE substr(clave, 1, ?) = ? ORDER BY clave DESC", len(keyName), keyName)
+	f, err := s.b.Reads().QueryContext(ctx, "SELECT value FROM settings WHERE substr(key, 1, ?) = ? ORDER BY key DESC", len(keyName), keyName)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +268,7 @@ func (s *Service) One(ctx context.Context, id string) (Change, error) {
 			return c, err
 		}
 	}
-	return Change{}, errors.Join(err, fault.NotFound("Ese cambio no existe").T("error.bloqueo.no_existe"))
+	return Change{}, errors.Join(err, fault.NotFound("Ese cambio no existe").T("error.block.not_found"))
 }
 
 // pasa: anota en qué va y avisa si es nuevo.
@@ -297,15 +297,15 @@ func (s *Service) follow(c Change) {
 			case <-time.After(waitTime):
 			}
 			x := orders.WifiChange{}
-			if err := s.ac.Ask(ctx, "/wifi/cambios/"+c.ID, &x); err != nil {
-				f := fault.De(err)
+			if err := s.ac.Ask(ctx, "/wifi/changes/"+c.ID, &x); err != nil {
+				f := fault.From(err)
 				if f == nil || f.HTTP != 404 || time.Since(start) < s.waitTime {
 					continue
 				}
 				t := s.now().UTC() // el ejecutor anota antes de hacer nada: si no lo conoce, no se hizo, o perdió su diario
 				x = c.WifiChange
-				x.Phase, x.Step, x.Remained, x.Session, x.End, x.Detail = orders.Review, "", orders.StayedUnknownKnows, "no_aplica", &t, "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista"
-				x.Texts = texts.Texts{"detalle": texts.T("bloqueo.detalle.no_se_sabe")}
+				x.Phase, x.Step, x.Remained, x.Session, x.End, x.Detail = orders.Review, "", orders.StayedUnknownKnows, "not_applicable", &t, "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista"
+				x.Texts = texts.Texts{"detail": texts.T("block.detail.unknown")}
 			}
 			c.WifiChange = x
 			if x.Phase == orders.InProgress {
@@ -372,14 +372,14 @@ func (s *Service) Between(ctx context.Context, since, until time.Time) ([]timeli
 			name = *c.Name
 		}
 		who, since := c.Who, c.Since
-		x := timeline.Change{ID: "b-" + c.ID, Device: "ewc", Lane: "configuracion", Type: "accion", When: *c.End, Who: &who, Since: &since, Origins: []timeline.Origin{{Type: "accion", Ref: c.ID, When: *c.End}}}
+		x := timeline.Change{ID: "b-" + c.ID, Device: "ewc", Lane: "configuration", Type: "action", When: *c.End, Who: &who, Since: &since, Origins: []timeline.Origin{{Type: "action", Ref: c.ID, When: *c.End}}}
 		switch {
 		case c.Phase == orders.Review:
-			x.What, x.T = "Quiso cambiar un bloqueo del Wi-Fi y no se sabe cómo quedó: "+name, texts.T("linea.bloqueo.revisar", "nombre", name)
+			x.What, x.T = "Quiso cambiar un bloqueo del Wi-Fi y no se sabe cómo quedó: "+name, texts.T("timeline.block.review", "name", name)
 		case c.Action == orders.BlockClient:
-			x.What, x.T = "Bloqueó en el Wi-Fi: "+name, texts.T("linea.bloqueo.bloquear", "nombre", name)
+			x.What, x.T = "Bloqueó en el Wi-Fi: "+name, texts.T("timeline.block.block", "name", name)
 		default:
-			x.What, x.T = "Desbloqueó en el Wi-Fi: "+name, texts.T("linea.bloqueo.desbloquear", "nombre", name)
+			x.What, x.T = "Desbloqueó en el Wi-Fi: "+name, texts.T("timeline.block.unblock", "name", name)
 		}
 		r = append(r, x)
 	}

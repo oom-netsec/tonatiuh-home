@@ -24,7 +24,7 @@ import (
 
 // Consultas: ruta y campos. Pedir solo lo que se usa deja la respuesta en unos 10 KB.
 var queries = map[string][2]string{
-	"clientes": {"Cisco-IOS-XE-wireless-client-oper:client-oper-data", "common-oper-data(client-mac;ap-name);" +
+	"clients": {"Cisco-IOS-XE-wireless-client-oper:client-oper-data", "common-oper-data(client-mac;ap-name);" +
 		"dot11-oper-data(ms-mac-address;vap-ssid;current-channel;ewlc-ms-phy-type;ms-assoc-time);" +
 		"traffic-stats(ms-mac-address;most-recent-rssi;most-recent-snr;speed);sisf-db-mac(mac-addr;ipv4-binding)"},
 	// aparte: si esa versión no conoce un campo, falla solo esta y los clientes se leen igual
@@ -33,8 +33,8 @@ var queries = map[string][2]string{
 	"aps": {"Cisco-IOS-XE-wireless-access-point-oper:access-point-oper-data/capwap-data", "wtp-mac;name;ip-addr;device-detail/static-info/ap-models/model"},
 	"radios": {"Cisco-IOS-XE-wireless-access-point-oper:access-point-oper-data/radio-oper-data",
 		"wtp-mac;radio-slot-id;oper-state;current-band-id;phy-ht-cfg/cfg-data/curr-freq;phy-ht-cfg/cfg-data/chan-width"},
-	"carga": {"Cisco-IOS-XE-wireless-rrm-oper:rrm-oper-data/rrm-measurement", "wtp-mac;radio-slot-id;load/cca-util-percentage;load/stations"},
-	"vecinos": {"Cisco-IOS-XE-wireless-rogue-oper:rogue-oper-data/rogue-data",
+	"load": {"Cisco-IOS-XE-wireless-rrm-oper:rrm-oper-data/rrm-measurement", "wtp-mac;radio-slot-id;load/cca-util-percentage;load/stations"},
+	"neighbors": {"Cisco-IOS-XE-wireless-rogue-oper:rogue-oper-data/rogue-data",
 		"rogue-address;ssid-max-rssi;max-detected-rssi;ap-name-max-rssi;last-channel"},
 }
 
@@ -241,7 +241,7 @@ func (e *EWC) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	var aps []apRaw
 	var radios []radioRaw
 	var load []loadRaw
-	for what, d := range map[string]any{"clientes": &c, "aps": &aps, "radios": &radios, "carga": &load} {
+	for what, d := range map[string]any{"clients": &c, "aps": &aps, "radios": &radios, "load": &load} {
 		if err := e.read(ctx, what, d); err != nil {
 			return nil, err
 		}
@@ -395,7 +395,7 @@ func (e *EWC) Neighbors(ctx context.Context, _ reading.Orders) (any, error) {
 		AP      string  `json:"ap-name-max-rssi"`
 		Channel number  `json:"last-channel"`
 	}
-	if err := e.read(ctx, "vecinos", &l); err != nil {
+	if err := e.read(ctx, "neighbors", &l); err != nil {
 		return nil, err
 	}
 	r := []reading.Neighbor{}

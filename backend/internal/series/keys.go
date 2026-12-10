@@ -32,32 +32,32 @@ func fromOtherSwitch(k string) bool {
 }
 
 var classes = []class{
-	{regexp.MustCompile(`^ap\.[^.]+\.clientes$`), "clientes", 0, 0, normalGap},                       // estadísticas (máximo del día), gráficas
-	{regexp.MustCompile(`^ap\.[^.]+\.[0-9.]+\.uso_canal$`), "%", 2, 0, normalGap},                    // salud: canal_lleno
-	{regexp.MustCompile(`^tplink\.medido$`), "0/1", 0, 0, TplinkGap},                                 // Cuándo se midió el TP-Link (huecos de sus clientes en la ficha)
-	{regexp.MustCompile(`^net\.(internet|modem|proveedor_falla)$`), "0/1", 0, 0, normalGap},          // Proveedor, incidentes
-	{regexp.MustCompile(`^net\.latencia$`), "ms", 1, .1, normalGap},                                  // Proveedor, portada
-	{regexp.MustCompile(`^net\.perdida$`), "%", 0, 0, normalGap},                                     // portada
-	{regexp.MustCompile(`^net\.(bajada|subida)$`), "Mbit/s", 0, 0, 0},                                // Proveedor: cada prueba es un punto
-	{regexp.MustCompile(`^net\.consumo_(bajada|subida)$`), "bit/s", 1000, .1, normalGap},             // portada
-	{regexp.MustCompile(`^sw\.temperatura$`), "°C", 0, 0, normalGap},                                 // gráficas del switch
-	{regexp.MustCompile(`^sw\.cpu$`), "%", 2, 0, normalGap},                                          // gráficas del switch
-	{regexp.MustCompile(`^sw\.poe_w$`), "W", 1, 0, normalGap},                                        // gráficas del switch
-	{regexp.MustCompile(`^sw\.` + portName + `\.poe_uso_w$`), "W", .3, 0, normalGap},                 // energía y cálculo del UPS
-	{regexp.MustCompile(`^sw-` + keyName + `\.temperatura$`), "°C", 0, 0, normalGap},                 // los demás switches: igual que el principal
-	{regexp.MustCompile(`^sw-` + keyName + `\.cpu$`), "%", 2, 0, normalGap},                          //
-	{regexp.MustCompile(`^sw-` + keyName + `\.poe_w$`), "W", 1, 0, normalGap},                        //
-	{regexp.MustCompile(`^sw-` + keyName + `\.` + portName + `\.poe_uso_w$`), "W", .3, 0, normalGap}, //
-	{regexp.MustCompile(`^eq\.[0-9a-f-]+\.(latencia|perdida)$`), "ms o %", 1, .1, normalGap},         // equipos con «calidad»
-	{regexp.MustCompile(`^net\.puerta\.(latencia|perdida)$`), "ms o %", 1, .1, normalGap},            // 0.2: la puerta de enlace, sin equipos que vigilar
-	{regexp.MustCompile(`^pc\.[a-z0-9-]+\.(cpu|ram)$`), "%", 2, 0, 600},                              // gráfica de 24 h de la computadora
-	{regexp.MustCompile(`^host\.temperatura$`), "°C", 1, 0, normalGap},                               // Operación → Host
-	{regexp.MustCompile(`^host\.bajo_voltaje$`), "0/1", 0, 0, normalGap},                             // Operación → Host
+	{regexp.MustCompile(`^ap\.[^.]+\.clients$`), "clients", 0, 0, normalGap},                          // estadísticas (máximo del día), gráficas
+	{regexp.MustCompile(`^ap\.[^.]+\.[0-9.]+\.channel_utilization$`), "%", 2, 0, normalGap},           // salud: canal_lleno
+	{regexp.MustCompile(`^tplink\.measured$`), "0/1", 0, 0, TplinkGap},                                // Cuándo se midió el TP-Link (huecos de sus clientes en la ficha)
+	{regexp.MustCompile(`^net\.(internet|modem|provider_outage)$`), "0/1", 0, 0, normalGap},           // Proveedor, incidentes
+	{regexp.MustCompile(`^net\.latency$`), "ms", 1, .1, normalGap},                                    // Proveedor, portada
+	{regexp.MustCompile(`^net\.loss$`), "%", 0, 0, normalGap},                                         // portada
+	{regexp.MustCompile(`^net\.(download|upload)$`), "Mbit/s", 0, 0, 0},                               // Proveedor: cada prueba es un punto
+	{regexp.MustCompile(`^net\.usage_(download|upload)$`), "bit/s", 1000, .1, normalGap},              // portada
+	{regexp.MustCompile(`^sw\.temperature$`), "°C", 0, 0, normalGap},                                  // gráficas del switch
+	{regexp.MustCompile(`^sw\.cpu$`), "%", 2, 0, normalGap},                                           // gráficas del switch
+	{regexp.MustCompile(`^sw\.poe_w$`), "W", 1, 0, normalGap},                                         // gráficas del switch
+	{regexp.MustCompile(`^sw\.` + portName + `\.poe_used_w$`), "W", .3, 0, normalGap},                 // energía y cálculo del UPS
+	{regexp.MustCompile(`^sw-` + keyName + `\.temperature$`), "°C", 0, 0, normalGap},                  // los demás switches: igual que el principal
+	{regexp.MustCompile(`^sw-` + keyName + `\.cpu$`), "%", 2, 0, normalGap},                           //
+	{regexp.MustCompile(`^sw-` + keyName + `\.poe_w$`), "W", 1, 0, normalGap},                         //
+	{regexp.MustCompile(`^sw-` + keyName + `\.` + portName + `\.poe_used_w$`), "W", .3, 0, normalGap}, //
+	{regexp.MustCompile(`^dev\.[0-9a-f-]+\.(latency|loss)$`), "ms o %", 1, .1, normalGap},             // equipos con «calidad»
+	{regexp.MustCompile(`^net\.gateway\.(latency|loss)$`), "ms o %", 1, .1, normalGap},                // 0.2: la puerta de enlace, sin equipos que vigilar
+	{regexp.MustCompile(`^pc\.[a-z0-9-]+\.(cpu|ram)$`), "%", 2, 0, 600},                               // gráfica de 24 h de la computadora
+	{regexp.MustCompile(`^host\.temperature$`), "°C", 1, 0, normalGap},                                // Operación → Host
+	{regexp.MustCompile(`^host\.undervoltage$`), "0/1", 0, 0, normalGap},                              // Operación → Host
 }
 
 // Salen de puertos_muestras y muestras, que ya se guardan: no ocupan nada más.
 var (
-	ratePort   = regexp.MustCompile(`^sw(?:-(` + keyName + `))?\.(` + portName + `)\.(entrada|salida|descartes)$`)
+	ratePort   = regexp.MustCompile(`^sw(?:-(` + keyName + `))?\.(` + portName + `)\.(in|out|discards)$`)
 	wifiSignal = regexp.MustCompile(`^wifi\.((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\.rssi$`)
 )
 
@@ -76,8 +76,8 @@ func classOf(keyName string) (class, bool) {
 // Unidad de una clave; falso si la clave no existe.
 func Unit(keyName string) (string, bool) {
 	if m := ratePort.FindStringSubmatch(keyName); m != nil && fromOtherSwitch(keyName) {
-		if m[3] == "descartes" {
-			return "paquetes/h", true
+		if m[3] == "discards" {
+			return "packets/h", true
 		}
 		return "bit/s", true
 	}
@@ -87,7 +87,7 @@ func Unit(keyName string) (string, bool) {
 	c, there := classOf(keyName)
 	if there && c.unit == "ms o %" {
 		c.unit = "ms"
-		if strings.HasSuffix(keyName, ".perdida") {
+		if strings.HasSuffix(keyName, ".loss") {
 			c.unit = "%"
 		}
 	}

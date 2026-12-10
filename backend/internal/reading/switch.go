@@ -15,7 +15,7 @@ var (
 )
 
 // reservadas: las de los equipos que ya se respaldan (respaldos.Equipos); una prueba allá lo comprueba.
-var reserved = []string{Main, WiFi, "modem", "tplink", "dvr", "otro"}
+var reserved = []string{Main, WiFi, "modem", "tplink", "dvr", "other"}
 
 // ClaveOtroSwitch: la de un switch que no es el principal. No puede chocar con la de otro equipo que se respalda.
 func OtherSwitchKey(c string) bool {

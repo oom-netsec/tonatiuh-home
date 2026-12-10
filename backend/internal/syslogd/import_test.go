@@ -17,7 +17,7 @@ import (
 
 // renglón como lo escribía rsyslog (legado/casa-panel/pi/syslog/rsyslog.conf).
 func oldLine(received, text string, sev int) string {
-	return fmt.Sprintf(`{"recibido":"%s","equipo":"switch","ip":"192.0.2.2","facilidad":"local7","severidad":%d,"nivel":"%s","cisco":"LINK-3-UPDOWN","texto":"%s","crudo":"51: %%LINK-3-UPDOWN: %s"}`+"\n",
+	return fmt.Sprintf(`{"recibido":"%s","device":"switch","ip":"192.0.2.2","facilidad":"local7","severity":%d,"level":"%s","cisco":"LINK-3-UPDOWN","text":"%s","crudo":"51: %%LINK-3-UPDOWN: %s"}`+"\n",
 		received, sev, levels[sev], text, text)
 }
 
@@ -104,11 +104,11 @@ func TestImportPreviousSyslog(t *testing.T) {
 	}
 	// con el tope ya lleno no entra nada: lo reciente no se borra por lo viejo
 	b := t.TempDir()
-	set(b, "switch/2026-06/2026-06-09.jsonl", oldLine(day(9, "16:00:00"), "propio", 3))
-	if n, skipped, err = imp(ctx, de, b, now, 10); err != nil || n != 0 || !strings.Contains(strings.Join(skipped, ""), "tope") {
+	set(b, "switch/2026-06/2026-06-09.jsonl", oldLine(day(9, "16:00:00"), "own", 3))
+	if n, skipped, err = imp(ctx, de, b, now, 10); err != nil || n != 0 || !strings.Contains(strings.Join(skipped, ""), "limit") {
 		t.Fatal(n, skipped, err)
 	}
-	link := filepath.Join(t.TempDir(), "enlace")
+	link := filepath.Join(t.TempDir(), "link")
 	os.Symlink(de, link)
 	if _, _, err := Import(ctx, link, t.TempDir(), now); err == nil {
 		t.Error("la carpeta no puede ser un enlace")
@@ -171,8 +171,8 @@ func TestImportSyslogTwoFilesOfDay(t *testing.T) {
 		w.Close()
 		return b.String()
 	}
-	in := func(h, x string) string { return oldLine("2026-06-08T"+h+".000000+00:00", x, 3) }
-	sees := func(what string, n int, said string, files map[string]string) {
+	en := func(h, x string) string { return oldLine("2026-06-08T"+h+".000000+00:00", x, 3) }
+	ve := func(what string, n int, said string, files map[string]string) {
 		t.Helper()
 		de, now := aDay(t, files)
 		a := t.TempDir()
@@ -181,10 +181,10 @@ func TestImportSyslogTwoFilesOfDay(t *testing.T) {
 			t.Errorf("%s: %d %v %v", what, k, skipped, err)
 		}
 	}
-	tomorrow, late := in("08:00:00", "uno")+in("09:00:00", "dos"), in("18:00:00", "tres")
-	sees("siguió después de comprimirse", 3, "", map[string]string{"2026-06-08.jsonl.zst": z(tomorrow), "2026-06-08.jsonl": late})
-	sees("copia a medias", 3, "", map[string]string{"2026-06-08.jsonl.zst": z(tomorrow), "2026-06-08.jsonl": tomorrow + late})
-	sees("comprimido vacío", 2, "", map[string]string{"2026-06-08.jsonl.zst": "", "2026-06-08.jsonl": tomorrow})
+	tomorrow, late := en("08:00:00", "uno")+en("09:00:00", "two"), en("18:00:00", "tres")
+	ve("siguió después de comprimirse", 3, "", map[string]string{"2026-06-08.jsonl.zst": z(tomorrow), "2026-06-08.jsonl": late})
+	ve("copia a medias", 3, "", map[string]string{"2026-06-08.jsonl.zst": z(tomorrow), "2026-06-08.jsonl": tomorrow + late})
+	ve("comprimido vacío", 2, "", map[string]string{"2026-06-08.jsonl.zst": "", "2026-06-08.jsonl": tomorrow})
 	length := z(strings.Repeat(tomorrow, 200))
-	sees("comprimido cortado", 0, "a medias", map[string]string{"2026-06-08.jsonl.zst": length[:len(length)-40]})
+	ve("comprimido cortado", 0, "a medias", map[string]string{"2026-06-08.jsonl.zst": length[:len(length)-40]})
 }

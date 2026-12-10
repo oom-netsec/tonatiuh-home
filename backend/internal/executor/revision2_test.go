@@ -43,8 +43,8 @@ func TestInsistsInRevert(t *testing.T) {
 				b.ag.Mute(false)
 			}
 		})
-		or := orders.Plan{ID: ids.New(), Changes: three()}
-		e, err := b.plan(or)
+		o := orders.Plan{ID: ids.New(), Changes: three()}
+		e, err := b.plan(o)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,10 +62,10 @@ func TestInsistsInRevert(t *testing.T) {
 		// y se puede volver a intentar
 		b.ag.Mute(false)
 		b.ag.React(reaction)
-		for i := range or.Changes {
-			or.Changes[i].Yes = e.Done[i].Before
+		for i := range o.Changes {
+			o.Changes[i].Si = e.Done[i].Before
 		}
-		r, err := b.plan(orders.Plan{Part: orders.RevertPart, Changes: or.Changes})
+		r, err := b.plan(orders.Plan{Part: orders.RevertPart, Changes: o.Changes})
 		if err != nil || r.Phase != orders.Undone || r.Done[0].State != orders.Returned {
 			t.Errorf("%+v %v", r, err)
 		}
@@ -76,15 +76,15 @@ func TestInsistsInRevert(t *testing.T) {
 // 5. El final no se pudo anotar: al volver no se deshace, y se dice que hay que mirar.
 func TestFinalWithoutRecordNotUndoes(t *testing.T) {
 	b := newBench(t)
-	or := orders.Plan{ID: ids.New(), Changes: three()[:2]}
+	o := orders.Plan{ID: ids.New(), Changes: three()[:2]}
 	b.takes(func(time.Duration) { b.a.c.Journal = filepath.Join(b.dir, "no", "cabe") }) // ya se escribió todo y se espera: se llena el disco
-	if e, err := b.plan(or); err != nil || e.Phase != orders.Done {
+	if e, err := b.plan(o); err != nil || e.Phase != orders.Done {
 		t.Fatalf("%+v %v", e, err)
 	}
 	n := len(b.ag.Writes())
 	b.restart()
 	b.a.Wait()
-	if e, err := b.planState(or.ID); err != nil || e.Phase != orders.Review || len(b.ag.Writes()) != n {
+	if e, err := b.planState(o.ID); err != nil || e.Phase != orders.Review || len(b.ag.Writes()) != n {
 		t.Fatalf("%+v %v", e, err)
 	}
 }
@@ -92,12 +92,12 @@ func TestFinalWithoutRecordNotUndoes(t *testing.T) {
 // D8. Ceros y renglones enormes no impiden arrancar ni se llevan lo demás.
 func TestJournalWithZeros(t *testing.T) {
 	b := newBench(t)
-	a := b.good(req{action: "descripcion", value: text("x")})
-	rpath := filepath.Join(b.dir, "acciones.jsonl")
+	a := b.good(req{action: "description", value: text("x")})
+	rpath := filepath.Join(b.dir, "actions.jsonl")
 	f, _ := os.OpenFile(rpath, os.O_APPEND|os.O_WRONLY, 0o600)
 	f.Write(make([]byte, 3<<20))
 	f.Close()
-	e := b.good(req{action: "descripcion", value: text("y")})
+	e := b.good(req{action: "description", value: text("y")})
 	b.restart()
 	for _, id := range []string{a.ID, e.ID} {
 		if x, err := b.a.State(id); err != nil || x.Phase != orders.Done {
@@ -130,13 +130,13 @@ func TestFinalRetries(t *testing.T) {
 // 5. Un renglón partido no se lleva al siguiente.
 func TestSplitJournal(t *testing.T) {
 	b := newBench(t)
-	f, err := os.OpenFile(filepath.Join(b.dir, "acciones.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(filepath.Join(b.dir, "actions.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.WriteString(`{"plan":{"id":"x","pue`)
 	f.Close()
-	a := orders.State{ID: ids.New(), Action: "descripcion", Phase: orders.Done}
+	a := orders.State{ID: ids.New(), Action: "description", Phase: orders.Done}
 	if err := b.a.remember(&a, true); err != nil { // su único renglón
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestSplitJournal(t *testing.T) {
 	if x, err := b.a.PlanState(e.ID); err != nil || x.Phase != orders.Done {
 		t.Error("se perdió el plan", err)
 	}
-	d, _ := os.ReadFile(filepath.Join(b.dir, "acciones.jsonl"))
+	d, _ := os.ReadFile(filepath.Join(b.dir, "actions.jsonl"))
 	for _, l := range strings.Split(string(d), "\n")[1:] {
 		if l != "" && !json.Valid([]byte(l)) {
 			t.Error(l)
@@ -208,7 +208,7 @@ func TestConfiguredTrunk(t *testing.T) {
 // Antes de escribir cada cosa, ya está en el diario que se va a intentar.
 func TestRecordsBeforeOfWrite(t *testing.T) {
 	b := newBench(t)
-	journal, missing := filepath.Join(b.dir, "acciones.jsonl"), map[string]string{aliasOid: "descripcion", vlanOid: "vlan", poeOid: "poe_apagar"}
+	journal, missing := filepath.Join(b.dir, "actions.jsonl"), map[string]string{aliasOid: "description", vlanOid: "vlan", poeOid: "poe_off"}
 	var bad []string
 	b.ag.React(func(_ map[string]any, e fakeagent.Write) (bool, error) {
 		d, _ := os.ReadFile(journal)
@@ -217,7 +217,7 @@ func TestRecordsBeforeOfWrite(t *testing.T) {
 		for oid, action := range missing {
 			if strings.HasPrefix(e.OID, oid+".") {
 				delete(missing, oid)
-				if !strings.Contains(string(d), `"accion":"`+action+`"`) || !tried(string(d), action) {
+				if !strings.Contains(string(d), `"action":"`+action+`"`) || !tried(string(d), action) {
 					bad = append(bad, action)
 				}
 			}
@@ -247,12 +247,12 @@ func tried(journal, action string) bool {
 // Gi0/8 y Gi0/7: ninguna parte de ningún plan.
 func TestNonePartInForbidden(t *testing.T) {
 	b := newBench(t)
-	os.WriteFile(filepath.Join(b.dir, "protegidos.json"), []byte(`{}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{}`), 0o600)
 	for _, p := range []string{"Gi0/8", "Gi0/7"} {
-		for part, c := range map[string]orders.PlanChange{orders.ApplyPart: planChange("descripcion", "x", ""), orders.OnPart: planChange("prender", "", "apagado"), orders.UndoPart: planChange("descripcion", "x", ""), orders.RevertPart: planChange("descripcion", "x", "")} {
+		for part, c := range map[string]orders.PlanChange{orders.ApplyPart: planChange("description", "x", ""), orders.OnPart: planChange("on", "", "off"), orders.UndoPart: planChange("description", "x", ""), orders.RevertPart: planChange("description", "x", "")} {
 			b.read("")
 			_, err := b.a.RunPlan(ctx, orders.Plan{ID: ids.New(), Port: p, Part: part, Changes: []orders.PlanChange{c}, PIN: pin, Origin: lan, Confirmed: true})
-			if code(err) != 403 || fault.De(err).Text.Key != "error.plan.puerto" {
+			if code(err) != 403 || fault.From(err).Text.Key != "error.plan.port" {
 				t.Error(p, part, err)
 			}
 		}
@@ -272,7 +272,7 @@ func TestChangedIndex(t *testing.T) {
 		return false, nil
 	})
 	e, err := b.plan(orders.Plan{Changes: three()})
-	if err != nil || e.Phase != orders.Review || !strings.Contains(e.Detail, "cambió de índice") || len(b.in(poeOid+".1.5")) != 0 || len(b.in(vlanOid+"."+idx(5))) != 1 {
+	if err != nil || e.Phase != orders.Review || !strings.Contains(e.Detail, "cambió de índice") || len(b.en(poeOid+".1.5")) != 0 || len(b.en(vlanOid+"."+idx(5))) != 1 {
 		t.Fatalf("%+v %v %v", e, err, b.ag.Writes())
 	}
 }

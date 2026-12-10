@@ -14,12 +14,12 @@ import (
 func TestTplinkATime(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "secreta-del-dueño", Clients: []faketplink.Client{{MAC: "00-00-5E-00-53-31", IP: "192.0.2.31", DeviceName: "Teléfono", DeviceTag: "5G"}}})
 	d := t.TempDir()
-	sec := filepath.Join(d, "secretos")
+	sec := filepath.Join(d, "secrets")
 	if err := os.WriteFile(sec, []byte("TPLINK_CONTRASENA=secreta-del-dueño\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := filepath.Join(d, "recolector.json")
-	if err := os.WriteFile(cfg, []byte(`{"secretos": "`+sec+`", "almacen": "`+d+`", "tplink": {"url": "`+a.URL()+`"}}`), 0o600); err != nil {
+	cfg := filepath.Join(d, "collector.json")
+	if err := os.WriteFile(cfg, []byte(`{"secrets": "`+sec+`", "almacen": "`+d+`", "tplink": {"url": "`+a.URL()+`"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var w strings.Builder

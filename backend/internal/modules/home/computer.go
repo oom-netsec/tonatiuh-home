@@ -79,9 +79,9 @@ func (c Computer) read(d []byte) (reading.PCData, error) {
 		}
 		return m[always]
 	}
-	r.CPU, r.RAM, r.OnH = numberOf(field("cpu", "cpu"), 0, 100), numberOf(field("ram", "ram"), 0, 100), numberOf(field("encendidoH", "encendido_h"), 0, 1e6)
-	r.Disk = numberOf(field("disco", "disco_c"), 0, 100)
-	for _, d := range []struct{ keyName, name string }{{"disco_c", "C:"}, {"disco_e", "E:"}} {
+	r.CPU, r.RAM, r.OnH = numberOf(field("cpu", "cpu"), 0, 100), numberOf(field("ram", "ram"), 0, 100), numberOf(field("uptimeH", "uptime_h"), 0, 1e6)
+	r.Disk = numberOf(field("disk", "disk_c"), 0, 100)
+	for _, d := range []struct{ keyName, name string }{{keyName: "disk_c", name: "C:"}, {keyName: "disk_e", name: "E:"}} {
 		if v, there := m[d.keyName]; there {
 			x := reading.Disk{Name: d.name, Pct: numberOf(v, 0, 100)}
 			r.Disks = append(r.Disks, x)
@@ -97,7 +97,7 @@ func (c Computer) read(d []byte) (reading.PCData, error) {
 			b = t
 		case string:
 			s := strings.ToLower(t)
-			b = s == "on" || s == "running" || s == "true" || s == "activo"
+			b = s == "on" || s == "running" || s == "true" || s == "active"
 		case float64:
 			b = t != 0
 		}

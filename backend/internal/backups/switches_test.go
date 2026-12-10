@@ -25,18 +25,18 @@ func TestOtherSwitchBacks_up(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(l, func(e FromDevice) bool { return e.ID == "sotano" })
-	if i < 0 || l[i].Name != "Sótano" || !l[i].Automatic || !l[i].Start || l[i].Texts["nombre"].Key != "respaldo.equipo.otro_switch" {
+	if i < 0 || l[i].Name != "Sótano" || !l[i].Automatic || !l[i].Start || l[i].Texts["name"].Key != "backup.device.other_switch" {
 		t.Fatalf("%+v", l)
 	}
-	r, _, err := x.r.Take(ctx, "sotano", "boton", "jefe", "192.0.2.9")
-	if err != nil || r.Type != "texto" || !slices.Contains(requests, "sotano corriendo") {
+	r, _, err := x.r.Take(ctx, "sotano", "button", "jefe", "192.0.2.9")
+	if err != nil || r.Type != "text" || !slices.Contains(requests, "sotano corriendo") {
 		t.Fatal(r, err, requests)
 	}
 	c, err := x.r.Config(ctx, "sotano", false, "")
 	if err != nil || len(c.Lines) == 0 {
 		t.Fatal(err)
 	}
-	if _, _, err := x.r.Take(ctx, "bodega", "boton", "jefe", "192.0.2.9"); code(err) != 404 {
+	if _, _, err := x.r.Take(ctx, "bodega", "button", "jefe", "192.0.2.9"); code(err) != 404 {
 		t.Error("uno que no está no se respalda:", err)
 	}
 }

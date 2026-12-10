@@ -15,28 +15,28 @@ import (
 func TestOtherSwitchStillNotExists(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.eg.mu.Lock()
-	before := len(b.eg.requested)
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	before := len(b.ej.requested)
+	b.ej.mu.Unlock()
 	for _, p := range []req{
-		{method: "GET", rpath: "/api/v1/red/switch?switch=sotano", role: "lector"},
-		{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9?switch=sotano", role: "lector"},
+		{method: "GET", rpath: "/api/v1/network/switch?switch=sotano", role: "viewer"},
+		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9?switch=sotano", role: "viewer"},
 		{method: "GET", rpath: "/api/v1/acciones?switch=sotano", role: "admin"},
-		{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"accion": "apagar", "puerto": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
+		{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
 	} {
 		w := b.ask(p)
-		if w.Code != 404 || code(w) != "no_existe" || !strings.Contains(w.Body.String(), "error.switch.no_existe") {
+		if w.Code != 404 || code(w) != "not_found" || !strings.Contains(w.Body.String(), "error.switch.not_found") {
 			t.Errorf("%s %s: %d %s", p.method, p.rpath, w.Code, w.Body)
 		}
 	}
-	b.eg.mu.Lock()
-	for _, x := range b.eg.requested[before:] {
+	b.ej.mu.Lock()
+	for _, x := range b.ej.requested[before:] {
 		if strings.HasPrefix(x, "POST") {
 			t.Error("llegó al ejecutor:", x)
 		}
 	}
-	b.eg.mu.Unlock()
-	if w := b.ask(req{method: "GET", rpath: "/api/v1/red/switch?switch=switch", role: "lector"}); w.Code != 200 {
+	b.ej.mu.Unlock()
+	if w := b.ask(req{method: "GET", rpath: "/api/v1/network/switch?switch=switch", role: "viewer"}); w.Code != 200 {
 		t.Error(w.Code, w.Body)
 	}
 }
@@ -45,14 +45,14 @@ func TestOtherSwitchStillNotExists(t *testing.T) {
 func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", VLANs: []int{1, 20}, Ports: []reading.Port{{Port: "Gi0/9", State: "arriba", Mbps: 1000, Description: "bodega"}}}, 0)
+	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", VLANs: []int{1, 20}, Ports: []reading.Port{{Port: "Gi0/9", State: "up", Mbps: 1000, Description: "bodega"}}}, 0)
 	var l []struct {
 		Key, Name, Source string
 		Main, Writes      bool
 		Device            *string
 		Ports             *int
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/red/switches", role: "pared"}, &l)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switches", role: "wall"}, &l)
 	if len(l) != 2 || l[0].Key != "switch" || !l[0].Main || l[0].Source != "switch" || !l[0].Writes ||
 		l[1].Key != "sotano" || l[1].Main || l[1].Source != "sw-sotano" || l[1].Writes || l[1].Device != nil || l[1].Name != "sotano" || l[1].Ports == nil || *l[1].Ports != 1 {
 		t.Fatalf("%+v", l)
@@ -61,11 +61,11 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 		Ports []struct{ Port, Description string }
 		Vlans []int
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/red/switch?switch=sotano", role: "lector"}, &sw)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch?switch=sotano", role: "viewer"}, &sw)
 	if len(sw.Ports) != 1 || sw.Ports[0].Port != "Gi0/9" || sw.Ports[0].Description != "bodega" || !slices.Equal(sw.Vlans, []int{1, 20}) {
 		t.Fatalf("%+v", sw)
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9?switch=sotano", role: "lector"}, nil)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9?switch=sotano", role: "viewer"}, nil)
 	var disp []struct {
 		Port      *string
 		Actions   []string
@@ -73,7 +73,7 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 		Texts     map[string]struct{ Key string }
 	}
 	b.good(req{method: "GET", rpath: "/api/v1/acciones?switch=sotano", role: "admin"}, &disp)
-	if len(disp) != 1 || *disp[0].Port != "Gi0/9" || len(disp[0].Actions) != 0 || disp[0].NotReason == nil || disp[0].Texts["motivoNo"].Key != "accion.motivo_no.sin_escritura" {
+	if len(disp) != 1 || *disp[0].Port != "Gi0/9" || len(disp[0].Actions) != 0 || disp[0].NotReason == nil || disp[0].Texts["whyNot"].Key != "action.why_not.no_write_access" {
 		t.Fatalf("%+v", disp)
 	}
 	var pl struct {
@@ -82,30 +82,30 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 			Texts     map[string]struct{ Key string }
 		}
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/plantillas?switch=sotano", role: "admin"}, &pl)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/templates?switch=sotano", role: "admin"}, &pl)
 	for _, x := range pl.Templates {
-		if x.NotReason == nil || x.Texts["motivoNo"].Key != "accion.motivo_no.sin_escritura" {
+		if x.NotReason == nil || x.Texts["whyNot"].Key != "action.why_not.no_write_access" {
 			t.Errorf("%+v", x)
 		}
 	}
-	b.eg.mu.Lock()
-	before := len(b.eg.requested)
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	before := len(b.ej.requested)
+	b.ej.mu.Unlock()
 	for _, p := range []req{
-		{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"accion": "apagar", "puerto": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
-		{method: "POST", rpath: "/api/v1/programadas", role: "admin", body: map[string]any{"accion": "apagar", "puerto": "Gi0/9", "switch": "sotano", "cuando": map[string]any{"tipo": "una", "fecha": "2030-01-01", "hora": "03:00"}}, cab: map[string]string{"X-Pin": "123456"}},
-		{method: "POST", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/plan?switch=sotano", role: "admin", body: map[string]any{"plantilla": "pc", "huella": "x"}, cab: map[string]string{"X-Pin": "123456"}},
-		{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/simulacro?switch=sotano&plantilla=pc", role: "admin"},
+		{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
+		{method: "POST", rpath: "/api/v1/scheduledChanges", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano", "when": map[string]any{"type": "once", "date": "2030-01-01", "hour": "03:00"}}, cab: map[string]string{"X-Pin": "123456"}},
+		{method: "POST", rpath: "/api/v1/network/switch/ports/Gi0%2F9/plan?switch=sotano", role: "admin", body: map[string]any{"template": "pc", "fingerprint": "x"}, cab: map[string]string{"X-Pin": "123456"}},
+		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/simulacro?switch=sotano&template=pc", role: "admin"},
 	} {
-		if w := b.ask(p); w.Code != 409 || code(w) != "sin_escritura" || !strings.Contains(w.Body.String(), "error.switch.sin_escritura") {
+		if w := b.ask(p); w.Code != 409 || code(w) != "no_write_access" || !strings.Contains(w.Body.String(), "error.switch.no_write_access") {
 			t.Errorf("%s %s: %d %s", p.method, p.rpath, w.Code, w.Body)
 		}
 	}
-	b.eg.mu.Lock()
-	if len(b.eg.requested) != before {
-		t.Error("llegó al ejecutor:", b.eg.requested[before:])
+	b.ej.mu.Lock()
+	if len(b.ej.requested) != before {
+		t.Error("llegó al ejecutor:", b.ej.requested[before:])
 	}
-	b.eg.mu.Unlock()
+	b.ej.mu.Unlock()
 }
 
 // Con un solo switch, la lista es solo el principal.
@@ -113,7 +113,7 @@ func TestWithAOnlySwitchListMainIs(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	var l []struct{ Key string }
-	b.good(req{method: "GET", rpath: "/api/v1/red/switches", role: "lector"}, &l)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switches", role: "viewer"}, &l)
 	if len(l) != 1 || l[0].Key != "switch" {
 		t.Fatal(l)
 	}
@@ -124,10 +124,10 @@ func TestOtherSwitchInWhereAndInEvents(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	newOne := "00:00:5e:00:53:7e"
-	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", Ports: []reading.Port{{Port: "Gi0/9", State: "arriba", MACs: []reading.MACPort{{MAC: newOne}}}}}, time.Minute)
-	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", Ports: []reading.Port{{Port: "Gi0/9", State: "abajo", MACs: []reading.MACPort{{MAC: newOne}}}}}, 0)
+	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", Ports: []reading.Port{{Port: "Gi0/9", State: "up", MACs: []reading.MACPort{{MAC: newOne}}}}}, time.Minute)
+	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", Ports: []reading.Port{{Port: "Gi0/9", State: "down", MACs: []reading.MACPort{{MAC: newOne}}}}}, 0)
 	var pa []struct{ Mac, Where string }
-	b.good(req{method: "GET", rpath: "/api/v1/equipos/por-aprobar", role: "admin"}, &pa)
+	b.good(req{method: "GET", rpath: "/api/v1/devices/pending", role: "admin"}, &pa)
 	i := slices.IndexFunc(pa, func(x struct{ Mac, Where string }) bool { return x.Mac == newOne })
 	if i < 0 || pa[i].Where != "sotano Gi0/9" {
 		t.Fatalf("%+v", pa)
@@ -142,13 +142,13 @@ func TestOtherSwitchInWhereAndInEvents(t *testing.T) {
 			A            *string
 		}
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/red/eventos", role: "lector"}, &ev)
+	b.good(req{method: "GET", rpath: "/api/v1/network/eventos", role: "viewer"}, &ev)
 	var port, mac bool
 	for _, e := range ev.Data {
-		if e.Type == "puerto" && e.Object == "Gi0/9" && e.Switch != nil && *e.Switch == "sotano" {
+		if e.Type == "port" && e.Object == "Gi0/9" && e.Switch != nil && *e.Switch == "sotano" {
 			port = true
 		}
-		if e.Type == "mac_nueva" && e.Object == newOne && e.A != nil && *e.A == "sotano Gi0/9" {
+		if e.Type == "new_mac" && e.Object == newOne && e.A != nil && *e.A == "sotano Gi0/9" {
 			mac = true
 		}
 	}
@@ -161,16 +161,16 @@ func TestOtherSwitchInWhereAndInEvents(t *testing.T) {
 func TestOtherSwitchWithWrite(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.eg.mu.Lock()
-	b.eg.others = []string{"sotano"}
-	b.eg.mu.Unlock()
-	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "arriba"}, {Port: "Gi0/24", State: "arriba"}}}, 0)
+	b.ej.mu.Lock()
+	b.ej.others = []string{"sotano"}
+	b.ej.mu.Unlock()
+	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "up"}, {Port: "Gi0/24", State: "up"}}}, 0)
 	b.s.Actions.Refresh()
 	var l []struct {
 		Key    string
 		Writes bool
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/red/switches", role: "admin"}, &l)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switches", role: "admin"}, &l)
 	if len(l) != 2 || !l[1].Writes {
 		t.Fatalf("%+v", l)
 	}
@@ -184,8 +184,8 @@ func TestOtherSwitchWithWrite(t *testing.T) {
 		}
 	}
 	b.good(req{method: "GET", rpath: "/api/v1/acciones?switch=sotano", role: "admin"}, &disp)
-	if len(disp) != 3 || disp[1].Port == nil || *disp[1].Port != "Gi0/9" || !slices.Equal(disp[1].Actions, []string{"apagar"}) || disp[1].NotReason != nil ||
-		disp[2].Texts["aviso"].Key != "accion.protegido.enlace_switch" || disp[2].Texts["aviso"].Data["nombre"] != "principal.casa" {
+	if len(disp) != 3 || disp[1].Port == nil || *disp[1].Port != "Gi0/9" || !slices.Equal(disp[1].Actions, []string{"off"}) || disp[1].NotReason != nil ||
+		disp[2].Texts["warning"].Key != "action.protected.switch_link" || disp[2].Texts["warning"].Data["name"] != "main.home" {
 		t.Fatalf("%+v", disp)
 	}
 	var sw struct {
@@ -194,12 +194,12 @@ func TestOtherSwitchWithWrite(t *testing.T) {
 			Protected *struct{ Warning string }
 		}
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/red/switch?switch=sotano", role: "lector"}, &sw)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch?switch=sotano", role: "viewer"}, &sw)
 	if sw.Ports[1].Port != "Gi0/24" || sw.Ports[1].Protected == nil || sw.Ports[1].Protected.Warning != "Enlace con principal.casa" {
 		t.Fatalf("%+v", sw)
 	}
 	var e struct{ Id, Switch, Port string }
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"accion": "apagar", "puerto": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": pin}}); w.Code != 202 {
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": pin}}); w.Code != 202 {
 		t.Fatal(w.Code, w.Body)
 	} else if json.Unmarshal(w.Body.Bytes(), &e); e.Switch != "sotano" || e.Port != "Gi0/9" {
 		t.Fatal(w.Body)
@@ -215,56 +215,56 @@ func TestOtherSwitchWithWrite(t *testing.T) {
 func TestOtherSwitchOnlyActions(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.eg.mu.Lock()
-	b.eg.others = []string{"sotano"}
-	b.eg.mu.Unlock()
-	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "arriba"}}}, 0)
+	b.ej.mu.Lock()
+	b.ej.others = []string{"sotano"}
+	b.ej.mu.Unlock()
+	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "up"}}}, 0)
 	b.s.Actions.Refresh()
-	b.eg.mu.Lock()
-	before := len(b.eg.requested)
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	before := len(b.ej.requested)
+	b.ej.mu.Unlock()
 	for _, p := range []req{
-		{method: "POST", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/plan?switch=sotano", role: "admin", body: map[string]any{"plantilla": "pc", "huella": "x"}, cab: map[string]string{"X-Pin": pin}},
-		{method: "GET", rpath: "/api/v1/red/switch/puertos/Gi0%2F9/simulacro?switch=sotano&plantilla=pc", role: "admin"},
+		{method: "POST", rpath: "/api/v1/network/switch/ports/Gi0%2F9/plan?switch=sotano", role: "admin", body: map[string]any{"template": "pc", "fingerprint": "x"}, cab: map[string]string{"X-Pin": pin}},
+		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/simulacro?switch=sotano&template=pc", role: "admin"},
 	} {
-		if w := b.ask(p); w.Code != 409 || code(w) != "solo_acciones" {
+		if w := b.ask(p); w.Code != 409 || code(w) != "actions_only" {
 			t.Errorf("%s %s: %d %s", p.method, p.rpath, w.Code, w.Body)
 		}
 	}
-	b.eg.mu.Lock()
-	for _, x := range b.eg.requested[before:] {
+	b.ej.mu.Lock()
+	for _, x := range b.ej.requested[before:] {
 		if strings.HasPrefix(x, "POST") {
 			t.Error("llegó al ejecutor:", x)
 		}
 	}
-	b.eg.mu.Unlock()
+	b.ej.mu.Unlock()
 }
 
 // Un cambio programado en otro switch con escritura: el permiso lleva su clave, y la programada también.
 func TestOtherSwitchScheduled(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.eg.mu.Lock()
-	b.eg.others = []string{"sotano"}
-	b.eg.mu.Unlock()
-	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "arriba"}}}, 0)
+	b.ej.mu.Lock()
+	b.ej.others = []string{"sotano"}
+	b.ej.mu.Unlock()
+	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "up"}}}, 0)
 	b.s.Actions.Refresh()
-	when := map[string]any{"tipo": "una", "fecha": b.now().Add(48 * time.Hour).In(b.s.c.Timezone).Format("2006-01-02"), "hora": "03:00"}
-	w := b.ask(req{method: "POST", rpath: "/api/v1/programadas", role: "admin", body: map[string]any{"accion": "apagar", "puerto": "Gi0/9", "switch": "sotano", "cuando": when}, cab: map[string]string{"X-Pin": pin}})
+	when := map[string]any{"type": "once", "date": b.now().Add(48 * time.Hour).In(b.s.c.Timezone).Format("2006-01-02"), "hour": "03:00"}
+	w := b.ask(req{method: "POST", rpath: "/api/v1/scheduledChanges", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano", "when": when}, cab: map[string]string{"X-Pin": pin}})
 	var x struct{ Switch, Port string }
 	if json.Unmarshal(w.Body.Bytes(), &x); w.Code != 201 || x.Switch != "sotano" || x.Port != "Gi0/9" {
 		t.Fatal(w.Code, w.Body)
 	}
-	b.eg.mu.Lock()
-	ok := slices.ContainsFunc(b.eg.permissions, func(p orders.Permission) bool { return p.Switch == "sotano" && p.Port == "Gi0/9" })
-	b.eg.mu.Unlock()
+	b.ej.mu.Lock()
+	ok := slices.ContainsFunc(b.ej.permissions, func(p orders.Permission) bool { return p.Switch == "sotano" && p.Port == "Gi0/9" })
+	b.ej.mu.Unlock()
 	if !ok {
 		t.Error("el permiso no llevó su switch")
 	}
 	var l struct {
 		Data []struct{ Switch, Port string }
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/programadas", role: "admin"}, &l)
+	b.good(req{method: "GET", rpath: "/api/v1/scheduledChanges", role: "admin"}, &l)
 	if len(l.Data) != 1 || l.Data[0].Switch != "sotano" {
 		t.Errorf("%+v", l)
 	}
@@ -274,15 +274,15 @@ func TestOtherSwitchScheduled(t *testing.T) {
 func TestSimulateScheduledInOtherSwitch(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	b.eg.mu.Lock()
-	b.eg.others = []string{"sotano"}
-	b.eg.mu.Unlock()
-	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "arriba"}, {Port: "Gi0/24", State: "arriba"}}}, 0)
+	b.ej.mu.Lock()
+	b.ej.others = []string{"sotano"}
+	b.ej.mu.Unlock()
+	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "up"}, {Port: "Gi0/24", State: "up"}}}, 0)
 	b.s.Actions.Refresh()
 	var r struct {
 		Warning, NotReason *string
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/programadas/simular?switch=sotano&puerto=Gi0/24&hora=04:00&accion=apagar&tipo=semanal&dias=lunes", role: "admin"}, &r)
+	b.good(req{method: "GET", rpath: "/api/v1/scheduledChanges/simular?switch=sotano&port=Gi0/24&hour=04:00&action=off&type=weekly&days=monday", role: "admin"}, &r)
 	if r.Warning == nil || *r.Warning != "Enlace con principal.casa" || r.NotReason == nil {
 		t.Fatalf("%+v", r)
 	}

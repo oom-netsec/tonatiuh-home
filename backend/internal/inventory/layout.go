@@ -28,12 +28,12 @@ func (v *Inventory) SetLabels(ctx context.Context, a Actor, l []Label) (assigned
 		}
 		touched := map[int]bool{}
 		for _, r := range l {
-			var in *Room
+			var en *Room
 			floor, n := 0, 0
 			for i := range f.Floors {
 				for j := range f.Floors[i].Rooms {
 					if c := &f.Floors[i].Rooms[j]; f.Floors[i].ID == r.Floor && c.Name == r.Room {
-						in, floor = c, i
+						en, floor = c, i
 						n++
 					}
 				}
@@ -45,8 +45,8 @@ func (v *Inventory) SetLabels(ctx context.Context, a Actor, l []Label) (assigned
 				bad = append(bad, fmt.Sprintf("%s/%s: no hay un cuarto así", r.Floor, r.Room))
 			case n > 1:
 				bad = append(bad, fmt.Sprintf("%s/%s: hay %d con ese nombre", r.Floor, r.Room, n))
-			case len(in.Lying) == 0:
-				in.Lying = r.Location
+			case len(en.Lying) == 0:
+				en.Lying = r.Location
 				touched[floor] = true
 				assigned++
 			}
@@ -60,7 +60,7 @@ func (v *Inventory) SetLabels(ctx context.Context, a Actor, l []Label) (assigned
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, "UPDATE pisos SET cuartos = ? WHERE id = ?", string(j), f.Floors[i].ID); err != nil {
+			if _, err := tx.ExecContext(ctx, "UPDATE floors SET rooms = ? WHERE id = ?", string(j), f.Floors[i].ID); err != nil {
 				return err
 			}
 		}

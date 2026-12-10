@@ -43,7 +43,7 @@ func newer(t *testing.T) *bench {
 	x := &bench{t: t, now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return x.now }
 	d := t.TempDir()
-	or, err := db.Open(ctx, filepath.Join(d, "o.db"), migrations.Operations, time.Now)
+	o, err := db.Open(ctx, filepath.Join(d, "o.db"), migrations.Operations, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +51,8 @@ func newer(t *testing.T) *bench {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { or.Close(); b.Close() })
-	inv, err := inventory.Open(ctx, or, auditlog.New(or, "", clock), clock, func(string, string, int) {})
+	t.Cleanup(func() { o.Close(); b.Close() })
+	inv, err := inventory.Open(ctx, o, auditlog.New(o, "", clock), clock, func(string, string, int) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func newer(t *testing.T) *bench {
 			e.NetworkRole.Rule = &rule
 		}
 		if ip != "" {
-			e.Interfaces[0].IPMode, e.Interfaces[0].ExpectedIP = "fija", &ip
+			e.Interfaces[0].IPMode, e.Interfaces[0].ExpectedIP = "fixed", &ip
 		}
 		eq = append(eq, e)
 		return e
@@ -77,17 +77,17 @@ func newer(t *testing.T) *bench {
 	adds("Calidad", "modem", "ping", "", "192.0.2.3", false, true)        // 3
 	adds("Switch", "switch", "ping", "switch", "192.0.2.4", false, false) // 4
 	k := 1
-	adds("Cámara", "dvr", "fuente", "camaras", "192.0.2.5", false, false).Streams = []inventory.Stream{{Type: "dahua", Channel: &k, Secret: "puesto"}, {Type: "dahua", Channel: func() *int { k := 2; return &k }()}} // 5
-	adds("PC", "computadora", "fuente", "computadora", "", false, false)                                                                                                                                              // 6
-	adds("HP", "impresora", "ping", "impresora", "192.0.2.7", false, false)                                                                                                                                           // 7
-	adds("Pi", "servidor", "ninguna", "fijo", "", false, false)                                                                                                                                                       // 8
-	adds("Internet", "internet", "fuente", "internet", "", false, false)                                                                                                                                              // 9
-	adds("Nada", "iot", "ninguna", "", "", false, false)                                                                                                                                                              // 10
-	adds("DHCP", "tv", "ping", "", "", false, false)                                                                                                                                                                  // 11
-	e := adds("EWC", "controlador", "ping", "", "192.0.2.12", false, false)                                                                                                                                           // 12
+	adds("Cámara", "dvr", "source", "cameras", "192.0.2.5", false, false).Streams = []inventory.Stream{{Type: "dahua", Channel: &k, Secret: "set"}, {Type: "dahua", Channel: func() *int { k := 2; return &k }()}} // 5
+	adds("PC", "computer", "source", "computer", "", false, false)                                                                                                                                                 // 6
+	adds("HP", "printer", "ping", "printer", "192.0.2.7", false, false)                                                                                                                                            // 7
+	adds("Pi", "server", "none", "fixed", "", false, false)                                                                                                                                                        // 8
+	adds("Internet", "internet", "source", "internet", "", false, false)                                                                                                                                           // 9
+	adds("Nada", "iot", "none", "", "", false, false)                                                                                                                                                              // 10
+	adds("DHCP", "tv", "ping", "", "", false, false)                                                                                                                                                               // 11
+	e := adds("EWC", "controller", "ping", "", "192.0.2.12", false, false)                                                                                                                                         // 12
 	e.NetworkRole.SyslogSender = true
 	adds("Lazo", "tv", "ping", "", "127.0.0.1", false, false) // 13: nunca se vigila a sí misma
-	if err := inv.Import(ctx, inventory.Actor{}, inventory.Import{Devices: eq, Network: inventory.Network{Prefix: "192.0.2.0/24", DHCPSince: "192.0.2.71", Until: 80}, Diagram: inventory.Diagram{ID: "principal"}}); err != nil {
+	if err := inv.Import(ctx, inventory.Actor{}, inventory.Import{Devices: eq, Network: inventory.Network{Prefix: "192.0.2.0/24", DHCPSince: "192.0.2.71", Until: 80}, Diagram: inventory.Diagram{ID: "main"}}); err != nil {
 		t.Fatal(err)
 	}
 	if x.s, err = series.Open(ctx, b, clock, slog.New(slog.DiscardHandler)); err != nil {
@@ -96,8 +96,8 @@ func newer(t *testing.T) *bench {
 	x.open = func() *LiveHub {
 		v, err := New(ctx, x.s, inv.Snapshot, clock, slog.New(slog.DiscardHandler), Notices{
 			State:   func(e, s string, _ time.Time) { x.av = append(x.av, "estado "+e[len(e)-2:]+" "+s) },
-			Traffic: func(time.Time, []reading.Port) { x.av = append(x.av, "trafico") }, Network: func(e series.Event) { x.av = append(x.av, e.Type) },
-			Change: func(q string) { x.av = append(x.av, "cambio "+q) }, Source: func(and Source) { x.av = append(x.av, "fuente "+and.ID+" "+and.State) }})
+			Traffic: func(time.Time, []reading.Port) { x.av = append(x.av, "traffic") }, Network: func(e series.Event) { x.av = append(x.av, e.Type) },
+			Change: func(q string) { x.av = append(x.av, "cambio "+q) }, Source: func(y Source) { x.av = append(x.av, "fuente "+y.ID+" "+y.State) }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,14 +117,14 @@ func (x *bench) batch(source string, d any, e string) (reading.Orders, error) {
 
 func (x *bench) sends(source string, d any) reading.Orders {
 	x.t.Helper()
-	or, err := x.batch(source, d, "")
+	o, err := x.batch(source, d, "")
 	if err != nil {
 		x.t.Fatal(source, err)
 	}
-	return or
+	return o
 }
 
-func (x *bench) is(n int, w string) {
+func (x *bench) es(n int, w string) {
 	x.t.Helper()
 	if e, _ := x.v.State(id(n)); e != w {
 		x.t.Errorf("equipo %d: %s, se esperaba %s", n, e, w)
@@ -143,42 +143,42 @@ func TestStates(t *testing.T) {
 	x := newer(t)
 	for n := range 10 {
 		if n+1 != 8 {
-			x.is(n+1, "desconocido") // sin datos no se inventa que cayó
+			x.es(n+1, "unknown") // sin datos no se inventa que cayó
 		}
 	}
 	x.sends(reading.Probes, []reading.Probe{probe(1, true, 1, 0), probe(2, false, 0, 100), probe(3, true, 200, 0), probe(4, true, 1, 0), probe(7, true, 1, 0)})
 	x.sends(reading.Switch, reading.SwitchData{CPU: f(20), Temperature: f(50)})
-	x.sends(reading.Printer, reading.PrinterData{State: "lista"})
+	x.sends(reading.Printer, reading.PrinterData{State: "list"})
 	x.sends(reading.Cameras, []reading.CameraData{{Stream: id(5) + "-1", OK: true}, {Stream: id(5) + "-2"}})
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), CPU: f(1), Read: x.now})
 	x.sends(reading.Internet, reading.InternetData{Online: true, Modem: true, LatencyMs: f(10), LossPct: f(0)})
-	for n, w := range map[int]string{1: "ok", 2: "aviso", 3: "aviso", 4: "ok", 5: "aviso", 6: "ok", 7: "ok", 8: "ok", 9: "ok", 10: "desconocido"} {
-		x.is(n, w)
+	for n, w := range map[int]string{1: "ok", 2: "warning", 3: "warning", 4: "ok", 5: "warning", 6: "ok", 7: "ok", 8: "ok", 9: "ok", 10: "unknown"} {
+		x.es(n, w)
 	}
 	x.sends(reading.Probes, []reading.Probe{probe(1, false, 0, 100), probe(3, true, 5, 33), probe(4, true, 1, 0), probe(7, false, 0, 100)})
 	x.sends(reading.Switch, reading.SwitchData{CPU: f(90)})
 	x.sends(reading.Cameras, []reading.CameraData{})
 	x.sends(reading.Internet, reading.InternetData{Modem: true})
-	for n, w := range map[int]string{1: "caido", 3: "aviso", 4: "aviso", 5: "caido", 7: "aviso", 9: "caido"} {
-		x.is(n, w)
+	for n, w := range map[int]string{1: "down", 3: "warning", 4: "warning", 5: "down", 7: "warning", 9: "down"} {
+		x.es(n, w)
 	}
 	x.sends(reading.Probes, []reading.Probe{probe(4, false, 0, 100)})
-	x.is(4, "caido")
+	x.es(4, "down")
 	x.now = x.now.Add(11 * time.Minute)
 	x.v.Watch()
-	x.is(1, "desconocido") // las sondas dejaron de llegar: ya no se sabe
-	x.is(6, "desconocido") // y a la PC ya nadie la escucha
+	x.es(1, "unknown") // las sondas dejaron de llegar: ya no se sabe
+	x.es(6, "unknown") // y a la PC ya nadie la escucha
 	for range 11 {
 		x.sends(reading.PC, reading.PCData{MAC: mac(6)})
 		x.now = x.now.Add(time.Minute)
 	}
 	x.sends(reading.PC, reading.PCData{MAC: mac(6)})
-	x.is(6, "caido")
+	x.es(6, "down")
 	if err := x.s.Empty(ctx, true); err != nil {
 		t.Fatal(err)
 	}
 	v := x.open() // el estado y su «desde» sobreviven a un reinicio
-	if e, d := v.State(id(6)); e != "caido" || d == nil || !d.Equal(x.now) {
+	if e, d := v.State(id(6)); e != "down" || d == nil || !d.Equal(x.now) {
 		t.Fatal(e, d)
 	}
 }
@@ -189,12 +189,12 @@ func TestOffComputerSinceStart(t *testing.T) {
 	quiet := reading.PCData{MAC: mac(6)}
 	for range 9 {
 		x.sends(reading.PC, quiet)
-		x.is(6, "desconocido")
+		x.es(6, "unknown")
 		x.now = x.now.Add(time.Minute)
 	}
 	x.now = x.now.Add(2 * time.Minute)
 	x.sends(reading.PC, quiet)
-	x.is(6, "caido")
+	x.es(6, "down")
 	if _, there := x.v.Snapshot().PC(x.v.inv().Device(id(6))); there {
 		t.Error("no hay datos que mostrar")
 	}
@@ -202,23 +202,23 @@ func TestOffComputerSinceStart(t *testing.T) {
 	f, fu := x.v.Snapshot(), map[string]Source{reading.PC: {State: "ok"}}
 	tolerated, alone := *e, *e
 	tolerated.Monitoring.PurposeToTurnsoff = true
-	alone.Monitoring.Type = "ninguna"
-	if n := stateOf(&tolerated, f, fu, x.now); n != "aviso" {
+	alone.Monitoring.Type = "none"
+	if n := stateOf(&tolerated, f, fu, x.now); n != "warning" {
 		t.Error("se apaga a propósito:", n)
 	}
-	if n := stateOf(&alone, f, fu, x.now); n != "desconocido" {
+	if n := stateOf(&alone, f, fu, x.now); n != "unknown" {
 		t.Error("sin vigilar:", n)
 	}
-	if n := stateOf(e, f, map[string]Source{reading.PC: {State: "caido"}}, x.now); n != "desconocido" {
+	if n := stateOf(e, f, map[string]Source{reading.PC: {State: "down"}}, x.now); n != "unknown" {
 		t.Error("nadie escucha:", n)
 	}
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), CPU: f64(1), Read: x.now})
-	x.is(6, "ok")
+	x.es(6, "ok")
 	x.sends(reading.PC, quiet)
 	if d, there := x.v.Snapshot().PC(e); !there || d.CPU == nil {
 		t.Error("callarse un rato no borra lo último que dijo")
 	}
-	x.is(6, "ok")
+	x.es(6, "ok")
 }
 
 // Dada de alta en la interfaz (sin regla) y vigilada por su fuente: su estado sale de lo que reporta. Con ping, del ping.
@@ -228,21 +228,21 @@ func TestComputerWithoutRuleHasState(t *testing.T) {
 	e.NetworkRole.Rule = nil
 	fu := map[string]Source{reading.PC: {State: "ok"}, reading.Probes: {State: "ok"}}
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), CPU: f64(1), Read: x.now})
-	is := func(what, w string) {
+	es := func(what, w string) {
 		t.Helper()
 		if n := stateOf(&e, x.v.Snapshot(), fu, x.now); n != w {
 			t.Errorf("%s: %s, se esperaba %s", what, n, w)
 		}
 	}
-	is("reportó", "ok")
+	es("reportó", "ok")
 	x.now = x.now.Add(11 * time.Minute)
-	is("se calló", "caido")
+	es("se calló", "down")
 	e.Monitoring.Type = "ping"
 	x.sends(reading.Probes, []reading.Probe{probe(6, true, 1, 0)})
-	is("por ping", "ok")
-	other := "en_linea"
-	e.Monitoring.Type, e.NetworkRole.Rule = "fuente", &other
-	is("con otra regla", "desconocido")
+	es("por ping", "ok")
+	other := "online"
+	e.Monitoring.Type, e.NetworkRole.Rule = "source", &other
+	es("con otra regla", "unknown")
 }
 
 // La PC habla, se calla y además se pierde el broker: sin quien escuche no se sabe, y al volver el reloj empieza de cero.
@@ -260,20 +260,20 @@ func TestComputerAndDownBroker(t *testing.T) {
 		}
 	}
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), CPU: f64(1), Read: x.now})
-	x.is(6, "ok")
+	x.es(6, "ok")
 	pass(11, true)
-	x.is(6, "caido") // hablaba, se escucha y calla
+	x.es(6, "down") // hablaba, se escucha y calla
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), CPU: f64(1), Read: x.now})
 	pass(20, false)
-	x.is(6, "desconocido") // el que se cayó es el broker
+	x.es(6, "unknown") // el que se cayó es el broker
 	pass(1, true)
-	x.is(6, "desconocido") // volvió el broker: aún no pasa el tiempo de espera
+	x.es(6, "unknown") // volvió el broker: aún no pasa el tiempo de espera
 	pass(9, true)
-	x.is(6, "desconocido")
+	x.es(6, "unknown")
 	pass(2, true)
-	x.is(6, "caido")
+	x.es(6, "down")
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), CPU: f64(1), Read: x.now})
-	x.is(6, "ok")
+	x.es(6, "ok")
 }
 
 // Callada desde las 12:00 y broker caído 8 horas: el tiempo sin escuchar no cuenta como silencio.
@@ -292,13 +292,13 @@ func TestSilenceAccountOnlyListening(t *testing.T) {
 		for k := range 11 {
 			x.now = x.now.Add(time.Minute)
 			x.sends(reading.PC, quiet)
-			if e, _ := x.v.State(id(6)); e != "desconocido" {
+			if e, _ := x.v.State(id(6)); e != "unknown" {
 				t.Fatalf("%s, minuto %d: %s", what, k, e)
 			}
 		}
 		x.now = x.now.Add(time.Minute)
 		x.sends(reading.PC, quiet)
-		x.is(6, "caido")
+		x.es(6, "down")
 	}
 }
 
@@ -306,10 +306,10 @@ func TestSilenceAccountOnlyListening(t *testing.T) {
 func TestComputerWithoutWatch(t *testing.T) {
 	x := newer(t)
 	e := *x.v.inv().Device(id(6))
-	e.Monitoring.Type = "ninguna"
+	e.Monitoring.Type = "none"
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), Read: x.now})
 	x.now = x.now.Add(time.Hour)
-	if n := stateOf(&e, x.v.Snapshot(), map[string]Source{reading.PC: {State: "ok"}}, x.now); n != "desconocido" {
+	if n := stateOf(&e, x.v.Snapshot(), map[string]Source{reading.PC: {State: "ok"}}, x.now); n != "unknown" {
 		t.Error(n)
 	}
 }
@@ -325,9 +325,9 @@ func TestUnreadableComputer(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	x.is(6, "ok")
-	if and := x.v.Sources()[0]; and.State != "aviso" || and.Error == nil || *and.Error != "estado ilegible" {
-		t.Errorf("%+v", and)
+	x.es(6, "ok")
+	if y := x.v.Sources()[0]; y.State != "warning" || y.Error == nil || *y.Error != "estado ilegible" {
+		t.Errorf("%+v", y)
 	}
 	if d, _ := x.v.Snapshot().PC(x.v.inv().Device(id(6))); d.CPU != nil || !d.Read.Equal(x.now) {
 		t.Errorf("%+v", d)
@@ -351,8 +351,8 @@ func TestSourceNotRepeatsByPort(t *testing.T) {
 	if n != 2 {
 		t.Errorf("%d avisos", n)
 	}
-	if and := x.v.Sources()[0]; *and.Error != "read udp [2001:db8::1]:53: i/o timeout" {
-		t.Error(*and.Error)
+	if y := x.v.Sources()[0]; *y.Error != "read udp [2001:db8::1]:53: i/o timeout" {
+		t.Error(*y.Error)
 	}
 }
 
@@ -360,22 +360,22 @@ func TestSourceNotRepeatsByPort(t *testing.T) {
 func TestInternetRecoversSoon(t *testing.T) {
 	x := newer(t)
 	for _, p := range []struct {
-		ten, already float64
-		w            string
-	}{{0, 0, "ok"}, {10, 33.3, "aviso"}, {10, 0, "ok"}, {3.3, 11.1, "ok"}, {6.7, 11.1, "aviso"}} {
-		x.sends(reading.Internet, map[string]any{"enLinea": true, "modem": true, "latenciaMs": 10, "perdidaPct": p.ten, "perdidaRecientePct": p.already})
-		x.is(9, p.w)
+		ten, ya float64
+		w       string
+	}{{ten: 0, ya: 0, w: "ok"}, {ten: 10, ya: 33.3, w: "warning"}, {ten: 10, ya: 0, w: "ok"}, {ten: 3.3, ya: 11.1, w: "ok"}, {ten: 6.7, ya: 11.1, w: "warning"}} {
+		x.sends(reading.Internet, map[string]any{"online": true, "modem": true, "latencyMs": 10, "lossPct": p.ten, "recentLossPct": p.ya})
+		x.es(9, p.w)
 	}
 }
 
 func TestVoltageOfHost(t *testing.T) {
 	x := newer(t)
 	x.sends(reading.Host, reading.HostData{})
-	if slices.Contains(x.s.Keys(), "host.bajo_voltaje") {
+	if slices.Contains(x.s.Keys(), "host.undervoltage") {
 		t.Error("lo que no se pudo leer no es un cero")
 	}
 	x.sends(reading.Host, reading.HostData{Undervoltage: new(true)})
-	if l, err := x.s.Metric(ctx, "host.bajo_voltaje", x.now.Unix()-10, x.now.Unix()+10); err != nil || len(l) != 1 || l[0].V != 1 {
+	if l, err := x.s.Metric(ctx, "host.undervoltage", x.now.Unix()-10, x.now.Unix()+10); err != nil || len(l) != 1 || l[0].V != 1 {
 		t.Error(l, err)
 	}
 }
@@ -387,8 +387,8 @@ func TestSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := func() (r []string) {
-		for _, and := range x.v.Sources() {
-			r = append(r, and.ID+" "+and.State)
+		for _, y := range x.v.Sources() {
+			r = append(r, y.ID+" "+y.State)
 		}
 		return
 	}
@@ -399,7 +399,7 @@ func TestSources(t *testing.T) {
 		t.Fatal("un error no es una lectura vacía")
 	}
 	x.now = x.now.Add(4 * time.Minute)
-	x.batch(reading.Host, nil, "falló")
+	x.batch(reading.Host, nil, "failed")
 	if e := state(); e[0] != "host aviso" {
 		t.Fatal(e)
 	}
@@ -424,7 +424,7 @@ func TestSourceWarnsIfChangesError(t *testing.T) {
 	for i, p := range []struct {
 		error string
 		n     int
-	}{{"sin conexión", 1}, {"sin conexión", 2}, {"rechazada", 3}, {"rechazada", 3}} {
+	}{{error: "sin conexión", n: 1}, {error: "sin conexión", n: 2}, {error: "rejected", n: 3}, {error: "rejected", n: 3}} {
 		if _, err := x.batch(reading.Host, nil, p.error); err != nil {
 			t.Fatal(err)
 		}
@@ -438,8 +438,8 @@ func TestInvalidRejects(t *testing.T) {
 	x := newer(t)
 	for i, l := range []reading.Batch{{Source: "otra", When: x.now}, {Source: reading.Host, When: x.now.Add(time.Hour)}, {Source: reading.Host, When: x.now.Add(-3 * time.Hour)},
 		{Source: reading.Host, When: x.now, Data: []byte(`{"deMas":1}`)}, {Source: reading.Host, When: x.now, Data: []byte(`x`)}, {Source: reading.Host, When: x.now},
-		{Source: reading.WiFi, When: x.now, Data: []byte(`{"clientes":[{"mac":"x","ap":"N"}],"aps":[]}`)}} {
-		if _, err := x.v.Receive(ctx, l); fault.De(err) == nil || fault.De(err).HTTP != 400 {
+		{Source: reading.WiFi, When: x.now, Data: []byte(`{"clients":[{"mac":"x","ap":"N"}],"aps":[]}`)}} {
+		if _, err := x.v.Receive(ctx, l); fault.From(err) == nil || fault.From(err).HTTP != 400 {
 			t.Error(i, err)
 		}
 	}
@@ -449,32 +449,32 @@ func TestOrders(t *testing.T) {
 	x := newer(t)
 	x.sends(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(11), IP: "192.0.2.111", AP: "N"}, {MAC: mac(1), IP: "192.0.2.99", AP: "N"}}})
 	x.v.Live(true)
-	or := x.sends(reading.Host, reading.HostData{})
+	o := x.sends(reading.Host, reading.HostData{})
 	ip := map[string]string{}
-	for _, and := range or.Targets {
-		ip[and.Device] = and.IP
+	for _, y := range o.Targets {
+		ip[y.Device] = y.IP
 	}
 	if ip[id(11)] != "192.0.2.111" || ip[id(1)] != "192.0.2.1" || ip[id(2)] != "192.0.2.2" {
 		t.Fatal("sin IP fija se vigila donde está ahora; con ella, la que debe tener", ip)
 	}
-	if _, there := ip[id(13)]; there || len(ip) != 7 || !or.Live {
+	if _, there := ip[id(13)]; there || len(ip) != 7 || !o.Live {
 		t.Fatal(ip)
 	}
-	if len(or.Senders) != 1 || or.Senders[0] != (reading.Sender{IP: "192.0.2.12", Name: "ewc"}) {
-		t.Fatal(or.Senders)
+	if len(o.Senders) != 1 || o.Senders[0] != (reading.Sender{IP: "192.0.2.12", Name: "ewc"}) {
+		t.Fatal(o.Senders)
 	}
-	if len(or.Cameras) != 2 || or.Cameras[1].Stream != id(5)+"-2" || or.Cameras[1].Channel != 2 {
-		t.Fatal(or.Cameras)
+	if len(o.Cameras) != 2 || o.Cameras[1].Stream != id(5)+"-2" || o.Cameras[1].Channel != 2 {
+		t.Fatal(o.Cameras)
 	}
-	if or.Cameras[0].NoSecret || !or.Cameras[1].NoSecret { // Sin la contraseña puesta, el recolector no usa la guardada
-		t.Fatal("sinSecreto:", or.Cameras)
+	if o.Cameras[0].NoSecret || !o.Cameras[1].NoSecret { // Sin la contraseña puesta, el recolector no usa la guardada
+		t.Fatal("sinSecreto:", o.Cameras)
 	}
 }
 
 func TestOutagesOfInternet(t *testing.T) {
 	x := newer(t)
-	step := func(in, modem bool) {
-		x.sends(reading.Internet, reading.InternetData{Online: in, Modem: modem})
+	step := func(en, modem bool) {
+		x.sends(reading.Internet, reading.InternetData{Online: en, Modem: modem})
 		x.now = x.now.Add(time.Minute)
 	}
 	step(true, true)
@@ -520,18 +520,18 @@ func TestMetricsAndNotices(t *testing.T) {
 	n := func(v int64) *int64 { return &v }
 	u := 40
 	x.sends(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(1), AP: "N"}}, APs: []reading.AP{{Name: "N", Radios: []reading.Radio{{Band: "5 GHz", On: true, ChannelUse: &u}, {Band: "2.4 GHz"}}}}})
-	x.sends(reading.Switch, reading.SwitchData{CPU: f(1), Ports: []reading.Port{{Port: "Gi0/9", State: "arriba", InBps: n(1), OutBps: n(2), Seconds: 60, PoE: &reading.PoE{State: "entregando", Watts: 9}}}})
+	x.sends(reading.Switch, reading.SwitchData{CPU: f(1), Ports: []reading.Port{{Port: "Gi0/9", State: "up", InBps: n(1), OutBps: n(2), Seconds: 60, PoE: &reading.PoE{State: "delivering", Watts: 9}}}})
 	x.sends(reading.Usage, reading.UsageData{DownloadBps: 1})
 	x.sends(reading.Speed, reading.SpeedData{DownloadMbps: 1})
-	x.sends(reading.Probes, []reading.Probe{probe(3, true, 5, 0), {Device: "borrado", OK: true}})
+	x.sends(reading.Probes, []reading.Probe{probe(3, true, 5, 0), {Device: "delete", OK: true}})
 	x.sends(reading.PC, reading.PCData{MAC: mac(6), CPU: f(1), RAM: f(2), Read: x.now})
 	k := x.s.Keys()
-	for _, w := range []string{"ap.N.clientes", "ap.N.5.uso_canal", "sw.cpu", "sw.Gi0/9.poe_uso_w", "sw.Gi0/9.entrada", "net.consumo_bajada", "net.bajada", "eq." + id(3) + ".latencia", "pc." + id(6) + ".cpu"} {
+	for _, w := range []string{"ap.N.clients", "ap.N.5.channel_utilization", "sw.cpu", "sw.Gi0/9.poe_used_w", "sw.Gi0/9.in", "net.usage_download", "net.download", "eq." + id(3) + ".latency", "pc." + id(6) + ".cpu"} {
 		if !slices.Contains(k, w) {
-			t.Error("falta", w)
+			t.Error("missing", w)
 		}
 	}
-	for _, w := range []string{"trafico", "nuevo", "conecta", "cambio internet", "cambio resumen", "fuente ewc ok", "estado 03 ok"} {
+	for _, w := range []string{"traffic", "new", "connected", "cambio internet", "cambio resumen", "fuente ewc ok", "estado 03 ok"} {
 		if !slices.Contains(x.av, w) {
 			t.Error("no avisó", w, x.av)
 		}
@@ -542,52 +542,52 @@ func TestMetricsAndNotices(t *testing.T) {
 func TestExpectedIpSends(t *testing.T) {
 	x := newer(t)
 	sw := func(port bool, ips ...string) map[string]any {
-		d := map[string]any{"vlans": []int{}, "puertos": []any{}, "arp": map[string]string{mac(1): ips[len(ips)-1]}}
+		d := map[string]any{"vlans": []int{}, "ports": []any{}, "arp": map[string]string{mac(1): ips[len(ips)-1]}}
 		if port {
-			d["puertos"] = []reading.Port{{Port: "Gi0/1", N: 1, State: "arriba", MACs: []reading.MACPort{{MAC: mac(1), IP: ips[len(ips)-1]}}}}
+			d["ports"] = []reading.Port{{Port: "Gi0/1", N: 1, State: "up", MACs: []reading.MACPort{{MAC: mac(1), IP: ips[len(ips)-1]}}}}
 		}
 		if len(ips) > 1 {
 			d["ips"] = map[string][]string{mac(1): ips}
 		}
 		return d
 	}
-	watches := func(what string, or reading.Orders) {
+	watches := func(what string, o reading.Orders) {
 		t.Helper()
-		for _, and := range or.Targets {
-			if and.Device == id(1) && and.IP != "192.0.2.1" {
-				t.Error(what, and.IP)
+		for _, y := range o.Targets {
+			if y.Device == id(1) && y.IP != "192.0.2.1" {
+				t.Error(what, y.IP)
 			}
 		}
 	}
 	watches("solo se ve la otra", x.sends(reading.Switch, sw(true, "192.0.2.155")))
 	x.sends(reading.Probes, []reading.Probe{{Device: id(1)}})
-	x.is(1, "aviso")
+	x.es(1, "warning")
 	x.sends(reading.Switch, sw(false, "192.0.2.155")) // la tabla ARP recuerda horas: no prueba que esté
-	x.is(1, "caido")
+	x.es(1, "down")
 	watches("tiene las dos", x.sends(reading.Switch, sw(true, "192.0.2.1", "192.0.2.155")))
 	if f := x.v.Snapshot(); f.Switch.ARP[mac(1)] != "192.0.2.1" || f.Switch.Ports[0].MACs[0].IP != "192.0.2.1" {
 		t.Error(f.Switch.ARP, f.Switch.Ports)
 	}
-	x.is(1, "caido") // está en la suya y no contesta
+	x.es(1, "down") // está en la suya y no contesta
 	x.sends(reading.Probes, []reading.Probe{{Device: id(1), OK: true}})
-	x.is(1, "ok")
+	x.es(1, "ok")
 }
 
 // La que se inventa sin DHCP, la de multidifusión y la de otra red no son la IP de nadie, ni pisan la buena.
 func TestIpImpossible(t *testing.T) {
 	x := newer(t)
 	e := x.v.inv().Device(id(11))
-	with := func(ip string) string {
+	con := func(ip string) string {
 		x.now = x.now.Add(time.Minute)
 		x.sends(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(11), IP: ip, AP: "Norte"}}})
 		return x.v.IPOf(e)
 	}
 	for _, ip := range []string{"192.0.2.69", "169.254.81.24", "224.0.0.5", "198.51.100.7", "0.0.0.0", "fe80::1", ""} {
-		if r := with(ip); r != "192.0.2.69" {
+		if r := con(ip); r != "192.0.2.69" {
 			t.Error(ip, r)
 		}
 	}
-	x.sends(reading.Switch, map[string]any{"vlans": []int{}, "puertos": []any{}, "arp": map[string]string{mac(11): "169.254.81.24"}})
+	x.sends(reading.Switch, map[string]any{"vlans": []int{}, "ports": []any{}, "arp": map[string]string{mac(11): "169.254.81.24"}})
 	if r := x.v.IPOf(e); r != "192.0.2.69" || x.s.SeenAll()[mac(11)].IP != "192.0.2.69" {
 		t.Error("ARP", r)
 	}
@@ -610,7 +610,7 @@ func TestSpeedSurvivesToARestart(t *testing.T) {
 // Un fallo aislado no cambia el color de la fuente; dos seguidos, o una lectura a medias, sí.
 func TestAIsolatedFailedNotIsWarning(t *testing.T) {
 	x := newer(t)
-	is := func(what, w string) {
+	es := func(what, w string) {
 		t.Helper()
 		for _, f := range x.v.Sources() {
 			if f.ID == reading.Usage && f.State != w {
@@ -620,25 +620,25 @@ func TestAIsolatedFailedNotIsWarning(t *testing.T) {
 	}
 	failure := func() { x.now = x.now.Add(time.Minute); x.batch(reading.Usage, nil, "EOF") }
 	failure()
-	is("nunca ha leído", "caido")
+	es("nunca ha leído", "down")
 	x.sends(reading.Usage, reading.UsageData{})
 	failure()
-	is("una", "ok")
+	es("once", "ok")
 	failure()
-	is("dos seguidas", "aviso")
+	es("dos seguidas", "warning")
 	x.now = x.now.Add(time.Minute)
 	x.sends(reading.Usage, reading.UsageData{})
-	is("se repuso", "ok")
+	es("se repuso", "ok")
 	j, _ := json.Marshal(reading.UsageData{})
 	x.v.Receive(ctx, reading.Batch{Source: reading.Usage, When: x.now, EveryS: 60, Data: j, Error: "a medias"})
-	is("a medias", "aviso")
+	es("a medias", "warning")
 	x.sends(reading.Usage, reading.UsageData{})
 	x.v.Receive(ctx, reading.Batch{Source: reading.Usage, When: x.now, EveryS: 4 * 3600, Error: "EOF"})
-	is("la siguiente es en horas", "aviso")
+	es("la siguiente es en horas", "warning")
 	x.sends(reading.Bambu, reading.BambuData{})
-	x.batch(reading.Bambu, nil, "rechazada")
-	if and := x.v.Sources()[0]; and.ID != reading.Bambu || and.State != "aviso" || and.Error == nil {
-		t.Errorf("no lo repite: %+v", and)
+	x.batch(reading.Bambu, nil, "rejected")
+	if y := x.v.Sources()[0]; y.ID != reading.Bambu || y.State != "warning" || y.Error == nil {
+		t.Errorf("no lo repite: %+v", y)
 	}
 }
 

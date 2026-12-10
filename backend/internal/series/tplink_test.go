@@ -35,7 +35,7 @@ func TestEverySourceClosesOnlyIts(t *testing.T) {
 	if ev := s.WiFiOf(t0+780, []reading.Client{north}, fromEWC); len(typesOf(ev, tp.MAC)) != 0 {
 		t.Fatalf("la del controlador tocó al del TP-Link: %+v", ev)
 	}
-	if ev := s.WiFiOf(t0+720+900, []reading.Client{}, fromTplink); len(typesOf(ev, tp.MAC)) != 1 || typesOf(ev, tp.MAC)[0] != "desconecta" || len(typesOf(ev, north.MAC)) != 0 {
+	if ev := s.WiFiOf(t0+720+900, []reading.Client{}, fromTplink); len(typesOf(ev, tp.MAC)) != 1 || typesOf(ev, tp.MAC)[0] != "disconnected" || len(typesOf(ev, north.MAC)) != 0 {
 		t.Fatalf("quien falta en una vuelta buena del TP-Link: %+v", ev)
 	}
 	if ev := s.WiFiOf(t0+720+960, []reading.Client{}, fromEWC); len(typesOf(ev, north.MAC)) != 1 {
@@ -64,7 +64,7 @@ func TestSeenOfA(t *testing.T) {
 	s, _, _ := newOne(t)
 	tp := reading.Client{MAC: "00:00:5e:00:53:62", AP: reading.APTplink, Band: "5 GHz", RSSI: reading.NoSignal}
 	s.WiFiOf(t0, []reading.Client{tp}, fromTplink)
-	s.Switch(t0+60, []reading.Port{{Port: "Gi0/9", State: "arriba", MACs: []reading.MACPort{{MAC: "00:00:5e:00:53:63"}}}}, "", func(string) bool { return false })
+	s.Switch(t0+60, []reading.Port{{Port: "Gi0/9", State: "up", MACs: []reading.MACPort{{MAC: "00:00:5e:00:53:63"}}}}, "", func(string) bool { return false })
 	for _, m := range []string{tp.MAC, "00:00:5e:00:53:63"} {
 		v, there := s.Seen(m)
 		if w := s.SeenAll()[m]; !there || v != w {

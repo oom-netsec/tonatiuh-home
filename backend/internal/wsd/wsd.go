@@ -23,7 +23,7 @@ import (
 // Archivo que se escribe en la carpeta, y el que pide una pregunta.
 const (
 	File    = "wsd.json"
-	Request = "pedir"
+	Request = "request"
 	maxCam  = 64
 )
 
@@ -33,16 +33,16 @@ var Multicast = netip.MustParseAddrPort("239.255.255.250:3702")
 // Camara que contestó.
 type Camera struct {
 	IP       string    `json:"ip"`
-	Port     int       `json:"puerto"`
-	Name     string    `json:"nombre"`
+	Port     int       `json:"port"`
+	Name     string    `json:"name"`
 	Hardware string    `json:"hardware"`
-	Seen     time.Time `json:"visto"`
+	Seen     time.Time `json:"seen"`
 }
 
 // Resultado de una pregunta. Preguntado: cuándo salió el Probe (aunque nadie conteste).
 type Result struct {
-	Asked   time.Time `json:"preguntado"`
-	Cameras []Camera  `json:"camaras"`
+	Asked   time.Time `json:"asked"`
+	Cameras []Camera  `json:"cameras"`
 }
 
 // Opciones de una pregunta.
@@ -54,11 +54,11 @@ type Options struct {
 }
 
 // Preguntar una vez. Un error es de red (no se pudo enlazar ni mandar): entonces no hay resultado.
-func Ask(ctx context.Context, or Options) (Result, error) {
-	if len(or.LAN) == 0 {
+func Ask(ctx context.Context, o Options) (Result, error) {
+	if len(o.LAN) == 0 {
 		return Result{}, errors.New("falta la red de la casa")
 	}
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{Port: or.Port})
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{Port: o.Port})
 	if err != nil {
 		return Result{}, err
 	}
@@ -67,7 +67,7 @@ func Ask(ctx context.Context, or Options) (Result, error) {
 	_, _ = rand.Read(id)
 	probe := `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl"><s:Header><a:Action s:mustUnderstand="1">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</a:Action><a:MessageID>urn:uuid:` +
 		hex.EncodeToString(id) + `</a:MessageID><a:To s:mustUnderstand="1">urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To></s:Header><s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>`
-	destinations := or.Destination
+	destinations := o.Destination
 	if destinations == nil {
 		destinations = []netip.AddrPort{Multicast}
 	}
@@ -77,7 +77,7 @@ func Ask(ctx context.Context, or Options) (Result, error) {
 		}
 	}
 	r := Result{Asked: time.Now().UTC(), Cameras: []Camera{}}
-	waitTime := or.Wait
+	waitTime := o.Wait
 	if waitTime == 0 {
 		waitTime = 3 * time.Second
 	}
@@ -94,7 +94,7 @@ func Ask(ctx context.Context, or Options) (Result, error) {
 			break // se acabó la espera
 		}
 		ip := de.Addr().Unmap()
-		if views[ip] || !inLAN(ip, or.LAN) {
+		if views[ip] || !inLAN(ip, o.LAN) {
 			continue
 		}
 		if m, ok := understand(b[:n], ip); ok {

@@ -161,7 +161,7 @@ func (m *Engine) Save(rpath string) error {
 	}
 	var g map[string]struct {
 		Bytes int       `json:"bytes"`
-		Since time.Time `json:"desde"`
+		Since time.Time `json:"since"`
 	}
 	if err := json.Unmarshal(b, &g); err != nil {
 		return fmt.Errorf("%s: %w", rpath, err) // shortcut: uno ilegible no detiene al recolector (main solo lo registra); se rehace con la siguiente entrega
@@ -187,7 +187,7 @@ func (m *Engine) measure(connector string, n int) {
 	}
 	g := map[string]any{}
 	for k, v := range m.largest {
-		g[k] = map[string]any{"bytes": v, "desde": m.since[k]}
+		g[k] = map[string]any{"bytes": v, "since": m.since[k]}
 	}
 	if b, err := json.Marshal(g); err == nil {
 		if err := write(m.save, b); err != nil {
@@ -198,7 +198,7 @@ func (m *Engine) measure(connector string, n int) {
 
 // escribir de un golpe: a un temporal, a disco, y luego en su lugar; un corte de luz deja la versión vieja o la nueva, nunca media.
 func write(rpath string, d []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(rpath), ".mayor-") // 600
+	f, err := os.CreateTemp(filepath.Dir(rpath), ".largest-") // 600
 	if err != nil {
 		return err
 	}
@@ -400,7 +400,7 @@ func (m *Engine) set(ctx context.Context, x *Module, data any, err error) {
 		}
 	}
 	if l.Error != "" {
-		m.log.Warn("lectura fallida", "fuente", x.Source, "error", l.Error)
+		m.log.Warn("lectura fallida", "source", x.Source, "error", l.Error)
 	}
 	if x.Min > 0 && !m.wait(x, l) {
 		return
@@ -469,7 +469,7 @@ func (m *Engine) deliver(ctx context.Context) {
 			}
 		}
 		c, end := context.WithTimeout(ctx, 10*time.Second)
-		or, err := m.send(c, *l)
+		o, err := m.send(c, *l)
 		end()
 		if err != nil {
 			m.log.Warn("el núcleo no recibió", "error", err)
@@ -483,7 +483,7 @@ func (m *Engine) deliver(ctx context.Context) {
 				continue
 			}
 		} else {
-			m.apply(or)
+			m.apply(o)
 		}
 		waitTime = m.waitTime
 		m.mu.Lock()
@@ -495,9 +495,9 @@ func (m *Engine) deliver(ctx context.Context) {
 	}
 }
 
-func (m *Engine) apply(or reading.Orders) {
-	before := m.orders.Swap(&or)
-	if before.Live != or.Live {
+func (m *Engine) apply(o reading.Orders) {
+	before := m.orders.Swap(&o)
+	if before.Live != o.Live {
 		m.mu.Lock()
 		close(m.change)
 		m.change = make(chan struct{})

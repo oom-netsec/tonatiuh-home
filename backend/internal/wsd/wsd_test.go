@@ -86,7 +86,7 @@ func TestUnderstand(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 	if _, ok := understand([]byte(`no es xml`), netip.MustParseAddr("192.0.2.40")); ok {
-		t.Error("ilegible")
+		t.Error("unreadable")
 	}
 }
 

@@ -61,14 +61,14 @@ func (l *bound) evict(t time.Time) {
 		return
 	}
 	slices.SortFunc(keys, func(a, b string) int {
-		x, and := l.accounts[a], l.accounts[b]
-		if bx, by := x.n >= l.max, and.n >= l.max; bx != by {
+		x, y := l.accounts[a], l.accounts[b]
+		if bx, by := x.n >= l.max, y.n >= l.max; bx != by {
 			if by {
 				return -1
 			}
 			return 1
 		}
-		return x.until.Compare(and.until)
+		return x.until.Compare(y.until)
 	})
 	for _, k := range keys[:maxKeys/8] {
 		delete(l.accounts, k)

@@ -21,7 +21,7 @@ import (
 func TestSavedEncryptedSecrets(t *testing.T) {
 	d := t.TempDir()
 	g := Saved{Folder: d}
-	if err := g.Change(map[string]*string{"TPLINK_CONTRASENA": new("muy-secreta"), "SW_AUTH": nil}); err != nil {
+	if err := g.Change(map[string]*string{"TPLINK_PASSWORD": new("muy-secreta"), "SW_AUTH": nil}); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range []string{SavedFile, KeyFile} {
@@ -35,16 +35,16 @@ func TestSavedEncryptedSecrets(t *testing.T) {
 	}
 	file := map[string]logging.Secret{"SW_AUTH": "de-antes", "SW_PRIV": "p"}
 	s, err := g.Merge(file)
-	if err != nil || s["TPLINK_CONTRASENA"] != "muy-secreta" || s["SW_PRIV"] != "p" {
+	if err != nil || s["TPLINK_PASSWORD"] != "muy-secreta" || s["SW_PRIV"] != "p" {
 		t.Fatal(s, err)
 	}
 	if _, there := s["SW_AUTH"]; there {
 		t.Fatal("null quita el del archivo de antes")
 	}
-	if err := g.Change(map[string]*string{"SW_AUTH": new("nueva")}); err != nil {
+	if err := g.Change(map[string]*string{"SW_AUTH": new("new")}); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := (Saved{Folder: d}).Merge(file); s["SW_AUTH"] != "nueva" || s["TPLINK_CONTRASENA"] != "muy-secreta" {
+	if s, _ := (Saved{Folder: d}).Merge(file); s["SW_AUTH"] != "new" || s["TPLINK_PASSWORD"] != "muy-secreta" {
 		t.Fatal("lo que no viene se queda", s)
 	}
 	os.WriteFile(filepath.Join(d, KeyFile), bytes.Repeat([]byte{1}, 32), 0o600)
@@ -61,9 +61,9 @@ type fake struct {
 }
 
 func (f *fake) States() []ConnectorState { return nil }
-func (f *fake) Set() map[string]bool     { return map[string]bool{"TPLINK_CONTRASENA": true} }
+func (f *fake) Set() map[string]bool     { return map[string]bool{"TPLINK_PASSWORD": true} }
 func (f *fake) Legacy() map[string]map[string]any {
-	return map[string]map[string]any{"ipp": {"impresora.ip": "192.0.2.6"}}
+	return map[string]map[string]any{"ipp": {"printer.ip": "192.0.2.6"}}
 }
 func (f *fake) ChangeSecrets(c map[string]*string) error {
 	f.mu.Lock()
@@ -87,19 +87,19 @@ func TestRoutesOfBlocks(t *testing.T) {
 		h.ServeHTTP(w, httptest.NewRequest(method, rpath, strings.NewReader(body)))
 		return w
 	}
-	if w := ask("GET", "/conectores/secretos", ""); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"TPLINK_CONTRASENA":true}` {
+	if w := ask("GET", "/connectors/secrets", ""); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"TPLINK_CONTRASENA":true}` {
 		t.Fatal(w.Code, w.Body)
 	}
-	if w := ask("PUT", "/conectores/secretos", `{"A":"x","B":null}`); w.Code != 204 || len(f.changes) != 1 || *f.changes[0]["A"] != "x" || f.changes[0]["B"] != nil {
+	if w := ask("PUT", "/connectors/secrets", `{"A":"x","B":null}`); w.Code != 204 || len(f.changes) != 1 || *f.changes[0]["A"] != "x" || f.changes[0]["B"] != nil {
 		t.Fatal(w.Code, w.Body, f.changes)
 	}
-	if w := ask("GET", "/conectores/heredados", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"impresora.ip":"192.0.2.6"`) {
+	if w := ask("GET", "/connectors/legacy", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"impresora.ip":"192.0.2.6"`) {
 		t.Fatal(w.Code, w.Body)
 	}
 	ready := make(chan *httptest.ResponseRecorder)
-	go func() { ready <- ask("POST", "/conectores/tplink/probar", `{"campos":{}}`) }()
+	go func() { ready <- ask("POST", "/conectores/tplink/test", `{"fields":{}}`) }()
 	<-f.entered
-	if w := ask("POST", "/conectores/ipp/probar", `{"campos":{}}`); w.Code != 429 {
+	if w := ask("POST", "/conectores/ipp/test", `{"fields":{}}`); w.Code != 429 {
 		t.Fatal("dos pruebas a la vez:", w.Code)
 	}
 	close(f.block)
@@ -112,20 +112,20 @@ func TestRoutesOfBlocks(t *testing.T) {
 
 // Rearmar un conector cambia solo sus módulos: los de antes dejan de leer y los demás conectores siguen igual.
 func TestBuildOnlyAConnector(t *testing.T) {
-	test(t, false, []Module{{Source: "viejo", Connector: "c", Every: time.Minute, Limit: time.Second, Read: read(1, nil)},
-		{Source: "otro", Connector: "d", Every: time.Minute, Limit: time.Second, Read: read(1, nil)}}, func(m *Engine, n *core) {
+	test(t, false, []Module{{Source: "old", Connector: "c", Every: time.Minute, Limit: time.Second, Read: read(1, nil)},
+		{Source: "other", Connector: "d", Every: time.Minute, Limit: time.Second, Read: read(1, nil)}}, func(m *Engine, n *core) {
 		time.Sleep(90 * time.Second)
 		synctest.Wait()
-		m.Build("c", []Module{{Source: "nuevo", Connector: "c", Every: time.Minute, Limit: time.Second, Read: read(1, nil)}})
+		m.Build("c", []Module{{Source: "new", Connector: "c", Every: time.Minute, Limit: time.Second, Read: read(1, nil)}})
 		time.Sleep(3 * time.Minute)
 		synctest.Wait()
-		if v, nu, or := len(n.de("viejo")), len(n.de("nuevo")), len(n.de("otro")); v != 2 || nu != 4 || or != 5 {
-			t.Error(v, nu, or)
+		if v, nu, o := len(n.de("old")), len(n.de("new")), len(n.de("other")); v != 2 || nu != 4 || o != 5 {
+			t.Error(v, nu, o)
 		}
 		m.Build("c", nil) // apagado
 		time.Sleep(3 * time.Minute)
 		synctest.Wait()
-		if nu := len(n.de("nuevo")); nu != 4 {
+		if nu := len(n.de("new")); nu != 4 {
 			t.Error(nu)
 		}
 	})

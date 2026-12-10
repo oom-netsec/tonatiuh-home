@@ -26,12 +26,12 @@ const (
 // Crear da de alta un equipo y lo pone en el diagrama principal.
 func (v *Inventory) Create(ctx context.Context, a Actor, n New) (*Device, error) {
 	e := &Device{ID: ids.New(), Stage: InUse, Interfaces: []Interface{}, Streams: []Stream{}, Monitoring: Monitoring{Type: "ping"}}
-	if n.Type == "consola" { // se apaga cuando no se juega
-		e.Monitoring = Monitoring{Type: "ninguna", PurposeToTurnsoff: true}
+	if n.Type == "console" { // se apaga cuando no se juega
+		e.Monitoring = Monitoring{Type: "none", PurposeToTurnsoff: true}
 	}
-	_, err := v.change(ctx, a, "alta", n.Name, func(c *change) error {
+	_, err := v.change(ctx, a, "enroll", n.Name, func(c *change) error {
 		if len(c.f.Devices) >= maxDevices {
-			return fault.Conflict("demasiados", "Hay %d equipos: borra retirados antes de agregar", maxDevices).T("error.equipo.demasiados", "n", maxDevices)
+			return fault.Conflict("too_many", "Hay %d equipos: borra retirados antes de agregar", maxDevices).T("error.device.too_many", "n", maxDevices)
 		}
 		if err := n.apply(e, c.floors()); err != nil {
 			return err
@@ -56,28 +56,28 @@ func (c *change) place(e *Device) error {
 	if !there {
 		d = Diagram{ID: Main, Title: "Red de la casa", Nodes: []Node{}, Groups: []Group{}}
 	}
-	var x, and float64
+	var x, y float64
 	for _, n := range d.Nodes { // al final de la última fila
-		if n.And > and || (n.And == and && n.X >= x) {
-			x, and = n.X+nodeWidth, n.And
+		if n.Y > y || (n.Y == y && n.X >= x) {
+			x, y = n.X+nodeWidth, n.Y
 		}
 	}
 	if x > 6*nodeWidth {
-		x, and = 0, and+rowHeight
+		x, y = 0, y+rowHeight
 	}
-	d.Nodes = append(slices.Clone(d.Nodes), Node{Device: e.ID, X: x, And: and})
+	d.Nodes = append(slices.Clone(d.Nodes), Node{Device: e.ID, X: x, Y: y})
 	return c.setDiagram(d, "Agregó "+e.Name+" al diagrama")
 }
 
 // Editar cambia un equipo; revision es la que se leyó.
 func (v *Inventory) Edit(ctx context.Context, a Actor, id string, revision int, n *New) (*Device, error) {
-	_, err := v.change(ctx, a, "edición", v.nameOf(id), func(c *change) error {
+	_, err := v.change(ctx, a, "edit", v.nameOf(id), func(c *change) error {
 		e, err := c.device(id)
 		if err != nil {
 			return err
 		}
 		if e.Revision != revision {
-			return fault.Conflict("revision", "Alguien lo cambió antes: revisa la versión actual").T("error.equipo.revision").With(map[string]any{"revision": e.Revision})
+			return fault.Conflict("revision", "Alguien lo cambió antes: revisa la versión actual").T("error.device.revision").Con(map[string]any{"revision": e.Revision})
 		}
 		if n == nil {
 			return nil
@@ -91,7 +91,7 @@ func (v *Inventory) Edit(ctx context.Context, a Actor, id string, revision int, 
 		}
 		if !n.KeepSecret && otherDestination(before, e) {
 			for i := range e.Streams {
-				e.Streams[i].Secret = "falta"
+				e.Streams[i].Secret = "missing"
 			}
 		}
 		if reflect.DeepEqual(before, e) {
@@ -134,9 +134,9 @@ func otherDestination(a, b *Device) bool {
 
 func summaryOf(a, b *Device) string {
 	var q []string
-	goes, vb := reflect.ValueOf(*a), reflect.ValueOf(*b)
-	for _, f := range reflect.VisibleFields(goes.Type()) { // también los de la ficha
-		if f.Name != "Revision" && !f.Anonymous && !reflect.DeepEqual(goes.FieldByIndex(f.Index).Interface(), vb.FieldByIndex(f.Index).Interface()) {
+	va, vb := reflect.ValueOf(*a), reflect.ValueOf(*b)
+	for _, f := range reflect.VisibleFields(va.Type()) { // también los de la ficha
+		if f.Name != "Revision" && !f.Anonymous && !reflect.DeepEqual(va.FieldByIndex(f.Index).Interface(), vb.FieldByIndex(f.Index).Interface()) {
 			q = append(q, strings.SplitN(f.Tag.Get("json"), ",", 2)[0])
 		}
 	}
@@ -152,7 +152,7 @@ func (v *Inventory) nameOf(id string) string {
 
 // Mover cambia su lugar en el plano.
 func (v *Inventory) Move(ctx context.Context, a Actor, id string, l Location) (*Device, error) {
-	return v.modify(ctx, a, id, "lugar", func(c *change, e *Device) (string, error) {
+	return v.modify(ctx, a, id, "location", func(c *change, e *Device) (string, error) {
 		if err := l.validate(c.floors()); err != nil {
 			return "", err
 		}
@@ -163,9 +163,9 @@ func (v *Inventory) Move(ctx context.Context, a Actor, id string, l Location) (*
 
 // QuitarLugar lo saca del plano.
 func (v *Inventory) RemoveLocation(ctx context.Context, a Actor, id string) (*Device, error) {
-	return v.modify(ctx, a, id, "lugar", func(_ *change, e *Device) (string, error) {
+	return v.modify(ctx, a, id, "location", func(_ *change, e *Device) (string, error) {
 		if e.Location == nil {
-			return "", fault.Conflict("sin_lugar", "No está en el plano").T("error.equipo.sin_lugar")
+			return "", fault.Conflict("no_location", "No está en el plano").T("error.device.no_location")
 		}
 		e.Location = nil
 		return "Quitó " + e.Name + " del plano", nil
@@ -189,9 +189,9 @@ func (v *Inventory) modify(ctx context.Context, a Actor, id, what string, f func
 
 // Retirar lo saca de mapas y vigilancia sin perder su historial.
 func (v *Inventory) Retire(ctx context.Context, a Actor, id string) (*Device, error) {
-	return v.modify(ctx, a, id, "retiro", func(c *change, e *Device) (string, error) {
+	return v.modify(ctx, a, id, "retirement", func(c *change, e *Device) (string, error) {
 		if e.Stage == Retired {
-			return "", fault.Conflict("ya_retirado", "Ya estaba retirado").T("error.equipo.ya_retirado")
+			return "", fault.Conflict("already_retired", "Ya estaba retirado").T("error.device.already_retired")
 		}
 		if err := c.removed(id); err != nil {
 			return "", err
@@ -203,9 +203,9 @@ func (v *Inventory) Retire(ctx context.Context, a Actor, id string) (*Device, er
 
 // Reactivar lo regresa a como estaba. Falla si su MAC ya es de otro.
 func (v *Inventory) Reactivate(ctx context.Context, a Actor, id string) (*Device, error) {
-	return v.modify(ctx, a, id, "reactivación", func(_ *change, e *Device) (string, error) {
+	return v.modify(ctx, a, id, "reactivate", func(_ *change, e *Device) (string, error) {
 		if e.Stage != Retired {
-			return "", fault.Conflict("no_retirado", "No está retirado").T("error.equipo.no_retirado")
+			return "", fault.Conflict("not_retired", "No está retirado").T("error.device.not_retired")
 		}
 		e.Stage, e.PreviousStage = e.PreviousStage, ""
 		if e.Stage == "" {
@@ -217,13 +217,13 @@ func (v *Inventory) Reactivate(ctx context.Context, a Actor, id string) (*Device
 
 // Borrar lo quita del todo; confirmo debe ser su nombre exacto.
 func (v *Inventory) Delete(ctx context.Context, a Actor, id, confirm string) error {
-	_, err := v.change(ctx, a, "borrado", v.nameOf(id), func(c *change) error {
+	_, err := v.change(ctx, a, "delete", v.nameOf(id), func(c *change) error {
 		e, err := c.device(id)
 		if err != nil {
 			return err
 		}
 		if confirm != e.Name {
-			return fault.Conflict("confirmacion", "Para borrarlo escribe su nombre exacto").T("error.equipo.confirmacion")
+			return fault.Conflict("confirmation", "Para borrarlo escribe su nombre exacto").T("error.device.confirmation")
 		}
 		return c.deleteDevice(id, "Borró "+e.Name)
 	})
@@ -249,19 +249,19 @@ type Seen struct{ MAC, IP, Where, Vendor, Name string } // Nombre: el sugerido (
 // Aprobar marca como conocidas MAC que se han visto, sin darles nombre propio todavía.
 func (v *Inventory) Approve(ctx context.Context, a Actor, macs []string, seen func(string) (Seen, bool)) error {
 	if len(macs) == 0 || len(macs) > MaxApprove {
-		return fault.Invalid("macs", "De 1 a %d equipos", MaxApprove).T("error.equipo.aprobar", "n", MaxApprove)
+		return fault.Invalid("macs", "De 1 a %d equipos", MaxApprove).T("error.device.approve", "n", MaxApprove)
 	}
-	_, err := v.change(ctx, a, "aprobación", strings.Join(macs, ", "), func(c *change) error {
+	_, err := v.change(ctx, a, "approve", strings.Join(macs, ", "), func(c *change) error {
 		if len(c.f.Devices)+len(macs) > maxDevices {
-			return fault.Conflict("demasiados", "Pasaría de %d equipos", maxDevices).T("error.equipo.pasaria", "n", maxDevices)
+			return fault.Conflict("too_many", "Pasaría de %d equipos", maxDevices).T("error.device.would_exceed", "n", maxDevices)
 		}
 		for _, m := range macs {
 			if !reading.ValidMAC(m) {
-				return fault.Invalid("macs", "MAC inválida: %s", m).T("error.equipo.mac_invalida_cual", "mac", m)
+				return fault.Invalid("macs", "MAC inválida: %s", m).T("error.device.invalid_mac_which", "mac", m)
 			}
 			x, there := seen(m)
 			if !there {
-				return fault.Conflict("no_visto", "%s no se ha visto en la red", m).T("error.equipo.no_visto", "mac", m)
+				return fault.Conflict("not_seen", "%s no se ha visto en la red", m).T("error.device.not_seen", "mac", m)
 			}
 			name := m
 			if x.Name != "" {
@@ -269,7 +269,7 @@ func (v *Inventory) Approve(ctx context.Context, a Actor, macs []string, seen fu
 			} else if x.Vendor != "" {
 				name = string([]rune(x.Vendor)[:min(22, len([]rune(x.Vendor)))]) + " " + m
 			}
-			e := &Device{ID: ids.New(), Name: name, Type: "otro", Icon: "otro", Stage: Approved, Monitoring: Monitoring{Type: "ninguna"},
+			e := &Device{ID: ids.New(), Name: name, Type: "other", Icon: "other", Stage: Approved, Monitoring: Monitoring{Type: "none"},
 				Interfaces: []Interface{{ID: ids.New(), MAC: &m, IPMode: "dhcp"}}}
 			if err := c.setDevice(e, "Aprobó "+m); err != nil {
 				return err
@@ -284,20 +284,20 @@ func (v *Inventory) Approve(ctx context.Context, a Actor, macs []string, seen fu
 func (f *Snapshot) CanReplace(old, mac string) (*Device, *Device, error) {
 	e := f.byID[old]
 	if e == nil {
-		return nil, nil, fault.Invalid("viejo", "Ese equipo no existe").T("error.equipo.no_existe")
+		return nil, nil, fault.Invalid("old", "Ese equipo no existe").T("error.device.not_found")
 	}
 	if e.Stage != InUse {
-		return nil, nil, fault.Conflict("no_en_uso", "Solo se reemplaza un equipo en uso").T("error.equipo.no_en_uso")
+		return nil, nil, fault.Conflict("not_in_use", "Solo se reemplaza un equipo en uso").T("error.device.not_in_use")
 	}
 	if !reading.ValidMAC(mac) {
-		return nil, nil, fault.Invalid("mac", "MAC inválida").T("error.equipo.mac_invalida")
+		return nil, nil, fault.Invalid("mac", "MAC inválida").T("error.device.invalid_mac")
 	}
 	n := f.byMAC[mac]
 	if n == e {
-		return nil, nil, fault.Conflict("mismo", "Esa MAC es la del mismo equipo").T("error.equipo.mismo")
+		return nil, nil, fault.Conflict("same", "Esa MAC es la del mismo equipo").T("error.device.same")
 	}
 	if n != nil && n.Stage != Approved {
-		return nil, nil, fault.Conflict("mac_repetida", "La MAC %s ya es de «%s»", mac, n.Name).T("error.equipo.mac_repetida", "mac", mac, "de", n.Name)
+		return nil, nil, fault.Conflict("duplicate_mac", "La MAC %s ya es de «%s»", mac, n.Name).T("error.device.duplicate_mac", "mac", mac, "from", n.Name)
 	}
 	return e, n, nil
 }
@@ -305,13 +305,13 @@ func (f *Snapshot) CanReplace(old, mac string) (*Device, *Device, error) {
 // Reemplazar: el nuevo hereda nombre, lugar, papel, vigilancia, enlaces y su sitio en los diagramas; el viejo queda retirado.
 func (v *Inventory) Replace(ctx context.Context, a Actor, old, mac string, seen func(string) (Seen, bool)) (*Device, error) {
 	newer := ids.New()
-	_, err := v.change(ctx, a, "reemplazo", v.nameOf(old), func(c *change) error {
+	_, err := v.change(ctx, a, "replacement", v.nameOf(old), func(c *change) error {
 		e, approved, err := c.f.CanReplace(old, mac)
 		if err != nil {
 			return err
 		}
 		if _, there := seen(mac); !there {
-			return fault.Invalid("mac", "%s no se ha visto en la red", mac).T("error.equipo.no_visto", "mac", mac)
+			return fault.Invalid("mac", "%s no se ha visto en la red", mac).T("error.device.not_seen", "mac", mac)
 		}
 		iface := Interface{ID: ids.New(), MAC: &mac, IPMode: "dhcp"}
 		if approved != nil {
@@ -327,7 +327,7 @@ func (v *Inventory) Replace(ctx context.Context, a Actor, old, mac string, seen 
 		n.ID, n.Interfaces, n.ToReplaces, n.Model = newer, []Interface{iface}, &e.ID, ""
 		n.Token = Token{Labels: e.Token.archive().Labels} // lo demás es del aparato y se queda con el viejo
 		for i := range n.Streams {
-			n.Streams[i].Secret = "falta" // la contraseña era del aparato anterior
+			n.Streams[i].Secret = "missing" // la contraseña era del aparato anterior
 		}
 		r := archive(e)
 		r.PreviousStage, r.Stage = r.Stage, Retired
@@ -339,15 +339,15 @@ func (v *Inventory) Replace(ctx context.Context, a Actor, old, mac string, seen 
 			return err
 		}
 		for _, x := range slices.Clone(c.f.Links) {
-			and := x
-			if and.A.Device == old {
-				and.A.Device = newer
+			y := x
+			if y.A.Device == old {
+				y.A.Device = newer
 			}
-			if and.B.Device == old {
-				and.B.Device = newer
+			if y.B.Device == old {
+				y.B.Device = newer
 			}
-			if and != x && and.A.Device != and.B.Device {
-				if err := c.setLink(and, "Pasó un enlace a "+n.Name); err != nil {
+			if y != x && y.A.Device != y.B.Device {
+				if err := c.setLink(y, "Pasó un enlace a "+n.Name); err != nil {
 					return err
 				}
 			}
@@ -376,7 +376,7 @@ func (v *Inventory) Replace(ctx context.Context, a Actor, old, mac string, seen 
 func (v *Inventory) SetSecret(ctx context.Context, a Actor, id string) error {
 	_, err := v.modify(ctx, a, id, "contraseña de cámara", func(_ *change, e *Device) (string, error) {
 		for i := range e.Streams {
-			e.Streams[i].Secret = "puesto"
+			e.Streams[i].Secret = "set"
 		}
 		return "Puso la contraseña de " + e.Name, nil
 	})
@@ -384,25 +384,25 @@ func (v *Inventory) SetSecret(ctx context.Context, a Actor, id string) error {
 }
 
 func (c *change) validateLink(x Link) error {
-	if !slices.Contains([]string{"cable", "wifi", "logico"}, x.Type) {
-		return fault.Invalid("tipo", "Tipo de enlace desconocido").T("error.enlace.tipo")
+	if !slices.Contains([]string{"cable", "wifi", "logical"}, x.Type) {
+		return fault.Invalid("type", "Tipo de enlace desconocido").T("error.link.type")
 	}
 	if x.A.Device == x.B.Device {
-		return fault.Invalid("enlace", "Un enlace une dos equipos distintos").T("error.enlace.distintos")
+		return fault.Invalid("link", "Un enlace une dos equipos distintos").T("error.link.different")
 	}
 	for _, p := range []End{x.A, x.B} {
 		if e := c.f.byID[p.Device]; e == nil || e.Stage == Retired {
-			return fault.Invalid("enlace", "Un extremo no existe o está retirado").T("error.enlace.extremo")
+			return fault.Invalid("link", "Un extremo no existe o está retirado").T("error.link.end")
 		}
 		if p.Port != nil {
-			if t, err := text("puerto", *p.Port, 32, true); err != nil || t != *p.Port {
-				return fault.Invalid("puerto", "Puerto inválido").T("error.enlace.puerto")
+			if t, err := text("port", *p.Port, 32, true); err != nil || t != *p.Port {
+				return fault.Invalid("port", "Puerto inválido").T("error.link.port")
 			}
 		}
 	}
-	for _, or := range c.f.Links {
-		if or.ID != x.ID && (same(or.A, x.A) && same(or.B, x.B) || same(or.A, x.B) && same(or.B, x.A)) {
-			return fault.Conflict("enlace_repetido", "Ese enlace ya existe").T("error.enlace.repetido")
+	for _, o := range c.f.Links {
+		if o.ID != x.ID && (same(o.A, x.A) && same(o.B, x.B) || same(o.A, x.B) && same(o.B, x.A)) {
+			return fault.Conflict("duplicate_link", "Ese enlace ya existe").T("error.link.repeated")
 		}
 	}
 	return nil
@@ -413,7 +413,7 @@ func same(a, b End) bool { return a.Device == b.Device && ptrSame(a.Port, b.Port
 // CrearEnlace agrega un enlace a mano.
 func (v *Inventory) CreateLink(ctx context.Context, a Actor, x Link) (Link, error) {
 	x.ID, x.Origin = ids.New(), "manual"
-	_, err := v.change(ctx, a, "enlace", x.ID, func(c *change) error {
+	_, err := v.change(ctx, a, "link", x.ID, func(c *change) error {
 		if err := c.validateLink(x); err != nil {
 			return err
 		}
@@ -425,10 +425,10 @@ func (v *Inventory) CreateLink(ctx context.Context, a Actor, x Link) (Link, erro
 // EditarEnlace cambia uno hecho a mano.
 func (v *Inventory) EditLink(ctx context.Context, a Actor, id string, x Link) (Link, error) {
 	x.ID, x.Origin = id, "manual"
-	_, err := v.change(ctx, a, "enlace", id, func(c *change) error {
-		i := slices.IndexFunc(c.f.Links, func(or Link) bool { return or.ID == id })
+	_, err := v.change(ctx, a, "link", id, func(c *change) error {
+		i := slices.IndexFunc(c.f.Links, func(o Link) bool { return o.ID == id })
 		if i < 0 {
-			return fault.NotFound("Ese enlace no existe").T("error.enlace.no_existe")
+			return fault.NotFound("Ese enlace no existe").T("error.link.not_found")
 		}
 		if err := c.validateLink(x); err != nil {
 			return err
@@ -443,7 +443,7 @@ func (v *Inventory) EditLink(ctx context.Context, a Actor, id string, x Link) (L
 
 // BorrarEnlace quita uno hecho a mano.
 func (v *Inventory) DeleteLink(ctx context.Context, a Actor, id string) error {
-	_, err := v.change(ctx, a, "enlace", id, func(c *change) error { return c.deleteLink(id, "Quitó un enlace") })
+	_, err := v.change(ctx, a, "link", id, func(c *change) error { return c.deleteLink(id, "Quitó un enlace") })
 	return err
 }
 
@@ -451,34 +451,34 @@ var color = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
 // GuardarDiagrama reemplaza nodos y grupos. Si alguien guardó antes, 409 con la versión actual: gana quien guardó primero.
 func (v *Inventory) SaveDiagram(ctx context.Context, a Actor, id string, revision int, nodes []Node, groups []Group) (Diagram, error) {
-	_, err := v.change(ctx, a, "diagrama", id, func(c *change) error {
+	_, err := v.change(ctx, a, "diagram", id, func(c *change) error {
 		d, there := c.f.Diagrams[id]
 		if !there {
-			return fault.NotFound("Ese diagrama no existe").T("error.diagrama.no_existe")
+			return fault.NotFound("Ese diagrama no existe").T("error.diagram.not_found")
 		}
 		if d.Revision != revision {
-			return fault.Conflict("revision", "Alguien lo guardó antes: revisa la diferencia").T("error.diagrama.revision").With(map[string]any{"actual": d})
+			return fault.Conflict("revision", "Alguien lo guardó antes: revisa la diferencia").T("error.diagram.revision").Con(map[string]any{"current": d})
 		}
 		fromGroup := map[string]bool{}
 		if len(groups) > maxGroups {
-			return fault.Invalid("grupos", "Hasta %d grupos", maxGroups).T("error.diagrama.grupos", "n", maxGroups)
+			return fault.Invalid("groups", "Hasta %d grupos", maxGroups).T("error.diagram.groups", "n", maxGroups)
 		}
 		for _, g := range groups {
-			if _, err := text("titulo", g.Title, 60, false); err != nil {
+			if _, err := text("title", g.Title, 60, false); err != nil {
 				return err
 			}
-			if !color.MatchString(g.Color) || !ids.Valid(g.ID) || fromGroup[g.ID] || !finite(g.X, g.And, g.Width, g.Height) || g.Width < 0 || g.Height < 0 {
-				return fault.Invalid("grupos", "Grupo inválido o repetido").T("error.diagrama.grupo")
+			if !color.MatchString(g.Color) || !ids.Valid(g.ID) || fromGroup[g.ID] || !finite(g.X, g.Y, g.Width, g.Height) || g.Width < 0 || g.Height < 0 {
+				return fault.Invalid("groups", "Grupo inválido o repetido").T("error.diagram.group")
 			}
 			fromGroup[g.ID] = true
 		}
-		already := map[string]bool{}
+		ya := map[string]bool{}
 		for _, n := range nodes {
 			e := c.f.byID[n.Device]
-			if e == nil || e.Stage == Retired || already[n.Device] || !finite(n.X, n.And) || (n.Group != nil && !fromGroup[*n.Group]) {
-				return fault.Invalid("nodos", "Nodo inválido, repetido o de un equipo retirado").T("error.diagrama.nodo")
+			if e == nil || e.Stage == Retired || ya[n.Device] || !finite(n.X, n.Y) || (n.Group != nil && !fromGroup[*n.Group]) {
+				return fault.Invalid("nodes", "Nodo inválido, repetido o de un equipo retirado").T("error.diagram.node")
 			}
-			already[n.Device] = true
+			ya[n.Device] = true
 		}
 		for _, n := range d.Nodes { // los retirados no se ven, pero guardan su sitio por si se reactivan
 			if e := c.f.byID[n.Device]; e != nil && e.Stage == Retired {
@@ -520,7 +520,7 @@ func (f *Snapshot) Visible(d Diagram) []Node {
 // Alta de un equipo: su primera revisión. Cero si no tiene.
 func (v *Inventory) Enroll(ctx context.Context, id string) (time.Time, error) {
 	var n sql.NullInt64
-	err := v.b.Reads().QueryRowContext(ctx, "SELECT MIN(cuando) FROM revisiones WHERE objeto = 'equipo' AND objeto_id = ?", id).Scan(&n)
+	err := v.b.Reads().QueryRowContext(ctx, "SELECT MIN(at) FROM revisions WHERE object = 'device' AND object_id = ?", id).Scan(&n)
 	if !n.Valid {
 		return time.Time{}, err
 	}

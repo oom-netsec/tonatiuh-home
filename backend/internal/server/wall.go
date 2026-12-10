@@ -22,7 +22,9 @@ const (
 	nosniff       = "nosniff"
 )
 
-func (s *Server) backgroundPath(floor string) string { return filepath.Join(s.c.Data, "fondos", floor) }
+func (s *Server) backgroundPath(floor string) string {
+	return filepath.Join(s.c.Data, "backgrounds", floor)
+}
 
 func (s *Server) floor(id string) (inventory.Floor, bool) {
 	for _, p := range s.Inventory.Snapshot().Floors {
@@ -64,7 +66,7 @@ func (s *Server) RemoveFloor(ctx context.Context, q api.RemoveFloorRequestObject
 func (s *Server) ImportFloors(ctx context.Context, q api.ImportFloorsRequestObject) (api.ImportFloorsResponseObject, error) {
 	var l []inventory.Floor
 	if j, err := json.Marshal(*q.Body); err != nil || json.Unmarshal(j, &l) != nil {
-		return nil, fault.Invalid("pisos", "Los pisos no son válidos: forma").T("error.plano.pisos", "motivo", "forma")
+		return nil, fault.Invalid("floors", "Los pisos no son válidos: forma").T("error.floorPlan.floors", "reason", "shape")
 	}
 	if err := s.Inventory.ImportFloors(ctx, s.actor(ctx), l); err != nil {
 		return nil, err
@@ -75,7 +77,7 @@ func (s *Server) ImportFloors(ctx context.Context, q api.ImportFloorsRequestObje
 		remain[p.ID] = true
 		r = append(r, apiFloor(p))
 	}
-	if d, err := os.ReadDir(filepath.Join(s.c.Data, "fondos")); err == nil {
+	if d, err := os.ReadDir(filepath.Join(s.c.Data, "backgrounds")); err == nil {
 		for _, x := range d {
 			if !remain[x.Name()] {
 				s.deleteBackground(x.Name())
@@ -87,18 +89,18 @@ func (s *Server) ImportFloors(ctx context.Context, q api.ImportFloorsRequestObje
 
 func (s *Server) deleteBackground(floor string) {
 	if err := os.Remove(s.backgroundPath(floor)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		s.log.Error("no se pudo borrar el fondo", "piso", floor, "error", err)
+		s.log.Error("no se pudo borrar el fondo", "floor", floor, "error", err)
 	}
 }
 
 func (s *Server) FloorBackground(_ context.Context, q api.FloorBackgroundRequestObject) (api.FloorBackgroundResponseObject, error) {
 	p, there := s.floor(q.Floor)
 	if !there || p.Background == nil {
-		return nil, fault.NotFound("Ese piso no tiene fondo").T("error.plano.sin_fondo")
+		return nil, fault.NotFound("Ese piso no tiene fondo").T("error.floorPlan.no_background")
 	}
 	d, err := os.ReadFile(s.backgroundPath(q.Floor))
 	if err != nil {
-		return nil, fault.NotFound("Ese piso no tiene fondo").T("error.plano.sin_fondo")
+		return nil, fault.NotFound("Ese piso no tiene fondo").T("error.floorPlan.no_background")
 	}
 	h := api.FloorBackground200ResponseHeaders{ContentSecurityPolicy: backgroundCsp, XContentTypeOptions: nosniff}
 	r, n := bytes.NewReader(d), int64(len(d))
@@ -113,7 +115,7 @@ func (s *Server) FloorBackground(_ context.Context, q api.FloorBackgroundRequest
 
 func (s *Server) SetFloorBackground(ctx context.Context, q api.SetFloorBackgroundRequestObject) (api.SetFloorBackgroundResponseObject, error) {
 	if _, there := s.floor(q.Floor); !there {
-		return nil, fault.NotFound("Ese piso no existe").T("error.plano.piso_no_existe")
+		return nil, fault.NotFound("Ese piso no existe").T("error.floorPlan.floor_not_found")
 	}
 	d, err := io.ReadAll(io.LimitReader(q.Body, background.Max+1))
 	if err != nil {
@@ -122,11 +124,11 @@ func (s *Server) SetFloorBackground(ctx context.Context, q api.SetFloorBackgroun
 	img, err := background.Sanitize(d)
 	switch {
 	case errors.Is(err, background.ErrLarge):
-		return nil, fault.Invalid("fondo_grande", "La imagen pasa de 2 MB").T("error.plano.fondo_grande")
+		return nil, fault.Invalid("background_too_large", "La imagen pasa de 2 MB").T("error.floorPlan.background_too_large")
 	case errors.Is(err, background.ErrType):
-		return nil, fault.Invalid("fondo_tipo", "Solo PNG, JPEG o SVG").T("error.plano.fondo_tipo")
+		return nil, fault.Invalid("background_type", "Solo PNG, JPEG o SVG").T("error.floorPlan.background_type")
 	case err != nil:
-		return nil, fault.Invalid("fondo_ilegible", "La imagen no se entiende").T("error.plano.fondo_ilegible")
+		return nil, fault.Invalid("background_unreadable", "La imagen no se entiende").T("error.floorPlan.background_unreadable")
 	}
 	rpath := s.backgroundPath(q.Floor)
 	if err := os.MkdirAll(filepath.Dir(rpath), 0o700); err != nil {
@@ -144,7 +146,7 @@ func (s *Server) SetFloorBackground(ctx context.Context, q api.SetFloorBackgroun
 
 func (s *Server) RemoveFloorBackground(ctx context.Context, q api.RemoveFloorBackgroundRequestObject) (api.RemoveFloorBackgroundResponseObject, error) {
 	if _, there := s.floor(q.Floor); !there {
-		return nil, fault.NotFound("Ese piso no existe").T("error.plano.piso_no_existe")
+		return nil, fault.NotFound("Ese piso no existe").T("error.floorPlan.floor_not_found")
 	}
 	if err := s.Inventory.RemoveBackground(ctx, s.actor(ctx), q.Floor); err != nil {
 		return nil, err

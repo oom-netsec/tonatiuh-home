@@ -24,7 +24,7 @@ func session(x sessions.Session) api.Session {
 
 func preferences(p sessions.Preferences) api.Preferences {
 	i := api.PreferencesLanguage(p.Language)
-	return api.Preferences{Topic: api.PreferencesTopic(p.Topic), Level: api.PreferencesLevel(p.Level), ReduceMotion: p.ReduceMotion, Language: &i}
+	return api.Preferences{Theme: api.PreferencesTheme(p.Theme), Level: api.PreferencesLevel(p.Level), ReduceMotion: p.ReduceMotion, Language: &i}
 }
 
 // conGalleta entrega la sesión con su cookie. __Host-: solo HTTPS, solo este servidor, sin dominio.
@@ -100,7 +100,7 @@ func (s *Server) Logout(ctx context.Context, _ api.LogoutRequestObject) (api.Log
 }
 
 func (s *Server) OwnPreferences(ctx context.Context, q api.OwnPreferencesRequestObject) (api.OwnPreferencesResponseObject, error) {
-	p, err := s.Sessions.SavePreferences(ctx, de(ctx).ses, sessions.Preferences{Topic: string(q.Body.Topic), Level: string(q.Body.Level), ReduceMotion: q.Body.ReduceMotion, Language: string(or(q.Body.Language, ""))})
+	p, err := s.Sessions.SavePreferences(ctx, de(ctx).ses, sessions.Preferences{Theme: string(q.Body.Theme), Level: string(q.Body.Level), ReduceMotion: q.Body.ReduceMotion, Language: string(o(q.Body.Language, ""))})
 	return api.OwnPreferences200JSONResponse(preferences(p)), err
 }
 
@@ -118,7 +118,7 @@ func (s *Server) LiveEvents(ctx context.Context, _ api.LiveEventsRequestObject) 
 func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 	x, there := f.s.Events.Open(f.p.ses.ID, cmp.Or(f.p.ses.Account(), f.p.ses.Key()), f.p.r.Header.Get("Last-Event-ID"), f.p.ses.Role != sessions.Wall, f.p.ses.Role == sessions.Admin)
 	if !there {
-		return fault.TooMany("Hay demasiadas pantallas abiertas").T("error.sesion.pantallas")
+		return fault.TooMany("Hay demasiadas pantallas abiertas").T("error.session.screens")
 	}
 	defer f.s.Events.Close(x)
 	c := http.NewResponseController(w)
@@ -136,7 +136,7 @@ func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(http.StatusOK)
 	start := "retry: 3000\n\n"
 	if x.All { // ya no se tiene lo que se perdió: volver a pedir todo
-		start += "event: inventario\ndata: {\"objeto\":\"todo\",\"id\":\"\",\"revision\":0}\n\n"
+		start += "event: inventario\ndata: {\"object\":\"todo\",\"id\":\"\",\"revision\":0}\n\n"
 	}
 	if send([]byte(start)) != nil {
 		return nil
@@ -153,7 +153,7 @@ func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 			if !continues { // no alcanzó a leer: que se reconecte y reanude
 				return nil
 			}
-			if !e.For(cmp.Or(f.p.ses.Account(), f.p.ses.Key()), f.p.ses.Role == sessions.Wall) {
+			if !e.Para(cmp.Or(f.p.ses.Account(), f.p.ses.Key()), f.p.ses.Role == sessions.Wall) {
 				continue
 			}
 			if send(f.s.Events.Text(e, f.p.ses.Role == sessions.Wall, f.p.ses.Role == sessions.Admin)) != nil {
@@ -164,7 +164,7 @@ func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 				return nil
 			}
 			b, _ := time.Now().UTC().MarshalJSON()
-			if send([]byte("event: latido\ndata: {\"cuando\":"+string(b)+"}\n\n")) != nil {
+			if send([]byte("event: latido\ndata: {\"when\":"+string(b)+"}\n\n")) != nil {
 				return nil
 			}
 		}

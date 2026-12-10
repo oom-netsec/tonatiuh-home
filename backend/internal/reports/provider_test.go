@@ -27,17 +27,17 @@ func TestProviderAccountSavedOutages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := func(d, h, m int) int64 { return time.Date(2026, 6, d, h, m, 0, 0, timezone).Unix() }
-	for ts := in(9, 0, 0); ts < in(10, 0, 0); ts += 60 { // ayer: medido, con 10 min caído que también se guardaron
+	en := func(d, h, m int) int64 { return time.Date(2026, 6, d, h, m, 0, 0, timezone).Unix() }
+	for ts := en(9, 0, 0); ts < en(10, 0, 0); ts += 60 { // ayer: medido, con 10 min caído que también se guardaron
 		v := 1.0
-		if ts >= in(9, 5, 0) && ts < in(9, 5, 10) {
+		if ts >= en(9, 5, 0) && ts < en(9, 5, 10) {
 			v = 0
 		}
-		if err := s.Metrics(ts, map[string]float64{"net.internet": v, "net.proveedor_falla": 1 - v}); err != nil {
+		if err := s.Metrics(ts, map[string]float64{"net.internet": v, "net.provider_outage": 1 - v}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, c := range []series.Outage{{Start: in(9, 5, 0), End: in(9, 5, 10)}, {Start: in(9, 8, 0), End: in(9, 8, 5)}, {Start: in(4, 10, 0), End: in(4, 10, 24)}, {Start: in(2, 23, 50), End: in(3, 0, 20)}} {
+	for _, c := range []series.Outage{{Start: en(9, 5, 0), End: en(9, 5, 10)}, {Start: en(9, 8, 0), End: en(9, 8, 5)}, {Start: en(4, 10, 0), End: en(4, 10, 24)}, {Start: en(2, 23, 50), End: en(3, 0, 20)}} {
 		s.SetOutage(c)
 	}
 	if err := s.Empty(ctx, true); err != nil {
@@ -59,7 +59,7 @@ func TestProviderAccountSavedOutages(t *testing.T) {
 		delete(want, p.Name)
 	}
 	if len(want) != 0 {
-		t.Error("faltan", want)
+		t.Error("missing", want)
 	}
 	if len(months) != 1 || months[0].NoInternet != 69 || months[0].ByProvider != 69 || months[0].Minutes != 4*1440 || months[0].Availability < 98.7 || months[0].Availability > 98.9 {
 		t.Errorf("%+v", months)

@@ -38,11 +38,11 @@ func TestCertMqtt(t *testing.T) {
 	if err != nil || !did {
 		t.Fatal(did, err)
 	}
-	ca, srv := certOf(t, filepath.Join(d, "ca.crt")), certOf(t, filepath.Join(d, "servidor.crt"))
+	ca, srv := certOf(t, filepath.Join(d, "ca.crt")), certOf(t, filepath.Join(d, "server.crt"))
 	if !ca.IsCA || srv.IsCA || srv.CheckSignatureFrom(ca) != nil || !slices.Contains(srv.DNSNames, "tonatiuh.local") || len(srv.IPAddresses) != 1 || srv.IPAddresses[0].String() != "192.0.2.61" {
 		t.Fatalf("%+v", srv)
 	}
-	for k, mode := range map[string]os.FileMode{"ca.key": 0o600, "servidor.key": 0o640} { // la del servidor la lee mosquitto por grupo
+	for k, mode := range map[string]os.FileMode{"ca.key": 0o600, "server.key": 0o640} { // la del servidor la lee mosquitto por grupo
 		if i, _ := os.Stat(filepath.Join(d, k)); i.Mode().Perm() != mode {
 			t.Fatal(k, i.Mode())
 		}
@@ -58,7 +58,7 @@ func TestCertMqtt(t *testing.T) {
 	if did, err := m.Review(); !did || err != nil {
 		t.Fatal("30 días antes se renueva", err)
 	}
-	if n := certOf(t, filepath.Join(d, "servidor.crt")); !n.NotAfter.After(srv.NotAfter) || n.CheckSignatureFrom(ca) != nil {
+	if n := certOf(t, filepath.Join(d, "server.crt")); !n.NotAfter.After(srv.NotAfter) || n.CheckSignatureFrom(ca) != nil {
 		t.Fatal("el nuevo, con la misma CA (los agentes no cambian nada)")
 	}
 }
@@ -67,7 +67,7 @@ func TestBackup(t *testing.T) {
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()
 	now := time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)
-	r := Backup{Destination: filepath.Join(d, "copias"), Recipients: []string{id.Recipient().String()}, Now: func() time.Time { return now },
+	r := Backup{Destination: filepath.Join(d, "archives"), Recipients: []string{id.Recipient().String()}, Now: func() time.Time { return now },
 		Prepare: func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base de prueba"), 0o600)
 		}}
@@ -81,7 +81,7 @@ func TestBackup(t *testing.T) {
 	if did, _ := r.Run(t.Context()); did {
 		t.Fatal("una vez por día")
 	}
-	f, err := os.Open(filepath.Join(d, "copias", "20261215.tar.gz.age"))
+	f, err := os.Open(filepath.Join(d, "archives", "20261215.tar.gz.age"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,20 +101,20 @@ func TestBackup(t *testing.T) {
 	if b, _ := io.ReadAll(tr); string(b) != "base de prueba" {
 		t.Fatal(string(b))
 	}
-	os.WriteFile(filepath.Join(d, "copias", "20260101.tar.gz.age"), nil, 0o600) // de hace más de 6 meses
-	os.WriteFile(filepath.Join(d, "copias", "notas.txt"), nil, 0o600)           // ajeno: no se toca
+	os.WriteFile(filepath.Join(d, "archives", "20260101.tar.gz.age"), nil, 0o600) // de hace más de 6 meses
+	os.WriteFile(filepath.Join(d, "archives", "notes.txt"), nil, 0o600)           // ajeno: no se toca
 	now = time.Date(2027, 1, 1, 3, 0, 0, 0, time.UTC)
 	if did, err := r.Run(t.Context()); !did || err != nil {
 		t.Fatal(err)
 	}
-	l, _ := filepath.Glob(filepath.Join(d, "copias", "*"))
-	if len(l) != 3 || slices.Contains(l, filepath.Join(d, "copias", "20260101.tar.gz.age")) {
+	l, _ := filepath.Glob(filepath.Join(d, "archives", "*"))
+	if len(l) != 3 || slices.Contains(l, filepath.Join(d, "archives", "20260101.tar.gz.age")) {
 		t.Fatal("se poda lo de más de 183 días, y nada ajeno", l)
 	}
-	no := r
-	no.Recipients = nil
+	sin := r
+	sin.Recipients = nil
 	now = time.Date(2027, 1, 15, 3, 0, 0, 0, time.UTC)
-	if _, err := no.Run(t.Context()); err == nil {
+	if _, err := sin.Run(t.Context()); err == nil {
 		t.Fatal("sin destinatarios no se respalda en claro")
 	}
 }
@@ -127,12 +127,12 @@ func TestBackupWithoutTmp(t *testing.T) {
 	t.Setenv("TMPDIR", ro)
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()
-	r := Backup{Destination: filepath.Join(d, "copias"), Recipients: []string{id.Recipient().String()}, Now: func() time.Time { return time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC) },
+	r := Backup{Destination: filepath.Join(d, "archives"), Recipients: []string{id.Recipient().String()}, Now: func() time.Time { return time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC) },
 		Prepare: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
 	if did, err := r.Run(t.Context()); !did || err != nil {
 		t.Fatal(did, err)
 	}
-	if l, _ := os.ReadDir(filepath.Join(d, "copias")); len(l) != 1 {
+	if l, _ := os.ReadDir(filepath.Join(d, "archives")); len(l) != 1 {
 		t.Fatal("solo la copia; lo temporal se va", l)
 	}
 }
@@ -158,7 +158,7 @@ func TestChangeOfCaReissues(t *testing.T) {
 	if did, err := m.Review(); !did || err != nil {
 		t.Fatal("con otra CA, el del servidor ya no vale: se reemite", did, err)
 	}
-	if certOf(t, filepath.Join(d, "servidor.crt")).CheckSignatureFrom(certOf(t, filepath.Join(d, "ca.crt"))) != nil {
+	if certOf(t, filepath.Join(d, "server.crt")).CheckSignatureFrom(certOf(t, filepath.Join(d, "ca.crt"))) != nil {
 		t.Fatal("firmado por la CA de ahora")
 	}
 }
@@ -168,8 +168,8 @@ func TestChangeOfCaReissues(t *testing.T) {
 func TestBackupNotLeavesNothingInClear(t *testing.T) {
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()
-	destination, workshop := filepath.Join(d, "copias"), filepath.Join(d, "datos", "copia-en-preparacion")
-	for _, r := range []string{filepath.Join(destination, ".preparando-123", "operacion.db"), filepath.Join(workshop, ".preparando-456", "operacion.db")} {
+	destination, workshop := filepath.Join(d, "archives"), filepath.Join(d, "data", "archive-staging")
+	for _, r := range []string{filepath.Join(destination, ".preparando-123", "operations.db"), filepath.Join(workshop, ".preparando-456", "operations.db")} {
 		os.MkdirAll(filepath.Dir(r), 0o700)
 		os.WriteFile(r, []byte("base en claro"), 0o600)
 	}
@@ -204,18 +204,18 @@ func TestBackupNotLeavesNothingInClear(t *testing.T) {
 func TestBackupCarriesFolders(t *testing.T) {
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()
-	resp, backgrounds := filepath.Join(d, "respaldos"), filepath.Join(d, "fondos")
+	resp, backgrounds := filepath.Join(d, "backups"), filepath.Join(d, "backgrounds")
 	os.MkdirAll(filepath.Join(resp, "sw"), 0o700)
 	os.MkdirAll(backgrounds, 0o700)
 	os.WriteFile(filepath.Join(resp, "sw", "20261201.cfg"), []byte("hostname SW"), 0o600)
 	os.WriteFile(filepath.Join(backgrounds, "pb"), []byte("<svg/>"), 0o600)
-	r := Backup{Destination: filepath.Join(d, "copias"), Recipients: []string{id.Recipient().String()}, Now: func() time.Time { return time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC) },
-		Folders: map[string]string{"respaldos": resp, "fondos": backgrounds, "nada": filepath.Join(d, "no-existe")},
+	r := Backup{Destination: filepath.Join(d, "archives"), Recipients: []string{id.Recipient().String()}, Now: func() time.Time { return time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC) },
+		Folders: map[string]string{"backups": resp, "backgrounds": backgrounds, "nada": filepath.Join(d, "no-existe")},
 		Prepare: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
 	if did, err := r.Run(t.Context()); !did || err != nil {
 		t.Fatal(did, err)
 	}
-	f, _ := os.Open(filepath.Join(d, "copias", "20261215.tar.gz.age"))
+	f, _ := os.Open(filepath.Join(d, "archives", "20261215.tar.gz.age"))
 	c, err := age.Decrypt(f, id)
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func TestBackupCarriesFolders(t *testing.T) {
 		b, _ := io.ReadAll(tr)
 		there[h.Name] = string(b)
 	}
-	if there["o.db"] != "base" || there["respaldos/sw/20261201.cfg"] != "hostname SW" || there["fondos/pb"] != "<svg/>" || len(there) != 3 {
+	if there["o.db"] != "base" || there["backups/sw/20261201.cfg"] != "hostname SW" || there["backgrounds/pb"] != "<svg/>" || len(there) != 3 {
 		t.Fatal(there)
 	}
 }
@@ -238,7 +238,7 @@ func TestBackupDaysAlreadyRequest(t *testing.T) {
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()
 	day := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	destination := filepath.Join(d, "copias")
+	destination := filepath.Join(d, "archives")
 	r := Backup{Destination: destination, Recipients: []string{id.Recipient().String()}, Days: []int{7, 21}, Now: func() time.Time { return day },
 		Prepare: func(dir string) error { return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base"), 0o600) }}
 	if did, err := r.Run(t.Context()); did || err != nil {
@@ -272,7 +272,7 @@ func TestBackupDaysAlreadyRequest(t *testing.T) {
 func TestPruneArchivesWithGuardOfClock(t *testing.T) {
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()
-	destination := filepath.Join(d, "copias")
+	destination := filepath.Join(d, "archives")
 	os.MkdirAll(destination, 0o700)
 	os.WriteFile(filepath.Join(destination, "20261201.tar.gz.age"), nil, 0o600)
 	trusted := false

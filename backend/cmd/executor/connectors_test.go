@@ -17,13 +17,13 @@ import (
 func TestThatSaysConnectorsIsThatReadsExecutor(t *testing.T) {
 	var fields, secrets []string
 	for _, f := range connector.List() {
-		if (len(f.Writes) > 0) != (f.Configuration["ejecutor"] != nil) {
-			t.Errorf("%s: escribe %v y configuración del ejecutor %v", f.ID, f.Writes, f.Configuration["ejecutor"])
+		if (len(f.Writes) > 0) != (f.Configuration["executor"] != nil) {
+			t.Errorf("%s: escribe %v y configuración del ejecutor %v", f.ID, f.Writes, f.Configuration["executor"])
 		}
-		for c := range f.Configuration["ejecutor"] {
+		for c := range f.Configuration["executor"] {
 			fields = append(fields, c)
 		}
-		secrets = append(secrets, f.Secrets["ejecutor"]...)
+		secrets = append(secrets, f.Secrets["executor"]...)
 	}
 	var has []string
 	var walk func(reflect.Type, string)

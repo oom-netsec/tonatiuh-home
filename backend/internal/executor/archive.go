@@ -36,14 +36,14 @@ type Copier struct {
 func (c *Copier) Copy(ctx context.Context, which string) ([]byte, error) {
 	origin := map[string]int{orders.Running: runningArchive, orders.Start: startArchive}[which]
 	if origin == 0 {
-		return nil, fault.Invalid("cual", "Solo «corriendo» o «arranque»").T("error.switch.copia_cual")
+		return nil, fault.Invalid("which", "Solo «corriendo» o «arranque»").T("error.switch.which_copy")
 	}
 	if err := c.Ready(); err != nil {
 		return nil, err
 	}
 	one := cmp.Or(c.Turn, &c.one)
 	if !one.TryLock() {
-		return nil, fault.Conflict("ocupado", "Hay otra copia en curso").T("error.switch.copia_ocupada")
+		return nil, fault.Conflict("busy", "Hay otra copia en curso").T("error.switch.copy_busy")
 	}
 	defer one.Unlock()
 	ctx, end := context.WithTimeout(ctx, archiveLimit)
@@ -54,7 +54,7 @@ func (c *Copier) Copy(ctx context.Context, which string) ([]byte, error) {
 	}
 	d, err := c.copy(ctx, origin)
 	if err != nil {
-		return nil, fault.Device("No se pudo copiar la configuración: %v", err).T("error.switch.copia", "motivo", err.Error())
+		return nil, fault.Device("No se pudo copiar la configuración: %v", err).T("error.switch.copy", "reason", err.Error())
 	}
 	if c.Actions != nil && which == orders.Running {
 		c.Actions.Read(d, time)
@@ -110,5 +110,5 @@ func (c *Copier) Ready() error {
 	if c.Published || c.Listen.Port() == 69 {
 		return nil
 	}
-	return fault.NotAvailable("sin_tftp", "Todavía no se puede leer lo que corre ahora: la app anterior usa el puerto de copias. Puedes comparar respaldos guardados.").T("error.switch.sin_tftp")
+	return fault.NotAvailable("no_tftp", "Todavía no se puede leer lo que corre ahora: la app anterior usa el puerto de copias. Puedes comparar respaldos guardados.").T("error.switch.no_tftp")
 }

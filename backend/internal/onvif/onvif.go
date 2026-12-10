@@ -27,7 +27,7 @@ import (
 // Operaciones que se le piden, por servicio. Una prueba las compara con contrato/camaras.yaml.
 var Operations = map[string][]string{
 	"device": {"GetSystemDateAndTime", "GetDeviceInformation", "GetServices"},
-	"media":  {"GetProfiles", "GetStreamUri"},
+	"medium": {"GetProfiles", "GetStreamUri"},
 }
 
 // Errores que se distinguen (para decir por qué en «probar»).
@@ -105,7 +105,7 @@ func (c *Client) Profiles(ctx context.Context) ([]Profile, error) {
 			Height int    `xml:"VideoEncoderConfiguration>Resolution>Height"`
 		} `xml:"Body>GetProfilesResponse>Profiles"`
 	}
-	if err := c.ask(ctx, "media", m, "GetProfiles", `<trt:GetProfiles/>`, &r); err != nil {
+	if err := c.ask(ctx, "medium", m, "GetProfiles", `<trt:GetProfiles/>`, &r); err != nil {
 		return nil, err
 	}
 	var l []Profile
@@ -145,7 +145,7 @@ func (c *Client) URI(ctx context.Context, token string) (string, error) {
 		URI string `xml:"Body>GetStreamUriResponse>MediaUri>Uri"`
 	}
 	body := `<trt:GetStreamUri><trt:StreamSetup><tt:Stream>RTP-Unicast</tt:Stream><tt:Transport><tt:Protocol>RTSP</tt:Protocol></tt:Transport></trt:StreamSetup><trt:ProfileToken>` + escape(token) + `</trt:ProfileToken></trt:GetStreamUri>`
-	if err := c.ask(ctx, "media", m, "GetStreamUri", body, &r); err != nil {
+	if err := c.ask(ctx, "medium", m, "GetStreamUri", body, &r); err != nil {
 		return "", err
 	}
 	u, err := url.Parse(strings.TrimSpace(r.URI))

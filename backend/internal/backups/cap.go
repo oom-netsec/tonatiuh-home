@@ -75,19 +75,19 @@ func (t capper) json(x any) any {
 	switch v := x.(type) {
 	case map[string]any:
 		r := make(map[string]any, len(v))
-		for k, and := range v {
+		for k, y := range v {
 			if jsonSecret.MatchString(k) {
-				j, _ := json.Marshal(and)
+				j, _ := json.Marshal(y)
 				r[k] = t.brand(string(j))
 			} else {
-				r[k] = t.json(and)
+				r[k] = t.json(y)
 			}
 		}
 		return r
 	case []any:
 		r := make([]any, len(v))
-		for i, and := range v {
-			r[i] = t.json(and)
+		for i, y := range v {
+			r[i] = t.json(y)
 		}
 		return r
 	case string: // una URL con usuario:contraseña dentro de un valor (B12)

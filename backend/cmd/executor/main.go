@@ -30,31 +30,31 @@ import (
 
 type config struct {
 	Socket    string         `json:"socket"`
-	Key       string         `json:"llave"`    // archivo con la llave compartida con el núcleo
-	Secrets   string         `json:"secretos"` // SW_RW_USUARIO, SW_RW_AUTH, SW_RW_PRIV
+	Key       string         `json:"key"`     // archivo con la llave compartida con el núcleo
+	Secrets   string         `json:"secrets"` // SW_RW_USUARIO, SW_RW_AUTH, SW_RW_PRIV
 	PIN       string         `json:"pin"`
-	Protected string         `json:"protegidos"`
-	Journal   string         `json:"diario"`
+	Protected string         `json:"protected"`
+	Journal   string         `json:"journal"`
 	Switch    netip.Addr     `json:"switch"`
-	Port      uint16         `json:"puerto,omitempty"` // 0 = 161; otro solo para ensayar con un equipo simulado
+	Port      uint16         `json:"port,omitempty"` // 0 = 161; otro solo para ensayar con un equipo simulado
 	TFTP      netip.AddrPort `json:"tftp"`
-	OwnIP     *netip.Addr    `json:"ipPropia,omitempty"`
+	OwnIP     *netip.Addr    `json:"ownIp,omitempty"`
 	LAN       []netip.Prefix `json:"lan"`
 	VPN       []netip.Prefix `json:"vpn"`
 	Bambu     *struct {
-		Server string `json:"servidor"`
+		Server string `json:"server"`
 	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN
 	EWC *struct {
-		Address string `json:"direccion"` // IP_EWC:22; lo demás, junto a los secretos (ewc_*)
+		Address string `json:"address"` // IP_EWC:22; lo demás, junto a los secretos (ewc_*)
 	} `json:"ewc"` // falta = no se bloquea a nadie
 	Switches []otherSwitch `json:"switches"` // los demás a los que se escribe; SW_<CLAVE>_RW_USUARIO, _AUTH, _PRIV
 }
 
 type otherSwitch struct {
-	Key       string     `json:"clave"`
+	Key       string     `json:"key"`
 	Switch    netip.Addr `json:"switch"`
-	Port      uint16     `json:"puerto,omitempty"`
-	Protected string     `json:"protegidos"`
+	Port      uint16     `json:"port,omitempty"`
+	Protected string     `json:"protected"`
 }
 
 // armarOtros: los demás switches a los que se escribe. Uno mal puesto o sin sus secretos queda solo de lectura (se dice en el log) y no
@@ -64,7 +64,7 @@ func buildOthers(c config, s map[string]logging.Secret, g *executor.Guard, turn 
 	var closeFn []func()
 	views, ips := map[string]bool{}, map[netip.Addr]bool{c.Switch: true}
 	for i, x := range c.Switches {
-		bad := func(por string) { log.Error("switch sin escritura", "clave", x.Key, "motivo", por) }
+		bad := func(por string) { log.Error("switch sin escritura", "key", x.Key, "reason", por) }
 		switch {
 		case i >= 8:
 			bad("a lo más 8")
@@ -87,13 +87,13 @@ func buildOthers(c config, s map[string]logging.Secret, g *executor.Guard, turn 
 			continue
 		}
 		closeFn = append(closeFn, sw.Close)
-		a, err := executor.New(executor.Config{Key: x.Key, Turn: turn, Protected: x.Protected, Journal: filepath.Join(filepath.Dir(c.Journal), "acciones-"+x.Key+".jsonl"),
+		a, err := executor.New(executor.Config{Key: x.Key, Turn: turn, Protected: x.Protected, Journal: filepath.Join(filepath.Dir(c.Journal), "actions-"+x.Key+".jsonl"),
 			LAN: c.LAN, VPN: c.VPN}, sw, g, log, time.Now)
 		if err != nil {
 			bad(err.Error())
 			continue
 		}
-		cp := &executor.Copier{Actions: a, E: sw, Switch: x.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLICADO") == "si", Turn: archives}
+		cp := &executor.Copier{Actions: a, E: sw, Switch: x.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLISHED") == "yes", Turn: archives}
 		if c.OwnIP != nil {
 			cp.Own = *c.OwnIP
 		}
@@ -107,10 +107,10 @@ func buildOthers(c config, s map[string]logging.Secret, g *executor.Guard, turn 
 }
 
 func main() {
-	log := logging.New(os.Stderr, slog.LevelInfo, "ejecutor")
+	log := logging.New(os.Stderr, slog.LevelInfo, "executor")
 	slog.SetDefault(log)
-	rpath := flag.String("config", "/etc/tonatiuh/ejecutor.json", "configuración")
-	newer := flag.String("nuevo-pin", "", "crear el archivo del PIN en esta ruta y salir")
+	rpath := flag.String("config", "/etc/tonatiuh/executor.json", "configuration")
+	newer := flag.String("new-pin", "", "crear el archivo del PIN en esta ruta y salir")
 	flag.Parse()
 	err := func() error {
 		if *newer != "" {
@@ -155,14 +155,14 @@ func run(rpath string, log *slog.Logger) error {
 	var cp *executor.Copier
 	network := executor.Network(c.LAN, c.VPN)
 	// el switch, solo completo (IPv4, lan, protegidos legibles y credenciales SNMP); a medias se dice y se sigue sin él
-	noSwitch := func(por string) { log.Warn("sin switch: las acciones de puerto dicen no_configurado", "motivo", por) }
+	noSwitch := func(por string) { log.Warn("sin switch: las acciones de puerto dicen no_configurado", "reason", por) }
 	switch {
 	case !c.Switch.IsValid():
 		noSwitch("no está en la configuración")
 	case !c.Switch.Is4() || c.Protected == "" || len(c.LAN) == 0:
 		noSwitch("con switch hacen falta lan y protegidos")
 	default:
-		sw, err := snmp.New(snmp.Config{Host: c.Switch.String(), Port: c.Port, User: s["SW_RW_USUARIO"].Value(), Auth: s["SW_RW_AUTH"], Priv: s["SW_RW_PRIV"]})
+		sw, err := snmp.New(snmp.Config{Host: c.Switch.String(), Port: c.Port, User: s["SW_RW_USER"].Value(), Auth: s["SW_RW_AUTH"], Priv: s["SW_RW_PRIV"]})
 		if err != nil {
 			noSwitch(err.Error())
 			break
@@ -173,7 +173,7 @@ func run(rpath string, log *slog.Logger) error {
 			a = nil
 			break
 		}
-		cp = &executor.Copier{Actions: a, E: sw, Switch: c.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLICADO") == "si"} // lo pone la misma capa que publica el puerto
+		cp = &executor.Copier{Actions: a, E: sw, Switch: c.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLISHED") == "yes"} // lo pone la misma capa que publica el puerto
 		if c.OwnIP != nil {
 			cp.Own = *c.OwnIP
 		}
@@ -181,8 +181,8 @@ func run(rpath string, log *slog.Logger) error {
 	}
 	light := &executor.Light{Log: log}
 	if c.Bambu != nil {
-		if b, err := bambu.NewAccount(c.Bambu.Server, filepath.Join(filepath.Dir(c.Journal), "bambu-cliente"), s); err != nil {
-			log.Warn("sin la luz de la impresora 3D: dice no_configurado", "motivo", err) // a medias no detiene al ejecutor
+		if b, err := bambu.NewAccount(c.Bambu.Server, filepath.Join(filepath.Dir(c.Journal), "bambu-client"), s); err != nil {
+			log.Warn("sin la luz de la impresora 3D: dice no_configurado", "reason", err) // a medias no detiene al ejecutor
 		} else {
 			light.Account = &b
 		}
@@ -201,7 +201,7 @@ func run(rpath string, log *slog.Logger) error {
 	}
 	ctx, end := bootstrap.Context()
 	defer end()
-	log.Info("escuchando", "socket", c.Socket, "version", bootstrap.Version)
+	log.Info("listening", "socket", c.Socket, "version", bootstrap.Version)
 	var others []executor.Other
 	if cp != nil {
 		cp.Turn = archives

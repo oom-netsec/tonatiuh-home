@@ -58,8 +58,8 @@ func dsn(rpath string, readingOnly, fast bool) string {
 }
 
 // Abrir abre (o crea, 600) la base y la deja en la última migración de migr.
-func Open(ctx context.Context, rpath string, migr fs.FS, now func() time.Time, or ...Option) (*Base, error) {
-	fast := slices.Contains(or, Fast)
+func Open(ctx context.Context, rpath string, migr fs.FS, now func() time.Time, o ...Option) (*Base, error) {
+	fast := slices.Contains(o, Fast)
 	if f, err := os.OpenFile(rpath, os.O_CREATE|os.O_RDWR, 0o600); err != nil {
 		return nil, err
 	} else if err := f.Close(); err != nil {
@@ -185,8 +185,14 @@ func (b *Base) migrate(ctx context.Context, migr fs.FS, now func() time.Time) er
 	if err != nil {
 		return err
 	}
-	if _, err := b.writes.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS migraciones (n INTEGER PRIMARY KEY, nombre TEXT NOT NULL, suma TEXT NOT NULL, cuando TEXT NOT NULL)`); err != nil {
+	if err := b.migrationsTable(ctx); err != nil {
 		return err
+	}
+	var steps map[int]func(context.Context, Querier) error
+	if s, ok := migr.(interface {
+		Steps() map[int]func(context.Context, Querier) error
+	}); ok {
+		steps = s.Steps()
 	}
 	done, err := b.done(ctx)
 	if err != nil {
@@ -214,7 +220,12 @@ func (b *Base) migrate(ctx context.Context, migr fs.FS, now func() time.Time) er
 			if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 				return err
 			}
-			_, err := tx.ExecContext(ctx, "INSERT INTO migraciones VALUES (?,?,?,?)", m.n, m.name, m.sum, now().UTC().Format(time.RFC3339))
+			if step := steps[m.n]; step != nil { // the Go part of a migration, in the same transaction
+				if err := step(ctx, tx); err != nil {
+					return err
+				}
+			}
+			_, err := tx.ExecContext(ctx, "INSERT INTO migrations VALUES (?,?,?,?)", m.n, m.name, m.sum, now().UTC().Format(time.RFC3339))
 			return err
 		}); err != nil {
 			return fmt.Errorf("migración %s: %w", m.name, err)
@@ -223,8 +234,29 @@ func (b *Base) migrate(ctx context.Context, migr fs.FS, now func() time.Time) er
 	return nil
 }
 
+// migrationsTable creates the table of applied migrations, or gives 0.3's (migraciones) its English name and columns.
+func (b *Base) migrationsTable(ctx context.Context) error {
+	var spanish int
+	if err := b.writes.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'migraciones'").Scan(&spanish); err != nil {
+		return err
+	}
+	if spanish == 1 {
+		return b.Tx(ctx, func(tx Querier) error {
+			for _, q := range []string{"ALTER TABLE migraciones RENAME TO migrations", "ALTER TABLE migrations RENAME COLUMN nombre TO name",
+				"ALTER TABLE migrations RENAME COLUMN suma TO sum", "ALTER TABLE migrations RENAME COLUMN cuando TO at"} {
+				if _, err := tx.ExecContext(ctx, q); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	}
+	_, err := b.writes.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS migrations (n INTEGER PRIMARY KEY, name TEXT NOT NULL, sum TEXT NOT NULL, at TEXT NOT NULL)`)
+	return err
+}
+
 func (b *Base) done(ctx context.Context) ([]string, error) {
-	rows, err := b.writes.QueryContext(ctx, "SELECT n, suma FROM migraciones ORDER BY n")
+	rows, err := b.writes.QueryContext(ctx, "SELECT n, sum FROM migrations ORDER BY n")
 	if err != nil {
 		return nil, err
 	}
@@ -245,14 +277,19 @@ func (b *Base) done(ctx context.Context) ([]string, error) {
 }
 
 func (b *Base) previousArchive(ctx context.Context, n int, t time.Time) error {
-	destination := fmt.Sprintf("%s.antes-%04d-%s", b.Path, n+1, t.UTC().Format("20060102T150405.000"))
+	destination := fmt.Sprintf("%s.before-%04d-%s", b.Path, n+1, t.UTC().Format("20060102T150405.000"))
 	if err := b.Copy(ctx, destination); err != nil {
 		return err
 	}
-	old, err := filepath.Glob(b.Path + ".antes-*")
+	old, err := filepath.Glob(b.Path + ".before-*")
 	if err != nil {
 		return err
 	}
+	spanish, err := filepath.Glob(b.Path + ".antes-*") // copies 0.3 left; they count, and age out, with the new ones
+	if err != nil {
+		return err
+	}
+	old = append(old, spanish...)
 	sort.Slice(old, func(i, j int) bool { return date(old[i]) < date(old[j]) })
 	for len(old) > previousArchives {
 		if err := os.Remove(old[0]); err != nil {

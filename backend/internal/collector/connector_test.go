@@ -34,7 +34,7 @@ func TestDeliversOfMoreDiscardsAndSays(t *testing.T) {
 		if k, ok := m.LargestKb("c"); !ok || k != 2 { // se mide aunque se descarte: es con lo que se fija el tope
 			t.Error(k, ok)
 		}
-		if _, ok := m.LargestKb("otro"); ok {
+		if _, ok := m.LargestKb("other"); ok {
 			t.Error("sin entregas no hay mayor")
 		}
 	})
@@ -143,11 +143,11 @@ func TestPanicContinuousInAlsoWaitMoreEveryTime(t *testing.T) {
 func TestServerSaysHowGoesEveryConnector(t *testing.T) {
 	two := 2
 	h := Server(home.Store{Folder: t.TempDir()}, nil, nil, states(func() []ConnectorState {
-		return []ConnectorState{{ID: "cisco-ios", State: "corre", Missing: []string{}, LargestKb: &two}, {ID: "bambu", State: "incompleto", Missing: []string{"BAMBU_TOKEN"}, Error: "falta BAMBU_TOKEN"}}
+		return []ConnectorState{{ID: "cisco-ios", State: "running", Missing: []string{}, LargestKb: &two}, {ID: "bambu", State: "incomplete", Missing: []string{"BAMBU_TOKEN"}, Error: "falta BAMBU_TOKEN"}}
 	}), "")
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/conectores", nil))
-	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `[{"id":"cisco-ios","estado":"corre","falta":[],"mayorKb":2,"bloque":null,"armado":null},{"id":"bambu","estado":"incompleto","falta":["BAMBU_TOKEN"],"error":"falta BAMBU_TOKEN","mayorKb":null,"bloque":null,"armado":null}]` {
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/connectors", nil))
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `[{"id":"cisco-ios","state":"running","missing":[],"largestKb":2,"block":null,"armed":null},{"id":"bambu","state":"incomplete","missing":["BAMBU_TOKEN"],"error":"falta BAMBU_TOKEN","largestKb":null,"block":null,"armed":null}]` {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
@@ -195,17 +195,17 @@ func TestPanicInSecondOfGrace(t *testing.T) {
 // Descubrir cámaras: sin carpeta, no está; pedir deja «pedir» y espera a que quien pregunta en la LAN escriba; a lo más una vez
 // por minuto.
 func TestDiscoverCameras(t *testing.T) {
-	no := Server(home.Store{Folder: t.TempDir()}, nil, nil, states(nil), "")
+	sin := Server(home.Store{Folder: t.TempDir()}, nil, nil, states(nil), "")
 	w := httptest.NewRecorder()
-	no.ServeHTTP(w, httptest.NewRequest("POST", "/camaras/descubrir", nil))
+	sin.ServeHTTP(w, httptest.NewRequest("POST", "/cameras/discover", nil))
 	if w.Code != 503 {
 		t.Fatal(w.Code, w.Body)
 	}
 	d := t.TempDir()
 	h := Server(home.Store{Folder: t.TempDir()}, nil, nil, states(nil), d)
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/camaras/descubiertas", nil))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"camaras":[]`) {
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/cameras/discovered", nil))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"cameras":[]`) {
 		t.Fatal(w.Code, w.Body)
 	}
 	go func() { // la unidad del servidor: ve «pedir», lo borra y escribe
@@ -219,12 +219,12 @@ func TestDiscoverCameras(t *testing.T) {
 		}
 	}()
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("POST", "/camaras/descubrir", nil))
+	h.ServeHTTP(w, httptest.NewRequest("POST", "/cameras/discover", nil))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"ip":"192.0.2.40"`) {
 		t.Fatal(w.Code, w.Body)
 	}
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("POST", "/camaras/descubrir", nil))
+	h.ServeHTTP(w, httptest.NewRequest("POST", "/cameras/discover", nil))
 	if w.Code != 429 {
 		t.Fatal("dos veces en un minuto:", w.Code)
 	}

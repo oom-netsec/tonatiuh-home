@@ -45,16 +45,16 @@ var (
 var noTemplates = templates.All.Forbidden
 
 // EjecutarPlan acepta un plan (o dice por qué no) y lo corre aparte, como una acción.
-func (a *Actions) RunPlan(ctx context.Context, or orders.Plan) (orders.PlanState, error) {
+func (a *Actions) RunPlan(ctx context.Context, o orders.Plan) (orders.PlanState, error) {
 	var nothing orders.PlanState
-	if !ids.Valid(or.ID) {
-		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.accion.falta_id")
+	if !ids.Valid(o.ID) {
+		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.action.missing_id")
 	}
-	vs, err := a.validatePlan(ctx, or)
+	vs, err := a.validatePlan(ctx, o)
 	if err != nil {
 		return nothing, err
 	}
-	if err := a.guard.Verify(or.PIN); err != nil {
+	if err := a.guard.Verify(o.PIN); err != nil {
 		return nothing, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -63,11 +63,11 @@ func (a *Actions) RunPlan(ctx context.Context, or orders.Plan) (orders.PlanState
 	if !a.turn.TryLock() {
 		return nothing, a.busy()
 	}
-	e, err := a.preparePlan(ctx, or, vs)
+	e, err := a.preparePlan(ctx, o, vs)
 	if err == nil {
 		if err = a.recordPlan(e, true); err != nil {
 			a.log.Error("diario de planes", "error", err)
-			err = fault.NotAvailable("ejecutor", "No se pudo anotar la acción: no se hizo nada").T("error.ejecutor.sin_anotar").With(map[string]any{"motivo": "diario"})
+			err = fault.NotAvailable("executor", "No se pudo anotar la acción: no se hizo nada").T("error.executor.not_recorded").Con(map[string]any{"reason": "journal"})
 		}
 	}
 	if err != nil {
@@ -81,49 +81,49 @@ func (a *Actions) RunPlan(ctx context.Context, or orders.Plan) (orders.PlanState
 		defer a.setProgress(nil)
 		c, end := context.WithTimeout(context.WithoutCancel(ctx), planLimit)
 		defer end()
-		a.runPlan(c, e, or, vs[0].p)
+		a.runPlan(c, e, o, vs[0].p)
 	})
 	return archive, nil
 }
 
 // validarPlan: cada cambio como la acción que es, y que regresarlo tampoco toque algo protegido.
-func (a *Actions) validatePlan(ctx context.Context, or orders.Plan) (vs []validated, err error) {
-	if slices.Contains(noTemplates, or.Port) {
-		return nil, fault.Forbidden("puerto", "En %s no se aplican plantillas", or.Port).T("error.plan.puerto", "puerto", or.Port)
+func (a *Actions) validatePlan(ctx context.Context, o orders.Plan) (vs []validated, err error) {
+	if slices.Contains(noTemplates, o.Port) {
+		return nil, fault.Forbidden("port", "En %s no se aplican plantillas", o.Port).T("error.plan.port", "port", o.Port)
 	}
-	if len(or.Changes) == 0 {
-		return nil, fault.Conflict("nada", "No hay nada que aplicar: ya está todo").T("error.plan.nada")
+	if len(o.Changes) == 0 {
+		return nil, fault.Conflict("nothing", "No hay nada que aplicar: ya está todo").T("error.plan.nothing")
 	}
-	can, location := orders.ActionsPlan[or.Part], -1
-	for _, c := range or.Changes {
+	can, location := orders.ActionsPlan[o.Part], -1
+	for _, c := range o.Changes {
 		i := slices.Index(can, c.Action) // solo las de esa parte, cada una una vez y en su orden
 		if i <= location {
-			return nil, fault.Invalid("accion", "Acción desconocida").T("error.accion.desconocida")
+			return nil, fault.Invalid("action", "Acción desconocida").T("error.action.unknown")
 		}
 		location = i
-		v, err := a.validate(ctx, orders.Action{Action: c.Action, Port: &or.Port, Value: c.Value, Origin: or.Origin, Confirmed: or.Confirmed})
+		v, err := a.validate(ctx, orders.Action{Action: c.Action, Port: &o.Port, Value: c.Value, Origin: o.Origin, Confirmed: o.Confirmed})
 		if err != nil {
 			return nil, err
 		}
 		if c.Action == "vlan" {
 			v.value = strconv.Itoa(v.vlan)
 		}
-		round := orders.Action{Action: orders.Reverse(c.Action, c.Yes), Port: &or.Port, Origin: or.Origin, Confirmed: or.Confirmed}
-		if c.Value != nil || c.Action == "descripcion" || c.Action == "vlan" { // lo que se escribiría al regresar, siempre validado
-			round.Value = &c.Yes
+		round := orders.Action{Action: orders.Reverse(c.Action, c.Si), Port: &o.Port, Origin: o.Origin, Confirmed: o.Confirmed}
+		if c.Value != nil || c.Action == "description" || c.Action == "vlan" { // lo que se escribiría al regresar, siempre validado
+			round.Value = &c.Si
 		}
 		if _, err := a.validate(ctx, round); err != nil { // lo que no se podría regresar, no se hace
 			return nil, err
 		}
 		vs = append(vs, v)
 	}
-	if or.Part == orders.ApplyPart { // lo mismo que el núcleo, pero con lo que este servicio leyó del switch
-		blk, err := a.live(or.Port)
+	if o.Part == orders.ApplyPart { // lo mismo que el núcleo, pero con lo que este servicio leyó del switch
+		blk, err := a.live(o.Port)
 		if err != nil {
 			return nil, err
 		}
 		if templates.Unknown(blk) != "" {
-			return nil, fault.Forbidden("no_reconozco", "Puerto con configuración que no reconozco: %s", "…").T("error.plan.no_reconozco", "renglon", "…") // el renglón puede traer un secreto: lo enseña el núcleo, tapado
+			return nil, fault.Forbidden("not_recognized", "Puerto con configuración que no reconozco: %s", "…").T("error.plan.not_recognized", "line", "…") // el renglón puede traer un secreto: lo enseña el núcleo, tapado
 		}
 	}
 	return vs, nil
@@ -140,7 +140,7 @@ func (a *Actions) live(port string) ([]string, error) {
 			return b, nil
 		}
 	}
-	return nil, fault.Conflict("sin_config", "Para aplicar hace falta el simulacro con la configuración leída ahora").T("error.plan.sin_vivo")
+	return nil, fault.Conflict("no_config", "Para aplicar hace falta el simulacro con la configuración leída ahora").T("error.plan.not_live")
 }
 
 // leida del switch: lo que corre, cuándo y cuántos cambios iban al empezar a leer.
@@ -161,60 +161,60 @@ func (a *Actions) Read(d []byte, time int) {
 }
 
 // prepararPlan lee cómo está cada cosa. Si algo no está como en el simulacro, no se hace nada.
-func (a *Actions) preparePlan(ctx context.Context, or orders.Plan, vs []validated) (*orders.PlanState, error) {
-	e := &orders.PlanState{ID: or.ID, Port: or.Port, Phase: orders.InProgress, Step: "aplicando", Start: a.now().UTC(), Writes: []orders.PlanWrite{}}
+func (a *Actions) preparePlan(ctx context.Context, o orders.Plan, vs []validated) (*orders.PlanState, error) {
+	e := &orders.PlanState{ID: o.ID, Port: o.Port, Phase: orders.InProgress, Step: "applying", Start: a.now().UTC(), Writes: []orders.PlanWrite{}}
 	if a.c.other() {
 		e.Switch = a.c.Key
 	}
-	if or.Part == orders.RevertPart { // cada cosa se mira al regresarla: aquí no importa cómo esté
-		for i, c := range or.Changes {
+	if o.Part == orders.RevertPart { // cada cosa se mira al regresarla: aquí no importa cómo esté
+		for i, c := range o.Changes {
 			v := vs[i].value
-			e.Done = append(e.Done, orders.PlanDone{Line: c.Line, Action: c.Action, Before: c.Yes, Want: orders.Target(c.Action, &v), State: orders.UnknownKnows, When: e.Start})
+			e.Done = append(e.Done, orders.PlanDone{Line: c.Line, Action: c.Action, Before: c.Si, Want: orders.Target(c.Action, &v), State: orders.UnknownKnows, When: e.Start})
 			e.LastsS += 2 * max(1, lastsS[c.Action])
 		}
 		return e, nil
 	}
 	if err := a.sameIndex(ctx, vs[0].p); err != nil {
 		if errors.Is(err, errIndex) {
-			return nil, fault.Conflict("cambio", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.cambio")
+			return nil, fault.Conflict("change", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.change")
 		}
-		return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.no_contesta", "motivo", err.Error())
+		return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
 	}
-	for i, c := range or.Changes {
+	for i, c := range o.Changes {
 		today, err := a.value(ctx, vs[i].p, c.Action)
 		if err != nil {
-			return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.no_contesta", "motivo", err.Error())
+			return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
 		}
-		if today != c.Yes {
-			return nil, fault.Conflict("cambio", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.cambio")
+		if today != c.Si {
+			return nil, fault.Conflict("change", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.change")
 		}
 		v := vs[i].value
 		e.Done = append(e.Done, orders.PlanDone{Line: c.Line, Action: c.Action, Before: today, Want: orders.Target(c.Action, &v), State: orders.Pending, When: e.Start})
 		e.LastsS += max(1, lastsS[c.Action])
 	}
-	if falls(e) && or.Neighbor == nil && !slices.ContainsFunc(or.Changes, func(c orders.PlanChange) bool { return c.Action == "apagar" }) {
+	if falls(e) && o.Neighbor == nil && !slices.ContainsFunc(o.Changes, func(c orders.PlanChange) bool { return c.Action == "off" }) {
 		x, err := a.e.Read(ctx, operOid+"."+vs[0].p.ifIndex)
 		if err != nil {
-			return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.no_contesta", "motivo", err.Error())
+			return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
 		}
 		if x.Num == 1 { // hay algo detrás que el simulacro no vio
-			return nil, fault.Conflict("cambio", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.cambio")
+			return nil, fault.Conflict("change", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.change")
 		}
 	}
-	if falls(e) && or.Neighbor != nil {
+	if falls(e) && o.Neighbor != nil {
 		e.LastsS += recordS + planLinkS
-		if or.Neighbor.Type != "enlace" {
-			e.LastsS += neighborWait(or)
+		if o.Neighbor.Type != "link" {
+			e.LastsS += neighborWait(o)
 		}
 	}
 	return e, nil
 }
 
-func neighborWait(or orders.Plan) int { return min(max(or.NeighborS, 0), maxNeighborS) }
+func neighborWait(o orders.Plan) int { return min(max(o.NeighborS, 0), maxNeighborS) }
 
 // seCae: ¿algún cambio puede tirar lo que hay detrás?
 func falls(e *orders.PlanState) bool {
-	return slices.ContainsFunc(e.Done, func(h orders.PlanDone) bool { return h.Action != "descripcion" })
+	return slices.ContainsFunc(e.Done, func(h orders.PlanDone) bool { return h.Action != "description" })
 }
 
 func (a *Actions) sameIndex(ctx context.Context, p port) error {
@@ -231,7 +231,7 @@ func (a *Actions) sameIndex(ctx context.Context, p port) error {
 // valor de hoy de lo que esa acción cambia.
 func (a *Actions) value(ctx context.Context, p port, action string) (string, error) {
 	switch action {
-	case "descripcion":
+	case "description":
 		x, err := a.e.Read(ctx, aliasOid+"."+p.ifIndex)
 		return x.Text, err
 	case "vlan":
@@ -249,22 +249,22 @@ func (a *Actions) value(ctx context.Context, p port, action string) (string, err
 	return poeState[x.Num], err // 1 prendido, 2 apagado, también lo administrativo
 }
 
-func (a *Actions) runPlan(ctx context.Context, e *orders.PlanState, or orders.Plan, p port) {
+func (a *Actions) runPlan(ctx context.Context, e *orders.PlanState, o orders.Plan, p port) {
 	defer func() {
 		if x := recover(); x != nil {
 			a.log.Error("plan interrumpido", "plan", e.ID, "error", fmt.Sprint(x))
-			a.revertPlan(e, p, end{"error interno: revisa el estado del puerto", texts.T("accion.fallo.interno"), fmt.Sprint(x)})
+			a.revertPlan(e, p, end{"error interno: revisa el estado del puerto", texts.T("action.failed.internal"), fmt.Sprint(x)})
 		}
 	}()
-	if or.Part == orders.RevertPart {
-		a.revertPlan(e, p, end{"se regresó todo", texts.T("planestado.regresada"), ""})
+	if o.Part == orders.RevertPart {
+		a.revertPlan(e, p, end{"se regresó todo", texts.T("planState.reverted"), ""})
 		return
 	}
 	for i := range e.Done {
 		h := &e.Done[i]
-		e.Line, e.Step = h.Line, "aplicando"
-		if h.Action == "prender" {
-			e.Step = "prendiendo"
+		e.Line, e.Step = h.Line, "applying"
+		if h.Action == "on" {
+			e.Step = "turningOn"
 		}
 		err := a.mark(e, h, orders.Tried) // sin dejarlo escrito no se toca
 		if err == nil {
@@ -278,24 +278,24 @@ func (a *Actions) runPlan(ctx context.Context, e *orders.PlanState, or orders.Pl
 		}
 	}
 	e.Line = ""
-	if or.Neighbor != nil && falls(e) { // aunque el enlace estuviera caído al empezar: el simulacro lo vio
-		if n, who, good := a.waitBehind(ctx, e, or, p); !good {
-			a.revertPlan(e, p, end{fmt.Sprintf("%s no volvió en %d s: se regresó todo", who, n), texts.T("planestado.deshecha.vecino", "vecino", who, "n", n), ""})
+	if o.Neighbor != nil && falls(e) { // aunque el enlace estuviera caído al empezar: el simulacro lo vio
+		if n, who, good := a.waitBehind(ctx, e, o, p); !good {
+			a.revertPlan(e, p, end{fmt.Sprintf("%s no volvió en %d s: se regresó todo", who, n), texts.T("planState.undone.neighbor", "neighbor", who, "n", n), ""})
 			return
 		}
 	}
-	a.finishPlan(e, orders.Done, "quedó como el simulacro", texts.T("planestado.hecha"), "")
+	a.finishPlan(e, orders.Done, "quedó como el simulacro", texts.T("planState.done"), "")
 }
 
 // porque dice de verdad qué pasó.
 func why(action string, err error) end {
 	switch {
 	case errors.Is(err, errJournal):
-		return end{"no se pudo anotar: se regresó todo", texts.T("planestado.deshecha.sin_anotar"), err.Error()}
+		return end{"no se pudo anotar: se regresó todo", texts.T("planState.undone.not_recorded"), err.Error()}
 	case answered(err) || errors.Is(err, errForeign) || errors.Is(err, errIndex):
-		return end{fmt.Sprintf("«%s» no quedó: se regresó todo", orders.Name(action)), texts.T("planestado.deshecha.no_quedo", "accion", action), err.Error()}
+		return end{fmt.Sprintf("«%s» no quedó: se regresó todo", orders.Name(action)), texts.T("planState.undone.not_applied", "action", action), err.Error()}
 	}
-	return end{"el switch no contestó: se regresó todo", texts.T("planestado.deshecha.sin_contestar"), err.Error()}
+	return end{"el switch no contestó: se regresó todo", texts.T("planState.undone.no_answer"), err.Error()}
 }
 
 type end struct {
@@ -318,7 +318,7 @@ func (a *Actions) writePlan(ctx context.Context, e *orders.PlanState, p port, ac
 	if err != nil {
 		return err
 	}
-	if action == "descripcion" && !ascii64(before) { // no se podría reponer
+	if action == "description" && !ascii64(before) { // no se podría reponer
 		return fmt.Errorf("la descripción de hoy no se podría reponer: %w", errForeign)
 	}
 	start := a.now().UTC()
@@ -345,8 +345,8 @@ func ascii64(t string) bool {
 }
 
 // esperarDetras a que vuelva lo que había: el enlace y, si se reconoce, el vecino.
-func (a *Actions) waitBehind(ctx context.Context, e *orders.PlanState, or orders.Plan, p port) (n int, who string, good bool) {
-	e.Step = "esperando_enlace"
+func (a *Actions) waitBehind(ctx context.Context, e *orders.PlanState, o orders.Plan, p port) (n int, who string, good bool) {
+	e.Step = "waiting_for_link"
 	a.viewPlan(e)
 	a.wait(ctx, recordS*time.Second)
 	until := func(s int, f func() bool) bool {
@@ -361,15 +361,15 @@ func (a *Actions) waitBehind(ctx context.Context, e *orders.PlanState, or orders
 		}
 	}
 	if !until(planLinkS, func() bool { x, err := a.e.Read(ctx, operOid+"."+p.ifIndex); return err == nil && x.Num == 1 }) {
-		return planLinkS, or.Neighbor.Name, false
+		return planLinkS, o.Neighbor.Name, false
 	}
-	if or.Neighbor.Type == "enlace" {
+	if o.Neighbor.Type == "link" {
 		return 0, "", true
 	}
-	e.Step = "esperando_vecino"
+	e.Step = "waiting_for_neighbor"
 	a.viewPlan(e)
-	n = neighborWait(or)
-	return n, or.Neighbor.Name, until(n, func() bool { return a.isThere(ctx, *or.Neighbor, p) })
+	n = neighborWait(o)
+	return n, o.Neighbor.Name, until(n, func() bool { return a.isThere(ctx, *o.Neighbor, p) })
 }
 
 func (a *Actions) isThere(ctx context.Context, v orders.Neighbor, p port) bool {
@@ -398,8 +398,8 @@ func (a *Actions) isThere(ctx context.Context, v orders.Neighbor, p port) bool {
 	if err != nil || x.Num == 0 {
 		return false
 	}
-	and, err := a.e.Read(ctx, fmt.Sprintf("%s.%d", bridgeOid, x.Num))
-	return err == nil && strconv.FormatInt(and.Num, 10) == p.ifIndex
+	y, err := a.e.Read(ctx, fmt.Sprintf("%s.%d", bridgeOid, x.Num))
+	return err == nil && strconv.FormatInt(y.Num, 10) == p.ifIndex
 }
 
 // regresarPlan deja cada cosa como estaba, de la última a la primera. Solo lo que sigue como este plan lo dejó: lo que alguien más cambió no se toca.
@@ -407,7 +407,7 @@ func (a *Actions) isThere(ctx context.Context, v orders.Neighbor, p port) bool {
 func (a *Actions) revertPlan(e *orders.PlanState, p port, f end) {
 	ctx, closeFn := context.WithTimeout(context.Background(), planLimit) // aunque al plan se le haya acabado el tiempo
 	defer closeFn()
-	e.Step, e.Line = "deshaciendo", ""
+	e.Step, e.Line = "undoing", ""
 	a.viewPlan(e)
 	touched := len(e.Writes) > 0
 	bad, raw, doubt, index := "", f.raw, false, false
@@ -421,7 +421,7 @@ func (a *Actions) revertPlan(e *orders.PlanState, p port, f end) {
 			bad, raw = h.Action, strings.TrimPrefix(raw+"; "+err.Error(), "; ")
 			doubt = doubt || h.State == orders.UnknownKnows
 			index = index || errors.Is(err, errIndex)
-			a.log.Error("plan sin regresar", "plan", e.ID, "accion", h.Action, "error", err)
+			a.log.Error("plan sin regresar", "plan", e.ID, "action", h.Action, "error", err)
 		}
 		h.When = a.now().UTC()
 		if err := a.recordPlan(e, true); err != nil {
@@ -431,13 +431,13 @@ func (a *Actions) revertPlan(e *orders.PlanState, p port, f end) {
 	}
 	switch {
 	case index:
-		a.finishPlan(e, orders.Review, "el puerto cambió de índice en el switch: no se escribió más, revísalo", texts.T("planestado.revisar.indice"), raw)
+		a.finishPlan(e, orders.Review, "el puerto cambió de índice en el switch: no se escribió más, revísalo", texts.T("planState.review.index"), raw)
 	case doubt:
-		a.finishPlan(e, orders.Review, "el switch no contestó: no se sabe cómo quedó, revisa el puerto", texts.T("planestado.revisar.sin_contestar"), raw)
+		a.finishPlan(e, orders.Review, "el switch no contestó: no se sabe cómo quedó, revisa el puerto", texts.T("planState.review.no_answer"), raw)
 	case bad != "":
-		a.finishPlan(e, orders.Failed, fmt.Sprintf("«%s» no se pudo regresar: mira el puerto", orders.Name(bad)), texts.T("planestado.fallo", "accion", bad), raw)
-	case !touched && len(e.Writes) == 0 && f.t.Key != "planestado.regresada":
-		a.finishPlan(e, orders.Undone, "no se tocó nada", texts.T("planestado.sin_tocar"), raw)
+		a.finishPlan(e, orders.Failed, fmt.Sprintf("«%s» no se pudo regresar: mira el puerto", orders.Name(bad)), texts.T("planState.failed", "action", bad), raw)
+	case !touched && len(e.Writes) == 0 && f.t.Key != "planState.reverted":
+		a.finishPlan(e, orders.Undone, "no se tocó nada", texts.T("planState.untouched"), raw)
 	default:
 		a.finishPlan(e, orders.Undone, f.detail, f.t, raw)
 	}
@@ -514,7 +514,7 @@ func (a *Actions) cut() {
 				h.State = orders.UnknownKnows
 			}
 		}
-		a.closePlan(&e, orders.Review, "se cortó a la mitad: revisa el puerto", texts.T("planestado.revisar.cortado"), "")
+		a.closePlan(&e, orders.Review, "se cortó a la mitad: revisa el puerto", texts.T("planState.review.cut"), "")
 		if err := a.recordPlan(&e, true); err != nil { // al volver a arrancar dirá lo mismo
 			a.log.Error("diario de planes", "error", err)
 		}
@@ -523,7 +523,7 @@ func (a *Actions) cut() {
 
 func (a *Actions) closePlan(e *orders.PlanState, phase, detail string, t texts.Text, raw string) {
 	now := a.now().UTC()
-	e.Phase, e.Detail, e.Raw, e.Texts, e.End, e.Step, e.Line = phase, detail, raw, texts.Texts{"detalle": t}, &now, "", ""
+	e.Phase, e.Detail, e.Raw, e.Texts, e.End, e.Step, e.Line = phase, detail, raw, texts.Texts{"detail": t}, &now, "", ""
 	a.viewPlan(e)
 }
 
@@ -538,7 +538,7 @@ func (a *Actions) finishPlan(e *orders.PlanState, phase, detail string, t texts.
 		if err == nil {
 			return
 		}
-		a.log.Error("diario de planes: final sin anotar", "plan", e.ID, "fase", phase, "error", err)
+		a.log.Error("diario de planes: final sin anotar", "plan", e.ID, "phase", phase, "error", err)
 		if n == final {
 			return
 		}
@@ -611,5 +611,5 @@ func (a *Actions) PlanState(id string) (orders.PlanState, error) {
 	if e := a.plans[id]; e != nil {
 		return clone(e), nil
 	}
-	return orders.PlanState{}, fault.NotFound("Ese plan no existe").T("error.plan.no_existe")
+	return orders.PlanState{}, fault.NotFound("Ese plan no existe").T("error.plan.not_found")
 }

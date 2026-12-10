@@ -16,12 +16,12 @@ func TestAgentOfADevice(t *testing.T) {
 	x.v.notices.Version = func(l []reading.Version) { vers = append(vers, l...) }
 	list := []reading.OrderAgent{{User: pcUser, Device: id(6)}}
 	x.v.Agents = func() []reading.OrderAgent { return list }
-	if or := x.v.orders(); len(or.Agents) != 1 || or.Agents[0] != list[0] {
-		t.Fatal("las órdenes llevan la lista:", or.Agents)
+	if o := x.v.orders(); len(o.Agents) != 1 || o.Agents[0] != list[0] {
+		t.Fatal("las órdenes llevan la lista:", o.Agents)
 	}
 	e := x.v.inv().Device(id(6))
 	x.sends(reading.Agents, []reading.AgentData{
-		{User: pcUser, Device: id(1), Read: x.now, CPU: f64(5), OS: "Windows 11 Pro 10.0.26100", Services: []reading.AgentService{{Name: "sshd", Active: true}}},
+		{User: pcUser, Device: id(1), Read: x.now, CPU: f64(5), SO: "Windows 11 Pro 10.0.26100", Services: []reading.AgentService{{Name: "sshd", Active: true}}},
 		{User: "agente-0197a0000000700080000000000000ff", Device: id(6), Read: x.now, CPU: f64(99)}, // de nadie
 	})
 	d, there := x.v.Snapshot().Agent(e)
@@ -31,8 +31,8 @@ func TestAgentOfADevice(t *testing.T) {
 	if _, there := x.v.Snapshot().Agent(x.v.inv().Device(id(1))); there {
 		t.Error("el equipo es el de la lista")
 	}
-	x.is(6, "ok")
-	if len(vers) != 1 || vers[0].Source != reading.ByAgent || vers[0].Device != id(6) || vers[0].OS != "Windows 11 Pro 10.0.26100" {
+	x.es(6, "ok")
+	if len(vers) != 1 || vers[0].Source != reading.ByAgent || vers[0].Device != id(6) || vers[0].SO != "Windows 11 Pro 10.0.26100" {
 		t.Error("su sistema, por fuente agente:", vers)
 	}
 
@@ -43,9 +43,9 @@ func TestAgentOfADevice(t *testing.T) {
 	if n := stateOf(&watch, f, fu, x.now); n != "ok" {
 		t.Error(n)
 	}
-	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: x.now.Add(time.Minute), Services: []reading.AgentService{{Name: "sshd"}, {Name: "otro", Active: true}}}})
+	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: x.now.Add(time.Minute), Services: []reading.AgentService{{Name: "sshd"}, {Name: "other", Active: true}}}})
 	f = x.v.Snapshot()
-	if n := stateOf(&watch, f, fu, x.now); n != "aviso" {
+	if n := stateOf(&watch, f, fu, x.now); n != "warning" {
 		t.Error("sshd no corre:", n)
 	}
 	if n := stateOf(e, f, fu, x.now); n != "ok" {
@@ -56,7 +56,7 @@ func TestAgentOfADevice(t *testing.T) {
 	list = nil
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: x.now, CPU: f64(7)}})
 	if _, there := x.v.Snapshot().Agent(e); there {
-		t.Error("revocado")
+		t.Error("revoked")
 	}
 }
 
@@ -65,16 +65,16 @@ func TestSilentAgent(t *testing.T) {
 	x := newer(t)
 	x.v.Agents = func() []reading.OrderAgent { return []reading.OrderAgent{{User: pcUser, Device: id(6)}} }
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: x.now, CPU: f64(1)}})
-	x.is(6, "ok")
+	x.es(6, "ok")
 	last := x.now
 	for range 11 {
 		x.now = x.now.Add(time.Minute)
 		x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: last, CPU: f64(1)}})
 	}
-	x.is(6, "caido")
+	x.es(6, "down")
 	e := *x.v.inv().Device(id(6))
 	e.Monitoring.PurposeToTurnsoff = true
-	if n := stateOf(&e, x.v.Snapshot(), map[string]Source{reading.Agents: {State: "ok"}}, x.now); n != "aviso" {
+	if n := stateOf(&e, x.v.Snapshot(), map[string]Source{reading.Agents: {State: "ok"}}, x.now); n != "warning" {
 		t.Error(n)
 	}
 }
@@ -87,12 +87,12 @@ func TestAgentRestartNotTombstone(t *testing.T) {
 		x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: x.now, CPU: f64(1)}})
 		x.now = x.now.Add(time.Minute)
 	}
-	x.is(6, "ok")
+	x.es(6, "ok")
 	last := x.now.Add(-time.Minute)
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6)}}) // recién arrancado: aún no lo oye
-	x.is(6, "ok")
+	x.es(6, "ok")
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: last.Add(-5 * time.Minute), Dropped: 4}})
-	x.is(6, "ok")
+	x.es(6, "ok")
 	d, there := x.v.Snapshot().Agent(x.v.inv().Device(id(6)))
 	if !there || !d.Read.Equal(last) || d.CPU == nil || d.Dropped != 4 {
 		t.Fatalf("se queda lo último, con la cuenta nueva: %+v", d)

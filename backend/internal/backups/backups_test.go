@@ -57,7 +57,7 @@ interface GigabitEthernet0/2
 end
 `
 
-const jsonEWC = `{"Cisco-IOS-XE-native:native":{"hostname":"EWC","enable":{"secret":"x1"},"wlan":[{"psk":"clave-psk","ssid":"red","n":12345678901234567890}]}}`
+const jsonEWC = `{"Cisco-IOS-XE-native:native":{"hostname":"EWC","enable":{"secret":"x1"},"wlan":[{"psk":"clave-psk","ssid":"network","n":12345678901234567890}]}}`
 
 type bench struct {
 	r     *Backups
@@ -73,7 +73,7 @@ type bench struct {
 
 func newer(t *testing.T) *bench {
 	t.Helper()
-	x := &bench{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC), sw: cfg, dir: filepath.Join(t.TempDir(), "respaldos")}
+	x := &bench{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC), sw: cfg, dir: filepath.Join(t.TempDir(), "backups")}
 	clock := func() time.Time { return x.now }
 	b, err := db.Open(ctx, filepath.Join(t.TempDir(), "o.db"), migrations.Operations, time.Now)
 	if err != nil {
@@ -92,7 +92,7 @@ func newer(t *testing.T) *bench {
 }
 
 func code(err error) int {
-	if f := fault.De(err); f != nil {
+	if f := fault.From(err); f != nil {
 		return f.HTTP
 	}
 	return 0
@@ -101,7 +101,7 @@ func code(err error) int {
 func same(t *testing.T, l []reports.Finding) {
 	t.Helper()
 	for _, h := range l {
-		if err := catalog.Same(h.Texts, map[string]string{"que": h.What, "revisar": h.Review, "objeto": h.Object}); err != nil {
+		if err := catalog.Same(h.Texts, map[string]string{"what": h.What, "review": h.Review, "object": h.Object}); err != nil {
 			t.Error(err)
 		}
 	}
@@ -109,7 +109,7 @@ func same(t *testing.T, l []reports.Finding) {
 
 func (x *bench) take(t *testing.T) (Backup, bool) {
 	t.Helper()
-	r, n, err := x.r.Take(ctx, "switch", "boton", "jefe", "192.0.2.9")
+	r, n, err := x.r.Take(ctx, "switch", "button", "jefe", "192.0.2.9")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func (x *bench) take(t *testing.T) (Backup, bool) {
 func TestTakeAndNotRepeat(t *testing.T) {
 	x := newer(t)
 	a, n := x.take(t)
-	if !n || a.ID != "20260601-120000" || a.Type != "texto" {
+	if !n || a.ID != "20260601-120000" || a.Type != "text" {
 		t.Fatalf("%+v", a)
 	}
 	i, _ := os.Stat(filepath.Join(x.dir, "switch", a.file))
@@ -145,12 +145,12 @@ func TestIncompleteFailedOrNotKeeps(t *testing.T) {
 	x := newer(t)
 	for _, bad := range []string{"", "hostname A\n", "version\nend", strings.TrimSuffix(cfg, "end\n")} {
 		x.sw = bad
-		if _, _, err := x.r.Take(ctx, "switch", "boton", "jefe", "x"); code(err) != 502 {
+		if _, _, err := x.r.Take(ctx, "switch", "button", "jefe", "x"); code(err) != 502 {
 			t.Fatalf("%q %v", bad, err)
 		}
 	}
 	x.err = errors.New("clave interna 123")
-	if _, _, err := x.r.Take(ctx, "switch", "boton", "jefe", "x"); err == nil {
+	if _, _, err := x.r.Take(ctx, "switch", "button", "jefe", "x"); err == nil {
 		t.Fatal()
 	}
 	p, _ := x.bit.Page(ctx, 0, 10)
@@ -160,10 +160,10 @@ func TestIncompleteFailedOrNotKeeps(t *testing.T) {
 	if l, _ := x.r.List(ctx); len(l[0].Backups) != 0 {
 		t.Fatal("guardó")
 	}
-	if _, _, err := x.r.Take(ctx, "modem", "boton", "j", "x"); code(err) != 409 {
+	if _, _, err := x.r.Take(ctx, "modem", "button", "j", "x"); code(err) != 409 {
 		t.Fatal(err)
 	}
-	if _, _, err := x.r.Take(ctx, "../switch", "boton", "j", "x"); code(err) != 404 {
+	if _, _, err := x.r.Take(ctx, "../switch", "button", "j", "x"); code(err) != 404 {
 		t.Fatal(err)
 	}
 }
@@ -175,7 +175,7 @@ func TestViewWithoutSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"ABCDEF", "XYZ", "publica", "ClaveAuth1", "ClavePriv1", "0822455D0A16", "MiClave123", "ComunidadX", "ClaveFTP"} {
+	for _, s := range []string{"ABCDEF", "XYZ", "publishes", "ClaveAuth1", "ClavePriv1", "0822455D0A16", "MiClave123", "ComunidadX", "ClaveFTP"} {
 		if strings.Contains(v, s) {
 			t.Error("se vio", s)
 		}
@@ -183,7 +183,7 @@ func TestViewWithoutSecrets(t *testing.T) {
 	if !strings.Contains(v, "hostname Switch") || strings.Count(v, "‹oculto") != 8 {
 		t.Fatal(v)
 	}
-	e, _, err := x.r.Take(ctx, "ewc", "boton", "j", "x")
+	e, _, err := x.r.Take(ctx, "ewc", "button", "j", "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestDownloadDeleteUpload(t *testing.T) {
 		t.Fatal(f)
 	}
 	s, err := x.r.Upload(ctx, "modem", []byte{1, 2, 3}, "jefe", "x")
-	if err != nil || s.Type != "binario" || s.Origin != "subido" {
+	if err != nil || s.Type != "binary" || s.Origin != "uploaded" {
 		t.Fatal(s, err)
 	}
 	if _, err := x.r.View(ctx, "modem", s.ID); code(err) != 409 {
@@ -223,7 +223,7 @@ func TestDownloadDeleteUpload(t *testing.T) {
 		e string
 		d []byte
 		w int
-	}{{"switch", []byte("x"), 409}, {"modem", nil, 400}, {"modem", make([]byte, maximum+1), 400}, {"nada", []byte("x"), 404}} {
+	}{{e: "switch", d: []byte("x"), w: 409}, {e: "modem", d: nil, w: 400}, {e: "modem", d: make([]byte, maximum+1), w: 400}, {e: "nada", d: []byte("x"), w: 404}} {
 		if _, err := x.r.Upload(ctx, c.e, c.d, "j", "x"); code(err) != c.w {
 			t.Fatal(c.e, err)
 		}
@@ -237,8 +237,8 @@ func TestDownloadDeleteUpload(t *testing.T) {
 	if len(l[4].Backups) != 8 {
 		t.Fatal(len(l[4].Backups))
 	}
-	for _, and := range l[4].Backups {
-		if _, _, err := x.r.Download(ctx, "dvr", and.ID, "j", "x"); err != nil {
+	for _, y := range l[4].Backups {
+		if _, _, err := x.r.Download(ctx, "dvr", y.ID, "j", "x"); err != nil {
 			t.Fatal("una subida pisó a otra", err)
 		}
 	}
@@ -252,18 +252,18 @@ func TestCompare(t *testing.T) {
 	a, _ := x.take(t)
 	x.now = x.now.Add(time.Hour)
 	x.sw = strings.Replace(strings.Replace(cfg, "publica RO", "otra RO", 1), "10:00:00", "12:00:00", 1)
-	c, err := x.r.Compare(ctx, "switch", a.ID, "ahora", "jefe")
+	c, err := x.r.Compare(ctx, "switch", a.ID, "running", "jefe")
 	if err != nil || c.Changes != 1 || c.Removes+c.Adds != 0 || len(c.Rows) < 20 {
 		t.Fatalf("se ve que cambió una contraseña, sin verla: %+v %v", c, err)
 	}
 	n := x.times
 	for range 3 { // quien mira no le pide al equipo a cada rato
-		x.r.Compare(ctx, "switch", a.ID, "ahora", "jefe")
+		x.r.Compare(ctx, "switch", a.ID, "running", "jefe")
 	}
 	if x.times != n {
 		t.Fatal(x.times)
 	}
-	if c, err = x.r.Compare(ctx, "switch", "ahora", "arranque", "jefe"); err != nil || c.Changes+c.Removes+c.Adds != 0 {
+	if c, err = x.r.Compare(ctx, "switch", "running", "startup", "jefe"); err != nil || c.Changes+c.Removes+c.Adds != 0 {
 		t.Fatalf("el certificado no es diferencia: %+v %v", c, err)
 	}
 	if c, err = x.r.ComparePorts(ctx, "switch", a.ID, "Gi0/1", "Gi0/2", "jefe"); err != nil || c.Changes != 1 || c.Adds != 1 || c.Removes != 0 {
@@ -274,7 +274,7 @@ func TestCompare(t *testing.T) {
 			t.Fatal(p, err)
 		}
 	}
-	for _, p := range [][3]string{{"nada", "a", "b"}, {"switch", "a", "b"}, {"ewc", "arranque", "arranque"}, {"modem", "ahora", "ahora"}} {
+	for _, p := range [][3]string{{"nada", "a", "b"}, {"switch", "a", "b"}, {"ewc", "startup", "startup"}, {"modem", "running", "running"}} {
 		if _, err := x.r.Compare(ctx, p[0], p[1], p[2], "jefe"); code(err) != 404 {
 			t.Fatal(p, err)
 		}
@@ -301,7 +301,7 @@ func TestWeeklyAndRetention(t *testing.T) {
 		t.Fatal("cada falla espera más, hasta una semana")
 	}
 	same(t, x.r.Findings(ctx))
-	if h := x.r.Findings(ctx); len(h) != 1 || h[0].Level != "revisar" || h[0].Rule != "respaldo" || h[0].Object != "Switch" || !strings.Contains(h[0].What, "6 veces") {
+	if h := x.r.Findings(ctx); len(h) != 1 || h[0].Level != "review" || h[0].Rule != "backup" || h[0].Object != "Switch" || !strings.Contains(h[0].What, "6 veces") {
 		t.Fatalf("%+v", h)
 	}
 	x.err = nil
@@ -347,7 +347,7 @@ func TestWeeklyAndRetention(t *testing.T) {
 // Sin TFTP propio no se intenta: ni se le pide nada al switch, ni cuenta como falla, ni llena la bitácora; y Salud lo dice.
 func TestWithoutTftpNotTries(t *testing.T) {
 	x := newer(t)
-	var ready error = fault.NotAvailable("sin_tftp", "Todavía no se puede")
+	var ready error = fault.NotAvailable("no_tftp", "Todavía no se puede")
 	x.r.Ready = map[string]func(context.Context) error{"switch": func(context.Context) error { return ready }}
 	for range 30 {
 		x.now = x.now.Add(time.Hour)
@@ -357,32 +357,32 @@ func TestWithoutTftpNotTries(t *testing.T) {
 	}
 	h := x.r.Findings(ctx)
 	same(t, h)
-	if len(h) != 1 || h[0].Level != "revisar" || h[0].Rule != "respaldo" || h[0].Object != "Switch" || h[0].What != "No se respalda solo: el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)" {
+	if len(h) != 1 || h[0].Level != "review" || h[0].Rule != "backup" || h[0].Object != "Switch" || h[0].What != "No se respalda solo: el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)" {
 		t.Fatalf("%+v", h)
 	}
 	if l, _ := x.r.List(ctx); len(l[1].Backups) != 1 {
 		t.Fatal("el EWC no usa TFTP: se respalda igual")
 	}
-	live := func(i int, want *bool, not string) {
+	live := func(i int, want *bool, no string) {
 		t.Helper()
 		l, err := x.r.List(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if e := l[i].Live; (e == nil) != (want == nil) || e != nil && *e != *want || l[i].LiveNot != not {
+		if e := l[i].Live; (e == nil) != (want == nil) || e != nil && *e != *want || l[i].LiveNot != no {
 			t.Errorf("%s: %v %q", l[i].ID, e, l[i].LiveNot)
 		}
 	}
-	yes, not := true, false
-	live(0, &not, "Todavía no se puede") // se sabe antes de pedirlo
-	live(1, &yes, "")
+	si, no := true, false
+	live(0, &no, "Todavía no se puede") // se sabe antes de pedirlo
+	live(1, &si, "")
 	live(2, nil, "") // se sube a mano
 	ready = errors.New("el ejecutor no contesta")
 	x.r.Review(ctx)
 	live(0, nil, "") // no se sabe
 	ready = nil
 	x.r.Review(ctx)
-	live(0, &yes, "")
+	live(0, &si, "")
 	if x.times != 0 {
 		t.Fatal("revisar no le pide nada al switch")
 	}
@@ -410,7 +410,7 @@ func TestMonthlyMigratesWeeklyTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO respaldos VALUES ('switch','a','a.cfg','texto',1,1,'mensual','x'),('dvr','b','b.bin','binario',1,1,'subido','y')")
+		_, err := tx.ExecContext(ctx, "INSERT INTO backups VALUES ('switch','a','a.cfg','text',1,1,'monthly','x'),('dvr','b','b.bin','binary',1,1,'uploaded','y')")
 		return err
 	})
 	b.Close()
@@ -418,8 +418,8 @@ func TestMonthlyMigratesWeeklyTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	l, err := readRows(ctx, b.Reads(), "ORDER BY equipo")
-	if err != nil || len(l) != 2 || l[0].Origin != "subido" || l[1].Origin != "semanal" {
+	l, err := readRows(ctx, b.Reads(), "ORDER BY device")
+	if err != nil || len(l) != 2 || l[0].Origin != "uploaded" || l[1].Origin != "weekly" {
 		t.Fatal(l, err)
 	}
 }
@@ -473,12 +473,12 @@ func TestTasksSeenTo(t *testing.T) {
 	var mu sync.Mutex
 	var av []string
 	last := tasks.Task{}
-	x.r.Tasks = tasks.New(time.Now, func(and tasks.Task) {
+	x.r.Tasks = tasks.New(time.Now, func(y tasks.Task) {
 		mu.Lock()
 		defer mu.Unlock()
-		av, last = append(av, and.Class+" "+and.Device+" "+and.Phase+" "+and.Step+" "+and.Who), and
-		if and.Detail != "" {
-			if err := catalog.Same(and.Texts, map[string]string{"detalle": and.Detail, "nombre": and.Name}); err != nil {
+		av, last = append(av, y.Class+" "+y.Device+" "+y.Phase+" "+y.Step+" "+y.Who), y
+		if y.Detail != "" {
+			if err := catalog.Same(y.Texts, map[string]string{"detail": y.Detail, "name": y.Name}); err != nil {
 				t.Error(err)
 			}
 		}
@@ -493,7 +493,7 @@ func TestTasksSeenTo(t *testing.T) {
 		av = nil
 	}
 	a, _ := x.take(t)
-	goes("tomar", "respaldo switch en_curso  jefe", "respaldo switch en_curso leyendo jefe", "respaldo switch en_curso guardando jefe", "respaldo switch hecha  jefe")
+	goes("take", "respaldo switch en_curso  jefe", "respaldo switch en_curso leyendo jefe", "respaldo switch en_curso guardando jefe", "respaldo switch hecha  jefe")
 	if last.Detail != "guardado "+a.ID {
 		t.Error(last)
 	}
@@ -502,19 +502,19 @@ func TestTasksSeenTo(t *testing.T) {
 		t.Error(last)
 	}
 	av = nil
-	if _, err := x.r.Compare(ctx, "switch", "ahora", a.ID, "jefe"); err != nil {
+	if _, err := x.r.Compare(ctx, "switch", "running", a.ID, "jefe"); err != nil {
 		t.Fatal(err)
 	}
 	goes("recién leído: no se le pide nada")
 	x.now = x.now.Add(time.Hour)
-	if _, err := x.r.Compare(ctx, "switch", "ahora", "arranque", "jefe"); err != nil {
+	if _, err := x.r.Compare(ctx, "switch", "running", "startup", "jefe"); err != nil {
 		t.Fatal(err)
 	}
 	one := []string{"leer_config switch en_curso  jefe", "leer_config switch en_curso leyendo jefe", "leer_config switch hecha  jefe"}
 	goes("en vivo", append(slices.Clone(one), one...)...)
-	x.err = fault.Device("El switch no contesta: x").T("error.switch.no_contesta", "motivo", "x")
+	x.err = fault.Device("El switch no contesta: x").T("error.switch.not_answering", "reason", "x")
 	x.now = x.now.Add(time.Hour)
-	if _, _, err := x.r.Take(ctx, "switch", "boton", "jefe", "x"); err == nil {
+	if _, _, err := x.r.Take(ctx, "switch", "button", "jefe", "x"); err == nil {
 		t.Fatal()
 	}
 	if last.Phase != orders.Failed || last.Detail != "El equipo no contesta" {
@@ -527,10 +527,10 @@ func TestTasksSeenTo(t *testing.T) {
 		t.Error(av)
 	}
 	av = nil
-	x.r.Ready = map[string]func(context.Context) error{"switch": func(context.Context) error { return fault.NotAvailable("sin_tftp", "no") }}
+	x.r.Ready = map[string]func(context.Context) error{"switch": func(context.Context) error { return fault.NotAvailable("no_tftp", "no") }}
 	x.r.Review(ctx)
-	x.err = fault.NotAvailable("sin_tftp", "no").T("error.switch.sin_tftp")
-	_, _, _ = x.r.Take(ctx, "switch", "boton", "jefe", "x")
+	x.err = fault.NotAvailable("no_tftp", "no").T("error.switch.no_tftp")
+	_, _, _ = x.r.Take(ctx, "switch", "button", "jefe", "x")
 	goes("ni se le va a pedir")
 }
 
@@ -539,7 +539,7 @@ func TestCloseAppNotCutsReading(t *testing.T) {
 	x := newer(t)
 	var mu sync.Mutex
 	var av []string
-	x.r.Tasks = tasks.New(time.Now, func(and tasks.Task) { mu.Lock(); av = append(av, and.Phase); mu.Unlock() })
+	x.r.Tasks = tasks.New(time.Now, func(y tasks.Task) { mu.Lock(); av = append(av, y.Phase); mu.Unlock() })
 	continues, entered := make(chan struct{}), make(chan error, 4)
 	x.r.sources["switch"] = func(c context.Context) ([]byte, error) {
 		x.times++
@@ -549,17 +549,17 @@ func TestCloseAppNotCutsReading(t *testing.T) {
 	}
 	c, closeFn := context.WithCancel(ctx)
 	ready := make(chan error, 2)
-	go func() { _, err := x.r.Compare(c, "switch", "ahora", "ahora", "jefe"); ready <- err }()
+	go func() { _, err := x.r.Compare(c, "switch", "running", "running", "jefe"); ready <- err }()
 	<-entered
 	closeFn()
-	go func() { _, err := x.r.Compare(ctx, "switch", "ahora", "ahora", "otro"); ready <- err }()
+	go func() { _, err := x.r.Compare(ctx, "switch", "running", "running", "other"); ready <- err }()
 	if l := x.r.Tasks.Current(); len(l) != 1 || l[0].Who != "jefe" {
 		t.Errorf("%+v", l)
 	}
 	close(continues)
 	<-ready
 	<-ready
-	if x.times != 1 || !slices.Equal(av, []string{"en_curso", "en_curso", "hecha"}) {
+	if x.times != 1 || !slices.Equal(av, []string{"in_progress", "in_progress", "done"}) {
 		t.Error(x.times, av)
 	}
 }
@@ -573,7 +573,7 @@ func TestReadingsWithoutRow(t *testing.T) {
 		n.Add(1)
 		entered <- struct{}{}
 		<-continues
-		return nil, fault.Device("no").T("error.respaldo.incompleta")
+		return nil, fault.Device("no").T("error.backup.incomplete")
 	}
 	c, leave := context.WithCancel(ctx)
 	ready := make(chan error, 300)
@@ -581,11 +581,11 @@ func TestReadingsWithoutRow(t *testing.T) {
 		go func() { _, err := x.r.Compare(c, "switch", what, what, "jefe"); ready <- err }()
 	}
 	for range 100 {
-		asks(c, "ahora")
+		asks(c, "running")
 	}
 	<-entered
 	for range 100 { // otra lectura, que tiene que esperar su turno
-		asks(c, "arranque")
+		asks(c, "startup")
 	}
 	time.Sleep(50 * time.Millisecond)
 	leave()
@@ -597,7 +597,7 @@ func TestReadingsWithoutRow(t *testing.T) {
 	close(continues) // la empezada termina
 	x.until(t, "Tomar en cuanto acaba la que ya iba", func() bool {
 		x.r.sources["switch"] = func(context.Context) ([]byte, error) { return []byte(x.sw), nil }
-		_, _, err := x.r.Take(ctx, "switch", "boton", "jefe", "x")
+		_, _, err := x.r.Take(ctx, "switch", "button", "jefe", "x")
 		return err == nil
 	})
 	if n.Load() != 1 || x.starts.Load() != 0 {
@@ -608,21 +608,21 @@ func TestReadingsWithoutRow(t *testing.T) {
 func TestReadingWithPanic(t *testing.T) {
 	x := newer(t)
 	var last tasks.Task
-	x.r.Tasks = tasks.New(time.Now, func(and tasks.Task) { last = and })
+	x.r.Tasks = tasks.New(time.Now, func(y tasks.Task) { last = y })
 	good := x.r.sources["switch"]
 	x.r.sources["switch"] = func(context.Context) ([]byte, error) { panic("x") }
-	if _, err := x.r.Compare(ctx, "switch", "ahora", "ahora", "jefe"); err == nil || last.Phase != orders.Failed {
+	if _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); err == nil || last.Phase != orders.Failed {
 		t.Fatal(err, last)
 	}
 	func() {
 		defer func() { _ = recover() }()
-		_, _, _ = x.r.Take(ctx, "switch", "boton", "jefe", "x")
+		_, _, _ = x.r.Take(ctx, "switch", "button", "jefe", "x")
 	}()
-	if last.Phase != orders.Failed || strings.Contains(last.Detail, "guardado") || len(x.r.Tasks.Current()) != 0 {
+	if last.Phase != orders.Failed || strings.Contains(last.Detail, "saved") || len(x.r.Tasks.Current()) != 0 {
 		t.Fatalf("%+v", last)
 	}
 	x.r.sources["switch"] = good
-	if _, err := x.r.Compare(ctx, "switch", "ahora", "ahora", "jefe"); err != nil {
+	if _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); err != nil {
 		t.Fatal("quedó tomado", err)
 	}
 }
@@ -644,11 +644,11 @@ func TestSameReadingShares(t *testing.T) {
 	x.r.sources["switch"] = func(context.Context) ([]byte, error) {
 		n.Add(1)
 		<-continues
-		return nil, fault.Device("no").T("error.respaldo.incompleta")
+		return nil, fault.Device("no").T("error.backup.incomplete")
 	}
 	ready := make(chan error, 50)
 	for range 50 {
-		go func() { _, err := x.r.Compare(ctx, "switch", "ahora", "ahora", "jefe"); ready <- err }()
+		go func() { _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); ready <- err }()
 	}
 	x.until(t, "que esperen los 50", func() bool {
 		x.r.flightMu.Lock()
@@ -658,7 +658,7 @@ func TestSameReadingShares(t *testing.T) {
 	})
 	close(continues)
 	for range 50 {
-		if err := <-ready; fault.De(err) == nil {
+		if err := <-ready; fault.From(err) == nil {
 			t.Fatal(err)
 		}
 	}
@@ -671,7 +671,7 @@ func TestSameReadingShares(t *testing.T) {
 // y NHRP, el community-map y el tabulador como separador.
 func TestCapThatEscaped(t *testing.T) {
 	tp := newCapper()
-	j, err := tp.cap([]byte(`{"servidor":{"url":"https://admin:ClaveURL@192.0.2.5/api","token":"TokenX","nombre":"red"}}`), "json")
+	j, err := tp.cap([]byte(`{"servidor":{"url":"https://admin:ClaveURL@192.0.2.5/api","token":"TokenX","name":"network"}}`), "json")
 	if err != nil || strings.Contains(j, "ClaveURL") || strings.Contains(j, "TokenX") || !strings.Contains(j, `"red"`) || !strings.Contains(j, "192.0.2.5/api") {
 		t.Fatal(j, err)
 	}
@@ -716,13 +716,13 @@ func TestOrphanPruneRemovedAnd(t *testing.T) {
 	os.WriteFile(recent, []byte("x"), 0o600)
 	os.Chtimes(recent, x.now, x.now)
 	if err := x.r.b.Tx(ctx, func(tx db.Querier) error { // de un switch que ya no está, de hace un año
-		_, err := tx.ExecContext(ctx, "INSERT INTO respaldos ("+columns+") VALUES ('sw9','20250101-000000','20250101-000000.cfg','texto',1,?,'semanal','x')", x.now.AddDate(-1, 0, 0).Unix())
+		_, err := tx.ExecContext(ctx, "INSERT INTO backups ("+columns+") VALUES ('sw9','20250101-000000','20250101-000000.cfg','text',1,?,'weekly','x')", x.now.AddDate(-1, 0, 0).Unix())
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := x.r.b.Tx(ctx, func(tx db.Querier) error { // y otro más nuevo del mismo, que se queda
-		_, err := tx.ExecContext(ctx, "INSERT INTO respaldos ("+columns+") VALUES ('sw9','20250201-000000','20250201-000000.cfg','texto',1,?,'semanal','x')", x.now.AddDate(-1, 1, 0).Unix())
+		_, err := tx.ExecContext(ctx, "INSERT INTO backups ("+columns+") VALUES ('sw9','20250201-000000','20250201-000000.cfg','text',1,?,'weekly','x')", x.now.AddDate(-1, 1, 0).Unix())
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -739,7 +739,7 @@ func TestOrphanPruneRemovedAnd(t *testing.T) {
 		t.Error("borró uno en curso")
 	}
 	var n int
-	x.r.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM respaldos WHERE equipo = 'sw9'").Scan(&n)
+	x.r.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM backups WHERE device = 'sw9'").Scan(&n)
 	if n != 1 {
 		t.Error("los del switch quitado no se podan:", n)
 	}

@@ -54,7 +54,7 @@ func (m CertMQTT) Review() (bool, error) {
 		return false, err
 	}
 	if !did {
-		if c, err := readCert(filepath.Join(m.Folder, "servidor.crt")); err == nil && c.NotAfter.Sub(now) > before && c.CheckSignatureFrom(ca) == nil {
+		if c, err := readCert(filepath.Join(m.Folder, "server.crt")); err == nil && c.NotAfter.Sub(now) > before && c.CheckSignatureFrom(ca) == nil {
 			return false, nil
 		}
 	}
@@ -65,7 +65,7 @@ func (m CertMQTT) Review() (bool, error) {
 			template.IPAddresses = append(template.IPAddresses, x)
 		}
 	}
-	return true, emit(m.Folder, "servidor", template, ca, key, 0o640) // la lee mosquitto, por grupo
+	return true, emit(m.Folder, "server", template, ca, key, 0o640) // la lee mosquitto, por grupo
 }
 
 // ca: la que hay, o una nueva si no hay.
@@ -159,7 +159,7 @@ type Backup struct {
 }
 
 // Pedir: leaving a file with this name next to the copies asks for a copy now; it is removed once done.
-const Request = "pedir"
+const Request = "request"
 
 // limpiar what a run that died halfway left behind: plain-text folders and half-written copies.
 func (r Backup) clean() error {
@@ -173,7 +173,7 @@ func (r Backup) clean() error {
 			errs = append(errs, err)
 		}
 		for _, x := range l {
-			if strings.HasPrefix(x.Name(), ".preparando-") || strings.HasPrefix(x.Name(), ".nuevo-") {
+			if strings.HasPrefix(x.Name(), ".preparing-") || strings.HasPrefix(x.Name(), ".new-") {
 				errs = append(errs, os.RemoveAll(filepath.Join(c, x.Name())))
 			}
 		}
@@ -205,15 +205,15 @@ func (r Backup) Run(ctx context.Context) (bool, error) {
 			return false, nil
 		}
 	}
-	var forTo []age.Recipient
+	var para []age.Recipient
 	for _, d := range r.Recipients {
 		x, err := age.ParseX25519Recipient(d)
 		if err != nil {
 			return false, fmt.Errorf("destinatario %q: %w", d, err)
 		}
-		forTo = append(forTo, x)
+		para = append(para, x)
 	}
-	if len(forTo) == 0 {
+	if len(para) == 0 {
 		return false, errors.New("sin destinatarios no se respalda: los datos nunca se copian en claro")
 	}
 	if err := os.MkdirAll(r.Destination, 0o700); err != nil {
@@ -223,7 +223,7 @@ func (r Backup) Run(ctx context.Context) (bool, error) {
 	if err := os.MkdirAll(workshop, 0o700); err != nil {
 		return false, err
 	}
-	dir, err := os.MkdirTemp(workshop, ".preparando-")
+	dir, err := os.MkdirTemp(workshop, ".preparing-")
 	if err != nil {
 		return false, err
 	}
@@ -231,7 +231,7 @@ func (r Backup) Run(ctx context.Context) (bool, error) {
 	if err := r.Prepare(dir); err != nil {
 		return false, err
 	}
-	f, err := os.CreateTemp(r.Destination, ".nuevo-")
+	f, err := os.CreateTemp(r.Destination, ".new-")
 	if err != nil {
 		return false, err
 	}
@@ -240,7 +240,7 @@ func (r Backup) Run(ctx context.Context) (bool, error) {
 		folders = map[string]string{}
 	}
 	folders["."] = dir
-	err = encrypt(ctx, f, forTo, folders)
+	err = encrypt(ctx, f, para, folders)
 	if err = errors.Join(err, f.Chmod(0o600), f.Sync(), f.Close()); err == nil {
 		err = os.Rename(f.Name(), final)
 	}
@@ -261,8 +261,8 @@ func (r Backup) Run(ctx context.Context) (bool, error) {
 }
 
 // cifrar every folder (name inside the copy → folder; «.» at the top) into one age-encrypted tar.gz.
-func encrypt(ctx context.Context, w io.Writer, forTo []age.Recipient, folders map[string]string) error {
-	c, err := age.Encrypt(w, forTo...)
+func encrypt(ctx context.Context, w io.Writer, para []age.Recipient, folders map[string]string) error {
+	c, err := age.Encrypt(w, para...)
 	if err != nil {
 		return err
 	}

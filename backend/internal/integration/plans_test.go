@@ -44,7 +44,7 @@ func (c *home) send(name, cfg string) {
 func (c *home) withTFTP() {
 	c.t.Helper()
 	c.tftp = free(c.t, "udp4")
-	d, err := os.ReadFile(c.rpath("ejecutor.json"))
+	d, err := os.ReadFile(c.rpath("executor.json"))
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -52,11 +52,11 @@ func (c *home) withTFTP() {
 	if err := json.Unmarshal(d, &m); err != nil {
 		c.t.Fatal(err)
 	}
-	m["tftp"], m["ipPropia"] = c.tftp, "127.0.0.1"
-	c.config("ejecutor.json", m)
-	c.t.Setenv("TFTP_PUBLICADO", "si")
-	c.stop("ejecutor")
-	c.launch("ejecutor")
+	m["tftp"], m["ownIp"] = c.tftp, "127.0.0.1"
+	c.config("executor.json", m)
+	c.t.Setenv("TFTP_PUBLISHED", "yes")
+	c.stop("executor")
+	c.launch("executor")
 }
 
 // planes: un plan de punta a punta, y el ejecutor muerto a la mitad de otro: al volver regresa lo que alcanzó a hacer.
@@ -73,7 +73,7 @@ func (c *home) plans() {
 	})
 	dryRun := func() (fingerprint string) { // la foto tarda hasta un minuto en ver lo último que se escribió
 		c.until("que la foto vea el puerto como está", 90*time.Second, func() bool {
-			k, d := c.ask("GET", "/red/switch/puertos/Gi0%2F10/simulacro?plantilla=pc&descripcion=PC&leer=true", "admin", nil, nil)
+			k, d := c.ask("GET", "/network/switch/ports/Gi0%2F10/simulacro?template=pc&description=PC&read=true", "admin", nil, nil)
 			var m struct {
 				Fingerprint string
 				Cuts        bool
@@ -82,19 +82,19 @@ func (c *home) plans() {
 				return false
 			}
 			fingerprint = m.Fingerprint
-			return m.Cuts && strings.Contains(string(d), `"antes":"description puerto ejemplo"`)
+			return m.Cuts && strings.Contains(string(d), `"before":"description puerto ejemplo"`)
 		})
 		return fingerprint
 	}
 	apply := func(p string) (int, string) {
-		k, d := c.ask("POST", "/red/switch/puertos/Gi0%2F10/plan", "admin", map[string]any{"plantilla": "pc", "descripcion": "PC", "huella": dryRun(), "confirmado": true}, map[string]string{"X-Pin": p})
+		k, d := c.ask("POST", "/network/switch/ports/Gi0%2F10/plan", "admin", map[string]any{"template": "pc", "description": "PC", "fingerprint": dryRun(), "confirmed": true}, map[string]string{"X-Pin": p})
 		var e struct{ Id string }
 		json.Unmarshal(d, &e)
 		return k, e.Id
 	}
 	how := func(id, text string) func() bool {
 		return func() bool {
-			k, d := c.ask("GET", "/red/planes/"+id, "lector", nil, nil)
+			k, d := c.ask("GET", "/network/planes/"+id, "viewer", nil, nil)
 			return k == 200 && strings.Contains(string(d), text)
 		}
 	}
@@ -105,27 +105,27 @@ func (c *home) plans() {
 	if k != 202 {
 		c.t.Fatal(k, c.log.String())
 	}
-	c.until("que espere el enlace", 15*time.Second, how(id, `"paso":"esperando_enlace"`))
+	c.until("que espere el enlace", 15*time.Second, how(id, `"step":"waiting_for_link"`))
 	if c.ag.Value(alias) != "PC" || c.ag.Value(poe) != 2 {
 		c.t.Fatal(c.ag.Writes())
 	}
-	p := c.procs["ejecutor"] // se muere sin avisar
+	p := c.procs["executor"] // se muere sin avisar
 	p.Process.Kill()
 	p.Wait()
 	before := len(c.ag.Writes())
-	c.launch("ejecutor")
-	c.until("que diga que hay que revisar", 30*time.Second, how(id, `"fase":"revisar"`))
+	c.launch("executor")
+	c.until("que diga que hay que revisar", 30*time.Second, how(id, `"phase":"review"`))
 	c.until("que diga por qué", time.Second, how(id, "se cortó a la mitad"))
 	if l := c.ag.Writes(); len(l) != before {
 		c.t.Fatal("escribió al arrancar", l[before:])
 	}
-	if k, d := c.ask("POST", "/red/planes/"+id+"/regresar", "admin", map[string]any{}, map[string]string{"X-Pin": pin}); k != 428 {
+	if k, d := c.ask("POST", "/network/planes/"+id+"/revert", "admin", map[string]any{}, map[string]string{"X-Pin": pin}); k != 428 {
 		c.t.Fatal(k, string(d))
 	}
-	if k, d := c.ask("POST", "/red/planes/"+id+"/regresar", "admin", map[string]any{"confirmado": true}, map[string]string{"X-Pin": pin}); k != 202 {
+	if k, d := c.ask("POST", "/network/planes/"+id+"/revert", "admin", map[string]any{"confirmed": true}, map[string]string{"X-Pin": pin}); k != 202 {
 		c.t.Fatal(k, string(d))
 	}
-	c.until("que se regrese", 30*time.Second, how(id, `"fase":"deshecha"`))
+	c.until("que se regrese", 30*time.Second, how(id, `"phase":"undone"`))
 	if c.ag.Value(alias) != "puerto ejemplo" || c.ag.Value(poe) != 1 {
 		c.t.Fatal(c.ag.Writes())
 	}
@@ -134,21 +134,21 @@ func (c *home) plans() {
 	if k, id = apply(pin); k != 202 {
 		c.t.Fatal(k, c.log.String())
 	}
-	c.until("que quede", 40*time.Second, how(id, `"fase":"hecha"`))
-	if k, d := c.ask("POST", "/red/planes/"+id+"/deshacer", "admin", map[string]any{"confirmado": true}, map[string]string{"X-Pin": pin}); k != 202 {
+	c.until("que quede", 40*time.Second, how(id, `"phase":"done"`))
+	if k, d := c.ask("POST", "/network/planes/"+id+"/undo", "admin", map[string]any{"confirmed": true}, map[string]string{"X-Pin": pin}); k != 202 {
 		c.t.Fatal(k, string(d))
 	}
-	c.until("que se deshaga", 40*time.Second, how(id, `"fase":"deshecha"`))
+	c.until("que se deshaga", 40*time.Second, how(id, `"phase":"undone"`))
 	if c.ag.Value(alias) != "puerto ejemplo" || c.ag.Value(poe) != 1 {
 		c.t.Fatal(c.ag.Writes())
 	}
-	if k, d := c.ask("GET", "/operacion/linea-tiempo?tipo=plan", "lector", nil, nil); k != 200 || strings.Count(string(d), `"tipo":"plan","textos"`)+strings.Count(string(d), `Para PC en Gi0/10`) < 3 {
+	if k, d := c.ask("GET", "/operations/timeline?type=plan", "viewer", nil, nil); k != 200 || strings.Count(string(d), `"type":"plan","textos"`)+strings.Count(string(d), `Para PC en Gi0/10`) < 3 {
 		c.t.Error(k, string(d))
 	}
-	if k, d := c.ask("POST", "/respaldos/switch", "admin", nil, nil); k != 200 {
+	if k, d := c.ask("POST", "/backups/switch", "admin", nil, nil); k != 200 {
 		c.t.Error(k, string(d))
 	}
-	if k, d := c.ask("GET", "/operacion/auditoria", "lector", nil, nil); k != 200 || !strings.Contains(string(d), `"total":24`) {
+	if k, d := c.ask("GET", "/operations/audit", "viewer", nil, nil); k != 200 || !strings.Contains(string(d), `"total":24`) {
 		c.t.Error(k, string(d))
 	}
 	for _, e := range c.ag.Writes() {

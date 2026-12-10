@@ -27,7 +27,7 @@ var ctx = context.Background()
 
 func TestComputer(t *testing.T) {
 	b := &fakebroker.Broker{OnSubscribe: func(_ *fakebroker.Broker, c net.Conn, topic string) {
-		fakebroker.Publish(c, topic, `{"cpu":12.5,"ram":"43","disco":200,"encendido_h":5,"sshd":"Running"}`)
+		fakebroker.Publish(c, topic, `{"cpu":12.5,"ram":"43","disk":200,"encendido_h":5,"sshd":"Running"}`)
 		fakebroker.Publish(c, topic, `{"cpu":99}`) // demasiado seguido: se ignora
 	}}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -39,8 +39,8 @@ func TestComputer(t *testing.T) {
 	c, end := context.WithTimeout(ctx, 2*time.Second)
 	defer end()
 	var r []any
-	m := Computer{MQTT: mqtt.Options{Dir: l.Addr().String(), User: "u", Password: "p"}, Topic: "pc/estado", MAC: "00:00:5e:00:53:05", Every: time.Minute, Now: time.Now,
-		Fields: map[string]string{"cpu": "cpu", "ram": "ram", "disco": "disco", "encendidoH": "encendido_h", "ssh": "sshd"}}
+	m := Computer{MQTT: mqtt.Options{Dir: l.Addr().String(), User: "u", Password: "p"}, Topic: "pc/state", MAC: "00:00:5e:00:53:05", Every: time.Minute, Now: time.Now,
+		Fields: map[string]string{"cpu": "cpu", "ram": "ram", "disk": "disk", "uptimeH": "uptime_h", "ssh": "sshd"}}
 	go func() { time.Sleep(300 * time.Millisecond); end() }()
 	if err := m.Run(c, nil, func(d any, err error) { r = append(r, d) }); err == nil {
 		t.Fatal("debió cortarse")
@@ -62,7 +62,7 @@ func TestComputer(t *testing.T) {
 // El JSON plano de una PC tal cual, con dos discos (E: puede faltar) y el servicio como ON/OFF.
 func TestRealComputer(t *testing.T) {
 	disk := func(n string, p float64) reading.Disk { return reading.Disk{Name: n, Pct: &p} }
-	old := map[string]string{"cpu": "cpu", "ram": "ram", "disco": "disco", "encendidoH": "encendido_h", "ssh": "sshd"} // lo que hoy trae recolector.json
+	old := map[string]string{"cpu": "cpu", "ram": "ram", "disk": "disk", "uptimeH": "uptime_h", "ssh": "sshd"} // lo que hoy trae recolector.json
 	for _, fields := range []map[string]string{nil, old} {
 		m := Computer{MAC: "00:00:5e:00:53:05", Fields: fields, Now: time.Now}
 		d, err := m.read([]byte(`{"cpu":12.5,"ram":43,"disco_c":61,"disco_e":80.5,"encendido_h":5.2,"sshd":"ON"}`))
@@ -89,12 +89,12 @@ func TestQuietComputer(t *testing.T) {
 	c, end := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer end()
 	r := make(chan any, 100)
-	m := Computer{MQTT: mqtt.Options{Dir: l.Addr().String()}, Topic: "pc/estado", MAC: "00:00:5e:00:53:05", Every: 50 * time.Millisecond, Now: time.Now}
+	m := Computer{MQTT: mqtt.Options{Dir: l.Addr().String()}, Topic: "pc/state", MAC: "00:00:5e:00:53:05", Every: 50 * time.Millisecond, Now: time.Now}
 	m.Run(c, nil, func(d any, err error) { r <- d })
 	if len(r) < 2 || len(r) > 6 {
 		t.Fatal(len(r))
 	}
-	if d, is := (<-r).(reading.PCData); !is || d.MAC != m.MAC || !d.Read.IsZero() || d.CPU != nil {
+	if d, es := (<-r).(reading.PCData); !es || d.MAC != m.MAC || !d.Read.IsZero() || d.CPU != nil {
 		t.Fatalf("%+v", d)
 	}
 }
@@ -114,11 +114,11 @@ func TestUnreadableComputer(t *testing.T) {
 	go b.Serve(l)
 	c, end := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer end()
-	m := Computer{MQTT: mqtt.Options{Dir: l.Addr().String()}, Topic: "pc/estado", MAC: "00:00:5e:00:53:05", Every: time.Minute, Now: time.Now}
+	m := Computer{MQTT: mqtt.Options{Dir: l.Addr().String()}, Topic: "pc/state", MAC: "00:00:5e:00:53:05", Every: time.Minute, Now: time.Now}
 	n := 0
 	m.Run(c, nil, func(d any, err error) {
 		n++
-		if x, is := d.(reading.PCData); !is || x.MAC != m.MAC || x.Read.IsZero() || x.CPU != nil || err == nil {
+		if x, es := d.(reading.PCData); !es || x.MAC != m.MAC || x.Read.IsZero() || x.CPU != nil || err == nil {
 			t.Errorf("%+v %v", d, err)
 		}
 	})
@@ -176,7 +176,7 @@ func TestPrinter(t *testing.T) {
 	if len(d.Versions) != 1 || d.Versions[0].Version != "EJ 1.2" || d.Versions[0].IP != "192.0.2.76" || d.Versions[0].Source != "ipp" {
 		t.Errorf("%+v", d.Versions)
 	}
-	if d.State != "lista" || len(d.Inks) != 4 || d.Inks[0].Color != "cian" || *d.Inks[1].Percentage != 0 || d.Inks[2].Percentage != nil || d.Inks[3].Color != "negro" {
+	if d.State != "list" || len(d.Inks) != 4 || d.Inks[0].Color != "cian" || *d.Inks[1].Percentage != 0 || d.Inks[2].Percentage != nil || d.Inks[3].Color != "negro" {
 		t.Fatalf("%+v", d)
 	}
 	for _, bad := range [][]byte{nil, {1, 1, 4, 0, 0, 0, 0, 1, 3}, exits[:40], {1, 1, 0, 0, 0, 0, 0, 1, 4, 0x21, 0xff, 0xff}} {
@@ -234,7 +234,7 @@ func (g *fakeGo2rtc) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (g *fakeGo2rtc) with(f func()) {
+func (g *fakeGo2rtc) con(f func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	f()
@@ -265,10 +265,10 @@ func good(context.Context, string, int) (time.Duration, error) { return 0, nil }
 func TestSourceOfCamera(t *testing.T) {
 	const url = "rtsp://127.0.0.1:8554/tapo_sala"
 	g := &fakeGo2rtc{streams: map[string]string{}}
-	a := Store{filepath.Join(t.TempDir(), "camaras")}
+	a := Store{filepath.Join(t.TempDir(), "cameras")}
 	c := cameras(t, g, a, map[string]string{cameraID: url}, good)
-	or := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "tapo", Stream: cameraID}, {Device: otherID, IP: "192.0.2.11", Type: "tapo", Stream: otherID}}}
-	x, err := c.Read(ctx, or)
+	o := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "tapo", Stream: cameraID}, {Device: otherID, IP: "192.0.2.11", Type: "tapo", Stream: otherID}}}
+	x, err := c.Read(ctx, o)
 	if err != nil || g.streams[cameraID] != url || len(g.streams) != 1 || !x.([]reading.CameraData)[0].OK {
 		t.Fatal("con fuente no hace falta contraseña", x, g.streams, err)
 	}
@@ -277,14 +277,14 @@ func TestSourceOfCamera(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err = c.Read(ctx, or); err != nil || g.streams[cameraID] != url || g.streams[otherID] != "rtsp://u:secreta@192.0.2.11:554/stream2" {
+	if _, err = c.Read(ctx, o); err != nil || g.streams[cameraID] != url || g.streams[otherID] != "rtsp://u:secreta@192.0.2.11:554/stream2" {
 		t.Fatal("con fuente no se usa la contraseña; sin ella, directo como siempre", g.streams, err)
 	}
 	// una contraseña ilegible tampoco estorba a la que no la usa
 	if err := os.WriteFile(filepath.Join(a.Folder, cameraID+".json"), []byte("roto"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = c.Read(ctx, or); err != nil {
+	if _, err = c.Read(ctx, o); err != nil {
 		t.Fatal(err)
 	}
 	// una fuente es de una sola imagen: los canales de un DVR van directo
@@ -326,43 +326,43 @@ func TestRestoresStreams(t *testing.T) {
 		return 0, nil
 	}
 	c := cameras(t, g, Store{t.TempDir()}, map[string]string{cameraID: "rtsp://127.0.0.1:8554/a", otherID: "rtsp://127.0.0.1:8554/b"}, touch)
-	or := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "tapo", Stream: cameraID}, {Device: otherID, IP: "192.0.2.11", Type: "tapo", Stream: otherID}}}
+	o := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "tapo", Stream: cameraID}, {Device: otherID, IP: "192.0.2.11", Type: "tapo", Stream: otherID}}}
 	c.Restore(ctx, reading.Orders{})
 	if g.read != 0 {
 		t.Fatal("sin cámaras no hay qué preguntar")
 	}
-	if _, err := c.Read(ctx, or); err != nil || g.set != 2 {
+	if _, err := c.Read(ctx, o); err != nil || g.set != 2 {
 		t.Fatal(g.set, err)
 	}
 	g.read = 0
 	for range 4 { // todo en su lugar: una lista y nada más
-		c.Restore(ctx, or)
+		c.Restore(ctx, o)
 	}
 	if g.read != 4 || g.set != 2 || g.probed || touched.Load() != 2 {
 		t.Fatal("solo se pregunta la lista", g.read, g.set, g.probed, touched.Load())
 	}
 	delete(g.streams, otherID)
-	c.Restore(ctx, or)
+	c.Restore(ctx, o)
 	if g.set != 3 || len(g.streams) != 2 {
 		t.Fatal("solo se repone el que falta", g.set, g.streams)
 	}
-	c.Restore(ctx, reading.Orders{Cameras: or.Cameras[:1]}) // quitar y cambiar son de Leer
+	c.Restore(ctx, reading.Orders{Cameras: o.Cameras[:1]}) // quitar y cambiar son de Leer
 	g.streams[cameraID] = "lo que sea"
 	c.set[cameraID] = "otra"
-	c.Restore(ctx, or)
+	c.Restore(ctx, o)
 	if g.set != 3 || len(g.streams) != 2 {
 		t.Fatal("quitó o cambió lo que no faltaba", g.set, g.streams)
 	}
 	g.down = true
-	c.Restore(ctx, or)
+	c.Restore(ctx, o)
 	g.down = false
 	clear(g.streams)
 	end := make(chan error)
-	go func() { _, err := c.Read(ctx, or); end <- err }()
+	go func() { _, err := c.Read(ctx, o); end <- err }()
 	<-entered
-	g.with(func() { clear(g.streams) }) // se reinicia mientras una cámara no contesta
+	g.con(func() { clear(g.streams) }) // se reinicia mientras una cámara no contesta
 	ready := make(chan struct{})
-	go func() { c.Restore(ctx, or); close(ready) }()
+	go func() { c.Restore(ctx, o); close(ready) }()
 	select {
 	case <-ready:
 	case <-time.After(3 * time.Second):
@@ -390,8 +390,8 @@ func TestWatchesStreamsEvery15s(t *testing.T) {
 		}
 		cx, end := context.WithTimeout(ctx, 61*time.Second)
 		defer end()
-		or := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "tapo", Stream: cameraID}}}
-		if err := c.Watch(cx, func() reading.Orders { return or }, func(any, error) { deliveries++ }); err != nil || n != 4 || deliveries != 0 {
+		o := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "tapo", Stream: cameraID}}}
+		if err := c.Watch(cx, func() reading.Orders { return o }, func(any, error) { deliveries++ }); err != nil || n != 4 || deliveries != 0 {
 			t.Fatal(err, n, deliveries)
 		}
 	})
@@ -404,12 +404,12 @@ func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f
 func TestCameras(t *testing.T) {
 	g := &fakeGo2rtc{streams: map[string]string{"ajena": "rtsp://otra"}}
 	set := g.streams
-	a := Store{filepath.Join(t.TempDir(), "camaras")}
+	a := Store{filepath.Join(t.TempDir(), "cameras")}
 	live := error(nil)
 	c := cameras(t, g, a, nil, func(context.Context, string, int) (time.Duration, error) { return 0, live })
 	id := cameraID
-	or := reading.Orders{Cameras: []reading.Camera{{Device: id, IP: "192.0.2.10", Type: "dahua", Channel: 2, Stream: "dvr_2"}}}
-	x, err := c.Read(ctx, or)
+	o := reading.Orders{Cameras: []reading.Camera{{Device: id, IP: "192.0.2.10", Type: "dahua", Channel: 2, Stream: "dvr_2"}}}
+	x, err := c.Read(ctx, o)
 	if err != nil || len(set) != 1 || x.([]reading.CameraData)[0].OK {
 		t.Fatal("sin contraseña no se pone", set, err)
 	}
@@ -423,7 +423,7 @@ func TestCameras(t *testing.T) {
 		t.Fatal("se salió de la carpeta")
 	}
 	for range 2 {
-		if x, err = c.Read(ctx, or); err != nil {
+		if x, err = c.Read(ctx, o); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -434,17 +434,17 @@ func TestCameras(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	live = io.EOF
-	if x, _ = c.Read(ctx, or); x.([]reading.CameraData)[0].OK {
+	if x, _ = c.Read(ctx, o); x.([]reading.CameraData)[0].OK {
 		t.Fatal("no contesta y dice que sí")
 	}
 	if _, err = c.Read(ctx, reading.Orders{}); err != nil || len(set) != 1 || set["ajena"] == "" {
 		t.Fatal("quita lo suyo y no lo ajeno", set, err)
 	}
-	if _, err = c.Read(ctx, or); err != nil {
+	if _, err = c.Read(ctx, o); err != nil {
 		t.Fatal(err)
 	}
 	clear(set) // go2rtc se reinició: no guarda nada
-	if _, err = c.Read(ctx, or); err != nil || set["dvr_2"] == "" {
+	if _, err = c.Read(ctx, o); err != nil || set["dvr_2"] == "" {
 		t.Fatal("no repuso el flujo", set, err)
 	}
 	clear(set)
@@ -452,7 +452,7 @@ func TestCameras(t *testing.T) {
 		t.Fatal("se atora quitando lo que go2rtc ya no tiene", err)
 	}
 	g.down = true
-	if _, err := c.Read(ctx, or); err == nil || strings.Contains(err.Error(), "tra") {
+	if _, err := c.Read(ctx, o); err == nil || strings.Contains(err.Error(), "tra") {
 		t.Fatal(err)
 	}
 }

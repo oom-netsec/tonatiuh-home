@@ -24,7 +24,7 @@ func (s *Series) ImportHA(ctx context.Context, old *sql.DB, fingerprint string) 
 	defer s.mu.Unlock()
 	n := map[string]int{}
 	err := s.b.Tx(ctx, func(tx db.Querier) error {
-		if already, err := imported(ctx, tx, fingerprint); already || err != nil {
+		if ya, err := imported(ctx, tx, fingerprint); ya || err != nil {
 			return err
 		}
 		i := imp{ctx, tx, old, n}
@@ -44,9 +44,9 @@ func (s *Series) ImportHA(ctx context.Context, old *sql.DB, fingerprint string) 
 	return n, nil
 }
 
-func imported(ctx context.Context, tx db.Querier, fingerprint string) (already bool, err error) {
-	err = tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM importaciones WHERE huella = ?)", fingerprint).Scan(&already)
-	return already, err
+func imported(ctx context.Context, tx db.Querier, fingerprint string) (ya bool, err error) {
+	err = tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM importaciones WHERE huella = ?)", fingerprint).Scan(&ya)
+	return ya, err
 }
 
 func mark(ctx context.Context, tx db.Querier, fingerprint, what string, ts int64) error {
@@ -114,11 +114,11 @@ func (i imp) haSpeed(entity, keyName string) error {
 		if err != nil || math.IsNaN(v) || v < 0 || v > 100_000 { // unknown, unavailable
 			continue
 		}
-		var already bool
-		if err := i.tx.QueryRowContext(i.ctx, "SELECT EXISTS (SELECT 1 FROM metricas WHERE clave = ? AND desde BETWEEN ? AND ?)", keyName, e.ts-haNear, e.ts+haNear).Scan(&already); err != nil {
+		var ya bool
+		if err := i.tx.QueryRowContext(i.ctx, "SELECT EXISTS (SELECT 1 FROM metricas WHERE clave = ? AND desde BETWEEN ? AND ?)", keyName, e.ts-haNear, e.ts+haNear).Scan(&ya); err != nil {
 			return err
 		}
-		if already {
+		if ya {
 			continue
 		}
 		if err := i.exec("metricas", "INSERT INTO metricas VALUES (?,?,?,?)", keyName, e.ts, e.ts, v); err != nil {

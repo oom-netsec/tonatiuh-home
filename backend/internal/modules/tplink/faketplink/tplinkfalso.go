@@ -138,11 +138,11 @@ func newOne(t testing.TB) *key {
 func (k *key) decrypt(c []byte) (string, error) {
 	m := new(big.Int).Exp(new(big.Int).SetBytes(c), k.d, k.n).Bytes()
 	if len(m) < 2 || m[0] != 2 {
-		return "", fmt.Errorf("relleno")
+		return "", fmt.Errorf("padding")
 	}
 	i := strings.IndexByte(string(m[1:]), 0)
 	if i < 0 {
-		return "", fmt.Errorf("relleno")
+		return "", fmt.Errorf("padding")
 	}
 	return string(m[i+2:]), nil
 }
@@ -209,9 +209,9 @@ func (a *Device) serve(w http.ResponseWriter, r *http.Request) {
 			b, _ := hex.DecodeString(sign[i : i+size])
 			x, err := a.signing.decrypt(b)
 			if a.sg() {
-				var and []byte
-				and, err = rsa.DecryptOAEP(sha1.New(), nil, a.signing.priv, b, nil)
-				x = string(and)
+				var y []byte
+				y, err = rsa.DecryptOAEP(sha1.New(), nil, a.signing.priv, b, nil)
+				x = string(y)
 			}
 			if err != nil {
 				http.Error(w, "", 403) // como el aparato
@@ -335,7 +335,7 @@ func (a *Device) decryptAES(d string) (string, error) {
 	cipher.NewCBCDecrypter(b, a.iv).CryptBlocks(c, c)
 	p := int(c[len(c)-1])
 	if p == 0 || p > aes.BlockSize || p > len(c) {
-		return "", fmt.Errorf("relleno")
+		return "", fmt.Errorf("padding")
 	}
 	return string(c[:len(c)-p]), nil
 }

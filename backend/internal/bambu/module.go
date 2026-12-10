@@ -100,10 +100,10 @@ func (m *Module) connected(ctx context.Context, deliver func(any, error)) error 
 			m.dirty = true
 			m.returned = m.returned || reconnected
 		}
-		change, already := raw != m.e.raw || different(light, m.e.light), m.Now().Sub(m.delivered) >= alreadyBetween
+		change, ya := raw != m.e.raw || different(light, m.e.light), m.Now().Sub(m.delivered) >= alreadyBetween
 		m.mu.Unlock()
 		switch {
-		case change && already:
+		case change && ya:
 			m.deliver(deliver)
 		case change:
 			select {
@@ -120,13 +120,13 @@ func different(a, b *bool) bool { return (a == nil) != (b == nil) || a != nil &&
 func (m *Module) tic(x *mqtt.Connection, start time.Time, deliver func(any, error)) {
 	m.mu.Lock()
 	a := m.Now()
-	already := m.dirty || a.Sub(m.delivered) >= minute && a.Sub(start) >= minute
+	ya := m.dirty || a.Sub(m.delivered) >= minute && a.Sub(start) >= minute
 	rerequest := m.returned && a.Sub(m.req) >= requestBetween
 	m.mu.Unlock()
 	if rerequest {
 		_ = m.ask(x) // si no salió, Leer se entera del corte
 	}
-	if already {
+	if ya {
 		m.deliver(deliver)
 	}
 }

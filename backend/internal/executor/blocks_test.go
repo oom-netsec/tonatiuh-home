@@ -47,7 +47,7 @@ func (w *wifiBench) passes(d time.Duration) {
 
 func (w *wifiBench) starts() {
 	w.t.Helper()
-	b, err := NewBlocks(w.c, w.g, func(or string) string { return map[string]string{"192.0.2.50": "lan"}[or] }, slog.New(slog.NewTextHandler(&w.reg, nil)), w.now)
+	b, err := NewBlocks(w.c, w.g, func(o string) string { return map[string]string{"192.0.2.50": "lan"}[o] }, slog.New(slog.NewTextHandler(&w.reg, nil)), w.now)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -78,18 +78,18 @@ func withWifi(t *testing.T) *wifiBench {
 	}
 	w.g = NewGuard(w.file("pin.env", "PIN_HASH="+h+"\n"), w.now)
 	d := t.TempDir()
-	e.Secrets(t, d, `[{"mac":"00:00:5E:00:53:01","nombre":"Pi","porque":"Servidor"}]`)
-	w.c = ConfigWifi{Config: controller.Config{Address: e.Dir, Folder: d}, Journal: filepath.Join(t.TempDir(), "bloqueos.jsonl")}
+	e.Secrets(t, d, `[{"mac":"00:00:5E:00:53:01","name":"Pi","why":"Servidor"}]`)
+	w.c = ConfigWifi{Config: controller.Config{Address: e.Dir, Folder: d}, Journal: filepath.Join(t.TempDir(), "blocks.jsonl")}
 	w.starts()
 	return w
 }
 
 func (w *wifiBench) asks(action, mac string, f ...func(*orders.Block)) (orders.WifiChange, error) {
-	or := orders.Block{ID: ids.New(), Action: action, MAC: mac, PIN: ownPin, Origin: "192.0.2.50", Confirmed: true}
+	o := orders.Block{ID: ids.New(), Action: action, MAC: mac, PIN: ownPin, Origin: "192.0.2.50", Confirmed: true}
 	for _, x := range f {
-		x(&or)
+		x(&o)
 	}
-	c, err := w.b.Change(context.Background(), or)
+	c, err := w.b.Change(context.Background(), o)
 	w.b.Wait()
 	if err == nil {
 		c, err = w.b.State(c.ID)
@@ -99,7 +99,7 @@ func (w *wifiBench) asks(action, mac string, f ...func(*orders.Block)) (orders.W
 
 func (w *wifiBench) failure(err error, keyName string) {
 	w.t.Helper()
-	f := fault.De(err)
+	f := fault.From(err)
 	if f == nil || f.Text == nil || f.Text.Key != keyName {
 		w.t.Errorf("quería %s: %v", keyName, err)
 	}
@@ -107,20 +107,20 @@ func (w *wifiBench) failure(err error, keyName string) {
 
 func TestBlockAndUnblock(t *testing.T) {
 	w := withWifi(t)
-	c, err := w.asks("bloquear", tablet)
-	if err != nil || c.Phase != orders.Done || c.Remained != "bloqueado" || c.Session != "se_pidio" || c.Detail != "Bloqueado: está en la lista del controlador" || c.End == nil || c.Step != "" {
+	c, err := w.asks("block", tablet)
+	if err != nil || c.Phase != orders.Done || c.Remained != "blocked" || c.Session != "requested" || c.Detail != "Bloqueado: está en la lista del controlador" || c.End == nil || c.Step != "" {
 		t.Fatalf("%v %+v", err, c)
 	}
 	if f := w.e.List()[inPoint]; f.Description != orders.Brand(c.ID) {
 		t.Error(f)
 	}
 	v := w.b.View(context.Background(), true)
-	if v.State != "listo" || v.Excluded == nil || len(*v.Excluded) != 1 || (*v.Excluded)[0].Brand != orders.Brand(c.ID) || *v.Remain != 4 || v.InProgress != nil || (*v.Untouchables)[0].MAC != pi {
+	if v.State != "ready" || v.Excluded == nil || len(*v.Excluded) != 1 || (*v.Excluded)[0].Brand != orders.Brand(c.ID) || *v.Remain != 4 || v.InProgress != nil || (*v.Untouchables)[0].MAC != pi {
 		t.Fatalf("%+v", v)
 	}
-	_, err = w.asks("bloquear", tablet)
-	w.failure(err, "error.bloqueo.ya")
-	if c, err = w.asks("desbloquear", tablet); err != nil || c.Phase != orders.Done || c.Remained != "libre" || c.Session != "no_aplica" {
+	_, err = w.asks("block", tablet)
+	w.failure(err, "error.block.already")
+	if c, err = w.asks("unblock", tablet); err != nil || c.Phase != orders.Done || c.Remained != "free" || c.Session != "not_applicable" {
 		t.Fatalf("%v %+v", err, c)
 	}
 	if v := w.b.View(context.Background(), true); *v.Remain != 4 || len(*v.Excluded) != 0 {
@@ -136,18 +136,18 @@ func TestOff(t *testing.T) {
 	w := withWifi(t)
 	whole := w.c
 	for n, f := range map[string]func(){
-		"direccion":  func() { w.c.Address = "" },
-		"usuario":    func() { w.c.Folder = move(t, whole.Folder, "ewc_usuario") },
-		"llave":      func() { w.c.Folder = move(t, whole.Folder, "ewc_ed25519") },
-		"huella":     func() { w.c.Folder = move(t, whole.Folder, "ewc_host") },
-		"intocables": func() { w.c.Folder = move(t, whole.Folder, "ewc_intocables.json") },
+		"address":      func() { w.c.Address = "" },
+		"user":         func() { w.c.Folder = move(t, whole.Folder, "ewc_user") },
+		"key":          func() { w.c.Folder = move(t, whole.Folder, "ewc_ed25519") },
+		"fingerprint":  func() { w.c.Folder = move(t, whole.Folder, "ewc_host") },
+		"untouchables": func() { w.c.Folder = move(t, whole.Folder, "ewc_untouchables.json") },
 	} {
 		w.c = whole
 		f()
 		w.starts()
-		_, err := w.asks("bloquear", tablet, func(or *orders.Block) { or.PIN = "malo" })
-		w.failure(err, "error.bloqueo.no_configurado")
-		if v := w.b.View(context.Background(), true); v.State != "no_configurado" || !slices.Equal(v.Missing, []string{n}) || v.Excluded != nil || v.Read != nil {
+		_, err := w.asks("block", tablet, func(o *orders.Block) { o.PIN = "malo" })
+		w.failure(err, "error.block.not_configured")
+		if v := w.b.View(context.Background(), true); v.State != "not_configured" || !slices.Equal(v.Missing, []string{n}) || v.Excluded != nil || v.Read != nil {
 			t.Errorf("%s: %+v", n, v)
 		}
 	}
@@ -156,7 +156,7 @@ func TestOff(t *testing.T) {
 	if v := w.b.View(context.Background(), true); len(v.Missing) != 5 {
 		t.Error(v.Missing)
 	}
-	w.e.With(func(e *fakeewc.Controller) {
+	w.e.Con(func(e *fakeewc.Controller) {
 		if e.Connected != 0 {
 			t.Error("abrió conexión")
 		}
@@ -174,24 +174,24 @@ func TestDenies(t *testing.T) {
 		action, mac, keyName string
 		f                    func(*orders.Block)
 	}{
-		{"bloquear", pi, "error.bloqueo.intocable", nil},
-		{"bloquear", "ff:ff:ff:ff:ff:ff", "error.bloqueo.mac", nil},
-		{"bloquear", "01:00:5e:00:00:01", "error.bloqueo.mac", nil},
-		{"bloquear", "00:00:00:00:00:00", "error.bloqueo.mac", nil},
-		{"bloquear", "00:00:5E:00:53:09", "error.bloqueo.mac", nil},
-		{"bloquear", "zz", "error.bloqueo.mac", nil},
-		{"borrar", tablet, "error.accion.desconocida", nil},
-		{"desbloquear", tablet, "error.bloqueo.no_esta", nil},
-		{"desbloquear", "00:00:5e:00:53:0a", "error.bloqueo.del_controlador", nil},
-		{"desbloquear", "00:00:5e:00:53:0b", "error.bloqueo.no_reconoce", nil},
-		{"bloquear", tablet, "error.accion.origen", func(or *orders.Block) { or.Origin = "8.8.8.8" }},
-		{"bloquear", tablet, "error.bloqueo.confirmar", func(or *orders.Block) { or.Confirmed = false }},
-		{"bloquear", tablet, "error.pin.incorrecto", func(or *orders.Block) { or.PIN = "000000" }},
-		{"bloquear", tablet, "error.accion.falta_id", func(or *orders.Block) { or.ID = "x" }},
+		{action: "block", mac: pi, keyName: "error.block.untouchable", f: nil},
+		{action: "block", mac: "ff:ff:ff:ff:ff:ff", keyName: "error.block.mac", f: nil},
+		{action: "block", mac: "01:00:5e:00:00:01", keyName: "error.block.mac", f: nil},
+		{action: "block", mac: "00:00:00:00:00:00", keyName: "error.block.mac", f: nil},
+		{action: "block", mac: "00:00:5E:00:53:09", keyName: "error.block.mac", f: nil},
+		{action: "block", mac: "zz", keyName: "error.block.mac", f: nil},
+		{action: "delete", mac: tablet, keyName: "error.action.unknown", f: nil},
+		{action: "unblock", mac: tablet, keyName: "error.block.absent", f: nil},
+		{action: "unblock", mac: "00:00:5e:00:53:0a", keyName: "error.block.from_controller", f: nil},
+		{action: "unblock", mac: "00:00:5e:00:53:0b", keyName: "error.block.not_recognized", f: nil},
+		{action: "block", mac: tablet, keyName: "error.action.origin", f: func(o *orders.Block) { o.Origin = "8.8.8.8" }},
+		{action: "block", mac: tablet, keyName: "error.block.confirm", f: func(o *orders.Block) { o.Confirmed = false }},
+		{action: "block", mac: tablet, keyName: "error.pin.wrong", f: func(o *orders.Block) { o.PIN = "000000" }},
+		{action: "block", mac: tablet, keyName: "error.action.missing_id", f: func(o *orders.Block) { o.ID = "x" }},
 	} {
-		c, err := w.asks(x.action, x.mac, func(or *orders.Block) {
+		c, err := w.asks(x.action, x.mac, func(o *orders.Block) {
 			if x.f != nil {
-				x.f(or)
+				x.f(o)
 			}
 		})
 		w.failure(err, x.keyName)
@@ -203,21 +203,21 @@ func TestDenies(t *testing.T) {
 		t.Error("mandó", l)
 	}
 	// la que excluyó el controlador por un rato sí se puede bloquear de verdad
-	if c, err := w.asks("bloquear", "00:00:5e:00:53:0a"); err != nil || c.Phase != orders.Done {
+	if c, err := w.asks("block", "00:00:5e:00:53:0a"); err != nil || c.Phase != orders.Done {
 		t.Error(err, c)
 	}
 }
 
 func TestBadUntouchables(t *testing.T) {
 	w := withWifi(t)
-	for n, v := range map[string]string{"vacía": `[]`, "nula": `null`, "nada": ``, "otro campo": `[{"mac":"00:00:5e:00:53:01","nombre":"Pi","porque":"","quitar":true}]`, "mac mala": `[{"mac":"02","nombre":"Pi"}]`, "sin nombre": `[{"mac":"00:00:5e:00:53:01","nombre":" "}]`,
-		"de más": `[{"mac":"00:00:5e:00:53:01","nombre":"Pi"}] x`, "cortada": `[{"mac":"00:00:5e:00:53:01","nombre":"Pi"}`} {
+	for n, v := range map[string]string{"vacía": `[]`, "nula": `null`, "nada": ``, "otro campo": `[{"mac":"00:00:5e:00:53:01","name":"Pi","why":"","quitar":true}]`, "mac mala": `[{"mac":"02","name":"Pi"}]`, "sin nombre": `[{"mac":"00:00:5e:00:53:01","name":" "}]`,
+		"de más": `[{"mac":"00:00:5e:00:53:01","name":"Pi"}] x`, "cortada": `[{"mac":"00:00:5e:00:53:01","name":"Pi"}`} {
 		if err := os.WriteFile(w.c.Untouchables(), []byte(v), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		_, err := w.asks("bloquear", tablet)
-		w.failure(err, "error.bloqueo.intocables")
-		if x := w.b.View(context.Background(), true); x.Untouchables != nil || x.NotReason == "" || x.State != "listo" {
+		_, err := w.asks("block", tablet)
+		w.failure(err, "error.block.untouchables")
+		if x := w.b.View(context.Background(), true); x.Untouchables != nil || x.NotReason == "" || x.State != "ready" {
 			t.Errorf("%s: %+v", n, x)
 		}
 	}
@@ -229,27 +229,27 @@ func TestBadUntouchables(t *testing.T) {
 func TestLimitByHour(t *testing.T) {
 	w := withWifi(t)
 	for i := range byHour {
-		if c, err := w.asks("bloquear", fmt.Sprintf("00:00:5e:00:53:%02x", 0x60+i)); err != nil || c.Phase != orders.Done {
+		if c, err := w.asks("block", fmt.Sprintf("00:00:5e:00:53:%02x", 0x60+i)); err != nil || c.Phase != orders.Done {
 			t.Fatal(i, err, c)
 		}
 	}
 	w.starts() // reiniciar no los olvida
-	_, err := w.asks("bloquear", tablet)
-	w.failure(err, "error.bloqueo.tope")
-	if f := fault.De(err); f.HTTP != 429 || f.Code != "tope" {
+	_, err := w.asks("block", tablet)
+	w.failure(err, "error.block.limit")
+	if f := fault.From(err); f.HTTP != 429 || f.Code != "limit" {
 		t.Error(f)
 	}
 	if v := w.b.View(context.Background(), true); *v.Remain != 0 || v.Free == nil || !v.Free.Equal(w.now().Add(time.Hour)) {
 		t.Errorf("%+v", v)
 	}
 	w.passes(-30 * time.Minute) // la hora regresó: siguen contando
-	_, err = w.asks("bloquear", tablet)
-	w.failure(err, "error.bloqueo.tope")
-	if c, err := w.asks("desbloquear", "00:00:5e:00:53:60"); err != nil || c.Phase != orders.Done {
+	_, err = w.asks("block", tablet)
+	w.failure(err, "error.block.limit")
+	if c, err := w.asks("unblock", "00:00:5e:00:53:60"); err != nil || c.Phase != orders.Done {
 		t.Error("desbloquear no tiene tope", err, c)
 	}
 	w.passes(90*time.Minute + time.Second)
-	if c, err := w.asks("bloquear", tablet); err != nil || c.Phase != orders.Done {
+	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Done {
 		t.Error(err, c)
 	}
 }
@@ -257,26 +257,26 @@ func TestLimitByHour(t *testing.T) {
 func TestCutsToHalf(t *testing.T) {
 	for _, x := range []struct {
 		n, cuts          string
-		already          bool
+		ya               bool
 		phase, remained  string
 		keyName, session string
 	}{
-		{"antes de aplicar", "wireless exclusionlist", false, orders.Failed, "libre", "error.controlador.no_contesta", "no_aplica"},
-		{"ya aplicado", "wireless exclusionlist", true, orders.Done, "bloqueado", "bloqueo.detalle.sin_sacar", "no_se_pudo"},
-		{"al salir", "end", true, orders.Done, "bloqueado", "bloqueo.detalle.sin_sacar", "no_se_pudo"},
-		{"al sacar", "wireless client", false, orders.Done, "bloqueado", "bloqueo.detalle.sin_sacar", "no_se_pudo"},
-		{"al entrar", "configure terminal", true, orders.Failed, "libre", "error.controlador.no_contesta", "no_aplica"},
+		{n: "antes de aplicar", cuts: "wireless exclusionlist", ya: false, phase: orders.Failed, remained: "free", keyName: "error.controller.not_answering", session: "not_applicable"},
+		{n: "ya aplicado", cuts: "wireless exclusionlist", ya: true, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
+		{n: "al salir", cuts: "end", ya: true, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
+		{n: "al sacar", cuts: "wireless client", ya: false, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
+		{n: "al entrar", cuts: "configure terminal", ya: true, phase: orders.Failed, remained: "free", keyName: "error.controller.not_answering", session: "not_applicable"},
 	} {
 		t.Run(x.n, func(t *testing.T) {
 			w := withWifi(t)
-			w.e.With(func(e *fakeewc.Controller) { e.Cuts, e.AlreadyCuts = x.cuts, x.already })
-			c, err := w.asks("bloquear", tablet)
-			if err != nil || c.Phase != x.phase || c.Remained != x.remained || c.Texts["detalle"].Key != x.keyName || c.Session != x.session {
+			w.e.Con(func(e *fakeewc.Controller) { e.Cuts, e.AlreadyCuts = x.cuts, x.ya })
+			c, err := w.asks("block", tablet)
+			if err != nil || c.Phase != x.phase || c.Remained != x.remained || c.Texts["detail"].Key != x.keyName || c.Session != x.session {
 				t.Errorf("%v %+v", err, c)
 			}
 			n := 0
-			for _, or := range w.e.Orders() {
-				if strings.HasPrefix(or, "wireless exclusionlist") {
+			for _, o := range w.e.Orders() {
+				if strings.HasPrefix(o, "wireless exclusionlist") {
 					n++
 				}
 			}
@@ -298,36 +298,36 @@ func TestWithoutReadOfRound(t *testing.T) {
 		}
 		return open(ctx, c)
 	}
-	w.e.With(func(e *fakeewc.Controller) { e.Cuts, e.AlreadyCuts = "wireless exclusionlist", true })
-	c, err := w.asks("bloquear", tablet)
-	if err != nil || c.Phase != orders.Review || c.Remained != "no_se_sabe" || c.Texts["detalle"].Key != "bloqueo.detalle.no_se_sabe" {
+	w.e.Con(func(e *fakeewc.Controller) { e.Cuts, e.AlreadyCuts = "wireless exclusionlist", true })
+	c, err := w.asks("block", tablet)
+	if err != nil || c.Phase != orders.Review || c.Remained != "unknown" || c.Texts["detail"].Key != "block.detail.unknown" {
 		t.Fatalf("%v %+v", err, c)
 	}
 	v := w.b.View(context.Background(), true)
-	if v.State != "no_contesta" || v.Excluded == nil || v.Read == nil {
+	if v.State != "not_answering" || v.Excluded == nil || v.Read == nil {
 		t.Errorf("se queda lo último leído: %+v", v)
 	}
 }
 
 func TestDeafAndRejection(t *testing.T) {
 	w := withWifi(t)
-	w.e.Set("0000.5e00.530b", fakeewc.Row{Description: "Vecino", Reason: "Manually excluded", Subtracts: "N/A"})
-	w.e.With(func(e *fakeewc.Controller) { e.Deaf = true })
-	if c, err := w.asks("bloquear", tablet); err != nil || c.Phase != orders.Failed || c.Remained != "libre" || c.Texts["detalle"].Key != "bloqueo.detalle.no_quedo" {
+	w.e.Set("0000.5e00.530b", fakeewc.Row{Description: "Neighbor", Reason: "Manually excluded", Subtracts: "N/A"})
+	w.e.Con(func(e *fakeewc.Controller) { e.Deaf = true })
+	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Failed || c.Remained != "free" || c.Texts["detail"].Key != "block.detail.not_applied" {
 		t.Errorf("%v %+v", err, c)
 	}
-	if c, err := w.asks("desbloquear", "00:00:5e:00:53:0b"); err != nil || c.Phase != orders.Failed || c.Remained != "bloqueado" || c.Texts["detalle"].Key != "bloqueo.detalle.sigue" {
+	if c, err := w.asks("unblock", "00:00:5e:00:53:0b"); err != nil || c.Phase != orders.Failed || c.Remained != "blocked" || c.Texts["detail"].Key != "block.detail.still_there" {
 		t.Errorf("%v %+v", err, c)
 	}
-	w.e.With(func(e *fakeewc.Controller) {
+	w.e.Con(func(e *fakeewc.Controller) {
 		e.Deaf = false
 		e.Denies["wireless exclusionlist"] = "% Authorization failed."
 	})
-	if c, err := w.asks("bloquear", tablet); err != nil || c.Phase != orders.Failed || c.Remained != "libre" || c.Texts["detalle"].Key != "error.controlador.rechaza" || c.Session != "no_aplica" {
+	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Failed || c.Remained != "free" || c.Texts["detail"].Key != "error.controller.rejects" || c.Session != "not_applicable" {
 		t.Errorf("%v %+v", err, c)
 	}
-	w.e.With(func(e *fakeewc.Controller) { clear(e.Denies); e.Denies["wireless client"] = "% Invalid input" })
-	if c, err := w.asks("bloquear", tablet); err != nil || c.Phase != orders.Done || c.Remained != "bloqueado" || c.Session != "no_se_pudo" {
+	w.e.Con(func(e *fakeewc.Controller) { clear(e.Denies); e.Denies["wireless client"] = "% Invalid input" })
+	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Done || c.Remained != "blocked" || c.Session != "failed" {
 		t.Errorf("%v %+v", err, c)
 	}
 }
@@ -345,12 +345,12 @@ func TestChangeOfFingerprint(t *testing.T) {
 	w.b.c.Address = other.Dir
 	w.passes(2 * time.Minute)
 	v := w.b.View(context.Background(), true)
-	if v.State != "huella" || len(*v.Excluded) != 1 || !v.Read.Equal(w.now().Add(-2*time.Minute)) {
+	if v.State != "fingerprint" || len(*v.Excluded) != 1 || !v.Read.Equal(w.now().Add(-2*time.Minute)) {
 		t.Fatalf("%+v", v)
 	}
-	_, err = w.asks("desbloquear", tablet)
-	w.failure(err, "error.controlador.huella")
-	other.With(func(e *fakeewc.Controller) {
+	_, err = w.asks("unblock", tablet)
+	w.failure(err, "error.controller.fingerprint")
+	other.Con(func(e *fakeewc.Controller) {
 		if e.Entered != 0 || len(e.Said) != 0 {
 			t.Error("se autenticó o mandó algo")
 		}
@@ -360,24 +360,24 @@ func TestChangeOfFingerprint(t *testing.T) {
 // A lo más una lectura por minuto, aunque falle y aunque miren muchos.
 func TestNotInsists(t *testing.T) {
 	w := withWifi(t)
-	w.e.With(func(e *fakeewc.Controller) { e.Out = "algo raro\n" })
+	w.e.Con(func(e *fakeewc.Controller) { e.Out = "algo raro\n" })
 	var g sync.WaitGroup
 	for range 8 {
 		g.Go(func() {
-			if v := w.b.View(context.Background(), true); v.State != "ilegible" || v.Excluded != nil {
+			if v := w.b.View(context.Background(), true); v.State != "unreadable" || v.Excluded != nil {
 				t.Errorf("%+v", v)
 			}
 		})
 	}
 	g.Wait()
-	w.e.With(func(e *fakeewc.Controller) {
+	w.e.Con(func(e *fakeewc.Controller) {
 		if e.Connected != 1 {
 			t.Error(e.Connected)
 		}
 	})
 	w.passes(time.Minute)
 	w.b.View(context.Background(), true)
-	w.e.With(func(e *fakeewc.Controller) {
+	w.e.Con(func(e *fakeewc.Controller) {
 		if e.Connected != 2 {
 			t.Error(e.Connected)
 		}
@@ -388,26 +388,26 @@ func TestNotInsists(t *testing.T) {
 func TestRestartToHalf(t *testing.T) {
 	w := withWifi(t)
 	id := ids.New()
-	j := `{"id":"` + id + `","accion":"bloquear","mac":"` + tablet + `","fase":"en_curso","inicio":"2026-12-01T17:59:00Z","fin":null,"detalle":""}`
+	j := `{"id":"` + id + `","action":"block","mac":"` + tablet + `","phase":"in_progress","start":"2026-12-01T17:59:00Z","end":null,"detail":""}`
 	if err := os.WriteFile(w.c.Journal, []byte("\x00\x00basura\n"+j+"\n{\"id\":"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	w.starts()
 	c, err := w.b.State(id)
-	if err != nil || c.Phase != orders.Review || c.Remained != "no_se_sabe" {
+	if err != nil || c.Phase != orders.Review || c.Remained != "unknown" {
 		t.Fatalf("%v %+v", err, c)
 	}
 	w.starts()
 	if c, err := w.b.State(id); err != nil || c.Phase != orders.Review || !c.End.Equal(w.now()) {
 		t.Errorf("%v %+v", err, c)
 	}
-	w.e.With(func(e *fakeewc.Controller) {
+	w.e.Con(func(e *fakeewc.Controller) {
 		if e.Connected != 0 {
 			t.Error("abrió conexión al arrancar")
 		}
 	})
 	// el controlador se reinició: lo que no se guardó ya no está, y se ve
-	if c, err := w.asks("bloquear", tablet); err != nil || c.Phase != orders.Done {
+	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Done {
 		t.Fatal(err, c)
 	}
 	w.e.Restart()
@@ -423,12 +423,12 @@ func TestUntouchableOfLastHour(t *testing.T) {
 	w.b.View(context.Background(), true)
 	open := w.b.open
 	w.b.open = func(ctx context.Context, c controller.Config) (*controller.Session, error) {
-		if err := os.WriteFile(w.c.Untouchables(), []byte(`[{"mac":"`+tablet+`","nombre":"Nancy","porque":"suya"}]`), 0o600); err != nil {
+		if err := os.WriteFile(w.c.Untouchables(), []byte(`[{"mac":"`+tablet+`","name":"Nancy","why":"suya"}]`), 0o600); err != nil {
 			t.Error(err)
 		}
 		return open(ctx, c)
 	}
-	if c, err := w.asks("bloquear", tablet); err != nil || c.Phase != orders.Failed || c.Texts["detalle"].Key != "error.bloqueo.intocable" || len(w.e.Orders()) != 0 {
+	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Failed || c.Texts["detail"].Key != "error.block.untouchable" || len(w.e.Orders()) != 0 {
 		t.Errorf("%v %+v", err, c)
 	}
 }
@@ -437,8 +437,8 @@ func TestUntouchableOfLastHour(t *testing.T) {
 func TestExcludedNotBlockedIs(t *testing.T) {
 	w := withWifi(t)
 	w.e.Set(inPoint, fakeewc.Row{Reason: "Wrong PSK", Subtracts: "58"})
-	w.e.With(func(e *fakeewc.Controller) { e.Deaf = true })
-	if c, err := w.asks("bloquear", tablet); err != nil || c.Phase != orders.Failed || c.Remained != "libre" {
+	w.e.Con(func(e *fakeewc.Controller) { e.Deaf = true })
+	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Failed || c.Remained != "free" {
 		t.Errorf("%v %+v", err, c)
 	}
 }
@@ -449,20 +449,20 @@ func TestOneToTime(t *testing.T) {
 	if !w.b.turn.TryLock() {
 		t.Fatal()
 	}
-	_, err := w.asks("bloquear", tablet)
-	w.failure(err, "error.bloqueo.ocupado")
+	_, err := w.asks("block", tablet)
+	w.failure(err, "error.block.busy")
 	w.b.turn.Unlock()
 	w.c.Journal = t.TempDir() // no se puede escribir ahí
 	w.b.c.Journal = w.c.Journal
-	_, err = w.asks("bloquear", tablet)
-	w.failure(err, "error.ejecutor.sin_anotar")
+	_, err = w.asks("block", tablet)
+	w.failure(err, "error.executor.not_recorded")
 	if l := w.e.Orders(); len(l) != 0 {
 		t.Error(l)
 	}
 }
 
 // mover: una copia de la carpeta sin ese archivo.
-func move(t *testing.T, d, no string) string {
+func move(t *testing.T, d, sin string) string {
 	t.Helper()
 	n := t.TempDir()
 	l, err := os.ReadDir(d)
@@ -470,7 +470,7 @@ func move(t *testing.T, d, no string) string {
 		t.Fatal(err)
 	}
 	for _, x := range l {
-		if x.Name() != no {
+		if x.Name() != sin {
 			b, err := os.ReadFile(filepath.Join(d, x.Name()))
 			if err != nil || os.WriteFile(filepath.Join(n, x.Name()), b, 0o600) != nil {
 				t.Fatal(err)
@@ -493,6 +493,6 @@ func TestLimitOtherTimeWithTurn(t *testing.T) {
 		w.b.mu.Unlock()
 		return w.now()
 	}
-	_, err := w.asks("bloquear", tablet)
-	w.failure(err, "error.bloqueo.tope")
+	_, err := w.asks("block", tablet)
+	w.failure(err, "error.block.limit")
 }

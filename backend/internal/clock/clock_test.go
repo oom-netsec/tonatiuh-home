@@ -9,7 +9,7 @@ import (
 
 func TestJumpsOfHour(t *testing.T) {
 	now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
-	r := filepath.Join(t.TempDir(), "d", "reloj.json")
+	r := filepath.Join(t.TempDir(), "d", "clock.json")
 	g := New(r, func() time.Time { return now })
 	step := func(d time.Duration) bool {
 		t.Helper()
@@ -64,7 +64,7 @@ func TestJumpsOfHour(t *testing.T) {
 // Desplegar o reiniciar, aunque sea cada hora, no regresa la cuenta: lo observado está en el archivo. Solo la regresa estar apagada más de 8 h.
 func TestRestartNotReturnsAccount(t *testing.T) {
 	now := time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)
-	r := filepath.Join(t.TempDir(), "reloj.json")
+	r := filepath.Join(t.TempDir(), "clock.json")
 	starts := func(d time.Duration) bool { // cada vez es un proceso nuevo
 		t.Helper()
 		now = now.Add(d)

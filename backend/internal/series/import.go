@@ -20,10 +20,10 @@ func (s *Series) Import(ctx context.Context, old *sql.DB, fingerprint string) (m
 	defer s.mu.Unlock()
 	n := map[string]int{}
 	err := s.b.Tx(ctx, func(tx db.Querier) error {
-		if already, err := imported(ctx, tx, fingerprint); already || err != nil {
+		if ya, err := imported(ctx, tx, fingerprint); ya || err != nil {
 			return err
 		}
-		for _, t := range []string{"eventos", "metricas", "metricas_hora", "muestras", "puertos_muestras", "vistos"} {
+		for _, t := range []string{"events", "metrics", "hourly_metrics", "samples", "port_samples", "seen"} {
 			var there bool
 			if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+t+")").Scan(&there); err != nil {
 				return err
@@ -83,13 +83,13 @@ func (i imp) loose() error {
 		table, reads, sets string
 		columns            int
 	}{
-		{"eventos", `SELECT ts, tipo, mac, de_ap, a_ap FROM eventos WHERE ts IS NOT NULL AND tipo IS NOT NULL AND mac IS NOT NULL UNION ALL SELECT ts, tipo, objeto, de, a FROM eventos_switch WHERE ts IS NOT NULL AND tipo IS NOT NULL AND objeto IS NOT NULL ORDER BY 1`, "INSERT INTO eventos VALUES (?,?,?,?,?)", 5},
-		{"vistos", "SELECT mac, COALESCE(primera, ultima), COALESCE(ultima, primera), COALESCE(ip, ''), 'AP ' || COALESCE(ap, '?') FROM vistos WHERE mac IS NOT NULL AND COALESCE(primera, ultima) IS NOT NULL", "INSERT INTO vistos VALUES (?,?,?,?,?)", 5},
-		{"presentes", "SELECT mac, COALESCE(ap, '?') FROM presentes WHERE mac IS NOT NULL", "INSERT INTO presentes VALUES (?,?)", 2},
-		{"mac_puerto", "SELECT mac, COALESCE(puerto, '?'), COALESCE(primera, ultima), COALESCE(ultima, primera) FROM mac_puerto WHERE mac IS NOT NULL AND COALESCE(primera, ultima) IS NOT NULL", "INSERT INTO mac_puerto VALUES (?,?,?,?)", 4},
-		{"puertos_estado", "SELECT puerto, estado, COALESCE(mbps, 0), poe FROM puertos_estado WHERE puerto IS NOT NULL AND estado IS NOT NULL", "INSERT INTO puertos_estado VALUES (?,?,?,?)", 4},
-		{"puertos_muestras", "SELECT puerto, ts, 60, in_bps, out_bps, COALESCE(errores, 0), COALESCE(descartes, 0) FROM puertos_muestras WHERE ts IS NOT NULL AND puerto IS NOT NULL AND in_bps IS NOT NULL AND out_bps IS NOT NULL",
-			"INSERT OR IGNORE INTO puertos_muestras VALUES (?,?,?,?,?,?,?)", 7},
+		{table: "events", reads: `SELECT ts, tipo, mac, de_ap, a_ap FROM eventos WHERE ts IS NOT NULL AND tipo IS NOT NULL AND mac IS NOT NULL UNION ALL SELECT ts, tipo, objeto, de, a FROM eventos_switch WHERE ts IS NOT NULL AND tipo IS NOT NULL AND objeto IS NOT NULL ORDER BY 1`, sets: "INSERT INTO events VALUES (?,?,?,?,?)", columns: 5},
+		{table: "seen", reads: "SELECT mac, COALESCE(primera, ultima), COALESCE(ultima, primera), COALESCE(ip, ''), 'AP ' || COALESCE(ap, '?') FROM vistos WHERE mac IS NOT NULL AND COALESCE(primera, ultima) IS NOT NULL", sets: "INSERT INTO seen VALUES (?,?,?,?,?)", columns: 5},
+		{table: "present", reads: "SELECT mac, COALESCE(ap, '?') FROM presentes WHERE mac IS NOT NULL", sets: "INSERT INTO present VALUES (?,?)", columns: 2},
+		{table: "mac_port", reads: "SELECT mac, COALESCE(puerto, '?'), COALESCE(primera, ultima), COALESCE(ultima, primera) FROM mac_puerto WHERE mac IS NOT NULL AND COALESCE(primera, ultima) IS NOT NULL", sets: "INSERT INTO mac_port VALUES (?,?,?,?)", columns: 4},
+		{table: "port_state", reads: "SELECT puerto, estado, COALESCE(mbps, 0), poe FROM puertos_estado WHERE puerto IS NOT NULL AND estado IS NOT NULL", sets: "INSERT INTO port_state VALUES (?,?,?,?)", columns: 4},
+		{table: "port_samples", reads: "SELECT puerto, ts, 60, in_bps, out_bps, COALESCE(errores, 0), COALESCE(descartes, 0) FROM puertos_muestras WHERE ts IS NOT NULL AND puerto IS NOT NULL AND in_bps IS NOT NULL AND out_bps IS NOT NULL",
+			sets: "INSERT OR IGNORE INTO port_samples VALUES (?,?,?,?,?,?,?)", columns: 7},
 	} {
 		if err := i.every(x.reads, func(f *sql.Rows) error {
 			v, p := make([]any, x.columns), make([]any, x.columns)
@@ -114,7 +114,7 @@ func (i imp) metrics() error {
 		if a == nil {
 			return nil
 		}
-		return i.exec("metricas", metricKeeps, a.keyName, a.since, a.until, a.value)
+		return i.exec("metrics", metricKeeps, a.keyName, a.since, a.until, a.value)
 	}
 	if err := i.every("SELECT clave, ts, valor FROM metricas WHERE valor IS NOT NULL AND clave IS NOT NULL AND ts IS NOT NULL ORDER BY clave, ts", func(f *sql.Rows) error {
 		var k string
@@ -152,7 +152,7 @@ func (i imp) metrics() error {
 		if _, there := classOf(k); !there {
 			return nil
 		}
-		return i.exec("metricas_hora", "INSERT OR IGNORE INTO metricas_hora VALUES (?,?,?,?,?,3600)", k, ts, mn, p, mx)
+		return i.exec("hourly_metrics", "INSERT OR IGNORE INTO hourly_metrics VALUES (?,?,?,?,?,3600)", k, ts, mn, p, mx)
 	})
 }
 
@@ -162,7 +162,7 @@ func (i imp) wifi() error {
 		if t == nil {
 			return nil
 		}
-		return i.exec("muestras", wifiKeeps, t.MAC, t.Since, t.Until, t.AP, t.SSID, t.Band, t.Channel, t.RSSI, t.SNR, t.Mbps, t.IP)
+		return i.exec("samples", wifiKeeps, t.MAC, t.Since, t.Until, t.AP, t.SSID, t.Band, t.Channel, t.RSSI, t.SNR, t.Mbps, t.IP)
 	}
 	if err := i.every(`SELECT mac, ts, COALESCE(ap, '?'), COALESCE(ssid, ''), COALESCE(banda, ''), COALESCE(canal, 0), COALESCE(rssi, -100), COALESCE(snr, 0), COALESCE(mbps, 0), COALESCE(ip, '')
 		FROM muestras WHERE mac IS NOT NULL AND ts IS NOT NULL ORDER BY mac, ts`, func(f *sql.Rows) error {
@@ -195,7 +195,7 @@ func (i imp) cable() error {
 		if t == nil {
 			return nil
 		}
-		return i.exec("muestras_cable", cableKeeps, t.mac, t.since, t.until, t.port)
+		return i.exec("cable_samples", cableKeeps, t.mac, t.since, t.until, t.port)
 	}
 	if err := i.every("SELECT mac, ts, COALESCE(puerto, '') FROM muestras_cable WHERE mac IS NOT NULL AND ts IS NOT NULL ORDER BY mac, ts", func(f *sql.Rows) error {
 		x := &cableSegment{}

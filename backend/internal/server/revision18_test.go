@@ -10,7 +10,7 @@ func TestClosedCookieWithFullSlotIs401(t *testing.T) {
 	b := newBench(t)
 	b.withLimit = true
 	login := func() (int, string) {
-		w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"usuario": "lector", "contrasena": keyName}})
+		w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"user": "viewer", "password": keyName}})
 		g := ""
 		if c := w.Result().Cookies(); len(c) > 0 {
 			g = c[0].Value
@@ -30,7 +30,7 @@ func TestClosedCookieWithFullSlotIs401(t *testing.T) {
 	if w := b.ask(req{method: "DELETE", rpath: prefix + "/sesion", role: "cerrada"}); w.Code != 204 {
 		t.Fatal("cerrar:", w.Code, w.Body)
 	}
-	for _, r := range []string{"/casa", "/sesion", "/equipos"} {
+	for _, r := range []string{"/home", "/sesion", "/devices"} {
 		if w := b.ask(req{method: "GET", rpath: prefix + r, role: "cerrada"}); w.Code != 401 {
 			t.Errorf("%s con la galleta cerrada: %d %s", r, w.Code, w.Body)
 		}

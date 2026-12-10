@@ -21,51 +21,51 @@ const (
 
 // Cobertura: qué tanto del mes se midió.
 type Coverage struct {
-	Since  *time.Time  `json:"desde"`
-	Until  *time.Time  `json:"hasta"`
+	Since  *time.Time  `json:"since"`
+	Until  *time.Time  `json:"until"`
 	Pct    int         `json:"pct"`
-	Reason *string     `json:"motivo"`
-	Texts  texts.Texts `json:"textos,omitempty"`
+	Reason *string     `json:"reason"`
+	Texts  texts.Texts `json:"texts,omitempty"`
 }
 
 // Mes del que hay reporte.
 type Month struct {
-	Month    string    `json:"mes"`
-	Complete bool      `json:"completo"`
-	Since    time.Time `json:"desde"`
+	Month    string    `json:"month"`
+	Complete bool      `json:"complete"`
+	Since    time.Time `json:"since"`
 	Ini, End int64     `json:"-"`
 }
 
 // DiaReporte; nulo: no se midió.
 type ReportDay struct {
-	Date         string   `json:"fecha"`
-	Availability *float64 `json:"disponibilidad"`
-	NoInternet   *int     `json:"sinInternet"`
-	DownloadGb   *float64 `json:"bajadaGb"`
-	UploadGb     *float64 `json:"subidaGb"`
+	Date         string   `json:"date"`
+	Availability *float64 `json:"availability"`
+	NoInternet   *int     `json:"noInternet"`
+	DownloadGb   *float64 `json:"downloadGb"`
+	UploadGb     *float64 `json:"uploadGb"`
 	KWh          *float64 `json:"kwh"`
 }
 
 // CaidaReporte de internet.
 type ReportOutage struct {
-	Start   time.Time `json:"inicio"`
-	Minutes float64   `json:"minutos"`
-	De      string    `json:"de"`
+	Start   time.Time `json:"start"`
+	Minutes float64   `json:"minutes"`
+	From    string    `json:"from"`
 }
 
 // PuertoReporte: lo que movió.
 type ReportPort struct {
-	Port string  `json:"puerto"`
-	Name *string `json:"nombre"`
+	Port string  `json:"port"`
+	Name *string `json:"name"`
 	GB   float64 `json:"gb"`
 }
 
 // EquipoReporte: cuántas veces se cayó.
 type ReportDevice struct {
-	Device  string `json:"equipo"`
-	Name    string `json:"nombre"`
-	Outages int    `json:"caidas"`
-	Minutes int    `json:"minutos"`
+	Device  string `json:"device"`
+	Name    string `json:"name"`
+	Outages int    `json:"outages"`
+	Minutes int    `json:"minutes"`
 }
 
 // Mensual: lo que sale del historial.
@@ -117,20 +117,20 @@ func (b Base) coverage(m Month, since, until, measured int64, onlyDays int) Cove
 		d, h := time.Unix(since, 0).UTC(), time.Unix(min(until, m.End), 0).UTC()
 		c.Since, c.Until = &d, &h
 	}
-	says := func(s string, t texts.Text) { c.Reason, c.Texts = &s, texts.Texts{"motivo": t} }
+	says := func(s string, t texts.Text) { c.Reason, c.Texts = &s, texts.Texts{"reason": t} }
 	switch {
 	case onlyDays > 0 && m.Ini < b.now()-int64(onlyDays)*series.Day:
-		says(fmt.Sprintf("De eso solo se guardan %d días", onlyDays), texts.T("reporte.cobertura.podado", "n", onlyDays))
+		says(fmt.Sprintf("De eso solo se guardan %d días", onlyDays), texts.T("report.coverage.pruned", "n", onlyDays))
 	case c.Since == nil:
 		c.Pct = 0
-		says("No se midió en ese mes", texts.T("reporte.cobertura.nada"))
+		says("No se midió en ese mes", texts.T("report.coverage.nothing"))
 	case m.End > b.now():
-		says("El mes todavía no acaba", texts.T("reporte.cobertura.en_curso"))
+		says("El mes todavía no acaba", texts.T("report.coverage.in_progress"))
 	case c.Pct >= integerPct:
 	case since > m.Ini+3600:
-		says("No se medía desde el principio del mes", texts.T("reporte.cobertura.antes"))
+		says("No se medía desde el principio del mes", texts.T("report.coverage.before"))
 	default:
-		says("Hubo ratos sin medir", texts.T("reporte.cobertura.huecos"))
+		says("Hubo ratos sin medir", texts.T("report.coverage.gaps"))
 	}
 	return c
 }
@@ -150,7 +150,7 @@ func (b Base) fromHours(m Month, h []series.Hour) Coverage {
 // Mensual de ese mes. nombre: cómo se llama un puerto; enPuerto: qué equipo está hoy solo en él.
 func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, inPort map[string]string) (r Monthly, err error) {
 	hours := map[string][]series.Hour{}
-	for _, k := range append([]string{"net.consumo_bajada", "net.consumo_subida", "sw.poe_w", "sw.cpu", "sw.temperatura"}, providerKeys...) {
+	for _, k := range append([]string{"net.usage_download", "net.usage_upload", "sw.poe_w", "sw.cpu", "sw.temperature"}, providerKeys...) {
 		if hours[k], err = b.S.HoursMetric(ctx, k, m.Ini, m.End); err != nil {
 			return r, err
 		}
@@ -185,8 +185,8 @@ func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, in
 		return d, &t
 	}
 	const gb, kwh = 1. / 8e9, 1. / 3.6e6
-	download, tb := sum("net.consumo_bajada", gb)
-	upload, ts := sum("net.consumo_subida", gb)
+	download, tb := sum("net.usage_download", gb)
+	upload, ts := sum("net.usage_upload", gb)
 	watts, tw := sum("sw.poe_w", kwh)
 	r.Download, r.Upload, r.KWh = tb, ts, tw
 	from2 := func(m map[string]float64, k string) *float64 {
@@ -215,11 +215,11 @@ func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, in
 		r.Days = append(r.Days, x)
 	}
 	r.Internet, r.Measured = total.period(m.Month)
-	r.Provider = total.seg["net.proveedor_falla"] > 0
+	r.Provider = total.seg["net.provider_outage"] > 0
 	r.Outages = []ReportOutage{}
 	for _, c := range outages {
 		if c.Start >= m.Ini && c.Start < m.End { // solo se guardan las que tuvieron al módem respondiendo
-			r.Outages = append(r.Outages, ReportOutage{time.Unix(c.Start, 0).UTC(), round(float64(c.End-c.Start)/60, 10), "proveedor"})
+			r.Outages = append(r.Outages, ReportOutage{time.Unix(c.Start, 0).UTC(), round(float64(c.End-c.Start)/60, 10), "provider"})
 		}
 	}
 	slices.SortFunc(r.Outages, func(a, b ReportOutage) int {
@@ -240,11 +240,11 @@ func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, in
 	for _, p := range sp[:min(maxPorts, len(sp))] {
 		r.Ports = append(r.Ports, ReportPort{p.Port, pointer(name(p.Port)), round(float64(p.Bytes)/1e9, 100)})
 	}
-	r.CInternet, r.CUsage, r.CKWh = b.fromHours(m, hours["net.internet"]), b.fromHours(m, hours["net.consumo_bajada"]), b.fromHours(m, hours["sw.poe_w"])
+	r.CInternet, r.CUsage, r.CKWh = b.fromHours(m, hours["net.internet"]), b.fromHours(m, hours["net.usage_download"]), b.fromHours(m, hours["sw.poe_w"])
 	r.CPorts = b.coverage(m, since, until, seg, series.RawDays)
 	r.CEvents = r.CInternet // lo que peor se midió: internet, o el switch por lo mejor que se le lee
 	sw := b.fromHours(m, hours["sw.poe_w"])
-	for _, k := range []string{"sw.cpu", "sw.temperatura"} {
+	for _, k := range []string{"sw.cpu", "sw.temperature"} {
 		if c := b.fromHours(m, hours[k]); c.Pct > sw.Pct {
 			sw = c
 		}
@@ -266,16 +266,16 @@ func pointer(s string) *string {
 // caidasDeEquipos: los enlaces que cayeron, de puertos con un solo equipo, y los fijos que se fueron del Wi-Fi.
 // shortcut: un puerto se cuenta a quien hoy está en él; cambiarlo si los equipos se mueven seguido.
 func (b Base) devicesOutages(ctx context.Context, m Month, inPort map[string]string) ([]ReportDevice, error) {
-	ev, err := b.S.Events(ctx, series.EventsFilter{Since: m.Ini, Until: m.End - 1, Types: []string{"puerto", "conecta", "desconecta"}, Ascending: true})
+	ev, err := b.S.Events(ctx, series.EventsFilter{Since: m.Ini, Until: m.End - 1, Types: []string{"port", "connected", "disconnected"}, Ascending: true})
 	if err != nil {
 		return nil, err
 	}
 	fixed, open, por := b.Inv.Fixed(), map[string]int64{}, map[string]*ReportDevice{}
 	seg := map[string]int64{}
-	closes := func(e, or string, ts int64) {
-		if t, there := open[or]; there {
+	closes := func(e, o string, ts int64) {
+		if t, there := open[o]; there {
 			seg[e] += ts - t
-			delete(open, or)
+			delete(open, o)
 		}
 	}
 	owner := map[string]string{} // objeto → equipo
@@ -290,18 +290,18 @@ func (b Base) devicesOutages(ctx context.Context, m Month, inPort map[string]str
 		}
 		owner[e.Object] = id
 		switch {
-		case e.Type == "desconecta", text(e.De) == "arriba" && text(e.A) == "abajo":
+		case e.Type == "disconnected", text(e.From) == "up" && text(e.A) == "down":
 			if por[id] == nil {
 				por[id] = &ReportDevice{Device: id, Name: x.Name}
 			}
 			por[id].Outages++
 			open[e.Object] = e.TS
-		case e.Type == "conecta", text(e.A) == "arriba":
+		case e.Type == "connected", text(e.A) == "up":
 			closes(id, e.Object, e.TS)
 		}
 	}
-	for or := range open { // sigue caído
-		closes(owner[or], or, min(m.End, b.now()))
+	for o := range open { // sigue caído
+		closes(owner[o], o, min(m.End, b.now()))
 	}
 	r := []ReportDevice{}
 	for id, x := range por {

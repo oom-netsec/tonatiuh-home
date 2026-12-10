@@ -15,7 +15,7 @@ func TestOtherSwitchKeepsSeparate(t *testing.T) {
 	var de []string
 	x.v.notices.TrafficOf = func(keyName string, _ time.Time, _ []reading.Port) { de = append(de, keyName) }
 	cpu, bps := 7.0, int64(10)
-	x.sends("sw-sotano", reading.SwitchData{CPU: &cpu, Ports: []reading.Port{{Port: "Gi0/9", State: "arriba", InBps: &bps, OutBps: &bps}}})
+	x.sends("sw-sotano", reading.SwitchData{CPU: &cpu, Ports: []reading.Port{{Port: "Gi0/9", State: "up", InBps: &bps, OutBps: &bps}}})
 	f := x.v.Snapshot()
 	if f.Switch != nil || f.Others["sotano"].Data == nil || f.Others["sotano"].Data.Ports[0].Port != "Gi0/9" || !f.Others["sotano"].Read.Equal(x.now) {
 		t.Fatalf("%+v", f.Others)
@@ -23,13 +23,13 @@ func TestOtherSwitchKeepsSeparate(t *testing.T) {
 	if d, wasRead := f.FromSwitch("sotano"); d == nil || wasRead.IsZero() {
 		t.Error("DeSwitch")
 	}
-	if d, _ := f.FromSwitch("otro"); d != nil {
+	if d, _ := f.FromSwitch("other"); d != nil {
 		t.Error("no existe")
 	}
-	if !slices.Equal(de, []string{"sotano"}) || slices.Contains(x.av, "trafico") {
+	if !slices.Equal(de, []string{"sotano"}) || slices.Contains(x.av, "traffic") {
 		t.Error(de, x.av)
 	}
-	if c := x.s.Keys(); !slices.Contains(c, "sw-sotano.cpu") || !slices.Contains(c, "sw-sotano.Gi0/9.entrada") || slices.Contains(c, "sw.cpu") {
+	if c := x.s.Keys(); !slices.Contains(c, "sw-sotano.cpu") || !slices.Contains(c, "sw-sotano.Gi0/9.in") || slices.Contains(c, "sw.cpu") {
 		t.Error(c)
 	}
 	if !slices.ContainsFunc(x.v.Sources(), func(f Source) bool { return f.ID == "sw-sotano" }) {
@@ -45,7 +45,7 @@ func TestOtherSwitchKeepsSeparate(t *testing.T) {
 func TestKeyOfADeviceSwitch(t *testing.T) {
 	ip := func(x string) *string { return &x }
 	sw := func(n, i string) *inventory.Device {
-		return &inventory.Device{Name: n, Type: "switch", Interfaces: []inventory.Interface{{IPMode: "fija", ExpectedIP: ip(i)}}}
+		return &inventory.Device{Name: n, Type: "switch", Interfaces: []inventory.Interface{{IPMode: "fixed", ExpectedIP: ip(i)}}}
 	}
 	hosts := map[string]string{"192.0.2.4": "switch", "192.0.2.50": "sotano"}
 	for _, c := range []struct {
@@ -53,10 +53,10 @@ func TestKeyOfADeviceSwitch(t *testing.T) {
 		several bool
 		keyName string
 	}{
-		{sw("Switch", "192.0.2.99"), false, "switch"}, // uno solo: el principal, aunque su IP no case
-		{sw("Switch", "192.0.2.4"), true, "switch"},
-		{sw("Sótano", "192.0.2.50"), true, "sotano"},
-		{sw("Bodega", "192.0.2.77"), true, ""}, // no se lee: de ninguno
+		{e: sw("Switch", "192.0.2.99"), several: false, keyName: "switch"}, // uno solo: el principal, aunque su IP no case
+		{e: sw("Switch", "192.0.2.4"), several: true, keyName: "switch"},
+		{e: sw("Sótano", "192.0.2.50"), several: true, keyName: "sotano"},
+		{e: sw("Bodega", "192.0.2.77"), several: true, keyName: ""}, // no se lee: de ninguno
 	} {
 		if k := deviceKey(c.e, c.several, hosts); k != c.keyName {
 			t.Error(c.e.Name, k)

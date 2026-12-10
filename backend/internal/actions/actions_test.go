@@ -57,11 +57,11 @@ func (f *fake) Request(ctx context.Context, method, rpath string, data, destinat
 		if f.err != nil {
 			return f.err
 		}
-		if or, is := data.(orders.Plan); is {
-			*destination.(*orders.PlanState) = orders.PlanState{ID: or.ID, Phase: orders.InProgress}
+		if o, es := data.(orders.Plan); es {
+			*destination.(*orders.PlanState) = orders.PlanState{ID: o.ID, Phase: orders.InProgress}
 		}
-		if or, is := data.(orders.Action); is {
-			*destination.(*orders.State) = orders.State{ID: or.ID, Action: or.Action, Port: or.Port, Phase: orders.InProgress, Start: time.Now()}
+		if o, es := data.(orders.Action); es {
+			*destination.(*orders.State) = orders.State{ID: o.ID, Action: o.Action, Port: o.Port, Phase: orders.InProgress, Start: time.Now()}
 		}
 		return nil
 	}
@@ -76,12 +76,12 @@ func (f *fake) Request(ctx context.Context, method, rpath string, data, destinat
 			return fault.NotFound("no")
 		}
 		*d = *f.end
-		d.ID = rpath[len("/acciones/"):]
+		d.ID = rpath[len("/actions/"):]
 	case *[]orders.Available:
 		if f.noRead != nil {
 			return f.noRead
 		}
-		*d = []orders.Available{{Actions: []string{"guardar"}}}
+		*d = []orders.Available{{Actions: []string{"save"}}}
 		if f.disp != nil {
 			*d = f.disp
 		}
@@ -140,14 +140,14 @@ func (x *bench) trace(t *testing.T) string {
 
 func TestAcceptedContinuesUntilEnd(t *testing.T) {
 	x := newer(t)
-	x.f.end = &orders.State{Action: "apagar", Port: text("Gi0/9"), Phase: orders.Done, Before: text("arriba"), After: text("apagado"), Detail: "arriba → apagado",
-		Texts: texts.Texts{"antes": texts.T("accion.estado.arriba"), "despues": texts.T("accion.estado.apagado"), "detalle": texts.T("accion.cambio", "antes", texts.T("accion.estado.arriba"), "despues", texts.T("accion.estado.apagado"))}}
-	e, err := x.ask("apagar")
+	x.f.end = &orders.State{Action: "off", Port: text("Gi0/9"), Phase: orders.Done, Before: text("up"), After: text("off"), Detail: "arriba → apagado",
+		Texts: texts.Texts{"before": texts.T("action.state.up"), "after": texts.T("action.state.off"), "detail": texts.T("action.change", "before", texts.T("action.state.up"), "after", texts.T("action.state.off"))}}
+	e, err := x.ask("off")
 	if err != nil || e.Phase != orders.InProgress {
 		t.Fatal(e, err)
 	}
 	x.a.Wait()
-	if e, err = x.a.State(ctx, e.ID); err != nil || e.Phase != orders.Done || *e.After != "apagado" || e.End == nil || len(e.Texts) != 3 {
+	if e, err = x.a.State(ctx, e.ID); err != nil || e.Phase != orders.Done || *e.After != "off" || e.End == nil || len(e.Texts) != 3 {
 		t.Fatal(e, err)
 	}
 	if len(x.av) != 2 || x.av[1].Phase != orders.Done || len(x.av[1].Texts) != 3 {
@@ -159,17 +159,17 @@ func TestAcceptedContinuesUntilEnd(t *testing.T) {
 	if s, _ := x.a.NoSave(ctx); !s {
 		t.Fatal("hay cambios sin guardar")
 	}
-	x.f.end = &orders.State{Action: "probar_cable", Phase: orders.Done}
-	x.ask("probar_cable")
+	x.f.end = &orders.State{Action: "cable_test", Phase: orders.Done}
+	x.ask("cable_test")
 	x.a.Wait()
-	x.f.end = &orders.State{Action: "guardar", Phase: orders.Failed}
-	x.ask("guardar")
+	x.f.end = &orders.State{Action: "save", Phase: orders.Failed}
+	x.ask("save")
 	x.a.Wait()
 	if s, _ := x.a.NoSave(ctx); !s {
 		t.Fatal("un guardar fallido no guardó")
 	}
-	x.f.end = &orders.State{Action: "guardar", Phase: orders.Done}
-	x.ask("guardar")
+	x.f.end = &orders.State{Action: "save", Phase: orders.Done}
+	x.ask("save")
 	x.a.Wait()
 	if s, _ := x.a.NoSave(ctx); s {
 		t.Fatal("ya se guardó")
@@ -181,19 +181,19 @@ func TestAcceptedContinuesUntilEnd(t *testing.T) {
 
 func TestRejectedLeavesTrace(t *testing.T) {
 	x := newer(t)
-	x.f.err = fault.NoSession("pin", "PIN incorrecto").With(map[string]any{"bloqueo": true})
-	if _, err := x.ask("apagar"); fault.De(err) == nil || fault.De(err).HTTP != 401 {
+	x.f.err = fault.NoSession("pin", "PIN incorrecto").Con(map[string]any{"block": true})
+	if _, err := x.ask("off"); fault.From(err) == nil || fault.From(err).HTTP != 401 {
 		t.Fatal(err)
 	}
 	if r := x.trace(t); !strings.Contains(r, "PIN incorrecto") || !strings.Contains(r, "bloqueo|") {
 		t.Fatal(r)
 	}
 	var n int
-	x.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM acciones").Scan(&n)
+	x.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM actions").Scan(&n)
 	if n != 0 {
 		t.Fatal("una rechazada no es una acción")
 	}
-	if err := x.a.PIN(ctx, "1", "jefe", "x", "borrar respaldo", "switch"); fault.De(err) == nil {
+	if err := x.a.PIN(ctx, "1", "jefe", "x", "borrar respaldo", "switch"); fault.From(err) == nil {
 		t.Fatal(err)
 	}
 	x.f.err = nil
@@ -205,15 +205,15 @@ func TestRejectedLeavesTrace(t *testing.T) {
 func TestWithoutExecutor(t *testing.T) {
 	x := newer(t)
 	x.f.err = signing.ErrNoService
-	if _, err := x.ask("apagar"); fault.De(err) == nil || fault.De(err).HTTP != 503 {
+	if _, err := x.ask("off"); fault.From(err) == nil || fault.From(err).HTTP != 503 {
 		t.Fatal(err)
 	}
 	if r := x.trace(t); !strings.Contains(r, "no contesta") {
 		t.Fatal(r)
 	}
 	x.f.err = signing.ErrNoResponse
-	_, err := x.ask("apagar")
-	if f := fault.De(err); f == nil || f.HTTP != 503 || f.Detail["accion"] == nil || strings.Contains(f.Message, "no se hizo") {
+	_, err := x.ask("off")
+	if f := fault.From(err); f == nil || f.HTTP != 503 || f.Detail["action"] == nil || strings.Contains(f.Message, "no se hizo") {
 		t.Fatal(err)
 	}
 	x.a.Wait() // el ejecutor dice que no la conoce: termina como fallo, con rastro
@@ -227,12 +227,12 @@ func TestCutConnectionNotDeletesTrace(t *testing.T) {
 	x.f.err = fault.NoSession("pin", "PIN incorrecto")
 	c, cut := context.WithCancel(ctx)
 	cut()
-	if err := x.a.PIN(c, "1", "jefe", "192.0.2.9", "borrar", "x"); fault.De(err) == nil {
+	if err := x.a.PIN(c, "1", "jefe", "192.0.2.9", "delete", "x"); fault.From(err) == nil {
 		t.Fatal(err)
 	}
 	c, cut = context.WithCancel(ctx) // Se corta mientras el ejecutor contesta, no antes de llegar a él
 	x.f.onRequest = cut
-	x.a.Run(c, orders.Action{Action: "apagar", Port: text("Gi0/9"), PIN: "1", Origin: "192.0.2.9"}, "jefe")
+	x.a.Run(c, orders.Action{Action: "off", Port: text("Gi0/9"), PIN: "1", Origin: "192.0.2.9"}, "jefe")
 	if r := x.trace(t); strings.Count(r, "PIN incorrecto") != 2 || !slices.Contains(x.f.asks, "POST /acciones") {
 		t.Fatal(r, x.f.asks)
 	}
@@ -240,8 +240,8 @@ func TestCutConnectionNotDeletesTrace(t *testing.T) {
 
 func TestRecoverAfterRestart(t *testing.T) {
 	x := newer(t)
-	x.a.exec(ctx, "INSERT INTO acciones (id, accion, puerto, fase, detalle, inicio, quien, desde) VALUES ('0197a000-0000-7000-8000-000000000001','bounce','Gi0/9','en_curso','',1,'jefe','192.0.2.9')")
-	x.f.end = &orders.State{Action: "bounce", Port: text("Gi0/9"), Phase: orders.Done, After: text("arriba")}
+	x.a.exec(ctx, "INSERT INTO actions (id, action, port, phase, detail, start, who, since) VALUES ('0197a000-0000-7000-8000-000000000001','bounce','Gi0/9','in_progress','',1,'jefe','192.0.2.9')")
+	x.f.end = &orders.State{Action: "bounce", Port: text("Gi0/9"), Phase: orders.Done, After: text("up")}
 	if err := x.a.Recover(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +249,7 @@ func TestRecoverAfterRestart(t *testing.T) {
 	if e, _ := x.a.State(ctx, "0197a000-0000-7000-8000-000000000001"); e.Phase != orders.Done {
 		t.Fatal(e)
 	}
-	if _, err := x.a.State(ctx, "x"); fault.De(err) == nil || fault.De(err).HTTP != 404 {
+	if _, err := x.a.State(ctx, "x"); fault.From(err) == nil || fault.From(err).HTTP != 404 {
 		t.Fatal(err)
 	}
 }
@@ -257,7 +257,7 @@ func TestRecoverAfterRestart(t *testing.T) {
 // Quien mira recibe lo último leído; quien pregunta al ejecutor es solo Refrescar.
 func TestAvailableNotQuestion(t *testing.T) {
 	x := newer(t)
-	if _, err := x.a.Available(); fault.De(err) == nil || fault.De(err).HTTP != 503 || len(x.f.asks) != 0 {
+	if _, err := x.a.Available(); fault.From(err) == nil || fault.From(err).HTTP != 503 || len(x.f.asks) != 0 {
 		t.Fatal("antes de la primera lectura no se inventa una lista", err, x.f.asks)
 	}
 	x.a.Refresh()
@@ -271,7 +271,7 @@ func TestAvailableNotQuestion(t *testing.T) {
 	}
 	x.f.noRead = signing.ErrNoResponse
 	x.a.Refresh()
-	if _, err := x.a.Available(); fault.De(err) == nil || fault.De(err).HTTP != 503 || x.a.Protected()["Gi0/7"].Warning == "" {
+	if _, err := x.a.Available(); fault.From(err) == nil || fault.From(err).HTTP != 503 || x.a.Protected()["Gi0/7"].Warning == "" {
 		t.Fatal("con el switch mudo: 503, y los protegidos siguen", err)
 	}
 	x.f.noRead = nil
@@ -285,30 +285,30 @@ func TestAvailableNotQuestion(t *testing.T) {
 func TestToFinishReturnsToRead(t *testing.T) {
 	x := newer(t)
 	x.a.Refresh()
-	x.f.end = &orders.State{Action: "apagar", Phase: orders.Done}
+	x.f.end = &orders.State{Action: "off", Phase: orders.Done}
 	var seen []orders.Available
 	x.a.notify = func(e orders.State) {
 		if e.Phase == orders.Done {
 			seen, _ = x.a.Available()
 		} else {
 			x.f.mu.Lock()
-			x.f.disp = []orders.Available{{Actions: []string{"prender"}}}
+			x.f.disp = []orders.Available{{Actions: []string{"on"}}}
 			x.f.mu.Unlock()
 		}
 	}
-	if _, err := x.ask("apagar"); err != nil {
+	if _, err := x.ask("off"); err != nil {
 		t.Fatal(err)
 	}
 	x.a.Wait()
-	if len(seen) != 1 || seen[0].Actions[0] != "prender" {
+	if len(seen) != 1 || seen[0].Actions[0] != "on" {
 		t.Fatal(seen)
 	}
 }
 
 func TestLightLeavesTrace(t *testing.T) {
 	x := newer(t)
-	not := false
-	if err := x.a.Light(ctx, true, &not, "jefe", "192.0.2.9", "equipo-1", "3D"); err != nil {
+	no := false
+	if err := x.a.Light(ctx, true, &no, "jefe", "192.0.2.9", "equipo-1", "3D"); err != nil {
 		t.Fatal(err)
 	}
 	r := x.trace(t)
@@ -317,16 +317,16 @@ func TestLightLeavesTrace(t *testing.T) {
 		t.Fatal(err, r, x.f.asks)
 	}
 	for _, a := range p {
-		if a.Who != "jefe" || a.Since != "192.0.2.9" || a.What != "luz de la impresora 3D" || *a.Before != "apagada" || *a.After != "encendida" || !a.OK || *a.Object != "equipo-1" {
+		if a.Who != "jefe" || a.Since != "192.0.2.9" || a.What != "3D printer light" || *a.Before != "off" || *a.After != "on" || !a.OK || *a.Object != "equipo-1" {
 			t.Fatalf("%+v", a)
 		}
 	}
 	for _, c := range []struct {
 		e    error
 		http int
-	}{{signing.ErrNoService, 503}, {signing.ErrNoResponse, 503}, {fault.Conflict("impresora", "no quiso"), 409}, {fault.NoSession("firma", "x"), 503}} {
+	}{{e: signing.ErrNoService, http: 503}, {e: signing.ErrNoResponse, http: 503}, {e: fault.Conflict("printer", "no quiso"), http: 409}, {e: fault.NoSession("signature", "x"), http: 503}} {
 		x.f.err = c.e
-		if f := fault.De(x.a.Light(ctx, false, nil, "jefe", "x", "e", "3D")); f == nil || f.HTTP != c.http {
+		if f := fault.From(x.a.Light(ctx, false, nil, "jefe", "x", "e", "3D")); f == nil || f.HTTP != c.http {
 			t.Error(c.e, f)
 		}
 	}
@@ -344,7 +344,7 @@ func TestLightLeavesTrace(t *testing.T) {
 func TestBusyFullNotAuditLog(t *testing.T) {
 	x := newer(t)
 	busy := func(id string) error {
-		return fault.Conflict("ocupado", "Hay otra acción en curso: bounce en Gi0/9").With(map[string]any{"id": id})
+		return fault.Conflict("busy", "Hay otra acción en curso: bounce en Gi0/9").Con(map[string]any{"id": id})
 	}
 	lines := func() int {
 		p, err := x.bit.Page(ctx, 0, 100)
@@ -358,7 +358,7 @@ func TestBusyFullNotAuditLog(t *testing.T) {
 		x.f.err = err
 		before := lines()
 		for range 4 {
-			if _, e := x.a.Run(ctx, orders.Action{Action: what, Port: text("Gi0/9"), PIN: "482913", Origin: since}, who); fault.De(e) == nil {
+			if _, e := x.a.Run(ctx, orders.Action{Action: what, Port: text("Gi0/9"), PIN: "482913", Origin: since}, who); fault.From(e) == nil {
 				t.Fatal(e)
 			}
 		}
@@ -366,20 +366,20 @@ func TestBusyFullNotAuditLog(t *testing.T) {
 			t.Errorf("%s %s %s: %d renglones", what, who, since, n)
 		}
 	}
-	asks("apagar", "jefe", "192.0.2.9", busy("a"), 1)
-	asks("prender", "jefe", "192.0.2.9", busy("a"), 1)
-	asks("apagar", "otro", "192.0.2.9", busy("a"), 1)
-	asks("apagar", "jefe", "192.0.2.10", busy("a"), 1)
-	asks("apagar", "jefe", "192.0.2.9", busy("b"), 1)
-	asks("apagar", "jefe", "192.0.2.9", fault.NoSession("pin", "PIN incorrecto"), 4)
-	asks("apagar", "jefe", "192.0.2.9", fault.Conflict("ocupado", "sin decir cuál"), 4)
+	asks("off", "jefe", "192.0.2.9", busy("a"), 1)
+	asks("on", "jefe", "192.0.2.9", busy("a"), 1)
+	asks("off", "other", "192.0.2.9", busy("a"), 1)
+	asks("off", "jefe", "192.0.2.10", busy("a"), 1)
+	asks("off", "jefe", "192.0.2.9", busy("b"), 1)
+	asks("off", "jefe", "192.0.2.9", fault.NoSession("pin", "PIN incorrecto"), 4)
+	asks("off", "jefe", "192.0.2.9", fault.Conflict("busy", "sin decir cuál"), 4)
 }
 
 // Los textos por clave viven en memoria: tras un reinicio queda el español guardado, y la bitácora nunca los lleva.
 func TestTextsOnlyInMemory(t *testing.T) {
 	x := newer(t)
-	x.f.end = &orders.State{Action: "guardar", Phase: orders.Done, Detail: "configuración guardada", Texts: texts.Texts{"detalle": texts.T("accion.guardada")}}
-	e, err := x.ask("guardar")
+	x.f.end = &orders.State{Action: "save", Phase: orders.Done, Detail: "configuración guardada", Texts: texts.Texts{"detail": texts.T("action.saved")}}
+	e, err := x.ask("save")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,24 +414,24 @@ func TestProgressOfAction(t *testing.T) {
 	if x.a.Current() != nil {
 		t.Fatal()
 	}
-	goes := func(phase, step string) {
+	va := func(phase, step string) {
 		x.f.mu.Lock()
 		x.f.end = &orders.State{Action: "bounce", Port: text("Gi0/9"), Phase: phase, Step: step, LastsS: 65, Detail: map[string]string{orders.Done: "reiniciado: arriba"}[phase]}
 		x.f.mu.Unlock()
 	}
-	goes(orders.InProgress, "apagando")
+	va(orders.InProgress, "turningOff")
 	e, err := x.ask("bounce")
 	if err != nil || e.Who != "jefe" || x.a.Current() == nil || x.a.Current().ID != e.ID {
 		t.Fatal(e, err)
 	}
-	x.until(t, "el primer paso", func() bool { return x.a.Current().Step == "apagando" })
-	goes(orders.InProgress, "esperando_enlace")
-	x.until(t, "el segundo", func() bool { return x.a.Current().Step == "esperando_enlace" })
-	if v, err := x.a.State(ctx, e.ID); err != nil || v.Step != "esperando_enlace" || v.LastsS != 65 || v.Who != "jefe" {
+	x.until(t, "el primer paso", func() bool { return x.a.Current().Step == "turningOff" })
+	va(orders.InProgress, "waiting_for_link")
+	x.until(t, "el segundo", func() bool { return x.a.Current().Step == "waiting_for_link" })
+	if v, err := x.a.State(ctx, e.ID); err != nil || v.Step != "waiting_for_link" || v.LastsS != 65 || v.Who != "jefe" {
 		t.Errorf("%+v %v", v, err)
 	}
 	time.Sleep(3 * probe) // sin cambios no se repite
-	goes(orders.Done, "")
+	va(orders.Done, "")
 	x.a.Wait()
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -453,14 +453,14 @@ func TestProgressOfAction(t *testing.T) {
 // El núcleo se reinicia a media acción: el ejecutor sigue, y en cuanto contesta vuelve a verse, con quien la mandó. Una que él no conoce no se enseña como en curso.
 func TestProgressAfterRestart(t *testing.T) {
 	x := newer(t)
-	x.a.exec(ctx, "INSERT INTO acciones (id, accion, puerto, fase, detalle, inicio, quien, desde) VALUES ('0197a000-0000-7000-8000-000000000001','bounce','Gi0/9','en_curso','',1,'jefe','192.0.2.9')")
-	x.f.end = &orders.State{Action: "bounce", Port: text("Gi0/9"), Phase: orders.InProgress, Step: "esperando", LastsS: 65}
+	x.a.exec(ctx, "INSERT INTO actions (id, action, port, phase, detail, start, who, since) VALUES ('0197a000-0000-7000-8000-000000000001','bounce','Gi0/9','in_progress','',1,'jefe','192.0.2.9')")
+	x.f.end = &orders.State{Action: "bounce", Port: text("Gi0/9"), Phase: orders.InProgress, Step: "waiting", LastsS: 65}
 	if err := x.a.Recover(ctx); err != nil || x.a.Current() != nil {
 		t.Fatal("todavía no se sabe si corre", err)
 	}
 	x.until(t, "que vuelva a verse", func() bool {
 		a := x.a.Current()
-		return a != nil && a.Step == "esperando" && a.Who == "jefe" && a.LastsS == 65
+		return a != nil && a.Step == "waiting" && a.Who == "jefe" && a.LastsS == 65
 	})
 	x.f.mu.Lock()
 	x.f.end = &orders.State{Action: "bounce", Port: text("Gi0/9"), Phase: orders.Failed, Detail: "no"}
@@ -469,18 +469,18 @@ func TestProgressAfterRestart(t *testing.T) {
 	if x.a.Current() != nil || x.av[len(x.av)-1].Phase != orders.Failed {
 		t.Fatalf("%+v", x.av)
 	}
-	and := newer(t)
-	and.a.exec(ctx, "INSERT INTO acciones (id, accion, puerto, fase, detalle, inicio, quien, desde) VALUES ('0197a000-0000-7000-8000-000000000002','bounce','Gi0/9','en_curso','',1,'jefe','192.0.2.9')")
-	if err := and.a.Recover(ctx); err != nil {
+	y := newer(t)
+	y.a.exec(ctx, "INSERT INTO actions (id, action, port, phase, detail, start, who, since) VALUES ('0197a000-0000-7000-8000-000000000002','bounce','Gi0/9','in_progress','',1,'jefe','192.0.2.9')")
+	if err := y.a.Recover(ctx); err != nil {
 		t.Fatal(err)
 	}
-	and.a.Wait()
-	if len(and.av) != 1 || and.av[0].Phase != orders.Failed || and.a.Current() != nil {
-		t.Fatalf("%+v", and.av)
+	y.a.Wait()
+	if len(y.av) != 1 || y.av[0].Phase != orders.Failed || y.a.Current() != nil {
+		t.Fatalf("%+v", y.av)
 	}
 	z := newer(t)
-	z.f.err = fault.Conflict("ocupado", "x")
-	if z.ask("apagar"); z.a.Current() != nil || len(z.av) != 0 {
+	z.f.err = fault.Conflict("busy", "x")
+	if z.ask("off"); z.a.Current() != nil || len(z.av) != 0 {
 		t.Fatal("una rechazada nunca corrió")
 	}
 }
@@ -488,20 +488,20 @@ func TestProgressAfterRestart(t *testing.T) {
 func TestLightSees(t *testing.T) {
 	x := newer(t)
 	var av []tasks.Task
-	x.a.Tasks = tasks.New(time.Now, func(and tasks.Task) { av = append(av, and) })
+	x.a.Tasks = tasks.New(time.Now, func(y tasks.Task) { av = append(av, y) })
 	before := false
-	if err := x.a.Light(ctx, true, &before, "jefe", "192.0.2.9", "id-3d", "Impresora"); err != nil {
+	if err := x.a.Light(ctx, true, &before, "jefe", "192.0.2.9", "id-3d", "Printer"); err != nil {
 		t.Fatal(err)
 	}
 	x.f.err = signing.ErrNoResponse
-	if err := x.a.Light(ctx, false, nil, "jefe", "192.0.2.9", "id-3d", "Impresora"); err == nil {
+	if err := x.a.Light(ctx, false, nil, "jefe", "192.0.2.9", "id-3d", "Printer"); err == nil {
 		t.Fatal()
 	}
-	if len(av) != 4 || av[0].Phase != orders.InProgress || av[0].Name != "Impresora" || av[0].Who != "jefe" || *av[0].Before != "apagada" || av[1].Phase != orders.Done || av[3].Phase != orders.Failed || len(x.a.Tasks.Current()) != 0 {
+	if len(av) != 4 || av[0].Phase != orders.InProgress || av[0].Name != "Printer" || av[0].Who != "jefe" || *av[0].Before != "off" || av[1].Phase != orders.Done || av[3].Phase != orders.Failed || len(x.a.Tasks.Current()) != 0 {
 		t.Fatalf("%+v", av)
 	}
-	for _, and := range []tasks.Task{av[1], av[3]} {
-		if err := catalog.Same(and.Texts, map[string]string{"detalle": and.Detail, "despues": *and.After}); err != nil {
+	for _, y := range []tasks.Task{av[1], av[3]} {
+		if err := catalog.Same(y.Texts, map[string]string{"detail": y.Detail, "after": *y.After}); err != nil {
 			t.Error(err)
 		}
 	}
@@ -510,8 +510,8 @@ func TestLightSees(t *testing.T) {
 // Lo crudo va a la bitácora y a ningún otro lado.
 func TestRawOnlyToAuditLog(t *testing.T) {
 	x := newer(t)
-	x.f.end = &orders.State{Action: "apagar", Port: text("Gi0/9"), Phase: orders.Failed, Detail: "el equipo no contesta", Raw: "write udp 192.0.2.61->192.0.2.2", Texts: texts.Texts{"detalle": texts.T("accion.fallo.equipo")}}
-	e, err := x.ask("apagar")
+	x.f.end = &orders.State{Action: "off", Port: text("Gi0/9"), Phase: orders.Failed, Detail: "el equipo no contesta", Raw: "write udp 192.0.2.61->192.0.2.2", Texts: texts.Texts{"detail": texts.T("action.failed.device")}}
+	e, err := x.ask("off")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -541,12 +541,12 @@ func TestOtherSwitchInAuditEntryAndWithoutSave(t *testing.T) {
 		x.a.Wait()
 	}
 	x.f.mu.Lock()
-	x.f.end = &orders.State{Action: "apagar", Port: text("Gi0/9"), Phase: orders.Done}
+	x.f.end = &orders.State{Action: "off", Port: text("Gi0/9"), Phase: orders.Done}
 	x.f.mu.Unlock()
-	x.ask("apagar")
+	x.ask("off")
 	x.a.Wait()
-	sw2("apagar", text("Gi0/2"))
-	sw2("guardar", nil)
+	sw2("off", text("Gi0/2"))
+	sw2("save", nil)
 	if s, _ := x.a.NoSave(ctx); !s {
 		t.Fatal("el principal sigue sin guardar")
 	}
@@ -555,7 +555,7 @@ func TestOtherSwitchInAuditEntryAndWithoutSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, a := range p {
-		if a.What == "accion: apagar" && a.Detail != "aceptada" && a.Object != nil && *a.Object == "Gi0/2" {
+		if a.What == "action: off" && a.Detail != "accepted" && a.Object != nil && *a.Object == "Gi0/2" {
 			t.Fatal("el asiento final no dice el switch:", *a.Object)
 		}
 	}
@@ -567,7 +567,7 @@ func TestRefreshEverySwitchItsTime(t *testing.T) {
 	defer func(d time.Duration) { dispLimit = d }(dispLimit)
 	dispLimit = 200 * time.Millisecond
 	x.f.mu.Lock()
-	x.f.slow, x.f.switches = "/disponibles", []string{"switch", "sw2"}
+	x.f.slow, x.f.switches = "/available", []string{"switch", "sw2"}
 	x.f.mu.Unlock()
 	x.a.Refresh()
 	if _, err := x.a.AvailableOf("sw2"); err != nil {
@@ -580,7 +580,7 @@ func TestRefreshEverySwitchItsTime(t *testing.T) {
 func TestNotKnowsAccountWithoutSave(t *testing.T) {
 	x := newer(t)
 	x.a.notKnows = 0
-	if _, err := x.ask("apagar"); err != nil {
+	if _, err := x.ask("off"); err != nil {
 		t.Fatal(err)
 	}
 	x.a.Wait()

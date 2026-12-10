@@ -154,12 +154,12 @@ func TestInternet(t *testing.T) {
 	if d := read(); !d.Online || !d.Modem || *d.LatencyMs != 12 || *d.LossPct != 0 {
 		t.Fatalf("%+v", d)
 	}
-	not := errors.New("sin ruta")
-	up["1.1.1.1"] = not
+	no := errors.New("sin ruta")
+	up["1.1.1.1"] = no
 	if d := read(); !d.Online {
 		t.Fatal("8.8.8.8 sí contesta")
 	}
-	up["8.8.8.8"] = not
+	up["8.8.8.8"] = no
 	up["192.0.2.1"] = syscall.ECONNREFUSED
 	if d := read(); d.Online || !d.Modem || d.LatencyMs != nil || *d.LossPct != 33.3 {
 		t.Fatalf("rechazar también es contestar: %+v", d)
@@ -179,7 +179,7 @@ func TestSpeed(t *testing.T) {
 	if d := x.(reading.SpeedData); err != nil || d.DownloadMbps <= 0 || d.UploadMbps <= 0 {
 		t.Fatalf("%+v %v", d, err)
 	}
-	brand, t0 := filepath.Join(t.TempDir(), "velocidad"), time.Now()
+	brand, t0 := filepath.Join(t.TempDir(), "speed"), time.Now()
 	v := Speed{URL: s.URL, H: s.Client(), Brand: brand}
 	if v.Missing(4*time.Hour, t0) != 0 {
 		t.Fatal("nunca se ha medido")
@@ -277,12 +277,12 @@ func TestUsageConfiguredAddress(t *testing.T) {
 		times                   int
 		good                    bool
 	}{
-		{"la configurada basta", good, "", 0, true},
-		{"sin configurar se descubre", "", good, 1, true},
-		{"la configurada ya no está", s.URL + "/vieja.xml", good, 1, true},
-		{"la configurada es ajena", "http://198.51.100.9/desc.xml", good, 1, true},
-		{"redirige", s.URL + "/manda", s.URL + "/manda", 1, false},
-		{"la hallada es ajena", "", "http://198.51.100.9/desc.xml", 1, false},
+		{name: "la configurada basta", configured: good, found: "", times: 0, good: true},
+		{name: "sin configurar se descubre", configured: "", found: good, times: 1, good: true},
+		{name: "la configurada ya no está", configured: s.URL + "/vieja.xml", found: good, times: 1, good: true},
+		{name: "la configurada es ajena", configured: "http://198.51.100.9/desc.xml", found: good, times: 1, good: true},
+		{name: "redirige", configured: s.URL + "/manda", found: s.URL + "/manda", times: 1, good: false},
+		{name: "la hallada es ajena", configured: "", found: "http://198.51.100.9/desc.xml", times: 1, good: false},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			n := 0
@@ -293,7 +293,7 @@ func TestUsageConfiguredAddress(t *testing.T) {
 			}
 		})
 	}
-	for ip, good := range map[string]bool{"192.168.1.1": true, "10.0.0.1": true, "198.51.100.9": false, "modem.ejemplo": false} {
+	for ip, good := range map[string]bool{"192.168.1.1": true, "10.0.0.1": true, "198.51.100.9": false, "modem.example": false} {
 		if _, err := NewUsage(ip, "", s.Client(), time.Now).own("http://" + ip + ":52869/gatedesc.xml"); (err == nil) != good {
 			t.Error(ip, err)
 		}
@@ -351,7 +351,7 @@ func TestUsageCutConnection(t *testing.T) {
 // 0.2: sin objetivos se entrega una lectura vacía (la fuente está ok con «nada que medir»), no nada (quedaba en «no se sabe»).
 func TestProbesWithoutTargetsEmptyDeliver(t *testing.T) {
 	d, err := Probes{}.Read(context.Background(), reading.Orders{})
-	if l, is := d.([]reading.Probe); err != nil || !is || l == nil || len(l) != 0 {
+	if l, es := d.([]reading.Probe); err != nil || !es || l == nil || len(l) != 0 {
 		t.Fatalf("%#v %v", d, err)
 	}
 }
@@ -371,7 +371,7 @@ func TestPartialProbesToLimit(t *testing.T) {
 	}
 	c, end := context.WithTimeout(ctx, 200*time.Millisecond)
 	defer end()
-	x, err := s.Read(c, reading.Orders{Targets: []reading.Target{{Device: "a", IP: "192.0.2.1", Type: "ping"}, {Device: "lento", IP: "192.0.2.9", Type: "ping"},
+	x, err := s.Read(c, reading.Orders{Targets: []reading.Target{{Device: "a", IP: "192.0.2.1", Type: "ping"}, {Device: "slow", IP: "192.0.2.9", Type: "ping"},
 		{Device: "d", IP: "192.0.2.4", Type: "tcp", Port: 1}}})
 	r, _ := x.([]reading.Probe)
 	if err == nil || !strings.Contains(err.Error(), "1 de 3") || len(r) != 2 || r[0].Device != "a" || !r[0].OK || r[1].Device != "d" {

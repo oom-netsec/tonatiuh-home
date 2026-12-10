@@ -29,15 +29,15 @@ func WithRaw(detail, raw string) string {
 
 type AuditEntry struct {
 	N      int64   `json:"n"`
-	When   string  `json:"cuando"`
-	Who    string  `json:"quien"`
-	Since  string  `json:"desde"`
-	What   string  `json:"que"`
-	Object *string `json:"objeto"`
-	Before *string `json:"antes"`
-	After  *string `json:"despues"`
+	When   string  `json:"when"`
+	Who    string  `json:"who"`
+	Since  string  `json:"since"`
+	What   string  `json:"what"`
+	Object *string `json:"object"`
+	Before *string `json:"before"`
+	After  *string `json:"after"`
 	OK     bool    `json:"ok"`
-	Detail string  `json:"detalle"`
+	Detail string  `json:"detail"`
 	Hash   string  `json:"hash"`
 }
 
@@ -77,7 +77,7 @@ func chain(previous string, a AuditEntry) string {
 // Anotar agrega un renglón en la transacción dada, para que quede junto con el cambio que describe.
 func (l *AuditLog) Record(ctx context.Context, tx db.Querier, a AuditEntry) error {
 	var previous string
-	err := tx.QueryRowContext(ctx, "SELECT n, hash FROM asientos ORDER BY n DESC LIMIT 1").Scan(&a.N, &previous)
+	err := tx.QueryRowContext(ctx, "SELECT n, hash FROM audit_entries ORDER BY n DESC LIMIT 1").Scan(&a.N, &previous)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -89,7 +89,7 @@ func (l *AuditLog) Record(ctx context.Context, tx db.Querier, a AuditEntry) erro
 		return err
 	}
 	l.remember(tx, Tip{a.N, a.Hash})
-	_, err = tx.ExecContext(ctx, "INSERT INTO asientos ("+columns+") VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+	_, err = tx.ExecContext(ctx, "INSERT INTO audit_entries ("+columns+") VALUES (?,?,?,?,?,?,?,?,?,?,?)",
 		a.N, a.When, a.Who, a.Since, a.What, a.Object, a.Before, a.After, a.OK, a.Detail, a.Hash)
 	return err
 }
@@ -100,7 +100,7 @@ func (l *AuditLog) Append(ctx context.Context, a AuditEntry) error {
 }
 
 func walk(ctx context.Context, c db.Querier, where string, args []any, f func(AuditEntry) error) error {
-	rows, err := c.QueryContext(ctx, "SELECT "+columns+" FROM asientos "+where, args...)
+	rows, err := c.QueryContext(ctx, "SELECT "+columns+" FROM audit_entries "+where, args...)
 	if err != nil {
 		return err
 	}
@@ -129,9 +129,9 @@ func (l *AuditLog) Page(ctx context.Context, beforeOf int64, bound int) ([]Audit
 }
 
 // De un objeto, los que dicen «que», desde un momento y en orden.
-func (l *AuditLog) De(ctx context.Context, what, object string, since time.Time) ([]AuditEntry, error) {
+func (l *AuditLog) From(ctx context.Context, what, object string, since time.Time) ([]AuditEntry, error) {
 	r := []AuditEntry{}
-	err := walk(ctx, l.b.Reads(), "WHERE que = ? AND objeto = ? AND cuando >= ? ORDER BY n", []any{what, object, since.UTC().Format("2006-01-02T15:04:05")}, func(a AuditEntry) error { r = append(r, a); return nil })
+	err := walk(ctx, l.b.Reads(), "WHERE what = ? AND object = ? AND at >= ? ORDER BY n", []any{what, object, since.UTC().Format("2006-01-02T15:04:05")}, func(a AuditEntry) error { r = append(r, a); return nil })
 	return r, err
 }
 

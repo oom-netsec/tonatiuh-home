@@ -1,0 +1,1 @@
+{"watts": 38, "kwhPerMonth": 27.4, "hours": 215, "ports": [{"port": "Gi0/9", "description": "AP", "watts": 10, "kwhPerMonth": 7.2}], "gaps": [{"since": "2026-12-01T03:00:00Z", "until": "2026-12-01T03:40:00Z"}]}

@@ -26,15 +26,15 @@ import (
 // 0.2: los bloques de lectura los escribe el núcleo en ajustes/conectores.json; el recolector los lee y rearma solo el que cambió.
 
 // ArchivoBloques en la carpeta de ajustes (junto a ajustes.json), 0640: el recolector lo lee por grupo. Sin secretos.
-const BlocksFile = "conectores.json"
+const BlocksFile = "connectors.json"
 
 // Bloque de lectura de un conector: sus campos (con punto, como en conectores.yaml), cuándo y quién lo puso.
 type Block struct {
-	Fields  map[string]any `json:"campos"`
-	Changed time.Time      `json:"cambiado"`
-	Who     string         `json:"quien"`
+	Fields  map[string]any `json:"fields"`
+	Changed time.Time      `json:"changed"`
+	Who     string         `json:"who"`
 	// Descartado: lo que se migró de recolector.json y no pasa la validación (por qué). El recolector no lo arma; hay que ponerlo otra vez.
-	Dropped string `json:"descartado,omitempty"`
+	Dropped string `json:"dropped,omitempty"`
 }
 
 // Campo de un bloque; Secreto, su nombre. Sin valores.
@@ -47,12 +47,12 @@ type Secret struct {
 	Optional bool
 }
 
-//go:embed etiquetas.yaml
+//go:embed labels.yaml
 var rawLabels []byte // las líneas conector.campo.* y conector.secreto.* de contrato/textos/es.yaml; generar.sh las pone
 
 var labels = func() map[string]string {
 	var d map[string]struct {
-		Text string `yaml:"texto"`
+		Text string `yaml:"text"`
 	}
 	if err := yaml.Unmarshal(rawLabels, &d); err != nil {
 		panic(err)
@@ -64,36 +64,46 @@ var labels = func() map[string]string {
 	return r
 }()
 
-// ClaveCampo y ClaveSecreto: su texto en el catálogo (conector.campo.switch_host, conector.secreto.sw_auth).
+// FieldKey and SecretKey: their text in the catalog (connector.field.switch_host, connector.field.camera_sources, connector.secret.sw_auth).
 func FieldKey(n string) string {
-	return "conector.campo." + strings.ToLower(strings.ReplaceAll(n, ".", "_"))
+	var b strings.Builder
+	for i, r := range strings.ReplaceAll(n, ".", "_") {
+		if r >= 'A' && r <= 'Z' {
+			if i > 0 {
+				b.WriteByte('_')
+			}
+			r += 'a' - 'A'
+		}
+		b.WriteRune(r)
+	}
+	return "connector.field." + b.String()
 }
-func SecretKey(n string) string { return "conector.secreto." + strings.ToLower(n) }
+func SecretKey(n string) string { return "connector.secret." + strings.ToLower(n) }
 
 // Etiqueta en español de esa clave; vacía si no está.
 func Label(keyName string) string { return labels[keyName] }
 
 // instalacion: lo que pone el instalador, no el usuario.
 func installation(name, typ string) bool {
-	return typ == "ruta" || name == "go2rtc" || name == "syslog.escucha"
+	return typ == "path" || name == "go2rtc" || name == "syslog.listen"
 }
 
 // DeLectura: el recolector lo lee (lo demás es solo del ejecutor).
-func (f Token) FromReading() bool { return f.Configuration["recolector"] != nil }
+func (f Token) FromReading() bool { return f.Configuration["collector"] != nil }
 
 // DeFabrica: corre sin bloque (velocidad, según lo que se contestó en el primer arranque).
 func (f Token) FactoryDefault() bool {
-	return slices.Contains([]string{"descubrimiento", "host", "sondas", "internet", "velocidad"}, f.ID)
+	return slices.Contains([]string{"discovery", "host", "probes", "internet", "speedtest"}, f.ID)
 }
 
 // SaleAInternet: su lectura sale de la red de la casa.
-func (f Token) InternetToExits() bool { return f.ID == "internet" || f.ID == "velocidad" }
+func (f Token) InternetToExits() bool { return f.ID == "internet" || f.ID == "speedtest" }
 
 // Campos del bloque de lectura, en el orden del archivo, sin los de la instalación.
 func (f Token) Fields() []Field {
 	var r []Field
 	for _, n := range f.order {
-		t := f.Configuration["recolector"][n]
+		t := f.Configuration["collector"][n]
 		if typ, opc := strings.CutSuffix(t, "?"); !installation(n, typ) {
 			r = append(r, Field{n, typ, opc})
 		}
@@ -104,7 +114,7 @@ func (f Token) Fields() []Field {
 // SecretosDeLectura, en el orden del archivo.
 func (f Token) ReadingSecrets() []Secret {
 	var r []Secret
-	for _, s := range f.Secrets["recolector"] {
+	for _, s := range f.Secrets["collector"] {
 		n, opc := strings.CutSuffix(s, "?")
 		r = append(r, Secret{n, opc})
 	}
@@ -112,7 +122,7 @@ func (f Token) ReadingSecrets() []Secret {
 }
 
 // secretoDeOtroSwitch: los de los demás switches de cisco-ios (SW_<CLAVE>_USUARIO, _AUTH, _PRIV).
-var otherSwitchSecret = regexp.MustCompile(`^SW_[A-Z0-9_]{1,24}_(USUARIO|AUTH|PRIV)$`)
+var otherSwitchSecret = regexp.MustCompile(`^SW_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV)$`)
 
 // TieneSecreto: ese nombre es de este conector.
 func (f Token) SecretHas(n string) bool {
@@ -121,7 +131,7 @@ func (f Token) SecretHas(n string) bool {
 }
 
 func badField(n string) *fault.Failed {
-	return fault.Invalid("campo", "%s no es válido", n).T("error.conector.campo", "campo", n)
+	return fault.Invalid("field", "%s no es válido", n).T("error.connector.field", "field", n)
 }
 
 // Validar un bloque propuesto: cada campo contra su tipo y cada secreto que sea suyo. Los secretos solo se nombran.
@@ -133,7 +143,7 @@ func (f Token) Validate(fields map[string]any, secrets map[string]*string) error
 	for _, n := range slicesSorted(fields) {
 		t, there := types[n]
 		if !there {
-			return fault.Invalid("de_mas", "%s no es de este conector", n).T("error.conector.de_mas", "campo", n)
+			return fault.Invalid("too_many", "%s no es de este conector", n).T("error.connector.too_many", "field", n)
 		}
 		if fields[n] != nil && !valid(t, n, fields[n]) {
 			return badField(n)
@@ -141,7 +151,7 @@ func (f Token) Validate(fields map[string]any, secrets map[string]*string) error
 	}
 	for _, n := range slicesSorted(secrets) {
 		if !f.SecretHas(n) {
-			return fault.Invalid("de_mas", "%s no es de este conector", n).T("error.conector.de_mas", "campo", n)
+			return fault.Invalid("too_many", "%s no es de este conector", n).T("error.connector.too_many", "field", n)
 		}
 	}
 	return nil
@@ -176,8 +186,8 @@ func valid(typ, name string, v any) bool {
 	switch typ {
 	case "ip":
 		return ipv4(v)
-	case "puerto":
-		if name == "tplink.puerto" { // el del switch donde cuelga (Gi1/0/5)
+	case "port":
+		if name == "tplink.port" { // el del switch donde cuelga (Gi1/0/5)
 			_, ok := text(v, 64)
 			return ok
 		}
@@ -186,26 +196,26 @@ func valid(typ, name string, v any) bool {
 		s, ok := text(v, 512)
 		u, err := url.Parse(s)
 		return ok && err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.User == nil
-	case "huella":
+	case "fingerprint":
 		s, ok := text(v, 64)
 		_, err := hex.DecodeString(s)
 		return ok && len(s) == 64 && err == nil
-	case "direccion":
+	case "address":
 		s, ok := text(v, 260)
 		h, p, err := net.SplitHostPort(s)
 		n, _ := strconv.Atoi(p)
 		return ok && err == nil && h != "" && n >= 1 && n <= 65535
-	case "texto":
+	case "text":
 		_, ok := text(v, 256)
 		return ok
 	case "mac":
 		s, ok := text(v, 17)
 		_, err := net.ParseMAC(s)
 		return ok && err == nil
-	case "si":
+	case "yes":
 		_, ok := v.(bool)
 		return ok
-	case "campos", "mapa":
+	case "fields", "map":
 		m, ok := v.(map[string]any)
 		if !ok || len(m) > 64 {
 			return false
@@ -216,17 +226,17 @@ func valid(typ, name string, v any) bool {
 			}
 		}
 		return true
-	case "lista": // los demás switches: [{clave, host, puerto?}], a lo más 8
+	case "list": // los demás switches: [{clave, host, puerto?}], a lo más 8
 		l, ok := v.([]any)
 		if !ok || len(l) > 8 {
 			return false
 		}
 		for _, x := range l {
 			m, ok := x.(map[string]any)
-			if !ok || !ipv4(m["host"]) || m["puerto"] != nil && !port(m["puerto"]) {
+			if !ok || !ipv4(m["host"]) || m["port"] != nil && !port(m["port"]) {
 				return false
 			}
-			if _, ok := text(m["clave"], 24); !ok || len(m) > 3 || len(m) == 3 && m["puerto"] == nil {
+			if _, ok := text(m["key"], 24); !ok || len(m) > 3 || len(m) == 3 && m["port"] == nil {
 				return false
 			}
 		}
@@ -239,7 +249,7 @@ func valid(typ, name string, v any) bool {
 // mismo destino se pueden usar los secretos guardados.
 func (f Token) SameDestination(a, b map[string]any) bool {
 	for _, c := range f.Fields() {
-		if (c.Type == "ip" || c.Type == "url" || c.Type == "direccion" || c.Type == "lista") && !reflect.DeepEqual(a[c.Name], b[c.Name]) {
+		if (c.Type == "ip" || c.Type == "url" || c.Type == "address" || c.Type == "list") && !reflect.DeepEqual(a[c.Name], b[c.Name]) {
 			return false
 		}
 	}
@@ -355,7 +365,7 @@ func ReadBlocks(rpath string) (b map[string]Block, there bool, err error) {
 		return nil, false, err
 	}
 	var x struct {
-		Blocks map[string]Block `json:"bloques"`
+		Blocks map[string]Block `json:"blocks"`
 	}
 	if err := json.Unmarshal(d, &x); err != nil {
 		return nil, true, err
@@ -369,8 +379,8 @@ func ReadBlocks(rpath string) (b map[string]Block, there bool, err error) {
 // EscribirBloques entero, de una vez (0640).
 func WriteBlocks(rpath string, b map[string]Block) error {
 	j, err := json.MarshalIndent(struct {
-		Blocks map[string]Block `json:"bloques"`
-	}{b}, "", "  ")
+		Blocks map[string]Block `json:"blocks"`
+	}{Blocks: b}, "", "  ")
 	if err != nil {
 		return err
 	}

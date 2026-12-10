@@ -1,0 +1,1 @@
+{"id": "0197a000-0000-7000-8000-000000000020", "action": "poe_off", "port": "Gi0/9", "value": null, "when": {"type": "weekly", "hour": "23:30", "days": ["monday", "tuesday"]}, "timezone": "Etc/UTC", "who": "admin", "created": "2026-11-17T18:00:00Z", "active": true, "next": "2026-12-01T05:30:00Z", "cancelled": null, "last": null, "whyNot": null}

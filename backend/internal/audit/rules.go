@@ -22,11 +22,11 @@ var (
 	looseTrap    = regexp.MustCompile(`^logging trap (emergencies|alerts|critical|errors|warnings|notifications|[0-5])$`)
 	wholeDevice  = map[string]bool{"interfaces": true, "ifTable": true, "ifEntry": true, "ifMIB": true, "ifXTable": true, "ifXEntry": true, "ciscoMgmt": true, "ciscoVlanMembershipMIB": true, "vmMembershipTable": true, "vmMembershipEntry": true, "powerEthernetMIB": true, "pethPsePortTable": true, "pethPsePortEntry": true, "snmpV2": true, "snmpModules": true, "dot1dBridge": true, "org": true, "dod": true, "system": true, "iso": true, "internet": true, "mib-2": true, "mgmt": true, "private": true, "enterprises": true, "cisco": true, "1": true, "1.3": true, "1.3.6": true, "1.3.6.1": true}
 	byPort       = map[string]excludes{ // lo que una vista de escritura incluye, y de cada puerto protegido que bloquea esas acciones, qué debe excluir
-		"ifAdminStatus":          {[]string{"apagar", "bounce"}, func(p Protected) string { return "ifAdminStatus." + strconv.Itoa(p.IfIndex) }},
-		"ifEntry.7":              {[]string{"apagar", "bounce"}, func(p Protected) string { return "ifEntry.7." + strconv.Itoa(p.IfIndex) }},
+		"ifAdminStatus":          {[]string{"off", "bounce"}, func(p Protected) string { return "ifAdminStatus." + strconv.Itoa(p.IfIndex) }},
+		"ifEntry.7":              {[]string{"off", "bounce"}, func(p Protected) string { return "ifEntry.7." + strconv.Itoa(p.IfIndex) }},
 		"vmMembershipEntry.2":    {[]string{"vlan"}, func(p Protected) string { return "vmMembershipEntry.2." + strconv.Itoa(p.IfIndex) }},
 		"vmVlan":                 {[]string{"vlan"}, func(p Protected) string { return "vmVlan." + strconv.Itoa(p.IfIndex) }},
-		"pethPsePortAdminEnable": {[]string{"poe_apagar", "poe_reiniciar"}, func(p Protected) string { return "pethPsePortAdminEnable.1." + strconv.Itoa(p.N) }},
+		"pethPsePortAdminEnable": {[]string{"poe_off", "poe_restart"}, func(p Protected) string { return "pethPsePortAdminEnable.1." + strconv.Itoa(p.N) }},
 		"ifAlias":                {}, "ifXEntry.18": {}, "ccdTdrIfAction": {}}
 	sshOnly     = regexp.MustCompile(`^transport input (ssh|none)$`)
 	aclEnters   = regexp.MustCompile(`^access-class (\S+) in\b`)
@@ -108,17 +108,17 @@ func s3(c *config) (r response) {
 		if !strings.HasPrefix(p.r.t, "snmp-server group ") {
 			continue
 		}
-		or, good := groupOptions(p.r.t)
+		o, good := groupOptions(p.r.t)
 		if !good {
 			r.reason = NotRecognized
 			continue
 		}
-		if or["write"] == "" {
+		if o["write"] == "" {
 			continue
 		}
-		switch c.list(or["access"]) {
-		case "abierta", "":
-			if or["access"] == "" || c.list(or["access"]) == "abierta" {
+		switch c.list(o["access"]) {
+		case "open", "":
+			if o["access"] == "" || c.list(o["access"]) == "open" {
 				r.h = append(r.h, c.general(strings.Fields(p.r.t)[2], []line{p.r}))
 			}
 		case "?":
@@ -186,13 +186,13 @@ func (c *config) list(n string) string {
 		switch {
 		case len(f) > 2 && f[0] == "access-list" && f[1] == n:
 			if there = true; view(strings.Join(f[2:], " ")) {
-				return "abierta"
+				return "open"
 			}
 		case len(f) == 4 && f[0] == "ip" && f[1] == "access-list" && f[3] == n:
 			there = true
 			for _, x := range b.inside {
 				if view(x.t) {
-					return "abierta"
+					return "open"
 				}
 			}
 		}
@@ -275,11 +275,11 @@ func s5(c *config) (r response) {
 		return response{reason: NotRecognized}
 	}
 	for _, b := range vty {
-		if l := b.with(telnet); len(l) > 0 {
-			r.h = append(r.h, c.in(b, b.t, "", l, "transport input ssh"))
+		if l := b.con(telnet); len(l) > 0 {
+			r.h = append(r.h, c.en(b, b.t, "", l, "transport input ssh"))
 		} else if !b.says("transport input") {
 			r.reason = Factory
-		} else if len(b.with(sshOnly)) == 0 {
+		} else if len(b.con(sshOnly)) == 0 {
 			r.reason = NotRecognized
 		}
 	}
@@ -300,14 +300,14 @@ func s6(c *config) (r response) {
 		if b.says("transport input none") {
 			continue
 		}
-		l := b.with(aclEnters) // la de salida no protege la entrada
+		l := b.con(aclEnters) // la de salida no protege la entrada
 		if len(l) == 0 {
-			r.h = append(r.h, c.in(b, b.t, "", nil))
+			r.h = append(r.h, c.en(b, b.t, "", nil))
 			continue
 		}
 		switch c.list(aclEnters.FindStringSubmatch(l[0].t)[1]) {
-		case "abierta":
-			r.h = append(r.h, c.in(b, b.t, "", l))
+		case "open":
+			r.h = append(r.h, c.en(b, b.t, "", l))
 		case "?":
 			r.reason = NotRecognized
 		}
@@ -341,12 +341,12 @@ func s8(c *config) (r response) {
 		case f[0] == "username" && len(f) > 1 && (strings.Contains(t+" ", " nopassword ") || weakKey.MatchString(t)):
 			r.h = append(r.h, c.general("username "+f[1], []line{p.r}))
 		case !p.general && strings.HasPrefix(p.b.t, "line ") && f[0] == "password":
-			r.h = append(r.h, c.in(p.b, p.b.t, "", []line{p.r}, "no password"))
+			r.h = append(r.h, c.en(p.b, p.b.t, "", []line{p.r}, "no password"))
 		case badKey.MatchString(t), !p.general && (strings.HasPrefix(p.b.t, "radius server ") || strings.HasPrefix(p.b.t, "tacacs server ")) && f[0] == "key" && len(f) > 1 && f[1] != "6":
 			if p.general {
 				r.h = append(r.h, c.general(f[0], []line{p.r}))
 			} else {
-				r.h = append(r.h, c.in(p.b, p.b.t, "", []line{p.r}))
+				r.h = append(r.h, c.en(p.b, p.b.t, "", []line{p.r}))
 			}
 		default:
 			r.reason = NotRecognized
@@ -390,9 +390,9 @@ func s10(c *config) (r response) {
 			continue
 		}
 		if !newer {
-			if l := b.with(onlyLogin); len(l) > 0 {
-				r.h = append(r.h, c.in(b, b.t, "", l, "login local"))
-			} else if len(b.with(loginLocal)) == 0 {
+			if l := b.con(onlyLogin); len(l) > 0 {
+				r.h = append(r.h, c.en(b, b.t, "", l, "login local"))
+			} else if len(b.con(loginLocal)) == 0 {
 				r.reason = Factory
 			}
 			continue
@@ -402,7 +402,7 @@ func s10(c *config) (r response) {
 			continue
 		}
 		name, where := "default", []line{}
-		if l := b.with(listLogin); len(l) > 0 {
+		if l := b.con(listLogin); len(l) > 0 {
 			name, where = listLogin.FindStringSubmatch(l[0].t)[1], l[:1]
 		}
 		ms, there := lists[name]
@@ -412,7 +412,7 @@ func s10(c *config) (r response) {
 		}
 		switch withUser(ms) {
 		case "no":
-			r.h = append(r.h, c.in(b, b.t, "", append(where, list[name])))
+			r.h = append(r.h, c.en(b, b.t, "", append(where, list[name])))
 		case "?":
 			r.reason = NotRecognized
 		}
@@ -422,7 +422,7 @@ func s10(c *config) (r response) {
 
 // conUsuario: «si», «no» o «?» según los métodos de entrada, en orden.
 func withUser(ms []string) string {
-	r := "si"
+	r := "yes"
 	for i := 0; i < len(ms); i++ {
 		switch m := ms[i]; {
 		case m == "none", i == 0 && (m == "line" || m == "enable"):
@@ -442,9 +442,9 @@ func withUser(ms []string) string {
 
 func s11(c *config) (r response) {
 	for _, b := range c.what("line ") {
-		if l := b.with(noClose); len(l) > 0 {
-			r.h = append(r.h, c.in(b, b.t, "", l, "exec-timeout 10 0"))
-		} else if b.says("exec-timeout") && len(b.with(goodClose)) == 0 {
+		if l := b.con(noClose); len(l) > 0 {
+			r.h = append(r.h, c.en(b, b.t, "", l, "exec-timeout 10 0"))
+		} else if b.says("exec-timeout") && len(b.con(goodClose)) == 0 {
 			r.reason = NotRecognized
 		}
 	}
@@ -462,13 +462,13 @@ func s12(c *config) (r response) {
 
 func s13(c *config) (r response) {
 	for _, i := range c.interfaces() {
-		dyn := i.with(dynamic)
+		dyn := i.con(dynamic)
 		if !i.trunk() && len(dyn) == 0 {
 			continue
 		}
-		l := i.with(allowed)
+		l := i.con(allowed)
 		if len(l) == 0 {
-			r.h = append(r.h, c.in(i.blk, i.port, i.port, append(i.with(trunkMode), dyn...)))
+			r.h = append(r.h, c.en(i.blk, i.port, i.port, append(i.con(trunkMode), dyn...)))
 			continue
 		}
 		n, doubt := 0, false
@@ -478,7 +478,7 @@ func s13(c *config) (r response) {
 		}
 		switch {
 		case n > manyVLAN:
-			r.h = append(r.h, c.in(i.blk, i.port, i.port, l))
+			r.h = append(r.h, c.en(i.blk, i.port, i.port, l))
 		case doubt:
 			r.reason = NotRecognized
 		}
@@ -527,8 +527,8 @@ func s15(c *config) (r response) {
 		if i.says("shutdown") || i.says("no switchport") {
 			continue
 		}
-		if l := i.with(dynamic); len(l) > 0 {
-			r.h = append(r.h, c.in(i.blk, i.port, i.port, l))
+		if l := i.con(dynamic); len(l) > 0 {
+			r.h = append(r.h, c.en(i.blk, i.port, i.port, l))
 		} else if !i.says("switchport mode") {
 			r.reason = Factory
 		} else if !i.trunk() && !i.says("switchport mode access") {
@@ -558,7 +558,7 @@ func s16(c *config) (r response) {
 	}
 	general := len(c.byGeneral(false)) > 0
 	for _, i := range c.interfaces() {
-		if i.says("spanning-tree portfast") && len(i.with(knownPortfast)) == 0 {
+		if i.says("spanning-tree portfast") && len(i.con(knownPortfast)) == 0 {
 			r.reason = NotRecognized
 			continue
 		}
@@ -567,15 +567,15 @@ func s16(c *config) (r response) {
 			r.reason = UnknownSees
 			continue
 		}
-		if !p.Up || !p.Final || i.trunk() || len(i.with(rulePortfast)) > 0 {
+		if !p.Up || !p.Final || i.trunk() || len(i.con(rulePortfast)) > 0 {
 			continue
 		}
-		l := i.with(noPortfast)
+		l := i.con(noPortfast)
 		switch {
 		case i.says("source template") && len(l) == 0:
 			r.reason = NotRecognized
 		case len(l) > 0 || !general:
-			h := c.in(i.blk, i.port, i.port, l)
+			h := c.en(i.blk, i.port, i.port, l)
 			h.Template = i.template(p)
 			r.h = append(r.h, h)
 		}
@@ -589,7 +589,7 @@ func s17(c *config) (r response) {
 	}
 	general := c.byGeneral(false)
 	for _, i := range c.interfaces() {
-		if i.says("spanning-tree portfast") && len(i.with(knownPortfast)) == 0 {
+		if i.says("spanning-tree portfast") && len(i.con(knownPortfast)) == 0 {
 			r.reason = NotRecognized
 			continue
 		}
@@ -601,12 +601,12 @@ func s17(c *config) (r response) {
 		if !p.FromNetwork {
 			continue
 		}
-		l := i.with(rulePortfast)
-		if len(l) == 0 && !i.trunk() && len(i.with(noPortfast)) == 0 { // le vale la regla general
+		l := i.con(rulePortfast)
+		if len(l) == 0 && !i.trunk() && len(i.con(noPortfast)) == 0 { // le vale la regla general
 			l = general
 		}
 		if len(l) > 0 {
-			r.h = append(r.h, c.in(i.blk, i.port, i.port, l))
+			r.h = append(r.h, c.en(i.blk, i.port, i.port, l))
 		} else if i.says("source template") {
 			r.reason = NotRecognized
 		}
@@ -617,18 +617,18 @@ func s17(c *config) (r response) {
 func s18(c *config) (r response) {
 	general, portfast := len(c.byGeneral(true)) > 0, c.byGeneral(false)
 	for _, i := range c.interfaces() {
-		if i.says("spanning-tree portfast") && len(i.with(knownPortfast)) == 0 {
+		if i.says("spanning-tree portfast") && len(i.con(knownPortfast)) == 0 {
 			r.reason = NotRecognized
 			continue
 		}
-		l := i.with(noBPDU)
-		has := len(i.with(rulePortfast)) > 0 || len(portfast) > 0 && !i.trunk() && len(i.with(noPortfast)) == 0
+		l := i.con(noBPDU)
+		has := len(i.con(rulePortfast)) > 0 || len(portfast) > 0 && !i.trunk() && len(i.con(noPortfast)) == 0
 		switch {
 		case !has && i.says("source template"):
 			r.reason = NotRecognized
 		case !has || len(l) == 0 && (general || i.says("spanning-tree bpduguard enable")):
 		default:
-			h := c.in(i.blk, i.port, i.port, l, "spanning-tree bpduguard enable")
+			h := c.en(i.blk, i.port, i.port, l, "spanning-tree bpduguard enable")
 			h.Template = i.template(c.d.Ports[i.port])
 			r.h = append(r.h, h)
 		}
@@ -649,7 +649,7 @@ func s19(c *config) (r response) {
 		case !there || !p.Up && p.DownS == 0: // de cuánto lleva sin enlace no se sabe
 			r.reason = UnknownSees
 		case !p.Up && p.DownS > freeS && !p.Untouchable:
-			r.h = append(r.h, c.in(i.blk, i.port, i.port, nil, "shutdown"))
+			r.h = append(r.h, c.en(i.blk, i.port, i.port, nil, "shutdown"))
 		}
 	}
 	return r
@@ -664,7 +664,7 @@ func s20(c *config) (r response) {
 		if !there {
 			r.reason = UnknownSees
 		} else if p.Up && !i.says("description") {
-			r.h = append(r.h, c.in(i.blk, i.port, i.port, nil))
+			r.h = append(r.h, c.en(i.blk, i.port, i.port, nil))
 		}
 	}
 	return r

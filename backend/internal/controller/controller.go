@@ -67,9 +67,9 @@ type Config struct {
 // Archivos de Carpeta.
 const (
 	KeyFile          = "ewc_ed25519"
-	UserFile         = "ewc_usuario"
+	UserFile         = "ewc_user"
 	FingerprintFile  = "ewc_host"
-	UntouchablesFile = "ewc_intocables.json"
+	UntouchablesFile = "ewc_untouchables.json"
 )
 
 // Intocables es el archivo de la lista.
@@ -98,16 +98,16 @@ type assigned struct {
 func (c Config) read() (p assigned, lacking []string) {
 	a, err := netip.ParseAddrPort(c.Address)
 	if err != nil || !a.Addr().Is4() || !(a.Addr().IsPrivate() && a.Port() == 22 || a.Addr().IsLoopback() && a.Port() != 0) { // en la propia máquina, solo un simulador
-		lacking = append(lacking, "direccion")
+		lacking = append(lacking, "address")
 	}
 	if p.user, err = c.line(UserFile, userShape); err != nil {
-		lacking = append(lacking, "usuario")
+		lacking = append(lacking, "user")
 	}
 	if p.key, err = readKey(filepath.Join(c.Folder, KeyFile)); err != nil {
-		lacking = append(lacking, "llave")
+		lacking = append(lacking, "key")
 	}
 	if p.fingerprint, err = c.line(FingerprintFile, hueShape); err != nil {
-		lacking = append(lacking, "huella")
+		lacking = append(lacking, "fingerprint")
 	}
 	return p, lacking
 }
@@ -170,13 +170,13 @@ func Open(ctx context.Context, c Config) (*Session, error) {
 	var d net.Dialer
 	ctx1, end1 := context.WithTimeout(ctx, connectLimit)
 	defer end1()
-	with, err := d.DialContext(ctx1, "tcp", c.Address)
+	con, err := d.DialContext(ctx1, "tcp", c.Address)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNotAnswers, err)
 	}
-	cuts := context.AfterFunc(ctx1, func() { _ = with.Close() }) // ni un saludo a medias se queda colgado
+	cuts := context.AfterFunc(ctx1, func() { _ = con.Close() }) // ni un saludo a medias se queda colgado
 	other := false
-	x, channels, requests, err := ssh.NewClientConn(with, c.Address, &ssh.ClientConfig{User: p.user, Auth: []ssh.AuthMethod{ssh.PublicKeys(p.key)}, ClientVersion: "SSH-2.0-Tonatiuh",
+	x, channels, requests, err := ssh.NewClientConn(con, c.Address, &ssh.ClientConfig{User: p.user, Auth: []ssh.AuthMethod{ssh.PublicKeys(p.key)}, ClientVersion: "SSH-2.0-Tonatiuh",
 		HostKeyAlgorithms: []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256},
 		HostKeyCallback: func(_ string, _ net.Addr, k ssh.PublicKey) error {
 			if ssh.FingerprintSHA256(k) != p.fingerprint {
@@ -186,7 +186,7 @@ func Open(ctx context.Context, c Config) (*Session, error) {
 			return nil
 		}})
 	if err != nil {
-		_ = with.Close()
+		_ = con.Close()
 		switch {
 		case other:
 			return nil, ErrFingerprint
@@ -334,37 +334,37 @@ func (s *Session) configure(ctx context.Context, order string) error {
 
 func set(order, mac, brand string) (string, error) {
 	p := Point(mac)
-	if !macShape.MatchString(p) || strings.Contains(order, "{marca}") && !brandShape.MatchString(brand) {
+	if !macShape.MatchString(p) || strings.Contains(order, "{brand}") && !brandShape.MatchString(brand) {
 		return "", errors.New("MAC o marca inválida: no se manda nada")
 	}
-	return strings.NewReplacer("{mac}", p, "{marca}", brand).Replace(order), nil
+	return strings.NewReplacer("{mac}", p, "{brand}", brand).Replace(order), nil
 }
 
 // Bloquear una MAC, con su marca.
 func (s *Session) BlockClient(ctx context.Context, mac, brand string) error {
-	or, err := set(blockOrder, mac, brand)
+	o, err := set(blockOrder, mac, brand)
 	if err != nil {
 		return err
 	}
-	return s.configure(ctx, or)
+	return s.configure(ctx, o)
 }
 
 // Desbloquear una MAC.
 func (s *Session) Unblock(ctx context.Context, mac string) error {
-	or, err := set(unblockOrder, mac, "")
+	o, err := set(unblockOrder, mac, "")
 	if err != nil {
 		return err
 	}
-	return s.configure(ctx, or)
+	return s.configure(ctx, o)
 }
 
 // Sacar pide que se desconecte de donde está. Que salga no se comprueba.
 func (s *Session) Eject(ctx context.Context, mac string) error {
-	or, err := set(ejectOrder, mac, "")
+	o, err := set(ejectOrder, mac, "")
 	if err != nil {
 		return err
 	}
-	_, err = s.send(ctx, or, "")
+	_, err = s.send(ctx, o, "")
 	return err
 }
 

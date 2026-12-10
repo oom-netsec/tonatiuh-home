@@ -1,0 +1,1 @@
+{"network": "192.0.2.0/24", "dhcpStart": "192.0.2.71", "addresses": [{"ip": "192.0.2.10", "device": "0197a000-0000-7000-8000-000000000001", "name": "Cámara ejemplo", "mac": "00:00:5e:00:53:01", "mode": "fixed", "view": "2026-11-29T18:00:00Z", "difference": "Se ve en 192.0.2.99", "texts": {"difference": {"key": "address.visible", "data": {"ip": "192.0.2.99"}}}}]}

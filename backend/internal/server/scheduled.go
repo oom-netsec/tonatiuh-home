@@ -24,34 +24,34 @@ func run(c scheduled.Run) api.ScheduledChangeRun {
 }
 
 // programable: por qué hoy no se podría, y el aviso del puerto. d: lo que dice el ejecutor.
-func schedulable(d []orders.Available, errD error, action, port string) (warning *string, not *string, t *texts.Text) {
+func schedulable(d []orders.Available, errD error, action, port string) (warning *string, no *string, t *texts.Text) {
 	say := func(m string, x texts.Text) (*string, *string, *texts.Text) { return warning, &m, &x }
 	if errD != nil {
-		if f := fault.De(errD); f != nil && f.Text != nil {
+		if f := fault.From(errD); f != nil && f.Text != nil {
 			return say(f.Message, *f.Text)
 		}
-		return say("El ejecutor no contesta", texts.T("error.ejecutor.no_contesta"))
+		return say("El ejecutor no contesta", texts.T("error.executor.not_answering"))
 	}
 	i := slices.IndexFunc(d, func(x orders.Available) bool { return x.Port != nil && *x.Port == port })
 	if i < 0 {
-		return say("Puerto inexistente", texts.T("error.accion.puerto_inexistente"))
+		return say("Puerto inexistente", texts.T("error.action.port_not_found"))
 	}
 	warning = d[i].Warning
-	l := slices.IndexFunc(d[i].Limited, func(x orders.Limited) bool { return x.Action == action && x.State == "rechazada" })
+	l := slices.IndexFunc(d[i].Limited, func(x orders.Limited) bool { return x.Action == action && x.State == "rejected" })
 	switch {
 	case d[i].NotReason != nil:
-		return say(*d[i].NotReason, texts.T("accion.sin_pin"))
+		return say(*d[i].NotReason, texts.T("action.no_pin"))
 	case slices.Contains(d[i].Schedulable, action):
 		return warning, nil, nil
 	case len(d[i].Schedulable) == 0:
 	case l >= 0:
-		return say(d[i].Limited[l].Reason, d[i].Limited[l].Texts["motivo"])
-	case strings.HasPrefix(action, "poe_") && !slices.Contains(d[i].Schedulable, "poe_reiniciar"):
-		return say(port+" no tiene PoE", texts.T("error.accion.sin_poe", "puerto", port))
+		return say(d[i].Limited[l].Reason, d[i].Limited[l].Texts["reason"])
+	case strings.HasPrefix(action, "poe_") && !slices.Contains(d[i].Schedulable, "poe_restart"):
+		return say(port+" no tiene PoE", texts.T("error.action.no_poe", "port", port))
 	case action == "vlan" && warning == nil:
-		return say(port+" es troncal: su VLAN de acceso no aplica", texts.T("error.accion.troncal", "puerto", port))
+		return say(port+" es troncal: su VLAN de acceso no aplica", texts.T("error.action.trunk", "port", port))
 	}
-	return say("En "+port+" no se programa nada: está protegido", texts.T("error.programada.puerto", "puerto", port))
+	return say("En "+port+" no se programa nada: está protegido", texts.T("error.scheduledChange.port", "port", port))
 }
 
 // Programada en la forma del contrato (también sale por el flujo en vivo).
@@ -74,23 +74,23 @@ func (s *Server) scheduled(p scheduled.Scheduled, d []orders.Available, errD err
 	}
 	if c := p.Cancelled; c != nil {
 		r.Cancelled = &struct {
-			When time.Time `json:"cuando"`
-			Who  string    `json:"quien"`
-		}{c.When, c.Who}
+			When time.Time `json:"when"`
+			Who  string    `json:"who"`
+		}{When: c.When, Who: c.Who}
 	}
 	if len(p.Runs) > 0 {
 		c := run(p.Runs[0])
 		r.Last = &c
 	}
 	if p.Active {
-		_, not, t := schedulable(d, errD, p.Action, p.Port)
-		if not == nil || t.Key == "accion.sin_pin" { // lo que no se arregla solo, primero
+		_, no, t := schedulable(d, errD, p.Action, p.Port)
+		if no == nil || t.Key == "action.no_pin" { // lo que no se arregla solo, primero
 			if said, x := s.Scheduler.NoPermission(p.ID); x != nil {
-				not, t = &said, x
+				no, t = &said, x
 			}
 		}
-		if r.WhyNot = not; t != nil {
-			r.Texts = inAPI(texts.Texts{"motivoNo": *t})
+		if r.WhyNot = no; t != nil {
+			r.Texts = inAPI(texts.Texts{"whyNot": *t})
 		}
 	}
 	return r, nil
@@ -126,7 +126,7 @@ func (s *Server) ScheduleChange(ctx context.Context, q api.ScheduleChangeRequest
 		return nil, err
 	}
 	p := de(ctx)
-	x, err := s.Scheduler.Create(ctx, scheduled.Scheduled{Switch: keyName, Action: string(q.Body.Action), Port: q.Body.Port, Value: q.Body.Value, When: c, Who: p.ses.User, Account: p.ses.Account(), Since: p.ip}, q.Params.XPin, or(q.Body.Confirmed, false))
+	x, err := s.Scheduler.Create(ctx, scheduled.Scheduled{Switch: keyName, Action: string(q.Body.Action), Port: q.Body.Port, Value: q.Body.Value, When: c, Who: p.ses.User, Account: p.ses.Account(), Since: p.ip}, q.Params.XPin, o(q.Body.Confirmed, false))
 	if err != nil {
 		return nil, err
 	}
@@ -139,12 +139,12 @@ func (s *Server) SimulateScheduledChange(_ context.Context, q api.SimulateSchedu
 	if err != nil {
 		return nil, err
 	}
-	c := scheduler.When{Type: string(q.Params.Type), Date: or(q.Params.Date, ""), Hour: q.Params.Hour}
+	c := scheduler.When{Type: string(q.Params.Type), Date: o(q.Params.Date, ""), Hour: q.Params.Hour}
 	if q.Params.Days != nil {
 		c.Days = strings.Split(*q.Params.Days, ",")
 	}
 	if !c.Valid() {
-		return nil, fault.Invalid("cuando", "Falta la fecha o los días").T("error.programada.cuando")
+		return nil, fault.Invalid("when", "Falta la fecha o los días").T("error.scheduledChange.when")
 	}
 	now := s.c.Now()
 	r := api.SimulateScheduledChange200JSONResponse{Next: []time.Time{}}
@@ -152,18 +152,18 @@ func (s *Server) SimulateScheduledChange(_ context.Context, q api.SimulateSchedu
 		r.Next = append(r.Next, t.UTC())
 	}
 	if len(r.Next) == 0 {
-		return nil, fault.Invalid("cuando", "Esa hora ya pasó").T("error.programada.pasada")
+		return nil, fault.Invalid("when", "Esa hora ya pasó").T("error.scheduledChange.past")
 	}
 	if r.Next[0].Sub(now) > scheduler.MaxDays*24*time.Hour {
-		return nil, fault.Invalid("cuando", "A lo más con %d días de anticipación", scheduler.MaxDays).T("error.programada.lejos", "n", scheduler.MaxDays)
+		return nil, fault.Invalid("when", "A lo más con %d días de anticipación", scheduler.MaxDays).T("error.scheduledChange.far", "n", scheduler.MaxDays)
 	}
 	d, errD := s.Actions.AvailableOf(keyName) // las de ese switch (B19)
 	if errD == nil && !slices.ContainsFunc(d, func(x orders.Available) bool { return x.Port != nil && *x.Port == q.Params.Port }) {
-		return nil, fault.NotFound("Puerto inexistente").T("error.accion.puerto_inexistente")
+		return nil, fault.NotFound("Puerto inexistente").T("error.action.port_not_found")
 	}
-	warning, not, t := schedulable(d, errD, string(q.Params.Action), q.Params.Port)
-	if r.Warning, r.WhyNot = warning, not; t != nil {
-		r.Texts = inAPI(texts.Texts{"motivoNo": *t})
+	warning, no, t := schedulable(d, errD, string(q.Params.Action), q.Params.Port)
+	if r.Warning, r.WhyNot = warning, no; t != nil {
+		r.Texts = inAPI(texts.Texts{"whyNot": *t})
 	}
 	return r, nil
 }
@@ -174,7 +174,7 @@ func (s *Server) CancelScheduledChange(ctx context.Context, q api.CancelSchedule
 }
 
 func (s *Server) ScheduledChangeRuns(ctx context.Context, q api.ScheduledChangeRunsRequestObject) (api.ScheduledChangeRunsResponseObject, error) {
-	p, err := s.Scheduler.A(ctx, q.ScheduledChange)
+	p, err := s.Scheduler.Una(ctx, q.ScheduledChange)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +182,7 @@ func (s *Server) ScheduledChangeRuns(ctx context.Context, q api.ScheduledChangeR
 	if err != nil {
 		return nil, err
 	}
-	bound := or(q.Params.Limit, 50)
+	bound := o(q.Params.Limit, 50)
 	r, last := api.ScheduledChangeRuns200JSONResponse{Data: []api.ScheduledChangeRun{}}, 0
 	for _, c := range p.Runs {
 		if n > 0 && int64(c.N) >= n {
@@ -206,8 +206,8 @@ func (s *Server) scheduledFindings(ctx context.Context) (l []reports.Finding, er
 		if len(p.Runs) == 0 || p.Runs[0].Result != scheduled.UnknownDid || s.c.Now().Sub(p.Runs[0].Due) > inHealth {
 			continue
 		}
-		l = append(l, reports.Finding{Level: "revisar", Rule: "programada", Object: p.Port, Port: &p.Port, What: "Un cambio programado no se hizo: " + orders.Name(p.Action) + " en " + p.Port, Review: "El motivo está en Red › Programados",
-			Texts: texts.Texts{"que": texts.T("hallazgo.programada.que", "accion", p.Action, "puerto", p.Port), "revisar": texts.T("hallazgo.programada.revisar")}})
+		l = append(l, reports.Finding{Level: "review", Rule: "scheduledChange", Object: p.Port, Port: &p.Port, What: "Un cambio programado no se hizo: " + orders.Name(p.Action) + " en " + p.Port, Review: "El motivo está en Red › Programados",
+			Texts: texts.Texts{"what": texts.T("finding.scheduledChange.what", "action", p.Action, "port", p.Port), "review": texts.T("finding.scheduledChange.review")}})
 	}
 	return l, err
 }
@@ -215,7 +215,7 @@ func (s *Server) scheduledFindings(ctx context.Context) (l []reports.Finding, er
 // ConfirmarProgramada: una que entró al importar con aviso.
 func (s *Server) ConfirmScheduledChange(ctx context.Context, q api.ConfirmScheduledChangeRequestObject) (api.ConfirmScheduledChangeResponseObject, error) {
 	p := de(ctx)
-	x, err := s.Scheduler.Confirm(ctx, q.ScheduledChange, q.Params.XPin, or(q.Body.Confirmed, false), p.ses.User, p.ses.Account(), p.ip)
+	x, err := s.Scheduler.Confirm(ctx, q.ScheduledChange, q.Params.XPin, o(q.Body.Confirmed, false), p.ses.User, p.ses.Account(), p.ip)
 	if err != nil {
 		return nil, err
 	}

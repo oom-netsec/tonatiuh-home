@@ -23,8 +23,8 @@ var underTest sync.Mutex
 
 // motivosPrueba: el texto de cada motivo (camara.prueba.<motivo>).
 var testReasons = map[string]string{
-	"no_contesta": "La cámara no contesta", "credencial": "La cámara no aceptó el usuario o la contraseña", "sin_perfiles": "La cámara no tiene perfiles de video",
-	"otra_direccion": "La cámara dio una URL hacia otra dirección: se descarta", "sin_video": "Contesta, pero no hay video por esa URL", "no_entiendo": "La cámara contestó algo que no se entiende",
+	"not_answering": "La cámara no contesta", "credential": "La cámara no aceptó el usuario o la contraseña", "no_profiles": "La cámara no tiene perfiles de video",
+	"other_address": "La cámara dio una URL hacia otra dirección: se descarta", "no_video": "Contesta, pero no hay video por esa URL", "not_understood": "La cámara contestó algo que no se entiende",
 }
 
 // redDeLaCasa: la importada; sin ella (instalación nueva), la subred que reporta el descubridor.
@@ -55,13 +55,13 @@ func (s *Server) home(ip string) bool {
 func (s *Server) TestCamera(ctx context.Context, q api.TestCameraRequestObject) (api.TestCameraResponseObject, error) {
 	b := q.Body
 	if !s.home(b.Ip) {
-		return nil, fault.Invalid("ip", "%s no es una dirección de la casa", b.Ip).T("error.camara.ip_fuera", "ip", b.Ip)
+		return nil, fault.Invalid("ip", "%s no es una dirección de la casa", b.Ip).T("error.camera.ip_outside", "ip", b.Ip)
 	}
 	if b.Path != nil && inventory.PathWithKey(*b.Path) {
-		return nil, fault.Invalid("ruta", "La ruta lleva usuario o contraseña: van en el secreto de la cámara").T("error.equipo.ruta_clave")
+		return nil, fault.Invalid("path", "La ruta lleva usuario o contraseña: van en el secreto de la cámara").T("error.device.path_with_secret")
 	}
 	if !underTest.TryLock() {
-		return nil, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.camara.probar_uno")
+		return nil, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.camera.test_one")
 	}
 	defer underTest.Unlock()
 	p := home.Test{IP: b.Ip, Type: string(b.Type), Path: b.Path, Profile: b.Profile, User: b.User, Password: b.Password}
@@ -71,32 +71,34 @@ func (s *Server) TestCamera(ctx context.Context, q api.TestCameraRequestObject) 
 	c, end := context.WithTimeout(ctx, home.TestLimit+2*time.Second)
 	defer end()
 	var r home.Result
-	if err := s.Collector.Request(c, "POST", "/camaras/probar", p, &r); err != nil {
+	if err := s.Collector.Request(c, "POST", "/cameras/test", p, &r); err != nil {
 		return nil, noCollector(err)
 	}
 	x := api.TestCamera200JSONResponse{Ok: r.OK, Basic: r.Basic, Vendor: notEmpty(r.Vendor), Model: notEmpty(r.Model), Version: notEmpty(r.Version), Serial: notEmpty(r.Serial),
 		Chosen: notEmpty(r.Chosen), Codec: notEmpty(r.Codec)}
 	for _, l := range r.Profiles {
 		x.Profiles = append(x.Profiles, struct {
-			Height *int    `json:"alto"`
-			Width  *int    `json:"ancho"`
 			Codec  *string `json:"codec"`
-			Name   string  `json:"nombre"`
-			Token  string  `json:"token"`
-		}{notIZero(l.Height), notIZero(l.Width), notEmpty(l.Codec), l.Name, l.Token})
+			Height *int    `json:"height"`
+
+			Name  string `json:"name"`
+			Token string `json:"token"`
+			Width *int   `json:"width"`
+		}{Height: notIZero(l.Height), Width: notIZero(l.Width), Codec: notEmpty(l.Codec), Name: l.Name, Token: l.Token})
 	}
 	if x.Profiles == nil {
 		x.Profiles = make([]struct {
-			Height *int    `json:"alto"`
-			Width  *int    `json:"ancho"`
 			Codec  *string `json:"codec"`
-			Name   string  `json:"nombre"`
-			Token  string  `json:"token"`
+			Height *int    `json:"height"`
+
+			Name  string `json:"name"`
+			Token string `json:"token"`
+			Width *int   `json:"width"`
 		}, 0)
 	}
 	if m, there := testReasons[r.Reason]; there && !r.OK {
 		x.Reason = &m
-		x.Texts = inAPI(texts.Texts{"motivo": texts.T("camara.prueba." + r.Reason)})
+		x.Texts = inAPI(texts.Texts{"reason": texts.T("camera.test." + r.Reason)})
 	}
 	return x, nil
 }
@@ -116,12 +118,12 @@ func notIZero(n int) *int {
 }
 
 func (s *Server) DiscoveredCameras(ctx context.Context, _ api.DiscoveredCamerasRequestObject) (api.DiscoveredCamerasResponseObject, error) {
-	r, err := s.discover(ctx, "GET", "/camaras/descubiertas", connectorsWait)
+	r, err := s.discover(ctx, "GET", "/cameras/discovered", connectorsWait)
 	return api.DiscoveredCameras200JSONResponse(r), err
 }
 
 func (s *Server) DiscoverCameras(ctx context.Context, _ api.DiscoverCamerasRequestObject) (api.DiscoverCamerasResponseObject, error) {
-	r, err := s.discover(ctx, "POST", "/camaras/descubrir", 8*time.Second)
+	r, err := s.discover(ctx, "POST", "/cameras/discover", 8*time.Second)
 	return api.DiscoverCameras200JSONResponse(r), err
 }
 

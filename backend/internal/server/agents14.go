@@ -15,7 +15,7 @@ const AgentsPort = 8883
 // equipoVigente: el que existe y no está retirado.
 func (s *Server) currentDevice(id string) error {
 	if e := s.Inventory.Snapshot().Device(id); e == nil || e.Stage == inventory.Retired {
-		return fault.NotFound("Ese equipo no existe").T("error.equipo.no_existe")
+		return fault.NotFound("Ese equipo no existe").T("error.device.not_found")
 	}
 	return nil
 }
@@ -23,7 +23,7 @@ func (s *Server) currentDevice(id string) error {
 // equipoExiste: también retirado (su credencial se puede ver y revocar).
 func (s *Server) existsDevice(id string) error {
 	if s.Inventory.Snapshot().Device(id) == nil {
-		return fault.NotFound("Ese equipo no existe").T("error.equipo.no_existe")
+		return fault.NotFound("Ese equipo no existe").T("error.device.not_found")
 	}
 	return nil
 }
@@ -43,10 +43,10 @@ func (s *Server) Agent(_ context.Context, q api.AgentRequestObject) (api.AgentRe
 	if err := s.existsDevice(q.Device); err != nil {
 		return nil, err
 	}
-	a, ok := s.Agents.De(q.Device)
+	a, ok := s.Agents.From(q.Device)
 	if !ok {
 		if a, ok = s.Agents.Revoked(q.Device); !ok {
-			return nil, fault.NotFound("Este equipo no tiene agente").T("error.agente.no_hay")
+			return nil, fault.NotFound("Este equipo no tiene agente").T("error.agent.none")
 		}
 	}
 	r := api.Agent200JSONResponse{User: a.User, Topic: a.Topic, Created: a.Created, Rotated: a.Rotated, Revoked: a.Revoked, Broker: s.broker()}

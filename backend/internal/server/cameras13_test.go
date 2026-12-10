@@ -18,21 +18,21 @@ func TestEnrollOfGenericCamera(t *testing.T) {
 		Id      string
 		Streams []map[string]any
 	}
-	b.good(req{method: "POST", rpath: "/api/v1/equipos", role: "admin", body: map[string]any{"nombre": "Patio", "tipo": "camara",
-		"flujos": []map[string]any{{"tipo": "rtsp", "canal": nil, "secreto": "falta", "ruta": "/stream1", "puerto": 8554}}}}, &e)
-	if len(e.Streams) != 1 || e.Streams[0]["ruta"] != "/stream1" || e.Streams[0]["puerto"] != float64(8554) {
+	b.good(req{method: "POST", rpath: "/api/v1/devices", role: "admin", body: map[string]any{"name": "Patio", "type": "camera",
+		"streams": []map[string]any{{"type": "rtsp", "channel": nil, "secret": "missing", "path": "/stream1", "port": 8554}}}}, &e)
+	if len(e.Streams) != 1 || e.Streams[0]["path"] != "/stream1" || e.Streams[0]["port"] != float64(8554) {
 		t.Fatalf("%+v", e)
 	}
-	b.good(req{method: "POST", rpath: "/api/v1/equipos", role: "admin", body: map[string]any{"nombre": "Pasillo", "tipo": "camara",
-		"flujos": []map[string]any{{"tipo": "onvif", "canal": nil, "secreto": "falta", "perfil": "perfil_2"}}}}, &e)
-	if e.Streams[0]["perfil"] != "perfil_2" {
+	b.good(req{method: "POST", rpath: "/api/v1/devices", role: "admin", body: map[string]any{"name": "Pasillo", "type": "camera",
+		"streams": []map[string]any{{"type": "onvif", "channel": nil, "secret": "missing", "profile": "perfil_2"}}}}, &e)
+	if e.Streams[0]["profile"] != "perfil_2" {
 		t.Fatalf("%+v", e)
 	}
-	w := b.ask(req{method: "POST", rpath: "/api/v1/equipos", role: "admin", body: map[string]any{"nombre": "Garaje", "tipo": "camara",
-		"flujos": []map[string]any{{"tipo": "tapo", "canal": nil, "secreto": "falta"}}}})
+	w := b.ask(req{method: "POST", rpath: "/api/v1/devices", role: "admin", body: map[string]any{"name": "Garaje", "type": "camera",
+		"streams": []map[string]any{{"type": "tapo", "channel": nil, "secret": "missing"}}}})
 	var x struct{ Streams []json.RawMessage }
 	json.Unmarshal(w.Body.Bytes(), &x)
-	if w.Code != 201 || len(x.Streams) != 1 || strings.Contains(string(x.Streams[0]), "ruta") || strings.Contains(string(x.Streams[0]), "perfil") {
+	if w.Code != 201 || len(x.Streams) != 1 || strings.Contains(string(x.Streams[0]), "path") || strings.Contains(string(x.Streams[0]), "profile") {
 		t.Fatal(w.Code, w.Body)
 	}
 }
@@ -42,34 +42,34 @@ func TestTestCamera(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	body := func(ip string) map[string]any {
-		return map[string]any{"ip": ip, "tipo": "onvif", "usuario": "lector", "contrasena": "secreto-camara-prueba"}
+		return map[string]any{"ip": ip, "type": "onvif", "user": "viewer", "password": "secreto-camara-prueba"}
 	}
 	for _, ip := range []string{"8.8.8.8", "10.9.9.9", "127.0.0.1", "192.0.2.0", "192.0.2.255"} {
-		if w := b.ask(req{method: "POST", rpath: "/api/v1/camaras/probar", role: "admin", body: body(ip)}); w.Code != 400 || !strings.Contains(w.Body.String(), "error.camara.ip_fuera") {
+		if w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "admin", body: body(ip)}); w.Code != 400 || !strings.Contains(w.Body.String(), "error.camera.ip_outside") {
 			t.Errorf("%s: %d %s", ip, w.Code, w.Body)
 		}
 	}
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/camaras/probar", role: "admin", body: map[string]any{"ip": "192.0.2.40", "tipo": "rtsp", "ruta": "/s?pwd=x", "usuario": "u", "contrasena": "c"}}); w.Code != 400 || !strings.Contains(w.Body.String(), "error.equipo.ruta_clave") {
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "admin", body: map[string]any{"ip": "192.0.2.40", "type": "rtsp", "path": "/s?pwd=x", "user": "u", "password": "c"}}); w.Code != 400 || !strings.Contains(w.Body.String(), "error.device.path_with_secret") {
 		t.Error(w.Code, w.Body)
 	}
 	if len(b.re.testedOne) != 0 {
 		t.Fatal("se probó fuera de la casa o con la clave en la ruta", b.re.testedOne)
 	}
-	b.re.test = home.Result{Reason: "credencial", Profiles: []home.TestProfile{}, Basic: true}
+	b.re.test = home.Result{Reason: "credential", Profiles: []home.TestProfile{}, Basic: true}
 	var r struct {
 		Ok, Basic bool
 		Reason    *string
 		Texts     map[string]struct{ Key string }
 	}
-	w := b.ask(req{method: "POST", rpath: "/api/v1/camaras/probar", role: "admin", body: body("192.0.2.40")})
+	w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "admin", body: body("192.0.2.40")})
 	json.Unmarshal(w.Body.Bytes(), &r)
-	if w.Code != 200 || r.Ok || !r.Basic || r.Reason == nil || *r.Reason != "La cámara no aceptó el usuario o la contraseña" || r.Texts["motivo"].Key != "camara.prueba.credencial" {
+	if w.Code != 200 || r.Ok || !r.Basic || r.Reason == nil || *r.Reason != "La cámara no aceptó el usuario o la contraseña" || r.Texts["reason"].Key != "camera.test.credential" {
 		t.Fatal(w.Code, w.Body)
 	}
 	if strings.Contains(w.Body.String(), "secreto-camara-prueba") || len(b.re.testedOne) != 1 || b.re.testedOne[0].Password != "secreto-camara-prueba" {
 		t.Fatal(w.Body, b.re.testedOne)
 	}
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/camaras/probar", role: "lector", body: body("192.0.2.40")}); w.Code != 403 {
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "viewer", body: body("192.0.2.40")}); w.Code != 403 {
 		t.Error(w.Code)
 	}
 }
@@ -80,8 +80,8 @@ func TestTestAToTime(t *testing.T) {
 	b.fill()
 	underTest.Lock()
 	defer underTest.Unlock()
-	w := b.ask(req{method: "POST", rpath: "/api/v1/camaras/probar", role: "admin", body: map[string]any{"ip": "192.0.2.40", "tipo": "onvif", "usuario": "u", "contrasena": "c"}})
-	if w.Code != 429 || !strings.Contains(w.Body.String(), "error.camara.probar_uno") {
+	w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "admin", body: map[string]any{"ip": "192.0.2.40", "type": "onvif", "user": "u", "password": "c"}})
+	if w.Code != 429 || !strings.Contains(w.Body.String(), "error.camera.test_one") {
 		t.Fatal(w.Code, w.Body)
 	}
 }
@@ -91,11 +91,11 @@ func TestDiscoveredCameras(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	var e struct{ Id string }
-	b.good(req{method: "POST", rpath: "/api/v1/equipos", role: "admin", body: map[string]any{"nombre": "Patio", "tipo": "camara",
-		"interfaces": []any{map[string]any{"mac": mac(70), "modoIp": "fija", "ipEsperada": "192.0.2.40"}}}}, &e)
+	b.good(req{method: "POST", rpath: "/api/v1/devices", role: "admin", body: map[string]any{"name": "Patio", "type": "camera",
+		"interfaces": []any{map[string]any{"mac": mac(70), "ipMode": "fixed", "expectedIp": "192.0.2.40"}}}}, &e)
 	now := time.Now().UTC().Truncate(time.Second)
 	b.re.wsd = wsd.Result{Asked: now, Cameras: []wsd.Camera{{IP: "192.0.2.40", Port: 80, Name: "Camara patio", Seen: now}, {IP: "192.0.2.41", Port: 8000, Hardware: "IPC-EJ", Seen: now}}}
-	for _, p := range []req{{method: "GET", rpath: "/api/v1/camaras/descubiertas", role: "admin"}, {method: "POST", rpath: "/api/v1/camaras/descubrir", role: "admin"}} {
+	for _, p := range []req{{method: "GET", rpath: "/api/v1/cameras/descubiertas", role: "admin"}, {method: "POST", rpath: "/api/v1/cameras/discover", role: "admin"}} {
 		var r struct {
 			When *time.Time
 			Data []struct {
@@ -114,7 +114,7 @@ func TestDiscoveredCameras(t *testing.T) {
 		When *time.Time
 		Data []any
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/camaras/descubiertas", role: "admin"}, &r)
+	b.good(req{method: "GET", rpath: "/api/v1/cameras/descubiertas", role: "admin"}, &r)
 	if r.When != nil || r.Data == nil {
 		t.Errorf("%+v", r)
 	}

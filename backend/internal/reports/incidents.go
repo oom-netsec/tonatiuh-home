@@ -116,7 +116,7 @@ type ctxData struct {
 	config  []ConfigChange
 }
 
-func readMessages(messages []syslogd.Message) (in []link, restarts []int64, outside []link) {
+func readMessages(messages []syslogd.Message) (en []link, restarts []int64, outside []link) {
 	for _, m := range messages {
 		ts := m.When().Unix()
 		fromSwitch := m.Device == reading.Main // los de otro switch no son del principal, aunque digan lo mismo
@@ -124,11 +124,11 @@ func readMessages(messages []syslogd.Message) (in []link, restarts []int64, outs
 		case m.Cisco == "LINK-3-UPDOWN" && !fromSwitch, m.Cisco == "SYS-5-RESTART" && !fromSwitch:
 		case m.Cisco == "LINK-3-UPDOWN":
 			if x := syslogLink.FindStringSubmatch(m.Text); x != nil {
-				state := "abajo"
+				state := "down"
 				if x[2] == "up" {
-					state = "arriba"
+					state = "up"
 				}
-				in = append(in, link{ts, "Gi" + x[1], state})
+				en = append(en, link{ts, "Gi" + x[1], state})
 			}
 		case m.Cisco == "SYS-5-RESTART":
 			restarts = append(restarts, ts)
@@ -156,13 +156,13 @@ func (b Base) Incidents(ctx context.Context, days int, ports []reading.Port, mes
 	var restarts []int64
 	var outside []link
 	c.links, restarts, outside = readMessages(messages)
-	ev, err := b.S.Events(ctx, series.EventsFilter{Since: since, Until: b.now(), Types: []string{"puerto"}, Ascending: true})
+	ev, err := b.S.Events(ctx, series.EventsFilter{Since: since, Until: b.now(), Types: []string{"port"}, Ascending: true})
 	if err != nil {
 		return nil, err
 	}
 	for _, e := range ev {
-		de, a := text(e.De), text(e.A)
-		if !(de == "arriba" && a == "abajo" || de == "abajo" && a == "arriba") {
+		de, a := text(e.From), text(e.A)
+		if !(de == "up" && a == "down" || de == "down" && a == "up") {
 			continue
 		}
 		if !slices.ContainsFunc(c.links, func(x link) bool {
@@ -171,7 +171,7 @@ func (b Base) Incidents(ctx context.Context, days int, ports []reading.Port, mes
 			c.links = append(c.links, link{e.TS, e.Object, a})
 		}
 	}
-	slices.SortStableFunc(c.links, func(x, and link) int { return int(x.ts - and.ts) })
+	slices.SortStableFunc(c.links, func(x, y link) int { return int(x.ts - y.ts) })
 	d, err := c.triggers(ctx, since, restarts, outside)
 	if err != nil {
 		return nil, err
@@ -215,12 +215,12 @@ func (c ctxData) triggers(ctx context.Context, since int64, restarts []int64, ou
 	var d []trigger
 	equal := func(t int64) *int64 { return &t }
 	for _, e := range c.links {
-		if e.state != "abajo" {
+		if e.state != "down" {
 			continue
 		}
-		x := trigger{ini: e.ts, typ: "puerto", object: e.port}
+		x := trigger{ini: e.ts, typ: "port", object: e.port}
 		for _, s := range c.links {
-			if s.port == e.port && s.state == "arriba" && s.ts >= e.ts {
+			if s.port == e.port && s.state == "up" && s.ts >= e.ts {
 				x.end = equal(s.ts)
 				break
 			}
@@ -230,7 +230,7 @@ func (c ctxData) triggers(ctx context.Context, since int64, restarts []int64, ou
 	for _, ts := range restarts {
 		d = append(d, trigger{ini: ts, end: equal(ts), typ: "switch"})
 	}
-	ev, err := c.b.S.Events(ctx, series.EventsFilter{Since: since, Until: c.b.now(), Types: []string{"desconecta"}, Ascending: true})
+	ev, err := c.b.S.Events(ctx, series.EventsFilter{Since: since, Until: c.b.now(), Types: []string{"disconnected"}, Ascending: true})
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func (c ctxData) triggers(ctx context.Context, since int64, restarts []int64, ou
 		if n := len(bulk); n > 0 && e.TS-bulk[n-1].ini <= marginS {
 			bulk[n-1].macs[e.Object] = true
 		} else {
-			bulk = append(bulk, trigger{ini: e.TS, end: equal(e.TS), typ: "fijos", macs: map[string]bool{e.Object: true}})
+			bulk = append(bulk, trigger{ini: e.TS, end: equal(e.TS), typ: "fixed", macs: map[string]bool{e.Object: true}})
 		}
 	}
 	for _, m := range bulk {
@@ -251,9 +251,9 @@ func (c ctxData) triggers(ctx context.Context, since int64, restarts []int64, ou
 		}
 	}
 	for _, f := range outside {
-		d = append(d, trigger{ini: f.ts, end: equal(f.ts), typ: "ap_fuera", object: f.port})
+		d = append(d, trigger{ini: f.ts, end: equal(f.ts), typ: "ap_away", object: f.port})
 	}
-	tr, err := c.b.S.Metric(ctx, "net.proveedor_falla", since, c.b.now()+1)
+	tr, err := c.b.S.Metric(ctx, "net.provider_outage", since, c.b.now()+1)
 	if err != nil {
 		return nil, err
 	}
@@ -270,7 +270,7 @@ func (c ctxData) triggers(ctx context.Context, since int64, restarts []int64, ou
 		d = append(d, x)
 	}
 	d = slices.DeleteFunc(d, func(x trigger) bool { return x.ini < since })
-	slices.SortStableFunc(d, func(x, and trigger) int { return int(x.ini - and.ini) })
+	slices.SortStableFunc(d, func(x, y trigger) int { return int(x.ini - y.ini) })
 	return d, nil
 }
 
@@ -312,21 +312,21 @@ func (c ctxData) incident(ctx context.Context, g group) (Incident, error) {
 	for _, x := range g.d {
 		types[x.typ] = true
 		switch x.typ {
-		case "puerto":
+		case "port":
 			outages++
 			if !slices.Contains(down, x.object) {
 				down = append(down, x.object)
 			}
-		case "fijos":
+		case "fixed":
 			for m := range x.macs {
 				gone[m] = true
 			}
-		case "ap_fuera":
+		case "ap_away":
 			outside = append(outside, x.object)
 		}
 	}
 	for _, e := range c.links {
-		if a <= e.ts && e.ts <= z && e.state == "arriba" && !slices.Contains(down, e.port) {
+		if a <= e.ts && e.ts <= z && e.state == "up" && !slices.Contains(down, e.port) {
 			flaps = append(flaps, e.port)
 		}
 	}
@@ -334,7 +334,7 @@ func (c ctxData) incident(ctx context.Context, g group) (Incident, error) {
 	flaps = slices.Compact(flaps)
 	var changes []Action
 	for _, x := range c.actions {
-		if a <= x.TS && x.TS <= z && slices.Contains(down, x.Port) && slices.Contains([]string{"apagar", "bounce", "poe_apagar", "poe_reiniciar", "probar_cable"}, x.Action) {
+		if a <= x.TS && x.TS <= z && slices.Contains(down, x.Port) && slices.Contains([]string{"off", "bounce", "poe_off", "poe_restart", "cable_test"}, x.Action) {
 			changes = append(changes, x)
 		}
 	}
@@ -348,10 +348,10 @@ func (c ctxData) incident(ctx context.Context, g group) (Incident, error) {
 	switch {
 	case types["switch"]:
 		r.Cause, r.Title, r.Why = "switch", "Se reinició el switch", "El switch avisó que arrancó de nuevo."
-		tt, tp = texts.T("incidente.switch.titulo"), texts.T("incidente.switch.porque")
+		tt, tp = texts.T("incident.switch.title"), texts.T("incident.switch.why")
 	case len(changes) > 0:
-		r.Cause, r.Title = "cambio", "Cambio hecho desde Tonatiuh en "+c.name(changes[0].Port)
-		tt, tp = texts.T("incidente.cambio.titulo", "puerto", c.ports(changes[0].Port)), texts.T("incidente.cambio.porque", "accion", changes[0].Action)
+		r.Cause, r.Title = "change", "Cambio hecho desde Tonatiuh en "+c.name(changes[0].Port)
+		tt, tp = texts.T("incident.change.title", "port", c.ports(changes[0].Port)), texts.T("incident.change.why", "action", changes[0].Action)
 		r.Why = "En la bitácora hay «" + orders.Name(changes[0].Action) + "» en ese puerto a esa hora."
 	case apOnly:
 		n := make([]string, len(down))
@@ -359,51 +359,51 @@ func (c ctxData) incident(ctx context.Context, g group) (Incident, error) {
 			n[i] = c.aps[p]
 		}
 		r.Cause, r.Title, r.Why = "ap", "Se cayó el AP "+strings.Join(n, ", ")+times, "Solo se cayó el puerto del AP: el AP, su PoE o su cable."
-		tt, tp = texts.T("incidente.ap.titulo", "aps", n, "n", outages), texts.T("incidente.ap.porque")
+		tt, tp = texts.T("incident.ap.title", "aps", n, "n", outages), texts.T("incident.ap.why")
 	case len(gone) > 0 && len(down) > 0:
-		r.Cause, r.Title = "luz", "Probable corte de luz"
-		tt, tp = texts.T("incidente.luz.titulo"), texts.T("incidente.luz.porque", "caidos", c.ports(down...), "n", len(gone))
+		r.Cause, r.Title = "light", "Probable corte de luz"
+		tt, tp = texts.T("incident.light.title"), texts.T("incident.light.why", "down", c.ports(down...), "n", len(gone))
 		r.Why = fmt.Sprintf("Se cayó %s y a la vez se fueron %d equipos fijos del Wi-Fi.", c.names(down), len(gone))
 	case len(down) == 1:
-		r.Cause, r.Title = "puerto", "Se cayó solo "+c.name(down[0])+times
-		tt, tp = texts.T("incidente.puerto.titulo", "puerto", c.ports(down[0]), "n", outages), texts.T("incidente.puerto.porque")
+		r.Cause, r.Title = "port", "Se cayó solo "+c.name(down[0])+times
+		tt, tp = texts.T("incident.port.title", "port", c.ports(down[0]), "n", outages), texts.T("incident.port.why")
 		r.Why = "El resto de la red siguió. Lo más probable: ese equipo se reinició o perdió corriente, o su cable falla."
 	case len(down) > 0:
-		r.Cause, r.Title = "varios", "Se cayeron "+c.names(down)
-		tt, tp = texts.T("incidente.varios.titulo", "puertos", c.ports(down...)), texts.T("incidente.varios.porque")
+		r.Cause, r.Title = "several", "Se cayeron "+c.names(down)
+		tt, tp = texts.T("incident.several.title", "ports", c.ports(down...)), texts.T("incident.several.why")
 		r.Why = "Varios puertos, pero los equipos fijos del Wi-Fi siguieron: corriente de esos equipos o sus cables."
 	case len(gone) > 0:
-		r.Cause, r.Title = "fijos", fmt.Sprintf("Se fueron %d equipos fijos del Wi-Fi a la vez", len(gone))
-		tt, tp = texts.T("incidente.fijos.titulo", "n", len(gone)), texts.T("incidente.fijos.porque")
+		r.Cause, r.Title = "fixed", fmt.Sprintf("Se fueron %d equipos fijos del Wi-Fi a la vez", len(gone))
+		tt, tp = texts.T("incident.fixed.title", "n", len(gone)), texts.T("incident.fixed.why")
 		r.Why = "Ningún puerto se cayó: luz en parte de la casa, o un problema del Wi-Fi."
 	case types["internet"]:
 		r.Cause, r.Title, r.Why = "internet", "Sin internet", "El módem respondía pero internet no: lo más probable es Proveedor."
-		tt, tp = texts.T("incidente.internet.titulo"), texts.T("incidente.internet.porque")
+		tt, tp = texts.T("incident.internet.title"), texts.T("incident.internet.why")
 	default:
 		slices.Sort(outside)
 		outside = slices.Compact(outside)
-		r.Cause, r.Title = "ap_fuera", "El AP "+strings.Join(outside, ", ")+" se desconectó del EWC"
-		tt, tp = texts.T("incidente.ap_fuera.titulo", "aps", outside), texts.T("incidente.ap_fuera.porque")
+		r.Cause, r.Title = "ap_away", "El AP "+strings.Join(outside, ", ")+" se desconectó del EWC"
+		tt, tp = texts.T("incident.ap_away.title", "aps", outside), texts.T("incident.ap_away.why")
 		r.Why = "Su puerto no se cayó: el AP se reinició o perdió contacto con el controlador."
 	}
 	if len(flaps) > 0 && len(down) > 0 {
 		r.Why += " Después rebotó " + c.names(flaps) + "."
-		r.Texts = texts.Texts{"titulo": tt, "porque.0": tp, "porque.1": texts.T("incidente.rebotes", "puertos", c.ports(flaps...))}
+		r.Texts = texts.Texts{"title": tt, "why.0": tp, "why.1": texts.T("incident.flaps", "ports", c.ports(flaps...))}
 	} else {
-		r.Texts = texts.Texts{"titulo": tt, "porque": tp}
+		r.Texts = texts.Texts{"title": tt, "why": tp}
 	}
 	return r, c.timeline(ctx, &r, g, a, z, changes)
 }
 
 func (c ctxData) timeline(ctx context.Context, r *Incident, g group, a, z int64, changes []Action) error {
 	set := func(ts int64, t, f string, x texts.Text) {
-		r.Timeline = append(r.Timeline, Line{ts, t, f, texts.Texts{"texto": x}})
+		r.Timeline = append(r.Timeline, Line{ts, t, f, texts.Texts{"text": x}})
 	}
 	for _, e := range c.links {
 		if a <= e.ts && e.ts <= z {
-			x := texts.T("incidente.linea.enlace_arriba", "puerto", c.ports(e.port))
-			if e.state == "abajo" {
-				x = texts.T("incidente.linea.enlace_abajo", "puerto", c.ports(e.port))
+			x := texts.T("incident.timeline.link_up", "port", c.ports(e.port))
+			if e.state == "down" {
+				x = texts.T("incident.timeline.link_down", "port", c.ports(e.port))
 			}
 			set(e.ts, c.name(e.port)+" "+e.state, "switch", x)
 		}
@@ -411,42 +411,42 @@ func (c ctxData) timeline(ctx context.Context, r *Incident, g group, a, z int64,
 	for _, x := range g.d {
 		switch x.typ {
 		case "switch":
-			set(x.ini, "El switch arrancó", "switch", texts.T("incidente.linea.switch"))
-		case "ap_fuera":
-			set(x.ini, "El AP "+x.object+" dejó el EWC", "ewc", texts.T("incidente.linea.ap_fuera", "ap", x.object))
+			set(x.ini, "El switch arrancó", "switch", texts.T("incident.timeline.switch"))
+		case "ap_away":
+			set(x.ini, "El AP "+x.object+" dejó el EWC", "ewc", texts.T("incident.timeline.ap_away", "ap", x.object))
 		case "internet":
-			set(x.ini, "Sin internet, el módem responde", "internet", texts.T("incidente.linea.internet"))
+			set(x.ini, "Sin internet, el módem responde", "internet", texts.T("incident.timeline.internet"))
 		}
 	}
-	ev, err := c.b.S.Events(ctx, series.EventsFilter{Since: a, Until: z, Types: []string{"conecta", "desconecta"}, Ascending: true})
+	ev, err := c.b.S.Events(ctx, series.EventsFilter{Since: a, Until: z, Types: []string{"connected", "disconnected"}, Ascending: true})
 	if err != nil {
 		return err
 	}
 	for _, e := range ev {
 		if f := c.fixed[e.Object]; f != nil {
-			what, x := "volvió", texts.T("incidente.linea.volvio", "equipo", f.Name)
-			if e.Type == "desconecta" {
-				what, x = "se fue", texts.T("incidente.linea.se_fue", "equipo", f.Name)
+			what, x := "volvió", texts.T("incident.timeline.came_back", "device", f.Name)
+			if e.Type == "disconnected" {
+				what, x = "se fue", texts.T("incident.timeline.went_away", "device", f.Name)
 			}
 			set(e.TS, f.Name+" "+what, "wifi", x)
 		}
 	}
 	for _, m := range c.config {
 		if t := m.When.Unix(); a <= t && t <= z {
-			who, since, x := "alguien", "", texts.T("incidente.linea.config_alguien", "emisor", m.Sender)
+			who, since, x := "someone", "", texts.T("incident.timeline.config_by_someone", "sender", m.Sender)
 			if m.Who != nil {
-				who, x = *m.Who, texts.T("incidente.linea.config", "quien", *m.Who, "emisor", m.Sender)
+				who, x = *m.Who, texts.T("incident.timeline.config", "who", *m.Who, "sender", m.Sender)
 			}
 			if m.Since != nil {
 				since = " desde " + *m.Since
-				x = texts.T("incidente.linea.config_desde", "quien", who, "emisor", m.Sender, "desde", *m.Since)
+				x = texts.T("incident.timeline.config_since", "who", who, "sender", m.Sender, "since", *m.Since)
 			}
 			set(t, who+" cambió la configuración de "+m.Sender+since, "syslog", x)
 		}
 	}
 	for _, x := range changes {
-		set(x.TS, x.Who+": "+orders.Name(x.Action)+" "+x.Port, "bitácora", texts.T("incidente.linea.accion", "quien", x.Who, "accion", x.Action, "puerto", x.Port))
+		set(x.TS, x.Who+": "+orders.Name(x.Action)+" "+x.Port, "auditLog", texts.T("incident.timeline.action", "who", x.Who, "action", x.Action, "port", x.Port))
 	}
-	slices.SortStableFunc(r.Timeline, func(x, and Line) int { return int(x.TS - and.TS) })
+	slices.SortStableFunc(r.Timeline, func(x, y Line) int { return int(x.TS - y.TS) })
 	return nil
 }

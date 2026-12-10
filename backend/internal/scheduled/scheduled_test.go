@@ -54,10 +54,10 @@ func (e *executor) Request(_ context.Context, method, rpath string, data, destin
 		*destination.(*orders.Permission) = x.Permission
 		return nil
 	case orders.Occasion:
-		id := strings.TrimSuffix(strings.TrimPrefix(rpath, "/permisos/"), "/correr")
+		id := strings.TrimSuffix(strings.TrimPrefix(rpath, "/permissions/"), "/run")
 		p, there := e.permissions[id]
 		if !there {
-			return fault.NotFound("Ese cambio programado no existe").T("error.programada.no_existe")
+			return fault.NotFound("Ese cambio programado no existe").T("error.scheduledChange.not_found")
 		}
 		if e.err != nil {
 			return e.err
@@ -66,12 +66,12 @@ func (e *executor) Request(_ context.Context, method, rpath string, data, destin
 		*destination.(*orders.State) = orders.State{ID: x.ID, Action: p.Action, Port: &p.Port, Phase: orders.InProgress, Start: e.now()}
 		return nil
 	}
-	if x, is := data.(orders.Plan); is {
+	if x, es := data.(orders.Plan); es {
 		*destination.(*orders.PlanState) = orders.PlanState{ID: x.ID, Port: x.Port, Phase: orders.InProgress, Start: e.now()}
 		return nil
 	}
 	if method == "DELETE" {
-		delete(e.permissions, strings.TrimPrefix(rpath, "/permisos/"))
+		delete(e.permissions, strings.TrimPrefix(rpath, "/permissions/"))
 		return nil
 	}
 	switch d := destination.(type) {
@@ -80,9 +80,9 @@ func (e *executor) Request(_ context.Context, method, rpath string, data, destin
 			*d = append(*d, p)
 		}
 	case *orders.PlanState:
-		*d = orders.PlanState{ID: strings.TrimPrefix(rpath, "/planes/"), Port: "Gi0/8", Phase: orders.InProgress}
+		*d = orders.PlanState{ID: strings.TrimPrefix(rpath, "/plans/"), Port: "Gi0/8", Phase: orders.InProgress}
 	case *orders.State:
-		*d = orders.State{ID: strings.TrimPrefix(rpath, "/acciones/"), Action: "bounce", Phase: e.phase, Detail: "quedó abajo"}
+		*d = orders.State{ID: strings.TrimPrefix(rpath, "/actions/"), Action: "bounce", Phase: e.phase, Detail: "quedó abajo"}
 	}
 	return nil
 }
@@ -163,7 +163,7 @@ func (x *bench) create(c scheduler.When) string {
 
 func (x *bench) one(id string) Scheduled {
 	x.t.Helper()
-	p, err := x.s.A(ctx, id)
+	p, err := x.s.Una(ctx, id)
 	if err != nil {
 		x.t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func (x *bench) last(id string) string {
 	if len(p.Runs) == 0 {
 		return ""
 	}
-	return p.Runs[0].Result + " " + p.Runs[0].Texts["motivo"].Key
+	return p.Runs[0].Result + " " + p.Runs[0].Texts["reason"].Key
 }
 
 func (x *bench) waitTime(id, want string) {
@@ -207,8 +207,8 @@ func (x *bench) trace() string {
 }
 
 var (
-	wings4   = scheduler.When{Type: "una", Date: "2026-12-02", Hour: "04:00"}
-	everyDay = scheduler.When{Type: "semanal", Hour: "04:00", Days: []string{"domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"}}
+	wings4   = scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"}
+	everyDay = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}}
 	inPoint  = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	notOff   = "no_se_hizo programada.no.apagado"
 	notClock = "no_se_hizo programada.no.reloj"
@@ -332,7 +332,7 @@ func TestDeathToHalf(t *testing.T) {
 	for name, c := range map[string]struct {
 		phase string // de la acción guardada; vacía: nunca se pidió
 		want  string
-	}{"sin pedir": {"", notOff}, "ya hecha": {orders.Done, "hecha programada.hecha"}, "corriendo": {orders.InProgress, "hecha programada.hecha"}} {
+	}{"sin pedir": {phase: "", want: notOff}, "ya hecha": {phase: orders.Done, want: "hecha programada.hecha"}, "running": {phase: orders.InProgress, want: "hecha programada.hecha"}} {
 		t.Run(name, func(t *testing.T) {
 			x := newer(t)
 			id, action := x.create(wings4), "0197a000-0000-7000-8000-000000000009"
@@ -345,7 +345,7 @@ func TestDeathToHalf(t *testing.T) {
 			}
 			if c.phase != "" {
 				if err := x.b.Tx(ctx, func(tx db.Querier) error {
-					_, err := tx.ExecContext(ctx, "INSERT INTO acciones (id, accion, puerto, fase, detalle, inicio, quien, desde) VALUES (?,'bounce','Gi0/9',?,'',?,'jefe','')", action, c.phase, x.now().Unix())
+					_, err := tx.ExecContext(ctx, "INSERT INTO actions (id, action, port, phase, detail, start, who, since) VALUES (?,'bounce','Gi0/9',?,'',?,'jefe','')", action, c.phase, x.now().Unix())
 					return err
 				}); err != nil {
 					t.Fatal(err)
@@ -373,35 +373,37 @@ func TestRevalidates(t *testing.T) {
 		f    func(*bench)
 		want string
 	}{
-		"ya no es admin": {func(x *bench) { x.adm = func(string) bool { return false } }, "no_se_hizo programada.no.usuario"},
-		"protegido": {func(x *bench) {
-			x.e.err = fault.Forbidden("puerto", "x").T("error.programada.puerto", "puerto", "Gi0/9")
-		}, "no_se_hizo programada.no.protegido"},
-		"cambió":             {func(x *bench) { x.e.err = fault.Conflict("cambio", "x").T("programada.no.cambio", "puerto", "Gi0/9") }, "no_se_hizo programada.no.cambio"},
-		"ocupado":            {func(x *bench) { x.e.err = fault.Conflict("ocupado", "x").T("error.accion.falta_puerto") }, "no_se_hizo programada.no.ocupado"},
-		"sin PIN":            {func(x *bench) { x.e.err = fault.NotAvailable("ejecutor", "x").T("error.ejecutor.sin_pin") }, "no_se_hizo programada.no.pin"},
-		"reloj del ejecutor": {func(x *bench) { x.e.err = fault.Conflict("reloj", "x").T("error.programada.reloj") }, notClock},
-		"sin permiso":        {func(x *bench) { clear(x.e.permissions) }, "no_se_hizo programada.no.permiso"},
-		"switch mudo":        {func(x *bench) { x.e.err = fault.Device("x").T("error.switch.no_contesta", "motivo", "x") }, "fallo programada.fallo.sin_contestar"},
-		"sin PoE":            {func(x *bench) { x.e.err = fault.Invalid("puerto", "x").T("error.accion.sin_poe", "puerto", "Gi0/9") }, "no_se_hizo programada.no.estado"},
-		"ejecutor caído":     {func(x *bench) { x.e.down = signing.ErrNoService }, "no_se_hizo programada.no.estado"},
-		"PIN cambiado":       {func(x *bench) { x.e.err = fault.Conflict("cambio", "x").T("programada.no.pin_cambio") }, "no_se_hizo programada.no.pin_cambio"},
-		"plan corriendo en otro puerto": {func(x *bench) {
+		"ya no es admin": {f: func(x *bench) { x.adm = func(string) bool { return false } }, want: "no_se_hizo programada.no.usuario"},
+		"protected": {f: func(x *bench) {
+			x.e.err = fault.Forbidden("port", "x").T("error.scheduledChange.port", "port", "Gi0/9")
+		}, want: "no_se_hizo programada.no.protegido"},
+		"cambió": {f: func(x *bench) {
+			x.e.err = fault.Conflict("change", "x").T("scheduledChange.skipped.change", "port", "Gi0/9")
+		}, want: "no_se_hizo programada.no.cambio"},
+		"busy":               {f: func(x *bench) { x.e.err = fault.Conflict("busy", "x").T("error.action.missing_port") }, want: "no_se_hizo programada.no.ocupado"},
+		"sin PIN":            {f: func(x *bench) { x.e.err = fault.NotAvailable("executor", "x").T("error.executor.no_pin") }, want: "no_se_hizo programada.no.pin"},
+		"reloj del ejecutor": {f: func(x *bench) { x.e.err = fault.Conflict("clock", "x").T("error.scheduledChange.clock") }, want: notClock},
+		"sin permiso":        {f: func(x *bench) { clear(x.e.permissions) }, want: "no_se_hizo programada.no.permiso"},
+		"switch mudo":        {f: func(x *bench) { x.e.err = fault.Device("x").T("error.switch.not_answering", "reason", "x") }, want: "fallo programada.fallo.sin_contestar"},
+		"sin PoE":            {f: func(x *bench) { x.e.err = fault.Invalid("port", "x").T("error.action.no_poe", "port", "Gi0/9") }, want: "no_se_hizo programada.no.estado"},
+		"ejecutor caído":     {f: func(x *bench) { x.e.down = signing.ErrNoService }, want: "no_se_hizo programada.no.estado"},
+		"PIN cambiado":       {f: func(x *bench) { x.e.err = fault.Conflict("change", "x").T("scheduledChange.skipped.pin_change") }, want: "no_se_hizo programada.no.pin_cambio"},
+		"plan corriendo en otro puerto": {f: func(x *bench) {
 			v := "PC"
 			if _, err := x.s.ac.RunPlan(ctx, actions.Apply, "482913", "jefe", "192.0.2.9", false, func() (actions.Request, error) {
 				return actions.Request{Plan: actions.Plan{ID: ids.New(), Port: "Gi0/8", Template: "pc", Who: "jefe", Start: x.now(), Copy: []string{}, Reverse: []string{},
-					Lines: []actions.PlanLine{{Step: templates.Step{ID: "descripcion", Action: "descripcion", Value: &v, Command: "description PC"}, Result: orders.Pending}}},
-					Changes: []orders.PlanChange{{Line: "descripcion", Action: "descripcion", Value: &v}}}, nil
+					Lines: []actions.PlanLine{{Step: templates.Step{ID: "description", Action: "description", Value: &v, Command: "description PC"}, Result: orders.Pending}}},
+					Changes: []orders.PlanChange{{Line: "description", Action: "description", Value: &v}}}, nil
 			}); err != nil {
 				x.t.Fatal(err)
 			}
-		}, "no_se_hizo programada.no.ocupado"},
-		"plan abierto": {func(x *bench) {
+		}, want: "no_se_hizo programada.no.ocupado"},
+		"plan abierto": {f: func(x *bench) {
 			_ = x.b.Tx(ctx, func(tx db.Querier) error {
-				_, err := tx.ExecContext(ctx, "INSERT INTO ajustes VALUES ('plan Gi0/9', '{\"fase\":\"en_curso\",\"puerto\":\"Gi0/9\"}')")
+				_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES ('plan Gi0/9', '{\"phase\":\"in_progress\",\"port\":\"Gi0/9\"}')")
 				return err
 			})
-		}, "no_se_hizo programada.no.plan"},
+		}, want: "no_se_hizo programada.no.plan"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := newer(t)
@@ -432,7 +434,7 @@ func TestTwoSameToHour(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	a := x.create(wings4)
-	b := x.create(scheduler.When{Type: "una", Date: "2026-12-02", Hour: "04:00"})
+	b := x.create(scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"})
 	x.passes(3 * time.Minute)
 	x.waitTime(a, "hecha programada.hecha")
 	x.waitTime(b, "hecha programada.hecha")
@@ -451,7 +453,7 @@ func TestCancelledInQueue(t *testing.T) {
 		x.e.mu.Unlock()
 		for _, id := range []string{a, b} { // la que está formada
 			if p := x.one(id); p.Active && len(p.Runs) == 0 {
-				if err := x.s.Cancel(ctx, id, "otro", ""); err != nil {
+				if err := x.s.Cancel(ctx, id, "other", ""); err != nil {
 					x.t.Error(err)
 				}
 			}
@@ -530,7 +532,7 @@ func TestCreateToHalfNotLeavesPermission(t *testing.T) {
 	}
 	x.e.noKnow = false
 	if err := x.b.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "CREATE TRIGGER lleno BEFORE INSERT ON ajustes WHEN NEW.clave LIKE 'programada %' BEGIN SELECT RAISE(ABORT, 'disco lleno'); END")
+		_, err := tx.ExecContext(ctx, "CREATE TRIGGER lleno BEFORE INSERT ON settings WHEN NEW.key LIKE 'scheduled_change %' BEGIN SELECT RAISE(ABORT, 'disco lleno'); END")
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -547,7 +549,7 @@ func TestDamagedRowNotStopsScheduler(t *testing.T) {
 	x := newer(t)
 	id := x.create(wings4)
 	if err := x.b.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO ajustes VALUES ('programada rota', '{\"id\":'), ('programada vacia', '{}')")
+		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES ('programada rota', '{\"id\":'), ('programada vacia', '{}')")
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -571,12 +573,12 @@ func TestRevokedPermissionSays(t *testing.T) {
 	p.Revoked = true
 	x.e.permissions[d] = p
 	x.s.match(ctx)
-	if _, m := x.s.NoPermission(d); m == nil || m.Key != "programada.no.pin_cambio" || x.av != av+1 {
+	if _, m := x.s.NoPermission(d); m == nil || m.Key != "scheduledChange.skipped.pin_change" || x.av != av+1 {
 		t.Error(m, x.av)
 	}
 	delete(x.e.permissions, d)
 	x.s.match(ctx)
-	if _, m := x.s.NoPermission(d); m == nil || m.Key != "programada.no.permiso" {
+	if _, m := x.s.NoPermission(d); m == nil || m.Key != "scheduledChange.skipped.permission" {
 		t.Error(m)
 	}
 	if r := x.trace(); !strings.Contains(r, "semanal domingo lunes") || !strings.Contains(r, "Etc/GMT+6") {
@@ -588,21 +590,21 @@ func TestCancel(t *testing.T) {
 	x := newer(t)
 	id := x.create(wings4)
 	x.e.down = signing.ErrNoService
-	if x.s.Cancel(ctx, id, "otro", "192.0.2.8") == nil || !x.one(id).Active {
+	if x.s.Cancel(ctx, id, "other", "192.0.2.8") == nil || !x.one(id).Active {
 		t.Fatal("sin ejecutor no se canceló nada")
 	}
 	x.e.down = nil
-	if err := x.s.Cancel(ctx, id, "otro", "192.0.2.8"); err != nil {
+	if err := x.s.Cancel(ctx, id, "other", "192.0.2.8"); err != nil {
 		t.Fatal(err)
 	}
-	if f := fault.De(x.s.Cancel(ctx, id, "otro", "")); f == nil || f.HTTP != 409 {
+	if f := fault.From(x.s.Cancel(ctx, id, "other", "")); f == nil || f.HTTP != 409 {
 		t.Error("dos veces")
 	}
 	x.passes(3 * time.Minute)
-	if p := x.one(id); p.Cancelled.Who != "otro" || len(p.Runs) != 0 || len(x.e.ran) != 0 || len(x.e.permissions) != 0 || !strings.Contains(x.trace(), "otro|programada: cancelar") {
+	if p := x.one(id); p.Cancelled.Who != "other" || len(p.Runs) != 0 || len(x.e.ran) != 0 || len(x.e.permissions) != 0 || !strings.Contains(x.trace(), "otro|programada: cancelar") {
 		t.Error(p)
 	}
-	if f := fault.De(x.s.Cancel(ctx, "nada", "otro", "")); f == nil || f.HTTP != 404 {
+	if f := fault.From(x.s.Cancel(ctx, "nada", "other", "")); f == nil || f.HTTP != 404 {
 		t.Error("no existe")
 	}
 }
@@ -621,13 +623,13 @@ func TestDifferentPermissionRemoves(t *testing.T) {
 	x := newer(t)
 	id := x.create(everyDay)
 	p := x.e.permissions[id]
-	p.Action = "apagar" // quedó de otra: el ejecutor correría lo que dice su permiso, no lo de aquí
+	p.Action = "off" // quedó de otra: el ejecutor correría lo que dice su permiso, no lo de aquí
 	x.e.permissions[id] = p
 	x.s.match(ctx)
 	if _, remains := x.e.permissions[id]; remains {
 		t.Fatal("el permiso distinto se quita")
 	}
-	if _, m := x.s.NoPermission(id); m == nil || m.Key != "programada.no.permiso" {
+	if _, m := x.s.NoPermission(id); m == nil || m.Key != "scheduledChange.skipped.permission" {
 		t.Error(m)
 	}
 }
@@ -651,7 +653,7 @@ func TestByConfirmNotRunsAndCancels(t *testing.T) {
 	if c := x.one(p.ID); c.ToConfirm || c.Active || c.Cancelled == nil {
 		t.Fatalf("%+v", c)
 	}
-	if _, err := x.s.Confirm(ctx, p.ID, "482913", true, "jefe", "id-jefe", "192.0.2.9"); fault.De(err) == nil || fault.De(err).Code != "no_por_confirmar" {
+	if _, err := x.s.Confirm(ctx, p.ID, "482913", true, "jefe", "id-jefe", "192.0.2.9"); fault.From(err) == nil || fault.From(err).Code != "not_pending_confirmation" {
 		t.Fatal(err)
 	}
 	if len(x.e.permissions) != 0 {
@@ -687,7 +689,7 @@ func TestErrorOfBaseNotIsThatAlreadyNotCan(t *testing.T) {
 func TestConfirmActiveANotTouchesToExecutor(t *testing.T) {
 	x := newer(t)
 	id := x.create(everyDay)
-	if _, err := x.s.Confirm(ctx, id, "482913", true, "jefe", "id-jefe", "192.0.2.9"); fault.De(err) == nil || fault.De(err).Code != "no_por_confirmar" {
+	if _, err := x.s.Confirm(ctx, id, "482913", true, "jefe", "id-jefe", "192.0.2.9"); fault.From(err) == nil || fault.From(err).Code != "not_pending_confirmation" {
 		t.Fatal(err)
 	}
 	x.e.mu.Lock()

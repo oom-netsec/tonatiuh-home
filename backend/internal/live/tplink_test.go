@@ -14,8 +14,8 @@ func TestPortOfTplink(t *testing.T) {
 	x := newer(t)
 	hp := mac(7) // la HP del inventario, con la IP fija 192.0.2.7
 	sw := reading.SwitchData{Ports: []reading.Port{
-		{Port: "Gi0/1", State: "arriba", Neighbor: &reading.CDPNeighbor{Name: "otro-switch"}, MACs: []reading.MACPort{{MAC: hp}}}, // un enlace: no cuenta
-		{Port: "Gi0/5", State: "arriba", MACs: []reading.MACPort{{MAC: hp}, {MAC: mac(41)}}}}}
+		{Port: "Gi0/1", State: "up", Neighbor: &reading.CDPNeighbor{Name: "otro-switch"}, MACs: []reading.MACPort{{MAC: hp}}}, // un enlace: no cuenta
+		{Port: "Gi0/5", State: "up", MACs: []reading.MACPort{{MAC: hp}, {MAC: mac(41)}}}}}
 	x.sends(reading.Switch, sw)
 	if p := x.v.TplinkPort(); p != "" {
 		t.Fatal("sin lectura del TP-Link:", p)
@@ -32,18 +32,18 @@ func TestPortOfTplink(t *testing.T) {
 		t.Fatal("sin moverse cambió el desde:", f.TplinkSince)
 	}
 	x.now = x.now.Add(60e9)
-	x.sends(reading.Switch, reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "arriba", MACs: []reading.MACPort{{MAC: hp}}}}})
+	x.sends(reading.Switch, reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "up", MACs: []reading.MACPort{{MAC: hp}}}}})
 	if f := x.v.Snapshot(); x.v.TplinkPort() != "Gi0/9" || !f.TplinkSince.Equal(x.now) {
 		t.Fatal("movido:", x.v.TplinkPort(), f.TplinkSince)
 	}
 	strange := mac(60) // en la ARP con la IP del TP-Link, pero no es del inventario: no cuenta
 	x.sends(reading.Tplink, reading.TplinkData{IP: "192.0.2.60", Clients: []reading.TplinkClient{}})
-	x.sends(reading.Switch, reading.SwitchData{ARP: map[string]string{strange: "192.0.2.60"}, Ports: []reading.Port{{Port: "Gi0/7", State: "arriba", MACs: []reading.MACPort{{MAC: strange}}}}})
+	x.sends(reading.Switch, reading.SwitchData{ARP: map[string]string{strange: "192.0.2.60"}, Ports: []reading.Port{{Port: "Gi0/7", State: "up", MACs: []reading.MACPort{{MAC: strange}}}}})
 	if p := x.v.TplinkPort(); p != "" {
 		t.Fatal("con una MAC que no es del inventario:", p)
 	}
 	dhcp := mac(11) // del inventario, por DHCP: la ARP dice que tiene la IP
-	x.sends(reading.Switch, reading.SwitchData{ARP: map[string]string{dhcp: "192.0.2.60"}, Ports: []reading.Port{{Port: "Gi0/8", State: "arriba", MACs: []reading.MACPort{{MAC: dhcp}}}}})
+	x.sends(reading.Switch, reading.SwitchData{ARP: map[string]string{dhcp: "192.0.2.60"}, Ports: []reading.Port{{Port: "Gi0/8", State: "up", MACs: []reading.MACPort{{MAC: dhcp}}}}})
 	if p := x.v.TplinkPort(); p != "Gi0/8" {
 		t.Fatal("por la ARP de uno del inventario:", p)
 	}
@@ -57,7 +57,7 @@ func TestPortOfTplink(t *testing.T) {
 func TestPortOfTplinkRetiredWithout(t *testing.T) {
 	m, ip := mac(50), "192.0.2.50"
 	inv := &inventory.Snapshot{Devices: []*inventory.Device{{ID: "r", Stage: inventory.Retired, Interfaces: []inventory.Interface{{MAC: &m, ExpectedIP: &ip}}}}}
-	sw := &reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/4", State: "arriba", MACs: []reading.MACPort{{MAC: m}}}}}
+	sw := &reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/4", State: "up", MACs: []reading.MACPort{{MAC: m}}}}}
 	if p, _ := inferTplink(sw, &reading.TplinkData{IP: ip}, inv); p != "" {
 		t.Fatal(p)
 	}

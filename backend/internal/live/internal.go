@@ -16,12 +16,12 @@ func (v *LiveHub) Internal() http.Handler {
 			signing.Respond(w, err)
 			return
 		}
-		or, err := v.Receive(r.Context(), l)
+		o, err := v.Receive(r.Context(), l)
 		if err != nil {
 			signing.Respond(w, err)
 			return
 		}
-		signing.Respond(w, or)
+		signing.Respond(w, o)
 	})
 	return m
 }

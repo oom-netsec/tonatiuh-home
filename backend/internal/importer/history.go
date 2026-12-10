@@ -30,8 +30,8 @@ var loggingType = map[string]string{"iphone": "telefono", "ipad": "tableta", "la
 // repetir sin duplicar y las muestras van al final, todo o nada: si se corta, se vuelve a correr y termina.
 // La bitácora anterior no se mete a la cadena nueva: queda en su archivo, y un renglón guarda cuántos traía y la huella del archivo.
 func History(ctx context.Context, rpath string, op *db.Base, s *series.Series, inv *inventory.Inventory, bit *auditlog.AuditLog, log *slog.Logger) error {
-	fingerprint, old, already, err := openOld(ctx, rpath, op)
-	if err != nil || already {
+	fingerprint, old, ya, err := openOld(ctx, rpath, op)
+	if err != nil || ya {
 		return err
 	}
 	defer old.Close()
@@ -60,8 +60,8 @@ func History(ctx context.Context, rpath string, op *db.Base, s *series.Series, i
 
 // HistorialHA trae UNA vez las caídas de internet y las velocidades que aún conserve Home Assistant.
 func HAHistory(ctx context.Context, rpath string, op *db.Base, s *series.Series, bit *auditlog.AuditLog, log *slog.Logger) error {
-	fingerprint, old, already, err := openOld(ctx, rpath, op)
-	if err != nil || already {
+	fingerprint, old, ya, err := openOld(ctx, rpath, op)
+	if err != nil || ya {
 		return err
 	}
 	defer old.Close()
@@ -74,11 +74,11 @@ func HAHistory(ctx context.Context, rpath string, op *db.Base, s *series.Series,
 }
 
 // abrirViejo de solo lectura. ya = esa misma copia se importó entera antes.
-func openOld(ctx context.Context, rpath string, op *db.Base) (fingerprint string, old *sql.DB, already bool, err error) {
+func openOld(ctx context.Context, rpath string, op *db.Base) (fingerprint string, old *sql.DB, ya bool, err error) {
 	if fingerprint, err = fingerprintOf(rpath); err != nil {
 		return
 	}
-	if err = op.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM ajustes WHERE clave = ?)", "importado "+fingerprint).Scan(&already); err != nil || already {
+	if err = op.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM ajustes WHERE clave = ?)", "importado "+fingerprint).Scan(&ya); err != nil || ya {
 		return
 	}
 	old, err = sql.Open("sqlite", (&url.URL{Scheme: "file", Opaque: url.PathEscape(rpath), RawQuery: "mode=ro&immutable=1"}).String())
@@ -137,7 +137,7 @@ func registered(ctx context.Context, old *sql.DB, inv *inventory.Inventory) (not
 	}
 	for _, r := range l {
 		if err := register(ctx, r, inv, a, seen); err != nil {
-			if fault.De(err) == nil {
+			if fault.From(err) == nil {
 				return nil, err
 			}
 			notices = append(notices, r.mac+": "+err.Error()) // uno que choca no detiene a los demás; se dice cuál

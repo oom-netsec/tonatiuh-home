@@ -79,18 +79,18 @@ func New() (*Controller, error) {
 func (c *Controller) Close() { _ = c.l.Close() }
 
 // Con el candado.
-func (c *Controller) With(f func(*Controller)) { c.mu.Lock(); defer c.mu.Unlock(); f(c) }
+func (c *Controller) Con(f func(*Controller)) { c.mu.Lock(); defer c.mu.Unlock(); f(c) }
 
 // Poner en su lista (0000.5e00.53ee).
-func (c *Controller) Set(mac string, f Row) { c.With(func(c *Controller) { c.list[mac] = f }) }
+func (c *Controller) Set(mac string, f Row) { c.Con(func(c *Controller) { c.list[mac] = f }) }
 
 // Reiniciar: lo que no se guardó se pierde.
-func (c *Controller) Restart() { c.With(func(c *Controller) { clear(c.list) }) }
+func (c *Controller) Restart() { c.Con(func(c *Controller) { clear(c.list) }) }
 
 // Lista de ahora.
 func (c *Controller) List() map[string]Row {
 	r := map[string]Row{}
-	c.With(func(c *Controller) {
+	c.Con(func(c *Controller) {
 		for k, v := range c.list {
 			r[k] = v
 		}
@@ -100,7 +100,7 @@ func (c *Controller) List() map[string]Row {
 
 // Ordenes que cambian algo, en orden.
 func (c *Controller) Orders() (r []string) {
-	c.With(func(c *Controller) {
+	c.Con(func(c *Controller) {
 		for _, d := range c.Said {
 			if strings.Contains(d, "exclusionlist ") || strings.Contains(d, "deauthenticate") {
 				r = append(r, d)
@@ -113,8 +113,8 @@ func (c *Controller) Orders() (r []string) {
 func (c *Controller) serve(x net.Conn) {
 	defer x.Close()
 	mute := false
-	c.With(func(c *Controller) { c.Connected++; c.Open++; mute = c.Mute })
-	defer c.With(func(c *Controller) { c.Open-- })
+	c.Con(func(c *Controller) { c.Connected++; c.Open++; mute = c.Mute })
+	defer c.Con(func(c *Controller) { c.Open-- })
 	if mute {
 		_, _ = io.Copy(io.Discard, x)
 		return
@@ -165,7 +165,7 @@ func (c *Controller) terminal(t io.ReadWriter) {
 		c.mu.Lock()
 		a := c.Warning
 		c.mu.Unlock()
-		di(a + "EWC-falso" + mode + "#")
+		di(a + "EWC-fake" + mode + "#")
 	}
 	di("\nBienvenido\n")
 	warning()
@@ -179,34 +179,34 @@ func (c *Controller) terminal(t io.ReadWriter) {
 			b = append(b, one[0])
 			continue
 		}
-		or := string(b)
+		o := string(b)
 		b = nil
-		eco := or
-		c.With(func(c *Controller) {
+		eco := o
+		c.Con(func(c *Controller) {
 			if c.OtherEco {
 				eco = "otra cosa"
 			}
 		})
 		di(eco + "\n")
 		exits, cuts, silences := "", false, false
-		c.With(func(c *Controller) {
-			c.Said = append(c.Said, or)
-			cuts = c.Cuts != "" && strings.HasPrefix(or, c.Cuts)
-			if silences = c.Silences != "" && strings.HasPrefix(or, c.Silences); silences && c.Answers > 0 {
+		c.Con(func(c *Controller) {
+			c.Said = append(c.Said, o)
+			cuts = c.Cuts != "" && strings.HasPrefix(o, c.Cuts)
+			if silences = c.Silences != "" && strings.HasPrefix(o, c.Silences); silences && c.Answers > 0 {
 				c.Answers, silences = c.Answers-1, false
 			}
 			if cuts && !c.AlreadyCuts {
 				return
 			}
 			for p, r := range c.Denies {
-				if strings.HasPrefix(or, p) {
+				if strings.HasPrefix(o, p) {
 					exits = r + "\n"
 					return
 				}
 			}
-			exits, mode = c.do(or, mode)
+			exits, mode = c.do(o, mode)
 		})
-		if cuts || mode == "fuera" {
+		if cuts || mode == "outside" {
 			return
 		}
 		if silences {
@@ -222,16 +222,16 @@ func (c *Controller) terminal(t io.ReadWriter) {
 	}
 }
 
-func (c *Controller) do(or, mode string) (string, string) {
+func (c *Controller) do(o, mode string) (string, string) {
 	switch {
-	case mode == "" && or == "terminal length 0":
-	case mode == "" && or == "configure terminal":
+	case mode == "" && o == "terminal length 0":
+	case mode == "" && o == "configure terminal":
 		return "Enter configuration commands, one per line.  End with CNTL/Z.\n", "(config)"
-	case mode == "(config)" && or == "end":
+	case mode == "(config)" && o == "end":
 		return "", ""
-	case mode == "" && or == "exit":
-		return "", "fuera"
-	case mode == "" && or == "show wireless exclusionlist":
+	case mode == "" && o == "exit":
+		return "", "outside"
+	case mode == "" && o == "show wireless exclusionlist":
 		if c.Out != "" {
 			return c.Out, mode
 		}
@@ -240,13 +240,13 @@ func (c *Controller) do(or, mode string) (string, string) {
 			s += fmt.Sprintf("%-17s%-32s%-28s%s\n", m, f.Description, f.Reason, f.Subtracts)
 		}
 		return s, mode
-	case mode == "" && drops.MatchString(or):
-	case mode == "(config)" && blocks.MatchString(or):
-		if m := blocks.FindStringSubmatch(or); !c.Deaf {
+	case mode == "" && drops.MatchString(o):
+	case mode == "(config)" && blocks.MatchString(o):
+		if m := blocks.FindStringSubmatch(o); !c.Deaf {
 			c.list[m[1]] = Row{m[2], "Manually excluded", "N/A"}
 		}
-	case mode == "(config)" && removes.MatchString(or):
-		if m := removes.FindStringSubmatch(or); !c.Deaf {
+	case mode == "(config)" && removes.MatchString(o):
+		if m := removes.FindStringSubmatch(o); !c.Deaf {
 			delete(c.list, m[1])
 		}
 	default:
@@ -284,9 +284,9 @@ func (c *Controller) Secrets(t Testing, d, untouchables string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.With(func(c *Controller) { c.Key, c.User = k, "tonatiuh-wifi" })
+	c.Con(func(c *Controller) { c.Key, c.User = k, "tonatiuh-wifi" })
 	Write(t, d, "ewc_ed25519", string(pem.EncodeToMemory(b)))
-	Write(t, d, "ewc_usuario", "tonatiuh-wifi\n")
+	Write(t, d, "ewc_user", "tonatiuh-wifi\n")
 	Write(t, d, "ewc_host", c.Fingerprint+"\n")
-	Write(t, d, "ewc_intocables.json", untouchables)
+	Write(t, d, "ewc_untouchables.json", untouchables)
 }

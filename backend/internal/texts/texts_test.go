@@ -21,7 +21,7 @@ var servicesBetween = []string{"internal/signing/", "internal/live/", "internal/
 
 // pendientes de mandar: se quitan conforme se hacen. «conector.nosabe.», «conector.campo.» y «conector.secreto.» no son pendientes: la clave se arma con el id o el nombre (conector.TestCadaCampoYSecretoTieneEtiqueta las cubre)
 // (servidor/conectores.go), y contrato.test.mjs comprueba que cada una tenga su conector y su texto.
-var pending = []string{"conector.nosabe.", "conector.campo.", "conector.secreto.", "camara.prueba.", "error.camara.descubrir_tope", "importar.aviso.convertido"} // importar.aviso.convertido: hasta que haya un formato 2. camara.prueba.<motivo> se arma con el motivo
+var pending = []string{"connector.unknowns.", "connector.field.", "connector.secret.", "camera.test.", "error.camera.discover_limit", "import.warning.converted"} // importar.aviso.convertido: hasta que haya un formato 2. camara.prueba.<motivo> se arma con el motivo
 
 // Cada clave del código está en el catálogo con esos datos, cada error que ve una persona lleva la suya, y no hay claves de sobra.
 func TestKeysOfCode(t *testing.T) {
@@ -40,26 +40,26 @@ func TestKeysOfCode(t *testing.T) {
 			rel, _ := filepath.Rel(root, rpath)
 			withKey := map[ast.Node]bool{} // fallo.X(…).T(…)
 			ast.Inspect(a, func(n ast.Node) bool {
-				if l, is := n.(*ast.BasicLit); is && l.Kind == token.STRING {
+				if l, es := n.(*ast.BasicLit); es && l.Kind == token.STRING {
 					if s, _ := strconv.Unquote(l.Value); c[s].Data != nil || c[s].Text != nil {
 						used[s] = true
 					}
 				}
-				x, is := n.(*ast.CallExpr)
-				if !is {
+				x, es := n.(*ast.CallExpr)
+				if !es {
 					return true
 				}
-				f, is := x.Fun.(*ast.SelectorExpr)
-				if !is {
+				f, es := x.Fun.(*ast.SelectorExpr)
+				if !es {
 					return true
 				}
 				if f.Sel.Name == "T" && len(x.Args) > 0 {
-					if and, is := f.X.(*ast.CallExpr); is {
-						withKey[and] = true
+					if y, es := f.X.(*ast.CallExpr); es {
+						withKey[y] = true
 					}
 					reviewCall(t, set, c, x)
 				}
-				if p, is := f.X.(*ast.Ident); is && p.Name == "fallo" && f.Sel.Name != "De" && !withKey[x] && !slices.ContainsFunc(servicesBetween, func(s string) bool { return strings.HasPrefix(filepath.ToSlash(rel), s) }) {
+				if p, es := f.X.(*ast.Ident); es && p.Name == "failed" && f.Sel.Name != "De" && !withKey[x] && !slices.ContainsFunc(servicesBetween, func(s string) bool { return strings.HasPrefix(filepath.ToSlash(rel), s) }) {
 					t.Errorf("%s: fallo.%s sin clave", set.Position(x.Pos()), f.Sel.Name)
 				}
 				return true
@@ -76,9 +76,9 @@ func TestKeysOfCode(t *testing.T) {
 	}
 }
 
-func reviewCall(t *testing.T, set *token.FileSet, c map[string]catalog.In, x *ast.CallExpr) {
-	l, is := x.Args[0].(*ast.BasicLit)
-	if !is {
+func reviewCall(t *testing.T, set *token.FileSet, c map[string]catalog.Entrance, x *ast.CallExpr) {
+	l, es := x.Args[0].(*ast.BasicLit)
+	if !es {
 		return
 	}
 	keyName, _ := strconv.Unquote(l.Value)
@@ -89,7 +89,7 @@ func reviewCall(t *testing.T, set *token.FileSet, c map[string]catalog.In, x *as
 	}
 	var data []string
 	for i := 1; i < len(x.Args); i += 2 {
-		if k, is := x.Args[i].(*ast.BasicLit); is {
+		if k, es := x.Args[i].(*ast.BasicLit); es {
 			s, _ := strconv.Unquote(k.Value)
 			data = append(data, s)
 		}
@@ -105,29 +105,29 @@ func TestReview(t *testing.T) {
 		t    texts.Text
 		good bool
 	}{
-		{texts.T("error.pin.falta"), true},
-		{texts.T("no.existe"), false},
-		{texts.T("error.pin.falta", "de", "más"), false},
-		{texts.T("hallazgo.caidas.que", "n", 3), true},
-		{texts.T("hallazgo.caidas.que", "n", "3"), false},
-		{texts.T("hallazgo.caidas.que", "n", 3.5), false},
-		{texts.T("hallazgo.caidas.que"), false},
-		{texts.T("hallazgo.mac_cambiada.que", "mac", "00:00:5e:00:53:01", "ip", "192.0.2.1"), true},
-		{texts.T("hallazgo.mac_cambiada.que", "mac", "x", "ip", "192.0.2.1"), false},
-		{texts.T("hallazgo.radio_apagada.motivo_que", "motivo", texts.T("radio.dominio", "pais", "MX", "dominio", "-B")), true},
-		{texts.T("hallazgo.radio_apagada.motivo_que", "motivo", texts.T("radio.dominio", "pais", "MX")), false},
-		{texts.T("incidente.varios.titulo", "puertos", []texts.Port{{Port: "Gi0/9"}}), true},
-		{texts.T("incidente.varios.titulo", "puertos", []texts.Port(nil)), false},
-		{texts.T("incidente.cambio.porque", "accion", "bounce"), true},
-		{texts.T("incidente.cambio.porque", "accion", "otra"), false},
-		{texts.T("lugar.visto_hace", "hace", -1), false},
+		{t: texts.T("error.pin.missing"), good: true},
+		{t: texts.T("no.exists"), good: false},
+		{t: texts.T("error.pin.missing", "from", "más"), good: false},
+		{t: texts.T("finding.outages.what", "n", 3), good: true},
+		{t: texts.T("finding.outages.what", "n", "3"), good: false},
+		{t: texts.T("finding.outages.what", "n", 3.5), good: false},
+		{t: texts.T("finding.outages.what"), good: false},
+		{t: texts.T("finding.mac_changed.what", "mac", "00:00:5e:00:53:01", "ip", "192.0.2.1"), good: true},
+		{t: texts.T("finding.mac_changed.what", "mac", "x", "ip", "192.0.2.1"), good: false},
+		{t: texts.T("finding.radio_off.reason_what", "reason", texts.T("radio.domain", "country", "MX", "domain", "-B")), good: true},
+		{t: texts.T("finding.radio_off.reason_what", "reason", texts.T("radio.domain", "country", "MX")), good: false},
+		{t: texts.T("incident.several.title", "ports", []texts.Port{{Port: "Gi0/9"}}), good: true},
+		{t: texts.T("incident.several.title", "ports", []texts.Port(nil)), good: false},
+		{t: texts.T("incident.change.why", "action", "bounce"), good: true},
+		{t: texts.T("incident.change.why", "action", "otra"), good: false},
+		{t: texts.T("location.seen_ago", "ago", -1), good: false},
 	} {
 		if err := catalog.Review(c.t); (err == nil) != c.good {
 			t.Error(i, c.t, err)
 		}
 	}
-	a := texts.Texts{}.With("a", texts.T("error.pin.falta"))
-	if b := a.With("b", texts.T("error.pin.falta")); len(a) != 1 || len(b) != 2 {
+	a := texts.Texts{}.Con("a", texts.T("error.pin.missing"))
+	if b := a.Con("b", texts.T("error.pin.missing")); len(a) != 1 || len(b) != 2 {
 		t.Error(a, b)
 	}
 }

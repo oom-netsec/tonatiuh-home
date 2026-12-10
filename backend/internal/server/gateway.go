@@ -39,14 +39,14 @@ const (
 	maxBody      = 64 << 10
 	maxDiagram   = 512 << 10
 	maxUpload    = 1_500_000 // 1 MB en base64
-	public       = "publico"
+	public       = "public"
 	requestLimit = 100 * time.Second // una copia del switch o del EWC puede tardar
 	bySecond     = 30
 	burst        = 150
 	maxIPs       = 4096
 )
 
-var bodies = map[string]int64{"ponerFondoPiso": background.Max + maxBody, "subirRespaldo": maxUpload, "guardarDiagrama": maxDiagram, "simularImportacion": int64(fileLimit) + maxBody, "importar": int64(fileLimit) + maxBody}
+var bodies = map[string]int64{"setFloorBackground": background.Max + maxBody, "uploadBackup": maxUpload, "saveDiagram": maxDiagram, "simulateImport": int64(fileLimit) + maxBody, "import": int64(fileLimit) + maxBody}
 
 // operacion del contrato.
 type operations struct {
@@ -87,7 +87,7 @@ func readOperations() (map[string]operations, error) {
 	r := map[string]operations{}
 	for rpath, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
-			or := operations{id: strings.ToLower(op.OperationID[:1]) + op.OperationID[1:], // el generador la guarda con mayúscula
+			o := operations{id: strings.ToLower(op.OperationID[:1]) + op.OperationID[1:], // el generador la guarda con mayúscula
 				rpath: &routers.Route{Spec: spec, Server: &openapi3.Server{URL: prefix}, Path: rpath, PathItem: item, Method: method, Operation: op}}
 			list, _ := op.Extensions["x-roles"].([]any)
 			for _, x := range list {
@@ -95,14 +95,14 @@ func readOperations() (map[string]operations, error) {
 				if !slices.Contains([]string{sessions.Admin, sessions.Viewer, sessions.Wall, public}, s) {
 					return nil, fmt.Errorf("%s: rol desconocido", op.OperationID)
 				}
-				or.roles = append(or.roles, s)
+				o.roles = append(o.roles, s)
 			}
 			pin, there := op.Extensions["x-pin"].(bool)
-			if len(or.roles) == 0 || !there {
+			if len(o.roles) == 0 || !there {
 				return nil, fmt.Errorf("%s: sin x-roles o x-pin", op.OperationID)
 			}
-			or.pin = pin
-			r[method+" "+prefix+rpath] = or
+			o.pin = pin
+			r[method+" "+prefix+rpath] = o
 		}
 	}
 	return r, nil
@@ -119,12 +119,12 @@ type routes struct {
 }
 
 func (r *routes) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
-	or, there := r.ops[pattern]
+	o, there := r.ops[pattern]
 	if !there {
 		panic("operación fuera del contrato: " + pattern) // al arrancar, no en marcha
 	}
 	r.n++
-	r.mux.Handle(pattern, r.s.gateway(or, h))
+	r.mux.Handle(pattern, r.s.gateway(o, h))
 }
 
 func (r *routes) ServeHTTP(w http.ResponseWriter, q *http.Request) { r.mux.ServeHTTP(w, q) }
@@ -162,7 +162,7 @@ func (s *Server) handler(routes http.Handler) http.Handler {
 		c := &answered{ResponseWriter: w}
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(requestLimit + 20*time.Second)) // el flujo en vivo pone el suyo
 		h := w.Header()
-		h.Set("X-Id-Peticion", p.id)
+		h.Set("X-Request-Id", p.id)
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
@@ -175,27 +175,27 @@ func (s *Server) handler(routes http.Handler) http.Handler {
 				if x == http.ErrAbortHandler {
 					panic(x)
 				}
-				s.log.Error("pánico", "peticion", p.id, "ruta", r.Pattern, "error", fmt.Sprint(x))
+				s.log.Error("panic", "request", p.id, "path", r.Pattern, "error", fmt.Sprint(x))
 				if c.code == 0 {
-					s.fail(c, r, errors.New("pánico"))
+					s.fail(c, r, errors.New("panic"))
 				}
 			}
-			s.log.Debug("petición", "peticion", p.id, "metodo", r.Method, "ruta", r.Pattern, "codigo", c.code, "ms", time.Since(start).Milliseconds(), "quien", p.ses.User, "ip", p.ip)
+			s.log.Debug("request", "request", p.id, "method", r.Method, "path", r.Pattern, "code", c.code, "ms", time.Since(start).Milliseconds(), "who", p.ses.User, "ip", p.ip)
 		}()
 		if err := func() error {
 			if !s.allowedHost(r.Host) {
-				return fault.Forbidden("host", "Nombre de servidor no permitido").T("error.peticion.host")
+				return fault.Forbidden("host", "Nombre de servidor no permitido").T("error.request.host")
 			}
 			if err := origin.Check(r); err != nil {
-				return fault.Forbidden("origen", "Petición de otra página").T("error.peticion.origen")
+				return fault.Forbidden("origin", "Petición de otra página").T("error.request.origin")
 			}
-			if or := r.Header.Get("Origin"); or != "" && r.Method != http.MethodGet {
-				if u, err := url.Parse(or); err != nil || u.Host != r.Host {
-					return fault.Forbidden("origen", "Petición de otra página").T("error.peticion.origen")
+			if o := r.Header.Get("Origin"); o != "" && r.Method != http.MethodGet {
+				if u, err := url.Parse(o); err != nil || u.Host != r.Host {
+					return fault.Forbidden("origin", "Petición de otra página").T("error.request.origin")
 				}
 			}
 			if !s.bound.passes(p.ip) {
-				return fault.TooMany("Demasiadas peticiones").T("error.peticion.demasiadas")
+				return fault.TooMany("Demasiadas peticiones").T("error.request.too_many")
 			}
 			return nil
 		}(); err != nil {
@@ -207,9 +207,9 @@ func (s *Server) handler(routes http.Handler) http.Handler {
 }
 
 // puerta de una operación: sesión → rol → PIN → forma → manejador.
-func (s *Server) gateway(or operations, h http.HandlerFunc) http.Handler {
-	open := slices.Contains(or.roles, public)
-	limit := bodies[or.id]
+func (s *Server) gateway(o operations, h http.HandlerFunc) http.Handler {
+	open := slices.Contains(o.roles, public)
+	limit := bodies[o.id]
 	if limit == 0 {
 		limit = maxBody
 	}
@@ -217,16 +217,16 @@ func (s *Server) gateway(or operations, h http.HandlerFunc) http.Handler {
 		p := de(r.Context())
 		if err := func() error {
 			if !open {
-				if err := s.in(r, p, or); err != nil {
+				if err := s.entrance(r, p, o); err != nil {
 					return err
 				}
 			}
-			return s.shape(r, or, w, limit)
+			return s.shape(r, o, w, limit)
 		}(); err != nil {
 			s.fail(w, r, err)
 			return
 		}
-		if or.id != "eventosVivos" {
+		if o.id != "liveEvents" {
 			ctx, end := context.WithTimeout(r.Context(), requestLimit)
 			defer end()
 			r = r.WithContext(ctx)
@@ -235,50 +235,50 @@ func (s *Server) gateway(or operations, h http.HandlerFunc) http.Handler {
 	})
 }
 
-func (s *Server) in(r *http.Request, p *request, or operations) error {
+func (s *Server) entrance(r *http.Request, p *request, o operations) error {
 	g, err := r.Cookie(cookie)
 	if err != nil {
-		return fault.NoSession("sin_sesion", "Entra primero").T("error.sesion.entra")
+		return fault.NoSession("no_session", "Entra primero").T("error.session.login")
 	}
 	if p.ses, err = s.Sessions.Validate(r.Context(), g.Value); err != nil {
 		return err
 	}
 	p.there = true
-	if !slices.Contains(or.roles, p.ses.Role) {
-		return fault.Forbidden("sin_permiso", "Tu cuenta es de solo lectura").T("error.sesion.solo_lectura")
+	if !slices.Contains(o.roles, p.ses.Role) {
+		return fault.Forbidden("no_permission", "Tu cuenta es de solo lectura").T("error.session.read_only")
 	}
-	if !or.pin {
+	if !o.pin {
 		return nil
 	}
 	pin := r.Header.Get("X-Pin")
 	if pin == "" {
-		return fault.NoSession("pin", "Falta el PIN").T("error.pin.falta")
+		return fault.NoSession("pin", "Falta el PIN").T("error.pin.missing")
 	}
-	if or.id == "ejecutarAccion" || or.id == "aplicarPlan" || or.id == "prenderPlan" || or.id == "deshacerPlan" || or.id == "regresarPlan" || or.id == "darPorBueno" || or.id == "programar" || or.id == "confirmarProgramada" || or.id == "cambiarBloqueoWifi" { // ahí el PIN viaja con la acción: el ejecutor valida antes de contarlo
+	if o.id == "runAction" || o.id == "applyPlan" || o.id == "enablePlanPort" || o.id == "undoPlan" || o.id == "revertPlan" || o.id == "acceptPlan" || o.id == "scheduleChange" || o.id == "confirmScheduledChange" || o.id == "changeWifiBlock" { // ahí el PIN viaja con la acción: el ejecutor valida antes de contarlo
 		return nil
 	}
-	return s.Actions.PIN(r.Context(), pin, p.ses.User, p.ip, or.id, strings.TrimPrefix(r.URL.Path, prefix))
+	return s.Actions.PIN(r.Context(), pin, p.ses.User, p.ip, o.id, strings.TrimPrefix(r.URL.Path, prefix))
 }
 
 // forma valida contra el contrato: parámetros, tipos, límites y cuerpo.
-func (s *Server) shape(r *http.Request, or operations, w http.ResponseWriter, limit int64) error {
+func (s *Server) shape(r *http.Request, o operations, w http.ResponseWriter, limit int64) error {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	if or.rpath.Operation.RequestBody == nil {
+	if o.rpath.Operation.RequestBody == nil {
 		if n, _ := io.CopyN(io.Discard, r.Body, 1); n > 0 {
-			return fault.Invalid("cuerpo", "Esta petición no lleva cuerpo").T("error.peticion.sin_cuerpo")
+			return fault.Invalid("body", "Esta petición no lleva cuerpo").T("error.request.no_body")
 		}
 	}
-	binary := or.rpath.Operation.RequestBody != nil && or.rpath.Operation.RequestBody.Value.Content.Get("application/octet-stream") != nil // 0.2: el fondo de un piso
-	if or.rpath.Operation.RequestBody != nil {
+	binary := o.rpath.Operation.RequestBody != nil && o.rpath.Operation.RequestBody.Value.Content.Get("application/octet-stream") != nil // 0.2: el fondo de un piso
+	if o.rpath.Operation.RequestBody != nil {
 		want := "application/json"
 		if binary {
 			want = "application/octet-stream"
 		}
 		if t, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); !strings.EqualFold(strings.TrimSpace(t), want) {
-			return fault.Invalid("tipo", "Solo JSON").T("error.peticion.solo_json")
+			return fault.Invalid("type", "Solo JSON").T("error.request.json_only")
 		}
 	}
-	if or.id == "importar" || or.id == "simularImportacion" { // before anything decodes it (audit 0.3 N1)
+	if o.id == "import" || o.id == "simulateImport" { // before anything decodes it (audit 0.3 N1)
 		b, err := io.ReadAll(r.Body)
 		var large *http.MaxBytesError
 		if errors.As(err, &large) {
@@ -293,12 +293,12 @@ func (s *Server) shape(r *http.Request, or operations, w http.ResponseWriter, li
 		r.Body = io.NopCloser(bytes.NewReader(b))
 	}
 	rpath := map[string]string{}
-	for _, q := range append(slices.Clone(or.rpath.PathItem.Parameters), or.rpath.Operation.Parameters...) {
+	for _, q := range append(slices.Clone(o.rpath.PathItem.Parameters), o.rpath.Operation.Parameters...) {
 		if q.Value.In == "path" {
 			rpath[q.Value.Name] = r.PathValue(q.Value.Name)
 		}
 	}
-	err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{Request: r, PathParams: rpath, Route: or.rpath,
+	err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{Request: r, PathParams: rpath, Route: o.rpath,
 		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, SkipSettingDefaults: true, ExcludeRequestBody: binary}}) // lo binario lo revisa su manejador
 	if err == nil {
 		p := de(r.Context())
@@ -308,11 +308,11 @@ func (s *Server) shape(r *http.Request, or operations, w http.ResponseWriter, li
 		}
 	}
 	var large *http.MaxBytesError
-	if errors.As(err, &large) && (or.id == "simularImportacion" || or.id == "importar") {
+	if errors.As(err, &large) && (o.id == "simulateImport" || o.id == "import") {
 		return largeFile()
 	}
 	if errors.As(err, &large) {
-		return fault.Invalid("muy_grande", "La petición es muy grande").T("error.peticion.muy_grande")
+		return fault.Invalid("too_large", "La petición es muy grande").T("error.request.too_large")
 	}
 	var q *openapi3filter.RequestError
 	field := ""
@@ -324,11 +324,11 @@ func (s *Server) shape(r *http.Request, or operations, w http.ResponseWriter, li
 		field = strings.Join(e.JSONPointer(), ".")
 	}
 	if field == "" {
-		return fault.Invalid("forma", "La petición no cumple lo que se espera").T("error.peticion.no_cumple") // sin el valor: pudo ser una contraseña
+		return fault.Invalid("shape", "La petición no cumple lo que se espera").T("error.request.invalid") // sin el valor: pudo ser una contraseña
 	}
-	f := fault.Invalid("forma", "«%s» no cumple lo que se espera", field).T("error.peticion.no_cumple")
+	f := fault.Invalid("shape", "«%s» no cumple lo que se espera", field).T("error.request.invalid")
 	if fieldShape.MatchString(field) {
-		f = f.T("error.peticion.campo", "campo", field)
+		f = f.T("error.request.field", "field", field)
 	}
 	return f
 }
@@ -350,24 +350,24 @@ func inAPI(t texts.Texts) *api.Texts {
 // errar contesta con el único formato de error.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	p := de(r.Context())
-	f := fault.De(err)
+	f := fault.From(err)
 	switch {
 	case f != nil:
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
 		return // se fue: no hay a quién contestar
 	case errors.Is(err, context.DeadlineExceeded):
-		f = fault.Device("Tardó demasiado").T("error.peticion.tardo")
+		f = fault.Device("Tardó demasiado").T("error.request.timeout")
 	default:
-		s.log.Error("error interno", "peticion", p.id, "ruta", r.Pattern, "error", err)
-		f = &fault.Failed{HTTP: http.StatusInternalServerError, Code: "interno", Message: "Error interno"}
-		f = f.T("error.peticion.interno")
+		s.log.Error("error interno", "request", p.id, "path", r.Pattern, "error", err)
+		f = &fault.Failed{HTTP: http.StatusInternalServerError, Code: "internal", Message: "Error interno"}
+		f = f.T("error.request.internal")
 	}
 	if p.ses.Role != sessions.Admin {
 		f = f.Public()
 	}
 	e := api.Error{Code: f.Code, Message: f.Message, RequestId: p.id}
 	if f.Text != nil {
-		e.Texts = inAPI(texts.Texts{"mensaje": *f.Text})
+		e.Texts = inAPI(texts.Texts{"message": *f.Text})
 	}
 	if f.Detail != nil {
 		e.Detail = &f.Detail
@@ -456,8 +456,8 @@ func measureJSON(b []byte) error {
 		n      int // tokens so far: in an object, key and value
 	}
 	var stack []open
-	tooMany := fault.Invalid("demasiados", "El archivo trae una lista o un objeto de más de %d elementos, o demasiados valores: no es una exportación de Tonatiuh", maxItems).
-		T("error.importar.demasiados", "n", maxItems)
+	tooMany := fault.Invalid("too_many", "El archivo trae una lista o un objeto de más de %d elementos, o demasiados valores: no es una exportación de Tonatiuh", maxItems).
+		T("error.import.too_many", "n", maxItems)
 	for n := 0; ; n++ {
 		t, err := d.Token()
 		if err != nil {
@@ -466,7 +466,7 @@ func measureJSON(b []byte) error {
 		if n > maxValues {
 			return tooMany
 		}
-		if c, is := t.(json.Delim); is && (c == '}' || c == ']') {
+		if c, es := t.(json.Delim); es && (c == '}' || c == ']') {
 			stack = stack[:max(0, len(stack)-1)]
 			continue
 		}
@@ -476,7 +476,7 @@ func measureJSON(b []byte) error {
 				return tooMany
 			}
 		}
-		if c, is := t.(json.Delim); is && (c == '{' || c == '[') {
+		if c, es := t.(json.Delim); es && (c == '{' || c == '[') {
 			if stack = append(stack, open{object: c == '{'}); len(stack) > maxDeep {
 				return tooMany
 			}

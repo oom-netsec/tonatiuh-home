@@ -2,7 +2,9 @@ package db
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -30,7 +32,7 @@ func TestMigratesTowardAheadWithArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Close()
-	if c, _ := filepath.Glob(rpath + ".antes-*"); len(c) != 0 {
+	if c, _ := filepath.Glob(rpath + ".before-*"); len(c) != 0 {
 		t.Fatalf("una base nueva no necesita copia: %v", c)
 	}
 	two := fsys(map[string]string{"0001_a.sql": one, "0002_b.sql": "UPDATE a SET x = 2;"})
@@ -43,7 +45,7 @@ func TestMigratesTowardAheadWithArchive(t *testing.T) {
 		t.Fatalf("x=%d %v", x, err)
 	}
 	b.Close()
-	archives, _ := filepath.Glob(rpath + ".antes-*")
+	archives, _ := filepath.Glob(rpath + ".before-*")
 	if len(archives) != 1 {
 		t.Fatalf("copias: %v", archives)
 	}
@@ -163,3 +165,67 @@ func TestPanicInLooseTxConnection(t *testing.T) {
 		t.Fatal("the write connection stayed taken:", err)
 	}
 }
+
+// stepsFS is a migration set with Go steps that run right after their SQL, in the same transaction.
+type stepsFS struct {
+	fstest.MapFS
+	steps map[int]func(context.Context, Querier) error
+}
+
+func (s stepsFS) Steps() map[int]func(context.Context, Querier) error { return s.steps }
+
+func TestStepRunsAfterItsMigrationInTheSameTransaction(t *testing.T) {
+	rpath := filepath.Join(t.TempDir(), "x.db")
+	m := fsys(map[string]string{"0001_a.sql": one, "0002_b.sql": "ALTER TABLE a ADD COLUMN y TEXT;"})
+	broken := stepsFS{m, map[int]func(context.Context, Querier) error{2: func(ctx context.Context, tx Querier) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE a SET y = 'half'"); err != nil {
+			return err
+		}
+		return errors.New("step failed")
+	}}}
+	if _, err := Open(ctx, rpath, broken, time.Now); err == nil {
+		t.Fatal("a failed step must fail the migration")
+	}
+	ok := stepsFS{m, map[int]func(context.Context, Querier) error{2: func(ctx context.Context, tx Querier) error {
+		_, err := tx.ExecContext(ctx, "UPDATE a SET y = 'done'")
+		return err
+	}}}
+	b, err := Open(ctx, rpath, ok, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	var y string
+	if err := b.Reads().QueryRowContext(ctx, "SELECT y FROM a").Scan(&y); err != nil || y != "done" {
+		t.Fatal(y, err)
+	}
+}
+
+func TestTheSpanishMigrationsTableIsRenamed(t *testing.T) {
+	rpath := filepath.Join(t.TempDir(), "x.db")
+	d, err := sql.Open("sqlite", rpath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// what 0.3 left: its migrations table, in Spanish
+	if _, err := d.Exec(one + `CREATE TABLE migraciones (n INTEGER PRIMARY KEY, nombre TEXT NOT NULL, suma TEXT NOT NULL, cuando TEXT NOT NULL);
+		INSERT INTO migraciones VALUES (1, '0001_a.sql', '` + sum(one) + `', '2026-12-01T00:00:00Z');`); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	b, err := Open(ctx, rpath, fsys(map[string]string{"0001_a.sql": one, "0002_b.sql": "UPDATE a SET x = 2;"}), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	var n int
+	var name string
+	if err := b.Reads().QueryRowContext(ctx, "SELECT COUNT(*), MAX(name) FROM migrations").Scan(&n, &name); err != nil || n != 2 || name != "0002_b.sql" {
+		t.Fatal(n, name, err)
+	}
+	if archives, _ := filepath.Glob(rpath + ".before-*"); len(archives) != 1 {
+		t.Fatal("the copy before migrating:", archives)
+	}
+}
+
+func sum(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }

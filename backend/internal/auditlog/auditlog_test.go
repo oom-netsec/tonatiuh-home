@@ -27,13 +27,13 @@ func newOne(t *testing.T) (*AuditLog, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { b.Close() })
-	return New(b, filepath.Join(d, "ancla.json"), time.Now), filepath.Join(d, "o.db")
+	return New(b, filepath.Join(d, "anchor.json"), time.Now), filepath.Join(d, "o.db")
 }
 
 func fill(t *testing.T, l *AuditLog, n int) {
 	t.Helper()
 	for i := range n {
-		if err := l.Append(ctx, AuditEntry{Who: "admin", Since: "192.0.2.9", What: "prueba", Object: Text(fmt.Sprint(i)), OK: true}); err != nil {
+		if err := l.Append(ctx, AuditEntry{Who: "admin", Since: "192.0.2.9", What: "test", Object: Text(fmt.Sprint(i)), OK: true}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,12 +77,12 @@ func TestReveals(t *testing.T) {
 		q       string
 		failure int64
 	}{
-		"editar":            {"UPDATE asientos SET detalle = 'otra cosa' WHERE n = 3", 3},
-		"borrar en medio":   {"DELETE FROM asientos WHERE n = 2", 2},
-		"borrar el final":   {"DELETE FROM asientos WHERE n >= 4", 4},
-		"borrar todo":       {"DELETE FROM asientos", 1},
-		"cambiar el hash":   {"UPDATE asientos SET hash = 'x' WHERE n = 4", 4},
-		"renumerar sin uno": {"DELETE FROM asientos WHERE n = 1; UPDATE asientos SET n = n - 1", 1},
+		"editar":            {q: "UPDATE audit_entries SET detail = 'otra cosa' WHERE n = 3", failure: 3},
+		"borrar en medio":   {q: "DELETE FROM audit_entries WHERE n = 2", failure: 2},
+		"borrar el final":   {q: "DELETE FROM audit_entries WHERE n >= 4", failure: 4},
+		"borrar todo":       {q: "DELETE FROM audit_entries", failure: 1},
+		"cambiar el hash":   {q: "UPDATE audit_entries SET hash = 'x' WHERE n = 4", failure: 4},
+		"renumerar sin uno": {q: "DELETE FROM audit_entries WHERE n = 1; UPDATE audit_entries SET n = n - 1", failure: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l, rpath := newOne(t)
@@ -102,7 +102,7 @@ func TestReveals(t *testing.T) {
 func TestBaseNotLeavesEdit(t *testing.T) {
 	l, _ := newOne(t)
 	fill(t, l, 1)
-	for _, q := range []string{"UPDATE asientos SET ok = 0", "DELETE FROM asientos"} {
+	for _, q := range []string{"UPDATE audit_entries SET ok = 0", "DELETE FROM audit_entries"} {
 		if err := l.b.Tx(ctx, func(tx db.Querier) error { _, err := tx.ExecContext(ctx, q); return err }); err == nil {
 			t.Fatalf("dejó: %s", q)
 		}
@@ -116,7 +116,7 @@ func TestCutAfterOfAnchor(t *testing.T) {
 		t.Fatal()
 	}
 	fill(t, l, 5) // sin verificar en medio
-	tamper(t, rpath, "DELETE FROM asientos WHERE n > 7")
+	tamper(t, rpath, "DELETE FROM audit_entries WHERE n > 7")
 	if v, err := l.Verify(ctx); err != nil || v.Intact || *v.FirstFailure != 8 {
 		t.Fatalf("%+v %v", v, err)
 	}
@@ -146,8 +146,8 @@ func TestInsertedLinesWithoutAnchor(t *testing.T) {
 	fill(t, l, 3)
 	a := AuditEntry{N: 4, When: "2026-01-01T00:00:00Z", Who: "x", Since: "x", What: "x"}
 	var previous string
-	l.b.Reads().QueryRowContext(ctx, "SELECT hash FROM asientos WHERE n = 3").Scan(&previous)
-	tamper(t, rpath, fmt.Sprintf("INSERT INTO asientos VALUES (4,'%s','x','x','x',NULL,NULL,NULL,0,'','%s')", a.When, chain(previous, a)))
+	l.b.Reads().QueryRowContext(ctx, "SELECT hash FROM audit_entries WHERE n = 3").Scan(&previous)
+	tamper(t, rpath, fmt.Sprintf("INSERT INTO audit_entries VALUES (4,'%s','x','x','x',NULL,NULL,NULL,0,'','%s')", a.When, chain(previous, a)))
 	if v, err := l.Verify(ctx); err != nil || v.Intact || *v.FirstFailure != 4 {
 		t.Fatalf("bien encadenado pero nadie lo ancló: %+v %v", v, err)
 	}
@@ -176,7 +176,7 @@ func TestCutsOfLightToAnchor(t *testing.T) {
 	intact("y después otra")
 	a, _, _ := l.readAnchor() // confirmó y se fue la luz antes de escribir el ancla
 	var before Tip
-	l.b.Reads().QueryRowContext(ctx, "SELECT n, hash FROM asientos WHERE n = ?", a.N-1).Scan(&before.N, &before.Hash)
+	l.b.Reads().QueryRowContext(ctx, "SELECT n, hash FROM audit_entries WHERE n = ?", a.N-1).Scan(&before.N, &before.Hash)
 	l.saveAnchor(anchorPath{Tip: before, Pending: &a.Tip})
 	intact("sin confirmar el ancla")
 	fill(t, l, 2)
@@ -209,10 +209,10 @@ func TestReanchorAfterRestore(t *testing.T) {
 	}
 	v, err := l.Verify(ctx)
 	p, _ := l.Page(ctx, 0, 1)
-	if err != nil || !v.Intact || v.Lines != 6 || p[0].What != "reanclar bitácora" {
+	if err != nil || !v.Intact || v.Lines != 6 || p[0].What != "reanchor audit log" {
 		t.Fatal(v, p, err)
 	}
-	tamper(t, rpath, "DELETE FROM asientos WHERE n > 4")
+	tamper(t, rpath, "DELETE FROM audit_entries WHERE n > 4")
 	if err := l.Reanchor(ctx, "tapar"); err == nil {
 		t.Fatal("reanclar no sirve para tapar un corte")
 	}
@@ -227,19 +227,19 @@ func TestVerifyInOtherMachine(t *testing.T) {
 		l.Export(ctx, f)
 		return f.Name()
 	}
-	recall := filepath.Join(d, "visto.json")
+	recall := filepath.Join(d, "seen.json")
 	for range 3 {
 		fill(t, l, 4)
 		if v, err := VerifyFile(exports(), recall); err != nil || !v.Intact {
 			t.Fatal(v, err)
 		}
 	}
-	tamper(t, rpath, "DELETE FROM asientos WHERE n > 10")
+	tamper(t, rpath, "DELETE FROM audit_entries WHERE n > 10")
 	os.Remove(l.anchorPath) // quien manda en el servidor también puede borrar el ancla: la otra máquina lo nota
 	if v, err := VerifyFile(exports(), recall); err != nil || v.Intact || *v.FirstFailure != 11 {
 		t.Fatal(v, err)
 	}
-	tamper2(t, rpath, "DELETE FROM asientos")
+	tamper2(t, rpath, "DELETE FROM audit_entries")
 	if v, _ := VerifyFile(exports(), recall); v.Intact {
 		t.Fatal("bitácora vacía")
 	}
@@ -264,7 +264,7 @@ func TestAuditEntriesToTimeNotReturnAnchor(t *testing.T) {
 	for range 8 {
 		g.Go(func() {
 			for range 25 {
-				if err := l.Append(ctx, AuditEntry{Who: "admin", Since: "192.0.2.9", What: "prueba", OK: true}); err != nil {
+				if err := l.Append(ctx, AuditEntry{Who: "admin", Since: "192.0.2.9", What: "test", OK: true}); err != nil {
 					t.Error(err)
 				}
 			}

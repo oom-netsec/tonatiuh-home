@@ -17,20 +17,20 @@ import (
 // Una cámara rtsp va a go2rtc con su ruta y su puerto, y la viva se toca en ese puerto.
 func TestCameraRtsp(t *testing.T) {
 	g := &fakeGo2rtc{streams: map[string]string{}}
-	a := Store{filepath.Join(t.TempDir(), "camaras")}
+	a := Store{filepath.Join(t.TempDir(), "cameras")}
 	var touched []int
 	c := cameras(t, g, a, nil, func(_ context.Context, _ string, p int) (time.Duration, error) {
 		touched = append(touched, p)
 		return 0, nil
 	})
 	a.Set(cameraID, Credential{"u", "secreta"})
-	or := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "rtsp", Path: "/stream1?x=1", Port: 8554, Stream: cameraID}}}
-	x, err := c.Read(ctx, or)
+	o := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.10", Type: "rtsp", Path: "/stream1?x=1", Port: 8554, Stream: cameraID}}}
+	x, err := c.Read(ctx, o)
 	if err != nil || g.streams[cameraID] != "rtsp://u:secreta@192.0.2.10:8554/stream1?x=1" || !x.([]reading.CameraData)[0].OK || !slices.Equal(touched, []int{8554}) {
 		t.Fatal(g.streams, touched, err)
 	}
-	or.Cameras[0].Port = 0 // sin él, 554
-	c.Read(ctx, or)
+	o.Cameras[0].Port = 0 // sin él, 554
+	c.Read(ctx, o)
 	if g.streams[cameraID] != "rtsp://u:secreta@192.0.2.10:554/stream1?x=1" {
 		t.Fatal(g.streams)
 	}
@@ -39,21 +39,21 @@ func TestCameraRtsp(t *testing.T) {
 // Una cámara onvif: se le pregunta la URL una vez (no en cada repaso de 15 s), con el perfil de menor resolución si no se pide otro;
 // sale su versión, y una que falla no estorba a las demás.
 func TestCameraOnvif(t *testing.T) {
-	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "lector", Password: "secreto-camara-prueba", Info: [4]string{"Ejemplo", "IPC-1", "V2.1", "EJ01"},
+	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "secreto-camara-prueba", Info: [4]string{"Ejemplo", "IPC-1", "V2.1", "EJ01"},
 		Profiles: []fakeonvif.Profile{{Token: "p1", Name: "Principal", Codec: "H264", Width: 1920, Height: 1080}, {Token: "p2", Name: "Sub", Codec: "H264", Width: 640, Height: 360}}})
 	ip, p, _ := strings.Cut(cam.Dir(), ":")
 	port, _ := strconv.Atoi(p)
 	g := &fakeGo2rtc{streams: map[string]string{}}
-	a := Store{filepath.Join(t.TempDir(), "camaras")}
+	a := Store{filepath.Join(t.TempDir(), "cameras")}
 	var touched []int
 	c := cameras(t, g, a, nil, func(_ context.Context, _ string, p int) (time.Duration, error) {
 		touched = append(touched, p)
 		return 0, nil
 	})
-	a.Set(cameraID, Credential{"lector", "secreto-camara-prueba"})
-	a.Set(otherID, Credential{"lector", "otra-que-no-es"})
-	or := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: ip, Type: "onvif", Port: port, Stream: cameraID}, {Device: otherID, IP: ip, Type: "onvif", Port: port, Stream: otherID}}}
-	x, err := c.Read(ctx, or)
+	a.Set(cameraID, Credential{"viewer", "secreto-camara-prueba"})
+	a.Set(otherID, Credential{"viewer", "otra-que-no-es"})
+	o := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: ip, Type: "onvif", Port: port, Stream: cameraID}, {Device: otherID, IP: ip, Type: "onvif", Port: port, Stream: otherID}}}
+	x, err := c.Read(ctx, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,8 @@ func TestCameraOnvif(t *testing.T) {
 		t.Error("la viva se toca en el puerto de su video", touched)
 	}
 	before := len(cam.Requested())
-	c.Restore(ctx, or)
-	c.Read(ctx, or)
+	c.Restore(ctx, o)
+	c.Read(ctx, o)
 	n := 0
 	for _, op := range cam.Requested()[before:] {
 		if op == "GetStreamUri" {
@@ -80,8 +80,8 @@ func TestCameraOnvif(t *testing.T) {
 		t.Error(cam.Requested()[before:])
 	}
 	profile := "p1"
-	or.Cameras[0].Profile = profile // cambió en el inventario: se vuelve a preguntar
-	c.Read(ctx, or)
+	o.Cameras[0].Profile = profile // cambió en el inventario: se vuelve a preguntar
+	c.Read(ctx, o)
 	if g.streams[cameraID] != "rtsp://lector:secreto-camara-prueba@"+ip+":554/p1" {
 		t.Fatal(g.streams)
 	}
@@ -89,20 +89,20 @@ func TestCameraOnvif(t *testing.T) {
 
 // Una cámara ONVIF que da su video en un puerto que no es del flujo ni de la lista: sin flujo.
 func TestCameraOnvifOddPort(t *testing.T) {
-	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "lector", Password: "c", Profiles: []fakeonvif.Profile{{Token: "p1", Name: "x", Codec: "H264", Width: 1, Height: 1}},
+	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "c", Profiles: []fakeonvif.Profile{{Token: "p1", Name: "x", Codec: "H264", Width: 1, Height: 1}},
 		URI: func(h, _ string) string { return "rtsp://" + h + ":9999/x" }})
 	ip, p, _ := strings.Cut(cam.Dir(), ":")
 	port, _ := strconv.Atoi(p)
 	g := &fakeGo2rtc{streams: map[string]string{}}
-	a := Store{filepath.Join(t.TempDir(), "camaras")}
+	a := Store{filepath.Join(t.TempDir(), "cameras")}
 	c := cameras(t, g, a, nil, good)
-	a.Set(cameraID, Credential{"lector", "c"})
+	a.Set(cameraID, Credential{"viewer", "c"})
 	c.Read(ctx, reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: ip, Type: "onvif", Port: port, Stream: cameraID}}})
 	if _, there := g.streams[cameraID]; there {
 		t.Fatal(g.streams)
 	}
-	r := RunTest(ctx, Test{IP: ip, Type: "onvif", Port: port, User: "lector", Password: "c"}, []int{port, 9998})
-	if r.OK || r.Reason != "otra_direccion" {
+	r := RunTest(ctx, Test{IP: ip, Type: "onvif", Port: port, User: "viewer", Password: "c"}, []int{port, 9998})
+	if r.OK || r.Reason != "other_address" {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -119,21 +119,21 @@ func TestCamerasOnvifInParallel(t *testing.T) {
 	t.Cleanup(func() { mute.Close() })
 	_, mp, _ := strings.Cut(mute.Addr().String(), ":")
 	pm, _ := strconv.Atoi(mp)
-	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "lector", Password: "c", Profiles: []fakeonvif.Profile{{Token: "p1", Name: "x", Codec: "H264", Width: 1, Height: 1}}})
+	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "c", Profiles: []fakeonvif.Profile{{Token: "p1", Name: "x", Codec: "H264", Width: 1, Height: 1}}})
 	ip, p, _ := strings.Cut(cam.Dir(), ":")
 	port, _ := strconv.Atoi(p)
 	g := &fakeGo2rtc{streams: map[string]string{}}
-	a := Store{filepath.Join(t.TempDir(), "camaras")}
+	a := Store{filepath.Join(t.TempDir(), "cameras")}
 	c := cameras(t, g, a, nil, good)
 	const third = "0197a000-0000-7000-8000-000000000003"
 	const fourth = "0197a000-0000-7000-8000-000000000004"
 	for _, id := range []string{cameraID, otherID, third, fourth} {
-		a.Set(id, Credential{"lector", "c"})
+		a.Set(id, Credential{"viewer", "c"})
 	}
-	or := reading.Orders{Cameras: []reading.Camera{{Device: otherID, IP: "127.0.0.1", Type: "onvif", Port: pm, Stream: otherID}, {Device: third, IP: "127.0.0.1", Type: "onvif", Port: pm, Stream: third},
+	o := reading.Orders{Cameras: []reading.Camera{{Device: otherID, IP: "127.0.0.1", Type: "onvif", Port: pm, Stream: otherID}, {Device: third, IP: "127.0.0.1", Type: "onvif", Port: pm, Stream: third},
 		{Device: cameraID, IP: ip, Type: "onvif", Port: port, Stream: cameraID}, {Device: fourth, IP: "192.0.2.12", Type: "tapo", Stream: fourth}}}
 	ini := time.Now()
-	if _, err := c.Read(ctx, or); err != nil {
+	if _, err := c.Read(ctx, o); err != nil {
 		t.Fatal(err)
 	}
 	if d := time.Since(ini); d > 2*limitOnvif { // dos mudas una tras otra serían 2 topes, más la buena
@@ -147,11 +147,11 @@ func TestCamerasOnvifInParallel(t *testing.T) {
 // Si el núcleo dice que la contraseña falta (cambió la IP sin PIN), la guardada no se usa: iría a la dirección nueva.
 func TestWithoutSecretNotSavedUses(t *testing.T) {
 	g := &fakeGo2rtc{streams: map[string]string{}}
-	a := Store{filepath.Join(t.TempDir(), "camaras")}
+	a := Store{filepath.Join(t.TempDir(), "cameras")}
 	c := cameras(t, g, a, nil, func(context.Context, string, int) (time.Duration, error) { return 0, nil })
 	a.Set(cameraID, Credential{"u", "secreta"})
-	or := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.99", Type: "rtsp", Path: "/stream1", Stream: cameraID, NoSecret: true}}}
-	c.Read(ctx, or)
+	o := reading.Orders{Cameras: []reading.Camera{{Device: cameraID, IP: "192.0.2.99", Type: "rtsp", Path: "/stream1", Stream: cameraID, NoSecret: true}}}
+	c.Read(ctx, o)
 	if strings.Contains(g.streams[cameraID], "secreta") {
 		t.Fatal(g.streams)
 	}

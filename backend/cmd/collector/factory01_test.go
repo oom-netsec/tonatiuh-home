@@ -13,12 +13,12 @@ import (
 // 0.1: con recolector.json mínimo (sin aparatos ni archivo de secretos) el recolector arranca; corren solo los de fábrica.
 func TestStartsWithMin(t *testing.T) {
 	d := t.TempDir()
-	key := filepath.Join(d, "llave")
+	key := filepath.Join(d, "key")
 	os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0o600)
 	sock := filepath.Join(d, "r.sock")
-	cfg := filepath.Join(d, "recolector.json")
-	os.WriteFile(cfg, []byte(`{"socket": "`+sock+`", "llave": "`+key+`", "nucleo": "`+filepath.Join(d, "n.sock")+`", "almacen": "`+filepath.Join(d, "almacen")+`"}`), 0o600)
-	os.MkdirAll(filepath.Join(d, "almacen"), 0o700)
+	cfg := filepath.Join(d, "collector.json")
+	os.WriteFile(cfg, []byte(`{"socket": "`+sock+`", "key": "`+key+`", "nucleo": "`+filepath.Join(d, "n.sock")+`", "almacen": "`+filepath.Join(d, "store")+`"}`), 0o600)
+	os.MkdirAll(filepath.Join(d, "store"), 0o700)
 	term := make(chan error, 1)
 	go func() { term <- run(cfg, "", slog.New(slog.NewTextHandler(io.Discard, nil))) }()
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {

@@ -29,7 +29,7 @@ type Interface struct {
 type Device struct {
 	IP   string `json:"ip"`
 	MAC  string `json:"mac"`
-	Name string `json:"nombre,omitempty"`
+	Name string `json:"name,omitempty"`
 }
 
 // Ignorada: las interfaces de los contenedores y de las VPN, que no son la red de la casa.

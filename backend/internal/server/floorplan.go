@@ -26,10 +26,10 @@ const floorPlanPatterns = `<defs><pattern id="rayas" width="16" height="16" patt
 <pattern id="pergola" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#fef9c3"/><line x1="0" y1="0" x2="40" y2="0" stroke="#a16207" stroke-width="5"/></pattern></defs>`
 
 // rotulos del plano. Los nombres de pisos, cuartos y equipos son del dueño y no cambian.
-type labels struct{ street, background, in, stairs, wallSegment, measurements, footer, devicesFooter, stairsFooter string }
+type labels struct{ street, background, entrance, stairs, wallSegment, measurements, footer, devicesFooter, stairsFooter string }
 
 var labelsOf = map[string]labels{
-	"es": {"CALLE ↓", "fondo", "entrada", "Escalera %s", "muro con la casa vecina", "frente %.2f m · fondo %.2f m", "Cuartos aproximados (calibrados con las puertas del plano ARA).",
+	"es": {"CALLE ↓", "background", "in", "Escalera %s", "muro con la casa vecina", "frente %.2f m · fondo %.2f m", "Cuartos aproximados (calibrados con las puertas del plano ARA).",
 		" Cuadros azules = cámaras con su campo de visión; puntos azules = otros equipos. Las 4 cámaras del DVR son exteriores.", "Rayado rojo = escalera al 2º piso (deja espacio libre abajo en cada cuarto)."},
 	"en": {"STREET ↓", "back", "entrance", "Stairs %s", "wall shared with the house next door", "width %.2f m · depth %.2f m", "Approximate rooms (calibrated with the doors on the ARA plan).",
 		" Blue squares = cameras with their field of view; blue dots = other devices. The 4 DVR cameras are outdoors.", "Red hatching = stairs to the 2nd floor (they leave free space below in each room)."},
@@ -57,7 +57,7 @@ func outline(c inventory.Room) [][]float64 {
 	if len(c.Points) > 2 {
 		return c.Points
 	}
-	return [][]float64{{c.X, c.And}, {c.X + c.Width, c.And}, {c.X + c.Width, c.And + c.Background}, {c.X, c.And + c.Background}}
+	return [][]float64{{c.X, c.Y}, {c.X + c.Width, c.Y}, {c.X + c.Width, c.Y + c.Depth}, {c.X, c.Y + c.Depth}}
 }
 
 func areaM2(p [][]float64) float64 {
@@ -86,25 +86,25 @@ func drawRooms(b *strings.Builder, l []inventory.Room) {
 		fmt.Fprintf(b, `<polygon points="%s" fill="%s" class="cuarto"%s/>`, svgPoints(outline(c)), padding, dash)
 	}
 	for _, c := range l {
-		x, and := c.X+c.Width/2, c.And+c.Background/2
+		x, y := c.X+c.Width/2, c.Y+c.Depth/2
 		if len(c.Label) == 2 {
-			x, and = c.Label[0], c.Label[1]
+			x, y = c.Label[0], c.Label[1]
 		}
-		small := c.Vertical || c.Width < 120 || c.Background < 120
+		small := c.Vertical || c.Width < 120 || c.Depth < 120
 		class, turn := "n", ""
 		if small {
 			class = "nc"
 		}
-		if c.Vertical || c.Width < 120 && c.Background > 200 {
-			turn = fmt.Sprintf(` transform="rotate(-90 %g %g)"`, x, and)
+		if c.Vertical || c.Width < 120 && c.Depth > 200 {
+			turn = fmt.Sprintf(` transform="rotate(-90 %g %g)"`, x, y)
 		}
-		fmt.Fprintf(b, `<text x="%g" y="%g" class="%s"%s>%s</text>`, x, and, class, turn, textXml(c.Name))
+		fmt.Fprintf(b, `<text x="%g" y="%g" class="%s"%s>%s</text>`, x, y, class, turn, textXml(c.Name))
 		if small {
 			continue
 		}
-		fmt.Fprintf(b, `<text x="%g" y="%g" class="a">≈ %.1f m²</text>`, x, and+34, areaM2(outline(c)))
+		fmt.Fprintf(b, `<text x="%g" y="%g" class="a">≈ %.1f m²</text>`, x, y+34, areaM2(outline(c)))
 		if c.Note != "" {
-			fmt.Fprintf(b, `<text x="%g" y="%g" class="o">%s</text>`, x, and+64, textXml(c.Note))
+			fmt.Fprintf(b, `<text x="%g" y="%g" class="o">%s</text>`, x, y+64, textXml(c.Note))
 		}
 	}
 }
@@ -120,9 +120,9 @@ func drawExtras(b *strings.Builder, d inventory.Drawing, r labels) {
 		fmt.Fprintf(b, `<polygon points="%s" fill="url(#rayas)" stroke="#dc2626" stroke-width="5" stroke-dasharray="12 8"/>`, svgPoints(d.Stairs))
 		fmt.Fprintf(b, `<text x="%g" y="%g" class="nc" fill="#b91c1c">%s</text>`, (x0+x1)/2+20, y1-40, textXml(fmt.Sprintf(r.stairs, d.NameStairs)))
 	}
-	if e := d.In; len(e) == 2 && len(e[0]) == 2 && len(e[1]) == 2 {
+	if e := d.Entrance; len(e) == 2 && len(e[0]) == 2 && len(e[1]) == 2 {
 		fmt.Fprintf(b, `<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#f59e0b" stroke-width="12"/><text x="%g" y="%g" class="e" text-anchor="middle" fill="#b45309">%s</text>`,
-			e[0][0], e[0][1], e[1][0], e[1][1], (e[0][0]+e[1][0])/2, e[0][1]+35, r.in)
+			e[0][0], e[0][1], e[1][0], e[1][1], (e[0][0]+e[1][0])/2, e[0][1]+35, r.entrance)
 	}
 }
 
@@ -132,17 +132,17 @@ func drawDevice(b *strings.Builder, e *inventory.Device) {
 	if l.Angle != nil { // cámara: cono de visión de 90°
 		r, a1, a2 := 300.0, (*l.Angle-45)*math.Pi/180, (*l.Angle+45)*math.Pi/180
 		fmt.Fprintf(b, `<path d="M%g,%g L%.0f,%.0f A%g,%g 0 0 1 %.0f,%.0f Z" class="cono"/><rect x="%g" y="%g" width="28" height="28" rx="6" class="cam"/>`,
-			l.X, l.And, l.X+r*math.Cos(a1), l.And+r*math.Sin(a1), r, r, l.X+r*math.Cos(a2), l.And+r*math.Sin(a2), l.X-14, l.And-14)
+			l.X, l.Y, l.X+r*math.Cos(a1), l.Y+r*math.Sin(a1), r, r, l.X+r*math.Cos(a2), l.Y+r*math.Sin(a2), l.X-14, l.Y-14)
 		if dx, dy = 24, -22; *l.Angle > 20 {
 			dy = 46
 		}
 	} else {
-		fmt.Fprintf(b, `<circle cx="%g" cy="%g" r="14" class="eq"/>`, l.X, l.And)
+		fmt.Fprintf(b, `<circle cx="%g" cy="%g" r="14" class="eq"/>`, l.X, l.Y)
 	}
 	if len(l.Label) == 2 {
 		dx, dy, anchorPath = l.Label[0], l.Label[1], ` text-anchor="middle"`
 	}
-	fmt.Fprintf(b, `<text x="%g" y="%g" class="e"%s>%s</text>`, l.X+dx, l.And+dy, anchorPath, textXml(e.Name))
+	fmt.Fprintf(b, `<text x="%g" y="%g" class="e"%s>%s</text>`, l.X+dx, l.Y+dy, anchorPath, textXml(e.Name))
 }
 
 // medidas del terreno: hasta dónde llegan muros y cuartos.
@@ -158,7 +158,7 @@ func measurements(floors ...inventory.Floor) (w, h float64) {
 			}
 		}
 		for _, c := range p.Rooms {
-			w, h = max(w, c.X+c.Width), max(h, c.And+c.Background)
+			w, h = max(w, c.X+c.Width), max(h, c.Y+c.Depth)
 		}
 	}
 	return w, h
@@ -210,7 +210,7 @@ func leaf(floors []inventory.Floor, devices []*inventory.Device, r labels) strin
 
 // equiposDePlano: todos, salvo que se pida la casa sola.
 func (s *Server) floorPlanDevices(requests *bool) []*inventory.Device {
-	if !or(requests, true) {
+	if !o(requests, true) {
 		return nil
 	}
 	return s.Inventory.Snapshot().Current()
@@ -220,15 +220,15 @@ func (s *Server) floorPlanDevices(requests *bool) []*inventory.Device {
 func (s *Server) ExportFloorPlan(_ context.Context, q api.ExportFloorPlanRequestObject) (api.ExportFloorPlanResponseObject, error) {
 	for _, p := range s.Inventory.Snapshot().Floors {
 		if p.ID == q.Floor {
-			t := floorPlan(p, s.floorPlanDevices(q.Params.Devices), labelsOf[string(or(q.Params.Language, "en"))])
+			t := floorPlan(p, s.floorPlanDevices(q.Params.Devices), labelsOf[string(o(q.Params.Language, "en"))])
 			return api.ExportFloorPlan200ImagesvgXmlResponse{Body: strings.NewReader(t), ContentLength: int64(len(t))}, nil
 		}
 	}
-	return nil, fault.NotFound("Ese piso no existe").T("error.plano.piso")
+	return nil, fault.NotFound("Ese piso no existe").T("error.floorPlan.floor")
 }
 
 // ExportarPlanos en una hoja.
 func (s *Server) ExportFloorPlans(_ context.Context, q api.ExportFloorPlansRequestObject) (api.ExportFloorPlansResponseObject, error) {
-	t := leaf(s.Inventory.Snapshot().Floors, s.floorPlanDevices(q.Params.Devices), labelsOf[string(or(q.Params.Language, "en"))])
+	t := leaf(s.Inventory.Snapshot().Floors, s.floorPlanDevices(q.Params.Devices), labelsOf[string(o(q.Params.Language, "en"))])
 	return api.ExportFloorPlans200ImagesvgXmlResponse{Body: strings.NewReader(t), ContentLength: int64(len(t))}, nil
 }

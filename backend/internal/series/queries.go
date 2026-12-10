@@ -50,7 +50,7 @@ func (s *Series) Metric(ctx context.Context, keyName string, ini, end int64) ([]
 		err := f.Scan(&t.Since, &t.Until, &t.V)
 		r = append(r, t)
 		return err
-	}, "SELECT desde, hasta, valor FROM metricas WHERE clave = ? AND hasta >= ? AND desde < ? ORDER BY desde", keyName, ini, end)
+	}, "SELECT since, until, value FROM metrics WHERE key = ? AND until >= ? AND since < ? ORDER BY since", keyName, ini, end)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if a := s.metrics[keyName]; a != nil && a.since < end && a.until >= ini {
@@ -81,7 +81,7 @@ func (s *Series) HoursMetric(ctx context.Context, keyName string, ini, end int64
 		err := f.Scan(&h.TS, &h.Min, &h.Avg, &h.Max, &h.Seconds)
 		r = append(r, h)
 		return err
-	}, "SELECT ts, min, prom, max, segundos FROM metricas_hora WHERE clave = ? AND ts >= ? AND ts < ? ORDER BY ts", keyName, ini, end)
+	}, "SELECT ts, min, avg, max, seconds FROM hourly_metrics WHERE key = ? AND ts >= ? AND ts < ? ORDER BY ts", keyName, ini, end)
 }
 
 // HorasDe devuelve, por clave, el promedio y el número de horas con datos desde ini. patron usa GLOB.
@@ -93,7 +93,7 @@ func (s *Series) HoursOf(ctx context.Context, pattern string, ini int64) (map[st
 		err := f.Scan(&k, &h.Avg, &h.Seconds)
 		r[k] = h
 		return err
-	}, "SELECT clave, AVG(prom), COUNT(*) FROM metricas_hora WHERE clave GLOB ? AND ts >= ? GROUP BY clave", pattern, ini)
+	}, "SELECT key, AVG(avg), COUNT(*) FROM hourly_metrics WHERE key GLOB ? AND ts >= ? GROUP BY key", pattern, ini)
 }
 
 // Promedios ponderados por duración, por clave, desde ini.
@@ -105,7 +105,7 @@ func (s *Series) Averages(ctx context.Context, pattern string, ini int64) (map[s
 		err := f.Scan(&k, &v)
 		r[k] = v
 		return err
-	}, "SELECT clave, SUM(valor * (hasta + ?1 - MAX(desde, ?2))) / SUM(hasta + ?1 - MAX(desde, ?2)) FROM metricas WHERE clave GLOB ?3 AND hasta >= ?2 GROUP BY clave",
+	}, "SELECT key, SUM(value * (until + ?1 - MAX(since, ?2))) / SUM(until + ?1 - MAX(since, ?2)) FROM metrics WHERE key GLOB ?3 AND until >= ?2 GROUP BY key",
 		EveryReading, ini, pattern)
 }
 
@@ -123,7 +123,7 @@ func (s *Series) Keys() []string {
 		if c != reading.Main {
 			pre = "sw-" + c + "."
 		}
-		r = append(r, pre+p+".entrada", pre+p+".salida", pre+p+".descartes")
+		r = append(r, pre+p+".in", pre+p+".out", pre+p+".discards")
 	}
 	for m := range s.wifi {
 		r = append(r, "wifi."+m+".rssi")
@@ -133,7 +133,7 @@ func (s *Series) Keys() []string {
 }
 
 // PuertoDeTasa separa «sw.Gi0/9.entrada».
-func RatePort(keyName string) (port, direction string, is bool) {
+func RatePort(keyName string) (port, direction string, es bool) {
 	if m := ratePort.FindStringSubmatch(keyName); m != nil && fromOtherSwitch(keyName) {
 		c := m[1]
 		if c == "" {
@@ -145,7 +145,7 @@ func RatePort(keyName string) (port, direction string, is bool) {
 }
 
 // ClienteDeSenal separa «wifi.<mac>.rssi».
-func SignalClient(keyName string) (mac string, is bool) {
+func SignalClient(keyName string) (mac string, es bool) {
 	if m := wifiSignal.FindStringSubmatch(keyName); m != nil {
 		return m[1], true
 	}
@@ -174,12 +174,12 @@ func (s *Series) portSamples(ctx context.Context, q string, a ...any) ([]PortSam
 
 // Puerto devuelve el tráfico de un puerto en [ini, fin).
 func (s *Series) Port(ctx context.Context, port string, ini, end int64) ([]PortSample, error) {
-	return s.portSamples(ctx, "SELECT "+portColumns+" FROM puertos_muestras WHERE puerto = ? AND ts >= ? AND ts < ? ORDER BY ts", port, ini, end)
+	return s.portSamples(ctx, "SELECT "+portColumns+" FROM port_samples WHERE port = ? AND ts >= ? AND ts < ? ORDER BY ts", port, ini, end)
 }
 
 // PuertosEn devuelve lo último de cada puerto en (ts-cerca, ts].
 func (s *Series) PortsIn(ctx context.Context, ts, near int64) (map[string]PortSample, error) {
-	l, err := s.portSamples(ctx, "SELECT puerto, MAX(ts), segundos, entrada_bps, salida_bps, errores, descartes FROM puertos_muestras WHERE ts <= ? AND ts > ? GROUP BY puerto", ts, ts-near)
+	l, err := s.portSamples(ctx, "SELECT port, MAX(ts), seconds, in_bps, out_bps, errors, discards FROM port_samples WHERE ts <= ? AND ts > ? GROUP BY port", ts, ts-near)
 	r := map[string]PortSample{}
 	for _, m := range l {
 		r[m.Port] = m
@@ -202,12 +202,12 @@ func (s *Series) PortsSum(ctx context.Context, ini, end int64) ([]PortSum, error
 		err := f.Scan(&x.Port, &x.Errors, &x.Discards, &x.Bytes)
 		r = append(r, x)
 		return err
-	}, "SELECT puerto, SUM(errores), SUM(descartes), SUM((entrada_bps + salida_bps) * segundos) / 8 AS b FROM puertos_muestras WHERE ts >= ? AND ts < ? GROUP BY puerto ORDER BY b DESC, puerto", ini, end)
+	}, "SELECT port, SUM(errors), SUM(discards), SUM((in_bps + out_bps) * seconds) / 8 AS b FROM port_samples WHERE ts >= ? AND ts < ? GROUP BY port ORDER BY b DESC, port", ini, end)
 }
 
 // LapsoPuertos: de cuándo a cuándo hay muestras en [ini, fin), y cuántos segundos del puerto más medido; ceros si no hay.
 func (s *Series) PortsSpan(ctx context.Context, ini, end int64) (since, until, seconds int64, err error) {
-	err = s.b.Reads().QueryRowContext(ctx, "SELECT COALESCE(MIN(a), 0), COALESCE(MAX(z), 0), COALESCE(MAX(s), 0) FROM (SELECT MIN(ts) a, MAX(ts) z, SUM(segundos) s FROM puertos_muestras WHERE ts >= ? AND ts < ? GROUP BY puerto)", ini, end).Scan(&since, &until, &seconds)
+	err = s.b.Reads().QueryRowContext(ctx, "SELECT COALESCE(MIN(a), 0), COALESCE(MAX(z), 0), COALESCE(MAX(s), 0) FROM (SELECT MIN(ts) a, MAX(ts) z, SUM(seconds) s FROM port_samples WHERE ts >= ? AND ts < ? GROUP BY port)", ini, end).Scan(&since, &until, &seconds)
 	return
 }
 
@@ -227,7 +227,7 @@ func (s *Series) PortsDays(ctx context.Context, days int, end int64) ([]PortDay,
 		err := f.Scan(&x.Port, &x.Ago, &x.Seconds, &x.Errors, &x.Discards, &x.Bytes, &x.Samples)
 		r = append(r, x)
 		return err
-	}, "SELECT puerto, (?1 - 1 - ts) / 86400 AS hace, SUM(segundos), SUM(errores), SUM(descartes), SUM((entrada_bps + salida_bps) * segundos) / 8, COUNT(*) FROM puertos_muestras WHERE ts >= ?2 AND ts < ?1 GROUP BY puerto, hace ORDER BY puerto, hace", end, end-int64(days)*Day)
+	}, "SELECT port, (?1 - 1 - ts) / 86400 AS hace, SUM(seconds), SUM(errors), SUM(discards), SUM((in_bps + out_bps) * seconds) / 8, COUNT(*) FROM port_samples WHERE ts >= ?2 AND ts < ?1 GROUP BY port, hace ORDER BY port, hace", end, end-int64(days)*Day)
 }
 
 const wifiColumns = "mac, desde, hasta, ap, ssid, banda, canal, rssi, snr, mbps, ip"
@@ -239,7 +239,7 @@ func (s *Series) wifiSegments(ctx context.Context, where string, a ...any) ([]Wi
 		err := f.Scan(&t.MAC, &t.Since, &t.Until, &t.AP, &t.SSID, &t.Band, &t.Channel, &t.RSSI, &t.SNR, &t.Mbps, &t.IP)
 		r = append(r, t)
 		return err
-	}, "SELECT "+wifiColumns+" FROM muestras WHERE "+where, a...)
+	}, "SELECT "+wifiColumns+" FROM samples WHERE "+where, a...)
 }
 
 // conAbiertos agrega lo que aún está solo en memoria.
@@ -270,13 +270,13 @@ func (s *Series) withOpen(r []WiFiSegment, serves func(*WiFiSegment) bool) []WiF
 
 // DeCliente devuelve los tramos Wi-Fi de una MAC que tocan [ini, fin), en orden.
 func (s *Series) FromClient(ctx context.Context, mac string, ini, end int64) ([]WiFiSegment, error) {
-	r, err := s.wifiSegments(ctx, "mac = ? AND hasta >= ? AND desde < ? ORDER BY desde", mac, ini, end)
+	r, err := s.wifiSegments(ctx, "mac = ? AND until >= ? AND since < ? ORDER BY since", mac, ini, end)
 	return s.withOpen(r, func(t *WiFiSegment) bool { return t.MAC == mac && t.Until >= ini && t.Since < end }), err
 }
 
 // ClientesEn devuelve quién estaba en el Wi-Fi en ts. cuando es la lectura más cercana; 0 si no hay ninguna a menos de cerca.
 func (s *Series) ClientsIn(ctx context.Context, ts, near int64) (clients []WiFiSegment, when int64, err error) {
-	r, err := s.wifiSegments(ctx, "desde <= ? AND hasta > ? ORDER BY desde", ts, ts-near)
+	r, err := s.wifiSegments(ctx, "since <= ? AND until > ? ORDER BY since", ts, ts-near)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -318,8 +318,8 @@ func (s *Series) Signals(ctx context.Context, ini int64) ([]Signal, error) {
 		err := f.Scan(&x.MAC, &x.Avg, &x.Seconds)
 		r = append(r, x)
 		return err
-	}, `SELECT mac, SUM(rssi * (hasta + ?1 - MAX(desde, ?2))) * 1.0 / SUM(hasta + ?1 - MAX(desde, ?2)), SUM(hasta + ?1 - MAX(desde, ?2))
-		FROM muestras WHERE hasta >= ?2 AND rssi > ?3 GROUP BY mac ORDER BY mac`, EveryReading, ini, reading.NoSignal)
+	}, `SELECT mac, SUM(rssi * (until + ?1 - MAX(since, ?2))) * 1.0 / SUM(until + ?1 - MAX(since, ?2)), SUM(until + ?1 - MAX(since, ?2))
+		FROM samples WHERE until >= ?2 AND rssi > ?3 GROUP BY mac ORDER BY mac`, EveryReading, ini, reading.NoSignal)
 }
 
 // EnBandaRapida dice qué MAC usaron desde ini una banda más rápida que 2.4 GHz. Solo cuenta la que se sabe (lectura.Cliente.BandaSabida).
@@ -330,7 +330,7 @@ func (s *Series) InFastBand(ctx context.Context, ini int64) (map[string]bool, er
 		err := f.Scan(&mac)
 		r[mac] = true
 		return err
-	}, "SELECT DISTINCT mac FROM muestras WHERE hasta >= ? AND (banda = '6 GHz' OR banda = '5 GHz' AND canal > 0)", ini)
+	}, "SELECT DISTINCT mac FROM samples WHERE until >= ? AND (band = '6 GHz' OR band = '5 GHz' AND channel > 0)", ini)
 }
 
 // TramoCable es un periodo en que una MAC se vio en un puerto de orilla.
@@ -347,7 +347,7 @@ func (s *Series) Cable(ctx context.Context, mac string, ini, end int64) ([]Cable
 		err := f.Scan(&t.Since, &t.Until, &t.Port)
 		r = append(r, t)
 		return err
-	}, "SELECT desde, hasta, puerto FROM muestras_cable WHERE mac = ? AND hasta >= ? AND desde < ? ORDER BY desde", mac, ini, end)
+	}, "SELECT since, until, port FROM cable_samples WHERE mac = ? AND until >= ? AND since < ? ORDER BY since", mac, ini, end)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if a := s.cable[mac]; a != nil && a.until >= ini && a.since < end {
@@ -379,24 +379,24 @@ type SavedEvent struct {
 // Eventos devuelve los que cumplen el filtro (por omisión, del más nuevo al más viejo).
 func (s *Series) Events(ctx context.Context, f EventsFilter) ([]SavedEvent, error) {
 	where, a := []string{"1"}, []any{}
-	yes := func(passes bool, q string, v ...any) {
+	si := func(passes bool, q string, v ...any) {
 		if passes {
 			where, a = append(where, q), append(a, v...)
 		}
 	}
-	yes(f.Since > 0, "ts >= ?", f.Since)
-	yes(f.Until > 0, "ts <= ?", f.Until)
-	yes(f.Before > 0, "rowid < ?", f.Before)
-	for col, l := range map[string][]string{"tipo": f.Types, "objeto": f.Objects} {
+	si(f.Since > 0, "ts >= ?", f.Since)
+	si(f.Until > 0, "ts <= ?", f.Until)
+	si(f.Before > 0, "rowid < ?", f.Before)
+	for col, l := range map[string][]string{"type": f.Types, "object": f.Objects} {
 		if len(l) > 0 {
 			v := make([]any, len(l))
 			for i, t := range l {
 				v[i] = t
 			}
-			yes(true, col+" IN (?"+strings.Repeat(",?", len(v)-1)+")", v...)
+			si(true, col+" IN (?"+strings.Repeat(",?", len(v)-1)+")", v...)
 		}
 	}
-	q := "SELECT rowid, ts, tipo, objeto, de, a FROM eventos WHERE " + strings.Join(where, " AND ") + " ORDER BY rowid"
+	q := "SELECT rowid, ts, type, object, from_value, to_value FROM events WHERE " + strings.Join(where, " AND ") + " ORDER BY rowid"
 	if !f.Ascending {
 		q += " DESC"
 	}
@@ -407,7 +407,7 @@ func (s *Series) Events(ctx context.Context, f EventsFilter) ([]SavedEvent, erro
 	r := []SavedEvent{}
 	return r, every(ctx, s.b.Reads(), func(x *sql.Rows) error {
 		var e SavedEvent
-		err := x.Scan(&e.N, &e.TS, &e.Type, &e.Object, &e.De, &e.A)
+		err := x.Scan(&e.N, &e.TS, &e.Type, &e.Object, &e.From, &e.A)
 		r = append(r, e)
 		return err
 	}, q, a...)
@@ -513,7 +513,7 @@ func (s *Series) KeysOf(ctx context.Context, pattern string, ini int64) ([]strin
 		err := f.Scan(&k)
 		r = append(r, k)
 		return err
-	}, "SELECT DISTINCT clave FROM metricas WHERE clave GLOB ? AND hasta >= ? ORDER BY clave", pattern, ini)
+	}, "SELECT DISTINCT key FROM metrics WHERE key GLOB ? AND until >= ? ORDER BY key", pattern, ini)
 }
 
 // HayDatosCrudos dice si un instante aún está dentro de lo que se guarda crudo.
@@ -534,14 +534,14 @@ func (s *Series) States(ctx context.Context) (map[string]State, error) {
 		err := f.Scan(&id, &e.State, &e.Since)
 		r[id] = e
 		return err
-	}, "SELECT equipo, estado, desde FROM estados")
+	}, "SELECT device, state, since FROM states")
 }
 
 // PonerEstado de un equipo (se escribe con el siguiente grupo).
 func (s *Series) SetState(device string, e State) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.enqueue("INSERT OR REPLACE INTO estados VALUES (?,?,?)", device, e.State, e.Since)
+	s.enqueue("INSERT OR REPLACE INTO states VALUES (?,?,?)", device, e.State, e.Since)
 }
 
 // Caida de internet.
@@ -551,7 +551,7 @@ type Outage struct{ Start, End int64 }
 func (s *Series) SetOutage(c Outage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.enqueue("INSERT OR REPLACE INTO caidas_internet VALUES (?,?)", c.Start, c.End)
+	s.enqueue("INSERT OR REPLACE INTO internet_outages VALUES (?,?)", c.Start, c.End)
 }
 
 // Caidas de internet desde ini, de la más nueva a la más vieja.
@@ -562,7 +562,7 @@ func (s *Series) Outages(ctx context.Context, ini int64) ([]Outage, error) {
 		err := f.Scan(&c.Start, &c.End)
 		r = append(r, c)
 		return err
-	}, "SELECT inicio, fin FROM caidas_internet WHERE inicio >= ? ORDER BY inicio DESC", ini)
+	}, "SELECT start, end FROM internet_outages WHERE start >= ? ORDER BY start DESC", ini)
 }
 
 // Huecos: los tramos de [ini, fin) de al menos minimo s en que ninguna clave de los patrones (GLOB) tuvo lectura, del más viejo.

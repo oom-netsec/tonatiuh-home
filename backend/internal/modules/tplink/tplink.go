@@ -101,12 +101,12 @@ func (t *TPLink) bandsDeadline() time.Duration { return cmp.Or(t.ssidDeadline, 1
 
 // marca: lo que se guarda en Marca. Nunca la contraseña: de la mala, solo una huella con sal.
 type brand struct {
-	Until    time.Time `json:"bloqueadoHasta,omitzero"`  // «exceeded max attempts»
-	Bad      string    `json:"contrasenaMala,omitempty"` // sal:huella de usuario y contraseña que el aparato no aceptó
-	NoLogout time.Time `json:"sinSalirHasta,omitzero"`   // el logout falló: hasta cuándo sigue viva esa sesión en el aparato
-	Inside   time.Time `json:"dentroDesde,omitzero"`     // se pone antes de entrar y se quita al salir: si queda, el proceso murió dentro
-	BadBy    string    `json:"malaPor,omitempty"`        // «rechazo» si fue un 403; si no, la contraseña
-	Cert     []string  `json:"certificacion,omitempty"`  // la que dijo el aparato cuando se marcó la mala: de ella sale el esquema
+	Until    time.Time `json:"blockedUntil,omitzero"`   // «exceeded max attempts»
+	Bad      string    `json:"badPassword,omitempty"`   // sal:huella de usuario y contraseña que el aparato no aceptó
+	NoLogout time.Time `json:"noLogoutUntil,omitzero"`  // el logout falló: hasta cuándo sigue viva esa sesión en el aparato
+	Inside   time.Time `json:"insideSince,omitzero"`    // se pone antes de entrar y se quita al salir: si queda, el proceso murió dentro
+	BadBy    string    `json:"badBy,omitempty"`         // «rechazo» si fue un 403; si no, la contraseña
+	Cert     []string  `json:"certification,omitempty"` // la que dijo el aparato cuando se marcó la mala: de ella sale el esquema
 }
 
 // sesion: lo de una entrada.
@@ -209,7 +209,7 @@ func (t *TPLink) Once(ctx context.Context, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "certificación: %s\n", cmp.Or(strings.Join(t.cert, ", "), "ninguna")) // No es secreta; dice qué esquema se usó
+	fmt.Fprintf(w, "certificación: %s\n", cmp.Or(strings.Join(t.cert, ", "), "none")) // No es secreta; dice qué esquema se usó
 	closed := "sí"
 	if errLogout != nil {
 		closed = "no"
@@ -222,7 +222,7 @@ func (t *TPLink) read(ctx context.Context, wait bool) (d reading.TplinkData, err
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.Brand != "" { // la marca es de los dos procesos (-tplink-una-vez y el recolector): uno a la vez
-		release, err := take(ctx, t.Brand+".candado", wait)
+		release, err := take(ctx, t.Brand+".lock", wait)
 		if err != nil {
 			return d, nil, err
 		}
@@ -246,7 +246,7 @@ func (t *TPLink) read(ctx context.Context, wait bool) (d reading.TplinkData, err
 	case now.Before(t.m.Until):
 		return d, nil, ErrBlocked
 	case t.m.Bad != "" && t.m.Bad == fingerprint(t.m.Bad, t.user(), t.Password.Value(), schema(t.m.Cert)) && !t.otherSchema(ctx):
-		if t.m.BadBy == "rechazo" {
+		if t.m.BadBy == "rejection" {
 			return d, nil, ErrRejection
 		}
 		return d, nil, ErrPassword
@@ -268,7 +268,7 @@ func (t *TPLink) read(ctx context.Context, wait bool) (d reading.TplinkData, err
 	case errors.Is(err, ErrPassword), errors.Is(err, ErrRejection):
 		t.m.Bad, t.m.Cert, t.m.BadBy = fingerprint("", t.user(), t.Password.Value(), schema(cert)), cert, ""
 		if errors.Is(err, ErrRejection) {
-			t.m.BadBy = "rechazo"
+			t.m.BadBy = "rejection"
 		}
 		t.save()
 	case err == nil && t.m.Bad != "":
@@ -287,7 +287,7 @@ func (t *TPLink) read(ctx context.Context, wait bool) (d reading.TplinkData, err
 	t.save()
 	if errLogout != nil {
 		if t.Log != nil {
-			t.Log.Warn("tplink: no cerró la sesión; no abre otra hasta que el aparato la caduque", "error", errLogout, "hasta", t.m.NoLogout)
+			t.Log.Warn("tplink: no cerró la sesión; no abre otra hasta que el aparato la caduque", "error", errLogout, "until", t.m.NoLogout)
 		}
 	}
 	if err != nil {
@@ -401,12 +401,12 @@ func (s *session) certification(ctx context.Context) (cert []string, said bool, 
 	var c struct {
 		Certification []string `json:"certification"`
 	}
-	var not rejection
+	var no rejection
 	var st answered
 	switch err := s.clear(ctx, ConfigPath, &c); {
 	case err == nil:
 		return c.Certification, true, nil
-	case errors.As(err, &st) && st == http.StatusNotFound, errors.As(err, &not):
+	case errors.As(err, &st) && st == http.StatusNotFound, errors.As(err, &no):
 		return nil, false, nil
 	default:
 		return nil, false, fmt.Errorf("tplink: no dijo su certificación; se reintenta en la siguiente vuelta: %w", err)
@@ -446,12 +446,12 @@ func (s *session) login(ctx context.Context) (*session, error) {
 	}
 	body := "password=" + pw + "&operation=login&confirm=false" // nunca true: expulsaría a quien esté dentro
 	if err := s.encrypted(ctx, "/login?form=login", body, signing, &r); err != nil {
-		var not rejection
+		var no rejection
 		var c answered
 		switch {
 		case errors.As(err, &c) && c == http.StatusForbidden: // Contraseña o protocolo; no se reintenta
 			return nil, ErrRejection
-		case errors.As(err, &not): // cualquier otro «no» del aparato al entrar: como contraseña mala, para no llegar al bloqueo
+		case errors.As(err, &no): // cualquier otro «no» del aparato al entrar: como contraseña mala, para no llegar al bloqueo
 			return nil, ErrPassword
 		}
 		return nil, err
@@ -595,7 +595,7 @@ func (s *session) ssids(ctx context.Context, forms []string) map[string]string {
 			x.ssid = reading.FromDevice(w.Ssid)
 		}
 		if err != nil && t.Log != nil {
-			t.Log.Debug("tplink: sin el SSID de una banda", "banda", f) // sin el error: puede traer lo que dijo el aparato
+			t.Log.Debug("tplink: sin el SSID de una banda", "band", f) // sin el error: puede traer lo que dijo el aparato
 		}
 		t.ssid[f], r[f] = x, x.ssid
 	}
@@ -765,7 +765,7 @@ func (s *session) decryptAES(d string) ([]byte, error) {
 	cipher.NewCBCDecrypter(b, []byte(s.iv)).CryptBlocks(c, c)
 	n := int(c[len(c)-1])
 	if n == 0 || n > aes.BlockSize || n > len(c) {
-		return nil, errors.New("relleno")
+		return nil, errors.New("padding")
 	}
 	return c[:len(c)-n], nil
 }

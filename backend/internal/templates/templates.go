@@ -17,44 +17,44 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-//go:embed plantillas.yaml
+//go:embed templates.yaml
 var raw []byte // copia de contrato/plantillas.yaml; generar.sh la pone y CI la compara
 
 // Renglon de una plantilla.
 type Line struct {
 	ID         string `yaml:"id"`
-	Line       string `yaml:"renglon"`
-	Family     string `yaml:"familia"`
+	Line       string `yaml:"line"`
+	Family     string `yaml:"family"`
 	Via        string `yaml:"via"`
-	Remove     string `yaml:"quitar"`
-	Silent     string `yaml:"callado"`
-	Cuts       bool   `yaml:"corta"`
-	Unverified bool   `yaml:"porComprobar"`
+	Remove     string `yaml:"remove"`
+	Silent     string `yaml:"silent"`
+	Cuts       bool   `yaml:"cuts"`
+	Unverified bool   `yaml:"unverified"`
 }
 
 // Plantilla de la lista cerrada.
 type Template struct {
 	Variables []string `yaml:"variables"`
-	Lines     []Line   `yaml:"renglones"`
+	Lines     []Line   `yaml:"lines"`
 }
 
 type catalog struct {
-	Forbidden []string `yaml:"prohibidos"`
+	Forbidden []string `yaml:"forbidden"`
 	Variables struct {
 		Description struct {
-			Max     int    `yaml:"maximo"`
-			Pattern string `yaml:"patron"`
-		} `yaml:"descripcion"`
+			Max     int    `yaml:"max"`
+			Pattern string `yaml:"pattern"`
+		} `yaml:"description"`
 		VLAN struct {
-			Default int `yaml:"defecto"`
+			Default int `yaml:"default"`
 		} `yaml:"vlan"`
 	} `yaml:"variables"`
 	Waits struct {
-		Link     int `yaml:"enlace"`
-		Neighbor int `yaml:"vecino"`
-		WithPoE  int `yaml:"conPoe"`
-	} `yaml:"esperas"`
-	Templates map[string]Template `yaml:"plantillas"`
+		Link     int `yaml:"link"`
+		Neighbor int `yaml:"neighbor"`
+		WithPoE  int `yaml:"withPoe"`
+	} `yaml:"waits"`
+	Templates map[string]Template `yaml:"templates"`
 }
 
 // Todo el catálogo.
@@ -96,32 +96,32 @@ type Config struct{ Block, General []string }
 
 // Estados de un renglón en el simulacro.
 const (
-	AlreadyIs    = "ya_esta"
-	Changes      = "cambia"
-	UnknownKnows = "no_se_sabe"
+	AlreadyIs    = "already_set"
+	Changes      = "change"
+	UnknownKnows = "unknown"
 )
 
 // Paso es un renglón ya resuelto.
 type Step struct {
 	ID      string  `json:"id"`
-	Manual  bool    `json:"aMano"`
-	Command string  `json:"comando"`
-	Before  *string `json:"antes"`
-	State   string  `json:"estado"`
-	Reason  string  `json:"motivo,omitempty"` // clave; vacía si no hay qué decir
-	Cuts    bool    `json:"corta"`
-	Doubt   bool    `json:"duda"` // su texto es de memoria
-	Remove  string  `json:"quitar"`
+	Manual  bool    `json:"manual"`
+	Command string  `json:"command"`
+	Before  *string `json:"before"`
+	State   string  `json:"state"`
+	Reason  string  `json:"reason,omitempty"` // clave; vacía si no hay qué decir
+	Cuts    bool    `json:"cuts"`
+	Doubt   bool    `json:"doubt"` // su texto es de memoria
+	Remove  string  `json:"remove"`
 	// lo que hace Tonatiuh
-	Action string  `json:"accion,omitempty"`
-	Value  *string `json:"valor,omitempty"`
-	Yes    string  `json:"si,omitempty"`
+	Action string  `json:"action,omitempty"`
+	Value  *string `json:"value,omitempty"`
+	Si     string  `json:"yes,omitempty"`
 }
 
 // Motivos que puede dar un paso.
 const (
-	Legacy = "planpuerto.motivo.heredado"
-	NoPoE  = "accion.no_aplica.sin_poe"
+	Legacy = "portPlan.reason.inherited"
+	NoPoE  = "action.not_applicable.no_poe"
 )
 
 var said = map[string]string{Legacy: "Puede venir de una regla general o de una plantilla del propio switch", NoPoE: "Este puerto no da energía"}
@@ -130,9 +130,9 @@ var said = map[string]string{Legacy: "Puede venir de una regla general o de una 
 func Said(keyName string) (string, texts.Text) {
 	switch keyName {
 	case Legacy:
-		return said[keyName], texts.T("planpuerto.motivo.heredado")
+		return said[keyName], texts.T("portPlan.reason.inherited")
 	case NoPoE:
-		return said[keyName], texts.T("accion.no_aplica.sin_poe")
+		return said[keyName], texts.T("action.not_applicable.no_poe")
 	}
 	return "", texts.Text{}
 }
@@ -140,24 +140,24 @@ func Said(keyName string) (string, texts.Text) {
 // Nombre de un renglón, en español y por clave.
 func Name(id string) (string, texts.Text) {
 	switch id {
-	case "descripcion":
-		return "Descripción", texts.T("plantilla.renglon.descripcion")
-	case "modo":
-		return "Modo de acceso", texts.T("plantilla.renglon.modo")
+	case "description":
+		return "Descripción", texts.T("template.line.description")
+	case "mode":
+		return "Modo de acceso", texts.T("template.line.mode")
 	case "vlan":
-		return "VLAN", texts.T("plantilla.renglon.vlan")
-	case "negociar":
-		return "No negociar troncal", texts.T("plantilla.renglon.negociar")
+		return "VLAN", texts.T("template.line.vlan")
+	case "negotiate":
+		return "No negociar troncal", texts.T("template.line.negotiate")
 	case "poe":
-		return "Energía (PoE)", texts.T("plantilla.renglon.poe")
-	case "tormenta":
-		return "Freno a tormentas de difusión", texts.T("plantilla.renglon.tormenta")
+		return "Energía (PoE)", texts.T("template.line.poe")
+	case "storm":
+		return "Freno a tormentas de difusión", texts.T("template.line.storm")
 	case "portfast":
-		return "Red al conectarse (portfast)", texts.T("plantilla.renglon.portfast")
+		return "Red al conectarse (portfast)", texts.T("template.line.portfast")
 	case "bpduguard":
-		return "Protección contra lazos (bpduguard)", texts.T("plantilla.renglon.bpduguard")
-	case "prender":
-		return "Prender el puerto", texts.T("plantilla.renglon.prender")
+		return "Protección contra lazos (bpduguard)", texts.T("template.line.bpduguard")
+	case "on":
+		return "Prender el puerto", texts.T("template.line.on")
 	}
 	return id, texts.Text{}
 }
@@ -165,9 +165,9 @@ func Name(id string) (string, texts.Text) {
 // NombrePlantilla en español y por clave.
 func TemplateName(id string) (string, texts.Text) {
 	if id == "ap" {
-		return "Para AP", texts.T("plantilla.ap.nombre")
+		return "Para AP", texts.T("template.ap.name")
 	}
-	return "Para PC", texts.T("plantilla.pc.nombre")
+	return "Para PC", texts.T("template.pc.name")
 }
 
 // modoPoE: de la familia «power inline», solo estos son el modo; consumption, police o port son otra cosa y pueden estar a la vez.
@@ -243,8 +243,8 @@ func legacy(c Config, id string) bool {
 func Simulate(id string, v Values, c Config, h Today) []Step {
 	var r []Step
 	for _, x := range All.Templates[id].Lines {
-		command := strings.NewReplacer("{descripcion}", v.Description, "{vlan}", strconv.Itoa(v.VLAN)).Replace(x.Line)
-		p := Step{ID: x.ID, Command: command, State: Changes, Cuts: x.Cuts, Doubt: x.Unverified, Remove: x.Remove, Manual: x.Via == "copiar"}
+		command := strings.NewReplacer("{description}", v.Description, "{vlan}", strconv.Itoa(v.VLAN)).Replace(x.Line)
+		p := Step{ID: x.ID, Command: command, State: Changes, Cuts: x.Cuts, Doubt: x.Unverified, Remove: x.Remove, Manual: x.Via == "copy"}
 		if !p.Manual {
 			p.Action = x.Via
 			fromTonatiuh(&p, v, c, h, x)
@@ -263,7 +263,7 @@ func Simulate(id string, v Values, c Config, h Today) []Step {
 }
 
 func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
-	yes := func(b bool) {
+	si := func(b bool) {
 		if b {
 			p.State = AlreadyIs
 		}
@@ -271,16 +271,16 @@ func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
 	set := func(t string) { p.Before = &t }
 	// aMano: por SNMP no se podría dejar como estaba; se pega, con el inverso que dice la configuración
 	manual := func(remove string) {
-		p.Manual, p.Action, p.Value, p.Yes, p.Remove = true, "", nil, "", remove
+		p.Manual, p.Action, p.Value, p.Si, p.Remove = true, "", nil, "", remove
 	}
 	written := fromFamily(c.Block, x.Family, p.Command)
 	switch x.Via {
-	case "descripcion":
-		p.Value, p.Yes = &v.Description, h.Description
+	case "description":
+		p.Value, p.Si = &v.Description, h.Description
 		if h.Description != "" {
 			set("description " + h.Description)
 		}
-		yes(h.Description == v.Description)
+		si(h.Description == v.Description)
 		// SNMP la corta en 64 y solo escribe ASCII: una que no cabe no se puede reponer
 		if p.State == Changes && h.Description != "" && (!ValidDescription(h.Description) || len(h.Description) >= All.Variables.Description.Max && (written == nil || *written != "description "+h.Description)) {
 			manual("no description")
@@ -292,22 +292,22 @@ func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
 		n := strconv.Itoa(v.VLAN)
 		p.Value = &n
 		if h.VLAN != nil {
-			p.Yes = strconv.Itoa(*h.VLAN)
-			set("switchport access vlan " + p.Yes)
-			yes(*h.VLAN == v.VLAN)
+			p.Si = strconv.Itoa(*h.VLAN)
+			set("switchport access vlan " + p.Si)
+			si(*h.VLAN == v.VLAN)
 			if p.State == Changes && !slices.Contains(h.VLANs, *h.VLAN) { // la de antes ya no existe: el switch no la dejaría poner
 				manual("no switchport access vlan")
 			}
 		} else {
 			p.Before = fromFamily(c.Block, x.Family, p.Command)
-			p.Yes = "1"
+			p.Si = "1"
 			if p.Before != nil {
-				p.Yes = strings.TrimSpace(strings.TrimPrefix(*p.Before, x.Family))
+				p.Si = strings.TrimSpace(strings.TrimPrefix(*p.Before, x.Family))
 			}
-			yes(p.Yes == n)
+			si(p.Si == n)
 		}
-	case "poe_apagar":
-		p.Yes = "prendido"
+	case "poe_off":
+		p.Si = "on"
 		switch {
 		case !h.PoE:
 			p.State, p.Reason = AlreadyIs, NoPoE
@@ -322,12 +322,12 @@ func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
 				}
 			}
 		}
-	case "prender":
-		p.Yes = "apagado"
+	case "on":
+		p.Si = "off"
 		if h.Off {
 			set("shutdown")
 		}
-		yes(!h.Off)
+		si(!h.Off)
 	}
 }
 
@@ -371,23 +371,23 @@ func Fingerprint(port, template string, ps []Step, v *orders.Neighbor, cuts bool
 // Comprobar un renglón en la configuración leída: cómo quedó y, si es otra cosa, qué se leyó.
 func Check(template string, p Step, c Config) (result string, wasRead *string) {
 	var x Line
-	for _, and := range All.Templates[template].Lines {
-		if and.ID == p.ID {
-			x = and
+	for _, y := range All.Templates[template].Lines {
+		if y.ID == p.ID {
+			x = y
 		}
 	}
 	l := fromFamily(c.Block, x.Family, p.Command)
 	switch {
 	case l != nil && *l == p.Command, l == nil && x.Silent != "" && x.Silent == p.Command, p.Reason == NoPoE:
 		return orders.Remained, nil
-	case l == nil && p.ID == "descripcion" && p.Command == "description ":
+	case l == nil && p.ID == "description" && p.Command == "description ":
 		return orders.Remained, nil
-	case x.Via == "prender":
+	case x.Via == "on":
 		return orders.Pending, l
 	case l == nil && legacy(c, p.ID):
 		return UnknownKnows, nil
 	case l == nil:
-		return "falta", nil
+		return "missing", nil
 	}
-	return "distinto", l
+	return "different", l
 }

@@ -31,8 +31,8 @@ import (
 
 // Credencial de una cámara.
 type Credential struct {
-	User     string `json:"usuario"`
-	Password string `json:"contrasena"`
+	User     string `json:"user"`
+	Password string `json:"password"`
 }
 
 // Almacen guarda las contraseñas de las cámaras: un archivo 600 por equipo. Se escriben una vez y no se vuelven a mostrar.
@@ -50,7 +50,7 @@ func (a Store) Set(device string, c Credential) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(a.Folder, ".nuevo-")
+	f, err := os.CreateTemp(a.Folder, ".new-")
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func NewCameras(api string, a Store, sources map[string]string, h *http.Client, 
 			return nil, fmt.Errorf("fuentesCamaras: la de %s no es una IP privada con puerto", e)
 		}
 	}
-	if s, is := strings.CutPrefix(api, "unix:"); is {
+	if s, es := strings.CutPrefix(api, "unix:"); es {
 		h = &http.Client{Timeout: h.Timeout, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
 			return d.DialContext(ctx, "unix", s)
@@ -155,18 +155,18 @@ func source(c reading.Camera, k Credential) string {
 
 type setStream struct {
 	Producers []struct {
-		Media []string `json:"medias"`
+		Media []string `json:"averages"`
 	} `json:"producers"`
 }
 
 // quiere dice qué flujos debe haber. Una cámara sin fuente ni contraseña no se pone. Las ONVIF se preguntan solo si preguntar (al leer,
 // no en cada repaso), y solo si su URL es vieja o cambió algo; una que falla se queda sin flujo y no estorba.
-func (c *Cameras) wants(ctx context.Context, or reading.Orders, ask bool) (map[string]string, error) {
+func (c *Cameras) wants(ctx context.Context, o reading.Orders, ask bool) (map[string]string, error) {
 	if ask {
-		c.askAll(ctx, or)
+		c.askAll(ctx, o)
 	}
 	r := map[string]string{}
-	for _, x := range or.Cameras {
+	for _, x := range o.Cameras {
 		if u := c.sources[x.Device]; u != "" && x.Type == "tapo" { // una fuente es una sola imagen: los canales de un DVR van directo
 			r[x.Stream] = u
 		} else if k, err := c.credential(x); err == nil && x.Type == "onvif" {
@@ -195,7 +195,7 @@ func (c *Cameras) match(ctx context.Context, want map[string]string, all bool) (
 		c.set = map[string]string{}
 	}
 	for _, f := range slices.Sorted(maps.Keys(want)) {
-		if _, is := there[f]; !is || (all && c.set[f] != want[f]) {
+		if _, esta := there[f]; !esta || (all && c.set[f] != want[f]) {
 			if err := c.ask(ctx, http.MethodPut, url.Values{"name": {f}, "src": {want[f]}}, nil); err != nil {
 				return nil, err
 			}
@@ -207,7 +207,7 @@ func (c *Cameras) match(ctx context.Context, want map[string]string, all bool) (
 	}
 	for f := range c.set { // solo se quita lo que puso este módulo
 		if _, continues := want[f]; !continues {
-			if _, is := there[f]; is { // si go2rtc se reinició ya no lo tiene
+			if _, esta := there[f]; esta { // si go2rtc se reinició ya no lo tiene
 				if err := c.ask(ctx, http.MethodDelete, url.Values{"src": {f}}, nil); err != nil {
 					return nil, err
 				}
@@ -233,11 +233,11 @@ func (c *Cameras) Watch(ctx context.Context, orders func() reading.Orders, _ fun
 }
 
 // Reponer pregunta la lista de flujos y pone los que falten; cambiar y quitar es de Leer.
-func (c *Cameras) Restore(ctx context.Context, or reading.Orders) {
-	if len(or.Cameras) == 0 {
+func (c *Cameras) Restore(ctx context.Context, o reading.Orders) {
+	if len(o.Cameras) == 0 {
 		return
 	}
-	if want, err := c.wants(ctx, or, false); err == nil {
+	if want, err := c.wants(ctx, o, false); err == nil {
 		cx, end := context.WithTimeout(ctx, 10*time.Second)
 		defer end()
 		_, _ = c.match(cx, want, false)
@@ -245,8 +245,8 @@ func (c *Cameras) Restore(ctx context.Context, or reading.Orders) {
 }
 
 // Leer cuadra los flujos y devuelve el estado de cada cámara.
-func (c *Cameras) Read(ctx context.Context, or reading.Orders) (any, error) {
-	want, err := c.wants(ctx, or, true)
+func (c *Cameras) Read(ctx context.Context, o reading.Orders) (any, error) {
+	want, err := c.wants(ctx, o, true)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (c *Cameras) Read(ctx context.Context, or reading.Orders) (any, error) {
 		return nil, err
 	}
 	r := []reading.CameraData{}
-	for _, x := range or.Cameras {
+	for _, x := range o.Cameras {
 		// go2rtc se conecta solo si alguien mira: que la cámara viva se sabe tocando su puerto de video
 		_, err := c.Touch(ctx, x.IP, videoPort(x, want[x.Stream]))
 		d := reading.CameraData{Stream: x.Stream, OK: err == nil && want[x.Stream] != "", Version: c.versionONVIF(x.Stream)}
@@ -317,10 +317,10 @@ func onvifKey(x reading.Camera, k Credential) string {
 }
 
 // preguntarTodas: a las ONVIF cuya URL es vieja o cambió, a la vez; cada una con su tope.
-func (c *Cameras) askAll(ctx context.Context, or reading.Orders) {
+func (c *Cameras) askAll(ctx context.Context, o reading.Orders) {
 	var wg sync.WaitGroup
 	now := time.Now()
-	for _, x := range or.Cameras {
+	for _, x := range o.Cameras {
 		if x.Type != "onvif" {
 			continue
 		}

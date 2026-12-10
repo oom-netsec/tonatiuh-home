@@ -28,7 +28,7 @@ func client(t *testing.T, a *fakeagent.Agent, priv string) *Client {
 }
 
 func TestReadWalkWrite(t *testing.T) {
-	v := map[string]any{".1.3.6.1.2.1.1.3.0": int64(12345678901), ".1.3.6.1.9.1.1": "\x02\x00\x5e\x00\x00\x01", ".1.3.6.1.9.2.1": "fuera"}
+	v := map[string]any{".1.3.6.1.2.1.1.3.0": int64(12345678901), ".1.3.6.1.9.1.1": "\x02\x00\x5e\x00\x00\x01", ".1.3.6.1.9.2.1": "outside"}
 	for i := range 60 {
 		v[fmt.Sprintf(".1.3.6.1.2.1.2.2.1.7.%d", 10101+i)] = 1
 	}

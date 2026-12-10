@@ -98,7 +98,7 @@ func TestBlockSurvivesToRestart(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c", Blocked: true})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrBlocked) {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestBlockSurvivesToRestart(t *testing.T) {
 
 // Una contraseña mala es un error que no la repite ni la dice.
 func TestBadPassword(t *testing.T) {
-	a := faketplink.New(t, &faketplink.Device{Password: "buena"})
+	a := faketplink.New(t, &faketplink.Device{Password: "good"})
 	now := time.Now()
 	m := module(a, &now)
 	m.Password = "mala-secreta"
@@ -124,11 +124,11 @@ func TestBadPassword(t *testing.T) {
 
 // Contraseña mala (A): un solo intento; mientras los secretos no cambien no vuelve a entrar, tampoco tras reiniciar. Cambian: reintenta.
 func TestBadPasswordNotRetries(t *testing.T) {
-	a := faketplink.New(t, &faketplink.Device{Password: "buena"})
+	a := faketplink.New(t, &faketplink.Device{Password: "good"})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
-	m.Password = "mala"
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
+	m.Password = "bad"
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) {
 		t.Fatal(err)
 	}
@@ -140,18 +140,18 @@ func TestBadPasswordNotRetries(t *testing.T) {
 		}
 	}
 	other := module(a, &now) // reinicio con los mismos secretos
-	other.Brand, other.Password = m.Brand, "mala"
+	other.Brand, other.Password = m.Brand, "bad"
 	if _, err := other.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) || !configOnly(a.Touched[n:]) {
 		t.Fatal("tras reiniciar reintentó:", err)
 	}
-	if d, _ := os.ReadFile(m.Brand); strings.Contains(string(d), "mala") {
+	if d, _ := os.ReadFile(m.Brand); strings.Contains(string(d), "bad") {
 		t.Fatal("la contraseña quedó en el disco")
 	}
-	other.User = "otro" // cambia el usuario: también cuenta como secretos nuevos
+	other.User = "other" // cambia el usuario: también cuenta como secretos nuevos
 	if _, err := other.Read(ctx, reading.Orders{}); errors.Is(err, ErrPassword) && len(a.Touched) == n {
 		t.Fatal("no reintentó con otro usuario")
 	}
-	other.User, other.Password = "", "buena"
+	other.User, other.Password = "", "good"
 	if _, err := other.Read(ctx, reading.Orders{}); err != nil || a.Entries != 1 {
 		t.Fatal("con la buena:", err)
 	}
@@ -165,7 +165,7 @@ func TestWithoutLogoutWaitThatExpires(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c", NoOut: true})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
 	var log strings.Builder
 	m.Log = slog.New(slog.NewTextHandler(&log, nil))
 	if x, err := m.Read(ctx, reading.Orders{}); err != nil || x == nil || a.Exits != 0 {
@@ -218,7 +218,7 @@ func TestOtherRejectionIsBadPassword(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c", Rejection: "-40401"})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) {
 		t.Fatal(err)
 	}
@@ -236,12 +236,12 @@ func TestOtherRejectionIsBadPassword(t *testing.T) {
 
 // La huella de la contraseña mala lleva sal: dos veces la misma contraseña dejan huellas distintas, y ninguna es la de sin sal.
 func TestFingerprintWithOut(t *testing.T) {
-	a := faketplink.New(t, &faketplink.Device{Password: "buena"})
+	a := faketplink.New(t, &faketplink.Device{Password: "good"})
 	now := time.Now()
 	var fingerprints []string
 	for range 2 {
 		m := module(a, &now)
-		m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-bloqueo"), "mala"
+		m.Brand, m.Password = filepath.Join(t.TempDir(), "tplink-lockout"), "bad"
 		if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrPassword) {
 			t.Fatal(err)
 		}
@@ -252,8 +252,8 @@ func TestFingerprintWithOut(t *testing.T) {
 		}
 		fingerprints = append(fingerprints, x.BadPassword)
 	}
-	no := sha256.Sum256([]byte("admin\x00mala"))
-	if fingerprints[0] == fingerprints[1] || strings.Contains(fingerprints[0], hex.EncodeToString(no[:])) {
+	sin := sha256.Sum256([]byte("admin\x00mala"))
+	if fingerprints[0] == fingerprints[1] || strings.Contains(fingerprints[0], hex.EncodeToString(sin[:])) {
 		t.Fatal("sin sal:", fingerprints)
 	}
 }
@@ -264,8 +264,8 @@ func TestLockBetweenATimeAndRound(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c"})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
-	release, err := take(ctx, m.Brand+".candado", true)
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
+	release, err := take(ctx, m.Brand+".lock", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func TestInsideSinceSurvivesToDie(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c"})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
 	if _, err := m.Read(ctx, reading.Orders{}); err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestWithoutLoginNotRemainsInside(t *testing.T) {
 	a := faketplink.New(t, &faketplink.Device{Password: "c", OtherInside: true})
 	now := time.Now()
 	m := module(a, &now)
-	m.Brand = filepath.Join(t.TempDir(), "tplink-bloqueo")
+	m.Brand = filepath.Join(t.TempDir(), "tplink-lockout")
 	if _, err := m.Read(ctx, reading.Orders{}); !errors.Is(err, ErrBusy) {
 		t.Fatal(err)
 	}

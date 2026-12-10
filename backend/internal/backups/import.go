@@ -65,23 +65,23 @@ func (r *Backups) Import(ctx context.Context, folder string, timezone *time.Loca
 
 func (r *Backups) importOne(ctx context.Context, root *os.Root, device, name string, m []string, timezone *time.Location) (entered bool, reason string, err error) {
 	brand := "respaldo previo " + device + "/" + name
-	var already bool
-	if err := r.b.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM ajustes WHERE clave = ?)", brand).Scan(&already); err != nil || already {
+	var ya bool
+	if err := r.b.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM settings WHERE key = ?)", brand).Scan(&ya); err != nil || ya {
 		return false, "", err
 	}
 	t, err := time.ParseInLocation("20060102-150405", m[1], timezone)
 	if err != nil || t.After(r.now()) {
 		return false, "la fecha no vale", nil
 	}
-	typ, origin := typeOf[device], "semanal"
+	typ, origin := typeOf[device], "weekly"
 	if typ == "" {
-		typ, origin = "binario", "subido"
+		typ, origin = "binary", "uploaded"
 	}
 	if extension[typ] != path.Ext(name) {
 		return false, "no es de los que guarda ese equipo", nil
 	}
-	if origin != "subido" && t.Before(r.now().AddDate(0, -Months, 0)) {
-		l, err := readRows(ctx, r.b.Reads(), "WHERE equipo = ? AND origen <> 'subido' LIMIT 1", device)
+	if origin != "uploaded" && t.Before(r.now().AddDate(0, -Months, 0)) {
+		l, err := readRows(ctx, r.b.Reads(), "WHERE device = ? AND origin <> 'uploaded' LIMIT 1", device)
 		if err != nil || len(l) > 0 {
 			return false, "tiene más de 6 meses", err
 		}
@@ -98,13 +98,13 @@ func (r *Backups) importOne(ctx context.Context, root *os.Root, device, name str
 	if err != nil {
 		return false, "", err
 	}
-	if typ != "binario" && !complete(device, d) {
+	if typ != "binary" && !complete(device, d) {
 		return false, "está incompleto", nil
 	}
-	a := r.auditEntry("importador", "127.0.0.1", "importar", device)
+	a := r.auditEntry("importer", "127.0.0.1", "import", device)
 	a.Detail = name
 	_, err = r.save(ctx, device, typ, origin, d, t, a, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO ajustes VALUES (?, 'importado')", brand)
+		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES (?, 'importado')", brand)
 		return err
 	})
 	return err == nil, "", err

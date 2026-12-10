@@ -19,7 +19,7 @@ const (
 	maxPieces = 8 // AMS y bandejas que se recuerdan
 )
 
-var states = map[string]string{"IDLE": "en espera", "PREPARE": "preparando", "SLICING": "laminando", "INIT": "iniciando", "RUNNING": "imprimiendo", "PAUSE": "en pausa", "FINISH": "terminada", "FAILED": "falló"}
+var states = map[string]string{"IDLE": "en espera", "PREPARE": "preparing", "SLICING": "laminating", "INIT": "starting", "RUNNING": "printing", "PAUSE": "en pausa", "FINISH": "finished", "FAILED": "failed"}
 
 type tray struct{ material, color string }
 
@@ -54,7 +54,7 @@ func (e *state) apply(d []byte, now time.Time) (reconnected, ok bool) {
 	if json.Unmarshal(d, &m) != nil {
 		return false, false
 	}
-	if ev, is := m["event"].(object); is {
+	if ev, es := m["event"].(object); es {
 		switch ev["event"] {
 		case "client.disconnected":
 			e.disconnected = true
@@ -64,8 +64,8 @@ func (e *state) apply(d []byte, now time.Time) (reconnected, ok bool) {
 		}
 		return reconnected, true
 	}
-	p, is := m["print"].(object)
-	if !is {
+	p, es := m["print"].(object)
+	if !es {
 		return false, true // p. ej. la respuesta a la luz
 	}
 	e.wasRead, e.disconnected = now, false
@@ -85,9 +85,9 @@ func (e *state) apply(d []byte, now time.Time) (reconnected, ok bool) {
 	}
 	for _, l := range list(p["lights_report"]) {
 		if l["node"] == "chamber_light" {
-			if s, is := l["mode"].(string); is {
-				yes := s != "off"
-				e.light = &yes
+			if s, es := l["mode"].(string); es {
+				si := s != "off"
+				e.light = &si
 			}
 		}
 	}
@@ -99,12 +99,12 @@ func (e *state) apply(d []byte, now time.Time) (reconnected, ok bool) {
 		for _, h := range list(p["hms"]) {
 			a, c := number(h["attr"]), number(h["code"])
 			if a != nil && c != nil && *a >= 0 && *c >= 0 && *a <= math.MaxUint32 && *c <= math.MaxUint32 {
-				x, and := uint32(*a), uint32(*c)
-				e.notices = append(e.notices, fmt.Sprintf("Aviso HMS_%04X_%04X_%04X_%04X", x>>16, x&0xffff, and>>16, and&0xffff))
+				x, y := uint32(*a), uint32(*c)
+				e.notices = append(e.notices, fmt.Sprintf("Aviso HMS_%04X_%04X_%04X_%04X", x>>16, x&0xffff, y>>16, y&0xffff))
 			}
 		}
 	}
-	if a, is := p["ams"].(object); is {
+	if a, es := p["ams"].(object); es {
 		e.applyAMS(a)
 	}
 	return false, true
@@ -159,7 +159,7 @@ func noNothing(t object) bool {
 }
 
 func (e *state) data(now time.Time) reading.BambuData {
-	d := reading.BambuData{Online: !e.disconnected && !e.wasRead.IsZero() && now.Sub(e.wasRead) < quiet, State: "desconocido", AMS: []reading.Tray{}, Errors: []string{},
+	d := reading.BambuData{Online: !e.disconnected && !e.wasRead.IsZero() && now.Sub(e.wasRead) < quiet, State: "unknown", AMS: []reading.Tray{}, Errors: []string{},
 		Progress: e.progress, Layer: e.layer, Layers: e.layers, Light: e.light, Nozzle: temperature(e.temp[0], e.temp[1]), Bed: temperature(e.temp[2], e.temp[3])}
 	if n, there := states[strings.ToUpper(e.raw)]; there {
 		d.State = n
@@ -215,8 +215,8 @@ func temperature(current, target *float64) *reading.Temperature {
 func list(v any) (r []object) {
 	l, _ := v.([]any)
 	for _, x := range l {
-		if or, is := x.(object); is {
-			r = append(r, or)
+		if o, es := x.(object); es {
+			r = append(r, o)
 		}
 	}
 	return r

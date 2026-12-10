@@ -59,8 +59,8 @@ func (s *Server) export(ctx context.Context, f *inventory.Snapshot, sils []audit
 	if nodes == nil {
 		nodes = []inventory.Node{}
 	}
-	if x.Data.Diagram, err = pass[api.Diagram](map[string]any{"id": d.Diagram.ID, "titulo": d.Diagram.Title, "revision": d.Diagram.Revision, "nodos": nodes,
-		"grupos": orCmp(d.Diagram.Groups), "enlaces": []string{}}); err != nil {
+	if x.Data.Diagram, err = pass[api.Diagram](map[string]any{"id": d.Diagram.ID, "title": d.Diagram.Title, "revision": d.Diagram.Revision, "nodes": nodes,
+		"groups": orCmp(d.Diagram.Groups), "links": []string{}}); err != nil {
 		return x, err
 	}
 	floors := slices.Clone(d.Floors)
@@ -125,10 +125,10 @@ func (s *Server) Export(ctx context.Context, _ api.ExportRequestObject) (api.Exp
 		return nil, err
 	}
 	if len(j) > fileLimit { // uno que no se puede volver a meter no sale
-		return nil, fault.Conflict("grande", "Lo exportado pasa de %d MB y no se podría volver a importar", fileLimit>>20).T("error.exportar.grande", "mb", fileLimit>>20)
+		return nil, fault.Conflict("large", "Lo exportado pasa de %d MB y no se podría volver a importar", fileLimit>>20).T("error.export.large", "mb", fileLimit>>20)
 	}
 	p := de(ctx)
-	if err := s.Book.Append(ctx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "exportar", OK: true, Detail: fmt.Sprintf("%d equipos", len(f.Devices))}); err != nil {
+	if err := s.Book.Append(ctx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "export", OK: true, Detail: fmt.Sprintf("%d equipos", len(f.Devices))}); err != nil {
 		return nil, err
 	}
 	return download{j, "tonatiuh-" + x.Exported.In(s.c.Timezone).Format("2006-01-02") + ".json"}, nil
@@ -138,26 +138,28 @@ func (s *Server) Export(ctx context.Context, _ api.ExportRequestObject) (api.Exp
 
 type fileDevice struct {
 	inventory.Device
-	WatchedServices []string `json:"serviciosVigilados"`
+	WatchedServices []string `json:"watchedServices"`
 }
 
 type exported struct {
-	Format   int `json:"formato"`
+	Format   int `json:"format"`
 	Tonatiuh struct {
+		Contract string `json:"contract"`
 		Version  string `json:"version"`
-		Contract string `json:"contrato"`
 	} `json:"tonatiuh"`
-	Exported time.Time `json:"exportado"`
-	Who      string    `json:"quien"`
+	Exported time.Time `json:"exported"`
+	Who      string    `json:"who"`
 	Data     struct {
-		Network   inventory.Network     `json:"red"`
-		Devices   []fileDevice          `json:"equipos"`
-		Links     []inventory.Link      `json:"enlaces"`
-		Diagram   inventory.Diagram     `json:"diagrama"`
-		Floors    []inventory.Floor     `json:"pisos"`
-		Scheduled []scheduled.Scheduled `json:"programadas"`
-		Silences  []api.ExportedSilence `json:"silencios"`
-	} `json:"datos"`
+		Devices []fileDevice `json:"devices"`
+
+		Diagram inventory.Diagram `json:"diagram"`
+		Floors  []inventory.Floor `json:"floors"`
+		Links   []inventory.Link  `json:"links"`
+		Network inventory.Network `json:"network"`
+
+		Scheduled []scheduled.Scheduled `json:"scheduledChanges"`
+		Silences  []api.ExportedSilence `json:"silences"`
+	} `json:"data"`
 }
 
 func (a exported) inventory() inventory.Data {
@@ -175,15 +177,15 @@ var exportShape = sync.OnceValues(func() (*openapi3.Schema, error) {
 	if err != nil {
 		return nil, err
 	}
-	return spec.Components.Schemas["Exportacion"].Value, nil
+	return spec.Components.Schemas["Export"].Value, nil
 })
 
 func notIsExport() error {
-	return fault.Invalid("formato", "No es un archivo exportado de Tonatiuh, o está dañado").T("error.importar.formato")
+	return fault.Invalid("format", "No es un archivo exportado de Tonatiuh, o está dañado").T("error.import.format")
 }
 
 func largeFile() error {
-	return fault.Invalid("grande", "El archivo pasa de %d MB", fileLimit>>20).T("error.importar.grande", "mb", fileLimit>>20)
+	return fault.Invalid("large", "El archivo pasa de %d MB", fileLimit>>20).T("error.import.large", "mb", fileLimit>>20)
 }
 
 // leerArchivo: uno más nuevo se rechaza diciendo de cuál es; uno de este formato debe tener su forma entera.
@@ -195,8 +197,8 @@ func (s *Server) readFile(raw []byte) (a exported, err error) {
 		return a, notIsExport()
 	}
 	if a.Format > formatToday {
-		return a, fault.Conflict("mas_nueva", "Es de Tonatiuh %s (formato %d), más nueva que esta (%s): pon esta al día antes de importarlo", a.Tonatiuh.Version, a.Format, s.c.Version).
-			T("error.importar.mas_nueva", "formato", a.Format, "version", a.Tonatiuh.Version, "esta", s.c.Version)
+		return a, fault.Conflict("newer", "Es de Tonatiuh %s (formato %d), más nueva que esta (%s): pon esta al día antes de importarlo", a.Tonatiuh.Version, a.Format, s.c.Version).
+			T("error.import.newer", "format", a.Format, "version", a.Tonatiuh.Version, "current", s.c.Version)
 	}
 	shape, err := exportShape()
 	if err != nil {
@@ -243,7 +245,7 @@ func word(t string) bool {
 func importedChange(c inventory.Change) api.ImportedChange {
 	r := api.ImportedChange{Object: api.ImportedChangeObject(c.Object), Id: c.ID, Name: c.Name, Fields: orCmp(c.Fields), Message: text(c.Message)}
 	if c.Text != nil {
-		r.Texts = inAPI(texts.Texts{"mensaje": *c.Text})
+		r.Texts = inAPI(texts.Texts{"message": *c.Text})
 	}
 	return r
 }
@@ -269,7 +271,7 @@ func textOf(t *string) string {
 }
 
 // importar compara el archivo con lo guardado, en una transacción; con ap, además lo aplica. Simulacro y aplicación pasan por aquí: misma huella.
-func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application) (im imp, err error) {
+func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application) (im imp, err error) {
 	p := de(ctx)
 	data := a.inventory()
 	_, err = s.Inventory.Fetch(ctx, s.actor(ctx), data, ap != nil, func(tx db.Querier, f *inventory.Snapshot, plan inventory.Plan) error {
@@ -306,11 +308,11 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 			}
 			came[k] = true
 			// entra a nombre de quien importa, como si lo silenciara ahora
-			n := audit.Silenced{Device: x.Device, Finding: x.Finding, Silence: audit.Silence{Reason: x.Reason, Who: p.ses.User, When: s.c.Now().UTC(), Fingerprint: or(x.Fingerprint, "")}}
-			c := inventory.Change{Object: "silencio", ID: k, Name: x.Finding + " · " + name(x.Device)}
+			n := audit.Silenced{Device: x.Device, Finding: x.Finding, Silence: audit.Silence{Reason: x.Reason, Who: p.ses.User, When: s.c.Now().UTC(), Fingerprint: o(x.Fingerprint, "")}}
+			c := inventory.Change{Object: "silence", ID: k, Name: x.Finding + " · " + name(x.Device)}
 			if x.Device != reading.Switch && !fetched[x.Device] {
-				c.Fields, c.Message = []string{"equipo"}, "No hay equipo «"+x.Device+"» aquí"
-				c.Text = &texts.Text{Key: "importar.conflicto.equipo", Data: map[string]any{"equipo": x.Device}}
+				c.Fields, c.Message = []string{"device"}, "No hay equipo «"+x.Device+"» aquí"
+				c.Text = &texts.Text{Key: "import.conflict.device", Data: map[string]any{"device": x.Device}}
 				conflicts = append(conflicts, c)
 				continue
 			}
@@ -320,10 +322,10 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 				adds = append(adds, c)
 			case h.Reason != n.Reason || h.Fingerprint != n.Fingerprint:
 				for _, field := range []struct {
-					yes bool
+					si  bool
 					how string
-				}{{h.Fingerprint != n.Fingerprint, "huella"}, {h.Reason != n.Reason, "motivo"}} {
-					if field.yes {
+				}{{si: h.Fingerprint != n.Fingerprint, how: "fingerprint"}, {si: h.Reason != n.Reason, how: "reason"}} {
+					if field.si {
 						c.Fields = append(c.Fields, field.how)
 					}
 				}
@@ -335,7 +337,7 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 		}
 		for k, h := range here {
 			if !came[k] {
-				removes = append(removes, inventory.Change{Object: "silencio", ID: k, Name: h.Finding + " · " + name(h.Device)})
+				removes = append(removes, inventory.Change{Object: "silence", ID: k, Name: h.Finding + " · " + name(h.Device)})
 				im.removeSil = append(im.removeSil, h)
 			}
 		}
@@ -356,21 +358,21 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 		detail := map[string]*api.ImportedScheduledChange{}
 		im.r.ScheduledChanges = len(fetchedItems)
 		var keys []scheduled.Scheduled // lo que cuenta para la huella
-		if with {
+		if con {
 			for _, x := range progs {
 				if x.Active || x.ToConfirm {
 					keys = append(keys, scheduled.Scheduled{ID: x.ID, Switch: x.Switch, Action: x.Action, Port: x.Port, Value: x.Value, When: x.When, ToConfirm: x.ToConfirm})
 				}
 			}
-			already := map[string]bool{}
+			ya := map[string]bool{}
 			for _, x := range fetchedItems {
-				if already[x.ID] {
+				if ya[x.ID] {
 					return notIsExport()
 				}
-				already[x.ID] = true
+				ya[x.ID] = true
 				n := scheduled.Scheduled{ID: x.ID, Switch: x.Switch, Action: x.Action, Port: x.Port, Value: x.Value, When: x.When, Timezone: s.c.Timezone.String(),
 					Who: p.ses.User, Account: p.ses.Account(), Since: p.ip, Active: true, Runs: []scheduled.Run{}}
-				c := inventory.Change{Object: "programada", ID: x.ID, Name: scheduledName(x)}
+				c := inventory.Change{Object: "scheduledChange", ID: x.ID, Name: scheduledName(x)}
 				field, m, tx, warning := s.schedulable(x)
 				if tx != nil { // lo mismo que pide Programar
 					c.Fields, c.Message, c.Text = []string{field}, m, tx
@@ -396,20 +398,20 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 				case h.Active && sameScheduled(h, n): // ya está aquí, igual y activa: no cambia ni pierde su permiso, aunque tenga aviso
 					continue
 				case h.ToConfirm != n.ToConfirm && sameScheduled(h, n):
-					c.Fields = []string{"porConfirmar"}
+					c.Fields = []string{"toConfirm"}
 					changes = append(changes, c)
 					if h.Active {
 						im.leave = append(im.leave, h)
 					}
 				case !sameScheduled(h, n):
-					c.Fields = []string{"accion", "cuando", "puerto", "switch", "valor"}
+					c.Fields = []string{"action", "when", "port", "switch", "value"}
 					c.Fields = slices.DeleteFunc(c.Fields, func(k string) bool {
 						switch k {
-						case "accion":
+						case "action":
 							return h.Action == n.Action
-						case "cuando":
+						case "when":
 							return h.When.Same(n.When)
-						case "puerto":
+						case "port":
 							return h.Port == n.Port
 						case "switch":
 							return h.Switch == n.Switch
@@ -431,8 +433,8 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 				im.nScheduled++
 			}
 			for id, h := range active {
-				if !already[id] {
-					removes = append(removes, inventory.Change{Object: "programada", ID: id, Name: scheduledName(h)})
+				if !ya[id] {
+					removes = append(removes, inventory.Change{Object: "scheduledChange", ID: id, Name: scheduledName(h)})
 					if h.Active {
 						im.leave = append(im.leave, h)
 					}
@@ -444,7 +446,7 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 		for _, l := range [][]inventory.Change{adds, changes, removes, conflicts} {
 			inventory.Sort(l)
 		}
-		slices.SortFunc(keys, func(x, and scheduled.Scheduled) int { return strings.Compare(x.ID, and.ID) })
+		slices.SortFunc(keys, func(x, y scheduled.Scheduled) int { return strings.Compare(x.ID, y.ID) })
 
 		// la huella: el archivo, lo guardado y la bandera
 		j, err := json.Marshal(struct {
@@ -452,41 +454,41 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 			Here inventory.Data
 			Sil  []audit.Silenced
 			Prog []scheduled.Scheduled
-			With bool
-		}{a.Data, f.Data(), sils, keys, with})
+			Con  bool
+		}{File: a.Data, Here: f.Data(), Sil: sils, Prog: keys, Con: con})
 		if err != nil {
 			return err
 		}
 		h := sha256.Sum256(j)
 
 		r := &im.r
-		r.Fingerprint, r.Converted, r.WithScheduledChanges = hex.EncodeToString(h[:]), false, with
+		r.Fingerprint, r.Converted, r.WithScheduledChanges = hex.EncodeToString(h[:]), false, con
 		r.Since.Format, r.Since.Version, r.Since.Contract, r.Since.Exported, r.Since.Who = a.Format, a.Tonatiuh.Version, a.Tonatiuh.Contract, a.Exported, a.Who
 		r.Adds, r.Changes, r.Removes, r.Conflicts, r.Notices = []api.ImportedChange{}, []api.ImportedChange{}, []api.ImportedChange{}, []api.ImportedChange{}, []api.ImportWarning{}
 		for _, x := range []struct {
 			de  []inventory.Change
 			a   *[]api.ImportedChange
 			sum *int
-		}{{adds, &r.Adds, &im.changesTotal[0]}, {changes, &r.Changes, &im.changesTotal[1]}, {removes, &r.Removes, &im.changesTotal[2]}, {conflicts, &r.Conflicts, new(int)}} {
+		}{{de: adds, a: &r.Adds, sum: &im.changesTotal[0]}, {de: changes, a: &r.Changes, sum: &im.changesTotal[1]}, {de: removes, a: &r.Removes, sum: &im.changesTotal[2]}, {de: conflicts, a: &r.Conflicts, sum: new(int)}} {
 			for _, c := range x.de {
-				and := importedChange(c)
-				if c.Object == "programada" && x.a != &r.Removes {
-					and.ScheduledChange = detail[c.ID]
+				y := importedChange(c)
+				if c.Object == "scheduledChange" && x.a != &r.Removes {
+					y.ScheduledChange = detail[c.ID]
 				}
-				*x.a = append(*x.a, and)
+				*x.a = append(*x.a, y)
 			}
 			*x.sum = len(x.de)
 		}
-		r.Notices = s.importNotices(data, plan, with, len(fetchedItems), len(im.toConfirm))
+		r.Notices = s.importNotices(data, plan, con, len(fetchedItems), len(im.toConfirm))
 
 		if ap == nil {
 			return nil
 		}
 		if r.Fingerprint != ap.fingerprint {
-			return fault.Conflict("cambio", "Algo cambió desde el simulacro: vuelve a simularlo").T("error.importar.cambio")
+			return fault.Conflict("change", "Algo cambió desde el simulacro: vuelve a simularlo").T("error.import.change")
 		}
 		if n := len(conflicts); n > 0 {
-			return fault.Conflict("conflicto", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.importar.conflicto", "n", n)
+			return fault.Conflict("conflict", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.import.conflict", "n", n)
 		}
 		if ap.before, ap.large, err = s.saveBefore(ctx, f, sils, progs); err != nil {
 			return err
@@ -524,7 +526,7 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 			im.setProg = append(im.setProg, x)
 		}
 		t := im.changesTotal
-		return s.Book.Record(ctx, tx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "importar", OK: true,
+		return s.Book.Record(ctx, tx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "import", OK: true,
 			Detail: fmt.Sprintf("%d agregados, %d cambiados, %d quitados (%d programadas) de un archivo de %s del %s; lo de antes en %s", t[0], t[1], t[2], im.nScheduled,
 				a.Who, a.Exported.UTC().Format(time.RFC3339), ap.before)})
 	})
@@ -535,34 +537,34 @@ func (s *Server) imp(ctx context.Context, a exported, with bool, ap *application
 // aviso: el que Programar pediría confirmar.
 func (s *Server) schedulable(x scheduled.Scheduled) (field, message string, t *texts.Text, warning *string) {
 	if !ids.Valid(x.ID) {
-		return "id", "No es un archivo exportado de Tonatiuh, o está dañado", &texts.Text{Key: "error.importar.formato", Data: map[string]any{}}, nil
+		return "id", "No es un archivo exportado de Tonatiuh, o está dañado", &texts.Text{Key: "error.import.format", Data: map[string]any{}}, nil
 	}
 	var sw *string
 	if x.Switch != "" {
 		sw = &x.Switch
 	}
 	keyName, err := s.writable(sw)
-	if f := fault.De(err); f != nil && f.Text != nil {
-		if f.Code == "no_existe" {
-			return "switch", "No hay switch «" + x.Switch + "» en esta instalación", &texts.Text{Key: "importar.conflicto.switch", Data: map[string]any{"clave": x.Switch}}, nil
+	if f := fault.From(err); f != nil && f.Text != nil {
+		if f.Code == "not_found" {
+			return "switch", "No hay switch «" + x.Switch + "» en esta instalación", &texts.Text{Key: "import.conflict.switch", Data: map[string]any{"key": x.Switch}}, nil
 		}
 		return "switch", f.Message, f.Text, nil
 	}
 	if !x.When.Valid() {
-		return "cuando", "Falta la fecha o los días", &texts.Text{Key: "error.programada.cuando", Data: map[string]any{}}, nil
+		return "when", "Falta la fecha o los días", &texts.Text{Key: "error.scheduledChange.when", Data: map[string]any{}}, nil
 	}
 	d, errD := s.Actions.AvailableOf(keyName)
-	warning, not, tx := schedulable(d, errD, x.Action, x.Port)
-	if not != nil {
-		return "puerto", *not, tx, nil
+	warning, no, tx := schedulable(d, errD, x.Action, x.Port)
+	if no != nil {
+		return "port", *no, tx, nil
 	}
 	return "", "", nil, warning
 }
 
-func (s *Server) importNotices(d inventory.Data, plan inventory.Plan, with bool, fetchedItems, toConfirm int) []api.ImportWarning {
+func (s *Server) importNotices(d inventory.Data, plan inventory.Plan, con bool, fetchedItems, toConfirm int) []api.ImportWarning {
 	r := []api.ImportWarning{}
 	warning := func(message string, t texts.Text) {
-		r = append(r, api.ImportWarning{Message: message, Texts: inAPI(texts.Texts{"mensaje": t})})
+		r = append(r, api.ImportWarning{Message: message, Texts: inAPI(texts.Texts{"message": t})})
 	}
 	withAgent := map[string]bool{}
 	for _, x := range s.Agents.Orders() {
@@ -571,27 +573,27 @@ func (s *Server) importNotices(d inventory.Data, plan inventory.Plan, with bool,
 	f := s.Inventory.Snapshot()
 	for _, id := range plan.Retired {
 		if e := f.Device(id); e != nil && withAgent[id] {
-			warning("«"+e.Name+"» se retira y tiene agente: se revoca su credencial", texts.T("importar.aviso.agente", "nombre", e.Name))
+			warning("«"+e.Name+"» se retira y tiene agente: se revoca su credencial", texts.T("import.warning.agent", "name", e.Name))
 		}
 	}
 	for _, c := range plan.Adds {
-		if i := slices.IndexFunc(d.Devices, func(e *inventory.Device) bool { return e.ID == c.ID }); c.Object == "equipo" && i >= 0 && len(d.Devices[i].Streams) > 0 {
-			warning("«"+c.Name+"» es nuevo y tiene video: falta su contraseña", texts.T("importar.aviso.camara", "nombre", c.Name))
+		if i := slices.IndexFunc(d.Devices, func(e *inventory.Device) bool { return e.ID == c.ID }); c.Object == "device" && i >= 0 && len(d.Devices[i].Streams) > 0 {
+			warning("«"+c.Name+"» es nuevo y tiene video: falta su contraseña", texts.T("import.warning.camera", "name", c.Name))
 		}
 	}
-	if !with && fetchedItems > 0 {
+	if !con && fetchedItems > 0 {
 		m := fmt.Sprintf("Trae %d programadas: escriben en la red cuando les toque. Ni ellas ni las de aquí se tocan si no las pides", fetchedItems)
 		if fetchedItems == 1 {
 			m = "Trae 1 programada: escribe en la red cuando le toque. Ni ella ni las de aquí se tocan si no la pides"
 		}
-		warning(m, texts.T("importar.aviso.programadas", "n", fetchedItems))
+		warning(m, texts.T("import.warning.scheduledChanges", "n", fetchedItems))
 	}
 	if toConfirm > 0 {
 		m := fmt.Sprintf("%d programadas tienen aviso: entran desactivadas y se confirman con PIN en Programadas", toConfirm)
 		if toConfirm == 1 {
 			m = "1 programada tiene aviso: entra desactivada y se confirma con PIN en Programadas"
 		}
-		warning(m, texts.T("importar.aviso.por_confirmar", "n", toConfirm))
+		warning(m, texts.T("import.warning.to_confirm", "n", toConfirm))
 	}
 	return r
 }
@@ -607,12 +609,12 @@ func (s *Server) saveBefore(ctx context.Context, f *inventory.Snapshot, sils []a
 	if err != nil {
 		return "", false, err
 	}
-	dir := filepath.Join(s.c.Data, "importaciones")
+	dir := filepath.Join(s.c.Data, "imports")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", false, err
 	}
 	name = "antes-" + s.c.Now().UTC().Format("2006-01-02T15-04-05.000Z") + ".json"
-	t, err := os.CreateTemp(dir, ".antes-")
+	t, err := os.CreateTemp(dir, ".before-")
 	if err != nil {
 		return "", false, err
 	}
@@ -629,12 +631,12 @@ func (s *Server) saveBefore(ctx context.Context, f *inventory.Snapshot, sils []a
 
 // podarAntes deja los más nuevos, y siempre el recién hecho: sin reloj propio, el servidor puede creer que los de antes son del futuro.
 func (s *Server) pruneBefore(newer string) {
-	l, _ := filepath.Glob(filepath.Join(s.c.Data, "importaciones", "antes-*.json"))
+	l, _ := filepath.Glob(filepath.Join(s.c.Data, "imports", "antes-*.json"))
 	l = slices.DeleteFunc(l, func(x string) bool { return filepath.Base(x) == newer })
 	slices.Sort(l)
 	for len(l) > saveBefore-1 {
 		if err := os.Remove(l[0]); err != nil {
-			s.log.Error("importaciones", "error", err)
+			s.log.Error("imports", "error", err)
 		}
 		l = l[1:]
 	}
@@ -645,7 +647,7 @@ func (s *Server) SimulateImport(ctx context.Context, q api.SimulateImportRequest
 	if err != nil {
 		return nil, err
 	}
-	im, err := s.imp(ctx, a, or(q.Params.ScheduledChanges, false), nil)
+	im, err := s.imp(ctx, a, o(q.Params.ScheduledChanges, false), nil)
 	return api.SimulateImport200JSONResponse(im.r), err
 }
 
@@ -658,24 +660,24 @@ func (s *Server) Import(ctx context.Context, q api.ImportRequestObject) (api.Imp
 	if err != nil {
 		return nil, err
 	}
-	with := or(q.Body.ScheduledChanges, false)
-	before, err := s.imp(ctx, a, with, nil) // antes de pedirle nada al ejecutor
+	con := o(q.Body.ScheduledChanges, false)
+	before, err := s.imp(ctx, a, con, nil) // antes de pedirle nada al ejecutor
 	if err != nil {
 		return nil, err
 	}
 	if before.r.Fingerprint != q.Body.Fingerprint {
-		return nil, fault.Conflict("cambio", "Algo cambió desde el simulacro: vuelve a simularlo").T("error.importar.cambio")
+		return nil, fault.Conflict("change", "Algo cambió desde el simulacro: vuelve a simularlo").T("error.import.change")
 	}
 	if n := len(before.r.Conflicts); n > 0 {
-		return nil, fault.Conflict("conflicto", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.importar.conflicto", "n", n)
+		return nil, fault.Conflict("conflict", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.import.conflict", "n", n)
 	}
 	ap := &application{fingerprint: q.Body.Fingerprint}
 	var im imp
 	do := func(dice map[string]time.Time) error {
 		ap.dice = dice
-		im, err = s.imp(ctx, a, with, ap)
+		im, err = s.imp(ctx, a, con, ap)
 		if err != nil && ap.before != "" {
-			os.Remove(filepath.Join(s.c.Data, "importaciones", ap.before))
+			os.Remove(filepath.Join(s.c.Data, "imports", ap.before))
 		}
 		return err
 	}
@@ -696,7 +698,7 @@ func (s *Server) Import(ctx context.Context, q api.ImportRequestObject) (api.Imp
 	if ap.large {
 		mb := fileLimit >> 20
 		r.Notices = &[]api.ImportWarning{{Message: fmt.Sprintf("Lo de antes pasa de %d MB: se guardó, pero no se podría volver a importar", mb),
-			Texts: inAPI(texts.Texts{"mensaje": texts.T("importar.aviso.antes_grande", "mb", mb)})}}
+			Texts: inAPI(texts.Texts{"message": texts.T("import.warning.previous_too_large", "mb", mb)})}}
 	}
 	return r, nil
 }

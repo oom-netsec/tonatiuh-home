@@ -84,11 +84,11 @@ func (s *Server) ListWallKeys(ctx context.Context, _ api.ListWallKeysRequestObje
 	}
 	m, err := s.Sets.FromWall(ctx)
 	for _, x := range l {
-		and := key(x)
+		y := key(x)
 		if z, there := m[x.ID]; there {
-			and.Panel = uidP(&z.ID)
+			y.Panel = uidP(&z.ID)
 		}
-		r = append(r, and)
+		r = append(r, y)
 	}
 	return r, err
 }
@@ -100,7 +100,7 @@ func key(x sessions.Key) api.WallKey {
 
 func (s *Server) CreateWallKey(ctx context.Context, q api.CreateWallKeyRequestObject) (api.CreateWallKeyResponseObject, error) {
 	p := de(ctx)
-	l, secret, err := s.Sessions.CreateKey(ctx, q.Body.Name, string(or(q.Body.Language, "")), p.ses.User, p.ip)
+	l, secret, err := s.Sessions.CreateKey(ctx, q.Body.Name, string(o(q.Body.Language, "")), p.ses.User, p.ip)
 	return api.CreateWallKey201JSONResponse{Key: secret, Data: key(l)}, err
 }
 
@@ -132,7 +132,7 @@ func publicError(e *string) *string {
 
 // PublicarFuente por el flujo en vivo: completo solo al admin.
 func (s *Server) PublishSource(f live.Source) {
-	s.Events.PublishAdmin("fuente", s.Source(f, f.Error), s.Source(f, publicError(f.Error)))
+	s.Events.PublishAdmin("source", s.Source(f, f.Error), s.Source(f, publicError(f.Error)))
 }
 
 // Fuente en la forma del contrato (también sale por el flujo en vivo).
@@ -154,15 +154,15 @@ func (s *Server) Source(f live.Source, err *string) api.Source {
 		return nil
 	}
 	switch f.Note { // lo que conviene saber de una fuente sana
-	case "fuente.sondas.nada":
+	case "source.probes.nothing":
 		r.Note = new("Nada que medir: el inventario no tiene equipos que vigilar y no se conoce la puerta de enlace")
-	case "fuente.sondas.puerta":
+	case "source.probes.gateway":
 		r.Note = new(fmt.Sprintf("El inventario no tiene equipos que vigilar: se mide la puerta de enlace (%v)", datum("ip")))
-	case "fuente.syslog.descartados":
-		r.Note = new(fmt.Sprintf("Sin guardar desde que arrancó: %v de equipos que no están en el inventario y %v de depuración o de más", datum("ajenos"), datum("descartados")))
+	case "source.syslog.dropped":
+		r.Note = new(fmt.Sprintf("Sin guardar desde que arrancó: %v de equipos que no están en el inventario y %v de depuración o de más", datum("foreign"), datum("dropped")))
 	}
 	if r.Note != nil {
-		t["nota"] = texts.T(f.Note, f.DataNote...)
+		t["note"] = texts.T(f.Note, f.DataNote...)
 	}
 	if len(t) > 0 {
 		r.Texts = inAPI(t)
@@ -172,8 +172,8 @@ func (s *Server) Source(f live.Source, err *string) api.Source {
 
 // porqueFuente: los errores de fuente públicos por diseño (sin direcciones, usuarios ni URLs) con su clave: viajan así también al lector
 // y a la pared, en los dos idiomas. Los demás se tapan con el genérico.
-var whySource = map[string]string{reading.TplinkBusy: "tplink.ocupado", reading.TplinkBlocked: "tplink.bloqueado", reading.TplinkPassword: "tplink.contrasena",
-	reading.TplinkOwnSession: "tplink.sesion_propia", reading.TplinkRejection: "tplink.rechazo", bambu.ErrRejected.Error(): "error.bambu.rechazada"}
+var whySource = map[string]string{reading.TplinkBusy: "tplink.busy", reading.TplinkBlocked: "tplink.blocked", reading.TplinkPassword: "tplink.password",
+	reading.TplinkOwnSession: "tplink.own_session", reading.TplinkRejection: "tplink.rejection", bambu.ErrRejected.Error(): "error.bambu.rejected"}
 
 var contractVersion string // la del contrato incrustado; se lee al arrancar
 
@@ -187,17 +187,17 @@ func Started(ctx context.Context, b *db.Base, version string, now time.Time) (si
 	err = b.Tx(ctx, func(tx db.Querier) error {
 		var j string
 		var x struct {
+			Since   time.Time `json:"since"`
 			Version string    `json:"version"`
-			Since   time.Time `json:"desde"`
 		}
-		// Una versión anterior la guardaba como 'version desde', que versiones leía como un equipo: se muda una vez.
-		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO ajustes SELECT 'acerca desde', valor FROM ajustes WHERE clave = 'version desde'"); err != nil {
+		// Una versión anterior la guardaba como 'version since', que versiones leía como un equipo: se muda una vez.
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO settings SELECT 'about since', value FROM settings WHERE key = 'version since'"); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM ajustes WHERE clave = 'version desde'"); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = 'version since'"); err != nil {
 			return err
 		}
-		err := tx.QueryRowContext(ctx, "SELECT valor FROM ajustes WHERE clave = 'acerca desde'").Scan(&j)
+		err := tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = 'about since'").Scan(&j)
 		if err == nil && json.Unmarshal([]byte(j), &x) == nil && x.Version == version {
 			since = x.Since
 			return nil
@@ -208,7 +208,7 @@ func Started(ctx context.Context, b *db.Base, version string, now time.Time) (si
 		x.Version, x.Since, since = version, now.UTC(), now.UTC()
 		d, err := json.Marshal(x)
 		if err == nil {
-			_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO ajustes VALUES ('acerca desde', ?)", string(d))
+			_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES ('about since', ?)", string(d))
 		}
 		return err
 	})
@@ -226,7 +226,7 @@ func (s *Server) available() *api.AvailableVersion {
 	if s.c.Notices == "" {
 		return nil
 	}
-	f, err := os.OpenFile(filepath.Join(s.c.Notices, "disponible.json"), os.O_RDONLY|syscall.O_NONBLOCK, 0) // una tubería no detiene a nadie
+	f, err := os.OpenFile(filepath.Join(s.c.Notices, "available.json"), os.O_RDONLY|syscall.O_NONBLOCK, 0) // una tubería no detiene a nadie
 	if err != nil {
 		return nil
 	}

@@ -63,7 +63,7 @@ func (c *Client) connection(ctx context.Context) (*gosnmp.GoSNMP, error) {
 }
 
 // con da la conexión a f y la tira si algo falla: el siguiente intento negocia de nuevo (el equipo pudo reiniciarse).
-func (c *Client) with(ctx context.Context, f func(*gosnmp.GoSNMP) error) error {
+func (c *Client) con(ctx context.Context, f func(*gosnmp.GoSNMP) error) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -128,7 +128,7 @@ func convert(p gosnmp.SnmpPDU) (Value, bool) {
 // Tabla recorre un OID: sufijo → valor.
 func (c *Client) Table(ctx context.Context, oid string) (map[string]Value, error) {
 	r := map[string]Value{}
-	err := c.with(ctx, func(g *gosnmp.GoSNMP) error {
+	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
 		return g.BulkWalk(oid, func(p gosnmp.SnmpPDU) error {
 			if len(r) >= c.c.MaxRows {
 				return fmt.Errorf("la tabla %s pasa de %d filas", oid, c.c.MaxRows)
@@ -145,7 +145,7 @@ func (c *Client) Table(ctx context.Context, oid string) (map[string]Value, error
 // Leer lee un OID.
 func (c *Client) Read(ctx context.Context, oid string) (Value, error) {
 	var v Value
-	err := c.with(ctx, func(g *gosnmp.GoSNMP) error {
+	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
 		r, err := g.Get([]string{oid})
 		if err != nil {
 			return err
@@ -186,21 +186,21 @@ func (c *Client) Write(ctx context.Context, changes ...Change) error {
 			return fmt.Errorf("SNMP: tipo %T no soportado", v)
 		}
 	}
-	var not error
-	err := c.with(ctx, func(g *gosnmp.GoSNMP) error {
+	var no error
+	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
 		g.Retries = 0 // un SET sin respuesta no se reenvía: el segundo caería sobre lo ya hecho
 		defer func() { g.Retries = 1 }()
 		r, err := g.Set(pdus)
 		if err == nil && r.Error != gosnmp.NoError {
-			not = fmt.Errorf("%w: %s", ErrRejected, r.Error)
+			no = fmt.Errorf("%w: %s", ErrRejected, r.Error)
 			switch r.Error {
 			case gosnmp.NoAccess, gosnmp.NotWritable, gosnmp.AuthorizationError:
-				not = fmt.Errorf("%w: %s", ErrNoPermission, r.Error)
+				no = fmt.Errorf("%w: %s", ErrNoPermission, r.Error)
 			}
 		}
 		return err
 	})
-	return errors.Join(err, not)
+	return errors.Join(err, no)
 }
 
 // Ultimo número de un sufijo «1.10» → 10.

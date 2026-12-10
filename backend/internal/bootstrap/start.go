@@ -22,6 +22,10 @@ import (
 // Version and Commit are set by the linker (-X).
 var Version, Commit = "development", "unknown"
 
+// Repo is the public repository's address with a final «/», set by the linker (-X) at release: it is not written in the tree. Empty in a
+// development build, and then the core gives no guide or report links.
+var Repo string
+
 // ReadConfig reads a JSON with no extra fields: a typo is not ignored.
 func ReadConfig(rpath string, destination any) error {
 	d, err := os.ReadFile(rpath)

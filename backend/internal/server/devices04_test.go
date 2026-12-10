@@ -40,3 +40,29 @@ func TestSupportedDevices(t *testing.T) {
 		t.Fatal("read only", r.Code)
 	}
 }
+
+// The web app may not hold outside addresses: the core gives the guides' base (pinned to the running version) and the report form.
+// The repository is set by the linker at release; a development build gives neither.
+func TestAboutGivesDocsAndReportLinks(t *testing.T) {
+	const repo = "https://example.invalid/tonatiuh/"
+	for v, want := range map[string]string{"0.4.0": repo + "blob/v0.4.0/", "0.4.0-rc.1": repo + "blob/v0.4.0-rc.1/", "test": repo + "blob/main/",
+		"development": repo + "blob/main/", "1.0/../x": repo + "blob/main/"} {
+		if got := docsBase(repo, v); got == nil || *got != want {
+			t.Errorf("%s: %v", v, got)
+		}
+	}
+	if docsBase("", "0.4.0") != nil || deviceReport("") != nil || *deviceReport(repo) != repo+"issues/new?template=device_report.yml" {
+		t.Fatal("no repo, no links")
+	}
+	b := newBench(t)
+	var a struct{ DocsBase, DeviceReportUrl *string }
+	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)
+	if a.DocsBase != nil || a.DeviceReportUrl != nil {
+		t.Fatalf("%+v", a)
+	}
+	b.s.c.Repo = repo
+	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)
+	if a.DocsBase == nil || *a.DocsBase != repo+"blob/main/" || *a.DeviceReportUrl != repo+"issues/new?template=device_report.yml" {
+		t.Fatalf("%+v", a)
+	}
+}

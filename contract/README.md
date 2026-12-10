@@ -26,6 +26,7 @@ Before 1.0, any change bumps the minor version and is noted here. From 1.0 on: c
 Everything renamed to English (contract, API, keys); see `docs/glossary.md`. Breaking change.
 
 - New: `devices.yaml`, the supported-device catalog, and `GET /connectors/devices` → `[SupportedDevice]` (admin, viewer, wall; read only). `verified` is missing until a device was tested; `available: false` marks a phase-B connector that is not compiled in yet (`upcoming`). Texts: `device.<id>.sees|misses|steps.<i>`.
+- `About` carries `docsBase` (the guides of the running version: `v<version>/`, or `main/` for a build that is not a release) and `deviceReportUrl`: the web app holds no outside addresses.
 
 ## 0.3 (2026-12-08)
 

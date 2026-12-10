@@ -29,7 +29,7 @@ devices:
     - "Which client is on Wi-Fi and its signal: a switch does not know"
     steps:
     - "Create an SNMPv3 user with authPriv and a read-only view"
-    - "Allow it only from Tonatiuh's address"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   cisco_small_business:
     brand: "Cisco"
@@ -46,7 +46,8 @@ devices:
     - "Which client is on Wi-Fi and its signal: a switch does not know"
     - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
     steps:
-    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Turn on SNMP v3 with a read-only user (authPriv)"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   cisco_ewc:
@@ -95,7 +96,8 @@ devices:
     - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
     - "Adopted by an Omada controller: read it through the controller"
     steps:
-    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Turn on SNMP v3 with a read-only user (authPriv)"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   tplink_omada:
@@ -168,7 +170,8 @@ devices:
     - "Which client is on Wi-Fi and its signal: a switch does not know"
     - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
     steps:
-    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Turn on SNMP v3 with a read-only user (authPriv)"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   netgear_plus:
@@ -247,7 +250,8 @@ devices:
     - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
     - "Adopted by UniFi: read it through the controller"
     steps:
-    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Turn on SNMP v3 with a read-only user (authPriv)"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   openwrt:
@@ -338,7 +342,8 @@ devices:
     - "Which client is on Wi-Fi and its signal: a switch does not know"
     - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
     steps:
-    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Turn on SNMP v3 with a read-only user (authPriv)"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   zyxel_gs:
@@ -356,7 +361,8 @@ devices:
     - "Which client is on Wi-Fi and its signal: a switch does not know"
     - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
     steps:
-    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Turn on SNMP v3 with a read-only user (authPriv)"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   hpe_aruba:
@@ -374,7 +380,8 @@ devices:
     - "Which client is on Wi-Fi and its signal: a switch does not know"
     - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
     steps:
-    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Turn on SNMP v3 with a read-only user (authPriv)"
+    - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   dahua:

@@ -61,6 +61,13 @@ d=$(tree exif); mkdir -p "$d/marca"; base64 -d <<<"$png_exif" >"$d/marca/logo.pn
 red "a PNG with EXIF" "marca/logo.png:0:exif" "$g" --tree "$d"
 d=$(tree binario); base64 -d <<<"$png" >"$d/screenshot.png"
 red "a binary not on the list" "screenshot.png:0:binary" "$g" --tree "$d"
+# the tutorials' screenshots (Frontend's, demo data only) are allowed PNGs, in both languages; the same PNG one folder over is not
+d=$(tree tutorials); mkdir -p "$d/release/guardian" "$d/docs/img/tutorials/en" "$d/docs/img/tutorials/es" "$d/docs/img/other"
+cp "$here/allowlist.txt" "$d/release/guardian/"
+base64 -d <<<"$png" >"$d/docs/img/tutorials/en/first-device-test.png"; base64 -d <<<"$png" >"$d/docs/img/tutorials/es/first-device-test.png"
+green "the tutorials' screenshots (en, es) under the repository's own allowlist" "$g" --tree "$d"
+base64 -d <<<"$png" >"$d/docs/img/other/x.png"
+red "a PNG outside the allowed folders, under the same allowlist" "docs/img/other/x.png:0:binary" "$g" --tree "$d"
 d=$(tree b64); printf 'note\nx=%s\n' "$(printf 'lives in %s, room' "$term" | base64 -w0)" >"$d/a.txt"
 red "the blocklist in base64" "a.txt:2:blocklist-base64" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 d=$(tree upper); printf 'hello %s\n' "${term^^}" >"$d/a.txt"

@@ -342,7 +342,7 @@ test("connectors: a closed list; each source from one only, what they write with
     for (const f of x.sources) (bySource[f] ??= []).push(k);
   }
   for (const [f, from] of Object.entries(bySource)) assert.ok(from.length === 1 || (f === "cameras" && from.join() === "tapo,dahua,onvif,rtsp,discovery"), `${f}: ${from}`);
-  assert.deepEqual(Object.keys(bySource).sort(), ["agents", "bambu", "cameras", "computer", "usage", "ewc", "host", "printer", "internet", "observed", "probes", "switch", "syslog", "tplink", "neighbors", "speedtest", "snmp", "openwrt", "mikrotik"].sort());
+  assert.deepEqual(Object.keys(bySource).sort(), ["agents", "bambu", "cameras", "computer", "usage", "ewc", "host", "printer", "internet", "observed", "probes", "switch", "syslog", "tplink", "neighbors", "speedtest", "snmp", "openwrt", "mikrotik", "opnsense", "unifi", "omada", "tr064", "netgear"].sort());
   assert.ok(Object.keys(es).filter((k) => k.startsWith("connector.unknowns.")).every((k) => { const [, , q, i] = k.split("."); return Object.keys(c.connectors).some((k) => textKey(k) === q && c.connectors[k].unknowns[i] !== undefined); }), "no texts left over");
   assert.ok(!JSON.stringify(c).match(/\b\d{1,3}(\.\d{1,3}){3}\b/), "no addresses");
   assert.ok(!ops.some((o) => o.path.startsWith("/settings/connectors") && o.method !== "get"), "not configured through the API");

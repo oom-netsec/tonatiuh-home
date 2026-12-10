@@ -10,12 +10,12 @@ El broker ya lo deja listo el instalador: no hay nada que configurar para él.
 2. En «Agregar aparato», busca `agent`, elige **PCs and servers with an agent** y enciende el conector «agent». No necesita campos.
 3. En la ficha de la PC, presiona **Dar de alta el agente** para crear su credencial. Pide el PIN. Tonatiuh muestra el usuario, la contraseña y el tema del agente **una sola vez**, con una configuración de ejemplo. Cópialos ya.
 
-   <!-- screenshot: las credenciales del agente mostradas una vez, con la configuración de ejemplo, demo data only -->
+   ![Las credenciales del agente, que se ven una sola vez](../../img/tutorials/es/pc-agent-credentials.png)
 
 4. En la PC, configura un agente con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883), como explica [Agentes](../agentes.md) (trae un agente mínimo de ejemplo para Linux), y arráncalo.
 5. Abre la ficha de la PC en Tonatiuh. En un minuto o dos muestra CPU, memoria, discos y tiempo encendido, y cuándo llegó el último mensaje.
 
-   <!-- screenshot: la ficha de una PC con los datos de su agente, demo data only -->
+   ![La ficha de una PC con los datos de su agente](../../img/tutorials/es/pc-agent-device.png)
 
 **¿No llega nada?** La ficha de la PC dice si el broker ya tiene el agente y cuántos mensajes se descartaron (muy grandes, ilegibles o antes de tiempo). Revisa el servidor, el puerto 8883, el certificado de la CA, el usuario y la contraseña del agente.
 

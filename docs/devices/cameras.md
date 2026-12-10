@@ -18,13 +18,13 @@ Today Tonatiuh picks each camera's lowest-resolution stream (for example Tapo's 
 
 TP-Link Tapo cameras (models such as Tapo C1xx, C2xx, C5xx). Tonatiuh reads them with the **tapo** connector, over RTSP.
 
-**Create the camera account.** Tapo cameras have a separate account just for their video; it is not your TP-Link ID.
+**Create the camera account.** Tapo cameras have a separate account just for their video; it is not your TP-Link ID (not yet confirmed).
 
-1. In the Tapo app, open the camera and go to its settings.
-2. Under **Advanced settings**, open **Camera account** and create a username and a password (`<a long random password>`).
+1. In the Tapo app, open the camera and go to its settings (menu path not yet confirmed against a specific firmware).
+2. Under **Advanced settings**, open **Camera account** and create a username and a password (`<a long random password>`) (menu path not yet confirmed against a specific firmware).
 3. In Tonatiuh, add the camera with that account.
 
-This account can watch the video. Tapo offers no lower level, and Tonatiuh only uses it to watch.
+This account can watch the video. Tapo offers no lower level (not yet confirmed), and Tonatiuh only uses it to watch.
 
 | What you see | What you don't |
 |---|---|
@@ -37,9 +37,9 @@ Dahua DVRs and NVRs (models such as DH-…, XVR…, NVR…, HCVR…). Tonatiuh r
 
 **Create a live-view user.**
 
-1. In the DVR's web page (or on its screen), open the user accounts.
+1. In the DVR's web page (or on its screen), open the user accounts (menu path not yet confirmed against a specific firmware).
 2. Create a user, for example `tonatiuh-ro`, with a long random password.
-3. Give it only **live view** for the channels you want to see. Leave playback, settings, PTZ and everything else unticked.
+3. Give it only **live view** for the channels you want to see. Leave playback, settings, PTZ and everything else unticked (menu path not yet confirmed against a specific firmware).
 4. In Tonatiuh, add the DVR with that user.
 
 | What you see | What you don't |
@@ -52,9 +52,9 @@ Hikvision cameras and NVRs (models DS-…). Tonatiuh reads them with the **onvif
 
 **Turn on ONVIF and create an ONVIF user.**
 
-1. In the camera's web page, find the integration protocols (usually under the network's advanced settings).
+1. In the camera's web page, find the integration protocols (usually under the network's advanced settings) (menu path not yet confirmed against a specific firmware).
 2. Turn on **ONVIF** (Open Network Video Interface).
-3. Add an ONVIF user, for example `tonatiuh-ro`, with the **Media user** level. It can see video, not change settings.
+3. Add an ONVIF user, for example `tonatiuh-ro`, with the **Media user** level. It can see video, not change settings (not yet confirmed).
 4. In Tonatiuh, add the camera with that user.
 
 | What you see | What you don't |
@@ -65,7 +65,7 @@ Hikvision cameras and NVRs (models DS-…). Tonatiuh reads them with the **onvif
 
 Any camera with **ONVIF Profile S**. Tonatiuh reads it with the **onvif** connector. Discovery finds ONVIF cameras on your network by itself (WS-Discovery, at most one question a minute) and only proposes them: nothing is added until you add it.
 
-**Create an ONVIF user** with the lowest level that still shows video (often called *user*, *viewer* or *media user*), then add the camera in Tonatiuh with that user.
+**Create an ONVIF user** with the lowest level that still shows video (often called *user*, *viewer* or *media user*) (not yet confirmed), then add the camera in Tonatiuh with that user.
 
 Tonatiuh asks an ONVIF camera only for: its date and time, its maker, model and version, where its media service is, its profiles, and the video address of one profile. It never touches PTZ, image settings, recordings, events or users.
 

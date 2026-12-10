@@ -2,7 +2,7 @@
 
 *English: [devices/netgear.md](../../devices/netgear.md)*
 
-Netgear tiene switches que Tonatiuh lee por SNMP, switches Plus que solo puede ver en la red y routers cuyo conector llega en una actualización próxima.
+Netgear tiene switches que Tonatiuh lee por SNMP, switches Plus que solo puede ver en la red y routers Nighthawk y Orbi que lee con su propio conector.
 
 <a id="managed-switches"></a>
 ## Switches inteligentes y administrables
@@ -13,9 +13,9 @@ Switches inteligentes y administrables (GS7…, GS3…, GS5…, GS1…T…, GC�
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). Los ajustes de SNMP suelen estar en **System → SNMP** en la página web. Elige autenticación SHA y privacidad AES si el switch las ofrece. En algunos modelos SNMPv3 va atado a una cuenta existente en vez de a un usuario aparte: entonces usa la cuenta de solo lectura (invitado) del switch si la tiene, nunca la de administrador.
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). Los ajustes de SNMP suelen estar en **System → SNMP** en la página web (ruta de menú todavía sin confirmar en un firmware concreto). Elige autenticación SHA y privacidad AES si el switch las ofrece. En algunos modelos SNMPv3 va atado a una cuenta existente en vez de a un usuario aparte: entonces usa la cuenta de solo lectura (invitado) del switch si la tiene, nunca la de administrador (todavía sin confirmar).
 2. Solo si el switch no tiene v3, o v3 solo funciona con la cuenta de administrador: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
-3. Permítelo solo desde la dirección de Tonatiuh (el equipo permitido de la comunidad o la lista de acceso de administración).
+3. Permítelo solo desde la dirección de Tonatiuh (el equipo permitido de la comunidad o la lista de acceso de administración) (ruta de menú todavía sin confirmar en un firmware concreto).
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
@@ -57,16 +57,16 @@ Los switches Plus no tienen SNMP, y la utilidad de configuración de Netgear no 
 <a id="nighthawk-orbi"></a>
 ## Routers Nighthawk y Orbi
 
-Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). Los leerá el conector **netgear** por la interfaz SOAP de los routers.
+Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). Los lee el conector **netgear** por la interfaz SOAP de los routers.
 
-**Estado:** el conector netgear llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Se hizo a partir de la especificación pública; aún no se han grabado respuestas reales.
+**Estado:** el conector netgear ya está disponible en «Agregar aparato». Se hizo solo a partir de la especificación pública, sin respuestas grabadas, así que todavía no está verificado.
 
 ### Prepáralo
 
-Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambiará un ajuste con ella, y la guarda cifrada en su almacén.
+Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambia un ajuste con ella, y la guarda cifrada en su almacén.
 
 1. Ten a la mano la contraseña de administrador del router.
-2. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar». La contraseña se usa solo para leer.
+2. En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar». La contraseña se usa solo para leer.
 
 ### Lo que verás
 

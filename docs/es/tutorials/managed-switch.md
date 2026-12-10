@@ -33,7 +33,7 @@ Hazlo en el switch, siguiendo tu guía. En corto ([la configuración común](../
 3. Presiona **«Probar»**. Si falla con v3, revisa que la autenticación y la privacidad coincidan con lo que pusiste en el switch.
 4. Guarda.
 
-<!-- screenshot: la pantalla Switch con el enlace, la velocidad y el tráfico de cada puerto, demo data only -->
+![La pantalla Switch con el enlace, la velocidad y el tráfico de cada puerto](../../img/tutorials/es/managed-switch-ports.png)
 
 En un minuto la pantalla **Switch** muestra cada puerto: enlace, velocidad, tráfico y errores, y qué equipo está detrás. Si el switch tiene PoE, la pantalla **Energía** muestra el estado PoE de cada puerto. Lo que un modelo deja fuera (algunos no publican PoE, temperatura ni LLDP) se dice en su ficha, nunca se muestra como cero.
 

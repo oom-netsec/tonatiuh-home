@@ -27,7 +27,7 @@ Sigue tu guía. La idea siempre es la misma: un usuario que pueda ver el video e
 3. Presiona **«Probar»** con el usuario y la contraseña de la cámara. Tonatiuh lee la cámara una vez; esta contraseña es solo para la prueba y no se guarda.
 4. Guarda, abre la ficha de la cámara y escribe ahí su contraseña, una vez. Se guarda cifrada y no se vuelve a mostrar.
 
-<!-- screenshot: la pantalla Cámaras con una cámara en línea y su video apagado, demo data only -->
+![La pantalla Cámaras con las cámaras de demostración](../../img/tutorials/es/camera-cameras.png)
 
 La cámara ya aparece en **Cámaras**, con su lugar en la casa y si está en línea. El video está apagado hasta que la tocas o presionas **Encender todas**.
 

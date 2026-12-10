@@ -12,7 +12,7 @@ Catalyst switches with IOS or IOS XE (Catalyst, WS-C, C9200, C9300, IE). They ar
 
 ### Create the read-only user
 
-1. Create an SNMPv3 user with authPriv and a read-only view. From the switch's configuration mode, with Tonatiuh at 192.0.2.10 as an example:
+1. Create an SNMPv3 user with authPriv and a read-only view. From the switch's configuration mode, with Tonatiuh at 192.0.2.10 as an example (not yet confirmed):
 
    ```text
    ip access-list standard TONATIUH-SNMP
@@ -49,9 +49,9 @@ Cisco Small Business and CBS switches (SG, CBS). They are read by the generic **
 
 ### Create the read-only user
 
-1. Turn on SNMP v3 with a read-only user (authPriv). On most models the web page has an **SNMP** menu: create a view that includes everything, a group with that view as **Read** only (no Write, no Notify) and security level **Authentication and Privacy**, then a user `tonatiuh-ro` in that group. If SNMP is off, turn it on in the services settings (often **Security → TCP/UDP Services**).
+1. Turn on SNMP v3 with a read-only user (authPriv). On most models the web page has an **SNMP** menu: create a view that includes everything, a group with that view as **Read** only (no Write, no Notify) and security level **Authentication and Privacy**, then a user `tonatiuh-ro` in that group (menu path not yet confirmed against a specific firmware). If SNMP is off, turn it on in the services settings (often **Security → TCP/UDP Services**) (menu path not yet confirmed against a specific firmware).
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
-3. Allow it only from Tonatiuh's address (the management access list, or the community's or user's allowed host, depending on the model).
+3. Allow it only from Tonatiuh's address (the management access list, or the community's or user's allowed host, depending on the model) (not yet confirmed).
 4. In «Add device», fill in its address and the read-only user, then press «Test».
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
@@ -78,14 +78,14 @@ The Catalyst 9800 embedded wireless controller (C9800, EWC, C91xxAXI access poin
 
 ### Create the read-only user
 
-1. Create a read-only user (privilege 1) for RESTCONF:
+1. Create a read-only user (privilege 1) for RESTCONF (not yet confirmed):
 
    ```text
    username tonatiuh-ro privilege 1 secret <a long random password>
    restconf
    ```
 
-   Never raise this user to privilege 15. Some IOS XE versions only let privilege 15 use RESTCONF unless NACM grants a lower user read access; if «Test» says access is refused, give `tonatiuh-ro` a NACM read rule instead.
+   Never raise this user to privilege 15. Some IOS XE versions only let privilege 15 use RESTCONF unless NACM grants a lower user read access; if «Test» says access is refused, give `tonatiuh-ro` a NACM read rule instead (not yet confirmed).
 2. Copy the controller's certificate fingerprint (SHA-256). Your browser shows it in the certificate details of the controller's page, or, from a computer on the same network:
 
    ```bash

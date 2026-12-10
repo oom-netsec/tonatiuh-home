@@ -27,7 +27,7 @@ Levels, from most to least: **real hardware**; **the vendor's software** in a VM
 | Ubiquiti | EdgeSwitch and standalone switches (SNMP) | `ES-*`, `EdgeSwitch*`, `USW-*` | `snmp` | Not yet | [guide](ubiquiti.md#snmp) |
 | OpenWrt | OpenWrt routers | `*` | `openwrt` | Not yet | [guide](openwrt.md#openwrt) |
 | GL.iNet | GL.iNet routers (OpenWrt inside) | `GL-*` | `openwrt` | Not yet | [guide](openwrt.md#glinet) |
-| OPNsense | OPNsense firewalls | `*` | `opnsense` (coming) | Not yet | [guide](opnsense.md#opnsense) |
+| OPNsense | OPNsense firewalls | `*` | `opnsense` | Not yet | [guide](opnsense.md#opnsense) |
 | AVM | FRITZ!Box | `FRITZ!Box *`, `FRITZ!Box*` | `tr064` (coming) | Not yet | [guide](fritzbox.md#fritzbox) |
 | any | Provider routers with TR-064 | `*` | `tr064` (coming) | Not yet | [guide](fritzbox.md#other-tr064) |
 | D-Link | DGS smart and managed switches | `DGS-*` | `snmp` | Not yet | [guide](other.md#d-link) |

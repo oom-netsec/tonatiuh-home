@@ -2,7 +2,7 @@
 
 *English: [devices/tp-link.md](../../devices/tp-link.md)*
 
-TP-Link hace varias familias que Tonatiuh trata de forma muy distinta: unas las lee, una llega en una actualización próxima y otras solo las puede ver en la red. Las cámaras Tapo tienen su propia guía en [cameras.md](cameras.md#tapo).
+TP-Link hace varias familias que Tonatiuh trata de forma muy distinta: unas las lee y otras solo las puede ver en la red. Las cámaras Tapo tienen su propia guía en [cameras.md](cameras.md#tapo).
 
 <a id="archer"></a>
 ## Archer
@@ -41,9 +41,9 @@ Switches JetStream y Omada usados solos (T…G, TL-SG2, TL-SG3, TL-SX, SG2, SG3)
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la mayoría de los modelos está en **SNMP** dentro de la página web (muchas veces en **Maintenance**): enciende SNMP, crea una vista que incluya todo, un grupo con esa vista solo como **Read** y nivel de seguridad **Auth and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo.
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la mayoría de los modelos está en **SNMP** dentro de la página web (muchas veces en **Maintenance**): enciende SNMP, crea una vista que incluya todo, un grupo con esa vista solo como **Read** y nivel de seguridad **Auth and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
-3. Permítelo solo desde la dirección de Tonatiuh (el control de acceso o la lista de acceso de administración del switch).
+3. Permítelo solo desde la dirección de Tonatiuh (el control de acceso o la lista de acceso de administración del switch) (ruta de menú todavía sin confirmar en un firmware concreto).
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
@@ -65,15 +65,15 @@ Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que ace
 <a id="omada"></a>
 ## Omada
 
-El controlador Omada: el controlador de software, un controlador de hardware OC o un gateway con el controlador adentro. Lo leerá el conector **omada** por la Open API del controlador, con credenciales de cliente.
+El controlador Omada: el controlador de software, un controlador de hardware OC o un gateway con el controlador adentro. Lo lee el conector **omada** por la Open API del controlador, con credenciales de cliente.
 
-**Estado:** el conector omada llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Ya puedes preparar el acceso de solo lectura.
+**Verificado:** en el software del fabricante, hasta donde llega el laboratorio: Omada Network Application 6.3.0.112 (en una VM), Tonatiuh 0.4. El conector lo leyó por https con la huella fijada, con un cliente de la Open API en el rol Viewer integrado: el token y el sitio. Ahí no había nada adoptado, así que los clientes y los aparatos todavía no están verificados, ni en un equipo real.
 
 ### Crea el acceso de solo lectura
 
-1. En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer. En los ajustes globales del controlador busca **Platform Integration → Open API** y agrega una aplicación: modo **Client**, rol **Viewer** y solo los sitios que quieres que Tonatiuh lea.
-2. Anota el **Client ID**, el **Client Secret** y el **Omada ID** del controlador (aparece en la misma página). Guarda el secreto como una contraseña.
-3. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Por https, «Probar» muestra la huella del certificado que vio para que la fijes.
+1. En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer. En los ajustes globales del controlador busca **Platform Integration → Open API** y agrega una aplicación: modo **Client**, rol **Viewer** y solo los sitios que quieres que Tonatiuh lea (ruta de menú todavía sin confirmar en un firmware concreto).
+2. Anota el **Client ID**, el **Client Secret** y el **Omada ID** del controlador (aparece en la misma página) (ruta de menú todavía sin confirmar en un firmware concreto). Guarda el secreto como una contraseña.
+3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Por https, «Probar» muestra la huella del certificado que vio para que la fijes.
 
 ### Lo que verás
 

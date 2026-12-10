@@ -9,14 +9,14 @@ Switches que se leen por SNMP, módems con UPnP, equipos que mandan syslog, Wi-F
 
 Los switches D-Link, Zyxel y HPE Aruba se leen con el conector **snmp**. Lee tablas estándar: puertos (IF-MIB), qué MAC está detrás de cada puerto (BRIDGE y Q-BRIDGE), vecinos (LLDP), PoE (POWER-ETHERNET) y sensores (ENTITY-SENSOR). Nunca escribe. Hasta 8 equipos SNMP.
 
-**Crea el acceso de solo lectura.** Los nombres de los menús cambian entre modelos; busca **SNMP** en la página web del switch.
+**Crea el acceso de solo lectura.** Los nombres de los menús cambian entre modelos; busca **SNMP** en la página web del switch (ruta de menú todavía sin confirmar en un firmware concreto).
 
 1. Activa **SNMP v3** y crea un usuario, por ejemplo `tonatiuh-ro`, con nivel de seguridad **authPriv**:
    - autenticación **SHA** o **SHA-256** (Tonatiuh prueba las dos y se queda con la que responde), con `<una contraseña larga y aleatoria>`;
    - privacidad **AES**, con otra `<una contraseña larga y aleatoria>`;
    - acceso de **solo lectura** (una vista de lectura, sin vista de escritura).
 2. Solo si el switch no tiene v3: usa **v2c** con una comunidad de solo lectura (`<una comunidad larga y aleatoria>`, nunca `public`). Viaja en texto claro, y Tonatiuh marca ese switch con ese aviso.
-3. Permite SNMP solo desde la dirección de Tonatiuh (suele llamarse equipos de confianza o lista de acceso).
+3. Permite SNMP solo desde la dirección de Tonatiuh (suele llamarse equipos de confianza o lista de acceso) (ruta de menú todavía sin confirmar en un firmware concreto).
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 Sus datos aparecen en las pantallas de **Switch** y **Energía**, como cualquier otro switch.
@@ -33,7 +33,7 @@ Sus datos aparecen en las pantallas de **Switch** y **Energía**, como cualquier
 <a id="d-link"></a>
 ## D-Link
 
-Switches inteligentes y administrables D-Link **DGS** (DGS-…), con el conector **snmp**. Sigue [la configuración común](#snmp-switches-the-common-setup). Algunos modelos inteligentes solo ofrecen v2c; entonces usa una comunidad de solo lectura y limítala a la dirección de Tonatiuh.
+Switches inteligentes y administrables D-Link **DGS** (DGS-…), con el conector **snmp**. Sigue [la configuración común](#snmp-switches-the-common-setup). Algunos modelos inteligentes solo ofrecen v2c (todavía sin confirmar); entonces usa una comunidad de solo lectura y limítala a la dirección de Tonatiuh.
 
 **Verificado:** todavía no.
 
@@ -47,7 +47,7 @@ Switches inteligentes y administrables Zyxel **GS y XGS** (GS1…, GS2…, XGS�
 <a id="hpe-aruba"></a>
 ## HPE Aruba
 
-Switches **Aruba Instant On, ProCurve y CX**, con el conector **snmp**. Sigue [la configuración común](#snmp-switches-the-common-setup). Si tu switch se maneja solo desde una app en la nube y su página local no tiene ajustes de SNMP, Tonatiuh solo lo ve por descubrimiento ([Todo lo demás](#anything-else)).
+Switches **Aruba Instant On, ProCurve y CX**, con el conector **snmp**. Sigue [la configuración común](#snmp-switches-the-common-setup). Si tu switch se maneja solo desde una app en la nube y su página local no tiene ajustes de SNMP, Tonatiuh solo lo ve por descubrimiento ([Todo lo demás](#anything-else)) (todavía sin confirmar).
 
 **Verificado:** todavía no.
 

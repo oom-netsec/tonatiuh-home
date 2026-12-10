@@ -97,6 +97,7 @@ binary frontend/static/**.woff2
 binary docs/screenshots/*.png
 binary docs/es/capturas/*.png
 binary docs/img/*.png
+binary docs/img/tutorials/**.png
 # where the screenshots lived until 0.3 (still in the history, which --rango checks)
 binary docs/capturas/*.png
 binary docs/capturas/en/*.png

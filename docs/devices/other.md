@@ -8,14 +8,14 @@ Switches read over SNMP, modems with UPnP, devices that send syslog, cloud-only 
 
 D-Link, Zyxel and HPE Aruba switches are read with the **snmp** connector. It reads standard tables: ports (IF-MIB), which MAC is behind which port (BRIDGE and Q-BRIDGE), neighbours (LLDP), PoE (POWER-ETHERNET) and sensors (ENTITY-SENSOR). It never writes. Up to 8 SNMP devices.
 
-**Create the read-only access.** Menu names change between models; look for **SNMP** in the switch's web page.
+**Create the read-only access.** Menu names change between models; look for **SNMP** in the switch's web page (menu path not yet confirmed against a specific firmware).
 
 1. Turn on **SNMP v3** and create a user, for example `tonatiuh-ro`, with security level **authPriv**:
    - authentication **SHA** or **SHA-256** (Tonatiuh tries both and keeps the one that answers), with `<a long random password>`;
    - privacy **AES**, with another `<a long random password>`;
    - access **read-only** (a read view, no write view).
 2. Only if the switch has no v3: use **v2c** with a read-only community (`<a long random community>`, never `public`). It travels in clear text, and Tonatiuh marks that switch with that warning.
-3. Allow SNMP only from Tonatiuh's address (often called trusted hosts or an access list).
+3. Allow SNMP only from Tonatiuh's address (often called trusted hosts or an access list) (menu path not yet confirmed against a specific firmware).
 4. In «Add device», fill in its address and the read-only user, then press «Test».
 
 Its data shows on the **Switch** and **Power** screens, like any other switch.
@@ -31,7 +31,7 @@ Its data shows on the **Switch** and **Power** screens, like any other switch.
 
 ## D-Link
 
-D-Link **DGS** smart and managed switches (DGS-…), with the **snmp** connector. Follow [the common setup](#snmp-switches-the-common-setup). Some smart models offer only v2c; then use a read-only community and limit it to Tonatiuh's address.
+D-Link **DGS** smart and managed switches (DGS-…), with the **snmp** connector. Follow [the common setup](#snmp-switches-the-common-setup). Some smart models offer only v2c (not yet confirmed); then use a read-only community and limit it to Tonatiuh's address.
 
 **Verified:** not yet.
 
@@ -43,7 +43,7 @@ Zyxel **GS and XGS** smart and managed switches (GS1…, GS2…, XGS…, XS…),
 
 ## HPE Aruba
 
-**Aruba Instant On, ProCurve and CX** switches, with the **snmp** connector. Follow [the common setup](#snmp-switches-the-common-setup). If your switch is managed only from a cloud app and its local page has no SNMP settings, Tonatiuh can only see it through discovery ([Anything else](#anything-else)).
+**Aruba Instant On, ProCurve and CX** switches, with the **snmp** connector. Follow [the common setup](#snmp-switches-the-common-setup). If your switch is managed only from a cloud app and its local page has no SNMP settings, Tonatiuh can only see it through discovery ([Anything else](#anything-else)) (not yet confirmed).
 
 **Verified:** not yet.
 

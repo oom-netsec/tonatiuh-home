@@ -2,7 +2,7 @@
 
 *Español: [es/devices/tp-link.md](../es/devices/tp-link.md)*
 
-TP-Link makes several families that Tonatiuh treats very differently: some it reads, one is coming in a later update, and some it can only see on the network. Tapo cameras have their own guide in [cameras.md](cameras.md#tapo).
+TP-Link makes several families that Tonatiuh treats very differently: some it reads and some it can only see on the network. Tapo cameras have their own guide in [cameras.md](cameras.md#tapo).
 
 ## Archer
 
@@ -39,9 +39,9 @@ JetStream and Omada switches used standalone (T…G, TL-SG2, TL-SG3, TL-SX, SG2,
 
 ### Create the read-only user
 
-1. Turn on SNMP v3 with a read-only user (authPriv). On most models it is under **SNMP** in the web page (often in **Maintenance**): turn SNMP on, create a view that includes everything, a group with that view as **Read** only and security level **Auth and Privacy**, then a user `tonatiuh-ro` in that group.
+1. Turn on SNMP v3 with a read-only user (authPriv). On most models it is under **SNMP** in the web page (often in **Maintenance**): turn SNMP on, create a view that includes everything, a group with that view as **Read** only and security level **Auth and Privacy**, then a user `tonatiuh-ro` in that group (menu path not yet confirmed against a specific firmware).
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
-3. Allow it only from Tonatiuh's address (the switch's access control or management access list).
+3. Allow it only from Tonatiuh's address (the switch's access control or management access list) (menu path not yet confirmed against a specific firmware).
 4. In «Add device», fill in its address and the read-only user, then press «Test».
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
@@ -62,15 +62,15 @@ Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the swit
 
 ## Omada
 
-The Omada controller: the software controller, an OC hardware controller or a gateway with the controller built in. It will be read by the **omada** connector through the controller's Open API, with client credentials.
+The Omada controller: the software controller, an OC hardware controller or a gateway with the controller built in. It is read by the **omada** connector through the controller's Open API, with client credentials.
 
-**Status:** the omada connector is coming in a later update. Nothing is verified yet, and «Add device» shows it as not available. You can prepare the read-only access now.
+**Verified:** on the vendor's software, for what the lab has: Omada Network Application 6.3.0.112 (in a VM), Tonatiuh 0.4. The connector read it over https with the fingerprint pinned, with an Open API client in the built-in Viewer role: the token and the site. Nothing was adopted there, so clients and devices are not verified yet, nor on real hardware.
 
 ### Create the read-only access
 
-1. In the controller, create an OpenAPI application with client credentials and the Viewer role. In the controller's global settings, look for **Platform Integration → Open API** and add an application: mode **Client**, role **Viewer**, and only the sites you want Tonatiuh to read.
-2. Write down the **Client ID**, the **Client Secret** and the controller's **Omada ID** (shown on the same page). Keep the secret like a password.
-3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it.
+1. In the controller, create an OpenAPI application with client credentials and the Viewer role. In the controller's global settings, look for **Platform Integration → Open API** and add an application: mode **Client**, role **Viewer**, and only the sites you want Tonatiuh to read (menu path not yet confirmed against a specific firmware).
+2. Write down the **Client ID**, the **Client Secret** and the controller's **Omada ID** (shown on the same page) (menu path not yet confirmed against a specific firmware). Keep the secret like a password.
+3. In «Add device», fill in its address and the read-only user, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it.
 
 ### What you will see
 

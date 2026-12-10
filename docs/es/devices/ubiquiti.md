@@ -2,20 +2,20 @@
 
 *English: [devices/ubiquiti.md](../../devices/ubiquiti.md)*
 
-Los equipos Ubiquiti se leen de una de dos formas: a través del controlador UniFi Network (llega en una actualización próxima) o, para EdgeSwitch y switches sueltos, por SNMP.
+Los equipos Ubiquiti se leen de una de dos formas: a través del controlador UniFi Network o, para EdgeSwitch y switches sueltos, por SNMP.
 
 <a id="unifi"></a>
 ## UniFi
 
-UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dream Machine y similares). Lo leerá el conector **unifi** por la API local del controlador.
+UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dream Machine y similares). Lo lee el conector **unifi** por la API local del controlador.
 
-**Estado:** el conector unifi llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Ya puedes preparar el usuario de solo lectura.
+**Verificado:** en el software del fabricante, hasta donde llega el laboratorio: UniFi Network 10.6.109 (la aplicación, en una VM), Tonatiuh 0.4. El conector entró como administrador de solo lectura por https con la huella fijada y leyó su rol, el sitio default y la información del sistema. Ahí no había nada adoptado, así que los clientes, los APs, los switches y sus puertos todavía no están verificados, ni en un equipo real.
 
 ### Crea el usuario de solo lectura
 
-1. Crea un usuario local con el rol «View Only». En UniFi Network, en los ajustes de administradores y usuarios, agrega un administrador `tonatiuh-ro`, limítalo a **acceso local** (no una cuenta de la nube de Ubiquiti), dale el rol **View Only** y ponle `<una contraseña larga y aleatoria>`.
+1. Crea un usuario local con el rol «View Only». En UniFi Network, en los ajustes de administradores y usuarios, agrega un administrador `tonatiuh-ro`, limítalo a **acceso local** (no una cuenta de la nube de Ubiquiti), dale el rol **View Only** y ponle `<una contraseña larga y aleatoria>` (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Si tienes varios sitios, anota el nombre del sitio que Tonatiuh debe leer.
-3. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
+3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
 
 ### Lo que verás
 
@@ -40,7 +40,7 @@ EdgeSwitch y otros switches Ubiquiti sueltos (ES-…, EdgeSwitch…, USW-…). L
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En un EdgeSwitch, los ajustes de SNMP están en la página web o en la CLI: crea un usuario `tonatiuh-ro` con autenticación SHA y cifrado AES, en un grupo o vista que solo pueda leer.
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En un EdgeSwitch, los ajustes de SNMP están en la página web o en la CLI: crea un usuario `tonatiuh-ro` con autenticación SHA y cifrado AES, en un grupo o vista que solo pueda leer (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
 3. Permítelo solo desde la dirección de Tonatiuh.
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».

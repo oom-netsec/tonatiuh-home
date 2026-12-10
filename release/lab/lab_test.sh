@@ -129,6 +129,10 @@ for t in "$aqui"/targets/*.sh; do
   [ -z "$unset_vars" ] && ok "${t##*/}: smoke() expands only variables it has" || { echo "  ✗ ${t##*/}: smoke() expands unset: $unset_vars"; fallos=$((fallos + 1)); }
 done
 
+# OpenWrt: the read-only user's password is stored as SHA-512 crypt ($6$), which rpcd's crypt() takes (audit 0.4, D5): never MD5-crypt
+grep -q "openssl passwd -6" "$aqui/targets/openwrt.sh" && ! grep -q "openssl passwd -1" "$aqui/targets/openwrt.sh" &&
+  ok "openwrt.sh: the rpcd user's hash is SHA-512 crypt (-6), not MD5-crypt" || mal "openwrt.sh: the rpcd user's hash is not made with openssl passwd -6"
+
 echo
 [ "$fallos" -eq 0 ] && echo "lab: all green" || echo "lab: $fallos red"
 [ "$fallos" -eq 0 ]

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"time"
@@ -54,7 +55,8 @@ func New(base, fingerprint string, wait time.Duration, limit int64) (*Client, er
 			}
 			return nil
 		}}}
-	return &Client{base: strings.TrimRight(base, "/"), limit: limit, h: &http.Client{Transport: t, Timeout: wait,
+	jar, _ := cookiejar.New(nil) // a login's session cookie (unifi), only for this device
+	return &Client{base: strings.TrimRight(base, "/"), limit: limit, h: &http.Client{Transport: t, Timeout: wait, Jar: jar,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 

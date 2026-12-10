@@ -229,6 +229,19 @@ connectors:
     limit: {readingKb: 512, minIntervalS: 30}
     unknowns:
     - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
+  unifi:
+    version: 0.1.0
+    sources: [unifi]
+    discovers: [macs]
+    recognizes: [{brand: Ubiquiti, model: UniFi Network application or console, how: configuration}]
+    configuration:
+      collector: {unifi.url: url, unifi.fingerprint: 'fingerprint?', unifi.site: 'text?'}
+    secrets:
+      collector: [UNIFI_USER, UNIFI_PASSWORD]
+    limit: {readingKb: 1024, minIntervalS: 30}
+    unknowns:
+    - Cloud-only setups (no local console)
+    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
   probes:
     version: 0.1.0
     sources: [probes]
@@ -313,19 +326,6 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  unifi:
-    version: 0.1.0
-    sources: [unifi]
-    discovers: [macs]
-    recognizes: [{brand: Ubiquiti, model: UniFi Network application or console, how: configuration}]
-    configuration:
-      collector: {unifi.url: url, unifi.fingerprint: 'fingerprint?', unifi.site: 'text?'}
-    secrets:
-      collector: [UNIFI_USER, UNIFI_PASSWORD]
-    limit: {readingKb: 1024, minIntervalS: 30}
-    unknowns:
-    - Cloud-only setups (no local console)
-    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
   omada:
     version: 0.1.0
     sources: [omada]

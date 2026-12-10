@@ -13,7 +13,7 @@ import (
 var completeSecrets = map[string]logging.Secret{"SW_USER": "u", "SW_AUTH": "authentication", "SW_PRIV": "privacidad", "EWC_USER": "u", "EWC_PASSWORD": "c",
 	"MQTT_USER": "u", "MQTT_PASSWORD": "c", "BAMBU_UID": "1234567", "BAMBU_SERIAL": "01S00A000000000", "BAMBU_TOKEN": "t", "TPLINK_PASSWORD": "c",
 	"SNMP_GARAGE_USER": "u", "SNMP_GARAGE_AUTH": "authentication", "SNMP_GARAGE_PRIV": "privacidad",
-	"OPENWRT_USER": "u", "OPENWRT_PASSWORD": "c", "MIKROTIK_USER": "u", "MIKROTIK_PASSWORD": "c", "OPNSENSE_KEY": "c", "OPNSENSE_SECRET": "c"}
+	"OPENWRT_USER": "u", "OPENWRT_PASSWORD": "c", "MIKROTIK_USER": "u", "MIKROTIK_PASSWORD": "c", "UNIFI_USER": "c", "UNIFI_PASSWORD": "c", "OPNSENSE_KEY": "c", "OPNSENSE_SECRET": "c"}
 
 func completeConfig(d string) string {
 	return `{"modem": "127.0.0.1", "probes": true, "internet": true, "switch": {"host": "127.0.0.1"}, "ewc": {"url": "https://127.0.0.1", "fingerprint": "` + strings.Repeat("ab", 32) + `"},
@@ -22,7 +22,7 @@ func completeConfig(d string) string {
 		"printer": {"ip": "127.0.0.1", "url": "ipp://127.0.0.1/ipp/print"},
 		"host": {"root": "/", "disk": "/"}, "bambu": {"server": "us.mqtt.bambulab.com:8883"}, "go2rtc": "http://127.0.0.1:1984",
 		"syslog": {"listen": "127.0.0.1:0", "folder": "` + filepath.Join(d, "syslog") + `"}, "tplink": {"url": "http://127.0.0.1"},
-		"snmp": {"devices": [{"key": "garage", "host": "127.0.0.2"}]}, "openwrt": {"url": "http://127.0.0.1"}, "mikrotik": {"url": "http://127.0.0.1"}, "opnsense": {"url": "http://127.0.0.1"}}`
+		"snmp": {"devices": [{"key": "garage", "host": "127.0.0.2"}]}, "openwrt": {"url": "http://127.0.0.1"}, "mikrotik": {"url": "http://127.0.0.1"}, "unifi": {"url": "http://127.0.0.1", "site": "default"}, "opnsense": {"url": "http://127.0.0.1"}}`
 }
 
 // Parity of step 2 (connectors): with the complete configuration, the collector schedules the same as before, with the same paces and limits.

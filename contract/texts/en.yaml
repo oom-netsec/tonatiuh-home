@@ -807,6 +807,13 @@ connector.field.opnsense_url: "OPNsense address, for example https://192.0.2.1"
 connector.field.opnsense_fingerprint: "SHA-256 fingerprint of the firewall certificate"
 connector.secret.opnsense_key: "API key of the reader user"
 connector.secret.opnsense_secret: "API secret of that key"
+connector.unknowns.unifi.0: "Cloud-only setups (no local console)"
+connector.unknowns.unifi.1: "Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)"
+connector.field.unifi_url: "UniFi Network address, for example https://192.0.2.5:8443"
+connector.field.unifi_fingerprint: "SHA-256 fingerprint of the controller certificate"
+connector.field.unifi_site: "Site name; empty, default"
+connector.secret.unifi_user: "Local admin with the View Only role"
+connector.secret.unifi_password: "Password of that admin"
 
 # Supported devices (devices.yaml)
 device.cisco_ios.sees.0: "System: uptime, temperature and CPU"

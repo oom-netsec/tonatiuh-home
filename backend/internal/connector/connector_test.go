@@ -14,7 +14,7 @@ func TestListIsOfContractInItsOrder(t *testing.T) {
 			t.Errorf("%s incomplete: %+v", f.ID, f)
 		}
 	}
-	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agent", "upnp", "tplink", "snmp", "openwrt", "mikrotik", "opnsense", "probes", "internet", "speedtest", "host", "discovery", "syslog"}; !slices.Equal(ids, want) {
+	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agent", "upnp", "tplink", "snmp", "openwrt", "mikrotik", "opnsense", "unifi", "probes", "internet", "speedtest", "host", "discovery", "syslog"}; !slices.Equal(ids, want) {
 		t.Fatal(ids)
 	}
 	if f, _ := From("cisco-ewc"); !slices.Equal(f.Writes, []string{"blocks"}) || !slices.Equal(f.Discovers, []string{"macs"}) || !slices.Equal(f.Secrets["executor"], []string{"ewc_ed25519", "ewc_user", "ewc_host", "ewc_untouchables.json"}) {
@@ -68,6 +68,7 @@ func TestRequiredIsThatCodeRequired(t *testing.T) {
 		"snmp":      {"snmp.devices"},
 		"openwrt":   {"openwrt.url", "OPENWRT_USER", "OPENWRT_PASSWORD"}, // openwrt.New takes them; the fingerprint only for https
 		"mikrotik":  {"mikrotik.url", "MIKROTIK_USER", "MIKROTIK_PASSWORD"},
+		"unifi":     {"unifi.url", "UNIFI_USER", "UNIFI_PASSWORD"},
 		"opnsense":  {"opnsense.url", "OPNSENSE_KEY", "OPNSENSE_SECRET"}, // each device's secrets are said by its own source (as cisco-ios's other switches)
 	}
 	for _, f := range List() {

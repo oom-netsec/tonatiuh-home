@@ -807,6 +807,13 @@ connector.field.opnsense_url: {data: {}, text: "Dirección del OPNsense, por eje
 connector.field.opnsense_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del firewall"}
 connector.secret.opnsense_key: {data: {}, text: "Llave de API del usuario lector"}
 connector.secret.opnsense_secret: {data: {}, text: "Secreto de API de esa llave"}
+connector.unknowns.unifi.0: {data: {}, text: "Instalaciones solo en la nube (sin consola local)"}
+connector.unknowns.unifi.1: {data: {}, text: "Las radios Wi-Fi y los equipos adoptados no se han verificado en el software del fabricante (el laboratorio no tiene qué adoptar)"}
+connector.field.unifi_url: {data: {}, text: "Dirección de UniFi Network, por ejemplo https://192.0.2.5:8443"}
+connector.field.unifi_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
+connector.field.unifi_site: {data: {}, text: "Nombre del sitio; vacío, default"}
+connector.secret.unifi_user: {data: {}, text: "Administrador local con el rol View Only"}
+connector.secret.unifi_password: {data: {}, text: "Contraseña de ese administrador"}
 
 # Equipos soportados (devices.yaml)
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}

@@ -229,6 +229,7 @@ connectors:
     limit: {readingKb: 512, minIntervalS: 30}
     unknowns:
     - 'There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq'
+    - 'Traffic rates and gateway status: outside the guide''s privileges (OPNsense answers 403)'
   unifi:
     version: 0.1.0
     sources: [unifi]

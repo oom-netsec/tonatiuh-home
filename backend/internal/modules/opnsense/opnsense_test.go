@@ -35,8 +35,10 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(a)
 }
 
-func fixture(t *testing.T) *sim {
-	b, err := os.ReadFile("testdata/api.json")
+func fixture(t *testing.T) *sim { return fixtureFrom(t, "testdata/api.json") }
+
+func fixtureFrom(t *testing.T, file string) *sim {
+	b, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,4 +103,42 @@ func TestWrongKeyAndMissingPrivilege(t *testing.T) {
 	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "privilege") || !strings.Contains(err.Error(), "dnsmasq/leases") {
 		t.Fatal(err)
 	}
+}
+
+// What OPNsense 26.7 answered in Release's lab to a key with «Status: Interfaces» and Dnsmasq, scrubbed. interfaces_info carries no
+// statistics there, and the statistics and gateway status are 403 with those privileges: rates and gateways stay unknown.
+func TestLabRecording(t *testing.T) {
+	s := fixtureFrom(t, "testdata/lab-26.7.json")
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "made-up-key", "made-up-secret", time.Now)
+	for range 2 {
+		d, err := r.Read(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(d.Clients) != 1 || d.Clients[0].MAC != "00:00:5e:00:53:20" || *d.Clients[0].Name != "lab-client" || *d.Clients[0].IP != "192.0.2.132" {
+			t.Fatalf("%+v", d.Clients)
+		}
+		if len(d.Interfaces) != 2 || d.Interfaces[0].Name != "LAN" || *d.Interfaces[0].Mbps != 10000 || d.Interfaces[0].InBps != nil || d.WAN == nil || *d.WAN.State != "up" || d.WAN.InBps != nil {
+			t.Fatalf("no loopback or unassigned ones, no rates: %+v %+v", d.Interfaces, d.WAN)
+		}
+	}
+}
+
+// TestLab reads the lab's OPNsense when LAB_OPNSENSE_URL is set (LAB_OPNSENSE_FINGERPRINT, _KEY, _SECRET); otherwise skipped.
+func TestLab(t *testing.T) {
+	u := os.Getenv("LAB_OPNSENSE_URL")
+	if u == "" {
+		t.Skip("no lab")
+	}
+	r, err := New(u, os.Getenv("LAB_OPNSENSE_FINGERPRINT"), os.Getenv("LAB_OPNSENSE_KEY"), os.Getenv("LAB_OPNSENSE_SECRET"), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := r.Read(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d clients, %d interfaces, WAN %v", len(d.Clients), len(d.Interfaces), d.WAN != nil)
 }

@@ -803,6 +803,7 @@ connector.field.mikrotik_fingerprint: {data: {}, text: "Huella SHA-256 del certi
 connector.secret.mikrotik_user: {data: {}, text: "Usuario de solo lectura del RouterOS (read y rest-api)"}
 connector.secret.mikrotik_password: {data: {}, text: "Contraseña de ese usuario"}
 connector.unknowns.opnsense.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
+connector.unknowns.opnsense.1: {data: {}, text: "Las tasas de tráfico y el estado de los gateways: fuera de los privilegios de la guía (OPNsense contesta 403)"}
 connector.field.opnsense_url: {data: {}, text: "Dirección del OPNsense, por ejemplo https://192.0.2.1"}
 connector.field.opnsense_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del firewall"}
 connector.secret.opnsense_key: {data: {}, text: "Llave de API del usuario lector"}
@@ -955,9 +956,10 @@ device.glinet.misses.0: {data: {}, text: "Clientes y radios Wi-Fi: aún sin veri
 device.glinet.misses.1: {data: {}, text: "Solo por la interfaz de OpenWrt (LuCI/ubus), no por la página propia de GL.iNet"}
 device.glinet.steps.0: {data: {}, text: "Activa los ajustes avanzados de OpenWrt (LuCI) y sigue los pasos de OpenWrt"}
 device.glinet.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
-device.opnsense.sees.0: {data: {}, text: "Arrendamientos DHCP"}
-device.opnsense.sees.1: {data: {}, text: "Interfaces, gateways y su estado"}
+device.opnsense.sees.0: {data: {}, text: "Arrendamientos DHCP (Dnsmasq)"}
+device.opnsense.sees.1: {data: {}, text: "Interfaces con su estado y velocidad, la WAN incluida"}
 device.opnsense.misses.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
+device.opnsense.misses.1: {data: {}, text: "Las tasas de tráfico y el estado de los gateways: fuera de los privilegios de la guía"}
 device.opnsense.steps.0: {data: {}, text: "Crea un usuario solo con los privilegios que dice la guía, y una llave de API para él"}
 device.opnsense.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.fritzbox.sees.0: {data: {}, text: "Equipos conectados"}

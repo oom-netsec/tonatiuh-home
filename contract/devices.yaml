@@ -291,12 +291,14 @@ devices:
     family: "OPNsense firewalls"
     models: ["*"]
     connector: opnsense
+    verified: {level: vendor_software, testedOn: "OPNsense 26.7 (nano image, in a VM)", tonatiuh: "0.4"}
     guide: docs/devices/opnsense.md#opnsense
     sees:
-    - "DHCP leases"
-    - "Interfaces, gateways and their state"
+    - "DHCP leases (Dnsmasq)"
+    - "Interfaces with their state and speed, the WAN among them"
     misses:
     - "There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq"
+    - "Traffic rates and gateway status: outside the guide's privileges"
     steps:
     - "Create a user with only the privileges the guide lists, and an API key for it"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"

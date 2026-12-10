@@ -220,7 +220,7 @@ test('8. una MAC que nunca se vio se dice en calma; y por cable no hay señal qu
   await expect(page.getByText('Eso nunca se ha visto en la red')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText('Sin señal guardada.')).toBeVisible();
-  const cable = await page.evaluate(async () => (await (await fetch('/api/v1/devices?limite=500')).json()).data.find((x: any) => /^Gi/.test(x.interfaces[0]?.where ?? '')).interfaces[0].mac);
+  const cable = await page.evaluate(async () => (await (await fetch('/api/v1/devices?limit=500')).json()).data.find((x: any) => /^Gi/.test(x.interfaces[0]?.where ?? '')).interfaces[0].mac);
   await go(page, home, `/network/record/${cable}`);
   await expect(page.getByText('Sin señal guardada.')).toBeVisible();
 });

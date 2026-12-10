@@ -32,7 +32,7 @@
         <div><dt>{tr('network.vlan')}</dt><dd>{p.trunk ? tr('network.trunk') : (p.vlan ?? '—')}</dd></div>
         <div><dt>{tr('network.poe')}</dt><dd>{p.poe ? tr('network.poeClass', { state: poeValue(p.poe.state), watts: num(p.poe.watts, 1), class: p.poe.class }) : tr('network.none')}</dd></div>
         <div><dt>{tr('network.errorsDrops')}</dt><dd class:warning-t={!!(p.errors || p.discards)}>{p.errors == null ? tr('network.noData') : tr('network.discardsAndErrors', { errors: num(p.errors), discards: num(p.discards) })}</dd></div>
-        {#if p.neighbor}<div><dt>{tr('network.neighbor')}</dt><dd>{p.neighbor.name}, {p.neighbor.port} ({p.neighbor.platform})</dd></div>{/if}
+        {#if p.neighbor}<div><dt>{tr('network.neighborVia', { via: p.neighbor.via.toUpperCase() })}</dt><dd>{p.neighbor.name}, {p.neighbor.port}{p.neighbor.platform ? ` (${p.neighbor.platform})` : ''}</dd></div>{/if}
       </dl>
       <h3>{tr('network.addressesBehind')}</h3>
       <ul class="macs">

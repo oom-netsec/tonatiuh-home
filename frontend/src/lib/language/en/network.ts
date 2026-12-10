@@ -62,7 +62,7 @@ export default {
   none: 'none',
   errorsDrops: 'Errors and drops',
   noData: 'no data',
-  neighbor: 'Neighbor',
+  neighborVia: 'Neighbor ({via})',
   addressesBehind: 'Addresses behind it',
   device: 'Device',
   noneRightNow: 'None right now.',

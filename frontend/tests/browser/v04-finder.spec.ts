@@ -1,0 +1,114 @@
+// 0.4: «Add device» is a brand and model finder over the supported-device catalog, then the connector form with «Test connection».
+import type { Page } from '@playwright/test';
+import { login, expect, go, test } from './base';
+
+const ADD = '/devices/connectors/add';
+const search = (page: Page) => page.getByRole('searchbox', { name: 'Busca la marca o el modelo' });
+
+test('buscar, elegir y ver qué verás, qué no, el nivel, los pasos y la guía; luego el formulario de siempre', async ({ page, home, complaints }) => {
+  await login(page, home);
+  await go(page, home, '/devices/connectors');
+  await page.getByRole('link', { name: 'Agregar aparato' }).click();
+  await search(page).fill('9800');
+  await expect(page.locator('.finder').getByRole('status')).toHaveText('1 resultado');
+  await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
+  const entry = page.getByRole('region', { name: /Cisco · Catalyst 9800/ });
+  await expect(entry.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(entry.getByRole('list', { name: 'Lo que verás' })).toContainText('Clientes Wi-Fi: en qué AP, en qué banda y su señal');
+  await expect(entry.getByRole('list', { name: 'Lo que no' })).toContainText('Lo que entra por cable o por otro router');
+  await expect(entry.locator('.level')).toHaveText('Sin verificar todavía'); // never more than was tested
+  await expect(entry.getByRole('list', { name: 'Pasos en tu equipo' }).getByRole('listitem')).toHaveCount(3);
+  await expect(entry.getByRole('link')).toHaveCount(0); // no guide link until the core gives the docs base; never an address of the app's own
+  await entry.getByRole('button', { name: 'Configurar la conexión' }).click();
+  await expect(page.getByLabel(/URL de RESTCONF/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Probar conexión' })).toBeDisabled();
+  // Back to the entry, and from there to the finder with what was typed.
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  await expect(entry).toBeVisible();
+  await entry.getByRole('button', { name: 'Atrás' }).click();
+  await expect(search(page)).toHaveValue('9800');
+  expect(complaints).toEqual([]);
+});
+
+test('un modelo completo encuentra su entrada por el patrón; solo por descubrimiento se dice claro', async ({ page, home }) => {
+  await login(page, home);
+  await go(page, home, ADD);
+  await search(page).fill('GS308E');
+  await page.getByRole('button', { name: /Netgear · Plus switches/ }).click();
+  const entry = page.getByRole('region', { name: /Netgear · Plus switches/ });
+  await expect(entry).toContainText('Solo por descubrimiento');
+  await expect(entry).toContainText('igual aparece en tu red');
+  await expect(entry.getByRole('list', { name: 'Lo que no' })).toContainText('los switches Plus no tienen SNMP');
+  await expect(entry.getByRole('button', { name: 'Configurar la conexión' })).toHaveCount(0);
+});
+
+test('un conector que llega en la 0.4 se enseña, pero no se configura todavía', async ({ page, home }) => {
+  await login(page, home);
+  await go(page, home, ADD);
+  await search(page).fill('OC200');
+  await expect(page.getByRole('button', { name: /TP-Link · Omada/ })).toContainText('Llega en la 0.4');
+  await page.getByRole('button', { name: /TP-Link · Omada/ }).click();
+  const entry = page.getByRole('region', { name: /TP-Link · Omada/ });
+  await expect(entry).toContainText('Esta conexión llega en la 0.4');
+  await expect(entry.getByRole('button', { name: 'Configurar la conexión' })).toHaveCount(0);
+});
+
+test('mi equipo no está: se dice que igual aparece por descubrimiento; y si nada coincide, se dice', async ({ page, home }) => {
+  await login(page, home);
+  await go(page, home, ADD);
+  await search(page).fill('zzz-9');
+  await expect(page.locator('.finder').getByRole('status')).toHaveText('Nada con «zzz-9».');
+  const none = page.getByRole('region', { name: 'Mi equipo no está' });
+  await expect(none).toContainText('por descubrimiento');
+});
+
+test('con teclado: escribir, bajar a un resultado y entrar; los cuatro niveles se dicen', async ({ page, home }) => {
+  const LEVELS = [['hardware', 'Verificado en el equipo'], ['vendor_software', 'Verificado en el software del fabricante'], ['recorded', 'Probado con respuestas grabadas'], ['community', 'Reportado por la comunidad']] as const;
+  await page.route('**/api/v1/connectors/devices', async (r) => { const l = await (await r.fetch()).json(); return r.fulfill({ json: l.map((e: object, i: number) => (i < 4 ? { ...e, verified: { level: LEVELS[i]![0], testedOn: 'a lab', tonatiuh: '0.4' } } : e)) }); });
+  await login(page, home);
+  await go(page, home, ADD);
+  await search(page).focus();
+  await page.keyboard.type('cisco');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.results button').first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.level')).toHaveText(LEVELS[0][1]);
+  await expect(page.locator('.entry')).toContainText('con Tonatiuh 0.4');
+  for (const [i, [, level]] of LEVELS.entries()) {
+    await page.getByRole('button', { name: 'Atrás' }).click();
+    await search(page).fill('');
+    await page.locator('.results button').nth(i).click();
+    await expect(page.locator('.level')).toHaveText(level);
+  }
+});
+
+test('en inglés, y en un teléfono sin moverse de lado', async ({ page, home }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, home, 'admin', { language: 'en' });
+  await go(page, home, ADD);
+  await page.getByRole('searchbox', { name: 'Search for the brand or model' }).fill('archer');
+  await page.getByRole('button', { name: /TP-Link · Archer/ }).click();
+  const entry = page.getByRole('region', { name: /TP-Link · Archer/ });
+  await expect(entry.getByRole('list', { name: "What you'll see" })).toContainText('Connected clients, by band, with their name and address');
+  await expect(entry.locator('.level')).toHaveText('Not verified yet');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await go(page, home, ADD);
+  await page.getByRole('searchbox', { name: 'Search for the brand or model' }).fill('printer');
+  await page.getByRole('button', { name: /Any brand · Network printers/ }).click();
+  await expect(page.locator('.level')).toHaveText('Verified on hardware');
+});
+
+test('con las direcciones del núcleo (un release): guía de la versión que corre y formulario de reporte, en otra pestaña', async ({ page, home }) => {
+  await home.sim({ release: true });
+  await login(page, home);
+  await go(page, home, ADD);
+  const none = page.getByRole('region', { name: 'Mi equipo no está' });
+  await expect(none.getByRole('link', { name: /Guía general/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/other.md#anything-else');
+  const report = none.getByRole('link', { name: /Reportar mi equipo/ });
+  await expect(report).toHaveAttribute('href', 'https://example.invalid/tonatiuh/issues/new?template=device_report.yml');
+  await expect(report).toHaveAttribute('target', '_blank');
+  await expect(report).toHaveAttribute('rel', 'noopener noreferrer');
+  await search(page).fill('9800');
+  await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
+  await expect(page.getByRole('link', { name: /Guía: Cisco/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/cisco.md#ewc');
+});

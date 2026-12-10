@@ -1,5 +1,5 @@
 <script lang="ts">
-  // «Agregar aparato» (contrato 0.2): qué es → cómo se conecta → probar y guardar. Con ?conector= edita uno que ya está. Solo lectura: las escrituras siguen en sus archivos.
+  // Add device: find the brand and model → what you'll see, what you won't, its level and steps → the connector form with «Test connection». ?connector= edits one already set up. Read-only: writes stay in their files.
   import { tr } from '#lib/language/language.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -12,12 +12,23 @@
   import { SOURCE } from '#lib/operations/names';
   import Icon from '#lib/components/Icon.svelte';
   import Letters from '#lib/motion/Letters.svelte';
+  import { find, guideUrl, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
   const rT = can ? use('connector-types', () => request(api.GET('/connectors/types'))) : null;
   const rB = can ? use('connector-blocks', () => request(api.GET('/connectors/blocks')), 'connectors') : null;
   const editing = page.url.searchParams.get('connector') ?? '';
-  let id = $state(editing), step = $state(editing ? 1 : 0);
+  let id = $state(editing), step = $state(editing ? 2 : 0), entry = $state<Entry | null>(null), q = $state(''), moved = false;
+  const rD = can ? use('supported-devices', () => request(api.GET('/connectors/devices'))) : null;
+  // Guide and report addresses come from the core (a development build has none: then only the steps, which are already here).
+  const rA = can ? use('about', () => request(api.GET('/settings/about'))) : null;
+  const links = $derived<Partial<E['About']>>(rA?.data ?? {});
+  const found = $derived(find(rD?.data ?? [], q));
+  const named = (e: Entry) => `${e.brand === 'any' ? tr('devices.anyBrand') : e.brand} · ${e.family}`;
+  const LEVEL: Record<Level, () => string> = { hardware: () => tr('devices.levelHardware'), vendor_software: () => tr('devices.levelVendorSoftware'), recorded: () => tr('devices.levelRecorded'), community: () => tr('devices.levelCommunity') };
+  // Each step puts the focus on its heading (or the search box), so a screen reader hears where it landed; not on the first load.
+  const lands = (n: HTMLElement) => { if (moved) n.focus(); };
+  const go = (to: number) => { moved = true; step = to; };
   // Lo que no tiene nada que pedir (lo pone el instalador) no se ofrece.
   const types = $derived((rT?.data ?? []).filter((t) => t.fields.length || t.secrets.length));
   const type = $derived(types.find((t) => t.id === id));
@@ -37,7 +48,8 @@
   const secretMissing = $derived(!!type?.secrets.some((s) => asks(s) && !set(s.name) && !secrets[s.name]));
   const complete = $derived(!!type && !faults.length && !secretMissing);
   const block = () => buildBlock(type!, values, secrets);
-  const choose = (t: string) => { id = t; step = 1; };
+  const choose = (t: string) => { id = t; go(2); };
+  const open = (e: Entry) => { entry = e; go(1); };
   // Cualquier cambio deja vieja la prueba anterior.
   $effect(() => { void JSON.stringify(values); void JSON.stringify(secrets); testResult = null; });
 
@@ -63,12 +75,46 @@
   {:else}
     <p class="dim note">{tr('devices.tonatiuhOnlyReadsDevices')}</p>
     {#if step === 0}
-      <h2>{tr('devices.whichDevice')}</h2>
-      <div class="options">
-        {#each types as t (t.id)}<button class="op" aria-pressed={id === t.id} onclick={() => choose(t.id)}><b>{title(t)}</b><span class="dim">{t.sources.map((f) => SOURCE[f] ?? f).join(', ')}</span>{#if rB?.data?.some((b) => b.id === t.id)}<span class="chip">{tr('devices.alreadyConfigured')}</span>{/if}</button>{/each}
+      <div class="finder">
+        <h2>{tr('devices.whichDevice')}</h2>
+        <label class="label search">{tr('devices.searchBrandModel')} <input class="field" type="search" spellcheck="false" autocomplete="off" placeholder={tr('devices.searchExample')} bind:value={q} {@attach lands} /></label>
+        <p class="dim count" role="status">{q.trim() ? (found.length ? tr('devices.results', { n: found.length }) : tr('devices.nothingMatches', { q: q.trim() })) : ''}</p>
+        <ul class="results options">
+          {#each found as e (e.id)}<li><button class="op" onclick={() => open(e)}><b>{named(e)}</b>{#if e.models.some((m) => m !== '*')}<span class="dim">{e.models.join(', ')}</span>{/if}{#if e.connector === 'discovery'}<span class="chip">{tr('devices.discoveryOnly')}</span>{:else if !e.available}<span class="chip">{tr('devices.comingIn04')}</span>{/if}</button></li>{/each}
+        </ul>
+        {#if rD?.data}
+          <section class="none" aria-labelledby="none-h">
+            <h3 id="none-h">{tr('devices.notListed')}</h3>
+            <p>{tr('devices.notListedText')}</p>
+            {#if links.docsBase || links.deviceReportUrl}<p class="row">{#if links.docsBase}<a class="link" href={guideUrl(links.docsBase, GENERIC_GUIDE)} target="_blank" rel="noopener noreferrer">{tr('devices.genericGuide')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}{#if links.deviceReportUrl}<a class="link" href={links.deviceReportUrl} target="_blank" rel="noopener noreferrer">{tr('devices.reportDevice')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}</p>{/if}
+          </section>
+        {/if}
+        <details class="all"><summary>{tr('devices.allConnections')}</summary>
+          <div class="options">
+            {#each types as t (t.id)}<button class="op" aria-pressed={id === t.id} onclick={() => { entry = null; choose(t.id); }}><b>{title(t)}</b><span class="dim">{t.sources.map((f) => SOURCE[f] ?? f).join(', ')}</span>{#if rB?.data?.some((b) => b.id === t.id)}<span class="chip">{tr('devices.alreadyConfigured')}</span>{/if}</button>{/each}
+          </div>
+        </details>
       </div>
-    {:else if type}
-      <h2>{title(type)}</h2>
+    {:else if step === 1 && entry}{@const e = entry}
+      <section class="entry" aria-labelledby="entry-h">
+        <h2 id="entry-h" tabindex="-1" {@attach lands}>{named(e)}</h2>
+        {#if e.models.some((m) => m !== '*')}<p class="dim">{e.models.join(', ')}</p>{/if}
+        <p class="row"><span class="viewer-only">{tr('devices.verificationLevel')}:</span>{#if e.verified}<span class="chip level">{LEVEL[e.verified.level]()}</span><span class="dim">{tr('devices.testedOn', { version: e.verified.tonatiuh })}</span>{:else}<span class="chip level">{tr('devices.notVerified')}</span>{/if}</p>
+        {#if e.connector === 'discovery'}<p class="discovery"><b>{tr('devices.discoveryOnly')}.</b> {tr('devices.discoveryOnlyText')}</p>{/if}
+        <div class="sees">
+          <div><h3 id="sees-h">{tr('devices.whatYoullSee')}</h3><ul aria-labelledby="sees-h">{#each e.sees as l, i (i)}<li>{l}</li>{/each}</ul></div>
+          <div><h3 id="doesnt-h">{tr('devices.whatYouWont')}</h3><ul aria-labelledby="doesnt-h">{#each e.misses as l, i (i)}<li>{l}</li>{/each}</ul></div>
+        </div>
+        {#if e.steps.length}<h3 id="steps-h">{tr('devices.stepsOnDevice')}</h3><ol aria-labelledby="steps-h">{#each e.steps as l, i (i)}<li>{l}</li>{/each}</ol>{/if}
+        {#if links.docsBase}<p><a class="link" href={guideUrl(links.docsBase, e.guide)} target="_blank" rel="noopener noreferrer">{tr('devices.fullGuide', { brand: named(e) })} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a></p>{/if}
+        <div class="footer">
+          <button class="button floorPlan" onclick={() => go(0)}><Icon n="behind" t={18} /> {tr('devices.back')}</button>
+          {#if e.connector !== 'discovery' && e.available && types.some((t) => t.id === e.connector)}<button class="button main" onclick={() => choose(e.connector)}>{tr('devices.setUpConnection')}</button>
+          {:else if e.connector !== 'discovery' && !e.available}<span class="dim">{tr('devices.connectionNotHere')}</span>{/if}
+        </div>
+      </section>
+    {:else if step === 2 && type}
+      <h2 tabindex="-1" {@attach lands}>{entry ? named(entry) : title(type)}</h2>
       {#if type.reachesInternet}<p class="warning-t row"><Icon n="warning" t={16} /> {tr('devices.oneGoesOutInternet')}</p>{/if}
       <form class="fields" onsubmit={(e) => e.preventDefault()}>
         {#each type.fields as c (c.name)}{@const f = failure(c.type, values[c.name] ?? '', c.optional)}
@@ -108,10 +154,10 @@
       </section>
 
       <div class="footer">
-        {#if editing && saved}<button class="button floorPlan danger" onclick={remove}>{tr('devices.removeDevice')}</button>{:else if !editing}<button class="button floorPlan" onclick={() => (step = 0)}><Icon n="behind" t={18} /> {tr('devices.back')}</button>{/if}
+        {#if editing && saved}<button class="button floorPlan danger" onclick={remove}>{tr('devices.removeDevice')}</button>{:else if !editing}<button class="button floorPlan" onclick={() => go(entry ? 1 : 0)}><Icon n="behind" t={18} /> {tr('devices.back')}</button>{/if}
         <span class="row">{#if complete && !testResult?.ok}<span class="dim">{tr('devices.notTested')}</span>{/if}<button class="button main" disabled={!complete || saving} onclick={save}>{saving ? tr('devices.saving') : tr('devices.save')}</button></span>
       </div>
-    {:else if rT?.data && rB?.data}<p class="empty">{tr('devices.deviceCantConfigured')}</p>{/if}
+    {:else if step === 2 && rT?.data && rB?.data}<p class="empty">{tr('devices.deviceCantConfigured')}</p>{/if}
   {/if}
 </div>
 
@@ -123,5 +169,10 @@
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.6rem; margin-bottom: 1rem; } .width { grid-column: 1 / -1; } .secret p { margin: 0 0 0.4rem; } .secret .row { gap: 0.6rem; align-items: center; }
   .test { display: grid; gap: 0.7rem; justify-items: start; margin: 1.6rem 0; padding: 1.2rem 0; border-top: 1px solid var(--filo); } .test ul { margin: 0; }
   .footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 1.4rem; border-top: 1px solid var(--filo); } .footer .row { gap: 1rem; align-items: center; margin-left: auto; }
-  @media (max-width: 620px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+  .search { display: grid; gap: 0.4rem; max-width: 34rem; } .count { min-height: 1.4em; margin: 0.6rem 0; } .results { list-style: none; padding: 0; margin: 0 0 2rem; } .results .op { width: 100%; height: 100%; }
+  .none { padding: 1.2rem 0; border-top: 1px solid var(--filo); max-width: 52rem; } .none .row { gap: 1.4rem; flex-wrap: wrap; } .all { margin-top: 1rem; } .all summary { cursor: pointer; margin-bottom: 1rem; }
+  .entry h2 { margin-bottom: 0.4rem; } .entry h3 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; } .discovery { max-width: 52rem; padding: 0.9rem 1.1rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); }
+  .entry ol, .entry ul { padding-left: 1.4rem; } .entry ol { list-style: decimal; } .entry ul { list-style: disc; } .entry li { margin: 0.2rem 0; }
+  .sees { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; } .entry .footer { margin-top: 1.6rem; }
+  @media (max-width: 620px) { .fields, .sees { grid-template-columns: minmax(0, 1fr); } }
 </style>

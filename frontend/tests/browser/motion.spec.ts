@@ -137,7 +137,7 @@ test('las gráficas se trazan y las cifras ruedan hasta su lectura; el lector de
 
 test('el esqueleto tiene la forma de lo que viene y se queda quieto si tarda', async ({ page, home }) => {
   let loose = () => {};
-  await page.route('**/api/v1/devices?limite=500', async (r) => { await new Promise<void>((ok) => { loose = ok; }); await r.continue(); });
+  await page.route('**/api/v1/devices?limit=500', async (r) => { await new Promise<void>((ok) => { loose = ok; }); await r.continue(); });
   await login(page, home);
   await go(page, home, '/devices');
   await expect(page.locator('.skeleton.table[aria-busy=true] .line').first()).toBeVisible();

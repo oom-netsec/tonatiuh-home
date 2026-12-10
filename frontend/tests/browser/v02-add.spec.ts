@@ -6,7 +6,9 @@ test('agregar: se elige el tipo, se llenan sus campos y secretos, se prueba y se
   await go(page, home, '/devices/connectors');
   await page.getByRole('link', { name: 'Agregar aparato' }).click();
   await expect(page.getByRole('heading', { name: 'Agregar aparato', level: 1 })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Busca la marca o el modelo' }).fill('9800');
   await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
+  await page.getByRole('button', { name: 'Configurar la conexión' }).click();
   const url = page.getByLabel(/URL de RESTCONF/), fingerprint = page.getByLabel(/Huella SHA-256 del certificado/);
   await url.fill('ftp://192.0.2.2');
   await expect(page.getByText('Una dirección que empiece con http o https')).toBeVisible();
@@ -38,7 +40,8 @@ test('probar: lo que falló se dice, y un cambio deja vieja la prueba', async ({
   await home.sim({ badTest: 'No contestó en 5 s' });
   await login(page, home);
   await go(page, home, '/devices/connectors/add');
-  await page.getByRole('button', { name: /IPP/ }).click();
+  await page.getByText('Todas las conexiones').click(); // the connector list is still there, under the finder
+  await page.locator('.all').getByRole('button', { name: /IPP/ }).click();
   await page.getByLabel(/^IP de la impresora/).fill('192.0.2.76');
   await page.getByRole('button', { name: 'Probar conexión' }).click();
   await expect(page.getByRole('alert')).toHaveText('No pudo leer: No contestó en 5 s');

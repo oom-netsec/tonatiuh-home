@@ -81,7 +81,7 @@ esperar() { # segundos orden…: hasta que la orden salga bien
 proxy_env="http_proxy=http://10.0.2.100:3128 https_proxy=http://10.0.2.100:3128 HTTP_PROXY=http://10.0.2.100:3128 HTTPS_PROXY=http://10.0.2.100:3128"
 web() { curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/api/v1$1" "${@:2}"; }
-sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /viva -o /dev/null -f; }
+sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /live -o /dev/null -f; }
 diagnostico() {
   "${S[@]}" 'tonatiuh status; tonatiuh logs 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
     ls -laZ /opt/tonatiuh /opt/tonatiuh/data; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
@@ -113,22 +113,22 @@ motor=$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; [ "$TONATIUH_MOTOR" = docker ] 
 bien "instalado" "$motor; instalar dijo «Listo»$kernel"
 
 esperar 300 sano || rojo "la portada o /viva no contestan"
-bien "portada y API" "portada 200 y /api/v1/viva 200"
+bien "portada y API" "portada 200 y /api/v1/live 200"
 
 codigo=$("${S[@]}" 'tonatiuh status' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
 [ -n "$codigo" ] || rojo "tonatiuh status gave no one-time code"
-ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo\"}" | jq -r .ficha)
+ficha=$(api /first-run/claim -d "{\"code\":\"$codigo\"}" | jq -r .token)
 [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
-r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
+r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$ficha\",\"language\":\"es\",\"admin\":{\"user\":\"jefe\",\"password\":\"$clave\"},\"pin\":\"$pin\",\"speed\":false}")
 [ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
-[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
 bien "primer arranque" "código reclamado, terminar 204, sesión 200"
 
-vistos() { api /red/observados | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
+vistos() { api /network/observed | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
 hasta=$((SECONDS + 300))
 until [ "$(vistos)" -ge 2 ]; do
-  [ $SECONDS -lt $hasta ] || { api /red/observados >"$T/observados.json"; rojo "«En tu red» no muestra los simulados"; }
+  [ $SECONDS -lt $hasta ] || { api /network/observed >"$T/observados.json"; rojo "«En tu red» no muestra los simulados"; }
   sleep 10
 done
 bien "«En tu red»" "$(vistos) de 3 aparatos simulados"
@@ -142,8 +142,8 @@ esperar 600 sano || rojo "tras reiniciar, la portada o /viva no contestan"
 "${S[@]}" 'tonatiuh status' >"$T/estado-reinicio.txt" 2>&1
 grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras reiniciar hay servicios mal: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
 # los datos siguen: la misma cuenta entra y el asistente del primer arranque ya no existe
-[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
-api /primer-arranque -w '\n%{http_code}\n' >"$T/primer-tras-reinicio.txt"
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
+api /first-run -w '\n%{http_code}\n' >"$T/primer-tras-reinicio.txt"
 [ "$(head -1 "$T/primer-tras-reinicio.txt" | jq -r .pendiente 2>/dev/null)" = false ] ||
   rojo "tras reiniciar /primer-arranque dice: $(tr '\n' ' ' <"$T/primer-tras-reinicio.txt")"
 bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"

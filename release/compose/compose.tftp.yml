@@ -2,6 +2,6 @@
 # all the time, though inside it only listens for seconds; that is why it is not on by default. No capabilities: inside it is 6969.
 services:
   executor:
-    environment: {TFTP_PUBLICADO: "si"} # the executor only asks the switch for its configuration if it knows port 69 is its own
+    environment: {TFTP_PUBLISHED: "yes"} # the executor only asks the switch for its configuration if it knows port 69 is its own
     # on all addresses, not the LAN IP: if Wi-Fi comes up late at boot, the engine cannot bind an IP that does not exist yet and the container does not start
     ports: ["0.0.0.0:69:6969/udp"]

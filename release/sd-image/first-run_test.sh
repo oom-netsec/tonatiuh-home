@@ -17,7 +17,7 @@ mkdir -p "$TONATIUH_SISTEMA/opt/tonatiuh/data"; echo QWERTY23 >"$TONATIUH_SISTEM
 echo "Listo: https://192.0.2.10 (o https://tonatiuh.local)"
 I
   printf '#!/bin/sh\necho "systemctl $*" >>"$E/log"\n' >"$F/systemctl"
-  printf '#!/bin/sh\necho "curl $*" >>"$E/log"\necho %s\n' "'{\"huellaCA\":\"0123abcd\",\"pendiente\":true}'" >"$F/curl"
+  printf '#!/bin/sh\necho "curl $*" >>"$E/log"\necho %s\n' "'{\"caFingerprint\":\"0123abcd\",\"pending\":true}'" >"$F/curl"
   printf '#!/bin/sh\necho "sleep $*" >>"$E/log"\nexit 0\n' >"$F/sleep"
   printf '#!/bin/sh\necho "mv $*" >>"$E/log"\nexec /usr/bin/mv "$@"\n' >"$F/mv"
   # ip de mentira: con red, una ruta por defecto (salvo que $E/sinred exista)

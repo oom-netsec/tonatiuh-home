@@ -112,7 +112,7 @@ def revisar(c, tftp=False, sitio=SITIO):
             if not v.get("read_only") and f not in ESCRIBE.get(n, ()): falta(f"puede escribir en {f}")
         for k, v in (s.get("environment") or {}).items():
             if re.search(r"(?i)clave|contras|pass|secret|token|(^|_)pin($|_)|(^|_)key|llave", k): falta(f"¿secreto en variable? {k}")
-        if n == "executor" and ((s.get("environment") or {}).get("TFTP_PUBLICADO") == "si") != any(p.get("target") == 6969 for p in s.get("ports") or []): falta("TFTP_PUBLICADO va con su puerto y solo con él")
+        if n == "executor" and ((s.get("environment") or {}).get("TFTP_PUBLISHED") == "yes") != any(p.get("target") == 6969 for p in s.get("ports") or []): falta("TFTP_PUBLICADO va con su puerto y solo con él")
         if s.get("secrets") or s.get("configs"): falta("secrets/configs de compose")
         faltan = REQUIERE.get(n, set()) - {v["target"] for v in s.get("volumes", [])}
         if faltan: falta(f"no monta {sorted(faltan)}")
@@ -165,7 +165,7 @@ MALOS = {
     "GOMEMLIMIT igual al tope": lambda c: c["services"]["core"]["environment"].update(GOMEMLIMIT="192MiB"),
     "descubridor publica": publica("discovery", "0.0.0.0", 5353, "udp"), "descubridor escribible": s("discovery", read_only=False),
     "el núcleo al socket del descubridor": monta("core", type="volume", source="discovery-socket", target="/d", read_only=True),
-    "dice TFTP sin publicarlo": lambda c: c["services"]["executor"].setdefault("environment", {}).update(TFTP_PUBLICADO="si"),
+    "dice TFTP sin publicarlo": lambda c: c["services"]["executor"].setdefault("environment", {}).update(TFTP_PUBLISHED="yes"),
     "secreto en variable": lambda c: c["services"]["core"]["environment"].update(SW_PASSWORD="x"), "sysctl de más": s("core", sysctls={"net.ipv4.ip_forward": "1"}), "ping para todos": s("collector", sysctls={"net.ipv4.ping_group_range": "0 2147483647"}), "PIN en variable": lambda c: c["services"]["executor"]["environment"].update(PIN="x"), "env_file": s("core", env_file=["x.env"]),
     "servicio nuevo": lambda c: c["services"].update(otro=copy.deepcopy(c["services"]["core"])), "red interna con salida": lambda c: c["networks"]["internal"].update(internal=False), "red que choca con la casa": lambda c: c["networks"]["video"]["ipam"].update(config=[{"subnet": "192.0.2.0/28"}]),
     "red sin rango": lambda c: c["networks"]["video"].update(ipam={}), "volumen sin etiqueta": lambda c: c["volumes"]["video-socket"].update(labels={}), "socket para todos": lambda c: c["volumes"]["video-socket"]["driver_opts"].update(o="mode=0777"),

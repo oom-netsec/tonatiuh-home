@@ -4,7 +4,7 @@ ARG BASE=gcr.io/distroless/static-debian13@sha256:8ce6dd87e9823c5b48dcfb2c860471
 FROM ${BASE}
 COPY health /health
 COPY oui.txt /usr/share/ieee-data/oui.txt
-COPY nucleo /servicio
+COPY core /servicio
 # age: lo usa «tonatiuh respaldar» para cifrar (docker run --entrypoint /age)
 COPY age /age
 USER 65532

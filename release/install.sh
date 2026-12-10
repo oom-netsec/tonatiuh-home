@@ -1,21 +1,22 @@
 #!/bin/sh
-# Instala Tonatiuh en este equipo desde el paquete donde está este guion. Primero dice el plan y pide confirmación.
-# Uso: sudo ./install.sh [--exigir-firma] [--llave <tonatiuh-release.pub>] [--plan] [--yes] [more options: ./tonatiuh install --help]
+# Installs Tonatiuh on this machine from the package this script is in. It first shows the plan and asks to confirm.
+# Usage: sudo ./install.sh [--require-signature] [--key <tonatiuh-release.pub>] [--plan] [--yes] [more options: ./tonatiuh install --help]
+# (--exigir-firma and --llave, their 0.3 names, keep working until 1.0)
 # Before anything: every file of the package against its SHA256SUMS and, if the release signature (tonatiuh-<v>.tar.gz.sig) is next
 # to the package's tar.gz, that signature with the release public key: tonatiuh-release.pub next to the package (a Release asset, and
-# in the repository; never inside the package) or --llave. Without a signature or a key it warns and goes on; --exigir-firma stops.
+# in the repository; never inside the package) or --key. Without a signature or a key it warns and goes on; --require-signature stops.
 set -eu
 AQUI=$(cd "$(dirname "$0")" && pwd)
 case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in es*) ES=1 ;; *) ES= ;; esac
 t() { if [ -n "$ES" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 exigir=0 llave=
-# --exigir-firma and --llave are ours: they are not passed along
+# --require-signature and --key are ours: they are not passed along
 n=$#; i=0
 while [ "$i" -lt "$n" ]; do
   a=$1; shift; i=$((i + 1))
   case $a in
-    --exigir-firma) exigir=1 ;;
-    --llave) [ "$i" -lt "$n" ] || { t "tonatiuh: --llave necesita la ruta de tonatiuh-release.pub" "tonatiuh: --llave needs the path of tonatiuh-release.pub" >&2; exit 2; }
+    --require-signature | --exigir-firma) exigir=1 ;;
+    --key | --llave) [ "$i" -lt "$n" ] || { t "tonatiuh: $a necesita la ruta de tonatiuh-release.pub" "tonatiuh: $a needs the path of tonatiuh-release.pub" >&2; exit 2; }
       llave=$1; shift; i=$((i + 1)) ;;
     *) set -- "$@" "$a" ;;
   esac
@@ -39,10 +40,10 @@ if [ -f "$paq.sig" ] && [ -f "$paq" ] && [ -f "$pub" ] && command -v ssh-keygen 
 elif [ "$exigir" = 1 ]; then
   falta=; for f in "$paq.sig" "$paq" "$pub"; do [ -f "$f" ] || falta="$falta $f"; done
   command -v ssh-keygen >/dev/null 2>&1 || falta="$falta ssh-keygen"
-  t "tonatiuh: --exigir-firma, y no se puede comprobar la firma; falta:$falta. No se instala." \
-    "tonatiuh: --exigir-firma, and the signature cannot be checked; missing:$falta. Not installing." >&2; exit 1
+  t "tonatiuh: --require-signature, y no se puede comprobar la firma; falta:$falta. No se instala." \
+    "tonatiuh: --require-signature, and the signature cannot be checked; missing:$falta. Not installing." >&2; exit 1
 else
-  t "Aviso: no se comprobó la firma (hace falta $paq.sig y tonatiuh-release.pub junto al paquete, o --llave): solo el SHA-256. El manual dice cómo verificarla a mano." \
-    "Warning: the signature was not checked (it needs $paq.sig and tonatiuh-release.pub next to the package, or --llave): only the SHA-256. The manual says how to verify it by hand." >&2
+  t "Aviso: no se comprobó la firma (hace falta $paq.sig y tonatiuh-release.pub junto al paquete, o --key): solo el SHA-256. El manual dice cómo verificarla a mano." \
+    "Warning: the signature was not checked (it needs $paq.sig and tonatiuh-release.pub next to the package, or --key): only the SHA-256. The manual says how to verify it by hand." >&2
 fi
 exec sh "$AQUI/tonatiuh" install "$@"

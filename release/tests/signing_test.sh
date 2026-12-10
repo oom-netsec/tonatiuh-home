@@ -31,6 +31,8 @@ armar; "$R/release/sign.sh" "$tmp/llave" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/nu
 [ ! -e "$tmp/d/9.9.9/firma" ] && ! tar -tzf "$tmp/d/tonatiuh-9.9.9.tar.gz" | grep -q '\.pub$' && bien "the public key is not inside the package" || mal "a .pub inside the package"
 corre --exigir-firma --plan; ! grep -q 'instalar corrió' "$tmp/s" && grep -q 'tonatiuh-release.pub' "$tmp/s" && bien "without the public key and --exigir-firma: stops, and says which file is missing" || mal "no pub: $(cat "$tmp/s")"
 corre --llave "$tmp/llave.pub" --exigir-firma --plan && grep -q 'instalar corrió: install --plan$' "$tmp/s" && bien "--llave <path>: checks with that key, and neither option is passed along" || mal "--llave: $(cat "$tmp/s")"
+# 0.4: the English options; the Spanish ones above stay as aliases until 1.0
+corre --key "$tmp/llave.pub" --require-signature --plan && grep -q 'instalar corrió: install --plan$' "$tmp/s" && bien "--key and --require-signature (0.4 names): checked, and neither passed along" || mal "--key: $(cat "$tmp/s")"
 corre --llave "$tmp/otra.pub" --plan; ! grep -q 'instalar corrió' "$tmp/s" && bien "--llave with another key: stops" || mal "--llave other: $(cat "$tmp/s")"
 "$R/release/sign.sh" "$tmp/no-existe" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 && mal "sign.sh with a missing key should fail" || bien "sign.sh without the key: fails"
 echo; [ "$fallos" = 0 ] && echo "firma: todo verde" || echo "firma: $fallos rojos"; [ "$fallos" = 0 ]

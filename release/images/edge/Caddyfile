@@ -72,8 +72,8 @@
 
 		handle /api/v1/* {
 			# importar acepta un archivo de hasta 8 MiB: ahí, 9 MiB para el archivo y su envoltura; lo demás, 4 MB
-			@importar path /api/v1/ajustes/importar /api/v1/ajustes/importar/*
-			@resto not path /api/v1/ajustes/importar /api/v1/ajustes/importar/*
+			@importar path /api/v1/settings/import /api/v1/settings/import/*
+			@resto not path /api/v1/settings/import /api/v1/settings/import/*
 			request_body @importar {
 				max_size 9MiB
 			}
@@ -81,7 +81,7 @@
 				max_size 4MB
 			}
 			header ?Cache-Control no-store
-			reverse_proxy nucleo:8080 {
+			reverse_proxy core:8080 {
 				# SSE: cada evento sale al momento y sin tope de duración
 				flush_interval -1
 				transport http {
@@ -104,8 +104,8 @@
 			}
 			header ?Cache-Control no-store
 			route {
-				forward_auth nucleo:8080 {
-					uri /interno/video
+				forward_auth core:8080 {
+					uri /internal/video
 				}
 				# el mismo WebSocket sirve para WebRTC y MSE; solo pasa «src», ya revisado
 				@ws path /video/ws /video/mse

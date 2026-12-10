@@ -56,7 +56,7 @@ S=(ssh -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-n
 esperar() { local hasta=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $hasta ] || return 1; sleep 5; done; }
 web() { curl -sk --max-time 20 --resolve "tonatiuh.local:443:$ip" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local/api/v1$1" "${@:2}"; }
-sano() { [ "$(web -o /dev/null -w '%{http_code}' https://tonatiuh.local/)" = 200 ] && api /viva -o /dev/null -f; }
+sano() { [ "$(web -o /dev/null -w '%{http_code}' https://tonatiuh.local/)" = 200 ] && api /live -o /dev/null -f; }
 pol() { # la política de FORWARD (IPv4): de iptables si está; si no, de la tabla de nft que usa iptables-nft; sin nada, ACCEPT
   "${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'POL'
 { command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }
@@ -105,7 +105,7 @@ if [ -n "$imagen" ]; then
   [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
   if [ -z "${instale:-}" ]; then
     esperar 600 sano || rojo "la portada o /viva no contestan"
-    [ "$(api /primer-arranque | jq -r .pendiente)" = true ] || rojo "la Pi ya está en uso (su primer arranque ya se terminó): no se toca"
+    [ "$(api /first-run | jq -r .pending)" = true ] || rojo "la Pi ya está en uso (su primer arranque ya se terminó): no se toca"
     instale=1
   fi
   bien "primer arranque de la imagen" "$motor (lo instaló el primer arranque); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
@@ -120,7 +120,7 @@ bien "instalado" "$motor; instalar dijo «Listo»"
 fi
 
 esperar 600 sano || rojo "la portada o /viva no contestan"
-bien "portada y API" "portada 200 y /api/v1/viva 200"
+bien "portada y API" "portada 200 y /api/v1/live 200"
 
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
 if [ -z "$lectura" ]; then
@@ -130,9 +130,9 @@ if [ -z "$lectura" ]; then
     [ -n "$enlanota" ] && [ "$enlanota" = "$codigo1" ] || rojo "el código de /boot/firmware no es el del núcleo"
   fi
   [ -n "$codigo1" ] || rojo "tonatiuh status gave no one-time code"
-  ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo1\"}" | jq -r .ficha)
+  ficha=$(api /first-run/claim -d "{\"code\":\"$codigo1\"}" | jq -r .token)
   [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
-  r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
+  r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$ficha\",\"language\":\"es\",\"admin\":{\"user\":\"jefe\",\"password\":\"$clave\"},\"pin\":\"$pin\",\"speed\":false}")
   [ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
   como="código reclamado, terminar 204"
 else
@@ -158,7 +158,7 @@ else
   esperar 300 sano || rojo "tras crear-admin, la portada o /viva no contestan"
   como="cuenta por tonatiuh create-admin, sin PIN"
 fi
-[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
 bien "primer arranque" "$como, sesión 200"
 
 # ejecutor_inerte: sin PIN y sin más configuración que la de fábrica (solo los nombres de las llaves; nada de secretos se lee)
@@ -171,7 +171,7 @@ if [ -n "$lectura" ]; then
 fi
 
 # «En tu red» en una LAN real: solo se cuenta, nunca se guarda lo que muestra
-cuantos() { api /red/observados | jq '[.. | objects | select(.ip?)] | length' 2>/dev/null || echo 0; }
+cuantos() { api /network/observed | jq '[.. | objects | select(.ip?)] | length' 2>/dev/null || echo 0; }
 hasta=$((SECONDS + 300)); n=0
 until [ "$n" -ge 1 ]; do n=$(cuantos); [ "$n" -ge 1 ] || { [ $SECONDS -lt $hasta ] || rojo "«En tu red» vacía"; sleep 15; }; done
 bien "«En tu red»" "$n equipos vistos (solo el conteo)"
@@ -181,7 +181,7 @@ if [ -n "$lectura" ]; then
   # se exige; EXIGIR_ONVIF=0 solo si falta el arreglo de wsd (Backend 2774c2f: antes, wsd.json salía 0600 y el recolector no lo leía). Backend arregla wsd.json (lo escribe 0600 y el recolector no lo lee): se anota, no es rojo
   hasta=$((SECONDS + 180)); nc=0
   until [ "$nc" -ge 1 ]; do
-    nc=$(api /camaras/descubrir -X POST | jq '.datos | length' 2>/dev/null || echo 0)
+    nc=$(api /cameras/discover -X POST | jq '.data | length' 2>/dev/null || echo 0)
     [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || [ "${EXIGIR_ONVIF:-1}" = 0 ] || rojo "WS-Discovery no vio cámaras ONVIF"
     [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || break
     [ "$nc" -ge 1 ] || sleep 65
@@ -195,27 +195,27 @@ if [ -n "$lectura" ]; then
   hallado=$(printf '%s\n' "$clave" | "${S[@]}" 'python3 -I read-discovery.py jefe; rm -f read-discovery.py')
   [ "$hallado" = "upnp=1 ipp=1 probar-upnp=ok probar-ipp=ok" ] || rojo "el módem UPnP o la impresora IPP: no se hallaron o su prueba falló ($hallado)"
   # leyó: estado ok (o aviso) y una entrega guardada (mayorKb); upnp necesita dos vueltas de un minuto, ipp lee cada 5
-  leyo() { api /ajustes/conectores | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.estado == "ok" or .estado == "aviso") and .mayorKb != null' >/dev/null 2>&1; }
+  leyo() { api /settings/connectors | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.state == "ok" or .state == "warning") and .largestKb != null' >/dev/null 2>&1; }
   for c in upnp ipp internet; do
-    esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min ($(api /ajustes/conectores | jq -r --arg i "$c" '[.. | objects | select(.id? == $i)][0] | "estado \(.estado), entrega \(if .mayorKb == null then "ninguna" else "sí" end)"' 2>/dev/null))"
+    esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min ($(api /settings/connectors | jq -r --arg i "$c" '[.. | objects | select(.id? == $i)][0] | "state \(.state), delivers \(if .largestKb == null then "ninguna" else "sí" end)"' 2>/dev/null))"
   done
   # sondas: sin inventario no tiene a quién medir. Backend hará que mida el gateway de la ruta por defecto; hasta entonces,
   # EXIGIR_SONDAS=0 lo anota sin exigirlo (no se aprueban equipos para forzarlo: la celda prueba lo que vive un usuario nuevo)
   if [ "${EXIGIR_SONDAS:-1}" = 1 ]; then
-    esperar 300 leyo sondas || rojo "sondas no leyó en 5 min ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0] | "estado \(.estado)"' 2>/dev/null))"
+    esperar 300 leyo probes || rojo "sondas no leyó en 5 min ($(api /settings/connectors | jq -r '[.. | objects | select(.id? == "probes")][0] | "state \(.state)"' 2>/dev/null))"
     # sin inventario mide 1 objetivo, la puerta de enlace: la nota de su fuente lo dice y su latencia sale como métrica
-    nota=$(api /ajustes/fuentes | jq -r '[.. | objects | select(.id? == "sondas")][0].nota // empty' 2>/dev/null)
+    nota=$(api /settings/sources | jq -r '[.. | objects | select(.id? == "probes")][0].note // empty' 2>/dev/null)
     [ "$nota" = fuente.sondas.puerta ] || rojo "la fuente sondas no dice que mide la puerta de enlace (nota «$nota»)"
-    tiene_metrica() { api /operacion/metricas | jq -e 'index("net.puerta.latencia") != null' >/dev/null 2>&1; }
+    tiene_metrica() { api /operations/metrics | jq -e 'index("net.gateway.latency") != null' >/dev/null 2>&1; }
     esperar 120 tiene_metrica || rojo "no hay métrica net.puerta.latencia"
     sondas="sondas leyó (1 objetivo, la puerta de enlace: nota fuente.sondas.puerta y métrica net.puerta.latencia)"
   else
-    sondas="sondas pendiente del arreglo de Backend ($(api /ajustes/conectores | jq -r '[.. | objects | select(.id? == "sondas")][0].estado' 2>/dev/null))"
+    sondas="sondas pendiente del arreglo de Backend ($(api /settings/connectors | jq -r '[.. | objects | select(.id? == "probes")][0].state' 2>/dev/null))"
   fi
   bien "conectores de lectura" "upnp, ipp e internet leyeron (estado y entrega guardada); $sondas"
 fi
 
-h=$(api /operacion/host)
+h=$(api /operations/host)
 [ "$(jq -r .esRaspberry <<<"$h")" = true ] || rojo "el conector host no reconoce la Raspberry Pi"
 temp=$(jq -r '.temperatura // empty' <<<"$h"); [ -n "$temp" ] || rojo "el conector host no da la temperatura"
 bajo=$(jq -r '.bajoVoltajeAhora' <<<"$h"); desde=$(jq -r '.bajoVoltajeDesdeArranque' <<<"$h")
@@ -230,8 +230,8 @@ esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
 arranque2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 [ -n "$arranque2" ] && [ "$arranque1" != "$arranque2" ] || rojo "la Pi no se reinició de verdad (mismo boot_id)"
 esperar 900 sano || rojo "tras reiniciar, la portada o /viva no contestan"
-[ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
-[ "$(api /primer-arranque | jq -r .pendiente)" = false ] || rojo "tras reiniciar el primer arranque volvió a estar pendiente"
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
+[ "$(api /first-run | jq -r .pending)" = false ] || rojo "tras reiniciar el primer arranque volvió a estar pendiente"
 bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"
 fi
 [ -z "$lectura" ] || ejecutor_inerte || rojo "al terminar, el ejecutor tiene PIN o bloques"

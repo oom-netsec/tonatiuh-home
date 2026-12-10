@@ -53,9 +53,8 @@ for arq in $arqs; do
   (cd release/tools/caddy && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
   (cd release/tools/go2rtc && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
   (cd release/tools/age && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # cifra «tonatiuh backup»
-  # each service's binary under its 0.4 name (glossary «Go commands»), from backend's command of the same service
-  for s in core:nucleo collector:recolector executor:ejecutor discovery:descubridor; do
-    (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/${s%%:*}" "./cmd/${s#*:}")
+  for s in core collector executor discovery; do
+    (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/bootstrap.Version=$version -X tonatiuh/backend/internal/bootstrap.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
   done
   find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{health,caddy,go2rtc,age,core,collector,executor,discovery}
   imagenes=()

@@ -54,8 +54,8 @@ codigo=$(cat "$SIS/opt/tonatiuh/data/first-run.txt" 2>/dev/null)
 # la huella, de la puerta en cuanto conteste (hasta 2 minutos)
 huella='' i=0
 while [ -z "$huella" ] && [ $i -lt 24 ]; do
-  huella=$(curl -sk --max-time 20 --resolve tonatiuh.local:443:127.0.0.1 https://tonatiuh.local/api/v1/primer-arranque 2>/dev/null |
-    sed -n 's/.*"huellaCA":"\([0-9a-f]*\)".*/\1/p')
+  huella=$(curl -sk --max-time 20 --resolve tonatiuh.local:443:127.0.0.1 https://tonatiuh.local/api/v1/first-run 2>/dev/null |
+    sed -n 's/.*"caFingerprint":"\([0-9a-f]*\)".*/\1/p')
   [ -n "$huella" ] || sleep 5; i=$((i + 1))
 done
 escribir "Tonatiuh $v" "" \

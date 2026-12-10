@@ -22,7 +22,7 @@ const server = createServer(async (req, res) => {
   if (!op["x-roles"].includes("public")) {
     if (!role) return error(401, "no_session", "Sign in first");
     if (!op["x-roles"].includes(role)) return error(403, "no_permission", "Your role cannot");
-    if (op["x-pin"] && !req.headers["x-pin"]) return error(401, "missing_pin", "The PIN is missing");
+    if (op["x-pin"] && !req.headers["x-pin"]) return error(401, "pin", "The PIN is missing");
   }
   if (op.operationId === "login" || op.operationId === "wallLogin") {
     let c = {};

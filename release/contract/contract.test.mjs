@@ -82,7 +82,7 @@ const TYPES = {
   string: isString, integer: isInteger, seconds: (x) => isInteger(x) && x >= 0,
   mac: (x) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(x), ip: (x) => /^\d{1,3}(\.\d{1,3}){3}$/.test(x), port: (x) => /^[A-Za-z0-9][A-Za-z0-9.\/:-]{0,31}$/.test(x),
   moment: (x) => isString(x) && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(x), action: (x) => x in actions.actions, field: (x) => /^[\w.-]+$/.test(x),
-  chains: (x) => Array.isArray(x) && x.every(isString),   // a list of strings (0.3 «cadenas»)
+  strings: (x) => Array.isArray(x) && x.every(isString),   // a list of strings (0.3 «cadenas»)
   ports: (x) => Array.isArray(x) && x.every((p) => TYPES.port(p.port) && (p.description === null || isString(p.description)) && Object.keys(p).length === 2),
   pairs: (x) => Array.isArray(x) && x.every((p) => isString(p.pins) && isString(p.state) && (p.distance === null || isInteger(p.distance)) && ["m", "cm", "km", null].includes(p.unit) && ["length", "failure", null].includes(p.isDistance) && (p.isDistance === null) === (p.distance === null) && Object.keys(p).length === 5),
   text: (x) => { checkText(x); return true; },
@@ -190,7 +190,7 @@ test("templates: a closed list, over SNMP only what is in actions.yaml, never sa
   const withSNMP = ["description", "vlan", "poe_off", "poe_on", "off", "on"];
   assert.ok(withSNMP.every((a) => a in actions.actions));
   assert.deepEqual(S.ActionName.enum.slice().sort(), Object.keys(actions.actions).sort());
-  for (const n of ["DryRunLine", "PlanLine"]) assert.deepEqual(S[n].properties.ago.enum, ["tonatiuh", "manual"], n);   // «ago» is 0.3's «hace»: who does it
+  for (const n of ["DryRunLine", "PlanLine"]) assert.deepEqual(S[n].properties.doneBy.enum, ["tonatiuh", "manual"], n);   // «doneBy» is 0.3's «hace»: who does it
   assert.ok(Array.isArray(p.forbidden));
   assert.deepEqual(Object.keys(p.templates).sort(), S.PortTemplate.properties.id.enum.slice().sort());
   for (const [id, t] of Object.entries(p.templates)) {

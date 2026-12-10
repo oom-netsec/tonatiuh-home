@@ -255,6 +255,19 @@ connectors:
     unknowns:
     - 'The Viewer role keeps one write: «statics», its own statistics view'
     - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+  tr064:
+    version: 0.1.0
+    sources: [tr064]
+    discovers: [macs]
+    recognizes: [{brand: AVM, model: FRITZ!Box over TR-064, how: configuration}, {brand: any, model: router with TR-064, how: configuration}]
+    configuration:
+      collector: {tr064.url: url, tr064.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: ['TR064_USER?', TR064_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Built from the public specification; no real responses recorded yet
+    - Many providers turn TR-064 off
   probes:
     version: 0.1.0
     sources: [probes]
@@ -339,19 +352,6 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  tr064:
-    version: 0.1.0
-    sources: [tr064]
-    discovers: [macs]
-    recognizes: [{brand: AVM, model: FRITZ!Box over TR-064, how: configuration}, {brand: any, model: router with TR-064, how: configuration}]
-    configuration:
-      collector: {tr064.url: url, tr064.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: ['TR064_USER?', TR064_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - Built from the public specification; no real responses recorded yet
-    - Many providers turn TR-064 off
   netgear:
     version: 0.1.0
     sources: [netgear]

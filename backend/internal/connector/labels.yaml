@@ -53,3 +53,7 @@ connector.field.omada_fingerprint: "SHA-256 fingerprint of the controller certif
 connector.field.omada_id: "Controller ID (omadacId, in its Open API page)"
 connector.secret.omada_client_id: "Client ID of the Open API application (Viewer role)"
 connector.secret.omada_client_secret: "Client secret of that application"
+connector.field.tr064_url: "TR-064 address, for example http://192.0.2.1:49000 or https://192.0.2.1:49443"
+connector.field.tr064_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
+connector.secret.tr064_user: "Router user without settings rights; empty if it has none"
+connector.secret.tr064_password: "Password of that user"

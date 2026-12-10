@@ -821,6 +821,12 @@ connector.field.omada_fingerprint: {data: {}, text: "Huella SHA-256 del certific
 connector.field.omada_id: {data: {}, text: "ID del controlador (omadacId, en su página de Open API)"}
 connector.secret.omada_client_id: {data: {}, text: "Client ID de la aplicación de Open API (rol Viewer)"}
 connector.secret.omada_client_secret: {data: {}, text: "Client secret de esa aplicación"}
+connector.unknowns.tr064.0: {data: {}, text: "Hecho con la especificación pública; todavía sin respuestas reales grabadas"}
+connector.unknowns.tr064.1: {data: {}, text: "Muchos proveedores apagan TR-064"}
+connector.field.tr064_url: {data: {}, text: "Dirección de TR-064, por ejemplo http://192.0.2.1:49000 o https://192.0.2.1:49443"}
+connector.field.tr064_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
+connector.secret.tr064_user: {data: {}, text: "Usuario del router sin permisos de ajustes; vacío si no tiene"}
+connector.secret.tr064_password: {data: {}, text: "Contraseña de ese usuario"}
 
 # Equipos soportados (devices.yaml)
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}

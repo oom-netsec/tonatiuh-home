@@ -10,7 +10,7 @@ rules:
 - "A device with no possible integration is still seen by discovery, and its entry says exactly that"
 levels: [hardware, vendor_software, recorded, community]
 # Connectors of phase B (0.4) not compiled in yet: their entries show, with nothing verified.
-upcoming: [tr064, netgear]
+upcoming: [netgear]
 devices:
   cisco_ios:
     brand: "Cisco"

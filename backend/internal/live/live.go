@@ -525,6 +525,16 @@ func (v *LiveHub) apply(l reading.Batch) error {
 					return fmt.Errorf("%s: a client without a valid MAC (%q)", l.Source, c.MAC)
 				}
 			}
+			seen := make([]reading.Observed, len(x.Clients))
+			for i, c := range x.Clients { // to «On your network», as discovery's: by MAC, with its IP if it has one
+				seen[i] = reading.Observed{MAC: c.MAC}
+				if c.IP != nil && reading.DeviceIP(*c.IP) {
+					seen[i].IP = *c.IP
+				}
+			}
+			for _, e := range v.s.Discovered(ts, seen) {
+				v.notices.Network(e)
+			}
 			v.set(func(f *Snapshot) {
 				if f.Controllers == nil {
 					f.Controllers = map[string]Controller{}

@@ -1,6 +1,7 @@
 package live
 
 import (
+	"slices"
 	"testing"
 
 	"tonatiuh/backend/internal/reading"
@@ -16,6 +17,9 @@ func TestControllerReadingKept(t *testing.T) {
 	c, ok := x.v.Snapshot().Controllers["openwrt"]
 	if !ok || len(c.Data.Clients) != 1 || !c.Read.Equal(x.now) {
 		t.Fatalf("%+v", c)
+	}
+	if !slices.Contains(x.av, "new_mac") { // its clients go to «On your network», as discovery's
+		t.Fatal(x.av)
 	}
 	bad := reading.NewNetworkData()
 	bad.Clients = append(bad.Clients, reading.NetClient{MAC: "not-a-mac"})

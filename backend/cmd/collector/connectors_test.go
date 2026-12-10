@@ -321,3 +321,11 @@ func TestSNMPPrivacyDES(t *testing.T) {
 		t.Fatalf("the default stays AES and only suggests des: %v", err)
 	}
 }
+
+// Audit 0.4 (D1): over http the Netgear login carries the admin password unencrypted, and the running connector says so.
+func TestNetgearOverHTTPSaysThePasswordIsUnencrypted(t *testing.T) {
+	_, e := build(t, `{"netgear": {"url": "http://127.0.0.1:5000"}}`, map[string]logging.Secret{"NETGEAR_PASSWORD": "made-up"})
+	if e["netgear"].State != "running" || !strings.Contains(e["netgear"].Error, "password travels unencrypted") {
+		t.Fatal(e["netgear"])
+	}
+}

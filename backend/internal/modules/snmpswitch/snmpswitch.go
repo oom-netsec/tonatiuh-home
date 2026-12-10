@@ -1,5 +1,5 @@
 // Package snmpswitch reads any switch over SNMP with the standard MIBs only (IF-MIB, BRIDGE/Q-BRIDGE, LLDP, POWER-ETHERNET,
-// ENTITY-SENSOR). Read only: it walks tables, nothing else. What the switch does not publish stays null and is named in Unknowns.
+// ENTITY-SENSOR) and the system group and ENTITY-MIB for its name, description and model. Read only: it walks tables, nothing else. What the switch does not publish stays null and is named in Unknowns.
 package snmpswitch
 
 import (
@@ -18,7 +18,11 @@ import (
 )
 
 const (
+	sysDescr      = ".1.3.6.1.2.1.1.1"
 	sysUpTime     = ".1.3.6.1.2.1.1.3"
+	sysName       = ".1.3.6.1.2.1.1.5"
+	entClass      = ".1.3.6.1.2.1.47.1.1.1.1.5" // ENTITY-MIB: 3 = chassis
+	entModel      = ".1.3.6.1.2.1.47.1.1.1.1.13"
 	ifDescr       = ".1.3.6.1.2.1.2.2.1.2"
 	ifType        = ".1.3.6.1.2.1.2.2.1.3"
 	ifAdmin       = ".1.3.6.1.2.1.2.2.1.7"
@@ -50,7 +54,7 @@ const (
 )
 
 // Tables is the whole list it walks: the closed list of what it asks a switch.
-var Tables = []string{sysUpTime, ifDescr, ifType, ifAdmin, ifOper, ifInOctets, ifInErrors, ifOutOctets, ifOutDiscards, ifName, ifHCIn, ifHCOut, ifHighSpeed,
+var Tables = []string{sysDescr, sysUpTime, sysName, entClass, entModel, ifDescr, ifType, ifAdmin, ifOper, ifInOctets, ifInErrors, ifOutOctets, ifOutDiscards, ifName, ifHCIn, ifHCOut, ifHighSpeed,
 	ifAlias, basePortIf, fdbPort, fdbStatus, qFdbPort, qFdbStatus, lldpRemPort, lldpRemDesc, lldpRemName, poeStatus, poeClass, poeBudget, poeUsed, sensorType,
 	sensorPrec, sensorValue}
 
@@ -181,6 +185,16 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 		x := v.Num / 100
 		d.OnS = &x
 	}
+	d.Name, d.Description = system(c[sysName]), system(c[sysDescr])
+	var chassis []string
+	for k, x := range c[entClass] {
+		if x.Num == 3 {
+			chassis = append(chassis, k)
+		}
+	}
+	if len(chassis) == 1 { // with several (a stack) it's not known which is «the» model
+		d.Model = system(map[string]snmp.Value{"0": c[entModel][chassis[0]]})
+	}
 	d.PoEBudgetW, d.PoEUsedW = watts(c[poeBudget]), watts(c[poeUsed])
 	for _, k := range slices.Sorted(maps.Keys(c[sensorType])) {
 		if c[sensorType][k].Num == 8 { // celsius; the first one, as listed
@@ -189,7 +203,7 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 			break
 		}
 	}
-	for k, missing := range map[string]bool{"poe": len(c[poeStatus]) == 0, "lldp": len(c[lldpRemName]) == 0, "temperature": d.Temperature == nil} {
+	for k, missing := range map[string]bool{"model": d.Model == nil, "poe": len(c[poeStatus]) == 0, "lldp": len(c[lldpRemName]) == 0, "temperature": d.Temperature == nil} {
 		if missing {
 			d.Unknowns = append(d.Unknowns, k)
 		}
@@ -197,6 +211,18 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 	slices.Sort(d.Unknowns)
 	r.previous, r.at = now, t
 	return d, nil
+}
+
+// system: a scalar (.0) the switch says about itself, cleaned; nil if it says nothing.
+func system(t map[string]snmp.Value) *string {
+	line, _, _ := strings.Cut(strings.ReplaceAll(t["0"].Text, "\r", "\n"), "\n") // a sysDescr may run several lines: the first one
+	if r := []rune(strings.TrimSpace(line)); len(r) > 120 {
+		line = string(r[:120])
+	}
+	if x := reading.FromDevice(line); x != "" {
+		return &x
+	}
+	return nil
 }
 
 func watts(t map[string]snmp.Value) *float64 {

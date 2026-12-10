@@ -4139,7 +4139,7 @@ paths:
     get:
       operationId: networkControllers
       summary: 'Routers and controllers read by a connector (openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear): their latest reading'
-      description: One entry per connector that has a block. Its clients also go to «On your network» and to presence, by MAC
+      description: 'One entry per router or controller connector the collector runs or that has delivered (with an error, data is the last good reading). error is the collector''s own only for the admin; for viewer and wall, its public text (as /settings/sources). Its clients also go to «On your network» and to presence, by MAC'
       tags:
       - network
       x-roles:
@@ -8201,6 +8201,18 @@ components:
       type: object
       additionalProperties: false
       properties:
+        name:
+          type: string
+          nullable: true
+          description: What the switch says about itself (an snmp switch, sysName); absent if it says nothing or it is the main cisco-ios one
+        model:
+          type: string
+          nullable: true
+          description: Its chassis model (ENTITY-MIB), only if it lists a single chassis
+        description:
+          type: string
+          nullable: true
+          description: The first line of its sysDescr
         temperature:
           type: number
           nullable: true
@@ -10297,6 +10309,26 @@ components:
             - name
             - model
             - ports
+        gateways:
+          type: array
+          description: Only a controller that manages gateways (omada); absent otherwise
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              mac:
+                type: string
+                pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+              name:
+                type: string
+                nullable: true
+              model:
+                type: string
+                nullable: true
+            required:
+            - mac
+            - name
+            - model
         wan:
           type: object
           additionalProperties: false

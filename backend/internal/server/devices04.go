@@ -8,6 +8,7 @@ import (
 	"tonatiuh/backend/internal/connector"
 	"tonatiuh/backend/internal/devices"
 	"tonatiuh/backend/internal/reading"
+	"tonatiuh/backend/internal/sessions"
 	"tonatiuh/backend/internal/texts"
 )
 
@@ -42,11 +43,15 @@ func (s *Server) SupportedDevices(context.Context, api.SupportedDevicesRequestOb
 
 // NetworkControllers: the latest reading of each router or controller connector the collector runs (its source exists) or that has
 // delivered; with an error, data is the last good one.
-func (s *Server) NetworkControllers(context.Context, api.NetworkControllersRequestObject) (api.NetworkControllersResponseObject, error) {
+func (s *Server) NetworkControllers(ctx context.Context, _ api.NetworkControllersRequestObject) (api.NetworkControllersResponseObject, error) {
 	r := api.NetworkControllers200JSONResponse{}
 	f, sources := s.LiveHub.Snapshot(), map[string]*string{}
+	admin := de(ctx).ses.Role == sessions.Admin
 	for _, x := range s.LiveHub.Sources() {
 		sources[x.ID] = x.Error
+		if !admin { // as in /settings/sources: the raw error carries addresses, users and URLs
+			sources[x.ID] = publicError(x.Error)
+		}
 	}
 	for _, id := range reading.Controllers {
 		c, read := f.Controllers[id]

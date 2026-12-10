@@ -26,6 +26,10 @@ func s(x string) snmp.Value { return snmp.Value{Text: x} }
 func device() tables {
 	return tables{
 		sysUpTime:     {"0": n(360000)},
+		sysName:       {"0": s("closet")},
+		sysDescr:      {"0": s("Made-up 3-port switch, firmware 1.0\r\nCopyright nobody")},
+		entClass:      {"1": n(3), "2": n(10), "3": n(10)}, // one chassis and its ports
+		entModel:      {"1": s("MU-3P"), "2": s(""), "3": s("")},
 		ifType:        {"1": n(6), "2": n(6), "3": n(6), "100": n(53)},
 		ifName:        {"1": s("ge1"), "2": s("ge2"), "3": s(""), "100": s("vlan1")},
 		ifDescr:       {"1": s("Port 1"), "2": s("Port 2"), "3": s("Port 3"), "100": s("VLAN 1")},
@@ -79,6 +83,9 @@ func TestReadsStandardMIBs(t *testing.T) {
 	if *x.PoEBudgetW != 60 || *x.PoEUsedW != 7 || *x.Temperature != 41.5 || *x.OnS != 3600 || x.CPU != nil {
 		t.Fatalf("%v %v %v %v", *x.PoEBudgetW, *x.PoEUsedW, *x.Temperature, *x.OnS)
 	}
+	if x.Name == nil || *x.Name != "closet" || *x.Model != "MU-3P" || *x.Description != "Made-up 3-port switch, firmware 1.0" { // audit 0.4 (D8)
+		t.Fatalf("%v %v %v", x.Name, x.Model, x.Description)
+	}
 	// 10 s later: rates from the 64-bit counters
 	now = now.Add(10 * time.Second)
 	d[ifHCIn]["1"], d[ifHCOut]["1"] = n(1000+12500), n(2000+1250)
@@ -103,17 +110,18 @@ func TestFallsBackAndSaysNothingItDoesNotKnow(t *testing.T) {
 	}
 	d[qFdbPort], d[qFdbStatus] = nil, nil
 	d[ifInOctets], d[ifOutOctets], d[ifHCIn], d[ifHCOut] = d[ifHCIn], d[ifHCOut], nil, nil
-	for _, k := range []string{poeStatus, poeClass, poeBudget, poeUsed, sensorType, sensorValue, sensorPrec, lldpRemName} {
+	d[entClass]["2"] = n(3) // two chassis (a stack): which one is «the» model is not known
+	for _, k := range []string{poeStatus, poeClass, poeBudget, poeUsed, sensorType, sensorValue, sensorPrec, lldpRemName, sysName} {
 		d[k] = nil
 	}
 	x, err := New(d, time.Now).Read(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(x.Ports[0].MACs) != 2 || x.Ports[0].PoE != nil || x.Ports[0].Neighbor != nil || x.Temperature != nil || x.PoEBudgetW != nil || x.PoEUsedW != nil {
+	if len(x.Ports[0].MACs) != 2 || x.Ports[0].PoE != nil || x.Ports[0].Neighbor != nil || x.Temperature != nil || x.PoEBudgetW != nil || x.PoEUsedW != nil || x.Name != nil || x.Model != nil {
 		t.Fatalf("%+v", x)
 	}
-	if !slices.Contains(x.Unknowns, "counters32") || !slices.Contains(x.Unknowns, "poe") || !slices.Contains(x.Unknowns, "lldp") || !slices.Contains(x.Unknowns, "temperature") {
+	if !slices.Contains(x.Unknowns, "counters32") || !slices.Contains(x.Unknowns, "poe") || !slices.Contains(x.Unknowns, "lldp") || !slices.Contains(x.Unknowns, "temperature") || !slices.Contains(x.Unknowns, "model") {
 		t.Fatal(x.Unknowns)
 	}
 }

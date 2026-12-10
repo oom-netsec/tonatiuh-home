@@ -478,10 +478,13 @@ var builders = map[string]builder{
 		}
 		return []collector.Module{{Source: "tr064", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
 	}},
-	"netgear": {func(c config) bool { return c.Netgear != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+	"netgear": {func(c config) bool { return c.Netgear != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, x *exits) ([]collector.Module, error) {
 		r, err := netgear.New(c.Netgear.URL, c.Netgear.Fingerprint, s["NETGEAR_USER"].Value(), s["NETGEAR_PASSWORD"].Value())
 		if err != nil {
 			return nil, err
+		}
+		if strings.HasPrefix(strings.ToLower(c.Netgear.URL), "http:") { // audit 0.4 (D1): its login carries the admin password as is
+			x.notices = append(x.notices, "over http the admin password travels unencrypted at every login: use https (port 5555 on the models that have it) with its fingerprint")
 		}
 		return []collector.Module{{Source: "netgear", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
 	}},

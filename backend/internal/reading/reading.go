@@ -185,6 +185,9 @@ type Neighbor struct {
 // SwitchData: totals and ports (Switch and Power screens; health rules and incidents).
 type SwitchData struct {
 	Host        string              `json:"host,omitempty"` // its address: it is matched to the inventory device by it
+	Name        *string             `json:"name,omitempty"` // what it says about itself (snmp: sysName, sysDescr, the ENTITY chassis model)
+	Description *string             `json:"description,omitempty"`
+	Model       *string             `json:"model,omitempty"`
 	Temperature *float64            `json:"temperature"`
 	CPU         *float64            `json:"cpu"`
 	PoEUsedW    *float64            `json:"poeUsedW"`
@@ -204,7 +207,7 @@ type Port struct {
 	N           int           `json:"n"`
 	IfIndex     int           `json:"ifIndex,omitempty"` // the switch's (for the audit's SNMP views); 0 if unknown
 	Description string        `json:"description"`
-	State       string        `json:"state"` // arriba | abajo | apagado
+	State       string        `json:"state"` // up | down | off
 	Mbps        int           `json:"mbps"`
 	Duplex      string        `json:"duplex"`
 	VLAN        *int          `json:"vlan"`

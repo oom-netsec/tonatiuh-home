@@ -106,6 +106,9 @@ func TestReadsSitesClientsAndDevicesPaged(t *testing.T) {
 	if len(d.APs) != 1 || *d.APs[0].Clients != 2 || d.APs[0].MAC != "00:00:5e:00:53:a1" || len(d.Switches) != 1 || *d.Switches[0].Model != "SG2210MP" {
 		t.Fatalf("%+v %+v", d.APs, d.Switches)
 	}
+	if len(d.Gateways) != 1 || d.Gateways[0].MAC != "00:00:5e:00:53:c1" || *d.Gateways[0].Model != "ER605" || *d.Gateways[0].Name != "Gateway" { // audit 0.4 (D9)
+		t.Fatalf("%+v", d.Gateways)
+	}
 	s.mu.Lock()
 	s.expire = true
 	s.mu.Unlock()

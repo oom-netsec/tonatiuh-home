@@ -670,6 +670,7 @@ connector.unknowns.snmp.0: {data: {}, text: "Lo que cada modelo deja fuera de su
 connector.unknowns.snmp.1: {data: {}, text: "La potencia PoE de cada puerto (POWER-ETHERNET solo da su estado y su clase)"}
 connector.unknowns.snmp.2: {data: {}, text: "Qué cliente está en Wi-Fi y su señal"}
 connector.unknowns.snmp.3: {data: {}, text: "Con v2c: la comunidad viaja en texto claro"}
+connector.unknowns.snmp.4: {data: {}, text: "Privacidad DES: débil (mejor que el texto claro de v2c)"}
 connector.unknowns.probes.0: {data: {}, text: "Por qué un equipo no contesta; solo que no contesta"}
 connector.unknowns.internet.0: {data: {}, text: "Si la caída es del módem o de la compañía"}
 connector.unknowns.speed.0: {data: {}, text: "La velocidad entre una medición y otra"}
@@ -760,7 +761,7 @@ connector.field.computer_fields: {data: {}, text: "Si sus claves no son las de s
 connector.field.modem: {data: {}, text: "IP del módem"}
 connector.field.upnp_description: {data: {}, text: "URL de la descripción UPnP del módem; vacía, se busca"}
 connector.field.tplink_url: {data: {}, text: "URL de la página del TP-Link, por ejemplo http://192.0.2.7"}
-connector.field.snmp_devices: {data: {}, text: "Switches: clave, dirección, puerto y versión de SNMP (v3 o v2c), hasta 8"}
+connector.field.snmp_devices: {data: {}, text: "Switches: clave, dirección, puerto, versión de SNMP (v3 o v2c) y privacidad de v3 (aes o des), hasta 8"}
 connector.field.tplink_port: {data: {}, text: "Puerto del switch donde cuelga el TP-Link, si no se deduce"}
 connector.field.probes: {data: {}, text: "Medir si los equipos contestan"}
 connector.field.internet: {data: {}, text: "Medir la salida a internet"}
@@ -865,8 +866,9 @@ device.cisco_ewc.sees.0: {data: {}, text: "Clientes Wi-Fi: en qué AP, en qué b
 device.cisco_ewc.sees.1: {data: {}, text: "Los APs y sus vecinos"}
 device.cisco_ewc.misses.0: {data: {}, text: "Lo que entra por cable o por otro router"}
 device.cisco_ewc.steps.0: {data: {}, text: "Crea un usuario de solo lectura (privilegio 1) para RESTCONF"}
-device.cisco_ewc.steps.1: {data: {}, text: "Copia la huella del certificado del controlador"}
-device.cisco_ewc.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.cisco_ewc.steps.1: {data: {}, text: "Dale al privilegio 1 las reglas de lectura (NACM): request platform software yang-management nacm populate-read-rules privilege 1"}
+device.cisco_ewc.steps.2: {data: {}, text: "Copia la huella del certificado del controlador"}
+device.cisco_ewc.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.tplink_archer.family: {data: {}, text: "Routers Archer"}
 device.tplink_archer.sees.0: {data: {}, text: "Equipos conectados, por banda, con su nombre y dirección"}
 device.tplink_archer.sees.1: {data: {}, text: "La WAN del router y su tráfico"}
@@ -882,8 +884,9 @@ device.tplink_jetstream.sees.3: {data: {}, text: "PoE por puerto, si el switch l
 device.tplink_jetstream.misses.0: {data: {}, text: "Qué cliente está en Wi-Fi y su señal: un switch no lo sabe"}
 device.tplink_jetstream.misses.1: {data: {}, text: "Lo que cada modelo deja fuera de sus MIB (algunos no publican PoE, temperatura ni LLDP)"}
 device.tplink_jetstream.misses.2: {data: {}, text: "Adoptado por un controlador Omada: léelo a través del controlador"}
-device.tplink_jetstream.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv)"}
-device.tplink_jetstream.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
+device.tplink_jetstream.misses.3: {data: {}, text: "Los T1500G a T2600G solo ofrecen DES como privacidad de SNMPv3: DES es débil (mejor que el texto claro de v2c)"}
+device.tplink_jetstream.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv); en los T1500G a T2600G su privacidad es DES"}
+device.tplink_jetstream.steps.1: {data: {}, text: "En Tonatiuh, pon la privacidad de ese switch en des solo si el switch no ofrece AES"}
 device.tplink_jetstream.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
 device.tplink_jetstream.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.tplink_omada.family: {data: {}, text: "Controlador Omada (software, controlador OC o gateway)"}
@@ -892,7 +895,8 @@ device.tplink_omada.sees.1: {data: {}, text: "Los APs, switches y gateways que m
 device.tplink_omada.misses.0: {data: {}, text: "El rol Viewer conserva una escritura: «statics», su propia vista de estadísticas"}
 device.tplink_omada.misses.1: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.tplink_omada.steps.0: {data: {}, text: "En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer"}
-device.tplink_omada.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tplink_omada.steps.1: {data: {}, text: "Copia su Client ID, su Client Secret y el ID del controlador: el secreto se ve una sola vez"}
+device.tplink_omada.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.tplink_easy_smart.family: {data: {}, text: "Switches Easy Smart"}
 device.tplink_easy_smart.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.tplink_easy_smart.sees.1: {data: {}, text: "Si responde, y desde cuándo"}

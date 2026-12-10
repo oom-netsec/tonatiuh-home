@@ -89,12 +89,14 @@ func TestSNMPBlock(t *testing.T) {
 	}
 	dev := func(m map[string]any) map[string]any { return map[string]any{"snmp.devices": []any{m}} }
 	for _, good := range []map[string]any{dev(map[string]any{"key": "garage", "host": "192.0.2.30"}), dev(map[string]any{"key": "garage", "host": "192.0.2.30", "port": float64(1161), "version": "v2c"}),
-		dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v3"})} {
+		dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v3"}), dev(map[string]any{"key": "garage", "host": "192.0.2.30", "privacy": "des"}),
+		dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v3", "privacy": "aes"})} {
 		if err := f.Validate(good, nil); err != nil {
 			t.Errorf("%v: %v", good, err)
 		}
 	}
-	for _, bad := range []map[string]any{dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v1"}), dev(map[string]any{"key": "garage", "host": "192.0.2.30", "community": "x"}),
+	for _, bad := range []map[string]any{dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v1"}),
+		dev(map[string]any{"key": "garage", "host": "192.0.2.30", "privacy": "3des"}), dev(map[string]any{"key": "garage", "host": "192.0.2.30", "version": "v2c", "privacy": "des"}), dev(map[string]any{"key": "garage", "host": "192.0.2.30", "community": "x"}),
 		dev(map[string]any{"key": "Garage!", "host": "192.0.2.30"}), dev(map[string]any{"host": "192.0.2.30"})} {
 		if err := f.Validate(bad, nil); err == nil {
 			t.Errorf("accepted %v", bad)

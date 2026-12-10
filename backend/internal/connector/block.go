@@ -221,7 +221,7 @@ func valid(typ, name string, v any) bool {
 			}
 		}
 		return true
-	case "list": // the other switches: [{key, host, port?}], at most 8; snmp's also take version?: v3 | v2c
+	case "list": // the other switches: [{key, host, port?}], at most 8; snmp's also take version?: v3 | v2c and privacy?: aes | des
 		l, ok := v.([]any)
 		if !ok || len(l) > 8 {
 			return false
@@ -232,13 +232,16 @@ func valid(typ, name string, v any) bool {
 				return false
 			}
 			known := 2 // key and host
-			for _, k := range []string{"port", "version"} {
+			for _, k := range []string{"port", "version", "privacy"} {
 				if _, there := m[k]; there {
 					known++
 				}
 			}
 			if _, there := m["version"]; there && (name != "snmp.devices" || m["version"] != "v3" && m["version"] != "v2c") {
 				return false
+			}
+			if _, there := m["privacy"]; there && (name != "snmp.devices" || m["version"] == "v2c" || m["privacy"] != "aes" && m["privacy"] != "des") {
+				return false // v3's privacy: aes (also if missing) or des, never chosen by itself
 			}
 			k, ok := text(m["key"], 24)
 			if !ok || len(m) != known || name == "snmp.devices" && !reading.OtherSwitchKey(k) { // snmp is new: its keys are checked here, not later

@@ -14,7 +14,7 @@ connector.field.computer_fields: "If its keys aren't the usual ones: field → k
 connector.field.modem: "Modem IP"
 connector.field.upnp_description: "Modem UPnP description URL; empty, it's searched"
 connector.field.tplink_url: "TP-Link web page URL, for example http://192.0.2.7"
-connector.field.snmp_devices: "Switches: key, address, port and SNMP version (v3 or v2c), up to 8"
+connector.field.snmp_devices: "Switches: key, address, port, SNMP version (v3 or v2c) and v3 privacy (aes or des), up to 8"
 connector.field.tplink_port: "Switch port the TP-Link hangs from, if it can't be deduced"
 connector.field.probes: "Check whether devices answer"
 connector.field.internet: "Check the internet connection"

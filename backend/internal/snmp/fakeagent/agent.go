@@ -55,10 +55,34 @@ func New(t testing.TB, values map[string]any) *Agent {
 	return a
 }
 
+// Options of an agent other than New's (SHA-1 and AES).
+type Options struct {
+	SHA256 bool // authentication
+	DES    bool // privacy
+}
+
+// NewWith is New with other protocols.
+func NewWith(t testing.TB, values map[string]any, o Options) *Agent {
+	t.Helper()
+	auth, priv := gosnmp.SHA, gosnmp.AES
+	if o.SHA256 {
+		auth = gosnmp.SHA256
+	}
+	if o.DES {
+		priv = gosnmp.DES
+	}
+	a, closeFn, err := open(values, auth, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeFn)
+	return a
+}
+
 // NewSHA256 is New with SHA-256 authentication (SHA-1 in New).
 func NewSHA256(t testing.TB, values map[string]any) *Agent {
 	t.Helper()
-	a, closeFn, err := open(values, gosnmp.SHA256)
+	a, closeFn, err := open(values, gosnmp.SHA256, gosnmp.AES)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,9 +91,9 @@ func NewSHA256(t testing.TB, values map[string]any) *Agent {
 }
 
 // Open starts the agent outside a test.
-func Open(values map[string]any) (*Agent, func(), error) { return open(values, gosnmp.SHA) }
+func Open(values map[string]any) (*Agent, func(), error) { return open(values, gosnmp.SHA, gosnmp.AES) }
 
-func open(values map[string]any, auth gosnmp.SnmpV3AuthProtocol) (*Agent, func(), error) {
+func open(values map[string]any, auth gosnmp.SnmpV3AuthProtocol, priv gosnmp.SnmpV3PrivProtocol) (*Agent, func(), error) {
 	con, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return nil, nil, err
@@ -77,7 +101,7 @@ func open(values map[string]any, auth gosnmp.SnmpV3AuthProtocol) (*Agent, func()
 	a := &Agent{v: values, con: con, Port: uint16(con.LocalAddr().(*net.UDPAddr).Port)}
 	a.g = &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv, MaxOids: 60,
 		Logger: gosnmp.NewLogger(log.New(io.Discard, "", 0)), SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: User, AuthoritativeEngineID: engine,
-			AuthenticationProtocol: auth, AuthenticationPassphrase: Auth, PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: Priv}}
+			AuthenticationProtocol: auth, AuthenticationPassphrase: Auth, PrivacyProtocol: priv, PrivacyPassphrase: Priv}}
 	if err := a.g.SecurityParameters.InitSecurityKeys(); err != nil {
 		return nil, nil, err
 	}

@@ -64,7 +64,7 @@ Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the swit
 
 The Omada controller: the software controller, an OC hardware controller or a gateway with the controller built in. It is read by the **omada** connector through the controller's Open API, with client credentials.
 
-**Status:** the omada connector is available in «Add device». It is not verified yet: the lab recordings are pending.
+**Verified:** on the vendor's software, for what the lab has: Omada Network Application 6.3.0.112 (in a VM), Tonatiuh 0.4. The connector read it over https with the fingerprint pinned, with an Open API client in the built-in Viewer role: the token and the site. Nothing was adopted there, so clients and devices are not verified yet, nor on real hardware.
 
 ### Create the read-only access
 

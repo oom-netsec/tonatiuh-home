@@ -67,7 +67,7 @@ Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que ace
 
 El controlador Omada: el controlador de software, un controlador de hardware OC o un gateway con el controlador adentro. Lo lee el conector **omada** por la Open API del controlador, con credenciales de cliente.
 
-**Estado:** el conector omada ya está disponible en «Agregar aparato». Todavía no está verificado: las grabaciones del laboratorio están pendientes.
+**Verificado:** en el software del fabricante, hasta donde llega el laboratorio: Omada Network Application 6.3.0.112 (en una VM), Tonatiuh 0.4. El conector lo leyó por https con la huella fijada, con un cliente de la Open API en el rol Viewer integrado: el token y el sitio. Ahí no había nada adoptado, así que los clientes y los aparatos todavía no están verificados, ni en un equipo real.
 
 ### Crea el acceso de solo lectura
 

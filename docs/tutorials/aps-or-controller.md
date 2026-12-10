@@ -10,7 +10,7 @@ Who is on the Wi-Fi, on which access point, and how good their signal is: that i
 |---|---|---|
 | Cisco Catalyst 9800 embedded controller (EWC) | [EWC](../devices/cisco.md#ewc) | Available |
 | UniFi Network (application or console) | [UniFi](../devices/ubiquiti.md#unifi) | Verified on the vendor's software for login, role and site; clients and APs not yet |
-| TP-Link Omada controller | [Omada](../devices/tp-link.md#omada) | Available; not verified yet |
+| TP-Link Omada controller | [Omada](../devices/tp-link.md#omada) | Verified on the vendor's software for the token and site; clients and devices not yet |
 | A router that is also your access point | [Your router](your-router.md) | Depends on the router |
 | TP-Link Deco, eero, Google or Nest Wifi | [Deco](../devices/tp-link.md#deco), [Cloud mesh](../devices/other.md#cloud-mesh) | Discovery only |
 

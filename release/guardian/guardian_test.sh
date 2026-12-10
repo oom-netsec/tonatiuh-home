@@ -67,6 +67,17 @@ d=$(tree upper); printf 'hello %s\n' "${term^^}" >"$d/a.txt"
 red "the blocklist regardless of case" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 d=$(tree filename); echo hello >"$d/photos-${term,,}.txt"
 red "the blocklist in a file name" "photos-${term,,}.txt:0:blocklist-name" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+# the public repository's URL in a binary (build.sh links it in; its owner's handle may be on the blocklist): with TONATIUH_REPO_URL,
+# exactly that string is allowed in binaries, and nothing else from the blocklist
+url="https://example.com/${term,,}/tonatiuh/"
+d=$(tree repo-url); printf 'ELF\0%s\0' "$url" >"$d/core"
+red "the repository URL in a binary, without TONATIUH_REPO_URL" "core:0:blocklist" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+out=$(TONATIUH_REPO_URL=$url "$g" --blocklist "$tmp/blocklist.txt" --tree "$d" 2>&1)
+grep -q ":blocklist$" <<<"$out" && { echo "  ✗ the repository URL with TONATIUH_REPO_URL: $out"; failures=$((failures + 1)); } || echo "  ✓ the repository URL in a binary, exactly, with TONATIUH_REPO_URL: allowed"
+d=$(tree repo-url-more); printf 'ELF\0%s\0%s\0' "$url" "$term" >"$d/core"
+red "the repository URL and the term again, with TONATIUH_REPO_URL" "core:0:blocklist" env TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+d=$(tree repo-url-text); printf 'see %s\n' "$url" >"$d/a.txt"
+red "the repository URL in a text file, with TONATIUH_REPO_URL" "a.txt:1:blocklist" env TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 d=$(tree secret); printf 'aws_access_key_id = "%s"\n' "AKIA""Z7QWERTYUIOPLKJH" >"$d/config.ini"
 red "gitleaks" "config.ini:1:gitleaks" "$g" --tree "$d"
 d=$(tree ia); printf 'made with help\n%s: someone <x@y>\n' "Co-Authored""-By" >"$d/README.md"

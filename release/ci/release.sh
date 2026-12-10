@@ -21,6 +21,7 @@ release/tests/signing_test.sh >/dev/null; echo "  ✓ release signature: sign.sh
 release/sd-image/first-run_test.sh >/dev/null; echo "  ✓ the SD image's first run"
 release/sd-image/build_test.sh >/dev/null; echo "  ✓ building the SD image: pinned base and only its own loop device"
 release/tests/clean_test.sh >/dev/null; echo "  ✓ clean: nothing from the laptop in what is published"
+release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linked when given, refused when malformed, never in the tree"
 release/tests/all_test.sh >/dev/null; echo "  ✓ the CI requires the blacklist"
 release/matrix/fetch_test.sh >/dev/null; echo "  ✓ VM images: the pinned sum wins"
 release/tools/fetch_test.sh >/dev/null; echo "  ✓ cached tools: checked again on every use"

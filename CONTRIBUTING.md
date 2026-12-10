@@ -61,6 +61,21 @@ release/ci/release.sh    # shellcheck, the installer and CLI tests, and everythi
 
 Every change comes with a test that fails without it. If you fix a bug, add the test that would have caught it.
 
+### Release procedure (maintainers)
+
+Two values never live in the repository; each maintainer keeps them in a private folder outside it:
+
+- `TONATIUH_BLOCKLIST`: the file with the personal data the guardian looks for.
+- `TONATIUH_REPO_URL`: the public repository's URL, ending in `/` (kept as `repo-url.txt` next to the blocklist). `build.sh` links it into the binaries; the core derives its guide links (`docsBase`) and its "Report a device" link from it. A release build needs it, `rehearse.sh` stops without it, and `build.sh` refuses a malformed one. Dev and CI builds go without it: those links are just absent.
+
+In order, with both exported (`export TONATIUH_REPO_URL="$(cat <private folder>/repo-url.txt)"`):
+
+1. `release/rehearse.sh`: the CI, two builds that must be identical, and the matrix; it leaves the seal and the tested package.
+2. `release/sd-image/build.sh`, then `sudo --preserve-env=TONATIUH_BLOCKLIST,TONATIUH_REPO_URL release/sd-image/check.sh <image> <sealed package>`.
+3. `release/sign.sh`.
+
+The URL is the one string from the blocklist allowed in what is published, and only in binaries and only exactly: `clean.sh` and the guardian cut out that exact string (case and all) before looking, so anything else from the list is still red.
+
 ## The guardian and gitleaks
 
 Tonatiuh runs in people's homes, so nothing personal may reach this repository: no real IP or MAC addresses, network names, people's or devices' names, floor plans, keys or certificates. `release/guardian/guardian.sh` looks for exactly that, and runs [gitleaks](https://github.com/gitleaks/gitleaks) (the version pinned in `release/tools/fetch.sh`) for secrets:

@@ -21,6 +21,11 @@ printf '%s\n' ".cache/tonatiuh-producto" "/tmp/construir." >>"$tmp/terms"
 dirty=0
 red() { echo "  ✗ $1"; dirty=1; }
 carries() { grep -qiF -f "$tmp/terms"; }   # reads standard input
+# TONATIUH_REPO_URL: the public repository's URL, which build.sh links into the binaries (its owner's handle may be one of the
+# terms). That exact string, case and all, is the one thing allowed to carry a term: it is cut out before looking, nothing else is
+unrepo() { if [ -n "${TONATIUH_REPO_URL:-}" ]; then python3 -I -c 'import os, sys; sys.stdout.buffer.write(sys.stdin.buffer.read().replace(os.environb[b"TONATIUH_REPO_URL"], b""))'; else cat; fi; }
+# file_carries <file>: 0 carries a term, 1 does not, 2 could not be read
+file_carries() { local c; c=$(mktemp "$tmp/c.XXXXXX"); unrepo <"$1" >"$c" || { rm -f "$c"; return 2; }; grep -qaiF -f "$tmp/terms" "$c"; local e=$?; rm -f "$c"; return $e; }
 # kind <file>: by its first bytes (not by the extension)
 kind() {
   local m; m=$(od -An -tx1 -N6 "$1" 2>/dev/null | tr -d ' \n')
@@ -44,7 +49,7 @@ check() {
       d=$(mktemp -d "$tmp/t.XXXXXX")
       case $t in
         gz) gzip -dc "$f" >"$d/x" ;; xz) xz -dc "$f" >"$d/x" ;; zst) zstd -qdc "$f" >"$d/x" ;; bz2) bzip2 -dc "$f" >"$d/x" ;;
-        zip) unzip -qq "$f" -d "$d" ;; tar) carries <"$f" && red "$name: the tar carries something from the laptop (content or headers)"
+        zip) unzip -qq "$f" -d "$d" ;; tar) file_carries "$f" && red "$name: the tar carries something from the laptop (content or headers)"
           tar -xf "$f" -C "$d" --no-same-owner ;;
       esac 2>/dev/null || { red "$name: could not be opened"; rm -rf "$d"; return; }
       chmod -R u+rwX "$d" 2>/dev/null   # what is inside gets read even if it comes without permissions (mode 000)
@@ -54,7 +59,7 @@ check() {
     unknown) red "$name: a compressed format it cannot open" ;;
     *) # named like a compressed file but it is not one: there is no telling what it is
       case $(printf '%s' "$f" | tr 'A-Z' 'a-z') in *.tar | *.tgz | *.gz | *.xz | *.zst | *.bz2 | *.zip) red "$name: could not be opened (it is not what its name says)"; return ;; esac
-      grep -qaiF -f "$tmp/terms" "$f"; case $? in 0) red "$name: carries something from the laptop or a build path" ;; 1) ;; *) red "$name: could not be read" ;; esac ;;
+      file_carries "$f"; case $? in 0) red "$name: carries something from the laptop or a build path" ;; 1) ;; *) red "$name: could not be read" ;; esac ;;
   esac
 }
 if [ -d "$target" ]; then

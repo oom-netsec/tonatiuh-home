@@ -12,6 +12,12 @@ arches="amd64 arm64"
 while [ $# -gt 0 ]; do case "$1" in
   --arq) case "${2:-}" in amd64|arm64) arches=$2;; todas) ;; *) echo "unknown architecture: ${2:-}" >&2; exit 2;; esac; shift 2;;
   *) sed -n '2,4p' "$0" >&2; exit 2;; esac; done
+# TONATIUH_REPO_URL: the public repository's URL, ending in «/» (the core derives its guides and «Report a device» links from it). It
+# never lives in the tree; the maintainer keeps it next to the blocklist and rehearse.sh requires it. Without it (dev and CI builds)
+# those fields are just absent. Checked before anything is built; never printed (its owner's handle is on the blocklist)
+repo_url=${TONATIUH_REPO_URL:-}
+[ -z "$repo_url" ] || [[ $repo_url =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)+/$ ]] ||
+  { echo "TONATIUH_REPO_URL is not an https URL of a repository ending in «/» (letters, digits and . _ ~ - only)" >&2; exit 2; }
 [ -z "$(git status --porcelain)" ] || { echo "uncommitted changes: a version is built from a commit" >&2; exit 1; }
 for s in core collector executor discovery; do [ -d "backend/cmd/$s" ] || { echo "backend/cmd/$s is missing: build on top of the integration branch" >&2; exit 1; }; done
 version=$(cat release/version); commit=$(git rev-parse HEAD); epoch=$(git log -1 --format=%ct)
@@ -55,7 +61,7 @@ for arch in $arches; do
   (cd release/tools/go2rtc && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
   (cd release/tools/age && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # encrypts «tonatiuh backup»
   for s in core collector executor discovery; do
-    (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/bootstrap.Version=$version -X tonatiuh/backend/internal/bootstrap.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
+    (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/bootstrap.Version=$version -X tonatiuh/backend/internal/bootstrap.Commit=${commit:0:10}${repo_url:+ -X tonatiuh/backend/internal/bootstrap.Repo=$repo_url}" -o "$T/$s" "./cmd/$s")
   done
   find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{health,caddy,go2rtc,age,core,collector,executor,discovery}
   images=()

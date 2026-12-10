@@ -4,7 +4,7 @@ import svelte from 'eslint-plugin-svelte';
 import ts from 'typescript-eslint';
 
 export default ts.config(
-  { ignores: ['build/', '.svelte-kit/', 'node_modules/', 'src/lib/generado/', 'test-results/', 'playwright-report/', 'static/'] },
+  { ignores: ['build/', '.svelte-kit/', 'node_modules/', 'src/lib/generated/', 'test-results/', 'playwright-report/', 'static/'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,
@@ -20,5 +20,5 @@ export default ts.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
-  { files: ['pruebas/**'], rules: { '@typescript-eslint/no-explicit-any': 'off' } },
+  { files: ['tests/**'], rules: { '@typescript-eslint/no-explicit-any': 'off' } },
 );

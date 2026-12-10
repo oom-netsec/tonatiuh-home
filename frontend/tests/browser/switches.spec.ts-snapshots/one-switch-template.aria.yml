@@ -1,0 +1,124 @@
+- main:
+  - heading /Plantilla en Gi0\/\d+/ [level=1]
+  - paragraph: "Primero el simulacro: nada cambia hasta que pones tu PIN."
+  - link /Gi0\/\d+/:
+    - /url: /network/switch?port=Gi0%2F16
+  - navigation "Vistas":
+    - link "Diagrama":
+      - /url: /network
+    - link "Switch":
+      - /url: /network/switch
+    - link "Programados":
+      - /url: /network/scheduled-changes
+    - link "Wi-Fi":
+      - /url: /network/wifi
+    - link "Distancia":
+      - /url: /network/distance
+    - link "Vecinos":
+      - /url: /network/neighbors
+    - link "Direcciones":
+      - /url: /network/addresses
+  - group "Plantilla":
+    - button "Para AP"
+    - button "Para PC" [pressed]
+  - text: Descripción
+  - textbox /Descripción Hasta \d+ caracteres, sin acentos ni ñ\./: Reserva
+  - text: /Hasta \d+ caracteres, sin acentos ni ñ\. VLAN/
+  - combobox "VLAN":
+    - option "1" [selected]
+    - option /\d+/
+  - heading "Simulacro" [level=2]
+  - paragraph: /Del respaldo del .+, \d+:\d+/
+  - button "Leer la de ahora"
+  - list:
+    - listitem: "La configuración es de hace 4 días: puede no ser la de ahora"
+    - listitem: "No hay nada conectado: solo se comprueba lo escrito"
+    - listitem: "No se guarda en el switch: guardar es aparte"
+  - heading "Lo hace Tonatiuh" [level=3]
+  - table:
+    - rowgroup:
+      - row "Renglón Antes Después Estado":
+        - columnheader "Renglón"
+        - columnheader "Antes"
+        - columnheader "Después"
+        - columnheader "Estado"
+    - rowgroup:
+      - row "Prender el puerto Aparte y al final, después de comprobar. shutdown no shutdown cambia":
+        - cell "Prender el puerto Aparte y al final, después de comprobar."
+        - cell "shutdown":
+          - code: shutdown
+        - cell "no shutdown":
+          - code: no shutdown
+        - cell "cambia"
+      - row "Descripción description Reserva description Reserva ya está así":
+        - cell "Descripción"
+        - cell "description Reserva":
+          - code: description Reserva
+        - cell "description Reserva":
+          - code: description Reserva
+        - cell "ya está así"
+      - row "VLAN switchport access vlan 1 switchport access vlan 1 ya está así":
+        - cell "VLAN"
+        - cell "switchport access vlan 1":
+          - code: switchport access vlan 1
+        - cell "switchport access vlan 1":
+          - code: switchport access vlan 1
+        - cell "ya está así"
+      - row "Energía (PoE) power inline never power inline never ya está así":
+        - cell "Energía (PoE)"
+        - cell "power inline never":
+          - code: power inline never
+        - cell "power inline never":
+          - code: power inline never
+        - cell "ya está así"
+  - heading "Lo copias tú" [level=3]
+  - table:
+    - rowgroup:
+      - row "Renglón Antes Después Estado":
+        - columnheader "Renglón"
+        - columnheader "Antes"
+        - columnheader "Después"
+        - columnheader "Estado"
+    - rowgroup:
+      - row "Modo de acceso no se sabe switchport mode access no se sabe Puede venir de una regla general o de una plantilla del propio switch":
+        - cell "Modo de acceso"
+        - cell "no se sabe":
+          - code: no se sabe
+        - cell "switchport mode access":
+          - code: switchport mode access
+        - cell "no se sabe Puede venir de una regla general o de una plantilla del propio switch"
+      - row "No negociar troncal — switchport nonegotiate cambia":
+        - cell "No negociar troncal"
+        - cell "—":
+          - code: —
+        - cell "switchport nonegotiate":
+          - code: switchport nonegotiate
+        - cell "cambia"
+      - row /Freno a tormentas de difusión — storm-control broadcast level \d+\.\d+ cambia/:
+        - cell "Freno a tormentas de difusión"
+        - cell "—":
+          - code: —
+        - cell /storm-control broadcast level \d+\.\d+/:
+          - code: /storm-control broadcast level \d+\.\d+/
+        - cell "cambia"
+      - row "Red al conectarse (portfast) — spanning-tree portfast edge cambia":
+        - cell "Red al conectarse (portfast)"
+        - cell "—":
+          - code: —
+        - cell "spanning-tree portfast edge":
+          - code: spanning-tree portfast edge
+        - cell "cambia"
+      - row "Protección contra lazos (bpduguard) — spanning-tree bpduguard enable cambia":
+        - cell "Protección contra lazos (bpduguard)"
+        - cell "—":
+          - code: —
+        - cell "spanning-tree bpduguard enable":
+          - code: spanning-tree bpduguard enable
+        - cell "cambia"
+  - paragraph: Pégalo en la consola del switch; no guarda. Después de aplicar, «Comprobar» lo revisa renglón por renglón.
+  - text: /configure terminal interface GigabitEthernet0\/\d+ switchport mode access switchport nonegotiate storm-control broadcast level \d+\.\d+ spanning-tree portfast edge spanning-tree bpduguard enable end/
+  - button "Copiar Lo copias tú"
+  - status
+  - group: Cómo regresarlo después
+  - button "Aplicar" [disabled]
+  - paragraph: "Para aplicar, primero «Leer la de ahora»: un respaldo solo se mira."

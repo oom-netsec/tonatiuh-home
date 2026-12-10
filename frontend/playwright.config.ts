@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 // Chromium del sistema: no se baja ningún navegador. Pide `npm run build` antes.
 export default defineConfig({
-  testDir: 'pruebas/navegador',
+  testDir: 'tests/browser',
   fullyParallel: true,
   workers: 4,
   timeout: 45_000,

@@ -7,21 +7,21 @@
     "node": ">=22"
   },
   "scripts": {
-    "generar": "node herramientas/generar.mjs",
-    "simular": "node simulador/servidor.mjs",
-    "dev": "npm run generar && vite dev",
-    "build": "npm run generar && vite build && node herramientas/externalizar.mjs",
-    "servir": "node herramientas/servir.mjs",
-    "check": "npm run generar && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "generate": "node tools/generate.mjs",
+    "simulate": "node simulator/server.mjs",
+    "dev": "npm run generate && vite dev",
+    "build": "npm run generate && vite build && node tools/externalize.mjs",
+    "serve": "node tools/serve.mjs",
+    "check": "npm run generate && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint .",
-    "test": "npm run generar && svelte-kit sync && vitest run",
-    "navegador": "playwright test",
-    "real": "bash ensayo/real.sh",
-    "identica": "node herramientas/identica.mjs",
-    "pesar": "node herramientas/pesar.mjs",
-    "medir": "node herramientas/medir.mjs",
-    "capturas": "node herramientas/capturas.mjs",
-    "capturas:lanzamiento": "node herramientas/capturas-lanzamiento.mjs"
+    "test": "npm run generate && svelte-kit sync && vitest run",
+    "browser": "playwright test",
+    "real": "bash rehearsal/real.sh",
+    "identical": "node tools/identical.mjs",
+    "weigh": "node tools/weigh.mjs",
+    "measure": "node tools/measure.mjs",
+    "screenshots": "node tools/screenshots.mjs",
+    "screenshots:launch": "node tools/launch-screenshots.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -62,6 +62,6 @@
   },
   "imports": {
     "#lib/*": "./src/lib/*",
-    "#gen/*": "./src/lib/generado/*"
+    "#gen/*": "./src/lib/generated/*"
   }
 }

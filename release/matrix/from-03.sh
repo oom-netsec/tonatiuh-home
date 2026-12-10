@@ -21,6 +21,8 @@ password=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-
 r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$token\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$password\"},\"pin\":\"$pin\",\"velocidad\":false}")
 [ "$r" = 204 ] || fail "$fv: finishing the first run gave $r"
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$password\"}")" = 200 ] || fail "$fv: could not log in"
+# agents are read by the «agente» connector, off until its block is set (the broker: the internal listener; its MQTT user comes with the install)
+[ "$(api /conectores/agente/bloque -X PUT -o /dev/null -w '%{http_code}' -d '{"campos":{"computadora.broker":"mosquitto:1883"}}')" = 200 ] || fail "$fv: could not turn the agents connector on"
 api /equipos -d '{"nombre":"PC de prueba","tipo":"computadora"}' >"$T/equipo.json"
 device=$(jq -r .id "$T/equipo.json"); [[ $device =~ ^[A-Za-z0-9-]{1,64}$ ]] || fail "$fv: creating a device gave: $(head -c 300 "$T/equipo.json")"
 api "/equipos/$device/agente" -X POST -H "X-Pin: $pin" >"$T/agente.json"

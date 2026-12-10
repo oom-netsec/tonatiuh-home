@@ -80,7 +80,7 @@ printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 
 ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.1.tar.gz.sig <tonatiuh-0.3.1.tar.gz
 ```
 
-Con el `.sig` y `tonatiuh-release.pub` (también en la página de Releases) junto al paquete, `instalar.sh` la comprueba solo; `--llave <ruta>` le da la llave desde otro lado, y con `--exigir-firma` se detiene si no se puede comprobar la firma.
+Con el `.sig` y `tonatiuh-release.pub` (también en la página de Releases) junto al paquete, `install.sh` la comprueba solo; `--key <ruta>` le da la llave desde otro lado, y con `--require-signature` se detiene si no se puede comprobar la firma.
 
 Descomprímelo y corre el instalador como root:
 
@@ -89,16 +89,16 @@ tar xzf tonatiuh-0.3.1.tar.gz
 ```
 
 ```bash
-sudo ./0.3.1/instalar.sh
+sudo ./0.3.1/install.sh
 ```
 
 Primero detecta tu sistema y te muestra **el plan, paso por paso**; luego pregunta «¿Sigo?». Si contestas que no, no toca nada. Para ver solo el plan:
 
 ```bash
-sudo ./0.3.1/instalar.sh --plan
+sudo ./0.3.1/install.sh --plan
 ```
 
-Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--puerto-https 8443 --puerto-http 8080`). Todas las opciones están en el [manual de instalación](docs/es/instalacion.md).
+Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--https-port 8443 --http-port 8080`). Todas las opciones están en el [manual de instalación](docs/es/instalacion.md).
 
 ### Raspberry Pi: la imagen lista
 
@@ -111,29 +111,29 @@ Al terminar, el instalador te da dos cosas: **la dirección** (`https://tonatiuh
 1. Abre la dirección en el navegador. La primera vez avisará que la conexión «no es privada»: es normal, el certificado lo hizo tu propio servidor. El asistente te da una **huella** para comprobar que es tu Tonatiuh ([cómo](docs/es/usuario.md#2-el-aviso-del-navegador-y-la-huella)).
 2. Escribe el código de un uso. Elige idioma, crea tu cuenta de administrador y tu PIN. Listo.
 
-¿Perdiste el código? En el servidor, `sudo tonatiuh estado` lo vuelve a mostrar. Sirve una sola vez y vence a las 24 horas: nadie más en tu Wi-Fi puede quedarse con el panel sin él.
+¿Perdiste el código? En el servidor, `sudo tonatiuh status` lo vuelve a mostrar. Sirve una sola vez y vence a las 24 horas: nadie más en tu Wi-Fi puede quedarse con el panel sin él.
 
 ### El día a día
 
 | Para… | Escribe |
 |---|---|
-| Ver si todo está bien (y el código de un uso) | `sudo tonatiuh estado` |
-| Ver qué pasó con un servicio | `sudo tonatiuh registro <servicio>` |
-| Levantar todo otra vez | `sudo tonatiuh recuperar` |
-| Guardar un respaldo completo | `sudo tonatiuh respaldar` |
-| Actualizar a una versión nueva | `sudo tonatiuh actualizar <carpeta del paquete nuevo>` |
-| Crear otro administrador si perdiste el acceso | `sudo tonatiuh crear-admin <usuario>` |
+| Ver si todo está bien (y el código de un uso) | `sudo tonatiuh status` |
+| Ver qué pasó con un servicio | `sudo tonatiuh logs <servicio>` |
+| Levantar todo otra vez | `sudo tonatiuh recover` |
+| Guardar un respaldo completo | `sudo tonatiuh backup` |
+| Actualizar a una versión nueva | `sudo tonatiuh update <carpeta del paquete nuevo>` |
+| Crear otro administrador si perdiste el acceso | `sudo tonatiuh create-admin <usuario>` |
 
 ### Desinstalar
 
 ```bash
-sudo tonatiuh desinstalar
+sudo tonatiuh uninstall
 ```
 
 Muestra lo que va a deshacer y pide confirmación. Quita exactamente lo que la instalación anotó y nada que ya tuvieras; si el motor lo puso Tonatiuh y no tiene nada tuyo, también se va, y la red queda como estaba, sin reiniciar. Tus datos se quedan en `/opt/tonatiuh`; para borrarlos también:
 
 ```bash
-sudo tonatiuh desinstalar --borrar-datos
+sudo tonatiuh uninstall --delete-data
 ```
 
 ## Documentación

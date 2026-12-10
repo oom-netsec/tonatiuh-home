@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Tonatiuh version
-      description: '`sudo tonatiuh estado` shows it ("Tonatiuh 0.3.1 in …")'
+      description: '`sudo tonatiuh status` shows it ("Tonatiuh 0.3.1 in …")'
       placeholder: 0.3.1
     validations:
       required: true
@@ -23,7 +23,7 @@ body:
     attributes:
       label: Install method
       options:
-        - Release package (instalar.sh)
+        - Release package (install.sh)
         - Raspberry Pi SD card image
     validations:
       required: true
@@ -55,10 +55,10 @@ body:
   - type: textarea
     id: estado
     attributes:
-      label: Output of `sudo tonatiuh estado`
+      label: Output of `sudo tonatiuh status`
       description: |
         **Before pasting, remove personal data:** the one-time code and the certificate fingerprint if it shows them, and any IP or MAC address, host name or path with your name in it.
-        If a service is failing, `sudo tonatiuh registro <service>` shows its log. A connector's errors can carry a device's user, password or token, or a URL with them: remove those, and the personal data above, before pasting.
+        If a service is failing, `sudo tonatiuh logs <service>` shows its log. A connector's errors can carry a device's user, password or token, or a URL with them: remove those, and the personal data above, before pasting.
       render: text
   - type: textarea
     id: mas

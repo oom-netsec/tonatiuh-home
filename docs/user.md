@@ -8,7 +8,7 @@ This guide is about using it. To install it, read [the installation guide](insta
 
 ## 1. First start
 
-When it finishes, the installer prints two things: the dashboard address (usually `https://tonatiuh.local`) and a **one-time code** of 8 letters and digits. If you lost it, type `tonatiuh estado` on the server and it shows it again.
+When it finishes, the installer prints two things: the dashboard address (usually `https://tonatiuh.local`) and a **one-time code** of 8 letters and digits. If you lost it, type `tonatiuh status` on the server and it shows it again.
 
 1. Open the address in the browser. The first time, the browser will warn that the connection "is not private" or that the certificate "is not trusted": read section 2 before going on.
 2. Type the one-time code and press **Next**.
@@ -115,6 +115,6 @@ Each person has their own account and preferences: language, theme and whether t
 
 ## 8. If something doesn't work
 
-- **`tonatiuh.local` doesn't open:** use the server's IP address (the installer prints it and `tonatiuh estado` repeats it).
+- **`tonatiuh.local` doesn't open:** use the server's IP address (the installer prints it and `tonatiuh status` repeats it).
 - **Forgot the password:** another administrator sets a new one under **Settings → Users**. If there's no other, it's done from the server console (installation guide).
 - **A device shows as down:** its page says since when and what to check. **Operations → Health** has the warnings for the whole network.

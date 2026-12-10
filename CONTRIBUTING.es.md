@@ -16,7 +16,7 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 | `release/` | Las imágenes de contenedor, el instalador y el comando `tonatiuh` (POSIX `sh`), la imagen de SD, la matriz de pruebas y la CI en la laptop |
 | `docs/` | Los manuales, en inglés; en español, en `docs/es/` |
 
-**Los identificadores internos siguen en español** (funciones, variables, carpetas, guiones como `construir.sh` o `ensayar.sh`), igual que muchos comentarios viejos. Pasarlos al inglés está previsto para la 0.4. Mientras tanto, usa los nombres que ya usa el código de alrededor; los comentarios nuevos, los manuales y los mensajes de commit van en inglés.
+**Todo está en inglés desde la 0.4**: los identificadores, la API, el contrato, la configuración y los guiones (`release/build.sh`, `release/rehearse.sh`…). [docs/glossary.md](docs/glossary.md) da el nombre en inglés de cada nombre en español de la 0.3; úsalo cuando encuentres un nombre viejo en un issue o en una instalación 0.3. Algunos comentarios viejos pueden seguir en español: tradúcelos cuando toques ese código. Los comentarios, los manuales y los mensajes de commit van en inglés.
 
 ## Qué necesitas
 
@@ -25,7 +25,7 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 - Linux con las herramientas de GNU, Python 3 y Bash (en macOS, corre los guiones en una VM o un contenedor de Linux)
 - Podman, solo para armar las imágenes de contenedor y el paquete
 
-Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/tools/fetch.sh`, que comprueba cada una contra su SHA-256. Esas descargas son para Linux x86-64; en otra plataforma (arm64, por ejemplo) `traer.sh` usa la copia de tu `PATH` si es esa versión exacta y, si no, te dice qué versión instalar.
+Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/tools/fetch.sh`, que comprueba cada una contra su SHA-256. Esas descargas son para Linux x86-64; en otra plataforma (arm64, por ejemplo) `fetch.sh` usa la copia de tu `PATH` si es esa versión exacta y, si no, te dice qué versión instalar.
 
 ## Compilar y correr
 

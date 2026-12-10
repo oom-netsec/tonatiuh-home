@@ -16,7 +16,7 @@ Security problems are the exception: never in a public issue. See [SECURITY.md](
 | `release/` | Container images, the installer and `tonatiuh` command (POSIX `sh`), the SD image, the test matrix and the laptop CI |
 | `docs/` | The manuals, in English, with the Spanish ones in `docs/es/` |
 
-**Internal identifiers are still in Spanish** (functions, variables, folders, scripts such as `construir.sh` or `ensayar.sh`), and so are many older comments. Renaming them to English is planned for 0.4. Until then, keep the names the surrounding code uses; new comments, docs and commit messages are in English.
+**Everything is in English since 0.4**: identifiers, the API, the contract, the configuration and the scripts (`release/build.sh`, `release/rehearse.sh`…). [docs/glossary.md](docs/glossary.md) maps every 0.3 Spanish name to its English one; use it when you meet an old name in an issue or a 0.3 install. Some older comments may still be in Spanish: translate them when you touch that code. Comments, docs and commit messages are in English.
 
 ## What you need
 
@@ -25,7 +25,7 @@ Security problems are the exception: never in a public issue. See [SECURITY.md](
 - Linux with the GNU tools, Python 3 and Bash (on macOS, run the scripts in a Linux VM or container)
 - Podman, only to build the container images and the release package
 
-The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothing globally. Pinned tools (shellcheck, gitleaks, syft) are downloaded there by `release/tools/fetch.sh`, which checks each one against its SHA-256. Those downloads are for Linux x86-64; on any other platform (arm64, for example) `traer.sh` uses the copy on your `PATH` if it is that exact version, and otherwise tells you which version to install.
+The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothing globally. Pinned tools (shellcheck, gitleaks, syft) are downloaded there by `release/tools/fetch.sh`, which checks each one against its SHA-256. Those downloads are for Linux x86-64; on any other platform (arm64, for example) `fetch.sh` uses the copy on your `PATH` if it is that exact version, and otherwise tells you which version to install.
 
 ## Build and run
 

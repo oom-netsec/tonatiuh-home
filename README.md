@@ -79,7 +79,7 @@ printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 
 ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.1.tar.gz.sig <tonatiuh-0.3.1.tar.gz
 ```
 
-With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to the package, `instalar.sh` checks it by itself; `--llave <path>` gives it the key from elsewhere, and `--exigir-firma` makes it stop if the signature cannot be checked.
+With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to the package, `install.sh` checks it by itself; `--key <path>` gives it the key from elsewhere, and `--require-signature` makes it stop if the signature cannot be checked.
 
 Unpack it and run the installer as root:
 
@@ -88,16 +88,16 @@ tar xzf tonatiuh-0.3.1.tar.gz
 ```
 
 ```bash
-sudo ./0.3.1/instalar.sh
+sudo ./0.3.1/install.sh
 ```
 
 It first detects your system and shows you **the plan, step by step**; then it asks before going on («¿Sigo?»). If you say no, it touches nothing. To see only the plan:
 
 ```bash
-sudo ./0.3.1/instalar.sh --plan
+sudo ./0.3.1/install.sh --plan
 ```
 
-Everything it installs lives in `/opt/tonatiuh`, and it records each thing it adds so it can remove it. If ports 80 or 443 are taken, it tells you beforehand and suggests others (`--puerto-https 8443 --puerto-http 8080`). The installer speaks Spanish for now; all its options are in the [installation guide](docs/installation.md).
+Everything it installs lives in `/opt/tonatiuh`, and it records each thing it adds so it can remove it. If ports 80 or 443 are taken, it tells you beforehand and suggests others (`--https-port 8443 --http-port 8080`). The installer speaks Spanish for now; all its options are in the [installation guide](docs/installation.md).
 
 ### Raspberry Pi: the ready-made image
 
@@ -110,29 +110,29 @@ When it finishes, the installer gives you two things: **the address** (`https://
 1. Open the address in your browser. The first time it will warn that the connection "is not private": that's expected, your own server made the certificate. The wizard gives you a **fingerprint** to check it is your Tonatiuh ([how](docs/user.md#2-the-browser-warning-and-the-fingerprint)).
 2. Enter the one-time code. Pick a language, create your admin account and your PIN. Done.
 
-Lost the code? On the server, `sudo tonatiuh estado` shows it again. It works only once and expires after 24 hours: nobody else on your Wi-Fi can take over the dashboard without it.
+Lost the code? On the server, `sudo tonatiuh status` shows it again. It works only once and expires after 24 hours: nobody else on your Wi-Fi can take over the dashboard without it.
 
 ### Day to day
 
 | To… | Run |
 |---|---|
-| Check that everything is fine (and see the one-time code) | `sudo tonatiuh estado` |
-| See what happened to a service | `sudo tonatiuh registro <service>` |
-| Bring everything back up | `sudo tonatiuh recuperar` |
-| Save a full backup | `sudo tonatiuh respaldar` |
-| Update to a new version | `sudo tonatiuh actualizar <new package folder>` |
-| Create another admin if you lost access | `sudo tonatiuh crear-admin <user>` |
+| Check that everything is fine (and see the one-time code) | `sudo tonatiuh status` |
+| See what happened to a service | `sudo tonatiuh logs <service>` |
+| Bring everything back up | `sudo tonatiuh recover` |
+| Save a full backup | `sudo tonatiuh backup` |
+| Update to a new version | `sudo tonatiuh update <new package folder>` |
+| Create another admin if you lost access | `sudo tonatiuh create-admin <user>` |
 
 ### Uninstall
 
 ```bash
-sudo tonatiuh desinstalar
+sudo tonatiuh uninstall
 ```
 
 It shows what it will undo and asks for confirmation. It removes exactly what the installation recorded and nothing you already had; if Tonatiuh installed the container engine and it holds nothing of yours, the engine goes too, and the network is left as it was, with no reboot. Your data stays in `/opt/tonatiuh`; to delete it as well:
 
 ```bash
-sudo tonatiuh desinstalar --borrar-datos
+sudo tonatiuh uninstall --delete-data
 ```
 
 ## Documentation

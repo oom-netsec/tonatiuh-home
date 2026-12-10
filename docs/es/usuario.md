@@ -2,7 +2,7 @@
 
 Tonatiuh es un panel para ver tu red de casa: qué aparatos están conectados, si hay internet y de quién fue la culpa cuando se cayó. Se abre desde el navegador de cualquier computadora, tableta o teléfono conectado a tu red.
 
-Este manual es para usarlo. Para instalarlo, lee [el manual de instalación](instalacion.md).
+Este manual es para usarlo. Para instalarlo, lee [el manual de instalación](instalacion.md). Para agregar tu router, tus switches, tus puntos de acceso, tus cámaras y otros aparatos con «Agregar aparato», mira [Aparatos que Tonatiuh lee](devices/README.md) (qué lee Tonatiuh de cada marca y hasta dónde se probó) y los [tutoriales](tutorials/README.md).
 
 > *English version: [docs/user.md](../user.md).*
 
@@ -41,7 +41,7 @@ Tonatiuh cifra la conexión con un certificado que genera tu propio servidor, no
 2. Busca la **huella SHA-256** del certificado de la autoridad (la «CA» de Tonatiuh).
 3. Compárala con la que mostró el asistente al terminar. Si son iguales, acepta y sigue. Si no, no escribas tu contraseña y revisa a qué dirección entraste.
 
-**Instalar la CA (opcional).** Si instalas el certificado de la CA de Tonatiuh en tu computadora o teléfono, el navegador deja de avisar. No es obligatorio: sin instalarlo, Tonatiuh funciona igual. La CA se baja de la página sin cifrar del servidor (`http://`, puerto 80); el manual de instalación tiene los pasos para cada sistema. Instálala solo en tus aparatos y solo si la huella coincide.
+**Instalar la CA (opcional).** Si instalas el certificado de la CA de Tonatiuh en tu computadora o teléfono, el navegador deja de avisar. No es obligatorio: sin instalarlo, Tonatiuh funciona igual. La CA se baja de la página sin cifrar del servidor (`http://`, puerto 80); el manual de instalación tiene [los pasos para cada sistema](instalacion.md#instalar-la-ca). Instálala solo en tus aparatos y solo si la huella coincide.
 
 ## 3. La portada y «En tu red»
 

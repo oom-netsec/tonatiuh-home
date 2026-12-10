@@ -10,7 +10,7 @@ Security problems are the exception: never in a public issue. See [SECURITY.md](
 
 | Folder | What lives there |
 |---|---|
-| `contrato/` | The OpenAPI contract: the single source of truth for the API |
+| `contract/` | The OpenAPI contract: the single source of truth for the API |
 | `backend/` | Go services (the core, the discoverer, the collector, the executor…) |
 | `frontend/` | The SvelteKit web app, its simulator and its browser tests |
 | `release/` | Container images, the installer and `tonatiuh` command (POSIX `sh`), the SD image, the test matrix and the laptop CI |
@@ -30,7 +30,7 @@ The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothin
 ## Build and run
 
 ```bash
-cd frontend && npm ci && npm run simular   # the simulator: the web app with sample data, no devices needed
+cd frontend && npm ci && npm run simulate  # the simulator: the web app with sample data, no devices needed
 ```
 
 ```bash
@@ -106,11 +106,11 @@ The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-
 - Contributions arrive only as pull requests, and they are merged with your authorship: with GitHub's *rebase* or *squash* buttons, or by a maintainer locally from the pull request's own commits. Merge commits are off in the repository.
 - One topic per pull request, with its tests and, if it changes what users see, the manuals in both languages (`docs/` and `docs/es/`).
 - User-facing text has an English and a Spanish version: the web app's dictionaries in `frontend/`, and `t "<es>" "<en>"` in the installer and the `tonatiuh` command.
-- If you change the API, change `contrato/` first; the backend and the frontend are generated from it and checked against it.
+- If you change the API, change `contract/` first; the backend and the frontend are generated from it and checked against it.
 
 ## For maintainers
 
-- Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_LISTA_NEGRA` for every commit, merge and push.
+- Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_BLOCKLIST` for every commit, merge and push.
 - Every commit made on your machine must have the maintainer identity as both author and committer: pre-commit checks it, and pre-push checks it again for anything that skipped pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
 - A pull request is merged with GitHub's *rebase* or *squash* button, or locally after `git fetch origin pull/N/head:refs/pull/N/head`: pre-push exempts only what `origin` already has and what is under `refs/pull/*`, so the contributor's commits go through the guardian with their authorship and are not taken for yours. Never re-commit a contributor's change under your identity, nor yours under theirs.
 

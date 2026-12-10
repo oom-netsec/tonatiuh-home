@@ -10,7 +10,7 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 
 | Carpeta | Qué hay |
 |---|---|
-| `contrato/` | El contrato OpenAPI: la única fuente de verdad de la API |
+| `contract/` | El contrato OpenAPI: la única fuente de verdad de la API |
 | `backend/` | Los servicios en Go (el núcleo, el descubridor, el recolector, el ejecutor…) |
 | `frontend/` | La aplicación web en SvelteKit, su simulador y sus pruebas en navegador |
 | `release/` | Las imágenes de contenedor, el instalador y el comando `tonatiuh` (POSIX `sh`), la imagen de SD, la matriz de pruebas y la CI en la laptop |
@@ -30,7 +30,7 @@ Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan na
 ## Compilar y correr
 
 ```bash
-cd frontend && npm ci && npm run simular   # el simulador: la aplicación web con datos de ejemplo, sin aparatos
+cd frontend && npm ci && npm run simulate  # el simulador: la aplicación web con datos de ejemplo, sin aparatos
 ```
 
 ```bash
@@ -106,11 +106,11 @@ Los ganchos de git de `.githooks/` (pre-commit, commit-msg, pre-merge-commit y p
 - Las contribuciones llegan solo como pull requests y se integran con tu autoría: con los botones *rebase* o *squash* de GitHub, o por un mantenedor en su equipo a partir de los commits del propio pull request. Los commits de merge están desactivados en el repositorio.
 - Un tema por pull request, con sus pruebas y, si cambia lo que ve la gente, los manuales en los dos idiomas (`docs/` y `docs/es/`).
 - Todo texto para el usuario tiene versión en inglés y en español: los diccionarios de la aplicación web en `frontend/`, y `t "<es>" "<en>"` en el instalador y el comando `tonatiuh`.
-- Si cambias la API, cambia primero `contrato/`; el backend y el frontend se generan de él y se comprueban contra él.
+- Si cambias la API, cambia primero `contract/`; el backend y el frontend se generan de él y se comprueban contra él.
 
 ## Para los mantenedores
 
-- Activa los ganchos (`git config core.hooksPath .githooks`) y exporta `TONATIUH_LISTA_NEGRA` en cada commit, merge y push.
+- Activa los ganchos (`git config core.hooksPath .githooks`) y exporta `TONATIUH_BLOCKLIST` en cada commit, merge y push.
 - Todo commit hecho en tu equipo debe tener la identidad del mantenedor como autor y como quien hace el commit: pre-commit lo revisa, y pre-push lo revisa otra vez para lo que se saltó pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
 - Un pull request se integra con el botón *rebase* o *squash* de GitHub, o en tu equipo después de `git fetch origin pull/N/head:refs/pull/N/head`: pre-push solo exime lo que `origin` ya tiene y lo que está en `refs/pull/*`, así que los commits de quien contribuye pasan por el guardián con su autoría y no se confunden con los tuyos. Nunca vuelvas a hacer el commit del cambio de alguien con tu identidad, ni el tuyo con la suya.
 

@@ -9,6 +9,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="docs/user.md">User guide</a> ·
+  <a href="docs/devices/README.md">Supported devices</a> ·
   <a href="README.es.md"><b>Español</b></a>
 </p>
 
@@ -23,7 +24,7 @@ Tonatiuh is a web page you open in the browser of your computer, tablet or phone
 - **"On your network", with nothing to configure.** From the first minute you see every device connected at home: its address, its manufacturer, whether it is online now and when it was last seen. New devices join your inventory only when you approve them.
 - **The health of your internet and your router.** Latency, loss and speed; if the router goes down, it tells you. A report of how long you were offline and **whose fault it was** (your ISP's or your home's), ready to print and send to your ISP.
 - **Your ONVIF and RTSP cameras** on one screen, with video off until you ask for it, to spare your network.
-- **"Add device", with *Test connection*.** For technicians: Cisco switches and Wi-Fi, TP-Link, Bambu 3D printers, IPP printers and computers with their MQTT agent. Enter its details, test that it reads, and save it; it starts working right away, with no restart.
+- **"Add device", with *Test connection*.** For technicians: Cisco switches and Wi-Fi, TP-Link, Bambu 3D printers, IPP printers and computers with their MQTT agent. Enter its details, test that it reads, and save it; it starts working right away, with no restart. Every brand and family it knows, and how far each was tested, is in [Supported devices](docs/devices/README.md).
 - **"Wall" with your own floor plan.** Upload your floor plan and place your devices on it, floor by floor, for a screen on the wall.
 - **Looking never changes anything.** Anything that does change a device (blocking someone from the Wi-Fi, turning a port off) asks for a **PIN** and goes into the **log**: who, when and what happened.
 
@@ -63,20 +64,20 @@ For a home, **1 GB of free memory and 2 GB of disk** are enough; everything toge
 
 ## Install
 
-Download `tonatiuh-0.3.1.tar.gz` and its checksum, `tonatiuh-0.3.1.tar.gz.sha256`, from the [Releases](../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
+Download `tonatiuh-0.4.0.tar.gz` and its checksum, `tonatiuh-0.4.0.tar.gz.sha256`, from the [Releases](../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
 
 ```bash
-sha256sum -c tonatiuh-0.3.1.tar.gz.sha256
+sha256sum -c tonatiuh-0.4.0.tar.gz.sha256
 ```
 
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.1.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](release/signing/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.4.0.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](release/signing/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.1.tar.gz.sig <tonatiuh-0.3.1.tar.gz
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
 ```
 
 With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to the package, `install.sh` checks it by itself; `--key <path>` gives it the key from elsewhere, and `--require-signature` makes it stop if the signature cannot be checked.
@@ -84,24 +85,26 @@ With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to t
 Unpack it and run the installer as root:
 
 ```bash
-tar xzf tonatiuh-0.3.1.tar.gz
+tar xzf tonatiuh-0.4.0.tar.gz
 ```
 
 ```bash
-sudo ./0.3.1/install.sh
+sudo ./0.4.0/install.sh
 ```
 
-It first detects your system and shows you **the plan, step by step**; then it asks before going on («¿Sigo?»). If you say no, it touches nothing. To see only the plan:
+It first detects your system and shows you **the plan, step by step**; then it asks before going on ("Continue?"). If you say no, it touches nothing. To see only the plan:
 
 ```bash
-sudo ./0.3.1/install.sh --plan
+sudo ./0.4.0/install.sh --plan
 ```
 
-Everything it installs lives in `/opt/tonatiuh`, and it records each thing it adds so it can remove it. If ports 80 or 443 are taken, it tells you beforehand and suggests others (`--https-port 8443 --http-port 8080`). The installer speaks Spanish for now; all its options are in the [installation guide](docs/installation.md).
+Everything it installs lives in `/opt/tonatiuh`, and it records each thing it adds so it can remove it. If ports 80 or 443 are taken, it tells you beforehand and suggests others (`--https-port 8443 --http-port 8080`). The installer speaks English, or Spanish if your `LANG` (or `LC_ALL`) starts with `es`; all its options are in the [installation guide](docs/installation.md).
+
+**Already on 0.3?** Don't reinstall: `tonatiuh update` moves your data to 0.4 and goes back to 0.3 by itself if anything fails. See [Updating from 0.3](docs/installation.md#updating-from-03).
 
 ### Raspberry Pi: the ready-made image
 
-Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.3.1-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal; it needs the internet once, to download the container engine. **Beta:** tested in parts (the image's contents and the first start on a real Pi), not yet written to a card end to end. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-primer-arranque.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-primer-arranque.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
+Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal; it needs the internet once, to download the container engine. **Beta:** tested in parts (the image's contents and the first start on a real Pi), not yet written to a card end to end. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
 
 ### First start
 
@@ -140,18 +143,20 @@ sudo tonatiuh uninstall --delete-data
 | | |
 |---|---|
 | [User guide](docs/user.md) | Every screen, with screenshots. |
+| [Supported devices](docs/devices/README.md) | Every brand and family «Add device» knows, what it reads and how far it was tested, with a guide for each. |
+| [Tutorials](docs/tutorials/README.md) | Short walk-throughs, from «Add device» to seeing data. |
 | [Connectors](docs/connectors.md) | Which devices it reads and how to add a new one. |
 | [Agents](docs/agents.md) | So your computers can tell Tonatiuh how they are doing. |
 | [Installation guide](docs/installation.md) | Options, backups, updates, uninstalling, troubleshooting and the Raspberry Pi image. |
 
 ## Status
 
-**0.3, public beta; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/release-notes.json`](release/release-notes.json).
+**0.4, public beta.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/release-notes.json`](release/release-notes.json).
 
 **Roadmap:**
 
-- **0.3 (this one):** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
-- **0.4:** the code itself in English (identifiers, API and contract), to make contributing easier.
+- **0.3:** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
+- **0.4 (this one):** everything in English (code, API, contract, the `tonatiuh` command and these docs), with the Spanish translation kept; a catalog of supported devices behind «Add device»; read-only connectors for more routers, firewalls and Wi-Fi controllers (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box and other TR-064 routers, Netgear Nighthawk and Orbi, and switches over SNMP).
 - **1.0:** the first stable release.
 
 ## Security

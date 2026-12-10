@@ -15,8 +15,8 @@
 ## Checklist
 
 - [ ] Every change comes with a test that fails without it.
-- [ ] `release/guardian/guardian.sh --arbol .` is clean: no real IP or MAC addresses, names, floor plans, keys or secrets (examples use `192.0.2.0/24` and `00:00:5E:00:53:xx`).
+- [ ] `release/guardian/guardian.sh --tree .` is clean: no real IP or MAC addresses, names, floor plans, keys or secrets (examples use `192.0.2.0/24` and `00:00:5E:00:53:xx`).
 - [ ] User-facing text is in English and Spanish.
 - [ ] If users see the change, the manuals are updated in `docs/` and `docs/es/`.
-- [ ] If the API changed, `contrato/` changed first.
+- [ ] If the API changed, `contract/` changed first.
 - [ ] Commit messages are in English.

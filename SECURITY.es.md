@@ -6,10 +6,10 @@
 
 | Versión | Soporte |
 |---|:-:|
-| 0.3.x | ✅ |
-| < 0.3 | ❌ |
+| 0.4.x | ✅ |
+| < 0.4 | ❌ |
 
-Los arreglos salen en la última versión 0.3.x. Para actualizar: `sudo tonatiuh update <paquete>`, o graba la imagen de SD nueva.
+Los arreglos salen en la última versión 0.4.x; la 0.3.x ya no recibe arreglos. Para actualizar: `sudo tonatiuh update <paquete>`, o graba la imagen de SD nueva; desde la 0.3, mira [Actualizar desde la 0.3](docs/es/instalacion.md#actualizar-desde-la-03).
 
 ## Cómo reportar una vulnerabilidad
 
@@ -31,7 +31,7 @@ No pongas datos de tu propia red: en los ejemplos usa las direcciones de documen
 
 - Acuse de recibo en **7 días** como máximo.
 - Una primera evaluación (si la reproducimos y qué tan grave es) en **14 días**.
-- El arreglo en una versión 0.3.x en cuanto esté listo, y un GitHub Security Advisory al publicarlo, con tu crédito si lo quieres.
+- El arreglo en una versión 0.4.x en cuanto esté listo, y un GitHub Security Advisory al publicarlo, con tu crédito si lo quieres.
 
 A Tonatiuh lo mantienen voluntarios: danos hasta **90 días** antes de publicarla; acordamos la fecha contigo.
 

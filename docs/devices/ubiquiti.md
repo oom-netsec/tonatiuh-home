@@ -43,7 +43,7 @@ EdgeSwitch and other standalone Ubiquiti switches (ES-…, EdgeSwitch…, USW-�
 3. Allow it only from Tonatiuh's address.
 4. In «Add device», fill in its address and the read-only user, then press «Test».
 
-Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
+Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128, or DES if you set **des** for a switch that offers no AES (Tonatiuh never falls back to DES on its own). Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
 
 ### What you see
 

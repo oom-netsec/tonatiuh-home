@@ -56,7 +56,7 @@ Switches Cisco Small Business y CBS (SG, CBS). Los lee el conector genérico **s
 3. Permítelo solo desde la dirección de Tonatiuh. Para v3, usa un perfil de acceso en **Security → Mgmt Access Method → Access Profiles** con una regla en **Profile Rules** que permita SNMP desde la dirección de Tonatiuh; un perfil activo descarta todo lo que no coincide, así que agrega antes una regla para el acceso web de tu propia computadora. Para una comunidad v2c, pon su **SNMP Management Station** en **User Defined** con la dirección de Tonatiuh (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021).
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
-Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
+Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128, o DES si pones **des** para un switch que no ofrece AES (Tonatiuh nunca cae a DES por su cuenta). Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
 
 ### Lo que ves
 

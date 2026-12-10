@@ -39,12 +39,12 @@ JetStream and Omada switches used standalone (T…G, TL-SG2, TL-SG3, TL-SX, SG2,
 
 ### Create the read-only user
 
-1. Turn on SNMP v3 with a read-only user (authPriv). In the web page, turn SNMP on and create a view that includes everything (**SNMP View Config**) in **MAINTENANCE → SNMP → Global Config**; then a group in **MAINTENANCE → SNMP → SNMP v3 → SNMP Group** with that view as **Read View**, no Write View and security level **AuthPriv**; then a user `tonatiuh-ro` in that group in **SNMP v3 → SNMP User** (per TP-Link docs for the «Configuring SNMP & RMON» guide, T1500G to T2600G models). That guide lists only DES for privacy, while Tonatiuh speaks AES 128: if your switch offers no AES, v3 with privacy will not work with Tonatiuh, so use step 2.
+1. Turn on SNMP v3 with a read-only user (authPriv). In the web page, turn SNMP on and create a view that includes everything (**SNMP View Config**) in **MAINTENANCE → SNMP → Global Config**; then a group in **MAINTENANCE → SNMP → SNMP v3 → SNMP Group** with that view as **Read View**, no Write View and security level **AuthPriv**; then a user `tonatiuh-ro` in that group in **SNMP v3 → SNMP User** (per TP-Link docs for the «Configuring SNMP & RMON» guide, T1500G to T2600G models). That guide lists only DES for privacy: on those models, create the v3 user with DES.
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
 3. Allow it only from Tonatiuh's address: in **SECURITY → Access Security → Access Control**, choose **IP-based** and add Tonatiuh's address with mask 255.255.255.255 and access interface **SNMP** (per TP-Link docs for the «Configuring Access Security» guide, T1500G to T2600G models). Only the addresses you add can then reach the switch, so also add your own computer for **HTTP**/**HTTPS** before turning it on.
-4. In «Add device», fill in its address and the read-only user, then press «Test».
+4. In «Add device», fill in its address and the read-only user, then press «Test». If the switch's v3 user uses DES, set its v3 privacy to **des** there.
 
-Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
+Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts. Privacy is AES 128 unless you set **des** for that switch; Tonatiuh never falls back to DES on its own. DES is weak, but still better than v2c's clear text, and Tonatiuh says so on that device. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
 
 ### What you see
 

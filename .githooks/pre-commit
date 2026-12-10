@@ -15,7 +15,7 @@ trap 'rm -rf "$tmp"' EXIT
 git checkout-index -a --prefix="$tmp/index/"
 # the blocklist is required (audit 0.3, G1): without it the house's data would not be looked for
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "pre-commit: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
-if ! "$g" --lista-negra "$TONATIUH_BLOCKLIST" --arbol "$tmp/index"; then
+if ! "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/index"; then
   echo "pre-commit: the guardian found the above; no commit made" >&2
   exit 1
 fi

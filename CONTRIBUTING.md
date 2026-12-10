@@ -66,19 +66,19 @@ Every change comes with a test that fails without it. If you fix a bug, add the 
 Tonatiuh runs in people's homes, so nothing personal may reach this repository: no real IP or MAC addresses, network names, people's or devices' names, floor plans, keys or certificates. `release/guardian/guardian.sh` looks for exactly that, and runs [gitleaks](https://github.com/gitleaks/gitleaks) (the version pinned in `release/tools/fetch.sh`) for secrets:
 
 ```bash
-release/guardian/guardian.sh --arbol .
+release/guardian/guardian.sh --tree .
 ```
 
-In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/allowlist.txt` and say why in the pull request.
+In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/allowlist.txt` (`network-file`) and say why in the pull request.
 
 The guardian also checks every commit of a pull request. Your own name and email are fine; when the guardian rejects something, it names the rule, never what matched:
 
 | Rule | What it means |
 |---|---|
-| `identidad-ia` | the author or committer is an AI assistant (its name, its vendor's noreply address, or its bot account) |
-| `identidad-lista-negra` | a word or field of the name or email is on the maintainers' private list of personal data |
-| `identidad-ip`, `identidad-mac` | the email carries a private IP or a MAC address (often a machine-generated `user@host` address: set `user.email`) |
-| `ia`, or `mensaje:…` with `lista-negra`, `ip-privada` or `mac` | the same in the commit message; an assistant's co-author trailer counts too |
+| `identity-ai` | the author or committer is an AI assistant (its name, its vendor's noreply address, or its bot account) |
+| `identity-blocklist` | a word or field of the name or email is on the maintainers' private list of personal data |
+| `identity-ip`, `identity-mac` | the email carries a private IP or a MAC address (often a machine-generated `user@host` address: set `user.email`) |
+| `ai`, or `message:…` with `blocklist`, `private-ip` or `mac` | the same in the commit message; an assistant's co-author trailer counts too |
 
 If you think a rejection is wrong, say so in the pull request; the maintainers can check it without you telling them anything private.
 

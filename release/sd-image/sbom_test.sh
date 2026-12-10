@@ -9,7 +9,7 @@ echo "Ciudad_Falsa" >"$tmp/blocklist"
 check() { # $1: the SBOM as JSON; exits 0 if the guardian (with the blocklist) finds nothing in it once filtered
   rm -rf "$tmp/a"; mkdir -p "$tmp/a"; printf '%s' "$1" >"$tmp/x.spdx.json"
   python3 -I "$R/release/sd-image/sbom-for-guardian.py" "$tmp/x.spdx.json" >"$tmp/a/x.spdx.txt" || return 2
-  ! "$R/release/guardian/guardian.sh" --lista-negra "$tmp/blocklist" --arbol "$tmp/a" 2>/dev/null | grep -q ':lista-negra'
+  ! "$R/release/guardian/guardian.sh" --blocklist "$tmp/blocklist" --tree "$tmp/a" 2>/dev/null | grep -q ':blocklist'
 }
 zone='{"name":"tonatiuh-producto/nucleo","packages":[{"name":"tzdata","versionInfo":"2026a"}],"files":[{"fileName":"usr/share/zoneinfo/America/Ciudad_Falsa"},{"fileName":"usr/share/zoneinfo/right/America/Ciudad_Falsa"},{"fileName":"usr/share/zoneinfo/posix/America/Ciudad_Falsa"}]}'
 check "$zone" && ok "the term in the zoneinfo catalog (and in right/ and posix/) passes" || fail "zoneinfo did not pass"

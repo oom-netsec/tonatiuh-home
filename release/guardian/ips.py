@@ -47,7 +47,7 @@ for f in sys.stdin.read().splitlines():
                 print(f"{f}:{i}:ip-v6:{m.group(1)}")
         for m in DASHED.finditer(l):
             if all(int(x) <= 255 for x in m.groups()) and private4(".".join(m.groups())):
-                print(f"{f}:{i}:ip-guiones:{m.group(0)}")
+                print(f"{f}:{i}:ip-dashes:{m.group(0)}")
         for m in HEX.finditer(l):
             if private4(int(m.group(1), 16)):
                 print(f"{f}:{i}:ip-hex:{m.group(0)}")

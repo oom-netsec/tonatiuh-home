@@ -1,61 +1,62 @@
 # What the guardian lets through. One line per rule: <type> <value>.
-#   red <cidr>            private IPs that may appear
-#   red-archivo <pattern> <cidr>  private IPs that may appear only in those files
-#   mac <mac>             MACs outside 00:00:5E:00:53 that may appear
-#   mac-archivo <pattern> files where MACs are not checked
-#   ip-archivo <pattern>  files where IPv6 and the unusual IPv4 forms are not checked (ips.py)
+#   network <cidr>               private IPs that may appear
+#   network-file <pattern> <cidr> private IPs that may appear only in those files
+#   mac <mac>                    MACs outside 00:00:5E:00:53 that may appear
+#   mac-file <pattern>           files where MACs are not checked
+#   ip-file <pattern>            files where IPv6 and the unusual IPv4 forms are not checked (ips.py)
 #   (in patterns, «*» does not cross folders and «**» does)
-#   binario <pattern>     binaries that may ship (always without EXIF or XMP)
-#   ia-archivo <pattern>  files where assistant mentions are not checked (only the guardian)
+#   binary <pattern>             binaries that may ship (always without EXIF or XMP)
+#   ai-file <pattern>            files where assistant mentions are not checked (only the guardian)
+# (their 0.3 names, red, red-archivo, mac-archivo, ip-archivo, binario and ia-archivo, are still read in trees and commits from before)
 
 # compose's internal network (RED_BASE, 172.31.250 by default) and the three bases of the parallel rehearsals
-red 172.31.250.0/23
-red 172.31.252.0/23
+network 172.31.250.0/23
+network 172.31.252.0/23
 
 # this file names private networks in order to allow them
-red-archivo release/guardian/allowlist.txt 0.0.0.0/0
-red-archivo release/guardian/ips.py 0.0.0.0/0
+network-file release/guardian/allowlist.txt 0.0.0.0/0
+network-file release/guardian/ips.py 0.0.0.0/0
 # the installer limits ports to the private networks (audit 0.3, I10): it names them
-red-archivo release/tonatiuh 10.0.0.0/8
-red-archivo release/tonatiuh 172.16.0.0/12
-red-archivo release/tonatiuh 192.168.0.0/16
-red-archivo release/tonatiuh 100.64.0.0/10
-red-archivo release/tonatiuh 169.254.0.0/16
+network-file release/tonatiuh 10.0.0.0/8
+network-file release/tonatiuh 172.16.0.0/12
+network-file release/tonatiuh 192.168.0.0/16
+network-file release/tonatiuh 100.64.0.0/10
+network-file release/tonatiuh 169.254.0.0/16
 # the gate counts CGNAT (Tailscale) as private, and its test, CI and status say so (audit 0.3)
-red-archivo release/images/edge/Caddyfile 100.64.0.0/10
-red-archivo release/tests/edge_test.py 100.64.0.0/10
-red-archivo release/ci/release.sh 100.64.0.0/10
-red-archivo docs/estado/release.md 100.64.0.0/10
+network-file release/images/edge/Caddyfile 100.64.0.0/10
+network-file release/tests/edge_test.py 100.64.0.0/10
+network-file release/ci/release.sh 100.64.0.0/10
+network-file docs/estado/release.md 100.64.0.0/10
 
 # generic private IPs in tests that need exactly that (is it private?, is it link-local?, Docker's bridge): each in its own file (audit 0.3)
-red-archivo backend/internal/ejecutor/release_test.go 10.0.0.0/30
-red-archivo backend/internal/inventario/ficha_test.go 10.0.0.0/30
-red-archivo backend/internal/modulos/casa/casa_test.go 10.0.0.0/30
-red-archivo backend/internal/modulos/red/red_test.go 10.0.0.0/30
-red-archivo backend/internal/servidor/servidor_test.go 10.0.0.0/30
-red-archivo backend/internal/servidor/servidor_test.go 10.0.5.0/24
-red-archivo backend/internal/servidor/camaras13_test.go 10.9.9.9/32
-red-archivo backend/internal/modulos/casa/casa_test.go 192.168.0.2/32
-red-archivo backend/internal/controlador/controlador_test.go 192.168.1.0/30
-red-archivo backend/internal/ejecutor/release_test.go 192.168.1.0/30
-red-archivo backend/internal/inventario/ficha_test.go 192.168.1.0/30
-red-archivo backend/internal/modulos/red/red_test.go 192.168.1.0/30
-red-archivo backend/internal/descubre/descubre_test.go 172.17.0.1/32
-red-archivo backend/internal/ejecutor/ejecutor_test.go 172.17.0.1/32
-red-archivo backend/internal/modulos/casa/casa_test.go 169.254.0.0/16
-red-archivo backend/internal/vivo/vivo_test.go 169.254.0.0/16
-red-archivo frontend/pruebas/** 10.0.0.1/32
-red-archivo frontend/pruebas/** 169.254.0.0/16
+network-file backend/internal/ejecutor/release_test.go 10.0.0.0/30
+network-file backend/internal/inventario/ficha_test.go 10.0.0.0/30
+network-file backend/internal/modulos/casa/casa_test.go 10.0.0.0/30
+network-file backend/internal/modulos/red/red_test.go 10.0.0.0/30
+network-file backend/internal/servidor/servidor_test.go 10.0.0.0/30
+network-file backend/internal/servidor/servidor_test.go 10.0.5.0/24
+network-file backend/internal/servidor/camaras13_test.go 10.9.9.9/32
+network-file backend/internal/modulos/casa/casa_test.go 192.168.0.2/32
+network-file backend/internal/controlador/controlador_test.go 192.168.1.0/30
+network-file backend/internal/ejecutor/release_test.go 192.168.1.0/30
+network-file backend/internal/inventario/ficha_test.go 192.168.1.0/30
+network-file backend/internal/modulos/red/red_test.go 192.168.1.0/30
+network-file backend/internal/descubre/descubre_test.go 172.17.0.1/32
+network-file backend/internal/ejecutor/ejecutor_test.go 172.17.0.1/32
+network-file backend/internal/modulos/casa/casa_test.go 169.254.0.0/16
+network-file backend/internal/vivo/vivo_test.go 169.254.0.0/16
+network-file frontend/pruebas/** 10.0.0.1/32
+network-file frontend/pruebas/** 169.254.0.0/16
 # 0.4: frontend/pruebas → frontend/tests (Frontend); both until the branches are merged, the old one also for history
-red-archivo frontend/tests/** 10.0.0.1/32
-red-archivo frontend/tests/** 169.254.0.0/16
+network-file frontend/tests/** 10.0.0.1/32
+network-file frontend/tests/** 169.254.0.0/16
 
 # the matrix: the simulated LAN inside each VM and QEMU's user-mode network (nothing from the house)
-red-archivo release/matrix/** 10.66.0.0/24
-red-archivo release/matrix/** 10.0.2.0/24
+network-file release/matrix/** 10.66.0.0/24
+network-file release/matrix/** 10.0.2.0/24
 # the vendor lab: the same simulated LAN and QEMU user network (release/lab/README.md)
-red-archivo release/lab/** 10.66.0.0/24
-red-archivo release/lab/** 10.0.2.0/24
+network-file release/lab/** 10.66.0.0/24
+network-file release/lab/** 10.0.2.0/24
 
 # MACs that belong to everyone and to no one
 mac ff:ff:ff:ff:ff:ff
@@ -67,18 +68,18 @@ mac 02:00:5e:00:53:02
 mac 00:11:22:33:44:55
 
 # the vendors' OUI file
-mac-archivo backend/internal/oui/**
+mac-file backend/internal/oui/**
 
-binario marca/*.png
-binario marca/*.ico
-binario frontend/static/**.png
-binario frontend/static/**.ico
-binario frontend/static/**.woff2
+binary marca/*.png
+binary marca/*.ico
+binary frontend/static/**.png
+binary frontend/static/**.ico
+binary frontend/static/**.woff2
 
 # manual screenshots: only from the simulator, with sample data (npm run capturas; docs/img: npm run capturas:lanzamiento)
-binario docs/screenshots/*.png
-binario docs/es/capturas/*.png
-binario docs/img/*.png
+binary docs/screenshots/*.png
+binary docs/es/capturas/*.png
+binary docs/img/*.png
 # where the screenshots lived until 0.3 (still in the history, which --rango checks)
-binario docs/capturas/*.png
-binario docs/capturas/en/*.png
+binary docs/capturas/*.png
+binary docs/capturas/en/*.png

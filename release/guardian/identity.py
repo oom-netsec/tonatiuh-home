@@ -4,7 +4,7 @@ are fine; an identity fails when it carries
 - an assistant's signature as a whole identity: its name, a vendor noreply address, or its bot on GitHub's noreply domain (a person
   named Jean-C[l]aude, or a domain that merely contains such a word, is fine);
 - a private IPv4 (dots or dashes, also inside a host name) outside the allowed networks, or a MAC outside 00:00:5E:00:53.
-Prints «<commit>:0:identidad-<rule>», never the matched term.
+Prints «<commit>:0:identity-<rule>», never the matched term.
 Usage: python3 -I identity.py <terms file or -> <allowed cidr,…> <allowed mac,…>  < lines «<commit><TAB><name> <<email>>»"""
 import ipaddress, re, sys, unicodedata
 
@@ -36,9 +36,9 @@ def rules(identity):
     name, email = (m.group(1), m.group(2)) if m else (identity, "")
     p = plain(identity)
     if any(r.search(p) for r in blocklist):
-        yield "lista-negra"
+        yield "blocklist"
     if AI_NAME.fullmatch(plain(name).strip()) or AI_EMAIL.fullmatch(plain(email).strip()):
-        yield "ia"
+        yield "ai"
     for g in IP.findall(identity):
         if all(int(o) <= 255 for o in g):
             ip = ipaddress.ip_address(".".join(str(int(o)) for o in g))
@@ -55,4 +55,4 @@ def rules(identity):
 for line in sys.stdin.read().splitlines():
     commit, _, identity = line.partition("\t")
     for r in sorted(set(rules(identity))):
-        print(f"{commit}:0:identidad-{r}")
+        print(f"{commit}:0:identity-{r}")

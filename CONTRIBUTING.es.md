@@ -66,19 +66,19 @@ Cada cambio trae una prueba que falla sin él. Si arreglas una falla, agrega la 
 Tonatiuh corre en casas de personas, así que nada personal puede llegar a este repositorio: ni IPs ni MACs reales, nombres de redes, de personas o de aparatos, planos, llaves ni certificados. `release/guardian/guardian.sh` busca justo eso, y corre [gitleaks](https://github.com/gitleaks/gitleaks) (la versión fijada en `release/tools/fetch.sh`) para los secretos:
 
 ```bash
-release/guardian/guardian.sh --arbol .
+release/guardian/guardian.sh --tree .
 ```
 
-En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/allowlist.txt` y explica por qué en el pull request.
+En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/allowlist.txt` (`network-file`) y explica por qué en el pull request.
 
 El guardián también revisa cada commit de un pull request. Tu propio nombre y correo están bien; cuando el guardián rechaza algo, dice la regla, nunca lo que coincidió:
 
 | Regla | Qué significa |
 |---|---|
-| `identidad-ia` | el autor o quien hace el commit es un asistente de IA (su nombre, la dirección noreply de su empresa o su cuenta bot) |
-| `identidad-lista-negra` | una palabra o un campo del nombre o del correo está en la lista privada de datos personales de los mantenedores |
-| `identidad-ip`, `identidad-mac` | el correo lleva una IP privada o una MAC (a menudo una dirección `usuario@equipo` que generó la máquina: configura `user.email`) |
-| `ia`, o `mensaje:…` con `lista-negra`, `ip-privada` o `mac` | lo mismo en el mensaje del commit; la línea de coautoría de un asistente también cuenta |
+| `identity-ai` | el autor o quien hace el commit es un asistente de IA (su nombre, la dirección noreply de su empresa o su cuenta bot) |
+| `identity-blocklist` | una palabra o un campo del nombre o del correo está en la lista privada de datos personales de los mantenedores |
+| `identity-ip`, `identity-mac` | el correo lleva una IP privada o una MAC (a menudo una dirección `usuario@equipo` que generó la máquina: configura `user.email`) |
+| `ai`, o `message:…` con `blocklist`, `private-ip` o `mac` | lo mismo en el mensaje del commit; la línea de coautoría de un asistente también cuenta |
 
 Si crees que un rechazo está mal, dilo en el pull request; los mantenedores pueden revisarlo sin que les cuentes nada privado.
 

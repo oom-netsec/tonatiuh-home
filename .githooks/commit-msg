@@ -7,6 +7,6 @@ TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the
 g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "commit-msg: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/m"; grep -v '^#' "$1" >"$tmp/m/mensaje" || true   # the file name «mensaje» is what findings print
-"$g" --lista-negra "$TONATIUH_BLOCKLIST" --arbol "$tmp/m" ||
+mkdir "$tmp/m"; grep -v '^#' "$1" >"$tmp/m/message" || true   # the file name «message» is what findings print
+"$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/m" ||
   { echo "commit-msg: the guardian found the above in the message; no commit made" >&2; exit 1; }

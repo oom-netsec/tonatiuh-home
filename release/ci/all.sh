@@ -2,8 +2,8 @@
 # The CI on the laptop (there is no paid CI): on a clean clone of the current commit, with its history; it stops at the first
 # failure and installs nothing global. Usage: all.sh [--lista]
 set -euo pipefail
-STEPS='guardian|.|release/guardian/guardian.sh --lista-negra "$TONATIUH_BLOCKLIST" --rango HEAD
-guardian|.|release/guardian/guardian.sh --lista-negra "$TONATIUH_BLOCKLIST" --arbol .
+STEPS='guardian|.|release/guardian/guardian.sh --blocklist "$TONATIUH_BLOCKLIST" --range HEAD
+guardian|.|release/guardian/guardian.sh --blocklist "$TONATIUH_BLOCKLIST" --tree .
 contract|release/contract|npm ci --no-fund
 contract|release/contract|npm test
 contract|release/contract|npm run generar
@@ -15,7 +15,7 @@ secrets|.|release/ci/secrets.sh'
 case "${1:-}" in --lista) echo "$STEPS"; exit;; '') ;; *) sed -n '2,3p' "$0" >&2; exit 2;; esac
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: TONATIUH_LISTA_NEGRA is an alias until 1.0
 # the blocklist is required: without it the house's data would not be looked for (audit 0.3, G1)
-[ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "all.sh is for maintainers: it needs their private blocklist (TONATIUH_BLOCKLIST=<readable file>). Contributors: run release/ci/backend.sh, release/ci/frontend.sh, release/ci/release.sh and release/guardian/guardian.sh --arbol . (see CONTRIBUTING.md)" >&2; exit 1; }
+[ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "all.sh is for maintainers: it needs their private blocklist (TONATIUH_BLOCKLIST=<readable file>). Contributors: run release/ci/backend.sh, release/ci/frontend.sh, release/ci/release.sh and release/guardian/guardian.sh --tree . (see CONTRIBUTING.md)" >&2; exit 1; }
 export TONATIUH_BLOCKLIST
 ROOT=$(readlink -f "$(dirname "$(readlink -f "$0")")/../.."); cd "$ROOT"
 # the hooks have to be on: without core.hooksPath a commit, a merge or a push skips the guardian (audit 0.3)

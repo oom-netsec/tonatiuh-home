@@ -70,7 +70,7 @@ func TestReadsStandardMIBs(t *testing.T) {
 	if m := x.Ports[0].MACs; len(m) != 2 || m[0].MAC != "00:00:5e:00:53:01" || len(x.Ports[1].MACs) != 0 {
 		t.Fatalf("learned only: %+v / %+v", m, x.Ports[1].MACs)
 	}
-	if nb := x.Ports[0].Neighbor; nb == nil || nb.Name != "ap-hall" || nb.Port != "eth0" || nb.Platform != "Made-up AP" {
+	if nb := x.Ports[0].Neighbor; nb == nil || nb.Via != "lldp" || nb.Name != "ap-hall" || nb.Port != "eth0" || nb.Platform != "Made-up AP" {
 		t.Fatalf("%+v", nb)
 	}
 	if p := x.Ports[0].PoE; p == nil || p.State != "delivering" || p.Class != 2 || x.Ports[1].PoE == nil || x.Ports[1].PoE.State != "searching" || x.Ports[2].PoE != nil {

@@ -66,3 +66,26 @@ func TestAboutGivesDocsAndReportLinks(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+// 0.4: a port's neighbour says how it was learned; a reading saved before 0.4 has no via, and it was CDP.
+func TestNeighborSaysVia(t *testing.T) {
+	b := newBench(t)
+	b.fill()
+	var p struct {
+		Port struct{ Neighbor *struct{ Via, Name string } }
+	}
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F5", role: "viewer"}, &p)
+	if n := p.Port.Neighbor; n == nil || n.Via != "cdp" || n.Name != "NORTE" {
+		t.Fatalf("%+v", n)
+	}
+}
+
+// Routers and controllers: none is compiled in yet, so there is nothing to list (never a made-up entry).
+func TestNetworkControllersEmptyUntilBuilt(t *testing.T) {
+	b := newBench(t)
+	var l []any
+	b.good(req{method: "GET", rpath: "/api/v1/network/controllers", role: "wall"}, &l)
+	if l == nil || len(l) != 0 {
+		t.Fatal(l)
+	}
+}

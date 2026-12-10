@@ -111,10 +111,10 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 			}
 		}
 	}
-	neighbors := map[int]*reading.CDPNeighbor{}
+	neighbors := map[int]*reading.PortNeighbor{}
 	for suf, name := range c[lldpRemName] {
 		if p := strings.Split(suf, "."); len(p) == 3 {
-			neighbors[bridge(p[1])] = &reading.CDPNeighbor{Name: name.Text, Port: c[lldpRemPort][suf].Text, Platform: c[lldpRemDesc][suf].Text}
+			neighbors[bridge(p[1])] = &reading.PortNeighbor{Via: "lldp", Name: name.Text, Port: c[lldpRemPort][suf].Text, Platform: c[lldpRemDesc][suf].Text}
 		} // shortcut: lldpLocPortNum read as the bridge port (true on the switches seen); map through lldpLocPortTable when one is not
 	}
 	poe := map[int]*reading.PoE{}

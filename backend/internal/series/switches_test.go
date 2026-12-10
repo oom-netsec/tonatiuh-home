@@ -46,11 +46,11 @@ func TestTwoSwitchesAApInTrunkAndLink(t *testing.T) {
 	s.Name(func(c string) string { return map[string]string{"sotano": "Sótano"}[c] })
 	pc, client := "00:00:5e:00:53:01", "00:00:5e:00:53:02"
 	s.Switch(t0, []reading.Port{
-		{Port: "Gi0/24", State: "up", Trunk: true, Neighbor: &reading.CDPNeighbor{Name: "sotano"}, MACs: []reading.MACPort{{MAC: pc}, {MAC: client}}},
-		{Port: "Gi0/5", State: "up", Trunk: true, Neighbor: &reading.CDPNeighbor{Name: "AP Norte"}, MACs: []reading.MACPort{{MAC: client}}},
+		{Port: "Gi0/24", State: "up", Trunk: true, Neighbor: &reading.PortNeighbor{Name: "sotano"}, MACs: []reading.MACPort{{MAC: pc}, {MAC: client}}},
+		{Port: "Gi0/5", State: "up", Trunk: true, Neighbor: &reading.PortNeighbor{Name: "AP Norte"}, MACs: []reading.MACPort{{MAC: client}}},
 	}, "", no)
 	s.Switch(t0, []reading.Port{
-		{Port: reading.InternalPort("sotano", "Gi0/1"), State: "up", Trunk: true, Neighbor: &reading.CDPNeighbor{Name: "switch"}, MACs: []reading.MACPort{{MAC: client}}},
+		{Port: reading.InternalPort("sotano", "Gi0/1"), State: "up", Trunk: true, Neighbor: &reading.PortNeighbor{Name: "switch"}, MACs: []reading.MACPort{{MAC: client}}},
 		{Port: reading.InternalPort("sotano", "Gi0/9"), State: "up", MACs: []reading.MACPort{{MAC: pc}}},
 	}, "", no)
 	v := s.SeenAll()

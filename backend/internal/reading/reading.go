@@ -200,24 +200,24 @@ type SwitchData struct {
 
 // Port is a physical switch port. Rates come from comparing with the previous reading; null if that can't be done.
 type Port struct {
-	Port        string       `json:"port"`
-	N           int          `json:"n"`
-	IfIndex     int          `json:"ifIndex,omitempty"` // the switch's (for the audit's SNMP views); 0 if unknown
-	Description string       `json:"description"`
-	State       string       `json:"state"` // arriba | abajo | apagado
-	Mbps        int          `json:"mbps"`
-	Duplex      string       `json:"duplex"`
-	VLAN        *int         `json:"vlan"`
-	Trunk       bool         `json:"trunk"`
-	InBps       *int64       `json:"inBps"`
-	OutBps      *int64       `json:"outBps"`
-	Errors      *int64       `json:"errors"`
-	Discards    *int64       `json:"discards"`
-	Seconds     float64      `json:"seconds"`
-	PoE         *PoE         `json:"poe"`
-	Neighbor    *CDPNeighbor `json:"neighbor"`
-	MACs        []MACPort    `json:"macs"`
-	ChangeAgoS  *int64       `json:"changedAgoS"`
+	Port        string        `json:"port"`
+	N           int           `json:"n"`
+	IfIndex     int           `json:"ifIndex,omitempty"` // the switch's (for the audit's SNMP views); 0 if unknown
+	Description string        `json:"description"`
+	State       string        `json:"state"` // arriba | abajo | apagado
+	Mbps        int           `json:"mbps"`
+	Duplex      string        `json:"duplex"`
+	VLAN        *int          `json:"vlan"`
+	Trunk       bool          `json:"trunk"`
+	InBps       *int64        `json:"inBps"`
+	OutBps      *int64        `json:"outBps"`
+	Errors      *int64        `json:"errors"`
+	Discards    *int64        `json:"discards"`
+	Seconds     float64       `json:"seconds"`
+	PoE         *PoE          `json:"poe"`
+	Neighbor    *PortNeighbor `json:"neighbor"`
+	MACs        []MACPort     `json:"macs"`
+	ChangeAgoS  *int64        `json:"changedAgoS"`
 }
 
 // PoE of a port.
@@ -227,8 +227,9 @@ type PoE struct {
 	Watts float64 `json:"watts"`
 }
 
-// CDPNeighbor is what the device on the other side announces.
-type CDPNeighbor struct {
+// PortNeighbor is what the device on the other side announces, by CDP or LLDP.
+type PortNeighbor struct {
+	Via      string `json:"via"` // cdp | lldp; a reading saved before 0.4 has none, and it was CDP
 	Name     string `json:"name"`
 	Port     string `json:"port"`
 	Platform string `json:"platform"`

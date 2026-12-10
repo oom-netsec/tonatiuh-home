@@ -49,6 +49,19 @@ func TestCatalogFollowsTheContract(t *testing.T) {
 			t.Errorf("%s is compiled in: take it out of upcoming", u)
 		}
 	}
+	var cy struct {
+		Upcoming yaml.Node `yaml:"upcoming"`
+	}
+	if b, err := os.ReadFile("../../../contract/connectors.yaml"); err != nil || yaml.Unmarshal(b, &cy) != nil {
+		t.Fatal(err)
+	}
+	var designed []string
+	for i := 0; i < len(cy.Upcoming.Content); i += 2 {
+		designed = append(designed, cy.Upcoming.Content[i].Value)
+	}
+	if !slices.Equal(designed, Upcoming()) {
+		t.Fatalf("connectors.yaml upcoming %v, devices.yaml %v", designed, Upcoming())
+	}
 	es := map[string]struct {
 		Text any `yaml:"text"`
 	}{}

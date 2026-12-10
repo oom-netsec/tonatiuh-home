@@ -35,3 +35,9 @@ func (s *Server) SupportedDevices(context.Context, api.SupportedDevicesRequestOb
 	}
 	return r, nil
 }
+
+// NetworkControllers: the latest reading of each router or controller connector with a block. None is compiled in yet (connectors.yaml,
+// upcoming): each one adds itself here when it is built.
+func (s *Server) NetworkControllers(context.Context, api.NetworkControllersRequestObject) (api.NetworkControllersResponseObject, error) {
+	return api.NetworkControllers200JSONResponse{}, nil
+}

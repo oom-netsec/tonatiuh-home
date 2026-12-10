@@ -7504,6 +7504,47 @@ Port names, AP names and device ids inside a key are data and stay as they are (
 
 Test files are named after what they test (`respaldar_test.sh` → `backup_test.sh`, `copiar_test.sh` → `archive_test.sh`). Local shell functions and variables are not interfaces: no rows.
 
+### Guardian interface (drafted by Release)
+
+What contributors see in CONTRIBUTING and in the guardian's output. The Spanish options stay as aliases until 1.0; trees and commits from before still use the old allowlist types (and file name), and the guardian reads them.
+
+| 0.3 | 0.4 |
+|---|---|
+| `--arbol` | `--tree` |
+| `--rango` | `--range` |
+| `--lista-negra` | `--blocklist` |
+
+Rule names it prints:
+
+| 0.3 | 0.4 |
+|---|---|
+| `ip-privada` | `private-ip` |
+| `ip-privada-en-binario` | `private-ip-in-binary` |
+| `mac` | `mac` (unchanged) |
+| `ia` | `ai` |
+| `lista-negra` | `blocklist` |
+| `lista-negra-base64` | `blocklist-base64` |
+| `lista-negra-nombre` | `blocklist-name` |
+| `binario` | `binary` |
+| `enlace` | `link` |
+| `exif` | `exif` (unchanged) |
+| `identidad-{ia,lista-negra,ip,mac}` | `identity-{ai,blocklist,ip,mac}` |
+| `gitleaks-falta` | `gitleaks-missing` |
+| `gitleaks-version`, `gitleaks-error` | unchanged |
+| `mensaje:` (output prefix) | `message:` |
+| `etiqueta:` (output prefix) | `tag:` |
+
+`allowlist.txt` rule types:
+
+| 0.3 | 0.4 |
+|---|---|
+| `red` | `network` |
+| `red-archivo` | `network-file` |
+| `mac-archivo` | `mac-file` |
+| `ip-archivo` | `ip-file` |
+| `binario` | `binary` |
+| `ia-archivo` | `ai-file` |
+
 ### Host names the CLI writes (drafted by Release)
 
 | Spanish | English |

@@ -25,7 +25,10 @@ func (s *Server) SupportedDevices(context.Context, api.SupportedDevicesRequestOb
 				Tonatiuh string                           `json:"tonatiuh"`
 			}{api.SupportedDeviceVerifiedLevel(v.Level), v.TestedOn, v.Tonatiuh}
 		}
-		t := texts.Texts{}
+		t := texts.Texts{"family": texts.T("device." + d.ID + ".family")}
+		if d.Brand == "any" { // a brand's name is not translated; «any» is
+			t = t.Con("brand", texts.T("device.brand.any"))
+		}
 		for part, l := range map[string][]string{"sees": d.Sees, "misses": d.Misses, "steps": d.Steps} {
 			for i := range l {
 				t = t.Con(fmt.Sprint(part, ".", i), texts.T(fmt.Sprint("device.", d.ID, ".", part, ".", i)))

@@ -89,6 +89,11 @@ func TestCatalogFollowsTheContract(t *testing.T) {
 				t.Errorf("%s: verified %+v", x.ID, *v)
 			}
 		}
+		k := "device." + x.ID + ".family" // the family is shown too: Spanish screens need its translation
+		keys[k] = true
+		if e, there := cat[k]; !there || e.Text != x.Family || es[k].Text == nil || es[k].Text == "" {
+			t.Errorf("%s: en.yaml must say %q and es.yaml its translation", k, x.Family)
+		}
 		for part, l := range map[string][]string{"sees": x.Sees, "misses": x.Misses, "steps": x.Steps} {
 			for i, en := range l {
 				k := fmt.Sprintf("device.%s.%s.%d", x.ID, part, i)
@@ -98,6 +103,10 @@ func TestCatalogFollowsTheContract(t *testing.T) {
 				}
 			}
 		}
+	}
+	keys["device.brand.any"] = true // «any» as a brand, translated
+	if e, there := cat["device.brand.any"]; !there || es["device.brand.any"].Text == nil || e.Text == "" {
+		t.Error("device.brand.any")
 	}
 	for k := range cat {
 		if strings.HasPrefix(k, "device.") && !keys[k] {

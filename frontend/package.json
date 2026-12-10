@@ -21,6 +21,7 @@
     "weigh": "node tools/weigh.mjs",
     "measure": "node tools/measure.mjs",
     "screenshots": "node tools/screenshots.mjs",
+    "screenshots:tutorials": "node tools/screenshots.mjs tutorials",
     "screenshots:launch": "node tools/launch-screenshots.mjs"
   },
   "devDependencies": {

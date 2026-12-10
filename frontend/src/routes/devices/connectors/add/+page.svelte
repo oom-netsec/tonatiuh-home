@@ -114,7 +114,7 @@
         </div>
       </section>
     {:else if step === 2 && type}
-      <h2 tabindex="-1" {@attach lands}>{title(type)}</h2>
+      <h2 tabindex="-1" {@attach lands}>{entry ? named(entry) : title(type)}</h2>
       {#if type.reachesInternet}<p class="warning-t row"><Icon n="warning" t={16} /> {tr('devices.oneGoesOutInternet')}</p>{/if}
       <form class="fields" onsubmit={(e) => e.preventDefault()}>
         {#each type.fields as c (c.name)}{@const f = failure(c.type, values[c.name] ?? '', c.optional)}

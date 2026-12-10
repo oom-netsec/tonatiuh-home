@@ -1,7 +1,7 @@
 #!/bin/bash
-# Busca secretos en TODO el historial. Un falso positivo real lleva su huella (atada a su commit)
-# en .gitleaksignore con su porqué, revisada en el PR.
+# Looks for secrets in the WHOLE history. A real false positive gets its fingerprint (tied to its commit)
+# in .gitleaksignore with its reason, reviewed in the PR.
 set -euo pipefail
-AQUI=$(dirname "$(readlink -f "$0")"); repo=$(readlink -f "${1:-$AQUI/../..}")
-[ "$(git -C "$repo" rev-parse --is-shallow-repository)" = false ] || { echo "historial incompleto: no se puede afirmar que no hay secretos"; exit 1; }
-"$("$AQUI/../tools/fetch.sh" gitleaks)" git --redact --no-banner --exit-code 1 --gitleaks-ignore-path "$repo" "$repo"
+HERE=$(dirname "$(readlink -f "$0")"); repo=$(readlink -f "${1:-$HERE/../..}")
+[ "$(git -C "$repo" rev-parse --is-shallow-repository)" = false ] || { echo "incomplete history: cannot claim there are no secrets"; exit 1; }
+"$("$HERE/../tools/fetch.sh" gitleaks)" git --redact --no-banner --exit-code 1 --gitleaks-ignore-path "$repo" "$repo"

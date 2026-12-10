@@ -1,25 +1,25 @@
-# Puerta de Tonatiuh. Viaja dentro de la imagen y Caddy lo adapta al arrancar con las variables del entorno (compose, tonatiuh.env).
+# Tonatiuh's edge. It travels inside the image and Caddy adapts it at startup with the environment variables (compose, tonatiuh.env).
 {
 	admin off
 	persist_config off
 	skip_install_trust
 	auto_https disable_redirects
-	default_sni {$IP_LAN} # quien entra por IP no manda nombre
+	default_sni {$IP_LAN} # whoever comes in by IP sends no name
 	storage file_system /data
 	grace_period 5s
 	log {
 		level WARN
-		# un error guarda la petición entera: ni el PIN ni la clave del video pueden quedar en el registro (la cookie ya la tapa Caddy)
+		# an error logs the whole request: neither the PIN nor the video key («clave») may stay in the log (Caddy already hides the cookie)
 		format filter {
 			wrap json
 			request>headers>X-Pin delete
 			request>uri query {
-				replace clave TAPADA
+				replace clave REDACTED
 			}
 		}
 	}
 	pki {
-		# CA local propia de cada instalación: Caddy la crea la primera vez en /data/pki/authorities/local (storage /data)
+		# each installation's own local CA: Caddy creates it the first time in /data/pki/authorities/local (storage /data)
 		ca local {
 			name Tonatiuh
 		}
@@ -37,7 +37,7 @@
 # The security headers of every answer of the site, errors included (audit 0.3). No HSTS on purpose: each installation has its own
 # local CA, so after a reinstall the browser would refuse to enter even accepting the warning; and it would force HTTPS on the port
 # that hands out the certificate (and on an IP it does not apply).
-(cabeceras) {
+(security_headers) {
 	header {
 		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		Cross-Origin-Opener-Policy same-origin
@@ -52,7 +52,7 @@
 	}
 }
 
-(sitio) {
+(site) {
 	tls {
 		issuer internal {
 			ca local
@@ -60,29 +60,29 @@
 		}
 	}
 
-	# Docker publica por delante del cortafuegos: aquí se repite que solo entran redes privadas (la LAN, la VPN del usuario y el puente;
-	# 100.64.0.0/10: Tailscale y otras VPN con direcciones CGNAT)
-	@ajeno not remote_ip private_ranges 100.64.0.0/10
+	# Docker publishes ahead of the firewall: here we repeat that only private networks get in (the LAN, the user's VPN and the bridge;
+	# 100.64.0.0/10: Tailscale and other VPNs with CGNAT addresses)
+	@outside not remote_ip private_ranges 100.64.0.0/10
 
-	# route: en el orden escrito. Sin él, Caddy reordena y el filtro de red quedaría después de todo
+	# route: in the written order. Without it, Caddy reorders and the network filter would end up after everything
 	route {
-		abort @ajeno
+		abort @outside
 
-		import cabeceras
+		import security_headers
 
 		handle /api/v1/* {
-			# importar acepta un archivo de hasta 8 MiB: ahí, 9 MiB para el archivo y su envoltura; lo demás, 4 MB
-			@importar path /api/v1/settings/import /api/v1/settings/import/*
-			@resto not path /api/v1/settings/import /api/v1/settings/import/*
-			request_body @importar {
+			# import accepts a file of up to 8 MiB: there, 9 MiB for the file and its wrapping; everything else, 4 MB
+			@import path /api/v1/settings/import /api/v1/settings/import/*
+			@other not path /api/v1/settings/import /api/v1/settings/import/*
+			request_body @import {
 				max_size 9MiB
 			}
-			request_body @resto {
+			request_body @other {
 				max_size 4MB
 			}
 			header ?Cache-Control no-store
 			reverse_proxy core:8080 {
-				# SSE: cada evento sale al momento y sin tope de duración
+				# SSE: each event goes out right away, with no duration limit
 				flush_interval -1
 				transport http {
 					dial_timeout 3s
@@ -91,14 +91,14 @@
 			}
 		}
 
-		# Video: solo estas dos rutas de go2rtc, solo con permiso del núcleo y solo con un nombre de cámara.
-		# Lo demás de su API sabe contraseñas o crea flujos; y «src» con una URL haría que go2rtc la abriera.
-		@flujo {
+		# Video: only these two go2rtc routes, only with the core's permission and only with a camera name.
+		# The rest of its API knows passwords or creates streams; and «src» with a URL would make go2rtc open it.
+		@stream {
 			path /video/ws /video/mse /video/webrtc
 			method GET POST
 			vars_regexp {query.src} ^[a-z0-9_-]{1,64}$
 		}
-		handle @flujo {
+		handle @stream {
 			request_body {
 				max_size 64KB
 			}
@@ -107,14 +107,14 @@
 				forward_auth core:8080 {
 					uri /internal/video
 				}
-				# el mismo WebSocket sirve para WebRTC y MSE; solo pasa «src», ya revisado
+				# the same WebSocket serves WebRTC and MSE; only «src» goes through, already checked
 				@ws path /video/ws /video/mse
 				rewrite @ws /api/ws?src={query.src}
 				rewrite /video/webrtc /api/webrtc?src={query.src}
 				reverse_proxy unix//run/video/go2rtc.sock {
 					header_up -Cookie
 					header_up -Authorization
-					# al abrir se comprueba el permiso; a las 12 h (una sesión sin uso) se corta y la interfaz vuelve a pedirlo
+					# permission is checked on opening; at 12 h (an idle session) it is cut and the interface asks again
 				stream_timeout 12h
 					flush_interval -1
 				}
@@ -133,8 +133,8 @@
 		}
 		handle {
 			root * /sitio
-			@metodo not method GET HEAD
-			respond @metodo 405
+			@bad_method not method GET HEAD
+			respond @bad_method 405
 			header Cache-Control no-cache
 			try_files {path} /index.html
 			file_server {
@@ -144,27 +144,27 @@
 	}
 
 	handle_errors {
-		import cabeceras
+		import security_headers
 		respond "{err.status_code}"
 	}
 }
 
 https://{$IP_LAN}:8443, https://{$NAME}:8443 {
-	import sitio
+	import site
 }
 
-# Sin cifrar: solo la CA, cómo instalarla y un empujón a HTTPS. Nada de cookies ni API.
+# Unencrypted: only the CA, how to install it and a push to HTTPS. No cookies, no API.
 http://:8081 {
 	@health {
 		path /health
 		remote_ip 127.0.0.1
 	}
-	@ajeno not remote_ip private_ranges 100.64.0.0/10
-	@nombre host {$NAME}
+	@outside not remote_ip private_ranges 100.64.0.0/10
+	@by_name host {$NAME}
 
 	route {
 		respond @health 200
-		abort @ajeno
+		abort @outside
 		header {
 			Content-Security-Policy "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 			Referrer-Policy no-referrer
@@ -186,7 +186,7 @@ http://:8081 {
 			try_files {path} /index.html
 			file_server
 		}
-		redir @nombre https://{$NAME}{$HTTPS_COLON}{uri} 302
+		redir @by_name https://{$NAME}{$HTTPS_COLON}{uri} 302
 		redir https://{$IP_LAN}{$HTTPS_COLON}{uri} 302
 	}
 }

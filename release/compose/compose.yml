@@ -1,7 +1,7 @@
 # Tonatiuh. Installed by install.sh with the environment file it writes (tonatiuh.env); checked by release/tests/policy.py.
 # Everything lives under TONATIUH_ROOT (/opt/tonatiuh by default), on its own networks.
 # Ports with an explicit 0.0.0.0: IPv4 only (nothing is left open on a public IPv6). The engine publishes ahead of the firewall:
-# that is why the edge repeats the network filter (Caddyfile, @ajeno).
+# that is why the edge repeats the network filter (Caddyfile, @outside).
 # Discovery is the only one on the host network, with no capabilities like the rest (design §7): it sees the LAN without a switch or controller and hands it over a socket.
 name: tonatiuh-product
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# ¿El contrato genera código que compila? Todo a un temporal: cada sesión genera el suyo en su carpeta.
+# Does the contract generate code that compiles? Everything goes to a temporary folder: each session generates its own.
 set -euo pipefail
 cd "$(dirname "$0")"; T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 npx openapi-typescript ../../contrato/openapi.yaml -o "$T/api.ts" >/dev/null && npx tsc --noEmit --strict --target es2022 "$T/api.ts" && echo "  ✓ TypeScript"

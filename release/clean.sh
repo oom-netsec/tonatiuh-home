@@ -1,60 +1,63 @@
 #!/bin/bash
-# En lo que se publica no va nada de la laptop que lo armó: ni su $HOME, ni su usuario, ni su nombre de equipo, ni rutas de
-# construcción (la caché de tonatiuh-producto, los temporales de construir). Se busca en todas las vías: el contenido de cada
-# archivo, los tar también en crudo (sus cabeceras traen uname y gname), los nombres de archivos y carpetas, el destino de cada
-# enlace, y dentro de tar, gzip, xz, zstd, bzip2 y zip a cualquier profundidad (las imágenes van como tar → tar.gz → tar de capas).
-# Falla cerrado: lo que no puede leer o abrir, y un comprimido que no conoce, es rojo.
-# Uso: clean.sh <carpeta o archivo>   Sale 0 si está limpio; si no, dice dónde (archivo!dentro!del!tar).
-# Solo en las pruebas (con TONATIUH_PRUEBA=1): TONATIUH_PRIVADOS="<términos>" en lugar de los de esta laptop.
+# Nothing from the laptop that built it goes into what is published: not its $HOME, its user, its host name, nor build paths
+# (the tonatiuh-producto cache, the build temporaries). It looks everywhere: the content of each file, tars also raw (their
+# headers carry uname and gname), the names of files and folders, the target of each link, and inside tar, gzip, xz, zstd,
+# bzip2 and zip at any depth (the images go as tar → tar.gz → tar of layers).
+# Fails closed: what it cannot read or open, and a compressed format it does not know, is red.
+# Usage: clean.sh <folder or file>   Exits 0 if clean; otherwise says where (file!inside!the!tar).
+# Only in the tests (with TONATIUH_TEST=1): TONATIUH_PRIVATE_TERMS="<terms>" instead of this laptop's.
+# (TONATIUH_PRUEBA and TONATIUH_PRIVADOS, the old names, still work.)
 set -uo pipefail
 export LC_ALL=C
-objetivo=${1:?uso: clean.sh <carpeta o archivo>}
+target=${1:?usage: clean.sh <folder or file>}
 tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
-if [ "${TONATIUH_PRUEBA:-}" = 1 ] && [ -n "${TONATIUH_PRIVADOS:-}" ]; then printf '%s\n' $TONATIUH_PRIVADOS >"$tmp/terminos"
+test_mode=${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}; private_terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}
+if [ "$test_mode" = 1 ] && [ -n "$private_terms" ]; then printf '%s\n' $private_terms >"$tmp/terms"
 else
-  { echo "$HOME"; id -un; h=$(hostname 2>/dev/null); case $h in '' | localhost*) ;; *) echo "$h"; echo "${h%%.*}" ;; esac; } | sort -u >"$tmp/terminos"
+  { echo "$HOME"; id -un; h=$(hostname 2>/dev/null); case $h in '' | localhost*) ;; *) echo "$h"; echo "${h%%.*}" ;; esac; } | sort -u >"$tmp/terms"
 fi
-printf '%s\n' ".cache/tonatiuh-producto" "/tmp/construir." >>"$tmp/terminos"
-sucio=0
-rojo() { echo "  ✗ $1"; sucio=1; }
-trae() { grep -qiF -f "$tmp/terminos"; }   # lee la entrada estándar
-# tipo <archivo>: por sus primeros bytes (no por la extensión)
-tipo() {
+# the cache folder and build.sh's temporary folder (their names on disk)
+printf '%s\n' ".cache/tonatiuh-producto" "/tmp/construir." >>"$tmp/terms"
+dirty=0
+red() { echo "  ✗ $1"; dirty=1; }
+carries() { grep -qiF -f "$tmp/terms"; }   # reads standard input
+# kind <file>: by its first bytes (not by the extension)
+kind() {
   local m; m=$(od -An -tx1 -N6 "$1" 2>/dev/null | tr -d ' \n')
   case $m in
     1f8b*) echo gz ;; fd377a585a00) echo xz ;; 28b52ffd*) echo zst ;; 425a68*) echo bz2 ;; 504b0304* | 504b0506*) echo zip ;;
-    377abcaf271c | 04224d18* | 5d00000* | 1f9d* | 1fa0* | 4c5a4950*) echo desconocido ;;   # 7z, lz4, lzma, compress, lzip
-    *) [ "$(od -An -c -j257 -N5 "$1" 2>/dev/null | tr -d ' ')" = ustar ] && echo tar || echo otro ;;
+    377abcaf271c | 04224d18* | 5d00000* | 1f9d* | 1fa0* | 4c5a4950*) echo unknown ;;   # 7z, lz4, lzma, compress, lzip
+    *) [ "$(od -An -c -j257 -N5 "$1" 2>/dev/null | tr -d ' ')" = ustar ] && echo tar || echo other ;;
   esac
 }
-# revisar <ruta> <nombre para el reporte> <profundidad>
-revisar() {
-  local f=$1 nombre=$2 n=$3 d t
-  printf '%s\n' "${nombre##*!}" | trae && rojo "$nombre: el nombre trae algo de la laptop"
-  if [ -L "$f" ]; then readlink "$f" | trae && rojo "$nombre: el destino del enlace trae algo de la laptop"; return; fi
+# check <path> <name for the report> <depth>
+check() {
+  local f=$1 name=$2 n=$3 d t
+  printf '%s\n' "${name##*!}" | carries && red "$name: the name carries something from the laptop"
+  if [ -L "$f" ]; then readlink "$f" | carries && red "$name: the link target carries something from the laptop"; return; fi
   [ -f "$f" ] || return 0
-  [ -r "$f" ] || { rojo "$nombre: no se puede leer"; return; }
-  t=$(tipo "$f")
+  [ -r "$f" ] || { red "$name: cannot be read"; return; }
+  t=$(kind "$f")
   case $t in
     gz | xz | zst | bz2 | zip | tar)
-      [ "$n" -lt 12 ] || { rojo "$nombre: demasiado anidado para revisarlo"; return; }   # el paquete real llega a ~9 (cada descompresión cuenta)
+      [ "$n" -lt 12 ] || { red "$name: nested too deep to check"; return; }   # the real package reaches ~9 (each decompression counts)
       d=$(mktemp -d "$tmp/t.XXXXXX")
       case $t in
         gz) gzip -dc "$f" >"$d/x" ;; xz) xz -dc "$f" >"$d/x" ;; zst) zstd -qdc "$f" >"$d/x" ;; bz2) bzip2 -dc "$f" >"$d/x" ;;
-        zip) unzip -qq "$f" -d "$d" ;; tar) trae <"$f" && rojo "$nombre: el tar trae algo de la laptop (contenido o cabeceras)"
+        zip) unzip -qq "$f" -d "$d" ;; tar) carries <"$f" && red "$name: the tar carries something from the laptop (content or headers)"
           tar -xf "$f" -C "$d" --no-same-owner ;;
-      esac 2>/dev/null || { rojo "$nombre: no se pudo abrir"; rm -rf "$d"; return; }
-      chmod -R u+rwX "$d" 2>/dev/null   # lo de dentro se lee aunque venga sin permisos (modo 000)
-      if [ -f "$d/x" ]; then revisar "$d/x" "$nombre!(${t})" $((n + 1))
-      else while IFS= read -r -d '' x; do revisar "$x" "$nombre!${x#"$d"/}" $((n + 1)); done < <(find "$d" -mindepth 1 -print0); fi
+      esac 2>/dev/null || { red "$name: could not be opened"; rm -rf "$d"; return; }
+      chmod -R u+rwX "$d" 2>/dev/null   # what is inside gets read even if it comes without permissions (mode 000)
+      if [ -f "$d/x" ]; then check "$d/x" "$name!(${t})" $((n + 1))
+      else while IFS= read -r -d '' x; do check "$x" "$name!${x#"$d"/}" $((n + 1)); done < <(find "$d" -mindepth 1 -print0); fi
       rm -rf "$d" ;;
-    desconocido) rojo "$nombre: un comprimido que no sé abrir" ;;
-    *) # con nombre de comprimido pero sin serlo: no se sabe qué es
-      case $(printf '%s' "$f" | tr 'A-Z' 'a-z') in *.tar | *.tgz | *.gz | *.xz | *.zst | *.bz2 | *.zip) rojo "$nombre: no se pudo abrir (no es lo que dice su nombre)"; return ;; esac
-      grep -qaiF -f "$tmp/terminos" "$f"; case $? in 0) rojo "$nombre: trae algo de la laptop o una ruta de construcción" ;; 1) ;; *) rojo "$nombre: no se pudo leer" ;; esac ;;
+    unknown) red "$name: a compressed format it cannot open" ;;
+    *) # named like a compressed file but it is not one: there is no telling what it is
+      case $(printf '%s' "$f" | tr 'A-Z' 'a-z') in *.tar | *.tgz | *.gz | *.xz | *.zst | *.bz2 | *.zip) red "$name: could not be opened (it is not what its name says)"; return ;; esac
+      grep -qaiF -f "$tmp/terms" "$f"; case $? in 0) red "$name: carries something from the laptop or a build path" ;; 1) ;; *) red "$name: could not be read" ;; esac ;;
   esac
 }
-if [ -d "$objetivo" ]; then
-  while IFS= read -r -d '' x; do revisar "$x" "${x#"$objetivo"/}" 0; done < <(find "$objetivo" -mindepth 1 -print0)
-else revisar "$objetivo" "$(basename "$objetivo")" 0; fi
-exit "$sucio"
+if [ -d "$target" ]; then
+  while IFS= read -r -d '' x; do check "$x" "${x#"$target"/}" 0; done < <(find "$target" -mindepth 1 -print0)
+else check "$target" "$(basename "$target")" 0; fi
+exit "$dirty"

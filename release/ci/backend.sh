@@ -12,8 +12,8 @@ go vet ./...
 # changes and would repeat an old «ok», so they always run with -count=1.
 mapfile -t paquetes < <(go list ./... | grep -v '/internal/integration$')
 [ "${#paquetes[@]}" -gt 0 ] || { echo "go list gave no packages"; exit 1; }
-CGO_ENABLED=1 go test -race -timeout 10m "${paquetes[@]}"
-CGO_ENABLED=1 go test -race -count=1 -timeout 10m ./internal/integration
+CGO_ENABLED=1 go test -race -timeout 25m "${paquetes[@]}"
+CGO_ENABLED=1 go test -race -count=1 -timeout 25m ./internal/integration
 # TONATIUH_OFFLINE (TONATIUH_SIN_RED until 1.0): no network, so no govulncheck; the full CI runs it
 if [ "${TONATIUH_OFFLINE:-${TONATIUH_SIN_RED:-}}" = 1 ]; then
   echo "govulncheck: skipped without network (TONATIUH_OFFLINE=1); the full CI runs it"

@@ -2,27 +2,27 @@
 # fetch.sh with a fake curl: a pinned SHA-256 (images.sha256, versioned) wins over what the server says; a cached image is
 # checked against it every time; the pinned entry is never overwritten by a different sum (audit 0.3, G11).
 set -u
-R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; fallos=0
-bien() { echo "  ✓ $1"; }; mal() { echo "  ✗ $1"; fallos=$((fallos + 1)); }
-echo "traer"
-m=$tmp/m; mkdir -p "$m" "$tmp/bin" "$tmp/casa"; cp "$R/release/matrix/fetch.sh" "$m/"
-echo "celda1 https://imagenes.invalid/d/uno.qcow2" >"$m/cells.txt"
-echo "imagen buena" >"$tmp/buena"; buena=$(sha256sum "$tmp/buena" | cut -d' ' -f1)
-echo "imagen otra" >"$tmp/otra"
-# curl de mentira: el servidor da $tmp/sirve y publica su suma (la que sea: un servidor comprometido miente)
+R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; failures=0
+ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
+echo "fetch"
+m=$tmp/m; mkdir -p "$m" "$tmp/bin" "$tmp/home"; cp "$R/release/matrix/fetch.sh" "$m/"
+echo "cell1 https://images.invalid/d/one.qcow2" >"$m/cells.txt"
+echo "good image" >"$tmp/good"; good=$(sha256sum "$tmp/good" | cut -d' ' -f1)
+echo "other image" >"$tmp/other"
+# fake curl: the server serves $tmp/served and publishes its sum (whatever it is: a compromised server lies)
 cat >"$tmp/bin/curl" <<C
 #!/bin/bash
 o=; u=; while [ \$# -gt 0 ]; do case \$1 in -o) o=\$2; shift;; http*) u=\$1;; esac; shift; done
-case \$u in *.sha256) sha256sum "$tmp/sirve" | cut -d' ' -f1;; *SUMS|*CHECKSUM|*/) exit 22;; *) cp "$tmp/sirve" "\$o";; esac
+case \$u in *.sha256) sha256sum "$tmp/served" | cut -d' ' -f1;; *SUMS|*CHECKSUM|*/) exit 22;; *) cp "$tmp/served" "\$o";; esac
 C
 chmod +x "$tmp/bin/curl"
-traer() { env HOME="$tmp/casa" PATH="$tmp/bin:$PATH" "$m/fetch.sh" >"$tmp/s" 2>&1; }
-# fijada a la buena; el servidor da otra (y su suma): no se acepta y no se reescribe lo fijado
-echo "$buena celda1 https://imagenes.invalid/d/uno.qcow2" >"$m/images.sha256"; cp "$tmp/otra" "$tmp/sirve"
-traer && mal "a different image than the pinned one was accepted" || bien "a download that does not match the pinned sum is refused"
-grep -q "^$buena celda1 " "$m/images.sha256" && bien "the pinned sum is not overwritten" || mal "the pinned sum changed: $(cat "$m/images.sha256")"
-# la buena, bajada y fijada; luego alguien cambia la de la caché: se vuelve a comprobar
-cp "$tmp/buena" "$tmp/sirve"; traer && bien "the pinned image is accepted" || mal "the pinned image was refused: $(tail -1 "$tmp/s")"
-echo "cambiada" >"$tmp/casa/.cache/tonatiuh-producto/vm/celda1.qcow2"; cp "$tmp/otra" "$tmp/sirve"
-traer && mal "a changed cached image was accepted" || bien "a cached image is checked against the pinned sum every time"
-exit "$fallos"
+fetch() { env HOME="$tmp/home" PATH="$tmp/bin:$PATH" "$m/fetch.sh" >"$tmp/s" 2>&1; }
+# pinned to the good one; the server serves another (and its sum): it is not accepted and the pin is not rewritten
+echo "$good cell1 https://images.invalid/d/one.qcow2" >"$m/images.sha256"; cp "$tmp/other" "$tmp/served"
+fetch && fail "a different image than the pinned one was accepted" || ok "a download that does not match the pinned sum is refused"
+grep -q "^$good cell1 " "$m/images.sha256" && ok "the pinned sum is not overwritten" || fail "the pinned sum changed: $(cat "$m/images.sha256")"
+# the good one, downloaded and pinned; then someone changes the cached one: it is checked again
+cp "$tmp/good" "$tmp/served"; fetch && ok "the pinned image is accepted" || fail "the pinned image was refused: $(tail -1 "$tmp/s")"
+echo "changed" >"$tmp/home/.cache/tonatiuh-producto/vm/cell1.qcow2"; cp "$tmp/other" "$tmp/served"
+fetch && fail "a changed cached image was accepted" || ok "a cached image is checked against the pinned sum every time"
+exit "$failures"

@@ -1,35 +1,36 @@
 #!/bin/bash
-# Una celda de la matriz: una VM desechable de esa distro (QEMU, red aislada: sin la LAN de la casa; a internet solo por proxy.py),
-# con la LAN simulada dentro (simulated-lan.sh). Humo: instalar, portada, reclamar con el código, «En tu red» con los simulados,
-# reiniciar y que todo vuelva, desinstalar sin dejar nada. Se detiene en la primera roja y deja el diagnóstico.
-# Uso: cell.sh <celda> <tonatiuh-<versión>.tar.gz>     (la imagen base sale de fetch.sh)
+# One cell of the matrix: a disposable VM of that distro (QEMU, isolated network: no home LAN; internet only through proxy.py),
+# with the simulated LAN inside (simulated-lan.sh). Smoke test: install, home page, claim with the code, «En tu red» with the
+# simulated devices, reboot and have everything come back, uninstall leaving nothing. Stops at the first failure and leaves the diagnostics.
+# Usage: cell.sh <cell> <tonatiuh-<version>.tar.gz>     (the base image comes from fetch.sh)
 set -uo pipefail
-aqui=$(cd "$(dirname "$0")" && pwd)
-celda=${1:?uso: cell.sh <celda> <paquete.tar.gz>}; paquete=$(readlink -f "${2:?uso: cell.sh <celda> <paquete.tar.gz>}")
+here=$(cd "$(dirname "$0")" && pwd)
+cell=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
 vm=$HOME/.cache/tonatiuh-producto/vm
-url=$(awk -v c="$celda" '$1 == c { print $2 }' "$aqui/cells.txt")
-[ -n "$url" ] || { echo "celda desconocida: $celda" >&2; exit 2; }
-base=$vm/$celda.${url##*.}
-[ -f "$base" ] || { echo "falta la imagen de $celda: release/matrix/fetch.sh $celda" >&2; exit 2; }
-arq=${celda##*-}
-T=$vm/corrida/$celda; rm -rf "$T"; mkdir -p "$T"
-v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
-libre() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
-PSSH=$(libre) PWEB=$(libre) PPROXY=$(libre)
-paso=0
-# bien <paso> <evidencia>: el paso queda en pasos.tsv con su evidencia; sin evidencia no es verde (matrix.sh lo revisa)
-bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "${2:-}" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: ${2:-}"; }
-rojo() { echo "  ✗ $celda: $1 (diagnóstico en $T)"; diagnostico; exit 1; }
+url=$(awk -v c="$cell" '$1 == c { print $2 }' "$here/cells.txt")
+[ -n "$url" ] || { echo "unknown cell: $cell" >&2; exit 2; }
+base=$vm/$cell.${url##*.}
+[ -f "$base" ] || { echo "the image for $cell is missing: release/matrix/fetch.sh $cell" >&2; exit 2; }
+arch=${cell##*-}
+T=$vm/corrida/$cell; rm -rf "$T"; mkdir -p "$T"
+v=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^version=//p')
+free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+PSSH=$(free_port) PWEB=$(free_port) PPROXY=$(free_port)
+step=0
+# ok <step> <evidence>: the step goes into pasos.tsv with its evidence; without evidence it is not green (matrix.sh checks it)
+ok() { step=$((step + 1)); printf '%s\t%s\t%s\n' "$step" "$1" "${2:-}" >>"$T/pasos.tsv"; echo "  ✓ $cell $step. $1: ${2:-}"; }
+fail() { echo "  ✗ $cell: $1 (diagnostics in $T)"; diagnose; exit 1; }
 
-python3 -I "$aqui/proxy.py" "$PPROXY" </dev/null >/dev/null 2>"$T/proxy.log" & proxy=$!   # sin heredar la salida: con MANTENER=1 la tubería de quien llama se cerraría nunca
-# MANTENER=1: si la celda sale roja, la VM y su proxy se quedan encendidos para mirar dentro (dice cómo entrar)
-fin() {
-  if [ "${MANTENER:-}" = 1 ] && [ "${verde:-}" != 1 ]; then echo "  VM encendida: ssh -i $T/llave -p $PSSH root@127.0.0.1 (apagar: kill $(cat "$T/qemu.pid") $proxy)"; return; fi
+KEEP=${KEEP:-${MANTENER:-}}   # MANTENER: the old name, still accepted
+python3 -I "$here/proxy.py" "$PPROXY" </dev/null >/dev/null 2>"$T/proxy.log" & proxy=$!   # output not inherited: with KEEP=1 the caller's pipe would never close
+# KEEP=1: if the cell fails, the VM and its proxy stay up to look inside (it says how to get in)
+finish() {
+  if [ "$KEEP" = 1 ] && [ "${passed:-}" != 1 ]; then echo "  VM still running: ssh -i $T/llave -p $PSSH root@127.0.0.1 (shut down: kill $(cat "$T/qemu.pid") $proxy)"; return; fi
   [ -f "$T/qemu.pid" ] && kill "$(cat "$T/qemu.pid")" 2>/dev/null; kill "$proxy" 2>/dev/null; rm -f "$T/disco.qcow2"
 }
-trap fin EXIT
+trap finish EXIT
 
-# la VM: disco de capa sobre la imagen base, llave de un uso y cloud-init en un ISO
+# the VM: an overlay disk on the base image, a one-time key and cloud-init on an ISO
 ssh-keygen -q -t ed25519 -N '' -f "$T/llave"
 b64() { base64 -w0 "$1"; }
 cat >"$T/user-data" <<EOF
@@ -39,147 +40,148 @@ ssh_pwauth: false
 users:
   - name: root
     ssh_authorized_keys: ["$(cat "$T/llave.pub")"]
-# root con una contraseña al azar que nadie usa (ssh_pwauth: false): sin PAM (Alpine), OpenSSH no deja entrar a una cuenta bloqueada ni con llave
+# root with a random password nobody uses (ssh_pwauth: false): without PAM (Alpine), OpenSSH does not let a locked account in, even with a key
 chpasswd: {expire: false, users: [{name: root, password: "$(head -c 24 /dev/urandom | base64 | tr -d '/+=')", type: text}]}
 write_files:
-  - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$aqui/../tests/modem.py")}
-  - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$aqui/../tests/tplink.py")}
-  - {path: /usr/local/sbin/simulated-lan.sh, permissions: '0755', encoding: b64, content: $(b64 "$aqui/simulated-lan.sh")}
+  - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$here/../tests/modem.py")}
+  - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$here/../tests/tplink.py")}
+  - {path: /usr/local/sbin/simulated-lan.sh, permissions: '0755', encoding: b64, content: $(b64 "$here/simulated-lan.sh")}
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/simulated-lan.sh ] && /usr/local/sbin/simulated-lan.sh || true"]
-  - [sh, -c, "{ echo '== arranque de la celda'; ip -4 addr; } >/dev/ttyS0 2>&1 || true"]
-  # sin NTP en la red aislada, systemd-time-wait-sync (Arch) nunca termina y detiene multi-user.target y sshd
-  # sin «mask»: recarga systemd en pleno arranque y congela Debian y Ubuntu; bootcmd corre en cada arranque, también tras reiniciar
+  - [sh, -c, "{ echo '== cell boot'; ip -4 addr; } >/dev/ttyS0 2>&1 || true"]
+  # without NTP on the isolated network, systemd-time-wait-sync (Arch) never finishes and holds back multi-user.target and sshd
+  # no «mask»: it reloads systemd in the middle of boot and freezes Debian and Ubuntu; bootcmd runs on every boot, also after a reboot
   - [sh, -c, "command -v systemctl >/dev/null && systemctl --no-block stop systemd-time-wait-sync.service || true"]
-  # sin DNS en la red aislada algunas imágenes no crean resolv.conf, y sin él el DNS de Podman (aardvark-dns) no arranca
+  # without DNS on the isolated network some images do not create resolv.conf, and without it Podman's DNS (aardvark-dns) does not start
   - [sh, -c, "[ -e /etc/resolv.conf ] || echo 'nameserver 10.0.2.3' >/etc/resolv.conf"]
-  # openSUSE aarch64: el CDN (cdn.opensuse.org) dio 500 en la metadata de oss en varias corridas seguidas; el arnés (no el producto)
-  # la baja directo del servidor oficial de openSUSE, sin CDN
+  # openSUSE aarch64: the CDN (cdn.opensuse.org) gave 500 on the oss metadata in several runs in a row; the harness (not the product)
+  # fetches it straight from openSUSE's official server, without the CDN
   - [sh, -c, "[ \"\$(uname -m)\" = aarch64 ] && [ -d /etc/zypp/repos.d ] && sed -i 's|//download.opensuse.org/|//downloadcontent.opensuse.org/|' /etc/zypp/repos.d/*.repo || true"]
 runcmd:
   - [sh, /usr/local/sbin/simulated-lan.sh]
-  - [sh, -c, "{ echo '== diagnóstico de la celda'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]
+  - [sh, -c, "{ echo '== cell diagnostics'; ip -4 addr; ss -ltn; ls -la /root/.ssh; } >/dev/ttyS0 2>&1 || true"]
 EOF
-printf 'instance-id: %s\nlocal-hostname: tonatiuh-prueba\n' "$celda-$$" >"$T/meta-data"
+printf 'instance-id: %s\nlocal-hostname: tonatiuh-prueba\n' "$cell-$$" >"$T/meta-data"
 genisoimage -quiet -output "$T/semilla.iso" -volid cidata -joliet -rock "$T/user-data" "$T/meta-data"
-formato=$(qemu-img info --output=json "$base" | jq -r .format)
-qemu-img create -q -f qcow2 -F "$formato" -b "$base" "$T/disco.qcow2" 20G
-red="user,id=n0,restrict=on,hostfwd=tcp:127.0.0.1:$PSSH-:22,hostfwd=tcp:127.0.0.1:$PWEB-:443,guestfwd=tcp:10.0.2.100:3128-cmd:nc 127.0.0.1 $PPROXY"
-case $arq in
+format=$(qemu-img info --output=json "$base" | jq -r .format)
+qemu-img create -q -f qcow2 -F "$format" -b "$base" "$T/disco.qcow2" 20G
+netdev="user,id=n0,restrict=on,hostfwd=tcp:127.0.0.1:$PSSH-:22,hostfwd=tcp:127.0.0.1:$PWEB-:443,guestfwd=tcp:10.0.2.100:3128-cmd:nc 127.0.0.1 $PPROXY"
+case $arch in
   amd64) qemu=(qemu-system-x86_64 -enable-kvm -cpu host) ;;
   arm64) qemu=(qemu-system-aarch64 -machine virt -cpu max -bios "${AAVMF:-/usr/share/edk2/aarch64/QEMU_EFI.fd}") ;;
 esac
 "${qemu[@]}" -m 2048 -smp 2 -display none -daemonize -pidfile "$T/qemu.pid" -serial "file:$T/consola.log" \
   -drive "file=$T/disco.qcow2,if=virtio" -drive "file=$T/semilla.iso,if=virtio,format=raw,readonly=on" \
-  -netdev "$red" -device virtio-net-pci,netdev=n0 || rojo "QEMU no arrancó"
+  -netdev "$netdev" -device virtio-net-pci,netdev=n0 || fail "QEMU did not start"
 
 S=(ssh -q -i "$T/llave" -p "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes root@127.0.0.1)
-esperar() { # segundos orden…: hasta que la orden salga bien
-  local hasta=$((SECONDS + $1)); shift
-  until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $hasta ] || return 1; sleep 5; done
+wait_for() { # seconds command…: until the command succeeds
+  local until_s=$((SECONDS + $1)); shift
+  until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $until_s ] || return 1; sleep 5; done
 }
 proxy_env="http_proxy=http://10.0.2.100:3128 https_proxy=http://10.0.2.100:3128 HTTP_PROXY=http://10.0.2.100:3128 HTTPS_PROXY=http://10.0.2.100:3128"
 web() { curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/api/v1$1" "${@:2}"; }
-sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /live -o /dev/null -f; }
-diagnostico() {
+healthy() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /live -o /dev/null -f; }
+diagnose() {
   "${S[@]}" 'tonatiuh status; tonatiuh logs 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
     ls -laZ /opt/tonatiuh /opt/tonatiuh/data; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
     ip neigh; cat /proc/net/arp
     systemctl status sshd ssh 2>/dev/null | head -20; journalctl -u tonatiuh.service --no-pager 2>/dev/null | tail -60' >"$T/dentro.log" 2>&1 || true
 }
 
-esperar 900 "${S[@]}" true || rojo "la VM no contestó por SSH"
+wait_for 900 "${S[@]}" true || fail "the VM did not answer over SSH"
 "${S[@]}" 'cloud-init status --wait' >/dev/null 2>&1
-esperar 120 "${S[@]}" 'ip -4 route show default | grep -q simlan' || rojo "sin la LAN simulada"
-bien "VM arriba, aislada, con la LAN simulada" "kernel $("${S[@]}" 'uname -r'); ruta por defecto por simlan"
+wait_for 120 "${S[@]}" 'ip -4 route show default | grep -q simlan' || fail "no simulated LAN"
+ok "VM up, isolated, with the simulated LAN" "kernel $("${S[@]}" 'uname -r'); default route through simlan"
 
-scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$paquete" root@127.0.0.1:/root/ || rojo "no se copió el paquete"
-"${S[@]}" "cd /root && tar xzf ${paquete##*/}" || rojo "no se desempacó el paquete"
-pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')   # la política de FORWARD antes del motor
-instalar() { "${S[@]}" "cd /root && env $proxy_env sh $v/install.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
-instalar; e=$? kernel=
-# Arch: si su -Syu trajo un kernel nuevo, el instalador para con 3 y pide reiniciar y repetir la misma orden; eso hace un usuario
+scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$package" root@127.0.0.1:/root/ || fail "the package was not copied"
+"${S[@]}" "cd /root && tar xzf ${package##*/}" || fail "the package was not unpacked"
+pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')   # the FORWARD policy before the engine
+install() { "${S[@]}" "cd /root && env $proxy_env sh $v/install.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
+install; e=$? kernel=
+# Arch: if its -Syu brought a new kernel, the installer stops with 3 and asks to reboot and repeat the same command; that is what a user does
 if [ $e = 3 ] && grep -qE 'Arch actualizó el kernel|Arch updated the kernel' "$T/instalar.log"; then
   b1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id'); "${S[@]}" 'reboot' >/dev/null 2>&1; sleep 20
-  esperar 900 "${S[@]}" true || rojo "no volvió del reinicio que pidió el kernel nuevo"
-  [ "$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')" != "$b1" ] || rojo "no se reinició para el kernel nuevo (mismo boot_id)"
-  instalar; e=$? kernel="; kernel nuevo: reinició a la mitad y repitió la orden ($("${S[@]}" 'uname -r'))"
+  wait_for 900 "${S[@]}" true || fail "did not come back from the reboot the new kernel asked for"
+  [ "$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')" != "$b1" ] || fail "did not reboot for the new kernel (same boot_id)"
+  install; e=$? kernel="; new kernel: rebooted halfway and repeated the command ($("${S[@]}" 'uname -r'))"
 fi
-[ $e = 0 ] || rojo "instalar falló: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
-grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || rojo "instalar no dijo «Listo» ni «Ready»"
-motor=$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; [ "$TONATIUH_MOTOR" = docker ] && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null)
-[ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
-bien "instalado" "$motor; instalar dijo «Listo»$kernel"
+[ $e = 0 ] || fail "install failed: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
+grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || fail "install did not say «Listo» or «Ready»"
+engine=$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; [ "${TONATIUH_ENGINE:-$TONATIUH_MOTOR}" = docker ] && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null)
+[ -n "$engine" ] || fail "cannot tell which engine it ended up with"
+ok "installed" "$engine; install said «Ready»$kernel"
 
-esperar 300 sano || rojo "la portada o /viva no contestan"
-bien "portada y API" "portada 200 y /api/v1/live 200"
+wait_for 300 healthy || fail "the home page or /live do not answer"
+ok "home page and API" "home page 200 and /api/v1/live 200"
 
-codigo=$("${S[@]}" 'tonatiuh status' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
-[ -n "$codigo" ] || rojo "tonatiuh status gave no one-time code"
-ficha=$(api /first-run/claim -d "{\"code\":\"$codigo\"}" | jq -r .token)
-[ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
-clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
-r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$ficha\",\"language\":\"es\",\"admin\":{\"user\":\"jefe\",\"password\":\"$clave\"},\"pin\":\"$pin\",\"speed\":false}")
-[ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
-[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
-bien "primer arranque" "código reclamado, terminar 204, sesión 200"
+code=$("${S[@]}" 'tonatiuh status' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
+[ -n "$code" ] || fail "tonatiuh status gave no one-time code"
+token=$(api /first-run/claim -d "{\"code\":\"$code\"}" | jq -r .token)
+[ -n "$token" ] && [ "$token" != null ] || fail "claiming with the code gave no token"
+password=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
+r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$token\",\"language\":\"es\",\"admin\":{\"user\":\"jefe\",\"password\":\"$password\"},\"pin\":\"$pin\",\"speed\":false}")
+[ "$r" = 204 ] || fail "finishing the first run gave $r"
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$password\"}")" = 200 ] || fail "could not log in with the new account"
+ok "first run" "code claimed, finish 204, session 200"
 
-vistos() { api /network/observed | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
-hasta=$((SECONDS + 300))
-until [ "$(vistos)" -ge 2 ]; do
-  [ $SECONDS -lt $hasta ] || { api /network/observed >"$T/observados.json"; rojo "«En tu red» no muestra los simulados"; }
+seen() { api /network/observed | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
+until_s=$((SECONDS + 300))
+until [ "$(seen)" -ge 2 ]; do
+  [ $SECONDS -lt $until_s ] || { api /network/observed >"$T/observados.json"; fail "«En tu red» does not show the simulated devices"; }
   sleep 10
 done
-bien "«En tu red»" "$(vistos) de 3 aparatos simulados"
+ok "«En tu red»" "$(seen) of 3 simulated devices"
 
-arranque1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
+boot1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 "${S[@]}" 'reboot' >/dev/null 2>&1; sleep 20
-esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
-arranque2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
-[ -n "$arranque2" ] && [ "$arranque1" != "$arranque2" ] || rojo "la VM no se reinició de verdad (mismo boot_id)"
-esperar 600 sano || rojo "tras reiniciar, la portada o /viva no contestan"
+wait_for 900 "${S[@]}" true || fail "did not come back from the reboot"
+boot2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
+[ -n "$boot2" ] && [ "$boot1" != "$boot2" ] || fail "the VM did not really reboot (same boot_id)"
+wait_for 600 healthy || fail "after the reboot, the home page or /live do not answer"
 "${S[@]}" 'tonatiuh status' >"$T/estado-reinicio.txt" 2>&1
-grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras reiniciar hay servicios mal: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
-# los datos siguen: la misma cuenta entra y el asistente del primer arranque ya no existe
-[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
+grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && fail "after the reboot some services are unwell: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
+# the data survives: the same account logs in and the first-run wizard no longer exists
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$password\"}")" = 200 ] || fail "after the reboot the account created does not log in"
 api /first-run -w '\n%{http_code}\n' >"$T/primer-tras-reinicio.txt"
-[ "$(head -1 "$T/primer-tras-reinicio.txt" | jq -r .pendiente 2>/dev/null)" = false ] ||
-  rojo "tras reiniciar /primer-arranque dice: $(tr '\n' ' ' <"$T/primer-tras-reinicio.txt")"
-bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"
+[ "$(head -1 "$T/primer-tras-reinicio.txt" | jq -r .pending 2>/dev/null)" = false ] ||
+  fail "after the reboot /first-run says: $(tr '\n' ' ' <"$T/primer-tras-reinicio.txt")"
+ok "reboot" "boot_id ${boot1:0:8} → ${boot2:0:8}; the account logs in; wizard closed"
 
-# lo que Tonatiuh anotó que tocó (archivos, carpetas, estado del motor y paquetes pedidos): eso, y solo eso, tiene que irse
+# what Tonatiuh recorded it touched (files, folders, engine state and packages asked for): that, and only that, has to go
 "${S[@]}" 'sed -n "s/^  {\"type\": \"\([a-z]*\)\", \"value\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/install.json' >"$T/manifiesto.txt"
-[ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto antes de desinstalar"
+[ -s "$T/manifiesto.txt" ] || fail "could not read the manifest before uninstalling"
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh uninstall --yes --delete-data" >"$T/desinstalar.log" 2>&1 ||
-  rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
-sobra=$("${S[@]}" 'while read -r tipo valor; do
-    case $tipo in
-      archivo | dir | estado) [ ! -e "$valor" ] || echo "$valor" ;;
-      grupo) ! grep -q "^$valor:" /etc/group || echo "grupo $valor" ;;
-      paquete | arrastre) g=${valor%%:*} p=${valor#*:}   # en una VM recién hecha, nada ajeno necesita lo de arrastre
+  fail "uninstall failed: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
+# manifest types: the English ones (0.4) and the Spanish ones of older installers
+leftover=$("${S[@]}" 'while read -r kind value; do
+    case $kind in
+      file | archivo | dir | state | estado) [ ! -e "$value" ] || echo "$value" ;;
+      group | grupo) ! grep -q "^$value:" /etc/group || echo "group $value" ;;
+      package | paquete | dependency | arrastre) g=${value%%:*} p=${value#*:}   # on a fresh VM, nothing else needs the dependencies
         case $g in
-          apt) dpkg-query -W -f "\${Status}" "$p" 2>/dev/null | grep -q "ok installed" && echo "paquete $p" ;;
-          dnf | zypper) rpm -q "$p" >/dev/null 2>&1 && echo "paquete $p" ;;
-          pacman) pacman -Q "$p" >/dev/null 2>&1 && echo "paquete $p" ;;
-          apk) apk info -e "$p" >/dev/null 2>&1 && echo "paquete $p" ;;
+          apt) dpkg-query -W -f "\${Status}" "$p" 2>/dev/null | grep -q "ok installed" && echo "package $p" ;;
+          dnf | zypper) rpm -q "$p" >/dev/null 2>&1 && echo "package $p" ;;
+          pacman) pacman -Q "$p" >/dev/null 2>&1 && echo "package $p" ;;
+          apk) apk info -e "$p" >/dev/null 2>&1 && echo "package $p" ;;
         esac ;;
     esac
-  done; true' <"$T/manifiesto.txt") || rojo "no se pudo revisar lo que quedó: falló el SSH"
-[ -z "$sobra" ] || rojo "desinstalar dejó: $(head -5 <<<"$sobra" | tr '\n' ' ')"
-# si se fue un Docker que puso Tonatiuh, sin reiniciar tampoco quedan docker0 ni nada de dockerd (en una VM nueva, DOCKER-USER tampoco es
-# del usuario) y la política de FORWARD vuelve a la de antes de instalar
-red=0
-if grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then
-  red=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1
+  done; true' <"$T/manifiesto.txt") || fail "could not check what was left: SSH failed"
+[ -z "$leftover" ] || fail "uninstall left: $(head -5 <<<"$leftover" | tr '\n' ' ')"
+# if a Docker that Tonatiuh put there is gone, then without a reboot neither docker0 nor anything of dockerd is left (on a new VM,
+# DOCKER-USER is not the user's either) and the FORWARD policy is back to what it was before installing
+docker_net=0
+if grep -qE '^(package|paquete) [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then
+  docker_net=$("${S[@]}" '{ ip link show docker0 2>/dev/null | head -1
     for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -iE "docker"; done; done
-    command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker"; } | wc -l') || rojo "no se pudo revisar lo que quedó: falló el SSH"
-  [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker (docker0 o reglas) sin reiniciar"
+    command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker"; } | wc -l') || fail "could not check what was left: SSH failed"
+  [ "$docker_net" = 0 ] || fail "uninstall left $docker_net lines of Docker's network (docker0 or rules) without a reboot"
   pol1=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')
-  [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
-  red="; docker0 y reglas de Docker: ninguna; FORWARD en $pol1, como antes"
+  [ "$pol1" = "$pol0" ] || fail "the FORWARD policy was left at $pol1 (before installing: $pol0)"
+  docker_net="; docker0 and Docker rules: none; FORWARD at $pol1, as before"
 fi
-quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=project=tonatiuh-product 2>/dev/null; done; done; true') || rojo "no se pudo revisar lo que quedó: falló el SSH"
-[ -z "$quedan" ] || rojo "quedaron contenedores, imágenes, volúmenes o redes: $quedan"
-bien "desinstalado" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; nada con la etiqueta en el motor${red#0}"
-verde=1; echo "  ✓ $celda: verde"
+remaining=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=project=tonatiuh-product 2>/dev/null; done; done; true') || fail "could not check what was left: SSH failed"
+[ -z "$remaining" ] || fail "containers, images, volumes or networks were left: $remaining"
+ok "uninstalled" "$(wc -l <"$T/manifiesto.txt") manifest items, none left; nothing with the label in the engine${docker_net#0}"
+passed=1; echo "  ✓ $cell: green"

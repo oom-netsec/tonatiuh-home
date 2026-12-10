@@ -1,4 +1,4 @@
-# Celdas de la matriz 0.1 (diseño §6, vigentes al 2026-12-04): «distro-arq URL oficial de su imagen». Las baja fetch.sh.
+# Cells of the 0.1 matrix (design §6, current as of 2026-12-04): «distro-arch official URL of its image». fetch.sh downloads them.
 debian12-amd64 https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2
 debian12-arm64 https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-arm64.qcow2
 debian13-amd64 https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2
@@ -22,5 +22,5 @@ opensusetumbleweed-amd64 https://download.opensuse.org/tumbleweed/appliances/ope
 opensusetumbleweed-arm64 https://download.opensuse.org/ports/aarch64/tumbleweed/appliances/openSUSE-Tumbleweed-Minimal-VM.aarch64-Cloud.qcow2
 alpine3.25-amd64 https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpine-3.25.0-x86_64-cloudinit-r0.qcow2
 alpine3.25-arm64 https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpine-3.25.0-aarch64-cloudinit-r0.qcow2
-# raspios-bookworm-arm64 https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-12-04/2026-12-04-raspios-bookworm-arm64-lite.img.xz   (fuera: no arranca en QEMU; se cubre en la Pi real, pi-real.sh)
-# raspios-trixie-arm64 https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-04/2026-12-04-raspios-trixie-arm64-lite.img.xz   (fuera: no arranca en QEMU; se cubre en la Pi real, pi-real.sh)
+# raspios-bookworm-arm64 https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-12-04/2026-12-04-raspios-bookworm-arm64-lite.img.xz   (out: does not boot in QEMU; covered on the real Pi, pi-real.sh)
+# raspios-trixie-arm64 https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-04/2026-12-04-raspios-trixie-arm64-lite.img.xz   (out: does not boot in QEMU; covered on the real Pi, pi-real.sh)

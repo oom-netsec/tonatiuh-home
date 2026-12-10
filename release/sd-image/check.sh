@@ -1,65 +1,66 @@
 #!/bin/bash
-# Revisa una imagen de SD ya armada, montada de solo lectura: trae el paquete de Tonatiuh de su versión, la unidad de primer arranque
-# (habilitada) y su guion (el motor no: lo instala el primer arranque), y nada de la casa ni secretos: el guardián con la lista negra sobre
-# lo que podría traerlos (lo nuestro, etc, boot, root, home y lo de cloud-init) y ninguna llave privada ni llave SSH de host
-# (una imagen compartida no puede traer llaves: serían las mismas en todas las Pi).
-# Además, el paquete que lleva la imagen tiene que ser el sellado por un ensayo (su suma en un release/output/rehearsed-*), y el de la
-# imagen, igual a ese paquete. El guardián que no llega a correr (sale ≥2) es rojo.
-# Uso: TONATIUH_BLOCKLIST=<archivo> check.sh <…-raspberrypi-arm64.img.xz> <tonatiuh-<versión>.tar.gz sellado>   (sudo: loop y montar)
-# Solo en las pruebas (con TONATIUH_PRUEBA=1): TONATIUH_SELLOS=<carpeta> en lugar de release/output.
+# Checks an SD image already built, mounted read-only: it carries the Tonatiuh package of its version, the first-run unit
+# (enabled) and its script (not the engine: the first run installs it), and nothing from the home and no secrets: the guardian with
+# the blocklist over what could carry them (ours, etc, boot, root, home and cloud-init's) and no private key or SSH host key
+# (a shared image cannot carry keys: they would be the same on every Pi).
+# Also, the package the image carries has to be the one sealed by a rehearsal (its sum in a release/output/rehearsed-*), and the
+# image's copy has to equal that package. A guardian that does not get to run (exits ≥2) is a failure.
+# Usage: TONATIUH_BLOCKLIST=<file> check.sh <…-raspberrypi-arm64.img.xz> <sealed tonatiuh-<version>.tar.gz>   (sudo: loop and mount)
+# Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_SEALS=<folder> (or TONATIUH_SELLOS) instead of release/output.
 set -uo pipefail
 export LC_ALL=C
-aqui=$(cd "$(dirname "$0")" && pwd); raiz=$(cd "$aqui/../.." && pwd)
-xzimg=$(readlink -f "${1:?uso: check.sh <imagen .img.xz> <paquete sellado>}"); paquete=$(readlink -f "${2:?uso: check.sh <imagen .img.xz> <paquete sellado>}")
-sellos=$raiz/release/output; [ "${TONATIUH_PRUEBA:-}" != 1 ] || sellos=${TONATIUH_SELLOS:-$sellos}
-v=$(basename "$xzimg" | sed -n 's/^tonatiuh-\(.*\)-raspberrypi-arm64\.img\.xz$/\1/p'); [ -n "$v" ] || { echo "nombre de imagen inesperado" >&2; exit 2; }
-T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX"); M=$T/raiz; mkdir -p "$M"; loop=; fallos=0
-limpiar() { for m in "$M/boot/firmware" "$M"; do mountpoint -q "$m" && sudo umount -l "$m"; done; [ -n "$loop" ] && sudo losetup -d "$loop"; rm -rf "$T"; }
-trap limpiar EXIT
-bien() { echo "  ✓ $1"; }; mal() { echo "  ✗ $1"; fallos=$((fallos + 1)); }
-echo "imagen de SD $v"
-suma=$(sha256sum "$paquete" | cut -d' ' -f1)
-grep -qsx "paquete $suma $(basename "$paquete")" "$sellos"/rehearsed-* && bien "el paquete es uno sellado por un ensayo" || mal "el paquete no es uno sellado por un ensayo (su suma no está en ningún rehearsed-*)"
-(cd "$(dirname "$xzimg")" && sha256sum -c "$(basename "$xzimg").sha256" >/dev/null 2>&1) && bien "su .sha256 coincide" || mal "su .sha256 no coincide o falta"
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
+xzimg=$(readlink -f "${1:?usage: check.sh <.img.xz image> <sealed package>}"); package=$(readlink -f "${2:?usage: check.sh <.img.xz image> <sealed package>}")
+seals=$root/release/output; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || seals=${TONATIUH_SEALS:-${TONATIUH_SELLOS:-$seals}}
+v=$(basename "$xzimg" | sed -n 's/^tonatiuh-\(.*\)-raspberrypi-arm64\.img\.xz$/\1/p'); [ -n "$v" ] || { echo "unexpected image name" >&2; exit 2; }
+T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX"); M=$T/raiz; mkdir -p "$M"; loop=; failures=0
+clean_up() { for m in "$M/boot/firmware" "$M"; do mountpoint -q "$m" && sudo umount -l "$m"; done; [ -n "$loop" ] && sudo losetup -d "$loop"; rm -rf "$T"; }
+trap clean_up EXIT
+ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
+echo "SD image $v"
+sum=$(sha256sum "$package" | cut -d' ' -f1)
+# «paquete <sum> <name>» is the seal's line format (release/rehearse.sh writes it)
+grep -qsx "paquete $sum $(basename "$package")" "$seals"/rehearsed-* && ok "the package is one sealed by a rehearsal" || fail "the package is not one sealed by a rehearsal (its sum is in no rehearsed-*)"
+(cd "$(dirname "$xzimg")" && sha256sum -c "$(basename "$xzimg").sha256" >/dev/null 2>&1) && ok "its .sha256 matches" || fail "its .sha256 does not match or is missing"
 xz -dc "$xzimg" >"$T/imagen.img"
 loop=$(sudo losetup -rfP --show "$T/imagen.img")
-[[ $loop =~ ^/dev/loop[0-9]+$ ]] || { echo "loop inesperado: $loop" >&2; exit 2; }
-sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "no se pudo montar la imagen" >&2; exit 2; }
+[[ $loop =~ ^/dev/loop[0-9]+$ ]] || { echo "unexpected loop: $loop" >&2; exit 2; }
+sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "could not mount the image" >&2; exit 2; }
 
 grep -qx "version=$v" "$M/opt/tonatiuh-paquete/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-paquete/$v/tonatiuh-imagenes-$v.tar" ] &&
-  bien "el paquete $v, con sus imágenes" || mal "sin el paquete $v completo"
+  ok "the $v package, with its images" || fail "the $v package is not complete"
 [ -f "$M/etc/systemd/system/tonatiuh-first-run.service" ] && [ -L "$M/etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service" ] &&
-  cmp -s "$aqui/tonatiuh-first-run.service" "$M/etc/systemd/system/tonatiuh-first-run.service" && bien "la unidad de primer arranque, habilitada" || mal "sin la unidad de primer arranque habilitada"
-cmp -s "$aqui/first-run.sh" "$M/usr/local/lib/tonatiuh/first-run.sh" && bien "su guion" || mal "sin el guion de primer arranque"
-cmp -s "$aqui/tonatiuh-notice.service" "$M/etc/systemd/system/tonatiuh-notice.service" && cmp -s "$aqui/tonatiuh-notice.timer" "$M/etc/systemd/system/tonatiuh-notice.timer" &&
-  bien "la unidad y el temporizador de la nota" || mal "sin tonatiuh-notice.service o .timer"
-mkdir -p "$T/sellado"; tar -xzf "$paquete" -C "$T/sellado" --no-same-owner
-diff -r "$T/sellado/$v" "$M/opt/tonatiuh-paquete/$v" >/dev/null 2>&1 && bien "el paquete de la imagen es igual al sellado" || mal "el paquete de la imagen no es igual al sellado"
-[ ! -e "$M/opt/tonatiuh" ] && bien "Tonatiuh sin instalar (lo instala el primer arranque)" || mal "ya trae /opt/tonatiuh"
+  cmp -s "$here/tonatiuh-first-run.service" "$M/etc/systemd/system/tonatiuh-first-run.service" && ok "the first-run unit, enabled" || fail "no enabled first-run unit"
+cmp -s "$here/first-run.sh" "$M/usr/local/lib/tonatiuh/first-run.sh" && ok "its script" || fail "no first-run script"
+cmp -s "$here/tonatiuh-notice.service" "$M/etc/systemd/system/tonatiuh-notice.service" && cmp -s "$here/tonatiuh-notice.timer" "$M/etc/systemd/system/tonatiuh-notice.timer" &&
+  ok "the note's unit and timer" || fail "no tonatiuh-notice.service or .timer"
+mkdir -p "$T/sellado"; tar -xzf "$package" -C "$T/sellado" --no-same-owner
+diff -r "$T/sellado/$v" "$M/opt/tonatiuh-paquete/$v" >/dev/null 2>&1 && ok "the image's package equals the sealed one" || fail "the image's package does not equal the sealed one"
+[ ! -e "$M/opt/tonatiuh" ] && ok "Tonatiuh not installed (the first run installs it)" || fail "it already carries /opt/tonatiuh"
 
-# ninguna llave: ni SSH de host ni privadas en lo que no es de un paquete del sistema
-hay=; for k in "$M"/etc/ssh/ssh_host_*key; do [ -e "$k" ] && hay=1; done
-[ -z "$hay" ] && bien "sin llaves SSH de host (cada Pi hace las suyas)" || mal "trae llaves SSH de host"
-privadas=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M/root" "$M/home" "$M/opt" "$M/usr/local" "$M/boot/firmware" "$M/var/lib/cloud" 2>/dev/null | sed "s|^$M||")
-[ -z "$privadas" ] && bien "sin llaves privadas" || mal "llaves privadas: $(tr '\n' ' ' <<<"$privadas")"
+# no keys: neither SSH host keys nor private keys in what does not belong to a system package
+found=; for k in "$M"/etc/ssh/ssh_host_*key; do [ -e "$k" ] && found=1; done
+[ -z "$found" ] && ok "no SSH host keys (each Pi makes its own)" || fail "it carries SSH host keys"
+private=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M/root" "$M/home" "$M/opt" "$M/usr/local" "$M/boot/firmware" "$M/var/lib/cloud" 2>/dev/null | sed "s|^$M||")
+[ -z "$private" ] && ok "no private keys" || fail "private keys: $(tr '\n' ' ' <<<"$private")"
 
-# nada de la casa: el guardián, con la lista negra, sobre lo que podría traerlo; cuentan la lista negra y gitleaks
+# nothing from the home: the guardian, with the blocklist, over what could carry it; the blocklist and gitleaks count
 a=$T/arbol; mkdir -p "$a"
 for d in opt/tonatiuh-paquete usr/local/lib/tonatiuh etc boot/firmware root home var/lib/cloud; do
-  [ -e "$M/$d" ] && (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null   # relativo: sin la ruta del montaje
+  [ -e "$M/$d" ] && (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null   # relative: without the mount's path
 done
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
-# las SBOM, aplanadas y sin el catálogo de zonas de tzdata (usr/share/zoneinfo/): lo demás de ellas se revisa entero
-while IFS= read -r -d '' j; do python3 -I "$aqui/sbom-for-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || mal "no se pudo leer la SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)
+# the SBOMs, flattened and without tzdata's zone catalog (usr/share/zoneinfo/): the rest of them is checked in full
+while IFS= read -r -d '' j; do python3 -I "$here/sbom-for-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || fail "could not read the SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the Spanish name is an alias until 1.0
-negra=(); [ -n "$TONATIUH_BLOCKLIST" ] && negra=(--lista-negra "$TONATIUH_BLOCKLIST")
-[ ${#negra[@]} -gt 0 ] || mal "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
-"$raiz/release/guardian/guardian.sh" "${negra[@]}" --arbol "$a" >"$T/guardian" 2>&1; g=$?
-casa=$(grep -E ':(lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||")
-if [ "$g" -ge 2 ]; then mal "el guardián no corrió (salió $g): $(head -1 "$T/guardian")"
-elif [ -z "$casa" ]; then bien "nada de la casa ni secretos (guardián con la lista negra)"
-else mal "el guardián encontró: $(head -5 <<<"$casa" | tr '\n' ' ')"; fi
+blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--lista-negra "$TONATIUH_BLOCKLIST")
+[ ${#blocklist[@]} -gt 0 ] || fail "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
+"$root/release/guardian/guardian.sh" "${blocklist[@]}" --arbol "$a" >"$T/guardian" 2>&1; g=$?
+home=$(grep -E ':(lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||")
+if [ "$g" -ge 2 ]; then fail "the guardian did not run (exited $g): $(head -1 "$T/guardian")"
+elif [ -z "$home" ]; then ok "nothing from the home and no secrets (guardian with the blocklist)"
+else fail "the guardian found: $(head -5 <<<"$home" | tr '\n' ' ')"; fi
 
-"$raiz/release/clean.sh" "$a" >"$T/limpio" 2>&1 && bien "nada de la laptop que la armó ni rutas de construcción" || mal "trae algo de la laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
+"$root/release/clean.sh" "$a" >"$T/limpio" 2>&1 && ok "nothing from the laptop that built it and no build paths" || fail "it carries something from the laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
 
-echo; [ "$fallos" = 0 ] && echo "imagen de SD: todo verde" || echo "imagen de SD: $fallos rojos"; exit "$fallos"
+echo; [ "$failures" = 0 ] && echo "SD image: all green" || echo "SD image: $failures failed"; exit "$failures"

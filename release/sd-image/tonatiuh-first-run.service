@@ -1,5 +1,5 @@
 [Unit]
-Description=Tonatiuh: primer arranque de la imagen de SD
+Description=Tonatiuh: first run of the SD image
 Wants=network-online.target
 After=network-online.target avahi-daemon.service
 ConditionPathExists=/opt/tonatiuh-paquete

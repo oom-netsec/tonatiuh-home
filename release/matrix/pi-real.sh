@@ -1,273 +1,278 @@
 #!/bin/bash
-# La celda «pi-real»: los mismos 7 pasos de cell.sh en una Raspberry Pi de verdad, recién flasheada y sin motor, más un octavo:
-# el voltaje y la temperatura que lee el conector host. El bajo voltaje se anota pero no es rojo (puede faltarle su fuente).
-# OJO: la Pi está en una LAN real. Nada de lo que ve entra al repo: el resultado lleva solo verde o rojo, la duración y conteos.
-# Los registros se quedan en ~/.cache/tonatiuh-producto/pi-real y se borran al terminar (con CONSERVAR=1 se quedan, para diagnosticar).
-# pi-real-lectura (una celda cuyo nombre empieza así): con los equipos de la casa SOLO PARA LEER y sin credenciales. Sin PIN, el
-# ejecutor no puede escribir: se comprueba que no tenga PIN ni bloques antes de leer y antes de desinstalar (si los tiene, aborta).
-# Lee módem (UPnP), impresora (IPP), cámaras ONVIF (solo WS-Discovery), mDNS/SSDP, sondas e internet; de cada uno, solo conteos.
-# Los bloques los pone read-discovery.py desde la Pi, por su API: las direcciones de la casa nunca salen de ella. No reinicia (eso es pi-real).
-# pi-imagen (una celda cuyo nombre empieza así): la Pi arrancó de la imagen de SD (release/sd-image), sin instalar nada a mano. Se
-# espera su primer arranque (el código y la huella en /boot/firmware, la unidad deshabilitada y la copia del paquete borrada) y se
-# siguen los mismos pasos. Con PREPARAR_IMAGEN=1 no hace falta grabar la tarjeta: en una Pi limpia se ponen el paquete, el guion
-# y la unidad tal como quedan en la imagen (habilitada con un enlace), se reinicia y se sigue igual; al final se quitan.
-# Uso: PI_SSH=usuario@ip PI_LLAVE=<llave ssh> pi-real.sh <nombre de la celda> <tonatiuh-<versión>.tar.gz>
+# The «pi-real» cell: the same 7 steps as cell.sh on a real Raspberry Pi, freshly flashed and without an engine, plus an eighth:
+# the voltage and temperature the host connector reads. Undervoltage is noted but is not a failure (it may be missing its power supply).
+# CAREFUL: the Pi is on a real LAN. Nothing it sees goes into the repo: the result carries only green or red, the duration and counts.
+# The logs stay in ~/.cache/tonatiuh-producto/pi-real and are deleted at the end (with KEEP=1 they stay, for diagnosis).
+# pi-real-lectura (a cell whose name starts like that): with the home's devices READ ONLY and without credentials. Without a PIN, the
+# executor cannot write: it checks there is no PIN and no blocks before reading and before uninstalling (if there are, it aborts).
+# Reads the modem (UPnP), printer (IPP), ONVIF cameras (WS-Discovery only), mDNS/SSDP, probes and internet; of each, only counts.
+# read-discovery.py sets the blocks from the Pi, through its API: the home's addresses never leave it. No reboot (that is pi-real).
+# pi-imagen (a cell whose name starts like that): the Pi booted from the SD image (release/sd-image), nothing installed by hand. It
+# waits for its first run (the code and fingerprint in /boot/firmware, the unit disabled and the package copy deleted) and then
+# follows the same steps. With PREPARE_IMAGE=1 there is no need to write the card: on a clean Pi the package, the script
+# and the unit are put just as they sit in the image (enabled with a link), it reboots and goes on the same way; at the end they are removed.
+# Usage: PI_SSH=user@ip PI_KEY=<ssh key> pi-real.sh <cell name> <tonatiuh-<version>.tar.gz>
+# The old Spanish names still work: PI_LLAVE, PI_LLAVE_NUEVA, CONSERVAR, PREPARAR_IMAGEN, EXIGIR_ONVIF, EXIGIR_SONDAS, RESULTADO.
 set -uo pipefail
-aqui=$(cd "$(dirname "$0")" && pwd)
-celda=${1:?uso: pi-real.sh <celda> <paquete.tar.gz>}; paquete=$(readlink -f "${2:?uso: pi-real.sh <celda> <paquete.tar.gz>}")
-: "${PI_SSH:?falta PI_SSH=usuario@ip}" "${PI_LLAVE:?falta PI_LLAVE=<llave>}"
+here=$(cd "$(dirname "$0")" && pwd)
+cell=${1:?usage: pi-real.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: pi-real.sh <cell> <package.tar.gz>}")
+PI_KEY=${PI_KEY:-${PI_LLAVE:-}}; PI_NEW_KEY=${PI_NEW_KEY:-${PI_LLAVE_NUEVA:-}}; KEEP=${KEEP:-${CONSERVAR:-}}
+PREPARE_IMAGE=${PREPARE_IMAGE:-${PREPARAR_IMAGEN:-}}; REQUIRE_ONVIF=${REQUIRE_ONVIF:-${EXIGIR_ONVIF:-1}}; REQUIRE_PROBES=${REQUIRE_PROBES:-${EXIGIR_SONDAS:-1}}
+: "${PI_SSH:?missing PI_SSH=user@ip}" "${PI_KEY:?missing PI_KEY=<key>}"
 ip=${PI_SSH#*@}
-T=$HOME/.cache/tonatiuh-producto/pi-real/$celda; rm -rf "$T"; mkdir -p "$T"; chmod 700 "$T"
-v=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^version=//p')
-commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
-# both go into orders run on the Pi: only plain values (a package is data, not a script)
-[[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "  ✗ $celda: «$v» no es una versión válida" >&2; exit 1; }
-[[ ${paquete##*/} =~ ^[A-Za-z0-9._-]+$ ]] || { echo "  ✗ $celda: el nombre del paquete no es válido" >&2; exit 1; }
-t0=$SECONDS paso=0 lectura='' imagen='' total=8
-case $celda in pi-real-lectura*) lectura=1 total=10 ;; pi-imagen*) imagen=1 ;; esac
-nota=/boot/firmware/tonatiuh-first-run.txt
-# lo que la imagen trae además de Raspberry Pi OS (con PREPARAR_IMAGEN=1 lo pone la celda, y al terminar lo quita)
-de_la_imagen="/opt/tonatiuh-paquete /usr/local/lib/tonatiuh /etc/systemd/system/tonatiuh-first-run.service /etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service /etc/systemd/system/tonatiuh-notice.service /etc/systemd/system/tonatiuh-notice.timer /etc/systemd/system/timers.target.wants/tonatiuh-notice.timer $nota"
-bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: $2"; }
-fin() { # una fila en el resultado (sin nada de la LAN) y, salvo CONSERVAR=1, sin registros
-  local res=$1 det=$2 seg=$((SECONDS - t0)) r=${RESULTADO:-$aqui/result-pi-real-${v%.*}.md}
+T=$HOME/.cache/tonatiuh-producto/pi-real/$cell; rm -rf "$T"; mkdir -p "$T"; chmod 700 "$T"
+v=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^version=//p')
+commit=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
+# both go into commands run on the Pi: only plain values (a package is data, not a script)
+[[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "  ✗ $cell: «$v» is not a valid version" >&2; exit 1; }
+[[ ${package##*/} =~ ^[A-Za-z0-9._-]+$ ]] || { echo "  ✗ $cell: the package name is not valid" >&2; exit 1; }
+t0=$SECONDS step=0 read_only='' image='' total=8
+case $cell in pi-real-lectura*) read_only=1 total=10 ;; pi-imagen*) image=1 ;; esac
+note=/boot/firmware/tonatiuh-first-run.txt
+# what the image brings on top of Raspberry Pi OS (with PREPARE_IMAGE=1 the cell puts it there, and removes it at the end)
+from_image="/opt/tonatiuh-paquete /usr/local/lib/tonatiuh /etc/systemd/system/tonatiuh-first-run.service /etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service /etc/systemd/system/tonatiuh-notice.service /etc/systemd/system/tonatiuh-notice.timer /etc/systemd/system/timers.target.wants/tonatiuh-notice.timer $note"
+ok() { step=$((step + 1)); printf '%s\t%s\t%s\n' "$step" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $cell $step. $1: $2"; }
+finish() { # one row in the result (nothing from the LAN) and, unless KEEP=1, no logs
+  local res=$1 det=$2 sec=$((SECONDS - t0)) r=${RESULT:-${RESULTADO:-$here/result-pi-real-${v%.*}.md}}
+  # the results file keeps its Spanish header and verde/rojo values: it is the format of the existing result-*.md
   [ -f "$r" ] || printf '# Matriz %s\n\n| Celda | Paquete | Resultado | Duración | Detalle |\n|---|---|---|---|---|\n' "${v%.*}" >"$r"
-  grep -v "^| $celda |" "$r" >"$r.n"; mv "$r.n" "$r"
-  printf '| %s | %s | %s | %d min %02d s | %s |\n' "$celda" "$commit" "$res" $((seg / 60)) $((seg % 60)) "$det" >>"$r"
-  [ "${CONSERVAR:-}" = 1 ] || rm -rf "$T"
+  grep -v "^| $cell |" "$r" >"$r.n"; mv "$r.n" "$r"
+  printf '| %s | %s | %s | %d min %02d s | %s |\n' "$cell" "$commit" "$res" $((sec / 60)) $((sec % 60)) "$det" >>"$r"
+  [ "$KEEP" = 1 ] || rm -rf "$T"
 }
-rojo() { echo "  ✗ $celda: $1"; fin rojo "paso $((paso + 1)): $1"; exit 1; }
-# al salir sin verde (roja o un error del guion) después de instalar: se desinstala igual y la Pi queda limpia (CONSERVAR=1: no)
-quitar_preparado() { [ "${PREPARAR_IMAGEN:-}" = 1 ] && [ -n "${preparado:-}" ] && "${S[@]}" "sudo systemctl disable --now tonatiuh-notice.timer; sudo rm -rf $de_la_imagen && sudo systemctl daemon-reload" >/dev/null 2>&1; true; }
-limpiar() {
-  [ -n "${instale:-}" ] && [ -z "${verde:-}" ] && [ "${CONSERVAR:-}" != 1 ] || { [ "${CONSERVAR:-}" = 1 ] || [ -n "${verde:-}" ] || quitar_preparado; return 0; }
-  local cli="sh $v/tonatiuh"; [ -z "$imagen" ] || cli=tonatiuh   # la imagen borra su copia del paquete al terminar
-  "${S[@]}" "[ ! -f /opt/tonatiuh/install.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli uninstall --yes --delete-data; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
-    echo "  ✗ $celda: no se pudo desinstalar al salir: limpia la Pi a mano"
-  quitar_preparado
+fail() { echo "  ✗ $cell: $1"; finish rojo "step $((step + 1)): $1"; exit 1; }
+# on exit without green (a failure or a script error) after installing: it uninstalls anyway and the Pi is left clean (KEEP=1: no)
+remove_prepared() { [ "$PREPARE_IMAGE" = 1 ] && [ -n "${prepared:-}" ] && "${S[@]}" "sudo systemctl disable --now tonatiuh-notice.timer; sudo rm -rf $from_image && sudo systemctl daemon-reload" >/dev/null 2>&1; true; }
+clean_up() {
+  [ -n "${installed:-}" ] && [ -z "${passed:-}" ] && [ "$KEEP" != 1 ] || { [ "$KEEP" = 1 ] || [ -n "${passed:-}" ] || remove_prepared; return 0; }
+  local cli="sh $v/tonatiuh"; [ -z "$image" ] || cli=tonatiuh   # the image deletes its package copy when it finishes
+  "${S[@]}" "[ ! -f /opt/tonatiuh/install.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli uninstall --yes --delete-data; }; rm -f /tmp/respuesta ${package##*/}; rm -rf $v" >/dev/null 2>&1 ||
+    echo "  ✗ $cell: could not uninstall on exit: clean the Pi by hand"
+  remove_prepared
 }
-trap limpiar EXIT
+trap clean_up EXIT
 
 # the Pi's host key is kept between runs (accept-new: the first time; a changed key stops the cell). A re-flashed Pi has a new key:
-# PI_LLAVE_NUEVA=1 forgets the old one, on purpose. Hashed (HashKnownHosts): the file does not say the Pi's address
+# PI_NEW_KEY=1 forgets the old one, on purpose. Hashed (HashKnownHosts): the file does not say the Pi's address
 K=$HOME/.cache/tonatiuh-producto/pi-real-known_hosts; touch "$K"; chmod 600 "$K"
-[ "${PI_LLAVE_NUEVA:-}" != 1 ] || ssh-keygen -q -R "$ip" -f "$K" >/dev/null 2>&1
-S=(ssh -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" -o ConnectTimeout=10 -o BatchMode=yes "$PI_SSH")
-esperar() { local hasta=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $hasta ] || return 1; sleep 5; done; }
+[ "$PI_NEW_KEY" != 1 ] || ssh-keygen -q -R "$ip" -f "$K" >/dev/null 2>&1
+S=(ssh -q -i "$PI_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" -o ConnectTimeout=10 -o BatchMode=yes "$PI_SSH")
+wait_for() { local until_s=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $until_s ] || return 1; sleep 5; done; }
 web() { curl -sk --max-time 20 --resolve "tonatiuh.local:443:$ip" -H "Host: tonatiuh.local" -b "$T/galleta" -c "$T/galleta" "$@"; }
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local/api/v1$1" "${@:2}"; }
-sano() { [ "$(web -o /dev/null -w '%{http_code}' https://tonatiuh.local/)" = 200 ] && api /live -o /dev/null -f; }
-pol() { # la política de FORWARD (IPv4): de iptables si está; si no, de la tabla de nft que usa iptables-nft; sin nada, ACCEPT
+healthy() { [ "$(web -o /dev/null -w '%{http_code}' https://tonatiuh.local/)" = 200 ] && api /live -o /dev/null -f; }
+pol() { # the FORWARD policy (IPv4): from iptables if it is there; if not, from the nft table iptables-nft uses; with neither, ACCEPT
   "${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'POL'
 { command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }
 POL
 }
 
-esperar 120 "${S[@]}" true || rojo "la Pi no contesta por SSH"
-if [ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" = 1 ]; then
-  # sin grabar la tarjeta: lo de la imagen, puesto en una Pi limpia como lo pone build.sh, y a reiniciar
-  "${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || rojo "la Pi no está limpia (hay Tonatiuh o un motor)"
-  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$paquete" "$aqui/../sd-image/first-run.sh" \
-    "$aqui/../sd-image/tonatiuh-first-run.service" "$aqui/../sd-image/tonatiuh-notice.service" "$aqui/../sd-image/tonatiuh-notice.timer" "$PI_SSH:" || rojo "no se copió lo de la imagen"
-  pol0=$(pol)   # la política de FORWARD antes de todo (el primer arranque instala el motor)
-  preparado=1
-  "${S[@]}" "sudo mkdir -p /opt/tonatiuh-paquete /usr/local/lib/tonatiuh && sudo tar -xzf ${paquete##*/} -C /opt/tonatiuh-paquete --no-same-owner &&
+wait_for 120 "${S[@]}" true || fail "the Pi does not answer over SSH"
+if [ -n "$image" ] && [ "$PREPARE_IMAGE" = 1 ]; then
+  # without writing the card: the image's files, put on a clean Pi the way build.sh puts them, and reboot
+  "${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || fail "the Pi is not clean (Tonatiuh or an engine is there)"
+  scp -q -i "$PI_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$package" "$here/../sd-image/first-run.sh" \
+    "$here/../sd-image/tonatiuh-first-run.service" "$here/../sd-image/tonatiuh-notice.service" "$here/../sd-image/tonatiuh-notice.timer" "$PI_SSH:" || fail "the image's files were not copied"
+  pol0=$(pol)   # the FORWARD policy before anything (the first run installs the engine)
+  prepared=1
+  "${S[@]}" "sudo mkdir -p /opt/tonatiuh-paquete /usr/local/lib/tonatiuh && sudo tar -xzf ${package##*/} -C /opt/tonatiuh-paquete --no-same-owner &&
     sudo install -m 755 first-run.sh /usr/local/lib/tonatiuh/ && sudo install -m 644 tonatiuh-first-run.service tonatiuh-notice.service tonatiuh-notice.timer /etc/systemd/system/ &&
     sudo ln -sf /etc/systemd/system/tonatiuh-first-run.service /etc/systemd/system/multi-user.target.wants/ &&
-    rm -f ${paquete##*/} first-run.sh tonatiuh-first-run.service tonatiuh-notice.service tonatiuh-notice.timer" || rojo "no se pudo poner lo de la imagen"
+    rm -f ${package##*/} first-run.sh tonatiuh-first-run.service tonatiuh-notice.service tonatiuh-notice.timer" || fail "could not put the image's files in place"
   "${S[@]}" 'sudo reboot' >/dev/null 2>&1; sleep 30
-  esperar 900 "${S[@]}" true || rojo "no volvió del reinicio tras poner lo de la imagen"
+  wait_for 900 "${S[@]}" true || fail "did not come back from the reboot after putting the image's files in place"
 fi
-if [ -n "$imagen" ]; then
-  "${S[@]}" '[ -x /usr/local/lib/tonatiuh/first-run.sh ]' >/dev/null 2>&1 || rojo "la Pi no arrancó de la imagen de SD"
+if [ -n "$image" ]; then
+  "${S[@]}" '[ -x /usr/local/lib/tonatiuh/first-run.sh ]' >/dev/null 2>&1 || fail "the Pi did not boot from the SD image"
 else
-  "${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || rojo "la Pi no está limpia (hay Tonatiuh o un motor)"
+  "${S[@]}" '[ ! -e /opt/tonatiuh ] && ! command -v docker && ! command -v podman' >/dev/null 2>&1 || fail "the Pi is not clean (Tonatiuh or an engine is there)"
 fi
-modelo=$("${S[@]}" "tr -d '\\0' </proc/device-tree/model | sed 's/ Rev.*//'")
-codigo=$("${S[@]}" '. /etc/os-release; echo $VERSION_CODENAME')
-grep -q 'Raspberry Pi' <<<"$modelo" || rojo "no es una Raspberry Pi"
-como="Pi lista y limpia"; [ -z "$imagen" ] || como="Pi lista, arrancada de la imagen"
-bien "$como" "$modelo; Raspberry Pi OS $codigo; kernel $("${S[@]}" 'uname -r')"
+model=$("${S[@]}" "tr -d '\\0' </proc/device-tree/model | sed 's/ Rev.*//'")
+codename=$("${S[@]}" '. /etc/os-release; echo $VERSION_CODENAME')
+grep -q 'Raspberry Pi' <<<"$model" || fail "it is not a Raspberry Pi"
+how="Pi ready and clean"; [ -z "$image" ] || how="Pi ready, booted from the image"
+ok "$how" "$model; Raspberry Pi OS $codename; kernel $("${S[@]}" 'uname -r')"
 
-[ -n "${pol0:-}" ] || pol0=$(pol)   # la política de FORWARD antes del motor
+[ -n "${pol0:-}" ] || pol0=$(pol)   # the FORWARD policy before the engine
 # from here a red uninstalls — but only what this run put there (audit 0.3, G12): with an already-written card, the Pi is taken
 # as ours only once we know its first start is still pending (nobody uses it yet); a Pi in use is never uninstalled
-[ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" != 1 ] || instale=1
-if [ -n "$imagen" ]; then
-  # el primer arranque de la imagen: sin tocar nada, hasta que la nota diga el código (o que falló)
-  listo() { "${S[@]}" "sudo grep -q 'One-time code' $nota"; }
-  esperar 1800 listo || rojo "el primer arranque no terminó en 30 min: $("${S[@]}" "sudo head -1 $nota" 2>/dev/null)"
-  "${S[@]}" "sudo grep -qE 'falló|failed' $nota" && rojo "el primer arranque falló: $("${S[@]}" "sudo head -1 $nota")"
-  [ "$("${S[@]}" 'systemctl is-enabled tonatiuh-first-run.service 2>/dev/null')" = disabled ] || rojo "la unidad de primer arranque sigue habilitada"
-  "${S[@]}" '[ ! -e /opt/tonatiuh-paquete ]' || rojo "quedó la copia del paquete en /opt/tonatiuh-paquete"
-  "${S[@]}" "sudo grep -Eq 'Certificate fingerprint|[0-9a-f]{64}' $nota" || rojo "la nota no trae la huella"
-  motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
-  [ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
-  if [ -z "${instale:-}" ]; then
-    esperar 600 sano || rojo "la portada o /viva no contestan"
-    [ "$(api /first-run | jq -r .pending)" = true ] || rojo "la Pi ya está en uso (su primer arranque ya se terminó): no se toca"
-    instale=1
+[ -n "$image" ] && [ "$PREPARE_IMAGE" != 1 ] || installed=1
+if [ -n "$image" ]; then
+  # the image's first run: touching nothing, until the note shows the code (or that it failed)
+  ready() { "${S[@]}" "sudo grep -q 'One-time code' $note"; }
+  wait_for 1800 ready || fail "the first run did not finish in 30 min: $("${S[@]}" "sudo head -1 $note" 2>/dev/null)"
+  "${S[@]}" "sudo grep -qE 'falló|failed' $note" && fail "the first run failed: $("${S[@]}" "sudo head -1 $note")"
+  [ "$("${S[@]}" 'systemctl is-enabled tonatiuh-first-run.service 2>/dev/null')" = disabled ] || fail "the first-run unit is still enabled"
+  "${S[@]}" '[ ! -e /opt/tonatiuh-paquete ]' || fail "the package copy was left in /opt/tonatiuh-paquete"
+  "${S[@]}" "sudo grep -Eq 'Certificate fingerprint|[0-9a-f]{64}' $note" || fail "the note does not carry the fingerprint"
+  engine=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
+  [ -n "$engine" ] || fail "cannot tell which engine it ended up with"
+  if [ -z "${installed:-}" ]; then
+    wait_for 600 healthy || fail "the home page or /live do not answer"
+    [ "$(api /first-run | jq -r .pending)" = true ] || fail "the Pi is already in use (its first run was already finished): not touched"
+    installed=1
   fi
-  bien "primer arranque de la imagen" "$motor (lo instaló el primer arranque); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
+  ok "first run of the image" "$engine (installed by the first run); code and fingerprint in /boot/firmware; unit disabled; package copy deleted"
 else
-scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
-"${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/install.sh --yes --install-engine --firewall no" >"$T/instalar.log" 2>&1 ||
-  rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
-grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || rojo "instalar no dijo «Listo» ni «Ready»"
-motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
-[ -n "$motor" ] || rojo "no se sabe con qué motor quedó"
-bien "instalado" "$motor; instalar dijo «Listo»"
+scp -q -i "$PI_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$package" "$PI_SSH:" || fail "the package was not copied"
+"${S[@]}" "tar xzf ${package##*/} && sudo sh $v/install.sh --yes --install-engine --firewall no" >"$T/instalar.log" 2>&1 ||
+  fail "install failed: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
+grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || fail "install did not say «Listo» or «Ready»"
+engine=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
+[ -n "$engine" ] || fail "cannot tell which engine it ended up with"
+ok "installed" "$engine; install said «Ready»"
 fi
 
-esperar 600 sano || rojo "la portada o /viva no contestan"
-bien "portada y API" "portada 200 y /api/v1/live 200"
+wait_for 600 healthy || fail "the home page or /live do not answer"
+ok "home page and API" "home page 200 and /api/v1/live 200"
 
-clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
-if [ -z "$lectura" ]; then
-  codigo1=$("${S[@]}" 'sudo tonatiuh status' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
-  if [ -n "$imagen" ]; then   # el de la nota en la tarjeta tiene que ser el mismo que da el núcleo
-    enlanota=$("${S[@]}" "sudo sed -n 's/^One-time code[^:]*: *\([A-Za-z0-9]\{8\}\).*/\1/p' $nota")
-    [ -n "$enlanota" ] && [ "$enlanota" = "$codigo1" ] || rojo "el código de /boot/firmware no es el del núcleo"
+password=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
+if [ -z "$read_only" ]; then
+  code1=$("${S[@]}" 'sudo tonatiuh status' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
+  if [ -n "$image" ]; then   # the one in the note on the card has to be the same the core gives
+    in_note=$("${S[@]}" "sudo sed -n 's/^One-time code[^:]*: *\([A-Za-z0-9]\{8\}\).*/\1/p' $note")
+    [ -n "$in_note" ] && [ "$in_note" = "$code1" ] || fail "the code in /boot/firmware is not the core's"
   fi
-  [ -n "$codigo1" ] || rojo "tonatiuh status gave no one-time code"
-  ficha=$(api /first-run/claim -d "{\"code\":\"$codigo1\"}" | jq -r .token)
-  [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
-  r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$ficha\",\"language\":\"es\",\"admin\":{\"user\":\"jefe\",\"password\":\"$clave\"},\"pin\":\"$pin\",\"speed\":false}")
-  [ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
-  como="código reclamado, terminar 204"
+  [ -n "$code1" ] || fail "tonatiuh status gave no one-time code"
+  token=$(api /first-run/claim -d "{\"code\":\"$code1\"}" | jq -r .token)
+  [ -n "$token" ] && [ "$token" != null ] || fail "claiming with the code gave no token"
+  r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$token\",\"language\":\"es\",\"admin\":{\"user\":\"jefe\",\"password\":\"$password\"},\"pin\":\"$pin\",\"speed\":false}")
+  [ "$r" = 204 ] || fail "finishing the first run gave $r"
+  how="code claimed, finish 204"
 else
-  # lectura: sin PIN. El asistente lo exige, así que la cuenta sale de la consola (tonatiuh create-admin, que lee la contraseña de
-  # una terminal: ssh -tt y se la escribe dos veces) y el ejecutor se queda sin PIN: no puede escribir en nada
-  # se contesta cuando aparece cada pregunta (el núcleo recién instalado tarda en pedirla); la contraseña nunca va al registro
+  # read-only: no PIN. The wizard requires one, so the account comes from the console (tonatiuh create-admin, which reads the password
+  # from a terminal: ssh -tt and it is typed twice) and the executor stays without a PIN: it cannot write to anything
+  # each question is answered when it shows up (the freshly installed core takes a while to ask); the password never goes to the log
   coproc CA { timeout 300 "${S[@]}" -tt 'sudo tonatiuh create-admin jefe; echo "create-admin=$?"' 2>&1; }
-  ca=${CA_PID:-}   # bash lo borra en cuanto el coproc termina
-  exec {ent}<&"${CA[0]}" {sal}>&"${CA[1]}"   # copias: bash cierra las del coproc en cuanto termina
-  hecho=; pidio=0; trozo=
-  while IFS= read -r -t 240 -d ':' trozo <&"$ent"; do
-    case $trozo in
-      *Contraseña* | *Repítela*) printf '%s\r' "$clave" >&"$sal"; pidio=$((pidio + 1)) ;;
-      *create-admin=*) hecho=${trozo##*create-admin=} ;;
+  ca=${CA_PID:-}   # bash clears it as soon as the coproc ends
+  exec {in_fd}<&"${CA[0]}" {out_fd}>&"${CA[1]}"   # copies: bash closes the coproc's own as soon as it ends
+  done_code=; asked=0; chunk=
+  while IFS= read -r -t 240 -d ':' chunk <&"$in_fd"; do
+    case $chunk in
+      *Contraseña* | *Repítela* | *Password* | *Repeat*) printf '%s\r' "$password" >&"$out_fd"; asked=$((asked + 1)) ;;
+      *create-admin=*) done_code=${chunk##*create-admin=} ;;
     esac
-    case $trozo in *create-admin=*) break ;; esac
-    printf '%s\n' "$trozo" | tr -d '\r' >>"$T/crear-admin.log"
+    case $chunk in *create-admin=*) break ;; esac
+    printf '%s\n' "$chunk" | tr -d '\r' >>"$T/crear-admin.log"
   done
-  # el «create-admin=N» llega sin «:» detrás: queda en el último trozo, el que read dejó al llegar al final
-  [ -n "$hecho" ] || hecho=$(tr -d '\r' <<<"$trozo" | sed -n 's/.*create-admin=\([0-9]*\).*/\1/p' | head -1)
-  exec {ent}<&- {sal}>&-; wait "$ca" 2>/dev/null
-  [ "$pidio" = 2 ] && [ "${hecho%%[!0-9]*}" = 0 ] || rojo "tonatiuh create-admin no creó la cuenta (pidió $pidio veces la contraseña)"
-  esperar 300 sano || rojo "tras crear-admin, la portada o /viva no contestan"
-  como="cuenta por tonatiuh create-admin, sin PIN"
+  # the «create-admin=N» arrives without a «:» after it: it stays in the last chunk, the one read left at the end
+  [ -n "$done_code" ] || done_code=$(tr -d '\r' <<<"$chunk" | sed -n 's/.*create-admin=\([0-9]*\).*/\1/p' | head -1)
+  exec {in_fd}<&- {out_fd}>&-; wait "$ca" 2>/dev/null
+  [ "$asked" = 2 ] && [ "${done_code%%[!0-9]*}" = 0 ] || fail "tonatiuh create-admin did not create the account (it asked for the password $asked times)"
+  wait_for 300 healthy || fail "after create-admin, the home page or /live do not answer"
+  how="account by tonatiuh create-admin, no PIN"
 fi
-[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
-bien "primer arranque" "$como, sesión 200"
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$password\"}")" = 200 ] || fail "could not log in with the new account"
+ok "first run" "$how, session 200"
 
-# ejecutor_inerte: sin PIN y sin más configuración que la de fábrica (solo los nombres de las llaves; nada de secretos se lee)
-ejecutor_inerte() {
+# executor_inert: no PIN and no configuration beyond the factory one (only the key names; no secret is read)
+executor_inert() {
   "${S[@]}" 'sudo test ! -s /opt/tonatiuh/pin/pin.env && sudo python3 -I -c "import json,sys; k=set(json.load(open(\"/opt/tonatiuh/config/executor.json\"))); sys.exit(bool(k - {\"socket\",\"key\",\"secrets\",\"pin\",\"protected\",\"journal\",\"tftp\",\"ownIp\",\"lan\"}))"'
 }
-if [ -n "$lectura" ]; then
-  ejecutor_inerte || rojo "el ejecutor tiene PIN o bloques: se aborta sin leer la casa"
-  bien "ejecutor inerte" "sin PIN y sin bloques: no puede escribir en ningún equipo"
+if [ -n "$read_only" ]; then
+  executor_inert || fail "the executor has a PIN or blocks: aborting without reading the home"
+  ok "inert executor" "no PIN and no blocks: it cannot write to any device"
 fi
 
-# «En tu red» en una LAN real: solo se cuenta, nunca se guarda lo que muestra
-cuantos() { api /network/observed | jq '[.. | objects | select(.ip?)] | length' 2>/dev/null || echo 0; }
-hasta=$((SECONDS + 300)); n=0
-until [ "$n" -ge 1 ]; do n=$(cuantos); [ "$n" -ge 1 ] || { [ $SECONDS -lt $hasta ] || rojo "«En tu red» vacía"; sleep 15; }; done
-bien "«En tu red»" "$n equipos vistos (solo el conteo)"
+# «En tu red» on a real LAN: only counted, what it shows is never kept
+count() { api /network/observed | jq '[.. | objects | select(.ip?)] | length' 2>/dev/null || echo 0; }
+until_s=$((SECONDS + 300)); n=0
+until [ "$n" -ge 1 ]; do n=$(count); [ "$n" -ge 1 ] || { [ $SECONDS -lt $until_s ] || fail "«En tu red» empty"; sleep 15; }; done
+ok "«En tu red»" "$n devices seen (count only)"
 
-if [ -n "$lectura" ]; then
-  # cámaras ONVIF: solo el Probe de WS-Discovery (no escribe en ninguna)
-  # se exige; EXIGIR_ONVIF=0 solo si falta el arreglo de wsd (Backend 2774c2f: antes, wsd.json salía 0600 y el recolector no lo leía). Backend arregla wsd.json (lo escribe 0600 y el recolector no lo lee): se anota, no es rojo
-  hasta=$((SECONDS + 180)); nc=0
+if [ -n "$read_only" ]; then
+  # ONVIF cameras: only the WS-Discovery Probe (it writes to none)
+  # required; REQUIRE_ONVIF=0 only if the wsd fix is missing (Backend 2774c2f: before it, wsd.json came out 0600 and the collector could not read it): then it is noted, not a failure
+  until_s=$((SECONDS + 180)); nc=0
   until [ "$nc" -ge 1 ]; do
     nc=$(api /cameras/discover -X POST | jq '.data | length' 2>/dev/null || echo 0)
-    [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || [ "${EXIGIR_ONVIF:-1}" = 0 ] || rojo "WS-Discovery no vio cámaras ONVIF"
-    [ "$nc" -ge 1 ] || [ $SECONDS -lt $hasta ] || break
+    [ "$nc" -ge 1 ] || [ $SECONDS -lt $until_s ] || [ "$REQUIRE_ONVIF" = 0 ] || fail "WS-Discovery saw no ONVIF cameras"
+    [ "$nc" -ge 1 ] || [ $SECONDS -lt $until_s ] || break
     [ "$nc" -ge 1 ] || sleep 65
   done
-  if [ "$nc" -ge 1 ]; then bien "cámaras ONVIF" "$nc contestaron al WS-Discovery (solo el conteo)"
-  else bien "cámaras ONVIF" "pendiente del arreglo de wsd (Backend): Tonatiuh vio 0; no se exige"; fi
-  # módem e impresora: read-discovery.py los busca y escribe sus bloques en la Pi; aquí solo llega «upnp=N ipp=N»
-  scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$aqui/read-discovery.py" "$PI_SSH:" || rojo "no se copió read-discovery.py"
-  # 0.2: el ayudante entra a la API de la misma Pi (la contraseña va por la entrada, nunca en la línea de órdenes), prueba cada
-  # bloque y lo pone; el recolector lo rearma en caliente
-  hallado=$(printf '%s\n' "$clave" | "${S[@]}" 'python3 -I read-discovery.py jefe; rm -f read-discovery.py')
-  [ "$hallado" = "upnp=1 ipp=1 probar-upnp=ok probar-ipp=ok" ] || rojo "el módem UPnP o la impresora IPP: no se hallaron o su prueba falló ($hallado)"
-  # leyó: estado ok (o aviso) y una entrega guardada (mayorKb); upnp necesita dos vueltas de un minuto, ipp lee cada 5
-  leyo() { api /settings/connectors | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.state == "ok" or .state == "warning") and .largestKb != null' >/dev/null 2>&1; }
+  if [ "$nc" -ge 1 ]; then ok "ONVIF cameras" "$nc answered WS-Discovery (count only)"
+  else ok "ONVIF cameras" "waiting for the wsd fix (Backend): Tonatiuh saw 0; not required"; fi
+  # modem and printer: read-discovery.py looks for them and writes their blocks on the Pi; only «upnp=N ipp=N» comes back here
+  scp -q -i "$PI_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$here/read-discovery.py" "$PI_SSH:" || fail "read-discovery.py was not copied"
+  # 0.2: the helper logs into the same Pi's API (the password goes through stdin, never on the command line), tests each
+  # block and sets it; the collector reloads it live
+  found=$(printf '%s\n' "$password" | "${S[@]}" 'python3 -I read-discovery.py jefe; rm -f read-discovery.py')
+  [ "$found" = "upnp=1 ipp=1 test-upnp=ok test-ipp=ok" ] || fail "the UPnP modem or the IPP printer: not found or their test failed ($found)"
+  # it read: state ok (or warning) and a saved delivery (largestKb); upnp needs two one-minute rounds, ipp reads every 5
+  has_read() { api /settings/connectors | jq -e --arg i "$1" '[.. | objects | select(.id? == $i)][0] | (.state == "ok" or .state == "warning") and .largestKb != null' >/dev/null 2>&1; }
   for c in upnp ipp internet; do
-    esperar 600 leyo "$c" || rojo "el conector $c no leyó en 10 min ($(api /settings/connectors | jq -r --arg i "$c" '[.. | objects | select(.id? == $i)][0] | "state \(.state), delivers \(if .largestKb == null then "ninguna" else "sí" end)"' 2>/dev/null))"
+    wait_for 600 has_read "$c" || fail "connector $c did not read in 10 min ($(api /settings/connectors | jq -r --arg i "$c" '[.. | objects | select(.id? == $i)][0] | "state \(.state), delivers \(if .largestKb == null then "none" else "yes" end)"' 2>/dev/null))"
   done
-  # sondas: sin inventario no tiene a quién medir. Backend hará que mida el gateway de la ruta por defecto; hasta entonces,
-  # EXIGIR_SONDAS=0 lo anota sin exigirlo (no se aprueban equipos para forzarlo: la celda prueba lo que vive un usuario nuevo)
-  if [ "${EXIGIR_SONDAS:-1}" = 1 ]; then
-    esperar 300 leyo probes || rojo "sondas no leyó en 5 min ($(api /settings/connectors | jq -r '[.. | objects | select(.id? == "probes")][0] | "state \(.state)"' 2>/dev/null))"
-    # sin inventario mide 1 objetivo, la puerta de enlace: la nota de su fuente lo dice y su latencia sale como métrica
-    nota=$(api /settings/sources | jq -r '[.. | objects | select(.id? == "probes")][0].note // empty' 2>/dev/null)
-    [ "$nota" = fuente.sondas.puerta ] || rojo "la fuente sondas no dice que mide la puerta de enlace (nota «$nota»)"
-    tiene_metrica() { api /operations/metrics | jq -e 'index("net.gateway.latency") != null' >/dev/null 2>&1; }
-    esperar 120 tiene_metrica || rojo "no hay métrica net.puerta.latencia"
-    sondas="sondas leyó (1 objetivo, la puerta de enlace: nota fuente.sondas.puerta y métrica net.puerta.latencia)"
+  # probes: without inventory it has nobody to measure. Backend will make it measure the default route's gateway; until then,
+  # REQUIRE_PROBES=0 notes it without requiring it (no devices are approved to force it: the cell tests what a new user lives)
+  if [ "$REQUIRE_PROBES" = 1 ]; then
+    wait_for 300 has_read probes || fail "probes did not read in 5 min ($(api /settings/connectors | jq -r '[.. | objects | select(.id? == "probes")][0] | "state \(.state)"' 2>/dev/null))"
+    # without inventory it measures 1 target, the gateway: its source's note says so and its latency comes out as a metric
+    source_note=$(api /settings/sources | jq -r '[.. | objects | select(.id? == "probes")][0].note // empty' 2>/dev/null)
+    [ "$source_note" = source.probes.gateway ] || fail "the probes source does not say it measures the gateway (note «$source_note»)"
+    has_metric() { api /operations/metrics | jq -e 'index("net.gateway.latency") != null' >/dev/null 2>&1; }
+    wait_for 120 has_metric || fail "no net.gateway.latency metric"
+    probes="probes read (1 target, the gateway: note source.probes.gateway and metric net.gateway.latency)"
   else
-    sondas="sondas pendiente del arreglo de Backend ($(api /settings/connectors | jq -r '[.. | objects | select(.id? == "probes")][0].state' 2>/dev/null))"
+    probes="probes waiting for the Backend fix ($(api /settings/connectors | jq -r '[.. | objects | select(.id? == "probes")][0].state' 2>/dev/null))"
   fi
-  bien "conectores de lectura" "upnp, ipp e internet leyeron (estado y entrega guardada); $sondas"
+  ok "read connectors" "upnp, ipp and internet read (state and saved delivery); $probes"
 fi
 
 h=$(api /operations/host)
-[ "$(jq -r .esRaspberry <<<"$h")" = true ] || rojo "el conector host no reconoce la Raspberry Pi"
-temp=$(jq -r '.temperatura // empty' <<<"$h"); [ -n "$temp" ] || rojo "el conector host no da la temperatura"
-bajo=$(jq -r '.bajoVoltajeAhora' <<<"$h"); desde=$(jq -r '.bajoVoltajeDesdeArranque' <<<"$h")
-# «ahora» sale de la alarma de hwmon (rpi_volt); «desde el arranque» solo existe con get_throttled (kernels viejos): puede venir nulo
-[ "$bajo" = true ] || [ "$bajo" = false ] || rojo "el conector host no da el bajo voltaje de ahora"
-bien "conector host" "esRaspberry; temperatura $temp °C; bajo voltaje ahora: $bajo (sin su fuente es esperado), desde el arranque: $desde"
+[ "$(jq -r .isRaspberryPi <<<"$h")" = true ] || fail "the host connector does not recognize the Raspberry Pi"
+temp=$(jq -r '.temperature // empty' <<<"$h"); [ -n "$temp" ] || fail "the host connector gives no temperature"
+under=$(jq -r '.undervoltageNow' <<<"$h"); since=$(jq -r '.undervoltageSinceBoot' <<<"$h")
+# «now» comes from the hwmon alarm (rpi_volt); «since boot» only exists with get_throttled (old kernels): it may be null
+[ "$under" = true ] || [ "$under" = false ] || fail "the host connector does not give the current undervoltage"
+ok "host connector" "isRaspberryPi; temperature $temp °C; undervoltage now: $under (expected without its power supply), since boot: $since"
 
-if [ -z "$lectura" ]; then
-arranque1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
+if [ -z "$read_only" ]; then
+boot1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 "${S[@]}" 'sudo reboot' >/dev/null 2>&1; sleep 30
-esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
-arranque2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
-[ -n "$arranque2" ] && [ "$arranque1" != "$arranque2" ] || rojo "la Pi no se reinició de verdad (mismo boot_id)"
-esperar 900 sano || rojo "tras reiniciar, la portada o /viva no contestan"
-[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
-[ "$(api /first-run | jq -r .pending)" = false ] || rojo "tras reiniciar el primer arranque volvió a estar pendiente"
-bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"
+wait_for 900 "${S[@]}" true || fail "did not come back from the reboot"
+boot2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
+[ -n "$boot2" ] && [ "$boot1" != "$boot2" ] || fail "the Pi did not really reboot (same boot_id)"
+wait_for 900 healthy || fail "after the reboot, the home page or /live do not answer"
+[ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$password\"}")" = 200 ] || fail "after the reboot the account created does not log in"
+[ "$(api /first-run | jq -r .pending)" = false ] || fail "after the reboot the first run was pending again"
+ok "reboot" "boot_id ${boot1:0:8} → ${boot2:0:8}; the account logs in; wizard closed"
 fi
-[ -z "$lectura" ] || ejecutor_inerte || rojo "al terminar, el ejecutor tiene PIN o bloques"
+[ -z "$read_only" ] || executor_inert || fail "at the end, the executor has a PIN or blocks"
 
 "${S[@]}" 'sed -n "s/^  {\"type\": \"\([a-z]*\)\", \"value\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/install.json' >"$T/manifiesto.txt"
-[ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto"
-# con la imagen grabada, el motor ya estaba al empezar la celda: la política de antes es la que anotó el instalador
-if [ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" != 1 ]; then a=$(sed -n 's/^politica iptables:FORWARD://p' "$T/manifiesto.txt"); [ -z "$a" ] || pol0=$a; fi
-"${S[@]}" "echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta tonatiuh uninstall --yes --delete-data; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >"$T/desinstalar.log" 2>&1 ||
-  rojo "desinstalar falló"
-sobra=$("${S[@]}" 'while read -r tipo valor; do
-    case $tipo in
-      archivo | dir | estado) sudo test ! -e "$valor" || echo x ;;
-      grupo) ! grep -q "^$valor:" /etc/group || echo x ;;
-      paquete | arrastre) dpkg-query -W -f "\${Status}" "${valor#*:}" 2>/dev/null | grep -q "ok installed" && echo x ;;   # en una Pi limpia, nada depende de lo de arrastre
+[ -s "$T/manifiesto.txt" ] || fail "could not read the manifest"
+# with the written image, the engine was already there when the cell started: the policy from before is the one the installer recorded
+if [ -n "$image" ] && [ "$PREPARE_IMAGE" != 1 ]; then a=$(sed -n 's/^\(policy\|politica\) iptables:FORWARD://p' "$T/manifiesto.txt"); [ -z "$a" ] || pol0=$a; fi
+"${S[@]}" "echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta tonatiuh uninstall --yes --delete-data; rm -f /tmp/respuesta ${package##*/}; rm -rf $v" >"$T/desinstalar.log" 2>&1 ||
+  fail "uninstall failed"
+# manifest types: the English ones (0.4) and the Spanish ones of older installers
+leftover=$("${S[@]}" 'while read -r kind value; do
+    case $kind in
+      file | archivo | dir | state | estado) sudo test ! -e "$value" || echo x ;;
+      group | grupo) ! grep -q "^$value:" /etc/group || echo x ;;
+      package | paquete | dependency | arrastre) dpkg-query -W -f "\${Status}" "${value#*:}" 2>/dev/null | grep -q "ok installed" && echo x ;;   # on a clean Pi, nothing depends on the dependencies
     esac
-  done; true' <"$T/manifiesto.txt" | wc -l) || rojo "no se pudo revisar lo que quedó: falló el SSH"
-[ "$sobra" = 0 ] || rojo "desinstalar dejó $sobra cosas del manifiesto"
-# sin reiniciar: ni docker0 ni nada de dockerd (en la Pi limpia, DOCKER-USER tampoco es del usuario; solo se cuentan renglones), y la
-# política de FORWARD como antes de instalar
-# como root y con /usr/sbin en el PATH: iptables y nft viven ahí, y sin él «command -v» fallaba y la revisión no se hacía
-red=$("${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'REVISA' | wc -l
+  done; true' <"$T/manifiesto.txt" | wc -l) || fail "could not check what was left: SSH failed"
+[ "$leftover" = 0 ] || fail "uninstall left $leftover manifest items"
+# without a reboot: neither docker0 nor anything of dockerd (on the clean Pi, DOCKER-USER is not the user's either; only lines are counted),
+# and the FORWARD policy as before installing
+# as root and with /usr/sbin in PATH: iptables and nft live there, and without it «command -v» failed and the check was skipped
+docker_net=$("${S[@]}" "sudo env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -s" <<'CHECK' | wc -l
 ip link show docker0 2>/dev/null | head -1
 for i in iptables ip6tables; do command -v $i >/dev/null || continue; for t in filter nat raw mangle; do $i -t $t -S 2>/dev/null | grep -i docker; done; done
 command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -i docker; true
-REVISA
-) || rojo "no se pudo revisar lo que quedó: falló el SSH"
-# con la imagen, el motor no es de Tonatiuh: se queda, y con él su red
-if [ -n "$imagen" ] && ! grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then red=0; fi
-[ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker sin reiniciar"
-pol1=$(pol); [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
-quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=project=tonatiuh-product; done; true' | wc -l) || rojo "no se pudo revisar lo que quedó: falló el SSH"
-[ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"
-bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker; FORWARD en $pol1, como antes"
+CHECK
+) || fail "could not check what was left: SSH failed"
+# with the image, the engine is not Tonatiuh's: it stays, and its network with it
+if [ -n "$image" ] && ! grep -qE '^(package|paquete) [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then docker_net=0; fi
+[ "$docker_net" = 0 ] || fail "uninstall left $docker_net lines of Docker's network without a reboot"
+pol1=$(pol); [ "$pol1" = "$pol0" ] || fail "the FORWARD policy was left at $pol1 (before installing: $pol0)"
+remaining=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=project=tonatiuh-product; done; true' | wc -l) || fail "could not check what was left: SSH failed"
+[ "$remaining" = 0 ] || fail "$remaining containers, images, volumes or networks were left"
+ok "uninstalled and the Pi clean" "$(wc -l <"$T/manifiesto.txt") manifest items, none left; no docker0 or Docker rules; FORWARD at $pol1, as before"
 
-[ "$paso" = "$total" ] || rojo "solo hubo $paso de $total pasos"
-quitar_preparado   # con PREPARAR_IMAGEN=1, lo de la imagen se quita: la Pi queda como estaba
-verde=1; echo "  ✓ $celda: verde"
-fin verde "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"
+[ "$step" = "$total" ] || fail "only $step of $total steps happened"
+remove_prepared   # with PREPARE_IMAGE=1, the image's files are removed: the Pi is left as it was
+passed=1; echo "  ✓ $cell: green"
+finish verde "$(cut -f3 "$T/pasos.tsv" | paste -sd ';' | sed 's/|/\//g' | cut -c1-400)"

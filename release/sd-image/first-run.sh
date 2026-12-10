@@ -1,68 +1,68 @@
 #!/bin/sh
-# Primer arranque de la imagen de SD (corre una vez, como root, con tonatiuh-first-run.service): instala Tonatiuh del paquete
-# que viene en la imagen (sus imágenes se cargan del paquete); el motor lo baja de los repos de Raspberry Pi OS, así que hace falta
-# internet esta vez (el Wi-Fi o el cable de Raspberry Pi Imager). Sin red, la nota lo pide y se reintenta. Deja en la partición de arranque
-# lo que hace falta para entrar: la dirección, el código de un uso y la huella del certificado. Si algo falla, lo deja escrito ahí y
-# sale mal: la unidad lo reintenta y, como el instalador retoma por su manifiesto, un corte a la mitad sigue donde se quedó.
-# Al terminar se deshabilita y borra la copia del paquete (sus imágenes ya están en el motor).
-# Para las pruebas: TONATIUH_SISTEMA antepone una carpeta a /boot, /opt y /etc.
+# First run of the SD image (runs once, as root, from tonatiuh-first-run.service): installs Tonatiuh from the package
+# that comes in the image (its images are loaded from the package); the engine is downloaded from the Raspberry Pi OS repos, so it needs
+# internet this one time (the Wi-Fi or cable set up in Raspberry Pi Imager). Without a network, the note asks for it and it retries. It leaves on the
+# boot partition what is needed to get in: the address, the one-time code and the certificate fingerprint. If something fails, it writes it
+# there and exits with an error: the unit retries and, since the installer resumes from its manifest, a cut halfway carries on where it stopped.
+# When done it disables itself and deletes the package copy (its images are already in the engine).
+# For tests: TONATIUH_SYSROOT (or the old TONATIUH_SISTEMA) puts a folder in front of /boot, /opt and /etc.
 set -u
-SIS=${TONATIUH_SISTEMA:-}
-PAQ=$SIS/opt/tonatiuh-paquete
-A=$SIS/boot/firmware/tonatiuh-first-run.txt
-escribir() { # el archivo se cambia entero de una vez (nunca queda a medias en la tarjeta) y solo si su texto cambió: la FAT se cuida
+SYSROOT=${TONATIUH_SYSROOT:-${TONATIUH_SISTEMA:-}}
+PKG=$SYSROOT/opt/tonatiuh-paquete
+A=$SYSROOT/boot/firmware/tonatiuh-first-run.txt
+write_note() { # the file is replaced whole at once (never left half-written on the card) and only if its text changed: spares the FAT
   printf '%s\n' "$@" | cmp -s - "$A" 2>/dev/null && return 0
   printf '%s\n' "$@" >"$A.new" && mv "$A.new" "$A"
 }
-# --nota (tonatiuh-notice.timer, cada rato): cuando el asistente se termina, el núcleo borra el código; la nota pasa a «ya se usó», sin
-# el código, y el temporizador se apaga. Mientras siga pendiente, no cambia nada.
-if [ "${1:-}" = --nota ]; then
+# --notice (or the old --nota; tonatiuh-notice.timer, every little while): when the wizard is finished, the core deletes the code; the
+# note changes to «already used», without the code, and the timer is turned off. While it is still pending, nothing changes.
+if [ "${1:-}" = --notice ] || [ "${1:-}" = --nota ]; then
   [ -f "$A" ] && grep -q 'One-time code' "$A" || exit 0
-  [ ! -e "$SIS/opt/tonatiuh/data/first-run.txt" ] || exit 0
-  nueva=$(sed 's|^One-time code / Código de un uso:.*|One-time code / Código de un uso:   already used / ya se usó|; /works once/d' "$A")
-  escribir "$nueva"
+  [ ! -e "$SYSROOT/opt/tonatiuh/data/first-run.txt" ] || exit 0
+  updated=$(sed 's|^One-time code / Código de un uso:.*|One-time code / Código de un uso:   already used / ya se usó|; /works once/d' "$A")
+  write_note "$updated"
   systemctl disable --now tonatiuh-notice.timer >/dev/null 2>&1 || true
   exit 0
 fi
-v=$(ls "$PAQ" 2>/dev/null | head -1)
-[ -n "$v" ] && [ -r "$PAQ/$v/install.sh" ] || { escribir "Tonatiuh: the package was not found in /opt/tonatiuh-paquete." \
+v=$(ls "$PKG" 2>/dev/null | head -1)
+[ -n "$v" ] && [ -r "$PKG/$v/install.sh" ] || { write_note "Tonatiuh: the package was not found in /opt/tonatiuh-paquete." \
   "Tonatiuh: no se encontró el paquete en /opt/tonatiuh-paquete."; exit 1; }
-sinred() {
-  escribir "Tonatiuh $v: connect the Pi to the internet (Wi-Fi or cable) to install the engine, just once; it retries by itself." \
+no_network() {
+  write_note "Tonatiuh $v: connect the Pi to the internet (Wi-Fi or cable) to install the engine, just once; it retries by itself." \
     "Tonatiuh $v: conecta la Pi a internet (Wi-Fi o cable) para instalar el motor, una sola vez; se reintenta sola." "" "$@"
   exit 1
 }
-[ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] || sinred "(sin ruta por defecto / no default route)"   # IPv4 o IPv6
-# si un corte llegó después de que la instalación terminó (los contenedores ya escuchan), no se repite: solo falta la nota
-if grep -q '"type": "done", "value": "complete"' "$SIS/opt/tonatiuh/install.json" 2>/dev/null; then salida=
+[ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] || no_network "(sin ruta por defecto / no default route)"   # IPv4 or IPv6
+# if a cut came after the installation finished (the containers already listen), it is not repeated: only the note is missing
+if grep -q '"type": "done", "value": "complete"' "$SYSROOT/opt/tonatiuh/install.json" 2>/dev/null; then output=
 else
-escribir "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
-if ! salida=$(TONATIUH_SYSROOT="$SIS" sh "$PAQ/$v/install.sh" --yes --install-engine --firewall no 2>&1); then
-  # no pudo bajar el motor: un espejo caído o la Pi sin salida a internet
-  printf '%s\n' "$salida" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
-    sinred "$(printf '%s\n' "$salida" | tail -3)"
-  escribir "Tonatiuh $v: the installation failed; it retries by itself. On the Pi: sudo journalctl -u tonatiuh-first-run" \
-    "Tonatiuh $v: la instalación falló; se vuelve a intentar sola." "" "$(printf '%s\n' "$salida" | tail -5)"
+write_note "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
+if ! output=$(TONATIUH_SYSROOT="$SYSROOT" sh "$PKG/$v/install.sh" --yes --install-engine --firewall no 2>&1); then
+  # it could not download the engine: a mirror down or the Pi without a way out to the internet
+  printf '%s\n' "$output" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
+    no_network "$(printf '%s\n' "$output" | tail -3)"
+  write_note "Tonatiuh $v: the installation failed; it retries by itself. On the Pi: sudo journalctl -u tonatiuh-first-run" \
+    "Tonatiuh $v: la instalación falló; se vuelve a intentar sola." "" "$(printf '%s\n' "$output" | tail -5)"
   exit 1
 fi
 fi
-# la IP de la Pi, de su ruta (la salida del instalador no está si se saltó)
+# the Pi's IP, from its route (the installer's output is not there if it was skipped)
 ip=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
-# el código lo genera el núcleo en cuanto arranca: se espera hasta 5 minutos
-i=0; while [ ! -s "$SIS/opt/tonatiuh/data/first-run.txt" ] && [ $i -lt 60 ]; do sleep 5; i=$((i + 1)); done
-codigo=$(cat "$SIS/opt/tonatiuh/data/first-run.txt" 2>/dev/null)
-# la huella, de la puerta en cuanto conteste (hasta 2 minutos)
-huella='' i=0
-while [ -z "$huella" ] && [ $i -lt 24 ]; do
-  huella=$(curl -sk --max-time 20 --resolve tonatiuh.local:443:127.0.0.1 https://tonatiuh.local/api/v1/first-run 2>/dev/null |
+# the core generates the code as soon as it starts: wait up to 5 minutes
+i=0; while [ ! -s "$SYSROOT/opt/tonatiuh/data/first-run.txt" ] && [ $i -lt 60 ]; do sleep 5; i=$((i + 1)); done
+code=$(cat "$SYSROOT/opt/tonatiuh/data/first-run.txt" 2>/dev/null)
+# the fingerprint, from the edge as soon as it answers (up to 2 minutes)
+fingerprint='' i=0
+while [ -z "$fingerprint" ] && [ $i -lt 24 ]; do
+  fingerprint=$(curl -sk --max-time 20 --resolve tonatiuh.local:443:127.0.0.1 https://tonatiuh.local/api/v1/first-run 2>/dev/null |
     sed -n 's/.*"caFingerprint":"\([0-9a-f]*\)".*/\1/p')
-  [ -n "$huella" ] || sleep 5; i=$((i + 1))
+  [ -n "$fingerprint" ] || sleep 5; i=$((i + 1))
 done
-escribir "Tonatiuh $v" "" \
+write_note "Tonatiuh $v" "" \
   "Open / Abre:            https://tonatiuh.local   (or / o https://${ip:-<the Pi IP / la IP de la Pi>})" \
-  "One-time code / Código de un uso:   ${codigo:-(sudo tonatiuh status)}" \
-  "Certificate fingerprint / Huella del certificado (SHA-256):" "  ${huella:-(shown by the wizard / la muestra el asistente)}" "" \
+  "One-time code / Código de un uso:   ${code:-(sudo tonatiuh status)}" \
+  "Certificate fingerprint / Huella del certificado (SHA-256):" "  ${fingerprint:-(shown by the wizard / la muestra el asistente)}" "" \
   "The code works once and expires in 24 hours. / El código sirve una sola vez y vence en 24 horas."
 systemctl disable tonatiuh-first-run.service >/dev/null 2>&1 || true
-systemctl enable --now tonatiuh-notice.timer >/dev/null 2>&1 || true   # para que la nota diga «ya se usó» cuando se termine el asistente
-rm -rf "$PAQ"
+systemctl enable --now tonatiuh-notice.timer >/dev/null 2>&1 || true   # so the note says «already used» when the wizard is finished
+rm -rf "$PKG"

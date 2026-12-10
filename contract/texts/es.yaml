@@ -733,7 +733,7 @@ error.first_run.code: {data: {}, text: "Ese código no es"}
 error.first_run.expired: {data: {}, text: "El código venció: crea la cuenta desde la consola, como dice el manual de instalación"}
 error.first_run.token: {data: {}, text: "La ficha no vale o venció: vuelve a escribir el código"}
 error.first_run.done: {data: {}, text: "El primer arranque ya se hizo"}
-error.first_run.limit: {data: {seconds: seconds}, text: "Demasiados intentos: espera {seconds} s"}
+error.first_run.limit: {data: {seconds: seconds}, text: "Demasiados intentos: espera {seconds}"}
 error.pin.format: {data: {}, text: "El PIN es de 6 a 8 dígitos"}
 error.pin.already_set: {data: {}, text: "Ya hay PIN: no se cambia desde el asistente"}
 error.no_data.ca: {data: {}, text: "Todavía no hay CA local: espera a que arranque la puerta"}

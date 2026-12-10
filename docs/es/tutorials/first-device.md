@@ -25,8 +25,6 @@ Este recorrido usa una impresora de red, porque no pide ningún usuario. El cami
 
 **Si «Probar» falla**, el mensaje dice qué salió mal: la dirección, el usuario o algo que hay que activar en el equipo. Revisa los pasos de la guía del equipo y prueba otra vez; nada se guarda hasta que guardas.
 
-**Las entradas marcadas «Llega en la 0.4»** muestran su guía, pero todavía no se pueden configurar. Ya puedes preparar el usuario de solo lectura.
-
 **Mi equipo no está.** Igual aparece en tu red por descubrimiento. Cuéntanos de él con el formulario «Reporte de equipo» ([cómo](../devices/other.md#reporta-tu-modelo)).
 
 Sigue: [tu router o módem](your-router.md).

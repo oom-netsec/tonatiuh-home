@@ -2,7 +2,7 @@
 
 *English: [devices/netgear.md](../../devices/netgear.md)*
 
-Netgear tiene switches que Tonatiuh lee por SNMP, switches Plus que solo puede ver en la red y routers cuyo conector llega en una actualización próxima.
+Netgear tiene switches que Tonatiuh lee por SNMP, switches Plus que solo puede ver en la red y routers Nighthawk y Orbi que lee con su propio conector.
 
 <a id="managed-switches"></a>
 ## Switches inteligentes y administrables
@@ -57,16 +57,16 @@ Los switches Plus no tienen SNMP, y la utilidad de configuración de Netgear no 
 <a id="nighthawk-orbi"></a>
 ## Routers Nighthawk y Orbi
 
-Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). Los leerá el conector **netgear** por la interfaz SOAP de los routers.
+Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). Los lee el conector **netgear** por la interfaz SOAP de los routers.
 
-**Estado:** el conector netgear llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Se hizo a partir de la especificación pública; aún no se han grabado respuestas reales.
+**Estado:** el conector netgear ya está disponible en «Agregar aparato». Se hizo solo a partir de la especificación pública, sin respuestas grabadas, así que todavía no está verificado.
 
 ### Prepáralo
 
-Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambiará un ajuste con ella, y la guarda cifrada en su almacén.
+Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambia un ajuste con ella, y la guarda cifrada en su almacén.
 
 1. Ten a la mano la contraseña de administrador del router.
-2. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar». La contraseña se usa solo para leer.
+2. En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar». La contraseña se usa solo para leer.
 
 ### Lo que verás
 

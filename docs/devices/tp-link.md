@@ -2,7 +2,7 @@
 
 *Español: [es/devices/tp-link.md](../es/devices/tp-link.md)*
 
-TP-Link makes several families that Tonatiuh treats very differently: some it reads, one is coming in a later update, and some it can only see on the network. Tapo cameras have their own guide in [cameras.md](cameras.md#tapo).
+TP-Link makes several families that Tonatiuh treats very differently: some it reads and some it can only see on the network. Tapo cameras have their own guide in [cameras.md](cameras.md#tapo).
 
 ## Archer
 
@@ -62,15 +62,15 @@ Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the swit
 
 ## Omada
 
-The Omada controller: the software controller, an OC hardware controller or a gateway with the controller built in. It will be read by the **omada** connector through the controller's Open API, with client credentials.
+The Omada controller: the software controller, an OC hardware controller or a gateway with the controller built in. It is read by the **omada** connector through the controller's Open API, with client credentials.
 
-**Status:** the omada connector is coming in a later update. Nothing is verified yet, and «Add device» shows it as not available. You can prepare the read-only access now.
+**Status:** the omada connector is available in «Add device». It is not verified yet: the lab recordings are pending.
 
 ### Create the read-only access
 
 1. In the controller, create an OpenAPI application with client credentials and the Viewer role. In the controller's global settings, look for **Platform Integration → Open API** and add an application: mode **Client**, role **Viewer**, and only the sites you want Tonatiuh to read (menu path not yet confirmed against a specific firmware).
 2. Write down the **Client ID**, the **Client Secret** and the controller's **Omada ID** (shown on the same page) (menu path not yet confirmed against a specific firmware). Keep the secret like a password.
-3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it.
+3. In «Add device», fill in its address and the read-only user, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it.
 
 ### What you will see
 

@@ -12,14 +12,12 @@ En «Agregar aparato», busca su marca o modelo. La entrada enlaza a su guía:
 |---|---|---|
 | Cualquier módem con UPnP | [UPnP](../devices/other.md#upnp) | Disponible; verificado en un módem de casa |
 | TP-Link Archer | [Archer](../devices/tp-link.md#archer) | Disponible; solo se conoce la página del AXE75, y no tiene usuario de solo lectura (mira la guía) |
-| OpenWrt, GL.iNet | [OpenWrt](../devices/openwrt.md#openwrt), [GL.iNet](../devices/openwrt.md#glinet) | Disponible; todavía sin verificar en un equipo real |
-| MikroTik | [RouterOS](../devices/mikrotik.md#routeros) | Disponible; todavía sin verificar en un equipo real |
-| OPNsense | [OPNsense](../devices/opnsense.md#opnsense) | Llega pronto |
-| FRITZ!Box, routers del proveedor con TR-064 | [FRITZ!Box](../devices/fritzbox.md#fritzbox), [TR-064](../devices/fritzbox.md#other-tr064) | Llega pronto |
-| Netgear Nighthawk, Orbi | [Nighthawk y Orbi](../devices/netgear.md#nighthawk-orbi) | Llega pronto |
+| OpenWrt, GL.iNet | [OpenWrt](../devices/openwrt.md#openwrt), [GL.iNet](../devices/openwrt.md#glinet) | Verificado en el software del fabricante (solo OpenWrt) |
+| MikroTik | [RouterOS](../devices/mikrotik.md#routeros) | Verificado en el software del fabricante |
+| OPNsense | [OPNsense](../devices/opnsense.md#opnsense) | Verificado en el software del fabricante |
+| FRITZ!Box, routers del proveedor con TR-064 | [FRITZ!Box](../devices/fritzbox.md#fritzbox), [TR-064](../devices/fritzbox.md#other-tr064) | Disponible; sin verificar (solo la especificación pública) |
+| Netgear Nighthawk, Orbi | [Nighthawk y Orbi](../devices/netgear.md#nighthawk-orbi) | Disponible; sin verificar (solo la especificación pública) |
 | eero, Google o Nest Wifi, Deco | [Malla en la nube](../devices/other.md#cloud-mesh), [Deco](../devices/tp-link.md#deco) | Solo por descubrimiento |
-
-«Llega pronto» quiere decir que el conector todavía no está en la 0.4: puedes preparar el usuario de solo lectura con la guía, pero no configurarlo en Tonatiuh.
 
 ## 2. Ejemplo: un módem con UPnP
 

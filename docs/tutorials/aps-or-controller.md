@@ -9,12 +9,12 @@ Who is on the Wi-Fi, on which access point, and how good their signal is: that i
 | Your Wi-Fi | Guide | In 0.4 |
 |---|---|---|
 | Cisco Catalyst 9800 embedded controller (EWC) | [EWC](../devices/cisco.md#ewc) | Available |
-| UniFi Network (application or console) | [UniFi](../devices/ubiquiti.md#unifi) | Coming |
-| TP-Link Omada controller | [Omada](../devices/tp-link.md#omada) | Coming |
+| UniFi Network (application or console) | [UniFi](../devices/ubiquiti.md#unifi) | Available; not verified yet |
+| TP-Link Omada controller | [Omada](../devices/tp-link.md#omada) | Available; not verified yet |
 | A router that is also your access point | [Your router](your-router.md) | Depends on the router |
 | TP-Link Deco, eero, Google or Nest Wifi | [Deco](../devices/tp-link.md#deco), [Cloud mesh](../devices/other.md#cloud-mesh) | Discovery only |
 
-"Coming" means the connector is not in 0.4 yet: you can prepare the read-only user from the guide, but not set it up in Tonatiuh. Cloud-only mesh systems have no local interface to read: Tonatiuh sees each unit on the network, not its clients.
+Cloud-only mesh systems have no local interface to read: Tonatiuh sees each unit on the network, not its clients.
 
 ## 2. Example: a controller
 

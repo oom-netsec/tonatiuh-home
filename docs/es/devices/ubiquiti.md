@@ -2,20 +2,20 @@
 
 *English: [devices/ubiquiti.md](../../devices/ubiquiti.md)*
 
-Los equipos Ubiquiti se leen de una de dos formas: a través del controlador UniFi Network (llega en una actualización próxima) o, para EdgeSwitch y switches sueltos, por SNMP.
+Los equipos Ubiquiti se leen de una de dos formas: a través del controlador UniFi Network o, para EdgeSwitch y switches sueltos, por SNMP.
 
 <a id="unifi"></a>
 ## UniFi
 
-UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dream Machine y similares). Lo leerá el conector **unifi** por la API local del controlador.
+UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dream Machine y similares). Lo lee el conector **unifi** por la API local del controlador.
 
-**Estado:** el conector unifi llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Ya puedes preparar el usuario de solo lectura.
+**Estado:** el conector unifi ya está disponible en «Agregar aparato». Todavía no está verificado: las grabaciones del laboratorio están pendientes.
 
 ### Crea el usuario de solo lectura
 
 1. Crea un usuario local con el rol «View Only». En UniFi Network, en los ajustes de administradores y usuarios, agrega un administrador `tonatiuh-ro`, limítalo a **acceso local** (no una cuenta de la nube de Ubiquiti), dale el rol **View Only** y ponle `<una contraseña larga y aleatoria>` (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Si tienes varios sitios, anota el nombre del sitio que Tonatiuh debe leer.
-3. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
+3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
 
 ### Lo que verás
 

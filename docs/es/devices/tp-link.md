@@ -2,7 +2,7 @@
 
 *English: [devices/tp-link.md](../../devices/tp-link.md)*
 
-TP-Link hace varias familias que Tonatiuh trata de forma muy distinta: unas las lee, una llega en una actualización próxima y otras solo las puede ver en la red. Las cámaras Tapo tienen su propia guía en [cameras.md](cameras.md#tapo).
+TP-Link hace varias familias que Tonatiuh trata de forma muy distinta: unas las lee y otras solo las puede ver en la red. Las cámaras Tapo tienen su propia guía en [cameras.md](cameras.md#tapo).
 
 <a id="archer"></a>
 ## Archer
@@ -65,15 +65,15 @@ Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que ace
 <a id="omada"></a>
 ## Omada
 
-El controlador Omada: el controlador de software, un controlador de hardware OC o un gateway con el controlador adentro. Lo leerá el conector **omada** por la Open API del controlador, con credenciales de cliente.
+El controlador Omada: el controlador de software, un controlador de hardware OC o un gateway con el controlador adentro. Lo lee el conector **omada** por la Open API del controlador, con credenciales de cliente.
 
-**Estado:** el conector omada llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Ya puedes preparar el acceso de solo lectura.
+**Estado:** el conector omada ya está disponible en «Agregar aparato». Todavía no está verificado: las grabaciones del laboratorio están pendientes.
 
 ### Crea el acceso de solo lectura
 
 1. En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer. En los ajustes globales del controlador busca **Platform Integration → Open API** y agrega una aplicación: modo **Client**, rol **Viewer** y solo los sitios que quieres que Tonatiuh lea (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Anota el **Client ID**, el **Client Secret** y el **Omada ID** del controlador (aparece en la misma página) (ruta de menú todavía sin confirmar en un firmware concreto). Guarda el secreto como una contraseña.
-3. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Por https, «Probar» muestra la huella del certificado que vio para que la fijes.
+3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Por https, «Probar» muestra la huella del certificado que vio para que la fijes.
 
 ### Lo que verás
 

@@ -25,8 +25,6 @@ This walk-through uses a network printer, because it needs no user at all. The f
 
 **If «Test» fails**, the message says what went wrong: the address, the user, or something the device must turn on. Check the device guide's steps and test again; nothing is saved until you save.
 
-**Entries marked "Coming in 0.4"** show their guide, but they can't be set up yet. You can already prepare the read-only user.
-
 **My device isn't listed.** It still shows up on your network through discovery. Tell us about it with the «Device report» form ([how](../devices/other.md#report-your-model)).
 
 Next: [your router or modem](your-router.md).

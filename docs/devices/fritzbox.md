@@ -2,19 +2,19 @@
 
 *Español: [es/devices/fritzbox.md](../es/devices/fritzbox.md)*
 
-TR-064 is a standard local interface that some routers offer to apps on the home network. Tonatiuh will read it with the **tr064** connector.
+TR-064 is a standard local interface that some routers offer to apps on the home network. Tonatiuh reads it with the **tr064** connector.
 
 ## FRITZ!Box
 
 AVM FRITZ!Box routers, read over TR-064 by the **tr064** connector.
 
-**Status:** the tr064 connector is coming in a later update. Nothing is verified yet, and «Add device» shows it as not available. It was built from the public specification; no real responses have been recorded yet. You can prepare the user now.
+**Status:** the tr064 connector is available in «Add device». It was built from the public specification only, with no recorded responses, so it is not verified yet.
 
 ### Create the read-only user
 
 1. Turn on «Allow access for applications» (TR-064). In the FRITZ!Box page it is in the home network's network settings (**Home Network → Network → Network Settings**, with the advanced view on) (menu path not yet confirmed against a specific firmware).
 2. Create a FRITZ!Box user without settings rights (not yet confirmed). In **System → FRITZ!Box Users**, add a user `tonatiuh-ro` with `<a long random password>`, leave **FRITZ!Box Settings** unticked, and give it no access from the internet (menu path not yet confirmed against a specific firmware).
-3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test».
+3. In «Add device», fill in its address and the read-only user, then press «Test».
 
 ### What you will see
 
@@ -28,15 +28,15 @@ AVM FRITZ!Box routers, read over TR-064 by the **tr064** connector.
 <a id="other-tr064"></a>
 ## Other TR-064 routers
 
-Provider routers (from your internet company) that offer TR-064. They will be read by the same **tr064** connector.
+Provider routers (from your internet company) that offer TR-064. They are read by the same **tr064** connector.
 
-**Status:** the tr064 connector is coming in a later update. Nothing is verified yet, on any router.
+**Status:** the tr064 connector is available in «Add device». It was built from the public specification only, with no recorded responses, so it is not verified yet on any router.
 
 ### Set it up
 
 1. Check in the router's page whether TR-064 can be turned on. It may be called TR-064, "access for applications" or "home network apps" (not yet confirmed). If there is no such option, your provider has it off and Tonatiuh cannot read the router this way (not yet confirmed).
 2. If the router lets you create users, create one without the right to change settings; otherwise the least-privilege option is the router's own password, used only to read.
-3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test».
+3. In «Add device», fill in its address and the read-only user, then press «Test».
 
 ### What you will see
 

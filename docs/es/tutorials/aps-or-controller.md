@@ -9,12 +9,12 @@ Quién está en el Wi-Fi, en qué punto de acceso y qué tan buena es su señal:
 | Tu Wi-Fi | Guía | En la 0.4 |
 |---|---|---|
 | Controlador embebido Cisco Catalyst 9800 (EWC) | [EWC](../devices/cisco.md#ewc) | Disponible |
-| UniFi Network (aplicación o consola) | [UniFi](../devices/ubiquiti.md#unifi) | Llega pronto |
-| Controlador TP-Link Omada | [Omada](../devices/tp-link.md#omada) | Llega pronto |
+| UniFi Network (aplicación o consola) | [UniFi](../devices/ubiquiti.md#unifi) | Disponible; todavía sin verificar |
+| Controlador TP-Link Omada | [Omada](../devices/tp-link.md#omada) | Disponible; todavía sin verificar |
 | Un router que también es tu punto de acceso | [Tu router](your-router.md) | Depende del router |
 | TP-Link Deco, eero, Google o Nest Wifi | [Deco](../devices/tp-link.md#deco), [Malla en la nube](../devices/other.md#cloud-mesh) | Solo por descubrimiento |
 
-«Llega pronto» quiere decir que el conector todavía no está en la 0.4: puedes preparar el usuario de solo lectura con la guía, pero no configurarlo en Tonatiuh. Los sistemas en malla que solo se manejan en la nube no tienen interfaz local que leer: Tonatiuh ve cada unidad en la red, no sus clientes.
+Los sistemas en malla que solo se manejan en la nube no tienen interfaz local que leer: Tonatiuh ve cada unidad en la red, no sus clientes.
 
 ## 2. Ejemplo: un controlador
 

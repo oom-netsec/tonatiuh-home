@@ -2,19 +2,19 @@
 
 *Español: [es/devices/ubiquiti.md](../es/devices/ubiquiti.md)*
 
-Ubiquiti gear is read in one of two ways: through the UniFi Network controller (coming in a later update), or, for EdgeSwitch and standalone switches, over SNMP.
+Ubiquiti gear is read in one of two ways: through the UniFi Network controller, or, for EdgeSwitch and standalone switches, over SNMP.
 
 ## UniFi
 
-UniFi Network, as the self-hosted application or on a console (Cloud Key, Dream Machine and the like). It will be read by the **unifi** connector through the controller's local API.
+UniFi Network, as the self-hosted application or on a console (Cloud Key, Dream Machine and the like). It is read by the **unifi** connector through the controller's local API.
 
-**Status:** the unifi connector is coming in a later update. Nothing is verified yet, and «Add device» shows it as not available. You can prepare the read-only user now.
+**Status:** the unifi connector is available in «Add device». It is not verified yet: the lab recordings are pending.
 
 ### Create the read-only user
 
 1. Create a local user with the «View Only» role. In UniFi Network, in the admins and users settings, add an admin `tonatiuh-ro`, restrict it to **local access only** (not a Ubiquiti cloud account), give it the **View Only** role, and set `<a long random password>` (menu path not yet confirmed against a specific firmware).
 2. If you run several sites, note the name of the site Tonatiuh should read.
-3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test». «Test» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.
+3. In «Add device», fill in its address and the read-only user, then press «Test». «Test» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.
 
 ### What you will see
 

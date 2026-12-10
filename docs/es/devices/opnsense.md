@@ -5,9 +5,9 @@
 <a id="opnsense"></a>
 ## OPNsense
 
-Firewalls OPNsense. Los leerá el conector **opnsense** por la API REST de OPNsense, con una llave de API de un usuario que solo tiene dos privilegios.
+Firewalls OPNsense. Los lee el conector **opnsense** por la API REST de OPNsense, con una llave de API de un usuario que solo tiene dos privilegios.
 
-**Estado:** el conector opnsense llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Ya puedes preparar el usuario y su llave.
+**Verificado:** en el software del fabricante: OPNsense 26.7 (imagen nano, en una VM), Tonatiuh 0.4. El conector lo leyó en vivo en el laboratorio con los dos privilegios de la llave de abajo. Todavía no en un equipo real.
 
 ### Crea el usuario de solo lectura
 
@@ -18,18 +18,21 @@ OPNsense no tiene un interruptor de «solo lectura»: sus privilegios son por p�
    - **Status: Interfaces** (`page-status-interfaces`): las interfaces y su estado;
    - el privilegio de DNS/DHCP de **Dnsmasq** (`page-services-dnsforwarder`): los arrendamientos DHCP.
 3. Guarda y, en el mismo usuario, en **API keys**, crea una llave. OPNsense baja un archivo chico con la llave y su secreto; guárdalo como una contraseña y borra el archivo cuando Tonatiuh ya los tenga (ruta de menú todavía sin confirmar en un firmware concreto).
-4. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura (la llave y su secreto) y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura (la llave y su secreto) y presiona «Probar». Por https, con la huella fijada lee; sin ella no lee nada y «Probar» muestra la huella del certificado que vio para que la fijes.
 
 **Sábelo antes de hacerlo:** no hay privilegio solo de arrendamientos. El de Dnsmasq es el único que cubre los arrendamientos DHCP, y también deja a esa llave cambiar los ajustes de Dnsmasq. Tonatiuh solo lee con ella, pero quien tenga la llave podría cambiar Dnsmasq. Todo lo demás se le niega a esta llave.
 
 ### Lo que verás
 
-- Arrendamientos DHCP
-- Interfaces, gateways y su estado (todavía sin confirmar)
+- Arrendamientos DHCP (Dnsmasq)
+- Interfaces (LAN y WAN) con su estado y velocidad (de «media»)
+- La WAN
 
 ### Lo que no verás
 
 - No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq
+- Gateways: el estado de los gateways no se lee con estos privilegios (OPNsense responde 403; pide otro privilegio que el conector no solicita)
+- Tasas de tráfico: las estadísticas de las interfaces también responden 403, así que las tasas quedan desconocidas
 
 ### Lo que encontró el laboratorio
 

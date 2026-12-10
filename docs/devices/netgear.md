@@ -2,7 +2,7 @@
 
 *Español: [es/devices/netgear.md](../es/devices/netgear.md)*
 
-Netgear has switches Tonatiuh reads over SNMP, Plus switches it can only see on the network, and routers whose connector is coming in a later update.
+Netgear has switches Tonatiuh reads over SNMP, Plus switches it can only see on the network, and Nighthawk and Orbi routers it reads with their own connector.
 
 ## Managed switches
 
@@ -56,16 +56,16 @@ Plus switches have no SNMP, and Netgear's configuration utility is not an interf
 <a id="nighthawk-orbi"></a>
 ## Nighthawk and Orbi routers
 
-Nighthawk and Orbi routers (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). They will be read by the **netgear** connector through the routers' SOAP interface.
+Nighthawk and Orbi routers (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). They are read by the **netgear** connector through the routers' SOAP interface.
 
-**Status:** the netgear connector is coming in a later update. Nothing is verified yet, and «Add device» shows it as not available. It was built from the public specification; no real responses have been recorded yet.
+**Status:** the netgear connector is available in «Add device». It was built from the public specification only, with no recorded responses, so it is not verified yet.
 
 ### Set it up
 
-These routers have no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh will never change a setting through it, and keeps it encrypted in its store.
+These routers have no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh never changes a setting through it, and keeps it encrypted in its store.
 
 1. Have the router's admin password at hand.
-2. When the connector arrives: in «Add device», fill in its address and the admin password, then press «Test». The password is used only to read.
+2. In «Add device», fill in its address and the admin password, then press «Test». The password is used only to read.
 
 ### What you will see
 

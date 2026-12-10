@@ -253,7 +253,7 @@ connectors:
       collector: [OMADA_CLIENT_ID, OMADA_CLIENT_SECRET]
     limit: {readingKb: 1024, minIntervalS: 30}
     unknowns:
-    - 'The Viewer role keeps one write: «statics», its own statistics view'
+    - 'The Viewer role keeps one write: “statics”, its own statistics view'
     - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
   tr064:
     version: 0.1.0

@@ -5704,7 +5704,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     E401:
-      description: '`sin_sesion`: sign in again; `credential`: username or password; `pin`: wrong PIN, the session continues'
+      description: '`no_session`: sign in again; `credential`: username or password; `pin`: wrong or missing PIN (texts error.pin.wrong, error.pin.missing), the session continues'
       content:
         application/json:
           schema:
@@ -10616,7 +10616,8 @@ components:
         id:
           type: string
           description: The one from templates.yaml
-        ago:
+        doneBy:
+          description: 'Who does the line: Tonatiuh or the owner by hand'
           type: string
           enum:
           - tonatiuh
@@ -10645,7 +10646,7 @@ components:
           $ref: '#/components/schemas/Texts'
       required:
       - id
-      - ago
+      - doneBy
       - what
       - command
       - before
@@ -10744,7 +10745,8 @@ components:
         id:
           type: string
           description: The one from templates.yaml
-        ago:
+        doneBy:
+          description: 'Who does the line: Tonatiuh or the owner by hand'
           type: string
           enum:
           - tonatiuh
@@ -10782,7 +10784,7 @@ components:
           $ref: '#/components/schemas/Texts'
       required:
       - id
-      - ago
+      - doneBy
       - what
       - command
       - before

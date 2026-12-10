@@ -254,7 +254,7 @@ incident.switch.title: {data: {}, text: "Se reinició el switch"}
 incident.switch.why: {data: {}, text: "El switch avisó que arrancó de nuevo."}
 incident.change.title: {data: {port: ports}, text: "Cambio hecho desde Tonatiuh en {port}"}
 incident.change.why: {data: {action: action}, text: "En la bitácora hay «{action}» en ese puerto a esa hora."}
-incident.ap.title: {data: {aps: chains, n: integer}, text: {one: "Se cayó el AP {aps}", other: "Se cayó el AP {aps} {n} veces"}}
+incident.ap.title: {data: {aps: strings, n: integer}, text: {one: "Se cayó el AP {aps}", other: "Se cayó el AP {aps} {n} veces"}}
 incident.ap.why: {data: {}, text: "Solo se cayó el puerto del AP: el AP, su PoE o su cable."}
 incident.light.title: {data: {}, text: "Probable corte de luz"}
 incident.light.why: {data: {down: ports, n: integer}, text: {one: "Se cayó {down} y a la vez se fue {n} equipo fijo del Wi-Fi.", other: "Se cayó {down} y a la vez se fueron {n} equipos fijos del Wi-Fi."}}
@@ -266,7 +266,7 @@ incident.fixed.title: {data: {n: integer}, text: {one: "Se fue {n} equipo fijo d
 incident.fixed.why: {data: {}, text: "Ningún puerto se cayó: luz en parte de la casa, o un problema del Wi-Fi."}
 incident.internet.title: {data: {}, text: "Sin internet"}
 incident.internet.why: {data: {}, text: "El módem respondía pero internet no: lo más probable es Proveedor."}
-incident.ap_away.title: {data: {aps: chains}, text: "El AP {aps} se desconectó del EWC"}
+incident.ap_away.title: {data: {aps: strings}, text: "El AP {aps} se desconectó del EWC"}
 incident.ap_away.why: {data: {}, text: "Su puerto no se cayó: el AP se reinició o perdió contacto con el controlador."}
 incident.flaps: {data: {ports: ports}, text: "Después rebotó {ports}."}
 incident.timeline.link_up: {data: {port: ports}, text: "{port} arriba"}
@@ -323,7 +323,7 @@ action.failed.save_timeout: {data: {}, text: "tiempo agotado esperando al switch
 
 # Lugares, direcciones y reemplazo
 location.ap: {data: {ap: string}, text: "AP {ap}"}
-location.ap_detail: {data: {ap: string, detail: chains}, text: "AP {ap} · {detail}"}
+location.ap_detail: {data: {ap: string, detail: strings}, text: "AP {ap} · {detail}"}
 location.switch: {data: {port: port}, text: "switch {port}"}
 location.switch_description: {data: {port: port, description: string}, text: "switch {port} · {description}"}
 location.behind_switch: {data: {port: port, from: string}, text: "switch {port} (detrás de {from})"}
@@ -355,8 +355,8 @@ location.seen_ago: {data: {ago: seconds}, text: "visto hace {ago}"}
 address.visible: {data: {ip: ip}, text: "Se ve en {ip}"}
 address.was_seen: {data: {ip: ip}, text: "Se vio en {ip} hace poco"}
 address.seen_ago: {data: {ip: ip, n: integer}, text: {one: "Se vio en {ip} hace {n} día", other: "Se vio en {ip} hace {n} días"}}
-address.used_by: {data: {macs: chains}, text: "La está usando {macs}"}
-address.used_by_two: {data: {macs: chains}, text: "La usan dos a la vez: también {macs}"}
+address.used_by: {data: {macs: strings}, text: "La está usando {macs}"}
+address.used_by_two: {data: {macs: strings}, text: "La usan dos a la vez: también {macs}"}
 address.not_visible: {data: {n: integer}, text: {one: "No se ve desde hace {n} día: quizá ya está libre", other: "No se ve desde hace {n} días: quizá ya está libre"}}
 plan.inherits.name: {data: {}, text: "nombre"}
 plan.inherits.type: {data: {}, text: "tipo"}
@@ -627,7 +627,7 @@ block.detail.still_there: {data: {}, text: "El controlador aceptó la orden, per
 block.detail.unknown: {data: {}, text: "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista"}
 block.warning.restart: {data: {}, text: "Nunca se guarda en el controlador: si se reinicia, puede perderse"}
 block.warning.scope: {data: {}, text: "Solo alcanza a los AP de este controlador: no a lo que entra por cable o por otro router"}
-block.warning.others: {data: {names: chains}, text: "No alcanza a lo que entra por {names}"}
+block.warning.others: {data: {names: strings}, text: "No alcanza a lo que entra por {names}"}
 block.warning.rotating_mac: {data: {}, text: "Un aparato que cambia de MAC puede volver a entrar con otra"}
 block.warning.unreachable: {data: {via: string}, text: "Ahora entra por {via}: bloquearlo no lo saca de ahí"}
 block.warning.since: {data: {}, text: "No se sabe cuál es tu aparato: comprueba que no sea este"}

@@ -845,7 +845,7 @@ Entries with a space or a colon (`accion: apagar`, `borrar usuario`…) are **st
 | `momento` | `moment` |
 | `texto` | `text` |
 | `puertos` | `ports` |
-| `cadenas` | `chains` |
+| `cadenas` | `strings` (a list of strings) |
 | `pares` | `pairs` |
 
 ### text keys (743)
@@ -2682,7 +2682,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `hoy` | `today` |
 | `patron` | `pattern` |
 | `opciones` | `options` |
-| `hace` | `ago` |
+| `hace` | `doneBy` (who does a plan line: `tonatiuh` or `manual`) |
 | `comando` | `command` |
 | `plantilla` | `template` |
 | `huella` | `fingerprint` |

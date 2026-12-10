@@ -185,8 +185,8 @@ func TestThatNotCouldRevertApplies(t *testing.T) {
 	b.backup()
 	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
 	for _, r := range m.Lines {
-		if (r.Id == "description" || r.Id == "poe" || r.Id == "vlan") && r.Ago != "manual" {
-			t.Error(r.Id, r.Ago)
+		if (r.Id == "description" || r.Id == "poe" || r.Id == "vlan") && r.DoneBy != "manual" {
+			t.Error(r.Id, r.DoneBy)
 		}
 	}
 	for _, x := range []string{"description Cámara", "power inline static max 15400", "switchport access vlan 20"} {

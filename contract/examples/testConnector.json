@@ -1,1 +1,1 @@
-{"ok": true, "durationMs": 840, "read": [{"source": "impresora", "count": 4, "version": "EJ 1.2"}], "error": null}
+{"ok": true, "durationMs": 840, "read": [{"source": "printer", "count": 4, "version": "EJ 1.2"}], "error": null}

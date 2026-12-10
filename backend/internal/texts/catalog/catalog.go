@@ -112,7 +112,7 @@ func passes(typ string, v json.RawMessage) bool {
 	case "moment":
 		_, ok := how[time.Time](v)
 		return ok
-	case "chains":
+	case "strings":
 		_, ok := how[[]string](v)
 		return ok
 	case "ports":
@@ -175,7 +175,7 @@ func value(typ string, v json.RawMessage) string {
 	case "text":
 		t, _ := how[texts.Text](v)
 		return pattern(t)
-	case "chains":
+	case "strings":
 		l, _ = how[[]string](v)
 		for i := range l {
 			l[i] = regexp.QuoteMeta(l[i])

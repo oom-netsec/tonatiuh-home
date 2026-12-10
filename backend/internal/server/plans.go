@@ -405,7 +405,7 @@ func line(x templates.Step) map[string]any {
 	if x.Manual {
 		ago = "manual"
 	}
-	return map[string]any{"id": x.ID, "ago": ago, "what": what, "command": x.Command, "before": x.Before, "after": x.Command, "texts": texts.Texts{"what": t}}
+	return map[string]any{"id": x.ID, "doneBy": ago, "what": what, "command": x.Command, "before": x.Before, "after": x.Command, "texts": texts.Texts{"what": t}}
 }
 
 // ── plans ───────────────────────────────────────────────────────────────────

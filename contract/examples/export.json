@@ -174,7 +174,7 @@
      "texts": {
       "reason": {
        "data": {},
-       "key": "programada.no.apagado"
+       "key": "scheduled_change.skipped.off"
       }
      },
      "when": null

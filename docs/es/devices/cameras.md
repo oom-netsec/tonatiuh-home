@@ -19,10 +19,10 @@ Hoy Tonatiuh elige el flujo de menor resolución de cada cámara (por ejemplo `s
 
 Cámaras TP-Link Tapo (modelos como Tapo C1xx, C2xx, C5xx). Tonatiuh las lee con el conector **tapo**, por RTSP.
 
-**Crea la cuenta de cámara.** Las Tapo tienen una cuenta aparte solo para su video; no es tu TP-Link ID (todavía sin confirmar).
+**Crea la cuenta de cámara.** Las Tapo tienen una cuenta aparte solo para su video; no es tu TP-Link ID.
 
-1. En la app Tapo, abre la cámara y entra a sus ajustes (ruta de menú todavía sin confirmar en un firmware concreto).
-2. En **Ajustes avanzados**, abre **Cuenta de cámara** y crea un usuario y una contraseña (`<una contraseña larga y aleatoria>`) (ruta de menú todavía sin confirmar en un firmware concreto).
+1. En la app Tapo, toca la cámara para abrir su **«Vista en Directo»** y toca el ícono de arriba a la derecha para abrir **«Ajustes del Dispositivo»** (según la documentación de TP-Link para la app Tapo y las cámaras Tapo, FAQ actualizada en febrero de 2020).
+2. Toca **«Ajustes Avanzados»** y luego **«Cuenta de la Cámara»**, acepta el aviso y crea un usuario y una contraseña (`<una contraseña larga y aleatoria>`), cada uno de 6 a 32 caracteres (según la documentación de TP-Link para la app Tapo y las cámaras Tapo, FAQ actualizada en febrero de 2020).
 3. En Tonatiuh, agrega la cámara con esa cuenta.
 
 Esta cuenta puede ver el video. Tapo no ofrece un nivel más bajo (todavía sin confirmar), y Tonatiuh solo la usa para mirar.
@@ -55,9 +55,9 @@ Cámaras y NVR Hikvision (modelos DS-…). Tonatiuh las lee con el conector **on
 
 **Activa ONVIF y crea un usuario ONVIF.**
 
-1. En la página web de la cámara, busca los protocolos de integración (casi siempre en los ajustes avanzados de red) (ruta de menú todavía sin confirmar en un firmware concreto).
+1. En la página web de la cámara, entra a **Configuration → Network → Advanced Settings → Integration Protocol** (según la documentación de Hikvision para cámaras de red Hikvision, firmware V5.5.0 o posterior). Los firmwares anteriores no tienen usuarios ONVIF aparte: ONVIF usa el usuario y la contraseña de la propia cámara.
 2. Activa **ONVIF** (Open Network Video Interface).
-3. Agrega un usuario ONVIF, por ejemplo `tonatiuh-ro`, con el nivel **«Media user»**. Puede ver video, no cambiar ajustes (todavía sin confirmar).
+3. Agrega un usuario ONVIF, por ejemplo `tonatiuh-ro`, con el nivel **«Media user»**. Puede ver el video en vivo y leer los ajustes de la cámara, pero no cambiarlos (según la documentación de Hikvision para cámaras de red Hikvision, firmware V5.5.0 o posterior).
 4. En Tonatiuh, agrega la cámara con ese usuario.
 
 | Lo que verás | Lo que no |

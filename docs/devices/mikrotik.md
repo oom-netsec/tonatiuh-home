@@ -17,8 +17,8 @@ RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the 
    /user add name=tonatiuh-ro group=tonatiuh-read address=192.0.2.10/32 password="<a long random password>"
    ```
 
-   The `read` policy lets the user see the configuration and state but not change them. `address` lets the user sign in only from Tonatiuh's address (not yet confirmed).
-2. Turn on the www-ssl service. It needs a certificate; if the router has none, a self-signed one is enough (not yet confirmed):
+   The `read` policy lets the user see the configuration and state but not change them. `address` lets the user sign in only from Tonatiuh's address (per MikroTik docs for RouterOS 7.26).
+2. Turn on the www-ssl service. It needs a certificate; if the router has none, one signed by a certificate authority you create on the router itself is enough, as below (per MikroTik docs for RouterOS 7.26):
 
    ```text
    /certificate add name=tonatiuh-ca common-name=tonatiuh-ca key-usage=key-cert-sign,crl-sign

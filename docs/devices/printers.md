@@ -6,7 +6,7 @@ Tonatiuh shows your printers' state on their device page. It never reads print j
 
 ## IPP
 
-Almost any network printer speaks **IPP** (the Internet Printing Protocol, RFC 8011) (not yet confirmed). Tonatiuh reads it with the **ipp** connector, every 5 minutes at most.
+Almost any network printer speaks **IPP** (the Internet Printing Protocol, RFC 8011) (per PWG docs for IPP/2.0: nearly all printers sold today support it). Tonatiuh reads it with the **ipp** connector, every 5 minutes at most.
 
 **Verified:** on hardware, a network printer, with Tonatiuh 0.2.
 

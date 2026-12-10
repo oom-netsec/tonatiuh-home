@@ -12,8 +12,8 @@ AVM FRITZ!Box routers, read over TR-064 by the **tr064** connector.
 
 ### Create the read-only user
 
-1. Turn on «Allow access for applications» (TR-064). In the FRITZ!Box page it is in the home network's network settings (**Home Network → Network → Network Settings**, with the advanced view on) (menu path not yet confirmed against a specific firmware).
-2. Create a FRITZ!Box user without settings rights (not yet confirmed). In **System → FRITZ!Box Users**, add a user `tonatiuh-ro` with `<a long random password>`, leave **FRITZ!Box Settings** unticked, and give it no access from the internet (menu path not yet confirmed against a specific firmware).
+1. Turn on «Permit access for apps» (TR-064). In the FRITZ!Box page, go to **Home Network → Network → Network Settings**, click **Change Advanced Network Settings**, and tick **Permit access for apps** on the **Access Settings in the Home Network** tab, then **Apply** (per AVM docs for FRITZ!OS 8.51 on the FRITZ!Box 7590).
+2. Create a FRITZ!Box user without settings rights (not yet confirmed). In **System → FRITZ!Box Users**, add a user `tonatiuh-ro` with `<a long random password>`, leave **FRITZ!Box settings** unticked, and leave **Access from the internet allowed** off (per AVM docs for FRITZ!OS 8.51 on the FRITZ!Box 7590).
 3. In «Add device», fill in its address and the read-only user, then press «Test».
 
 ### What you will see

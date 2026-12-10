@@ -18,10 +18,10 @@ Today Tonatiuh picks each camera's lowest-resolution stream (for example Tapo's 
 
 TP-Link Tapo cameras (models such as Tapo C1xx, C2xx, C5xx). Tonatiuh reads them with the **tapo** connector, over RTSP.
 
-**Create the camera account.** Tapo cameras have a separate account just for their video; it is not your TP-Link ID (not yet confirmed).
+**Create the camera account.** Tapo cameras have a separate account just for their video; it is not your TP-Link ID.
 
-1. In the Tapo app, open the camera and go to its settings (menu path not yet confirmed against a specific firmware).
-2. Under **Advanced settings**, open **Camera account** and create a username and a password (`<a long random password>`) (menu path not yet confirmed against a specific firmware).
+1. In the Tapo app, tap the camera to open its **Live View**, then tap the icon at the top right to open **Device Settings** (per TP-Link docs for the Tapo app and Tapo cameras, FAQ last updated February 2020).
+2. Tap **Advanced Settings**, then **Camera Account**, accept the notice and create a username and a password (`<a long random password>`), each 6 to 32 characters (per TP-Link docs for the Tapo app and Tapo cameras, FAQ last updated February 2020).
 3. In Tonatiuh, add the camera with that account.
 
 This account can watch the video. Tapo offers no lower level (not yet confirmed), and Tonatiuh only uses it to watch.
@@ -52,9 +52,9 @@ Hikvision cameras and NVRs (models DS-…). Tonatiuh reads them with the **onvif
 
 **Turn on ONVIF and create an ONVIF user.**
 
-1. In the camera's web page, find the integration protocols (usually under the network's advanced settings) (menu path not yet confirmed against a specific firmware).
+1. In the camera's web page, go to **Configuration → Network → Advanced Settings → Integration Protocol** (per Hikvision docs for Hikvision network cameras, firmware V5.5.0 or later). Older firmware has no separate ONVIF users: ONVIF uses the camera's own user and password.
 2. Turn on **ONVIF** (Open Network Video Interface).
-3. Add an ONVIF user, for example `tonatiuh-ro`, with the **Media user** level. It can see video, not change settings (not yet confirmed).
+3. Add an ONVIF user, for example `tonatiuh-ro`, with the **Media user** level. It can watch the live video and read the camera's settings, but not change them (per Hikvision docs for Hikvision network cameras, firmware V5.5.0 or later).
 4. In Tonatiuh, add the camera with that user.
 
 | What you see | What you don't |

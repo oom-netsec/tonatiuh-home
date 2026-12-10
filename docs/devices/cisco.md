@@ -12,7 +12,7 @@ Catalyst switches with IOS or IOS XE (Catalyst, WS-C, C9200, C9300, IE). They ar
 
 ### Create the read-only user
 
-1. Create an SNMPv3 user with authPriv and a read-only view. From the switch's configuration mode, with Tonatiuh at 192.0.2.10 as an example (not yet confirmed):
+1. Create an SNMPv3 user with authPriv and a read-only view. From the switch's configuration mode, with Tonatiuh at 192.0.2.10 as an example (per Cisco docs for IOS XE 17.15.x on Catalyst 9300 for the group and user, and Cisco's IOS XE SNMP configuration guide for the view):
 
    ```text
    ip access-list standard TONATIUH-SNMP
@@ -49,9 +49,9 @@ Cisco Small Business and CBS switches (SG, CBS). They are read by the generic **
 
 ### Create the read-only user
 
-1. Turn on SNMP v3 with a read-only user (authPriv). On most models the web page has an **SNMP** menu: create a view that includes everything, a group with that view as **Read** only (no Write, no Notify) and security level **Authentication and Privacy**, then a user `tonatiuh-ro` in that group (menu path not yet confirmed against a specific firmware). If SNMP is off, turn it on in the services settings (often **Security → TCP/UDP Services**) (menu path not yet confirmed against a specific firmware).
+1. Turn on SNMP v3 with a read-only user (authPriv). In the web page: create a view that includes everything in **SNMP → Views**, a group in **SNMP → Groups** with that view as **Read** only (no Write, no Notify) and security level **Authentication and Privacy**, then a user `tonatiuh-ro` in that group in **SNMP → Users** (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021). SNMP is off from the factory: turn on **SNMP Service** in **Security → TCP/UDP Services** (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021).
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
-3. Allow it only from Tonatiuh's address (the management access list, or the community's or user's allowed host, depending on the model) (not yet confirmed).
+3. Allow it only from Tonatiuh's address. For v3, use an access profile in **Security → Mgmt Access Method → Access Profiles** with a rule in **Profile Rules** that permits SNMP from Tonatiuh's address; anything an active profile does not match is dropped, so add a rule for your own computer's web access first. For a v2c community, set its **SNMP Management Station** to **User Defined** with Tonatiuh's address (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021).
 4. In «Add device», fill in its address and the read-only user, then press «Test».
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
@@ -78,14 +78,16 @@ The Catalyst 9800 embedded wireless controller (C9800, EWC, C91xxAXI access poin
 
 ### Create the read-only user
 
-1. Create a read-only user (privilege 1) for RESTCONF (not yet confirmed):
+1. Create a read-only user (privilege 1) for RESTCONF and give privilege 1 NACM read rules (per Cisco docs for the Catalyst 9800 programmability guide, 17.5 and later, and the IOS XE 26.x programmability guide). The last line is run from privileged EXEC mode, not configuration mode:
 
    ```text
    username tonatiuh-ro privilege 1 secret <a long random password>
+   ip http secure-server
    restconf
+   request platform software yang-management nacm populate-read-rules privilege 1
    ```
 
-   Never raise this user to privilege 15. Some IOS XE versions only let privilege 15 use RESTCONF unless NACM grants a lower user read access; if «Test» says access is refused, give `tonatiuh-ro` a NACM read rule instead (not yet confirmed).
+   Never raise this user to privilege 15. RESTCONF follows NACM, and without NACM rules only privilege 15 can read anything; the read rules give privilege 1 read-only access (get, get-config, get-schema) with secrets masked. Cisco documents this read-only user from release 17.5 (per Cisco docs for the Catalyst 9800 programmability guide, 17.5 and later). Before 17.5, Cisco's guide says NETCONF needed privilege 15, so a read-only user may not work on older releases (not yet confirmed for RESTCONF).
 2. Copy the controller's certificate fingerprint (SHA-256). Your browser shows it in the certificate details of the controller's page, or, from a computer on the same network:
 
    ```bash

@@ -2,6 +2,8 @@
 # Guardian test with synthetic data. The values that must turn it red are built from pieces at run time,
 # so this file does not flag itself when the guardian checks the repo.
 set -u
+# the maintainer's own blocklist (all.sh exports it) would win over the test's in the hooks: the test uses only its own
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
 here=$(cd "$(dirname "$0")" && pwd)
 g="$here/guardian.sh"
 tmp=$(mktemp -d)

@@ -46,6 +46,8 @@ red-archivo backend/internal/modulos/casa/casa_test.go 169.254.0.0/16
 red-archivo backend/internal/vivo/vivo_test.go 169.254.0.0/16
 red-archivo frontend/pruebas/** 10.0.0.1/32
 red-archivo frontend/pruebas/** 169.254.0.0/16
+red-archivo frontend/tests/** 10.0.0.1/32
+red-archivo frontend/tests/** 169.254.0.0/16
 
 # la matriz: la LAN simulada dentro de cada VM y la red de QEMU en modo usuario (nada de la casa)
 red-archivo release/matriz/** 10.66.0.0/24

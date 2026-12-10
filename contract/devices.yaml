@@ -1,0 +1,540 @@
+# Supported devices: what «Add device» searches. One entry per brand and family, in the order shown.
+# Each one says which connector reads it (discovery = discovery only), what is seen and what is not, how far it was verified and how to
+# enable it. Texts: device.<id>.sees|misses|steps.<i> in texts/en.yaml (the same English as here) and es.yaml.
+version: 0.1.0
+rules:
+- "Never more than was tested: verified is missing until it was, and says on what and with which Tonatiuh version"
+- "Levels, from most to least: hardware (a real device), vendor_software (the vendor's system in a VM or container), recorded (real responses, replayed), community (a “Device report”)"
+- "Everything is read only, with a read-only user where the device has one; the guide says how to create it"
+- "The person picks the brand; within it, models are glob patterns, case-insensitive, and the first entry that matches is shown"
+- "A device with no possible integration is still seen by discovery, and its entry says exactly that"
+levels: [hardware, vendor_software, recorded, community]
+# Connectors of phase B (0.4) not compiled in yet: their entries show, with nothing verified.
+upcoming: [snmp, openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear]
+devices:
+  cisco_ios:
+    brand: "Cisco"
+    family: "Catalyst switches with IOS"
+    models: ["Catalyst *", "WS-C*", "C9200*", "C9300*", "IE-*"]
+    connector: cisco-ios
+    guide: docs/devices/cisco.md#ios-switches
+    sees:
+    - "System: uptime, temperature and CPU"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, VLANs and CDP neighbours"
+    - "PoE per port, if the switch has it"
+    - "Configuration backups, on request"
+    misses:
+    - "The saved configuration is only seen in backups"
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    steps:
+    - "Create an SNMPv3 user with authPriv and a read-only view"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  cisco_small_business:
+    brand: "Cisco"
+    family: "Small Business and CBS switches"
+    models: ["SG*", "CBS*"]
+    connector: snmp
+    guide: docs/devices/cisco.md#small-business
+    sees:
+    - "System: name, model, uptime and temperature if it publishes it"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, and LLDP neighbours"
+    - "PoE per port, if the switch has it"
+    misses:
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
+    steps:
+    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  cisco_ewc:
+    brand: "Cisco"
+    family: "Catalyst 9800 embedded wireless controller (EWC)"
+    models: ["C9800*", "EWC*", "C91*AXI*"]
+    connector: cisco-ewc
+    guide: docs/devices/cisco.md#ewc
+    sees:
+    - "Wi-Fi clients: which AP, which band and their signal"
+    - "The APs and their neighbours"
+    misses:
+    - "What comes in by cable or through another router"
+    steps:
+    - "Create a read-only user (privilege 1) for RESTCONF"
+    - "Copy the controller's certificate fingerprint"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  tplink_archer:
+    brand: "TP-Link"
+    family: "Archer routers"
+    models: ["Archer AXE75", "AXE5400"]
+    connector: tplink
+    guide: docs/devices/tp-link.md#archer
+    sees:
+    - "Connected clients, by band, with their name and address"
+    - "The router's WAN and its traffic"
+    misses:
+    - "Other Archer models: only the AXE75's web page is known"
+    - "It has no read-only user: the admin password is used, and only to read"
+    steps:
+    - "Have the router's web password at hand"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  tplink_jetstream:
+    brand: "TP-Link"
+    family: "JetStream and Omada switches (standalone)"
+    models: ["T*G-*", "TL-SG2*", "TL-SG3*", "TL-SX*", "SG2*", "SG3*"]
+    connector: snmp
+    guide: docs/devices/tp-link.md#jetstream
+    sees:
+    - "System: name, model, uptime and temperature if it publishes it"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, and LLDP neighbours"
+    - "PoE per port, if the switch has it"
+    misses:
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
+    - "Adopted by an Omada controller: read it through the controller"
+    steps:
+    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  tplink_omada:
+    brand: "TP-Link"
+    family: "Omada controller (software, OC hardware controller or gateway)"
+    models: ["Omada*", "OC*", "ER*"]
+    connector: omada
+    guide: docs/devices/tp-link.md#omada
+    sees:
+    - "Clients, with their AP or port and signal"
+    - "APs, switches and gateways the controller manages"
+    misses:
+    - "The Viewer role still keeps one write: “statics”, its own statistics view"
+    - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
+    steps:
+    - "In the controller, create an OpenAPI application with client credentials and the Viewer role"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  tplink_easy_smart:
+    brand: "TP-Link"
+    family: "Easy Smart switches"
+    models: ["TL-SG1*E", "TL-SG1*PE"]
+    connector: discovery
+    guide: docs/devices/tp-link.md#easy-smart
+    sees:
+    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
+    - "Whether it answers, and since when"
+    misses:
+    - "Its ports and traffic: it has no SNMP and its utility is not an interface Tonatiuh can read"
+    steps:
+    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
+  tplink_deco:
+    brand: "TP-Link"
+    family: "Deco mesh"
+    models: ["Deco*"]
+    connector: discovery
+    guide: docs/devices/tp-link.md#deco
+    sees:
+    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
+    - "Whether it answers, and since when"
+    misses:
+    - "Its clients, ports and traffic: it only has a cloud app, no local interface Tonatiuh can read"
+    steps:
+    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
+  tapo:
+    brand: "TP-Link"
+    family: "Tapo cameras"
+    models: ["Tapo C*", "C1*", "C2*", "C5*"]
+    connector: tapo
+    guide: docs/devices/cameras.md#tapo
+    sees:
+    - "The live video, over RTSP"
+    - "Whether it answers"
+    misses:
+    - "The version (it would need a session opened)"
+    steps:
+    - "In the Tapo app, create a camera account (Advanced settings)"
+    - "Add the camera in Tonatiuh with that account"
+  netgear_managed:
+    brand: "Netgear"
+    family: "Smart and managed switches"
+    models: ["GS7*", "GS3*", "GS5*", "GS1*T*", "GC*", "M4*", "MS5*", "XS7*"]
+    connector: snmp
+    guide: docs/devices/netgear.md#managed-switches
+    sees:
+    - "System: name, model, uptime and temperature if it publishes it"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, and LLDP neighbours"
+    - "PoE per port, if the switch has it"
+    misses:
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
+    steps:
+    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  netgear_plus:
+    brand: "Netgear"
+    family: "Plus switches"
+    models: ["GS1*E", "GS3*E", "GS1*PE", "JGS5*E"]
+    connector: discovery
+    guide: docs/devices/netgear.md#plus
+    sees:
+    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
+    - "Whether it answers, and since when"
+    misses:
+    - "Its ports and traffic: Plus switches have no SNMP"
+    steps:
+    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
+  netgear_router:
+    brand: "Netgear"
+    family: "Nighthawk and Orbi routers"
+    models: ["R6*", "R7*", "R8*", "RAX*", "RBR*", "RBK*", "RBE*"]
+    connector: netgear
+    guide: docs/devices/netgear.md#nighthawk-orbi
+    sees:
+    - "Connected devices, with their name and address"
+    - "Internet traffic"
+    misses:
+    - "Which models and firmware answer: it changes with each one"
+    - "It has no read-only user: the admin password is used, and only to read"
+    steps:
+    - "Have the router's admin password at hand"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  mikrotik:
+    brand: "MikroTik"
+    family: "RouterOS 7 (routers, CHR and CRS in router mode)"
+    models: ["*"]
+    connector: mikrotik
+    guide: docs/devices/mikrotik.md#routeros
+    sees:
+    - "DHCP leases and interfaces"
+    - "Wi-Fi and CAPsMAN clients"
+    - "CPU, memory and uptime"
+    misses:
+    - "RouterOS 6: it has no REST API"
+    - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
+    steps:
+    - "Create a group with only read and rest-api, and a user in it"
+    - "Turn on the www-ssl service"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  ubiquiti_unifi:
+    brand: "Ubiquiti"
+    family: "UniFi Network (application or console)"
+    models: ["*"]
+    connector: unifi
+    guide: docs/devices/ubiquiti.md#unifi
+    sees:
+    - "Clients, with their AP or switch port"
+    - "APs, switches and their ports"
+    misses:
+    - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
+    - "Ubiquiti cloud-only setups (no local console)"
+    steps:
+    - "Create a local user with the “View Only” role"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  ubiquiti_switch:
+    brand: "Ubiquiti"
+    family: "EdgeSwitch and standalone switches (SNMP)"
+    models: ["ES-*", "EdgeSwitch*", "USW-*"]
+    connector: snmp
+    guide: docs/devices/ubiquiti.md#snmp
+    sees:
+    - "System: name, model, uptime and temperature if it publishes it"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, and LLDP neighbours"
+    - "PoE per port, if the switch has it"
+    misses:
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
+    - "Adopted by UniFi: read it through the controller"
+    steps:
+    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  openwrt:
+    brand: "OpenWrt"
+    family: "OpenWrt routers"
+    models: ["*"]
+    connector: openwrt
+    guide: docs/devices/openwrt.md#openwrt
+    sees:
+    - "DHCP clients"
+    - "Wi-Fi clients with their signal"
+    - "Interfaces and system"
+    misses:
+    - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
+    - "Without the rpcd ACL for Tonatiuh's user, it sees nothing"
+    steps:
+    - "Install the read-only rpcd ACL from the guide and create its user"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  glinet:
+    brand: "GL.iNet"
+    family: "GL.iNet routers (OpenWrt inside)"
+    models: ["GL-*"]
+    connector: openwrt
+    guide: docs/devices/openwrt.md#glinet
+    sees:
+    - "The same as OpenWrt: DHCP and Wi-Fi clients, interfaces and system"
+    misses:
+    - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
+    - "Only through the OpenWrt interface (LuCI/ubus), not GL.iNet's own page"
+    steps:
+    - "Turn on the advanced OpenWrt settings (LuCI) and follow the OpenWrt steps"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  opnsense:
+    brand: "OPNsense"
+    family: "OPNsense firewalls"
+    models: ["*"]
+    connector: opnsense
+    guide: docs/devices/opnsense.md#opnsense
+    sees:
+    - "DHCP leases"
+    - "Interfaces, gateways and their state"
+    misses:
+    - "There is no lease-only privilege: the Dnsmasq one also lets that user change Dnsmasq"
+    steps:
+    - "Create a user with only the privileges the guide lists, and an API key for it"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  fritzbox:
+    brand: "AVM"
+    family: "FRITZ!Box"
+    models: ["FRITZ!Box *", "FRITZ!Box*"]
+    connector: tr064
+    guide: docs/devices/fritzbox.md#fritzbox
+    sees:
+    - "Connected devices"
+    - "WAN and its traffic"
+    misses:
+    - "FRITZ!Repeater and mesh details"
+    steps:
+    - "Turn on “Allow access for applications” (TR-064)"
+    - "Create a FRITZ!Box user without settings rights"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  tr064_router:
+    brand: "any"
+    family: "Provider routers with TR-064"
+    models: ["*"]
+    connector: tr064
+    guide: docs/devices/fritzbox.md#other-tr064
+    sees:
+    - "Connected devices"
+    - "WAN and its traffic"
+    misses:
+    - "Whether yours answers: many providers turn TR-064 off"
+    steps:
+    - "Check in the router's page whether TR-064 can be turned on"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  dlink_dgs:
+    brand: "D-Link"
+    family: "DGS smart and managed switches"
+    models: ["DGS-*"]
+    connector: snmp
+    guide: docs/devices/other.md#d-link
+    sees:
+    - "System: name, model, uptime and temperature if it publishes it"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, and LLDP neighbours"
+    - "PoE per port, if the switch has it"
+    misses:
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
+    steps:
+    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  zyxel_gs:
+    brand: "Zyxel"
+    family: "GS and XGS smart and managed switches"
+    models: ["GS1*", "GS2*", "XGS*", "XS*"]
+    connector: snmp
+    guide: docs/devices/other.md#zyxel
+    sees:
+    - "System: name, model, uptime and temperature if it publishes it"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, and LLDP neighbours"
+    - "PoE per port, if the switch has it"
+    misses:
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
+    steps:
+    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  hpe_aruba:
+    brand: "HPE Aruba"
+    family: "Aruba Instant On, ProCurve and CX switches"
+    models: ["*"]
+    connector: snmp
+    guide: docs/devices/other.md#hpe-aruba
+    sees:
+    - "System: name, model, uptime and temperature if it publishes it"
+    - "Each port: link, speed, traffic and errors"
+    - "Which MAC is behind which port, and LLDP neighbours"
+    - "PoE per port, if the switch has it"
+    misses:
+    - "Which client is on Wi-Fi and its signal: a switch does not know"
+    - "What each model leaves out of its MIBs (some publish no PoE, temperature or LLDP)"
+    steps:
+    - "Turn on SNMP: v3 with a read-only user (authPriv), or v2c with a read-only community"
+    - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  dahua:
+    brand: "Dahua"
+    family: "DVRs and NVRs"
+    models: ["DH-*", "XVR*", "NVR*", "HCVR*"]
+    connector: dahua
+    guide: docs/devices/cameras.md#dahua
+    sees:
+    - "The live video of channels 1 to 32, over RTSP"
+    misses:
+    - "The version (nobody has seen what it answers)"
+    steps:
+    - "Create a user with only live view"
+    - "Add the DVR in Tonatiuh with that user"
+  hikvision:
+    brand: "Hikvision"
+    family: "Cameras and NVRs"
+    models: ["DS-*"]
+    connector: onvif
+    guide: docs/devices/cameras.md#hikvision
+    sees:
+    - "The live video, through ONVIF"
+    misses:
+    - "Motion events (asking for them creates a subscription on the camera)"
+    steps:
+    - "Turn on ONVIF and create an ONVIF user with the “Media user” level"
+    - "Add the camera in Tonatiuh with that user"
+  onvif_camera:
+    brand: "any"
+    family: "ONVIF Profile S cameras"
+    models: ["*"]
+    connector: onvif
+    guide: docs/devices/cameras.md#onvif
+    sees:
+    - "The camera, found by WS-Discovery"
+    - "Its model, version and live video"
+    misses:
+    - "Motion events (asking for them creates a subscription on the camera)"
+    - "Moving the camera, audio and settings: not touched"
+    steps:
+    - "Create an ONVIF user with the lowest level that shows video"
+    - "Add the camera in Tonatiuh with that user"
+  rtsp_camera:
+    brand: "any"
+    family: "RTSP cameras"
+    models: ["*"]
+    connector: rtsp
+    guide: docs/devices/cameras.md#rtsp
+    sees:
+    - "The live video"
+    misses:
+    - "Model and version (RTSP does not say)"
+    steps:
+    - "Find the camera's RTSP address in its manual"
+    - "Add the camera in Tonatiuh with that address"
+  ipp_printer:
+    brand: "any"
+    family: "Network printers (IPP)"
+    models: ["*"]
+    connector: ipp
+    verified: {level: hardware, testedOn: "a network printer", tonatiuh: "0.2"}
+    guide: docs/devices/printers.md#ipp
+    sees:
+    - "State, ink or toner and paper"
+    misses:
+    - "Print jobs and their content: not read"
+    steps:
+    - "Make sure IPP is on (it usually is)"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  bambu:
+    brand: "Bambu Lab"
+    family: "3D printers in LAN mode"
+    models: ["X1*", "P1*", "A1*"]
+    connector: bambu
+    guide: docs/devices/printers.md#bambu
+    sees:
+    - "Print progress, temperatures and the camera cover"
+    misses:
+    - "The version (it would need a command sent)"
+    steps:
+    - "Turn on LAN mode and copy the access code"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  pc_agent:
+    brand: "any"
+    family: "PCs and servers with the Tonatiuh agent"
+    models: ["*"]
+    connector: agent
+    guide: docs/devices/pcs.md#agent
+    sees:
+    - "CPU, memory, disk, temperature and uptime"
+    misses:
+    - "Nothing beyond what agents.yaml lists: it runs no commands"
+    steps:
+    - "In “Add device”, create an agent and copy its line"
+    - "Run that line on the PC"
+  upnp_modem:
+    brand: "any"
+    family: "Modems and routers with UPnP IGD"
+    models: ["*"]
+    connector: upnp
+    verified: {level: hardware, testedOn: "a home modem", tonatiuh: "0.2"}
+    guide: docs/devices/other.md#upnp
+    sees:
+    - "WAN state and traffic"
+    misses:
+    - "Connected devices: UPnP does not list them"
+    steps:
+    - "Make sure UPnP is on in the modem"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  syslog_sender:
+    brand: "any"
+    family: "Devices that send syslog"
+    models: ["*"]
+    connector: syslog
+    guide: docs/devices/other.md#syslog
+    sees:
+    - "Their log messages, as they arrive"
+    misses:
+    - "What they do not send"
+    steps:
+    - "Point the device's syslog at Tonatiuh's address (UDP)"
+  eero:
+    brand: "Amazon"
+    family: "eero mesh"
+    models: ["eero*"]
+    connector: discovery
+    guide: docs/devices/other.md#cloud-mesh
+    sees:
+    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
+    - "Whether it answers, and since when"
+    misses:
+    - "Its clients, ports and traffic: it only has a cloud app, no local interface Tonatiuh can read"
+    steps:
+    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
+  google_wifi:
+    brand: "Google"
+    family: "Google Wifi and Nest Wifi"
+    models: ["*Wifi*"]
+    connector: discovery
+    guide: docs/devices/other.md#cloud-mesh
+    sees:
+    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
+    - "Whether it answers, and since when"
+    misses:
+    - "Its clients, ports and traffic: it only has a cloud app, no local interface Tonatiuh can read"
+    steps:
+    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
+  anything_else:
+    brand: "any"
+    family: "Anything else"
+    models: ["*"]
+    connector: discovery
+    verified: {level: hardware, testedOn: "a home network (ARP, mDNS, SSDP and WS-Discovery)", tonatiuh: "0.2"}
+    guide: docs/devices/other.md#anything-else
+    sees:
+    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
+    - "Whether it answers, and since when"
+    misses:
+    - "Its ports, clients and traffic: without a connector Tonatiuh only sees what the network shows"
+    steps:
+    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
+    - "If your model is not listed, send a “Device report”"

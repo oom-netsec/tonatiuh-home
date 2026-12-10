@@ -28,6 +28,8 @@ const VIEWS = [
   ['salud', '/operations', true, async () => {}],
   ['camaras', '/cameras', true, async () => {}],
   ['usuarios', '/settings/users', true, async () => {}],
+  ['add-device-search', '/devices/connectors/add', true, async (p) => { await p.getByRole('searchbox').fill('tp-link'); }],
+  ['add-device-entry', '/devices/connectors/add', true, async (p) => { await p.getByRole('searchbox').fill('9800'); await p.locator('.results button').first().click(); }],
 ];
 const TEXT = { es: { follow: 'Seguir', finish: 'Terminar' }, en: { follow: 'Next', finish: 'Finish' } };
 

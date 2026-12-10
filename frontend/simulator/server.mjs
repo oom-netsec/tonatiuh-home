@@ -37,6 +37,10 @@ const blockChecks = (id, b) => {
   if (missing) not(400, 'field', `${missing.name} no es válido`, { field: missing.name }, { message: { key: 'error.connector.field', data: { field: missing.name } } });
   return t;
 };
+// Like the core: the supported-device catalog in file order; a phase-B connector not compiled in yet is not available.
+const CATALOG = YAML.parse(readFileSync(`${REPO}contract/devices.yaml`, 'utf8'));
+const DEVICES = Object.entries(CATALOG.devices).map(([id, d]) => ({ id, brand: d.brand, family: d.family, models: d.models, connector: d.connector, available: !CATALOG.upcoming.includes(d.connector), ...(d.verified ? { verified: d.verified } : {}), guide: d.guide, sees: d.sees, misses: d.misses, steps: d.steps,
+  texts: Object.fromEntries(['sees', 'misses', 'steps'].flatMap((k) => d[k].map((_, i) => [`${k}.${i}`, { key: `device.${id}.${k}.${i}`, data: {} }]))) }));
 const LAYOUT = layout(fileURLToPath(new URL('./example-home.yaml', import.meta.url))), HOME = build(LAYOUT);
 class Failure extends Error { constructor(c, code, message, detail, texts) { super(message); Object.assign(this, { c, code, detail, texts }); } }
 const not = (c, code, m, d, texts) => { throw new Failure(c, code, m, d, texts); };
@@ -364,7 +368,7 @@ export function create() {
       for (const x of e.devices) if (x.location?.floor === p.floor) x.location = null;
     },
     removeFloorBackground: ({ p }) => { if (!backgrounds.delete(p.floor)) not(404, 'not_found', 'Ese piso no tiene fondo'); },
-    connectorTypes: () => WITH_TYPES,
+    connectorTypes: () => WITH_TYPES, supportedDevices: () => DEVICES,
     connectorBlocks: () => [...blocks.values()],
     setConnectorBlock: ({ p, b, sess }) => {
       const t = blockChecks(p.connector, b), before = blocks.get(t.id), now = new Date().toISOString();

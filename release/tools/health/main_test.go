@@ -42,8 +42,8 @@ func TestModos(t *testing.T) {
 		{true, []string{"http+unix", zocalo, "/bien"}}, {false, []string{"http+unix", zocalo, "/mal"}},
 		{true, []string{"socket", zocalo}}, {false, []string{"socket", zocalo + "x"}},
 		{true, []string{"tcp", s.Listener.Addr().String()}}, {false, []string{"tcp", "127.0.0.1:1"}},
-		{true, []string{"reciente", nuevo, "60"}}, {false, []string{"reciente", viejo, "60"}}, {false, []string{"reciente", nuevo + "x", "60"}},
-		{false, nil}, {false, []string{"otro", "x"}}, {false, []string{"ejecutar", "9", "/bin/true"}},
+		{true, []string{"recent", nuevo, "60"}}, {false, []string{"recent", viejo, "60"}}, {false, []string{"recent", nuevo + "x", "60"}},
+		{false, nil}, {false, []string{"otro", "x"}}, {false, []string{"run", "9", "/bin/true"}}, {false, []string{"reciente", nuevo, "60"}},
 	} {
 		if err := correr(c.a); (err == nil) != c.bien {
 			t.Errorf("%v: %v", c.a, err)

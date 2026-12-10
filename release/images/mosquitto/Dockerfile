@@ -4,7 +4,7 @@ ARG BASE=docker.io/library/eclipse-mosquitto:2.0.20@sha256:21421af7b32bf9ce508e9
 FROM ${BASE} AS origen
 FROM scratch
 COPY --from=origen / /
-COPY salud /salud
+COPY health /health
 COPY mosquitto.conf watcher.sh /etc/tonatiuh/
 # del usuario con que corre (compose) y de nadie más: mosquitto avisa si otros pueden leerla y las versiones siguientes se niegan
 COPY --chown=2006:2006 --chmod=0700 acl /etc/tonatiuh/

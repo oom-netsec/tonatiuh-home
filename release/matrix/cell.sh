@@ -84,7 +84,7 @@ api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/ap
 sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /viva -o /dev/null -f; }
 diagnostico() {
   "${S[@]}" 'tonatiuh status; tonatiuh logs 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
-    ls -laZ /opt/tonatiuh /opt/tonatiuh/datos; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
+    ls -laZ /opt/tonatiuh /opt/tonatiuh/data; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
     ip neigh; cat /proc/net/arp
     systemctl status sshd ssh 2>/dev/null | head -20; journalctl -u tonatiuh.service --no-pager 2>/dev/null | tail -60' >"$T/dentro.log" 2>&1 || true
 }
@@ -149,7 +149,7 @@ api /primer-arranque -w '\n%{http_code}\n' >"$T/primer-tras-reinicio.txt"
 bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra; asistente cerrado"
 
 # lo que Tonatiuh anotó que tocó (archivos, carpetas, estado del motor y paquetes pedidos): eso, y solo eso, tiene que irse
-"${S[@]}" 'sed -n "s/^  {\"tipo\": \"\([a-z]*\)\", \"valor\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/instalacion.json' >"$T/manifiesto.txt"
+"${S[@]}" 'sed -n "s/^  {\"type\": \"\([a-z]*\)\", \"value\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/install.json' >"$T/manifiesto.txt"
 [ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto antes de desinstalar"
 "${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh uninstall --yes --delete-data" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
@@ -179,7 +179,7 @@ if grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/man
   [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
   red="; docker0 y reglas de Docker: ninguna; FORWARD en $pol1, como antes"
 fi
-quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true') || rojo "no se pudo revisar lo que quedó: falló el SSH"
+quedan=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=project=tonatiuh-product 2>/dev/null; done; done; true') || rojo "no se pudo revisar lo que quedó: falló el SSH"
 [ -z "$quedan" ] || rojo "quedaron contenedores, imágenes, volúmenes o redes: $quedan"
 bien "desinstalado" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; nada con la etiqueta en el motor${red#0}"
 verde=1; echo "  ✓ $celda: verde"

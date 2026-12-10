@@ -20,7 +20,7 @@ for c in firewalld ufw nftables iptables; do
     iptables) quiere='^iptables -I INPUT -p tcp --dport 443 -m comment --comment tonatiuh -j ACCEPT' ;;
   esac
   grep -qE "$quiere" "$LOG" && grep -qE "${quiere//443/80}" "$LOG" && bien "$c: con «sí», 443 y 80" || mal "$c: reglas: $(grep -E 'firewall|ufw|nft|iptables' "$LOG" | tail -3)"
-  grep -qE "\"tipo\": \"cortafuegos\", \"valor\": \"$c:([a-z]+ [a-z]+ [a-z]+:)?443/tcp\"" "$RAIZ/instalacion.json" && bien "$c: anotadas" || mal "$c: sin anotar"
+  grep -qE "\"type\": \"firewall\", \"value\": \"$c:([a-z]+ [a-z]+ [a-z]+:)?443/tcp\"" "$RAIZ/install.json" && bien "$c: anotadas" || mal "$c: sin anotar"
   printf 'add rule inet filter input tcp dport 443 accept comment "tonatiuh" # handle 7\nadd rule inet filter input tcp dport 80 accept comment "tonatiuh" # handle 8\n' >"$ESTADO/nft"
   : >"$LOG"; tonatiuh desinstalar --si >/dev/null 2>&1 || mal "$c: desinstalar falló"
   case $c in

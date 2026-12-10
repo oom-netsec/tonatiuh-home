@@ -1,7 +1,7 @@
-# Opcional, para respaldar switches por TFTP: el switch solo sabe mandar su configuración al puerto 69. El motor ocupa ese puerto
-# todo el tiempo, aunque dentro solo se escuche segundos; por eso no va de fábrica. Sin capacidades: dentro es el 6969.
+# Optional, to back up switches over TFTP: the switch can only send its configuration to port 69. The engine holds that port
+# all the time, though inside it only listens for seconds; that is why it is not on by default. No capabilities: inside it is 6969.
 services:
-  ejecutor:
-    environment: {TFTP_PUBLICADO: "si"} # el ejecutor solo le pide al switch su configuración si sabe que el 69 es suyo
-    # en todas, no en la IP de la LAN: si al encender la Wi-Fi llega tarde, el motor no puede tomar una IP que no existe y no arranca el contenedor
+  executor:
+    environment: {TFTP_PUBLICADO: "si"} # the executor only asks the switch for its configuration if it knows port 69 is its own
+    # on all addresses, not the LAN IP: if Wi-Fi comes up late at boot, the engine cannot bind an IP that does not exist yet and the container does not start
     ports: ["0.0.0.0:69:6969/udp"]

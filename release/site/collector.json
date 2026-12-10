@@ -1,0 +1,13 @@
+{
+  "socket": "/run/collector/collector.sock",
+  "key": "/run/secrets/core-key",
+  "core": "/run/core/core.sock",
+  "secrets": "/run/secrets/collector.env",
+  "shadow": false,
+  "store": "/store",
+  "settings": "/settings/settings.json",
+  "host": {"root": "/", "disk": "/store"},
+  "wsd": {"folder": "/wsd"},
+  "go2rtc": "unix:/run/video/go2rtc.sock",
+  "syslog": {"listen": "0.0.0.0:5514", "folder": "/syslog", "maxMb": 2048}
+}

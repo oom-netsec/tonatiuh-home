@@ -7,30 +7,30 @@ for d in debian-13 alpine-3.23; do
   [ "$d" = alpine-3.23 ] && rm -rf "$SIS/run/systemd"
   echo "imagen-ajena:1" >"$ESTADO/imagenes"; antes=$(foto)
   tonatiuh instalar --si --cortafuegos no >"$tmp/s" 2>&1 || { mal "$d: instalar falló"; cat "$tmp/s"; continue; }
-  [ -f "$RAIZ/instalacion.json" ] && bien "$d: hay manifiesto" || mal "$d: sin manifiesto"
-  grep -q '"tipo": "imagen", "valor": "tonatiuh-producto/nucleo:0.1.0"' "$RAIZ/instalacion.json" && bien "$d: anota las imágenes" || mal "$d: imágenes"
+  [ -f "$RAIZ/install.json" ] && bien "$d: hay manifiesto" || mal "$d: sin manifiesto"
+  grep -q '"type": "image", "value": "tonatiuh-product/core:0.1.0"' "$RAIZ/install.json" && bien "$d: anota las imágenes" || mal "$d: imágenes"
   [ -x "$SIS/usr/local/bin/tonatiuh" ] && [ -f "$SIS/etc/avahi/services/tonatiuh.service" ] && bien "$d: CLI y avahi" || mal "$d: CLI o avahi"
-  echo "dato" >"$RAIZ/datos/tonatiuh.db"
-  echo '{"Gi0/1": "editado"}' >"$RAIZ/secretos/ejecutor/protegidos.json"; echo "u:h" >"$RAIZ/agentes/agentes.passwd"
+  echo "dato" >"$RAIZ/data/tonatiuh.db"
+  echo '{"Gi0/1": "editado"}' >"$RAIZ/secrets/executor/protected.json"; echo "u:h" >"$RAIZ/agents/agents.passwd"
   tonatiuh desinstalar --si >"$tmp/s" 2>&1 || { mal "$d: desinstalar falló"; cat "$tmp/s"; }
-  [ -f "$RAIZ/datos/tonatiuh.db" ] && [ -d "$RAIZ/secretos" ] && bien "$d: sin --borrar-datos, los datos se quedan" || mal "$d: borró datos"
-  grep -q editado "$RAIZ/secretos/ejecutor/protegidos.json" 2>/dev/null && [ -s "$RAIZ/agentes/agentes.passwd" ] &&
+  [ -f "$RAIZ/data/tonatiuh.db" ] && [ -d "$RAIZ/secrets" ] && bien "$d: sin --borrar-datos, los datos se quedan" || mal "$d: borró datos"
+  grep -q editado "$RAIZ/secrets/executor/protected.json" 2>/dev/null && [ -s "$RAIZ/agents/agents.passwd" ] &&
     bien "$d: tampoco los archivos de datos que anotó el instalador (protegidos.json, agentes.passwd)" || mal "$d: borró archivos de datos anotados"
   [ ! -e "$SIS/usr/local/bin/tonatiuh" ] && [ ! -e "$SIS/etc/avahi/services/tonatiuh.service" ] && [ ! -e "$RAIZ/compose" ] && [ ! -e "$RAIZ/config" ] &&
     bien "$d: lo demás se fue" || mal "$d: quedaron CLI, avahi, compose o config"
-  ! grep -qE '"tipo": "(imagen|systemd|openrc)"' "$RAIZ/instalacion.json" && ! grep -qE "\"tipo\": \"archivo\", \"valor\": \"($RAIZ/(config|compose|tonatiuh)|$SIS/usr|$SIS/etc)" "$RAIZ/instalacion.json" &&
-    grep -q "\"valor\": \"$RAIZ/datos\"" "$RAIZ/instalacion.json" &&
-    bien "$d: el manifiesto se queda solo con los datos" || mal "$d: manifiesto: $(cat "$RAIZ/instalacion.json")"
+  ! grep -qE '"type": "(image|systemd|openrc)"' "$RAIZ/install.json" && ! grep -qE "\"type\": \"file\", \"value\": \"($RAIZ/(config|compose|tonatiuh)|$SIS/usr|$SIS/etc)" "$RAIZ/install.json" &&
+    grep -q "\"value\": \"$RAIZ/data\"" "$RAIZ/install.json" &&
+    bien "$d: el manifiesto se queda solo con los datos" || mal "$d: manifiesto: $(cat "$RAIZ/install.json")"
   grep -qx 'imagen-ajena:1' "$ESTADO/imagenes" && ! grep -q tonatiuh-producto "$ESTADO/imagenes" && bien "$d: quita sus imágenes y deja la ajena" || mal "$d: imágenes: $(cat "$ESTADO/imagenes")"
   grep -q 'docker compose .* down' "$LOG" && bien "$d: baja los contenedores con su proyecto" || mal "$d: no bajó los contenedores"
-  grep -q "^docker ps -aq --filter label=proyecto=tonatiuh-producto" "$LOG" && bien "$d: aunque compose down falle, busca sus contenedores por etiqueta" || mal "$d: no buscó sus contenedores por etiqueta"
-  grep -q "^docker network ls -q --filter label=proyecto=tonatiuh-producto" "$LOG" && grep -q "^docker volume ls -q --filter label=proyecto=tonatiuh-producto" "$LOG" &&
+  grep -q "^docker ps -aq --filter label=project=tonatiuh-product" "$LOG" && bien "$d: aunque compose down falle, busca sus contenedores por etiqueta" || mal "$d: no buscó sus contenedores por etiqueta"
+  grep -q "^docker network ls -q --filter label=project=tonatiuh-product" "$LOG" && grep -q "^docker volume ls -q --filter label=project=tonatiuh-product" "$LOG" &&
     bien "$d: busca y quita las redes y volúmenes con su etiqueta (Podman no los quita con down)" || mal "$d: no buscó redes ni volúmenes con su etiqueta"
   # reinstalar sobre los datos y luego borrarlo todo
   tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "$d: reinstalar falló"
   echo nada >"$TONATIUH_TTY"
   if tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1; then mal "$d: sin escribir «borrar datos» no debía borrar"; fi
-  [ -f "$RAIZ/datos/tonatiuh.db" ] && bien "$d: sin la frase, los datos se quedan" || mal "$d: borró sin la frase"
+  [ -f "$RAIZ/data/tonatiuh.db" ] && bien "$d: sin la frase, los datos se quedan" || mal "$d: borró sin la frase"
   echo "borrar datos" >"$TONATIUH_TTY"
   tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "$d: desinstalar --borrar-datos falló"
   [ "$(foto)" = "$antes" ] && bien "$d: con --borrar-datos el sistema queda como estaba" || mal "$d: diferencias: $(diff <(echo "$antes") <(foto) | head -5)"
@@ -40,7 +40,7 @@ preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"
 printf '#!/bin/bash\necho "docker $*" >>"$LOG"; [ -s "$ESTADO/paquetes" ] && grep -qx docker.io "$ESTADO/paquetes" || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { mal "instalar con motor falló"; tail -3 "$tmp/s"; }
 grep -n '^apt-get' "$LOG" | head -1 | grep -q 'apt-get update' && bien "apt-get update antes de instalar (las imágenes cloud traen la lista vacía)" || mal "sin apt-get update antes: $(grep '^apt-get' "$LOG" | head -2)"
-grep -q '"tipo": "arrastre", "valor": "apt:dep-de-docker.io"' "$RAIZ/instalacion.json" && bien "anota aparte las dependencias que trajo el motor" || mal "dependencias sin anotar: $(grep paquete "$RAIZ/instalacion.json")"
+grep -q '"type": "dependency", "value": "apt:dep-de-docker.io"' "$RAIZ/install.json" && bien "anota aparte las dependencias que trajo el motor" || mal "dependencias sin anotar: $(grep package "$RAIZ/install.json")"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar con motor falló"
 [ "$(cat "$ESTADO/paquetes")" = ya-estaba ] && bien "desinstalar quita el motor y sus dependencias, y deja lo que ya estaba" || mal "paquetes: $(tr '\n' ' ' <"$ESTADO/paquetes")"
 grep -q '^apt-get autoremove' "$LOG" && mal "usó autoremove (se lleva huérfanos ajenos)" || bien "sin autoremove global"
@@ -78,8 +78,8 @@ preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; printf 'podman\ngpg-pubkey-fed
 falso dnf 'echo "dnf $*" >>"$LOG"; case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\ngpg-pubkey-d0c0e7a1-5|Docker Release (CE rpm)\ngpg-pubkey-f00d0002-1|Fedora Project\n" "$p" "$p" >>"$ESTADO/rpm";; remove) shift 2; for p in "$@"; do grep -v "^$p\(|\|$\)" "$ESTADO/rpm" >"$ESTADO/r2"; mv "$ESTADO/r2" "$ESTADO/rpm"; done;; esac; exit 0'
 echo dep-de-nada >"$ESTADO/necesarios-rpm"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
-grep -q '"valor": "dnf:gpg-pubkey-d0c0e7a1-5"' "$RAIZ/instalacion.json" && ! grep -q 'gpg-pubkey-f00d0002' "$RAIZ/instalacion.json" &&
-  bien "anota la llave del repo de Docker por su id; la de la distro, no" || mal "llaves: $(grep -o 'gpg-pubkey[^"]*' "$RAIZ/instalacion.json" | tr '\n' ' ')"
+grep -q '"value": "dnf:gpg-pubkey-d0c0e7a1-5"' "$RAIZ/install.json" && ! grep -q 'gpg-pubkey-f00d0002' "$RAIZ/install.json" &&
+  bien "anota la llave del repo de Docker por su id; la de la distro, no" || mal "llaves: $(grep -o 'gpg-pubkey[^"]*' "$RAIZ/install.json" | tr '\n' ' ')"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
 ! grep -q '^gpg-pubkey-d0c0e7a1' "$ESTADO/rpm" && grep -q '^gpg-pubkey-fed00001' "$ESTADO/rpm" && grep -q '^gpg-pubkey-f00d0002' "$ESTADO/rpm" &&
   bien "quita la llave de Docker (rpm -e gpg-pubkey-<id>) y deja las de la distro" || mal "rpm: $(tr '\n' ' ' <"$ESTADO/rpm")"
@@ -101,13 +101,13 @@ motor() {
   tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { mal "instalar con motor falló"; tail -3 "$tmp/s"; }
 }
 motor
-grep -q "\"tipo\": \"estado\", \"valor\": \"$SIS/var/lib/docker\"" "$RAIZ/instalacion.json" && bien "anota el estado del motor que no existía" || mal "estado del motor sin anotar"
+grep -q "\"type\": \"state\", \"value\": \"$SIS/var/lib/docker\"" "$RAIZ/install.json" && bien "anota el state del motor que no existía" || mal "state del motor sin anotar"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
 [ ! -e "$SIS/var/lib/docker" ] && [ ! -e "$SIS/opt/containerd" ] && bien "el estado del motor se va con él" || mal "quedó el estado del motor"
 # containerd tarda en morir y, mientras vive, recrea su estado: se detiene y deshabilita (con su socket), se espera a que pare
 # y se quita el paquete ANTES de borrar el estado
 motor; mkdir -p "$SIS/var/lib/containerd"; : >"$LOG"
-echo containerd >>"$ESTADO/paquetes"; sed -i '$d' "$RAIZ/instalacion.json"; printf '  {"tipo": "arrastre", "valor": "apt:containerd"},\n]}\n' >>"$RAIZ/instalacion.json"
+echo containerd >>"$ESTADO/paquetes"; sed -i '$d' "$RAIZ/install.json"; printf '  {"type": "dependency", "value": "apt:containerd"},\n]}\n' >>"$RAIZ/install.json"
 falso systemctl 'case "$1" in
   stop) for u in "$@"; do case $u in containerd*) echo 3 >"$ESTADO/vivo-containerd";; esac; done;;
   is-active) case "$*" in *containerd*) n=$(cat "$ESTADO/vivo-containerd" 2>/dev/null || echo 0); [ "$n" -gt 0 ] && { echo $((n - 1)) >"$ESTADO/vivo-containerd"; echo active; exit 0; }; exit 3;; esac; exit 3;;
@@ -146,7 +146,7 @@ grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q
 # Fedora: instala con Podman y aparece también un Docker; desinstalar usa el motor con el que se instaló
 preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
-grep -qx 'TONATIUH_MOTOR=podman' "$RAIZ/tonatiuh.env" && bien "anota el motor con que instaló" || mal "sin TONATIUH_MOTOR"
+grep -qx 'TONATIUH_ENGINE=podman' "$RAIZ/tonatiuh.env" && bien "anota el motor con que instaló" || mal "sin TONATIUH_MOTOR"
 con_docker 27.3.1; : >"$LOG"; echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
 grep -q '^podman compose .*down' "$LOG" && ! grep -q '^docker compose .*down' "$LOG" && bien "con otro motor a la mano, desinstala con el suyo" || mal "down con: $(grep 'compose .*down' "$LOG")"
 # dnf sin dependencias opcionales: docker-compose recomienda un Docker entero

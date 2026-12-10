@@ -13,7 +13,7 @@ preparar() { # $1: cuántas veces falla instalar antes de salir bien
   cat >"$S/opt/tonatiuh-paquete/9.9.9/install.sh" <<'I'
 echo "instalar $*" >>"$E/log"
 n=$(cat "$E/fallas"); if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$E/fallas"; echo "tonatiuh: el motor no contesta" >&2; exit 1; fi
-mkdir -p "$TONATIUH_SISTEMA/opt/tonatiuh/datos"; echo QWERTY23 >"$TONATIUH_SISTEMA/opt/tonatiuh/datos/primer-arranque.txt"
+mkdir -p "$TONATIUH_SISTEMA/opt/tonatiuh/data"; echo QWERTY23 >"$TONATIUH_SISTEMA/opt/tonatiuh/data/first-run.txt"
 echo "Listo: https://192.0.2.10 (o https://tonatiuh.local)"
 I
   printf '#!/bin/sh\necho "systemctl $*" >>"$E/log"\n' >"$F/systemctl"
@@ -25,7 +25,7 @@ I
   chmod +x "$F"/*
 }
 correr() { env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/sd-image/first-run.sh" >"$tmp/s" 2>&1; }
-a() { cat "$S/boot/firmware/tonatiuh-primer-arranque.txt" 2>/dev/null; }
+a() { cat "$S/boot/firmware/tonatiuh-first-run.txt" 2>/dev/null; }
 
 preparar 0
 correr && bien "sale bien" || mal "salió mal: $(tail -2 "$tmp/s")"
@@ -55,11 +55,11 @@ correr; a | grep -q 'conecta la Pi a internet' && bien "si no pudo bajar el moto
 
 # la nota se cambia entera de una vez (un archivo nuevo y mv), y no se reescribe si no cambió: la FAT de arranque se cuida
 preparar 0; correr
-grep -q "^mv $S/boot/firmware/tonatiuh-primer-arranque.txt.nuevo $S/boot/firmware/tonatiuh-primer-arranque.txt$" "$E/log" && bien "la nota se escribe aparte y se cambia de una vez (mv)" || mal "la nota no se cambia de una vez"
-preparar 0; touch "$E/sinred"; correr; correr; n=$(grep -c "^mv .*tonatiuh-primer-arranque.txt.nuevo" "$E/log")
+grep -q "^mv $S/boot/firmware/tonatiuh-first-run.txt.new $S/boot/firmware/tonatiuh-first-run.txt$" "$E/log" && bien "la nota se escribe aparte y se cambia de una vez (mv)" || mal "la nota no se cambia de una vez"
+preparar 0; touch "$E/sinred"; correr; correr; n=$(grep -c "^mv .*tonatiuh-first-run.txt.new" "$E/log")
 [ "$n" = 1 ] && bien "sin red dos veces: la nota se escribe una sola vez (no cambió)" || mal "la nota se reescribió $n veces"
 # esperas con tope: si el núcleo nunca da el código ni la puerta la huella, termina igual (60 × 5 s y 24 × 5 s a lo más)
-preparar 0; sed -i '/primer-arranque.txt/d' "$S/opt/tonatiuh-paquete/9.9.9/install.sh"; printf '#!/bin/sh\nexit 0\n' >"$F/curl"
+preparar 0; sed -i '/first-run.txt/d' "$S/opt/tonatiuh-paquete/9.9.9/install.sh"; printf '#!/bin/sh\nexit 0\n' >"$F/curl"
 if timeout 20 env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/sd-image/first-run.sh" >"$tmp/s" 2>&1; then
   n=$(grep -c '^sleep' "$E/log"); [ "$n" -le 84 ] && bien "sin código ni huella: termina tras esperas con tope ($n)" || mal "esperó $n veces"
 else mal "sin código ni huella no terminó (¿espera sin tope?)"; fi
@@ -70,7 +70,7 @@ correr && mal "sin el paquete debía salir mal" || { ! grep -q '^instalar' "$E/l
 preparar 0; printf '#!/bin/sh\ncase "$*" in *"-6 route show default"*) echo "default via 2001:db8::1 dev eth0";; *) ;; esac\n' >"$F/ip"; chmod +x "$F/ip"
 correr && a | grep -q 'QWERTY23' && bien "solo con ruta IPv6: instala" || mal "solo IPv6: $(a)"
 # la nota con el código: cuando el asistente se termina (el núcleo borra su código), dice «ya se usó», sin el código, y apaga el temporizador
-preparar 0; correr; rm "$S/opt/tonatiuh/datos/primer-arranque.txt"; : >"$E/log"
+preparar 0; correr; rm "$S/opt/tonatiuh/data/first-run.txt"; : >"$E/log"
 env PATH="$F:$PATH" E="$E" TONATIUH_SISTEMA="$S" sh "$R/release/sd-image/first-run.sh" --nota >"$tmp/s" 2>&1
 ! a | grep -q 'QWERTY23' && a | grep -q 'ya se usó' && bien "asistente terminado: la nota dice «ya se usó», sin el código" || mal "nota: $(a)"
 grep -q 'systemctl disable --now tonatiuh-notice.timer' "$E/log" && bien "y apaga su temporizador" || mal "no apagó el temporizador"

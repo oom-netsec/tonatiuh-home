@@ -1,173 +1,173 @@
-# Tonatiuh. Lo instala install.sh con el archivo de entorno que escribe (tonatiuh.env); lo vigila release/tests/policy.py.
-# Todo vive bajo TONATIUH_RAIZ (por defecto /opt/tonatiuh), en sus propias redes.
-# Puertos con 0.0.0.0 explícito: solo IPv4 (nada queda abierto por una IPv6 pública). El motor publica por delante del cortafuegos:
-# por eso puerta repite el filtro de red (Caddyfile, @ajeno).
-# El descubridor es el único en la red del host, sin capacidades como los demás (diseño §7): ve la LAN sin switch ni controlador y la entrega por un socket.
-name: tonatiuh-producto
+# Tonatiuh. Installed by install.sh with the environment file it writes (tonatiuh.env); checked by release/tests/policy.py.
+# Everything lives under TONATIUH_ROOT (/opt/tonatiuh by default), on its own networks.
+# Ports with an explicit 0.0.0.0: IPv4 only (nothing is left open on a public IPv6). The engine publishes ahead of the firewall:
+# that is why the edge repeats the network filter (Caddyfile, @ajeno).
+# Discovery is the only one on the host network, with no capabilities like the rest (design §7): it sees the LAN without a switch or controller and hands it over a socket.
+name: tonatiuh-product
 
 x-base: &base
-  restart: ${TONATIUH_REINICIO:-unless-stopped} # «no» mientras no esté verificada (operar.sh)
-  pull_policy: never # nada se baja: las imágenes llegan en el paquete
+  restart: ${TONATIUH_RESTART:-unless-stopped} # «no» while it is not verified
+  pull_policy: never # nothing is pulled: the images come in the package
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges=true"]
   pids_limit: 128
   stop_grace_period: 15s
-  labels: {proyecto: tonatiuh-producto}
+  labels: {project: tonatiuh-product}
   logging: {driver: json-file, options: {max-size: 5m, max-file: "2"}}
 
 services:
-  puerta:
+  edge:
     <<: *base
-    image: tonatiuh-producto/puerta:${TONATIUH_VERSION:?}
+    image: tonatiuh-product/edge:${TONATIUH_VERSION:?}
     user: "2004:2004"
-    group_add: ["2105"] # socket de video
+    group_add: ["2105"] # the video socket
     mem_limit: 96m
     cpus: 1
-    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 77MiB, IP_LAN: "${IP_LAN:?}", NOMBRE: "${NOMBRE:-tonatiuh.local}", DOS_PUNTOS_HTTPS: "${DOS_PUNTOS_HTTPS:-}"}
-    networks: [entrada, interna]
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 77MiB, IP_LAN: "${IP_LAN:?}", NAME: "${NAME:-tonatiuh.local}", HTTPS_COLON: "${HTTPS_COLON:-}"}
+    networks: [in, internal]
     ports:
-      - "0.0.0.0:${PUERTO_HTTPS:-443}:8443/tcp" # LAN y tonatiuh.local
-      - "0.0.0.0:${PUERTO_HTTP:-80}:8081/tcp" # solo redirige y entrega la CA
+      - "0.0.0.0:${HTTPS_PORT:-443}:8443/tcp" # LAN and tonatiuh.local
+      - "0.0.0.0:${HTTP_PORT:-80}:8081/tcp" # only redirects and hands out the CA
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/puerta", target: /data, bind: {create_host_path: false, selinux: z}}
-      - {type: volume, source: zocalo-video, target: /run/video, read_only: true}
-    depends_on: {nucleo: {condition: service_healthy}}
-    healthcheck: {test: [CMD, /salud, http, "http://127.0.0.1:8081/salud"], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/edge", target: /data, bind: {create_host_path: false, selinux: z}}
+      - {type: volume, source: video-socket, target: /run/video, read_only: true}
+    depends_on: {core: {condition: service_healthy}}
+    healthcheck: {test: [CMD, /health, http, "http://127.0.0.1:8081/health"], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
-  nucleo:
+  core:
     <<: *base
-    image: tonatiuh-producto/nucleo:${TONATIUH_VERSION:?}
+    image: tonatiuh-product/core:${TONATIUH_VERSION:?}
     user: "2001:2001"
-    group_add: ["2102", "2103", "2106"] # sockets del recolector y del ejecutor; leer el syslog
+    group_add: ["2102", "2103", "2106"] # the collector's and executor's sockets; reading syslog
     mem_limit: 192m
     cpus: 2
     environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 154MiB} # ~80 % of mem_limit: Go collects before the kernel kills it
-    depends_on: {ejecutor: {condition: service_healthy}} # al arrancar le pide lo pendiente
-    networks: [interna] # sin salida: el núcleo no habla con ningún equipo
+    depends_on: {executor: {condition: service_healthy}} # on start it asks the executor for what is pending
+    networks: [internal] # no way out: the core talks to no device
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/datos", target: /datos, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/nucleo.json", target: /etc/tonatiuh/nucleo.json, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/nucleo", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: volume, source: zocalo-nucleo, target: /run/nucleo}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ancla", target: /ancla, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false, selinux: z}} # usuarios del MQTT de los agentes
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mqtt", target: /mqtt, bind: {create_host_path: false, selinux: z}} # CA y certificado del broker de los agentes; los genera y renueva el núcleo
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ajustes", target: /ajustes, bind: {create_host_path: false, selinux: z}} # lo contestado en el primer arranque; el recolector lo lee
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/copias", target: /copias, bind: {create_host_path: false, selinux: z}} # copias cifradas con age, días 1 y 15
-      - {type: volume, source: zocalo-recolector, target: /run/recolector, read_only: true}
-      - {type: volume, source: zocalo-ejecutor, target: /run/ejecutor, read_only: true}
-    healthcheck: {test: [CMD, /salud, http, "http://127.0.0.1:8080/api/v1/viva"], interval: 30s, timeout: 5s, retries: 3, start_period: 60s}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/data", target: /data, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/config/core.json", target: /etc/tonatiuh/core.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/secrets/core", target: /run/secrets, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: volume, source: core-socket, target: /run/core}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/anchor", target: /anchor, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/syslog", target: /syslog, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/agents", target: /agents, bind: {create_host_path: false, selinux: z}} # the agents' MQTT users
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/mqtt", target: /mqtt, bind: {create_host_path: false, selinux: z}} # the agents' broker CA and certificate; the core makes and renews them
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/settings", target: /settings, bind: {create_host_path: false, selinux: z}} # what was answered on first run; the collector reads it
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/archives", target: /archives, bind: {create_host_path: false, selinux: z}} # archives encrypted with age, on days 1 and 15
+      - {type: volume, source: collector-socket, target: /run/collector, read_only: true}
+      - {type: volume, source: executor-socket, target: /run/executor, read_only: true}
+    healthcheck: {test: [CMD, /health, http, "http://127.0.0.1:8080/api/v1/live"], interval: 30s, timeout: 5s, retries: 3, start_period: 60s}
 
-  descubridor: # ARP, mDNS, SSDP y WS-Discovery; solo mira, nunca escribe en un aparato. Sin puertos publicados ni redes de compose
+  discovery: # ARP, mDNS, SSDP and WS-Discovery; it only looks, never writes to a device. No published ports, no compose networks
     <<: *base
-    image: tonatiuh-producto/descubridor:${TONATIUH_VERSION:?}
+    image: tonatiuh-product/discovery:${TONATIUH_VERSION:?}
     user: "2007:2107"
-    mem_limit: 28m # el tope de 750 MB del conjunto
+    mem_limit: 28m # within the 750 MB budget of the whole set
     cpus: 0.5
     network_mode: host
     environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 22MiB}
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/descubridor.json", target: /etc/tonatiuh/descubridor.json, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/wsd", target: /wsd, bind: {create_host_path: false, selinux: z}} # el recolector pide buscar cámaras ONVIF y lee lo hallado
-      - {type: volume, source: zocalo-descubridor, target: /run/descubridor}
-    healthcheck: {test: [CMD, /salud, socket, /run/descubridor/descubridor.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/config/discovery.json", target: /etc/tonatiuh/discovery.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/wsd", target: /wsd, bind: {create_host_path: false, selinux: z}} # the collector asks for an ONVIF camera search and reads what was found
+      - {type: volume, source: discovery-socket, target: /run/discovery}
+    healthcheck: {test: [CMD, /health, socket, /run/discovery/discovery.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
-  recolector:
+  collector:
     <<: *base
-    image: tonatiuh-producto/recolector:${TONATIUH_VERSION:?}
+    image: tonatiuh-product/collector:${TONATIUH_VERSION:?}
     user: "2002:2002"
-    group_add: ["2101", "2105", "2107"] # sockets del núcleo, de video y del descubridor
+    group_add: ["2101", "2105", "2107"] # the core's, video and discovery sockets
     mem_limit: 160m
     cpus: 1
     environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 128MiB}
-    sysctls: {net.ipv4.ping_group_range: "2002 2002"} # pings sin privilegios, solo para su grupo y solo en su red
-    networks: [lectura, mqtt]
-    ports: ["0.0.0.0:${PUERTO_SYSLOG:-5514}:5514/udp"]
+    sysctls: {net.ipv4.ping_group_range: "2002 2002"} # unprivileged pings, only for its group and only on its network
+    networks: [reading, mqtt]
+    ports: ["0.0.0.0:${SYSLOG_PORT:-5514}:5514/udp"]
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/recolector.json", target: /etc/tonatiuh/recolector.json, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/recolector", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/almacen", target: /almacen, bind: {create_host_path: false, selinux: z}} # contraseñas de cámaras que se escriben en la interfaz
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ajustes", target: /ajustes, read_only: true, bind: {create_host_path: false, selinux: z}} # si en el primer arranque se dijo que no a velocidad
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/wsd", target: /wsd, bind: {create_host_path: false, selinux: z}} # pide al descubridor buscar cámaras ONVIF
-      - {type: volume, source: zocalo-descubridor, target: /run/descubridor, read_only: true}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/syslog", target: /syslog, bind: {create_host_path: false, selinux: z}}
-      - {type: volume, source: zocalo-recolector, target: /run/recolector}
-      - {type: volume, source: zocalo-nucleo, target: /run/nucleo, read_only: true}
-      - {type: volume, source: zocalo-video, target: /run/video, read_only: true}
-    depends_on: {nucleo: {condition: service_healthy}}
-    healthcheck: {test: [CMD, /salud, socket, /run/recolector/recolector.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 60s}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/config/collector.json", target: /etc/tonatiuh/collector.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/secrets/collector", target: /run/secrets, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/store", target: /store, bind: {create_host_path: false, selinux: z}} # camera passwords typed in the web app
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/settings", target: /settings, read_only: true, bind: {create_host_path: false, selinux: z}} # whether the speed test was turned down on first run
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/wsd", target: /wsd, bind: {create_host_path: false, selinux: z}} # asks discovery to look for ONVIF cameras
+      - {type: volume, source: discovery-socket, target: /run/discovery, read_only: true}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/syslog", target: /syslog, bind: {create_host_path: false, selinux: z}}
+      - {type: volume, source: collector-socket, target: /run/collector}
+      - {type: volume, source: core-socket, target: /run/core, read_only: true}
+      - {type: volume, source: video-socket, target: /run/video, read_only: true}
+    depends_on: {core: {condition: service_healthy}}
+    healthcheck: {test: [CMD, /health, socket, /run/collector/collector.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 60s}
 
-  ejecutor: # su TFTP de un uso se publica aparte: compose.tftp.yml
+  executor: # its one-shot TFTP is published separately: compose.tftp.yml
     <<: *base
-    stop_grace_period: 130s # al detenerlo, termina lo que tenga a medias (un bloqueo del EWC, una acción de puerto)
-    image: tonatiuh-producto/ejecutor:${TONATIUH_VERSION:?}
+    stop_grace_period: 130s # when stopped, it finishes what it has half done (an EWC block, a port action)
+    image: tonatiuh-product/executor:${TONATIUH_VERSION:?}
     user: "2003:2003"
     mem_limit: 48m
     cpus: 0.5
     environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 38MiB}
-    networks: [escritura]
+    networks: [write]
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/config/ejecutor.json", target: /etc/tonatiuh/ejecutor.json, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/ejecutor", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/ejecutor", target: /estado, bind: {create_host_path: false, selinux: z}} # diario de acciones
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/pin", target: /pin, bind: {create_host_path: false, selinux: z}} # el PIN lo fija el ejecutor en el primer arranque
-      - {type: volume, source: zocalo-ejecutor, target: /run/ejecutor}
-    healthcheck: {test: [CMD, /salud, socket, /run/ejecutor/ejecutor.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/config/executor.json", target: /etc/tonatiuh/executor.json, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/secrets/executor", target: /run/secrets, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/executor", target: /state, bind: {create_host_path: false, selinux: z}} # the actions journal
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/pin", target: /pin, bind: {create_host_path: false, selinux: z}} # the executor sets the PIN on first run
+      - {type: volume, source: executor-socket, target: /run/executor}
+    healthcheck: {test: [CMD, /health, socket, /run/executor/executor.sock], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
-  go2rtc: # su API (que sabe las contraseñas de las cámaras) solo existe en un socket; nunca en TCP
+  go2rtc: # its API (which knows the cameras' passwords) exists only on a socket, never on TCP
     <<: *base
-    image: tonatiuh-producto/go2rtc:${TONATIUH_VERSION:?}
+    image: tonatiuh-product/go2rtc:${TONATIUH_VERSION:?}
     user: "2005:2105"
     mem_limit: 192m
     cpus: 2
-    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 154MiB, IP_LAN: "${IP_LAN:?}", PUERTO_WEBRTC: "${PUERTO_WEBRTC:-8555}"}
+    environment: {TZ: "${TZ:-UTC}", GOMEMLIMIT: 154MiB, IP_LAN: "${IP_LAN:?}", WEBRTC_PORT: "${WEBRTC_PORT:-8555}"}
     networks: [video]
     ports:
-      - "0.0.0.0:${PUERTO_WEBRTC:-8555}:8555/tcp"
-      - "0.0.0.0:${PUERTO_WEBRTC:-8555}:8555/udp"
+      - "0.0.0.0:${WEBRTC_PORT:-8555}:8555/tcp"
+      - "0.0.0.0:${WEBRTC_PORT:-8555}:8555/udp"
     tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/go2rtc", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: volume, source: zocalo-video, target: /run/video}
-    healthcheck: {test: [CMD, /salud, http+unix, /run/video/go2rtc.sock, /api], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/secrets/go2rtc", target: /run/secrets, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: volume, source: video-socket, target: /run/video}
+    healthcheck: {test: [CMD, /health, http+unix, /run/video/go2rtc.sock, /api], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
   mosquitto:
     <<: *base
-    image: tonatiuh-producto/mosquitto:${TONATIUH_VERSION:?}
+    image: tonatiuh-product/mosquitto:${TONATIUH_VERSION:?}
     user: "2006:2006"
     mem_limit: 32m
     cpus: 0.5
     environment: {TZ: "${TZ:-UTC}"}
     networks: [mqtt, mqtt-lan]
-    ports: ["127.0.0.1:${PUERTO_MQTT:-1883}:1883/tcp", "0.0.0.0:${PUERTO_MQTT_AGENTES:-8883}:8883/tcp"] # 1883 in the clear: this host only; 8883: the agents, with TLS
-    depends_on: {nucleo: {condition: service_healthy}} # el núcleo genera el certificado de 8883 al arrancar
+    ports: ["127.0.0.1:${MQTT_PORT:-1883}:1883/tcp", "0.0.0.0:${AGENTS_MQTT_PORT:-8883}:8883/tcp"] # 1883 in the clear: this host only; 8883: the agents, with TLS
+    depends_on: {core: {condition: service_healthy}} # the core makes the 8883 certificate on start
     tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
     volumes:
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mosquitto", target: /mosquitto/data, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/secretos/mosquitto", target: /run/secretos, read_only: true, bind: {create_host_path: false, selinux: z}}
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/agentes", target: /agentes, bind: {create_host_path: false, selinux: z}} # lee agentes.passwd y .acl (grupo 2006); escribe el acuse aplicado.json
-      - {type: bind, source: "${TONATIUH_RAIZ:-/opt/tonatiuh}/mqtt", target: /mqtt, read_only: true, bind: {create_host_path: false, selinux: z}} # el certificado de 8883
-    healthcheck: {test: [CMD, /salud, tcp, "127.0.0.1:1883"], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/mosquitto", target: /mosquitto/data, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/secrets/mosquitto", target: /run/secrets, read_only: true, bind: {create_host_path: false, selinux: z}}
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/agents", target: /agents, bind: {create_host_path: false, selinux: z}} # reads agents.passwd and .acl (group 2006); writes its acknowledgement applied.json
+      - {type: bind, source: "${TONATIUH_ROOT:-/opt/tonatiuh}/mqtt", target: /mqtt, read_only: true, bind: {create_host_path: false, selinux: z}} # the 8883 certificate
+    healthcheck: {test: [CMD, /health, tcp, "127.0.0.1:1883"], interval: 30s, timeout: 5s, retries: 3, start_period: 20s}
 
-networks: # una por frontera; las «internal» no tienen salida. Rangos fijos (RED_BASE): que el motor nunca escoja el de la LAN ni el de una VPN
-  entrada: {ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.0/28", gateway: "${RED_BASE:-172.31.250}.1"}]}, labels: {proyecto: tonatiuh-producto}}
-  interna: {internal: true, ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.16/28", gateway: "${RED_BASE:-172.31.250}.17"}]}, labels: {proyecto: tonatiuh-producto}}
-  lectura: {ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.32/28", gateway: "${RED_BASE:-172.31.250}.33"}]}, labels: {proyecto: tonatiuh-producto}}
-  escritura: {ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.48/28", gateway: "${RED_BASE:-172.31.250}.49"}]}, labels: {proyecto: tonatiuh-producto}}
-  video: {ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.64/28", gateway: "${RED_BASE:-172.31.250}.65"}]}, labels: {proyecto: tonatiuh-producto}}
-  mqtt: {internal: true, ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.80/28", gateway: "${RED_BASE:-172.31.250}.81"}]}, labels: {proyecto: tonatiuh-producto}}
-  mqtt-lan: {ipam: {config: [{subnet: "${RED_BASE:-172.31.250}.96/28", gateway: "${RED_BASE:-172.31.250}.97"}]}, labels: {proyecto: tonatiuh-producto}}
+networks: # one per boundary; the «internal» ones have no way out. Fixed ranges (NETWORK_BASE): the engine never picks the LAN's or a VPN's
+  in: {ipam: {config: [{subnet: "${NETWORK_BASE:-172.31.250}.0/28", gateway: "${NETWORK_BASE:-172.31.250}.1"}]}, labels: {project: tonatiuh-product}}
+  internal: {internal: true, ipam: {config: [{subnet: "${NETWORK_BASE:-172.31.250}.16/28", gateway: "${NETWORK_BASE:-172.31.250}.17"}]}, labels: {project: tonatiuh-product}}
+  reading: {ipam: {config: [{subnet: "${NETWORK_BASE:-172.31.250}.32/28", gateway: "${NETWORK_BASE:-172.31.250}.33"}]}, labels: {project: tonatiuh-product}}
+  write: {ipam: {config: [{subnet: "${NETWORK_BASE:-172.31.250}.48/28", gateway: "${NETWORK_BASE:-172.31.250}.49"}]}, labels: {project: tonatiuh-product}}
+  video: {ipam: {config: [{subnet: "${NETWORK_BASE:-172.31.250}.64/28", gateway: "${NETWORK_BASE:-172.31.250}.65"}]}, labels: {project: tonatiuh-product}}
+  mqtt: {internal: true, ipam: {config: [{subnet: "${NETWORK_BASE:-172.31.250}.80/28", gateway: "${NETWORK_BASE:-172.31.250}.81"}]}, labels: {project: tonatiuh-product}}
+  mqtt-lan: {ipam: {config: [{subnet: "${NETWORK_BASE:-172.31.250}.96/28", gateway: "${NETWORK_BASE:-172.31.250}.97"}]}, labels: {project: tonatiuh-product}}
 
-volumes: # sockets Unix en memoria; setgid: el socket hereda el grupo de quien puede hablarle. Con SELinux, el instalador pone en SELINUX_TMPFS la etiqueta de contenedor
-  zocalo-nucleo: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2001,gid=2101${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-recolector: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2002,gid=2102${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-ejecutor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2003,gid=2103${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-video: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2005,gid=2105${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
-  zocalo-descubridor: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2007,gid=2107${SELINUX_TMPFS:-}"}, labels: {proyecto: tonatiuh-producto}}
+volumes: # Unix sockets in memory; setgid: the socket inherits the group of whoever may talk to it. With SELinux, the installer puts the container label in SELINUX_TMPFS
+  core-socket: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2001,gid=2101${SELINUX_TMPFS:-}"}, labels: {project: tonatiuh-product}}
+  collector-socket: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2002,gid=2102${SELINUX_TMPFS:-}"}, labels: {project: tonatiuh-product}}
+  executor-socket: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2003,gid=2103${SELINUX_TMPFS:-}"}, labels: {project: tonatiuh-product}}
+  video-socket: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2005,gid=2105${SELINUX_TMPFS:-}"}, labels: {project: tonatiuh-product}}
+  discovery-socket: {driver: local, driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=2750,uid=2007,gid=2107${SELINUX_TMPFS:-}"}, labels: {project: tonatiuh-product}}

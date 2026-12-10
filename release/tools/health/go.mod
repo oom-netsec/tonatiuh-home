@@ -1,3 +1,3 @@
-module tonatiuh/release/salud
+module tonatiuh/release/health
 
 go 1.27.0

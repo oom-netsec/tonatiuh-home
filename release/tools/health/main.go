@@ -1,11 +1,11 @@
-// salud es lo único que llevan las imágenes sin shell para sus pruebas de vida, y para arrancar con una umask.
+// health is all the shell-less images carry for their health checks, and to start with a umask.
 //
-//	salud http <url>                      2xx
-//	salud http+unix <socket> <ruta>       2xx
-//	salud socket <socket>                 acepta conexiones
-//	salud tcp <host:puerto>               acepta conexiones
-//	salud reciente <archivo> <segundos>   se tocó hace menos de eso
-//	salud ejecutar <umask> <programa> …   cambia la umask y se reemplaza por el programa
+//	health http <url>                      2xx
+//	health http+unix <socket> <path>       2xx
+//	health socket <socket>                 accepts connections
+//	health tcp <host:port>                 accepts connections
+//	health recent <file> <seconds>         touched less than that ago
+//	health run <umask> <program> …         sets the umask and replaces itself with the program
 package main
 
 import (
@@ -63,7 +63,7 @@ func reciente(archivo, segundos string) error {
 }
 
 func correr(a []string) error {
-	uso := fmt.Errorf("uso: salud http|http+unix|socket|tcp|reciente|ejecutar …")
+	uso := fmt.Errorf("usage: health http|http+unix|socket|tcp|recent|run …")
 	if len(a) < 2 {
 		return uso
 	}
@@ -76,9 +76,9 @@ func correr(a []string) error {
 		return conectar("unix", a[1])
 	case a[0] == "tcp" && len(a) == 2:
 		return conectar("tcp", a[1])
-	case a[0] == "reciente" && len(a) == 3:
+	case a[0] == "recent" && len(a) == 3:
 		return reciente(a[1], a[2])
-	case a[0] == "ejecutar" && len(a) >= 3:
+	case a[0] == "run" && len(a) >= 3:
 		m, err := strconv.ParseInt(a[1], 8, 32)
 		if err != nil {
 			return err

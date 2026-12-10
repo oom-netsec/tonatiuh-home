@@ -8,7 +8,7 @@ mapfile -d '' guiones < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.gi
 "$(release/tools/fetch.sh shellcheck)" -S warning -s sh release/install.sh release/tonatiuh release/images/mosquitto/watcher.sh; echo "  ✓ POSIX sh: install.sh, tonatiuh y el vigilante"
 for g in "${guiones[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/) ]] || [ -x "$g" ] || { echo "  ✗ $g no es ejecutable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ el guardián se pone rojo con lo que debe"
-for r in 172.31.250 172.31.251; do RED_BASE=$r python3 -I release/tests/policy.py >/dev/null; done; echo "  ✓ política de contenedores"
+for r in 172.31.250 172.31.251; do NETWORK_BASE=$r python3 -I release/tests/policy.py >/dev/null; done; echo "  ✓ política de contenedores"
 release/tests/watcher_test.sh >/dev/null; echo "  ✓ vigilante de mosquitto"
 for p in release/tests/installer/*_test.sh; do "$p" >/dev/null || { echo "  ✗ $p"; "$p" | grep -v ✓; exit 1; }; done; echo "  ✓ instalador y CLI"
 (cd release/tools/health && test -z "$(gofmt -l .)" && go vet ./... && go test ./... >/dev/null); echo "  ✓ salud"
@@ -37,7 +37,7 @@ for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/Alexx
   go mod verify >/dev/null
   for a in amd64 arm64; do CGO_ENABLED=0 GOARCH=$a go build -mod=readonly -o "$T/b-$a" "${x#*:}"; done
   # the gate's Caddyfile through the Caddy we ship: it adapts, and its error routes carry the security headers
-  [ "${x%%:*}" != caddy ] || IP_LAN=192.0.2.10 NOMBRE=tonatiuh.local "$T/b-$(go env GOARCH)" adapt --config ../../images/edge/Caddyfile 2>/dev/null |
+  [ "${x%%:*}" != caddy ] || IP_LAN=192.0.2.10 NAME=tonatiuh.local "$T/b-$(go env GOARCH)" adapt --config ../../images/edge/Caddyfile 2>/dev/null |
     jq -e '[.apps.http.servers[].errors.routes // empty | .. | objects | select(.handler == "headers") | .response.set["X-Frame-Options"]] | length > 0' >/dev/null
   # Aceptada: GO-2026-4479 (pion/dtls v2, sin arreglo para la rama de go2rtc 1.9.9; solo cifra WebRTC dentro de la LAN). Se quita al pasar a 1.10 (ADR 0010)
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -mode=binary -format=openvex "$T/b-arm64" >"$T/s"

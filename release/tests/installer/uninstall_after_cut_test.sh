@@ -9,7 +9,7 @@ for n in $(seq 1 "$total"); do
   preparar debian-13; con_docker; echo "imagen-ajena:1" >"$ESTADO/imagenes"; antes=$(foto)
   echo "$n" >"$ESTADO/corte"
   setsid "${SH:-sh}" "$PAQ/tonatiuh" instalar --si --cortafuegos no >/dev/null 2>&1; rm "$ESTADO/corte"
-  if [ ! -f "$RAIZ/instalacion.json" ]; then
+  if [ ! -f "$RAIZ/install.json" ]; then
     [ "$(foto)" = "$antes" ] && bien "corte en la llamada $n: antes de anotar nada, nada cambió" || mal "corte $n: cambió algo sin manifiesto"
     continue
   fi

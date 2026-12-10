@@ -25,7 +25,7 @@ commit=$(tar -xzOf "$paquete" --wildcards '*/version.txt' | sed -n 's/^commit=//
 [[ ${paquete##*/} =~ ^[A-Za-z0-9._-]+$ ]] || { echo "  ✗ $celda: el nombre del paquete no es válido" >&2; exit 1; }
 t0=$SECONDS paso=0 lectura='' imagen='' total=8
 case $celda in pi-real-lectura*) lectura=1 total=10 ;; pi-imagen*) imagen=1 ;; esac
-nota=/boot/firmware/tonatiuh-primer-arranque.txt
+nota=/boot/firmware/tonatiuh-first-run.txt
 # lo que la imagen trae además de Raspberry Pi OS (con PREPARAR_IMAGEN=1 lo pone la celda, y al terminar lo quita)
 de_la_imagen="/opt/tonatiuh-paquete /usr/local/lib/tonatiuh /etc/systemd/system/tonatiuh-first-run.service /etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service /etc/systemd/system/tonatiuh-notice.service /etc/systemd/system/tonatiuh-notice.timer /etc/systemd/system/timers.target.wants/tonatiuh-notice.timer $nota"
 bien() { paso=$((paso + 1)); printf '%s\t%s\t%s\n' "$paso" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $celda $paso. $1: $2"; }
@@ -42,7 +42,7 @@ quitar_preparado() { [ "${PREPARAR_IMAGEN:-}" = 1 ] && [ -n "${preparado:-}" ] &
 limpiar() {
   [ -n "${instale:-}" ] && [ -z "${verde:-}" ] && [ "${CONSERVAR:-}" != 1 ] || { [ "${CONSERVAR:-}" = 1 ] || [ -n "${verde:-}" ] || quitar_preparado; return 0; }
   local cli="sh $v/tonatiuh"; [ -z "$imagen" ] || cli=tonatiuh   # la imagen borra su copia del paquete al terminar
-  "${S[@]}" "[ ! -f /opt/tonatiuh/instalacion.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli uninstall --yes --delete-data; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
+  "${S[@]}" "[ ! -f /opt/tonatiuh/install.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli uninstall --yes --delete-data; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
     echo "  ✗ $celda: no se pudo desinstalar al salir: limpia la Pi a mano"
   quitar_preparado
 }
@@ -163,7 +163,7 @@ bien "primer arranque" "$como, sesión 200"
 
 # ejecutor_inerte: sin PIN y sin más configuración que la de fábrica (solo los nombres de las llaves; nada de secretos se lee)
 ejecutor_inerte() {
-  "${S[@]}" 'sudo test ! -s /opt/tonatiuh/pin/pin.env && sudo python3 -I -c "import json,sys; k=set(json.load(open(\"/opt/tonatiuh/config/ejecutor.json\"))); sys.exit(bool(k - {\"socket\",\"llave\",\"secretos\",\"pin\",\"protegidos\",\"diario\",\"tftp\",\"ipPropia\",\"lan\"}))"'
+  "${S[@]}" 'sudo test ! -s /opt/tonatiuh/pin/pin.env && sudo python3 -I -c "import json,sys; k=set(json.load(open(\"/opt/tonatiuh/config/executor.json\"))); sys.exit(bool(k - {\"socket\",\"key\",\"secrets\",\"pin\",\"protected\",\"journal\",\"tftp\",\"ownIp\",\"lan\"}))"'
 }
 if [ -n "$lectura" ]; then
   ejecutor_inerte || rojo "el ejecutor tiene PIN o bloques: se aborta sin leer la casa"
@@ -236,7 +236,7 @@ bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra;
 fi
 [ -z "$lectura" ] || ejecutor_inerte || rojo "al terminar, el ejecutor tiene PIN o bloques"
 
-"${S[@]}" 'sed -n "s/^  {\"tipo\": \"\([a-z]*\)\", \"valor\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/instalacion.json' >"$T/manifiesto.txt"
+"${S[@]}" 'sed -n "s/^  {\"type\": \"\([a-z]*\)\", \"value\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/install.json' >"$T/manifiesto.txt"
 [ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto"
 # con la imagen grabada, el motor ya estaba al empezar la celda: la política de antes es la que anotó el instalador
 if [ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" != 1 ]; then a=$(sed -n 's/^politica iptables:FORWARD://p' "$T/manifiesto.txt"); [ -z "$a" ] || pol0=$a; fi
@@ -263,7 +263,7 @@ REVISA
 if [ -n "$imagen" ] && ! grep -qE '^paquete [a-z]*:(docker\.io|docker-ce|docker|moby-engine)$' "$T/manifiesto.txt"; then red=0; fi
 [ "$red" = 0 ] || rojo "desinstalar dejó $red renglones de la red de Docker sin reiniciar"
 pol1=$(pol); [ "$pol1" = "$pol0" ] || rojo "la política de FORWARD quedó en $pol1 (antes de instalar: $pol0)"
-quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=proyecto=tonatiuh-producto; done; true' | wc -l) || rojo "no se pudo revisar lo que quedó: falló el SSH"
+quedan=$("${S[@]}" 'command -v docker >/dev/null && for o in "ps -a" images "volume ls" "network ls"; do sudo docker $o -q --filter label=project=tonatiuh-product; done; true' | wc -l) || rojo "no se pudo revisar lo que quedó: falló el SSH"
 [ "$quedan" = 0 ] || rojo "quedaron $quedan contenedores, imágenes, volúmenes o redes"
 bien "desinstalado y la Pi limpia" "$(wc -l <"$T/manifiesto.txt") cosas del manifiesto, ninguna queda; sin docker0 ni reglas de Docker; FORWARD en $pol1, como antes"
 

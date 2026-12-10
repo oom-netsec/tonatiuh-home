@@ -3,7 +3,7 @@
 ARG BASE=gcr.io/distroless/static-debian13@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 FROM ${BASE}
 ARG SERVICIO
-COPY salud /salud
+COPY health /health
 COPY ${SERVICIO} /servicio
 USER 65532
 ENTRYPOINT ["/servicio"]

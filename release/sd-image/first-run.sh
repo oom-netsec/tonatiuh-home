@@ -9,16 +9,16 @@
 set -u
 SIS=${TONATIUH_SISTEMA:-}
 PAQ=$SIS/opt/tonatiuh-paquete
-A=$SIS/boot/firmware/tonatiuh-primer-arranque.txt
+A=$SIS/boot/firmware/tonatiuh-first-run.txt
 escribir() { # el archivo se cambia entero de una vez (nunca queda a medias en la tarjeta) y solo si su texto cambió: la FAT se cuida
   printf '%s\n' "$@" | cmp -s - "$A" 2>/dev/null && return 0
-  printf '%s\n' "$@" >"$A.nuevo" && mv "$A.nuevo" "$A"
+  printf '%s\n' "$@" >"$A.new" && mv "$A.new" "$A"
 }
 # --nota (tonatiuh-notice.timer, cada rato): cuando el asistente se termina, el núcleo borra el código; la nota pasa a «ya se usó», sin
 # el código, y el temporizador se apaga. Mientras siga pendiente, no cambia nada.
 if [ "${1:-}" = --nota ]; then
   [ -f "$A" ] && grep -q 'One-time code' "$A" || exit 0
-  [ ! -e "$SIS/opt/tonatiuh/datos/primer-arranque.txt" ] || exit 0
+  [ ! -e "$SIS/opt/tonatiuh/data/first-run.txt" ] || exit 0
   nueva=$(sed 's|^One-time code / Código de un uso:.*|One-time code / Código de un uso:   already used / ya se usó|; /works once/d' "$A")
   escribir "$nueva"
   systemctl disable --now tonatiuh-notice.timer >/dev/null 2>&1 || true
@@ -34,14 +34,14 @@ sinred() {
 }
 [ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] || sinred "(sin ruta por defecto / no default route)"   # IPv4 o IPv6
 # si un corte llegó después de que la instalación terminó (los contenedores ya escuchan), no se repite: solo falta la nota
-if grep -q '"tipo": "fin", "valor": "completa"' "$SIS/opt/tonatiuh/instalacion.json" 2>/dev/null; then salida=
+if grep -q '"type": "done", "value": "complete"' "$SIS/opt/tonatiuh/install.json" 2>/dev/null; then salida=
 else
 escribir "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
 if ! salida=$(TONATIUH_SYSROOT="$SIS" sh "$PAQ/$v/install.sh" --yes --install-engine --firewall no 2>&1); then
   # no pudo bajar el motor: un espejo caído o la Pi sin salida a internet
   printf '%s\n' "$salida" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
     sinred "$(printf '%s\n' "$salida" | tail -3)"
-  escribir "Tonatiuh $v: the installation failed; it retries by itself. On the Pi: sudo journalctl -u tonatiuh-primer-arranque" \
+  escribir "Tonatiuh $v: the installation failed; it retries by itself. On the Pi: sudo journalctl -u tonatiuh-first-run" \
     "Tonatiuh $v: la instalación falló; se vuelve a intentar sola." "" "$(printf '%s\n' "$salida" | tail -5)"
   exit 1
 fi
@@ -49,8 +49,8 @@ fi
 # la IP de la Pi, de su ruta (la salida del instalador no está si se saltó)
 ip=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
 # el código lo genera el núcleo en cuanto arranca: se espera hasta 5 minutos
-i=0; while [ ! -s "$SIS/opt/tonatiuh/datos/primer-arranque.txt" ] && [ $i -lt 60 ]; do sleep 5; i=$((i + 1)); done
-codigo=$(cat "$SIS/opt/tonatiuh/datos/primer-arranque.txt" 2>/dev/null)
+i=0; while [ ! -s "$SIS/opt/tonatiuh/data/first-run.txt" ] && [ $i -lt 60 ]; do sleep 5; i=$((i + 1)); done
+codigo=$(cat "$SIS/opt/tonatiuh/data/first-run.txt" 2>/dev/null)
 # la huella, de la puerta en cuanto conteste (hasta 2 minutos)
 huella='' i=0
 while [ -z "$huella" ] && [ $i -lt 24 ]; do

@@ -50,8 +50,8 @@ desinstalar() { echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si 
 
 con_motor_nuevo
 tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || mal "instalar: $(sed -n '$p' "$tmp/s")"
-grep -q '"tipo": "grupo", "valor": "docker"' "$RAIZ/instalacion.json" && bien "el grupo docker que no existía queda anotado" || mal "sin anotar el grupo"
-cp "$RAIZ/instalacion.json" "$tmp/manifiesto"
+grep -q '"type": "group", "value": "docker"' "$RAIZ/install.json" && bien "el group docker que no existía queda anotado" || mal "sin anotar el group"
+cp "$RAIZ/install.json" "$tmp/manifiesto"
 desinstalar
 ! grep -q '^docker:' "$SIS/etc/group" && grep -q '^users:' "$SIS/etc/group" && bien "se va el grupo docker; los demás se quedan" || mal "grupos: $(cat "$SIS/etc/group" | tr '\n' ' ')"
 [ "$(cat "$ESTADO/enlaces")" = eth0 ] && bien "se va docker0; eth0 se queda" || mal "enlaces: $(cat "$ESTADO/enlaces" | tr '\n' ' ')"
@@ -67,7 +67,7 @@ grep -qxF -- '-A FORWARD -i br-ajeno -j ACCEPT' "$ESTADO/ipt-filter" && grep -qx
 for x in '-A FORWARD -o docker0 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment mia -j ACCEPT' '-A FORWARD -i docker1 ! -o docker1 -j ACCEPT' '-A FORWARD -i docker0 -o docker0 -j DROP'; do
   grep -qxF -- "$x" "$ESTADO/ipt-filter" && bien "parecida pero del usuario, se queda: ${x#-A FORWARD }" || mal "quitó una regla del usuario: $x"
 done
-grep -q '"tipo": "politica", "valor": "iptables:FORWARD:ACCEPT"' "$tmp/manifiesto" && bien "la política de FORWARD de antes del motor queda anotada" || mal "sin anotar la política"
+grep -q '"type": "policy", "value": "iptables:FORWARD:ACCEPT"' "$tmp/manifiesto" && bien "la política de FORWARD de antes del motor queda anotada" || mal "sin anotar la política"
 grep -qxF -- '-P FORWARD ACCEPT' "$ESTADO/ipt-filter" && bien "FORWARD vuelve a ACCEPT, como estaba antes de Docker" || mal "FORWARD: $(grep '^-P FORWARD' "$ESTADO/ipt-filter")"
 ! grep -q 'reinici' "$tmp/d" && bien "no pide reiniciar" || mal "pide reiniciar: $(grep reinici "$tmp/d")"
 
@@ -88,7 +88,7 @@ sed -i 's/^-P FORWARD .*/-P FORWARD ACCEPT/' "$ESTADO/ipt-filter"; : >"$LOG"; de
 # el grupo ya existía: ni se anota ni se quita
 con_motor_nuevo; echo "docker:x:500:alguien" >>"$SIS/etc/group"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
-! grep -q '"tipo": "grupo"' "$RAIZ/instalacion.json" && bien "el grupo que ya estaba no se anota" || mal "anotó un grupo ajeno"
+! grep -q '"type": "group"' "$RAIZ/install.json" && bien "el group que ya estaba no se anota" || mal "anotó un group ajeno"
 desinstalar
 grep -qx 'docker:x:500:alguien' "$SIS/etc/group" && bien "el grupo que ya estaba se queda" || mal "quitó un grupo ajeno"
 
@@ -100,5 +100,5 @@ falso docker 'case "$1 ${2:-}" in "version "*) cat "$ESTADO/docker";; "compose v
 tonatiuh desinstalar --si >"$tmp/d" 2>&1 || mal "desinstalar falló: $(sed -n '$p' "$tmp/d")"   # sin --borrar-datos: el motor sigue anotado
 grep -q '^docker:' "$SIS/etc/group" && [ "$(cat "$ESTADO/enlaces" "$ESTADO/ipt-filter" "$ESTADO/ipt-nat")" = "$antes_red" ] &&
   bien "motor con algo ajeno: grupo, docker0 y reglas se quedan" || mal "tocó lo del motor que se queda"
-grep -q '"tipo": "grupo", "valor": "docker"' "$RAIZ/instalacion.json" && bien "el grupo sigue anotado con el motor" || mal "el grupo se perdió del manifiesto"
+grep -q '"type": "group", "value": "docker"' "$RAIZ/install.json" && bien "el group sigue anotado con el motor" || mal "el group se perdió del manifiesto"
 fin "desinstalar: grupo docker y red"

@@ -1,6 +1,6 @@
 [Unit]
 Description=Tonatiuh: la nota del primer arranque dice cuando el código ya se usó
-ConditionPathExists=/boot/firmware/tonatiuh-primer-arranque.txt
+ConditionPathExists=/boot/firmware/tonatiuh-first-run.txt
 
 [Service]
 Type=oneshot

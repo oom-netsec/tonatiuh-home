@@ -15,7 +15,7 @@ while [ $# -gt 0 ]; do case "$1" in
 [ -z "$(git status --porcelain)" ] || { echo "hay cambios sin commit: una versión sale de un commit" >&2; exit 1; }
 for s in nucleo recolector ejecutor descubridor; do [ -d "backend/cmd/$s" ] || { echo "falta backend/cmd/$s: se construye sobre la integración" >&2; exit 1; }; done
 version=$(cat release/version); commit=$(git rev-parse HEAD); epoca=$(git log -1 --format=%ct)
-ETIQUETA=tonatiuh-producto
+ETIQUETA=tonatiuh-product
 salida=release/salida/$version; rm -rf "${salida:?}"; mkdir -p "$salida/sbom" "$salida/config"; salida_abs=$PWD/$salida
 T=$(mktemp -d "$TONATIUH_CACHE/tmp/construir.XXXXXX")
 hechas=()
@@ -42,39 +42,40 @@ cp -r release/images/edge/install release/images/edge/Caddyfile release/images/g
 cp "$(release/tools/fetch.sh oui)" "$T/oui.txt"
 # el Caddyfile se adapta al arrancar: aquí se comprueba que se puede, con valores de ejemplo
 (cd release/tools/caddy && go build -trimpath -mod=readonly -o "$T/caddy-aqui" github.com/caddyserver/caddy/v2/cmd/caddy)
-IP_LAN=192.0.2.10 NOMBRE=tonatiuh.local DOS_PUNTOS_HTTPS="" "$T/caddy-aqui" adapt --config "$T/Caddyfile" --adapter caddyfile >/dev/null 2>"$T/avisos" ||
+IP_LAN=192.0.2.10 NAME=tonatiuh.local HTTPS_COLON="" "$T/caddy-aqui" adapt --config "$T/Caddyfile" --adapter caddyfile >/dev/null 2>"$T/avisos" ||
   { cat "$T/avisos" >&2; exit 1; }
 rm "$T/caddy-aqui"
 
 # 2. por arquitectura: binarios estáticos e imágenes
 for arq in $arqs; do
   export CGO_ENABLED=0 GOOS=linux GOARCH=$arq
-  (cd release/tools/health && go build -trimpath -ldflags '-s -w' -o "$T/salud" .)
+  (cd release/tools/health && go build -trimpath -ldflags '-s -w' -o "$T/health" .)
   (cd release/tools/caddy && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
   (cd release/tools/go2rtc && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
   (cd release/tools/age && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # cifra «tonatiuh backup»
-  for s in nucleo recolector ejecutor descubridor; do
-    (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
+  # each service's binary under its 0.4 name (glossary «Go commands»), from backend's command of the same service
+  for s in core:nucleo collector:recolector executor:ejecutor discovery:descubridor; do
+    (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/${s%%:*}" "./cmd/${s#*:}")
   done
-  find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{salud,caddy,go2rtc,age,nucleo,recolector,ejecutor,descubridor}
+  find "$T" -type d -exec chmod 755 {} +; find "$T" -type f -exec chmod u=rw,go=r {} +; chmod 755 "$T"/{health,caddy,go2rtc,age,core,collector,executor,discovery}
   imagenes=()
   armar() { # servicio, Dockerfile
     local b; b=$(base "$(desde "$2")" "$arq")
     podman build -q --platform "linux/$arq" --pull=never --layers=false --timestamp "$epoca" --build-arg "BASE=$b" --build-arg "SERVICIO=$1" \
-      --label "proyecto=$ETIQUETA" --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.revision=$commit" \
+      --label "project=$ETIQUETA" --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.revision=$commit" \
       -t "$ETIQUETA/$1:$version" -f "$2" "$T" >/dev/null
     hechas+=("localhost/$ETIQUETA/$1:$version"); imagenes+=("localhost/$ETIQUETA/$1:$version"); echo "  ✓ $arq $ETIQUETA/$1"
   }
-  armar puerta release/images/edge/Dockerfile
+  armar edge release/images/edge/Dockerfile
   if [ "$arq" = "$(go env GOHOSTARCH)" ]; then   # la CA que entrega /ca.crt está donde el Caddyfile la busca
-    c=$(podman run -d --label "proyecto=$ETIQUETA" --network none --user 0 -e IP_LAN=192.0.2.10 -e NOMBRE=tonatiuh.local -e DOS_PUNTOS_HTTPS= "$ETIQUETA/puerta:$version")
+    c=$(podman run -d --label "project=$ETIQUETA" --network none --user 0 -e IP_LAN=192.0.2.10 -e NAME=tonatiuh.local -e HTTPS_COLON= "$ETIQUETA/edge:$version")
     sleep 5; ca=$(sed -n 's/^[[:space:]]*root \* \(\/data\/pki[^ ]*\)$/\1/p' release/images/edge/Caddyfile)/root.crt
     podman cp "$c:$ca" "$T/ca.crt" >/dev/null 2>&1 && ok=1 || ok=; podman rm -f "$c" >/dev/null
     [ -n "$ok" ] || { echo "la puerta no deja su CA en $ca, que es lo que entrega /ca.crt" >&2; exit 1; }
     rm "$T/ca.crt"; echo "  ✓ la puerta crea su CA donde /ca.crt la busca"
   fi
-  armar nucleo release/images/core.Dockerfile
-  for s in recolector ejecutor descubridor; do armar "$s" release/images/service.Dockerfile; done
+  armar core release/images/core.Dockerfile
+  for s in collector executor discovery; do armar "$s" release/images/service.Dockerfile; done
   armar go2rtc release/images/go2rtc/Dockerfile
   armar mosquitto release/images/mosquitto/Dockerfile
   podman save -q --format docker-archive -m -o "$T/imagenes.tar" "${imagenes[@]}"
@@ -84,7 +85,7 @@ for arq in $arqs; do
   syft=$(release/tools/fetch.sh syft)
   for i in "${imagenes[@]}"; do n=${i##*/}; podman save -q --format docker-archive -o "$T/una.tar" "$i"
     # con nombre y versión propios: sin ellos, syft nombra el documento con la ruta local del tar (el $HOME de quien construye)
-    SYFT_CHECK_FOR_APP_UPDATE=false "$syft" scan -q --source-name "tonatiuh-producto/${n%%:*}" --source-version "$version" \
+    SYFT_CHECK_FOR_APP_UPDATE=false "$syft" scan -q --source-name "tonatiuh-product/${n%%:*}" --source-version "$version" \
       "docker-archive:$T/una.tar" -o "spdx-json=$salida/sbom/${n%%:*}-$arq.spdx.json"; rm "$T/una.tar"
     python3 -I release/sbom_pinned.py "$salida/sbom/${n%%:*}-$arq.spdx.json" "$epoca" "${n%%:*}" "$version" "$arq"; done   # the same SBOM from the same commit
   podman rmi -f "${imagenes[@]}" >/dev/null; hechas=()   # quedan en el paquete; la siguiente arquitectura usa los mismos nombres

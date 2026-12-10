@@ -149,21 +149,21 @@
 	}
 }
 
-https://{$IP_LAN}:8443, https://{$NOMBRE}:8443 {
+https://{$IP_LAN}:8443, https://{$NAME}:8443 {
 	import sitio
 }
 
 # Sin cifrar: solo la CA, cómo instalarla y un empujón a HTTPS. Nada de cookies ni API.
 http://:8081 {
-	@salud {
-		path /salud
+	@health {
+		path /health
 		remote_ip 127.0.0.1
 	}
 	@ajeno not remote_ip private_ranges 100.64.0.0/10
-	@nombre host {$NOMBRE}
+	@nombre host {$NAME}
 
 	route {
-		respond @salud 200
+		respond @health 200
 		abort @ajeno
 		header {
 			Content-Security-Policy "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -186,7 +186,7 @@ http://:8081 {
 			try_files {path} /index.html
 			file_server
 		}
-		redir @nombre https://{$NOMBRE}{$DOS_PUNTOS_HTTPS}{uri} 302
-		redir https://{$IP_LAN}{$DOS_PUNTOS_HTTPS}{uri} 302
+		redir @nombre https://{$NAME}{$HTTPS_COLON}{uri} 302
+		redir https://{$IP_LAN}{$HTTPS_COLON}{uri} 302
 	}
 }

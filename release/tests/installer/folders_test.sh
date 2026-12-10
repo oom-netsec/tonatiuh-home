@@ -12,24 +12,24 @@ while read -r ruta dueno modo; do
 done <<'C'
 pin 2003:2003 700
 mqtt 2001:2006 2750
-agentes 2001:2006 2770
-ajustes 2001:2002 2750
-copias 2001:2001 700
+agents 2001:2006 2770
+settings 2001:2002 2750
+archives 2001:2001 700
 wsd 2007:2107 2770
 C
-for f in agentes.passwd agentes.acl; do
-  [ -f "$RAIZ/agentes/$f" ] && [ "$(stat -c %a "$RAIZ/agentes/$f")" = 640 ] && grep -qxE "chown 2001:2006 $RAIZ/agentes/$f\\.[A-Za-z0-9]{6}" "$LOG" &&
-    bien "agentes/$f vacío, 0640, para que mosquitto arranque" || mal "agentes/$f"
+for f in agents.passwd agents.acl; do
+  [ -f "$RAIZ/agents/$f" ] && [ "$(stat -c %a "$RAIZ/agents/$f")" = 640 ] && grep -qxE "chown 2001:2006 $RAIZ/agents/$f\\.[A-Za-z0-9]{6}" "$LOG" &&
+    bien "agents/$f vacío, 0640, para que mosquitto arranque" || mal "agents/$f"
 done
-grep -q '"anunciar": "tonatiuh.local"' "$RAIZ/config/descubridor.json" && bien "sin avahi, el descubridor anuncia tonatiuh.local" || mal "descubridor.json: $(cat "$RAIZ/config/descubridor.json")"
+grep -q '"announce": "tonatiuh.local"' "$RAIZ/config/discovery.json" && bien "sin avahi, el descubridor anuncia tonatiuh.local" || mal "descubridor.json: $(cat "$RAIZ/config/discovery.json")"
 : >"$LOG"; tonatiuh crear-admin jefe >/dev/null 2>&1 || mal "crear-admin falló"
 grep 'compose' "$LOG" | grep -v 'compose version' | grep -n . | sed 's/--env-file [^ ]* -f [^ ]* //' >"$tmp/orden"
-grep -q '1:.*compose stop nucleo' "$tmp/orden" && grep -q '2:.*compose run --rm --no-deps nucleo -create-admin jefe' "$tmp/orden" &&
-  grep -q '3:.*compose start nucleo' "$tmp/orden" && bien "crear-admin: detiene el núcleo, crea y lo vuelve a arrancar" || mal "crear-admin: $(cat "$tmp/orden")"
+grep -q '1:.*compose stop core' "$tmp/orden" && grep -q '2:.*compose run --rm --no-deps core -create-admin jefe' "$tmp/orden" &&
+  grep -q '3:.*compose start core' "$tmp/orden" && bien "crear-admin: detiene el núcleo, crea y lo vuelve a arrancar" || mal "crear-admin: $(cat "$tmp/orden")"
 if tonatiuh crear-admin >/dev/null 2>&1; then mal "crear-admin sin usuario debía fallar"; else bien "crear-admin pide el usuario"; fi
 preparar debian-13; con_docker; mkdir -p "$SIS/etc/avahi/services"
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "instalar con avahi falló"
-grep -q '"anunciar": ""' "$RAIZ/config/descubridor.json" && bien "con avahi, el descubridor no anuncia" || mal "con avahi: $(cat "$RAIZ/config/descubridor.json")"
+grep -q '"announce": ""' "$RAIZ/config/discovery.json" && bien "con avahi, el descubridor no anuncia" || mal "con avahi: $(cat "$RAIZ/config/discovery.json")"
 ! grep -q '^chcon' "$LOG" && bien "sin SELinux, no se etiqueta nada" || mal "chcon sin SELinux"
 grep -qx 'SELINUX_TMPFS=' "$RAIZ/tonatiuh.env" && bien "sin SELinux, los tmpfs sin etiqueta" || mal "tonatiuh.env: $(grep SELINUX "$RAIZ/tonatiuh.env")"
 preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; mkdir -p "$SIS/sys/fs/selinux"; echo 1 >"$SIS/sys/fs/selinux/enforce"

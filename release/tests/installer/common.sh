@@ -27,11 +27,11 @@ preparar() {
   mkdir -p "$PAQ/config" "$SIS/etc" "$SIS/proc/net" "$SIS/run/systemd/system" "$SIS/usr/local/bin" "$SIS/etc/systemd/system" "$FALSOS" "$ESTADO"
   : >"$LOG"
   cp "$REPO/release/tonatiuh" "$REPO/release/install.sh" "$REPO/release/compose/compose.yml" "$REPO/release/compose/compose.tftp.yml" "$PAQ/"
-  cp "$REPO"/release/site/{nucleo,recolector,ejecutor,descubridor}.json "$PAQ/config/"
+  cp "$REPO"/release/site/{core,collector,executor,discovery}.json "$PAQ/config/"
   printf 'version=0.1.0\ncommit=0\narquitecturas=amd64 arm64\n' >"$PAQ/version.txt"
   for a in amd64 arm64; do
     echo "imagen $a" | gzip >"$tmp/caso/imagenes-$a.tar.gz"
-    for s in puerta nucleo recolector ejecutor go2rtc mosquitto descubridor; do echo "tonatiuh-producto/$s:0.1.0 0"; done >"$PAQ/imagenes-$a.txt"
+    for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PAQ/imagenes-$a.txt"
   done
   tar -C "$tmp/caso" -cf "$PAQ/tonatiuh-imagenes-0.1.0.tar" imagenes-amd64.tar.gz imagenes-arm64.tar.gz
   echo x86_64 >"$ESTADO/arq"

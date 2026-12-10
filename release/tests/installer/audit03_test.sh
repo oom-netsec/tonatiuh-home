@@ -12,16 +12,16 @@ echo "audit 0.3: installer"
 preparar debian-13; : >"$ESTADO/paquetes"; falso sleep "exit 0"
 falso apt-get 'case "$1" in install) p=${*: -1}; echo "$p" >>"$ESTADO/paquetes"; [ "$p" = docker.io ] && echo 27.3.1 >"$ESTADO/docker";; esac; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "I1: install failed"
-grep -q '"tipo": "systemd", "valor": "docker.service"' "$RAIZ/instalacion.json" || mal "I1: docker.service not recorded (test setup)"
+grep -q '"type": "systemd", "value": "docker.service"' "$RAIZ/install.json" || mal "I1: docker.service not recorded (test setup)"
 falso docker 'case "$1 ${2:-}" in "version "*) cat "$ESTADO/docker";; "compose version") echo v2;; "ps -a"*) case "$*" in *label*) ;; *) echo ajeno1;; esac;; esac; exit 0'
 : >"$LOG"; tonatiuh desinstalar --si >"$tmp/s" 2>&1
 grep -q 'El motor se queda' "$tmp/s" && ! grep -q 'systemctl disable --now docker.service' "$LOG" && bien "I1: the engine stays, and so do its services" || mal "I1: $(grep systemctl "$LOG" | tr '\n' ' ')"
-grep -q '"tipo": "systemd", "valor": "docker.service"' "$RAIZ/instalacion.json" && bien "I1: its service stays recorded with it" || mal "I1: docker.service dropped from the manifest"
+grep -q '"type": "systemd", "value": "docker.service"' "$RAIZ/install.json" && bien "I1: its service stays recorded with it" || mal "I1: docker.service dropped from the manifest"
 # I2
 preparar debian-13; : >"$ESTADO/paquetes"; falso sleep "exit 0"
 falso apt-get 'case "$1" in install) echo "E: Failed to fetch http://espejo.invalid/x  500" >&2; exit 100;; esac; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 && mal "I2: with the mirror down it should fail"
-! grep -qE '"tipo": "(paquete|estado|grupo|politica)"' "$RAIZ/instalacion.json" 2>/dev/null && bien "I2: nothing about the engine is recorded before it is installed" || mal "I2: recorded ahead: $(grep -E 'paquete|estado|grupo' "$RAIZ/instalacion.json" | head -3)"
+! grep -qE '"type": "(package|state|group|policy)"' "$RAIZ/install.json" 2>/dev/null && bien "I2: nothing about the engine is recorded before it is installed" || mal "I2: recorded ahead: $(grep -E 'package|state|group' "$RAIZ/install.json" | head -3)"
 # the user installs Docker by hand, then runs the installer again
 echo docker.io >>"$ESTADO/paquetes"; con_docker; mkdir -p "$SIS/var/lib/docker" "$SIS/etc/docker"; echo "docker:x:999:" >>"$SIS/etc/group"
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "I2: the second install failed"

@@ -23,7 +23,7 @@ grep -qF "si se actualiza el kernel" <(tonatiuh instalar --plan 2>&1) && bien "e
 # reiniciar: el kernel nuevo corre y sus módulos están
 mkdir -p "$SIS/usr/lib/modules/x86_64"
 if tonatiuh instalar "${orden[@]}" >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s"; then bien "repetida tras reiniciar, termina"; else mal "repetida: $(sed -n "\$p" "$tmp/s")"; fi
-[ -z "$(awk "n[\$0]++ == 1" "$RAIZ/instalacion.json")" ] && bien "nada anotado dos veces" || mal "repetidos: $(awk "n[\$0]++ == 1" "$RAIZ/instalacion.json" | head -3)"
+[ -z "$(awk "n[\$0]++ == 1" "$RAIZ/install.json")" ] && bien "nada anotado dos veces" || mal "repetidos: $(awk "n[\$0]++ == 1" "$RAIZ/install.json" | head -3)"
 # arrepentirse a la mitad: desinstalar deja el sistema como estaba (salvo lo que actualizó -Syu, que no se deshace)
 arch_con_kernel_nuevo; antes=$(foto | grep -v usr/lib/modules)
 tonatiuh instalar "${orden[@]}" >/dev/null 2>&1

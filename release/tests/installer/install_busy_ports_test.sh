@@ -20,10 +20,10 @@ for caso in "1883 tcp --mqtt-port" "8883 tcp --agents-mqtt-port" "8555 tcp --web
   [ "$(foto)" = "$antes" ] && [ -z "$(mutantes)" ] && bien "$1/$2: nada a medias" || mal "$1/$2: tocó algo"
 done
 preparar debian-13; con_docker; escucha 1883
-tonatiuh instalar --si --puerto-mqtt 11883 >/dev/null 2>&1 && grep -qx 'PUERTO_MQTT=11883' "$RAIZ/tonatiuh.env" && bien "con --puerto-mqtt 11883 instala y lo anota" || mal "--puerto-mqtt"
+tonatiuh instalar --si --puerto-mqtt 11883 >/dev/null 2>&1 && grep -qx 'MQTT_PORT=11883' "$RAIZ/tonatiuh.env" && bien "con --puerto-mqtt 11883 instala y lo anota" || mal "--puerto-mqtt"
 preparar debian-13; con_docker; escucha 443; escucha 80
 if tonatiuh instalar --si --puerto-https 8443 --puerto-http 8080 >"$tmp/s" 2>&1; then
-  grep -q '^PUERTO_HTTPS=8443$' "$RAIZ/tonatiuh.env" && grep -q '^DOS_PUNTOS_HTTPS=:8443$' "$RAIZ/tonatiuh.env" && bien "con 8443 y 8080 instala" || mal "tonatiuh.env sin los puertos"
+  grep -q '^HTTPS_PORT=8443$' "$RAIZ/tonatiuh.env" && grep -q '^HTTPS_COLON=:8443$' "$RAIZ/tonatiuh.env" && bien "con 8443 y 8080 instala" || mal "tonatiuh.env sin los puertos"
   grep -q 'https://192.0.2.10:8443' "$tmp/s" && bien "y da la dirección con el puerto" || mal "dirección: $(tail -3 "$tmp/s")"
 else mal "con otros puertos debía instalar"; cat "$tmp/s"; fi
 # puertos inválidos o repetidos: error claro antes de tocar nada

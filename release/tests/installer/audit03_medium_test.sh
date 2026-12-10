@@ -19,10 +19,10 @@ printf 'table inet mio {\n\tchain entrada {\n\t\ttcp dport 443 accept comment "t
 tonatiuh desinstalar --si >/dev/null 2>&1
 grep -q '^nft delete rule inet mio entrada handle 7' "$LOG" && bien "I5: and is removed from there" || mal "I5: $(grep '^nft' "$LOG")"
 # I6: resuming after a cut gives a folder created but not yet owned its mode and owner
-preparar debian-13; con_docker; mkdir -p "$RAIZ/datos"; chmod 755 "$RAIZ/datos"
-printf '{"version": "0.1.0", "cosas": [\n  {"tipo": "dir", "valor": "%s"},\n  {"tipo": "dir", "valor": "%s"},\n  {"tipo": "dir", "valor": "%s"},\n]}\n' "$SIS/opt" "$RAIZ" "$RAIZ/datos" >"$RAIZ/instalacion.json"
+preparar debian-13; con_docker; mkdir -p "$RAIZ/data"; chmod 755 "$RAIZ/data"
+printf '{"version": "0.1.0", "items": [\n  {"type": "dir", "value": "%s"},\n  {"type": "dir", "value": "%s"},\n  {"type": "dir", "value": "%s"},\n]}\n' "$SIS/opt" "$RAIZ" "$RAIZ/data" >"$RAIZ/install.json"
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "I6: install failed"
-[ "$(stat -c %a "$RAIZ/datos")" = 700 ] && grep -q "^chown 2001:2001 $RAIZ/datos\$" "$LOG" && bien "I6: resumed folder gets 700 and its owner" || mal "I6: $(stat -c %a "$RAIZ/datos") $(grep "chown.*datos" "$LOG")"
+[ "$(stat -c %a "$RAIZ/data")" = 700 ] && grep -q "^chown 2001:2001 $RAIZ/data\$" "$LOG" && bien "I6: resumed folder gets 700 and its owner" || mal "I6: $(stat -c %a "$RAIZ/data") $(grep "chown.*datos" "$LOG")"
 # I7: a failed update goes back to the version that worked; an older one is refused
 preparar debian-13; con_docker
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "I7: install failed"
@@ -35,7 +35,7 @@ diff -q "$RAIZ/compose/compose.yml" "$tmp/compose.antes" >/dev/null && diff -q "
   bien "I7: failed update: back to 0.1.0 and started again" || mal "I7: $(tail -3 "$tmp/s"); $(grep TONATIUH_VERSION "$RAIZ/tonatiuh.env")"
 sed -i 's/:0.1.0 /:0.2.0 /' "$tmp/nuevo/imagenes-amd64.txt"; : >"$LOG"
 tonatiuh actualizar "$tmp/nuevo" --si >"$tmp/s" 2>&1 </dev/null || mal "I7: the update failed: $(tail -2 "$tmp/s")"
-grep -q '^docker rmi tonatiuh-producto/nucleo:0.1.0' "$LOG" && ! grep -q 'nucleo:0.1.0' "$RAIZ/instalacion.json" && grep -q 'nucleo:0.2.0' "$RAIZ/instalacion.json" &&
+grep -q '^docker rmi tonatiuh-product/core:0.1.0' "$LOG" && ! grep -q 'core:0.1.0' "$RAIZ/install.json" && grep -q 'core:0.2.0' "$RAIZ/install.json" &&
   bien "I7: after a good update the old images go, also from the manifest" || mal "I7: $(grep rmi "$LOG" | head -2)"
 sed -i 's/^version=.*/version=0.0.9/' "$tmp/nuevo/version.txt"; cp "$RAIZ/tonatiuh.env" "$tmp/env.antes"
 tonatiuh actualizar "$tmp/nuevo" >"$tmp/s" 2>&1 </dev/null && mal "I7: a downgrade should be refused"
@@ -61,19 +61,19 @@ mkdir -p "$SIS/home/ana/.local/share/containers/storage/overlay-containers"; ech
 : >"$LOG"; tonatiuh desinstalar --si >"$tmp/s" 2>&1
 grep -q 'El motor se queda' "$tmp/s" && ! grep -q '^dnf remove' "$LOG" && bien "I9: a rootless user's containers keep Podman" || mal "I9: $(grep -E 'motor|dnf' "$tmp/s" "$LOG")"
 # I10: MQTT 1883 only on the host; the other ports can be limited to private networks
-grep -q '"127.0.0.1:${PUERTO_MQTT:-1883}:1883/tcp"' "$REPO/release/compose/compose.yml" && ! grep -q '0.0.0.0:${PUERTO_MQTT:-1883}' "$REPO/release/compose/compose.yml" && bien "I10: 1883 published on 127.0.0.1 only" || mal "I10: 1883 still public"
+grep -q '"127.0.0.1:${MQTT_PORT:-1883}:1883/tcp"' "$REPO/release/compose/compose.yml" && ! grep -q '0.0.0.0:${MQTT_PORT:-1883}' "$REPO/release/compose/compose.yml" && bien "I10: 1883 published on 127.0.0.1 only" || mal "I10: 1883 still public"
 preparar debian-13; con_docker; falso ip 'case "$*" in *"addr show"*) echo "2: eth0    inet 203.0.113.10/24 brd 203.0.113.255 scope global eth0";; *) exit 1;; esac'
 falso iptables 'echo "$*" >>"$ESTADO/ipt"; case "$1" in -S) echo "-P INPUT ACCEPT";; -C) exit 1;; esac; case "$*" in *" -C "*) exit 1;; esac; exit 0'
 falso ip6tables 'echo "$*" >>"$ESTADO/ipt6"; case "$*" in *" -C "*) exit 1;; esac; exit 0'
 tonatiuh instalar --si --cortafuegos no --limitar si >"$tmp/s" 2>&1 || mal "I10: install --limitar si failed: $(tail -2 "$tmp/s")"
 # in the raw table, before any engine's DNAT: the same for Docker and Podman, and for IPv6
-grep -q -- '-t raw -I PREROUTING -p udp --dport 5514 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVADAS' "$ESTADO/ipt" &&
-  grep -q -- '--dport 8883 ' "$ESTADO/ipt" && grep -q -- '-t raw -A TONATIUH-PRIVADAS -j DROP' "$ESTADO/ipt" && grep -q 'tonatiuh limit$' "$SIS/etc/systemd/system/tonatiuh.service" &&
+grep -q -- '-t raw -I PREROUTING -p udp --dport 5514 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVATE' "$ESTADO/ipt" &&
+  grep -q -- '--dport 8883 ' "$ESTADO/ipt" && grep -q -- '-t raw -A TONATIUH-PRIVATE -j DROP' "$ESTADO/ipt" && grep -q 'tonatiuh limit$' "$SIS/etc/systemd/system/tonatiuh.service" &&
   bien "I10: --limitar si: 5514/udp, 8555 and 8883 only from private networks, again on every start" || mal "I10: $(head -5 "$ESTADO/ipt" 2>/dev/null)"
-grep -q -- '-t raw -I PREROUTING -p tcp --dport 8555 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVADAS' "$ESTADO/ipt6" && grep -q -- '-s fc00::/7 -j RETURN' "$ESTADO/ipt6" &&
+grep -q -- '-t raw -I PREROUTING -p tcp --dport 8555 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVATE' "$ESTADO/ipt6" && grep -q -- '-s fc00::/7 -j RETURN' "$ESTADO/ipt6" &&
   bien "I10: and for IPv6 (ip6tables, ULA and link-local count as private)" || mal "I10: IPv6: $(head -3 "$ESTADO/ipt6" 2>/dev/null)"
 : >"$ESTADO/ipt"; : >"$ESTADO/ipt6"; tonatiuh desinstalar --si >/dev/null 2>&1
-grep -q -- '-t raw -D PREROUTING -p udp --dport 5514' "$ESTADO/ipt" && grep -q -- '-t raw -X TONATIUH-PRIVADAS' "$ESTADO/ipt" && grep -q -- '-t raw -X TONATIUH-PRIVADAS' "$ESTADO/ipt6" &&
+grep -q -- '-t raw -D PREROUTING -p udp --dport 5514' "$ESTADO/ipt" && grep -q -- '-t raw -X TONATIUH-PRIVATE' "$ESTADO/ipt" && grep -q -- '-t raw -X TONATIUH-PRIVATE' "$ESTADO/ipt6" &&
   bien "I10: uninstalling removes the limit (both families)" || mal "I10: $(cat "$ESTADO/ipt")"
 preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; falso ip 'case "$*" in *"addr show"*) echo "2: eth0    inet 203.0.113.10/24 brd 203.0.113.255 scope global eth0";; *) exit 1;; esac'
 falso iptables 'echo "$*" >>"$ESTADO/ipt"; case "$*" in *" -C "*|-C*) exit 1;; esac; exit 0'
@@ -84,11 +84,11 @@ grep -q 'redes privadas' "$tmp/s" && bien "I10: with a public IP, the limit is o
 # I11: editing tonatiuh.env and «recuperar» reaches the services' configuration
 preparar debian-13; con_docker
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "I11: install failed"
-sed -i -e 's/^IP_LAN=.*/IP_LAN=192.0.2.20/' -e 's|^TZ=.*|TZ=Etc/GMT+6|' -e 's|^RED_LAN=.*|RED_LAN=192.0.2.0/25|' "$RAIZ/tonatiuh.env"
-grep -q '^RED_LAN=' "$RAIZ/tonatiuh.env" || mal "I11: RED_LAN is not in tonatiuh.env"
+sed -i -e 's/^IP_LAN=.*/IP_LAN=192.0.2.20/' -e 's|^TZ=.*|TZ=Etc/GMT+6|' -e 's|^LAN_NETWORK=.*|LAN_NETWORK=192.0.2.0/25|' "$RAIZ/tonatiuh.env"
+grep -q '^LAN_NETWORK=' "$RAIZ/tonatiuh.env" || mal "I11: RED_LAN is not in tonatiuh.env"
 tonatiuh recuperar >/dev/null 2>&1
-grep -q '"192.0.2.20"' "$RAIZ/config/nucleo.json" && grep -q '"Etc/GMT+6"' "$RAIZ/config/nucleo.json" && grep -q '"192.0.2.20"' "$RAIZ/config/ejecutor.json" &&
-  grep -q '"192.0.2.0/25"' "$RAIZ/config/ejecutor.json" && ! grep -q '"192.0.2.10"' "$RAIZ"/config/*.json && bien "I11: IP, zone and LAN reach the configuration" || mal "I11: $(grep -h '192.0.2\|zona' "$RAIZ"/config/*.json)"
+grep -q '"192.0.2.20"' "$RAIZ/config/core.json" && grep -q '"Etc/GMT+6"' "$RAIZ/config/core.json" && grep -q '"192.0.2.20"' "$RAIZ/config/executor.json" &&
+  grep -q '"192.0.2.0/25"' "$RAIZ/config/executor.json" && ! grep -q '"192.0.2.10"' "$RAIZ"/config/*.json && bien "I11: IP, zone and LAN reach the configuration" || mal "I11: $(grep -h '192.0.2\|zona' "$RAIZ"/config/*.json)"
 # I12: without Avahi the descubridor answers tonatiuh.local, so the firewall offer includes mDNS
 preparar debian-13; con_docker; echo ufw >"$ESTADO/cortafuegos"
 tonatiuh instalar --si --cortafuegos si >/dev/null 2>&1

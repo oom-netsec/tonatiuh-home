@@ -1,14 +1,14 @@
 #!/bin/bash
-# Lo que Backend 0.1 necesita en el disco: carpetas con su dueño y grupo, los archivos de agentes para que mosquitto arranque,
-# y «tonatiuh crear-admin» con el núcleo detenido.
+# What Backend 0.1 needs on disk: folders with their owner and group, the agents' files so mosquitto starts,
+# and «tonatiuh crear-admin» with the core stopped.
 source "$(dirname "$0")/common.sh"
-echo "carpetas y crear-admin"
-preparar debian-13; con_docker
-tonatiuh instalar --si --cortafuegos no >"$tmp/s" 2>&1 || { mal "instalar falló"; cat "$tmp/s"; }
-while read -r ruta dueno modo; do
-  [ -d "$RAIZ/$ruta" ] || { mal "falta $ruta"; continue; }
-  grep -qx "chown $dueno $RAIZ/$ruta" "$LOG" && [ "$(stat -c %a "$RAIZ/$ruta")" = "$modo" ] && bien "$ruta: $dueno $modo" ||
-    mal "$ruta: $(grep " $RAIZ/$ruta\$" "$LOG" | grep chown) $(stat -c %a "$RAIZ/$ruta"), se esperaba $dueno $modo"
+echo "folders and create-admin"
+setup debian-13; with_docker
+tonatiuh instalar --si --cortafuegos no >"$tmp/s" 2>&1 || { fail "install failed"; cat "$tmp/s"; }
+while read -r path owner mode; do
+  [ -d "$ROOT/$path" ] || { fail "missing $path"; continue; }
+  grep -qx "chown $owner $ROOT/$path" "$LOG" && [ "$(stat -c %a "$ROOT/$path")" = "$mode" ] && ok "$path: $owner $mode" ||
+    fail "$path: $(grep " $ROOT/$path\$" "$LOG" | grep chown) $(stat -c %a "$ROOT/$path"), expected $owner $mode"
 done <<'C'
 pin 2003:2003 700
 mqtt 2001:2006 2750
@@ -18,25 +18,25 @@ archives 2001:2001 700
 wsd 2007:2107 2770
 C
 for f in agents.passwd agents.acl; do
-  [ -f "$RAIZ/agents/$f" ] && [ "$(stat -c %a "$RAIZ/agents/$f")" = 640 ] && grep -qxE "chown 2001:2006 $RAIZ/agents/$f\\.[A-Za-z0-9]{6}" "$LOG" &&
-    bien "agents/$f vacío, 0640, para que mosquitto arranque" || mal "agents/$f"
+  [ -f "$ROOT/agents/$f" ] && [ "$(stat -c %a "$ROOT/agents/$f")" = 640 ] && grep -qxE "chown 2001:2006 $ROOT/agents/$f\\.[A-Za-z0-9]{6}" "$LOG" &&
+    ok "agents/$f empty, 0640, so mosquitto starts" || fail "agents/$f"
 done
-grep -q '"announce": "tonatiuh.local"' "$RAIZ/config/discovery.json" && bien "sin avahi, el descubridor anuncia tonatiuh.local" || mal "descubridor.json: $(cat "$RAIZ/config/discovery.json")"
-: >"$LOG"; tonatiuh crear-admin jefe >/dev/null 2>&1 || mal "crear-admin falló"
-grep 'compose' "$LOG" | grep -v 'compose version' | grep -n . | sed 's/--env-file [^ ]* -f [^ ]* //' >"$tmp/orden"
-grep -q '1:.*compose stop core' "$tmp/orden" && grep -q '2:.*compose run --rm --no-deps core -create-admin jefe' "$tmp/orden" &&
-  grep -q '3:.*compose start core' "$tmp/orden" && bien "crear-admin: detiene el núcleo, crea y lo vuelve a arrancar" || mal "crear-admin: $(cat "$tmp/orden")"
-if tonatiuh crear-admin >/dev/null 2>&1; then mal "crear-admin sin usuario debía fallar"; else bien "crear-admin pide el usuario"; fi
-preparar debian-13; con_docker; mkdir -p "$SIS/etc/avahi/services"
-tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "instalar con avahi falló"
-grep -q '"announce": ""' "$RAIZ/config/discovery.json" && bien "con avahi, el descubridor no anuncia" || mal "con avahi: $(cat "$RAIZ/config/discovery.json")"
-! grep -q '^chcon' "$LOG" && bien "sin SELinux, no se etiqueta nada" || mal "chcon sin SELinux"
-grep -qx 'SELINUX_TMPFS=' "$RAIZ/tonatiuh.env" && bien "sin SELinux, los tmpfs sin etiqueta" || mal "tonatiuh.env: $(grep SELINUX "$RAIZ/tonatiuh.env")"
-preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; mkdir -p "$SIS/sys/fs/selinux"; echo 1 >"$SIS/sys/fs/selinux/enforce"
-tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "instalar con SELinux falló"
-grep -qx 'SELINUX_TMPFS=,context=system_u:object_r:container_file_t:s0' "$RAIZ/tonatiuh.env" && bien "con SELinux, los tmpfs de los sockets con la etiqueta de contenedor" || mal "con SELinux: $(grep SELINUX "$RAIZ/tonatiuh.env")"
-grep -qx "chcon -R -t container_file_t $RAIZ" "$LOG" && bien "con SELinux, la raíz entera con la etiqueta de contenedor (Podman no aplica la «z» del compose)" || mal "sin chcon: $(grep chcon "$LOG")"
-preparar alpine-3.23; rm -rf "$SIS/run/systemd"; con_docker
-tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "alpine: instalar falló"
-grep -q 'need net docker' "$SIS/etc/init.d/tonatiuh" && bien "OpenRC: need docker (lo arranca aunque no esté en el runlevel)" || mal "OpenRC: $(grep depend "$SIS/etc/init.d/tonatiuh")"
-fin "carpetas y crear-admin"
+grep -q '"announce": "tonatiuh.local"' "$ROOT/config/discovery.json" && ok "without avahi, discovery announces tonatiuh.local" || fail "discovery.json: $(cat "$ROOT/config/discovery.json")"
+: >"$LOG"; tonatiuh crear-admin boss >/dev/null 2>&1 || fail "create-admin failed"
+grep 'compose' "$LOG" | grep -v 'compose version' | grep -n . | sed 's/--env-file [^ ]* -f [^ ]* //' >"$tmp/order"
+grep -q '1:.*compose stop core' "$tmp/order" && grep -q '2:.*compose run --rm --no-deps core -create-admin boss' "$tmp/order" &&
+  grep -q '3:.*compose start core' "$tmp/order" && ok "create-admin: stops the core, creates and starts it again" || fail "create-admin: $(cat "$tmp/order")"
+if tonatiuh crear-admin >/dev/null 2>&1; then fail "create-admin without a user should fail"; else ok "create-admin asks for the user"; fi
+setup debian-13; with_docker; mkdir -p "$SYS/etc/avahi/services"
+tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "install with avahi failed"
+grep -q '"announce": ""' "$ROOT/config/discovery.json" && ok "with avahi, discovery does not announce" || fail "with avahi: $(cat "$ROOT/config/discovery.json")"
+! grep -q '^chcon' "$LOG" && ok "without SELinux, nothing is labelled" || fail "chcon without SELinux"
+grep -qx 'SELINUX_TMPFS=' "$ROOT/tonatiuh.env" && ok "without SELinux, the tmpfs have no label" || fail "tonatiuh.env: $(grep SELINUX "$ROOT/tonatiuh.env")"
+setup fedora-45; echo 5.4.0 >"$STATE/podman"; mkdir -p "$SYS/sys/fs/selinux"; echo 1 >"$SYS/sys/fs/selinux/enforce"
+tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "install with SELinux failed"
+grep -qx 'SELINUX_TMPFS=,context=system_u:object_r:container_file_t:s0' "$ROOT/tonatiuh.env" && ok "with SELinux, the sockets' tmpfs get the container label" || fail "with SELinux: $(grep SELINUX "$ROOT/tonatiuh.env")"
+grep -qx "chcon -R -t container_file_t $ROOT" "$LOG" && ok "with SELinux, the whole root gets the container label (Podman does not apply the compose «z»)" || fail "no chcon: $(grep chcon "$LOG")"
+setup alpine-3.23; rm -rf "$SYS/run/systemd"; with_docker
+tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "alpine: install failed"
+grep -q 'need net docker' "$SYS/etc/init.d/tonatiuh" && ok "OpenRC: need docker (starts it even if it is not in the runlevel)" || fail "OpenRC: $(grep depend "$SYS/etc/init.d/tonatiuh")"
+finish "folders and create-admin"

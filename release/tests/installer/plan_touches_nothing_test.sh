@@ -1,15 +1,15 @@
 #!/bin/bash
-# --plan y decir «no» no tocan nada: ni archivos del sistema ni órdenes que cambien algo.
+# --plan and saying «no» touch nothing: neither system files nor commands that change something.
 source "$(dirname "$0")/common.sh"
-echo "plan sin tocar"
+echo "plan touches nothing"
 for d in debian-13 fedora-45 alpine-3.23; do
-  preparar "$d"; con_docker; echo firewalld >"$ESTADO/cortafuegos"; mkdir -p "$SIS/etc/avahi/services"
-  antes=$(foto)
-  tonatiuh instalar --plan >/dev/null 2>&1 || mal "$d: --plan falló"
-  [ "$(foto)" = "$antes" ] && bien "$d: --plan no cambia archivos" || mal "$d: --plan cambió archivos"
-  [ -z "$(mutantes)" ] && bien "$d: --plan no ordena cambios" || mal "$d: --plan ordenó: $(mutantes)"
+  setup "$d"; with_docker; echo firewalld >"$STATE/firewall"; mkdir -p "$SYS/etc/avahi/services"
+  before=$(snapshot)
+  tonatiuh instalar --plan >/dev/null 2>&1 || fail "$d: --plan failed"
+  [ "$(snapshot)" = "$before" ] && ok "$d: --plan changes no files" || fail "$d: --plan changed files"
+  [ -z "$(mutations)" ] && ok "$d: --plan runs no changes" || fail "$d: --plan ran: $(mutations)"
   echo n >"$TONATIUH_TTY"
-  if tonatiuh instalar >/dev/null 2>&1; then mal "$d: con «no» debía salir con error"; fi
-  [ "$(foto)" = "$antes" ] && [ -z "$(mutantes)" ] && bien "$d: con «no» tampoco" || mal "$d: con «no» tocó algo"
+  if tonatiuh instalar >/dev/null 2>&1; then fail "$d: with «no» it should exit with an error"; fi
+  [ "$(snapshot)" = "$before" ] && [ -z "$(mutations)" ] && ok "$d: with «no» neither" || fail "$d: with «no» it touched something"
 done
-fin "plan sin tocar"
+finish "plan touches nothing"

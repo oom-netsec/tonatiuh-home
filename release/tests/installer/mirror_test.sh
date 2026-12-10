@@ -1,31 +1,31 @@
 #!/bin/bash
-# Un espejo de la distro a medio sincronizar («Hash Sum mismatch», un 5xx) falla a ratos, también para un usuario de verdad: el
-# instalador reintenta el refresco de índices y cada instalación de paquete hasta 3 veces, con una espera corta. Si sigue
-# fallando, se detiene con un mensaje claro y, si falló al refrescar, sin haber tocado nada.
+# A distribution mirror halfway through a sync («Hash Sum mismatch», a 5xx) fails now and then, for a real user too: the
+# installer retries the index refresh and each package install up to 3 times, with a short wait. If it keeps
+# failing, it stops with a clear message and, if the refresh failed, without having touched anything.
 source "$(dirname "$0")/common.sh"
-echo "espejo que falla"
-# apt-get de mentira: «update» falla las primeras $ESTADO/fallas veces (como un espejo a medio sincronizar); install instala
-apt_espejo() {
-  : >"$ESTADO/paquetes"; echo "$1" >"$ESTADO/fallas"; falso sleep 'exit 0'
-  falso apt-get 'case "$1" in
-    update) n=$(cat "$ESTADO/fallas"); if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$ESTADO/fallas"; echo "E: Failed to fetch http://espejo.invalid/dists/x  Hash Sum mismatch" >&2; exit 100; fi ;;
-    install) p=${*: -1}; echo "$p" >>"$ESTADO/paquetes"; [ "$p" = docker.io ] && echo 27.3.1 >"$ESTADO/docker" ;;
+echo "failing mirror"
+# fake apt-get: «update» fails the first $STATE/failures times (like a mirror halfway through a sync); install installs
+apt_mirror() {
+  : >"$STATE/packages"; echo "$1" >"$STATE/failures"; fake sleep 'exit 0'
+  fake apt-get 'case "$1" in
+    update) n=$(cat "$STATE/failures"); if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$STATE/failures"; echo "E: Failed to fetch http://mirror.invalid/dists/x  Hash Sum mismatch" >&2; exit 100; fi ;;
+    install) p=${*: -1}; echo "$p" >>"$STATE/packages"; [ "$p" = docker.io ] && echo 27.3.1 >"$STATE/docker" ;;
   esac; exit 0'
 }
-preparar debian-13; apt_espejo 2
-tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s" && bien "dos fallas del espejo y luego bien: instala" || mal "no se recuperó: $(sed -n '$p' "$tmp/s")"
-[ "$(grep -c '^apt-get update' "$LOG")" = 3 ] && bien "refrescó 3 veces" || mal "refrescó $(grep -c '^apt-get update' "$LOG") veces"
-grep -q '^sleep ' "$LOG" && bien "espera entre intentos" || mal "no esperó entre intentos"
+setup debian-13; apt_mirror 2
+tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s" && ok "two mirror failures and then fine: it installs" || fail "did not recover: $(sed -n '$p' "$tmp/s")"
+[ "$(grep -c '^apt-get update' "$LOG")" = 3 ] && ok "refreshed 3 times" || fail "refreshed $(grep -c '^apt-get update' "$LOG") times"
+grep -q '^sleep ' "$LOG" && ok "waits between attempts" || fail "did not wait between attempts"
 
-preparar debian-13; apt_espejo 99; antes=$(foto)
-if tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1; then mal "con el espejo caído debía no instalar"; else
-  grep -q 'el espejo de tu distro falló' "$tmp/s" && grep -q 'vuelve a intentar en unos minutos' "$tmp/s" && bien "se detiene con un mensaje claro" || mal "mensaje: $(grep tonatiuh: "$tmp/s")"; fi
-[ "$(grep -c '^apt-get update' "$LOG")" = 3 ] && bien "y no más de 3 intentos" || mal "intentó $(grep -c '^apt-get update' "$LOG") veces"
-[ "$(foto)" = "$antes" ] && [ ! -e "$RAIZ" ] && bien "sin dejar nada a medias: no tocó el sistema" || mal "dejó algo: $(diff <(echo "$antes") <(foto) | head -3)"
+setup debian-13; apt_mirror 99; before=$(snapshot)
+if tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1; then fail "with the mirror down it should not install"; else
+  grep -q 'el espejo de tu distro falló' "$tmp/s" && grep -q 'vuelve a intentar en unos minutos' "$tmp/s" && ok "stops with a clear message" || fail "message: $(grep tonatiuh: "$tmp/s")"; fi
+[ "$(grep -c '^apt-get update' "$LOG")" = 3 ] && ok "and no more than 3 attempts" || fail "tried $(grep -c '^apt-get update' "$LOG") times"
+[ "$(snapshot)" = "$before" ] && [ ! -e "$ROOT" ] && ok "leaving nothing half done: the system was not touched" || fail "left something: $(diff <(echo "$before") <(snapshot) | head -3)"
 
-# dnf (Fedora): la instalación de un paquete falla una vez y luego sí
-preparar fedora-45; : >"$ESTADO/rpm"; echo 1 >"$ESTADO/fallas"; falso sleep 'exit 0'
-falso dnf 'p=${*: -1}; n=$(cat "$ESTADO/fallas"); if [ "$n" -gt 0 ]; then echo 0 >"$ESTADO/fallas"; echo "Error: Failed to download metadata for repo" >&2; exit 1; fi
-  echo "$p" >>"$ESTADO/rpm"; [ "$p" = podman ] && echo 5.4.0 >"$ESTADO/podman"; exit 0'
-tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s" && bien "dnf: una falla del espejo y luego bien" || mal "dnf no se recuperó: $(sed -n '$p' "$tmp/s")"
-fin "espejo que falla"
+# dnf (Fedora): a package install fails once and then works
+setup fedora-45; : >"$STATE/rpm"; echo 1 >"$STATE/failures"; fake sleep 'exit 0'
+fake dnf 'p=${*: -1}; n=$(cat "$STATE/failures"); if [ "$n" -gt 0 ]; then echo 0 >"$STATE/failures"; echo "Error: Failed to download metadata for repo" >&2; exit 1; fi
+  echo "$p" >>"$STATE/rpm"; [ "$p" = podman ] && echo 5.4.0 >"$STATE/podman"; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s" && ok "dnf: one mirror failure and then fine" || fail "dnf did not recover: $(sed -n '$p' "$tmp/s")"
+finish "failing mirror"

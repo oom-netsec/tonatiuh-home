@@ -1,34 +1,34 @@
 #!/bin/bash
-# El cortafuegos se OFRECE: sin un sí no se toca; con un sí, las reglas de los dos puertos, anotadas; desinstalar las quita.
+# The firewall is OFFERED: without a yes it is not touched; with a yes, the rules for both ports, recorded; uninstalling removes them.
 source "$(dirname "$0")/common.sh"
-echo "cortafuegos"
+echo "firewall"
 for c in firewalld ufw nftables iptables; do
-  preparar debian-13; con_docker; echo "$c" >"$ESTADO/cortafuegos"
-  tonatiuh instalar --plan 2>&1 | grep -q "cortafuegos: $c;" && bien "$c: se detecta" || mal "$c: no se detecta"
-  printf 's\nn\n' >"$TONATIUH_TTY"   # sí a instalar, no al cortafuegos
-  tonatiuh instalar >/dev/null 2>&1 || mal "$c: instalar falló"
-  ! grep -qE '^(firewall-cmd -q|ufw allow|nft add|iptables -I)' "$LOG" && bien "$c: con «no», ninguna regla" || mal "$c: puso reglas sin permiso"
-  preparar debian-13; con_docker; echo "$c" >"$ESTADO/cortafuegos"
-  tonatiuh instalar --si >/dev/null 2>&1 || mal "$c: instalar --si falló"
-  ! grep -qE '^(firewall-cmd -q|ufw allow|nft add|iptables -I)' "$LOG" && bien "$c: --si solo no basta: nunca se impone" || mal "$c: --si puso reglas"
-  preparar debian-13; con_docker; echo "$c" >"$ESTADO/cortafuegos"
-  tonatiuh instalar --si --cortafuegos si >/dev/null 2>&1 || mal "$c: instalar --cortafuegos si falló"
+  setup debian-13; with_docker; echo "$c" >"$STATE/firewall"
+  tonatiuh instalar --plan 2>&1 | grep -q "cortafuegos: $c;" && ok "$c: detected" || fail "$c: not detected"
+  printf 's\nn\n' >"$TONATIUH_TTY"   # yes to installing, no to the firewall
+  tonatiuh instalar >/dev/null 2>&1 || fail "$c: install failed"
+  ! grep -qE '^(firewall-cmd -q|ufw allow|nft add|iptables -I)' "$LOG" && ok "$c: with «no», no rules" || fail "$c: added rules without permission"
+  setup debian-13; with_docker; echo "$c" >"$STATE/firewall"
+  tonatiuh instalar --si >/dev/null 2>&1 || fail "$c: install --si failed"
+  ! grep -qE '^(firewall-cmd -q|ufw allow|nft add|iptables -I)' "$LOG" && ok "$c: --si alone is not enough: never imposed" || fail "$c: --si added rules"
+  setup debian-13; with_docker; echo "$c" >"$STATE/firewall"
+  tonatiuh instalar --si --cortafuegos si >/dev/null 2>&1 || fail "$c: install --cortafuegos si failed"
   case $c in
-    firewalld) quiere='^firewall-cmd -q --permanent --add-port=443/tcp' ;;
-    ufw) quiere='^ufw allow 443/tcp' ;;
-    nftables) quiere='^nft add rule inet filter input tcp dport 443 accept comment tonatiuh' ;;
-    iptables) quiere='^iptables -I INPUT -p tcp --dport 443 -m comment --comment tonatiuh -j ACCEPT' ;;
+    firewalld) want='^firewall-cmd -q --permanent --add-port=443/tcp' ;;
+    ufw) want='^ufw allow 443/tcp' ;;
+    nftables) want='^nft add rule inet filter input tcp dport 443 accept comment tonatiuh' ;;
+    iptables) want='^iptables -I INPUT -p tcp --dport 443 -m comment --comment tonatiuh -j ACCEPT' ;;
   esac
-  grep -qE "$quiere" "$LOG" && grep -qE "${quiere//443/80}" "$LOG" && bien "$c: con «sí», 443 y 80" || mal "$c: reglas: $(grep -E 'firewall|ufw|nft|iptables' "$LOG" | tail -3)"
-  grep -qE "\"type\": \"firewall\", \"value\": \"$c:([a-z]+ [a-z]+ [a-z]+:)?443/tcp\"" "$RAIZ/install.json" && bien "$c: anotadas" || mal "$c: sin anotar"
-  printf 'add rule inet filter input tcp dport 443 accept comment "tonatiuh" # handle 7\nadd rule inet filter input tcp dport 80 accept comment "tonatiuh" # handle 8\n' >"$ESTADO/nft"
-  : >"$LOG"; tonatiuh desinstalar --si >/dev/null 2>&1 || mal "$c: desinstalar falló"
+  grep -qE "$want" "$LOG" && grep -qE "${want//443/80}" "$LOG" && ok "$c: with «yes», 443 and 80" || fail "$c: rules: $(grep -E 'firewall|ufw|nft|iptables' "$LOG" | tail -3)"
+  grep -qE "\"type\": \"firewall\", \"value\": \"$c:([a-z]+ [a-z]+ [a-z]+:)?443/tcp\"" "$ROOT/install.json" && ok "$c: recorded" || fail "$c: not recorded"
+  printf 'add rule inet filter input tcp dport 443 accept comment "tonatiuh" # handle 7\nadd rule inet filter input tcp dport 80 accept comment "tonatiuh" # handle 8\n' >"$STATE/nft"
+  : >"$LOG"; tonatiuh desinstalar --si >/dev/null 2>&1 || fail "$c: uninstall failed"
   case $c in
-    firewalld) quiere='^firewall-cmd -q --permanent --remove-port=443/tcp' ;;
-    ufw) quiere='^ufw delete allow 443/tcp' ;;
-    nftables) quiere='^nft delete rule inet filter input handle 7' ;;
-    iptables) quiere='^iptables -D INPUT -p tcp --dport 443 -m comment --comment tonatiuh -j ACCEPT' ;;
+    firewalld) want='^firewall-cmd -q --permanent --remove-port=443/tcp' ;;
+    ufw) want='^ufw delete allow 443/tcp' ;;
+    nftables) want='^nft delete rule inet filter input handle 7' ;;
+    iptables) want='^iptables -D INPUT -p tcp --dport 443 -m comment --comment tonatiuh -j ACCEPT' ;;
   esac
-  grep -qE "$quiere" "$LOG" && bien "$c: desinstalar las quita" || mal "$c: no las quitó: $(grep -E 'firewall|ufw|nft|iptables' "$LOG")"
+  grep -qE "$want" "$LOG" && ok "$c: uninstalling removes them" || fail "$c: did not remove them: $(grep -E 'firewall|ufw|nft|iptables' "$LOG")"
 done
-fin cortafuegos
+finish firewall

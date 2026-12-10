@@ -1,157 +1,157 @@
 #!/bin/bash
-# Instalar y desinstalar: sin --borrar-datos se quedan solo los datos; con él, el sistema queda como estaba. Nada ajeno se toca.
+# Install and uninstall: without --borrar-datos only the data stays; with it, the system is left as it was. Nothing foreign is touched.
 source "$(dirname "$0")/common.sh"
-echo "desinstalar completo"
+echo "complete uninstall"
 for d in debian-13 alpine-3.23; do
-  preparar "$d"; con_docker; mkdir -p "$SIS/etc/avahi/services"
-  [ "$d" = alpine-3.23 ] && rm -rf "$SIS/run/systemd"
-  echo "imagen-ajena:1" >"$ESTADO/imagenes"; antes=$(foto)
-  tonatiuh instalar --si --cortafuegos no >"$tmp/s" 2>&1 || { mal "$d: instalar falló"; cat "$tmp/s"; continue; }
-  [ -f "$RAIZ/install.json" ] && bien "$d: hay manifiesto" || mal "$d: sin manifiesto"
-  grep -q '"type": "image", "value": "tonatiuh-product/core:0.1.0"' "$RAIZ/install.json" && bien "$d: anota las imágenes" || mal "$d: imágenes"
-  [ -x "$SIS/usr/local/bin/tonatiuh" ] && [ -f "$SIS/etc/avahi/services/tonatiuh.service" ] && bien "$d: CLI y avahi" || mal "$d: CLI o avahi"
-  echo "dato" >"$RAIZ/data/tonatiuh.db"
-  echo '{"Gi0/1": "editado"}' >"$RAIZ/secrets/executor/protected.json"; echo "u:h" >"$RAIZ/agents/agents.passwd"
-  tonatiuh desinstalar --si >"$tmp/s" 2>&1 || { mal "$d: desinstalar falló"; cat "$tmp/s"; }
-  [ -f "$RAIZ/data/tonatiuh.db" ] && [ -d "$RAIZ/secrets" ] && bien "$d: sin --borrar-datos, los datos se quedan" || mal "$d: borró datos"
-  grep -q editado "$RAIZ/secrets/executor/protected.json" 2>/dev/null && [ -s "$RAIZ/agents/agents.passwd" ] &&
-    bien "$d: tampoco los archivos de datos que anotó el instalador (protegidos.json, agentes.passwd)" || mal "$d: borró archivos de datos anotados"
-  [ ! -e "$SIS/usr/local/bin/tonatiuh" ] && [ ! -e "$SIS/etc/avahi/services/tonatiuh.service" ] && [ ! -e "$RAIZ/compose" ] && [ ! -e "$RAIZ/config" ] &&
-    bien "$d: lo demás se fue" || mal "$d: quedaron CLI, avahi, compose o config"
-  ! grep -qE '"type": "(image|systemd|openrc)"' "$RAIZ/install.json" && ! grep -qE "\"type\": \"file\", \"value\": \"($RAIZ/(config|compose|tonatiuh)|$SIS/usr|$SIS/etc)" "$RAIZ/install.json" &&
-    grep -q "\"value\": \"$RAIZ/data\"" "$RAIZ/install.json" &&
-    bien "$d: el manifiesto se queda solo con los datos" || mal "$d: manifiesto: $(cat "$RAIZ/install.json")"
-  grep -qx 'imagen-ajena:1' "$ESTADO/imagenes" && ! grep -q tonatiuh-producto "$ESTADO/imagenes" && bien "$d: quita sus imágenes y deja la ajena" || mal "$d: imágenes: $(cat "$ESTADO/imagenes")"
-  grep -q 'docker compose .* down' "$LOG" && bien "$d: baja los contenedores con su proyecto" || mal "$d: no bajó los contenedores"
-  grep -q "^docker ps -aq --filter label=project=tonatiuh-product" "$LOG" && bien "$d: aunque compose down falle, busca sus contenedores por etiqueta" || mal "$d: no buscó sus contenedores por etiqueta"
+  setup "$d"; with_docker; mkdir -p "$SYS/etc/avahi/services"
+  [ "$d" = alpine-3.23 ] && rm -rf "$SYS/run/systemd"
+  echo "foreign-image:1" >"$STATE/images"; before=$(snapshot)
+  tonatiuh instalar --si --cortafuegos no >"$tmp/s" 2>&1 || { fail "$d: install failed"; cat "$tmp/s"; continue; }
+  [ -f "$ROOT/install.json" ] && ok "$d: there is a manifest" || fail "$d: no manifest"
+  grep -q '"type": "image", "value": "tonatiuh-product/core:0.1.0"' "$ROOT/install.json" && ok "$d: records the images" || fail "$d: images"
+  [ -x "$SYS/usr/local/bin/tonatiuh" ] && [ -f "$SYS/etc/avahi/services/tonatiuh.service" ] && ok "$d: CLI and avahi" || fail "$d: CLI or avahi"
+  echo "data" >"$ROOT/data/tonatiuh.db"
+  echo '{"Gi0/1": "edited"}' >"$ROOT/secrets/executor/protected.json"; echo "u:h" >"$ROOT/agents/agents.passwd"
+  tonatiuh desinstalar --si >"$tmp/s" 2>&1 || { fail "$d: uninstall failed"; cat "$tmp/s"; }
+  [ -f "$ROOT/data/tonatiuh.db" ] && [ -d "$ROOT/secrets" ] && ok "$d: without --borrar-datos, the data stays" || fail "$d: deleted data"
+  grep -q edited "$ROOT/secrets/executor/protected.json" 2>/dev/null && [ -s "$ROOT/agents/agents.passwd" ] &&
+    ok "$d: nor the data files the installer recorded (protected.json, agents.passwd)" || fail "$d: deleted recorded data files"
+  [ ! -e "$SYS/usr/local/bin/tonatiuh" ] && [ ! -e "$SYS/etc/avahi/services/tonatiuh.service" ] && [ ! -e "$ROOT/compose" ] && [ ! -e "$ROOT/config" ] &&
+    ok "$d: the rest is gone" || fail "$d: CLI, avahi, compose or config left"
+  ! grep -qE '"type": "(image|systemd|openrc)"' "$ROOT/install.json" && ! grep -qE "\"type\": \"file\", \"value\": \"($ROOT/(config|compose|tonatiuh)|$SYS/usr|$SYS/etc)" "$ROOT/install.json" &&
+    grep -q "\"value\": \"$ROOT/data\"" "$ROOT/install.json" &&
+    ok "$d: the manifest keeps only the data" || fail "$d: manifest: $(cat "$ROOT/install.json")"
+  grep -qx 'foreign-image:1' "$STATE/images" && ! grep -q tonatiuh-producto "$STATE/images" && ok "$d: removes its images and leaves the foreign one" || fail "$d: images: $(cat "$STATE/images")"
+  grep -q 'docker compose .* down' "$LOG" && ok "$d: takes down the containers with their project" || fail "$d: did not take down the containers"
+  grep -q "^docker ps -aq --filter label=project=tonatiuh-product" "$LOG" && ok "$d: even if compose down fails, looks for its containers by label" || fail "$d: did not look for its containers by label"
   grep -q "^docker network ls -q --filter label=project=tonatiuh-product" "$LOG" && grep -q "^docker volume ls -q --filter label=project=tonatiuh-product" "$LOG" &&
-    bien "$d: busca y quita las redes y volúmenes con su etiqueta (Podman no los quita con down)" || mal "$d: no buscó redes ni volúmenes con su etiqueta"
-  # reinstalar sobre los datos y luego borrarlo todo
-  tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "$d: reinstalar falló"
-  echo nada >"$TONATIUH_TTY"
-  if tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1; then mal "$d: sin escribir «borrar datos» no debía borrar"; fi
-  [ -f "$RAIZ/data/tonatiuh.db" ] && bien "$d: sin la frase, los datos se quedan" || mal "$d: borró sin la frase"
+    ok "$d: looks for and removes the networks and volumes with its label (Podman does not remove them with down)" || fail "$d: did not look for networks or volumes with its label"
+  # install again over the data and then delete everything
+  tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "$d: reinstall failed"
+  echo nothing >"$TONATIUH_TTY"
+  if tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1; then fail "$d: without typing «borrar datos» it should not delete"; fi
+  [ -f "$ROOT/data/tonatiuh.db" ] && ok "$d: without the phrase, the data stays" || fail "$d: deleted without the phrase"
   echo "borrar datos" >"$TONATIUH_TTY"
-  tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "$d: desinstalar --borrar-datos falló"
-  [ "$(foto)" = "$antes" ] && bien "$d: con --borrar-datos el sistema queda como estaba" || mal "$d: diferencias: $(diff <(echo "$antes") <(foto) | head -5)"
+  tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || fail "$d: uninstall --borrar-datos failed"
+  [ "$(snapshot)" = "$before" ] && ok "$d: with --borrar-datos the system is left as it was" || fail "$d: differences: $(diff <(echo "$before") <(snapshot) | head -5)"
 done
-# el motor que se instaló, con sus dependencias, se va al desinstalar; lo que ya estaba, no
-preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"
-printf '#!/bin/bash\necho "docker $*" >>"$LOG"; [ -s "$ESTADO/paquetes" ] && grep -qx docker.io "$ESTADO/paquetes" || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
-tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { mal "instalar con motor falló"; tail -3 "$tmp/s"; }
-grep -n '^apt-get' "$LOG" | head -1 | grep -q 'apt-get update' && bien "apt-get update antes de instalar (las imágenes cloud traen la lista vacía)" || mal "sin apt-get update antes: $(grep '^apt-get' "$LOG" | head -2)"
-grep -q '"type": "dependency", "value": "apt:dep-de-docker.io"' "$RAIZ/install.json" && bien "anota aparte las dependencias que trajo el motor" || mal "dependencias sin anotar: $(grep package "$RAIZ/install.json")"
-echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar con motor falló"
-[ "$(cat "$ESTADO/paquetes")" = ya-estaba ] && bien "desinstalar quita el motor y sus dependencias, y deja lo que ya estaba" || mal "paquetes: $(tr '\n' ' ' <"$ESTADO/paquetes")"
-grep -q '^apt-get autoremove' "$LOG" && mal "usó autoremove (se lleva huérfanos ajenos)" || bien "sin autoremove global"
-# lo de arrastre se quita solo si nada instalado depende de ello; un huérfano ajeno no se toca
-preparar debian-13; printf 'ya-estaba\nhuerfano-ajeno\n' >"$ESTADO/paquetes"; echo huerfano-ajeno >"$ESTADO/auto"
-printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
-tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar con motor falló"
-echo "algo-del-usuario" >>"$ESTADO/paquetes"; echo dep-de-docker-compose >"$ESTADO/necesarios"
-echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
-grep -qx huerfano-ajeno "$ESTADO/paquetes" && bien "un huérfano ajeno sobrevive" || mal "se llevó un huérfano ajeno"
-grep -qx dep-de-docker-compose "$ESTADO/paquetes" && bien "lo de arrastre que otro paquete necesita se queda" || mal "quitó una dependencia que otro necesita"
-! grep -qx dep-de-docker.io "$ESTADO/paquetes" && ! grep -qx docker.io "$ESTADO/paquetes" && bien "lo demás de Tonatiuh se va" || mal "quedó: $(tr '\n' ' ' <"$ESTADO/paquetes")"
-# dos de arrastre que solo se recomiendan entre sí (docker-cli y docker-buildx): las recomendaciones no retienen nada
-preparar debian-13; : >"$ESTADO/paquetes"
-printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
-tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
+# the engine that was installed, with its dependencies, goes on uninstall; what was already there does not
+setup debian-13; echo "preexisting" >"$STATE/packages"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; [ -s "$STATE/packages" ] && grep -qx docker.io "$STATE/packages" || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FAKES/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { fail "install with engine failed"; tail -3 "$tmp/s"; }
+grep -n '^apt-get' "$LOG" | head -1 | grep -q 'apt-get update' && ok "apt-get update before installing (cloud images ship an empty list)" || fail "no apt-get update first: $(grep '^apt-get' "$LOG" | head -2)"
+grep -q '"type": "dependency", "value": "apt:dep-of-docker.io"' "$ROOT/install.json" && ok "records the dependencies the engine brought separately" || fail "dependencies not recorded: $(grep package "$ROOT/install.json")"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || fail "uninstall with engine failed"
+[ "$(cat "$STATE/packages")" = preexisting ] && ok "uninstalling removes the engine and its dependencies, and leaves what was already there" || fail "packages: $(tr '\n' ' ' <"$STATE/packages")"
+grep -q '^apt-get autoremove' "$LOG" && fail "used autoremove (it takes foreign orphans along)" || ok "no global autoremove"
+# what was dragged along is removed only if nothing installed depends on it; a foreign orphan is not touched
+setup debian-13; printf 'preexisting\nforeign-orphan\n' >"$STATE/packages"; echo foreign-orphan >"$STATE/auto"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$STATE/packages" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FAKES/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || fail "install with engine failed"
+echo "users-own" >>"$STATE/packages"; echo dep-of-docker-compose >"$STATE/needed"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || fail "uninstall failed"
+grep -qx foreign-orphan "$STATE/packages" && ok "a foreign orphan survives" || fail "took a foreign orphan along"
+grep -qx dep-of-docker-compose "$STATE/packages" && ok "a dependency another package needs stays" || fail "removed a dependency another one needs"
+! grep -qx dep-of-docker.io "$STATE/packages" && ! grep -qx docker.io "$STATE/packages" && ok "the rest of Tonatiuh's goes" || fail "left: $(tr '\n' ' ' <"$STATE/packages")"
+# two dragged-along packages that only recommend each other (docker-cli and docker-buildx): recommendations hold nothing back
+setup debian-13; : >"$STATE/packages"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$STATE/packages" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FAKES/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || fail "install failed"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
-! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo de recomendaciones no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
-# un ciclo de dependencias DURAS entre dos de arrastre (criu y libcompel1): sin nadie de afuera que los necesite, se van los dos
-preparar debian-13; : >"$ESTADO/paquetes"
-printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
-tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
+! grep -q '^dep-of' "$STATE/packages" && ok "a cycle of recommendations holds nothing back" || fail "left: $(tr '\n' ' ' <"$STATE/packages")"
+# a cycle of HARD dependencies between two dragged-along packages (criu and libcompel1): with nobody outside needing them, both go
+setup debian-13; : >"$STATE/packages"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$STATE/packages" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FAKES/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || fail "install failed"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
-! grep -q '^dep-de' "$ESTADO/paquetes" && bien "un ciclo duro entre los nuestros no retiene nada" || mal "quedaron: $(tr '\n' ' ' <"$ESTADO/paquetes")"
-# apt: el motor sin recomendados (así no entran git, perl ni dnsmasq-base), y nada de autoremove de verdad
-preparar debian-13; : >"$ESTADO/paquetes"
-printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FALSOS/docker"
-tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "instalar falló"
-! grep '^apt-get install' "$LOG" | grep -qv -- '--no-install-recommends' && grep -q '^apt-get install' "$LOG" && bien "apt instala el motor con --no-install-recommends" || mal "apt: $(grep '^apt-get install' "$LOG" | head -2 | tr '\n' ' ')"
+! grep -q '^dep-of' "$STATE/packages" && ok "a hard cycle among ours holds nothing back" || fail "left: $(tr '\n' ' ' <"$STATE/packages")"
+# apt: the engine without recommends (so git, perl and dnsmasq-base do not come in), and never a real autoremove
+setup debian-13; : >"$STATE/packages"
+printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$STATE/packages" 2>/dev/null || exit 127\ncase "$1 ${2:-}" in "version "*) echo 27.0.0;; esac; exit 0\n' >"$FAKES/docker"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || fail "install failed"
+! grep '^apt-get install' "$LOG" | grep -qv -- '--no-install-recommends' && grep -q '^apt-get install' "$LOG" && ok "apt installs the engine with --no-install-recommends" || fail "apt: $(grep '^apt-get install' "$LOG" | head -2 | tr '\n' ' ')"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
-[ ! -f "$ESTADO/prohibido" ] && bien "decide una simulación de apt, sin autoremove de verdad" || mal "corrió un autoremove de verdad"
+[ ! -f "$STATE/forbidden" ] && ok "an apt simulation decides, without a real autoremove" || fail "ran a real autoremove"
 
-# dnf: la llave del repo de Docker que importó la instalación se anota con su id y se va; la de la distro se queda
-preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; printf 'podman\ngpg-pubkey-fed00001-1|Fedora Project\n' >"$ESTADO/rpm"
-falso dnf 'echo "dnf $*" >>"$LOG"; case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\ngpg-pubkey-d0c0e7a1-5|Docker Release (CE rpm)\ngpg-pubkey-f00d0002-1|Fedora Project\n" "$p" "$p" >>"$ESTADO/rpm";; remove) shift 2; for p in "$@"; do grep -v "^$p\(|\|$\)" "$ESTADO/rpm" >"$ESTADO/r2"; mv "$ESTADO/r2" "$ESTADO/rpm"; done;; esac; exit 0'
-echo dep-de-nada >"$ESTADO/necesarios-rpm"
-tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
-grep -q '"value": "dnf:gpg-pubkey-d0c0e7a1-5"' "$RAIZ/install.json" && ! grep -q 'gpg-pubkey-f00d0002' "$RAIZ/install.json" &&
-  bien "anota la llave del repo de Docker por su id; la de la distro, no" || mal "llaves: $(grep -o 'gpg-pubkey[^"]*' "$RAIZ/install.json" | tr '\n' ' ')"
+# dnf: the Docker repository key the install imported is recorded by its id and goes; the distribution's stays
+setup fedora-45; echo 5.4.0 >"$STATE/podman"; printf 'podman\ngpg-pubkey-fed00001-1|Fedora Project\n' >"$STATE/rpm"
+fake dnf 'echo "dnf $*" >>"$LOG"; case "$1" in install) p=${*: -1}; printf "%s\ndep-of-%s\ngpg-pubkey-d0c0e7a1-5|Docker Release (CE rpm)\ngpg-pubkey-f00d0002-1|Fedora Project\n" "$p" "$p" >>"$STATE/rpm";; remove) shift 2; for p in "$@"; do grep -v "^$p\(|\|$\)" "$STATE/rpm" >"$STATE/r2"; mv "$STATE/r2" "$STATE/rpm"; done;; esac; exit 0'
+echo dep-of-nothing >"$STATE/needed-rpm"
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || fail "fedora: install failed"
+grep -q '"value": "dnf:gpg-pubkey-d0c0e7a1-5"' "$ROOT/install.json" && ! grep -q 'gpg-pubkey-f00d0002' "$ROOT/install.json" &&
+  ok "records the Docker repository key by its id; not the distribution's" || fail "keys: $(grep -o 'gpg-pubkey[^"]*' "$ROOT/install.json" | tr '\n' ' ')"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
-! grep -q '^gpg-pubkey-d0c0e7a1' "$ESTADO/rpm" && grep -q '^gpg-pubkey-fed00001' "$ESTADO/rpm" && grep -q '^gpg-pubkey-f00d0002' "$ESTADO/rpm" &&
-  bien "quita la llave de Docker (rpm -e gpg-pubkey-<id>) y deja las de la distro" || mal "rpm: $(tr '\n' ' ' <"$ESTADO/rpm")"
-# rpm: lo de arrastre se va salvo lo que algo ajeno necesita (rpm -e --test decide)
-preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; echo podman >"$ESTADO/rpm"
-falso dnf 'echo "dnf $*" >>"$LOG"; case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\notra-de-%s\n" "$p" "$p" "$p" >>"$ESTADO/rpm";; remove) shift 2; for p in "$@"; do grep -v "^$p\(|\|$\)" "$ESTADO/rpm" >"$ESTADO/r2"; mv "$ESTADO/r2" "$ESTADO/rpm"; done;; esac; exit 0'
-tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
-echo dep-de-docker-compose >"$ESTADO/necesarios-rpm"
+! grep -q '^gpg-pubkey-d0c0e7a1' "$STATE/rpm" && grep -q '^gpg-pubkey-fed00001' "$STATE/rpm" && grep -q '^gpg-pubkey-f00d0002' "$STATE/rpm" &&
+  ok "removes Docker's key (rpm -e gpg-pubkey-<id>) and leaves the distribution's" || fail "rpm: $(tr '\n' ' ' <"$STATE/rpm")"
+# rpm: what was dragged along goes except what something foreign needs (rpm -e --test decides)
+setup fedora-45; echo 5.4.0 >"$STATE/podman"; echo podman >"$STATE/rpm"
+fake dnf 'echo "dnf $*" >>"$LOG"; case "$1" in install) p=${*: -1}; printf "%s\ndep-of-%s\nother-of-%s\n" "$p" "$p" "$p" >>"$STATE/rpm";; remove) shift 2; for p in "$@"; do grep -v "^$p\(|\|$\)" "$STATE/rpm" >"$STATE/r2"; mv "$STATE/r2" "$STATE/rpm"; done;; esac; exit 0'
+tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1 || fail "fedora: install failed"
+echo dep-of-docker-compose >"$STATE/needed-rpm"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
-grep -qx dep-de-docker-compose "$ESTADO/rpm" && ! grep -qx otra-de-docker-compose "$ESTADO/rpm" && grep -qx podman "$ESTADO/rpm" &&
-  bien "rpm: se queda solo lo que algo ajeno necesita; lo demás de arrastre se va; podman, que ya estaba, se queda" || mal "rpm: $(tr '\n' ' ' <"$ESTADO/rpm")"
+grep -qx dep-of-docker-compose "$STATE/rpm" && ! grep -qx other-of-docker-compose "$STATE/rpm" && grep -qx podman "$STATE/rpm" &&
+  ok "rpm: only what something foreign needs stays; the rest dragged along goes; podman, already there, stays" || fail "rpm: $(tr '\n' ' ' <"$STATE/rpm")"
 
-# el estado que deja el motor al correr se va con él; pero si el motor tiene algo ajeno, el motor se queda
-motor() {
-  preparar debian-13; echo "ya-estaba" >"$ESTADO/paquetes"
-  printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$ESTADO/paquetes" 2>/dev/null || exit 127\nmkdir -p "$TONATIUH_SISTEMA/var/lib/docker/overlay2" "$TONATIUH_SISTEMA/opt/containerd/bin"\ncase "$1 ${2:-}" in "version "*) [ ! -f "$ESTADO/falla-version" ] || exit 1; echo 27.0.0;;
-  "ps "*|"images "*|"volume ls") [ ! -f "$ESTADO/falla-$1" ] || exit 1
-  case "$*" in *label=*) ;; "ps -a"*) cat "$ESTADO/ajenos-ps-a" 2>/dev/null;; "ps "*) ;; *) cat "$ESTADO/ajenos-$1" 2>/dev/null;; esac;; esac; exit 0\n' >"$FALSOS/docker"
-  tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { mal "instalar con motor falló"; tail -3 "$tmp/s"; }
+# the state the engine leaves while running goes with it; but if the engine holds something foreign, the engine stays
+engine() {
+  setup debian-13; echo "preexisting" >"$STATE/packages"
+  printf '#!/bin/bash\necho "docker $*" >>"$LOG"; grep -qx docker.io "$STATE/packages" 2>/dev/null || exit 127\nmkdir -p "$TONATIUH_SISTEMA/var/lib/docker/overlay2" "$TONATIUH_SISTEMA/opt/containerd/bin"\ncase "$1 ${2:-}" in "version "*) [ ! -f "$STATE/fail-version" ] || exit 1; echo 27.0.0;;
+  "ps "*|"images "*|"volume ls") [ ! -f "$STATE/fail-$1" ] || exit 1
+  case "$*" in *label=*) ;; "ps -a"*) cat "$STATE/foreign-ps-a" 2>/dev/null;; "ps "*) ;; *) cat "$STATE/foreign-$1" 2>/dev/null;; esac;; esac; exit 0\n' >"$FAKES/docker"
+  tonatiuh instalar --si --instalar-motor --cortafuegos no >"$tmp/s" 2>&1 || { fail "install with engine failed"; tail -3 "$tmp/s"; }
 }
-motor
-grep -q "\"type\": \"state\", \"value\": \"$SIS/var/lib/docker\"" "$RAIZ/install.json" && bien "anota el state del motor que no existía" || mal "state del motor sin anotar"
-echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
-[ ! -e "$SIS/var/lib/docker" ] && [ ! -e "$SIS/opt/containerd" ] && bien "el estado del motor se va con él" || mal "quedó el estado del motor"
-# containerd tarda en morir y, mientras vive, recrea su estado: se detiene y deshabilita (con su socket), se espera a que pare
-# y se quita el paquete ANTES de borrar el estado
-motor; mkdir -p "$SIS/var/lib/containerd"; : >"$LOG"
-echo containerd >>"$ESTADO/paquetes"; sed -i '$d' "$RAIZ/install.json"; printf '  {"type": "dependency", "value": "apt:containerd"},\n]}\n' >>"$RAIZ/install.json"
-falso systemctl 'case "$1" in
-  stop) for u in "$@"; do case $u in containerd*) echo 3 >"$ESTADO/vivo-containerd";; esac; done;;
-  is-active) case "$*" in *containerd*) n=$(cat "$ESTADO/vivo-containerd" 2>/dev/null || echo 0); [ "$n" -gt 0 ] && { echo $((n - 1)) >"$ESTADO/vivo-containerd"; echo active; exit 0; }; exit 3;; esac; exit 3;;
-  is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null;; enable) echo "$3" >>"$ESTADO/habilitadas";;
+engine
+grep -q "\"type\": \"state\", \"value\": \"$SYS/var/lib/docker\"" "$ROOT/install.json" && ok "records the engine's state that did not exist" || fail "engine state not recorded"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || fail "uninstall failed"
+[ ! -e "$SYS/var/lib/docker" ] && [ ! -e "$SYS/opt/containerd" ] && ok "the engine's state goes with it" || fail "the engine's state was left"
+# containerd takes a while to die and, while alive, recreates its state: it is stopped and disabled (with its socket), the
+# uninstall waits for it to stop, and the package is removed BEFORE the state is deleted
+engine; mkdir -p "$SYS/var/lib/containerd"; : >"$LOG"
+echo containerd >>"$STATE/packages"; sed -i '$d' "$ROOT/install.json"; printf '  {"type": "dependency", "value": "apt:containerd"},\n]}\n' >>"$ROOT/install.json"
+fake systemctl 'case "$1" in
+  stop) for u in "$@"; do case $u in containerd*) echo 3 >"$STATE/alive-containerd";; esac; done;;
+  is-active) case "$*" in *containerd*) n=$(cat "$STATE/alive-containerd" 2>/dev/null || echo 0); [ "$n" -gt 0 ] && { echo $((n - 1)) >"$STATE/alive-containerd"; echo active; exit 0; }; exit 3;; esac; exit 3;;
+  is-enabled) grep -qx "$3" "$STATE/enabled" 2>/dev/null;; enable) echo "$3" >>"$STATE/enabled";;
 esac; exit 0'
-falso rm 'for x in "$@"; do case $x in */var/lib/containerd) [ "$(cat "$ESTADO/vivo-containerd" 2>/dev/null || echo 0)" -gt 0 ] && { /usr/bin/rm "$@"; mkdir -p "$x"; exit 0; };; esac; done; exec /usr/bin/rm "$@"'
-falso sleep 'exit 0'
-echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/dd" 2>&1 || mal "desinstalar falló: $(cat "$tmp/dd")"
-[ ! -e "$SIS/var/lib/containerd" ] && bien "containerd lento en morir: se espera a que pare y su estado se va" || mal "quedó /var/lib/containerd"
+fake rm 'for x in "$@"; do case $x in */var/lib/containerd) [ "$(cat "$STATE/alive-containerd" 2>/dev/null || echo 0)" -gt 0 ] && { /usr/bin/rm "$@"; mkdir -p "$x"; exit 0; };; esac; done; exec /usr/bin/rm "$@"'
+fake sleep 'exit 0'
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/dd" 2>&1 || fail "uninstall failed: $(cat "$tmp/dd")"
+[ ! -e "$SYS/var/lib/containerd" ] && ok "containerd slow to die: waits for it to stop and its state goes" || fail "/var/lib/containerd was left"
 l=$(grep -nE '^systemctl (disable --now|stop) .*containerd' "$LOG" | head -1 | cut -d: -f1); m=$(grep -n '^apt-get purge' "$LOG" | head -1 | cut -d: -f1)
-[ -n "$l" ] && [ -n "$m" ] && [ "$l" -lt "$m" ] && grep -q 'containerd.socket' "$LOG" && bien "detiene y deshabilita containerd y su socket antes de quitar los paquetes" || mal "orden: $(grep -E '^(systemctl|apt-get)' "$LOG" | tr '\n' ' ')"
-# el demonio del motor recrea su estado mientras su paquete sigue instalado (containerd en Ubuntu): el estado se borra DESPUÉS de los paquetes
-motor
-falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;; esac; exit 0'
-falso rm 'for x in "$@"; do case $x in */var/lib/containerd) grep -qx docker.io "$ESTADO/paquetes" && { /usr/bin/rm "$@"; mkdir -p "$x"; exit 0; };; esac; done; exec /usr/bin/rm "$@"'
-mkdir -p "$SIS/var/lib/containerd"
-echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "desinstalar falló"
-[ ! -e "$SIS/var/lib/containerd" ] && bien "el estado del motor se borra después de quitar sus paquetes (el demonio ya no lo recrea)" || mal "quedó /var/lib/containerd"
-motor; echo "ajeno123" >"$ESTADO/ajenos-ps-a"
-echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1 || mal "desinstalar con algo ajeno falló: $(tail -3 "$tmp/s")"
-grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&
-  bien "con un contenedor ajeno, el motor y su estado se quedan, y lo dice" || mal "con algo ajeno: $(tr '\n' ' ' <"$ESTADO/paquetes") $(tail -2 "$tmp/s")"
-# un contenedor ajeno DETENIDO también cuenta (solo aparece con ps -a)
-motor; echo "detenido123" >"$ESTADO/ajenos-ps-a"
+[ -n "$l" ] && [ -n "$m" ] && [ "$l" -lt "$m" ] && grep -q 'containerd.socket' "$LOG" && ok "stops and disables containerd and its socket before removing the packages" || fail "order: $(grep -E '^(systemctl|apt-get)' "$LOG" | tr '\n' ' ')"
+# the engine's daemon recreates its state while its package is still installed (containerd on Ubuntu): the state is deleted AFTER the packages
+engine
+fake apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-of-%s\n" "$p" "$p" >>"$STATE/packages";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$STATE/packages" >"$STATE/p2"; mv "$STATE/p2" "$STATE/packages"; done;; esac; exit 0'
+fake rm 'for x in "$@"; do case $x in */var/lib/containerd) grep -qx docker.io "$STATE/packages" && { /usr/bin/rm "$@"; mkdir -p "$x"; exit 0; };; esac; done; exec /usr/bin/rm "$@"'
+mkdir -p "$SYS/var/lib/containerd"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || fail "uninstall failed"
+[ ! -e "$SYS/var/lib/containerd" ] && ok "the engine's state is deleted after removing its packages (the daemon no longer recreates it)" || fail "/var/lib/containerd was left"
+engine; echo "foreign123" >"$STATE/foreign-ps-a"
+echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1 || fail "uninstall with something foreign failed: $(tail -3 "$tmp/s")"
+grep -qx docker.io "$STATE/packages" && [ -d "$SYS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&
+  ok "with a foreign container, the engine and its state stay, and it says so" || fail "with something foreign: $(tr '\n' ' ' <"$STATE/packages") $(tail -2 "$tmp/s")"
+# a STOPPED foreign container counts too (it shows up only with ps -a)
+engine; echo "stopped123" >"$STATE/foreign-ps-a"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1
-grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && bien "un contenedor ajeno detenido: el motor se queda" || mal "con un ajeno detenido borró el motor"
-# si el motor no contesta, no se sabe qué hay: falla cerrado, el motor y su estado se quedan
-motor; touch "$ESTADO/falla-ps"
+grep -qx docker.io "$STATE/packages" && [ -d "$SYS/var/lib/docker" ] && ok "a stopped foreign container: the engine stays" || fail "with a stopped foreign container it deleted the engine"
+# if the engine does not answer, there is no knowing what it holds: fail closed, the engine and its state stay
+engine; touch "$STATE/fail-ps"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1
-grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q 'no contestó' "$tmp/s" &&
-  bien "si el motor no contesta, el motor y su estado se quedan, y dice por qué" || mal "con el motor sin contestar: $(tr '\n' ' ' <"$ESTADO/paquetes") $(grep motor "$tmp/s")"
-motor; touch "$ESTADO/falla-version"
+grep -qx docker.io "$STATE/packages" && [ -d "$SYS/var/lib/docker" ] && grep -q 'no contestó' "$tmp/s" &&
+  ok "if the engine does not answer, the engine and its state stay, and it says why" || fail "with the engine not answering: $(tr '\n' ' ' <"$STATE/packages") $(grep motor "$tmp/s")"
+engine; touch "$STATE/fail-version"
 echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >"$tmp/s" 2>&1
-grep -qx docker.io "$ESTADO/paquetes" && [ -d "$SIS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&
-  bien "con el demonio caído, el motor y su estado se quedan" || mal "con el demonio caído: $(tr '\n' ' ' <"$ESTADO/paquetes")"
-# Fedora: instala con Podman y aparece también un Docker; desinstalar usa el motor con el que se instaló
-preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"
-tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "fedora: instalar falló"
-grep -qx 'TONATIUH_ENGINE=podman' "$RAIZ/tonatiuh.env" && bien "anota el motor con que instaló" || mal "sin TONATIUH_MOTOR"
-con_docker 27.3.1; : >"$LOG"; echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
-grep -q '^podman compose .*down' "$LOG" && ! grep -q '^docker compose .*down' "$LOG" && bien "con otro motor a la mano, desinstala con el suyo" || mal "down con: $(grep 'compose .*down' "$LOG")"
-# dnf sin dependencias opcionales: docker-compose recomienda un Docker entero
-preparar fedora-45; : >"$ESTADO/paquetes"
-falso dnf 'echo "$*" >>"$ESTADO/dnf"; exit 0'
+grep -qx docker.io "$STATE/packages" && [ -d "$SYS/var/lib/docker" ] && grep -q 'El motor se queda' "$tmp/s" &&
+  ok "with the daemon down, the engine and its state stay" || fail "with the daemon down: $(tr '\n' ' ' <"$STATE/packages")"
+# Fedora: installs with Podman and a Docker shows up too; uninstalling uses the engine it was installed with
+setup fedora-45; echo 5.4.0 >"$STATE/podman"
+tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "fedora: install failed"
+grep -qx 'TONATIUH_ENGINE=podman' "$ROOT/tonatiuh.env" && ok "records the engine it installed with" || fail "no TONATIUH_ENGINE"
+with_docker 27.3.1; : >"$LOG"; echo "borrar datos" >"$TONATIUH_TTY"; tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1
+grep -q '^podman compose .*down' "$LOG" && ! grep -q '^docker compose .*down' "$LOG" && ok "with another engine at hand, it uninstalls with its own" || fail "down with: $(grep 'compose .*down' "$LOG")"
+# dnf without weak dependencies: docker-compose recommends a whole Docker
+setup fedora-45; : >"$STATE/packages"
+fake dnf 'echo "$*" >>"$STATE/dnf"; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
-grep -q 'install_weak_deps=False' "$ESTADO/dnf" && bien "dnf sin dependencias opcionales (no trae un segundo motor)" || mal "dnf: $(head -2 "$ESTADO/dnf")"
-fin "desinstalar completo"
+grep -q 'install_weak_deps=False' "$STATE/dnf" && ok "dnf without weak dependencies (it brings no second engine)" || fail "dnf: $(head -2 "$STATE/dnf")"
+finish "complete uninstall"

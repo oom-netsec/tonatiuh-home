@@ -1,16 +1,17 @@
 #!/bin/bash
-# Detección por distro de la matriz (os-release inventados): motor, gestor y paquetes, arquitectura, Raspberry e init. Solo --plan.
+# Detection for each distribution of the matrix (made-up os-release files): engine, package manager and packages, architecture,
+# Raspberry Pi and init. Only --plan.
 source "$(dirname "$0")/common.sh"
-echo "detección"
-# distro | lo que el plan debe decir del motor
-while IFS='|' read -r d quiere; do
-  preparar "$d"
-  # lo que el gestor dice que existe: en Debian 13 el CLI e iptables vienen aparte (y con --no-install-recommends no llegan solos)
-  case $d in debian-13 | raspbian-13) printf '%s\n' docker.io docker-cli docker-compose iptables >"$ESTADO/disponibles" ;; ubuntu-*) printf '%s\n' docker.io docker-compose-v2 >"$ESTADO/disponibles" ;; esac
-  [ "$d" = alpine-3.23 ] && rm -rf "$SIS/run/systemd"
-  if s=$(tonatiuh instalar --plan 2>&1) && grep -qF -- "$quiere" <<<"$s"; then bien "$d: $quiere"
-  else mal "$d: se esperaba «$quiere»"; sed 's/^/      /' <<<"$s"; fi
-done <<'CASOS'
+echo "detection"
+# distribution | what the plan must say about the engine
+while IFS='|' read -r d want; do
+  setup "$d"
+  # what the package manager says exists: on Debian 13 the CLI and iptables come separately (and with --no-install-recommends they do not come along)
+  case $d in debian-13 | raspbian-13) printf '%s\n' docker.io docker-cli docker-compose iptables >"$STATE/available" ;; ubuntu-*) printf '%s\n' docker.io docker-compose-v2 >"$STATE/available" ;; esac
+  [ "$d" = alpine-3.23 ] && rm -rf "$SYS/run/systemd"
+  if s=$(tonatiuh instalar --plan 2>&1) && grep -qF -- "$want" <<<"$s"; then ok "$d: $want"
+  else fail "$d: expected «$want»"; sed 's/^/      /' <<<"$s"; fi
+done <<'CASES'
 debian-12|agregar el repo oficial de Docker (download.docker.com/linux/debian) e instalar docker-ce docker-ce-cli containerd.io docker-compose-plugin
 debian-13|instalar el motor con apt: docker.io docker-cli docker-compose iptables
 ubuntu-24.04|instalar el motor con apt: docker.io docker-compose-v2
@@ -25,35 +26,35 @@ opensuse-tumbleweed|instalar el motor con zypper: podman docker-compose
 alpine-3.23|instalar el motor con apk: docker docker-cli-compose
 raspbian-12|agregar el repo oficial de Docker (download.docker.com/linux/debian)
 raspbian-13|instalar el motor con apt: docker.io docker-cli docker-compose iptables
-CASOS
+CASES
 
-preparar raspbian-12; s=$(tonatiuh instalar --plan 2>&1)
-grep -q '(arm64, Raspberry Pi: si)' <<<"$s" && bien "Raspberry Pi y arm64" || mal "Raspberry: $(head -1 <<<"$s")"
-grep -q 'init systemd' <<<"$s" && bien "systemd" || mal "init systemd"
-preparar alpine-3.23; rm -rf "$SIS/run/systemd"; s=$(tonatiuh instalar --plan 2>&1)
-grep -q 'init openrc' <<<"$s" && grep -q 'servicio de OpenRC' <<<"$s" && bien "Alpine: OpenRC" || mal "Alpine: $s"
-grep -q '(amd64, Raspberry Pi: no)' <<<"$s" && bien "amd64 y no es una Pi" || mal "amd64"
-preparar debian-13; con_docker 27.3.1; s=$(tonatiuh instalar --plan 2>&1)
-grep -q 'motor: docker;' <<<"$s" && ! grep -q 'instalar el motor' <<<"$s" && bien "Docker 27 ya está: no se instala" || mal "con Docker 27: $s"
-preparar debian-12; con_docker 20.10.24; s=$(tonatiuh instalar --plan 2>&1)
-grep -q 'viejo: docker 20.10.24' <<<"$s" && grep -q 'repo oficial' <<<"$s" && bien "Docker 20.10 es viejo: ofrece el repo oficial" || mal "Docker viejo: $s"
-preparar fedora-45; echo 5.4.0 >"$ESTADO/podman"; s=$(tonatiuh instalar --plan 2>&1)
-grep -q 'motor: podman;' <<<"$s" && bien "Podman 5.4 en Fedora" || mal "Podman: $s"
-preparar debian-13; echo riscv64 >"$ESTADO/arq"
-if s=$(tonatiuh instalar --plan 2>&1); then mal "riscv64 debía dar error"; else grep -q 'solo amd64 y arm64' <<<"$s" && bien "otra arquitectura: no" || mal "riscv64: $s"; fi
-# busybox (Alpine) no trae «sort -C»: la comparación de versiones no puede depender de él
-preparar alpine-3.23; rm -rf "$SIS/run/systemd"; con_docker 29.10.1
-falso sort 'case " $* " in *" -C "*) echo "sort: invalid option -- C" >&2; exit 1;; esac; exec /usr/bin/sort "$@"'
-s=$(tonatiuh instalar --plan 2>&1); grep -q 'motor: docker;' <<<"$s" && bien "Docker 29 se reconoce sin sort -C" || mal "sin sort -C: $(grep motor: <<<"$s")"
-preparar arch; falso pacman 'echo "$*" >>"$ESTADO/pacman"; exit 0'
+setup raspbian-12; s=$(tonatiuh instalar --plan 2>&1)
+grep -q '(arm64, Raspberry Pi: si)' <<<"$s" && ok "Raspberry Pi and arm64" || fail "Raspberry: $(head -1 <<<"$s")"
+grep -q 'init systemd' <<<"$s" && ok "systemd" || fail "init systemd"
+setup alpine-3.23; rm -rf "$SYS/run/systemd"; s=$(tonatiuh instalar --plan 2>&1)
+grep -q 'init openrc' <<<"$s" && grep -q 'servicio de OpenRC' <<<"$s" && ok "Alpine: OpenRC" || fail "Alpine: $s"
+grep -q '(amd64, Raspberry Pi: no)' <<<"$s" && ok "amd64 and not a Pi" || fail "amd64"
+setup debian-13; with_docker 27.3.1; s=$(tonatiuh instalar --plan 2>&1)
+grep -q 'motor: docker;' <<<"$s" && ! grep -q 'instalar el motor' <<<"$s" && ok "Docker 27 is already there: not installed" || fail "with Docker 27: $s"
+setup debian-12; with_docker 20.10.24; s=$(tonatiuh instalar --plan 2>&1)
+grep -q 'viejo: docker 20.10.24' <<<"$s" && grep -q 'repo oficial' <<<"$s" && ok "Docker 20.10 is too old: offers the official repository" || fail "old Docker: $s"
+setup fedora-45; echo 5.4.0 >"$STATE/podman"; s=$(tonatiuh instalar --plan 2>&1)
+grep -q 'motor: podman;' <<<"$s" && ok "Podman 5.4 on Fedora" || fail "Podman: $s"
+setup debian-13; echo riscv64 >"$STATE/arch"
+if s=$(tonatiuh instalar --plan 2>&1); then fail "riscv64 should have failed"; else grep -q 'solo amd64 y arm64' <<<"$s" && ok "another architecture: no" || fail "riscv64: $s"; fi
+# busybox (Alpine) has no «sort -C»: the version comparison cannot depend on it
+setup alpine-3.23; rm -rf "$SYS/run/systemd"; with_docker 29.10.1
+fake sort 'case " $* " in *" -C "*) echo "sort: invalid option -- C" >&2; exit 1;; esac; exec /usr/bin/sort "$@"'
+s=$(tonatiuh instalar --plan 2>&1); grep -q 'motor: docker;' <<<"$s" && ok "Docker 29 is recognised without sort -C" || fail "without sort -C: $(grep motor: <<<"$s")"
+setup arch; fake pacman 'echo "$*" >>"$STATE/pacman"; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
-[ "$(head -1 "$ESTADO/pacman" 2>/dev/null)" = "-Syu --noconfirm" ] && bien "Arch: pacman -Syu antes de instalar" || mal "Arch: $(head -2 "$ESTADO/pacman" | tr '\n' ' ')"
-# sin la lista de paquetes (imagen recién creada) el plan avisa que el CLI e iptables entran si la distro los trae aparte
-preparar debian-13; s=$(tonatiuh instalar --plan 2>&1)
-grep -qF 'docker.io docker-compose (y docker-cli e iptables si la distro los trae aparte)' <<<"$s" && bien "sin lista de paquetes: lo avisa" || mal "sin lista: $(grep 'el motor' <<<"$s")"
-# al instalar de verdad, primero apt-get update y luego se pregunta al gestor: docker-cli e iptables entran explícitos
-preparar debian-13; : >"$ESTADO/paquetes"; falso sleep "exit 0"
-falso apt-get 'case "$1" in update) printf "%s\n" docker.io docker-cli docker-compose iptables >"$ESTADO/disponibles";; install) echo "${*: -1}" >>"$ESTADO/paquetes";; esac; exit 0'
+[ "$(head -1 "$STATE/pacman" 2>/dev/null)" = "-Syu --noconfirm" ] && ok "Arch: pacman -Syu before installing" || fail "Arch: $(head -2 "$STATE/pacman" | tr '\n' ' ')"
+# without the package list (a freshly created image) the plan warns that the CLI and iptables come in if the distribution ships them separately
+setup debian-13; s=$(tonatiuh instalar --plan 2>&1)
+grep -qF 'docker.io docker-compose (y docker-cli e iptables si la distro los trae aparte)' <<<"$s" && ok "without a package list: it warns" || fail "without a list: $(grep 'el motor' <<<"$s")"
+# when really installing, first apt-get update and then the package manager is asked: docker-cli and iptables are named explicitly
+setup debian-13; : >"$STATE/packages"; fake sleep "exit 0"
+fake apt-get 'case "$1" in update) printf "%s\n" docker.io docker-cli docker-compose iptables >"$STATE/available";; install) echo "${*: -1}" >>"$STATE/packages";; esac; exit 0'
 tonatiuh instalar --si --instalar-motor --cortafuegos no >/dev/null 2>&1
-[ "$(grep '^apt-get install' "$LOG" | awk '{ printf "%s%s", s, $NF; s=" " }')" = "docker.io docker-cli docker-compose iptables" ] && bien "Debian 13: docker-cli e iptables explícitos" || mal "Debian 13 instaló: $(grep '^apt-get install' "$LOG" | awk '{ printf "%s%s", s, $NF; s=" " }')"
-fin deteccion
+[ "$(grep '^apt-get install' "$LOG" | awk '{ printf "%s%s", s, $NF; s=" " }')" = "docker.io docker-cli docker-compose iptables" ] && ok "Debian 13: docker-cli and iptables named explicitly" || fail "Debian 13 installed: $(grep '^apt-get install' "$LOG" | awk '{ printf "%s%s", s, $NF; s=" " }')"
+finish detection

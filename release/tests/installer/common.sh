@@ -1,16 +1,16 @@
 # shellcheck shell=bash
-# Para las pruebas del instalador: un paquete de mentira, un sistema de mentira (TONATIUH_SISTEMA) y órdenes de mentira que
-# anotan lo que se les pide en $LOG. Nada toca el equipo de verdad. Uso: source common.sh; luego preparar.
+# For the installer tests: a fake package, a fake system (TONATIUH_SISTEMA) and fake commands that record what they are asked
+# in $LOG. Nothing touches the real machine. Usage: source common.sh; then setup.
 set -u
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 tmp=$(mktemp -d)
 trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
-fallos=0
-bien() { echo "  ✓ $1"; }
-mal() { echo "  ✗ $1"; fallos=$((fallos + 1)); }
-fin() { echo; if [ "$fallos" -eq 0 ]; then echo "$1: todo verde"; else echo "$1: $fallos rojos"; fi; [ "$fallos" -eq 0 ]; }
+failures=0
+ok() { echo "  ✓ $1"; }
+fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
+finish() { echo; if [ "$failures" -eq 0 ]; then echo "$1: all green"; else echo "$1: $failures red"; fi; [ "$failures" -eq 0 ]; }
 
-# Las órdenes de verdad que el guion puede usar; nada más está en el PATH (así «no hay docker» es de verdad).
+# The real commands the script may use; nothing else is in the PATH (so «there is no docker» is for real).
 BASE=$tmp/base
 mkdir -p "$BASE"
 for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp dirname cut printf id date \
@@ -18,37 +18,37 @@ for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr so
   ln -s "$(command -v "$o")" "$BASE/$o"
 done
 
-# preparar [distro]: paquete, sistema y órdenes de mentira nuevos. Deja PAQ, SIS, RAIZ, FALSOS y LOG.
-preparar() {
+# setup [distro]: a new package, system and fake commands. Leaves PKG, SYS, ROOT, FAKES and LOG.
+setup() {
   local d=${1:-debian-12}
-  rm -rf "$tmp/caso"; mkdir -p "$tmp/caso"
-  PAQ=$tmp/caso/paquete SIS=$tmp/caso/sistema FALSOS=$tmp/caso/falsos LOG=$tmp/caso/log ESTADO=$tmp/caso/estado
-  RAIZ=$SIS/opt/tonatiuh
-  mkdir -p "$PAQ/config" "$SIS/etc" "$SIS/proc/net" "$SIS/run/systemd/system" "$SIS/usr/local/bin" "$SIS/etc/systemd/system" "$FALSOS" "$ESTADO"
+  rm -rf "$tmp/case"; mkdir -p "$tmp/case"
+  PKG=$tmp/case/package SYS=$tmp/case/system FAKES=$tmp/case/fakes LOG=$tmp/case/log STATE=$tmp/case/state
+  ROOT=$SYS/opt/tonatiuh
+  mkdir -p "$PKG/config" "$SYS/etc" "$SYS/proc/net" "$SYS/run/systemd/system" "$SYS/usr/local/bin" "$SYS/etc/systemd/system" "$FAKES" "$STATE"
   : >"$LOG"
-  cp "$REPO/release/tonatiuh" "$REPO/release/install.sh" "$REPO/release/compose/compose.yml" "$REPO/release/compose/compose.tftp.yml" "$PAQ/"
-  cp "$REPO"/release/site/{core,collector,executor,discovery}.json "$PAQ/config/"
-  printf 'version=0.1.0\ncommit=0\narquitecturas=amd64 arm64\n' >"$PAQ/version.txt"
+  cp "$REPO/release/tonatiuh" "$REPO/release/install.sh" "$REPO/release/compose/compose.yml" "$REPO/release/compose/compose.tftp.yml" "$PKG/"
+  cp "$REPO"/release/site/{core,collector,executor,discovery}.json "$PKG/config/"
+  printf 'version=0.1.0\ncommit=0\narquitecturas=amd64 arm64\n' >"$PKG/version.txt"
   for a in amd64 arm64; do
-    echo "imagen $a" | gzip >"$tmp/caso/imagenes-$a.tar.gz"
-    for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PAQ/imagenes-$a.txt"
+    echo "image $a" | gzip >"$tmp/case/imagenes-$a.tar.gz"
+    for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PKG/imagenes-$a.txt"
   done
-  tar -C "$tmp/caso" -cf "$PAQ/tonatiuh-imagenes-0.1.0.tar" imagenes-amd64.tar.gz imagenes-arm64.tar.gz
-  echo x86_64 >"$ESTADO/arq"
+  tar -C "$tmp/case" -cf "$PKG/tonatiuh-imagenes-0.1.0.tar" imagenes-amd64.tar.gz imagenes-arm64.tar.gz
+  echo x86_64 >"$STATE/arch"
   distro "$d"
-  # lo que ya había en el equipo: desinstalar nunca lo toca
-  echo "de otro" >"$SIS/usr/local/bin/otro"; echo "[Unit]" >"$SIS/etc/systemd/system/otro.service"
-  echo "UTC" >"$SIS/etc/timezone"
-  : >"$SIS/proc/net/tcp"; : >"$SIS/proc/net/tcp6"
-  falsos
-  export TONATIUH_SISTEMA=$SIS TONATIUH_RAIZ=$RAIZ TONATIUH_TTY=$tmp/caso/respuestas IP_LAN=192.0.2.10 RED_LAN=192.0.2.0/24
+  # what was already on the machine: uninstalling never touches it
+  echo "someone else's" >"$SYS/usr/local/bin/other"; echo "[Unit]" >"$SYS/etc/systemd/system/other.service"
+  echo "UTC" >"$SYS/etc/timezone"
+  : >"$SYS/proc/net/tcp"; : >"$SYS/proc/net/tcp6"
+  make_fakes
+  export TONATIUH_SISTEMA=$SYS TONATIUH_RAIZ=$ROOT TONATIUH_TTY=$tmp/case/answers IP_LAN=192.0.2.10 RED_LAN=192.0.2.0/24
   : >"$TONATIUH_TTY"
-  export PATH=$FALSOS:$BASE LOG ESTADO
+  export PATH=$FAKES:$BASE LOG STATE
   # these tests check the Spanish messages; language_test.sh checks English (the default) and the language choice
   export LANG=es_MX.UTF-8; unset LC_ALL LC_MESSAGES
 }
 
-# distro <nombre-versión>: su /etc/os-release (inventado, con los campos que importan)
+# distro <name-version>: its /etc/os-release (made up, with the fields that matter)
 distro() {
   local id=${1%-*} v=${1##*-} cod=
   case $1 in debian-12 | raspbian-12) cod=bookworm ;; debian-13 | raspbian-13) cod=trixie ;; ubuntu-24.04) cod=noble ;; ubuntu-26.04) cod=resolute ;; esac
@@ -56,68 +56,68 @@ distro() {
   [ "$id" = raspbian ] && id=debian
   [ "$1" = arch ] && v=
   [ "$1" = opensuse-tumbleweed ] && { id=opensuse-tumbleweed; v=20261201; }
-  printf 'ID=%s\nVERSION_ID="%s"\nVERSION_CODENAME=%s\n' "$id" "$v" "$cod" >"$SIS/etc/os-release"
-  case $1 in raspbian-*) mkdir -p "$SIS/proc/device-tree"; printf 'Raspberry Pi 5 Model B Rev 1.0\0' >"$SIS/proc/device-tree/model"; echo aarch64 >"$ESTADO/arq" ;; esac
+  printf 'ID=%s\nVERSION_ID="%s"\nVERSION_CODENAME=%s\n' "$id" "$v" "$cod" >"$SYS/etc/os-release"
+  case $1 in raspbian-*) mkdir -p "$SYS/proc/device-tree"; printf 'Raspberry Pi 5 Model B Rev 1.0\0' >"$SYS/proc/device-tree/model"; echo aarch64 >"$STATE/arch" ;; esac
 }
 
-# Una orden de mentira: anota «nombre args» en $LOG y responde según $ESTADO.
-falso() { # nombre cuerpo
-  printf '#!/bin/bash\necho "%s $*" >>"$LOG"\n%s\n' "$1" "$2" >"$FALSOS/$1"; chmod +x "$FALSOS/$1"
+# A fake command: records «name args» in $LOG and answers according to $STATE.
+fake() { # name body
+  printf '#!/bin/bash\necho "%s $*" >>"$LOG"\n%s\n' "$1" "$2" >"$FAKES/$1"; chmod +x "$FAKES/$1"
 }
-falsos() {
-  falso uname 'cat "$ESTADO/arq"'
-  falso ip 'exit 1'
-  # docker: existe si $ESTADO/docker tiene la versión; muere (corte) en la llamada número $ESTADO/corte
-  falso docker '
-[ -f "$ESTADO/corte" ] && { n=$(( $(cat "$ESTADO/cuenta" 2>/dev/null || echo 0) + 1 )); echo $n >"$ESTADO/cuenta"; [ "$n" -ge "$(cat "$ESTADO/corte")" ] && { kill -9 -- "-$(cut -d" " -f5 /proc/$$/stat)"; exit 1; }; }
-[ -s "$ESTADO/docker" ] || exit 127
-# 0.4 update: «run … core -upgrade /host» runs $ESTADO/upgrade.sh with the mounted root (missing: it does nothing and says 0);
-# a compose «up» fails once if $ESTADO/up-fails exists (an unhealthy start)
-case " $* " in *" -upgrade /host "*) r=$(printf "%s\n" "$@" | sed -n "s|^\(.*\):/host:z$|\1|p"); [ ! -x "$ESTADO/upgrade.sh" ] || exec "$ESTADO/upgrade.sh" "$r"; exit 0;; esac
-case " $* " in *" up "*) [ ! -f "$ESTADO/up-fails" ] || { rm -f "$ESTADO/up-fails"; exit 1; };; esac
+make_fakes() {
+  fake uname 'cat "$STATE/arch"'
+  fake ip 'exit 1'
+  # docker: exists if $STATE/docker holds the version; dies (a cut) on call number $STATE/cut
+  fake docker '
+[ -f "$STATE/cut" ] && { n=$(( $(cat "$STATE/count" 2>/dev/null || echo 0) + 1 )); echo $n >"$STATE/count"; [ "$n" -ge "$(cat "$STATE/cut")" ] && { kill -9 -- "-$(cut -d" " -f5 /proc/$$/stat)"; exit 1; }; }
+[ -s "$STATE/docker" ] || exit 127
+# 0.4 update: «run … core -upgrade /host» runs $STATE/upgrade.sh with the mounted root (missing: it does nothing and says 0);
+# a compose «up» fails once if $STATE/up-fails exists (an unhealthy start)
+case " $* " in *" -upgrade /host "*) r=$(printf "%s\n" "$@" | sed -n "s|^\(.*\):/host:z$|\1|p"); [ ! -x "$STATE/upgrade.sh" ] || exec "$STATE/upgrade.sh" "$r"; exit 0;; esac
+case " $* " in *" up "*) [ ! -f "$STATE/up-fails" ] || { rm -f "$STATE/up-fails"; exit 1; };; esac
 case "$1 ${2:-}" in
-  "version "*) cat "$ESTADO/docker";;
+  "version "*) cat "$STATE/docker";;
   "compose version") echo "Docker Compose version v2.30.0";;
-  "image inspect") grep -qx "$3" "$ESTADO/imagenes" 2>/dev/null;;
-  "load "*) cut -d" " -f1 "$TONATIUH_SISTEMA/../paquete/imagenes-amd64.txt" >>"$ESTADO/imagenes";;
-  "rmi "*) grep -vx "$2" "$ESTADO/imagenes" >"$ESTADO/i2"; mv "$ESTADO/i2" "$ESTADO/imagenes";;
+  "image inspect") grep -qx "$3" "$STATE/images" 2>/dev/null;;
+  "load "*) cut -d" " -f1 "$TONATIUH_SISTEMA/../package/imagenes-amd64.txt" >>"$STATE/images";;
+  "rmi "*) grep -vx "$2" "$STATE/images" >"$STATE/i2"; mv "$STATE/i2" "$STATE/images";;
   *) ;;
 esac'
-  # podman: existe si $ESTADO/podman tiene versión; su compose, si hay lista de rpm, solo con docker-compose instalado
-  falso podman '[ -s "$ESTADO/podman" ] || exit 127; case "$1 ${2:-}" in "version "*) cat "$ESTADO/podman";; "compose version") [ ! -f "$ESTADO/rpm" ] || grep -q "^docker-compose" "$ESTADO/rpm" || exit 1; echo v2;; esac'
+  # podman: exists if $STATE/podman holds a version; its compose, if there is an rpm list, only with docker-compose installed
+  fake podman '[ -s "$STATE/podman" ] || exit 127; case "$1 ${2:-}" in "version "*) cat "$STATE/podman";; "compose version") [ ! -f "$STATE/rpm" ] || grep -q "^docker-compose" "$STATE/rpm" || exit 1; echo v2;; esac'
   # is-enabled answers for real: only what was enabled (so the «systemd» entries of the manifest are exercised)
-  falso systemctl 'case "$1" in is-enabled) grep -qx "$3" "$ESTADO/habilitadas" 2>/dev/null; exit;; enable) echo "$3" >>"$ESTADO/habilitadas";; is-active) exit 3;; esac; exit 0'
-  for o in dnf zypper pacman apk rc-update rc-service curl; do falso "$o" 'exit 0'; done
-  # apt: instalar un paquete trae una dependencia; los instalados viven en $ESTADO/paquetes
-  falso apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-de-%s\n" "$p" "$p" >>"$ESTADO/paquetes";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$ESTADO/paquetes" >"$ESTADO/p2"; mv "$ESTADO/p2" "$ESTADO/paquetes"; done;;
-    -s) # simulación de autoremove: se iría todo lo automático que sigue instalado, salvo lo que algo necesita ($ESTADO/necesarios)
-      for p in $(cat "$ESTADO/auto" 2>/dev/null); do grep -qx "$p" "$ESTADO/paquetes" && ! grep -qx "$p" "$ESTADO/necesarios" 2>/dev/null && echo "Remv $p [1.0]"; done;;
-    autoremove) echo "autoremove de verdad: prohibido" >>"$ESTADO/prohibido";; esac; exit 0'
-  # apt-cache show: conoce los paquetes de $ESTADO/disponibles (sin la lista, como una imagen cloud recién creada: ninguno)
-  falso apt-cache '[ "$1" = show ] && grep -qx "$2" "$ESTADO/disponibles" 2>/dev/null'
-  falso apt-mark '[ "$1" = auto ] && { shift; printf "%s\n" "$@" >>"$ESTADO/auto"; }; exit 0'
-  falso dpkg-query 'cat "$ESTADO/paquetes" 2>/dev/null; exit 0'
-  # cortafuegos: ninguno activo, salvo el que diga $ESTADO/cortafuegos
-  falso firewall-cmd 'case "$*" in --state) grep -qx firewalld "$ESTADO/cortafuegos" 2>/dev/null;; *--query-port=*) exit 1;; esac'
-  falso ufw '[ "$1" != status ] || { grep -qx ufw "$ESTADO/cortafuegos" 2>/dev/null && echo "Status: active"; }; exit 0'
-  falso nft '[ "$1 ${2:-}" != "list ruleset" ] || { grep -qx nftables "$ESTADO/cortafuegos" 2>/dev/null && printf "table inet filter {\n\tchain input {\n\t\ttype filter hook input priority filter; policy drop;\n\t}\n}\n"; }
-[ "$1 ${2:-}" != "-a list" ] || cat "$ESTADO/nft" 2>/dev/null; exit 0'
-  falso iptables '[ "$1" != -C ] || exit 1; [ "$1" != -S ] || { grep -qx iptables "$ESTADO/cortafuegos" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
-  falso dpkg 'case "$1" in -s) exit 1;; --print-architecture) echo amd64;; esac'
-  # rpm: lo instalado en $ESTADO/rpm («nombre» o «gpg-pubkey-id-fecha|Packager»); lo que algo ajeno necesita, en $ESTADO/necesarios-rpm
-  falso rpm 'case "$1" in
-    -qa) awk -F"|" "{ if (\$1 ~ /^gpg-pubkey-/) print \$1 \"|gpg-pubkey\"; else print \$1 \"-1-1|\" \$1 }" "$ESTADO/rpm" 2>/dev/null;;
-    -q) [ "$2" = --whatprovides ] && { echo "${3#cap-}"; exit 0; }; grep -qx "$2" <(cut -d"|" -f1 "$ESTADO/rpm" 2>/dev/null);;
-    -qi) grep "^$2|" "$ESTADO/rpm" | cut -d"|" -f2 | sed "s/^/Packager    : /";;
-    -e) if [ "$2" = --test ]; then shift 2; m=0; for p in "$@"; do grep -qx "$p" "$ESTADO/necesarios-rpm" 2>/dev/null && { [ $m = 1 ] || echo "error: Failed dependencies:"; echo "	cap-$p >= 1 is needed by (installed) ajeno-1.0.x86_64"; m=1; }; done; exit $m; fi
-        shift; for p in "$@"; do grep -v "^$p\(|\|$\)" "$ESTADO/rpm" >"$ESTADO/r2"; mv "$ESTADO/r2" "$ESTADO/rpm"; done;;
+  fake systemctl 'case "$1" in is-enabled) grep -qx "$3" "$STATE/enabled" 2>/dev/null; exit;; enable) echo "$3" >>"$STATE/enabled";; is-active) exit 3;; esac; exit 0'
+  for o in dnf zypper pacman apk rc-update rc-service curl; do fake "$o" 'exit 0'; done
+  # apt: installing a package brings one dependency; the installed ones live in $STATE/packages
+  fake apt-get 'case "$1" in install) p=${*: -1}; printf "%s\ndep-of-%s\n" "$p" "$p" >>"$STATE/packages";; purge|remove) shift 2; for p in "$@"; do grep -vx "$p" "$STATE/packages" >"$STATE/p2"; mv "$STATE/p2" "$STATE/packages"; done;;
+    -s) # autoremove simulation: everything automatic that is still installed would go, except what something needs ($STATE/needed)
+      for p in $(cat "$STATE/auto" 2>/dev/null); do grep -qx "$p" "$STATE/packages" && ! grep -qx "$p" "$STATE/needed" 2>/dev/null && echo "Remv $p [1.0]"; done;;
+    autoremove) echo "real autoremove: forbidden" >>"$STATE/forbidden";; esac; exit 0'
+  # apt-cache show: knows the packages in $STATE/available (without the list, like a freshly created cloud image: none)
+  fake apt-cache '[ "$1" = show ] && grep -qx "$2" "$STATE/available" 2>/dev/null'
+  fake apt-mark '[ "$1" = auto ] && { shift; printf "%s\n" "$@" >>"$STATE/auto"; }; exit 0'
+  fake dpkg-query 'cat "$STATE/packages" 2>/dev/null; exit 0'
+  # firewall: none active, except the one $STATE/firewall names
+  fake firewall-cmd 'case "$*" in --state) grep -qx firewalld "$STATE/firewall" 2>/dev/null;; *--query-port=*) exit 1;; esac'
+  fake ufw '[ "$1" != status ] || { grep -qx ufw "$STATE/firewall" 2>/dev/null && echo "Status: active"; }; exit 0'
+  fake nft '[ "$1 ${2:-}" != "list ruleset" ] || { grep -qx nftables "$STATE/firewall" 2>/dev/null && printf "table inet filter {\n\tchain input {\n\t\ttype filter hook input priority filter; policy drop;\n\t}\n}\n"; }
+[ "$1 ${2:-}" != "-a list" ] || cat "$STATE/nft" 2>/dev/null; exit 0'
+  fake iptables '[ "$1" != -C ] || exit 1; [ "$1" != -S ] || { grep -qx iptables "$STATE/firewall" 2>/dev/null && echo "-P INPUT DROP"; }; exit 0'
+  fake dpkg 'case "$1" in -s) exit 1;; --print-architecture) echo amd64;; esac'
+  # rpm: what is installed is in $STATE/rpm («name» or «gpg-pubkey-id-date|Packager»); what something foreign needs, in $STATE/needed-rpm
+  fake rpm 'case "$1" in
+    -qa) awk -F"|" "{ if (\$1 ~ /^gpg-pubkey-/) print \$1 \"|gpg-pubkey\"; else print \$1 \"-1-1|\" \$1 }" "$STATE/rpm" 2>/dev/null;;
+    -q) [ "$2" = --whatprovides ] && { echo "${3#cap-}"; exit 0; }; grep -qx "$2" <(cut -d"|" -f1 "$STATE/rpm" 2>/dev/null);;
+    -qi) grep "^$2|" "$STATE/rpm" | cut -d"|" -f2 | sed "s/^/Packager    : /";;
+    -e) if [ "$2" = --test ]; then shift 2; m=0; for p in "$@"; do grep -qx "$p" "$STATE/needed-rpm" 2>/dev/null && { [ $m = 1 ] || echo "error: Failed dependencies:"; echo "	cap-$p >= 1 is needed by (installed) foreign-1.0.x86_64"; m=1; }; done; exit $m; fi
+        shift; for p in "$@"; do grep -v "^$p\(|\|$\)" "$STATE/rpm" >"$STATE/r2"; mv "$STATE/r2" "$STATE/rpm"; done;;
   esac; exit 0'
-  falso chown 'exit 0'; falso chgrp 'exit 0'; falso chcon 'exit 0'
+  fake chown 'exit 0'; fake chgrp 'exit 0'; fake chcon 'exit 0'
 }
-con_docker() { echo "${1:-27.3.1}" >"$ESTADO/docker"; }
+with_docker() { echo "${1:-27.3.1}" >"$STATE/docker"; }
 
-# foto: lista de todo el sistema de mentira con su contenido, para comparar antes y después
-foto() { (cd "$SIS" && find . -printf '%p %y\n' | sort && find . -type f -exec sha256sum {} + | sort); }
-# lo que cambió el sistema según el LOG: las órdenes que no son solo de consulta
-mutantes() { grep -vE '^(uname|ip|dpkg -s|dpkg --print|rpm -q|docker (version|compose version|image inspect)|podman (version|compose version)|systemctl is-enabled|firewall-cmd --state|ufw status|nft list|iptables -S)( |$)' "$LOG" || true; }
-tonatiuh() { "${SH:-sh}" "$PAQ/tonatiuh" "$@"; }
+# snapshot: a list of the whole fake system with its contents, to compare before and after
+snapshot() { (cd "$SYS" && find . -printf '%p %y\n' | sort && find . -type f -exec sha256sum {} + | sort); }
+# what changed the system according to the LOG: the commands that are not just queries
+mutations() { grep -vE '^(uname|ip|dpkg -s|dpkg --print|rpm -q|docker (version|compose version|image inspect)|podman (version|compose version)|systemctl is-enabled|firewall-cmd --state|ufw status|nft list|iptables -S)( |$)' "$LOG" || true; }
+tonatiuh() { "${SH:-sh}" "$PKG/tonatiuh" "$@"; }

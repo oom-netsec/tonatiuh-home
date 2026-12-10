@@ -1,33 +1,33 @@
 #!/bin/bash
-# Arch: el «pacman -Syu» del instalador puede traer un kernel nuevo, y entonces los módulos del que corre ya no están y el motor
-# no arranca hasta reiniciar. El instalador se detiene limpio antes de instalar el motor, dice la orden exacta para repetir tras
-# reiniciar (sale con 3) y, repetida, termina sin anotar nada dos veces. Si alguien se arrepiente a la mitad, desinstalar deja todo como estaba.
+# Arch: the installer's «pacman -Syu» can bring a new kernel, and then the running kernel's modules are gone and the engine
+# does not start until a reboot. The installer stops cleanly before installing the engine, gives the exact command to run again
+# after rebooting (exits with 3) and, run again, finishes without recording anything twice. If someone changes their mind halfway, uninstalling leaves everything as it was.
 source "$(dirname "$0")/common.sh"
-echo "Arch con kernel nuevo"
-orden=(--si --instalar-motor --cortafuegos no)
-arch_con_kernel_nuevo() {
-  preparar arch; mkdir -p "$SIS/usr/lib/modules/x86_64"; : >"$ESTADO/pacman-paq"
-  # el primer -Syu cambia el kernel: se van los módulos del que corre (uname -r da x86_64 en las pruebas); el segundo no trae nada
-  falso pacman 'case "$1" in
-    -Syu) [ -d "$TONATIUH_SISTEMA/usr/lib/modules/x86_64-nuevo" ] || rm -rf "$TONATIUH_SISTEMA/usr/lib/modules/x86_64"; mkdir -p "$TONATIUH_SISTEMA/usr/lib/modules/x86_64-nuevo";;
-    -S) echo "$3" >>"$ESTADO/pacman-paq"; [ "$3" = docker ] && echo 29.10.1 >"$ESTADO/docker";;
-    -Qq) cat "$ESTADO/pacman-paq";; esac; exit 0'
-  falso sleep 'exit 0'
+echo "Arch with a new kernel"
+args=(--si --instalar-motor --cortafuegos no)
+arch_with_new_kernel() {
+  setup arch; mkdir -p "$SYS/usr/lib/modules/x86_64"; : >"$STATE/pacman-pkgs"
+  # the first -Syu changes the kernel: the running one's modules go (uname -r gives x86_64 in the tests); the second brings nothing
+  fake pacman 'case "$1" in
+    -Syu) [ -d "$TONATIUH_SISTEMA/usr/lib/modules/x86_64-new" ] || rm -rf "$TONATIUH_SISTEMA/usr/lib/modules/x86_64"; mkdir -p "$TONATIUH_SISTEMA/usr/lib/modules/x86_64-new";;
+    -S) echo "$3" >>"$STATE/pacman-pkgs"; [ "$3" = docker ] && echo 29.10.1 >"$STATE/docker";;
+    -Qq) cat "$STATE/pacman-pkgs";; esac; exit 0'
+  fake sleep 'exit 0'
 }
-arch_con_kernel_nuevo; antes=$(foto | grep -v usr/lib/modules)
-tonatiuh instalar "${orden[@]}" >"$tmp/s" 2>&1; e=$?
-[ $e = 3 ] && bien "se detiene con 3" || mal "salió con $e: $(sed -n "\$p" "$tmp/s")"
-grep -qF "Arch actualizó el kernel" "$tmp/s" && grep -qF "sudo sh $PAQ/install.sh ${orden[*]}" "$tmp/s" && bien "dice reiniciar y la orden exacta" || mal "mensaje: $(grep tonatiuh: "$tmp/s")"
-! grep -q '^pacman -S ' "$LOG" && ! grep -q '^docker load' "$LOG" && bien "antes de instalar el motor" || mal "siguió: $(grep -E '^(pacman -S |docker load)' "$LOG" | head -2)"
-grep -qF "si se actualiza el kernel" <(tonatiuh instalar --plan 2>&1) && bien "el plan lo avisa" || mal "el plan no lo avisa"
-# reiniciar: el kernel nuevo corre y sus módulos están
-mkdir -p "$SIS/usr/lib/modules/x86_64"
-if tonatiuh instalar "${orden[@]}" >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s"; then bien "repetida tras reiniciar, termina"; else mal "repetida: $(sed -n "\$p" "$tmp/s")"; fi
-[ -z "$(awk "n[\$0]++ == 1" "$RAIZ/install.json")" ] && bien "nada anotado dos veces" || mal "repetidos: $(awk "n[\$0]++ == 1" "$RAIZ/install.json" | head -3)"
-# arrepentirse a la mitad: desinstalar deja el sistema como estaba (salvo lo que actualizó -Syu, que no se deshace)
-arch_con_kernel_nuevo; antes=$(foto | grep -v usr/lib/modules)
-tonatiuh instalar "${orden[@]}" >/dev/null 2>&1
+arch_with_new_kernel; before=$(snapshot | grep -v usr/lib/modules)
+tonatiuh instalar "${args[@]}" >"$tmp/s" 2>&1; e=$?
+[ $e = 3 ] && ok "stops with 3" || fail "exited with $e: $(sed -n "\$p" "$tmp/s")"
+grep -qF "Arch actualizó el kernel" "$tmp/s" && grep -qF "sudo sh $PKG/install.sh ${args[*]}" "$tmp/s" && ok "says to reboot, and the exact command" || fail "message: $(grep tonatiuh: "$tmp/s")"
+! grep -q '^pacman -S ' "$LOG" && ! grep -q '^docker load' "$LOG" && ok "before installing the engine" || fail "went on: $(grep -E '^(pacman -S |docker load)' "$LOG" | head -2)"
+grep -qF "si se actualiza el kernel" <(tonatiuh instalar --plan 2>&1) && ok "the plan warns about it" || fail "the plan does not warn about it"
+# reboot: the new kernel runs and its modules are there
+mkdir -p "$SYS/usr/lib/modules/x86_64"
+if tonatiuh instalar "${args[@]}" >"$tmp/s" 2>&1 && grep -q '^Listo:' "$tmp/s"; then ok "run again after the reboot, it finishes"; else fail "run again: $(sed -n "\$p" "$tmp/s")"; fi
+[ -z "$(awk "n[\$0]++ == 1" "$ROOT/install.json")" ] && ok "nothing recorded twice" || fail "repeated: $(awk "n[\$0]++ == 1" "$ROOT/install.json" | head -3)"
+# changing your mind halfway: uninstalling leaves the system as it was (except what -Syu upgraded, which is not undone)
+arch_with_new_kernel; before=$(snapshot | grep -v usr/lib/modules)
+tonatiuh instalar "${args[@]}" >/dev/null 2>&1
 echo "borrar datos" >"$TONATIUH_TTY"
-tonatiuh desinstalar --si --borrar-datos >"$tmp/d" 2>&1 && bien "desinstalar a la mitad funciona" || mal "desinstalar: $(sed -n "\$p" "$tmp/d")"
-[ "$(foto | grep -v usr/lib/modules)" = "$antes" ] && bien "queda como estaba" || mal "quedó: $(diff <(echo "$antes") <(foto | grep -v usr/lib/modules) | head -5)"
-fin "Arch con kernel nuevo"
+tonatiuh desinstalar --si --borrar-datos >"$tmp/d" 2>&1 && ok "uninstalling halfway works" || fail "uninstall: $(sed -n "\$p" "$tmp/d")"
+[ "$(snapshot | grep -v usr/lib/modules)" = "$before" ] && ok "left as it was" || fail "left: $(diff <(echo "$before") <(snapshot | grep -v usr/lib/modules) | head -5)"
+finish "Arch with a new kernel"

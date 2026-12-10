@@ -1,22 +1,22 @@
 #!/bin/bash
-# Un corte (kill -9) a la mitad de instalar, en cada llamada al motor: desinstalar deshace exactamente lo que quedó en el
-# manifiesto. Con --borrar-datos el sistema vuelve a estar como antes; lo ajeno nunca se toca.
+# A cut (kill -9) halfway through installing, at each call to the engine: uninstalling undoes exactly what was left in the
+# manifest. With --borrar-datos the system is back as before; what is foreign is never touched.
 source "$(dirname "$0")/common.sh"
-echo "desinstalar tras un corte"
-# cuántas llamadas al motor hace una instalación completa
-preparar debian-13; con_docker; tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1; total=$(grep -c '^docker ' "$LOG")
+echo "uninstall after a cut"
+# how many engine calls a complete install makes
+setup debian-13; with_docker; tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1; total=$(grep -c '^docker ' "$LOG")
 for n in $(seq 1 "$total"); do
-  preparar debian-13; con_docker; echo "imagen-ajena:1" >"$ESTADO/imagenes"; antes=$(foto)
-  echo "$n" >"$ESTADO/corte"
-  setsid "${SH:-sh}" "$PAQ/tonatiuh" instalar --si --cortafuegos no >/dev/null 2>&1; rm "$ESTADO/corte"
-  if [ ! -f "$RAIZ/install.json" ]; then
-    [ "$(foto)" = "$antes" ] && bien "corte en la llamada $n: antes de anotar nada, nada cambió" || mal "corte $n: cambió algo sin manifiesto"
+  setup debian-13; with_docker; echo "foreign-image:1" >"$STATE/images"; before=$(snapshot)
+  echo "$n" >"$STATE/cut"
+  setsid "${SH:-sh}" "$PKG/tonatiuh" instalar --si --cortafuegos no >/dev/null 2>&1; rm "$STATE/cut"
+  if [ ! -f "$ROOT/install.json" ]; then
+    [ "$(snapshot)" = "$before" ] && ok "cut at call $n: before recording anything, nothing changed" || fail "cut $n: changed something without a manifest"
     continue
   fi
   echo "borrar datos" >"$TONATIUH_TTY"
-  tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || mal "corte $n: desinstalar falló"
-  if [ "$(foto)" = "$antes" ] && grep -qx 'imagen-ajena:1' "$ESTADO/imagenes" && ! grep -q tonatiuh-producto "$ESTADO/imagenes"; then
-    bien "corte en la llamada $n de $total: queda como estaba"
-  else mal "corte $n: $(diff <(echo "$antes") <(foto) | head -5) $(cat "$ESTADO/imagenes")"; fi
+  tonatiuh desinstalar --si --borrar-datos >/dev/null 2>&1 || fail "cut $n: uninstall failed"
+  if [ "$(snapshot)" = "$before" ] && grep -qx 'foreign-image:1' "$STATE/images" && ! grep -q tonatiuh-producto "$STATE/images"; then
+    ok "cut at call $n of $total: left as it was"
+  else fail "cut $n: $(diff <(echo "$before") <(snapshot) | head -5) $(cat "$STATE/images")"; fi
 done
-fin "desinstalar tras un corte"
+finish "uninstall after a cut"

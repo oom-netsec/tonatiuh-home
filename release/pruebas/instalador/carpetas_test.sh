@@ -24,7 +24,7 @@ done
 grep -q '"anunciar": "tonatiuh.local"' "$RAIZ/config/descubridor.json" && bien "sin avahi, el descubridor anuncia tonatiuh.local" || mal "descubridor.json: $(cat "$RAIZ/config/descubridor.json")"
 : >"$LOG"; tonatiuh crear-admin jefe >/dev/null 2>&1 || mal "crear-admin falló"
 grep 'compose' "$LOG" | grep -v 'compose version' | grep -n . | sed 's/--env-file [^ ]* -f [^ ]* //' >"$tmp/orden"
-grep -q '1:.*compose stop nucleo' "$tmp/orden" && grep -q '2:.*compose run --rm --no-deps nucleo -crear-admin jefe' "$tmp/orden" &&
+grep -q '1:.*compose stop nucleo' "$tmp/orden" && grep -q '2:.*compose run --rm --no-deps nucleo -create-admin jefe' "$tmp/orden" &&
   grep -q '3:.*compose start nucleo' "$tmp/orden" && bien "crear-admin: detiene el núcleo, crea y lo vuelve a arrancar" || mal "crear-admin: $(cat "$tmp/orden")"
 if tonatiuh crear-admin >/dev/null 2>&1; then mal "crear-admin sin usuario debía fallar"; else bien "crear-admin pide el usuario"; fi
 preparar debian-13; con_docker; mkdir -p "$SIS/etc/avahi/services"

@@ -17,8 +17,8 @@ armar() { # a package 9.9.9 next to its tar.gz, with a fake «tonatiuh» that on
 corre() { LANG=C.UTF-8 sh "$tmp/d/9.9.9/instalar.sh" "$@" >"$tmp/s" 2>&1; }
 armar; "$R/release/firmar.sh" "$tmp/llave" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 || mal "firmar.sh failed"
 [ -s "$tmp/d/tonatiuh-9.9.9.tar.gz.sig" ] && bien "firmar.sh leaves the .sig next to the file" || mal "no .sig"
-corre --plan && grep -q 'instalar corrió: instalar --plan' "$tmp/s" && grep -qi 'signature.*ok\|good signature' "$tmp/s" && bien "a good signature: it installs, and says so" || mal "good signature: $(cat "$tmp/s")"
-corre --exigir-firma --plan && grep -q 'instalar corrió: instalar --plan$' "$tmp/s" && bien "--exigir-firma with a good signature: goes on, without passing the option along" || mal "--exigir-firma: $(cat "$tmp/s")"
+corre --plan && grep -q 'instalar corrió: install --plan' "$tmp/s" && grep -qi 'signature.*ok\|good signature' "$tmp/s" && bien "a good signature: it installs, and says so" || mal "good signature: $(cat "$tmp/s")"
+corre --exigir-firma --plan && grep -q 'instalar corrió: install --plan$' "$tmp/s" && bien "--exigir-firma with a good signature: goes on, without passing the option along" || mal "--exigir-firma: $(cat "$tmp/s")"
 echo cambiado >>"$tmp/d/9.9.9/tonatiuh"; corre --plan; ! grep -q 'instalar corrió' "$tmp/s" && grep -q SHA256SUMS "$tmp/s" && bien "a changed file in the folder: stops (SHA256SUMS)" || mal "changed file: $(cat "$tmp/s")"
 armar; ssh-keygen -q -Y sign -f "$tmp/otra" -n tonatiuh-release "$tmp/d/tonatiuh-9.9.9.tar.gz" 2>/dev/null
 corre --plan; ! grep -q 'instalar corrió' "$tmp/s" && bien "a signature by another key: stops" || mal "another key: $(cat "$tmp/s")"
@@ -30,7 +30,7 @@ corre --exigir-firma --plan; ! grep -q 'instalar corrió' "$tmp/s" && bien "with
 armar; "$R/release/firmar.sh" "$tmp/llave" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1; rm "$tmp/d/tonatiuh-release.pub"
 [ ! -e "$tmp/d/9.9.9/firma" ] && ! tar -tzf "$tmp/d/tonatiuh-9.9.9.tar.gz" | grep -q '\.pub$' && bien "the public key is not inside the package" || mal "a .pub inside the package"
 corre --exigir-firma --plan; ! grep -q 'instalar corrió' "$tmp/s" && grep -q 'tonatiuh-release.pub' "$tmp/s" && bien "without the public key and --exigir-firma: stops, and says which file is missing" || mal "no pub: $(cat "$tmp/s")"
-corre --llave "$tmp/llave.pub" --exigir-firma --plan && grep -q 'instalar corrió: instalar --plan$' "$tmp/s" && bien "--llave <path>: checks with that key, and neither option is passed along" || mal "--llave: $(cat "$tmp/s")"
+corre --llave "$tmp/llave.pub" --exigir-firma --plan && grep -q 'instalar corrió: install --plan$' "$tmp/s" && bien "--llave <path>: checks with that key, and neither option is passed along" || mal "--llave: $(cat "$tmp/s")"
 corre --llave "$tmp/otra.pub" --plan; ! grep -q 'instalar corrió' "$tmp/s" && bien "--llave with another key: stops" || mal "--llave other: $(cat "$tmp/s")"
 "$R/release/firmar.sh" "$tmp/no-existe" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 && mal "firmar.sh with a missing key should fail" || bien "firmar.sh without the key: fails"
 echo; [ "$fallos" = 0 ] && echo "firma: todo verde" || echo "firma: $fallos rojos"; [ "$fallos" = 0 ]

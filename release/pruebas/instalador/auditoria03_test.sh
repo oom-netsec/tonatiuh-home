@@ -40,6 +40,6 @@ grep -q 'gestor de paquetes' "$tmp/s" && [ "$(foto)" = "$antes" ] && [ -z "$(mut
 for mala in "relativa/tonatiuh" "$tmp/con espacio" "/" "/etc" "/usr" "$tmp/x;y"; do
   preparar debian-13; con_docker; antes=$(foto)
   if tonatiuh instalar --si --cortafuegos no --raiz "$mala" >"$tmp/s" 2>&1; then mal "I4: --raiz «$mala» was accepted"
-  else grep -q -- '--raiz' "$tmp/s" && [ "$(foto)" = "$antes" ] && bien "I4: --raiz «$mala» refused, nothing touched" || mal "I4: «$mala»: $(cat "$tmp/s")"; fi
+  else grep -q -- '--root' "$tmp/s" && [ "$(foto)" = "$antes" ] && bien "I4: --raiz «$mala» refused, nothing touched" || mal "I4: «$mala»: $(cat "$tmp/s")"; fi
 done
 fin "audit 0.3: installer"

@@ -1,18 +1,20 @@
 #!/bin/sh
-# Tonatiuh en este equipo: instalar, estado, actualizar, respaldar, recuperar, desinstalar y registro. POSIX sh (Alpine no trae bash).
-# Uso: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
-#                        [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor]
-#                        [--cortafuegos si|no] [--avahi si|no]
-#      tonatiuh estado | registro [servicio] | recuperar | respaldar | copiar | actualizar <paquete> | crear-admin <usuario>
-#      tonatiuh desinstalar [--si] [--borrar-datos]
+# Tonatiuh on this machine: install, status, update, backup, archive, recover, limit, create-admin, logs and uninstall. POSIX sh
+# (Alpine has no bash). The commands, flags and environment variables are English since 0.4; the Spanish ones (instalar, --si,
+# TONATIUH_RAIZ…) keep working as hidden aliases until 1.0, and when both variables are set the English one wins.
+# Usage: tonatiuh install [--plan] [--yes] [--root DIR] [--https-port N] [--http-port N] [--syslog-port N] [--webrtc-port N]
+#                         [--mqtt-port N] [--agents-mqtt-port N] [--install-engine] [--firewall yes|no] [--avahi yes|no]
+#        tonatiuh status | logs [service] | recover | limit | backup | archive | update <package> | create-admin <user>
+#        tonatiuh uninstall [--yes] [--delete-data]
 # Antes de tocar el equipo dice el plan y pide confirmación; --plan solo lo dice. Todo lo que pone queda en
-# $TONATIUH_RAIZ/instalacion.json y «desinstalar» deshace eso y nada más. Los datos solo se borran con --borrar-datos y una
+# $TONATIUH_RAIZ/instalacion.json y «desinstalar» deshace eso y nada más. Los datos solo se borran con --delete-data y una
 # segunda confirmación escrita.
-# Para las pruebas: TONATIUH_SISTEMA antepone una carpeta a /etc, /proc, /run, /usr y /sys, y TONATIUH_TTY da las respuestas.
+# For the tests: TONATIUH_SYSROOT puts a folder in front of /etc, /proc, /run, /usr and /sys, and TONATIUH_TTY gives the answers.
 set -eu
 
-SIS=${TONATIUH_SISTEMA:-}
-RAIZ=${TONATIUH_RAIZ:-/opt/tonatiuh}
+SIS=${TONATIUH_SYSROOT:-${TONATIUH_SISTEMA:-}}
+RAIZ=${TONATIUH_ROOT:-${TONATIUH_RAIZ:-/opt/tonatiuh}}
+TONATIUH_MOTOR=${TONATIUH_ENGINE:-${TONATIUH_MOTOR:-}}
 TTY=${TONATIUH_TTY:-/dev/tty}
 ETIQUETA=tonatiuh-producto
 AQUI=$(cd "$(dirname "$0")" && pwd)
@@ -21,14 +23,14 @@ AQUI=$(cd "$(dirname "$0")" && pwd)
 case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in es*) ES=1 ;; *) ES= ;; esac
 t() { if [ -n "$ES" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 uso() {
-  t "Uso: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
-                        [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no] [--limitar si|no]
-     tonatiuh estado | registro [servicio] | recuperar | respaldar | copiar | actualizar <paquete> | crear-admin <usuario>
-     tonatiuh desinstalar [--si] [--borrar-datos] [--raiz DIR]
-" "Usage: tonatiuh instalar [--plan] [--si] [--raiz DIR] [--puerto-https N] [--puerto-http N] [--puerto-syslog N] [--puerto-webrtc N]
-                          [--puerto-mqtt N] [--puerto-mqtt-agentes N] [--instalar-motor] [--cortafuegos si|no] [--avahi si|no] [--limitar si|no]
-       tonatiuh estado | registro [service] | recuperar | respaldar | copiar | actualizar <package> | crear-admin <user>
-       tonatiuh desinstalar [--si] [--borrar-datos] [--raiz DIR]
+  t "Uso: tonatiuh install [--plan] [--yes] [--root DIR] [--https-port N] [--http-port N] [--syslog-port N] [--webrtc-port N]
+                        [--mqtt-port N] [--agents-mqtt-port N] [--install-engine] [--firewall yes|no] [--avahi yes|no] [--limit yes|no]
+     tonatiuh status | logs [servicio] | recover | limit | backup | archive | update <paquete> | create-admin <usuario>
+     tonatiuh uninstall [--yes] [--delete-data] [--root DIR]
+" "Usage: tonatiuh install [--plan] [--yes] [--root DIR] [--https-port N] [--http-port N] [--syslog-port N] [--webrtc-port N]
+                          [--mqtt-port N] [--agents-mqtt-port N] [--install-engine] [--firewall yes|no] [--avahi yes|no] [--limit yes|no]
+       tonatiuh status | logs [service] | recover | limit | backup | archive | update <package> | create-admin <user>
+       tonatiuh uninstall [--yes] [--delete-data] [--root DIR]
 " >&2
 }
 decir() { printf '%s\n' "$*"; }
@@ -36,6 +38,10 @@ morir() { printf 'tonatiuh: %s\n' "$*" >&2; exit 1; }
 # preguntar <texto>: 0 si la respuesta empieza con s/S/y/Y. Sin terminal, es «no».
 # Las respuestas llegan de la terminal aunque el guion venga por una tubería (curl … | sh); se abre una sola vez.
 if (exec 0<"$TTY") 2>/dev/null; then exec 3<"$TTY"; else exec 3</dev/null; fi   # sin terminal, todo es «no»
+# si_no <flag> <value>: yes|no (si/sí/no still accepted), as «si» or «no» inside the script
+si_no() {
+  case $2 in yes | si | sí) echo si ;; no) echo no ;; *) morir "$1 $2: $(t "debe ser yes o no" "it must be yes or no")" ;; esac
+}
 preguntar() {
   [ "${SI:-}" = 1 ] && return 0
   printf '%s %s ' "$1" "$(t '[s/N]' '[y/N]')"
@@ -168,7 +174,7 @@ poner_archivo() { # ruta modo [dueño] < contenido
   [ -z "${3:-}" ] || chown "$(duenio "$3")" "$n"
   mv "$n" "$1"
 }
-# validar_raiz: --raiz / TONATIUH_RAIZ is where everything goes and what uninstalling deletes, so it must be a plain absolute
+# validar_raiz: --root / TONATIUH_RAIZ is where everything goes and what uninstalling deletes, so it must be a plain absolute
 # path of its own: not /, not a system folder, nothing a shell could split; outside the tests, owned by root and writable only by it
 validar_raiz() {
   r=$RAIZ; while [ "${r%/}" != "$r" ] && [ "$r" != / ]; do r=${r%/}; done
@@ -183,7 +189,7 @@ validar_raiz() {
     set -- $(stat -c '%u %a' "$d")
     [ "$1" = 0 ] && [ $(( 0$2 & 022 )) = 0 ] || m=$(t "$d debe ser de root y solo root puede escribir en ella" "$d must belong to root and only root may write to it")
   fi
-  [ -z "$m" ] || morir "--raiz $RAIZ: $m"
+  [ -z "$m" ] || morir "--root $RAIZ: $m"
   RAIZ=$r; MANIFIESTO=$RAIZ/instalacion.json
 }
 azar() { head -c 32 /dev/urandom | od -An -vtx1 | tr -d ' \n'; }
@@ -261,7 +267,7 @@ espejo() {
   until "$@"; do
     q=$1; [ "$q" != env ] || q=$3   # «env DEBIAN_FRONTEND=… apt-get …»: lo que importa es apt-get
     [ "$i" -lt 3 ] || morir "$(t "el espejo de tu distro falló ($q, 3 intentos); vuelve a intentar en unos minutos." "your distribution's mirror failed ($q, 3 attempts); try again in a few minutes.") $(
-      if [ -f "$MANIFIESTO" ]; then t "Lo hecho está anotado: repetir la misma orden sigue desde ahí, y «sudo sh $AQUI/tonatiuh desinstalar» lo deshace." "What was done is recorded: running the same command again picks up from there, and «sudo sh $AQUI/tonatiuh desinstalar» undoes it."; else t "No se tocó nada." "Nothing was touched."; fi)"
+      if [ -f "$MANIFIESTO" ]; then t "Lo hecho está anotado: repetir la misma orden sigue desde ahí, y «sudo sh $AQUI/tonatiuh uninstall» lo deshace." "What was done is recorded: running the same command again picks up from there, and «sudo sh $AQUI/tonatiuh uninstall» undoes it."; else t "No se tocó nada." "Nothing was touched."; fi)"
     i=$((i + 1)); sleep 10
   done
 }
@@ -322,7 +328,7 @@ poner_motor() {
           "tonatiuh: Arch updated the kernel and the engine cannot start until you reboot (the running kernel's modules are gone)."; echo
         t "Reinicia el equipo y vuelve a correr la misma orden; sigue desde aquí:" "Reboot the machine and run the same command again; it picks up from here:"; echo
         printf '  sudo sh %s/instalar.sh %s\n' "$AQUI" "$ORDEN"
-        t "Lo hecho está anotado en $MANIFIESTO; para deshacerlo: sudo sh $AQUI/tonatiuh desinstalar" "What was done is recorded in $MANIFIESTO; to undo it: sudo sh $AQUI/tonatiuh desinstalar"; echo
+        t "Lo hecho está anotado en $MANIFIESTO; para deshacerlo: sudo sh $AQUI/tonatiuh uninstall" "What was done is recorded in $MANIFIESTO; to undo it: sudo sh $AQUI/tonatiuh uninstall"; echo
       } >&2
       exit 3
     fi
@@ -422,7 +428,7 @@ escribir_config() {
   SELINUX_TMPFS=; [ -e "$SIS/sys/fs/selinux/enforce" ] && SELINUX_TMPFS=,context=system_u:object_r:container_file_t:s0
   DOS_PUNTOS=; [ "$PUERTO_HTTPS" = 443 ] || DOS_PUNTOS=:$PUERTO_HTTPS
   poner_archivo "$RAIZ/tonatiuh.env" 644 <<EOF
-# Lo de este equipo, para compose. Lo escribe tonatiuh instalar; editarlo y luego «tonatiuh recuperar».
+# Lo de este equipo, para compose. Lo escribe tonatiuh install; editarlo y luego «tonatiuh recover».
 TONATIUH_VERSION=$VERSION
 TONATIUH_RAIZ=$RAIZ
 IP_LAN=$IP_LAN
@@ -481,7 +487,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStartPre=/bin/sh $RAIZ/tonatiuh limitar
+ExecStartPre=/bin/sh $RAIZ/tonatiuh limit
 ExecStart=$arriba up -d --wait
 ExecStop=$arriba stop
 TimeoutStopSec=150
@@ -495,7 +501,7 @@ EOF
 #!/sbin/openrc-run
 description="Tonatiuh"
 depend() { need net $( [ "$MOTOR" = docker ] && echo docker); }
-start() { /bin/sh $RAIZ/tonatiuh limitar && $arriba up -d; }
+start() { /bin/sh $RAIZ/tonatiuh limit && $arriba up -d; }
 stop() { $arriba stop; }
 EOF
       habilitar_openrc tonatiuh ;;
@@ -504,7 +510,7 @@ EOF
 
 poner_cortafuegos() {
   [ -n "$CORTAFUEGOS" ] || return 0
-  # nunca se impone: --si no cuenta como «sí» aquí; hace falta --cortafuegos si o decirlo en la terminal
+  # nunca se impone: --yes no cuenta como «sí» aquí; hace falta --firewall si o decirlo en la terminal
   case $CORTAFUEGOS_SI in
     no) return 0 ;;
     si) ;;
@@ -529,9 +535,9 @@ poner_cortafuegos() {
 }
 
 # I10 (audit 0.3). The engines publish 5514/udp, 8555 and 8883 past INPUT (their DNAT), so ufw, firewalld or an INPUT rule do not
-# filter them: on a host with a public IP, «--limitar si» sends them through TONATIUH-PRIVADAS in the raw table's PREROUTING, before
+# filter them: on a host with a public IP, «--limit yes» sends them through TONATIUH-PRIVADAS in the raw table's PREROUTING, before
 # any DNAT, for IPv4 and IPv6 and with Docker or Podman: only private networks get in. Rules do not survive a reboot: the unit runs
-# «tonatiuh limitar» before every start.
+# «tonatiuh limit» before every start.
 PRIVADAS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 127.0.0.0/8"
 PRIVADAS6="fc00::/7 fe80::/10 ::1/128"
 puertos_limitados() { echo "udp:$PUERTO_SYSLOG tcp:$PUERTO_WEBRTC udp:$PUERTO_WEBRTC tcp:$PUERTO_MQTT_AGENTES"; }
@@ -548,12 +554,12 @@ poner_limite() {
     si) ;;
     *) a=$(ip_publica) || return 0
       if ! command -v iptables >/dev/null 2>&1 || [ "$SI" = 1 ]; then
-        decir "$(t "Aviso: este equipo tiene una IP pública ($a): filtra $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC y $PUERTO_MQTT_AGENTES para que solo entren redes privadas (--limitar si, o ver el manual)." "Warning: this machine has a public IP ($a): filter $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC and $PUERTO_MQTT_AGENTES so only private networks get in (--limitar si, or see the manual).")"
+        decir "$(t "Aviso: este equipo tiene una IP pública ($a): filtra $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC y $PUERTO_MQTT_AGENTES para que solo entren redes privadas (--limit yes, o ver el manual)." "Warning: this machine has a public IP ($a): filter $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC and $PUERTO_MQTT_AGENTES so only private networks get in (--limit yes, or see the manual).")"
         return 0
       fi
       preguntar "$(t "Este equipo tiene una IP pública ($a). ¿Limito $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC y $PUERTO_MQTT_AGENTES a redes privadas?" "This machine has a public IP ($a). Limit $PUERTO_SYSLOG/udp, $PUERTO_WEBRTC and $PUERTO_MQTT_AGENTES to private networks?")" || return 0 ;;
   esac
-  command -v iptables >/dev/null 2>&1 || morir "$(t "--limitar si necesita iptables (o iptables-nft); no está" "--limitar si needs iptables (or iptables-nft); it is not there")"
+  command -v iptables >/dev/null 2>&1 || morir "$(t "--limit yes necesita iptables (o iptables-nft); no está" "--limit yes needs iptables (or iptables-nft); it is not there")"
   LIMITAR=si; limitar; anotar limite "iptables:$(puertos_limitados | tr ' ' ,)"
 }
 # limitar: the rules, again if they are missing (the unit calls it before every start)
@@ -599,26 +605,26 @@ instalar() {
   while [ $# -gt 0 ]; do
     case $1 in
       --plan) SOLO_PLAN=1 ;;
-      --si) SI=1 ;;
-      --raiz) RAIZ=$2; MANIFIESTO=$RAIZ/instalacion.json; shift ;;
-      --puerto-https) PUERTO_HTTPS=$2; shift ;;
-      --puerto-http) PUERTO_HTTP=$2; shift ;;
-      --puerto-syslog) PUERTO_SYSLOG=$2; shift ;;
-      --puerto-webrtc) PUERTO_WEBRTC=$2; shift ;;
-      --puerto-mqtt) PUERTO_MQTT=$2; shift ;;
-      --puerto-mqtt-agentes) PUERTO_MQTT_AGENTES=$2; shift ;;
-      --instalar-motor) INSTALAR_MOTOR=1 ;;
-      --cortafuegos) CORTAFUEGOS_SI=$2; shift ;;
-      --avahi) AVAHI_SI=$2; shift ;;
-      --limitar) LIMITAR_SI=$2; shift ;;
+      --yes | --si) SI=1 ;;
+      --root | --raiz) RAIZ=$2; MANIFIESTO=$RAIZ/instalacion.json; shift ;;
+      --https-port | --puerto-https) PUERTO_HTTPS=$2; shift ;;
+      --http-port | --puerto-http) PUERTO_HTTP=$2; shift ;;
+      --syslog-port | --puerto-syslog) PUERTO_SYSLOG=$2; shift ;;
+      --webrtc-port | --puerto-webrtc) PUERTO_WEBRTC=$2; shift ;;
+      --mqtt-port | --puerto-mqtt) PUERTO_MQTT=$2; shift ;;
+      --agents-mqtt-port | --puerto-mqtt-agentes) PUERTO_MQTT_AGENTES=$2; shift ;;
+      --install-engine | --instalar-motor) INSTALAR_MOTOR=1 ;;
+      --firewall | --cortafuegos) CORTAFUEGOS_SI=$(si_no "$1" "${2:-}"); shift ;;
+      --avahi) AVAHI_SI=$(si_no "$1" "${2:-}"); shift ;;
+      --limit | --limitar) LIMITAR_SI=$(si_no "$1" "${2:-}"); shift ;;
       *) uso; exit 2 ;;
     esac
     shift
   done
   # los puertos: enteros entre 1 y 65535 y sin repetir, antes de mirar nada
   vistos=
-  for x in "--puerto-https $PUERTO_HTTPS" "--puerto-http $PUERTO_HTTP" "--puerto-syslog $PUERTO_SYSLOG" "--puerto-webrtc $PUERTO_WEBRTC" \
-    "--puerto-mqtt $PUERTO_MQTT" "--puerto-mqtt-agentes $PUERTO_MQTT_AGENTES"; do
+  for x in "--https-port $PUERTO_HTTPS" "--http-port $PUERTO_HTTP" "--syslog-port $PUERTO_SYSLOG" "--webrtc-port $PUERTO_WEBRTC" \
+    "--mqtt-port $PUERTO_MQTT" "--agents-mqtt-port $PUERTO_MQTT_AGENTES"; do
     o=${x%% *} v=${x#* }
     case $v in '' | *[!0-9]*) morir "$o $v: $(t "el puerto debe ser un entero entre 1 y 65535" "the port must be a whole number between 1 and 65535")" ;; esac
     { [ "$v" -ge 1 ] && [ "$v" -le 65535 ]; } || morir "$o $v: $(t "el puerto debe ser un entero entre 1 y 65535" "the port must be a whole number between 1 and 65535")"
@@ -634,8 +640,8 @@ instalar() {
   malo=
   [ -n "$ARQ" ] || malo="$malo\n  - $(t "arquitectura $(uname -m): solo amd64 y arm64" "architecture $(uname -m): only amd64 and arm64")"
   # todos los que publica compose, antes de tocar nada; para cada ocupado, uno libre que se puede usar
-  for x in "$PUERTO_HTTPS tcp --puerto-https" "$PUERTO_HTTP tcp --puerto-http" "$PUERTO_SYSLOG udp --puerto-syslog" \
-    "$PUERTO_WEBRTC tcp --puerto-webrtc" "$PUERTO_WEBRTC udp --puerto-webrtc" "$PUERTO_MQTT tcp --puerto-mqtt" "$PUERTO_MQTT_AGENTES tcp --puerto-mqtt-agentes"; do
+  for x in "$PUERTO_HTTPS tcp --https-port" "$PUERTO_HTTP tcp --http-port" "$PUERTO_SYSLOG udp --syslog-port" \
+    "$PUERTO_WEBRTC tcp --webrtc-port" "$PUERTO_WEBRTC udp --webrtc-port" "$PUERTO_MQTT tcp --mqtt-port" "$PUERTO_MQTT_AGENTES tcp --agents-mqtt-port"; do
     # shellcheck disable=SC2086  # «puerto protocolo opción», a propósito en palabras
     set -- $x
     puerto_ocupado "$1" "$2" && malo="$malo\n  - $(t "el puerto $1/$2 ya está ocupado: usa" "port $1/$2 is already in use: use") $3 $(libre_desde $(($1 + 10000)) "$2")"
@@ -644,7 +650,7 @@ instalar() {
     malo="$malo\n  - $(t "no hay motor y no sé cuál es el gestor de paquetes de $DISTRO: instala a mano Docker ≥ 24 o Podman ≥ 4.9 con compose v2 y vuelve a correr la misma orden" "there is no container engine and the package manager of $DISTRO is unknown: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 by hand and run the same command again")"
   elif [ -z "$MOTOR" ] && [ "$INSTALAR_MOTOR" = 0 ] && [ "$SOLO_PLAN" = 0 ]; then
     [ "$SI" = 1 ] || preguntar "$(t "No hay motor (Docker ≥ 24 o Podman ≥ 4.9 con compose v2). ¿Lo instalo con $GESTOR?" "There is no container engine (Docker ≥ 24 or Podman ≥ 4.9 with compose v2). Install one with $GESTOR?")" && INSTALAR_MOTOR=1
-    [ "$INSTALAR_MOTOR" = 1 ] || malo="$malo\n  - $(t "sin motor: instala Docker ≥ 24 o Podman ≥ 4.9 con compose v2 (o usa --instalar-motor)" "no container engine: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 (or use --instalar-motor)")"
+    [ "$INSTALAR_MOTOR" = 1 ] || malo="$malo\n  - $(t "sin motor: instala Docker ≥ 24 o Podman ≥ 4.9 con compose v2 (o usa --install-engine)" "no container engine: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 (or use --install-engine)")"
   fi
   if [ -n "$malo" ]; then printf '%s%b\n%s\n' "$(t 'No se puede instalar:' 'Cannot install:')" "$malo" "$(t 'No se tocó nada.' 'Nothing was touched.')" >&2; exit 1; fi
   [ "$SOLO_PLAN" = 1 ] && { decir "$(t "(solo el plan: no se tocó nada)" "(plan only: nothing was touched)")"; exit 0; }
@@ -681,8 +687,8 @@ codigo_vigente() {
 }
 codigo() {
   if codigo_vigente; then decir "$(t "Código de un uso para el primer arranque" "One-time code for the first start"): $(cat "$RAIZ/datos/primer-arranque.txt")"
-  elif [ -r "$RAIZ/datos/primer-arranque.txt" ]; then decir "$(t "El código de un uso venció (24 h): crea la cuenta desde aquí con «sudo tonatiuh crear-admin <usuario>»" "The one-time code expired (24 h): create the account from here with «sudo tonatiuh crear-admin <user>»")"
-  else decir "$(t "El código de un uso aparece con «tonatiuh estado» en cuanto el núcleo lo genere." "The one-time code shows up with «tonatiuh estado» as soon as the core creates it.")"; fi
+  elif [ -r "$RAIZ/datos/primer-arranque.txt" ]; then decir "$(t "El código de un uso venció (24 h): crea la cuenta desde aquí con «sudo tonatiuh create-admin <usuario>»" "The one-time code expired (24 h): create the account from here with «sudo tonatiuh create-admin <user>»")"
+  else decir "$(t "El código de un uso aparece con «tonatiuh status» en cuanto el núcleo lo genere." "The one-time code shows up with «tonatiuh status» as soon as the core creates it.")"; fi
 }
 
 # ---- después de instalar ------------------------------------------------------------------------------------------
@@ -834,18 +840,18 @@ quitar_arrastre() {
 
 desinstalar() {
   SI=0; BORRAR=0
-  while [ $# -gt 0 ]; do case $1 in --si) SI=1 ;; --borrar-datos) BORRAR=1 ;; --raiz) RAIZ=${2:-}; shift ;; *) morir "$(t "uso" "usage"): desinstalar [--si] [--borrar-datos] [--raiz DIR]" ;; esac; shift; done
+  while [ $# -gt 0 ]; do case $1 in --yes | --si) SI=1 ;; --delete-data | --borrar-datos) BORRAR=1 ;; --root | --raiz) RAIZ=${2:-}; shift ;; *) morir "$(t "uso" "usage"): uninstall [--yes] [--delete-data] [--root DIR]" ;; esac; shift; done
   validar_raiz
   [ -f "$MANIFIESTO" ] || morir "$(t "no hay manifiesto en $MANIFIESTO: nada que deshacer" "there is no manifest at $MANIFIESTO: nothing to undo")"
   if [ -z "$(cosas)" ]; then rm -f "$MANIFIESTO"; decir "$(t "El manifiesto $MANIFIESTO está vacío: nada que deshacer." "The manifest $MANIFIESTO is empty: nothing to undo.")"; return 0; fi
   VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFIESTO")
   DATOS="$RAIZ/datos $RAIZ/ancla $RAIZ/agentes $RAIZ/almacen $RAIZ/ejecutor $RAIZ/puerta $RAIZ/mosquitto $RAIZ/syslog $RAIZ/secretos $RAIZ/respaldos
     $RAIZ/copias $RAIZ/mqtt $RAIZ/ajustes $RAIZ/pin $RAIZ/wsd"
-  # es_dato <ruta>: está dentro de una carpeta de datos (eso solo se toca con --borrar-datos)
+  # es_dato <ruta>: está dentro de una carpeta de datos (eso solo se toca con --delete-data)
   es_dato() { for d in $DATOS; do case "$1/" in "$d"/*) return 0 ;; esac; done; return 1; }
   decir "$(t "Se deshace lo que dice $MANIFIESTO, al revés:" "Undoing what $MANIFIESTO lists, in reverse:")"
   cosas | sed 's/^/  /'
-  if [ "$BORRAR" = 1 ]; then decir "$(t "  y se BORRAN los datos: $DATOS" "  and the data is DELETED: $DATOS")"; else decir "$(t "  los datos se quedan en $RAIZ (para borrarlos: --borrar-datos)" "  the data stays in $RAIZ (to delete it: --borrar-datos)")"; fi
+  if [ "$BORRAR" = 1 ]; then decir "$(t "  y se BORRAN los datos: $DATOS" "  and the data is DELETED: $DATOS")"; else decir "$(t "  los datos se quedan en $RAIZ (para borrarlos: --delete-data)" "  the data stays in $RAIZ (to delete it: --delete-data)")"; fi
   preguntar "$(t "¿Sigo?" "Continue?")" || { decir "$(t "No se tocó nada." "Nothing was touched.")"; exit 1; }
   if [ "$BORRAR" = 1 ]; then
     printf '%s' "$(t 'Para borrar los datos escribe «borrar datos»: ' 'To delete the data type «delete data»: ')"
@@ -954,7 +960,7 @@ desinstalar() {
     [ "$tipo" = dir ] || continue
     case "$RAIZ/" in "$valor"/*) if [ "$BORRAR" = 1 ] || ! es_dato "$valor"; then rmdir "$valor" 2>/dev/null || true; fi ;; esac
   done
-  # lo que se quedó (los datos y sus carpetas) sigue anotado: otra instalación lo usa y un --borrar-datos posterior lo quita
+  # lo que se quedó (los datos y sus carpetas) sigue anotado: otra instalación lo usa y un --delete-data posterior lo quita
   [ -d "$RAIZ" ] && printf '%s\n' "$lista" | sed '1!G;h;$!d' | while read -r tipo valor; do
     case $tipo in
       dir | archivo) [ ! -e "$valor" ] || anotar "$tipo" "$valor" ;;
@@ -985,10 +991,10 @@ estado() {
 
 # el administrador de respaldo, por si se pierde el acceso; el núcleo se detiene mientras (lo exige su candado)
 crear_admin() {
-  u=${1:-}; [ -n "$u" ] || morir "$(t "uso: crear-admin <usuario>" "usage: crear-admin <user>")"
+  u=${1:-}; [ -n "$u" ] || morir "$(t "uso: create-admin <usuario>" "usage: create-admin <user>")"
   cargar_entorno
   compose stop nucleo
-  r=0; compose run --rm --no-deps nucleo -crear-admin "$u" || r=$?
+  r=0; compose run --rm --no-deps nucleo -create-admin "$u" || r=$?
   compose start nucleo
   return "$r"
 }
@@ -1031,11 +1037,11 @@ copiar() {
 }
 actualizar() {
   p=; SI=0
-  for x in "$@"; do case $x in --si) SI=1 ;; *) p=$x ;; esac; done
-  [ -r "$p/version.txt" ] || morir "$(t "uso: actualizar <carpeta del paquete nuevo> [--si]" "usage: actualizar <new package folder> [--si]")"
+  for x in "$@"; do case $x in --yes | --si) SI=1 ;; *) p=$x ;; esac; done
+  [ -r "$p/version.txt" ] || morir "$(t "uso: update <carpeta del paquete nuevo> [--yes]" "usage: update <new package folder> [--yes]")"
   cargar_entorno
   # the new version's CLI does the update: it knows what its own version needs (unit, configuration)
-  if [ -z "${TONATIUH_DELEGADO:-}" ] && ! iguales "$0" "$p/tonatiuh"; then TONATIUH_DELEGADO=1 exec sh "$p/tonatiuh" actualizar "$@"; fi
+  if [ -z "${TONATIUH_DELEGATED:-${TONATIUH_DELEGADO:-}}" ] && ! iguales "$0" "$p/tonatiuh"; then TONATIUH_DELEGATED=1 exec sh "$p/tonatiuh" update "$@"; fi
   nueva=$(sed -n 's/^version=//p' "$p/version.txt")
   # never backwards: the data of a newer version may not be readable by an older one
   [ "$nueva" != "$VERSION" ] && version_al_menos "$nueva" "$VERSION" ||
@@ -1053,7 +1059,7 @@ actualizar() {
     for f in $guardados; do [ ! -f "$f.anterior" ] || mv "$f.anterior" "$f"; done
     [ "$INIT" != systemd ] || systemctl daemon-reload
     compose up -d --wait || true
-    morir "$(t "$nueva no arrancó; se volvió a $vieja (sus imágenes siguen cargadas). «tonatiuh registro» dice por qué." "$nueva did not start; it went back to $vieja (its images are still loaded). «tonatiuh registro» says why.")"
+    morir "$(t "$nueva no arrancó; se volvió a $vieja (sus imágenes siguen cargadas). «tonatiuh logs» dice por qué." "$nueva did not start; it went back to $vieja (its images are still loaded). «tonatiuh logs» says why.")"
   }
   AQUI=$p; VERSION=$nueva; cargar_imagenes
   for f in compose.yml compose.tftp.yml; do cp "$p/$f" "$RAIZ/compose/$f.nuevo" && mv "$RAIZ/compose/$f.nuevo" "$RAIZ/compose/$f"; done
@@ -1088,16 +1094,16 @@ actualizar() {
 orden=${1:-}
 [ $# -gt 0 ] && shift
 case $orden in
-  instalar) instalar "$@" ;;
-  desinstalar) desinstalar "$@" ;;
-  estado) estado ;;
-  registro) cargar_entorno; compose logs --tail 200 "$@" ;;
-  recuperar) cargar_entorno; rehornear; compose up -d --wait ;;
-  limitar) cargar_entorno; LIMITAR=$(sed -n 's/^LIMITAR=//p' "$RAIZ/tonatiuh.env"); PUERTO_SYSLOG=$(valor_env PUERTO_SYSLOG)
+  install | instalar) instalar "$@" ;;
+  uninstall | desinstalar) desinstalar "$@" ;;
+  status | estado) estado ;;
+  logs | registro) cargar_entorno; compose logs --tail 200 "$@" ;;
+  recover | recuperar) cargar_entorno; rehornear; compose up -d --wait ;;
+  limit | limitar) cargar_entorno; LIMITAR=$(sed -n 's/^LIMITAR=//p' "$RAIZ/tonatiuh.env"); PUERTO_SYSLOG=$(valor_env PUERTO_SYSLOG)
     PUERTO_WEBRTC=$(valor_env PUERTO_WEBRTC); PUERTO_MQTT_AGENTES=$(valor_env PUERTO_MQTT_AGENTES); limitar ;;
-  crear-admin) crear_admin "$@" ;;
-  respaldar) respaldar ;;
-  copiar) copiar ;;
-  actualizar) actualizar "$@" ;;
+  create-admin | crear-admin) crear_admin "$@" ;;
+  backup | respaldar) respaldar ;;
+  archive | copiar) copiar ;;
+  update | actualizar) actualizar "$@" ;;
   *) uso; exit 2 ;;
 esac

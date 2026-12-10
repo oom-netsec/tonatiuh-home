@@ -29,7 +29,7 @@ a() { cat "$S/boot/firmware/tonatiuh-primer-arranque.txt" 2>/dev/null; }
 
 preparar 0
 correr && bien "sale bien" || mal "salió mal: $(tail -2 "$tmp/s")"
-grep -q '^instalar --si --instalar-motor --cortafuegos no$' "$E/log" && bien "instala del paquete local, con el motor, sin preguntar" || mal "instalar: $(grep instalar "$E/log")"
+grep -q '^instalar --yes --install-engine --firewall no$' "$E/log" && bien "instala del paquete local, con el motor, sin preguntar" || mal "instalar: $(grep instalar "$E/log")"
 a | grep -q 'QWERTY23' && a | grep -q '0123abcd' && a | grep -q 'https://tonatiuh.local' && bien "código, huella y dirección en /boot/firmware" || mal "archivo: $(a)"
 a | grep -q '192.0.2.10' && bien "y la IP, por si tonatiuh.local no resuelve" || mal "sin la IP: $(a)"
 grep -q 'systemctl disable tonatiuh-primer-arranque.service' "$E/log" && bien "se deshabilita al terminar" || mal "no se deshabilitó"

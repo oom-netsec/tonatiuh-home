@@ -52,7 +52,7 @@ for arq in $arqs; do
   (cd release/herramientas/salud && go build -trimpath -ldflags '-s -w' -o "$T/salud" .)
   (cd release/herramientas/caddy && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/caddy" github.com/caddyserver/caddy/v2/cmd/caddy)
   (cd release/herramientas/go2rtc && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/go2rtc" github.com/AlexxIT/go2rtc)
-  (cd release/herramientas/age && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # cifra «tonatiuh respaldar»
+  (cd release/herramientas/age && go build -trimpath -mod=readonly -ldflags '-s -w' -o "$T/age" filippo.io/age/cmd/age)   # cifra «tonatiuh backup»
   for s in nucleo recolector ejecutor descubridor; do
     (cd backend && go build -trimpath -ldflags "-s -w -X tonatiuh/backend/internal/arranque.Version=$version -X tonatiuh/backend/internal/arranque.Commit=${commit:0:10}" -o "$T/$s" "./cmd/$s")
   done

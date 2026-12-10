@@ -177,9 +177,16 @@ git init -q -b main "$h"
 git -C "$h" config core.hooksPath "$aqui/../../.githooks"
 git -C "$h" config user.name zylant; git -C "$h" config user.email zylant@casa-panel.local
 printf 'demo %s\n' "192.0.2.5" >"$h/bien.txt"; git -C "$h" add bien.txt
-rojo "without the blacklist, pre-commit stops (G1)" "lista negra" env -u TONATIUH_LISTA_NEGRA git -C "$h" commit -q -m Limpio
+rojo "without the blocklist, pre-commit stops (G1)" "TONATIUH_BLOCKLIST" env -u TONATIUH_LISTA_NEGRA -u TONATIUH_BLOCKLIST git -C "$h" commit -q -m Limpio
+# 0.4: the variable is TONATIUH_BLOCKLIST; TONATIUH_LISTA_NEGRA stays as an alias until 1.0, and the English one wins
+printf 'otra %s\n' "1" >"$h/otra.txt"; git -C "$h" add otra.txt
+verde "TONATIUH_BLOCKLIST alone is enough" env -u TONATIUH_LISTA_NEGRA TONATIUH_BLOCKLIST="$tmp/negra.txt" bash -c "git -C '$h' commit -q -m English 2>&1"
+printf 'visit %s\n' "$termino" >"$h/lugar.txt"; git -C "$h" add lugar.txt
+rojo "with both, TONATIUH_BLOCKLIST wins (its list is the one used)" "lugar.txt:1:lista-negra" env TONATIUH_BLOCKLIST="$tmp/negra.txt" TONATIUH_LISTA_NEGRA=/dev/null git -C "$h" commit -q -m Both
+git -C "$h" rm -q --cached lugar.txt
+rojo "without either, pre-commit names TONATIUH_BLOCKLIST" "TONATIUH_BLOCKLIST" env -u TONATIUH_LISTA_NEGRA -u TONATIUH_BLOCKLIST git -C "$h" commit -q --allow-empty -m Nothing
 export TONATIUH_LISTA_NEGRA="$tmp/negra.txt"
-verde "deja pasar lo limpio" bash -c "git -C '$h' commit -q -m Limpio 2>&1"
+verde "deja pasar lo limpio" bash -c "git -C '$h' commit -q --allow-empty -m Limpio 2>&1"
 printf 'equipo %s\n' "192.168"".7.7" >"$h/mal.txt"; git -C "$h" add mal.txt
 rojo "detiene una IP privada preparada" "mal.txt:1:ip-privada" git -C "$h" commit -q -m Sucio
 git -C "$h" rm -q --cached mal.txt

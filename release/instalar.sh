@@ -1,6 +1,6 @@
 #!/bin/sh
 # Instala Tonatiuh en este equipo desde el paquete donde está este guion. Primero dice el plan y pide confirmación.
-# Uso: sudo ./instalar.sh [--exigir-firma] [--llave <tonatiuh-release.pub>] [--plan] [--si] [más opciones: ./tonatiuh instalar --ayuda]
+# Uso: sudo ./instalar.sh [--exigir-firma] [--llave <tonatiuh-release.pub>] [--plan] [--yes] [more options: ./tonatiuh install --help]
 # Before anything: every file of the package against its SHA256SUMS and, if the release signature (tonatiuh-<v>.tar.gz.sig) is next
 # to the package's tar.gz, that signature with the release public key: tonatiuh-release.pub next to the package (a Release asset, and
 # in the repository; never inside the package) or --llave. Without a signature or a key it warns and goes on; --exigir-firma stops.
@@ -45,4 +45,4 @@ else
   t "Aviso: no se comprobó la firma (hace falta $paq.sig y tonatiuh-release.pub junto al paquete, o --llave): solo el SHA-256. El manual dice cómo verificarla a mano." \
     "Warning: the signature was not checked (it needs $paq.sig and tonatiuh-release.pub next to the package, or --llave): only the SHA-256. The manual says how to verify it by hand." >&2
 fi
-exec sh "$AQUI/tonatiuh" instalar "$@"
+exec sh "$AQUI/tonatiuh" install "$@"

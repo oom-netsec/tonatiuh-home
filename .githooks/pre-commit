@@ -1,7 +1,8 @@
 #!/bin/bash
 # Corre el guardián sobre lo preparado (el índice), no sobre lo que hay en disco.
-# Requires TONATIUH_LISTA_NEGRA=<file> (the blacklist, which never lives in the repo).
+# Requires TONATIUH_BLOCKLIST=<file> (the blocklist, which never lives in the repo; TONATIUH_LISTA_NEGRA until 1.0).
 set -uo pipefail
+TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the English name wins; the Spanish one is an alias until 1.0
 g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 # A commit made on this machine is the maintainer's: author and committer must be zylant (audit 0.3.1, R1). Contributions
 # arrive only as pull requests, with their own authorship, and are fetched into refs/pull/* (see CONTRIBUTING, for maintainers).
@@ -13,8 +14,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git checkout-index -a --prefix="$tmp/indice/"
 # the blacklist is required (audit 0.3, G1): without it the house's data would not be looked for
-[ -r "${TONATIUH_LISTA_NEGRA:-}" ] || { echo "pre-commit: falta la lista negra: TONATIUH_LISTA_NEGRA=<archivo legible> (the blacklist is required)" >&2; exit 1; }
-if ! "$g" --lista-negra "$TONATIUH_LISTA_NEGRA" --arbol "$tmp/indice"; then
+[ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "pre-commit: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
+if ! "$g" --lista-negra "$TONATIUH_BLOCKLIST" --arbol "$tmp/indice"; then
   echo "pre-commit: el guardián encontró lo de arriba; no se hace el commit" >&2
   exit 1
 fi

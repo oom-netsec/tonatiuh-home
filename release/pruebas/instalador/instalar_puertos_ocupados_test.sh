@@ -8,12 +8,12 @@ escucha() { # puerto: alguien escucha en él (formato de /proc/net/tcp)
 for caso in "443 tcp" "80 tcp" "443 tcp6"; do
   preparar debian-13; con_docker; escucha $caso; antes=$(foto)
   if s=$(tonatiuh instalar --si 2>&1); then mal "puerto ${caso% *} ($caso) ocupado: debía no instalar"
-  else grep -q "el puerto ${caso% *}/tcp ya está ocupado: usa --puerto-http" <<<"$s" && bien "$caso ocupado: lo dice y ofrece otro" || mal "$caso: $(grep puerto <<<"$s")"; fi
+  else grep -q "el puerto ${caso% *}/tcp ya está ocupado: usa --http" <<<"$s" && bien "$caso ocupado: lo dice y ofrece otro" || mal "$caso: $(grep puerto <<<"$s")"; fi
   grep -q 'No se tocó nada' <<<"$s" && [ "$(foto)" = "$antes" ] && [ -z "$(mutantes)" ] && bien "$caso: nada a medias" || mal "$caso: tocó algo"
 done
 # todos los publicados, no solo 80 y 443: un mosquitto del host en 1883 es común
 udp() { printf '  0: 00000000:%04X 00000000:0000 07 00000000:00000000 00:00000000 00000000     0        0 1 2 0\n' "$1" >>"$SIS/proc/net/udp"; }
-for caso in "1883 tcp --puerto-mqtt" "8883 tcp --puerto-mqtt-agentes" "8555 tcp --puerto-webrtc" "8555 udp --puerto-webrtc" "5514 udp --puerto-syslog"; do
+for caso in "1883 tcp --mqtt-port" "8883 tcp --agents-mqtt-port" "8555 tcp --webrtc-port" "8555 udp --webrtc-port" "5514 udp --syslog-port"; do
   set -- $caso; preparar debian-13; con_docker; if [ "$2" = udp ]; then udp "$1"; else escucha "$1"; fi; antes=$(foto)
   if s=$(tonatiuh instalar --si 2>&1); then mal "$1/$2 ocupado: debía no instalar"
   else grep -q "el puerto $1/$2 ya está ocupado: usa $3" <<<"$s" && bien "$1/$2 ocupado: lo dice y ofrece $3" || mal "$1/$2: $(grep puerto <<<"$s")"; fi

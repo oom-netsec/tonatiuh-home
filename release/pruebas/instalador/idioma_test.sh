@@ -11,12 +11,12 @@ s=$(plan LANG=en_US.UTF-8 LC_ALL=es_ES.UTF-8); grep -q "instalar el motor" <<<"$
 s=$(plan LANG=es_MX.UTF-8 LC_ALL=en_US.UTF-8); grep -q "install the engine" <<<"$s" && bien "LC_ALL=en wins over LANG=es" || mal "LC_ALL=en: $s"
 # an error in English, and the question
 preparar debian-13; con_docker; printf '  0: 00000000:01BB 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1 1 0 100 0 0 10 0\n' >>"$SIS/proc/net/tcp"
-s=$(env LANG=C sh "$PAQ/tonatiuh" instalar --si 2>&1); grep -q "port 443/tcp is already in use: use --puerto-https" <<<"$s" && grep -q "Nothing was touched." <<<"$s" && bien "an error, in English" || mal "error: $s"
+s=$(env LANG=C sh "$PAQ/tonatiuh" instalar --si 2>&1); grep -q "port 443/tcp is already in use: use --https-port" <<<"$s" && grep -q "Nothing was touched." <<<"$s" && bien "an error, in English" || mal "error: $s"
 preparar debian-13; con_docker; : >"$TONATIUH_TTY"
 s=$(env LANG=C sh "$PAQ/tonatiuh" instalar --cortafuegos no 2>&1); grep -q "Continue? \[y/N\]" <<<"$s" && bien "the question, in English: Continue? [y/N]" || mal "question: $s"
 # uninstall with --borrar-datos, confirmed in English
 preparar debian-13; con_docker; tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1
 echo "delete data" >"$TONATIUH_TTY"; s=$(env LANG=C sh "$PAQ/tonatiuh" desinstalar --si --borrar-datos 2>&1)
 grep -q "Uninstalled, data included." <<<"$s" && [ ! -e "$RAIZ" ] && bien "«delete data» confirms, in English" || mal "uninstall: $s"
-s=$(env LANG=C sh "$PAQ/tonatiuh" nada 2>&1); grep -q "^Usage: tonatiuh instalar" <<<"$s" && bien "usage, in English" || mal "usage: $s"
+s=$(env LANG=C sh "$PAQ/tonatiuh" nada 2>&1); grep -q "^Usage: tonatiuh install" <<<"$s" && bien "usage, in English" || mal "usage: $s"
 fin "language"

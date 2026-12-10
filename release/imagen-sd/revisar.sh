@@ -5,7 +5,7 @@
 # (una imagen compartida no puede traer llaves: serían las mismas en todas las Pi).
 # Además, el paquete que lleva la imagen tiene que ser el sellado por un ensayo (su suma en un release/salida/ensayado-*), y el de la
 # imagen, igual a ese paquete. El guardián que no llega a correr (sale ≥2) es rojo.
-# Uso: TONATIUH_LISTA_NEGRA=<archivo> revisar.sh <…-raspberrypi-arm64.img.xz> <tonatiuh-<versión>.tar.gz sellado>   (sudo: loop y montar)
+# Uso: TONATIUH_BLOCKLIST=<archivo> revisar.sh <…-raspberrypi-arm64.img.xz> <tonatiuh-<versión>.tar.gz sellado>   (sudo: loop y montar)
 # Solo en las pruebas (con TONATIUH_PRUEBA=1): TONATIUH_SELLOS=<carpeta> en lugar de release/salida.
 set -uo pipefail
 export LC_ALL=C
@@ -51,8 +51,9 @@ done
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
 # las SBOM, aplanadas y sin el catálogo de zonas de tzdata (usr/share/zoneinfo/): lo demás de ellas se revisa entero
 while IFS= read -r -d '' j; do python3 -I "$aqui/sbom-para-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || mal "no se pudo leer la SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)
-negra=(); [ -n "${TONATIUH_LISTA_NEGRA:-}" ] && negra=(--lista-negra "$TONATIUH_LISTA_NEGRA")
-[ ${#negra[@]} -gt 0 ] || mal "sin TONATIUH_LISTA_NEGRA: no se puede revisar la lista negra"
+TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the Spanish name is an alias until 1.0
+negra=(); [ -n "$TONATIUH_BLOCKLIST" ] && negra=(--lista-negra "$TONATIUH_BLOCKLIST")
+[ ${#negra[@]} -gt 0 ] || mal "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
 "$raiz/release/guardian/guardian.sh" "${negra[@]}" --arbol "$a" >"$T/guardian" 2>&1; g=$?
 casa=$(grep -E ':(lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||")
 if [ "$g" -ge 2 ]; then mal "el guardián no corrió (salió $g): $(head -1 "$T/guardian")"

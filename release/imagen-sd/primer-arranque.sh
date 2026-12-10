@@ -37,7 +37,7 @@ sinred() {
 if grep -q '"tipo": "fin", "valor": "completa"' "$SIS/opt/tonatiuh/instalacion.json" 2>/dev/null; then salida=
 else
 escribir "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
-if ! salida=$(TONATIUH_SISTEMA="$SIS" sh "$PAQ/$v/instalar.sh" --si --instalar-motor --cortafuegos no 2>&1); then
+if ! salida=$(TONATIUH_SYSROOT="$SIS" sh "$PAQ/$v/instalar.sh" --yes --install-engine --firewall no 2>&1); then
   # no pudo bajar el motor: un espejo caído o la Pi sin salida a internet
   printf '%s\n' "$salida" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
     sinred "$(printf '%s\n' "$salida" | tail -3)"
@@ -60,7 +60,7 @@ while [ -z "$huella" ] && [ $i -lt 24 ]; do
 done
 escribir "Tonatiuh $v" "" \
   "Open / Abre:            https://tonatiuh.local   (or / o https://${ip:-<the Pi IP / la IP de la Pi>})" \
-  "One-time code / Código de un uso:   ${codigo:-(sudo tonatiuh estado)}" \
+  "One-time code / Código de un uso:   ${codigo:-(sudo tonatiuh status)}" \
   "Certificate fingerprint / Huella del certificado (SHA-256):" "  ${huella:-(shown by the wizard / la muestra el asistente)}" "" \
   "The code works once and expires in 24 hours. / El código sirve una sola vez y vence en 24 horas."
 systemctl disable tonatiuh-primer-arranque.service >/dev/null 2>&1 || true

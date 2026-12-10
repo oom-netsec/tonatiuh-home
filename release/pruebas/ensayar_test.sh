@@ -5,7 +5,7 @@ set -u
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; mal=0
 r=$tmp/repo; mkdir -p "$r/release/ci" "$r/release/matriz" "$tmp/bin"
 cp "$R/release/ensayar.sh" "$R/release/entorno.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"
-printf '#!/bin/sh\necho "$TONATIUH_LISTA_NEGRA" >"%s/lista-vista"\nexit 0\n' "$tmp" >"$r/release/ci/todo.sh"; printf '#!/bin/sh\nexit 0\n' >"$r/release/matriz/matriz.sh"
+printf '#!/bin/sh\necho "$TONATIUH_BLOCKLIST" >"%s/lista-vista"\nexit 0\n' "$tmp" >"$r/release/ci/todo.sh"; printf '#!/bin/sh\nexit 0\n' >"$r/release/matriz/matriz.sh"
 cat >"$r/release/construir.sh" <<C
 #!/bin/sh
 NO_REPRO=$tmp/no-repro
@@ -16,8 +16,8 @@ for x in podman docker node go python3 jq; do printf '#!/bin/sh\nexit 0\n' >"$tm
 printf 'release/salida/\n' >"$r/.gitignore"
 git -C "$r" init -q; git -C "$r" add -A; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qm x
 # without the blacklist it does not even start (audit 0.3, G1)
-if env -u TONATIUH_LISTA_NEGRA PATH="$tmp/bin:$PATH" "$r/release/ensayar.sh" >"$tmp/s" 2>&1; then echo "  ✗ without the blacklist it should stop"; mal=1
-else grep -q 'lista negra' "$tmp/s" && echo "  ✓ without the blacklist it stops" || { echo "  ✗ stopped for something else: $(tail -1 "$tmp/s")"; mal=1; }; fi
+if env -u TONATIUH_LISTA_NEGRA -u TONATIUH_BLOCKLIST PATH="$tmp/bin:$PATH" "$r/release/ensayar.sh" >"$tmp/s" 2>&1; then echo "  ✗ without the blacklist it should stop"; mal=1
+else grep -q 'TONATIUH_BLOCKLIST' "$tmp/s" && echo "  ✓ without the blacklist it stops" || { echo "  ✗ stopped for something else: $(tail -1 "$tmp/s")"; mal=1; }; fi
 echo "termino" >"$tmp/negra"
 TONATIUH_LISTA_NEGRA="$tmp/negra" PATH="$tmp/bin:$PATH" "$r/release/ensayar.sh" >"$tmp/s" 2>&1 || { echo "  ✗ ensayar falló: $(tail -2 "$tmp/s")"; exit 1; }
 [ "$(cat "$tmp/lista-vista" 2>/dev/null)" = "$tmp/negra" ] && echo "  ✓ the CI gets the blacklist (through env -i)" || { echo "  ✗ the CI did not get the blacklist"; mal=1; }

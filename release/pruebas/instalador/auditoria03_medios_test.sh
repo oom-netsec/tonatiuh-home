@@ -68,7 +68,7 @@ falso ip6tables 'echo "$*" >>"$ESTADO/ipt6"; case "$*" in *" -C "*) exit 1;; esa
 tonatiuh instalar --si --cortafuegos no --limitar si >"$tmp/s" 2>&1 || mal "I10: install --limitar si failed: $(tail -2 "$tmp/s")"
 # in the raw table, before any engine's DNAT: the same for Docker and Podman, and for IPv6
 grep -q -- '-t raw -I PREROUTING -p udp --dport 5514 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVADAS' "$ESTADO/ipt" &&
-  grep -q -- '--dport 8883 ' "$ESTADO/ipt" && grep -q -- '-t raw -A TONATIUH-PRIVADAS -j DROP' "$ESTADO/ipt" && grep -q 'tonatiuh limitar' "$SIS/etc/systemd/system/tonatiuh.service" &&
+  grep -q -- '--dport 8883 ' "$ESTADO/ipt" && grep -q -- '-t raw -A TONATIUH-PRIVADAS -j DROP' "$ESTADO/ipt" && grep -q 'tonatiuh limit$' "$SIS/etc/systemd/system/tonatiuh.service" &&
   bien "I10: --limitar si: 5514/udp, 8555 and 8883 only from private networks, again on every start" || mal "I10: $(head -5 "$ESTADO/ipt" 2>/dev/null)"
 grep -q -- '-t raw -I PREROUTING -p tcp --dport 8555 -m addrtype --dst-type LOCAL -j TONATIUH-PRIVADAS' "$ESTADO/ipt6" && grep -q -- '-s fc00::/7 -j RETURN' "$ESTADO/ipt6" &&
   bien "I10: and for IPv6 (ip6tables, ULA and link-local count as private)" || mal "I10: IPv6: $(head -3 "$ESTADO/ipt6" 2>/dev/null)"

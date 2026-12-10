@@ -42,7 +42,7 @@ quitar_preparado() { [ "${PREPARAR_IMAGEN:-}" = 1 ] && [ -n "${preparado:-}" ] &
 limpiar() {
   [ -n "${instale:-}" ] && [ -z "${verde:-}" ] && [ "${CONSERVAR:-}" != 1 ] || { [ "${CONSERVAR:-}" = 1 ] || [ -n "${verde:-}" ] || quitar_preparado; return 0; }
   local cli="sh $v/tonatiuh"; [ -z "$imagen" ] || cli=tonatiuh   # la imagen borra su copia del paquete al terminar
-  "${S[@]}" "[ ! -f /opt/tonatiuh/instalacion.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli desinstalar --si --borrar-datos; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
+  "${S[@]}" "[ ! -f /opt/tonatiuh/instalacion.json ] || { echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta $cli uninstall --yes --delete-data; }; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >/dev/null 2>&1 ||
     echo "  ✗ $celda: no se pudo desinstalar al salir: limpia la Pi a mano"
   quitar_preparado
 }
@@ -111,7 +111,7 @@ if [ -n "$imagen" ]; then
   bien "primer arranque de la imagen" "$motor (lo instaló el primer arranque); código y huella en /boot/firmware; unidad deshabilitada; copia del paquete borrada"
 else
 scp -q -i "$PI_LLAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o HashKnownHosts=yes -o UserKnownHostsFile="$K" "$paquete" "$PI_SSH:" || rojo "no se copió el paquete"
-"${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --si --instalar-motor --cortafuegos no" >"$T/instalar.log" 2>&1 ||
+"${S[@]}" "tar xzf ${paquete##*/} && sudo sh $v/instalar.sh --yes --install-engine --firewall no" >"$T/instalar.log" 2>&1 ||
   rojo "instalar falló: $(tail -2 "$T/instalar.log" | tr '\n' ' ' | sed 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/<ip>/g')"
 grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || rojo "instalar no dijo «Listo» ni «Ready»"
 motor=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
@@ -124,39 +124,39 @@ bien "portada y API" "portada 200 y /api/v1/viva 200"
 
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
 if [ -z "$lectura" ]; then
-  codigo1=$("${S[@]}" 'sudo tonatiuh estado' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
+  codigo1=$("${S[@]}" 'sudo tonatiuh status' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
   if [ -n "$imagen" ]; then   # el de la nota en la tarjeta tiene que ser el mismo que da el núcleo
     enlanota=$("${S[@]}" "sudo sed -n 's/^One-time code[^:]*: *\([A-Za-z0-9]\{8\}\).*/\1/p' $nota")
     [ -n "$enlanota" ] && [ "$enlanota" = "$codigo1" ] || rojo "el código de /boot/firmware no es el del núcleo"
   fi
-  [ -n "$codigo1" ] || rojo "tonatiuh estado no dio el código de un uso"
+  [ -n "$codigo1" ] || rojo "tonatiuh status gave no one-time code"
   ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo1\"}" | jq -r .ficha)
   [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
   r=$(api /primer-arranque/terminar -o /dev/null -w '%{http_code}' -d "{\"ficha\":\"$ficha\",\"idioma\":\"es\",\"admin\":{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"},\"pin\":\"$pin\",\"velocidad\":false}")
   [ "$r" = 204 ] || rojo "terminar el primer arranque dio $r"
   como="código reclamado, terminar 204"
 else
-  # lectura: sin PIN. El asistente lo exige, así que la cuenta sale de la consola (tonatiuh crear-admin, que lee la contraseña de
+  # lectura: sin PIN. El asistente lo exige, así que la cuenta sale de la consola (tonatiuh create-admin, que lee la contraseña de
   # una terminal: ssh -tt y se la escribe dos veces) y el ejecutor se queda sin PIN: no puede escribir en nada
   # se contesta cuando aparece cada pregunta (el núcleo recién instalado tarda en pedirla); la contraseña nunca va al registro
-  coproc CA { timeout 300 "${S[@]}" -tt 'sudo tonatiuh crear-admin jefe; echo "crear-admin=$?"' 2>&1; }
+  coproc CA { timeout 300 "${S[@]}" -tt 'sudo tonatiuh create-admin jefe; echo "create-admin=$?"' 2>&1; }
   ca=${CA_PID:-}   # bash lo borra en cuanto el coproc termina
   exec {ent}<&"${CA[0]}" {sal}>&"${CA[1]}"   # copias: bash cierra las del coproc en cuanto termina
   hecho=; pidio=0; trozo=
   while IFS= read -r -t 240 -d ':' trozo <&"$ent"; do
     case $trozo in
       *Contraseña* | *Repítela*) printf '%s\r' "$clave" >&"$sal"; pidio=$((pidio + 1)) ;;
-      *crear-admin=*) hecho=${trozo##*crear-admin=} ;;
+      *create-admin=*) hecho=${trozo##*create-admin=} ;;
     esac
-    case $trozo in *crear-admin=*) break ;; esac
+    case $trozo in *create-admin=*) break ;; esac
     printf '%s\n' "$trozo" | tr -d '\r' >>"$T/crear-admin.log"
   done
-  # el «crear-admin=N» llega sin «:» detrás: queda en el último trozo, el que read dejó al llegar al final
-  [ -n "$hecho" ] || hecho=$(tr -d '\r' <<<"$trozo" | sed -n 's/.*crear-admin=\([0-9]*\).*/\1/p' | head -1)
+  # el «create-admin=N» llega sin «:» detrás: queda en el último trozo, el que read dejó al llegar al final
+  [ -n "$hecho" ] || hecho=$(tr -d '\r' <<<"$trozo" | sed -n 's/.*create-admin=\([0-9]*\).*/\1/p' | head -1)
   exec {ent}<&- {sal}>&-; wait "$ca" 2>/dev/null
-  [ "$pidio" = 2 ] && [ "${hecho%%[!0-9]*}" = 0 ] || rojo "tonatiuh crear-admin no creó la cuenta (pidió $pidio veces la contraseña)"
+  [ "$pidio" = 2 ] && [ "${hecho%%[!0-9]*}" = 0 ] || rojo "tonatiuh create-admin no creó la cuenta (pidió $pidio veces la contraseña)"
   esperar 300 sano || rojo "tras crear-admin, la portada o /viva no contestan"
-  como="cuenta por tonatiuh crear-admin, sin PIN"
+  como="cuenta por tonatiuh create-admin, sin PIN"
 fi
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "no se pudo entrar con la cuenta nueva"
 bien "primer arranque" "$como, sesión 200"
@@ -240,7 +240,7 @@ fi
 [ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto"
 # con la imagen grabada, el motor ya estaba al empezar la celda: la política de antes es la que anotó el instalador
 if [ -n "$imagen" ] && [ "${PREPARAR_IMAGEN:-}" != 1 ]; then a=$(sed -n 's/^politica iptables:FORWARD://p' "$T/manifiesto.txt"); [ -z "$a" ] || pol0=$a; fi
-"${S[@]}" "echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta tonatiuh desinstalar --si --borrar-datos; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >"$T/desinstalar.log" 2>&1 ||
+"${S[@]}" "echo 'borrar datos' >/tmp/respuesta && sudo env TONATIUH_TTY=/tmp/respuesta tonatiuh uninstall --yes --delete-data; rm -f /tmp/respuesta ${paquete##*/}; rm -rf $v" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló"
 sobra=$("${S[@]}" 'while read -r tipo valor; do
     case $tipo in

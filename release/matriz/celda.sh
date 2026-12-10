@@ -83,7 +83,7 @@ web() { curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" -H "Ho
 api() { web -H 'Content-Type: application/json' "https://tonatiuh.local:$PWEB/api/v1$1" "${@:2}"; }
 sano() { [ "$(web -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] && api /viva -o /dev/null -f; }
 diagnostico() {
-  "${S[@]}" 'tonatiuh estado; tonatiuh registro 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
+  "${S[@]}" 'tonatiuh status; tonatiuh logs 2>&1 | tail -150; ip -4 route; cat /var/log/simulado-*.log
     ls -laZ /opt/tonatiuh /opt/tonatiuh/datos; getenforce; grep denied /var/log/audit/audit.log 2>/dev/null | tail -20
     ip neigh; cat /proc/net/arp
     systemctl status sshd ssh 2>/dev/null | head -20; journalctl -u tonatiuh.service --no-pager 2>/dev/null | tail -60' >"$T/dentro.log" 2>&1 || true
@@ -97,7 +97,7 @@ bien "VM arriba, aislada, con la LAN simulada" "kernel $("${S[@]}" 'uname -r'); 
 scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$paquete" root@127.0.0.1:/root/ || rojo "no se copió el paquete"
 "${S[@]}" "cd /root && tar xzf ${paquete##*/}" || rojo "no se desempacó el paquete"
 pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')   # la política de FORWARD antes del motor
-instalar() { "${S[@]}" "cd /root && env $proxy_env sh $v/instalar.sh --si --instalar-motor --cortafuegos si" >>"$T/instalar.log" 2>&1; }
+instalar() { "${S[@]}" "cd /root && env $proxy_env sh $v/instalar.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
 instalar; e=$? kernel=
 # Arch: si su -Syu trajo un kernel nuevo, el instalador para con 3 y pide reiniciar y repetir la misma orden; eso hace un usuario
 if [ $e = 3 ] && grep -qE 'Arch actualizó el kernel|Arch updated the kernel' "$T/instalar.log"; then
@@ -115,8 +115,8 @@ bien "instalado" "$motor; instalar dijo «Listo»$kernel"
 esperar 300 sano || rojo "la portada o /viva no contestan"
 bien "portada y API" "portada 200 y /api/v1/viva 200"
 
-codigo=$("${S[@]}" 'tonatiuh estado' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
-[ -n "$codigo" ] || rojo "tonatiuh estado no dio el código de un uso"
+codigo=$("${S[@]}" 'tonatiuh status' | sed -n 's/.*\(primer arranque\|first start\): \([A-Za-z0-9]\{8\}\).*/\2/p')
+[ -n "$codigo" ] || rojo "tonatiuh status gave no one-time code"
 ficha=$(api /primer-arranque/reclamar -d "{\"codigo\":\"$codigo\"}" | jq -r .ficha)
 [ -n "$ficha" ] && [ "$ficha" != null ] || rojo "reclamar con el código no dio ficha"
 clave=$(head -c 18 /dev/urandom | base64 | tr -d '/+=') pin=$(shuf -i 100000-999999 -n 1)
@@ -139,7 +139,7 @@ esperar 900 "${S[@]}" true || rojo "no volvió del reinicio"
 arranque2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 [ -n "$arranque2" ] && [ "$arranque1" != "$arranque2" ] || rojo "la VM no se reinició de verdad (mismo boot_id)"
 esperar 600 sano || rojo "tras reiniciar, la portada o /viva no contestan"
-"${S[@]}" 'tonatiuh estado' >"$T/estado-reinicio.txt" 2>&1
+"${S[@]}" 'tonatiuh status' >"$T/estado-reinicio.txt" 2>&1
 grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && rojo "tras reiniciar hay servicios mal: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
 # los datos siguen: la misma cuenta entra y el asistente del primer arranque ya no existe
 [ "$(api /sesion -o /dev/null -w '%{http_code}' -d "{\"usuario\":\"jefe\",\"contrasena\":\"$clave\"}")" = 200 ] || rojo "tras reiniciar no entra la cuenta creada"
@@ -151,7 +151,7 @@ bien "reinicio" "boot_id ${arranque1:0:8} → ${arranque2:0:8}; la cuenta entra;
 # lo que Tonatiuh anotó que tocó (archivos, carpetas, estado del motor y paquetes pedidos): eso, y solo eso, tiene que irse
 "${S[@]}" 'sed -n "s/^  {\"tipo\": \"\([a-z]*\)\", \"valor\": \"\([^\"]*\)\"},$/\1 \2/p" /opt/tonatiuh/instalacion.json' >"$T/manifiesto.txt"
 [ -s "$T/manifiesto.txt" ] || rojo "no se pudo leer el manifiesto antes de desinstalar"
-"${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh desinstalar --si --borrar-datos" >"$T/desinstalar.log" 2>&1 ||
+"${S[@]}" "echo 'borrar datos' >/root/respuesta && TONATIUH_TTY=/root/respuesta tonatiuh uninstall --yes --delete-data" >"$T/desinstalar.log" 2>&1 ||
   rojo "desinstalar falló: $(tail -3 "$T/desinstalar.log" | tr '\n' ' ')"
 sobra=$("${S[@]}" 'while read -r tipo valor; do
     case $tipo in

@@ -12,8 +12,8 @@ grep -q "^Desinstalado" "$tmp/s" && [ ! -e "$SIS/usr/local/bin/tonatiuh" ] && [ 
 preparar debian-13; con_docker
 echo "   0: 00000000:EA60 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1 1 0000000000000000 100 0 0 10 0" >"$SIS/proc/net/tcp"
 tonatiuh instalar --si --cortafuegos no --puerto-https 60000 >"$tmp/s" 2>&1
-n=$(sed -n 's/.*--puerto-https \([0-9]*\).*/\1/p' "$tmp/s" | head -1)
-[ -n "$n" ] && [ "$n" -ge 1 ] && [ "$n" -le 65535 ] && [ "$n" != 60000 ] && bien "port 60000 taken: suggests $n" || mal "suggests «$n»: $(grep puerto-https "$tmp/s")"
+n=$(sed -n 's/.*--https-port \([0-9]*\).*/\1/p' "$tmp/s" | head -1)
+[ -n "$n" ] && [ "$n" -ge 1 ] && [ "$n" -le 65535 ] && [ "$n" != 60000 ] && bien "port 60000 taken: suggests $n" || mal "suggests «$n»: $(grep https-port "$tmp/s")"
 # a link planted next to a file the installer writes is never followed
 preparar debian-13; con_docker; mkdir -p "$RAIZ"; /usr/bin/ln -s "$tmp/victima" "$RAIZ/tonatiuh.env.nuevo"
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || mal "install with a planted link failed"

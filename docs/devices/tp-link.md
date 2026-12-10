@@ -15,7 +15,7 @@ Archer routers, read by the **tplink** connector through the router's own web pa
 The router has no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh never changes a setting through it; it keeps the password encrypted in its store.
 
 1. Have the router's web password at hand.
-2. In «Add device», fill in its address and the admin password, then press «Test». The password is used only to read. Leave the user empty to use `admin`; the address looks like `http://192.0.2.7`.
+2. In «Add device», fill in its address and the admin password, then press «Test connection». The password is used only to read. Leave the user empty to use `admin`; the address looks like `http://192.0.2.7`.
 
 The router allows one admin session at a time. If you are signed in to its web page when Tonatiuh's turn comes, Tonatiuh skips that round and does not sign you out. It reads every 15 minutes.
 
@@ -42,7 +42,7 @@ JetStream and Omada switches used standalone (T…G, TL-SG2, TL-SG3, TL-SX, SG2,
 1. Turn on SNMP v3 with a read-only user (authPriv). In the web page, turn SNMP on and create a view that includes everything (**SNMP View Config**) in **MAINTENANCE → SNMP → Global Config**; then a group in **MAINTENANCE → SNMP → SNMP v3 → SNMP Group** with that view as **Read View**, no Write View and security level **AuthPriv**; then a user `tonatiuh-ro` in that group in **SNMP v3 → SNMP User** (per TP-Link docs for the «Configuring SNMP & RMON» guide, T1500G to T2600G models). That guide lists only DES for privacy: on those models, create the v3 user with DES.
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
 3. Allow it only from Tonatiuh's address: in **SECURITY → Access Security → Access Control**, choose **IP-based** and add Tonatiuh's address with mask 255.255.255.255 and access interface **SNMP** (per TP-Link docs for the «Configuring Access Security» guide, T1500G to T2600G models). Only the addresses you add can then reach the switch, so also add your own computer for **HTTP**/**HTTPS** before turning it on.
-4. In «Add device», fill in its address and the read-only user, then press «Test». If the switch's v3 user uses DES, set its v3 privacy to **des** there.
+4. In «Add device», fill in its address and the read-only user, then press «Test connection». If the switch's v3 user uses DES, set its v3 privacy to **des** there.
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts. Privacy is AES 128 unless you set **des** for that switch; Tonatiuh never falls back to DES on its own. DES is weak, but still better than v2c's clear text, and Tonatiuh says so on that device. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
 
@@ -70,7 +70,10 @@ The Omada controller: the software controller, an OC hardware controller or a ga
 
 1. In the controller, create an Open API credential with client credentials and the Viewer role. In **Global View**, go to **Settings → Platform Integration → Open API** and click **Add New Credential**: mode **Client**, role **Viewer**, and in **Site Privileges** only the sites you want Tonatiuh to read (per TP-Link docs for Omada Controller 6.4 and later).
 2. Write down the **Client Secret** right away: it is shown once, in the pop-up after the credential is created, and cannot be seen again. Then click **View** under **Action** for the credential to see the **Client ID** and the controller's **Omada ID** (per TP-Link docs for Omada Controller 6.4 and later). Keep the secret like a password.
-3. In «Add device», fill in its address and the read-only user, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it.
+3. In «Add device», fill in its address (for example `https://192.0.2.10:8043`), the Omada ID, the Client ID and the Client Secret, leave the fingerprint empty and press «Test connection».
+4. The first «Test connection» reads nothing: it shows the fingerprint (SHA-256) of the certificate the controller presented. Check it against the controller's certificate in your browser, paste it in the fingerprint field and press «Test connection» again. From then on Tonatiuh only talks to a controller with that certificate; if the certificate changes, reading stops until you pin the new one.
+
+These steps follow TP-Link's docs for Omada Controller 6.4 and later; the lab ran Omada Network Application 6.3.0.112, so menu names may differ slightly on older versions.
 
 ### What you will see
 
@@ -80,7 +83,7 @@ The Omada controller: the software controller, an OC hardware controller or a ga
 ### What you won't see
 
 - The Viewer role still keeps one write: «statics», its own statistics view
-- Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)
+- Wi-Fi clients and radios: not verified on the vendor's software yet (nothing was adopted in the lab: a controller only knows the clients of the APs it manages)
 
 ### What the lab found
 

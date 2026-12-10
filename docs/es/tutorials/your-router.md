@@ -25,7 +25,7 @@ El caso más sencillo, y el que aceptan casi todos los módems de casa.
 
 1. En la página del módem, asegúrate de que UPnP esté activo ([guía de UPnP](../devices/other.md#upnp)).
 2. En «Agregar aparato», busca `UPnP` y elige la entrada de módems y routers con UPnP IGD.
-3. Presiona **Configurar la conexión**, escribe la dirección del módem (por ejemplo `192.0.2.1`) y presiona **«Probar»**.
+3. Presiona **Configurar la conexión**, escribe la dirección del módem (por ejemplo `192.0.2.1`) y presiona **«Probar conexión»**.
 4. Guarda.
 
 ![La portada con la bajada y la subida de la WAN](../../img/tutorials/es/your-router-home.png)

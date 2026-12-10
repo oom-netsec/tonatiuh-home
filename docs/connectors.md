@@ -186,7 +186,7 @@ People find a connector through the device they own. `contract/devices.yaml` is 
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test”"
 ```
 
 - **`models`**: glob patterns, case-insensitive; the first entry that matches is shown.

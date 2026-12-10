@@ -24,7 +24,7 @@ Follow your guide. The idea is always the same: a user that can watch live video
 
 1. In «Add device», search for your camera's brand or `ONVIF` and pick it.
 2. Fill in the camera's address (for example `192.0.2.20`), or its RTSP address for a plain RTSP camera.
-3. Press **«Test»** with the camera's user and password. Tonatiuh reads the camera once; this password is only for the test and is not saved.
+3. Press **«Test»** with the camera's user and password. Tonatiuh reads the camera once; this password is only for the test and is not saved. Only ONVIF cameras (Hikvision included) and plain RTSP cameras can be tested before adding; Tapo cameras and Dahua DVRs cannot.
 4. Save, then open the camera's page and type its password there, once. It is stored encrypted and never shown again.
 
 ![The Cameras screen with the demo cameras](../img/tutorials/en/camera-cameras.png)

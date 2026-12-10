@@ -186,7 +186,7 @@ La gente llega a un conector por el aparato que tiene. `contract/devices.yaml` e
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test”"
 ```
 
 - **`models`**: patrones glob, sin distinguir mayúsculas; se muestra la primera entrada que coincide.

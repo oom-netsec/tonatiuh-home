@@ -18,7 +18,7 @@ OPNsense no tiene un interruptor de «solo lectura»: sus privilegios son por p�
    - **Status: Interfaces** (`page-status-interfaces`): las interfaces y su estado;
    - el privilegio de DNS/DHCP de **Dnsmasq** (`page-services-dnsforwarder`): los arrendamientos DHCP.
 3. Guarda y, en el mismo usuario, en **API keys**, crea una llave. OPNsense baja un archivo chico con la llave y su secreto; guárdalo como una contraseña y borra el archivo cuando Tonatiuh ya los tenga (ruta de menú todavía sin confirmar en un firmware concreto).
-4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura (la llave y su secreto) y presiona «Probar». Por https, con la huella fijada lee; sin ella no lee nada y «Probar» muestra la huella del certificado que vio para que la fijes.
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura (la llave y su secreto) y presiona «Probar conexión». Por https, con la huella fijada lee; sin ella no lee nada y «Probar conexión» muestra la huella del certificado que vio para que la fijes.
 
 **Sábelo antes de hacerlo:** no hay privilegio solo de arrendamientos. El de Dnsmasq es el único que cubre los arrendamientos DHCP, y también deja a esa llave cambiar los ajustes de Dnsmasq. Tonatiuh solo lee con ella, pero quien tenga la llave podría cambiar Dnsmasq. Todo lo demás se le niega a esta llave.
 

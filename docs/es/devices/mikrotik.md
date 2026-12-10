@@ -7,7 +7,7 @@
 
 RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector **mikrotik** por la API REST de RouterOS (https).
 
-**Verificado:** en el software del fabricante: RouterOS 7.25.3 (CHR, en una VM), Tonatiuh 0.4. El conector lo leyó en vivo en el laboratorio con el grupo de solo lectura de abajo. Todavía no en un equipo real, y el Wi-Fi no está verificado (la VM no tiene radios).
+**Verificado:** en el software del fabricante: RouterOS 7.25.3 (CHR, en una VM), Tonatiuh 0.4. El conector lo leyó en vivo en el laboratorio con el grupo de solo lectura de abajo, por http simple en el servicio `www`. https en `www-ssl` (paso 2) es la configuración recomendada, pero no es lo que corrió el laboratorio. Todavía no en un equipo real, y el Wi-Fi no está verificado (la VM no tiene radios).
 
 ### Crea el usuario de solo lectura
 
@@ -29,7 +29,7 @@ RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector **mi
    /ip service set www-ssl certificate=router-https disabled=no
    ```
 
-3. En «Agregar aparato», escribe la dirección del router (por ejemplo `https://192.0.2.1`), el usuario de solo lectura `tonatiuh-ro` y su contraseña, y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
+3. En «Agregar aparato», escribe la dirección del router (por ejemplo `https://192.0.2.1`), el usuario de solo lectura `tonatiuh-ro` y su contraseña, y presiona «Probar conexión». «Probar conexión» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
 
 ### Lo que verás
 
@@ -44,7 +44,7 @@ RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector **mi
 
 ### Lo que encontró el laboratorio
 
-Con RouterOS 7.25.3 CHR (la imagen oficial de MikroTik) en una VM, un usuario en un grupo de solo lectura leyó `system/resource`, las interfaces y el arrendamiento DHCP de un cliente simulado por REST. Una escritura (agregar una dirección) fue rechazada con "not enough permissions", y una contraseña equivocada fue rechazada. El grupo necesita las tres políticas, `read,api,rest-api`: sin `api`, RouterOS 7.25.3 contesta 500 a todo el REST. CHR no tiene radios Wi-Fi en una VM, así que no se pudieron mostrar clientes Wi-Fi ni de CAPsMAN.
+Con RouterOS 7.25.3 CHR (la imagen oficial de MikroTik) en una VM, un usuario en un grupo de solo lectura leyó `system/resource`, las interfaces y el arrendamiento DHCP de un cliente simulado por REST, por http simple (el servicio `www`, no `www-ssl`). Una escritura (agregar una dirección) fue rechazada con "not enough permissions", y una contraseña equivocada fue rechazada. El grupo necesita las tres políticas, `read,api,rest-api`: sin `api`, RouterOS 7.25.3 contesta 500 a todo el REST. CHR no tiene radios Wi-Fi en una VM, así que no se pudieron mostrar clientes Wi-Fi ni de CAPsMAN.
 
 ## Reporta tu modelo
 

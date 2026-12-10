@@ -30,7 +30,7 @@ Do it on the switch, following your guide. In short ([the common setup](../devic
 
 1. In «Add device», search for your switch's brand or model and pick it.
 2. Press **Set up the connection**. Fill in the switch's address (for example `192.0.2.2`), the version (v3 or v2c) and the user's name and passwords (or the community).
-3. Press **«Test»**. If it fails with v3, check that authentication and privacy match what you set on the switch.
+3. Press **«Test connection»**. If it fails with v3, check that authentication and privacy match what you set on the switch.
 4. Save.
 
 ![The Switch screen with each port's link, speed and traffic](../img/tutorials/en/managed-switch-ports.png)

@@ -14,7 +14,7 @@ Una PC o un servidor de la casa le cuenta a Tonatiuh cómo está por medio de un
 **Nada que configurar para el broker.** El conector de agentes lee por omisión el broker que pone el instalador (`mosquitto:1883`). Solo lo cambias si usas tu propio broker.
 
 1. Enciende el conector «agent». No necesita campos.
-2. En la ficha de la PC, crea su credencial de agente (**Dar de alta el agente**). Pide el PIN. Tonatiuh muestra **una sola vez** el usuario, la contraseña y el tema del agente, con una configuración de ejemplo. Cópialos ya: Tonatiuh solo guarda una huella de la contraseña.
+2. En la ficha de la PC, crea su credencial de agente (**Dar de alta el agente**). Pide el PIN. Tonatiuh muestra el usuario, la contraseña y el tema del agente, con una configuración de ejemplo. La contraseña se ve **una sola vez**: cópiala ya, Tonatiuh solo guarda una huella de ella. El usuario y el tema se pueden volver a ver en la ficha de la PC.
 3. En la PC, configura un agente con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883, con el certificado de la CA del broker), como explica [Agentes](../agentes.md), y arráncalo.
 4. En un minuto o dos la ficha de la PC muestra sus datos.
 

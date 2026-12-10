@@ -17,7 +17,7 @@ Los switches D-Link, Zyxel y HPE Aruba se leen con el conector **snmp**. Lee tab
    - acceso de **solo lectura** (una vista de lectura, sin vista de escritura).
 2. Solo si el switch no tiene v3: usa **v2c** con una comunidad de solo lectura (`<una comunidad larga y aleatoria>`, nunca `public`). Viaja en texto claro, y Tonatiuh marca ese switch con ese aviso.
 3. Permite SNMP solo desde la dirección de Tonatiuh (suele llamarse equipos de confianza o lista de acceso) (ruta de menú todavía sin confirmar en un firmware concreto).
-4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».
 
 Sus datos aparecen en las pantallas de **Switch** y **Energía**, como cualquier otro switch.
 
@@ -61,7 +61,7 @@ Módems y routers con **UPnP IGD** (Internet Gateway Device), con el conector **
 Las preguntas de estado de UPnP no piden usuario, así que no hay usuario de solo lectura que crear.
 
 1. Asegúrate de que UPnP esté activo en el módem.
-2. En «Agregar aparato», escribe la dirección del módem (por ejemplo `192.0.2.1`) y presiona «Probar».
+2. En «Agregar aparato», escribe la dirección del módem (por ejemplo `192.0.2.1`) y presiona «Probar conexión».
 
 UPnP también deja que los programas de tu red abran puertos en el módem. Tonatiuh nunca pide eso, solo lee. Si prefieres UPnP apagado, Tonatiuh no puede leer el módem por esta vía.
 

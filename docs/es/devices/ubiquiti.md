@@ -15,7 +15,7 @@ UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dr
 
 1. Crea un usuario local con el rol «View Only». En UniFi Network, en los ajustes de administradores y usuarios, agrega un administrador `tonatiuh-ro`, limítalo a **acceso local** (no una cuenta de la nube de Ubiquiti), dale el rol **View Only** y ponle `<una contraseña larga y aleatoria>` (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Si tienes varios sitios, anota el nombre del sitio que Tonatiuh debe leer.
-3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
+3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión». «Probar conexión» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
 
 ### Lo que verás
 
@@ -24,7 +24,7 @@ UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dr
 
 ### Lo que no verás
 
-- Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)
+- Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (en el laboratorio no había nada adoptado: un controlador solo conoce los clientes de los APs que administra)
 - Instalaciones de Ubiquiti solo en la nube (sin consola local)
 
 ### Lo que encontró el laboratorio
@@ -43,7 +43,7 @@ EdgeSwitch y otros switches Ubiquiti sueltos (ES-…, EdgeSwitch…, USW-…). L
 1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En un EdgeSwitch, los ajustes de SNMP están en la página web o en la CLI: crea un usuario `tonatiuh-ro` con autenticación SHA y cifrado AES, en un grupo o vista que solo pueda leer (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
 3. Permítelo solo desde la dirección de Tonatiuh.
-4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128, o DES si pones **des** para un switch que no ofrece AES (Tonatiuh nunca cae a DES por su cuenta). Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
 

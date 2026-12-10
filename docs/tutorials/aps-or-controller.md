@@ -23,7 +23,7 @@ Controllers ask for two things: a read-only user and, because they use https, th
 1. On the controller, create the read-only user as its guide says (for the EWC: a privilege-1 user for RESTCONF, [EWC guide](../devices/cisco.md#ewc)).
 2. Copy the controller's certificate fingerprint (its guide says where).
 3. In «Add device», pick your controller, press **Set up the connection**, and fill in its address, the fingerprint and the user.
-4. Press **«Test»**, then save.
+4. Press **«Test connection»**, then save.
 
 ![Wi-Fi: how many clients each access point has, and their signal](../img/tutorials/en/aps-or-controller-wifi.png)
 

@@ -23,7 +23,7 @@ Los controladores piden dos cosas: un usuario de solo lectura y, como usan https
 1. En el controlador, crea el usuario de solo lectura como dice su guía (para el EWC: un usuario de privilegio 1 para RESTCONF, [guía del EWC](../devices/cisco.md#ewc)).
 2. Copia la huella del certificado del controlador (su guía dice dónde).
 3. En «Agregar aparato», elige tu controlador, presiona **Configurar la conexión** y escribe su dirección, la huella y el usuario.
-4. Presiona **«Probar»** y guarda.
+4. Presiona **«Probar conexión»** y guarda.
 
 ![Wi-Fi: cuántos clientes tiene cada punto de acceso, y su señal](../../img/tutorials/es/aps-or-controller-wifi.png)
 

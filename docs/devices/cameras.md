@@ -7,7 +7,7 @@ Tonatiuh shows your cameras' live video under **Cameras**. It only watches:
 - It never moves a camera, changes its settings, creates or changes users on it, restarts it or updates it.
 - It only talks to the camera's private address on your home network, on its video ports.
 - The camera's password is typed once, on the camera's page in Tonatiuh. It is stored encrypted, sent nowhere else and never shown again.
-- Before adding a camera you can test it: Tonatiuh reads it once with a password typed only for the test, which is not saved.
+- Before adding an ONVIF camera (Hikvision included) or a plain RTSP camera you can test it: Tonatiuh reads it once with a password typed only for the test, which is not saved. Tapo cameras and Dahua DVRs cannot be tested before adding.
 - Video stays off until you tap a camera or **Turn them all on**, to spare the network and the server.
 
 Today Tonatiuh picks each camera's lowest-resolution stream (for example Tapo's `stream2` or Dahua's subtype 1). Which stream is best by default has not been checked on a camera in a real home yet.
@@ -52,7 +52,7 @@ Hikvision cameras and NVRs (models DS-…). Tonatiuh reads them with the **onvif
 
 **Turn on ONVIF and create an ONVIF user.**
 
-1. In the camera's web page, go to **Configuration → Network → Advanced Settings → Integration Protocol** (menu path not yet confirmed against a specific firmware). Older firmware may have no separate ONVIF users, with ONVIF using the camera's own user and password (not yet confirmed).
+1. In the camera's web page, go to **Configuration → Network → Advanced Settings → Integration Protocol** (menu path not yet confirmed against a specific firmware). Recent web interfaces put it under **Maintenance → System Service → ONVIF** instead (menu path not yet confirmed against a specific firmware). Older firmware may have no separate ONVIF users, with ONVIF using the camera's own user and password (not yet confirmed).
 2. Turn on **ONVIF** (Open Network Video Interface).
 3. Add an ONVIF user, for example `tonatiuh-ro`, with the **Media user** level. It can watch the live video and read the camera's settings, but not change them (not yet confirmed).
 4. In Tonatiuh, add the camera with that user.

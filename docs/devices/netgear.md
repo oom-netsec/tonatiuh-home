@@ -15,7 +15,7 @@ Smart and managed switches (GS7…, GS3…, GS5…, GS1…T…, GC…, M4…, MS
 1. Turn on SNMP v3 with a read-only user (authPriv). The SNMP settings are usually under **System → SNMP** in the web page (menu path not yet confirmed against a specific firmware). Pick authentication SHA and privacy AES if the switch offers them. On some models SNMPv3 is tied to an existing account instead of a separate user: then use the switch's read-only (guest) account if it has one, never the admin account (not yet confirmed).
 2. Only if the switch has no v3, or v3 only works with the admin account: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
 3. Allow it only from Tonatiuh's address (the community's allowed host or the management access list) (menu path not yet confirmed against a specific firmware).
-4. In «Add device», fill in its address and the read-only user, then press «Test».
+4. In «Add device», fill in its address and the read-only user, then press «Test connection».
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128, or DES if you set **des** for a switch that offers no AES (Tonatiuh never falls back to DES on its own). Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
 
@@ -64,8 +64,11 @@ Nighthawk and Orbi routers (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…)
 
 These routers have no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh never changes a setting through it, and keeps it encrypted in its store.
 
+> **Over http, the router's admin password travels unencrypted.** The SOAP interface sends the username and password in every login. On `http://` (port 5000 or 80), anyone who can watch your home network can read the full admin password of your router, at every login. Use https when your router offers it; Tonatiuh says so on the device when it reads over http.
+
 1. Have the router's admin password at hand.
-2. In «Add device», fill in its address and the admin password, then press «Test». The password is used only to read.
+2. In «Add device», fill in its address. Prefer https on port 5555, for example `https://192.0.2.1:5555`, if your router has it (which models have port 5555 is not yet confirmed). Only if it does not, use `http://192.0.2.1:5000`, knowing the password crosses the network unencrypted.
+3. Fill in the admin password and press «Test connection». Over https, the first «Test connection» reads nothing and shows the fingerprint (SHA-256) of the router's certificate: check it, paste it in the fingerprint field and press «Test connection» again. From then on Tonatiuh only talks to a router with that certificate. The password is used only to read.
 
 ### What you will see
 
@@ -76,6 +79,7 @@ These routers have no read-only user, so the least-privilege option is the admin
 
 - Which models and firmware answer: it changes with each one
 - It has no read-only user: the admin password is used, and only to read
+- Over http, that admin password travels unencrypted at every login
 
 ## Report your model
 

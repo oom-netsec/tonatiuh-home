@@ -21,7 +21,7 @@ Tonatiuh never connects to the PC. The broker enforces this: each agent's user c
 ## Registering it
 
 1. In Tonatiuh, on the device's page, register its agent. It asks for the PIN.
-2. Tonatiuh shows **only once** the username (`agente-` plus 32 hex digits), the password and the topic. Keep them: Tonatiuh stores only the password's hash.
+2. Tonatiuh shows the username (`agente-` plus 32 hex digits), the password and the topic. The password is shown **only once**: keep it, Tonatiuh stores only its hash. The username and the topic can be seen again on the device's page.
 3. **Rotate** issues a new password and the old one stops working. **Revoke** removes the credential. Both ask for the PIN.
 
 A credential belongs to a single device. Tonatiuh accepts up to 24 agents. The username keeps its `agente-` prefix: it is a credential, so it was not renamed in 0.4.
@@ -37,11 +37,20 @@ Tonatiuh reads agents with its `agent` connector. It needs no settings: since 0.
 | Protocol | MQTT (3.1.1 or 5) |
 | Server | Tonatiuh's IP or name on the home network (for example `tonatiuh.local`) |
 | Port | 8883, with TLS |
-| Certificate | The agent checks the broker's certificate against Tonatiuh's MQTT CA (`ca.crt`, in the installation's `mqtt` folder; see the installation guide). That CA doesn't change when the broker's certificate is renewed |
+| Certificate | The agent checks the broker's certificate against Tonatiuh's MQTT CA (`/opt/tonatiuh/mqtt/ca.crt`; see [Getting the CA](#getting-the-ca)). That CA doesn't change when the broker's certificate is renewed |
 | Username and password | The ones registration gave you |
 | Topic | `tonatiuh/agent/<username>/state` (protocol v2) |
 | QoS | 0 |
 | Retained | No: an old status isn't replayed when someone reconnects |
+
+### Getting the CA
+
+The broker's CA is `ca.crt` in the installation's `mqtt` folder: `/opt/tonatiuh/mqtt/ca.crt` (or `<DIR>/mqtt/ca.crt` if you installed with `--root DIR`). The folder is readable only by root, so:
+
+1. On the Tonatiuh machine, show it: `sudo cat /opt/tonatiuh/mqtt/ca.crt`.
+2. On the PC, save that text, from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----` included, as `/etc/tonatiuh-agent/ca.crt` (the path the example below uses).
+
+A certificate is public, so copying it is safe. Never copy `ca.key`, next to it: that is the CA's private key and it never leaves the Tonatiuh machine.
 
 ## The message
 

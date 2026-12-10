@@ -24,7 +24,7 @@ Catalyst switches with IOS or IOS XE (Catalyst, WS-C, C9200, C9300, IE). They ar
 
    The group has a `read` view and no `write` view, so the user can only read. The access list lets only Tonatiuh's address use it. Use SHA for authentication and AES 128 for privacy, with passwords of at least 8 characters: that is what the cisco-ios connector speaks.
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). The cisco-ios connector speaks only SNMPv3, so a v2c switch is added as a generic SNMP switch (see [Small Business](#small-business)), and you lose what only the Cisco connector reads (CDP neighbours and backups).
-3. In «Add device», fill in its address and the read-only user, then press «Test».
+3. In «Add device», fill in its address and the read-only user, then press «Test connection».
 
 Configuration backups are a write-side task: the executor asks the switch to copy its configuration to a single-use TFTP, with its own separate user. The read-only user above cannot do it.
 
@@ -52,7 +52,7 @@ Cisco Small Business and CBS switches (SG, CBS). They are read by the generic **
 1. Turn on SNMP v3 with a read-only user (authPriv). In the web page: create a view that includes everything in **SNMP → Views**, a group in **SNMP → Groups** with that view as **Read** only (no Write, no Notify) and security level **Authentication and Privacy**, then a user `tonatiuh-ro` in that group in **SNMP → Users** (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021). SNMP is off from the factory: turn on **SNMP Service** in **Security → TCP/UDP Services** (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021).
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
 3. Allow it only from Tonatiuh's address. For v3, use an access profile in **Security → Mgmt Access Method → Access Profiles** with a rule in **Profile Rules** that permits SNMP from Tonatiuh's address; anything an active profile does not match is dropped, so add a rule for your own computer's web access first. For a v2c community, set its **SNMP Management Station** to **User Defined** with Tonatiuh's address (per Cisco docs for the Cisco Business 350 Series, administration guide updated December 2021).
-4. In «Add device», fill in its address and the read-only user, then press «Test».
+4. In «Add device», fill in its address and the read-only user, then press «Test connection».
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128, or DES if you set **des** for a switch that offers no AES (Tonatiuh never falls back to DES on its own). Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
 
@@ -94,7 +94,7 @@ The Catalyst 9800 embedded wireless controller (C9800, EWC, C91xxAXI access poin
    openssl s_client -connect 192.0.2.3:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
    ```
 
-3. In «Add device», fill in its address and the read-only user, then press «Test». The RESTCONF address looks like `https://192.0.2.3/restconf/data/`.
+3. In «Add device», fill in its address and the read-only user, then press «Test connection». The RESTCONF address looks like `https://192.0.2.3/restconf/data/`.
 
 ### What you see
 

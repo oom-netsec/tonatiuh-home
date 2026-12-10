@@ -24,7 +24,7 @@ Sigue tu guía. La idea siempre es la misma: un usuario que pueda ver el video e
 
 1. En «Agregar aparato», busca la marca de tu cámara o `ONVIF` y elígela.
 2. Escribe la dirección de la cámara (por ejemplo `192.0.2.20`), o su dirección RTSP si es una cámara RTSP simple.
-3. Presiona **«Probar»** con el usuario y la contraseña de la cámara. Tonatiuh lee la cámara una vez; esta contraseña es solo para la prueba y no se guarda.
+3. Presiona **«Probar»** con el usuario y la contraseña de la cámara. Tonatiuh lee la cámara una vez; esta contraseña es solo para la prueba y no se guarda. Solo las cámaras ONVIF (Hikvision incluida) y las cámaras RTSP simples se pueden probar antes de agregarlas; las cámaras Tapo y los DVR Dahua no.
 4. Guarda, abre la ficha de la cámara y escribe ahí su contraseña, una vez. Se guarda cifrada y no se vuelve a mostrar.
 
 ![La pantalla Cámaras con las cámaras de demostración](../../img/tutorials/es/camera-cameras.png)

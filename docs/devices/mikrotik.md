@@ -6,7 +6,7 @@
 
 RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the **mikrotik** connector over RouterOS's REST API (https).
 
-**Verified:** on the vendor's software: RouterOS 7.25.3 (CHR, in a VM), Tonatiuh 0.4. The connector read it live in the lab with the read-only group below. Not yet on real hardware, and Wi-Fi is not verified (the VM has no radios).
+**Verified:** on the vendor's software: RouterOS 7.25.3 (CHR, in a VM), Tonatiuh 0.4. The connector read it live in the lab with the read-only group below, over plain http on the `www` service. https on `www-ssl` (step 2) is the recommended setup, but it is not what the lab ran. Not yet on real hardware, and Wi-Fi is not verified (the VM has no radios).
 
 ### Create the read-only user
 
@@ -28,7 +28,7 @@ RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the 
    /ip service set www-ssl certificate=router-https disabled=no
    ```
 
-3. In «Add device», fill in the router's address (for example `https://192.0.2.1`), the read-only user `tonatiuh-ro` and its password, then press «Test». «Test» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.
+3. In «Add device», fill in the router's address (for example `https://192.0.2.1`), the read-only user `tonatiuh-ro` and its password, then press «Test connection». «Test connection» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.
 
 ### What you see
 
@@ -43,7 +43,7 @@ RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the 
 
 ### What the lab found
 
-On RouterOS 7.25.3 CHR (MikroTik's official image) in a VM, a user in a read-only group read `system/resource`, the interfaces and the DHCP lease of a simulated client over REST. A write (adding an address) was refused with "not enough permissions", and a wrong password was refused. The group needs all three policies, `read,api,rest-api`: without `api`, RouterOS 7.25.3 answers 500 to every REST request. CHR has no Wi-Fi radios in a VM, so Wi-Fi and CAPsMAN clients could not be shown.
+On RouterOS 7.25.3 CHR (MikroTik's official image) in a VM, a user in a read-only group read `system/resource`, the interfaces and the DHCP lease of a simulated client over REST, on plain http (the `www` service, not `www-ssl`). A write (adding an address) was refused with "not enough permissions", and a wrong password was refused. The group needs all three policies, `read,api,rest-api`: without `api`, RouterOS 7.25.3 answers 500 to every REST request. CHR has no Wi-Fi radios in a VM, so Wi-Fi and CAPsMAN clients could not be shown.
 
 ## Report your model
 

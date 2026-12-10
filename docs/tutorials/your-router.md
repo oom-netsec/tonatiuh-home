@@ -25,7 +25,7 @@ The simplest case, and the one most home modems support.
 
 1. In the modem's page, make sure UPnP is on ([UPnP guide](../devices/other.md#upnp)).
 2. In «Add device», search for `UPnP` and pick **Modems and routers with UPnP IGD**.
-3. Press **Set up the connection**, fill in the modem's address (for example `192.0.2.1`) and press **«Test»**.
+3. Press **Set up the connection**, fill in the modem's address (for example `192.0.2.1`) and press **«Test connection»**.
 4. Save.
 
 ![The home page with the WAN's download and upload](../img/tutorials/en/your-router-home.png)

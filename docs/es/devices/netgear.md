@@ -16,7 +16,7 @@ Switches inteligentes y administrables (GS7…, GS3…, GS5…, GS1…T…, GC�
 1. Activa SNMP v3 con un usuario de solo lectura (authPriv). Los ajustes de SNMP suelen estar en **System → SNMP** en la página web (ruta de menú todavía sin confirmar en un firmware concreto). Elige autenticación SHA y privacidad AES si el switch las ofrece. En algunos modelos SNMPv3 va atado a una cuenta existente en vez de a un usuario aparte: entonces usa la cuenta de solo lectura (invitado) del switch si la tiene, nunca la de administrador (todavía sin confirmar).
 2. Solo si el switch no tiene v3, o v3 solo funciona con la cuenta de administrador: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
 3. Permítelo solo desde la dirección de Tonatiuh (el equipo permitido de la comunidad o la lista de acceso de administración) (ruta de menú todavía sin confirmar en un firmware concreto).
-4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128, o DES si pones **des** para un switch que no ofrece AES (Tonatiuh nunca cae a DES por su cuenta). Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
 
@@ -65,8 +65,11 @@ Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). 
 
 Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambia un ajuste con ella, y la guarda cifrada en su almacén.
 
+> **Por http, la contraseña de administrador del router viaja sin cifrar.** La interfaz SOAP manda el usuario y la contraseña en cada inicio de sesión. Con `http://` (puerto 5000 u 80), cualquiera que pueda observar la red de tu casa puede leer la contraseña completa de administrador de tu router, en cada inicio de sesión. Usa https si tu router lo ofrece; Tonatiuh lo avisa en el aparato cuando lee por http.
+
 1. Ten a la mano la contraseña de administrador del router.
-2. En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar». La contraseña se usa solo para leer.
+2. En «Agregar aparato», escribe su dirección. Prefiere https en el puerto 5555, por ejemplo `https://192.0.2.1:5555`, si tu router lo tiene (qué modelos tienen el puerto 5555 todavía está sin confirmar). Solo si no lo tiene, usa `http://192.0.2.1:5000`, sabiendo que la contraseña cruza la red sin cifrar.
+3. Escribe la contraseña de administrador y presiona «Probar conexión». Por https, el primer «Probar conexión» no lee nada y muestra la huella (SHA-256) del certificado del router: revísala, pégala en el campo de la huella y presiona «Probar conexión» otra vez. Desde entonces Tonatiuh solo habla con un router con ese certificado. La contraseña se usa solo para leer.
 
 ### Lo que verás
 
@@ -77,6 +80,7 @@ Estos routers no tienen usuario de solo lectura, así que la opción con menos p
 
 - Qué modelos y firmware responden: cambia con cada uno
 - No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer
+- Por http, esa contraseña de administrador viaja sin cifrar en cada inicio de sesión
 
 ## Reporta tu modelo
 

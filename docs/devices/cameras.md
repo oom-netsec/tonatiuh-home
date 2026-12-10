@@ -52,9 +52,9 @@ Hikvision cameras and NVRs (models DS-…). Tonatiuh reads them with the **onvif
 
 **Turn on ONVIF and create an ONVIF user.**
 
-1. In the camera's web page, go to **Configuration → Network → Advanced Settings → Integration Protocol** (per Hikvision docs for Hikvision network cameras, firmware V5.5.0 or later). Older firmware has no separate ONVIF users: ONVIF uses the camera's own user and password.
+1. In the camera's web page, go to **Configuration → Network → Advanced Settings → Integration Protocol** (menu path not yet confirmed against a specific firmware). Older firmware may have no separate ONVIF users, with ONVIF using the camera's own user and password (not yet confirmed).
 2. Turn on **ONVIF** (Open Network Video Interface).
-3. Add an ONVIF user, for example `tonatiuh-ro`, with the **Media user** level. It can watch the live video and read the camera's settings, but not change them (per Hikvision docs for Hikvision network cameras, firmware V5.5.0 or later).
+3. Add an ONVIF user, for example `tonatiuh-ro`, with the **Media user** level. It can watch the live video and read the camera's settings, but not change them (not yet confirmed).
 4. In Tonatiuh, add the camera with that user.
 
 | What you see | What you don't |

@@ -3,7 +3,7 @@
 # was tested was lost). With a fake repo: fake CI, build and matrix; only what rehearse.sh does with their results is tested.
 set -u
 # the maintainer's own blocklist (all.sh exports it) would win over the test's: the test uses only its own
-unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
+unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA TONATIUH_REPO_URL
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; failed=0
 r=$tmp/repo; mkdir -p "$r/release/ci" "$r/release/matrix" "$tmp/bin"
 cp "$R/release/rehearse.sh" "$R/release/env.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"
@@ -11,6 +11,7 @@ printf '#!/bin/sh\necho "$TONATIUH_BLOCKLIST" >"%s/list-seen"\nexit 0\n' "$tmp" 
 cat >"$r/release/build.sh" <<C
 #!/bin/sh
 NO_REPRO=$tmp/no-repro
+echo "\${TONATIUH_REPO_URL:-}" >"$tmp/url-seen"
 mkdir -p release/output && { echo package; [ ! -f "\$NO_REPRO" ] || pwd; } >release/output/tonatiuh-9.9.9.tar.gz && (cd release/output && sha256sum tonatiuh-9.9.9.tar.gz >tonatiuh-9.9.9.tar.gz.sha256)
 C
 chmod +x "$r"/release/*.sh "$r"/release/ci/*.sh "$r"/release/matrix/*.sh
@@ -21,8 +22,13 @@ git -C "$r" init -q; git -C "$r" add -A; git -C "$r" -c user.name=x -c user.emai
 if env -u TONATIUH_LISTA_NEGRA -u TONATIUH_BLOCKLIST PATH="$tmp/bin:$PATH" "$r/release/rehearse.sh" >"$tmp/s" 2>&1; then echo "  ✗ without the blacklist it should stop"; failed=1
 else grep -q 'TONATIUH_BLOCKLIST' "$tmp/s" && echo "  ✓ without the blacklist it stops" || { echo "  ✗ stopped for something else: $(tail -1 "$tmp/s")"; failed=1; }; fi
 echo "term" >"$tmp/blocklist"
+# a release is built with the public repository's URL (build.sh links it in; it never lives in the tree): without it, no rehearsal
+if TONATIUH_LISTA_NEGRA="$tmp/blocklist" PATH="$tmp/bin:$PATH" "$r/release/rehearse.sh" >"$tmp/s" 2>&1; then echo "  ✗ without TONATIUH_REPO_URL it should stop"; failed=1
+else grep -q 'TONATIUH_REPO_URL' "$tmp/s" && echo "  ✓ without TONATIUH_REPO_URL it stops" || { echo "  ✗ stopped for something else: $(tail -1 "$tmp/s")"; failed=1; }; fi
+export TONATIUH_REPO_URL=https://example.com/someone/tonatiuh/
 TONATIUH_LISTA_NEGRA="$tmp/blocklist" PATH="$tmp/bin:$PATH" "$r/release/rehearse.sh" >"$tmp/s" 2>&1 || { echo "  ✗ rehearsing failed: $(tail -2 "$tmp/s")"; exit 1; }
 [ "$(cat "$tmp/list-seen" 2>/dev/null)" = "$tmp/blocklist" ] && echo "  ✓ the CI gets the blacklist (through env -i)" || { echo "  ✗ the CI did not get the blacklist"; failed=1; }
+[ "$(cat "$tmp/url-seen" 2>/dev/null)" = "$TONATIUH_REPO_URL" ] && echo "  ✓ the build gets TONATIUH_REPO_URL (through env -i)" || { echo "  ✗ the build did not get TONATIUH_REPO_URL: $(cat "$tmp/url-seen" 2>/dev/null)"; failed=1; }
 c=$(git -C "$r" rev-parse HEAD)
 [ -f "$r/release/output/rehearsed-$c" ] && echo "  ✓ leaves the seal" || { echo "  ✗ no seal"; failed=1; }
 (cd "$r/release/output" && sha256sum -c tonatiuh-9.9.9.tar.gz.sha256 >/dev/null 2>&1) && echo "  ✓ and the package it tested, with its .sha256, next to the seal" || { echo "  ✗ the tested package is not next to the seal: $(ls "$r/release/output")"; failed=1; }

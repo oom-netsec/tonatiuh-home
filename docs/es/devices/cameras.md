@@ -1,0 +1,98 @@
+# Cámaras
+
+*English: [../../devices/cameras.md](../../devices/cameras.md)*
+
+Tonatiuh muestra el video en vivo de tus cámaras en **Cámaras**. Solo mira:
+
+- Nunca mueve una cámara, ni le cambia ajustes, ni le crea o cambia usuarios, ni la reinicia ni la actualiza.
+- Solo habla con la dirección privada de la cámara en tu red de casa, en sus puertos de video.
+- La contraseña de la cámara se escribe una vez, en su ficha de Tonatiuh. Se guarda cifrada, no va a ningún otro lado y no se vuelve a mostrar.
+- Antes de agregar una cámara puedes probarla: Tonatiuh la lee una vez con una contraseña escrita solo para la prueba, que no se guarda.
+- El video está apagado hasta que tocas una cámara o **Encender todas**, para cuidar la red y el servidor.
+
+Hoy Tonatiuh elige el flujo de menor resolución de cada cámara (por ejemplo `stream2` en Tapo o el subtipo 1 en Dahua). Cuál flujo conviene por omisión todavía no se ha revisado con una cámara en una casa real.
+
+**Verificado:** ninguna de las cámaras del catálogo está verificada todavía. «Agregar aparato» las muestra como «Sin verificar todavía».
+
+<a id="tapo"></a>
+## Tapo
+
+Cámaras TP-Link Tapo (modelos como Tapo C1xx, C2xx, C5xx). Tonatiuh las lee con el conector **tapo**, por RTSP.
+
+**Crea la cuenta de cámara.** Las Tapo tienen una cuenta aparte solo para su video; no es tu TP-Link ID.
+
+1. En la app Tapo, abre la cámara y entra a sus ajustes.
+2. En **Ajustes avanzados**, abre **Cuenta de cámara** y crea un usuario y una contraseña (`<una contraseña larga y aleatoria>`).
+3. En Tonatiuh, agrega la cámara con esa cuenta.
+
+Esta cuenta puede ver el video. Tapo no ofrece un nivel más bajo, y Tonatiuh solo la usa para mirar.
+
+| Lo que verás | Lo que no |
+|---|---|
+| El video en vivo, por RTSP | La versión (habría que abrirle sesión) |
+| Si responde | |
+
+<a id="dahua"></a>
+## Dahua
+
+DVR y NVR Dahua (modelos como DH-…, XVR…, NVR…, HCVR…). Tonatiuh los lee con el conector **dahua**, por RTSP, canales 1 a 32.
+
+**Crea un usuario solo con vista en vivo.**
+
+1. En la página web del DVR (o en su pantalla), abre las cuentas de usuario.
+2. Crea un usuario, por ejemplo `tonatiuh-ro`, con una contraseña larga y aleatoria.
+3. Dale solo **vista en vivo** de los canales que quieras ver. Deja sin marcar reproducción, ajustes, PTZ y todo lo demás.
+4. En Tonatiuh, agrega el DVR con ese usuario.
+
+| Lo que verás | Lo que no |
+|---|---|
+| El video en vivo de los canales 1 a 32, por RTSP | La versión (nadie ha visto lo que responde) |
+
+<a id="hikvision"></a>
+## Hikvision
+
+Cámaras y NVR Hikvision (modelos DS-…). Tonatiuh las lee con el conector **onvif**, así que también aplica la sección [ONVIF](#onvif).
+
+**Activa ONVIF y crea un usuario ONVIF.**
+
+1. En la página web de la cámara, busca los protocolos de integración (casi siempre en los ajustes avanzados de red).
+2. Activa **ONVIF** (Open Network Video Interface).
+3. Agrega un usuario ONVIF, por ejemplo `tonatiuh-ro`, con el nivel **«Media user»**. Puede ver video, no cambiar ajustes.
+4. En Tonatiuh, agrega la cámara con ese usuario.
+
+| Lo que verás | Lo que no |
+|---|---|
+| El video en vivo, por ONVIF | Los eventos de movimiento (pedirlos crea una suscripción en la cámara) |
+
+<a id="onvif"></a>
+## ONVIF
+
+Cualquier cámara con **ONVIF Profile S**. Tonatiuh la lee con el conector **onvif**. El descubrimiento encuentra solo las cámaras ONVIF de tu red (WS-Discovery, a lo más una pregunta por minuto) y solo las propone: nada se agrega hasta que tú lo agregas.
+
+**Crea un usuario ONVIF** con el nivel más bajo que muestre video (suele llamarse *user*, *viewer* o *media user*) y agrega la cámara en Tonatiuh con ese usuario.
+
+A una cámara ONVIF Tonatiuh solo le pide: su fecha y hora, su fabricante, modelo y versión, dónde está su servicio de medios, sus perfiles y la dirección de video de un perfil. Nunca toca PTZ, ajustes de imagen, grabaciones, eventos ni usuarios.
+
+| Lo que verás | Lo que no |
+|---|---|
+| La cámara, encontrada por WS-Discovery | Los eventos de movimiento (pedirlos crea una suscripción en la cámara) |
+| Su modelo, versión y video en vivo | Mover la cámara, el audio y los ajustes: no se tocan |
+
+Sin revisar todavía con una cámara real: si cada cámara pide el resumen WS-Security, el resumen HTTP o los dos.
+
+<a id="rtsp"></a>
+## RTSP
+
+Cualquier cámara que dé una dirección de video RTSP. Tonatiuh la lee con el conector **rtsp**. Al probar, solo le pregunta qué ofrece (RTSP `OPTIONS` y `DESCRIBE`); nunca le graba nada.
+
+1. Busca la dirección RTSP de la cámara en su manual. Se ve como `rtsp://192.0.2.20:554/<ruta del manual>`.
+2. Si la cámara te deja, crea un usuario que solo pueda ver y úsalo.
+3. Agrega la cámara en Tonatiuh con esa dirección.
+
+| Lo que verás | Lo que no |
+|---|---|
+| El video en vivo | Modelo y versión (RTSP no lo dice) |
+
+## Reporta tu modelo
+
+Si tu cámara funciona (o no), cuéntanos con el formulario **«Reporte de equipo»** en GitHub ([.github/ISSUE_TEMPLATE/device_report.yml](../../../.github/ISSUE_TEMPLATE/device_report.yml)). Di la marca, el modelo, la versión del firmware y lo que mostró Tonatiuh. **Nunca pegues direcciones IP, MAC, números de serie, contraseñas ni direcciones de video.**

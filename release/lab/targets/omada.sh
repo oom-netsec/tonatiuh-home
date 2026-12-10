@@ -52,9 +52,9 @@ up() {
 }
 
 smoke() {
-  local at sitio
+  local at site
   at=$(token "$OMADA_CLIENT_SECRET" | jq -er .result.accessToken) && pasa "the Open API client (Viewer role) gets a token" || falla "token" || return 1
-  sitio=$(openapi "$at" GET '/sites?page=1&pageSize=10' | jq -er '.result.data[] | select(.name == "lab-omada") | .siteId') &&
+  site=$(openapi "$at" GET '/sites?page=1&pageSize=10' | jq -er '.result.data[] | select(.name == "lab-omada") | .siteId') &&
     pasa "sites: the lab site is listed" || falla "sites" || return 1
   openapi "$at" GET "/sites/$site/clients?page=1&pageSize=10" | jq -e '.errorCode == 0' >/dev/null &&
     pasa "clients: the client list answers (empty: nothing adopted)" || falla "clients" || return 1

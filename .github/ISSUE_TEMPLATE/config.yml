@@ -1,3 +1,3 @@
-# Only the bug and feature forms. Security reports don't need a link here: with SECURITY.md in the repository and private
+# The bug, feature and device-report forms. Security reports don't need a link here: with SECURITY.md in the repository and private
 # vulnerability reporting enabled, GitHub itself adds "Report a security vulnerability" to this chooser, which opens a private report.
 blank_issues_enabled: false

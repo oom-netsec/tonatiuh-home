@@ -33,6 +33,10 @@ run "$tmp/does-not-exist" && fail "with an unreadable blocklist it should fail" 
 rm "$tmp/seals/rehearsed-abc"; run "$tmp/blocklist" && fail "with an unsealed package it should fail" || { grep -q 'not one sealed' "$tmp/out" && ok "an unsealed package: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree other; seal; run "$tmp/blocklist" && fail "with another package in the image it should fail" || { grep -q 'does not equal the sealed one' "$tmp/out" && ok "the image's package differs from the sealed one: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree; seal; run "$tmp/blocklist"; ! grep -q 'carries something from the laptop' "$tmp/out" && ok "the checked tree does not carry the mount's path (with the \$HOME)" || fail "copied with the mount's path: $(grep laptop "$tmp/out" | head -1)"
+# something from the blocklist in the image (0.4: the guardian's rule is «blocklist»; 0.3 called it «lista-negra»)
+tree; echo "Ciudad_Falsa" >"$tmp/tree/root/etc/hostname"; seal
+run "$tmp/blocklist" && fail "with the blocklist in the image it should fail" || { grep -q 'the guardian found: .*etc/hostname:1:blocklist' "$tmp/out" && ok "the blocklist in the image: red, and it says where" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree; seal
 # the old names (TONATIUH_PRUEBA, TONATIUH_SELLOS, TONATIUH_LISTA_NEGRA) still work
 env HOME="$tmp/home" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_PRUEBA=1 TONATIUH_SELLOS="$tmp/seals" TONATIUH_LISTA_NEGRA="$tmp/blocklist" \
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1 &&

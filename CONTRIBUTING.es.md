@@ -61,6 +61,21 @@ release/ci/release.sh    # shellcheck, las pruebas del instalador y la CLI, y to
 
 Cada cambio trae una prueba que falla sin él. Si arreglas una falla, agrega la prueba que la habría detectado.
 
+### Cómo se publica una versión (mantenedores)
+
+Dos valores nunca viven en el repositorio; cada mantenedor los guarda en una carpeta privada fuera de él:
+
+- `TONATIUH_BLOCKLIST`: el archivo con los datos personales que busca el guardián.
+- `TONATIUH_REPO_URL`: la URL del repositorio público, terminada en `/` (guardada como `repo-url.txt` junto a la lista negra). `build.sh` la enlaza en los binarios; de ella el núcleo saca los enlaces a las guías (`docsBase`) y el de «Reportar un aparato». Una versión se arma con ella: `rehearse.sh` se detiene sin ella y `build.sh` rechaza una mal formada. Las compilaciones de desarrollo y de CI van sin ella: esos enlaces simplemente no aparecen.
+
+En orden, con las dos exportadas (`export TONATIUH_REPO_URL="$(cat <carpeta privada>/repo-url.txt)"`):
+
+1. `release/rehearse.sh`: la CI, dos compilaciones que tienen que ser idénticas y la matriz; deja el sello y el paquete probado.
+2. `release/sd-image/build.sh`, y luego `sudo --preserve-env=TONATIUH_BLOCKLIST,TONATIUH_REPO_URL release/sd-image/check.sh <imagen> <paquete sellado>`.
+3. `release/sign.sh`.
+
+La URL es la única cadena de la lista negra que se permite en lo publicado, solo en binarios y solo exacta: `clean.sh` y el guardián quitan esa cadena exacta (con mayúsculas y todo) antes de buscar, así que cualquier otra cosa de la lista sigue en rojo.
+
 ## El guardián y gitleaks
 
 Tonatiuh corre en casas de personas, así que nada personal puede llegar a este repositorio: ni IPs ni MACs reales, nombres de redes, de personas o de aparatos, planos, llaves ni certificados. `release/guardian/guardian.sh` busca justo eso, y corre [gitleaks](https://github.com/gitleaks/gitleaks) (la versión fijada en `release/tools/fetch.sh`) para los secretos:

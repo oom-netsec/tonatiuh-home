@@ -137,7 +137,7 @@ test("texts: those in the examples exist, match their types and belong to a fiel
 
 test("texts: who carries them, always optional; not the audit log or the history", () => {
   const S = api.components.schemas, withTexts = Object.keys(S).filter((k) => JSON.stringify(S[k]).includes("schemas/Texts"));
-  assert.deepEqual(withTexts.sort(), ["AvailableAction", "ActionState", "Ap", "Address", "Error", "SearchMatch", "Finding", "Incident", "Interface", "Group", "Audit", "WifiBlock", "WifiBlocks", "CanBlock", "Versions", "Connector", "TestResult", "WifiBlockChange", "TimelineChange", "Coverage", "ScheduledChangeRun", "ScheduledChange", "Report", "NoHistory", "Trend", "AuditFinding", "Plan", "PlanState", "PortTemplate", "PlanLine", "DryRunLine", "DryRun", "Pending", "Presence", "DeviceConfigBackups", "Task", "ImportedChange", "ImportWarning", "WifiClientDetail", "TplinkClient", "Source", "ConnectorType", "ConnectorField", "ConnectorTest"].sort());
+  assert.deepEqual(withTexts.sort(), ["AvailableAction", "ActionState", "Ap", "Address", "Error", "SearchMatch", "Finding", "Incident", "Interface", "Group", "Audit", "WifiBlock", "WifiBlocks", "CanBlock", "Versions", "Connector", "TestResult", "WifiBlockChange", "TimelineChange", "Coverage", "ScheduledChangeRun", "ScheduledChange", "Report", "NoHistory", "Trend", "AuditFinding", "Plan", "PlanState", "PortTemplate", "PlanLine", "DryRunLine", "DryRun", "Pending", "Presence", "DeviceConfigBackups", "Task", "ImportedChange", "ImportWarning", "WifiClientDetail", "TplinkClient", "Source", "ConnectorType", "ConnectorField", "ConnectorTest", "SupportedDevice"].sort());
   for (const k of withTexts) assert.ok(!S[k].required.includes("texts"), k);
   for (const k of ["Preferences", "WallKey"]) { assert.deepEqual(S[k].properties.language.enum, ["es", "en"]); assert.ok(!S[k].required.includes("language"), k); }
   for (const id of ["guides", "exportFloorPlan", "exportFloorPlans"]) assert.equal(byId[id].params.find((p) => p.name === "language")?.required, false, id);
@@ -342,7 +342,7 @@ test("connectors: a closed list; each source from one only, what they write with
     for (const f of x.sources) (bySource[f] ??= []).push(k);
   }
   for (const [f, from] of Object.entries(bySource)) assert.ok(from.length === 1 || (f === "cameras" && from.join() === "tapo,dahua,onvif,rtsp,discovery"), `${f}: ${from}`);
-  assert.deepEqual(Object.keys(bySource).sort(), ["agents", "bambu", "cameras", "computer", "usage", "ewc", "host", "printer", "internet", "observed", "probes", "switch", "syslog", "tplink", "neighbors", "speedtest"].sort());
+  assert.deepEqual(Object.keys(bySource).sort(), ["agents", "bambu", "cameras", "computer", "usage", "ewc", "host", "printer", "internet", "observed", "probes", "switch", "syslog", "tplink", "neighbors", "speedtest", "snmp", "openwrt", "mikrotik"].sort());
   assert.ok(Object.keys(es).filter((k) => k.startsWith("connector.unknowns.")).every((k) => { const [, , q, i] = k.split("."); return Object.keys(c.connectors).some((k) => textKey(k) === q && c.connectors[k].unknowns[i] !== undefined); }), "no texts left over");
   assert.ok(!JSON.stringify(c).match(/\b\d{1,3}(\.\d{1,3}){3}\b/), "no addresses");
   assert.ok(!ops.some((o) => o.path.startsWith("/settings/connectors") && o.method !== "get"), "not configured through the API");

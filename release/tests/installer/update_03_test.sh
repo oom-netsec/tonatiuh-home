@@ -30,9 +30,14 @@ for x in datos:data ajustes:settings almacen:store secretos:secrets ancla:anchor
 for x in nucleo:core recolector:collector ejecutor:executor descubridor:discovery; do
   [ ! -e "config/${x%%:*}.json" ] || mv "config/${x%%:*}.json" "config/${x#*:}.json"
   [ ! -e "secrets/${x%%:*}" ] || mv "secrets/${x%%:*}" "secrets/${x#*:}"; done
+for x in core/llave-recolector:core/collector-key core/llave-ejecutor:core/executor-key collector/llave-nucleo:collector/core-key \
+  executor/llave-nucleo:executor/core-key collector/recolector.env:collector/collector.env executor/ejecutor.env:executor/executor.env \
+  executor/protegidos.json:executor/protected.json go2rtc/camaras.yaml:go2rtc/cameras.yaml; do
+  [ ! -e "secrets/${x%%:*}" ] || mv "secrets/${x%%:*}" "secrets/${x#*:}"; done
+for f in passwd acl; do [ ! -e "agents/agentes.$f" ] || mv "agents/agentes.$f" "agents/agents.$f"; done
 [ ! -e data/primer-arranque.txt ] || mv data/primer-arranque.txt data/first-run.txt
 sed -i 's/"escucha"/"listen"/' config/core.json
-echo upgraded >>"$r/.upgraded"
+echo upgraded >>"$r.upgraded"   # next to the root, not in it: uninstall must find the root empty
 EOF
   chmod +x "$STATE/upgrade.sh"; }
 upgrade_fails() { printf '#!/bin/sh\necho "upgrade: settings/connectors.json: unknown connector «x»" >&2\nexit 1\n' >"$STATE/upgrade.sh"; chmod +x "$STATE/upgrade.sh"; }
@@ -50,7 +55,7 @@ install_03 || exit 1
 upgrade_ok; : >"$LOG"
 s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
 [ "$rc" = 0 ] && ok "the 0.3 CLI's «actualizar» hands over to 0.4's «update», which finishes" || fail "update failed ($rc): $s"
-grep -q "upgraded" "$ROOT/.upgraded" 2>/dev/null && grep -qE "docker run --rm --network none --user 0 .*-v $ROOT:/host:z .*tonatiuh-product/core:0.4.0 -upgrade /host" "$LOG" &&
+grep -q "upgraded" "$ROOT.upgraded" 2>/dev/null && grep -qE "docker run --rm --network none --user 0 .*-v $ROOT:/host:z .*tonatiuh-product/core:0.4.0 -upgrade /host" "$LOG" &&
   ok "core -upgrade /host ran from the 0.4 core image, without network" || fail "core -upgrade: $(grep -- '-upgrade' "$LOG")"
 n=$(grep -nE "compose .*(down|stop)" "$LOG" | head -1 | cut -d: -f1); u=$(grep -n -- '-upgrade /host' "$LOG" | head -1 | cut -d: -f1)
 [ -n "$n" ] && [ -n "$u" ] && [ "$n" -lt "$u" ] && ok "0.3 is stopped before anything is migrated" || fail "order: stop $n, upgrade $u"
@@ -74,6 +79,12 @@ grep -q '^docker rmi tonatiuh-producto/nucleo:0.3.1$' "$LOG" && ok "the 0.3 imag
 grep -q 'label=proyecto=tonatiuh-producto' "$LOG" && ok "and what is left with the 0.3 label (networks, volumes)" || fail "old label"
 s=$(env LANG=C sh "$ROOT/tonatiuh" status 2>&1); grep -q "Tonatiuh 0.4.0 in" <<<"$s" && ok "status: 0.4.0" || fail "status: $s"
 grep -q 'One-time code' <<<"$s" && grep -q 'QWERTY23' <<<"$s" && ok "the one-time code still shows (data/first-run.txt)" || fail "code: $s"
+# every file and folder the manifest names is there under that name (uninstall removes by the manifest: a stale name stays behind;
+# the matrix found config/*.json.instalado listed while the update had renamed them to config/*.json.installed)
+missing=$(sed -n 's/^  {"type": "\(file\|dir\)", "value": "\([^"]*\)"},$/\2/p' "$ROOT/install.json" | while read -r p; do [ -e "$p" ] || echo "$p"; done)
+[ -z "$missing" ] && ok "every file and folder in install.json exists under its 0.4 name" || fail "install.json names what is not there: $(tr '\n' ' ' <<<"$missing")"
+echo "delete data" >"$TONATIUH_TTY"; s=$(env LANG=C sh "$ROOT/tonatiuh" uninstall --yes --delete-data 2>&1)
+grep -q "Uninstalled, data included." <<<"$s" && [ ! -e "$ROOT" ] && ok "uninstalling the updated install leaves nothing" || fail "uninstall after the update: $(tail -3 <<<"$s" | tr "\n" " "); left: $(find "$ROOT" 2>/dev/null | head -5 | tr '\n' ' ')"
 
 # 2. core -upgrade fails: back to 0.3, with its data, exactly as it was
 install_03 || exit 1

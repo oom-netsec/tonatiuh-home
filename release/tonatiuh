@@ -1060,7 +1060,9 @@ manifest_03() {
     secrets/collector/llave-nucleo:secrets/collector/core-key secrets/executor/llave-nucleo:secrets/executor/core-key
     secrets/collector/recolector.env:secrets/collector/collector.env secrets/executor/ejecutor.env:secrets/executor/executor.env
     secrets/executor/protegidos.json:secrets/executor/protected.json secrets/go2rtc/camaras.yaml:secrets/go2rtc/cameras.yaml
-    agents/agentes.passwd:agents/agents.passwd agents/agentes.acl:agents/agents.acl" -v version="$1" '
+    agents/agentes.passwd:agents/agents.passwd agents/agentes.acl:agents/agents.acl
+    config/nucleo.json.instalado:config/core.json.installed config/recolector.json.instalado:config/collector.json.installed
+    config/ejecutor.json.instalado:config/executor.json.installed config/descubridor.json.instalado:config/discovery.json.installed" -v version="$1" '
     BEGIN { n = split(renames, d, /[ \n]+/)
       split("paquete:package arrastre:dependency imagen:image cortafuegos:firewall estado:state grupo:group politica:policy archivo:file limite:limit fin:done", t, " ")
       for (i in t) { split(t[i], x, ":"); types[x[1]] = x[2] } }

@@ -49,4 +49,16 @@ if env -u TONATIUH_TEST -u TONATIUH_PRIVATE_TERMS TONATIUH_PRUEBA=1 TONATIUH_PRI
 # the real terms: without the test flag, TONATIUH_PRIVATE_TERMS does not count and the real $HOME is searched
 fresh; echo "$HOME/algo" >"$d/x.txt"
 if env -u TONATIUH_TEST -u TONATIUH_PRUEBA "$R/release/clean.sh" "$d" >"$tmp/s" 2>&1; then bad "without the test flag it should search the real \$HOME"; else ok "without the test flag, TONATIUH_PRIVATE_TERMS does not count: it searches the real terms"; fi
+# the public repository's URL (build.sh links it into the binaries; its owner's handle may be one of the laptop's terms): with
+# TONATIUH_REPO_URL, exactly that string passes, in content and inside tars at any depth; nothing else does, nor another case
+url=https://example.com/fulano/tonatiuh/
+core() { printf 'ELF\0%s\0docs\0' "$1" >"$2"; }
+fresh; core "$url" "$d/core"; red "the repository URL without TONATIUH_REPO_URL"
+fresh; core "$url" "$d/core"; TONATIUH_REPO_URL=$url green "the repository URL, exactly, with TONATIUH_REPO_URL"
+fresh; core "$url" "$tmp/w/core"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$tmp/w/l.tar" core; gzip -n "$tmp/w/l.tar"
+  tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/images.tar" l.tar.gz; TONATIUH_REPO_URL=$url green "the repository URL inside tar → tar.gz → binary"
+fresh; core "$url" "$tmp/w/core"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/p.tar" core; TONATIUH_REPO_URL=$url green "the repository URL in a raw tar"
+fresh; core "$url and /home/fulano" "$d/core"; TONATIUH_REPO_URL=$url red "the repository URL plus \$HOME"
+fresh; core "https://example.com/FULANO/tonatiuh/" "$d/core"; TONATIUH_REPO_URL=$url red "the URL in another case"
+fresh; echo "fulano" >"$d/x.txt"; TONATIUH_REPO_URL=$url red "the user alone, with TONATIUH_REPO_URL"
 echo; [ "$failures" = 0 ] && echo "clean: all green" || echo "clean: $failures red"; exit "$failures"

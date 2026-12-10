@@ -5,9 +5,13 @@
 set -euo pipefail
 # clean environment: no variable of the caller trims or changes the rehearsal
 # (the blacklist goes through: the CI requires it, audit 0.3 G1)
-if [ "${REHEARSAL_CLEAN_ENV:-}" != "$$" ]; then exec env -i REHEARSAL_CLEAN_ENV="$$" HOME="${HOME:-}" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" TONATIUH_BLOCKLIST="${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}" bash "$(readlink -f "$0")" "$@"; fi
+if [ "${REHEARSAL_CLEAN_ENV:-}" != "$$" ]; then exec env -i REHEARSAL_CLEAN_ENV="$$" HOME="${HOME:-}" PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" TONATIUH_BLOCKLIST="${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}" TONATIUH_REPO_URL="${TONATIUH_REPO_URL:-}" bash "$(readlink -f "$0")" "$@"; fi
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
 export TONATIUH_BLOCKLIST
+# a release carries the public repository's URL (the core's guides and «Report a device» links); it never lives in the tree:
+# the maintainer keeps it next to the blocklist. build.sh checks its form
+[ -n "${TONATIUH_REPO_URL:-}" ] || { echo "missing TONATIUH_REPO_URL=<the public repository's URL, ending in />: a release is built with it" >&2; exit 1; }
+export TONATIUH_REPO_URL
 unset REHEARSAL_CLEAN_ENV
 ROOT=$(readlink -f "$(dirname "$(readlink -f "$0")")/.."); cd "$ROOT"
 # shellcheck source=env.sh

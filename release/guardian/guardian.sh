@@ -153,7 +153,12 @@ check() {
     if [ -s "$tmp/terms" ]; then
       tr '\n' '\0' <"$tmp/text" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiF -f "$tmp/terms" | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist" }'
       [ -s "$tmp/base64" ] && grep -rnIF "${excl[@]}" -f "$tmp/base64" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-base64" }'
-      comm -23 "$tmp/all" "$tmp/text" | while IFS= read -r f; do LC_ALL=C.UTF-8 grep -qaiF -f "$tmp/terms" "$f" && echo "$f:0:blocklist"; done
+      # in binaries, TONATIUH_REPO_URL (the public repository's URL, which build.sh links in) is cut out first: that exact string, case
+      # and all, may carry a term; nothing else may, and in text it is never allowed
+      comm -23 "$tmp/all" "$tmp/text" | while IFS= read -r f; do
+        if [ -n "${TONATIUH_REPO_URL:-}" ]; then python3 -I -c 'import os, sys; sys.stdout.buffer.write(open(sys.argv[1], "rb").read().replace(os.environb[b"TONATIUH_REPO_URL"], b""))' "$f"
+        else cat "$f"; fi | LC_ALL=C.UTF-8 grep -qaiF -f "$tmp/terms" && echo "$f:0:blocklist"
+      done
       LC_ALL=C.UTF-8 grep -iF -f "$tmp/terms" "$tmp/all" | sed 's/$/:0:blocklist-name/'
     fi
   ) | sed "s|^|$pre|" >>"$findings"

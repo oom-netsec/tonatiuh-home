@@ -1,0 +1,37 @@
+# Your router or modem
+
+*Español: [../es/tutorials/your-router.md](../es/tutorials/your-router.md)*
+
+The router is where the internet comes in. Even with nothing added, Tonatiuh measures whether there is internet and whose fault an outage was (**Operations → Health** and **Provider**). Adding the router adds what only it knows: its WAN traffic and, on some models, who is connected.
+
+## 1. Find your router's guide
+
+In «Add device», search for its brand or model. The entry links to its guide:
+
+| Your router | Guide | In 0.4 |
+|---|---|---|
+| Any modem with UPnP | [UPnP](../devices/other.md#upnp) | Available; verified on a home modem |
+| TP-Link Archer | [Archer](../devices/tp-link.md#archer) | Available; only the AXE75's page is known, and it has no read-only user (see the guide) |
+| OpenWrt, GL.iNet | [OpenWrt](../devices/openwrt.md#openwrt), [GL.iNet](../devices/openwrt.md#glinet) | Available; not verified on real hardware yet |
+| MikroTik | [RouterOS](../devices/mikrotik.md#routeros) | Available; not verified on real hardware yet |
+| OPNsense | [OPNsense](../devices/opnsense.md#opnsense) | Coming |
+| FRITZ!Box, provider routers with TR-064 | [FRITZ!Box](../devices/fritzbox.md#fritzbox), [TR-064](../devices/fritzbox.md#other-tr064) | Coming |
+| Netgear Nighthawk, Orbi | [Nighthawk and Orbi](../devices/netgear.md#nighthawk-orbi) | Coming |
+| eero, Google or Nest Wifi, Deco | [Cloud mesh](../devices/other.md#cloud-mesh), [Deco](../devices/tp-link.md#deco) | Discovery only |
+
+"Coming" means the connector is not in 0.4 yet: you can prepare the read-only user from the guide, but not set it up in Tonatiuh.
+
+## 2. Example: a modem with UPnP
+
+The simplest case, and the one most home modems support.
+
+1. In the modem's page, make sure UPnP is on ([UPnP guide](../devices/other.md#upnp)).
+2. In «Add device», search for `UPnP` and pick **Modems and routers with UPnP IGD**.
+3. Press **Set up the connection**, fill in the modem's address (for example `192.0.2.1`) and press **«Test»**.
+4. Save.
+
+<!-- screenshot: the home page with the WAN's download and upload filled in from the modem, demo data only -->
+
+Within a minute the home page shows how much is being downloaded and uploaded. UPnP does not list connected devices; for that, see [access points or a Wi-Fi controller](aps-or-controller.md) or a router whose connector reads clients.
+
+Next: [a managed switch](managed-switch.md).

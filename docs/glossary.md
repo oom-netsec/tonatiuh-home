@@ -7458,9 +7458,47 @@ Port names, AP names and device ids inside a key are data and stay as they are (
 | `internal/api/generador.yaml` | `internal/api/generator.yaml` |
 | embedded copies `conectores.yaml`, `etiquetas.yaml`, `plantillas.yaml`, `guias.json`/`guias.en.json` | `connectors.yaml`, `labels.yaml`, `templates.yaml`, `guides.json` (English) / `guides.es.json` |
 | — | new packages `internal/compat` (reads what 0.3 wrote) and `internal/upgrade` (the 0.3 → 0.4 update of the host root) |
-| — | new flag `core -upgrade <root>`: what `tonatiuh update` calls, services stopped, after its own backup |
+| — | new flag `core -upgrade <root>`: what `tonatiuh update` calls, services stopped, after its own backup: renames the host folders and files and rewrites their content (all or nothing), then migrates both databases |
 | export file `formato: 1` | `format: 2`; import still takes format 1 until 1.0 |
 | `Go file names` | translated like their package (`camaras13_test.go` → `cameras13_test.go`) |
+
+### release/ files and folders (drafted by Release)
+
+| Spanish | English |
+|---|---|
+| `release/construir.sh` | `release/build.sh` |
+| `release/ensayar.sh` | `release/rehearse.sh` (the "ensayo": build twice, matrix, seal) |
+| `release/entorno.sh` | `release/env.sh` |
+| `release/firma/` | `release/signing/` (decision «firma → signing») |
+| `release/firmar.sh` | `release/sign.sh` |
+| `release/instalar.sh` | `release/install.sh` |
+| `release/limpio.sh` | `release/clean.sh` |
+| `release/novedades.json` | `release/release-notes.json` (keys `versiones` → `versions`, `es`/`en` stay) |
+| `release/precomprimir.mjs` | `release/precompress.mjs` |
+| `release/renombrar_imagenes.py` | `release/rename_images.py` |
+| `release/sbom_fijo.py` | `release/sbom_pinned.py` |
+| `release/ci/presupuesto.mjs` | `release/ci/budget.mjs` |
+| `release/ci/secretos.sh` | `release/ci/secrets.sh` |
+| `release/ci/todo.sh` | `release/ci/all.sh` |
+| `release/contrato/` (cargar.mjs, contrato.test.mjs, generar.sh, simulador.mjs) | `release/contract/` (load.mjs, contract.test.mjs, generate.sh, simulator.mjs) |
+| `release/guardian/identidad.py` | `release/guardian/identity.py` |
+| `release/guardian/permitidos.txt` | `release/guardian/allowlist.txt` |
+| `release/herramientas/` (traer.sh, salud/) | `release/tools/` (fetch.sh, health/) |
+| `release/imagen-sd/` | `release/sd-image/` |
+| `imagen-sd/armar.sh`, `revisar.sh`, `primer-arranque.sh`, `sbom-para-guardian.py` | `build.sh`, `check.sh`, `first-run.sh`, `sbom-for-guardian.py` |
+| `tonatiuh-primer-arranque.service`, `tonatiuh-nota.service/.timer` | `tonatiuh-first-run.service`, `tonatiuh-notice.service/.timer` |
+| `release/imagenes/` | `release/images/` |
+| `imagenes/nucleo.Dockerfile`, `servicio.Dockerfile` | `core.Dockerfile`, `service.Dockerfile` |
+| `imagenes/puerta/` (instalar/estilo.css) | `images/edge/` (install/style.css) |
+| `imagenes/mosquitto/vigilante.sh` | `images/mosquitto/watcher.sh` |
+| `release/matriz/` | `release/matrix/` |
+| `matriz/celda.sh`, `celdas.txt`, `matriz.sh`, `traer.sh`, `imagenes.sha256` | `cell.sh`, `cells.txt`, `matrix.sh`, `fetch.sh`, `images.sha256` |
+| `matriz/red-simulada.sh`, `lectura-descubre.py`, `sin_ssh_test.sh`, `resultado-0.x.md` | `simulated-lan.sh`, `read-discovery.py`, `no_ssh_test.sh`, `result-0.x.md` |
+| `release/pruebas/` | `release/tests/` (`instalador/` → `installer/`, `comun.sh` → `common.sh`) |
+| `pruebas/nube.py`, `politica.py`, `presupuesto.test.mjs`, `puerta_test.py`, `contrato-rojo.sh` | `cloud.py`, `policy.py`, `budget.test.mjs`, `edge_test.py`, `contract-red.sh` |
+| `release/sitio/` (`nucleo.json`, …) | `release/site/` (`core.json`, `collector.json`, `executor.json`, `discovery.json`) |
+
+Test files are named after what they test (`respaldar_test.sh` → `backup_test.sh`, `copiar_test.sh` → `archive_test.sh`). Local shell functions and variables are not interfaces: no rows.
 
 ### Corrections to rows above
 

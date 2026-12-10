@@ -1,0 +1,1 @@
+{"id": "ipp", "fields": {"impresora.url": "http://192.0.2.6:631/ipp/print", "impresora.ip": "192.0.2.6"}, "secrets": {}, "changed": "2026-12-07T18:00:00Z", "who": "admin", "reload": {"state": "pending", "changed": "2026-12-07T18:00:00Z", "armed": null, "error": null}}

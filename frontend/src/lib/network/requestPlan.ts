@@ -13,7 +13,7 @@ const send = async (p: E['PlanState'], what: Promise<E['PlanState']>) => {
   try { arrived(await progress.send(name(p), what, true)); } catch (f) { if (f instanceof Failure && f.state === 409) refresh('plans'); throw f; }
 };
 /** Lo que Tonatiuh sí cambió ahí: es lo que se regresaría. */
-const change = (p: E['PlanState'], id: string) => p.lines.some((r) => r.id === id && r.ago === 'tonatiuh' && r.result === 'outcome' && r.when !== null && r.before !== r.after);
+const change = (p: E['PlanState'], id: string) => p.lines.some((r) => r.id === id && r.doneBy === 'tonatiuh' && r.result === 'outcome' && r.when !== null && r.before !== r.after);
 
 export function apply(s: E['DryRun'], fields: Fields, onChange: () => void, sw?: string) {
   const name = tr('common.inAction', { action: TEMPLATE[s.template](), port: s.port });

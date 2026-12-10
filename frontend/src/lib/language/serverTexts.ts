@@ -5,7 +5,7 @@ import { fieldName } from '#lib/changes';
 import { date, num, byLanguage } from '#lib/format';
 import { isolate, language } from './language.svelte';
 
-type Type = 'string' | 'mac' | 'ip' | 'port' | 'integer' | 'seconds' | 'moment' | 'action' | 'field' | 'chains' | 'ports' | 'pairs' | 'text';
+type Type = 'string' | 'mac' | 'ip' | 'port' | 'integer' | 'seconds' | 'moment' | 'action' | 'field' | 'strings' | 'ports' | 'pairs' | 'text';
 type Shape = string | { one: string; other: string };
 export interface Server { texts: Record<string, readonly [Shape, Record<string, string>?]>; auditEntry: Record<string, string>; pairs: Record<string, string> }
 interface Text { key: string; data: Record<string, unknown> }
@@ -49,7 +49,7 @@ const DE: Record<Type, (x: unknown) => string | undefined> = {
   moment: (x) => (typeof x === 'string' && !Number.isNaN(Date.parse(x)) ? date(x) : undefined),
   action: (x) => (typeof x === 'string' ? (de(ACTION as Record<string, string>, x) ?? x) : undefined),
   field: (x) => (typeof x === 'string' ? fieldName(x) : undefined),
-  chains: (x) => { const l = list(x, string); return l && join().format(l as string[]); },
+  strings: (x) => { const l = list(x, string); return l && join().format(l as string[]); },
   ports: (x) => { const l = list(x, (p) => (isObject(p) && typeof p.port === 'string' ? (string(p.description) ? `${string(p.description)} (${p.port})` : p.port) : undefined)); return l && join().format(l as string[]); },
   pairs: (x) => list(x, pairText)?.join(' · '),
   text: (x) => (isObject(x) && typeof x.key === 'string' ? say({ key: x.key, data: isObject(x.data) ? x.data : {} }) : undefined),

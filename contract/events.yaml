@@ -1,0 +1,131 @@
+# Messages of GET /events (SSE). `data` uses the schemas of openapi.yaml.
+version: 1.6.0
+resume: Last-Event-ID; if the server no longer has it, it sends `inventory` with object
+  «todo»
+events:
+  state:
+    description: A device's state changed
+    data:
+      type: object
+      additionalProperties: false
+      properties:
+        device:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - ok
+          - warning
+          - down
+          - unknown
+        since:
+          type: string
+          format: date-time
+      required:
+      - device
+      - state
+      - since
+  traffic:
+    description: Traffic per port (every reading)
+    data:
+      type: object
+      additionalProperties: false
+      properties:
+        switch:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,23}$
+          description: Key of the switch; absent = the main one
+        when:
+          type: string
+          format: date-time
+        ports:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              port:
+                type: string
+              inBps:
+                type: number
+              outBps:
+                type: number
+            required:
+            - port
+            - inBps
+            - outBps
+      required:
+      - when
+      - ports
+  wifi:
+    description: Clients that join, leave or roam
+    data:
+      $ref: '#/components/schemas/NetworkEvent'
+  port:
+    description: 'Switch port: link, speed or PoE'
+    data:
+      $ref: '#/components/schemas/NetworkEvent'
+  inventory:
+    description: 'The inventory or a diagram changed, or, with object `audit`, `timeline` or `blocks`, the audit, the timeline or the list of blocked clients: fetch it again'
+    data:
+      type: object
+      additionalProperties: false
+      properties:
+        object:
+          type: string
+        id:
+          type: string
+        revision:
+          type: integer
+      required:
+      - object
+      - id
+      - revision
+  action:
+    description: 'Progress of an action: when it starts, when it changes step and when it ends'
+    data:
+      $ref: '#/components/schemas/ActionState'
+  task:
+    description: 'Progress of a task (backup, read_config, light): when it starts, when it changes step and when it ends'
+    data:
+      $ref: '#/components/schemas/Task'
+  plan:
+    description: 'Progress of a port plan: when it starts, when it changes step and when it ends'
+    data:
+      $ref: '#/components/schemas/PlanState'
+  scheduledChange:
+    description: 'A scheduled change was created, was cancelled or changed run'
+    data:
+      $ref: '#/components/schemas/ScheduledChange'
+  wifiBlock:
+    description: 'Progress of a Wi-Fi block: when it starts, when it changes step and when it ends. Not sent to the wall'
+    data:
+      $ref: '#/components/schemas/WifiBlockChange'
+  summary:
+    description: Figures for the home page
+    data:
+      $ref: '#/components/schemas/Summary'
+  bambu:
+    description: State of the 3D printer
+    data:
+      $ref: '#/components/schemas/Bambu'
+  internet:
+    description: State of the internet
+    data:
+      $ref: '#/components/schemas/Internet'
+  source:
+    description: A collector changed state
+    data:
+      $ref: '#/components/schemas/Source'
+  heartbeat:
+    description: Every 15 s; shows that the stream is alive
+    data:
+      type: object
+      additionalProperties: false
+      properties:
+        when:
+          type: string
+          format: date-time
+      required:
+      - when

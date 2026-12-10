@@ -1,0 +1,50 @@
+# The only things that can change on the network. Closed list.
+version: 1.1.0
+rules:
+- The executor checks the PIN and the list of protected ports; nobody else can run anything
+- One at a time (409)
+- If the device warns that something will go down, confirmed=true is required (428)
+- Five wrong PINs lock for 15 minutes (423)
+- Every attempt goes into the audit log, failed ones too; identical repeats while another action is running, once
+- The modem's port cannot be turned off from the VPN
+actions:
+  'off':
+    target: port
+    verifies: 'reads the admin state: off'
+    undoes: 'on'
+  'on':
+    target: port
+    verifies: 'reads the admin state: on; says whether there is link'
+    undoes: 'off'
+  bounce:
+    target: port
+    verifies: link comes back within 60 s; if it had no link, it is left on; if it was off, it refuses
+    undoes: null
+  description:
+    target: port
+    verifies: reads the same description back; 64 ASCII characters
+    undoes: description
+  vlan:
+    target: port
+    verifies: reads the same VLAN back; it exists and the port is not a trunk
+    undoes: vlan
+  poe_off:
+    target: port with PoE
+    verifies: reads PoE off
+    undoes: poe_on
+  poe_on:
+    target: port with PoE
+    verifies: reads PoE on
+    undoes: poe_off
+  poe_restart:
+    target: port with PoE
+    verifies: reads PoE on when done
+    undoes: null
+  cable_test:
+    target: port
+    verifies: leaves a result per pair; does not change the configuration
+    undoes: null
+  save:
+    target: switch
+    verifies: the copy finished; clears «unsaved»
+    undoes: null

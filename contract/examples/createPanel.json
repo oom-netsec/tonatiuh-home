@@ -1,0 +1,1 @@
+{"id": "0197a000-0000-7000-8000-000000000011", "revision": 1, "name": "Dormir", "pieces": [{"id": "c1", "type": "cameras", "width": 4, "height": 3, "cameras": ["patio-1"]}], "scene": {"theme": "ivory", "cameras": ["patio-1"], "icon": "moon"}}

@@ -1,0 +1,1 @@
+{"version": "0.0.0", "commit": "abc1234", "contract": "1.0.0", "memoryMb": 120, "cpuPct": 3, "since": "2026-12-02T18:00:00Z", "available": {"version": "2026.12.03-def5678abc", "commit": "def5678", "contract": "1.0.1", "prepared": "2026-12-03T09:00:00Z", "new": true, "changes": ["Se puede exportar e importar lo que escribiste"], "steps": []}}

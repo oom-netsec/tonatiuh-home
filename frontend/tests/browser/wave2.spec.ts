@@ -225,7 +225,7 @@ test('el mismo plan vuelve a correr: cada corrida cuenta desde su inicio; lo vie
 
 test('los 409 del núcleo se dicen y se vuelve a leer lo que se ofrece; un regreso que falló se puede reintentar', async ({ page, home }) => {
   await home.sim({ silence: true });
-  const R = (id: string, ago: string, before: string | null, after: string, result: string) => ({ id, ago, what: id, command: after, before, after, result, read: null, when: new Date().toISOString() });
+  const R = (id: string, doneBy: string, before: string | null, after: string, result: string) => ({ id, doneBy, what: id, command: after, before, after, result, read: null, when: new Date().toISOString() });
   let plan: any = { id: '0197a000-0000-7000-8000-000000000951', port: 'Gi0/16', template: 'pc', phase: 'done', lines: [R('poe', 'tonatiuh', 'power inline auto', 'power inline never', 'outcome'), R('mode', 'manual', null, 'switchport mode access', 'outcome'), { ...R('on', 'tonatiuh', 'shutdown', 'no shutdown', 'pending'), when: null }], copy: [], reverse: [], neighbor: null, detail: 'listo; falta comprobar lo pegado y prender', start: new Date().toISOString(), end: new Date().toISOString(), who: 'admin', can: ['check', 'on', 'undo'], cannot: [] };
   await page.route('**/ports/*/templates', async (r) => r.fulfill({ json: { templates: (await (await r.fetch()).json()).templates, last: plan } }));
   let failure: [string, string] = ['', ''], body: any;

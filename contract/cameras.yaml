@@ -1,0 +1,35 @@
+# Generic cameras: the only things Tonatiuh asks an ONVIF or RTSP camera. Closed list. None of this writes. Tapo and Dahua go through go2rtc.
+version: 1.0.0
+rules:
+- Read only. A camera is never sent anything that changes something on it. It is not moved (PTZ), not configured, no users or passwords are created or changed on it, it is not restarted and not updated
+- Only a private IP of the home is contacted (the one of the inventory device), on its stream's ports. A URL the camera answers pointing to another address is discarded
+- The password is per camera (PUT /devices/{device}/secret), in a 600 file of the collector. It is not sent anywhere else and never shown; in go2rtc it goes inside the stream URL, as with Tapo and Dahua today
+- Discovery (WS-Discovery) only asks on the home network and only proposes; it never adds a device. Anything answering from outside the home network is discarded
+- Test before adding: the same that would be read, once, with the password typed for the test, which is not saved
+- If a camera answers something that cannot be understood, it is not known; nothing is guessed
+# ONVIF: only these operations, only from these services. The client cannot build any others.
+onvif:
+  device:
+  - GetSystemDateAndTime # no password: for the time of the WS-Security digest
+  - GetDeviceInformation # manufacturer, model, version and serial
+  - GetServices # where the media service is
+  media:
+  - GetProfiles # profiles: name, resolution and codec
+  - GetStreamUri # the profile's RTSP URL (RTP-Unicast over RTSP)
+# What never: whole services that are not touched, and operations that change something on the camera.
+never:
+  services: [ptz, imaging, deviceIO, recording, replay, search, analytics, events]
+  operations: ['Set*', 'Create*', 'Delete*', 'Add*', 'Remove*', 'SystemReboot', 'SetSystemFactoryDefault', 'UpgradeSystemFirmware', 'StartFirmwareUpgrade', 'SetUser', 'CreateUsers', 'DeleteUsers', 'SetNetworkInterfaces', 'Subscribe', 'CreatePullPointSubscription']
+# RTSP: only to test that there is video; never RECORD or ANNOUNCE.
+rtsp: [OPTIONS, DESCRIBE]
+# WS-Discovery: one multicast Probe on the LAN, of type NetworkVideoTransmitter.
+discover:
+  a: 239.255.255.250:3702
+  type: dn:NetworkVideoTransmitter
+  waitS: 3
+  intervalS: 60 # at most one Probe per minute
+# Not tested on a camera in the home: nobody has seen what theirs answer.
+unverified:
+- 'Which profile is best by default (today: the lowest resolution, like Dahua subtype 1 and Tapo /stream2)'
+- 'Whether the camera asks for the WS-Security digest, HTTP digest or both'
+- 'Motion events: reading them needs a subscription (CreatePullPointSubscription), which creates something on the camera; that is why they are not read'

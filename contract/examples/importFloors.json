@@ -1,0 +1,1 @@
+[{"id": "pb", "title": "Planta baja", "heightCm": 260, "wallSegments": [[0, 0, 800, 0, 800, 1000]], "background": {"type": "image/png", "bytes": 184320, "width": 1600, "height": 2000, "changed": "2026-12-07T18:10:00Z"}, "rooms": [{"name": "Estancia", "x": 0, "y": 0, "width": 300, "depth": 250}], "widthCm": 800, "depthCm": 1000}]

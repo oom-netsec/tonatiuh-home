@@ -21,7 +21,7 @@ test('asistente: al quinto código malo, el tope lo dice', async ({ page, home }
   await openWizard(page, home);
   for (let i = 0; i < 5; i++) { await code(page, `ZZZZ999${i}`); await expect(page.getByRole('alert')).toHaveText('Ese código no es'); }
   await code(page, 'ABCD2345');
-  await expect(page.getByRole('alert')).toHaveText(/^Demasiados intentos: espera 15 min/);
+  await expect(page.getByRole('alert')).toHaveText('Demasiados intentos: espera 15 min');
 });
 
 test('asistente: de principio a fin, con la huella de la CA al final', async ({ page, home }) => {

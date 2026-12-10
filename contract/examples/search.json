@@ -1,0 +1,1 @@
+[{"type": "wifi", "device": "0197a000-0000-7000-8000-000000000001", "name": "Cámara ejemplo", "mac": "00:00:5e:00:53:01", "ip": "192.0.2.10", "where": "AP Norte", "view": "2026-11-29T18:00:00Z", "texts": {"where": {"key": "location.ap", "data": {"ap": "Norte"}}}}]

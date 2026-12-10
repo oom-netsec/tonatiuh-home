@@ -57,8 +57,8 @@
   $effect(() => { void now; const ready = requestable; wait = setTimeout(() => { if (ready) untrack(() => void simulate()); }, 350); return () => clearTimeout(wait); });
   function chooses(id: Template) { template = id; other = true; vlan = null; atAddress({ port, template: id }); }
   const SAYS = { already_set: () => tr('network.alreadyLike'), change: () => tr('network.changes2'), unknown: () => tr('network.unknown') };
-  const groups = $derived(s ? (['tonatiuh', 'manual'] as const).map((ago) => ({ ago, l: s!.lines.filter((x) => x.ago === ago).sort((a, b) => Number(a.state === 'already_set') - Number(b.state === 'already_set')) })).filter((g) => g.l.length) : []);
-  const ownNothing = $derived(!!s && !s.lines.some((x) => x.ago === 'tonatiuh' && x.id !== 'on' && x.state !== 'already_set')), isAll = $derived(!!s && s.lines.every((x) => x.state === 'already_set'));
+  const groups = $derived(s ? (['tonatiuh', 'manual'] as const).map((doneBy) => ({ doneBy, l: s!.lines.filter((x) => x.doneBy === doneBy).sort((a, b) => Number(a.state === 'already_set') - Number(b.state === 'already_set')) })).filter((g) => g.l.length) : []);
+  const ownNothing = $derived(!!s && !s.lines.some((x) => x.doneBy === 'tonatiuh' && x.id !== 'on' && x.state !== 'already_set')), isAll = $derived(!!s && s.lines.every((x) => x.state === 'already_set'));
 </script>
 
 <Title title={tr('network.inTemplate', { port })} note={tr('network.dryRunFirstNothing')}>
@@ -86,8 +86,8 @@
         {#if error}<p class="warning-t note" role="alert"><Icon n={fromTruth ? 'lock' : 'warning'} t={16} /> <span>{error}{#if fromTruth}. {tr('network.templatesCantAppliedPort')}{:else} <button class="link" onclick={() => simulate()}>{tr('common.retry')}</button>{/if}</span></p>{/if}
         {#if s && s.template === template && !bad}
           <ul class="notices-s">{#each s.notices as a, i (i)}<li class:strong={/\.(power|cuts)$/.test(s.texts?.[`notices.${i}`]?.key ?? '')}><Icon n="warning" t={16} /> {a}</li>{/each}</ul>
-          {#each groups as g (g.ago)}
-            <h3>{g.ago === 'tonatiuh' ? tr('network.doneTonatiuh') : tr('network.copy')}</h3>
+          {#each groups as g (g.doneBy)}
+            <h3>{g.doneBy === 'tonatiuh' ? tr('network.doneTonatiuh') : tr('network.copy')}</h3>
             <div class="box-table"><table class="table tiles">
               <thead><tr><th>{tr('network.line')}</th><th>{tr('network.before')}</th><th>{tr('network.after')}</th><th>{tr('network.status')}</th></tr></thead>
               <tbody>{#each g.l as x (x.id)}<tr class:calm={x.state === 'already_set'}>
@@ -95,7 +95,7 @@
                 <td data-e={tr('network.status')}><span class="how"><Icon n={x.state === 'already_set' ? 'ok' : x.state === 'change' ? 'arrow' : 'unknown'} t={16} /> {(SAYS[x.state] ?? SAYS.unknown)()}{#if x.reason}<small>{x.reason}</small>{/if}</span></td>
               </tr>{/each}</tbody>
             </table></div>
-            {#if g.ago === 'manual'}{#if s.copy.length}<p class="dim pastes">{tr('network.pasteSwitchConsoleDoesnt')}</p><Copy text={s.copy.join('\n')} name={tr('network.copy')} /><details class="collapsible"><summary>{tr('network.howPutBackLater')}</summary><Copy text={s.reverse.join('\n')} name={tr('network.howPutBackLater')} /></details>{:else}<p class="t-ok">{tr('network.nothingPaste')}</p>{/if}{/if}
+            {#if g.doneBy === 'manual'}{#if s.copy.length}<p class="dim pastes">{tr('network.pasteSwitchConsoleDoesnt')}</p><Copy text={s.copy.join('\n')} name={tr('network.copy')} /><details class="collapsible"><summary>{tr('network.howPutBackLater')}</summary><Copy text={s.reverse.join('\n')} name={tr('network.howPutBackLater')} /></details>{:else}<p class="t-ok">{tr('network.nothingPaste')}</p>{/if}{/if}
           {/each}
           {#if session.can('applyPlan')}
             <div class="applies"><button class="button main" disabled={!onDay || isAll || open || !!progress.reason} aria-describedby="por-que-aplica" onclick={() => s && apply(s, { description: worth.description || null, vlan: worth.vlan }, () => void simulate(), sw)}>{tr('network.apply')}</button>

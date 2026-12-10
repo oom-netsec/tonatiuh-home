@@ -15,7 +15,7 @@ import { auditEntry, say, ready, translate } from '../../src/lib/language/server
 
 const reads = (n: string) => YAML.parse(readFileSync(new URL(`../../../contract/texts/${n}.yaml`, import.meta.url), 'utf8')) as Record<string, any>;
 const IS = reads('es'), IN = reads('en'), V = reads('values');
-const TYPES = ['string', 'mac', 'ip', 'port', 'integer', 'seconds', 'moment', 'action', 'field', 'chains', 'ports', 'pairs', 'text'];
+const TYPES = ['string', 'mac', 'ip', 'port', 'integer', 'seconds', 'moment', 'action', 'field', 'strings', 'ports', 'pairs', 'text'];
 const shapes = (m: any): string[] => (typeof m === 'string' ? [m] : [m.one, m.other]);
 const gaps = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((x) => x[1]!);
 

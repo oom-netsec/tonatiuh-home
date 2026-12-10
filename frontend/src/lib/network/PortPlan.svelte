@@ -17,7 +17,7 @@
   };
   const ODD = HOW.unknown; // uno que aún no se conoce
   const running = $derived(p.phase === 'in_progress');
-  const missing = $derived(p.lines.filter((r) => r.ago === 'manual' && r.result !== 'outcome').map((r) => r.what));
+  const missing = $derived(p.lines.filter((r) => r.doneBy === 'manual' && r.result !== 'outcome').map((r) => r.what));
   const byOn = $derived(p.lines.some((r) => r.id === 'on' && r.result === 'pending'));
   const bad = $derived(p.phase === 'failed' || p.phase === 'review');
   const not = (what: E['PlanState']['cannot'][number]['what']) => p.cannot.find((x) => x.what === what);
@@ -35,7 +35,7 @@
 <div class="box-table"><table class="table tiles">
   <thead><tr><th>{tr('network.line')}</th><th>{tr('network.done2')}</th><th>{tr('network.before')}</th><th>{tr('network.after')}</th><th>{tr('network.result')}</th></tr></thead>
   <tbody>{#each p.lines as r (r.id)}{@const c = HOW[r.result] ?? ODD}{@const goes = running && p.line === r.id}<tr class:goes>
-    <td class="main">{r.what}</td><td data-e={tr('network.done2')}>{r.ago === 'tonatiuh' ? tr('network.tonatiuh') : tr('network.your')}</td>
+    <td class="main">{r.what}</td><td data-e={tr('network.done2')}>{r.doneBy === 'tonatiuh' ? tr('network.tonatiuh') : tr('network.your')}</td>
     <td data-e={tr('network.before')}><code>{r.before ?? '—'}</code></td><td data-e={tr('network.after')}><code>{r.after}</code></td>
     <td data-e={tr('network.result')}><span class="how {c.class}"><Icon n={goes ? 'clock' : c.icon} t={16} /> {goes ? tr('network.applying') : c.says()}{#if r.read}<small>{tr('network.there', { read: r.read })}</small>{/if}{#if r.when}<small>{moment(r.when)}</small>{/if}</span></td>
   </tr>{/each}</tbody>

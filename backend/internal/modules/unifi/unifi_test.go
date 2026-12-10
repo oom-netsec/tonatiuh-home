@@ -56,8 +56,10 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(a)
 }
 
-func fixture(t *testing.T) *sim {
-	b, err := os.ReadFile("testdata/api.json")
+func fixture(t *testing.T) *sim { return fixtureFrom(t, "testdata/api.json") }
+
+func fixtureFrom(t *testing.T, file string) *sim {
+	b, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +82,7 @@ func TestReadsClientsAPsAndSwitches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *d.System.Version != "UniFi Network 10.6.109" || *d.System.Name != "controller" || *d.System.UptimeS != 86400 {
+	if *d.System.Version != "UniFi Network 10.6.109" || *d.System.Name != "Home" || *d.System.UptimeS != 86400 {
 		t.Fatalf("%+v", d.System)
 	}
 	if len(d.Clients) != 3 || d.DroppedNoMac != 1 {
@@ -128,5 +130,40 @@ func TestWrongPasswordNoPermissionAndSite(t *testing.T) {
 	}
 	if _, err := New(h.URL, "", "../x", "tonatiuh", "p"); err == nil {
 		t.Fatal("a site is a name, not a path")
+	}
+}
+
+// What UniFi Network 10.6.109 answered in Release's lab to a local read-only admin, scrubbed. Nothing adopted: no clients, APs or
+// switches; their reading stays with the made-up fixture.
+func TestLabRecording(t *testing.T) {
+	s := fixtureFrom(t, "testdata/lab-10.6.109.json")
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "", "tonatiuh", "made-up-password")
+	d, err := r.Read(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *d.System.Version != "UniFi Network 10.6.109" || *d.System.Name != "lab-unifi" || len(d.Clients)+len(d.APs)+len(d.Switches) != 0 {
+		t.Fatalf("%+v", d)
+	}
+}
+
+// TestLab reads the lab's controller when LAB_UNIFI_URL is set (LAB_UNIFI_FINGERPRINT, _USER, _PASS); otherwise skipped.
+func TestLab(t *testing.T) {
+	u := os.Getenv("LAB_UNIFI_URL")
+	if u == "" {
+		t.Skip("no lab")
+	}
+	r, err := New(u, os.Getenv("LAB_UNIFI_FINGERPRINT"), "", os.Getenv("LAB_UNIFI_USER"), os.Getenv("LAB_UNIFI_PASS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		d, err := r.Read(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s: %d clients, %d APs", *d.System.Version, len(d.Clients), len(d.APs))
 	}
 }

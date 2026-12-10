@@ -116,8 +116,8 @@ var radios = map[string]string{"ng": "2.4 GHz", "na": "5 GHz", "6e": "6 GHz"}
 func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	d := reading.NewNetworkData()
 	var sys []struct {
-		Version, Hostname string
-		Uptime            *int64
+		Version, Hostname, Name string
+		Uptime                  *int64
 	}
 	var sta []struct {
 		MAC      string `json:"mac"`
@@ -155,7 +155,7 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if v != nil {
 			v = ptr("UniFi Network " + *v)
 		}
-		d.System = reading.NetSystem{Name: text(sys[0].Hostname), Version: v, UptimeS: sys[0].Uptime}
+		d.System = reading.NetSystem{Name: text(cmpOr(sys[0].Name, sys[0].Hostname)), Version: v, UptimeS: sys[0].Uptime} // its name; hostname is often Ubiquiti's placeholder
 	}
 	names := map[string]string{}
 	for _, x := range devs {

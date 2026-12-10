@@ -1,0 +1,83 @@
+name: Device report
+description: How Tonatiuh went with your device. / Cómo le fue a Tonatiuh con tu aparato.
+labels: [device-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Each report tells others what really works with their model. You can write in English or Spanish. / ¡Gracias! Cada reporte le dice a otros qué funciona de verdad con su modelo. Puedes escribir en inglés o en español.
+
+        **Please don't post data about your home:** no IP or MAC addresses, serial numbers, network (Wi-Fi) names, people's or devices' names, passwords, tokens, keys, or screenshots that show any of them. Brand, model and firmware version are all we need.
+  - type: input
+    id: brand
+    attributes:
+      label: Brand
+      placeholder: TP-Link
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: As printed on the device or shown in its admin page (hardware version too, if it has one).
+      placeholder: Archer C6 v3
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: The one the device's admin page shows.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tonatiuh version
+      description: '`sudo tonatiuh status` shows it ("Tonatiuh 0.4.0 in …")'
+      placeholder: 0.4.0
+  - type: dropdown
+    id: connector
+    attributes:
+      label: Connector
+      description: The one «Add device» used for it.
+      options:
+        - I don't know
+        - discovery only
+        - agent
+        - bambu
+        - cisco-ewc
+        - cisco-ios
+        - dahua
+        - ipp
+        - mikrotik
+        - netgear
+        - omada
+        - onvif
+        - openwrt
+        - opnsense
+        - rtsp
+        - snmp
+        - syslog
+        - tapo
+        - tplink
+        - tr064
+        - unifi
+        - upnp
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked
+      description: What you saw in Tonatiuh, and how you set up the read-only user.
+  - type: textarea
+    id: failed
+    attributes:
+      label: What didn't
+      description: What was missing or wrong, and any error «Test» showed (remove users, passwords and addresses from it first).
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This report has no IP or MAC addresses, serial numbers, passwords, or screenshots with personal data.
+          required: true

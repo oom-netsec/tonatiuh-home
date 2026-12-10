@@ -33,6 +33,9 @@ export type Type = (typeof EVENTS)[number] & keyof Data;
 const LOST_HEARTBEAT = 40_000; // el contrato promete uno cada 15 s
 const HIDDEN = 20_000;
 
+/** A failed action, task, plan or Wi-Fi block carries its reason in the error catalog: its event waits for it (a little). */
+export const waitsForErrors = (event: string, text: string) => ['action', 'task', 'plan', 'wifiBlock'].includes(event) && text.includes('"failed"');
+
 class Live {
   connected = $state(false);
   summary = $state.raw<E['Summary'] | null>(null);
@@ -170,7 +173,7 @@ class Live {
       this.apply(event as Type, d);
     };
     // El motivo de una falla está en el catálogo de errores: se espera (poco), y lo que llegue mientras, detrás y en su orden.
-    const failure = (event === 'action' || event === 'task' || event === 'plan' || event === 'wifiBlock') && text.includes('"fallo"');
+    const failure = waitsForErrors(event, text);
     if (!this.#queue && !failure) return goes();
     const c = (this.#queue ?? Promise.resolve()).then(() => (failure ? Promise.race([ready(true), new Promise((ok) => setTimeout(ok, 3000))]) : undefined)).then(goes).finally(() => { if (this.#queue === c) this.#queue = null; });
     this.#queue = c;

@@ -605,7 +605,7 @@ export function create() {
         const since = Number(asks.headers['last-event-id'] ?? NaN);
         gives.write(': hola\n\n');
         if (Number.isNaN(since)) { const already = Date.now() - 2000; for (const [k, t] of queue) if (recent.some(([id, when]) => id === k && when >= already)) gives.write(t); }
-        if (!Number.isNaN(since)) { if (queue.length && queue[0][0] > since + 1) gives.write(`event: inventario\ndata: ${JSON.stringify({ object: 'all', id: '', revision: 0 })}\n\n`); for (const [k, t] of queue) if (k > since) gives.write(t); }
+        if (!Number.isNaN(since)) { if (queue.length && queue[0][0] > since + 1) gives.write(`event: inventory\ndata: ${JSON.stringify({ object: 'all', id: '', revision: 0 })}\n\n`); for (const [k, t] of queue) if (k > since) gives.write(t); }
         listeners.add(gives); return gives.on('close', () => listeners.delete(gives));
       }
       if (op.operationId === 'bambuCover') not(404, 'not_found', 'Sin portada');

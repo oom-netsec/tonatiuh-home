@@ -77,3 +77,6 @@ export function address(is: WithIp[]): { ip: string; note: string | null; seenAt
 export const addressText = (is: WithIp[]) => { const d = address(is); return d ? [d.ip, d.note, d.seenAt && tr('common.sees', { seenAt: d.seenAt })].filter(Boolean).join(' ') : tr('common.noIp'); };
 /** Velocidad de un cliente Wi-Fi (1.19, con decimales): un decimal debajo de 10 Mb/s, entero desde 10. */
 export const speed = (v: number | null | undefined): string | null => { if (v == null) return null; const r = Math.round(v * 10) / 10; return `${num(r, r < 10 ? 1 : 0)} Mb/s`; };
+
+/** An audit line without its « (revision <uuid>)» suffix: the number tells the reader nothing. Old rows say «revisión». */
+export const withoutRevision = (t: string) => t.replace(/ \(revisi[oó]n [0-9a-f-]{36}\)$/, '');

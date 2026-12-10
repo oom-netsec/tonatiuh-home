@@ -10,7 +10,7 @@
   import { ui } from '#lib/state/ui.svelte';
   import { auditEntry } from '#lib/language/serverTexts';
   import { auditEntryChanges } from '#lib/changes';
-  import { searchable, ago, moment, num } from '#lib/format';
+  import { searchable, ago, moment, num, withoutRevision } from '#lib/format';
   import Load from '#lib/components/Load.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Footer from '#lib/components/Footer.svelte';
@@ -18,7 +18,7 @@
   const v = use('ok-audit-log', () => request(api.GET('/operations/auditLog/verification')));
   const p = new Pages<E['AuditEntry']>((cursor) => request(api.GET('/operations/auditLog', { params: { query: { limit: 100, cursor } } })));
   void p.begin();
-  const detail = (t: string) => t.replace(/ \(revisión [0-9a-f-]{36}\)$/, ''); // su número no le dice nada a quien lee
+  const detail = withoutRevision;
   const object = (t: string) => (/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(t) ? `n.º ${t.slice(-6)}` : t);
   let q = $state('');
   const list = $derived(p.data.filter((a) => !q || searchable(`${a.who} ${auditEntry(a.what)} ${a.object ?? ''} ${a.detail} ${a.since}`).includes(searchable(q))));

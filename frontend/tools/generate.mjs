@@ -22,7 +22,7 @@ writes(`${GEN}/events.ts`, `// Generado de contract/events.yaml\nexport const EV
 // Lo que dice el servidor, en inglés: texto y tipo de sus datos. El español llega en cada respuesta.
 const read = (n) => YAML.parse(readFileSync(`${REPO}contract/texts/${n}.yaml`, 'utf8')), sEs = read('es'), sEn = read('en');
 const PAIRS = { pair: 'pair', length: 'length', failure: 'fault at', unknown: 'unknown', ok: 'good', unterminated: 'unterminated', unmeasurable: "can't be measured", open: 'open', shorted: 'shorted', impedance_mismatch: 'impedance mismatch', broken: 'broken', undetermined: 'undetermined' };
-const onlyError = (k) => k.startsWith('error.') && !k.startsWith('error.ejecutor.'); // los del ejecutor también van dentro de un hallazgo
+const onlyError = (k) => k.startsWith('error.') && !k.startsWith('error.executor.'); // the executor's also go inside a finding or a scheduled change
 const inServer = (filter, more, es = false) => `// Generated from contract/texts\nimport type { Server } from '#lib/language/serverTexts';\nexport default ${JSON.stringify({ texts: Object.fromEntries(Object.entries(sEn).filter(([k]) => filter(k)).map(([k, m]) => { const t = es ? sEs[k]?.text ?? m : m; return [k, Object.keys(sEs[k]?.data ?? {}).length ? [t, sEs[k].data] : [t]]; })), ...more })} as Partial<Server>;\n`;
 writes(`${GEN}/server-en.ts`, inServer((k) => !onlyError(k), { auditEntry: read('values')['auditEntry.what'], pairs: PAIRS }));
 writes(`${GEN}/errors-en.ts`, inServer(onlyError, {}));

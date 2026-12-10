@@ -47,7 +47,7 @@
 <main>
   <div class="dawn" aria-hidden="true"></div>
   <section>
-    <img class="sun" src="/marca/sol-oro.svg" alt="" width="120" height="120" />
+    <img class="sun" src="/marca/sol-gold.svg" alt="" width="120" height="120" />
     {#if done || (status && !status.pending)}
       <h1>{tr('firstRun.tonatiuhReady')}</h1>
       {#if done}

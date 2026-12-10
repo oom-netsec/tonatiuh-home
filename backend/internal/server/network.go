@@ -438,6 +438,10 @@ func (s *Server) apiPort(keyName string, p reading.Port) (api.Port, error) {
 	for _, m := range p.MACs {
 		macs = append(macs, map[string]any{"mac": m.MAC, "device": deviceId(inv.FromMAC(m.MAC)), "ip": text(m.IP)})
 	}
+	if p.Neighbor != nil && p.Neighbor.Via == "" { // saved before 0.4: only cisco-ios gave neighbours, by CDP
+		n := *p.Neighbor
+		n.Via, p.Neighbor = "cdp", &n
+	}
 	x := map[string]any{"port": p.Port, "description": p.Description, "state": p.State, "mbps": p.Mbps, "duplex": p.Duplex, "vlan": p.VLAN, "trunk": p.Trunk, "inBps": p.InBps,
 		"outBps": p.OutBps, "errors": p.Errors, "discards": p.Discards, "poe": p.PoE, "neighbor": p.Neighbor, "macs": macs, "changedAgoS": p.ChangeAgoS, "protected": nil,
 		"slow": p.State == "up" && p.Mbps > 0 && p.Mbps < 1000}

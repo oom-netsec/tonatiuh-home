@@ -8,6 +8,7 @@ The boundary between backend and frontend. **Nobody invents endpoints**: propose
 | `events.yaml` | Live messages of `GET /events` (SSE) |
 | `actions.yaml` | The only things that can change on the network. Closed list |
 | `connectors.yaml` | Everything Tonatiuh reads, discovers or writes, per connector. Closed list, compiled in |
+| `devices.yaml` | Supported devices per brand and family: connector, what is seen and what is not, verification level, guide and steps. «Add device» searches it (`GET /connectors/devices`) |
 | `agents.yaml` | The protocol of the PC agents over MQTT |
 | `cameras.yaml` | The only things asked of a camera (ONVIF and RTSP). Closed list |
 | `texts/` | What the server says, by key (`es.yaml`, `en.yaml`), and the vocabularies translated by their value (`values.yaml`) |
@@ -23,6 +24,11 @@ Before 1.0, any change bumps the minor version and is noted here. From 1.0 on: c
 ## 0.4 (unreleased)
 
 Everything renamed to English (contract, API, keys); see `docs/glossary.md`. Breaking change.
+
+- New: `devices.yaml`, the supported-device catalog, and `GET /connectors/devices` → `[SupportedDevice]` (admin, viewer, wall; read only). `verified` is missing until a device was tested; `available: false` marks a phase-B connector that is not compiled in yet (`upcoming`). Texts: `device.<id>.sees|misses|steps.<i>`.
+- Phase B connectors (snmp, openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear) are designed in `connectors.yaml` under `upcoming` (version 0.3.0) and move up to `connectors` as each is built. snmp delivers more switches (`SwitchData`); the other seven deliver `NetworkData`, listed by `GET /network/controllers` → `[ControllerReading]` (empty until one is built). `Port.neighbor` carries `via: cdp | lldp` (a reading saved before 0.4 is CDP).
+- agent connector: `computer.broker` stays optional and defaults to `mosquitto:1883`, the broker the installer sets up.
+- `About` carries `docsBase` (the guides of the running version: `v<version>/`, or `main/` for a build that is not a release) and `deviceReportUrl`: the web app holds no outside addresses.
 
 ## 0.3 (2026-12-08)
 

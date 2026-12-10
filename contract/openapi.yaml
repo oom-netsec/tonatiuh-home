@@ -3776,6 +3776,31 @@ paths:
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+  /connectors/devices:
+    get:
+      operationId: supportedDevices
+      summary: 'Add device: the supported-device catalog, per brand and family'
+      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; the first entry whose models match is the one shown'
+      tags:
+      - connectors
+      x-roles:
+      - admin
+      - viewer
+      - wall
+      x-pin: false
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportedDevice'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
   /connectors/blocks:
     get:
       operationId: connectorBlocks
@@ -4106,6 +4131,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/About'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /network/controllers:
+    get:
+      operationId: networkControllers
+      summary: 'Routers and controllers read by a connector (openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear): their latest reading'
+      description: One entry per connector that has a block. Its clients also go to «On your network» and to presence, by MAC
+      tags:
+      - network
+      x-roles:
+      - admin
+      - viewer
+      - wall
+      x-pin: false
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ControllerReading'
         '401':
           $ref: '#/components/responses/E401'
         '403':
@@ -8029,7 +8079,13 @@ components:
         neighbor:
           type: object
           additionalProperties: false
+          description: What the device on the other side announces, by CDP (cisco-ios) or LLDP (snmp)
           properties:
+            via:
+              type: string
+              enum:
+              - cdp
+              - lldp
             name:
               type: string
             port:
@@ -8037,6 +8093,7 @@ components:
             platform:
               type: string
           required:
+          - via
           - name
           - port
           - platform
@@ -9945,6 +10002,337 @@ components:
       - changed
       - armed
       - error
+    SupportedDevice:
+      type: object
+      additionalProperties: false
+      description: An entry of the supported-device catalog (devices.yaml). sees, misses and steps are English; texts carries their keys (sees.<i>, misses.<i>, steps.<i>)
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+        brand:
+          type: string
+          description: «any» when the entry is not one brand's (ONVIF, IPP, anything else)
+        family:
+          type: string
+        models:
+          type: array
+          items:
+            type: string
+          description: Glob patterns («*» and «?»), case-insensitive
+        connector:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{1,30}$
+          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and ping)'
+        available:
+          type: boolean
+          description: 'Its connector is compiled in. false: it is coming in 0.4 and cannot be set up yet'
+        verified:
+          type: object
+          additionalProperties: false
+          description: Missing until it was tested; never more than was tested
+          properties:
+            level:
+              type: string
+              enum:
+              - hardware
+              - vendor_software
+              - recorded
+              - community
+            testedOn:
+              type: string
+              description: What it was verified on (the vendor's system and its version, or the kind of device)
+            tonatiuh:
+              type: string
+              description: The Tonatiuh version it was verified with
+          required:
+          - level
+          - testedOn
+          - tonatiuh
+        guide:
+          type: string
+          pattern: ^docs/devices/[a-z0-9-]+\.md#[a-z0-9-]+$
+        sees:
+          type: array
+          items:
+            type: string
+        misses:
+          type: array
+          items:
+            type: string
+        steps:
+          type: array
+          items:
+            type: string
+        texts:
+          $ref: '#/components/schemas/Texts'
+      required:
+      - id
+      - brand
+      - family
+      - models
+      - connector
+      - available
+      - guide
+      - sees
+      - misses
+      - steps
+    ControllerReading:
+      type: object
+      additionalProperties: false
+      properties:
+        connector:
+          type: string
+          enum:
+          - openwrt
+          - mikrotik
+          - unifi
+          - omada
+          - opnsense
+          - tr064
+          - netgear
+        when:
+          type: string
+          format: date-time
+          nullable: true
+          description: Of the latest reading; null if none yet
+        error:
+          type: string
+          nullable: true
+          description: Why the latest reading failed; with an error, data is the last good one (or null)
+        data:
+          allOf:
+          - $ref: '#/components/schemas/NetworkData'
+          nullable: true
+          type: object
+      required:
+      - connector
+      - when
+      - error
+      - data
+    NetworkData:
+      type: object
+      additionalProperties: false
+      description: 'What a router or controller connector delivers, the same for all seven. null is «not known», never 0'
+      properties:
+        system:
+          type: object
+          additionalProperties: false
+          properties:
+            name:
+              type: string
+              nullable: true
+            model:
+              type: string
+              nullable: true
+            version:
+              type: string
+              nullable: true
+            uptimeS:
+              type: integer
+              nullable: true
+          required:
+          - name
+          - model
+          - version
+          - uptimeS
+        clients:
+          type: array
+          description: Every client has a MAC; one without it is dropped and counted in droppedNoMac
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              mac:
+                type: string
+                pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+              ip:
+                type: string
+                nullable: true
+              name:
+                type: string
+                nullable: true
+              wired:
+                type: boolean
+                nullable: true
+                description: 'true: by cable; false: Wi-Fi; null: not known (a DHCP lease alone)'
+              ap:
+                type: string
+                nullable: true
+                description: The AP it is on, by its name or MAC
+              port:
+                type: string
+                nullable: true
+                description: The switch port it is on, when the controller knows it
+              band:
+                type: string
+                nullable: true
+                enum:
+                - 2.4 GHz
+                - 5 GHz
+                - 6 GHz
+                - null
+              rssi:
+                type: integer
+                nullable: true
+              leaseOnly:
+                type: boolean
+                description: Only its DHCP lease is known, not whether it is connected now
+            required:
+            - mac
+            - ip
+            - name
+            - wired
+            - ap
+            - port
+            - band
+            - rssi
+            - leaseOnly
+        interfaces:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+              state:
+                type: string
+                nullable: true
+                enum:
+                - up
+                - down
+                - off
+                - null
+              mbps:
+                type: integer
+                nullable: true
+              inBps:
+                type: integer
+                format: int64
+                nullable: true
+              outBps:
+                type: integer
+                format: int64
+                nullable: true
+              errors:
+                type: integer
+                format: int64
+                nullable: true
+            required:
+            - name
+            - state
+            - mbps
+            - inBps
+            - outBps
+            - errors
+        aps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              mac:
+                type: string
+                pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+              name:
+                type: string
+                nullable: true
+              model:
+                type: string
+                nullable: true
+              clients:
+                type: integer
+                nullable: true
+            required:
+            - mac
+            - name
+            - model
+            - clients
+        switches:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              mac:
+                type: string
+                pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+              name:
+                type: string
+                nullable: true
+              model:
+                type: string
+                nullable: true
+              ports:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    port:
+                      type: string
+                    state:
+                      type: string
+                      nullable: true
+                      enum:
+                      - up
+                      - down
+                      - off
+                      - null
+                    mbps:
+                      type: integer
+                      nullable: true
+                    poe:
+                      type: boolean
+                      nullable: true
+                      description: Delivering PoE now
+                  required:
+                  - port
+                  - state
+                  - mbps
+                  - poe
+            required:
+            - mac
+            - name
+            - model
+            - ports
+        wan:
+          type: object
+          additionalProperties: false
+          nullable: true
+          properties:
+            state:
+              type: string
+              nullable: true
+              enum:
+              - up
+              - down
+              - null
+            inBps:
+              type: integer
+              format: int64
+              nullable: true
+            outBps:
+              type: integer
+              format: int64
+              nullable: true
+          required:
+          - state
+          - inBps
+          - outBps
+        droppedNoMac:
+          type: integer
+          minimum: 0
+          description: Clients the device listed without a MAC; not shown (presence never keys on an IP alone)
+      required:
+      - system
+      - clients
+      - interfaces
+      - aps
+      - switches
+      - wan
+      - droppedNoMac
     ConnectorType:
       type: object
       additionalProperties: false
@@ -10234,6 +10622,15 @@ components:
           nullable: true
           type: object
           description: The one the installer left. Null if it has said nothing or what it left cannot be parsed
+        docsBase:
+          type: string
+          format: uri
+          pattern: ^https://.+/blob/[A-Za-z0-9.+-]+/$
+          description: 'Base of the guides, pinned to the running version (v<version>/; main/ when the version is not a release). A catalog guide (docs/devices/x.md#a) is docsBase + guide. The web app holds no outside addresses: they come from here. Missing in a development build (the repository is set when releasing)'
+        deviceReportUrl:
+          type: string
+          format: uri
+          description: The «Device report» form, for «My device is not listed». Missing in a development build
       required:
       - version
       - commit

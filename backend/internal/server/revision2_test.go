@@ -27,7 +27,7 @@ func (b *bench) ninePort(changes func(*reading.Port)) {
 	}
 }
 
-func withAP(p *reading.Port) { p.State, p.Neighbor = "up", &reading.CDPNeighbor{Name: "NORTE"} }
+func withAP(p *reading.Port) { p.State, p.Neighbor = "up", &reading.PortNeighbor{Name: "NORTE"} }
 
 func passJSON(t *testing.T, j []byte, x any) {
 	t.Helper()

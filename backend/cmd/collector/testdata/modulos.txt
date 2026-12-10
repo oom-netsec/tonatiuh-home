@@ -14,4 +14,5 @@ cameras read every=1m0s live=0s limit=30s maxWait=0s delay=0s readingKb=512 min=
 cameras run every=1m0s live=0s limit=0s maxWait=0s delay=0s readingKb=512 min=15s
 syslog run every=1m0s live=0s limit=0s maxWait=0s delay=0s readingKb=1024 min=1m0s
 tplink read every=15m0s live=0s limit=1m0s maxWait=0s delay=0s readingKb=1024 min=15m0s
+sw-garage read every=1m0s live=10s limit=45s maxWait=0s delay=0s readingKb=512 min=10s
 observed read every=1m0s live=0s limit=10s maxWait=0s delay=0s readingKb=512 min=1m0s

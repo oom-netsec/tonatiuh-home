@@ -54,6 +54,7 @@ type Config struct {
 	Syslog         string // folder
 	Version        string
 	Commit         string
+	Repo           string // public repository, with a final «/» (bootstrap.Repo); empty: no guide or report links
 	Now            func() time.Time
 	Data           string // the core's folder: data/imports go there
 	Notices        string // what release leaves behind: available.json is there

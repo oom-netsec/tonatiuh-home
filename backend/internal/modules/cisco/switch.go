@@ -208,10 +208,10 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 			macs[k] = append(macs[k], reading.MACPort{MAC: m, IP: d.ARP[m]})
 		}
 	}
-	neighbors := map[string]*reading.CDPNeighbor{}
+	neighbors := map[string]*reading.PortNeighbor{}
 	for suf, n := range c["cdp_id"] {
 		idx, _ := cut(suf)
-		neighbors[idx] = &reading.CDPNeighbor{Name: n.Text, Port: c["cdp_puerto"][suf].Text, Platform: c["cdp_plataforma"][suf].Text}
+		neighbors[idx] = &reading.PortNeighbor{Via: "cdp", Name: n.Text, Port: c["cdp_puerto"][suf].Text, Platform: c["cdp_plataforma"][suf].Text}
 	}
 	cont := map[string]counters{}
 	for idx, name := range c["name"] {

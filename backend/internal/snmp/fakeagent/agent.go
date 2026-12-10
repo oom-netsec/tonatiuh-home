@@ -23,10 +23,11 @@ const (
 
 // Agent keeps OID → int | string | IP.
 type Agent struct {
-	Port uint16
-	mu   sync.Mutex
-	v    map[string]any
-	sets []Write
+	Port      uint16
+	community string // SetCommunity
+	mu        sync.Mutex
+	v         map[string]any
+	sets      []Write
 	// called with the lock held; it may refuse (error) or react by changing v. mute = applies but does not answer.
 	onWrite func(v map[string]any, e Write) (mute bool, err error)
 	mute    bool
@@ -54,8 +55,21 @@ func New(t testing.TB, values map[string]any) *Agent {
 	return a
 }
 
+// NewSHA256 is New with SHA-256 authentication (SHA-1 in New).
+func NewSHA256(t testing.TB, values map[string]any) *Agent {
+	t.Helper()
+	a, closeFn, err := open(values, gosnmp.SHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeFn)
+	return a
+}
+
 // Open starts the agent outside a test.
-func Open(values map[string]any) (*Agent, func(), error) {
+func Open(values map[string]any) (*Agent, func(), error) { return open(values, gosnmp.SHA) }
+
+func open(values map[string]any, auth gosnmp.SnmpV3AuthProtocol) (*Agent, func(), error) {
 	con, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return nil, nil, err
@@ -63,7 +77,7 @@ func Open(values map[string]any) (*Agent, func(), error) {
 	a := &Agent{v: values, con: con, Port: uint16(con.LocalAddr().(*net.UDPAddr).Port)}
 	a.g = &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv, MaxOids: 60,
 		Logger: gosnmp.NewLogger(log.New(io.Discard, "", 0)), SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: User, AuthoritativeEngineID: engine,
-			AuthenticationProtocol: gosnmp.SHA, AuthenticationPassphrase: Auth, PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: Priv}}
+			AuthenticationProtocol: auth, AuthenticationPassphrase: Auth, PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: Priv}}
 	if err := a.g.SecurityParameters.InitSecurityKeys(); err != nil {
 		return nil, nil, err
 	}
@@ -108,7 +122,26 @@ func (a *Agent) pkg(p *gosnmp.SnmpPacket, typ gosnmp.PDUType, vars []gosnmp.Snmp
 	return r
 }
 
+// v2c is version 1 on the wire (SEQUENCE, then INTEGER 1).
+func v2c(b []byte) bool {
+	i := 2
+	if len(b) > 1 && b[1]&0x80 != 0 {
+		i += int(b[1] & 0x7f)
+	}
+	return len(b) > i+2 && b[0] == 0x30 && b[i] == 0x02 && b[i+1] == 0x01 && b[i+2] == 0x01
+}
+
 func (a *Agent) answer(b []byte) []byte {
+	if v2c(b) {
+		a.mu.Lock()
+		c := a.community
+		a.mu.Unlock()
+		p, err := (&gosnmp.GoSNMP{Version: gosnmp.Version2c, Community: c, Logger: a.g.Logger}).SnmpDecodePacket(b)
+		if c == "" || err != nil || p.Community != c {
+			return nil // wrong community: silence, as a real agent
+		}
+		return a.respond(p, &gosnmp.SnmpPacket{Version: gosnmp.Version2c, Community: c, PDUType: gosnmp.GetResponse, RequestID: p.RequestID, Logger: a.g.Logger})
+	}
 	p, err := a.g.UnmarshalTrap(b, false) // checks the signature and decrypts
 	if err != nil || p == nil || p.MsgFlags&gosnmp.AuthPriv != gosnmp.AuthPriv {
 		sin := &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, Logger: a.g.Logger,
@@ -124,12 +157,15 @@ func (a *Agent) answer(b []byte) []byte {
 		m, _ := r.MarshalMsg()
 		return m
 	}
+	return a.respond(p, a.pkg(p, gosnmp.GetResponse, nil))
+}
+
+func (a *Agent) respond(p, r *gosnmp.SnmpPacket) []byte {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.mute {
 		return nil
 	}
-	r := a.pkg(p, gosnmp.GetResponse, nil)
 	switch p.PDUType {
 	case gosnmp.GetRequest:
 		for _, x := range p.Variables {
@@ -138,6 +174,10 @@ func (a *Agent) answer(b []byte) []byte {
 	case gosnmp.GetNextRequest, gosnmp.GetBulkRequest:
 		r.Variables = a.next(p.Variables[0].Name, max(1, int(p.MaxRepetitions)))
 	case gosnmp.SetRequest:
+		if p.Version == gosnmp.Version2c {
+			r.Error, r.ErrorIndex, r.Variables = gosnmp.NoAccess, 1, p.Variables
+			break
+		}
 		for _, x := range p.Variables {
 			e := Write{x.Name, x.Value}
 			if t, es := x.Value.([]byte); es {
@@ -222,3 +262,6 @@ func (a *Agent) React(f func(v map[string]any, e Write) (mute bool, err error)) 
 
 // Mute stops answering (or answers again) reads and writes.
 func (a *Agent) Mute(si bool) { a.mu.Lock(); a.mute = si; a.mu.Unlock() }
+
+// SetCommunity makes it also answer SNMP v2c with that community (read only: a SET gets noAccess).
+func (a *Agent) SetCommunity(c string) { a.mu.Lock(); a.community = c; a.mu.Unlock() }

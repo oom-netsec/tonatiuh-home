@@ -179,7 +179,30 @@ var contractVersion string // the embedded contract's; read at startup
 
 func (s *Server) About(context.Context, api.AboutRequestObject) (api.AboutResponseObject, error) {
 	m, c := usage()
-	return api.About200JSONResponse{Version: s.c.Version, Commit: s.c.Commit, Contract: contractVersion, MemoryMb: float32(m), CpuPct: float32(c), Since: notZero(s.Since), Available: s.available()}, nil
+	return api.About200JSONResponse{Version: s.c.Version, Commit: s.c.Commit, Contract: contractVersion, MemoryMb: float32(m), CpuPct: float32(c), Since: notZero(s.Since), Available: s.available(),
+		DocsBase: docsBase(s.c.Repo, s.c.Version), DeviceReportUrl: deviceReport(s.c.Repo)}, nil
+}
+
+var release = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
+
+// docsBase: the guides of the running version; a build that is not a release reads main. Without a repo (development), nil.
+func docsBase(repo, version string) *string {
+	if repo == "" {
+		return nil
+	}
+	r := repo + "blob/main/"
+	if release.MatchString(version) {
+		r = repo + "blob/v" + version + "/"
+	}
+	return &r
+}
+
+func deviceReport(repo string) *string {
+	if repo == "" {
+		return nil
+	}
+	r := repo + "issues/new?template=device_report.yml"
+	return &r
 }
 
 // Started records when this version first started, and returns it. No new table: in settings.

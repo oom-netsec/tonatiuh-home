@@ -345,7 +345,7 @@ func (n *core) serve(c config) error {
 		return err
 	}
 	exec, rec := signing.NewClient(c.Executor.Socket, eKey), signing.NewClient(c.Collector.Socket, rKey)
-	s, err := server.New(server.Config{Hosts: c.Hosts, TrustedProxies: c.TrustedProxies, Timezone: n.timezone, Syslog: c.Syslog, Version: bootstrap.Version, Commit: bootstrap.Commit, Now: time.Now,
+	s, err := server.New(server.Config{Hosts: c.Hosts, TrustedProxies: c.TrustedProxies, Timezone: n.timezone, Syslog: c.Syslog, Version: bootstrap.Version, Commit: bootstrap.Commit, Repo: bootstrap.Repo, Now: time.Now,
 		Data: c.Data, Notices: cmp.Or(c.Notices, "/notices"), CA: c.CA, Settings: c.Settings}, n.log)
 	if err != nil {
 		return err

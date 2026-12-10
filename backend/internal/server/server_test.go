@@ -577,7 +577,7 @@ func (b *bench) fill() map[string]string {
 		p := reading.Port{Port: "Gi0/9", N: 9, Description: "DVR", State: "up", Mbps: 100, Duplex: "full", VLAN: k(1), InBps: n(1000), OutBps: n(2000), Errors: n(0), Discards: n(0), Seconds: 60,
 			PoE: &reading.PoE{State: "delivering", Class: 4, Watts: 9.5}, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}, ChangeAgoS: n(5)}
 		q := p
-		q.Port, q.N, q.Neighbor, q.MACs = "Gi0/5", 5, &reading.CDPNeighbor{Name: "NORTE"}, []reading.MACPort{}
+		q.Port, q.N, q.Neighbor, q.MACs = "Gi0/5", 5, &reading.PortNeighbor{Name: "NORTE"}, []reading.MACPort{}
 		z := p
 		z.Port, z.N, z.MACs = "Gi0/13", 13, []reading.MACPort{{MAC: mac(8)}, {MAC: mac(5), IP: "192.0.2.69"}}
 		batch(reading.Switch, reading.SwitchData{Temperature: f(50), CPU: f(20), PoEUsedW: f(38), PoEBudgetW: f(240), OnS: n(1000), STPChanges: n(1), VLANs: []int{1}, Ports: []reading.Port{z, q, p}, ARP: map[string]string{mac(9): "192.0.2.10"}}, ago)
@@ -2308,7 +2308,7 @@ func TestAddressOfMacThatNotRemembers(t *testing.T) {
 	b.fill()
 	ago := 2 * time.Minute
 	b.batch(reading.Switch, reading.SwitchData{VLANs: []int{}, ARP: map[string]string{mac(88): "192.0.2.88"}, Ports: []reading.Port{{Port: "Gi0/5", N: 5, State: "up", Duplex: "full",
-		Neighbor: &reading.CDPNeighbor{Name: "NORTE"}, MACs: []reading.MACPort{{MAC: mac(88), IP: "192.0.2.88"}}}}}, ago)
+		Neighbor: &reading.PortNeighbor{Name: "NORTE"}, MACs: []reading.MACPort{{MAC: mac(88), IP: "192.0.2.88"}}}}}, ago)
 	if _, there := b.s.Series.SeenAll()[mac(88)]; there {
 		t.Fatal("the test no longer works")
 	}

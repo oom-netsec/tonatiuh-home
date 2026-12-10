@@ -20,8 +20,8 @@ import (
 var servicesBetween = []string{"internal/signing/", "internal/live/", "internal/importer/"}
 
 // pending: keys not sent yet; removed as they are done. «connector.unknowns.», «connector.field.» and «connector.secret.» are not pending: the key is built
-// from the id or the name (connector.TestEveryFieldAndSecretHasLabel covers them) (server/connectors.go), and contrato.test.mjs checks that each has its connector and its text.
-var pending = []string{"connector.unknowns.", "connector.field.", "connector.secret.", "camera.test.", "error.camera.discover_limit", "import.warning.converted"} // import.warning.converted: until there is a format 2. camera.test.<reason> is built from the reason
+// from the id or the name (connector.TestEveryFieldAndSecretHasLabel covers them; device.* devices.TestCatalogFollowsTheContract) (server/connectors.go), and contrato.test.mjs checks that each has its connector and its text.
+var pending = []string{"device.", "connector.unknowns.", "connector.field.", "connector.secret.", "camera.test.", "error.camera.discover_limit", "import.warning.converted"} // import.warning.converted: until there is a format 2. camera.test.<reason> is built from the reason
 
 // Every key in the code is in the catalog with those data, every error a person sees carries its own, and there are no spare keys.
 func TestKeysOfCode(t *testing.T) {

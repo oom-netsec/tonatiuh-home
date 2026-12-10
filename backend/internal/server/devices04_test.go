@@ -1,0 +1,91 @@
+package server
+
+import (
+	"testing"
+
+	"tonatiuh/backend/internal/devices"
+)
+
+// 0.4: the supported-device catalog, read only, for whoever is signed in; an upcoming connector shows as not available.
+func TestSupportedDevices(t *testing.T) {
+	b := newBench(t)
+	var l []struct {
+		Id, Brand, Connector, Guide string
+		Available                   bool
+		Models, Sees, Misses, Steps []string
+		Verified                    *struct{ Level, TestedOn, Tonatiuh string }
+		Texts                       map[string]struct{ Key string }
+	}
+	b.good(req{method: "GET", rpath: "/api/v1/connectors/devices", role: "viewer"}, &l)
+	if len(l) != len(devices.List()) || l[0].Id != devices.List()[0].ID {
+		t.Fatal(len(l))
+	}
+	by := map[string]int{}
+	for i, x := range l {
+		by[x.Id] = i
+	}
+	if x := l[by["cisco_ewc"]]; !x.Available || x.Connector != "cisco-ewc" || x.Verified != nil || x.Texts["misses.0"].Key != "device.cisco_ewc.misses.0" || x.Texts["steps.2"].Key != "device.cisco_ewc.steps.2" || len(x.Steps) != 3 {
+		t.Errorf("%+v", x)
+	}
+	if x := l[by["openwrt"]]; x.Available || x.Verified != nil {
+		t.Errorf("upcoming: %+v", x)
+	}
+	if x := l[by["upnp_modem"]]; x.Verified == nil || x.Verified.Level != "hardware" || x.Verified.Tonatiuh == "" {
+		t.Errorf("%+v", x)
+	}
+	if r := b.ask(req{method: "GET", rpath: "/api/v1/connectors/devices"}); r.Code != 401 {
+		t.Fatal(r.Code)
+	}
+	if r := b.ask(req{method: "PUT", rpath: "/api/v1/connectors/devices", role: "admin"}); r.Code != 405 && r.Code != 404 {
+		t.Fatal("read only", r.Code)
+	}
+}
+
+// The web app may not hold outside addresses: the core gives the guides' base (pinned to the running version) and the report form.
+// The repository is set by the linker at release; a development build gives neither.
+func TestAboutGivesDocsAndReportLinks(t *testing.T) {
+	const repo = "https://example.invalid/tonatiuh/"
+	for v, want := range map[string]string{"0.4.0": repo + "blob/v0.4.0/", "0.4.0-rc.1": repo + "blob/v0.4.0-rc.1/", "test": repo + "blob/main/",
+		"development": repo + "blob/main/", "1.0/../x": repo + "blob/main/"} {
+		if got := docsBase(repo, v); got == nil || *got != want {
+			t.Errorf("%s: %v", v, got)
+		}
+	}
+	if docsBase("", "0.4.0") != nil || deviceReport("") != nil || *deviceReport(repo) != repo+"issues/new?template=device_report.yml" {
+		t.Fatal("no repo, no links")
+	}
+	b := newBench(t)
+	var a struct{ DocsBase, DeviceReportUrl *string }
+	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)
+	if a.DocsBase != nil || a.DeviceReportUrl != nil {
+		t.Fatalf("%+v", a)
+	}
+	b.s.c.Repo = repo
+	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)
+	if a.DocsBase == nil || *a.DocsBase != repo+"blob/main/" || *a.DeviceReportUrl != repo+"issues/new?template=device_report.yml" {
+		t.Fatalf("%+v", a)
+	}
+}
+
+// 0.4: a port's neighbour says how it was learned; a reading saved before 0.4 has no via, and it was CDP.
+func TestNeighborSaysVia(t *testing.T) {
+	b := newBench(t)
+	b.fill()
+	var p struct {
+		Port struct{ Neighbor *struct{ Via, Name string } }
+	}
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F5", role: "viewer"}, &p)
+	if n := p.Port.Neighbor; n == nil || n.Via != "cdp" || n.Name != "NORTE" {
+		t.Fatalf("%+v", n)
+	}
+}
+
+// Routers and controllers: none is compiled in yet, so there is nothing to list (never a made-up entry).
+func TestNetworkControllersEmptyUntilBuilt(t *testing.T) {
+	b := newBench(t)
+	var l []any
+	b.good(req{method: "GET", rpath: "/api/v1/network/controllers", role: "wall"}, &l)
+	if l == nil || len(l) != 0 {
+		t.Fatal(l)
+	}
+}

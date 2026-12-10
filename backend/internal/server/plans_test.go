@@ -35,7 +35,7 @@ func (b *bench) live(description string, vlan int, off bool, ago time.Duration) 
 	est := map[bool]string{true: "off", false: "up"}[off]
 	d := reading.SwitchData{VLANs: []int{1, 10}, ARP: map[string]string{}, Ports: []reading.Port{
 		{Port: "Gi0/11", N: 11, State: "up", VLAN: &one, MACs: []reading.MACPort{}},
-		{Port: "Gi0/5", N: 5, Description: "AP", State: "up", VLAN: &one, PoE: &reading.PoE{State: "delivering"}, Neighbor: &reading.CDPNeighbor{Name: "NORTE"}, MACs: []reading.MACPort{}},
+		{Port: "Gi0/5", N: 5, Description: "AP", State: "up", VLAN: &one, PoE: &reading.PoE{State: "delivering"}, Neighbor: &reading.PortNeighbor{Name: "NORTE"}, MACs: []reading.MACPort{}},
 		{Port: "Gi0/8", N: 8, Description: "TV", State: "up", VLAN: &one, MACs: []reading.MACPort{{MAC: mac(60)}}},
 		{Port: "Gi0/9", N: 9, Description: description, State: est, VLAN: &vlan, PoE: &reading.PoE{State: "searching"}, MACs: []reading.MACPort{}},
 		{Port: "Gi0/10", N: 10, Description: "trunk", State: "up", Trunk: true, MACs: []reading.MACPort{}}}}

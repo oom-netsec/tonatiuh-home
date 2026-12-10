@@ -13,11 +13,13 @@ if [ "${1:-}" = --check ]; then
   cmp -s "$T/api.gen.go" internal/api/api.gen.go || { echo "api.gen.go is out of date: run backend/generate.sh" >&2; exit 1; }
   cmp -s ../contract/templates.yaml internal/templates/templates.yaml || { echo "templates.yaml is out of date: run backend/generate.sh" >&2; exit 1; }
   cmp -s ../contract/connectors.yaml internal/connector/connectors.yaml || { echo "connectors.yaml is out of date: run backend/generate.sh" >&2; exit 1; }
+  cmp -s ../contract/devices.yaml internal/devices/devices.yaml || { echo "devices.yaml is out of date: run backend/generate.sh" >&2; exit 1; }
   cmp -s "$T/labels.yaml" internal/connector/labels.yaml || { echo "labels.yaml is out of date: run backend/generate.sh" >&2; exit 1; }
   echo "api.gen.go up to date"
 else
   cp "$T/api.gen.go" internal/api/api.gen.go
   cp ../contract/templates.yaml internal/templates/templates.yaml
   cp ../contract/connectors.yaml internal/connector/connectors.yaml
+  cp ../contract/devices.yaml internal/devices/devices.yaml
   cp "$T/labels.yaml" internal/connector/labels.yaml
 fi

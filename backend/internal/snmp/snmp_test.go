@@ -100,3 +100,35 @@ func TestASetNotRepeats(t *testing.T) {
 		t.Fatal("the SET arrived", n, "times")
 	}
 }
+
+// v2c with a community: reads the same; the client never writes with it, and a wrong community is a timeout, not an empty table.
+func TestV2c(t *testing.T) {
+	v := map[string]any{".1.3.6.1.2.1.1.3.0": int64(4200)}
+	for i := range 40 {
+		v[fmt.Sprintf(".1.3.6.1.2.1.2.2.1.8.%d", 1+i)] = 1
+	}
+	a := fakeagent.New(t, v)
+	a.SetCommunity("made-up-community")
+	if _, err := New(Config{Host: "127.0.0.1", Community: "short"}); err == nil {
+		t.Fatal("accepted a short community")
+	}
+	c, err := New(Config{Host: "127.0.0.1", Port: a.Port, Community: "made-up-community", Wait: 300 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(c.Close)
+	if x, err := c.Read(ctx, ".1.3.6.1.2.1.1.3.0"); err != nil || x.Num != 4200 {
+		t.Fatalf("%+v %v", x, err)
+	}
+	if tb, err := c.Table(ctx, ".1.3.6.1.2.1.2.2.1.8"); err != nil || len(tb) != 40 {
+		t.Fatal(len(tb), err)
+	}
+	if err := c.Write(ctx, Change{OID: ".1.3.6.1.2.1.2.2.1.7.1", Value: 2}); err == nil || len(a.Writes()) != 0 {
+		t.Fatal("v2c is read only", err)
+	}
+	bad, _ := New(Config{Host: "127.0.0.1", Port: a.Port, Community: "another-community", Wait: 200 * time.Millisecond})
+	t.Cleanup(bad.Close)
+	if _, err := bad.Table(ctx, ".1.3.6.1.2.1.2.2.1.8"); err == nil {
+		t.Fatal("wrong community: error")
+	}
+}

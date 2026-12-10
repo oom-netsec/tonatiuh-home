@@ -21,6 +21,7 @@ import (
 
 	"tonatiuh/backend/internal/atomic"
 	"tonatiuh/backend/internal/fault"
+	"tonatiuh/backend/internal/reading"
 )
 
 // 0.2: the reading blocks are written by the core to settings/connectors.json; the collector reads them and reloads only the one that changed.
@@ -115,13 +116,13 @@ func (f Token) ReadingSecrets() []Secret {
 	return r
 }
 
-// otherSwitchSecret: those of the other cisco-ios switches (SW_<KEY>_USER, _AUTH, _PRIV).
-var otherSwitchSecret = regexp.MustCompile(`^SW_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV)$`)
+// otherSwitchSecret: those of the other cisco-ios switches (SW_<KEY>_USER, _AUTH, _PRIV); snmpSecret, those of each snmp device.
+var otherSwitchSecret, snmpSecret = regexp.MustCompile(`^SW_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV)$`), regexp.MustCompile(`^SNMP_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$`)
 
 // SecretHas: that name belongs to this connector.
 func (f Token) SecretHas(n string) bool {
 	return slices.ContainsFunc(f.ReadingSecrets(), func(s Secret) bool { return s.Name == n }) ||
-		f.ID == "cisco-ios" && otherSwitchSecret.MatchString(n)
+		f.ID == "cisco-ios" && otherSwitchSecret.MatchString(n) || f.ID == "snmp" && snmpSecret.MatchString(n)
 }
 
 func badField(n string) *fault.Failed {
@@ -220,7 +221,7 @@ func valid(typ, name string, v any) bool {
 			}
 		}
 		return true
-	case "list": // the other switches: [{key, host, port?}], at most 8
+	case "list": // the other switches: [{key, host, port?}], at most 8; snmp's also take version?: v3 | v2c
 		l, ok := v.([]any)
 		if !ok || len(l) > 8 {
 			return false
@@ -230,7 +231,17 @@ func valid(typ, name string, v any) bool {
 			if !ok || !ipv4(m["host"]) || m["port"] != nil && !port(m["port"]) {
 				return false
 			}
-			if _, ok := text(m["key"], 24); !ok || len(m) > 3 || len(m) == 3 && m["port"] == nil {
+			known := 2 // key and host
+			for _, k := range []string{"port", "version"} {
+				if _, there := m[k]; there {
+					known++
+				}
+			}
+			if _, there := m["version"]; there && (name != "snmp.devices" || m["version"] != "v3" && m["version"] != "v2c") {
+				return false
+			}
+			k, ok := text(m["key"], 24)
+			if !ok || len(m) != known || name == "snmp.devices" && !reading.OtherSwitchKey(k) { // snmp is new: its keys are checked here, not later
 				return false
 			}
 		}

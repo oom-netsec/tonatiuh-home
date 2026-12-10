@@ -14,7 +14,7 @@ func TestPortOfTplink(t *testing.T) {
 	x := newer(t)
 	hp := mac(7) // the inventory's HP, with fixed IP 192.0.2.7
 	sw := reading.SwitchData{Ports: []reading.Port{
-		{Port: "Gi0/1", State: "up", Neighbor: &reading.CDPNeighbor{Name: "otro-switch"}, MACs: []reading.MACPort{{MAC: hp}}}, // a link: does not count
+		{Port: "Gi0/1", State: "up", Neighbor: &reading.PortNeighbor{Name: "otro-switch"}, MACs: []reading.MACPort{{MAC: hp}}}, // a link: does not count
 		{Port: "Gi0/5", State: "up", MACs: []reading.MACPort{{MAC: hp}, {MAC: mac(41)}}}}}
 	x.sends(reading.Switch, sw)
 	if p := x.v.TplinkPort(); p != "" {

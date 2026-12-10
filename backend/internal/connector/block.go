@@ -116,13 +116,23 @@ func (f Token) ReadingSecrets() []Secret {
 	return r
 }
 
-// otherSwitchSecret: those of the other cisco-ios switches (SW_<KEY>_USER, _AUTH, _PRIV); snmpSecret, those of each snmp device.
-var otherSwitchSecret, snmpSecret = regexp.MustCompile(`^SW_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV)$`), regexp.MustCompile(`^SNMP_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$`)
+// itemKey: an element's key as it goes in its secrets' names.
+var itemKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,23}$`)
 
 // SecretHas: that name belongs to this connector.
 func (f Token) SecretHas(n string) bool {
-	return slices.ContainsFunc(f.ReadingSecrets(), func(s Secret) bool { return s.Name == n }) ||
-		f.ID == "cisco-ios" && otherSwitchSecret.MatchString(n) || f.ID == "snmp" && snmpSecret.MatchString(n)
+	if slices.ContainsFunc(f.ReadingSecrets(), func(s Secret) bool { return s.Name == n }) {
+		return true
+	}
+	for _, it := range f.Items {
+		for _, s := range it.Secrets {
+			a, b, _ := strings.Cut(s.Name, "{KEY}")
+			if k, ok := strings.CutPrefix(n, a); ok && strings.HasSuffix(k, b) && itemKey.MatchString(strings.TrimSuffix(k, b)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func badField(n string) *fault.Failed {
@@ -140,7 +150,7 @@ func (f Token) Validate(fields map[string]any, secrets map[string]*string) error
 		if !there {
 			return fault.Invalid("too_many", "%s doesn't belong to this connector", n).T("error.connector.too_many", "field", n)
 		}
-		if fields[n] != nil && !valid(t, n, fields[n]) {
+		if fields[n] != nil && (t == "list" && !validList(f.Items[n], fields[n]) || t != "list" && !valid(t, n, fields[n])) {
 			return badField(n)
 		}
 	}
@@ -221,36 +231,86 @@ func valid(typ, name string, v any) bool {
 			}
 		}
 		return true
-	case "list": // the other switches: [{key, host, port?}], at most 8; snmp's also take version?: v3 | v2c and privacy?: aes | des
-		l, ok := v.([]any)
-		if !ok || len(l) > 8 {
-			return false
-		}
-		for _, x := range l {
-			m, ok := x.(map[string]any)
-			if !ok || !ipv4(m["host"]) || m["port"] != nil && !port(m["port"]) {
-				return false
-			}
-			known := 2 // key and host
-			for _, k := range []string{"port", "version", "privacy"} {
-				if _, there := m[k]; there {
-					known++
-				}
-			}
-			if _, there := m["version"]; there && (name != "snmp.devices" || m["version"] != "v3" && m["version"] != "v2c") {
-				return false
-			}
-			if _, there := m["privacy"]; there && (name != "snmp.devices" || m["version"] == "v2c" || m["privacy"] != "aes" && m["privacy"] != "des") {
-				return false // v3's privacy: aes (also if missing) or des, never chosen by itself
-			}
-			k, ok := text(m["key"], 24)
-			if !ok || len(m) != known || name == "snmp.devices" && !reading.OtherSwitchKey(k) { // snmp is new: its keys are checked here, not later
-				return false
-			}
-		}
-		return true
+	case "list": // its elements as items declares them (connectors.yaml), at most 8
+		return false // checked by validList, which knows the items
 	}
 	return false
+}
+
+// validList: at most 8 elements, each with only the declared item fields, the required ones present and each valid for its type.
+// A field asked only «when» others have some values is refused when they do not.
+func validList(it Items, v any) bool {
+	l, ok := v.([]any)
+	if !ok || len(l) > 8 || len(it.Fields) == 0 {
+		return false
+	}
+	for _, x := range l {
+		m, ok := x.(map[string]any)
+		if !ok {
+			return false
+		}
+		for k := range m {
+			if !slices.ContainsFunc(it.Fields, func(c ItemField) bool { return c.Name == k }) {
+				return false
+			}
+		}
+		for _, c := range it.Fields {
+			y, there := m[c.Name]
+			switch {
+			case !there && !c.Optional:
+				return false
+			case !there:
+			case !it.Applies(c.When, m) || !c.valid(y):
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (c ItemField) valid(v any) bool {
+	switch c.Type {
+	case "key":
+		k, ok := v.(string)
+		return ok && reading.OtherSwitchKey(k)
+	case "ip":
+		return ipv4(v)
+	case "port":
+		return port(v)
+	case "choice":
+		s, ok := v.(string)
+		return ok && slices.Contains(c.Choices, s)
+	}
+	return false
+}
+
+// Applies: the element's fields have the values when asks for (a missing one counts as its default).
+func (it Items) Applies(when map[string]string, m map[string]any) bool {
+	for k, want := range when {
+		got, _ := m[k].(string)
+		if _, there := m[k]; !there {
+			for _, c := range it.Fields {
+				if c.Name == k {
+					got = c.Default
+				}
+			}
+		}
+		if got != want {
+			return false
+		}
+	}
+	return true
+}
+
+// SecretName of an item secret for one element's key: {KEY} is the key in upper case with - as _.
+func SecretName(template, key string) string {
+	return strings.Replace(template, "{KEY}", strings.ToUpper(strings.ReplaceAll(key, "-", "_")), 1)
+}
+
+// ItemFieldKey and ItemSecretKey: their text in the catalog (connector.field.snmp_devices.host, connector.secret.snmp_user).
+func ItemFieldKey(list, name string) string { return FieldKey(list) + "." + name }
+func ItemSecretKey(template string) string {
+	return SecretKey(strings.Replace(template, "{KEY}_", "", 1))
 }
 
 // SameDestination: the fields that say where it connects (ip, url, address and list) are equal in both blocks. Only with the

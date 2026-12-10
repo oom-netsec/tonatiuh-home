@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -72,7 +73,7 @@ func (s *Server) ConnectorTypes(context.Context, api.ConnectorTypesRequestObject
 		for _, c := range f.Fields() {
 			k := connector.FieldKey(c.Name) // name is the technical key; what is shown is the label
 			x.Fields = append(x.Fields, api.ConnectorField{Name: c.Name, Label: connector.Label(k), Type: api.ConnectorFieldType(c.Type), Optional: c.Optional,
-				Texts: inAPI(texts.Texts{"label": texts.T(k)})})
+				Texts: inAPI(texts.Texts{"label": texts.T(k)}), Items: itemsOf(c.Name, f.Items[c.Name], c.Type == "list")})
 		}
 		x.Secrets = make([]struct {
 			Label    string     `json:"label"`
@@ -92,6 +93,45 @@ func (s *Server) ConnectorTypes(context.Context, api.ConnectorTypesRequestObject
 		r = append(r, x)
 	}
 	return r, nil
+}
+
+// itemsOf a list field, as the contract declares them (nil for any other field).
+func itemsOf(list string, it connector.Items, isList bool) *api.ConnectorItems {
+	if !isList {
+		return nil
+	}
+	type field struct {
+		Name     string            `json:"name"`
+		Label    string            `json:"label"`
+		Type     string            `json:"type"`
+		Optional bool              `json:"optional"`
+		Choices  []string          `json:"choices,omitempty"`
+		Default  string            `json:"default,omitempty"`
+		When     map[string]string `json:"when,omitempty"`
+		Texts    *api.Texts        `json:"texts,omitempty"`
+	}
+	type secret struct {
+		Name  string            `json:"name"`
+		Label string            `json:"label"`
+		When  map[string]string `json:"when,omitempty"`
+		Texts *api.Texts        `json:"texts,omitempty"`
+	}
+	r := struct {
+		Fields  []field  `json:"fields"`
+		Secrets []secret `json:"secrets"`
+	}{Fields: []field{}, Secrets: []secret{}}
+	for _, c := range it.Fields {
+		k := connector.ItemFieldKey(list, c.Name)
+		r.Fields = append(r.Fields, field{c.Name, connector.Label(k), c.Type, c.Optional, c.Choices, c.Default, c.When, inAPI(texts.Texts{"label": texts.T(k)})})
+	}
+	for _, c := range it.Secrets {
+		k := connector.ItemSecretKey(c.Name)
+		r.Secrets = append(r.Secrets, secret{c.Name, connector.Label(k), c.When, inAPI(texts.Texts{"label": texts.T(k)})})
+	}
+	var x api.ConnectorItems // same shape: the generated one has anonymous structs
+	j, _ := json.Marshal(r)
+	_ = json.Unmarshal(j, &x)
+	return &x
 }
 
 // blocks saved. The first time (no file) the ones in collector.json are migrated, only once and into the audit log; without the

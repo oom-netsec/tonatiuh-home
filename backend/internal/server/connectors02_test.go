@@ -28,6 +28,18 @@ func TestTypesOfConnector(t *testing.T) {
 			Name, Type, Label string
 			Optional          bool
 			Texts             map[string]struct{ Key string }
+			Items             *struct {
+				Fields []struct {
+					Name, Type, Label, Default string
+					Choices                    []string
+					When                       map[string]string
+				}
+				Secrets []struct {
+					Name, Label string
+					When        map[string]string
+					Texts       map[string]struct{ Key string }
+				}
+			}
 		}
 		Secrets []struct {
 			Name     string
@@ -49,6 +61,17 @@ func TestTypesOfConnector(t *testing.T) {
 	}
 	if v := l[por["speedtest"]]; !v.FactoryDefault || !v.InternetToExits || l[por["tplink"]].FactoryDefault {
 		t.Fatalf("%+v", v)
+	}
+	sn := l[por["snmp"]].Fields // audit 0.4 (K1): each device's fields and secrets, for the form
+	if len(sn) != 1 || sn[0].Items == nil || len(sn[0].Items.Fields) != 5 || sn[0].Items.Fields[3].Name != "version" || sn[0].Items.Fields[3].Default != "v3" ||
+		sn[0].Items.Fields[4].When["version"] != "v3" || sn[0].Items.Fields[1].Label != "Switch IP" {
+		t.Fatalf("%+v", sn)
+	}
+	if s := sn[0].Items.Secrets; len(s) != 4 || s[3].Name != "SNMP_{KEY}_COMMUNITY" || s[3].When["version"] != "v2c" || s[0].Texts["label"].Key != "connector.secret.snmp_user" || s[0].Label == "" {
+		t.Fatalf("%+v", s)
+	}
+	if tp.Fields[0].Items != nil {
+		t.Fatal("items only for a list")
 	}
 	for _, c := range l[por["tapo"]].Fields {
 		if c.Name == "go2rtc" {

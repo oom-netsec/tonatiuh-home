@@ -11,7 +11,7 @@ import (
 )
 
 //go:embed connectors.yaml
-var raw []byte // copy of contract/connectors.yaml; generar.sh puts it here and CI compares it
+var raw []byte // copy of contract/connectors.yaml; generate.sh puts it here and CI compares it
 
 // Recognizes a model, and how.
 type Recognizes struct {
@@ -26,6 +26,28 @@ type Limit struct {
 	MinS      int `yaml:"minIntervalS"`
 }
 
+// Items of a list field: each element's fields and the secrets it carries (named with {KEY}).
+type Items struct {
+	Fields  []ItemField  `yaml:"fields"`
+	Secrets []ItemSecret `yaml:"secrets"`
+}
+
+// ItemField: type key, ip, port or choice (one of Choices; Default when missing). When: asked only if others have those values.
+type ItemField struct {
+	Name     string            `yaml:"name"`
+	Type     string            `yaml:"type"`
+	Optional bool              `yaml:"optional"`
+	Choices  []string          `yaml:"choices"`
+	Default  string            `yaml:"default"`
+	When     map[string]string `yaml:"when"`
+}
+
+// ItemSecret: its name with {KEY}; When as in ItemField.
+type ItemSecret struct {
+	Name string            `yaml:"name"`
+	When map[string]string `yaml:"when"`
+}
+
 // Token of a connector.
 type Token struct {
 	ID            string
@@ -38,6 +60,7 @@ type Token struct {
 	Secrets       map[string][]string          `yaml:"secrets"`       // per service («?» at the end = optional)
 	Limit         Limit                        `yaml:"limit"`
 	NotKnows      []string                     `yaml:"unknowns"`
+	Items         map[string]Items             `yaml:"items"` // per list field: what each element holds
 	order         []string                     // reading fields in file order
 }
 

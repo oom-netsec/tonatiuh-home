@@ -748,6 +748,9 @@ error.switch.not_configured: {data: {}, text: "No hay switch configurado en el e
 connector.field.switch_host: {data: {}, text: "IP del switch (SNMPv3, solo lectura)"}
 connector.field.switch_port: {data: {}, text: "Puerto SNMP; vacío es 161"}
 connector.field.switches: {data: {}, text: "Otros switches: clave, IP y puerto"}
+connector.field.switches.key: {data: {}, text: "Clave: minúsculas, dígitos y -, por ejemplo core-2"}
+connector.field.switches.host: {data: {}, text: "IP del switch"}
+connector.field.switches.port: {data: {}, text: "Puerto SNMP; vacío es 161"}
 connector.field.ewc_url: {data: {}, text: "URL de RESTCONF del controlador, por ejemplo https://192.0.2.2/restconf/data/"}
 connector.field.ewc_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
 connector.field.camera_sources: {data: {}, text: "Cámaras que ya están en otro go2rtc: equipo → URL RTSP"}
@@ -762,6 +765,11 @@ connector.field.modem: {data: {}, text: "IP del módem"}
 connector.field.upnp_description: {data: {}, text: "URL de la descripción UPnP del módem; vacía, se busca"}
 connector.field.tplink_url: {data: {}, text: "URL de la página del TP-Link, por ejemplo http://192.0.2.7"}
 connector.field.snmp_devices: {data: {}, text: "Switches: clave, dirección, puerto, versión de SNMP (v3 o v2c) y privacidad de v3 (aes o des), hasta 8"}
+connector.field.snmp_devices.key: {data: {}, text: "Clave: minúsculas, dígitos y -, por ejemplo core-2"}
+connector.field.snmp_devices.host: {data: {}, text: "IP del switch"}
+connector.field.snmp_devices.port: {data: {}, text: "Puerto SNMP; vacío es 161"}
+connector.field.snmp_devices.version: {data: {}, text: "Versión de SNMP: v3 (recomendada) o v2c"}
+connector.field.snmp_devices.privacy: {data: {}, text: "Privacidad de v3: aes, o des solo si el switch no ofrece AES"}
 connector.field.tplink_port: {data: {}, text: "Puerto del switch donde cuelga el TP-Link, si no se deduce"}
 connector.field.probes: {data: {}, text: "Medir si los equipos contestan"}
 connector.field.internet: {data: {}, text: "Medir la salida a internet"}
@@ -769,6 +777,10 @@ connector.field.speed_url: {data: {}, text: "Servidor de la prueba de velocidad;
 connector.secret.sw_user: {data: {}, text: "Usuario SNMPv3 de lectura"}
 connector.secret.sw_auth: {data: {}, text: "Clave de autenticación SNMPv3"}
 connector.secret.sw_priv: {data: {}, text: "Clave de privacidad SNMPv3"}
+connector.secret.snmp_user: {data: {}, text: "Usuario SNMPv3 de solo lectura"}
+connector.secret.snmp_auth: {data: {}, text: "Clave de autenticación SNMPv3"}
+connector.secret.snmp_priv: {data: {}, text: "Clave de privacidad SNMPv3"}
+connector.secret.snmp_community: {data: {}, text: "Comunidad v2c de solo lectura (viaja sin cifrar)"}
 connector.secret.ewc_user: {data: {}, text: "Usuario del controlador"}
 connector.secret.ewc_password: {data: {}, text: "Contraseña del controlador"}
 connector.secret.bambu_uid: {data: {}, text: "UID de la cuenta Bambu"}

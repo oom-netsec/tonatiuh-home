@@ -1,6 +1,6 @@
 #!/bin/bash
-# Arma el paquete de una versión en release/salida/<versión>/: imágenes amd64 y arm64, SBOM, compose, plantillas de configuración,
-# install.sh, la CLI y SHA256SUMS; y el mismo paquete en release/salida/tonatiuh-<versión>.tar.gz, con su .sha256 al lado. Nada sale de la laptop.
+# Arma el paquete de una versión en release/output/<versión>/: imágenes amd64 y arm64, SBOM, compose, plantillas de configuración,
+# install.sh, la CLI y SHA256SUMS; y el mismo paquete en release/output/tonatiuh-<versión>.tar.gz, con su .sha256 al lado. Nada sale de la laptop.
 # Uso: build.sh [--arq amd64|arm64|todas]   (por defecto, todas)
 # Las imágenes solo copian archivos: no corre nada ajeno ni hace falta emular. Las imágenes base salen de lo ya guardado en podman
 # (por su digest y su arquitectura); si falta una, se detiene: bajarla es decisión del dueño.
@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do case "$1" in
 for s in nucleo recolector ejecutor descubridor; do [ -d "backend/cmd/$s" ] || { echo "falta backend/cmd/$s: se construye sobre la integración" >&2; exit 1; }; done
 version=$(cat release/version); commit=$(git rev-parse HEAD); epoca=$(git log -1 --format=%ct)
 ETIQUETA=tonatiuh-product
-salida=release/salida/$version; rm -rf "${salida:?}"; mkdir -p "$salida/sbom" "$salida/config"; salida_abs=$PWD/$salida
+salida=release/output/$version; rm -rf "${salida:?}"; mkdir -p "$salida/sbom" "$salida/config"; salida_abs=$PWD/$salida
 T=$(mktemp -d "$TONATIUH_CACHE/tmp/construir.XXXXXX")
 hechas=()
 fin() { [ ${#hechas[@]} -eq 0 ] || podman rmi -f "${hechas[@]}" >/dev/null 2>&1 || true; rm -rf "${T:?}"; }
@@ -94,13 +94,13 @@ done
 
 # 3. lo demás que viaja
 cp release/compose/compose.yml release/compose/compose.tftp.yml release/install.sh release/tonatiuh "$salida/"
-cp release/site/{nucleo,recolector,ejecutor,descubridor}.json "$salida/config/"
+cp release/site/{core,collector,executor,discovery}.json "$salida/config/"
 printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arqs" >"$salida/version.txt"
 chmod -R u=rwX,go=rX "$salida"; chmod 755 "$salida/install.sh" "$salida/tonatiuh"
 (cd "$salida" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sumas"; mv "$T/sumas" "$salida/SHA256SUMS"
-tar -C release/salida --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -cf - "$version" | gzip -n -9 >"release/salida/tonatiuh-$version.tar.gz"   # -n: no time in the gzip
+tar -C release/output --sort=name --mtime="@$epoca" --owner=0 --group=0 --numeric-owner -cf - "$version" | gzip -n -9 >"release/output/tonatiuh-$version.tar.gz"   # -n: no time in the gzip
 # nada de esta laptop ni rutas de construcción en lo que se publica (también dentro de los tar)
-release/clean.sh "release/salida/tonatiuh-$version.tar.gz" || { echo "el paquete trae algo de esta laptop: no se publica" >&2; rm -f "release/salida/tonatiuh-$version.tar.gz"; exit 1; }
+release/clean.sh "release/output/tonatiuh-$version.tar.gz" || { echo "el paquete trae algo de esta laptop: no se publica" >&2; rm -f "release/output/tonatiuh-$version.tar.gz"; exit 1; }
 # la suma del paquete, junto a él, para la Release: quien lo baja la comprueba con «sha256sum -c tonatiuh-<versión>.tar.gz.sha256»
-(cd release/salida && sha256sum "tonatiuh-$version.tar.gz" >"tonatiuh-$version.tar.gz.sha256")
-echo "$salida ($(du -sh "$salida" | cut -f1)), release/salida/tonatiuh-$version.tar.gz y su .sha256"
+(cd release/output && sha256sum "tonatiuh-$version.tar.gz" >"tonatiuh-$version.tar.gz.sha256")
+echo "$salida ($(du -sh "$salida" | cut -f1)), release/output/tonatiuh-$version.tar.gz y su .sha256"

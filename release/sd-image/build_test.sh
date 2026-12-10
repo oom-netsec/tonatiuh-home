@@ -17,7 +17,7 @@ falso curl 'o=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; [ -n 
 paq=$tmp/tonatiuh-9.9.9.tar.gz; mkdir -p "$tmp/p/9.9.9"; echo version=9.9.9 >"$tmp/p/9.9.9/version.txt"; tar -C "$tmp/p" -czf "$paq" 9.9.9
 base=$H/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz; echo "imagen oficial" | xz >"$base"
 mkdir -p "$tmp/salida"
-correr() { env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/fijas" TONATIUH_SALIDA="$tmp/salida" "$R/release/sd-image/build.sh" "$paq" >"$tmp/s" 2>&1; }
+correr() { env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/fijas" TONATIUH_OUTPUT="$tmp/salida" "$R/release/sd-image/build.sh" "$paq" >"$tmp/s" 2>&1; }
 
 # 1. la imagen base solo de downloads.raspberrypi.com
 echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://espejo.invalid/raspios.img.xz" >"$tmp/fijas"
@@ -36,7 +36,7 @@ falso losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOM
 falso dumpe2fs 'printf "Block count: 1000\nBlock size: 4096\n"'; falso resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
 falso sfdisk 'case "$*" in *-d*) echo "/dev/loop7p2 : start=     1064960, size= 5013504, type=83";; esac; exit 0'
 falso tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
-: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/fijas" TONATIUH_SALIDA="$tmp/salida" "$R/release/sd-image/build.sh" "$paq" >"$tmp/s" 2>&1 || mal "armar falló: $(tail -2 "$tmp/s")"
+: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/fijas" TONATIUH_OUTPUT="$tmp/salida" "$R/release/sd-image/build.sh" "$paq" >"$tmp/s" 2>&1 || mal "armar falló: $(tail -2 "$tmp/s")"
 ! grep -qE '^(chroot|qemu)' "$L" && bien "sin chroot ni qemu" || mal "usó chroot: $(grep -E '^chroot' "$L" | head -1)"
 grep -q '^tar -xzf .*opt/tonatiuh-paquete' "$L" && bien "copia el paquete en /opt/tonatiuh-paquete" || mal "sin el paquete: $(grep '^tar' "$L")"
 grep -q '^ln -sf /etc/systemd/system/tonatiuh-first-run.service .*multi-user.target.wants/' "$L" && bien "y habilita la unidad con un enlace (sin systemctl)" || mal "sin el enlace de la unidad"
@@ -50,7 +50,7 @@ echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-t
 echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/fijas"
 : >"$L"; correr; grep -q '^curl .*--proto =https .*--proto-redir =https' "$L" && bien "curl solo por https, también en las redirecciones" || mal "curl: $(grep '^curl' "$L")"
 # 6. sin la marca de prueba, TONATIUH_IMAGENES no vale: se usan las sumas fijadas de verdad
-: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_IMAGENES="$tmp/fijas" TONATIUH_SALIDA="$tmp/salida" "$R/release/sd-image/build.sh" "$paq" >"$tmp/s" 2>&1
+: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_IMAGENES="$tmp/fijas" TONATIUH_OUTPUT="$tmp/salida" "$R/release/sd-image/build.sh" "$paq" >"$tmp/s" 2>&1
 url=$(awk '$2 == "raspios-trixie-arm64" { print $3 }' "$R/release/matrix/images.sha256")
 grep -qF "$url" "$L" && bien "sin TONATIUH_PRUEBA=1, las variables de prueba no valen" || mal "usó TONATIUH_IMAGENES sin la marca: $(grep '^curl' "$L")"
 # 7. un dispositivo que no es /dev/loopN, aunque diga ser de la imagen: no se toca ni se suelta

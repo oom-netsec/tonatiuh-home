@@ -38,7 +38,7 @@ cd frontend && npm run dev                 # the web app in development mode
 ```
 
 ```bash
-release/build.sh                       # the release package (container images for amd64 and arm64) in release/salida/
+release/build.sh                       # the release package (container images for amd64 and arm64) in release/output/
 ```
 
 ## Tests

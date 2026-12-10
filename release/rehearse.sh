@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ensaya el commit actual y, solo si todo sale verde, deja el sello release/salida/ensayado-<commit>.
+# Ensaya el commit actual y, solo si todo sale verde, deja el sello release/output/rehearsed-<commit>.
 # Corre desde un clon limpio de ESE commit: la CI en la laptop, el paquete de las dos arquitecturas y la matriz de VMs.
 # Uso: rehearse.sh
 set -euo pipefail
@@ -21,18 +21,18 @@ release/build.sh
 # reproducible: the same commit built again in another clone (another path) gives the same package, byte for byte
 git clone -q --no-hardlinks "$RAIZ" "$T/otro"; git -C "$T/otro" checkout -q --detach "$commit"
 (cd "$T/otro" && release/build.sh >/dev/null)
-v=$(cat release/version); a=$(sha256sum <"release/salida/tonatiuh-$v.tar.gz"); b=$(sha256sum <"$T/otro/release/salida/tonatiuh-$v.tar.gz")
+v=$(cat release/version); a=$(sha256sum <"release/output/tonatiuh-$v.tar.gz"); b=$(sha256sum <"$T/otro/release/output/tonatiuh-$v.tar.gz")
 [ "$a" = "$b" ] || { echo "el paquete no es reproducible: dos construcciones del mismo commit dan ${a%% *} y ${b%% *}" >&2; exit 1; }
 echo "  ✓ reproducible: two builds in two clones, the same package (${a%% *})"
 rm -rf "${T:?}/otro"
 # el paquete que se publica trae su suma al lado, y la suma coincide (lo que hará quien lo baje)
-(cd release/salida && sha256sum -c "tonatiuh-$(cat ../version).tar.gz.sha256")
+(cd release/output && sha256sum -c "tonatiuh-$(cat ../version).tar.gz.sha256")
 # la matriz de distros (Task 7): sin ella no hay sello
 [ -x release/matrix/matrix.sh ] || { echo "falta release/matrix/matrix.sh: sin la matriz completa no hay sello" >&2; exit 1; }
-release/matrix/matrix.sh --completa "release/salida/tonatiuh-$(cat release/version).tar.gz"
+release/matrix/matrix.sh --completa "release/output/tonatiuh-$(cat release/version).tar.gz"
 # el paquete que se probó y su suma, junto al sello: el clon se borra al salir, y lo que se publica es esto, no uno rehecho
-v=$(cat release/version); mkdir -p "$RAIZ/release/salida"
-cp "release/salida/tonatiuh-$v.tar.gz" "release/salida/tonatiuh-$v.tar.gz.sha256" "$RAIZ/release/salida/"
-(cd "$RAIZ/release/salida" && sha256sum -c "tonatiuh-$v.tar.gz.sha256")
-printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$RAIZ/release/salida/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz" >"$RAIZ/release/salida/ensayado-$commit"   # qué paquete se selló
+v=$(cat release/version); mkdir -p "$RAIZ/release/output"
+cp "release/output/tonatiuh-$v.tar.gz" "release/output/tonatiuh-$v.tar.gz.sha256" "$RAIZ/release/output/"
+(cd "$RAIZ/release/output" && sha256sum -c "tonatiuh-$v.tar.gz.sha256")
+printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$RAIZ/release/output/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz" >"$RAIZ/release/output/rehearsed-$commit"   # qué paquete se selló
 echo "ensayado $commit en $((SECONDS / 60)) min"

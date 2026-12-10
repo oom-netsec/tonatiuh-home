@@ -3,15 +3,15 @@
 # (habilitada) y su guion (el motor no: lo instala el primer arranque), y nada de la casa ni secretos: el guardián con la lista negra sobre
 # lo que podría traerlos (lo nuestro, etc, boot, root, home y lo de cloud-init) y ninguna llave privada ni llave SSH de host
 # (una imagen compartida no puede traer llaves: serían las mismas en todas las Pi).
-# Además, el paquete que lleva la imagen tiene que ser el sellado por un ensayo (su suma en un release/salida/ensayado-*), y el de la
+# Además, el paquete que lleva la imagen tiene que ser el sellado por un ensayo (su suma en un release/output/rehearsed-*), y el de la
 # imagen, igual a ese paquete. El guardián que no llega a correr (sale ≥2) es rojo.
 # Uso: TONATIUH_BLOCKLIST=<archivo> check.sh <…-raspberrypi-arm64.img.xz> <tonatiuh-<versión>.tar.gz sellado>   (sudo: loop y montar)
-# Solo en las pruebas (con TONATIUH_PRUEBA=1): TONATIUH_SELLOS=<carpeta> en lugar de release/salida.
+# Solo en las pruebas (con TONATIUH_PRUEBA=1): TONATIUH_SELLOS=<carpeta> en lugar de release/output.
 set -uo pipefail
 export LC_ALL=C
 aqui=$(cd "$(dirname "$0")" && pwd); raiz=$(cd "$aqui/../.." && pwd)
 xzimg=$(readlink -f "${1:?uso: check.sh <imagen .img.xz> <paquete sellado>}"); paquete=$(readlink -f "${2:?uso: check.sh <imagen .img.xz> <paquete sellado>}")
-sellos=$raiz/release/salida; [ "${TONATIUH_PRUEBA:-}" != 1 ] || sellos=${TONATIUH_SELLOS:-$sellos}
+sellos=$raiz/release/output; [ "${TONATIUH_PRUEBA:-}" != 1 ] || sellos=${TONATIUH_SELLOS:-$sellos}
 v=$(basename "$xzimg" | sed -n 's/^tonatiuh-\(.*\)-raspberrypi-arm64\.img\.xz$/\1/p'); [ -n "$v" ] || { echo "nombre de imagen inesperado" >&2; exit 2; }
 T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX"); M=$T/raiz; mkdir -p "$M"; loop=; fallos=0
 limpiar() { for m in "$M/boot/firmware" "$M"; do mountpoint -q "$m" && sudo umount -l "$m"; done; [ -n "$loop" ] && sudo losetup -d "$loop"; rm -rf "$T"; }
@@ -19,7 +19,7 @@ trap limpiar EXIT
 bien() { echo "  ✓ $1"; }; mal() { echo "  ✗ $1"; fallos=$((fallos + 1)); }
 echo "imagen de SD $v"
 suma=$(sha256sum "$paquete" | cut -d' ' -f1)
-grep -qsx "paquete $suma $(basename "$paquete")" "$sellos"/ensayado-* && bien "el paquete es uno sellado por un ensayo" || mal "el paquete no es uno sellado por un ensayo (su suma no está en ningún ensayado-*)"
+grep -qsx "paquete $suma $(basename "$paquete")" "$sellos"/rehearsed-* && bien "el paquete es uno sellado por un ensayo" || mal "el paquete no es uno sellado por un ensayo (su suma no está en ningún rehearsed-*)"
 (cd "$(dirname "$xzimg")" && sha256sum -c "$(basename "$xzimg").sha256" >/dev/null 2>&1) && bien "su .sha256 coincide" || mal "su .sha256 no coincide o falta"
 xz -dc "$xzimg" >"$T/imagen.img"
 loop=$(sudo losetup -rfP --show "$T/imagen.img")

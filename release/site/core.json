@@ -7,7 +7,7 @@
   "settings": "/settings",
   "syslog": "/syslog",
   "oui": "/usr/share/ieee-data/oui.txt",
-  "anchor": "/anchor/bitacora.json",
+  "anchor": "/anchor/audit-log.json",
   "ca": "http://edge:8081/ca.crt",
   "mqtt": {"folder": "/mqtt"},
   "archives": {"destination": "/archives", "recipients": []},

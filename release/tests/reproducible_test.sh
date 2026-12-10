@@ -9,7 +9,7 @@ fallos=0; bien() { echo "  ✓ $1"; }; mal() { echo "  ✗ $1"; fallos=$((fallos
 echo "reproducible"
 n=$(grep -c 'go build' release/build.sh); t=$(grep 'go build' release/build.sh | grep -c -- '-trimpath')
 [ "$n" -gt 0 ] && [ "$n" = "$t" ] && bien "the $n go builds of build.sh use -trimpath" || mal "-trimpath in $t of $n go builds"
-grep -q 'czf "release/salida/tonatiuh-' release/build.sh && mal "the package's gzip comes from tar -z (it may carry the time)" || bien "the package's gzip without a time (gzip -n)"
+grep -q 'czf "release/output/tonatiuh-' release/build.sh && mal "the package's gzip comes from tar -z (it may carry the time)" || bien "the package's gzip without a time (gzip -n)"
 for i in 1 2; do
   printf '{"creationInfo": {"created": "2026-12-0%sT10:00:0%sZ", "creators": ["Tool: syft"]}, "documentNamespace": "https://anchore.com/syft/image/x-%s", "name": "tonatiuh-producto/nucleo"}\n' "$i" "$i" "$RANDOM" >"$tmp/s$i.json"
   python3 -I release/sbom_pinned.py "$tmp/s$i.json" 1796700000 nucleo 0.3.0 arm64

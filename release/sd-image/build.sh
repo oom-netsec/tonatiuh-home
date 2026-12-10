@@ -1,5 +1,5 @@
 #!/bin/bash
-# Arma la imagen de SD para Raspberry Pi: tonatiuh-<versión>-raspberrypi-arm64.img.xz (y su .sha256) en release/salida/, a partir de
+# Arma la imagen de SD para Raspberry Pi: tonatiuh-<versión>-raspberrypi-arm64.img.xz (y su .sha256) en release/output/, a partir de
 # la imagen oficial de Raspberry Pi OS Lite Trixie arm64 (su SHA-256 fijado en release/matrix/images.sha256) y del paquete normal de
 # la versión. Solo agrega el paquete (con sus imágenes de contenedor) en /opt/tonatiuh-paquete y la unidad de primer arranque,
 # habilitada con un enlace: sin chroot ni qemu, nada se ejecuta dentro de la imagen. El motor lo instala el primer arranque, de los
@@ -7,7 +7,7 @@
 # Uso: build.sh <tonatiuh-<versión>.tar.gz>   (con sudo sin contraseña: loop y montar). La imagen base se baja, si falta,
 # solo de downloads.raspberrypi.com, a ~/.cache/tonatiuh-producto/vm.
 # Seguridad: el único dispositivo que se toca es el loop de ESTA imagen (se comprueba antes); se desmonta y se suelta siempre (trap).
-# Solo en las pruebas (con TONATIUH_PRUEBA=1): TONATIUH_IMAGENES y TONATIUH_SALIDA cambian las sumas fijadas y dónde queda la imagen.
+# Solo en las pruebas (con TONATIUH_PRUEBA=1): TONATIUH_IMAGENES y TONATIUH_OUTPUT cambian las sumas fijadas y dónde queda la imagen.
 set -euo pipefail
 export LC_ALL=C   # se lee la salida de resize2fs, dumpe2fs y sfdisk: en otro idioma no se entendería
 prueba=; [ "${TONATIUH_PRUEBA:-}" != 1 ] || prueba=1
@@ -80,7 +80,7 @@ ahora=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *[0-9]*, size= *\([0-9]*\).*|
 echo "$inicio,$sectores" | sfdisk -q -N 2 "$img" >/dev/null
 truncate -s $(( (inicio + sectores + 2048) * 512 )) "$img"
 
-salida=$raiz/release/salida; [ -z "$prueba" ] || salida=${TONATIUH_SALIDA:-$salida}; mkdir -p "$salida"; s=$salida/tonatiuh-$v-raspberrypi-arm64.img.xz
+salida=$raiz/release/output; [ -z "$prueba" ] || salida=${TONATIUH_OUTPUT:-$salida}; mkdir -p "$salida"; s=$salida/tonatiuh-$v-raspberrypi-arm64.img.xz
 xz -T0 -6 -c "$img" >"$s.parte"; mv "$s.parte" "$s"
 (cd "$salida" && sha256sum "${s##*/}" >"${s##*/}.sha256")
 echo "$s ($(du -h "$s" | cut -f1)) y su .sha256"

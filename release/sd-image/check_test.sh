@@ -20,14 +20,14 @@ arbol() { # $1: si es «otro», el paquete de la imagen no es el sellado
   echo "imagen" | xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
 mkdir -p "$tmp/s" "$tmp/sellos"; echo "Ciudad_Falsa" >"$tmp/negra"
-sellar() { printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\n' "$(sha256sum "$tmp/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" >"$tmp/sellos/ensayado-abc"; }
+sellar() { printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\n' "$(sha256sum "$tmp/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" >"$tmp/sellos/rehearsed-abc"; }
 gl=${GITLEAKS:-$HOME/.cache/tonatiuh-producto/herramientas/gitleaks-8.30.1}
 correr() { env HOME="$tmp/casa" GITLEAKS="$gl" PATH="$F:$PATH" ARBOL="$tmp/arbol" TONATIUH_PRUEBA=1 TONATIUH_SELLOS="$tmp/sellos" TONATIUH_LISTA_NEGRA="$1" \
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/salida" 2>&1; }
 arbol; sellar
 correr "$tmp/negra" && bien "todo en orden: verde" || mal "debía ser verde: $(grep ✗ "$tmp/salida")"
 correr "$tmp/no-existe" && mal "con la lista negra ilegible debía salir rojo" || { grep -q 'guardián no corrió' "$tmp/salida" && bien "el guardián no corrió (sale 2): rojo" || mal "rojo por otra cosa: $(grep ✗ "$tmp/salida")"; }
-rm "$tmp/sellos/ensayado-abc"; correr "$tmp/negra" && mal "con un paquete sin sellar debía salir rojo" || { grep -q 'no es uno sellado' "$tmp/salida" && bien "un paquete sin sellar: rojo" || mal "rojo por otra cosa: $(grep ✗ "$tmp/salida")"; }
+rm "$tmp/sellos/rehearsed-abc"; correr "$tmp/negra" && mal "con un paquete sin sellar debía salir rojo" || { grep -q 'no es uno sellado' "$tmp/salida" && bien "un paquete sin sellar: rojo" || mal "rojo por otra cosa: $(grep ✗ "$tmp/salida")"; }
 arbol otro; sellar; correr "$tmp/negra" && mal "con otro paquete en la imagen debía salir rojo" || { grep -q 'no es igual al sellado' "$tmp/salida" && bien "el paquete de la imagen distinto del sellado: rojo" || mal "rojo por otra cosa: $(grep ✗ "$tmp/salida")"; }
 arbol; sellar; correr "$tmp/negra"; ! grep -q 'trae algo de la laptop' "$tmp/salida" && bien "el árbol revisado no trae la ruta del montaje (con el \$HOME)" || mal "copió con la ruta del montaje: $(grep laptop "$tmp/salida" | head -1)"
 echo; [ "$fallos" = 0 ] && echo "revisar: todo verde" || echo "revisar: $fallos rojos"; exit "$fallos"

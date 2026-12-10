@@ -7,7 +7,7 @@ build/
 dist/
 # lo que se baja o se compila nunca entra
 release/tools/*/bin/
-release/salida/
+release/output/
 *.key
 *.pem
 *.age

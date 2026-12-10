@@ -38,7 +38,7 @@ cd frontend && npm run dev                 # la aplicación web en modo desarrol
 ```
 
 ```bash
-release/build.sh                       # el paquete (imágenes de contenedor amd64 y arm64) en release/salida/
+release/build.sh                       # el paquete (imágenes de contenedor amd64 y arm64) en release/output/
 ```
 
 ## Pruebas

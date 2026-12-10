@@ -8,6 +8,7 @@ The boundary between backend and frontend. **Nobody invents endpoints**: propose
 | `events.yaml` | Live messages of `GET /events` (SSE) |
 | `actions.yaml` | The only things that can change on the network. Closed list |
 | `connectors.yaml` | Everything Tonatiuh reads, discovers or writes, per connector. Closed list, compiled in |
+| `devices.yaml` | Supported devices per brand and family: connector, what is seen and what is not, verification level, guide and steps. «Add device» searches it (`GET /connectors/devices`) |
 | `agents.yaml` | The protocol of the PC agents over MQTT |
 | `cameras.yaml` | The only things asked of a camera (ONVIF and RTSP). Closed list |
 | `texts/` | What the server says, by key (`es.yaml`, `en.yaml`), and the vocabularies translated by their value (`values.yaml`) |
@@ -23,6 +24,8 @@ Before 1.0, any change bumps the minor version and is noted here. From 1.0 on: c
 ## 0.4 (unreleased)
 
 Everything renamed to English (contract, API, keys); see `docs/glossary.md`. Breaking change.
+
+- New: `devices.yaml`, the supported-device catalog, and `GET /connectors/devices` → `[SupportedDevice]` (admin, viewer, wall; read only). `verified` is missing until a device was tested; `available: false` marks a phase-B connector that is not compiled in yet (`upcoming`). Texts: `device.<id>.sees|misses|steps.<i>`.
 
 ## 0.3 (2026-12-08)
 

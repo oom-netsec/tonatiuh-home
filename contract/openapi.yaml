@@ -3776,6 +3776,31 @@ paths:
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+  /connectors/devices:
+    get:
+      operationId: supportedDevices
+      summary: 'Add device: the supported-device catalog, per brand and family'
+      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; the first entry whose models match is the one shown'
+      tags:
+      - connectors
+      x-roles:
+      - admin
+      - viewer
+      - wall
+      x-pin: false
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportedDevice'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
   /connectors/blocks:
     get:
       operationId: connectorBlocks
@@ -9945,6 +9970,81 @@ components:
       - changed
       - armed
       - error
+    SupportedDevice:
+      type: object
+      additionalProperties: false
+      description: An entry of the supported-device catalog (devices.yaml). sees, misses and steps are English; texts carries their keys (sees.<i>, misses.<i>, steps.<i>)
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,40}$
+        brand:
+          type: string
+          description: «any» when the entry is not one brand's (ONVIF, IPP, anything else)
+        family:
+          type: string
+        models:
+          type: array
+          items:
+            type: string
+          description: Glob patterns («*» and «?»), case-insensitive
+        connector:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{1,30}$
+          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and ping)'
+        available:
+          type: boolean
+          description: 'Its connector is compiled in. false: it is coming in 0.4 and cannot be set up yet'
+        verified:
+          type: object
+          additionalProperties: false
+          description: Missing until it was tested; never more than was tested
+          properties:
+            level:
+              type: string
+              enum:
+              - hardware
+              - vendor_software
+              - recorded
+              - community
+            testedOn:
+              type: string
+              description: What it was verified on (the vendor's system and its version, or the kind of device)
+            tonatiuh:
+              type: string
+              description: The Tonatiuh version it was verified with
+          required:
+          - level
+          - testedOn
+          - tonatiuh
+        guide:
+          type: string
+          pattern: ^docs/devices/[a-z0-9-]+\.md#[a-z0-9-]+$
+        sees:
+          type: array
+          items:
+            type: string
+        misses:
+          type: array
+          items:
+            type: string
+        steps:
+          type: array
+          items:
+            type: string
+        texts:
+          $ref: '#/components/schemas/Texts'
+      required:
+      - id
+      - brand
+      - family
+      - models
+      - connector
+      - available
+      - guide
+      - sees
+      - misses
+      - steps
     ConnectorType:
       type: object
       additionalProperties: false

@@ -10334,6 +10334,15 @@ components:
           nullable: true
           type: object
           description: The one the installer left. Null if it has said nothing or what it left cannot be parsed
+        docsBase:
+          type: string
+          format: uri
+          pattern: ^https://.+/blob/[A-Za-z0-9.+-]+/$
+          description: 'Base of the guides, pinned to the running version (v<version>/; main/ when the version is not a release). A catalog guide (docs/devices/x.md#a) is docsBase + guide. The web app holds no outside addresses: they come from here. Missing in a development build (the repository is set when releasing)'
+        deviceReportUrl:
+          type: string
+          format: uri
+          description: The «Device report» form, for «My device is not listed». Missing in a development build
       required:
       - version
       - commit

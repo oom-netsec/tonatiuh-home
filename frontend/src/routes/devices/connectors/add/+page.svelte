@@ -20,8 +20,9 @@
   const editing = page.url.searchParams.get('connector') ?? '';
   let id = $state(editing), step = $state(editing ? 2 : 0), entry = $state<Entry | null>(null), q = $state(''), moved = false;
   const rD = can ? use('supported-devices', () => request(api.GET('/connectors/devices'))) : null;
-  // shortcut: the core is adding docsBase and deviceReportUrl; until then there are no guide or report links (the steps are already here).
-  const links: { docsBase?: string; deviceReportUrl?: string } = {};
+  // Guide and report addresses come from the core (a development build has none: then only the steps, which are already here).
+  const rA = can ? use('about', () => request(api.GET('/settings/about'))) : null;
+  const links = $derived<Partial<E['About']>>(rA?.data ?? {});
   const found = $derived(find(rD?.data ?? [], q));
   const named = (e: Entry) => `${e.brand === 'any' ? tr('devices.anyBrand') : e.brand} · ${e.family}`;
   const LEVEL: Record<Level, () => string> = { hardware: () => tr('devices.levelHardware'), vendor_software: () => tr('devices.levelVendorSoftware'), recorded: () => tr('devices.levelRecorded'), community: () => tr('devices.levelCommunity') };

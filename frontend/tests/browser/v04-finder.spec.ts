@@ -97,3 +97,18 @@ test('en inglés, y en un teléfono sin moverse de lado', async ({ page, home })
   await page.getByRole('button', { name: /Any brand · Network printers/ }).click();
   await expect(page.locator('.level')).toHaveText('Verified on hardware');
 });
+
+test('con las direcciones del núcleo (un release): guía de la versión que corre y formulario de reporte, en otra pestaña', async ({ page, home }) => {
+  await home.sim({ release: true });
+  await login(page, home);
+  await go(page, home, ADD);
+  const none = page.getByRole('region', { name: 'Mi equipo no está' });
+  await expect(none.getByRole('link', { name: /Guía general/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/other.md#anything-else');
+  const report = none.getByRole('link', { name: /Reportar mi equipo/ });
+  await expect(report).toHaveAttribute('href', 'https://example.invalid/tonatiuh/issues/new?template=device_report.yml');
+  await expect(report).toHaveAttribute('target', '_blank');
+  await expect(report).toHaveAttribute('rel', 'noopener noreferrer');
+  await search(page).fill('9800');
+  await page.getByRole('button', { name: /Cisco · Catalyst 9800/ }).click();
+  await expect(page.getByRole('link', { name: /Guía: Cisco/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/cisco.md#ewc');
+});

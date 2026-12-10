@@ -1,18 +1,18 @@
-# Lo que el guardián deja pasar. Un renglón por regla: <tipo> <valor>.
-#   red <cidr>            IPs privadas que sí pueden aparecer
-#   red-archivo <patrón> <cidr>  IPs privadas que pueden aparecer solo en esos archivos
-#   mac <mac>             MACs fuera de 00:00:5E:00:53 que sí pueden aparecer
-#   mac-archivo <patrón>  archivos donde no se revisan MACs
-#   ip-archivo <patrón>   archivos donde no se revisan las IPv6 ni las formas raras de IPv4 (ips.py)
-#   (en los patrones, «*» no cruza carpetas y «**» sí)
-#   binario <patrón>      binarios que pueden viajar (siempre sin EXIF ni XMP)
-#   ia-archivo <patrón>   archivos donde no se revisan menciones de asistentes (solo el guardián)
+# What the guardian lets through. One line per rule: <type> <value>.
+#   red <cidr>            private IPs that may appear
+#   red-archivo <pattern> <cidr>  private IPs that may appear only in those files
+#   mac <mac>             MACs outside 00:00:5E:00:53 that may appear
+#   mac-archivo <pattern> files where MACs are not checked
+#   ip-archivo <pattern>  files where IPv6 and the unusual IPv4 forms are not checked (ips.py)
+#   (in patterns, «*» does not cross folders and «**» does)
+#   binario <pattern>     binaries that may ship (always without EXIF or XMP)
+#   ia-archivo <pattern>  files where assistant mentions are not checked (only the guardian)
 
-# red interna de compose (RED_BASE, por defecto 172.31.250) y las tres bases de los ensayos en paralelo
+# compose's internal network (RED_BASE, 172.31.250 by default) and the three bases of the parallel rehearsals
 red 172.31.250.0/23
 red 172.31.252.0/23
 
-# este archivo nombra redes privadas para permitirlas
+# this file names private networks in order to allow them
 red-archivo release/guardian/allowlist.txt 0.0.0.0/0
 red-archivo release/guardian/ips.py 0.0.0.0/0
 # the installer limits ports to the private networks (audit 0.3, I10): it names them
@@ -27,7 +27,7 @@ red-archivo release/tests/edge_test.py 100.64.0.0/10
 red-archivo release/ci/release.sh 100.64.0.0/10
 red-archivo docs/estado/release.md 100.64.0.0/10
 
-# IPs privadas genéricas en pruebas que necesitan justo eso (¿es privada?, ¿es link-local?, el puente de Docker): each in its own file (audit 0.3)
+# generic private IPs in tests that need exactly that (is it private?, is it link-local?, Docker's bridge): each in its own file (audit 0.3)
 red-archivo backend/internal/ejecutor/release_test.go 10.0.0.0/30
 red-archivo backend/internal/inventario/ficha_test.go 10.0.0.0/30
 red-archivo backend/internal/modulos/casa/casa_test.go 10.0.0.0/30
@@ -50,23 +50,23 @@ red-archivo frontend/pruebas/** 169.254.0.0/16
 red-archivo frontend/tests/** 10.0.0.1/32
 red-archivo frontend/tests/** 169.254.0.0/16
 
-# la matriz: la LAN simulada dentro de cada VM y la red de QEMU en modo usuario (nada de la casa)
+# the matrix: the simulated LAN inside each VM and QEMU's user-mode network (nothing from the house)
 red-archivo release/matrix/** 10.66.0.0/24
 red-archivo release/matrix/** 10.0.2.0/24
 # the vendor lab: the same simulated LAN and QEMU user network (release/lab/README.md)
 red-archivo release/lab/** 10.66.0.0/24
 red-archivo release/lab/** 10.0.2.0/24
 
-# MACs de todos y de nadie
+# MACs that belong to everyone and to no one
 mac ff:ff:ff:ff:ff:ff
 mac 00:00:00:00:00:00
 mac 01:00:5e:00:00:01
-# sintéticas para pruebas: una MAC privada (bit local) y una de fabricante que no está en la lista
+# synthetic, for tests: a private MAC (local bit) and a vendor one that is not in the list
 mac 02:00:5e:00:53:01
 mac 02:00:5e:00:53:02
 mac 00:11:22:33:44:55
 
-# el archivo OUI de fabricantes
+# the vendors' OUI file
 mac-archivo backend/internal/oui/**
 
 binario marca/*.png

@@ -5,27 +5,27 @@ set -uo pipefail
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the English name wins; the Spanish one is an alias until 1.0
 g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "pre-push: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
-cero=0000000000000000000000000000000000000000
-destino=$1   # the remote's name (or its URL, which has no remote-tracking refs: then nothing is exempt but refs/pull/*)
-mal=0
-while read -r _ local _ remoto; do
-  [ "$local" = "$cero" ] && continue   # a delete
+zero=0000000000000000000000000000000000000000
+dest=$1   # the remote's name (or its URL, which has no remote-tracking refs: then nothing is exempt but refs/pull/*)
+bad=0
+while read -r _ local _ remote; do
+  [ "$local" = "$zero" ] && continue   # a delete
   c=$(git rev-parse "$local^{commit}" 2>/dev/null) || continue
-  if [ "$remoto" != "$cero" ] && git cat-file -e "$remoto^{commit}" 2>/dev/null; then rango=$remoto..$c
+  if [ "$remote" != "$zero" ] && git cat-file -e "$remote^{commit}" 2>/dev/null; then range=$remote..$c
   else   # a new ref: what no remote has; all of it if nothing is anywhere yet
-    primero=$(git rev-list --reverse "$c" --not --remotes | head -1)
-    [ -n "$primero" ] || continue
-    if git rev-parse -q --verify "$primero^" >/dev/null; then rango=$primero^..$c; else rango=$c; fi
+    first=$(git rev-list --reverse "$c" --not --remotes | head -1)
+    [ -n "$first" ] || continue
+    if git rev-parse -q --verify "$first^" >/dev/null; then range=$first^..$c; else range=$c; fi
   fi
-  "$g" --lista-negra "$TONATIUH_BLOCKLIST" --rango "$rango" || mal=1
+  "$g" --lista-negra "$TONATIUH_BLOCKLIST" --rango "$range" || bad=1
   # commits made on this machine must have zylant as author and committer (audit 0.3.1, R1): this is the backstop for
   # --no-verify, cherry-pick, rebase and am, which skip pre-commit. Exempt only what the remote being pushed to already has, or
   # a pull request fetched into refs/pull/* (R6: not what another remote, a backup or a fork, has)
-  git log --format='%h%x09%an <%ae>%x09%cn <%ce>' "$rango" --not --remotes="$destino" --glob='refs/pull/*' |
+  git log --format='%h%x09%an <%ae>%x09%cn <%ce>' "$range" --not --remotes="$dest" --glob='refs/pull/*' |
     while IFS=$'\t' read -r h a c; do
-      for quien in "$a" "$c"; do
-        [ "$quien" = "zylant <zylant@casa-panel.local>" ] || echo "$h: author and committer must be zylant <zylant@casa-panel.local>, not $quien"
+      for who in "$a" "$c"; do
+        [ "$who" = "zylant <zylant@casa-panel.local>" ] || echo "$h: author and committer must be zylant <zylant@casa-panel.local>, not $who"
       done
-    done | grep . >&2 && mal=1
+    done | grep . >&2 && bad=1
 done
-[ "$mal" = 0 ] || { echo "pre-push: el guardián encontró lo de arriba; no se hace el push" >&2; exit 1; }
+[ "$bad" = 0 ] || { echo "pre-push: the guardian found the above; no push made" >&2; exit 1; }

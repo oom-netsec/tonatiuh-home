@@ -66,7 +66,7 @@ Routers Nighthawk y Orbi (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…). 
 Estos routers no tienen usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambiará un ajuste con ella, y la guarda cifrada en su almacén.
 
 1. Ten a la mano la contraseña de administrador del router.
-2. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+2. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar». La contraseña se usa solo para leer.
 
 ### Lo que verás
 

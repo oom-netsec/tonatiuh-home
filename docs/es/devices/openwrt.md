@@ -5,9 +5,9 @@
 <a id="openwrt"></a>
 ## OpenWrt
 
-Routers con OpenWrt. Los leerá el conector **openwrt** por ubus, a través del servidor web del router (`/ubus`, que atiende rpcd), con un usuario que una ACL de rpcd limita a una lista corta de lecturas.
+Routers con OpenWrt. Los lee el conector **openwrt** por ubus, a través del servidor web del router (`/ubus`, que atiende rpcd), con un usuario que una ACL de rpcd limita a una lista corta de lecturas.
 
-**Estado:** el conector openwrt llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Ya puedes preparar el usuario de solo lectura.
+**Estado:** el conector openwrt ya está disponible en «Agregar aparato». Todavía no está verificado en un equipo real. El laboratorio probó el software de OpenWrt en una VM (abajo), pero eso probó el acceso de solo lectura, no el conector de Tonatiuh.
 
 ### Crea el usuario de solo lectura
 
@@ -41,7 +41,7 @@ Routers con OpenWrt. Los leerá el conector **openwrt** por ubus, a través del 
    /etc/init.d/rpcd restart
    ```
 
-3. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Por https, «Probar» muestra la huella del certificado que vio para que la fijes.
+3. En «Agregar aparato», escribe la dirección del router (por ejemplo `https://192.0.2.1`), el usuario de solo lectura `tonatiuh-ro` y su contraseña, y presiona «Probar». Por https, «Probar» muestra la huella del certificado que vio para que la fijes en el campo de la huella.
 
 Una imagen normal de OpenWrt con LuCI ya trae lo necesario (`uhttpd` con ubus, y rpcd con sus objetos `luci-rpc` e `iwinfo`).
 
@@ -63,14 +63,14 @@ Con OpenWrt 25.12.6 (la imagen oficial x86-64) en una VM, un usuario limitado po
 <a id="glinet"></a>
 ## Routers GL.iNet
 
-Los routers GL.iNet (GL-…) llevan OpenWrt adentro. Los leerá el mismo conector **openwrt**, por la interfaz de OpenWrt (LuCI y ubus), no por la página de administración propia de GL.iNet.
+Los routers GL.iNet (GL-…) llevan OpenWrt adentro. Los lee el mismo conector **openwrt**, por la interfaz de OpenWrt (LuCI y ubus), no por la página de administración propia de GL.iNet.
 
-**Estado:** el conector openwrt llega en una actualización próxima. Todavía no hay nada verificado, ni en GL.iNet ni en otro lado.
+**Estado:** el conector openwrt ya está disponible en «Agregar aparato». Todavía no está verificado en un equipo real, ni en GL.iNet ni en otro lado; el laboratorio usó la imagen oficial de OpenWrt, no el firmware de GL.iNet.
 
 ### Crea el usuario de solo lectura
 
 1. Activa los ajustes avanzados de OpenWrt (LuCI) y sigue los pasos de OpenWrt. En la página de administración de GL.iNet, los ajustes avanzados (casi siempre en **System**) instalan o abren LuCI; luego sigue [los pasos de OpenWrt](#openwrt) de arriba por SSH.
-2. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+2. En «Agregar aparato», elige la entrada de GL.iNet, escribe la dirección del router, el usuario de solo lectura y su contraseña, y presiona «Probar».
 
 ### Lo que verás
 

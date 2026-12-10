@@ -22,11 +22,11 @@ Niveles, de más a menos: **hardware real**; **el software del fabricante** en u
 | Netgear | Smart and managed switches | `GS7*`, `GS3*`, `GS5*`, `GS1*T*`, `GC*`, `M4*`, `MS5*`, `XS7*` | `snmp` | Todavía no | [guía](netgear.md#managed-switches) |
 | Netgear | Plus switches | `GS1*E`, `GS3*E`, `GS1*PE`, `JGS5*E` | solo descubrimiento | Todavía no | [guía](netgear.md#plus) |
 | Netgear | Nighthawk and Orbi routers | `R6*`, `R7*`, `R8*`, `RAX*`, `RBR*`, `RBK*`, `RBE*` | `netgear` (próximamente) | Todavía no | [guía](netgear.md#nighthawk-orbi) |
-| MikroTik | RouterOS 7 (routers, CHR and CRS in router mode) | `*` | `mikrotik` (próximamente) | Todavía no | [guía](mikrotik.md#routeros) |
+| MikroTik | RouterOS 7 (routers, CHR and CRS in router mode) | `*` | `mikrotik` | Todavía no | [guía](mikrotik.md#routeros) |
 | Ubiquiti | UniFi Network (application or console) | `*` | `unifi` (próximamente) | Todavía no | [guía](ubiquiti.md#unifi) |
 | Ubiquiti | EdgeSwitch and standalone switches (SNMP) | `ES-*`, `EdgeSwitch*`, `USW-*` | `snmp` | Todavía no | [guía](ubiquiti.md#snmp) |
-| OpenWrt | OpenWrt routers | `*` | `openwrt` (próximamente) | Todavía no | [guía](openwrt.md#openwrt) |
-| GL.iNet | GL.iNet routers (OpenWrt inside) | `GL-*` | `openwrt` (próximamente) | Todavía no | [guía](openwrt.md#glinet) |
+| OpenWrt | OpenWrt routers | `*` | `openwrt` | Todavía no | [guía](openwrt.md#openwrt) |
+| GL.iNet | GL.iNet routers (OpenWrt inside) | `GL-*` | `openwrt` | Todavía no | [guía](openwrt.md#glinet) |
 | OPNsense | OPNsense firewalls | `*` | `opnsense` (próximamente) | Todavía no | [guía](opnsense.md#opnsense) |
 | AVM | FRITZ!Box | `FRITZ!Box *`, `FRITZ!Box*` | `tr064` (próximamente) | Todavía no | [guía](fritzbox.md#fritzbox) |
 | cualquiera | Provider routers with TR-064 | `*` | `tr064` (próximamente) | Todavía no | [guía](fritzbox.md#other-tr064) |
@@ -38,8 +38,8 @@ Niveles, de más a menos: **hardware real**; **el software del fabricante** en u
 | cualquiera | ONVIF Profile S cameras | `*` | `onvif` | Todavía no | [guía](cameras.md#onvif) |
 | cualquiera | RTSP cameras | `*` | `rtsp` | Todavía no | [guía](cameras.md#rtsp) |
 | cualquiera | Network printers (IPP) | `*` | `ipp` | hardware real (a network printer), Tonatiuh 0.2 | [guía](printers.md#ipp) |
-| Bambu Lab | 3D printers in LAN mode | `X1*`, `P1*`, `A1*` | `bambu` | Todavía no | [guía](printers.md#bambu) |
-| cualquiera | PCs and servers with the Tonatiuh agent | `*` | `agent` | Todavía no | [guía](pcs.md#agent) |
+| Bambu Lab | 3D printers linked to a Bambu account | `X1*`, `P1*`, `A1*` | `bambu` | Todavía no | [guía](printers.md#bambu) |
+| cualquiera | PCs and servers with an agent | `*` | `agent` | Todavía no | [guía](pcs.md#agent) |
 | cualquiera | Modems and routers with UPnP IGD | `*` | `upnp` | hardware real (a home modem), Tonatiuh 0.2 | [guía](other.md#upnp) |
 | cualquiera | Devices that send syslog | `*` | `syslog` | Todavía no | [guía](other.md#syslog) |
 | Amazon | eero mesh | `eero*` | solo descubrimiento | Todavía no | [guía](other.md#cloud-mesh) |

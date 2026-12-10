@@ -12,8 +12,8 @@ En «Agregar aparato», busca su marca o modelo. La entrada enlaza a su guía:
 |---|---|---|
 | Cualquier módem con UPnP | [UPnP](../devices/other.md#upnp) | Disponible; verificado en un módem de casa |
 | TP-Link Archer | [Archer](../devices/tp-link.md#archer) | Disponible; solo se conoce la página del AXE75, y no tiene usuario de solo lectura (mira la guía) |
-| OpenWrt, GL.iNet | [OpenWrt](../devices/openwrt.md#openwrt), [GL.iNet](../devices/openwrt.md#glinet) | Llega pronto |
-| MikroTik | [RouterOS](../devices/mikrotik.md#routeros) | Llega pronto |
+| OpenWrt, GL.iNet | [OpenWrt](../devices/openwrt.md#openwrt), [GL.iNet](../devices/openwrt.md#glinet) | Disponible; todavía sin verificar en un equipo real |
+| MikroTik | [RouterOS](../devices/mikrotik.md#routeros) | Disponible; todavía sin verificar en un equipo real |
 | OPNsense | [OPNsense](../devices/opnsense.md#opnsense) | Llega pronto |
 | FRITZ!Box, routers del proveedor con TR-064 | [FRITZ!Box](../devices/fritzbox.md#fritzbox), [TR-064](../devices/fritzbox.md#other-tr064) | Llega pronto |
 | Netgear Nighthawk, Orbi | [Nighthawk y Orbi](../devices/netgear.md#nighthawk-orbi) | Llega pronto |

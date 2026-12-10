@@ -5,7 +5,7 @@
 <a id="agent"></a>
 ## Agente
 
-Una PC o un servidor de la casa le cuenta a Tonatiuh cómo está por medio de un **agente**: un programa chico en ese equipo que publica su estado cada minuto. Tonatiuh lo lee con el conector **agent**. El protocolo completo, el mensaje y un agente mínimo que puedes copiar están en [Agentes](../agentes.md).
+Una PC o un servidor de la casa le cuenta a Tonatiuh cómo está por medio de un **agente**: un programa chico en ese equipo que publica su estado cada minuto. Tonatiuh lo lee con el conector **agent**. **Tonatiuh todavía no trae un agente:** la PC necesita uno que publique lo que dice el protocolo de agentes ([contract/agents.yaml](../../../contract/agents.yaml)). El protocolo completo, el mensaje y un agente mínimo de ejemplo están en [Agentes](../agentes.md).
 
 **Verificado:** todavía no.
 
@@ -13,16 +13,17 @@ Una PC o un servidor de la casa le cuenta a Tonatiuh cómo está por medio de un
 
 **Nada que configurar para el broker.** El conector de agentes lee por omisión el broker que pone el instalador (`mosquitto:1883`). Solo lo cambias si usas tu propio broker.
 
-1. En «Agregar aparato», crea un agente para la PC. Pide el PIN.
-2. Tonatiuh muestra **una sola vez** el usuario, la contraseña y el tema del agente, con una configuración de ejemplo. Cópialos ya: Tonatiuh solo guarda una huella de la contraseña.
-3. En la PC, configura un agente con esos datos y el certificado de la CA del broker, como explica [Agentes](../agentes.md), y arráncalo.
+1. Enciende el conector «agent». No necesita campos.
+2. En la ficha de la PC, crea su credencial de agente (**Dar de alta el agente**). Pide el PIN. Tonatiuh muestra **una sola vez** el usuario, la contraseña y el tema del agente, con una configuración de ejemplo. Cópialos ya: Tonatiuh solo guarda una huella de la contraseña.
+3. En la PC, configura un agente con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883, con el certificado de la CA del broker), como explica [Agentes](../agentes.md), y arráncalo.
 4. En un minuto o dos la ficha de la PC muestra sus datos.
 
 **Rotar** da una contraseña nueva y la anterior deja de servir; **Revocar** quita el agente. Los dos piden el PIN. Tonatiuh acepta hasta 24 agentes.
 
 | Lo que verás | Lo que no |
 |---|---|
-| CPU, memoria, discos y tiempo encendido; también los servicios que elegiste vigilar, el sistema operativo y las actualizaciones pendientes, si el agente los publica | Nada fuera de lo que dice el protocolo de agentes: no ejecuta comandos |
+| CPU, memoria, discos, tiempo encendido, los servicios que elijas y parches pendientes, si el agente los publica | Tonatiuh todavía no trae un agente: la PC necesita uno que publique lo que dice agents.yaml |
+| | Nada fuera de lo que dice agents.yaml: no ejecuta comandos |
 | | Lo que el agente no publica; si deja de publicar, desde cuándo |
 | | Por qué un servicio vigilado no está corriendo: solo que no lo está |
 

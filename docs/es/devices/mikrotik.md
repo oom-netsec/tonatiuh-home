@@ -5,9 +5,9 @@
 <a id="routeros"></a>
 ## RouterOS
 
-RouterOS 7: routers, CHR y switches CRS en modo router. Los leerá el conector **mikrotik** por la API REST de RouterOS (https).
+RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector **mikrotik** por la API REST de RouterOS (https).
 
-**Estado:** el conector mikrotik llega en una actualización próxima. Todavía no hay nada verificado, y «Agregar aparato» lo muestra como no disponible. Ya puedes preparar el usuario de solo lectura.
+**Estado:** el conector mikrotik ya está disponible en «Agregar aparato». Todavía no está verificado en un equipo real. El laboratorio probó RouterOS en una VM (abajo), pero eso probó el acceso de solo lectura, no el conector de Tonatiuh.
 
 ### Crea el usuario de solo lectura
 
@@ -29,7 +29,7 @@ RouterOS 7: routers, CHR y switches CRS en modo router. Los leerá el conector *
    /ip service set www-ssl certificate=router-https disabled=no
    ```
 
-3. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
+3. En «Agregar aparato», escribe la dirección del router (por ejemplo `https://192.0.2.1`), el usuario de solo lectura `tonatiuh-ro` y su contraseña, y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
 
 ### Lo que verás
 

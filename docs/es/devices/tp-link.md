@@ -16,7 +16,7 @@ Routers Archer, leídos por el conector **tplink** a través de la página web d
 El router no tiene usuario de solo lectura, así que la opción con menos privilegios es la contraseña de administrador, usada solo para leer. Tonatiuh nunca cambia un ajuste con ella; la guarda cifrada en su almacén.
 
 1. Ten a la mano la contraseña de la página del router.
-2. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Deja el usuario vacío para usar `admin`; la dirección se ve como `http://192.0.2.7`.
+2. En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar». La contraseña se usa solo para leer. Deja el usuario vacío para usar `admin`; la dirección se ve como `http://192.0.2.7`.
 
 El router admite una sola sesión de administrador a la vez. Si estás dentro de su página cuando le toca a Tonatiuh, Tonatiuh se salta esa vuelta y no te saca. Lee cada 15 minutos.
 

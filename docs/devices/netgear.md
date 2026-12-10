@@ -65,7 +65,7 @@ Nighthawk and Orbi routers (R6…, R7…, R8…, RAX…, RBR…, RBK…, RBE…)
 These routers have no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh will never change a setting through it, and keeps it encrypted in its store.
 
 1. Have the router's admin password at hand.
-2. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test».
+2. When the connector arrives: in «Add device», fill in its address and the admin password, then press «Test». The password is used only to read.
 
 ### What you will see
 

@@ -2,17 +2,17 @@
 
 *Español: [../es/tutorials/pc-agent.md](../es/tutorials/pc-agent.md)*
 
-A PC or server tells Tonatiuh how it's doing through an **agent**: a small program on that computer that publishes its CPU, memory, disks and uptime every minute. Tonatiuh never connects to the PC; the agent only publishes. Details: [the PC guide](../devices/pcs.md#agent) and [Agents](../agents.md).
+A PC or server tells Tonatiuh how it's doing through an **agent**: a small program on that computer that publishes its CPU, memory, disks and uptime every minute. Tonatiuh never connects to the PC; the agent only publishes. Tonatiuh ships no agent yet: you set up one that publishes what the agent protocol says. Details: [the PC guide](../devices/pcs.md#agent) and [Agents](../agents.md).
 
 The broker is already set up by the installer: there is nothing to configure for it.
 
 1. Make sure the PC is in your inventory (approve it under **Devices → Pending** if it isn't).
-2. In «Add device», search for `agent`, pick **PCs and servers with the Tonatiuh agent** and create an agent for that PC (or, on the PC's page, press **Add the agent**). It asks for the PIN.
-3. Tonatiuh shows the agent's username, password and topic **only once**, with an example configuration. Copy them now.
+2. In «Add device», search for `agent`, pick **PCs and servers with an agent** and turn on the «agent» connector. It needs no fields.
+3. On the PC's page, press **Add the agent** to create its credential. It asks for the PIN. Tonatiuh shows the agent's username, password and topic **only once**, with an example configuration. Copy them now.
 
    <!-- screenshot: the agent's credentials shown once, with the example configuration, demo data only -->
 
-4. On the PC, set up an agent with those details, as [Agents](../agents.md) explains (it includes a minimal agent for Linux), and start it.
+4. On the PC, set up an agent with that credential and Tonatiuh's broker (MQTT over TLS, port 8883), as [Agents](../agents.md) explains (it includes a minimal example agent for Linux), and start it.
 5. Open the PC's page in Tonatiuh. Within a minute or two it shows CPU, memory, disks and uptime, and when the last message arrived.
 
    <!-- screenshot: a PC's page with its agent data, demo data only -->

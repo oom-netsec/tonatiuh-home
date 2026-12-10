@@ -22,23 +22,22 @@ IPP's status questions need no user, so there is no read-only user to create.
 
 ## Bambu
 
-Bambu Lab 3D printers (X1, P1 and A1 series). Tonatiuh reads them with the **bambu** connector.
+Bambu Lab 3D printers (X1, P1 and A1 series) linked to a Bambu account. Tonatiuh reads them with the **bambu** connector.
 
 **Verified:** not yet.
 
-The catalog's steps are:
+**It goes through Bambu's cloud, not LAN mode.** The bambu connector reads the printer through **Bambu's cloud MQTT service**, not straight from the printer on your network, so it reaches the internet. It talks only to Bambu's servers (`<something>.mqtt.bambulab.com:8883`): the token is never sent anywhere else and never shown in errors or logs.
 
-1. On the printer, turn on **LAN mode** and copy the **access code**.
-2. In «Add device», fill in its address and the read-only user, then press «Test».
+1. Have your Bambu account's user ID, the printer's serial number and an access token at hand. Tonatiuh's docs do not yet cover how to get the access token.
+2. In «Add device», fill them in, then press «Test».
 
-**What the 0.4 connector actually connects to.** The bambu connector in 0.4 reads the printer through **Bambu's cloud MQTT service**, not straight from the printer on your network. It needs the server (`<something>.mqtt.bambulab.com:8883`), your Bambu user ID, the printer's serial and a token. So this connector reaches the internet, and only Bambu's servers: the token is never sent anywhere else and never shown in errors or logs.
-
-**There is no read-only access.** Bambu offers no read-only role: whoever holds the access code or the token can control the printer. Tonatiuh keeps it encrypted and only reads. The one thing it can change is the printer's **light**, and only if you set that up apart, in its files; each change asks for the PIN and goes to the audit log.
+**There is no read-only access.** Bambu offers no read-only role: whoever holds the token can control the printer. Tonatiuh keeps it encrypted and only reads. The one thing it can change is the printer's **light**, and only if you set that up apart, in its files; each change asks for the PIN and goes to the audit log.
 
 | What you see | What you don't |
 |---|---|
-| Print progress, temperatures and the camera cover | The version (it would need a command sent) |
+| Print progress, temperatures and the preview of the job | It goes through the Bambu cloud's MQTT, not LAN mode: it reaches the internet |
+| | The version (it would need a command sent) |
 
 ## Report your model
 
-If your printer works (or doesn't), tell us with the **Device report** form on GitHub ([.github/ISSUE_TEMPLATE/device_report.yml](../../.github/ISSUE_TEMPLATE/device_report.yml)). Say the brand, model and firmware version and what Tonatiuh showed. **Never paste IP addresses, MACs, serial numbers, access codes, tokens or passwords.**
+If your printer works (or doesn't), tell us with the **Device report** form on GitHub ([.github/ISSUE_TEMPLATE/device_report.yml](../../.github/ISSUE_TEMPLATE/device_report.yml)). Say the brand, model and firmware version and what Tonatiuh showed. **Never paste IP addresses, MACs, serial numbers, user IDs, tokens or passwords.**

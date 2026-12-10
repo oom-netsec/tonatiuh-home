@@ -4,9 +4,9 @@
 
 ## RouterOS
 
-RouterOS 7: routers, CHR, and CRS switches in router mode. They will be read by the **mikrotik** connector over RouterOS's REST API (https).
+RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the **mikrotik** connector over RouterOS's REST API (https).
 
-**Status:** the mikrotik connector is coming in a later update. Nothing is verified yet, and «Add device» shows it as not available. You can prepare the read-only user now.
+**Status:** the mikrotik connector is available in «Add device». It is not verified on real hardware yet. The lab exercised RouterOS in a VM (below), but that tested the read-only access, not Tonatiuh's connector.
 
 ### Create the read-only user
 
@@ -28,15 +28,15 @@ RouterOS 7: routers, CHR, and CRS switches in router mode. They will be read by 
    /ip service set www-ssl certificate=router-https disabled=no
    ```
 
-3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test». «Test» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.
+3. In «Add device», fill in the router's address (for example `https://192.0.2.1`), the read-only user `tonatiuh-ro` and its password, then press «Test». «Test» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.
 
-### What you will see
+### What you see
 
 - DHCP leases and interfaces
 - Wi-Fi and CAPsMAN clients
 - CPU, memory and uptime
 
-### What you won't see
+### What you don't see
 
 - RouterOS 6: it has no REST API
 - Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)

@@ -4,9 +4,9 @@
 
 ## OpenWrt
 
-Routers running OpenWrt. They will be read by the **openwrt** connector over ubus, through the router's web server (`/ubus`, served by rpcd), with a user that an rpcd ACL limits to a short list of reads.
+Routers running OpenWrt. They are read by the **openwrt** connector over ubus, through the router's web server (`/ubus`, served by rpcd), with a user that an rpcd ACL limits to a short list of reads.
 
-**Status:** the openwrt connector is coming in a later update. Nothing is verified yet, and «Add device» shows it as not available. You can prepare the read-only user now.
+**Status:** the openwrt connector is available in «Add device». It is not verified on real hardware yet. The lab exercised OpenWrt's own software in a VM (below), but that tested the read-only access, not Tonatiuh's connector.
 
 ### Create the read-only user
 
@@ -39,17 +39,17 @@ Routers running OpenWrt. They will be read by the **openwrt** connector over ubu
    uci commit rpcd
    /etc/init.d/rpcd restart
    ```
-3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it.
+3. In «Add device», fill in the router's address (for example `https://192.0.2.1`), the read-only user `tonatiuh-ro` and its password, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it in the fingerprint field.
 
 A standard OpenWrt image with LuCI already has what this needs (`uhttpd` with ubus, and rpcd with its `luci-rpc` and `iwinfo` objects).
 
-### What you will see
+### What you see
 
 - DHCP clients
 - Wi-Fi clients with their signal
 - Interfaces and system
 
-### What you won't see
+### What you don't see
 
 - Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)
 - Without the rpcd ACL for Tonatiuh's user, it sees nothing
@@ -61,20 +61,20 @@ On OpenWrt 25.12.6 (the official x86-64 image) in a VM, a user limited by an rpc
 <a id="glinet"></a>
 ## GL.iNet routers
 
-GL.iNet routers (GL-…) run OpenWrt inside. They will be read by the same **openwrt** connector, through the OpenWrt interface (LuCI and ubus), not GL.iNet's own admin page.
+GL.iNet routers (GL-…) run OpenWrt inside. They are read by the same **openwrt** connector, through the OpenWrt interface (LuCI and ubus), not GL.iNet's own admin page.
 
-**Status:** the openwrt connector is coming in a later update. Nothing is verified yet, on GL.iNet or elsewhere.
+**Status:** the openwrt connector is available in «Add device». It is not verified on real hardware yet, on GL.iNet or elsewhere; the lab used the official OpenWrt image, not GL.iNet's firmware.
 
 ### Create the read-only user
 
 1. Turn on the advanced OpenWrt settings (LuCI) and follow the OpenWrt steps. In GL.iNet's admin page, the advanced settings (usually under **System**) install or open LuCI; then follow [the OpenWrt steps](#openwrt) above over SSH.
-2. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test».
+2. In «Add device», pick the GL.iNet entry, fill in the router's address, the read-only user and its password, then press «Test».
 
-### What you will see
+### What you see
 
 - The same as OpenWrt: DHCP and Wi-Fi clients, interfaces and system
 
-### What you won't see
+### What you don't see
 
 - Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)
 - Only through the OpenWrt interface (LuCI/ubus), not GL.iNet's own page

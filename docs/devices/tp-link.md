@@ -15,7 +15,7 @@ Archer routers, read by the **tplink** connector through the router's own web pa
 The router has no read-only user, so the least-privilege option is the admin password, used only to read. Tonatiuh never changes a setting through it; it keeps the password encrypted in its store.
 
 1. Have the router's web password at hand.
-2. In «Add device», fill in its address and the read-only user, then press «Test». Leave the user empty to use `admin`; the address looks like `http://192.0.2.7`.
+2. In «Add device», fill in its address and the admin password, then press «Test». The password is used only to read. Leave the user empty to use `admin`; the address looks like `http://192.0.2.7`.
 
 The router allows one admin session at a time. If you are signed in to its web page when Tonatiuh's turn comes, Tonatiuh skips that round and does not sign you out. It reads every 15 minutes.
 

@@ -100,7 +100,7 @@ func (e *state) apply(d []byte, now time.Time) (reconnected, ok bool) {
 			a, c := number(h["attr"]), number(h["code"])
 			if a != nil && c != nil && *a >= 0 && *c >= 0 && *a <= math.MaxUint32 && *c <= math.MaxUint32 {
 				x, y := uint32(*a), uint32(*c)
-				e.notices = append(e.notices, fmt.Sprintf("Aviso HMS_%04X_%04X_%04X_%04X", x>>16, x&0xffff, y>>16, y&0xffff))
+				e.notices = append(e.notices, fmt.Sprintf("Warning HMS_%04X_%04X_%04X_%04X", x>>16, x&0xffff, y>>16, y&0xffff))
 			}
 		}
 	}

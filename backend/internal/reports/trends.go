@@ -496,9 +496,9 @@ func (b Base) cable(object func(p, what string) Object, tests []Test) (r []Trend
 	return r, sin
 }
 
-// bad: the test saw a fault; cannot_measure or unterminated say nothing about the cable.
+// bad: the test saw a fault; unmeasurable or unterminated say nothing about the cable.
 func bad(state string) bool {
-	return slices.Contains([]string{"open", "short", "bad_impedance", "broken", "abierto", "en corto", "impedancia mala", "roto"}, state) // and 0.3's
+	return slices.Contains([]string{"open", "shorted", "impedance_mismatch", "broken", "abierto", "en corto", "impedancia mala", "roto"}, state) // and 0.3's
 }
 
 // signals of the fixed Wi-Fi clients.

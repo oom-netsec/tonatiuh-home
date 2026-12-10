@@ -135,7 +135,7 @@ var (
 	adminState   = map[int64]string{1: "up", 2: "off"}
 	poeState     = map[int64]string{1: "on", 2: "off"}
 	pairs        = []string{"1-2", "3-6", "4-5", "7-8"}
-	pairState    = map[int64]string{2: "ok", 3: "unterminated", 4: "cannot_measure", 5: "open", 6: "short", 7: "bad_impedance", 8: "broken", 9: "indeterminate"}
+	pairState    = map[int64]string{2: "ok", 3: "unterminated", 4: "unmeasurable", 5: "open", 6: "shorted", 7: "impedance_mismatch", 8: "broken", 9: "undetermined"}
 	pairUnit     = map[int64]string{2: "m", 3: "cm", 4: "km"}
 	cableFailure = map[int64]string{3: "the switch is out of resources", 4: "internal switch error", 5: "a test is already running", 6: "the port is shut down"}
 )

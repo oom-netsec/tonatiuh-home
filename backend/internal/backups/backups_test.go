@@ -180,7 +180,7 @@ func TestViewWithoutSecrets(t *testing.T) {
 			t.Error("it showed", s)
 		}
 	}
-	if !strings.Contains(v, "hostname Switch") || strings.Count(v, "‹oculto") != 8 {
+	if !strings.Contains(v, "hostname Switch") || strings.Count(v, "‹hidden") != 8 {
 		t.Fatal(v)
 	}
 	e, _, err := x.r.Take(ctx, "ewc", "button", "j", "x")

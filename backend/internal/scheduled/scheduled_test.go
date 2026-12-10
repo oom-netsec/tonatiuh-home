@@ -210,8 +210,8 @@ var (
 	wings4   = scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"}
 	everyDay = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}}
 	inPoint  = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
-	notOff   = "not_done scheduledChange.skipped.off"
-	notClock = "not_done scheduledChange.skipped.clock"
+	notOff   = "not_done scheduled_change.skipped.off"
+	notClock = "not_done scheduled_change.skipped.clock"
 )
 
 func TestRunsToItsHourATime(t *testing.T) {
@@ -222,7 +222,7 @@ func TestRunsToItsHourATime(t *testing.T) {
 		t.Fatal("too early")
 	}
 	x.passes(3 * time.Minute)
-	x.waitTime(id, "done scheduledChange.done")
+	x.waitTime(id, "done scheduled_change.done")
 	x.passes(5 * time.Minute)
 	p := x.one(id)
 	if len(x.e.ran) != 1 || !x.e.ran[0].Equal(inPoint) || p.Active || len(p.Runs) != 1 || p.Runs[0].Action == nil {
@@ -271,7 +271,7 @@ func TestClockThatReturnsNotRepeats(t *testing.T) {
 	x := newer(t)
 	d := x.create(everyDay)
 	x.passes(2 * time.Minute)
-	x.waitTime(d, "done scheduledChange.done")
+	x.waitTime(d, "done scheduled_change.done")
 	x.skips(-10 * time.Minute)
 	x.passes(20 * time.Minute)
 	if len(x.e.ran) != 1 || len(x.one(d).Runs) != 1 {
@@ -332,7 +332,7 @@ func TestDeathToHalf(t *testing.T) {
 	for name, c := range map[string]struct {
 		phase string // of the stored action; empty: it was never requested
 		want  string
-	}{"not requested": {phase: "", want: notOff}, "already done": {phase: orders.Done, want: "done scheduledChange.done"}, "running": {phase: orders.InProgress, want: "done scheduledChange.done"}} {
+	}{"not requested": {phase: "", want: notOff}, "already done": {phase: orders.Done, want: "done scheduled_change.done"}, "running": {phase: orders.InProgress, want: "done scheduled_change.done"}} {
 		t.Run(name, func(t *testing.T) {
 			x := newer(t)
 			id, action := x.create(wings4), "0197a000-0000-7000-8000-000000000009"
@@ -373,21 +373,21 @@ func TestRevalidates(t *testing.T) {
 		f    func(*bench)
 		want string
 	}{
-		"no longer admin": {f: func(x *bench) { x.adm = func(string) bool { return false } }, want: "not_done scheduledChange.skipped.user"},
+		"no longer admin": {f: func(x *bench) { x.adm = func(string) bool { return false } }, want: "not_done scheduled_change.skipped.user"},
 		"protected": {f: func(x *bench) {
 			x.e.err = fault.Forbidden("port", "x").T("error.scheduled_change.port", "port", "Gi0/9")
-		}, want: "not_done scheduledChange.skipped.protected"},
+		}, want: "not_done scheduled_change.skipped.protected"},
 		"changed": {f: func(x *bench) {
 			x.e.err = fault.Conflict("change", "x").T("scheduled_change.skipped.change", "port", "Gi0/9")
-		}, want: "not_done scheduledChange.skipped.change"},
-		"busy":           {f: func(x *bench) { x.e.err = fault.Conflict("busy", "x").T("error.action.missing_port") }, want: "not_done scheduledChange.skipped.busy"},
-		"no PIN":         {f: func(x *bench) { x.e.err = fault.NotAvailable("executor", "x").T("error.executor.no_pin") }, want: "not_done scheduledChange.skipped.pin"},
+		}, want: "not_done scheduled_change.skipped.change"},
+		"busy":           {f: func(x *bench) { x.e.err = fault.Conflict("busy", "x").T("error.action.missing_port") }, want: "not_done scheduled_change.skipped.busy"},
+		"no PIN":         {f: func(x *bench) { x.e.err = fault.NotAvailable("executor", "x").T("error.executor.no_pin") }, want: "not_done scheduled_change.skipped.pin"},
 		"executor clock": {f: func(x *bench) { x.e.err = fault.Conflict("clock", "x").T("error.scheduled_change.clock") }, want: notClock},
-		"no permission":  {f: func(x *bench) { clear(x.e.permissions) }, want: "not_done scheduledChange.skipped.permission"},
-		"silent switch":  {f: func(x *bench) { x.e.err = fault.Device("x").T("error.switch.not_answering", "reason", "x") }, want: "failed scheduledChange.failed.no_answer"},
-		"no PoE":         {f: func(x *bench) { x.e.err = fault.Invalid("port", "x").T("error.action.no_poe", "port", "Gi0/9") }, want: "not_done scheduledChange.skipped.state"},
-		"executor down":  {f: func(x *bench) { x.e.down = signing.ErrNoService }, want: "not_done scheduledChange.skipped.state"},
-		"PIN changed":    {f: func(x *bench) { x.e.err = fault.Conflict("change", "x").T("scheduled_change.skipped.pin_change") }, want: "not_done scheduledChange.skipped.pin_change"},
+		"no permission":  {f: func(x *bench) { clear(x.e.permissions) }, want: "not_done scheduled_change.skipped.permission"},
+		"silent switch":  {f: func(x *bench) { x.e.err = fault.Device("x").T("error.switch.not_answering", "reason", "x") }, want: "failed scheduled_change.failed.no_answer"},
+		"no PoE":         {f: func(x *bench) { x.e.err = fault.Invalid("port", "x").T("error.action.no_poe", "port", "Gi0/9") }, want: "not_done scheduled_change.skipped.state"},
+		"executor down":  {f: func(x *bench) { x.e.down = signing.ErrNoService }, want: "not_done scheduled_change.skipped.state"},
+		"PIN changed":    {f: func(x *bench) { x.e.err = fault.Conflict("change", "x").T("scheduled_change.skipped.pin_change") }, want: "not_done scheduled_change.skipped.pin_change"},
 		"plan running on another port": {f: func(x *bench) {
 			v := "PC"
 			if _, err := x.s.ac.RunPlan(ctx, actions.Apply, "482913", "jefe", "192.0.2.9", false, func() (actions.Request, error) {
@@ -397,13 +397,13 @@ func TestRevalidates(t *testing.T) {
 			}); err != nil {
 				x.t.Fatal(err)
 			}
-		}, want: "not_done scheduledChange.skipped.busy"},
+		}, want: "not_done scheduled_change.skipped.busy"},
 		"open plan": {f: func(x *bench) {
 			_ = x.b.Tx(ctx, func(tx db.Querier) error {
 				_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES ('plan Gi0/9', '{\"phase\":\"in_progress\",\"port\":\"Gi0/9\"}')")
 				return err
 			})
-		}, want: "not_done scheduledChange.skipped.plan"},
+		}, want: "not_done scheduled_change.skipped.plan"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := newer(t)
@@ -436,8 +436,8 @@ func TestTwoSameToHour(t *testing.T) {
 	a := x.create(wings4)
 	b := x.create(scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"})
 	x.passes(3 * time.Minute)
-	x.waitTime(a, "done scheduledChange.done")
-	x.waitTime(b, "done scheduledChange.done")
+	x.waitTime(a, "done scheduled_change.done")
+	x.waitTime(b, "done scheduled_change.done")
 	if len(inQueue) == 0 || inQueue[0] != 1 {
 		t.Error("the second did not wait", inQueue)
 	}
@@ -515,7 +515,7 @@ func TestLateNotRuns(t *testing.T) {
 	x.hour, x.mono = x.hour.Add(4*time.Minute), x.mono+4*time.Minute
 	x.mu.Unlock()
 	x.review()
-	if x.last(id) != "not_done scheduledChange.skipped.busy" || len(x.e.ran) != 0 {
+	if x.last(id) != "not_done scheduled_change.skipped.busy" || len(x.e.ran) != 0 {
 		t.Error(x.last(id))
 	}
 	if len(x.e.permissions) != 0 {
@@ -555,7 +555,7 @@ func TestDamagedRowNotStopsScheduler(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.passes(2 * time.Minute)
-	x.waitTime(id, "done scheduledChange.done")
+	x.waitTime(id, "done scheduled_change.done")
 }
 
 func TestRevokedPermissionSays(t *testing.T) {
@@ -668,7 +668,7 @@ func TestChangeOfTimezoneNotMovesScheduled(t *testing.T) {
 	id := x.create(wings4) // 4:00 in Mexico City = 10:00 UTC
 	x.s.timezone = time.UTC
 	x.passes(4 * time.Minute)
-	x.waitTime(id, "done scheduledChange.done")
+	x.waitTime(id, "done scheduled_change.done")
 	if len(x.e.ran) != 1 || !x.e.ran[0].Equal(inPoint) {
 		t.Fatal(x.e.ran)
 	}
@@ -680,7 +680,7 @@ func TestErrorOfBaseNotIsThatAlreadyNotCan(t *testing.T) {
 	id := x.create(wings4)
 	x.s.IsAdmin = func(context.Context, string) (bool, error) { return false, errors.New("database busy") }
 	x.passes(4 * time.Minute)
-	if u := x.last(id); u != "not_done scheduledChange.skipped.state" {
+	if u := x.last(id); u != "not_done scheduled_change.skipped.state" {
 		t.Fatal(u)
 	}
 }

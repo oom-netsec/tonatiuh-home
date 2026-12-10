@@ -9281,7 +9281,7 @@ components:
           format: ipv4
         what:
           type: string
-          description: Closed vocabulary; translated by its value (texts/values.yaml)
+          description: Closed vocabulary; translated by its value (texts/values.yaml in English, texts/values.es.yaml in Spanish)
         object:
           type: string
           nullable: true

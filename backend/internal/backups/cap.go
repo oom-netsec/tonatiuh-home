@@ -37,7 +37,7 @@ func newCapper() capper {
 func (t capper) brand(v string) string {
 	h := hmac.New(sha256.New, t.out)
 	h.Write([]byte(v))
-	return "‹oculto " + hex.EncodeToString(h.Sum(nil))[:4] + "›"
+	return "‹hidden " + hex.EncodeToString(h.Sum(nil))[:4] + "›"
 }
 
 func (t capper) cap(d []byte, typ string) (string, error) {

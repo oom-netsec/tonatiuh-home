@@ -968,7 +968,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.diagrama.grupos` | `error.diagram.groups` |
 | `error.diagrama.grupo` | `error.diagram.group` |
 | `error.diagrama.nodo` | `error.diagram.node` |
-| `error.plano.piso` | `error.floorPlan.floor` |
+| `error.plano.piso` | `error.floor_plan.floor` |
 | `error.respaldo.equipo` | `error.backup.device` |
 | `error.respaldo.no_existe` | `error.backup.not_found` |
 | `error.respaldo.danado` | `error.backup.damaged` |
@@ -1039,8 +1039,8 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `hallazgo.filtro.revisar` | `finding.filter.review` |
 | `hallazgo.filtro.revisar_cuando` | `finding.filter.review_when` |
 | `hallazgo.objeto.filtro` | `finding.object.filter` |
-| `hallazgo.bitacora.que` | `finding.auditLog.what` |
-| `hallazgo.bitacora.revisar` | `finding.auditLog.review` |
+| `hallazgo.bitacora.que` | `finding.audit_log.what` |
+| `hallazgo.bitacora.revisar` | `finding.audit_log.review` |
 | `hallazgo.bitacora_grande.que` | `finding.large_audit_log.what` |
 | `hallazgo.bitacora_grande.revisar` | `finding.large_audit_log.review` |
 | `hallazgo.puerto_lento.que` | `finding.slow_port.what` |
@@ -1086,7 +1086,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `hallazgo.mac_cambiada.que` | `finding.mac_changed.what` |
 | `hallazgo.mac_cambiada.revisar` | `finding.mac_changed.review` |
 | `hallazgo.objeto.copias` | `finding.object.archives` |
-| `hallazgo.objeto.bitacora` | `finding.object.auditLog` |
+| `hallazgo.objeto.bitacora` | `finding.object.audit_log` |
 | `hallazgo.objeto.protegidos` | `finding.object.protected` |
 | `radio.dominio` | `radio.domain` |
 | `incidente.switch.titulo` | `incident.switch.title` |
@@ -1249,42 +1249,42 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.plan.nada` | `error.plan.nothing` |
 | `error.plan.falta_comprobar` | `error.plan.missing_check` |
 | `error.plan.sin_deshacer` | `error.plan.no_undo` |
-| `planpuerto.aviso.vieja` | `portPlan.warning.old` |
-| `planpuerto.aviso.sin_guardar` | `portPlan.warning.unsaved` |
-| `planpuerto.aviso.vecino` | `portPlan.warning.neighbor` |
-| `planpuerto.aviso.sin_vecino` | `portPlan.warning.no_neighbor` |
-| `planpuerto.aviso.corta` | `portPlan.warning.cuts` |
-| `planpuerto.aviso.comprobar` | `portPlan.warning.check` |
-| `planpuerto.aviso.energia` | `portPlan.warning.power` |
-| `planpuerto.aviso.prender_aparte` | `portPlan.warning.enable_separately` |
-| `planpuerto.motivo.heredado` | `portPlan.reason.inherited` |
-| `planpuerto.motivo.nada_hecho` | `portPlan.reason.nothing_done` |
-| `planpuerto.motivo.ya_prendido` | `portPlan.reason.already_on` |
-| `planpuerto.motivo.nada_pegado` | `portPlan.reason.nothing_applied` |
-| `planpuerto.motivo.corre` | `portPlan.reason.running` |
-| `planpuerto.motivo.deshecho` | `portPlan.reason.undone` |
-| `planpuerto.motivo.cambio` | `portPlan.reason.change` |
-| `planpuerto.motivo.protegido` | `portPlan.reason.protected` |
-| `planpuerto.motivo.prohibido` | `portPlan.reason.forbidden` |
-| `planestado.falta_prender` | `planState.enable_pending` |
-| `planestado.falta_pegar` | `planState.apply_pending` |
-| `planestado.revisar.cortado` | `planState.review.cut` |
-| `planestado.revisar.sin_contestar` | `planState.review.no_answer` |
-| `planestado.deshecha.sin_contestar` | `planState.undone.no_answer` |
-| `planestado.deshecha.sin_anotar` | `planState.undone.not_recorded` |
-| `planestado.sin_tocar` | `planState.untouched` |
-| `planpuerto.motivo.cerrado` | `portPlan.reason.closed` |
-| `planpuerto.motivo.sin_resolver` | `portPlan.reason.unresolved` |
-| `planpuerto.motivo.nada_que_regresar` | `portPlan.reason.nothing_to_revert` |
+| `planpuerto.aviso.vieja` | `port_plan.warning.old` |
+| `planpuerto.aviso.sin_guardar` | `port_plan.warning.unsaved` |
+| `planpuerto.aviso.vecino` | `port_plan.warning.neighbor` |
+| `planpuerto.aviso.sin_vecino` | `port_plan.warning.no_neighbor` |
+| `planpuerto.aviso.corta` | `port_plan.warning.cuts` |
+| `planpuerto.aviso.comprobar` | `port_plan.warning.check` |
+| `planpuerto.aviso.energia` | `port_plan.warning.power` |
+| `planpuerto.aviso.prender_aparte` | `port_plan.warning.enable_separately` |
+| `planpuerto.motivo.heredado` | `port_plan.reason.inherited` |
+| `planpuerto.motivo.nada_hecho` | `port_plan.reason.nothing_done` |
+| `planpuerto.motivo.ya_prendido` | `port_plan.reason.already_on` |
+| `planpuerto.motivo.nada_pegado` | `port_plan.reason.nothing_applied` |
+| `planpuerto.motivo.corre` | `port_plan.reason.running` |
+| `planpuerto.motivo.deshecho` | `port_plan.reason.undone` |
+| `planpuerto.motivo.cambio` | `port_plan.reason.change` |
+| `planpuerto.motivo.protegido` | `port_plan.reason.protected` |
+| `planpuerto.motivo.prohibido` | `port_plan.reason.forbidden` |
+| `planestado.falta_prender` | `plan_state.enable_pending` |
+| `planestado.falta_pegar` | `plan_state.apply_pending` |
+| `planestado.revisar.cortado` | `plan_state.review.cut` |
+| `planestado.revisar.sin_contestar` | `plan_state.review.no_answer` |
+| `planestado.deshecha.sin_contestar` | `plan_state.undone.no_answer` |
+| `planestado.deshecha.sin_anotar` | `plan_state.undone.not_recorded` |
+| `planestado.sin_tocar` | `plan_state.untouched` |
+| `planpuerto.motivo.cerrado` | `port_plan.reason.closed` |
+| `planpuerto.motivo.sin_resolver` | `port_plan.reason.unresolved` |
+| `planpuerto.motivo.nada_que_regresar` | `port_plan.reason.nothing_to_revert` |
 | `error.plan.sin_vivo` | `error.plan.not_live` |
-| `planestado.revisar.indice` | `planState.review.index` |
+| `planestado.revisar.indice` | `plan_state.review.index` |
 | `error.plan.sin_cerrar` | `error.plan.not_closed` |
 | `error.plan.no_reconozco` | `error.plan.not_recognized` |
-| `planestado.hecha` | `planState.done` |
-| `planestado.regresada` | `planState.reverted` |
-| `planestado.deshecha.no_quedo` | `planState.undone.not_applied` |
-| `planestado.deshecha.vecino` | `planState.undone.neighbor` |
-| `planestado.fallo` | `planState.failed` |
+| `planestado.hecha` | `plan_state.done` |
+| `planestado.regresada` | `plan_state.reverted` |
+| `planestado.deshecha.no_quedo` | `plan_state.undone.not_applied` |
+| `planestado.deshecha.vecino` | `plan_state.undone.neighbor` |
+| `planestado.fallo` | `plan_state.failed` |
 | `linea.motivo.sin_syslog` | `timeline.reason.no_syslog` |
 | `linea.motivo.sin_leer` | `timeline.reason.not_read` |
 | `linea.accion_fallo` | `timeline.action_failed` |
@@ -1364,32 +1364,32 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.panel.pieza` | `error.panel.piece` |
 | `error.panel.repetida` | `error.panel.repeated` |
 | `error.panel.grande` | `error.panel.large` |
-| `error.programada.no_existe` | `error.scheduledChange.not_found` |
-| `error.programada.puerto` | `error.scheduledChange.port` |
-| `error.programada.pasada` | `error.scheduledChange.past` |
-| `error.programada.cuando` | `error.scheduledChange.when` |
-| `error.programada.lejos` | `error.scheduledChange.far` |
-| `error.programada.tope` | `error.scheduledChange.limit` |
-| `error.programada.igual` | `error.scheduledChange.same` |
-| `error.programada.reloj` | `error.scheduledChange.clock` |
-| `error.programada.acabada` | `error.scheduledChange.finished` |
-| `error.programada.no_por_confirmar` | `error.scheduledChange.not_pending_confirmation` |
-| `programada.hecha` | `scheduledChange.done` |
-| `programada.no.protegido` | `scheduledChange.skipped.protected` |
-| `programada.no.estado` | `scheduledChange.skipped.state` |
-| `programada.no.cambio` | `scheduledChange.skipped.change` |
-| `programada.no.plan` | `scheduledChange.skipped.plan` |
-| `programada.no.ocupado` | `scheduledChange.skipped.busy` |
-| `programada.no.usuario` | `scheduledChange.skipped.user` |
-| `programada.no.pin` | `scheduledChange.skipped.pin` |
-| `programada.no.apagado` | `scheduledChange.skipped.off` |
-| `programada.no.reloj` | `scheduledChange.skipped.clock` |
-| `programada.no.permiso` | `scheduledChange.skipped.permission` |
-| `programada.no.aviso` | `scheduledChange.skipped.warning` |
-| `programada.no.pin_cambio` | `scheduledChange.skipped.pin_change` |
-| `programada.fallo.sin_contestar` | `scheduledChange.failed.no_answer` |
-| `hallazgo.programada.que` | `finding.scheduledChange.what` |
-| `hallazgo.programada.revisar` | `finding.scheduledChange.review` |
+| `error.programada.no_existe` | `error.scheduled_change.not_found` |
+| `error.programada.puerto` | `error.scheduled_change.port` |
+| `error.programada.pasada` | `error.scheduled_change.past` |
+| `error.programada.cuando` | `error.scheduled_change.when` |
+| `error.programada.lejos` | `error.scheduled_change.far` |
+| `error.programada.tope` | `error.scheduled_change.limit` |
+| `error.programada.igual` | `error.scheduled_change.same` |
+| `error.programada.reloj` | `error.scheduled_change.clock` |
+| `error.programada.acabada` | `error.scheduled_change.finished` |
+| `error.programada.no_por_confirmar` | `error.scheduled_change.not_pending_confirmation` |
+| `programada.hecha` | `scheduled_change.done` |
+| `programada.no.protegido` | `scheduled_change.skipped.protected` |
+| `programada.no.estado` | `scheduled_change.skipped.state` |
+| `programada.no.cambio` | `scheduled_change.skipped.change` |
+| `programada.no.plan` | `scheduled_change.skipped.plan` |
+| `programada.no.ocupado` | `scheduled_change.skipped.busy` |
+| `programada.no.usuario` | `scheduled_change.skipped.user` |
+| `programada.no.pin` | `scheduled_change.skipped.pin` |
+| `programada.no.apagado` | `scheduled_change.skipped.off` |
+| `programada.no.reloj` | `scheduled_change.skipped.clock` |
+| `programada.no.permiso` | `scheduled_change.skipped.permission` |
+| `programada.no.aviso` | `scheduled_change.skipped.warning` |
+| `programada.no.pin_cambio` | `scheduled_change.skipped.pin_change` |
+| `programada.fallo.sin_contestar` | `scheduled_change.failed.no_answer` |
+| `hallazgo.programada.que` | `finding.scheduled_change.what` |
+| `hallazgo.programada.revisar` | `finding.scheduled_change.review` |
 | `reporte.cobertura.en_curso` | `report.coverage.in_progress` |
 | `reporte.cobertura.antes` | `report.coverage.before` |
 | `reporte.cobertura.podado` | `report.coverage.pruned` |
@@ -1531,7 +1531,7 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `importar.aviso.convertido` | `import.warning.converted` |
 | `importar.aviso.agente` | `import.warning.agent` |
 | `importar.aviso.camara` | `import.warning.camera` |
-| `importar.aviso.programadas` | `import.warning.scheduledChanges` |
+| `importar.aviso.programadas` | `import.warning.scheduled_changes` |
 | `importar.conflicto.ap` | `import.conflict.ap` |
 | `importar.aviso.antes_grande` | `import.warning.previous_too_large` |
 | `importar.conflicto.equipo` | `import.conflict.device` |
@@ -1590,13 +1590,13 @@ Only the keys change; the texts stay (English canonical, Spanish translation). E
 | `error.conector.prueba_ocupada` | `error.connector.test_busy` |
 | `error.conector.prueba_tiempo` | `error.connector.test_timeout` |
 | `error.conector.otro_destino` | `error.connector.other_destination` |
-| `error.plano.fondo_grande` | `error.floorPlan.background_too_large` |
-| `error.plano.fondo_tipo` | `error.floorPlan.background_type` |
-| `error.plano.fondo_ilegible` | `error.floorPlan.background_unreadable` |
-| `error.plano.pisos` | `error.floorPlan.floors` |
-| `error.plano.sin_fondo` | `error.floorPlan.no_background` |
-| `error.plano.piso_no_existe` | `error.floorPlan.floor_not_found` |
-| `error.plano.demasiados_pisos` | `error.floorPlan.too_many_floors` |
+| `error.plano.fondo_grande` | `error.floor_plan.background_too_large` |
+| `error.plano.fondo_tipo` | `error.floor_plan.background_type` |
+| `error.plano.fondo_ilegible` | `error.floor_plan.background_unreadable` |
+| `error.plano.pisos` | `error.floor_plan.floors` |
+| `error.plano.sin_fondo` | `error.floor_plan.no_background` |
+| `error.plano.piso_no_existe` | `error.floor_plan.floor_not_found` |
+| `error.plano.demasiados_pisos` | `error.floor_plan.too_many_floors` |
 
 ## API (`/api/v1`)
 
@@ -3982,7 +3982,7 @@ Only the Spanish flags change; flags of external tools (`--no-deps`, `--env-file
 | `datos/respaldos` | `data/backups` |
 | `datos/copia-en-preparacion` | `data/archive-staging` |
 
-### host files (16)
+### host files (17)
 
 | Spanish | English |
 |---|---|
@@ -4002,6 +4002,7 @@ Only the Spanish flags change; flags of external tools (`--no-deps`, `--env-file
 | `copias/pedir` | `archives/request` |
 | `avisos/copias.json` | `notices/archives.json` |
 | `bitacora-vista.json` | `audit-log-seen.json` |
+| `ancla/bitacora.json` | `anchor/audit-log.json` |
 
 ### tonatiuh.env and compose variables (17)
 
@@ -7472,6 +7473,8 @@ Port names, AP names and device ids inside a key are data and stay as they are (
 | `release/firma/` | `release/signing/` (decision «firma → signing») |
 | `release/firmar.sh` | `release/sign.sh` |
 | `release/instalar.sh` | `release/install.sh` |
+| `release/instalar.sh --exigir-firma` | `release/install.sh --require-signature` (user-facing; the Spanish flag stays as an alias until 1.0) |
+| `release/instalar.sh --llave <file>` | `release/install.sh --key <file>` (same; alias until 1.0) |
 | `release/limpio.sh` | `release/clean.sh` |
 | `release/novedades.json` | `release/release-notes.json` (keys `versiones` → `versions`, `es`/`en` stay) |
 | `release/precomprimir.mjs` | `release/precompress.mjs` |
@@ -7495,6 +7498,7 @@ Port names, AP names and device ids inside a key are data and stay as they are (
 | `matriz/celda.sh`, `celdas.txt`, `matriz.sh`, `traer.sh`, `imagenes.sha256` | `cell.sh`, `cells.txt`, `matrix.sh`, `fetch.sh`, `images.sha256` |
 | `matriz/red-simulada.sh`, `lectura-descubre.py`, `sin_ssh_test.sh`, `resultado-0.x.md` | `simulated-lan.sh`, `read-discovery.py`, `no_ssh_test.sh`, `result-0.x.md` |
 | `release/pruebas/` | `release/tests/` (`instalador/` → `installer/`, `comun.sh` → `common.sh`) |
+| `release/salida/` | `release/output/` (with `TONATIUH_SALIDA` → `TONATIUH_OUTPUT`) |
 | `pruebas/nube.py`, `politica.py`, `presupuesto.test.mjs`, `puerta_test.py`, `contrato-rojo.sh` | `cloud.py`, `policy.py`, `budget.test.mjs`, `edge_test.py`, `contract-red.sh` |
 | `release/sitio/` (`nucleo.json`, …) | `release/site/` (`core.json`, `collector.json`, `executor.json`, `discovery.json`) |
 

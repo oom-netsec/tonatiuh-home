@@ -24,9 +24,9 @@ func root03(t *testing.T) string {
 	t.Helper()
 	r := t.TempDir()
 	files := map[string]string{
-		"config/nucleo.json":                                `{"escucha":"127.0.0.1:8080","zona":"Etc/UTC","datos":"/datos","ajustes":"/ajustes","ancla":"/ancla/ancla.json","copias":{"carpeta":"/copias","dias":7},"recolector":{"socket":"/run/recolector/recolector.sock","llave":"/run/secretos/llave-recolector"}}`,
-		"config/recolector.json":                            `{"almacen":"/almacen","ajustes":"/ajustes","descubridor":{"socket":"/run/descubridor/descubridor.sock"}}`,
-		"config/ejecutor.json":                              `{"protegidos":"/run/secretos/protegidos.json"}`,
+		"config/nucleo.json":                                `{"escucha":"127.0.0.1:8080","zona":"Etc/UTC","datos":"/datos","ajustes":"/ajustes","ancla":"/ancla/bitacora.json","ca":"http://puerta:8081/ca.crt","copias":{"carpeta":"/copias","dias":7},"recolector":{"socket":"/run/recolector/recolector.sock","llave":"/run/secretos/llave-recolector"}}`,
+		"config/recolector.json":                            `{"almacen":"/almacen","ajustes":"/ajustes/ajustes.json","descubridor":{"socket":"/run/descubridor/descubridor.sock"}}`,
+		"config/ejecutor.json":                              `{"protegidos":"/run/secretos/protegidos.json","diario":"/estado/acciones.jsonl"}`,
 		"config/descubridor.json":                           `{"wsd":"/wsd"}`,
 		"datos/operacion.db":                                "sqlite",
 		"datos/operacion.db-wal":                            "wal",
@@ -51,6 +51,7 @@ func root03(t *testing.T) string {
 		"agentes/agentes.acl":                               "user agente-01\ntopic write tonatiuh/agente/agente-01/estado\n",
 		"agentes/aplicado.json":                             `{"cambiado":"x"}`,
 		"copias/pedir":                                      "",
+		"ancla/bitacora.json":                               "anchor1",
 		"pin/pin.env":                                       "PIN_HASH=x\n",
 		"tonatiuh.env":                                      "PUERTO_HTTPS=443\n",
 	}
@@ -121,15 +122,15 @@ func TestFrom03(t *testing.T) {
 	}
 	for _, f := range []string{"data/operations.db", "data/operations.db-wal", "data/operations.db.antes-0006-20261201T000000.000", "data/series.db",
 		"data/backups/switch/20261201-000000.cfg", "data/backgrounds/pb.png", "secrets/core/collector-key", "secrets/collector/core-key",
-		"agents/agents.passwd", "agents/applied.json", "archives/request", "pin/pin.env", "tonatiuh.env"} {
+		"agents/agents.passwd", "agents/applied.json", "archives/request", "anchor/audit-log.json", "pin/pin.env", "tonatiuh.env"} {
 		if _, err := os.Stat(filepath.Join(r, f)); err != nil {
 			t.Errorf("%s missing: %v", f, err)
 		}
 	}
 	sameJSON(t, "core.json", read(t, r, "config/core.json"),
-		`{"listen":"127.0.0.1:8080","timezone":"Etc/UTC","data":"/data","settings":"/settings","anchor":"/anchor/anchor.json","archives":{"folder":"/archives","days":7},"collector":{"socket":"/run/collector/collector.sock","key":"/run/secrets/collector-key"}}`)
-	sameJSON(t, "collector.json", read(t, r, "config/collector.json"), `{"store":"/store","settings":"/settings","discovery":{"socket":"/run/discovery/discovery.sock"}}`)
-	sameJSON(t, "executor.json", read(t, r, "config/executor.json"), `{"protected":"/run/secrets/protected.json"}`)
+		`{"listen":"127.0.0.1:8080","timezone":"Etc/UTC","data":"/data","settings":"/settings","anchor":"/anchor/audit-log.json","ca":"http://edge:8081/ca.crt","archives":{"folder":"/archives","days":7},"collector":{"socket":"/run/collector/collector.sock","key":"/run/secrets/collector-key"}}`)
+	sameJSON(t, "collector.json", read(t, r, "config/collector.json"), `{"store":"/store","settings":"/settings/settings.json","discovery":{"socket":"/run/discovery/discovery.sock"}}`)
+	sameJSON(t, "executor.json", read(t, r, "config/executor.json"), `{"protected":"/run/secrets/protected.json","journal":"/state/actions.jsonl"}`)
 	sameJSON(t, "settings.json", read(t, r, "settings/settings.json"), `{"language":"es","speed":true}`)
 	sameJSON(t, "connectors.json", read(t, r, "settings/connectors.json"),
 		`{"changed":"2026-12-01T00:00:00Z","who":"admin","blocks":{"ipp":{"printer.url":"http://192.0.2.6:631/ipp/print"},"speedtest":{"speed.url":"https://speed.example"}}}`)

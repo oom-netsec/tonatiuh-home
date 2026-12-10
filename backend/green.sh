@@ -4,11 +4,12 @@
 #   guardian over the tree.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
-source ../release/entorno.sh
+if [ -f ../release/env.sh ]; then source ../release/env.sh; else source ../release/entorno.sh; fi # release-0.4 renamed it
 export GOPROXY="file://$GOMODCACHE/cache/download" GOSUMDB=off # offline: modules come from the product's cache
 step() { printf '\n== %s\n' "$1"; }
 step "contract"
-(cd ../release/contrato && node --test 2>&1 | tail -n 9 && bash generar.sh)
+c=../release/contract; g=generate.sh; [ -d "$c" ] || { c=../release/contrato; g=generar.sh; }
+(cd "$c" && node --test 2>&1 | tail -n 9 && bash "$g")
 step "what CI runs: gofmt, modules, vet, tests (-race; integration without cache), arm64 and generated code up to date"
 TONATIUH_SIN_RED=1 TONATIUH_OFFLINE=1 ../release/ci/backend.sh
 step "guardian"

@@ -58,7 +58,7 @@ var renames = []struct{ from, to string }{
 	{"secrets/executor/ewc_intocables.json", "secrets/executor/ewc_untouchables.json"}, {"secrets/go2rtc/camaras.yaml", "secrets/go2rtc/cameras.yaml"},
 	{"executor/acciones.jsonl", "executor/actions.jsonl"}, {"executor/bloqueos.jsonl", "executor/blocks.jsonl"},
 	{"agents/agentes.json", "agents/agents.json"}, {"agents/agentes.passwd", "agents/agents.passwd"}, {"agents/agentes.acl", "agents/agents.acl"},
-	{"agents/aplicado.json", "agents/applied.json"}, {"archives/pedir", "archives/request"}, {"notices/copias.json", "notices/archives.json"},
+	{"agents/aplicado.json", "agents/applied.json"}, {"anchor/bitacora.json", "anchor/audit-log.json"}, {"archives/pedir", "archives/request"}, {"notices/copias.json", "notices/archives.json"},
 }
 
 // Paths inside the configuration (container side): the mount points and the files that changed name.
@@ -72,7 +72,8 @@ var paths = []struct{ from, to string }{
 	{"/run/descubridor/descubridor.sock", "/run/discovery/discovery.sock"}, {"/run/descubridor", "/run/discovery"},
 	{"/etc/tonatiuh/nucleo.json", "/etc/tonatiuh/core.json"}, {"/etc/tonatiuh/recolector.json", "/etc/tonatiuh/collector.json"},
 	{"/etc/tonatiuh/ejecutor.json", "/etc/tonatiuh/executor.json"}, {"/etc/tonatiuh/descubridor.json", "/etc/tonatiuh/discovery.json"},
-	{"/ancla/ancla.json", "/anchor/anchor.json"}, {"/ancla", "/anchor"}, {"/datos", "/data"}, {"/ajustes", "/settings"}, {"/copias", "/archives"},
+	{"/ancla/ancla.json", "/anchor/anchor.json"}, {"/ancla/bitacora.json", "/anchor/audit-log.json"},
+	{"/ajustes/ajustes.json", "/settings/settings.json"}, {"/estado/acciones.jsonl", "/state/actions.jsonl"}, {"/ancla", "/anchor"}, {"/datos", "/data"}, {"/ajustes", "/settings"}, {"/copias", "/archives"},
 	{"/agentes", "/agents"}, {"/almacen", "/store"}, {"/estado", "/state"},
 }
 
@@ -384,6 +385,9 @@ func config(d []byte) ([]byte, error) {
 }
 
 func containerPath(s string) string {
+	if r, ok := strings.CutPrefix(s, "http://puerta:"); ok { // the edge container's host name (core's "ca")
+		return "http://edge:" + r
+	}
 	if !strings.HasPrefix(s, "/") {
 		return s
 	}

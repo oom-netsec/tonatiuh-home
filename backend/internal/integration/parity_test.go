@@ -13,7 +13,7 @@ import (
 
 // Parity of step 2 (connectors): with the same inputs, /settings/sources, the inventory and the actions come out identical before and
 // after. What depends on the clock or on chance (moments, ids, measurements) is masked; everything else is compared byte by byte.
-// PARITY_WRITE=1 rewrites testdata/paridad with today's code: only before a change that must not change anything.
+// PARITY_WRITE=1 rewrites testdata/parity with today's code: only before a change that must not change anything.
 
 var (
 	moment = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$`)
@@ -66,7 +66,7 @@ func (c *home) parity() {
 		}
 		today, _ := json.MarshalIndent(mask(x), "", " ")
 		today = append(today, '\n')
-		golden := filepath.Join("testdata", "paridad", r.file)
+		golden := filepath.Join("testdata", "parity", r.file)
 		if os.Getenv("PARITY_WRITE") == "1" {
 			os.MkdirAll(filepath.Dir(golden), 0o755)
 			if err := os.WriteFile(golden, today, 0o644); err != nil {

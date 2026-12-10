@@ -1,0 +1,571 @@
+{
+ "data": [
+  {
+   "documents": [],
+   "icon": "speaker",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": null,
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "dhcp",
+     "mac": "00:00:5e:00:53:81",
+     "privateMac": false,
+     "vendor": "",
+     "view": null,
+     "where": null
+    }
+   ],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": 4070,
+    "quality": false,
+    "type": "tcp"
+   },
+   "name": "Altavoz ejemplo",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": false,
+    "rule": null,
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "speaker",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "ap",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": "192.0.2.4",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "fixed",
+     "mac": "00:00:5e:00:53:04",
+     "privateMac": false,
+     "vendor": "",
+     "view": null,
+     "where": null
+    }
+   ],
+   "labels": [],
+   "location": {
+    "angle": null,
+    "floor": "p1",
+    "label": null,
+    "x": 5,
+    "y": 6
+   },
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": true,
+    "port": null,
+    "quality": false,
+    "type": "ping"
+   },
+   "name": "AP Arriba",
+   "networkRole": {
+    "ap": "Arriba",
+    "fixedPoint": true,
+    "presence": false,
+    "rule": null,
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "ap",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "camera",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": "192.0.2.71",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "reservation",
+     "mac": "00:00:5e:00:53:71",
+     "privateMac": false,
+     "vendor": "",
+     "view": null,
+     "where": null
+    }
+   ],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": false,
+    "type": "source"
+   },
+   "name": "Cámara ejemplo",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": false,
+    "rule": "cameras",
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [
+    {
+     "channel": null,
+     "secret": "missing",
+     "type": "tapo"
+    }
+   ],
+   "type": "camera",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "dvr",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": "192.0.2.10",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "fixed",
+     "mac": "00:00:5e:00:53:10",
+     "privateMac": false,
+     "texts": {
+      "where": {
+       "data": {
+        "port": "Gi0/8"
+       },
+       "key": "location.switch"
+      }
+     },
+     "vendor": "",
+     "view": "\u003cmoment\u003e",
+     "where": "switch Gi0/8"
+    }
+   ],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": false,
+    "type": "source"
+   },
+   "name": "DVR ejemplo",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": false,
+    "rule": "cameras",
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [
+    {
+     "channel": 1,
+     "secret": "missing",
+     "type": "dahua"
+    },
+    {
+     "channel": 2,
+     "secret": "missing",
+     "type": "dahua"
+    },
+    {
+     "channel": 3,
+     "secret": "missing",
+     "type": "dahua"
+    },
+    {
+     "channel": 4,
+     "secret": "missing",
+     "type": "dahua"
+    }
+   ],
+   "type": "dvr",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "printer",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": "192.0.2.20",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "fixed",
+     "mac": "00:00:5e:00:53:20",
+     "privateMac": false,
+     "vendor": "",
+     "view": null,
+     "where": null
+    }
+   ],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": false,
+    "type": "ping"
+   },
+   "name": "Impresora ejemplo",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": false,
+    "rule": null,
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "printer",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "internet",
+   "id": "\u003cid\u003e",
+   "interfaces": [],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": true,
+    "type": "source"
+   },
+   "name": "Internet",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": false,
+    "rule": "internet",
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "internet",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "modem",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": "192.0.2.1",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "fixed",
+     "mac": "00:00:5e:00:53:01",
+     "privateMac": false,
+     "vendor": "",
+     "view": null,
+     "where": null
+    }
+   ],
+   "labels": [],
+   "location": {
+    "angle": null,
+    "floor": "pb",
+    "label": [
+     -20,
+     42
+    ],
+    "x": 120,
+    "y": 480
+   },
+   "model": "EJ",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": false,
+    "type": "ping"
+   },
+   "name": "Módem ejemplo",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": true,
+    "presence": false,
+    "rule": null,
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "modem",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "other",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": "192.0.2.70",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "fixed",
+     "mac": "00:00:5e:00:53:70",
+     "privateMac": false,
+     "vendor": "",
+     "view": null,
+     "where": null
+    }
+   ],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": false,
+    "type": "none"
+   },
+   "name": "sin identificar",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": false,
+    "rule": null,
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "approved",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "other",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "switch",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": "192.0.2.2",
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "fixed",
+     "mac": "00:00:5e:00:53:02",
+     "privateMac": false,
+     "vendor": "",
+     "view": null,
+     "where": null
+    }
+   ],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": false,
+    "type": "ping"
+   },
+   "name": "Switch ejemplo",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": false,
+    "rule": "switch",
+    "syslogSender": true
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "switch",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  },
+  {
+   "documents": [],
+   "icon": "phone",
+   "id": "\u003cid\u003e",
+   "interfaces": [
+    {
+     "expectedIp": null,
+     "id": "\u003cid\u003e",
+     "ip": null,
+     "ipMode": "dhcp",
+     "mac": "00:00:5e:00:53:aa",
+     "privateMac": false,
+     "texts": {
+      "where": {
+       "data": {
+        "ap": "Arriba"
+       },
+       "key": "location.ap"
+      }
+     },
+     "vendor": "",
+     "view": "\u003cmoment\u003e",
+     "where": "AP Arriba"
+    }
+   ],
+   "labels": [],
+   "location": null,
+   "model": "",
+   "monitoring": {
+    "offOnPurpose": false,
+    "port": null,
+    "quality": false,
+    "type": "none"
+   },
+   "name": "Teléfono ejemplo",
+   "networkRole": {
+    "ap": null,
+    "fixedPoint": false,
+    "presence": true,
+    "rule": null,
+    "syslogSender": false
+   },
+   "notes": "",
+   "owner": "",
+   "purchase": "",
+   "replaces": null,
+   "revision": 1,
+   "serial": "",
+   "softwareOs": "",
+   "softwareReading": null,
+   "softwareVersion": "",
+   "stage": "in_use",
+   "state": "unknown",
+   "stateSince": null,
+   "streams": [],
+   "type": "phone",
+   "vendor": "",
+   "warranty": "",
+   "warrantyDays": null
+  }
+ ],
+ "next": null
+}

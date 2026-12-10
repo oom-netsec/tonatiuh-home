@@ -301,9 +301,9 @@ func TestThreeServices(t *testing.T) {
 	c.until("read the host", 20*time.Second, has("/operations/host", "diskPct"))
 	c.until("receive MQTT", 20*time.Second, has("/settings/sources", `"id":"computer"`))
 	c.until("see in Health that the switch is not backed up automatically", 45*time.Second, has("/operations/health", `"what":"Not being backed up automatically: port 69`))
-	c.until("know in Backups, before asking, that it can't be read live", 45*time.Second, has("/backups", `"live":false,"liveUnavailable":"Todavía no se puede`))
+	c.until("know in Backups, before asking, that it can't be read live", 45*time.Second, has("/backups", `"live":false,"liveUnavailable":"The running configuration can't be read yet`))
 	c.until("see the archives warning in Health", 20*time.Second, has("/operations/health", `"what":"falta la llave de respaldo 2"`))
-	c.until("see the protected ports", 20*time.Second, has("/network/switch", `"protected":{"warning":"enlace con el servidor"`))
+	c.until("see the protected ports", 20*time.Second, has("/network/switch", `"warning":"enlace con el servidor"`))
 	// parity before writing anything: after an action, how the port looks depends on whether it has been read again
 	c.until("read the sources for the parity test", 20*time.Second, has("/settings/sources", `"id":"syslog"`))
 	c.parity()

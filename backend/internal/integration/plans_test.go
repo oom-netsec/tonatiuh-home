@@ -142,7 +142,7 @@ func (c *home) plans() {
 	if c.ag.Value(alias) != "puerto ejemplo" || c.ag.Value(poe) != 1 {
 		c.t.Fatal(c.ag.Writes())
 	}
-	if k, d := c.ask("GET", "/operations/timeline?type=plan", "viewer", nil, nil); k != 200 || strings.Count(string(d), `"type":"plan","texts"`)+strings.Count(string(d), `Para PC en Gi0/10`) < 3 {
+	if k, d := c.ask("GET", "/operations/timeline?type=plan", "viewer", nil, nil); k != 200 || strings.Count(string(d), `"key":"timeline.plan"`) < 3 {
 		c.t.Error(k, string(d))
 	}
 	if k, d := c.ask("POST", "/backups/switch", "admin", nil, nil); k != 200 {

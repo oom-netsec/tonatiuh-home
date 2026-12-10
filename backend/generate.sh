@@ -2,7 +2,8 @@
 # Generates internal/api/api.gen.go from contract/openapi.yaml and copies the contract files the backend embeds.
 # With --check it fails if what is committed is not up to date.
 set -euo pipefail
-cd "$(dirname "$(readlink -f "$0")")"; source ../release/entorno.sh
+cd "$(dirname "$(readlink -f "$0")")"
+if [ -f ../release/env.sh ]; then source ../release/env.sh; else source ../release/entorno.sh; fi # release-0.4 renamed it
 GENERATOR=github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 GOFLAGS="$GOFLAGS -mod=mod" go run "$GENERATOR" -config internal/api/generator.yaml -o "$T/api.gen.go" ../contract/openapi.yaml

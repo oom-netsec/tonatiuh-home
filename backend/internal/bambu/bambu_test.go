@@ -115,7 +115,7 @@ func TestPartialAccumulates(t *testing.T) {
 	d := set(complete)
 	j, _ := json.Marshal(d)
 	const want = `{"online":true,"state":"printing","progress":42,"layer":50,"layers":120,"remainingS":3600,"ends":"2026-01-02T04:04:05Z","task":"pieza","cover":true,"nozzle":{"current":219.5,"target":220},"bed":{"current":60,"target":60},"light":true,` +
-		`"ams":[{"tray":1,"material":"PLA","color":"#ff0000","active":false},{"tray":2,"material":"PETG","color":"#111111","active":true}],"amsHumidity":3,"errors":["Error 0300-400C","Aviso HMS_0300_0100_0001_0007"],"read":"2026-01-02T03:04:05Z"}`
+		`"ams":[{"tray":1,"material":"PLA","color":"#ff0000","active":false},{"tray":2,"material":"PETG","color":"#111111","active":true}],"amsHumidity":3,"errors":["Error 0300-400C","Warning HMS_0300_0100_0001_0007"],"read":"2026-01-02T03:04:05Z"}`
 	if string(j) != want {
 		t.Fatalf("\n%s\n%s", j, want)
 	}

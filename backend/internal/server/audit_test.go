@@ -42,7 +42,7 @@ func TestAuditOfBackup(t *testing.T) {
 		return nil
 	}
 	h := which(a, "S1")
-	if h == nil || len(h.Lines) != 1 || !strings.Contains(h.Lines[0].Text, "oculto") || h.Lines[0].N != 3 {
+	if h == nil || len(h.Lines) != 1 || !strings.Contains(h.Lines[0].Text, "hidden") || h.Lines[0].N != 3 {
 		t.Fatalf("%+v", h)
 	}
 	if w := b.ask(req{method: "GET", rpath: "/api/v1/operations/audit", role: "wall"}); w.Code != 403 {

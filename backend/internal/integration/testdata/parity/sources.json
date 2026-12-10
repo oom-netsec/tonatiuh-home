@@ -1,0 +1,58 @@
+[
+ {
+  "error": null,
+  "id": "computer",
+  "intervalS": 60,
+  "lastGood": "…",
+  "note": null,
+  "state": "ok"
+ },
+ {
+  "error": null,
+  "id": "ewc",
+  "intervalS": 60,
+  "lastGood": "…",
+  "note": null,
+  "state": "ok"
+ },
+ {
+  "error": null,
+  "id": "host",
+  "intervalS": 60,
+  "lastGood": "…",
+  "note": null,
+  "state": "ok"
+ },
+ {
+  "error": null,
+  "id": "neighbors",
+  "intervalS": 900,
+  "lastGood": "…",
+  "note": null,
+  "state": "ok"
+ },
+ {
+  "error": "discovery does not answer: Get \"http://discovery/observed\": dial unix /run/discovery/discovery.sock: connect: no such file or directory",
+  "id": "observed",
+  "intervalS": 60,
+  "lastGood": "…",
+  "note": null,
+  "state": "down"
+ },
+ {
+  "error": null,
+  "id": "switch",
+  "intervalS": 60,
+  "lastGood": "…",
+  "note": null,
+  "state": "ok"
+ },
+ {
+  "error": null,
+  "id": "syslog",
+  "intervalS": 60,
+  "lastGood": "…",
+  "note": null,
+  "state": "ok"
+ }
+]

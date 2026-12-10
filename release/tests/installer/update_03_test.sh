@@ -43,7 +43,7 @@ EOF
 upgrade_fails() { printf '#!/bin/sh\necho "upgrade: settings/connectors.json: unknown connector «x»" >&2\nexit 1\n' >"$STATE/upgrade.sh"; chmod +x "$STATE/upgrade.sh"; }
 install_03() {
   setup debian-13; with_docker; package_03
-  sh "$P03/tonatiuh" instalar --si --cortafuegos no >"$tmp/s03" 2>&1 || { fail "0.3.1 did not install: $(tail -3 "$tmp/s03")"; return 1; }
+  sh "$P03/tonatiuh" instalar --si --cortafuegos no "$@" >"$tmp/s03" 2>&1 || { fail "0.3.1 did not install: $(tail -3 "$tmp/s03")"; return 1; }
   echo QWERTY23 >"$ROOT/datos/primer-arranque.txt"; echo "household data" >"$ROOT/datos/operacion.db"
   package_04
 }
@@ -108,4 +108,14 @@ install_03 || exit 1
 before=$(root_snapshot); upgrade_ok; : >"$LOG"
 s=$(TONATIUH_TEST_FREE_KB=1 sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
 [ "$rc" != 0 ] && grep -qiE "disk|disco" <<<"$s" && [ "$(root_snapshot)" = "$before" ] && [ -z "$(mutations)" ] && ok "without room for the copy it stops before touching anything" || fail "disk ($rc): $s"
+# 5. with 0.3's firewall limit on (audit 0.4, N5): its chain, TONATIUH-PRIVADAS, and its PREROUTING jumps go; 0.4 puts its own back
+install_03 --limitar si || exit 1
+upgrade_ok; : >"$LOG"
+s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null) || fail "update with the limit: $s"
+grep -q 'iptables -t raw -X TONATIUH-PRIVADAS$' "$LOG" && grep -q 'iptables -t raw -D PREROUTING .*-j TONATIUH-PRIVADAS' "$LOG" &&
+  ok "the update removes 0.3's chain TONATIUH-PRIVADAS and its jumps" || fail "0.3 chain left: $(grep -- '-t raw' "$LOG" | head -5)"
+# and uninstall removes it too, in case an update left it (one done before this fix)
+echo "delete data" >"$TONATIUH_TTY"; : >"$LOG"; env LANG=C sh "$ROOT/tonatiuh" uninstall --yes --delete-data >/dev/null 2>&1
+grep -q 'iptables -t raw -X TONATIUH-PRIVADAS$' "$LOG" && grep -q 'iptables -t raw -X TONATIUH-PRIVATE$' "$LOG" &&
+  ok "uninstall removes both chains, 0.4's and an orphan 0.3 one" || fail "uninstall chains: $(grep -- '-t raw -X' "$LOG")"
 finish "update from 0.3"

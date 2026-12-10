@@ -49,6 +49,9 @@ ask() {
   case "$r" in [sSyY]*) return 0 ;; *) return 1 ;; esac
 }
 
+# the English variables, with their 0.3 names as fallbacks until 1.0 (glossary «tonatiuh.env and compose variables»)
+LAN_NETWORK=${LAN_NETWORK:-${RED_LAN:-}} NETWORK_BASE=${NETWORK_BASE:-${RED_BASE:-}}
+TONATIUH_RESTART=${TONATIUH_RESTART:-${TONATIUH_REINICIO:-}}; [ -z "$TONATIUH_RESTART" ] || export TONATIUH_RESTART   # compose's restart policy
 # ---- detection ----------------------------------------------------------------------------------------------------
 detect() {
   [ -r "$SYS/etc/os-release" ] || die "$(t "no hay $SYS/etc/os-release: no sé qué distro es" "there is no $SYS/etc/os-release: I don't know which distribution this is")"
@@ -122,7 +125,7 @@ free_port_from() { n=$1; [ "$n" -le 65535 ] || n=20000; while port_busy "$n" "$2
 # the LAN IP: the one of the default route
 detect_network() {
   IP_LAN=${IP_LAN:-$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)}
-  RED_LAN=${RED_LAN:-$(ip -4 -o addr show 2>/dev/null | awk -v ip="$IP_LAN" '{ split($4, a, "/") } a[1] == ip { print $4 }' | head -1)}
+  LAN_NETWORK=${LAN_NETWORK:-$(ip -4 -o addr show 2>/dev/null | awk -v ip="$IP_LAN" '{ split($4, a, "/") } a[1] == ip { print $4 }' | head -1)}
   [ -n "$IP_LAN" ] || die "$(t "no encuentro la IP de la LAN (ruta por defecto); pásala con IP_LAN=…" "I can't find the LAN IP (default route); pass it with IP_LAN=…")"
   TZ_HOST=${TZ:-$(cat "$SYS/etc/timezone" 2>/dev/null || readlink "$SYS/etc/localtime" 2>/dev/null | sed 's|.*/zoneinfo/||' || true)}
   [ -n "$TZ_HOST" ] || TZ_HOST=UTC
@@ -202,7 +205,7 @@ plan() {
   say "$(t "Tonatiuh $VERSION en" "Tonatiuh $VERSION on") $DISTRO $DISTRO_VERSION ($ARCH${PI:+, Raspberry Pi: $PI}), init $INIT"
   none=$(t ninguno none)
   say "  $(t motor engine): ${ENGINE:-$none}${OLD_ENGINE:+ ($(t viejo old): $OLD_ENGINE)}; $(t cortafuegos firewall): ${FIREWALL:-$none}; avahi: $AVAHI"
-  say "  LAN: $IP_LAN ${RED_LAN:+($RED_LAN)}; $(t zona 'time zone'): $TZ_HOST; $(t raíz root): $ROOT"
+  say "  LAN: $IP_LAN ${LAN_NETWORK:+($LAN_NETWORK)}; $(t zona 'time zone'): $TZ_HOST; $(t raíz root): $ROOT"
   say "Plan:"
   n=1
   step() { say "  $n. $*"; n=$((n + 1)); }
@@ -420,10 +423,10 @@ same() { [ -f "$1" ] && [ -f "$2" ] && [ "$(sha256sum <"$1")" = "$(sha256sum <"$
 # bake <template>: a service's configuration with this machine's values
 bake() {
   sed -e "s|\${ANNOUNCE}|$ANNOUNCE|g" -e "s|\${IP_LAN}|$IP_LAN|g" -e "s|\${NAME}|tonatiuh.local|g" -e "s|\${TZ}|$TZ_HOST|g" \
-    -e "s|\${NETWORK_BASE}|$RED_BASE|g" -e "s|\${LAN_NETWORK}|${RED_LAN:-$IP_LAN/32}|g" "$1"
+    -e "s|\${NETWORK_BASE}|$NETWORK_BASE|g" -e "s|\${LAN_NETWORK}|${LAN_NETWORK:-$IP_LAN/32}|g" "$1"
 }
 write_config() {
-  RED_BASE=${RED_BASE:-172.31.250}
+  NETWORK_BASE=${NETWORK_BASE:-172.31.250}
   # with SELinux enforcing, the sockets' tmpfs need the container label or nobody can create their socket
   SELINUX_TMPFS=; [ -e "$SYS/sys/fs/selinux/enforce" ] && SELINUX_TMPFS=,context=system_u:object_r:container_file_t:s0
   HTTPS_COLON=; [ "$HTTPS_PORT" = 443 ] || HTTPS_COLON=:$HTTPS_PORT
@@ -432,10 +435,10 @@ write_config() {
 TONATIUH_VERSION=$VERSION
 TONATIUH_ROOT=$ROOT
 IP_LAN=$IP_LAN
-LAN_NETWORK=${RED_LAN:-$IP_LAN/32}
+LAN_NETWORK=${LAN_NETWORK:-$IP_LAN/32}
 NAME=tonatiuh.local
 TZ=$TZ_HOST
-NETWORK_BASE=$RED_BASE
+NETWORK_BASE=$NETWORK_BASE
 HTTPS_PORT=$HTTPS_PORT
 HTTP_PORT=$HTTP_PORT
 SYSLOG_PORT=$SYSLOG_PORT
@@ -455,7 +458,7 @@ EOF
     make_file "$ROOT/config/$s.json.installed" 644 <"$ROOT/config/$s.json"
   done
   # what was baked into the JSON files, so «recover» can carry an edit of tonatiuh.env into them
-  printf 'IP_LAN=%s\nTZ=%s\nLAN_NETWORK=%s\n' "$IP_LAN" "$TZ_HOST" "${RED_LAN:-$IP_LAN/32}" | make_file "$ROOT/config/baked.env" 644
+  printf 'IP_LAN=%s\nTZ=%s\nLAN_NETWORK=%s\n' "$IP_LAN" "$TZ_HOST" "${LAN_NETWORK:-$IP_LAN/32}" | make_file "$ROOT/config/baked.env" 644
   for f in compose.yml compose.tftp.yml; do make_file "$ROOT/compose/$f" 644 <"$HERE/$f"; done
   make_file "$ROOT/tonatiuh" 755 <"$HERE/tonatiuh"
   make_file "$SYS/usr/local/bin/tonatiuh" 755 <<EOF
@@ -704,13 +707,13 @@ load_env() {
 # ENV_03: each tonatiuh.env key and its 0.3 name; env_value reads the 0.4 key, or its 0.3 name in a file not yet migrated
 ENV_03="TONATIUH_ROOT:TONATIUH_RAIZ LAN_NETWORK:RED_LAN NAME:NOMBRE NETWORK_BASE:RED_BASE HTTPS_PORT:PUERTO_HTTPS HTTP_PORT:PUERTO_HTTP
   SYSLOG_PORT:PUERTO_SYSLOG WEBRTC_PORT:PUERTO_WEBRTC MQTT_PORT:PUERTO_MQTT AGENTS_MQTT_PORT:PUERTO_MQTT_AGENTES HTTPS_COLON:DOS_PUNTOS_HTTPS
-  TONATIUH_ENGINE:TONATIUH_MOTOR LIMIT:LIMITAR"
+  TONATIUH_ENGINE:TONATIUH_MOTOR LIMIT:LIMITAR TONATIUH_RESTART:TONATIUH_REINICIO"
 env_value() {
   v=$(sed -n "s/^$1=//p" "$ROOT/tonatiuh.env" | tail -1)
   if [ -z "$v" ]; then for x in $ENV_03; do [ "${x%%:*}" != "$1" ] || v=$(sed -n "s/^${x#*:}=//p" "$ROOT/tonatiuh.env" | tail -1); done; fi
   printf '%s\n' "$v"
 }
-# rebake: IP_LAN, TZ and RED_LAN edited in tonatiuh.env reach the JSON files (each was baked as a whole JSON string, so only
+# rebake: IP_LAN, TZ and LAN_NETWORK edited in tonatiuh.env reach the JSON files (each was baked as a whole JSON string, so only
 # that exact string is replaced and nothing else the user changed there)
 rebake() {
   h=$ROOT/config/baked.env; [ -r "$h" ] || return 0
@@ -941,7 +944,7 @@ cmd_uninstall() {
             for x in $h; do nft delete rule $c handle "$x"; done ;;
           iptables) iptables -D INPUT -p "${p#*/}" --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
-      limit) remove_limit "${value#*:}" ;;
+      limit) remove_limit "${value#*:}"; remove_limit "${value#*:}" TONATIUH-PRIVADAS ;;   # 0.3's chain too, if an update before 0.4.0 left it
       state | group | policy) ;;   # after the packages: while the daemon is still installed, it creates them again
       package) ;;   # all together, below: the package manager resolves the order among them
     esac
@@ -1115,7 +1118,7 @@ update_03() { # <package> <version>: the 0.3-only steps; the common path finishe
     { i = index($0, "="); k = substr($0, 1, i - 1); if (k in new_key) $0 = new_key[k] substr($0, i); print }' "$ROOT/tonatiuh.env" >"$ROOT/tonatiuh.env.new" &&
     mv "$ROOT/tonatiuh.env.new" "$ROOT/tonatiuh.env" || rollback_03 "tonatiuh.env"
   # the firewall limit: 0.3's chain goes; «tonatiuh limit» puts 0.4's back on every start
-  [ "$(env_value LIMIT)" != si ] || remove_limit "$(items | sed -n 's/^limit iptables://p' | head -1)" TONATIUH-PRIVATE_NETS
+  [ "$(env_value LIMIT)" != si ] || remove_limit "$(items | sed -n 's/^limit iptables://p' | head -1)" TONATIUH-PRIVADAS
   n=$SYS/boot/firmware/tonatiuh-primer-arranque.txt; [ ! -f "$n" ] || mv "$n" "$SYS/boot/firmware/tonatiuh-first-run.txt" || true
   # the CLI's wrapper names the root with the 0.4 variable
   printf '#!/bin/sh\nTONATIUH_ROOT=%s exec sh %s/tonatiuh "$@"\n' "$ROOT" "$ROOT" | make_file "$SYS/usr/local/bin/tonatiuh" 755
@@ -1170,7 +1173,7 @@ cmd_update() {
   sed "s/^TONATIUH_VERSION=.*/TONATIUH_VERSION=$new_version/" "$ROOT/tonatiuh.env" >"$ROOT/tonatiuh.env.new" && mv "$ROOT/tonatiuh.env.new" "$ROOT/tonatiuh.env"
   grep -q '^LIMIT=' "$ROOT/tonatiuh.env" || echo LIMIT= >>"$ROOT/tonatiuh.env"
   # the configuration from the new templates, with this machine's values; a file the user edited stays, with the new one next to it
-  IP_LAN=$(env_value IP_LAN) TZ_HOST=$(env_value TZ) RED_LAN=$(env_value LAN_NETWORK) RED_BASE=$(env_value NETWORK_BASE)
+  IP_LAN=$(env_value IP_LAN) TZ_HOST=$(env_value TZ) LAN_NETWORK=$(env_value LAN_NETWORK) NETWORK_BASE=$(env_value NETWORK_BASE)
   ANNOUNCE=tonatiuh.local; [ ! -f "$SYS/etc/avahi/services/tonatiuh.service" ] || ANNOUNCE=
   for s in core collector executor discovery; do
     f=$ROOT/config/$s.json; bake "$p/config/$s.json" >"$f.plantilla"

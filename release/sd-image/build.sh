@@ -7,7 +7,7 @@
 # Usage: build.sh <tonatiuh-<version>.tar.gz>   (with passwordless sudo: loop and mount). The base image is downloaded, if missing,
 # only from downloads.raspberrypi.com, to ~/.cache/tonatiuh-producto/vm.
 # Safety: the only device touched is THIS image's loop (checked first); it is always unmounted and released (trap).
-# Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_IMAGES (or TONATIUH_IMAGENES) and TONATIUH_OUTPUT
+# Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_IMAGES (or TONATIUH_IMAGENES) and TONATIUH_OUTPUT (or TONATIUH_SALIDA)
 # change the pinned sums and where the image ends up.
 set -euo pipefail
 export LC_ALL=C   # the output of resize2fs, dumpe2fs and sfdisk is parsed: in another language it would not be understood
@@ -81,7 +81,7 @@ now=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *[0-9]*, size= *\([0-9]*\).*|\1
 echo "$start,$sectors" | sfdisk -q -N 2 "$img" >/dev/null
 truncate -s $(( (start + sectors + 2048) * 512 )) "$img"
 
-out=$root/release/output; [ -z "$testing" ] || out=${TONATIUH_OUTPUT:-$out}; mkdir -p "$out"; s=$out/tonatiuh-$v-raspberrypi-arm64.img.xz
+out=$root/release/output; [ -z "$testing" ] || out=${TONATIUH_OUTPUT:-${TONATIUH_SALIDA:-$out}}; mkdir -p "$out"; s=$out/tonatiuh-$v-raspberrypi-arm64.img.xz
 xz -T0 -6 -c "$img" >"$s.parte"; mv "$s.parte" "$s"
 (cd "$out" && sha256sum "${s##*/}" >"${s##*/}.sha256")
 echo "$s ($(du -h "$s" | cut -f1)) and its .sha256"

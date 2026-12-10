@@ -74,6 +74,7 @@ make_fakes() {
 # 0.4 update: «run … core -upgrade /host» runs $STATE/upgrade.sh with the mounted root (missing: it does nothing and says 0);
 # a compose «up» fails once if $STATE/up-fails exists (an unhealthy start)
 case " $* " in *" -upgrade /host "*) r=$(printf "%s\n" "$@" | sed -n "s|^\(.*\):/host:z$|\1|p"); [ ! -x "$STATE/upgrade.sh" ] || exec "$STATE/upgrade.sh" "$r"; exit 0;; esac
+case " $* " in *" up "*) echo "TONATIUH_RESTART=${TONATIUH_RESTART:-}" >"$STATE/compose-env";; esac   # what the compose restart policy gets
 case " $* " in *" up "*) [ ! -f "$STATE/up-fails" ] || { rm -f "$STATE/up-fails"; exit 1; };; esac
 case "$1 ${2:-}" in
   "version "*) cat "$STATE/docker";;

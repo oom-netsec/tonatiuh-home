@@ -796,6 +796,12 @@ connector.field.openwrt_url: {data: {}, text: "Dirección del OpenWrt, por ejemp
 connector.field.openwrt_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
 connector.secret.openwrt_user: {data: {}, text: "Usuario de solo lectura del OpenWrt (rpcd)"}
 connector.secret.openwrt_password: {data: {}, text: "Contraseña de ese usuario"}
+connector.unknowns.mikrotik.0: {data: {}, text: "RouterOS 6 (no tiene REST)"}
+connector.unknowns.mikrotik.1: {data: {}, text: "Las radios Wi-Fi no se han verificado en el software del fabricante (las VMs del laboratorio no tienen)"}
+connector.field.mikrotik_url: {data: {}, text: "Dirección del RouterOS, por ejemplo https://192.0.2.1"}
+connector.field.mikrotik_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
+connector.secret.mikrotik_user: {data: {}, text: "Usuario de solo lectura del RouterOS (read y rest-api)"}
+connector.secret.mikrotik_password: {data: {}, text: "Contraseña de ese usuario"}
 
 # Equipos soportados (devices.yaml)
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}

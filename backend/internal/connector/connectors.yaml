@@ -204,6 +204,19 @@ connectors:
     unknowns:
     - Without the read-only rpcd ACL for its user, nothing
     - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
+  mikrotik:
+    version: 0.1.0
+    sources: [mikrotik]
+    discovers: [macs]
+    recognizes: [{brand: MikroTik, model: RouterOS 7 over REST, how: configuration}]
+    configuration:
+      collector: {mikrotik.url: url, mikrotik.fingerprint: 'fingerprint?'}
+    secrets:
+      collector: [MIKROTIK_USER, MIKROTIK_PASSWORD]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - RouterOS 6 (it has no REST)
+    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
   probes:
     version: 0.1.0
     sources: [probes]
@@ -288,19 +301,6 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  mikrotik:
-    version: 0.1.0
-    sources: [mikrotik]
-    discovers: [macs]
-    recognizes: [{brand: MikroTik, model: RouterOS 7 over REST, how: configuration}]
-    configuration:
-      collector: {mikrotik.url: url, mikrotik.fingerprint: 'fingerprint?'}
-    secrets:
-      collector: [MIKROTIK_USER, MIKROTIK_PASSWORD]
-    limit: {readingKb: 512, minIntervalS: 30}
-    unknowns:
-    - RouterOS 6 (it has no REST)
-    - Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)
   unifi:
     version: 0.1.0
     sources: [unifi]

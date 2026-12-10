@@ -796,6 +796,12 @@ connector.field.openwrt_url: "OpenWrt address, for example https://192.0.2.1"
 connector.field.openwrt_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
 connector.secret.openwrt_user: "OpenWrt read-only user (rpcd)"
 connector.secret.openwrt_password: "Password of that user"
+connector.unknowns.mikrotik.0: "RouterOS 6 (it has no REST)"
+connector.unknowns.mikrotik.1: "Wi-Fi radios have not been verified on the vendor's software (the lab VMs have none)"
+connector.field.mikrotik_url: "RouterOS address, for example https://192.0.2.1"
+connector.field.mikrotik_fingerprint: "SHA-256 fingerprint of the router certificate (https only)"
+connector.secret.mikrotik_user: "RouterOS read-only user (read and rest-api)"
+connector.secret.mikrotik_password: "Password of that user"
 
 # Supported devices (devices.yaml)
 device.cisco_ios.sees.0: "System: uptime, temperature and CPU"

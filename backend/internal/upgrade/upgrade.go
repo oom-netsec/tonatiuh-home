@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 	"tonatiuh/backend/internal/db"
 	"tonatiuh/backend/internal/migrations"
 
@@ -210,7 +211,7 @@ func (u *run) rename(from, to string) error {
 	if _, err := os.Lstat(u.p(to)); err == nil {
 		return fmt.Errorf("%s and %s both exist: a half-done upgrade? not touching it", from, to)
 	}
-	if err := os.MkdirAll(filepath.Dir(u.p(to)), 0o755); err != nil {
+	if err := mkdirOwned(filepath.Dir(u.p(to))); err != nil {
 		return err
 	}
 	if err := os.Rename(u.p(from), u.p(to)); err != nil {
@@ -251,11 +252,62 @@ func (u *run) write(rel string, before, after []byte) error {
 	if err := os.WriteFile(t, after, st.Mode().Perm()); err != nil {
 		return err
 	}
+	if err := keep(t, st); err != nil { // run as root, the new file would be root's: the 0.4 service could not open it
+		os.Remove(t)
+		return err
+	}
 	if err := os.Rename(t, u.p(rel)); err != nil {
 		os.Remove(t)
 		return err
 	}
 	u.rep.Rewrote = append(u.rep.Rewrote, rel)
+	return nil
+}
+
+// chown and ownerOf, replaceable in tests (only root may give a file to another user).
+var chown, ownerOf = os.Lchown, statOwner
+
+func statOwner(fi os.FileInfo) (uid, gid int, ok bool) {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, 0, false
+	}
+	return int(st.Uid), int(st.Gid), true
+}
+
+// keep gives p the owner and group of fi.
+func keep(p string, fi os.FileInfo) error {
+	uid, gid, ok := ownerOf(fi)
+	if !ok {
+		return nil
+	}
+	if err := chown(p, uid, gid); err != nil {
+		return fmt.Errorf("%s: keeping its owner: %w", p, err)
+	}
+	return nil
+}
+
+// mkdirOwned creates dir and its missing parents, each with the owner of the folder it is created in.
+func mkdirOwned(dir string) error {
+	var missing []string
+	for d := dir; ; d = filepath.Dir(d) {
+		if _, err := os.Lstat(d); err == nil || d == filepath.Dir(d) {
+			break
+		}
+		missing = append(missing, d)
+	}
+	for i := len(missing) - 1; i >= 0; i-- {
+		parent, err := os.Stat(filepath.Dir(missing[i]))
+		if err != nil {
+			return err
+		}
+		if err := os.Mkdir(missing[i], 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+			return err
+		}
+		if err := keep(missing[i], parent); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -447,34 +499,62 @@ func connectors(d []byte) ([]byte, error) {
 	return encode(r)
 }
 
+// blocks: each block is {campos, cambiado, quien, descartado?} (0.3 conector.Bloque); its keys, the connector id and the field names
+// inside campos all change. The other switches' items are {clave, host, puerto?}.
 func blocks(v any) any {
 	m, ok := v.(map[string]any)
 	if !ok {
 		return v
 	}
+	top := map[string]string{"campos": "fields", "cambiado": "changed", "quien": "who", "descartado": "dropped"}
 	r := map[string]any{}
 	for id, b := range m {
 		n := id
 		if e, ok := connectorIDs[id]; ok {
 			n = e
 		}
-		if fields, ok := b.(map[string]any); ok {
-			f := map[string]any{}
-			for k, val := range fields {
-				nk := k
-				if e, ok := connectorFields[k]; ok {
-					nk = e
+		if block, ok := b.(map[string]any); ok {
+			nb := map[string]any{}
+			for k, val := range block {
+				if k == "campos" {
+					val = fields(val)
 				}
-				if k == "computadora.campos" {
-					val = renameKeys(val, computerData)
+				if e, ok := top[k]; ok {
+					k = e
 				}
-				f[nk] = val
+				nb[k] = val
 			}
-			b = f
+			b = nb
 		}
 		r[n] = b
 	}
 	return r
+}
+
+func fields(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	f := map[string]any{}
+	for k, val := range m {
+		nk := k
+		if e, ok := connectorFields[k]; ok {
+			nk = e
+		}
+		switch k {
+		case "computadora.campos":
+			val = renameKeys(val, computerData)
+		case "switches":
+			if l, ok := val.([]any); ok {
+				for i := range l {
+					l[i] = renameKeys(l[i], map[string]string{"clave": "key", "puerto": "port"})
+				}
+			}
+		}
+		f[nk] = val
+	}
+	return f
 }
 
 func renameKeys(v any, names map[string]string) any {
@@ -592,12 +672,22 @@ func Databases(ctx context.Context, root string) error {
 		if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
+		st, err := os.Stat(p)
+		if err != nil {
+			return err
+		}
 		b, err := db.Open(ctx, p, d.m, time.Now, d.o...)
 		if err != nil {
 			return err
 		}
 		if err := b.Close(); err != nil {
 			return err
+		}
+		left, _ := filepath.Glob(p + "*") // the database, its copy before the migration, -wal and -shm: all the database owner's
+		for _, f := range left {
+			if err := keep(f, st); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -36,7 +36,7 @@ func root03(t *testing.T) string {
 		"datos/respaldos/switch/20261201-000000.cfg":        "hostname SW",
 		"datos/fondos/pb.png":                               "png",
 		"ajustes/ajustes.json":                              `{"idioma":"es","velocidad":true}`,
-		"ajustes/conectores.json":                           `{"cambiado":"2026-12-01T00:00:00Z","quien":"admin","bloques":{"ipp":{"impresora.url":"http://192.0.2.6:631/ipp/print"},"velocidad":{"velocidad.url":"https://speed.example"}}}`,
+		"ajustes/conectores.json":                           `{"bloques":{"ipp":{"campos":{"impresora.url":"http://192.0.2.6:631/ipp/print"},"cambiado":"2026-12-01T00:00:00Z","quien":"admin"},"velocidad":{"campos":{"velocidad.url":"https://speed.example"},"cambiado":"2026-12-01T00:00:00Z","quien":"admin"},"agente":{"campos":{"computadora.broker":"mosquitto:1883"},"cambiado":"2026-12-01T00:00:00Z","quien":"jefe"},"cisco-ios":{"campos":{"switch.host":"192.0.2.1","switch.puerto":1161,"switches":[{"clave":"sotano","host":"192.0.2.3","puerto":161}]},"cambiado":"2026-12-01T00:00:00Z","quien":"admin"},"pc":{"campos":{"computadora.campos":{"encendidoH":"up","cpu":"cpu"}},"cambiado":"2026-12-01T00:00:00Z","quien":"admin","descartado":"sin MQTT"}}}`,
 		"almacen/conectores-secretos.llave":                 strings.Repeat("k", 32),
 		"almacen/reloj.json":                                `{"buena":"2026-12-01T00:00:00Z","desde":"x","ultima":"y"}`,
 		"almacen/tplink-bloqueo":                            `{"bloqueadoHasta":"2026-12-01T00:00:00Z","contrasenaMala":true}`,
@@ -133,7 +133,7 @@ func TestFrom03(t *testing.T) {
 	sameJSON(t, "executor.json", read(t, r, "config/executor.json"), `{"protected":"/run/secrets/protected.json","journal":"/state/actions.jsonl"}`)
 	sameJSON(t, "settings.json", read(t, r, "settings/settings.json"), `{"language":"es","speed":true}`)
 	sameJSON(t, "connectors.json", read(t, r, "settings/connectors.json"),
-		`{"changed":"2026-12-01T00:00:00Z","who":"admin","blocks":{"ipp":{"printer.url":"http://192.0.2.6:631/ipp/print"},"speedtest":{"speed.url":"https://speed.example"}}}`)
+		`{"blocks":{"ipp":{"fields":{"printer.url":"http://192.0.2.6:631/ipp/print"},"changed":"2026-12-01T00:00:00Z","who":"admin"},"speedtest":{"fields":{"speed.url":"https://speed.example"},"changed":"2026-12-01T00:00:00Z","who":"admin"},"agent":{"fields":{"computer.broker":"mosquitto:1883"},"changed":"2026-12-01T00:00:00Z","who":"jefe"},"cisco-ios":{"fields":{"switch.host":"192.0.2.1","switch.port":1161,"switches":[{"key":"sotano","host":"192.0.2.3","port":161}]},"changed":"2026-12-01T00:00:00Z","who":"admin"},"pc":{"fields":{"computer.fields":{"uptimeH":"up","cpu":"cpu"}},"changed":"2026-12-01T00:00:00Z","who":"admin","dropped":"sin MQTT"}}}`)
 	sameJSON(t, "clock.json", read(t, r, "store/clock.json"), `{"good":"2026-12-01T00:00:00Z","since":"x","last":"y"}`)
 	sameJSON(t, "tplink-lockout", read(t, r, "store/tplink-lockout"), `{"blockedUntil":"2026-12-01T00:00:00Z","badPassword":true}`)
 	sameJSON(t, "first-run.json", read(t, r, "data/first-run.json"), `{"resumed":true,"finished":false}`)
@@ -232,5 +232,50 @@ func TestDatabasesFrom03(t *testing.T) {
 	var n int
 	if err := b.Reads().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM devices").Scan(&n); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Run as root (the CLI's --user 0), every file it rewrites keeps the owner and group of the one it replaces, a folder it creates takes
+// its parent's, and what a database migration leaves (its copy, -wal, -shm) takes the database's: the 0.4 services are not root.
+func TestKeepsOwners(t *testing.T) {
+	type owner struct{ uid, gid int }
+	got := map[string]owner{}
+	chown = func(p string, uid, gid int) error { got[p] = owner{uid, gid}; return nil }
+	ownerOf = func(fi os.FileInfo) (int, int, bool) { return 2001, 2002, true } // what the 0.3 file had
+	t.Cleanup(func() { chown, ownerOf = os.Lchown, statOwner })
+	r := root03(t)
+	if _, err := From03(r); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"settings/connectors.json", "settings/settings.json", "data/first-run.json", "agents/agents.json", "agents/agents.acl", "secrets/collector/collector.env", "store/clock.json"} {
+		if _, err := os.Stat(filepath.Join(r, rel)); err != nil {
+			continue // not in this made-up install
+		}
+		if o, ok := got[filepath.Join(r, rel)+".upgrade"]; !ok || o != (owner{2001, 2002}) {
+			t.Errorf("%s: %+v (%v)", rel, o, ok)
+		}
+	}
+	if len(got) == 0 {
+		t.Fatal("nothing chowned")
+	}
+	got, r = map[string]owner{}, t.TempDir()
+	if err := os.MkdirAll(filepath.Join(r, "data"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b, err := db.Open(context.Background(), filepath.Join(r, "data/operations.db"), fstest.MapFS{}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Close()
+	if err := Databases(context.Background(), r); err != nil {
+		t.Fatal(err)
+	}
+	if o, ok := got[filepath.Join(r, "data/operations.db")]; !ok || o != (owner{2001, 2002}) {
+		t.Fatalf("%+v", got)
+	}
+	for p := range got {
+		if !strings.HasPrefix(filepath.Base(p), "operations.db") {
+			t.Errorf("chowned %s", p)
+		}
 	}
 }

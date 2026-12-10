@@ -20,7 +20,8 @@ type Config struct {
 	Host, User string
 	Auth, Priv logging.Secret
 	Community  logging.Secret // v2c instead of v3: read only (Write refuses)
-	SHA256     bool           // v3 authentication with SHA-256 instead of SHA-1 (both with AES)
+	SHA256     bool           // v3 authentication with SHA-256 instead of SHA-1
+	DES        bool           // v3 privacy with DES instead of AES: weak, only for a switch without AES, and only when asked for
 	Port       uint16         // 0 = 161
 	Wait       time.Duration  // per attempt; 0 = 5 s
 	MaxRows    int            // cap per table; 0 = 5000
@@ -61,6 +62,9 @@ func (c *Client) connection(ctx context.Context) (*gosnmp.GoSNMP, error) {
 				AuthenticationProtocol: gosnmp.SHA, AuthenticationPassphrase: c.c.Auth.Value(), PrivacyProtocol: gosnmp.AES, PrivacyPassphrase: c.c.Priv.Value()}}
 		if c.c.SHA256 {
 			g.SecurityParameters.(*gosnmp.UsmSecurityParameters).AuthenticationProtocol = gosnmp.SHA256
+		}
+		if c.c.DES {
+			g.SecurityParameters.(*gosnmp.UsmSecurityParameters).PrivacyProtocol = gosnmp.DES
 		}
 		if c.c.Community.Value() != "" {
 			g.Version, g.Community, g.SecurityModel, g.MsgFlags, g.SecurityParameters = gosnmp.Version2c, c.c.Community.Value(), 0, gosnmp.NoAuthNoPriv, nil

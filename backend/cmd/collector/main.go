@@ -73,6 +73,7 @@ type config struct {
 			Host    string `json:"host"`
 			Port    uint16 `json:"port,omitempty"`
 			Version string `json:"version,omitempty"` // v3 (also if missing) | v2c
+			Privacy string `json:"privacy,omitempty"` // v3: aes (also if missing) | des, only when asked for
 		} `json:"devices"`
 	} `json:"snmp"` // SNMP_<KEY>_USER, _AUTH, _PRIV (v3) or SNMP_<KEY>_COMMUNITY (v2c)
 	OpenWrt *struct {
@@ -423,13 +424,15 @@ var builders = map[string]builder{
 				outside = "its host " + at(x.Host, x.Port) + " is another switch's"
 			case x.Version != "" && x.Version != "v3" && x.Version != "v2c":
 				outside = "its version is not v3 or v2c"
+			case x.Privacy != "" && (x.Privacy != "aes" && x.Privacy != "des" || x.Version == "v2c"):
+				outside = "its privacy is not aes or des (v3 only)"
 			}
 			if outside != "" {
 				x2.notices = append(x2.notices, fmt.Sprintf("switch «%s» left out: %s", x.Key, outside))
 				continue
 			}
 			keys[x.Key], hosts[at(x.Host, x.Port)] = true, true
-			r = append(r, readSwitch(x.Key, snmpDevice(x.Key, x.Host, x.Port, x.Version == "v2c", s)))
+			r = append(r, readSwitch(x.Key, snmpDevice(x.Key, x.Host, x.Port, x.Version == "v2c", x.Privacy == "des", s)))
 		}
 		return r, nil
 	}},
@@ -530,9 +533,10 @@ func otherSwitch(keyName, host string, port uint16, s map[string]logging.Secret)
 }
 
 // snmpDevice: its reading (any brand, standard MIBs) or, without its secrets, one that says what is missing.
-func snmpDevice(keyName, host string, port uint16, v2c bool, s map[string]logging.Secret) func(context.Context, reading.Orders) (any, error) {
+// des: v3 privacy with DES, only because the block says so (a switch without AES); never a fallback by itself.
+func snmpDevice(keyName, host string, port uint16, v2c, des bool, s map[string]logging.Secret) func(context.Context, reading.Orders) (any, error) {
 	p := "SNMP_" + strings.ToUpper(strings.ReplaceAll(keyName, "-", "_")) + "_"
-	cfg, need := snmp.Config{Host: host, Port: port, User: s[p+"USER"].Value(), Auth: s[p+"AUTH"], Priv: s[p+"PRIV"]}, []string{"USER", "AUTH", "PRIV"}
+	cfg, need := snmp.Config{Host: host, Port: port, User: s[p+"USER"].Value(), Auth: s[p+"AUTH"], Priv: s[p+"PRIV"], DES: des}, []string{"USER", "AUTH", "PRIV"}
 	if v2c {
 		cfg, need = snmp.Config{Host: host, Port: port, Community: s[p+"COMMUNITY"]}, []string{"COMMUNITY"}
 	}
@@ -557,11 +561,17 @@ func snmpDevice(keyName, host string, port uint16, v2c bool, s map[string]loggin
 				other = nil // settled
 			}
 			if err != nil {
+				if !v2c && !des { // it may be a switch whose v3 has no AES: say what to try, and only that
+					return nil, fmt.Errorf("%w (with SNMPv3 on AES; if the switch has no AES privacy, set privacy: des)", err)
+				}
 				return nil, err
 			}
 			d.Host = host
-			if v2c {
+			switch {
+			case v2c:
 				d.Unknowns = append(d.Unknowns, "clear_text") // the community travels in clear text: v3 is the recommended one
+			case des:
+				d.Unknowns = append(d.Unknowns, "des_privacy") // DES is weak, if better than v2c's clear text
 			}
 			return d, nil
 		}

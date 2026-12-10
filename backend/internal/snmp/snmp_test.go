@@ -132,3 +132,22 @@ func TestV2c(t *testing.T) {
 		t.Fatal("wrong community: error")
 	}
 }
+
+// v3 with DES privacy, only when asked for (some switches have no AES); AES against a DES agent reads nothing.
+func TestV3DES(t *testing.T) {
+	v := map[string]any{".1.3.6.1.2.1.1.3.0": int64(7)}
+	a := fakeagent.NewWith(t, v, fakeagent.Options{DES: true})
+	des, err := New(Config{Host: "127.0.0.1", Port: a.Port, User: fakeagent.User, Auth: fakeagent.Auth, Priv: fakeagent.Priv, DES: true, Wait: 300 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(des.Close)
+	if x, err := des.Read(ctx, ".1.3.6.1.2.1.1.3.0"); err != nil || x.Num != 7 {
+		t.Fatal(x, err)
+	}
+	aes, _ := New(Config{Host: "127.0.0.1", Port: a.Port, User: fakeagent.User, Auth: fakeagent.Auth, Priv: fakeagent.Priv, Wait: 200 * time.Millisecond})
+	t.Cleanup(aes.Close)
+	if _, err := aes.Read(ctx, ".1.3.6.1.2.1.1.3.0"); err == nil {
+		t.Fatal("AES is not DES")
+	}
+}

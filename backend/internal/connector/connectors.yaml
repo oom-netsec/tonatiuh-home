@@ -191,6 +191,7 @@ connectors:
     - PoE power per port (POWER-ETHERNET has only its state and class)
     - Which client is on Wi-Fi and its signal
     - 'With v2c: the community travels in clear text'
+    - 'DES privacy: weak (better than v2c clear text)'
   openwrt:
     version: 0.1.0
     sources: [openwrt]
@@ -363,7 +364,8 @@ connectors:
 #   switches, so they show on the Switch and Power screens and in /network/switches; a key is unique among both. The others deliver
 #   NetworkData (openapi.yaml): null for what is not known, never 0. A client with no MAC is dropped and counted in unknowns: presence
 #   never keys on an IP alone
-# - snmp: devices [{key, host, port?, version: v3 | v2c}] (v3 if missing, at most 8). Secrets per device: SNMP_<KEY>_USER, _AUTH and
+# - snmp: devices [{key, host, port?, version: v3 | v2c, privacy: aes | des}] (v3 and aes if missing, at most 8). privacy des only for a
+#   v3 switch without AES, set by the person, never chosen by itself; it carries an unknown (DES is weak). Secrets per device: SNMP_<KEY>_USER, _AUTH and
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:

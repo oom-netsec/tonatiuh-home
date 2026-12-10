@@ -295,3 +295,29 @@ func TestAgentsBrokerDefault(t *testing.T) {
 		t.Fatal(o.Dir)
 	}
 }
+
+// 0.4: privacy des only when the block says so, flagged as weak; a v3 device on AES that reads nothing suggests des only if the
+// switch has no AES. Never a fallback by itself.
+func TestSNMPPrivacyDES(t *testing.T) {
+	values := map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1}
+	a := fakeagent.NewWith(t, values, fakeagent.Options{DES: true})
+	s := map[string]logging.Secret{"SNMP_OLD_USER": fakeagent.User, "SNMP_OLD_AUTH": fakeagent.Auth, "SNMP_OLD_PRIV": fakeagent.Priv,
+		"SNMP_AES_USER": fakeagent.User, "SNMP_AES_AUTH": fakeagent.Auth, "SNMP_AES_PRIV": fakeagent.Priv}
+	cfg := fmt.Sprintf(`{"snmp": {"devices": [{"key": "old", "host": "127.0.0.1", "port": %d, "privacy": "des"}, {"key": "aes", "host": "localhost", "port": %d}]}}`, a.Port, a.Port)
+	mods, _ := build(t, cfg, s)
+	got := map[string]collector.Module{}
+	for _, m := range mods {
+		got[m.Source] = m
+	}
+	x, err := got["sw-old"].Read(t.Context(), reading.Orders{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(x)
+	if !strings.Contains(string(b), `"des_privacy"`) {
+		t.Fatalf("DES is flagged: %s", b)
+	}
+	if _, err := got["sw-aes"].Read(t.Context(), reading.Orders{}); err == nil || !strings.Contains(err.Error(), "privacy: des") {
+		t.Fatalf("the default stays AES and only suggests des: %v", err)
+	}
+}

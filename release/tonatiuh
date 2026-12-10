@@ -327,7 +327,7 @@ poner_motor() {
       { t "tonatiuh: Arch actualizó el kernel y el motor no puede arrancar hasta reiniciar (ya no están los módulos del kernel que corre)." \
           "tonatiuh: Arch updated the kernel and the engine cannot start until you reboot (the running kernel's modules are gone)."; echo
         t "Reinicia el equipo y vuelve a correr la misma orden; sigue desde aquí:" "Reboot the machine and run the same command again; it picks up from here:"; echo
-        printf '  sudo sh %s/instalar.sh %s\n' "$AQUI" "$ORDEN"
+        printf '  sudo sh %s/install.sh %s\n' "$AQUI" "$ORDEN"
         t "Lo hecho está anotado en $MANIFIESTO; para deshacerlo: sudo sh $AQUI/tonatiuh uninstall" "What was done is recorded in $MANIFIESTO; to undo it: sudo sh $AQUI/tonatiuh uninstall"; echo
       } >&2
       exit 3

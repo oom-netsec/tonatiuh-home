@@ -33,7 +33,7 @@ Download the `tonatiuh-<version>.tar.gz` package and its checksum, `tonatiuh-<ve
 sha256sum -c tonatiuh-0.3.1.tar.gz.sha256
 ```
 
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.1.tar.gz.sig` and check it with the release public key, [`release/firma/tonatiuh-release.pub`](../release/firma/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.1.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](../release/signing/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes

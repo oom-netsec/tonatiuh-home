@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
 [ -f backend/go.mod ] || { echo "backend/ no existe todavía: nada que revisar"; exit 0; }
-source release/entorno.sh; cd backend
+source release/env.sh; cd backend
 malos=$(gofmt -l .); [ -z "$malos" ] || { echo "sin gofmt: $malos"; exit 1; }
 go mod verify
 go mod tidy -diff
@@ -19,7 +19,7 @@ if [ "${TONATIUH_SIN_RED:-}" = 1 ]; then
 else
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 fi
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...   # solo compila; las imágenes las arma release/construir.sh
-[ -x generar.sh ] || { echo "falta generar.sh: no se puede saber si lo generado corresponde al contrato"; exit 1; }
-./generar.sh --comprobar
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...   # solo compila; las imágenes las arma release/build.sh
+[ -x generate.sh ] || { echo "falta generate.sh: no se puede saber si lo generado corresponde al contrato"; exit 1; }
+./generate.sh --comprobar
 echo "backend: todo OK"

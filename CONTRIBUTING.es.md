@@ -25,7 +25,7 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 - Linux con las herramientas de GNU, Python 3 y Bash (en macOS, corre los guiones en una VM o un contenedor de Linux)
 - Podman, solo para armar las imágenes de contenedor y el paquete
 
-Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/herramientas/traer.sh`, que comprueba cada una contra su SHA-256. Esas descargas son para Linux x86-64; en otra plataforma (arm64, por ejemplo) `traer.sh` usa la copia de tu `PATH` si es esa versión exacta y, si no, te dice qué versión instalar.
+Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan nada global. Las herramientas de versión fija (shellcheck, gitleaks, syft) las baja ahí `release/tools/fetch.sh`, que comprueba cada una contra su SHA-256. Esas descargas son para Linux x86-64; en otra plataforma (arm64, por ejemplo) `traer.sh` usa la copia de tu `PATH` si es esa versión exacta y, si no, te dice qué versión instalar.
 
 ## Compilar y correr
 
@@ -38,7 +38,7 @@ cd frontend && npm run dev                 # la aplicación web en modo desarrol
 ```
 
 ```bash
-release/construir.sh                       # el paquete (imágenes de contenedor amd64 y arm64) en release/salida/
+release/build.sh                       # el paquete (imágenes de contenedor amd64 y arm64) en release/salida/
 ```
 
 ## Pruebas
@@ -57,19 +57,19 @@ release/ci/frontend.sh   # npm audit, lint, tipos, pruebas unitarias, la compila
 release/ci/release.sh    # shellcheck, las pruebas del instalador y la CLI, y todo lo de release/ que no necesita contenedores ni VMs
 ```
 
-`release/ci/todo.sh` es para los mantenedores: corre todo lo anterior más el guardián sobre el historial con una lista privada de datos personales, en un clon limpio, y se detiene de inmediato sin esa lista o sin los ganchos. No lo necesitas; los tres guiones de arriba y el guardián (abajo) son la CI de quien contribuye. Antes de cada versión, los mantenedores corren además `release/ensayar.sh`: arma el paquete dos veces (tiene que ser reproducible byte a byte) y lo instala, lo usa, reinicia y lo desinstala en cada distribución de Linux de la tabla del README, en VMs. Tú no necesitas correrlo.
+`release/ci/all.sh` es para los mantenedores: corre todo lo anterior más el guardián sobre el historial con una lista privada de datos personales, en un clon limpio, y se detiene de inmediato sin esa lista o sin los ganchos. No lo necesitas; los tres guiones de arriba y el guardián (abajo) son la CI de quien contribuye. Antes de cada versión, los mantenedores corren además `release/rehearse.sh`: arma el paquete dos veces (tiene que ser reproducible byte a byte) y lo instala, lo usa, reinicia y lo desinstala en cada distribución de Linux de la tabla del README, en VMs. Tú no necesitas correrlo.
 
 Cada cambio trae una prueba que falla sin él. Si arreglas una falla, agrega la prueba que la habría detectado.
 
 ## El guardián y gitleaks
 
-Tonatiuh corre en casas de personas, así que nada personal puede llegar a este repositorio: ni IPs ni MACs reales, nombres de redes, de personas o de aparatos, planos, llaves ni certificados. `release/guardian/guardian.sh` busca justo eso, y corre [gitleaks](https://github.com/gitleaks/gitleaks) (la versión fijada en `release/herramientas/traer.sh`) para los secretos:
+Tonatiuh corre en casas de personas, así que nada personal puede llegar a este repositorio: ni IPs ni MACs reales, nombres de redes, de personas o de aparatos, planos, llaves ni certificados. `release/guardian/guardian.sh` busca justo eso, y corre [gitleaks](https://github.com/gitleaks/gitleaks) (la versión fijada en `release/tools/fetch.sh`) para los secretos:
 
 ```bash
 release/guardian/guardian.sh --arbol .
 ```
 
-En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/permitidos.txt` y explica por qué en el pull request.
+En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/allowlist.txt` y explica por qué en el pull request.
 
 El guardián también revisa cada commit de un pull request. Tu propio nombre y correo están bien; cuando el guardián rechaza algo, dice la regla, nunca lo que coincidió:
 

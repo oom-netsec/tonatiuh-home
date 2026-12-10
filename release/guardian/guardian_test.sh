@@ -216,12 +216,12 @@ c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree
 git -C "$h" update-ref refs/pull/1/head "$c"; git -C "$h" merge -q --ff-only "$c"
 verde "pre-push lets an outside contribution from a pull request ref go" bash -c "git -C '$h' push -q origin main 2>&1"
 
-# a commit is judged by its own permitidos.txt on both sides (0.3.1): pre-commit and pre-push used to read the list of
+# a commit is judged by its own allowlist.txt on both sides (0.3.1): pre-commit and pre-push used to read the list of
 # whatever checkout ran the hook, so a commit that one checkout accepted could fail the push from another
-mkdir -p "$h/release/guardian"; cp "$aqui/permitidos.txt" "$h/release/guardian/"
-printf 'red-archivo nota.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/permitidos.txt"
+mkdir -p "$h/release/guardian"; cp "$aqui/allowlist.txt" "$h/release/guardian/"
+printf 'red-archivo nota.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/allowlist.txt"
 printf 'equipo %s\n' "10.9""9.1.1" >"$h/nota.txt"; git -C "$h" add release nota.txt
-verde "pre-commit accepts a private IP that the commit's own permitidos.txt allows" bash -c "git -C '$h' commit -q -m 'Allowed for this file' 2>&1"
+verde "pre-commit accepts a private IP that the commit's own allowlist.txt allows" bash -c "git -C '$h' commit -q -m 'Allowed for this file' 2>&1"
 verde "pre-push accepts the same commit (both read the commit's own list)" bash -c "git -C '$h' push -q origin main 2>&1"
 printf 'equipo %s\n' "10.9""9.1.1" >"$h/otra.txt"; git -C "$h" add otra.txt
 rojo "the commit's allowance names only its file" "otra.txt:1:ip-privada" git -C "$h" commit -q -m "Another file"
@@ -230,9 +230,17 @@ rojo "pre-push checks it against the commit's list too" "otra.txt:1:ip-privada" 
 git -C "$h" reset -q --hard origin/main
 printf 'equipo %s\n' "10.9""9.1.1" >"$h/otra.txt"; git -C "$h" add otra.txt
 git -C "$h" commit -q --no-verify -m "A test IP before its allowance existed"
-printf 'red-archivo otra.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/permitidos.txt"; git -C "$h" add release
+printf 'red-archivo otra.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/allowlist.txt"; git -C "$h" add release
 git -C "$h" commit -q -m "Its allowance, added later"
 verde "an allowance added later covers the history before it (the tip's list)" bash -c "git -C '$h' push -q origin main 2>&1"
+
+# 0.4 renamed the list (permitidos.txt → allowlist.txt): a tree or a commit from before still has its rules read
+r5="$tmp/repo5"; git init -q -b main "$r5"; mkdir -p "$r5/release/guardian"
+git -C "$r5" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m Start; base5=$(git -C "$r5" rev-parse HEAD)
+printf 'red-archivo vieja.txt %s\nred-archivo release/guardian/permitidos.txt 0.0.0.0/0\n' "10.9""8.0.0/16" >"$r5/release/guardian/permitidos.txt"; printf 'equipo %s\n' "10.9""8.1.1" >"$r5/vieja.txt"
+git -C "$r5" add -A; git -C "$r5" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "Before the rename"
+verde "a commit with the old list name keeps its rules (--rango)" bash -c "cd '$r5' && '$g' --rango $base5..HEAD"
+verde "a tree with the old list name keeps its rules (--arbol)" "$g" --arbol "$r5"
 
 echo "the guardian over its own files"
 d=$(arbol propio); mkdir -p "$d/release"; cp -r "$aqui" "$d/release/guardian"; rm -rf "$d/release/guardian/__pycache__"

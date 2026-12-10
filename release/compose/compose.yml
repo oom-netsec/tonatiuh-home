@@ -1,4 +1,4 @@
-# Tonatiuh. Lo instala instalar.sh con el archivo de entorno que escribe (tonatiuh.env); lo vigila release/pruebas/politica.py.
+# Tonatiuh. Lo instala install.sh con el archivo de entorno que escribe (tonatiuh.env); lo vigila release/tests/policy.py.
 # Todo vive bajo TONATIUH_RAIZ (por defecto /opt/tonatiuh), en sus propias redes.
 # Puertos con 0.0.0.0 explícito: solo IPv4 (nada queda abierto por una IPv6 pública). El motor publica por delante del cortafuegos:
 # por eso puerta repite el filtro de red (Caddyfile, @ajeno).

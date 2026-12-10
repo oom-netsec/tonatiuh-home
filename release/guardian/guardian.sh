@@ -8,10 +8,11 @@ aqui=$(cd "$(dirname "$0")" && pwd)
 # the allow list is the one of what is being checked, so a commit gets the same answer from pre-commit and pre-push whichever
 # checkout runs them: the tree's in --arbol; in --rango, each commit's own list (what pre-commit saw) plus the list at the tip
 # of the range (an allowance added later covers the history before it); outside this repo's layout, the guardian's own list
-propio=release/guardian/permitidos.txt
-permitidos="$aqui/permitidos.txt"
-# gitleaks: the version pinned in release/herramientas/traer.sh (its cached copy first); any other version is a finding
-gitleaks_version=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$aqui/../herramientas/traer.sh")
+propio=release/guardian/allowlist.txt
+viejo=release/guardian/permitidos.txt   # its name before 0.4: a tree or a commit from before still has its rules read
+permitidos="$aqui/allowlist.txt"
+# gitleaks: the version pinned in release/tools/fetch.sh (its cached copy first); any other version is a finding
+gitleaks_version=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$aqui/../tools/fetch.sh")
 gitleaks_bin=${GITLEAKS:-$HOME/.cache/tonatiuh-producto/herramientas/gitleaks-$gitleaks_version}
 [ -n "${GITLEAKS:-}" ] || [ -x "$gitleaks_bin" ] || gitleaks_bin=$(command -v gitleaks || echo "$gitleaks_bin")
 autor_nombre=zylant
@@ -159,7 +160,7 @@ revisar() {
 # gitleaks <args...>: secretos con las reglas de siempre más el .gitleaks.toml del repo, si hay.
 gitleaks() {
   local raiz=$1; shift
-  local falta="guardian: it needs gitleaks $gitleaks_version: on Linux x86-64, release/herramientas/traer.sh gitleaks; elsewhere, install that exact version on your PATH"
+  local falta="guardian: it needs gitleaks $gitleaks_version: on Linux x86-64, release/tools/fetch.sh gitleaks; elsewhere, install that exact version on your PATH"
   if ! [ -x "$gitleaks_bin" ]; then echo "gitleaks:0:gitleaks-falta" >>"$hallazgos"; echo "$falta" >&2; return; fi
   "$gitleaks_bin" version 2>/dev/null | grep -qx "v\?$gitleaks_version" || { echo "gitleaks:0:gitleaks-version" >>"$hallazgos"; echo "$falta (found another version at $gitleaks_bin)" >&2; return; }
   local conf=()
@@ -175,7 +176,7 @@ gitleaks() {
 if [ -n "$arbol" ]; then
   [ -d "$arbol" ] || { echo "no existe el árbol: $arbol" >&2; exit 2; }
   arbol=$(cd "$arbol" && pwd)
-  [ -f "$arbol/$propio" ] && permitidos="$arbol/$propio"
+  if [ -f "$arbol/$propio" ]; then permitidos="$arbol/$propio"; elif [ -f "$arbol/$viejo" ]; then permitidos="$arbol/$viejo"; fi
   revisar "$arbol" ""
   gitleaks "$arbol" dir "$arbol"
 else
@@ -183,13 +184,13 @@ else
   commits=$(git rev-list "$rango") || exit 2
   mkdir -p "$tmp/p"
   # identities and tags: the list at the tip of the range
-  git show "${rango##*..}:$propio" >"$tmp/p/punta" 2>/dev/null && permitidos="$tmp/p/punta"
+  { git show "${rango##*..}:$propio" || git show "${rango##*..}:$viejo"; } >"$tmp/p/punta" 2>/dev/null && permitidos="$tmp/p/punta"
   punta=$permitidos
   for c in $commits; do
     corto=${c:0:7}
-    { git show "$c:$propio" 2>/dev/null; cat "$punta"; } >"$tmp/p/$corto"; permitidos="$tmp/p/$corto"
+    { git show "$c:$propio" 2>/dev/null || git show "$c:$viejo" 2>/dev/null; cat "$punta"; } >"$tmp/p/$corto"; permitidos="$tmp/p/$corto"
     IFS=$'\t' read -r an ae cn ce < <(git log -1 --format=$'%an\t%ae\t%cn\t%ce' "$c")
-    # outside contributors keep their own identity; identidad.py checks it (blacklist, assistant signatures, IPs, MACs).
+    # outside contributors keep their own identity; identity.py checks it (blacklist, assistant signatures, IPs, MACs).
     # Requiring the maintainer's identity is the job of the local hooks, for commits made on that machine.
     for id in "$an <$ae>" "$cn <$ce>"; do
       [ "$id" = "$autor_nombre <$autor_correo>" ] || printf '%s\t%s\n' "$corto" "$id" >>"$tmp/identidades"
@@ -206,7 +207,7 @@ else
     revisar "$d" "$corto:"
   done
   permitidos=$punta
-  [ -s "$tmp/identidades" ] && python3 -I "$aqui/identidad.py" "$( [ -s "$tmp/terminos" ] && echo "$tmp/terminos" || echo -)" \
+  [ -s "$tmp/identidades" ] && python3 -I "$aqui/identity.py" "$( [ -s "$tmp/terminos" ] && echo "$tmp/terminos" || echo -)" \
     "$(permitido red | paste -sd,)" "$(permitido mac | paste -sd,)" <"$tmp/identidades" >>"$hallazgos"
   # tags on these commits: author rule for annotated ones, and their name and message through every content rule
   git for-each-ref refs/tags --format='%(refname:short)%09%(objecttype)%09%(*objectname)%(objectname)' |

@@ -2,18 +2,18 @@
 # Shared by lab.sh and the targets. Sourced, not run.
 #
 # The lab network: a point-to-point QEMU datagram link on the laptop's loopback ("labnet") joins the vendor system's LAN port to
-# the lab host, a disposable Debian VM that runs release/matriz/red-simulada.sh (the simulated modem, TP-Link and phone) with its
+# the lab host, a disposable Debian VM that runs release/matrix/simulated-lan.sh (the simulated modem, TP-Link and phone) with its
 # labnet port in the same bridge, plus a DHCP client in its own namespace (MAC 00:00:5E:00:53:20). Every VM's other port is QEMU
 # user networking with restrict=on: no route out, only forwarded ports on 127.0.0.1. The lab host alone reaches the internet,
-# for its distribution's packages and container images, and only through release/matriz/proxy.py (public addresses only).
+# for its distribution's packages and container images, and only through release/matrix/proxy.py (public addresses only).
 # Nothing is bridged to the laptop's interfaces, so nothing reaches the home LAN.
 
 LAB=$HOME/.cache/tonatiuh-producto/lab
 R=$LAB/run/$TARGET            # the run's scratch: disks, credentials, logs; deleted by «down»
 VMCACHE=$HOME/.cache/tonatiuh-producto/vm
-MATRIZ=$aqui/../matriz
+MATRIZ=$aqui/../matrix
 CLIENT_MAC=00:00:5e:00:53:20
-LAN_HOST=10.66.0.1            # the lab host on labnet (red-simulada.sh's bridge)
+LAN_HOST=10.66.0.1            # the lab host on labnet (simulated-lan.sh's bridge)
 LAN_VENDOR=10.66.0.2          # the vendor system's LAN address
 proxy_env="http_proxy=http://10.0.2.100:3128 https_proxy=http://10.0.2.100:3128 HTTP_PROXY=http://10.0.2.100:3128 HTTPS_PROXY=http://10.0.2.100:3128 no_proxy=localhost,127.0.0.1 NO_PROXY=localhost,127.0.0.1"
 
@@ -70,7 +70,7 @@ labhost_up() {
   local imagen=${LAB_HOST:-debian13-amd64} fwd=''
   local base=$VMCACHE/$imagen.qcow2
   [ -z "${LAB_HOST_PORT:-}" ] || fwd=",hostfwd=tcp:127.0.0.1:$P_API-:$LAB_HOST_PORT"
-  [ -f "$base" ] || "$MATRIZ/traer.sh" "$imagen" >&2 || return 1
+  [ -f "$base" ] || "$MATRIZ/fetch.sh" "$imagen" >&2 || return 1
   python3 -I "$MATRIZ/proxy.py" "$P_PROXY" </dev/null >/dev/null 2>"$R/proxy.log" &
   echo $! >"$R/proxy.pid"
   ssh-keygen -q -t ed25519 -N '' -f "$R/key"
@@ -86,15 +86,15 @@ apt: {http_proxy: "http://10.0.2.100:3128", https_proxy: "http://10.0.2.100:3128
 package_update: true
 packages: [busybox, curl, jq $(printf ', %s' "$@")]
 write_files:
-  - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$aqui/../pruebas/modem.py")}
-  - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$aqui/../pruebas/tplink.py")}
-  - {path: /usr/local/sbin/red-simulada.sh, permissions: '0755', encoding: b64, content: $(b64 "$MATRIZ/red-simulada.sh")}
+  - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$aqui/../tests/modem.py")}
+  - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$aqui/../tests/tplink.py")}
+  - {path: /usr/local/sbin/simulated-lan.sh, permissions: '0755', encoding: b64, content: $(b64 "$MATRIZ/simulated-lan.sh")}
   - path: /usr/local/sbin/labnet.sh
     permissions: '0755'
     content: |
       #!/bin/sh
-      # the labnet port (MAC 00:00:5e:00:53:f1) joins red-simulada.sh's bridge; the DHCP client gets its own namespace
-      /usr/local/sbin/red-simulada.sh
+      # the labnet port (MAC 00:00:5e:00:53:f1) joins simulated-lan.sh's bridge; the DHCP client gets its own namespace
+      /usr/local/sbin/simulated-lan.sh
       p=\$(ip -o link | awk -F': ' 'tolower(\$0) ~ /00:00:5e:00:53:f1/ { print \$2 }')
       ip link set "\$p" master simlan up
       [ -e /run/netns/dhcpclient ] || ip netns add dhcpclient

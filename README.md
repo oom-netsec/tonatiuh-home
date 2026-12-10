@@ -69,7 +69,7 @@ Download `tonatiuh-0.3.1.tar.gz` and its checksum, `tonatiuh-0.3.1.tar.gz.sha256
 sha256sum -c tonatiuh-0.3.1.tar.gz.sha256
 ```
 
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.1.tar.gz.sig` and check it with the release public key, [`release/firma/tonatiuh-release.pub`](release/firma/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.1.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](release/signing/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
@@ -146,7 +146,7 @@ sudo tonatiuh desinstalar --borrar-datos
 
 ## Status
 
-**0.3, public beta; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/novedades.json`](release/novedades.json).
+**0.3, public beta; tested on 23 systems and on a real Raspberry Pi.** Every release is tested by installing, using, rebooting and uninstalling on every combination in the table above before it ships. What's new in each release is in [`release/release-notes.json`](release/release-notes.json).
 
 **Roadmap:**
 

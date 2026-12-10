@@ -29,7 +29,7 @@ It needs:
 - Linux x86-64 with KVM, and `qemu-system-x86_64`;
 - `genisoimage`, `debugfs` and `sfdisk`;
 - `gpg`, `openssl`, `jq`, `unzip`, `bunzip2` and Python 3;
-- the matrix's cached Debian images (`release/matriz/traer.sh debian13-amd64 debian12-amd64`).
+- the matrix's cached Debian images (`release/matrix/fetch.sh debian13-amd64 debian12-amd64`).
 
 ## Targets
 
@@ -73,7 +73,7 @@ Those parts are tested against recorded responses (level 3) or a real device (le
 
 ```text
   vendor system ── labnet ── lab host: bridge "simlan" (10.66.0.0/24)
-   LAN 10.66.0.2   (QEMU dgram     ├─ simulated modem, TP-Link and phone (release/matriz/red-simulada.sh)
+   LAN 10.66.0.2   (QEMU dgram     ├─ simulated modem, TP-Link and phone (release/matrix/simulated-lan.sh)
                     on loopback)   └─ DHCP client namespace, MAC 00:00:5E:00:53:20
    mgmt port ── QEMU user mode, restrict=on ── 127.0.0.1:P_API on the laptop
 ```
@@ -84,7 +84,7 @@ Those parts are tested against recorded responses (level 3) or a real device (le
   127.0.0.1.
 - UniFi and Omada run on the lab host itself, and their port is forwarded the same way.
 - The lab host is the only VM that reaches the internet, for its packages. It does so only through
-  `release/matriz/proxy.py`, which allows public addresses only. Nothing reaches the home LAN.
+  `release/matrix/proxy.py`, which allows public addresses only. Nothing reaches the home LAN.
 
 ## Downloads and signatures
 

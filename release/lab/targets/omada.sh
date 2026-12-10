@@ -56,7 +56,7 @@ smoke() {
   at=$(token "$OMADA_CLIENT_SECRET" | jq -er .result.accessToken) && pasa "the Open API client (Viewer role) gets a token" || falla "token" || return 1
   sitio=$(openapi "$at" GET '/sites?page=1&pageSize=10' | jq -er '.result.data[] | select(.name == "lab-omada") | .siteId') &&
     pasa "sites: the lab site is listed" || falla "sites" || return 1
-  openapi "$at" GET "/sites/$sitio/clients?page=1&pageSize=10" | jq -e '.errorCode == 0' >/dev/null &&
+  openapi "$at" GET "/sites/$site/clients?page=1&pageSize=10" | jq -e '.errorCode == 0' >/dev/null &&
     pasa "clients: the client list answers (empty: nothing adopted)" || falla "clients" || return 1
   openapi "$at" POST /sites '{"name":"lab-x","region":"United States","timeZone":"UTC","scenario":"Office","type":0}' | jq -e '.errorCode == -1007' >/dev/null &&
     pasa "read only: creating a site is refused (-1007, no permission)" || falla "the Viewer client could write" || return 1

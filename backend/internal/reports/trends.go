@@ -19,18 +19,18 @@ import (
 const (
 	daysNow     = 7
 	beforeDays  = series.RawDays - daysNow
-	minBefore   = 14 // días hacia atrás que hacen falta
-	minWithData = 10 // y en cuántos, con datos
+	minBefore   = 14 // days back that are needed
+	minWithData = 10 // and how many of them with data
 	minNow      = 4
 	enrollDays  = 21
-	dayWithData = 3600 // s medidos en el día
-	minErrors   = 10.  // por día: menos es ruido
+	dayWithData = 3600 // s measured in the day
+	minErrors   = 10.  // per day: fewer is noise
 	minDiscards = 100.
 	minDB       = 6.
 	tMaxChanges = 10
 )
 
-// Medida de un lapso.
+// Measure of a span.
 type Measure struct {
 	Since   time.Time `json:"since"`
 	Until   time.Time `json:"until"`
@@ -39,20 +39,20 @@ type Measure struct {
 	Days    int       `json:"days"`
 }
 
-// CambioVisto en la velocidad o el cable.
+// SeenChange is a change seen in the speed or the cable.
 type SeenChange struct {
 	When time.Time `json:"when"`
 	From *string   `json:"from"`
 	A    *string   `json:"to"`
 }
 
-// SerieT: dónde verlo.
+// TSerial is where to see it.
 type TSerial struct {
 	Key   string `json:"key"`
 	Hours int    `json:"hours"`
 }
 
-// Objeto de una tendencia.
+// Object of a trend.
 type Object struct {
 	Object string  `json:"object"`
 	Port   *string `json:"port"`
@@ -62,7 +62,7 @@ type Object struct {
 	What   string  `json:"what"`
 }
 
-// Tendencia de algo, con su evidencia. Nunca dice que algo va a fallar.
+// Trend of something, with its evidence. It never says something is going to fail.
 type Trend struct {
 	Object
 	ID      string       `json:"id"`
@@ -75,14 +75,14 @@ type Trend struct {
 	Since   *time.Time   `json:"since"`
 	Samples int          `json:"samples"`
 	Changes []SeenChange `json:"changes"`
-	Serial  *TSerial     `json:"serial"`
+	Series  *TSerial     `json:"series"`
 	Reason  string       `json:"reason"`
 	CanBe   []string     `json:"possible"`
 	Review  *string      `json:"review"`
 	Texts   texts.Texts  `json:"texts,omitempty"`
 }
 
-// SinHistoria: de qué no se opina todavía.
+// NoHistory is what there is no opinion on yet.
 type NoHistory struct {
 	Object
 	Days    int         `json:"days"`
@@ -91,19 +91,19 @@ type NoHistory struct {
 	Texts   texts.Texts `json:"texts,omitempty"`
 }
 
-// Prueba de cable: su texto, como lo dejó la acción.
+// Test is a cable test: its text, as the action left it.
 type Test struct {
 	Port, Text string
 	When       time.Time
 }
 
-// HechaEn un puerto.
+// DoneIn is an action done on a port.
 type DoneIn struct {
 	Port string
 	TS   int64
 }
 
-// porDia: un valor por día de 24 h hacia atrás; nulo: ese día no se midió.
+// byDay: one value per 24 h day backward; nil: that day was not measured.
 type byDay struct {
 	v       [series.RawDays]*float64
 	samples [series.RawDays]int
@@ -119,7 +119,7 @@ func (d byDay) segment(a, z int) (l []float64, samples int) {
 	return
 }
 
-// historia: cuántos días hacia atrás hay, con cuántos con datos, y cuántos faltan para opinar.
+// history: how many days back there are, how many with data, and how many are missing to give an opinion.
 func (d byDay) history() (toward, withData, now, lacking int) {
 	for i := range d.v {
 		if d.v[i] == nil {
@@ -177,24 +177,24 @@ func (t *Trend) say(field string, said string, x texts.Text) string {
 }
 
 func (t *Trend) can(said string, x texts.Text) {
-	t.Texts = t.Texts.Con("puedeSer."+strconv.Itoa(len(t.CanBe)), x)
+	t.Texts = t.Texts.Con("possible."+strconv.Itoa(len(t.CanBe)), x)
 	t.CanBe = append(t.CanBe, said)
 }
 
-// cambio: «pasó de» o «sigue parecido».
+// change: «went from» or «much the same».
 func (t *Trend) change(verdict string) {
 	t.Verdict = verdict
 	a, z := number(*t.Before.Value), number(*t.Now.Value)
 	if verdict == "stable" {
-		t.Reason = t.say("reason", fmt.Sprintf("Sigue parecido: %s y %s %s", a, z, t.Unit), texts.T("trend.stable", "before", a, "now", z, "unit", t.Unit))
+		t.Reason = t.say("reason", fmt.Sprintf("Much the same: %s and %s %s", a, z, t.Unit), texts.T("trend.stable", "before", a, "now", z, "unit", t.Unit))
 		return
 	}
-	t.Reason = t.say("reason", fmt.Sprintf("Pasó de %s a %s %s", a, z, t.Unit), texts.T("trend.change", "before", a, "now", z, "unit", t.Unit))
+	t.Reason = t.say("reason", fmt.Sprintf("It went from %s to %s %s", a, z, t.Unit), texts.T("trend.change", "before", a, "now", z, "unit", t.Unit))
 }
 
 func (t *Trend) reviewCable() {
 	if t.Verdict == "degrades" {
-		s := t.say("review", "Revisar el cable y el conector, y probar otro puerto", texts.T("trend.review.cable"))
+		s := t.say("review", "Check the cable and connector, and try another port", texts.T("trend.review.cable"))
 		t.Review = &s
 	}
 }
@@ -204,14 +204,14 @@ func newOne(o Object, key string) Trend {
 }
 
 func noDays(o Object, n, lacking int) NoHistory {
-	s := fmt.Sprintf("Hay %d días con datos; faltan %d", n, lacking)
+	s := fmt.Sprintf("There are %d days with data; %d more needed", n, lacking)
 	if n == 1 {
-		s = fmt.Sprintf("Hay 1 día con datos; faltan %d", lacking)
+		s = fmt.Sprintf("There is 1 day with data; %d more needed", lacking)
 	}
 	return NoHistory{Object: o, Days: n, Missing: lacking, Reason: s, Texts: texts.Texts{"reason": texts.T("trend.no_history", "n", n, "missing", lacking)}}
 }
 
-// Tendencias de puertos y clientes fijos: los últimos 7 días contra los de antes.
+// Trends of ports and fixed clients: the last 7 days against the ones before.
 func (b Base) Trends(ctx context.Context, ports []reading.Port, inPort map[string]string, tests []Test, done []DoneIn) (r []Trend, sin []NoHistory, err error) {
 	r, sin = []Trend{}, []NoHistory{}
 	days, err := b.S.PortsDays(ctx, series.RawDays, b.now())
@@ -234,7 +234,7 @@ func (b Base) Trends(ctx context.Context, ports []reading.Port, inPort map[strin
 		return Object{Object: "port", Port: &p, Device: pointer(inPort[p]), Name: pointer(names[p]), What: what}
 	}
 	for _, p := range ports {
-		if len(por[p.Port]) == 0 { // un puerto sin nadie no tiene de qué opinar
+		if len(por[p.Port]) == 0 { // a port with nobody on it has nothing to give an opinion on
 			continue
 		}
 		can := b.also(p.Port, ev, done)
@@ -260,7 +260,7 @@ func (b Base) Trends(ctx context.Context, ports []reading.Port, inPort map[strin
 			t := newOne(o, p.Port)
 			t.Unit = c.unit
 			t.Before, t.Now = b.measurements(d, average)
-			t.Rule = t.say("rule", fmt.Sprintf("Los últimos 7 días contra los %d de antes, por día", toward), texts.T("trend.rule.rate", "n", toward))
+			t.Rule = t.say("rule", fmt.Sprintf("The last 7 days against the %d before, per day", toward), texts.T("trend.rule.rate", "n", toward))
 			a, z := *t.Before.Value, *t.Now.Value
 			switch {
 			case z >= max(2*a, a+c.minimum):
@@ -272,7 +272,7 @@ func (b Base) Trends(ctx context.Context, ports []reading.Port, inPort map[strin
 				t.change("stable")
 			}
 			if c.what == "discards" {
-				t.Serial = &TSerial{"sw." + p.Port + ".discards", series.RawDays * 24}
+				t.Series = &TSerial{"sw." + p.Port + ".discards", series.RawDays * 24}
 			}
 			t.closes(d, toward)
 			if t.Verdict != "stable" {
@@ -311,7 +311,7 @@ func (t *Trend) closes(d byDay, toward int) {
 	}
 }
 
-// desde qué día de los de ahora se ve.
+// since returns from which of the recent days it shows.
 func (b Base) since(d byDay, se func(float64) bool) *time.Time {
 	for i := daysNow - 1; i >= 0; i-- {
 		if d.v[i] != nil && se(*d.v[i]) {
@@ -322,7 +322,7 @@ func (b Base) since(d byDay, se func(float64) bool) *time.Time {
 	return nil
 }
 
-// tambien: lo que se vio en el puerto en estos 7 días y también lo explicaría.
+// also: what was seen on the port in these 7 days that could also explain it.
 func (b Base) also(port string, ev []series.SavedEvent, done []DoneIn) func(t *Trend, speed bool) {
 	cut := b.now() - daysNow*series.Day
 	var device, spd bool
@@ -336,19 +336,19 @@ func (b Base) also(port string, ev []series.SavedEvent, done []DoneIn) func(t *T
 	action := slices.ContainsFunc(done, func(h DoneIn) bool { return h.Port == port && h.TS >= cut })
 	return func(t *Trend, speed bool) {
 		if device {
-			t.can("Cambió el equipo conectado", texts.T("trend.maybe.device"))
+			t.can("The connected device changed", texts.T("trend.maybe.device"))
 		}
 		if spd && speed {
-			t.can("Cambió la velocidad del enlace", texts.T("trend.maybe.speed"))
+			t.can("The link speed changed", texts.T("trend.maybe.speed"))
 		}
 		if action {
-			t.can("Se hizo una acción en ese puerto", texts.T("trend.maybe.action"))
+			t.can("An action was run on that port", texts.T("trend.maybe.action"))
 		}
 	}
 }
 
-// velocidad que más tiempo tuvo el enlace, antes y ahora.
-// shortcut: un cambio que pasó con el enlace caído entre dos lecturas no deja evento, así que cuenta desde el último que sí se vio; guardar la velocidad por día si hace falta.
+// speed: the speed the link held longest, before and now.
+// shortcut: a change that happened with the link down between two readings leaves no event, so it counts from the last one seen; store the speed per day if needed.
 func (b Base) speed(o Object, p reading.Port, days []series.PortDay, ev []series.SavedEvent) (*Trend, *NoHistory) {
 	if p.State != "up" || p.Mbps <= 0 {
 		return nil, nil
@@ -365,10 +365,10 @@ func (b Base) speed(o Object, p reading.Port, days []series.PortDay, ev []series
 		return nil, &s
 	}
 	t := newOne(o, p.Port)
-	seg := [2]map[int]int64{{}, {}} // ahora, antes
+	seg := [2]map[int]int64{{}, {}} // now, before
 	cut, end, current := b.now()-daysNow*series.Day, b.now(), p.Mbps
 	sum := func(ini int64, v int) {
-		if v > 0 { // sin enlace no hay velocidad
+		if v > 0 { // no link, no speed
 			seg[0][v] += max(0, end-max(ini, cut))
 			seg[1][v] += max(0, min(end, cut)-ini)
 		}
@@ -401,7 +401,7 @@ func (b Base) speed(o Object, p reading.Port, days []series.PortDay, ev []series
 	t.Unit = "Mb/s"
 	t.Before, t.Now = b.measurements(d, average)
 	t.Before.Value, t.Now.Value = more(seg[1]), more(seg[0])
-	t.Rule = t.say("rule", "La velocidad que más tiempo tuvo, antes y ahora", texts.T("trend.rule.speed"))
+	t.Rule = t.say("rule", "The speed it held longest, before and now", texts.T("trend.rule.speed"))
 	a, z := *t.Before.Value, *t.Now.Value
 	switch {
 	case a == z:
@@ -411,9 +411,9 @@ func (b Base) speed(o Object, p reading.Port, days []series.PortDay, ev []series
 		if z > a {
 			t.Verdict = "improvement"
 		}
-		m := fmt.Sprintf("De %s a %s Mb/s; %d cambios", number(a), number(z), len(t.Changes))
+		m := fmt.Sprintf("From %s to %s Mb/s; %d changes", number(a), number(z), len(t.Changes))
 		if len(t.Changes) == 1 {
-			m = fmt.Sprintf("De %s a %s Mb/s; 1 cambio", number(a), number(z))
+			m = fmt.Sprintf("From %s to %s Mb/s; 1 change", number(a), number(z))
 		}
 		t.Reason = t.say("reason", m, texts.T("trend.speed", "from", number(a), "to", number(z), "n", len(t.Changes)))
 		t.Since = &t.Changes[0].When
@@ -422,9 +422,9 @@ func (b Base) speed(o Object, p reading.Port, days []series.PortDay, ev []series
 	return &t, nil
 }
 
-var cablePair = regexp.MustCompile(`^par (\S+) (.+?)(?: \(\d+ [^)]*\)| a \d+ .*)?$`)
+var cablePair = regexp.MustCompile(`^(?:pair|par) (\S+) (.+?)(?: \(\d+ [^)]*\)| (?:at|a) \d+ .*)?$`) // «par … a N m»: tests stored by 0.3
 
-// parejas de una prueba: par → estado.
+// pairs of a test: pair → state. The text format is the executor's ("par <pins> <state>…").
 func pairs(text string) map[string]string {
 	r := map[string]string{}
 	for _, x := range strings.Split(text, " · ") {
@@ -435,7 +435,7 @@ func pairs(text string) map[string]string {
 	return r
 }
 
-// cable: las dos últimas pruebas de cada puerto, par por par.
+// cable: the last two tests of each port, pair by pair.
 func (b Base) cable(object func(p, what string) Object, tests []Test) (r []Trend, sin []NoHistory) {
 	por, order := map[string][]Test{}, []string{}
 	for _, p := range tests {
@@ -451,7 +451,7 @@ func (b Base) cable(object func(p, what string) Object, tests []Test) (r []Trend
 	for _, p := range order {
 		l, o := por[p], object(p, "cable")
 		if len(l) < 2 {
-			sin = append(sin, NoHistory{Object: o, Days: 1, Missing: 1, Reason: "Hay 1 prueba de cable; hacen falta dos", Texts: texts.Texts{"reason": texts.T("trend.no_tests", "n", 1)}})
+			sin = append(sin, NoHistory{Object: o, Days: 1, Missing: 1, Reason: "There is 1 cable test; two are needed", Texts: texts.Texts{"reason": texts.T("trend.no_tests", "n", 1)}})
 			continue
 		}
 		t := newOne(o, p)
@@ -480,11 +480,11 @@ func (b Base) cable(object func(p, what string) Object, tests []Test) (r []Trend
 		t.Before = Measure{x.When, x.When, good(a), 1, 1}
 		t.Now = Measure{y.When, y.When, good(z), 1, 1}
 		t.Samples = 2
-		t.Rule = t.say("rule", "Las dos últimas pruebas de cable, par por par", texts.T("trend.rule.cable"))
+		t.Rule = t.say("rule", "The last two cable tests, pair by pair", texts.T("trend.rule.cable"))
 		switch {
 		case worst:
 			t.Verdict, t.Since = "degrades", &y.When
-			t.Reason = t.say("reason", "Una prueba de cable salió peor que la anterior", texts.T("trend.cable"))
+			t.Reason = t.say("reason", "A cable test came out worse than the previous one", texts.T("trend.cable"))
 		case best:
 			t.change("improvement")
 		default:
@@ -496,12 +496,12 @@ func (b Base) cable(object func(p, what string) Object, tests []Test) (r []Trend
 	return r, sin
 }
 
-// malo: la prueba vio una falla; «no se puede medir» o «sin terminar» no dicen nada del cable.
+// bad: the test saw a fault; cannot_measure or unterminated say nothing about the cable.
 func bad(state string) bool {
-	return slices.Contains([]string{"open", "en corto", "impedancia mala", "roto"}, state)
+	return slices.Contains([]string{"open", "short", "bad_impedance", "broken", "abierto", "en corto", "impedancia mala", "roto"}, state) // and 0.3's
 }
 
-// senales de los clientes Wi-Fi fijos.
+// signals of the fixed Wi-Fi clients.
 func (b Base) signals(ctx context.Context) (r []Trend, sin []NoHistory, err error) {
 	fixed := b.Inv.Fixed()
 	macs := []string{}
@@ -519,7 +519,7 @@ func (b Base) signals(ctx context.Context) (r []Trend, sin []NoHistory, err erro
 			seg int64
 		}
 		var l [series.RawDays][]weight
-		where := [2]map[string]int64{{}, {}} // ahora, antes: AP
+		where := [2]map[string]int64{{}, {}} // now, before: AP
 		channel := [2]map[string]int64{{}, {}}
 		var d byDay
 		for _, t := range tr {
@@ -558,7 +558,7 @@ func (b Base) signals(ctx context.Context) (r []Trend, sin []NoHistory, err erro
 				}
 			}
 		}
-		if !some { // va por cable, o no está
+		if !some { // it is on cable, or not around
 			continue
 		}
 		e := fixed[mac]
@@ -571,13 +571,13 @@ func (b Base) signals(ctx context.Context) (r []Trend, sin []NoHistory, err erro
 		t := newOne(o, mac)
 		t.Unit = "dBm"
 		t.Before, t.Now = b.measurements(d, median)
-		t.Rule = t.say("rule", "La mediana de la señal de los últimos 7 días contra la de antes", texts.T("trend.rule.signal"))
+		t.Rule = t.say("rule", "The median signal of the last 7 days against the one before", texts.T("trend.rule.signal"))
 		a, z := *t.Before.Value, *t.Now.Value
 		switch {
 		case z <= a-minDB:
 			t.change("degrades")
 			t.Since = b.since(d, func(v float64) bool { return v <= a-minDB })
-			s := t.say("review", "Ver si se movió el aparato o el AP, o cambió el canal", texts.T("trend.review.signal"))
+			s := t.say("review", "See whether the device or the AP moved, or the channel changed", texts.T("trend.review.signal"))
 			t.Review = &s
 		case z >= a+minDB:
 			t.change("improvement")
@@ -586,13 +586,13 @@ func (b Base) signals(ctx context.Context) (r []Trend, sin []NoHistory, err erro
 		}
 		if t.Verdict != "stable" {
 			if x, y := tooMany(where[1]), tooMany(where[0]); x != y {
-				t.can(fmt.Sprintf("Cambió de AP: de %s a %s", x, y), texts.T("trend.maybe.ap", "from", x, "to", y))
+				t.can(fmt.Sprintf("It changed AP: from %s to %s", x, y), texts.T("trend.maybe.ap", "from", x, "to", y))
 			}
 			if tooMany(channel[1]) != tooMany(channel[0]) {
-				t.can("Cambió el canal o la banda", texts.T("trend.maybe.channel"))
+				t.can("The channel or band changed", texts.T("trend.maybe.channel"))
 			}
 		}
-		t.Serial = &TSerial{"wifi." + mac + ".rssi", series.RawDays * 24}
+		t.Series = &TSerial{"wifi." + mac + ".rssi", series.RawDays * 24}
 		t.closes(d, toward)
 		r = append(r, t)
 	}

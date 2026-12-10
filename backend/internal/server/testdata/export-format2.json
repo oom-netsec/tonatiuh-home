@@ -1,0 +1,217 @@
+{
+ "data": {
+  "devices": [
+   {
+    "icon": "camera",
+    "id": "0197a000-0000-7000-8000-000000000001",
+    "interfaces": [
+     {
+      "expectedIp": "192.0.2.10",
+      "id": "0197a000-0000-7000-8000-000000000002",
+      "ip": "192.0.2.10",
+      "ipMode": "fixed",
+      "mac": "00:00:5e:00:53:01",
+      "privateMac": false,
+      "vendor": "Fabricante Ejemplo",
+      "view": "2026-11-29T18:00:00Z",
+      "where": "AP Norte"
+     }
+    ],
+    "location": {
+     "angle": null,
+     "floor": "pb",
+     "label": null,
+     "x": 120,
+     "y": 340
+    },
+    "model": "EJ-1",
+    "monitoring": {
+     "offOnPurpose": false,
+     "port": null,
+     "quality": false,
+     "type": "ping"
+    },
+    "name": "Cámara ejemplo",
+    "networkRole": {
+     "ap": null,
+     "fixedPoint": true,
+     "presence": false,
+     "rule": null,
+     "syslogSender": false
+    },
+    "notes": "",
+    "owner": "Casa",
+    "replaces": null,
+    "revision": 4,
+    "stage": "in_use",
+    "state": "ok",
+    "stateSince": "2026-11-29T18:00:00Z",
+    "streams": [
+     {
+      "channel": null,
+      "secret": "set",
+      "type": "tapo"
+     }
+    ],
+    "type": "camera",
+    "vendor": "Fabricante Ejemplo"
+   }
+  ],
+  "diagram": {
+   "groups": [
+    {
+     "color": "#B88A2B",
+     "height": 300,
+     "id": "0197a000-0000-7000-8000-000000000006",
+     "title": "Video",
+     "width": 400,
+     "x": 0,
+     "y": 0
+    }
+   ],
+   "id": "main",
+   "links": [
+    {
+     "a": {
+      "device": "0197a000-0000-7000-8000-000000000001",
+      "port": null
+     },
+     "b": {
+      "device": "0197a000-0000-7000-8000-000000000005",
+      "port": "Gi0/9"
+     },
+     "id": "0197a000-0000-7000-8000-000000000004",
+     "mbps": 1000,
+     "origin": "manual",
+     "type": "cable"
+    }
+   ],
+   "nodes": [
+    {
+     "device": "0197a000-0000-7000-8000-000000000001",
+     "group": "0197a000-0000-7000-8000-000000000006",
+     "x": 100,
+     "y": 200
+    }
+   ],
+   "revision": 7,
+   "title": "Red de la casa"
+  },
+  "floors": [
+   {
+    "drawing": {
+     "entrance": [
+      [
+       0,
+       100
+      ],
+      [
+       0,
+       160
+      ]
+     ]
+    },
+    "heightCm": 260,
+    "id": "pb",
+    "rooms": [
+     {
+      "color": "#E8E0D0",
+      "depth": 400,
+      "label": [
+       150,
+       200
+      ],
+      "name": "Sala",
+      "width": 300,
+      "x": 0,
+      "y": 0
+     }
+    ],
+    "title": "Planta baja",
+    "wallSegments": [
+     [
+      0,
+      0,
+      400,
+      0
+     ]
+    ]
+   }
+  ],
+  "links": [
+   {
+    "a": {
+     "device": "0197a000-0000-7000-8000-000000000001",
+     "port": null
+    },
+    "b": {
+     "device": "0197a000-0000-7000-8000-000000000005",
+     "port": "Gi0/9"
+    },
+    "id": "0197a000-0000-7000-8000-000000000004",
+    "mbps": 1000,
+    "origin": "manual",
+    "type": "cable"
+   }
+  ],
+  "network": {
+   "dhcpStart": "192.0.2.100",
+   "prefix": "192.0.2.0/24",
+   "until": 200
+  },
+  "scheduledChanges": [
+   {
+    "action": "poe_off",
+    "active": true,
+    "cancelled": null,
+    "created": "2026-11-17T18:00:00Z",
+    "id": "0197a000-0000-7000-8000-000000000020",
+    "last": {
+     "action": null,
+     "due": "2026-11-25T05:30:00Z",
+     "reason": "A esa hora Tonatiuh no estaba corriendo",
+     "result": "not_done",
+     "texts": {
+      "reason": {
+       "data": {},
+       "key": "programada.no.apagado"
+      }
+     },
+     "when": null
+    },
+    "next": "2026-12-01T05:30:00Z",
+    "port": "Gi0/9",
+    "timezone": "Etc/UTC",
+    "value": null,
+    "when": {
+     "days": [
+      "monday",
+      "tuesday"
+     ],
+     "hour": "23:30",
+     "type": "weekly"
+    },
+    "who": "admin",
+    "whyNot": null
+   }
+  ],
+  "silences": [
+   {
+    "device": "switch",
+    "finding": "ntp",
+    "fingerprint": "5d41402abc4b2a76b9719d911017c592",
+    "reason": "No hay servidor NTP en la red",
+    "since": "2026-12-01T12:00:00Z",
+    "who": "admin"
+   }
+  ]
+ },
+ "exported": "2026-12-02T18:00:00Z",
+ "format": 2,
+ "tonatiuh": {
+  "commit": "abc1234",
+  "contract": "1.0.0",
+  "version": "0.0.0"
+ },
+ "who": "admin"
+}

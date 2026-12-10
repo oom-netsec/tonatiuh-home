@@ -13,8 +13,8 @@ import (
 	"tonatiuh/backend/internal/migrations"
 )
 
-// Al reiniciar el núcleo, el acuse que hay es el de antes (el archivo se reescribe al arrancar y queda pendiente).
-// Los agentes que ya existían siguen contando desde su alta; sin esto, cada reinicio deja a todos sin datos hasta otro acuse.
+// When the core restarts, the acknowledgement there is the old one (the file is rewritten at startup and stays pending).
+// Agents that already existed keep counting from their enrollment; without this, each restart leaves all of them without data until another acknowledgement.
 func TestRestartWithOldAck(t *testing.T) {
 	ctx := context.Background()
 	d := t.TempDir()
@@ -45,11 +45,11 @@ func TestRestartWithOldAck(t *testing.T) {
 		t.Fatal("acusada:", o)
 	}
 	now = now.Add(time.Hour)
-	s, err = New(ctx, b, bit, folder, clock) // el núcleo arranca de nuevo: reescribe agentes.json, el acuse es el de antes
+	s, err = New(ctx, b, bit, folder, clock) // the core starts again: it rewrites agents.json, the acknowledgement is the old one
 	if err != nil {
 		t.Fatal(err)
 	}
 	if o := s.Orders(); len(o) != 1 || o[0].Pending || !o[0].Since.Equal(a.Created) {
-		t.Fatal("tras reiniciar se quedó sin datos:", o)
+		t.Fatal("after restarting it was left without data:", o)
 	}
 }

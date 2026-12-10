@@ -14,20 +14,20 @@ import (
 	"tonatiuh/backend/internal/orders"
 )
 
-// Un rechazo enorme y con basura no llena el diario ni impide arrancar.
+// A huge rejection full of garbage does not fill the journal or prevent startup.
 func TestHugeRejection(t *testing.T) {
 	w := withWifi(t)
-	garbage := "% " + strings.Repeat("\x02\x7f\u2028\x1bx", 190<<10/8) // \x01 es una pausa del simulador
+	garbage := "% " + strings.Repeat("\x02\x7f\u2028\x1bx", 190<<10/8) // \x01 is a pause in the simulator
 	w.e.Con(func(e *fakeewc.Controller) { e.Denies["wireless exclusionlist"] = garbage })
 	c, err := w.asks("block", tablet)
 	if err != nil || c.Phase != orders.Failed || len(c.Raw) > 4<<10 {
 		t.Fatalf("%v %s %d", err, c.Phase, len(c.Raw))
 	}
-	if !strings.HasPrefix(c.Raw, "el controlador rechazó la orden: % ") {
+	if !strings.HasPrefix(c.Raw, controller.ErrRejects.Error()+": % ") {
 		t.Fatalf("%.200q", c.Raw)
 	}
 	if strings.ContainsAny(c.Raw, "\x02\x7f\x1b\u2028") {
-		t.Error("controles en el crudo")
+		t.Error("control characters in the raw part")
 	}
 	d, err := os.ReadFile(w.c.Journal)
 	if err != nil {
@@ -35,7 +35,7 @@ func TestHugeRejection(t *testing.T) {
 	}
 	for l := range strings.Lines(string(d)) {
 		if len(l) > 8<<10 {
-			t.Fatal("renglón de", len(l))
+			t.Fatal("line of", len(l))
 		}
 	}
 	w.starts()
@@ -44,13 +44,13 @@ func TestHugeRejection(t *testing.T) {
 	}
 }
 
-// Un renglón larguísimo (de otra versión, o dañado) se salta: lo demás vale y el ejecutor arranca.
+// A very long line (from another version, or damaged) is skipped: the rest is valid and the executor starts.
 func TestJournalWithLineLength(t *testing.T) {
 	w := withWifi(t)
 	id := ids.New()
 	good := `{"id":"` + id + `","action":"block","mac":"` + tablet + `","phase":"done","start":"2026-12-01T17:59:00Z","end":null,"detail":""}`
 	length := `{"id":"` + ids.New() + `","crudo":"` + strings.Repeat(`\u0001`, 2<<20) + `"}`
-	other := ids.New() // largo, aunque al final parezca uno bueno
+	other := ids.New() // long, even if its end looks like a good one
 	length += "\n" + `{"id":"` + other + `","action":"block","mac":"` + tablet + `","phase":"done","start":"2026-12-01T17:59:00Z","end":null,"detail":""}` + strings.Repeat(" ", 70<<10)
 	if err := os.WriteFile(w.c.Journal, []byte(length+"\n"+good+"\n"+strings.Repeat("x", 3<<20)), 0o600); err != nil {
 		t.Fatal(err)
@@ -60,14 +60,14 @@ func TestJournalWithLineLength(t *testing.T) {
 		t.Fatal(err, x)
 	}
 	if _, err := w.b.State(other); err == nil {
-		t.Error("tomó el final de uno largo")
+		t.Error("took the end of a long one")
 	}
 }
 
-// Una lectura mala, y luego PIN malos o buenos: ninguno abre otra sesión antes del minuto.
+// A bad read, then wrong or right PINs: none opens another session before the minute is up.
 func TestASessionByMinute(t *testing.T) {
 	w := withWifi(t)
-	w.e.Con(func(e *fakeewc.Controller) { e.Out = "algo raro\n" })
+	w.e.Con(func(e *fakeewc.Controller) { e.Out = "something odd\n" })
 	w.b.View(t.Context(), true)
 	for _, p := range []string{"000000", "111111", ownPin, ownPin} {
 		_, err := w.asks("block", tablet, func(o *orders.Block) { o.PIN = p })
@@ -75,7 +75,7 @@ func TestASessionByMinute(t *testing.T) {
 	}
 	w.e.Con(func(e *fakeewc.Controller) {
 		if e.Connected != 1 {
-			t.Error("sesiones:", e.Connected)
+			t.Error("sessions:", e.Connected)
 		}
 		e.Out = ""
 	})
@@ -85,7 +85,7 @@ func TestASessionByMinute(t *testing.T) {
 	}
 }
 
-// Se calla al leer de vuelta: se cierra esa sesión antes de abrir otra.
+// It goes silent on the read-back: that session is closed before another is opened.
 func TestClosesBeforeOfReconnect(t *testing.T) {
 	before := controller.OrderLimit
 	controller.OrderLimit = 300 * time.Millisecond
@@ -96,7 +96,7 @@ func TestClosesBeforeOfReconnect(t *testing.T) {
 	open := w.b.open
 	w.b.open = func(ctx context.Context, c controller.Config) (*controller.Session, error) {
 		switch n++; n {
-		case 1: // la lista de antes contesta; la de después, no
+		case 1: // the list before answers; the one after does not
 			w.e.Con(func(e *fakeewc.Controller) { e.Silences, e.Answers = "show wireless", 1 })
 		case 2:
 			open := 1
@@ -107,7 +107,7 @@ func TestClosesBeforeOfReconnect(t *testing.T) {
 				time.Sleep(10 * time.Millisecond)
 			}
 			if open != 0 {
-				t.Error("la anterior sigue abierta:", open)
+				t.Error("the previous one is still open:", open)
 			}
 			w.e.Con(func(e *fakeewc.Controller) { e.Silences = "" })
 		}
@@ -118,10 +118,10 @@ func TestClosesBeforeOfReconnect(t *testing.T) {
 	}
 }
 
-// Entre que se validó y se conectó, alguien la bloqueó a mano: no se escribe nada.
+// Between validating and connecting, someone blocked it by hand: nothing is written.
 func TestChangeToHalf(t *testing.T) {
 	w := withWifi(t)
-	w.b.View(t.Context(), true) // lista vigente: la validación no vuelve a leer
+	w.b.View(t.Context(), true) // current list: validation does not read again
 	w.e.Set(inPoint, fakeewc.Row{Description: "other", Reason: "Manually excluded", Subtracts: "N/A"})
 	c, err := w.asks("block", tablet)
 	if err != nil || c.Phase != orders.Failed || c.Texts["detail"].Key != "error.block.already" || len(w.e.Orders()) != 0 {
@@ -141,7 +141,7 @@ func TestSameIdTwoTimes(t *testing.T) {
 	w.failure(err, "error.action.missing_id")
 }
 
-// Quien pidió ya se fue: no se empieza nada.
+// The requester is gone: nothing is started.
 func TestWasWhoRequested(t *testing.T) {
 	w := withWifi(t)
 	ctx, end := context.WithCancel(t.Context())

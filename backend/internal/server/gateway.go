@@ -1,5 +1,5 @@
-// Package servidor es la API del núcleo. Todo entra por la puerta: Host, origen, límite, sesión, rol, PIN y validación, en ese orden,
-// con lo que dice el contrato de cada operación. Una operación sin rol en el contrato no se sirve.
+// Package server is the core's API. Everything goes through the gateway: Host, origin, rate limit, session, role, PIN and validation, in
+// that order, with what the contract says of each operation. An operation without a role in the contract is not served.
 package server
 
 import (
@@ -38,9 +38,9 @@ const (
 	cookie       = "__Host-tonatiuh"
 	maxBody      = 64 << 10
 	maxDiagram   = 512 << 10
-	maxUpload    = 1_500_000 // 1 MB en base64
+	maxUpload    = 1_500_000 // 1 MB in base64
 	public       = "public"
-	requestLimit = 100 * time.Second // una copia del switch o del EWC puede tardar
+	requestLimit = 100 * time.Second // a backup of the switch or the EWC can take a while
 	bySecond     = 30
 	burst        = 150
 	maxIPs       = 4096
@@ -48,7 +48,7 @@ const (
 
 var bodies = map[string]int64{"setFloorBackground": background.Max + maxBody, "uploadBackup": maxUpload, "saveDiagram": maxDiagram, "simulateImport": int64(fileLimit) + maxBody, "import": int64(fileLimit) + maxBody}
 
-// operacion del contrato.
+// operations is one operation of the contract.
 type operations struct {
 	id    string
 	roles []string
@@ -58,12 +58,12 @@ type operations struct {
 
 type ctxKey struct{}
 
-// peticion es lo que los manejadores saben de quien pide.
+// request is what the handlers know about who is asking.
 type request struct {
 	id, ip string
 	r      *http.Request
 	ses    sessions.Session
-	body   []byte // JSON ya validado
+	body   []byte // JSON already validated
 	there  bool
 }
 
@@ -75,7 +75,7 @@ func de(ctx context.Context) *request {
 	return p
 }
 
-// leerOperaciones saca del contrato incrustado quién puede qué.
+// readOperations takes from the embedded contract who may do what.
 func readOperations() (map[string]operations, error) {
 	spec, err := api.GetSpec()
 	if err != nil {
@@ -87,19 +87,19 @@ func readOperations() (map[string]operations, error) {
 	r := map[string]operations{}
 	for rpath, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
-			o := operations{id: strings.ToLower(op.OperationID[:1]) + op.OperationID[1:], // el generador la guarda con mayúscula
+			o := operations{id: strings.ToLower(op.OperationID[:1]) + op.OperationID[1:], // the generator stores it capitalized
 				rpath: &routers.Route{Spec: spec, Server: &openapi3.Server{URL: prefix}, Path: rpath, PathItem: item, Method: method, Operation: op}}
 			list, _ := op.Extensions["x-roles"].([]any)
 			for _, x := range list {
 				s, _ := x.(string)
 				if !slices.Contains([]string{sessions.Admin, sessions.Viewer, sessions.Wall, public}, s) {
-					return nil, fmt.Errorf("%s: rol desconocido", op.OperationID)
+					return nil, fmt.Errorf("%s: unknown role", op.OperationID)
 				}
 				o.roles = append(o.roles, s)
 			}
 			pin, there := op.Extensions["x-pin"].(bool)
 			if len(o.roles) == 0 || !there {
-				return nil, fmt.Errorf("%s: sin x-roles o x-pin", op.OperationID)
+				return nil, fmt.Errorf("%s: no x-roles or x-pin", op.OperationID)
 			}
 			o.pin = pin
 			r[method+" "+prefix+rpath] = o
@@ -110,7 +110,7 @@ func readOperations() (map[string]operations, error) {
 
 const prefix = "/api/v1"
 
-// rutas recibe las del servidor generado y le pone la puerta a cada una.
+// routes takes the generated server's routes and puts the gateway on each one.
 type routes struct {
 	mux *http.ServeMux
 	s   *Server
@@ -121,7 +121,7 @@ type routes struct {
 func (r *routes) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
 	o, there := r.ops[pattern]
 	if !there {
-		panic("operación fuera del contrato: " + pattern) // al arrancar, no en marcha
+		panic("operation outside the contract: " + pattern) // at startup, not while running
 	}
 	r.n++
 	r.mux.Handle(pattern, r.s.gateway(o, h))
@@ -129,7 +129,7 @@ func (r *routes) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Re
 
 func (r *routes) ServeHTTP(w http.ResponseWriter, q *http.Request) { r.mux.ServeHTTP(w, q) }
 
-// contestado recuerda el código para el registro.
+// answered remembers the status code for the log.
 type answered struct {
 	http.ResponseWriter
 	code int
@@ -153,14 +153,14 @@ func (c *answered) Unwrap() http.ResponseWriter { return c.ResponseWriter }
 
 func (c *answered) Flush() { _ = http.NewResponseController(c.ResponseWriter).Flush() }
 
-// Manejador completo: lo común a toda petición y luego las rutas.
+// handler is the complete handler: what is common to every request, then the routes.
 func (s *Server) handler(routes http.Handler) http.Handler {
 	origin := http.NewCrossOriginProtection()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		p := &request{id: ids.New(), ip: s.ipOf(r), r: r}
 		c := &answered{ResponseWriter: w}
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(requestLimit + 20*time.Second)) // el flujo en vivo pone el suyo
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(requestLimit + 20*time.Second)) // the live stream sets its own
 		h := w.Header()
 		h.Set("X-Request-Id", p.id)
 		h.Set("Cache-Control", "no-store")
@@ -184,18 +184,18 @@ func (s *Server) handler(routes http.Handler) http.Handler {
 		}()
 		if err := func() error {
 			if !s.allowedHost(r.Host) {
-				return fault.Forbidden("host", "Nombre de servidor no permitido").T("error.request.host")
+				return fault.Forbidden("host", "Server name not allowed").T("error.request.host")
 			}
 			if err := origin.Check(r); err != nil {
-				return fault.Forbidden("origin", "Petición de otra página").T("error.request.origin")
+				return fault.Forbidden("origin", "Request from another page").T("error.request.origin")
 			}
 			if o := r.Header.Get("Origin"); o != "" && r.Method != http.MethodGet {
 				if u, err := url.Parse(o); err != nil || u.Host != r.Host {
-					return fault.Forbidden("origin", "Petición de otra página").T("error.request.origin")
+					return fault.Forbidden("origin", "Request from another page").T("error.request.origin")
 				}
 			}
 			if !s.bound.passes(p.ip) {
-				return fault.TooMany("Demasiadas peticiones").T("error.request.too_many")
+				return fault.TooMany("Too many requests").T("error.request.too_many")
 			}
 			return nil
 		}(); err != nil {
@@ -206,7 +206,7 @@ func (s *Server) handler(routes http.Handler) http.Handler {
 	})
 }
 
-// puerta de una operación: sesión → rol → PIN → forma → manejador.
+// gateway of one operation: session → role → PIN → shape → handler.
 func (s *Server) gateway(o operations, h http.HandlerFunc) http.Handler {
 	open := slices.Contains(o.roles, public)
 	limit := bodies[o.id]
@@ -238,44 +238,44 @@ func (s *Server) gateway(o operations, h http.HandlerFunc) http.Handler {
 func (s *Server) entrance(r *http.Request, p *request, o operations) error {
 	g, err := r.Cookie(cookie)
 	if err != nil {
-		return fault.NoSession("no_session", "Entra primero").T("error.session.login")
+		return fault.NoSession("no_session", "Sign in first").T("error.session.login")
 	}
 	if p.ses, err = s.Sessions.Validate(r.Context(), g.Value); err != nil {
 		return err
 	}
 	p.there = true
 	if !slices.Contains(o.roles, p.ses.Role) {
-		return fault.Forbidden("no_permission", "Tu cuenta es de solo lectura").T("error.session.read_only")
+		return fault.Forbidden("no_permission", "Your account is read-only").T("error.session.read_only")
 	}
 	if !o.pin {
 		return nil
 	}
 	pin := r.Header.Get("X-Pin")
 	if pin == "" {
-		return fault.NoSession("pin", "Falta el PIN").T("error.pin.missing")
+		return fault.NoSession("pin", "PIN missing").T("error.pin.missing")
 	}
-	if o.id == "runAction" || o.id == "applyPlan" || o.id == "enablePlanPort" || o.id == "undoPlan" || o.id == "revertPlan" || o.id == "acceptPlan" || o.id == "scheduleChange" || o.id == "confirmScheduledChange" || o.id == "changeWifiBlock" { // ahí el PIN viaja con la acción: el ejecutor valida antes de contarlo
+	if o.id == "runAction" || o.id == "applyPlan" || o.id == "enablePlanPort" || o.id == "undoPlan" || o.id == "revertPlan" || o.id == "acceptPlan" || o.id == "scheduleChange" || o.id == "confirmScheduledChange" || o.id == "changeWifiBlock" { // there the PIN travels with the action: the executor validates it before counting it
 		return nil
 	}
 	return s.Actions.PIN(r.Context(), pin, p.ses.User, p.ip, o.id, strings.TrimPrefix(r.URL.Path, prefix))
 }
 
-// forma valida contra el contrato: parámetros, tipos, límites y cuerpo.
+// shape validates against the contract: parameters, types, limits and body.
 func (s *Server) shape(r *http.Request, o operations, w http.ResponseWriter, limit int64) error {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	if o.rpath.Operation.RequestBody == nil {
 		if n, _ := io.CopyN(io.Discard, r.Body, 1); n > 0 {
-			return fault.Invalid("body", "Esta petición no lleva cuerpo").T("error.request.no_body")
+			return fault.Invalid("body", "This request takes no body").T("error.request.no_body")
 		}
 	}
-	binary := o.rpath.Operation.RequestBody != nil && o.rpath.Operation.RequestBody.Value.Content.Get("application/octet-stream") != nil // 0.2: el fondo de un piso
+	binary := o.rpath.Operation.RequestBody != nil && o.rpath.Operation.RequestBody.Value.Content.Get("application/octet-stream") != nil // 0.2: a floor's background
 	if o.rpath.Operation.RequestBody != nil {
 		want := "application/json"
 		if binary {
 			want = "application/octet-stream"
 		}
 		if t, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); !strings.EqualFold(strings.TrimSpace(t), want) {
-			return fault.Invalid("type", "Solo JSON").T("error.request.json_only")
+			return fault.Invalid("type", "JSON only").T("error.request.json_only")
 		}
 	}
 	if o.id == "import" || o.id == "simulateImport" { // before anything decodes it (audit 0.3 N1)
@@ -299,7 +299,7 @@ func (s *Server) shape(r *http.Request, o operations, w http.ResponseWriter, lim
 		}
 	}
 	err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{Request: r, PathParams: rpath, Route: o.rpath,
-		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, SkipSettingDefaults: true, ExcludeRequestBody: binary}}) // lo binario lo revisa su manejador
+		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, SkipSettingDefaults: true, ExcludeRequestBody: binary}}) // binary bodies are checked by their handler
 	if err == nil {
 		p := de(r.Context())
 		if p.body, err = io.ReadAll(r.Body); err == nil {
@@ -312,7 +312,7 @@ func (s *Server) shape(r *http.Request, o operations, w http.ResponseWriter, lim
 		return largeFile()
 	}
 	if errors.As(err, &large) {
-		return fault.Invalid("too_large", "La petición es muy grande").T("error.request.too_large")
+		return fault.Invalid("too_large", "The request is too large").T("error.request.too_large")
 	}
 	var q *openapi3filter.RequestError
 	field := ""
@@ -324,9 +324,9 @@ func (s *Server) shape(r *http.Request, o operations, w http.ResponseWriter, lim
 		field = strings.Join(e.JSONPointer(), ".")
 	}
 	if field == "" {
-		return fault.Invalid("shape", "La petición no cumple lo que se espera").T("error.request.invalid") // sin el valor: pudo ser una contraseña
+		return fault.Invalid("shape", "The request isn't what was expected").T("error.request.invalid") // without the value: it could have been a password
 	}
-	f := fault.Invalid("shape", "«%s» no cumple lo que se espera", field).T("error.request.invalid")
+	f := fault.Invalid("shape", "“%s” isn't what was expected", field).T("error.request.invalid")
 	if fieldShape.MatchString(field) {
 		f = f.T("error.request.field", "field", field)
 	}
@@ -335,7 +335,7 @@ func (s *Server) shape(r *http.Request, o operations, w http.ResponseWriter, lim
 
 var fieldShape = regexp.MustCompile(`^[\w.-]+$`)
 
-// enAPI: los textos en la forma del contrato; nulo si no hay.
+// inAPI: the texts in the contract's shape; nil if there are none.
 func inAPI(t texts.Texts) *api.Texts {
 	if len(t) == 0 {
 		return nil
@@ -347,19 +347,19 @@ func inAPI(t texts.Texts) *api.Texts {
 	return &r
 }
 
-// errar contesta con el único formato de error.
+// fail answers with the one error format.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	p := de(r.Context())
 	f := fault.From(err)
 	switch {
 	case f != nil:
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
-		return // se fue: no hay a quién contestar
+		return // gone: there's no one to answer
 	case errors.Is(err, context.DeadlineExceeded):
-		f = fault.Device("Tardó demasiado").T("error.request.timeout")
+		f = fault.Device("It took too long").T("error.request.timeout")
 	default:
-		s.log.Error("error interno", "request", p.id, "path", r.Pattern, "error", err)
-		f = &fault.Failed{HTTP: http.StatusInternalServerError, Code: "internal", Message: "Error interno"}
+		s.log.Error("internal error", "request", p.id, "path", r.Pattern, "error", err)
+		f = &fault.Failed{HTTP: http.StatusInternalServerError, Code: "internal", Message: "Internal error"}
 		f = f.T("error.request.internal")
 	}
 	if p.ses.Role != sessions.Admin {
@@ -388,11 +388,11 @@ func (s *Server) allowedHost(host string) bool {
 	return slices.Contains(s.c.Hosts, strings.ToLower(strings.Trim(h, "[]")))
 }
 
-// ipDe quien pide. Solo se cree X-Forwarded-For si quien conecta es la puerta (Caddy), y de él, solo el último tramo.
+// ipOf who is asking. X-Forwarded-For is trusted only if the one connecting is the edge (Caddy), and of it, only the last hop.
 func (s *Server) ipOf(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		h = "127.0.0.1" // socket Unix
+		h = "127.0.0.1" // Unix socket
 	}
 	ip, err := netip.ParseAddr(h)
 	if err != nil {
@@ -408,7 +408,7 @@ func (s *Server) ipOf(r *http.Request) string {
 	return ip.String()
 }
 
-// cubeta por IP: ráfagas cortas sí, un bucle sin fin no.
+// bucket per IP: short bursts yes, an endless loop no.
 type bucket struct {
 	mu   sync.Mutex
 	byIP map[string]*drops
@@ -427,7 +427,7 @@ func (c *bucket) passes(ip string) bool {
 	g := c.byIP[ip]
 	if g == nil {
 		if len(c.byIP) >= maxIPs {
-			clear(c.byIP) // acotado: se empieza de nuevo antes que crecer sin fin
+			clear(c.byIP) // bounded: start over rather than grow without end
 		}
 		g = &drops{burst, t}
 		c.byIP[ip] = g
@@ -448,7 +448,7 @@ const (
 	maxDeep   = 64      // nesting
 )
 
-// medirJSON walks the tokens without building anything and says no past the limits. Malformed JSON is left to the decoder after it.
+// measureJSON walks the tokens without building anything and says no past the limits. Malformed JSON is left to the decoder after it.
 func measureJSON(b []byte) error {
 	d := json.NewDecoder(bytes.NewReader(b))
 	type open struct {
@@ -456,7 +456,7 @@ func measureJSON(b []byte) error {
 		n      int // tokens so far: in an object, key and value
 	}
 	var stack []open
-	tooMany := fault.Invalid("too_many", "El archivo trae una lista o un objeto de más de %d elementos, o demasiados valores: no es una exportación de Tonatiuh", maxItems).
+	tooMany := fault.Invalid("too_many", "The file has a list or an object with more than %d items, or too many values: it is not a Tonatiuh export", maxItems).
 		T("error.import.too_many", "n", maxItems)
 	for n := 0; ; n++ {
 		t, err := d.Token()

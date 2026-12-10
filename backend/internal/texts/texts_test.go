@@ -16,14 +16,14 @@ import (
 	"tonatiuh/backend/internal/texts/catalog"
 )
 
-// Solo lo oyen otros servicios, no una persona.
+// Only other services hear these, not a person.
 var servicesBetween = []string{"internal/signing/", "internal/live/", "internal/importer/"}
 
-// pendientes de mandar: se quitan conforme se hacen. «conector.nosabe.», «conector.campo.» y «conector.secreto.» no son pendientes: la clave se arma con el id o el nombre (conector.TestCadaCampoYSecretoTieneEtiqueta las cubre)
-// (servidor/conectores.go), y contrato.test.mjs comprueba que cada una tenga su conector y su texto.
-var pending = []string{"connector.unknowns.", "connector.field.", "connector.secret.", "camera.test.", "error.camera.discover_limit", "import.warning.converted"} // importar.aviso.convertido: hasta que haya un formato 2. camara.prueba.<motivo> se arma con el motivo
+// pending: keys not sent yet; removed as they are done. «connector.unknowns.», «connector.field.» and «connector.secret.» are not pending: the key is built
+// from the id or the name (connector.TestEveryFieldAndSecretHasLabel covers them) (server/connectors.go), and contrato.test.mjs checks that each has its connector and its text.
+var pending = []string{"connector.unknowns.", "connector.field.", "connector.secret.", "camera.test.", "error.camera.discover_limit", "import.warning.converted"} // import.warning.converted: until there is a format 2. camera.test.<reason> is built from the reason
 
-// Cada clave del código está en el catálogo con esos datos, cada error que ve una persona lleva la suya, y no hay claves de sobra.
+// Every key in the code is in the catalog with those data, every error a person sees carries its own, and there are no spare keys.
 func TestKeysOfCode(t *testing.T) {
 	c, used := catalog.Read(), map[string]bool{}
 	root := filepath.Join("..", "..")
@@ -38,7 +38,7 @@ func TestKeysOfCode(t *testing.T) {
 				return err
 			}
 			rel, _ := filepath.Rel(root, rpath)
-			withKey := map[ast.Node]bool{} // fallo.X(…).T(…)
+			withKey := map[ast.Node]bool{} // fault.X(…).T(…)
 			ast.Inspect(a, func(n ast.Node) bool {
 				if l, es := n.(*ast.BasicLit); es && l.Kind == token.STRING {
 					if s, _ := strconv.Unquote(l.Value); c[s].Data != nil || c[s].Text != nil {
@@ -59,8 +59,8 @@ func TestKeysOfCode(t *testing.T) {
 					}
 					reviewCall(t, set, c, x)
 				}
-				if p, es := f.X.(*ast.Ident); es && p.Name == "failed" && f.Sel.Name != "De" && !withKey[x] && !slices.ContainsFunc(servicesBetween, func(s string) bool { return strings.HasPrefix(filepath.ToSlash(rel), s) }) {
-					t.Errorf("%s: fallo.%s sin clave", set.Position(x.Pos()), f.Sel.Name)
+				if p, es := f.X.(*ast.Ident); es && p.Name == "fault" && f.Sel.Name != "From" && !withKey[x] && !slices.ContainsFunc(servicesBetween, func(s string) bool { return strings.HasPrefix(filepath.ToSlash(rel), s) }) {
+					t.Errorf("%s: fault.%s without a key", set.Position(x.Pos()), f.Sel.Name)
 				}
 				return true
 			})
@@ -71,7 +71,7 @@ func TestKeysOfCode(t *testing.T) {
 	}
 	for _, k := range slices.Sorted(maps.Keys(c)) {
 		if !used[k] && !slices.ContainsFunc(pending, func(p string) bool { return strings.HasPrefix(k, p) }) {
-			t.Errorf("%s: nadie la manda", k)
+			t.Errorf("%s: nobody sends it", k)
 		}
 	}
 }
@@ -84,7 +84,7 @@ func reviewCall(t *testing.T, set *token.FileSet, c map[string]catalog.Entrance,
 	keyName, _ := strconv.Unquote(l.Value)
 	e, there := c[keyName]
 	if !there {
-		t.Errorf("%s: %s no está en el catálogo", set.Position(x.Pos()), keyName)
+		t.Errorf("%s: %s is not in the catalog", set.Position(x.Pos()), keyName)
 		return
 	}
 	var data []string
@@ -96,7 +96,7 @@ func reviewCall(t *testing.T, set *token.FileSet, c map[string]catalog.Entrance,
 	}
 	slices.Sort(data)
 	if w := slices.Sorted(maps.Keys(e.Data)); !slices.Equal(data, w) || len(x.Args)%2 == 0 {
-		t.Errorf("%s: %s manda %v, el catálogo pide %v", set.Position(x.Pos()), keyName, data, w)
+		t.Errorf("%s: %s sends %v, the catalog asks for %v", set.Position(x.Pos()), keyName, data, w)
 	}
 }
 
@@ -107,7 +107,7 @@ func TestReview(t *testing.T) {
 	}{
 		{t: texts.T("error.pin.missing"), good: true},
 		{t: texts.T("no.exists"), good: false},
-		{t: texts.T("error.pin.missing", "from", "más"), good: false},
+		{t: texts.T("error.pin.missing", "from", "more"), good: false},
 		{t: texts.T("finding.outages.what", "n", 3), good: true},
 		{t: texts.T("finding.outages.what", "n", "3"), good: false},
 		{t: texts.T("finding.outages.what", "n", 3.5), good: false},
@@ -119,7 +119,7 @@ func TestReview(t *testing.T) {
 		{t: texts.T("incident.several.title", "ports", []texts.Port{{Port: "Gi0/9"}}), good: true},
 		{t: texts.T("incident.several.title", "ports", []texts.Port(nil)), good: false},
 		{t: texts.T("incident.change.why", "action", "bounce"), good: true},
-		{t: texts.T("incident.change.why", "action", "otra"), good: false},
+		{t: texts.T("incident.change.why", "action", "other"), good: false},
 		{t: texts.T("location.seen_ago", "ago", -1), good: false},
 	} {
 		if err := catalog.Review(c.t); (err == nil) != c.good {

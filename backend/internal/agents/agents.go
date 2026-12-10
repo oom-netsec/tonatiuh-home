@@ -1,5 +1,5 @@
-// Package agentes da de alta, rota y revoca la credencial MQTT del agente de cada equipo. La contraseña se ve una sola
-// vez; aquí queda su hash, en ajustes (sin tabla nueva), y en <carpeta>/agentes.json para que el host arme el passwd y la ACL de mosquitto.
+// Package agents enrolls, rotates and revokes the MQTT credential of each device's agent. The password is shown only
+// once; its hash stays here, in settings (no new table), and in <folder>/agents.json so the host builds mosquitto's passwd and ACL.
 package agents
 
 import (
@@ -27,23 +27,23 @@ import (
 )
 
 const (
-	File       = "agents.json"   // lo vigila el host (Release)
-	Applied    = "applied.json"  // el acuse del host: {cambiado, aplicado}; lo escribe solo él
-	Passwd     = "agents.passwd" // 0.1: los lee mosquitto, que los vigila y recarga (el vigilante escribe el acuse)
+	File       = "agents.json"   // watched by the host (Release)
+	Applied    = "applied.json"  // the host's acknowledgement: {changed, applied}; only the host writes it
+	Passwd     = "agents.passwd" // 0.1: read by mosquitto, which watches and reloads them (the watcher writes the acknowledgement)
 	ACL        = "agents.acl"
 	Max        = 24
-	keyName    = "agent " // en ajustes, con el id del equipo
+	keyName    = "agent " // in settings, with the device id
 	iterations = 10000
 )
 
-// Agente de un equipo.
+// Agent is a device's agent.
 type Agent struct {
 	Device  string     `json:"device"`
 	User    string     `json:"user"`
 	Created time.Time  `json:"created"`
 	Rotated *time.Time `json:"rotated"`
 	Topic   string     `json:"-"`
-	// Revocado: solo en los revocados que el broker aún no acusa
+	// Revoked: only on revoked ones the broker has not acknowledged yet
 	Revoked *time.Time `json:"-"`
 	hash    string
 }
@@ -53,21 +53,21 @@ type saved struct {
 	Hash string `json:"hash"`
 }
 
-// Servicio de agentes.
+// Service is the agents service.
 type Service struct {
 	b       *db.Base
 	bit     *auditlog.AuditLog
-	folder  string // vacía: no está configurado y no se da de alta a nadie
+	folder  string // empty: not configured, and nobody is enrolled
 	now     func() time.Time
 	mu      sync.Mutex
-	l       map[string]Agent     // equipo → agente
-	written string               // el «cambiado» del último agentes.json escrito
-	dirty   bool                 // no se pudo escribir: lo guardado no está en el archivo
-	revoked map[string]Agent     // revocados que el broker aún no acusa
-	applied map[string]time.Time // equipo → cuándo vio el núcleo el acuse de su credencial (hora del servidor); sin él, pendiente
+	l       map[string]Agent     // device → agent
+	written string               // the «changed» of the last agents.json written
+	dirty   bool                 // could not be written: what is stored is not in the file
+	revoked map[string]Agent     // revoked ones the broker has not acknowledged yet
+	applied map[string]time.Time // device → when the core saw its credential's acknowledgement (server time); without it, pending
 }
 
-// Nuevo: lo guardado, y el archivo del host al día.
+// New loads what is stored and brings the host's file up to date.
 func New(ctx context.Context, b *db.Base, bit *auditlog.AuditLog, folder string, now func() time.Time) (*Service, error) {
 	s := &Service{b: b, bit: bit, folder: folder, now: now, l: map[string]Agent{}, revoked: map[string]Agent{}, applied: map[string]time.Time{}}
 	f, err := b.Reads().QueryContext(ctx, "SELECT value FROM settings WHERE substr(key, 1, ?) = ?", len(keyName), keyName)
@@ -83,27 +83,27 @@ func New(ctx context.Context, b *db.Base, bit *auditlog.AuditLog, folder string,
 		}
 		g.Agent.hash, g.Agent.Topic = g.Hash, Topic(g.User)
 		s.l[g.Device] = g.Agent
-		s.applied[g.Device] = g.Created // de antes de arrancar: ya estaba aplicada
+		s.applied[g.Device] = g.Created // from before startup: it was already applied
 	}
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
 	if folder != "" {
-		s.dirty = s.write(s.l) != nil // si no se puede, se reintenta y se dice pendiente
+		s.dirty = s.write(s.l) != nil // if it cannot, it is retried and reported as pending
 	}
 	return s, nil
 }
 
-// Usuario de MQTT de un equipo: agente- y su id entero en hex, sin guiones (antes las 12 últimas cifras, que podían chocar con
-// ids escritos a mano).
+// User returns a device's MQTT user: agente- and its whole id in hex, without hyphens (it used to be the last 12 digits, which could
+// clash with hand-written ids). The prefix stays Spanish: usernames are credentials of installed agents.
 func User(device string) string {
 	return "agente-" + strings.ToLower(strings.ReplaceAll(device, "-", ""))
 }
 
-// Tema donde publica.
+// Topic returns the topic it publishes on.
 func Topic(user string) string { return "tonatiuh/agent/" + user + "/state" }
 
-// De un equipo.
+// From returns a device's agent.
 func (s *Service) From(device string) (Agent, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -111,7 +111,7 @@ func (s *Service) From(device string) (Agent, bool) {
 	return a, ok
 }
 
-// Lista de todos, por usuario.
+// List returns all of them, by user.
 func (s *Service) List() []Agent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -120,8 +120,8 @@ func (s *Service) List() []Agent {
 	return l
 }
 
-// Ordenes: quién es quién, para el recolector; un revocado ya no está. Desde: cuándo se vio el acuse de su credencial; sin acuse,
-// pendiente (lo que llegue antes puede ser del revocado, que tiene el mismo usuario).
+// Orders says who is who, for the collector; a revoked one is gone. Since: when its credential's acknowledgement was seen; without one,
+// pending (whatever arrives before may be from the revoked one, which has the same user).
 func (s *Service) Orders() []reading.OrderAgent {
 	s.mu.Lock()
 	s.pending()
@@ -135,7 +135,7 @@ func (s *Service) Orders() []reading.OrderAgent {
 	return r
 }
 
-// Aplicado: cuándo se vio el acuse de la credencial vigente de un equipo; falso si todavía no.
+// Applied returns when the acknowledgement of a device's current credential was seen; false if not yet.
 func (s *Service) Applied(device string) (time.Time, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -145,33 +145,33 @@ func (s *Service) Applied(device string) (time.Time, bool) {
 }
 
 func noBroker() error {
-	return fault.NotAvailable("agent", "No se pudo poner la credencial en el broker de la casa: no se dio de alta").T("error.agent.broker")
+	return fault.NotAvailable("agent", "The credential could not be set on the home broker: not added").T("error.agent.broker")
 }
 
-func none() error { return fault.NotFound("Este equipo no tiene agente").T("error.agent.none") }
+func none() error { return fault.NotFound("This device has no agent").T("error.agent.none") }
 
-// Crear el agente de un equipo. La contraseña regresa una sola vez.
+// Create creates a device's agent. The password is returned only once.
 func (s *Service) Create(ctx context.Context, device, who, since string) (Agent, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.l[device]; ok {
-		return Agent{}, "", fault.Conflict("already", "Este equipo ya tiene agente: rota su contraseña o revócalo").T("error.agent.already")
+		return Agent{}, "", fault.Conflict("already", "This device already has an agent: rotate its password or revoke it").T("error.agent.already")
 	}
 	if len(s.l) >= Max {
-		return Agent{}, "", fault.Conflict("limit", "Ya hay %d agentes: es el tope", Max).T("error.agent.limit", "n", Max)
+		return Agent{}, "", fault.Conflict("limit", "There are already %d agents: that is the limit", Max).T("error.agent.limit", "n", Max)
 	}
 	c, h := newOne()
 	u := User(device)
 	a := Agent{Device: device, User: u, Created: s.now().UTC(), Topic: Topic(u), hash: h}
 	err := s.change(ctx, device, &a, "agent: enroll", who, since)
 	if err == nil {
-		delete(s.applied, device) // pendiente hasta el acuse de esta credencial
+		delete(s.applied, device) // pending until this credential is acknowledged
 		s.pending()
 	}
 	return a, c, err
 }
 
-// Rotar: otra contraseña; la anterior deja de servir.
+// Rotate sets another password; the previous one stops working.
 func (s *Service) Rotate(ctx context.Context, device, who, since string) (Agent, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -184,13 +184,13 @@ func (s *Service) Rotate(ctx context.Context, device, who, since string) (Agent,
 	a.hash, a.Rotated = h, &t
 	err := s.change(ctx, device, &a, "agent: rotate", who, since)
 	if err == nil {
-		delete(s.applied, device) // like an alta: pending until the host acknowledges the new credential (audit 0.3)
+		delete(s.applied, device) // like an enrollment: pending until the host acknowledges the new credential (audit 0.3)
 		s.pending()
 	}
 	return a, c, err
 }
 
-// Revocar el agente de un equipo.
+// Revoke revokes a device's agent.
 func (s *Service) Revoke(ctx context.Context, device, who, since string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -200,7 +200,7 @@ func (s *Service) Revoke(ctx context.Context, device, who, since string) error {
 	return s.change(ctx, device, nil, "agent: revoke", who, since)
 }
 
-// cambiar: primero el archivo del host (sin él, nada cambia), luego lo guardado con su renglón de bitácora; si eso falla, el archivo vuelve.
+// change writes the host's file first (without it, nothing changes), then what is stored with its audit log line; if that fails, the file is restored.
 func (s *Service) change(ctx context.Context, device string, a *Agent, what, who, since string) error {
 	if s.folder == "" {
 		return noBroker()
@@ -229,7 +229,7 @@ func (s *Service) change(ctx context.Context, device string, a *Agent, what, who
 				return err
 			}
 		}
-		return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: auditlog.Text(user), OK: true, Detail: "equipo " + device})
+		return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: auditlog.Text(user), OK: true, Detail: "device " + device})
 	})
 	if err != nil {
 		s.dirty = s.write(s.l) != nil
@@ -244,8 +244,8 @@ func (s *Service) change(ctx context.Context, device string, a *Agent, what, who
 	return nil
 }
 
-// QuitarEn: la credencial de un equipo que se retira o se borra se va en la misma transacción del inventario.
-// despues se llama ya guardado; sin agente, nil y nada que hacer.
+// RemoveIn: the credential of a device being retired or deleted goes in the same inventory transaction.
+// after is called once stored; without an agent, nil and nothing to do.
 func (s *Service) RemoveIn(ctx context.Context, tx db.Querier, device, who, since string) (after func(), err error) {
 	s.mu.Lock()
 	a, ok := s.l[device]
@@ -256,7 +256,7 @@ func (s *Service) RemoveIn(ctx context.Context, tx db.Querier, device, who, sinc
 	if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", keyName+device); err != nil {
 		return nil, err
 	}
-	if err := s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "agent: revoke", Object: auditlog.Text(a.User), OK: true, Detail: "equipo " + device + ", al quitarlo del inventario"}); err != nil {
+	if err := s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "agent: revoke", Object: auditlog.Text(a.User), OK: true, Detail: "device " + device + ", on removing it from the inventory"}); err != nil {
 		return nil, err
 	}
 	return func() {
@@ -264,14 +264,14 @@ func (s *Service) RemoveIn(ctx context.Context, tx db.Querier, device, who, sinc
 		defer s.mu.Unlock()
 		newer := maps.Clone(s.l)
 		delete(newer, device)
-		s.dirty = s.write(newer) != nil // el recolector ya no lo toma; el broker, cuando se pueda escribir
+		s.dirty = s.write(newer) != nil // the collector no longer takes it; the broker, once it can be written
 		t := s.now().UTC()
 		a.Revoked = &t
 		s.l, s.revoked[device] = newer, a
 	}, nil
 }
 
-// Pendiente: el host no ha acusado el último agentes.json (aplicado.json falta, no se entiende o es de otro).
+// Pending reports that the host has not acknowledged the last agents.json (applied.json is missing, unreadable or for another one).
 func (s *Service) Pending() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -298,7 +298,7 @@ func (s *Service) pending() bool {
 	return false
 }
 
-// acusados: con el acuse a la vista, las credenciales vigentes que esperaban quedan aplicadas desde ahora.
+// acknowledged: with the acknowledgement in sight, the current credentials that were waiting are applied from now on.
 func (s *Service) acknowledged() {
 	for eq := range s.l {
 		if _, there := s.applied[eq]; !there {
@@ -307,7 +307,7 @@ func (s *Service) acknowledged() {
 	}
 }
 
-// Revocado: uno que se revocó y el broker aún no acusa.
+// Revoked returns one that was revoked and the broker has not acknowledged yet.
 func (s *Service) Revoked(device string) (Agent, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -316,7 +316,7 @@ func (s *Service) Revoked(device string) (Agent, bool) {
 	return a, ok
 }
 
-// escribir <carpeta>/agentes.json entero o nada (temporal y rename, que es lo que vigila el host).
+// write writes <folder>/agents.json whole or not at all (temporary file and rename, which is what the host watches).
 func (s *Service) write(l map[string]Agent) error {
 	type one struct {
 		User string `json:"user"`
@@ -324,7 +324,7 @@ func (s *Service) write(l map[string]Agent) error {
 	}
 	t := s.now().UTC()
 	if e, err := time.Parse(time.RFC3339Nano, s.written); err == nil && !t.After(e) {
-		t = e.Add(time.Microsecond) // cada archivo con su propio «cambiado»: es lo que acusa el host
+		t = e.Add(time.Microsecond) // each file with its own «changed»: it is what the host acknowledges
 	}
 	x := struct {
 		Changed string `json:"changed"`
@@ -338,12 +338,12 @@ func (s *Service) write(l map[string]Agent) error {
 	if err != nil {
 		return err
 	}
-	var passwd, acl strings.Builder // el tema lo pone el núcleo: aunque tomaran la credencial, solo alcanza el suyo
+	var passwd, acl strings.Builder // the core sets the topic: even if the credential were taken, it only reaches its own
 	for _, a := range x.Agents {
 		passwd.WriteString(a.User + ":" + a.Hash + "\n")
-		acl.WriteString("user " + a.User + "\ntopic write tonatiuh/agente/" + a.User + "/estado\n")
+		acl.WriteString("user " + a.User + "\ntopic write " + Topic(a.User) + "\ntopic write tonatiuh/agente/" + a.User + "/estado\n") // v1 until 1.0
 	}
-	// la ACL y el passwd antes que agentes.json: lo que vigila el host (y su acuse) siempre ve lo que mosquitto va a leer
+	// the ACL and passwd before agents.json: what the host watches (and its acknowledgement) always sees what mosquitto will read
 	for _, x := range []struct {
 		n    string
 		d    []byte
@@ -357,7 +357,7 @@ func (s *Service) write(l map[string]Agent) error {
 	return nil
 }
 
-// poner un archivo de la carpeta entero o nada (temporal y rename).
+// set writes a file of the folder whole or not at all (temporary file and rename).
 func (s *Service) set(name string, d []byte, mode os.FileMode) error {
 	f, err := os.CreateTemp(s.folder, ".agents-")
 	if err != nil {
@@ -373,7 +373,7 @@ func (s *Service) set(name string, d []byte, mode os.FileMode) error {
 	return nil
 }
 
-// nueva contraseña (32 bytes al azar: 43 caracteres) y su hash.
+// newOne returns a new password (32 random bytes: 43 characters) and its hash.
 func newOne() (string, string) {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
@@ -383,13 +383,13 @@ func newOne() (string, string) {
 	return c, hash(c, out, iterations)
 }
 
-// hash PBKDF2-SHA512 en el formato $7$ de mosquitto 2.x: $7$<iteraciones>$<sal base64>$<hash base64>.
+// hash is PBKDF2-SHA512 in mosquitto 2.x's $7$ format: $7$<iterations>$<base64 salt>$<base64 hash>.
 func hash(c string, out []byte, n int) string {
 	h, _ := pbkdf2.Key(sha512.New, c, out, n, 64)
 	return "$7$" + strconv.Itoa(n) + "$" + base64.StdEncoding.EncodeToString(out) + "$" + base64.StdEncoding.EncodeToString(h)
 }
 
-// Coincide: si esa contraseña es la de ese hash.
+// Matches reports whether that password is the one of that hash.
 func Matches(c, h string) bool {
 	p := strings.Split(h, "$")
 	if len(p) != 5 || p[1] != "7" {

@@ -21,7 +21,7 @@ func TestFieldsOfReadingWithoutOfInstallation(t *testing.T) {
 	if got := f.ReadingSecrets(); !slices.Equal(got, []Secret{{"SW_USER", false}, {"SW_AUTH", false}, {"SW_PRIV", false}}) {
 		t.Fatal(got)
 	}
-	for _, id := range []string{"tapo", "syslog", "discovery", "host"} { // go2rtc, syslog.escucha y las rutas los pone el instalador
+	for _, id := range []string{"tapo", "syslog", "discovery", "host"} { // go2rtc, syslog.listen and the paths are set by the installer
 		f, _ := From(id)
 		for _, c := range f.Fields() {
 			if c.Type == "path" || c.Name == "go2rtc" || c.Name == "syslog.listen" {
@@ -83,7 +83,7 @@ func TestValidateByType(t *testing.T) {
 	for _, c := range cases {
 		f, _ := From(c.f)
 		if got := keyName(f.Validate(c.fields, c.secrets)); got != c.want {
-			t.Errorf("%s %v %v: %s, quiero %s", c.f, c.fields, c.secrets, got, c.want)
+			t.Errorf("%s %v %v: %s, want %s", c.f, c.fields, c.secrets, got, c.want)
 		}
 	}
 	ok := map[string]map[string]any{
@@ -109,9 +109,9 @@ func TestBlocksOverConfiguration(t *testing.T) {
 		t.Fatal(h)
 	}
 	if _, there := h["syslog"]; there {
-		t.Fatal("syslog no tiene campos de lectura: es de la instalación", h)
+		t.Fatal("syslog has no reading fields: it belongs to the installation", h)
 	}
-	// Sin migrar, recolector.json manda; migrado, sus campos de lectura no cuentan y cada conector se arma con su bloque encima.
+	// Not migrated, collector.json rules; migrated, its reading fields don't count and each connector is built with its block on top.
 	ios, _ := From("cisco-ios")
 	upnp, _ := From("upnp")
 	if m := ios.Mix(base, nil, false); m["switch"] == nil {
@@ -125,10 +125,10 @@ func TestBlocksOverConfiguration(t *testing.T) {
 		t.Fatal(m)
 	}
 	if m := upnp.Mix(base, map[string]any{"modem": "192.0.2.253"}, true); m["upnp"] == nil || m["modem"] != "192.0.2.253" {
-		t.Fatal("un bloque con campos de upnp lo enciende aunque no traiga upnp.*", m)
+		t.Fatal("a block with upnp fields turns it on even without upnp.*", m)
 	}
 	if base["switch"] == nil || base["modem"] != "192.0.2.254" {
-		t.Fatal("no toca la base", base)
+		t.Fatal("doesn't touch the base", base)
 	}
 }
 
@@ -154,21 +154,21 @@ func TestEveryFieldAndSecretHasLabel(t *testing.T) {
 	for _, f := range List() {
 		for _, c := range f.Fields() {
 			if Label(FieldKey(c.Name)) == "" {
-				t.Errorf("%s: %s sin etiqueta", f.ID, c.Name)
+				t.Errorf("%s: %s without a label", f.ID, c.Name)
 			}
 		}
 		for _, s := range f.ReadingSecrets() {
 			if Label(SecretKey(s.Name)) == "" {
-				t.Errorf("%s: %s sin etiqueta", f.ID, s.Name)
+				t.Errorf("%s: %s without a label", f.ID, s.Name)
 			}
 		}
 	}
-	if Label("connector.secret.sw_auth") != "Clave de autenticación SNMPv3" {
+	if Label("connector.secret.sw_auth") != "SNMPv3 authentication key" { // labels.yaml: the canonical (English) labels
 		t.Fatal(Label("connector.secret.sw_auth"))
 	}
 }
 
-// Auditoría 0.2: los textos no llevan caracteres de control (un salto de línea en un campo) y los mapas tienen tope.
+// Audit 0.2: texts carry no control characters (a line break in a field) and maps have a limit.
 func TestTextsWithoutControlAndMapsWithLimit(t *testing.T) {
 	pc, _ := From("pc")
 	for _, v := range []string{"pc\nestado", "pc\x00", "pc\x7f"} {
@@ -181,7 +181,7 @@ func TestTextsWithoutControlAndMapsWithLimit(t *testing.T) {
 		m[fmt.Sprint("k", i)] = "v"
 	}
 	if err := pc.Validate(map[string]any{"computer.fields": m}, nil); err != nil {
-		t.Fatal("64 sí:", err)
+		t.Fatal("64 yes:", err)
 	}
 	m["k64"] = "v"
 	if keyName(pc.Validate(map[string]any{"computer.fields": m}, nil)) != "error.connector.field:computer.fields" {

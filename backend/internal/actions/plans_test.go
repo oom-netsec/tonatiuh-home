@@ -32,7 +32,7 @@ func (x *bench) run(p Plan) (Plan, error) {
 	return x.a.RunPlan(ctx, Apply, "482913", "jefe", "192.0.2.9", false, func() (Request, error) { return Request{Plan: p, Changes: aChange}, nil })
 }
 
-// El núcleo se reinicia con un plan corriendo: lo sigue y lo cierra una sola vez.
+// The core restarts with a plan running: it follows it and closes it only once.
 func TestRecoveredPlan(t *testing.T) {
 	x := newer(t)
 	p := aPlan()
@@ -42,7 +42,7 @@ func TestRecoveredPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	end := orders.PlanState{Phase: orders.Done, Detail: "quedó como el simulacro", Texts: texts.Texts{"detail": texts.T("planState.done")}, End: &now,
+	end := orders.PlanState{Phase: orders.Done, Detail: "it matches the dry run", Texts: texts.Texts{"detail": texts.T("plan_state.done")}, End: &now,
 		Done: []orders.PlanDone{{Line: "description", Action: "description", Want: "PC", State: orders.Remained, When: now}}, Writes: []orders.PlanWrite{{Action: "description", After: "PC", OK: true, When: now}}}
 	x.f.plan = &end
 	if err := x.a.Recover(ctx); err != nil {
@@ -65,7 +65,7 @@ func TestRecoveredPlan(t *testing.T) {
 	}
 }
 
-// Rechazado, el anterior sigue ahí. Sin respuesta, se sigue preguntando.
+// Rejected, the previous one is still there. Without an answer, it keeps asking.
 func TestRejectedPlanNotPreviousDeletes(t *testing.T) {
 	x := newer(t)
 	before := aPlan()
@@ -86,14 +86,14 @@ func TestRejectedPlanNotPreviousDeletes(t *testing.T) {
 	if _, err := x.run(n); fault.From(err) == nil || fault.From(err).HTTP != 503 {
 		t.Fatal(err)
 	}
-	x.a.Wait() // el ejecutor no lo conoce
+	x.a.Wait() // the executor does not know it
 	if p, err := x.a.Plan(ctx, n.ID); err != nil || p.Phase != orders.Review {
 		t.Fatalf("%+v %v", p, err)
 	}
 	x.trace(t)
 }
 
-// Dos administradores a la vez: mientras uno decide y manda, el otro espera y ve lo que quedó.
+// Two admins at once: while one decides and sends, the other waits and sees what resulted.
 func TestPlansOfOneInOne(t *testing.T) {
 	x := newer(t)
 	now := time.Now().UTC()
@@ -121,12 +121,12 @@ func TestPlansOfOneInOne(t *testing.T) {
 		t.Error(together.Load(), busy.Load())
 	}
 	x.f.mu.Lock()
-	x.f.plan = &orders.PlanState{Phase: orders.Done, End: &now, Detail: "quedó como el simulacro", Texts: texts.Texts{"detail": texts.T("planState.done")}}
+	x.f.plan = &orders.PlanState{Phase: orders.Done, End: &now, Detail: "it matches the dry run", Texts: texts.Texts{"detail": texts.T("plan_state.done")}}
 	x.f.mu.Unlock()
 	x.a.Wait()
 }
 
-// El ejecutor no conoce el plan: lo que se le mandó no se sabe si quedó, y se puede regresar; lo demás, no.
+// The executor does not know the plan: what was sent to it is unknown and can be undone; the rest cannot.
 func TestPlanThatExecutorNotKnows(t *testing.T) {
 	x := newer(t)
 	p := aPlan()
@@ -146,15 +146,15 @@ func TestPlanThatExecutorNotKnows(t *testing.T) {
 			t.Errorf("%+v", r.Lines[i])
 		}
 	}
-	if !strings.Contains(x.trace(t), "accion: descripcion|plan: aplicar: se mandó y no se sabe si quedó") {
+	if !strings.Contains(x.trace(t), "action: description|plan: apply: sent, and whether it stayed is unknown") {
 		t.Error(x.trace(t))
 	}
 	if si, err := x.a.NoSave(ctx); err != nil || !si {
-		t.Error("sin guardar", si, err)
+		t.Error("unsaved", si, err)
 	}
 }
 
-// B15: una fila «plan …» ilegible (disco dañado, edición a mano, versión anterior) se registra y se salta; el núcleo arranca.
+// B15: an unreadable «plan …» row (damaged disk, hand edit, earlier version) is logged and skipped; the core starts.
 func TestUnreadablePlanNotStopsStart(t *testing.T) {
 	x := newer(t)
 	if err := x.b.Tx(ctx, func(tx db.Querier) error {

@@ -22,17 +22,17 @@ const (
 	maxList    = 1 << 20
 	maxCover   = 2 << 20
 	maxSide    = 4096
-	rest       = 5 * time.Minute // tras fallar no se insiste
+	rest       = 5 * time.Minute // after a failure, don't insist
 	fetchLimit = 20 * time.Second
 )
 
-// hostsPortada son los únicos de donde se baja la imagen; el token no va a ninguno.
+// coverHosts are the only hosts the image is downloaded from; the token goes to none of them.
 var coverHosts = []string{"public-cdn.bblmw.com", "makerworld.bblmw.com", "or-cloud-model-prod.s3.dualstack.us-west-2.amazonaws.com", "or-cloud-model-prod.s3.us-west-2.amazonaws.com", "or-cloud-upload-prod.s3.dualstack.us-west-2.amazonaws.com"}
 
-// Portadas baja la imagen de la tarea en curso y la guarda en memoria hasta que cambie.
+// Covers downloads the current job's image and keeps it in memory until the job changes.
 type Covers struct {
 	Module *Module
-	H      *http.Client // sin seguir redirecciones
+	H      *http.Client // does not follow redirects
 	Log    *slog.Logger
 
 	mu       sync.Mutex
@@ -43,13 +43,13 @@ type Covers struct {
 	rejected bool
 }
 
-// Traer la portada (PNG).
+// Fetch returns the preview (PNG).
 func (p *Covers) Fetch(ctx context.Context) ([]byte, error) {
 	id := p.Module.task()
 	if id == "" {
-		return nil, fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.no_cover")
+		return nil, fault.NotFound("This print has no preview").T("error.bambu.no_cover")
 	}
-	p.mu.Lock() // una descarga a la vez: los demás esperan la misma
+	p.mu.Lock() // one download at a time: the others wait for the same one
 	defer p.mu.Unlock()
 	now := p.Module.Now()
 	if p.id == id && (p.png != nil || now.Before(p.until)) {
@@ -58,7 +58,7 @@ func (p *Covers) Fetch(ctx context.Context) ([]byte, error) {
 	if p.rejected {
 		return nil, fault.NotAvailable("bambu", "%v", ErrRejected).T("error.bambu.rejected")
 	}
-	c, end := context.WithTimeout(context.WithoutCancel(ctx), fetchLimit) // que quien mira se vaya no es que la nube falle
+	c, end := context.WithTimeout(context.WithoutCancel(ctx), fetchLimit) // the viewer leaving is not the cloud failing
 	defer end()
 	p.id, p.until = id, now.Add(rest)
 	p.png, p.err = p.lower(c, id)
@@ -78,7 +78,7 @@ func (p *Covers) lower(ctx context.Context, id string) ([]byte, error) {
 		} `json:"hits"`
 	}
 	if json.Unmarshal(d, &l) != nil {
-		return nil, fault.NotAvailable("bambu", "La nube de Bambu contestó algo ilegible").T("error.bambu.unreadable")
+		return nil, fault.NotAvailable("bambu", "The Bambu cloud sent an unreadable reply").T("error.bambu.unreadable")
 	}
 	for _, h := range l.Hits {
 		if h.Id.String() != id || h.Serial != p.Module.Account.Serial || h.Cover == "" {
@@ -87,27 +87,27 @@ func (p *Covers) lower(ctx context.Context, id string) ([]byte, error) {
 		u, err := url.Parse(h.Cover)
 		if err != nil || u.Scheme != "https" || u.User != nil || !slices.Contains(coverHosts, u.Host) {
 			if err == nil {
-				p.Log.Warn("portada en un host que no está en la lista", "host", u.Hostname()) // sin la ruta: va firmada
+				p.Log.Warn("preview on a host not in the list", "host", u.Hostname()) // without the path: it is signed
 			}
-			return nil, fault.NotAvailable("bambu", "La portada está en un servidor no permitido").T("error.bambu.server")
+			return nil, fault.NotAvailable("bambu", "The preview is hosted on a server that isn't allowed").T("error.bambu.server")
 		}
 		if d, err = p.read(ctx, h.Cover, maxCover, false); err != nil {
 			return nil, err
 		}
 		c, err := png.DecodeConfig(bytes.NewReader(d))
 		if err != nil || c.Width > maxSide || c.Height > maxSide {
-			return nil, fault.NotAvailable("bambu", "La portada no es una imagen PNG válida").T("error.bambu.not_png")
+			return nil, fault.NotAvailable("bambu", "The preview isn't a valid PNG").T("error.bambu.not_png")
 		}
 		return d, nil
 	}
-	return nil, fault.NotFound("La nube de Bambu no tiene portada de esa tarea").T("error.bambu.no_cloud_cover")
+	return nil, fault.NotFound("The Bambu cloud has no preview for that job").T("error.bambu.no_cloud_cover")
 }
 
-// leer nunca devuelve el error original: lleva la dirección firmada.
+// read never returns the original error: it carries the signed address.
 func (p *Covers) read(ctx context.Context, dir string, limit int64, withToken bool) ([]byte, error) {
 	q, err := http.NewRequestWithContext(ctx, http.MethodGet, dir, nil)
 	if err != nil {
-		return nil, fault.NotAvailable("bambu", "Dirección de portada inválida").T("error.bambu.address")
+		return nil, fault.NotAvailable("bambu", "Invalid preview address").T("error.bambu.address")
 	}
 	q.Header.Set("User-Agent", "tonatiuh")
 	if withToken {
@@ -115,7 +115,7 @@ func (p *Covers) read(ctx context.Context, dir string, limit int64, withToken bo
 	}
 	r, err := p.H.Do(q)
 	if err != nil {
-		return nil, fault.NotAvailable("bambu", "La nube de Bambu no contesta").T("error.bambu.not_answering")
+		return nil, fault.NotAvailable("bambu", "The Bambu cloud isn't responding").T("error.bambu.not_answering")
 	}
 	defer r.Body.Close()
 	if withToken && r.StatusCode == http.StatusUnauthorized {
@@ -123,14 +123,14 @@ func (p *Covers) read(ctx context.Context, dir string, limit int64, withToken bo
 		return nil, fault.NotAvailable("bambu", "%v", ErrRejected).T("error.bambu.rejected")
 	}
 	if r.StatusCode != http.StatusOK {
-		return nil, fault.NotAvailable("bambu", "La nube de Bambu respondió %d", r.StatusCode).T("error.bambu.replied", "code", r.StatusCode)
+		return nil, fault.NotAvailable("bambu", "The Bambu cloud replied %d", r.StatusCode).T("error.bambu.replied", "code", r.StatusCode)
 	}
 	d, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err == nil && int64(len(d)) > limit {
-		err = errors.New("demasiado grande")
+		err = errors.New("too large")
 	}
 	if err != nil {
-		return nil, fault.NotAvailable("bambu", "La respuesta de la nube de Bambu se cortó o es demasiado grande").T("error.bambu.cut_off")
+		return nil, fault.NotAvailable("bambu", "The Bambu cloud's reply was cut off or is too large").T("error.bambu.cut_off")
 	}
 	return d, nil
 }

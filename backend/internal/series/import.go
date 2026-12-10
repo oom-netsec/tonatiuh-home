@@ -6,15 +6,16 @@ import (
 	"errors"
 	"fmt"
 
+	"tonatiuh/backend/internal/compat"
 	"tonatiuh/backend/internal/db"
 	"tonatiuh/backend/internal/reading"
 )
 
-// ErrNoVacio: el historial ya tiene datos; la importación es de una sola vez, antes de empezar a recibir.
-var ErrNotEmpty = errors.New("el historial no está vacío: la importación es de una sola vez")
+// ErrNotEmpty: the history already has data; the import is a one-time thing, before readings start coming in.
+var ErrNotEmpty = errors.New("the history isn't empty: the import is a one-time thing")
 
-// Importar el historial de la app anterior (su base, abierta de solo lectura). Todo o nada. Devuelve filas por tabla.
-// Con la misma huella ya importada no hace nada: así se puede repetir tras un corte.
+// Import brings in the previous app's history (its database, opened read-only). All or nothing. Returns rows per table.
+// With the same fingerprint already imported it does nothing, so it can be repeated after a power cut.
 func (s *Series) Import(ctx context.Context, old *sql.DB, fingerprint string) (map[string]int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -41,7 +42,7 @@ func (s *Series) Import(ctx context.Context, old *sql.DB, fingerprint string) (m
 		return mark(ctx, tx, fingerprint, "catalyst", s.now().Unix())
 	})
 	if err != nil {
-		return nil, fmt.Errorf("historial: %w", err)
+		return nil, fmt.Errorf("history: %w", err)
 	}
 	other, err := Open(ctx, s.b, s.now, s.log)
 	if err != nil {
@@ -82,12 +83,13 @@ func (i imp) loose() error {
 	for _, x := range []struct {
 		table, reads, sets string
 		columns            int
+		values             []int // columns holding the old app's Spanish closed-vocabulary values, rewritten as 0.4 does with 0.3's
 	}{
-		{table: "events", reads: `SELECT ts, tipo, mac, de_ap, a_ap FROM eventos WHERE ts IS NOT NULL AND tipo IS NOT NULL AND mac IS NOT NULL UNION ALL SELECT ts, tipo, objeto, de, a FROM eventos_switch WHERE ts IS NOT NULL AND tipo IS NOT NULL AND objeto IS NOT NULL ORDER BY 1`, sets: "INSERT INTO events VALUES (?,?,?,?,?)", columns: 5},
+		{table: "events", reads: `SELECT ts, tipo, mac, de_ap, a_ap FROM eventos WHERE ts IS NOT NULL AND tipo IS NOT NULL AND mac IS NOT NULL UNION ALL SELECT ts, tipo, objeto, de, a FROM eventos_switch WHERE ts IS NOT NULL AND tipo IS NOT NULL AND objeto IS NOT NULL ORDER BY 1`, sets: "INSERT INTO events VALUES (?,?,?,?,?)", columns: 5, values: []int{1, 3, 4}},
 		{table: "seen", reads: "SELECT mac, COALESCE(primera, ultima), COALESCE(ultima, primera), COALESCE(ip, ''), 'AP ' || COALESCE(ap, '?') FROM vistos WHERE mac IS NOT NULL AND COALESCE(primera, ultima) IS NOT NULL", sets: "INSERT INTO seen VALUES (?,?,?,?,?)", columns: 5},
 		{table: "present", reads: "SELECT mac, COALESCE(ap, '?') FROM presentes WHERE mac IS NOT NULL", sets: "INSERT INTO present VALUES (?,?)", columns: 2},
 		{table: "mac_port", reads: "SELECT mac, COALESCE(puerto, '?'), COALESCE(primera, ultima), COALESCE(ultima, primera) FROM mac_puerto WHERE mac IS NOT NULL AND COALESCE(primera, ultima) IS NOT NULL", sets: "INSERT INTO mac_port VALUES (?,?,?,?)", columns: 4},
-		{table: "port_state", reads: "SELECT puerto, estado, COALESCE(mbps, 0), poe FROM puertos_estado WHERE puerto IS NOT NULL AND estado IS NOT NULL", sets: "INSERT INTO port_state VALUES (?,?,?,?)", columns: 4},
+		{table: "port_state", reads: "SELECT puerto, estado, COALESCE(mbps, 0), poe FROM puertos_estado WHERE puerto IS NOT NULL AND estado IS NOT NULL", sets: "INSERT INTO port_state VALUES (?,?,?,?)", columns: 4, values: []int{1, 3}},
 		{table: "port_samples", reads: "SELECT puerto, ts, 60, in_bps, out_bps, COALESCE(errores, 0), COALESCE(descartes, 0) FROM puertos_muestras WHERE ts IS NOT NULL AND puerto IS NOT NULL AND in_bps IS NOT NULL AND out_bps IS NOT NULL",
 			sets: "INSERT OR IGNORE INTO port_samples VALUES (?,?,?,?,?,?,?)", columns: 7},
 	} {
@@ -99,6 +101,11 @@ func (i imp) loose() error {
 			if err := f.Scan(p...); err != nil {
 				return err
 			}
+			for _, k := range x.values {
+				if s, ok := v[k].(string); ok {
+					v[k] = compat.Value(s)
+				}
+			}
 			return i.exec(x.table, x.sets, v...)
 		}); err != nil {
 			return fmt.Errorf("%s: %w", x.table, err)
@@ -107,7 +114,7 @@ func (i imp) loose() error {
 	return nil
 }
 
-// metricas: las que aún tienen uso; las demás (p. ej. los picos de PoE viejos) se quedan en el archivo.
+// metrics: the ones still in use (keys renamed as 0.4 does with 0.3's); the rest (e.g. the old PoE peaks) stay in the file.
 func (i imp) metrics() error {
 	var a *metricSegment
 	closeFn := func() error {
@@ -123,6 +130,7 @@ func (i imp) metrics() error {
 		if err := f.Scan(&k, &ts, &v); err != nil {
 			return err
 		}
+		k = compat.Metric(k)
 		c, there := classOf(k)
 		if !there || a != nil && a.keyName == k && ts <= a.until {
 			return nil
@@ -137,7 +145,7 @@ func (i imp) metrics() error {
 		a = &metricSegment{keyName: k, since: ts, until: ts, value: v}
 		return nil
 	}); err != nil {
-		return fmt.Errorf("metricas: %w", err)
+		return fmt.Errorf("metrics: %w", err)
 	}
 	if err := closeFn(); err != nil {
 		return err
@@ -149,6 +157,7 @@ func (i imp) metrics() error {
 		if err := f.Scan(&k, &ts, &mn, &p, &mx); err != nil {
 			return err
 		}
+		k = compat.Metric(k)
 		if _, there := classOf(k); !there {
 			return nil
 		}
@@ -184,7 +193,7 @@ func (i imp) wifi() error {
 		t = &WiFiSegment{Since: ts, Until: ts, Client: c}
 		return nil
 	}); err != nil {
-		return fmt.Errorf("muestras: %w", err)
+		return fmt.Errorf("samples: %w", err)
 	}
 	return closeFn()
 }
@@ -216,7 +225,7 @@ func (i imp) cable() error {
 		t = x
 		return nil
 	}); err != nil {
-		return fmt.Errorf("muestras_cable: %w", err)
+		return fmt.Errorf("cable_samples: %w", err)
 	}
 	return closeFn()
 }

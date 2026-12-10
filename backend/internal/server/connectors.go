@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"tonatiuh/backend/internal/api"
@@ -16,12 +15,12 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// esperaConectores: lo más que se espera al recolector; si no contesta, cada conector es no_se_sabe (ninguna lectura espera a un aparato).
+// connectorsWait: the longest the collector is waited for; if it does not answer, every connector is unknown (no reading waits on a device).
 const connectorsWait = 1500 * time.Millisecond
 
 var severity = map[string]int{"ok": 0, "warning": 1, "down": 2}
 
-// Conectores: la lista cerrada (conectores.yaml) con lo que dice el recolector de cada uno y, si corre, el estado de su fuente peor.
+// Connectors: the closed list (connectors.yaml) with what the collector says of each one and, if it runs, the state of its worst source.
 func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) (api.ConnectorsResponseObject, error) {
 	var said []collector.ConnectorState
 	c, end := context.WithTimeout(ctx, connectorsWait)
@@ -30,7 +29,7 @@ func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) 
 	if err != nil {
 		said = nil
 	}
-	blocks, _, _ := connector.ReadBlocks(s.blocksPath()) // ilegible: como sin bloques; el rearme sale pendiente
+	blocks, _, _ := connector.ReadBlocks(s.blocksPath()) // unreadable: as with no blocks; the reload shows as pending
 	por := map[string]collector.ConnectorState{}
 	for _, d := range said {
 		por[d.ID] = d
@@ -58,7 +57,7 @@ func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) 
 		}
 		t := texts.Texts{}
 		for i := range f.NotKnows {
-			t = t.Con(fmt.Sprint("unknowns.", i), texts.T("connector.unknowns."+strings.ReplaceAll(f.ID, "-", "_")+"."+fmt.Sprint(i)))
+			t = t.Con(fmt.Sprint("unknowns.", i), texts.T("connector.unknowns."+textKey(f.ID)+"."+fmt.Sprint(i)))
 		}
 		x.Texts = inAPI(t)
 		var b *connector.Block
@@ -75,7 +74,7 @@ func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) 
 			case "running":
 				x.LargestKb, x.LargestKbSince = d.LargestKb, d.LargestKbSince
 				worst := -1
-				for i, v := range active { // la fuente switch es la de todos los switches: también sw-<clave>
+				for i, v := range active { // the switch source is every switch's: sw-<key> too
 					if _, sw := reading.SwitchKey(v.ID); (slices.Contains(f.Sources, v.ID) || sw && slices.Contains(f.Sources, reading.Switch)) &&
 						(worst < 0 || severity[v.State] > severity[active[worst].State]) {
 						worst = i
@@ -84,12 +83,12 @@ func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) 
 				if worst >= 0 {
 					x.State, x.Error = api.ConnectorState(active[worst].State), active[worst].Error
 				}
-				if d.Error != "" && (x.State == "ok" || x.State == "unknown") { // corre, pero dejó algo fuera (un switch mal puesto)
+				if d.Error != "" && (x.State == "ok" || x.State == "unknown") { // it runs, but left something out (a misconfigured switch)
 					x.State, x.Error = "warning", &d.Error
 				}
 			}
 		}
-		if de(ctx).ses.Role != sessions.Admin { // like /ajustes/fuentes: addresses and users only for the admin (audit 0.3 N3)
+		if de(ctx).ses.Role != sessions.Admin { // like /settings/sources: addresses and users only for the admin (audit 0.3 N3)
 			x.Error, x.Reload.Error = publicError(x.Error), publicError(x.Reload.Error)
 		}
 		r = append(r, x)
@@ -97,8 +96,8 @@ func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) 
 	return r, nil
 }
 
-// cercaDelTope: los conectores cuya entrega más grande pasa de la mitad de su lecturaKb; así se sabe antes de que se descarte
-// una. Sin el recolector, ninguno.
+// limitNear: the connectors whose largest delivery is over half their readingKb; so it is known before one gets dropped.
+// Without the collector, none.
 func (s *Server) limitNear(ctx context.Context) []reports.Finding {
 	var said []collector.ConnectorState
 	c, end := context.WithTimeout(ctx, connectorsWait)
@@ -113,8 +112,8 @@ func (s *Server) limitNear(ctx context.Context) []reports.Finding {
 			continue
 		}
 		r = append(r, reports.Finding{Level: "review", Rule: "connector_near_limit", Object: d.ID,
-			What:   fmt.Sprintf("La entrega más grande de «%s» fue de %d KB: más de la mitad de su tope (%d KB)", d.ID, *d.LargestKb, f.Limit.ReadingKb),
-			Review: "Subir su lecturaKb en conectores.yaml antes de que se descarte una lectura",
+			What:   fmt.Sprintf("The largest delivery from “%s” was %d KB: over half its cap (%d KB)", d.ID, *d.LargestKb, f.Limit.ReadingKb),
+			Review: "Raise its lecturaKb in conectores.yaml before a reading gets dropped",
 			Texts:  texts.Texts{"what": texts.T("finding.connector_near_limit.what", "connector", d.ID, "kb", *d.LargestKb, "limit", f.Limit.ReadingKb), "review": texts.T("finding.connector_near_limit.review")}})
 	}
 	return r

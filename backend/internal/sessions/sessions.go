@@ -1,4 +1,4 @@
-// Package sesiones lleva usuarios, sesiones y llaves de pared: quién es quién y cuánto dura.
+// Package sessions handles users, sessions and wall keys: who is who and how long it lasts.
 package sessions
 
 import (
@@ -17,11 +17,11 @@ import (
 )
 
 const (
-	NoUse       = 12 * time.Hour      // se cierra si no se usa
-	MaxLife     = 30 * 24 * time.Hour // y en todo caso a los 30 días, salvo la pared
-	touchEvery  = time.Minute         // «última vez» no se escribe más seguido (SD)
+	NoUse       = 12 * time.Hour      // closed if unused
+	MaxLife     = 30 * 24 * time.Hour // and in any case after 30 days, except the wall
+	touchEvery  = time.Minute         // «last» is not written more often than this (SD card)
 	window      = 15 * time.Minute
-	maxSessions = 20 // vivas por cuenta o llave: la más vieja se cierra
+	maxSessions = 20 // live per account or key: the oldest is closed
 )
 
 // Roles.
@@ -31,7 +31,7 @@ const (
 	Wall   = "wall"
 )
 
-// Cuenta de la sesión; vacía si es de una pared.
+// Account returns the session's account; empty for a wall.
 func (s Session) Account() string {
 	if s.userID == nil {
 		return ""
@@ -39,7 +39,7 @@ func (s Session) Account() string {
 	return *s.userID
 }
 
-// Llave de la pared; vacía si es de una cuenta.
+// Key returns the wall's key; empty for an account.
 func (s Session) Key() string {
 	if s.key == nil {
 		return ""
@@ -47,7 +47,7 @@ func (s Session) Key() string {
 	return *s.key
 }
 
-// Preferencias de quien mira.
+// Preferences of whoever is looking.
 type Preferences struct {
 	Theme        string `json:"theme"`
 	Level        string `json:"level"`
@@ -57,29 +57,29 @@ type Preferences struct {
 
 var factoryDefault = Preferences{Theme: "gold", Level: "auto", Language: "en"} // English is the canonical language since 0.3
 
-// Sesion es una sesión válida.
+// Session is a valid session.
 type Session struct {
-	ID, User, Role string // Usuario: nombre de cuenta o «pared: nombre»
+	ID, User, Role string // User: account name or «wall: name»
 	userID, key    *string
 	Expires        time.Time
 	Preferences    Preferences
 }
 
-// Servicio administra cuentas y sesiones sobre operacion.db.
+// Service manages accounts and sessions on the operations database.
 type Service struct {
 	b         *db.Base
 	bit       *auditlog.AuditLog
 	now       func() time.Time
-	byPair    *bound // cuenta + IP
+	byPair    *bound // account + IP
 	byIP      *bound
 	byAccount *bound
-	good      *bound // entradas que sí abrieron sesión, por cuenta o llave (B11)
+	good      *bound // logins that did open a session, per account or key (B11)
 	decoy     string
 }
 
-// Nuevo prepara el servicio.
+// New prepares the service.
 func New(ctx context.Context, b *db.Base, bit *auditlog.AuditLog, now func() time.Time) (*Service, error) {
-	s, err := hash(ctx, "señuelo: gasta el mismo tiempo con una cuenta que no existe")
+	s, err := hash(ctx, "decoy: spends the same time on an account that does not exist")
 	if err != nil {
 		return nil, err
 	}
@@ -90,13 +90,13 @@ func (s *Service) record(ctx context.Context, tx db.Querier, who, since, what, o
 	return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: auditlog.Text(object), OK: ok, Detail: detail})
 }
 
-// Entrar valida usuario y contraseña y abre una sesión. Devuelve el secreto de la cookie.
+// Login checks user and password and opens a session. It returns the cookie's secret.
 func (s *Service) Login(ctx context.Context, user, password, since, device string) (Session, string, error) {
 	account := strings.ToLower(strings.TrimSpace(user))
 	if len(account) > 30 || len(password) > maxKey {
 		account, password = "", ""
 	}
-	if s.good.full(account) { // solo lo llena quien sabe la contraseña: antes de gastar el Argon2
+	if s.good.full(account) { // only someone who knows the password fills it: checked before spending the Argon2
 		return Session{}, "", tooMany()
 	}
 	pair := account + "\x00" + since
@@ -106,8 +106,8 @@ func (s *Service) Login(ctx context.Context, user, password, since, device strin
 	if !s.byIP.take(since) {
 		return Session{}, "", tooMany()
 	}
-	// el tope por cuenta frena a quien prueba desde muchas IP; un aparato desde el que esa cuenta ya entró no lo consume ni lo
-	// sufre (nadie deja fuera al dueño de su propio iPad) y le quedan sus topes por cuenta+IP y por IP
+	// the per-account limit stops whoever tries from many IPs; a device the account already signed in from neither uses it up nor
+	// suffers it (nobody locks the owner out of their own iPad), and it still has its per account+IP and per IP limits
 	known, err := s.known(ctx, account, since)
 	if err != nil {
 		return Session{}, "", err
@@ -125,7 +125,7 @@ func (s *Service) Login(ctx context.Context, user, password, since, device strin
 	if err != nil {
 		return Session{}, "", err
 	}
-	// si quien intenta corta la conexión, el intento se comprueba y queda anotado igual
+	// if whoever tries drops the connection, the attempt is still checked and recorded
 	ctx, end := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer end()
 	good, err := matches(ctx, password, saved)
@@ -134,15 +134,15 @@ func (s *Service) Login(ctx context.Context, user, password, since, device strin
 	}
 	if !good || !exists || !active {
 		who := "unknown"
-		if exists { // un nombre que no existe no se guarda: suele ser la contraseña tecleada en el campo equivocado
+		if exists { // a name that does not exist is not stored: it is often the password typed into the wrong field
 			who = account
 		}
 		if err := s.b.Tx(ctx, func(tx db.Querier) error {
-			return s.record(ctx, tx, who, since, "login", "", false, "usuario o contraseña incorrectos")
+			return s.record(ctx, tx, who, since, "login", "", false, "wrong username or password")
 		}); err != nil {
 			return Session{}, "", err
 		}
-		return Session{}, "", fault.NoSession("credential", "Usuario o contraseña incorrectos").T("error.session.credential")
+		return Session{}, "", fault.NoSession("credential", "Wrong username or password").T("error.session.credential")
 	}
 	s.byPair.forget(pair)
 	s.byIP.ret(since)
@@ -155,7 +155,7 @@ func (s *Service) Login(ctx context.Context, user, password, since, device strin
 	return s.open(ctx, &id, nil, saved, account, since, device)
 }
 
-// EntrarPared abre una sesión de solo lectura con la llave de un aparato.
+// WallLogin opens a read-only session with a device's key.
 func (s *Service) WallLogin(ctx context.Context, key, since, device string) (Session, string, error) {
 	if !s.byIP.take(since) {
 		return Session{}, "", tooMany()
@@ -165,11 +165,11 @@ func (s *Service) WallLogin(ctx context.Context, key, since, device string) (Ses
 	ctx = context.WithoutCancel(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		if err := s.b.Tx(ctx, func(tx db.Querier) error {
-			return s.record(ctx, tx, "unknown", since, "wall login", "", false, "llave desconocida o revocada")
+			return s.record(ctx, tx, "unknown", since, "wall login", "", false, "unknown or revoked key")
 		}); err != nil {
 			return Session{}, "", err
 		}
-		return Session{}, "", fault.NoSession("credential", "Llave desconocida o revocada").T("error.session.key")
+		return Session{}, "", fault.NoSession("credential", "Unknown or revoked key").T("error.session.key")
 	}
 	if err != nil {
 		return Session{}, "", err
@@ -181,7 +181,7 @@ func (s *Service) WallLogin(ctx context.Context, key, since, device string) (Ses
 	return s.open(ctx, nil, &id, "", "wall: "+name, since, device)
 }
 
-// conocido: esa cuenta entró desde esa IP en los últimos 30 días.
+// known reports whether that account signed in from that IP in the last 30 days.
 func (s *Service) known(ctx context.Context, account, since string) (si bool, err error) {
 	err = s.b.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM user_devices a JOIN users u ON u.id = a.user WHERE u.user = ? AND a.since = ? AND a.last > ?)",
 		account, since, s.now().Add(-MaxLife).Unix()).Scan(&si)
@@ -189,10 +189,10 @@ func (s *Service) known(ctx context.Context, account, since string) (si bool, er
 }
 
 func tooMany() error {
-	return fault.TooMany("Demasiados intentos. Espera 15 minutos.").T("error.session.too_many")
+	return fault.TooMany("Too many attempts. Wait 15 minutes.").T("error.session.too_many")
 }
 
-// abrir una sesión, si la contraseña (clave) o la llave siguen valiendo: pudieron cambiar mientras se comprobaban.
+// open opens a session, if the password (keyName) or the key still hold: they may have changed while being checked.
 func (s *Service) open(ctx context.Context, user, key *string, keyName, who, since, device string) (Session, string, error) {
 	secret, h := newSecret()
 	t := s.now().Unix()
@@ -206,7 +206,7 @@ func (s *Service) open(ctx context.Context, user, key *string, keyName, who, sin
 			return err
 		}
 		if !ok {
-			return fault.NoSession("credential", "Usuario o contraseña incorrectos").T("error.session.credential")
+			return fault.NoSession("credential", "Wrong username or password").T("error.session.credential")
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?)", ids.New(), h, user, key, since, trim(device, 200), t, t); err != nil {
 			return err
@@ -251,12 +251,12 @@ func trim(t string, n int) string {
 	return t
 }
 
-// Validar devuelve la sesión del secreto, o un 401. Alarga «última vez».
+// Validate returns the secret's session, or a 401. It extends «last».
 func (s *Service) Validate(ctx context.Context, secret string) (Session, error) {
 	return s.validate(ctx, secret, true)
 }
 
-// Mirar es Validar sin contar como uso.
+// Watch is Validate without counting as use.
 func (s *Service) Watch(ctx context.Context, secret string) (Session, error) {
 	return s.validate(ctx, secret, false)
 }
@@ -280,7 +280,7 @@ func (s *Service) validate(ctx context.Context, secret string, use bool) (Sessio
 	t := s.now()
 	limit := time.Unix(start, 0).Add(MaxLife)
 	ses.Expires = time.Unix(last, 0).Add(NoUse)
-	if ses.key == nil && limit.Before(ses.Expires) { // la pared no tiene vida máxima: se cierra al revocar su llave o sin uso
+	if ses.key == nil && limit.Before(ses.Expires) { // the wall has no maximum life: it closes when its key is revoked or unused
 		ses.Expires = limit
 	}
 	if !t.Before(ses.Expires) || (ses.userID != nil && !active.Bool) || revoked.Valid {
@@ -307,7 +307,7 @@ func (s *Service) validate(ctx context.Context, secret string, use bool) (Sessio
 }
 
 func noSession() error {
-	return fault.NoSession("no_session", "Entra primero").T("error.session.login")
+	return fault.NoSession("no_session", "Sign in first").T("error.session.login")
 }
 
 func readPreferences(t string) Preferences {
@@ -320,7 +320,7 @@ func readPreferences(t string) Preferences {
 	return p
 }
 
-// Salir cierra la sesión.
+// Logout closes the session.
 func (s *Service) Logout(ctx context.Context, ses Session, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE id = ?", ses.ID); err != nil {
@@ -330,14 +330,14 @@ func (s *Service) Logout(ctx context.Context, ses Session, since string) error {
 	})
 }
 
-// GuardarPreferencias guarda las de la propia cuenta o pared.
+// SavePreferences saves those of the own account or wall.
 func (s *Service) SavePreferences(ctx context.Context, ses Session, p Preferences) (Preferences, error) {
 	err := s.b.Tx(ctx, func(tx db.Querier) error {
 		table, id := "users", ses.userID
 		if ses.key != nil {
 			table, id = "wall_keys", ses.key
 		}
-		if p.Language == "" { // sin decirlo no cambia; se lee aquí: otra pantalla pudo cambiarlo
+		if p.Language == "" { // unchanged unless given; read here: another screen may have changed it
 			var before string
 			if err := tx.QueryRowContext(ctx, "SELECT preferences FROM "+table+" WHERE id = ?", *id).Scan(&before); err != nil {
 				return err
@@ -354,13 +354,13 @@ func (s *Service) SavePreferences(ctx context.Context, ses Session, p Preference
 	return p, err
 }
 
-// Abierta es una sesión en la lista del administrador.
+// Open is a session in the administrator's list.
 type Open struct {
 	ID, User, Since, Device string
 	Start, Last             time.Time
 }
 
-// Abiertas lista las sesiones vigentes.
+// Open lists the current sessions.
 func (s *Service) Open(ctx context.Context) ([]Open, error) {
 	t := s.now()
 	rows, err := s.b.Reads().QueryContext(ctx, `SELECT s.id, COALESCE(u.user, 'wall: ' || l.name), s.since, s.device, s.start, s.last
@@ -383,7 +383,7 @@ func (s *Service) Open(ctx context.Context) ([]Open, error) {
 	return r, rows.Err()
 }
 
-// Cerrar revoca una sesión.
+// Close revokes a session.
 func (s *Service) Close(ctx context.Context, id, who, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
 		if err := one(tx.ExecContext(ctx, "DELETE FROM sessions WHERE id = ?", id)); err != nil {
@@ -393,7 +393,7 @@ func (s *Service) Close(ctx context.Context, id, who, since string) error {
 	})
 }
 
-// Podar borra las sesiones vencidas.
+// Prune deletes expired sessions.
 func (s *Service) Prune(ctx context.Context) error {
 	t := s.now()
 	return s.b.Tx(ctx, func(tx db.Querier) error {
@@ -410,7 +410,7 @@ func one(r sql.Result, err error) error {
 		return err
 	}
 	if n, err := r.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, fault.NotFound("No existe").T("error.request.not_found"))
+		return errors.Join(err, fault.NotFound("Not found").T("error.request.not_found"))
 	}
 	return nil
 }

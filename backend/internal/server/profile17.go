@@ -15,9 +15,9 @@ import (
 	"tonatiuh/backend/internal/wifi"
 )
 
-const minDisconnection = 10 * 60 // s: menos que esto es un iPhone que durmió su Wi-Fi, no una desconexión
+const minDisconnection = 10 * 60 // s: less than this is an iPhone that put its Wi-Fi to sleep, not a disconnection
 
-// FichaWifi: como el «Client Details» del 9800. La pared, lo mínimo: sin IP, VLAN, autenticación ni historia.
+// WifiClientDetail: like the 9800's «Client Details». The wall gets the minimum: no IP, VLAN, authentication or history.
 func (s *Server) WifiClientDetail(ctx context.Context, q api.WifiClientDetailRequestObject) (api.WifiClientDetailResponseObject, error) {
 	mac := reading.MAC(q.Mac)
 	wall := de(ctx).ses.Role == sessions.Wall
@@ -42,14 +42,14 @@ func (s *Server) WifiClientDetail(ctx context.Context, q api.WifiClientDetailReq
 			for _, m := range p.MACs {
 				if m.MAC == mac && p.Neighbor == nil {
 					seen, r.Connection = true, api.WifiClientDetailConnectionCable
-					if s.rawWhere(mac, "switch "+p.Port, now.Unix()) == viaTplink { // detrás del TP-Link: nunca «cable»
+					if s.rawWhere(mac, "switch "+p.Port, now.Unix()) == viaTplink { // behind the TP-Link: never «cable»
 						r.Connection = api.WifiClientDetailConnectionTplink
 					}
 				}
 			}
 		}
 	}
-	r.Blockable = r.Connection == api.WifiClientDetailConnectionWifi // Solo lo del controlador se bloquea
+	r.Blockable = r.Connection == api.WifiClientDetailConnectionWifi // Only what the controller sees can be blocked
 	if !wall {
 		h, err := s.wifiHistory(ctx, mac, now, int64(o(q.Params.Hours, 24))*3600, r.Connection != api.WifiClientDetailConnectionNone)
 		if err != nil {
@@ -58,7 +58,7 @@ func (s *Server) WifiClientDetail(ctx context.Context, q api.WifiClientDetailReq
 		r.History, seen = h, seen || len(h.Signal) > 0
 	}
 	if _, there := s.Series.SeenAll()[mac]; !seen && !there {
-		return nil, fault.NotFound("No se ha visto esa MAC").T("error.wifi.not_seen")
+		return nil, fault.NotFound("That MAC hasn't been seen").T("error.wifi.not_seen")
 	}
 	return api.WifiClientDetail200JSONResponse(r), nil
 }
@@ -72,7 +72,7 @@ func clientOf(l []reading.Client, mac string) (reading.Client, bool) {
 	return reading.Client{}, false
 }
 
-// estadoWifi: lo de la última lectura del controlador, con la calidad y desde cuándo está conectado sin cortes.
+// wifiState: what the controller's last reading says, with the quality and since when it has been connected without breaks.
 func (s *Server) wifiState(ctx context.Context, c reading.Client, now time.Time, wall bool) *api.WifiState {
 	e := &api.WifiState{Ap: c.AP, Ssid: text(c.SSID), Channel: measured(c.Channel), Snr: measured(c.SNR), Mbps: mbps(c.Mbps), Streams: c.Streams}
 	if b := api.WifiStateBand(c.KnownBand()); b != "" {
@@ -101,7 +101,7 @@ func (s *Server) wifiState(ctx context.Context, c reading.Client, now time.Time,
 	e.Quality.Level, e.Quality.ByRssi, e.Quality.BySnr = (*api.WifiQualityLevel)(q(wifi.Worst(byRssi, bySnr))), (*api.WifiQualityByRssi)(q(byRssi)), (*api.WifiQualityBySnr)(q(bySnr))
 	if tr, err := s.Series.FromClient(ctx, c.MAC, now.Add(-30*24*time.Hour).Unix(), now.Unix()+1); err == nil && len(tr) > 0 {
 		d := tr[len(tr)-1].Since
-		for i := len(tr) - 1; i > 0 && tr[i].Since-tr[i-1].Until <= minDisconnection; i-- { // sin cortes: cambiar de AP no es desconectarse
+		for i := len(tr) - 1; i > 0 && tr[i].Since-tr[i-1].Until <= minDisconnection; i-- { // without breaks: changing AP is not disconnecting
 			d = tr[i-1].Since
 		}
 		e.ConnectedSince = pDate(&d)
@@ -111,7 +111,7 @@ func (s *Server) wifiState(ctx context.Context, c reading.Client, now time.Time,
 	return e
 }
 
-// estadoTplink: «ahora» de uno que solo ve el TP-Link, de lo que él dice; sin señal, canal ni calidad. Nulo si va por cable.
+// tplinkState: «now» of one only the TP-Link sees, from what it says; no signal, channel or quality. Nil if it is wired.
 func tplinkState(c reading.TplinkClient, wasRead time.Time, wall bool) *api.WifiState {
 	x, es := c.Client(wasRead)
 	if !es {
@@ -127,9 +127,9 @@ func tplinkState(c reading.TplinkClient, wasRead time.Time, wall bool) *api.Wifi
 	return r
 }
 
-// clienteTplinkFicha: lo que dice el TP-Link; su firmware no da la señal.
+// tokenTplinkClient: what the TP-Link says; its firmware doesn't give the signal.
 func tokenTplinkClient(c reading.TplinkClient, wasRead time.Time, wall bool) *api.TplinkClient {
-	r := &api.TplinkClient{Name: text(c.Name), Wired: c.Wired, Guest: c.Guest, Read: wasRead.UTC(), Note: text("El TP-Link no da la señal"),
+	r := &api.TplinkClient{Name: text(c.Name), Wired: c.Wired, Guest: c.Guest, Read: wasRead.UTC(), Note: text("The TP-Link doesn't report the signal"),
 		Texts: inAPI(texts.Texts{"note": texts.T("tplink.no_signal")})}
 	if !wall {
 		r.Ip = text(c.IP)
@@ -148,9 +148,9 @@ func tokenTplinkClient(c reading.TplinkClient, wasRead time.Time, wall bool) *ap
 	return r
 }
 
-// historiaWifi en [ahora-rango, ahora]: cambios de AP, desconexiones (no se vio con el controlador midiendo), huecos y la señal. También
-// la desconexión que ya venía de antes del rango (si se había visto antes: uno nuevo no estaba desconectado) y la que sigue abierta
-// (no está ahora con el controlador), que termina en ahora.
+// wifiHistory in [now-span, now]: AP changes, disconnections (not seen while the controller was measuring), gaps and the signal. Also
+// the disconnection that came from before the span (if it had been seen before: a new one wasn't disconnected) and the one still open
+// (not with the controller now), which ends now.
 func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, span int64, connected bool) (*api.WifiHistory, error) {
 	end := now.Unix() + 1
 	ini := end - span
@@ -162,7 +162,7 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 	if err != nil {
 		return nil, err
 	}
-	// Los huecos de su fuente: los del controlador si anduvo por él (o no se sabe), los del TP-Link si anduvo por el TP-Link
+	// The gaps of its source: the controller's if it went through it (or it's unknown), the TP-Link's if it went through the TP-Link
 	all := append(slices.Clone(before), tr...)
 	fromTplink := slices.ContainsFunc(all, func(t series.WiFiSegment) bool { return t.AP == reading.APTplink })
 	var gaps [][2]int64
@@ -182,7 +182,7 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 	for _, x := range gaps {
 		h["gaps"] = append(h["gaps"].([]any), map[string]any{"since": date(x[0]), "until": date(x[1])})
 	}
-	measured := func(a, z int64) (r [][2]int64) { // el corte, sin lo que el controlador no midió
+	measured := func(a, z int64) (r [][2]int64) { // the break, without what the controller didn't measure
 		for _, x := range gaps {
 			if x[1] <= a || x[0] >= z {
 				continue
@@ -197,7 +197,7 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 		}
 		return r
 	}
-	// el mínimo es el ritmo de la fuente: 10 min con el controlador; el del TP-Link si de un lado o del otro estaba en él
+	// the minimum is the source's pace: 10 min with the controller; the TP-Link's if on either side it was on it
 	minimum := func(aps ...string) int64 {
 		if slices.Contains(aps, reading.APTplink) {
 			return series.TplinkGap
@@ -215,7 +215,7 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 			}
 		}
 	}
-	if len(before) > 0 && (len(tr) > 0 || !connected) { // venía desconectado de antes del rango
+	if len(before) > 0 && (len(tr) > 0 || !connected) { // it was disconnected since before the span
 		z := end
 		if len(tr) > 0 {
 			z = tr[0].Since
@@ -240,18 +240,18 @@ func (s *Server) wifiHistory(ctx context.Context, mac string, now time.Time, spa
 		}
 		a := tr[i-1]
 		if a.AP != t.AP {
-			h["apChanges"] = append(h["apChanges"].([]any), map[string]any{"when": date(t.Since), "de": a.AP, "a": t.AP})
+			h["apChanges"] = append(h["apChanges"].([]any), map[string]any{"when": date(t.Since), "from": a.AP, "to": t.AP})
 		}
 		disconnections(a.Until+series.EveryReading, t.Since, minimum(a.AP, t.AP))
 	}
-	if len(tr) > 0 && !connected { // se fue y no ha vuelto
+	if len(tr) > 0 && !connected { // it left and hasn't come back
 		disconnections(tr[len(tr)-1].Until+series.EveryReading, end, minimum(tr[len(tr)-1].AP))
 	}
 	r, err := pass[api.WifiHistory](h)
 	return &r, err
 }
 
-// unirHuecos: ordenados y sin encimarse.
+// joinGaps: sorted and not overlapping.
 func joinGaps(h [][2]int64) [][2]int64 {
 	slices.SortFunc(h, func(a, b [2]int64) int { return cmp.Compare(a[0], b[0]) })
 	var r [][2]int64

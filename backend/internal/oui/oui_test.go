@@ -24,7 +24,7 @@ func TestVendor(t *testing.T) {
 	}
 }
 
-// B6: una inundación de MACs con prefijos distintos no puede tener la lista abierta y recorrida bajo candado para cada una.
+// B6: a flood of MACs with different prefixes cannot keep the list open and walked under the lock for each one.
 func TestFewSearchesByMinute(t *testing.T) {
 	r := filepath.Join(t.TempDir(), "oui.txt")
 	os.WriteFile(r, []byte("OUI\n00-00-5E   (hex)\t\tFabricante Ejemplo\n"), 0o644)
@@ -35,10 +35,10 @@ func TestFewSearchesByMinute(t *testing.T) {
 		l.Vendor(fmt.Sprintf("00:%02x:%02x:00:00:01", i/256, i%256))
 	}
 	if f := l.Vendor("00:00:5e:00:53:01"); f != "" {
-		t.Fatal("siguió buscando sin tope:", f)
+		t.Fatal("kept searching without a cap:", f)
 	}
 	now = now.Add(time.Minute)
 	if f := l.Vendor("00:00:5e:00:53:01"); f != "Fabricante Ejemplo" {
-		t.Fatal("lo que no se buscó no se recuerda como vacío:", f)
+		t.Fatal("what was not searched is not remembered as empty:", f)
 	}
 }

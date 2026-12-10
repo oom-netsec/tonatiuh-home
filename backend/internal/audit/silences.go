@@ -11,29 +11,29 @@ import (
 	"tonatiuh/backend/internal/fault"
 )
 
-// Silencio de un hallazgo: no lo borra, deja de contar.
+// Silence silences a finding: it does not delete it, it stops counting.
 type Silence struct {
 	Reason      string    `json:"reason"`
 	Who         string    `json:"who"`
 	When        time.Time `json:"when"`
-	Fingerprint string    `json:"fingerprint"` // de los renglones que se silenciaron
+	Fingerprint string    `json:"fingerprint"` // of the lines that were silenced
 }
 
-// Silencios guardados en ajustes: sin tabla nueva, volver a la versión anterior no exige reponer datos.
+// Silences are stored in settings: with no new table, going back to the previous version needs no data restore.
 type Silences struct {
 	b   *db.Base
 	bit *auditlog.AuditLog
 	now func() time.Time
 }
 
-// NuevosSilencios en la base de operación.
+// NewSilences returns the silences in the operations database.
 func NewSilences(b *db.Base, bit *auditlog.AuditLog, now func() time.Time) *Silences {
 	return &Silences{b, bit, now}
 }
 
 func keyName(device, id string) string { return "silence " + device + " " + id }
 
-// De un equipo, por hallazgo.
+// From returns a device's silences, by finding.
 func (s *Silences) From(ctx context.Context, device string) (map[string]Silence, error) {
 	pre := keyName(device, "")
 	f, err := s.b.Reads().QueryContext(ctx, "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?", len(pre), pre)
@@ -56,7 +56,7 @@ func (s *Silences) From(ctx context.Context, device string) (map[string]Silence,
 	return r, f.Err()
 }
 
-// Poner uno, con su motivo. Quien llama ya vio que el hallazgo existe.
+// Set sets one, with its reason. The caller already checked that the finding exists.
 func (s *Silences) Set(ctx context.Context, device, id, fingerprint, reason, who, since string) error {
 	j, err := json.Marshal(Silence{reason, who, s.now().UTC(), fingerprint})
 	if err != nil {
@@ -70,7 +70,7 @@ func (s *Silences) Set(ctx context.Context, device, id, fingerprint, reason, who
 	})
 }
 
-// Quitar uno.
+// Remove removes one.
 func (s *Silences) Remove(ctx context.Context, device, id, who, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
 		r, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", keyName(device, id))
@@ -80,19 +80,19 @@ func (s *Silences) Remove(ctx context.Context, device, id, who, since string) er
 		if n, err := r.RowsAffected(); err != nil {
 			return err
 		} else if n == 0 {
-			return fault.NotFound("Ese hallazgo no existe").T("error.audit.not_found")
+			return fault.NotFound("That finding does not exist").T("error.audit.not_found")
 		}
 		return s.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: "audit: unsilence", Object: auditlog.Text(device + " " + id), OK: true})
 	})
 }
 
-// Silenciado: un silencio con su equipo y su hallazgo (exportar e importar).
+// Silenced is a silence with its device and its finding (export and import).
 type Silenced struct {
 	Device, Finding string
 	Silence
 }
 
-// Todos, de todos los equipos, en orden. Sin c, lo guardado.
+// All returns every silence of every device, in order. Without c, what is stored.
 func (s *Silences) All(ctx context.Context, c db.Querier) ([]Silenced, error) {
 	pre := "silence "
 	if c == nil {
@@ -119,7 +119,7 @@ func (s *Silences) All(ctx context.Context, c db.Querier) ([]Silenced, error) {
 	return r, f.Err()
 }
 
-// PonerEn y QuitarEn: dentro de una transacción de quien llama, sin asiento (lo anota quien importa).
+// SetIn and RemoveIn: inside the caller's transaction, without an audit entry (the importer records it).
 func (s *Silences) SetIn(ctx context.Context, tx db.Querier, x Silenced) error {
 	j, err := json.Marshal(x.Silence)
 	if err == nil {

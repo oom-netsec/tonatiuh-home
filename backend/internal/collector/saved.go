@@ -14,17 +14,17 @@ import (
 	"tonatiuh/backend/internal/logging"
 )
 
-// 0.2: los secretos de los bloques de lectura, que manda el núcleo. Cifrados (AES-256-GCM) en el almacén; la llave va en su propio
-// archivo para que una copia del almacén sin ella no los enseñe.
-// Decidido para 0.2: la llave va en el mismo almacén (y en el respaldo, para que restaurar funcione); no protege de quien lee el disco entero.
+// 0.2: the secrets of the reading blocks, sent by the core. Encrypted (AES-256-GCM) in the store; the key goes in its own
+// file so that a copy of the store without it does not reveal them.
+// Decided for 0.2: the key goes in the same store (and in the backup, so that restoring works); it does not protect against someone who reads the whole disk.
 const (
 	SavedFile = "connector-secrets"
 	KeyFile   = "connector-secrets.key"
 )
 
-var saving sync.Mutex // un cambio a la vez (leer, mezclar, escribir)
+var saving sync.Mutex // one change at a time (read, merge, write)
 
-// Guardados en esa carpeta (el almacén).
+// Saved secrets in that folder (the store).
 type Saved struct{ Folder string }
 
 func (g Saved) key(create bool) ([]byte, error) {
@@ -36,14 +36,14 @@ func (g Saved) key(create bool) ([]byte, error) {
 		err = write600(r, k)
 	}
 	if err == nil && len(k) != 32 {
-		err = errors.New("la llave de los secretos no mide 32 bytes")
+		err = errors.New("the secrets key is not 32 bytes long")
 	}
 	return k, err
 }
 
 func write600(rpath string, d []byte) error { return atomic.Write(rpath, d, 0o600) } // all or nothing (audit 0.3 E2)
 
-// leer lo guardado: nombre → valor; nil, quitado (tapa al del archivo de secretos de antes).
+// read what is saved: name → value; nil, removed (it hides the one in the old secrets file).
 func (g Saved) read() (map[string]*string, error) {
 	c, err := os.ReadFile(filepath.Join(g.Folder, SavedFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -59,17 +59,17 @@ func (g Saved) read() (map[string]*string, error) {
 	a, _ := aes.NewCipher(k)
 	gcm, _ := cipher.NewGCM(a)
 	if len(c) < gcm.NonceSize() {
-		return nil, errors.New("los secretos guardados están cortados")
+		return nil, errors.New("the saved secrets are truncated")
 	}
 	d, err := gcm.Open(nil, c[:gcm.NonceSize()], c[gcm.NonceSize():], []byte(SavedFile))
 	if err != nil {
-		return nil, errors.New("los secretos guardados no se pueden descifrar con su llave")
+		return nil, errors.New("the saved secrets can't be decrypted with their key")
 	}
 	r := map[string]*string{}
 	return r, json.Unmarshal(d, &r)
 }
 
-// Cambiar: un texto pone, nil quita; lo que no viene se queda.
+// Change: a text sets, nil removes; what is not given stays.
 func (g Saved) Change(c map[string]*string) error {
 	saving.Lock()
 	defer saving.Unlock()
@@ -92,7 +92,7 @@ func (g Saved) Change(c map[string]*string) error {
 	return write600(filepath.Join(g.Folder, SavedFile), gcm.Seal(nonce, nonce, d, []byte(SavedFile)))
 }
 
-// Juntar los del archivo de secretos (de la instalación o de antes de 0.2) con los guardados encima.
+// Merge the secrets file's ones (from the installation or from before 0.2) with the saved ones on top.
 func (g Saved) Merge(file map[string]logging.Secret) (map[string]logging.Secret, error) {
 	r := make(map[string]logging.Secret, len(file))
 	for n, v := range file {

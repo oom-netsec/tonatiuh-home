@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -19,11 +18,11 @@ import (
 )
 
 const (
-	maxLine   = 256 << 10 // un mensaje de 8 KB, escapado y repetido, no llega a 100 KB
+	maxLine   = 256 << 10 // an 8 KB message, escaped and repeated, stays under 100 KB
 	maxMemory = 8 << 20
 )
 
-// equipos con carpeta.
+// devices that have a folder.
 func devices(folder string) ([]string, error) {
 	d, err := os.ReadDir(folder)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -38,7 +37,7 @@ func devices(folder string) ([]string, error) {
 	return r, err
 }
 
-// abrir el día de un equipo, comprimido o no; nulo si no hay.
+// open a device's day, compressed or not; nil if there is none.
 func open(folder, device, date string) (io.ReadCloser, error) {
 	rpath := filepath.Join(folder, device, date[:7], date+".jsonl")
 	f, err := os.Open(rpath)
@@ -48,7 +47,7 @@ func open(folder, device, date string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := os.Open(rpath + ".zst") // pueden convivir: un día que siguió después de comprimirse
+	c, err := os.Open(rpath + ".zst") // both can exist: a day that went on after being compressed
 	if errors.Is(err, fs.ErrNotExist) {
 		if f == nil {
 			return nil, nil
@@ -83,7 +82,7 @@ type day struct {
 
 func (d day) Close() error { d.z.Close(); return errors.Join(d.c.Close(), closeYes(d.f)) }
 
-// lineas de un día. Un renglón más largo de lo posible se salta y se cuenta; no esconde a los demás.
+// lines of a day. A line longer than possible is skipped and counted; it does not hide the rest.
 func lines(ctx context.Context, r io.Reader, f func([]byte)) (long int, err error) {
 	b := bufio.NewReaderSize(r, maxLine)
 	for n := 0; ; n++ {
@@ -102,7 +101,7 @@ func lines(ctx context.Context, r io.Reader, f func([]byte)) (long int, err erro
 			f(bytes.TrimRight(l, "\n"))
 		}
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			return long, nil // un archivo a medias: vale lo leído
+			return long, nil // a half-written file: what was read counts
 		}
 		if err != nil {
 			return long, err
@@ -110,7 +109,7 @@ func lines(ctx context.Context, r io.Reader, f func([]byte)) (long int, err erro
 	}
 }
 
-// Entre devuelve los mensajes entre dos instantes cuya línea trae alguno de los patrones, en orden.
+// Between returns the messages between two instants whose line holds any of the patterns, in order.
 func Between(ctx context.Context, folder string, since, until time.Time, patterns ...string) ([]Message, error) {
 	eq, err := devices(folder)
 	if err != nil {
@@ -131,11 +130,10 @@ func Between(ctx context.Context, folder string, since, until time.Time, pattern
 				continue
 			}
 			_, err = lines(ctx, f, func(l []byte) {
-				if !slices.ContainsFunc(p, func(x []byte) bool { return bytes.Contains(l, x) }) { // casi todo es ruido: se descarta sin interpretar
+				if !slices.ContainsFunc(p, func(x []byte) bool { return bytes.Contains(l, x) }) { // almost everything is noise: dropped without parsing
 					return
 				}
-				var m Message
-				if json.Unmarshal(l, &m) == nil {
+				if m, err := decode(l); err == nil {
 					if t := m.When(); !t.Before(since) && !t.After(until) {
 						r = append(r, m)
 					}
@@ -150,17 +148,17 @@ func Between(ctx context.Context, folder string, since, until time.Time, pattern
 	return r, nil
 }
 
-// Pedido de Recientes.
+// Request is a request for Recent.
 type Request struct {
 	Sender string
 	MaxSev int
 	Before time.Time // cursor
-	Skips  int       // cuántos con ese mismo instante ya se entregaron
+	Skips  int       // how many with that same instant were already delivered
 	Limit  int
-	Days   int // cuántos se buscan en esta vuelta
+	Days   int // how many are searched in this round
 }
 
-// Recientes devuelve los mensajes del más nuevo al más viejo. Si no se llenó, sigue dice desde cuándo continuar (cero = ya no hay más).
+// Recent returns the messages from newest to oldest. If the page was not filled, continues says where to go on from (zero = there is no more).
 func Recent(ctx context.Context, folder string, now time.Time, p Request) (r []Message, continues time.Time, err error) {
 	eq, err := devices(folder)
 	if err != nil {
@@ -175,7 +173,7 @@ func Recent(ctx context.Context, folder string, now time.Time, p Request) (r []M
 		since = now
 	}
 	background := now.AddDate(0, 0, -days)
-	for i := range p.Days { // día por día hacia atrás: normalmente basta con el primero
+	for i := range p.Days { // day by day backwards: usually the first is enough
 		d := since.AddDate(0, 0, -i)
 		if d.Before(background) {
 			break
@@ -193,10 +191,9 @@ func Recent(ctx context.Context, folder string, now time.Time, p Request) (r []M
 				continue
 			}
 			_, err = lines(ctx, f, func(l []byte) {
-				var m Message
-				if json.Unmarshal(l, &m) == nil && m.Severity <= p.MaxSev && !m.When().After(p.Before) {
+				if m, err := decode(l); err == nil && m.Severity <= p.MaxSev && !m.When().After(p.Before) {
 					del = append(del, m)
-					if len(del) >= 4*(p.Limit+p.Skips)+1000 { // memoria acotada: se queda con lo más nuevo
+					if len(del) >= 4*(p.Limit+p.Skips)+1000 { // bounded memory: keeps the newest
 						del = last(del, p.Limit+p.Skips)
 					}
 				}
@@ -210,7 +207,7 @@ func Recent(ctx context.Context, folder string, now time.Time, p Request) (r []M
 			break
 		}
 	}
-	if len(r) < p.Limit+p.Skips { // no se llenó con estos días: se sigue en el anterior
+	if len(r) < p.Limit+p.Skips { // not filled by these days: go on with the previous one
 		a, m, d := since.AddDate(0, 0, -p.Days).Date()
 		if f := time.Date(a, m, d, 23, 59, 59, 999_999_999, now.Location()); f.After(background) {
 			continues = f

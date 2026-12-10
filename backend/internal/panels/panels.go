@@ -1,5 +1,5 @@
-// Package paneles guarda los paneles y escenas de cada cuenta, y cuál enseña cada pared. Van en ajustes: sin tabla nueva, volver a la versión anterior no
-// exige reponer datos. Se valida la forma, no que exista lo que nombran.
+// Package panels stores each account's panels and scenes, and which one each wall shows. They live in settings: with no new table, going back
+// to the previous version needs no data restore. The shape is validated, not that what they name exists.
 package panels
 
 import (
@@ -15,14 +15,14 @@ import (
 	"tonatiuh/backend/internal/ids"
 )
 
-// Topes de una cuenta.
+// Limits per account.
 const (
 	MaxPanels = 12
 	MaxPieces = 24
 	MaxBytes  = 64 << 10
 )
 
-// Pieza de un panel. Los topes de texto y listas los pone el contrato.
+// Piece is a piece of a panel. The contract sets the limits on text and lists.
 type Piece struct {
 	ID      string   `json:"id"`
 	Type    string   `json:"type"`
@@ -38,14 +38,14 @@ type Piece struct {
 	People  []string `json:"people,omitempty"`
 }
 
-// Escena: lo que un panel cambia en su pantalla mientras está abierto.
+// Scene is what a panel changes on its screen while it is open.
 type Scene struct {
 	Theme   *string  `json:"theme"`
 	Cameras []string `json:"cameras"`
 	Icon    string   `json:"icon"`
 }
 
-// Panel de una cuenta.
+// Panel is an account's panel.
 type Panel struct {
 	ID       string  `json:"id"`
 	Revision int     `json:"revision"`
@@ -54,26 +54,26 @@ type Panel struct {
 	Scene    *Scene  `json:"scene"`
 }
 
-// Juego de una cuenta, en su orden.
+// Set is an account's set, in its order.
 type Set struct {
 	Panels []Panel `json:"panels"`
 	Opens  *string `json:"opens"`
 }
 
-// Paneles guardados.
+// Panels are the stored panels.
 type Panels struct {
 	b   *db.Base
 	bit *auditlog.AuditLog
-	// Avisar a las sesiones de una cuenta y a las paredes que enseñan algo suyo.
+	// Notify tells an account's sessions and the walls that show something of it.
 	Notify func(user string, walls []string, panel string, revision int)
 }
 
-// Nuevos paneles en la base de operación.
+// New returns the panels in the operations database.
 func New(b *db.Base, bit *auditlog.AuditLog) *Panels {
 	return &Panels{b: b, bit: bit, Notify: func(string, []string, string, int) {}}
 }
 
-func notFound() error { return fault.NotFound("Ese panel no existe").T("error.panel.not_found") }
+func notFound() error { return fault.NotFound("That panel does not exist").T("error.panel.not_found") }
 
 func read(ctx context.Context, c db.Querier, user string) (j Set, err error) {
 	j.Panels = []Panel{}
@@ -88,12 +88,12 @@ func read(ctx context.Context, c db.Querier, user string) (j Set, err error) {
 	return j, err
 }
 
-// De una cuenta.
+// From returns an account's set.
 func (p *Panels) From(ctx context.Context, user string) (Set, error) {
 	return read(ctx, p.b.Reads(), user)
 }
 
-// cambiar el juego de una cuenta en una transacción.
+// change changes an account's set in a transaction.
 func (p *Panels) change(ctx context.Context, user string, f func(*Set) error) (j Set, err error) {
 	err = p.b.Tx(ctx, func(tx db.Querier) error {
 		if j, err = read(ctx, tx, user); err != nil {
@@ -107,7 +107,7 @@ func (p *Panels) change(ctx context.Context, user string, f func(*Set) error) (j
 			return err
 		}
 		if len(d) > MaxBytes {
-			return fault.Invalid("large", "Tus paneles pasan de %d KB", MaxBytes>>10).T("error.panel.large", "n", MaxBytes>>10)
+			return fault.Invalid("large", "Your panels are over %d KB", MaxBytes>>10).T("error.panel.large", "n", MaxBytes>>10)
 		}
 		_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", "panels "+user, string(d))
 		return err
@@ -120,7 +120,7 @@ func (p *Panels) notify(ctx context.Context, user, panel string, revision int) {
 	p.Notify(user, l, panel, revision)
 }
 
-// campos que pide (true) o admite (false) cada tipo de pieza.
+// fields each piece type requires (true) or allows (false).
 var fields = map[string]map[string]bool{"cameras": {"cameras": true}, "floorPlan": {"floor": false}, "presence": {"people": false}, "internet": {}, "states": {"devices": false}, "number": {"metric": true},
 	"chart": {"metric": true, "hours": true}, "port": {"port": true}, "print": {}, "serve": {}}
 
@@ -128,7 +128,7 @@ func validate(x Panel) error {
 	views := map[string]bool{}
 	for _, y := range x.Pieces {
 		if views[y.ID] {
-			return fault.Invalid("piece", "Hay dos piezas %s", y.ID).T("error.panel.repeated", "piece", y.ID)
+			return fault.Invalid("piece", "There are two pieces %s", y.ID).T("error.panel.repeated", "piece", y.ID)
 		}
 		views[y.ID] = true
 		c, known := fields[y.Type]
@@ -139,13 +139,13 @@ func validate(x Panel) error {
 			bad = bad || there && !admits || asks && !there
 		}
 		if bad {
-			return fault.Invalid("piece", "A la pieza %s le falta o le sobra algo", y.ID).T("error.panel.piece", "piece", y.ID)
+			return fault.Invalid("piece", "Piece %s is missing something or has something extra", y.ID).T("error.panel.piece", "piece", y.ID)
 		}
 	}
 	return nil
 }
 
-// Crear uno, al final.
+// Create creates one, at the end.
 func (p *Panels) Create(ctx context.Context, user string, x Panel) (Panel, error) {
 	if err := validate(x); err != nil {
 		return x, err
@@ -153,7 +153,7 @@ func (p *Panels) Create(ctx context.Context, user string, x Panel) (Panel, error
 	x.ID, x.Revision = ids.New(), 1
 	_, err := p.change(ctx, user, func(j *Set) error {
 		if len(j.Panels) >= MaxPanels {
-			return fault.Conflict("limit", "A lo más %d paneles", MaxPanels).T("error.panel.limit", "n", MaxPanels)
+			return fault.Conflict("limit", "At most %d panels", MaxPanels).T("error.panel.limit", "n", MaxPanels)
 		}
 		j.Panels = append(j.Panels, x)
 		return nil
@@ -164,12 +164,12 @@ func (p *Panels) Create(ctx context.Context, user string, x Panel) (Panel, error
 	return x, err
 }
 
-// ErrRevision con lo que hay ahora.
+// ErrRevision carries what there is now.
 type ErrRevision struct{ Current Panel }
 
 func (ErrRevision) Error() string { return "revision" }
 
-// Guardar uno suyo, si nadie lo guardó antes.
+// Save saves one of the user's, unless someone saved it first.
 func (p *Panels) Save(ctx context.Context, user string, x Panel) (Panel, error) {
 	if err := validate(x); err != nil {
 		return x, err
@@ -192,7 +192,7 @@ func (p *Panels) Save(ctx context.Context, user string, x Panel) (Panel, error) 
 	return x, err
 }
 
-// Borrar uno suyo. La pared que lo enseñaba vuelve a su pantalla.
+// Delete deletes one of the user's. A wall that showed it goes back to its screen.
 func (p *Panels) Delete(ctx context.Context, user, id string) error {
 	_, err := p.change(ctx, user, func(j *Set) error {
 		n := len(j.Panels)
@@ -210,11 +210,11 @@ func (p *Panels) Delete(ctx context.Context, user, id string) error {
 	return err
 }
 
-// Ordenar los suyos y cuál abre al entrar.
+// Sort orders the user's panels and sets which one opens on login.
 func (p *Panels) Sort(ctx context.Context, user string, order []string, opens *string) (Set, error) {
 	j, err := p.change(ctx, user, func(j *Set) error {
 		bad := func() error {
-			return fault.Invalid("order", "El orden debe traer todos tus paneles, cada uno una vez").T("error.panel.order")
+			return fault.Invalid("order", "The order must list all your panels, each once").T("error.panel.order")
 		}
 		var l []Panel
 		for _, id := range order {
@@ -239,7 +239,7 @@ func (p *Panels) Sort(ctx context.Context, user string, order []string, opens *s
 	return j, err
 }
 
-// ── pared ───────────────────────────────────────────────────────────────────
+// ── wall ────────────────────────────────────────────────────────────────────
 
 type inWall struct {
 	User  string `json:"user"`
@@ -269,7 +269,7 @@ func (p *Panels) fromWalls(ctx context.Context) (map[string]inWall, error) {
 	return r, f.Err()
 }
 
-// paredes que enseñan ese panel.
+// walls returns the walls that show that panel.
 func (p *Panels) walls(ctx context.Context, user, panel string) (l []string, err error) {
 	m, err := p.fromWalls(ctx)
 	for k, x := range m {
@@ -281,7 +281,7 @@ func (p *Panels) walls(ctx context.Context, user, panel string) (l []string, err
 	return l, err
 }
 
-// DePared: el que enseña cada llave, si todavía existe.
+// FromWall returns the panel each key shows, if it still exists.
 func (p *Panels) FromWall(ctx context.Context) (map[string]Panel, error) {
 	m, err := p.fromWalls(ctx)
 	if err != nil {
@@ -302,7 +302,7 @@ func (p *Panels) FromWall(ctx context.Context) (map[string]Panel, error) {
 	return r, nil
 }
 
-// PonerEnPared uno de quien lo pone; nulo, ninguno. Que la llave exista lo mira quien llama.
+// SetInWall shows one of the setter's panels; nil, none. The caller checks that the key exists.
 func (p *Panels) SetInWall(ctx context.Context, key, name, user string, panel *string, who, since string) error {
 	err := p.b.Tx(ctx, func(tx db.Querier) error {
 		a := auditlog.AuditEntry{Who: who, Since: since, What: "wall: panel", Object: auditlog.Text(name), OK: true, Detail: "none"}

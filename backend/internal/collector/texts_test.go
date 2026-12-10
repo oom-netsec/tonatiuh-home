@@ -2,4 +2,4 @@ package collector
 
 import "tonatiuh/backend/internal/texts/catalog"
 
-func init() { catalog.Watch() } // cada texto que arme una prueba está en el catálogo y cumple sus tipos
+func init() { catalog.Watch() } // every text a test builds is in the catalog and matches its types

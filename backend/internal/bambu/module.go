@@ -12,15 +12,15 @@ import (
 
 const (
 	minute         = time.Minute
-	requestBetween = 5 * time.Minute // la petición de todo es pesada para la impresora
+	requestBetween = 5 * time.Minute // asking for everything is heavy on the printer
 	alreadyBetween = 2 * time.Second
 	requestAll     = `{"pushing":{"sequence_id":"0","command":"pushall","version":1,"push_target":1}}`
 )
 
-// Modulo lee la impresora. El estado se conserva entre reconexiones.
+// Module reads the printer. The state is kept across reconnections.
 type Module struct {
 	Account Account
-	Every   time.Duration // a lo más una entrega en este tiempo, salvo que cambie la luz o el estado
+	Every   time.Duration // at most one delivery in this time, unless the light or the state changes
 	Now     func() time.Time
 
 	mu        sync.Mutex
@@ -28,16 +28,16 @@ type Module struct {
 	dirty     bool
 	delivered time.Time
 	req       time.Time
-	returned  bool          // se reconectó la impresora: falta pedirle todo
-	soon      chan struct{} // cambió algo que no espera al tic, pero se acaba de entregar
+	returned  bool          // the printer reconnected: everything still has to be requested
+	soon      chan struct{} // something changed that doesn't wait for the tick, but a delivery just went out
 }
 
-// NuevoModulo listo para el recolector.
+// NewModule returns a module ready for the collector.
 func NewModule(c Account, now func() time.Time) *Module {
 	return &Module{Account: c, Every: 15 * time.Second, Now: now, e: newState(), soon: make(chan struct{}, 1)}
 }
 
-// Correr hasta que se corte; el motor reconecta con espera. Un rechazo de identidad no se reintenta: se repite el aviso hasta reiniciar.
+// Run until cut off; the engine reconnects with a backoff. An identity rejection is not retried: the warning repeats until a restart.
 func (m *Module) Run(ctx context.Context, _ func() reading.Orders, deliver func(any, error)) error {
 	err := m.connected(ctx, deliver)
 	if !errors.Is(err, ErrRejected) {
@@ -116,7 +116,7 @@ func (m *Module) connected(ctx context.Context, deliver func(any, error)) error 
 
 func different(a, b *bool) bool { return (a == nil) != (b == nil) || a != nil && *a != *b }
 
-// tic entrega lo acumulado; sin novedades, cada minuto, para que se sepa que la conexión vive.
+// tic delivers what has accumulated; with no news, once a minute, so it is known the connection is alive.
 func (m *Module) tic(x *mqtt.Connection, start time.Time, deliver func(any, error)) {
 	m.mu.Lock()
 	a := m.Now()
@@ -124,7 +124,7 @@ func (m *Module) tic(x *mqtt.Connection, start time.Time, deliver func(any, erro
 	rerequest := m.returned && a.Sub(m.req) >= requestBetween
 	m.mu.Unlock()
 	if rerequest {
-		_ = m.ask(x) // si no salió, Leer se entera del corte
+		_ = m.ask(x) // if it didn't go out, Read learns of the cut
 	}
 	if ya {
 		m.deliver(deliver)
@@ -149,7 +149,7 @@ func (m *Module) deliver(deliver func(any, error)) {
 	deliver(d, nil)
 }
 
-// tarea que se imprime, o vacío si no tiene portada.
+// task is the job being printed, or empty if it has no preview.
 func (m *Module) task() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()

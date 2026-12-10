@@ -24,7 +24,7 @@ import (
 
 var ctx = context.Background()
 
-// servidorFalso: contesta OPTIONS y DESCRIBE con digest; anota los métodos que le piden.
+// fakeServer: answers OPTIONS and DESCRIBE with digest; notes the methods requested.
 func fakeServer(t *testing.T, user, keyName string) (string, func() []string) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -89,7 +89,7 @@ func TestDescribe(t *testing.T) {
 	}
 	for _, m := range methods() {
 		if m != "OPTIONS" && m != "DESCRIBE" {
-			t.Error("pidió", m)
+			t.Error("asked for", m)
 		}
 	}
 	_, err = Describe(ctx, "rtsp://"+dir+"/stream1", "u", "otra")
@@ -98,7 +98,7 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
-// Un aparato que manda sin parar y sin salto de renglón no se lee entero: hay tope por respuesta.
+// A device that sends nonstop and without a line break is not read whole: there is a cap per response.
 func TestResponseWithoutEnd(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -113,7 +113,7 @@ func TestResponseWithoutEnd(t *testing.T) {
 		}
 		defer c.Close()
 		garbage := bytes.Repeat([]byte("x"), 64<<10)
-		for range 300 * 16 { // hasta 300 MB
+		for range 300 * 16 { // up to 300 MB
 			n, err := c.Write(garbage)
 			sent.Add(int64(n))
 			if err != nil {
@@ -125,12 +125,12 @@ func TestResponseWithoutEnd(t *testing.T) {
 	if _, err := Describe(ctx, "rtsp://"+l.Addr().String()+"/x", "u", "c"); err != ErrNotUnderstood {
 		t.Fatal(err)
 	}
-	if sent.Load() > 8<<20 || time.Since(ini) > 5*time.Second { // el socket aguanta algo en vuelo; nada cerca de lo que mandaría
-		t.Errorf("leyó de más: %d bytes en %v", sent.Load(), time.Since(ini))
+	if sent.Load() > 8<<20 || time.Since(ini) > 5*time.Second { // the socket holds some in flight; nothing near what it would send
+		t.Errorf("read too much: %d bytes in %v", sent.Load(), time.Since(ini))
 	}
 }
 
-// Si la cámara pide Basic por rtsp sin cifrar, no se le manda: se dice, y el usuario y la contraseña no viajan en claro.
+// If the camera asks for Basic over unencrypted rtsp, it is not sent: it says so, and the user and password don't travel in the clear.
 func TestAsksBasic(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -176,7 +176,7 @@ func TestAsksBasic(t *testing.T) {
 	}
 	select {
 	case c := <-sent:
-		t.Fatal("mandó Basic en claro:", c)
+		t.Fatal("sent Basic in the clear:", c)
 	default:
 	}
 }

@@ -19,24 +19,24 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Qué parte de un plan corre.
+// Which part of a plan runs.
 const (
 	Apply  = "apply"
 	On     = "on"
 	Undo   = "undo"
-	Revert = "revert" // insistir con lo que no se pudo regresar
+	Revert = "revert" // retry what could not be undone
 )
 
-// RenglonPlan es un paso y cómo quedó.
+// PlanLine is a step and how it ended.
 type PlanLine struct {
 	templates.Step
 	Result string     `json:"result"`
 	Read   *string    `json:"read"`
 	When   *time.Time `json:"when"`
-	Did    bool       `json:"did"` // lo escribió Tonatiuh y sigue, o no se sabe: es lo que se regresa
+	Did    bool       `json:"did"` // Tonatiuh wrote it and it is still there, or it is unknown: this is what gets undone
 }
 
-// Plan de un puerto. Se guarda el último de cada uno (ajustes).
+// Plan of a port. The latest of each is kept (settings).
 type Plan struct {
 	ID        string           `json:"id"`
 	Port      string           `json:"port"`
@@ -55,12 +55,12 @@ type Plan struct {
 	Start     time.Time        `json:"start"`
 	End       *time.Time       `json:"end"`
 	LastsS    int              `json:"durationS,omitempty"`
-	Closed    *time.Time       `json:"closed,omitempty"` // se dio por bueno
+	Closed    *time.Time       `json:"closed,omitempty"` // it was accepted
 	Checked   *time.Time       `json:"checked"`
 	Runs      *Run             `json:"runs,omitempty"`
 }
 
-// Corrida en el ejecutor: su id, qué parte es y quién la pidió.
+// Run on the executor: its id, which part it is and who asked for it.
 type Run struct {
 	ID    string `json:"id"`
 	Part  string `json:"part"`
@@ -73,9 +73,9 @@ func (p Plan) clone() Plan {
 	return p
 }
 
-const checkedLasts = 10 * time.Minute // lo leído hace más no dice cómo está ahora
+const checkedLasts = 10 * time.Minute // what was read longer ago says nothing about now
 
-// FaltaPegar: ¿algo de lo que se pega no se ha visto en el switch, después de aplicar y hace poco?
+// PasteMissing: has something that is pasted not been seen on the switch, after applying and recently?
 func (p Plan) PasteMissing(now time.Time) bool {
 	if !slices.ContainsFunc(p.Lines, func(r PlanLine) bool { return r.Manual }) {
 		return false
@@ -83,9 +83,9 @@ func (p Plan) PasteMissing(now time.Time) bool {
 	return p.Checked == nil || now.Sub(*p.Checked) > checkedLasts || slices.ContainsFunc(p.Lines, func(r PlanLine) bool { return r.Manual && r.Result != orders.Remained })
 }
 
-const planDetail = "plan " // en acciones, con su plantilla y su corrida
+const planDetail = "plan " // in actions, with its template and its run
 
-// Abierto: hay algo que regresar o que mirar, y nadie lo ha dado por bueno.
+// Open: there is something to undo or to look at, and nobody has accepted it.
 func (p Plan) Open() bool {
 	switch p.Phase {
 	case orders.InProgress, orders.Failed, orders.Review:
@@ -96,7 +96,7 @@ func (p Plan) Open() bool {
 	return false
 }
 
-const planKey = "plan " // en ajustes, con el puerto: sin tabla nueva, volver a la versión anterior no exige reponer datos
+const planKey = "plan " // in settings, with the port: no new table, so going back to the previous version needs no data restore
 
 func (a *Actions) savePlan(ctx context.Context, c db.Querier, p Plan) error {
 	p.Step, p.Line = "", ""
@@ -120,8 +120,8 @@ func (a *Actions) plans(ctx context.Context, where string, args ...any) (l []Pla
 			return nil, err
 		}
 		var p Plan
-		if err := json.Unmarshal([]byte(t), &p); err != nil { // uno dañado no detiene a los demás ni el arranque (B15)
-			a.log.Error("plan que no se entiende", "error", err)
+		if err := json.Unmarshal([]byte(t), &p); err != nil { // a damaged one stops neither the rest nor the start (B15)
+			a.log.Error("unreadable plan", "error", err)
 			continue
 		}
 		a.liveMu.Lock()
@@ -134,18 +134,18 @@ func (a *Actions) plans(ctx context.Context, where string, args ...any) (l []Pla
 	return l, f.Err()
 }
 
-// PlanDe un puerto: el último; nulo si ninguno.
+// PlanOf a port: the latest; nil if none.
 func (a *Actions) PlanOf(ctx context.Context, port string) (*Plan, error) {
-	l, err := a.plans(ctx, "clave = ?", planKey+port)
+	l, err := a.plans(ctx, "key = ?", planKey+port)
 	if err != nil || len(l) == 0 {
 		return nil, err
 	}
 	return &l[0], nil
 }
 
-// Plan por su id.
+// Plan by its id.
 func (a *Actions) Plan(ctx context.Context, id string) (Plan, error) {
-	l, err := a.plans(ctx, "substr(clave, 1, ?) = ?", len(planKey), planKey)
+	l, err := a.plans(ctx, "substr(key, 1, ?) = ?", len(planKey), planKey)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -154,10 +154,10 @@ func (a *Actions) Plan(ctx context.Context, id string) (Plan, error) {
 			return p, nil
 		}
 	}
-	return Plan{}, fault.NotFound("Ese plan no existe").T("error.plan.not_found")
+	return Plan{}, fault.NotFound("That plan does not exist").T("error.plan.not_found")
 }
 
-// PlanActual es el que corre ahora; nulo si ninguno.
+// CurrentPlan is the one running now; nil if none.
 func (a *Actions) CurrentPlan() *Plan {
 	a.liveMu.Lock()
 	defer a.liveMu.Unlock()
@@ -168,7 +168,7 @@ func (a *Actions) CurrentPlan() *Plan {
 	return &p
 }
 
-// Pedido de una parte de un plan: lo que se decidió con lo de ese momento.
+// Request for a part of a plan: what was decided with what was known at that moment.
 type Request struct {
 	Plan      Plan
 	Changes   []orders.PlanChange
@@ -176,27 +176,27 @@ type Request struct {
 	NeighborS int
 }
 
-// CorrerPlan guarda el plan y manda una de sus partes. decidir se llama con el candado puesto: nada de lo que mira cambia hasta mandarlo.
-// Si no hay nada que escribir (todo es para pegar) solo pide el PIN.
+// RunPlan saves the plan and sends one of its parts. decide is called under the lock: nothing it looks at changes until it is sent.
+// If there is nothing to write (everything is to paste) it only asks for the PIN.
 func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, confirmed bool, decide func() (Request, error)) (Plan, error) {
 	a.muPlan.Lock()
 	defer a.muPlan.Unlock()
 	ctx = context.WithoutCancel(ctx)
-	if a.CurrentPlan() != nil { // ni uno que no escribe nada lo pisa
-		return Plan{}, fault.Conflict("busy", "Hay otra acción en curso: vuelve a intentarlo").T("error.action.busy")
+	if a.CurrentPlan() != nil { // not even one that writes nothing overrides it
+		return Plan{}, fault.Conflict("busy", "Another action is in progress: try again shortly").T("error.action.busy")
 	}
 	x, err := decide()
 	p, changes := x.Plan, x.Changes
 	if err != nil {
 		return p, err
 	}
-	what := "plan: " + part
+	what := "plan: " + auditPart(part)
 	before, err := a.PlanOf(ctx, p.Port)
 	if err != nil {
 		return p, err
 	}
 	if part == Apply && before != nil && before.Open() {
-		return p, fault.Conflict("not_closed", "%s tiene un plan sin cerrar: deshazlo, regrésalo o dalo por bueno", p.Port).T("error.plan.not_closed", "port", p.Port).Con(map[string]any{"plan": before.ID})
+		return p, fault.Conflict("not_closed", "%s has an open plan: undo it, revert it or accept it", p.Port).T("error.plan.not_closed", "port", p.Port).Con(map[string]any{"plan": before.ID})
 	}
 	if len(changes) == 0 {
 		if err := a.PIN(ctx, pin, who, since, what, p.Port); err != nil {
@@ -209,18 +209,18 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 			if err := a.savePlan(ctx, tx, p); err != nil {
 				return err
 			}
-			return a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: &p.Port, OK: true, Detail: p.Template + ": todo es para pegar"})
+			return a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: &p.Port, OK: true, Detail: p.Template + ": everything is to paste"})
 		})
 	}
-	p.Start = a.now().UTC() // de esta corrida: quien entra a media ve cuánto lleva
+	p.Start = a.now().UTC() // of this run: whoever joins midway sees how long it has taken
 	p.Phase, p.End, p.Detail, p.Texts, p.Runs = orders.InProgress, nil, "", nil, &Run{ids.New(), part, who, since}
 	save := func(x Plan) error {
 		return a.b.Tx(ctx, func(tx db.Querier) error { return a.savePlan(ctx, tx, x) })
 	}
-	if err := save(p); err != nil { // antes de mandarlo: si el núcleo muere a la mitad, Recuperar sabe que existió
+	if err := save(p); err != nil { // before sending it: if the core dies halfway, Recover knows it existed
 		return p, err
 	}
-	a.rounds.Add(1) // desde aquí, lo que se lea del switch puede ser a medias
+	a.rounds.Add(1) // from here on, what is read from the switch may be half-done
 	a.sending.Store(true)
 	defer a.sending.Store(false)
 	asks, end := context.WithTimeout(ctx, requestLimit)
@@ -230,7 +230,7 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 	if errors.Is(err, signing.ErrNoResponse) {
 		a.setPlan(p)
 		a.followPlan(p)
-		return p, fault.NotAvailable("executor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.executor.unknown").Con(map[string]any{"plan": p.ID})
+		return p, fault.NotAvailable("executor", "There's no telling whether the executor received it: check its progress before retrying").T("error.executor.unknown").Con(map[string]any{"plan": p.ID})
 	}
 	if err != nil {
 		err = noExecutor(err)
@@ -243,7 +243,7 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 		return p, errors.Join(err, e2, a.recordPIN(ctx, err, who, since, what, p.Port))
 	}
 	if err := a.bit.Append(ctx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: &p.Port, OK: true, Detail: p.Template + ": aceptada"}); err != nil {
-		a.log.Error("plan aceptado sin anotar", "id", p.ID, "error", err)
+		a.log.Error("accepted plan not recorded", "id", p.ID, "error", err)
 	}
 	p.Step, p.Line, p.LastsS = e.Step, e.Line, e.LastsS
 	a.setPlan(p)
@@ -251,7 +251,7 @@ func (a *Actions) RunPlan(ctx context.Context, part, pin, who, since string, con
 	return p, nil
 }
 
-// ponerPlan anota el que corre y avisa si cambió de paso.
+// setPlan records the running one and notifies if it changed step.
 func (a *Actions) setPlan(p Plan) {
 	p = p.clone()
 	a.liveMu.Lock()
@@ -282,7 +282,7 @@ func (a *Actions) followPlan(p Plan) {
 				if f := fault.From(err); f == nil || f.HTTP != 404 || time.Since(start) < a.notKnows {
 					continue
 				}
-				e = orders.PlanState{Phase: orders.Review, Detail: "el ejecutor no sabe cómo terminó: revisa el puerto", Texts: texts.Texts{"detail": texts.T("action.failed.outcome_unknown")}}
+				e = orders.PlanState{Phase: orders.Review, Detail: notKnowsDetail, Texts: texts.Texts{"detail": texts.T("action.failed.outcome_unknown")}}
 			}
 			if e.Phase == orders.InProgress {
 				x := withDone(p.clone(), e)
@@ -291,7 +291,7 @@ func (a *Actions) followPlan(p Plan) {
 				continue
 			}
 			if err := a.closePlan(context.WithoutCancel(ctx), p.clone(), e); err != nil {
-				a.log.Error("cerrar plan", "id", p.ID, "error", err)
+				a.log.Error("closing plan", "id", p.ID, "error", err)
 				continue
 			}
 			return
@@ -299,9 +299,9 @@ func (a *Actions) followPlan(p Plan) {
 	})
 }
 
-// conHechos pone en los renglones lo que el ejecutor dice de cada uno.
+// withDone puts on the lines what the executor says about each one.
 func withDone(p Plan, e orders.PlanState) Plan {
-	if len(e.Done) == 0 && e.Phase == orders.Review { // ni el ejecutor sabe qué pasó
+	if len(e.Done) == 0 && e.Phase == orders.Review { // not even the executor knows what happened
 		for i := range p.Lines {
 			if r := &p.Lines[i]; r.Action != "" && (r.Did || p.Runs.Part == Apply && r.State != templates.AlreadyIs && r.ID != On || p.Runs.Part == On && r.ID == On) {
 				r.Result, r.Did = orders.UnknownKnows, true
@@ -320,7 +320,7 @@ func withDone(p Plan, e orders.PlanState) Plan {
 				r.Result, r.Read, r.When, r.Did = h.State, h.Read, &t, true
 			case p.Runs.Part == Undo && h.State == orders.Remained:
 				r.Result, r.Read, r.When, r.Did = orders.Returned, nil, &t, false
-			case p.Runs.Part == Undo: // no se regresó, o se volvió a dejar: como estaba
+			case p.Runs.Part == Undo: // it was not undone, or it was set again: as it was
 			case p.Runs.Part == Revert && h.State != orders.Remained:
 				r.Result, r.Read, r.When, r.Did = orders.Returned, nil, &t, false
 			case h.State == orders.Remained:
@@ -338,23 +338,23 @@ func withDone(p Plan, e orders.PlanState) Plan {
 	return p
 }
 
-// listo: terminó bien lo de Tonatiuh; dice qué falta.
+// ready: Tonatiuh's part finished well; it says what is left.
 func (a *Actions) ready(p Plan) Plan {
 	p.Phase = orders.Done
 	switch {
 	case slices.ContainsFunc(p.Lines, func(r PlanLine) bool { return r.ID == On && r.Result == orders.Pending }):
-		p.Detail, p.Texts = "listo; falta comprobar lo pegado y prender", texts.Texts{"detail": texts.T("planState.enable_pending")}
+		p.Detail, p.Texts = "done; verify what you pasted and turn it on", texts.Texts{"detail": texts.T("plan_state.enable_pending")}
 	case p.PasteMissing(a.now()):
-		p.Detail, p.Texts = "listo; falta comprobar lo pegado", texts.Texts{"detail": texts.T("planState.apply_pending")}
+		p.Detail, p.Texts = "done; verify what you pasted", texts.Texts{"detail": texts.T("plan_state.apply_pending")}
 	default:
-		p.Detail, p.Texts = "quedó como el simulacro", texts.Texts{"detail": texts.T("planState.done")}
+		p.Detail, p.Texts = "it matches the dry run", texts.Texts{"detail": texts.T("plan_state.done")}
 	}
 	return p
 }
 
 func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) error {
 	c := *p.Runs
-	what := "plan: " + c.Part
+	what := "plan: " + auditPart(c.Part)
 	t := a.now().UTC()
 	if e.End == nil {
 		e.End = &t
@@ -363,21 +363,21 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 	p.End = e.End
 	switch {
 	case e.Phase == orders.Done && c.Part == Undo:
-		p.Phase, p.Detail, p.Texts = orders.Undone, "se regresó todo", texts.Texts{"detail": texts.T("planState.reverted")}
+		p.Phase, p.Detail, p.Texts = orders.Undone, "everything was undone", texts.Texts{"detail": texts.T("plan_state.reverted")}
 	case e.Phase == orders.Done:
 		p = a.ready(p)
 	case e.Phase == orders.Undone && c.Part == Revert:
-		p.Phase, p.Detail, p.Texts = orders.Undone, "se regresó todo", texts.Texts{"detail": texts.T("planState.reverted")}
+		p.Phase, p.Detail, p.Texts = orders.Undone, "everything was undone", texts.Texts{"detail": texts.T("plan_state.reverted")}
 		if slices.ContainsFunc(p.Lines, func(r PlanLine) bool { return r.Did }) {
 			p.Phase = orders.Failed
 		}
 	case e.Phase == orders.Undone && c.Part == Apply:
 		p.Phase, p.Detail, p.Texts = orders.Undone, e.Detail, e.Texts
-	case e.Phase == orders.Undone: // prender o deshacer no quedó y el puerto volvió a como el plan lo había dejado
+	case e.Phase == orders.Undone: // turning on or undoing did not stay and the port went back to how the plan had left it
 		p.Phase, p.Detail, p.Texts = orders.Done, e.Detail, e.Texts
 		if c.Part == On {
 			for i := range p.Lines {
-				if r := &p.Lines[i]; r.ID == On { // se puede volver a intentar
+				if r := &p.Lines[i]; r.ID == On { // it can be tried again
 					r.Did = false
 				}
 			}
@@ -391,7 +391,7 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 	err := a.b.Tx(ctx, func(tx db.Querier) error {
 		var live int
 		err := tx.QueryRowContext(ctx, "SELECT 1 FROM settings WHERE key = ? AND value LIKE ?", planKey+p.Port, "%"+c.ID+"%").Scan(&live)
-		if errors.Is(err, sql.ErrNoRows) { // ya se cerró
+		if errors.Is(err, sql.ErrNoRows) { // already closed
 			return nil
 		}
 		if err != nil {
@@ -400,7 +400,7 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 		if err := a.savePlan(ctx, tx, p); err != nil {
 			return err
 		}
-		for _, w := range e.Writes { // cada una es una acción: cuentan para «sin guardar», los incidentes y la línea de tiempo
+		for _, w := range e.Writes { // each one is an action: they count for «unsaved», the incidents and the timeline
 			phase := orders.Done
 			if !w.OK {
 				phase = orders.Failed
@@ -413,7 +413,7 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 				return err
 			}
 		}
-		for _, r := range p.Lines { // lo que se mandó y no se sabe si quedó: pudo cambiar, y queda dicho
+		for _, r := range p.Lines { // what was sent and whether it stayed is unknown: it may have changed, and that is recorded
 			if r.Action == "" || r.Result != orders.UnknownKnows {
 				continue
 			}
@@ -421,7 +421,7 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 				ids.New(), r.Action, p.Port, orders.Failed, r.Si, planDetail+p.Template+" "+c.ID, p.Start.Unix(), p.End.Unix(), c.Who, c.Since); err != nil {
 				return err
 			}
-			if err := a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: c.Who, Since: c.Since, What: "action: " + r.Action, Object: &p.Port, Before: auditlog.Text(r.Si), Detail: "plan: " + c.Part + ": se mandó y no se sabe si quedó"}); err != nil {
+			if err := a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: c.Who, Since: c.Since, What: "action: " + r.Action, Object: &p.Port, Before: auditlog.Text(r.Si), Detail: "plan: " + c.Part + ": sent, and whether it stayed is unknown"}); err != nil {
 				return err
 			}
 		}
@@ -431,7 +431,7 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 		return err
 	}
 	a.liveMu.Lock()
-	if a.plan != nil && a.plan.ID == p.ID { // lo que se lee y lo que se puede hacer cambian juntos
+	if a.plan != nil && a.plan.ID == p.ID { // what is read and what can be done change together
 		a.plan = nil
 	}
 	a.liveMu.Unlock()
@@ -442,12 +442,12 @@ func (a *Actions) closePlan(ctx context.Context, p Plan, e orders.PlanState) err
 	return nil
 }
 
-// Cambiando: algo le está cambiando la configuración al switch por un plan, y cuántos van. Si el número cambió, lo leído entre medio no vale.
+// Changing: something is changing the switch's configuration through a plan, and how many so far. If the number changed, what was read in between is not valid.
 func (a *Actions) Changing() (bool, int64) {
 	return a.sending.Load() || a.CurrentPlan() != nil, a.rounds.Load()
 }
 
-// Cerrar un plan como está, con el PIN. puede lo mira con el candado puesto.
+// Close a plan as it is, with the PIN. can looks at it under the lock.
 func (a *Actions) Close(ctx context.Context, id, pin, who, since string, can func(Plan) error) (Plan, error) {
 	a.muPlan.Lock()
 	defer a.muPlan.Unlock()
@@ -469,7 +469,7 @@ func (a *Actions) Close(ctx context.Context, id, pin, who, since string, can fun
 		if err := a.savePlan(ctx, tx, p); err != nil {
 			return err
 		}
-		return a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: &p.Port, OK: true, Detail: p.Template + ": estaba en «" + p.Phase + "»"})
+		return a.bit.Record(ctx, tx, auditlog.AuditEntry{Who: who, Since: since, What: what, Object: &p.Port, OK: true, Detail: p.Template + ": it was «" + p.Phase + "»"})
 	})
 	if err == nil && a.NotifyPlan != nil {
 		a.NotifyPlan(p.clone())
@@ -477,7 +477,7 @@ func (a *Actions) Close(ctx context.Context, id, pin, who, since string, can fun
 	return p, err
 }
 
-// Comprobado guarda lo que se leyó de un plan que no corre.
+// Checked saves what was read for a plan that is not running.
 func (a *Actions) Checked(ctx context.Context, id string, changes func(*Plan)) (Plan, error) {
 	a.muPlan.Lock()
 	defer a.muPlan.Unlock()
@@ -486,7 +486,7 @@ func (a *Actions) Checked(ctx context.Context, id string, changes func(*Plan)) (
 		return p, err
 	}
 	if p.Phase == orders.InProgress {
-		return p, fault.Conflict("running", "El plan todavía corre").T("portPlan.reason.running")
+		return p, fault.Conflict("running", "The plan is still running").T("port_plan.reason.running")
 	}
 	changes(&p)
 	if p.Phase == orders.Done {
@@ -499,9 +499,9 @@ func (a *Actions) Checked(ctx context.Context, id string, changes func(*Plan)) (
 	return p, err
 }
 
-// recuperarPlanes sigue los que quedaron en curso cuando el núcleo se apagó.
+// recoverPlans follows those left in progress when the core shut down.
 func (a *Actions) recoverPlans(ctx context.Context) error {
-	l, err := a.plans(ctx, "substr(clave, 1, ?) = ?", len(planKey), planKey)
+	l, err := a.plans(ctx, "substr(key, 1, ?) = ?", len(planKey), planKey)
 	if err != nil {
 		return err
 	}
@@ -512,4 +512,12 @@ func (a *Actions) recoverPlans(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// auditPart: a plan's part as the audit log names it (glossary, value vocabulary: «plan: enable»).
+func auditPart(p string) string {
+	if p == "on" {
+		return "enable"
+	}
+	return p
 }

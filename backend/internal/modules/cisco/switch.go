@@ -1,4 +1,4 @@
-// Package cisco lee el switch (SNMPv3) y el EWC (RESTCONF). Solo lectura.
+// Package cisco reads the switch (SNMPv3) and the EWC (RESTCONF). Read only.
 package cisco
 
 import (
@@ -18,45 +18,45 @@ import (
 	"tonatiuh/backend/internal/snmp"
 )
 
-// Tablas del switch y quién las usa. Las rápidas se leen siempre; las demás, a lo más una vez por minuto.
+// fast lists the switch tables and who uses them. The fast ones are always read; the others, at most once a minute.
 var fast = map[string]string{
-	"admin":    ".1.3.6.1.2.1.2.2.1.7",     // estado del puerto
-	"oper":     ".1.3.6.1.2.1.2.2.1.8",     // estado del puerto
-	"mbps":     ".1.3.6.1.2.1.31.1.1.1.15", // pantalla Switch, regla puerto_lento
-	"in_oct":   ".1.3.6.1.2.1.31.1.1.1.6",  // tráfico
-	"out_oct":  ".1.3.6.1.2.1.31.1.1.1.10", // tráfico
-	"in_err":   ".1.3.6.1.2.1.2.2.1.14",    // regla errores
-	"out_desc": ".1.3.6.1.2.1.2.2.1.19",    // regla descartes
-	"start":    ".1.3.6.1.2.1.1.3",         // encendido, hace cuánto cambió
-	"change":   ".1.3.6.1.2.1.2.2.1.9",     // hace cuánto cambió
+	"admin":    ".1.3.6.1.2.1.2.2.1.7",     // port state
+	"oper":     ".1.3.6.1.2.1.2.2.1.8",     // port state
+	"mbps":     ".1.3.6.1.2.1.31.1.1.1.15", // Switch screen, slow_port rule
+	"in_oct":   ".1.3.6.1.2.1.31.1.1.1.6",  // traffic
+	"out_oct":  ".1.3.6.1.2.1.31.1.1.1.10", // traffic
+	"in_err":   ".1.3.6.1.2.1.2.2.1.14",    // errors rule
+	"out_desc": ".1.3.6.1.2.1.2.2.1.19",    // discards rule
+	"start":    ".1.3.6.1.2.1.1.3",         // uptime, how long ago it changed
+	"change":   ".1.3.6.1.2.1.2.2.1.9",     // how long ago it changed
 }
 
 var slow = map[string]string{
 	"name":            ".1.3.6.1.2.1.31.1.1.1.1",
-	"description":     ".1.3.6.1.2.1.31.1.1.1.18",       // pantalla Switch
-	"duplex":          ".1.3.6.1.2.1.10.7.2.1.19",       // regla half_duplex
-	"vlan":            ".1.3.6.1.4.1.9.9.68.1.2.2.1.2",  // pantalla Switch, acción vlan
-	"trunk":           ".1.3.6.1.4.1.9.9.46.1.6.1.1.14", // pantalla Switch
-	"fdb_puerto":      ".1.3.6.1.2.1.17.4.3.1.2",        // ¿dónde está? (y la presencia detrás del TP-Link, VLAN 1)
+	"description":     ".1.3.6.1.2.1.31.1.1.1.18",       // Switch screen
+	"duplex":          ".1.3.6.1.2.1.10.7.2.1.19",       // half_duplex rule
+	"vlan":            ".1.3.6.1.4.1.9.9.68.1.2.2.1.2",  // Switch screen, vlan action
+	"trunk":           ".1.3.6.1.4.1.9.9.46.1.6.1.1.14", // Switch screen
+	"fdb_puerto":      ".1.3.6.1.2.1.17.4.3.1.2",        // where is it? (and presence behind the TP-Link, VLAN 1)
 	"fdb_estado":      ".1.3.6.1.2.1.17.4.3.1.3",
 	"puente_if":       ".1.3.6.1.2.1.17.1.4.1.2",
-	"cdp_id":          ".1.3.6.1.4.1.9.9.23.1.2.1.1.6", // vecino: qué AP cuelga de qué puerto (incidentes)
+	"cdp_id":          ".1.3.6.1.4.1.9.9.23.1.2.1.1.6", // neighbor: which AP hangs off which port (incidents)
 	"cdp_puerto":      ".1.3.6.1.4.1.9.9.23.1.2.1.1.7",
 	"cdp_plataforma":  ".1.3.6.1.4.1.9.9.23.1.2.1.1.8",
-	"poe_estado":      ".1.3.6.1.2.1.105.1.1.1.6",       // regla poe_falla
-	"poe_clase":       ".1.3.6.1.2.1.105.1.1.1.10",      // pantalla Switch
-	"poe_mw":          ".1.3.6.1.4.1.9.9.402.1.2.1.9",   // energía; la .10 es el pico y no se usa
-	"poe_presupuesto": ".1.3.6.1.2.1.105.1.3.1.1.2",     // pantalla Switch
-	"poe_usado":       ".1.3.6.1.2.1.105.1.3.1.1.4",     // pantalla Switch
-	"arp":             ".1.3.6.1.2.1.4.22.1.2",          // IP de lo que va por cable
-	"temperature":     ".1.3.6.1.4.1.9.9.13.1.3.1.3",    // pantalla Switch
-	"cpu":             ".1.3.6.1.4.1.9.9.109.1.1.1.1.8", // pantalla Switch
-	"vlans":           ".1.3.6.1.4.1.9.9.46.1.3.1.1.2",  // acción vlan
-	"stp":             ".1.3.6.1.2.1.17.2.4",            // cambios de STP
+	"poe_estado":      ".1.3.6.1.2.1.105.1.1.1.6",       // poe_failure rule
+	"poe_clase":       ".1.3.6.1.2.1.105.1.1.1.10",      // Switch screen
+	"poe_mw":          ".1.3.6.1.4.1.9.9.402.1.2.1.9",   // power; .10 is the peak and is not used
+	"poe_presupuesto": ".1.3.6.1.2.1.105.1.3.1.1.2",     // Switch screen
+	"poe_usado":       ".1.3.6.1.2.1.105.1.3.1.1.4",     // Switch screen
+	"arp":             ".1.3.6.1.2.1.4.22.1.2",          // IP of what is wired
+	"temperature":     ".1.3.6.1.4.1.9.9.13.1.3.1.3",    // Switch screen
+	"cpu":             ".1.3.6.1.4.1.9.9.109.1.1.1.1.8", // Switch screen
+	"vlans":           ".1.3.6.1.4.1.9.9.46.1.3.1.1.2",  // vlan action
+	"stp":             ".1.3.6.1.2.1.17.2.4",            // STP changes
 }
 
 var (
-	poeState = map[int64]string{1: "off", 2: "searching", 3: "delivering", 4: "failure", 5: "test", 6: "otra falla"}
+	poeState = map[int64]string{1: "off", 2: "searching", 3: "delivering", 4: "failure", 5: "test", 6: "other_fault"}
 	duplex   = map[int64]string{2: "half", 3: "full"}
 	giShape  = regexp.MustCompile(`^Gi\d+/(\d+)$`)
 )
@@ -69,9 +69,9 @@ type viewer interface {
 
 type counters struct{ entrance, out, errors, discards int64 }
 
-// Switch recuerda la lectura anterior para sacar tasas.
+// Switch remembers the previous reading to compute rates.
 type Switch struct {
-	Host      string // su IP, para saber de quién es lo que dice de sí mismo
+	Host      string // its IP, to know whose is what it says about itself
 	l         viewer
 	now       func() time.Time
 	base      tables
@@ -81,10 +81,10 @@ type Switch struct {
 	view      versionTurn
 }
 
-// NuevoSwitch lee por SNMP.
+// NewSwitch reads over SNMP.
 func NewSwitch(l viewer, now func() time.Time) *Switch { return &Switch{l: l, now: now} }
 
-// Leer una vez. Solo con todo leído se calcula: una lectura a medias es un error, no un puerto que desaparece.
+// Read once. Computing happens only with everything read: a half reading is an error, not a port that disappears.
 func (s *Switch) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	t := s.now()
 	if s.base == nil || t.Sub(s.baseIn) >= 55*time.Second {
@@ -104,7 +104,7 @@ func (s *Switch) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	d, n := translate(c, s.previous, t.Sub(s.tPrevious).Seconds())
 	d.Host = s.Host
 	if len(d.Ports) == 0 {
-		return nil, fmt.Errorf("el switch no listó puertos")
+		return nil, fmt.Errorf("the switch listed no ports")
 	}
 	s.previous, s.tPrevious = n, t
 	d.Versions = s.view.watch(ctx, t, s.version)
@@ -185,7 +185,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 		_, ip := cut(suf)
 		if m := macOf(v.Text); m != "" {
 			all[m] = append(all[m], ip)
-			if largestIP(ip, d.ARP[m]) { // una MAC con varias IP: siempre la misma, la más alta; quien sabe cuál debe tener (el núcleo) elige entre todas
+			if largestIP(ip, d.ARP[m]) { // a MAC with several IPs: always the same one, the highest; whoever knows which it should have (the core) picks among them all
 				d.ARP[m] = ip
 			}
 		}
@@ -217,7 +217,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 	for idx, name := range c["name"] {
 		m := giShape.FindStringSubmatch(name.Text)
 		if m == nil {
-			continue // Vlan1 y Null0 no son puertos
+			continue // Vlan1 and Null0 are not ports
 		}
 		n, _ := strconv.Atoi(m[1])
 		ifIndex, _ := strconv.Atoi(idx)
@@ -241,7 +241,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 		if p.MACs == nil {
 			p.MACs = []reading.MACPort{}
 		}
-		poe := fmt.Sprintf("1.%d", n) // shortcut: un solo switch (grupo PoE 1 = Gi0/N); con pila habría que mapear por entPhysical
+		poe := fmt.Sprintf("1.%d", n) // shortcut: a single switch (PoE group 1 = Gi0/N); a stack would need mapping through entPhysical
 		if e, there := c["poe_estado"][poe]; there {
 			p.PoE = &reading.PoE{State: poeState[e.Num], Class: int(max(0, c["poe_clase"][poe].Num-1)), Watts: float64((c["poe_mw"][poe].Num+50)/100) / 10}
 			if p.PoE.State == "" {
@@ -252,7 +252,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 		cont[p.Port] = x
 		if a, there := previous[p.Port]; there && seconds > 0 {
 			y := counters{x.entrance - a.entrance, x.out - a.out, x.errors - a.errors, x.discards - a.discards}
-			if y.entrance >= 0 && y.out >= 0 && y.errors >= 0 && y.discards >= 0 { // contador reiniciado: esta vez no hay tasa
+			if y.entrance >= 0 && y.out >= 0 && y.errors >= 0 && y.discards >= 0 { // counter reset: no rate this time
 				e, s := int64(float64(y.entrance)*8/seconds+.5), int64(float64(y.out)*8/seconds+.5)
 				p.InBps, p.OutBps, p.Errors, p.Discards, p.Seconds = &e, &s, &y.errors, &y.discards, seconds
 			}
@@ -267,7 +267,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 		d.OnS = &x
 	}
 	for suf, v := range c["vlans"] {
-		if n := snmp.Last(suf); v.Num == 1 && (n < 1002 || n > 1005) { // 1002–1005: las de token ring que trae todo Cisco
+		if n := snmp.Last(suf); v.Num == 1 && (n < 1002 || n > 1005) { // 1002–1005: the token ring ones every Cisco ships with
 			d.VLANs = append(d.VLANs, n)
 		}
 	}

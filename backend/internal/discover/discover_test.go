@@ -11,7 +11,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// la tabla de rutas del kernel: la ruta por defecto va por eth0; docker0 tiene la suya.
+// the kernel's route table: the default route goes through eth0; docker0 has its own.
 const routes = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
 	"docker0\t0000FEAC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n" +
 	"eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
@@ -23,22 +23,22 @@ func TestSweepLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p != netip.MustParsePrefix("198.51.100.0/22") || real != netip.MustParsePrefix("198.51.0.0/16") {
-		t.Fatal("una /16 se acota a las 1024 de alrededor de la propia IP:", p, real)
+		t.Fatal("a /16 is narrowed to the 1024 around our own IP:", p, real)
 	}
 	l := Addresses(p, real, netip.MustParseAddr("198.51.100.77"))
 	if len(l) != 1023 || slices.Contains(l, netip.MustParseAddr("198.51.100.77")) {
-		t.Fatal("sin la propia", len(l))
+		t.Fatal("without our own", len(l))
 	}
 	if !slices.Contains(l, netip.MustParseAddr("198.51.100.0")) || !slices.Contains(l, netip.MustParseAddr("198.51.103.255")) {
-		t.Fatal("los extremos de la /22 no son la red ni la difusión de la /16: se barren")
+		t.Fatal("the ends of the /22 are not the /16's network or broadcast: they are swept")
 	}
 	p, real, _ = Subnet(strings.NewReader(routes), []Interface{{Name: "eth0", Network: netip.MustParsePrefix("192.0.2.10/24")}})
 	if l := Addresses(p, real, netip.MustParseAddr("192.0.2.10")); p != netip.MustParsePrefix("192.0.2.0/24") || len(l) != 253 || slices.Contains(l, netip.MustParseAddr("192.0.2.0")) || slices.Contains(l, netip.MustParseAddr("192.0.2.255")) {
-		t.Fatal("en una /24, sin la de red ni la de difusión", p, len(l))
+		t.Fatal("in a /24, without the network or broadcast address", p, len(l))
 	}
 }
 
-// #11: con varias rutas por defecto, la de menor métrica; las VPN no son la red de la casa.
+// #11: with several default routes, the lowest metric wins; VPNs are not the house network.
 func TestPathSmallerOfMetricWithoutVpn(t *testing.T) {
 	r := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
 		"wg0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n" +
@@ -63,12 +63,12 @@ func TestNotSweepsNetworksOfContainers(t *testing.T) {
 	}
 	for _, n := range []string{"eth0", "enp3s0", "wlan0", "br0", "end0"} {
 		if Ignored(n) {
-			t.Error("esta sí es de la casa:", n)
+			t.Error("this one is a house interface:", n)
 		}
 	}
 	only := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\ndocker0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
 	if _, _, err := Subnet(strings.NewReader(only), []Interface{{Name: "docker0", Network: netip.MustParsePrefix("172.17.0.1/16")}}); err == nil {
-		t.Fatal("si la ruta por defecto es de un contenedor, no se barre nada")
+		t.Fatal("if the default route belongs to a container, nothing is swept")
 	}
 	arp := "IP address       HW type     Flags       HW address            Mask     Device\n" +
 		"192.0.2.1        0x1         0x2         00:00:5e:00:53:01     *        eth0\n" +
@@ -77,7 +77,7 @@ func TestNotSweepsNetworksOfContainers(t *testing.T) {
 		"192.0.2.30       0x1         0x2         00:00:5E:00:53:1E     *        eth0\n"
 	l := ReadARP(strings.NewReader(arp))
 	if len(l) != 2 || l[0] != (Device{IP: "192.0.2.1", MAC: "00:00:5e:00:53:01"}) || l[1].MAC != "00:00:5e:00:53:1e" {
-		t.Fatal("solo las completas, de la casa, en minúsculas:", l)
+		t.Fatal("only complete entries, on house interfaces, lowercase:", l)
 	}
 }
 
@@ -103,7 +103,7 @@ func TestNamesMdns(t *testing.T) {
 		t.Fatal("the instance name wins over the host's; only the sender's own IP gets a name (audit 0.3 E4):", r)
 	}
 	MDNSNames(m, netip.MustParseAddr("192.0.2.41"), r)
-	if r["192.0.2.41"] != "printer" || r["192.0.2.40"] != "Equipo 1" {
+	if r["192.0.2.41"] != "impresora" || r["192.0.2.40"] != "Equipo 1" {
 		t.Fatal("without an instance, the host without .local:", r)
 	}
 	MDNSNames([]byte("basura"), netip.MustParseAddr("192.0.2.40"), r) // does not panic
@@ -142,7 +142,7 @@ func TestCutMdnsNotHangs(t *testing.T) {
 	m, _ = many.Finish()
 	r := map[string]string{}
 	if n := MDNSNames(m, netip.MustParseAddr("192.0.2.40"), r); r["192.0.2.40"] == "" || n != maxRecords {
-		t.Fatal("at most maxRegistros records per packet:", n, r)
+		t.Fatal("at most maxRecords records per packet:", n, r)
 	}
 }
 
@@ -153,7 +153,7 @@ func TestRespondsTonatiuhLocal(t *testing.T) {
 	asks, _ := q.Finish()
 	r, ok := Respond(asks, "tonatiuh.local", netip.MustParseAddr("192.0.2.61"))
 	if !ok {
-		t.Fatal("no contestó")
+		t.Fatal("did not answer")
 	}
 	var p dnsmessage.Parser
 	if _, err := p.Start(r); err != nil {
@@ -169,7 +169,7 @@ func TestRespondsTonatiuhLocal(t *testing.T) {
 	q.Question(dnsmessage.Question{Name: dnsmessage.MustNewName("otro.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
 	asks, _ = q.Finish()
 	if _, ok := Respond(asks, "tonatiuh.local", netip.MustParseAddr("192.0.2.61")); ok {
-		t.Fatal("solo su nombre")
+		t.Fatal("only its own name")
 	}
 }
 
@@ -182,7 +182,7 @@ func TestSsdp(t *testing.T) {
 	}
 }
 
-// 0.2: la puerta de enlace de la ruta por defecto de menor métrica, por una interfaz de la casa; sin ella, nada.
+// 0.2: the gateway of the lowest-metric default route, through a house interface; without one, nothing.
 func TestGatewayOfLink(t *testing.T) {
 	r := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
 		"docker0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n" +
@@ -192,14 +192,14 @@ func TestGatewayOfLink(t *testing.T) {
 		t.Fatal(p, ok)
 	}
 	if _, ok := Gateway(strings.NewReader("eth0\t0002000C\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n")); ok {
-		t.Fatal("sin ruta por defecto")
+		t.Fatal("no default route")
 	}
 	if _, ok := Gateway(strings.NewReader("eth0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n")); ok {
-		t.Fatal("una ruta por defecto sin puerta (punto a punto)")
+		t.Fatal("a default route without a gateway (point to point)")
 	}
 }
 
-// Audit 0.3: anunciar did work for every mDNS packet on the LAN (it reread the routes and interfaces each time) and answered without
+// Audit 0.3: announce did work for every mDNS packet on the LAN (it reread the routes and interfaces each time) and answered without
 // a limit. Now: only questions for our name are looked at, the address is cached a minute, and at most one answer per second
 // (RFC 6762 §6).
 func TestResponderWithRate(t *testing.T) {

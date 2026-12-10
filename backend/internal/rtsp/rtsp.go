@@ -1,5 +1,5 @@
-// Package rtsp prueba que una URL de video conteste: solo OPTIONS y DESCRIBE (contrato/camaras.yaml), nunca SETUP, PLAY, RECORD ni
-// ANNOUNCE. Nada de lo que regresa lleva la URL ni la contraseña.
+// Package rtsp tests that a video URL answers: only OPTIONS and DESCRIBE (contract/cameras.yaml), never SETUP, PLAY, RECORD or
+// ANNOUNCE. Nothing it returns carries the URL or the password.
 package rtsp
 
 import (
@@ -20,31 +20,31 @@ import (
 	"time"
 )
 
-// Errores que se distinguen.
+// Errors told apart.
 var (
-	ErrCredential    = errors.New("la cámara no aceptó el usuario o la contraseña")
-	ErrNoVideo       = errors.New("contesta, pero no hay video por esa URL")
-	ErrNotAnswers    = errors.New("la cámara no contesta")
-	ErrNotUnderstood = errors.New("la cámara contestó algo que no se entiende")
-	ErrBasicOnly     = errors.New("la cámara solo acepta la contraseña sin cifrar")
+	ErrCredential    = errors.New("The camera rejected the user or password")
+	ErrNoVideo       = errors.New("It answers, but there is no video at that URL")
+	ErrNotAnswers    = errors.New("The camera does not answer")
+	ErrNotUnderstood = errors.New("The camera answered something that cannot be understood")
+	ErrBasicOnly     = errors.New("The camera only accepts the password unencrypted (Basic over http): it was not sent")
 )
 
 var rtpmap = regexp.MustCompile(`(?m)^a=rtpmap:\d+ ([A-Za-z0-9.-]+)/`)
 
 const (
 	maxSDP      = 64 << 10
-	maxResponse = 128 << 10 // por respuesta, todo junto: un aparato que mande sin parar no llena la memoria
+	maxResponse = 128 << 10 // per response, all together: a device that sends nonstop does not fill memory
 	maxLine     = 4 << 10
 )
 
-// Descripcion de lo que contestó: el códec del video, y si pidió Basic (usuario y contraseña sin cifrar por la LAN).
+// Description of what it answered: the video codec, and whether it asked for Basic (user and password unencrypted over the LAN).
 type Description struct {
 	Codec string
 	Basic bool
 }
 
-// Describir el video de uri (sin usuario ni contraseña: van aparte). rtsps se acepta con el certificado de la cámara, sin comprobarlo:
-// es de la casa y la IP ya se comprobó.
+// Describe the video at uri (without user or password: they go separately). rtsps is accepted with the camera's certificate, unchecked:
+// it is the house's and the IP was already checked.
 func Describe(ctx context.Context, uri, user, password string) (Description, error) {
 	var d Description
 	codec, err := describe(ctx, uri, user, password, &d.Basic)
@@ -65,7 +65,7 @@ func describe(ctx context.Context, uri, user, password string, basic *bool) (str
 	d := net.Dialer{}
 	var c net.Conn
 	if u.Scheme == "rtsps" {
-		c, err = (&tls.Dialer{NetDialer: &d, Config: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}}).DialContext(ctx, "tcp", dir) //nolint:gosec // la cámara es de la casa
+		c, err = (&tls.Dialer{NetDialer: &d, Config: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}}).DialContext(ctx, "tcp", dir) //nolint:gosec // the camera belongs to the house
 	} else {
 		c, err = d.DialContext(ctx, "tcp", dir)
 	}
@@ -78,7 +78,7 @@ func describe(ctx context.Context, uri, user, password string, basic *bool) (str
 	} else {
 		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
 	}
-	r := bufio.NewReaderSize(io.LimitReader(c, 3*maxResponse), maxLine) // OPTIONS, DESCRIBE y quizá otro DESCRIBE
+	r := bufio.NewReaderSize(io.LimitReader(c, 3*maxResponse), maxLine) // OPTIONS, DESCRIBE and maybe another DESCRIBE
 	cseq := 0
 	ask := func(method, auth string) (int, map[string]string, []byte, error) {
 		cseq++
@@ -107,7 +107,7 @@ func describe(ctx context.Context, uri, user, password string, basic *bool) (str
 		if auth == "" {
 			return "", ErrCredential
 		}
-		if *basic { // La contraseña no viaja en claro, ni para probar; por rtsps tampoco: el certificado no se verifica y quien contesta podría no ser la cámara (audit 0.3)
+		if *basic { // The password never travels in the clear, not even to test; not over rtsps either: the certificate is not verified and whoever answers might not be the camera (audit 0.3)
 			return "", ErrBasicOnly
 		}
 		if code, _, body, err = ask("DESCRIBE", auth); err != nil {
@@ -133,7 +133,7 @@ func describe(ctx context.Context, uri, user, password string, basic *bool) (str
 	return "", ErrNoVideo
 }
 
-// renglon: uno, de a lo más maxRenglon; uno más largo no se entiende (y no se sigue leyendo).
+// line: one, of at most maxLine; a longer one is not understood (and reading stops).
 func line(r *bufio.Reader) (string, error) {
 	l, err := r.ReadSlice('\n')
 	if errors.Is(err, bufio.ErrBufferFull) {
@@ -168,7 +168,7 @@ func read(r *bufio.Reader) (int, map[string]string, []byte, error) {
 			break
 		}
 		k, v, _ := strings.Cut(h, ":")
-		if k = strings.ToLower(strings.TrimSpace(k)); cab[k] == "" { // la primera: Digest suele ir antes que Basic
+		if k = strings.ToLower(strings.TrimSpace(k)); cab[k] == "" { // the first one: Digest usually comes before Basic
 			cab[k] = strings.TrimSpace(v)
 		}
 	}
@@ -185,7 +185,7 @@ func read(r *bufio.Reader) (int, map[string]string, []byte, error) {
 
 var parameter = regexp.MustCompile(`(\w+)="([^"]*)"`)
 
-// autorizar: Digest (MD5, sin qop) o Basic, como pide la cámara; vacío si pide otra cosa.
+// authorize: Digest (MD5, no qop) or Basic, as the camera asks; empty if it asks for something else.
 func authorize(asks, method, uri, user, password string) string {
 	switch {
 	case strings.HasPrefix(strings.ToLower(asks), "digest"):

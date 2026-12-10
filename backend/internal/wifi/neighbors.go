@@ -9,28 +9,28 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Qué canal de 2.4 GHz estorba menos. Solo sugiere: no cambia nada.
+// Which 2.4 GHz channel gets in the way least. It only suggests: it changes nothing.
 var channels24 = []int{1, 6, 11}
 
 const (
-	noiseFloor  = -95 // dBm: por debajo no estorba
-	ownWeight   = 60  // otro AP propio en el mismo canal pesa como un vecino a -35 dBm: no conviene repetirlo
-	improvement = 0.7 // sugerir solo si el otro canal carga menos del 70 %
+	noiseFloor  = -95 // dBm: below this it doesn't get in the way
+	ownWeight   = 60  // another own AP on the same channel weighs like a neighbor at -35 dBm: better not to repeat it
+	improvement = 0.7 // suggest only if the other channel carries less than 70 %
 )
 
-// Vecino con el equipo propio al que se parece, si es de la casa.
+// Neighbor with the own device it resembles, if it belongs to the home.
 type Neighbor struct {
 	reading.Neighbor
 	Own *string
 }
 
-// Canal en uso por redes ajenas.
+// Channel in use by other people's networks.
 type Channel struct {
 	Band                         string
 	Channel, Networks, Strongest int
 }
 
-// Sugerencia para un AP; Sugerido nulo = el suyo está bien.
+// Suggestion for an AP; a nil Suggested = its own channel is fine.
 type Suggestion struct {
 	AP        string
 	Channel   int
@@ -38,7 +38,7 @@ type Suggestion struct {
 	Load      map[int]int
 }
 
-// Vecinos resume lo que oyen los APs. nombres: MAC → nombre del inventario.
+// Neighbors summarizes what the APs hear. names: MAC → name in the inventory.
 func Neighbors(v []reading.Neighbor, aps []reading.AP, names map[string]string) ([]Neighbor, []Channel, []Suggestion) {
 	r := []Neighbor{}
 	type key struct {
@@ -49,7 +49,7 @@ func Neighbors(v []reading.Neighbor, aps []reading.AP, names map[string]string) 
 	macs := slices.Sorted(maps.Keys(names))
 	for _, x := range v {
 		n := Neighbor{Neighbor: x}
-		for _, m := range macs { // un router de la casa usa MAC vecinas a la suya: mismos 5 primeros octetos
+		for _, m := range macs { // a home router uses MACs next to its own: the same first 5 octets
 			if len(m) == 17 && len(x.MAC) == 17 && m[:14] == x.MAC[:14] && names[m] != "" {
 				s := names[m]
 				n.Own = &s
@@ -104,7 +104,7 @@ func suggest(v []reading.Neighbor, aps []reading.AP) []Suggestion {
 			total += x.Load[c]
 		}
 		best, less := 0, math.MaxInt
-		for _, c := range channels24 { // a igual carga, quedarse en el actual
+		for _, c := range channels24 { // with equal load, stay on the current one
 			if x.Load[c] < less || x.Load[c] == less && c == current {
 				best, less = c, x.Load[c]
 			}

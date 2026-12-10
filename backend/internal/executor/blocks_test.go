@@ -101,14 +101,14 @@ func (w *wifiBench) failure(err error, keyName string) {
 	w.t.Helper()
 	f := fault.From(err)
 	if f == nil || f.Text == nil || f.Text.Key != keyName {
-		w.t.Errorf("quería %s: %v", keyName, err)
+		w.t.Errorf("wanted %s: %v", keyName, err)
 	}
 }
 
 func TestBlockAndUnblock(t *testing.T) {
 	w := withWifi(t)
 	c, err := w.asks("block", tablet)
-	if err != nil || c.Phase != orders.Done || c.Remained != "blocked" || c.Session != "requested" || c.Detail != "Bloqueado: está en la lista del controlador" || c.End == nil || c.Step != "" {
+	if err != nil || c.Phase != orders.Done || c.Remained != "blocked" || c.Session != "requested" || c.Detail != "Blocked: it is on the controller's list" || c.End == nil || c.Step != "" {
 		t.Fatalf("%v %+v", err, c)
 	}
 	if f := w.e.List()[inPoint]; f.Description != orders.Brand(c.ID) {
@@ -124,14 +124,14 @@ func TestBlockAndUnblock(t *testing.T) {
 		t.Fatalf("%v %+v", err, c)
 	}
 	if v := w.b.View(context.Background(), true); *v.Remain != 4 || len(*v.Excluded) != 0 {
-		t.Error("desbloquear no cuenta", *v.Remain, *v.Excluded)
+		t.Error("unblocking does not count", *v.Remain, *v.Excluded)
 	}
 	if strings.Contains(fmt.Sprint(w.e.Orders()), "write") {
-		t.Error("guardó")
+		t.Error("it saved")
 	}
 }
 
-// Sin configurar no se abre nada ni se gasta un PIN.
+// Unconfigured, nothing is opened and no PIN attempt is used.
 func TestOff(t *testing.T) {
 	w := withWifi(t)
 	whole := w.c
@@ -158,11 +158,11 @@ func TestOff(t *testing.T) {
 	}
 	w.e.Con(func(e *fakeewc.Controller) {
 		if e.Connected != 0 {
-			t.Error("abrió conexión")
+			t.Error("opened a connection")
 		}
 	})
 	if w.g.failures != 0 {
-		t.Error("gastó un PIN")
+		t.Error("used a PIN attempt")
 	}
 }
 
@@ -200,9 +200,9 @@ func TestDenies(t *testing.T) {
 		}
 	}
 	if l := w.e.Orders(); len(l) != 0 {
-		t.Error("mandó", l)
+		t.Error("sent", l)
 	}
-	// la que excluyó el controlador por un rato sí se puede bloquear de verdad
+	// one the controller excluded for a while can really be blocked
 	if c, err := w.asks("block", "00:00:5e:00:53:0a"); err != nil || c.Phase != orders.Done {
 		t.Error(err, c)
 	}
@@ -210,8 +210,8 @@ func TestDenies(t *testing.T) {
 
 func TestBadUntouchables(t *testing.T) {
 	w := withWifi(t)
-	for n, v := range map[string]string{"vacía": `[]`, "nula": `null`, "nada": ``, "otro campo": `[{"mac":"00:00:5e:00:53:01","name":"Pi","why":"","quitar":true}]`, "mac mala": `[{"mac":"02","name":"Pi"}]`, "sin nombre": `[{"mac":"00:00:5e:00:53:01","name":" "}]`,
-		"de más": `[{"mac":"00:00:5e:00:53:01","name":"Pi"}] x`, "cortada": `[{"mac":"00:00:5e:00:53:01","name":"Pi"}`} {
+	for n, v := range map[string]string{"empty": `[]`, "null": `null`, "nothing": ``, "other field": `[{"mac":"00:00:5e:00:53:01","name":"Pi","why":"","quitar":true}]`, "bad mac": `[{"mac":"02","name":"Pi"}]`, "no name": `[{"mac":"00:00:5e:00:53:01","name":" "}]`,
+		"trailing": `[{"mac":"00:00:5e:00:53:01","name":"Pi"}] x`, "truncated": `[{"mac":"00:00:5e:00:53:01","name":"Pi"}`} {
 		if err := os.WriteFile(w.c.Untouchables(), []byte(v), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +233,7 @@ func TestLimitByHour(t *testing.T) {
 			t.Fatal(i, err, c)
 		}
 	}
-	w.starts() // reiniciar no los olvida
+	w.starts() // a restart does not forget them
 	_, err := w.asks("block", tablet)
 	w.failure(err, "error.block.limit")
 	if f := fault.From(err); f.HTTP != 429 || f.Code != "limit" {
@@ -242,11 +242,11 @@ func TestLimitByHour(t *testing.T) {
 	if v := w.b.View(context.Background(), true); *v.Remain != 0 || v.Free == nil || !v.Free.Equal(w.now().Add(time.Hour)) {
 		t.Errorf("%+v", v)
 	}
-	w.passes(-30 * time.Minute) // la hora regresó: siguen contando
+	w.passes(-30 * time.Minute) // the clock went back: they still count
 	_, err = w.asks("block", tablet)
 	w.failure(err, "error.block.limit")
 	if c, err := w.asks("unblock", "00:00:5e:00:53:60"); err != nil || c.Phase != orders.Done {
-		t.Error("desbloquear no tiene tope", err, c)
+		t.Error("unblocking has no limit", err, c)
 	}
 	w.passes(90*time.Minute + time.Second)
 	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Done {
@@ -261,11 +261,11 @@ func TestCutsToHalf(t *testing.T) {
 		phase, remained  string
 		keyName, session string
 	}{
-		{n: "antes de aplicar", cuts: "wireless exclusionlist", ya: false, phase: orders.Failed, remained: "free", keyName: "error.controller.not_answering", session: "not_applicable"},
-		{n: "ya aplicado", cuts: "wireless exclusionlist", ya: true, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
-		{n: "al salir", cuts: "end", ya: true, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
-		{n: "al sacar", cuts: "wireless client", ya: false, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
-		{n: "al entrar", cuts: "configure terminal", ya: true, phase: orders.Failed, remained: "free", keyName: "error.controller.not_answering", session: "not_applicable"},
+		{n: "before applying", cuts: "wireless exclusionlist", ya: false, phase: orders.Failed, remained: "free", keyName: "error.controller.not_answering", session: "not_applicable"},
+		{n: "already applied", cuts: "wireless exclusionlist", ya: true, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
+		{n: "on exit", cuts: "end", ya: true, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
+		{n: "on eject", cuts: "wireless client", ya: false, phase: orders.Done, remained: "blocked", keyName: "block.detail.not_dropped", session: "failed"},
+		{n: "on entering", cuts: "configure terminal", ya: true, phase: orders.Failed, remained: "free", keyName: "error.controller.not_answering", session: "not_applicable"},
 	} {
 		t.Run(x.n, func(t *testing.T) {
 			w := withWifi(t)
@@ -281,19 +281,19 @@ func TestCutsToHalf(t *testing.T) {
 				}
 			}
 			if n > 1 {
-				t.Error("repitió", w.e.Orders())
+				t.Error("repeated", w.e.Orders())
 			}
 		})
 	}
 }
 
-// No se pudo leer de vuelta: no se sabe, y no se dice otra cosa.
+// It could not be read back: it is unknown, and nothing else is said.
 func TestWithoutReadOfRound(t *testing.T) {
 	w := withWifi(t)
 	open := w.b.open
 	n := 0
 	w.b.open = func(ctx context.Context, c controller.Config) (*controller.Session, error) {
-		if n++; n > 2 { // la lista de antes, el cambio, y ya no
+		if n++; n > 2 { // the list before, the change, and no more
 			return nil, controller.ErrNotAnswers
 		}
 		return open(ctx, c)
@@ -305,7 +305,7 @@ func TestWithoutReadOfRound(t *testing.T) {
 	}
 	v := w.b.View(context.Background(), true)
 	if v.State != "not_answering" || v.Excluded == nil || v.Read == nil {
-		t.Errorf("se queda lo último leído: %+v", v)
+		t.Errorf("the last read stays: %+v", v)
 	}
 }
 
@@ -332,7 +332,7 @@ func TestDeafAndRejection(t *testing.T) {
 	}
 }
 
-// Otro equipo en su dirección: no se autentica, y lo que se sabía se queda con su hora.
+// Another device at its address: it does not authenticate, and what was known stays with its time.
 func TestChangeOfFingerprint(t *testing.T) {
 	w := withWifi(t)
 	w.e.Set(inPoint, fakeewc.Row{Description: "x", Reason: "Manually excluded", Subtracts: "N/A"})
@@ -352,15 +352,15 @@ func TestChangeOfFingerprint(t *testing.T) {
 	w.failure(err, "error.controller.fingerprint")
 	other.Con(func(e *fakeewc.Controller) {
 		if e.Entered != 0 || len(e.Said) != 0 {
-			t.Error("se autenticó o mandó algo")
+			t.Error("it authenticated or sent something")
 		}
 	})
 }
 
-// A lo más una lectura por minuto, aunque falle y aunque miren muchos.
+// At most one read per minute, even if it fails and even if many are watching.
 func TestNotInsists(t *testing.T) {
 	w := withWifi(t)
-	w.e.Con(func(e *fakeewc.Controller) { e.Out = "algo raro\n" })
+	w.e.Con(func(e *fakeewc.Controller) { e.Out = "something odd\n" })
 	var g sync.WaitGroup
 	for range 8 {
 		g.Go(func() {
@@ -384,7 +384,7 @@ func TestNotInsists(t *testing.T) {
 	})
 }
 
-// El ejecutor se apagó a la mitad: al volver no escribe ni lee nada, y queda por revisar.
+// The executor shut down halfway: on return it writes and reads nothing, and it is left for review.
 func TestRestartToHalf(t *testing.T) {
 	w := withWifi(t)
 	id := ids.New()
@@ -403,10 +403,10 @@ func TestRestartToHalf(t *testing.T) {
 	}
 	w.e.Con(func(e *fakeewc.Controller) {
 		if e.Connected != 0 {
-			t.Error("abrió conexión al arrancar")
+			t.Error("opened a connection at startup")
 		}
 	})
-	// el controlador se reinició: lo que no se guardó ya no está, y se ve
+	// the controller restarted: what was not saved is gone, and it shows
 	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Done {
 		t.Fatal(err, c)
 	}
@@ -417,7 +417,7 @@ func TestRestartToHalf(t *testing.T) {
 	}
 }
 
-// Se hizo intocable mientras se conectaba.
+// It became untouchable while connecting.
 func TestUntouchableOfLastHour(t *testing.T) {
 	w := withWifi(t)
 	w.b.View(context.Background(), true)
@@ -433,7 +433,7 @@ func TestUntouchableOfLastHour(t *testing.T) {
 	}
 }
 
-// Estar excluida por un rato no es estar bloqueada.
+// Being excluded for a while is not being blocked.
 func TestExcludedNotBlockedIs(t *testing.T) {
 	w := withWifi(t)
 	w.e.Set(inPoint, fakeewc.Row{Reason: "Wrong PSK", Subtracts: "58"})
@@ -452,7 +452,7 @@ func TestOneToTime(t *testing.T) {
 	_, err := w.asks("block", tablet)
 	w.failure(err, "error.block.busy")
 	w.b.turn.Unlock()
-	w.c.Journal = t.TempDir() // no se puede escribir ahí
+	w.c.Journal = t.TempDir() // it cannot be written there
 	w.b.c.Journal = w.c.Journal
 	_, err = w.asks("block", tablet)
 	w.failure(err, "error.executor.not_recorded")
@@ -461,7 +461,7 @@ func TestOneToTime(t *testing.T) {
 	}
 }
 
-// mover: una copia de la carpeta sin ese archivo.
+// move: a copy of the folder without that file.
 func move(t *testing.T, d, sin string) string {
 	t.Helper()
 	n := t.TempDir()
@@ -480,8 +480,8 @@ func move(t *testing.T, d, sin string) string {
 	return n
 }
 
-// Mutación bloqueos.go: el tope se vuelve a mirar ya con el turno. Aquí los bloqueos de otro caen entre validar y tomar el turno
-// (mientras se verifica el PIN).
+// Mutation of blocks.go: the limit is checked again once the turn is held. Here someone else's blocks land between validating and
+// taking the turn (while the PIN is checked).
 func TestLimitOtherTimeWithTurn(t *testing.T) {
 	w := withWifi(t)
 	w.b.guard.now = func() time.Time {

@@ -13,7 +13,7 @@ import (
 	"tonatiuh/backend/internal/inventory"
 )
 
-// Plano de un piso para imprimir, con los colores, notas, escalera, entrada y conos de cámara del plano de siempre. 1 unidad = 1 cm.
+// floorPlanStyle: a floor plan to print, with the usual plan's colors, notes, stairs, entrance and camera cones. 1 unit = 1 cm.
 const floorPlanStyle = `.cuarto{stroke:#334155;stroke-width:5}.muro{fill:none;stroke:#0f172a;stroke-width:14}
 text{font-family:Inter,Helvetica,Arial,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round}
 .t{font-size:44px;font-weight:700;text-anchor:middle;fill:#0f172a}.n{font-size:30px;font-weight:650;text-anchor:middle;fill:#0f172a}
@@ -25,11 +25,11 @@ text{font-family:Inter,Helvetica,Arial,sans-serif;paint-order:stroke;stroke:#fff
 const floorPlanPatterns = `<defs><pattern id="rayas" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="16" height="16" fill="#fecaca" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="16" stroke="#ef4444" stroke-width="3"/></pattern>
 <pattern id="pergola" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#fef9c3"/><line x1="0" y1="0" x2="40" y2="0" stroke="#a16207" stroke-width="5"/></pattern></defs>`
 
-// rotulos del plano. Los nombres de pisos, cuartos y equipos son del dueño y no cambian.
+// labels of the plan. The names of floors, rooms and devices are the owner's and don't change.
 type labels struct{ street, background, entrance, stairs, wallSegment, measurements, footer, devicesFooter, stairsFooter string }
 
 var labelsOf = map[string]labels{
-	"es": {"CALLE ↓", "background", "in", "Escalera %s", "muro con la casa vecina", "frente %.2f m · fondo %.2f m", "Cuartos aproximados (calibrados con las puertas del plano ARA).",
+	"es": {"CALLE ↓", "fondo", "entrada", "Escalera %s", "muro con la casa vecina", "frente %.2f m · fondo %.2f m", "Cuartos aproximados (calibrados con las puertas del plano ARA).",
 		" Cuadros azules = cámaras con su campo de visión; puntos azules = otros equipos. Las 4 cámaras del DVR son exteriores.", "Rayado rojo = escalera al 2º piso (deja espacio libre abajo en cada cuarto)."},
 	"en": {"STREET ↓", "back", "entrance", "Stairs %s", "wall shared with the house next door", "width %.2f m · depth %.2f m", "Approximate rooms (calibrated with the doors on the ARA plan).",
 		" Blue squares = cameras with their field of view; blue dots = other devices. The 4 DVR cameras are outdoors.", "Red hatching = stairs to the 2nd floor (they leave free space below in each room)."},
@@ -129,7 +129,7 @@ func drawExtras(b *strings.Builder, d inventory.Drawing, r labels) {
 func drawDevice(b *strings.Builder, e *inventory.Device) {
 	l := e.Location
 	dx, dy, anchorPath := 22.0, 8.0, ""
-	if l.Angle != nil { // cámara: cono de visión de 90°
+	if l.Angle != nil { // camera: 90° field-of-view cone
 		r, a1, a2 := 300.0, (*l.Angle-45)*math.Pi/180, (*l.Angle+45)*math.Pi/180
 		fmt.Fprintf(b, `<path d="M%g,%g L%.0f,%.0f A%g,%g 0 0 1 %.0f,%.0f Z" class="cono"/><rect x="%g" y="%g" width="28" height="28" rx="6" class="cam"/>`,
 			l.X, l.Y, l.X+r*math.Cos(a1), l.Y+r*math.Sin(a1), r, r, l.X+r*math.Cos(a2), l.Y+r*math.Sin(a2), l.X-14, l.Y-14)
@@ -145,7 +145,7 @@ func drawDevice(b *strings.Builder, e *inventory.Device) {
 	fmt.Fprintf(b, `<text x="%g" y="%g" class="e"%s>%s</text>`, l.X+dx, l.Y+dy, anchorPath, textXml(e.Name))
 }
 
-// medidas del terreno: hasta dónde llegan muros y cuartos.
+// measurements of the lot: how far wall segments and rooms reach.
 func measurements(floors ...inventory.Floor) (w, h float64) {
 	for _, p := range floors {
 		for _, m := range p.Walls {
@@ -186,7 +186,7 @@ func floorPlan(p inventory.Floor, devices []*inventory.Device, r labels) string 
 	return b.String()
 }
 
-// hoja con todos los pisos lado a lado, calle abajo, y las medidas del terreno (como la de legado/casa-panel/tools/red/plano_svg.py).
+// leaf: a sheet with all floors side by side, street at the bottom, and the lot's measurements (like legado/casa-panel/tools/red/plano_svg.py).
 func leaf(floors []inventory.Floor, devices []*inventory.Device, r labels) string {
 	w, h := measurements(floors...)
 	const ox, oy = 90.0, 120.0
@@ -208,7 +208,7 @@ func leaf(floors []inventory.Floor, devices []*inventory.Device, r labels) strin
 	return b.String()
 }
 
-// equiposDePlano: todos, salvo que se pida la casa sola.
+// floorPlanDevices: all of them, unless the house alone is asked for.
 func (s *Server) floorPlanDevices(requests *bool) []*inventory.Device {
 	if !o(requests, true) {
 		return nil
@@ -216,7 +216,7 @@ func (s *Server) floorPlanDevices(requests *bool) []*inventory.Device {
 	return s.Inventory.Snapshot().Current()
 }
 
-// ExportarPlano de un piso.
+// ExportFloorPlan of one floor.
 func (s *Server) ExportFloorPlan(_ context.Context, q api.ExportFloorPlanRequestObject) (api.ExportFloorPlanResponseObject, error) {
 	for _, p := range s.Inventory.Snapshot().Floors {
 		if p.ID == q.Floor {
@@ -224,10 +224,10 @@ func (s *Server) ExportFloorPlan(_ context.Context, q api.ExportFloorPlanRequest
 			return api.ExportFloorPlan200ImagesvgXmlResponse{Body: strings.NewReader(t), ContentLength: int64(len(t))}, nil
 		}
 	}
-	return nil, fault.NotFound("Ese piso no existe").T("error.floorPlan.floor")
+	return nil, fault.NotFound("That floor doesn't exist").T("error.floor_plan.floor")
 }
 
-// ExportarPlanos en una hoja.
+// ExportFloorPlans on one sheet.
 func (s *Server) ExportFloorPlans(_ context.Context, q api.ExportFloorPlansRequestObject) (api.ExportFloorPlansResponseObject, error) {
 	t := leaf(s.Inventory.Snapshot().Floors, s.floorPlanDevices(q.Params.Devices), labelsOf[string(o(q.Params.Language, "en"))])
 	return api.ExportFloorPlans200ImagesvgXmlResponse{Body: strings.NewReader(t), ContentLength: int64(len(t))}, nil

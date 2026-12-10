@@ -7,39 +7,39 @@ import (
 	"time"
 )
 
-// 0.1: el primer arranque fija el PIN por el socket. Solo si no hay uno; queda en el archivo, 0600, y vale sin reiniciar.
+// 0.1: the first run sets the PIN over the socket. Only if there is none; it stays in the file, 0600, and is valid without a restart.
 func TestSetPin(t *testing.T) {
 	r := filepath.Join(t.TempDir(), "pin.env")
 	g := NewGuard(r, time.Now)
 	for _, bad := range []string{"", "12345", "123456789", "12a456", " 123456"} {
 		if code(g.Set(bad)) != 400 {
-			t.Fatal("6 a 8 dígitos:", bad)
+			t.Fatal("6 to 8 digits:", bad)
 		}
 	}
 	if g.Active() {
-		t.Fatal("un PIN malo no se queda")
+		t.Fatal("a bad PIN is not kept")
 	}
 	if err := g.Set("24681357"); err != nil {
 		t.Fatal(err)
 	}
 	if !g.Active() || g.Verify("24681357") != nil || code(g.Verify("11111111")) != 401 {
-		t.Fatal("vale sin reiniciar")
+		t.Fatal("valid without a restart")
 	}
 	if i, err := os.Stat(r); err != nil || i.Mode().Perm() != 0o600 {
 		t.Fatal(i, err)
 	}
 	if !NewGuard(r, time.Now).Active() || NewGuard(r, time.Now).Verify("24681357") != nil {
-		t.Fatal("tras reiniciar sigue")
+		t.Fatal("still there after a restart")
 	}
 	if code(g.Set("13572468")) != 409 {
-		t.Fatal("con PIN puesto no se cambia por aquí")
+		t.Fatal("with a PIN set it is not changed this way")
 	}
 	if g.Verify("24681357") != nil {
-		t.Fatal("el de antes sigue")
+		t.Fatal("the previous one still holds")
 	}
 }
 
-// Sin PIN, el ejecutor rechaza toda escritura (y no toca el switch).
+// Without a PIN, the executor rejects every write (and does not touch the switch).
 func TestWithoutPinNothingWrites(t *testing.T) {
 	b := newBench(t)
 	b.a.guard = NewGuard(filepath.Join(t.TempDir(), "no-hay"), b.clock.now)
@@ -47,6 +47,6 @@ func TestWithoutPinNothingWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(b.ag.Writes()) != 0 {
-		t.Fatal("tocó el switch sin PIN")
+		t.Fatal("touched the switch without a PIN")
 	}
 }

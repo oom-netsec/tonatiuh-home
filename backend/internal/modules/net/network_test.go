@@ -28,7 +28,7 @@ func TestProbes(t *testing.T) {
 			if ip == "192.0.2.1" || (ip == "192.0.2.2" && sec == 1) {
 				return 2 * time.Millisecond, nil
 			}
-			return 0, errors.New("tiempo agotado")
+			return 0, errors.New("timed out")
 		},
 		Touch: func(_ context.Context, ip string, _ int) (time.Duration, error) {
 			n++
@@ -46,20 +46,20 @@ func TestProbes(t *testing.T) {
 	}
 	s.Eco = func(context.Context, string, int) (time.Duration, error) { return 0, syscall.EACCES }
 	if _, err := s.Read(ctx, reading.Orders{Targets: []reading.Target{{IP: "192.0.2.1", Type: "ping"}}}); err == nil {
-		t.Fatal("sin permiso de ping no es «todo se cayó»")
+		t.Fatal("no ping permission is not «everything is down»")
 	}
 }
 
 func TestEcoOfTruth(t *testing.T) {
 	if _, err := Eco(ctx, "127.0.0.1", 1); err != nil {
-		t.Skip("este kernel no deja ping sin privilegios: ", err)
+		t.Skip("this kernel doesn't allow unprivileged ping: ", err)
 	}
 	if _, err := Eco(ctx, "no", 1); err == nil {
-		t.Fatal("IP inválida")
+		t.Fatal("invalid IP")
 	}
 }
 
-// La pérdida se mide sobre las últimas 10 lecturas (30 intentos), no de tres en tres.
+// Loss is measured over the last 10 readings (30 attempts), not three at a time.
 func TestLossOverTenReadings(t *testing.T) {
 	n, failure := 0, func(int) bool { return false }
 	i := &Internet{Modem: "192.0.2.1", Touch: func(_ context.Context, ip string, _ int) (time.Duration, error) {
@@ -68,7 +68,7 @@ func TestLossOverTenReadings(t *testing.T) {
 		}
 		n++
 		if failure(n) {
-			return 0, errors.New("perdido")
+			return 0, errors.New("lost")
 		}
 		return time.Millisecond, nil
 	}}
@@ -89,7 +89,7 @@ func TestLossOverTenReadings(t *testing.T) {
 	for k := range 10 {
 		want := 3.3
 		if k == 9 {
-			want = 0 // ya salió de la ventana
+			want = 0 // already out of the window
 		}
 		if p := read(); p != want {
 			t.Fatal(k, p)
@@ -99,20 +99,20 @@ func TestLossOverTenReadings(t *testing.T) {
 	end()
 	failure = func(int) bool { return true }
 	if _, err := i.Read(c, reading.Orders{}); err == nil {
-		t.Fatal("cortada")
+		t.Fatal("cut off")
 	}
 	failure = func(int) bool { return false }
 	if p := read(); p != 0 {
-		t.Fatal("una lectura que no terminó no cuenta", p)
+		t.Fatal("a reading that didn't finish doesn't count", p)
 	}
 }
 
-// Un corte de un minuto ensucia el porcentaje 10 lecturas, pero lo reciente solo 3.
+// A one-minute outage dirties the percentage for 10 readings, but the recent one for only 3.
 func TestRecentLoss(t *testing.T) {
 	var bad bool
 	i := &Internet{Modem: "192.0.2.1", Touch: func(context.Context, string, int) (time.Duration, error) {
 		if bad {
-			return 0, errors.New("cortado")
+			return 0, errors.New("cut")
 		}
 		return time.Millisecond, nil
 	}}
@@ -154,15 +154,15 @@ func TestInternet(t *testing.T) {
 	if d := read(); !d.Online || !d.Modem || *d.LatencyMs != 12 || *d.LossPct != 0 {
 		t.Fatalf("%+v", d)
 	}
-	no := errors.New("sin ruta")
+	no := errors.New("no route")
 	up["1.1.1.1"] = no
 	if d := read(); !d.Online {
-		t.Fatal("8.8.8.8 sí contesta")
+		t.Fatal("8.8.8.8 does answer")
 	}
 	up["8.8.8.8"] = no
 	up["192.0.2.1"] = syscall.ECONNREFUSED
 	if d := read(); d.Online || !d.Modem || d.LatencyMs != nil || *d.LossPct != 33.3 {
-		t.Fatalf("rechazar también es contestar: %+v", d)
+		t.Fatalf("refusing is answering too: %+v", d)
 	}
 }
 
@@ -182,21 +182,21 @@ func TestSpeed(t *testing.T) {
 	brand, t0 := filepath.Join(t.TempDir(), "speed"), time.Now()
 	v := Speed{URL: s.URL, H: s.Client(), Brand: brand}
 	if v.Missing(4*time.Hour, t0) != 0 {
-		t.Fatal("nunca se ha medido")
+		t.Fatal("never measured")
 	}
 	if _, err := v.Read(ctx, reading.Orders{}); err != nil {
 		t.Fatal(err)
 	}
 	if f := v.Missing(4*time.Hour, time.Now().Add(time.Hour)); f < 170*time.Minute || f > 3*time.Hour+time.Minute {
-		t.Fatal("reiniciar vuelve a cargar la línea", f)
+		t.Fatal("a restart loads the line again", f)
 	}
 	if v.Missing(4*time.Hour, time.Now().Add(5*time.Hour)) != 0 || v.Missing(4*time.Hour, t0.Add(-9*time.Hour)) != 0 {
-		t.Fatal("ya toca, o la hora no era buena")
+		t.Fatal("it is due, or the clock was wrong")
 	}
 	bad := httptest.NewServer(http.NotFoundHandler())
 	defer bad.Close()
 	if _, err := (Speed{URL: bad.URL, H: bad.Client()}).Read(ctx, reading.Orders{}); err == nil {
-		t.Fatal("un 404 no es velocidad cero")
+		t.Fatal("a 404 is not zero speed")
 	}
 }
 
@@ -227,32 +227,32 @@ func TestUsage(t *testing.T) {
 	if x, err := c.Read(ctx, reading.Orders{}); x != nil || err != nil {
 		t.Fatal(x, err)
 	}
-	total += 1_500_000 // da la vuelta: el anterior estaba cerca del máximo
+	total += 1_500_000 // wraps around: the previous value was near the max
 	now = now.Add(60 * time.Second)
 	x, err := c.Read(ctx, reading.Orders{})
 	if d := x.(reading.UsageData); err != nil || d.DownloadBps != 200_000 {
 		t.Fatalf("%+v %v", d, err)
 	}
-	total, now = 0, now.Add(time.Second) // el módem reinició
+	total, now = 0, now.Add(time.Second) // the modem restarted
 	if x, err := c.Read(ctx, reading.Orders{}); x != nil || err != nil {
 		t.Fatal(x, err)
 	}
-	total, now = 2_000_000_000, now.Add(60*time.Second) // a media cuenta (la guarda también a 60 s)
+	total, now = 2_000_000_000, now.Add(60*time.Second) // halfway through the count (also saved at 60 s)
 	c.Read(ctx, reading.Orders{})
-	total, now = 1000, now.Add(60*time.Second) // y reinició: no es una vuelta del contador
+	total, now = 1000, now.Add(60*time.Second) // and restarted: not a counter wraparound
 	if x, err := c.Read(ctx, reading.Orders{}); x != nil || err != nil {
-		t.Fatal("reinicio tomado por vuelta:", x, err)
+		t.Fatal("restart taken for a wraparound:", x, err)
 	}
 	foreign = true
 	if _, err := NewUsage(u.Hostname(), s.URL+"/desc.xml", s.Client(), time.Now).Read(ctx, reading.Orders{}); err == nil {
-		t.Fatal("siguió una dirección ajena al módem")
+		t.Fatal("followed an address not on the modem")
 	}
 	if _, err := NewUsage("192.0.2.1", s.URL+"/desc.xml", s.Client(), time.Now).Read(ctx, reading.Orders{}); err == nil {
-		t.Fatal("la descripción no es del módem")
+		t.Fatal("the description is not the modem's")
 	}
 }
 
-// Desde el contenedor la respuesta del descubrimiento no vuelve (NAT): vale la dirección configurada, y descubrir es solo el plan B.
+// From the container the discovery reply doesn't come back (NAT): the configured address counts, and discovery is only plan B.
 func TestUsageConfiguredAddress(t *testing.T) {
 	sent := ""
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -277,12 +277,12 @@ func TestUsageConfiguredAddress(t *testing.T) {
 		times                   int
 		good                    bool
 	}{
-		{name: "la configurada basta", configured: good, found: "", times: 0, good: true},
-		{name: "sin configurar se descubre", configured: "", found: good, times: 1, good: true},
-		{name: "la configurada ya no está", configured: s.URL + "/vieja.xml", found: good, times: 1, good: true},
-		{name: "la configurada es ajena", configured: "http://198.51.100.9/desc.xml", found: good, times: 1, good: true},
-		{name: "redirige", configured: s.URL + "/manda", found: s.URL + "/manda", times: 1, good: false},
-		{name: "la hallada es ajena", configured: "", found: "http://198.51.100.9/desc.xml", times: 1, good: false},
+		{name: "the configured one is enough", configured: good, found: "", times: 0, good: true},
+		{name: "unconfigured is discovered", configured: "", found: good, times: 1, good: true},
+		{name: "the configured one is gone", configured: s.URL + "/vieja.xml", found: good, times: 1, good: true},
+		{name: "the configured one is foreign", configured: "http://198.51.100.9/desc.xml", found: good, times: 1, good: true},
+		{name: "redirects", configured: s.URL + "/manda", found: s.URL + "/manda", times: 1, good: false},
+		{name: "the found one is foreign", configured: "", found: "http://198.51.100.9/desc.xml", times: 1, good: false},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			n := 0
@@ -317,7 +317,7 @@ func TestSsdp(t *testing.T) {
 	}
 }
 
-// El módem cierra la conexión que se iba a reusar, o corta una: se pide otra vez por una nueva y no es una falla.
+// The modem closes the connection that was going to be reused, or cuts one: it is asked again over a new one and it is not a failure.
 func TestUsageCutConnection(t *testing.T) {
 	var cuts atomic.Int32
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -340,15 +340,15 @@ func TestUsageCutConnection(t *testing.T) {
 	c := NewUsage("127.0.0.1", s.URL+"/desc.xml", s.Client(), time.Now)
 	cuts.Store(1)
 	if _, err := c.Read(ctx, reading.Orders{}); err != nil {
-		t.Fatal("un corte se reintenta", err)
+		t.Fatal("a cut is retried", err)
 	}
 	cuts.Store(2)
 	if _, err := c.Read(ctx, reading.Orders{}); err == nil {
-		t.Fatal("una sola vez: dos cortes seguidos sí son una falla")
+		t.Fatal("only once: two cuts in a row are a failure")
 	}
 }
 
-// 0.2: sin objetivos se entrega una lectura vacía (la fuente está ok con «nada que medir»), no nada (quedaba en «no se sabe»).
+// 0.2: with no targets an empty reading is delivered (the source is ok with «nothing to measure»), not nothing (it stayed «unknown»).
 func TestProbesWithoutTargetsEmptyDeliver(t *testing.T) {
 	d, err := Probes{}.Read(context.Background(), reading.Orders{})
 	if l, es := d.([]reading.Probe); err != nil || !es || l == nil || len(l) != 0 {
@@ -374,7 +374,7 @@ func TestPartialProbesToLimit(t *testing.T) {
 	x, err := s.Read(c, reading.Orders{Targets: []reading.Target{{Device: "a", IP: "192.0.2.1", Type: "ping"}, {Device: "slow", IP: "192.0.2.9", Type: "ping"},
 		{Device: "d", IP: "192.0.2.4", Type: "tcp", Port: 1}}})
 	r, _ := x.([]reading.Probe)
-	if err == nil || !strings.Contains(err.Error(), "1 de 3") || len(r) != 2 || r[0].Device != "a" || !r[0].OK || r[1].Device != "d" {
+	if err == nil || !strings.Contains(err.Error(), "1 of 3") || len(r) != 2 || r[0].Device != "a" || !r[0].OK || r[1].Device != "d" {
 		t.Fatalf("%+v %v", r, err)
 	}
 }

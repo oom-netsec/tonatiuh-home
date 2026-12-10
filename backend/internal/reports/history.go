@@ -13,7 +13,7 @@ import (
 	"tonatiuh/backend/internal/series"
 )
 
-// Expediente de un equipo o de una MAC.
+// Record is the record of a device or a MAC.
 type Record struct {
 	First, Last       int64
 	Minutes           int
@@ -24,7 +24,7 @@ type Record struct {
 	Jumps, Exits      int
 }
 
-// Expediente de unas MAC (las de un equipo, o una sin alta): dónde vive, a qué horas está, su señal, sus saltos y las IP que ha usado. Nulo si nunca se ha visto.
+// Record builds the record of some MACs (a device's, or one not in the inventory): where it lives, at what hours it is around, its signal, its roams and the IPs it has used. Nil if it has never been seen.
 func (b Base) Record(ctx context.Context, macs []string, days int) (*Record, error) {
 	ini, end := b.now()-int64(days)*series.Day, b.now()+1
 	r := &Record{ByAP: map[string]int{}, ByBand: map[string]int{}, SSIDs: []string{}, IPs: []string{}, Ports: []string{}}
@@ -106,7 +106,7 @@ func (b Base) Record(ctx context.Context, macs []string, days int) (*Record, err
 func (b Base) byHours(ini, end int64, hour *[24]int64) {
 	for ini < end {
 		t := time.Unix(ini, 0).In(b.Timezone)
-		sig := min(end, ini-ini%900+900) // por cuartos de hora: sirve en cualquier zona horaria
+		sig := min(end, ini-ini%900+900) // by quarter hours: works in any time zone
 		hour[t.Hour()] += sig - ini
 		ini = sig
 	}
@@ -121,7 +121,7 @@ func byValue(m map[string]int64) []string {
 	return r
 }
 
-// Dia resume un día local.
+// Day summarizes a local day.
 type Day struct {
 	Date                     string
 	MaxClients               int
@@ -131,7 +131,7 @@ type Day struct {
 	MinPresence              map[string]int
 }
 
-// Estadisticas de los últimos días, de hoy hacia atrás. Lo crudo dura 30 días: los más viejos salen en cero.
+// Statistics of the last days, from today backward. Raw data lasts 30 days: older days come out as zero.
 func (b Base) Statistics(ctx context.Context, days int) ([]Day, error) {
 	r := []Day{}
 	for i := range days {
@@ -190,7 +190,7 @@ func (b Base) aDay(ctx context.Context, t time.Time) (Day, error) {
 	return d, nil
 }
 
-// pico de clientes Wi-Fi sumando todos los AP.
+// peak of Wi-Fi clients, adding up all the APs.
 func (b Base) peak(ctx context.Context, ini, end int64) (int, int64, error) {
 	keys, err := b.S.KeysOf(ctx, "ap.*.clients", ini)
 	if err != nil {
@@ -215,7 +215,7 @@ func (b Base) peak(ctx context.Context, ini, end int64) (int, int64, error) {
 			steps = append(steps, step{max(t.Since, ini), t.V}, step{min(t.Until+series.EveryReading, end), -t.V})
 		}
 	}
-	slices.SortStableFunc(steps, func(a, b step) int { return cmp.Or(cmp.Compare(a.ts, b.ts), cmp.Compare(a.v, b.v)) }) // primero lo que termina
+	slices.SortStableFunc(steps, func(a, b step) int { return cmp.Or(cmp.Compare(a.ts, b.ts), cmp.Compare(a.v, b.v)) }) // what ends goes first
 	var v, best float64
 	var when int64
 	for i, p := range steps {
@@ -247,7 +247,7 @@ func (b Base) presentMinutes(ctx context.Context, e *inventory.Device, ini, end 
 	}
 	slices.SortFunc(l, func(a, b interval) int { return cmp.Compare(a.ini, b.ini) })
 	var seg, until int64
-	for _, x := range l { // unión: un minuto visto por Wi-Fi y por cable cuenta una vez
+	for _, x := range l { // union: a minute seen over Wi-Fi and over cable counts once
 		a := max(x.ini, until)
 		if x.end > a {
 			seg += x.end - a
@@ -257,7 +257,7 @@ func (b Base) presentMinutes(ctx context.Context, e *inventory.Device, ini, end 
 	return int(seg / 60), nil
 }
 
-// Periodo de calidad del internet: un día o un mes. porProveedor = sin internet con el módem respondiendo; enCasa = ni el módem respondía.
+// Period is the internet quality over a day or a month. ByProvider = no internet with the modem answering; InHome = not even the modem answered.
 type Period struct {
 	Name                                    string
 	Minutes, NoInternet, ByProvider, InHome int
@@ -293,7 +293,7 @@ func (a accumulated) period(name string) (Period, bool) {
 
 var providerKeys = []string{"net.internet", "net.provider_outage", "net.latency", "net.download", "net.upload"}
 
-// Proveedor: calidad por día (30 días, crudo) y por mes (6 meses, por hora), de lo más nuevo a lo más viejo.
+// Provider returns quality by day (30 days, raw) and by month (6 months, hourly), newest to oldest.
 func (b Base) Provider(ctx context.Context) (days, months []Period, err error) {
 	ini := b.now() - series.RawDays*series.Day
 	byDay, byMonth := map[string]accumulated{}, map[string]accumulated{}
@@ -305,7 +305,7 @@ func (b Base) Provider(ctx context.Context) (days, months []Period, err error) {
 		}
 		for _, t := range tr {
 			a, z := max(t.Since, ini), t.Until+series.EveryReading
-			for a < z { // un tramo puede cruzar la medianoche
+			for a < z { // a segment may cross midnight
 				d := time.Unix(a, 0)
 				_, end := b.day(d)
 				cut := min(z, end)
@@ -326,7 +326,7 @@ func (b Base) Provider(ctx context.Context) (days, months []Period, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	// Las caídas guardadas (también las importadas de HA) cuentan aunque la medición de aquí no las viera, y una sola vez: lo mismo que dice internet.
+	// Saved outages (also those imported from HA) count even if the local measurement did not see them, and only once: the same as internet says.
 	b.outagesInDays(outages, ini, segments, byDay)
 	b.outagesByHour(outages, hours, byMonth, "2006-01")
 	return periods(byDay), periods(byMonth), nil
@@ -339,7 +339,7 @@ func de(m map[string]accumulated, k string) accumulated {
 	return m[k]
 }
 
-// sinMedir: un día con caída y sin ninguna medición cuenta entero: quien guardó la caída estaba mirando.
+// noMeasure: a day with an outage and no measurement at all counts whole: whoever saved the outage was watching.
 func (b Base) noMeasure(a accumulated, ini, end int64) {
 	a.more("net.internet", 1, float64(min(end, b.now())-ini))
 }
@@ -381,7 +381,7 @@ func (b Base) outagesInDays(l []series.Outage, since int64, segments map[string]
 	}
 }
 
-// caidasPorHora las suma a lo medido por hora, juntado por día o por mes según el formato.
+// outagesByHour adds the outages to the hourly measurements, grouped by day or by month depending on the format.
 func (b Base) outagesByHour(l []series.Outage, hours map[string][]series.Hour, por map[string]accumulated, format string) {
 	day := func(ts int64) string { return time.Unix(ts, 0).In(b.Timezone).Format("2006-01-02") }
 	measured, full, network, provider := map[string]bool{}, map[string]bool{}, map[int64]series.Hour{}, map[int64]float64{}
@@ -403,7 +403,7 @@ func (b Base) outagesByHour(l []series.Outage, hours map[string][]series.Hour, p
 	for h, s := range down {
 		t := time.Unix(h, 0)
 		m, x, k := de(por, t.In(b.Timezone).Format(format)), network[h], day(h)
-		missing := max(0, s-(1-x.Avg)*float64(x.Seconds)) // lo que la medición de esa hora no contó ya
+		missing := max(0, s-(1-x.Avg)*float64(x.Seconds)) // what that hour's measurement did not already count
 		free := max(0, 3600-float64(x.Seconds))
 		if !measured[k] {
 			if !full[k] {
@@ -430,14 +430,14 @@ func periods(m map[string]accumulated) []Period {
 	return r
 }
 
-// PuertoPoE es la energía de un puerto.
+// PoEPort is the power of a port.
 type PoEPort struct {
 	Port, Description string
 	Watts, KWhMonth   float64
 }
 
-// Energia que entrega el switch por PoE: promedio por hora de los últimos 30 días.
-// huecos: tramos sin lectura del switch, que no cuentan como cero.
+// Power is what the switch delivers over PoE: hourly average over the last 30 days.
+// gaps: stretches without a switch reading, which do not count as zero.
 func (b Base) Power(ctx context.Context, ports []reading.Port) (total PoEPort, hours int, list []PoEPort, gaps [][2]int64, err error) {
 	ini := b.now() - series.RawDays*series.Day
 	if gaps, err = b.S.Gaps(ctx, ini, b.now()+1, grace, "sw.poe_w"); err != nil {
@@ -469,16 +469,16 @@ func (b Base) Power(ctx context.Context, ports []reading.Port) (total PoEPort, h
 	return PoEPort{Watts: round(w, 10), KWhMonth: month(w)}, hours, list, gaps, nil
 }
 
-// PuertoFoto es un puerto en un momento.
+// SnapshotPort is a port at a moment.
 type SnapshotPort struct {
 	Port, Description, State string
 	Mbps                     int
 	Entrance, Out            *int64
 }
 
-const near = 150 // s: si no hay lectura así de cerca, no se inventa nada
+const near = 150 // s: without a reading this close, nothing is made up
 
-// Foto de la red en un momento: clientes (30 días) y puertos (lo de ahora, deshaciendo sus eventos).
+// Snapshot of the network at a moment: clients (30 days) and ports (the current state, undoing their events).
 func (b Base) Snapshot(ctx context.Context, ts int64, ports []reading.Port) (clients []series.WiFiSegment, when int64, exits []SnapshotPort, err error) {
 	if clients, when, err = b.S.ClientsIn(ctx, ts, near); err != nil {
 		return
@@ -487,7 +487,7 @@ func (b Base) Snapshot(ctx context.Context, ts int64, ports []reading.Port) (cli
 	if err != nil {
 		return
 	}
-	before := map[string]string{} // valor justo antes de su primer evento posterior
+	before := map[string]string{} // value just before its first later event
 	for _, e := range ev {
 		if k := e.Type + e.Object; before[k] == "" {
 			before[k] = text(e.From)
@@ -498,7 +498,7 @@ func (b Base) Snapshot(ctx context.Context, ts int64, ports []reading.Port) (cli
 		return
 	}
 	exits = []SnapshotPort{}
-	if len(tr) == 0 { // sin lectura del switch cerca: no se inventa cómo estaban
+	if len(tr) == 0 { // no switch reading nearby: do not make up how they were
 		return
 	}
 	for _, p := range ports {

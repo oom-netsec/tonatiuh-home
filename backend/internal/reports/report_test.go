@@ -26,7 +26,7 @@ type history struct {
 	Base
 }
 
-// conHistoria: 2026-12-20 12:00 a UTC−6, con un equipo fijo.
+// withHistory: 2026-12-20 12:00 at UTC−6, with one fixed device.
 func withHistory(t *testing.T) *history {
 	t.Helper()
 	z, err := time.LoadLocation("Etc/GMT+6")
@@ -70,7 +70,7 @@ func (h *history) sql(q string, a ...any) {
 	}
 }
 
-// horas de una métrica, una por hora, en [ini, fin).
+// hours of a metric, one per hour, in [ini, end).
 func (h *history) hours(keyName string, v float64, ini, end time.Time) {
 	for t := ini.Unix(); t < end.Unix(); t += 3600 {
 		h.sql("INSERT INTO hourly_metrics VALUES (?,?,?,?,?,3600)", keyName, t, v, v, v)
@@ -86,11 +86,11 @@ func TestMonthlyReport(t *testing.T) {
 	dic := time.Date(2026, 12, 1, 0, 0, 0, 0, z)
 	h.hours("net.internet", 1, nov, h.Today)
 	h.hours("net.provider_outage", 0, nov, h.Today)
-	h.hours("net.usage_download", 8e6, nov.AddDate(0, 0, 10), dic) // 3.6 GB por hora, desde el 11
+	h.hours("net.usage_download", 8e6, nov.AddDate(0, 0, 10), dic) // 3.6 GB per hour, from the 11th
 	h.hours("sw.poe_w", 50, nov, dic)
 	c := nov.Add(50 * time.Hour)
 	h.sql("INSERT INTO internet_outages VALUES (?,?)", c.Unix(), c.Unix()+1800)
-	h.sql("INSERT INTO internet_outages VALUES (?,?)", dic.Unix()-600, dic.Unix()+600) // empieza en noviembre
+	h.sql("INSERT INTO internet_outages VALUES (?,?)", dic.Unix()-600, dic.Unix()+600) // starts in November
 	h.sql("INSERT INTO port_samples VALUES ('X1',?,60,8000000,0,0,0)", h.Today.Unix()-100)
 	ms, err := h.Months(background)
 	if err != nil || len(ms) != 2 || ms[0].Month != "2026-12" || ms[0].Complete || !ms[1].Complete || !ms[1].Since.Equal(nov) {
@@ -128,7 +128,7 @@ func TestMonthlyReport(t *testing.T) {
 	}
 }
 
-// muestras de un puerto: una por día de hace a hasta, que vale un día entero.
+// port samples: one per day from since to until days ago, each worth a whole day.
 func (h *history) port(p string, since, until int, errors int) {
 	for d := since; d <= until; d++ {
 		h.sql("INSERT INTO port_samples VALUES (?,?,86400,1000,1000,?,0)", p, h.Today.Unix()-int64(d)*86400-43200, errors)
@@ -151,15 +151,15 @@ func TestTrendsOfPorts(t *testing.T) {
 	}
 	h.port("X1", 0, 2, 900)
 	h.port("X1", 3, 29, 1)
-	h.port("X2", 0, 6, 0) // se compuso
+	h.port("X2", 0, 6, 0) // it got fixed
 	h.port("X2", 7, 29, 500)
-	h.port("X3", 0, 29, 3) // parejo
-	h.port("X4", 0, 12, 0) // poca historia
+	h.port("X3", 0, 29, 3) // steady
+	h.port("X4", 0, 12, 0) // little history
 	n := func(s string) *string { return &s }
 	h.sql("INSERT INTO events VALUES (?,'speed','X1',?,?)", h.Today.Unix()-6*86400, n("1000"), n("100"))
 	h.sql("INSERT INTO events VALUES (?,'mac_moved','00:00:5e:00:53:e1','X9','X1')", h.Today.Unix()-86400)
 	hour := func(d int) time.Time { return h.Today.AddDate(0, 0, -d).UTC() }
-	good, bad := "par 1-2 bien (10 m) · par 3-6 bien (10 m)", "par 1-2 bien (10 m) · par 3-6 abierto a 4 m"
+	good, bad := "par 1-2 ok (10 m) · par 3-6 ok (10 m)", "par 1-2 ok (10 m) · par 3-6 open a 4 m"
 	l, sin, err := h.Trends(background, ps, map[string]string{"X1": "e1"}, []Test{{"X1", good, hour(5)}, {"X1", bad, hour(1)}, {"X2", bad, hour(3)}, {"X3", good, hour(3)}, {"X3", "par 1-2 no se puede medir · par 3-6 bien", hour(1)}}, []DoneIn{{"X1", h.Today.Unix() - 100}})
 	if err != nil {
 		t.Fatal(err)
@@ -178,17 +178,17 @@ func TestTrendsOfPorts(t *testing.T) {
 		t.Errorf("%+v", v)
 	}
 	if l[0].Verdict != "degrades" {
-		t.Error("lo que se degrada va primero")
+		t.Error("what degrades goes first")
 	}
 	lacking := map[string]int{}
 	for _, s := range sin {
 		lacking[s.What+" "+*s.Port] = s.Missing
 	}
-	if lacking["errores X4"] != 8 || lacking["cable X2"] != 1 || search(l, "errors", "X4") != nil {
+	if lacking["errors X4"] != 8 || lacking["cable X2"] != 1 || search(l, "errors", "X4") != nil {
 		t.Error(lacking)
 	}
-	if fmt.Sprint(search(l, "errors", "X5")) != "<nil>" || lacking["errores X5"] != 0 {
-		t.Error("de un puerto sin nadie no se opina")
+	if fmt.Sprint(search(l, "errors", "X5")) != "<nil>" || lacking["errors X5"] != 0 {
+		t.Error("no opinion on a port with nobody on it")
 	}
 }
 
@@ -207,7 +207,7 @@ func TestTrendOfSignal(t *testing.T) {
 	if err != nil || len(l) != 1 || len(sin) != 0 {
 		t.Fatalf("%+v %+v %v", l, sin, err)
 	}
-	if x := l[0]; x.Verdict != "degrades" || *x.Before.Value != -50 || *x.Now.Value != -63 || x.Object.Object != "client" || len(x.CanBe) != 1 || x.Texts["possible.0"].Key != "trend.maybe.ap" || x.Trust != "high" || x.Serial == nil {
+	if x := l[0]; x.Verdict != "degrades" || *x.Before.Value != -50 || *x.Now.Value != -63 || x.Object.Object != "client" || len(x.CanBe) != 1 || x.Texts["possible.0"].Key != "trend.maybe.ap" || x.Trust != "high" || x.Series == nil {
 		t.Errorf("%+v", x)
 	}
 }
@@ -224,7 +224,7 @@ func TestOutagesOfDevices(t *testing.T) {
 	e(25, "connected", mac, nil, "Norte")
 	e(30, "port", "X1", "up", "down")
 	e(40, "port", "X1", "down", "up")
-	e(50, "port", "X2", "up", "down") // nadie en él
+	e(50, "port", "X2", "up", "down") // nobody on it
 	id := h.Inv.Current()[0].ID
 	l, err := h.devicesOutages(background, m, map[string]string{"X1": id})
 	if err != nil || len(l) != 1 || l[0].Outages != 2 || l[0].Minutes != 25 {
@@ -232,12 +232,12 @@ func TestOutagesOfDevices(t *testing.T) {
 	}
 }
 
-// Lo que no se midió no sale como 0 ni como 100.
+// What was not measured does not come out as 0 or as 100.
 func TestReportNotInvents(t *testing.T) {
 	h := withHistory(t)
 	nov := time.Date(2026, 11, 1, 0, 0, 0, 0, h.Timezone)
 	h.hours("net.internet", 1, nov.AddDate(0, 0, 10), nov.AddDate(0, 1, 0))
-	c := nov.Add(50 * time.Hour) // importada: ese día aquí no se medía
+	c := nov.Add(50 * time.Hour) // imported: that day nothing was measured here
 	h.sql("INSERT INTO internet_outages VALUES (?,?)", c.Unix(), c.Unix()+1800)
 	h.hours("sw.cpu", 10, nov.AddDate(0, 0, 25), nov.AddDate(0, 1, 0))
 	ms, err := h.Months(background)
@@ -254,10 +254,10 @@ func TestReportNotInvents(t *testing.T) {
 	if r.Internet.Minutes != 20*24*60 || r.Provider || !r.Measured {
 		t.Errorf("%+v", r.Internet)
 	}
-	if r.CInternet.Pct != 66 || r.CEvents.Pct != 16 { // del switch solo se sabe desde el 26
+	if r.CInternet.Pct != 66 || r.CEvents.Pct != 16 { // the switch is only known from the 26th
 		t.Error(r.CInternet.Pct, r.CEvents.Pct)
 	}
-	// dos muestras lejanas no son un mes medido
+	// two distant samples are not a measured month
 	dic := time.Date(2026, 12, 1, 0, 0, 0, 0, h.Timezone)
 	h.sql("INSERT INTO port_samples VALUES ('X1',?,60,1,0,0,0), ('X1',?,60,1,0,0,0)", dic.Unix()+60, h.Today.Unix()-60)
 	h.hours("net.internet", 1, dic, h.Today)
@@ -269,7 +269,7 @@ func TestReportNotInvents(t *testing.T) {
 	}
 }
 
-// B13: lo que no se midió (el recolector parado, sin lectura) no es «fuera»: no sale como franja. Solo lo medido sin el equipo.
+// B13: what was not measured (collector stopped, no reading) is not «away»: it is not a band. Only what was measured without the device.
 func TestPresenceWithGaps(t *testing.T) {
 	h := withHistory(t)
 	now := h.Today.Unix()
@@ -278,7 +278,7 @@ func TestPresenceWithGaps(t *testing.T) {
 	for _, m := range [][2]int64{{hr(5), hr(4)}, {hr(2), hr(1)}} {
 		h.sql("INSERT INTO samples VALUES (?,?,?,'Norte','home','5',36,-50,30,400,'192.0.2.31')", tel, m[0], m[1])
 	}
-	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // el recolector paró entre medio
+	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // the collector stopped in between
 		h.sql("INSERT INTO metrics VALUES ('ap.Norte.clients',?,?,3)", m[0], m[1])
 	}
 	e := &inventory.Device{ID: "0197a000-0000-7000-8000-000000000031", Name: "Tel", Interfaces: []inventory.Interface{{ID: "0197a000-0000-7000-9000-000000000031", MAC: &tel}}}
@@ -291,16 +291,16 @@ func TestPresenceWithGaps(t *testing.T) {
 		if !f.InHome {
 			outside = append(outside, f)
 			if f.Until > hr(3.5)+series.EveryReading && f.Since < hr(2.5) {
-				t.Errorf("fuera sin medir: %+v", f)
+				t.Errorf("away without measuring: %+v", f)
 			}
 		}
 	}
 	if len(outside) != 2 || outside[0].Since != hr(4) || outside[1].Until != hr(2) {
-		t.Fatalf("lo medido sí es fuera: %+v", l)
+		t.Fatalf("what was measured is away: %+v", l)
 	}
 }
 
-// B13: la energía dice sus huecos; no son ceros.
+// B13: power reports its gaps; they are not zeros.
 func TestPowerWithGaps(t *testing.T) {
 	h := withHistory(t)
 	now := h.Today.Unix()
@@ -315,7 +315,7 @@ func TestPowerWithGaps(t *testing.T) {
 	}
 }
 
-// Menor: la foto de un momento sin lectura del switch cerca no inventa puertos «arriba» con sus Mbps.
+// Minor: a snapshot of a moment without a nearby switch reading does not make up ports «up» with their Mbps.
 func TestSnapshotWithoutReadingNotInvents(t *testing.T) {
 	h := withHistory(t)
 	now := h.Today.Unix()
@@ -326,27 +326,27 @@ func TestSnapshotWithoutReadingNotInvents(t *testing.T) {
 	}
 	h.sql("INSERT INTO port_samples VALUES ('Gi0/9',?,60,8000,8000,0,0)", now-3*3600)
 	if _, _, exits, err = h.Snapshot(background, now-3*3600, p); err != nil || len(exits) != 1 || exits[0].Mbps != 1000 {
-		t.Fatalf("con lectura sí: %+v %v", exits, err)
+		t.Fatalf("with a reading it does: %+v %v", exits, err)
 	}
 }
 
-// Si en las últimas 24 h se llegó al tope de MACs seguidas, Salud lo dice.
+// If the tracked-MAC limit was reached in the last 24 h, Health says so.
 func TestHealthWarnsLimitOfMacs(t *testing.T) {
 	h := withHistory(t)
 	l, err := h.Health(background, nil, nil, nil, nil)
 	if err != nil || slices.ContainsFunc(l, func(x Finding) bool { return x.Rule == "mac_limit" }) {
-		t.Fatal("sin tope no avisa", l, err)
+		t.Fatal("no limit, no warning", l, err)
 	}
 	h.S.Inventoried(func(string) bool { return false })
 	for i := range 2049 {
 		h.S.Switch(h.Today.Unix()-100+int64(i%2), []reading.Port{{Port: "Gi0/5", State: "up", MACs: []reading.MACPort{{MAC: fmt.Sprintf("00:00:5e:00:%02x:%02x", i/256, i%256)}}}}, "Gi0/3", func(string) bool { return false })
 	}
 	if l, err = h.Health(background, nil, nil, nil, nil); err != nil || !slices.ContainsFunc(l, func(x Finding) bool { return x.Rule == "mac_limit" }) {
-		t.Fatal("no avisó del tope", l, err)
+		t.Fatal("did not warn about the limit", l, err)
 	}
 }
 
-// Un aparato por Wi-Fi da hueco cuando el EWC o los AP no midieron, aunque el switch sí.
+// A Wi-Fi device has a gap when the EWC or the APs did not measure, even if the switch did.
 func TestPresenceWifiWithDownEwc(t *testing.T) {
 	h := withHistory(t)
 	now := h.Today.Unix()
@@ -355,10 +355,10 @@ func TestPresenceWifiWithDownEwc(t *testing.T) {
 	for _, m := range [][2]int64{{hr(5), hr(4)}, {hr(2), hr(1)}} {
 		h.sql("INSERT INTO samples VALUES (?,?,?,'Norte','home','5',36,-50,30,400,'192.0.2.32')", tel, m[0], m[1])
 	}
-	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // el EWC no contestó entre medio
+	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // the EWC did not answer in between
 		h.sql("INSERT INTO metrics VALUES ('ap.Norte.clients',?,?,3)", m[0], m[1])
 	}
-	h.sql("INSERT INTO metrics VALUES ('sw.cpu',?,?,5)", hr(6), now) // el switch, bien todo el rato
+	h.sql("INSERT INTO metrics VALUES ('sw.cpu',?,?,5)", hr(6), now) // the switch, fine the whole time
 	e := &inventory.Device{ID: "0197a000-0000-7000-8000-000000000032", Name: "Tel", Interfaces: []inventory.Interface{{ID: "0197a000-0000-7000-9000-000000000032", MAC: &tel}}}
 	l, err := h.PresenceTimeline(background, e, 24)
 	if err != nil {
@@ -366,12 +366,12 @@ func TestPresenceWifiWithDownEwc(t *testing.T) {
 	}
 	for _, f := range l {
 		if !f.InHome && f.Until > hr(3.5)+series.EveryReading && f.Since < hr(2.5) {
-			t.Fatalf("fuera sin que el Wi-Fi midiera: %+v", l)
+			t.Fatalf("away without Wi-Fi measuring: %+v", l)
 		}
 	}
 }
 
-// Un equipo solo por cable da hueco cuando su switch no midió, aunque el Wi-Fi sí.
+// A cable-only device has a gap when its switch did not measure, even if Wi-Fi did.
 func TestPresenceCableWithSwitchWithoutMeasure(t *testing.T) {
 	h := withHistory(t)
 	now := h.Today.Unix()
@@ -380,10 +380,10 @@ func TestPresenceCableWithSwitchWithoutMeasure(t *testing.T) {
 	for _, m := range [][2]int64{{hr(5), hr(4)}, {hr(2), hr(1)}} {
 		h.sql("INSERT INTO cable_samples VALUES (?,?,?,'Gi0/3')", pc, m[0], m[1])
 	}
-	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // el switch no contestó entre medio
+	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // the switch did not answer in between
 		h.sql("INSERT INTO metrics VALUES ('sw.poe_w',?,?,40)", m[0], m[1])
 	}
-	h.sql("INSERT INTO metrics VALUES ('ap.Norte.clients',?,?,3)", hr(6), now) // el Wi-Fi, bien todo el rato
+	h.sql("INSERT INTO metrics VALUES ('ap.Norte.clients',?,?,3)", hr(6), now) // Wi-Fi, fine the whole time
 	e := &inventory.Device{ID: "0197a000-0000-7000-8000-000000000033", Name: "PC", Interfaces: []inventory.Interface{{ID: "0197a000-0000-7000-9000-000000000033", MAC: &pc}}}
 	l, err := h.PresenceTimeline(background, e, 24)
 	if err != nil {
@@ -394,17 +394,17 @@ func TestPresenceCableWithSwitchWithoutMeasure(t *testing.T) {
 		if !f.InHome {
 			outside++
 			if f.Until > hr(3.5)+series.EveryReading && f.Since < hr(2.5) {
-				t.Fatalf("fuera sin que el switch midiera: %+v", l)
+				t.Fatalf("away without the switch measuring: %+v", l)
 			}
 		}
 	}
 	if outside == 0 {
-		t.Fatalf("lo medido sí es fuera: %+v", l)
+		t.Fatalf("what was measured is away: %+v", l)
 	}
 }
 
-// La línea de presencia de quien anda por el TP-Link usa los huecos del TP-Link (tplink.medido), no los del controlador; y su piso
-// no se sabe.
+// The presence timeline of someone on the TP-Link uses the TP-Link's gaps (tplink.measured), not the controller's; and its floor
+// is unknown.
 func TestPresenceWithGapsOfTplink(t *testing.T) {
 	h := withHistory(t)
 	now := h.Today.Unix()
@@ -413,10 +413,10 @@ func TestPresenceWithGapsOfTplink(t *testing.T) {
 	for _, m := range [][2]int64{{hr(5), hr(4)}, {hr(2), hr(1)}} {
 		h.sql("INSERT INTO samples VALUES (?,?,?,'TP-Link','home','5',0,-100,0,72,'192.0.2.32')", tel, m[0], m[1])
 	}
-	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // el TP-Link no se leyó entre medio; el controlador, nunca
+	for _, m := range [][2]int64{{hr(6), hr(3.5)}, {hr(2.5), now}} { // the TP-Link was not read in between; the controller, never
 		h.sql("INSERT INTO metrics VALUES ('tplink.measured',?,?,1)", m[0], m[1])
 	}
-	h.sql("INSERT INTO metrics VALUES ('ap.Norte.clients',?,?,3)", hr(6), hr(4.5)) // el controlador dejó de medir: no es hueco del TP-Link
+	h.sql("INSERT INTO metrics VALUES ('ap.Norte.clients',?,?,3)", hr(6), hr(4.5)) // the controller stopped measuring: not a TP-Link gap
 	e := &inventory.Device{ID: "0197a000-0000-7000-8000-000000000032", Name: "Lap", Interfaces: []inventory.Interface{{ID: "0197a000-0000-7000-9000-000000000032", MAC: &tel}}}
 	l, err := h.PresenceTimeline(background, e, 24)
 	if err != nil {
@@ -426,8 +426,8 @@ func TestPresenceWithGapsOfTplink(t *testing.T) {
 	for _, f := range l {
 		if !f.InHome {
 			outside = append(outside, f)
-		} else if f.Floor != nil { // 0.1: el piso del TP-Link no se sabe
-			t.Errorf("piso: %+v", f)
+		} else if f.Floor != nil { // 0.1: the TP-Link's floor is unknown
+			t.Errorf("floor: %+v", f)
 		}
 	}
 	if len(outside) != 2 || outside[0].Since != hr(4) || outside[1].Until != hr(2) {
@@ -435,7 +435,7 @@ func TestPresenceWithGapsOfTplink(t *testing.T) {
 	}
 }
 
-// En los tramos del TP-Link la gracia es su ritmo (17 min): pasar de 5 a 2.4 GHz entre dos vueltas no es «fuera».
+// In TP-Link segments the grace is its rate (17 min): moving from 5 to 2.4 GHz between two rounds is not «away».
 func TestPresenceTplinkWithItsRate(t *testing.T) {
 	h := withHistory(t)
 	now := h.Today.Unix()
@@ -451,7 +451,7 @@ func TestPresenceTplinkWithItsRate(t *testing.T) {
 	}
 	for _, f := range l {
 		if !f.InHome && f.Since >= hr(2) && f.Until <= hr(2)+900 {
-			t.Fatalf("fuera entre dos vueltas del TP-Link: %+v", l)
+			t.Fatalf("away between two TP-Link rounds: %+v", l)
 		}
 	}
 }

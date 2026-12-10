@@ -53,7 +53,7 @@ func test(t *testing.T, shadow bool, mods []Module, f func(*Engine, *core)) {
 		f(m, n)
 		end()
 		wg.Wait()
-		time.Sleep(10 * time.Minute) // deja acabar al módulo terco
+		time.Sleep(10 * time.Minute) // lets the stubborn module finish
 	})
 }
 
@@ -63,20 +63,20 @@ func read(d any, err error) func(context.Context, reading.Orders) (any, error) {
 
 func TestIsolated(t *testing.T) {
 	test(t, false, []Module{
-		{Source: "bueno", Every: time.Minute, Limit: 10 * time.Second, Read: read(1, nil)},
-		{Source: "failure", Every: time.Minute, Limit: 10 * time.Second, Read: read(nil, errors.New("no contesta"))},
-		{Source: "nada", Every: time.Minute, Limit: 10 * time.Second, Read: read(nil, nil)},
-		{Source: "panico", Every: time.Minute, Limit: 10 * time.Second, Read: func(context.Context, reading.Orders) (any, error) { var m map[string]int; m["x"] = 1; return 1, nil }},
+		{Source: "good", Every: time.Minute, Limit: 10 * time.Second, Read: read(1, nil)},
+		{Source: "failure", Every: time.Minute, Limit: 10 * time.Second, Read: read(nil, errors.New("not answering"))},
+		{Source: "nothing", Every: time.Minute, Limit: 10 * time.Second, Read: read(nil, nil)},
+		{Source: "panic", Every: time.Minute, Limit: 10 * time.Second, Read: func(context.Context, reading.Orders) (any, error) { var m map[string]int; m["x"] = 1; return 1, nil }},
 		{Source: "slow", Every: time.Minute, Limit: 10 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { <-ctx.Done(); return nil, ctx.Err() }},
-		{Source: "terco", Every: time.Minute, Limit: 10 * time.Second, Read: func(context.Context, reading.Orders) (any, error) { time.Sleep(150 * time.Second); return 1, nil }},
+		{Source: "stubborn", Every: time.Minute, Limit: 10 * time.Second, Read: func(context.Context, reading.Orders) (any, error) { time.Sleep(150 * time.Second); return 1, nil }},
 	}, func(m *Engine, n *core) {
 		time.Sleep(4*time.Minute + 30*time.Second)
 		synctest.Wait()
-		if len(n.de("bueno")) != 5 || len(n.de("nada")) != 0 || m.Panics.Load() != 2 { // el pánico espera el doble cada vez: 0 y 2 min
-			t.Error(len(n.de("bueno")), m.Panics.Load())
+		if len(n.de("good")) != 5 || len(n.de("nothing")) != 0 || m.Panics.Load() != 2 { // the panic waits twice as long each time: 0 and 2 min
+			t.Error(len(n.de("good")), m.Panics.Load())
 		}
-		if l := n.de("panico"); len(l) != 2 || l[0].Data != nil || !strings.HasSuffix(l[1].Error, "otra vez en 4m0s") {
-			t.Errorf("panico: %+v", l)
+		if l := n.de("panic"); len(l) != 2 || l[0].Data != nil || !strings.HasSuffix(l[1].Error, "again in 4m0s") {
+			t.Errorf("panic: %+v", l)
 		}
 		for _, f := range []string{"failure", "slow"} {
 			l := n.de(f)
@@ -84,9 +84,9 @@ func TestIsolated(t *testing.T) {
 				t.Errorf("%s: %+v", f, l)
 			}
 		}
-		// nunca se apilan lecturas, y mientras sigue colgada se repite: 11 s, 1:11, 2:11; regresa a los 2:30 y se cuelga otra vez: 2:41, 3:41
-		if l := n.de("terco"); len(l) != 5 || !strings.Contains(l[0].Error, "no terminó") || !strings.Contains(l[1].Error, "sigue colgada") || !strings.Contains(l[3].Error, "no terminó") {
-			t.Errorf("terco: %d", len(l))
+		// readings never pile up, and while it stays hung it repeats: 11 s, 1:11, 2:11; it returns at 2:30 and hangs again: 2:41, 3:41
+		if l := n.de("stubborn"); len(l) != 5 || !strings.Contains(l[0].Error, "did not finish") || !strings.Contains(l[1].Error, "still hung") || !strings.Contains(l[3].Error, "did not finish") {
+			t.Errorf("stubborn: %d", len(l))
 		}
 	})
 }
@@ -100,14 +100,14 @@ func TestInLiveAndShadow(t *testing.T) {
 		time.Sleep(59 * time.Second)
 		synctest.Wait()
 		if k := len(n.de("sw")); k != 6 {
-			t.Error("en vivo:", k)
+			t.Error("live:", k)
 		}
 	})
 	test(t, true, mods, func(_ *Engine, n *core) {
 		time.Sleep(239 * time.Second)
 		synctest.Wait()
 		if l := n.de("sw"); len(l) != 2 || l[0].EveryS != 120 {
-			t.Error("sombra:", len(l))
+			t.Error("shadow:", len(l))
 		}
 	})
 }
@@ -115,7 +115,7 @@ func TestInLiveAndShadow(t *testing.T) {
 func TestBoundedQueueIfNotThereCore(t *testing.T) {
 	test(t, false, []Module{{Source: "x", Every: time.Second, Limit: time.Second, Read: read(strings.Repeat("a", 1000), nil)}}, func(m *Engine, n *core) {
 		n.mu.Lock()
-		n.fail = errors.New("sin núcleo")
+		n.fail = errors.New("no core")
 		n.mu.Unlock()
 		time.Sleep(10 * time.Minute)
 		synctest.Wait()
@@ -132,7 +132,7 @@ func TestBoundedQueueIfNotThereCore(t *testing.T) {
 		synctest.Wait()
 		l := n.de("x")
 		if len(l) < maxBatches || !l[len(l)-1].When.After(l[0].When) {
-			t.Error("no entregó lo guardado", len(l))
+			t.Error("did not deliver what was kept", len(l))
 		}
 	})
 }
@@ -147,7 +147,7 @@ func TestRejectedBatchNotCapsQueue(t *testing.T) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if len(m.queue) != 0 {
-			t.Error("se quedó atorado")
+			t.Error("it got stuck")
 		}
 	})
 }
@@ -156,10 +156,10 @@ func TestContinuousRestarts(t *testing.T) {
 	n := 0
 	test(t, false, []Module{{Source: "mqtt", Every: time.Minute, Run: func(ctx context.Context, _ func() reading.Orders, deliver func(any, error)) error {
 		if n++; n == 1 {
-			panic("raro")
+			panic("odd")
 		}
 		if n == 2 {
-			return errors.New("se cortó")
+			return errors.New("cut off")
 		}
 		deliver(1, nil)
 		<-ctx.Done()
@@ -168,7 +168,7 @@ func TestContinuousRestarts(t *testing.T) {
 		time.Sleep(10 * time.Second)
 		synctest.Wait()
 		l := nu.de("mqtt")
-		if len(l) != 3 || l[0].Error == "" || l[1].Error != "se cortó" || l[2].Error != "" {
+		if len(l) != 3 || l[0].Error == "" || l[1].Error != "cut off" || l[2].Error != "" {
 			t.Errorf("%+v", l)
 		}
 	})
@@ -178,7 +178,7 @@ func TestWaitMaxBetweenReconnections(t *testing.T) {
 	account := func(max time.Duration) (n int) {
 		test(t, false, []Module{{Source: "x", Every: time.Minute, MaxWait: max, Run: func(context.Context, func() reading.Orders, func(any, error)) error {
 			n++
-			return errors.New("se cortó")
+			return errors.New("cut off")
 		}}},
 			func(*Engine, *core) { time.Sleep(time.Hour); synctest.Wait() })
 		return n

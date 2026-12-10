@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Las exclusiones de las vistas SNMP de escritura salen de los protegidos de cada casa, no de puertos fijos.
+// The exclusions of the SNMP write views come from each house's protected ports, not from fixed ports.
 func TestSeenExcludesProtected(t *testing.T) {
 	cfg := func(excludes bool) []string {
 		c := "snmp-server group ESC v3 priv write W access 10\nsnmp-server view W ifAdminStatus included\n"
@@ -20,20 +20,20 @@ func TestSeenExcludesProtected(t *testing.T) {
 				return x.Findings
 			}
 		}
-		t.Fatal("sin S4")
+		t.Fatal("no S4")
 		return nil
 	}
 	only7 := map[string]Protected{"Gi0/7": {IfIndex: 10107, N: 7, Blocks: []string{"off"}}}
 	if h := s4(cfg(false), only7); len(h) != 1 || !strings.Contains(strings.Join(h[0].Command, "\n"), "snmp-server view W ifAdminStatus.10107 excluded") {
-		t.Fatal("la vista que no excluye Gi0/7 es hallazgo", h)
+		t.Fatal("the view that does not exclude Gi0/7 is a finding", h)
 	}
 	if h := s4(cfg(true), only7); len(h) != 0 {
-		t.Fatal("la que lo excluye, no", h)
+		t.Fatal("the one that excludes it is not", h)
 	}
 	if h := s4(cfg(false), nil); len(h) != 0 {
-		t.Fatal("sin protegidos no se exige excluir ningún puerto", h)
+		t.Fatal("without protected ports no port has to be excluded", h)
 	}
 	if h := s4(cfg(false), map[string]Protected{"Gi0/8": {IfIndex: 10108, N: 8, Blocks: []string{"vlan"}}}); len(h) != 0 {
-		t.Fatal("un puerto que solo bloquea la VLAN no se excluye del estado", h)
+		t.Fatal("a port that only blocks the VLAN is not excluded from the state", h)
 	}
 }

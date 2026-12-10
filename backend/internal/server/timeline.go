@@ -19,25 +19,25 @@ import (
 )
 
 const (
-	timelineWindow     = 30 * 24 * time.Hour  // por vuelta: descomprimir syslog cuesta
-	timelineBackground = 183 * 24 * time.Hour // más atrás no hay syslog ni con qué comparar
-	timelineLimit      = 4 * time.Second      // lo que una petición descomprime de syslog; lo que falte, en la siguiente
-	timelineMargin     = time.Hour            // alrededor de la ventana, para unir lo que está en su orilla
+	timelineWindow     = 30 * 24 * time.Hour  // per round: decompressing syslog is costly
+	timelineBackground = 183 * 24 * time.Hour // further back there's no syslog nor anything to compare with
+	timelineLimit      = 4 * time.Second      // how long one request decompresses syslog; the rest, in the next one
+	timelineMargin     = time.Hour            // around the window, to join what sits on its edge
 )
 
 var timelineDevices = []string{"switch", "ewc"}
 
 var timelineTypes = []string{"action", "plan", "session", "lines", "saved", "inventory", "effect", "version"}
 
-// configs recuerda los avisos de configuración de cada día ya cerrado: un mes de syslog no se vuelve a descomprimir.
+// configs remembers the configuration messages of each day already closed: a month of syslog isn't decompressed again.
 type configs struct {
 	mu   sync.Mutex
 	days map[string][]reports.ConfigChange
 }
 
-// entre dos momentos, en orden. Lee del día más nuevo al más viejo hasta el tope; desde cuándo quedó leído todo.
+// between two moments, in order. Reads from the newest day to the oldest up to the limit; returns since when everything was read.
 func (c *configs) between(ctx context.Context, folder string, since, until, now, limit time.Time) (l []reports.ConfigChange, wasRead time.Time, err error) {
-	c.mu.Lock() // una lectura a la vez: las demás aprovechan lo leído
+	c.mu.Lock() // one read at a time: the others use what was read
 	defer c.mu.Unlock()
 	if c.days == nil {
 		c.days = map[string][]reports.ConfigChange{}
@@ -78,28 +78,28 @@ func (c *configs) between(ctx context.Context, folder string, since, until, now,
 	return l, wasRead, nil
 }
 
-// tramo de la línea: todo lo que se sabe entre dos momentos. Se recuerda un rato: lo piden varias pantallas y cada filtro.
+// segment of the timeline: everything known between two moments. Remembered for a while: several screens and every filter ask for it.
 func (s *Server) segment(ctx context.Context, ini, end, limit time.Time) ([]timeline.Change, error) {
-	k := "linea " + strconv.FormatInt(ini.Unix(), 10) + " " + strconv.FormatInt(end.Unix(), 10)
+	k := "timeline " + strconv.FormatInt(ini.Unix(), 10) + " " + strconv.FormatInt(end.Unix(), 10)
 	return remember(&s.memo, k, 15*time.Second, func() ([]timeline.Change, error) {
 		ctx := context.WithoutCancel(ctx)
 		var f timeline.Sources
 		since, until := ini.Add(-timelineMargin), end.Add(timelineMargin)
 		suelo := s.c.Now().Add(-timelineBackground)
 		for _, e := range timelineDevices {
-			// para un cambio de la ventana puede hacer falta el respaldo que sigue
+			// a change in the window may need the backup that follows
 			cs, _, err := s.Backups.Changes(ctx, e, ini, s.c.Now().Add(timelineMargin))
 			if err != nil {
 				return nil, err
 			}
 			for i, c := range cs {
-				if c.TakenBefore.Before(since) && c.Before != "" && i == 0 { // y lo que pasó desde el anterior
+				if c.TakenBefore.Before(since) && c.Before != "" && i == 0 { // and what happened since the previous one
 					since = c.TakenBefore
 				}
 				f.Backups = append(f.Backups, timeline.Backup{Device: e, ID: c.ID, Taken: c.Taken, Before: c.Before, Same: c.TakenBefore, Blocks: c.Blocks})
-				if c.Taken.After(end) { // con el primero de después basta
+				if c.Taken.After(end) { // the first one after is enough
 					if c.Taken.After(until) {
-						until = c.Taken.Add(timelineMargin) // quien seguía dentro de «conf t» sale después
+						until = c.Taken.Add(timelineMargin) // whoever was still inside «conf t» leaves later
 					}
 					break
 				}
@@ -115,11 +115,11 @@ func (s *Server) segment(ctx context.Context, ini, end, limit time.Time) ([]time
 			}
 			for _, a := range l {
 				t, err := time.Parse(time.RFC3339Nano, a.When)
-				if err != nil || !a.OK || !strings.HasPrefix(a.Detail, "sin cambios desde ") {
+				if err != nil || !a.OK || !strings.HasPrefix(a.Detail, "no changes since ") && !strings.HasPrefix(a.Detail, "sin cambios desde ") { // the detail backups stores; 0.3 data has it in Spanish
 					continue
 				}
 				f.SeenAll = append(f.SeenAll, timeline.Seen{Device: e, When: t})
-				for i := range f.Backups { // seguía como el anterior
+				for i := range f.Backups { // still the same as the previous one
 					if r := &f.Backups[i]; r.Device == e && strings.HasSuffix(a.Detail, " "+r.Before) && t.Before(r.Taken) && t.After(r.Same) {
 						r.Same = t
 					}
@@ -170,29 +170,29 @@ func (s *Server) segment(ctx context.Context, ini, end, limit time.Time) ([]time
 	})
 }
 
-// LineaTiempo: qué cambió, cuándo y quién, del más nuevo al más viejo.
+// Timeline: what changed, when and by whom, newest first.
 func (s *Server) Timeline(ctx context.Context, q api.TimelineRequestObject) (api.TimelineResponseObject, error) {
 	p := q.Params
-	now := s.c.Now().UTC().Truncate(time.Minute).Add(time.Minute) // el mismo tramo para quienes piden a la vez
+	now := s.c.Now().UTC().Truncate(time.Minute).Add(time.Minute) // the same segment for those asking at the same time
 	end, suelo := now, now.Add(-timelineBackground)
 	if p.Until != nil && p.Until.Before(end) {
-		end = p.Until.UTC().Add(1) // también lo de ese instante
+		end = p.Until.UTC().Add(1) // also what happened at that instant
 	}
 	if p.Since != nil && p.Since.After(suelo) {
 		suelo = p.Since.UTC()
 	}
-	after := "" // el último que ya se entregó, de ese mismo momento
+	after := "" // the last one already delivered, of that same moment
 	if c := o(p.Cursor, ""); c != "" {
 		moment, id, there := strings.Cut(c, "~")
 		n, err := strconv.ParseInt(moment, 10, 64)
 		if err != nil || !there || n <= 0 {
-			return nil, fault.Invalid("cursor", "Cursor inválido").T("error.request.cursor")
+			return nil, fault.Invalid("cursor", "Invalid cursor").T("error.request.cursor")
 		}
 		t := time.Unix(0, n).UTC()
 		if id != "" {
 			t = t.Add(1)
 		}
-		if t.Before(end) || t.Equal(end) { // uno de después de «hasta» (o del futuro) no abre lo que se cerró
+		if t.Before(end) || t.Equal(end) { // one after «until» (or from the future) doesn't reopen what was closed
 			end, after = t, id
 		}
 	}
@@ -224,7 +224,7 @@ func (s *Server) Timeline(ctx context.Context, q api.TimelineRequestObject) (api
 			}
 		}
 		for _, c := range l {
-			if after != "" && c.Order().Add(1).Equal(end) && c.ID >= after { // los de ese momento ya entregados
+			if after != "" && c.Order().Add(1).Equal(end) && c.ID >= after { // those of that moment already delivered
 				continue
 			}
 			if !passes(c, p) || c.T.Key == "timeline.version.serial" && de(ctx).ses.Role != sessions.Admin {
@@ -250,7 +250,7 @@ func (s *Server) Timeline(ctx context.Context, q api.TimelineRequestObject) (api
 	return r, nil
 }
 
-// quienes: el autor, o quienes pudieron ser.
+// who: the author, or those who could have been.
 func who(c timeline.Change) (l []string) {
 	if c.Who != nil {
 		l = append(l, *c.Who)
@@ -263,7 +263,7 @@ func who(c timeline.Change) (l []string) {
 	return l
 }
 
-// pasa los filtros. Los efectos de puerto, solo si se piden: son muchos y ya van enlazados a su cambio.
+// passes the filters. Port effects only if asked for: there are many and they are already linked to their change.
 func passes(c timeline.Change, p api.TimelineParams) bool {
 	if p.Device != nil && string(*p.Device) != c.Device || p.Who != nil && !slices.ContainsFunc(who(c), func(q string) bool { return q == *p.Who }) {
 		return false

@@ -14,7 +14,7 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Una cámara rtsp va a go2rtc con su ruta y su puerto, y la viva se toca en ese puerto.
+// An rtsp camera goes to go2rtc with its path and port, and liveness is checked on that port.
 func TestCameraRtsp(t *testing.T) {
 	g := &fakeGo2rtc{streams: map[string]string{}}
 	a := Store{filepath.Join(t.TempDir(), "cameras")}
@@ -29,15 +29,15 @@ func TestCameraRtsp(t *testing.T) {
 	if err != nil || g.streams[cameraID] != "rtsp://u:secreta@192.0.2.10:8554/stream1?x=1" || !x.([]reading.CameraData)[0].OK || !slices.Equal(touched, []int{8554}) {
 		t.Fatal(g.streams, touched, err)
 	}
-	o.Cameras[0].Port = 0 // sin él, 554
+	o.Cameras[0].Port = 0 // without it, 554
 	c.Read(ctx, o)
 	if g.streams[cameraID] != "rtsp://u:secreta@192.0.2.10:554/stream1?x=1" {
 		t.Fatal(g.streams)
 	}
 }
 
-// Una cámara onvif: se le pregunta la URL una vez (no en cada repaso de 15 s), con el perfil de menor resolución si no se pide otro;
-// sale su versión, y una que falla no estorba a las demás.
+// An onvif camera: its URL is asked once (not on every 15 s pass), with the lowest-resolution profile unless another is requested;
+// its version comes out, and a failing one doesn't get in the way of the others.
 func TestCameraOnvif(t *testing.T) {
 	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "secreto-camara-prueba", Info: [4]string{"Ejemplo", "IPC-1", "V2.1", "EJ01"},
 		Profiles: []fakeonvif.Profile{{Token: "p1", Name: "Principal", Codec: "H264", Width: 1920, Height: 1080}, {Token: "p2", Name: "Sub", Codec: "H264", Width: 640, Height: 360}}})
@@ -58,14 +58,14 @@ func TestCameraOnvif(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := x.([]reading.CameraData)
-	if g.streams[cameraID] != "rtsp://lector:secreto-camara-prueba@"+ip+":554/p2" || !d[0].OK || d[0].Version == nil || d[0].Version.Model != "IPC-1" || d[0].Version.Version != "V2.1" || d[0].Version.Source != "onvif" {
+	if g.streams[cameraID] != "rtsp://viewer:secreto-camara-prueba@"+ip+":554/p2" || !d[0].OK || d[0].Version == nil || d[0].Version.Model != "IPC-1" || d[0].Version.Version != "V2.1" || d[0].Version.Source != "onvif" {
 		t.Fatalf("%+v %v", d, g.streams)
 	}
-	if _, there := g.streams[otherID]; there || d[1].OK { // contraseña mala: sin flujo, y no estorba
+	if _, there := g.streams[otherID]; there || d[1].OK { // bad password: no stream, and it doesn't get in the way
 		t.Fatal(g.streams, d)
 	}
 	if !slices.Contains(touched, 554) {
-		t.Error("la viva se toca en el puerto de su video", touched)
+		t.Error("liveness is checked on its video port", touched)
 	}
 	before := len(cam.Requested())
 	c.Restore(ctx, o)
@@ -76,18 +76,18 @@ func TestCameraOnvif(t *testing.T) {
 			n++
 		}
 	}
-	if n > 1 { // la buena no se vuelve a preguntar; la mala, a lo más una vez por lectura
+	if n > 1 { // the good one isn't asked again; the bad one, at most once per reading
 		t.Error(cam.Requested()[before:])
 	}
 	profile := "p1"
-	o.Cameras[0].Profile = profile // cambió en el inventario: se vuelve a preguntar
+	o.Cameras[0].Profile = profile // changed in the inventory: asked again
 	c.Read(ctx, o)
-	if g.streams[cameraID] != "rtsp://lector:secreto-camara-prueba@"+ip+":554/p1" {
+	if g.streams[cameraID] != "rtsp://viewer:secreto-camara-prueba@"+ip+":554/p1" {
 		t.Fatal(g.streams)
 	}
 }
 
-// Una cámara ONVIF que da su video en un puerto que no es del flujo ni de la lista: sin flujo.
+// An ONVIF camera that gives its video on a port that is neither the stream's nor in the list: no stream.
 func TestCameraOnvifOddPort(t *testing.T) {
 	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "c", Profiles: []fakeonvif.Profile{{Token: "p1", Name: "x", Codec: "H264", Width: 1, Height: 1}},
 		URI: func(h, _ string) string { return "rtsp://" + h + ":9999/x" }})
@@ -107,12 +107,12 @@ func TestCameraOnvifOddPort(t *testing.T) {
 	}
 }
 
-// Una cámara ONVIF caída no frena a las demás: se les pregunta a la vez, cada una con su tope.
+// A down ONVIF camera doesn't hold up the others: they are asked at once, each with its own limit.
 func TestCamerasOnvifInParallel(t *testing.T) {
 	before := limitOnvif
 	limitOnvif = 400 * time.Millisecond
 	t.Cleanup(func() { limitOnvif = before })
-	mute, err := net.Listen("tcp", "127.0.0.1:0") // acepta y no contesta
+	mute, err := net.Listen("tcp", "127.0.0.1:0") // accepts and doesn't answer
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,15 +136,15 @@ func TestCamerasOnvifInParallel(t *testing.T) {
 	if _, err := c.Read(ctx, o); err != nil {
 		t.Fatal(err)
 	}
-	if d := time.Since(ini); d > 2*limitOnvif { // dos mudas una tras otra serían 2 topes, más la buena
-		t.Error("una tras otra:", d)
+	if d := time.Since(ini); d > 2*limitOnvif { // two mute ones in a row would be 2 limits, plus the good one
+		t.Error("one after another:", d)
 	}
 	if g.streams[cameraID] == "" || g.streams[fourth] == "" {
 		t.Fatal(g.streams)
 	}
 }
 
-// Si el núcleo dice que la contraseña falta (cambió la IP sin PIN), la guardada no se usa: iría a la dirección nueva.
+// If the core says the password is missing (the IP changed without a PIN), the saved one isn't used: it would go to the new address.
 func TestWithoutSecretNotSavedUses(t *testing.T) {
 	g := &fakeGo2rtc{streams: map[string]string{}}
 	a := Store{filepath.Join(t.TempDir(), "cameras")}

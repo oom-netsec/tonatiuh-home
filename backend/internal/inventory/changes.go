@@ -18,30 +18,30 @@ import (
 	"tonatiuh/backend/internal/ids"
 )
 
-// Actor es quién pide el cambio y desde qué IP.
+// Actor is who asks for the change and from which IP.
 type Actor struct{ Who, Since string }
 
-// Inventario guarda equipos en operacion.db y mantiene una Foto en memoria.
+// Inventory keeps devices in operations.db and holds a Snapshot in memory.
 type Inventory struct {
 	b        *db.Base
 	bit      *auditlog.AuditLog
 	now      func() time.Time
-	mu       sync.Mutex // un cambio a la vez
+	mu       sync.Mutex // one change at a time
 	snapshot atomic.Pointer[Snapshot]
 	notify   func(object, id string, revision int)
 
-	// AlQuitar: lo que se va con un equipo que se retira o se borra, dentro de la misma transacción (su agente).
-	// despues corre ya guardado. Se pone antes del primer cambio.
+	// OnRemove: what goes away with a device that is retired or deleted, inside the same transaction (its agent).
+	// after runs once everything is saved. It is set before the first change.
 	OnRemove func(ctx context.Context, tx db.Querier, device string, a Actor) (after func(), err error)
 }
 
-// Abrir lee el inventario. avisar se llama después de cada cambio guardado.
+// Open reads the inventory. notify is called after each saved change.
 func Open(ctx context.Context, b *db.Base, bit *auditlog.AuditLog, now func() time.Time, notify func(object, id string, revision int)) (*Inventory, error) {
 	v := &Inventory{b: b, bit: bit, now: now, notify: notify}
 	return v, v.reload(ctx)
 }
 
-// Foto del inventario ahora.
+// Snapshot of the inventory now.
 func (v *Inventory) Snapshot() *Snapshot { return v.snapshot.Load() }
 
 func (v *Inventory) reload(ctx context.Context) error {
@@ -52,7 +52,7 @@ func (v *Inventory) reload(ctx context.Context) error {
 	return err
 }
 
-// Revision es un cambio guardado de un objeto.
+// Revision is a saved change to an object.
 type Revision struct {
 	N                                         int64
 	ID, Group, Who, Object, ObjectID, Summary string
@@ -70,15 +70,15 @@ type change struct {
 	group      string
 	revs       []Revision
 	after      []func()
-	other      bool                 // cambió algo que no lleva revisión (la red, los pisos): la foto se vuelve a leer
-	auditEntry *auditlog.AuditEntry // 0.2: lo que va a la bitácora cuando no hay revisión (los pisos)
+	other      bool                 // something changed that carries no revision (the network, the floors): the snapshot is read again
+	auditEntry *auditlog.AuditEntry // 0.2: what goes to the audit log when there is no revision (the floors)
 }
 
 func (v *Inventory) change(ctx context.Context, a Actor, what, object string, f func(*change) error) ([]Revision, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	c := &change{v: v, actor: a, group: ids.New()}
-	var newOne *Snapshot // se lee dentro de la transacción: después de guardar ya nada puede fallar
+	var newOne *Snapshot // read inside the transaction: once saved, nothing can fail
 	err := v.b.Tx(ctx, func(tx db.Querier) error {
 		snapshot, err := readSnapshot(ctx, tx)
 		if err != nil {
@@ -88,7 +88,7 @@ func (v *Inventory) change(ctx context.Context, a Actor, what, object string, f 
 		if err := f(c); err != nil {
 			return err
 		}
-		if len(c.revs) == 0 && !c.other { // nada cambió: ni revisión ni bitácora
+		if len(c.revs) == 0 && !c.other { // nothing changed: neither a revision nor the audit log
 			return nil
 		}
 		if newOne, err = readSnapshot(ctx, tx); err != nil {
@@ -104,7 +104,7 @@ func (v *Inventory) change(ctx context.Context, a Actor, what, object string, f 
 		}
 		r := c.revs[0]
 		return v.bit.Record(ctx, tx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "inventory: " + what, Object: auditlog.Text(object),
-			Before: r.Before, After: r.After, OK: true, Detail: r.Summary + " (revisión " + r.ID + ")"})
+			Before: r.Before, After: r.After, OK: true, Detail: r.Summary + " (revision " + r.ID + ")"})
 	})
 	if err != nil {
 		return nil, err
@@ -166,7 +166,7 @@ func inJSON(x any) (*string, error) {
 func (c *change) device(id string) (*Device, error) {
 	e := c.f.byID[id]
 	if e == nil {
-		return nil, fault.NotFound("Ese equipo no existe").T("error.device.not_found")
+		return nil, fault.NotFound("That device doesn't exist").T("error.device.not_found")
 	}
 	return archive(e), nil
 }
@@ -187,21 +187,21 @@ func (c *change) floors() map[string]bool {
 	return r
 }
 
-// ponerEquipo guarda e (nuevo o existente) y anota su revisión.
+// setDevice saves e (new or existing) and records its revision.
 func (c *change) setDevice(e *Device, summary string) error {
 	before := c.f.byID[e.ID]
 	e.Revision = 1
 	if before != nil {
 		e.Revision = before.Revision + 1
 	} else if err := c.tx.QueryRowContext(c.ctx, "SELECT COUNT(*) + 1 + COALESCE((SELECT n FROM pruned_revisions WHERE object = 'device' AND object_id = ?1), 0) FROM revisions WHERE object = 'device' AND object_id = ?1", e.ID).Scan(&e.Revision); err != nil {
-		return err // uno que se borró y vuelve sigue contando: una edición vieja no puede pasar por nueva
+		return err // one that was deleted and comes back still counts: an old edit cannot pass for a new one
 	}
 	if e.Stage != Retired {
 		for _, m := range e.MACs() {
 			var other string
 			err := c.tx.QueryRowContext(c.ctx, "SELECT e.name FROM interfaces i JOIN devices e ON e.id = i.device WHERE i.mac = ? AND e.stage <> 'retired' AND e.id <> ?", m, e.ID).Scan(&other)
 			if err == nil {
-				return fault.Conflict("duplicate_mac", "La MAC %s ya es de «%s»", m, other).T("error.device.duplicate_mac", "mac", m, "from", other)
+				return fault.Conflict("duplicate_mac", "MAC %s already belongs to “%s”", m, other).T("error.device.duplicate_mac", "mac", m, "from", other)
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
@@ -214,7 +214,7 @@ func (c *change) setDevice(e *Device, summary string) error {
 			var other string
 			err := c.tx.QueryRowContext(c.ctx, "SELECT e.name FROM interfaces i JOIN devices e ON e.id = i.device WHERE i.expected_ip = ? AND e.stage <> 'retired' AND e.id <> ?", *i.ExpectedIP, e.ID).Scan(&other)
 			if err == nil {
-				return fault.Conflict("duplicate_ip", "La IP %s ya es de «%s»", *i.ExpectedIP, other).T("error.device.duplicate_ip", "ip", *i.ExpectedIP, "from", other)
+				return fault.Conflict("duplicate_ip", "IP %s already belongs to “%s”", *i.ExpectedIP, other).T("error.device.duplicate_ip", "ip", *i.ExpectedIP, "from", other)
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
@@ -223,7 +223,7 @@ func (c *change) setDevice(e *Device, summary string) error {
 		if e.NetworkRole.AP != nil {
 			for _, o := range c.f.Current() {
 				if o.ID != e.ID && o.NetworkRole.AP != nil && strings.EqualFold(*o.NetworkRole.AP, *e.NetworkRole.AP) {
-					return fault.Conflict("duplicate_ap", "«%s» ya es el AP %s", o.Name, *o.NetworkRole.AP).T("error.device.duplicate_ap", "from", o.Name, "ap", *o.NetworkRole.AP)
+					return fault.Conflict("duplicate_ap", "“%s” is already AP %s", o.Name, *o.NetworkRole.AP).T("error.device.duplicate_ap", "from", o.Name, "ap", *o.NetworkRole.AP)
 				}
 			}
 		}
@@ -271,18 +271,18 @@ func (c *change) setDevice(e *Device, summary string) error {
 	return c.record("device", e.ID, summary, before, e)
 }
 
-// borrarEquipo con sus enlaces y sus sitios en los diagramas, cada uno con su revisión: deshacer lo regresa todo.
+// deleteDevice with its links and its places in the diagrams, each with its revision: undo brings it all back.
 func (c *change) deleteDevice(id, summary string) error {
 	if err := c.removed(id); err != nil {
 		return err
 	}
 	before := c.f.byID[id]
 	if before == nil {
-		return fault.Conflict("no_longer_exists", "Ese equipo ya no existe").T("error.device.no_longer_exists")
+		return fault.Conflict("no_longer_exists", "That device no longer exists").T("error.device.no_longer_exists")
 	}
 	for _, x := range slices.Clone(c.f.Links) {
 		if x.A.Device == id || x.B.Device == id {
-			if err := c.deleteLink(x.ID, "Quitó un enlace de "+before.Name); err != nil {
+			if err := c.deleteLink(x.ID, "Removed a link of "+before.Name); err != nil {
 				return err
 			}
 		}
@@ -319,7 +319,7 @@ func (c *change) setLink(x Link, summary string) error {
 func (c *change) deleteLink(id, summary string) error {
 	i := slices.IndexFunc(c.f.Links, func(o Link) bool { return o.ID == id })
 	if i < 0 {
-		return fault.NotFound("Ese enlace no existe").T("error.link.not_found")
+		return fault.NotFound("That link doesn't exist").T("error.link.not_found")
 	}
 	before := c.f.Links[i]
 	c.f.Links = slices.Delete(c.f.Links, i, i+1)
@@ -347,7 +347,7 @@ func (c *change) setDiagram(d Diagram, summary string) error {
 	return c.record("diagram", d.ID, summary, before, d)
 }
 
-// Revisiones de un objeto, de la más nueva a la más vieja, anteriores a antesDe (0 = desde el final).
+// Revisions of an object, newest first, before beforeOf (0 = from the end).
 func (v *Inventory) Revisions(ctx context.Context, object, id string, beforeOf int64, bound int) ([]Revision, error) {
 	if beforeOf <= 0 {
 		beforeOf = 1 << 62
@@ -355,7 +355,7 @@ func (v *Inventory) Revisions(ctx context.Context, object, id string, beforeOf i
 	return v.revisions(ctx, v.b.Reads(), "object = ? AND object_id = ? AND n < ? ORDER BY n DESC LIMIT ?", object, id, beforeOf, bound)
 }
 
-// RevisionesEntre dos momentos, de todo el inventario, en orden.
+// RevisionsBetween two instants, across the whole inventory, in order.
 func (v *Inventory) RevisionsBetween(ctx context.Context, since, until time.Time) ([]Revision, error) {
 	return v.revisions(ctx, v.b.Reads(), "at BETWEEN ? AND ? ORDER BY n", since.Unix(), until.Unix())
 }
@@ -372,7 +372,7 @@ func (v *Inventory) revisions(ctx context.Context, c db.Querier, where string, a
 	}, "SELECT n, id, group_id, at, who, object, object_id, summary, before, after, undone FROM revisions WHERE "+where, a...)
 }
 
-// Deshacer regresa un cambio entero (todo su grupo) si nada de lo que tocó volvió a cambiar. Deshacer un «deshizo» es rehacer.
+// Undo reverts a whole change (its whole group) if nothing it touched changed again. Undoing an «undid» is a redo.
 func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, error) {
 	var requested Revision
 	revs, err := v.change(ctx, a, "undo", id, func(c *change) error {
@@ -381,7 +381,7 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 			return err
 		}
 		if len(l) == 0 {
-			return fault.NotFound("Esa revisión no existe").T("error.history.not_found")
+			return fault.NotFound("That revision doesn't exist").T("error.history.not_found")
 		}
 		last := map[string]bool{}
 		for _, r := range l {
@@ -389,10 +389,10 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 				requested = r
 			}
 			if r.Undone {
-				return fault.Conflict("already_undone", "Ese cambio ya se deshizo").T("error.history.already_undone")
+				return fault.Conflict("already_undone", "That change was already undone").T("error.history.already_undone")
 			}
 			k := r.Object + r.ObjectID
-			if !last[k] { // solo la última del grupo se compara con lo de ahora
+			if !last[k] { // only the group's last one is compared with the present
 				last[k] = true
 				now, err := c.current(r.Object, r.ObjectID)
 				if err != nil {
@@ -403,7 +403,7 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 					return err
 				}
 				if !equal {
-					return fault.Conflict("later_change", "Eso volvió a cambiar después; deshaz primero lo más nuevo").T("error.history.later_change")
+					return fault.Conflict("later_change", "It was changed again later: undo the newest change first").T("error.history.later_change")
 				}
 			}
 		}
@@ -416,7 +416,7 @@ func (v *Inventory) Undo(ctx context.Context, a Actor, id string) (Revision, err
 			return err
 		}
 		if err := c.exec("UPDATE revisions SET undone = 0 WHERE group_id = (SELECT undoes FROM revisions WHERE id = ?)", id); err != nil {
-			return err // deshacer un «deshizo» revive el cambio original
+			return err // undoing an «undid» revives the original change
 		}
 		return c.exec("UPDATE revisions SET undone = 1 WHERE group_id = ?", requested.Group)
 	})
@@ -449,7 +449,7 @@ func (c *change) current(object, id string) (*string, error) {
 	return nil, nil
 }
 
-// mismoEstado compara sin contar el número de revisión.
+// sameState compares without counting the revision number.
 func sameState(a, b *string) (bool, error) {
 	if a == nil || b == nil {
 		return a == b, nil
@@ -464,7 +464,7 @@ func sameState(a, b *string) (bool, error) {
 }
 
 func (c *change) revert(r Revision) error {
-	summary := "Deshizo: " + r.Summary
+	summary := "Undid: " + r.Summary
 	switch r.Object {
 	case "device":
 		if r.Before == nil {
@@ -474,7 +474,7 @@ func (c *change) revert(r Revision) error {
 		if err := json.Unmarshal([]byte(*r.Before), e); err != nil {
 			return err
 		}
-		if e.Stage == Retired { // deshacer una reactivación: lo que se va con un retirado, también
+		if e.Stage == Retired { // undoing a reactivation: what goes away with a retired device goes too
 			if err := c.removed(e.ID); err != nil {
 				return err
 			}
@@ -489,11 +489,11 @@ func (c *change) revert(r Revision) error {
 			return err
 		}
 		if c.f.byID[x.A.Device] == nil || c.f.byID[x.B.Device] == nil {
-			return fault.Conflict("end", "Uno de sus equipos ya no existe: recupéralo primero").T("error.link.end_not_found")
+			return fault.Conflict("end", "One of its devices no longer exists: restore it first").T("error.link.end_not_found")
 		}
 		return c.setLink(x, summary)
 	default:
-		if r.Before == nil { // se creó con el primer equipo: queda vacío
+		if r.Before == nil { // created with the first device: it ends up empty
 			return c.setDiagram(Diagram{ID: r.ObjectID, Title: c.f.Diagrams[r.ObjectID].Title, Nodes: []Node{}, Groups: []Group{}}, summary)
 		}
 		var d Diagram
@@ -504,7 +504,7 @@ func (c *change) revert(r Revision) error {
 	}
 }
 
-// quitado: avisa a AlQuitar que este equipo se va.
+// removed: tells OnRemove that this device is going away.
 func (c *change) removed(id string) error {
 	if c.v.OnRemove == nil {
 		return nil
@@ -516,18 +516,18 @@ func (c *change) removed(id string) error {
 	return err
 }
 
-// guardarRevisiones of each object, however old.
+// saveRevisions of each object, however old.
 const saveRevisions = 20
 
-// podables: revisions older than ?1, beyond the last guardarRevisiones of their object, in groups that go whole (undoing half a
+// prunable: revisions older than ?1, beyond the last saveRevisions of their object, in groups that go whole (undoing half a
 // group would leave a mess).
 const prunable = `WITH viejas AS (
   SELECT n, group_id, object, object_id FROM revisions r WHERE at < ?1
     AND n NOT IN (SELECT n FROM revisions x WHERE x.object = r.object AND x.object_id = r.object_id ORDER BY n DESC LIMIT ?2)),
 borrar AS (SELECT * FROM viejas WHERE group_id IN (
-  SELECT group_id FROM viejas GROUP BY group_id HAVING COUNT(*) = (SELECT COUNT(*) FROM revisions y WHERE y.group_id = viejas.grupo)))`
+  SELECT group_id FROM viejas GROUP BY group_id HAVING COUNT(*) = (SELECT COUNT(*) FROM revisions y WHERE y.group_id = viejas.group_id)))`
 
-// PodarRevisiones older than antes (audit 0.3: they were never pruned). Says how many went.
+// PruneRevisions older than before (audit 0.3: they were never pruned). Says how many went.
 func (v *Inventory) PruneRevisions(ctx context.Context, before time.Time) (n int64, err error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()

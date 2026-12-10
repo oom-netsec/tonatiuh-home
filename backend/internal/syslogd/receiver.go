@@ -17,7 +17,7 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Receptor UDP. Solo guarda lo que llega de los emisores del inventario; lo demás se descarta sin escribir nada.
+// Receiver is the UDP receiver. It stores only what comes from the inventory's senders; the rest is dropped without writing anything.
 type Receiver struct {
 	Listen string // :514
 	Folder string
@@ -25,21 +25,21 @@ type Receiver struct {
 
 	saved, dropped atomic.Int64
 	foreign        atomic.Int64 // from addresses that aren't inventory emitters (audit 0.3: counted, not stored)
-	configCapped   atomic.Int64 // la última vez (unix) que se descartó un CONFIG_I por su tope
+	configCapped   atomic.Int64 // the last time (unix) a CONFIG_I was dropped by its limit
 	files          map[string]*file
 	slots          map[string]slot
-	configSlots    map[string]slot // CONFIG_I por emisor y por minuto
+	configSlots    map[string]slot // CONFIG_I per sender per minute
 }
 
 type file struct {
 	f             *os.File
 	w             *bufio.Writer
-	bytes, config int64 // escrito hoy: todo (con lo que ya había al abrir) y solo CONFIG_I
+	bytes, config int64 // written today: everything (including what was there on open) and CONFIG_I only
 }
 
 var deviceShape = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,40}$`)
 
-// Correr hasta que termina ctx; cada minuto informa cuánto guardó.
+// Run until ctx ends; every minute it reports how much it stored.
 func (r *Receiver) Run(ctx context.Context, orders func() reading.Orders, deliver func(any, error)) error {
 	var lc net.ListenConfig
 	c, err := lc.ListenPacket(ctx, "udp4", r.Listen)
@@ -76,7 +76,7 @@ func (r *Receiver) serve(ctx context.Context, c net.PacketConn, orders func() re
 		default:
 			return err
 		}
-		if t.Sub(emptied) >= emptyEvery { // también cierra los del día anterior
+		if t.Sub(emptied) >= emptyEvery { // also closes the previous day's files
 			emptied = t
 			if err := r.closeAll(); err != nil {
 				return err
@@ -102,9 +102,9 @@ func (c slot) add(t time.Time) slot {
 	return c
 }
 
-// llega un datagrama: primero se sabe de quién es y luego se cuenta su cupo. El ruido de otros no calla a un emisor, ni un emisor a otro.
-// Un CONFIG_I no cuenta en el cupo ni en el tope del día de lo demás (B4): una ráfaga con la IP del switch no lo tira. Tiene su propio
-// tope por emisor y por minuto: una ráfaga de CONFIG_I falsos solo ciega ese minuto y no llena el disco; se dice cuándo, para Salud.
+// arrives handles a datagram: first who it is from, then its quota. Others' noise does not silence a sender, nor one sender another.
+// A CONFIG_I does not count in the quota nor in the daily limit of the rest (B4): a burst with the switch's IP does not drop it. It has its own
+// limit per sender per minute: a burst of fake CONFIG_I only blinds that minute and does not fill the disk; when it happens is reported, for Health.
 func (r *Receiver) arrives(d []byte, de net.Addr, t time.Time, senders []reading.Sender) error {
 	u, es := de.(*net.UDPAddr)
 	if !es {
@@ -128,7 +128,7 @@ func (r *Receiver) arrives(d []byte, de net.Addr, t time.Time, senders []reading
 		r.dropped.Add(1)
 		return nil
 	}
-	config := m.Cisco == "SYS-5-CONFIG_I" && len(d) <= maxConfig // uno de verdad mide menos de 300 bytes; uno largo va al cupo normal
+	config := m.Cisco == "SYS-5-CONFIG_I" && len(d) <= maxConfig // a real one is under 300 bytes; a long one goes to the normal quota
 	if config {
 		if r.configSlots == nil {
 			r.configSlots = map[string]slot{}
@@ -144,7 +144,7 @@ func (r *Receiver) arrives(d []byte, de net.Addr, t time.Time, senders []reading
 			return nil
 		}
 	} else {
-		c := r.slots[device].add(t) // solo emisores del inventario: no crece sin fin
+		c := r.slots[device].add(t) // inventory senders only: it does not grow without end
 		if r.slots[device] = c; c.n > byWindow {
 			r.dropped.Add(1)
 			return nil
@@ -153,7 +153,7 @@ func (r *Receiver) arrives(d []byte, de net.Addr, t time.Time, senders []reading
 	rpath := filepath.Join(r.Folder, device, t.Format("2006-01"), t.Format("2006-01-02")+".jsonl")
 	a := r.files[rpath]
 	if a == nil {
-		for k, x := range r.files { // el de otro día de este emisor ya no se escribe
+		for k, x := range r.files { // this sender's file from another day is no longer written
 			if strings.HasPrefix(k, filepath.Join(r.Folder, device)+string(filepath.Separator)) {
 				if err := errors.Join(x.w.Flush(), x.f.Close()); err != nil {
 					return fmt.Errorf("syslog: %w", err)
@@ -203,7 +203,7 @@ func (r *Receiver) closeAll() (err error) {
 	return err
 }
 
-// datos: what the receiver counts since it started.
+// data: what the receiver counts since it started.
 func (r *Receiver) data() reading.SyslogData {
 	return reading.SyslogData{Saved: r.saved.Load(), Dropped: r.dropped.Load(), Foreign: r.foreign.Load(), ConfigCapped: r.configCapped.Load()}
 }

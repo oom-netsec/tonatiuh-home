@@ -1,5 +1,5 @@
-// Package mantenimiento son las tareas que antes hacía el host con sus unidades y ahora corren dentro del núcleo (0.1): el certificado
-// del MQTT de los agentes y la copia cifrada de los datos.
+// Package maintenance holds the tasks the host used to do with its units and that now run inside the core (0.1): the agents'
+// MQTT certificate and the encrypted copy of the data.
 package maintenance
 
 import (
@@ -34,19 +34,19 @@ import (
 const (
 	caLife       = 20 * 365 * 24 * time.Hour
 	serverLife   = 397 * 24 * time.Hour
-	before       = 30 * 24 * time.Hour // se renueva cuando falta menos que esto
+	before       = 30 * 24 * time.Hour // it is renewed when less than this is left
 	archivesDays = 183
 )
 
-// CertMQTT: la CA propia del broker de los agentes y el certificado del servidor. La CA no cambia: los agentes la guardan una vez.
+// CertMQTT: the agents' broker's own CA and the server certificate. The CA doesn't change: the agents store it once.
 type CertMQTT struct {
-	Folder string // ca.crt, ca.key, servidor.crt y servidor.key; mosquitto la monta y recarga al cambiar
+	Folder string // ca.crt, ca.key, server.crt and server.key; mosquitto mounts it and reloads on change
 	Names  []string
 	IPs    []string
 	Now    func() time.Time
 }
 
-// Revisar crea lo que falte y renueva el del servidor 30 días antes de vencer. Dice si escribió algo.
+// Review creates whatever is missing and renews the server's certificate 30 days before it expires. Says whether it wrote anything.
 func (m CertMQTT) Review() (bool, error) {
 	now := m.Now()
 	ca, key, did, err := m.ca(now)
@@ -65,10 +65,10 @@ func (m CertMQTT) Review() (bool, error) {
 			template.IPAddresses = append(template.IPAddresses, x)
 		}
 	}
-	return true, emit(m.Folder, "server", template, ca, key, 0o640) // la lee mosquitto, por grupo
+	return true, emit(m.Folder, "server", template, ca, key, 0o640) // mosquitto reads it, through its group
 }
 
-// ca: la que hay, o una nueva si no hay.
+// ca: the existing one, or a new one if there is none.
 func (m CertMQTT) ca(now time.Time) (*x509.Certificate, *ecdsa.PrivateKey, bool, error) {
 	c, err1 := readCert(filepath.Join(m.Folder, "ca.crt"))
 	k, err2 := readKey(filepath.Join(m.Folder, "ca.key"))
@@ -76,7 +76,7 @@ func (m CertMQTT) ca(now time.Time) (*x509.Certificate, *ecdsa.PrivateKey, bool,
 		return c, k, false, nil
 	}
 	if !errors.Is(err1, fs.ErrNotExist) || !errors.Is(err2, fs.ErrNotExist) {
-		return nil, nil, false, fmt.Errorf("la CA del MQTT está a medias o dañada; no se reemplaza sola: %w", errors.Join(err1, err2))
+		return nil, nil, false, fmt.Errorf("the MQTT CA is half written or damaged; it is not replaced automatically: %w", errors.Join(err1, err2))
 	}
 	p := &x509.Certificate{Subject: pkix.Name{CommonName: "Tonatiuh CA MQTT"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(caLife),
 		IsCA: true, BasicConstraintsValid: true, MaxPathLenZero: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
@@ -88,7 +88,7 @@ func (m CertMQTT) ca(now time.Time) (*x509.Certificate, *ecdsa.PrivateKey, bool,
 	return c, k, true, errors.Join(err1, err2)
 }
 
-// emitir nombre.key y nombre.crt; sin padre, se firma a sí mismo. La llave primero: el certificado nuevo nunca queda con la vieja.
+// emit name.key and name.crt; without a parent, it signs itself. The key first: the new certificate never ends up with the old key.
 func emit(folder, name string, p, parent *x509.Certificate, parentKey *ecdsa.PrivateKey, keyMode os.FileMode) error {
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -121,7 +121,7 @@ func readCert(rpath string) (*x509.Certificate, error) {
 	}
 	p, _ := pem.Decode(b)
 	if p == nil {
-		return nil, errors.New(rpath + ": no es PEM")
+		return nil, errors.New(rpath + ": not PEM")
 	}
 	return x509.ParseCertificate(p.Bytes)
 }
@@ -133,35 +133,35 @@ func readKey(rpath string) (*ecdsa.PrivateKey, error) {
 	}
 	p, _ := pem.Decode(b)
 	if p == nil {
-		return nil, errors.New(rpath + ": no es PEM")
+		return nil, errors.New(rpath + ": not PEM")
 	}
 	return x509.ParseECPrivateKey(p.Bytes)
 }
 
-// poner entero o nada, con su modo: temporal, fsync, rename y fsync de la carpeta (audit 0.3: the keys had no fsync).
+// set: whole or nothing, with its mode: temporary file, fsync, rename and fsync of the folder (audit 0.3: the keys had no fsync).
 func set(rpath string, b []byte, mode os.FileMode) error { return atomic.Write(rpath, b, mode) }
 
-// Respaldo: los días 1 y 15, lo que deja Preparar, en tar.gz cifrado con age para los destinatarios. Se guardan 6 meses.
+// Backup: on days 1 and 15, what Prepare leaves, in a tar.gz encrypted with age for the recipients. Kept for 6 months.
 type Backup struct {
 	Destination string
-	Recipients  []string               // llaves públicas age (age1…); sin ninguna no se respalda: nunca en claro
-	Prepare     func(dir string) error // pone en dir lo que va (copias consistentes de las bases, por ejemplo)
+	Recipients  []string               // age public keys (age1…); without any there is no backup: never in plain text
+	Prepare     func(dir string) error // puts in dir what goes (consistent copies of the databases, for example)
 	Now         func() time.Time
-	// Taller: a private folder where the plain-text files are prepared (audit 0.3 D2), not next to the copies (a NAS, a USB).
+	// Workshop: a private folder where the plain-text files are prepared (audit 0.3 D2), not next to the copies (a NAS, a USB).
 	// Empty: next to the copies, as before.
 	Workshop string
-	// Carpetas also go into the copy, read in place: name inside the copy → folder (audit 0.3 D5). One that doesn't exist is skipped.
+	// Folders also go into the copy, read in place: name inside the copy → folder (audit 0.3 D5). One that doesn't exist is skipped.
 	Folders map[string]string
-	// Dias of the month with a copy; empty: 1 and 15. Besides, a file named Pedir next to the copies asks for one now (audit 0.3).
+	// Days of the month with a copy; empty: 1 and 15. Besides, a file named Request next to the copies asks for one now (audit 0.3).
 	Days []int
-	// HoraBuena: whether the clock can be trusted to prune (a clock ahead would delete every copy); nil, always (audit 0.3).
+	// GoodHour: whether the clock can be trusted to prune (a clock ahead would delete every copy); nil, always (audit 0.3).
 	GoodHour func() (bool, error)
 }
 
-// Pedir: leaving a file with this name next to the copies asks for a copy now; it is removed once done.
+// Request: leaving a file with this name next to the copies asks for a copy now; it is removed once done.
 const Request = "request"
 
-// limpiar what a run that died halfway left behind: plain-text folders and half-written copies.
+// clean removes what a run that died halfway left behind: plain-text folders and half-written copies.
 func (r Backup) clean() error {
 	var errs []error
 	for _, c := range []string{r.Destination, r.Workshop} {
@@ -173,7 +173,8 @@ func (r Backup) clean() error {
 			errs = append(errs, err)
 		}
 		for _, x := range l {
-			if strings.HasPrefix(x.Name(), ".preparing-") || strings.HasPrefix(x.Name(), ".new-") {
+			// .preparando- and .nuevo- are what 0.3 left: a run that died before the upgrade must not leave plain text behind either
+			if n := x.Name(); slices.ContainsFunc([]string{".preparing-", ".new-", ".preparando-", ".nuevo-"}, func(p string) bool { return strings.HasPrefix(n, p) }) {
 				errs = append(errs, os.RemoveAll(filepath.Join(c, x.Name())))
 			}
 		}
@@ -183,7 +184,7 @@ func (r Backup) clean() error {
 
 var archive = regexp.MustCompile(`^(\d{8})(?:-\d{6})?\.tar\.gz\.age$`) // a copy asked for carries its time
 
-// Correr si toca hoy y no se ha hecho. Dice si hizo una copia.
+// Run runs if today is due and it hasn't been done. Says whether it made a copy.
 func (r Backup) Run(ctx context.Context) (bool, error) {
 	if err := r.clean(); err != nil { // every run, the first one after a restart included
 		return false, err
@@ -209,17 +210,17 @@ func (r Backup) Run(ctx context.Context) (bool, error) {
 	for _, d := range r.Recipients {
 		x, err := age.ParseX25519Recipient(d)
 		if err != nil {
-			return false, fmt.Errorf("destinatario %q: %w", d, err)
+			return false, fmt.Errorf("recipient %q: %w", d, err)
 		}
 		para = append(para, x)
 	}
 	if len(para) == 0 {
-		return false, errors.New("sin destinatarios no se respalda: los datos nunca se copian en claro")
+		return false, errors.New("without recipients there is no backup: the data is never copied in plain text")
 	}
 	if err := os.MkdirAll(r.Destination, 0o700); err != nil {
 		return false, err
 	}
-	workshop := cmp.Or(r.Workshop, r.Destination) // no en /tmp: en el contenedor es un tmpfs chico
+	workshop := cmp.Or(r.Workshop, r.Destination) // not in /tmp: in the container it is a small tmpfs
 	if err := os.MkdirAll(workshop, 0o700); err != nil {
 		return false, err
 	}
@@ -260,7 +261,7 @@ func (r Backup) Run(ctx context.Context) (bool, error) {
 	return true, r.prune(now)
 }
 
-// cifrar every folder (name inside the copy → folder; «.» at the top) into one age-encrypted tar.gz.
+// encrypt every folder (name inside the copy → folder; «.» at the top) into one age-encrypted tar.gz.
 func encrypt(ctx context.Context, w io.Writer, para []age.Recipient, folders map[string]string) error {
 	c, err := age.Encrypt(w, para...)
 	if err != nil {
@@ -303,7 +304,7 @@ func put(ctx context.Context, t *tar.Writer, name, dir string) error {
 	})
 }
 
-// podar las copias propias de más de 6 meses; lo ajeno no se toca.
+// prune the own copies older than 6 months; what isn't ours is not touched.
 func (r Backup) prune(now time.Time) error {
 	l, err := os.ReadDir(r.Destination)
 	if err != nil {

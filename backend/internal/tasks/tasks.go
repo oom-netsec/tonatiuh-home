@@ -1,5 +1,5 @@
-// Package tareas lleva lo que el núcleo le está pidiendo a un equipo y no es una acción del switch (respaldo, lectura en vivo, luz), para que todas las
-// pantallas lo vean. Solo en memoria: si el núcleo se reinicia, la tarea se cortó con él.
+// Package tasks tracks what the core is asking of a device that is not a switch action (backup, live read, light), so every screen
+// sees it. In memory only: if the core restarts, the task was cut off with it.
 package tasks
 
 import (
@@ -15,16 +15,16 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Clases de tarea.
+// Task classes.
 const (
 	Backup     = "backup"
 	ReadConfig = "read_config"
 	Light      = "light"
 )
 
-var lastsS = map[string]int{Backup: 30, ReadConfig: 30, Light: 10} // lo que suele tardar como mucho
+var lastsS = map[string]int{Backup: 30, ReadConfig: 30, Light: 10} // how long it usually takes at most
 
-// Tarea en la forma de una acción.
+// Task has the shape of an action.
 type Task struct {
 	ID, Class, Device, Name, Phase, Step, Who, Detail string
 	Before, After                                     *string
@@ -34,7 +34,7 @@ type Task struct {
 	Texts                                             texts.Texts
 }
 
-// Registro de las que corren.
+// Logging is the register of the running ones.
 type Logging struct {
 	now    func() time.Time
 	notify func(Task)
@@ -42,12 +42,12 @@ type Logging struct {
 	active map[string]Task
 }
 
-// Nuevo registro. avisar recibe cada cambio, en orden para cada tarea.
+// New returns a register. notify receives each change, in order for each task.
 func New(now func() time.Time, notify func(Task)) *Logging {
 	return &Logging{now: now, notify: notify, active: map[string]Task{}}
 }
 
-// Actuales, de la más vieja a la más nueva.
+// Current returns the running ones, oldest first.
 func (r *Logging) Current() []Task {
 	if r == nil {
 		return nil
@@ -62,13 +62,13 @@ func (r *Logging) Current() []Task {
 	return l
 }
 
-// Viva es una que corre. Nula vale y no hace nada (quien no lleva registro).
+// Live is a running one. A nil one is valid and does nothing (for whoever keeps no register).
 type Live struct {
 	r  *Logging
 	id string
 }
 
-// Empezar una. Quien la empieza la termina siempre (defer).
+// Start starts one. Whoever starts it always finishes it (defer).
 func (r *Logging) Start(t Task) *Live {
 	if r == nil {
 		return nil
@@ -85,7 +85,7 @@ func (r *Logging) set(t Task) {
 	r.notify(t)
 }
 
-// Paso en que va.
+// Step sets the step it is at.
 func (v *Live) Step(p string) {
 	if v == nil {
 		return
@@ -101,10 +101,10 @@ func (v *Live) Step(p string) {
 	v.r.notify(t)
 }
 
-// Seguro, diferido justo tras empezar: si algo la interrumpe (un pánico), no se queda «en curso».
-func (v *Live) Safe() { v.Finish(errors.New("se interrumpió"), "", texts.Text{}) }
+// Safe, deferred right after Start: if something interrupts it (a panic), it does not stay «in progress».
+func (v *Live) Safe() { v.Finish(errors.New("interrupted"), "", texts.Text{}) }
 
-// Terminar bien, con lo que quedó, o mal, con su error. Solo la primera vez cuenta.
+// Finish ends it well, with what was left, or badly, with its error. Only the first call counts.
 func (v *Live) Finish(err error, detail string, tt texts.Text) {
 	if v == nil {
 		return
@@ -119,9 +119,9 @@ func (v *Live) Finish(err error, detail string, tt texts.Text) {
 	end := v.r.now().UTC()
 	t.End, t.Step, t.Phase = &end, "", orders.Done
 	if err != nil {
-		t.Phase, detail, tt = orders.Failed, "Error interno", texts.T("error.request.internal") // el detalle de lo inesperado va al log, no a una pantalla
+		t.Phase, detail, tt = orders.Failed, "Internal error", texts.T("error.request.internal") // the detail of the unexpected goes to the log, not to a screen
 		if f := fault.From(err); f != nil {
-			f = f.Public() // lo ven todas las pantallas
+			f = f.Public() // every screen sees it
 			detail, tt = f.Message, *f.Text
 		}
 	}

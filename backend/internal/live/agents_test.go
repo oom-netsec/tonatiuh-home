@@ -9,7 +9,7 @@ import (
 
 const pcUser = "agente-0197a000000070008000000000000006"
 
-// El agente de un equipo: solo cuenta lo de un usuario que sigue dado de alta, y es del equipo que dice la lista, no el lote.
+// A device's agent: only what a user who is still registered sends counts, and it belongs to the device the list says, not the batch.
 func TestAgentOfADevice(t *testing.T) {
 	x := newer(t)
 	var vers []reading.Version
@@ -17,26 +17,26 @@ func TestAgentOfADevice(t *testing.T) {
 	list := []reading.OrderAgent{{User: pcUser, Device: id(6)}}
 	x.v.Agents = func() []reading.OrderAgent { return list }
 	if o := x.v.orders(); len(o.Agents) != 1 || o.Agents[0] != list[0] {
-		t.Fatal("las órdenes llevan la lista:", o.Agents)
+		t.Fatal("the orders carry the list:", o.Agents)
 	}
 	e := x.v.inv().Device(id(6))
 	x.sends(reading.Agents, []reading.AgentData{
 		{User: pcUser, Device: id(1), Read: x.now, CPU: f64(5), SO: "Windows 11 Pro 10.0.26100", Services: []reading.AgentService{{Name: "sshd", Active: true}}},
-		{User: "agente-0197a0000000700080000000000000ff", Device: id(6), Read: x.now, CPU: f64(99)}, // de nadie
+		{User: "agente-0197a0000000700080000000000000ff", Device: id(6), Read: x.now, CPU: f64(99)}, // nobody's
 	})
 	d, there := x.v.Snapshot().Agent(e)
 	if !there || d.CPU == nil || *d.CPU != 5 || d.Device != id(6) {
 		t.Fatal(d, there)
 	}
 	if _, there := x.v.Snapshot().Agent(x.v.inv().Device(id(1))); there {
-		t.Error("el equipo es el de la lista")
+		t.Error("the device is the one in the list")
 	}
 	x.es(6, "ok")
 	if len(vers) != 1 || vers[0].Source != reading.ByAgent || vers[0].Device != id(6) || vers[0].SO != "Windows 11 Pro 10.0.26100" {
-		t.Error("su sistema, por fuente agente:", vers)
+		t.Error("its OS, with agent as source:", vers)
 	}
 
-	// Un servicio vigilado que no corre: aviso. Uno que no se vigila no importa.
+	// A monitored service that is not running: warning. One that is not monitored does not matter.
 	watch := *e
 	watch.Token.Services = []string{"sshd"}
 	f, fu := x.v.Snapshot(), map[string]Source{reading.Agents: {State: "ok"}}
@@ -46,13 +46,13 @@ func TestAgentOfADevice(t *testing.T) {
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: x.now.Add(time.Minute), Services: []reading.AgentService{{Name: "sshd"}, {Name: "other", Active: true}}}})
 	f = x.v.Snapshot()
 	if n := stateOf(&watch, f, fu, x.now); n != "warning" {
-		t.Error("sshd no corre:", n)
+		t.Error("sshd not running:", n)
 	}
 	if n := stateOf(e, f, fu, x.now); n != "ok" {
-		t.Error("sin vigilar servicios:", n)
+		t.Error("no monitored services:", n)
 	}
 
-	// Revocado: lo suyo deja de tomarse en el acto y lo que dijo se olvida.
+	// Revoked: what it sends stops counting at once and what it said is forgotten.
 	list = nil
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: x.now, CPU: f64(7)}})
 	if _, there := x.v.Snapshot().Agent(e); there {
@@ -60,7 +60,7 @@ func TestAgentOfADevice(t *testing.T) {
 	}
 }
 
-// Se calla más de 10 min mientras se escucha: apagado (caído, o aviso si se apaga a propósito).
+// Silent for more than 10 min while listened to: off (down, or warning if it is turned off on purpose).
 func TestSilentAgent(t *testing.T) {
 	x := newer(t)
 	x.v.Agents = func() []reading.OrderAgent { return []reading.OrderAgent{{User: pcUser, Device: id(6)}} }
@@ -79,7 +79,7 @@ func TestSilentAgent(t *testing.T) {
 	}
 }
 
-// Al reiniciarse el recolector o el broker llega un lote sin nada nuevo (Leido cero o viejo); no pisa lo último.
+// When the collector or the broker restarts, a batch with nothing new arrives (zero or old Read); it does not overwrite the last one.
 func TestAgentRestartNotTombstone(t *testing.T) {
 	x := newer(t)
 	x.v.Agents = func() []reading.OrderAgent { return []reading.OrderAgent{{User: pcUser, Device: id(6)}} }
@@ -89,36 +89,36 @@ func TestAgentRestartNotTombstone(t *testing.T) {
 	}
 	x.es(6, "ok")
 	last := x.now.Add(-time.Minute)
-	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6)}}) // recién arrancado: aún no lo oye
+	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6)}}) // just started: it does not hear it yet
 	x.es(6, "ok")
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Device: id(6), Read: last.Add(-5 * time.Minute), Dropped: 4}})
 	x.es(6, "ok")
 	d, there := x.v.Snapshot().Agent(x.v.inv().Device(id(6)))
 	if !there || !d.Read.Equal(last) || d.CPU == nil || d.Dropped != 4 {
-		t.Fatalf("se queda lo último, con la cuenta nueva: %+v", d)
+		t.Fatalf("the last one stays, with the new count: %+v", d)
 	}
 }
 
-// Lo que llega con la credencial pendiente, o antes de su acuse, no cuenta; y lo que ya estaba en la foto de antes
-// del acuse no se queda.
+// What arrives while the credential is pending, or before its ack, does not count; and what was already in the snapshot from
+// before the ack does not stay.
 func TestAgentOnlyAfterOfAck(t *testing.T) {
 	x := newer(t)
 	order := reading.OrderAgent{User: pcUser, Device: id(6), Pending: true}
 	x.v.Agents = func() []reading.OrderAgent { return []reading.OrderAgent{order} }
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Read: x.now, CPU: f64(5), Dropped: 1}})
 	if d := x.v.Snapshot().Agents[id(6)]; !d.Read.IsZero() || d.CPU != nil || d.Dropped != 1 {
-		t.Fatalf("pendiente: %+v", d)
+		t.Fatalf("pending: %+v", d)
 	}
 	old := x.now
-	order = reading.OrderAgent{User: pcUser, Device: id(6)} // sin Desde: cuenta
+	order = reading.OrderAgent{User: pcUser, Device: id(6)} // no Since: it counts
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Read: old, CPU: f64(5)}})
 	if d := x.v.Snapshot().Agents[id(6)]; d.CPU == nil {
-		t.Fatalf("sin pendiente sí: %+v", d)
+		t.Fatalf("not pending, it does: %+v", d)
 	}
 	x.now = x.now.Add(time.Minute)
-	order = reading.OrderAgent{User: pcUser, Device: id(6), Since: x.now} // otra credencial, acusada ahora
+	order = reading.OrderAgent{User: pcUser, Device: id(6), Since: x.now} // another credential, acked now
 	x.sends(reading.Agents, []reading.AgentData{{User: pcUser, Read: old, CPU: f64(5)}})
 	if d := x.v.Snapshot().Agents[id(6)]; d.CPU != nil || !d.Read.IsZero() {
-		t.Fatalf("lo de antes del acuse se quedó: %+v", d)
+		t.Fatalf("what came before the ack stayed: %+v", d)
 	}
 }

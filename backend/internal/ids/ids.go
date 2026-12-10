@@ -1,12 +1,12 @@
-// Package ids genera identificadores UUIDv7 (ordenables por tiempo) y valida los que llegan.
+// Package ids generates UUIDv7 identifiers (sortable by time) and validates incoming ones.
 package ids
 
 import "github.com/google/uuid"
 
-// Nuevo devuelve un UUIDv7.
+// New returns a UUIDv7.
 func New() string { return uuid.Must(uuid.NewV7()).String() }
 
-// UUID convierte un texto ya validado; un texto inválido da el UUID cero.
+// UUID converts an already validated text; an invalid text gives the zero UUID.
 func UUID(s string) uuid.UUID {
 	u, err := uuid.Parse(s)
 	if err != nil {
@@ -15,7 +15,7 @@ func UUID(s string) uuid.UUID {
 	return u
 }
 
-// Valido dice si s es un UUID en su forma canónica (36, minúsculas): otra forma se guardaría cruda y la API la devolvería distinta.
+// Valid reports whether s is a UUID in its canonical form (36 characters, lowercase): any other form would be stored raw and the API would return it differently.
 func Valid(s string) bool {
 	u, err := uuid.Parse(s)
 	return err == nil && u.String() == s

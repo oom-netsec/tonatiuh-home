@@ -30,13 +30,13 @@ func TestSetLabels(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := inv.Snapshot()
-	if n, bad, err := inv.SetLabels(ctx, yo, []Label{{"pb", "Sala", []float64{5, 6}}, {"pb", "Oficina", []float64{1, 1}}, {"pb", "Baño", []float64{1, 1}}, {"p1", "Sala", []float64{1}}}); err != nil || n != 0 || len(bad) != 3 || !strings.Contains(strings.Join(bad, "|"), "hay 2") {
+	if n, bad, err := inv.SetLabels(ctx, yo, []Label{{"pb", "Sala", []float64{5, 6}}, {"pb", "Oficina", []float64{1, 1}}, {"pb", "Baño", []float64{1, 1}}, {"p1", "Sala", []float64{1}}}); err != nil || n != 0 || len(bad) != 3 || !strings.Contains(strings.Join(bad, "|"), "2 share") {
 		t.Fatal(n, bad, err)
 	}
 	if !reflect.DeepEqual(before.Floors, inv.Snapshot().Floors) {
-		t.Fatal("escribió aunque no casaban")
+		t.Fatal("it wrote even though they didn't match")
 	}
-	for i, assigned := range []int{1, 0} { // repetirlo no cambia nada
+	for i, assigned := range []int{1, 0} { // repeating it changes nothing
 		n, bad, err := inv.SetLabels(ctx, yo, []Label{{"pb", "Sala", []float64{5, 6}}, {"pb", "Cocina", []float64{9, 9}}})
 		if err != nil || n != assigned || len(bad) != 0 {
 			t.Fatal(i, n, bad, err)
@@ -48,6 +48,6 @@ func TestSetLabels(t *testing.T) {
 	}
 	p[0].Rooms[0].Lying = nil
 	if !reflect.DeepEqual(before.Floors[0].Rooms[0], p[0].Rooms[0]) {
-		t.Error("cambió algo más", p[0].Rooms[0])
+		t.Error("something else changed", p[0].Rooms[0])
 	}
 }

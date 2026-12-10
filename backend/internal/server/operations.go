@@ -50,7 +50,7 @@ func (s *Server) Snapshot(ctx context.Context, q api.SnapshotRequestObject) (api
 	t, err := time.Parse(time.RFC3339, q.Params.When)
 	now := s.c.Now()
 	if err != nil || t.After(now.Add(time.Minute)) || !series.HasRawData(t.Unix(), now) {
-		return nil, fault.Invalid("when", "Un momento de los últimos %d días", series.RawDays).T("error.operations.when", "n", series.RawDays)
+		return nil, fault.Invalid("when", "Pick a moment within the last %d days", series.RawDays).T("error.operations.when", "n", series.RawDays)
 	}
 	c, when, p, err := s.statusReport().Snapshot(ctx, t.Unix(), s.LiveHub.Snapshot().Ports())
 	if err != nil {
@@ -75,7 +75,7 @@ func (s *Server) Snapshot(ctx context.Context, q api.SnapshotRequestObject) (api
 
 func (s *Server) Statistics(ctx context.Context, q api.StatisticsRequestObject) (api.StatisticsResponseObject, error) {
 	days := o(q.Params.Days, 7)
-	l, err := remember(&s.memo, "estadisticas "+strconv.Itoa(days), time.Minute, func() ([]reports.Day, error) { return s.statusReport().Statistics(context.WithoutCancel(ctx), days) })
+	l, err := remember(&s.memo, "statistics "+strconv.Itoa(days), time.Minute, func() ([]reports.Day, error) { return s.statusReport().Statistics(context.WithoutCancel(ctx), days) })
 	if err != nil {
 		return nil, err
 	}
@@ -96,11 +96,11 @@ func (s *Server) MetricKeys(context.Context, api.MetricKeysRequestObject) (api.M
 
 func flot(v float64) *float32 { x := float32(math.Round(v*100) / 100); return &x }
 
-// serie de una clave: cruda hasta 24 h; por hora para más.
+// series of a key: raw up to 24 h; hourly beyond that.
 func (s *Server) serial(ctx context.Context, keyName string, hours int) (api.Series, error) {
 	unit, there := series.Unit(keyName)
 	if !there {
-		return api.Series{}, fault.NotFound("Esa métrica no existe").T("error.operations.metric")
+		return api.Series{}, fault.NotFound("That metric doesn't exist").T("error.operations.metric")
 	}
 	end := s.c.Now().Unix() + 1
 	ini := end - int64(hours)*3600
@@ -140,18 +140,18 @@ func (s *Server) serial(ctx context.Context, keyName string, hours int) (api.Ser
 		if err != nil {
 			return r, err
 		}
-		c, err := s.Series.Metric(ctx, keyName, rawSince(l, ini, end), end) // las horas que aún no se resumen: de las crudas
+		c, err := s.Series.Metric(ctx, keyName, rawSince(l, ini, end), end) // hours not yet summarized: from the raw data
 		return savedHours(r, l, c, ini, end), err
 	}
 	l, err := s.Series.Metric(ctx, keyName, ini, end)
 	return segments(r, l, ini, end), err
 }
 
-// vacio: un punto sin valor, que corta la línea (lo no medido se ve como hueco, también al final del rango).
+// empty: a point with no value, which breaks the line (what wasn't measured shows as a gap, also at the end of the range).
 func empty(ts int64) api.Point { return api.Point{T: date(ts)} }
 
-// desdeCrudas: desde dónde las horas no tienen resumen guardado (resumirHoras solo guarda horas completas): la siguiente a la última
-// guardada, y a lo más la hora anterior a la que corre.
+// rawSince: from where hours have no stored summary (the hourly summary only stores whole hours): the one after the last
+// stored, and at most the hour before the current one.
 func rawSince(l []series.Hour, ini, end int64) int64 {
 	d := ini
 	if n := len(l); n > 0 {
@@ -160,8 +160,8 @@ func rawSince(l []series.Hour, ini, end int64) int64 {
 	return max(d, (end-1)/3600*3600-3600)
 }
 
-// horasGuardadas (MetricaHoras): una hora sin resumen es hueco. Las que aún no se resumen (la que corre) salen de las crudas, como en
-// porHora; el hueco final solo si de verdad no se midió.
+// savedHours (hourly metrics): an hour without a summary is a gap. Those not yet summarized (the current one) come from the raw data,
+// as in byHour; the final gap only if it really wasn't measured.
 func savedHours(r api.Series, l []series.Hour, raw []series.Segment, ini, end int64) api.Series {
 	for i, h := range l {
 		if i > 0 && h.TS-l[i-1].TS > 3600 {
@@ -172,13 +172,13 @@ func savedHours(r api.Series, l []series.Hour, raw []series.Segment, ini, end in
 	if len(l) == 0 && len(raw) == 0 {
 		return r
 	}
-	if n := len(l); n > 0 && len(raw) > 0 && raw[0].Since >= l[n-1].TS+2*3600 { // un apagón que «resumir» aún no vio: hueco, no línea
+	if n := len(l); n > 0 && len(raw) > 0 && raw[0].Since >= l[n-1].TS+2*3600 { // an outage the summary hasn't seen yet: a gap, not a line
 		r.Points = append(r.Points, empty(l[n-1].TS+3600))
 	}
 	return byHour(r, raw, rawSince(l, ini, end), end)
 }
 
-// tramos: uno son dos puntos; un hueco se ve como hueco, no como línea, también el del final del rango.
+// segments: each is two points; a gap shows as a gap, not a line, also the one at the end of the range.
 func segments(r api.Series, l []series.Segment, ini, end int64) api.Series {
 	for i, t := range l {
 		if i > 0 && t.Since-l[i-1].Until > 3*series.EveryReading {
@@ -195,7 +195,7 @@ func segments(r api.Series, l []series.Segment, ini, end int64) api.Series {
 	return r
 }
 
-// porHora resume tramos que no tienen resumen guardado.
+// byHour summarizes segments that have no stored summary.
 func byHour(r api.Series, l []series.Segment, ini, end int64) api.Series {
 	for h, i := ini/3600*3600, 0; h < end; h += 3600 {
 		for i < len(l) && l[i].Until+series.EveryReading <= h {
@@ -213,14 +213,14 @@ func byHour(r api.Series, l []series.Segment, ini, end int64) api.Series {
 		}
 		if seg > 0 {
 			r.Points = append(r.Points, api.Point{T: date(h), V: flot(sum / seg), Min: flot(mn), Max: flot(mx)})
-		} else if n := len(r.Points); n > 0 && r.Points[n-1].V != nil { // una hora sin medir: hueco (uno basta para cortar)
+		} else if n := len(r.Points); n > 0 && r.Points[n-1].V != nil { // an unmeasured hour: a gap (one is enough to break the line)
 			r.Points = append(r.Points, empty(h))
 		}
 	}
 	return r
 }
 
-// tasas de un puerto; lo no medido (en medio y al final del rango) es hueco.
+// rates of a port; what wasn't measured (in between and at the end of the range) is a gap.
 func rates(r api.Series, l []series.PortSample, value func(series.PortSample) float64, end int64) api.Series {
 	if !r.PerHour {
 		for i, m := range l {
@@ -249,15 +249,15 @@ func rates(r api.Series, l []series.PortSample, value func(series.PortSample) fl
 		}
 		r.Points = append(r.Points, api.Point{T: date(h * 3600), V: flot(sum / seg), Min: flot(mn), Max: flot(mx)})
 	}
-	if n := len(l); n > 0 && end-l[n-1].TS > 3*series.EveryReading && (before+1)*3600 < end { // la hora recién empezada no es hueco si la última muestra es reciente
+	if n := len(l); n > 0 && end-l[n-1].TS > 3*series.EveryReading && (before+1)*3600 < end { // the hour just started isn't a gap if the last sample is recent
 		r.Points = append(r.Points, empty((before+1)*3600))
 	}
 	return r
 }
 
-const discardsWindow = 900 // s: la misma de hoy (derivative de 15 min en HA)
+const discardsWindow = 900 // s: the same as today (15 min derivative in HA)
 
-// descartes por hora: los de los últimos 15 min, llevados a una hora. Lo anterior a ini solo llena la primera ventana.
+// discards per hour: those of the last 15 min, scaled to an hour. What comes before ini only fills the first window.
 func discards(r api.Series, l []series.PortSample, ini, end int64) api.Series {
 	var d, seg int64
 	j, byMoment := 0, map[int64]float64{}
@@ -278,7 +278,7 @@ func (s *Server) Metric(ctx context.Context, q api.MetricRequestObject) (api.Met
 
 func (s *Server) Internet(ctx context.Context, _ api.InternetRequestObject) (api.InternetResponseObject, error) {
 	if s.LiveHub.Snapshot().Internet == nil {
-		return nil, noData("del internet", "error.no_data.internet")
+		return nil, noData("from the internet", "error.no_data.internet")
 	}
 	r, err := s.InternetNow(ctx)
 	return api.Internet200JSONResponse(r), err
@@ -323,12 +323,12 @@ func (s *Server) Power(ctx context.Context, _ api.PowerRequestObject) (api.Power
 func (s *Server) HostHealth(context.Context, api.HostHealthRequestObject) (api.HostHealthResponseObject, error) {
 	d := s.LiveHub.Snapshot().Host
 	if d == nil {
-		return nil, noData("del servidor", "error.no_data.host")
+		return nil, noData("from the server", "error.no_data.host")
 	}
 	return pass[api.HostHealth200JSONResponse](d)
 }
 
-const syslogDays = 14 // por vuelta; el cursor sigue hacia atrás hasta los 6 meses
+const syslogDays = 14 // per page; the cursor keeps going back up to 6 months
 
 func (s *Server) Syslog(ctx context.Context, q api.SyslogRequestObject) (api.SyslogResponseObject, error) {
 	p := syslogd.Request{Sender: o(q.Params.Sender, ""), MaxSev: o(q.Params.Severity, 6), Limit: o(q.Params.Limit, 100), Days: syslogDays}
@@ -337,7 +337,7 @@ func (s *Server) Syslog(ctx context.Context, q api.SyslogRequestObject) (api.Sys
 		t, err := strconv.ParseInt(ns, 10, 64)
 		k, err2 := strconv.Atoi(n)
 		if err != nil || err2 != nil || k < 0 || k > 10_000 {
-			return nil, fault.Invalid("cursor", "Cursor inválido").T("error.request.cursor")
+			return nil, fault.Invalid("cursor", "Invalid cursor").T("error.request.cursor")
 		}
 		p.Before, p.Skips = time.Unix(0, t), k
 	}
@@ -398,7 +398,7 @@ func ipv4(t string) bool {
 	return true
 }
 
-// ── bitácora ────────────────────────────────────────────────────────────────
+// ── audit log ───────────────────────────────────────────────────────────────
 
 func auditEntry(a auditlog.AuditEntry) (api.AuditEntry, error) {
 	t, err := time.Parse(time.RFC3339Nano, a.When)
@@ -429,7 +429,7 @@ func (s *Server) AuditLog(ctx context.Context, q api.AuditLogRequestObject) (api
 			a.Detail, _, raw = strings.Cut(a.Detail, auditlog.AdminOnly)
 			before, _ := time.Parse(time.RFC3339Nano, a.When)
 			if !raw && !a.OK && strings.HasPrefix(a.What, "action: ") && before.Before(s.Since) { // written by a version before 0.3: a failed action kept only the raw text
-				a.Detail = "Lo que dijo el equipo solo lo ve el administrador"
+				a.Detail = "Only the administrator sees what the device said"
 			}
 		}
 		x, err := auditEntry(a)
@@ -465,7 +465,7 @@ func (s *Server) ExportAuditLog(ctx context.Context, _ api.ExportAuditLogRequest
 	return exports{s, ctx}, s.Book.Append(ctx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "export audit log", OK: true})
 }
 
-// ── respaldos ───────────────────────────────────────────────────────────────
+// ── backups ─────────────────────────────────────────────────────────────────
 
 func backup(r backups.Backup) api.Backup {
 	return api.Backup{Id: r.ID, Type: api.BackupType(r.Type), Bytes: r.Bytes, Taken: r.Taken, Origin: api.BackupOrigin(r.Origin)}
@@ -488,7 +488,7 @@ const backupLimit = 90 * time.Second
 
 func (s *Server) TakeBackup(ctx context.Context, q api.TakeBackupRequestObject) (api.TakeBackupResponseObject, error) {
 	p := de(ctx)
-	ctx, end := context.WithTimeout(context.WithoutCancel(ctx), backupLimit) // cerrar la app no lo deja a medias
+	ctx, end := context.WithTimeout(context.WithoutCancel(ctx), backupLimit) // closing the app doesn't leave it half done
 	defer end()
 	x, newer, err := s.Backups.Take(ctx, q.Device, "button", p.ses.User, p.ip)
 	return api.TakeBackup200JSONResponse{Backup: backup(x), New: newer}, err
@@ -498,7 +498,7 @@ func (s *Server) UploadBackup(ctx context.Context, q api.UploadBackupRequestObje
 	p := de(ctx)
 	d, err := base64.StdEncoding.DecodeString(q.Body.Base64)
 	if err != nil {
-		return nil, fault.Invalid("file", "Archivo inválido").T("error.backup.file")
+		return nil, fault.Invalid("file", "Invalid file").T("error.backup.file")
 	}
 	x, err := s.Backups.Upload(ctx, q.Device, d, p.ses.User, p.ip)
 	return api.UploadBackup200JSONResponse(backup(x)), err
@@ -518,10 +518,10 @@ func comparison(c backups.Comparison) api.Comparison {
 	return r
 }
 
-// soloGuardados: «ahora» y «arranque» le piden una copia al switch (escribe por SNMP y abre TFTP): solo admin.
+// savedOnly: "running" and "startup" ask the switch for a copy (it writes over SNMP and opens TFTP): admin only.
 func savedOnly(ctx context.Context, sides ...string) error {
-	if de(ctx).ses.Role != sessions.Admin && (slices.Contains(sides, "now") || slices.Contains(sides, "start")) {
-		return fault.Forbidden("no_permission", "Pedirle la configuración al equipo es solo del administrador; compara respaldos guardados").T("error.backup.admin_only")
+	if de(ctx).ses.Role != sessions.Admin && (slices.Contains(sides, "running") || slices.Contains(sides, "startup")) {
+		return fault.Forbidden("no_permission", "Only an administrator can request the device's configuration; compare stored backups instead").T("error.backup.admin_only")
 	}
 	return nil
 }
@@ -563,9 +563,9 @@ func (s *Server) DownloadBackup(ctx context.Context, q api.DownloadBackupRequest
 	return file{n, d}, err
 }
 
-// ── acciones ────────────────────────────────────────────────────────────────
+// ── actions ─────────────────────────────────────────────────────────────────
 
-// Accion en la forma del contrato (también sale por el flujo en vivo).
+// Action in the contract's shape (it also goes out on the live stream).
 func (s *Server) Action(e orders.State) api.ActionState {
 	var lasts *int
 	if e.LastsS > 0 {
@@ -578,7 +578,7 @@ func (s *Server) Action(e orders.State) api.ActionState {
 	return api.ActionState{Switch: sw, ScheduledChange: uidP(text(e.Scheduled)), DurationS: lasts, Step: step[api.ActionStateStep](e.Step), Who: text(e.Who), Id: uid(e.ID), Action: api.ActionStateAction(e.Action), Port: e.Port, Phase: api.ActionStatePhase(e.Phase), Before: e.Before, After: e.After, Detail: e.Detail, Start: e.Start, End: e.End, Texts: inAPI(e.Texts)}
 }
 
-// AccionPared: la pared sabe qué corre y cómo acabó, no lo que se escribió en un puerto.
+// WallAction: the wall knows what runs and how it ended, not what was written to a port.
 func (s *Server) WallAction(e orders.State) api.ActionState {
 	e.Scheduled = ""
 	if e.Action == "description" || e.Action == "vlan" {
@@ -595,7 +595,7 @@ func step[T ~string](p string) *T {
 	return &x
 }
 
-// Tarea en la forma del contrato (también sale por el flujo en vivo).
+// Task in the contract's shape (it also goes out on the live stream).
 func (s *Server) Task(t tasks.Task) api.Task {
 	return api.Task{Id: uid(t.ID), Task: api.TaskTask(t.Class), Device: t.Device, Name: t.Name, Phase: api.TaskPhase(t.Phase), Before: t.Before, After: t.After, Detail: t.Detail,
 		Start: t.Start, End: t.End, DurationS: &t.LastsS, Step: step[api.TaskStep](t.Step), Who: text(t.Who), Texts: inAPI(t.Texts)}
@@ -606,15 +606,15 @@ func (s *Server) AvailableActions(_ context.Context, q api.AvailableActionsReque
 	if err != nil {
 		return nil, err
 	}
-	if !s.writes(keyName) { // solo se lee: cada puerto, sin acciones y con por qué
+	if !s.writes(keyName) { // read-only: every port, with no actions and a reason why
 		r := api.AvailableActions200JSONResponse{}
 		d, _ := s.LiveHub.Snapshot().FromSwitch(keyName)
 		if d == nil {
-			return nil, noData("del switch", "error.no_data.switch")
+			return nil, noData("from the switch", "error.no_data.switch")
 		}
 		for _, p := range d.Ports {
 			t := texts.T("action.why_not.no_write_access")
-			r = append(r, api.AvailableAction{Port: text(p.Port), Actions: []api.AvailableActionActions{}, WhyNot: text("Este switch solo se lee: el ejecutor no lo tiene configurado para escribir"),
+			r = append(r, api.AvailableAction{Port: text(p.Port), Actions: []api.AvailableActionActions{}, WhyNot: text("This switch is read-only: the executor is not set up to write to it"),
 				Texts: inAPI(texts.Texts{"whyNot": t})})
 		}
 		return r, nil
@@ -639,7 +639,7 @@ func (s *Server) AvailableActions(_ context.Context, q api.AvailableActionsReque
 			t["warning"] = texts.T("action.protected.switch_link", "name", prot[*r[i].Port].Link)
 		}
 		if r[i].NotSchedulable != nil && r[i].Port != nil {
-			t["notSchedulable"] = texts.T("error.scheduledChange.port", "port", *r[i].Port)
+			t["notSchedulable"] = texts.T("error.scheduled_change.port", "port", *r[i].Port)
 		}
 		r[i].Texts = inAPI(t)
 	}

@@ -9,14 +9,14 @@ import (
 	"tonatiuh/backend/internal/db"
 )
 
-// Rotulo de un cuarto en la versión acostada.
+// Label of a room in the landscape version.
 type Label struct {
 	Floor, Room string
 	Location    []float64
 }
 
-// PonerRotulos rellena, y solo rellena, dónde va el nombre acostado de los cuartos que no lo tienen. Si alguno no casa con un cuarto, y uno solo, no se
-// escribe nada: se dice cuáles. Repetirlo no cambia nada.
+// SetLabels fills in, and only fills in, where the landscape name goes for rooms that don't have it. If any of them doesn't match one room, and
+// only one, nothing is written: it says which ones. Repeating it changes nothing.
 func (v *Inventory) SetLabels(ctx context.Context, a Actor, l []Label) (assigned int, bad []string, err error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -40,11 +40,11 @@ func (v *Inventory) SetLabels(ctx context.Context, a Actor, l []Label) (assigned
 			}
 			switch {
 			case len(r.Location) != 2 || !finite(r.Location...):
-				bad = append(bad, fmt.Sprintf("%s/%s: no es un lugar", r.Floor, r.Room))
+				bad = append(bad, fmt.Sprintf("%s/%s: not a location", r.Floor, r.Room))
 			case n == 0:
-				bad = append(bad, fmt.Sprintf("%s/%s: no hay un cuarto así", r.Floor, r.Room))
+				bad = append(bad, fmt.Sprintf("%s/%s: no such room", r.Floor, r.Room))
 			case n > 1:
-				bad = append(bad, fmt.Sprintf("%s/%s: hay %d con ese nombre", r.Floor, r.Room, n))
+				bad = append(bad, fmt.Sprintf("%s/%s: %d share that name", r.Floor, r.Room, n))
 			case len(en.Lying) == 0:
 				en.Lying = r.Location
 				touched[floor] = true
@@ -67,7 +67,7 @@ func (v *Inventory) SetLabels(ctx context.Context, a Actor, l []Label) (assigned
 		if newOne, err = readSnapshot(ctx, tx); err != nil {
 			return err
 		}
-		return v.bit.Record(ctx, tx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "maqueta: rótulos acostados", OK: true, Detail: fmt.Sprintf("%d puestos", assigned)})
+		return v.bit.Record(ctx, tx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "layout: landscape labels", OK: true, Detail: fmt.Sprintf("%d set", assigned)})
 	})
 	if err == nil && newOne != nil {
 		v.snapshot.Store(newOne)

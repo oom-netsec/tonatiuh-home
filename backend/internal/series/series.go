@@ -1,5 +1,5 @@
-// Package series guarda el historial: muestras como tramos, eventos y su resumen por hora (series.db).
-// Escribe agrupado para cuidar la SD; lo abierto vive en memoria y se alarga en disco cada pocos minutos.
+// Package series keeps the history: samples as segments, events and their hourly summary (series.db).
+// It writes in batches to spare the SD card; open segments live in memory and are extended on disk every few minutes.
 package series
 
 import (
@@ -19,16 +19,16 @@ import (
 
 const (
 	Day             = 86400
-	RawDays         = 30   // muestras
-	LengthDays      = 183  // por hora, eventos y vistos: 6 meses
-	EveryReading    = 60   // s que representa una lectura sola
-	maxMACs         = 2048 // MACs de puertos de orilla que se siguen: una inundación no crece sin fin
-	maxNewByReading = 64   // eventos mac_nueva por lectura: una inundación no llena la tabla de eventos
-	extendEvery     = 300  // s: cada cuánto se escribe «hasta» de un tramo que sigue igual
+	RawDays         = 30   // samples
+	LengthDays      = 183  // hourly, events and seen: 6 months
+	EveryReading    = 60   // s that a single reading stands for
+	maxMACs         = 2048 // edge-port MACs that are followed: a flood doesn't grow without end
+	maxNewByReading = 64   // new_mac events per reading: a flood doesn't fill the events table
+	extendEvery     = 300  // s: how often «until» is written for a segment that stays the same
 	maxPending      = 20000
 )
 
-// Evento de la red: Wi-Fi (nuevo, conecta, desconecta, roaming) o switch (puerto, velocidad, poe, mac_nueva, mac_movida).
+// Event is a network event: Wi-Fi (new, connected, disconnected, roaming) or switch (port, speed, poe, new_mac, mac_moved).
 type Event struct {
 	TS      int64
 	Type    string
@@ -36,7 +36,7 @@ type Event struct {
 	From, A *string
 }
 
-// Visto es la última vez que se vio una MAC, por Wi-Fi o por cable (gana lo más reciente).
+// Seen is the last time a MAC was seen, over Wi-Fi or by cable (the most recent wins).
 type Seen struct {
 	MAC         string
 	First, Last int64
@@ -49,12 +49,12 @@ type metricSegment struct {
 	value                   float64
 }
 
-// TramoWiFi es un periodo en que un cliente estuvo igual.
+// WiFiSegment is a period in which a client stayed the same.
 type WiFiSegment struct {
 	Since, Until int64
 	reading.Client
 	persisted int64
-	limit     int64 // donde empieza el siguiente de la misma MAC; 0 = no hay
+	limit     int64 // where the next one of the same MAC starts; 0 = there is none
 }
 
 type cableSegment struct {
@@ -77,17 +77,17 @@ type seenMac struct {
 
 type operations func(context.Context, db.Querier) error
 
-// Series es el almacén. Todo método es seguro entre hilos.
+// Series is the store. Every method is safe across goroutines.
 type Series struct {
 	b   *db.Base
 	now func() time.Time
 	log *slog.Logger
 
-	writes     sync.Mutex // un vaciado a la vez
-	mu         sync.Mutex // la memoria; nunca se tiene mientras se escribe la base
+	writes     sync.Mutex // one flush at a time
+	mu         sync.Mutex // the memory; never held while the database is written
 	pending    []operations
-	Discarded  int64 // escrituras perdidas por tope (la base no aceptó a tiempo)
-	Impossible int64 // writes dropped because the database can never take them (audit 0.3); s.escribe guards it
+	Discarded  int64 // writes lost to the cap (the database didn't take them in time)
+	Impossible int64 // writes dropped because the database can never take them (audit 0.3); s.writes guards it
 	metrics    map[string]*metricSegment
 	wifi       map[string]*WiFiSegment
 	cable      map[string]*cableSegment
@@ -95,11 +95,11 @@ type Series struct {
 	ports      map[string]portState
 	byPort     map[string]*portAcc
 	seen       map[string]*seenMac // Wi-Fi
-	portMac    map[string]*seenMac // puertos de orilla
-	name       func(string) string // nombre de otro switch por su clave
-	known      func(string) bool   // la MAC es de un equipo del inventario: nunca se desaloja
-	macsLimit  int64               // la última vez que se llegó al tope de MACs
-	newIn      int64               // lectura de las que se cuentan las nuevas
+	portMac    map[string]*seenMac // edge ports
+	name       func(string) string // name of another switch by its key
+	known      func(string) bool   // the MAC belongs to an inventory device: never evicted
+	macsLimit  int64               // the last time the MAC cap was reached
+	newIn      int64               // reading whose new MACs are being counted
 	new        int
 }
 
@@ -110,7 +110,7 @@ type portAcc struct {
 	since           int64
 }
 
-// Abrir carga el estado que debe sobrevivir a un reinicio (quién estaba, cómo estaban los puertos).
+// Open loads the state that must survive a restart (who was present, how the ports were).
 func Open(ctx context.Context, b *db.Base, now func() time.Time, log *slog.Logger) (*Series, error) {
 	s := &Series{b: b, now: now, log: log, metrics: map[string]*metricSegment{}, wifi: map[string]*WiFiSegment{}, cable: map[string]*cableSegment{},
 		present: map[string]string{}, ports: map[string]portState{}, byPort: map[string]*portAcc{}, seen: map[string]*seenMac{}, portMac: map[string]*seenMac{}}
@@ -146,7 +146,7 @@ func loadSeen(r *sql.Rows, m map[string]*seenMac) error {
 	var mac string
 	var v seenMac
 	err := r.Scan(&mac, &v.location, &v.ip, &v.first, &v.last)
-	if v.persisted = v.last; !reading.DeviceIP(v.ip) { // lo que se guardó antes de filtrarlo
+	if v.persisted = v.last; !reading.DeviceIP(v.ip) { // what was saved before it was filtered
 		v.ip = ""
 	}
 	m[mac] = &v
@@ -178,19 +178,19 @@ func (s *Series) enqueue(q string, a ...any) {
 	})
 }
 
-// Metricas anota una lectura. Una clave que nadie usa es un error de programación: se rechaza.
+// Metrics records a reading. A key nobody uses is a programming error: it is rejected.
 func (s *Series) Metrics(ts int64, values map[string]float64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var bad error
 	for k, v := range values {
 		c, there := classOf(k)
-		if !there { // una que sobra no se lleva a las demás
-			bad = errors.Join(bad, fmt.Errorf("métrica sin uso declarado: %s", k))
+		if !there { // one extra key does not take the others down with it
+			bad = errors.Join(bad, fmt.Errorf("metric with no declared use: %s", k))
 			continue
 		}
 		a := s.metrics[k]
-		if a != nil && ts <= a.until && a.until-ts <= c.gapS { // lectura repetida o que llegó un poco tarde
+		if a != nil && ts <= a.until && a.until-ts <= c.gapS { // a repeated reading, or one that arrived a little late
 			continue
 		}
 		if a != nil && ts < a.until { // the clock came back from being ahead: a new segment, or nothing would be saved until it
@@ -236,13 +236,13 @@ func abs(n int) int {
 	return n
 }
 
-// sigue: lo mismo, con la tolerancia de siempre. Lo no medido nunca se une con lo medido: se inventaría o se perdería una medición.
+// continues: the same, with the usual tolerance. What wasn't measured is never joined with what was: a measurement would be invented or lost.
 func (t *WiFiSegment) continues(c reading.Client) bool {
 	measured := t.WithSignal() == c.WithSignal() && (t.SNR == 0) == (c.SNR == 0) && (t.Mbps == 0) == (c.Mbps == 0)
 	return measured && t.AP == c.AP && t.SSID == c.SSID && t.Band == c.Band && t.Channel == c.Channel && t.IP == c.IP && abs(t.RSSI-c.RSSI) <= 3 && abs(t.SNR-c.SNR) <= 5
 }
 
-// HuecoTplink: el TP-Link se lee cada 15 min (es su ritmo: gracia y mínimo de desconexión de sus clientes); entre dos lecturas (y un margen) su cliente sigue en el mismo tramo.
+// TplinkGap: the TP-Link is read every 15 min (its pace: the grace and minimum disconnection of its clients); between two readings (plus a margin) its client stays in the same segment.
 const TplinkGap = 17 * 60
 
 func gapOf(ap string) int64 {
@@ -252,16 +252,16 @@ func gapOf(ap string) int64 {
 	return normalGap
 }
 
-// WiFi anota una lectura EXITOSA del EWC (junto con los clientes vigentes del TP-Link) y devuelve los eventos que salen de compararla con la anterior.
+// WiFi records a SUCCESSFUL reading of the EWC (together with the TP-Link's current clients) and returns the events from comparing it with the previous one.
 func (s *Series) WiFi(ts int64, clients []reading.Client) []Event {
 	return s.WiFiOf(ts, clients, nil)
 }
 
-// EnLaRed: dónde está lo que solo vio el descubridor (0.1).
-const InNetwork = "en la red"
+// InNetwork: where something only the discoverer saw is (0.1). It is stored in the series (seen location) and compared, so it keeps its 0.3 value.
+const InNetwork = "on the network"
 
-// Descubiertos (0.1): lo que vio el descubridor. Lo nuevo entra «en la red»; lo que ya se veía por Wi-Fi o por el switch conserva dónde
-// y solo se estira su última vez (y su IP, si no la tenía).
+// Discovered (0.1): what the discoverer saw. Something new comes in «on the network»; something already seen over Wi-Fi or on the switch keeps
+// its location, and only its last time is stretched (and its IP, if it had none).
 func (s *Series) Discovered(ts int64, l []reading.Observed) []Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -291,9 +291,9 @@ func (s *Series) Discovered(ts int64, l []reading.Observed) []Event {
 	return ev
 }
 
-// WiFiDe es WiFi de una fuente (el controlador o el TP-Link): solo da por idos (y cierra) a los que son suyos (suyo(mac, ap)
-// con el AP donde estaban); a los de la otra no los toca: ni se van, ni se estiran. Una fuente sin leer deja lo suyo en hueco.
-// suyo nulo: todos.
+// WiFiOf is WiFi from one source (the controller or the TP-Link): it only takes as gone (and closes) the clients that are its own
+// (its(mac, ap) with the AP they were on); the other source's are left alone: they neither leave nor stretch. A source that wasn't read
+// leaves its own in a gap. A nil its: all of them.
 func (s *Series) WiFiOf(ts int64, clients []reading.Client, its func(mac, ap string) bool) []Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -316,7 +316,7 @@ func (s *Series) WiFiOf(ts int64, clients []reading.Client, its func(mac, ap str
 			s.enqueue("INSERT OR REPLACE INTO present VALUES (?,?)", c.MAC, c.AP)
 		}
 		location, ip := "AP "+c.AP, c.IP
-		if c.AP == reading.APTplink { // No es un AP del controlador
+		if c.AP == reading.APTplink { // not an AP of the controller
 			location = reading.ViaTplink
 		}
 		if ip == "" {
@@ -352,7 +352,7 @@ func (s *Series) WiFiOf(ts int64, clients []reading.Client, its func(mac, ap str
 	for mac, t := range s.wifi {
 		if _, continues := now[mac]; !continues {
 			if _, remains := remain[mac]; remains {
-				continue // el tramo no se cierra ni se alarga: lo de en medio es hueco
+				continue // the segment is neither closed nor extended: what's in between is a gap
 			}
 			s.closeWiFi(t)
 			delete(s.wifi, mac)
@@ -371,7 +371,7 @@ func (s *Series) closeWiFi(t *WiFiSegment) {
 
 func textSame(a, b *string) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
-// Switch anota una lectura EXITOSA del switch. presencia(mac) dice qué MACs se siguen por el puerto del TP-Link.
+// Switch records a SUCCESSFUL reading of the switch. presence(mac) says which MACs are followed through the TP-Link's port.
 func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, presence func(string) bool) []Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -383,7 +383,7 @@ func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, prese
 		}
 		a, was := s.ports[p.Port]
 		n := portState{p.State, p.Mbps, poe}
-		if was { // la primera lectura solo fija el punto de partida
+		if was { // the first reading only sets the starting point
 			if a.state != p.State {
 				s.event(&ev, ts, "port", p.Port, &a.state, &n.state)
 			} else if p.State == "up" && a.mbps != p.Mbps {
@@ -398,7 +398,7 @@ func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, prese
 			s.ports[p.Port] = n
 			s.enqueue("INSERT OR REPLACE INTO port_state VALUES (?,?,?,?)", p.Port, n.state, n.mbps, n.poe)
 		}
-		if p.Neighbor == nil { // puerto de orilla: aquí una MAC = un equipo por cable (o detrás del TP-Link)
+		if p.Neighbor == nil { // edge port: here one MAC = one wired device (or one behind the TP-Link)
 			for _, m := range p.MACs {
 				s.macInPort(&ev, ts, m, p.Port)
 			}
@@ -414,7 +414,7 @@ func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, prese
 func (s *Series) macInPort(ev *[]Event, ts int64, m reading.MACPort, port string) {
 	v := s.portMac[m.MAC]
 	if v == nil && len(s.portMac) >= maxMACs && !s.evictMAC(ts) {
-		return // todas son del inventario
+		return // all of them belong to the inventory
 	}
 	if s.newIn != ts {
 		s.newIn, s.new = ts, 0
@@ -437,11 +437,11 @@ func (s *Series) macInPort(ev *[]Event, ts int64, m reading.MACPort, port string
 	v.last = max(v.last, ts)
 }
 
-// desalojarMAC: al tope, sale la vista hace más tiempo que no es de un equipo del inventario; así una inundación no deja ciego al
-// detector de equipos nuevos. Queda dicho cuándo se topó, para Salud.
+// evictMAC: at the cap, the one seen longest ago that isn't an inventory device leaves; that way a flood doesn't blind the
+// new-device detector. When the cap was hit is noted, for Health.
 func (s *Series) evictMAC(ts int64) bool { return s.evict(s.portMac, "mac_port", ts) }
 
-// desalojar from m (saved in tabla) the one seen longest ago that isn't an inventory device; the limit is noted for Salud.
+// evict removes from m (saved in table) the one seen longest ago that isn't an inventory device; the cap is noted for Health.
 func (s *Series) evict(m map[string]*seenMac, table string, ts int64) bool {
 	s.macsLimit = ts
 	old, when := "", int64(0)
@@ -458,17 +458,17 @@ func (s *Series) evict(m map[string]*seenMac, table string, ts int64) bool {
 	return true
 }
 
-// Inventariadas: qué MACs son de equipos del inventario (nunca se desalojan al llegar al tope).
+// Inventoried: which MACs belong to inventory devices (never evicted when the cap is reached).
 func (s *Series) Inventoried(f func(mac string) bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.known = f
 }
 
-// MaxMACs que se siguen.
+// MaxMACs that are followed.
 const MaxMACs = maxMACs
 
-// TopeMACs: la última vez que se llegó al tope de MACs seguidas; 0 si nunca.
+// MACsLimit: the last time the cap of followed MACs was reached; 0 if never.
 func (s *Series) MACsLimit() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -506,7 +506,7 @@ func (s *Series) closeCable(t *cableSegment) {
 	}
 }
 
-// trafico junta lecturas (en vivo llegan cada 10 s) hasta un minuto por fila.
+// traffic gathers readings (live ones arrive every 10 s) up to one minute per row.
 func (s *Series) traffic(ts int64, p reading.Port) {
 	if p.State != "up" || p.InBps == nil || p.OutBps == nil || p.Seconds <= 0 {
 		return
@@ -532,10 +532,10 @@ func (s *Series) traffic(ts int64, p reading.Port) {
 	}
 }
 
-// cambiada: falta escribirla (negativa), y distinta de como estaba por si se está escribiendo lo de antes.
+// changed: still to be written (negative), and different from what it was in case the previous value is being written.
 func changed(persisted int64) int64 { return min(persisted, 0) - 1 }
 
-// Vaciar escribe lo pendiente en una transacción. Con todo=true, también alarga los tramos abiertos (apagado, resumen por hora).
+// Empty writes what is pending in one transaction. With all=true it also extends the open segments (shutdown, hourly summary).
 func (s *Series) Empty(ctx context.Context, all bool) error {
 	s.writes.Lock()
 	defer s.writes.Unlock()
@@ -550,7 +550,7 @@ func (s *Series) Empty(ctx context.Context, all bool) error {
 		ops = append(ops, func(ctx context.Context, tx db.Querier) error { _, err := tx.ExecContext(ctx, q, a...); return err })
 		before := *persisted
 		done = append(done, func() {
-			if *persisted == before { // si cambió mientras se escribía, sigue pendiente
+			if *persisted == before { // if it changed while being written, it stays pending
 				*persisted = until
 			}
 		})
@@ -599,14 +599,14 @@ func (s *Series) Empty(ctx context.Context, all bool) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pending = slices.Clone(s.pending[max(0, n-int(s.Discarded-dropped)):]) // lo que entró mientras tanto
+	s.pending = slices.Clone(s.pending[max(0, n-int(s.Discarded-dropped)):]) // what came in meanwhile
 	for _, f := range done {
 		f()
 	}
 	return nil
 }
 
-// Mantener resume las horas terminadas y, si la hora es de fiar, poda lo viejo.
+// Keep summarizes the finished hours and, if the clock can be trusted, prunes what is old.
 func (s *Series) Keep(ctx context.Context, goodHour bool) error {
 	if err := s.Empty(ctx, true); err != nil {
 		return err
@@ -643,7 +643,7 @@ func (s *Series) summarizeHours(ctx context.Context, ts int64) error {
 	}
 	ini := first.Int64 / 3600 * 3600
 	if last.Valid {
-		ini = max(ini, last.Int64) // la última se recalcula: pudo quedar a medias
+		ini = max(ini, last.Int64) // the last one is recomputed: it may have been left half done
 	}
 	for h := ini; h < end; h += 3600 {
 		if err := s.b.Tx(ctx, func(tx db.Querier) error {

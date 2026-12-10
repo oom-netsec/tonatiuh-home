@@ -4,13 +4,13 @@ import (
 	"testing"
 )
 
-// Con el cupo de entradas lleno, una petición con la galleta de una sesión ya cerrada da 401,
-// no 429: el cupo solo frena el login.
+// With the login slots full, a request with the cookie of a closed session gets 401,
+// not 429: the limit only throttles logins.
 func TestClosedCookieWithFullSlotIs401(t *testing.T) {
 	b := newBench(t)
 	b.withLimit = true
 	login := func() (int, string) {
-		w := b.ask(req{method: "POST", rpath: prefix + "/sesion", body: map[string]string{"user": "viewer", "password": keyName}})
+		w := b.ask(req{method: "POST", rpath: prefix + "/session", body: map[string]string{"user": "viewer", "password": keyName}})
 		g := ""
 		if c := w.Result().Cookies(); len(c) > 0 {
 			g = c[0].Value
@@ -24,15 +24,15 @@ func TestClosedCookieWithFullSlotIs401(t *testing.T) {
 		}
 	}
 	if c, _ := login(); c != 429 {
-		t.Fatal("el cupo no se llenó:", c)
+		t.Fatal("the limit didn't fill:", c)
 	}
 	b.cookie["cerrada"] = first
-	if w := b.ask(req{method: "DELETE", rpath: prefix + "/sesion", role: "cerrada"}); w.Code != 204 {
-		t.Fatal("cerrar:", w.Code, w.Body)
+	if w := b.ask(req{method: "DELETE", rpath: prefix + "/session", role: "cerrada"}); w.Code != 204 {
+		t.Fatal("logout:", w.Code, w.Body)
 	}
-	for _, r := range []string{"/home", "/sesion", "/devices"} {
+	for _, r := range []string{"/home", "/session", "/devices"} {
 		if w := b.ask(req{method: "GET", rpath: prefix + r, role: "cerrada"}); w.Code != 401 {
-			t.Errorf("%s con la galleta cerrada: %d %s", r, w.Code, w.Body)
+			t.Errorf("%s with the closed cookie: %d %s", r, w.Code, w.Body)
 		}
 	}
 }

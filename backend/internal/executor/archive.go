@@ -20,30 +20,30 @@ import (
 
 const archiveLimit = 70 * time.Second
 
-// Copiador pide al switch su configuración por ccCopy hacia un receptor TFTP de un uso. No cambia nada en el switch.
+// Copier asks the switch for its configuration through ccCopy towards a single-use TFTP receiver. It changes nothing on the switch.
 type Copier struct {
 	E         device
 	Switch    netip.Addr
 	Listen    netip.AddrPort // 0.0.0.0:69
-	Own       netip.Addr     // con qué IP lo alcanza el switch; inválida = se averigua
-	Published bool           // al 69 de la casa contesta este receptor aunque dentro sea otro puerto (compose.tftp.yml)
-	Actions   *Actions       // opcional: recuerda lo leído para decidir con ello
-	Turn      *sync.Mutex    // compartido entre switches: una copia a la vez, todas usan el mismo receptor; nulo, el suyo
+	Own       netip.Addr     // the IP the switch reaches it at; invalid = find it out
+	Published bool           // this receiver answers the house's port 69 even if it is another port inside (compose.tftp.yml)
+	Actions   *Actions       // optional: remembers what was read to decide with it
+	Turn      *sync.Mutex    // shared between switches: one copy at a time, they all use the same receiver; nil, its own
 	one       sync.Mutex
 }
 
-// Copiar devuelve la configuración que corre o la de arranque.
+// Copy returns the running or the startup configuration.
 func (c *Copier) Copy(ctx context.Context, which string) ([]byte, error) {
 	origin := map[string]int{orders.Running: runningArchive, orders.Start: startArchive}[which]
 	if origin == 0 {
-		return nil, fault.Invalid("which", "Solo «corriendo» o «arranque»").T("error.switch.which_copy")
+		return nil, fault.Invalid("which", "Choose either the running or the startup configuration").T("error.switch.which_copy")
 	}
 	if err := c.Ready(); err != nil {
 		return nil, err
 	}
 	one := cmp.Or(c.Turn, &c.one)
 	if !one.TryLock() {
-		return nil, fault.Conflict("busy", "Hay otra copia en curso").T("error.switch.copy_busy")
+		return nil, fault.Conflict("busy", "Another copy is in progress").T("error.switch.copy_busy")
 	}
 	defer one.Unlock()
 	ctx, end := context.WithTimeout(ctx, archiveLimit)
@@ -54,7 +54,7 @@ func (c *Copier) Copy(ctx context.Context, which string) ([]byte, error) {
 	}
 	d, err := c.copy(ctx, origin)
 	if err != nil {
-		return nil, fault.Device("No se pudo copiar la configuración: %v", err).T("error.switch.copy", "reason", err.Error())
+		return nil, fault.Device("Couldn't copy the configuration: %v", err).T("error.switch.copy", "reason", err.Error())
 	}
 	if c.Actions != nil && which == orders.Running {
 		c.Actions.Read(d, time)
@@ -77,7 +77,7 @@ func (c *Copier) copy(ctx context.Context, origin int) ([]byte, error) {
 	row := int(n.Int64()) + 1000
 	r, err := openReceiver(c.Listen, c.Switch, name)
 	if err != nil {
-		return nil, fmt.Errorf("no se pudo abrir el receptor: %w", err)
+		return nil, fmt.Errorf("could not open the receiver: %w", err)
 	}
 	defer r.closeFn()
 	defer deleteArchive(context.WithoutCancel(ctx), c.E, row)
@@ -97,7 +97,7 @@ func (c *Copier) ipMy() (netip.Addr, error) {
 	if c.Own.IsValid() {
 		return c.Own, nil
 	}
-	s, err := net.Dial("udp4", netip.AddrPortFrom(c.Switch, 161).String()) // no manda nada: dice con qué IP se sale hacia el switch
+	s, err := net.Dial("udp4", netip.AddrPortFrom(c.Switch, 161).String()) // sends nothing: tells which IP is used to reach the switch
 	if err != nil {
 		return netip.Addr{}, err
 	}
@@ -105,10 +105,10 @@ func (c *Copier) ipMy() (netip.Addr, error) {
 	return s.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap(), nil
 }
 
-// Listo dice si el switch puede mandarle algo a este receptor: él solo sabe mandar al 69, y ahí puede estar el de otro.
+// Ready says whether the switch can send something to this receiver: it can only send to port 69, and another one may be there.
 func (c *Copier) Ready() error {
 	if c.Published || c.Listen.Port() == 69 {
 		return nil
 	}
-	return fault.NotAvailable("no_tftp", "Todavía no se puede leer lo que corre ahora: la app anterior usa el puerto de copias. Puedes comparar respaldos guardados.").T("error.switch.no_tftp")
+	return fault.NotAvailable("no_tftp", "The running configuration can't be read yet: the previous app is using the backup port. You can compare stored backups.").T("error.switch.no_tftp")
 }

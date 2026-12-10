@@ -1,4 +1,4 @@
-// Package ewcfalso es un controlador Wi-Fi de mentira por SSH, para las pruebas. Los servicios no lo usan.
+// Package fakeewc is a fake Wi-Fi controller over SSH, for the tests. The services do not use it.
 package fakeewc
 
 import (
@@ -19,36 +19,36 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// Fila de su lista.
+// Row of its list.
 type Row struct{ Description, Reason, Subtracts string }
 
-// Controlador de mentira. Los campos se cambian con Con.
+// Controller is the fake controller. Its fields are changed with Con.
 type Controller struct {
 	Dir         string
 	Fingerprint string
 	mu          sync.Mutex
 	list        map[string]Row
-	Key         ssh.PublicKey     // la única que deja entrar
-	User        string            // el único que deja entrar; vacío, cualquiera
-	Said        []string          // todo lo que le mandaron
-	Entered     int               // veces que alguien se autenticó
-	Connected   int               // veces que alguien abrió la conexión
-	Denies      map[string]string // prefijo de orden → lo que contesta con %
-	Cuts        string            // prefijo de orden en la que cuelga, ya hecha si CortaYa
+	Key         ssh.PublicKey     // the only one it lets in
+	User        string            // the only one it lets in; empty, anyone
+	Said        []string          // everything sent to it
+	Entered     int               // times someone authenticated
+	Connected   int               // times someone opened the connection
+	Denies      map[string]string // command prefix → what it answers with %
+	Cuts        string            // command prefix it hangs up on, already done if AlreadyCuts
 	AlreadyCuts bool
-	Silences    string // prefijo de orden a la que nunca contesta
-	Answers     int    // a cuántas de esas sí contesta antes de callarse
-	Deaf        bool   // acepta las órdenes y no hace nada
-	Out         string // si no está vacía, lo que contesta al leer la lista; \x01 es una pausa
-	Warning     string // pega este texto antes de cada aviso (un mensaje de consola)
-	OtherEco    bool   // repite otra cosa en vez de la orden
-	Mute        bool   // acepta la conexión y no dice nada, ni el saludo de SSH
-	Open        int    // conexiones abiertas ahora
+	Silences    string // command prefix it never answers
+	Answers     int    // how many of those it does answer before going silent
+	Deaf        bool   // accepts the commands and does nothing
+	Out         string // if not empty, what it answers when the list is read; \x01 is a pause
+	Warning     string // prepends this text to every prompt (a console message)
+	OtherEco    bool   // echoes something else instead of the command
+	Mute        bool   // accepts the connection and says nothing, not even the SSH greeting
+	Open        int    // connections open now
 	l           net.Listener
 	host        ssh.Signer
 }
 
-// Nuevo, escuchando en 127.0.0.1.
+// New, listening on 127.0.0.1.
 func New() (*Controller, error) {
 	k, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -75,19 +75,19 @@ func New() (*Controller, error) {
 	return c, nil
 }
 
-// Cerrar.
+// Close it.
 func (c *Controller) Close() { _ = c.l.Close() }
 
-// Con el candado.
+// Con runs f under the lock.
 func (c *Controller) Con(f func(*Controller)) { c.mu.Lock(); defer c.mu.Unlock(); f(c) }
 
-// Poner en su lista (0000.5e00.53ee).
+// Set puts it on its list (0000.5e00.53ee).
 func (c *Controller) Set(mac string, f Row) { c.Con(func(c *Controller) { c.list[mac] = f }) }
 
-// Reiniciar: lo que no se guardó se pierde.
+// Restart: what was not saved is lost.
 func (c *Controller) Restart() { c.Con(func(c *Controller) { clear(c.list) }) }
 
-// Lista de ahora.
+// List as it is now.
 func (c *Controller) List() map[string]Row {
 	r := map[string]Row{}
 	c.Con(func(c *Controller) {
@@ -98,7 +98,7 @@ func (c *Controller) List() map[string]Row {
 	return r
 }
 
-// Ordenes que cambian algo, en orden.
+// Orders that change something, in order.
 func (c *Controller) Orders() (r []string) {
 	c.Con(func(c *Controller) {
 		for _, d := range c.Said {
@@ -184,7 +184,7 @@ func (c *Controller) terminal(t io.ReadWriter) {
 		eco := o
 		c.Con(func(c *Controller) {
 			if c.OtherEco {
-				eco = "otra cosa"
+				eco = "something else"
 			}
 		})
 		di(eco + "\n")
@@ -212,7 +212,7 @@ func (c *Controller) terminal(t io.ReadWriter) {
 		if silences {
 			continue
 		}
-		for i, chunk := range strings.Split(exits, "\x01") { // \x01: una pausa a media respuesta
+		for i, chunk := range strings.Split(exits, "\x01") { // \x01: a pause mid-answer
 			if i > 0 {
 				time.Sleep(80 * time.Millisecond)
 			}
@@ -255,13 +255,13 @@ func (c *Controller) do(o, mode string) (string, string) {
 	return "", mode
 }
 
-// Probando es lo poco que se usa de *testing.T.
+// Testing is the little of *testing.T that is used.
 type Testing interface {
 	Helper()
 	Fatal(...any)
 }
 
-// Escribir un archivo 600 en esa carpeta.
+// Write a 600 file in that folder.
 func Write(t Testing, d, n, v string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(d, n), []byte(v), 0o600); err != nil {
@@ -269,7 +269,7 @@ func Write(t Testing, d, n, v string) {
 	}
 }
 
-// Secretos deja en d lo que deja operar.sh ewc (release/pi/ewc.py): la llave (que este controlador acepta), el usuario, la huella de este controlador y los intocables.
+// Secrets leaves in d what operar.sh ewc leaves (release/pi/ewc.py): the key (which this controller accepts), the user, this controller's fingerprint and the untouchables.
 func (c *Controller) Secrets(t Testing, d, untouchables string) {
 	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)

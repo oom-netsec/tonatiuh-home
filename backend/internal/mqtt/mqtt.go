@@ -1,4 +1,4 @@
-// Package mqtt es un cliente MQTT 3.1.1 mínimo: conectar, suscribirse y publicar con QoS 0. Nada más hace falta aquí.
+// Package mqtt is a minimal MQTT 3.1.1 client: connect, subscribe and publish with QoS 0. Nothing more is needed here.
 package mqtt
 
 import (
@@ -21,21 +21,21 @@ const (
 	maxPackage = 1 << 20
 )
 
-// ErrRechazado: el servidor no aceptó la identidad. Reintentar no ayuda.
-var ErrRejected = errors.New("MQTT: identidad rechazada")
+// ErrRejected: the server did not accept the identity. Retrying does not help.
+var ErrRejected = errors.New("MQTT: identity rejected")
 
-// Opciones de conexión. TLS nulo = sin cifrar (solo dentro de la casa).
+// Options of a connection. Nil TLS = unencrypted (only inside the house).
 type Options struct {
 	Dir, ClientID, User string
 	Password            logging.Secret
 	TLS                 *tls.Config
 }
 
-// Conexion abierta.
+// Connection is an open connection.
 type Connection struct {
 	c     net.Conn
 	r     *bufio.Reader
-	mu    sync.Mutex // escribir
+	mu    sync.Mutex // write
 	id    uint16
 	ready func() bool
 }
@@ -45,10 +45,10 @@ func text(b []byte, s string) []byte {
 	return append(b, s...)
 }
 
-// Conectar y autenticarse. Al terminar ctx se cierra la conexión.
+// Connect and authenticate. When ctx ends the connection is closed.
 func Connect(ctx context.Context, o Options) (*Connection, error) {
 	if len(o.ClientID) > 255 || len(o.User) > 1024 || len(o.Password.Value()) > 60_000 {
-		return nil, errors.New("MQTT: opciones inválidas")
+		return nil, errors.New("MQTT: invalid options")
 	}
 	bound, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -72,7 +72,7 @@ func Connect(ctx context.Context, o Options) (*Connection, error) {
 }
 
 func (c *Connection) greet(o Options) error {
-	flags := byte(2) // sesión limpia
+	flags := byte(2) // clean session
 	if o.User != "" {
 		flags |= 0xC0
 	}
@@ -90,7 +90,7 @@ func (c *Connection) greet(o Options) error {
 		return err
 	}
 	if typ>>4 != 2 || len(d) != 2 {
-		return errors.New("MQTT: saludo inesperado")
+		return errors.New("MQTT: unexpected greeting")
 	}
 	switch d[1] {
 	case 0:
@@ -98,10 +98,10 @@ func (c *Connection) greet(o Options) error {
 	case 2, 4, 5:
 		return ErrRejected
 	}
-	return fmt.Errorf("MQTT: el servidor contestó %d", d[1])
+	return fmt.Errorf("MQTT: the server answered %d", d[1])
 }
 
-// Cerrar la conexión.
+// Close the connection.
 func (c *Connection) Close() { c.ready(); _ = c.c.Close() }
 
 func (c *Connection) send(typ byte, d []byte) error {
@@ -145,11 +145,11 @@ func (c *Connection) pkg(waitTime time.Duration) (byte, []byte, error) {
 			break
 		}
 		if i == 3 {
-			return 0, nil, errors.New("MQTT: paquete ilegible")
+			return 0, nil, errors.New("MQTT: unreadable packet")
 		}
 	}
 	if n > maxPackage {
-		return 0, nil, errors.New("MQTT: paquete demasiado grande")
+		return 0, nil, errors.New("MQTT: packet too large")
 	}
 	d := make([]byte, n)
 	if _, err := io.ReadFull(c.r, d); err != nil {
@@ -158,23 +158,23 @@ func (c *Connection) pkg(waitTime time.Duration) (byte, []byte, error) {
 	return typ, d, nil
 }
 
-// Suscribir a un tema con QoS 0.
+// Subscribe to a topic with QoS 0.
 func (c *Connection) Subscribe(topic string) error {
 	c.id++
 	return c.send(0x82, append(text(binary.BigEndian.AppendUint16(nil, c.id), topic), 0))
 }
 
-// Publicar con QoS 0.
+// Publish with QoS 0.
 func (c *Connection) Publish(topic string, data []byte) error {
 	return c.send(0x30, append(text(nil, topic), data...))
 }
 
-// Leer entrega cada mensaje hasta que se corta la conexión.
+// Read delivers each message until the connection drops.
 func (c *Connection) Read(f func(topic string, data []byte)) error {
 	return c.ReadWithBrand(func(topic string, d []byte, _ bool) { f(topic, d) })
 }
 
-// LeerConMarca: como Leer, y dice si el broker lo tenía retenido (uno viejo que alguien dejó, no uno de ahora).
+// ReadWithBrand: like Read, and says whether the broker had it retained (an old one someone left, not a current one).
 func (c *Connection) ReadWithBrand(f func(topic string, data []byte, retained bool)) error {
 	t := time.NewTicker(heartbeat)
 	defer t.Stop()
@@ -199,21 +199,21 @@ func (c *Connection) ReadWithBrand(f func(topic string, data []byte, retained bo
 		}
 		switch typ >> 4 {
 		case 3:
-			if len(d) < 2 || typ&0x06 != 0 { // solo QoS 0
-				return errors.New("MQTT: mensaje ilegible")
+			if len(d) < 2 || typ&0x06 != 0 { // QoS 0 only
+				return errors.New("MQTT: unreadable message")
 			}
 			n := int(binary.BigEndian.Uint16(d))
 			if len(d) < 2+n {
-				return errors.New("MQTT: mensaje ilegible")
+				return errors.New("MQTT: unreadable message")
 			}
 			f(string(d[2:2+n]), d[2+n:], typ&0x01 != 0)
 		case 9:
 			if len(d) < 3 || d[2] == 0x80 {
-				return fmt.Errorf("%w: suscripción negada", ErrRejected)
+				return fmt.Errorf("%w: subscription denied", ErrRejected)
 			}
 		case 13:
 		default:
-			return fmt.Errorf("MQTT: paquete inesperado (%d)", typ>>4)
+			return fmt.Errorf("MQTT: unexpected packet (%d)", typ>>4)
 		}
 	}
 }

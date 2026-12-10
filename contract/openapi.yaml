@@ -1147,13 +1147,13 @@ paths:
                 properties:
                   port:
                     $ref: '#/components/schemas/Port'
-                  serial:
+                  series:
                     type: array
                     items:
                       $ref: '#/components/schemas/Series'
                 required:
                 - port
-                - serial
+                - series
         '401':
           $ref: '#/components/responses/E401'
         '403':
@@ -10053,7 +10053,7 @@ components:
           - text
           - mac
           - fields
-          - ready
+          - list
           - map
           - 'yes'
           description: 'ip: IPv4; port: 1 to 65535 (or a switch port, in tplink.port); url: http(s), without username or password; fingerprint: SHA-256 in hex; address: host:port; yes: boolean; fields and map: object of string to string; list: the other switches, [{key, host, port?}]'
@@ -12236,7 +12236,7 @@ components:
             - from
             - to
           description: 'speed and cable: each change seen, newest first; 10 at most'
-        serial:
+        series:
           allOf:
           - type: object
             additionalProperties: false
@@ -12280,7 +12280,7 @@ components:
       - since
       - samples
       - changes
-      - serial
+      - series
       - reason
       - possible
       - review
@@ -12509,12 +12509,12 @@ components:
     Export:
       type: object
       additionalProperties: false
-      description: Everything the owner wrote, without secrets or hashes. `format` is the number of this shape, independent of the Tonatiuh version
+      description: 'Everything the owner wrote, without secrets or hashes. `format` is the number of this shape, independent of the Tonatiuh version: 2 since 0.4 (English names). Import still takes format 1 (0.3, Spanish names) until 1.0'
       properties:
         format:
           type: integer
           enum:
-          - 1
+          - 2
         tonatiuh:
           type: object
           additionalProperties: false

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-	_ "time/tzdata" // zona horaria aunque la imagen no la traiga
+	_ "time/tzdata" // time zone even if the image does not ship it
 
 	hora "tonatiuh/backend/internal/clock"
 	"tonatiuh/backend/internal/fault"
@@ -20,28 +20,28 @@ import (
 	"tonatiuh/backend/internal/scheduler"
 )
 
-// Cambios programados. Aquí se guarda el permiso que se dio con el PIN, nunca el PIN. Quien lleva la agenda es el núcleo; este servicio solo corre algo si
-// el permiso existe, él mismo ve que es su hora y esa ocasión no se ha gastado.
+// Scheduled changes. Here the permission given with the PIN is stored, never the PIN. The core keeps the schedule; this service only runs
+// something if the permission exists, it sees for itself that it is time, and that occasion has not been used.
 const (
 	maxPermissions = 20
 	hourMargin     = 5 * time.Minute
 )
 
-// soloAviso: lo único que se programa en un puerto con aviso, porque se restaura solo.
+// warningOnly: the only thing scheduled on a port with a warning, because it restores itself.
 var warningOnly = []string{"bounce", "poe_restart"}
 
 type permissions struct {
 	mu      sync.Mutex
 	l       []orders.Permission
-	sync    func() bool // nula: la del sistema
-	failure error       // el archivo no se entiende: no se corre ni se programa nada
+	sync    func() bool // nil: the system's
+	failure error       // the file cannot be understood: nothing is run or scheduled
 }
 
 func (a *Actions) permissionsPath() string {
 	if a.c.Journal == "" {
 		return ""
 	}
-	if a.c.other() { // cada switch las suyas
+	if a.c.other() { // each switch its own
 		return filepath.Join(filepath.Dir(a.c.Journal), "scheduled-"+a.c.Key+".json")
 	}
 	return filepath.Join(filepath.Dir(a.c.Journal), "scheduledChanges.json")
@@ -57,10 +57,10 @@ func (a *Actions) readPermissions() error {
 	}
 	for i, p := range a.perm.l {
 		if !ids.Valid(p.ID) || slices.ContainsFunc(a.perm.l[:i], func(o orders.Permission) bool { return o.ID == p.ID }) {
-			err = errors.Join(err, fmt.Errorf("permiso repetido o sin id: %q", p.ID))
+			err = errors.Join(err, fmt.Errorf("repeated permission or missing id: %q", p.ID))
 		}
 	}
-	if err != nil { // dañado no quita lo demás: se queda sin programados hasta que alguien lo vea
+	if err != nil { // damaged does not take the rest down: it stays without scheduled changes until someone looks at it
 		a.perm.l, a.perm.failure = nil, err
 		a.log.Error("scheduledChanges", "error", err)
 		return nil
@@ -69,7 +69,7 @@ func (a *Actions) readPermissions() error {
 	return nil
 }
 
-// revocar los que se dieron con otro PIN. Para siempre: volver al PIN de antes no los revive.
+// revoke the ones given with another PIN. Forever: going back to the old PIN does not revive them.
 func (a *Actions) revoke() {
 	l, change := slices.Clone(a.perm.l), false
 	for i := range l {
@@ -80,19 +80,19 @@ func (a *Actions) revoke() {
 	if !change {
 		return
 	}
-	if err := a.savePermissions(l); err != nil { // a su hora se vuelve a comparar
+	if err := a.savePermissions(l); err != nil { // it is compared again when its time comes
 		a.log.Error("scheduledChanges", "error", err)
 	}
 }
 
-// guardar todos de una vez, o nada. Con el candado.
+// save all of them at once, or none. With the lock held.
 func (a *Actions) savePermissions(l []orders.Permission) error {
 	if a.perm.failure != nil {
 		return a.perm.failure
 	}
 	rpath := a.permissionsPath()
 	if rpath == "" {
-		return errors.New("sin dónde guardar")
+		return errors.New("nowhere to save")
 	}
 	j, err := json.Marshal(l)
 	if err != nil {
@@ -109,7 +109,7 @@ func (a *Actions) savePermissions(l []orders.Permission) error {
 	if err != nil {
 		return errors.Join(err, os.Remove(f.Name()))
 	}
-	if d, err := os.Open(filepath.Dir(rpath)); err == nil { // que el cambio de nombre también sobreviva a un corte
+	if d, err := os.Open(filepath.Dir(rpath)); err == nil { // so the rename also survives a power cut
 		_ = errors.Join(d.Sync(), d.Close())
 	}
 	a.perm.l = l
@@ -117,7 +117,7 @@ func (a *Actions) savePermissions(l []orders.Permission) error {
 }
 
 func noSave(err error) error {
-	return fault.NotAvailable("executor", "No se pudo anotar la acción: no se hizo nada").T("error.executor.not_recorded").Con(map[string]any{"reason": "journal"})
+	return fault.NotAvailable("executor", "The action couldn't be recorded: nothing was done").T("error.executor.not_recorded").Con(map[string]any{"reason": "journal"})
 }
 
 func (a *Actions) goodHour() bool {
@@ -128,10 +128,10 @@ func (a *Actions) goodHour() bool {
 }
 
 func noClock() error {
-	return fault.Conflict("clock", "La hora del servidor todavía no es de fiar: inténtalo más tarde").T("error.scheduledChange.clock")
+	return fault.Conflict("clock", "The server clock cannot be trusted yet: try later").T("error.scheduled_change.clock")
 }
 
-// programables en un puerto: por lo que es, no por cómo está ahora.
+// schedulable on a port: by what it is, not by how it is now.
 func schedulable(p port, rule orders.Protected, inList bool, limited func(string) *orders.Limited) []string {
 	r := []string{}
 	if slices.Contains(noTemplates, p.Name) || len(rule.Blocks) > 0 || len(rule.VPNBlocks) > 0 {
@@ -150,10 +150,10 @@ func schedulable(p port, rule orders.Protected, inList bool, limited func(string
 }
 
 func notSchedulable(p string) error {
-	return fault.Forbidden("port", "En %s no se programa nada: está protegido", p).T("error.scheduledChange.port", "port", p)
+	return fault.Forbidden("port", "Nothing is scheduled on %s: it is protected", p).T("error.scheduled_change.port", "port", p)
 }
 
-// puedeProgramarse ese puerto y esa acción, y qué se correría.
+// canScheduled says whether that port and action can be scheduled, and what would run.
 func (a *Actions) canScheduled(ctx context.Context, p orders.Permission) (v validated, rule orders.Protected, inList bool, err error) {
 	v, err = a.validate(ctx, orders.Action{Action: p.Action, Port: &p.Port, Value: p.Value, Origin: p.Origin, Confirmed: true})
 	if err != nil {
@@ -177,26 +177,26 @@ func (a *Actions) canScheduled(ctx context.Context, p orders.Permission) (v vali
 	return v, rule, inList, nil
 }
 
-// Permitir da el permiso, con el PIN.
+// Allow grants the permission, with the PIN.
 func (a *Actions) Allow(ctx context.Context, o orders.NewPermission) (orders.Permission, error) {
 	p := o.Permission
 	z, err := time.LoadLocation(p.Timezone)
 	if !ids.Valid(p.ID) || err != nil || p.Who == "" {
-		return p, fault.Invalid("id", "Falta el identificador de la acción").T("error.action.missing_id")
+		return p, fault.Invalid("id", "Action ID missing").T("error.action.missing_id")
 	}
 	if !p.When.Valid() {
-		return p, fault.Invalid("when", "Falta la fecha o los días").T("error.scheduledChange.when")
+		return p, fault.Invalid("when", "The date or the days are missing").T("error.scheduled_change.when")
 	}
 	if !a.goodHour() {
-		return p, fault.NotAvailable("clock", "La hora del servidor todavía no es de fiar: inténtalo más tarde").T("error.scheduledChange.clock")
+		return p, fault.NotAvailable("clock", "The server clock cannot be trusted yet: try later").T("error.scheduled_change.clock")
 	}
 	now := a.now().UTC()
 	sig, there := p.When.Next(now, z)
 	if !there {
-		return p, fault.Invalid("when", "Esa hora ya pasó").T("error.scheduledChange.past")
+		return p, fault.Invalid("when", "That time has already passed").T("error.scheduled_change.past")
 	}
 	if sig.Sub(now) > scheduler.MaxDays*24*time.Hour {
-		return p, fault.Invalid("when", "A lo más con %d días de anticipación", scheduler.MaxDays).T("error.scheduledChange.far", "n", scheduler.MaxDays)
+		return p, fault.Invalid("when", "At most %d days ahead", scheduler.MaxDays).T("error.scheduled_change.far", "n", scheduler.MaxDays)
 	}
 	v, rule, inList, err := a.canScheduled(ctx, p)
 	if err != nil {
@@ -206,7 +206,7 @@ func (a *Actions) Allow(ctx context.Context, o orders.NewPermission) (orders.Per
 		return p, fault.ConfirmMissing("%s", rule.Warning).T("error.action.confirm", "warning", rule.Warning)
 	}
 	if p.Description, err = a.value(ctx, v.p, "description"); err != nil {
-		return p, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
+		return p, fault.Device("The switch isn't responding: %v", err).T("error.switch.not_answering", "reason", err.Error())
 	}
 	if err := a.guard.Verify(o.PIN); err != nil {
 		return p, err
@@ -224,11 +224,11 @@ func (a *Actions) Allow(ctx context.Context, o orders.NewPermission) (orders.Per
 		}
 		live++
 		if x.ID == p.ID || x.Action == p.Action && x.Port == p.Port && x.When.Same(p.When) && textOf(x.Value) == textOf(p.Value) {
-			return p, fault.Conflict("same", "Ya hay una igual").T("error.scheduledChange.same")
+			return p, fault.Conflict("same", "There is already one like it").T("error.scheduled_change.same")
 		}
 	}
 	if live >= maxPermissions {
-		return p, fault.Conflict("limit", "Ya hay %d activas: cancela alguna", maxPermissions).T("error.scheduledChange.limit", "n", maxPermissions)
+		return p, fault.Conflict("limit", "There are already %d active: cancel one", maxPermissions).T("error.scheduled_change.limit", "n", maxPermissions)
 	}
 	if err := a.savePermissions(append(slices.Clone(a.perm.l), p)); err != nil {
 		a.log.Error("scheduledChanges", "error", err)
@@ -245,7 +245,7 @@ func textOf(s *string) string {
 	return *s
 }
 
-// Permisos que hay.
+// Permissions lists the permissions there are.
 func (a *Actions) Permissions() []orders.Permission {
 	a.perm.mu.Lock()
 	defer a.perm.mu.Unlock()
@@ -256,7 +256,7 @@ func (a *Actions) Permissions() []orders.Permission {
 	return l
 }
 
-// Quitar un permiso. Si ya no está, tampoco corre: no es error.
+// Remove a permission. If it is no longer there, it does not run either: not an error.
 func (a *Actions) Remove(id string) error {
 	a.perm.mu.Lock()
 	defer a.perm.mu.Unlock()
@@ -267,13 +267,13 @@ func (a *Actions) Remove(id string) error {
 	return nil
 }
 
-// gastar la ocasión: se anota antes de intentarla, así que nunca se corre dos veces.
+// use the occasion: it is recorded before trying it, so it never runs twice.
 func (a *Actions) spend(id string, o orders.Occasion) (orders.Permission, error) {
 	a.perm.mu.Lock()
 	defer a.perm.mu.Unlock()
 	i := slices.IndexFunc(a.perm.l, func(p orders.Permission) bool { return p.ID == id })
 	if i < 0 {
-		return orders.Permission{}, fault.NotFound("Ese cambio programado no existe").T("error.scheduledChange.not_found")
+		return orders.Permission{}, fault.NotFound("That scheduled change does not exist").T("error.scheduled_change.not_found")
 	}
 	p, now := a.perm.l[i], a.now()
 	z, err := time.LoadLocation(p.Timezone)
@@ -281,7 +281,7 @@ func (a *Actions) spend(id string, o orders.Occasion) (orders.Permission, error)
 		return p, noClock()
 	}
 	if !o.Due.After(p.Last) {
-		return p, fault.Conflict("gastada", "Ya acabó o se canceló").T("error.scheduledChange.finished")
+		return p, fault.Conflict("spent", "It already ended or was cancelled").T("error.scheduled_change.finished")
 	}
 	l := slices.Clone(a.perm.l)
 	if l[i].Last = o.Due.UTC(); p.When.Type == "once" {
@@ -294,43 +294,43 @@ func (a *Actions) spend(id string, o orders.Occasion) (orders.Permission, error)
 	return p, nil
 }
 
-// CorrerPermiso a su hora. Se revalida todo; lo que no pasa no se repite: la ocasión ya se gastó.
+// RunPermission at its time. Everything is validated again; what does not pass is not repeated: the occasion is already used.
 func (a *Actions) RunPermission(ctx context.Context, id string, o orders.Occasion) (orders.State, error) {
 	var nothing orders.State
 	if !ids.Valid(o.ID) {
-		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.action.missing_id")
+		return nothing, fault.Invalid("id", "Action ID missing").T("error.action.missing_id")
 	}
 	p, err := a.spend(id, o)
 	if err != nil {
 		return nothing, err
 	}
 	if !a.guard.Active() {
-		return nothing, fault.NotAvailable("executor", "No hay PIN configurado en el ejecutor: las acciones están desactivadas").T("error.executor.no_pin").Con(map[string]any{"reason": "no_pin"})
+		return nothing, fault.NotAvailable("executor", "No PIN is set on the executor: actions are disabled").T("error.executor.no_pin").Con(map[string]any{"reason": "no_pin"})
 	}
 	if p.Revoked || p.Fingerprint != a.guard.Fingerprint() {
-		return nothing, fault.Conflict("change", "Cambió el PIN: cancélala y vuelve a programarla").T("scheduledChange.skipped.pin_change")
+		return nothing, fault.Conflict("change", "The PIN changed: cancel it and schedule it again").T("scheduled_change.skipped.pin_change")
 	}
 	a.mu.Lock()
-	a.seen = nil // a su hora no vale lo que se vio antes
+	a.seen = nil // at its time, what was seen before does not count
 	a.mu.Unlock()
 	v, rule, inList, err := a.canScheduled(ctx, p)
 	if err != nil {
 		return nothing, err
 	}
-	if inList != p.InList || rule.Warning != p.Warning { // no es lo que se aceptó al programar
-		return nothing, fault.Conflict("change", "Cambió el aviso de %s: vuelve a programarlo", p.Port).T("scheduledChange.skipped.warning", "port", p.Port)
+	if inList != p.InList || rule.Warning != p.Warning { // it is not what was accepted when scheduling
+		return nothing, fault.Conflict("change", "The notice on %s changed: schedule it again", p.Port).T("scheduled_change.skipped.warning", "port", p.Port)
 	}
 	if err := a.sameIndex(ctx, v.p); errors.Is(err, errIndex) {
-		return nothing, fault.Conflict("change", "%s ya no es el que se programó: cambió su descripción", p.Port).T("scheduledChange.skipped.change", "port", p.Port)
+		return nothing, fault.Conflict("change", "%s is no longer the one that was scheduled: its description changed", p.Port).T("scheduled_change.skipped.change", "port", p.Port)
 	} else if err != nil {
-		return nothing, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
+		return nothing, fault.Device("The switch isn't responding: %v", err).T("error.switch.not_answering", "reason", err.Error())
 	}
 	today, err := a.value(ctx, v.p, "description")
 	if err != nil {
-		return nothing, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
+		return nothing, fault.Device("The switch isn't responding: %v", err).T("error.switch.not_answering", "reason", err.Error())
 	}
-	if today != p.Description && (p.Action != "description" || today != v.value) { // la suya de la semana pasada no cuenta como cambio
-		return nothing, fault.Conflict("change", "%s ya no es el que se programó: cambió su descripción", p.Port).T("scheduledChange.skipped.change", "port", p.Port)
+	if today != p.Description && (p.Action != "description" || today != v.value) { // its own from last week does not count as a change
+		return nothing, fault.Conflict("change", "%s is no longer the one that was scheduled: its description changed", p.Port).T("scheduled_change.skipped.change", "port", p.Port)
 	}
 	a.mu.Lock()
 	l := a.limited(p.Action)

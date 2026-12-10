@@ -27,7 +27,7 @@ func (s *Server) set(j panels.Set) (r api.Panels, err error) {
 	return r, nil
 }
 
-// Paneles de quien pregunta.
+// Panels of whoever asks.
 func (s *Server) Panels(ctx context.Context, _ api.PanelsRequestObject) (api.PanelsResponseObject, error) {
 	j, err := s.Sets.From(ctx, de(ctx).ses.Account())
 	if err != nil {
@@ -62,7 +62,7 @@ func (s *Server) SavePanel(ctx context.Context, q api.SavePanelRequestObject) (a
 		if err != nil {
 			return nil, err
 		}
-		return nil, fault.Conflict("revision", "Otra pantalla guardó ese panel: se muestra lo último").T("error.panel.revision").Con(map[string]any{"current": current})
+		return nil, fault.Conflict("revision", "Another screen saved that panel: showing the latest").T("error.panel.revision").Con(map[string]any{"current": current})
 	}
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func (s *Server) SortPanels(ctx context.Context, q api.SortPanelsRequestObject) 
 	return api.SortPanels200JSONResponse(r), err
 }
 
-// PanelPared: el de esta pared y ningún otro.
+// WallPanel: this wall's panel and no other.
 func (s *Server) WallPanel(ctx context.Context, _ api.WallPanelRequestObject) (api.WallPanelResponseObject, error) {
 	m, err := s.Sets.FromWall(ctx)
 	if err != nil {
@@ -124,5 +124,5 @@ func (s *Server) SetWallPanel(ctx context.Context, q api.SetWallPanelRequestObje
 			return api.SetWallPanel204Response{}, s.Sets.SetInWall(ctx, x.ID, x.Name, p.ses.Account(), textID(q.Body.Panel), p.ses.User, p.ip)
 		}
 	}
-	return nil, fault.NotFound("No existe").T("error.request.not_found")
+	return nil, fault.NotFound("Not found").T("error.request.not_found")
 }

@@ -42,7 +42,7 @@ func TestVersionOfSwitch(t *testing.T) {
 		return x.(reading.SwitchData).Versions
 	}
 	if l := reads(); len(l) != 0 {
-		t.Fatal("sin permiso en la vista no se sabe, y la lectura sigue", l)
+		t.Fatal("without permission in the view it is unknown, and the reading goes on", l)
 	}
 	a.Set(descrSysOid+".0", descr)
 	a.Set(classOid+".1", 3)
@@ -52,7 +52,7 @@ func TestVersionOfSwitch(t *testing.T) {
 	a.Set(modelOid+".1", "EJ-1")
 	now = now.Add(10 * time.Minute)
 	if l := reads(); len(l) != 0 {
-		t.Fatal("insistió antes de una hora")
+		t.Fatal("insisted before an hour")
 	}
 	now = now.Add(time.Hour)
 	q := []reading.Version{{IP: "192.0.2.2", SO: "Cisco IOS Software", Version: "15.2(7)E10", Serial: "EJ0000001", Model: "EJ-1", Source: "snmp", Read: now.UTC()}}
@@ -62,18 +62,18 @@ func TestVersionOfSwitch(t *testing.T) {
 	a.Set(descrSysOid+".0", strings.Replace(descr, "E10", "E11", 1))
 	now = now.Add(5 * time.Hour)
 	if l := reads(); !reflect.DeepEqual(l, q) {
-		t.Fatal("cada 6 h, y mientras la de antes con su hora", l)
+		t.Fatal("every 6 h, and meanwhile the previous one with its time", l)
 	}
 	now = now.Add(2 * time.Hour)
 	if l := reads(); l[0].Version != "15.2(7)E11" {
 		t.Fatal(l)
 	}
-	a.Set(classOid+".2", 3) // una pila: no se sabe cuál es «la» serie
+	a.Set(classOid+".2", 3) // a stack: it's not known which is «the» serial
 	now = now.Add(7 * time.Hour)
 	if l := reads(); l[0].Serial != "" || l[0].Model != "" || l[0].Version == "" {
 		t.Fatal(l)
 	}
-	now = now.Add(-400 * 24 * time.Hour) // la hora regresó: no se queda sin leer un año
+	now = now.Add(-400 * 24 * time.Hour) // the clock went back: it doesn't go a year without reading
 	if l := reads(); !l[0].Read.Equal(now) {
 		t.Fatal(l)
 	}
@@ -106,7 +106,7 @@ func TestVersionOfEwc(t *testing.T) {
 	}
 }
 
-// Si un día no se puede leer sysDescr, la versión no sale de otro lado: escrita distinto, sería un cambio que no pasó.
+// If one day sysDescr can't be read, the version doesn't come from elsewhere: written differently, it would be a change that didn't happen.
 func TestVersionOnlyOfSysDescr(t *testing.T) {
 	a, c := agent(t)
 	now := time.Unix(1_800_000_000, 0)

@@ -1,5 +1,5 @@
-// Package onviffalso es una cámara ONVIF de mentira para las pruebas: contesta lo de solo lectura, comprueba el resumen WS-Security y
-// anota cada operación que le piden (así se ve que nadie pide otra).
+// Package fakeonvif is a fake ONVIF camera for tests: it answers the read-only operations, checks the WS-Security digest and
+// notes every operation requested (so it shows nobody asks for another).
 package fakeonvif
 
 import (
@@ -16,36 +16,36 @@ import (
 	"testing"
 )
 
-// Perfil de video.
+// Profile is a video profile.
 type Profile struct {
 	Token, Name, Codec string
 	Width, Height      int
 }
 
-// Camara de mentira.
+// Camera is the fake camera.
 type Camera struct {
 	User, Password string
 	Profiles       []Profile
-	URI            func(host, token string) string // la que contesta GetStreamUri; nula: rtsp://<host>:554/<token>
-	Medium         string                          // dónde dice que está el servicio de medios; vacío: el mismo
-	Info           [4]string                       // fabricante, modelo, versión, serie
+	URI            func(host, token string) string // what GetStreamUri answers; nil: rtsp://<host>:554/<token>
+	Medium         string                          // where it says the media service is; empty: the same
+	Info           [4]string                       // manufacturer, model, version, serial
 
 	srv  *httptest.Server
 	mu   sync.Mutex
 	asks []string
 }
 
-// Nueva cámara escuchando en 127.0.0.1.
+// New camera listening on 127.0.0.1.
 func New(t testing.TB, c *Camera) *Camera {
 	c.srv = httptest.NewServer(http.HandlerFunc(c.serve))
 	t.Cleanup(c.srv.Close)
 	return c
 }
 
-// Dir: «127.0.0.1:puerto».
+// Dir: «127.0.0.1:port».
 func (c *Camera) Dir() string { return strings.TrimPrefix(c.srv.URL, "http://") }
 
-// Pedidas: las operaciones que le pidieron, en orden.
+// Requested: the operations requested, in order.
 func (c *Camera) Requested() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -61,7 +61,7 @@ func (c *Camera) serve(w http.ResponseWriter, r *http.Request) {
 	d, _ := io.ReadAll(r.Body)
 	m := operations.FindSubmatch(d)
 	if m == nil {
-		http.Error(w, "no es SOAP", 400)
+		http.Error(w, "not SOAP", 400)
 		return
 	}
 	op := string(m[1])
@@ -108,7 +108,7 @@ func (c *Camera) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// autentico: el UsernameToken con PasswordDigest = base64(sha1(nonce + created + contraseña)).
+// authentic: the UsernameToken with PasswordDigest = base64(sha1(nonce + created + password)).
 func (c *Camera) authentic(d string) bool {
 	u, dig, nonce, created := field("Username").FindStringSubmatch(d), field("Password").FindStringSubmatch(d), field("Nonce").FindStringSubmatch(d), field("Created").FindStringSubmatch(d)
 	if u == nil || dig == nil || nonce == nil || created == nil || u[1] != c.User {

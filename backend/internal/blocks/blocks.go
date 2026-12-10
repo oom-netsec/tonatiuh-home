@@ -1,4 +1,4 @@
-// Package bloqueos es el lado del núcleo de bloquear en el Wi-Fi: pide el cambio al ejecutor, lo sigue, deja rastro y avisa. Quien decide y escribe es el ejecutor.
+// Package blocks is the core's side of blocking on the Wi-Fi: it asks the executor for the change, follows it, leaves a trace and notifies. The executor decides and writes.
 package blocks
 
 import (
@@ -22,19 +22,19 @@ import (
 )
 
 const (
-	keyName   = "block " // en ajustes, con su id: sin tabla nueva
-	maximum   = 200      // los que se recuerdan
+	keyName   = "block " // in settings, with its id: no new table
+	maximum   = 200      // how many are remembered
 	probe     = 500 * time.Millisecond
-	notKnows  = 50 * time.Second        // cuánto se espera antes de creer que el ejecutor no lo recibió
-	patience  = 1500 * time.Millisecond // lo que espera quien mira
+	notKnows  = 50 * time.Second        // how long to wait before believing the executor did not receive it
+	patience  = 1500 * time.Millisecond // how long a viewer waits
 	readLimit = 45 * time.Second
-	current   = 2 * time.Minute // lo que vale lo sabido si ahora tarda
+	current   = 2 * time.Minute // how long what is known stays valid if a read is slow now
 )
 
-// SoloAdmin separa, en el detalle de un asiento, lo que dijo el controlador (con sus direcciones).
+// AdminOnly separates, in the detail of an audit entry, what the controller said (with its addresses).
 const AdminOnly = auditlog.AdminOnly
 
-// Cambio con lo que solo sabe el núcleo.
+// Change with what only the core knows.
 type Change struct {
 	orders.WifiChange
 	Name   *string `json:"name"`
@@ -43,7 +43,7 @@ type Change struct {
 	Since  string  `json:"since"`
 }
 
-// Servicio de bloqueos.
+// Service of blocks.
 type Service struct {
 	ctx context.Context
 	b   *db.Base
@@ -52,32 +52,32 @@ type Service struct {
 	now func() time.Time
 	log *slog.Logger
 
-	Notify   func(Change) // cada cambio de paso
-	List     func()       // cambió la lista leída del controlador
-	Timeline func()       // hay algo nuevo en la línea de tiempo
+	Notify   func(Change) // every step change
+	List     func()       // the list read from the controller changed
+	Timeline func()       // there is something new on the timeline
 
 	live        sync.WaitGroup
 	mu          sync.Mutex
 	runs        map[string]Change
-	list        *string // la última leída, para saber si cambió
+	list        *string // the last one read, to know whether it changed
 	knows       *orders.Wifi
 	known       time.Time
 	bad         error
-	asks        chan struct{} // se cierra al contestar; nulo: nadie pregunta
-	sin         bool          // a alguien se le contestó sin esperar
-	fingerprint bool          // la última vez la huella no era
+	asks        chan struct{} // closed on answering; nil: nobody is asking
+	sin         bool          // someone got an answer without waiting
+	fingerprint bool          // last time the fingerprint did not match
 	waitTime    time.Duration
 }
 
-// Nuevo servicio.
+// New service.
 func New(ctx context.Context, b *db.Base, bit *auditlog.AuditLog, ac *actions.Actions, now func() time.Time, log *slog.Logger) *Service {
 	return &Service{ctx: ctx, b: b, bit: bit, ac: ac, now: now, log: log, Notify: func(Change) {}, List: func() {}, Timeline: func() {}, runs: map[string]Change{}, waitTime: notKnows}
 }
 
-// Esperar a los que siguen un cambio.
+// Wait for those following a change.
 func (s *Service) Wait() { s.live.Wait() }
 
-// Ver lo que dice el ejecutor. Sin leer, no le pregunta nada al controlador.
+// View what the executor says. Without read, it asks the controller nothing.
 func (s *Service) View(ctx context.Context, read bool) (w orders.Wifi, err error) {
 	rpath := "/wifi"
 	if !read {
@@ -90,7 +90,7 @@ func (s *Service) View(ctx context.Context, read bool) (w orders.Wifi, err error
 	return w, nil
 }
 
-// Reciente es lo último que se supo. Pregunta aparte y espera poco: ninguna lectura se queda esperando a un aparato. Lo que llegue después, con el evento.
+// Recent is the latest that was known. It asks separately and waits briefly: no read is left waiting on a device. What arrives later comes with the event.
 func (s *Service) Recent(ctx context.Context) (orders.Wifi, error) {
 	s.mu.Lock()
 	if s.asks == nil {
@@ -133,12 +133,12 @@ func (s *Service) Recent(ctx context.Context) (orders.Wifi, error) {
 		return orders.Wifi{}, f
 	}
 	if late && s.bad == nil {
-		return orders.Wifi{}, fault.NotAvailable("no_data", "Aún no hay lectura del Wi-Fi").T("error.no_data.wifi")
+		return orders.Wifi{}, fault.NotAvailable("no_data", "There's no Wi-Fi reading yet").T("error.no_data.wifi")
 	}
-	return orders.Wifi{}, fault.NotAvailable("executor", "El ejecutor no contesta").T("error.executor.not_answering")
+	return orders.Wifi{}, fault.NotAvailable("executor", "The executor isn't responding").T("error.executor.not_answering")
 }
 
-// mirar si la lista o la huella cambiaron.
+// watch whether the list or the fingerprint changed.
 func (s *Service) watch(ctx context.Context, w orders.Wifi) {
 	var now *string
 	if w.Excluded != nil {
@@ -164,17 +164,17 @@ func (s *Service) watch(ctx context.Context, w orders.Wifi) {
 		s.List()
 	}
 	if newOne {
-		if err := s.bit.Append(context.WithoutCancel(ctx), auditlog.AuditEntry{Who: "system", What: "wifi: controller fingerprint", Detail: "La huella SSH del controlador no es la guardada: no se le manda nada"}); err != nil {
-			s.log.Error("huella del controlador sin anotar", "error", err)
+		if err := s.bit.Append(context.WithoutCancel(ctx), auditlog.AuditEntry{Who: "system", What: "wifi: controller fingerprint", Detail: "The controller's SSH fingerprint is not the saved one: nothing is sent to it"}); err != nil {
+			s.log.Error("controller fingerprint not recorded", "error", err)
 		}
 	}
 }
 
-// Cambiar pide uno. Regresa en cuanto el ejecutor lo acepta.
+// Change asks for one. It returns as soon as the executor accepts it.
 func (s *Service) Change(ctx context.Context, o orders.Block, name *string, reason, who string) (Change, error) {
 	o.ID = ids.New()
 	c := Change{WifiChange: orders.WifiChange{ID: o.ID, Action: o.Action, MAC: o.MAC, Phase: orders.InProgress, Start: s.now().UTC()}, Name: name, Reason: reason, Who: who, Since: o.Origin}
-	// se anota antes de pedirlo: si el núcleo muere a la mitad, se sabe que existió
+	// recorded before asking: if the core dies halfway, it is known to have existed
 	if err := s.b.Tx(ctx, func(tx db.Querier) error {
 		if err := s.set(ctx, tx, c); err != nil {
 			return err
@@ -186,9 +186,9 @@ func (s *Service) Change(ctx context.Context, o orders.Block, name *string, reas
 	x := orders.WifiChange{}
 	err := s.ac.Call(ctx, "POST", "/wifi", o, &x)
 	ctx = context.WithoutCancel(ctx)
-	if errors.Is(err, actions.ErrUnknownKnows) { // pudo aceptarlo: se pregunta
+	if errors.Is(err, actions.ErrUnknownKnows) { // it may have accepted it: ask
 		s.follow(c)
-		return c, fault.NotAvailable("executor", "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla").T("error.executor.unknown").Con(map[string]any{"change": c.ID})
+		return c, fault.NotAvailable("executor", "There's no telling whether the executor received it: check its progress before retrying").T("error.executor.unknown").Con(map[string]any{"change": c.ID})
 	}
 	if err != nil {
 		return c, errors.Join(err, s.b.Tx(ctx, func(tx db.Querier) error {
@@ -198,7 +198,7 @@ func (s *Service) Change(ctx context.Context, o orders.Block, name *string, reas
 	}
 	c.WifiChange = x
 	if err := s.bit.Append(ctx, s.auditEntry(c, true, "accepted")); err != nil {
-		s.log.Error("bloqueo aceptado sin anotar", "id", c.ID, "error", err)
+		s.log.Error("accepted block not recorded", "id", c.ID, "error", err)
 	}
 	s.passes(c)
 	s.follow(c)
@@ -210,7 +210,7 @@ func (s *Service) auditEntry(c Change, ok bool, detail string) auditlog.AuditEnt
 		detail += " · " + *c.Name
 	}
 	if c.Reason != "" {
-		detail += " · motivo: " + c.Reason
+		detail += " · reason: " + c.Reason
 	}
 	return auditlog.AuditEntry{Who: c.Who, Since: c.Since, What: "wifi: " + c.Action, Object: auditlog.Text(c.MAC), OK: ok, Detail: detail}
 }
@@ -224,13 +224,13 @@ func (s *Service) set(ctx context.Context, tx db.Querier, c Change) error {
 	return err
 }
 
-// podar los más viejos: el id lleva la hora.
+// prune the oldest: the id carries the time.
 func (s *Service) prune(ctx context.Context, tx db.Querier) error {
 	_, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE substr(key, 1, ?) = ? AND key NOT IN (SELECT key FROM settings WHERE substr(key, 1, ?) = ? ORDER BY key DESC LIMIT ?)", len(keyName), keyName, len(keyName), keyName, maximum)
 	return err
 }
 
-// Todos los que se recuerdan, del más nuevo.
+// All that are remembered, newest first.
 func (s *Service) All(ctx context.Context) ([]Change, error) {
 	f, err := s.b.Reads().QueryContext(ctx, "SELECT value FROM settings WHERE substr(key, 1, ?) = ? ORDER BY key DESC", len(keyName), keyName)
 	if err != nil {
@@ -244,8 +244,8 @@ func (s *Service) All(ctx context.Context) ([]Change, error) {
 		if err := f.Scan(&t); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal([]byte(t), &c); err != nil || c.ID == "" { // uno dañado no detiene a los demás
-			s.log.Error("bloqueo que no se entiende", "error", err)
+		if err := json.Unmarshal([]byte(t), &c); err != nil || c.ID == "" { // a damaged one does not stop the rest
+			s.log.Error("unreadable block", "error", err)
 			continue
 		}
 		l = append(l, c)
@@ -253,14 +253,14 @@ func (s *Service) All(ctx context.Context) ([]Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range l {
-		if c, there := s.runs[l[i].ID]; there { // el paso en que va solo está en memoria
+		if c, there := s.runs[l[i].ID]; there { // the current step is only in memory
 			l[i] = c
 		}
 	}
 	return l, f.Err()
 }
 
-// Uno por su id.
+// One by its id.
 func (s *Service) One(ctx context.Context, id string) (Change, error) {
 	l, err := s.All(ctx)
 	for _, c := range l {
@@ -268,10 +268,10 @@ func (s *Service) One(ctx context.Context, id string) (Change, error) {
 			return c, err
 		}
 	}
-	return Change{}, errors.Join(err, fault.NotFound("Ese cambio no existe").T("error.block.not_found"))
+	return Change{}, errors.Join(err, fault.NotFound("That change does not exist").T("error.block.not_found"))
 }
 
-// pasa: anota en qué va y avisa si es nuevo.
+// passes records where it is and notifies if that is new.
 func (s *Service) passes(c Change) {
 	c.Raw = ""
 	s.mu.Lock()
@@ -289,11 +289,11 @@ func (s *Service) follow(c Change) {
 		for {
 			waitTime := probe
 			if time.Since(start) > 3*time.Minute {
-				waitTime = 10 * time.Second // el ejecutor puede tardar en volver
+				waitTime = 10 * time.Second // the executor may take a while to come back
 			}
 			select {
 			case <-ctx.Done():
-				return // al arrancar de nuevo, Recuperar pregunta cómo terminó
+				return // on the next start, Recover asks how it ended
 			case <-time.After(waitTime):
 			}
 			x := orders.WifiChange{}
@@ -302,9 +302,9 @@ func (s *Service) follow(c Change) {
 				if f == nil || f.HTTP != 404 || time.Since(start) < s.waitTime {
 					continue
 				}
-				t := s.now().UTC() // el ejecutor anota antes de hacer nada: si no lo conoce, no se hizo, o perdió su diario
+				t := s.now().UTC() // the executor records before doing anything: if it does not know it, it was not done, or it lost its journal
 				x = c.WifiChange
-				x.Phase, x.Step, x.Remained, x.Session, x.End, x.Detail = orders.Review, "", orders.StayedUnknownKnows, "not_applicable", &t, "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista"
+				x.Phase, x.Step, x.Remained, x.Session, x.End, x.Detail = orders.Review, "", orders.StayedUnknownKnows, "not_applicable", &t, "It was cut halfway: the result is unknown. Read the list again"
 				x.Texts = texts.Texts{"detail": texts.T("block.detail.unknown")}
 			}
 			c.WifiChange = x
@@ -313,7 +313,7 @@ func (s *Service) follow(c Change) {
 				continue
 			}
 			if err := s.closeFn(context.WithoutCancel(ctx), c); err != nil {
-				s.log.Error("cerrar bloqueo", "id", c.ID, "error", err)
+				s.log.Error("closing block", "id", c.ID, "error", err)
 				continue
 			}
 			return
@@ -325,7 +325,7 @@ func (s *Service) closeFn(ctx context.Context, c Change) error {
 	raw := c.Raw
 	c.Raw = ""
 	a := s.auditEntry(c, c.Phase == orders.Done, c.Detail)
-	if raw != "" && raw != c.Detail { // lo que dijo el aparato va al final: quien no administra no lo ve
+	if raw != "" && raw != c.Detail { // what the device said goes at the end: non-admins do not see it
 		a.Detail += AdminOnly + raw
 	}
 	a.After = auditlog.Text(c.Remained)
@@ -341,14 +341,14 @@ func (s *Service) closeFn(ctx context.Context, c Change) error {
 	delete(s.runs, c.ID)
 	s.mu.Unlock()
 	s.Notify(c)
-	if _, err := s.View(ctx, true); err != nil { // lo que el ejecutor acaba de leer
-		s.log.Warn("lista del controlador Wi-Fi", "error", err)
+	if _, err := s.View(ctx, true); err != nil { // what the executor just read
+		s.log.Warn("Wi-Fi controller list", "error", err)
 	}
 	s.Timeline()
 	return nil
 }
 
-// Recuperar sigue los que quedaron en curso cuando el núcleo se apagó.
+// Recover follows those left in progress when the core shut down.
 func (s *Service) Recover(ctx context.Context) error {
 	l, err := s.All(ctx)
 	for _, c := range l {
@@ -359,7 +359,7 @@ func (s *Service) Recover(ctx context.Context) error {
 	return err
 }
 
-// Entre dos momentos, para la línea de tiempo: lo que cambió, o no se sabe si cambió.
+// Between two moments, for the timeline: what changed, or might have changed.
 func (s *Service) Between(ctx context.Context, since, until time.Time) ([]timeline.Change, error) {
 	l, err := s.All(ctx)
 	var r []timeline.Change
@@ -375,11 +375,11 @@ func (s *Service) Between(ctx context.Context, since, until time.Time) ([]timeli
 		x := timeline.Change{ID: "b-" + c.ID, Device: "ewc", Lane: "configuration", Type: "action", When: *c.End, Who: &who, Since: &since, Origins: []timeline.Origin{{Type: "action", Ref: c.ID, When: *c.End}}}
 		switch {
 		case c.Phase == orders.Review:
-			x.What, x.T = "Quiso cambiar un bloqueo del Wi-Fi y no se sabe cómo quedó: "+name, texts.T("timeline.block.review", "name", name)
+			x.What, x.T = "Tried to change a Wi-Fi block and the result is unknown: "+name, texts.T("timeline.block.review", "name", name)
 		case c.Action == orders.BlockClient:
-			x.What, x.T = "Bloqueó en el Wi-Fi: "+name, texts.T("timeline.block.block", "name", name)
+			x.What, x.T = "Blocked on Wi-Fi: "+name, texts.T("timeline.block.block", "name", name)
 		default:
-			x.What, x.T = "Desbloqueó en el Wi-Fi: "+name, texts.T("timeline.block.unblock", "name", name)
+			x.What, x.T = "Unblocked on Wi-Fi: "+name, texts.T("timeline.block.unblock", "name", name)
 		}
 		r = append(r, x)
 	}

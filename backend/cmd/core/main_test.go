@@ -19,7 +19,7 @@ func TestDeploymentsInAuditLog(t *testing.T) {
 	}
 	defer b.Close()
 	bit := auditlog.New(b, "", time.Now)
-	for _, v := range []string{"1.0 a", "1.0 a", "1.1 b", "1.0 a"} { // la última es una vuelta atrás
+	for _, v := range []string{"1.0 a", "1.0 a", "1.1 b", "1.0 a"} { // the last one is a rollback
 		if err := recordDeployment(ctx, b, bit, v); err != nil {
 			t.Fatal(err)
 		}

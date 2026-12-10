@@ -1,4 +1,4 @@
-// Package integracion arranca los tres binarios de verdad contra equipos simulados: SNMPv3, RESTCONF, MQTT, IPP, GitHub y syslog.
+// Package integration starts the three real binaries against simulated devices: SNMPv3, RESTCONF, MQTT, IPP, GitHub and syslog.
 package integration
 
 import (
@@ -119,7 +119,7 @@ func agent(t *testing.T) *fakeagent.Agent {
 	v[".1.3.6.1.2.1.17.4.3.1.2.0.0.94.0.83.16"], v[".1.3.6.1.2.1.17.4.3.1.3.0.0.94.0.83.16"] = 8, 3
 	a := fakeagent.New(t, v)
 	a.React(func(v map[string]any, e fakeagent.Write) (bool, error) {
-		if strings.HasPrefix(e.OID, ".1.3.6.1.4.1.9.9.96.") { // este switch no copia su configuración
+		if strings.HasPrefix(e.OID, ".1.3.6.1.4.1.9.9.96.") { // this switch does not copy its configuration
 			return false, errors.New("notWritable")
 		}
 		if p, there := strings.CutPrefix(e.OID, ".1.3.6.1.2.1.2.2.1.7."); there {
@@ -179,11 +179,11 @@ func (c *home) stop(n string) {
 	select {
 	case err := <-end:
 		if err != nil {
-			c.t.Errorf("%s no terminó bien: %v\n%s", n, err, c.log.String())
+			c.t.Errorf("%s did not stop cleanly: %v\n%s", n, err, c.log.String())
 		}
 	case <-time.After(20 * time.Second):
 		p.Process.Kill()
-		c.t.Errorf("%s no terminó", n)
+		c.t.Errorf("%s did not stop", n)
 	}
 }
 
@@ -226,7 +226,7 @@ func (c *home) until(what string, d time.Duration, f func() bool) {
 			return
 		}
 	}
-	c.t.Fatalf("no se logró: %s\n%s", what, c.log.String())
+	c.t.Fatalf("not achieved: %s\n%s", what, c.log.String())
 }
 
 func (c *home) rss(n string) int {
@@ -265,28 +265,28 @@ func TestThreeServices(t *testing.T) {
 	kr, ke := key("llave-r"), key("llave-e")
 	c.file("pin.env", "PIN_HASH="+hashPIN+hashOf(t)+"\n")
 	c.config("core.json", map[string]any{"listen": port, "hosts": []string{"tonatiuh.local"}, "trustedProxies": []string{}, "timezone": "Etc/GMT+6", "data": c.rpath("data"), "syslog": c.rpath("syslog"), "oui": "", "anchor": c.rpath("anchor.json"),
-		"settings": filepath.Dir(c.rpath("settings.json")), // la de ajustes.json y conectores.json, la misma que lee el recolector (0.2)
+		"settings": filepath.Dir(c.rpath("settings.json")), // the folder of settings.json and connectors.json, the same the collector reads (0.2)
 		"notices":  filepath.Dir(c.file("archives.json", `{"when":"2026-11-30T03:00:00+00:00","llaves":1,"warning":"falta la llave de respaldo 2"}`)),
 		"internal": c.rpath("n.sock"), "collector": map[string]string{"socket": c.rpath("r.sock"), "key": kr}, "executor": map[string]string{"socket": c.rpath("e.sock"), "key": ke}})
 	sp := fmt.Sprint(c.ag.Port)
-	c.config("executor.json", map[string]any{"socket": c.rpath("e.sock"), "key": ke, "secrets": c.file("rw.env", "SW_RW_USUARIO=prueba\nSW_RW_AUTH="+fakeagent.Auth+"\nSW_RW_PRIV="+fakeagent.Priv+"\n"), "pin": c.rpath("pin.env"),
+	c.config("executor.json", map[string]any{"socket": c.rpath("e.sock"), "key": ke, "secrets": c.file("rw.env", "SW_RW_USER="+fakeagent.User+"\nSW_RW_AUTH="+fakeagent.Auth+"\nSW_RW_PRIV="+fakeagent.Priv+"\n"), "pin": c.rpath("pin.env"),
 		"protected": c.rpath("protected.json"), "journal": c.rpath("actions.jsonl"), "switch": "127.0.0.1", "port": json.Number(sp), "tftp": "127.0.0.1:0", "lan": []string{"127.0.0.0/8"}, "vpn": []string{}})
 	c.config("collector.json", map[string]any{"socket": c.rpath("r.sock"), "key": kr, "core": c.rpath("n.sock"), "store": c.rpath("cameras"), "shadow": false, "modem": "127.0.0.1", "probes": false, "internet": false, "settings": c.file("settings.json", `{"language":"es","speed":false}`),
-		"secrets": c.file("ro.env", "SW_USUARIO=prueba\nSW_AUTH="+fakeagent.Auth+"\nSW_PRIV="+fakeagent.Priv+"\nEWC_USUARIO=lector\nEWC_CONTRASENA="+eSecret+"\nMQTT_USUARIO=pc\nMQTT_CONTRASENA="+mqSecret+"\n"),
+		"secrets": c.file("ro.env", "SW_USER="+fakeagent.User+"\nSW_AUTH="+fakeagent.Auth+"\nSW_PRIV="+fakeagent.Priv+"\nEWC_USER=lector\nEWC_PASSWORD="+eSecret+"\nMQTT_USER=pc\nMQTT_PASSWORD="+mqSecret+"\n"),
 		"switch":  map[string]any{"host": "127.0.0.1", "port": json.Number(sp)}, "ewc": map[string]string{"url": ewc, "fingerprint": fingerprint},
 		"computer": map[string]any{"broker": ml.Addr().String(), "topic": "pc/state", "mac": "00:00:5e:00:53:99", "fields": map[string]string{"cpu": "cpu", "ram": "ram"}}, "host": map[string]string{"root": "/", "disk": "/"},
 		"syslog": map[string]string{"listen": sys, "folder": c.rpath("syslog")}})
 
-	if d, err := exec.Command(c.rpath("bin/core"), "-config", c.rpath("core.json"), "-importar", "../importador/testdata/inventario.yaml", "-casa", "../importador/testdata/casa.yaml", "-protegidos", c.rpath("protected.json")).CombinedOutput(); err != nil {
+	if d, err := exec.Command(c.rpath("bin/core"), "-config", c.rpath("core.json"), "-import", "../importer/testdata/inventario.yaml", "-home", "../importer/testdata/casa.yaml", "-protected", c.rpath("protected.json")).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, d)
 	}
 	c.accounts()
 	for _, n := range []string{"executor", "core", "collector"} {
 		c.launch(n)
 	}
-	c.until("que conteste", 15*time.Second, func() bool { k, _ := c.ask("GET", "/live", "", nil, nil); return k == 200 })
+	c.until("it answers", 15*time.Second, func() bool { k, _ := c.ask("GET", "/live", "", nil, nil); return k == 200 })
 	for _, u := range []string{"admin", "viewer"} {
-		if k, d := c.ask("POST", "/sesion", u, map[string]string{"user": u, "password": keyName}, nil); k != 200 {
+		if k, d := c.ask("POST", "/session", u, map[string]string{"user": u, "password": keyName}, nil); k != 200 {
 			t.Fatal(k, string(d))
 		}
 	}
@@ -296,20 +296,20 @@ func TestThreeServices(t *testing.T) {
 			return k == 200 && strings.Contains(string(d), text)
 		}
 	}
-	c.until("leer el switch", 20*time.Second, has("/network/switch", `"port":"Gi0/12"`))
-	c.until("leer el Wi-Fi", 20*time.Second, has("/network/wifi/clientes", "00:00:5e:00:53:aa"))
-	c.until("leer el host", 20*time.Second, has("/operations/host", "diskPct"))
-	c.until("recibir MQTT", 20*time.Second, has("/settings/fuentes", `"id":"computadora"`))
-	c.until("ver en Salud que el switch no se respalda solo", 45*time.Second, has("/operations/salud", `"what":"No se respalda solo: el puerto 69`))
-	c.until("saber en Respaldos, antes de pedirlo, que no se puede leer en vivo", 45*time.Second, has("/backups", `"live":false,"liveUnavailable":"Todavía no se puede`))
-	c.until("ver en Salud el aviso de las copias", 20*time.Second, has("/operations/salud", `"what":"falta la llave de respaldo 2"`))
-	c.until("ver protegidos", 20*time.Second, has("/network/switch", `"protected":{"warning":"enlace con el servidor"`))
-	// paridad antes de escribir nada: después de una acción, cómo se ve el puerto depende de si ya se volvió a leer
-	c.until("leer las fuentes de la prueba de paridad", 20*time.Second, has("/settings/fuentes", `"id":"syslog"`))
+	c.until("read the switch", 20*time.Second, has("/network/switch", `"port":"Gi0/12"`))
+	c.until("read the Wi-Fi", 20*time.Second, has("/network/wifi/clients", "00:00:5e:00:53:aa"))
+	c.until("read the host", 20*time.Second, has("/operations/host", "diskPct"))
+	c.until("receive MQTT", 20*time.Second, has("/settings/sources", `"id":"computer"`))
+	c.until("see in Health that the switch is not backed up automatically", 45*time.Second, has("/operations/health", `"what":"Not being backed up automatically: port 69`))
+	c.until("know in Backups, before asking, that it can't be read live", 45*time.Second, has("/backups", `"live":false,"liveUnavailable":"Todavía no se puede`))
+	c.until("see the archives warning in Health", 20*time.Second, has("/operations/health", `"what":"falta la llave de respaldo 2"`))
+	c.until("see the protected ports", 20*time.Second, has("/network/switch", `"protected":{"warning":"enlace con el servidor"`))
+	// parity before writing anything: after an action, how the port looks depends on whether it has been read again
+	c.until("read the sources for the parity test", 20*time.Second, has("/settings/sources", `"id":"syslog"`))
 	c.parity()
 	c.connectors()
 
-	// una acción de punta a punta: rol → firma → PIN → SNMP → relectura → bitácora
+	// an action end to end: role → signature → PIN → SNMP → reread → audit log
 	action := func(p string, body map[string]any) (int, string) {
 		k, d := c.ask("POST", "/actions", "admin", body, map[string]string{"X-Pin": p})
 		var e struct{ Id, Code string }
@@ -329,14 +329,14 @@ func TestThreeServices(t *testing.T) {
 	if k != 202 {
 		t.Fatal(k, id)
 	}
-	c.until("que termine la acción", 10*time.Second, has("/actions/"+id, `"phase":"done"`))
+	c.until("the action finishes", 10*time.Second, has("/actions/"+id, `"phase":"done"`))
 	if c.ag.Value(".1.3.6.1.2.1.2.2.1.7.10109") != 2 || c.ag.Value(".1.3.6.1.2.1.2.2.1.7.10107") != 1 {
 		t.Fatal(c.ag.Writes())
 	}
-	c.until("respaldar el EWC (el automático pudo ir primero)", 30*time.Second, func() bool { k, _ := c.ask("POST", "/backups/ewc", "admin", nil, nil); return k == 200 })
-	c.until("comparar el EWC", 5*time.Second, func() bool {
+	c.until("back up the EWC (the automatic one may have gone first)", 30*time.Second, func() bool { k, _ := c.ask("POST", "/backups/ewc", "admin", nil, nil); return k == 200 })
+	c.until("compare the EWC", 5*time.Second, func() bool {
 		k, d := c.ask("GET", "/backups/ewc/compare?a=running&b=running", "admin", nil, nil)
-		return k == 200 && strings.Contains(string(d), `"filas"`)
+		return k == 200 && strings.Contains(string(d), `"rows"`)
 	})
 	if k, _ := c.ask("GET", "/backups/ewc/compare?a=running&b=running", "viewer", nil, nil); k != 403 {
 		t.Fatal(k)
@@ -347,36 +347,36 @@ func TestThreeServices(t *testing.T) {
 	c.printer3D(kr)
 	c.progress(action)
 
-	// el núcleo se reinicia: nada se pierde, el recolector y el ejecutor siguen
+	// the core restarts: nothing is lost, the collector and the executor go on
 	c.stop("core")
 	c.launch("core")
-	c.until("que vuelva", 15*time.Second, func() bool { k, _ := c.ask("GET", "/live", "", nil, nil); return k == 200 })
-	c.until("seguir con la misma sesión y datos", 80*time.Second, has("/network/switch", `"unsaved":true`))
-	c.until("volver a recibir", 80*time.Second, has("/network/switch", `"port":"Gi0/12"`))
+	c.until("it comes back", 15*time.Second, func() bool { k, _ := c.ask("GET", "/live", "", nil, nil); return k == 200 })
+	c.until("go on with the same session and data", 80*time.Second, has("/network/switch", `"unsaved":true`))
+	c.until("receive again", 80*time.Second, has("/network/switch", `"port":"Gi0/12"`))
 	c.plans()
 	if k, d := c.ask("GET", "/operations/auditLog/verification", "viewer", nil, nil); k != 200 || !strings.Contains(string(d), `"intact":true`) {
 		t.Fatal(k, string(d))
 	}
-	t.Logf("RSS en reposo (amd64): núcleo %d MB, recolector %d MB, ejecutor %d MB", c.rss("core"), c.rss("collector"), c.rss("executor"))
+	t.Logf("RSS at rest (amd64): core %d MB, collector %d MB, executor %d MB", c.rss("core"), c.rss("collector"), c.rss("executor"))
 	if s := c.rss("core") + c.rss("collector") + c.rss("executor"); s > 250 {
-		t.Errorf("los tres suman %d MB: el tope es 250", s)
+		t.Errorf("the three add up to %d MB: the limit is 250", s)
 	}
 	for _, n := range []string{"collector", "core", "executor"} {
 		c.stop(n)
 	}
-	if d, err := exec.Command(c.rpath("bin/core"), "-config", c.rpath("core.json"), "-verificar").CombinedOutput(); err != nil {
+	if d, err := exec.Command(c.rpath("bin/core"), "-config", c.rpath("core.json"), "-verify").CombinedOutput(); err != nil {
 		t.Errorf("%v: %s", err, d)
 	}
 	all := c.log.String()
 	filepath.WalkDir(c.rpath("data"), func(r string, d os.DirEntry, err error) error {
 		if i, e := d.Info(); e == nil && i.Mode().Perm()&0o077 != 0 {
-			t.Errorf("%s: permisos %v", r, i.Mode())
+			t.Errorf("%s: permissions %v", r, i.Mode())
 		}
 		return err
 	})
 	for _, s := range []string{pin, keyName, eSecret, mqSecret, fakeagent.Auth, fakeagent.Priv, c.cookie["admin"]} {
 		if strings.Contains(all, s) {
-			t.Errorf("salió un secreto en los logs")
+			t.Errorf("a secret came out in the logs")
 		}
 	}
 	if strings.Contains(all, "panic") {
@@ -384,28 +384,28 @@ func TestThreeServices(t *testing.T) {
 	}
 }
 
-// progreso: la acción se ve con sus pasos en dos pantallas y en la pared; el núcleo se reinicia a la mitad, sigue viéndose, y termina una sola vez.
+// progress: the action is seen with its steps on two screens and on the wall; the core restarts halfway, it is still seen, and it finishes only once.
 func (c *home) progress(action func(string, map[string]any) (int, string)) {
 	c.t.Helper()
 	const oper = ".1.3.6.1.2.1.2.2.1.8.10112"
 	c.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) {
 		if p, there := strings.CutPrefix(e.OID, ".1.3.6.1.2.1.2.2.1.7."); there {
-			v[".1.3.6.1.2.1.2.2.1.8."+p] = 2 // el enlace no vuelve hasta que la prueba diga
+			v[".1.3.6.1.2.1.2.2.1.8."+p] = 2 // the link does not come back until the test says so
 		}
 		return false, nil
 	})
-	k, d := c.ask("POST", "/settings/paredes", "admin", map[string]any{"name": "Cocina", "language": "en"}, map[string]string{"X-Pin": pin})
+	k, d := c.ask("POST", "/settings/walls", "admin", map[string]any{"name": "Cocina", "language": "en"}, map[string]string{"X-Pin": pin})
 	var l struct{ Key string }
 	if json.Unmarshal(d, &l); k != 201 {
 		c.t.Fatal(k, string(d))
 	}
-	if k, d := c.ask("POST", "/sesion/wall", "wall", map[string]string{"key": l.Key}, nil); k != 200 {
+	if k, d := c.ask("POST", "/session/wall", "wall", map[string]string{"key": l.Key}, nil); k != 200 {
 		c.t.Fatal(k, string(d))
 	}
 	ctx, end := context.WithTimeout(ctx, 60*time.Second)
 	defer end()
-	hears := func(role string) func() string { // los eventos «accion» que le llegan
-		q, _ := http.NewRequestWithContext(ctx, "GET", c.url+"/api/v1/eventos", nil)
+	hears := func(role string) func() string { // the «action» events it receives
+		q, _ := http.NewRequestWithContext(ctx, "GET", c.url+"/api/v1/events", nil)
 		q.Host = "tonatiuh.local"
 		q.AddCookie(&http.Cookie{Name: "__Host-tonatiuh", Value: c.cookie[role]})
 		w, err := http.DefaultClient.Do(q)
@@ -419,7 +419,7 @@ func (c *home) progress(action func(string, map[string]any) (int, string)) {
 			s := bufio.NewScanner(w.Body)
 			s.Buffer(nil, 1<<20)
 			for s.Scan() {
-				if s.Text() == "event: accion" && s.Scan() {
+				if s.Text() == "event: action" && s.Scan() {
 					t := s.Text()
 					if !strings.HasPrefix(t, "data:") && s.Scan() {
 						t = s.Text()
@@ -444,25 +444,25 @@ func (c *home) progress(action func(string, map[string]any) (int, string)) {
 			return i >= 0 && strings.Contains(string(d)[i:], text)
 		}
 	}
-	c.until("verla en la pared, entrando a media", 8*time.Second, has("wall", `"step":"waiting"`))
-	c.until("y quién la mandó", time.Second, has("viewer", `"who":"admin"`))
+	c.until("see it on the wall, joining halfway", 8*time.Second, has("wall", `"step":"waiting"`))
+	c.until("and who sent it", time.Second, has("viewer", `"who":"admin"`))
 	for _, p := range screens {
-		c.until("que cada pantalla la oiga empezar y cambiar de paso", 8*time.Second, func() bool {
+		c.until("every screen hears it start and change step", 8*time.Second, func() bool {
 			return strings.Contains(p(), `"step":"waiting"`) && strings.Contains(p(), `"durationS":65`)
 		})
 	}
 	if k, _ := action(pin, map[string]any{"action": "off", "port": "Gi0/9"}); k != 409 {
-		c.t.Fatal("mientras corre no se puede otra", k)
+		c.t.Fatal("while it runs another one can't start", k)
 	}
 	c.stop("core")
 	c.launch("core")
-	c.until("que vuelva", 15*time.Second, func() bool { k, _ := c.ask("GET", "/live", "", nil, nil); return k == 200 })
-	c.until("que la acción siga viéndose tras el reinicio", 15*time.Second, has("wall", `"step":"waiting_for_link"`))
-	c.until("con quien la mandó", time.Second, has("admin", `"who":"admin"`))
+	c.until("it comes back", 15*time.Second, func() bool { k, _ := c.ask("GET", "/live", "", nil, nil); return k == 200 })
+	c.until("the action is still seen after the restart", 15*time.Second, has("wall", `"step":"waiting_for_link"`))
+	c.until("with who sent it", time.Second, has("admin", `"who":"admin"`))
 	other := hears("viewer")
 	c.ag.Set(oper, 1)
-	c.until("que se oiga terminar", 15*time.Second, func() bool { return strings.Contains(other(), `"phase":"done"`) })
-	c.until("y deje de verse", 5*time.Second, func() bool {
+	c.until("it is heard finishing", 15*time.Second, func() bool { return strings.Contains(other(), `"phase":"done"`) })
+	c.until("and it is no longer seen", 5*time.Second, func() bool {
 		_, d := c.ask("GET", "/home", "wall", nil, nil)
 		return strings.Contains(string(d), `"action":null`)
 	})
@@ -470,9 +470,9 @@ func (c *home) progress(action func(string, map[string]any) (int, string)) {
 		c.t.Fatal(n, other())
 	}
 	for _, p := range screens {
-		for _, no := range []string{pin, `"valor"`, `"desde"`} {
+		for _, no := range []string{pin, `"value"`, `"since"`} {
 			if strings.Contains(p(), no) {
-				c.t.Errorf("salió %s", no)
+				c.t.Errorf("%s came out", no)
 			}
 		}
 	}
@@ -484,7 +484,7 @@ func (c *home) progress(action func(string, map[string]any) (int, string)) {
 	})
 }
 
-// impresora3D: el lote firmado llega a la API y al flujo en vivo, y la luz llega al ejecutor (que aquí no la tiene configurada: la nube real no se toca).
+// printer3D: the signed batch reaches the API and the live stream, and the light reaches the executor (which here does not have it configured: the real cloud is not touched).
 func (c *home) printer3D(key string) {
 	c.t.Helper()
 	if k, d := c.ask("POST", "/devices", "admin", map[string]any{"name": "Impresora de ejemplo", "type": "printer3d"}, nil); k != 201 && k != 200 {
@@ -496,7 +496,7 @@ func (c *home) printer3D(key string) {
 	}
 	ctx, end := context.WithTimeout(ctx, 20*time.Second)
 	defer end()
-	q, _ := http.NewRequestWithContext(ctx, "GET", c.url+"/api/v1/eventos", nil)
+	q, _ := http.NewRequestWithContext(ctx, "GET", c.url+"/api/v1/events", nil)
 	q.Host = "tonatiuh.local"
 	q.AddCookie(&http.Cookie{Name: "__Host-tonatiuh", Value: c.cookie["viewer"]})
 	w, err := http.DefaultClient.Do(q)
@@ -518,12 +518,12 @@ func (c *home) printer3D(key string) {
 		}
 	}
 	if !seen {
-		c.t.Fatal("el evento no salió", s.Err())
+		c.t.Fatal("the event did not come out", s.Err())
 	}
 	if k, d := c.ask("GET", "/devices/bambu", "viewer", nil, nil); k != 200 || !strings.Contains(string(d), `"light":true`) {
 		c.t.Fatal(k, string(d))
 	}
-	if k, d := c.ask("PUT", "/devices/bambu/light", "admin", map[string]bool{"on": false}, nil); k != 503 || !strings.Contains(string(d), "no está configurada en el ejecutor") {
+	if k, d := c.ask("PUT", "/devices/bambu/light", "admin", map[string]bool{"on": false}, nil); k != 503 || !strings.Contains(string(d), "isn't configured in the executor") {
 		c.t.Fatal(k, string(d))
 	}
 	if k, d := c.ask("GET", "/devices/bambu/cover", "viewer", nil, nil); k != 404 {
@@ -549,12 +549,12 @@ func (c *home) accounts() {
 	}
 }
 
-// programados: se dan, se ven y se cancelan entre los dos servicios de verdad; con el núcleo corriendo, la maqueta no se toca.
+// scheduled: scheduled changes are created, seen and cancelled between the two real services; with the core running, the layout is not touched.
 func (c *home) scheduled() {
 	c.t.Helper()
 	k, d := c.ask("POST", "/scheduledChanges", "admin", map[string]any{"action": "bounce", "port": "Gi0/12", "when": map[string]any{"type": "weekly", "hour": "04:00", "days": []string{"monday"}}, "confirmed": true}, map[string]string{"X-Pin": pin})
-	if k == 503 && strings.Contains(string(d), "error.scheduledChange.clock") {
-		c.t.Log("esta máquina no tiene la hora sincronizada: programar no se prueba")
+	if k == 503 && strings.Contains(string(d), "error.scheduled_change.clock") {
+		c.t.Log("this machine's clock is not synchronized: scheduling is not tested")
 	} else {
 		var x struct{ Id string }
 		if err := json.Unmarshal(d, &x); k != 201 || err != nil {
@@ -570,7 +570,7 @@ func (c *home) scheduled() {
 	if k, d := c.ask("GET", "/scheduledChanges", "viewer", nil, nil); k != 200 {
 		c.t.Fatal(k, string(d))
 	}
-	if d, err := exec.Command(c.rpath("bin/core"), "-config", c.rpath("core.json"), "-maqueta", "../importador/testdata/casa.yaml").CombinedOutput(); err == nil || !strings.Contains(string(d), "detén el núcleo") {
+	if d, err := exec.Command(c.rpath("bin/core"), "-config", c.rpath("core.json"), "-layout", "../importer/testdata/casa.yaml").CombinedOutput(); err == nil || !strings.Contains(string(d), "stop the core") {
 		c.t.Fatalf("%v %s", err, d)
 	}
 }

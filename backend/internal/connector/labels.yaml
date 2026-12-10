@@ -1,32 +1,32 @@
-connector.field.switch_host: {data: {}, text: "IP del switch (SNMPv3, solo lectura)"}
-connector.field.switch_port: {data: {}, text: "Puerto SNMP; vacío es 161"}
-connector.field.switches: {data: {}, text: "Otros switches: clave, IP y puerto"}
-connector.field.ewc_url: {data: {}, text: "URL de RESTCONF del controlador, por ejemplo https://192.0.2.2/restconf/data/"}
-connector.field.ewc_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
-connector.field.camera_sources: {data: {}, text: "Cámaras que ya están en otro go2rtc: equipo → URL RTSP"}
-connector.field.bambu_server: {data: {}, text: "Servidor MQTT de la impresora 3D"}
-connector.field.printer_url: {data: {}, text: "URL IPP de la impresora, por ejemplo http://192.0.2.6:631/ipp/print"}
-connector.field.printer_ip: {data: {}, text: "IP de la impresora"}
-connector.field.computer_broker: {data: {}, text: "Broker MQTT donde publica la PC (host:puerto)"}
-connector.field.computer_topic: {data: {}, text: "Tema MQTT de la PC"}
-connector.field.computer_mac: {data: {}, text: "MAC de la PC, para saber qué equipo es"}
-connector.field.computer_fields: {data: {}, text: "Si sus claves no son las de siempre: dato → clave"}
-connector.field.modem: {data: {}, text: "IP del módem"}
-connector.field.upnp_description: {data: {}, text: "URL de la descripción UPnP del módem; vacía, se busca"}
-connector.field.tplink_url: {data: {}, text: "URL de la página del TP-Link, por ejemplo http://192.0.2.7"}
-connector.field.tplink_port: {data: {}, text: "Puerto del switch donde cuelga el TP-Link, si no se deduce"}
-connector.field.probes: {data: {}, text: "Medir si los equipos contestan"}
-connector.field.internet: {data: {}, text: "Medir la salida a internet"}
-connector.field.speed_url: {data: {}, text: "Servidor de la prueba de velocidad; vacío, speed.cloudflare.com"}
-connector.secret.sw_user: {data: {}, text: "Usuario SNMPv3 de lectura"}
-connector.secret.sw_auth: {data: {}, text: "Clave de autenticación SNMPv3"}
-connector.secret.sw_priv: {data: {}, text: "Clave de privacidad SNMPv3"}
-connector.secret.ewc_user: {data: {}, text: "Usuario del controlador"}
-connector.secret.ewc_password: {data: {}, text: "Contraseña del controlador"}
-connector.secret.bambu_uid: {data: {}, text: "UID de la cuenta Bambu"}
-connector.secret.bambu_serial: {data: {}, text: "Número de serie de la impresora 3D"}
-connector.secret.bambu_token: {data: {}, text: "Ficha de acceso de la impresora 3D"}
-connector.secret.mqtt_user: {data: {}, text: "Usuario MQTT"}
-connector.secret.mqtt_password: {data: {}, text: "Contraseña MQTT"}
-connector.secret.tplink_user: {data: {}, text: "Usuario del TP-Link; vacío, admin"}
-connector.secret.tplink_password: {data: {}, text: "Contraseña del TP-Link"}
+connector.field.switch_host: "Switch IP (SNMPv3, read-only)"
+connector.field.switch_port: "SNMP port; empty means 161"
+connector.field.switches: "Other switches: key, IP and port"
+connector.field.ewc_url: "Controller RESTCONF URL, for example https://192.0.2.2/restconf/data/"
+connector.field.ewc_fingerprint: "SHA-256 fingerprint of the controller's certificate"
+connector.field.camera_sources: "Cameras already in another go2rtc: device → RTSP URL"
+connector.field.bambu_server: "3D printer MQTT server"
+connector.field.printer_url: "Printer IPP URL, for example http://192.0.2.6:631/ipp/print"
+connector.field.printer_ip: "Printer IP"
+connector.field.computer_broker: "MQTT broker the PC publishes to (host:port)"
+connector.field.computer_topic: "PC MQTT topic"
+connector.field.computer_mac: "PC MAC, to know which device it is"
+connector.field.computer_fields: "If its keys aren't the usual ones: field → key"
+connector.field.modem: "Modem IP"
+connector.field.upnp_description: "Modem UPnP description URL; empty, it's searched"
+connector.field.tplink_url: "TP-Link web page URL, for example http://192.0.2.7"
+connector.field.tplink_port: "Switch port the TP-Link hangs from, if it can't be deduced"
+connector.field.probes: "Check whether devices answer"
+connector.field.internet: "Check the internet connection"
+connector.field.speed_url: "Speed test server; empty, speed.cloudflare.com"
+connector.secret.sw_user: "Read-only SNMPv3 user"
+connector.secret.sw_auth: "SNMPv3 authentication key"
+connector.secret.sw_priv: "SNMPv3 privacy key"
+connector.secret.ewc_user: "Controller user"
+connector.secret.ewc_password: "Controller password"
+connector.secret.bambu_uid: "Bambu account UID"
+connector.secret.bambu_serial: "3D printer serial number"
+connector.secret.bambu_token: "3D printer access token"
+connector.secret.mqtt_user: "MQTT user"
+connector.secret.mqtt_password: "MQTT password"
+connector.secret.tplink_user: "TP-Link user; empty, admin"
+connector.secret.tplink_password: "TP-Link password"

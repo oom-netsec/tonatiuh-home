@@ -7,7 +7,7 @@ import (
 	"tonatiuh/backend/internal/fault"
 )
 
-// Importacion es un inventario completo que llega de fuera, una sola vez.
+// Import is a complete inventory that comes from outside, only once.
 type Import struct {
 	Devices []*Device
 	Links   []Link
@@ -16,11 +16,11 @@ type Import struct {
 	Network Network
 }
 
-// Importar llena un inventario vacío. Con algo ya guardado se niega: la verdad vive aquí, no en el archivo.
+// Import fills an empty inventory. With anything already stored it refuses: the truth lives here, not in the file.
 func (v *Inventory) Import(ctx context.Context, a Actor, i Import) error {
 	_, err := v.change(ctx, a, "import", "", func(c *change) error {
 		if len(c.f.Devices) > 0 || len(c.f.Floors) > 0 {
-			return fault.Conflict("not_empty", "El inventario no está vacío: la importación es de una sola vez").T("error.inventory.not_empty")
+			return fault.Conflict("not_empty", "The inventory isn't empty: importing is a one-time step").T("error.inventory.not_empty")
 		}
 		if err := validateNetwork(i.Network); err != nil {
 			return err
@@ -55,7 +55,7 @@ func (v *Inventory) Import(ctx context.Context, a Actor, i Import) error {
 			if err := (New{Name: e.Name, Type: e.Type, Location: e.Location, Monitoring: &e.Monitoring, NetworkRole: &e.NetworkRole}).apply(e, floors); err != nil {
 				return err
 			}
-			if err := c.setDevice(e, "Importó "+e.Name); err != nil {
+			if err := c.setDevice(e, "Imported "+e.Name); err != nil {
 				return err
 			}
 		}
@@ -63,11 +63,11 @@ func (v *Inventory) Import(ctx context.Context, a Actor, i Import) error {
 			if err := c.validateLink(x); err != nil {
 				return err
 			}
-			if err := c.setLink(x, "Importó un enlace"); err != nil {
+			if err := c.setLink(x, "Imported a link"); err != nil {
 				return err
 			}
 		}
-		return c.setDiagram(i.Diagram, "Importó el diagrama")
+		return c.setDiagram(i.Diagram, "Imported the diagram")
 	})
 	return err
 }

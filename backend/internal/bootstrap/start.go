@@ -1,4 +1,4 @@
-// Package arranque es lo común de los tres servicios: configuración en JSON, secretos en archivos 600, señales y salud.
+// Package bootstrap is what the three services share: JSON configuration, secrets in 600 files, signals and health.
 package bootstrap
 
 import (
@@ -19,10 +19,10 @@ import (
 	"tonatiuh/backend/internal/logging"
 )
 
-// Version y Commit los pone el enlazador (-X).
-var Version, Commit = "desarrollo", "unknown"
+// Version and Commit are set by the linker (-X).
+var Version, Commit = "development", "unknown"
 
-// LeerConfig lee un JSON sin campos de más: un error de dedo no se ignora.
+// ReadConfig reads a JSON with no extra fields: a typo is not ignored.
 func ReadConfig(rpath string, destination any) error {
 	d, err := os.ReadFile(rpath)
 	if err != nil {
@@ -36,14 +36,14 @@ func ReadConfig(rpath string, destination any) error {
 	return nil
 }
 
-// Secretos lee un archivo CLAVE=valor que solo su dueño puede leer.
+// Secrets reads a KEY=value file that only its owner can read.
 func Secrets(rpath string) (map[string]logging.Secret, error) {
 	i, err := os.Stat(rpath)
 	if err != nil {
 		return nil, err
 	}
 	if i.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("%s: debe tener permisos 600", rpath)
+		return nil, fmt.Errorf("%s: must have mode 600", rpath)
 	}
 	d, err := os.ReadFile(rpath)
 	if err != nil {
@@ -54,7 +54,7 @@ func Secrets(rpath string) (map[string]logging.Secret, error) {
 		k, v, there := strings.Cut(strings.TrimRight(l, "\r\n"), "=")
 		k = strings.TrimSpace(k)
 		if there && !strings.HasPrefix(k, "#") {
-			if n := len(v); n >= 2 && (v[0] == '"' || v[0] == '\'') && v[n-1] == v[0] { // solo un par que la envuelve: lo demás es de ella
+			if n := len(v); n >= 2 && (v[0] == '"' || v[0] == '\'') && v[n-1] == v[0] { // only one pair wrapping it: anything else is part of it
 				v = v[1 : n-1]
 			}
 			r[k] = logging.Secret(v)
@@ -63,12 +63,12 @@ func Secrets(rpath string) (map[string]logging.Secret, error) {
 	return r, nil
 }
 
-// Contexto que termina con SIGINT o SIGTERM.
+// Context returns a context that ends on SIGINT or SIGTERM.
 func Context() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
 
-// Servir atiende hasta que termina ctx, y deja acabar lo que esté en curso.
+// Serve serves until ctx ends, and lets whatever is in progress finish.
 func Serve(ctx context.Context, l net.Listener, h http.Handler, write time.Duration) error {
 	s := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: write, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10,
 		ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug)}
@@ -88,7 +88,7 @@ func Serve(ctx context.Context, l net.Listener, h http.Handler, write time.Durat
 	return err
 }
 
-// Cada llama f ahora y luego cada d, hasta que termina ctx. Un error se registra; un panic no tira el servicio.
+// Every calls f now and then every d, until ctx ends. An error is logged; a panic does not bring the service down.
 func Every(ctx context.Context, log *slog.Logger, what string, d time.Duration, f func(context.Context) error) {
 	t := time.NewTicker(d)
 	defer t.Stop()
@@ -107,7 +107,7 @@ func Every(ctx context.Context, log *slog.Logger, what string, d time.Duration, 
 func protected(ctx context.Context, f func(context.Context) error) (err error) {
 	defer func() {
 		if x := recover(); x != nil {
-			err = fmt.Errorf("pánico: %v", x)
+			err = fmt.Errorf("panic: %v", x)
 		}
 	}()
 	return f(ctx)

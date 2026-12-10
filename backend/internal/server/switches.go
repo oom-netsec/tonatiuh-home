@@ -12,10 +12,10 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// principal es la clave del switch de siempre.
+// main is the key of the usual switch.
 const main = reading.Main
 
-// otrosSwitches: las claves que se conocen, por lo leído o porque su fuente ya mandó algo (aunque sea un error); en orden.
+// othersSwitches: the known keys, from what was read or because their source already sent something (even an error); sorted.
 func (s *Server) othersSwitches() []string {
 	r := slices.Collect(maps.Keys(s.LiveHub.Snapshot().Others))
 	for _, f := range s.LiveHub.Sources() {
@@ -27,7 +27,7 @@ func (s *Server) othersSwitches() []string {
 	return slices.Compact(r)
 }
 
-// claveSwitch: la pedida, o el principal si no se pide; una que no se conoce no existe y nunca cae en el principal.
+// switchKey: the one asked for, or the main one if none; an unknown key doesn't exist and never falls back to the main one.
 func (s *Server) switchKey(c *string) (string, error) {
 	if c == nil || *c == main {
 		return main, nil
@@ -35,33 +35,33 @@ func (s *Server) switchKey(c *string) (string, error) {
 	if slices.Contains(s.othersSwitches(), *c) {
 		return *c, nil
 	}
-	return "", fault.NotFound("No hay un switch «%s»", *c).T("error.switch.not_found", "key", *c)
+	return "", fault.NotFound("There is no switch “%s”", *c).T("error.switch.not_found", "key", *c)
 }
 
-// escribe: si el ejecutor escribe en ese switch (el principal, siempre).
+// writes: whether the executor writes to that switch (always the main one).
 func (s *Server) writes(keyName string) bool {
 	return keyName == main || slices.Contains(s.Actions.Write(), keyName)
 }
 
-// escribible: la clave pedida, si se le puede escribir.
+// writable: the key asked for, if it can be written to.
 func (s *Server) writable(c *string) (string, error) {
 	keyName, err := s.switchKey(c)
 	if err == nil && !s.writes(keyName) {
-		err = fault.Conflict("no_write_access", "El switch «%s» solo se lee: el ejecutor no lo tiene configurado para escribir", keyName).T("error.switch.no_write_access", "key", keyName)
+		err = fault.Conflict("no_write_access", "Switch “%s” is read-only: the executor is not set up to write to it", keyName).T("error.switch.no_write_access", "key", keyName)
 	}
 	return keyName, err
 }
 
-// soloAcciones: planes y simulacros todavía solo en el principal; en otro switch se niegan y nunca caen en él.
+// actionsOnly: plans and dry runs are still only on the main switch; on another switch they are refused and never fall back to it.
 func (s *Server) actionsOnly(c *string) error {
 	keyName, err := s.writable(c)
 	if err == nil && keyName != main {
-		err = fault.Conflict("actions_only", "En «%s» por ahora no hay planes de puerto: solo en el principal", keyName).T("error.switch.actions_only", "key", keyName)
+		err = fault.Conflict("actions_only", "On “%s” there are no port plans for now: only on the main switch", keyName).T("error.switch.actions_only", "key", keyName)
 	}
 	return err
 }
 
-// Switches: el principal primero (aunque no se haya leído), y los demás por clave.
+// Switches: the main one first (even if not read yet), then the others by key.
 func (s *Server) Switches(context.Context, api.SwitchesRequestObject) (api.SwitchesResponseObject, error) {
 	r := api.Switches200JSONResponse{}
 	for _, c := range append([]string{main}, s.othersSwitches()...) {
@@ -70,7 +70,7 @@ func (s *Server) Switches(context.Context, api.SwitchesRequestObject) (api.Switc
 	return r, nil
 }
 
-// resumenSwitch de una clave: su equipo es el del inventario con su dirección; su nombre, el de ese equipo o la clave.
+// switchSummary of a key: its device is the inventory one with its address; its name, that device's or the key.
 func (s *Server) switchSummary(c string) api.SwitchSummary {
 	d, wasRead := s.LiveHub.Snapshot().FromSwitch(c)
 	x := api.SwitchSummary{Key: c, Main: c == main, Source: reading.SwitchSource(c), Writes: s.writes(c), Name: c, Read: notZero(wasRead)}
@@ -80,7 +80,7 @@ func (s *Server) switchSummary(c string) api.SwitchSummary {
 		x.Ports = &n
 		device = s.deviceWith(d.Host)
 	}
-	if device == "" && c == main { // sin su dirección (una lectura sin clave): el switch del inventario, como siempre
+	if device == "" && c == main { // without its address (a reading without a key): the inventory's switch, as always
 		if e := s.Inventory.Snapshot().FromType("switch"); e != nil {
 			device = e.ID
 		}
@@ -94,11 +94,11 @@ func (s *Server) switchSummary(c string) api.SwitchSummary {
 	return x
 }
 
-// NombreSwitch con que se dice dónde está algo en un switch que no es el principal.
+// SwitchName used to say where something is on a switch other than the main one.
 func (s *Server) SwitchName(keyName string) string { return s.switchSummary(keyName).Name }
 
-// equipoCon esa dirección: el único en uso con esa IP fija en el inventario (un switch la tiene). No pasa por las series ni por lo que se
-// ve en la red: nombrar un switch es parte de decir dónde está una MAC.
+// deviceWith that address: the only in-use device with that fixed IP in the inventory (a switch has one). It doesn't go through the
+// series or what is seen on the network: naming a switch is part of saying where a MAC is.
 func (s *Server) deviceWith(ip string) string {
 	if ip == "" {
 		return ""

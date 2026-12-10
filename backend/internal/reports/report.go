@@ -16,10 +16,10 @@ const (
 	maxOutages = 50
 	maxPorts   = 10
 	maxDevices = 10
-	integerPct = 99 // de aquí para arriba, el mes está entero
+	integerPct = 99 // from here up, the month is complete
 )
 
-// Cobertura: qué tanto del mes se midió.
+// Coverage is how much of the month was measured.
 type Coverage struct {
 	Since  *time.Time  `json:"since"`
 	Until  *time.Time  `json:"until"`
@@ -28,7 +28,7 @@ type Coverage struct {
 	Texts  texts.Texts `json:"texts,omitempty"`
 }
 
-// Mes del que hay reporte.
+// Month is a month that has a report.
 type Month struct {
 	Month    string    `json:"month"`
 	Complete bool      `json:"complete"`
@@ -36,7 +36,7 @@ type Month struct {
 	Ini, End int64     `json:"-"`
 }
 
-// DiaReporte; nulo: no se midió.
+// ReportDay is one day of the report; nil: not measured.
 type ReportDay struct {
 	Date         string   `json:"date"`
 	Availability *float64 `json:"availability"`
@@ -46,21 +46,21 @@ type ReportDay struct {
 	KWh          *float64 `json:"kwh"`
 }
 
-// CaidaReporte de internet.
+// ReportOutage is an internet outage in the report.
 type ReportOutage struct {
 	Start   time.Time `json:"start"`
 	Minutes float64   `json:"minutes"`
 	From    string    `json:"from"`
 }
 
-// PuertoReporte: lo que movió.
+// ReportPort is how much traffic a port moved.
 type ReportPort struct {
 	Port string  `json:"port"`
 	Name *string `json:"name"`
 	GB   float64 `json:"gb"`
 }
 
-// EquipoReporte: cuántas veces se cayó.
+// ReportDevice is how many times a device went down.
 type ReportDevice struct {
 	Device  string `json:"device"`
 	Name    string `json:"name"`
@@ -68,7 +68,7 @@ type ReportDevice struct {
 	Minutes int    `json:"minutes"`
 }
 
-// Mensual: lo que sale del historial.
+// Monthly is what the monthly report takes from the history.
 type Monthly struct {
 	Days                                     []ReportDay
 	Internet                                 Period
@@ -78,17 +78,17 @@ type Monthly struct {
 	Download, Upload, KWh                    *float64
 	Ports                                    []ReportPort
 	Devices                                  []ReportDevice
-	Provider                                 bool // se midió si fallaba Proveedor
+	Provider                                 bool // whether a Provider failure was measured
 	CInternet, CUsage, CPorts, CKWh, CEvents Coverage
 }
 
-// mes de la zona de la casa.
+// month returns the bounds of the month in the home's time zone.
 func (b Base) month(t time.Time) (ini, end int64) {
 	a, m, _ := t.In(b.Timezone).Date()
 	return time.Date(a, m, 1, 0, 0, 0, 0, b.Timezone).Unix(), time.Date(a, m+1, 1, 0, 0, 0, 0, b.Timezone).Unix()
 }
 
-// Meses de los que hay datos, del más nuevo.
+// Months lists the months that have data, newest first.
 func (b Base) Months(ctx context.Context) ([]Month, error) {
 	h, err := b.S.HoursMetric(ctx, "net.internet", b.now()-series.LengthDays*series.Day, b.now()+1)
 	if err != nil {
@@ -120,17 +120,17 @@ func (b Base) coverage(m Month, since, until, measured int64, onlyDays int) Cove
 	says := func(s string, t texts.Text) { c.Reason, c.Texts = &s, texts.Texts{"reason": t} }
 	switch {
 	case onlyDays > 0 && m.Ini < b.now()-int64(onlyDays)*series.Day:
-		says(fmt.Sprintf("De eso solo se guardan %d días", onlyDays), texts.T("report.coverage.pruned", "n", onlyDays))
+		says(fmt.Sprintf("Only %d days of that are kept", onlyDays), texts.T("report.coverage.pruned", "n", onlyDays))
 	case c.Since == nil:
 		c.Pct = 0
-		says("No se midió en ese mes", texts.T("report.coverage.nothing"))
+		says("It was not measured that month", texts.T("report.coverage.nothing"))
 	case m.End > b.now():
-		says("El mes todavía no acaba", texts.T("report.coverage.in_progress"))
+		says("The month is not over yet", texts.T("report.coverage.in_progress"))
 	case c.Pct >= integerPct:
 	case since > m.Ini+3600:
-		says("No se medía desde el principio del mes", texts.T("report.coverage.before"))
+		says("It was not measured from the start of the month", texts.T("report.coverage.before"))
 	default:
-		says("Hubo ratos sin medir", texts.T("report.coverage.gaps"))
+		says("There were gaps without measurements", texts.T("report.coverage.gaps"))
 	}
 	return c
 }
@@ -147,7 +147,7 @@ func (b Base) fromHours(m Month, h []series.Hour) Coverage {
 	return b.coverage(m, since, until, seg, 0)
 }
 
-// Mensual de ese mes. nombre: cómo se llama un puerto; enPuerto: qué equipo está hoy solo en él.
+// Monthly builds the report of that month. name: what a port is called; inPort: which device is alone on it today.
 func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, inPort map[string]string) (r Monthly, err error) {
 	hours := map[string][]series.Hour{}
 	for _, k := range append([]string{"net.usage_download", "net.usage_upload", "sw.poe_w", "sw.cpu", "sw.temperature"}, providerKeys...) {
@@ -201,7 +201,7 @@ func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, in
 	for t := time.Unix(m.Ini, 0).In(b.Timezone); t.Unix() < m.End; t = t.AddDate(0, 0, 1) {
 		k := t.Format("2006-01-02")
 		x := ReportDay{Date: k, DownloadGb: from2(download, k), UploadGb: from2(upload, k), KWh: from2(watts, k)}
-		if a, there := byDay[k]; there && measured[k] { // solo con una caída importada no se sabe del resto del día
+		if a, there := byDay[k]; there && measured[k] { // an imported outage alone says nothing about the rest of the day
 			if p, there := a.period(k); there {
 				x.Availability, x.NoInternet = &p.Availability, &p.NoInternet
 				for c := range a.seg {
@@ -218,7 +218,7 @@ func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, in
 	r.Provider = total.seg["net.provider_outage"] > 0
 	r.Outages = []ReportOutage{}
 	for _, c := range outages {
-		if c.Start >= m.Ini && c.Start < m.End { // solo se guardan las que tuvieron al módem respondiendo
+		if c.Start >= m.Ini && c.Start < m.End { // only outages with the modem answering are kept
 			r.Outages = append(r.Outages, ReportOutage{time.Unix(c.Start, 0).UTC(), round(float64(c.End-c.Start)/60, 10), "provider"})
 		}
 	}
@@ -242,7 +242,7 @@ func (b Base) Monthly(ctx context.Context, m Month, name func(string) string, in
 	}
 	r.CInternet, r.CUsage, r.CKWh = b.fromHours(m, hours["net.internet"]), b.fromHours(m, hours["net.usage_download"]), b.fromHours(m, hours["sw.poe_w"])
 	r.CPorts = b.coverage(m, since, until, seg, series.RawDays)
-	r.CEvents = r.CInternet // lo que peor se midió: internet, o el switch por lo mejor que se le lee
+	r.CEvents = r.CInternet // whatever was measured worst: internet, or the switch by its best-read metric
 	sw := b.fromHours(m, hours["sw.poe_w"])
 	for _, k := range []string{"sw.cpu", "sw.temperature"} {
 		if c := b.fromHours(m, hours[k]); c.Pct > sw.Pct {
@@ -263,8 +263,8 @@ func pointer(s string) *string {
 	return &s
 }
 
-// caidasDeEquipos: los enlaces que cayeron, de puertos con un solo equipo, y los fijos que se fueron del Wi-Fi.
-// shortcut: un puerto se cuenta a quien hoy está en él; cambiarlo si los equipos se mueven seguido.
+// devicesOutages: links that went down on ports with a single device, and fixed devices that left the Wi-Fi.
+// shortcut: a port counts for whoever is on it today; change it if devices move often.
 func (b Base) devicesOutages(ctx context.Context, m Month, inPort map[string]string) ([]ReportDevice, error) {
 	ev, err := b.S.Events(ctx, series.EventsFilter{Since: m.Ini, Until: m.End - 1, Types: []string{"port", "connected", "disconnected"}, Ascending: true})
 	if err != nil {
@@ -278,7 +278,7 @@ func (b Base) devicesOutages(ctx context.Context, m Month, inPort map[string]str
 			delete(open, o)
 		}
 	}
-	owner := map[string]string{} // objeto → equipo
+	owner := map[string]string{} // object → device
 	for _, e := range ev {
 		id := inPort[e.Object]
 		if x := fixed[e.Object]; x != nil {
@@ -300,7 +300,7 @@ func (b Base) devicesOutages(ctx context.Context, m Month, inPort map[string]str
 			closes(id, e.Object, e.TS)
 		}
 	}
-	for o := range open { // sigue caído
+	for o := range open { // still down
 		closes(owner[o], o, min(m.End, b.now()))
 	}
 	r := []ReportDevice{}

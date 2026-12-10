@@ -21,7 +21,7 @@ func pngWithMetadata(t *testing.T) []byte {
 	if err := png.Encode(&b, img); err != nil {
 		t.Fatal(err)
 	}
-	// un trozo tEXt (metadatos) justo antes de IEND
+	// a tEXt chunk (metadata) right before IEND
 	d := b.Bytes()
 	end := bytes.LastIndex(d, []byte("IEND")) - 4
 	text := []byte("Comment\x00casa de prueba")
@@ -37,7 +37,7 @@ func (b *bench) background(floor string, d []byte) (int, string) {
 	return w.Code, code(w)
 }
 
-// 0.2, Pared: el fondo se reconoce por su contenido, se guarda saneado y se sirve con cabeceras que no dejan ejecutar nada.
+// 0.2, Wall: the background is recognized by its content, stored sanitized and served with headers that let nothing run.
 func TestBackgroundOfFloor(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -51,7 +51,7 @@ func TestBackgroundOfFloor(t *testing.T) {
 		t.Fatal(w.Code, w.Header())
 	}
 	if bytes.Contains(w.Body.Bytes(), []byte("casa de prueba")) {
-		t.Fatal("los metadatos se quitan")
+		t.Fatal("the metadata is removed")
 	}
 	if c, err := png.DecodeConfig(bytes.NewReader(w.Body.Bytes())); err != nil || c.Width != 40 {
 		t.Fatal(c, err)
@@ -74,7 +74,7 @@ func TestBackgroundOfFloor(t *testing.T) {
 	}
 	for _, bad := range []string{"script", "onload", "onclick", "foreignObject", "href", "javascript", "example.invalid", "<style", "alert"} {
 		if strings.Contains(s, bad) {
-			t.Errorf("el SVG guardado trae %q: %s", bad, s)
+			t.Errorf("the stored SVG carries %q: %s", bad, s)
 		}
 	}
 	for d, want := range map[string]string{"GIF89a....": "background_type", "\x89PNG\r\n\x1a\nroto": "background_unreadable", `<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg>&x;</svg>`: "background_unreadable"} {
@@ -83,7 +83,7 @@ func TestBackgroundOfFloor(t *testing.T) {
 		}
 	}
 	if c, k := b.background(p.Id, append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 2<<20)...)); c != 400 || k != "background_too_large" {
-		t.Error("más de 2 MB", c, k)
+		t.Error("over 2 MB", c, k)
 	}
 	if c, _ := b.background("no-hay", j.Bytes()); c != 404 {
 		t.Error(c)
@@ -103,11 +103,11 @@ func TestBackgroundOfFloor(t *testing.T) {
 	b.background(p.Id, j.Bytes())
 	b.good(req{method: "DELETE", rpath: prefix + "/home/floors/" + p.Id, role: "admin"}, nil)
 	if _, err := os.Stat(filepath.Join(b.data, "backgrounds", p.Id)); err == nil {
-		t.Fatal("al quitar el piso se va su fondo")
+		t.Fatal("removing the floor removes its background")
 	}
 }
 
-// Pisos por la API: crear, editar, importar; solo admin.
+// Floors through the API: create, edit, import; admin only.
 func TestFloorsByApi(t *testing.T) {
 	b := newBench(t)
 	b.fill()

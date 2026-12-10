@@ -1,4 +1,4 @@
-// Package agentefalso es un equipo SNMPv3 simulado para las pruebas: descubre, autentica, cifra, GET, GETBULK y SET.
+// Package fakeagent is a simulated SNMPv3 device for tests: discovery, authentication, encryption, GET, GETBULK and SET.
 package fakeagent
 
 import (
@@ -21,29 +21,29 @@ const (
 	engine = "\x80\x00\x00\x09\x03\x02\x00\x5e\x00\x00\x01"
 )
 
-// Agente guarda OID → int | string | IP.
+// Agent keeps OID → int | string | IP.
 type Agent struct {
 	Port uint16
 	mu   sync.Mutex
 	v    map[string]any
 	sets []Write
-	// se llama con el candado puesto; puede negar (error) o reaccionar cambiando v. mudo = aplica pero no contesta.
+	// called with the lock held; it may refuse (error) or react by changing v. mute = applies but does not answer.
 	onWrite func(v map[string]any, e Write) (mute bool, err error)
 	mute    bool
 	con     *net.UDPConn
 	g       *gosnmp.GoSNMP
 }
 
-// Escritura recibida.
+// Write received.
 type Write struct {
 	OID   string
 	Value any
 }
 
-// IP es un valor IpAddress.
+// IP is an IpAddress value.
 type IP string
 
-// Nuevo arranca el agente en 127.0.0.1 y lo apaga al terminar la prueba.
+// New starts the agent on 127.0.0.1 and stops it when the test ends.
 func New(t testing.TB, values map[string]any) *Agent {
 	t.Helper()
 	a, closeFn, err := Open(values)
@@ -54,7 +54,7 @@ func New(t testing.TB, values map[string]any) *Agent {
 	return a
 }
 
-// Abrir arranca el agente fuera de una prueba.
+// Open starts the agent outside a test.
 func Open(values map[string]any) (*Agent, func(), error) {
 	con, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -72,13 +72,13 @@ func Open(values map[string]any) (*Agent, func(), error) {
 	return a, func() { _ = con.Close(); <-end }, nil
 }
 
-// Poner cambia un valor.
+// Set changes a value.
 func (a *Agent) Set(oid string, v any) { a.mu.Lock(); a.v[oid] = v; a.mu.Unlock() }
 
-// Valor actual.
+// Value is the current value.
 func (a *Agent) Value(oid string) any { a.mu.Lock(); defer a.mu.Unlock(); return a.v[oid] }
 
-// Escrituras aceptadas, en orden.
+// Writes accepted, in order.
 func (a *Agent) Writes() []Write {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -104,18 +104,18 @@ func (a *Agent) pkg(p *gosnmp.SnmpPacket, typ gosnmp.PDUType, vars []gosnmp.Snmp
 	sp.AuthoritativeEngineBoots, sp.AuthoritativeEngineTime = 1, 1
 	r := &gosnmp.SnmpPacket{Version: gosnmp.Version3, MsgFlags: gosnmp.AuthPriv, SecurityModel: gosnmp.UserSecurityModel, SecurityParameters: sp,
 		ContextEngineID: engine, PDUType: typ, MsgID: p.MsgID, RequestID: p.RequestID, MsgMaxSize: 65507, Variables: vars, Logger: a.g.Logger}
-	_ = sp.InitPacket(r) // sal nueva por respuesta
+	_ = sp.InitPacket(r) // fresh salt per answer
 	return r
 }
 
 func (a *Agent) answer(b []byte) []byte {
-	p, err := a.g.UnmarshalTrap(b, false) // verifica firma y descifra
+	p, err := a.g.UnmarshalTrap(b, false) // checks the signature and decrypts
 	if err != nil || p == nil || p.MsgFlags&gosnmp.AuthPriv != gosnmp.AuthPriv {
 		sin := &gosnmp.GoSNMP{Version: gosnmp.Version3, SecurityModel: gosnmp.UserSecurityModel, Logger: a.g.Logger,
 			SecurityParameters: &gosnmp.UsmSecurityParameters{Logger: a.g.Logger}}
 		d, err := sin.UnmarshalTrap(b, false)
 		if err != nil || d == nil || d.MsgFlags&gosnmp.AuthNoPriv != 0 {
-			return nil // firma o usuario malos: silencio
+			return nil // bad signature or user: silence
 		}
 		r := a.pkg(d, gosnmp.Report, []gosnmp.SnmpPDU{{Name: ".1.3.6.1.6.3.15.1.1.4.0", Type: gosnmp.Counter32, Value: uint32(1)}})
 		r.MsgFlags = gosnmp.NoAuthNoPriv
@@ -213,12 +213,12 @@ func smaller(a, b string) bool {
 	return len(x) < len(y)
 }
 
-// Reaccionar fija qué pasa con cada escritura.
+// React sets what happens to each write.
 func (a *Agent) React(f func(v map[string]any, e Write) (mute bool, err error)) {
 	a.mu.Lock()
 	a.onWrite = f
 	a.mu.Unlock()
 }
 
-// Mudo deja de contestar (o vuelve a hacerlo) lecturas y escrituras.
+// Mute stops answering (or answers again) reads and writes.
 func (a *Agent) Mute(si bool) { a.mu.Lock(); a.mute = si; a.mu.Unlock() }

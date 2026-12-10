@@ -18,13 +18,13 @@ import (
 	"tonatiuh/backend/internal/rtsp"
 )
 
-// TopeProbar: lo más que tarda una prueba, todo junto.
+// TestLimit: the most a test takes, all together.
 const TestLimit = 10 * time.Second
 
-// PuertosProbar: a los que se habla al probar, además del que venga en el pedido.
+// TestPorts: the ports spoken to while testing, besides the one in the request.
 var TestPorts = []int{80, 443, 554, 8000, 8080}
 
-// Prueba de una cámara antes de darla de alta. La contraseña no se guarda.
+// Test of a camera before adding it. The password is not saved.
 type Test struct {
 	IP       string  `json:"ip"`
 	Type     string  `json:"type"` // onvif | rtsp
@@ -32,10 +32,10 @@ type Test struct {
 	Path     *string `json:"path,omitempty"`
 	Profile  *string `json:"profile,omitempty"`
 	User     string  `json:"user"`
-	Password string  `json:"password"` // texto, no registro.Secreto: tiene que llegar al recolector (ese se oculta al pasar a JSON)
+	Password string  `json:"password"` // text, not logging.Secret: it has to reach the collector (that type is hidden when marshalled to JSON)
 }
 
-// PerfilPrueba de una cámara ONVIF.
+// TestProfile of an ONVIF camera.
 type TestProfile struct {
 	Token  string `json:"token"`
 	Name   string `json:"name"`
@@ -44,7 +44,7 @@ type TestProfile struct {
 	Codec  string `json:"codec"`
 }
 
-// Resultado: Motivo es la clave de por qué no (camara.prueba.<motivo>); vacío si hay video.
+// Result: Reason is the key for why not (camera.test.<reason>); empty if there is video.
 type Result struct {
 	OK       bool          `json:"ok"`
 	Reason   string        `json:"reason"`
@@ -55,10 +55,10 @@ type Result struct {
 	Profiles []TestProfile `json:"profiles"`
 	Chosen   string        `json:"chosen"`
 	Codec    string        `json:"codec"`
-	Basic    bool          `json:"basic"` // pidió Basic: el usuario y la contraseña viajan sin cifrar por la LAN
+	Basic    bool          `json:"basic"` // it asked for Basic: the user and password travel unencrypted over the LAN
 }
 
-// Probar lee una vez lo mismo que se leería después: solo a ip y solo a esos puertos. Nunca regresa la URL ni la contraseña.
+// RunTest reads once what would be read later: only to ip and only to those ports. It never returns the URL or the password.
 func RunTest(ctx context.Context, p Test, ports []int) (r Result) {
 	ctx, end := context.WithTimeout(ctx, TestLimit)
 	defer end()
@@ -141,7 +141,7 @@ func portCmp(u *url.URL) string {
 	return map[string]string{"rtsp": "554", "rtsps": "322"}[u.Scheme]
 }
 
-// motivo: la clave de por qué no, sin nada de la cámara (ni su URL ni la contraseña).
+// reason: the key for why not, with nothing from the camera (neither its URL nor the password).
 func reason(err error) string {
 	switch {
 	case errors.Is(err, onvif.ErrCredential), errors.Is(err, rtsp.ErrCredential):
@@ -160,7 +160,7 @@ func reason(err error) string {
 	return "not_answering"
 }
 
-// ocultar: lo que dijo la cámara y trae la contraseña (una hostil puede repetirla) no sale; se cambia por «‹oculto›».
+// hide: what the camera said that carries the password (a hostile one may repeat it) doesn't go out; it is replaced with «‹hidden›».
 func (r *Result) hide(keyName string) {
 	if keyName == "" {
 		return

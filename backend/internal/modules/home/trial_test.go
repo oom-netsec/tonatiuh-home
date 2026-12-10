@@ -12,7 +12,7 @@ import (
 	"tonatiuh/backend/internal/onvif/fakeonvif"
 )
 
-// Probar una cámara antes de darla de alta: lee lo mismo que se leería, sin guardar nada; solo a los puertos permitidos.
+// Testing a camera before adding it: it reads what would be read, without saving anything; only to the allowed ports.
 func TestTestCamera(t *testing.T) {
 	video, _ := fakeRtsp(t, "viewer", "secreto-camara-prueba")
 	vh, vp, _ := net.SplitHostPort(video)
@@ -31,7 +31,7 @@ func TestTestCamera(t *testing.T) {
 	if r.OK || r.Reason != "credential" {
 		t.Fatalf("%+v", r)
 	}
-	r = RunTest(ctx, Test{IP: ip, Type: "onvif", Port: onvifP, User: "viewer", Password: "secreto-camara-prueba"}, []int{onvifP}) // su video, en un puerto no permitido
+	r = RunTest(ctx, Test{IP: ip, Type: "onvif", Port: onvifP, User: "viewer", Password: "secreto-camara-prueba"}, []int{onvifP}) // its video, on a port not allowed
 	if r.OK || r.Reason != "other_address" {
 		t.Fatalf("%+v", r)
 	}
@@ -40,7 +40,7 @@ func TestTestCamera(t *testing.T) {
 	if !r.OK || r.Codec != "H264" || r.Model != "" {
 		t.Fatalf("%+v", r)
 	}
-	r = RunTest(ctx, Test{IP: vh, Type: "rtsp", Port: 9, Path: &rpath, User: "viewer", Password: "x"}, ports) // puerto no permitido: no se intenta
+	r = RunTest(ctx, Test{IP: vh, Type: "rtsp", Port: 9, Path: &rpath, User: "viewer", Password: "x"}, ports) // port not allowed: not tried
 	if r.OK || r.Reason != "other_address" {
 		t.Fatalf("%+v", r)
 	}
@@ -49,7 +49,7 @@ func TestTestCamera(t *testing.T) {
 			t.Errorf("%q: %+v", bad, r)
 		}
 	}
-	// a lo más 10 s en total, aunque la cámara no conteste nunca
+	// at most 10 s in total, even if the camera never answers
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	defer l.Close()
 	_, mp, _ := net.SplitHostPort(l.Addr().String())
@@ -65,7 +65,7 @@ func TestTestCamera(t *testing.T) {
 	}
 }
 
-// La prueba viaja del núcleo al recolector en JSON: la contraseña tiene que llegar tal cual (un registro.Secreto llegaría oculto).
+// The test travels from the core to the collector as JSON: the password has to arrive as it is (a logging.Secret would arrive hidden).
 func TestTestCarriesPassword(t *testing.T) {
 	d, _ := json.Marshal(Test{IP: "192.0.2.1", Type: "onvif", User: "u", Password: "secreto-camara-prueba"})
 	var p Test
@@ -74,12 +74,12 @@ func TestTestCarriesPassword(t *testing.T) {
 	}
 }
 
-// Un aparato hostil que devuelve la contraseña en lo que dice de sí y en la URI: lo que contesta probar no la trae.
+// A hostile device that returns the password in what it says about itself and in the URI: what the test answers doesn't carry it.
 func TestTestAgainstHostileA(t *testing.T) {
 	const keyName = "secreto-camara-hostil"
 	cam := fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: keyName, Info: [4]string{keyName, "modelo " + keyName, keyName, keyName},
 		Profiles: []fakeonvif.Profile{{Token: keyName, Name: keyName, Codec: keyName, Width: 1, Height: 1}},
-		URI:      func(h, _ string) string { return "rtsp://lector:" + keyName + "@" + h + ":554/" + keyName }})
+		URI:      func(h, _ string) string { return "rtsp://viewer:" + keyName + "@" + h + ":554/" + keyName }})
 	ip, p, _ := strings.Cut(cam.Dir(), ":")
 	n, _ := strconv.Atoi(p)
 	r := RunTest(ctx, Test{IP: ip, Type: "onvif", Port: n, User: "viewer", Password: keyName}, []int{n, 554})
@@ -87,7 +87,7 @@ func TestTestAgainstHostileA(t *testing.T) {
 	if strings.Contains(string(d), keyName) {
 		t.Fatal(string(d))
 	}
-	if r.Reason != "other_address" || r.Vendor != "‹hidden›" { // la URI con usuario y contraseña no se acepta
+	if r.Reason != "other_address" || r.Vendor != "‹hidden›" { // a URI with user and password is not accepted
 		t.Fatalf("%+v", r)
 	}
 }

@@ -15,45 +15,63 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Lo que publica un agente (agentes.yaml), y lo que no se toma.
+// What an agent publishes (agents.yaml), and what isn't taken.
+const (
+	v1Message = `{"v":1,"enviado":"2026-12-02T18:00:00Z","cpu":12.5,"ram":41,"encendido_h":30.2,"discos":[{"nombre":"C:","pct":63,"libre_gb":180}],"servicios":[{"nombre":"sshd","activo":true}],"so":{"nombre":"Windows 11 Pro","version":"10.0.26100"},"parches":{"pendientes":2,"revisado":"2026-12-02T06:00:00Z"},"otro":1}`
+	v2Message = `{"v":2,"sent":"2026-12-02T18:00:00Z","cpu":12.5,"ram":41,"uptime_h":30.2,"disks":[{"name":"C:","pct":63,"free_gb":180}],"services":[{"name":"sshd","active":true}],"os":{"name":"Windows 11 Pro","version":"10.0.26100"},"patches":{"pending":2,"reviewed":"2026-12-02T06:00:00Z"},"other":1}`
+)
+
+// Protocol v2 (English, tonatiuh/agent/<user>/state) and v1 (Spanish, tonatiuh/agente/<user>/estado) read the same until 1.0.
 func TestReadAgent(t *testing.T) {
 	now := time.Date(2026, 12, 2, 18, 0, 0, 0, time.UTC)
-	d, err := readAgent([]byte(`{"v":1,"enviado":"2026-12-02T18:00:00Z","cpu":12.5,"ram":41,"encendido_h":30.2,"disks":[{"name":"C:","pct":63,"libre_gb":180}],"services":[{"name":"sshd","active":true}],"os":{"name":"Windows 11 Pro","version":"10.0.26100"},"patches":{"pendientes":2,"revisado":"2026-12-02T06:00:00Z"},"otro":1}`), now)
-	if err != nil || *d.CPU != 12.5 || *d.RAM != 41 || *d.OnH != 30.2 || len(d.Disks) != 1 || *d.Disks[0].Pct != 63 || len(d.Services) != 1 || !d.Services[0].Active ||
-		d.SO != "Windows 11 Pro 10.0.26100" || *d.Patches != 2 || d.ReviewedPatches == nil || d.ClockSuspect {
-		t.Fatalf("%+v %v", d, err)
-	}
-	for _, bad := range []string{``, `[]`, `{}`, `{"v":2}`, `{"cpu":1}`, `{"v":1,"cpu":"x"}`} {
-		if _, err := readAgent([]byte(bad), now); err == nil {
-			t.Error("se tomó:", bad)
+	for _, c := range []struct {
+		message string
+		v1      bool
+	}{{v2Message, false}, {v1Message, true}} {
+		d, err := readAgent([]byte(c.message), now, c.v1)
+		if err != nil || *d.CPU != 12.5 || *d.RAM != 41 || *d.OnH != 30.2 || len(d.Disks) != 1 || *d.Disks[0].Pct != 63 || len(d.Services) != 1 || !d.Services[0].Active ||
+			d.SO != "Windows 11 Pro 10.0.26100" || *d.Patches != 2 || d.ReviewedPatches == nil || d.ClockSuspect {
+			t.Fatalf("v1=%v: %+v %v", c.v1, d, err)
 		}
 	}
-	d, _ = readAgent([]byte(`{"v":1,"enviado":"2026-12-01T00:00:00Z","cpu":150,"ram":-1}`), now)
-	if d.CPU != nil || d.RAM != nil || !d.ClockSuspect { // fuera de rango no se sabe; su hora muy lejos de la del servidor se dice
+	// each protocol on its own topic: a v2 message on the v1 topic (or the other way round) is not taken
+	if _, err := readAgent([]byte(v2Message), now, true); err == nil {
+		t.Error("a v2 message on the v1 topic")
+	}
+	if _, err := readAgent([]byte(v1Message), now, false); err == nil {
+		t.Error("a v1 message on the v2 topic")
+	}
+	for _, bad := range []string{``, `[]`, `{}`, `{"v":3}`, `{"cpu":1}`, `{"v":2,"cpu":"x"}`} {
+		if _, err := readAgent([]byte(bad), now, false); err == nil {
+			t.Error("taken:", bad)
+		}
+	}
+	d, _ := readAgent([]byte(`{"v":2,"sent":"2026-12-01T00:00:00Z","cpu":150,"ram":-1}`), now, false)
+	if d.CPU != nil || d.RAM != nil || !d.ClockSuspect { // out of range is unknown; its clock far from the server's is reported
 		t.Fatalf("%+v", d)
 	}
 	var many []string
 	for i := range 40 {
 		many = append(many, fmt.Sprintf(`{"name":"s%d","active":true}`, i))
 	}
-	d, _ = readAgent([]byte(`{"v":1,"services":[`+strings.Join(many, ",")+`]}`), now)
+	d, _ = readAgent([]byte(`{"v":2,"services":[`+strings.Join(many, ",")+`]}`), now, false)
 	if len(d.Services) != 32 {
 		t.Error(len(d.Services))
 	}
 }
 
-// El módulo: solo los agentes que el núcleo conoce, un mensaje cada 30 s por agente, nada de más de 16 KB; lo tirado se cuenta.
+// The module: only the agents the core knows, one message every 30 s per agent, nothing over 16 KB; what is dropped is counted.
 func TestAgentsByMqtt(t *testing.T) {
 	const yo, other = "agente-0197a00000007000800000000000a1b2", "agente-0197a00000007000800000000000ffff"
 	b := &fakebroker.Broker{OnSubscribe: func(_ *fakebroker.Broker, c net.Conn, topic string) {
 		if topic != "tonatiuh/agent/+/state" {
 			return
 		}
-		fakebroker.PublishRetained(c, "tonatiuh/agent/"+yo+"/state", `{"v":1,"cpu":50}`) // viejo: se tira
-		fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":1,"cpu":10}`)
-		fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":1,"cpu":99}`)   // antes de 30 s: se tira
-		fakebroker.Publish(c, "tonatiuh/agent/"+other+"/state", `{"v":1,"cpu":5}`) // no es de nadie
-		fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":1,"x":"`+strings.Repeat("a", 17<<10)+`"}`)
+		fakebroker.PublishRetained(c, "tonatiuh/agent/"+yo+"/state", `{"v":2,"cpu":50}`) // old: dropped
+		fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":2,"cpu":10}`)
+		fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":2,"cpu":99}`)   // before 30 s: dropped
+		fakebroker.Publish(c, "tonatiuh/agent/"+other+"/state", `{"v":2,"cpu":5}`) // belongs to nobody
+		fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":2,"x":"`+strings.Repeat("a", 17<<10)+`"}`)
 	}}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -84,12 +102,15 @@ func TestAgentsByMqtt(t *testing.T) {
 	}
 }
 
-// correr un rato el módulo con un solo agente y lo que el broker le manda al suscribirse; devuelve lo último que entregó.
+// run the module for a while with a single agent and what the broker sends it on subscribing; returns the last thing it delivered.
 func runAgent(t *testing.T, order reading.OrderAgent, message string) reading.AgentData {
 	t.Helper()
 	b := &fakebroker.Broker{OnSubscribe: func(_ *fakebroker.Broker, c net.Conn, topic string) {
-		if topic == "tonatiuh/agent/+/state" {
+		if topic == "tonatiuh/agent/+/state" && strings.Contains(message, `"v":2`) {
 			fakebroker.Publish(c, "tonatiuh/agent/"+order.User+"/state", message)
+		}
+		if topic == "tonatiuh/agente/+/estado" && !strings.Contains(message, `"v":2`) { // an agent still on v1
+			fakebroker.Publish(c, "tonatiuh/agente/"+order.User+"/estado", message)
 		}
 	}}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -119,8 +140,8 @@ func runAgent(t *testing.T, order reading.OrderAgent, message string) reading.Ag
 	return last[0]
 }
 
-// Nada se decide con el reloj del agente. Uno con la hora una hora atrasada, después del acuse de su
-// credencial, cuenta con la hora del servidor y el aviso de hora rara.
+// Nothing is decided with the agent's clock. One with its clock an hour behind, after its credential is
+// acknowledged, counts with the server's time and the clock-suspect warning.
 func TestAgentWithLateClockAccount(t *testing.T) {
 	const yo = "agente-0197a00000007000800000000000a1b2"
 	late := time.Now().UTC().Add(-time.Hour)
@@ -131,8 +152,8 @@ func TestAgentWithLateClockAccount(t *testing.T) {
 	}
 }
 
-// Entre el alta y el acuse del host (mosquitto todavía no aplica la credencial), lo que llegue de ese
-// usuario se tira y se cuenta: puede ser del revocado, o su retenido de antes de la baja llegado sin marca.
+// Between the enrollment and the host's acknowledgement (mosquitto doesn't apply the credential yet), what arrives from that
+// user is dropped and counted: it may be from the revoked one, or its retained message from before the removal arriving unflagged.
 func TestBetweenEnrollAndAckDrops(t *testing.T) {
 	const yo = "agente-0197a00000007000800000000000a1b2"
 	d := runAgent(t, reading.OrderAgent{User: yo, Device: "0197a000-0000-7000-8000-00000000a1b2", Pending: true}, `{"v":1,"cpu":77}`)
@@ -141,13 +162,13 @@ func TestBetweenEnrollAndAckDrops(t *testing.T) {
 	}
 }
 
-// Lo que el recolector ya tenía de un usuario no se reentrega mientras su credencial (una alta nueva) está pendiente.
+// What the collector already had from a user isn't delivered again while their credential (a new enrollment) is pending.
 func TestPendingNotRedelivers(t *testing.T) {
 	const yo = "agente-0197a00000007000800000000000a1b2"
 	var calls atomic.Int32
 	b := &fakebroker.Broker{OnSubscribe: func(_ *fakebroker.Broker, c net.Conn, topic string) {
 		if topic == "tonatiuh/agent/+/state" {
-			fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":1,"cpu":77}`)
+			fakebroker.Publish(c, "tonatiuh/agent/"+yo+"/state", `{"v":2,"cpu":77}`)
 		}
 	}}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -161,7 +182,7 @@ func TestPendingNotRedelivers(t *testing.T) {
 	var mu sync.Mutex
 	var last []reading.AgentData
 	m := Agents{MQTT: mqtt.Options{Dir: l.Addr().String(), User: "u", Password: "p"}, Now: time.Now}
-	orders := func() reading.Orders { // al recibir, vigente; al entregar, ya dieron de alta otra y está pendiente
+	orders := func() reading.Orders { // on receipt, current; on delivery, another one was enrolled and is pending
 		o := reading.OrderAgent{User: yo, Device: "0197a000-0000-7000-8000-00000000a1b2", Since: time.Now().Add(-time.Minute)}
 		if calls.Add(1) > 1 {
 			o = reading.OrderAgent{User: yo, Device: o.Device, Pending: true}
@@ -179,6 +200,6 @@ func TestPendingNotRedelivers(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	if calls.Load() < 2 || len(last) != 1 || last[0].CPU != nil || !last[0].Read.IsZero() {
-		t.Fatalf("reentregó lo de antes: %d %+v", calls.Load(), last)
+		t.Fatalf("delivered the old data again: %d %+v", calls.Load(), last)
 	}
 }

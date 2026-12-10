@@ -35,7 +35,7 @@ func (s *Server) ListDevices(ctx context.Context, q api.ListDevicesRequestObject
 	var l []*inventory.Device
 	for _, e := range s.Inventory.Snapshot().Devices {
 		if (q.Params.Type != nil && e.Type != *q.Params.Type) || (q.Params.Stage != nil && e.Stage != *q.Params.Stage) || (q.Params.Stage == nil && e.Stage == inventory.Retired) {
-			continue // los retirados salen solo si se piden
+			continue // retired ones only show when asked for
 		}
 		if searches != "" && !strings.Contains(strings.ToLower(e.Name+" "+e.Model+" "+e.Owner+" "+strings.Join(e.MACs(), " ")+" "+s.LiveHub.IPOf(e)+s.fromToken(e, role)), searches) {
 			continue
@@ -60,7 +60,7 @@ func (s *Server) find(id string) (*inventory.Device, error) {
 	if e := s.Inventory.Snapshot().Device(id); e != nil {
 		return e, nil
 	}
-	return nil, fault.NotFound("Ese equipo no existe").T("error.device.not_found")
+	return nil, fault.NotFound("That device doesn't exist").T("error.device.not_found")
 }
 
 func (s *Server) Device(ctx context.Context, q api.DeviceRequestObject) (api.DeviceResponseObject, error) {
@@ -85,7 +85,7 @@ func (s *Server) EditDevice(ctx context.Context, q api.EditDeviceRequestObject) 
 		x := newer(*q.Body.Changes, s.interfaces(ctx, "changes", "interfaces"))
 		n = &x
 	}
-	if q.Params.XPin != nil { // Con PIN bueno, cambiar IP, MAC o flujo no quita la contraseña de video; uno malo no cambia nada
+	if q.Params.XPin != nil { // With a good PIN, changing IP, MAC or stream keeps the video password; a bad one changes nothing
 		p := de(ctx)
 		if err := s.Actions.PIN(ctx, *q.Params.XPin, p.ses.User, p.ip, "editDevice", "/devices/"+q.Device); err != nil {
 			return nil, err
@@ -96,7 +96,7 @@ func (s *Server) EditDevice(ctx context.Context, q api.EditDeviceRequestObject) 
 	}
 	e, err := s.Inventory.Edit(ctx, s.actor(ctx), q.Device, q.Body.Revision, n)
 	if err != nil {
-		if f := fault.From(err); f != nil && f.Code == "revision" { // para que se vea la diferencia
+		if f := fault.From(err); f != nil && f.Code == "revision" { // so the difference can be seen
 			if x := s.Inventory.Snapshot().Device(q.Device); x != nil {
 				return nil, f.Con(map[string]any{"current": s.device(ctx, x)})
 			}
@@ -151,10 +151,10 @@ func (s *Server) SetSecret(ctx context.Context, q api.SetSecretRequestObject) (a
 		return nil, err
 	}
 	if len(e.Streams) == 0 {
-		return nil, fault.Conflict("no_video", "Ese equipo no tiene video").T("error.device.no_video")
+		return nil, fault.Conflict("no_video", "That device has no video").T("error.device.no_video")
 	}
 	if q.Body.User == "" || q.Body.Password == "" || len(q.Body.User) > 64 || len(q.Body.Password) > 128 {
-		return nil, fault.Invalid("secret", "Usuario hasta 64 y contraseña hasta 128 caracteres").T("error.device.secret")
+		return nil, fault.Invalid("secret", "User up to 64 characters and password up to 128").T("error.device.secret")
 	}
 	if err := s.Collector.Request(ctx, "PUT", "/cameras/"+e.ID+"/secret", home.Credential{User: q.Body.User, Password: q.Body.Password}, nil); err != nil {
 		return nil, noCollector(err)
@@ -164,7 +164,7 @@ func (s *Server) SetSecret(ctx context.Context, q api.SetSecretRequestObject) (a
 
 func noCollector(err error) error {
 	if f := fault.From(err); f == nil || strings.HasPrefix(f.Code, "signature") {
-		return fault.NotAvailable("collector", "El recolector no contesta").T("error.collector.not_answering")
+		return fault.NotAvailable("collector", "The collector isn't responding").T("error.collector.not_answering")
 	}
 	return err
 }
@@ -197,8 +197,8 @@ func (s *Server) Revisions(ctx context.Context, q api.RevisionsRequestObject) (a
 	if err != nil {
 		return nil, err
 	}
-	if len(l) == 0 && n == 0 { // un equipo borrado conserva las suyas
-		return nil, fault.NotFound("Ese equipo no existe").T("error.device.not_found")
+	if len(l) == 0 && n == 0 { // a deleted device keeps its own
+		return nil, fault.NotFound("That device doesn't exist").T("error.device.not_found")
 	}
 	r := api.Revisions200JSONResponse{Data: []api.Revision{}}
 	for i, x := range l {
@@ -225,9 +225,9 @@ func (s *Server) Undo(ctx context.Context, q api.UndoRequestObject) (api.UndoRes
 	return api.Undo200JSONResponse(x), err
 }
 
-// ── por aprobar y reemplazo ─────────────────────────────────────────────────
+// ── pending and replacement ─────────────────────────────────────────────────
 
-// porAprobar: MAC vistas en 30 días que no son de ningún equipo vigente.
+// pending: MACs seen in the last 30 days that belong to no current device.
 func (s *Server) pending() []series.Seen {
 	inv, cut := s.Inventory.Snapshot(), s.c.Now().Unix()-daysByApprove*series.Day
 	r := []series.Seen{}
@@ -240,7 +240,7 @@ func (s *Server) pending() []series.Seen {
 	return r
 }
 
-// macCambiadas: una MAC privada sin equipo, en la IP fija de uno que ya no se ve con la suya, es ese equipo con MAC nueva. Se ofrece; no se aplica sola.
+// changedMac: a private MAC with no device, on the fixed IP of one no longer seen with its own, is that device with a new MAC. It is offered, never applied on its own.
 func (s *Server) changedMac() map[string]*inventory.Device {
 	r, inv, seen := map[string]*inventory.Device{}, s.Inventory.Snapshot(), s.Series.SeenAll()
 	for _, v := range s.pending() {
@@ -258,18 +258,18 @@ func (s *Server) changedMac() map[string]*inventory.Device {
 
 const minTen = 600
 
-// direccionesRaras para Salud: en otra IP que la suya, o con otra MAC.
+// oddAddresses for Health: at an IP other than its own, or with another MAC.
 func (s *Server) oddAddresses() (l []reports.Finding) {
 	f := s.LiveHub.Snapshot()
 	for _, e := range s.Inventory.Snapshot().Current() {
 		if ip, must := f.OtherIP(e); ip != "" {
-			l = append(l, reports.Finding{Level: "review", Rule: "different_ip", Object: e.Name, Device: &e.ID, What: "Se ve en otra IP: " + ip + "; debe tener " + must, Review: "La reserva del módem o la IP puesta en el equipo. Se sigue vigilando la que debe tener",
+			l = append(l, reports.Finding{Level: "review", Rule: "different_ip", Object: e.Name, Device: &e.ID, What: "Seen at a different IP: " + ip + "; it should be " + must, Review: "The modem's reservation or the IP set on the device. The expected one is still monitored",
 				Texts: texts.Texts{"what": texts.T("finding.different_ip.what", "ip", ip, "must", must), "review": texts.T("finding.different_ip.review")}})
 		}
 	}
 	m := s.changedMac()
 	for _, k := range slices.Sorted(maps.Keys(m)) {
-		l = append(l, reports.Finding{Level: "review", Rule: "mac_changed", Object: m[k].Name, Device: &m[k].ID, What: "Parece que cambió de MAC: " + k + " (privada) usa su IP " + m[k].FixedIP(), Review: "Si es el mismo aparato, pon esa MAC en su ficha o desactiva la MAC privada en él",
+		l = append(l, reports.Finding{Level: "review", Rule: "mac_changed", Object: m[k].Name, Device: &m[k].ID, What: "Its MAC seems to have changed: " + k + " (private) is using its IP, " + m[k].FixedIP(), Review: "If it's the same device, assign it that MAC or turn off its private address",
 			Texts: texts.Texts{"what": texts.T("finding.mac_changed.what", "mac", k, "ip", m[k].FixedIP()), "review": texts.T("finding.mac_changed.review")}})
 	}
 	return l
@@ -277,7 +277,7 @@ func (s *Server) oddAddresses() (l []reports.Finding) {
 
 func (s *Server) ListPending(context.Context, api.ListPendingRequestObject) (api.ListPendingResponseObject, error) {
 	if s.readNothing() {
-		return nil, noData("de la red", "error.no_data.network")
+		return nil, noData("from the network", "error.no_data.network")
 	}
 	r := api.ListPending200JSONResponse{}
 	changed := s.changedMac()
@@ -296,7 +296,7 @@ func (s *Server) Approve(ctx context.Context, q api.ApproveRequestObject) (api.A
 	return api.Approve204Response{}, s.Inventory.Approve(ctx, s.actor(ctx), q.Body.Macs, s.seen)
 }
 
-// AprobarTodos (0.1): lo pendiente, de maxAprobar en maxAprobar, cada uno con su nombre sugerido.
+// ApproveAll (0.1): everything pending, MaxApprove at a time, each with its suggested name.
 func (s *Server) ApproveAll(ctx context.Context, _ api.ApproveAllRequestObject) (api.ApproveAllResponseObject, error) {
 	var macs []string
 	for _, v := range s.pending() {
@@ -325,7 +325,7 @@ func (s *Server) ReplacementPlan(_ context.Context, q api.ReplacementPlanRequest
 	}
 	n, there := s.seen(q.Params.Mac)
 	if !there {
-		return nil, fault.Invalid("mac", "%s no se ha visto en la red", q.Params.Mac).T("error.device.not_seen", "mac", q.Params.Mac)
+		return nil, fault.Invalid("mac", "%s hasn't been seen on the network", q.Params.Mac).T("error.device.not_seen", "mac", q.Params.Mac)
 	}
 	p := api.Plan{Name: e.Name, Inherits: []string{"name", "type", "notes", "monitoring"}, Steps: []string{}}
 	tt := texts.Texts{"inherits.0": texts.T("plan.inherits.name"), "inherits.1": texts.T("plan.inherits.type"), "inherits.2": texts.T("plan.inherits.notes"), "inherits.3": texts.T("plan.inherits.monitoring")}
@@ -341,15 +341,15 @@ func (s *Server) ReplacementPlan(_ context.Context, q api.ReplacementPlanRequest
 			p.Steps = append(p.Steps, t)
 		}
 	}
-	if ip := s.LiveHub.IPOf(e); ip != "" && !strings.HasPrefix(ip, "169.254.") { // esa se la inventa el equipo cuando no hay DHCP
-		step(true, "Si "+ip+" está reservada en el módem, cambia la reserva a la MAC "+n.MAC+"; si es fija en el equipo, ponla en el nuevo.", texts.T("plan.step.ip", "ip", ip, "mac", n.MAC))
+	if ip := s.LiveHub.IPOf(e); ip != "" && !strings.HasPrefix(ip, "169.254.") { // the device makes that one up when there is no DHCP
+		step(true, "If "+ip+" is reserved on the modem, move the reservation to MAC "+n.MAC+"; if it's static on the device, set it on the new one.", texts.T("plan.step.ip", "ip", ip, "mac", n.MAC))
 	}
 	vs := s.Series.SeenAll()
 	for _, m := range e.MACs() {
 		if v, there := s.seen(m); there && v.Where != n.Where {
 			va, nd := s.rawWhere(m, v.Where, vs[m].Last), s.rawWhere(n.MAC, n.Where, vs[n.MAC].Last)
 			a, z := s.tWhere(va)["where"], s.tWhere(nd)["where"]
-			if t := "El anterior estaba en " + va + " y el nuevo está en " + nd + ": revisa que sea el lugar correcto."; a.Key != "" && z.Key != "" {
+			if t := "The old one was on " + va + " and the new one is on " + nd + ": make sure that's the right place."; a.Key != "" && z.Key != "" {
 				step(true, t, texts.T("plan.step.different_location", "before", a, "now", z))
 			} else {
 				p.Steps = append(p.Steps, t)
@@ -357,13 +357,13 @@ func (s *Server) ReplacementPlan(_ context.Context, q api.ReplacementPlanRequest
 			break
 		}
 	}
-	inherits(e.Location != nil, "lugar en el plano", texts.T("plan.inherits.location"))
-	step(e.Location != nil, "Hereda su lugar en el plano: que quede instalado en el mismo sitio.", texts.T("plan.step.location"))
+	inherits(e.Location != nil, "location on the floor plan", texts.T("plan.inherits.location"))
+	step(e.Location != nil, "It inherits the location on the floor plan: make sure it's installed in the same spot.", texts.T("plan.step.location"))
 	inherits(e.NetworkRole.Presence, "presence", texts.T("plan.inherits.presence"))
 	inherits(len(e.Streams) > 0, "video", texts.T("plan.inherits.video"))
-	step(len(e.Streams) > 0, "Vuelve a poner la contraseña de la cámara: la anterior era del otro aparato.", texts.T("plan.step.video"))
-	inherits(slices.ContainsFunc(f.Links, func(x inventory.Link) bool { return x.A.Device == e.ID || x.B.Device == e.ID }), "enlaces y sitio en el diagrama", texts.T("plan.inherits.links"))
-	step(reading.PrivateMAC(n.MAC), "El nuevo usa MAC privada: desactívala en el equipo o su nombre se perderá cuando cambie.", texts.T("plan.step.private_mac"))
+	step(len(e.Streams) > 0, "Set the camera password again: the previous one belonged to the other device.", texts.T("plan.step.video"))
+	inherits(slices.ContainsFunc(f.Links, func(x inventory.Link) bool { return x.A.Device == e.ID || x.B.Device == e.ID }), "links and position on the diagram", texts.T("plan.inherits.links"))
+	step(reading.PrivateMAC(n.MAC), "The new one uses a private MAC: turn that off on the device, or it'll lose its name when the MAC changes.", texts.T("plan.step.private_mac"))
 	p.Texts = inAPI(tt)
 	return api.ReplacementPlan200JSONResponse(p), nil
 }
@@ -384,13 +384,13 @@ func (s *Server) Guides(_ context.Context, q api.GuidesRequestObject) (api.Guide
 	return api.Guides200JSONResponse(s.guides[string(o(q.Params.Language, "en"))]), nil
 }
 
-// ── aparatos ────────────────────────────────────────────────────────────────
+// ── devices ─────────────────────────────────────────────────────────────────
 
 func (s *Server) fromType(typ, name, keyName string) (*inventory.Device, error) {
 	if e := s.Inventory.Snapshot().FromType(typ); e != nil {
 		return e, nil
 	}
-	return nil, fault.NotFound("No hay %s en el inventario", name).T(keyName)
+	return nil, fault.NotFound("There is no %s in the inventory", name).T(keyName)
 }
 
 func (s *Server) Bambu(context.Context, api.BambuRequestObject) (api.BambuResponseObject, error) {
@@ -401,9 +401,9 @@ func (s *Server) Bambu(context.Context, api.BambuRequestObject) (api.BambuRespon
 	return api.Bambu200JSONResponse(r), nil
 }
 
-// bambu: el equipo y lo último leído. EnLinea exige además que la fuente siga viva.
+// bambu: the device and the last reading. Online also requires the source to still be alive.
 func (s *Server) bambu() (e *inventory.Device, d reading.BambuData, rejected bool, err error) {
-	if e, err = s.fromType("printer3d", "impresora 3D", "error.device.no_printer3d"); err != nil {
+	if e, err = s.fromType("printer3d", "3D printer", "error.device.no_printer3d"); err != nil {
 		return nil, d, false, err
 	}
 	for _, f := range s.LiveHub.Sources() {
@@ -419,10 +419,10 @@ func (s *Server) bambu() (e *inventory.Device, d reading.BambuData, rejected boo
 	if rejected {
 		return nil, d, true, fault.NotAvailable("no_data", "%v", bambu.ErrRejected).T("error.bambu.rejected")
 	}
-	return nil, d, false, noData("de la impresora 3D", "error.no_data.printer3d")
+	return nil, d, false, noData("from the 3D printer", "error.no_data.printer3d")
 }
 
-// BambuAhora en la forma del contrato (también sale por el flujo en vivo).
+// BambuNow in the contract's shape (it also goes out on the live stream).
 func (s *Server) BambuNow() (api.Bambu, error) {
 	e, d, rejected, err := s.bambu()
 	if err != nil {
@@ -447,7 +447,7 @@ func (s *Server) BambuCover(ctx context.Context, _ api.BambuCoverRequestObject) 
 		return nil, err
 	}
 	if !d.Cover {
-		return nil, fault.NotFound("Lo que imprime no tiene portada").T("error.bambu.no_cover")
+		return nil, fault.NotFound("This print has no preview").T("error.bambu.no_cover")
 	}
 	ctx, end := context.WithTimeout(ctx, 30*time.Second)
 	defer end()
@@ -458,14 +458,14 @@ func (s *Server) BambuCover(ctx context.Context, _ api.BambuCoverRequestObject) 
 	return api.BambuCover200ImagepngResponse{Body: bytes.NewReader(img), ContentLength: int64(len(img))}, nil
 }
 
-// LuzBambu va por el ejecutor, como todo cambio; sin PIN (§7), solo admin.
+// BambuLight goes through the executor, like every change; no PIN (§7), admin only.
 func (s *Server) BambuLight(ctx context.Context, q api.BambuLightRequestObject) (api.BambuLightResponseObject, error) {
 	e, d, _, err := s.bambu()
 	if err != nil {
 		return nil, err
 	}
 	if !d.Online {
-		return nil, fault.Conflict("disconnected", "La impresora 3D está desconectada").T("error.bambu.disconnected")
+		return nil, fault.Conflict("disconnected", "The 3D printer is offline").T("error.bambu.disconnected")
 	}
 	p := de(ctx)
 	return api.BambuLight204Response{}, s.Actions.Light(ctx, q.Body.On, d.Light, p.ses.User, p.ip, e.ID, e.Name)
@@ -478,9 +478,9 @@ func (s *Server) Printer(context.Context, api.PrinterRequestObject) (api.Printer
 	}
 	d := s.LiveHub.Snapshot().Printer
 	if d == nil {
-		return nil, noData("de la impresora", "error.no_data.printer")
+		return nil, noData("from the printer", "error.no_data.printer")
 	}
-	// en línea = contesta; detenida o sin papel es otra cosa (eso va en su estado)
+	// online = it answers; stopped or out of paper is something else (that goes in its state)
 	sources := map[string]string{}
 	for _, f := range s.LiveHub.Sources() {
 		sources[f.ID] = f.State
@@ -496,7 +496,7 @@ func (s *Server) Computers(context.Context, api.ComputersRequestObject) (api.Com
 	r, f := api.Computers200JSONResponse{}, s.LiveHub.Snapshot()
 	for _, e := range s.Inventory.Snapshot().Current() {
 		_, withAgent := f.Agents[e.ID]
-		if !withAgent && e.Rule() != "computer" && (e.NetworkRole.Rule != nil || e.Type != "computer") { // el alta de la interfaz no pone regla
+		if !withAgent && e.Rule() != "computer" && (e.NetworkRole.Rule != nil || e.Type != "computer") { // enrolling from the UI sets no rule
 			continue
 		}
 		x := api.Computer{Device: uid(e.ID)}
@@ -511,7 +511,7 @@ func (s *Server) Computers(context.Context, api.ComputersRequestObject) (api.Com
 			}
 			x.Disks = &disks
 		}
-		if d, there := f.Agent(e); there { // lo del agente va sobre lo de la PC por MQTT
+		if d, there := f.Agent(e); there { // the agent's data goes over the PC's MQTT data
 			x.Cpu, x.Ram, x.UptimeH, x.Read, x.Patches, x.PatchesCheckedAt = f32(d.CPU), f32(d.RAM), f32(d.OnH), notZero(d.Read), d.Patches, d.ReviewedPatches
 			if d.SO != "" {
 				x.Os = &d.SO
@@ -542,17 +542,17 @@ func (s *Server) Computers(context.Context, api.ComputersRequestObject) (api.Com
 		}
 		r = append(r, x)
 	}
-	return r, nil // una que no ha reportado va con todo nulo: `leido` nulo es «sin reportar»
+	return r, nil // one that hasn't reported goes with everything null: a null `read` means "not reported"
 }
 
-// RouterTplink: sus clientes son las MAC que el switch aprendió por su puerto, sin contarlo a él.
+// RouterTplink: its clients are the MACs the switch learned on its port, not counting the router itself.
 func (s *Server) RouterTplink(context.Context, api.RouterTplinkRequestObject) (api.RouterTplinkResponseObject, error) {
 	e, err := s.fromType("router", "router", "error.device.no_router")
 	if err != nil {
 		return nil, err
 	}
 	if s.LiveHub.Snapshot().Switch == nil {
-		return nil, noData("del switch", "error.no_data.switch")
+		return nil, noData("from the switch", "error.no_data.switch")
 	}
 	state, _ := s.LiveHub.State(e.ID)
 	r := api.RouterTplink200JSONResponse{Device: uid(e.ID), Online: state == "ok" || state == "warning"}
@@ -573,7 +573,7 @@ func (s *Server) RouterTplink(context.Context, api.RouterTplinkRequestObject) (a
 	return r, nil
 }
 
-// historia de unas MAC en la forma del contrato. Vacía, con primera y última nulas, si nunca se han visto.
+// history of some MACs in the contract's shape. Empty, with null first and last, if they have never been seen.
 func (s *Server) history(ctx context.Context, macs []string, days *int) (api.Record, error) {
 	r := api.Record{Days: o(days, 7)}
 	x, err := s.statusReport().Record(ctx, macs, r.Days)
@@ -610,7 +610,7 @@ func (s *Server) Record(ctx context.Context, q api.RecordRequestObject) (api.Rec
 func (s *Server) MacRecord(ctx context.Context, q api.MacRecordRequestObject) (api.MacRecordResponseObject, error) {
 	r, err := s.history(ctx, []string{q.Mac}, q.Params.Days)
 	if err == nil && r.First == nil {
-		err = fault.NotFound("Eso nunca se ha visto en la red").T("error.device.never_seen")
+		err = fault.NotFound("That has never been seen on the network").T("error.device.never_seen")
 	}
 	if err != nil {
 		return nil, err

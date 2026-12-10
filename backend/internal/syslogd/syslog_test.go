@@ -24,7 +24,7 @@ func TestParse(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 	if _, ok := Parse([]byte("<191>debug"), "", "x", t0); ok {
-		t.Fatal("guardó debug")
+		t.Fatal("stored debug")
 	}
 	for _, d := range []string{"", "<", "<>", "<999>x", "<-1>x", "sin pri", "\xff\xfe", strings.Repeat("a", 9000)} {
 		m, ok := Parse([]byte(d), "", "x", t0)
@@ -67,7 +67,7 @@ func TestReceiverOnlySenders(t *testing.T) {
 	o := reading.Orders{Senders: []reading.Sender{{IP: "127.0.0.1", Name: "switch"}}}
 	d, _ := receive(t, o, func() time.Time { return today }, func(c net.Conn) {
 		for range 400 {
-			fmt.Fprint(c, "<189>%LINK-3-UPDOWN: Interface GigabitEthernet0/5, changed state to up") // CONFIG_I no cuenta en el cupo
+			fmt.Fprint(c, "<189>%LINK-3-UPDOWN: Interface GigabitEthernet0/5, changed state to up") // CONFIG_I does not count in the quota
 		}
 	})
 	b, err := os.ReadFile(filepath.Join(d, "switch/2026-11/2026-11-20.jsonl"))
@@ -81,7 +81,7 @@ func TestReceiverOnlySenders(t *testing.T) {
 	for _, o := range []reading.Orders{{}, {Senders: []reading.Sender{{IP: "192.0.2.9", Name: "other"}}}, {Senders: []reading.Sender{{IP: "127.0.0.1", Name: "../fuera"}}}} {
 		d, _ := receive(t, o, time.Now, func(c net.Conn) { fmt.Fprint(c, "<189>x") })
 		if l, _ := os.ReadDir(d); len(l) != 0 {
-			t.Fatal("guardó de un desconocido", l)
+			t.Fatal("stored from an unknown sender", l)
 		}
 	}
 }
@@ -102,12 +102,12 @@ func write(t *testing.T, d, device string, day time.Time, n int, text string) st
 	return r
 }
 
-// Un importador que se cortó deja su temporal: se quita cuando ya nadie lo escribe.
+// An importer that was cut off leaves its temporary file: it is removed once nobody writes to it.
 func TestSortTemporaryRemoves(t *testing.T) {
 	d := t.TempDir()
 	os.MkdirAll(filepath.Join(d, "switch/2026-06"), 0o750)
 	now := time.Now()
-	old, newer, foreign := filepath.Join(d, "switch/2026-06/.previo-123"), filepath.Join(d, "switch/2026-06/.previo-456"), filepath.Join(d, "switch/2026-06/.otro")
+	old, newer, foreign := filepath.Join(d, "switch/2026-06/.previous-123"), filepath.Join(d, "switch/2026-06/.previous-456"), filepath.Join(d, "switch/2026-06/.otro")
 	for _, r := range []string{old, newer, foreign} {
 		os.WriteFile(r, []byte("x"), 0o600)
 	}
@@ -137,7 +137,7 @@ func TestSortAndCompressedRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	if l, _ := filepath.Glob(filepath.Join(d, "*/*/*.jsonl")); len(l) != 4 {
-		t.Fatal("borró sin confiar en la hora", l)
+		t.Fatal("removed without trusting the clock", l)
 	}
 	for range 2 {
 		if err := Sort(d, today, 0, true); err != nil {
@@ -145,23 +145,23 @@ func TestSortAndCompressedRead(t *testing.T) {
 		}
 	}
 	if _, err := os.Stat(r); err == nil {
-		t.Fatal("pasó de 6 meses")
+		t.Fatal("went past 6 months")
 	}
 	if z, _ := filepath.Glob(filepath.Join(d, "*/*/*.zst")); len(z) != 2 {
 		t.Fatal(z)
 	}
 	if _, err := os.Stat(filepath.Join(d, "LEEME.md")); err != nil {
-		t.Fatal("borró lo ajeno")
+		t.Fatal("removed something foreign")
 	}
 	m, err := Between(ctx, d, old.Add(-time.Hour), today.Add(time.Hour), "A-6-B")
-	if err != nil || len(m) != 15 || m[0].Text != "old" || m[14].Text != "today" {
+	if err != nil || len(m) != 15 || m[0].Text != "viejo" || m[14].Text != "hoy" {
 		t.Fatal(len(m), err)
 	}
 	if err := sortItems(d, today, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	if m, _ = Between(ctx, d, old, today.Add(time.Hour), "A-6-B"); len(m) != 5 {
-		t.Fatal("el tope borra lo más viejo y nunca lo de hoy", len(m))
+		t.Fatal("the limit removes the oldest and never today", len(m))
 	}
 	if err := Sort("/no/existe", today, 0, true); err != nil {
 		t.Fatal(err)
@@ -225,7 +225,7 @@ func TestAHugeLineNotHidesRest(t *testing.T) {
 		b.WriteString(strings.Repeat("x", 2*maxLine) + "A-6-B\n")
 	}
 	os.WriteFile(r, []byte(b.String()), 0o640)
-	if m, err := Between(ctx, d, today.Add(-time.Hour), today.Add(time.Hour), "A-6-B"); err != nil || len(m) != 3 || m[2].Text != "two" {
+	if m, err := Between(ctx, d, today.Add(-time.Hour), today.Add(time.Hour), "A-6-B"); err != nil || len(m) != 3 || m[2].Text != "dos" {
 		t.Fatal(len(m), err)
 	}
 }
@@ -243,7 +243,7 @@ func TestLastOfADayLengthExits(t *testing.T) {
 	}
 	f.Write(append(j, '\n'))
 	f.Close()
-	if m, _, err := Recent(ctx, d, today.Add(21*time.Hour), Request{MaxSev: 6, Limit: 1, Days: 1}); err != nil || m[0].Text != "last" {
+	if m, _, err := Recent(ctx, d, today.Add(21*time.Hour), Request{MaxSev: 6, Limit: 1, Days: 1}); err != nil || m[0].Text != "ultima" {
 		t.Fatal(m, err)
 	}
 }
@@ -254,10 +254,10 @@ func TestCompressNotLosesDay(t *testing.T) {
 	yesterday := today.AddDate(0, 0, -1)
 	write(t, d, "switch", yesterday, 50, "A-6-B: antes")
 	Sort(d, today, 0, true)
-	write(t, d, "switch", yesterday, 3, "A-6-B: despues") // el servidor arrancó con el reloj atrasado
+	write(t, d, "switch", yesterday, 3, "A-6-B: despues") // the server started with its clock behind
 	view := func() int { m, _ := Between(ctx, d, yesterday.Add(-time.Hour), today, "A-6-B"); return len(m) }
 	if view() != 53 {
-		t.Fatal("mientras conviven se ven los dos", view())
+		t.Fatal("while both exist, both are seen", view())
 	}
 	if err := Sort(d, today, 0, true); err != nil || view() != 53 {
 		t.Fatal(view(), err)
@@ -285,7 +285,7 @@ func TestSilentReaches(t *testing.T) {
 	}
 }
 
-// El ruido de otros aparatos no calla al switch ni al EWC, y uno ruidoso no calla al otro.
+// Noise from other devices does not silence the switch or the EWC, and a noisy one does not silence the other.
 func TestNoiseNotSilencesToSenders(t *testing.T) {
 	r := &Receiver{Folder: t.TempDir(), Now: time.Now, files: map[string]*file{}}
 	em := []reading.Sender{{IP: "192.0.2.2", Name: "switch"}, {IP: "192.0.2.3", Name: "ewc"}}
@@ -311,8 +311,8 @@ func TestNoiseNotSilencesToSenders(t *testing.T) {
 	}
 }
 
-// B5: el cupo por ventana no acota el disco (30/s de 8 KB son ~42 GB al día). Cada emisor tiene un tope de bytes por día, que cuenta
-// también lo que ya había en el archivo al arrancar.
+// B5: the per-window quota does not bound the disk (30/s of 8 KB is ~42 GB a day). Each sender has a daily byte limit, which also counts
+// what was already in the file at startup.
 func TestASenderFullNotDisk(t *testing.T) {
 	r := &Receiver{Folder: t.TempDir(), Now: time.Now, files: map[string]*file{}}
 	em := []reading.Sender{{IP: "192.0.2.2", Name: "switch"}}
@@ -328,17 +328,17 @@ func TestASenderFullNotDisk(t *testing.T) {
 	if err != nil || i.Size() > limitDay+2*maxMessage {
 		t.Fatal(i.Size(), err)
 	}
-	r2 := &Receiver{Folder: r.Folder, Now: time.Now, files: map[string]*file{}} // otro arranque el mismo día
+	r2 := &Receiver{Folder: r.Folder, Now: time.Now, files: map[string]*file{}} // another start the same day
 	if err := r2.arrives(large, &net.UDPAddr{IP: net.ParseIP("192.0.2.2")}, t0.Add(time.Hour), em); err != nil {
 		t.Fatal(err)
 	}
 	r2.closeAll()
 	if k, _ := os.Stat(filepath.Join(r.Folder, "switch", "2026-11", "2026-11-20.jsonl")); k.Size() != i.Size() {
-		t.Fatal("tras arrancar empezó de cero", k.Size(), i.Size())
+		t.Fatal("started from zero after a restart", k.Size(), i.Size())
 	}
 }
 
-// B4 (b): una ráfaga con la IP del switch no tira el CONFIG_I verdadero, ni por el cupo de la ventana ni por el del día.
+// B4 (b): a burst with the switch's IP does not drop the real CONFIG_I, neither by the window quota nor by the daily one.
 func TestBurstNotDropsConfig(t *testing.T) {
 	r := &Receiver{Folder: t.TempDir(), Now: time.Now, files: map[string]*file{}}
 	em := []reading.Sender{{IP: "192.0.2.2", Name: "switch"}}
@@ -360,8 +360,8 @@ func TestBurstNotDropsConfig(t *testing.T) {
 	}
 }
 
-// El CONFIG_I tiene su tope por emisor y por minuto, no por día: una ráfaga de falsos solo ciega ese minuto, el
-// de otro emisor no lo sufre, y queda dicho cuándo se topó (para Salud).
+// CONFIG_I has its limit per sender per minute, not per day: a burst of fakes only blinds that minute, another sender's
+// is unaffected, and when the limit was hit is recorded (for Health).
 func TestLimitOfConfigByMinute(t *testing.T) {
 	r := &Receiver{Folder: t.TempDir(), Now: time.Now, files: map[string]*file{}}
 	em := []reading.Sender{{IP: "192.0.2.2", Name: "switch"}, {IP: "192.0.2.3", Name: "ewc"}}
@@ -374,14 +374,14 @@ func TestLimitOfConfigByMinute(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for range 5000 { // la ráfaga, toda en el mismo minuto
+	for range 5000 { // the burst, all in the same minute
 		sends("192.0.2.2", "intruso", t0)
 	}
 	if r.configCapped.Load() != t0.Unix() {
-		t.Fatal("no dijo que se topó", r.configCapped.Load())
+		t.Fatal("did not say it hit the limit", r.configCapped.Load())
 	}
-	sends("192.0.2.3", "ewc", t0)                    // otro emisor, el mismo minuto
-	sends("192.0.2.2", "admin", t0.Add(time.Minute)) // el verdadero, al minuto siguiente
+	sends("192.0.2.3", "ewc", t0)                    // another sender, the same minute
+	sends("192.0.2.2", "admin", t0.Add(time.Minute)) // the real one, the next minute
 	r.closeAll()
 	m, err := Between(ctx, r.Folder, t0.Add(-time.Hour), t0.Add(time.Hour), "SYS-5-CONFIG_I")
 	n := map[string]int{}
@@ -393,7 +393,7 @@ func TestLimitOfConfigByMinute(t *testing.T) {
 	}
 }
 
-// Al cambiar de día, el archivo del día anterior de ese emisor se cierra en cuanto llega el primero del nuevo.
+// On a day change, that sender's previous-day file is closed as soon as the first message of the new day arrives.
 func TestChangeOfDayPreviousCloses(t *testing.T) {
 	r := &Receiver{Folder: t.TempDir(), Now: time.Now, files: map[string]*file{}}
 	em := []reading.Sender{{IP: "192.0.2.2", Name: "switch"}}
@@ -405,20 +405,20 @@ func TestChangeOfDayPreviousCloses(t *testing.T) {
 		}
 	}
 	if len(r.files) != 1 {
-		t.Fatal("siguen abiertos:", len(r.files))
+		t.Fatal("still open:", len(r.files))
 	}
 	r.closeAll()
 }
 
-// Un CONFIG_I de verdad mide menos de 300 bytes. Solo uno de hasta 1 KB cuenta como CONFIG_I; uno más largo va al
-// cupo normal, con su tope de bytes del día, así que una suplantación sostenida no escribe un GB al día.
+// A real CONFIG_I is under 300 bytes. Only one of up to 1 KB counts as CONFIG_I; a longer one goes to the
+// normal quota, with its daily byte limit, so sustained spoofing does not write a GB a day.
 func TestConfigLengthGoesToNormalSlot(t *testing.T) {
 	r := &Receiver{Folder: t.TempDir(), Now: time.Now, files: map[string]*file{}}
 	em := []reading.Sender{{IP: "192.0.2.2", Name: "switch"}}
 	t0 := time.Date(2026, 11, 20, 0, 0, 0, 0, time.Local)
 	de := &net.UDPAddr{IP: net.ParseIP("192.0.2.2")}
 	length := []byte("<189>%SYS-5-CONFIG_I: Configured from console by " + strings.Repeat("x", 4000) + " on vty0")
-	for i := range limitDay/4000 + 2000 { // 30 por minuto: no topan los 60/min de un CONFIG_I
+	for i := range limitDay/4000 + 2000 { // 30 per minute: under the 60/min of a CONFIG_I
 		if err := r.arrives(length, de, t0.Add(time.Duration(i)*2*time.Second), em); err != nil {
 			t.Fatal(err)
 		}
@@ -426,7 +426,7 @@ func TestConfigLengthGoesToNormalSlot(t *testing.T) {
 	r.closeAll()
 	i, err := os.Stat(filepath.Join(r.Folder, "switch", "2026-11", "2026-11-20.jsonl"))
 	if err != nil || i.Size() > limitDay+2*maxMessage {
-		t.Fatal("el largo no tuvo tope de bytes:", i.Size(), err)
+		t.Fatal("the long one had no byte limit:", i.Size(), err)
 	}
 	if err := r.arrives([]byte("<189>%SYS-5-CONFIG_I: Configured from console by admin on vty0 (192.0.2.9)"), de, t0.Add(20*time.Hour), em); err != nil {
 		t.Fatal(err)
@@ -434,12 +434,12 @@ func TestConfigLengthGoesToNormalSlot(t *testing.T) {
 	r.closeAll()
 	m, _ := Between(ctx, r.Folder, t0.Add(19*time.Hour), t0.Add(21*time.Hour), "SYS-5-CONFIG_I")
 	if len(m) != 1 {
-		t.Fatal("el corto de verdad ya no entra:", len(m))
+		t.Fatal("the real short one no longer gets in:", len(m))
 	}
 }
 
 // Audit 0.3: what came from a device that isn't an inventory emitter, or couldn't be read, was dropped without counting it. Now it
-// is counted apart (Ajenos) and reported with the rest. (Plain UDP syslog can't prove who sent it: that's why only inventory
+// is counted apart (Foreign) and reported with the rest. (Plain UDP syslog can't prove who sent it: that's why only inventory
 // emitters are stored at all.)
 func TestSyslogForeignAccount(t *testing.T) {
 	r := &Receiver{Folder: t.TempDir(), Now: time.Now, files: map[string]*file{}}

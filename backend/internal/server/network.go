@@ -32,14 +32,14 @@ import (
 
 func quality(rssi int) string { return wifi.Quality(float64(rssi)) }
 
-// enlaceVivo es un enlace con lo que se sabe de él ahora.
+// liveLink is a link with what is known about it now.
 type liveLink struct {
 	inventory.Link
 	mbps          *int
-	entrance, out *int64 // del puerto del switch
+	entrance, out *int64 // of the switch port
 }
 
-// enlaces hechos a mano más los que la red descubre: quién está en qué AP y en qué puerto.
+// links made by hand plus those the network discovers: who is on which AP and which port.
 func (s *Server) links() []liveLink {
 	inv, f := s.Inventory.Snapshot(), s.LiveHub.Snapshot()
 	var r []liveLink
@@ -83,7 +83,7 @@ func (s *Server) links() []liveLink {
 			discover(inv.FromAP(cisco.APName(p.Neighbor.Name)), sw, &p.Port, "cable", p.Mbps, &p)
 			continue
 		}
-		var owner *inventory.Device // un router en el puerto: lo demás cuelga de él
+		var owner *inventory.Device // a router on the port: the rest hangs off it
 		for _, m := range p.MACs {
 			if e := inv.FromMAC(m.MAC); e != nil && (e.Type == "router" || e.Type == "modem" || len(p.MACs) == 1) {
 				owner = e
@@ -124,7 +124,7 @@ func (s *Server) diagram(d inventory.Diagram) (api.Diagram, error) {
 	if d.ID == inventory.Main {
 		g := s.common(d, inv)
 		r.Groups = append(r.Groups, g)
-		for _, e := range *g.Devices { // Los del automático también están en el diagrama, con sus enlaces
+		for _, e := range *g.Devices { // those of the automatic group are also on the diagram, with their links
 			inside[e.String()] = true
 		}
 	}
@@ -136,7 +136,7 @@ func (s *Server) diagram(d inventory.Diagram) (api.Diagram, error) {
 	return r, nil
 }
 
-// cabeEnComunes: personal, o «otro» que lo último que lo vio fue el Wi-Fi (del controlador o del TP-Link).
+// fitsInCommon: personal, or "other" last seen on Wi-Fi (the controller's or the TP-Link's).
 func (s *Server) fitsInCommon(e *inventory.Device) bool {
 	if slices.Contains(inventory.Personal, e.Type) {
 		return true
@@ -147,8 +147,8 @@ func (s *Server) fitsInCommon(e *inventory.Device) bool {
 	})
 }
 
-// comunes: el grupo automático. Los equipos vigentes sin nodo que son personales, o «otro» vistos por Wi-Fi, por nombre;
-// debajo de los grupos del dueño, a lo ancho de su franja; el alto lo pone el frontend con su rejilla.
+// common: the automatic group. Current devices without a node that are personal, or "other" seen on Wi-Fi, by name;
+// below the owner's groups, across their width; the frontend sets the height with its grid.
 func (s *Server) common(d inventory.Diagram, inv *inventory.Snapshot) api.Group {
 	con := map[string]bool{}
 	for _, n := range d.Nodes {
@@ -167,7 +167,7 @@ func (s *Server) common(d inventory.Diagram, inv *inventory.Snapshot) api.Group 
 	for _, e := range l {
 		devices = append(devices, uid(e.ID))
 	}
-	g, si := api.Group{Id: uid(inventory.Common), Title: "Dispositivos comunes", Color: "#e5e7eb", Width: 400, Automatic: new(true), Devices: &devices,
+	g, si := api.Group{Id: uid(inventory.Common), Title: "Everyday devices", Color: "#e5e7eb", Width: 400, Automatic: new(true), Devices: &devices,
 		Texts: inAPI(texts.Texts{"title": texts.T("diagram.group.common")})}, false
 	var x0, x1 float64
 	for _, x := range d.Groups {
@@ -185,18 +185,18 @@ func (s *Server) common(d inventory.Diagram, inv *inventory.Snapshot) api.Group 
 
 func (s *Server) Diagram(_ context.Context, q api.DiagramRequestObject) (api.DiagramResponseObject, error) {
 	d, there := s.Inventory.Snapshot().Diagrams[q.Diagram]
-	if !there && q.Diagram == inventory.Main { // aún sin equipos
-		d, there = inventory.Diagram{ID: inventory.Main, Title: "Red de la casa", Nodes: []inventory.Node{}, Groups: []inventory.Group{}}, true
+	if !there && q.Diagram == inventory.Main { // no devices yet
+		d, there = inventory.Diagram{ID: inventory.Main, Title: "Home network", Nodes: []inventory.Node{}, Groups: []inventory.Group{}}, true
 	}
 	if !there {
-		return nil, fault.NotFound("Ese diagrama no existe").T("error.diagram.not_found")
+		return nil, fault.NotFound("That diagram doesn't exist").T("error.diagram.not_found")
 	}
 	r, err := s.diagram(d)
 	return api.Diagram200JSONResponse(r), err
 }
 
 func (s *Server) SaveDiagram(ctx context.Context, q api.SaveDiagramRequestObject) (api.SaveDiagramResponseObject, error) {
-	// El automático no se guarda (ni lo que solo es suyo: automatico, equipos, textos)
+	// the automatic group isn't saved (nor what only it has: automatic, devices, texts)
 	q.Body.Groups = slices.DeleteFunc(q.Body.Groups, func(g api.Group) bool {
 		return g.Id.String() == inventory.Common || g.Automatic != nil && *g.Automatic
 	})
@@ -211,10 +211,10 @@ func (s *Server) SaveDiagram(ctx context.Context, q api.SaveDiagramRequestObject
 	if err != nil {
 		return nil, err
 	}
-	// un nodo dejado en el automático no se guarda y el equipo vuelve a él; si no cabe ahí, nada se guarda
+	// a node left in the automatic group isn't saved and the device goes back to it; if it doesn't fit there, nothing is saved
 	for _, n := range x.Nodes {
 		if e := s.Inventory.Snapshot().Device(n.Device); n.Group != nil && *n.Group == inventory.Common && (e == nil || !s.fitsInCommon(e)) {
-			return nil, fault.Invalid("common_only", "Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)").T("error.diagram.common_only")
+			return nil, fault.Invalid("common_only", "That group only holds personal devices (and unclassified ones seen on Wi-Fi)").T("error.diagram.common_only")
 		}
 	}
 	x.Nodes = slices.DeleteFunc(x.Nodes, func(n inventory.Node) bool { return n.Group != nil && *n.Group == inventory.Common })
@@ -261,7 +261,7 @@ func (s *Server) clients(l []reading.Client) []api.WifiClient {
 	return r
 }
 
-// paraPared: la misma regla que la ficha: la pared no recibe IP, VLAN ni autenticación de un cliente.
+// forWall: the same rule as the detail view: the wall gets no IP, VLAN or authentication of a client.
 func forWall(ctx context.Context, r []api.WifiClient) []api.WifiClient {
 	if de(ctx).ses.Role == sessions.Wall {
 		for i := range r {
@@ -274,8 +274,8 @@ func forWall(ctx context.Context, r []api.WifiClient) []api.WifiClient {
 func (s *Server) WifiClients(ctx context.Context, q api.WifiClientsRequestObject) (api.WifiClientsResponseObject, error) {
 	f := s.LiveHub.Snapshot()
 	tplink := f.Tplink != nil && s.c.Now().Sub(f.TplinkRead) <= 2*everyTplink
-	if f.WiFi == nil && !tplink { // sin el EWC, los del TP-Link salen igual (el estado de la fuente ewc dice lo demás)
-		return nil, noData("del Wi-Fi", "error.no_data.wifi")
+	if f.WiFi == nil && !tplink { // without the EWC, the TP-Link's clients show anyway (the ewc source's state says the rest)
+		return nil, noData("from the Wi-Fi", "error.no_data.wifi")
 	}
 	l := f.Clients()
 	if q.Params.Ap != nil {
@@ -284,7 +284,7 @@ func (s *Server) WifiClients(ctx context.Context, q api.WifiClientsRequestObject
 	r := s.clients(l)
 	if tplink && (q.Params.Ap == nil || strings.EqualFold(*q.Params.Ap, apTplink)) {
 		for _, c := range f.Tplink.Clients {
-			if !slices.ContainsFunc(l, func(x reading.Client) bool { return x.MAC == c.MAC }) { // si el controlador también lo ve, gana él
+			if !slices.ContainsFunc(l, func(x reading.Client) bool { return x.MAC == c.MAC }) { // if the controller sees it too, the controller wins
 				r = append(r, s.tplinkClient(c, f.TplinkRead))
 			}
 		}
@@ -294,12 +294,12 @@ func (s *Server) WifiClients(ctx context.Context, q api.WifiClientsRequestObject
 
 func (s *Server) Unidentified(ctx context.Context, _ api.UnidentifiedRequestObject) (api.UnidentifiedResponseObject, error) {
 	if s.LiveHub.Snapshot().WiFi == nil {
-		return nil, noData("del Wi-Fi", "error.no_data.wifi")
+		return nil, noData("from the Wi-Fi", "error.no_data.wifi")
 	}
 	return api.Unidentified200JSONResponse(forWall(ctx, s.clients(s.statusReport().Unidentified(s.LiveHub.Snapshot().Clients())))), nil
 }
 
-// mensajes de syslog de los últimos días con alguno de los patrones; descomprimir cuesta, se comparte entre quienes miran.
+// syslog messages of the last days matching any of the patterns; decompressing is costly, so it is shared among viewers.
 func (s *Server) messages(ctx context.Context, days int, patterns ...string) ([]syslogd.Message, error) {
 	return remember(&s.memo, "syslog "+strconv.Itoa(days)+strings.Join(patterns, "|"), 2*time.Minute, func() ([]syslogd.Message, error) {
 		h := s.c.Now().In(s.c.Timezone)
@@ -309,7 +309,7 @@ func (s *Server) messages(ctx context.Context, days int, patterns ...string) ([]
 
 func (s *Server) Aps(ctx context.Context, _ api.ApsRequestObject) (api.ApsResponseObject, error) {
 	if s.LiveHub.Snapshot().WiFi == nil {
-		return nil, noData("del Wi-Fi", "error.no_data.wifi")
+		return nil, noData("from the Wi-Fi", "error.no_data.wifi")
 	}
 	m, err := s.messages(ctx, 30, reports.DomainPattern)
 	if err != nil {
@@ -361,7 +361,7 @@ func (s *Server) Aps(ctx context.Context, _ api.ApsRequestObject) (api.ApsRespon
 func (s *Server) Neighbors(context.Context, api.NeighborsRequestObject) (api.NeighborsResponseObject, error) {
 	f, inv := s.LiveHub.Snapshot(), s.Inventory.Snapshot()
 	if f.ReadNeighbors.IsZero() {
-		return nil, noData("de las redes vecinas", "error.no_data.neighbors")
+		return nil, noData("from neighboring networks", "error.no_data.neighbors")
 	}
 	names := map[string]string{}
 	for _, e := range inv.Current() {
@@ -393,7 +393,7 @@ func rings(inv *inventory.Snapshot, l []wifi.Ring) []api.Ring {
 	return r
 }
 
-// mediana de la última hora: una lectura sola brinca varios dB.
+// median of the last hour: a single reading jumps several dB.
 func (s *Server) median(ctx context.Context) func(reading.Client) float64 {
 	end := s.c.Now().Unix() + 1
 	return func(c reading.Client) float64 {
@@ -418,7 +418,7 @@ func (s *Server) median(ctx context.Context) func(reading.Client) float64 {
 
 func (s *Server) DistanceMap(ctx context.Context, _ api.DistanceMapRequestObject) (api.DistanceMapResponseObject, error) {
 	if s.LiveHub.Snapshot().WiFi == nil {
-		return nil, noData("del Wi-Fi", "error.no_data.wifi")
+		return nil, noData("from the Wi-Fi", "error.no_data.wifi")
 	}
 	inv := s.Inventory.Snapshot()
 	aps, an := wifi.Map(inv, s.LiveHub.Snapshot().Clients(), s.median(ctx))
@@ -431,7 +431,7 @@ func (s *Server) DistanceMap(ctx context.Context, _ api.DistanceMapRequestObject
 
 // ── switch ──────────────────────────────────────────────────────────────────
 
-// puertoAPI de un switch; los protegidos son del principal (a los demás no se les escribe).
+// portAPI of a switch; protected ports are the main switch's (the others aren't written to).
 func (s *Server) apiPort(keyName string, p reading.Port) (api.Port, error) {
 	inv := s.Inventory.Snapshot()
 	macs := []map[string]any{}
@@ -458,7 +458,7 @@ func (s *Server) Switch(ctx context.Context, q api.SwitchRequestObject) (api.Swi
 	}
 	d, wasRead := s.LiveHub.Snapshot().FromSwitch(keyName)
 	r := api.Switch200JSONResponse{Ports: []api.Port{}, Vlans: []int{}, Read: notZero(wasRead)}
-	if keyName == main { // sin guardar lo sabe el ejecutor, y solo escribe en el principal
+	if keyName == main { // the executor knows what is unsaved, and only writes to the main switch
 		if r.Unsaved, err = s.Actions.NoSave(ctx); err != nil {
 			return nil, err
 		}
@@ -469,7 +469,7 @@ func (s *Server) Switch(ctx context.Context, q api.SwitchRequestObject) (api.Swi
 		}
 	}
 	if d == nil {
-		return nil, noData("del switch", "error.no_data.switch")
+		return nil, noData("from the switch", "error.no_data.switch")
 	}
 	r.Temperature, r.Cpu, r.PoeUsedW, r.PoeBudgetW, r.UptimeS, r.StpChanges = f32(d.Temperature), f32(d.CPU), f32(d.PoEUsedW), f32(d.PoEBudgetW), ent(d.OnS), ent(d.STPChanges)
 	r.Vlans = append(r.Vlans, d.VLANs...)
@@ -490,7 +490,7 @@ func (s *Server) Port(ctx context.Context, q api.PortRequestObject) (api.PortRes
 	}
 	d, _ := s.LiveHub.Snapshot().FromSwitch(keyName)
 	if d == nil {
-		return nil, noData("del switch", "error.no_data.switch")
+		return nil, noData("from the switch", "error.no_data.switch")
 	}
 	pre := "sw."
 	if keyName != main {
@@ -510,11 +510,11 @@ func (s *Server) Port(ctx context.Context, q api.PortRequestObject) (api.PortRes
 			if err != nil {
 				return nil, err
 			}
-			r.Serial = append(r.Serial, se)
+			r.Series = append(r.Series, se)
 		}
 		return r, nil
 	}
-	return nil, fault.NotFound("Ese puerto no existe").T("error.network.port")
+	return nil, fault.NotFound("That port doesn't exist").T("error.network.port")
 }
 
 func (s *Server) NetworkEvents(ctx context.Context, q api.NetworkEventsRequestObject) (api.NetworkEventsResponseObject, error) {
@@ -524,7 +524,7 @@ func (s *Server) NetworkEvents(ctx context.Context, q api.NetworkEventsRequestOb
 	}
 	bound := o(q.Params.Limit, 100)
 	var objects []string
-	if x := o(q.Params.Object, ""); x != "" { // vale el equipo (con todas sus MAC), una MAC o un puerto
+	if x := o(q.Params.Object, ""); x != "" { // a device (with all its MACs), a MAC or a port
 		objects = []string{x}
 		if e := s.Inventory.Snapshot().Device(x); e != nil {
 			objects = append(objects, e.MACs()...)
@@ -546,13 +546,13 @@ func (s *Server) NetworkEvents(ctx context.Context, q api.NetworkEventsRequestOb
 	return r, nil
 }
 
-// ── direcciones y buscador ──────────────────────────────────────────────────
+// ── addresses and search ────────────────────────────────────────────────────
 
 func (s *Server) Addresses(context.Context, api.AddressesRequestObject) (api.AddressesResponseObject, error) {
 	inv, seen := s.Inventory.Snapshot(), s.Series.SeenAll()
 	network, err := netip.ParsePrefix(inv.Network.Prefix)
 	if err != nil {
-		return nil, fault.NotAvailable("no_data", "Aún no se importa el inventario: no se sabe la red de la casa").T("error.inventory.not_imported")
+		return nil, fault.NotAvailable("no_data", "The inventory hasn't been imported yet: the home network is unknown").T("error.inventory.not_imported")
 	}
 	dhcp, _ := netip.ParseAddr(inv.Network.DHCPSince)
 	list, cuts := helpers(network, dhcp)
@@ -564,7 +564,7 @@ func (s *Server) Addresses(context.Context, api.AddressesRequestObject) (api.Add
 	}
 	now, readItem := s.ipsNow()
 	today := s.c.Now().Unix()
-	use := map[netip.Addr][]string{} // MAC que la tienen en este momento
+	use := map[netip.Addr][]string{} // MACs that have it right now
 	for _, m := range slices.Sorted(maps.Keys(now)) {
 		for _, ip := range now[m] {
 			if a, err := netip.ParseAddr(ip); err == nil && useful(network, a) {
@@ -579,7 +579,7 @@ func (s *Server) Addresses(context.Context, api.AddressesRequestObject) (api.Add
 		}
 		all[a] = d
 	}
-	for _, m := range slices.Sorted(maps.Keys(seen)) { // lo recordado: si ahora está en otra, esa ya no es suya
+	for _, m := range slices.Sorted(maps.Keys(seen)) { // what is remembered: if it is at another IP now, this one is no longer its
 		v := seen[m]
 		a, err := netip.ParseAddr(v.IP)
 		if err != nil || !useful(network, a) || today-v.Last > 7*series.Day || len(now[m]) > 0 || len(use[a]) > 0 {
@@ -591,15 +591,15 @@ func (s *Server) Addresses(context.Context, api.AddressesRequestObject) (api.Add
 		set(a, m, v.Last)
 		if days := (today - v.Last) / series.Day; days >= 1 {
 			d := all[a]
-			differs(&d, "No se ve desde "+agoDays(days)+": quizá ya está libre", texts.T("address.not_visible", "n", days))
+			differs(&d, "Not seen for "+agoDays(days)+": it may be free", texts.T("address.not_visible", "n", days))
 			all[a] = d
 		}
 	}
 	for a, l := range use {
-		set(a, l[0], max(seen[l[0]].Last, readItem[l[0]])) // tras un vecino se ve, pero no se recuerda
+		set(a, l[0], max(seen[l[0]].Last, readItem[l[0]])) // behind a neighbor it is seen, but not remembered
 		if len(l) > 1 {
 			d := all[a]
-			differs(&d, "La usan dos a la vez: también "+strings.Join(l[1:], ", "), texts.T("address.used_by_two", "macs", l[1:]))
+			differs(&d, "Two devices are using it at once: also "+strings.Join(l[1:], ", "), texts.T("address.used_by_two", "macs", l[1:]))
 			all[a] = d
 		}
 	}
@@ -613,17 +613,17 @@ func (s *Server) Addresses(context.Context, api.AddressesRequestObject) (api.Add
 				}
 			}
 			if i.ExpectedIP == nil {
-				continue // DHCP: ya salió por lo observado
+				continue // DHCP: already listed from what was observed
 			}
-			if i.MAC != nil { // se marca, no se corrige sola
+			if i.MAC != nil { // it is flagged, never corrected on its own
 				switch l := now[*i.MAC]; {
 				case slices.Contains(l, *i.ExpectedIP):
 				case len(l) > 0:
-					differs(&d, "Se ve en "+l[0], texts.T("address.visible", "ip", l[0]))
+					differs(&d, "Seen at "+l[0], texts.T("address.visible", "ip", l[0]))
 				case current != "" && current != *i.ExpectedIP && d.View != nil:
-					differs(&d, "Se vio en "+current+" hace poco", texts.T("address.was_seen", "ip", current))
+					differs(&d, "Seen at "+current+" recently", texts.T("address.was_seen", "ip", current))
 					if days := (today - d.View.Unix()) / series.Day; days >= 1 {
-						differs(&d, "Se vio en "+current+" "+agoDays(days), texts.T("address.seen_ago", "ip", current, "n", days))
+						differs(&d, "Seen at "+current+" "+agoDays(days)+" ago", texts.T("address.seen_ago", "ip", current, "n", days))
 					}
 				}
 			}
@@ -631,7 +631,7 @@ func (s *Server) Addresses(context.Context, api.AddressesRequestObject) (api.Add
 				d.Ip = a.String()
 				if i.MAC != nil && d.Difference == nil {
 					if others := slices.DeleteFunc(slices.Clone(use[a]), func(m string) bool { return m == *i.MAC }); len(others) > 0 {
-						differs(&d, "La está usando "+strings.Join(others, ", "), texts.T("address.used_by", "macs", others))
+						differs(&d, "In use by "+strings.Join(others, ", "), texts.T("address.used_by", "macs", others))
 					}
 				}
 				all[a] = d
@@ -640,7 +640,7 @@ func (s *Server) Addresses(context.Context, api.AddressesRequestObject) (api.Add
 	}
 	name := network.String()
 	if cuts {
-		name += " (solo se lista " + list.String() + ")"
+		name += " (only " + list.String() + " is listed)"
 	}
 	r := api.Addresses200JSONResponse{Network: name, DhcpStart: inv.Network.DHCPSince, Addresses: []api.Address{}}
 	keys := make([]netip.Addr, 0, len(all))
@@ -658,7 +658,7 @@ func differs(d *api.Address, said string, t texts.Text) {
 	d.Difference, d.Texts = text(said), inAPI(texts.Texts{"difference": t})
 }
 
-// dondeT es el lugar que se guardó («AP Norte», «switch Gi0/9») por clave; nulo si es otra cosa.
+// tWhere is the stored location ("AP Norte", "switch Gi0/9") as a key; nil if it is anything else.
 func (s *Server) tWhere(where string) texts.Texts {
 	if ap, es := strings.CutPrefix(where, "AP "); es {
 		return texts.Texts{"where": texts.T("location.ap", "ap", ap)}
@@ -679,11 +679,11 @@ var portShape = regexp.MustCompile(`^Gi\d+/\d+$`)
 
 const (
 	viaTplink   = reading.ViaTplink
-	everyTplink = 15 * time.Minute // se lee cada 15 min: más viejo que dos vueltas ya no es «ahora»
+	everyTplink = 15 * time.Minute // read every 15 min: older than two rounds is no longer "now"
 )
 
-// dondeCrudo: lo que se ve detrás del puerto donde cuelga el TP-Link no es «cable al switch». Solo
-// con el puerto deducido (sin lectura del TP-Link, nadie), nunca el propio TP-Link, y solo lo visto ahí desde que se dedujo.
+// rawWhere: what is seen behind the port the TP-Link hangs off is not "cable to the switch". Only
+// with the port deduced (no TP-Link reading, nothing), never the TP-Link itself, and only what was seen there since it was deduced.
 func (s *Server) rawWhere(mac, where string, seen int64) string {
 	f := s.LiveHub.Snapshot()
 	if p, es := strings.CutPrefix(where, "switch "); es && p != "" && p == f.TplinkPort && mac != f.TplinkMAC && seen >= f.TplinkSince.Unix() {
@@ -692,9 +692,9 @@ func (s *Server) rawWhere(mac, where string, seen int64) string {
 	return where
 }
 
-const whileAgo = 10 * time.Minute // más viejo que esto ya no es «ahora»
+const whileAgo = 10 * time.Minute // older than this is no longer "now"
 
-// ipsAhora de cada MAC que está en la red en este momento, y de cuándo es esa lectura; la tabla ARP sola no prueba que esté.
+// ipsNow of each MAC on the network right now, and when that reading is from; the ARP table alone doesn't prove it is there.
 func (s *Server) ipsNow() (r map[string][]string, readItem map[string]int64) {
 	f, t := s.LiveHub.Snapshot(), s.c.Now()
 	r, readItem = map[string][]string{}, map[string]int64{}
@@ -713,7 +713,7 @@ func (s *Server) ipsNow() (r map[string][]string, readItem map[string]int64) {
 	if f.Switch != nil && t.Sub(f.ReadSwitch) <= whileAgo {
 		for _, p := range f.Ports() {
 			for _, m := range p.MACs {
-				if len(r[m.MAC]) == 0 || len(f.Switch.IPs[m.MAC]) > 0 { // si el Wi-Fi ya dijo su IP, la ARP puede ser la de antes
+				if len(r[m.MAC]) == 0 || len(f.Switch.IPs[m.MAC]) > 0 { // if the Wi-Fi already gave its IP, the ARP one may be the old one
 					set(f.ReadSwitch, m.MAC, append([]string{m.IP}, f.Switch.IPs[m.MAC]...)...)
 				}
 			}
@@ -724,12 +724,12 @@ func (s *Server) ipsNow() (r map[string][]string, readItem map[string]int64) {
 
 func agoDays(n int64) string {
 	if n == 1 {
-		return "hace 1 día"
+		return "1 day"
 	}
-	return fmt.Sprintf("hace %d días", n)
+	return fmt.Sprintf("%d days", n)
 }
 
-// utiles es lo que se lista: la red entera o, si es mayor que una /24, la /24 donde reparte el módem.
+// helpers is what is listed: the whole network or, if it is larger than a /24, the /24 where the modem hands out addresses.
 func helpers(network netip.Prefix, dhcp netip.Addr) (list netip.Prefix, cuts bool) {
 	network = network.Masked()
 	if network.Bits() >= 24 {
@@ -741,7 +741,7 @@ func helpers(network netip.Prefix, dhcp netip.Addr) (list netip.Prefix, cuts boo
 	return netip.PrefixFrom(dhcp, 24).Masked(), true
 }
 
-// util: de la red, sin la de red ni la de difusión.
+// useful: in the network, excluding the network and broadcast addresses.
 func useful(network netip.Prefix, a netip.Addr) bool {
 	if network = network.Masked(); !network.Contains(a) || network.Bits() >= 31 {
 		return network.Contains(a)
@@ -751,7 +751,7 @@ func useful(network netip.Prefix, a netip.Addr) bool {
 
 const maxFound = 50
 
-// nadaLeido: ni ahora ni nunca.
+// readNothing: neither now nor ever.
 func (s *Server) readNothing() bool {
 	f := s.LiveHub.Snapshot()
 	return f.WiFi == nil && f.Switch == nil && len(s.Series.SeenAll()) == 0
@@ -765,7 +765,7 @@ func (s *Server) Search(_ context.Context, q api.SearchRequestObject) (api.Searc
 	}
 	inv, f, now := s.Inventory.Snapshot(), s.LiveHub.Snapshot(), s.c.Now().UTC()
 	if s.readNothing() {
-		return nil, noData("de la red", "error.no_data.network")
+		return nil, noData("from the network", "error.no_data.network")
 	}
 	ya := map[string]bool{}
 	set := func(typ, mac, ip, where string, tt texts.Texts, seen *time.Time) {
@@ -801,7 +801,7 @@ func (s *Server) Search(_ context.Context, q api.SearchRequestObject) (api.Searc
 			switch {
 			case where == viaTplink:
 			case p.Neighbor != nil:
-				where += " (detrás de " + p.Neighbor.Name + ")"
+				where += " (behind " + p.Neighbor.Name + ")"
 				t = texts.Texts{"where": texts.T("location.behind_switch", "port", p.Port, "from", p.Neighbor.Name)}
 			case p.Description != "":
 				where += " · " + p.Description
@@ -820,15 +820,15 @@ func (s *Server) Search(_ context.Context, q api.SearchRequestObject) (api.Searc
 		if t != nil {
 			t = texts.Texts{"where": texts.T("location.absent", "where", t["where"])}
 		}
-		set("seen", v.MAC, v.IP, "no está; lo último fue "+s.rawWhere(v.MAC, v.Where, v.Last), t, pDate(&v.Last))
+		set("seen", v.MAC, v.IP, "not here; last seen on "+s.rawWhere(v.MAC, v.Where, v.Last), t, pDate(&v.Last))
 	}
 	return r[:min(len(r), maxFound)], nil
 }
 
-// Observados (0.1, «En tu red»): todo lo visto en los últimos días, esté o no en el inventario.
+// Observed (0.1, "On your network"): everything seen in the last days, whether in the inventory or not.
 func (s *Server) Observed(context.Context, api.ObservedRequestObject) (api.ObservedResponseObject, error) {
 	if s.readNothing() {
-		return nil, noData("de la red", "error.no_data.network")
+		return nil, noData("from the network", "error.no_data.network")
 	}
 	inv, now := s.Inventory.Snapshot(), s.c.Now().Unix()
 	r := api.Observed200JSONResponse{}
@@ -845,7 +845,7 @@ func (s *Server) Observed(context.Context, api.ObservedRequestObject) (api.Obser
 	return r, nil
 }
 
-// nombreSugerido de una MAC: lo que el aparato dijo de sí (mDNS, por el descubridor); si nada, el fabricante; si tampoco, vacío.
+// suggestedName of a MAC: what the device said about itself (mDNS, via discovery); otherwise the vendor; otherwise empty.
 func (s *Server) suggestedName(mac string) string {
 	return cmp.Or(s.LiveHub.Snapshot().Names[mac], s.OUI.Vendor(mac))
 }

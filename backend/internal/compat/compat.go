@@ -111,7 +111,8 @@ var settingKeys = map[string]string{"red": "network", "acerca desde": "about sin
 
 var settingPrefixes = []struct{ old, new string }{
 	{"pared panel ", "wall panel "}, {"paneles ", "panels "}, {"programada ", "scheduled_change "}, {"silencio ", "silence "},
-	{"agente ", "agent "}, {"bloqueo ", "block "}, {"ficha ", "profile "},
+	{"agente ", "agent "}, {"bloqueo ", "block "}, {"ficha ", "profile "}, {"respaldo_fallas ", "backup_failures "},
+	{"respaldo previo ", "backup previous "}, {"importado ", "imported "},
 }
 
 // SettingKey is the 0.4 key of a row of the settings table written by 0.3.
@@ -134,4 +135,15 @@ func AuditWhat(s string) string {
 		return n
 	}
 	return s
+}
+
+// AuditWhatBefore lists the «what» values 0.3 wrote that read as s, to find old entries by their 0.4 value.
+func AuditWhatBefore(s string) []any {
+	var r []any
+	for old, n := range auditWhat {
+		if n == s {
+			r = append(r, old)
+		}
+	}
+	return r
 }

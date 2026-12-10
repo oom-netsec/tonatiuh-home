@@ -24,19 +24,19 @@ import (
 	"tonatiuh/backend/internal/modules/home"
 )
 
-// 0.2: los conectores en marcha. Cada vuelta (revisar) relee ajustes/conectores.json, los secretos guardados y lo contestado sobre
-// velocidad, y rearma solo el conector cuya configuración cambió; los demás siguen leyendo sin enterarse.
+// running: the connectors in operation (0.2). Each round (review) rereads settings/connectors.json, the saved secrets and the answer
+// about the speed test, and rebuilds only the connector whose configuration changed; the others keep reading without noticing.
 type running struct {
 	log    *slog.Logger
-	base   map[string]any // recolector.json
+	base   map[string]any // collector.json
 	c0     config
-	file   map[string]logging.Secret // el archivo de secretos de la instalación (o de antes de 0.2)
+	file   map[string]logging.Secret // the installation's secrets file (or the one from before 0.2)
 	saved  collector.Saved
 	store  home.Store
 	engine *collector.Engine
-	blocks string // ajustes/conectores.json; vacío sin carpeta de ajustes
+	blocks string // settings/connectors.json; empty without a settings folder
 
-	hung atomic.Int32 // lecturas de prueba que siguen vivas (un módulo que no respeta ctx)
+	hung atomic.Int32 // test readings still alive (a module that does not honour ctx)
 
 	mu         sync.Mutex
 	states     map[string]collector.ConnectorState
@@ -68,7 +68,7 @@ func (v *running) readBlocks() (map[string]connector.Block, bool, error) {
 	return connector.ReadBlocks(v.blocks)
 }
 
-// configDe un conector: recolector.json con su bloque encima (migrado) y, como mapa, para el hash.
+// configOf a connector: collector.json with its block on top (migrated) and, as a map, for the hash.
 func (v *running) configOf(f connector.Token, fields map[string]any, migrated bool) (config, map[string]any) {
 	m := f.Mix(v.base, fields, migrated)
 	var c config
@@ -77,16 +77,16 @@ func (v *running) configOf(f connector.Token, fields map[string]any, migrated bo
 	return c, m
 }
 
-// revisar y rearmar lo que cambió. Un archivo a medias o un secreto que no se descifra no apaga nada: se queda lo de antes.
+// review and rebuild what changed. A half-written file or a secret that can't be decrypted turns nothing off: what was there stays.
 func (v *running) review() {
 	blocks, migrated, err := v.readBlocks()
 	if err != nil {
-		v.log.Warn("los bloques de los conectores no se pueden leer: se queda lo de antes", "error", err)
+		v.log.Warn("the connector blocks can't be read: what was there stays", "error", err)
 		return
 	}
 	s, err := v.saved.Merge(v.file)
 	if err != nil {
-		v.log.Warn("los secretos guardados no se pueden leer: se queda lo de antes", "error", err)
+		v.log.Warn("the saved secrets can't be read: what was there stays", "error", err)
 		return
 	}
 	v.mu.Lock()
@@ -95,13 +95,13 @@ func (v *running) review() {
 		f, _ := connector.From(id)
 		var fields map[string]any
 		var changed *time.Time
-		if b, there := blocks[id]; there && b.Dropped == "" { // uno descartado al migrar no se arma
+		if b, there := blocks[id]; there && b.Dropped == "" { // one dropped during migration is not built
 			fields, changed = b.Fields, &b.Changed
 			if fields == nil {
 				fields = map[string]any{}
 			}
 		}
-		if id == "tapo" { // arma el módulo de todas las cámaras
+		if id == "tapo" { // builds the module of all the cameras
 			fields, changed = camerasOf(blocks)
 		}
 		c, m := v.configOf(f, fields, migrated)
@@ -123,7 +123,7 @@ func (v *running) review() {
 		var x exits
 		mods, e := buildOne(v.log, id, c, s, v.store, &x, v.states)
 		if builders[id].build != nil && !v.engine.Build(id, mods) {
-			return // el motor todavía no corre: la siguiente vuelta
+			return // the engine is not running yet: next round
 		}
 		now := time.Now().UTC()
 		e.Block, e.Armed = changed, &now
@@ -137,7 +137,7 @@ func (v *running) review() {
 	}
 }
 
-// Estados en el orden del contrato, con la entrega más grande de cada uno.
+// States in contract order, with each one's largest delivery.
 func (v *running) States() []collector.ConnectorState {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -184,7 +184,7 @@ func (v *running) configEWC(ctx context.Context) ([]byte, error) {
 	return e.Config(ctx)
 }
 
-var errNoEWC = fault.NotAvailable("collector", "El EWC no está configurado").T("error.collector.ewc")
+var errNoEWC = fault.NotAvailable("collector", "The EWC isn't configured").T("error.collector.ewc")
 
 func (v *running) fetchCover(ctx context.Context) ([]byte, error) {
 	v.mu.Lock()
@@ -196,28 +196,28 @@ func (v *running) fetchCover(ctx context.Context) ([]byte, error) {
 	return p(ctx)
 }
 
-var errNoCover = fault.NotAvailable("bambu", "La impresora 3D no está configurada").T("error.bambu.not_configured")
+var errNoCover = fault.NotAvailable("bambu", "The 3D printer isn't configured").T("error.bambu.not_configured")
 
-// esperaPrueba: lo más que tarda probar un bloque.
+// testWait: the longest a block test may take.
 var testWait = 30 * time.Second
 
-// Probar una lectura con el bloque propuesto, sin guardar nada: los secretos que no vienen son los guardados. Lo que dice nunca trae
-// un secreto (como el error de un conector).
+// RunTest tests a reading with the proposed block, saving nothing: the secrets not given are the saved ones. What it says never
+// carries a secret (like a connector's error).
 func (v *running) RunTest(ctx context.Context, id string, fields map[string]any, secrets map[string]*string) (p collector.Test) {
 	start := time.Now()
 	p.Read = []collector.Read{}
 	defer func() { p.DurationMs = int(time.Since(start) / time.Millisecond) }()
 	bad := func(m string) collector.Test { p.Error = &m; return p }
-	if v.hung.Load() > 0 { // una lectura que no respetó el tope sigue viva: no se lanza otra encima
-		return bad("una prueba anterior sigue colgada: espera a que termine")
+	if v.hung.Load() > 0 { // a reading that ignored the limit is still alive: no other one is launched on top
+		return bad("a previous test is still hung: wait for it to finish")
 	}
 	f, there := connector.From(id)
 	if !there || !f.FromReading() {
-		return bad("no hay un conector de lectura con ese nombre")
+		return bad("there is no reading connector with that name")
 	}
 	s, err := v.saved.Merge(v.file)
 	if err != nil {
-		return bad("los secretos guardados no se pueden leer")
+		return bad("the saved secrets can't be read")
 	}
 	for n, x := range secrets {
 		if x == nil {
@@ -243,7 +243,7 @@ func (v *running) RunTest(ctx context.Context, id string, fields map[string]any,
 	}
 	a := builders[who]
 	if !a.present(c) {
-		return bad("con este bloque queda apagado")
+		return bad("with this block it stays off")
 	}
 	var x exits
 	mods, err := buildSafe(a, v.log, c, s, v.store, &x)
@@ -261,14 +261,14 @@ func (v *running) RunTest(ctx context.Context, id string, fields map[string]any,
 		data, err := v.readA(ctx, mod)
 		if ctx.Err() != nil {
 			p.Time = true
-			return bad("La prueba tardó más de 30 s")
+			return bad("The test took longer than 30 s")
 		}
 		if err != nil {
 			return bad(err.Error())
 		}
 		j, _ := json.Marshal(data)
 		if f.Limit.ReadingKb > 0 && len(j) > f.Limit.ReadingKb*1024 {
-			return bad(fmt.Sprintf("lectura de %d KB, tope %d", (len(j)+1023)/1024, f.Limit.ReadingKb))
+			return bad(fmt.Sprintf("reading of %d KB, limit %d", (len(j)+1023)/1024, f.Limit.ReadingKb))
 		}
 		n, view := count(data)
 		p.Read = append(p.Read, collector.Read{Source: mod.Source, Count: n, Version: view})
@@ -277,7 +277,7 @@ func (v *running) RunTest(ctx context.Context, id string, fields map[string]any,
 	return p
 }
 
-// leerUna vez un módulo: Leer, o Correr hasta su primera entrega. Un pánico es un error; colgado, lo corta ctx.
+// readA reads a module once: Read, or Run until its first delivery. A panic is an error; if it hangs, ctx cuts it.
 func (v *running) readA(ctx context.Context, m collector.Module) (any, error) {
 	type wasRead struct {
 		data any
@@ -291,8 +291,8 @@ func (v *running) readA(ctx context.Context, m collector.Module) (any, error) {
 		defer v.hung.Add(-1)
 		defer func() {
 			if x := recover(); x != nil {
-				select { // puede que ya haya entregado
-				case r <- wasRead{err: fmt.Errorf("error interno del módulo: %v", x)}:
+				select { // it may already have delivered
+				case r <- wasRead{err: fmt.Errorf("internal module error: %v", x)}:
 				default:
 				}
 			}
@@ -314,8 +314,8 @@ func (v *running) readA(ctx context.Context, m collector.Module) (any, error) {
 	}
 }
 
-// contar lo leído: si es una lista, cuántos; si es un objeto, su lista más larga. version: la que diga el objeto (version o firmware).
-// shortcut: cada fuente tiene su forma y esto adivina; si una prueba necesita decir algo preciso, que el módulo lo diga.
+// count what was read: if it is a list, how many; if it is an object, its longest list. version: the one the object gives (version or firmware).
+// shortcut: each source has its own shape and this guesses; if a test needs to say something precise, the module should say it.
 func count(data any) (n *int, version *string) {
 	var x any
 	j, _ := json.Marshal(data)
@@ -341,8 +341,8 @@ func count(data any) (n *int, version *string) {
 	return n, version
 }
 
-// camarasDe: el bloque con que se arma el módulo de cámaras: las fuentesCamaras de todos los conectores de cámaras con bloque (tapo y
-// dahua la piden; onvif y rtsp no tienen campos) y el cambio más reciente. Sin ninguno, nil: sin bloque.
+// camerasOf: the block the camera module is built with: the cameraSources of every camera connector with a block (tapo and
+// dahua ask for it; onvif and rtsp have no fields) and the most recent change. With none, nil: no block.
 func camerasOf(blocks map[string]connector.Block) (map[string]any, *time.Time) {
 	var fields map[string]any
 	var changed *time.Time

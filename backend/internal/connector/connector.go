@@ -1,5 +1,5 @@
-// Package conector es la lista cerrada de conectores (contrato/conectores.yaml): qué lee, descubre y escribe cada uno, su configuración, sus topes y lo que no sabe.
-// El código de cada uno sigue en su paquete; aquí está lo que todos declaran.
+// Package connector is the closed list of connectors (contract/connectors.yaml): what each one reads, discovers and writes, its configuration, its limits and what it doesn't know.
+// Each one's code stays in its package; here is what they all declare.
 package connector
 
 import (
@@ -11,22 +11,22 @@ import (
 )
 
 //go:embed connectors.yaml
-var raw []byte // copia de contrato/conectores.yaml; generar.sh la pone y CI la compara
+var raw []byte // copy of contract/connectors.yaml; generar.sh puts it here and CI compares it
 
-// Reconoce un modelo, y cómo.
+// Recognizes a model, and how.
 type Recognizes struct {
 	Brand string `yaml:"brand"`
 	Model string `yaml:"model"`
 	How   string `yaml:"how"`
 }
 
-// Tope de un conector.
+// Limit of a connector.
 type Limit struct {
 	ReadingKb int `yaml:"readingKb"`
 	MinS      int `yaml:"minIntervalS"`
 }
 
-// Ficha de un conector.
+// Token of a connector.
 type Token struct {
 	ID            string
 	Version       string                       `yaml:"version"`
@@ -34,11 +34,11 @@ type Token struct {
 	Discovers     []string                     `yaml:"discovers"`
 	Writes        []string                     `yaml:"writes"`
 	Recognizes    []Recognizes                 `yaml:"recognizes"`
-	Configuration map[string]map[string]string `yaml:"configuration"` // por servicio: campo → tipo («?» al final = opcional)
-	Secrets       map[string][]string          `yaml:"secrets"`       // por servicio («?» al final = opcional)
+	Configuration map[string]map[string]string `yaml:"configuration"` // per service: field → type («?» at the end = optional)
+	Secrets       map[string][]string          `yaml:"secrets"`       // per service («?» at the end = optional)
 	Limit         Limit                        `yaml:"limit"`
 	NotKnows      []string                     `yaml:"unknowns"`
-	order         []string                     // campos de leer en el orden del archivo
+	order         []string                     // reading fields in file order
 }
 
 var list = load()
@@ -55,7 +55,7 @@ func load() []Token {
 	for i := 0; i+1 < len(n); i += 2 {
 		f := Token{ID: n[i].Value}
 		if err := n[i+1].Decode(&f); err != nil {
-			panic(fmt.Sprintf("conectores.yaml, %s: %v", f.ID, err))
+			panic(fmt.Sprintf("connectors.yaml, %s: %v", f.ID, err))
 		}
 		f.order = readFields(n[i+1])
 		r = append(r, f)
@@ -63,7 +63,7 @@ func load() []Token {
 	return r
 }
 
-// camposDeLeer en el orden del archivo (un mapa de Go lo pierde, y falta los nombra en ese orden).
+// readFields in file order (a Go map loses it, and Missing names them in that order).
 func readFields(n *yaml.Node) []string {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		if n.Content[i].Value != "configuration" {
@@ -83,10 +83,10 @@ func readFields(n *yaml.Node) []string {
 	return nil
 }
 
-// Lista de conectores, en el orden del contrato.
+// List of connectors, in contract order.
 func List() []Token { return list }
 
-// De un id.
+// From an id.
 func From(id string) (Token, bool) {
 	for _, f := range list {
 		if f.ID == id {
@@ -96,7 +96,7 @@ func From(id string) (Token, bool) {
 	return Token{}, false
 }
 
-// DeFuente: qué conectores llenan esa fuente.
+// FromSource: which connectors fill that source.
 func FromSource(source string) []string {
 	var r []string
 	for _, f := range list {
@@ -109,7 +109,7 @@ func FromSource(source string) []string {
 	return r
 }
 
-// Falta: lo requerido para leer que no está en cfg (recolector.json como mapa) ni en los secretos (los que tienen valor). Solo nombres.
+// Missing: what is required to read and is not in cfg (collector.json as a map) nor in the secrets (those with a value). Names only.
 func (f Token) Missing(cfg map[string]any, secrets map[string]bool) []string {
 	var r []string
 	for _, c := range f.order {
@@ -125,7 +125,7 @@ func (f Token) Missing(cfg map[string]any, secrets map[string]bool) []string {
 	return r
 }
 
-// Requeridos para leer: los campos y secretos sin «?», en el orden del archivo.
+// Required to read: the fields and secrets without «?», in file order.
 func (f Token) Required() []string { return f.Missing(nil, nil) }
 
 func search(cfg map[string]any, rpath string) any {

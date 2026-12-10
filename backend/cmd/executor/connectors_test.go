@@ -12,13 +12,13 @@ import (
 	"tonatiuh/backend/internal/controller"
 )
 
-// conectores.yaml dice qué usa el ejecutor para escribir; aquí se comprueba contra lo que de verdad lee, para que el paso por conectores no
-// cambie ni apague nada del ejecutor (el bloqueo del Wi-Fi está encendido en el servidor).
+// connectors.yaml says what the executor uses to write; here it is checked against what it really reads, so that going through connectors
+// neither changes nor turns off anything in the executor (Wi-Fi blocking is on in the server).
 func TestThatSaysConnectorsIsThatReadsExecutor(t *testing.T) {
 	var fields, secrets []string
 	for _, f := range connector.List() {
 		if (len(f.Writes) > 0) != (f.Configuration["executor"] != nil) {
-			t.Errorf("%s: escribe %v y configuración del ejecutor %v", f.ID, f.Writes, f.Configuration["executor"])
+			t.Errorf("%s: writes %v and executor configuration %v", f.ID, f.Writes, f.Configuration["executor"])
 		}
 		for c := range f.Configuration["executor"] {
 			fields = append(fields, c)
@@ -42,7 +42,7 @@ func TestThatSaysConnectorsIsThatReadsExecutor(t *testing.T) {
 	walk(reflect.TypeFor[config](), "")
 	for _, c := range fields {
 		if !slices.Contains(has, c) {
-			t.Errorf("conectores.yaml nombra %s y ejecutor.json no lo tiene (%v)", c, has)
+			t.Errorf("connectors.yaml names %s and executor.json does not have it (%v)", c, has)
 		}
 	}
 	code := ""
@@ -60,6 +60,6 @@ func TestThatSaysConnectorsIsThatReadsExecutor(t *testing.T) {
 	slices.Sort(secrets)
 	slices.Sort(readItems)
 	if !slices.Equal(slices.Compact(secrets), slices.Compact(readItems)) {
-		t.Errorf("secretos del ejecutor: conectores.yaml %v, el código %v", secrets, readItems)
+		t.Errorf("executor secrets: connectors.yaml %v, the code %v", secrets, readItems)
 	}
 }

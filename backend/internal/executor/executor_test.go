@@ -83,7 +83,7 @@ func newBench(t *testing.T) *bench {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.client.Close)
-	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/7":{"blocks":["apagar","bounce","probar_cable","poe_apagar","poe_reiniciar","vlan"],"warning":"TP-Link"},"Gi0/8":{"blocks":["vlan"],"warning":"se corta internet","vpnBloquea":["apagar"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/7":{"blocks":["off","bounce","cable_test","poe_off","poe_restart","vlan"],"warning":"TP-Link"},"Gi0/8":{"blocks":["vlan"],"warning":"se corta internet","vpnBlocks":["off"]}}`), 0o600)
 	b.restart()
 	return b
 }
@@ -105,7 +105,7 @@ func (b *bench) restart() {
 	b.a = a
 }
 
-// reaccion: el enlace sigue al estado administrativo y la copia termina al momento.
+// reaction: the link follows the administrative state and the copy finishes at once.
 func reaction(v map[string]any, e fakeagent.Write) (bool, error) {
 	if p, there := strings.CutPrefix(e.OID, adminOid+"."); there {
 		v[operOid+"."+p] = map[any]int{1: 1, 2: 2}[e.Value]
@@ -203,8 +203,8 @@ func TestOffVerifies(t *testing.T) {
 
 func TestIfNotRemainedNotSaysThatIf(t *testing.T) {
 	b := newBench(t)
-	b.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) { return true, nil }) // aplica y no contesta: no se sabe
-	if e, err := b.ask(req{action: "off"}); err != nil || e.Phase != orders.Failed || e.Detail != "el equipo no contesta" || !strings.Contains(e.Raw, "SNMP") {
+	b.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) { return true, nil }) // applies and does not answer: unknown
+	if e, err := b.ask(req{action: "off"}); err != nil || e.Phase != orders.Failed || e.Detail != notAnswers || !strings.Contains(e.Raw, "SNMP") {
 		t.Fatalf("%+v %v", e, err)
 	}
 }
@@ -220,7 +220,7 @@ func TestBounce(t *testing.T) {
 func TestBounceOffOfNotEnables(t *testing.T) {
 	b := newBench(t)
 	e, err := b.ask(req{action: "bounce", port: "Gi0/16"})
-	if err != nil || e.Phase != orders.Failed || !strings.Contains(e.Detail, "on") || len(b.ag.Writes()) != 0 {
+	if err != nil || e.Phase != orders.Failed || !strings.Contains(e.Detail, "Bring up") || len(b.ag.Writes()) != 0 {
 		t.Fatalf("%+v %v", e, err)
 	}
 }
@@ -233,11 +233,11 @@ func TestBounceNeverToAverages(t *testing.T) {
 		detail string
 		admin  int
 	}{
-		"«apagar» se aplicó pero no contestó": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
+		"off applied but did not answer": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
 			_, _ = reaction(v, e)
 			return e.Value == 2, nil
 		}, phase: orders.Done, detail: "", admin: 1},
-		"«prender» falla una vez": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
+		"on fails once": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
 			if e.Value == 1 {
 				if n++; n == 1 {
 					return false, errors.New("no")
@@ -245,16 +245,16 @@ func TestBounceNeverToAverages(t *testing.T) {
 			}
 			return reaction(v, e)
 		}, phase: orders.Done, detail: "", admin: 1},
-		"«prender» nunca entra": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
+		"on never takes": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
 			if e.Value == 1 {
 				return false, errors.New("no")
 			}
 			return reaction(v, e)
-		}, phase: orders.Failed, detail: "quedó abajo", admin: 2},
-		"el enlace no vuelve": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
+		}, phase: orders.Failed, detail: "stayed down", admin: 2},
+		"the link does not come back": {reacts: func(v map[string]any, e fakeagent.Write) (bool, error) {
 			v[operOid+"."+idx(5)] = 2
 			return false, nil
-		}, phase: orders.Failed, detail: "el enlace no volvió", admin: 1},
+		}, phase: orders.Failed, detail: "the link didn't come back", admin: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newBench(t)
@@ -284,7 +284,7 @@ func TestFinalReadingFailureUnknownSays(t *testing.T) {
 	}
 }
 
-// borraTras: después de prender, el switch deja de contestar.
+// afterDeletes: after turning on, the switch stops answering.
 type afterDeletes struct {
 	device
 	ag *fakeagent.Agent
@@ -320,7 +320,7 @@ func TestProtected(t *testing.T) {
 			t.Fatal(a, err)
 		}
 	}
-	if _, err := b.ask(req{action: "vlan", port: "Gi0/8", value: text("10"), confirmed: true}); code(err) != 403 { // la del módem, por la lista
+	if _, err := b.ask(req{action: "vlan", port: "Gi0/8", value: text("10"), confirmed: true}); code(err) != 403 { // the modem's, by the list
 		t.Fatal(err)
 	}
 	for _, p := range []string{"gi0/7", "Gi0/07", "GigabitEthernet0/7", " Gi0/7", "Gi0/7\x00", "10107", "Vl1"} {
@@ -330,11 +330,11 @@ func TestProtected(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{mal`), 0o600)
 	if _, err := b.ask(req{action: "off"}); code(err) != 503 {
-		t.Fatal("sin la lista no se toca nada", err)
+		t.Fatal("without the list nothing is touched", err)
 	}
 	os.Remove(filepath.Join(b.dir, "protected.json"))
 	if _, err := b.ask(req{action: "off"}); code(err) != 503 {
-		t.Fatal("sin la lista no se toca nada", err)
+		t.Fatal("without the list nothing is touched", err)
 	}
 	if len(b.ag.Writes()) != 0 {
 		t.Fatal(b.ag.Writes())
@@ -343,13 +343,13 @@ func TestProtected(t *testing.T) {
 
 func TestIndexChangeOfPort(t *testing.T) {
 	b := newBench(t)
-	if _, err := b.a.Available(ctx); err != nil { // deja la vista en memoria
+	if _, err := b.a.Available(ctx); err != nil { // leaves the view in memory
 		t.Fatal(err)
 	}
-	b.ag.Set(nameOid+"."+idx(5), "Gi0/7") // el switch reinició y renumeró
+	b.ag.Set(nameOid+"."+idx(5), "Gi0/7") // the switch restarted and renumbered
 	e, err := b.ask(req{action: "off"})
 	if err != nil || e.Phase != orders.Failed || len(b.ag.Writes()) != 0 {
-		t.Fatalf("escribió en otro puerto: %+v %v", e, err)
+		t.Fatalf("wrote to another port: %+v %v", e, err)
 	}
 }
 
@@ -388,17 +388,17 @@ func TestPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := b.a.guard.Verify(pin); code(err) != 423 {
-		t.Fatal("el bloqueo vale para todo", err)
+		t.Fatal("the lock applies to everything", err)
 	}
 	if len(b.ag.Writes()) != 0 {
-		t.Fatal("tocó el switch")
+		t.Fatal("touched the switch")
 	}
 	b.clock.passes(block + time.Second)
 	b.good(req{action: "off"})
 	for range 4 {
 		b.ask(req{action: "off", pin: "1"})
 	}
-	b.good(req{action: "on"}) // el acierto reinicia la cuenta
+	b.good(req{action: "on"}) // a success resets the count
 	for range 4 {
 		b.ask(req{action: "off", pin: "1"})
 	}
@@ -421,11 +421,11 @@ func TestConcurrentPin(t *testing.T) {
 
 func TestFormatOfPinOfToday(t *testing.T) {
 	h, _ := hashWith("123456", make([]byte, 16), 1000)
-	if h != "pbkdf2_sha256$1000$00000000000000000000000000000000$c4b2f911865b1a55abf7deb663563bef104af632bfc246b91581ea0eac11630f" { // calculado con legado/app/catalyst/pin.py
+	if h != "pbkdf2_sha256$1000$00000000000000000000000000000000$c4b2f911865b1a55abf7deb663563bef104af632bfc246b91581ea0eac11630f" { // computed with legado/app/catalyst/pin.py
 		t.Fatal(h)
 	}
 	d := t.TempDir()
-	for name, v := range map[string]string{"vacío": "", "text": "PIN_HASH=texto\n", "cero": "PIN_HASH=pbkdf2_sha256$0$" + strings.Repeat("0", 32) + "$" + strings.Repeat("0", 64)} {
+	for name, v := range map[string]string{"empty": "", "text": "PIN_HASH=texto\n", "zero": "PIN_HASH=pbkdf2_sha256$0$" + strings.Repeat("0", 32) + "$" + strings.Repeat("0", 64)} {
 		os.WriteFile(filepath.Join(d, "p"), []byte(v), 0o600)
 		g := NewGuard(filepath.Join(d, "p"), time.Now)
 		if g.Active() || code(g.Verify("123456")) != 503 {
@@ -447,7 +447,7 @@ func TestValidations(t *testing.T) {
 		}
 	}
 	if _, err := b.a.Run(ctx, orders.Action{Action: "save", PIN: pin, Origin: lan}); code(err) != 400 {
-		t.Fatal("sin id", err)
+		t.Fatal("no id", err)
 	}
 	if len(b.ag.Writes()) != 0 {
 		t.Fatal(b.ag.Writes())
@@ -475,7 +475,7 @@ func TestSave(t *testing.T) {
 	}
 	w := b.ag.Writes()
 	if len(w) != 4 || w[3].Value != 6 {
-		t.Fatal("la fila temporal se destruye siempre", w)
+		t.Fatal("the temporary row is always destroyed", w)
 	}
 	b.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) {
 		if f, there := strings.CutPrefix(e.OID, archiveOid+".14."); there && e.Value == 4 {
@@ -483,7 +483,7 @@ func TestSave(t *testing.T) {
 		}
 		return false, nil
 	})
-	if e, _ := b.ask(req{action: "save"}); e.Phase != orders.Failed || !strings.Contains(e.Detail, "failure") {
+	if e, _ := b.ask(req{action: "save"}); e.Phase != orders.Failed || !strings.Contains(e.Detail, "error while saving") {
 		t.Fatalf("%+v", e)
 	}
 	b.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) {
@@ -492,7 +492,7 @@ func TestSave(t *testing.T) {
 		}
 		return false, nil
 	})
-	if e, _ := b.ask(req{action: "save"}); !strings.Contains(e.Detail, "tiempo agotado") {
+	if e, _ := b.ask(req{action: "save"}); !strings.Contains(e.Detail, "timed out") {
 		t.Fatalf("%+v", e)
 	}
 }
@@ -517,10 +517,10 @@ func TestTestCable(t *testing.T) {
 	if e.Detail != view(e.After) {
 		t.Fatal(e.Detail)
 	}
-	if view(e.After) != "par 1-2 bien (12 m) · par 3-6 bien (12 m) · par 4-5 abierto a 7 m · par 7-8 bien (12 m)" {
+	if view(e.After) != "pair 1-2 ok (12 m) · pair 3-6 ok (12 m) · pair 4-5 open at 7 m · pair 7-8 ok (12 m)" {
 		t.Fatal(view(e.After))
 	}
-	// De qué es la distancia: el largo del par bien, la distancia a la falla del abierto
+	// What the distance is: the length of the good pair, the distance to the fault of the open one
 	pp, _ := e.Texts["after"].Data["pairs"].([]texts.Pair)
 	if len(pp) != 4 || pp[0].IsDistance == nil || *pp[0].IsDistance != "length" || pp[2].IsDistance == nil || *pp[2].IsDistance != "failure" {
 		t.Fatalf("%+v", pp)
@@ -529,7 +529,7 @@ func TestTestCable(t *testing.T) {
 		v[cableOid+".2."+i] = 6
 		return false, nil
 	})
-	if e, _ = b.ask(req{action: "cable_test"}); !strings.Contains(e.Detail, "off") {
+	if e, _ = b.ask(req{action: "cable_test"}); !strings.Contains(e.Detail, "shut down") {
 		t.Fatalf("%+v", e)
 	}
 }
@@ -547,7 +547,7 @@ func TestAToTimeAndSurvivesToThatRequested(t *testing.T) {
 		t.Fatalf("%+v %v", e, err)
 	}
 	<-entered
-	cancel() // el núcleo se fue a media acción
+	cancel() // the core left in the middle of the action
 	if _, err := b.a.Run(ctx, orders.Action{ID: ids.New(), Action: "off", Port: &p, PIN: pin, Origin: lan}); code(err) != 409 {
 		t.Fatal(err)
 	}
@@ -562,7 +562,7 @@ func TestAToTimeAndSurvivesToThatRequested(t *testing.T) {
 
 type blowsUp struct{ device }
 
-func (blowsUp) Write(context.Context, ...snmp.Change) error { panic("valor raro") }
+func (blowsUp) Write(context.Context, ...snmp.Change) error { panic("odd value") }
 
 func TestUnexpectedErrorFinalHas(t *testing.T) {
 	b := newBench(t)
@@ -572,7 +572,7 @@ func TestUnexpectedErrorFinalHas(t *testing.T) {
 		t.Fatalf("%+v %v", e, err)
 	}
 	b.a.e = good
-	b.good(req{action: "off"}) // el turno quedó libre
+	b.good(req{action: "off"}) // the turn was freed
 }
 
 func TestJournalSurvivesARestart(t *testing.T) {
@@ -586,11 +586,11 @@ func TestJournalSurvivesARestart(t *testing.T) {
 	if x, err := b.a.State(e.ID); err != nil || x.Phase != orders.Done {
 		t.Fatalf("%+v %v", x, err)
 	}
-	if x, err := b.a.State(cut.ID); err != nil || x.Phase != orders.Failed || !strings.Contains(x.Detail, "reinició") {
+	if x, err := b.a.State(cut.ID); err != nil || x.Phase != orders.Failed || !strings.Contains(x.Detail, "restarted") {
 		t.Fatalf("%+v %v", x, err)
 	}
 	if d, _ := os.ReadFile(filepath.Join(b.dir, "actions.jsonl")); strings.Contains(string(d), pin) {
-		t.Fatal("el PIN quedó en el diario")
+		t.Fatal("the PIN ended up in the journal")
 	}
 	if _, err := b.a.State("x"); code(err) != 404 {
 		t.Fatal(err)
@@ -613,11 +613,11 @@ func TestMuteSwitch(t *testing.T) {
 	}
 }
 
-// Cada acción tiene su nombre para una persona: ningún texto enseña el interno.
+// Every action has a name for a person: no text shows the internal one.
 func TestNamesOfActions(t *testing.T) {
 	for _, a := range orders.Actions {
 		if n := orders.Name(a); n == a {
-			t.Error(a, "sin nombre")
+			t.Error(a, "no name")
 		}
 	}
 }
@@ -631,7 +631,7 @@ func TestAvailable(t *testing.T) {
 	if x := d[2]; !slices.Equal(x.Actions, []string{"description"}) || view(x.Warning) != "TP-Link" {
 		t.Fatalf("%+v", x)
 	}
-	for _, x := range d[1:] { // todas, cada una una vez y con su motivo
+	for _, x := range d[1:] { // all of them, each once and with its reason
 		l := slices.Clone(x.Actions)
 		for _, n := range x.NotApplicable {
 			l = append(l, n.Action)
@@ -650,7 +650,7 @@ func TestAvailable(t *testing.T) {
 			t.Error(*x.Port, l)
 		}
 		if p := *x.Port; (p == "Gi0/8" || p == "Gi0/7") && slices.Contains(x.Actions, "vlan") {
-			t.Error(p, "ofrece la VLAN")
+			t.Error(p, "offers the VLAN")
 		}
 	}
 	if _, err := b.ask(req{action: "vlan", port: "Gi0/8", value: text("10"), confirmed: true}); code(err) != 403 {
@@ -661,7 +661,7 @@ func TestAvailable(t *testing.T) {
 	}
 }
 
-// La prueba de cable: no se sabe, hasta que el switch la hace o la rechaza por permiso.
+// The cable test: unknown until the switch runs it or rejects it for lack of permission.
 func TestLimitedSeenBy(t *testing.T) {
 	b := newBench(t)
 	de := func() string {
@@ -671,9 +671,9 @@ func TestLimitedSeenBy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		x, r := d[3], "se puede" // Gi0/5
+		x, r := d[3], "offered" // Gi0/5
 		if !slices.Contains(x.Actions, "cable_test") {
-			r = "no se ofrece"
+			r = "not offered"
 		}
 		for _, l := range x.Limited {
 			r += " " + l.State
@@ -683,7 +683,7 @@ func TestLimitedSeenBy(t *testing.T) {
 		}
 		return r
 	}
-	if r := de(); r != "se puede sin_comprobar" {
+	if r := de(); r != "offered unchecked" {
 		t.Fatal(r)
 	}
 	b.ag.React(func(map[string]any, fakeagent.Write) (bool, error) { return false, errors.New("no") })
@@ -693,23 +693,23 @@ func TestLimitedSeenBy(t *testing.T) {
 	if e, _ := b.ask(req{action: "cable_test"}); e.Phase != orders.Failed || e.Detail != rejection {
 		t.Fatal(e)
 	}
-	if r := de(); r != "no se ofrece rechazada" {
+	if r := de(); r != "not offered rejected" {
 		t.Fatal(r)
 	}
-	b.restart() // corregida la vista: se vuelve a ofrecer
-	if r := de(); r != "se puede sin_comprobar" {
+	b.restart() // with the view fixed: it is offered again
+	if r := de(); r != "offered unchecked" {
 		t.Fatal(r)
 	}
 	if err := b.a.remember(&orders.State{ID: ids.New(), Action: "cable_test", Phase: orders.Done}, true); err != nil {
 		t.Fatal(err)
 	}
-	b.restart() // se sabe por el diario
-	if r := de(); r != "se puede" {
+	b.restart() // known from the journal
+	if r := de(); r != "offered" {
 		t.Fatal(r)
 	}
 }
 
-// Solo lo que aplica al estado del puerto: apagar o prender, nunca ambos; igual con PoE. Y al terminar una acción se vuelve a leer.
+// Only what applies to the port's state: off or on, never both; the same with PoE. And after an action it is read again.
 func TestAvailablePerState(t *testing.T) {
 	b := newBench(t)
 	de := func(port string) string {
@@ -731,40 +731,40 @@ func TestAvailablePerState(t *testing.T) {
 		l := strings.Fields(de(port))
 		for _, x := range si {
 			if !slices.Contains(l, x) {
-				t.Errorf("%s: falta %s en %v", what, x, l)
+				t.Errorf("%s: %s missing from %v", what, x, l)
 			}
 		}
 		for _, x := range no {
 			if slices.Contains(l, x) {
-				t.Errorf("%s: sobra %s en %v", what, x, l)
+				t.Errorf("%s: %s should not be in %v", what, x, l)
 			}
 		}
 	}
 	ve("up", "Gi0/5", []string{"off", "bounce", "cable_test", "poe_off", "poe_restart", "description", "vlan"}, []string{"on", "poe_on"})
-	ve("apagado y sin PoE", "Gi0/16", []string{"on", "description", "vlan"}, []string{"off", "bounce", "cable_test", "poe_off", "poe_on", "poe_restart"})
+	ve("off and without PoE", "Gi0/16", []string{"on", "description", "vlan"}, []string{"off", "bounce", "cable_test", "poe_off", "poe_on", "poe_restart"})
 	b.good(req{action: "off"})
-	ve("recién apagado", "Gi0/5", []string{"on", "poe_off"}, []string{"off", "bounce", "cable_test"})
+	ve("just turned off", "Gi0/5", []string{"on", "poe_off"}, []string{"off", "bounce", "cable_test"})
 	b.good(req{action: "poe_off"})
-	ve("sin PoE", "Gi0/5", []string{"poe_on"}, []string{"poe_off", "poe_restart"})
+	ve("without PoE", "Gi0/5", []string{"poe_on"}, []string{"poe_off", "poe_restart"})
 	b.good(req{action: "on"})
 	b.good(req{action: "poe_on"})
-	ve("de vuelta", "Gi0/5", []string{"off", "poe_off"}, []string{"on", "poe_on"})
+	ve("back on", "Gi0/5", []string{"off", "poe_off"}, []string{"on", "poe_on"})
 }
 
-// Una acción que salió bien dice qué quedó, en «detalle».
+// A successful action says how things ended, in "detail".
 func TestDetailDoneOf(t *testing.T) {
 	b := newBench(t)
 	for _, c := range []struct {
 		p      req
 		detail string
 	}{
-		{p: req{action: "off"}, detail: "arriba → apagado"}, {p: req{action: "off"}, detail: "ya estaba: apagado"}, {p: req{action: "on"}, detail: "apagado → arriba"},
-		{p: req{action: "poe_off"}, detail: "prendido → apagado"}, {p: req{action: "poe_on"}, detail: "apagado → prendido"}, {p: req{action: "vlan", value: text("10")}, detail: "1 → 10"},
-		{p: req{action: "description", value: text("AP Sala")}, detail: "(vacía) → AP Sala"}, {p: req{action: "bounce"}, detail: "reiniciado: arriba"}, {p: req{action: "poe_restart"}, detail: "reiniciado: prendido"},
-		{p: req{action: "save"}, detail: "configuración guardada"},
+		{p: req{action: "off"}, detail: "up → off"}, {p: req{action: "off"}, detail: "it already was: off"}, {p: req{action: "on"}, detail: "off → up"},
+		{p: req{action: "poe_off"}, detail: "on → off"}, {p: req{action: "poe_on"}, detail: "off → on"}, {p: req{action: "vlan", value: text("10")}, detail: "1 → 10"},
+		{p: req{action: "description", value: text("AP Sala")}, detail: "(empty) → AP Sala"}, {p: req{action: "bounce"}, detail: "restarted: up"}, {p: req{action: "poe_restart"}, detail: "restarted: on"},
+		{p: req{action: "save"}, detail: "configuration saved"},
 	} {
 		if e := b.good(c.p); e.Detail != c.detail {
-			t.Errorf("%s: %q, se esperaba %q", c.p.action, e.Detail, c.detail)
+			t.Errorf("%s: %q, want %q", c.p.action, e.Detail, c.detail)
 		}
 	}
 }
@@ -773,12 +773,12 @@ func TestRejectedRestartNotDoneSays(t *testing.T) {
 	for _, a := range []string{"bounce", "poe_restart"} {
 		b := newBench(t)
 		b.ag.React(func(map[string]any, fakeagent.Write) (bool, error) { return false, errors.New("noAccess") })
-		if e, err := b.ask(req{action: a}); err != nil || e.Phase != orders.Failed || !strings.Contains(e.Detail, "rechazó") {
+		if e, err := b.ask(req{action: a}); err != nil || e.Phase != orders.Failed || !strings.Contains(e.Detail, "rejected") {
 			t.Fatalf("%s: %+v %v", a, e, err)
 		}
 		b = newBench(t)
-		b.a.e = deaf{b.a.e} // dice que sí y no hace nada
-		if e, err := b.ask(req{action: a}); err != nil || e.Phase != orders.Failed || !strings.Contains(e.Detail, "no apagó") {
+		b.a.e = deaf{b.a.e} // says yes and does nothing
+		if e, err := b.ask(req{action: a}); err != nil || e.Phase != orders.Failed || !strings.Contains(e.Detail, "didn't shut it down") {
 			t.Fatalf("%s: %+v %v", a, e, err)
 		}
 	}
@@ -790,7 +790,7 @@ func (deaf) Write(context.Context, ...snmp.Change) error { return nil }
 
 func TestProtectedWithErrorOfFinger(t *testing.T) {
 	b := newBench(t)
-	for _, x := range []string{`{"Gi0/5":{"bloquear":["apagar"]}}`, `{"Gi0/5":{"blocks":["cable"]}}`, `{"gi0/5":{"blocks":["apagar"]}}`, `{"Gi0/5":{"vpnBloquea":["x"]}}`, `{"Gi0/77":{}}`} {
+	for _, x := range []string{`{"Gi0/5":{"bloquear":["apagar"]}}`, `{"Gi0/5":{"blocks":["cable"]}}`, `{"gi0/5":{"blocks":["off"]}}`, `{"Gi0/5":{"vpnBlocks":["x"]}}`, `{"Gi0/77":{}}`} {
 		os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(x), 0o600)
 		if _, err := b.ask(req{action: "off"}); code(err) != 503 {
 			t.Fatal(x, err)
@@ -822,10 +822,10 @@ func TestWhoRequestedAlreadyNotIs(t *testing.T) {
 
 func TestProtectedThatNotExistsInSwitch(t *testing.T) {
 	b := newBench(t)
-	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/01":{"blocks":["apagar"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/01":{"blocks":["off"]}}`), 0o600)
 	for _, p := range []req{{action: "off", port: "Gi0/8", confirmed: true}, {action: "save"}} {
 		if _, err := b.ask(p); code(err) != 503 || !strings.Contains(err.Error(), "Gi0/01") {
-			t.Fatal("no protege a nadie y nadie lo dice", err)
+			t.Fatal("protects nobody and nobody says so", err)
 		}
 	}
 	if _, err := b.a.Available(ctx); code(err) != 503 || !strings.Contains(err.Error(), "Gi0/01") || fault.From(err).Detail["reason"] != "protected" {
@@ -836,7 +836,7 @@ func TestProtectedThatNotExistsInSwitch(t *testing.T) {
 	}
 }
 
-// pausado detiene la primera lectura de una tabla hasta que se le diga.
+// paused holds the first read of a table until told to go on.
 type paused struct {
 	device
 	ya                 atomic.Bool
@@ -851,14 +851,14 @@ func (p *paused) Table(ctx context.Context, oid string) (map[string]snmp.Value, 
 	return p.device.Table(ctx, oid)
 }
 
-// Una lectura que empezó antes de la acción y acaba después no repone lo viejo.
+// A read that started before the action and ends after it does not bring back the old view.
 func TestSeenOldNotReturns(t *testing.T) {
 	b := newBench(t)
 	p := &paused{device: b.a.e, arrived: make(chan struct{}), continues: make(chan struct{})}
 	b.a.e = p
 	ended := make(chan error)
 	go func() { _, err := b.a.Available(ctx); ended <- err }()
-	<-p.arrived // ya leyó que Gi0/5 está prendido
+	<-p.arrived // it already read that Gi0/5 is on
 	if e, err := b.ask(req{action: "off"}); err != nil || e.Phase != orders.Done {
 		t.Fatal(e, err)
 	}
@@ -872,12 +872,12 @@ func TestSeenOldNotReturns(t *testing.T) {
 	}
 	for _, x := range d {
 		if x.Port != nil && *x.Port == "Gi0/5" && slices.Contains(x.Actions, "off") {
-			t.Error("ofrece apagar lo apagado")
+			t.Error("offers to turn off what is off")
 		}
 	}
 }
 
-// sinCable: el puerto se prende y se apaga, pero nunca tiene enlace.
+// noCable: the port turns on and off, but never has a link.
 func noCable(v map[string]any, e fakeagent.Write) (bool, error) {
 	r, err := reaction(v, e)
 	v[operOid+"."+idx(5)] = 2
@@ -898,32 +898,32 @@ func TestWithoutLinkSaysHowIs(t *testing.T) {
 	b := newBench(t)
 	b.ag.React(noCable)
 	b.ag.Set(operOid+"."+idx(5), 2)
-	const sin = "prendido, sin enlace"
+	const sin = noLink
 	for _, c := range []struct {
 		action, before, after, detail string
 		maximum                       time.Duration
 	}{
-		{action: "bounce", before: sin, after: sin, detail: sin + ", como antes", maximum: offWait},
-		{action: "off", before: sin, after: "off", detail: sin + " → apagado", maximum: 0},
-		{action: "on", before: "off", after: sin, detail: "apagado → " + sin, maximum: 10 * time.Second},
-		{action: "on", before: sin, after: sin, detail: "ya estaba: " + sin, maximum: 0},
+		{action: "bounce", before: sin, after: sin, detail: sin + ", as before", maximum: offWait},
+		{action: "off", before: sin, after: "off", detail: sin + " → off", maximum: 0},
+		{action: "on", before: "off", after: sin, detail: "off → " + sin, maximum: 10 * time.Second},
+		{action: "on", before: sin, after: sin, detail: "it already was: " + sin, maximum: 0},
 	} {
 		e := b.good(req{action: c.action})
 		if view(e.Before) != c.before || view(e.After) != c.after || e.Detail != c.detail {
 			t.Errorf("%s: %+v %s → %s", c.action, e, view(e.Before), view(e.After))
 		}
 		if d := b.wait(); d > c.maximum {
-			t.Errorf("%s esperó %s", c.action, d)
+			t.Errorf("%s waited %s", c.action, d)
 		}
 	}
-	b.ag.Set(operOid+"."+idx(5), 1) // tenía enlace y no vuelve: eso sí es un fallo
+	b.ag.Set(operOid+"."+idx(5), 1) // it had a link and it does not come back: that is a failure
 	e, err := b.ask(req{action: "bounce"})
 	if err != nil || e.Phase != orders.Failed || view(e.Before) != "up" || view(e.After) != sin || !strings.Contains(e.Detail, "60 s") {
 		t.Errorf("%+v %v", e, err)
 	}
 }
 
-// El enlace tarda unos segundos: prender con cable no se anota «sin enlace».
+// The link takes a few seconds: turning on with a cable is not recorded as "no link".
 func TestOnWaitToLink(t *testing.T) {
 	b := newBench(t)
 	b.good(req{action: "off"})
@@ -934,7 +934,7 @@ func TestOnWaitToLink(t *testing.T) {
 			b.ag.Set(operOid+"."+idx(5), 1)
 		}
 	}
-	if e := b.good(req{action: "on"}); e.Detail != "apagado → arriba" || n != 3 {
+	if e := b.good(req{action: "on"}); e.Detail != "off → up" || n != 3 {
 		t.Fatalf("%+v %d", e, n)
 	}
 }
@@ -953,7 +953,7 @@ func TestBusySaysWithThat(t *testing.T) {
 	b.clock.passes(12 * time.Second)
 	_, err := b.a.Run(ctx, orders.Action{ID: ids.New(), Action: "off", Port: &other, PIN: pin, Origin: lan})
 	f := fault.From(err)
-	if f == nil || f.HTTP != 409 || f.Code != "busy" || !strings.Contains(f.Message, "Reiniciar enlace en Gi0/5") || f.Detail["id"] != o.ID || f.Detail["action"] != "bounce" || f.Detail["port"] != "Gi0/5" {
+	if f == nil || f.HTTP != 409 || f.Code != "busy" || !strings.Contains(f.Message, orders.Name("bounce")+" on Gi0/5") || f.Detail["id"] != o.ID || f.Detail["action"] != "bounce" || f.Detail["port"] != "Gi0/5" {
 		t.Fatalf("%+v", f)
 	}
 	if f.Text == nil || f.Text.Key != "error.action.busy_with" || f.Text.Data["remaining"] != f.Detail["remainingS"] {
@@ -963,18 +963,18 @@ func TestBusySaysWithThat(t *testing.T) {
 		t.Fatalf("%+v", f)
 	}
 	if _, err := b.a.Run(ctx, orders.Action{ID: ids.New(), Action: "off", Port: &other, PIN: "1", Origin: lan}); code(err) != 401 {
-		t.Fatal("un PIN malo cuenta aunque esté ocupado", err)
+		t.Fatal("a wrong PIN counts even while busy", err)
 	}
-	b.clock.passes(5 * time.Minute) // ya pasó de lo que suele tardar: no se inventa cuánto falta
+	b.clock.passes(5 * time.Minute) // it is past what it usually takes: no remaining time is made up
 	_, err = b.a.Run(ctx, orders.Action{ID: ids.New(), Action: "off", Port: &other, PIN: pin, Origin: lan})
-	if f = fault.From(err); f == nil || f.Detail["remainingS"] != nil || !strings.Contains(f.Message, "más de lo normal") || f.Text.Key != "error.action.too_busy" {
+	if f = fault.From(err); f == nil || f.Detail["remainingS"] != nil || !strings.Contains(f.Message, "longer than usual") || f.Text.Key != "error.action.too_busy" {
 		t.Errorf("%+v", f)
 	}
 	close(continues)
 	b.a.Wait()
 }
 
-// Cada acción dice en qué va de verdad: el paso se pone antes de hacerlo, y al terminar ya no hay ninguno.
+// Every action says where it really is: the step is set before doing it, and at the end there is none.
 func TestRealSteps(t *testing.T) {
 	b := newBench(t)
 	var mu sync.Mutex
@@ -1034,14 +1034,14 @@ func TestRealSteps(t *testing.T) {
 		l := slices.Clone(seen)
 		mu.Unlock()
 		if err != nil || !slices.Equal(l, c.steps) || e.Step != "" || e.LastsS != lastsS[c.action] || e.LastsS < 1 {
-			t.Errorf("%s: %v, se esperaba %v; %+v %v", c.action, l, c.steps, e, err)
+			t.Errorf("%s: %v, want %v; %+v %v", c.action, l, c.steps, e, err)
 		}
 	}
 	if !cable.Load() {
-		t.Error("no se probó el cable")
+		t.Error("the cable was not tested")
 	}
-	if d, _ := os.ReadFile(filepath.Join(b.dir, "actions.jsonl")); strings.Contains(string(d), `"paso"`) {
-		t.Error("los pasos no van al diario: es un disco, y son de ahora")
+	if d, _ := os.ReadFile(filepath.Join(b.dir, "actions.jsonl")); strings.Contains(string(d), `"step"`) {
+		t.Error("steps do not go to the journal: it is a disk, and they are about now")
 	}
 }
 
@@ -1052,14 +1052,14 @@ type withIP struct {
 
 func (c withIP) Write(context.Context, ...snmp.Change) error { return c.err }
 
-// El error crudo de un aparato (con sus direcciones) no se le dice a cualquiera: va aparte, para la bitácora.
+// A device's raw error (with its addresses) is not shown to everyone: it goes separately, for the audit log.
 func TestErrorRawGoesSeparate(t *testing.T) {
 	b := newBench(t)
 	good := b.a.e
 	for _, c := range []struct {
 		err    error
 		detail string
-	}{{err: errors.New("write udp 192.0.2.61:4000->192.0.2.2:161: i/o timeout"), detail: "el equipo no contesta"}, {err: fmt.Errorf("%w: notWritable 192.0.2.2", snmp.ErrRejected), detail: "el equipo rechazó el cambio"}} {
+	}{{err: errors.New("write udp 192.0.2.61:4000->192.0.2.2:161: i/o timeout"), detail: notAnswers}, {err: fmt.Errorf("%w: notWritable 192.0.2.2", snmp.ErrRejected), detail: rejection}} {
 		b.a.e = withIP{good, c.err}
 		e, err := b.ask(req{action: "off"})
 		j, _ := json.Marshal(e.Texts)
@@ -1073,8 +1073,8 @@ func TestErrorRawGoesSeparate(t *testing.T) {
 	}
 }
 
-// B16: el índice PoE no sale solo del último número: Gi1/3 no es Gi0/7. Sin saber su grupo PoE, un puerto fuera del módulo 0
-// no tiene PoE para el ejecutor, y los dos se listan.
+// B16: the PoE index does not come only from the last number: Gi1/3 is not Gi0/7. Without knowing its PoE group, a port outside
+// module 0 has no PoE for the executor, and both are listed.
 func TestPoeOfOtherModule(t *testing.T) {
 	b := newBench(t)
 	i := "10203"
@@ -1083,11 +1083,11 @@ func TestPoeOfOtherModule(t *testing.T) {
 	}
 	b.restart()
 	if _, err := b.ask(req{action: "poe_off", port: "Gi1/3", confirmed: true}); err == nil {
-		t.Fatal("apagó el PoE de Gi1/3")
+		t.Fatal("turned off Gi1/3's PoE")
 	}
 	for _, e := range b.ag.Writes() {
 		if strings.HasPrefix(e.OID, poeOid) {
-			t.Fatal("escribió en el PoE:", e)
+			t.Fatal("wrote to PoE:", e)
 		}
 	}
 	d, err := b.a.Available(ctx)

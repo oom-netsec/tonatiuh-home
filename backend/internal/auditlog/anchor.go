@@ -13,14 +13,14 @@ import (
 	"tonatiuh/backend/internal/db"
 )
 
-// Punta de la cadena: un renglón y su hash.
+// Tip is the chain's tip: a line and its hash.
 type Tip struct {
 	N    int64  `json:"n"`
 	Hash string `json:"hash"`
 }
 
-// ancla vive en un archivo aparte de la base. Antes de confirmar un renglón se escribe como pendiente; después, como confirmado:
-// si se va la luz en medio, la punta es una de las dos. Cualquier otra cosa es un corte o un renglón metido.
+// anchorPath lives in a file apart from the database. Before a line is committed it is written as pending; afterwards, as committed:
+// if the power goes out in between, the tip is one of the two. Anything else is a cut or an inserted line.
 type anchorPath struct {
 	Tip
 	Pending *Tip `json:"pending,omitempty"`
@@ -39,7 +39,7 @@ func (l *AuditLog) readAnchor() (a anchorPath, there bool, err error) {
 		err = json.Unmarshal(d, &a)
 	}
 	if err != nil {
-		return a, false, fmt.Errorf("ancla de la bitácora: %w", err)
+		return a, false, fmt.Errorf("audit log anchor: %w", err)
 	}
 	return a, true, nil
 }
@@ -64,8 +64,8 @@ func write(rpath string, d []byte) error {
 	return os.Rename(f.Name(), rpath)
 }
 
-// anclar el renglón que se está por confirmar. Si la punta de la base no es la anclada, alguien la tocó: el ancla se queda donde
-// estaba, como evidencia, y el verificador falla; se sigue anotando.
+// anchor anchors the line about to be committed. If the database's tip is not the anchored one, someone touched it: the anchor stays
+// where it was, as evidence, and the verifier fails; recording goes on.
 func (l *AuditLog) anchor(tx db.Querier, previous, newOne Tip) error {
 	if l.anchorPath == "" {
 		return nil
@@ -80,25 +80,25 @@ func (l *AuditLog) anchor(tx db.Querier, previous, newOne Tip) error {
 		return nil
 	}
 	firm := previous
-	if l.same(tx, previous) { // segundo asiento del mismo cambio: lo confirmado sigue siendo lo de antes
+	if l.same(tx, previous) { // second entry of the same change: what is committed is still the previous one
 		firm = a.Tip
 	}
 	if err := l.saveAnchor(anchorPath{Tip: firm, Pending: &newOne}); err != nil {
-		return err // sin ancla no hay asiento, y sin asiento no hay cambio
+		return err // no anchor, no entry; no entry, no change
 	}
 	if c, es := tx.(interface{ OnConfirm(func()) }); es {
 		c.OnConfirm(func() {
 			l.mu.Lock()
 			defer l.mu.Unlock()
 			if b, there, err := l.readAnchor(); err == nil && there && b.Pending != nil && *b.Pending == newOne {
-				_ = l.saveAnchor(anchorPath{Tip: newOne}) // si falla, la pendiente sigue valiendo
+				_ = l.saveAnchor(anchorPath{Tip: newOne}) // if it fails, the pending one still holds
 			}
 		})
 	}
 	return nil
 }
 
-// misma: el renglón previo lo escribió esta misma transacción (dos asientos en un cambio).
+// same reports whether this same transaction wrote the previous line (two entries in one change).
 func (l *AuditLog) same(tx db.Querier, p Tip) bool {
 	m, es := tx.(interface{ Datum(string) any })
 	return es && m.Datum("peak") == p
@@ -110,8 +110,8 @@ func (l *AuditLog) remember(tx db.Querier, p Tip) {
 	}
 }
 
-// Reanclar es para el operador, después de restaurar una copia: acepta la punta de hoy si la cadena está entera y el ancla que hay
-// es parte de ella (la copia trae un ancla más vieja). Deja rastro.
+// Reanchor is for the operator, after restoring a backup: it accepts today's tip if the chain is whole and the existing anchor
+// is part of it (the backup carries an older anchor). It leaves a trace.
 func (l *AuditLog) Reanchor(ctx context.Context, reason string) error {
 	err := l.b.Tx(ctx, func(tx db.Querier) error {
 		l.mu.Lock()
@@ -125,20 +125,20 @@ func (l *AuditLog) Reanchor(ctx context.Context, reason string) error {
 			return err
 		}
 		if c.failure != nil || there && !c.seen {
-			return errors.New("la cadena no está entera, o no contiene lo que ya estaba anclado: no se reancla")
+			return errors.New("the chain is not whole, or does not contain what was already anchored: not reanchoring")
 		}
 		return l.saveAnchor(anchorPath{Tip: c.tip})
 	})
 	if err != nil {
 		return err
 	}
-	return l.Append(ctx, AuditEntry{Who: "la consola", Since: "127.0.0.1", What: "reanchor audit log", OK: true, Detail: reason})
+	return l.Append(ctx, AuditEntry{Who: "console", Since: "127.0.0.1", What: "reanchor audit log", OK: true, Detail: reason})
 }
 
-// cadena recorre renglones y anota la primera falla.
+// str walks lines and notes the first failure.
 type str struct {
 	tip, known Tip
-	seen       bool // pasó por la conocida, con su mismo hash
+	seen       bool // it went past the known one, with the same hash
 	lines      int64
 	failure    *int64
 }
@@ -169,8 +169,8 @@ func (c *str) step(a AuditEntry) error {
 	return nil
 }
 
-// VerificarExportada revisa, en otra máquina y sin la base, lo que da «exportar»: que la cadena esté entera y que contenga lo último
-// que esa máquina ya había visto. Devuelve la punta para guardarla allá: así nadie en el servidor puede cortar ni rehacer lo ya visto.
+// VerifyExported checks, on another machine and without the database, what «export» gives: that the chain is whole and contains the last
+// thing that machine had already seen. It returns the tip to store there: so nobody on the server can cut or redo what was already seen.
 func VerifyExported(r io.Reader, known Tip) (Verification, Tip, error) {
 	c := str{known: known, seen: known.N == 0}
 	s := bufio.NewScanner(r)
@@ -178,7 +178,7 @@ func VerifyExported(r io.Reader, known Tip) (Verification, Tip, error) {
 	for s.Scan() {
 		var a AuditEntry
 		if err := json.Unmarshal(s.Bytes(), &a); err != nil {
-			return Verification{}, Tip{}, fmt.Errorf("renglón %d ilegible", c.lines+1)
+			return Verification{}, Tip{}, fmt.Errorf("line %d unreadable", c.lines+1)
 		}
 		_ = c.step(a)
 	}
@@ -186,12 +186,12 @@ func VerifyExported(r io.Reader, known Tip) (Verification, Tip, error) {
 		return Verification{}, Tip{}, err
 	}
 	if !c.seen {
-		c.bad(c.tip.N + 1) // recortaron lo que ya se había visto
+		c.bad(c.tip.N + 1) // what had already been seen was cut
 	}
 	return Verification{Intact: c.failure == nil, Lines: c.lines, FirstFailure: c.failure}, c.tip, nil
 }
 
-// VerificarArchivo hace lo mismo con archivos: la exportación, y dónde recuerda esta máquina la última punta vista.
+// VerifyFile does the same with files: the export, and where this machine remembers the last tip it saw.
 func VerifyFile(exported, recall string) (Verification, error) {
 	var p Tip
 	d, err := os.ReadFile(recall)

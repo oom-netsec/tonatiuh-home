@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// limite cuenta fallos por clave en una ventana. Acotado: al llenarse se desaloja primero lo vencido.
+// bound counts failures per key within a window. Bounded: when full, expired entries are evicted first.
 type bound struct {
 	mu       sync.Mutex
 	max      int
@@ -26,7 +26,7 @@ func newLimit(max int, window time.Duration, now func() time.Time) *bound {
 	return &bound{max: max, window: window, accounts: map[string]account{}, now: now}
 }
 
-// tomar aparta un intento antes de gastar el cálculo: peticiones simultáneas no se cuelan por encima del máximo.
+// take reserves an attempt before spending the computation: simultaneous requests do not slip past the maximum.
 func (l *bound) take(keyName string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -46,8 +46,8 @@ func (l *bound) take(keyName string) bool {
 	return true
 }
 
-// desalojar hace sitio: lo vencido; si no alcanza, una octava parte, empezando por quien no está bloqueado y lo más viejo.
-// Nunca se vacía todo: llenar los contadores no perdona a quien ya estaba bloqueado.
+// evict makes room: the expired entries; if that is not enough, an eighth, starting with whoever is not blocked and the oldest.
+// It never empties everything: filling the counters does not pardon whoever was already blocked.
 func (l *bound) evict(t time.Time) {
 	keys := make([]string, 0, len(l.accounts))
 	for k, v := range l.accounts {
@@ -75,8 +75,8 @@ func (l *bound) evict(t time.Time) {
 	}
 }
 
-// devolver regresa un intento que no fue fallo.
-// lleno: ya no cabe otro, sin apartar nada.
+// ret returns an attempt that was not a failure.
+// full reports that no other fits, without reserving anything.
 func (l *bound) full(keyName string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

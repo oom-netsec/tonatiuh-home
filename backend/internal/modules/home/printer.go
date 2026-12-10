@@ -14,7 +14,7 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Impresora por IPP (RFC 8011): una sola petición, Get-Printer-Attributes. No imprime ni cambia nada.
+// Printer over IPP (RFC 8011): a single request, Get-Printer-Attributes. It doesn't print or change anything.
 type Printer struct {
 	URL string // http://<ip>:631/ipp/print
 	IP  string
@@ -23,10 +23,10 @@ type Printer struct {
 
 var requests = []string{"printer-state", "marker-names", "marker-colors", "marker-levels", "printer-firmware-string-version", "printer-make-and-model"}
 
-var colors = map[string]string{"black": "negro", "cyan": "cian", "magenta": "magenta", "yellow": "amarillo", "#000000": "negro", "#00ffff": "cian", "#ff00ff": "magenta", "#ffff00": "amarillo",
-	"pgk": "negro", "k": "negro", "c": "cian", "m": "magenta", "y": "amarillo", "bk": "negro"}
+var colors = map[string]string{"black": "black", "cyan": "cyan", "magenta": "magenta", "yellow": "yellow", "#000000": "black", "#00ffff": "cyan", "#ff00ff": "magenta", "#ffff00": "yellow",
+	"pgk": "black", "k": "black", "c": "cyan", "m": "magenta", "y": "yellow", "bk": "black"}
 
-// Leer estado y tintas.
+// Read state and inks.
 func (i Printer) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	p, err := http.NewRequestWithContext(ctx, http.MethodPost, i.URL, bytes.NewReader(ippRequest(i.URL)))
 	if err != nil {
@@ -35,15 +35,15 @@ func (i Printer) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	p.Header.Set("Content-Type", "application/ipp")
 	r, err := i.H.Do(p)
 	if err != nil {
-		return nil, fmt.Errorf("impresora: %w", err)
+		return nil, fmt.Errorf("printer: %w", err)
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("impresora: respondió %d", r.StatusCode)
+		return nil, fmt.Errorf("printer: replied %d", r.StatusCode)
 	}
 	d, err := io.ReadAll(io.LimitReader(r.Body, 256<<10))
 	if err != nil {
-		return nil, fmt.Errorf("impresora: %w", err)
+		return nil, fmt.Errorf("printer: %w", err)
 	}
 	a, err := readIPP(d)
 	if err != nil {
@@ -53,7 +53,7 @@ func (i Printer) Read(ctx context.Context, _ reading.Orders) (any, error) {
 }
 
 func ippRequest(url string) []byte {
-	b := []byte{1, 1, 0, 0x0B, 0, 0, 0, 1, 1} // versión 1.1, Get-Printer-Attributes, petición 1, atributos de operación
+	b := []byte{1, 1, 0, 0x0B, 0, 0, 0, 1, 1} // version 1.1, Get-Printer-Attributes, request 1, operation attributes
 	at := func(typ byte, name, value string) {
 		b = append(b, typ)
 		b = binary.BigEndian.AppendUint16(b, uint16(len(name)))
@@ -80,8 +80,8 @@ type ippValue struct {
 }
 
 func readIPP(d []byte) (map[string][]ippValue, error) {
-	bad := errors.New("impresora: respuesta ilegible")
-	if len(d) < 9 || binary.BigEndian.Uint16(d[2:]) > 0x00ff { // 0x0000–0x00ff: bien
+	bad := errors.New("printer: unreadable reply")
+	if len(d) < 9 || binary.BigEndian.Uint16(d[2:]) > 0x00ff { // 0x0000–0x00ff: ok
 		return nil, bad
 	}
 	r, name := map[string][]ippValue{}, ""
@@ -101,7 +101,7 @@ func readIPP(d []byte) (map[string][]ippValue, error) {
 		if typ == 3 {
 			return r, nil
 		}
-		if typ < 0x10 { // empieza otro grupo
+		if typ < 0x10 { // another group starts
 			continue
 		}
 		k, ok1 := take()
@@ -113,7 +113,7 @@ func readIPP(d []byte) (map[string][]ippValue, error) {
 			name = string(k)
 		}
 		x := ippValue{text: string(v), num: -1}
-		if (typ == 0x21 || typ == 0x23) && len(v) == 4 { // entero o enumeración
+		if (typ == 0x21 || typ == 0x23) && len(v) == 4 { // integer or enum
 			x.num = int(int32(binary.BigEndian.Uint32(v)))
 		}
 		r[name] = append(r[name], x)
@@ -124,7 +124,7 @@ func readIPP(d []byte) (map[string][]ippValue, error) {
 func (i Printer) build(a map[string][]ippValue) reading.PrinterData {
 	d := reading.PrinterData{IP: i.IP, State: "unknown", Inks: []reading.Ink{}}
 	if s := a["printer-state"]; len(s) > 0 {
-		if t := map[int]string{3: "list", 4: "printing", 5: "stopped"}[s[0].num]; t != "" {
+		if t := map[int]string{3: "ready", 4: "printing", 5: "stopped"}[s[0].num]; t != "" {
 			d.State = t
 		}
 	}

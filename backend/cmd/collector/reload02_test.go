@@ -24,7 +24,7 @@ func runningFromTest(t *testing.T, cfg string) (*running, string) {
 	os.MkdirAll(filepath.Join(d, "store"), 0o700)
 	settings := filepath.Join(d, "settings.json")
 	os.WriteFile(settings, []byte(`{"speed": false}`), 0o640)
-	cfg = strings.Replace(cfg, "{", `{"almacen": "`+filepath.Join(d, "store")+`", "ajustes": "`+settings+`", `, 1)
+	cfg = strings.Replace(cfg, "{", `{"store": "`+filepath.Join(d, "store")+`", "settings": "`+settings+`", `, 1)
 	cfg = strings.Replace(cfg, ", }", "}", 1)
 	r := filepath.Join(d, "collector.json")
 	os.WriteFile(r, []byte(cfg), 0o600)
@@ -37,7 +37,7 @@ func runningFromTest(t *testing.T, cfg string) (*running, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for v.review(); ; time.Sleep(time.Millisecond) { // Correr ya tomó su contexto
+	for v.review(); ; time.Sleep(time.Millisecond) { // Run has already taken its context
 		if e := byID(v); e["host"].Armed != nil {
 			break
 		}
@@ -54,9 +54,9 @@ func byID(v *running) map[string]collector.ConnectorState {
 	return r
 }
 
-// 0.2: el recolector rearma solo el conector cuyo bloque (o secreto) cambió, sin reiniciarse.
+// 0.2: the collector rebuilds only the connector whose block (or secret) changed, without restarting.
 func TestReloadHotIn(t *testing.T) {
-	v, d := runningFromTest(t, `{"impresora": {"ip": "192.0.2.6"}}`)
+	v, d := runningFromTest(t, `{"printer": {"ip": "192.0.2.6"}}`)
 	e := byID(v)
 	if e["ipp"].State != "running" || e["ipp"].Block != nil || e["speedtest"].State != "off" || e["host"].State != "running" {
 		t.Fatalf("%+v", e)
@@ -66,7 +66,7 @@ func TestReloadHotIn(t *testing.T) {
 	}
 	host := *e["host"].Armed
 
-	// Migrado: recolector.json ya no manda en lo de lectura; tplink tiene bloque, pero le falta su contraseña.
+	// Migrated: collector.json no longer rules the reading side; tplink has a block, but its password is missing.
 	changed := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	if err := connector.WriteBlocks(filepath.Join(d, connector.BlocksFile), map[string]connector.Block{
 		"tplink": {Fields: map[string]any{"tplink.url": "http://192.0.2.7"}, Changed: changed, Who: "ana"}}); err != nil {
@@ -78,7 +78,7 @@ func TestReloadHotIn(t *testing.T) {
 		t.Fatalf("%+v %+v", e["ipp"], e["tplink"])
 	}
 	if e["tplink"].Block == nil || !e["tplink"].Block.Equal(changed) || e["tplink"].Armed == nil || !e["host"].Armed.Equal(host) {
-		t.Fatalf("solo se rearman los que cambiaron: %+v %+v", e["tplink"], e["host"])
+		t.Fatalf("only the ones that changed are rebuilt: %+v %+v", e["tplink"], e["host"])
 	}
 	if err := v.ChangeSecrets(map[string]*string{"TPLINK_PASSWORD": new("c")}); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestReloadHotIn(t *testing.T) {
 	if e = byID(v); e["tplink"].State != "running" || !e["host"].Armed.Equal(host) {
 		t.Fatalf("%+v", e["tplink"])
 	}
-	// Decir que sí a velocidad con el recolector corriendo la enciende (antes, hasta el siguiente arranque).
+	// Saying yes to the speed test with the collector running turns it on (before, at the next start).
 	os.WriteFile(filepath.Join(d, "settings.json"), []byte(`{"speed": true}`), 0o640)
 	v.review()
 	if e = byID(v); e["speedtest"].State != "running" {
@@ -98,11 +98,11 @@ func TestReloadHotIn(t *testing.T) {
 	}
 	j, _ := json.Marshal(v.States())
 	if strings.Contains(string(j), `"c"`) {
-		t.Fatal("un secreto en los estados")
+		t.Fatal("a secret in the states")
 	}
 }
 
-// Probar: una lectura con el bloque propuesto, sin guardarlo; lo que falta se dice y los secretos no salen.
+// Test: a reading with the proposed block, without saving it; what is missing is said and the secrets don't come out.
 func TestTestABlock(t *testing.T) {
 	v, d := runningFromTest(t, `{}`)
 	p := v.RunTest(context.Background(), "host", map[string]any{}, nil)
@@ -110,14 +110,14 @@ func TestTestABlock(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 	p = v.RunTest(context.Background(), "tplink", map[string]any{"tplink.url": "http://192.0.2.7"}, map[string]*string{"TPLINK_USER": new("muy-secreto")})
-	if p.OK || p.Error == nil || *p.Error != "falta TPLINK_CONTRASENA" {
+	if p.OK || p.Error == nil || *p.Error != "missing TPLINK_PASSWORD" {
 		t.Fatalf("%+v", p)
 	}
 	if _, err := os.Stat(filepath.Join(d, connector.BlocksFile)); err == nil {
-		t.Fatal("probar no guarda")
+		t.Fatal("testing does not save")
 	}
 	if v.Set()["TPLINK_USER"] {
-		t.Fatal("probar no guarda secretos")
+		t.Fatal("testing does not save secrets")
 	}
 	p = v.RunTest(context.Background(), "nadie", nil, nil)
 	if p.OK || p.Error == nil {
@@ -138,7 +138,7 @@ func TestCountAndVersion(t *testing.T) {
 	}
 }
 
-// fuentesCamaras vale en el bloque de cualquier conector de cámaras que la pida (tapo o dahua): el módulo es uno, lo arma tapo con todas.
+// cameraSources is valid in the block of any camera connector that asks for it (tapo or dahua): the module is one, tapo builds it with all of them.
 func TestSourcesCamerasOfTapoAndDahua(t *testing.T) {
 	c := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	fields, changed := camerasOf(map[string]connector.Block{
@@ -148,7 +148,7 @@ func TestSourcesCamerasOfTapoAndDahua(t *testing.T) {
 		t.Fatal(fields, changed)
 	}
 	if fields, changed := camerasOf(map[string]connector.Block{"ipp": {}}); fields != nil || changed != nil {
-		t.Fatal("sin bloques de cámaras, tapo va sin bloque", fields)
+		t.Fatal("without camera blocks, tapo goes without a block", fields)
 	}
 
 	v, d := runningFromTest(t, `{"go2rtc": "http://127.0.0.1:1"}`)
@@ -162,39 +162,39 @@ func TestSourcesCamerasOfTapoAndDahua(t *testing.T) {
 	before := *byID(v)["tapo"].Armed
 	write(map[string]connector.Block{"dahua": {Fields: map[string]any{"cameraSources": map[string]any{"0197a000-0000-7000-8000-000000000001": "rtsp://127.0.0.1:8554/b"}}, Changed: c}})
 	if e := byID(v); e["tapo"].Armed.Equal(before) || e["tapo"].State != "running" || e["dahua"].State != "running" {
-		t.Fatalf("el bloque de dahua rearma el módulo de cámaras: %+v %+v", e["tapo"], e["dahua"])
+		t.Fatalf("dahua's block rebuilds the camera module: %+v %+v", e["tapo"], e["dahua"])
 	}
 }
 
-// Auditoría 0.2: un bloque descartado al migrar no se arma (#5); un pánico al armar se queda en su conector (#7); una prueba colgada que
-// no respeta ctx no deja lanzar otra encima (#8).
+// Audit 0.2: a block dropped during migration is not built (#5); a panic while building stays in its connector (#7); a hung test that
+// does not honour ctx does not let another one be launched on top (#8).
 func TestBuildWithCareful(t *testing.T) {
 	v, d := runningFromTest(t, `{}`)
 	c := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	connector.WriteBlocks(filepath.Join(d, connector.BlocksFile), map[string]connector.Block{
-		"ipp": {Fields: map[string]any{"printer.ip": "192.0.2.6"}, Changed: c, Dropped: "No pasó la migración"}})
+		"ipp": {Fields: map[string]any{"printer.ip": "192.0.2.6"}, Changed: c, Dropped: "Did not pass the migration"}})
 	v.review()
 	if e := byID(v)["ipp"]; e.State != "off" {
-		t.Fatalf("descartado: %+v", e)
+		t.Fatalf("dropped: %+v", e)
 	}
 
 	ipp := builders["ipp"]
 	defer func() { builders["ipp"] = ipp }()
 	builders["ipp"] = builder{func(config) bool { return true }, func(*slog.Logger, config, map[string]logging.Secret, home.Store, *exits) ([]collector.Module, error) {
-		panic("se rompió")
+		panic("it broke")
 	}}
 	connector.WriteBlocks(filepath.Join(d, connector.BlocksFile), map[string]connector.Block{"ipp": {Fields: map[string]any{"printer.ip": "192.0.2.6"}, Changed: c}})
 	v.review()
-	if e := byID(v); e["ipp"].State != "incomplete" || !strings.Contains(e["ipp"].Failed, "se rompió") || e["host"].State != "running" {
+	if e := byID(v); e["ipp"].State != "incomplete" || !strings.Contains(e["ipp"].Failed, "it broke") || e["host"].State != "running" {
 		t.Fatalf("%+v", e["ipp"])
 	}
-	if p := v.RunTest(context.Background(), "ipp", map[string]any{"printer.ip": "192.0.2.6"}, nil); p.OK || p.Error == nil || !strings.Contains(*p.Error, "se rompió") {
+	if p := v.RunTest(context.Background(), "ipp", map[string]any{"printer.ip": "192.0.2.6"}, nil); p.OK || p.Error == nil || !strings.Contains(*p.Error, "it broke") {
 		t.Fatalf("%+v", p)
 	}
 
 	loose := make(chan struct{})
 	builders["ipp"] = builder{func(config) bool { return true }, func(*slog.Logger, config, map[string]logging.Secret, home.Store, *exits) ([]collector.Module, error) {
-		return []collector.Module{{Source: "printer", Read: func(context.Context, reading.Orders) (any, error) { <-loose; return 1, nil }}}, nil // no respeta ctx
+		return []collector.Module{{Source: "printer", Read: func(context.Context, reading.Orders) (any, error) { <-loose; return 1, nil }}}, nil // does not honour ctx
 	}}
 	before := testWait
 	testWait = 50 * time.Millisecond
@@ -202,13 +202,13 @@ func TestBuildWithCareful(t *testing.T) {
 	if p := v.RunTest(context.Background(), "ipp", nil, nil); !p.Time {
 		t.Fatalf("%+v", p)
 	}
-	if p := v.RunTest(context.Background(), "ipp", nil, nil); p.Error == nil || !strings.Contains(*p.Error, "colgada") {
-		t.Fatalf("con la anterior colgada: %+v", p)
+	if p := v.RunTest(context.Background(), "ipp", nil, nil); p.Error == nil || !strings.Contains(*p.Error, "hung") {
+		t.Fatalf("with the previous one hung: %+v", p)
 	}
 	close(loose)
 	for end := time.Now().Add(5 * time.Second); v.hung.Load() > 0 && time.Now().Before(end); time.Sleep(time.Millisecond) {
 	}
 	if p := v.RunTest(context.Background(), "ipp", nil, nil); !p.OK {
-		t.Fatalf("ya terminó la colgada: %+v", p)
+		t.Fatalf("the hung one has finished: %+v", p)
 	}
 }

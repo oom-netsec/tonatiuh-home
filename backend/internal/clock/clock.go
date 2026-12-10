@@ -1,5 +1,5 @@
-// Package reloj decide si se puede borrar lo viejo. El servidor no tiene reloj propio con pila: si arranca con la hora muy adelante, podar
-// por fecha borraría meses de historial. Tras un salto de la hora no se poda hasta verla avanzar con normalidad un día entero.
+// Package clock decides whether old data may be deleted. The server has no battery-backed clock: if it boots with the time far ahead,
+// pruning by date would delete months of history. After a time jump nothing is pruned until the time is seen advancing normally for a whole day.
 package clock
 
 import (
@@ -12,12 +12,12 @@ import (
 )
 
 const (
-	normal     = 48 * time.Hour // más que esto entre dos vistas es un salto (o el servidor estuvo apagada)
-	test       = 24 * time.Hour // cuánto hay que verla avanzar tras un salto
-	continuous = 8 * time.Hour  // y sin huecos mayores que esto
+	normal     = 48 * time.Hour // more than this between two looks is a jump (or the server was off)
+	test       = 24 * time.Hour // how long it must be seen advancing after a jump
+	continuous = 8 * time.Hour  // with no gaps longer than this
 )
 
-// Guardia recuerda en un archivo la última hora buena.
+// Guard remembers the last good time in a file.
 type Guard struct {
 	rpath string
 	now   func() time.Time
@@ -25,15 +25,15 @@ type Guard struct {
 }
 
 type seen struct {
-	Good  time.Time `json:"good"`           // última hora en que se confió
-	Since time.Time `json:"since,omitzero"` // tras un salto: desde cuándo se observa
-	Last  time.Time `json:"last,omitzero"`  // y la última observación
+	Good  time.Time `json:"good"`           // last time that was trusted
+	Since time.Time `json:"since,omitzero"` // after a jump: since when it has been observed
+	Last  time.Time `json:"last,omitzero"`  // and the last observation
 }
 
-// Nueva guardia.
+// New returns a guard.
 func New(rpath string, now func() time.Time) *Guard { return &Guard{rpath: rpath, now: now} }
 
-// Confiable dice si se puede podar ahora. Hay que preguntarle seguido (cada hora) para que pueda notar un salto.
+// Trusted reports whether pruning is allowed now. It must be asked often (every hour) so it can notice a jump.
 func (g *Guard) Trusted() (bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -43,7 +43,7 @@ func (g *Guard) Trusted() (bool, error) {
 		err = json.Unmarshal(d, &v)
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		v = seen{} // un archivo dañado no da confianza: se empieza a observar
+		v = seen{} // a damaged file gives no trust: observation starts over
 	}
 	t := g.now().UTC()
 	good := false

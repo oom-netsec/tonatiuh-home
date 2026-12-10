@@ -11,8 +11,8 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Instalación nueva, sin importar: no hay prefijo en el inventario, y la red de la casa es la subred que reporta el descubridor. Un
-// prefijo importado sigue mandando.
+// A new installation, nothing imported: there is no prefix in the inventory, and the home network is the subnet discovery reports. An
+// imported prefix still wins.
 func TestNetworkOfHomeWithoutImport(t *testing.T) {
 	b := newBench(t)
 	now := time.Now().UTC()
@@ -25,36 +25,36 @@ func TestNetworkOfHomeWithoutImport(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	test := func(ip string) bool { // ¿se rechaza por estar fuera de la casa?
+	test := func(ip string) bool { // is it refused for being outside the home?
 		t.Helper()
 		w := b.ask(req{method: "POST", rpath: prefix + "/cameras/test", role: "admin", body: map[string]any{"ip": ip, "type": "onvif", "user": "viewer", "password": "secreto-camara-prueba"}})
 		return strings.Contains(w.Body.String(), "error.camera.ip_outside")
 	}
 	if s := discovered(); strings.Contains(s, "192.0.2.40") {
-		t.Fatal("sin red conocida, ninguna:", s)
+		t.Fatal("with no known network, none:", s)
 	}
 	b.batch(reading.ObservedSet, reading.ObservedData{Network: "192.0.2.0/24", Devices: []reading.Observed{}}, 0)
 	if s := discovered(); !strings.Contains(s, "192.0.2.40") || strings.Contains(s, "198.51.100.5") {
-		t.Fatal("las de la subred del descubridor, y solo esas:", s)
+		t.Fatal("those in discovery's subnet, and only those:", s)
 	}
 	if !test("198.51.100.5") || test("192.0.2.40") {
-		t.Fatal("se prueba lo de la subred y solo eso")
+		t.Fatal("only what is in the subnet is tested")
 	}
-	for _, bad := range []string{"0.0.0.0/0", "basura", ""} { // una que no sirve no borra la buena
+	for _, bad := range []string{"0.0.0.0/0", "basura", ""} { // a useless one doesn't erase the good one
 		b.batch(reading.ObservedSet, reading.ObservedData{Network: bad, Devices: []reading.Observed{}}, 0)
 	}
 	if s := discovered(); !strings.Contains(s, "192.0.2.40") {
-		t.Fatal("se quedó la última buena:", s)
+		t.Fatal("the last good one stayed:", s)
 	}
-	b.fill() // importa la red: manda la del inventario
+	b.fill() // imports the network: the inventory's wins
 	b.batch(reading.ObservedSet, reading.ObservedData{Network: "198.51.100.0/24", Devices: []reading.Observed{}}, 0)
 	if s := discovered(); !strings.Contains(s, "192.0.2.40") || strings.Contains(s, "198.51.100.5") {
-		t.Fatal("el prefijo importado manda:", s)
+		t.Fatal("the imported prefix wins:", s)
 	}
 }
 
-// De 0.1 a 0.2: ajustes.json estaba en datos; si en la carpeta de ajustes no hay, se copia (0640, el recolector lo lee por grupo), se
-// anota en la bitácora y el viejo se queda. Una sola vez.
+// From 0.1 to 0.2: the settings file was in the data folder; if the settings folder has none, it is copied (0640, the collector reads
+// it by group), noted in the audit log, and the old one stays. Only once.
 func TestSettingsFrom01MoveToTheirFolder(t *testing.T) {
 	b := newBench(t)
 	old, newer := filepath.Join(b.data, SettingsFile), filepath.Join(b.settings, SettingsFile)
@@ -68,23 +68,23 @@ func TestSettingsFrom01MoveToTheirFolder(t *testing.T) {
 		t.Fatal(string(d), err, i)
 	}
 	if _, err := os.Stat(old); err != nil {
-		t.Fatal("el viejo se queda")
+		t.Fatal("the old one stays")
 	}
 	os.WriteFile(old, []byte(`{"language":"es"}`), 0o600)
 	if err := b.s.MoveSettings(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if d, _ := os.ReadFile(newer); string(d) != `{"language":"en","speed":false}` {
-		t.Fatal("con ajustes en su carpeta, no se toca:", string(d))
+		t.Fatal("with settings in their folder, it is not touched:", string(d))
 	}
 	a, _ := b.bit.Page(ctx, 0, 50)
 	n := 0
 	for _, x := range a {
-		if x.What == "ajustes movidos" {
+		if x.What == "settings moved" {
 			n++
 		}
 	}
 	if n != 1 {
-		t.Fatal("un asiento:", n)
+		t.Fatal("one audit entry:", n)
 	}
 }

@@ -1,4 +1,4 @@
-// Package brokerfalso es un servidor MQTT simulado para las pruebas. Guarda todo lo que el cliente mandó.
+// Package fakebroker is a simulated MQTT server for tests. It keeps everything the client sent.
 package fakebroker
 
 import (
@@ -9,11 +9,11 @@ import (
 	"sync"
 )
 
-// Broker simulado.
+// Broker is the simulated broker.
 type Broker struct {
-	Code        byte // respuesta al CONNECT: 0 acepta, 5 rechaza
+	Code        byte // answer to CONNECT: 0 accepts, 5 rejects
 	DenyTopics  bool
-	OnSubscribe func(b *Broker, c net.Conn, topic string) // p. ej. para publicar
+	OnSubscribe func(b *Broker, c net.Conn, topic string) // e.g. to publish
 	OnPublish   func(c net.Conn, topic, data string)
 
 	mu                       sync.Mutex
@@ -23,7 +23,7 @@ type Broker struct {
 	Published                map[string][]string
 }
 
-// Servir atiende hasta que se cierra l.
+// Serve serves until l is closed.
 func (b *Broker) Serve(l net.Listener) {
 	for {
 		c, err := l.Accept()
@@ -34,7 +34,7 @@ func (b *Broker) Serve(l net.Listener) {
 	}
 }
 
-// Ver el estado sin carreras.
+// View the state without races.
 func (b *Broker) View(f func()) { b.mu.Lock(); defer b.mu.Unlock(); f() }
 
 func (b *Broker) serve(c net.Conn) {
@@ -114,10 +114,10 @@ func (b *Broker) connect(d []byte) {
 	}
 }
 
-// Publicar a un cliente.
+// Publish to a client.
 func Publish(c net.Conn, topic, data string) { publish(c, 0x30, topic, data) }
 
-// PublicarRetenido: como lo manda el broker al suscribirse, si alguien lo dejó retenido.
+// PublishRetained: as the broker sends it on subscribe, if someone left it retained.
 func PublishRetained(c net.Conn, topic, data string) { publish(c, 0x31, topic, data) }
 
 func publish(c net.Conn, typ byte, topic, data string) {

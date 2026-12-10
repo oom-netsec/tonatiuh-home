@@ -13,7 +13,7 @@ import (
 
 var ctx = context.Background()
 
-// Una caída importada de HA, de cuando aquí no se medía, cuenta en Proveedor igual que en internet; y una medida y guardada no cuenta dos veces.
+// An outage imported from HA, from when nothing was measured here, counts in Provider the same as in internet; and one both measured and saved does not count twice.
 func TestProviderAccountSavedOutages(t *testing.T) {
 	timezone, _ := time.LoadLocation("Etc/GMT+6")
 	now := time.Date(2026, 6, 10, 12, 0, 0, 0, timezone)
@@ -28,7 +28,7 @@ func TestProviderAccountSavedOutages(t *testing.T) {
 		t.Fatal(err)
 	}
 	en := func(d, h, m int) int64 { return time.Date(2026, 6, d, h, m, 0, 0, timezone).Unix() }
-	for ts := en(9, 0, 0); ts < en(10, 0, 0); ts += 60 { // ayer: medido, con 10 min caído que también se guardaron
+	for ts := en(9, 0, 0); ts < en(10, 0, 0); ts += 60 { // yesterday: measured, with 10 min down that were also saved
 		v := 1.0
 		if ts >= en(9, 5, 0) && ts < en(9, 5, 10) {
 			v = 0
@@ -50,7 +50,7 @@ func TestProviderAccountSavedOutages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// ayer: 10 medidos (y guardados) y 5 que HA vio y la medición no
+	// yesterday: 10 measured (and saved) and 5 that HA saw and the measurement did not
 	want := map[string][4]int{"2026-06-09": {1440, 15, 15, 0}, "2026-06-04": {1440, 24, 24, 0}, "2026-06-03": {1440, 20, 20, 0}, "2026-06-02": {1440, 10, 10, 0}}
 	for _, p := range days {
 		if w := want[p.Name]; w != [4]int{p.Minutes, p.NoInternet, p.ByProvider, p.InHome} {

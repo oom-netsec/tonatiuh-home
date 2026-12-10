@@ -1,5 +1,5 @@
-// Package programadas lleva la agenda de los cambios programados. El permiso, dado con el PIN, lo guarda el ejecutor: aquí se decide cuándo pedirle que lo
-// corra, se revalida lo que solo el núcleo sabe y se cuenta cómo salió. Lo que no se corrió a su hora no se corre después.
+// Package scheduled keeps the agenda of scheduled changes. The permission, given with the PIN, is held by the executor: here we decide when to ask it
+// to run, revalidate what only the core knows and record how it went. What did not run at its time is not run later.
 package scheduled
 
 import (
@@ -26,15 +26,15 @@ import (
 
 const (
 	Max     = 20
-	late    = 2 * time.Minute  // más que esto después de su hora ya no se corre
-	jump    = 30 * time.Second // la hora avanzó distinto que el tiempo: saltó
-	maxRuns = 200              // por cambio
-	maxOld  = 100              // inactivas que se recuerdan
+	late    = 2 * time.Minute  // later than this after its time, it is no longer run
+	jump    = 30 * time.Second // the clock moved differently from real time: it jumped
+	maxRuns = 200              // per change
+	maxOld  = 100              // inactive ones that are remembered
 	turnExp = 100 * time.Second
-	keyName = "scheduled_change " // en ajustes, con su id: sin tabla nueva, volver a la versión anterior no exige reponer datos
+	keyName = "scheduled_change " // in settings, with its id: no new table, so going back to the previous version needs no data restore
 )
 
-// Resultados de una corrida.
+// Results of a run.
 const (
 	InProgress = "in_progress"
 	Done       = "done"
@@ -42,9 +42,9 @@ const (
 	UnknownDid = "not_done"
 )
 
-// Corrida de una ocasión.
+// Run is the run of one occasion.
 type Run struct {
-	N      int         `json:"n"` // en el orden en que se decidió: la hora puede regresar
+	N      int         `json:"n"` // in the order it was decided: the clock can go back
 	Due    time.Time   `json:"due"`
 	When   *time.Time  `json:"when"`
 	Result string      `json:"result"`
@@ -53,40 +53,40 @@ type Run struct {
 	Texts  texts.Texts `json:"texts,omitempty"`
 }
 
-// Cancelada por quién y cuándo.
+// Cancelled says by whom and when.
 type Cancelled struct {
 	Who  string    `json:"who"`
 	When time.Time `json:"when"`
 }
 
-// Programada es un cambio y su historia, de la corrida más nueva a la más vieja.
+// Scheduled is a change and its history, from the newest run to the oldest.
 type Scheduled struct {
 	ID       string         `json:"id"`
 	Action   string         `json:"action"`
 	Port     string         `json:"port"`
-	Switch   string         `json:"switch,omitempty"` // clave, si no es el principal
+	Switch   string         `json:"switch,omitempty"` // its key, if it is not the main one
 	Value    *string        `json:"value"`
 	When     scheduler.When `json:"when"`
 	Timezone string         `json:"timezone"`
 	Who      string         `json:"who"`
-	Account  string         `json:"account"` // su id: una cuenta nueva con el mismo nombre no hereda nada
+	Account  string         `json:"account"` // its id: a new account with the same name inherits nothing
 	Since    string         `json:"since"`
 	Created  time.Time      `json:"created"`
 	Active   bool           `json:"active"`
-	// PorConfirmar: entró al importar con aviso; no corre ni tiene permiso hasta que el dueño la confirme con PIN.
+	// ToConfirm: it came in through an import with a warning; it does not run nor hold a permission until the owner confirms it with the PIN.
 	ToConfirm bool       `json:"toConfirm,omitempty"`
 	Warning   *string    `json:"warning,omitempty"`
 	Cancelled *Cancelled `json:"cancelled"`
-	Seen      time.Time  `json:"view"` // hasta qué ocasión ya se decidió
+	Seen      time.Time  `json:"view"` // up to which occasion it is already decided
 	Runs      []Run      `json:"runs"`
 }
 
-// interno: el puerto como se guarda en acciones y planes («<clave> <puerto>» si es de otro switch).
+// internal: the port as stored in actions and plans («<key> <port>» if it belongs to another switch).
 func (p Scheduled) internal() string {
 	return reading.InternalPort(cmp.Or(p.Switch, reading.Main), p.Port)
 }
 
-// Siguiente ocasión; nula si ya no hay.
+// Next occasion; nil if there is none left.
 func (p Scheduled) Next(now time.Time, z *time.Location) *time.Time {
 	if !p.Active {
 		return nil
@@ -98,33 +98,33 @@ func (p Scheduled) Next(now time.Time, z *time.Location) *time.Time {
 	return &t
 }
 
-// Servicio que lleva la agenda.
+// Service keeps the agenda.
 type Service struct {
 	b        *db.Base
 	bit      *auditlog.AuditLog
 	ac       *actions.Actions
 	timezone *time.Location
 	now      func() time.Time
-	mono     func() time.Duration // tiempo que de verdad pasó, sin mirar la hora
-	sync     func() bool          // la hora del sistema es de fiar
+	mono     func() time.Duration // time that really passed, regardless of the clock
+	sync     func() bool          // the system clock can be trusted
 	log      *slog.Logger
 
 	IsAdmin func(ctx context.Context, account string) (bool, error)
 	Notify  func(Scheduled)
 
-	mu            sync.Mutex // una revisión a la vez
-	permissionsMu sync.Mutex // un permiso recién dado y todavía sin guardar no es huérfano
+	mu            sync.Mutex // one review at a time
+	permissionsMu sync.Mutex // a permission just given and not yet saved is not an orphan
 	autMu         sync.Mutex
-	knows         bool            // ya se preguntó al ejecutor
-	revoked       map[string]bool // los permisos que tiene: si ya no valen
-	ran           bool            // ya miró alguna vez la agenda
-	wallSegment   time.Time       // la última vez que se miró
+	knows         bool            // the executor has already been asked
+	revoked       map[string]bool // the permissions it holds: whether they are no longer valid
+	ran           bool            // it has looked at the agenda at least once
+	wallSegment   time.Time       // the last time it looked
 	past          time.Duration
 	rounds        int
 	sleep         func(context.Context, time.Duration)
 }
 
-// Nuevo servicio.
+// New returns a service.
 func New(b *db.Base, bit *auditlog.AuditLog, ac *actions.Actions, timezone *time.Location, now func() time.Time, sync func() bool, log *slog.Logger) *Service {
 	ini := time.Now()
 	return &Service{b: b, bit: bit, ac: ac, timezone: timezone, now: now, mono: func() time.Duration { return time.Since(ini) }, sync: sync, log: log, revoked: map[string]bool{}, Notify: func(Scheduled) {},
@@ -149,8 +149,8 @@ func (s *Service) read(ctx context.Context, c db.Querier) ([]Scheduled, error) {
 		if err := f.Scan(&t); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal([]byte(t), &p); err != nil || p.ID == "" { // una dañada no se corre, ni detiene a las demás
-			s.log.Error("programada que no se entiende", "error", err)
+		if err := json.Unmarshal([]byte(t), &p); err != nil || p.ID == "" { // a damaged one is not run, nor does it stop the others
+			s.log.Error("unreadable scheduled change", "error", err)
 			continue
 		}
 		l = append(l, p)
@@ -159,14 +159,14 @@ func (s *Service) read(ctx context.Context, c db.Querier) ([]Scheduled, error) {
 	return l, f.Err()
 }
 
-// Lista de todas, de la más nueva.
+// List returns all of them, newest first.
 func (s *Service) List(ctx context.Context) ([]Scheduled, error) { return s.read(ctx, s.b.Reads()) }
 
 func notFound() error {
-	return fault.NotFound("Ese cambio programado no existe").T("error.scheduledChange.not_found")
+	return fault.NotFound("That scheduled change does not exist").T("error.scheduled_change.not_found")
 }
 
-// Una por su id.
+// Una returns one by its id.
 func (s *Service) Una(ctx context.Context, id string) (Scheduled, error) {
 	l, err := s.List(ctx)
 	for _, p := range l {
@@ -189,7 +189,7 @@ func (s *Service) set(ctx context.Context, tx db.Querier, p Scheduled) error {
 	return err
 }
 
-// cambiar una, con sus asientos, si todavía está.
+// change edits one, with its audit entries, if it still exists.
 func (s *Service) change(ctx context.Context, id string, f func(*Scheduled) ([]auditlog.AuditEntry, error)) (p Scheduled, err error) {
 	err = s.b.Tx(ctx, func(tx db.Querier) error {
 		l, err := s.read(ctx, tx)
@@ -225,10 +225,10 @@ func (s *Service) auditEntry(p Scheduled, what string, ok bool, detail string) a
 	return auditlog.AuditEntry{Who: p.Who, Since: p.Since, What: "scheduled change: " + what, Object: auditlog.Text(p.internal()), Before: nil, After: p.Value, OK: ok, Detail: p.Action + ": " + detail}
 }
 
-// Crear una: el ejecutor da el permiso con el PIN.
+// Create adds one: the executor gives the permission with the PIN.
 func (s *Service) Create(ctx context.Context, p Scheduled, pin string, confirmed bool) (Scheduled, error) {
 	if !p.When.Valid() {
-		return p, fault.Invalid("when", "Falta la fecha o los días").T("error.scheduledChange.when")
+		return p, fault.Invalid("when", "The date or the days are missing").T("error.scheduled_change.when")
 	}
 	s.permissionsMu.Lock()
 	defer s.permissionsMu.Unlock()
@@ -236,7 +236,7 @@ func (s *Service) Create(ctx context.Context, p Scheduled, pin string, confirmed
 	var r orders.Permission
 	err := s.ac.Call(ctx, "POST", "/permissions", orders.NewPermission{PIN: pin, Permission: orders.Permission{Switch: p.Switch, ID: p.ID, Action: p.Action, Port: p.Port, Value: p.Value, When: p.When, Timezone: p.Timezone, Who: p.Who, Origin: p.Since, Confirmed: confirmed}}, &r)
 	if err != nil {
-		if errors.Is(err, actions.ErrUnknownKnows) { // si alcanzó a darlo, que no quede sin dueño
+		if errors.Is(err, actions.ErrUnknownKnows) { // if it managed to give it, it must not be left without an owner
 			_ = s.ac.Call(ctx, "DELETE", "/permissions/"+p.ID, nil, nil)
 		}
 		return p, errors.Join(err, s.ac.RecordRejection(ctx, err, p.Who, p.Since, "scheduled change: create", p.internal()))
@@ -252,7 +252,7 @@ func (s *Service) Create(ctx context.Context, p Scheduled, pin string, confirmed
 		}
 		return s.bit.Record(ctx, tx, s.auditEntry(p, "create", true, strings.Join(append(append([]string{p.When.Type}, p.When.Days...), strings.TrimSpace(p.When.Date+" "+p.When.Hour), p.Timezone), " ")))
 	})
-	if err != nil { // sin guardarlo aquí nadie lo correría: se quita el permiso
+	if err != nil { // not saved here, nobody would run it: the permission is removed
 		return p, errors.Join(err, s.ac.Call(ctx, "DELETE", "/permissions/"+p.ID, nil, nil))
 	}
 	s.recordPermission(p.ID, true)
@@ -268,7 +268,7 @@ func (s *Service) recordPermission(id string, there bool) {
 	}
 }
 
-// SinPermiso: por qué el ejecutor ya no la correría; nulo si la correría, o si todavía no se le pregunta.
+// NoPermission says why the executor would no longer run it; nil if it would, or if it has not been asked yet.
 func (s *Service) NoPermission(id string) (said string, t *texts.Text) {
 	s.autMu.Lock()
 	defer s.autMu.Unlock()
@@ -285,7 +285,7 @@ func (s *Service) NoPermission(id string) (said string, t *texts.Text) {
 	return m.t, &m.x
 }
 
-// podar las inactivas más viejas.
+// prune removes the oldest inactive ones.
 func (s *Service) prune(ctx context.Context, tx db.Querier) error {
 	l, err := s.read(ctx, tx)
 	if err != nil {
@@ -306,10 +306,10 @@ func (s *Service) prune(ctx context.Context, tx db.Querier) error {
 }
 
 func finished() error {
-	return fault.Conflict("finished", "Ya acabó o se canceló").T("error.scheduledChange.finished")
+	return fault.Conflict("finished", "It already ended or was cancelled").T("error.scheduled_change.finished")
 }
 
-// Cancelar una activa. Primero se quita el permiso: si el ejecutor no contesta, no se dice que se canceló.
+// Cancel cancels an active one. The permission is removed first: if the executor does not answer, it is not reported as cancelled.
 func (s *Service) Cancel(ctx context.Context, id, who, since string) error {
 	p, err := s.Una(ctx, id)
 	if err != nil {
@@ -324,11 +324,11 @@ func (s *Service) Cancel(ctx context.Context, id, who, since string) error {
 		}
 	}
 	_, err = s.change(context.WithoutCancel(ctx), id, func(p *Scheduled) ([]auditlog.AuditEntry, error) {
-		if !p.Active && !p.ToConfirm { // corrió, o alguien la canceló primero
+		if !p.Active && !p.ToConfirm { // it ran, or someone cancelled it first
 			return nil, finished()
 		}
 		p.Active, p.ToConfirm, p.Cancelled = false, false, &Cancelled{who, s.now().UTC()}
-		a := s.auditEntry(*p, "cancel", true, "la programó "+p.Who)
+		a := s.auditEntry(*p, "cancel", true, "scheduled by "+p.Who)
 		a.Who, a.Since = who, since
 		return []auditlog.AuditEntry{a}, nil
 	})
@@ -339,11 +339,11 @@ func (s *Service) Cancel(ctx context.Context, id, who, since string) error {
 }
 
 func notToConfirm() error {
-	return fault.Conflict("not_pending_confirmation", "Esa programada no está por confirmar").T("error.scheduledChange.not_pending_confirmation")
+	return fault.Conflict("not_pending_confirmation", "That scheduled change is not waiting for confirmation").T("error.scheduled_change.not_pending_confirmation")
 }
 
-// Confirmar una que entró al importar con aviso: el ejecutor da el permiso con el PIN y, sin confirmado, contesta su 428 con el
-// aviso. Queda activa a nombre de quien la confirma.
+// Confirm confirms one that came in through an import with a warning: the executor gives the permission with the PIN and, without
+// confirmed, answers its 428 with the warning. It becomes active in the name of whoever confirms it.
 func (s *Service) Confirm(ctx context.Context, id, pin string, confirmed bool, who, account, since string) (Scheduled, error) {
 	s.permissionsMu.Lock()
 	defer s.permissionsMu.Unlock()
@@ -359,27 +359,27 @@ func (s *Service) Confirm(ctx context.Context, id, pin string, confirmed bool, w
 	x.Confirmed = confirmed
 	var r orders.Permission
 	if err := s.ac.Call(ctx, "POST", "/permissions", orders.NewPermission{PIN: pin, Permission: x}, &r); err != nil {
-		if errors.Is(err, actions.ErrUnknownKnows) { // si alcanzó a darlo, que no quede sin dueño
+		if errors.Is(err, actions.ErrUnknownKnows) { // if it managed to give it, it must not be left without an owner
 			_ = s.ac.Call(context.WithoutCancel(ctx), "DELETE", "/permissions/"+id, nil, nil)
 		}
 		return p, errors.Join(err, s.ac.RecordRejection(ctx, err, who, since, "scheduled change: confirm", p.internal()))
 	}
 	p, err = s.change(context.WithoutCancel(ctx), id, func(p *Scheduled) ([]auditlog.AuditEntry, error) {
-		if !p.ToConfirm { // alguien la canceló mientras
+		if !p.ToConfirm { // someone cancelled it meanwhile
 			return nil, notToConfirm()
 		}
 		p.Active, p.ToConfirm, p.Warning, p.Seen = true, false, nil, r.Created
 		p.Who, p.Account, p.Since = who, account, since
-		return []auditlog.AuditEntry{s.auditEntry(*p, "confirm", true, "entró al importar")}, nil
+		return []auditlog.AuditEntry{s.auditEntry(*p, "confirm", true, "came in through an import")}, nil
 	})
-	if err != nil { // sin guardarla activa nadie la correría: se quita el permiso
+	if err != nil { // not saved as active, nobody would run it: the permission is removed
 		return p, errors.Join(err, s.ac.Call(context.WithoutCancel(ctx), "DELETE", "/permissions/"+id, nil, nil))
 	}
 	s.recordPermission(id, true)
 	return p, nil
 }
 
-// ── la agenda ───────────────────────────────────────────────────────────────
+// ── the agenda ───────────────────────────────────────────────────────────────
 
 type reason struct {
 	t string
@@ -387,26 +387,26 @@ type reason struct {
 }
 
 func off() reason {
-	return reason{"A esa hora Tonatiuh no estaba corriendo", texts.T("scheduledChange.skipped.off")}
+	return reason{"Tonatiuh was not running at that time", texts.T("scheduled_change.skipped.off")}
 }
 
 func noPermission() reason {
-	return reason{"El ejecutor ya no tiene el permiso", texts.T("scheduledChange.skipped.permission")}
+	return reason{"The executor no longer holds the permission", texts.T("scheduled_change.skipped.permission")}
 }
 
 func changePin() reason {
-	return reason{"Cambió el PIN: cancélala y vuelve a programarla", texts.T("scheduledChange.skipped.pin_change")}
+	return reason{"The PIN changed: cancel it and schedule it again", texts.T("scheduled_change.skipped.pin_change")}
 }
 
 func busy() reason {
-	return reason{"Había otra acción en curso", texts.T("scheduledChange.skipped.busy")}
+	return reason{"Another action was running", texts.T("scheduled_change.skipped.busy")}
 }
 
 func clock() reason {
-	return reason{"La hora del servidor saltó o no era de fiar", texts.T("scheduledChange.skipped.clock")}
+	return reason{"The server clock jumped or could not be trusted", texts.T("scheduled_change.skipped.clock")}
 }
 
-// Revisar qué toca. Se llama cada pocos segundos. Con la hora sin sincronizar no decide nada: cuando ya sea de fiar, lo que pasó mientras no se corre.
+// Review checks what is due. It is called every few seconds. With the clock not synchronized it decides nothing: once it can be trusted, what passed meanwhile is not run.
 func (s *Service) Review(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -417,7 +417,7 @@ func (s *Service) Review(ctx context.Context) error {
 	}
 	first := s.wallSegment.IsZero()
 	hop := !first && (now.Sub(s.wallSegment)-(mono-s.past)).Abs() > jump
-	before, byClock := s.wallSegment, hop || first && s.ran // ya corría y la hora dejó de ser de fiar
+	before, byClock := s.wallSegment, hop || first && s.ran // it was already running and the clock stopped being trustworthy
 	s.ran = true
 	s.wallSegment, s.past = now.Round(0), mono
 	l, err := s.List(ctx)
@@ -438,7 +438,7 @@ func (s *Service) Review(ctx context.Context) error {
 	return nil
 }
 
-// cuadrar quita del ejecutor los permisos que aquí ya nadie usa.
+// match removes from the executor the permissions nobody here uses any more.
 func (s *Service) match(ctx context.Context) {
 	s.permissionsMu.Lock()
 	defer s.permissionsMu.Unlock()
@@ -449,7 +449,7 @@ func (s *Service) match(ctx context.Context) {
 		return
 	}
 	for _, x := range ps {
-		if !slices.ContainsFunc(l, func(p Scheduled) bool { return p.ID == x.ID && p.Active && fromSame(p, x) }) { // el ejecutor corre lo de su permiso
+		if !slices.ContainsFunc(l, func(p Scheduled) bool { return p.ID == x.ID && p.Active && fromSame(p, x) }) { // the executor runs what its permission says
 			_ = s.ac.Call(ctx, "DELETE", "/permissions/"+x.ID, nil, nil)
 			continue
 		}
@@ -459,7 +459,7 @@ func (s *Service) match(ctx context.Context) {
 	before, knew := s.revoked, s.knows
 	s.revoked, s.knows = there, true
 	s.autMu.Unlock()
-	for _, p := range l { // la pantalla se entera de que hay que volver a autorizarla
+	for _, p := range l { // the screen learns it has to be authorized again
 		a, was := before[p.ID]
 		if z, remains := there[p.ID]; p.Active && knew && (was != remains || a != z) {
 			s.Notify(p)
@@ -484,18 +484,18 @@ func (s *Service) fromA(ctx context.Context, p Scheduled, now, before time.Time,
 	}
 	var lost []time.Time
 	since := p.Seen
-	z := s.timezone // la suya, la de su permiso: si cambia la de la configuración, no se mueve
+	z := s.timezone // its own, the one of its permission: if the configured one changes, it does not move
 	if l, err := time.LoadLocation(p.Timezone); err == nil && p.Timezone != "" {
 		z = l
 	}
-	for range 1000 { // una semanal de años atrás se acaba de ver en la siguiente vuelta
+	for range 1000 { // a weekly one from years ago finishes on the next round
 		t, there := p.When.Next(since, z)
 		if !there || t.After(s.now()) {
 			break
 		}
 		since = t
 		switch {
-		case slices.ContainsFunc(p.Runs, func(c Run) bool { return c.Due.Equal(t) && c.Result != UnknownDid }): // la hora regresó: esa ya corrió
+		case slices.ContainsFunc(p.Runs, func(c Run) bool { return c.Due.Equal(t) && c.Result != UnknownDid }): // the clock went back: that one already ran
 		case ret || first || hop && t.After(before) || s.now().Sub(t) > late:
 			lost = append(lost, t)
 		default:
@@ -511,8 +511,8 @@ func (s *Service) fromA(ctx context.Context, p Scheduled, now, before time.Time,
 	return s.lose(ctx, p.ID, lost, m)
 }
 
-// regresar la agenda cuando la hora, que había saltado adelante, se corrige: se vuelve a lo último que se decidió de verdad, y lo que se dio por perdido de días
-// que todavía no llegan deja de contar.
+// revert moves the agenda back when the clock, which had jumped ahead, is corrected: it returns to the last occasion really decided, and what was
+// given up as lost on days that have not come yet stops counting.
 func (s *Service) revert(ctx context.Context, id string, now time.Time) (Scheduled, error) {
 	return s.change(ctx, id, func(p *Scheduled) ([]auditlog.AuditEntry, error) {
 		limit, n := now.Add(time.Minute), len(p.Runs)
@@ -526,17 +526,17 @@ func (s *Service) revert(ctx context.Context, id string, now time.Time) (Schedul
 		if p.Seen.After(now) {
 			p.Seen = now
 		}
-		if len(p.Runs) == n { // solo se atrasó un poco
+		if len(p.Runs) == n { // it only went back a little
 			return nil, nil
 		}
 		m := clock()
 		p.record(Run{Due: now.UTC().Truncate(time.Second), Result: UnknownDid, Reason: m.t, Texts: texts.Texts{"reason": m.x}})
-		p.Seen = now // lo de en medio va en ese renglón
-		return []auditlog.AuditEntry{s.auditEntry(*p, "no se hizo", false, m.t)}, nil
+		p.Seen = now // what lies in between goes in that row
+		return []auditlog.AuditEntry{s.auditEntry(*p, "not done", false, m.t)}, nil
 	})
 }
 
-// anotar una corrida, la más nueva primero.
+// record adds a run, newest first.
 func (p *Scheduled) record(c Run) {
 	c.N = 1
 	if len(p.Runs) > 0 {
@@ -545,19 +545,19 @@ func (p *Scheduled) record(c Run) {
 	p.Runs = slices.Insert(p.Runs, 0, c)
 }
 
-// perder ocasiones que nadie corrió: no se repiten, y se dice.
+// lose gives up occasions nobody ran: they are not repeated, and it is said.
 func (s *Service) lose(ctx context.Context, id string, l []time.Time, m reason) error {
 	if len(l) == 0 {
 		return nil
 	}
 	p, err := s.change(ctx, id, func(p *Scheduled) ([]auditlog.AuditEntry, error) {
-		for _, t := range l[max(0, len(l)-10):] { // un mes sin luz no llena la historia
+		for _, t := range l[max(0, len(l)-10):] { // a month without power does not fill the history
 			p.record(Run{Due: t, Result: UnknownDid, Reason: m.t, Texts: texts.Texts{"reason": m.x}})
 		}
 		s.advance(p, l[len(l)-1])
-		a := s.auditEntry(*p, "no se hizo", false, m.t)
+		a := s.auditEntry(*p, "not done", false, m.t)
 		if len(l) > 1 {
-			a.Detail += " (" + l[0].In(s.timezone).Format("2006-01-02 15:04") + " a " + l[len(l)-1].In(s.timezone).Format("2006-01-02 15:04") + ")"
+			a.Detail += " (" + l[0].In(s.timezone).Format("2006-01-02 15:04") + " to " + l[len(l)-1].In(s.timezone).Format("2006-01-02 15:04") + ")"
 		}
 		return []auditlog.AuditEntry{a}, nil
 	})
@@ -567,7 +567,7 @@ func (s *Service) lose(ctx context.Context, id string, l []time.Time, m reason) 
 	return err
 }
 
-// avanzar: esa ocasión ya se decidió.
+// advance: that occasion is already decided.
 func (s *Service) advance(p *Scheduled, t time.Time) {
 	p.Seen = t
 	if p.When.Type == "once" {
@@ -576,15 +576,15 @@ func (s *Service) advance(p *Scheduled, t time.Time) {
 }
 
 func (s *Service) run(ctx context.Context, id string, t time.Time) error {
-	for n := time.Duration(0); n < turnExp; n += time.Second { // dos a la misma hora van una tras otra
+	for n := time.Duration(0); n < turnExp; n += time.Second { // two at the same time go one after the other
 		if c := s.ac.Current(); c == nil || c.Scheduled == "" {
 			break
 		}
 		s.sleep(ctx, time.Second)
 	}
 	action, now := ids.New(), s.now().UTC()
-	p, err := s.change(ctx, id, func(p *Scheduled) ([]auditlog.AuditEntry, error) { // antes de pedirla: si el núcleo muere, la ocasión ya se gastó
-		if !p.Active { // se canceló mientras esperaba su turno
+	p, err := s.change(ctx, id, func(p *Scheduled) ([]auditlog.AuditEntry, error) { // before requesting it: if the core dies, the occasion is already spent
+		if !p.Active { // it was cancelled while waiting for its turn
 			return nil, finished()
 		}
 		p.record(Run{Due: t, When: &now, Result: InProgress, Action: &action})
@@ -601,63 +601,63 @@ func (s *Service) run(ctx context.Context, id string, t time.Time) error {
 					c.Result, c.Reason, c.Texts, c.Action = result, m.t, texts.Texts{"reason": m.x}, nil
 				}
 			}
-			return []auditlog.AuditEntry{s.auditEntry(*p, "no se hizo", false, m.t)}, nil
+			return []auditlog.AuditEntry{s.auditEntry(*p, "not done", false, m.t)}, nil
 		})
 		return err
 	}
-	noBase := reason{"No hacía falta o no se podía: Error interno", texts.T("scheduledChange.skipped.state", "reason", texts.T("error.request.internal"))} // Un error de la base no culpa a nadie
+	noBase := reason{"Not needed or not possible: Internal error", texts.T("scheduled_change.skipped.state", "reason", texts.T("error.request.internal"))} // a database error blames nobody
 	si, err := s.IsAdmin(ctx, p.Account)
 	if err != nil {
 		return errors.Join(err, no(noBase, UnknownDid))
 	}
 	if !si {
-		return no(reason{"Quien la programó ya no puede cambiar nada", texts.T("scheduledChange.skipped.user")}, UnknownDid)
+		return no(reason{"Whoever scheduled it can no longer change anything", texts.T("scheduled_change.skipped.user")}, UnknownDid)
 	}
 	plan, err := s.ac.PlanOf(ctx, p.internal())
 	if err != nil {
 		return errors.Join(err, no(noBase, UnknownDid))
 	}
 	if plan != nil && plan.Open() {
-		return errors.Join(err, no(reason{p.Port + " tiene un plan sin cerrar", texts.T("scheduledChange.skipped.plan", "port", p.Port)}, UnknownDid))
+		return errors.Join(err, no(reason{p.Port + " has an open plan", texts.T("scheduled_change.skipped.plan", "port", p.Port)}, UnknownDid))
 	}
 	if s.ac.CurrentPlan() != nil {
 		return no(busy(), UnknownDid)
 	}
 	e, err := s.ac.RunScheduled(ctx, action, id, p.Action, p.internal(), t, p.Who, p.Since)
-	if err == nil || e.Phase != "" { // corre, o se está preguntando: lo dice AlCerrar
+	if err == nil || e.Phase != "" { // it runs, or is being asked: Closed reports it
 		return nil
 	}
 	m, result := why(err, p.Port)
 	return no(m, result)
 }
 
-// porque no la aceptó el ejecutor.
+// why the executor did not accept it.
 func why(err error, port string) (reason, string) {
 	f := fault.From(err)
 	if f == nil || f.Text == nil {
-		return reason{"No hacía falta o no se podía: Error interno", texts.T("scheduledChange.skipped.state", "reason", texts.T("error.request.internal"))}, UnknownDid
+		return reason{"Not needed or not possible: Internal error", texts.T("scheduled_change.skipped.state", "reason", texts.T("error.request.internal"))}, UnknownDid
 	}
 	switch {
 	case f.HTTP == 403:
-		return reason{port + " ahora está protegido", texts.T("scheduledChange.skipped.protected", "port", port)}, UnknownDid
+		return reason{port + " is protected now", texts.T("scheduled_change.skipped.protected", "port", port)}, UnknownDid
 	case f.Code == "busy":
 		return busy(), UnknownDid
 	case f.Code == "clock":
 		return clock(), UnknownDid
-	case f.Code == "gastada", f.HTTP == 404:
+	case f.Code == "spent", f.HTTP == 404:
 		return noPermission(), UnknownDid
 	case f.Text.Key == "error.executor.no_pin":
-		return reason{"Ya no hay PIN configurado en el ejecutor", texts.T("scheduledChange.skipped.pin")}, UnknownDid
+		return reason{"The executor has no PIN configured any more", texts.T("scheduled_change.skipped.pin")}, UnknownDid
 	case f.Code == "change":
 		return reason{f.Message, *f.Text}, UnknownDid
 	case f.HTTP == 502:
-		return reason{"El switch no contestó: no se insiste", texts.T("scheduledChange.failed.no_answer")}, Failed
+		return reason{"The switch did not answer: it is not retried", texts.T("scheduled_change.failed.no_answer")}, Failed
 	}
 	p := f.Public()
-	return reason{"No hacía falta o no se podía: " + p.Message, texts.T("scheduledChange.skipped.state", "reason", *p.Text)}, UnknownDid
+	return reason{"Not needed or not possible: " + p.Message, texts.T("scheduled_change.skipped.state", "reason", *p.Text)}, UnknownDid
 }
 
-// Cerrada una acción: si era de un programado, se apunta cómo salió.
+// Closed is called when an action closes: if it belonged to a scheduled change, how it went is recorded.
 func (s *Service) Closed(e orders.State) {
 	if e.Scheduled == "" {
 		return
@@ -668,7 +668,7 @@ func (s *Service) Closed(e orders.State) {
 			if c.Action == nil || *c.Action != e.ID || c.Result != InProgress {
 				continue
 			}
-			c.Result, c.Reason, c.Texts = Done, "Se hizo", texts.Texts{"reason": texts.T("scheduledChange.done")}
+			c.Result, c.Reason, c.Texts = Done, "Done", texts.Texts{"reason": texts.T("scheduled_change.done")}
 			if e.Phase != orders.Done {
 				c.Result, c.Reason, c.Texts = Failed, e.Detail, nil
 				if t, there := e.Texts["detail"]; there {
@@ -679,11 +679,11 @@ func (s *Service) Closed(e orders.State) {
 		return nil, nil
 	})
 	if err != nil {
-		s.log.Error("programada: apuntar cómo salió", "id", e.Scheduled, "error", err)
+		s.log.Error("scheduled change: recording how it went", "id", e.Scheduled, "error", err)
 	}
 }
 
-// Recuperar tras un reinicio: las que quedaron en curso, o las sigue su acción o no se sabe y se dice. Antes de Acciones.Recuperar.
+// Recover runs after a restart: for the ones left in progress, either their action carries on or it is unknown and said so. Call before Actions.Recover.
 func (s *Service) Recover(ctx context.Context) error {
 	l, err := s.List(ctx)
 	if err != nil {
@@ -706,12 +706,12 @@ func (s *Service) Recover(ctx context.Context) error {
 						continue
 					}
 					switch {
-					case errE != nil: // nunca se llegó a pedir
+					case errE != nil: // it was never requested
 						m := off()
 						x.Result, x.Action, x.Reason, x.Texts = UnknownDid, nil, m.t, texts.Texts{"reason": m.x}
-						return []auditlog.AuditEntry{s.auditEntry(*p, "no se hizo", false, m.t)}, nil
+						return []auditlog.AuditEntry{s.auditEntry(*p, "not done", false, m.t)}, nil
 					case e.Phase == orders.Done:
-						x.Result, x.Reason, x.Texts = Done, "Se hizo", texts.Texts{"reason": texts.T("scheduledChange.done")}
+						x.Result, x.Reason, x.Texts = Done, "Done", texts.Texts{"reason": texts.T("scheduled_change.done")}
 					default:
 						x.Result, x.Reason, x.Texts = Failed, e.Detail, nil
 					}
@@ -725,17 +725,17 @@ func (s *Service) Recover(ctx context.Context) error {
 	return nil
 }
 
-// LeerEn: todas, en la transacción de quien llama.
+// ReadIn returns all of them, in the caller's transaction.
 func (s *Service) ReadIn(ctx context.Context, c db.Querier) ([]Scheduled, error) {
 	return s.read(ctx, c)
 }
 
-// PonerEn guarda una en la transacción de quien llama, sin asiento: lo anota quien importa.
+// SetIn saves one in the caller's transaction, without an audit entry: the importer records it.
 func (s *Service) SetIn(ctx context.Context, tx db.Querier, p Scheduled) error {
 	return s.set(ctx, tx, p)
 }
 
-// delMismo: el permiso es de lo que dice la programada. Uno de otra cosa con el mismo id (una importación a medias) se quita.
+// fromSame: the permission is for what the scheduled change says. One for something else with the same id (a half-done import) is removed.
 func fromSame(p Scheduled, x orders.Permission) bool {
 	value := func(v *string) string {
 		if v == nil {
@@ -750,8 +750,8 @@ func permission(p Scheduled) orders.Permission {
 	return orders.Permission{Switch: p.Switch, ID: p.ID, Action: p.Action, Port: p.Port, Value: p.Value, When: p.When, Timezone: p.Timezone, Who: p.Who, Origin: p.Since, Confirmed: true}
 }
 
-// Importar: las que salen pierden su permiso y las que entran reciben uno con el PIN (ya vieron el simulacro: van confirmadas); luego guardar,
-// con la hora en que el ejecutor dio cada uno. Si algo falla, los permisos regresan como estaban, lo mejor que se puede. Mientras, nadie cuadra.
+// Import: the ones leaving lose their permission and the ones entering get one with the PIN (the dry run was already seen: they go confirmed);
+// then save, with the time the executor gave each one. If something fails, permissions go back as they were, as well as possible. Meanwhile nobody matches.
 func (s *Service) Import(ctx context.Context, enter, leave []Scheduled, pin string, save func(dice map[string]time.Time) error) error {
 	s.permissionsMu.Lock()
 	defer s.permissionsMu.Unlock()
@@ -760,14 +760,14 @@ func (s *Service) Import(ctx context.Context, enter, leave []Scheduled, pin stri
 	undo := func() {
 		c := context.WithoutCancel(ctx)
 		for id := range dice {
-			if err := s.ac.Call(c, "DELETE", "/permissions/"+id, nil, nil); err != nil { // cuadrar lo quita después: no es de lo que dice la base
-				s.log.Error("importar: no se quitó un permiso nuevo", "scheduledChange", id, "error", err)
+			if err := s.ac.Call(c, "DELETE", "/permissions/"+id, nil, nil); err != nil { // match removes it later: it is not what the database says
+				s.log.Error("import: a new permission was not removed", "scheduledChange", id, "error", err)
 			}
 		}
 		for _, p := range removed {
 			var r orders.Permission
 			if err := s.ac.Call(c, "POST", "/permissions", orders.NewPermission{PIN: pin, Permission: permission(p)}, &r); err != nil {
-				s.log.Error("importar: no se regresó un permiso", "scheduledChange", p.ID, "error", err)
+				s.log.Error("import: a permission was not restored", "scheduledChange", p.ID, "error", err)
 			}
 		}
 	}
@@ -781,7 +781,7 @@ func (s *Service) Import(ctx context.Context, enter, leave []Scheduled, pin stri
 	for _, p := range enter {
 		var r orders.Permission
 		if err := s.ac.Call(ctx, "POST", "/permissions", orders.NewPermission{PIN: pin, Permission: permission(p)}, &r); err != nil {
-			if errors.Is(err, actions.ErrUnknownKnows) { // si alcanzó a darlo, que no quede sin dueño
+			if errors.Is(err, actions.ErrUnknownKnows) { // if it managed to give it, it must not be left without an owner
 				_ = s.ac.Call(context.WithoutCancel(ctx), "DELETE", "/permissions/"+p.ID, nil, nil)
 			}
 			undo()

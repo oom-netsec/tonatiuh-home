@@ -1,4 +1,4 @@
-// Package oui dice el fabricante de una MAC con la lista del IEEE (oui.txt de ieee-data). No carga la lista en memoria: busca y recuerda.
+// Package oui gives a MAC's vendor from the IEEE list (oui.txt from ieee-data). It does not load the list into memory: it searches and remembers.
 package oui
 
 import (
@@ -13,10 +13,10 @@ import (
 
 const (
 	maxCache    = 2048
-	maxSearches = 30 // por minuto: cada una recorre oui.txt bajo candado
+	maxSearches = 30 // per minute: each one walks oui.txt under the lock
 )
 
-// Lista en un archivo; sin archivo no hay fabricante, nada más.
+// List is the list in a file; without the file there is no vendor, nothing more.
 type List struct {
 	rpath string
 	mu    sync.Mutex
@@ -27,12 +27,12 @@ type List struct {
 	searches int
 }
 
-// Nueva lista.
+// New returns a list.
 func New(rpath string) *List {
 	return &List{rpath: rpath, cache: map[string]string{}, now: time.Now}
 }
 
-// Fabricante de una MAC; vacío si no se sabe o es privada.
+// Vendor returns a MAC's vendor; empty if unknown or private.
 func (l *List) Vendor(mac string) string {
 	if l.rpath == "" || len(mac) < 8 || reading.PrivateMAC(mac) {
 		return ""
@@ -46,7 +46,7 @@ func (l *List) Vendor(mac string) string {
 	if t := l.now(); t.Sub(l.minute) >= time.Minute || t.Before(l.minute) {
 		l.minute, l.searches = t, 0
 	}
-	if l.searches >= maxSearches { // sin recordarlo: se busca otro minuto
+	if l.searches >= maxSearches { // not remembered: it is searched again in another minute
 		return ""
 	}
 	l.searches++

@@ -29,19 +29,19 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Credencial de una cámara.
+// Credential of a camera.
 type Credential struct {
 	User     string `json:"user"`
 	Password string `json:"password"`
 }
 
-// Almacen guarda las contraseñas de las cámaras: un archivo 600 por equipo. Se escriben una vez y no se vuelven a mostrar.
+// Store keeps the cameras' passwords: one 0600 file per device. They are written once and never shown again.
 type Store struct{ Folder string }
 
-// Poner guarda la de un equipo.
+// Set saves a device's credential.
 func (a Store) Set(device string, c Credential) error {
 	if !ids.Valid(device) {
-		return errors.New("equipo inválido")
+		return errors.New("invalid device")
 	}
 	if err := os.MkdirAll(a.Folder, 0o700); err != nil {
 		return err
@@ -63,7 +63,7 @@ func (a Store) Set(device string, c Credential) error {
 
 func (a Store) read(device string) (c Credential, err error) {
 	if !ids.Valid(device) {
-		return c, errors.New("equipo inválido")
+		return c, errors.New("invalid device")
 	}
 	d, err := os.ReadFile(filepath.Join(a.Folder, device+".json"))
 	if err == nil {
@@ -72,7 +72,7 @@ func (a Store) read(device string) (c Credential, err error) {
 	return c, err
 }
 
-// credencial de una cámara; con SinSecreto, ninguna: la guardada era para otra dirección.
+// credential of a camera; with NoSecret, none: the saved one was for another address.
 func (c *Cameras) credential(x reading.Camera) (Credential, error) {
 	if x.NoSecret {
 		return Credential{}, os.ErrNotExist
@@ -80,48 +80,48 @@ func (c *Cameras) credential(x reading.Camera) (Credential, error) {
 	return c.Store.read(x.Device)
 }
 
-// Camaras mantiene los flujos de go2rtc según el inventario (en caliente, sin desplegar) y dice cuáles contestan.
+// Cameras keeps go2rtc's streams in line with the inventory (live, without a deploy) and says which ones answer.
 type Cameras struct {
 	API     string // http://127.0.0.1:1984
 	Store   Store
 	H       *http.Client
 	Touch   func(ctx context.Context, ip string, port int) (time.Duration, error)
-	sources map[string]string // equipo → rtsp de otro go2rtc que ya tiene esa cámara (convivencia)
+	sources map[string]string // device → rtsp of another go2rtc that already has that camera (coexistence)
 	mu      sync.Mutex
-	set     map[string]string // flujo → URL que ya tiene go2rtc
+	set     map[string]string // stream → URL go2rtc already has
 
 	muONVIF sync.Mutex
-	onvif   map[string]*seenOnvif // flujo → lo último que dijo su cámara ONVIF
+	onvif   map[string]*seenOnvif // stream → what its ONVIF camera said last
 }
 
-// onvifVisto: la URL de video que dio una cámara ONVIF, sin contraseña, y con qué datos se le preguntó.
+// seenOnvif: the video URL an ONVIF camera gave, without the password, and what data it was asked with.
 type seenOnvif struct {
-	keyName string // ip|puerto|perfil|credencial: si cambia, se vuelve a preguntar
-	uri     string // vacía si falló
+	keyName string // ip|port|profile|credential: if it changes, it is asked again
+	uri     string // empty if it failed
 	when    time.Time
-	version *reading.Version // por mandar con la siguiente lectura
+	version *reading.Version // to be sent with the next reading
 }
 
 const (
-	currentOnvif = 6 * time.Hour // como las versiones del switch
-	retryOnvif   = time.Minute   // una que falló se vuelve a preguntar en la siguiente lectura
+	currentOnvif = 6 * time.Hour // like the switch versions
+	retryOnvif   = time.Minute   // a failed one is asked again on the next reading
 )
 
-// onvifTope: lo más que se espera a una cámara ONVIF; a todas a la vez, así una caída no frena a las demás.
+// limitOnvif: the longest an ONVIF camera is waited for; all at once, so a down one doesn't hold up the others.
 var limitOnvif = 8 * time.Second
 
 var validSource = regexp.MustCompile(`^rtsp://([0-9.]+:[0-9]+)/[A-Za-z0-9_.-]+$`)
 
-// NuevasCamaras: api es «unix:/ruta/al/socket» o una URL http. fuentes (equipo → URL) son las cámaras que se piden a otro go2rtc de la LAN o de
-// esta misma máquina en vez de abrirles otra conexión: sin credenciales, y el error no repite la URL por si las trae.
+// NewCameras: api is «unix:/path/to/socket» or an http URL. sources (device → URL) are the cameras taken from another go2rtc on the LAN or on
+// this same machine instead of opening another connection to them: without credentials, and the error doesn't repeat the URL in case it carries them.
 func NewCameras(api string, a Store, sources map[string]string, h *http.Client, touch func(context.Context, string, int) (time.Duration, error)) (*Cameras, error) {
 	for e, u := range sources {
 		m := validSource.FindStringSubmatch(u)
 		if !ids.Valid(e) || m == nil {
-			return nil, errors.New("fuentesCamaras: va id del equipo → rtsp://IP:puerto/flujo, sin usuario ni contraseña")
+			return nil, errors.New("cameraSources: device id → rtsp://IP:port/stream, without user or password")
 		}
 		if d, err := netip.ParseAddrPort(m[1]); err != nil || d.Port() == 0 || !(d.Addr().IsPrivate() || d.Addr().IsLoopback()) {
-			return nil, fmt.Errorf("fuentesCamaras: la de %s no es una IP privada con puerto", e)
+			return nil, fmt.Errorf("cameraSources: the one for %s is not a private IP with a port", e)
 		}
 	}
 	if s, es := strings.CutPrefix(api, "unix:"); es {
@@ -136,7 +136,7 @@ func NewCameras(api string, a Store, sources map[string]string, h *http.Client, 
 
 func source(c reading.Camera, k Credential) string {
 	u := url.URL{Scheme: "rtsp", User: url.UserPassword(k.User, k.Password), Host: c.IP + ":554"}
-	if c.Type == "rtsp" { // Su ruta y su puerto (sin él, 554)
+	if c.Type == "rtsp" { // its path and its port (without one, 554)
 		u.Host = net.JoinHostPort(c.IP, strconv.Itoa(cmp.Or(c.Port, 554)))
 		r, err := url.Parse(c.Path)
 		if err != nil {
@@ -155,19 +155,19 @@ func source(c reading.Camera, k Credential) string {
 
 type setStream struct {
 	Producers []struct {
-		Media []string `json:"averages"`
+		Media []string `json:"medias"`
 	} `json:"producers"`
 }
 
-// quiere dice qué flujos debe haber. Una cámara sin fuente ni contraseña no se pone. Las ONVIF se preguntan solo si preguntar (al leer,
-// no en cada repaso), y solo si su URL es vieja o cambió algo; una que falla se queda sin flujo y no estorba.
+// wants says which streams there should be. A camera with neither a source nor a password isn't set. ONVIF ones are asked only if ask (on read,
+// not on every pass), and only if their URL is old or something changed; a failing one is left without a stream and doesn't get in the way.
 func (c *Cameras) wants(ctx context.Context, o reading.Orders, ask bool) (map[string]string, error) {
 	if ask {
 		c.askAll(ctx, o)
 	}
 	r := map[string]string{}
 	for _, x := range o.Cameras {
-		if u := c.sources[x.Device]; u != "" && x.Type == "tapo" { // una fuente es una sola imagen: los canales de un DVR van directo
+		if u := c.sources[x.Device]; u != "" && x.Type == "tapo" { // a source is a single picture: a DVR's channels go direct
 			r[x.Stream] = u
 		} else if k, err := c.credential(x); err == nil && x.Type == "onvif" {
 			if u := c.fromONVIF(x, k); u != "" {
@@ -178,13 +178,13 @@ func (c *Cameras) wants(ctx context.Context, o reading.Orders, ask bool) (map[st
 				r[x.Stream] = u
 			}
 		} else if !errors.Is(err, os.ErrNotExist) {
-			return nil, errors.New("cámaras: contraseña ilegible")
+			return nil, errors.New("cameras: unreadable password")
 		}
 	}
 	return r, nil
 }
 
-// cuadrar pone lo que falte y, si todo, cambia lo distinto y quita lo que sobre. Ni la lista ni poner un flujo abren conexión a la cámara.
+// match adds what is missing and, if all, changes what differs and removes what is extra. Neither the list nor setting a stream opens a connection to the camera.
 func (c *Cameras) match(ctx context.Context, want map[string]string, all bool) (there map[string]setStream, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -205,9 +205,9 @@ func (c *Cameras) match(ctx context.Context, want map[string]string, all bool) (
 	if !all {
 		return there, nil
 	}
-	for f := range c.set { // solo se quita lo que puso este módulo
+	for f := range c.set { // only what this module set is removed
 		if _, continues := want[f]; !continues {
-			if _, esta := there[f]; esta { // si go2rtc se reinició ya no lo tiene
+			if _, esta := there[f]; esta { // if go2rtc restarted it no longer has it
 				if err := c.ask(ctx, http.MethodDelete, url.Values{"src": {f}}, nil); err != nil {
 					return nil, err
 				}
@@ -218,7 +218,7 @@ func (c *Cameras) match(ctx context.Context, want map[string]string, all bool) (
 	return there, nil
 }
 
-// Vigilar repone cada 15 s, también en sombra, lo que go2rtc perdió al reiniciarse. No entrega nada: de los fallos avisa Leer.
+// Watch restores every 15 s, also in shadow, what go2rtc lost when it restarted. It delivers nothing: Read reports the failures.
 func (c *Cameras) Watch(ctx context.Context, orders func() reading.Orders, _ func(any, error)) error {
 	t := time.NewTicker(15 * time.Second)
 	defer t.Stop()
@@ -232,7 +232,7 @@ func (c *Cameras) Watch(ctx context.Context, orders func() reading.Orders, _ fun
 	}
 }
 
-// Reponer pregunta la lista de flujos y pone los que falten; cambiar y quitar es de Leer.
+// Restore asks for the stream list and adds the missing ones; changing and removing is Read's job.
 func (c *Cameras) Restore(ctx context.Context, o reading.Orders) {
 	if len(o.Cameras) == 0 {
 		return
@@ -244,7 +244,7 @@ func (c *Cameras) Restore(ctx context.Context, o reading.Orders) {
 	}
 }
 
-// Leer cuadra los flujos y devuelve el estado de cada cámara.
+// Read matches the streams and returns each camera's state.
 func (c *Cameras) Read(ctx context.Context, o reading.Orders) (any, error) {
 	want, err := c.wants(ctx, o, true)
 	if err != nil {
@@ -256,7 +256,7 @@ func (c *Cameras) Read(ctx context.Context, o reading.Orders) (any, error) {
 	}
 	r := []reading.CameraData{}
 	for _, x := range o.Cameras {
-		// go2rtc se conecta solo si alguien mira: que la cámara viva se sabe tocando su puerto de video
+		// go2rtc connects only if someone is watching: whether the camera is alive is learned by touching its video port
 		_, err := c.Touch(ctx, x.IP, videoPort(x, want[x.Stream]))
 		d := reading.CameraData{Stream: x.Stream, OK: err == nil && want[x.Stream] != "", Version: c.versionONVIF(x.Stream)}
 		for _, p := range there[x.Stream].Producers {
@@ -278,26 +278,26 @@ func (c *Cameras) ask(ctx context.Context, method string, q url.Values, destinat
 	}
 	p, err := http.NewRequestWithContext(ctx, method, u, nil)
 	if err != nil {
-		return errors.New("go2rtc: petición inválida") // la URL lleva la contraseña: nunca en el error
+		return errors.New("go2rtc: invalid request") // the URL carries the password: never in the error
 	}
 	r, err := c.H.Do(p)
 	if err != nil {
-		return errors.New("go2rtc no contesta")
+		return errors.New("go2rtc isn't responding")
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
-		return fmt.Errorf("go2rtc: respondió %d", r.StatusCode)
+		return fmt.Errorf("go2rtc: replied %d", r.StatusCode)
 	}
 	if destination == nil {
 		return nil
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(destination); err != nil {
-		return errors.New("go2rtc: respuesta ilegible")
+		return errors.New("go2rtc: unreadable reply")
 	}
 	return nil
 }
 
-// puertoVideo: el de su URL (rtsp u onvif), o el 554 de siempre.
+// videoPort: the one in its URL (rtsp or onvif), or the usual 554.
 func videoPort(x reading.Camera, u string) int {
 	if x.Type == "rtsp" && x.Port != 0 {
 		return x.Port
@@ -310,13 +310,13 @@ func videoPort(x reading.Camera, u string) int {
 	return 554
 }
 
-// claveONVIF: con qué se le preguntó; si cambia, se vuelve a preguntar.
+// onvifKey: what it was asked with; if it changes, it is asked again.
 func onvifKey(x reading.Camera, k Credential) string {
 	h := sha256.Sum256([]byte(k.User + "\x00" + k.Password))
 	return strings.Join([]string{x.IP, strconv.Itoa(x.Port), x.Profile, hex.EncodeToString(h[:8])}, "|")
 }
 
-// preguntarTodas: a las ONVIF cuya URL es vieja o cambió, a la vez; cada una con su tope.
+// askAll asks the ONVIF cameras whose URL is old or changed, all at once; each with its own limit.
 func (c *Cameras) askAll(ctx context.Context, o reading.Orders) {
 	var wg sync.WaitGroup
 	now := time.Now()
@@ -349,7 +349,7 @@ func (c *Cameras) askAll(ctx context.Context, o reading.Orders) {
 	wg.Wait()
 }
 
-// deONVIF: la URL de video de una cámara ONVIF, con su contraseña; vacía si no se sabe o se le preguntó con otros datos.
+// fromONVIF: an ONVIF camera's video URL, with its password; empty if unknown or it was asked with other data.
 func (c *Cameras) fromONVIF(x reading.Camera, k Credential) string {
 	c.muONVIF.Lock()
 	v := c.onvif[x.Stream]
@@ -368,7 +368,7 @@ func (c *Cameras) fromONVIF(x reading.Camera, k Credential) string {
 func (c *Cameras) askONVIF(ctx context.Context, x reading.Camera, k Credential, keyName string) *seenOnvif {
 	ctx, end := context.WithTimeout(ctx, limitOnvif)
 	defer end()
-	cl := &onvif.Client{IP: x.IP, Port: x.Port, User: k.User, Password: logging.Secret(k.Password), Now: time.Now, Ports: TestPorts, // los mismos que al probar
+	cl := &onvif.Client{IP: x.IP, Port: x.Port, User: k.User, Password: logging.Secret(k.Password), Now: time.Now, Ports: TestPorts, // the same as when testing
 		H: &http.Client{Timeout: limitOnvif, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	v := &seenOnvif{keyName: keyName, when: time.Now()}
 	l, err := cl.Profiles(ctx)
@@ -396,7 +396,7 @@ func (c *Cameras) askONVIF(ctx context.Context, x reading.Camera, k Credential, 
 	return v
 }
 
-// versionONVIF: la que dijo su cámara la última vez que se le preguntó, una sola vez.
+// versionONVIF: what its camera said the last time it was asked, once only.
 func (c *Cameras) versionONVIF(stream string) *reading.Version {
 	c.muONVIF.Lock()
 	defer c.muONVIF.Unlock()

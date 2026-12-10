@@ -18,8 +18,8 @@ func typesOf(ev []Event, mac string) (r []string) {
 	return r
 }
 
-// Cada fuente cierra solo lo suyo. La vuelta del TP-Link no da por idos a los del controlador (tampoco al arrancar
-// con su lote primero) ni los estira; la del controlador no toca a los del TP-Link. Quien falta en una vuelta buena de su fuente, se fue.
+// Every source closes only its own. A TP-Link round doesn't take the controller's clients as gone (not even at startup,
+// with its batch first) nor stretch them; a controller round doesn't touch the TP-Link's. Whoever is missing from a good round of its source has left.
 func TestEverySourceClosesOnlyIts(t *testing.T) {
 	s, open, _ := newOne(t)
 	north := reading.Client{MAC: "00:00:5e:00:53:01", AP: "Norte", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30}
@@ -28,22 +28,22 @@ func TestEverySourceClosesOnlyIts(t *testing.T) {
 	if err := s.Empty(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	s = open() // el núcleo arranca y llega primero el lote del TP-Link, 12 min después
+	s = open() // the core starts and the TP-Link's batch arrives first, 12 min later
 	if ev := s.WiFiOf(t0+720, []reading.Client{tp}, fromTplink); len(typesOf(ev, north.MAC)) != 0 || len(typesOf(ev, tp.MAC)) == 0 {
-		t.Fatalf("la vuelta del TP-Link tocó al del controlador: %+v", ev)
+		t.Fatalf("the TP-Link round touched the controller's client: %+v", ev)
 	}
 	if ev := s.WiFiOf(t0+780, []reading.Client{north}, fromEWC); len(typesOf(ev, tp.MAC)) != 0 {
-		t.Fatalf("la del controlador tocó al del TP-Link: %+v", ev)
+		t.Fatalf("the controller round touched the TP-Link's client: %+v", ev)
 	}
 	if ev := s.WiFiOf(t0+720+900, []reading.Client{}, fromTplink); len(typesOf(ev, tp.MAC)) != 1 || typesOf(ev, tp.MAC)[0] != "disconnected" || len(typesOf(ev, north.MAC)) != 0 {
-		t.Fatalf("quien falta en una vuelta buena del TP-Link: %+v", ev)
+		t.Fatalf("missing from a good TP-Link round: %+v", ev)
 	}
 	if ev := s.WiFiOf(t0+720+960, []reading.Client{}, fromEWC); len(typesOf(ev, north.MAC)) != 1 {
-		t.Fatalf("quien falta en una vuelta del controlador: %+v", ev)
+		t.Fatalf("missing from a controller round: %+v", ev)
 	}
 }
 
-// Los tramos del TP-Link van a su ritmo: lecturas cada 15 min son un solo tramo.
+// The TP-Link's segments go at its pace: readings every 15 min are a single segment.
 func TestSegmentOfTplinkToItsRate(t *testing.T) {
 	s, _, _ := newOne(t)
 	tp := reading.Client{MAC: "00:00:5e:00:53:62", AP: reading.APTplink, Band: "5 GHz", RSSI: reading.NoSignal, Mbps: 72}
@@ -59,7 +59,7 @@ func TestSegmentOfTplinkToItsRate(t *testing.T) {
 	}
 }
 
-// Visto de una MAC, sin copiar todo el mapa; igual que en Vistos.
+// Seen of one MAC, without copying the whole map; the same as in SeenAll.
 func TestSeenOfA(t *testing.T) {
 	s, _, _ := newOne(t)
 	tp := reading.Client{MAC: "00:00:5e:00:53:62", AP: reading.APTplink, Band: "5 GHz", RSSI: reading.NoSignal}
@@ -75,6 +75,6 @@ func TestSeenOfA(t *testing.T) {
 		t.Fatal(v)
 	}
 	if _, there := s.Seen("00:00:5e:00:53:99"); there {
-		t.Fatal("una que no se ha visto")
+		t.Fatal("one that hasn't been seen")
 	}
 }

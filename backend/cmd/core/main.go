@@ -1,14 +1,14 @@
-// nucleo: API, sesiones, inventario, historial, bitácora y eventos en vivo. Único que escribe las bases; no tiene credenciales de equipos.
+// core: API, sessions, inventory, history, audit log and live events. The only one that writes the databases; it holds no device credentials.
 //
-//	nucleo -config /etc/tonatiuh/nucleo.json                    atiende
-//	nucleo -config … -crear-admin jefe                          primer administrador (pide la contraseña)
-//	nucleo -config … -importar inventario.yaml -casa casa.yaml  una sola vez; deja además los puertos protegidos para el ejecutor
-//	nucleo -config … -historial anterior.db                    una sola vez, después de -importar y antes de empezar a recibir
-//	nucleo -config … -historial-ha home-assistant_v2.db         una sola vez: caídas de internet y velocidades que conserve
-//	nucleo -config … -respaldos-previos carpeta                 respaldos de equipos de la app anterior; se puede repetir, con el servicio detenido
-//	nucleo -config … -reanclar "motivo"                         después de restaurar una copia: acepta la punta de la bitácora, con rastro
-//	nucleo -verificar-exportada bitacora.ndjson -visto punta.json   en otra máquina: ¿sigue entera y contiene lo que aquí ya se vio?
-//	nucleo -config … -verificar                                 recorre la bitácora; sale 1 si algo no cuadra
+//	core -config /etc/tonatiuh/core.json                       serve
+//	core -config … -create-admin jefe                          first administrator (asks for the password)
+//	core -config … -import inventario.yaml -home casa.yaml     once; also leaves the protected ports for the executor
+//	core -config … -import-history anterior.db                 once, after -import and before starting to receive
+//	core -config … -import-ha-history home-assistant_v2.db     once: internet outages and speeds it kept
+//	core -config … -import-config-backups folder               device backups from the previous app; can be repeated, with the service stopped
+//	core -config … -reanchor "reason"                          after restoring a copy: accepts the audit log's tip, with a trace
+//	core -verify-exported audit-log.ndjson -seen tip.json      on another machine: is it still whole, and does it hold what was already seen here?
+//	core -config … -verify                                     walks the audit log; exits 1 if something doesn't add up
 package main
 
 import (
@@ -29,7 +29,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	_ "time/tzdata" // zona horaria aunque la imagen no la traiga
+	_ "time/tzdata" // time zones even if the image doesn't ship them
+	"tonatiuh/backend/internal/upgrade"
 
 	"golang.org/x/term"
 
@@ -67,29 +68,29 @@ import (
 )
 
 type config struct {
-	Listen         string         `json:"listen"` // 127.0.0.1:8080, o unix:/run/…/api.sock; delante va la puerta con TLS
+	Listen         string         `json:"listen"` // 127.0.0.1:8080, or unix:/run/…/api.sock; the TLS gateway sits in front
 	Hosts          []string       `json:"hosts"`
-	TrustedProxies []netip.Prefix `json:"trustedProxies"` // de quién se cree X-Forwarded-For
-	Timezone       string         `json:"timezone"`       // vacía: la de TZ (la del host, que pone el instalador); sin TZ, UTC
+	TrustedProxies []netip.Prefix `json:"trustedProxies"` // whose X-Forwarded-For is believed
+	Timezone       string         `json:"timezone"`       // empty: the one in TZ (the host's, set by the installer); without TZ, UTC
 	Data           string         `json:"data"`
 	Syslog         string         `json:"syslog"`
 	OUI            string         `json:"oui"`
-	Anchor         string         `json:"anchor"`   // archivo del último renglón verificado de la bitácora, fuera de datos
-	Notices        string         `json:"notices"`  // carpeta con lo que release deja dicho para Salud; sin ella, /avisos
-	CA             string         `json:"ca"`       // la CA local de la puerta, para su huella en el primer arranque: ruta o URL (http://puerta:8081/ca.crt)
-	Settings       string         `json:"settings"` // carpeta de ajustes.json (0640), que lee el recolector; vacía, datos
+	Anchor         string         `json:"anchor"`   // file with the audit log's last verified line, outside data
+	Notices        string         `json:"notices"`  // folder with what release leaves for Health; without it, /notices
+	CA             string         `json:"ca"`       // the gateway's local CA, for its fingerprint at first run: path or URL (http://gateway:8081/ca.crt)
+	Settings       string         `json:"settings"` // folder of settings.json (0640), read by the collector; empty, data
 	MQTT           *struct {
-		Folder string `json:"folder"` // CA y certificado del broker de los agentes; mosquitto la monta y recarga (0.1)
+		Folder string `json:"folder"` // CA and certificate of the agents' broker; mosquitto mounts and reloads it (0.1)
 	} `json:"mqtt"`
 	Archives *struct {
 		Destination string   `json:"destination"`
-		Recipients  []string `json:"recipients"` // llaves públicas age; sin ninguna, no se copia (nunca en claro)
+		Recipients  []string `json:"recipients"` // age public keys; with none, nothing is copied (never in the clear)
 		Days        []int    `json:"days"`       // days of the month with a copy; empty: 1 and 15 (0.3)
 	} `json:"archives"`
 	Agents *struct {
-		Folder string `json:"folder"` // donde se deja agentes.json para que el host arme el passwd y la ACL de mosquitto
+		Folder string `json:"folder"` // where agents.json is left for the host to build mosquitto's passwd and ACL
 	} `json:"agents"`
-	Internal  string `json:"internal"` // socket para el recolector
+	Internal  string `json:"internal"` // socket for the collector
 	Collector struct {
 		Socket string `json:"socket"`
 		Key    string `json:"key"`
@@ -104,27 +105,39 @@ func main() {
 	log := logging.New(os.Stderr, slog.LevelInfo, "core")
 	slog.SetDefault(log)
 	rpath := flag.String("config", "/etc/tonatiuh/core.json", "configuration")
-	admin := flag.String("create-admin", "", "crear un administrador y salir")
-	inv := flag.String("import", "", "importar este inventario.yaml y salir")
-	home := flag.String("home", "", "con -importar: el casa.yaml")
-	prot := flag.String("protected", "protected.json", "con -importar: dónde dejar los puertos protegidos para el ejecutor")
-	history := flag.String("import-history", "", "importar el historial de esta base de la app anterior (una copia) y salir")
-	haHistory := flag.String("import-ha-history", "", "importar caídas y velocidades de esta home-assistant_v2.db (una copia) y salir")
-	previous := flag.String("import-config-backups", "", "importar los respaldos de equipos de esta carpeta de la app anterior y salir")
-	layout := flag.String("layout", "", "poner los rótulos acostados de este casa.yaml, y nada más, y salir")
-	reanchor := flag.String("reanchor", "", "aceptar la punta actual de la bitácora tras restaurar, con este motivo, y salir")
-	exported := flag.String("verify-exported", "", "verificar una bitácora exportada (ndjson), sin base ni configuración, y salir")
-	seenIn := flag.String("seen", "audit-log-seen.json", "con -verificar-exportada: dónde recordar la última punta vista")
-	verify := flag.Bool("verify", false, "verificar la bitácora y salir")
+	admin := flag.String("create-admin", "", "create an administrator and exit")
+	inv := flag.String("import", "", "import this inventario.yaml and exit")
+	home := flag.String("home", "", "with -import: the casa.yaml")
+	prot := flag.String("protected", "protected.json", "with -import: where to leave the protected ports for the executor")
+	history := flag.String("import-history", "", "import the history from this database of the previous app (a copy) and exit")
+	haHistory := flag.String("import-ha-history", "", "import outages and speeds from this home-assistant_v2.db (a copy) and exit")
+	previous := flag.String("import-config-backups", "", "import the device backups from this folder of the previous app and exit")
+	layout := flag.String("layout", "", "set the lying labels from this casa.yaml, and nothing else, and exit")
+	reanchor := flag.String("reanchor", "", "accept the audit log's current tip after a restore, with this reason, and exit")
+	exported := flag.String("verify-exported", "", "verify an exported audit log (ndjson), with no database or configuration, and exit")
+	seenIn := flag.String("seen", "audit-log-seen.json", "with -verify-exported: where to remember the last tip seen")
+	verify := flag.Bool("verify", false, "verify the audit log and exit")
+	upgradeRoot := flag.String("upgrade", "", "take this installed 0.3.x root (/opt/tonatiuh) to 0.4: files all or nothing, then its databases migrated; exit. Services stopped")
 	flag.Parse()
 	err := func() error {
+		if *upgradeRoot != "" {
+			r, err := upgrade.From03(*upgradeRoot)
+			if err != nil {
+				return err
+			}
+			if err := upgrade.Databases(context.Background(), *upgradeRoot); err != nil {
+				return err
+			}
+			log.Info("upgrade from 0.3", "changed", r.Changed, "renamed", len(r.Renamed), "rewritten", len(r.Rewrote))
+			return nil
+		}
 		if *exported != "" {
 			v, err := auditlog.VerifyFile(*exported, *seenIn)
 			if err == nil && !v.Intact {
-				err = fmt.Errorf("la bitácora no cuadra en el renglón %d", *v.FirstFailure)
+				err = fmt.Errorf("the audit log breaks at line %d", *v.FirstFailure)
 			}
 			if err == nil {
-				log.Info("bitácora exportada", "intact", true, "lines", v.Lines)
+				log.Info("exported audit log", "intact", true, "lines", v.Lines)
 			}
 			return err
 		}
@@ -158,7 +171,7 @@ func main() {
 		return n.serve(c)
 	}()
 	if err != nil {
-		log.Error("el núcleo terminó", "error", err)
+		log.Error("the core stopped", "error", err)
 		os.Exit(1)
 	}
 }
@@ -176,7 +189,7 @@ type core struct {
 
 func open(c config, log *slog.Logger) (n *core, err error) {
 	if c.Data == "" || len(c.Hosts) == 0 || c.Anchor == "" {
-		return nil, errors.New("configuración incompleta: datos, hosts y ancla son obligatorios")
+		return nil, errors.New("incomplete configuration: data, hosts and anchor are required")
 	}
 	n = &core{log: log, notify: func(string, string, int) {}}
 	if n.timezone, err = time.LoadLocation(cmp.Or(c.Timezone, os.Getenv("TZ"))); err != nil {
@@ -207,7 +220,7 @@ func open(c config, log *slog.Logger) (n *core, err error) {
 
 func (n *core) closeFn() {
 	if err := errors.Join(n.operations.Close(), n.series.Close()); err != nil {
-		n.log.Error("cerrar bases", "error", err)
+		n.log.Error("close databases", "error", err)
 	}
 }
 
@@ -218,18 +231,18 @@ func (n *core) createAdmin(user string) error {
 		fmt.Fprintln(os.Stderr)
 		return string(b), err
 	}
-	a, err := read("Contraseña (12 caracteres o más): ")
+	a, err := read("Password (12 characters or more): ")
 	if err != nil {
 		return err
 	}
-	b, err := read("Repítela: ")
+	b, err := read("Repeat it: ")
 	if err != nil {
 		return err
 	}
 	if a != b {
-		return errors.New("no coinciden; no se guardó nada")
+		return errors.New("they don't match; nothing was saved")
 	}
-	_, err = n.ses.Create(context.Background(), sessions.Data{User: user, Name: user, Role: sessions.Admin, Password: &a}, "la consola", "127.0.0.1")
+	_, err = n.ses.Create(context.Background(), sessions.Data{User: user, Name: user, Role: sessions.Admin, Password: &a}, "console", "127.0.0.1")
 	return err
 }
 
@@ -262,11 +275,11 @@ func (n *core) imp(inv, home, prot string) error {
 	return os.WriteFile(prot, append(j, '\n'), 0o600)
 }
 
-// maqueta: solo rellena; si un cuarto no casa no escribe nada. Se corre con el núcleo detenido y una copia hecha.
+// layout only fills in; if a room doesn't match it writes nothing. Run it with the core stopped and a copy made.
 func (n *core) layout(rpath, data string) error {
 	k, err := bootstrap.Lock(data, true)
 	if err != nil {
-		return fmt.Errorf("detén el núcleo primero: %w", err)
+		return fmt.Errorf("stop the core first: %w", err)
 	}
 	defer k.Close()
 	f, err := os.Open(rpath)
@@ -278,23 +291,23 @@ func (n *core) layout(rpath, data string) error {
 	if err != nil {
 		return err
 	}
-	assigned, bad, err := n.inv.SetLabels(context.Background(), inventory.Actor{Who: "la consola", Since: "127.0.0.1"}, l)
+	assigned, bad, err := n.inv.SetLabels(context.Background(), inventory.Actor{Who: "console", Since: "127.0.0.1"}, l)
 	for _, m := range bad {
-		n.log.Error("rótulo que no casa", "which", m)
+		n.log.Error("label that doesn't match", "which", m)
 	}
 	if err == nil && len(bad) > 0 {
-		err = errors.New("hay rótulos que no casan: no se escribió nada")
+		err = errors.New("some labels don't match: nothing was written")
 	}
-	n.log.Info("rótulos acostados", "assigned", assigned, "en el archivo", len(l))
+	n.log.Info("lying labels", "assigned", assigned, "inFile", len(l))
 	return err
 }
 
 func (n *core) importBackups(c config, folder string) error {
 	k, skipped, err := backups.New(filepath.Join(c.Data, "backups"), n.operations, n.bit, time.Now, n.log, nil, nil).Import(context.Background(), folder, n.timezone)
 	for _, s := range skipped {
-		n.log.Warn("respaldo sin importar", "which", s)
+		n.log.Warn("backup not imported", "which", s)
 	}
-	n.log.Info("respaldos importados", "new", k)
+	n.log.Info("backups imported", "new", k)
 	return err
 }
 
@@ -305,7 +318,7 @@ func (n *core) verify() error {
 	}
 	n.log.Info("auditLog", "intact", v.Intact, "lines", v.Lines)
 	if !v.Intact {
-		return fmt.Errorf("la bitácora no cuadra en el renglón %d", *v.FirstFailure)
+		return fmt.Errorf("the audit log breaks at line %d", *v.FirstFailure)
 	}
 	return nil
 }
@@ -315,12 +328,12 @@ func (n *core) serve(c config) error {
 		return err
 	}
 	lock, err := bootstrap.Lock(c.Data, false)
-	if err != nil { // no detiene a la casa
+	if err != nil { // doesn't stop the house
 		n.log.Error("lock", "error", err)
 	} else {
 		defer lock.Close()
 	}
-	debug.SetGCPercent(50) // memoria por CPU: el núcleo está casi siempre quieto
+	debug.SetGCPercent(50) // memory over CPU: the core is almost always idle
 	ctx, end := bootstrap.Context()
 	defer end()
 	rKey, err := signing.ReadKey(c.Collector.Key)
@@ -345,7 +358,7 @@ func (n *core) serve(c config) error {
 		return err
 	}
 	if s.Since, err = server.Started(ctx, n.operations, bootstrap.Version, time.Now()); err != nil {
-		n.log.Error("no se sabe desde cuándo corre esta versión", "error", err) // Acerca va sin «desde»
+		n.log.Error("unknown since when this version runs", "error", err) // About goes without «since»
 	}
 	var v *live.LiveHub
 	center := events.New(func(si bool) {
@@ -410,7 +423,7 @@ func (n *core) serve(c config) error {
 		map[string]backups.Source{"switch": ask(exec, "/config/"+orders.Running), "ewc": ask(rec, "/ewc/config")},
 		map[string]backups.Source{"switch": ask(exec, "/config/"+orders.Start)})
 	s.Backups.Tasks = s.Tasks
-	s.Backups.Others, s.Backups.OtherName = s.Actions.Write, s.SwitchName // los demás switches con escritura
+	s.Backups.Others, s.Backups.OtherName = s.Actions.Write, s.SwitchName // the other switches with write access
 	s.Backups.FromOther = func(keyName, which string) backups.Source { return ask(exec, "/config/"+which+"?switch="+keyName) }
 	s.Backups.OtherReady = func(ctx context.Context, keyName string) error {
 		return exec.Request(ctx, "GET", "/config?switch="+keyName, nil, nil)
@@ -428,7 +441,7 @@ func (n *core) serve(c config) error {
 	n.scheduler(ctx, s, center, av.mark, software)
 	s.Silences = audit.NewSilences(n.operations, n.bit, time.Now)
 	s.Backups.Ready = map[string]func(context.Context) error{"switch": func(ctx context.Context) (err error) {
-		for range 15 { // al desplegar, el ejecutor puede tardar en abrir su socket: eso no es una falla del respaldo
+		for range 15 { // on deploy, the executor may take a while to open its socket: that is not a backup failure
 			if err = exec.Request(ctx, "GET", "/config", nil, nil); !errors.Is(err, signing.ErrNoService) {
 				break
 			}
@@ -444,7 +457,7 @@ func (n *core) serve(c config) error {
 	if err != nil {
 		return err
 	}
-	debug.FreeOSMemory() // el contrato ya se leyó
+	debug.FreeOSMemory() // the contract has been read
 	if err := recover(ctx, s); err != nil {
 		return err
 	}
@@ -461,12 +474,12 @@ func (n *core) serve(c config) error {
 	own := n.tasks(ctx, &wg, c, v, hour)
 	s.Own = func() []reports.Finding { return append(own(), s.Backups.Findings(ctx)...) }
 	wg.Go(func() {
-		bootstrap.Every(ctx, n.log, "respaldo semanal", time.Hour, func(ctx context.Context) error {
+		bootstrap.Every(ctx, n.log, "weekly backup", time.Hour, func(ctx context.Context) error {
 			ok, err := hour.Trusted()
 			return errors.Join(err, s.Backups.Automatic(ctx, ok))
 		})
 	})
-	if c.MQTT != nil { // los nombres y las IP del certificado, los mismos con que se llega a la API
+	if c.MQTT != nil { // the certificate's names and IPs: the same ones used to reach the API
 		m := maintenance.CertMQTT{Folder: c.MQTT.Folder, Now: time.Now}
 		for _, h := range c.Hosts {
 			if net.ParseIP(h) != nil {
@@ -476,10 +489,10 @@ func (n *core) serve(c config) error {
 			}
 		}
 		wg.Go(func() {
-			bootstrap.Every(ctx, n.log, "certificado del MQTT", 12*time.Hour, func(context.Context) error { _, err := m.Review(); return err })
+			bootstrap.Every(ctx, n.log, "MQTT certificate", 12*time.Hour, func(context.Context) error { _, err := m.Review(); return err })
 		})
 	}
-	if c.Archives != nil { // días 1 y 15: las dos bases (copia consistente), los ajustes del primer arranque y los bloques de los conectores (sin secretos), cifrados con age
+	if c.Archives != nil { // days 1 and 15: both databases (consistent copy), the first-run settings and the connectors' blocks (no secrets), encrypted with age
 		r := maintenance.Backup{Destination: c.Archives.Destination, Recipients: c.Archives.Recipients, Now: func() time.Time { return time.Now().In(n.timezone) },
 			Workshop: filepath.Join(c.Data, "archive-staging"), // private: the plain-text databases never sit next to the copies
 			Days:     c.Archives.Days, GoodHour: hour.Trusted,  // pruning only with a trusted clock (audit 0.3)
@@ -495,32 +508,32 @@ func (n *core) serve(c config) error {
 				return err
 			}}
 		wg.Go(func() {
-			// every minute: a copy asked for (copias/pedir) doesn't wait an hour; otherwise it is a stat or two
-			bootstrap.Every(ctx, n.log, "copia cifrada", time.Minute, func(ctx context.Context) error { _, err := r.Run(ctx); return err })
+			// every minute: a copy asked for (archives/request) doesn't wait an hour; otherwise it is a stat or two
+			bootstrap.Every(ctx, n.log, "encrypted archive", time.Minute, func(ctx context.Context) error { _, err := r.Run(ctx); return err })
 		})
 	}
-	if err := s.MoveSettings(ctx); err != nil { // 0.1 → 0.2: ajustes.json estaba en datos; sin él, el recolector no ve lo contestado
-		n.log.Error("no se pudo pasar ajustes.json a su carpeta", "error", err)
+	if err := s.MoveSettings(ctx); err != nil { // 0.1 → 0.2: settings.json lived in data; without it, the collector doesn't see the answers
+		n.log.Error("could not move settings.json to its folder", "error", err)
 	}
-	wg.Go(func() { // 0.2: una vez, en cuanto conteste el recolector; después solo comprueba que el archivo está
-		bootstrap.Every(ctx, n.log, "migrar los bloques de los conectores", 30*time.Second, s.MigrateConnectors)
+	wg.Go(func() { // 0.2: once, as soon as the collector answers; afterwards it only checks that the file is there
+		bootstrap.Every(ctx, n.log, "migrate the connectors' blocks", 30*time.Second, s.MigrateConnectors)
 	})
 	wg.Go(func() {
-		bootstrap.Every(ctx, n.log, "PIN del ejecutor", 30*time.Second, func(ctx context.Context) error {
+		bootstrap.Every(ctx, n.log, "executor PIN", 30*time.Second, func(ctx context.Context) error {
 			return reviewPIN(ctx, exec, n.ses.HasAdmin, s.First)
 		})
 	})
 	wg.Go(func() {
-		bootstrap.Every(ctx, n.log, "respaldos en vivo", 30*time.Second, func(ctx context.Context) error { s.Backups.Review(ctx); return nil })
+		bootstrap.Every(ctx, n.log, "live backups", 30*time.Second, func(ctx context.Context) error { s.Backups.Review(ctx); return nil })
 	})
 	wg.Go(func() {
-		bootstrap.Every(ctx, n.log, "acciones del switch", 30*time.Second, func(context.Context) error { s.Actions.Refresh(); return nil })
+		bootstrap.Every(ctx, n.log, "switch actions", 30*time.Second, func(context.Context) error { s.Actions.Refresh(); return nil })
 	})
-	wg.Go(func() { bootstrap.Every(ctx, n.log, "cambios programados", 5*time.Second, s.Scheduler.Review) })
+	wg.Go(func() { bootstrap.Every(ctx, n.log, "scheduled changes", 5*time.Second, s.Scheduler.Review) })
 	wg.Go(func() { av.run() })
 	wg.Go(func() {
 		if err := bootstrap.Serve(ctx, internal, signing.Require(rKey, time.Now, v.Internal()), 30*time.Second); err != nil {
-			n.log.Error("socket interno", "error", err)
+			n.log.Error("internal socket", "error", err)
 			end()
 		}
 	})
@@ -534,7 +547,7 @@ func (n *core) serve(c config) error {
 	return errors.Join(err, n.his.Empty(context.Background(), true))
 }
 
-// agenda de los cambios programados, paneles y bloqueos, unidos a lo demás.
+// scheduler wires scheduled changes, panels and blocks to the rest.
 func (n *core) scheduler(ctx context.Context, s *server.Server, center *events.Center, mark func(string), software *versions.Service) {
 	s.Sets = panels.New(n.operations, n.bit)
 	s.Sets.Notify = func(user string, walls []string, panel string, revision int) {
@@ -574,12 +587,12 @@ func (n *core) scheduler(ctx context.Context, s *server.Server, center *events.C
 	}
 }
 
-// recuperar lo que quedó en curso: primero los programados, que se cuelgan de su acción.
+// recover picks up what was left in progress: scheduled changes first, since they hang from their action.
 func recover(ctx context.Context, s *server.Server) error {
 	return errors.Join(s.Scheduler.Recover(ctx), s.Actions.Recover(ctx), s.Blocks.Recover(ctx))
 }
 
-// despliegue anota en la bitácora cuando arranca una versión distinta de la anterior (también al volver atrás).
+// deployment records in the audit log when a version different from the previous one starts (also when going back).
 func (n *core) deployment() error {
 	return recordDeployment(context.Background(), n.operations, n.bit, bootstrap.Version+" "+bootstrap.Commit)
 }
@@ -612,11 +625,11 @@ func (n *core) tasks(ctx context.Context, wg *sync.WaitGroup, c config, v *live.
 	every := func(what string, d time.Duration, f func(context.Context) error) {
 		wg.Go(func() { bootstrap.Every(ctx, n.log, what, d, f) })
 	}
-	every("escribir historial", 15*time.Second, func(ctx context.Context) error { return n.his.Empty(ctx, false) })
-	every("resumir y podar", time.Hour, func(ctx context.Context) error {
+	every("write history", 15*time.Second, func(ctx context.Context) error { return n.his.Empty(ctx, false) })
+	every("summarize and prune", time.Hour, func(ctx context.Context) error {
 		ok, err := hour.Trusted()
 		if err == nil && !ok {
-			n.log.Warn("todavía no se poda: se observa la hora un día entero (recién instalada, o la hora saltó) y sigue sola")
+			n.log.Warn("not pruning yet: the clock is watched for a whole day (just installed, or the clock jumped) and this resumes on its own")
 		}
 		err = errors.Join(err, n.his.Keep(ctx, ok))
 		if ok { // revisions too, with the same clock guard (audit 0.3)
@@ -625,25 +638,25 @@ func (n *core) tasks(ctx context.Context, wg *sync.WaitGroup, c config, v *live.
 		}
 		return err
 	})
-	every("sesiones vencidas", time.Hour, n.ses.Prune)
-	every("watch", 30*time.Second, func(context.Context) error { v.Watch(); return nil }) // lo que dejó de llegar también cambia estados
-	var failure atomic.Int64                                                              // primer renglón que no cuadra
-	every("verificar bitácora", 24*time.Hour, func(ctx context.Context) error {
+	every("expired sessions", time.Hour, n.ses.Prune)
+	every("watch", 30*time.Second, func(context.Context) error { v.Watch(); return nil }) // what stopped arriving also changes states
+	var failure atomic.Int64                                                              // first line that doesn't add up
+	every("verify audit log", 24*time.Hour, func(ctx context.Context) error {
 		x, err := n.bit.Verify(ctx)
 		if err == nil && !x.Intact {
 			failure.Store(*x.FirstFailure)
-			err = fmt.Errorf("la bitácora no cuadra en el renglón %d", *x.FirstFailure)
+			err = fmt.Errorf("the audit log breaks at line %d", *x.FirstFailure)
 		}
 		return err
 	})
 	return func() (r []reports.Finding) {
 		if f := failure.Load(); f > 0 {
-			r = append(r, reports.Finding{Level: "problem", Rule: "auditLog", Object: "Bitácora", What: fmt.Sprintf("No cuadra en el renglón %d: alguien la alteró o la base se dañó", f), Review: "Comparar con la copia más reciente",
-				Texts: texts.Texts{"object": texts.T("finding.object.auditLog"), "what": texts.T("finding.auditLog.what", "line", f), "review": texts.T("finding.auditLog.review")}})
+			r = append(r, reports.Finding{Level: "problem", Rule: "auditLog", Object: "Audit log", What: fmt.Sprintf("The chain breaks at entry %d: someone altered it or the database was damaged", f), Review: "Compare it with the most recent copy",
+				Texts: texts.Texts{"object": texts.T("finding.object.audit_log"), "what": texts.T("finding.audit_log.what", "line", f), "review": texts.T("finding.audit_log.review")}})
 		}
 		if i, err := os.Stat(n.operations.Path); err == nil && i.Size() > maxAuditLog {
-			r = append(r, reports.Finding{Level: "info", Rule: "large_audit_log", Object: "Bitácora", What: fmt.Sprintf("La base de operación pesa %d MB", i.Size()>>20), Review: "La bitácora no se poda: exportarla y decidir qué archivar",
-				Texts: texts.Texts{"object": texts.T("finding.object.auditLog"), "what": texts.T("finding.large_audit_log.what", "mb", i.Size()>>20), "review": texts.T("finding.large_audit_log.review")}})
+			r = append(r, reports.Finding{Level: "info", Rule: "large_audit_log", Object: "Audit log", What: fmt.Sprintf("The operations database is %d MB", i.Size()>>20), Review: "The audit log is never trimmed: export it and decide what to archive",
+				Texts: texts.Texts{"object": texts.T("finding.object.audit_log"), "what": texts.T("finding.large_audit_log.what", "mb", i.Size()>>20), "review": texts.T("finding.large_audit_log.review")}})
 		}
 		return append(r, notices(cmp.Or(c.Notices, "/notices"), n.timezone)...)
 	}
@@ -651,7 +664,7 @@ func (n *core) tasks(ctx context.Context, wg *sync.WaitGroup, c config, v *live.
 
 const maxAuditLog = 100 << 20
 
-// avisador junta los cambios que obligan a recalcular la portada: a lo más uno por segundo.
+// notifier batches the changes that force the front page to be recomputed: at most one per second.
 type notifier struct {
 	s       *server.Server
 	c       *events.Center
@@ -704,7 +717,7 @@ func (a *notifier) publish(what map[string]bool) {
 		if b, err := a.s.BambuNow(); err == nil {
 			a.c.Publish("bambu", b)
 		}
-		if len(what) == 1 { // el resumen no la trae
+		if len(what) == 1 { // the summary doesn't carry it
 			return
 		}
 	}
@@ -715,7 +728,7 @@ func (a *notifier) publish(what map[string]bool) {
 	}
 }
 
-// trafico de un switch para el evento; el de otro lleva además su clave.
+// traffic of a switch for the event; another switch's also carries its key.
 func traffic(t time.Time, ps []reading.Port) map[string]any {
 	l := []map[string]any{}
 	for _, p := range ps {
@@ -751,11 +764,11 @@ func (a *notifier) notices() live.Notices {
 	}
 }
 
-// revisarPIN: con la cuenta admin creada y el ejecutor sin PIN (por ejemplo, no contestó al terminar el asistente), el asistente se
-// reanuda con un código nuevo para fijarlo; si no, el panel quedaría sin PIN y sin asistente. Si el ejecutor no contesta, no se sabe.
+// reviewPIN: with the admin account created and the executor without a PIN (for example, it didn't answer when the wizard finished), the
+// wizard resumes with a new code to set it; otherwise the panel would be left without a PIN and without a wizard. If the executor doesn't answer, it is unknown.
 func reviewPIN(ctx context.Context, e actions.Executor, hasAdmin func(context.Context) (bool, error), p *firstrun.First) error {
 	noPIN := func() (bool, error) {
-		c, end := context.WithTimeout(ctx, 10*time.Second) // bajo el candado del primer arranque: que no lo retenga de más
+		c, end := context.WithTimeout(ctx, 10*time.Second) // under the first-run lock: don't hold it longer than needed
 		defer end()
 		var x map[string]bool
 		if err := e.Request(c, "GET", "/health", nil, &x); err != nil {
@@ -763,7 +776,7 @@ func reviewPIN(ctx context.Context, e actions.Executor, hasAdmin func(context.Co
 		}
 		return !x["pin"], nil
 	}
-	// Todo bajo el candado de terminar: una lectura de antes de que el asistente fijara el PIN y cerrara no puede reabrirlo.
+	// All under the finish lock: a reading from before the wizard set the PIN and closed cannot reopen it.
 	return p.Review(func() (bool, error) {
 		if si, err := noPIN(); err != nil || !si {
 			return false, err
@@ -771,6 +784,6 @@ func reviewPIN(ctx context.Context, e actions.Executor, hasAdmin func(context.Co
 		if si, err := hasAdmin(ctx); err != nil || !si {
 			return false, err
 		}
-		return noPIN() // otra vez, justo antes de reabrir
+		return noPIN() // once more, right before reopening
 	})
 }

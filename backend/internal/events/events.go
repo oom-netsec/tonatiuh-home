@@ -1,4 +1,4 @@
-// Package eventos es el flujo en vivo (SSE): reparte, guarda los últimos para reanudar y suelta a quien no alcanza a leer.
+// Package events is the live stream (SSE): it fans out, keeps the latest ones for resuming, and drops whoever can't keep up reading.
 package events
 
 import (
@@ -16,27 +16,27 @@ import (
 const (
 	saved     = 512
 	inQueue   = 64
-	maximum   = 48 // flujos abiertos en total
+	maximum   = 48 // open streams in total
 	bySession = 6
-	byOwner   = 12 // por cuenta o llave: una llave de pared con muchas sesiones no los llena (B10)
-	forAdmin  = 6  // los últimos, solo para un admin
+	byOwner   = 12 // per account or key: a wall key with many sessions doesn't fill them up (B10)
+	forAdmin  = 6  // the last ones, only for an admin
 )
 
-// Evento listo para mandar.
+// Event ready to send.
 type Event struct {
 	n     int64
 	typ   string
 	json  []byte
-	wall  []byte   // lo que le llega a la pared; nulo = lo mismo
-	admin []byte   // lo que le llega al admin; nulo = lo mismo
-	only  []string // a quiénes (cuenta o llave); nulo = a todos
-	never bool     // a la pared no
+	wall  []byte   // what the wall gets; nil = the same
+	admin []byte   // what the admin gets; nil = the same
+	only  []string // to whom (account or key); nil = to everyone
+	never bool     // not to the wall
 }
 
-// Centro reparte a todos los flujos.
+// Center fans out to every stream.
 type Center struct {
 	mu        sync.Mutex
-	start     string // un id de otro arranque no se puede reanudar
+	start     string // an id from another start can't be resumed
 	n         int64
 	last      []Event
 	listeners map[*Stream]struct{}
@@ -44,32 +44,32 @@ type Center struct {
 	live      func(bool)
 }
 
-// Nuevo centro. enVivo avisa cuando alguien empieza o deja de mirar.
+// New center. live is told when someone starts or stops watching.
 func New(live func(bool)) *Center {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	return &Center{start: hex.EncodeToString(b), listeners: map[*Stream]struct{}{}, live: live}
 }
 
-// Flujo de una pestaña.
+// Stream of one browser tab.
 type Stream struct {
 	C       <-chan Event
 	c       chan Event
-	Slow    bool // se llenó su cola: se cortó
-	All     bool // no se pudo reanudar: hay que volver a pedir todo
+	Slow    bool // its queue filled up: it was cut
+	All     bool // it couldn't be resumed: everything must be requested again
 	who     string
-	owner   string // su cuenta o su llave
-	watches bool   // cuenta como alguien que mira en vivo (la pared no: está prendida siempre)
+	owner   string // its account or its key
+	watches bool   // counts as someone watching live (the wall doesn't: it is always on)
 }
 
-// Publicar a todos. Nunca espera a nadie.
+// Publish to everyone. It never waits for anyone.
 func (c *Center) Publish(typ string, data any) {
 	if j, err := json.Marshal(data); err == nil {
 		c.publish(Event{typ: typ, json: j})
 	}
 }
 
-// PublicarPara todos, pero a la pared lo suyo.
+// PublishFor everyone, but the wall gets its own.
 func (c *Center) PublishFor(typ string, data, wall any) {
 	j, err := json.Marshal(data)
 	p, err2 := json.Marshal(wall)
@@ -78,7 +78,7 @@ func (c *Center) PublishFor(typ string, data, wall any) {
 	}
 }
 
-// PublicarAdmin a todos: al admin lo completo y a los demás lo público.
+// PublishAdmin to everyone: the full version to the admin and the public one to the rest.
 func (c *Center) PublishAdmin(typ string, admin, rest any) {
 	j, err := json.Marshal(rest)
 	a, err2 := json.Marshal(admin)
@@ -87,21 +87,21 @@ func (c *Center) PublishAdmin(typ string, admin, rest any) {
 	}
 }
 
-// PublicarSolo a las sesiones de esas cuentas o llaves.
+// PublishOnly to the sessions of those accounts or keys.
 func (c *Center) PublishOnly(typ string, data any, who ...string) {
 	if j, err := json.Marshal(data); err == nil && len(who) > 0 {
 		c.publish(Event{typ: typ, json: j, only: who})
 	}
 }
 
-// PublicarSinPared a todos menos a las paredes.
+// PublishWithoutWall to everyone except the walls.
 func (c *Center) PublishWithoutWall(typ string, data any) {
 	if j, err := json.Marshal(data); err == nil {
 		c.publish(Event{typ: typ, json: j, never: true})
 	}
 }
 
-// Para dice si le toca a esa sesión: su cuenta o su llave, y si es una pared.
+// Para says whether it goes to that session: its account or its key, and whether it is a wall.
 func (e Event) Para(who string, wall bool) bool {
 	return !(wall && e.never) && (e.only == nil || slices.Contains(e.only, who))
 }
@@ -126,8 +126,8 @@ func (c *Center) publish(e Event) {
 	}
 }
 
-// Abrir un flujo; quien es su sesión y dueno su cuenta o llave; ultimo, su Last-Event-ID; mira = alguien lo está viendo. Falso si ya hay
-// demasiados: en total (los últimos, solo para un admin), de esa sesión o de esa cuenta o llave.
+// Open a stream; who is its session and owner its account or key; last, its Last-Event-ID; watches = someone is looking at it. False if
+// there are already too many: in total (the last ones, only for an admin), of that session, or of that account or key.
 func (c *Center) Open(who, owner, last string, watches, admin bool) (*Stream, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -180,7 +180,7 @@ func (c *Center) Open(who, owner, last string, watches, admin bool) (*Stream, bo
 	return f, true
 }
 
-// Cerrar un flujo.
+// Close a stream.
 func (c *Center) Close(f *Stream) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -200,10 +200,10 @@ func (c *Center) remove(f *Stream) {
 	}
 }
 
-// Abiertos cuenta los flujos.
+// OpenSet counts the streams.
 func (c *Center) OpenSet() int { c.mu.Lock(); defer c.mu.Unlock(); return len(c.listeners) }
 
-// Texto del evento en formato SSE, para una pared, un admin o los demás.
+// Text of the event in SSE format, for a wall, an admin or the rest.
 func (c *Center) Text(e Event, wall, admin bool) []byte {
 	var b bytes.Buffer
 	j := e.json

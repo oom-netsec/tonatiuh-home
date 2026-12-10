@@ -11,13 +11,13 @@ import (
 )
 
 var (
-	// ErrNegada: la impresora contestó que no.
-	ErrDenied = errors.New("la impresora no aceptó el cambio de luz")
-	// ErrSinConfirmar: se pidió y la impresora no dijo qué pasó.
-	ErrNoConfirm = errors.New("la impresora no confirmó el cambio de luz")
+	// ErrDenied: the printer said no.
+	ErrDenied = errors.New("the printer rejected the light change")
+	// ErrNoConfirm: it was asked and the printer did not say what happened.
+	ErrNoConfirm = errors.New("the printer didn't confirm the light change")
 )
 
-// Luz la prende o apaga y espera a que la impresora lo confirme.
+// Light turns it on or off and waits for the printer to confirm.
 func (c Account) Light(ctx context.Context, on bool) error {
 	ctx, end := context.WithCancel(ctx)
 	defer end()
@@ -40,7 +40,7 @@ func (c Account) Light(ctx context.Context, on bool) error {
 		}
 		if r, there := confirms(d, n, mode); there {
 			res = r
-			end() // corta la lectura
+			end() // stops the read
 		}
 	})
 	if errors.Is(clean(err), ErrRejected) {
@@ -49,7 +49,7 @@ func (c Account) Light(ctx context.Context, on bool) error {
 	return res
 }
 
-// confirma: la respuesta con nuestro número, o un reporte con la luz como se pidió.
+// confirms: the reply with our number, or a report with the light as asked.
 func confirms(d []byte, n, mode string) (error, bool) {
 	var m struct {
 		System struct {

@@ -7,8 +7,8 @@ import (
 	"syscall"
 )
 
-// Candado sobre la carpeta de datos: el núcleo lo comparte mientras corre (dos a la vez pasa al desplegar); lo que pide que esté detenido lo toma solo.
-// Se suelta al cerrarlo, o con el proceso.
+// Lock takes the lock on the data folder: the core holds it shared while it runs (two at once happens during a deploy); whatever needs
+// the core stopped takes it exclusively. It is released when closed, or with the process.
 func Lock(data string, only bool) (*os.File, error) {
 	f, err := os.OpenFile(filepath.Join(data, "core.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {

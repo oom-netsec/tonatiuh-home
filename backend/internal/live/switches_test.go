@@ -9,7 +9,7 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Otro switch se guarda aparte, con su fuente y sus métricas; lo del principal no cambia.
+// Another switch is stored separately, with its source and its metrics; the main one's does not change.
 func TestOtherSwitchKeepsSeparate(t *testing.T) {
 	x := newer(t)
 	var de []string
@@ -21,10 +21,10 @@ func TestOtherSwitchKeepsSeparate(t *testing.T) {
 		t.Fatalf("%+v", f.Others)
 	}
 	if d, wasRead := f.FromSwitch("sotano"); d == nil || wasRead.IsZero() {
-		t.Error("DeSwitch")
+		t.Error("FromSwitch")
 	}
 	if d, _ := f.FromSwitch("other"); d != nil {
-		t.Error("no existe")
+		t.Error("does not exist")
 	}
 	if !slices.Equal(de, []string{"sotano"}) || slices.Contains(x.av, "traffic") {
 		t.Error(de, x.av)
@@ -36,12 +36,12 @@ func TestOtherSwitchKeepsSeparate(t *testing.T) {
 		t.Error(x.v.Sources())
 	}
 	if _, err := x.batch("sw-ewc", reading.SwitchData{}, ""); err == nil {
-		t.Error("sw-ewc no es fuente")
+		t.Error("sw-ewc is not a source")
 	}
 }
 
-// Qué switch es un equipo del inventario: con uno solo de tipo switch, el principal (como siempre); con varios, por su IP fija contra la
-// dirección de cada lectura. El syslog va a la carpeta de su clave y su salud sale de su lectura.
+// Which switch an inventory device is: with only one of type switch, the main one (as always); with several, by its fixed IP against
+// each reading's address. Syslog goes to its key's folder and its health comes from its reading.
 func TestKeyOfADeviceSwitch(t *testing.T) {
 	ip := func(x string) *string { return &x }
 	sw := func(n, i string) *inventory.Device {
@@ -53,10 +53,10 @@ func TestKeyOfADeviceSwitch(t *testing.T) {
 		several bool
 		keyName string
 	}{
-		{e: sw("Switch", "192.0.2.99"), several: false, keyName: "switch"}, // uno solo: el principal, aunque su IP no case
+		{e: sw("Switch", "192.0.2.99"), several: false, keyName: "switch"}, // only one: the main one, even if its IP does not match
 		{e: sw("Switch", "192.0.2.4"), several: true, keyName: "switch"},
 		{e: sw("Sótano", "192.0.2.50"), several: true, keyName: "sotano"},
-		{e: sw("Bodega", "192.0.2.77"), several: true, keyName: ""}, // no se lee: de ninguno
+		{e: sw("Bodega", "192.0.2.77"), several: true, keyName: ""}, // not read: none
 	} {
 		if k := deviceKey(c.e, c.several, hosts); k != c.keyName {
 			t.Error(c.e.Name, k)
@@ -73,7 +73,7 @@ func TestKeyOfADeviceSwitch(t *testing.T) {
 	}
 }
 
-// Una cámara ONVIF: sus órdenes llevan lo de su flujo, y su versión pasa a quien la quiere.
+// An ONVIF camera: its orders carry its stream's details, and its version goes to whoever wants it.
 func TestVersionOfACamera(t *testing.T) {
 	x := newer(t)
 	var views []reading.Version

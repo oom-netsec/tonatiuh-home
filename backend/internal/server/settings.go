@@ -121,27 +121,27 @@ func (s *Server) Sources(ctx context.Context, _ api.SourcesRequestObject) (api.S
 	return r, nil
 }
 
-// errorPublico: el error de una fuente trae direcciones, usuarios y URLs del recolector; fuera del admin, el texto público.
+// publicError: a source's error carries the collector's addresses, users and URLs; outside the admin, the public text.
 func publicError(e *string) *string {
-	if e == nil || whySource[*e] != "" { // esos no traen nada secreto
+	if e == nil || whySource[*e] != "" { // those carry nothing secret
 		return e
 	}
 	m := (&fault.Failed{Message: *e}).Public().Message
 	return &m
 }
 
-// PublicarFuente por el flujo en vivo: completo solo al admin.
+// PublishSource on the live stream: complete only to the admin.
 func (s *Server) PublishSource(f live.Source) {
 	s.Events.PublishAdmin("source", s.Source(f, f.Error), s.Source(f, publicError(f.Error)))
 }
 
-// Fuente en la forma del contrato (también sale por el flujo en vivo).
-// err: el que ve quien lo pide (completo o público).
+// Source in the contract's shape (it also goes out on the live stream).
+// err: the one the asker sees (complete or public).
 func (s *Server) Source(f live.Source, err *string) api.Source {
 	r := api.Source{Id: f.ID, State: api.SourceState(f.State), LastGood: f.LastGood, Error: err, IntervalS: f.EveryS}
 	t := texts.Texts{}
 	if err != nil {
-		if k := whySource[*err]; k != "" { // TP-Link y Bambu rechazada: el porqué en los dos idiomas
+		if k := whySource[*err]; k != "" { // TP-Link and Bambu rejected: the reason in both languages
 			t["error"] = texts.T(k)
 		}
 	}
@@ -153,13 +153,13 @@ func (s *Server) Source(f live.Source, err *string) api.Source {
 		}
 		return nil
 	}
-	switch f.Note { // lo que conviene saber de una fuente sana
+	switch f.Note { // what is worth knowing about a healthy source
 	case "source.probes.nothing":
-		r.Note = new("Nada que medir: el inventario no tiene equipos que vigilar y no se conoce la puerta de enlace")
+		r.Note = new("Nothing to measure: the inventory has no devices to watch and the default gateway is unknown")
 	case "source.probes.gateway":
-		r.Note = new(fmt.Sprintf("El inventario no tiene equipos que vigilar: se mide la puerta de enlace (%v)", datum("ip")))
+		r.Note = new(fmt.Sprintf("The inventory has no devices to watch: measuring the default gateway (%v)", datum("ip")))
 	case "source.syslog.dropped":
-		r.Note = new(fmt.Sprintf("Sin guardar desde que arrancó: %v de equipos que no están en el inventario y %v de depuración o de más", datum("foreign"), datum("dropped")))
+		r.Note = new(fmt.Sprintf("Not stored since it started: %v from devices that aren't in the inventory and %v debug or over the limit", datum("foreign"), datum("dropped")))
 	}
 	if r.Note != nil {
 		t["note"] = texts.T(f.Note, f.DataNote...)
@@ -170,19 +170,19 @@ func (s *Server) Source(f live.Source, err *string) api.Source {
 	return r
 }
 
-// porqueFuente: los errores de fuente públicos por diseño (sin direcciones, usuarios ni URLs) con su clave: viajan así también al lector
-// y a la pared, en los dos idiomas. Los demás se tapan con el genérico.
+// whySource: the source errors that are public by design (no addresses, users or URLs) with their key: they travel like this to the
+// viewer and the wall too, in both languages. The others are covered with the generic one.
 var whySource = map[string]string{reading.TplinkBusy: "tplink.busy", reading.TplinkBlocked: "tplink.blocked", reading.TplinkPassword: "tplink.password",
 	reading.TplinkOwnSession: "tplink.own_session", reading.TplinkRejection: "tplink.rejection", bambu.ErrRejected.Error(): "error.bambu.rejected"}
 
-var contractVersion string // la del contrato incrustado; se lee al arrancar
+var contractVersion string // the embedded contract's; read at startup
 
 func (s *Server) About(context.Context, api.AboutRequestObject) (api.AboutResponseObject, error) {
 	m, c := usage()
 	return api.About200JSONResponse{Version: s.c.Version, Commit: s.c.Commit, Contract: contractVersion, MemoryMb: float32(m), CpuPct: float32(c), Since: notZero(s.Since), Available: s.available()}, nil
 }
 
-// Arranco anota cuándo arrancó por primera vez esta versión, y lo devuelve. Sin tabla nueva: en ajustes.
+// Started records when this version first started, and returns it. No new table: in settings.
 func Started(ctx context.Context, b *db.Base, version string, now time.Time) (since time.Time, err error) {
 	err = b.Tx(ctx, func(tx db.Querier) error {
 		var j string
@@ -190,7 +190,7 @@ func Started(ctx context.Context, b *db.Base, version string, now time.Time) (si
 			Since   time.Time `json:"since"`
 			Version string    `json:"version"`
 		}
-		// Una versión anterior la guardaba como 'version since', que versiones leía como un equipo: se muda una vez.
+		// An earlier version stored it as 'version since', which versions read as a device: it is moved once.
 		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO settings SELECT 'about since', value FROM settings WHERE key = 'version since'"); err != nil {
 			return err
 		}
@@ -221,12 +221,12 @@ var (
 	readyContract = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 )
 
-// disponible: lo que dejó desplegar.sh desde la laptop. El servidor nunca lo busca en internet. Ausente, dañado o con algo fuera de forma: nulo.
+// available: what desplegar.sh left from the laptop. The server never looks for it on the internet. Missing, damaged or malformed: nil.
 func (s *Server) available() *api.AvailableVersion {
 	if s.c.Notices == "" {
 		return nil
 	}
-	f, err := os.OpenFile(filepath.Join(s.c.Notices, "available.json"), os.O_RDONLY|syscall.O_NONBLOCK, 0) // una tubería no detiene a nadie
+	f, err := os.OpenFile(filepath.Join(s.c.Notices, "available.json"), os.O_RDONLY|syscall.O_NONBLOCK, 0) // a pipe doesn't block anyone
 	if err != nil {
 		return nil
 	}
@@ -254,7 +254,7 @@ func (s *Server) available() *api.AvailableVersion {
 
 var start = time.Now()
 
-// consumo del núcleo: memoria residente en MB y CPU promedio de un núcleo desde que arrancó.
+// usage of the core: resident memory in MB and average CPU of one core since it started.
 func usage() (mb, pct float64) {
 	if d, err := os.ReadFile("/proc/self/statm"); err == nil {
 		if f := strings.Fields(string(d)); len(f) > 1 {

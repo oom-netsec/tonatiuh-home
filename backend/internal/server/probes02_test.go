@@ -27,7 +27,7 @@ func (b *bench) probesSource() (f struct {
 }) {
 	b.t.Helper()
 	var l []json.RawMessage
-	b.good(req{method: "GET", rpath: prefix + "/settings/fuentes", role: "admin"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/settings/sources", role: "admin"}, &l)
 	for _, x := range l {
 		var y struct{ Id string }
 		json.Unmarshal(x, &y)
@@ -38,8 +38,8 @@ func (b *bench) probesSource() (f struct {
 	return f
 }
 
-// 0.2: con el inventario vacío, sondas mide la puerta de enlace que reporta el descubridor; sin ella, ok con «nada que medir». Nunca
-// «no se sabe». Con equipos en el inventario, como siempre.
+// 0.2: with an empty inventory, probes measures the default gateway discovery reports; without it, ok with "nothing to measure". Never
+// "unknown". With devices in the inventory, as always.
 func TestProbesWithoutInventory(t *testing.T) {
 	b := newBench(t)
 	if o := b.receive(reading.Probes, []reading.Probe{}); len(o.Targets) != 0 {
@@ -56,7 +56,7 @@ func TestProbesWithoutInventory(t *testing.T) {
 	if f := b.probesSource(); f.State != "ok" || f.Note == nil || f.Texts["note"].Key != "source.probes.gateway" {
 		t.Fatalf("%+v", f)
 	}
-	b.fill() // con equipos que vigilar, la puerta no se mide y no hay nota
+	b.fill() // with devices to monitor, the gateway isn't measured and there is no note
 	o = b.receive(reading.ObservedSet, reading.ObservedData{Devices: []reading.Observed{}, Gateway: "192.0.2.1"})
 	for _, x := range o.Targets {
 		if x.Device == reading.GatewayProbe {
@@ -64,7 +64,7 @@ func TestProbesWithoutInventory(t *testing.T) {
 		}
 	}
 	if len(o.Targets) == 0 {
-		t.Fatal("los del inventario")
+		t.Fatal("the inventory's")
 	}
 	b.receive(reading.Probes, []reading.Probe{{Device: o.Targets[0].Device, OK: true}})
 	if f := b.probesSource(); f.State != "ok" || f.Note != nil {
@@ -72,8 +72,8 @@ func TestProbesWithoutInventory(t *testing.T) {
 	}
 }
 
-// Una puerta de enlace que no contesta se ve: su pérdida y su latencia son métricas como las de cualquier objetivo, y la portada la
-// cuenta como un equipo caído (con la misma marca de cambio «resumen»). La fuente sigue ok mientras la lectura funcione.
+// A default gateway that doesn't answer shows: its loss and latency are metrics like any target's, and the home summary counts it
+// as a device down (with the same "summary" change mark). The source stays ok while reading works.
 func TestGatewayOutageSees(t *testing.T) {
 	b := newBench(t)
 	b.receive(reading.ObservedSet, reading.ObservedData{Devices: []reading.Observed{}, Gateway: "192.0.2.1"})
@@ -100,24 +100,24 @@ func TestGatewayOutageSees(t *testing.T) {
 	warned := slices.Contains(b.changes, "summary")
 	b.mu.Unlock()
 	if !warned {
-		t.Fatal("sin aviso:", b.changes)
+		t.Fatal("no notice:", b.changes)
 	}
 	if f := b.probesSource(); f.State != "ok" {
-		t.Fatalf("la fuente funciona: %+v", f)
+		t.Fatalf("the source works: %+v", f)
 	}
 	var s struct{ Points []struct{ V *float64 } }
-	b.good(req{method: "GET", rpath: prefix + "/operations/metricas/net.puerta.perdida", role: "admin"}, &s)
+	b.good(req{method: "GET", rpath: prefix + "/operations/metrics/net.gateway.loss", role: "admin"}, &s)
 	if len(s.Points) == 0 || s.Points[len(s.Points)-1].V == nil || *s.Points[len(s.Points)-1].V != 100 {
 		t.Fatalf("%+v", s)
 	}
-	b.good(req{method: "GET", rpath: prefix + "/operations/metricas/net.puerta.latencia", role: "admin"}, &s)
+	b.good(req{method: "GET", rpath: prefix + "/operations/metrics/net.gateway.latency", role: "admin"}, &s)
 	if len(s.Points) == 0 {
-		t.Fatal("latencia")
+		t.Fatal("latency")
 	}
 	b.passes(time.Minute)
 	b.receive(reading.Probes, []reading.Probe{{Device: reading.GatewayProbe, OK: true}})
 	if r := summary(); r.State != "ok" || r.Problems != 0 {
-		t.Fatalf("volvió: %+v", r)
+		t.Fatalf("back: %+v", r)
 	}
 }
 
@@ -133,14 +133,14 @@ func TestSyslogSaysThatNotSaved(t *testing.T) {
 			Data map[string]any
 		}
 	}
-	b.good(req{method: "GET", rpath: prefix + "/settings/fuentes", role: "viewer"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/settings/sources", role: "viewer"}, &l)
 	for _, f := range l {
 		if f.Id == reading.Syslog && (f.Note == nil || f.Texts["note"].Key != "source.syslog.dropped" || f.Texts["note"].Data["foreign"] != float64(7)) {
 			t.Fatalf("%+v", f)
 		}
 	}
 	b.receive(reading.Syslog, reading.SyslogData{Saved: 6})
-	b.good(req{method: "GET", rpath: prefix + "/settings/fuentes", role: "viewer"}, &l)
+	b.good(req{method: "GET", rpath: prefix + "/settings/sources", role: "viewer"}, &l)
 	for _, f := range l {
 		if f.Id == reading.Syslog && f.Note != nil {
 			t.Fatal("nothing dropped, no note:", *f.Note)

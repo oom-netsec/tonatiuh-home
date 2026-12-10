@@ -21,7 +21,7 @@ var (
 	host         = regexp.MustCompile(`^logging (?:host )?(\d+\.\d+\.\d+\.\d+)(?: transport udp port \d+)?$`)
 	looseTrap    = regexp.MustCompile(`^logging trap (emergencies|alerts|critical|errors|warnings|notifications|[0-5])$`)
 	wholeDevice  = map[string]bool{"interfaces": true, "ifTable": true, "ifEntry": true, "ifMIB": true, "ifXTable": true, "ifXEntry": true, "ciscoMgmt": true, "ciscoVlanMembershipMIB": true, "vmMembershipTable": true, "vmMembershipEntry": true, "powerEthernetMIB": true, "pethPsePortTable": true, "pethPsePortEntry": true, "snmpV2": true, "snmpModules": true, "dot1dBridge": true, "org": true, "dod": true, "system": true, "iso": true, "internet": true, "mib-2": true, "mgmt": true, "private": true, "enterprises": true, "cisco": true, "1": true, "1.3": true, "1.3.6": true, "1.3.6.1": true}
-	byPort       = map[string]excludes{ // lo que una vista de escritura incluye, y de cada puerto protegido que bloquea esas acciones, qué debe excluir
+	byPort       = map[string]excludes{ // what a write view includes, and for each protected port that blocks those actions, what it must exclude
 		"ifAdminStatus":          {[]string{"off", "bounce"}, func(p Protected) string { return "ifAdminStatus." + strconv.Itoa(p.IfIndex) }},
 		"ifEntry.7":              {[]string{"off", "bounce"}, func(p Protected) string { return "ifEntry.7." + strconv.Itoa(p.IfIndex) }},
 		"vmMembershipEntry.2":    {[]string{"vlan"}, func(p Protected) string { return "vmMembershipEntry.2." + strconv.Itoa(p.IfIndex) }},
@@ -41,7 +41,7 @@ var (
 	archives    = []string{"ccCopyTable", "ccCopyEntry", "ciscoConfigCopyMIB", "ccCopy"}
 )
 
-// Lo que cada regla entiende; lo demás es «no se sabe».
+// What each rule understands; anything else is «unknown».
 var (
 	v3Warning       = regexp.MustCompile(`^snmp-server host \S+ (?:vrf \S+ )?(?:traps |informs )?version 3 (?:priv|auth|noauth) \S+`)
 	oldUser         = regexp.MustCompile(`^snmp-server user \S+ \S+ (?:remote \S+ )?(?:v1|v2c)\b`)
@@ -76,7 +76,7 @@ func s1(c *config) (r response) {
 		}
 	}
 	if len(bad) > 0 {
-		r.h = append(r.h, c.general("", bad)) // sin comando: llevaría la comunidad
+		r.h = append(r.h, c.general("", bad)) // no command: it would carry the community
 	}
 	return r
 }
@@ -128,7 +128,7 @@ func s3(c *config) (r response) {
 	return r
 }
 
-// opcionesGrupo de SNMP, palabra por palabra. Falso si alguna no se conoce.
+// groupOptions parses an SNMP group's options, word by word. False if any is unknown.
 func groupOptions(t string) (map[string]string, bool) {
 	f, r := strings.Fields(t)[2:], map[string]string{}
 	if len(f) < 2 {
@@ -163,7 +163,7 @@ func groupOptions(t string) (map[string]string, bool) {
 	return r, true
 }
 
-// lista de acceso: «limita», «abierta», o «?» si no está o no se entiende.
+// list returns an access list's verdict: «limits», «open», or «?» if it is missing or not understood.
 func (c *config) list(n string) string {
 	if n == "" {
 		return ""
@@ -200,7 +200,7 @@ func (c *config) list(n string) string {
 	if !there || doubt {
 		return "?"
 	}
-	return "limita"
+	return "limits"
 }
 
 func s4(c *config) (r response) {
@@ -220,7 +220,7 @@ func s4(c *config) (r response) {
 		}
 	}
 	for _, v := range order {
-		if v == "v1default" { // la de fábrica lo alcanza todo
+		if v == "v1default" { // the factory one reaches everything
 			r.h = append(r.h, c.general(v, []line{views[v]}))
 			continue
 		}
@@ -247,7 +247,7 @@ func s4(c *config) (r response) {
 			ex, known := byPort[what]
 			exclude := ex.de(c.d.Protected)
 			switch {
-			case wholeDevice[what], slices.Contains(archives, what) && !c.there("snmp-server tftp-server-list"): // sin esa lista, quien tenga la credencial carga la configuración que quiera
+			case wholeDevice[what], slices.Contains(archives, what) && !c.there("snmp-server tftp-server-list"): // without that list, whoever has the credential loads any configuration they want
 				bad = append(bad, l)
 				continue
 			case !known && !slices.Contains(archives, what):
@@ -291,7 +291,7 @@ func s6(c *config) (r response) {
 	if len(vty) == 0 {
 		return response{reason: NotRecognized}
 	}
-	for _, p := range c.all() { // por IPv6 se entraría por otra lista
+	for _, p := range c.all() { // over IPv6 the way in would be another list
 		if strings.HasPrefix(p.r.t, "ipv6 ") {
 			r.reason = NotRecognized
 		}
@@ -300,7 +300,7 @@ func s6(c *config) (r response) {
 		if b.says("transport input none") {
 			continue
 		}
-		l := b.con(aclEnters) // la de salida no protege la entrada
+		l := b.con(aclEnters) // the outbound one does not protect the way in
 		if len(l) == 0 {
 			r.h = append(r.h, c.en(b, b.t, "", nil))
 			continue
@@ -406,7 +406,7 @@ func s10(c *config) (r response) {
 			name, where = listLogin.FindStringSubmatch(l[0].t)[1], l[:1]
 		}
 		ms, there := lists[name]
-		if !there { // de qué método usa sin lista, no se sabe
+		if !there { // which method it uses without a list is unknown
 			r.reason = Factory
 			continue
 		}
@@ -420,7 +420,7 @@ func s10(c *config) (r response) {
 	return r
 }
 
-// conUsuario: «si», «no» o «?» según los métodos de entrada, en orden.
+// withUser returns «yes», «no» or «?» according to the login methods, in order.
 func withUser(ms []string) string {
 	r := "yes"
 	for i := 0; i < len(ms); i++ {
@@ -429,8 +429,8 @@ func withUser(ms []string) string {
 			return "no"
 		case m == "local" || m == "local-case":
 		case m == "group" && i+1 < len(ms):
-			i++ // su nombre
-		default: // line o enable después, u otra cosa
+			i++ // its name
+		default: // line or enable afterwards, or something else
 			r = "?"
 		}
 	}
@@ -486,9 +486,9 @@ func s13(c *config) (r response) {
 	return r
 }
 
-const manyVLAN = 1000 // más que esto es «todas»: en la casa hay unas cuantas
+const manyVLAN = 1000 // more than this is «all»: the house has a handful
 
-// cuantasVLAN dice una lista de IOS.
+// countVLAN counts an IOS VLAN list.
 func countVLAN(t string) (n int, good bool) {
 	t = strings.TrimPrefix(t, "add ")
 	switch {
@@ -512,7 +512,7 @@ func countVLAN(t string) (n int, good bool) {
 	return n, true
 }
 
-// s14: la 1 es la de fábrica y no se escribe.
+// s14: VLAN 1 is the factory default and is not written.
 func s14(c *config) (r response) {
 	for _, i := range c.interfaces() {
 		if i.trunk() && !i.says("switchport trunk native vlan") {
@@ -538,7 +538,7 @@ func s15(c *config) (r response) {
 	return r
 }
 
-// porGeneral: el portfast o el bpduguard valen para los puertos de acceso por una regla general.
+// byGeneral: portfast or bpduguard apply to access ports through a global rule.
 func (c *config) byGeneral(bpdu bool) []line {
 	return slices.DeleteFunc(c.globals(generalRule), func(x line) bool {
 		return strings.Contains(x.t, "bpduguard") != bpdu || strings.Contains(x.t, "bpdufilter")
@@ -602,7 +602,7 @@ func s17(c *config) (r response) {
 			continue
 		}
 		l := i.con(rulePortfast)
-		if len(l) == 0 && !i.trunk() && len(i.con(noPortfast)) == 0 { // le vale la regla general
+		if len(l) == 0 && !i.trunk() && len(i.con(noPortfast)) == 0 { // the global rule covers it
 			l = general
 		}
 		if len(l) > 0 {
@@ -636,7 +636,7 @@ func s18(c *config) (r response) {
 	return r
 }
 
-const freeS = 7 * 24 * 3600 // sin enlace más que esto es que nadie lo usa
+const freeS = 7 * 24 * 3600 // without link for longer than this means nobody uses it
 
 func s19(c *config) (r response) {
 	if c.d.Ports == nil {
@@ -646,7 +646,7 @@ func s19(c *config) (r response) {
 		p, there := c.d.Ports[i.port]
 		switch {
 		case i.says("shutdown"):
-		case !there || !p.Up && p.DownS == 0: // de cuánto lleva sin enlace no se sabe
+		case !there || !p.Up && p.DownS == 0: // how long it has been without link is unknown
 			r.reason = UnknownSees
 		case !p.Up && p.DownS > freeS && !p.Untouchable:
 			r.h = append(r.h, c.en(i.blk, i.port, i.port, nil, "shutdown"))
@@ -726,13 +726,13 @@ func s23(c *config) (r response) {
 
 func s24(*config) response { return response{reason: TwoBackups} }
 
-// excluye: qué acciones toca una rama de la MIB y cómo se nombra la de un puerto.
+// excludes: which actions a MIB branch touches and how a port's branch is named.
 type excludes struct {
 	actions []string
 	branch  func(Protected) string
 }
 
-// de: las ramas a excluir, de los protegidos que bloquean alguna de sus acciones (en orden de ifIndex). Sin protegidos, ninguna.
+// de returns the branches to exclude, from the protected ports that block any of its actions (in ifIndex order). Without protected ports, none.
 func (e excludes) de(l map[string]Protected) []string {
 	var ps []Protected
 	for _, p := range l {

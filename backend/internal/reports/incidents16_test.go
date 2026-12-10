@@ -2,7 +2,7 @@ package reports
 
 import "testing"
 
-// Menor: un disparador que no ha acabado (el puerto sigue abajo) no se traga los incidentes de horas después.
+// Minor: a trigger that has not ended (the port is still down) does not swallow incidents from hours later.
 func TestWithoutEndNotAbsorbsOfAfter(t *testing.T) {
 	end := int64(5000)
 	d := []trigger{{ini: 1000, typ: "port", object: "Gi0/5"}, {ini: 1300, typ: "port", object: "Gi0/6", end: &end}, {ini: 20000, typ: "internet"}}

@@ -13,22 +13,22 @@ import (
 
 const lightLimit = 12 * time.Second
 
-// Luz de la impresora 3D: lo único que se le escribe. Sin PIN (§7): solo admin, y el núcleo lo deja en la bitácora. Una a la vez.
+// Light of the 3D printer: the only thing written to it. No PIN (§7): admin only, and the core records it in the audit log. One at a time.
 type Light struct {
-	Account *bambu.Account // nula: sin configurar
+	Account *bambu.Account // nil: not configured
 	Log     *slog.Logger
 
 	mu       sync.Mutex
 	rejected bool
 }
 
-// Poner la luz.
+// Set the light.
 func (l *Light) Set(ctx context.Context, on bool) error {
 	if l.Account == nil {
-		return fault.NotAvailable("bambu", "La impresora 3D no está configurada en el ejecutor").T("error.bambu.no_executor")
+		return fault.NotAvailable("bambu", "The 3D printer isn't configured in the executor").T("error.bambu.no_executor")
 	}
 	if !l.mu.TryLock() {
-		return fault.Conflict("busy", "Ya se está cambiando la luz").T("error.bambu.light_busy")
+		return fault.Conflict("busy", "The light is already being changed").T("error.bambu.light_busy")
 	}
 	defer l.mu.Unlock()
 	if l.rejected {
@@ -42,7 +42,7 @@ func (l *Light) Set(ctx context.Context, on bool) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, bambu.ErrRejected):
-		l.rejected = true // no se reintenta hasta reiniciar con otro token
+		l.rejected = true // not retried until a restart with another token
 	case errors.Is(err, bambu.ErrDenied):
 		return fault.Conflict("printer", "%v", err).T("error.bambu.light_denied")
 	}

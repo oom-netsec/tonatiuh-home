@@ -18,14 +18,14 @@ import (
 
 var userShape = regexp.MustCompile(`^[a-z0-9_.-]{3,30}$`)
 
-// Cuenta es un usuario.
+// Account is a user.
 type Account struct {
 	ID, User, Name, Role string
 	Active               bool
 	LastIn               *time.Time
 }
 
-// Datos es lo que se puede poner en una cuenta; Contrasena y Activo nulos = sin cambio.
+// Data is what can be set on an account; nil Password and Active = no change.
 type Data struct {
 	User, Name, Role string
 	Password         *string
@@ -35,18 +35,18 @@ type Data struct {
 func (d Data) validate() error {
 	switch {
 	case !userShape.MatchString(d.User):
-		return fault.Invalid("user", "Usuario: de 3 a 30 letras minúsculas, números, punto o guion").T("error.account.user")
+		return fault.Invalid("user", "Username: 3 to 30 lowercase letters, numbers, dots or hyphens").T("error.account.user")
 	case strings.TrimSpace(d.Name) == "" || utf8.RuneCountInString(d.Name) > 60:
-		return fault.Invalid("name", "El nombre es obligatorio, hasta 60 caracteres").T("error.account.name", "n", 60)
+		return fault.Invalid("name", "The name is required, up to 60 characters").T("error.account.name", "n", 60)
 	case d.Role != Admin && d.Role != Viewer:
-		return fault.Invalid("role", "Rol desconocido").T("error.account.role")
+		return fault.Invalid("role", "Unknown role").T("error.account.role")
 	case d.Password != nil && (utf8.RuneCountInString(*d.Password) < minKey || len(*d.Password) > maxKey):
-		return fault.Invalid("password", "La contraseña lleva de %d a %d caracteres", minKey, maxKey).T("error.account.password", "min", minKey, "max", maxKey)
+		return fault.Invalid("password", "The password must be %d to %d characters long", minKey, maxKey).T("error.account.password", "min", minKey, "max", maxKey)
 	}
 	return nil
 }
 
-const accountColumns = "id, usuario, nombre, rol, activo, ultima_entrada"
+const accountColumns = "id, user, name, role, active, last_login"
 
 func readAccount(f interface{ Scan(...any) error }) (c Account, err error) {
 	var last sql.NullInt64
@@ -56,12 +56,12 @@ func readAccount(f interface{ Scan(...any) error }) (c Account, err error) {
 		c.LastIn = &t
 	}
 	if errors.Is(err, sql.ErrNoRows) {
-		err = fault.NotFound("Ese usuario no existe").T("error.account.not_found")
+		err = fault.NotFound("That user doesn't exist").T("error.account.not_found")
 	}
 	return c, err
 }
 
-// Cuentas lista los usuarios.
+// Accounts lists the users.
 func (s *Service) Accounts(ctx context.Context) ([]Account, error) {
 	rows, err := s.b.Reads().QueryContext(ctx, "SELECT "+accountColumns+" FROM users ORDER BY user")
 	if err != nil {
@@ -79,13 +79,13 @@ func (s *Service) Accounts(ctx context.Context) ([]Account, error) {
 	return r, rows.Err()
 }
 
-// Crear agrega un usuario.
+// Create adds a user.
 func (s *Service) Create(ctx context.Context, d Data, who, since string) (Account, error) {
 	if err := d.validate(); err != nil {
 		return Account{}, err
 	}
 	if d.Password == nil {
-		return Account{}, fault.Invalid("password", "Falta la contraseña").T("error.account.missing_password")
+		return Account{}, fault.Invalid("password", "Password missing").T("error.account.missing_password")
 	}
 	h, err := hash(ctx, *d.Password)
 	if err != nil {
@@ -100,7 +100,7 @@ func (s *Service) Create(ctx context.Context, d Data, who, since string) (Accoun
 			c.ID, c.User, c.Name, c.Role, c.Active, h, s.now().Unix()); err != nil {
 			return err
 		}
-		return s.record(ctx, tx, who, since, "create user", c.User, true, "rol "+c.Role)
+		return s.record(ctx, tx, who, since, "create user", c.User, true, "role "+c.Role)
 	})
 }
 
@@ -110,12 +110,12 @@ func (s *Service) free(ctx context.Context, tx db.Querier, user, except string) 
 		return err
 	}
 	if n > 0 {
-		return fault.Conflict("duplicate_user", "Ya hay un usuario con ese nombre").T("error.account.repeated")
+		return fault.Conflict("duplicate_user", "That username is already taken").T("error.account.repeated")
 	}
 	return nil
 }
 
-// Editar cambia un usuario. Cambiar rol, contraseña o desactivarlo cierra sus sesiones.
+// Edit changes a user. Changing the role or password, or deactivating it, closes its sessions.
 func (s *Service) Edit(ctx context.Context, id string, d Data, who, since string) (Account, error) {
 	if err := d.validate(); err != nil {
 		return Account{}, err
@@ -155,18 +155,18 @@ func (s *Service) Edit(ctx context.Context, id string, d Data, who, since string
 				}
 			}
 		}
-		detail := "rol " + c.Role
+		detail := "role " + c.Role
 		if h != nil {
-			detail += ", contraseña nueva"
+			detail += ", new password"
 		}
 		if !c.Active {
-			detail += ", desactivado"
+			detail += ", deactivated"
 		}
 		return s.record(ctx, tx, who, since, "edit user", c.User, true, detail)
 	})
 }
 
-// Borrar quita un usuario y cierra sus sesiones.
+// Delete removes a user and closes its sessions.
 func (s *Service) Delete(ctx context.Context, id, who, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
 		c, err := readAccount(tx.QueryRowContext(ctx, "SELECT "+accountColumns+" FROM users WHERE id = ?", id))
@@ -176,7 +176,7 @@ func (s *Service) Delete(ctx context.Context, id, who, since string) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM users WHERE id = ?", id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", "paneles "+id); err != nil { // se van con la cuenta
+		if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", "panels "+id); err != nil { // they go with the account
 			return err
 		}
 		if err := s.adminRemains(ctx, tx); err != nil {
@@ -192,19 +192,19 @@ func (s *Service) adminRemains(ctx context.Context, tx db.Querier) error {
 		return err
 	}
 	if n == 0 {
-		return fault.Conflict("last_admin", "Debe quedar al menos un administrador activo").T("error.account.last_admin")
+		return fault.Conflict("last_admin", "There must be at least one active administrator").T("error.account.last_admin")
 	}
 	return nil
 }
 
-// Llave es una llave de pared (sin su secreto).
+// Key is a wall key (without its secret).
 type Key struct {
 	ID, Name, Language string
 	Created            time.Time
 	Last               *time.Time
 }
 
-// Llaves lista las llaves vigentes.
+// Keys lists the current keys.
 func (s *Service) Keys(ctx context.Context) ([]Key, error) {
 	rows, err := s.b.Reads().QueryContext(ctx, "SELECT id, name, created, last, preferences FROM wall_keys WHERE revoked IS NULL ORDER BY created")
 	if err != nil {
@@ -230,11 +230,11 @@ func (s *Service) Keys(ctx context.Context) ([]Key, error) {
 	return r, rows.Err()
 }
 
-// CrearLlave devuelve la llave y su secreto, que no se vuelve a mostrar. Sin idioma, el de fábrica.
+// CreateKey returns the key and its secret, which is never shown again. Without a language, the factory default.
 func (s *Service) CreateKey(ctx context.Context, name, language, who, since string) (Key, string, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n == 0 || n > 40 {
-		return Key{}, "", fault.Invalid("name", "El nombre es obligatorio, hasta 40 caracteres").T("error.account.name", "n", 40)
+		return Key{}, "", fault.Invalid("name", "The name is required, up to 40 characters").T("error.account.name", "n", 40)
 	}
 	secret, h := newSecret()
 	p := factoryDefault
@@ -253,13 +253,13 @@ func (s *Service) CreateKey(ctx context.Context, name, language, who, since stri
 	return l, secret, err
 }
 
-// RevocarLlave la invalida y cierra sus sesiones.
+// RevokeKey invalidates it and closes its sessions.
 func (s *Service) RevokeKey(ctx context.Context, id, who, since string) error {
 	return s.b.Tx(ctx, func(tx db.Querier) error {
 		var name string
 		err := tx.QueryRowContext(ctx, "UPDATE wall_keys SET revoked = ? WHERE id = ? AND revoked IS NULL RETURNING name", s.now().Unix(), id).Scan(&name)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fault.NotFound("No existe").T("error.request.not_found")
+			return fault.NotFound("Not found").T("error.request.not_found")
 		}
 		if err != nil {
 			return err
@@ -267,21 +267,21 @@ func (s *Service) RevokeKey(ctx context.Context, id, who, since string) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE key = ?", id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", "pared panel "+id); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM settings WHERE key = ?", "wall panel "+id); err != nil {
 			return err
 		}
 		return s.record(ctx, tx, who, since, "revoke wall key", name, true, "")
 	})
 }
 
-// EsAdmin: esa cuenta (por su id) existe, es administrador y está activa.
+// IsAdmin reports whether that account (by its id) exists, is an administrator and is active.
 func (s *Service) IsAdmin(ctx context.Context, account string) (bool, error) {
 	var si bool
 	err := s.b.Reads().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND active)", account).Scan(&si)
 	return si, err
 }
 
-// PonerIdioma de una cuenta recién creada (el primer arranque, 0.1).
+// SetLanguage sets a freshly created account's language (the first run, 0.1).
 func (s *Service) SetLanguage(ctx context.Context, account, language string) error {
 	j, err := json.Marshal(Preferences{Language: language})
 	if err != nil {
@@ -293,7 +293,7 @@ func (s *Service) SetLanguage(ctx context.Context, account, language string) err
 	})
 }
 
-// HayAdmin: alguna cuenta admin activa. Sin ninguna, el primer arranque sigue pendiente.
+// HasAdmin reports whether some admin account is active. Without one, the first run is still pending.
 func (s *Service) HasAdmin(ctx context.Context) (bool, error) {
 	var n int
 	err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE role = 'admin' AND active").Scan(&n)

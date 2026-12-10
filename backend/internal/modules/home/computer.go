@@ -1,4 +1,4 @@
-// Package casa lee lo que no es red: computadora, impresora, salud del host y cámaras.
+// Package home reads what isn't network: computer, printer, host health and cameras.
 package home
 
 import (
@@ -15,17 +15,17 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Computadora recibe por MQTT el estado que publica la PC. El anuncio de Home Assistant se ignora; la PC no cambia nada.
+// Computer receives over MQTT the state the PC publishes. The Home Assistant announcement is ignored; nothing is changed on the PC.
 type Computer struct {
 	MQTT   mqtt.Options
-	Topic  string            // p. ej. pc/estado
-	MAC    string            // del equipo en el inventario: renombrarlo no rompe nada
-	Fields map[string]string // dato (cpu, ram, disco, encendidoH, ssh) → clave en su JSON, si no es la de siempre
-	Every  time.Duration     // a lo más una entrega en este tiempo
+	Topic  string            // e.g. pc/estado
+	MAC    string            // of the inventory device: renaming it breaks nothing
+	Fields map[string]string // datum (cpu, ram, disk, uptimeH, ssh) → key in its JSON, if not the usual one
+	Every  time.Duration     // at most one delivery in this time
 	Now    func() time.Time
 }
 
-// Correr hasta que se corte.
+// Run until cut off.
 func (c Computer) Run(ctx context.Context, _ func() reading.Orders, deliver func(any, error)) error {
 	x, err := mqtt.Connect(ctx, c.MQTT)
 	if err != nil {
@@ -39,7 +39,7 @@ func (c Computer) Run(ctx context.Context, _ func() reading.Orders, deliver func
 	var last time.Time
 	end := make(chan struct{})
 	defer close(end)
-	go func() { // conectado y sin noticias de la PC: eso también se dice
+	go func() { // connected and no news from the PC: that is reported too
 		t := time.NewTicker(2 * c.Every)
 		defer t.Stop()
 		for {
@@ -61,7 +61,7 @@ func (c Computer) Run(ctx context.Context, _ func() reading.Orders, deliver func
 		if topic != c.Topic || c.Now().Sub(last) < c.Every {
 			return
 		}
-		r, err := c.read(d) // ilegible también es noticia: está viva y habla
+		r, err := c.read(d) // unreadable is news too: it is alive and talking
 		last = c.Now()
 		deliver(r, err)
 	})
@@ -71,7 +71,14 @@ func (c Computer) read(d []byte) (reading.PCData, error) {
 	r := reading.PCData{MAC: c.MAC, Read: c.Now().UTC()}
 	var m map[string]any
 	if json.Unmarshal(d, &m) != nil || len(m) == 0 {
-		return r, errors.New("estado ilegible")
+		return r, errors.New("unreadable state")
+	}
+	for old, en := range map[string]string{"disco_c": "disk_c", "disco_e": "disk_e", "encendido_h": "uptime_h"} { // PCs that published before 0.4
+		if v, there := m[old]; there {
+			if _, both := m[en]; !both {
+				m[en] = v
+			}
+		}
 	}
 	field := func(datum, always string) any {
 		if k := c.Fields[datum]; k != "" {
@@ -97,7 +104,7 @@ func (c Computer) read(d []byte) (reading.PCData, error) {
 			b = t
 		case string:
 			s := strings.ToLower(t)
-			b = s == "on" || s == "running" || s == "true" || s == "active"
+			b = s == "on" || s == "running" || s == "true" || s == "active" || s == "activo"
 		case float64:
 			b = t != 0
 		}

@@ -7,48 +7,48 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Lo que dice una acción al terminar, por clave (contrato/textos). El español se arma donde siempre.
+// What an action says when it ends, by key (contract/texts). The plain text is built where it always was.
 var stateKey = map[string]string{"up": "action.state.up", "off": "action.state.off", "on": "action.state.on", noLink: "action.state.no_link"}
 
 var failedKey = map[string]string{
 	rejection: "action.failed.rejected",
-	"error interno: revisa el estado del puerto":                               "action.failed.internal",
-	"el ejecutor se reinició sin anotar el final: revisa el estado del puerto": "action.failed.restart",
-	"el switch no dejó el valor pedido":                                        "action.failed.not_applied",
-	"el puerto está apagado: usa «prender»":                                    "action.failed.off",
-	"estado desconocido: el switch no respondió a la lectura final":            "action.failed.state_unknown",
-	"quedó abajo (apagado administrativamente)":                                "action.failed.stayed_down",
-	"el PoE quedó apagado":                                                     "action.failed.poe_off",
-	"el switch no apagó: no se reinició nada":                                  "action.failed.did_not_turn_off",
-	"la prueba no terminó a tiempo":                                            "action.failed.cable_timeout",
-	"sin recursos en el switch":                                                "action.failed.cable_resources",
-	"error interno del switch":                                                 "action.failed.cable_internal",
-	"ya hay una prueba corriendo":                                              "action.failed.cable_running",
-	"el puerto está apagado":                                                   "action.failed.cable_off",
-	"el switch no pudo hacer la prueba":                                        "action.failed.cable_failed",
-	"el switch no dejó resultado":                                              "action.failed.cable_no_result",
-	"el switch reportó falla al guardar":                                       "action.failed.save",
-	"tiempo agotado esperando al switch":                                       "action.failed.save_timeout",
+	"internal error: check the port's status":                                       "action.failed.internal",
+	"the executor restarted without recording the outcome: check the port's status": "action.failed.restart",
+	"the switch didn't keep the requested value":                                    "action.failed.not_applied",
+	"the port is shut down: use “Bring up”":                                         "action.failed.off",
+	"unknown status: the switch didn't answer the final read":                       "action.failed.state_unknown",
+	"it stayed down (administratively down)":                                        "action.failed.stayed_down",
+	"PoE stayed off":                                                                "action.failed.poe_off",
+	"the switch didn't shut it down: nothing was restarted":                         "action.failed.did_not_turn_off",
+	"the test didn't finish in time":                                                "action.failed.cable_timeout",
+	"the switch is out of resources":                                                "action.failed.cable_resources",
+	"internal switch error":                                                         "action.failed.cable_internal",
+	"a test is already running":                                                     "action.failed.cable_running",
+	"the port is shut down":                                                         "action.failed.cable_off",
+	"the switch couldn't run the test":                                              "action.failed.cable_failed",
+	"the switch returned no result":                                                 "action.failed.cable_no_result",
+	"the switch reported an error while saving":                                     "action.failed.save",
+	"timed out waiting for the switch":                                              "action.failed.save_timeout",
 }
 
-const notReturned = "prendido, pero el enlace no volvió en 60 s"
+const notReturned = "on, but the link didn't come back in 60 s"
 
-// dicho es un error con su texto por clave.
+// said is an error with its text by key.
 type said struct {
 	error
-	says string // sin lo crudo
+	says string // without the raw part
 	t    texts.Text
 }
 
 func (d said) Unwrap() error { return d.error }
 
 const (
-	notAnswers = "el equipo no contesta"
-	rejection  = "el equipo rechazó el cambio"
+	notAnswers = "the device is not responding"
+	rejection  = "the device rejected the change"
 	deviceKey  = "action.failed.device"
 )
 
-// publico es lo que se dice de un error a todas las pantallas. El crudo, con sus direcciones, va aparte.
+// public is what every screen is told about an error. The raw one, with its addresses, goes separately.
 func public(err error) string {
 	var d said
 	switch {
@@ -82,7 +82,7 @@ func fromState(s *string) (texts.Text, bool) {
 	return texts.T(stateKey[*s]), true
 }
 
-// porClave de un resultado. Una descripción o una VLAN es lo que puso alguien: va tal cual.
+// byKey of a result. A description or a VLAN is what someone typed: it goes as is.
 func (r result) byKey(action string) texts.Texts {
 	t := texts.Texts{}
 	free := action == "description" || action == "vlan"

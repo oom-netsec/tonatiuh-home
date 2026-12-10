@@ -1,4 +1,4 @@
-// Package wifi: distancia calibrada a cada AP, redes vecinas y canal sugerido.
+// Package wifi: calibrated distance to each AP, neighboring networks and a suggested channel.
 package wifi
 
 import (
@@ -9,8 +9,8 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Modelo log-distance: RSSI = P0 − 10·n·log10(d / 1 m). P0 y n se calibran por AP con los equipos de lugar conocido.
-// El resultado es un anillo, no un punto: la señal varía ±4 dB sin que el equipo se mueva.
+// Log-distance model: RSSI = P0 − 10·n·log10(d / 1 m). P0 and n are calibrated per AP with the devices whose location is known.
+// The result is a ring, not a point: the signal varies ±4 dB without the device moving.
 const (
 	typicalP0, nTypical = -40.0, 3.0
 	nMin, nMax          = 1.5, 5.0
@@ -37,7 +37,7 @@ func realDistance(a, b inventory.Location, floors []inventory.Floor) (float64, b
 
 type point struct{ rssi, cm float64 }
 
-// calibrar por mínimos cuadrados sobre x = log10(d / 1 m). Cero puntos = no alcanzó.
+// calibrate by least squares over x = log10(d / 1 m). Zero points = there weren't enough.
 func calibrate(pts []point) (p0, n float64, used int) {
 	if len(pts) < minPoints {
 		return typicalP0, nTypical, 0
@@ -54,7 +54,7 @@ func calibrate(pts []point) (p0, n float64, used int) {
 		sxx += (x[i] - mx) * (x[i] - mx)
 		sxy += (x[i] - mx) * (p.rssi - my)
 	}
-	if sxx < 1e-6 { // todos a la misma distancia: no se puede despejar n
+	if sxx < 1e-6 { // all at the same distance: n can't be solved for
 		return typicalP0, nTypical, 0
 	}
 	m := sxy / sxx
@@ -64,22 +64,22 @@ func calibrate(pts []point) (p0, n float64, used int) {
 	return math.Round((my-m*mx)*100) / 100, math.Round(n*1000) / 1000, len(pts)
 }
 
-// APMapa es un AP con su calibración.
+// APMap is an AP with its calibration.
 type APMap struct {
 	AP       string
 	Location inventory.Location
 	P0, N    float64
-	Source   string // propia | casa | tipica
+	Source   string // own | home | typical
 }
 
-// Anillo de distancia de un cliente.
+// Ring of distance for a client.
 type Ring struct {
 	MAC, AP       string
 	D, DMin, DMax float64
 	Real          *float64
 }
 
-// Mapa arma la calibración y los anillos. rssi da la señal a usar de cada cliente (mediana de la última hora, o la de ahora).
+// Map builds the calibration and the rings. rssi gives the signal to use for each client (the median of the last hour, or the current one).
 func Map(f *inventory.Snapshot, clients []reading.Client, rssi func(reading.Client) float64) ([]APMap, []Ring) {
 	fixed := f.Fixed()
 	signal, real, byAP := map[string]float64{}, map[string]float64{}, map[string][]point{}
@@ -136,7 +136,7 @@ func Map(f *inventory.Snapshot, clients []reading.Client, rssi func(reading.Clie
 	return aps, rings
 }
 
-// CalidadSNR: ≥ 25 buena, de 15 a 25 regular, < 15 mala.
+// SNRQuality: ≥ 25 good, 15 to 25 regular, < 15 bad.
 func SNRQuality(snr float64) string {
 	switch {
 	case snr >= 25:
@@ -147,7 +147,7 @@ func SNRQuality(snr float64) string {
 	return "bad"
 }
 
-// Peor de dos calidades; vacía si faltan las dos.
+// Worst of two qualities; empty if both are missing.
 func Worst(a, b string) string {
 	order := map[string]int{"": 0, "good": 1, "regular": 2, "bad": 3}
 	if order[b] > order[a] {
@@ -156,7 +156,7 @@ func Worst(a, b string) string {
 	return a
 }
 
-// Calidad de una señal: la misma regla de siempre.
+// Quality of a signal: the same rule as always.
 func Quality(rssi float64) string {
 	switch {
 	case rssi >= -67:

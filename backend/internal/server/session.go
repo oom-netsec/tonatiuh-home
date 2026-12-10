@@ -14,7 +14,7 @@ import (
 
 const heartbeat = 15 * time.Second
 
-// shortcut: 400 días, lo más que dejan los navegadores; después la pared pide su llave. Renovar la cookie si estorba.
+// shortcut: 400 days, the most browsers allow; after that the wall asks for its key again. Renew the cookie if that gets in the way.
 const wallCookie = 400 * 24 * 60 * 60
 
 func session(x sessions.Session) api.Session {
@@ -27,7 +27,7 @@ func preferences(p sessions.Preferences) api.Preferences {
 	return api.Preferences{Theme: api.PreferencesTheme(p.Theme), Level: api.PreferencesLevel(p.Level), ReduceMotion: p.ReduceMotion, Language: &i}
 }
 
-// conGalleta entrega la sesión con su cookie. __Host-: solo HTTPS, solo este servidor, sin dominio.
+// withCookie hands over the session with its cookie. __Host-: HTTPS only, this server only, no domain.
 type withCookie struct {
 	body   api.Login200JSONResponse
 	secret string
@@ -79,7 +79,7 @@ func (s *Server) WallLogin(ctx context.Context, q api.WallLoginRequestObject) (a
 	return withCookie{api.Login200JSONResponse(session(ses)), secret, wallCookie}, nil
 }
 
-// cerrarAnterior: la cookie con la que llegó, si seguía valiendo, ya no. Si falla, la nueva vale igual.
+// closePrevious: the cookie the request came with, if it was still valid, no longer is. If this fails, the new one is valid anyway.
 func (s *Server) closePrevious(ctx context.Context, p *request) {
 	c, err := p.r.Cookie(cookie)
 	if err != nil {
@@ -104,7 +104,7 @@ func (s *Server) OwnPreferences(ctx context.Context, q api.OwnPreferencesRequest
 	return api.OwnPreferences200JSONResponse(preferences(p)), err
 }
 
-// flujo en vivo.
+// stream is a live event stream.
 type stream struct {
 	s   *Server
 	ctx context.Context
@@ -118,7 +118,7 @@ func (s *Server) LiveEvents(ctx context.Context, _ api.LiveEventsRequestObject) 
 func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 	x, there := f.s.Events.Open(f.p.ses.ID, cmp.Or(f.p.ses.Account(), f.p.ses.Key()), f.p.r.Header.Get("Last-Event-ID"), f.p.ses.Role != sessions.Wall, f.p.ses.Role == sessions.Admin)
 	if !there {
-		return fault.TooMany("Hay demasiadas pantallas abiertas").T("error.session.screens")
+		return fault.TooMany("Too many displays are open").T("error.session.screens")
 	}
 	defer f.s.Events.Close(x)
 	c := http.NewResponseController(w)
@@ -135,8 +135,8 @@ func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	start := "retry: 3000\n\n"
-	if x.All { // ya no se tiene lo que se perdió: volver a pedir todo
-		start += "event: inventario\ndata: {\"object\":\"todo\",\"id\":\"\",\"revision\":0}\n\n"
+	if x.All { // what was missed is gone: ask for everything again
+		start += "event: inventory\ndata: {\"object\":\"all\",\"id\":\"\",\"revision\":0}\n\n"
 	}
 	if send([]byte(start)) != nil {
 		return nil
@@ -150,7 +150,7 @@ func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 		case <-f.s.end:
 			return nil
 		case e, continues := <-x.C:
-			if !continues { // no alcanzó a leer: que se reconecte y reanude
+			if !continues { // it could not keep up: let it reconnect and resume
 				return nil
 			}
 			if !e.Para(cmp.Or(f.p.ses.Account(), f.p.ses.Key()), f.p.ses.Role == sessions.Wall) {
@@ -160,18 +160,18 @@ func (f stream) VisitLiveEventsResponse(w http.ResponseWriter) error {
 				return nil
 			}
 		case <-t.C:
-			if !f.s.continues(f.ctx, f.p) { // salió, la revocaron o venció
+			if !f.s.continues(f.ctx, f.p) { // logged out, revoked or expired
 				return nil
 			}
 			b, _ := time.Now().UTC().MarshalJSON()
-			if send([]byte("event: latido\ndata: {\"when\":"+string(b)+"}\n\n")) != nil {
+			if send([]byte("event: heartbeat\ndata: {\"when\":"+string(b)+"}\n\n")) != nil {
 				return nil
 			}
 		}
 	}
 }
 
-// sigue vigente la sesión del flujo. Mirar no cuenta como uso, salvo en la pared, que solo mira.
+// continues reports whether the stream's session is still valid. Watching does not count as use, except on the wall, which only watches.
 func (s *Server) continues(ctx context.Context, p *request) bool {
 	g, err := p.r.Cookie(cookie)
 	if err != nil {
@@ -185,5 +185,5 @@ func (s *Server) continues(ctx context.Context, p *request) bool {
 	return err == nil
 }
 
-// Terminar corta los flujos abiertos (al apagar).
+// Finish cuts the open streams (on shutdown).
 func (s *Server) Finish() { s.once.Do(func() { close(s.end) }) }

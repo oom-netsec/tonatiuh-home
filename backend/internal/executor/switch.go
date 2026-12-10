@@ -16,29 +16,29 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// OIDs que el switch deja escribir (vista CASA-RW) y los de lectura que hacen falta para comprobar.
+// OIDs the switch lets us write (view CASA-RW) and the read ones needed to verify.
 const (
 	nameOid        = ".1.3.6.1.2.1.31.1.1.1.1"
-	adminOid       = ".1.3.6.1.2.1.2.2.1.7" // 1 arriba, 2 apagado
+	adminOid       = ".1.3.6.1.2.1.2.2.1.7" // 1 up, 2 off
 	operOid        = ".1.3.6.1.2.1.2.2.1.8"
 	aliasOid       = ".1.3.6.1.2.1.31.1.1.1.18"
 	vlanOid        = ".1.3.6.1.4.1.9.9.68.1.2.2.1.2"
 	vlansOid       = ".1.3.6.1.4.1.9.9.46.1.3.1.1.2"
 	trunkOid       = ".1.3.6.1.4.1.9.9.46.1.6.1.1.14"
-	modeOid        = ".1.3.6.1.4.1.9.9.46.1.6.1.1.13" // lo configurado: 1 troncal, 2 acceso, 3 y 4 dinámico, 5 troncal sin negociar
-	poeOid         = ".1.3.6.1.2.1.105.1.1.1.3"       // 1 prendido, 2 apagado; índice 1.<puerto>
-	estPoEOid      = ".1.3.6.1.2.1.105.1.1.1.6"       // existe solo en puertos con PoE
-	archiveOid     = ".1.3.6.1.4.1.9.9.96.1.1.1.1"    // ccCopyEntry: 2 protocolo, 3 origen, 4 destino, 5 servidor, 6 archivo, 10 estado, 14 fila
-	cableOid       = ".1.3.6.1.4.1.9.9.390.1.2.1.1"   // TDR: 1 acción, 2 estado, 4 hay resultado
-	pairCableOid   = ".1.3.6.1.4.1.9.9.390.1.2.2.1"   // por par: 3 largo, 5 falla, 7 unidad, 8 estado
-	nameCDPOid     = ".1.3.6.1.4.1.9.9.23.1.2.1.1.6"  // cdpCacheDeviceId, índice <ifIndex>.<n>
+	modeOid        = ".1.3.6.1.4.1.9.9.46.1.6.1.1.13" // as configured: 1 trunk, 2 access, 3 and 4 dynamic, 5 trunk without negotiating
+	poeOid         = ".1.3.6.1.2.1.105.1.1.1.3"       // 1 on, 2 off; index 1.<port>
+	estPoEOid      = ".1.3.6.1.2.1.105.1.1.1.6"       // exists only on ports with PoE
+	archiveOid     = ".1.3.6.1.4.1.9.9.96.1.1.1.1"    // ccCopyEntry: 2 protocol, 3 source, 4 destination, 5 server, 6 file, 10 state, 14 row
+	cableOid       = ".1.3.6.1.4.1.9.9.390.1.2.1.1"   // TDR: 1 action, 2 state, 4 result available
+	pairCableOid   = ".1.3.6.1.4.1.9.9.390.1.2.2.1"   // per pair: 3 length, 5 fault, 7 unit, 8 state
+	nameCDPOid     = ".1.3.6.1.4.1.9.9.23.1.2.1.1.6"  // cdpCacheDeviceId, index <ifIndex>.<n>
 	capacityCDPOid = ".1.3.6.1.4.1.9.9.23.1.2.1.1.9"  // cdpCacheCapabilities: 4 bytes; 0x08 = switch
 
 	startArchive, runningArchive   = 3, 4
 	successArchive, failureArchive = 3, 4
 )
 
-// equipo es lo que el ejecutor necesita del switch; en pruebas, uno simulado por SNMPv3 de verdad.
+// device is what the executor needs from the switch; in tests, one simulated over real SNMPv3.
 type device interface {
 	Read(context.Context, string) (snmp.Value, error)
 	Table(context.Context, string) (map[string]snmp.Value, error)
@@ -50,7 +50,7 @@ type port struct {
 	ifIndex    string
 	n          int
 	trunk, poe bool
-	// 1 prendido, 2 apagado, 0 no se sabe
+	// 1 on, 2 off, 0 unknown
 	admin, poeAdmin int64
 }
 
@@ -58,8 +58,8 @@ type seen struct {
 	ports    map[string]port
 	order    []string
 	vlans    map[int]bool
-	links    map[string]string // puerto → el switch vecino (CDP con capacidad de switch)
-	cdp      bool              // se pudo leer la tabla CDP (vacía con puertos arriba no cuenta: la vista no la deja ver)
+	links    map[string]string // port → the neighbor switch (CDP with switch capability)
+	cdp      bool              // the CDP table could be read (empty with ports up does not count: the view hides it)
 	readItem time.Time
 }
 
@@ -78,14 +78,14 @@ func readSeen(ctx context.Context, e device, now time.Time) (*seen, error) {
 	for idx, x := range t[0] {
 		m := portShape.FindStringSubmatch(x.Text)
 		if m == nil {
-			continue // Vlan1 y Null0 no son puertos
+			continue // Vlan1 and Null0 are not ports
 		}
 		mod, _ := strconv.Atoi(m[1])
 		n, _ := strconv.Atoi(m[2])
 		inPoE := fmt.Sprintf("1.%d", n)
 		_, poe := t[2][inPoE]
-		// shortcut: el grupo PoE 1 es el módulo 0 (Gi0/N); fuera de él no se sabe cuál es su grupo, y Gi1/3 apagaría el de Gi0/3 (B16).
-		// Si llega un switch con más módulos, mapear por entPhysical.
+		// shortcut: PoE group 1 is module 0 (Gi0/N); outside it the group is unknown, and Gi1/3 would turn off Gi0/3's (B16).
+		// If a switch with more modules arrives, map through entPhysical.
 		poe = poe && mod == 0
 		p := port{x.Text, idx, n, t[1][idx].Num == 1 || t[6][idx].Num == 1 || t[6][idx].Num == 5, poe, t[4][idx].Num, 0}
 		if poe {
@@ -98,9 +98,9 @@ func readSeen(ctx context.Context, e device, now time.Time) (*seen, error) {
 		v.order = append(v.order, byN[k])
 	}
 	if len(v.ports) == 0 {
-		return nil, fmt.Errorf("el switch no listó ningún puerto")
+		return nil, fmt.Errorf("the switch listed no ports")
 	}
-	// CDP aparte: si no se deja leer, la vista sirve igual (el principal escribe como siempre); a otro switch no se le escribe (cdp falso)
+	// CDP apart: if it cannot be read, the view still works (the main switch writes as always); another switch is not written to (cdp false)
 	names, e1 := e.Table(ctx, nameCDPOid)
 	caps, e2 := e.Table(ctx, capacityCDPOid)
 	oper, e3 := e.Table(ctx, operOid)
@@ -112,19 +112,19 @@ func readSeen(ctx context.Context, e device, now time.Time) (*seen, error) {
 			}
 		}
 	}
-	for i, c := range caps { // un vecino que dice ser switch: el puerto es un enlace entre switches (un AP dice «trans-bridge», no switch)
+	for i, c := range caps { // a neighbor that says it is a switch: the port is a link between switches (an AP says "trans-bridge", not switch)
 		if b := []byte(c.Text); len(b) == 4 && b[3]&0x08 != 0 {
 			ifIndex, _, _ := strings.Cut(i, ".")
-			// Only on a port configured as a trunk (1, or 5 without negotiating): on an access port the «switch» is the port's own
+			// Only on a port configured as a trunk (1, or 5 without negotiating): on an access port the "switch" is the port's own
 			// device, and saying so must not make its port untouchable (audit 0.3 E3). The operational state is not enough: a dynamic
 			// port can be talked into trunking by that same device.
 			if p, there := t[0][ifIndex]; there && portShape.MatchString(p.Text) && (t[6][ifIndex].Num == 1 || t[6][ifIndex].Num == 5) {
-				v.links[p.Text] = cmp.Or(cdpName(names[i].Text), "otro switch")
+				v.links[p.Text] = cmp.Or(cdpName(names[i].Text), "another switch")
 			}
 		}
 	}
 	for s, x := range t[3] {
-		if n := snmp.Last(s); x.Num == 1 && (n < 1002 || n > 1005) { // 1002–1005: las de token ring que trae todo Cisco
+		if n := snmp.Last(s); x.Num == 1 && (n < 1002 || n > 1005) { // 1002–1005: the token ring ones every Cisco ships with
 			v.vlans[n] = true
 		}
 	}
@@ -135,12 +135,12 @@ var (
 	adminState   = map[int64]string{1: "up", 2: "off"}
 	poeState     = map[int64]string{1: "on", 2: "off"}
 	pairs        = []string{"1-2", "3-6", "4-5", "7-8"}
-	pairState    = map[int64]string{2: "ok", 3: "sin terminar", 4: "no se puede medir", 5: "open", 6: "en corto", 7: "impedancia mala", 8: "roto", 9: "indeterminado"}
+	pairState    = map[int64]string{2: "ok", 3: "unterminated", 4: "cannot_measure", 5: "open", 6: "short", 7: "bad_impedance", 8: "broken", 9: "indeterminate"}
 	pairUnit     = map[int64]string{2: "m", 3: "cm", 4: "km"}
-	cableFailure = map[int64]string{3: "sin recursos en el switch", 4: "error interno del switch", 5: "ya hay una prueba corriendo", 6: "el puerto está apagado"}
+	cableFailure = map[int64]string{3: "the switch is out of resources", 4: "internal switch error", 5: "a test is already running", 6: "the port is shut down"}
 )
 
-// probarCable corre la prueba TDR. No cambia la configuración.
+// testCable runs the TDR test. It does not change the configuration.
 func testCable(ctx context.Context, e device, idx string, wait waiter, limitS int) (bool, string, []texts.Pair, error) {
 	if err := e.Write(ctx, snmp.Change{OID: cableOid + ".1." + idx, Value: 1}); err != nil {
 		return false, "", nil, err
@@ -158,7 +158,7 @@ func testCable(ctx context.Context, e device, idx string, wait waiter, limitS in
 		}
 	}
 	if !term {
-		return false, "la prueba no terminó a tiempo", nil, nil
+		return false, "the test didn't finish in time", nil, nil
 	}
 	v, err := e.Read(ctx, cableOid+".2."+idx)
 	if err != nil {
@@ -168,10 +168,10 @@ func testCable(ctx context.Context, e device, idx string, wait waiter, limitS in
 		if t := cableFailure[v.Num]; t != "" {
 			return false, t, nil, nil
 		}
-		return false, "el switch no pudo hacer la prueba", nil, nil
+		return false, "the switch couldn't run the test", nil, nil
 	}
 	if v, err = e.Read(ctx, cableOid+".4."+idx); err != nil || v.Num != 1 {
-		return false, "el switch no dejó resultado", nil, err
+		return false, "the switch returned no result", nil, err
 	}
 	var t []string
 	var pp []texts.Pair
@@ -197,14 +197,14 @@ func testCable(ctx context.Context, e device, idx string, wait waiter, limitS in
 			}
 		}
 		if u := pairUnit[c[7]]; c[8] > 4 && c[5] >= 0 {
-			location = fmt.Sprintf(" a %d %s", c[5], u)
+			location = fmt.Sprintf(" at %d %s", c[5], u)
 			en(c[5], "failure")
 		} else if c[3] >= 0 {
 			location = fmt.Sprintf(" (%d %s)", c[3], u)
 			en(c[3], "length")
 		}
 		pp = append(pp, p)
-		t = append(t, "par "+pins+" "+state+location)
+		t = append(t, "pair "+pins+" "+state+location)
 	}
 	return true, strings.Join(t, " · "), pp, nil
 }
@@ -215,7 +215,7 @@ func deleteArchive(ctx context.Context, e device, row int) {
 	_ = e.Write(ctx, snmp.Change{OID: archiveColumn(row, 14), Value: 6})
 }
 
-// guardarConfig hace running → startup con una fila temporal de ccCopyTable, que se destruye siempre.
+// saveConfig copies running → startup with a temporary ccCopyTable row, which is always destroyed.
 func saveConfig(ctx context.Context, e device, row int, wait waiter, limitS int) (string, error) {
 	defer deleteArchive(context.WithoutCancel(ctx), e, row)
 	if err := e.Write(ctx, snmp.Change{OID: archiveColumn(row, 3), Value: runningArchive}, snmp.Change{OID: archiveColumn(row, 4), Value: startArchive},
@@ -231,14 +231,14 @@ func saveConfig(ctx context.Context, e device, row int, wait waiter, limitS int)
 		case successArchive:
 			return "", nil
 		case failureArchive:
-			return "el switch reportó falla al guardar", nil
+			return "the switch reported an error while saving", nil
 		}
 		wait(ctx, time.Second)
 	}
-	return "tiempo agotado esperando al switch", nil
+	return "timed out waiting for the switch", nil
 }
 
-// nombreCDP: what a neighbor says it is called, without control characters and at most 64 characters (it ends up in messages).
+// cdpName: what a neighbor says it is called, without control characters and at most 64 characters (it ends up in messages).
 func cdpName(s string) string {
 	s = strings.TrimSpace(strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f || r == utf8.RuneError {

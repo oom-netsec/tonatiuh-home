@@ -15,13 +15,13 @@ import (
 )
 
 var auditReasons = map[string]string{
-	audit.Factory:       "IOS no escribe el valor de fábrica: no se sabe cuál es en este",
-	audit.TwoBackups:    "Hace falta también la configuración de arranque",
-	audit.UnknownSees:   "Eso no sale en la configuración",
-	audit.NotRecognized: "Hay algo en la configuración que esta regla no reconoce",
+	audit.Factory:       "IOS does not write the factory value: it is not known which one this has",
+	audit.TwoBackups:    "The startup configuration is also needed",
+	audit.UnknownSees:   "That does not appear in the configuration",
+	audit.NotRecognized: "There is something in the configuration this rule does not recognize",
 }
 
-// puertosAuditados: lo que se sabe de cada puerto además de su configuración. Nulo si no se ha leído el switch.
+// auditedPorts: what is known about each port besides its configuration. Nil if the switch has not been read.
 func (s *Server) auditedPorts() map[string]audit.Port {
 	f, inv := s.LiveHub.Snapshot(), s.Inventory.Snapshot()
 	if f.Switch == nil || s.c.Now().Sub(f.ReadSwitch) > oldSnapshot {
@@ -48,7 +48,7 @@ func (s *Server) auditedPorts() map[string]audit.Port {
 	return r
 }
 
-// pi: con qué direcciones se llega al servidor.
+// pi: the addresses that reach the server.
 func (s *Server) pi() (l []string) {
 	for _, h := range s.c.Hosts {
 		if ip, err := netip.ParseAddr(h); err == nil && ip.Is4() {
@@ -66,7 +66,7 @@ func (s *Server) audit(ctx context.Context) (backups.Raw, []audit.Result, error)
 	return c, audit.Review(audit.Data{Lines: c.Lines, Capped: c.Capped, Ports: s.auditedPorts(), Pi: s.pi(), Protected: s.auditedProtected()}), nil
 }
 
-// Auditoria de la última configuración guardada. Solo el switch: el EWC no tiene reglas probadas.
+// Audit of the last saved configuration. Only the switch: the EWC has no tested rules.
 func (s *Server) Audit(ctx context.Context, _ api.AuditRequestObject) (api.AuditResponseObject, error) {
 	c, l, err := s.audit(ctx)
 	if err != nil {
@@ -81,7 +81,7 @@ func (s *Server) Audit(ctx context.Context, _ api.AuditRequestObject) (api.Audit
 	m := map[string]any{"device": reading.Switch, "name": name, "backup": text(c.ID), "taken": notZero(c.Taken), "rating": nil, "reason": nil, "reviewed": 0, "total": len(audit.Rules), "pass": 0}
 	hs, no, tt := []map[string]any{}, []map[string]any{}, texts.Texts{}
 	if l == nil {
-		m["reason"], tt["reason"] = "Todavía no hay un respaldo", texts.T("audit.reason.no_backup")
+		m["reason"], tt["reason"] = "There is no backup yet", texts.T("audit.reason.no_backup")
 	} else {
 		muted, err := s.Silences.From(ctx, reading.Switch)
 		if err != nil {
@@ -90,7 +90,7 @@ func (s *Server) Audit(ctx context.Context, _ api.AuditRequestObject) (api.Audit
 		reviewed, pass, note := audit.Account(l, func(h audit.Finding) bool { return muted[h.ID].Fingerprint == h.Fingerprint })
 		m["reviewed"], m["pass"], m["rating"] = reviewed, pass, note
 		if note == nil {
-			m["reason"], tt["reason"] = "No se pudo revisar ninguna regla", texts.T("audit.reason.nothing_reviewed")
+			m["reason"], tt["reason"] = "No rule could be checked", texts.T("audit.reason.nothing_reviewed")
 		}
 		for _, r := range l {
 			if r.Reason != "" {
@@ -98,7 +98,7 @@ func (s *Server) Audit(ctx context.Context, _ api.AuditRequestObject) (api.Audit
 			}
 			for _, h := range r.Findings {
 				var mute any
-				if x := muted[h.ID]; x.Fingerprint == h.Fingerprint { // si los renglones cambiaron, es otra cosa
+				if x := muted[h.ID]; x.Fingerprint == h.Fingerprint { // if the lines changed, it is something else
 					mute = map[string]any{"reason": x.Reason, "who": x.Who, "when": x.When}
 				}
 				lines := []map[string]any{}
@@ -117,10 +117,10 @@ func (s *Server) Audit(ctx context.Context, _ api.AuditRequestObject) (api.Audit
 }
 
 func noFinding() error {
-	return fault.NotFound("Ese hallazgo no existe").T("error.audit.not_found")
+	return fault.NotFound("That finding does not exist").T("error.audit.not_found")
 }
 
-// SilenciarHallazgo que hoy existe.
+// SilenceFinding silences a finding that exists today.
 func (s *Server) SilenceFinding(ctx context.Context, q api.SilenceFindingRequestObject) (api.SilenceFindingResponseObject, error) {
 	if q.Device != reading.Switch {
 		return nil, noFinding()
@@ -136,7 +136,7 @@ func (s *Server) SilenceFinding(ctx context.Context, q api.SilenceFindingRequest
 		return r
 	}, q.Body.Reason))
 	if len([]rune(reason)) < 3 {
-		return nil, fault.Invalid("reason", "Petición inválida").T("error.request.shape")
+		return nil, fault.Invalid("reason", "Invalid request").T("error.request.shape")
 	}
 	for _, r := range l {
 		for _, h := range r.Findings {
@@ -154,7 +154,7 @@ func (s *Server) SilenceFinding(ctx context.Context, q api.SilenceFindingRequest
 	return nil, noFinding()
 }
 
-// OirHallazgo: también uno que ya no existe, para limpiar.
+// UnsilenceFinding: also one that no longer exists, to clean up.
 func (s *Server) UnsilenceFinding(ctx context.Context, q api.UnsilenceFindingRequestObject) (api.UnsilenceFindingResponseObject, error) {
 	p := de(ctx)
 	err := s.Silences.Remove(ctx, q.Device, q.Finding, p.ses.User, p.ip)
@@ -164,12 +164,12 @@ func (s *Server) UnsilenceFinding(ctx context.Context, q api.UnsilenceFindingReq
 	return api.UnsilenceFinding204Response{}, err
 }
 
-// Cambio avisa que hay que volver a pedir algo que no es del inventario (auditoría, línea de tiempo).
+// Change announces that something outside the inventory must be fetched again (audit, timeline).
 func (s *Server) Change(object, id string) {
 	s.Events.Publish("inventory", map[string]any{"object": object, "id": id, "revision": 0})
 }
 
-// protegidosAuditados: los de protegidos.json del switch principal, con el ifIndex que leyó el recolector. Sin lista, ninguno.
+// auditedProtected: the main switch's protected ports (the executor's list), with the ifIndex the collector read. No list, none.
 func (s *Server) auditedProtected() map[string]audit.Protected {
 	r := map[string]audit.Protected{}
 	prot := s.Actions.Protected()

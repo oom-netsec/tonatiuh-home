@@ -1,5 +1,5 @@
-// Package onvif lee una cámara ONVIF (Profile S): sus datos, sus perfiles y la URL RTSP de uno. Solo las operaciones de
-// contrato/camaras.yaml, todas de lectura: no sabe armar otra. Ninguna mueve, configura ni toca usuarios de la cámara.
+// Package onvif reads an ONVIF camera (Profile S): its data, its profiles and the RTSP URL of one. Only the operations in
+// contract/cameras.yaml, all read-only: it cannot build any other. None moves, configures or touches the camera's users.
 package onvif
 
 import (
@@ -24,23 +24,23 @@ import (
 	"tonatiuh/backend/internal/logging"
 )
 
-// Operaciones que se le piden, por servicio. Una prueba las compara con contrato/camaras.yaml.
+// Operations requested, by service. A test compares them with contract/cameras.yaml.
 var Operations = map[string][]string{
 	"device": {"GetSystemDateAndTime", "GetDeviceInformation", "GetServices"},
-	"medium": {"GetProfiles", "GetStreamUri"},
+	"media":  {"GetProfiles", "GetStreamUri"},
 }
 
-// Errores que se distinguen (para decir por qué en «probar»).
+// Errors told apart (to say why in «test»).
 var (
-	ErrCredential    = errors.New("la cámara no aceptó el usuario o la contraseña")
-	ErrOtherAddress  = errors.New("la cámara dio una dirección que no es la suya")
-	ErrNotUnderstood = errors.New("la cámara contestó algo que no se entiende")
-	ErrNoProfiles    = errors.New("la cámara no tiene perfiles de video")
+	ErrCredential    = errors.New("The camera rejected the user or password")
+	ErrOtherAddress  = errors.New("The camera gave a URL to another address: discarded")
+	ErrNotUnderstood = errors.New("The camera answered something that cannot be understood")
+	ErrNoProfiles    = errors.New("The camera has no video profiles")
 )
 
 const maxResponse = 1 << 20
 
-// Cliente de una cámara. Solo habla con IP:Puerto (y con el servicio de medios si está en la misma IP).
+// Client of a camera. It only talks to IP:Port (and to the media service if it is on the same IP).
 type Client struct {
 	IP       string
 	Port     int // 0 = 80
@@ -48,17 +48,17 @@ type Client struct {
 	Password logging.Secret
 	H        *http.Client
 	Now      func() time.Time
-	Ports    []int // además del suyo: donde puede estar el servicio de medios y el video; nulo = 554 y 322 (RTSP y RTSPS)
+	Ports    []int // besides its own: where the media service and the video may be; nil = 554 and 322 (RTSP and RTSPS)
 
 	mu     sync.Mutex
-	skew   *time.Duration // hora de la cámara menos la nuestra: el resumen WS-Security lleva la suya
+	skew   *time.Duration // camera time minus ours: the WS-Security digest carries the camera's
 	medium string
 }
 
-// Info de la cámara.
+// Info of the camera.
 type Info struct{ Vendor, Model, Version, Serial string }
 
-// Perfil de video.
+// Profile is a video profile.
 type Profile struct {
 	Token, Name, Codec string
 	Width, Height      int
@@ -75,7 +75,7 @@ func orCmp(a, b int) int {
 	return b
 }
 
-// Info: fabricante, modelo, versión y serie.
+// Info: manufacturer, model, version and serial.
 func (c *Client) Info(ctx context.Context) (Info, error) {
 	var r struct {
 		X struct {
@@ -90,7 +90,7 @@ func (c *Client) Info(ctx context.Context) (Info, error) {
 	return Info{clean(x.Vendor), clean(x.Model), clean(x.Version), clean(x.Serial)}, err
 }
 
-// Perfiles de video.
+// Profiles are the video profiles.
 func (c *Client) Profiles(ctx context.Context) ([]Profile, error) {
 	m, err := c.mediaService(ctx)
 	if err != nil {
@@ -105,7 +105,7 @@ func (c *Client) Profiles(ctx context.Context) ([]Profile, error) {
 			Height int    `xml:"VideoEncoderConfiguration>Resolution>Height"`
 		} `xml:"Body>GetProfilesResponse>Profiles"`
 	}
-	if err := c.ask(ctx, "medium", m, "GetProfiles", `<trt:GetProfiles/>`, &r); err != nil {
+	if err := c.ask(ctx, "media", m, "GetProfiles", `<trt:GetProfiles/>`, &r); err != nil {
 		return nil, err
 	}
 	var l []Profile
@@ -120,7 +120,7 @@ func (c *Client) Profiles(ctx context.Context) ([]Profile, error) {
 	return l, nil
 }
 
-// Elegir el pedido, o si no se pide, el de menor resolución (el que pesa menos, como hoy el subtipo 1 de Dahua).
+// Choose the requested one, or if none is requested, the lowest resolution (the lightest, like Dahua's subtype 1 today).
 func Choose(l []Profile, req *string) (Profile, bool) {
 	if req != nil {
 		i := slices.IndexFunc(l, func(p Profile) bool { return p.Token == *req })
@@ -135,7 +135,7 @@ func Choose(l []Profile, req *string) (Profile, bool) {
 	return slices.MinFunc(l, func(a, b Profile) int { return a.Width*a.Height - b.Width*b.Height }), true
 }
 
-// URI RTSP del perfil, sin usuario ni contraseña. Solo rtsp o rtsps, y solo a la IP de la cámara: si dice otra, se descarta.
+// URI is the profile's RTSP URI, without user or password. Only rtsp or rtsps, and only to the camera's IP: if it says another, it is discarded.
 func (c *Client) URI(ctx context.Context, token string) (string, error) {
 	m, err := c.mediaService(ctx)
 	if err != nil {
@@ -145,7 +145,7 @@ func (c *Client) URI(ctx context.Context, token string) (string, error) {
 		URI string `xml:"Body>GetStreamUriResponse>MediaUri>Uri"`
 	}
 	body := `<trt:GetStreamUri><trt:StreamSetup><tt:Stream>RTP-Unicast</tt:Stream><tt:Transport><tt:Protocol>RTSP</tt:Protocol></tt:Transport></trt:StreamSetup><trt:ProfileToken>` + escape(token) + `</trt:ProfileToken></trt:GetStreamUri>`
-	if err := c.ask(ctx, "medium", m, "GetStreamUri", body, &r); err != nil {
+	if err := c.ask(ctx, "media", m, "GetStreamUri", body, &r); err != nil {
 		return "", err
 	}
 	u, err := url.Parse(strings.TrimSpace(r.URI))
@@ -156,7 +156,7 @@ func (c *Client) URI(ctx context.Context, token string) (string, error) {
 	return u.String(), nil
 }
 
-// permitido: el puerto de u (o el de su esquema) es el de la cámara o uno de la lista.
+// allowed: the port of u (or its scheme's) is the camera's or one in the list.
 func (c *Client) allowed(u *url.URL, always int) bool {
 	p := always
 	if u.Port() != "" {
@@ -173,7 +173,7 @@ func (c *Client) allowed(u *url.URL, always int) bool {
 	return p == orCmp(c.Port, 80) || slices.Contains(l, p)
 }
 
-// servicioMedios: dónde está, según GetServices; tiene que ser la misma IP (el puerto puede ser otro).
+// mediaService: where it is, according to GetServices; it must be the same IP (the port may differ).
 func (c *Client) mediaService(ctx context.Context) (string, error) {
 	c.mu.Lock()
 	m := c.medium
@@ -206,7 +206,7 @@ func (c *Client) mediaService(ctx context.Context) (string, error) {
 	return "", ErrNoProfiles
 }
 
-// hora de la cámara (sin contraseña): el resumen WS-Security se calcula con ella.
+// hour of the camera (no password): the WS-Security digest is computed with it.
 func (c *Client) hour(ctx context.Context) (time.Time, error) {
 	c.mu.Lock()
 	d := c.skew
@@ -236,10 +236,10 @@ func (c *Client) hour(ctx context.Context) (time.Time, error) {
 	return c.Now().Add(x), nil
 }
 
-// pedir una operación de la lista. Todo lo demás es un error de programación.
+// ask for an operation in the list. Anything else is a programming error.
 func (c *Client) ask(ctx context.Context, service, destination, op, body string, r any) error {
 	if !slices.Contains(Operations[service], op) {
-		panic("onvif: " + service + "/" + op + " no está en camaras.yaml")
+		panic("onvif: " + service + "/" + op + " is not in cameras.yaml")
 	}
 	security := ""
 	if op != "GetSystemDateAndTime" {
@@ -265,7 +265,7 @@ func (c *Client) ask(ctx context.Context, service, destination, op, body string,
 	q.Header.Set("Content-Type", `application/soap+xml; charset=utf-8`)
 	w, err := c.H.Do(q)
 	if err != nil {
-		return fmt.Errorf("la cámara no contesta: %w", noURL(err))
+		return fmt.Errorf("The camera does not answer: %w", noURL(err))
 	}
 	defer w.Body.Close()
 	d, err := io.ReadAll(io.LimitReader(w.Body, maxResponse+1))
@@ -281,7 +281,7 @@ func (c *Client) ask(ctx context.Context, service, destination, op, body string,
 	return nil
 }
 
-// sinURL: un error de red sin la URL (no lleva contraseña, pero tampoco hace falta repetirla).
+// noURL: a network error without the URL (it carries no password, but there is no need to repeat it).
 func noURL(err error) error {
 	var u *url.Error
 	if errors.As(err, &u) {
@@ -296,7 +296,7 @@ func escape(s string) string {
 	return b.String()
 }
 
-// limpio: lo que dice la cámara, sin controles y acotado.
+// clean: what the camera says, without control characters and bounded.
 func clean(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if r < 32 || r == 127 {
@@ -304,7 +304,7 @@ func clean(s string) string {
 		}
 		return r
 	}, strings.TrimSpace(s))
-	if r := []rune(s); len(r) > 100 { // por runas: nunca se parte un carácter
+	if r := []rune(s); len(r) > 100 { // by runes: a character is never split
 		s = string(r[:100])
 	}
 	return s

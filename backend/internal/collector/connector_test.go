@@ -17,7 +17,7 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Lo que hace el motor por cada conector.
+// What the engine does for each connector.
 
 func TestDeliversOfMoreDiscardsAndSays(t *testing.T) {
 	test(t, false, []Module{{Source: "x", Connector: "c", ReadingKb: 1, Every: time.Minute, Limit: time.Second, Read: read(strings.Repeat("a", 2000), nil)},
@@ -25,17 +25,17 @@ func TestDeliversOfMoreDiscardsAndSays(t *testing.T) {
 		time.Sleep(30 * time.Second)
 		synctest.Wait()
 		l := n.de("x")
-		if len(l) != 1 || l[0].Data != nil || l[0].Error != "lectura de 2 KB, tope 1" {
+		if len(l) != 1 || l[0].Data != nil || l[0].Error != "reading of 2 KB, limit 1" {
 			t.Errorf("%+v", l)
 		}
 		if l := n.de("y"); len(l) != 1 || l[0].Error != "" || len(l[0].Data) != 2002 {
 			t.Errorf("%+v", l)
 		}
-		if k, ok := m.LargestKb("c"); !ok || k != 2 { // se mide aunque se descarte: es con lo que se fija el tope
+		if k, ok := m.LargestKb("c"); !ok || k != 2 { // measured even if dropped: it is what the limit is set with
 			t.Error(k, ok)
 		}
 		if _, ok := m.LargestKb("other"); ok {
-			t.Error("sin entregas no hay mayor")
+			t.Error("without deliveries there is no largest")
 		}
 	})
 }
@@ -55,7 +55,7 @@ func TestPanicRetriesWithGrowingWait(t *testing.T) {
 		if healthy {
 			return 1, nil
 		}
-		panic("raro")
+		panic("odd")
 	}}}, func(m *Engine, n *core) {
 		time.Sleep(3*time.Hour + 30*time.Second)
 		synctest.Wait()
@@ -71,15 +71,15 @@ func TestPanicRetriesWithGrowingWait(t *testing.T) {
 			}
 		}
 		l := n.de("p")
-		if !strings.HasPrefix(l[0].Error, "error interno del módulo: raro") || !strings.HasSuffix(l[0].Error, "; otra vez en 2m0s") || !strings.HasSuffix(l[4].Error, "; otra vez en 30m0s") {
+		if !strings.HasPrefix(l[0].Error, "internal module error: odd") || !strings.HasSuffix(l[0].Error, "; again in 2m0s") || !strings.HasSuffix(l[4].Error, "; again in 30m0s") {
 			t.Error(l[0].Error, l[4].Error)
 		}
-		healthy = true // al leer bien vuelve a su ritmo
+		healthy = true // reading well brings it back to its pace
 		mu.Unlock()
 		time.Sleep(33 * time.Minute)
 		mu.Lock()
 		synctest.Wait()
-		if k := len(n.de("p")); k != 14 { // 3h30 (sana), 3h31, 3h32 y 3h33
+		if k := len(n.de("p")); k != 14 { // 3h30 (healthy), 3h31, 3h32 and 3h33
 			t.Error(k, when)
 		}
 	})
@@ -87,13 +87,13 @@ func TestPanicRetriesWithGrowingWait(t *testing.T) {
 
 func TestHungRepeatsEveryTimeThatWould_touch(t *testing.T) {
 	test(t, false, []Module{{Source: "c", Every: time.Minute, Limit: 10 * time.Second, Read: func(context.Context, reading.Orders) (any, error) {
-		time.Sleep(4 * time.Minute) // más que la prueba, menos que lo que probar deja acabar
+		time.Sleep(4 * time.Minute) // longer than the test, shorter than what testing lets finish
 		return 1, nil
 	}}}, func(m *Engine, n *core) {
 		time.Sleep(3*time.Minute + 30*time.Second)
 		synctest.Wait()
 		l := n.de("c")
-		if len(l) != 4 || l[0].Error != "no terminó en 10s" || l[3].Error != "sigue colgada desde hace 3m11s; no se lanza otra hasta que regrese" {
+		if len(l) != 4 || l[0].Error != "did not finish in 10s" || l[3].Error != "still hung after 3m11s; no other is launched until it returns" {
 			for _, x := range l {
 				t.Log(x.Error)
 			}
@@ -128,13 +128,13 @@ func TestPanicContinuousInAlsoWaitMoreEveryTime(t *testing.T) {
 	var n atomic.Int64
 	test(t, false, []Module{{Source: "x", Every: time.Minute, Run: func(context.Context, func() reading.Orders, func(any, error)) error {
 		n.Add(1)
-		panic("raro")
+		panic("odd")
 	}}}, func(m *Engine, nu *core) {
 		time.Sleep(time.Hour)
 		synctest.Wait()
 		n := int(n.Load())
 		l := nu.de("x")
-		if n > 14 || len(l) != n || !strings.HasSuffix(l[0].Error, "; otra vez en 1s") || !strings.HasSuffix(l[n-1].Error, "; otra vez en 30m0s") {
+		if n > 14 || len(l) != n || !strings.HasSuffix(l[0].Error, "; again in 1s") || !strings.HasSuffix(l[n-1].Error, "; again in 30m0s") {
 			t.Error(n, l[0].Error, l[len(l)-1].Error)
 		}
 	})
@@ -143,47 +143,47 @@ func TestPanicContinuousInAlsoWaitMoreEveryTime(t *testing.T) {
 func TestServerSaysHowGoesEveryConnector(t *testing.T) {
 	two := 2
 	h := Server(home.Store{Folder: t.TempDir()}, nil, nil, states(func() []ConnectorState {
-		return []ConnectorState{{ID: "cisco-ios", State: "running", Missing: []string{}, LargestKb: &two}, {ID: "bambu", State: "incomplete", Missing: []string{"BAMBU_TOKEN"}, Error: "falta BAMBU_TOKEN"}}
+		return []ConnectorState{{ID: "cisco-ios", State: "running", Missing: []string{}, LargestKb: &two}, {ID: "bambu", State: "incomplete", Missing: []string{"BAMBU_TOKEN"}, Error: "missing BAMBU_TOKEN"}}
 	}), "")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/connectors", nil))
-	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `[{"id":"cisco-ios","state":"running","missing":[],"largestKb":2,"block":null,"armed":null},{"id":"bambu","state":"incomplete","missing":["BAMBU_TOKEN"],"error":"falta BAMBU_TOKEN","largestKb":null,"block":null,"armed":null}]` {
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `[{"id":"cisco-ios","state":"running","missing":[],"largestKb":2,"block":null,"armed":null},{"id":"bambu","state":"incomplete","missing":["BAMBU_TOKEN"],"error":"missing BAMBU_TOKEN","largestKb":null,"block":null,"armed":null}]` {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
 
-// Revisión de d0c936c: ritmo<<pánicos se desbordaba hacia el pánico 28 y la espera salía negativa (bucle caliente).
+// Review of d0c936c: pace<<panics overflowed around panic 28 and the wait came out negative (hot loop).
 func TestADayOfPanicsNotRotates(t *testing.T) {
 	var n atomic.Int64
 	test(t, false, []Module{{Source: "p", Every: time.Minute, Limit: time.Second, Read: func(context.Context, reading.Orders) (any, error) {
-		if n.Add(1) > 200 { // ya giraba: se deja de entrar en pánico para que la prueba termine
+		if n.Add(1) > 200 { // it was already spinning: stop panicking so the test ends
 			return 1, nil
 		}
-		panic("raro")
+		panic("odd")
 	}}}, func(m *Engine, nu *core) {
 		time.Sleep(24 * time.Hour)
 		synctest.Wait()
-		// 0, 2, 6, 14 y 30 min, y luego cada 30 min: 52 en un día
+		// 0, 2, 6, 14 and 30 min, and then every 30 min: 52 in a day
 		if k := n.Load(); k != 52 {
 			t.Error(k)
 		}
 		l := nu.de("p")
-		if !strings.HasSuffix(l[len(l)-1].Error, "; otra vez en 30m0s") {
+		if !strings.HasSuffix(l[len(l)-1].Error, "; again in 30m0s") {
 			t.Error(l[len(l)-1].Error)
 		}
 	})
 }
 
-// Un pánico en el segundo de gracia (después del tope) también espera más cada vez.
+// A panic in the grace second (after the limit) also waits longer each time.
 func TestPanicInSecondOfGrace(t *testing.T) {
 	test(t, false, []Module{{Source: "g", Every: time.Minute, Limit: 10 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) {
 		<-ctx.Done()
-		panic("tarde")
+		panic("late")
 	}}}, func(m *Engine, n *core) {
 		time.Sleep(3 * time.Minute)
 		synctest.Wait()
 		l := n.de("g")
-		if len(l) != 2 || l[0].Error != "error interno del módulo: tarde; otra vez en 2m0s" || l[1].Error != "error interno del módulo: tarde; otra vez en 4m0s" {
+		if len(l) != 2 || l[0].Error != "internal module error: late; again in 2m0s" || l[1].Error != "internal module error: late; again in 4m0s" {
 			for _, x := range l {
 				t.Log(x.When, x.Error)
 			}
@@ -192,8 +192,8 @@ func TestPanicInSecondOfGrace(t *testing.T) {
 	})
 }
 
-// Descubrir cámaras: sin carpeta, no está; pedir deja «pedir» y espera a que quien pregunta en la LAN escriba; a lo más una vez
-// por minuto.
+// Discover cameras: without a folder, it is not there; asking leaves «request» and waits for whoever asks on the LAN to write; at most once
+// a minute.
 func TestDiscoverCameras(t *testing.T) {
 	sin := Server(home.Store{Folder: t.TempDir()}, nil, nil, states(nil), "")
 	w := httptest.NewRecorder()
@@ -208,7 +208,7 @@ func TestDiscoverCameras(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"cameras":[]`) {
 		t.Fatal(w.Code, w.Body)
 	}
-	go func() { // la unidad del servidor: ve «pedir», lo borra y escribe
+	go func() { // the server's unit: sees «request», deletes it and writes
 		for range 100 {
 			if _, err := os.Stat(filepath.Join(d, wsd.Request)); err == nil {
 				os.Remove(filepath.Join(d, wsd.Request))
@@ -226,11 +226,11 @@ func TestDiscoverCameras(t *testing.T) {
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/cameras/discover", nil))
 	if w.Code != 429 {
-		t.Fatal("dos veces en un minuto:", w.Code)
+		t.Fatal("twice in a minute:", w.Code)
 	}
 }
 
-// estados: un Conectores que solo dice cómo va cada uno.
+// states: a Connectors that only says how each one is doing.
 type states func() []ConnectorState
 
 func (e states) States() []ConnectorState {

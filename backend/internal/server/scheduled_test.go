@@ -29,7 +29,7 @@ func TestSchedule(t *testing.T) {
 	bad := p
 	bad.cab = map[string]string{"X-Pin": "000000"}
 	b.ej.pins = 0
-	if w := b.ask(bad); w.Code != 401 || b.ej.pins != 1 { // un intento no cuenta dos
+	if w := b.ask(bad); w.Code != 401 || b.ej.pins != 1 { // one attempt does not count twice
 		t.Error(w.Code, b.ej.pins)
 	}
 	var x api.ScheduledChange
@@ -46,7 +46,7 @@ func TestSchedule(t *testing.T) {
 		t.Errorf("%+v", l)
 	}
 	if w := b.ask(req{method: "GET", rpath: "/api/v1/scheduledChanges", role: "wall"}); w.Code != 403 {
-		t.Error("la pared la ve", w.Code)
+		t.Error("the wall sees it", w.Code)
 	}
 	if k, r := b.sessionHow("viewer", "DELETE", "/scheduledChanges/"+x.Id.String(), nil); k != 403 {
 		t.Error(k, r)
@@ -66,7 +66,7 @@ func TestSchedule(t *testing.T) {
 func TestSimulateScheduled(t *testing.T) {
 	b := newBench(t)
 	var r api.SimulateScheduledChange200JSONResponse
-	u := "/api/v1/scheduledChanges/simular?port=Gi0/9&hour=04:00&"
+	u := "/api/v1/scheduledChanges/simulate?port=Gi0/9&hour=04:00&"
 	b.good(req{method: "GET", rpath: u + "action=bounce&type=weekly&days=monday,thursday", role: "admin"}, &r)
 	if len(r.Next) != 5 || r.WhyNot != nil || r.Warning != nil {
 		t.Errorf("%+v", r)
@@ -76,12 +76,12 @@ func TestSimulateScheduled(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	for q, k := range map[string]int{
-		u + "action=bounce&type=weekly&days=monday,monday":                                             400,
-		u + "action=bounce&type=weekly":                                                                400,
-		u + "action=bounce&type=once&date=2020-01-01":                                                  400,
-		u + "action=bounce&type=once&date=2099-01-01":                                                  400,
-		u + "action=save&type=weekly&days=monday":                                                      400,
-		"/api/v1/scheduledChanges/simular?port=Gi9/9&hour=04:00&action=bounce&type=weekly&days=monday": 404,
+		u + "action=bounce&type=weekly&days=monday,monday":                                              400,
+		u + "action=bounce&type=weekly":                                                                 400,
+		u + "action=bounce&type=once&date=2020-01-01":                                                   400,
+		u + "action=bounce&type=once&date=2099-01-01":                                                   400,
+		u + "action=save&type=weekly&days=monday":                                                       400,
+		"/api/v1/scheduledChanges/simulate?port=Gi9/9&hour=04:00&action=bounce&type=weekly&days=monday": 404,
 	} {
 		if w := b.ask(req{method: "GET", rpath: q, role: "admin"}); w.Code != k {
 			t.Error(q, w.Code, w.Body)
@@ -93,7 +93,7 @@ func TestSimulateScheduled(t *testing.T) {
 	b.ej.mu.Lock()
 	defer b.ej.mu.Unlock()
 	if s := strings.Join(b.ej.requested, " "); strings.Contains(s, "/permissions") {
-		t.Error("simular pidió algo", s)
+		t.Error("simulate asked for something", s)
 	}
 }
 
@@ -101,20 +101,20 @@ func TestRunsAndHealthOfScheduled(t *testing.T) {
 	b := newBench(t)
 	p := scheduled.Scheduled{ID: "0197a000-0000-7000-8000-000000000031", Action: "bounce", Port: "Gi0/9", When: scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"monday"}}, Timezone: "UTC", Who: "admin", Active: true, Created: time.Now().UTC()}
 	for i := range 5 {
-		p.Runs = append(p.Runs, scheduled.Run{N: 5 - i, Due: time.Now().UTC().AddDate(0, 0, -i), Result: scheduled.UnknownDid, Reason: "A esa hora Tonatiuh no estaba corriendo", Texts: texts.Texts{"reason": texts.T("scheduledChange.skipped.off")}})
+		p.Runs = append(p.Runs, scheduled.Run{N: 5 - i, Due: time.Now().UTC().AddDate(0, 0, -i), Result: scheduled.UnknownDid, Reason: "Tonatiuh was not running at that time", Texts: texts.Texts{"reason": texts.T("scheduled_change.skipped.off")}})
 	}
 	j, err := json.Marshal(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := b.op.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES (?,?)", "programada "+p.ID, string(j))
+		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES (?,?)", "scheduled_change "+p.ID, string(j))
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	var v []time.Time
-	u := "/api/v1/scheduledChanges/" + p.ID + "/corridas?limit=2"
+	u := "/api/v1/scheduledChanges/" + p.ID + "/runs?limit=2"
 	for c := ""; ; {
 		var r api.ScheduledChangeRuns200JSONResponse
 		b.good(req{method: "GET", rpath: u + c, role: "viewer"}, &r)
@@ -131,14 +131,14 @@ func TestRunsAndHealthOfScheduled(t *testing.T) {
 	}
 	esta := func() bool {
 		l, err := b.s.scheduledFindings(ctx)
-		return err == nil && len(l) == 1 && l[0].Texts["what"].Key == "finding.scheduledChange.what"
+		return err == nil && len(l) == 1 && l[0].Texts["what"].Key == "finding.scheduled_change.what"
 	}
 	if !esta() {
-		t.Error("no está en Salud")
+		t.Error("it is not in Health")
 	}
 	b.passes(8 * 24 * time.Hour)
 	if esta() {
-		t.Error("sigue en Salud a los 8 días")
+		t.Error("still in Health after 8 days")
 	}
 }
 
@@ -146,21 +146,21 @@ func TestActionWallWithoutScheduled(t *testing.T) {
 	b := newBench(t)
 	e := orders.State{ID: "0197a000-0000-7000-8000-000000000051", Action: "bounce", Phase: orders.InProgress, Scheduled: "0197a000-0000-7000-8000-000000000052"}
 	if b.s.Action(e).ScheduledChange == nil || b.s.WallAction(e).ScheduledChange != nil {
-		t.Error("la pared ve el programado, o los demás no")
+		t.Error("the wall sees the scheduled change, or the others don't")
 	}
 }
 
-// Cuando el ejecutor ya no la correría, se dice en la lista.
+// When the executor would no longer run it, the list says so.
 func TestReasonNotWithoutPermission(t *testing.T) {
 	b := newBench(t)
 	var x api.ScheduledChange
 	b.good(b.withPIN("POST", "/scheduledChanges", map[string]any{"action": "bounce", "port": "Gi0/9", "when": map[string]any{"type": "weekly", "hour": "04:00", "days": []string{"monday"}}, "confirmed": true}), &x)
-	if err := b.s.Scheduler.Review(ctx); err != nil { // el ejecutor falso no guarda permisos
+	if err := b.s.Scheduler.Review(ctx); err != nil { // the fake executor keeps no permissions
 		t.Fatal(err)
 	}
 	var l api.ScheduledChanges200JSONResponse
 	b.good(req{method: "GET", rpath: prefix + "/scheduledChanges", role: "admin"}, &l)
-	if d := l.Data[0]; d.WhyNot == nil || (*d.Texts)["whyNot"].Key != "scheduledChange.skipped.permission" {
+	if d := l.Data[0]; d.WhyNot == nil || (*d.Texts)["whyNot"].Key != "scheduled_change.skipped.permission" {
 		t.Errorf("%+v", d)
 	}
 }

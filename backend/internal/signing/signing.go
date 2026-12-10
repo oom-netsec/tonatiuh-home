@@ -1,4 +1,4 @@
-// Package firma autentica las peticiones entre servicios: HMAC de método, ruta, hora, número único y cuerpo, por socket Unix.
+// Package signing authenticates requests between services: an HMAC of method, path, time, nonce and body, over a Unix socket.
 package signing
 
 import (
@@ -31,24 +31,24 @@ const (
 	maxUnique = 10_000
 )
 
-// Llave compartida entre dos servicios.
+// Key is the key shared between two services.
 type Key []byte
 
-// LeerLlave la lee de un archivo que solo su dueño puede leer.
+// ReadKey reads it from a file only its owner can read.
 func ReadKey(rpath string) (Key, error) {
 	i, err := os.Stat(rpath)
 	if err != nil {
 		return nil, err
 	}
 	if i.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("%s: debe tener permisos 600", rpath)
+		return nil, fmt.Errorf("%s: must have mode 600", rpath)
 	}
 	d, err := os.ReadFile(rpath)
 	if err != nil {
 		return nil, err
 	}
 	if d = bytes.TrimSpace(d); len(d) < minKey {
-		return nil, fmt.Errorf("%s: la llave debe tener %d caracteres o más", rpath, minKey)
+		return nil, fmt.Errorf("%s: the key must have %d characters or more", rpath, minKey)
 	}
 	return d, nil
 }
@@ -60,13 +60,13 @@ func (l Key) sum(method, rpath, t, unique string, body []byte) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// Cliente habla con un servicio por su socket.
+// Client talks to a service over its socket.
 type Client struct {
 	key Key
 	h   *http.Client
 }
 
-// NuevoCliente no conecta hasta la primera petición.
+// NewClient does not connect until the first request.
 func NewClient(socket string, l Key) *Client {
 	t := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		var d net.Dialer
@@ -75,13 +75,13 @@ func NewClient(socket string, l Key) *Client {
 	return &Client{key: l, h: &http.Client{Transport: t}}
 }
 
-// ErrSinServicio: no hubo con quién hablar, la petición no salió. ErrSinRespuesta: salió y no se sabe qué pasó.
+// ErrNoService: there was nobody to talk to, the request did not go out. ErrNoResponse: it went out and what happened is unknown.
 var (
-	ErrNoService  = errors.New("el servicio no contesta")
-	ErrNoResponse = errors.New("el servicio no terminó de contestar")
+	ErrNoService  = errors.New("the service is not responding")
+	ErrNoResponse = errors.New("the service did not finish responding")
 )
 
-// Pedir manda datos (JSON, o nada) y deja la respuesta en destino (JSON, *[]byte o nada). Un error del otro lado llega como *fallo.Fallo.
+// Request sends data (JSON, or nothing) and leaves the response in destination (JSON, *[]byte or nothing). An error from the other side arrives as *fault.Failed.
 func (c *Client) Request(ctx context.Context, method, rpath string, data, destination any) error {
 	var body []byte
 	if data != nil {
@@ -112,12 +112,12 @@ func (c *Client) Request(ctx context.Context, method, rpath string, data, destin
 		return fmt.Errorf("%w: %w", ErrNoResponse, err)
 	}
 	if len(d) > maxBody {
-		return errors.New("respuesta demasiado grande")
+		return errors.New("response too large")
 	}
 	if r.StatusCode >= 400 {
 		f := &fault.Failed{}
 		if json.Unmarshal(d, f) != nil || f.Code == "" {
-			return fmt.Errorf("respuesta %d", r.StatusCode)
+			return fmt.Errorf("response %d", r.StatusCode)
 		}
 		f.HTTP = r.StatusCode
 		return f
@@ -132,7 +132,7 @@ func (c *Client) Request(ctx context.Context, method, rpath string, data, destin
 	return json.Unmarshal(d, destination)
 }
 
-// Exigir deja pasar solo peticiones firmadas, recientes y no repetidas.
+// Require lets through only signed, recent, non-repeated requests.
 func Require(l Key, now func() time.Time, continues http.Handler) http.Handler {
 	var mu sync.Mutex
 	unique := map[string]time.Time{}
@@ -140,13 +140,13 @@ func Require(l Key, now func() time.Time, continues http.Handler) http.Handler {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 		parts := strings.Fields(r.Header.Get(header))
 		if err != nil || len(parts) != 3 || !hmac.Equal([]byte(parts[2]), []byte(l.sum(r.Method, r.URL.RequestURI(), parts[0], parts[1], body))) {
-			Respond(w, fault.NoSession("signature", "Petición sin firma válida"))
+			Respond(w, fault.NoSession("signature", "Request without a valid signature"))
 			return
 		}
 		t, err := strconv.ParseInt(parts[0], 10, 64)
 		a := now()
 		if d := a.Sub(time.Unix(t, 0)); err != nil || d > window || d < -window {
-			Respond(w, fault.NoSession("signature_old", "Petición fuera de tiempo: revisa el reloj"))
+			Respond(w, fault.NoSession("signature_old", "Request out of time: check the clock"))
 			return
 		}
 		mu.Lock()
@@ -167,7 +167,7 @@ func Require(l Key, now func() time.Time, continues http.Handler) http.Handler {
 		}
 		mu.Unlock()
 		if repeated || full {
-			Respond(w, fault.NoSession("signature_replayed", "Petición repetida"))
+			Respond(w, fault.NoSession("signature_replayed", "Repeated request"))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -175,13 +175,13 @@ func Require(l Key, now func() time.Time, continues http.Handler) http.Handler {
 	})
 }
 
-// Responder manda datos en JSON, o un error con su formato.
+// Respond sends data as JSON, or an error in its format.
 func Respond(w http.ResponseWriter, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	if err, es := data.(error); es {
 		f := fault.From(err)
 		if f == nil {
-			f = (&fault.Failed{HTTP: 500, Code: "internal", Message: "Error interno"}).T("error.request.internal")
+			f = (&fault.Failed{HTTP: 500, Code: "internal", Message: "Internal error"}).T("error.request.internal")
 		}
 		w.WriteHeader(f.HTTP)
 		data = f
@@ -191,21 +191,21 @@ func Respond(w http.ResponseWriter, data any) {
 	}
 }
 
-// Leer el cuerpo JSON de una petición, sin campos de más.
+// Read reads a request's JSON body, with no extra fields.
 func Read(r *http.Request, destination any) error {
 	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if err := d.Decode(destination); err != nil {
-		return fault.Invalid("json", "Petición inválida")
+		return fault.Invalid("json", "Invalid request")
 	}
 	return nil
 }
 
-// Escuchar abre el socket (0660) quitando uno viejo que nadie atiende.
+// Listen opens the socket (0660), removing an old one nobody serves.
 func Listen(rpath string) (net.Listener, error) {
 	if c, err := net.Dial("unix", rpath); err == nil {
 		_ = c.Close()
-		return nil, fmt.Errorf("%s: ya hay un servicio escuchando", rpath)
+		return nil, fmt.Errorf("%s: a service is already listening", rpath)
 	}
 	if err := os.Remove(rpath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err

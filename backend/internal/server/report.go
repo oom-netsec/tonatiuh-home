@@ -18,9 +18,9 @@ import (
 	"tonatiuh/backend/internal/timeline"
 )
 
-const maxChanges = 50 // de la línea de tiempo, en un reporte
+const maxChanges = 50 // from the timeline, in one report
 
-var incidentsLimit = 8 * time.Second // lo que un reporte lee de syslog
+var incidentsLimit = 8 * time.Second // how long a report reads syslog
 
 func (s *Server) months(ctx context.Context) ([]reports.Month, error) {
 	return remember(&s.memo, "months", time.Minute, func() ([]reports.Month, error) { return s.statusReport().Months(context.WithoutCancel(ctx)) })
@@ -41,10 +41,10 @@ func (s *Server) Report(ctx context.Context, q api.ReportRequestObject) (api.Rep
 	}
 	i := slices.IndexFunc(l, func(m reports.Month) bool { return m.Month == q.Month })
 	if i < 0 {
-		return nil, fault.NotFound("De ese mes no hay datos").T("error.report.none")
+		return nil, fault.NotFound("There is no data for that month").T("error.report.none")
 	}
-	return remember(&s.memo, "reporte "+q.Month, 10*time.Minute, func() (api.Report200JSONResponse, error) {
-		r, err := s.report(ctx, l[i]) // quien se va corta la lectura; lo que no acabó no se recuerda
+	return remember(&s.memo, "report "+q.Month, 10*time.Minute, func() (api.Report200JSONResponse, error) {
+		r, err := s.report(ctx, l[i]) // whoever leaves cuts the reading short; what didn't finish isn't remembered
 		return api.Report200JSONResponse(r), err
 	})
 }
@@ -101,7 +101,7 @@ func (s *Server) report(ctx context.Context, m reports.Month) (r api.Report, err
 		"health": map[string]any{"incidents": incidents, "devices": x.Devices, "coverage": x.CEvents}, "backups": backups})
 }
 
-// unicos: el equipo que hoy está solo en su puerto.
+// unique: the device that is alone on its port today.
 func (s *Server) unique(ports []reading.Port) map[string]string {
 	r, inv := map[string]string{}, s.Inventory.Snapshot()
 	for _, p := range ports {
@@ -130,7 +130,7 @@ func (s *Server) incidentsOf(ctx context.Context, m reports.Month, until time.Ti
 	defer end()
 	ms, err := syslogd.Between(reads, s.c.Syslog, time.Unix(m.Ini, 0).In(s.c.Timezone), until.In(s.c.Timezone), reports.IncidentsPatterns...)
 	if err != nil {
-		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) { // no se alcanzó a leer: no se sabe
+		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) { // there wasn't time to read it: unknown
 			return nil, nil
 		}
 		return nil, err
@@ -218,7 +218,7 @@ func (s *Server) changesOf(ctx context.Context, ini, until time.Time) (map[strin
 			}
 		}
 	}
-	var configuration *int // sin leer todo el mes no se sabe
+	var configuration *int // without reading the whole month it isn't known
 	if k := n["session"] + n["lines"]; !wasRead.After(ini) {
 		configuration = &k
 	}
@@ -243,7 +243,7 @@ func (s *Server) backupsOf(ctx context.Context, ini, until time.Time) ([]map[str
 			}
 		}
 		var total *int
-		if !ini.Before(s.c.Now().AddDate(0, -backups.Months, 0)) { // más atrás ya se podaron
+		if !ini.Before(s.c.Now().AddDate(0, -backups.Months, 0)) { // further back they were already pruned
 			total = &n
 		}
 		r = append(r, map[string]any{"device": e.ID, "name": e.Name, "total": total, "last": last})

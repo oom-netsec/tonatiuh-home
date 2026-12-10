@@ -8,7 +8,7 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// arbolHost arma un /sys y /proc falsos; pi dice si es una Raspberry.
+// hostTree builds a fake /sys and /proc; pi says whether it is a Raspberry.
 func hostTree(t *testing.T, pi bool) (string, func(r, v string)) {
 	d := t.TempDir()
 	set := func(r, v string) {
@@ -36,16 +36,16 @@ func readHost(t *testing.T, h *Host) reading.HostData {
 }
 
 func TestHostNotPi(t *testing.T) {
-	d, set := hostTree(t, false) // ni model ni get_throttled: no es una Pi
+	d, set := hostTree(t, false) // neither model nor get_throttled: not a Pi
 	r := readHost(t, &Host{Root: d, Disk: d})
 	if r.IsRaspberry || r.Undervoltage != nil || r.Throttled != nil || r.UndervoltageSinceBoot != nil || r.ThrottledSinceBoot != nil {
-		t.Fatalf("fuera de una Pi no hay voltaje ni freno: %+v", r)
+		t.Fatalf("off a Pi there is no voltage or throttling: %+v", r)
 	}
 	if r.Temperature == nil || *r.Temperature != 51.5 || r.RAMPct != 75 || r.Load != .42 || r.OnH != 2 || r.DiskPct <= 0 || r.FreeDiskGb <= 0 {
 		t.Fatalf("%+v", r)
 	}
 	if len(r.Versions) != 1 || r.Versions[0].Version != "6.6.0-ejemplo" || r.Versions[0].SO != "" {
-		t.Error("el os-release del contenedor no es el del host", r.Versions)
+		t.Error("the container's os-release is not the host's", r.Versions)
 	}
 	set("host/os-release", "NAME=x\nPRETTY_NAME=\"Sistema Ejemplo 13\"\n")
 	if r := readHost(t, &Host{Root: d, Disk: d}); r.Versions[0].SO != "Sistema Ejemplo 13" || r.Versions[0].Source != "system" {
@@ -53,11 +53,11 @@ func TestHostNotPi(t *testing.T) {
 	}
 	os.Remove(filepath.Join(d, "sys/class/thermal/thermal_zone0/temp"))
 	if r := readHost(t, &Host{Root: d, Disk: d}); r.Temperature != nil {
-		t.Error("sin sensor la temperatura no se sabe, no es cero", *r.Temperature)
+		t.Error("without a sensor the temperature is unknown, not zero", *r.Temperature)
 	}
 }
 
-// rpiVolt pone el hwmon de la alarma de bajo voltaje (solo existe en una Raspberry Pi) con un número N cualquiera, y otro que no lo es.
+// rpiVolt sets the undervoltage alarm hwmon (it only exists on a Raspberry Pi) under an arbitrary number N, and another one that isn't it.
 func rpiVolt(set func(r, v string), alarm string) {
 	set("sys/class/hwmon/hwmon0/name", "cpu_thermal\n")
 	set("sys/class/hwmon/hwmon0/temp1_input", "48000\n")
@@ -65,29 +65,29 @@ func rpiVolt(set func(r, v string), alarm string) {
 	set("sys/class/hwmon/hwmon7/in0_lcrit_alarm", alarm)
 }
 
-// Kernel nuevo (sin get_throttled): la Pi se reconoce por el hwmon rpi_volt, buscado por su nombre; solo se sabe la alarma de ahora.
+// New kernel (without get_throttled): the Pi is recognized by the rpi_volt hwmon, looked up by name; only the current alarm is known.
 func TestPiOnlyRpiVolt(t *testing.T) {
 	d, set := hostTree(t, false)
 	rpiVolt(set, "0\n")
 	h := &Host{Root: d, Disk: d}
 	r := readHost(t, h)
 	if !r.IsRaspberry || r.Undervoltage == nil || *r.Undervoltage {
-		t.Fatalf("es una Pi, sin bajo voltaje ahora: %+v", r)
+		t.Fatalf("it is a Pi, without undervoltage now: %+v", r)
 	}
 	if r.UndervoltageSinceBoot != nil || r.Throttled != nil || r.ThrottledSinceBoot != nil {
-		t.Fatalf("el freno y la historia no se inventan: %+v", r)
+		t.Fatalf("throttling and history aren't made up: %+v", r)
 	}
 	rpiVolt(set, "1\n")
 	if r := readHost(t, h); r.Undervoltage == nil || !*r.Undervoltage {
-		t.Fatalf("alarma en 1: bajo voltaje ahora: %+v", r)
+		t.Fatalf("alarm at 1: undervoltage now: %+v", r)
 	}
 	rpiVolt(set, "zz")
 	if r := readHost(t, h); !r.IsRaspberry || r.Undervoltage != nil {
-		t.Fatalf("alarma ilegible: es Pi, voltaje no se sabe: %+v", r)
+		t.Fatalf("unreadable alarm: it is a Pi, voltage unknown: %+v", r)
 	}
 }
 
-// Kernel viejo: get_throttled da todo (ahora y desde el arranque).
+// Old kernel: get_throttled gives everything (now and since boot).
 func TestPiOnlyGetThrottled(t *testing.T) {
 	d, set := hostTree(t, false)
 	set("sys/devices/platform/soc/soc:firmware/get_throttled", "50005\n")
@@ -102,11 +102,11 @@ func TestPiOnlyGetThrottled(t *testing.T) {
 	}
 	set("sys/devices/platform/soc/soc:firmware/get_throttled", "zz")
 	if r := readHost(t, h); !r.IsRaspberry || r.Undervoltage != nil || r.Throttled != nil {
-		t.Fatalf("ilegible es «no se sabe», no sana: %+v", r)
+		t.Fatalf("unreadable is «unknown», not healthy: %+v", r)
 	}
 }
 
-// Con los dos, el bajo voltaje de ahora es el de la alarma; el freno y la historia, de get_throttled.
+// With both, the current undervoltage is the alarm's; throttling and history come from get_throttled.
 func TestPiWithTwo(t *testing.T) {
 	d, set := hostTree(t, false)
 	rpiVolt(set, "1\n")
@@ -116,7 +116,7 @@ func TestPiWithTwo(t *testing.T) {
 	}
 }
 
-// El modelo (/proc/device-tree) está oculto en el contenedor: no cuenta. Sin rpi_volt ni get_throttled, no es una Pi.
+// The model (/proc/device-tree) is hidden in the container: it doesn't count. Without rpi_volt or get_throttled, it is not a Pi.
 func TestPiNone(t *testing.T) {
 	d, _ := hostTree(t, true)
 	if r := readHost(t, &Host{Root: d, Disk: d}); r.IsRaspberry || r.Undervoltage != nil {
@@ -124,7 +124,7 @@ func TestPiNone(t *testing.T) {
 	}
 }
 
-// Sin thermal_zone, la temperatura sale del hwmon cpu_thermal.
+// Without thermal_zone, the temperature comes from the cpu_thermal hwmon.
 func TestTemperatureByHwmon(t *testing.T) {
 	d, set := hostTree(t, false)
 	os.Remove(filepath.Join(d, "sys/class/thermal/thermal_zone0/temp"))

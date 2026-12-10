@@ -8,9 +8,10 @@ import (
 	ouilista "tonatiuh/backend/internal/oui"
 
 	"tonatiuh/backend/internal/reading"
+	"tonatiuh/backend/internal/series"
 )
 
-// 0.1: «En tu red» enseña lo visto, esté o no en el inventario; «Aprobar todos» pasa lo pendiente con su nombre sugerido.
+// 0.1: "On your network" shows what was seen, in the inventory or not; "Approve all" approves what is pending with its suggested name.
 func TestInYouNetworkAndApproveAll(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
@@ -29,10 +30,10 @@ func TestInYouNetworkAndApproveAll(t *testing.T) {
 		InInventory   bool
 	}
 	for _, role := range []string{"admin", "viewer"} {
-		b.good(req{method: "GET", rpath: prefix + "/network/observados", role: role}, &ob)
+		b.good(req{method: "GET", rpath: prefix + "/network/observed", role: role}, &ob)
 	}
-	if w := b.ask(req{method: "GET", rpath: prefix + "/network/observados", role: "wall"}); w.Code != 403 {
-		t.Fatal("la pared no ve las IP y MAC de la red", w.Code)
+	if w := b.ask(req{method: "GET", rpath: prefix + "/network/observed", role: "wall"}); w.Code != 403 {
+		t.Fatal("the wall doesn't see the network's IPs and MACs", w.Code)
 	}
 	por := map[string]int{}
 	for i, x := range ob {
@@ -44,37 +45,37 @@ func TestInYouNetworkAndApproveAll(t *testing.T) {
 		}
 	}
 	if x := ob[por[newer]]; !x.Connected || x.InInventory || *x.Ip != "192.0.2.80" {
-		t.Errorf("nuevo: %+v", x)
+		t.Errorf("new: %+v", x)
 	}
 	if x := ob[por[old]]; x.Connected {
-		t.Errorf("hace una hora que no se ve: %+v", x)
+		t.Errorf("not seen for an hour: %+v", x)
 	}
 	if x := ob[por[mac(1)]]; !x.InInventory {
-		t.Errorf("ya es del inventario: %+v", x)
+		t.Errorf("already in the inventory: %+v", x)
 	}
-	if w := b.ask(req{method: "POST", rpath: prefix + "/devices/pending/todos", role: "viewer"}); w.Code != 403 {
-		t.Fatal("solo admin", w.Code)
+	if w := b.ask(req{method: "POST", rpath: prefix + "/devices/pending/all", role: "viewer"}); w.Code != 403 {
+		t.Fatal("admin only", w.Code)
 	}
 	var pa []struct{ Mac string }
 	b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa)
 	var r struct{ Approved int }
-	b.good(req{method: "POST", rpath: prefix + "/devices/pending/todos", role: "admin"}, &r)
+	b.good(req{method: "POST", rpath: prefix + "/devices/pending/all", role: "admin"}, &r)
 	if r.Approved != len(pa) || len(pa) < 2 {
 		t.Fatal(r, pa)
 	}
 	if b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa); len(pa) != 0 {
-		t.Fatal("quedó pendiente", pa)
+		t.Fatal("still pending", pa)
 	}
 	if e := b.s.Inventory.Snapshot().FromMAC(newer); e == nil || e.Name == "" {
-		t.Fatal("sin nombre", e)
+		t.Fatal("no name", e)
 	}
-	if b.good(req{method: "POST", rpath: prefix + "/devices/pending/todos", role: "admin"}, &r); r.Approved != 0 {
-		t.Fatal("sin pendientes son 0", r)
+	if b.good(req{method: "POST", rpath: prefix + "/devices/pending/all", role: "admin"}, &r); r.Approved != 0 {
+		t.Fatal("with nothing pending it is 0", r)
 	}
 	_ = ids
 }
 
-// 0.1: lo que vio el descubridor entra a «En tu red» y a por aprobar; el nombre que dijo el aparato gana; si no, el fabricante (OUI).
+// 0.1: what discovery saw goes into "On your network" and pending; the name the device gave wins; otherwise the vendor (OUI).
 func TestVendorOui(t *testing.T) {
 	b := newBench(t)
 	oui := filepath.Join(b.data, "oui.txt")
@@ -87,7 +88,7 @@ func TestVendorOui(t *testing.T) {
 		SuggestedName *string
 		Connected     bool
 	}
-	b.good(req{method: "GET", rpath: prefix + "/network/observados", role: "viewer"}, &ob)
+	b.good(req{method: "GET", rpath: prefix + "/network/observed", role: "viewer"}, &ob)
 	n := map[string]string{}
 	for _, x := range ob {
 		if x.Vendor == nil || *x.Vendor != "Fabricante Ejemplo" || !x.Connected {
@@ -100,7 +101,7 @@ func TestVendorOui(t *testing.T) {
 	}
 	var pa []struct{ Mac, Where string }
 	b.good(req{method: "GET", rpath: prefix + "/devices/pending", role: "viewer"}, &pa)
-	if len(pa) != 2 || pa[0].Where != "en la red" {
+	if len(pa) != 2 || pa[0].Where != series.InNetwork {
 		t.Fatal(pa)
 	}
 }

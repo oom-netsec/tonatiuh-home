@@ -1,4 +1,4 @@
-// Package vivo recibe lo que lee el recolector: guarda la última foto, alimenta el historial, calcula el estado de cada equipo y avisa.
+// Package live receives what the collector reads: it keeps the latest snapshot, feeds the history, works out each device's state and notifies.
 package live
 
 import (
@@ -24,23 +24,23 @@ import (
 )
 
 const (
-	lead       = 2 * time.Minute // un lote del futuro es un reloj mal puesto
-	lag        = 2 * time.Hour   // lo más viejo que se acepta tras un corte del núcleo
-	late       = 3               // lecturas perdidas para pasar de ok a aviso, y el doble a caído
+	lead       = 2 * time.Minute // a batch from the future is a clock set wrong
+	lag        = 2 * time.Hour   // the oldest accepted after a core outage
+	late       = 3               // missed readings to go from ok to warning, and twice that to down
 	maxLoss    = 5               // %
 	maxLatency = 150             // ms
-	cpuMax     = 80              // % del switch
-	tempMax    = 70              // °C del switch
-	gapOutage  = 300             // s sin lecturas: la caída acaba en la última que la vio
-	minOutage  = 60              // s sin internet para contar como caída
+	cpuMax     = 80              // % of the switch
+	tempMax    = 70              // °C of the switch
+	gapOutage  = 300             // s without readings: the outage ends at the last one that saw it
+	minOutage  = 60              // s without internet to count as an outage
 	pcQuiet    = 10 * time.Minute
 )
 
-// Foto es lo último que se sabe de todo. No se modifica: cada lote hace una nueva.
+// Snapshot is the latest known about everything. It is never modified: each batch makes a new one.
 type Snapshot struct {
 	Switch        *reading.SwitchData
 	ReadSwitch    time.Time
-	Others        map[string]OtherSwitch // los demás switches por clave; el principal es Switch
+	Others        map[string]OtherSwitch // the other switches by key; the main one is Switch
 	WiFi          *reading.WiFiData
 	ReadWiFi      time.Time
 	Neighbors     []reading.Neighbor
@@ -50,28 +50,28 @@ type Snapshot struct {
 	SpeedIn       time.Time
 	Usage         *reading.UsageData
 	PCs           map[string]reading.PCData
-	ListenPCs     map[string]time.Time         // desde cuándo se escucha a cada una sin interrupción
-	Agents        map[string]reading.AgentData // por equipo, de los que tienen credencial; Leido cero: no ha dicho nada
-	AgentsSince   time.Time                    // desde cuándo se escucha a los agentes sin interrupción
+	ListenPCs     map[string]time.Time         // since when each one has been listened to without a break
+	Agents        map[string]reading.AgentData // by device, for those with a credential; zero Read: it has said nothing
+	AgentsSince   time.Time                    // since when the agents have been listened to without a break
 	Printer       *reading.PrinterData
 	OKPrinter     bool
 	Bambu         *reading.BambuData
-	Syslog        *reading.SyslogData // lo que cuenta el receptor (cuándo topó un CONFIG_I)
-	Tplink        *reading.TplinkData // los clientes del TP-Link
+	Syslog        *reading.SyslogData // what the receiver reports (when it met a CONFIG_I)
+	Tplink        *reading.TplinkData // the TP-Link's clients
 	TplinkRead    time.Time
-	TplinkPort    string    // el puerto del switch donde cuelga, deducido; vacío: no se sabe
-	TplinkMAC     string    // la MAC del propio TP-Link con que se dedujo: él no está «vía TP-Link»
-	TplinkSince   time.Time // desde cuándo vale lo deducido: lo guardado antes no se reetiqueta
+	TplinkPort    string    // the switch port it hangs from, inferred; empty: unknown
+	TplinkMAC     string    // the TP-Link's own MAC it was inferred from: the TP-Link itself is not «via TP-Link»
+	TplinkSince   time.Time // since when the inference holds: what was stored before is not relabelled
 	Host          *reading.HostData
-	Names         map[string]string // 0.1: MAC → el nombre que el aparato dijo de sí (mDNS), de la última vuelta del descubridor
-	SeenNetwork   netip.Prefix      // 0.2: la subred que reporta el descubridor (la última que sirve); sin red importada, la de la casa
-	SeenGateway   netip.Addr        // 0.2: su puerta de enlace; sin equipos que vigilar, la mide sondas
-	GatewayProbe  *reading.Probe    // 0.2: lo último que midió sondas de ella; nil si no la mide
+	Names         map[string]string // 0.1: MAC → the name the device gave itself (mDNS), from the discoverer's last round
+	SeenNetwork   netip.Prefix      // 0.2: the subnet the discoverer reports (the last usable one); with no imported network, the home's
+	SeenGateway   netip.Addr        // 0.2: its default gateway; with no devices to monitor, probes measures it
+	GatewayProbe  *reading.Probe    // 0.2: the last probes measurement of it; nil if not measured
 	Cameras       map[string]reading.CameraData
 	Probes        map[string]reading.Probe
 }
 
-// PC de un equipo, por cualquiera de sus MAC.
+// PC of a device, by any of its MACs.
 func (f Snapshot) PC(e *inventory.Device) (reading.PCData, bool) {
 	for _, m := range e.MACs() {
 		if d, there := f.PCs[m]; there {
@@ -81,7 +81,7 @@ func (f Snapshot) PC(e *inventory.Device) (reading.PCData, bool) {
 	return reading.PCData{}, false
 }
 
-// Agente de un equipo: lo último que dijo.
+// Agent of a device: the last thing it said.
 func (f Snapshot) Agent(e *inventory.Device) (reading.AgentData, bool) {
 	d, there := f.Agents[e.ID]
 	return d, there && !d.Read.IsZero()
@@ -96,7 +96,7 @@ func (f Snapshot) listen(e *inventory.Device) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// Clientes Wi-Fi ahora.
+// Clients is the Wi-Fi clients now.
 func (f Snapshot) Clients() []reading.Client {
 	if f.WiFi == nil {
 		return nil
@@ -104,7 +104,7 @@ func (f Snapshot) Clients() []reading.Client {
 	return f.WiFi.Clients
 }
 
-// APs ahora.
+// APs now.
 func (f Snapshot) APs() []reading.AP {
 	if f.WiFi == nil {
 		return nil
@@ -112,13 +112,13 @@ func (f Snapshot) APs() []reading.AP {
 	return f.WiFi.APs
 }
 
-// OtroSwitch: lo último leído de un switch que no es el principal.
+// OtherSwitch is the latest reading of a switch that is not the main one.
 type OtherSwitch struct {
 	Data *reading.SwitchData
 	Read time.Time
 }
 
-// DeSwitch: lo último leído de un switch por su clave; nulo si nunca se ha leído.
+// FromSwitch is the latest reading of a switch by its key; nil if it has never been read.
 func (f Snapshot) FromSwitch(keyName string) (*reading.SwitchData, time.Time) {
 	if keyName == reading.Main {
 		return f.Switch, f.ReadSwitch
@@ -127,7 +127,7 @@ func (f Snapshot) FromSwitch(keyName string) (*reading.SwitchData, time.Time) {
 	return o.Data, o.Read
 }
 
-// Puertos del switch ahora.
+// Ports of the switch now.
 func (f Snapshot) Ports() []reading.Port {
 	if f.Switch == nil {
 		return nil
@@ -135,33 +135,33 @@ func (f Snapshot) Ports() []reading.Port {
 	return f.Switch.Ports
 }
 
-// Fuente es el estado de un módulo del recolector.
+// Source is the state of a collector module.
 type Source struct {
 	ID       string
-	State    string // ok | aviso | caido
+	State    string // ok | warning | down
 	LastGood *time.Time
 	Error    *string
 	EveryS   int
-	Note     string // 0.2: clave del texto de algo que conviene saber de una fuente sana (fuente.sondas.*, fuente.syslog.*)
+	Note     string // 0.2: text key of something worth knowing about a healthy source (source.probes.*, source.syslog.*)
 	DataNote []any  // its data, as key/value pairs
 
-	failures int  // lecturas fallidas seguidas
-	partial  bool // la última trajo datos y error
+	failures int  // consecutive failed readings
+	partial  bool // the last one brought data and an error
 }
 
-// Avisos que salen al flujo en vivo.
+// Notices go out on the live stream.
 type Notices struct {
 	State   func(device, state string, since time.Time)
 	Traffic func(when time.Time, ports []reading.Port)
-	// TraficoDe es el de otro switch; nula: nadie lo quiere.
+	// TrafficOf is another switch's traffic; nil: nobody wants it.
 	TrafficOf func(keyName string, when time.Time, ports []reading.Port)
 	Network   func(series.Event)
-	Change    func(what string) // resumen, internet, bambu: la portada se recalcula
+	Change    func(what string) // summary, internet, bambu: the home page is recalculated
 	Source    func(Source)
-	Version   func([]reading.Version) // nula: nadie las quiere
+	Version   func([]reading.Version) // nil: nobody wants them
 }
 
-// Vivo es el estado en memoria del núcleo.
+// LiveHub is the core's in-memory state.
 type LiveHub struct {
 	s       *series.Series
 	inv     func() *inventory.Snapshot
@@ -173,13 +173,13 @@ type LiveHub struct {
 	snapshot Snapshot
 	sources  map[string]Source
 	states   map[string]series.State
-	outage   *series.Outage // de internet, en curso: Fin es la última lectura que la vio
+	outage   *series.Outage // internet outage in progress: End is the last reading that saw it
 	live     bool
 
-	Agents func() []reading.OrderAgent // los que tienen credencial; se pone antes de recibir lotes
+	Agents func() []reading.OrderAgent // those with a credential; set before receiving batches
 }
 
-// Nuevo, con los estados guardados.
+// New, with the stored states.
 func New(ctx context.Context, s *series.Series, inv func() *inventory.Snapshot, now func() time.Time, log *slog.Logger, a Notices) (*LiveHub, error) {
 	e, err := s.States(ctx)
 	if err != nil {
@@ -191,13 +191,13 @@ func New(ctx context.Context, s *series.Series, inv func() *inventory.Snapshot, 
 		return nil, err
 	}
 	l, err := s.Outages(ctx, now().Unix()-series.LengthDays*series.Day)
-	if len(l) > 0 { // si seguía al apagarse el núcleo, la siguiente lectura la continúa
+	if len(l) > 0 { // if it was ongoing when the core stopped, the next reading continues it
 		v.outage = &l[0]
 	}
 	return v, err
 }
 
-// ultimaVelocidad guardada (también la importada): se mide cada tantas horas y un reinicio no la olvida.
+// lastSpeed stored (the imported one too): it is measured every few hours and a restart does not forget it.
 func lastSpeed(ctx context.Context, s *series.Series, now time.Time) (*reading.SpeedData, time.Time, error) {
 	var t [2]series.Segment
 	for i, k := range []string{"net.download", "net.upload"} {
@@ -210,16 +210,16 @@ func lastSpeed(ctx context.Context, s *series.Series, now time.Time) (*reading.S
 	return &reading.SpeedData{DownloadMbps: t[0].V, UploadMbps: t[1].V}, time.Unix(t[0].Until, 0).UTC(), nil
 }
 
-// Foto de ahora.
+// Snapshot of now.
 func (v *LiveHub) Snapshot() Snapshot { v.mu.RLock(); defer v.mu.RUnlock(); return v.snapshot }
 
 const (
-	tplinkMeasured = 17 * time.Minute // la vuelta del TP-Link (15 min) y un margen: más vieja, ya no dice quién está
-	currentWifi    = 3 * time.Minute  // la del controlador (cada minuto): más vieja, ya no dice quién está
+	tplinkMeasured = 17 * time.Minute // the TP-Link round (15 min) plus a margin: older, it no longer says who is there
+	currentWifi    = 3 * time.Minute  // the controller's (every minute): older, it no longer says who is there
 )
 
-// deTplink: los clientes Wi-Fi del TP-Link (sin los de cable) como clientes de la historia, sin los que ve el controlador en
-// su lectura vigente: a quien ven los dos lo lleva el controlador.
+// fromTplink: the TP-Link's Wi-Fi clients (not the wired ones) as history clients, without those the controller sees in
+// its current reading: whoever both see belongs to the controller.
 func fromTplink(x reading.TplinkData, f Snapshot, now time.Time) []reading.Client {
 	r := []reading.Client{}
 	for _, c := range x.Clients {
@@ -238,10 +238,10 @@ func inTplink(f Snapshot, mac string, now time.Time) bool {
 	return f.Tplink != nil && now.Sub(f.TplinkRead) <= tplinkMeasured && slices.ContainsFunc(f.Tplink.Clients, func(c reading.TplinkClient) bool { return c.MAC == mac && !c.Wired })
 }
 
-// PuertoTplink: el puerto del switch principal donde cuelga el TP-Link; vacío si no se sabe.
+// TplinkPort is the main switch port the TP-Link hangs from; empty if unknown.
 func (v *LiveHub) TplinkPort() string { return v.Snapshot().TplinkPort }
 
-// tplinkEn: vuelve a deducir el puerto del TP-Link con lo que hay en f; si cambió, vale desde cuando.
+// tplinkIn infers the TP-Link's port again from what is in f; if it changed, it holds from when.
 func tplinkIn(f *Snapshot, inv *inventory.Snapshot, when time.Time) {
 	p, m := inferTplink(f.Switch, f.Tplink, inv)
 	if p != f.TplinkPort || m != f.TplinkMAC {
@@ -249,8 +249,8 @@ func tplinkIn(f *Snapshot, inv *inventory.Snapshot, when time.Time) {
 	}
 }
 
-// deducirTplink: el puerto de orilla (sin vecino CDP) donde el switch ve la MAC de un equipo vigente del inventario con la IP del
-// TP-Link (su IP fija, o la que le da la ARP), y esa MAC; si no se deduce, el configurado. Sin lectura del TP-Link, nada.
+// inferTplink: the edge port (no CDP neighbor) where the switch sees the MAC of a current inventory device with the TP-Link's
+// IP (its fixed IP, or the one ARP gives it), and that MAC; if it cannot be inferred, the configured one. No TP-Link reading, nothing.
 func inferTplink(sw *reading.SwitchData, tp *reading.TplinkData, inv *inventory.Snapshot) (port, mac string) {
 	if tp == nil || tp.IP == "" {
 		return "", ""
@@ -280,16 +280,16 @@ func inferTplink(sw *reading.SwitchData, tp *reading.TplinkData, inv *inventory.
 			}
 		}
 	}
-	if tp.Port != "" && len(macs) > 0 { // el configurado: su MAC, si el inventario la sabe, para que él no salga «vía TP-Link»
+	if tp.Port != "" && len(macs) > 0 { // the configured one: its MAC, if the inventory knows it, so the TP-Link itself is not «via TP-Link»
 		return tp.Port, macs[0]
 	}
 	return tp.Port, ""
 }
 
-// EnVivo: alguien mira.
+// Live: someone is watching.
 func (v *LiveHub) Live(si bool) { v.mu.Lock(); v.live = si; v.mu.Unlock() }
 
-// Estado de un equipo; desconocido si no hay con qué saberlo.
+// State of a device; unknown if there is nothing to tell.
 func (v *LiveHub) State(device string) (string, *time.Time) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
@@ -301,7 +301,7 @@ func (v *LiveHub) State(device string) (string, *time.Time) {
 	return e.State, &t
 }
 
-// Fuentes por nombre. Una que dejó de mandar se nota sola.
+// Sources by name. One that stopped sending shows by itself.
 func (v *LiveHub) Sources() []Source {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
@@ -312,13 +312,13 @@ func (v *LiveHub) Sources() []Source {
 	return r
 }
 
-// continuas: dicen una vez que se cayeron (o que las rechazaron) y no lo repiten en cada intervalo.
+// continuous sources say once that they went down (or were rejected) and do not repeat it every interval.
 var continuous = []string{reading.Bambu, reading.PC, reading.Syslog, reading.Agents}
 
 func every(s int) time.Duration { return time.Duration(max(s, 30)) * time.Second }
 
 func (v *LiveHub) age(f Source) Source {
-	if f.ID == reading.Tplink && f.Error != nil { // Otra sesión abierta, o la nuestra sin caducar, es un aviso; el bloqueo de 2 h y la contraseña mala, caído
+	if f.ID == reading.Tplink && f.Error != nil { // Another open session, or ours not yet expired, is a warning; the 2 h lockout and a wrong password, down
 		switch *f.Error {
 		case reading.TplinkBusy, reading.TplinkOwnSession:
 			f.State = "warning"
@@ -336,10 +336,10 @@ func (v *LiveHub) age(f Source) Source {
 	switch d := v.now().Sub(*f.LastGood); {
 	case d > 2*late*c+time.Minute:
 		f.State = "down"
-	case d > late*c, f.Error != nil && (f.partial || f.failures > 1 || c > 10*time.Minute || slices.Contains(continuous, f.ID)): // una sola falla se espera a la siguiente, si es pronto
+	case d > late*c, f.Error != nil && (f.partial || f.failures > 1 || c > 10*time.Minute || slices.Contains(continuous, f.ID)): // a single failure waits for the next one, if it is soon
 		f.State = "warning"
 	default:
-		f.State, f.Error = "ok", nil // el de una falla suelta no es noticia; quedó en el log
+		f.State, f.Error = "ok", nil // a one-off failure is not news; it stayed in the log
 	}
 	return f
 }
@@ -349,19 +349,19 @@ func read[T any](l reading.Batch) (T, error) {
 	d := json.NewDecoder(bytes.NewReader(l.Data))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&x); err != nil {
-		return x, fault.Invalid("data", "Datos ilegibles de %s", l.Source)
+		return x, fault.Invalid("data", "Unreadable data from %s", l.Source)
 	}
 	return x, nil
 }
 
-// Recibir un lote. Lo inválido se rechaza con 400 y el recolector no lo repite.
+// Receive a batch. What is invalid is rejected with 400 and the collector does not repeat it.
 func (v *LiveHub) Receive(ctx context.Context, l reading.Batch) (reading.Orders, error) {
 	if _, sw := reading.SwitchKey(l.Source); !sw && !slices.Contains([]string{reading.WiFi, reading.Neighbors, reading.Probes, reading.Internet, reading.Speed, reading.Usage, reading.PC,
 		reading.Printer, reading.Host, reading.ObservedSet, reading.Cameras, reading.Syslog, reading.Bambu, reading.Agents, reading.Tplink}, l.Source) {
-		return reading.Orders{}, fault.Invalid("source", "Fuente desconocida")
+		return reading.Orders{}, fault.Invalid("source", "Unknown source")
 	}
 	if d := v.now().Sub(l.When); d < -lead || d > lag {
-		return reading.Orders{}, fault.Invalid("hour", "Lote fuera de tiempo")
+		return reading.Orders{}, fault.Invalid("hour", "Batch out of time")
 	}
 	v.followListen(l)
 	if l.WithData() {
@@ -374,7 +374,7 @@ func (v *LiveHub) Receive(ctx context.Context, l reading.Batch) (reading.Orders,
 	return v.orders(), ctx.Err()
 }
 
-// puertoDeSalida «192.0.2.9:41234->» de los errores de red: cambia en cada intento y no dice nada.
+// outPort «192.0.2.9:41234->» of network errors: it changes on every attempt and says nothing.
 var outPort = regexp.MustCompile(`\S+:\d+->`)
 
 func (v *LiveHub) recordSource(l reading.Batch) {
@@ -512,11 +512,11 @@ func (v *LiveHub) apply(l reading.Batch) error {
 		var x reading.TplinkData
 		if x, err = read[reading.TplinkData](l); err == nil {
 			inv := v.inv()
-			// A la historia, solo lo suyo (sin los que ahora ve el controlador: ahí gana él), y solo cierra lo suyo
+			// Into the history, only its own (without those the controller sees now: there the controller wins), and it closes only its own
 			for _, e := range v.s.WiFiOf(l.When.Unix(), fromTplink(x, v.Snapshot(), l.When), func(_, ap string) bool { return ap == reading.APTplink }) {
 				v.notices.Network(e)
 			}
-			m = map[string]float64{"tplink.measured": 1} // cuándo se midió el TP-Link: lo demás es hueco de sus clientes
+			m = map[string]float64{"tplink.measured": 1} // when the TP-Link was measured: the rest is a gap for its clients
 			v.set(func(f *Snapshot) { f.Tplink, f.TplinkRead = &x, l.When; tplinkIn(f, inv, l.When) })
 		}
 	case reading.Syslog:
@@ -533,7 +533,7 @@ func (v *LiveHub) apply(l reading.Batch) error {
 		var x reading.HostData
 		if x, err = read[reading.HostData](l); err == nil {
 			defer v.versions(x.Versions)
-			x.Versions = nil // van aparte: no son parte de esta lectura
+			x.Versions = nil // they go separately: they are not part of this reading
 			v.set(func(f *Snapshot) { f.Host = &x })
 			m = map[string]float64{}
 			if x.Temperature != nil {
@@ -549,7 +549,7 @@ func (v *LiveHub) apply(l reading.Batch) error {
 			c := map[string]reading.CameraData{}
 			var vs []reading.Version
 			for _, k := range x {
-				if k.Version != nil { // lo que dijo por ONVIF: a la ficha, no a la foto
+				if k.Version != nil { // what it said over ONVIF: to the device record, not to the snapshot
 					vs = append(vs, *k.Version)
 					k.Version = nil
 				}
@@ -562,7 +562,7 @@ func (v *LiveHub) apply(l reading.Batch) error {
 	if err != nil || len(m) == 0 {
 		return err
 	}
-	if err := v.s.Metrics(ts, m); err != nil { // error de programación, no del lote
+	if err := v.s.Metrics(ts, m); err != nil { // a programming error, not the batch's
 		v.log.Error("metrics", "source", l.Source, "error", err)
 	}
 	return nil
@@ -584,7 +584,7 @@ func (v *LiveHub) applySwitch(l reading.Batch, ts int64) (map[string]float64, er
 	}
 	inv := v.inv()
 	port, _ := inferTplink(&d, v.Snapshot().Tplink, inv)
-	for _, e := range v.s.Switch(ts, d.Ports, port, func(m string) bool { return consecutive[m] }) { // 0.1: sin puerto fijo; el deducido del TP-Link, si lo hay
+	for _, e := range v.s.Switch(ts, d.Ports, port, func(m string) bool { return consecutive[m] }) { // 0.1: no fixed port; the inferred TP-Link one, if any
 		v.notices.Network(e)
 	}
 	v.set(func(f *Snapshot) { f.Switch, f.ReadSwitch = &d, l.When; tplinkIn(f, inv, l.When) })
@@ -603,8 +603,8 @@ func (v *LiveHub) applySwitch(l reading.Batch, ts int64) (map[string]float64, er
 	return m, nil
 }
 
-// aplicarOtroSwitch: lo mismo que el principal, con sus puertos guardados como «<clave> <puerto>» y métricas sw-<clave>.…; sin puerto
-// del TP-Link (la presencia es del principal).
+// applyOtherSwitch: the same as the main one, with its ports stored as «<key> <port>» and metrics sw-<key>.…; no TP-Link
+// port (presence belongs to the main one).
 func (v *LiveHub) applyOtherSwitch(keyName string, l reading.Batch, ts int64) (map[string]float64, error) {
 	d, err := read[reading.SwitchData](l)
 	if err != nil {
@@ -646,7 +646,7 @@ func (v *LiveHub) applyOtherSwitch(keyName string, l reading.Batch, ts int64) (m
 	return m, nil
 }
 
-// elegirIPs: de las varias que puede tener una MAC vale la que debe tener, si está; lo que no es de la casa no es de nadie.
+// chooseIPs: of the several IPs a MAC may have, the expected one wins if present; what is not the home's belongs to nobody.
 func chooseIPs(d *reading.SwitchData, inv *inventory.Snapshot) {
 	for m, ip := range d.ARP {
 		l := d.IPs[m]
@@ -678,7 +678,7 @@ func chooseIPs(d *reading.SwitchData, inv *inventory.Snapshot) {
 	}
 }
 
-// OtraIP: está en la red ahora mismo, pero con una IP distinta de la que debe tener.
+// OtherIP: it is on the network right now, but with a different IP from the expected one.
 func (f Snapshot) OtherIP(e *inventory.Device) (other, must string) {
 	for _, i := range e.Interfaces {
 		if i.MAC == nil || i.ExpectedIP == nil {
@@ -689,7 +689,7 @@ func (f Snapshot) OtherIP(e *inventory.Device) (other, must string) {
 				return c.IP, *i.ExpectedIP
 			}
 		}
-		for _, p := range f.Ports() { // la tabla ARP recuerda horas; la de MAC, minutos: solo esta dice que está
+		for _, p := range f.Ports() { // the ARP table remembers hours; the MAC table, minutes: only the latter says it is there
 			for _, m := range p.MACs {
 				if m.MAC == *i.MAC && m.IP != "" && m.IP != *i.ExpectedIP {
 					return m.IP, *i.ExpectedIP
@@ -707,7 +707,7 @@ func (v *LiveHub) applyWiFi(l reading.Batch, ts int64) (map[string]float64, erro
 	}
 	for _, c := range d.Clients {
 		if !reading.ValidMAC(c.MAC) {
-			return nil, fault.Invalid("data", "Cliente inválido")
+			return nil, fault.Invalid("data", "Invalid client")
 		}
 	}
 	for i, inv := 0, v.inv(); i < len(d.Clients); i++ {
@@ -718,7 +718,7 @@ func (v *LiveHub) applyWiFi(l reading.Batch, ts int64) (map[string]float64, erro
 	defer v.versions(d.Versions)
 	d.Versions = nil
 	f := v.Snapshot()
-	// Solo cierra lo suyo; quien se fue del controlador y ahora lo ve el TP-Link lo pasa la vuelta del TP-Link (sin salida)
+	// It closes only its own; whoever left the controller and is now seen by the TP-Link is carried over by the TP-Link round (no exit)
 	its := func(mac, ap string) bool { return ap != reading.APTplink && !inTplink(f, mac, l.When) }
 	for _, e := range v.s.WiFiOf(ts, d.Clients, its) {
 		v.notices.Network(e)
@@ -732,7 +732,7 @@ func (v *LiveHub) applyWiFi(l reading.Batch, ts int64) (map[string]float64, erro
 				n++
 			}
 		}
-		k := "ap." + strings.ReplaceAll(a.Name, ".", "-") // el punto separa las partes de la clave
+		k := "ap." + strings.ReplaceAll(a.Name, ".", "-") // the dot separates the parts of the key
 		m[k+".clients"] = float64(n)
 		for _, r := range a.Radios {
 			if r.On && r.ChannelUse != nil && r.Band != "?" {
@@ -759,16 +759,16 @@ func (v *LiveHub) applyProbes(l reading.Batch) (map[string]float64, error) {
 	}
 	var gateway *reading.Probe
 	for _, x := range d {
-		if x.Device == reading.GatewayProbe { // como un objetivo más: su pérdida y su latencia
+		if x.Device == reading.GatewayProbe { // like one more target: its loss and its latency
 			gateway = &x
-			m["net.puerta.loss"] = x.LossPct
+			m["net.gateway.loss"] = x.LossPct
 			if x.LatencyMs != nil {
-				m["net.puerta.latency"] = *x.LatencyMs
+				m["net.gateway.latency"] = *x.LatencyMs
 			}
 			continue
 		}
 		e := inv.Device(x.Device)
-		if e == nil { // se borró mientras se vigilaba
+		if e == nil { // deleted while being monitored
 			continue
 		}
 		s[x.Device] = x
@@ -781,7 +781,7 @@ func (v *LiveHub) applyProbes(l reading.Batch) (map[string]float64, error) {
 	}
 	before := v.Snapshot().GatewayProbe
 	v.set(func(f *Snapshot) { f.Probes, f.GatewayProbe = s, gateway })
-	if (before == nil || before.OK) != (gateway == nil || gateway.OK) { // cayó o volvió: la portada la cuenta como un equipo caído
+	if (before == nil || before.OK) != (gateway == nil || gateway.OK) { // it went down or came back: the home page counts it as a down device
 		defer v.notices.Change("summary")
 	}
 	return m, nil
@@ -795,7 +795,7 @@ func (v *LiveHub) applyInternet(l reading.Batch, ts int64) (map[string]float64, 
 	provider := !d.Online && d.Modem
 	v.mu.Lock()
 	v.snapshot.Internet = &d
-	consecutive := v.outage != nil && ts-v.outage.End <= gapOutage // sin lecturas en medio no se sabe si seguía
+	consecutive := v.outage != nil && ts-v.outage.End <= gapOutage // without readings in between, it is unknown whether it went on
 	if provider && !consecutive {
 		v.outage = &series.Outage{Start: ts, End: ts}
 	} else if consecutive && ts > v.outage.End {
@@ -820,7 +820,7 @@ func (v *LiveHub) applyInternet(l reading.Batch, ts int64) (map[string]float64, 
 	return m, nil
 }
 
-// seguirEscucha corta la cuenta del silencio si la fuente de las PC no se oyó: el tiempo sin escuchar no es silencio de nadie.
+// followListen cuts the silence count if the PC source was not heard: time without listening is nobody's silence.
 func (v *LiveHub) followListen(l reading.Batch) {
 	if l.Source != reading.PC && l.Source != reading.Agents {
 		return
@@ -847,7 +847,7 @@ func (v *LiveHub) agentsList() map[string]reading.OrderAgent {
 	return r
 }
 
-// OlvidarAgente: al revocar o dar de alta la credencial de un equipo, lo último que dijo el agente anterior ya no es de nadie.
+// ForgetAgent: when a device's credential is revoked or created, the last thing the previous agent said belongs to nobody.
 func (v *LiveHub) ForgetAgent(device string) {
 	v.set(func(f *Snapshot) {
 		if _, there := f.Agents[device]; there {
@@ -858,7 +858,7 @@ func (v *LiveHub) ForgetAgent(device string) {
 	})
 }
 
-// aplicarAgentes: solo lo de usuarios con credencial vigente, puesto en el equipo de la credencial. CPU y RAM a la gráfica como las PC.
+// applyAgents: only what users with a current credential send, put on the credential's device. CPU and RAM go to the chart like the PCs'.
 func (v *LiveHub) applyAgents(l []reading.AgentData) map[string]float64 {
 	who, before := v.agentsList(), v.Snapshot().Agents
 	newer, m := map[string]reading.AgentData{}, map[string]float64{}
@@ -870,10 +870,10 @@ func (v *LiveHub) applyAgents(l []reading.AgentData) map[string]float64 {
 		}
 		eq := o.Device
 		d.Device = eq
-		if o.Pending || d.Read.Before(o.Since) { // llegó antes del acuse de la credencial vigente: puede ser del revocado
+		if o.Pending || d.Read.Before(o.Since) { // it arrived before the current credential's ack: it may be from the revoked one
 			d = reading.AgentData{User: d.User, Device: eq, Dropped: d.Dropped}
 		}
-		if a, there := before[eq]; there && !o.Pending && !a.Read.Before(o.Since) && !d.Read.After(a.Read) { // nada nuevo (p. ej. el recolector se reinició): se queda lo último, con su cuenta
+		if a, there := before[eq]; there && !o.Pending && !a.Read.Before(o.Since) && !d.Read.After(a.Read) { // nothing new (e.g. the collector restarted): the last one stays, with its count
 			a.Dropped = d.Dropped
 			newer[eq] = a
 			continue
@@ -902,7 +902,7 @@ func (v *LiveHub) applyAgents(l []reading.AgentData) map[string]float64 {
 	return m
 }
 
-// pcOlvidada: after this long without publishing, a computer leaves the live maps.
+// pcForgotten: after this long without publishing, a computer leaves the live maps.
 const pcForgotten = 24 * time.Hour
 
 func (v *LiveHub) applyPC(x reading.PCData) map[string]float64 {
@@ -927,7 +927,7 @@ func (v *LiveHub) applyPC(x reading.PCData) map[string]float64 {
 	})
 	m := map[string]float64{}
 	e := v.inv().FromMAC(x.MAC)
-	if e == nil { // aún no está en el inventario: no hay a quién ponérselo
+	if e == nil { // not in the inventory yet: nobody to put it on
 		return nil
 	}
 	n := e.ID
@@ -940,7 +940,7 @@ func (v *LiveHub) applyPC(x reading.PCData) map[string]float64 {
 	return m
 }
 
-// Clave de métrica para un nombre: minúsculas, números y guiones.
+// Key is the metric key for a name: lowercase letters, digits and hyphens.
 func Key(n string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
@@ -953,7 +953,7 @@ func Key(n string) string {
 	}, n)
 }
 
-// CaidaEnCurso de internet; nulo si no hay o dejó de medirse.
+// OutageInProgress of the internet; nil if there is none or it stopped being measured.
 func (v *LiveHub) OutageInProgress() *series.Outage {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
@@ -964,7 +964,7 @@ func (v *LiveHub) OutageInProgress() *series.Outage {
 	return &c
 }
 
-// IPDe es la IP de un equipo: la que debe tener, o si no tiene una fija la observada por su MAC. Verse en otra es un aviso, no otra dirección que vigilar.
+// IPOf is a device's IP: the expected one, or, without a fixed one, the one observed for its MAC. Being seen on another is a warning, not another address to monitor.
 func (v *LiveHub) IPOf(e *inventory.Device) string {
 	if ip := e.FixedIP(); ip != "" {
 		return ip
@@ -1018,7 +1018,7 @@ func (v *LiveHub) orders() reading.Orders {
 			if x.Channel != nil {
 				c.Channel = *x.Channel
 			}
-			if x.Path != nil { // onvif y rtsp
+			if x.Path != nil { // onvif and rtsp
 				c.Path = *x.Path
 			}
 			if x.Port != nil {
@@ -1030,13 +1030,13 @@ func (v *LiveHub) orders() reading.Orders {
 			o.Cameras = append(o.Cameras, c)
 		}
 	}
-	if len(o.Targets) == 0 && f.SeenGateway.IsValid() { // 0.2: sin equipos que vigilar, la salud de la red es la puerta de enlace
+	if len(o.Targets) == 0 && f.SeenGateway.IsValid() { // 0.2: with no devices to monitor, the network's health is the default gateway
 		o.Targets = append(o.Targets, reading.Target{Device: reading.GatewayProbe, IP: f.SeenGateway.String(), Type: "ping"})
 	}
 	return o
 }
 
-// hostsDeSwitches: dirección de cada switch leído → su clave.
+// switchesHosts: address of each switch read → its key.
 func switchesHosts(f Snapshot) map[string]string {
 	r := map[string]string{}
 	if f.Switch != nil && f.Switch.Host != "" {
@@ -1050,8 +1050,8 @@ func switchesHosts(f Snapshot) map[string]string {
 	return r
 }
 
-// claveDeEquipo: qué switch es un equipo del inventario. Si se lee uno solo, el principal (como siempre); si se leen varios, el que tiene
-// su IP fija; vacío si no es ninguno.
+// deviceKey: which switch an inventory device is. If only one is read, the main one (as always); if several are read, the one with
+// its fixed IP; empty if none.
 func deviceKey(e *inventory.Device, several bool, hosts map[string]string) string {
 	if !several {
 		return reading.Main
@@ -1059,7 +1059,7 @@ func deviceKey(e *inventory.Device, several bool, hosts map[string]string) strin
 	return hosts[e.FixedIP()]
 }
 
-// emisorDe: la carpeta de syslog; la de un switch es su clave («switch» el principal, como siempre), o su nombre si no se lee.
+// senderOf: the syslog folder; a switch's is its key («switch» for the main one, as always), or its name if it is not read.
 func senderOf(e *inventory.Device, several bool, hosts map[string]string) string {
 	if e.Type == "switch" {
 		if c := deviceKey(e, several, hosts); c != "" {
@@ -1070,7 +1070,7 @@ func senderOf(e *inventory.Device, several bool, hosts map[string]string) string
 	return Sender(e)
 }
 
-// Emisor es la carpeta de syslog de un equipo: «switch» y «ewc» siguen siendo las de siempre.
+// Sender is a device's syslog folder: «switch» and «ewc» stay as they always were.
 func Sender(e *inventory.Device) string {
 	switch e.Type {
 	case "switch":
@@ -1081,7 +1081,7 @@ func Sender(e *inventory.Device) string {
 	return strings.Trim(Key(e.Name), "-")
 }
 
-// Flujo es el nombre de un flujo de video en go2rtc.
+// Stream is the name of a video stream in go2rtc.
 func Stream(e *inventory.Device, f inventory.Stream) string {
 	if f.Channel != nil {
 		return fmt.Sprintf("%s-%d", e.ID, *f.Channel)
@@ -1089,7 +1089,7 @@ func Stream(e *inventory.Device, f inventory.Stream) string {
 	return e.ID
 }
 
-// Vigilar recalcula el estado de cada equipo y avisa los cambios.
+// Watch recalculates each device's state and notifies the changes.
 func (v *LiveHub) Watch() {
 	inv := v.inv()
 	f := v.Snapshot()
@@ -1135,7 +1135,7 @@ func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now tim
 			return "unknown"
 		case !s.OK:
 			if other, _ := f.OtherIP(e); other != "" {
-				return "warning" // está, pero no donde debe
+				return "warning" // it is there, but not where it should be
 			}
 			return off
 		case e.Monitoring.Quality && (s.LossPct > maxLoss || s.LatencyMs != nil && *s.LatencyMs > maxLatency):
@@ -1143,14 +1143,14 @@ func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now tim
 		}
 		return "ok"
 	}
-	if _, has := f.Agents[e.ID]; has && e.Rule() == "online" && e.Monitoring.Type == "source" { // un servidor con agente
+	if _, has := f.Agents[e.ID]; has && e.Rule() == "online" && e.Monitoring.Type == "source" { // a server with an agent
 		return agentState(e, f, fresh(reading.Agents), off, now)
 	}
 	switch e.Rule() {
 	case "fixed":
 		return "ok"
 	case "internet":
-		continues := f.Internet == nil || f.Internet.RecentLossPct == nil || *f.Internet.RecentLossPct > 0 // el porcentaje tarda 10 min en olvidar un corte; el estado, 3
+		continues := f.Internet == nil || f.Internet.RecentLossPct == nil || *f.Internet.RecentLossPct > 0 // the percentage takes 10 min to forget an outage; the state, 3
 		switch i := f.Internet; {
 		case i == nil || !fresh(reading.Internet):
 			return "unknown"
@@ -1165,7 +1165,7 @@ func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now tim
 		if n == "down" || n == "unknown" {
 			return n
 		}
-		c := deviceKey(e, len(f.Others) > 0, switchesHosts(f)) // con varios, la lectura del suyo
+		c := deviceKey(e, len(f.Others) > 0, switchesHosts(f)) // with several, the reading of its own
 		if x, _ := f.FromSwitch(c); x == nil || sources[reading.SwitchSource(c)].State == "down" || x.CPU != nil && *x.CPU > cpuMax || x.Temperature != nil && *x.Temperature > tempMax {
 			return "warning"
 		}
@@ -1194,7 +1194,7 @@ func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now tim
 		x, there := f.PC(e)
 		since, listen := f.listen(e)
 		switch {
-		case !fresh(reading.PC): // sin quien escuche no se sabe
+		case !fresh(reading.PC): // with nobody listening, it is unknown
 			return "unknown"
 		case there && now.Sub(x.Read) <= pcQuiet:
 			if x.SSH != nil && !*x.SSH {
@@ -1205,7 +1205,7 @@ func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now tim
 			return off
 		}
 		return "unknown"
-	case "printer": // nunca es crítica
+	case "printer": // never critical
 		if n := online(); n != "ok" {
 			if n == "unknown" {
 				return n
@@ -1223,7 +1223,7 @@ func stateOf(e *inventory.Device, f Snapshot, sources map[string]Source, now tim
 	return online()
 }
 
-// estadoAgente: callado más de pcCallada mientras se escucha, apagado; un servicio vigilado que no corre, aviso.
+// agentState: silent longer than pcQuiet while listening, off; a monitored service that is not running, warning.
 func agentState(e *inventory.Device, f Snapshot, fresh bool, off string, now time.Time) string {
 	d, has := f.Agents[e.ID]
 	switch {
@@ -1242,13 +1242,13 @@ func agentState(e *inventory.Device, f Snapshot, fresh bool, off string, now tim
 	return "unknown"
 }
 
-// Olvidar el estado de equipos que ya no existen.
+// Forget the state of devices that no longer exist.
 func (v *LiveHub) Forget() error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	inv := v.inv()
 	if inv == nil {
-		return errors.New("sin inventario")
+		return errors.New("no inventory")
 	}
 	for id := range v.states {
 		if inv.Device(id) == nil {
@@ -1258,7 +1258,7 @@ func (v *LiveHub) Forget() error {
 	return nil
 }
 
-// ssidLimpio: without control characters or broken UTF-8, and at most 32 bytes, an SSID's limit (whole characters).
+// cleanSsid: without control characters or broken UTF-8, and at most 32 bytes, an SSID's limit (whole characters).
 func cleanSsid(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f || r == utf8.RuneError {
@@ -1273,7 +1273,7 @@ func cleanSsid(s string) string {
 	return s
 }
 
-// notar on a source what is worth knowing (the key of its text and its data); before anotarFuente, the first time it isn't there yet.
+// notice notes on a source what is worth knowing (the key of its text and its data); before recordSource, the first time it isn't there yet.
 func (v *LiveHub) notice(source, keyName string, data ...any) {
 	v.mu.Lock()
 	defer v.mu.Unlock()

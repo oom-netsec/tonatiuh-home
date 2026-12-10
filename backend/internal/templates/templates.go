@@ -1,4 +1,4 @@
-// Package plantillas dice qué haría una plantilla en un puerto y cómo quedó. No toca nada: recibe lo leído y contesta.
+// Package templates says what a template would do on a port and how it ended. It touches nothing: it gets what was read and answers.
 package templates
 
 import (
@@ -18,9 +18,9 @@ import (
 )
 
 //go:embed templates.yaml
-var raw []byte // copia de contrato/plantillas.yaml; generar.sh la pone y CI la compara
+var raw []byte // copy of contract/templates.yaml; generar.sh puts it here and CI compares it
 
-// Renglon de una plantilla.
+// Line of a template.
 type Line struct {
 	ID         string `yaml:"id"`
 	Line       string `yaml:"line"`
@@ -32,7 +32,7 @@ type Line struct {
 	Unverified bool   `yaml:"unverified"`
 }
 
-// Plantilla de la lista cerrada.
+// Template from the closed list.
 type Template struct {
 	Variables []string `yaml:"variables"`
 	Lines     []Line   `yaml:"lines"`
@@ -57,125 +57,125 @@ type catalog struct {
 	Templates map[string]Template `yaml:"templates"`
 }
 
-// Todo el catálogo.
+// All is the whole catalog.
 var All = func() (c catalog) {
 	if err := yaml.Unmarshal(raw, &c); err != nil {
-		panic(err) // va dentro del programa: la prueba lo ve antes
+		panic(err) // it is built into the program: the test sees it first
 	}
 	return c
 }()
 
-// IDs en orden.
+// IDs in order.
 var IDs = []string{"ap", "pc"}
 
 var descriptionShape = regexp.MustCompile(All.Variables.Description.Pattern)
 
-// DescripcionValida según el catálogo.
+// ValidDescription according to the catalog.
 func ValidDescription(d string) bool {
 	return len(d) <= All.Variables.Description.Max && descriptionShape.MatchString(d)
 }
 
-// Valores de las variables.
+// Values of the variables.
 type Values struct {
 	Description string
 	VLAN        int
 }
 
-// Hoy es cómo está lo que Tonatiuh puede cambiar, leído del switch.
+// Today is how the things Tonatiuh can change are now, read from the switch.
 type Today struct {
-	VLANs       []int // las que existen
+	VLANs       []int // the ones that exist
 	Description string
 	VLAN        *int
 	Off         bool
-	PoE         bool // da energía
+	PoE         bool // supplies power
 	PoEOff      bool
 }
 
-// Config de un puerto: sus renglones y los generales.
+// Config of a port: its own lines and the global ones.
 type Config struct{ Block, General []string }
 
-// Estados de un renglón en el simulacro.
+// States of a line in the simulation.
 const (
 	AlreadyIs    = "already_set"
 	Changes      = "change"
 	UnknownKnows = "unknown"
 )
 
-// Paso es un renglón ya resuelto.
+// Step is a resolved line.
 type Step struct {
 	ID      string  `json:"id"`
 	Manual  bool    `json:"manual"`
 	Command string  `json:"command"`
 	Before  *string `json:"before"`
 	State   string  `json:"state"`
-	Reason  string  `json:"reason,omitempty"` // clave; vacía si no hay qué decir
+	Reason  string  `json:"reason,omitempty"` // text key; empty if there is nothing to say
 	Cuts    bool    `json:"cuts"`
-	Doubt   bool    `json:"doubt"` // su texto es de memoria
+	Doubt   bool    `json:"doubt"` // its text is from memory
 	Remove  string  `json:"remove"`
-	// lo que hace Tonatiuh
+	// what Tonatiuh does
 	Action string  `json:"action,omitempty"`
 	Value  *string `json:"value,omitempty"`
 	Si     string  `json:"yes,omitempty"`
 }
 
-// Motivos que puede dar un paso.
+// Reasons a step can give.
 const (
-	Legacy = "portPlan.reason.inherited"
+	Legacy = "port_plan.reason.inherited"
 	NoPoE  = "action.not_applicable.no_poe"
 )
 
-var said = map[string]string{Legacy: "Puede venir de una regla general o de una plantilla del propio switch", NoPoE: "Este puerto no da energía"}
+var said = map[string]string{Legacy: "It may come from a global rule or from a template on the switch itself", NoPoE: "This port does not supply power"}
 
-// Dicho de un motivo, en español y por clave.
+// Said returns a reason in plain text and by text key.
 func Said(keyName string) (string, texts.Text) {
 	switch keyName {
 	case Legacy:
-		return said[keyName], texts.T("portPlan.reason.inherited")
+		return said[keyName], texts.T("port_plan.reason.inherited")
 	case NoPoE:
 		return said[keyName], texts.T("action.not_applicable.no_poe")
 	}
 	return "", texts.Text{}
 }
 
-// Nombre de un renglón, en español y por clave.
+// Name of a line, in plain text and by text key.
 func Name(id string) (string, texts.Text) {
 	switch id {
 	case "description":
-		return "Descripción", texts.T("template.line.description")
+		return "Description", texts.T("template.line.description")
 	case "mode":
-		return "Modo de acceso", texts.T("template.line.mode")
+		return "Access mode", texts.T("template.line.mode")
 	case "vlan":
 		return "VLAN", texts.T("template.line.vlan")
 	case "negotiate":
-		return "No negociar troncal", texts.T("template.line.negotiate")
+		return "Do not negotiate trunking", texts.T("template.line.negotiate")
 	case "poe":
-		return "Energía (PoE)", texts.T("template.line.poe")
+		return "Power (PoE)", texts.T("template.line.poe")
 	case "storm":
-		return "Freno a tormentas de difusión", texts.T("template.line.storm")
+		return "Broadcast storm control", texts.T("template.line.storm")
 	case "portfast":
-		return "Red al conectarse (portfast)", texts.T("template.line.portfast")
+		return "Network on connect (portfast)", texts.T("template.line.portfast")
 	case "bpduguard":
-		return "Protección contra lazos (bpduguard)", texts.T("template.line.bpduguard")
+		return "Loop protection (bpduguard)", texts.T("template.line.bpduguard")
 	case "on":
-		return "Prender el puerto", texts.T("template.line.on")
+		return "Turn the port on", texts.T("template.line.on")
 	}
 	return id, texts.Text{}
 }
 
-// NombrePlantilla en español y por clave.
+// TemplateName in plain text and by text key.
 func TemplateName(id string) (string, texts.Text) {
 	if id == "ap" {
-		return "Para AP", texts.T("template.ap.name")
+		return "For an AP", texts.T("template.ap.name")
 	}
-	return "Para PC", texts.T("template.pc.name")
+	return "For a PC", texts.T("template.pc.name")
 }
 
-// modoPoE: de la familia «power inline», solo estos son el modo; consumption, police o port son otra cosa y pueden estar a la vez.
+// poeMode: of the «power inline» family, only these are the mode; consumption, police or port are something else and may coexist.
 var poeMode = regexp.MustCompile(`^power inline (?:(?:auto|static)(?: max \d+)?|never)$`)
 
 var portShape = regexp.MustCompile(`^Gi(\d+/\d+)$`)
 
-// Bloque de un puerto («Gi0/5») en la configuración del switch. Falso si no está.
+// Block of a port («Gi0/5») in the switch configuration. False if it is not there.
 func Block(lines []string, port string) ([]string, bool) {
 	m := portShape.FindStringSubmatch(port)
 	if m == nil {
@@ -195,7 +195,7 @@ func Block(lines []string, port string) ([]string, bool) {
 	return r, inside
 }
 
-// conocidos: lo único que puede tener un puerto para ponerle una plantilla.
+// known: the only lines a port may have for a template to be applied to it.
 var known = regexp.MustCompile(`^(?:` + strings.Join([]string{
 	`description .+`, `(?:no )?shutdown`, `switchport access vlan \d+`, `switchport mode access`, `switchport nonegotiate`,
 	`power inline (?:(?:auto|static)(?: max \d+)?|never|consumption \d+|police(?: action (?:log|errdisable))?|port priority (?:high|low))`,
@@ -203,7 +203,7 @@ var known = regexp.MustCompile(`^(?:` + strings.Join([]string{
 	`spanning-tree portfast(?: edge| disable)?`, `spanning-tree bpduguard (?:enable|disable)`, `spanning-tree link-type (?:point-to-point|shared)`,
 	`(?:no )?cdp enable`, `(?:no )?lldp (?:transmit|receive)`, `load-interval \d+`}, "|") + `)$`)
 
-// Desconocido: el primer renglón del puerto que no está en la lista; vacío si todos.
+// Unknown: the first line of the port that is not in the list; empty if all are.
 func Unknown(blk []string) string {
 	for _, l := range blk {
 		if t := strings.TrimSpace(l); t != "" && t != "!" && !known.MatchString(t) {
@@ -213,7 +213,7 @@ func Unknown(blk []string) string {
 	return ""
 }
 
-// deFamilia: el renglón que hoy ocupa ese lugar; el exacto si está.
+// fromFamily: the line that holds that place today; the exact one if present.
 func fromFamily(blk []string, family, exact string) *string {
 	var r *string
 	for _, l := range blk {
@@ -228,7 +228,7 @@ func fromFamily(blk []string, family, exact string) *string {
 	return r
 }
 
-// heredado: no está escrito en el puerto, pero puede valer por otra parte.
+// legacy: not written on the port, but may apply from elsewhere.
 func legacy(c Config, id string) bool {
 	for _, l := range c.General {
 		bpdu := strings.Contains(l, "bpduguard")
@@ -239,7 +239,7 @@ func legacy(c Config, id string) bool {
 	return false
 }
 
-// Simular una plantilla. Lo que Tonatiuh cambia se compara con lo leído del switch; lo demás, con la configuración.
+// Simulate a template. What Tonatiuh changes is compared with what was read from the switch; the rest, with the configuration.
 func Simulate(id string, v Values, c Config, h Today) []Step {
 	var r []Step
 	for _, x := range All.Templates[id].Lines {
@@ -269,7 +269,7 @@ func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
 		}
 	}
 	set := func(t string) { p.Before = &t }
-	// aMano: por SNMP no se podría dejar como estaba; se pega, con el inverso que dice la configuración
+	// manual: SNMP could not put it back as it was; it is pasted, with the inverse the configuration gives
 	manual := func(remove string) {
 		p.Manual, p.Action, p.Value, p.Si, p.Remove = true, "", nil, "", remove
 	}
@@ -281,7 +281,7 @@ func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
 			set("description " + h.Description)
 		}
 		si(h.Description == v.Description)
-		// SNMP la corta en 64 y solo escribe ASCII: una que no cabe no se puede reponer
+		// SNMP cuts it at 64 and writes only ASCII: one that does not fit cannot be restored
 		if p.State == Changes && h.Description != "" && (!ValidDescription(h.Description) || len(h.Description) >= All.Variables.Description.Max && (written == nil || *written != "description "+h.Description)) {
 			manual("no description")
 			if written != nil {
@@ -295,7 +295,7 @@ func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
 			p.Si = strconv.Itoa(*h.VLAN)
 			set("switchport access vlan " + p.Si)
 			si(*h.VLAN == v.VLAN)
-			if p.State == Changes && !slices.Contains(h.VLANs, *h.VLAN) { // la de antes ya no existe: el switch no la dejaría poner
+			if p.State == Changes && !slices.Contains(h.VLANs, *h.VLAN) { // the previous one no longer exists: the switch would not allow setting it
 				manual("no switchport access vlan")
 			}
 		} else {
@@ -317,7 +317,7 @@ func fromTonatiuh(p *Step, v Values, c Config, h Today, x Line) {
 		default:
 			if written != nil && *written != p.Command {
 				p.Before = written
-				if *written != "power inline auto" { // prenderlo por SNMP no repone «static» ni su tope
+				if *written != "power inline auto" { // turning it on via SNMP does not restore «static» or its limit
 					manual("no power inline")
 				}
 			}
@@ -342,7 +342,7 @@ func wrap(port string, l []string) []string {
 	return append(append([]string{"configure terminal", iface(port)}, l...), "end")
 }
 
-// Copiar lo que falta pegar, y lo que lo regresa a como estaba.
+// Copy what is left to paste, and what puts it back as it was.
 func Copy(port string, ps []Step) (copy, reverse []string) {
 	for _, p := range ps {
 		if !p.Manual || p.State == AlreadyIs {
@@ -358,17 +358,17 @@ func Copy(port string, ps []Step) (copy, reverse []string) {
 	return wrap(port, copy), wrap(port, reverse)
 }
 
-// Huella de lo que se aprobó, con lo que hay detrás y lo que se espera.
+// Fingerprint of what was approved, with what is behind it and what is expected.
 func Fingerprint(port, template string, ps []Step, v *orders.Neighbor, cuts bool, waitS int) string {
 	j, err := json.Marshal([]any{port, template, ps, v, cuts, waitS})
 	if err != nil {
-		panic(err) // solo textos y booleanos
+		panic(err) // only strings and booleans
 	}
 	s := sha256.Sum256(j)
 	return hex.EncodeToString(s[:])
 }
 
-// Comprobar un renglón en la configuración leída: cómo quedó y, si es otra cosa, qué se leyó.
+// Check a line in the configuration read: how it ended and, if something else, what was read.
 func Check(template string, p Step, c Config) (result string, wasRead *string) {
 	var x Line
 	for _, y := range All.Templates[template].Lines {

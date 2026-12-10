@@ -40,8 +40,8 @@ connectors:
       executor: [SW_RW_USER, SW_RW_AUTH, SW_RW_PRIV]
     limit: {readingKb: 512, minIntervalS: 10}
     unknowns:
-    - 'Switches of another brand: only Cisco IOS over SNMP'
-    - The saved configuration is only seen in the backups
+    - 'Switches from other brands: only Cisco IOS over SNMP'
+    - The saved configuration is only seen in backups
   cisco-ewc:
     version: 0.1.0
     sources: [ewc, neighbors]
@@ -68,7 +68,7 @@ connectors:
       collector: []
     limit: {readingKb: 512, minIntervalS: 15}
     unknowns:
-    - The version (it would need a session opened on it)
+    - The version (it would need a session opened)
   dahua:
     version: 0.1.0
     sources: [cameras]
@@ -91,7 +91,7 @@ connectors:
     limit: {readingKb: 512, minIntervalS: 15}
     unknowns:
     - Motion events (asking for them creates a subscription on the camera)
-    - 'Moving the camera, audio and configuration: not touched'
+    - 'Moving the camera, audio and settings: not touched'
   rtsp:
     version: 0.1.0
     sources: [cameras]
@@ -102,7 +102,7 @@ connectors:
       collector: []
     limit: {readingKb: 512, minIntervalS: 15}
     unknowns:
-    - The model and the version (RTSP does not say them)
+    - Model and version (RTSP does not say)
   bambu:
     version: 0.1.0
     sources: [bambu]
@@ -116,7 +116,7 @@ connectors:
       executor: [BAMBU_UID, BAMBU_SERIAL, BAMBU_TOKEN]
     limit: {readingKb: 512, minIntervalS: 2}
     unknowns:
-    - The version (it would need an order sent to it)
+    - The version (it would need a command sent)
   ipp:
     version: 0.1.0
     sources: [printer]
@@ -150,7 +150,7 @@ connectors:
     limit: {readingKb: 512, minIntervalS: 30}
     unknowns:
     - What the agent does not publish; if it stops publishing, since when
-    - 'Why a monitored service is not running: only that it is not running'
+    - 'Why a watched service is not running: only that it is not'
   upnp:
     version: 0.1.0
     sources: [usage]
@@ -161,7 +161,7 @@ connectors:
       collector: []
     limit: {readingKb: 512, minIntervalS: 60}
     unknowns:
-    - The usage of each device; only the modem's total
+    - Each device's usage; only the modem total
   tplink:
     version: 0.1.0
     sources: [tplink]
@@ -172,9 +172,9 @@ connectors:
       collector: ['TPLINK_USER?', TPLINK_PASSWORD]
     limit: {readingKb: 1024, minIntervalS: 900}
     unknowns:
-    - The signal of each client (this firmware does not give it)
-    - What happens between one read and the next (every 15 min)
-    - If another admin session is open, that round does not read (it does not kick it out)
+    - Each client's signal (this firmware doesn't report it)
+    - What happens between one reading and the next (every 15 min)
+    - If another administrator session is open, that round doesn't read (it doesn't kick it out)
   probes:
     version: 0.1.0
     sources: [probes]
@@ -185,7 +185,7 @@ connectors:
       collector: []
     limit: {readingKb: 512, minIntervalS: 30}
     unknowns:
-    - Why a device does not answer; only that it does not answer
+    - Why a device does not answer; only that it does not
   internet:
     version: 0.1.0
     sources: [internet]
@@ -219,8 +219,8 @@ connectors:
     limit: {readingKb: 512, minIntervalS: 60}
     unknowns:
     - Voltage and throttling, except on a Raspberry Pi
-    - The temperature, if the machine does not publish it in /sys
-    - Throttling and the voltage history on a Raspberry Pi, if its kernel does not publish them (only the current alarm)
+    - The temperature, if the machine doesn't publish it in /sys
+    - Throttling and voltage history on a Raspberry Pi, if its kernel doesn't publish them (only the current alarm)
   discovery:
     version: 0.1.0
     sources: [observed, cameras]
@@ -232,7 +232,7 @@ connectors:
       collector: []
     limit: {readingKb: 512, minIntervalS: 60}
     unknowns:
-    - What is on another subnet or VLAN; it only sweeps the one of the default route, up to 1024 addresses
+    - What is on another subnet or VLAN; it only scans the default route's subnet, up to 1024 addresses
     - Devices that neither answer ARP nor announce themselves
   syslog:
     version: 0.1.0
@@ -244,4 +244,4 @@ connectors:
       collector: []
     limit: {readingKb: 1024, minIntervalS: 60}
     unknowns:
-    - What is sent by devices that are not in the inventory (discarded)
+    - What devices not in the inventory send (it is dropped)

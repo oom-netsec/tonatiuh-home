@@ -21,8 +21,8 @@ import (
 	"tonatiuh/backend/internal/snmp/fakeagent"
 )
 
-// En un switch que no es el principal, un puerto con vecino CDP que anuncia ser switch es un enlace y está protegido
-// siempre, aunque la lista no lo nombre. Un AP de vecino (troncal o no) no lo es.
+// On a switch that is not the main one, a port whose CDP neighbor announces itself as a switch is a link and is always
+// protected, even if the list does not name it. An AP neighbor (trunk or not) is not.
 func TestLinkWithOtherSwitchProtectedAlways(t *testing.T) {
 	b := newBench(t)
 	s, ag := b.other("sotano", `{"Gi0/7":{"warning":"cámara"}}`)
@@ -32,22 +32,22 @@ func TestLinkWithOtherSwitchProtectedAlways(t *testing.T) {
 	for _, acc := range []string{"off", "bounce", "vlan", "poe_off", "poe_restart", "cable_test"} {
 		p, v := "Gi0/9", "10"
 		_, err := s.Run(ctx, orders.Action{ID: ids.New(), Action: acc, Port: &p, Value: &v, PIN: pin, Origin: lan, Confirmed: true})
-		if f := fault.From(err); f == nil || f.Code != "protected" || !strings.Contains(f.Message, "Enlace con principal.casa") {
+		if f := fault.From(err); f == nil || f.Code != "protected" || !strings.Contains(f.Message, "Link to principal.casa") {
 			t.Errorf("%s: %v", acc, err)
 		}
 	}
-	p := "Gi0/8" // su vecino es un AP
+	p := "Gi0/8" // its neighbor is an AP
 	if _, err := s.Run(ctx, orders.Action{ID: ids.New(), Action: "off", Port: &p, PIN: pin, Origin: lan}); err != nil {
 		t.Error(err)
 	}
 	s.Wait()
 	pr, err := s.Protected(ctx)
-	if err != nil || pr["Gi0/9"].Warning != "Enlace con principal.casa" || len(pr["Gi0/9"].Blocks) != 6 {
+	if err != nil || pr["Gi0/9"].Warning != "Link to principal.casa" || len(pr["Gi0/9"].Blocks) != 6 {
 		t.Error(pr, err)
 	}
 }
 
-// El principal queda exactamente como hoy: fijos y protegidos.json, aunque un vecino anuncie ser switch.
+// The main switch stays exactly as it is: fixed ports and protected.json, even if a neighbor announces itself as a switch.
 func TestMainNotProtectsLinks(t *testing.T) {
 	b := newBench(t)
 	b.ag.Set(capacityCDPOid+"."+idx(9)+".1", "\x00\x00\x00\x28")
@@ -58,8 +58,8 @@ func TestMainNotProtectsLinks(t *testing.T) {
 	}
 }
 
-// Con el switch sin contestar, los protegidos del principal no lo esperan (son su archivo), y lo disponible dice que el switch no
-// contesta: así «Refrescar» no pasa del tope del núcleo y el mensaje es el de hoy.
+// With the switch not answering, the main switch's protected ports do not wait for it (they are its file), and the available list
+// says the switch is not answering: so "Refresh" stays within the core's limit and the message is the usual one.
 func TestProtectedMainOfNotExpectToSwitch(t *testing.T) {
 	b := newBench(t)
 	b.ag.Mute(true)
@@ -68,7 +68,7 @@ func TestProtectedMainOfNotExpectToSwitch(t *testing.T) {
 		t.Fatal(p, err)
 	}
 	if d := time.Since(ini); d > 100*time.Millisecond {
-		t.Error("esperó al switch:", d)
+		t.Error("waited for the switch:", d)
 	}
 	_, err := b.a.Available(ctx)
 	if f := fault.From(err); f == nil || f.Text == nil || f.Text.Key != "error.switch.not_answering" {
@@ -79,12 +79,12 @@ func TestProtectedMainOfNotExpectToSwitch(t *testing.T) {
 	}
 }
 
-// otro switch del ejecutor: su propio agente, su lista y su diario; el PIN y el turno, los del principal.
+// other switch of the executor: its own agent, list and journal; the PIN and the turn are the main switch's.
 func (b *bench) other(keyName, protected string) (*Actions, *fakeagent.Agent) {
 	return b.otherWith(keyName, protected, true)
 }
 
-// otroCon: cdp dice si su tabla CDP trae un vecino (un AP en Gi0/8); sin él, con puertos arriba, no se sabe cuál es el enlace.
+// otherWith: cdp says whether its CDP table has a neighbor (an AP on Gi0/8); without it, with ports up, which port is the link is unknown.
 func (b *bench) otherWith(keyName, protected string, cdp bool) (*Actions, *fakeagent.Agent) {
 	b.t.Helper()
 	v := map[string]any{nameOid + ".1": "Vl1", vlansOid + ".1.1": 1}
@@ -102,21 +102,21 @@ func (b *bench) otherWith(keyName, protected string, cdp bool) (*Actions, *fakea
 		b.t.Fatal(err)
 	}
 	b.t.Cleanup(c.Close)
-	rpath := filepath.Join(b.dir, "protegidos-"+keyName+".json")
+	rpath := filepath.Join(b.dir, "protected-"+keyName+".json")
 	if protected != "" {
 		os.WriteFile(rpath, []byte(protected), 0o600)
 	}
 	a, err := New(Config{Key: keyName, Turn: b.a.turn, Protected: rpath, Journal: filepath.Join(b.dir, "actions-"+keyName+".jsonl"), LAN: b.a.c.LAN, VPN: b.a.c.VPN},
 		c, b.a.guard, slog.New(slog.DiscardHandler), b.clock.now)
 	if err != nil {
-		b.t.Fatal("otro switch sin lista no detiene al ejecutor:", err)
+		b.t.Fatal("another switch without a list does not stop the executor:", err)
 	}
 	a.wait = b.a.wait
 	return a, ag
 }
 
 func TestOtherSwitchWithoutListNotWrites(t *testing.T) {
-	for _, list := range []string{"", "{}", "no es json"} {
+	for _, list := range []string{"", "{}", "not json"} {
 		b := newBench(t)
 		s, ag := b.other("sotano", list)
 		p := "Gi0/9"
@@ -124,21 +124,21 @@ func TestOtherSwitchWithoutListNotWrites(t *testing.T) {
 		if f := fault.From(err); f == nil || f.HTTP != 503 || len(ag.Writes()) != 0 {
 			t.Errorf("%q: %v %v", list, err, ag.Writes())
 		}
-		b.good(req{action: "off"}) // el principal, como siempre
+		b.good(req{action: "off"}) // the main one, as always
 	}
 }
 
 func TestOtherSwitchWithListFixedWithoutMainOf(t *testing.T) {
 	b := newBench(t)
-	s, ag := b.other("sotano", `{"Gi0/9":{"blocks":["apagar"],"warning":"cámara"}}`)
-	p := "Gi0/7" // en el principal está protegido; aquí es un puerto cualquiera
+	s, ag := b.other("sotano", `{"Gi0/9":{"blocks":["off"],"warning":"cámara"}}`)
+	p := "Gi0/7" // protected on the main switch; here it is just any port
 	e, err := s.Run(ctx, orders.Action{ID: ids.New(), Action: "off", Port: &p, PIN: pin, Origin: lan})
 	if err != nil || e.Switch != "sotano" {
 		t.Fatal(e, err)
 	}
 	s.Wait()
 	if ag.Value(adminOid+"."+idx(7)) != 2 || b.ag.Value(adminOid+"."+idx(7)) != 1 {
-		t.Error("se escribió en el que no era")
+		t.Error("wrote to the wrong one")
 	}
 	if x, err := s.State(e.ID); err != nil || x.Phase != orders.Done || x.Switch != "sotano" {
 		t.Error(x, err)
@@ -148,14 +148,14 @@ func TestOtherSwitchWithListFixedWithoutMainOf(t *testing.T) {
 		t.Error(err)
 	}
 	if b.a.turn != s.turn {
-		t.Error("una a la vez en toda la casa: el turno es el mismo")
+		t.Error("one at a time in the whole house: the turn is the same")
 	}
 }
 
-// Las rutas del ejecutor con dos switches: lo que se pide va al de su clave y se encuentra por id; una clave que no hay no existe.
+// The executor's routes with two switches: a request goes to the one with its key and is found by id; an unknown key does not exist.
 func TestRoutesWithTwoSwitches(t *testing.T) {
 	b := newBench(t)
-	s, ag := b.other("sotano", `{"Gi0/9":{"blocks":["apagar"],"warning":"cámara"}}`)
+	s, ag := b.other("sotano", `{"Gi0/9":{"blocks":["off"],"warning":"cámara"}}`)
 	rpath := filepath.Join(t.TempDir(), "e.sock")
 	l, err := signing.Listen(rpath)
 	if err != nil {
@@ -177,13 +177,13 @@ func TestRoutesWithTwoSwitches(t *testing.T) {
 	}
 	s.Wait()
 	if ag.Value(adminOid+"."+idx(7)) != 2 || b.ag.Value(adminOid+"."+idx(7)) != 1 {
-		t.Error("se escribió en el que no era")
+		t.Error("wrote to the wrong one")
 	}
 	var x orders.State
 	if err := cl.Request(ctx, "GET", "/actions/"+e.ID, nil, &x); err != nil || x.Phase != orders.Done {
 		t.Error(x, err)
 	}
-	if err := cl.Request(ctx, "POST", "/actions", orders.Action{Switch: "nada", ID: ids.New(), Action: "off", Port: &p, PIN: pin, Origin: lan}, nil); fault.From(err) == nil || fault.From(err).HTTP != 404 {
+	if err := cl.Request(ctx, "POST", "/actions", orders.Action{Switch: "nothing", ID: ids.New(), Action: "off", Port: &p, PIN: pin, Origin: lan}, nil); fault.From(err) == nil || fault.From(err).HTTP != 404 {
 		t.Error(err)
 	}
 	var prot map[string]orders.Protected
@@ -191,11 +191,11 @@ func TestRoutesWithTwoSwitches(t *testing.T) {
 		t.Error(prot, err)
 	}
 	if err := cl.Request(ctx, "GET", "/protected", nil, &prot); err != nil || prot["Gi0/7"].Warning == "" {
-		t.Error("el principal, con sus fijos:", prot, err)
+		t.Error("the main one, with its fixed ports:", prot, err)
 	}
 }
 
-// Sin su lista, sus acciones disponibles dicen por qué no (sin_protegidos), puerto por puerto.
+// Without its list, its available actions say why not (no protected list), port by port.
 func TestOtherSwitchWithoutListSaysThatNot(t *testing.T) {
 	b := newBench(t)
 	s, _ := b.other("sotano", "")
@@ -210,27 +210,27 @@ func TestOtherSwitchWithoutListSaysThatNot(t *testing.T) {
 	}
 }
 
-// sinCDP: un switch cuya tabla CDP no se deja leer.
+// noCDP: a switch whose CDP table cannot be read.
 type noCDP struct{ device }
 
 func (s noCDP) Table(ctx context.Context, oid string) (map[string]snmp.Value, error) {
 	if strings.HasPrefix(oid, ".1.3.6.1.4.1.9.9.23.") {
-		return nil, errors.New("sin permiso")
+		return nil, errors.New("no permission")
 	}
 	return s.device.Table(ctx, oid)
 }
 
-// Sin poder leer CDP no se sabe cuál es el enlace: a otro switch no se le escribe (sin_cdp). Una tabla vacía con puertos arriba es lo
-// mismo (la vista no la deja ver). El principal sigue como hoy.
+// Without reading CDP, which port is the link is unknown: another switch is not written to (no CDP). An empty table with ports up is
+// the same (the view hides it). The main switch stays as it is.
 func TestOtherSwitchWithoutCdpNotWrites(t *testing.T) {
 	b := newBench(t)
-	s, ag := b.otherWith("sotano", `{"Gi0/9":{"blocks":["apagar"],"warning":"cámara"}}`, false)
+	s, ag := b.otherWith("sotano", `{"Gi0/9":{"blocks":["off"],"warning":"cámara"}}`, false)
 	p := "Gi0/7"
 	ask := func(a *Actions) error {
 		_, err := a.Run(ctx, orders.Action{ID: ids.New(), Action: "off", Port: &p, PIN: pin, Origin: lan})
 		return err
 	}
-	for name, a := range map[string]*Actions{"vacía con puertos arriba": s, "lectura fallida": b.con(s, noCDP{s.e})} {
+	for name, a := range map[string]*Actions{"empty with ports up": s, "failed read": b.con(s, noCDP{s.e})} {
 		if f := fault.From(ask(a)); f == nil || f.HTTP != 503 || !strings.Contains(f.Message, "CDP") {
 			t.Errorf("%s: %v", name, f)
 		}
@@ -242,7 +242,7 @@ func TestOtherSwitchWithoutCdpNotWrites(t *testing.T) {
 	if len(ag.Writes()) != 0 {
 		t.Error(ag.Writes())
 	}
-	ag.Set(capacityCDPOid+"."+idx(8)+".1", "\x00\x00\x00\x02") // con un vecino que se lee, ya se sabe
+	ag.Set(capacityCDPOid+"."+idx(8)+".1", "\x00\x00\x00\x02") // with a readable neighbor, it is known
 	ag.Set(nameCDPOid+"."+idx(8)+".1", "AP-Norte")
 	s.mu.Lock()
 	s.seen = nil
@@ -251,12 +251,12 @@ func TestOtherSwitchWithoutCdpNotWrites(t *testing.T) {
 		t.Error(err)
 	}
 	s.Wait()
-	main := b.con(b.a, noCDP{b.a.e}) // el principal no lee de más: sin CDP escribe como siempre
+	main := b.con(b.a, noCDP{b.a.e}) // the main switch reads nothing extra: without CDP it writes as always
 	b.a = main
 	b.good(req{action: "off"})
 }
 
-// con: las mismas acciones sobre otro equipo (para fallar a propósito una lectura).
+// con: the same actions over another device (to fail a read on purpose).
 func (b *bench) con(a *Actions, e device) *Actions {
 	b.t.Helper()
 	x, err := New(a.c, e, a.guard, slog.New(slog.DiscardHandler), b.clock.now)
@@ -267,7 +267,7 @@ func (b *bench) con(a *Actions, e device) *Actions {
 	return x
 }
 
-// ocupado dice qué acción tiene el turno, en qué switch y en qué puerto, aunque sea de otro switch.
+// busy says which action holds the turn, on which switch and port, even if it is on another switch.
 func TestBusySaysWhoAndWhere(t *testing.T) {
 	b := newBench(t)
 	s, _ := b.other("sotano", `{"Gi0/9":{"warning":"cámara"}}`)
@@ -287,7 +287,7 @@ func TestBusySaysWhoAndWhere(t *testing.T) {
 	b.a.turn.Unlock()
 }
 
-// Las copias TFTP de varios switches van una a la vez: todas usan el mismo receptor.
+// TFTP copies from several switches go one at a time: they all use the same receiver.
 func TestArchivesAToTime(t *testing.T) {
 	var turn sync.Mutex
 	a := &Copier{Published: true, Turn: &turn}
@@ -298,7 +298,7 @@ func TestArchivesAToTime(t *testing.T) {
 	}
 }
 
-// DELETE /permisos/{id} toca solo el archivo del switch de ese permiso; un plan para otro switch se niega.
+// DELETE /permissions/{id} touches only the file of that permission's switch; a plan for another switch is refused.
 func TestPermissionAndPlanOfOtherSwitch(t *testing.T) {
 	b := newBench(t)
 	s, _ := b.other("sotano", `{"Gi0/9":{"warning":"cámara"}}`)
@@ -318,14 +318,14 @@ func TestPermissionAndPlanOfOtherSwitch(t *testing.T) {
 		t.Fatal(err, s.Permissions())
 	}
 	if _, err := os.Stat(b.a.permissionsPath()); !errors.Is(err, os.ErrNotExist) {
-		t.Error("se escribió el archivo del principal:", err)
+		t.Error("the main switch's file was written:", err)
 	}
 	if err := cl.Request(ctx, "POST", "/plans", orders.Plan{Switch: "sotano", ID: ids.New(), Port: "Gi0/7", PIN: pin, Origin: lan}, nil); fault.From(err) == nil || fault.From(err).Code != "actions_only" {
 		t.Error(err)
 	}
 }
 
-// Audit 0.3 E3: a device on an access port could make its own port «protected» by announcing itself as a switch over CDP, and the
+// Audit 0.3 E3: a device on an access port could make its own port "protected" by announcing itself as a switch over CDP, and the
 // owner could no longer turn it off. CDP only protects a port configured as a trunk; the neighbor's name arrives cleaned.
 func TestCdpFakeNotProtectsItsPort(t *testing.T) {
 	b := newBench(t)

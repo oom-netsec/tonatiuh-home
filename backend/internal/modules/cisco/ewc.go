@@ -22,12 +22,12 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Consultas: ruta y campos. Pedir solo lo que se usa deja la respuesta en unos 10 KB.
+// queries: path and fields. Asking only for what is used keeps the reply around 10 KB.
 var queries = map[string][2]string{
 	"clients": {"Cisco-IOS-XE-wireless-client-oper:client-oper-data", "common-oper-data(client-mac;ap-name);" +
 		"dot11-oper-data(ms-mac-address;vap-ssid;current-channel;ewlc-ms-phy-type;ms-assoc-time);" +
 		"traffic-stats(ms-mac-address;most-recent-rssi;most-recent-snr;speed);sisf-db-mac(mac-addr;ipv4-binding)"},
-	// aparte: si esa versión no conoce un campo, falla solo esta y los clientes se leen igual
+	// separate: if that version doesn't know a field, only this one fails and the clients are read anyway
 	"extras": {"Cisco-IOS-XE-wireless-client-oper:client-oper-data", "traffic-stats(ms-mac-address;spatial-stream);policy-data(mac;res-vlan-id);" +
 		"dot11-oper-data(ms-mac-address;ms-wifi(wpa-version;auth-key-mgmt))"},
 	"aps": {"Cisco-IOS-XE-wireless-access-point-oper:access-point-oper-data/capwap-data", "wtp-mac;name;ip-addr;device-detail/static-info/ap-models/model"},
@@ -38,7 +38,7 @@ var queries = map[string][2]string{
 		"rogue-address;ssid-max-rssi;max-detected-rssi;ap-name-max-rssi;last-channel"},
 }
 
-// Modelos de configuración que forman el respaldo del EWC.
+// Models are the configuration models that make up the EWC backup.
 var Models = func() []string {
 	r := []string{"Cisco-IOS-XE-native:native"}
 	for _, m := range []string{"wlan", "site", "rf", "ap", "general", "apf", "dot11", "rrm", "radio", "flex"} {
@@ -49,32 +49,32 @@ var Models = func() []string {
 
 const maxResponse = 4 << 20
 
-// EWC es el controlador Wi-Fi. Solo GET.
+// EWC is the Wi-Fi controller. GET only.
 type EWC struct {
 	base     string
 	user     string
 	password logging.Secret
 	h        *http.Client
 	view     versionTurn
-	// plazoExtras: la consulta aparte tiene el suyo; si tarda, solo ella queda nula y la lista de clientes sale igual.
+	// extrasDeadline: the separate query has its own; if it is slow, only it stays null and the client list comes out anyway.
 	extrasDeadline time.Duration
 }
 
-// NuevoEWC. huella es el SHA-256 del certificado del EWC (autofirmado): se acepta ese y ningún otro.
+// NewEWC. fingerprint is the SHA-256 of the EWC's (self-signed) certificate: that one is accepted and no other.
 func NewEWC(base, user string, password logging.Secret, fingerprint string) (*EWC, error) {
 	h := strings.ToLower(strings.ReplaceAll(fingerprint, ":", ""))
 	u, err := url.Parse(base)
 	if b, e := hex.DecodeString(h); err != nil || u.Scheme != "https" || e != nil || len(b) != sha256.Size {
-		return nil, errors.New("EWC: hacen falta una URL https y la huella SHA-256 de su certificado")
+		return nil, errors.New("EWC: an https URL and the SHA-256 fingerprint of its certificate are required")
 	}
-	t := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, // la cadena no sirve (autofirmado): se compara la huella
+	t := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, // the chain is useless (self-signed): the fingerprint is compared
 		VerifyPeerCertificate: func(c [][]byte, _ [][]*x509.Certificate) error {
 			if len(c) > 0 {
 				if s := sha256.Sum256(c[0]); hex.EncodeToString(s[:]) == h {
 					return nil
 				}
 			}
-			return errors.New("el certificado del EWC cambió: comprueba la huella antes de seguir")
+			return errors.New("the EWC certificate changed: check the fingerprint before going on")
 		}}, MaxConnsPerHost: 2, IdleConnTimeout: 2 * time.Minute}
 	return &EWC{extrasDeadline: 15 * time.Second, base: strings.TrimRight(base, "/") + "/", user: user, password: password, h: &http.Client{Transport: t, Timeout: 40 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
@@ -101,16 +101,16 @@ func (e *EWC) get(ctx context.Context, rpath, fields string) ([]byte, error) {
 	case err != nil:
 		return nil, fmt.Errorf("EWC: %w", err)
 	case len(d) > maxResponse:
-		return nil, errors.New("EWC: respuesta demasiado grande")
+		return nil, errors.New("EWC: reply too large")
 	case r.StatusCode == http.StatusNoContent || r.StatusCode == http.StatusOK && len(strings.TrimSpace(string(d))) == 0:
-		return []byte("{}"), nil // sin cuerpo = no hay ninguno (p. ej. cero clientes)
+		return []byte("{}"), nil // no body = there are none (e.g. zero clients)
 	case r.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("EWC: respondió %d", r.StatusCode)
+		return nil, fmt.Errorf("EWC: replied %d", r.StatusCode)
 	}
 	return d, nil
 }
 
-// leer deja en destino el primer valor de la respuesta (RESTCONF lo envuelve en el nombre del módulo).
+// read leaves the reply's first value in destination (RESTCONF wraps it in the module name).
 func (e *EWC) read(ctx context.Context, what string, destination any) error {
 	d, err := e.get(ctx, queries[what][0], queries[what][1])
 	if err != nil {
@@ -118,11 +118,11 @@ func (e *EWC) read(ctx context.Context, what string, destination any) error {
 	}
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(d, &m); err != nil {
-		return fmt.Errorf("EWC: respuesta ilegible (%s)", what)
+		return fmt.Errorf("EWC: unreadable reply (%s)", what)
 	}
 	for _, v := range m {
 		if err := json.Unmarshal(v, destination); err != nil {
-			return fmt.Errorf("EWC: respuesta ilegible (%s)", what)
+			return fmt.Errorf("EWC: unreadable reply (%s)", what)
 		}
 	}
 	return nil
@@ -156,7 +156,7 @@ type clientsRaw struct {
 	} `json:"sisf-db-mac"`
 }
 
-// numero acepta 5 y "5": RESTCONF manda los enteros de 64 bits como texto.
+// number accepts 5 and "5": RESTCONF sends 64-bit integers as text.
 type number int
 
 func (n *number) UnmarshalJSON(b []byte) error {
@@ -166,7 +166,7 @@ func (n *number) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// varias acepta uno o una lista.
+// several accepts one or a list.
 type several[T any] []T
 
 func (v *several[T]) UnmarshalJSON(b []byte) error {
@@ -214,7 +214,7 @@ type loadRaw struct {
 	} `json:"load"`
 }
 
-// NombreAP: SALA → Sala. Los AP se muestran igual sin importar cómo se escribieron en el EWC.
+// APName: SALA → Sala. APs are shown the same no matter how they were written in the EWC.
 func APName(n string) string {
 	if n == "" {
 		return "?"
@@ -228,14 +228,14 @@ func band(channel int, physical string) string {
 	case strings.Contains(physical, "6ghz"):
 		return "6 GHz"
 	case channel <= 0:
-		return "" // aún no se sabe
+		return "" // not known yet
 	case channel <= 14:
 		return "2.4 GHz"
 	}
 	return "5 GHz"
 }
 
-// Leer clientes y APs.
+// Read clients and APs.
 func (e *EWC) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	var c clientsRaw
 	var aps []apRaw
@@ -246,8 +246,8 @@ func (e *EWC) Read(ctx context.Context, _ reading.Orders) (any, error) {
 			return nil, err
 		}
 	}
-	if len(aps) == 0 { // el EWC vive en un AP: sin ninguno, la respuesta no es creíble
-		return nil, errors.New("EWC: no listó ningún AP")
+	if len(aps) == 0 { // the EWC lives on an AP: with none, the reply isn't credible
+		return nil, errors.New("EWC: listed no AP")
 	}
 	l := clients(c)
 	var x extrasRaw
@@ -259,7 +259,7 @@ func (e *EWC) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	return reading.WiFiData{Clients: l, APs: points(aps, radios, load), Versions: e.view.watch(ctx, time.Now(), e.versions)}, nil
 }
 
-// crudoExtras: lo de la consulta aparte.
+// extrasRaw: what the separate query returns.
 type extrasRaw struct {
 	Traffic []struct {
 		MAC     string  `json:"ms-mac-address"`
@@ -301,7 +301,7 @@ func (x extrasRaw) set(l []reading.Client) {
 	}
 }
 
-// autenticacion: «WPA2-PSK», «WPA3-SAE»…; lo que no se reconoce, tal cual y corto.
+// authentication: «WPA2-PSK», «WPA3-SAE»…; what isn't recognized, as it is and short.
 func authentication(wpa, akm string) string {
 	a := strings.TrimPrefix(akm, "dot11-akm-")
 	a = map[string]string{"psk": "PSK", "sae": "SAE", "802-1x": "802.1X", "ft-psk": "FT-PSK", "ft-sae": "FT-SAE", "ft-802-1x": "FT-802.1X", "owe": "OWE"}[a]
@@ -314,7 +314,7 @@ func authentication(wpa, akm string) string {
 	return a
 }
 
-// protocolo de ewlc-ms-phy-type (client-dot11ax-5ghz-prot…): el más nuevo que nombra.
+// protocol from ewlc-ms-phy-type (client-dot11ax-5ghz-prot…): the newest one it names.
 func protocol(physical string) string {
 	for _, p := range []string{"ax", "ac", "n", "a", "g", "b"} {
 		if strings.Contains(physical, "dot11"+p) {
@@ -365,7 +365,7 @@ func points(aps []apRaw, radios []radioRaw, load []loadRaw) []reading.AP {
 	for _, a := range aps {
 		n := reading.AP{Name: APName(a.Name), IP: a.IP, MACRadio: reading.MAC(a.MAC), Model: a.Detail.Static.Models.Model, Radios: []reading.Radio{}}
 		for _, x := range radios {
-			if x.MAC != a.MAC || x.State == "" { // ranura sin radio (p. ej. el módulo vacío de un AP3802)
+			if x.MAC != a.MAC || x.State == "" { // slot without a radio (e.g. the empty module of an AP3802)
 				continue
 			}
 			rad := reading.Radio{Band: "?", Channel: x.Physical.Cfg.Channel, WidthMHz: x.Physical.Cfg.Width, On: x.State == "radio-up"}
@@ -386,7 +386,7 @@ func points(aps []apRaw, radios []radioRaw, load []loadRaw) []reading.AP {
 	return r
 }
 
-// Vecinos: redes ajenas. Consulta pesada y que cambia poco: cada 15 min.
+// Neighbors: foreign networks. A heavy query that changes little: every 15 min.
 func (e *EWC) Neighbors(ctx context.Context, _ reading.Orders) (any, error) {
 	var l []struct {
 		MAC     string  `json:"rogue-address"`
@@ -413,7 +413,7 @@ func (e *EWC) Neighbors(ctx context.Context, _ reading.Orders) (any, error) {
 	return r, nil
 }
 
-// Config completa, un modelo tras otro, en un JSON estable: claves en orden y un dato por renglón, para poder compararlo. Solo lecturas.
+// Config returns the full config, one model after another, as stable JSON: keys in order and one datum per line, so it can be compared. Reads only.
 func (e *EWC) Config(ctx context.Context) ([]byte, error) {
 	r := map[string]any{}
 	for _, m := range Models {
@@ -425,7 +425,7 @@ func (e *EWC) Config(ctx context.Context) ([]byte, error) {
 		x := json.NewDecoder(bytes.NewReader(d))
 		x.UseNumber()
 		if err := x.Decode(&v); err != nil {
-			return nil, fmt.Errorf("EWC: respuesta ilegible (%s)", m)
+			return nil, fmt.Errorf("EWC: unreadable reply (%s)", m)
 		}
 		r[m] = v
 	}

@@ -1,4 +1,4 @@
-// Package red vigila equipos, internet, velocidad y el consumo del módem.
+// Package net watches devices, the internet, speed and the modem's usage.
 package net
 
 import (
@@ -24,11 +24,11 @@ const (
 	atOnce  = 8
 )
 
-// Eco manda un ping y dice cuánto tardó. Usa el socket de ping sin privilegios del kernel (net.ipv4.ping_group_range).
+// Eco sends a ping and says how long it took. It uses the kernel's unprivileged ping socket (net.ipv4.ping_group_range).
 func Eco(ctx context.Context, ip string, sec int) (time.Duration, error) {
 	destination := net.ParseIP(ip).To4()
 	if destination == nil {
-		return 0, fmt.Errorf("IP inválida: %s", ip)
+		return 0, fmt.Errorf("invalid IP: %s", ip)
 	}
 	c, err := icmp.ListenPacket("udp4", "0.0.0.0")
 	if err != nil {
@@ -69,7 +69,7 @@ func Eco(ctx context.Context, ip string, sec int) (time.Duration, error) {
 	}
 }
 
-// Tocar abre y cierra una conexión TCP.
+// Touch opens and closes a TCP connection.
 func Touch(ctx context.Context, ip string, port int) (time.Duration, error) {
 	t := time.Now()
 	d := net.Dialer{Timeout: 3 * time.Second}
@@ -80,20 +80,20 @@ func Touch(ctx context.Context, ip string, port int) (time.Duration, error) {
 	return time.Since(t), c.Close()
 }
 
-// Sondas vigila los equipos que manda el núcleo (por su IP de ahora: la identidad es la MAC).
+// Probes watches the devices the core sends (by their current IP: the identity is the MAC).
 type Probes struct {
 	Eco   func(context.Context, string, int) (time.Duration, error)
 	Touch func(context.Context, string, int) (time.Duration, error)
 }
 
-// Leer todos los objetivos, unos pocos a la vez.
+// Read all targets, a few at a time.
 func (s Probes) Read(ctx context.Context, o reading.Orders) (any, error) {
-	if len(o.Targets) == 0 { // una lectura vacía: «nada que medir», no «no se sabe»
+	if len(o.Targets) == 0 { // an empty reading: «nothing to measure», not «unknown»
 		return []reading.Probe{}, nil
 	}
 	r := make([]reading.Probe, len(o.Targets))
 	done := make([]bool, len(o.Targets)) // measured before the limit
-	var own error                        // un error nuestro (sin permiso de ping, sin red) no es que todo se cayó
+	var own error                        // an error of ours (no ping permission, no network) doesn't mean everything is down
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	turn := make(chan struct{}, atOnce)
@@ -128,7 +128,7 @@ func (s Probes) Read(ctx context.Context, o reading.Orders) (any, error) {
 			part = append(part, r[i])
 		}
 	}
-	err := fmt.Errorf("%d de %d objetivos sin medir a tiempo", len(r)-len(part), len(r))
+	err := fmt.Errorf("%d of %d targets not measured in time", len(r)-len(part), len(r))
 	if len(part) == 0 {
 		return nil, err // not «nothing to measure»
 	}
@@ -170,33 +170,33 @@ func ms(d time.Duration) *float64 {
 func noNetwork(err error) error {
 	for _, e := range []error{syscall.EPERM, syscall.EACCES, syscall.ENETUNREACH, syscall.ENETDOWN, syscall.EMFILE, syscall.ENFILE} {
 		if errors.Is(err, e) {
-			return fmt.Errorf("no se pudo vigilar: %w", err)
+			return fmt.Errorf("could not watch: %w", err)
 		}
 	}
 	return nil
 }
 
-// Internet y módem: una conexión TCP que se cierra enseguida (no manda datos).
+// Internet and modem: a TCP connection that closes right away (it sends no data).
 type Internet struct {
 	Modem string
 	Touch func(context.Context, string, int) (time.Duration, error)
 
-	lost []int // de los intentos de las últimas lecturas
+	lost []int // from the attempts of the last readings
 }
 
-// lecturasPerdida: con 3 intentos por lectura, una sola solo puede decir 0, 33, 67 o 100.
+// lossReadings: with 3 attempts per reading, a single one can only say 0, 33, 67 or 100.
 const lossReadings = 10
 
-// lecturasRecientes dicen si la pérdida sigue (el estado); el porcentaje tarda más en olvidar un corte.
+// recentReadings say whether the loss persists (the state); the percentage takes longer to forget an outage.
 const recentReadings = 3
 
-// contesta: «conexión rechazada» también es contestar.
+// answers: «connection refused» is an answer too.
 func (i *Internet) answers(ctx context.Context, ip string, port int) (time.Duration, bool) {
 	d, err := i.Touch(ctx, ip, port)
 	return d, err == nil || errors.Is(err, syscall.ECONNREFUSED)
 }
 
-// Leer.
+// Read reads the internet and the modem.
 func (i *Internet) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	var d reading.InternetData
 	var sum time.Duration
@@ -208,7 +208,7 @@ func (i *Internet) Read(ctx context.Context, _ reading.Orders) (any, error) {
 		}
 	}
 	lost := packets - n
-	if n == 0 { // que no sea solo 1.1.1.1
+	if n == 0 { // don't rely on 1.1.1.1 alone
 		if t, ok := i.answers(ctx, "8.8.8.8", 443); ok {
 			sum, n, lost = t, 1, 0
 		}

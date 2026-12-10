@@ -11,7 +11,7 @@ func TestListIsOfContractInItsOrder(t *testing.T) {
 	for _, f := range l {
 		ids = append(ids, f.ID)
 		if len(f.Sources) == 0 || f.Limit.ReadingKb <= 0 || f.Limit.MinS <= 0 || len(f.NotKnows) == 0 || f.Version == "" {
-			t.Errorf("%s incompleta: %+v", f.ID, f)
+			t.Errorf("%s incomplete: %+v", f.ID, f)
 		}
 	}
 	if want := []string{"cisco-ios", "cisco-ewc", "tapo", "dahua", "onvif", "rtsp", "bambu", "ipp", "pc", "agent", "upnp", "tplink", "probes", "internet", "speedtest", "host", "discovery", "syslog"}; !slices.Equal(ids, want) {
@@ -21,7 +21,7 @@ func TestListIsOfContractInItsOrder(t *testing.T) {
 		t.Fatalf("%+v", f)
 	}
 	if _, ok := From("other"); ok {
-		t.Fatal("no existe")
+		t.Fatal("does not exist")
 	}
 }
 
@@ -29,7 +29,7 @@ func TestMissingRequiredNamesThatNotIs(t *testing.T) {
 	f, _ := From("cisco-ios")
 	cfg := map[string]any{"switch": map[string]any{"host": "", "port": nil}}
 	if got := f.Missing(cfg, map[string]bool{"SW_USER": true}); !slices.Equal(got, []string{"switch.host", "SW_AUTH", "SW_PRIV"}) {
-		t.Fatal(got) // switch.puerto es opcional; los de escribir no son de leer
+		t.Fatal(got) // switch.port is optional; the write ones are not for reading
 	}
 	cfg = map[string]any{"switch": map[string]any{"host": "192.0.2.1"}}
 	if got := f.Missing(cfg, map[string]bool{"SW_USER": true, "SW_AUTH": true, "SW_PRIV": true}); len(got) != 0 {
@@ -37,7 +37,7 @@ func TestMissingRequiredNamesThatNotIs(t *testing.T) {
 	}
 	s, _ := From("probes")
 	if got := s.Missing(map[string]any{}, nil); len(got) != 0 {
-		t.Fatal("de fábrica: sin bloque corre", got)
+		t.Fatal("factory default: runs without a block", got)
 	}
 	if got := s.Missing(map[string]any{"probes": true}, nil); len(got) != 0 {
 		t.Fatal(got)
@@ -53,22 +53,22 @@ func TestEverySourceOfWho(t *testing.T) {
 	}
 }
 
-// Lo obligatorio para leer es lo que el conector necesita para armarse; sin eso queda incompleto. Lo demás es opcional (el módulo corre y,
-// si algo falta, falla al leer). Los encendidos de fábrica (sondas, internet, host, descubrimiento) no exigen nada.
+// What is required to read is what the connector needs to be built; without it, it stays incomplete. The rest is optional (the module runs and,
+// if something is missing, it fails when reading). The factory-default ones (probes, internet, host, discovery) require nothing.
 func TestRequiredIsThatCodeRequired(t *testing.T) {
 	want := map[string][]string{
-		"cisco-ios": {"switch.host", "SW_USER", "SW_AUTH", "SW_PRIV"}, // snmp.Nuevo
-		"cisco-ewc": {"ewc.url", "ewc.fingerprint"},                   // cisco.NuevoEWC; el usuario y la contraseña no se revisaban
-		"tapo":      {"go2rtc"},                                       // «fuentesCamaras necesita go2rtc»
+		"cisco-ios": {"switch.host", "SW_USER", "SW_AUTH", "SW_PRIV"}, // snmp.New
+		"cisco-ewc": {"ewc.url", "ewc.fingerprint"},                   // cisco.NewEWC; the user and password were not checked
+		"tapo":      {"go2rtc"},                                       // «cameraSources needs go2rtc»
 		"dahua":     {"go2rtc"},
 		"onvif":     {"go2rtc"},
 		"rtsp":      {"go2rtc"},
-		"bambu":     {"bambu.server", "BAMBU_UID", "BAMBU_SERIAL", "BAMBU_TOKEN"}, // bambu.NuevaCuenta
-		"tplink":    {"tplink.url", "TPLINK_PASSWORD"},                            // Sin ellos no entra; el usuario es «admin» si falta
+		"bambu":     {"bambu.server", "BAMBU_UID", "BAMBU_SERIAL", "BAMBU_TOKEN"}, // bambu.NewAccount
+		"tplink":    {"tplink.url", "TPLINK_PASSWORD"},                            // Without them it doesn't log in; the user is «admin» if missing
 	}
 	for _, f := range List() {
 		if got := f.Required(); !slices.Equal(got, want[f.ID]) {
-			t.Errorf("%s: %v, quiero %v", f.ID, got, want[f.ID])
+			t.Errorf("%s: %v, want %v", f.ID, got, want[f.ID])
 		}
 	}
 }

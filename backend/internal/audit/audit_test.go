@@ -8,7 +8,7 @@ import (
 	"tonatiuh/backend/internal/texts/catalog"
 )
 
-// buena cumple todo lo que se puede cumplir.
+// good passes everything that can be passed.
 const good = `version 15.2
 service timestamps log datetime msec
 hostname SW
@@ -63,7 +63,7 @@ line vty 0 4
 end
 `
 
-// protegidos de prueba (como los de protegidos.json): Gi0/7 no se apaga, ni su PoE, ni su VLAN; Gi0/8 solo no cambia de VLAN.
+// protected ports for tests (like those of protected.json): Gi0/7 is not shut down, nor its PoE, nor its VLAN; Gi0/8 only does not change VLAN.
 var protected = map[string]Protected{"Gi0/7": {IfIndex: 10107, N: 7, Blocks: []string{"off", "bounce", "poe_off", "poe_restart", "vlan"}}, "Gi0/8": {IfIndex: 10108, N: 8, Blocks: []string{"vlan"}}}
 
 var ports = map[string]Port{"Gi0/1": {Up: true, FromNetwork: true, Untouchable: true}, "Gi0/5": {Up: true, IsAP: true}, "Gi0/9": {Up: true, Final: true}, "Gi0/16": {DownS: 30 * 24 * 3600}}
@@ -81,7 +81,7 @@ func review(t *testing.T, cfg string, p map[string]Port) map[string]Result {
 		for _, h := range x.Findings {
 			for _, y := range h.Lines {
 				if !strings.HasPrefix(y.Text, "T") || cappedCount[y.N-1] != y.Text {
-					t.Error(x.ID, "enseña sin tapar", y)
+					t.Error(x.ID, "shows uncapped", y)
 				}
 			}
 			if h.Command == nil || h.Missing != (len(h.Lines) == 0) || len(h.ID) > 64 {
@@ -104,8 +104,8 @@ func TestGood(t *testing.T) {
 	}
 	for _, x := range Rules {
 		c := catalog.Read()
-		if c[x.TitleKey].Text != x.Title || c[x.WhyKey].Text != x.Why || x.TitleKey != "audit."+strings.ToLower(x.ID)+".titulo" {
-			t.Error(x.ID, "su texto no es el del catálogo")
+		if c[x.TitleKey].Text != x.Title || c[x.WhyKey].Text != x.Why || x.TitleKey != "audit."+strings.ToLower(x.ID)+".title" {
+			t.Error(x.ID, "its text is not the catalog's")
 		}
 	}
 }
@@ -158,7 +158,7 @@ func TestEveryRule(t *testing.T) {
 		}
 		for _, l := range h.Command {
 			if strings.Contains(l, "secreta") {
-				t.Error(c.id, "el comando trae el secreto")
+				t.Error(c.id, "the command carries the secret")
 			}
 		}
 	}
@@ -167,7 +167,7 @@ func TestEveryRule(t *testing.T) {
 	}
 }
 
-// Lo que IOS no escribe no es «no se cumple».
+// What IOS does not write is not «fails».
 func TestNotKnows(t *testing.T) {
 	removes := func(q string) string { return strings.Replace(good, q+"\n", "", 1) }
 	for id, cfg := range map[string]string{"S5": removes(" transport input ssh"), "S7": removes("no ip http server"), "S10": strings.Replace(removes("aaa new-model"), " login local\n", "", 1), "S12": removes("ip ssh version 2"),
@@ -176,7 +176,7 @@ func TestNotKnows(t *testing.T) {
 			t.Errorf("%s: %+v", id, x)
 		}
 	}
-	r := review(t, good, nil) // sin lectura del switch
+	r := review(t, good, nil) // without a switch reading
 	for _, id := range []string{"S16", "S17", "S19", "S20"} {
 		if r[id].Reason != UnknownSees {
 			t.Error(id, r[id])
@@ -200,10 +200,10 @@ func TestAccount(t *testing.T) {
 		}
 		return a, b, *n
 	}
-	if a, b, n := view(); a != 3 || b != 2 || n != 73 { // 11 de 15
+	if a, b, n := view(); a != 3 || b != 2 || n != 73 { // 11 of 15
 		t.Error(a, b, n)
 	}
-	if _, _, n := view("S2.a"); n != 73 { // queda otro sin silenciar
+	if _, _, n := view("S2.a"); n != 73 { // another one is still unsilenced
 		t.Error(n)
 	}
 	if _, _, n := view("S2.a", "S2.b"); n != 100 {

@@ -11,7 +11,7 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Una clave que no es la del principal no existe y nunca cae en él (sobre todo al escribir).
+// A key other than the main one's doesn't exist and never falls back to it (above all when writing).
 func TestOtherSwitchStillNotExists(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -21,8 +21,8 @@ func TestOtherSwitchStillNotExists(t *testing.T) {
 	for _, p := range []req{
 		{method: "GET", rpath: "/api/v1/network/switch?switch=sotano", role: "viewer"},
 		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9?switch=sotano", role: "viewer"},
-		{method: "GET", rpath: "/api/v1/acciones?switch=sotano", role: "admin"},
-		{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
+		{method: "GET", rpath: "/api/v1/actions?switch=sotano", role: "admin"},
+		{method: "POST", rpath: "/api/v1/actions", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
 	} {
 		w := b.ask(p)
 		if w.Code != 404 || code(w) != "not_found" || !strings.Contains(w.Body.String(), "error.switch.not_found") {
@@ -32,7 +32,7 @@ func TestOtherSwitchStillNotExists(t *testing.T) {
 	b.ej.mu.Lock()
 	for _, x := range b.ej.requested[before:] {
 		if strings.HasPrefix(x, "POST") {
-			t.Error("llegó al ejecutor:", x)
+			t.Error("it reached the executor:", x)
 		}
 	}
 	b.ej.mu.Unlock()
@@ -41,7 +41,7 @@ func TestOtherSwitchStillNotExists(t *testing.T) {
 	}
 }
 
-// Otro switch se lee y se enseña como el principal; no se le escribe (sin escritura configurada).
+// Another switch is read and shown like the main one; it isn't written to (no writing configured).
 func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -67,24 +67,24 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 	}
 	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9?switch=sotano", role: "viewer"}, nil)
 	var disp []struct {
-		Port      *string
-		Actions   []string
-		NotReason *string
-		Texts     map[string]struct{ Key string }
+		Port    *string
+		Actions []string
+		WhyNot  *string
+		Texts   map[string]struct{ Key string }
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/acciones?switch=sotano", role: "admin"}, &disp)
-	if len(disp) != 1 || *disp[0].Port != "Gi0/9" || len(disp[0].Actions) != 0 || disp[0].NotReason == nil || disp[0].Texts["whyNot"].Key != "action.why_not.no_write_access" {
+	b.good(req{method: "GET", rpath: "/api/v1/actions?switch=sotano", role: "admin"}, &disp)
+	if len(disp) != 1 || *disp[0].Port != "Gi0/9" || len(disp[0].Actions) != 0 || disp[0].WhyNot == nil || disp[0].Texts["whyNot"].Key != "action.why_not.no_write_access" {
 		t.Fatalf("%+v", disp)
 	}
 	var pl struct {
 		Templates []struct {
-			NotReason *string
-			Texts     map[string]struct{ Key string }
+			WhyNot *string
+			Texts  map[string]struct{ Key string }
 		}
 	}
 	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/templates?switch=sotano", role: "admin"}, &pl)
 	for _, x := range pl.Templates {
-		if x.NotReason == nil || x.Texts["whyNot"].Key != "action.why_not.no_write_access" {
+		if x.WhyNot == nil || x.Texts["whyNot"].Key != "action.why_not.no_write_access" {
 			t.Errorf("%+v", x)
 		}
 	}
@@ -92,10 +92,10 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 	before := len(b.ej.requested)
 	b.ej.mu.Unlock()
 	for _, p := range []req{
-		{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
+		{method: "POST", rpath: "/api/v1/actions", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": "123456"}},
 		{method: "POST", rpath: "/api/v1/scheduledChanges", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano", "when": map[string]any{"type": "once", "date": "2030-01-01", "hour": "03:00"}}, cab: map[string]string{"X-Pin": "123456"}},
 		{method: "POST", rpath: "/api/v1/network/switch/ports/Gi0%2F9/plan?switch=sotano", role: "admin", body: map[string]any{"template": "pc", "fingerprint": "x"}, cab: map[string]string{"X-Pin": "123456"}},
-		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/simulacro?switch=sotano&template=pc", role: "admin"},
+		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/dryRun?switch=sotano&template=pc", role: "admin"},
 	} {
 		if w := b.ask(p); w.Code != 409 || code(w) != "no_write_access" || !strings.Contains(w.Body.String(), "error.switch.no_write_access") {
 			t.Errorf("%s %s: %d %s", p.method, p.rpath, w.Code, w.Body)
@@ -103,12 +103,12 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 	}
 	b.ej.mu.Lock()
 	if len(b.ej.requested) != before {
-		t.Error("llegó al ejecutor:", b.ej.requested[before:])
+		t.Error("it reached the executor:", b.ej.requested[before:])
 	}
 	b.ej.mu.Unlock()
 }
 
-// Con un solo switch, la lista es solo el principal.
+// With a single switch, the list is just the main one.
 func TestWithAOnlySwitchListMainIs(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -119,7 +119,7 @@ func TestWithAOnlySwitchListMainIs(t *testing.T) {
 	}
 }
 
-// Dónde está una MAC y los eventos de puerto de otro switch: con su nombre y su clave; el puerto, tal cual.
+// Where a MAC is and the port events of another switch: with its name and key; the port, as it is.
 func TestOtherSwitchInWhereAndInEvents(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -139,16 +139,16 @@ func TestOtherSwitchInWhereAndInEvents(t *testing.T) {
 		Data []struct {
 			Type, Object string
 			Switch       *string
-			A            *string
+			To           *string
 		}
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/network/eventos", role: "viewer"}, &ev)
+	b.good(req{method: "GET", rpath: "/api/v1/network/events", role: "viewer"}, &ev)
 	var port, mac bool
 	for _, e := range ev.Data {
 		if e.Type == "port" && e.Object == "Gi0/9" && e.Switch != nil && *e.Switch == "sotano" {
 			port = true
 		}
-		if e.Type == "new_mac" && e.Object == newOne && e.A != nil && *e.A == "sotano Gi0/9" {
+		if e.Type == "new_mac" && e.Object == newOne && e.To != nil && *e.To == "sotano Gi0/9" {
 			mac = true
 		}
 	}
@@ -157,7 +157,7 @@ func TestOtherSwitchInWhereAndInEvents(t *testing.T) {
 	}
 }
 
-// Otro switch al que el ejecutor escribe (tanda B): sus acciones, sus protegidos (con el enlace) y la acción va a él.
+// Another switch the executor writes to (batch B): its actions, its protected ports (with the link), and the action goes to it.
 func TestOtherSwitchWithWrite(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -175,16 +175,16 @@ func TestOtherSwitchWithWrite(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 	var disp []struct {
-		Port      *string
-		Actions   []string
-		NotReason *string
-		Texts     map[string]struct {
+		Port    *string
+		Actions []string
+		WhyNot  *string
+		Texts   map[string]struct {
 			Key  string
 			Data map[string]string
 		}
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/acciones?switch=sotano", role: "admin"}, &disp)
-	if len(disp) != 3 || disp[1].Port == nil || *disp[1].Port != "Gi0/9" || !slices.Equal(disp[1].Actions, []string{"off"}) || disp[1].NotReason != nil ||
+	b.good(req{method: "GET", rpath: "/api/v1/actions?switch=sotano", role: "admin"}, &disp)
+	if len(disp) != 3 || disp[1].Port == nil || *disp[1].Port != "Gi0/9" || !slices.Equal(disp[1].Actions, []string{"off"}) || disp[1].WhyNot != nil ||
 		disp[2].Texts["warning"].Key != "action.protected.switch_link" || disp[2].Texts["warning"].Data["name"] != "main.home" {
 		t.Fatalf("%+v", disp)
 	}
@@ -195,23 +195,23 @@ func TestOtherSwitchWithWrite(t *testing.T) {
 		}
 	}
 	b.good(req{method: "GET", rpath: "/api/v1/network/switch?switch=sotano", role: "viewer"}, &sw)
-	if sw.Ports[1].Port != "Gi0/24" || sw.Ports[1].Protected == nil || sw.Ports[1].Protected.Warning != "Enlace con principal.casa" {
+	if sw.Ports[1].Port != "Gi0/24" || sw.Ports[1].Protected == nil || sw.Ports[1].Protected.Warning != "Link to main.home" {
 		t.Fatalf("%+v", sw)
 	}
 	var e struct{ Id, Switch, Port string }
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/acciones", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": pin}}); w.Code != 202 {
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/actions", role: "admin", body: map[string]any{"action": "off", "port": "Gi0/9", "switch": "sotano"}, cab: map[string]string{"X-Pin": pin}}); w.Code != 202 {
 		t.Fatal(w.Code, w.Body)
 	} else if json.Unmarshal(w.Body.Bytes(), &e); e.Switch != "sotano" || e.Port != "Gi0/9" {
 		t.Fatal(w.Body)
 	}
 	var x struct{ Switch, Port string }
-	b.good(req{method: "GET", rpath: "/api/v1/acciones/" + e.Id, role: "admin"}, &x)
+	b.good(req{method: "GET", rpath: "/api/v1/actions/" + e.Id, role: "admin"}, &x)
 	if x.Switch != "sotano" || x.Port != "Gi0/9" {
 		t.Errorf("%+v", x)
 	}
 }
 
-// Planes y simulacros todavía solo en el principal: en otro switch con escritura se niegan y nada va al ejecutor.
+// Plans and dry runs are still only on the main switch: on another writable switch they are refused and nothing goes to the executor.
 func TestOtherSwitchOnlyActions(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -225,7 +225,7 @@ func TestOtherSwitchOnlyActions(t *testing.T) {
 	b.ej.mu.Unlock()
 	for _, p := range []req{
 		{method: "POST", rpath: "/api/v1/network/switch/ports/Gi0%2F9/plan?switch=sotano", role: "admin", body: map[string]any{"template": "pc", "fingerprint": "x"}, cab: map[string]string{"X-Pin": pin}},
-		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/simulacro?switch=sotano&template=pc", role: "admin"},
+		{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/dryRun?switch=sotano&template=pc", role: "admin"},
 	} {
 		if w := b.ask(p); w.Code != 409 || code(w) != "actions_only" {
 			t.Errorf("%s %s: %d %s", p.method, p.rpath, w.Code, w.Body)
@@ -234,13 +234,13 @@ func TestOtherSwitchOnlyActions(t *testing.T) {
 	b.ej.mu.Lock()
 	for _, x := range b.ej.requested[before:] {
 		if strings.HasPrefix(x, "POST") {
-			t.Error("llegó al ejecutor:", x)
+			t.Error("it reached the executor:", x)
 		}
 	}
 	b.ej.mu.Unlock()
 }
 
-// Un cambio programado en otro switch con escritura: el permiso lleva su clave, y la programada también.
+// A scheduled change on another writable switch: the permission carries its key, and so does the scheduled change.
 func TestOtherSwitchScheduled(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -259,7 +259,7 @@ func TestOtherSwitchScheduled(t *testing.T) {
 	ok := slices.ContainsFunc(b.ej.permissions, func(p orders.Permission) bool { return p.Switch == "sotano" && p.Port == "Gi0/9" })
 	b.ej.mu.Unlock()
 	if !ok {
-		t.Error("el permiso no llevó su switch")
+		t.Error("the permission didn't carry its switch")
 	}
 	var l struct {
 		Data []struct{ Switch, Port string }
@@ -270,7 +270,7 @@ func TestOtherSwitchScheduled(t *testing.T) {
 	}
 }
 
-// B19: el simulacro de una programada mira las acciones del switch que se pidió, no las del principal.
+// B19: the dry run of a scheduled change looks at the actions of the switch asked for, not the main one's.
 func TestSimulateScheduledInOtherSwitch(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -280,10 +280,10 @@ func TestSimulateScheduledInOtherSwitch(t *testing.T) {
 	b.batch("sw-sotano", reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", State: "up"}, {Port: "Gi0/24", State: "up"}}}, 0)
 	b.s.Actions.Refresh()
 	var r struct {
-		Warning, NotReason *string
+		Warning, WhyNot *string
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/scheduledChanges/simular?switch=sotano&port=Gi0/24&hour=04:00&action=off&type=weekly&days=monday", role: "admin"}, &r)
-	if r.Warning == nil || *r.Warning != "Enlace con principal.casa" || r.NotReason == nil {
+	b.good(req{method: "GET", rpath: "/api/v1/scheduledChanges/simulate?switch=sotano&port=Gi0/24&hour=04:00&action=off&type=weekly&days=monday", role: "admin"}, &r)
+	if r.Warning == nil || *r.Warning != "Link to main.home" || r.WhyNot == nil {
 		t.Fatalf("%+v", r)
 	}
 }

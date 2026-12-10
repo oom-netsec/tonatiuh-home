@@ -1,5 +1,5 @@
-// Package fondo sanea la imagen de fondo de un piso (0.2): la reconoce por su contenido (PNG, JPEG o SVG), le quita los metadatos y,
-// a un SVG, todo lo que pueda ejecutar o cargar algo de fuera. Lo que sale es lo único que se guarda y se sirve.
+// Package background sanitizes a floor's background image (0.2): it recognizes it by its content (PNG, JPEG or SVG), strips its metadata
+// and, from an SVG, everything that could run or load something from outside. What comes out is the only thing stored and served.
 package background
 
 import (
@@ -18,11 +18,11 @@ import (
 
 const (
 	Max       = 2 << 20  // bytes: 2 MB
-	maxPixels = 16 << 20 // una imagen chica que se descomprime en gigas no pasa (el núcleo tiene 192 MB)
-	maxMemory = 64 << 20 // bytes ya decodificada: ancho × alto × bytes por pixel
+	maxPixels = 16 << 20 // a small image that decompresses into gigabytes does not pass (the core has 192 MB)
+	maxMemory = 64 << 20 // bytes once decoded: width × height × bytes per pixel
 )
 
-// bytesPorPixel de lo que va a asignar image.Decode para ese modelo de color; lo desconocido, como el más caro.
+// bytesByPixel is what image.Decode will allocate for that color model; an unknown one counts as the most expensive.
 func bytesByPixel(m color.Model) int {
 	switch m {
 	case color.GrayModel, color.AlphaModel:
@@ -41,19 +41,19 @@ func bytesByPixel(m color.Model) int {
 }
 
 var (
-	ErrLarge      = errors.New("pasa de 2 MB")
-	ErrType       = errors.New("solo PNG, JPEG o SVG")
-	ErrUnreadable = errors.New("no se entiende")
+	ErrLarge      = errors.New("over 2 MB")
+	ErrType       = errors.New("only PNG, JPEG or SVG")
+	ErrUnreadable = errors.New("unreadable")
 )
 
-// Imagen saneada: su tipo, sus bytes limpios y sus medidas en píxeles (nulas en un SVG sin medidas).
+// Image is a sanitized image: its type, its clean bytes and its size in pixels (nil for an SVG without a size).
 type Image struct {
 	Type          string
 	Data          []byte
 	Width, Height *int
 }
 
-// Sanear lo que subió el usuario.
+// Sanitize sanitizes what the user uploaded.
 func Sanitize(d []byte) (Image, error) {
 	if len(d) > Max {
 		return Image{}, ErrLarge
@@ -69,7 +69,7 @@ func Sanitize(d []byte) (Image, error) {
 	return Image{}, ErrType
 }
 
-// recodificar decodifica y vuelve a codificar: lo que no son pixeles (EXIF, XMP, comentarios, trozos de texto) no sobrevive.
+// reencode decodes and encodes again: whatever is not pixels (EXIF, XMP, comments, text chunks) does not survive.
 func reencode(d []byte, typ string) (Image, error) {
 	c, _, err := image.DecodeConfig(bytes.NewReader(d))
 	if err != nil || c.Width <= 0 || c.Height <= 0 || c.Width*c.Height > maxPixels || c.Width*c.Height*bytesByPixel(c.ColorModel) > maxMemory {
@@ -96,7 +96,7 @@ func isSVG(d []byte) bool {
 	return strings.HasPrefix(t, "<?xml") || strings.HasPrefix(t, "<svg") || strings.HasPrefix(t, "<!--")
 }
 
-// Lo único que queda de un SVG: dibujo y texto. Sin script, style, foreignObject, image, use, a, animaciones ni enlaces de ningún tipo.
+// The only things kept from an SVG: drawing and text. No script, style, foreignObject, image, use, a, animations or links of any kind.
 var (
 	items = map[string]bool{"svg": true, "g": true, "path": true, "rect": true, "circle": true, "ellipse": true, "line": true, "polyline": true,
 		"polygon": true, "text": true, "tspan": true, "title": true, "desc": true, "defs": true, "lineargradient": true, "radialgradient": true, "stop": true}
@@ -109,7 +109,7 @@ var (
 	measure   = regexp.MustCompile(`^\s*(\d{1,6})(?:\.\d+)?\s*(?:px)?\s*$`)
 )
 
-// sanearSVG relee el XML y escribe solo lo permitido. Un DOCTYPE (entidades) o un XML que no cierra: ilegible.
+// sanitizeSVG rereads the XML and writes only what is allowed. A DOCTYPE (entities) or XML that does not close: unreadable.
 func sanitizeSVG(d []byte) (Image, error) {
 	if bytes.Contains(bytes.ToUpper(d), []byte("<!DOCTYPE")) || bytes.Contains(bytes.ToUpper(d), []byte("<!ENTITY")) {
 		return Image{}, ErrUnreadable
@@ -119,8 +119,8 @@ func sanitizeSVG(d []byte) (Image, error) {
 	var b bytes.Buffer
 	w := xml.NewEncoder(&b)
 	r := Image{Type: "image/svg+xml"}
-	skip, root := 0, false // saltar: profundidad dentro de algo que se tira entero
-	var stack []bool       // por elemento abierto: true si se escribió, false si se desenvolvió (su contenido se queda)
+	skip, root := 0, false // skip: depth inside something dropped whole
+	var stack []bool       // per open element: true if written, false if unwrapped (its content stays)
 	for {
 		t, err := x.Token()
 		if err == io.EOF {
@@ -136,7 +136,7 @@ func sanitizeSVG(d []byte) (Image, error) {
 			case skip > 0, !root && n != "svg":
 				skip++
 				continue
-			case n == "a": // un enlace se desenvuelve: su texto se queda, el enlace no
+			case n == "a": // a link is unwrapped: its text stays, the link does not
 				stack = append(stack, false)
 				continue
 			case !items[n]:
@@ -190,7 +190,7 @@ func sanitizeSVG(d []byte) (Image, error) {
 					return Image{}, ErrUnreadable
 				}
 			}
-		} // comentarios, instrucciones de proceso y directivas no se copian
+		} // comments, processing instructions and directives are not copied
 	}
 	if !root || len(stack) != 0 {
 		return Image{}, ErrUnreadable

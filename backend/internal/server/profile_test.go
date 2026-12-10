@@ -17,7 +17,7 @@ const (
 	reservedNote   = "nota muy reservada"
 )
 
-// conFicha pone la de un equipo y devuelve su id y su MAC.
+// withToken sets a device's profile and returns its id and its MAC.
 func (b *bench) withToken() (id string) {
 	b.t.Helper()
 	ids := b.fill()
@@ -32,7 +32,7 @@ func (b *bench) withToken() (id string) {
 	return id
 }
 
-// Serie y documentos: en ninguna lectura del lector ni de la pared; y la pared, nada de la ficha.
+// Serial and documents: in no read of the viewer or the wall; and the wall gets nothing of the profile.
 func TestReservedNotExits(t *testing.T) {
 	b := newBench(t)
 	id := b.withToken()
@@ -52,7 +52,7 @@ func TestReservedNotExits(t *testing.T) {
 			for _, r := range reserved {
 				if strings.Contains(w.Body.String(), r) {
 					if role != "admin" {
-						t.Errorf("%s a %s: salió %s", o.id, role, r)
+						t.Errorf("%s to %s: %s came out", o.id, role, r)
 					}
 					left++
 				}
@@ -60,7 +60,7 @@ func TestReservedNotExits(t *testing.T) {
 			for _, r := range []string{"VERSION-ESCRITA", "ETIQUETA-RARA", "2025-03-01", "VERSION-LEIDA"} {
 				if strings.Contains(w.Body.String(), r) {
 					if role == "wall" {
-						t.Errorf("%s a la pared: %s", o.id, r)
+						t.Errorf("%s to the wall: %s", o.id, r)
 					}
 					left++
 				}
@@ -68,15 +68,15 @@ func TestReservedNotExits(t *testing.T) {
 		}
 	}
 	if left < 20 {
-		t.Error("el admin sí lo ve", left)
+		t.Error("the admin does see it", left)
 	}
-	for _, rpath := range []string{"/devices/" + id + "/revisiones", "/operations/auditLog", "/operations/timeline?type=version", "/devices/" + id + "/versiones", "/devices?q=" + "serie-reservada"} {
+	for _, rpath := range []string{"/devices/" + id + "/revisions", "/operations/auditLog", "/operations/timeline?type=version", "/devices/" + id + "/versions", "/devices?q=" + "serie-reservada"} {
 		a, l := b.ask(req{method: "GET", rpath: "/api/v1" + rpath, role: "admin"}).Body.String(), b.ask(req{method: "GET", rpath: "/api/v1" + rpath, role: "viewer"}).Body.String()
 		if !strings.Contains(a, "SERIE-RESERVADA") || strings.Contains(l, "SERIE-RESERVADA") || strings.Contains(l, reservedNote) {
-			t.Errorf("%s\nadmin %.400s\nlector %.400s", rpath, a, l)
+			t.Errorf("%s\nadmin %.400s\nviewer %.400s", rpath, a, l)
 		}
 	}
-	// buscar por la serie tampoco la delata
+	// searching by the serial doesn't give it away either
 	var r struct{ Data []api.Device }
 	b.good(req{method: "GET", rpath: "/api/v1/devices?q=reservada", role: "viewer"}, &r)
 	if len(r.Data) != 0 {
@@ -86,16 +86,16 @@ func TestReservedNotExits(t *testing.T) {
 	if len(r.Data) != 1 {
 		t.Error(r.Data)
 	}
-	// la pared tampoco encuentra por etiqueta: sería saberla (mutación ficha.go); el lector sí
+	// the wall doesn't find by label either: that would be knowing it (mutation of profile.go); the viewer does
 	for role, n := range map[string]int{"wall": 0, "viewer": 1} {
 		b.good(req{method: "GET", rpath: "/api/v1/devices?q=etiqueta-rara", role: role}, &r)
 		if len(r.Data) != n {
 			t.Error(role, r.Data)
 		}
 	}
-	// lo demás de un asiento se queda
+	// the rest of an audit entry stays
 	if l := b.ask(req{method: "GET", rpath: "/api/v1/operations/auditLog", role: "viewer"}).Body.String(); !strings.Contains(l, `softwareVersion`) {
-		t.Error("quitó de más")
+		t.Error("removed too much")
 	}
 }
 
@@ -127,10 +127,10 @@ func TestLabelsAndFilter(t *testing.T) {
 		}
 	}
 	if n := count("wall", "sala"); n != 0 {
-		t.Error("a la pared no se le dice qué etiquetas hay", n)
+		t.Error("the wall isn't told which labels exist", n)
 	}
 	if w := b.ask(req{method: "PATCH", rpath: "/api/v1/devices/" + id, role: "admin", body: map[string]any{"revision": 2, "changes": map[string]any{"name": "DVR", "type": "dvr", "softwareReading": nil}}}); w.Code != 400 {
-		t.Error("lo leído no se escribe", w.Code)
+		t.Error("what is read isn't written", w.Code)
 	}
 	if w := b.ask(req{method: "PATCH", rpath: "/api/v1/devices/" + id, role: "admin", body: map[string]any{"revision": 2, "changes": map[string]any{"name": "DVR", "type": "dvr", "purchase": "2026-13-01"}}}); w.Code != 400 {
 		t.Error(w.Code)
@@ -144,7 +144,7 @@ func TestVersionsByApi(t *testing.T) {
 	view := func() {
 		t.Helper()
 		v = api.Versions{}
-		b.get("versions", "/devices/"+id+"/versiones", &v)
+		b.get("versions", "/devices/"+id+"/versions", &v)
 	}
 	view()
 	if v.UnreadReason == nil || (*v.Texts)["unreadReason"].Key != "version.unreadable" || v.Written.Version == nil || v.Written.Version.Who != "admin" || v.Written.Os != nil || v.Written.Serial != nil {
@@ -157,13 +157,13 @@ func TestVersionsByApi(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// llega con la lectura del switch y se casa por dirección, no por ser «el switch»
+	// it comes with the switch's reading and is matched by address, not by being «the switch»
 	base := func(view string, ago time.Duration) reading.SwitchData {
 		k := 1
 		return reading.SwitchData{Ports: []reading.Port{{Port: "Gi0/9", N: 9, State: "up", Mbps: 100, VLAN: &k, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}}}, ARP: map[string]string{mac(9): "192.0.2.10"},
 			Versions: []reading.Version{{IP: "192.0.2.10", SO: "Sistema", Version: view, Source: "snmp", Read: b.now().Add(-ago)}, {IP: "192.0.2.222", Version: "9", Source: "snmp", Read: b.now()}}}
 	}
-	b.passes(2 * time.Minute) // lo leído es de después del alta
+	b.passes(2 * time.Minute) // what is read is from after the enrollment
 	reads(40*time.Second, base("1.0", 40*time.Second))
 	reads(20*time.Second, base("1.1", 20*time.Second))
 	view()
@@ -173,7 +173,7 @@ func TestVersionsByApi(t *testing.T) {
 	var e api.Device
 	b.get("device", "/devices/"+id, &e)
 	if e.SoftwareReading == nil || *e.SoftwareReading.Version != "1.1" || *e.SoftwareVersion != "VERSION-ESCRITA" || e.SoftwareReading.Serial != nil {
-		t.Errorf("lo leído y lo escrito no se mezclan: %+v", e.SoftwareReading)
+		t.Errorf("what is read and what is written don't mix: %+v", e.SoftwareReading)
 	}
 	var l struct{ Data []api.TimelineChange }
 	b.get("timeline", "/operations/timeline?type=version", &l)
@@ -181,9 +181,9 @@ func TestVersionsByApi(t *testing.T) {
 		t.Errorf("%+v", l.Data)
 	}
 	for i := range 60 {
-		b.passes(5 * time.Hour) // sin llegar al tope del día
+		b.passes(5 * time.Hour) // without reaching the day's limit
 		for _, r := range []string{"admin", "viewer"} {
-			b.ask(req{method: "GET", rpath: "/api/v1/sesion", role: r}) // que la sesión siga viva
+			b.ask(req{method: "GET", rpath: "/api/v1/session", role: r}) // keep the session alive
 		}
 		b.s.Software.Receive(t.Context(), []reading.Version{{IP: "192.0.2.10", Version: fmt.Sprint("2.", i), Source: "snmp", Read: b.now()}})
 	}
@@ -191,23 +191,23 @@ func TestVersionsByApi(t *testing.T) {
 	if len(v.Data) != 50 || v.Next == nil {
 		t.Fatal(len(v.Data))
 	}
-	b.get("versions", "/devices/"+id+"/versiones?cursor="+*v.Next, &v)
+	b.get("versions", "/devices/"+id+"/versions?cursor="+*v.Next, &v)
 	if len(v.Data) != 11 || v.Next != nil {
 		t.Error(len(v.Data), v.Next)
 	}
-	// dos equipos con esa dirección: de nadie
+	// two devices with that address: nobody's
 	var other api.Device
 	if w := b.ask(req{method: "POST", rpath: "/api/v1/devices", role: "admin", body: map[string]any{"name": "Otro", "type": "tv", "interfaces": []any{map[string]any{"mac": mac(60), "ipMode": "fixed", "expectedIp": "192.0.2.10"}}}}); w.Code == 201 {
 		_ = json.Unmarshal(w.Body.Bytes(), &other)
 		if e, there := b.s.Match(reading.Version{IP: "192.0.2.10", Read: b.now()}); there {
-			t.Error("se atribuyó a", e)
+			t.Error("it was attributed to", e)
 		}
 	} else {
 		t.Error(w.Code, w.Body)
 	}
 }
 
-// Se reemplaza un equipo y el nuevo hereda su IP: lo que dijo el viejo no es historia del nuevo.
+// A device is replaced and the new one inherits its IP: what the old one said is not the new one's history.
 func TestVersionAfterReplacement(t *testing.T) {
 	b := newBench(t)
 	id := b.withToken() // DVR, mac(9), 192.0.2.10
@@ -230,20 +230,20 @@ func TestVersionAfterReplacement(t *testing.T) {
 	var n api.Device
 	b.good(req{method: "POST", rpath: "/api/v1/devices/replacement", role: "admin", body: map[string]any{"old": id, "mac": mac(40)}}, &n)
 	b.passes(time.Second)
-	batch(mac(40), reading.Version{IP: "192.0.2.10", Version: "1.0", Source: "snmp", Read: old}) // la misma lectura de antes, guardada en el recolector
+	batch(mac(40), reading.Version{IP: "192.0.2.10", Version: "1.0", Source: "snmp", Read: old}) // the same reading from before, kept in the collector
 	if x := b.s.Software.From(n.Id.String()); x != nil {
-		t.Fatalf("una lectura de antes del alta es del viejo: %+v", x)
+		t.Fatalf("a reading from before the enrollment belongs to the old one: %+v", x)
 	}
 	batch(mac(40), reading.Version{IP: "192.0.2.10", Version: "2.0", Source: "snmp", Read: b.now()})
 	if x := b.s.Software.From(n.Id.String()); x == nil || x.Now["version"] != "2.0" || len(x.Changes) != 0 {
-		t.Fatalf("la primera vez no es un cambio: %+v", x)
+		t.Fatalf("the first time is not a change: %+v", x)
 	}
 	if x := b.s.Software.From(id); x.Now["version"] != "1.0" || len(x.Changes) != 0 {
-		t.Fatalf("al viejo no se le cambia nada: %+v", x)
+		t.Fatalf("nothing changes for the old one: %+v", x)
 	}
 }
 
-// La IP esperada es de uno, pero la ARP dice que ahí está otro: manda la MAC.
+// The expected IP is one device's, but the ARP says another is there: the MAC wins.
 func TestVersionByMac(t *testing.T) {
 	b := newBench(t)
 	id := b.withToken()

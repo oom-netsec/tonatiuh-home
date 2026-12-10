@@ -6,13 +6,13 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Bloquear en el Wi-Fi (contrato/bloqueos.yaml).
+// Blocking on the Wi-Fi (contract/blocks.yaml).
 const (
 	BlockClient = "block"
 	Unblock     = "unblock"
 )
 
-// Estados del controlador.
+// States of the controller.
 const (
 	NotConfiguredWifi = "not_configured"
 	ReadyWifi         = "ready"
@@ -23,21 +23,21 @@ const (
 	UnreadableWifi    = "unreadable"
 )
 
-// Cómo quedó, leído de la lista del controlador.
+// How it ended, read from the controller's list.
 const (
 	StayedBlocked      = "blocked"
 	StayedFree         = "free"
 	StayedUnknownKnows = "unknown"
 )
 
-// De qué es un renglón de la lista.
+// What a row of the list comes from.
 const (
 	HandToWifi     = "manual"
 	ControllerWifi = "from_controller"
 	NotKnowsWifi   = "unknown"
 )
 
-// Bloqueo que se pide. ID lo pone el núcleo.
+// Block asked for. The core sets ID.
 type Block struct {
 	ID        string `json:"id"`
 	Action    string `json:"action"`
@@ -47,7 +47,7 @@ type Block struct {
 	Confirmed bool   `json:"confirmed"`
 }
 
-// Marca con que queda en el controlador: del final del id, que es lo que no se repite.
+// Brand it is tagged with on the controller: from the end of the id, the part that does not repeat.
 func Brand(id string) string {
 	if len(id) < 8 {
 		return ""
@@ -55,7 +55,7 @@ func Brand(id string) string {
 	return "Tonatiuh-" + id[len(id)-8:]
 }
 
-// CambioWifi es cómo va uno.
+// WifiChange is how one is going.
 type WifiChange struct {
 	ID       string      `json:"id"`
 	Action   string      `json:"action"`
@@ -69,31 +69,31 @@ type WifiChange struct {
 	Start    time.Time   `json:"start"`
 	End      *time.Time  `json:"end"`
 	LastsS   int         `json:"durationS,omitempty"`
-	Raw      string      `json:"raw,omitempty"` // lo que pasó, con direcciones: solo para la bitácora
+	Raw      string      `json:"raw,omitempty"` // what happened, with addresses: for the audit log only
 }
 
-// Excluido de la lista del controlador.
+// Excluded from the controller's list.
 type Excluded struct {
 	MAC   string `json:"mac"`
 	Type  string `json:"type"`
 	Brand string `json:"brand"`
 }
 
-// Intocable: nunca se bloquea.
+// Untouchable: never blocked.
 type Untouchable struct {
 	MAC  string `json:"mac"`
-	Name string `json:"name,omitempty"` // opcional: Release no lo escribe
+	Name string `json:"name,omitempty"` // optional: Release does not write it
 	Why  string `json:"why"`
 }
 
-// Wifi es lo que se sabe del controlador. Nulo = no se sabe.
+// Wifi is what is known about the controller. Nil = unknown.
 type Wifi struct {
 	State        string         `json:"state"`
 	Missing      []string       `json:"missing"`
 	Read         *time.Time     `json:"read"`
 	Excluded     *[]Excluded    `json:"excluded"`
 	Untouchables *[]Untouchable `json:"untouchables"`
-	NotReason    string         `json:"whyNot"` // por qué la lista de intocables no sirve
+	NotReason    string         `json:"whyNot"` // why the untouchables list is not usable
 	Max          int            `json:"max"`
 	Remain       *int           `json:"remain"`
 	Free         *time.Time     `json:"free"`

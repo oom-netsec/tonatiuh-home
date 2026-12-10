@@ -21,7 +21,7 @@ import (
 	"tonatiuh/backend/internal/signing"
 )
 
-// De la petición firmada del núcleo a la impresora simulada.
+// From the core's signed request to the simulated printer.
 func TestLightOfPrinter3d(t *testing.T) {
 	result := "success"
 	b := &fakebroker.Broker{OnPublish: func(c net.Conn, _, d string) {
@@ -56,11 +56,11 @@ func TestLightOfPrinter3d(t *testing.T) {
 		return fault.From(signing.NewClient(socket, k).Request(context.Background(), "POST", "/light", orders.Light{On: true}, nil))
 	}
 	if f := ask(key); f == nil || f.HTTP != 503 || f.Code != "bambu" {
-		t.Fatal("sin configurar", f)
+		t.Fatal("not configured", f)
 	}
 	light.Account = &bambu.Account{Server: l.Addr().String(), UID: "1", Serial: "SERIEDEPRUEBA01", ClientID: "x", Token: "ficha-secreta", TLS: s.Client().Transport.(*http.Transport).TLSClientConfig.Clone()}
 	if f := ask(signing.Key(strings.Repeat("z", 32))); f == nil || f.HTTP != 401 {
-		t.Fatal("sin firma del núcleo", f)
+		t.Fatal("without the core's signature", f)
 	}
 	if f := ask(key); f != nil {
 		t.Fatal(f)
@@ -76,13 +76,13 @@ func TestLightOfPrinter3d(t *testing.T) {
 	light.mu.Unlock()
 	b.View(func() { b.Code = 5 })
 	for range 3 {
-		if f := ask(key); f == nil || f.HTTP != 503 || !strings.Contains(f.Message, "Vuelve a vincular") || strings.Contains(f.Message, "secreta") {
+		if f := ask(key); f == nil || f.HTTP != 503 || !strings.Contains(f.Message, "Link the printer again") || strings.Contains(f.Message, "secreta") {
 			t.Fatal(f)
 		}
 	}
 	b.View(func() {
 		if b.Connections != 3 {
-			t.Error("reintentó un rechazo:", b.Connections)
+			t.Error("retried a rejection:", b.Connections)
 		}
 	})
 	if strings.Contains(reg.String(), "secreta") || strings.Contains(reg.String(), "SERIEDE") {

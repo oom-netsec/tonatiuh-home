@@ -8,7 +8,7 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Los demás switches con escritura se respaldan como el principal: con su clave, por el ejecutor, y su configuración se lee igual.
+// The other switches with write access are backed up like the main one: with their key, through the executor, and their configuration is read the same way.
 func TestOtherSwitchBacks_up(t *testing.T) {
 	x := newer(t)
 	var requests []string
@@ -29,7 +29,7 @@ func TestOtherSwitchBacks_up(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 	r, _, err := x.r.Take(ctx, "sotano", "button", "jefe", "192.0.2.9")
-	if err != nil || r.Type != "text" || !slices.Contains(requests, "sotano corriendo") {
+	if err != nil || r.Type != "text" || !slices.Contains(requests, "sotano running") {
 		t.Fatal(r, err, requests)
 	}
 	c, err := x.r.Config(ctx, "sotano", false, "")
@@ -37,11 +37,11 @@ func TestOtherSwitchBacks_up(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, _, err := x.r.Take(ctx, "bodega", "button", "jefe", "192.0.2.9"); code(err) != 404 {
-		t.Error("uno que no está no se respalda:", err)
+		t.Error("one that isn't there is not backed up:", err)
 	}
 }
 
-// Una clave de switch no puede chocar con un equipo de respaldos.
+// A switch key cannot collide with a backup device.
 func TestReservedKeys(t *testing.T) {
 	for _, e := range Devices {
 		if reading.OtherSwitchKey(e.ID) {

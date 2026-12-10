@@ -1,5 +1,5 @@
-// Package informes arma lo que se ve en Operación a partir del historial: salud, incidentes, presencia, estadísticas, Proveedor,
-// energía, expediente y la máquina del tiempo. Solo lee.
+// Package reports builds what Operations shows from the history: health, incidents, presence, statistics, Provider,
+// power, the device record and the time machine. It only reads.
 package reports
 
 import (
@@ -10,13 +10,13 @@ import (
 	"tonatiuh/backend/internal/series"
 )
 
-// Base de todo informe: historial, inventario, zona horaria y la hora.
+// Base is what every report starts from: history, inventory, time zone and the current time.
 type Base struct {
 	S        *series.Series
 	Inv      *inventory.Snapshot
 	Timezone *time.Location
 	Today    time.Time
-	// PuertoTplink: el del switch donde cuelga el TP-Link, deducido; vacío: no se sabe
+	// TplinkPort is the switch port the TP-Link hangs from, deduced; empty: unknown
 	TplinkPort string
 }
 
@@ -38,7 +38,7 @@ func idOf(e *inventory.Device) *string {
 	return &e.ID
 }
 
-// medianoche local de una fecha y la siguiente (los días de cambio de hora no duran 24 h).
+// day returns the local midnight of a date and the next one (days with a clock change do not last 24 h).
 func (b Base) day(t time.Time) (ini, end int64) {
 	a, m, d := t.In(b.Timezone).Date()
 	return time.Date(a, m, d, 0, 0, 0, 0, b.Timezone).Unix(), time.Date(a, m, d+1, 0, 0, 0, 0, b.Timezone).Unix()

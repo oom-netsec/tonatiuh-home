@@ -12,7 +12,7 @@ import (
 	"tonatiuh/backend/internal/orders"
 )
 
-// Lo que deja operar.sh ewc (release/pi/ewc.py), tal cual: json.dumps(indent=1) con un salto al final, y usuario y huella con el suyo.
+// What operar.sh ewc (release/pi/ewc.py) leaves, as is: json.dumps(indent=1) with a trailing newline, and user and fingerprint in their own files.
 const releaseUntouchables = `[
  {
   "mac": "00:00:5e:00:53:01",
@@ -30,7 +30,7 @@ func TestFormatOfRelease(t *testing.T) {
 	if err := os.WriteFile(w.c.Untouchables(), []byte(releaseUntouchables), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []string{"ewc_ed25519.anterior", "ewc_ed25519.apagada-20261201T000000Z", "ewc_host.anterior"} { // lo que Release deja al lado
+	for _, n := range []string{"ewc_ed25519.anterior", "ewc_ed25519.apagada-20261201T000000Z", "ewc_host.anterior"} { // what Release leaves next to it
 		if err := os.WriteFile(filepath.Join(w.c.Folder, n), []byte("basura"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -45,19 +45,19 @@ func TestFormatOfRelease(t *testing.T) {
 	if c, err := w.asks("block", tablet); err != nil || c.Phase != orders.Done {
 		t.Fatal(err, c)
 	}
-	// usuario y huella salen de sus archivos, de verdad
+	// user and fingerprint really come from their files
 	if err := os.WriteFile(filepath.Join(w.c.Folder, "ewc_user"), []byte("otro-usuario\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	w.e.Con(func(e *fakeewc.Controller) { e.User = "tonatiuh-wifi" })
 	if c, err := w.asks("unblock", tablet); err != nil || c.Phase != orders.Failed || c.Texts["detail"].Key != "error.controller.key" {
-		t.Error("entró con otro usuario", err, c)
+		t.Error("logged in with another user", err, c)
 	}
 	fakeewc.Write(t, w.c.Folder, "ewc_user", "tonatiuh-wifi\n")
 	fakeewc.Write(t, w.c.Folder, "ewc_host", "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n")
 	w.passes(2 * 60e9)
 	if v := w.b.View(context.Background(), true); v.State != "fingerprint" {
-		t.Errorf("la huella sale de ewc_host: %+v", v)
+		t.Errorf("the fingerprint comes from ewc_host: %+v", v)
 	}
 	for n, f := range map[string]string{"user": "ewc_user", "fingerprint": "ewc_host", "key": "ewc_ed25519", "untouchables": "ewc_untouchables.json"} {
 		x := filepath.Join(w.c.Folder, f)
@@ -73,7 +73,7 @@ func TestFormatOfRelease(t *testing.T) {
 	}
 }
 
-// Solo IP_EWC:22: el ejecutor no se conecta a cualquier puerto.
+// Only IP_EWC:22: the executor does not connect to just any port.
 func TestOnlyPort22(t *testing.T) {
 	for d, good := range map[string]bool{"192.168.1.2:22": true, "10.0.0.2:22": true, "192.168.1.2:2222": false, "192.168.1.2:80": false, "8.8.8.8:22": false, "ewc.local:22": false, "192.168.1.2": false, "[fd00::2]:22": false, "": false} {
 		f := (controller.Config{Address: d}).Missing()

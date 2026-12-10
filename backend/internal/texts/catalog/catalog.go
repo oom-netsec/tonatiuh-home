@@ -1,4 +1,5 @@
-// Package catalogo comprueba en las pruebas que cada texto está en contrato/textos/es.yaml y que sus datos cumplen su tipo. Los servicios no lo usan.
+// Package catalog checks in tests that every text is in contract/texts (the keys and data types in es.yaml, the canonical English in
+// en.yaml) and that its data match their types. The services do not use it.
 package catalog
 
 import (
@@ -18,33 +19,43 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Entrada del catálogo: sus datos con tipo y la frase, o {one, other}.
+// Entrance is a catalog entry: its typed data and the English sentence, or {one, other}.
 type Entrance struct {
 	Data map[string]string `yaml:"data"`
 	Text any               `yaml:"text"`
 }
 
-// Leer contrato/textos/es.yaml.
+// Read reads contract/texts: the data types from es.yaml (they live there until phase 2) and the text from en.yaml, the canonical one.
 var Read = sync.OnceValue(func() map[string]Entrance {
-	rpath := "contract/texts/es.yaml" // las pruebas corren en la carpeta de su paquete
+	dir := "contract/texts" // tests run in their package's folder
 	for i := 0; i < 8; i++ {
-		if _, err := os.Stat(rpath); err == nil {
+		if _, err := os.Stat(dir); err == nil {
 			break
 		}
-		rpath = filepath.Join("..", rpath)
+		dir = filepath.Join("..", dir)
 	}
-	d, err := os.ReadFile(rpath)
-	r := map[string]Entrance{}
+	r, en := map[string]Entrance{}, map[string]any{}
+	d, err := os.ReadFile(filepath.Join(dir, "es.yaml"))
 	if err == nil {
 		err = yaml.Unmarshal(d, &r)
+	}
+	if err == nil {
+		d, err = os.ReadFile(filepath.Join(dir, "en.yaml"))
+	}
+	if err == nil {
+		err = yaml.Unmarshal(d, &en)
 	}
 	if err != nil {
 		panic(err)
 	}
+	for k, e := range r {
+		e.Text = en[k]
+		r[k] = e
+	}
 	return r
 })
 
-// Vigilar cada texto que se arme desde ahora; uno malo detiene la prueba.
+// Watch checks every text built from now on; a bad one stops the test.
 func Watch() {
 	texts.Watchman = func(t texts.Text) {
 		if err := Review(t); err != nil {
@@ -56,7 +67,7 @@ func Watch() {
 var shapes = map[string]*regexp.Regexp{"mac": regexp.MustCompile(`^[0-9a-f]{2}(:[0-9a-f]{2}){5}$`), "ip": regexp.MustCompile(`^\d{1,3}(\.\d{1,3}){3}$`),
 	"port": regexp.MustCompile(`^Gi\d+/\d+$`), "field": regexp.MustCompile(`^[\w.-]+$`)}
 
-// Revisar un texto tal como sale en JSON.
+// Review checks a text as it goes out in JSON.
 func Review(t texts.Text) error {
 	d, err := json.Marshal(t)
 	if err != nil {
@@ -71,15 +82,15 @@ func Review(t texts.Text) error {
 	}
 	e, there := Read()[x.Key]
 	if !there {
-		return fmt.Errorf("%s no está en el catálogo", x.Key)
+		return fmt.Errorf("%s is not in the catalog", x.Key)
 	}
 	if len(x.Data) != len(e.Data) {
-		return fmt.Errorf("%s: datos %s, el catálogo pide %v", x.Key, d, e.Data)
+		return fmt.Errorf("%s: data %s, the catalog asks for %v", x.Key, d, e.Data)
 	}
 	for k, typ := range e.Data {
 		v, there := x.Data[k]
 		if !there || !passes(typ, v) {
-			return fmt.Errorf("%s: %s no es %s: %s", x.Key, k, typ, v)
+			return fmt.Errorf("%s: %s is not %s: %s", x.Key, k, typ, v)
 		}
 	}
 	return nil
@@ -124,8 +135,8 @@ func passes(typ string, v json.RawMessage) bool {
 	return ok && typ == "string"
 }
 
-// Dice: el texto, en español, es lo que arma el servidor; así una clave o un dato equivocados se notan. Lo que escribe la interfaz a su modo (duraciones,
-// momentos, pares) vale como venga, y en un plural valen las dos formas: el español de hoy no distingue «1 veces».
+// Says reports whether the English text is what the server builds, so a wrong key or datum shows. What the interface writes its own way
+// (durations, moments, pairs) matches however it comes, and in a plural both forms match: the server's own text does not tell «1 times» apart.
 func Says(es string, l ...texts.Text) bool {
 	var r []string
 	for _, t := range l {
@@ -134,7 +145,7 @@ func Says(es string, l ...texts.Text) bool {
 	return regexp.MustCompile("^" + strings.Join(r, " ") + "$").MatchString(es)
 }
 
-var gap = regexp.MustCompile(`\\\{\w+\\\}`) // ya escapado
+var gap = regexp.MustCompile(`\\\{\w+\\\}`) // already escaped
 
 func pattern(t texts.Text) string {
 	d, _ := json.Marshal(t)
@@ -188,7 +199,7 @@ func value(typ string, v json.RawMessage) string {
 	return regexp.QuoteMeta(strings.Join(l, ", "))
 }
 
-// Mismos: cada campo de los textos dice lo mismo que el campo. «porque.0» y «porque.1» se leen seguidos.
+// Same checks that each field of the texts says the same as the field. «why.0» and «why.1» are read one after the other.
 func Same(t texts.Texts, fields map[string]string) error {
 	for k, es := range fields {
 		l := []texts.Text{}
@@ -203,7 +214,7 @@ func Same(t texts.Texts, fields map[string]string) error {
 			l = append(l, x)
 		}
 		if len(l) == 0 || !Says(es, l...) {
-			return fmt.Errorf("%s: %q y %+v", k, es, l)
+			return fmt.Errorf("%s: %q and %+v", k, es, l)
 		}
 	}
 	return nil

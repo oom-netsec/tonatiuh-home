@@ -7,9 +7,9 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Lo de otro switch se guarda con su clave («<clave> <puerto>») y sus métricas son sw-<clave>.…; lo del principal, igual que siempre.
+// What belongs to another switch is saved with its key («<key> <port>») and its metrics are sw-<key>.…; the main one's, as always.
 func TestMetricsOfOtherSwitch(t *testing.T) {
-	for keyName, unit := range map[string]string{"sw-sotano.cpu": "%", "sw-sotano.temperatura": "°C", "sw-sotano.poe_w": "W", "sw-sotano.Gi0/9.poe_used_w": "W",
+	for keyName, unit := range map[string]string{"sw-sotano.cpu": "%", "sw-sotano.temperature": "°C", "sw-sotano.poe_w": "W", "sw-sotano.Gi0/9.poe_used_w": "W",
 		"sw-sotano.Gi0/9.in": "bit/s", "sw-sotano.Te1/1/1.discards": "packets/h", "sw.Gi0/9.poe_used_w": "W", "sw.Gi0/9.in": "bit/s"} {
 		if u, ok := Unit(keyName); !ok || u != unit {
 			t.Error(keyName, u, ok)
@@ -17,10 +17,10 @@ func TestMetricsOfOtherSwitch(t *testing.T) {
 	}
 	for _, keyName := range []string{"sw-ewc.cpu", "sw-switch.cpu", "sw-Sotano.cpu", "sw-sotano.Gi0/9.otra", "sw-sotano.Gi 0/9.in"} {
 		if _, ok := Unit(keyName); ok {
-			t.Error("no existe:", keyName)
+			t.Error("doesn't exist:", keyName)
 		}
 	}
-	if p, direction, ok := RatePort("sw-sotano.Gi0/9.in"); !ok || p != "sotano Gi0/9" || direction != "entrance" {
+	if p, direction, ok := RatePort("sw-sotano.Gi0/9.in"); !ok || p != "sotano Gi0/9" || direction != "in" {
 		t.Error(p, direction, ok)
 	}
 	s, _, _ := newOne(t)
@@ -38,8 +38,8 @@ func TestMetricsOfOtherSwitch(t *testing.T) {
 	}
 }
 
-// Dos switches, un AP en troncal y el enlace entre ellos: un puerto con vecino CDP/LLDP no ubica MACs, como siempre. Lo de detrás del
-// enlace sale en el puerto de orilla del otro switch; los clientes del AP, solo por el Wi-Fi (aquí no hay lectura del Wi-Fi: no salen).
+// Two switches, an AP on a trunk and the link between them: a port with a CDP/LLDP neighbor doesn't locate MACs, as always. What is behind
+// the link shows up on the other switch's edge port; the AP's clients, only over the Wi-Fi (there's no Wi-Fi reading here: they don't show up).
 func TestTwoSwitchesAApInTrunkAndLink(t *testing.T) {
 	no := func(string) bool { return false }
 	s, _, _ := newOne(t)
@@ -58,6 +58,6 @@ func TestTwoSwitchesAApInTrunkAndLink(t *testing.T) {
 		t.Error(v[pc])
 	}
 	if _, there := v[client]; there {
-		t.Error("el cliente del AP no se ubica por cable:", v[client])
+		t.Error("the AP's client isn't located by cable:", v[client])
 	}
 }

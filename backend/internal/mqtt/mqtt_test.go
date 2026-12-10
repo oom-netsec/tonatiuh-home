@@ -45,7 +45,7 @@ func TestSubscribesAndReads(t *testing.T) {
 			t.Errorf("%s %d", topic, len(d))
 		}
 		if n == 2 {
-			end() // cerrar por contexto
+			end() // close through the context
 		}
 	})
 	if err == nil || n != 2 {

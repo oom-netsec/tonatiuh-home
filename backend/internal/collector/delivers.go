@@ -8,7 +8,7 @@ import (
 	"tonatiuh/backend/internal/signing"
 )
 
-// PorSocket entrega lotes al núcleo.
+// BySocket delivers batches to the core.
 func BySocket(c *signing.Client) func(context.Context, reading.Batch) (reading.Orders, error) {
 	return func(ctx context.Context, l reading.Batch) (o reading.Orders, err error) {
 		err = c.Request(ctx, "POST", "/batches", l, &o)
@@ -16,7 +16,7 @@ func BySocket(c *signing.Client) func(context.Context, reading.Batch) (reading.O
 	}
 }
 
-// rechazado: el núcleo contestó que ese lote no sirve; reintentarlo no cambia nada.
+// rejected: the core answered that the batch is no good; retrying it changes nothing.
 func rejected(err error) bool {
 	f := fault.From(err)
 	return f != nil && f.HTTP == 400

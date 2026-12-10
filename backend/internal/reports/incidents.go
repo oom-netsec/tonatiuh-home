@@ -17,15 +17,15 @@ import (
 )
 
 const (
-	mergeS     = 900 // caídas a menos de 15 min son el mismo incidente
-	marginS    = 180 // qué tan cerca de la caída cuenta lo demás
-	lightFixed = 3   // equipos fijos que se van a la vez
+	mergeS     = 900 // outages less than 15 min apart are the same incident
+	marginS    = 180 // how close to the outage everything else counts
+	lightFixed = 3   // fixed devices leaving at once
 )
 
-// PatronConfig es el aviso de que alguien cambió la configuración.
+// ConfigPattern is the notice that someone changed the configuration.
 const ConfigPattern = "SYS-5-CONFIG_I"
 
-// PatronesIncidentes son los renglones de syslog que hacen falta.
+// IncidentsPatterns are the syslog lines that are needed.
 var IncidentsPatterns = []string{"LINK-3-UPDOWN", "SYS-5-RESTART", "isjoin", ConfigPattern}
 
 var (
@@ -35,14 +35,14 @@ var (
 	bySNMP     = regexp.MustCompile(`Configured from (\S+) by snmp`)
 )
 
-// Renglon de la línea de tiempo.
+// Line is a line of the timeline.
 type Line struct {
 	TS           int64
 	Text, Source string
 	Texts        texts.Texts `json:"-"`
 }
 
-// Incidente con su causa más probable (no es certeza).
+// Incident with its most likely cause (not a certainty).
 type Incident struct {
 	Start             int64
 	End               *int64
@@ -51,20 +51,20 @@ type Incident struct {
 	Texts             texts.Texts
 }
 
-// Accion hecha desde Tonatiuh (bitácora).
+// Action is an action run from Tonatiuh (audit log).
 type Action struct {
 	TS                int64
 	Who, Action, Port string
 }
 
-// CambioConfig dice quién tocó la configuración del switch o del EWC.
+// ConfigChange says who touched the configuration of the switch or the EWC.
 type ConfigChange struct {
 	When         time.Time
 	Sender, Text string
 	Who, Since   *string
 }
 
-// CambiosConfig, del más nuevo al más viejo.
+// ConfigChanges returns the configuration changes, newest first.
 func ConfigChanges(messages []syslogd.Message) []ConfigChange {
 	r := []ConfigChange{}
 	for _, m := range messages {
@@ -95,7 +95,7 @@ type link struct {
 type trigger struct {
 	ini    int64
 	end    *int64
-	typ    string // puerto | switch | fijos | ap_fuera | internet
+	typ    string // port | switch | fixed | ap_away | internet
 	object string
 	macs   map[string]bool
 }
@@ -119,7 +119,7 @@ type ctxData struct {
 func readMessages(messages []syslogd.Message) (en []link, restarts []int64, outside []link) {
 	for _, m := range messages {
 		ts := m.When().Unix()
-		fromSwitch := m.Device == reading.Main // los de otro switch no son del principal, aunque digan lo mismo
+		fromSwitch := m.Device == reading.Main // messages from another switch are not the main one's, even if they say the same
 		switch {
 		case m.Cisco == "LINK-3-UPDOWN" && !fromSwitch, m.Cisco == "SYS-5-RESTART" && !fromSwitch:
 		case m.Cisco == "LINK-3-UPDOWN":
@@ -141,7 +141,7 @@ func readMessages(messages []syslogd.Message) (en []link, restarts []int64, outs
 	return
 }
 
-// Incidentes de los últimos días, del más nuevo al más viejo. Los segundos exactos salen del syslog; el sondeo cubre lo que el syslog no trajo.
+// Incidents of the last days, newest first. Exact seconds come from the syslog; polling covers what the syslog did not bring.
 func (b Base) Incidents(ctx context.Context, days int, ports []reading.Port, messages []syslogd.Message, actions []Action) ([]Incident, error) {
 	since := b.now() - int64(days)*series.Day
 	c := ctxData{b: b, desc: map[string]string{}, aps: map[string]string{}, fixed: b.Inv.Fixed(), actions: actions, config: ConfigChanges(messages)}
@@ -188,8 +188,8 @@ func (b Base) Incidents(ctx context.Context, days int, ports []reading.Port, mes
 	return r, nil
 }
 
-// agrupar los disparadores en incidentes: a menos de juntarS del fin del grupo, o, si el grupo no ha acabado, de su último comienzo
-// (uno sin fin no se traga lo de horas después).
+// groupBy groups triggers into incidents: within mergeS of the group's end or, if the group has not ended, of its last start
+// (one without an end does not swallow what comes hours later).
 func groupBy(d []trigger) []group {
 	var groups []group
 	last := int64(0)
@@ -234,7 +234,7 @@ func (c ctxData) triggers(ctx context.Context, since int64, restarts []int64, ou
 	if err != nil {
 		return nil, err
 	}
-	var bulk []trigger // se van varios equipos fijos a la vez
+	var bulk []trigger // several fixed devices leave at once
 	for _, e := range ev {
 		if c.fixed[e.Object] == nil {
 			continue
@@ -257,14 +257,14 @@ func (c ctxData) triggers(ctx context.Context, since int64, restarts []int64, ou
 	if err != nil {
 		return nil, err
 	}
-	for i, t := range tr { // 2 o más lecturas seguidas sin internet y con el módem respondiendo
+	for i, t := range tr { // 2 or more readings in a row without internet and with the modem answering
 		if t.V != 1 || t.Until == t.Since {
 			continue
 		}
 		x := trigger{ini: t.Since, typ: "internet"}
 		if i+1 < len(tr) {
 			x.end = equal(tr[i+1].Since)
-		} else if c.b.now()-t.Until > 300 { // dejó de medirse: no se sabe si sigue
+		} else if c.b.now()-t.Until > 300 { // it stopped being measured: unknown whether it goes on
 			x.end = equal(t.Until)
 		}
 		d = append(d, x)
@@ -281,7 +281,7 @@ func (c ctxData) name(p string) string {
 	return p
 }
 
-// puertos de los que habla un texto, con su descripción si la tienen.
+// ports a text talks about, with their description if they have one.
 func (c ctxData) ports(l ...string) []texts.Port {
 	r := make([]texts.Port, len(l))
 	for i, p := range l {
@@ -341,53 +341,53 @@ func (c ctxData) incident(ctx context.Context, g group) (Incident, error) {
 	apOnly := len(down) > 0 && !slices.ContainsFunc(down, func(p string) bool { return c.aps[p] == "" })
 	times := ""
 	if outages > 1 {
-		times = fmt.Sprintf(" %d veces", outages)
+		times = fmt.Sprintf(" %d times", outages)
 	}
 	r := Incident{Start: g.ini, End: g.end, Timeline: []Line{}}
 	var tt, tp texts.Text
 	switch {
 	case types["switch"]:
-		r.Cause, r.Title, r.Why = "switch", "Se reinició el switch", "El switch avisó que arrancó de nuevo."
+		r.Cause, r.Title, r.Why = "switch", "The switch restarted", "The switch reported that it booted again."
 		tt, tp = texts.T("incident.switch.title"), texts.T("incident.switch.why")
 	case len(changes) > 0:
-		r.Cause, r.Title = "change", "Cambio hecho desde Tonatiuh en "+c.name(changes[0].Port)
+		r.Cause, r.Title = "change", "Change made from Tonatiuh on "+c.name(changes[0].Port)
 		tt, tp = texts.T("incident.change.title", "port", c.ports(changes[0].Port)), texts.T("incident.change.why", "action", changes[0].Action)
-		r.Why = "En la bitácora hay «" + orders.Name(changes[0].Action) + "» en ese puerto a esa hora."
+		r.Why = "The audit log shows “" + orders.Name(changes[0].Action) + "” on that port at that time."
 	case apOnly:
 		n := make([]string, len(down))
 		for i, p := range down {
 			n[i] = c.aps[p]
 		}
-		r.Cause, r.Title, r.Why = "ap", "Se cayó el AP "+strings.Join(n, ", ")+times, "Solo se cayó el puerto del AP: el AP, su PoE o su cable."
+		r.Cause, r.Title, r.Why = "ap", "AP "+strings.Join(n, ", ")+" went down"+times, "Only the AP's port went down: it's the AP, its PoE or its cable."
 		tt, tp = texts.T("incident.ap.title", "aps", n, "n", outages), texts.T("incident.ap.why")
 	case len(gone) > 0 && len(down) > 0:
-		r.Cause, r.Title = "light", "Probable corte de luz"
+		r.Cause, r.Title = "light", "Likely power outage"
 		tt, tp = texts.T("incident.light.title"), texts.T("incident.light.why", "down", c.ports(down...), "n", len(gone))
-		r.Why = fmt.Sprintf("Se cayó %s y a la vez se fueron %d equipos fijos del Wi-Fi.", c.names(down), len(gone))
+		r.Why = fmt.Sprintf("%s went down and, at the same time, %d fixed devices dropped off the Wi-Fi.", c.names(down), len(gone))
 	case len(down) == 1:
-		r.Cause, r.Title = "port", "Se cayó solo "+c.name(down[0])+times
+		r.Cause, r.Title = "port", "Only "+c.name(down[0])+" went down"+strings.Replace(times, " ", ", ", 1)
 		tt, tp = texts.T("incident.port.title", "port", c.ports(down[0]), "n", outages), texts.T("incident.port.why")
-		r.Why = "El resto de la red siguió. Lo más probable: ese equipo se reinició o perdió corriente, o su cable falla."
+		r.Why = "The rest of the network stayed up. Most likely that device restarted or lost power, or its cable is failing."
 	case len(down) > 0:
-		r.Cause, r.Title = "several", "Se cayeron "+c.names(down)
+		r.Cause, r.Title = "several", c.names(down)+" went down"
 		tt, tp = texts.T("incident.several.title", "ports", c.ports(down...)), texts.T("incident.several.why")
-		r.Why = "Varios puertos, pero los equipos fijos del Wi-Fi siguieron: corriente de esos equipos o sus cables."
+		r.Why = "Several ports, but the fixed Wi-Fi devices stayed up: it's those devices' power or their cables."
 	case len(gone) > 0:
-		r.Cause, r.Title = "fixed", fmt.Sprintf("Se fueron %d equipos fijos del Wi-Fi a la vez", len(gone))
+		r.Cause, r.Title = "fixed", fmt.Sprintf("%d fixed devices dropped off the Wi-Fi at once", len(gone))
 		tt, tp = texts.T("incident.fixed.title", "n", len(gone)), texts.T("incident.fixed.why")
-		r.Why = "Ningún puerto se cayó: luz en parte de la casa, o un problema del Wi-Fi."
+		r.Why = "No port went down: a partial power outage, or a Wi-Fi problem."
 	case types["internet"]:
-		r.Cause, r.Title, r.Why = "internet", "Sin internet", "El módem respondía pero internet no: lo más probable es Proveedor."
+		r.Cause, r.Title, r.Why = "internet", "No internet", "The modem responded but the internet didn't: most likely Proveedor."
 		tt, tp = texts.T("incident.internet.title"), texts.T("incident.internet.why")
 	default:
 		slices.Sort(outside)
 		outside = slices.Compact(outside)
-		r.Cause, r.Title = "ap_away", "El AP "+strings.Join(outside, ", ")+" se desconectó del EWC"
+		r.Cause, r.Title = "ap_away", "AP "+strings.Join(outside, ", ")+" disconnected from the EWC"
 		tt, tp = texts.T("incident.ap_away.title", "aps", outside), texts.T("incident.ap_away.why")
-		r.Why = "Su puerto no se cayó: el AP se reinició o perdió contacto con el controlador."
+		r.Why = "Its port stayed up: the AP restarted or lost contact with the controller."
 	}
 	if len(flaps) > 0 && len(down) > 0 {
-		r.Why += " Después rebotó " + c.names(flaps) + "."
+		r.Why += " Then " + c.names(flaps) + " flapped."
 		r.Texts = texts.Texts{"title": tt, "why.0": tp, "why.1": texts.T("incident.flaps", "ports", c.ports(flaps...))}
 	} else {
 		r.Texts = texts.Texts{"title": tt, "why": tp}
@@ -411,11 +411,11 @@ func (c ctxData) timeline(ctx context.Context, r *Incident, g group, a, z int64,
 	for _, x := range g.d {
 		switch x.typ {
 		case "switch":
-			set(x.ini, "El switch arrancó", "switch", texts.T("incident.timeline.switch"))
+			set(x.ini, "The switch booted", "switch", texts.T("incident.timeline.switch"))
 		case "ap_away":
-			set(x.ini, "El AP "+x.object+" dejó el EWC", "ewc", texts.T("incident.timeline.ap_away", "ap", x.object))
+			set(x.ini, "AP "+x.object+" left the EWC", "ewc", texts.T("incident.timeline.ap_away", "ap", x.object))
 		case "internet":
-			set(x.ini, "Sin internet, el módem responde", "internet", texts.T("incident.timeline.internet"))
+			set(x.ini, "No internet; the modem responds", "internet", texts.T("incident.timeline.internet"))
 		}
 	}
 	ev, err := c.b.S.Events(ctx, series.EventsFilter{Since: a, Until: z, Types: []string{"connected", "disconnected"}, Ascending: true})
@@ -424,9 +424,9 @@ func (c ctxData) timeline(ctx context.Context, r *Incident, g group, a, z int64,
 	}
 	for _, e := range ev {
 		if f := c.fixed[e.Object]; f != nil {
-			what, x := "volvió", texts.T("incident.timeline.came_back", "device", f.Name)
+			what, x := "came back", texts.T("incident.timeline.came_back", "device", f.Name)
 			if e.Type == "disconnected" {
-				what, x = "se fue", texts.T("incident.timeline.went_away", "device", f.Name)
+				what, x = "left", texts.T("incident.timeline.went_away", "device", f.Name)
 			}
 			set(e.TS, f.Name+" "+what, "wifi", x)
 		}
@@ -438,10 +438,10 @@ func (c ctxData) timeline(ctx context.Context, r *Incident, g group, a, z int64,
 				who, x = *m.Who, texts.T("incident.timeline.config", "who", *m.Who, "sender", m.Sender)
 			}
 			if m.Since != nil {
-				since = " desde " + *m.Since
+				since = " from " + *m.Since
 				x = texts.T("incident.timeline.config_since", "who", who, "sender", m.Sender, "since", *m.Since)
 			}
-			set(t, who+" cambió la configuración de "+m.Sender+since, "syslog", x)
+			set(t, who+" changed "+m.Sender+"'s configuration"+since, "syslog", x)
 		}
 	}
 	for _, x := range changes {

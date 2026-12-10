@@ -8,21 +8,21 @@ import (
 	"tonatiuh/backend/internal/templates"
 )
 
-// Fila de una comparación: las dos configuraciones ENTERAS lado a lado.
+// Row of a comparison: the two WHOLE configurations side by side.
 type Row struct {
-	T      string // igual | cambia | quita | agrega
+	T      string // same | change | remove | add
 	A, B   *string
 	NA, NB *int
 }
 
-// Comparacion de dos textos.
+// Comparison of two texts.
 type Comparison struct {
 	A, B                   string
 	Changes, Removes, Adds int
 	Rows                   []Row
 }
 
-const maxPair = 40_000 // bloques más grandes se emparejan por posición
+const maxPair = 40_000 // larger blocks are paired by position
 
 func ignorable(l string) bool { return strings.TrimSpace(l) == "" || noise.MatchString(l) }
 
@@ -33,11 +33,11 @@ func keyName(l string) string {
 	return l
 }
 
-// trozo: renglón ya partido: comparar dos no vuelve a partirlas.
+// chunk: a line already split: comparing two doesn't split them again.
 type chunk struct {
 	ignores bool
 	indent  int
-	order   string // primera palabra
+	order   string // first word
 	words   int
 	unique  map[string]bool
 }
@@ -57,7 +57,7 @@ func split(ls []string) []chunk {
 	return r
 }
 
-// parecido 0–1: palabras en común; 0 si no son la misma orden (primera palabra y sangría): eso es quitar y agregar, no cambiar.
+// similar 0–1: words in common; 0 if they are not the same command (first word and indentation): that is removing and adding, not changing.
 func similar(x, y chunk) float64 {
 	if x.ignores || y.ignores {
 		if x.ignores && y.ignores {
@@ -77,24 +77,24 @@ func similar(x, y chunk) float64 {
 	return float64(n) / float64(max(x.words, y.words))
 }
 
-// trabajo acota lo que cuesta una comparación: la puede pedir cualquiera con sesión. Al acabarse, lo que falta sale como reemplazo en bloque.
+// job bounds what a comparison costs: anyone with a session can ask for one. When it runs out, what is left comes out as a block replacement.
 type job struct {
 	ctx     context.Context
 	remains int
 }
 
 const (
-	maxJob    = 20_000_000 // pasos; una configuración de verdad (800 renglones) no llega a 1 millón
-	cellSteps = 8          // lo que pesa comparar dos renglones contra un paso de buscar coincidencias
+	maxJob    = 20_000_000 // steps; a real configuration (800 lines) doesn't reach 1 million
+	cellSteps = 8          // what comparing two lines weighs against one step of looking for matches
 )
 
-// gasta n pasos; falso si ya no hay con qué o se cortó la petición.
+// spends n steps; false if there is nothing left or the request was cut off.
 func (t *job) spends(n int) bool {
 	t.remains -= n
 	return t.remains > 0 && t.ctx.Err() == nil
 }
 
-type pair struct{ i, j int } // -1 = sin pareja
+type pair struct{ i, j int } // -1 = no pair
 
 func byPosition(n, m int) []pair {
 	r := make([]pair, 0, max(n, m))
@@ -111,7 +111,7 @@ func byPosition(n, m int) []pair {
 	return r
 }
 
-// emparejar en orden, juntando cada línea con la que más se le parece.
+// pairUp in order, joining each line with the one most like it.
 func pairUp(t *job, xs, ys []chunk) []pair {
 	n, m := len(xs), len(ys)
 	if n*m > maxPair || !t.spends(cellSteps*n*m) {
@@ -151,14 +151,14 @@ func pairUp(t *job, xs, ys []chunk) []pair {
 
 type blk struct{ i, j, n int }
 
-// coincidencias: bloques iguales más largos, recursivo (Ratcliff/Obershelp), como la app anterior.
+// matches: longest equal blocks, recursive (Ratcliff/Obershelp), like the previous app.
 func matches(t *job, a, b []string) []blk {
 	where := map[string][]int{}
 	for j, x := range b {
 		where[x] = append(where[x], j)
 	}
 	var r []blk
-	// largos[j+1]: cuántos renglones seguidos coinciden hasta b[j]
+	// long[j+1]: how many lines in a row match up to b[j]
 	long, new := make([]int, len(b)+1), make([]int, len(b)+1)
 	var rec func(i0, i1, j0, j1 int)
 	rec = func(i0, i1, j0, j1 int) {
@@ -166,13 +166,13 @@ func matches(t *job, a, b []string) []blk {
 			return
 		}
 		best := blk{i0, j0, 0}
-		en := func(i int) []int { // los lugares de a[i] dentro de [j0, j1)
+		en := func(i int) []int { // the places of a[i] inside [j0, j1)
 			l := where[a[i]]
 			d, _ := slices.BinarySearch(l, j0)
 			h, _ := slices.BinarySearch(l, j1)
 			return l[d:h]
 		}
-		var before []int // lo que hay que limpiar de largos
+		var before []int // what has to be cleaned from long
 		continues := true
 		for i := i0; i < i1 && continues; i++ {
 			l := en(i)
@@ -196,7 +196,7 @@ func matches(t *job, a, b []string) []blk {
 			return
 		}
 		if !continues {
-			return // sin trabajo: este tramo entero es un reemplazo
+			return // no budget left: this whole stretch is a replacement
 		}
 		rec(i0, best.i, j0, best.j)
 		r = append(r, best)
@@ -206,7 +206,7 @@ func matches(t *job, a, b []string) []blk {
 	return append(r, blk{len(a), len(b), 0})
 }
 
-// comparar lado a lado. Con demasiado que comparar, lo que falta sale como reemplazo en bloque (cambia/quita/agrega por posición), sin perder renglones.
+// compare side by side. With too much to compare, what is left comes out as a block replacement (change/remove/add by position), without losing lines.
 func compare(ctx context.Context, a, b []string, na, nb string) (Comparison, error) {
 	t := &job{ctx, maxJob}
 	ka, kb := make([]string, len(a)), make([]string, len(b))
@@ -261,7 +261,7 @@ func compare(ctx context.Context, a, b []string, na, nb string) (Comparison, err
 	return c, ctx.Err()
 }
 
-// lineasDePuerto de la config del switch («Gi0/5»).
+// portLines of the switch's config («Gi0/5»).
 func portLines(text, port string) ([]string, bool) {
 	return templates.Block(lines(text), port)
 }

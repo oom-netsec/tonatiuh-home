@@ -23,10 +23,10 @@ import (
 
 const wanService = "urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1"
 
-// Consumo lee los contadores de bytes del módem por UPnP. Solo consulta: nunca abre puertos ni cambia nada.
+// Usage reads the modem's byte counters over UPnP. It only queries: it never opens ports or changes anything.
 type Usage struct {
-	Modem       string // IP: cualquier dirección que el módem anuncie fuera de ella se ignora
-	Description string // URL de su descripción; vacía o si falla, se pregunta por SSDP
+	Modem       string // IP: any address the modem announces outside it is ignored
+	Description string // URL of its description; if empty or failing, SSDP is asked
 	H           *http.Client
 	now         func() time.Time
 
@@ -36,14 +36,14 @@ type Usage struct {
 	when          time.Time
 }
 
-// NuevoConsumo del módem.
+// NewUsage returns the modem's usage reader.
 func NewUsage(modem, description string, h *http.Client, now func() time.Time) *Usage {
 	x := *h
-	x.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse } // solo el módem, y solo lo que se le pidió
+	x.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse } // only the modem, and only what was asked of it
 	return &Usage{Modem: modem, Description: description, H: &x, now: now, discover: ssdp}
 }
 
-// Leer la tasa desde la lectura anterior. La primera solo toma el punto de partida.
+// Read the rate since the previous reading. The first one only takes the starting point.
 func (c *Usage) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	if c.control == "" {
 		if err := c.find(ctx); err != nil {
@@ -53,7 +53,7 @@ func (c *Usage) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	e, err1 := c.counter(ctx, "GetTotalBytesReceived", "NewTotalBytesReceived")
 	s, err2 := c.counter(ctx, "GetTotalBytesSent", "NewTotalBytesSent")
 	if err := errors.Join(err1, err2); err != nil {
-		c.control = "" // el módem pudo reiniciarse con otra dirección
+		c.control = "" // the modem may have restarted with another address
 		c.when = time.Time{}
 		return nil, err
 	}
@@ -64,31 +64,31 @@ func (c *Usage) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	if first || seg <= 0 {
 		return nil, nil
 	}
-	if restart(eBefore, e) || restart(beforeS, s) { // el módem reinició sus contadores: ese rato queda sin dato
+	if restart(eBefore, e) || restart(beforeS, s) { // the modem reset its counters: that stretch has no data
 		return nil, nil
 	}
 	d := reading.UsageData{DownloadBps: float64(e-eBefore) * 8 / seg, UploadBps: float64(s-beforeS) * 8 / seg}
-	if d.DownloadBps > 2e9 || d.UploadBps > 2e9 { // el módem reinició sus contadores
+	if d.DownloadBps > 2e9 || d.UploadBps > 2e9 { // the modem reset its counters
 		return nil, nil
 	}
 	return d, nil
 }
 
-// reinicio: el contador bajó y el anterior no estaba en el último octavo de los 32 bits, donde una vuelta sí es lo de esperar.
-// Una vuelta (uint32) sale bien en la resta.
+// restart: the counter went down and the previous value was not in the last eighth of the 32 bits, where a wraparound is expected.
+// A wraparound (uint32) comes out right in the subtraction.
 func restart(before, now uint32) bool {
 	return now < before && before < math.MaxUint32-math.MaxUint32/8
 }
 
-var fromRehearsal = netip.MustParsePrefix("192.0.2.0/24") // RFC 5737: no existe en ninguna red; la usan los ensayos
+var fromRehearsal = netip.MustParsePrefix("192.0.2.0/24") // RFC 5737: exists on no network; the rehearsals use it
 
 func (c *Usage) own(u string) (*url.URL, error) {
 	x, err := url.Parse(u)
 	if err != nil || x.Scheme != "http" || x.Hostname() != c.Modem {
-		return nil, fmt.Errorf("UPnP: dirección ajena al módem")
+		return nil, fmt.Errorf("UPnP: address not on the modem")
 	}
 	if ip, err := netip.ParseAddr(x.Hostname()); err != nil || !ip.IsPrivate() && !ip.IsLoopback() && !fromRehearsal.Contains(ip) {
-		return nil, fmt.Errorf("UPnP: el módem no está en la red de la casa")
+		return nil, fmt.Errorf("UPnP: the modem is not on the home network")
 	}
 	return x, nil
 }
@@ -100,7 +100,7 @@ func (c *Usage) find(ctx context.Context) error {
 			return nil
 		}
 	}
-	// El módem contesta desde otro puerto: detrás de un NAT (el contenedor) esa respuesta no vuelve.
+	// The modem answers from another port: behind a NAT (the container) that reply doesn't come back.
 	desc, err := c.discover(ctx, net.JoinHostPort(c.Modem, "1900"))
 	if err == nil {
 		err = c.describe(ctx, desc)
@@ -125,10 +125,10 @@ func (c *Usage) describe(ctx context.Context, desc string) error {
 	for {
 		t, err := x.Token()
 		if errors.Is(err, io.EOF) {
-			return errors.New("UPnP: el módem no ofrece contadores")
+			return errors.New("UPnP: the modem offers no counters")
 		}
 		if err != nil {
-			return errors.New("UPnP: descripción ilegible")
+			return errors.New("UPnP: unreadable description")
 		}
 		switch e := t.(type) {
 		case xml.StartElement:
@@ -144,7 +144,7 @@ func (c *Usage) describe(ctx context.Context, desc string) error {
 			if e.Name.Local == "service" && strings.TrimSpace(typ) == wanService {
 				r, err := url.Parse(strings.TrimSpace(rpath))
 				if err != nil {
-					return errors.New("UPnP: dirección ilegible")
+					return errors.New("UPnP: unreadable address")
 				}
 				u, err := c.own(base.ResolveReference(r).String())
 				if err != nil {
@@ -168,12 +168,12 @@ func (c *Usage) counter(ctx context.Context, action, field string) (uint32, erro
 	for {
 		t, err := x.Token()
 		if err != nil {
-			return 0, fmt.Errorf("UPnP: respuesta sin %s", field)
+			return 0, fmt.Errorf("UPnP: reply without %s", field)
 		}
 		if e, es := t.(xml.StartElement); es && e.Name.Local == field {
 			var v string
 			if err := x.DecodeElement(&v, &e); err != nil {
-				return 0, fmt.Errorf("UPnP: respuesta ilegible")
+				return 0, fmt.Errorf("UPnP: unreadable reply")
 			}
 			n, err := strconv.ParseUint(strings.TrimSpace(v), 10, 64)
 			return uint32(n), err
@@ -190,26 +190,26 @@ func (c *Usage) ask(ctx context.Context, method, u, action string, body []byte, 
 	if err != nil {
 		return nil, err
 	}
-	p.Close = true // el módem cierra antes la conexión que se iba a reusar
+	p.Close = true // the modem closes early the connection that was going to be reused
 	if action != "" {
 		p.Header.Set("SOAPAction", `"`+action+`"`)
 		p.Header.Set("Content-Type", `text/xml; charset="utf-8"`)
 	}
 	r, err := c.H.Do(p)
 	if err != nil && !other && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET)) {
-		return c.ask(ctx, method, u, action, body, true) // solo son lecturas: repetirlas no cambia nada
+		return c.ask(ctx, method, u, action, body, true) // they are only reads: repeating them changes nothing
 	}
 	if err != nil {
 		return nil, fmt.Errorf("UPnP: %w", err)
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("UPnP: respondió %d", r.StatusCode)
+		return nil, fmt.Errorf("UPnP: replied %d", r.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(r.Body, 256<<10))
 }
 
-// ssdp pregunta solo al módem (no por multidifusión) dónde está su descripción.
+// ssdp asks only the modem (not by multicast) where its description is.
 func ssdp(ctx context.Context, destination string) (string, error) {
 	var d net.Dialer
 	c, err := d.DialContext(ctx, "udp4", destination)
@@ -230,11 +230,11 @@ func ssdp(ctx context.Context, destination string) (string, error) {
 	b := make([]byte, 2048)
 	n, err := c.Read(b)
 	if err != nil {
-		return "", fmt.Errorf("UPnP: el módem no contestó: %w", err)
+		return "", fmt.Errorf("UPnP: the modem didn't answer: %w", err)
 	}
 	r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(b[:n])), nil)
 	if err != nil {
-		return "", errors.New("UPnP: respuesta ilegible")
+		return "", errors.New("UPnP: unreadable reply")
 	}
 	_ = r.Body.Close()
 	return r.Header.Get("Location"), nil

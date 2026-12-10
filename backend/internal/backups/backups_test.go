@@ -57,7 +57,7 @@ interface GigabitEthernet0/2
 end
 `
 
-const jsonEWC = `{"Cisco-IOS-XE-native:native":{"hostname":"EWC","enable":{"secret":"x1"},"wlan":[{"psk":"clave-psk","ssid":"network","n":12345678901234567890}]}}`
+const jsonEWC = `{"Cisco-IOS-XE-native:native":{"hostname":"EWC","enable":{"secret":"x1"},"wlan":[{"psk":"clave-psk","ssid":"red","n":12345678901234567890}]}}`
 
 type bench struct {
 	r     *Backups
@@ -127,13 +127,13 @@ func TestTakeAndNotRepeat(t *testing.T) {
 	if i.Mode().Perm() != 0o600 || d.Mode().Perm() != 0o700 {
 		t.Fatal(i.Mode(), d.Mode())
 	}
-	x.sw = strings.Replace(x.sw, "10:00:00", "11:00:00", 1) // solo cambió el encabezado
+	x.sw = strings.Replace(x.sw, "10:00:00", "11:00:00", 1) // only the header changed
 	if b, n := x.take(t); n || b.ID != a.ID {
-		t.Fatal("repitió")
+		t.Fatal("it repeated")
 	}
 	x.sw = strings.Replace(x.sw, "description Otro", "description Nuevo", 1)
 	if b, n := x.take(t); !n || b.ID != "20260601-120001" {
-		t.Fatal("dos en el mismo segundo no se pisan", b.ID)
+		t.Fatal("two in the same second don't overwrite each other", b.ID)
 	}
 	l, err := x.r.List(ctx)
 	if err != nil || len(l) != 6 || len(l[0].Backups) != 2 || !l[0].Automatic || !l[0].Start || l[1].Start || l[2].Automatic || l[0].Backups[0].ID != "20260601-120001" {
@@ -149,7 +149,7 @@ func TestIncompleteFailedOrNotKeeps(t *testing.T) {
 			t.Fatalf("%q %v", bad, err)
 		}
 	}
-	x.err = errors.New("clave interna 123")
+	x.err = errors.New("internal key 123")
 	if _, _, err := x.r.Take(ctx, "switch", "button", "jefe", "x"); err == nil {
 		t.Fatal()
 	}
@@ -158,7 +158,7 @@ func TestIncompleteFailedOrNotKeeps(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 	if l, _ := x.r.List(ctx); len(l[0].Backups) != 0 {
-		t.Fatal("guardó")
+		t.Fatal("it saved")
 	}
 	if _, _, err := x.r.Take(ctx, "modem", "button", "j", "x"); code(err) != 409 {
 		t.Fatal(err)
@@ -175,9 +175,9 @@ func TestViewWithoutSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"ABCDEF", "XYZ", "publishes", "ClaveAuth1", "ClavePriv1", "0822455D0A16", "MiClave123", "ComunidadX", "ClaveFTP"} {
+	for _, s := range []string{"ABCDEF", "XYZ", "publica", "ClaveAuth1", "ClavePriv1", "0822455D0A16", "MiClave123", "ComunidadX", "ClaveFTP"} {
 		if strings.Contains(v, s) {
-			t.Error("se vio", s)
+			t.Error("it showed", s)
 		}
 	}
 	if !strings.Contains(v, "hostname Switch") || strings.Count(v, "‹oculto") != 8 {
@@ -201,7 +201,7 @@ func TestDownloadDeleteUpload(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(x.dir, "switch", a.file), []byte("alterado"), 0o600)
 	if _, _, err := x.r.Download(ctx, "switch", a.ID, "jefe", "x"); code(err) != 409 {
-		t.Fatal("entregó un archivo alterado", err)
+		t.Fatal("it handed over an altered file", err)
 	}
 	if err := x.r.Delete(ctx, "switch", a.ID, "jefe", "x"); err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestDownloadDeleteUpload(t *testing.T) {
 	}
 	for _, y := range l[4].Backups {
 		if _, _, err := x.r.Download(ctx, "dvr", y.ID, "j", "x"); err != nil {
-			t.Fatal("una subida pisó a otra", err)
+			t.Fatal("one upload overwrote another", err)
 		}
 	}
 	if _, err := x.r.View(ctx, "modem", "../../etc/passwd"); code(err) != 404 {
@@ -254,17 +254,17 @@ func TestCompare(t *testing.T) {
 	x.sw = strings.Replace(strings.Replace(cfg, "publica RO", "otra RO", 1), "10:00:00", "12:00:00", 1)
 	c, err := x.r.Compare(ctx, "switch", a.ID, "running", "jefe")
 	if err != nil || c.Changes != 1 || c.Removes+c.Adds != 0 || len(c.Rows) < 20 {
-		t.Fatalf("se ve que cambió una contraseña, sin verla: %+v %v", c, err)
+		t.Fatalf("it shows that a password changed, without showing it: %+v %v", c, err)
 	}
 	n := x.times
-	for range 3 { // quien mira no le pide al equipo a cada rato
+	for range 3 { // whoever looks doesn't ask the device every moment
 		x.r.Compare(ctx, "switch", a.ID, "running", "jefe")
 	}
 	if x.times != n {
 		t.Fatal(x.times)
 	}
 	if c, err = x.r.Compare(ctx, "switch", "running", "startup", "jefe"); err != nil || c.Changes+c.Removes+c.Adds != 0 {
-		t.Fatalf("el certificado no es diferencia: %+v %v", c, err)
+		t.Fatalf("the certificate is not a difference: %+v %v", c, err)
 	}
 	if c, err = x.r.ComparePorts(ctx, "switch", a.ID, "Gi0/1", "Gi0/2", "jefe"); err != nil || c.Changes != 1 || c.Adds != 1 || c.Removes != 0 {
 		t.Fatalf("%+v %v", c, err)
@@ -291,29 +291,29 @@ func TestWeeklyAndRetention(t *testing.T) {
 		return x.times - n
 	}
 	if runs(0) != 1 || runs(6*24*time.Hour) != 0 || runs(25*time.Hour) != 1 {
-		t.Fatal("una vez por semana")
+		t.Fatal("once a week")
 	}
 	x.err = errors.New("no contesta")
 	if runs(7*24*time.Hour) != 1 || runs(time.Hour) != 0 || runs(24*time.Hour) != 1 {
-		t.Fatal("si falla, al día siguiente")
+		t.Fatal("if it fails, the next day")
 	}
 	if runs(24*time.Hour) != 0 || runs(24*time.Hour) != 1 || runs(3*24*time.Hour) != 0 || runs(24*time.Hour) != 1 || runs(6*24*time.Hour) != 0 || runs(24*time.Hour) != 1 || runs(7*24*time.Hour) != 1 {
-		t.Fatal("cada falla espera más, hasta una semana")
+		t.Fatal("each failure waits longer, up to a week")
 	}
 	same(t, x.r.Findings(ctx))
-	if h := x.r.Findings(ctx); len(h) != 1 || h[0].Level != "review" || h[0].Rule != "backup" || h[0].Object != "Switch" || !strings.Contains(h[0].What, "6 veces") {
+	if h := x.r.Findings(ctx); len(h) != 1 || h[0].Level != "review" || h[0].Rule != "backup" || h[0].Object != "Switch" || !strings.Contains(h[0].What, "6 times") {
 		t.Fatalf("%+v", h)
 	}
 	x.err = nil
 	if runs(7*24*time.Hour) != 1 || len(x.r.Findings(ctx)) != 0 {
-		t.Fatal("al salir bien ya no se avisa")
+		t.Fatal("once it succeeds there is no more warning")
 	}
 	x.err = errors.New("no contesta")
 	if runs(7*24*time.Hour) != 1 || runs(24*time.Hour) != 1 {
-		t.Fatal("al salir bien se vuelve a empezar la cuenta")
+		t.Fatal("once it succeeds the count starts over")
 	}
 	x.err = nil
-	for i := range 30 { // más de medio año con cambios cada semana
+	for i := range 30 { // more than half a year with changes every week
 		x.sw = strings.Replace(cfg, "hostname Switch", fmt.Sprintf("hostname S%d", i), 1)
 		runs(8 * 24 * time.Hour)
 	}
@@ -330,24 +330,24 @@ func TestWeeklyAndRetention(t *testing.T) {
 	n := len(l[0].Backups)
 	runs(400 * 24 * time.Hour)
 	if l, _ = x.r.List(ctx); len(l[0].Backups) != n {
-		t.Fatal("podó sin confiar en la hora")
+		t.Fatal("it pruned without trusting the clock")
 	}
 	good = true
 	runs(25 * time.Hour)
 	l, _ = x.r.List(ctx)
 	if len(l[0].Backups) != 1 || len(l[1].Backups) != 1 || len(l[2].Backups) != 1 {
-		t.Fatal("el más nuevo de cada equipo nunca se borra, ni lo subido")
+		t.Fatal("the newest of each device is never deleted, nor what was uploaded")
 	}
 	f, _ := os.ReadDir(filepath.Join(x.dir, "switch"))
 	if len(f) != 1 {
-		t.Fatal("quedaron archivos sin renglón", len(f))
+		t.Fatal("files without a row were left", len(f))
 	}
 }
 
-// Sin TFTP propio no se intenta: ni se le pide nada al switch, ni cuenta como falla, ni llena la bitácora; y Salud lo dice.
+// Without a TFTP of our own it isn't tried: the switch isn't asked anything, it doesn't count as a failure, it doesn't fill the audit log; and Health says so.
 func TestWithoutTftpNotTries(t *testing.T) {
 	x := newer(t)
-	var ready error = fault.NotAvailable("no_tftp", "Todavía no se puede")
+	var ready error = fault.NotAvailable("no_tftp", "Not possible yet")
 	x.r.Ready = map[string]func(context.Context) error{"switch": func(context.Context) error { return ready }}
 	for range 30 {
 		x.now = x.now.Add(time.Hour)
@@ -357,11 +357,11 @@ func TestWithoutTftpNotTries(t *testing.T) {
 	}
 	h := x.r.Findings(ctx)
 	same(t, h)
-	if len(h) != 1 || h[0].Level != "review" || h[0].Rule != "backup" || h[0].Object != "Switch" || h[0].What != "No se respalda solo: el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)" {
+	if len(h) != 1 || h[0].Level != "review" || h[0].Rule != "backup" || h[0].Object != "Switch" || h[0].What != "Not being backed up automatically: port 69 on the server doesn't belong to Tonatiuh (the tftp layer is missing)" {
 		t.Fatalf("%+v", h)
 	}
 	if l, _ := x.r.List(ctx); len(l[1].Backups) != 1 {
-		t.Fatal("el EWC no usa TFTP: se respalda igual")
+		t.Fatal("the EWC doesn't use TFTP: it is backed up anyway")
 	}
 	live := func(i int, want *bool, no string) {
 		t.Helper()
@@ -374,22 +374,22 @@ func TestWithoutTftpNotTries(t *testing.T) {
 		}
 	}
 	si, no := true, false
-	live(0, &no, "Todavía no se puede") // se sabe antes de pedirlo
+	live(0, &no, "Not possible yet") // known before asking
 	live(1, &si, "")
-	live(2, nil, "") // se sube a mano
-	ready = errors.New("el ejecutor no contesta")
+	live(2, nil, "") // uploaded by hand
+	ready = errors.New("the executor isn't responding")
 	x.r.Review(ctx)
-	live(0, nil, "") // no se sabe
+	live(0, nil, "") // unknown
 	ready = nil
 	x.r.Review(ctx)
 	live(0, &si, "")
 	if x.times != 0 {
-		t.Fatal("revisar no le pide nada al switch")
+		t.Fatal("reviewing doesn't ask the switch anything")
 	}
 	if x.now = x.now.Add(time.Hour); x.r.Automatic(ctx, true) != nil || x.times != 1 || len(x.r.Findings(ctx)) != 0 {
-		t.Fatal("con TFTP se toma a la hora siguiente y se deja de avisar", x.times)
+		t.Fatal("with TFTP it is taken within the next hour and the warning stops", x.times)
 	}
-	ready = errors.New("el ejecutor no contesta") // no se sabe: se intenta como siempre y lo que pase queda anotado
+	ready = errors.New("the executor isn't responding") // unknown: it is tried as always and whatever happens is recorded
 	if x.now = x.now.Add(8 * 24 * time.Hour); x.r.Automatic(ctx, true) != nil || x.times != 2 {
 		t.Fatal(x.times)
 	}
@@ -410,7 +410,7 @@ func TestMonthlyMigratesWeeklyTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO backups VALUES ('switch','a','a.cfg','text',1,1,'monthly','x'),('dvr','b','b.bin','binary',1,1,'uploaded','y')")
+		_, err := tx.ExecContext(ctx, "INSERT INTO respaldos VALUES ('switch','a','a.cfg','texto',1,1,'mensual','x'),('dvr','b','b.bin','binario',1,1,'subido','y')") // the 0.3 schema, before 0007_english
 		return err
 	})
 	b.Close()
@@ -424,7 +424,7 @@ func TestMonthlyMigratesWeeklyTo(t *testing.T) {
 	}
 }
 
-// Dos configuraciones hechas de renglones repetidos: el trabajo tiene tope y lo que falta sale como reemplazo, sin perder renglones.
+// Two configurations made of repeated lines: the work has a limit and what is left comes out as a replacement, without losing lines.
 func TestCompareWithLimit(t *testing.T) {
 	var a, b []string
 	for i := range 800 {
@@ -450,24 +450,24 @@ func TestCompareWithLimit(t *testing.T) {
 		}
 	}
 	if !slices.Equal(ra, a) || !slices.Equal(rb, b) {
-		t.Error("se perdieron o movieron renglones")
+		t.Error("lines were lost or moved")
 	}
 	cut, end := context.WithCancel(ctx)
 	end()
 	if _, err := compare(cut, a, b, "a", "b"); !errors.Is(err, context.Canceled) {
-		t.Error("siguió tras cortarse la petición", err)
+		t.Error("it went on after the request was cut off", err)
 	}
-	// una a la vez: la segunda espera, y se va si su petición se corta
+	// one at a time: the second waits, and leaves if its request is cut off
 	x := newer(t)
 	x.r.turn <- struct{}{}
 	little, end2 := context.WithTimeout(ctx, 30*time.Millisecond)
 	defer end2()
 	if _, err := x.r.aComparison(little, a, b, "a", "b"); !errors.Is(err, context.DeadlineExceeded) {
-		t.Error("no esperó su turno", err)
+		t.Error("it didn't wait for its turn", err)
 	}
 }
 
-// Lo que se le pide a un equipo se ve mientras pasa: empieza, lee, guarda y termina, bien o mal. Comparar sin pedirle nada no es una tarea.
+// What is asked of a device is shown while it happens: it starts, reads, saves and finishes, well or badly. Comparing without asking it anything is not a task.
 func TestTasksSeenTo(t *testing.T) {
 	x := newer(t)
 	var mu sync.Mutex
@@ -493,37 +493,37 @@ func TestTasksSeenTo(t *testing.T) {
 		av = nil
 	}
 	a, _ := x.take(t)
-	goes("take", "respaldo switch en_curso  jefe", "respaldo switch en_curso leyendo jefe", "respaldo switch en_curso guardando jefe", "respaldo switch hecha  jefe")
-	if last.Detail != "guardado "+a.ID {
+	goes("take", "backup switch in_progress  jefe", "backup switch in_progress reading jefe", "backup switch in_progress saving jefe", "backup switch done  jefe")
+	if last.Detail != "saved "+a.ID {
 		t.Error(last)
 	}
 	x.take(t)
-	if last.Detail != "sin cambios desde "+a.ID {
+	if last.Detail != "no changes since "+a.ID {
 		t.Error(last)
 	}
 	av = nil
 	if _, err := x.r.Compare(ctx, "switch", "running", a.ID, "jefe"); err != nil {
 		t.Fatal(err)
 	}
-	goes("recién leído: no se le pide nada")
+	goes("just read: nothing is asked")
 	x.now = x.now.Add(time.Hour)
 	if _, err := x.r.Compare(ctx, "switch", "running", "startup", "jefe"); err != nil {
 		t.Fatal(err)
 	}
-	one := []string{"leer_config switch en_curso  jefe", "leer_config switch en_curso leyendo jefe", "leer_config switch hecha  jefe"}
-	goes("en vivo", append(slices.Clone(one), one...)...)
-	x.err = fault.Device("El switch no contesta: x").T("error.switch.not_answering", "reason", "x")
+	one := []string{"read_config switch in_progress  jefe", "read_config switch in_progress reading jefe", "read_config switch done  jefe"}
+	goes("live", append(slices.Clone(one), one...)...)
+	x.err = fault.Device("The switch isn't responding: x").T("error.switch.not_answering", "reason", "x")
 	x.now = x.now.Add(time.Hour)
 	if _, _, err := x.r.Take(ctx, "switch", "button", "jefe", "x"); err == nil {
 		t.Fatal()
 	}
-	if last.Phase != orders.Failed || last.Detail != "El equipo no contesta" {
+	if last.Phase != orders.Failed || last.Detail != "The device is not responding" {
 		t.Errorf("%+v", last)
 	}
 	av, x.err = nil, nil
 	x.now = x.now.Add(30 * 24 * time.Hour)
 	_ = x.r.Automatic(ctx, false)
-	if len(av) < 3 || av[0] != "respaldo switch en_curso  automático" {
+	if len(av) < 3 || av[0] != "backup switch in_progress  automatic" {
 		t.Error(av)
 	}
 	av = nil
@@ -531,10 +531,10 @@ func TestTasksSeenTo(t *testing.T) {
 	x.r.Review(ctx)
 	x.err = fault.NotAvailable("no_tftp", "no").T("error.switch.no_tftp")
 	_, _, _ = x.r.Take(ctx, "switch", "button", "jefe", "x")
-	goes("ni se le va a pedir")
+	goes("it won't even be asked")
 }
 
-// Cerrar la app a media lectura no la corta: termina, se ve terminar y le sirve al siguiente. Dos pantallas piden una sola.
+// Closing the app in the middle of a read doesn't cut it: it finishes, is seen finishing and serves the next one. Two screens ask for a single one.
 func TestCloseAppNotCutsReading(t *testing.T) {
 	x := newer(t)
 	var mu sync.Mutex
@@ -564,7 +564,7 @@ func TestCloseAppNotCutsReading(t *testing.T) {
 	}
 }
 
-// Cien que abren la comparación y se van no dejan lecturas en fila: las que esperan lo mismo comparten una, aunque falle, y sin nadie esperando no se pide.
+// A hundred that open the comparison and leave don't leave reads queued: those waiting for the same thing share one, even if it fails, and with nobody waiting it isn't requested.
 func TestReadingsWithoutRow(t *testing.T) {
 	x := newer(t)
 	entered, continues := make(chan struct{}, 200), make(chan struct{})
@@ -584,18 +584,18 @@ func TestReadingsWithoutRow(t *testing.T) {
 		asks(c, "running")
 	}
 	<-entered
-	for range 100 { // otra lectura, que tiene que esperar su turno
+	for range 100 { // another read, which has to wait for its turn
 		asks(c, "startup")
 	}
 	time.Sleep(50 * time.Millisecond)
 	leave()
 	for range 200 {
 		if err := <-ready; err == nil {
-			t.Fatal("no había nada que dar")
+			t.Fatal("there was nothing to give")
 		}
 	}
-	close(continues) // la empezada termina
-	x.until(t, "Tomar en cuanto acaba la que ya iba", func() bool {
+	close(continues) // the one that started finishes
+	x.until(t, "Take as soon as the one already on its way finishes", func() bool {
 		x.r.sources["switch"] = func(context.Context) ([]byte, error) { return []byte(x.sw), nil }
 		_, _, err := x.r.Take(ctx, "switch", "button", "jefe", "x")
 		return err == nil
@@ -623,7 +623,7 @@ func TestReadingWithPanic(t *testing.T) {
 	}
 	x.r.sources["switch"] = good
 	if _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); err != nil {
-		t.Fatal("quedó tomado", err)
+		t.Fatal("it stayed taken", err)
 	}
 }
 
@@ -636,7 +636,7 @@ func (x *bench) until(t *testing.T, what string, f func() bool) {
 	}
 }
 
-// Los que se quedan esperando lo mismo comparten una sola lectura, también si falla.
+// Those left waiting for the same thing share a single read, also if it fails.
 func TestSameReadingShares(t *testing.T) {
 	x := newer(t)
 	continues := make(chan struct{})
@@ -650,10 +650,10 @@ func TestSameReadingShares(t *testing.T) {
 	for range 50 {
 		go func() { _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); ready <- err }()
 	}
-	x.until(t, "que esperen los 50", func() bool {
+	x.until(t, "for the 50 to wait", func() bool {
 		x.r.flightMu.Lock()
 		defer x.r.flightMu.Unlock()
-		v := x.r.flights["switch/ahora"]
+		v := x.r.flights["switch/running"]
 		return v != nil && v.expect == 50
 	})
 	close(continues)
@@ -667,18 +667,18 @@ func TestSameReadingShares(t *testing.T) {
 	}
 }
 
-// B12 y menores: en JSON, un token y una URL con usuario:contraseña dentro de un valor; en IOS, la autenticación de HSRP, VRRP
-// y NHRP, el community-map y el tabulador como separador.
+// B12 and smaller ones: in JSON, a token and a URL with user:password inside a value; in IOS, the HSRP, VRRP and NHRP
+// authentication, the community-map and the tab as a separator.
 func TestCapThatEscaped(t *testing.T) {
 	tp := newCapper()
-	j, err := tp.cap([]byte(`{"servidor":{"url":"https://admin:ClaveURL@192.0.2.5/api","token":"TokenX","name":"network"}}`), "json")
+	j, err := tp.cap([]byte(`{"servidor":{"url":"https://admin:ClaveURL@192.0.2.5/api","token":"TokenX","nombre":"red"}}`), "json")
 	if err != nil || strings.Contains(j, "ClaveURL") || strings.Contains(j, "TokenX") || !strings.Contains(j, `"red"`) || !strings.Contains(j, "192.0.2.5/api") {
 		t.Fatal(j, err)
 	}
 	ios, _ := tp.cap([]byte("interface Vlan1\n standby 1 authentication ClaveHSRP\n standby 2 authentication md5 key-string ClaveMD5\n vrrp 1 authentication text ClaveVRRP\n ip nhrp authentication ClaveNHRP\nsnmp mib community-map ComunidadMap context x\nusername u password\tClaveTab\n"), "ios")
 	for _, s := range []string{"ClaveHSRP", "ClaveMD5", "ClaveVRRP", "ClaveNHRP", "ComunidadMap", "ClaveTab"} {
 		if strings.Contains(ios, s) {
-			t.Error("se vio", s, ios)
+			t.Error("it showed", s, ios)
 		}
 	}
 	if !strings.Contains(ios, "interface Vlan1") {
@@ -686,7 +686,7 @@ func TestCapThatEscaped(t *testing.T) {
 	}
 }
 
-// Menor: una fila cuyo archivo ya no está no tira la línea de tiempo con un 500: de ese lapso no se sabe qué cambió.
+// Minor: a row whose file is gone doesn't break the timeline with a 500: for that span it is unknown what changed.
 func TestRowWithoutFileNotDropsTimeline(t *testing.T) {
 	x := newer(t)
 	a, _ := x.take(t)
@@ -701,27 +701,27 @@ func TestRowWithoutFileNotDropsTimeline(t *testing.T) {
 	}
 }
 
-// Menores: podar quita los archivos huérfanos (sin fila, o un .parcial de una escritura cortada) y también poda los respaldos
-// de un switch que ya no está en la configuración.
+// Minor ones: pruning removes orphaned files (without a row, or a .partial from an interrupted write) and also prunes the backups
+// of a switch that is no longer in the configuration.
 func TestOrphanPruneRemovedAnd(t *testing.T) {
 	x := newer(t)
 	x.take(t)
 	d := filepath.Join(x.dir, "switch")
 	old := x.now.Add(-2 * time.Hour)
-	for _, n := range []string{".parcial-123", "20200101-000000.cfg"} {
+	for _, n := range []string{".partial-123", "20200101-000000.cfg"} {
 		os.WriteFile(filepath.Join(d, n), []byte("x"), 0o600)
 		os.Chtimes(filepath.Join(d, n), old, old)
 	}
-	recent := filepath.Join(d, ".parcial-ahora") // de una escritura en curso
+	recent := filepath.Join(d, ".partial-now") // from a write in progress
 	os.WriteFile(recent, []byte("x"), 0o600)
 	os.Chtimes(recent, x.now, x.now)
-	if err := x.r.b.Tx(ctx, func(tx db.Querier) error { // de un switch que ya no está, de hace un año
+	if err := x.r.b.Tx(ctx, func(tx db.Querier) error { // from a switch that is gone, a year ago
 		_, err := tx.ExecContext(ctx, "INSERT INTO backups ("+columns+") VALUES ('sw9','20250101-000000','20250101-000000.cfg','text',1,?,'weekly','x')", x.now.AddDate(-1, 0, 0).Unix())
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := x.r.b.Tx(ctx, func(tx db.Querier) error { // y otro más nuevo del mismo, que se queda
+	if err := x.r.b.Tx(ctx, func(tx db.Querier) error { // and a newer one of the same, which stays
 		_, err := tx.ExecContext(ctx, "INSERT INTO backups ("+columns+") VALUES ('sw9','20250201-000000','20250201-000000.cfg','text',1,?,'weekly','x')", x.now.AddDate(-1, 1, 0).Unix())
 		return err
 	}); err != nil {
@@ -730,31 +730,31 @@ func TestOrphanPruneRemovedAnd(t *testing.T) {
 	if err := x.r.prune(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []string{".parcial-123", "20200101-000000.cfg"} {
+	for _, n := range []string{".partial-123", "20200101-000000.cfg"} {
 		if _, err := os.Stat(filepath.Join(d, n)); err == nil {
-			t.Error("quedó", n)
+			t.Error("left", n)
 		}
 	}
 	if _, err := os.Stat(recent); err != nil {
-		t.Error("borró uno en curso")
+		t.Error("it deleted one in progress")
 	}
 	var n int
 	x.r.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM backups WHERE device = 'sw9'").Scan(&n)
 	if n != 1 {
-		t.Error("los del switch quitado no se podan:", n)
+		t.Error("the removed switch's ones are not pruned:", n)
 	}
 }
 
-// Menor: el semanal que choca con otro respaldo en curso no se cuenta como falla: se toma en la vuelta siguiente.
+// Minor: the weekly one that collides with another backup in progress doesn't count as a failure: it is taken on the next round.
 func TestWeeklyThatClashesNotIsFailure(t *testing.T) {
 	x := newer(t)
-	x.r.mu.Lock() // otro respaldo en curso
+	x.r.mu.Lock() // another backup in progress
 	err := x.r.Automatic(ctx, true)
 	x.r.mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, failures, err := x.r.attempt(ctx, "switch"); err != nil || failures != 0 {
-		t.Fatal("se contó como falla:", failures, err)
+		t.Fatal("it counted as a failure:", failures, err)
 	}
 }

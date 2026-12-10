@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"tonatiuh/backend/internal/compat"
 
 	"github.com/getkin/kin-openapi/openapi3"
 
@@ -30,16 +31,16 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Exportar e importar lo que escribió el dueño.
+// Export and import what the owner wrote.
 
 const (
-	formatToday = 1  // el de Exportacion; cada uno nuevo trae su conversión desde el anterior
-	saveBefore  = 10 // antes-*.json que se quedan
+	formatToday = 2  // the one Export writes; each new one brings its conversion from the one before (toFormatToday)
+	saveBefore  = 10 // antes-*.json files that are kept
 )
 
-var fileLimit = 8 << 20 // lo que acepta importar; exportar no da más (variable: las pruebas lo bajan)
+var fileLimit = 8 << 20 // what import accepts; export never gives more (a variable: tests lower it)
 
-// ── exportar ────────────────────────────────────────────────────────────────
+// ── export ──────────────────────────────────────────────────────────────────
 
 func (s *Server) export(ctx context.Context, f *inventory.Snapshot, sils []audit.Silenced, progs []scheduled.Scheduled) (api.Export, error) {
 	var x api.Export
@@ -55,7 +56,7 @@ func (s *Server) export(ctx context.Context, f *inventory.Snapshot, sils []audit
 		x.Data.Links = append(x.Data.Links, link(liveLink{Link: e}))
 	}
 	var err error
-	nodes := d.Diagram.Nodes // todos: los retirados guardan su sitio
+	nodes := d.Diagram.Nodes // all of them: retired ones keep their place
 	if nodes == nil {
 		nodes = []inventory.Node{}
 	}
@@ -64,7 +65,7 @@ func (s *Server) export(ctx context.Context, f *inventory.Snapshot, sils []audit
 		return x, err
 	}
 	floors := slices.Clone(d.Floors)
-	for i := range floors { // el fondo es una imagen aparte y no viaja en el archivo
+	for i := range floors { // the background is a separate image and doesn't travel in the file
 		floors[i].Background = nil
 	}
 	if x.Data.Floors, err = pass[[]api.ExportedFloor](floors); err != nil {
@@ -124,17 +125,17 @@ func (s *Server) Export(ctx context.Context, _ api.ExportRequestObject) (api.Exp
 	if err != nil {
 		return nil, err
 	}
-	if len(j) > fileLimit { // uno que no se puede volver a meter no sale
-		return nil, fault.Conflict("large", "Lo exportado pasa de %d MB y no se podría volver a importar", fileLimit>>20).T("error.export.large", "mb", fileLimit>>20)
+	if len(j) > fileLimit { // one that couldn't be imported back doesn't go out
+		return nil, fault.Conflict("large", "The export is larger than %d MB and could not be imported back", fileLimit>>20).T("error.export.large", "mb", fileLimit>>20)
 	}
 	p := de(ctx)
-	if err := s.Book.Append(ctx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "export", OK: true, Detail: fmt.Sprintf("%d equipos", len(f.Devices))}); err != nil {
+	if err := s.Book.Append(ctx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "export", OK: true, Detail: fmt.Sprintf("%d devices", len(f.Devices))}); err != nil {
 		return nil, err
 	}
 	return download{j, "tonatiuh-" + x.Exported.In(s.c.Timezone).Format("2006-01-02") + ".json"}, nil
 }
 
-// ── leer un archivo ─────────────────────────────────────────────────────────
+// ── reading a file ──────────────────────────────────────────────────────────
 
 type fileDevice struct {
 	inventory.Device
@@ -181,23 +182,47 @@ var exportShape = sync.OnceValues(func() (*openapi3.Schema, error) {
 })
 
 func notIsExport() error {
-	return fault.Invalid("format", "No es un archivo exportado de Tonatiuh, o está dañado").T("error.import.format")
+	return fault.Invalid("format", "Not a Tonatiuh export, or it is damaged").T("error.import.format")
 }
 
 func largeFile() error {
-	return fault.Invalid("large", "El archivo pasa de %d MB", fileLimit>>20).T("error.import.large", "mb", fileLimit>>20)
+	return fault.Invalid("large", "The file is larger than %d MB", fileLimit>>20).T("error.import.large", "mb", fileLimit>>20)
 }
 
-// leerArchivo: uno más nuevo se rechaza diciendo de cuál es; uno de este formato debe tener su forma entera.
+// toFormatToday converts an older export to today's format: format 1 (0.3, Spanish names) becomes format 2 through compat. Today's
+// format, a newer one or something that is not an export pass untouched (readFile judges them).
+func toFormatToday(raw []byte) ([]byte, error) {
+	var f struct {
+		Format int `json:"formato"`
+	}
+	if json.Unmarshal(raw, &f) != nil || f.Format != 1 {
+		return raw, nil
+	}
+	s, err := compat.JSON(string(raw))
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(s), &m); err != nil {
+		return nil, err
+	}
+	m["format"] = formatToday
+	return json.Marshal(m)
+}
+
+// readFile: a newer one is refused, saying which one it is; one of this format must have its whole shape.
 func (s *Server) readFile(raw []byte) (a exported, err error) {
 	if len(raw) > fileLimit {
 		return a, largeFile()
+	}
+	if raw, err = toFormatToday(raw); err != nil {
+		return a, notIsExport()
 	}
 	if json.Unmarshal(raw, &a) != nil && a.Format == 0 {
 		return a, notIsExport()
 	}
 	if a.Format > formatToday {
-		return a, fault.Conflict("newer", "Es de Tonatiuh %s (formato %d), más nueva que esta (%s): pon esta al día antes de importarlo", a.Tonatiuh.Version, a.Format, s.c.Version).
+		return a, fault.Conflict("newer", "It comes from Tonatiuh %s (format %d), newer than this one (%s): update this one before importing it", a.Tonatiuh.Version, a.Format, s.c.Version).
 			T("error.import.newer", "format", a.Format, "version", a.Tonatiuh.Version, "current", s.c.Version)
 	}
 	shape, err := exportShape()
@@ -215,20 +240,20 @@ func (s *Server) readFile(raw []byte) (a exported, err error) {
 	return a, nil
 }
 
-// ── simulacro y aplicación ──────────────────────────────────────────────────
+// ── dry run and apply ───────────────────────────────────────────────────────
 
 type application struct {
-	large       bool // lo de antes no se podría volver a importar
+	large       bool // what was there before could not be imported back
 	fingerprint string
-	dice        map[string]time.Time // permisos que dio el ejecutor
-	before      string               // archivo con lo que había
+	dice        map[string]time.Time // permissions the executor gave
+	before      string               // file with what was there
 }
 
 type imp struct {
 	r            api.ImportDryRun
-	enter, leave []scheduled.Scheduled // las que reciben y pierden su permiso
-	toConfirm    []scheduled.Scheduled // con aviso: entran sin permiso
-	nScheduled   int                   // cambios de programadas
+	enter, leave []scheduled.Scheduled // those that get and lose their permission
+	toConfirm    []scheduled.Scheduled // with a warning: they come in without permission
+	nScheduled   int                   // scheduled-change changes
 	setSil       []audit.Silenced
 	removeSil    []audit.Silenced
 	setProg      []scheduled.Scheduled
@@ -237,7 +262,7 @@ type imp struct {
 	plan         inventory.Plan
 }
 
-// palabra: un id de equipo o de hallazgo, sin espacios ni nada raro.
+// word: a device or finding id, with no spaces or anything odd.
 func word(t string) bool {
 	return t != "" && len(t) <= 64 && !strings.ContainsFunc(t, func(r rune) bool { return r <= ' ' || r == 127 })
 }
@@ -253,12 +278,12 @@ func importedChange(c inventory.Change) api.ImportedChange {
 func scheduledName(p scheduled.Scheduled) string {
 	n := p.Action + " " + p.Port
 	if p.Switch != "" {
-		n += " en " + p.Switch
+		n += " on " + p.Switch
 	}
 	return n
 }
 
-// mismaProgramada: lo que hace y cuándo; lo demás es de su historia.
+// sameScheduled: what it does and when; the rest is its history.
 func sameScheduled(a, b scheduled.Scheduled) bool {
 	return a.Switch == b.Switch && a.Action == b.Action && a.Port == b.Port && textOf(a.Value) == textOf(b.Value) && a.When.Same(b.When)
 }
@@ -270,7 +295,7 @@ func textOf(t *string) string {
 	return *t
 }
 
-// importar compara el archivo con lo guardado, en una transacción; con ap, además lo aplica. Simulacro y aplicación pasan por aquí: misma huella.
+// imp compares the file with what is stored, in one transaction; with ap, it also applies it. Dry run and apply both go through here: same fingerprint.
 func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application) (im imp, err error) {
 	p := de(ctx)
 	data := a.inventory()
@@ -286,7 +311,7 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 		im = imp{plan: plan}
 		adds, changes, removes, conflicts := slices.Clone(plan.Adds), slices.Clone(plan.Changes), slices.Clone(plan.Removes), slices.Clone(plan.Conflicts)
 
-		// silencios: por equipo y hallazgo
+		// silences: by device and finding
 		name := func(device string) string {
 			if e := f.Device(device); e != nil {
 				return e.Name
@@ -307,11 +332,11 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 				return notIsExport()
 			}
 			came[k] = true
-			// entra a nombre de quien importa, como si lo silenciara ahora
+			// it comes in under the importer's name, as if they silenced it now
 			n := audit.Silenced{Device: x.Device, Finding: x.Finding, Silence: audit.Silence{Reason: x.Reason, Who: p.ses.User, When: s.c.Now().UTC(), Fingerprint: o(x.Fingerprint, "")}}
 			c := inventory.Change{Object: "silence", ID: k, Name: x.Finding + " · " + name(x.Device)}
 			if x.Device != reading.Switch && !fetched[x.Device] {
-				c.Fields, c.Message = []string{"device"}, "No hay equipo «"+x.Device+"» aquí"
+				c.Fields, c.Message = []string{"device"}, "There is no device “"+x.Device+"” here"
 				c.Text = &texts.Text{Key: "import.conflict.device", Data: map[string]any{"device": x.Device}}
 				conflicts = append(conflicts, c)
 				continue
@@ -342,8 +367,8 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 			}
 		}
 
-		// programadas: sin la bandera, ni las de aquí ni las del archivo
-		active := map[string]scheduled.Scheduled{} // y las por confirmar: también están vigentes
+		// scheduled changes: without the flag, neither the ones here nor the file's
+		active := map[string]scheduled.Scheduled{} // and those to confirm: they are current too
 		for _, x := range progs {
 			if x.Active || x.ToConfirm {
 				active[x.ID] = x
@@ -357,7 +382,7 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 		}
 		detail := map[string]*api.ImportedScheduledChange{}
 		im.r.ScheduledChanges = len(fetchedItems)
-		var keys []scheduled.Scheduled // lo que cuenta para la huella
+		var keys []scheduled.Scheduled // what counts for the fingerprint
 		if con {
 			for _, x := range progs {
 				if x.Active || x.ToConfirm {
@@ -374,12 +399,12 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 					Who: p.ses.User, Account: p.ses.Account(), Since: p.ip, Active: true, Runs: []scheduled.Run{}}
 				c := inventory.Change{Object: "scheduledChange", ID: x.ID, Name: scheduledName(x)}
 				field, m, tx, warning := s.schedulable(x)
-				if tx != nil { // lo mismo que pide Programar
+				if tx != nil { // the same as Schedule asks for
 					c.Fields, c.Message, c.Text = []string{field}, m, tx
 					conflicts = append(conflicts, c)
 					continue
 				}
-				n.ToConfirm, n.Warning, n.Active = warning != nil, warning, warning == nil // lo que Programar pediría confirmar, lo confirma el dueño
+				n.ToConfirm, n.Warning, n.Active = warning != nil, warning, warning == nil // what Schedule would ask to confirm, the owner confirms
 				d := &api.ImportedScheduledChange{Switch: cmp.Or(x.Switch, main), Action: x.Action, Port: x.Port, Value: x.Value, Timezone: n.Timezone, Warning: warning, Enters: api.Active}
 				if d.When, err = pass[api.When](x.When); err != nil {
 					return err
@@ -390,12 +415,12 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 				detail[x.ID] = d
 				h, there := active[x.ID]
 				if !(there && h.Active && sameScheduled(h, n)) {
-					keys = append(keys, scheduled.Scheduled{ID: "traida " + x.ID, ToConfirm: n.ToConfirm}) // cómo entra, también en la huella
+					keys = append(keys, scheduled.Scheduled{ID: "traida " + x.ID, ToConfirm: n.ToConfirm}) // how it comes in, also in the fingerprint
 				}
 				switch {
 				case !there:
 					adds = append(adds, c)
-				case h.Active && sameScheduled(h, n): // ya está aquí, igual y activa: no cambia ni pierde su permiso, aunque tenga aviso
+				case h.Active && sameScheduled(h, n): // already here, the same and active: it doesn't change or lose its permission, even with a warning
 					continue
 				case h.ToConfirm != n.ToConfirm && sameScheduled(h, n):
 					c.Fields = []string{"toConfirm"}
@@ -448,7 +473,7 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 		}
 		slices.SortFunc(keys, func(x, y scheduled.Scheduled) int { return strings.Compare(x.ID, y.ID) })
 
-		// la huella: el archivo, lo guardado y la bandera
+		// the fingerprint: the file, what is stored and the flag
 		j, err := json.Marshal(struct {
 			File any
 			Here inventory.Data
@@ -485,10 +510,10 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 			return nil
 		}
 		if r.Fingerprint != ap.fingerprint {
-			return fault.Conflict("change", "Algo cambió desde el simulacro: vuelve a simularlo").T("error.import.change")
+			return fault.Conflict("change", "Something changed since the dry run: run it again").T("error.import.change")
 		}
 		if n := len(conflicts); n > 0 {
-			return fault.Conflict("conflict", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.import.conflict", "n", n)
+			return fault.Conflict("conflict", "There are %d conflicts: resolve them before importing", n).T("error.import.conflict", "n", n)
 		}
 		if ap.before, ap.large, err = s.saveBefore(ctx, f, sils, progs); err != nil {
 			return err
@@ -527,17 +552,17 @@ func (s *Server) imp(ctx context.Context, a exported, con bool, ap *application)
 		}
 		t := im.changesTotal
 		return s.Book.Record(ctx, tx, auditlog.AuditEntry{Who: p.ses.User, Since: p.ip, What: "import", OK: true,
-			Detail: fmt.Sprintf("%d agregados, %d cambiados, %d quitados (%d programadas) de un archivo de %s del %s; lo de antes en %s", t[0], t[1], t[2], im.nScheduled,
+			Detail: fmt.Sprintf("%d added, %d changed, %d removed (%d scheduled changes) from a file by %s of %s; the previous state is in %s", t[0], t[1], t[2], im.nScheduled,
 				a.Who, a.Exported.UTC().Format(time.RFC3339), ap.before)})
 	})
 	return im, err
 }
 
-// programable: una programada del archivo pasa lo mismo que al programarla aquí. Si no, qué campo y por qué.
-// aviso: el que Programar pediría confirmar.
+// schedulable: a scheduled change from the file passes the same checks as scheduling it here. If not, which field and why.
+// warning: the one Schedule would ask to confirm.
 func (s *Server) schedulable(x scheduled.Scheduled) (field, message string, t *texts.Text, warning *string) {
 	if !ids.Valid(x.ID) {
-		return "id", "No es un archivo exportado de Tonatiuh, o está dañado", &texts.Text{Key: "error.import.format", Data: map[string]any{}}, nil
+		return "id", "Not a Tonatiuh export, or it is damaged", &texts.Text{Key: "error.import.format", Data: map[string]any{}}, nil
 	}
 	var sw *string
 	if x.Switch != "" {
@@ -546,12 +571,12 @@ func (s *Server) schedulable(x scheduled.Scheduled) (field, message string, t *t
 	keyName, err := s.writable(sw)
 	if f := fault.From(err); f != nil && f.Text != nil {
 		if f.Code == "not_found" {
-			return "switch", "No hay switch «" + x.Switch + "» en esta instalación", &texts.Text{Key: "import.conflict.switch", Data: map[string]any{"key": x.Switch}}, nil
+			return "switch", "There is no switch “" + x.Switch + "” in this installation", &texts.Text{Key: "import.conflict.switch", Data: map[string]any{"key": x.Switch}}, nil
 		}
 		return "switch", f.Message, f.Text, nil
 	}
 	if !x.When.Valid() {
-		return "when", "Falta la fecha o los días", &texts.Text{Key: "error.scheduledChange.when", Data: map[string]any{}}, nil
+		return "when", "The date or the days are missing", &texts.Text{Key: "error.scheduled_change.when", Data: map[string]any{}}, nil
 	}
 	d, errD := s.Actions.AvailableOf(keyName)
 	warning, no, tx := schedulable(d, errD, x.Action, x.Port)
@@ -573,33 +598,33 @@ func (s *Server) importNotices(d inventory.Data, plan inventory.Plan, con bool, 
 	f := s.Inventory.Snapshot()
 	for _, id := range plan.Retired {
 		if e := f.Device(id); e != nil && withAgent[id] {
-			warning("«"+e.Name+"» se retira y tiene agente: se revoca su credencial", texts.T("import.warning.agent", "name", e.Name))
+			warning("“"+e.Name+"” is being retired and has an agent: its credential is revoked", texts.T("import.warning.agent", "name", e.Name))
 		}
 	}
 	for _, c := range plan.Adds {
 		if i := slices.IndexFunc(d.Devices, func(e *inventory.Device) bool { return e.ID == c.ID }); c.Object == "device" && i >= 0 && len(d.Devices[i].Streams) > 0 {
-			warning("«"+c.Name+"» es nuevo y tiene video: falta su contraseña", texts.T("import.warning.camera", "name", c.Name))
+			warning("“"+c.Name+"” is new and has video: its password is missing", texts.T("import.warning.camera", "name", c.Name))
 		}
 	}
 	if !con && fetchedItems > 0 {
-		m := fmt.Sprintf("Trae %d programadas: escriben en la red cuando les toque. Ni ellas ni las de aquí se tocan si no las pides", fetchedItems)
+		m := fmt.Sprintf("It brings %d scheduled actions: they write to the network when due. Neither they nor the ones here are touched unless you ask for them", fetchedItems)
 		if fetchedItems == 1 {
-			m = "Trae 1 programada: escribe en la red cuando le toque. Ni ella ni las de aquí se tocan si no la pides"
+			m = "It brings 1 scheduled action: it writes to the network when due. Neither it nor the ones here are touched unless you ask for it"
 		}
-		warning(m, texts.T("import.warning.scheduledChanges", "n", fetchedItems))
+		warning(m, texts.T("import.warning.scheduled_changes", "n", fetchedItems))
 	}
 	if toConfirm > 0 {
-		m := fmt.Sprintf("%d programadas tienen aviso: entran desactivadas y se confirman con PIN en Programadas", toConfirm)
+		m := fmt.Sprintf("%d scheduled changes have a warning: they come in disabled and are confirmed with the PIN in Scheduled", toConfirm)
 		if toConfirm == 1 {
-			m = "1 programada tiene aviso: entra desactivada y se confirma con PIN en Programadas"
+			m = "1 scheduled change has a warning: it comes in disabled and is confirmed with the PIN in Scheduled"
 		}
 		warning(m, texts.T("import.warning.to_confirm", "n", toConfirm))
 	}
 	return r
 }
 
-// guardarAntes exporta lo que había a datos/importaciones: importarlo lo deja como estaba.
-// Si pasa del tope, se guarda igual (es lo único que hay de antes) y se dice.
+// saveBefore exports what was there to data/imports: importing it puts things back as they were.
+// If it is over the limit it is saved anyway (it is all there is of the previous state), and that is said.
 func (s *Server) saveBefore(ctx context.Context, f *inventory.Snapshot, sils []audit.Silenced, progs []scheduled.Scheduled) (name string, large bool, err error) {
 	x, err := s.export(ctx, f, sils, progs)
 	if err != nil {
@@ -629,7 +654,7 @@ func (s *Server) saveBefore(ctx context.Context, f *inventory.Snapshot, sils []a
 	return name, len(j) > fileLimit, nil
 }
 
-// podarAntes deja los más nuevos, y siempre el recién hecho: sin reloj propio, el servidor puede creer que los de antes son del futuro.
+// pruneBefore keeps the newest ones, and always the one just made: without its own clock, the server may think the earlier ones are from the future.
 func (s *Server) pruneBefore(newer string) {
 	l, _ := filepath.Glob(filepath.Join(s.c.Data, "imports", "antes-*.json"))
 	l = slices.DeleteFunc(l, func(x string) bool { return filepath.Base(x) == newer })
@@ -661,15 +686,15 @@ func (s *Server) Import(ctx context.Context, q api.ImportRequestObject) (api.Imp
 		return nil, err
 	}
 	con := o(q.Body.ScheduledChanges, false)
-	before, err := s.imp(ctx, a, con, nil) // antes de pedirle nada al ejecutor
+	before, err := s.imp(ctx, a, con, nil) // before asking the executor for anything
 	if err != nil {
 		return nil, err
 	}
 	if before.r.Fingerprint != q.Body.Fingerprint {
-		return nil, fault.Conflict("change", "Algo cambió desde el simulacro: vuelve a simularlo").T("error.import.change")
+		return nil, fault.Conflict("change", "Something changed since the dry run: run it again").T("error.import.change")
 	}
 	if n := len(before.r.Conflicts); n > 0 {
-		return nil, fault.Conflict("conflict", "Hay %d conflictos: resuélvelos antes de importar", n).T("error.import.conflict", "n", n)
+		return nil, fault.Conflict("conflict", "There are %d conflicts: resolve them before importing", n).T("error.import.conflict", "n", n)
 	}
 	ap := &application{fingerprint: q.Body.Fingerprint}
 	var im imp
@@ -697,7 +722,7 @@ func (s *Server) Import(ctx context.Context, q api.ImportRequestObject) (api.Imp
 	r := api.Import200JSONResponse{Added: t[0], Changed: t[1], Removed: t[2], ScheduledChanges: im.nScheduled, Before: ap.before}
 	if ap.large {
 		mb := fileLimit >> 20
-		r.Notices = &[]api.ImportWarning{{Message: fmt.Sprintf("Lo de antes pasa de %d MB: se guardó, pero no se podría volver a importar", mb),
+		r.Notices = &[]api.ImportWarning{{Message: fmt.Sprintf("What was there before is larger than %d MB: it was saved, but it could not be imported back", mb),
 			Texts: inAPI(texts.Texts{"message": texts.T("import.warning.previous_too_large", "mb", mb)})}}
 	}
 	return r, nil

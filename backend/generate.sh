@@ -7,7 +7,7 @@ GENERATOR=github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 GOFLAGS="$GOFLAGS -mod=mod" go run "$GENERATOR" -config internal/api/generator.yaml -o "$T/api.gen.go" ../contract/openapi.yaml
 gofmt -w "$T/api.gen.go"
-grep -E '^connector\.(field|secret)\.' ../contract/texts/es.yaml >"$T/labels.yaml" # the Spanish labels of «Add device» (0.2)
+grep -E '^connector\.(field|secret)\.' ../contract/texts/en.yaml >"$T/labels.yaml" # the labels of «Add device» (0.2), in the canonical language
 if [ "${1:-}" = --check ]; then
   cmp -s "$T/api.gen.go" internal/api/api.gen.go || { echo "api.gen.go is out of date: run backend/generate.sh" >&2; exit 1; }
   cmp -s ../contract/templates.yaml internal/templates/templates.yaml || { echo "templates.yaml is out of date: run backend/generate.sh" >&2; exit 1; }

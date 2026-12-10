@@ -31,10 +31,10 @@ type executor struct {
 	mu          sync.Mutex
 	permissions map[string]orders.Permission
 	ran         []time.Time
-	err         error // a correr
+	err         error // for runs
 	down        error
-	noKnow      bool   // lo recibe y no contesta
-	phase       string // cómo va lo que corrió
+	noKnow      bool   // receives it and does not answer
+	phase       string // how what it ran is going
 	now         func() time.Time
 }
 
@@ -57,7 +57,7 @@ func (e *executor) Request(_ context.Context, method, rpath string, data, destin
 		id := strings.TrimSuffix(strings.TrimPrefix(rpath, "/permissions/"), "/run")
 		p, there := e.permissions[id]
 		if !there {
-			return fault.NotFound("Ese cambio programado no existe").T("error.scheduledChange.not_found")
+			return fault.NotFound("That scheduled change does not exist").T("error.scheduled_change.not_found")
 		}
 		if e.err != nil {
 			return e.err
@@ -82,7 +82,7 @@ func (e *executor) Request(_ context.Context, method, rpath string, data, destin
 	case *orders.PlanState:
 		*d = orders.PlanState{ID: strings.TrimPrefix(rpath, "/plans/"), Port: "Gi0/8", Phase: orders.InProgress}
 	case *orders.State:
-		*d = orders.State{ID: strings.TrimPrefix(rpath, "/actions/"), Action: "bounce", Phase: e.phase, Detail: "quedó abajo"}
+		*d = orders.State{ID: strings.TrimPrefix(rpath, "/actions/"), Action: "bounce", Phase: e.phase, Detail: "left down"}
 	}
 	return nil
 }
@@ -103,7 +103,7 @@ type bench struct {
 
 func (x *bench) now() time.Time { x.mu.Lock(); defer x.mu.Unlock(); return x.hour }
 
-// pasa el tiempo de verdad, revisando cada 5 s como el núcleo.
+// passes real time, reviewing every 5 s like the core.
 func (x *bench) passes(d time.Duration) {
 	x.t.Helper()
 	for ; d > 0; d -= 5 * time.Second {
@@ -121,7 +121,7 @@ func (x *bench) review() {
 	}
 }
 
-// salta la hora sin que pase el tiempo.
+// skips the clock without real time passing.
 func (x *bench) skips(d time.Duration) { x.mu.Lock(); x.hour = x.hour.Add(d); x.mu.Unlock() }
 
 var timezone, _ = time.LoadLocation("Etc/GMT+6")
@@ -132,14 +132,14 @@ func newer(t *testing.T) *bench {
 	if err != nil {
 		t.Fatal(err)
 	}
-	x := &bench{t: t, b: b, hour: time.Date(2026, 12, 2, 9, 59, 0, 0, time.UTC), sync: true, adm: func(c string) bool { return c == "id-jefe" }, bit: auditlog.New(b, "", time.Now)} // un minuto antes de las 4:00
+	x := &bench{t: t, b: b, hour: time.Date(2026, 12, 2, 9, 59, 0, 0, time.UTC), sync: true, adm: func(c string) bool { return c == "id-jefe" }, bit: auditlog.New(b, "", time.Now)} // one minute before 4:00
 	x.e = &executor{permissions: map[string]orders.Permission{}, phase: orders.Done, now: x.now}
 	x.starts()
 	t.Cleanup(func() { b.Close() })
 	return x
 }
 
-// arranca un núcleo nuevo con la misma base.
+// starts a new core with the same database.
 func (x *bench) starts() {
 	c, end := context.WithCancel(ctx)
 	ac := actions.New(c, x.e, x.b, x.bit, x.now, slog.New(slog.DiscardHandler), func(orders.State) {})
@@ -170,7 +170,7 @@ func (x *bench) one(id string) Scheduled {
 	return p
 }
 
-// ultima corrida: resultado y clave del motivo.
+// last run: result and key of the reason.
 func (x *bench) last(id string) string {
 	x.t.Helper()
 	p := x.one(id)
@@ -188,7 +188,7 @@ func (x *bench) waitTime(id, want string) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	x.t.Fatalf("%q, quería %q", x.last(id), want)
+	x.t.Fatalf("%q, want %q", x.last(id), want)
 }
 
 func (x *bench) trace() string {
@@ -201,7 +201,7 @@ func (x *bench) trace() string {
 		s.WriteString(a.Who + "|" + a.What + "|" + a.Detail + "\n")
 	}
 	if strings.Contains(s.String(), "482913") {
-		x.t.Fatal("el PIN quedó en la bitácora")
+		x.t.Fatal("the PIN ended up in the audit log")
 	}
 	return s.String()
 }
@@ -210,8 +210,8 @@ var (
 	wings4   = scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"}
 	everyDay = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}}
 	inPoint  = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
-	notOff   = "no_se_hizo programada.no.apagado"
-	notClock = "no_se_hizo programada.no.reloj"
+	notOff   = "not_done scheduledChange.skipped.off"
+	notClock = "not_done scheduledChange.skipped.clock"
 )
 
 func TestRunsToItsHourATime(t *testing.T) {
@@ -219,20 +219,20 @@ func TestRunsToItsHourATime(t *testing.T) {
 	id := x.create(wings4)
 	x.passes(50 * time.Second)
 	if x.last(id) != "" {
-		t.Fatal("antes de tiempo")
+		t.Fatal("too early")
 	}
 	x.passes(3 * time.Minute)
-	x.waitTime(id, "hecha programada.hecha")
+	x.waitTime(id, "done scheduledChange.done")
 	x.passes(5 * time.Minute)
 	p := x.one(id)
 	if len(x.e.ran) != 1 || !x.e.ran[0].Equal(inPoint) || p.Active || len(p.Runs) != 1 || p.Runs[0].Action == nil {
 		t.Fatalf("%v %+v", x.e.ran, p)
 	}
-	if r := x.trace(); !strings.Contains(r, "jefe|programada: crear") || !strings.Contains(r, "jefe|accion: bounce|aceptada") {
+	if r := x.trace(); !strings.Contains(r, "jefe|scheduled change: create") || !strings.Contains(r, "jefe|action: bounce|accepted") {
 		t.Error(r)
 	}
 	if x.av < 3 {
-		t.Error("sin avisar", x.av)
+		t.Error("no notice", x.av)
 	}
 }
 
@@ -241,9 +241,9 @@ func TestFailedNotRepeats(t *testing.T) {
 	x.e.phase = orders.Failed
 	id := x.create(wings4)
 	x.passes(2 * time.Minute)
-	x.waitTime(id, "fallo ")
+	x.waitTime(id, "failed ")
 	x.passes(2 * time.Minute)
-	if len(x.e.ran) != 1 || x.one(id).Runs[0].Reason != "quedó abajo" {
+	if len(x.e.ran) != 1 || x.one(id).Runs[0].Reason != "left down" {
 		t.Error(x.e.ran, x.one(id).Runs)
 	}
 }
@@ -252,7 +252,7 @@ func TestClockThatSkipsNotFires(t *testing.T) {
 	x := newer(t)
 	id, d := x.create(wings4), x.create(everyDay)
 	x.passes(10 * time.Second)
-	x.skips(90 * time.Second) // cae justo después de su hora: dentro del margen, pero saltó
+	x.skips(90 * time.Second) // lands just after its time: within the margin, but it jumped
 	x.passes(time.Minute)
 	if x.last(id) != notClock || x.last(d) != notClock || len(x.e.ran) != 0 {
 		t.Fatal(x.last(id), x.last(d), x.e.ran)
@@ -262,8 +262,8 @@ func TestClockThatSkipsNotFires(t *testing.T) {
 	if n := len(x.one(d).Runs); n != 4 || len(x.e.ran) != 0 {
 		t.Error(n, x.e.ran)
 	}
-	if !strings.Contains(x.trace(), "jefe|programada: no se hizo") {
-		t.Error("sin rastro")
+	if !strings.Contains(x.trace(), "jefe|scheduled change: not done") {
+		t.Error("no trace")
 	}
 }
 
@@ -271,7 +271,7 @@ func TestClockThatReturnsNotRepeats(t *testing.T) {
 	x := newer(t)
 	d := x.create(everyDay)
 	x.passes(2 * time.Minute)
-	x.waitTime(d, "hecha programada.hecha")
+	x.waitTime(d, "done scheduledChange.done")
 	x.skips(-10 * time.Minute)
 	x.passes(20 * time.Minute)
 	if len(x.e.ran) != 1 || len(x.one(d).Runs) != 1 {
@@ -280,7 +280,7 @@ func TestClockThatReturnsNotRepeats(t *testing.T) {
 	x.mu.Lock()
 	x.hour, x.mono = x.hour.Add(23*time.Hour+48*time.Minute), x.mono+23*time.Hour+48*time.Minute
 	x.mu.Unlock()
-	x.passes(3 * time.Minute) // y al otro día sí
+	x.passes(3 * time.Minute) // and the next day it does
 	x.until(func() bool { x.e.mu.Lock(); defer x.e.mu.Unlock(); return len(x.e.ran) == 2 })
 }
 
@@ -292,7 +292,7 @@ func (x *bench) until(f func() bool) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	x.t.Fatal("no llegó")
+	x.t.Fatal("never arrived")
 }
 
 func TestHourWithoutSync(t *testing.T) {
@@ -302,7 +302,7 @@ func TestHourWithoutSync(t *testing.T) {
 	x.sync = false
 	x.passes(90 * time.Second)
 	if x.last(d) != "" {
-		t.Fatal("decidió con la hora sin sincronizar")
+		t.Fatal("decided with the clock not synchronized")
 	}
 	x.sync = true
 	x.passes(10 * time.Second)
@@ -315,7 +315,7 @@ func TestOffPiToItsHour(t *testing.T) {
 	x := newer(t)
 	id, d := x.create(wings4), x.create(everyDay)
 	x.passes(5 * time.Second)
-	x.skips(70 * time.Second) // dentro del margen: igual no se corre lo de antes de arrancar
+	x.skips(70 * time.Second) // within the margin: still, what came before the start is not run
 	x.starts()
 	x.review()
 	if x.last(id) != notOff || x.last(d) != notOff || len(x.e.ran) != 0 || x.one(id).Active || !x.one(d).Active {
@@ -324,15 +324,15 @@ func TestOffPiToItsHour(t *testing.T) {
 	x.e.mu.Lock()
 	defer x.e.mu.Unlock()
 	if _, remains := x.e.permissions[id]; remains || len(x.e.permissions) != 1 {
-		t.Error("el permiso de la que ya pasó sigue")
+		t.Error("the permission of the one already past remains")
 	}
 }
 
 func TestDeathToHalf(t *testing.T) {
 	for name, c := range map[string]struct {
-		phase string // de la acción guardada; vacía: nunca se pidió
+		phase string // of the stored action; empty: it was never requested
 		want  string
-	}{"sin pedir": {phase: "", want: notOff}, "ya hecha": {phase: orders.Done, want: "hecha programada.hecha"}, "running": {phase: orders.InProgress, want: "hecha programada.hecha"}} {
+	}{"not requested": {phase: "", want: notOff}, "already done": {phase: orders.Done, want: "done scheduledChange.done"}, "running": {phase: orders.InProgress, want: "done scheduledChange.done"}} {
 		t.Run(name, func(t *testing.T) {
 			x := newer(t)
 			id, action := x.create(wings4), "0197a000-0000-7000-8000-000000000009"
@@ -362,7 +362,7 @@ func TestDeathToHalf(t *testing.T) {
 			x.waitTime(id, c.want)
 			x.passes(time.Minute)
 			if len(x.e.ran) != 0 {
-				t.Error("se repitió")
+				t.Error("it repeated")
 			}
 		})
 	}
@@ -373,22 +373,22 @@ func TestRevalidates(t *testing.T) {
 		f    func(*bench)
 		want string
 	}{
-		"ya no es admin": {f: func(x *bench) { x.adm = func(string) bool { return false } }, want: "no_se_hizo programada.no.usuario"},
+		"no longer admin": {f: func(x *bench) { x.adm = func(string) bool { return false } }, want: "not_done scheduledChange.skipped.user"},
 		"protected": {f: func(x *bench) {
-			x.e.err = fault.Forbidden("port", "x").T("error.scheduledChange.port", "port", "Gi0/9")
-		}, want: "no_se_hizo programada.no.protegido"},
-		"cambió": {f: func(x *bench) {
-			x.e.err = fault.Conflict("change", "x").T("scheduledChange.skipped.change", "port", "Gi0/9")
-		}, want: "no_se_hizo programada.no.cambio"},
-		"busy":               {f: func(x *bench) { x.e.err = fault.Conflict("busy", "x").T("error.action.missing_port") }, want: "no_se_hizo programada.no.ocupado"},
-		"sin PIN":            {f: func(x *bench) { x.e.err = fault.NotAvailable("executor", "x").T("error.executor.no_pin") }, want: "no_se_hizo programada.no.pin"},
-		"reloj del ejecutor": {f: func(x *bench) { x.e.err = fault.Conflict("clock", "x").T("error.scheduledChange.clock") }, want: notClock},
-		"sin permiso":        {f: func(x *bench) { clear(x.e.permissions) }, want: "no_se_hizo programada.no.permiso"},
-		"switch mudo":        {f: func(x *bench) { x.e.err = fault.Device("x").T("error.switch.not_answering", "reason", "x") }, want: "fallo programada.fallo.sin_contestar"},
-		"sin PoE":            {f: func(x *bench) { x.e.err = fault.Invalid("port", "x").T("error.action.no_poe", "port", "Gi0/9") }, want: "no_se_hizo programada.no.estado"},
-		"ejecutor caído":     {f: func(x *bench) { x.e.down = signing.ErrNoService }, want: "no_se_hizo programada.no.estado"},
-		"PIN cambiado":       {f: func(x *bench) { x.e.err = fault.Conflict("change", "x").T("scheduledChange.skipped.pin_change") }, want: "no_se_hizo programada.no.pin_cambio"},
-		"plan corriendo en otro puerto": {f: func(x *bench) {
+			x.e.err = fault.Forbidden("port", "x").T("error.scheduled_change.port", "port", "Gi0/9")
+		}, want: "not_done scheduledChange.skipped.protected"},
+		"changed": {f: func(x *bench) {
+			x.e.err = fault.Conflict("change", "x").T("scheduled_change.skipped.change", "port", "Gi0/9")
+		}, want: "not_done scheduledChange.skipped.change"},
+		"busy":           {f: func(x *bench) { x.e.err = fault.Conflict("busy", "x").T("error.action.missing_port") }, want: "not_done scheduledChange.skipped.busy"},
+		"no PIN":         {f: func(x *bench) { x.e.err = fault.NotAvailable("executor", "x").T("error.executor.no_pin") }, want: "not_done scheduledChange.skipped.pin"},
+		"executor clock": {f: func(x *bench) { x.e.err = fault.Conflict("clock", "x").T("error.scheduled_change.clock") }, want: notClock},
+		"no permission":  {f: func(x *bench) { clear(x.e.permissions) }, want: "not_done scheduledChange.skipped.permission"},
+		"silent switch":  {f: func(x *bench) { x.e.err = fault.Device("x").T("error.switch.not_answering", "reason", "x") }, want: "failed scheduledChange.failed.no_answer"},
+		"no PoE":         {f: func(x *bench) { x.e.err = fault.Invalid("port", "x").T("error.action.no_poe", "port", "Gi0/9") }, want: "not_done scheduledChange.skipped.state"},
+		"executor down":  {f: func(x *bench) { x.e.down = signing.ErrNoService }, want: "not_done scheduledChange.skipped.state"},
+		"PIN changed":    {f: func(x *bench) { x.e.err = fault.Conflict("change", "x").T("scheduled_change.skipped.pin_change") }, want: "not_done scheduledChange.skipped.pin_change"},
+		"plan running on another port": {f: func(x *bench) {
 			v := "PC"
 			if _, err := x.s.ac.RunPlan(ctx, actions.Apply, "482913", "jefe", "192.0.2.9", false, func() (actions.Request, error) {
 				return actions.Request{Plan: actions.Plan{ID: ids.New(), Port: "Gi0/8", Template: "pc", Who: "jefe", Start: x.now(), Copy: []string{}, Reverse: []string{},
@@ -397,13 +397,13 @@ func TestRevalidates(t *testing.T) {
 			}); err != nil {
 				x.t.Fatal(err)
 			}
-		}, want: "no_se_hizo programada.no.ocupado"},
-		"plan abierto": {f: func(x *bench) {
+		}, want: "not_done scheduledChange.skipped.busy"},
+		"open plan": {f: func(x *bench) {
 			_ = x.b.Tx(ctx, func(tx db.Querier) error {
 				_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES ('plan Gi0/9', '{\"phase\":\"in_progress\",\"port\":\"Gi0/9\"}')")
 				return err
 			})
-		}, want: "no_se_hizo programada.no.plan"},
+		}, want: "not_done scheduledChange.skipped.plan"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := newer(t)
@@ -414,14 +414,14 @@ func TestRevalidates(t *testing.T) {
 			if x.last(id) != c.want || len(x.e.ran) != 0 || len(x.one(id).Runs) != 1 {
 				t.Error(x.one(id).Runs)
 			}
-			if !strings.Contains(x.trace(), "jefe|programada: no se hizo") {
-				t.Error("sin rastro")
+			if !strings.Contains(x.trace(), "jefe|scheduled change: not done") {
+				t.Error("no trace")
 			}
 		})
 	}
 }
 
-// La segunda espera a que acabe la primera; si se cancela mientras, no corre.
+// The second waits for the first to finish; if it is cancelled meanwhile, it does not run.
 func TestTwoSameToHour(t *testing.T) {
 	x := newer(t)
 	x.e.phase = orders.InProgress
@@ -436,10 +436,10 @@ func TestTwoSameToHour(t *testing.T) {
 	a := x.create(wings4)
 	b := x.create(scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"})
 	x.passes(3 * time.Minute)
-	x.waitTime(a, "hecha programada.hecha")
-	x.waitTime(b, "hecha programada.hecha")
+	x.waitTime(a, "done scheduledChange.done")
+	x.waitTime(b, "done scheduledChange.done")
 	if len(inQueue) == 0 || inQueue[0] != 1 {
-		t.Error("la segunda no esperó", inQueue)
+		t.Error("the second did not wait", inQueue)
 	}
 }
 
@@ -451,7 +451,7 @@ func TestCancelledInQueue(t *testing.T) {
 		x.e.mu.Lock()
 		x.e.phase = orders.Done
 		x.e.mu.Unlock()
-		for _, id := range []string{a, b} { // la que está formada
+		for _, id := range []string{a, b} { // the one waiting in line
 			if p := x.one(id); p.Active && len(p.Runs) == 0 {
 				if err := x.s.Cancel(ctx, id, "other", ""); err != nil {
 					x.t.Error(err)
@@ -467,7 +467,7 @@ func TestCancelledInQueue(t *testing.T) {
 	}
 }
 
-// La hora salta dos años y se corrige: la agenda vuelve, y lo dice.
+// The clock jumps two years and is corrected: the agenda goes back, and says so.
 func TestHugeJumpAndReturn(t *testing.T) {
 	x := newer(t)
 	d := x.create(everyDay)
@@ -481,7 +481,7 @@ func TestHugeJumpAndReturn(t *testing.T) {
 	if p.Seen.After(x.now()) || len(p.Runs) != 1 || x.last(d) != notClock || p.Runs[0].Due.After(x.now()) {
 		t.Fatalf("%+v", p)
 	}
-	x.starts() // y queda guardado
+	x.starts() // and it stays saved
 	x.mu.Lock()
 	x.hour, x.mono = x.hour.Add(23*time.Hour+50*time.Minute), 0
 	x.mu.Unlock()
@@ -493,7 +493,7 @@ func TestHugeJumpAndReturn(t *testing.T) {
 	}
 }
 
-// Al regresar la hora, la ocasión que acaba de pasar tampoco se corre.
+// When the clock goes back, the occasion that just passed is not run either.
 func TestExactReturnsAfterOfItsHour(t *testing.T) {
 	x := newer(t)
 	d := x.create(everyDay)
@@ -511,15 +511,15 @@ func TestLateNotRuns(t *testing.T) {
 	x := newer(t)
 	id := x.create(wings4)
 	x.passes(5 * time.Second)
-	x.mu.Lock() // el núcleo se atoró: pasó el tiempo de verdad, sin que nadie mirara
+	x.mu.Lock() // the core got stuck: real time passed with nobody looking
 	x.hour, x.mono = x.hour.Add(4*time.Minute), x.mono+4*time.Minute
 	x.mu.Unlock()
 	x.review()
-	if x.last(id) != "no_se_hizo programada.no.ocupado" || len(x.e.ran) != 0 {
+	if x.last(id) != "not_done scheduledChange.skipped.busy" || len(x.e.ran) != 0 {
 		t.Error(x.last(id))
 	}
 	if len(x.e.permissions) != 0 {
-		t.Error("el permiso de la que se perdió sigue")
+		t.Error("the permission of the lost one remains")
 	}
 }
 
@@ -528,17 +528,17 @@ func TestCreateToHalfNotLeavesPermission(t *testing.T) {
 	p := Scheduled{Action: "bounce", Port: "Gi0/9", When: wings4, Who: "jefe", Account: "id-jefe"}
 	x.e.noKnow = true
 	if _, err := x.s.Create(ctx, p, "482913", true); err == nil || len(x.e.permissions) != 0 {
-		t.Fatal("no se supo si se dio", err, x.e.permissions)
+		t.Fatal("unknown whether it was given", err, x.e.permissions)
 	}
 	x.e.noKnow = false
 	if err := x.b.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "CREATE TRIGGER lleno BEFORE INSERT ON settings WHEN NEW.key LIKE 'scheduled_change %' BEGIN SELECT RAISE(ABORT, 'disco lleno'); END")
+		_, err := tx.ExecContext(ctx, "CREATE TRIGGER lleno BEFORE INSERT ON settings WHEN NEW.key LIKE 'scheduled_change %' BEGIN SELECT RAISE(ABORT, 'disk full'); END")
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := x.s.Create(ctx, p, "482913", true); err == nil || len(x.e.permissions) != 0 {
-		t.Fatal("la base falló y quedó el permiso", err, x.e.permissions)
+		t.Fatal("the database failed and the permission remained", err, x.e.permissions)
 	}
 	if l, _ := x.s.List(ctx); len(l) != 0 {
 		t.Error(l)
@@ -549,20 +549,20 @@ func TestDamagedRowNotStopsScheduler(t *testing.T) {
 	x := newer(t)
 	id := x.create(wings4)
 	if err := x.b.Tx(ctx, func(tx db.Querier) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES ('programada rota', '{\"id\":'), ('programada vacia', '{}')")
+		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES ('scheduled_change broken', '{\"id\":'), ('scheduled_change empty', '{}')")
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	x.passes(2 * time.Minute)
-	x.waitTime(id, "hecha programada.hecha")
+	x.waitTime(id, "done scheduledChange.done")
 }
 
 func TestRevokedPermissionSays(t *testing.T) {
 	x := newer(t)
 	d := x.create(everyDay)
 	if _, m := x.s.NoPermission(d); m != nil {
-		t.Fatal("todavía no se pregunta")
+		t.Fatal("not asked yet")
 	}
 	x.passes(5 * time.Second)
 	if _, m := x.s.NoPermission(d); m != nil {
@@ -573,16 +573,16 @@ func TestRevokedPermissionSays(t *testing.T) {
 	p.Revoked = true
 	x.e.permissions[d] = p
 	x.s.match(ctx)
-	if _, m := x.s.NoPermission(d); m == nil || m.Key != "scheduledChange.skipped.pin_change" || x.av != av+1 {
+	if _, m := x.s.NoPermission(d); m == nil || m.Key != "scheduled_change.skipped.pin_change" || x.av != av+1 {
 		t.Error(m, x.av)
 	}
 	delete(x.e.permissions, d)
 	x.s.match(ctx)
-	if _, m := x.s.NoPermission(d); m == nil || m.Key != "scheduledChange.skipped.permission" {
+	if _, m := x.s.NoPermission(d); m == nil || m.Key != "scheduled_change.skipped.permission" {
 		t.Error(m)
 	}
-	if r := x.trace(); !strings.Contains(r, "semanal domingo lunes") || !strings.Contains(r, "Etc/GMT+6") {
-		t.Error("bitácora sin días o zona", r)
+	if r := x.trace(); !strings.Contains(r, "weekly sunday monday") || !strings.Contains(r, "Etc/GMT+6") {
+		t.Error("audit log without days or zone", r)
 	}
 }
 
@@ -591,21 +591,21 @@ func TestCancel(t *testing.T) {
 	id := x.create(wings4)
 	x.e.down = signing.ErrNoService
 	if x.s.Cancel(ctx, id, "other", "192.0.2.8") == nil || !x.one(id).Active {
-		t.Fatal("sin ejecutor no se canceló nada")
+		t.Fatal("without the executor nothing is cancelled")
 	}
 	x.e.down = nil
 	if err := x.s.Cancel(ctx, id, "other", "192.0.2.8"); err != nil {
 		t.Fatal(err)
 	}
 	if f := fault.From(x.s.Cancel(ctx, id, "other", "")); f == nil || f.HTTP != 409 {
-		t.Error("dos veces")
+		t.Error("twice")
 	}
 	x.passes(3 * time.Minute)
-	if p := x.one(id); p.Cancelled.Who != "other" || len(p.Runs) != 0 || len(x.e.ran) != 0 || len(x.e.permissions) != 0 || !strings.Contains(x.trace(), "otro|programada: cancelar") {
+	if p := x.one(id); p.Cancelled.Who != "other" || len(p.Runs) != 0 || len(x.e.ran) != 0 || len(x.e.permissions) != 0 || !strings.Contains(x.trace(), "other|scheduled change: cancel") {
 		t.Error(p)
 	}
 	if f := fault.From(x.s.Cancel(ctx, "nada", "other", "")); f == nil || f.HTTP != 404 {
-		t.Error("no existe")
+		t.Error("does not exist")
 	}
 }
 
@@ -623,29 +623,29 @@ func TestDifferentPermissionRemoves(t *testing.T) {
 	x := newer(t)
 	id := x.create(everyDay)
 	p := x.e.permissions[id]
-	p.Action = "off" // quedó de otra: el ejecutor correría lo que dice su permiso, no lo de aquí
+	p.Action = "off" // left from another one: the executor would run what its permission says, not what is here
 	x.e.permissions[id] = p
 	x.s.match(ctx)
 	if _, remains := x.e.permissions[id]; remains {
-		t.Fatal("el permiso distinto se quita")
+		t.Fatal("the different permission is removed")
 	}
-	if _, m := x.s.NoPermission(id); m == nil || m.Key != "scheduledChange.skipped.permission" {
+	if _, m := x.s.NoPermission(id); m == nil || m.Key != "scheduled_change.skipped.permission" {
 		t.Error(m)
 	}
 }
 
-// Una por confirmar no corre ni cuadra un permiso; se puede cancelar (sin permiso que quitar) y ya no se confirma.
+// One waiting for confirmation neither runs nor matches a permission; it can be cancelled (with no permission to remove) and then no longer confirmed.
 func TestByConfirmNotRunsAndCancels(t *testing.T) {
 	x := newer(t)
-	warning := "Se cae el AP"
+	warning := "The AP goes down"
 	p := Scheduled{ID: "0197a000-0000-7000-8000-0000000000f7", Action: "bounce", Port: "Gi0/9", When: everyDay,
 		Timezone: timezone.String(), Who: "jefe", Account: "id-jefe", Since: "192.0.2.9", Created: x.now(), Seen: x.now(), ToConfirm: true, Warning: &warning, Runs: []Run{}}
 	if err := x.b.Tx(ctx, func(tx db.Querier) error { return x.s.SetIn(ctx, tx, p) }); err != nil {
 		t.Fatal(err)
 	}
-	x.passes(2 * time.Minute) // le tocaba a las 4:00
+	x.passes(2 * time.Minute) // it was due at 4:00
 	if len(x.e.ran) != 0 || len(x.one(p.ID).Runs) != 0 {
-		t.Fatal("corrió sin confirmar", x.e.ran)
+		t.Fatal("it ran without confirmation", x.e.ran)
 	}
 	if err := x.s.Cancel(ctx, p.ID, "jefe", "192.0.2.9"); err != nil {
 		t.Fatal(err)
@@ -661,31 +661,31 @@ func TestByConfirmNotRunsAndCancels(t *testing.T) {
 	}
 }
 
-// Menor: si cambia la zona de la configuración, cada programada sigue en la suya (la que tiene su permiso): no corre a otra hora
-// ni se dan todas por perdidas.
+// Minor: if the configured zone changes, each scheduled change keeps its own (the one its permission has): it does not run at another time
+// nor are they all given up as lost.
 func TestChangeOfTimezoneNotMovesScheduled(t *testing.T) {
 	x := newer(t)
-	id := x.create(wings4) // las 4:00 en la Ciudad de México = 10:00 UTC
+	id := x.create(wings4) // 4:00 in Mexico City = 10:00 UTC
 	x.s.timezone = time.UTC
 	x.passes(4 * time.Minute)
-	x.waitTime(id, "hecha programada.hecha")
+	x.waitTime(id, "done scheduledChange.done")
 	if len(x.e.ran) != 1 || !x.e.ran[0].Equal(inPoint) {
 		t.Fatal(x.e.ran)
 	}
 }
 
-// Menor: un error de la base al revisar quién la programó no se anota como «ya no puede cambiar nada».
+// Minor: a database error while checking who scheduled it is not recorded as «can no longer change anything».
 func TestErrorOfBaseNotIsThatAlreadyNotCan(t *testing.T) {
 	x := newer(t)
 	id := x.create(wings4)
-	x.s.IsAdmin = func(context.Context, string) (bool, error) { return false, errors.New("base ocupada") }
+	x.s.IsAdmin = func(context.Context, string) (bool, error) { return false, errors.New("database busy") }
 	x.passes(4 * time.Minute)
-	if u := x.last(id); u != "no_se_hizo programada.no.estado" {
+	if u := x.last(id); u != "not_done scheduledChange.skipped.state" {
 		t.Fatal(u)
 	}
 }
 
-// Confirmar una que no está por confirmar se niega sin llegar al ejecutor: la activa conserva su permiso.
+// Confirming one not waiting for confirmation is refused without reaching the executor: the active one keeps its permission.
 func TestConfirmActiveANotTouchesToExecutor(t *testing.T) {
 	x := newer(t)
 	id := x.create(everyDay)
@@ -696,6 +696,6 @@ func TestConfirmActiveANotTouchesToExecutor(t *testing.T) {
 	_, there := x.e.permissions[id]
 	x.e.mu.Unlock()
 	if !there {
-		t.Fatal("le quitó el permiso a la activa")
+		t.Fatal("it removed the permission of the active one")
 	}
 }

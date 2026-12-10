@@ -16,7 +16,7 @@ import (
 	"tonatiuh/backend/internal/signing"
 )
 
-// primerBanco: un banco cuyo asistente sigue pendiente, con una CA de mentira.
+// firstBench: a bench whose wizard is still pending, with a fake CA.
 func firstBench(t *testing.T) (*bench, string) {
 	b := newBench(t)
 	d := filepath.Join(b.data, "new")
@@ -56,29 +56,29 @@ func TestFirstStart(t *testing.T) {
 	b.good(req{method: "POST", rpath: prefix + "/first-run/claim", body: map[string]any{"code": c}}, &f)
 	ends := map[string]any{"token": f.Token, "admin": map[string]any{"user": "duena", "password": "una-contrasena-larga"}, "pin": "24681357", "provider": "Mi Proveedor"}
 	if w := b.ask(req{method: "POST", rpath: prefix + "/first-run/finish", body: map[string]any{"token": "x" + f.Token, "admin": ends["admin"], "pin": "24681357"}}); w.Code != 401 {
-		t.Fatal("ficha ajena", w.Code)
+		t.Fatal("someone else's token", w.Code)
 	}
 	b.ej.down = true
 	if w := b.ask(req{method: "POST", rpath: prefix + "/first-run/finish", body: ends}); w.Code != 503 {
-		t.Fatal("sin ejecutor", w.Code, w.Body)
+		t.Fatal("without executor", w.Code, w.Body)
 	}
 	b.ej.down = false
 	if w := b.ask(req{method: "POST", rpath: prefix + "/first-run/finish", body: ends}); w.Code != 204 {
-		t.Fatal("la ficha seguía valiendo", w.Code, w.Body)
+		t.Fatal("the token was still valid", w.Code, w.Body)
 	}
 	if b.ej.pinned != "24681357" {
-		t.Fatal("el PIN va al ejecutor", b.ej.pinned)
+		t.Fatal("the PIN goes to the executor", b.ej.pinned)
 	}
 	if _, _, err := b.s.Sessions.Login(ctx, "duena", "una-contrasena-larga", "192.0.2.9", "test"); err != nil {
-		t.Fatal("la cuenta admin existe", err)
+		t.Fatal("the admin account exists", err)
 	}
 	var aj Settings
 	if i, err := os.Stat(filepath.Join(b.settings, SettingsFile)); err != nil || i.Mode().Perm() != 0o640 {
-		t.Fatal("en su carpeta, legible por el recolector (grupo)", i, err)
+		t.Fatal("in its folder, readable by the collector (group)", i, err)
 	}
 	d, _ := os.ReadFile(filepath.Join(b.settings, SettingsFile))
 	if json.Unmarshal(d, &aj); aj.Language != "en" || !aj.Speed || aj.Provider != "Mi Proveedor" {
-		t.Fatal("idioma y velocidad por omisión", aj)
+		t.Fatal("default language and speed test", aj)
 	}
 	var pv struct{ Name *string }
 	if b.good(req{method: "GET", rpath: prefix + "/operations/provider", role: "viewer"}, &pv); pv.Name == nil || *pv.Name != "Mi Proveedor" {
@@ -86,7 +86,7 @@ func TestFirstStart(t *testing.T) {
 	}
 	b.good(req{method: "GET", rpath: prefix + "/first-run"}, &e)
 	if e.Pending {
-		t.Fatal("ya no")
+		t.Fatal("not anymore")
 	}
 	for _, r := range []string{"/first-run/claim", "/first-run/finish"} {
 		if w := b.ask(req{method: "POST", rpath: prefix + r, body: ends}); w.Code != 404 && w.Code != 400 {
@@ -96,7 +96,7 @@ func TestFirstStart(t *testing.T) {
 	_ = signing.ErrNoService
 }
 
-// La CA de la puerta no se puede leer del disco (Caddy la guarda 0600 con otro usuario): se pide por la red interna.
+// The edge's CA can't be read from disk (Caddy keeps it 0600 under another user): it is requested over the internal network.
 func TestFingerprintCaByUrl(t *testing.T) {
 	b := newBench(t)
 	ca := []byte("CA de la puerta")
@@ -117,30 +117,30 @@ func TestFingerprintCaByUrl(t *testing.T) {
 	}
 	outage = true
 	if w := b.ask(req{method: "GET", rpath: prefix + "/first-run"}); w.Code != 503 {
-		t.Fatal("sin respuesta, 503", w.Code)
+		t.Fatal("no answer, 503", w.Code)
 	}
 	s.Close()
 	if w := b.ask(req{method: "GET", rpath: prefix + "/first-run"}); w.Code != 503 {
-		t.Fatal("sin puerta, 503", w.Code)
+		t.Fatal("no edge, 503", w.Code)
 	}
 }
 
-// #2: si algo falla a la mitad, reintentar con la misma ficha termina bien (el PIN va al final y lo de antes no se repite).
+// #2: if something fails halfway, retrying with the same token finishes fine (the PIN goes last and what came before is not repeated).
 func TestFinishRetries(t *testing.T) {
 	b, c := firstBench(t)
 	var f struct{ Token string }
 	b.good(req{method: "POST", rpath: prefix + "/first-run/claim", body: map[string]any{"code": c}}, &f)
 	ends := map[string]any{"token": f.Token, "admin": map[string]any{"user": "duena", "password": "una-contrasena-larga"}, "pin": "24681357"}
-	os.Chmod(b.settings, 0o500) // el disco falla después de crear la cuenta
+	os.Chmod(b.settings, 0o500) // the disk fails after the account is created
 	if w := b.ask(req{method: "POST", rpath: prefix + "/first-run/finish", body: ends}); w.Code/100 == 2 {
-		t.Fatal("no debió terminar", w.Code)
+		t.Fatal("it should not have finished", w.Code)
 	}
 	if b.ej.pinned != "" {
-		t.Fatal("el PIN va al final: con un paso fallido todavía no se fija")
+		t.Fatal("the PIN goes last: with a failed step it is not set yet")
 	}
 	os.Chmod(b.settings, 0o750)
 	if w := b.ask(req{method: "POST", rpath: prefix + "/first-run/finish", body: ends}); w.Code != 204 {
-		t.Fatal("el reintento con la misma ficha termina", w.Code, w.Body)
+		t.Fatal("the retry with the same token finishes", w.Code, w.Body)
 	}
 	if b.ej.pinned != "24681357" {
 		t.Fatal(b.ej.pinned)
@@ -150,7 +150,7 @@ func TestFinishRetries(t *testing.T) {
 	}
 }
 
-// Mutante: el PIN se fijó pero falló guardar el cierre; el reintento no lo vuelve a pedir (daría 409) y termina.
+// Mutant: the PIN was set but saving the finish failed; the retry does not ask for it again (it would give 409) and finishes.
 func TestFinishAfterSetPin(t *testing.T) {
 	b, c := firstBench(t)
 	dir := filepath.Join(b.data, "new")
@@ -158,31 +158,31 @@ func TestFinishAfterSetPin(t *testing.T) {
 	b.good(req{method: "POST", rpath: prefix + "/first-run/claim", body: map[string]any{"code": c}}, &f)
 	b.ej.err = func(rpath string) error {
 		if rpath == "/pin/set" {
-			os.Chmod(dir, 0o500) // el disco del primer arranque falla justo después de fijar el PIN
+			os.Chmod(dir, 0o500) // the first-run disk fails right after the PIN is set
 		}
 		return nil
 	}
 	ends := map[string]any{"token": f.Token, "admin": map[string]any{"user": "duena", "password": "una-contrasena-larga"}, "pin": "24681357"}
 	if w := b.ask(req{method: "POST", rpath: prefix + "/first-run/finish", body: ends}); w.Code/100 == 2 {
-		t.Fatal("no debió terminar", w.Code)
+		t.Fatal("it should not have finished", w.Code)
 	}
 	b.ej.err = nil
 	os.Chmod(dir, 0o700)
 	if b.ej.pinned != "24681357" {
-		t.Fatal("el PIN sí se fijó", b.ej.pinned)
+		t.Fatal("the PIN was set", b.ej.pinned)
 	}
 	if w := b.ask(req{method: "POST", rpath: prefix + "/first-run/finish", body: ends}); w.Code != 204 {
-		t.Fatal("el reintento termina sin volver a fijar el PIN", w.Code, w.Body)
+		t.Fatal("the retry finishes without setting the PIN again", w.Code, w.Body)
 	}
 }
 
-// Reanudar (reinicio con admin y sin PIN): solo se fija el PIN; no se crea otra cuenta.
+// Resume (restart with an admin and no PIN): only the PIN is set; no other account is created.
 func TestResumeNotCreatesOtherAccount(t *testing.T) {
 	b, c := firstBench(t)
 	var f struct{ Token string }
 	b.good(req{method: "POST", rpath: prefix + "/first-run/claim", body: map[string]any{"code": c}}, &f)
 	b.good(req{method: "POST", rpath: prefix + "/first-run/finish", body: map[string]any{"token": f.Token, "admin": map[string]any{"user": "duena", "password": "una-contrasena-larga"}, "pin": "24681357"}}, nil)
-	b.ej.pinned = "" // el ejecutor perdió el PIN (o nunca lo guardó)
+	b.ej.pinned = "" // the executor lost the PIN (or never saved it)
 	if err := b.s.First.Review(func() (bool, error) { return true, nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +193,6 @@ func TestResumeNotCreatesOtherAccount(t *testing.T) {
 		t.Fatal(w.Code, w.Body)
 	}
 	if after, _ := b.s.Sessions.Accounts(ctx); len(after) != len(before) || b.ej.pinned != "13572468" {
-		t.Fatal("solo el PIN", len(before), len(after), b.ej.pinned)
+		t.Fatal("only the PIN", len(before), len(after), b.ej.pinned)
 	}
 }

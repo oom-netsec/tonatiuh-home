@@ -13,7 +13,7 @@ import (
 
 const archivesOid = ".1.3.6.1.4.1.9.9.96.1.1.1.1."
 
-// copia hace de switch que manda su configuración por TFTP cuando se la piden. Con el candado del agente.
+// archive acts as a switch that sends its configuration over TFTP when asked. With the agent's lock.
 func (c *home) archive(v map[string]any, e fakeagent.Write) {
 	row, there := strings.CutPrefix(e.OID, archivesOid+"14.")
 	if !there || e.Value != 4 {
@@ -34,13 +34,13 @@ func (c *home) send(name, cfg string) {
 	a, _ := net.ResolveUDPAddr("udp4", c.tftp)
 	u.WriteToUDP(append([]byte{0, 2}, name+"\x00octet\x00"...), a) // WRQ
 	buf := make([]byte, 600)
-	if _, de, err := u.ReadFromUDP(buf); err == nil { // ACK 0; cabe en un bloque
+	if _, de, err := u.ReadFromUDP(buf); err == nil { // ACK 0; it fits in one block
 		u.WriteToUDP(append([]byte{0, 3, 0, 1}, cfg...), de)
 		u.ReadFromUDP(buf)
 	}
 }
 
-// conTFTP: el ejecutor vuelve con su puerto de copias, como con la capa tftp puesta.
+// withTFTP: the executor comes back with its archives port, as with the tftp layer set.
 func (c *home) withTFTP() {
 	c.t.Helper()
 	c.tftp = free(c.t, "udp4")
@@ -59,26 +59,26 @@ func (c *home) withTFTP() {
 	c.launch("executor")
 }
 
-// planes: un plan de punta a punta, y el ejecutor muerto a la mitad de otro: al volver regresa lo que alcanzó a hacer.
+// plans: a plan end to end, and the executor killed halfway through another: when it comes back it reverts what it got to do.
 func (c *home) plans() {
 	c.t.Helper()
 	const alias, poe, oper = ".1.3.6.1.2.1.31.1.1.1.18.10110", ".1.3.6.1.2.1.105.1.1.1.3.1.10", ".1.3.6.1.2.1.2.2.1.8.10110"
 	c.withTFTP()
 	c.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) {
 		c.archive(v, e)
-		if e.OID == poe { // al quitarle la energía se cae; al regresarla, vuelve
+		if e.OID == poe { // removing its power takes it down; restoring it, brings it back
 			v[oper] = e.Value
 		}
 		return false, nil
 	})
-	dryRun := func() (fingerprint string) { // la foto tarda hasta un minuto en ver lo último que se escribió
-		c.until("que la foto vea el puerto como está", 90*time.Second, func() bool {
-			k, d := c.ask("GET", "/network/switch/ports/Gi0%2F10/simulacro?template=pc&description=PC&read=true", "admin", nil, nil)
+	dryRun := func() (fingerprint string) { // the snapshot takes up to a minute to see the last thing written
+		c.until("the snapshot sees the port as it is", 90*time.Second, func() bool {
+			k, d := c.ask("GET", "/network/switch/ports/Gi0%2F10/dryRun?template=pc&description=PC&read=true", "admin", nil, nil)
 			var m struct {
 				Fingerprint string
 				Cuts        bool
 			}
-			if json.Unmarshal(d, &m); k != 200 || m.Fingerprint == "" { // el ejecutor acaba de volver
+			if json.Unmarshal(d, &m); k != 200 || m.Fingerprint == "" { // the executor has just come back
 				return false
 			}
 			fingerprint = m.Fingerprint
@@ -94,7 +94,7 @@ func (c *home) plans() {
 	}
 	how := func(id, text string) func() bool {
 		return func() bool {
-			k, d := c.ask("GET", "/network/planes/"+id, "viewer", nil, nil)
+			k, d := c.ask("GET", "/network/plans/"+id, "viewer", nil, nil)
 			return k == 200 && strings.Contains(string(d), text)
 		}
 	}
@@ -105,44 +105,44 @@ func (c *home) plans() {
 	if k != 202 {
 		c.t.Fatal(k, c.log.String())
 	}
-	c.until("que espere el enlace", 15*time.Second, how(id, `"step":"waiting_for_link"`))
+	c.until("it waits for the link", 15*time.Second, how(id, `"step":"waiting_for_link"`))
 	if c.ag.Value(alias) != "PC" || c.ag.Value(poe) != 2 {
 		c.t.Fatal(c.ag.Writes())
 	}
-	p := c.procs["executor"] // se muere sin avisar
+	p := c.procs["executor"] // it dies without warning
 	p.Process.Kill()
 	p.Wait()
 	before := len(c.ag.Writes())
 	c.launch("executor")
-	c.until("que diga que hay que revisar", 30*time.Second, how(id, `"phase":"review"`))
-	c.until("que diga por qué", time.Second, how(id, "se cortó a la mitad"))
+	c.until("it says it needs review", 30*time.Second, how(id, `"phase":"review"`))
+	c.until("it says why", time.Second, how(id, "cut off halfway"))
 	if l := c.ag.Writes(); len(l) != before {
-		c.t.Fatal("escribió al arrancar", l[before:])
+		c.t.Fatal("it wrote on start", l[before:])
 	}
-	if k, d := c.ask("POST", "/network/planes/"+id+"/revert", "admin", map[string]any{}, map[string]string{"X-Pin": pin}); k != 428 {
+	if k, d := c.ask("POST", "/network/plans/"+id+"/revert", "admin", map[string]any{}, map[string]string{"X-Pin": pin}); k != 428 {
 		c.t.Fatal(k, string(d))
 	}
-	if k, d := c.ask("POST", "/network/planes/"+id+"/revert", "admin", map[string]any{"confirmed": true}, map[string]string{"X-Pin": pin}); k != 202 {
+	if k, d := c.ask("POST", "/network/plans/"+id+"/revert", "admin", map[string]any{"confirmed": true}, map[string]string{"X-Pin": pin}); k != 202 {
 		c.t.Fatal(k, string(d))
 	}
-	c.until("que se regrese", 30*time.Second, how(id, `"phase":"undone"`))
+	c.until("it is reverted", 30*time.Second, how(id, `"phase":"undone"`))
 	if c.ag.Value(alias) != "puerto ejemplo" || c.ag.Value(poe) != 1 {
 		c.t.Fatal(c.ag.Writes())
 	}
-	// ahora sin nada que se caiga: queda, se deshace y todo cuenta
+	// now with nothing that goes down: it stays, it is undone and everything counts
 	c.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) { c.archive(v, e); return false, nil })
 	if k, id = apply(pin); k != 202 {
 		c.t.Fatal(k, c.log.String())
 	}
-	c.until("que quede", 40*time.Second, how(id, `"phase":"done"`))
-	if k, d := c.ask("POST", "/network/planes/"+id+"/undo", "admin", map[string]any{"confirmed": true}, map[string]string{"X-Pin": pin}); k != 202 {
+	c.until("it stays", 40*time.Second, how(id, `"phase":"done"`))
+	if k, d := c.ask("POST", "/network/plans/"+id+"/undo", "admin", map[string]any{"confirmed": true}, map[string]string{"X-Pin": pin}); k != 202 {
 		c.t.Fatal(k, string(d))
 	}
-	c.until("que se deshaga", 40*time.Second, how(id, `"phase":"undone"`))
+	c.until("it is undone", 40*time.Second, how(id, `"phase":"undone"`))
 	if c.ag.Value(alias) != "puerto ejemplo" || c.ag.Value(poe) != 1 {
 		c.t.Fatal(c.ag.Writes())
 	}
-	if k, d := c.ask("GET", "/operations/timeline?type=plan", "viewer", nil, nil); k != 200 || strings.Count(string(d), `"type":"plan","textos"`)+strings.Count(string(d), `Para PC en Gi0/10`) < 3 {
+	if k, d := c.ask("GET", "/operations/timeline?type=plan", "viewer", nil, nil); k != 200 || strings.Count(string(d), `"type":"plan","texts"`)+strings.Count(string(d), `Para PC en Gi0/10`) < 3 {
 		c.t.Error(k, string(d))
 	}
 	if k, d := c.ask("POST", "/backups/switch", "admin", nil, nil); k != 200 {
@@ -152,8 +152,8 @@ func (c *home) plans() {
 		c.t.Error(k, string(d))
 	}
 	for _, e := range c.ag.Writes() {
-		if strings.HasPrefix(e.OID, archivesOid+"4.") && e.Value != 1 { // 1: hacia afuera, por la red
-			c.t.Error("un plan guardó o cargó configuración", e)
+		if strings.HasPrefix(e.OID, archivesOid+"4.") && e.Value != 1 { // 1: outward, over the network
+			c.t.Error("a plan saved or loaded configuration", e)
 		}
 	}
 }

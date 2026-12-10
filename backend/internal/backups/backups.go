@@ -30,18 +30,18 @@ import (
 
 const (
 	maximum   = 1 << 20
-	Months    = 6                // lo que se guarda un respaldo
-	readLimit = 90 * time.Second // la copia del switch tarda a lo más 70
+	Months    = 6                // how long a backup is kept
+	readLimit = 90 * time.Second // the switch's copy takes at most 70
 	everyWeek = 7 * 24 * time.Hour
-	retry     = 24 * time.Hour  // el primero; cada falla seguida espera el doble, hasta una semana
-	fresh     = 2 * time.Minute // «ahora» y «arranque» se comparten entre quienes miran: no se le pide al equipo a cada rato
+	retry     = 24 * time.Hour  // the first one; each failure in a row waits twice as long, up to a week
+	fresh     = 2 * time.Minute // «now» and «startup» are shared among whoever is looking: the device is not asked every moment
 )
 
-// Equipo que se respalda.
+// Device that is backed up.
 type Device struct{ ID, Name string }
 
-// Equipos: los dos que se respaldan solos y los que se suben a mano.
-var Devices = []Device{{"switch", "Switch"}, {"ewc", "EWC (Wi-Fi Cisco)"}, {"modem", "Módem Proveedor"}, {"tplink", "TP-Link"}, {"dvr", "DVR de cámaras"}, {"other", "Otro equipo"}}
+// Devices: the two that are backed up automatically and the ones uploaded by hand.
+var Devices = []Device{{"switch", "Switch"}, {"ewc", "EWC (Cisco Wi-Fi)"}, {"modem", "Provider modem"}, {"tplink", "TP-Link"}, {"dvr", "Camera DVR"}, {"other", "Other device"}}
 
 var nameKey = map[string]string{"switch": "backup.device.switch", "ewc": "backup.device.ewc", "modem": "backup.device.modem", "tplink": "backup.device.tplink", "dvr": "backup.device.dvr", "other": "backup.device.other"}
 
@@ -49,10 +49,10 @@ var typeOf = map[string]string{"switch": "text", "ewc": "json"}
 
 var extension = map[string]string{"text": ".cfg", "json": ".json", "binary": ".bin"}
 
-// Fuente da la configuración de un equipo ahora.
+// Source gives a device's configuration now.
 type Source func(context.Context) ([]byte, error)
 
-// Respaldo guardado.
+// Backup that is stored.
 type Backup struct {
 	Device, ID, Type, Origin string
 	Bytes                    int
@@ -60,12 +60,12 @@ type Backup struct {
 	file, sum                string
 }
 
-// DeEquipo agrupa los de uno.
+// FromDevice groups one device's backups.
 type FromDevice struct {
 	Device
 	Automatic, Start bool
-	Live             *bool  // hoy se puede leer lo que corre; nulo: no se sabe, o se sube a mano
-	LiveNot          string // y si no, por qué
+	Live             *bool  // today what is running can be read; nil: unknown, or it is uploaded by hand
+	LiveNot          string // and if not, why
 	Texts            texts.Texts
 	Backups          []Backup
 }
@@ -75,53 +75,53 @@ type saved struct {
 	t time.Time
 }
 
-// Respaldos en disco (carpetas 700, archivos 600) con su lista en la base.
+// Backups on disk (folders 700, files 600) with their list in the database.
 type Backups struct {
 	folder  string
 	b       *db.Base
 	bit     *auditlog.AuditLog
 	now     func() time.Time
 	log     *slog.Logger
-	sources map[string]Source                      // lo que corre
-	start   map[string]Source                      // lo que hay en el arranque
-	Ready   map[string]func(context.Context) error // por equipo: si hoy se le puede pedir la configuración (opcional)
-	// Los demás switches con escritura (opcional): se respaldan como el principal, por su clave.
+	sources map[string]Source                      // what is running
+	start   map[string]Source                      // what is in the startup configuration
+	Ready   map[string]func(context.Context) error // per device: whether its configuration can be requested today (optional)
+	// The other switches with write access (optional): backed up like the main one, by their key.
 	Others     func() []string
-	FromOther  func(keyName, which string) Source // cual: ordenes.Corriendo u ordenes.Arranque
+	FromOther  func(keyName, which string) Source // which: orders.Running or orders.Start
 	OtherName  func(keyName string) string
 	OtherReady func(ctx context.Context, keyName string) error
-	Saved      func(device string)               // opcional: hay uno nuevo
-	Busy       func(device string) (bool, int64) // opcional: algo lo está cambiando, y cuántas veces van: lo leído entre medio es a medias
-	Tasks      *tasks.Logging                    // opcional: donde se ve mientras se le pide a un equipo
-	noTry      sync.Map                          // equipo → por qué no se puede leer en vivo; "" = sí se puede; sin él, no se sabe
+	Saved      func(device string)               // optional: there is a new one
+	Busy       func(device string) (bool, int64) // optional: something is changing it, and how many times so far: what is read in between is half done
+	Tasks      *tasks.Logging                    // optional: where it is shown while a device is being asked
+	noTry      sync.Map                          // device → why it can't be read live; "" = it can; without an entry, unknown
 	caps       capper
-	mu         sync.Mutex // uno a la vez
-	flightMu   sync.Mutex // protege lo leído y las lecturas en curso; nunca se tiene mientras se pide
+	mu         sync.Mutex // one at a time
+	flightMu   sync.Mutex // guards what was read and the reads in progress; never held while asking
 	flights    map[string]*flight
 	readItems  map[string]saved
-	forgotten  int                         // cuántas veces se olvidó lo leído
-	split      map[string][]timeline.Block // lo que cambió entre dos guardados
-	turn       chan struct{}               // una comparación a la vez
+	forgotten  int                         // how many times what was read was forgotten
+	split      map[string][]timeline.Block // what changed between two saved ones
+	turn       chan struct{}               // one comparison at a time
 }
 
-// Nuevos respaldos.
+// New opens the backups.
 func New(folder string, b *db.Base, bit *auditlog.AuditLog, now func() time.Time, log *slog.Logger, sources, start map[string]Source) *Backups {
 	return &Backups{folder: folder, b: b, bit: bit, now: now, log: log, sources: sources, start: start, caps: newCapper(), readItems: map[string]saved{}, flights: map[string]*flight{}, split: map[string][]timeline.Block{}, turn: make(chan struct{}, 1)}
 }
 
 func (r *Backups) known(device string) error {
 	if !slices.ContainsFunc(r.devices(), func(e Device) bool { return e.ID == device }) {
-		return fault.NotFound("Ese equipo no se respalda").T("error.backup.device")
+		return fault.NotFound("That device isn't backed up").T("error.backup.device")
 	}
 	return nil
 }
 
-// esOtro: es otro switch con escritura.
+// isOther: it is another switch with write access.
 func (r *Backups) isOther(device string) bool {
 	return r.Others != nil && !slices.ContainsFunc(Devices, func(e Device) bool { return e.ID == device }) && slices.Contains(r.Others(), device)
 }
 
-// equipos: los de siempre y los demás switches con escritura, por su clave.
+// devices: the usual ones and the other switches with write access, by their key.
 func (r *Backups) devices() []Device {
 	l := slices.Clone(Devices)
 	if r.Others != nil {
@@ -185,14 +185,14 @@ func (r *Backups) tName(device string) texts.Text {
 }
 
 func complete(device string, d []byte) bool {
-	if device == "switch" { // IOS siempre cierra con «end»
+	if device == "switch" { // IOS always ends with «end»
 		return bytes.Contains(d, []byte("hostname ")) && bytes.HasSuffix(bytes.TrimSpace(bytes.ReplaceAll(d, []byte("\r"), nil)), []byte("\nend"))
 	}
 	var m map[string]map[string]any
 	return json.Unmarshal(d, &m) == nil && len(m["Cisco-IOS-XE-native:native"]) > 0
 }
 
-const columns = "equipo, id, archivo, tipo, bytes, tomado, origen, suma"
+const columns = "device, id, file, type, bytes, taken, origin, sum"
 
 func readRows(ctx context.Context, c db.Querier, where string, a ...any) ([]Backup, error) {
 	f, err := c.QueryContext(ctx, "SELECT "+columns+" FROM backups "+where, a...)
@@ -213,7 +213,7 @@ func readRows(ctx context.Context, c db.Querier, where string, a ...any) ([]Back
 	return r, f.Err()
 }
 
-// Lista de todos, por equipo, del más nuevo al más viejo.
+// List lists all of them, by device, newest first.
 func (r *Backups) List(ctx context.Context) ([]FromDevice, error) {
 	all, err := readRows(ctx, r.b.Reads(), "ORDER BY id DESC")
 	if err != nil {
@@ -254,7 +254,7 @@ func (r *Backups) one(ctx context.Context, device, id string) (Backup, error) {
 		return Backup{}, err
 	}
 	if len(l) == 0 {
-		return Backup{}, fault.NotFound("Ese respaldo no existe").T("error.backup.not_found")
+		return Backup{}, fault.NotFound("That backup doesn't exist").T("error.backup.not_found")
 	}
 	return l[0], nil
 }
@@ -265,12 +265,12 @@ func (r *Backups) read(x Backup) ([]byte, error) {
 		return nil, err
 	}
 	if s := sha256.Sum256(d); hex.EncodeToString(s[:]) != x.sum {
-		return nil, fault.Conflict("damaged", "El archivo del respaldo cambió o está dañado").T("error.backup.damaged")
+		return nil, fault.Conflict("damaged", "The backup file changed or is damaged").T("error.backup.damaged")
 	}
 	return d, nil
 }
 
-// guardar y avisar.
+// save saves and notifies.
 func (r *Backups) save(ctx context.Context, device, typ, origin string, d []byte, t time.Time, a auditlog.AuditEntry, together func(db.Querier) error) (Backup, error) {
 	x, err := r.saveFile(ctx, device, typ, origin, d, t, a, together)
 	if err == nil && r.Saved != nil {
@@ -279,7 +279,7 @@ func (r *Backups) save(ctx context.Context, device, typ, origin string, d []byte
 	return x, err
 }
 
-// guardarArchivo (con lo que deba quedar junto) el archivo entero y luego su renglón: lo que aparece en la lista siempre existe.
+// saveFile (with whatever must go with it) writes the whole file and then its row: whatever appears in the list always exists.
 func (r *Backups) saveFile(ctx context.Context, device, typ, origin string, d []byte, t time.Time, a auditlog.AuditEntry, together func(db.Querier) error) (Backup, error) {
 	dir := filepath.Join(r.folder, device)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -296,7 +296,7 @@ func (r *Backups) saveFile(ctx context.Context, device, typ, origin string, d []
 			return Backup{}, err
 		}
 		if _, err := os.Lstat(filepath.Join(dir, x.file)); len(l) == 0 && errors.Is(err, os.ErrNotExist) {
-			break // nunca encima de otro
+			break // never on top of another one
 		}
 		t = t.Add(time.Second)
 	}
@@ -335,7 +335,7 @@ func (r *Backups) auditEntry(who, since, what, device string) auditlog.AuditEntr
 }
 
 func (r *Backups) fail(ctx context.Context, a auditlog.AuditEntry, err error) error {
-	a.Detail = "no se pudo"
+	a.Detail = "failed"
 	if f := fault.From(err); f != nil {
 		a.Detail = f.Message
 	} else {
@@ -344,17 +344,17 @@ func (r *Backups) fail(ctx context.Context, a auditlog.AuditEntry, err error) er
 	return errors.Join(err, r.bit.Append(context.WithoutCancel(ctx), a))
 }
 
-// Tomar lee el equipo y guarda si algo cambió. origen: boton | semanal. Uno que sale bien cuenta como el de la semana, lo pida quien lo pida.
+// Take reads the device and saves if anything changed. origin: button | weekly. One that succeeds counts as the week's, whoever asked for it.
 func (r *Backups) Take(ctx context.Context, device, origin, who, since string) (x Backup, newer bool, err error) {
 	if err := r.known(device); err != nil {
 		return x, false, err
 	}
 	f := r.source(device)
 	if f == nil {
-		return x, false, fault.Conflict("manual", "Ese equipo no se deja respaldar solo: expórtalo de su página y súbelo").T("error.backup.manual")
+		return x, false, fault.Conflict("manual", "That device can't be backed up automatically: export its configuration from its own page and upload it").T("error.backup.manual")
 	}
 	if !r.mu.TryLock() {
-		return x, false, fault.Conflict("busy", "Hay otro respaldo en curso").T("error.backup.busy")
+		return x, false, fault.Conflict("busy", "Another backup is in progress").T("error.backup.busy")
 	}
 	defer r.mu.Unlock()
 	defer func() {
@@ -367,9 +367,9 @@ func (r *Backups) Take(ctx context.Context, device, origin, who, since string) (
 	defer t.Safe()
 	x, newer, err = r.take(ctx, device, origin, f, a, t)
 	if newer {
-		t.Finish(err, "guardado "+x.ID, texts.T("task.backup.saved", "backup", x.ID))
+		t.Finish(err, "saved "+x.ID, texts.T("task.backup.saved", "backup", x.ID))
 	} else {
-		t.Finish(err, "sin cambios desde "+x.ID, texts.T("task.backup.no_changes", "backup", x.ID))
+		t.Finish(err, "no changes since "+x.ID, texts.T("task.backup.no_changes", "backup", x.ID))
 	}
 	return x, newer, err
 }
@@ -380,7 +380,7 @@ func (r *Backups) take(ctx context.Context, device, origin string, f Source, a a
 	r.flightMu.Unlock()
 	d, err := r.ask(ctx, device, f)
 	if err == nil && !r.complete(device, d) {
-		err = fault.Device("La configuración llegó incompleta; no se guardó").T("error.backup.incomplete_unsaved")
+		err = fault.Device("The configuration arrived incomplete and wasn't saved").T("error.backup.incomplete_unsaved")
 	}
 	if err != nil {
 		return x, false, r.fail(ctx, a, err)
@@ -397,7 +397,7 @@ func (r *Backups) take(ctx context.Context, device, origin string, f Source, a a
 	}
 	if len(l) > 0 {
 		if before, e := r.read(l[0]); e == nil && bytes.Equal(noise.ReplaceAll(before, nil), noise.ReplaceAll(d, nil)) {
-			a.OK, a.Detail = true, "sin cambios desde "+l[0].ID
+			a.OK, a.Detail = true, "no changes since "+l[0].ID
 			return l[0], false, r.bit.Append(ctx, a)
 		}
 	}
@@ -405,7 +405,7 @@ func (r *Backups) take(ctx context.Context, device, origin string, f Source, a a
 	return x, err == nil, err
 }
 
-// tarea a la vista de todos mientras se le pide a un equipo. Si ni se le va a pedir (sin TFTP propio), no hay tarea.
+// task in everyone's view while a device is being asked. If it won't even be asked (no TFTP of our own), there is no task.
 func (r *Backups) task(class, device, who string) *tasks.Live {
 	if r.unknownCan(device) {
 		return nil
@@ -421,30 +421,30 @@ func (r *Backups) task(class, device, who string) *tasks.Live {
 	return t
 }
 
-// Subir un archivo exportado a mano.
+// Upload uploads a file exported by hand.
 func (r *Backups) Upload(ctx context.Context, device string, d []byte, who, since string) (Backup, error) {
 	if err := r.known(device); err != nil {
 		return Backup{}, err
 	}
 	if r.source(device) != nil {
-		return Backup{}, fault.Conflict("automatic", "Ese equipo se respalda con su botón").T("error.backup.automatic")
+		return Backup{}, fault.Conflict("automatic", "Use that device's own button to back it up").T("error.backup.automatic")
 	}
 	if len(d) == 0 || len(d) > maximum {
-		return Backup{}, fault.Invalid("file", "El archivo está vacío o pasa de 1 MB").T("error.backup.size")
+		return Backup{}, fault.Invalid("file", "The file is empty or larger than 1 MB").T("error.backup.size")
 	}
-	r.mu.Lock() // elegir nombre y guardar van juntos
+	r.mu.Lock() // choosing the name and saving go together
 	defer r.mu.Unlock()
 	return r.save(ctx, device, "binary", "uploaded", d, r.now(), r.auditEntry(who, since, "upload", device), nil)
 }
 
-// Ver un respaldo con sus secretos tapados.
+// View shows a backup with its secrets covered.
 func (r *Backups) View(ctx context.Context, device, id string) (string, error) {
 	x, err := r.one(ctx, device, id)
 	if err != nil {
 		return "", err
 	}
 	if x.Type == "binary" {
-		return "", fault.Conflict("binary", "Es un archivo binario: solo se puede descargar").T("error.backup.binary")
+		return "", fault.Conflict("binary", "It's a binary file: it can only be downloaded").T("error.backup.binary")
 	}
 	d, err := r.read(x)
 	if err != nil {
@@ -453,7 +453,7 @@ func (r *Backups) View(ctx context.Context, device, id string) (string, error) {
 	return r.caps.cap(d, x.Type)
 }
 
-// Descargar entero, con todo. El PIN se verifica antes de llamar.
+// Download returns it whole, with everything. The PIN is checked before calling.
 func (r *Backups) Download(ctx context.Context, device, id, who, since string) ([]byte, string, error) {
 	x, err := r.one(ctx, device, id)
 	if err != nil {
@@ -465,10 +465,10 @@ func (r *Backups) Download(ctx context.Context, device, id, who, since string) (
 	}
 	a := r.auditEntry(who, since, "download", device)
 	a.OK, a.Detail = true, id
-	return d, device + "-" + x.file, r.bit.Append(ctx, a) // sin rastro no se entrega
+	return d, device + "-" + x.file, r.bit.Append(ctx, a) // without a trace it is not handed over
 }
 
-// Borrar uno. El PIN se verifica antes de llamar.
+// Delete deletes one. The PIN is checked before calling.
 func (r *Backups) Delete(ctx context.Context, device, id, who, since string) error {
 	x, err := r.one(ctx, device, id)
 	if err != nil {
@@ -494,24 +494,24 @@ func (r *Backups) remove(ctx context.Context, x Backup, a auditlog.AuditEntry) e
 	return nil
 }
 
-// Cruda es una configuración sin tapar: para leerla aquí, nunca para mandarla.
+// Raw is a configuration without covering: to read it here, never to send it.
 type Raw struct {
 	Lines  []string
-	Capped []string // los mismos, uno a uno: estos sí se enseñan
-	ID     string   // del respaldo; vacío si es la de ahora
+	Capped []string // the same ones, one by one: these can be shown
+	ID     string   // of the backup; empty if it is the one from now
 	Taken  time.Time
 }
 
-// Config de un equipo: el último respaldo, o la de «ahora» (se le pide).
+// Config of a device: the last backup, or the one from «now» (it is requested).
 func (r *Backups) Config(ctx context.Context, device string, now bool, who string) (c Raw, err error) {
 	var d []byte
 	if now {
 		if r.source(device) == nil {
-			return c, fault.NotFound("Ese equipo no se deja leer así").T("error.backup.unreadable")
+			return c, fault.NotFound("That device can't be read that way").T("error.backup.unreadable")
 		}
 		d, err = r.live(ctx, device, "running", who, r.source(device))
 		r.flightMu.Lock()
-		c.Taken = r.readItems[device+"/running"].t.UTC() // pudo leerse hace un momento para otro
+		c.Taken = r.readItems[device+"/running"].t.UTC() // it may have been read a moment ago for someone else
 		r.flightMu.Unlock()
 	} else {
 		var l []Backup
@@ -529,13 +529,13 @@ func (r *Backups) Config(ctx context.Context, device string, now bool, who strin
 		return c, nil
 	}
 	t, err := r.caps.cap(d, "text")
-	if c.Capped = lines(t); err == nil && len(c.Capped) != len(c.Lines) { // sin parejas no se sabría cuál enseñar
-		err = errors.New("tapar cambió cuántos renglones hay")
+	if c.Capped = lines(t); err == nil && len(c.Capped) != len(c.Lines) { // without pairs nobody would know which one to show
+		err = errors.New("covering changed how many lines there are")
 	}
 	return c, err
 }
 
-// Cambio entre un respaldo y el anterior del mismo equipo, ya partido. Antes vacío: es el primero.
+// Change between a backup and the previous one of the same device, already split. Before empty: it is the first one.
 type Change struct {
 	Backup
 	Before      string
@@ -545,7 +545,7 @@ type Change struct {
 
 const maxRemembered = 64
 
-// Cambios de los respaldos tomados en ese lapso, del más viejo al más nuevo, y cuándo se tomó el primero de todos.
+// Changes of the backups taken in that span, oldest first, and when the very first one was taken.
 func (r *Backups) Changes(ctx context.Context, device string, since, until time.Time) (l []Change, first time.Time, err error) {
 	all, err := readRows(ctx, r.b.Reads(), "WHERE device = ? AND type <> 'binary' ORDER BY id", device)
 	if err != nil {
@@ -570,7 +570,7 @@ func (r *Backups) Changes(ctx context.Context, device string, since, until time.
 	return l, first, nil
 }
 
-// bloques que cambian entre dos. Un respaldo guardado no cambia: se recuerda.
+// blocks that change between two. A saved backup doesn't change: it is remembered.
 func (r *Backups) blocks(ctx context.Context, a, b Backup) ([]timeline.Block, error) {
 	k := a.Device + " " + a.sum + " " + b.sum
 	r.flightMu.Lock()
@@ -580,7 +580,7 @@ func (r *Backups) blocks(ctx context.Context, a, b Backup) ([]timeline.Block, er
 		return l, nil
 	}
 	c, err := r.Compare(ctx, a.Device, a.ID, b.ID, "")
-	if f := fault.From(err); f != nil && f.Code == "damaged" || errors.Is(err, os.ErrNotExist) { // dañado o sin archivo no tira la línea: de ese lapso no se sabe qué cambió
+	if f := fault.From(err); f != nil && f.Code == "damaged" || errors.Is(err, os.ErrNotExist) { // damaged or missing doesn't break the timeline: for that span it is unknown what changed
 		return nil, nil
 	}
 	if err != nil {
@@ -591,7 +591,7 @@ func (r *Backups) blocks(ctx context.Context, a, b Backup) ([]timeline.Block, er
 		rows = append(rows, timeline.Row(f))
 	}
 	l = timeline.Split(rows, b.Type == "json")
-	for i := range l { // son pedazos de las dos configuraciones enteras: se guarda solo lo que cambió
+	for i := range l { // they are pieces of the two whole configurations: only what changed is kept
 		l[i].Name = strings.Clone(l[i].Name)
 		for j := range l[i].Rows {
 			f := &l[i].Rows[j]
@@ -615,22 +615,22 @@ func copied(s *string) *string {
 	return &c
 }
 
-// Olvidar lo leído en vivo: quien sigue lo vuelve a pedir.
+// Forget forgets what was read live: whoever comes next asks again.
 func (r *Backups) Forget(device string) {
 	r.flightMu.Lock()
 	defer r.flightMu.Unlock()
 	r.forgotten++
 	delete(r.readItems, device+"/running")
-	delete(r.flights, device+"/running") // la que va en camino empezó antes
+	delete(r.flights, device+"/running") // the one on its way started earlier
 }
 
-// TapadosDePuerto: los mismos renglones que DePuerto, uno a uno, tapados.
+// PortCapped: the same lines as FromPort, one by one, covered.
 func (c Raw) PortCapped(port string) []string {
 	r, _ := portLines(strings.Join(c.Capped, "\n"), port)
 	return r
 }
 
-// DePuerto: sus renglones y los generales. Falso si no está.
+// FromPort: its lines and the general ones. False if it isn't there.
 func (c Raw) FromPort(port string) (blk, globals []string, there bool) {
 	blk, there = portLines(strings.Join(c.Lines, "\n"), port)
 	for _, l := range c.Lines {
@@ -641,7 +641,7 @@ func (c Raw) FromPort(port string) (blk, globals []string, there bool) {
 	return blk, globals, there
 }
 
-// lado de una comparación: un respaldo, lo que corre «ahora» o lo que hay en el «arranque».
+// side of a comparison: a backup, what is running «now» or what is in the «startup» configuration.
 func (r *Backups) side(ctx context.Context, device, value, who string) (string, error) {
 	var d []byte
 	typ := r.typ(device)
@@ -652,7 +652,7 @@ func (r *Backups) side(ctx context.Context, device, value, who string) (string, 
 			f = r.fromStart(device)
 		}
 		if f == nil {
-			return "", fault.NotFound("Ese equipo no se deja leer así").T("error.backup.unreadable")
+			return "", fault.NotFound("That device can't be read that way").T("error.backup.unreadable")
 		}
 		var err error
 		if d, err = r.live(ctx, device, value, who, f); err != nil {
@@ -664,7 +664,7 @@ func (r *Backups) side(ctx context.Context, device, value, who string) (string, 
 			return "", err
 		}
 		if x.Type == "binary" {
-			return "", fault.NotFound("Es un archivo binario: solo se puede descargar").T("error.backup.binary")
+			return "", fault.NotFound("It's a binary file: it can only be downloaded").T("error.backup.binary")
 		}
 		if d, err = r.read(x); err != nil {
 			return "", err
@@ -677,7 +677,7 @@ func (r *Backups) side(ctx context.Context, device, value, who string) (string, 
 	return r.caps.cap(d, typ)
 }
 
-// vuelo es una lectura en vivo que otros pueden estar esperando también.
+// flight is a live read that others may be waiting for too.
 type flight struct {
 	expect int
 	ready  chan struct{}
@@ -693,7 +693,7 @@ func (r *Backups) busy(device string) bool {
 	return si
 }
 
-// pedir la configuración, si nada la está cambiando; si empezó a cambiar mientras se leía, no vale.
+// ask requests the configuration, if nothing is changing it; if it started changing while it was being read, it doesn't count.
 func (r *Backups) ask(ctx context.Context, device string, f Source) ([]byte, error) {
 	var si bool
 	var time int64
@@ -710,13 +710,13 @@ func (r *Backups) ask(ctx context.Context, device string, f Source) ([]byte, err
 		si = x || other != time
 	}
 	if si {
-		return nil, fault.Conflict("busy", "Hay otra acción en curso: vuelve a intentarlo").T("error.action.busy")
+		return nil, fault.Conflict("busy", "Another action is in progress: try again shortly").T("error.action.busy")
 	}
 	return d, nil
 }
 
-// enVivo da lo recién leído o lo lee. Los que esperan lo mismo comparten una sola lectura, salga como salga; una empezada termina aunque todos se vayan,
-// y una que aún espera su turno no se hace si ya no la espera nadie.
+// live gives what was just read or reads it. Those waiting for the same thing share a single read, however it turns out; one that started finishes even if
+// everyone leaves, and one still waiting for its turn is not done if nobody is waiting for it any more.
 func (r *Backups) live(ctx context.Context, device, value, who string, f Source) ([]byte, error) {
 	k := device + "/" + value
 	r.flightMu.Lock()
@@ -747,11 +747,11 @@ func (r *Backups) fly(ctx context.Context, v *flight, device, value, who string,
 	k := device + "/" + value
 	v.err = errInterrupted
 	defer func() {
-		if x := recover(); x != nil { // fuera de la petición: un pánico aquí tiraría el núcleo
-			r.log.Error("lectura en vivo", "device", device, "error", fmt.Sprint(x))
+		if x := recover(); x != nil { // outside the request: a panic here would bring the core down
+			r.log.Error("live read", "device", device, "error", fmt.Sprint(x))
 		}
 		r.flightMu.Lock()
-		if r.flights[k] == v { // si se olvidó mientras iba, lo suyo ya no vale para los demás
+		if r.flights[k] == v { // if it was forgotten on the way, its result no longer counts for the others
 			if v.err == nil {
 				r.readItems[k] = saved{v.d, r.now()}
 			}
@@ -760,10 +760,10 @@ func (r *Backups) fly(ctx context.Context, v *flight, device, value, who string,
 		r.flightMu.Unlock()
 		close(v.ready)
 	}()
-	r.mu.Lock() // uno a la vez
+	r.mu.Lock() // one at a time
 	defer r.mu.Unlock()
 	r.flightMu.Lock()
-	if v.expect == 0 { // se fueron todos antes de pedirla; quien llegue después empieza otra
+	if v.expect == 0 { // everyone left before it was requested; whoever comes later starts another
 		delete(r.flights, k)
 		r.flightMu.Unlock()
 		return
@@ -775,18 +775,18 @@ func (r *Backups) fly(ctx context.Context, v *flight, device, value, who string,
 	defer t.Safe()
 	d, err := r.ask(ctx, device, f)
 	if err == nil && !r.complete(device, d) {
-		err = fault.Device("La configuración llegó incompleta").T("error.backup.incomplete")
+		err = fault.Device("The configuration arrived incomplete").T("error.backup.incomplete")
 	}
 	if err != nil {
-		r.log.Warn("lectura en vivo", "device", device, "error", err)
+		r.log.Warn("live read", "device", device, "error", err)
 	}
 	v.d, v.err = d, err
-	t.Finish(err, "configuración leída", texts.T("task.read"))
+	t.Finish(err, "configuration read", texts.T("task.read"))
 }
 
-var errInterrupted = errors.New("la lectura se interrumpió")
+var errInterrupted = errors.New("the read was interrupted")
 
-// Comparar dos lados enteros.
+// Compare compares two whole sides.
 func (r *Backups) Compare(ctx context.Context, device, a, b, who string) (Comparison, error) {
 	if err := r.known(device); err != nil {
 		return Comparison{}, err
@@ -802,7 +802,7 @@ func (r *Backups) Compare(ctx context.Context, device, a, b, who string) (Compar
 	return r.aComparison(ctx, lines(x), lines(y), a, b)
 }
 
-// unaComparacion a la vez: las demás esperan su turno mientras su petición siga viva.
+// aComparison runs one comparison at a time: the others wait for their turn while their request is still alive.
 func (r *Backups) aComparison(ctx context.Context, x, y []string, a, b string) (Comparison, error) {
 	select {
 	case r.turn <- struct{}{}:
@@ -813,10 +813,10 @@ func (r *Backups) aComparison(ctx context.Context, x, y []string, a, b string) (
 	return compare(ctx, x, y, a, b)
 }
 
-// CompararPuertos de un mismo respaldo del switch.
+// ComparePorts compares ports of the same switch backup.
 func (r *Backups) ComparePorts(ctx context.Context, device, backup, a, b, who string) (Comparison, error) {
 	if device != "switch" && !r.isOther(device) {
-		return Comparison{}, fault.NotFound("Solo el switch tiene puertos que comparar").T("error.backup.switch_only")
+		return Comparison{}, fault.NotFound("Only the switch has ports to compare").T("error.backup.switch_only")
 	}
 	t, err := r.side(ctx, device, backup, who)
 	if err != nil {
@@ -825,19 +825,19 @@ func (r *Backups) ComparePorts(ctx context.Context, device, backup, a, b, who st
 	x, hasA := portLines(t, a)
 	y, hasB := portLines(t, b)
 	if !hasA || !hasB {
-		return Comparison{}, fault.NotFound("Ese puerto no está en el respaldo").T("error.backup.port")
+		return Comparison{}, fault.NotFound("That port isn't in the backup").T("error.backup.port")
 	}
 	return r.aComparison(ctx, x, y, a, b)
 }
 
-// Automatico: uno por semana; si falla, espera cada vez más, y sin TFTP propio ni lo intenta. Un equipo que falla no detiene al otro. Y poda.
+// Automatic: one per week; if it fails, it waits longer each time, and without a TFTP of our own it doesn't even try. A device that fails doesn't stop the other. And it prunes.
 func (r *Backups) Automatic(ctx context.Context, goodHour bool) error {
 	var bad error
 	for _, e := range r.devices() {
 		if r.source(e.ID) == nil {
 			continue
 		}
-		if r.review(ctx, e.ID); r.unknownCan(e.ID) || r.busy(e.ID) { // se toma en la vuelta siguiente
+		if r.review(ctx, e.ID); r.unknownCan(e.ID) || r.busy(e.ID) { // it is taken on the next round
 			continue
 		}
 		when, failures, err := r.attempt(ctx, e.ID)
@@ -852,7 +852,7 @@ func (r *Backups) Automatic(ctx context.Context, goodHour bool) error {
 			continue
 		}
 		_, _, err = r.Take(ctx, e.ID, "weekly", "automatic", "127.0.0.1")
-		if f := fault.From(err); f != nil && f.Code == "busy" { // chocó con otro: en la vuelta siguiente, sin contarlo como falla
+		if f := fault.From(err); f != nil && f.Code == "busy" { // it collided with another: on the next round, without counting it as a failure
 			continue
 		}
 		if err != nil {
@@ -862,16 +862,16 @@ func (r *Backups) Automatic(ctx context.Context, goodHour bool) error {
 			}
 		}
 	}
-	if !goodHour { // con la hora mal puesta no se borra nada
+	if !goodHour { // with the clock set wrong nothing is deleted
 		return bad
 	}
 	return errors.Join(bad, r.prune(ctx))
 }
 
-// podar: seis meses. El más nuevo de cada equipo nunca se borra, ni lo que se subió a mano.
+// prune: six months. The newest of each device is never deleted, nor what was uploaded by hand.
 func (r *Backups) prune(ctx context.Context) error {
 	cut := r.now().AddDate(0, -Months, 0).Unix()
-	ids := []string{} // los configurados y los que solo quedan en la tabla: un switch quitado también se poda
+	ids := []string{} // the configured ones and the ones only left in the table: a removed switch is pruned too
 	for _, e := range r.devices() {
 		ids = append(ids, e.ID)
 	}
@@ -900,7 +900,7 @@ func (r *Backups) prune(ctx context.Context) error {
 		for i, x := range l {
 			if i > 0 && x.Taken.Unix() < cut {
 				a := r.auditEntry("automatic", "127.0.0.1", "prune", e)
-				a.OK, a.Before, a.Detail = true, &x.ID, "más de 6 meses"
+				a.OK, a.Before, a.Detail = true, &x.ID, "older than 6 months"
 				if err := r.remove(ctx, x, a); err != nil {
 					return err
 				}
@@ -913,7 +913,7 @@ func (r *Backups) prune(ctx context.Context) error {
 	return nil
 }
 
-// huerfanos: archivos de la carpeta de un equipo sin fila (o un .parcial de una escritura cortada), de hace más de una hora.
+// orphan: files in a device's folder without a row (or a .partial from an interrupted write), older than an hour.
 func (r *Backups) orphan(ctx context.Context, device string) error {
 	d := filepath.Join(r.folder, device)
 	es, err := os.ReadDir(d)
@@ -943,13 +943,13 @@ func (r *Backups) orphan(ctx context.Context, device string) error {
 	return nil
 }
 
-// esperaTras cuántas fallas seguidas.
+// afterWait: how long to wait after so many failures in a row.
 func afterWait(failures int) time.Duration {
 	return min(retry<<min(max(failures, 1)-1, 3), everyWeek)
 }
 
-// claveFallas en ajustes: sin columna nueva, volver a la versión anterior no exige reponer los datos.
-func failuresKey(device string) string { return "respaldo_fallas " + device }
+// failuresKey in settings: no new column, so going back to the previous version needs no data restored. The key is stored: it stays as it is.
+func failuresKey(device string) string { return "backup_failures " + device }
 
 func (r *Backups) attempt(ctx context.Context, device string) (when time.Time, failures int, err error) {
 	var t int64
@@ -974,10 +974,10 @@ func (r *Backups) recordAttempt(ctx context.Context, device string, failures int
 	})
 }
 
-// sinTFTP es el detalle técnico, para Salud y el log; a quien lo pide se le dice en llano.
-const noTFTP = "el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)"
+// noTFTP is the technical detail, for Health and the log; whoever asks is told in plain words.
+const noTFTP = "port 69 on the server doesn't belong to Tonatiuh (the tftp layer is missing)"
 
-// Revisar si a cada equipo se le puede leer ahora, sin pedirle nada: se sabe antes de intentarlo.
+// Review checks whether each device can be read now, without asking it anything: it is known before trying.
 func (r *Backups) Review(ctx context.Context) {
 	for _, e := range r.devices() {
 		if r.source(e.ID) != nil {
@@ -997,7 +997,7 @@ func (r *Backups) review(ctx context.Context, device string) {
 		r.noTry.Store(device, "")
 	case f != nil && f.Code == "no_tftp":
 		if before, _ := r.noTry.Swap(device, f.Message); before != f.Message {
-			r.log.Warn("no se le puede pedir la configuración", "device", device, "reason", noTFTP)
+			r.log.Warn("the configuration can't be requested", "device", device, "reason", noTFTP)
 		}
 	default:
 		r.noTry.Delete(device)
@@ -1009,7 +1009,7 @@ func (r *Backups) unknownCan(device string) bool {
 	return there && m != ""
 }
 
-// Hallazgos para Salud: lo que no se está respaldando solo.
+// Findings for Health: what is not being backed up automatically.
 func (r *Backups) Findings(ctx context.Context) (l []reports.Finding) {
 	for _, e := range r.devices() {
 		if r.source(e.ID) == nil {
@@ -1017,24 +1017,24 @@ func (r *Backups) Findings(ctx context.Context) (l []reports.Finding) {
 		}
 		h := reports.Finding{Level: "review", Rule: "backup", Object: e.Name, Texts: texts.Texts{"object": r.tName(e.ID)}}
 		if r.unknownCan(e.ID) {
-			h.What = "No se respalda solo: " + noTFTP
+			h.What = "Not being backed up automatically: " + noTFTP
 			h.Texts = h.Texts.Con("what", texts.T("finding.backup.no_tftp_what")).Con("review", texts.T("finding.backup.no_tftp_review"))
-			h.Review = "Cuando la app anterior ya no use el puerto 69, poner la capa tftp; el respaldo se toma solo en la hora siguiente"
+			h.Review = "Once the previous app stops using port 69, add the tftp layer; the backup is taken within the next hour"
 			l = append(l, h)
 			continue
 		}
 		_, n, err := r.attempt(ctx, e.ID)
 		if err != nil {
-			r.log.Error("respaldos: leer intentos", "error", err)
+			r.log.Error("backups: reading attempts", "error", err)
 		}
 		if n == 0 {
 			continue
 		}
-		h.What = fmt.Sprintf("El respaldo automático falló %d veces seguidas", n)
+		h.What = fmt.Sprintf("The automatic backup failed %d times in a row", n)
 		if n == 1 {
-			h.What = "El último respaldo automático falló"
+			h.What = "The last automatic backup failed"
 		}
-		h.Review = fmt.Sprintf("El motivo está en la bitácora. Espera %d h entre intento e intento; «Tomar respaldo» lo intenta ya", int(afterWait(n).Hours()))
+		h.Review = fmt.Sprintf("The reason is in the audit log. It waits %d h between attempts; “Take a backup” tries right away", int(afterWait(n).Hours()))
 		h.Texts = h.Texts.Con("what", texts.T("finding.backup.failed_what", "n", n)).Con("review", texts.T("finding.backup.failed_review", "wait", int(afterWait(n).Seconds())))
 		l = append(l, h)
 	}

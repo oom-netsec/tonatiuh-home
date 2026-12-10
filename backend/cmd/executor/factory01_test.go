@@ -14,19 +14,19 @@ import (
 	"tonatiuh/backend/internal/signing"
 )
 
-// 0.1: con la configuración de fábrica (sin switch, EWC, Bambu ni TFTP) el ejecutor arranca sano; cada escritura dice no_configurado y el
-// PIN del primer arranque se fija igual.
+// 0.1: with the out-of-the-box configuration (no switch, EWC, Bambu or TFTP) the executor starts healthy; every write says not_configured and
+// the first-start PIN is still set.
 func TestStartsWithoutDevices(t *testing.T) {
 	d := t.TempDir()
 	sock, key := filepath.Join(d, "e.sock"), filepath.Join(d, "key")
 	os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0o600)
 	cfg := filepath.Join(d, "executor.json")
-	os.WriteFile(cfg, []byte(`{"socket": "`+sock+`", "key": "`+key+`", "diario": "`+filepath.Join(d, "actions.jsonl")+`"}`), 0o600) // sin pin: va junto al diario
+	os.WriteFile(cfg, []byte(`{"socket": "`+sock+`", "key": "`+key+`", "journal": "`+filepath.Join(d, "actions.jsonl")+`"}`), 0o600) // no pin: it goes next to the journal
 	c, ctx, _ := launch(t, cfg, sock, key)
 	var health map[string]bool
 	c.Request(ctx, "GET", "/health", nil, &health)
 	if health["pin"] {
-		t.Fatal("sin PIN todavía")
+		t.Fatal("no PIN yet")
 	}
 	for _, x := range []struct {
 		method, rpath string
@@ -44,27 +44,27 @@ func TestStartsWithoutDevices(t *testing.T) {
 	}
 	var sw []string
 	if err := c.Request(ctx, "GET", "/switches", nil, &sw); err != nil || len(sw) != 0 {
-		t.Error("sin switch no hay a cuál escribir", sw, err)
+		t.Error("without a switch there is nothing to write to", sw, err)
 	}
 	if err := c.Request(ctx, "POST", "/pin/set", orders.PIN{PIN: "24681357"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Request(ctx, "POST", "/pin", orders.PIN{PIN: "24681357"}, nil); err != nil {
-		t.Fatal("el PIN fijado vale", err)
+		t.Fatal("the PIN that was set is valid", err)
 	}
 	if i, err := os.Stat(filepath.Join(d, "pin.env")); err != nil || i.Mode().Perm() != 0o600 {
-		t.Fatal("sin «pin» en la configuración, el archivo va junto al diario", err)
+		t.Fatal("without «pin» in the configuration, the file goes next to the journal", err)
 	}
 }
 
-// Un switch a medias (sin lan, sin protegidos o sin credenciales SNMP) no detiene al ejecutor: arranca sin switch y lo dice.
+// A half-set-up switch (no lan, no protected list or no SNMP credentials) does not stop the executor: it starts without a switch and says so.
 func TestSwitchToAverages(t *testing.T) {
-	for _, extra := range []string{`"switch": "192.0.2.2"`, `"switch": "192.0.2.2", "lan": ["192.0.2.0/24"]`, `"switch": "192.0.2.2", "lan": ["192.0.2.0/24"], "protegidos": "/no/existe.json"`, `"bambu": {"servidor": "otro.example:8883"}`, `"ewc": {"direccion": "192.0.2.3:22"}`} {
+	for _, extra := range []string{`"switch": "192.0.2.2"`, `"switch": "192.0.2.2", "lan": ["192.0.2.0/24"]`, `"switch": "192.0.2.2", "lan": ["192.0.2.0/24"], "protected": "/no/existe.json"`, `"bambu": {"server": "otro.example:8883"}`, `"ewc": {"address": "192.0.2.3:22"}`} {
 		d := t.TempDir()
 		sock, key := filepath.Join(d, "e.sock"), filepath.Join(d, "key")
 		os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0o600)
 		cfg := filepath.Join(d, "executor.json")
-		os.WriteFile(cfg, []byte(`{"socket": "`+sock+`", "key": "`+key+`", "diario": "`+filepath.Join(d, "actions.jsonl")+`", `+extra+`}`), 0o600)
+		os.WriteFile(cfg, []byte(`{"socket": "`+sock+`", "key": "`+key+`", "journal": "`+filepath.Join(d, "actions.jsonl")+`", `+extra+`}`), 0o600)
 		c, ctx, term := launch(t, cfg, sock, key)
 		var sw []string
 		if err := c.Request(ctx, "GET", "/switches", nil, &sw); err != nil || len(sw) != 0 {
@@ -74,7 +74,7 @@ func TestSwitchToAverages(t *testing.T) {
 	}
 }
 
-// lanzar el ejecutor con esa configuración y esperar a que conteste. Cada uno escucha en su socket; se quedan hasta que acaba el proceso.
+// launch the executor with that configuration and wait for it to answer. Each listens on its own socket; they stay until the process ends.
 func launch(t *testing.T, cfg, sock, key string) (*signing.Client, context.Context, chan error) {
 	t.Helper()
 	term := make(chan error, 1)
@@ -86,7 +86,7 @@ func launch(t *testing.T, cfg, sock, key string) (*signing.Client, context.Conte
 	for c.Request(ctx, "GET", "/health", nil, &map[string]bool{}) != nil {
 		select {
 		case err := <-term:
-			t.Fatal("no arrancó:", err)
+			t.Fatal("did not start:", err)
 		case <-time.After(50 * time.Millisecond):
 		}
 	}

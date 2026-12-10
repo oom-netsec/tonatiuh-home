@@ -9,17 +9,17 @@ import (
 func verdict(x Result) string {
 	switch {
 	case len(x.Findings) > 0:
-		return "no cumple"
+		return "fails"
 	case x.Reason != "":
-		return "no se sabe"
+		return "unknown"
 	}
-	return "cumple"
+	return "passes"
 }
 
 var portRules = []string{"S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20"}
 
-// Audit 0.3 D1: the port rules gave «cumple» on switches whose interfaces have other names. The same switch with Fast, stacked,
-// 2.5/5/25/40/100 G or abbreviated names gives the same verdict; an interface name we don't know is «no se sabe», never «cumple».
+// Audit 0.3 D1: the port rules gave «passes» on switches whose interfaces have other names. The same switch with Fast, stacked,
+// 2.5/5/25/40/100 G or abbreviated names gives the same verdict; an interface name we don't know is «unknown», never «passes».
 func TestNamesOfInterfaceOfIos(t *testing.T) {
 	bad := strings.Replace(good, " switchport trunk allowed vlan 1,10\n", "", 1) // S13 finds something
 	base := map[string]map[string]Result{"good": review(t, good, ports), "malo": review(t, bad, ports)}
@@ -48,7 +48,7 @@ func TestNamesOfInterfaceOfIos(t *testing.T) {
 		r := review(t, strings.ReplaceAll(good, "interface GigabitEthernet0/", "interface "+odd), ports)
 		for _, id := range portRules {
 			if verdict(r[id]) == "cumple" {
-				t.Errorf("%s %s: an unknown interface name is never «cumple»", odd, id)
+				t.Errorf("%s %s: an unknown interface name is never «passes»", odd, id)
 			}
 		}
 	}

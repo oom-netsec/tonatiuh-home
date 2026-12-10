@@ -119,7 +119,7 @@ error.diagram.revision: {data: {}, text: "Alguien lo guardó antes: revisa la di
 error.diagram.groups: {data: {n: integer}, text: {one: "Hasta {n} grupo", other: "Hasta {n} grupos"}}
 error.diagram.group: {data: {}, text: "Grupo inválido o repetido"}
 error.diagram.node: {data: {}, text: "Nodo inválido, repetido o de un equipo retirado"}
-error.floorPlan.floor: {data: {}, text: "Ese piso no existe"}
+error.floor_plan.floor: {data: {}, text: "Ese piso no existe"}
 
 # Errores: respaldos
 error.backup.device: {data: {}, text: "Ese equipo no se respalda"}
@@ -198,8 +198,8 @@ finding.filter.what: {data: {warning: string}, text: "{warning}"}
 finding.filter.review: {data: {}, text: "En el servidor, «tonatiuh estado»; manual de instalación"}
 finding.filter.review_when: {data: {when: moment}, text: "En el servidor, «tonatiuh estado»; manual de instalación (visto el {when})"}
 finding.object.filter: {data: {}, text: "Filtro de red del servidor"}
-finding.auditLog.what: {data: {line: integer}, text: "No cuadra en el renglón {line}: alguien la alteró o la base se dañó"}
-finding.auditLog.review: {data: {}, text: "Comparar con la copia más reciente"}
+finding.audit_log.what: {data: {line: integer}, text: "No cuadra en el renglón {line}: alguien la alteró o la base se dañó"}
+finding.audit_log.review: {data: {}, text: "Comparar con la copia más reciente"}
 finding.large_audit_log.what: {data: {mb: integer}, text: "La base de operación pesa {mb} MB"}
 finding.large_audit_log.review: {data: {}, text: "La bitácora no se poda: exportarla y decidir qué archivar"}
 finding.slow_port.what: {data: {mbps: integer}, text: "Enlazó a {mbps} Mb/s en un puerto de 1 Gb/s"}
@@ -245,7 +245,7 @@ finding.different_ip.review: {data: {}, text: "La reserva del módem o la IP pue
 finding.mac_changed.what: {data: {mac: mac, ip: ip}, text: "Parece que cambió de MAC: {mac} (privada) usa su IP {ip}"}
 finding.mac_changed.review: {data: {}, text: "Si es el mismo aparato, pon esa MAC en su ficha o desactiva la MAC privada en él"}
 finding.object.archives: {data: {}, text: "Copias de la app"}
-finding.object.auditLog: {data: {}, text: "Bitácora"}
+finding.object.audit_log: {data: {}, text: "Bitácora"}
 finding.object.protected: {data: {}, text: "Puertos protegidos"}
 radio.domain: {data: {country: string, domain: string}, text: "país {country} y dominio regulatorio ({domain}) del AP no coinciden"}
 
@@ -418,42 +418,42 @@ error.plan.variable: {data: {field: field}, text: "Falta «{field}» o no es vá
 error.plan.nothing: {data: {}, text: "No hay nada que aplicar: ya está todo"}
 error.plan.missing_check: {data: {}, text: "Falta comprobar lo que se pega, o prender de todos modos"}
 error.plan.no_undo: {data: {}, text: "El puerto ya cambió después de ese plan: no se regresa solo"}
-portPlan.warning.old: {data: {n: integer}, text: {one: "La configuración es de hace {n} día: puede no ser la de ahora", other: "La configuración es de hace {n} días: puede no ser la de ahora"}}
-portPlan.warning.unsaved: {data: {}, text: "No se guarda en el switch: guardar es aparte"}
-portPlan.warning.neighbor: {data: {neighbor: string, n: integer}, text: {one: "Ahí está {neighbor}: se espera hasta {n} s a que vuelva; si no, se regresa todo", other: "Ahí está {neighbor}: se espera hasta {n} s a que vuelva; si no, se regresa todo"}}
-portPlan.warning.no_neighbor: {data: {}, text: "No hay nada conectado: solo se comprueba lo escrito"}
-portPlan.warning.cuts: {data: {}, text: "El puerto se corta un momento"}
-portPlan.warning.check: {data: {}, text: "Algún comando es de memoria: míralo con «?» antes de pegarlo"}
-portPlan.warning.power: {data: {}, text: "Puede cortarle la energía a lo que está conectado: en este switch no se sabe"}
-portPlan.warning.enable_separately: {data: {}, text: "Prender es aparte, después de comprobar lo pegado"}
-portPlan.reason.inherited: {data: {}, text: "Puede venir de una regla general o de una plantilla del propio switch"}
-portPlan.reason.nothing_done: {data: {}, text: "Tonatiuh no cambió nada que regresar"}
-portPlan.reason.already_on: {data: {}, text: "El puerto ya está prendido"}
-portPlan.reason.nothing_applied: {data: {}, text: "No hay nada que comprobar"}
-portPlan.reason.running: {data: {}, text: "El plan todavía corre"}
-portPlan.reason.undone: {data: {}, text: "El plan se deshizo"}
-portPlan.reason.change: {data: {}, text: "El puerto cambió después"}
-portPlan.reason.protected: {data: {warning: string}, text: "El puerto está protegido: {warning}"}
-portPlan.reason.forbidden: {data: {}, text: "En este puerto no se aplican plantillas"}
-planState.enable_pending: {data: {}, text: "listo; falta comprobar lo pegado y prender"}
-planState.apply_pending: {data: {}, text: "listo; falta comprobar lo pegado"}
-planState.review.cut: {data: {}, text: "se cortó a la mitad: revisa el puerto"}
-planState.review.no_answer: {data: {}, text: "el switch no contestó: no se sabe cómo quedó, revisa el puerto"}
-planState.undone.no_answer: {data: {}, text: "el switch no contestó: se regresó todo"}
-planState.undone.not_recorded: {data: {}, text: "no se pudo anotar: se regresó todo"}
-planState.untouched: {data: {}, text: "no se tocó nada"}
-portPlan.reason.closed: {data: {}, text: "Ya se dio por bueno"}
-portPlan.reason.unresolved: {data: {}, text: "Primero hay que regresarlo o darlo por bueno"}
-portPlan.reason.nothing_to_revert: {data: {}, text: "No quedó nada por regresar"}
+port_plan.warning.old: {data: {n: integer}, text: {one: "La configuración es de hace {n} día: puede no ser la de ahora", other: "La configuración es de hace {n} días: puede no ser la de ahora"}}
+port_plan.warning.unsaved: {data: {}, text: "No se guarda en el switch: guardar es aparte"}
+port_plan.warning.neighbor: {data: {neighbor: string, n: integer}, text: {one: "Ahí está {neighbor}: se espera hasta {n} s a que vuelva; si no, se regresa todo", other: "Ahí está {neighbor}: se espera hasta {n} s a que vuelva; si no, se regresa todo"}}
+port_plan.warning.no_neighbor: {data: {}, text: "No hay nada conectado: solo se comprueba lo escrito"}
+port_plan.warning.cuts: {data: {}, text: "El puerto se corta un momento"}
+port_plan.warning.check: {data: {}, text: "Algún comando es de memoria: míralo con «?» antes de pegarlo"}
+port_plan.warning.power: {data: {}, text: "Puede cortarle la energía a lo que está conectado: en este switch no se sabe"}
+port_plan.warning.enable_separately: {data: {}, text: "Prender es aparte, después de comprobar lo pegado"}
+port_plan.reason.inherited: {data: {}, text: "Puede venir de una regla general o de una plantilla del propio switch"}
+port_plan.reason.nothing_done: {data: {}, text: "Tonatiuh no cambió nada que regresar"}
+port_plan.reason.already_on: {data: {}, text: "El puerto ya está prendido"}
+port_plan.reason.nothing_applied: {data: {}, text: "No hay nada que comprobar"}
+port_plan.reason.running: {data: {}, text: "El plan todavía corre"}
+port_plan.reason.undone: {data: {}, text: "El plan se deshizo"}
+port_plan.reason.change: {data: {}, text: "El puerto cambió después"}
+port_plan.reason.protected: {data: {warning: string}, text: "El puerto está protegido: {warning}"}
+port_plan.reason.forbidden: {data: {}, text: "En este puerto no se aplican plantillas"}
+plan_state.enable_pending: {data: {}, text: "listo; falta comprobar lo pegado y prender"}
+plan_state.apply_pending: {data: {}, text: "listo; falta comprobar lo pegado"}
+plan_state.review.cut: {data: {}, text: "se cortó a la mitad: revisa el puerto"}
+plan_state.review.no_answer: {data: {}, text: "el switch no contestó: no se sabe cómo quedó, revisa el puerto"}
+plan_state.undone.no_answer: {data: {}, text: "el switch no contestó: se regresó todo"}
+plan_state.undone.not_recorded: {data: {}, text: "no se pudo anotar: se regresó todo"}
+plan_state.untouched: {data: {}, text: "no se tocó nada"}
+port_plan.reason.closed: {data: {}, text: "Ya se dio por bueno"}
+port_plan.reason.unresolved: {data: {}, text: "Primero hay que regresarlo o darlo por bueno"}
+port_plan.reason.nothing_to_revert: {data: {}, text: "No quedó nada por regresar"}
 error.plan.not_live: {data: {}, text: "Para aplicar hace falta el simulacro con la configuración leída ahora"}
-planState.review.index: {data: {}, text: "el puerto cambió de índice en el switch: no se escribió más, revísalo"}
+plan_state.review.index: {data: {}, text: "el puerto cambió de índice en el switch: no se escribió más, revísalo"}
 error.plan.not_closed: {data: {port: port}, text: "{port} tiene un plan sin cerrar: deshazlo, regrésalo o dalo por bueno"}
 error.plan.not_recognized: {data: {line: string}, text: "Puerto con configuración que no reconozco: {line}"}
-planState.done: {data: {}, text: "quedó como el simulacro"}
-planState.reverted: {data: {}, text: "se regresó todo"}
-planState.undone.not_applied: {data: {action: action}, text: "«{action}» no quedó: se regresó todo"}
-planState.undone.neighbor: {data: {neighbor: string, n: integer}, text: {one: "{neighbor} no volvió en {n} s: se regresó todo", other: "{neighbor} no volvió en {n} s: se regresó todo"}}
-planState.failed: {data: {action: action}, text: "«{action}» no se pudo regresar: mira el puerto"}
+plan_state.done: {data: {}, text: "quedó como el simulacro"}
+plan_state.reverted: {data: {}, text: "se regresó todo"}
+plan_state.undone.not_applied: {data: {action: action}, text: "«{action}» no quedó: se regresó todo"}
+plan_state.undone.neighbor: {data: {neighbor: string, n: integer}, text: {one: "{neighbor} no volvió en {n} s: se regresó todo", other: "{neighbor} no volvió en {n} s: se regresó todo"}}
+plan_state.failed: {data: {action: action}, text: "«{action}» no se pudo regresar: mira el puerto"}
 
 # Línea de tiempo
 timeline.reason.no_syslog: {data: {}, text: "No hay mensaje del switch de ese cambio"}
@@ -541,32 +541,32 @@ error.panel.repeated: {data: {piece: string}, text: "Hay dos piezas {piece}"}
 error.panel.large: {data: {n: integer}, text: {one: "Tus paneles pasan de {n} KB", other: "Tus paneles pasan de {n} KB"}}
 
 # Cambios programados
-error.scheduledChange.not_found: {data: {}, text: "Ese cambio programado no existe"}
-error.scheduledChange.port: {data: {port: port}, text: "En {port} no se programa nada: está protegido"}
-error.scheduledChange.past: {data: {}, text: "Esa hora ya pasó"}
-error.scheduledChange.when: {data: {}, text: "Falta la fecha o los días"}
-error.scheduledChange.far: {data: {n: integer}, text: {one: "A lo más con {n} día de anticipación", other: "A lo más con {n} días de anticipación"}}
-error.scheduledChange.limit: {data: {n: integer}, text: {one: "Ya hay {n} activa: cancela alguna", other: "Ya hay {n} activas: cancela alguna"}}
-error.scheduledChange.same: {data: {}, text: "Ya hay una igual"}
-error.scheduledChange.clock: {data: {}, text: "La hora del servidor todavía no es de fiar: inténtalo más tarde"}
-error.scheduledChange.finished: {data: {}, text: "Ya acabó o se canceló"}
-error.scheduledChange.not_pending_confirmation: {data: {}, text: "Esa programada no está por confirmar"}
-scheduledChange.done: {data: {}, text: "Se hizo"}
-scheduledChange.skipped.protected: {data: {port: port}, text: "{port} ahora está protegido"}
-scheduledChange.skipped.state: {data: {reason: text}, text: "No hacía falta o no se podía: {reason}"}
-scheduledChange.skipped.change: {data: {port: port}, text: "{port} ya no es el que se programó: cambió su descripción"}
-scheduledChange.skipped.plan: {data: {port: port}, text: "{port} tiene un plan sin cerrar"}
-scheduledChange.skipped.busy: {data: {}, text: "Había otra acción en curso"}
-scheduledChange.skipped.user: {data: {}, text: "Quien la programó ya no puede cambiar nada"}
-scheduledChange.skipped.pin: {data: {}, text: "Ya no hay PIN configurado en el ejecutor"}
-scheduledChange.skipped.off: {data: {}, text: "A esa hora Tonatiuh no estaba corriendo"}
-scheduledChange.skipped.clock: {data: {}, text: "La hora del servidor saltó o no era de fiar"}
-scheduledChange.skipped.permission: {data: {}, text: "El ejecutor ya no tiene el permiso"}
-scheduledChange.skipped.warning: {data: {port: port}, text: "Cambió el aviso de {port}: vuelve a programarlo"}
-scheduledChange.skipped.pin_change: {data: {}, text: "Cambió el PIN: cancélala y vuelve a programarla"}
-scheduledChange.failed.no_answer: {data: {}, text: "El switch no contestó: no se insiste"}
-finding.scheduledChange.what: {data: {action: action, port: port}, text: "Un cambio programado no se hizo: {action} en {port}"}
-finding.scheduledChange.review: {data: {}, text: "El motivo está en Red › Programados"}
+error.scheduled_change.not_found: {data: {}, text: "Ese cambio programado no existe"}
+error.scheduled_change.port: {data: {port: port}, text: "En {port} no se programa nada: está protegido"}
+error.scheduled_change.past: {data: {}, text: "Esa hora ya pasó"}
+error.scheduled_change.when: {data: {}, text: "Falta la fecha o los días"}
+error.scheduled_change.far: {data: {n: integer}, text: {one: "A lo más con {n} día de anticipación", other: "A lo más con {n} días de anticipación"}}
+error.scheduled_change.limit: {data: {n: integer}, text: {one: "Ya hay {n} activa: cancela alguna", other: "Ya hay {n} activas: cancela alguna"}}
+error.scheduled_change.same: {data: {}, text: "Ya hay una igual"}
+error.scheduled_change.clock: {data: {}, text: "La hora del servidor todavía no es de fiar: inténtalo más tarde"}
+error.scheduled_change.finished: {data: {}, text: "Ya acabó o se canceló"}
+error.scheduled_change.not_pending_confirmation: {data: {}, text: "Esa programada no está por confirmar"}
+scheduled_change.done: {data: {}, text: "Se hizo"}
+scheduled_change.skipped.protected: {data: {port: port}, text: "{port} ahora está protegido"}
+scheduled_change.skipped.state: {data: {reason: text}, text: "No hacía falta o no se podía: {reason}"}
+scheduled_change.skipped.change: {data: {port: port}, text: "{port} ya no es el que se programó: cambió su descripción"}
+scheduled_change.skipped.plan: {data: {port: port}, text: "{port} tiene un plan sin cerrar"}
+scheduled_change.skipped.busy: {data: {}, text: "Había otra acción en curso"}
+scheduled_change.skipped.user: {data: {}, text: "Quien la programó ya no puede cambiar nada"}
+scheduled_change.skipped.pin: {data: {}, text: "Ya no hay PIN configurado en el ejecutor"}
+scheduled_change.skipped.off: {data: {}, text: "A esa hora Tonatiuh no estaba corriendo"}
+scheduled_change.skipped.clock: {data: {}, text: "La hora del servidor saltó o no era de fiar"}
+scheduled_change.skipped.permission: {data: {}, text: "El ejecutor ya no tiene el permiso"}
+scheduled_change.skipped.warning: {data: {port: port}, text: "Cambió el aviso de {port}: vuelve a programarlo"}
+scheduled_change.skipped.pin_change: {data: {}, text: "Cambió el PIN: cancélala y vuelve a programarla"}
+scheduled_change.failed.no_answer: {data: {}, text: "El switch no contestó: no se insiste"}
+finding.scheduled_change.what: {data: {action: action, port: port}, text: "Un cambio programado no se hizo: {action} en {port}"}
+finding.scheduled_change.review: {data: {}, text: "El motivo está en Red › Programados"}
 
 # Reporte
 report.coverage.in_progress: {data: {}, text: "El mes todavía no acaba"}
@@ -718,7 +718,7 @@ import.conflict.switch: {data: {key: string}, text: "No hay switch «{key}» en 
 import.warning.converted: {data: {format: integer}, text: "Es del formato {format}: se pasó al de hoy sin perder nada"}
 import.warning.agent: {data: {name: string}, text: "«{name}» se retira y tiene agente: se revoca su credencial"}
 import.warning.camera: {data: {name: string}, text: "«{name}» es nuevo y tiene video: falta su contraseña"}
-import.warning.scheduledChanges: {data: {n: integer}, text: {one: "Trae {n} programada: escribe en la red cuando le toque. Ni ella ni las de aquí se tocan si no la pides", other: "Trae {n} programadas: escriben en la red cuando les toque. Ni ellas ni las de aquí se tocan si no las pides"}}
+import.warning.scheduled_changes: {data: {n: integer}, text: {one: "Trae {n} programada: escribe en la red cuando le toque. Ni ella ni las de aquí se tocan si no la pides", other: "Trae {n} programadas: escriben en la red cuando les toque. Ni ellas ni las de aquí se tocan si no las pides"}}
 import.conflict.ap: {data: {ap: string, from: string}, text: "«{from}» ya es el AP {ap}"}
 import.warning.previous_too_large: {data: {mb: integer}, text: "Lo de antes pasa de {mb} MB: se guardó, pero no se podría volver a importar"}
 import.conflict.device: {data: {device: string}, text: "No hay equipo «{device}» aquí"}
@@ -778,10 +778,10 @@ error.connector.too_many: {data: {field: field}, text: "{field} no es de este co
 error.connector.test_busy: {data: {}, text: "Ya hay una prueba en curso: espera a que termine"}
 error.connector.test_timeout: {data: {}, text: "La prueba tardó más de 30 s"}
 error.connector.other_destination: {data: {secrets: string}, text: "Con otro destino, escribe sus secretos para probar ({secrets}): los guardados solo van adonde ya iban"}
-error.floorPlan.background_too_large: {data: {}, text: "La imagen pasa de 2 MB"}
-error.floorPlan.background_type: {data: {}, text: "Solo PNG, JPEG o SVG"}
-error.floorPlan.background_unreadable: {data: {}, text: "La imagen no se entiende"}
-error.floorPlan.floors: {data: {reason: string}, text: "Los pisos no son válidos: {reason}"}
-error.floorPlan.no_background: {data: {}, text: "Ese piso no tiene fondo"}
-error.floorPlan.floor_not_found: {data: {}, text: "Ese piso no existe"}
-error.floorPlan.too_many_floors: {data: {n: integer}, text: {one: "A lo más {n} piso", other: "A lo más {n} pisos"}}
+error.floor_plan.background_too_large: {data: {}, text: "La imagen pasa de 2 MB"}
+error.floor_plan.background_type: {data: {}, text: "Solo PNG, JPEG o SVG"}
+error.floor_plan.background_unreadable: {data: {}, text: "La imagen no se entiende"}
+error.floor_plan.floors: {data: {reason: string}, text: "Los pisos no son válidos: {reason}"}
+error.floor_plan.no_background: {data: {}, text: "Ese piso no tiene fondo"}
+error.floor_plan.floor_not_found: {data: {}, text: "Ese piso no existe"}
+error.floor_plan.too_many_floors: {data: {n: integer}, text: {one: "A lo más {n} piso", other: "A lo más {n} pisos"}}

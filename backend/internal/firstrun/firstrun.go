@@ -1,5 +1,5 @@
-// Package primer es el primer arranque: un código de un uso, que imprime el instalador, se cambia por una ficha que deja crear la
-// primera cuenta admin y fijar el PIN. Sin el código, nadie en la red se queda con el panel.
+// Package firstrun is the first start: a one-use code, printed by the installer, is exchanged for a token that allows creating the
+// first admin account and setting the PIN. Without the code, nobody on the network takes over the panel.
 package firstrun
 
 import (
@@ -21,20 +21,20 @@ import (
 )
 
 const (
-	CodeFile  = "first-run.txt"  // el código en claro, solo para el host (instalador y «tonatiuh estado»)
-	stateFile = "first-run.json" // su hash y si ya se terminó
+	CodeFile  = "first-run.txt"  // the code in clear text, only for the host (the installer and «tonatiuh status»)
+	stateFile = "first-run.json" // its hash and whether it is already finished
 
-	alphabet       = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // sin 0, O, 1, I ni L
+	alphabet       = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // without 0, O, 1, I or L
 	length         = 8
 	life           = 24 * time.Hour
 	tokenLife      = 30 * time.Minute
 	maxFailures    = 5   // per origin (audit 0.3: it used to be for everyone, so any device on the LAN could lock the owner out)
-	globalFailures = 100 // from all origins within bloqueo: 31⁸ codes, so this gets nowhere, and a device changing its IP still waits
+	globalFailures = 100 // from all origins within block: 31⁸ codes, so this gets nowhere, and a device changing its IP still waits
 	maxOrigins     = 1024
 	block          = 15 * time.Minute
 )
 
-// intentos of one origin.
+// attempts of one origin.
 type attempts struct {
 	failures int
 	until    time.Time // locked until
@@ -44,25 +44,25 @@ type state struct {
 	Hash     string `json:"hash"`
 	Created  int64  `json:"created"`
 	Finished bool   `json:"finished"`
-	Resumed  bool   `json:"resumed,omitempty"` // ya hay admin; solo falta el PIN
+	Resumed  bool   `json:"resumed,omitempty"` // there is already an admin; only the PIN is missing
 }
 
-// Primer guarda el estado en su carpeta. Los fallos y la ficha viven en memoria: reiniciar el núcleo exige acceso al host.
+// First keeps the state in its folder. The failures and the token live in memory: restarting the core requires access to the host.
 type First struct {
 	folder string
 	now    func() time.Time
 
 	mu       sync.Mutex
 	e        state
-	failures int       // from every origin, since desde
+	failures int       // from every origin, since since
 	since    time.Time // when the global count started
-	until    time.Time // bloqueado hasta, para todos (past fallosGlobal)
+	until    time.Time // locked until, for everyone (past globalFailures)
 	origins  map[string]*attempts
-	token    [32]byte // hash de la vigente; cero = ninguna
+	token    [32]byte // hash of the current one; zero = none
 	expires  time.Time
 }
 
-// Abrir lee el estado, o lo crea con un código nuevo. hayAdmin: ya hay una cuenta admin (la CLI), así que no hay asistente.
+// Open reads the state, or creates it with a new code. hasAdmin: there is already an admin account (the CLI), so there is no wizard.
 func Open(folder string, now func() time.Time, hasAdmin bool) (*First, error) {
 	p := &First{folder: folder, now: now}
 	b, err := os.ReadFile(filepath.Join(folder, stateFile))
@@ -84,7 +84,7 @@ func Open(folder string, now func() time.Time, hasAdmin bool) (*First, error) {
 	return p, p.newer(false)
 }
 
-// nuevo código, escrito para el host, y el asistente pendiente. Con p.mu tomado (o antes de compartir p).
+// newer: a new code, written for the host, and the wizard pending. With p.mu held (or before sharing p).
 func (p *First) newer(resumed bool) error {
 	c := newCode()
 	h := sha256.Sum256(c)
@@ -96,9 +96,9 @@ func (p *First) newer(resumed bool) error {
 	return p.save()
 }
 
-// Revisar, bajo el mismo candado que Hacer (terminar no puede pasar en medio): con el asistente ya terminado, f mira si hay que
-// reabrirlo (hay admin pero el ejecutor no tiene PIN), y si dice que sí, se reabre con un código nuevo; al terminar solo se fija el
-// PIN. Con el asistente abierto no hace nada.
+// Review, under the same lock as Do (finishing can't happen in between): with the wizard already finished, f checks whether it has to
+// be reopened (there is an admin but the executor has no PIN), and if it says yes, it is reopened with a new code; on finishing only the
+// PIN is set. With the wizard open it does nothing.
 func (p *First) Review(f func() (reopen bool, err error)) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -112,27 +112,27 @@ func (p *First) Review(f func() (reopen bool, err error)) error {
 	return p.newer(true)
 }
 
-// Reanudado: el asistente se reabrió porque faltaba el PIN; la cuenta admin ya existe.
+// Resumed: the wizard was reopened because the PIN was missing; the admin account already exists.
 func (p *First) Resumed() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return !p.e.Finished && p.e.Resumed
 }
 
-// nuevoCodigo: 8 símbolos del alfabeto sin ambiguos, cada uno uniforme (rand.Int no tiene sesgo).
+// newCode: 8 symbols from the alphabet without ambiguous ones, each one uniform (rand.Int has no bias).
 func newCode() []byte {
 	c := make([]byte, length)
 	for i := range c {
 		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
 		if err != nil {
-			panic(err) // crypto/rand no falla en Linux
+			panic(err) // crypto/rand doesn't fail on Linux
 		}
 		c[i] = alphabet[n.Int64()]
 	}
 	return c
 }
 
-// Pendiente: el asistente todavía existe.
+// Pending: the wizard still exists.
 func (p *First) Pending() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -140,10 +140,10 @@ func (p *First) Pending() bool {
 }
 
 func done() error {
-	return fault.NotFound("El primer arranque ya se hizo").T("error.first_run.done")
+	return fault.NotFound("First-run setup is already done").T("error.first_run.done")
 }
 
-// Reclamar cambia el código por una ficha de un uso. 5 fallos seguidos bloquean 15 minutos para todos.
+// Claim exchanges the code for a one-use token. 5 failures in a row from one origin lock it out for 15 minutes (100 from all, everyone).
 func (p *First) Claim(code, origin string) (string, time.Time, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -175,11 +175,11 @@ func (p *First) Claim(code, origin string) (string, time.Time, error) {
 		return "", time.Time{}, done()
 	case now.Before(until):
 		s := int(math.Ceil(until.Sub(now).Seconds()))
-		return "", time.Time{}, fault.TooMany("Demasiados intentos: espera %d s", s).T("error.first_run.limit", "seconds", s).Con(map[string]any{"seconds": s})
+		return "", time.Time{}, fault.TooMany("Too many attempts: wait %d s", s).T("error.first_run.limit", "seconds", s).Con(map[string]any{"seconds": s})
 	case now.Sub(time.Unix(p.e.Created, 0)) >= life:
-		return "", time.Time{}, fault.NoSession("code_expired", "El código venció: crea la cuenta desde la consola, como dice el manual de instalación").T("error.first_run.expired")
-	case p.token != [32]byte{} && now.Before(p.expires): // de un uso: mientras su ficha vale, ya se gastó
-		return "", time.Time{}, fault.NoSession("code", "Ese código no es").T("error.first_run.code")
+		return "", time.Time{}, fault.NoSession("code_expired", "The code has expired: create the account from the console, as the installation manual says").T("error.first_run.expired")
+	case p.token != [32]byte{} && now.Before(p.expires): // one use: while its token is valid, it is already spent
+		return "", time.Time{}, fault.NoSession("code", "That code is not right").T("error.first_run.code")
 	}
 	h := sha256.Sum256([]byte(strings.ToUpper(strings.TrimSpace(code))))
 	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(h[:])), []byte(p.e.Hash)) != 1 {
@@ -192,15 +192,15 @@ func (p *First) Claim(code, origin string) (string, time.Time, error) {
 		if p.failures++; p.failures >= globalFailures {
 			p.failures, p.until = 0, now.Add(block)
 		}
-		return "", time.Time{}, fault.NoSession("code", "Ese código no es").T("error.first_run.code")
+		return "", time.Time{}, fault.NoSession("code", "That code is not right").T("error.first_run.code")
 	}
 	o.failures = 0
-	f := rand.Text() + rand.Text() // 52 caracteres base32, 260 bits
+	f := rand.Text() + rand.Text() // 52 base32 characters, 260 bits
 	p.token, p.expires = sha256.Sum256([]byte(f)), now.Add(tokenLife)
 	return f, p.expires, nil
 }
 
-// Espera: los segundos de Retry-After de un error de Reclamar; 0 si no es por el tope.
+// Wait: the Retry-After seconds of a Claim error; 0 if it isn't because of the limit.
 func Wait(err error) int {
 	if f := fault.From(err); f != nil && f.HTTP == 429 {
 		s, _ := f.Detail["seconds"].(int)
@@ -209,7 +209,7 @@ func Wait(err error) int {
 	return 0
 }
 
-// Validar la ficha sin gastarla.
+// Validate the token without spending it.
 func (p *First) Validate(token string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -222,15 +222,15 @@ func (p *First) validate(token string) error {
 	}
 	h := sha256.Sum256([]byte(token))
 	if p.token == [32]byte{} || subtle.ConstantTimeCompare(h[:], p.token[:]) != 1 || !p.now().Before(p.expires) {
-		return fault.NoSession("profile", "La ficha no vale o venció: vuelve a escribir el código").T("error.first_run.token")
+		return fault.NoSession("token", "The token is not valid or has expired: enter the code again").T("error.first_run.token")
 	}
 	return nil
 }
 
-// Terminar gasta la ficha: el asistente deja de existir y el código se borra.
+// Finish spends the token: the wizard stops existing and the code is deleted.
 func (p *First) Finish(token string) error { return p.Do(token, func() error { return nil }) }
 
-// Hacer, bajo candado de principio a fin: valida la ficha, corre f y, si salió bien, termina. Si f falla, la ficha sigue valiendo.
+// Do, under the lock from start to end: validates the token, runs f and, if it went well, finishes. If f fails, the token stays valid.
 func (p *First) Do(token string, f func() error) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -243,7 +243,7 @@ func (p *First) Do(token string, f func() error) error {
 	return p.finish()
 }
 
-// terminar: en memoria solo si quedó guardado; si el disco falla, el asistente sigue y la ficha vale.
+// finish: in memory only once it is saved; if the disk fails, the wizard goes on and the token stays valid.
 func (p *First) finish() error {
 	e := p.e
 	e.Finished, e.Resumed = true, false
@@ -264,7 +264,7 @@ func save(folder string, e state) error {
 	return write(filepath.Join(folder, stateFile), b)
 }
 
-// escribir de una vez (temporal y rename), 0600.
+// write at once (a temporary file and rename), 0600.
 func write(rpath string, b []byte) error {
 	t := rpath + ".new"
 	if err := os.WriteFile(t, b, 0o600); err != nil {

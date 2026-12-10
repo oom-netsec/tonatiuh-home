@@ -1,39 +1,39 @@
-// Package textos lleva, junto al español que arma cada quien, la clave y los datos con que la interfaz lo dice en otro idioma (contrato/textos).
-// Aquí no se traduce nada.
+// Package texts carries, next to the English each package builds, the key and data with which the interface says it in another language
+// (contract/texts). Nothing is translated here.
 package texts
 
 import "maps"
 
-// Texto por clave. Los datos van sin formato y con el tipo que dice el catálogo.
+// Text is a text by key. The data go unformatted and with the type the catalog says.
 type Text struct {
 	Key  string         `json:"key"`
 	Data map[string]any `json:"data"`
 }
 
-// Textos: campo → su texto.
+// Texts maps a field to its text.
 type Texts map[string]Text
 
-// Puerto con su descripción, si tiene.
+// Port is a port with its description, if it has one.
 type Port struct {
 	Port        string  `json:"port"`
 	Description *string `json:"description"`
 }
 
-// Par de una prueba de cable.
+// Pair is a pair of a cable test.
 type Pair struct {
 	Pins     string  `json:"pins"`
 	State    string  `json:"state"`
 	Distance *int    `json:"distance"`
 	Unit     *string `json:"unit"`
-	// DistanciaEs: «largo» si es el largo del par (bien, sin terminar); «falla» si es la distancia a la falla (abierto, en corto…).
-	// Nula sin distancia.
+	// IsDistance: «length» if it is the pair's length (good, unterminated); «failure» if it is the distance to the fault (open, short…).
+	// Nil without a distance.
 	IsDistance *string `json:"isDistance"`
 }
 
-// Vigia la ponen las pruebas: comprueba cada texto que se arma contra el catálogo. En servicio es nula.
+// Watchman is set by tests: it checks every text built against the catalog. In service it is nil.
 var Watchman func(Text)
 
-// T arma un texto: clave y pares nombre, valor.
+// T builds a text: a key and name, value pairs.
 func T(keyName string, data ...any) Text {
 	t := Text{keyName, map[string]any{}}
 	for i := 0; i+1 < len(data); i += 2 {
@@ -45,7 +45,7 @@ func T(keyName string, data ...any) Text {
 	return t
 }
 
-// Con agrega uno; nunca cambia el que recibe.
+// Con adds one; it never changes the one it receives.
 func (t Texts) Con(field string, x Text) Texts {
 	r := maps.Clone(t)
 	if r == nil {

@@ -13,9 +13,9 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-// Ordenar comprime los días cerrados, borra lo de más de 6 meses y, si todo pasa del tope, los días más viejos. Diario.
-// Sin hora de fiar solo se respeta el tope de tamaño.
-// tope en bytes; 0, el de siempre (2 GB).
+// Sort compresses closed days, removes what is older than 6 months and, if everything is over the limit, the oldest days. Daily.
+// Without a trustworthy clock only the size limit is enforced.
+// limit in bytes; 0 means the usual one (2 GB).
 func Sort(folder string, now time.Time, limit int64, goodHour bool) error {
 	return sortItems(folder, now, cmp.Or(limit, bytesLimit), goodHour)
 }
@@ -33,7 +33,7 @@ func sortItems(folder string, now time.Time, limit int64, goodHour bool) error {
 			return err
 		}
 		n := d.Name()
-		if strings.HasPrefix(n, previousTemporary) { // de un importador que se cortó
+		if strings.HasPrefix(n, previousTemporary) { // from an importer that was cut off
 			i, err := d.Info()
 			if err != nil || now.Sub(i.ModTime()) <= idleForZ {
 				return err
@@ -42,7 +42,7 @@ func sortItems(folder string, now time.Time, limit int64, goodHour bool) error {
 		}
 		date := strings.TrimSuffix(strings.TrimSuffix(n, ".zst"), ".jsonl")
 		if _, err := time.Parse("2006-01-02", date); err != nil || !strings.Contains(n, ".jsonl") {
-			return nil // LEEME.md y lo ajeno no se toca
+			return nil // LEEME.md and anything foreign is left alone
 		}
 		if goodHour && date < cut {
 			return os.Remove(rpath)
@@ -82,7 +82,7 @@ func sortItems(folder string, now time.Time, limit int64, goodHour bool) error {
 	return nil
 }
 
-// comprimir: lo de una corrida interrumpida quedó en .parcial y se rehace; el original se borra solo cuando el comprimido quedó entero.
+// compress: an interrupted run left its output in .partial and it is redone; the original is removed only once the compressed file is complete.
 func compress(rpath string) (string, error) {
 	e, err := os.Open(rpath)
 	if err != nil {
@@ -94,7 +94,7 @@ func compress(rpath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if before, err := os.Open(destination); err == nil { // el día ya tenía lo suyo comprimido (el servidor arrancó con el reloj atrasado): se conserva y se agrega
+	if before, err := os.Open(destination); err == nil { // the day already had its compressed part (the server started with its clock behind): it is kept and appended to
 		_, err = before.WriteTo(s)
 		if err = errors.Join(err, before.Close()); err != nil {
 			return "", errors.Join(err, s.Close(), os.Remove(partial))

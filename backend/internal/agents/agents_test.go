@@ -16,7 +16,7 @@ import (
 	"tonatiuh/backend/internal/migrations"
 )
 
-// El hash es PBKDF2-SHA512 en el formato $7$ de mosquitto (valor de referencia sacado con Python hashlib).
+// The hash is PBKDF2-SHA512 in mosquitto's $7$ format (reference value taken with Python hashlib).
 func TestHashHowMosquitto(t *testing.T) {
 	const want = "$7$10000$MDEyMzQ1Njc4OWFi$LVkQoV4Jwwyufd0M07FIqHQOg0xR6Wf6pvYTK2oUTxOVoIlay5i5/f88l66f2TKrfZoA78E7srci2oFgTjBxdQ=="
 	if h := hash("contrasena-de-prueba", []byte("0123456789ab"), 10000); h != want {
@@ -71,23 +71,23 @@ func TestEnrollRotateRevoke(t *testing.T) {
 	}
 	d, _ := os.ReadFile(filepath.Join(folder, File))
 	if strings.Contains(string(d), keyName) {
-		t.Fatal("la contraseña en el archivo")
+		t.Fatal("the password is in the file")
 	}
 	if _, _, err := s.Create(t.Context(), device, "jefe", "192.0.2.9"); fault.From(err) == nil || fault.From(err).HTTP != 409 {
-		t.Fatal("dos veces:", err)
+		t.Fatal("twice:", err)
 	}
 	if x, ok := s.From(device); !ok || x.Rotated != nil || !Matches(keyName, x.hash) {
 		t.Fatal(x)
 	}
 	if o := s.Orders(); len(o) != 1 || o[0].User != a.User || o[0].Device != device {
-		t.Fatal("el recolector sabe de quién es:", o)
+		t.Fatal("the collector knows whose it is:", o)
 	}
 	_, other, err := s.Rotate(t.Context(), device, "jefe", "192.0.2.9")
 	if err != nil || other == keyName {
 		t.Fatal(err)
 	}
 	if x, _ := s.From(device); x.Rotated == nil || Matches(keyName, x.hash) || !Matches(other, x.hash) || read(t, folder).Agents[0].Hash != x.hash {
-		t.Fatal("la anterior sigue sirviendo")
+		t.Fatal("the previous one still works")
 	}
 	if err := s.Revoke(t.Context(), device, "jefe", "192.0.2.9"); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestEnrollRotateRevoke(t *testing.T) {
 		t.Fatal("sigue")
 	}
 	if len(s.Orders()) != 0 {
-		t.Fatal("revocado: fuera de las órdenes en el acto")
+		t.Fatal("revoked: out of the orders at once")
 	}
 	if err := s.Revoke(t.Context(), device, "jefe", "192.0.2.9"); fault.From(err) == nil || fault.From(err).HTTP != 404 {
 		t.Fatal(err)
@@ -118,14 +118,14 @@ func TestLimitAndWithoutFolder(t *testing.T) {
 	}
 	s.folder = filepath.Join(t.TempDir(), "no-existe")
 	if err := s.Revoke(t.Context(), fmt.Sprintf("0197a000-0000-7000-8000-%012d", 0), "jefe", "x"); fault.From(err) == nil || fault.From(err).HTTP != 503 {
-		t.Fatal("sin poder escribir el archivo no se cambia nada:", err)
+		t.Fatal("without being able to write the file nothing changes:", err)
 	}
 	if _, ok := s.From(fmt.Sprintf("0197a000-0000-7000-8000-%012d", 0)); !ok {
-		t.Fatal("se revocó sin avisar al broker")
+		t.Fatal("revoked without telling the broker")
 	}
 }
 
-// El host acusa en aplicado.json (Release): hasta que su «cambiado» sea el último que escribió el núcleo, el broker está pendiente.
+// The host acknowledges in applied.json (Release): until its «changed» is the last one the core wrote, the broker is pending.
 func ack(t *testing.T, folder, changed string) {
 	t.Helper()
 	d, _ := json.Marshal(map[string]string{"changed": changed, "applied": "2026-12-02T18:00:00Z"})
@@ -147,7 +147,7 @@ func changed(t *testing.T, folder string) string {
 func TestAckOfHost(t *testing.T) {
 	s, folder, _ := newer(t)
 	if !s.Pending() {
-		t.Fatal("sin acuse, pendiente")
+		t.Fatal("without acknowledgement, pending")
 	}
 	ack(t, folder, changed(t, folder))
 	if s.Pending() {
@@ -157,30 +157,30 @@ func TestAckOfHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !s.Pending() {
-		t.Fatal("el alta, pendiente hasta su acuse")
+		t.Fatal("the enrollment, pending until its acknowledgement")
 	}
 	ack(t, folder, changed(t, folder))
 	if err := s.Revoke(t.Context(), device, "jefe", "192.0.2.9"); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.Orders()) != 0 {
-		t.Fatal("el recolector lo deja en el acto")
+		t.Fatal("the collector drops it at once")
 	}
 	r, there := s.Revoked(device)
 	if !there || r.Revoked == nil || !s.Pending() {
-		t.Fatal("revocado, pendiente en el broker:", r, there)
+		t.Fatal("revoked, pending on the broker:", r, there)
 	}
 	os.WriteFile(filepath.Join(folder, Applied), []byte("{roto"), 0o600)
 	if !s.Pending() {
-		t.Fatal("un acuse que no se entiende no cuenta")
+		t.Fatal("an unreadable acknowledgement does not count")
 	}
 	ack(t, folder, changed(t, folder))
 	if _, there := s.Revoked(device); there || s.Pending() {
-		t.Fatal("con el acuse, ya no se dice")
+		t.Fatal("with the acknowledgement, it is no longer reported")
 	}
 }
 
-// Al retirar o borrar el equipo, su credencial se va en la misma transacción.
+// When the device is retired or deleted, its credential goes in the same transaction.
 func TestRemoveSameInTransaction(t *testing.T) {
 	s, folder, _ := newer(t)
 	if _, _, err := s.Create(t.Context(), device, "jefe", "192.0.2.9"); err != nil {
@@ -199,10 +199,10 @@ func TestRemoveSameInTransaction(t *testing.T) {
 		t.Fatal("sigue")
 	}
 	if _, there := s.Revoked(device); !there {
-		t.Fatal("se dice revocado hasta el acuse")
+		t.Fatal("reported as revoked until the acknowledgement")
 	}
 	if d, err := s.RemoveIn(t.Context(), nil, "0197a000-0000-7000-8000-00000000ffff", "jefe", ""); err != nil || d != nil {
-		t.Fatal("sin agente no hace nada", err)
+		t.Fatal("without an agent it does nothing", err)
 	}
 }
 

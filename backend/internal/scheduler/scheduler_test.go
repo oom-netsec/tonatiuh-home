@@ -15,7 +15,7 @@ func timezone(t *testing.T, n string) *time.Location {
 }
 
 func TestNext(t *testing.T) {
-	fixed, ny := timezone(t, "Etc/GMT+6"), timezone(t, "America/New_York") // ny: los dos cambios de horario
+	fixed, ny := timezone(t, "Etc/GMT+6"), timezone(t, "America/New_York") // ny: both daylight saving changes
 	de := func(s string) time.Time {
 		x, err := time.Parse(time.RFC3339, s)
 		if err != nil {
@@ -27,24 +27,24 @@ func TestNext(t *testing.T) {
 		c     When
 		z     *time.Location
 		since string
-		want  string // vacío: ya no hay
+		want  string // empty: none left
 	}{
 		{c: When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T10:00:00Z"},
-		{c: When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, z: fixed, since: "2026-12-02T10:00:00Z", want: ""}, // justo a esa hora ya no es «después»
+		{c: When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, z: fixed, since: "2026-12-02T10:00:00Z", want: ""}, // exactly at that time is no longer «after»
 		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"monday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-08T05:30:00Z"},
 		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"tuesday", "monday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T05:30:00Z"},
 		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"tuesday"}}, z: fixed, since: "2026-12-02T05:30:00Z", want: "2026-12-09T05:30:00Z"},
 		{c: When{Type: "once", Date: "2026-03-08", Hour: "02:30"}, z: ny, since: "2026-03-01T00:00:00Z", want: "2026-03-08T07:00:00Z"},
 		{c: When{Type: "once", Date: "2026-11-01", Hour: "01:30"}, z: ny, since: "2026-10-31T00:00:00Z", want: "2026-11-01T05:30:00Z"},
 		{c: When{Type: "weekly", Hour: "02:30", Days: []string{"sunday"}}, z: ny, since: "2026-03-07T00:00:00Z", want: "2026-03-08T07:00:00Z"},
-		{c: When{Type: "weekly", Hour: "01:30", Days: []string{"sunday"}}, z: ny, since: "2026-11-01T05:30:00Z", want: "2026-11-08T06:30:00Z"}, // la segunda 1:30 no cuenta
+		{c: When{Type: "weekly", Hour: "01:30", Days: []string{"sunday"}}, z: ny, since: "2026-11-01T05:30:00Z", want: "2026-11-08T06:30:00Z"}, // the second 1:30 does not count
 	} {
 		x, there := c.c.Next(de(c.since), c.z)
 		if there != (c.want != "") || there && !x.Equal(de(c.want)) {
-			t.Errorf("%d: %v %v, se esperaba %s", i, x, there, c.want)
+			t.Errorf("%d: %v %v, expected %s", i, x, there, c.want)
 		}
 		if there && (!c.c.Touches(x, c.z) || c.c.Touches(x.Add(time.Minute), c.z) || c.c.Touches(x.Add(-time.Minute), c.z)) {
-			t.Errorf("%d: LeToca", i)
+			t.Errorf("%d: Touches", i)
 		}
 	}
 }

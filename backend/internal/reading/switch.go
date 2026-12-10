@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Principal es la clave del switch de siempre: su fuente es Switch y todo lo suyo se llama como antes.
+// Main is the key of the usual switch: its source is Switch and everything of its own keeps its old name.
 const Main = "switch"
 
 var (
@@ -14,15 +14,15 @@ var (
 	portShape = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9./:-]{0,31}$`)
 )
 
-// reservadas: las de los equipos que ya se respaldan (respaldos.Equipos); una prueba allá lo comprueba.
+// reserved: those of the devices already backed up (backups.Devices); a test there checks it.
 var reserved = []string{Main, WiFi, "modem", "tplink", "dvr", "other"}
 
-// ClaveOtroSwitch: la de un switch que no es el principal. No puede chocar con la de otro equipo que se respalda.
+// OtherSwitchKey: the key of a switch that isn't the main one. It can't clash with another device that is backed up.
 func OtherSwitchKey(c string) bool {
 	return keyShape.MatchString(c) && !slices.Contains(reserved, c)
 }
 
-// FuenteSwitch de una clave: «switch» el principal, «sw-<clave>» los demás.
+// SwitchSource of a key: «switch» for the main one, «sw-<key>» for the others.
 func SwitchSource(keyName string) string {
 	if keyName == Main {
 		return Switch
@@ -30,7 +30,7 @@ func SwitchSource(keyName string) string {
 	return "sw-" + keyName
 }
 
-// ClaveSwitch de una fuente; falso si no es la de un switch.
+// SwitchKey of a source; false if it isn't a switch's.
 func SwitchKey(source string) (string, bool) {
 	if source == Switch {
 		return Main, true
@@ -39,8 +39,8 @@ func SwitchKey(source string) (string, bool) {
 	return c, ok && OtherSwitchKey(c)
 }
 
-// PuertoInterno: cómo se guarda un puerto en las series. El del principal, tal cual (como siempre); el de otro, «<clave> <puerto>»
-// (el nombre de un puerto no lleva espacios, así que no se confunden).
+// InternalPort: how a port is stored in the series. The main one's, as is (as always); another's, «<key> <port>»
+// (a port name has no spaces, so they aren't confused).
 func InternalPort(keyName, port string) string {
 	if keyName == Main {
 		return port
@@ -48,7 +48,7 @@ func InternalPort(keyName, port string) string {
 	return keyName + " " + port
 }
 
-// SepararPuerto: la clave del switch y el puerto de uno guardado.
+// SplitPort: the switch key and the port of a stored one.
 func SplitPort(internal string) (keyName, port string) {
 	if c, p, ok := strings.Cut(internal, " "); ok {
 		return c, p
@@ -56,7 +56,7 @@ func SplitPort(internal string) (keyName, port string) {
 	return Main, internal
 }
 
-// DeOtroSwitch: si un texto guardado es un puerto de otro switch, su clave y el puerto. Un «AP Norte · 2.4 GHz» o una MAC no lo son.
+// FromOtherSwitch: if a stored text is a port of another switch, its key and the port. An «AP Norte · 2.4 GHz» or a MAC aren't.
 func FromOtherSwitch(internal string) (keyName, port string, ok bool) {
 	c, p, there := strings.Cut(internal, " ")
 	if !there || !OtherSwitchKey(c) || !portShape.MatchString(p) {

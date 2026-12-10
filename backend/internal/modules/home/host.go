@@ -16,37 +16,37 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Host lee la salud de la máquina donde corre Tonatiuh de los archivos del kernel (montados de solo lectura), en cualquier Linux.
-// En una Raspberry Pi también el voltaje y el freno del firmware, sin vcgencmd ni privilegios.
+// Host reads the health of the machine Tonatiuh runs on from the kernel's files (mounted read-only), on any Linux.
+// On a Raspberry Pi also the voltage and the firmware throttling, without vcgencmd or privileges.
 type Host struct {
-	Root string // "/" o donde esté montado el sistema del host
-	Disk string // qué sistema de archivos se mide
+	Root string // "/" or wherever the host's system is mounted
+	Disk string // which file system is measured
 }
 
-const maxHost = 4 << 10 // os-release del anfitrión: pesa menos de 1 KB
+const maxHost = 4 << 10 // the host's os-release: under 1 KB
 
-// Leer.
+// Read reads the host's health.
 func (h *Host) Read(context.Context, reading.Orders) (any, error) {
 	var d reading.HostData
 	temp, err := h.number("sys/class/thermal/thermal_zone0/temp")
-	if err != nil { // sin thermal_zone, el hwmon del CPU (así se ve en una Pi dentro del contenedor)
+	if err != nil { // without thermal_zone, the CPU's hwmon (that is how a Pi looks inside the container)
 		temp, err = h.number(filepath.Join(h.hwmon("cpu_thermal"), "temp1_input"))
 	}
-	if err == nil { // hay máquinas (y VMs) sin sensor: no se sabe, no es cero
+	if err == nil { // some machines (and VMs) have no sensor: unknown, not zero
 		d.Temperature = new(round(temp/1000, 1))
 	}
-	// Una Pi se reconoce por el hwmon rpi_volt (kernels nuevos) o por get_throttled (viejos). /proc/device-tree y /sys/firmware están
-	// ocultos en el contenedor: el modelo no cuenta.
+	// A Pi is recognized by the rpi_volt hwmon (new kernels) or by get_throttled (old ones). /proc/device-tree and /sys/firmware are
+	// hidden in the container: the model doesn't count.
 	volt := h.hwmon("rpi_volt")
 	_, errG := os.Stat(filepath.Join(h.Root, "sys/devices/platform/soc/soc:firmware/get_throttled"))
 	d.IsRaspberry = volt != "" || errG == nil
-	// get_throttled: bits 0 bajo voltaje ahora, 2 frenada ahora, 16 y 18 desde el arranque. Ilegible o sin el archivo: no se sabe.
+	// get_throttled: bits 0 undervoltage now, 2 throttled now, 16 and 18 since boot. Unreadable or no file: unknown.
 	if g, err := h.text("sys/devices/platform/soc/soc:firmware/get_throttled"); err == nil {
 		if n, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(g), "0x"), 16, 32); err == nil {
 			d.Undervoltage, d.Throttled, d.UndervoltageSinceBoot, d.ThrottledSinceBoot = new(n&1 != 0), new(n&(1<<2) != 0), new(n&(1<<16) != 0), new(n&(1<<18) != 0)
 		}
 	}
-	// rpi_volt: la alarma de bajo voltaje de ahora; gana sobre get_throttled. El freno y la historia, solo de get_throttled: no se inventan.
+	// rpi_volt: the current undervoltage alarm; it wins over get_throttled. Throttling and history only from get_throttled: they aren't made up.
 	if volt != "" {
 		if a, err := h.text(filepath.Join(volt, "in0_lcrit_alarm")); err == nil {
 			if x := strings.TrimSpace(a); x == "0" || x == "1" {
@@ -56,9 +56,9 @@ func (h *Host) Read(context.Context, reading.Orders) (any, error) {
 	}
 	var s syscall.Statfs_t
 	if err := syscall.Statfs(h.Disk, &s); err != nil {
-		return nil, fmt.Errorf("host: disco: %w", err)
+		return nil, fmt.Errorf("host: disk: %w", err)
 	}
-	if usable := s.Blocks - s.Bfree + s.Bavail; usable > 0 { // como df: lo reservado no cuenta
+	if usable := s.Blocks - s.Bfree + s.Bavail; usable > 0 { // like df: the reserved part doesn't count
 		d.FreeDiskGb = round(float64(s.Bavail)*float64(s.Bsize)/(1<<30), 1)
 		d.DiskPct = math.Ceil(float64(s.Blocks-s.Bfree) * 100 / float64(usable))
 	}
@@ -84,7 +84,7 @@ func (h *Host) Read(context.Context, reading.Orders) (any, error) {
 	return d, err
 }
 
-// version de esta máquina: el kernel siempre; el sistema solo si Release deja leer el os-release del anfitrión (el del contenedor no es el suyo).
+// version of this machine: the kernel always; the system only if Release lets the host's os-release be read (the container's isn't its own).
 func (h *Host) version() []reading.Version {
 	v := reading.Version{Source: reading.FromSystem, Read: time.Now().UTC()}
 	if k, err := h.text("proc/sys/kernel/osrelease"); err == nil {
@@ -103,7 +103,7 @@ func (h *Host) version() []reading.Version {
 	return []reading.Version{v}
 }
 
-// hwmon: la carpeta (relativa a Raiz) del sensor con ese nombre, buscado por name y nunca por su número; vacía si no hay.
+// hwmon: the folder (relative to Root) of the sensor with that name, looked up by name and never by its number; empty if there is none.
 func (h *Host) hwmon(name string) string {
 	l, _ := filepath.Glob(filepath.Join(h.Root, "sys/class/hwmon/hwmon*/name"))
 	for _, n := range l {
@@ -127,7 +127,7 @@ func (h *Host) number(rpath string) (float64, error) {
 	}
 	f := strings.Fields(t)
 	if len(f) == 0 {
-		return 0, fmt.Errorf("host: %s vacío", rpath)
+		return 0, fmt.Errorf("host: %s is empty", rpath)
 	}
 	return strconv.ParseFloat(f[0], 64)
 }

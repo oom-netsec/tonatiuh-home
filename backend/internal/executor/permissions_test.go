@@ -17,16 +17,16 @@ import (
 	"tonatiuh/backend/internal/snmp"
 )
 
-// conReloj: el banco a las 2026-12-01 18:00 UTC, con la hora sincronizada.
+// withClock: the bench at 2026-12-01 18:00 UTC, with the clock synced.
 func withClock(t *testing.T) *bench {
 	b := newBench(t)
 	b.clock.t = time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
 	b.a.perm.sync = func() bool { return true }
-	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/8":{"blocks":["vlan"]},"Gi0/7":{"blocks":["apagar"]},"Gi0/9":{"warning":"AP de la sala"},"Gi0/16":{"blocks":["vlan"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/8":{"blocks":["vlan"]},"Gi0/7":{"blocks":["off"]},"Gi0/9":{"warning":"AP de la sala"},"Gi0/16":{"blocks":["vlan"]}}`), 0o600)
 	return b
 }
 
-// manana a las 4:00 de la casa son las 10:00 UTC.
+// tomorrow at 4:00 house time is 10:00 UTC.
 func permission(action, port string) orders.NewPermission {
 	return orders.NewPermission{PIN: pin, Permission: orders.Permission{ID: ids.New(), Action: action, Port: port, When: scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, Timezone: "Etc/GMT+6", Who: "jefe", Origin: lan}}
 }
@@ -49,22 +49,22 @@ func TestAllow(t *testing.T) {
 		f    func(*orders.NewPermission)
 		http int
 	}{
-		"Gi0/8":           {f: func(p *orders.NewPermission) { p.Port, p.Confirmed = "Gi0/8", true }, http: 403},
-		"Gi0/7":           {f: func(p *orders.NewPermission) { p.Port, p.Action, p.Confirmed = "Gi0/7", "poe_on", true }, http: 403},
-		"algo bloqueado":  {f: func(p *orders.NewPermission) { p.Port = "Gi0/16" }, http: 403},
-		"aviso: apagar":   {f: func(p *orders.NewPermission) { p.Port, p.Action, p.Confirmed = "Gi0/9", "off", true }, http: 403},
-		"aviso: vlan":     {f: func(p *orders.NewPermission) { p.Port, p.Action, p.Confirmed = "Gi0/9", "description", true }, http: 403},
-		"aviso sin leer":  {f: func(p *orders.NewPermission) { p.Port = "Gi0/9" }, http: 428},
-		"save":            {f: func(p *orders.NewPermission) { p.Action = "save" }, http: 400},
-		"no existe":       {f: func(p *orders.NewPermission) { p.Action = "plan" }, http: 400},
-		"PIN malo":        {f: func(p *orders.NewPermission) { p.PIN = "000000" }, http: 401},
-		"ya pasó":         {f: func(p *orders.NewPermission) { p.When.Date = "2026-12-01"; p.When.Hour = "12:00" }, http: 400},
-		"muy lejos":       {f: func(p *orders.NewPermission) { p.When.Date = "2028-01-01" }, http: 400},
-		"sin hora":        {f: func(p *orders.NewPermission) { p.When.Hour = "" }, http: 400},
-		"timezone":        {f: func(p *orders.NewPermission) { p.Timezone = "Marte/Olimpo" }, http: 400},
-		"de fuera":        {f: func(p *orders.NewPermission) { p.Origin = "203.0.113.9" }, http: 403},
-		"VLAN que no hay": {f: func(p *orders.NewPermission) { p.Action, p.Value = "vlan", text("77") }, http: 400},
-		"sin reloj":       {f: func(p *orders.NewPermission) { b.a.perm.sync = func() bool { return false } }, http: 503},
+		"Gi0/8":             {f: func(p *orders.NewPermission) { p.Port, p.Confirmed = "Gi0/8", true }, http: 403},
+		"Gi0/7":             {f: func(p *orders.NewPermission) { p.Port, p.Action, p.Confirmed = "Gi0/7", "poe_on", true }, http: 403},
+		"something blocked": {f: func(p *orders.NewPermission) { p.Port = "Gi0/16" }, http: 403},
+		"warning: off":      {f: func(p *orders.NewPermission) { p.Port, p.Action, p.Confirmed = "Gi0/9", "off", true }, http: 403},
+		"warning: vlan":     {f: func(p *orders.NewPermission) { p.Port, p.Action, p.Confirmed = "Gi0/9", "description", true }, http: 403},
+		"unread warning":    {f: func(p *orders.NewPermission) { p.Port = "Gi0/9" }, http: 428},
+		"save":              {f: func(p *orders.NewPermission) { p.Action = "save" }, http: 400},
+		"does not exist":    {f: func(p *orders.NewPermission) { p.Action = "plan" }, http: 400},
+		"wrong PIN":         {f: func(p *orders.NewPermission) { p.PIN = "000000" }, http: 401},
+		"already past":      {f: func(p *orders.NewPermission) { p.When.Date = "2026-12-01"; p.When.Hour = "12:00" }, http: 400},
+		"too far":           {f: func(p *orders.NewPermission) { p.When.Date = "2028-01-01" }, http: 400},
+		"no hour":           {f: func(p *orders.NewPermission) { p.When.Hour = "" }, http: 400},
+		"timezone":          {f: func(p *orders.NewPermission) { p.Timezone = "Marte/Olimpo" }, http: 400},
+		"from outside":      {f: func(p *orders.NewPermission) { p.Origin = "203.0.113.9" }, http: 403},
+		"missing VLAN":      {f: func(p *orders.NewPermission) { p.Action, p.Value = "vlan", text("77") }, http: 400},
+		"no clock":          {f: func(p *orders.NewPermission) { b.a.perm.sync = func() bool { return false } }, http: 503},
 	} {
 		b.a.perm.sync = func() bool { return true }
 		p := permission("bounce", "Gi0/5")
@@ -88,7 +88,7 @@ func TestAllow(t *testing.T) {
 	}
 	d, _ := os.ReadFile(filepath.Join(b.dir, "scheduledChanges.json"))
 	if i, _ := os.Stat(filepath.Join(b.dir, "scheduledChanges.json")); strings.Contains(string(d), pin) || i.Mode().Perm() != 0o600 {
-		t.Error("el PIN quedó guardado, o los permisos", i.Mode())
+		t.Error("the PIN was stored, or the file mode is wrong", i.Mode())
 	}
 	for n := 1; n < maxPermissions; n++ {
 		p := permission("bounce", "Gi0/5")
@@ -103,7 +103,7 @@ func TestAllow(t *testing.T) {
 	}
 	b.restart()
 	if len(b.a.Permissions()) != maxPermissions {
-		t.Error("no sobreviven al reinicio")
+		t.Error("they do not survive a restart")
 	}
 }
 
@@ -119,28 +119,28 @@ func TestRunPermission(t *testing.T) {
 			t.Fatal(what, err, b.ag.Writes())
 		}
 	}
-	sin("antes de su hora", fourWings, 409)
+	sin("before its time", fourWings, 409)
 	b.clock.t = fourWings.Add(-hourMargin - time.Second)
-	sin("todavía no", fourWings, 409)
+	sin("not yet", fourWings, 409)
 	b.clock.t = fourWings.Add(hourMargin + time.Second)
-	sin("ya pasó", fourWings, 409)
+	sin("already past", fourWings, 409)
 	b.clock.t = fourWings.Add(2 * time.Second)
-	sin("a otra hora", fourWings.Add(time.Second), 409)
+	sin("at another time", fourWings.Add(time.Second), 409)
 	b.a.perm.sync = func() bool { return false }
-	sin("sin hora de fiar", fourWings, 409)
+	sin("no trustworthy clock", fourWings, 409)
 	b.a.perm.sync = func() bool { return true }
 	if _, err := b.runPermission(ids.New(), fourWings); code(err) != 404 {
-		t.Fatal("sin permiso", err)
+		t.Fatal("no permission", err)
 	}
 	if e, err := b.runPermission(p.ID, fourWings); err != nil || e.Phase != orders.Done || e.Action != "bounce" {
 		t.Fatal(e, err)
 	}
 	if _, err := b.runPermission(p.ID, fourWings); code(err) != 404 || len(b.en(adminOid+"."+idx(5))) != 2 {
-		t.Fatal("se corrió dos veces", err)
+		t.Fatal("it ran twice", err)
 	}
 }
 
-// Semanal: cada ocasión una vez, aunque el servicio se reinicie o la hora regrese.
+// Weekly: each occasion once, even if the service restarts or the clock goes back.
 func TestWeeklyRun(t *testing.T) {
 	b := withClock(t)
 	p := permission("bounce", "Gi0/5")
@@ -157,12 +157,12 @@ func TestWeeklyRun(t *testing.T) {
 		b.restart()
 		b.a.perm.sync = func() bool { return true }
 		if _, err := b.runPermission(p.ID, touches); code(err) != 409 {
-			t.Fatal("otra vez tras reiniciar", err)
+			t.Fatal("again after a restart", err)
 		}
 	}
-	b.clock.t = fourWings.Add(time.Second) // la hora regresó una semana
+	b.clock.t = fourWings.Add(time.Second) // the clock went back a week
 	if _, err := b.runPermission(p.ID, fourWings); code(err) != 409 || len(b.en(adminOid+"."+idx(5))) != 4 {
-		t.Fatal("la hora regresó y lo repitió", err)
+		t.Fatal("the clock went back and it repeated it", err)
 	}
 	if err := b.a.Remove(p.ID); err != nil || len(b.a.Permissions()) != 0 {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestWeeklyRun(t *testing.T) {
 	}
 }
 
-// A su hora se revalida todo, y la ocasión se gasta igual.
+// At its time everything is validated again, and the occasion is used anyway.
 func TestRevalidatesToHour(t *testing.T) {
 	for name, c := range map[string]struct {
 		action  string
@@ -180,27 +180,27 @@ func TestRevalidatesToHour(t *testing.T) {
 		http    int
 		keyName string
 	}{
-		"ahora protegido": {action: "bounce", passes: func(b *bench) {
+		"now protected": {action: "bounce", passes: func(b *bench) {
 			os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/5":{"blocks":["vlan"],"warning":"x"}}`), 0o600)
-		}, http: 403, keyName: "error.scheduledChange.port"},
-		"ahora con aviso": {action: "bounce", passes: func(b *bench) {
+		}, http: 403, keyName: "error.scheduled_change.port"},
+		"now with a warning": {action: "bounce", passes: func(b *bench) {
 			os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/5":{"warning":"AP"}}`), 0o600)
-		}, http: 409, keyName: "scheduledChange.skipped.warning"},
-		"ahora en la lista": {action: "bounce", passes: func(b *bench) {
+		}, http: 409, keyName: "scheduled_change.skipped.warning"},
+		"now on the list": {action: "bounce", passes: func(b *bench) {
 			os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/5":{}}`), 0o600)
-		}, http: 409, keyName: "scheduledChange.skipped.warning"},
-		"otro PIN":          {action: "bounce", passes: func(b *bench) { b.otherPIN() }, http: 409, keyName: "scheduledChange.skipped.pin_change"},
-		"índice que cambia": {action: "bounce", passes: func(b *bench) { b.a.e = otherName{b.a.e, nameOid + "." + idx(5)} }, http: 409, keyName: "scheduledChange.skipped.change"},
-		"descripción ajena": {action: "description", passes: func(b *bench) { b.ag.Set(aliasOid+"."+idx(5), "lo cambió otro") }, http: 409, keyName: "scheduledChange.skipped.change"},
-		"lista dañada":      {action: "bounce", passes: func(b *bench) { os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{`), 0o600) }, http: 503, keyName: "error.executor.protected"},
-		"otra descripción":  {action: "bounce", passes: func(b *bench) { b.ag.Set(aliasOid+"."+idx(5), "TV") }, http: 409, keyName: "scheduledChange.skipped.change"},
-		"otro índice":       {action: "bounce", passes: func(b *bench) { b.ag.Set(nameOid+"."+idx(5), "Gi0/6") }, http: 400, keyName: "error.action.port_not_found"},
-		"ya está apagado":   {action: "off", passes: func(b *bench) { b.ag.Set(adminOid+"."+idx(5), 2) }, http: 409, keyName: "action.not_applicable.already_off"},
-		"ya no da energía":  {action: "poe_off", passes: func(b *bench) { b.ag.Set(poeOid+".1.5", 2) }, http: 409, keyName: "action.not_applicable.poe_already_off"},
-		"ahora troncal":     {action: "vlan", passes: func(b *bench) { b.ag.Set(modeOid+"."+idx(5), 1) }, http: 400, keyName: "error.action.trunk"},
-		"sin PIN":           {action: "bounce", passes: func(b *bench) { b.a.guard.hash = nil }, http: 503, keyName: "error.executor.no_pin"},
-		"el switch callado": {action: "bounce", passes: func(b *bench) { b.ag.Mute(true) }, http: 502, keyName: "error.switch.not_answering"},
-		"otra acción corre": {action: "bounce", passes: func(b *bench) { b.a.turn.Lock() }, http: 409, keyName: "error.action.busy"},
+		}, http: 409, keyName: "scheduled_change.skipped.warning"},
+		"other PIN":           {action: "bounce", passes: func(b *bench) { b.otherPIN() }, http: 409, keyName: "scheduled_change.skipped.pin_change"},
+		"index changes":       {action: "bounce", passes: func(b *bench) { b.a.e = otherName{b.a.e, nameOid + "." + idx(5)} }, http: 409, keyName: "scheduled_change.skipped.change"},
+		"foreign description": {action: "description", passes: func(b *bench) { b.ag.Set(aliasOid+"."+idx(5), "someone else changed it") }, http: 409, keyName: "scheduled_change.skipped.change"},
+		"damaged list":        {action: "bounce", passes: func(b *bench) { os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{`), 0o600) }, http: 503, keyName: "error.executor.protected"},
+		"other description":   {action: "bounce", passes: func(b *bench) { b.ag.Set(aliasOid+"."+idx(5), "TV") }, http: 409, keyName: "scheduled_change.skipped.change"},
+		"other index":         {action: "bounce", passes: func(b *bench) { b.ag.Set(nameOid+"."+idx(5), "Gi0/6") }, http: 400, keyName: "error.action.port_not_found"},
+		"already off":         {action: "off", passes: func(b *bench) { b.ag.Set(adminOid+"."+idx(5), 2) }, http: 409, keyName: "action.not_applicable.already_off"},
+		"no longer powered":   {action: "poe_off", passes: func(b *bench) { b.ag.Set(poeOid+".1.5", 2) }, http: 409, keyName: "action.not_applicable.poe_already_off"},
+		"now a trunk":         {action: "vlan", passes: func(b *bench) { b.ag.Set(modeOid+"."+idx(5), 1) }, http: 400, keyName: "error.action.trunk"},
+		"no PIN":              {action: "bounce", passes: func(b *bench) { b.a.guard.hash = nil }, http: 503, keyName: "error.executor.no_pin"},
+		"silent switch":       {action: "bounce", passes: func(b *bench) { b.ag.Mute(true) }, http: 502, keyName: "error.switch.not_answering"},
+		"another action runs": {action: "bounce", passes: func(b *bench) { b.a.turn.Lock() }, http: 409, keyName: "error.action.busy"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := withClock(t)
@@ -214,7 +214,7 @@ func TestRevalidatesToHour(t *testing.T) {
 				t.Fatal(err)
 			}
 			b.clock.t = fourWings.Add(time.Second)
-			if _, err := b.a.Available(ctx); err != nil { // lo recién visto tampoco vale
+			if _, err := b.a.Available(ctx); err != nil { // what was just seen does not count either
 				t.Fatal(err)
 			}
 			c.passes(b)
@@ -223,13 +223,13 @@ func TestRevalidatesToHour(t *testing.T) {
 			}
 			b.ag.Mute(false)
 			if len(b.ag.Writes()) != 0 || len(b.a.Permissions()) != 0 {
-				t.Fatal("escribió, o se puede repetir", b.ag.Writes(), b.a.Permissions())
+				t.Fatal("it wrote, or it can be repeated", b.ag.Writes(), b.a.Permissions())
 			}
 		})
 	}
 }
 
-// Si no se puede anotar que se gastó, no se corre; y un archivo dañado no corre ni pierde nada.
+// If using it cannot be recorded, it does not run; and a damaged file neither runs nor loses anything.
 func TestPermissionsInDisk(t *testing.T) {
 	b := withClock(t)
 	p := permission("bounce", "Gi0/5")
@@ -237,7 +237,7 @@ func TestPermissionsInDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.clock.t = fourWings
-	b.a.c.Journal = filepath.Join(b.dir, "no", "cabe")
+	b.a.c.Journal = filepath.Join(b.dir, "no", "room")
 	if _, err := b.runPermission(p.ID, fourWings); code(err) != 503 || len(b.ag.Writes()) != 0 || len(b.a.Permissions()) != 1 {
 		t.Fatal(err)
 	}
@@ -257,14 +257,14 @@ func TestPermissionsInDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d, _ := os.ReadFile(rpath); string(d) != `[{"id":` {
-		t.Error("pisó lo dañado")
+		t.Error("overwrote the damaged file")
 	}
-	b.good(req{action: "description", value: text("x")}) // lo demás sigue
+	b.good(req{action: "description", value: text("x")}) // the rest goes on
 }
 
 func TestSchedulableByPort(t *testing.T) {
 	b := withClock(t)
-	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/8":{"blocks":["vlan"]},"Gi0/7":{"blocks":["apagar"]},"Gi0/9":{"warning":"AP de la sala"},"Gi0/16":{"blocks":["vlan"]}}`), 0o600)
+	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/8":{"blocks":["vlan"]},"Gi0/7":{"blocks":["off"]},"Gi0/9":{"warning":"AP de la sala"},"Gi0/16":{"blocks":["vlan"]}}`), 0o600)
 	d, err := b.a.Available(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -279,19 +279,19 @@ func TestSchedulableByPort(t *testing.T) {
 		}
 	}
 	all := slices.DeleteFunc(slices.Clone(orders.Actions), func(a string) bool { return a == "save" })
-	for p, want := range map[string]string{"Gi0/8": "", "Gi0/7": "", "Gi0/16": "", "Gi0/9": "bounce poe_reiniciar", "Gi0/5": strings.Join(all, " ")} {
+	for p, want := range map[string]string{"Gi0/8": "", "Gi0/7": "", "Gi0/16": "", "Gi0/9": "bounce poe_restart", "Gi0/5": strings.Join(all, " ")} {
 		if de[p] != want {
 			t.Errorf("%s: %q", p, de[p])
 		}
 	}
-	b.ag.Set(adminOid+"."+idx(5), 2) // apagado hoy: mañana quizá no
+	b.ag.Set(adminOid+"."+idx(5), 2) // off today: maybe not tomorrow
 	b.clock.passes(2 * currentSeen)
 	if d, _ = b.a.Available(ctx); !slices.Contains(d[1].Schedulable, "off") {
 		t.Error(d[1])
 	}
 }
 
-// otroNombre: el índice cambia de puerto justo después de leer la lista.
+// otherName: the index changes port right after the list is read.
 type otherName struct {
 	device
 	oid string
@@ -305,7 +305,7 @@ func (o otherName) Read(ctx context.Context, oid string) (snmp.Value, error) {
 	return v, err
 }
 
-// otroPIN: el mismo archivo, con otra sal.
+// otherPIN: the same file, with another salt.
 func (b *bench) otherPIN() {
 	h, err := hashWith("739164", []byte("fedcba9876543210"), 1000)
 	if err != nil {
@@ -331,14 +331,14 @@ func TestChangePinRevokes(t *testing.T) {
 		t.Fatal(l)
 	}
 	b.a.perm.mu.Lock()
-	b.a.revoke() // lo que hace al arrancar
+	b.a.revoke() // what it does at startup
 	b.a.perm.mu.Unlock()
-	b.a.guard = before // volver al de antes no lo revive
+	b.a.guard = before // going back to the old one does not revive it
 	b.clock.t = fourWings
-	if _, err := b.runPermission(p.ID, fourWings); code(err) != 409 || fault.From(err).Text.Key != "scheduledChange.skipped.pin_change" || len(b.ag.Writes()) != 0 {
+	if _, err := b.runPermission(p.ID, fourWings); code(err) != 409 || fault.From(err).Text.Key != "scheduled_change.skipped.pin_change" || len(b.ag.Writes()) != 0 {
 		t.Fatal(err)
 	}
-	// uno revocado no estorba al nuevo
+	// a revoked one does not get in the new one's way
 	b = withClock(t)
 	if _, err := b.a.Allow(ctx, permission("bounce", "Gi0/5")); err != nil {
 		t.Fatal(err)
@@ -347,30 +347,30 @@ func TestChangePinRevokes(t *testing.T) {
 	if _, err := b.a.Allow(ctx, permission("bounce", "Gi0/5")); err != nil {
 		t.Fatal(err)
 	}
-	// al arrancar con otro PIN, quedan revocados en disco
-	b.a.perm.l[1].Fingerprint = "otra"
+	// starting with another PIN, they are revoked on disk
+	b.a.perm.l[1].Fingerprint = "other"
 	if err := b.a.savePermissions(b.a.perm.l); err != nil {
 		t.Fatal(err)
 	}
 	b.restart()
 	if !b.a.perm.l[1].Revoked {
-		t.Fatal("no se revocó al arrancar")
+		t.Fatal("not revoked at startup")
 	}
 	if d, _ := os.ReadFile(filepath.Join(b.dir, "scheduledChanges.json")); strings.Count(string(d), `"revoked":true`) != 2 {
 		t.Fatal(string(d))
 	}
-	// un archivo con el mismo id dos veces no se usa
+	// a file with the same id twice is not used
 	b.a.perm.l[1].ID = b.a.perm.l[0].ID
 	if err := b.a.savePermissions(b.a.perm.l); err != nil {
 		t.Fatal(err)
 	}
 	b.restart()
 	if b.a.perm.failure == nil || len(b.a.Permissions()) != 0 {
-		t.Fatal("ids repetidos")
+		t.Fatal("repeated ids")
 	}
 }
 
-// Lo que pone el ejecutor no lo dice quien pide, y un id no se usa dos veces.
+// What the executor sets is not up to the requester, and an id is not used twice.
 func TestPermissionWithoutTraps(t *testing.T) {
 	b := withClock(t)
 	p := permission("bounce", "Gi0/5")
@@ -383,9 +383,9 @@ func TestPermissionWithoutTraps(t *testing.T) {
 	}
 	p.When.Hour = "05:00"
 	if _, err := b.a.Allow(ctx, p); code(err) != 409 {
-		t.Fatal("el mismo id", err)
+		t.Fatal("the same id", err)
 	}
-	// una ocasión de antes de darse el permiso no es suya, aunque esté dentro del margen
+	// an occasion before the permission was given is not its own, even within the margin
 	q := permission("bounce", "Gi0/5")
 	q.When = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"wednesday"}}
 	b.clock.t = fourWings.Add(time.Minute)
@@ -395,8 +395,8 @@ func TestPermissionWithoutTraps(t *testing.T) {
 	if _, err := b.runPermission(q.ID, fourWings); code(err) != 409 || len(b.ag.Writes()) != 0 {
 		t.Fatal(err)
 	}
-	// bloqueado solo desde la VPN: tampoco
-	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/5":{"vpnBloquea":["apagar"]}}`), 0o600)
+	// blocked only from the VPN: not that either
+	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/5":{"vpnBlocks":["off"]}}`), 0o600)
 	q = permission("bounce", "Gi0/5")
 	q.When.Date = "2026-12-05"
 	if _, err := b.a.Allow(ctx, q); code(err) != 403 {
@@ -404,7 +404,7 @@ func TestPermissionWithoutTraps(t *testing.T) {
 	}
 }
 
-// Aviso aceptado: si es el mismo se corre; si cambió, no.
+// Accepted warning: if it is the same it runs; if it changed, it does not.
 func TestAcceptedWarning(t *testing.T) {
 	for _, c := range []struct {
 		after string
@@ -423,7 +423,7 @@ func TestAcceptedWarning(t *testing.T) {
 			t.Error(c.after, e, err)
 		}
 	}
-	b := withClock(t) // en la lista, sin aviso: lo mismo que con aviso, sin «Entiendo»
+	b := withClock(t) // on the list, without a warning: the same as with one, without "I understand"
 	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{"Gi0/5":{}}`), 0o600)
 	if _, err := b.a.Allow(ctx, permission("off", "Gi0/5")); code(err) != 403 {
 		t.Error(err)
@@ -433,11 +433,11 @@ func TestAcceptedWarning(t *testing.T) {
 	}
 }
 
-// La descripción semanal no se estorba a sí misma.
+// The weekly description does not get in its own way.
 func TestWeeklyDescription(t *testing.T) {
 	b := withClock(t)
 	p := permission("description", "Gi0/5")
-	p.Value = text("de noche")
+	p.Value = text("at night")
 	p.When = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"wednesday"}}
 	if _, err := b.a.Allow(ctx, p); err != nil {
 		t.Fatal(err)
@@ -451,7 +451,7 @@ func TestWeeklyDescription(t *testing.T) {
 	}
 }
 
-// Quien la pidió ya no espera: no se empieza nada.
+// The requester no longer waits: nothing is started.
 func TestWithoutNobodyThatWaitsNotThrows(t *testing.T) {
 	b := withClock(t)
 	c, end := context.WithCancel(ctx)

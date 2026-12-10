@@ -17,7 +17,7 @@ import (
 	"tonatiuh/backend/internal/modules/home"
 )
 
-// 0.2: los secretos de los bloques se guardan cifrados en el almacén; null quita (también uno del archivo de secretos de antes).
+// 0.2: the blocks' secrets are saved encrypted in the store; null removes (also one from the old secrets file).
 func TestSavedEncryptedSecrets(t *testing.T) {
 	d := t.TempDir()
 	g := Saved{Folder: d}
@@ -31,7 +31,7 @@ func TestSavedEncryptedSecrets(t *testing.T) {
 		}
 	}
 	if b, _ := os.ReadFile(filepath.Join(d, SavedFile)); bytes.Contains(b, []byte("muy-secreta")) || bytes.Contains(b, []byte("TPLINK")) {
-		t.Fatal("en claro:", string(b))
+		t.Fatal("in clear text:", string(b))
 	}
 	file := map[string]logging.Secret{"SW_AUTH": "de-antes", "SW_PRIV": "p"}
 	s, err := g.Merge(file)
@@ -39,17 +39,17 @@ func TestSavedEncryptedSecrets(t *testing.T) {
 		t.Fatal(s, err)
 	}
 	if _, there := s["SW_AUTH"]; there {
-		t.Fatal("null quita el del archivo de antes")
+		t.Fatal("null removes the one from the old file")
 	}
 	if err := g.Change(map[string]*string{"SW_AUTH": new("new")}); err != nil {
 		t.Fatal(err)
 	}
 	if s, _ := (Saved{Folder: d}).Merge(file); s["SW_AUTH"] != "new" || s["TPLINK_PASSWORD"] != "muy-secreta" {
-		t.Fatal("lo que no viene se queda", s)
+		t.Fatal("what is not given stays", s)
 	}
 	os.WriteFile(filepath.Join(d, KeyFile), bytes.Repeat([]byte{1}, 32), 0o600)
 	if _, err := (Saved{Folder: d}).Merge(file); err == nil {
-		t.Fatal("con otra llave no se lee")
+		t.Fatal("with another key it can't be read")
 	}
 }
 
@@ -87,20 +87,20 @@ func TestRoutesOfBlocks(t *testing.T) {
 		h.ServeHTTP(w, httptest.NewRequest(method, rpath, strings.NewReader(body)))
 		return w
 	}
-	if w := ask("GET", "/connectors/secrets", ""); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"TPLINK_CONTRASENA":true}` {
+	if w := ask("GET", "/connectors/secrets", ""); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"TPLINK_PASSWORD":true}` {
 		t.Fatal(w.Code, w.Body)
 	}
 	if w := ask("PUT", "/connectors/secrets", `{"A":"x","B":null}`); w.Code != 204 || len(f.changes) != 1 || *f.changes[0]["A"] != "x" || f.changes[0]["B"] != nil {
 		t.Fatal(w.Code, w.Body, f.changes)
 	}
-	if w := ask("GET", "/connectors/legacy", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"impresora.ip":"192.0.2.6"`) {
+	if w := ask("GET", "/connectors/legacy", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"printer.ip":"192.0.2.6"`) {
 		t.Fatal(w.Code, w.Body)
 	}
 	ready := make(chan *httptest.ResponseRecorder)
-	go func() { ready <- ask("POST", "/conectores/tplink/test", `{"fields":{}}`) }()
+	go func() { ready <- ask("POST", "/connectors/tplink/test", `{"fields":{}}`) }()
 	<-f.entered
-	if w := ask("POST", "/conectores/ipp/test", `{"fields":{}}`); w.Code != 429 {
-		t.Fatal("dos pruebas a la vez:", w.Code)
+	if w := ask("POST", "/connectors/ipp/test", `{"fields":{}}`); w.Code != 429 {
+		t.Fatal("two tests at once:", w.Code)
 	}
 	close(f.block)
 	w := <-ready
@@ -110,7 +110,7 @@ func TestRoutesOfBlocks(t *testing.T) {
 	}
 }
 
-// Rearmar un conector cambia solo sus módulos: los de antes dejan de leer y los demás conectores siguen igual.
+// Rebuilding a connector changes only its modules: the old ones stop reading and the other connectors stay the same.
 func TestBuildOnlyAConnector(t *testing.T) {
 	test(t, false, []Module{{Source: "old", Connector: "c", Every: time.Minute, Limit: time.Second, Read: read(1, nil)},
 		{Source: "other", Connector: "d", Every: time.Minute, Limit: time.Second, Read: read(1, nil)}}, func(m *Engine, n *core) {
@@ -122,7 +122,7 @@ func TestBuildOnlyAConnector(t *testing.T) {
 		if v, nu, o := len(n.de("old")), len(n.de("new")), len(n.de("other")); v != 2 || nu != 4 || o != 5 {
 			t.Error(v, nu, o)
 		}
-		m.Build("c", nil) // apagado
+		m.Build("c", nil) // off
 		time.Sleep(3 * time.Minute)
 		synctest.Wait()
 		if nu := len(n.de("new")); nu != 4 {
@@ -131,7 +131,7 @@ func TestBuildOnlyAConnector(t *testing.T) {
 	})
 }
 
-// Auditoría 0.2: cada escritura lleva su nonce al azar (con uno fijo, GCM se rompe al repetir la llave).
+// Audit 0.2: every write carries its random nonce (with a fixed one, GCM breaks when the key repeats).
 func TestEncryptedEveryWithItsNonce(t *testing.T) {
 	d := t.TempDir()
 	g := Saved{Folder: d}
@@ -142,6 +142,6 @@ func TestEncryptedEveryWithItsNonce(t *testing.T) {
 	}
 	one, two := read(), read()
 	if len(one) < 12 || bytes.Equal(one[:12], two[:12]) || bytes.Equal(one, two) {
-		t.Fatal("el mismo nonce dos veces")
+		t.Fatal("the same nonce twice")
 	}
 }

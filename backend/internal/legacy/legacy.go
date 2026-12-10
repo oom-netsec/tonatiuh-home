@@ -1,4 +1,4 @@
-// Package previo lee las carpetas de los servicios anteriores para importarlas una vez: solo lectura y sin seguir enlaces.
+// Package legacy reads the previous services' folders to import them once: read-only and without following links.
 package legacy
 
 import (
@@ -11,20 +11,20 @@ import (
 	"syscall"
 )
 
-// Abrir la carpeta; un enlace no vale.
+// Open opens the folder; a link doesn't count.
 func Open(folder string) (*os.Root, error) {
-	folder = filepath.Clean(folder) // con diagonal al final, Lstat seguiría el enlace
+	folder = filepath.Clean(folder) // with a trailing slash, Lstat would follow the link
 	i, err := os.Lstat(folder)
 	if err != nil {
 		return nil, err
 	}
 	if !i.IsDir() {
-		return nil, fmt.Errorf("%s: no es una carpeta", folder)
+		return nil, fmt.Errorf("%s: not a folder", folder)
 	}
 	return os.OpenRoot(folder)
 }
 
-// Carpeta dice si ruta es una carpeta de verdad, sin enlaces en el camino.
+// Folder says whether rpath is a real folder, without links along the way.
 func Folder(r *os.Root, rpath string) bool { return real(r, rpath, fs.ModeDir) == nil }
 
 func real(r *os.Root, rpath string, typ fs.FileMode) error {
@@ -39,13 +39,13 @@ func real(r *os.Root, rpath string, typ fs.FileMode) error {
 			return err
 		}
 		if i.Mode().Type() != t {
-			return fmt.Errorf("%s: no se lee (enlace o tipo inesperado)", rpath)
+			return fmt.Errorf("%s: not read (a link or an unexpected type)", rpath)
 		}
 	}
 	return nil
 }
 
-// Archivo normal, abierto para leer.
+// File: a regular file, opened for reading.
 func File(r *os.Root, rpath string) (*os.File, fs.FileInfo, error) {
 	if err := real(r, rpath, 0); err != nil {
 		return nil, nil, err
@@ -54,14 +54,14 @@ func File(r *os.Root, rpath string) (*os.File, fs.FileInfo, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	f, err := r.OpenFile(rpath, os.O_RDONLY|syscall.O_NONBLOCK, 0) // que una tubería puesta en medio no cuelgue
+	f, err := r.OpenFile(rpath, os.O_RDONLY|syscall.O_NONBLOCK, 0) // so that a pipe put in the way doesn't hang
 	if err != nil {
 		return nil, nil, err
 	}
 	i, err := f.Stat()
 	if err != nil || !os.SameFile(before, i) {
 		f.Close()
-		return nil, nil, fmt.Errorf("%s: cambió mientras se abría", rpath)
+		return nil, nil, fmt.Errorf("%s: changed while it was being opened", rpath)
 	}
 	return f, i, nil
 }

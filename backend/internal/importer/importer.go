@@ -1,4 +1,5 @@
-// Package importador lee UNA vez el inventario.yaml y el casa.yaml de la app anterior y los convierte al inventario nuevo.
+// Package importer reads the previous app's inventario.yaml and casa.yaml ONCE and converts them into the new inventory. What it reads
+// (YAML keys and values) is the previous app's format and stays as it is; what it writes is Tonatiuh 0.4's own, in English.
 package importer
 
 import (
@@ -12,12 +13,13 @@ import (
 
 	yaml "go.yaml.in/yaml/v4"
 
+	"tonatiuh/backend/internal/compat"
 	"tonatiuh/backend/internal/ids"
 	"tonatiuh/backend/internal/inventory"
 	"tonatiuh/backend/internal/reading"
 )
 
-const floorHeightCm = 260 // el mismo que usa hoy el cálculo de distancias
+const floorHeightCm = 260 // the same one the distance calculation uses today
 
 type old struct {
 	Network string `yaml:"red"`
@@ -108,41 +110,45 @@ type home struct {
 	} `yaml:"pisos"`
 }
 
-// Protegido es una regla de puerto para el archivo del ejecutor.
+// Protected is a port rule for the executor's file (read there as orders.Protected).
 type Protected struct {
-	Blocks    []string `json:"bloquea,omitempty"`
-	Warning   string   `json:"aviso,omitempty"`
-	VPNBlocks []string `json:"vpnBloquea,omitempty"`
+	Blocks    []string `json:"blocks,omitempty"`
+	Warning   string   `json:"warning,omitempty"`
+	VPNBlocks []string `json:"vpnBlocks,omitempty"`
 }
 
-// Resultado de convertir. Avisos dice lo que no se trajo y por qué.
+// Result of converting. Notices says what was not brought over and why.
 type Result struct {
 	inventory.Import
 	Protected map[string]Protected
 	Notices   []string
 }
 
-var iconType = map[string]string{"web": "internet", "router-network": "modem", "switch": "switch", "server-network": "controlador", "access-point": "ap",
-	"router-wireless": "router", "cctv": "camara", "raspberry-pi": "servidor", "desktop-tower-monitor": "computadora", "laptop": "laptop", "speaker": "bocina",
-	"television": "tv", "washing-machine": "lavadora", "power-socket-us": "enchufe", "printer": "impresora", "printer-3d": "impresora3d", "cellphone": "telefono"}
+// The keys of these maps are the previous app's values (mdi icons, its «tipo» and «estado.tipo»); the values are 0.4 inventory types and rules.
+var iconType = map[string]string{"web": "internet", "router-network": "modem", "switch": "switch", "server-network": "controller", "access-point": "ap",
+	"router-wireless": "router", "cctv": "camera", "raspberry-pi": "server", "desktop-tower-monitor": "computer", "laptop": "laptop", "speaker": "speaker",
+	"television": "tv", "washing-machine": "washer", "power-socket-us": "plug", "printer": "printer", "printer-3d": "printer3d", "cellphone": "phone"}
 
-var presenceType = map[string]string{"iphone": "telefono", "ipad": "tableta"}
+var presenceType = map[string]string{"iphone": "phone", "ipad": "tablet"}
 
-var stateRule = map[string]string{"camaras": "camaras", "switch": "switch", "computadora": "computadora", "impresora": "impresora", "fijo": "fijo"}
+var stateRule = map[string]string{"camaras": "cameras", "switch": "switch", "computadora": "computer", "impresora": "printer", "fijo": "fixed"}
 
-// Convertir lee los dos archivos.
+// ipMode: the previous app's «asignacion» (lowercased) → the 0.4 IP mode.
+var ipMode = map[string]string{"fija": "fixed", "reserva": "reservation", "dhcp": "dhcp", "ninguna": "none"}
+
+// Convert reads the two files.
 func Convert(inv, floorPlan io.Reader) (*Result, error) {
 	var v old
 	var c home
 	if err := read(inv, &v); err != nil {
-		return nil, fmt.Errorf("inventario: %w", err)
+		return nil, fmt.Errorf("inventario.yaml: %w", err)
 	}
 	if err := read(floorPlan, &c); err != nil {
-		return nil, fmt.Errorf("casa: %w", err)
+		return nil, fmt.Errorf("casa.yaml: %w", err)
 	}
 	r := &Result{Protected: map[string]Protected{}}
 	r.Network = inventory.Network{Prefix: v.Network + ".0/24", DHCPSince: fmt.Sprintf("%s.%d", v.Network, v.Addresses.DHCPSince), Until: v.Addresses.UntilTable}
-	r.Diagram = inventory.Diagram{ID: inventory.Main, Title: "Red de la casa", Nodes: []inventory.Node{}, Groups: []inventory.Group{}}
+	r.Diagram = inventory.Diagram{ID: inventory.Main, Title: "Home network", Nodes: []inventory.Node{}, Groups: []inventory.Group{}}
 	r.home(c)
 	if err := r.blocks(v); err != nil {
 		return nil, err
@@ -156,11 +162,13 @@ func Convert(inv, floorPlan io.Reader) (*Result, error) {
 	return r, nil
 }
 
-func change(actions []string) []string { // «cable» de la app vieja es «probar_cable» en el contrato
+// change maps the previous app's action names to 0.4 action ids: its «cable» is «probar_cable» in 0.3, «cable_test» in 0.4.
+func change(actions []string) []string {
 	for i, a := range actions {
 		if a == "cable" {
-			actions[i] = "probar_cable"
+			a = "probar_cable"
 		}
+		actions[i] = compat.Value(a)
 	}
 	return actions
 }
@@ -182,7 +190,7 @@ func (r *Result) home(c home) {
 		}
 		for _, q := range p.Rooms {
 			if len(q.Polygon) < 3 {
-				r.Notices = append(r.Notices, "cuarto sin contorno: "+q.Name)
+				r.Notices = append(r.Notices, "room without an outline: "+q.Name)
 				continue
 			}
 			wallSegment := []float64{}
@@ -209,13 +217,13 @@ func (r *Result) blocks(v old) error {
 	bySlug := map[string]string{}
 	for _, b := range v.Blocks {
 		if len(b.Box) != 4 {
-			return fmt.Errorf("el bloque %q no tiene caja", b.Title)
+			return fmt.Errorf("block %q has no box", b.Title)
 		}
 		g := inventory.Group{ID: ids.New(), Title: b.Title, Color: b.Color, X: b.Box[0], Y: b.Box[1], Width: b.Box[2], Height: b.Box[3]}
 		r.Diagram.Groups = append(r.Diagram.Groups, g)
 		for _, s := range b.Subsections {
 			if len(s.Box) != 4 || s.Columns < 1 {
-				return fmt.Errorf("la subsección %q no tiene caja o columnas", s.Title)
+				return fmt.Errorf("subsection %q has no box or columns", s.Title)
 			}
 			cells, rows := make([][]float64, len(s.Devices)), 1.0
 			for i, e := range s.Devices {
@@ -232,13 +240,13 @@ func (r *Result) blocks(v old) error {
 					return err
 				}
 				if n == nil {
-					r.Notices = append(r.Notices, e.Name+": es un rango, no un equipo; no se importa")
+					r.Notices = append(r.Notices, e.Name+": it is a range, not a device; not imported")
 					continue
 				}
 				bySlug[e.Slug] = n.ID
 				r.Devices = append(r.Devices, n)
 				r.Diagram.Nodes = append(r.Diagram.Nodes, inventory.Node{Device: n.ID, Group: &g.ID,
-					X: s.Box[0] + width*(cells[i][0]+.5) - 100, Y: s.Box[1] + 40 + height*(cells[i][1]+.5) - 30}) // la esquina de la tarjeta de 200 × 60 del editor
+					X: s.Box[0] + width*(cells[i][0]+.5) - 100, Y: s.Box[1] + 40 + height*(cells[i][1]+.5) - 30}) // the corner of the editor's 200 × 60 card
 			}
 		}
 	}
@@ -248,9 +256,9 @@ func (r *Result) blocks(v old) error {
 			return err
 		}
 		if bySlug[a] == "" || bySlug[b] == "" {
-			return fmt.Errorf("enlace con equipo inexistente: %s → %s", a, b)
+			return fmt.Errorf("link with a device that doesn't exist: %s → %s", a, b)
 		}
-		typ := style
+		typ := compat.Value(style) // the previous app's «logico» is «logical»
 		if strings.HasPrefix(style, "wifi") {
 			typ = "wifi"
 		}
@@ -263,7 +271,7 @@ func link(n yaml.Node) (a, b, style string, err error) {
 	if n.Kind == yaml.SequenceNode {
 		var l []string
 		if err = n.Decode(&l); err == nil && len(l) < 3 {
-			err = fmt.Errorf("enlace incompleto en la línea %d", n.Line)
+			err = fmt.Errorf("incomplete link on line %d", n.Line)
 		}
 		if err != nil {
 			return
@@ -285,10 +293,10 @@ func convert(network string, e device) (*inventory.Device, error) {
 	}
 	typ := iconType[strings.TrimPrefix(e.Icon, "mdi:")]
 	if typ == "" {
-		typ = "otro"
+		typ = "other"
 	}
 	n := &inventory.Device{ID: ids.New(), Name: e.Name, Type: typ, Icon: typ, Model: e.Detail, Stage: inventory.InUse, Interfaces: []inventory.Interface{}, Streams: []inventory.Stream{},
-		Monitoring: inventory.Monitoring{Type: "ninguna", Quality: e.Quality}}
+		Monitoring: inventory.Monitoring{Type: "none", Quality: e.Quality}}
 	i, err := iface(network, e.IP, e.MAC, e.Assignment)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", e.Name, err)
@@ -316,8 +324,8 @@ func convert(network string, e device) (*inventory.Device, error) {
 	}
 	if rule != "" {
 		n.NetworkRole.Rule = &rule
-		if rule == "camaras" || rule == "computadora" || rule == "internet" {
-			n.Monitoring.Type = "fuente" // lo dice su propia fuente, no un ping
+		if rule == "cameras" || rule == "computer" || rule == "internet" {
+			n.Monitoring.Type = "source" // its own source says so, not a ping
 		}
 	}
 	n.NetworkRole.SyslogSender = e.Syslog
@@ -335,10 +343,10 @@ func convert(network string, e device) (*inventory.Device, error) {
 			n.Type, n.Icon = "dvr", "dvr"
 			for c := range e.Video.Channels {
 				k := c + 1
-				n.Streams = append(n.Streams, inventory.Stream{Type: "dahua", Channel: &k, Secret: "falta"})
+				n.Streams = append(n.Streams, inventory.Stream{Type: "dahua", Channel: &k, Secret: "missing"})
 			}
 		case "tapo":
-			n.Streams = append(n.Streams, inventory.Stream{Type: "tapo", Secret: "falta"})
+			n.Streams = append(n.Streams, inventory.Stream{Type: "tapo", Secret: "missing"})
 		default:
 			return nil, fmt.Errorf("%s: video %q", e.Name, e.Video.Type)
 		}
@@ -350,27 +358,27 @@ func iface(network, ip, mac, assignment string) (*inventory.Interface, error) {
 	if ip == "" && mac == "" {
 		return nil, nil
 	}
-	i := &inventory.Interface{ID: ids.New(), IPMode: "ninguna"}
+	i := &inventory.Interface{ID: ids.New(), IPMode: "none"}
 	if mac != "" {
 		m := reading.MAC(mac)
 		if m == "" {
-			return nil, fmt.Errorf("MAC inválida")
+			return nil, fmt.Errorf("invalid MAC")
 		}
 		i.MAC = &m
 	}
 	if ip != "" {
 		x := network + ip
 		i.ExpectedIP = &x
-		i.IPMode = strings.ToLower(assignment)
-		if i.IPMode == "" {
-			i.IPMode = "dhcp"
+		i.IPMode = "dhcp"
+		if assignment != "" {
+			i.IPMode = ipMode[strings.ToLower(assignment)]
 		}
 	}
-	if i.IPMode == "dhcp" { // una IP de DHCP puede cambiar: la identidad es la MAC y no se «espera» ninguna IP
-		i.ExpectedIP = nil
+	if i.IPMode == "" {
+		return nil, fmt.Errorf("unknown assignment: %s", assignment)
 	}
-	if !slices.Contains([]string{"fija", "reserva", "dhcp", "ninguna"}, i.IPMode) {
-		return nil, fmt.Errorf("asignación desconocida: %s", assignment)
+	if i.IPMode == "dhcp" { // a DHCP IP can change: identity is the MAC and no IP is «expected»
+		i.ExpectedIP = nil
 	}
 	return i, nil
 }
@@ -388,17 +396,17 @@ func (r *Result) others(v old) error {
 	add := func(c known) (*inventory.Device, error) {
 		i, err := iface(v.Network, c.IP, c.MAC, c.Assignment)
 		if err != nil || i == nil || i.MAC == nil {
-			return nil, fmt.Errorf("%s: hace falta su MAC (%w)", c.Name, err)
+			return nil, fmt.Errorf("%s: its MAC is needed (%w)", c.Name, err)
 		}
-		if i.IPMode == "ninguna" {
+		if i.IPMode == "none" {
 			i.IPMode = "dhcp"
 		}
 		if e := r.byMAC(*i.MAC); e != nil {
 			return e, nil
 		}
-		e := &inventory.Device{ID: ids.New(), Name: c.Name, Type: "otro", Icon: "otro", Stage: inventory.InUse, Interfaces: []inventory.Interface{*i}, Streams: []inventory.Stream{},
-			Monitoring: inventory.Monitoring{Type: "ninguna"}}
-		if strings.HasPrefix(c.Name, "sin identificar") {
+		e := &inventory.Device{ID: ids.New(), Name: c.Name, Type: "other", Icon: "other", Stage: inventory.InUse, Interfaces: []inventory.Interface{*i}, Streams: []inventory.Stream{},
+			Monitoring: inventory.Monitoring{Type: "none"}}
+		if strings.HasPrefix(c.Name, "sin identificar") { // the previous app's name for an unidentified device
 			e.Stage = inventory.Approved
 		}
 		r.Devices = append(r.Devices, e)
@@ -415,10 +423,10 @@ func (r *Result) others(v old) error {
 			return err
 		}
 		e.NetworkRole.Presence = true
-		if e.Type == "otro" {
+		if e.Type == "other" {
 			e.Type = presenceType[c.Type]
 			if e.Type == "" {
-				e.Type = "otro"
+				e.Type = "other"
 			}
 			e.Icon = e.Type
 		}
@@ -427,11 +435,11 @@ func (r *Result) others(v old) error {
 	return nil
 }
 
-// Acostados lee de un casa.yaml dónde va cada rótulo en la versión acostada: piso → cuarto → lugar. Lo demás no se mira.
+// Sleeping reads from a casa.yaml where each label goes in the landscape version: floor → room → location. Nothing else is looked at.
 func Sleeping(f io.Reader) ([]inventory.Label, error) {
 	var c home
 	if err := yaml.NewDecoder(f).Decode(&c); err != nil {
-		return nil, fmt.Errorf("casa: %w", err)
+		return nil, fmt.Errorf("casa.yaml: %w", err)
 	}
 	var l []inventory.Label
 	for _, p := range c.Floors {

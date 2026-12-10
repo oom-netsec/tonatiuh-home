@@ -107,6 +107,7 @@ func TestSeriesFrom03(t *testing.T) {
 	}
 	exec(t, old, `INSERT INTO eventos VALUES (1, 'mac_nueva', '00:00:5e:00:53:01', NULL, 'Gi0/5'), (2, 'puerto', 'Gi0/5', 'arriba', 'abajo');
 		INSERT INTO estados VALUES ('e1', 'apagado', 1);
+		INSERT INTO vistos VALUES ('00:00:5e:00:53:02', 1, 2, '192.0.2.8', 'vía TP-Link');
 		INSERT INTO puertos_estado VALUES ('Gi0/5', 'arriba', 1000, 'entregando');
 		INSERT INTO metricas VALUES ('net.bajada', 1, 2, 90), ('sw.Gi0/9.entrada', 1, 2, 5), ('sw.cpu', 1, 2, 3);
 		INSERT INTO metricas_hora VALUES ('net.puerta.latencia', 3600, 1, 2, 3, 3600);`)
@@ -118,6 +119,7 @@ func TestSeriesFrom03(t *testing.T) {
 	defer b.Close()
 	for q, want := range map[string]string{
 		"SELECT group_concat(type || ':' || COALESCE(from_value, '') || ':' || COALESCE(to_value, ''), ' ') FROM (SELECT * FROM events ORDER BY ts)": "new_mac::Gi0/5 port:up:down",
+		"SELECT location FROM seen":                                                 "via the TP-Link",
 		"SELECT state FROM states":                                                  "off",
 		"SELECT state || ' ' || poe FROM port_state":                                "up delivering",
 		"SELECT group_concat(key, ' ') FROM (SELECT key FROM metrics ORDER BY key)": "net.download sw.Gi0/9.in sw.cpu",

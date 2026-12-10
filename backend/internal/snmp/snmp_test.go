@@ -17,7 +17,7 @@ func client(t *testing.T, a *fakeagent.Agent, priv string) *Client {
 	t.Helper()
 	c, err := New(Config{Host: "127.0.0.1", Port: a.Port, User: fakeagent.User, Auth: fakeagent.Auth, Priv: "x", Wait: 300 * time.Millisecond})
 	if err == nil {
-		t.Fatal("aceptó una clave corta")
+		t.Fatal("accepted a short key")
 	}
 	c, err = New(Config{Host: "127.0.0.1", Port: a.Port, User: fakeagent.User, Auth: fakeagent.Auth, Priv: "clave-priv-prueba", Wait: 300 * time.Millisecond, MaxRows: 300})
 	if err != nil {
@@ -49,7 +49,7 @@ func TestReadWalkWrite(t *testing.T) {
 		t.Fatalf("%v %v", m, err)
 	}
 	if _, err := c.Read(ctx, ".1.3.6.1.99.1"); err == nil {
-		t.Fatal("leyó lo que no hay")
+		t.Fatal("read what is not there")
 	}
 	if err := c.Write(ctx, Change{".1.3.6.1.2.1.2.2.1.7.10101", 2}, Change{".1.3.6.1.9.3", "hola"}, Change{".1.3.6.1.9.4", IP("192.0.2.1")}); err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestReadWalkWrite(t *testing.T) {
 		t.Fatalf("%v", a.Writes())
 	}
 	a.React(func(map[string]any, fakeagent.Write) (bool, error) { return false, errors.New("no") })
-	if err := c.Write(ctx, Change{".1.3.6.1.9.3", "x"}); err == nil || !strings.Contains(err.Error(), "rechazó") || a.Value(".1.3.6.1.9.3") != "hola" {
+	if err := c.Write(ctx, Change{".1.3.6.1.9.3", "x"}); err == nil || !strings.Contains(err.Error(), "rejected") || a.Value(".1.3.6.1.9.3") != "hola" {
 		t.Fatal(err)
 	}
 }
@@ -70,7 +70,7 @@ func TestLimitOfRowsAndBadKey(t *testing.T) {
 	}
 	a := fakeagent.New(t, v)
 	if _, err := client(t, a, "").Table(ctx, ".1.3.6.1.5"); err == nil {
-		t.Fatal("una tabla enorme no debe llenar la memoria")
+		t.Fatal("a huge table must not fill memory")
 	}
 	bad, err := New(Config{Host: "127.0.0.1", Port: a.Port, User: fakeagent.User, Auth: "otra-clave-mala", Priv: fakeagent.Priv, Wait: 100 * time.Millisecond})
 	if err != nil {
@@ -83,20 +83,20 @@ func TestLimitOfRowsAndBadKey(t *testing.T) {
 	c, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, err := client(t, a, "").Read(c, ".1.3.6.1.5.1"); err == nil {
-		t.Fatal("ignoró la cancelación")
+		t.Fatal("ignored the cancellation")
 	}
 }
 
-// Menor: un SET sin respuesta no se reenvía. En guardar y en la copia, el segundo caería sobre la fila ya hecha y saldría
-// «rechazó» aunque sí guardó; mejor «no se sabe».
+// Minor: a SET without an answer is not resent. On save and on the backup, the second would land on the row already made and say
+// «rejected» although it did save; «unknown» is better.
 func TestASetNotRepeats(t *testing.T) {
 	a := fakeagent.New(t, map[string]any{".1.3.6.1.2.1.1.5.0": "x"})
-	a.React(func(map[string]any, fakeagent.Write) (bool, error) { return true, nil }) // la recibe y no contesta
+	a.React(func(map[string]any, fakeagent.Write) (bool, error) { return true, nil }) // receives it and does not answer
 	c := client(t, a, fakeagent.Priv)
 	if err := c.Write(ctx, Change{OID: ".1.3.6.1.2.1.1.5.0", Value: "y"}); err == nil {
-		t.Fatal("sin respuesta no es éxito")
+		t.Fatal("no answer is not success")
 	}
 	if n := len(a.Writes()); n != 1 {
-		t.Fatal("el SET llegó", n, "veces")
+		t.Fatal("the SET arrived", n, "times")
 	}
 }

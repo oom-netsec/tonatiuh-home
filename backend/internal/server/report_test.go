@@ -15,11 +15,11 @@ import (
 	"tonatiuh/backend/internal/reports"
 )
 
-// Con datos de verdad, reporte y tendencias tienen la forma exacta del contrato.
+// With real data, report and trends have the contract's exact shape.
 func TestReportAndTrendsByHttp(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	for i, d := range []string{"par 1-2 bien (10 m)", "par 1-2 abierto a 4 m"} {
+	for i, d := range []string{"pair 1-2 ok (10 m)", "pair 1-2 open at 4 m"} {
 		if err := b.op.Tx(ctx, func(tx db.Querier) error {
 			_, err := tx.ExecContext(ctx, "INSERT INTO actions (id, action, port, phase, after, detail, start, end, who, since) VALUES (?,'cable_test','Gi0/9','done',?,'',?,?,'admin','')", []string{"0197a000-0000-7000-8000-000000000041", "0197a000-0000-7000-8000-000000000042"}[i], d, time.Now().Unix()-100, time.Now().Unix()-int64(50-i))
 			return err
@@ -39,33 +39,33 @@ func TestReportAndTrendsByHttp(t *testing.T) {
 		b.as(l[slices.IndexFunc(l, func(o operations) bool { return o.id == id })], p.rpath, b.ask(p))
 	}
 	var ms []struct{ Month string }
-	view("reports", "/operations/reportes", &ms)
+	view("reports", "/operations/reports", &ms)
 	if len(ms) == 0 {
-		t.Fatal("ningún mes")
+		t.Fatal("no month")
 	}
 	var r api.Report
-	view("report", "/operations/reportes/"+ms[0].Month, &r)
+	view("report", "/operations/reports/"+ms[0].Month, &r)
 	if len(r.Days) < 28 || len(r.Changes.Actions) != 2 || r.Changes.Actions[1].Done != 2 || len(r.Changes.List) == 0 || r.Internet.Availability == nil {
 		t.Errorf("%+v", r.Changes)
 	}
 	var d api.Trends200JSONResponse
-	view("trends", "/operations/tendencias", &d)
+	view("trends", "/operations/trends", &d)
 	if len(d.Data) != 1 || d.Data[0].Verdict != "degrades" || len(d.NoHistory) == 0 {
 		t.Errorf("%+v", d)
 	}
-	for rpath, k := range map[string]int{"/operations/reportes/2019-01": 404, "/operations/reportes/2026-13": 400} {
+	for rpath, k := range map[string]int{"/operations/reports/2019-01": 404, "/operations/reports/2026-13": 400} {
 		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "viewer"}); w.Code != k {
 			t.Error(rpath, w.Code)
 		}
 	}
-	for _, rpath := range []string{"/operations/reportes", "/operations/reportes/" + ms[0].Month, "/operations/tendencias"} {
+	for _, rpath := range []string{"/operations/reports", "/operations/reports/" + ms[0].Month, "/operations/trends"} {
 		if w := b.ask(req{method: "GET", rpath: prefix + rpath, role: "wall"}); w.Code != 403 {
 			t.Error("wall", rpath, w.Code)
 		}
 	}
 }
 
-// De lo que ya se podó, o no se alcanzó a leer, no se dice 0.
+// Of what was already pruned, or couldn't be read in time, 0 is not said.
 func TestReportOfThatAlreadyNotKnows(t *testing.T) {
 	b := newBench(t)
 	b.backup()
@@ -97,13 +97,13 @@ func TestReportOfThatAlreadyNotKnows(t *testing.T) {
 	incidentsLimit = time.Nanosecond
 	defer func() { incidentsLimit = before }()
 	if i, err := b.s.incidentsOf(ctx, m, b.now(), nil); err != nil || i != nil {
-		t.Error("sin alcanzar a leer", i, err)
+		t.Error("without time to read", i, err)
 	}
 	incidentsLimit = before
 	c, end := context.WithCancel(ctx)
 	end()
 	if _, err := b.s.incidentsOf(c, m, b.now(), nil); !errors.Is(err, context.Canceled) {
-		t.Error("no se corta", err)
+		t.Error("not cut short", err)
 	}
 	if i, err := b.s.incidentsOf(ctx, m, b.now(), nil); err != nil || i == nil {
 		t.Error(i, err)

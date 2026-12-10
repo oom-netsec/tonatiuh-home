@@ -1,4 +1,5 @@
-// Package versiones recuerda qué software dijo tener cada equipo y cuándo se vio otro. Nada de aquí se escribe a mano, y quién lo cambió no se sabe.
+// Package versions remembers what software each device said it had and when a different one was seen. Nothing here is written by hand,
+// and who changed it is not known.
 package versions
 
 import (
@@ -19,53 +20,54 @@ import (
 )
 
 const (
-	keyName    = "version " // en ajustes, con el id del equipo
-	maxChanges = 100        // por equipo
-	maxByDay   = 6          // por equipo: una que va y viene no llena la historia
+	keyName    = "version " // in settings, with the device id
+	maxChanges = 100        // per device
+	maxByDay   = 6          // per device: one that comes and goes does not fill the history
 	margin     = 2 * time.Minute
-	everyKeeps = time.Hour // la hora de la última lectura; un cambio se guarda al momento
+	everyKeeps = time.Hour // the time of the last reading; a change is saved at once
 )
 
-// Campos de los que se lleva historia.
+// Fields whose history is kept.
 var Fields = []string{"os", "version", "serial", "model"}
 
-// Dato visto: qué y la última vez.
+// Datum is a seen value: what, and the last time.
 type Datum struct {
 	Value string    `json:"value"`
 	Last  time.Time `json:"last"`
 }
 
-// Cambio visto entre dos lecturas.
+// Change is a change seen between two readings.
 type Change struct {
 	ID     string    `json:"id"`
 	Device string    `json:"-"`
 	Field  string    `json:"field"`
 	Before string    `json:"before"`
 	After  string    `json:"after"`
-	When   time.Time `json:"when"`  // la última vez que se vio lo de antes
-	Until  time.Time `json:"until"` // la primera que se vio lo nuevo
+	When   time.Time `json:"when"`  // the last time the old value was seen
+	Until  time.Time `json:"until"` // the first time the new value was seen
 	Source string    `json:"source"`
 }
 
-// Leido de un equipo. Ahora: lo que dijo la última vez (lo que no dijo, falta). Sabido: lo último que sí dijo de cada campo.
+// Read is what was read from a device. Now: what it said the last time (what it did not say is missing). Known: the last thing it did say
+// for each field.
 type Read struct {
 	Now     map[string]string `json:"now"`
 	Known   map[string]Datum  `json:"known"`
 	Source  string            `json:"source"`
 	First   time.Time         `json:"first"`
 	Last    time.Time         `json:"last"`
-	Changes []Change          `json:"changes"` // del más nuevo
+	Changes []Change          `json:"changes"` // newest first
 
 	saved time.Time
 }
 
-// Servicio de versiones.
+// Service is the versions service.
 type Service struct {
 	b   *db.Base
 	now func() time.Time
 	log *slog.Logger
 
-	Match  func(reading.Version) (device string, there bool) // de qué equipo es; con ninguno o con varios, de nadie
+	Match  func(reading.Version) (device string, there bool) // which device it belongs to; with none or several, nobody's
 	Name   func(device string) (name, timeline string)
 	Change func(device string)
 
@@ -73,7 +75,7 @@ type Service struct {
 	m  map[string]*Read
 }
 
-// Nuevo servicio, con lo guardado.
+// New returns a service, with what was stored.
 func New(ctx context.Context, b *db.Base, now func() time.Time, log *slog.Logger) (*Service, error) {
 	s := &Service{b: b, now: now, log: log, m: map[string]*Read{}, Match: func(reading.Version) (string, bool) { return "", false }, Name: func(string) (string, string) { return "", "" }, Change: func(string) {}}
 	f, err := b.Reads().QueryContext(ctx, "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?", len(keyName), keyName)
@@ -87,8 +89,8 @@ func New(ctx context.Context, b *db.Base, now func() time.Time, log *slog.Logger
 			return nil, err
 		}
 		x := &Read{}
-		if err := json.Unmarshal([]byte(v), x); err != nil || x.Known == nil { // uno dañado empieza de nuevo
-			log.Error("versión que no se entiende", "error", err)
+		if err := json.Unmarshal([]byte(v), x); err != nil || x.Known == nil { // a damaged one starts over
+			log.Error("unreadable version", "error", err)
 			continue
 		}
 		x.saved = x.Last
@@ -107,7 +109,7 @@ func data(v reading.Version) map[string]string {
 	return m
 }
 
-// Recibir lo que dijeron los equipos. Lo que no casa con uno solo no se atribuye a nadie.
+// Receive takes what the devices said. What does not match exactly one is attributed to nobody.
 func (s *Service) Receive(ctx context.Context, l []reading.Version) {
 	for _, v := range l {
 		d := data(v)
@@ -115,14 +117,14 @@ func (s *Service) Receive(ctx context.Context, l []reading.Version) {
 			continue
 		}
 		e, there := s.Match(v)
-		if v.Source == reading.ByAgent { // el equipo es el de su credencial, no el de una IP
+		if v.Source == reading.ByAgent { // the device is the one of its credential, not of an IP
 			e, there = v.Device, v.Device != ""
 		}
 		if !there {
 			continue
 		}
 		if change, err := s.record(ctx, e, v, d); err != nil {
-			s.log.Error("versión sin guardar", "device", e, "error", err)
+			s.log.Error("version not saved", "device", e, "error", err)
 		} else if change {
 			s.Change(e)
 		}
@@ -134,11 +136,11 @@ func (s *Service) record(ctx context.Context, device string, v reading.Version, 
 	defer s.mu.Unlock()
 	t := v.Read.UTC()
 	before := s.m[device]
-	if t.After(s.now().Add(margin)) { // del futuro: su hora no es de fiar
+	if t.After(s.now().Add(margin)) { // from the future: its time is not trustworthy
 		return false, nil
 	}
-	ahead := before != nil && before.Last.After(s.now().Add(margin)) // la hora estuvo adelantada y ya se corrigió
-	if before != nil && !ahead && !t.After(before.Last) {            // la misma lectura otra vez, o una vieja
+	ahead := before != nil && before.Last.After(s.now().Add(margin)) // the time was ahead and has been corrected
+	if before != nil && !ahead && !t.After(before.Last) {            // the same reading again, or an old one
 		return false, nil
 	}
 	n := &Read{Now: d, Known: map[string]Datum{}, Source: v.Source, First: t, Last: t}
@@ -152,7 +154,7 @@ func (s *Service) record(ctx context.Context, device string, v reading.Version, 
 		for _, k := range Fields {
 			x, there := before.Known[k]
 			if y := d[k]; there && y != "" && y != x.Value && inADay(n.Changes, t) < maxByDay {
-				if x.Last.After(t) { // lo de antes se vio con la hora adelantada
+				if x.Last.After(t) { // the old value was seen with the time ahead
 					x.Last = t
 				}
 				n.Changes = slices.Insert(n.Changes, 0, Change{ID: ids.New(), Field: k, Before: x.Value, After: y, When: x.Last, Until: t, Source: v.Source})
@@ -175,7 +177,7 @@ func (s *Service) record(ctx context.Context, device string, v reading.Version, 
 			_, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings VALUES (?,?)", keyName+device, string(j))
 			return err
 		}); err != nil {
-			return false, err // sin guardar no se da por visto: se intenta con la siguiente
+			return false, err // not saved, not taken as seen: the next one tries again
 		}
 	}
 	s.m[device] = n
@@ -191,23 +193,23 @@ func inADay(l []Change, t time.Time) (n int) {
 	return n
 }
 
-// De un equipo lo que se sabe; nulo si nada.
+// From returns what is known of a device; nil if nothing.
 func (s *Service) From(device string) *Read {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.m[device] // no se modifica: cada lectura hace uno nuevo
+	return s.m[device] // not modified: each reading makes a new one
 }
 
-var said = map[string][2]string{"os": {"Se vio otro sistema en ", "timeline.version.os"}, "version": {"Se vio otra versión en ", "timeline.version.version"}, "serial": {"Se vio otra serie en ", "timeline.version.serial"}, "model": {"Se vio otro modelo en ", "timeline.version.model"}}
+var said = map[string][2]string{"os": {"A different system was seen on ", "timeline.version.os"}, "version": {"A different version was seen on ", "timeline.version.version"}, "serial": {"A different serial number was seen on ", "timeline.version.serial"}, "model": {"A different model was seen on ", "timeline.version.model"}}
 
-// Entre dos momentos, para la línea de tiempo. Sin autor.
+// Between returns the changes between two moments, for the timeline. Without an author.
 func (s *Service) Between(since, until time.Time) (l []timeline.Change) {
 	s.mu.Lock()
 	m := maps.Clone(s.m)
 	s.mu.Unlock()
 	for e, x := range m {
 		name, device := s.Name(e)
-		if name == "" { // ya no está
+		if name == "" { // no longer there
 			continue
 		}
 		for _, c := range x.Changes {
@@ -217,7 +219,7 @@ func (s *Service) Between(since, until time.Time) (l []timeline.Change) {
 			h := c.Until
 			l = append(l, timeline.Change{ID: "v-" + c.ID, Device: device, DeviceID: e, Lane: "others", Type: "version", When: c.When, Until: &h, What: said[c.Field][0] + name + ": " + c.Before + " → " + c.After,
 				T: texts.T(said[c.Field][1], "device", name, "before", c.Before, "after", c.After), Origins: []timeline.Origin{{Type: "version", Ref: c.ID, When: c.Until}},
-				Unknown: []timeline.Unknown{{Field: "who", Reason: "Se leyó del equipo, y él no dice quién lo cambió", T: texts.T("timeline.reason.version")}}})
+				Unknown: []timeline.Unknown{{Field: "who", Reason: "It was read from the device, which does not say who changed it", T: texts.T("timeline.reason.version")}}})
 		}
 	}
 	return l

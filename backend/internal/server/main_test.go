@@ -7,7 +7,7 @@ import (
 	"tonatiuh/backend/internal/templates"
 )
 
-// Las pruebas corren con una lista de prohibidos como la que podría traer plantillas.yaml (en 0.1 viene vacía).
+// TestMain runs the tests with a forbidden list like the one templates.yaml could bring (in 0.1 it is empty).
 func TestMain(m *testing.M) {
 	templates.All.Forbidden = []string{"Gi0/11", "Gi0/13"}
 	os.Exit(m.Run())

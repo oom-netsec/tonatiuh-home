@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// La entrega más grande de cada conector se guarda en el almacén, con desde cuándo se mide: sobrevive a reinicios e instalaciones.
+// The largest delivery of each connector is saved in the store, with since when it is measured: it survives restarts and installs.
 func TestLargestSurvivesToRestart(t *testing.T) {
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	rpath := filepath.Join(t.TempDir(), "connector-largest.json")
@@ -21,13 +21,13 @@ func TestLargestSurvivesToRestart(t *testing.T) {
 	}
 	m := newer()
 	if _, ok := m.LargestKb("c"); ok {
-		t.Fatal("sin entregas no hay mayor")
+		t.Fatal("without deliveries there is no largest")
 	}
 	m.measure("c", 2002)
 	since := now
 	now = now.Add(time.Hour)
-	m.measure("c", 500) // más chica: no cambia
-	m = newer()         // reinicio
+	m.measure("c", 500) // smaller: no change
+	m = newer()         // restart
 	if k, ok := m.LargestKb("c"); !ok || k != 2 {
 		t.Fatal(k, ok)
 	}
@@ -40,10 +40,10 @@ func TestLargestSurvivesToRestart(t *testing.T) {
 	if k, _ := m.LargestKb("c"); k != 5 {
 		t.Fatal(k)
 	}
-	if d, _ := m.LargestSince("c"); !d.Equal(since) { // desde cuándo se mide, no cuándo fue la mayor
+	if d, _ := m.LargestSince("c"); !d.Equal(since) { // since when it is measured, not when the largest was
 		t.Fatal(d)
 	}
-	if l, _ := os.ReadDir(filepath.Dir(rpath)); len(l) != 1 || l[0].Name() != "connector-largest.json" { // sin temporales sueltos
+	if l, _ := os.ReadDir(filepath.Dir(rpath)); len(l) != 1 || l[0].Name() != "connector-largest.json" { // no stray temporary files
 		t.Fatal(l)
 	}
 }

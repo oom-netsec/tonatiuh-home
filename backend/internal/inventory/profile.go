@@ -22,34 +22,34 @@ const (
 	maxDocuments = 10
 	titleLength  = 60
 	valueLength  = 1000
-	tokenKey     = "profile " // en ajustes, con el id del equipo: sin tabla nueva, volver a la versión anterior no exige reponer datos
+	tokenKey     = "profile " // in settings, with the device's id: no new table, so going back to the previous version needs no data restored
 )
 
-// Ficha es lo que el dueño escribe del aparato. Nada de esto sale de una lectura.
+// Token is what the owner writes about the hardware. None of it comes from a reading.
 type Token struct {
 	Serial          string     `json:"serial,omitempty"`
 	OsSoftware      string     `json:"softwareOs,omitempty"`
 	SoftwareVersion string     `json:"softwareVersion,omitempty"`
-	Purchase        string     `json:"purchase,omitempty"` // AAAA-MM-DD
-	Warranty        string     `json:"warranty,omitempty"` // hasta qué día
+	Purchase        string     `json:"purchase,omitempty"` // YYYY-MM-DD
+	Warranty        string     `json:"warranty,omitempty"` // the day it lasts until
 	Labels          []string   `json:"labels,omitempty"`
 	Documents       []Document `json:"documents,omitempty"`
-	Services        []string   `json:"services,omitempty"` // los que su agente debe decir que corren
+	Services        []string   `json:"services,omitempty"` // the ones its agent must report as running
 }
 
-// servicio: un nombre de servicio de Windows, systemd o launchd.
+// service: a Windows, systemd or launchd service name.
 var service = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._@-]{0,63}$`)
 
 const maxServices = 32
 
-// Documento: un enlace o una nota. Nunca un archivo.
+// Document: a link or a note. Never a file.
 type Document struct {
 	Title string `json:"title"`
-	Type  string `json:"type"` // enlace | nota
+	Type  string `json:"type"` // link | note
 	Value string `json:"value"`
 }
 
-// FichaNueva son los campos que se pueden poner; nulo = sin cambio, vacío = quitarlo.
+// NewToken holds the fields that can be set; nil = no change, empty = remove it.
 type NewToken struct {
 	Serial, OsSoftware, SoftwareVersion, Purchase, Warranty *string
 	Labels                                                  *[]string
@@ -84,13 +84,13 @@ func (n NewToken) apply(f *Token) (err error) {
 		}
 		if *c.v != "" {
 			if _, err := time.Parse(time.DateOnly, *c.v); err != nil {
-				return fault.Invalid(c.field, "%s: no es un día del calendario", c.field).T("error.profile.date", "field", c.field)
+				return fault.Invalid(c.field, "%s: not a calendar day", c.field).T("error.profile.date", "field", c.field)
 			}
 		}
 		*c.destination = *c.v
 	}
 	if f.Purchase != "" && f.Warranty != "" && f.Warranty < f.Purchase {
-		return fault.Invalid("warranty", "La garantía no puede acabar antes de la compra").T("error.profile.warranty")
+		return fault.Invalid("warranty", "The warranty cannot end before the purchase").T("error.profile.warranty")
 	}
 	if n.Labels != nil {
 		if f.Labels, err = labels(*n.Labels); err != nil {
@@ -108,45 +108,45 @@ func (n NewToken) apply(f *Token) (err error) {
 	return err
 }
 
-// servicios: sin repetir (sin mirar mayúsculas), hasta 32.
+// services: no repeats (ignoring case), up to 32.
 func services(l []string) (r []string, err error) {
 	for _, s := range l {
 		if !service.MatchString(s) {
-			return nil, fault.Invalid("watchedServices", "Servicio: letras, cifras, espacio, punto, guion, guion bajo o @, hasta 64").T("error.profile.service")
+			return nil, fault.Invalid("watchedServices", "Service: letters, digits, space, dot, dash, underscore or @, up to 64").T("error.profile.service")
 		}
 		if !slices.ContainsFunc(r, func(o string) bool { return strings.EqualFold(o, s) }) {
 			r = append(r, s)
 		}
 	}
 	if len(r) > maxServices {
-		return nil, fault.Invalid("watchedServices", "Hasta %d servicios por equipo", maxServices).T("error.profile.services", "n", maxServices)
+		return nil, fault.Invalid("watchedServices", "Up to %d services per device", maxServices).T("error.profile.services", "n", maxServices)
 	}
 	return r, nil
 }
 
-// etiquetas limpias; de dos que solo cambian en mayúsculas queda la primera.
+// labels, cleaned; of two that differ only in case, the first one stays.
 func labels(l []string) (r []string, err error) {
 	for _, t := range l {
 		t = strings.Join(strings.FieldsFunc(t, func(c rune) bool { return c == ' ' }), " ")
 		if t == "" || !utf8.ValidString(t) || utf8.RuneCountInString(t) > labelLength || strings.IndexFunc(t, unicode.IsControl) >= 0 {
-			return nil, fault.Invalid("labels", "Etiqueta: hasta %d caracteres, sin caracteres de control", labelLength).T("error.profile.label", "n", labelLength)
+			return nil, fault.Invalid("labels", "Tag: up to %d characters, no control characters", labelLength).T("error.profile.label", "n", labelLength)
 		}
 		if !slices.ContainsFunc(r, func(o string) bool { return SameLabel(o, t) }) {
 			r = append(r, t)
 		}
 	}
 	if len(r) > maxLabels {
-		return nil, fault.Invalid("labels", "Hasta %d etiquetas por equipo", maxLabels).T("error.profile.labels", "n", maxLabels)
+		return nil, fault.Invalid("labels", "Up to %d tags per device", maxLabels).T("error.profile.labels", "n", maxLabels)
 	}
 	return r, nil
 }
 
-// MismaEtiqueta sin mirar mayúsculas.
+// SameLabel ignoring case.
 func SameLabel(a, b string) bool { return strings.ToLower(a) == strings.ToLower(b) }
 
 func documents(l []Document) (r []Document, err error) {
 	if len(l) > maxDocuments {
-		return nil, fault.Invalid("documents", "Hasta %d documentos por equipo", maxDocuments).T("error.profile.documents", "n", maxDocuments)
+		return nil, fault.Invalid("documents", "Up to %d documents per device", maxDocuments).T("error.profile.documents", "n", maxDocuments)
 	}
 	for _, d := range l {
 		d.Title, d.Value = strings.TrimSpace(d.Title), strings.TrimSpace(d.Value)
@@ -154,42 +154,42 @@ func documents(l []Document) (r []Document, err error) {
 			return t == "" || !utf8.ValidString(t) || utf8.RuneCountInString(t) > max || strings.IndexFunc(t, func(c rune) bool { return unicode.IsControl(c) && (c != '\n' || !jumps) }) >= 0
 		}
 		if bad(d.Title, titleLength, false) || bad(d.Value, valueLength, d.Type == "note") || d.Type != "note" && d.Type != "link" {
-			return nil, fault.Invalid("documents", "Documento inválido: título y enlace o nota").T("error.profile.document")
+			return nil, fault.Invalid("documents", "Invalid document: a title and a link or note").T("error.profile.document")
 		}
 		if d.Type == "link" && !validLink(d.Value) {
-			return nil, fault.Invalid("documents", "El enlace es https, o http si es de la red de la casa, sin usuario ni contraseña").T("error.profile.link")
+			return nil, fault.Invalid("documents", "The link must be https, or http if it is on the home network, without user or password").T("error.profile.link")
 		}
 		r = append(r, d)
 	}
 	return r, nil
 }
 
-// enlaceValido: https a donde sea; http solo a la LAN: una IP privada escrita normal, o un nombre sin punto, .local o .lan. El servidor nunca lo abre.
+// validLink: https to anywhere; http only to the LAN: a private IP written the normal way, or a name without a dot, .local or .lan. The server never opens it.
 func validLink(t string) bool {
 	if strings.ContainsAny(t, " \"'<>\\`") {
 		return false
 	}
 	u, err := url.Parse(t)
 	if err != nil || u.User != nil || u.Opaque != "" || u.Hostname() == "" || strings.ContainsAny(u.Host, "%") || strings.IndexFunc(u.Host, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
-		return false // también puntos de otros alfabetos (。) y códigos %: el navegador los vuelve otra cosa
+		return false // also dots from other alphabets (。) and % codes: the browser turns them into something else
 	}
 	h := strings.ToLower(u.Hostname())
 	switch u.Scheme {
 	case "https":
 		return true
 	case "http":
-		if a, err := netip.ParseAddr(h); err == nil { // solo la forma normal: 134744072, 0x08080808 o 010.8.8.8 no son IP aquí
+		if a, err := netip.ParseAddr(h); err == nil { // only the normal form: 134744072, 0x08080808 or 010.8.8.8 are not IPs here
 			return a.IsPrivate() || a.IsLinkLocalUnicast()
 		}
-		return label.MatchString(strings.TrimSuffix(strings.TrimSuffix(h, ".local"), ".lan")) // un solo nombre, sin puntos
+		return label.MatchString(strings.TrimSuffix(strings.TrimSuffix(h, ".local"), ".lan")) // a single name, without dots
 	}
 	return false
 }
 
-// etiqueta de un nombre: empieza con letra, así nunca es un número.
+// label of a name: it starts with a letter, so it is never a number.
 var label = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 
-// DiasDeGarantia que faltan en esa zona: 0 hoy es el último, negativo ya venció; nulo sin fecha.
+// WarrantyDays left in that time zone: 0 means today is the last day, negative means it has expired; nil without a date.
 func (f Token) WarrantyDays(now time.Time, z *time.Location) *int {
 	g, err := time.Parse(time.DateOnly, f.Warranty)
 	if err != nil {
@@ -200,7 +200,7 @@ func (f Token) WarrantyDays(now time.Time, z *time.Location) *int {
 	return &n
 }
 
-// guardarFicha de un equipo, en su misma transacción.
+// saveToken of a device, in its same transaction.
 func (c *change) saveToken(id string, f Token) error {
 	if reflect.ValueOf(f).IsZero() {
 		return c.exec("DELETE FROM settings WHERE key = ?", tokenKey+id)
@@ -212,13 +212,13 @@ func (c *change) saveToken(id string, f Token) error {
 	return c.exec("INSERT OR REPLACE INTO settings VALUES (?,?)", tokenKey+id, string(j))
 }
 
-// EscritoPor quién y cuándo.
+// WrittenBy says who and when.
 type WrittenBy struct {
 	Who  string
 	When time.Time
 }
 
-// Escrito dice quién puso lo que hoy está a mano en esos campos (de la ficha), según las revisiones que hay. Falta = vacío, o ya no se sabe.
+// Written says who set what is written by hand today in those fields (of the profile), according to the revisions there are. Missing = empty, or no longer known.
 func (v *Inventory) Written(ctx context.Context, e *Device, fields ...string) (map[string]WrittenBy, error) {
 	today, r := map[string]any{}, map[string]WrittenBy{}
 	j, err := json.Marshal(e)
@@ -236,10 +236,10 @@ func (v *Inventory) Written(ctx context.Context, e *Device, fields ...string) (m
 		if today[k] == nil {
 			continue
 		}
-		for _, x := range l { // de la más nueva: la primera en que apareció el valor de hoy
+		for _, x := range l { // newest first: the first one where today's value appeared
 			before, after := valueOf(x.Before, k), valueOf(x.After, k)
 			if !reflect.DeepEqual(after, today[k]) {
-				break // algo cambió sin revisión: no se sabe
+				break // something changed without a revision: nobody knows
 			}
 			if !reflect.DeepEqual(before, after) {
 				r[k] = WrittenBy{x.Who, x.When}

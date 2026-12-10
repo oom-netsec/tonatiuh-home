@@ -22,7 +22,7 @@ import (
 
 var local = netip.MustParseAddr("127.0.0.1")
 
-// mandar hace de switch: WRQ y bloques; repite cada bloque para probar duplicados.
+// send plays the switch: WRQ and blocks; it repeats every block to test duplicates.
 func send(t *testing.T, port int, name string, data []byte, duplicates bool) {
 	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -35,7 +35,7 @@ func send(t *testing.T, port int, name string, data []byte, duplicates bool) {
 	c.WriteToUDP(append([]byte{0, opWRQ}, name+"\x00octet\x00"...), a)
 	buf := make([]byte, 600)
 	for n := uint16(0); ; n++ {
-		for { // espera el acuse n
+		for { // wait for ack n
 			k, de, err := c.ReadFromUDP(buf)
 			if err != nil {
 				return
@@ -86,19 +86,19 @@ func TestTftp(t *testing.T) {
 		}
 	}
 	if _, err := receive(t, []byte("x"), "other", "127.0.0.1", 300*time.Millisecond); err == nil {
-		t.Fatal("aceptó otro nombre")
+		t.Fatal("accepted another name")
 	}
 	if _, err := receive(t, []byte("x"), "secret", "192.0.2.1", 300*time.Millisecond); err == nil {
-		t.Fatal("aceptó otra IP")
+		t.Fatal("accepted another IP")
 	}
-	if _, err := receive(t, make([]byte, maxConfig+1), "secret", "127.0.0.1", 20*time.Second); err == nil || !strings.Contains(err.Error(), "grande") {
+	if _, err := receive(t, make([]byte, maxConfig+1), "secret", "127.0.0.1", 20*time.Second); err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Fatal(err)
 	}
 }
 
 func TestCopyByServer(t *testing.T) {
 	b := newBench(t)
-	s, err := net.ListenPacket("udp4", "127.0.0.1:0") // un puerto libre para el receptor
+	s, err := net.ListenPacket("udp4", "127.0.0.1:0") // a free port for the receiver
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestCopyByServer(t *testing.T) {
 				if row["5"] != fakeagent.IP("127.0.0.1") || row["2"] != 1 {
 					t.Errorf("%v", row)
 				}
-				go send(t, port, row["6"].(string), []byte("hostname EJ "+map[any]string{3: "start", 4: "running"}[row["3"]]+"\nend\n"), false)
+				go send(t, port, row["6"].(string), []byte("hostname EJ "+map[any]string{3: "startup", 4: "running"}[row["3"]]+"\nend\n"), false)
 			}
 		}
 		return false, nil
@@ -134,13 +134,13 @@ func TestCopyByServer(t *testing.T) {
 			t.Fatal(string(d), err)
 		}
 		if w := b.ag.Writes(); w[len(w)-1].Value != 6 {
-			t.Fatal("la fila de la copia no se destruyó")
+			t.Fatal("the copy row was not destroyed")
 		}
 	}
-	if r := strings.Join(b.a.readItem.lines, " "); !strings.Contains(r, "running") || strings.Contains(r, "start") {
-		t.Error("para decidir vale lo que corre:", r)
+	if r := strings.Join(b.a.readItem.lines, " "); !strings.Contains(r, "running") || strings.Contains(r, "startup") {
+		t.Error("what runs is what counts for deciding:", r)
 	}
-	if err := cl.Request(ctx, "POST", "/config/otra", nil, nil); code(err) != 400 {
+	if err := cl.Request(ctx, "POST", "/config/other", nil, nil); code(err) != 400 {
 		t.Fatal(err)
 	}
 	if err := cl.Request(ctx, "POST", "/pin", orders.PIN{PIN: pin}, nil); err != nil {
@@ -169,18 +169,18 @@ func TestCopyByServer(t *testing.T) {
 	}
 }
 
-// Sin un TFTP propio al que llegue el switch, pedirle la copia la mandaría al receptor de otro: no se le escribe nada.
+// Without its own TFTP the switch can reach, asking for the copy would send it to someone else's receiver: nothing is written to it.
 func TestWithoutOwnTftpNotAsksNothing(t *testing.T) {
 	b := newBench(t)
 	c := &Copier{E: b.client, Switch: local, Listen: netip.MustParseAddrPort("127.0.0.1:6969"), Own: local}
 	n := len(b.ag.Writes())
 	for _, which := range []string{orders.Running, orders.Start} {
-		if _, err := c.Copy(ctx, which); fault.From(err) == nil || fault.From(err).Code != "no_tftp" || fault.From(err).Message != "Todavía no se puede leer lo que corre ahora: la app anterior usa el puerto de copias. Puedes comparar respaldos guardados." || fault.From(err).HTTP != 503 {
+		if _, err := c.Copy(ctx, which); fault.From(err) == nil || fault.From(err).Code != "no_tftp" || fault.From(err).Message != "The running configuration can't be read yet: the previous app is using the backup port. You can compare stored backups." || fault.From(err).HTTP != 503 {
 			t.Fatal(err)
 		}
 	}
 	if len(b.ag.Writes()) != n {
-		t.Fatal("se le escribió al switch")
+		t.Fatal("the switch was written to")
 	}
 	w := httptest.NewRecorder()
 	Server(b.a.guard, b.a, c, &Light{}, nil).ServeHTTP(w, httptest.NewRequest("GET", "/config", nil))
@@ -193,14 +193,14 @@ func TestWithoutOwnTftpNotAsksNothing(t *testing.T) {
 	if w.Code >= 300 {
 		t.Fatal(w.Code, w.Body)
 	}
-	c.Published, c.Listen = false, netip.MustParseAddrPort("0.0.0.0:69") // escucha él mismo en el 69
+	c.Published, c.Listen = false, netip.MustParseAddrPort("0.0.0.0:69") // it listens on 69 itself
 	if err := c.Ready(); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// Mutación tftp.go: durante la transferencia solo vale el DATA del mismo que mandó el WRQ. Lo recibido alimenta lo que corre en el
-// switch, con lo que se deciden los planes.
+// Mutation of tftp.go: during the transfer only DATA from whoever sent the WRQ counts. What is received feeds what runs on the
+// switch, which plans are decided with.
 func TestTftpOnlyOfThatStarted(t *testing.T) {
 	r, err := openReceiver(netip.AddrPortFrom(local, 0), local, "secret")
 	if err != nil {
@@ -216,27 +216,27 @@ func TestTftpOnlyOfThatStarted(t *testing.T) {
 			return
 		}
 		defer sw.Close()
-		other, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)}) // misma IP, otro puerto
+		other, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)}) // same IP, another port
 		if err != nil {
 			t.Error(err)
 			return
 		}
 		defer other.Close()
 		sw.SetDeadline(time.Now().Add(5 * time.Second))
-		sw.WriteToUDP(append([]byte{0, opWRQ}, "secreto\x00octet\x00"...), &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: r.con.LocalAddr().(*net.UDPAddr).Port})
+		sw.WriteToUDP(append([]byte{0, opWRQ}, "secret\x00octet\x00"...), &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: r.con.LocalAddr().(*net.UDPAddr).Port})
 		buf := make([]byte, 600)
-		_, a, err := sw.ReadFromUDP(buf) // ACK 0, desde el puerto de la transferencia
+		_, a, err := sw.ReadFromUDP(buf) // ACK 0, from the transfer port
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		other.WriteToUDP(append([]byte{0, opDATA, 0, 1}, "metido"...), a)
+		other.WriteToUDP(append([]byte{0, opDATA, 0, 1}, "injected"...), a)
 		time.Sleep(200 * time.Millisecond)
-		sw.WriteToUDP(append([]byte{0, opDATA, 0, 1}, "bueno"...), a)
+		sw.WriteToUDP(append([]byte{0, opDATA, 0, 1}, "good"...), a)
 		sw.ReadFromUDP(buf)
 	}()
 	d, err := r.wait(c)
-	if err != nil || string(d) != "bueno" || r.ignored != 1 { // audit 0.3: what is ignored is counted
+	if err != nil || string(d) != "good" || r.ignored != 1 { // audit 0.3: what is ignored is counted
 		t.Fatalf("%q %v %d", d, err, r.ignored)
 	}
 }

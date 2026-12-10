@@ -16,10 +16,10 @@ import (
 
 const (
 	everyVersion = 6 * time.Hour
-	otherVersion = time.Hour // si no se pudo
+	otherVersion = time.Hour // if it couldn't be read
 	versionLimit = 8 * time.Second
 	descrSysOid  = ".1.3.6.1.2.1.1.1"
-	classOid     = ".1.3.6.1.2.1.47.1.1.1.1.5" // 3 = chasis
+	classOid     = ".1.3.6.1.2.1.47.1.1.1.1.5" // 3 = chassis
 	serialOid    = ".1.3.6.1.2.1.47.1.1.1.1.11"
 	modelOid     = ".1.3.6.1.2.1.47.1.1.1.1.13"
 	chassisClass = 3
@@ -30,7 +30,7 @@ var (
 	osShape = regexp.MustCompile(`^[A-Za-z][\w .()\[\]/-]{1,60}$`)
 )
 
-// deDescr saca sistema y versión de lo que dicen los Cisco de sí mismos; vacíos si no se reconoce.
+// fromDescr takes the system and version from what Ciscos say about themselves; empty if not recognized.
 func fromDescr(t string) (so, version string) {
 	t, _, _ = strings.Cut(strings.TrimSpace(strings.ReplaceAll(t, "\r", "")), "\n")
 	if so, _, _ = strings.Cut(t, ","); !osShape.MatchString(so) {
@@ -42,14 +42,14 @@ func fromDescr(t string) (so, version string) {
 	return reading.FromDevice(so), version
 }
 
-// cuando toca leer la versión: cada 6 h, o en una hora si no se pudo.
+// versionTurn says when the version is due: every 6 h, or in an hour if it couldn't be read.
 type versionTurn struct {
 	touches time.Time
 	l       []reading.Version
 }
 
 func (t *versionTurn) watch(ctx context.Context, now time.Time, read func(context.Context) []reading.Version) []reading.Version {
-	if now.Before(t.touches) && t.touches.Sub(now) <= everyVersion { // la hora pudo regresar
+	if now.Before(t.touches) && t.touches.Sub(now) <= everyVersion { // the clock may have gone back
 		return t.l
 	}
 	ctx, end := context.WithTimeout(ctx, versionLimit)
@@ -63,7 +63,7 @@ func (t *versionTurn) watch(ctx context.Context, now time.Time, read func(contex
 	return l
 }
 
-// version por SNMP. Cada dato que la vista no deje ver queda vacío; nada de esto tumba la lectura del switch.
+// version over SNMP. Each datum the view doesn't show stays empty; none of this brings down the switch reading.
 func (s *Switch) version(ctx context.Context) []reading.Version {
 	v := reading.Version{IP: s.Host, Source: reading.BySNMP, Read: s.now().UTC()}
 	if t, err := s.l.Table(ctx, descrSysOid); err == nil && len(t) == 1 {
@@ -78,7 +78,7 @@ func (s *Switch) version(ctx context.Context) []reading.Version {
 				chassis = append(chassis, k)
 			}
 		}
-		if len(chassis) == 1 { // con varios (una pila) no se sabe cuál es «la» serie
+		if len(chassis) == 1 { // with several (a stack) it's not known which is «the» serial
 			de := func(oid string) string {
 				t, err := s.l.Table(ctx, oid)
 				if err != nil {
@@ -86,13 +86,13 @@ func (s *Switch) version(ctx context.Context) []reading.Version {
 				}
 				return reading.FromDevice(t[chassis[0]].Text)
 			}
-			v.Serial, v.Model = de(serialOid), de(modelOid) // la versión, solo de sysDescr: de ENTITY se escribe distinto y sería un cambio que no pasó
+			v.Serial, v.Model = de(serialOid), de(modelOid) // the version only from sysDescr: ENTITY writes it differently and it would be a change that didn't happen
 		}
 	}
 	return []reading.Version{v}
 }
 
-// Dónde está la versión en el EWC: lo suyo y lo de cada AP, en consultas aparte. Los campos no se han visto en el equipo del dueño: lo que no venga queda vacío.
+// versionQueries: where the version is in the EWC: its own and each AP's, in separate queries. The fields haven't been seen on the owner's device: what doesn't come stays empty.
 var versionQueries = map[string][2]string{
 	"system": {"Cisco-IOS-XE-device-hardware-oper:device-hardware-data/device-hardware/device-system-data", "software-version"},
 	"aps":    {"Cisco-IOS-XE-wireless-access-point-oper:access-point-oper-data/capwap-data", "wtp-mac;ip-addr;device-detail/wtp-version;device-detail/static-info/board-data;device-detail/static-info/ap-models/model"},

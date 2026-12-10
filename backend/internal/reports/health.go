@@ -15,22 +15,22 @@ import (
 )
 
 const (
-	minOutages     = 2    // en 7 días: una sola puede ser alguien que desconectó el cable
-	discardsPerMin = 1000 // en 24 h
-	maxChannelUse  = 50   // % promedio en 24 h
-	badSignal      = -75  // dBm promedio en 24 h
+	minOutages     = 2    // in 7 days: a single one may be someone unplugging the cable
+	discardsPerMin = 1000 // in 24 h
+	maxChannelUse  = 50   // % average over 24 h
+	badSignal      = -75  // dBm average over 24 h
 	minConnected   = 30 * 60
-	fixedJumps     = 3 // en 24 h: un equipo que no se mueve
+	fixedJumps     = 3 // in 24 h: a device that does not move
 	otherJumps     = 15
 	reconnections  = 10
 )
 
-// PatronDominio es lo que se busca en el syslog para explicar una radio apagada.
+// DomainPattern is what is searched for in the syslog to explain a radio that is off.
 const DomainPattern = "regulatory domain"
 
 var domain = regexp.MustCompile(`AP: (\S+) : country code \((\w+)\) and regulatory domain \((\S+)\) mismatch`)
 
-// Hallazgo de salud.
+// Finding is a health finding.
 type Finding struct {
 	Level, Rule, Object string
 	Device, Port        *string
@@ -42,24 +42,24 @@ var portShape = regexp.MustCompile(`^Gi\d+/\d+$`)
 
 var order = map[string]int{"problem": 0, "review": 1, "info": 2}
 
-// Motivo de una radio apagada.
+// Reason is why a radio is off.
 type Reason struct {
 	Said string
 	Text texts.Text
 }
 
-// MotivosApagado: radio apagada por dominio regulatorio, por MAC de radio sin separadores.
+// OffReasons returns radios turned off for their regulatory domain, by radio MAC without separators.
 func OffReasons(messages []syslogd.Message) map[string]Reason {
 	r := map[string]Reason{}
 	for _, m := range messages {
 		if x := domain.FindStringSubmatch(m.Text); x != nil {
-			r[strings.ReplaceAll(x[1], ".", "")] = Reason{fmt.Sprintf("país %s y dominio regulatorio (%s) del AP no coinciden", x[2], x[3]), texts.T("radio.domain", "country", x[2], "domain", x[3])}
+			r[strings.ReplaceAll(x[1], ".", "")] = Reason{fmt.Sprintf("the AP's country (%s) and regulatory domain (%s) don't match", x[2], x[3]), texts.T("radio.domain", "country", x[2], "domain", x[3])}
 		}
 	}
 	return r
 }
 
-// Salud: reglas simples sobre lo que ya se guarda. Los problemas primero.
+// Health applies simple rules to what is already stored. Problems first.
 func (b Base) Health(ctx context.Context, ports []reading.Port, aps []reading.AP, clients []reading.Client, messages []syslogd.Message) ([]Finding, error) {
 	r := []Finding{}
 	records := func(level, rule, object string, device *string, what, review string, tq, tr texts.Text) {
@@ -72,20 +72,20 @@ func (b Base) Health(ctx context.Context, ports []reading.Port, aps []reading.AP
 	for _, p := range ports {
 		if p.State == "up" {
 			if p.Mbps > 0 && p.Mbps < 1000 {
-				records("review", "slow_port", p.Port, nil, fmt.Sprintf("Enlazó a %d Mb/s en un puerto de 1 Gb/s", p.Mbps), "El cable (los 4 pares), los conectores, o si el equipo solo da esa velocidad", texts.T("finding.slow_port.what", "mbps", p.Mbps), texts.T("finding.slow_port.review"))
+				records("review", "slow_port", p.Port, nil, fmt.Sprintf("Linked at %d Mb/s on a 1 Gb/s port", p.Mbps), "The cable (all 4 pairs), the connectors, or whether the device tops out at that speed", texts.T("finding.slow_port.what", "mbps", p.Mbps), texts.T("finding.slow_port.review"))
 			}
 			if p.Duplex == "half" {
-				records("problem", "half_duplex", p.Port, nil, "Trabaja en half duplex", "Velocidad y duplex en auto en los dos lados", texts.T("finding.half_duplex.what"), texts.T("finding.half_duplex.review"))
+				records("problem", "half_duplex", p.Port, nil, "Running in half duplex", "Set speed and duplex to auto on both ends", texts.T("finding.half_duplex.what"), texts.T("finding.half_duplex.review"))
 			}
 		}
-		if p.PoE != nil && (p.PoE.State == "failure" || p.PoE.State == "otra falla") {
-			records("problem", "poe_failure", p.Port, nil, "El switch marca falla de PoE", "El cable y el equipo que alimenta", texts.T("finding.poe_failure.what"), texts.T("finding.poe_failure.review"))
+		if p.PoE != nil && (p.PoE.State == "failure" || p.PoE.State == "other_fault") {
+			records("problem", "poe_failure", p.Port, nil, "The switch reports a PoE fault", "The cable and the device it powers", texts.T("finding.poe_failure.what"), texts.T("finding.poe_failure.review"))
 		}
 	}
 	day := b.now() - series.Day
-	if t := b.S.MACsLimit(); t > day { //: el detector de equipos nuevos sigue, pero va desalojando
-		records("review", "mac_limit", "Switch", nil, fmt.Sprintf("Se llegó al tope de %d MACs seguidas: entran las nuevas y salen las vistas hace más tiempo", series.MaxMACs),
-			"Una inundación de MACs en un puerto de orilla, o un equipo que cambia de MAC sin parar", texts.T("finding.mac_limit.what", "n", series.MaxMACs), texts.T("finding.mac_limit.review"))
+	if t := b.S.MACsLimit(); t > day { // the new-device detector keeps working, but evicts old entries
+		records("review", "mac_limit", "Switch", nil, fmt.Sprintf("Reached the limit of %d tracked MACs: new ones come in and the ones seen longest ago drop out", series.MaxMACs),
+			"A MAC flood on an edge port, or a device that keeps changing its MAC", texts.T("finding.mac_limit.what", "n", series.MaxMACs), texts.T("finding.mac_limit.review"))
 	}
 	sums, err := b.S.PortsSum(ctx, day, b.now()+1)
 	if err != nil {
@@ -94,10 +94,10 @@ func (b Base) Health(ctx context.Context, ports []reading.Port, aps []reading.AP
 	slices.SortFunc(sums, func(x, y series.PortSum) int { return strings.Compare(x.Port, y.Port) })
 	for _, x := range sums {
 		if x.Errors > 0 {
-			records("problem", "errors", x.Port, nil, fmt.Sprintf("%d errores de entrada en 24 h", x.Errors), "Cable o conector; interferencia", texts.T("finding.errors.what", "n", x.Errors), texts.T("finding.errors.review"))
+			records("problem", "errors", x.Port, nil, fmt.Sprintf("%d input errors in 24 h", x.Errors), "Cable or connector; interference", texts.T("finding.errors.what", "n", x.Errors), texts.T("finding.errors.review"))
 		}
 		if x.Discards >= discardsPerMin {
-			records("review", "discards", x.Port, nil, fmt.Sprintf("%d paquetes descartados al salir en 24 h", x.Discards), "Ráfagas hacia un equipo más lento que la red", texts.T("finding.discards.what", "n", x.Discards), texts.T("finding.discards.review"))
+			records("review", "discards", x.Port, nil, fmt.Sprintf("%d output drops in 24 h", x.Discards), "Bursts toward a device slower than the network", texts.T("finding.discards.what", "n", x.Discards), texts.T("finding.discards.review"))
 		}
 	}
 	if err := b.outagesHealth(ctx, records); err != nil {
@@ -131,7 +131,7 @@ func (b Base) outagesHealth(ctx context.Context, records recorder) error {
 	slices.Sort(ports)
 	for _, p := range ports {
 		if n[p] >= minOutages {
-			records("problem", "outages", p, nil, fmt.Sprintf("Se cayó %d veces en 7 días", n[p]), "Cable flojo, o el equipo del otro lado se reinicia o pierde luz", texts.T("finding.outages.what", "n", n[p]), texts.T("finding.outages.review"))
+			records("problem", "outages", p, nil, fmt.Sprintf("Went down %d times in 7 days", n[p]), "A loose cable, or the device at the other end is restarting or losing power", texts.T("finding.outages.what", "n", n[p]), texts.T("finding.outages.review"))
 		}
 	}
 	return nil
@@ -157,9 +157,9 @@ func (b Base) radiosHealth(ctx context.Context, aps []reading.AP, reasons map[st
 			device := idOf(b.Inv.FromAP(a.Name))
 			switch {
 			case !rad.On && hasReason:
-				records("review", "radio_off", object, device, "La radio está apagada y el EWC avisó: "+reason.Said, "El AP es de otro dominio: ver si su código de país aplica; si no, hace falta otro modelo", texts.T("finding.radio_off.reason_what", "reason", reason.Text), texts.T("finding.radio_off.reason_review"))
+				records("review", "radio_off", object, device, "The radio is off, and the EWC reported: "+reason.Said, "The AP is from another regulatory domain: check whether its country code applies; if not, a different model is needed", texts.T("finding.radio_off.reason_what", "reason", reason.Text), texts.T("finding.radio_off.reason_review"))
 			case !rad.On:
-				records("review", "radio_off", object, device, "La radio está apagada", "Si la apagaste a propósito; si no, el estado del radio en el EWC", texts.T("finding.radio_off.what"), texts.T("finding.radio_off.review"))
+				records("review", "radio_off", object, device, "The radio is off", "Whether you turned it off on purpose; if not, the radio's status in the EWC", texts.T("finding.radio_off.what"), texts.T("finding.radio_off.review"))
 			case there && v >= maxChannelUse:
 				est, channel := "?", "?"
 				if rad.Stations != nil {
@@ -173,7 +173,7 @@ func (b Base) radiosHealth(ctx context.Context, aps []reading.AP, reasons map[st
 				if rad.Channel != nil && rad.Stations != nil {
 					tq = texts.T("finding.channel_full.what", "channel", *rad.Channel, "pct", pct, "n", *rad.Stations)
 				}
-				records("review", "channel_full", object, device, fmt.Sprintf("El canal %s está ocupado %.0f %% (promedio de 24 h), con %s equipos ahora", channel, v, est), "Vecinos o aparatos en ese canal; probar otro", tq, texts.T("finding.channel_full.review"))
+				records("review", "channel_full", object, device, fmt.Sprintf("Channel %s is %.0f %% busy (24 h average), with %s devices on it now", channel, v, est), "Neighbors or devices on that channel; try another one", tq, texts.T("finding.channel_full.review"))
 			}
 		}
 	}
@@ -188,7 +188,7 @@ func (b Base) clientsHealth(ctx context.Context, clients []reading.Client, recor
 	}
 	for _, c := range clients {
 		if c.KnownBand() == "2.4 GHz" && other[c.MAC] {
-			records("info", "stuck_24", c.MAC, de(c.MAC), fmt.Sprintf("Está en 2.4 GHz (SSID %s) y esta semana usó una banda más rápida", c.SSID), "A qué red se conecta solo", texts.T("finding.stuck_24.what", "ssid", c.SSID), texts.T("finding.stuck_24.review"))
+			records("info", "stuck_24", c.MAC, de(c.MAC), fmt.Sprintf("On 2.4 GHz (SSID %s), though it used a faster band this week", c.SSID), "Which network it joins on its own", texts.T("finding.stuck_24.what", "ssid", c.SSID), texts.T("finding.stuck_24.review"))
 		}
 	}
 	signals, err := b.S.Signals(ctx, b.now()-series.Day)
@@ -197,7 +197,7 @@ func (b Base) clientsHealth(ctx context.Context, clients []reading.Client, recor
 	}
 	for _, x := range signals {
 		if x.Seconds >= minConnected && x.Avg < badSignal {
-			records("review", "bad_signal", x.MAC, de(x.MAC), fmt.Sprintf("Señal promedio de %.0f dBm en 24 h", math.RoundToEven(x.Avg)), "Su lugar o la cobertura del AP más cercano", texts.T("finding.bad_signal.what", "dbm", int(math.RoundToEven(x.Avg))), texts.T("finding.bad_signal.review"))
+			records("review", "bad_signal", x.MAC, de(x.MAC), fmt.Sprintf("Average signal of %.0f dBm over 24 h", math.RoundToEven(x.Avg)), "Where it sits, or the nearest AP's coverage", texts.T("finding.bad_signal.what", "dbm", int(math.RoundToEven(x.Avg))), texts.T("finding.bad_signal.review"))
 		}
 	}
 	ev, err := b.S.Events(ctx, series.EventsFilter{Since: b.now() - series.Day, Types: []string{"roaming", "disconnected"}})
@@ -221,17 +221,17 @@ func (b Base) clientsHealth(ctx context.Context, clients []reading.Client, recor
 	for _, m := range macs {
 		limit, suffix := otherJumps, ""
 		if fixed[m] != nil {
-			limit, suffix = fixedJumps, " y es un equipo fijo"
+			limit, suffix = fixedJumps, ", and it's a fixed device"
 		}
 		tq := texts.T("finding.hops.what", "n", jumps[m])
 		if suffix != "" {
 			tq = texts.T("finding.hops.fixed_what", "n", jumps[m])
 		}
 		if jumps[m] >= limit {
-			records("review", "hops", m, de(m), fmt.Sprintf("Cambió de AP %d veces en 24 h%s", jumps[m], suffix), "Está a media distancia entre dos APs", tq, texts.T("finding.hops.review"))
+			records("review", "hops", m, de(m), fmt.Sprintf("Roamed between APs %d times in 24 h%s", jumps[m], suffix), "It's halfway between two APs", tq, texts.T("finding.hops.review"))
 		}
 		if exits[m] >= reconnections {
-			records("review", "reconnections", m, de(m), fmt.Sprintf("Se desconectó %d veces en 24 h", exits[m]), "Ahorro de energía del equipo (normal en algunos) o falla de Wi-Fi", texts.T("finding.reconnections.what", "n", exits[m]), texts.T("finding.reconnections.review"))
+			records("review", "reconnections", m, de(m), fmt.Sprintf("Disconnected %d times in 24 h", exits[m]), "The device's power saving (normal for some) or a Wi-Fi problem", texts.T("finding.reconnections.what", "n", exits[m]), texts.T("finding.reconnections.review"))
 		}
 	}
 	return nil

@@ -1,17 +1,18 @@
 #!/bin/bash
-# verde.sh: lo de Backend de punta a punta, sin red. Sale 0 solo si todo pasa.
-#   contrato (reglas y generadores), lo mismo que la CI (release/ci/backend.sh, sin govulncheck, que necesita red) y el guardián del árbol.
+# green.sh: Backend end to end, offline. Exits 0 only if everything passes:
+#   the contract (rules and generators), the same as CI (release/ci/backend.sh, without govulncheck, which needs the network) and the
+#   guardian over the tree.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 source ../release/entorno.sh
-export GOPROXY="file://$GOMODCACHE/cache/download" GOSUMDB=off # sin red: los módulos salen de la caché del producto
-paso() { printf '\n== %s\n' "$1"; }
-paso "contrato"
+export GOPROXY="file://$GOMODCACHE/cache/download" GOSUMDB=off # offline: modules come from the product's cache
+step() { printf '\n== %s\n' "$1"; }
+step "contract"
 (cd ../release/contrato && node --test 2>&1 | tail -n 9 && bash generar.sh)
-paso "lo de la CI: gofmt, módulos, vet, test (-race; la integración sin caché), arm64 y lo generado al día"
-TONATIUH_SIN_RED=1 ../release/ci/backend.sh
-paso "guardián"
-arbol=$(mktemp -d); trap 'rm -rf "${arbol:?}"' EXIT # lo que va al repo (sin lo ignorado, como node_modules)
-(cd .. && git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$arbol")
-../release/guardian/guardian.sh ${TONATIUH_LISTA_NEGRA:+--lista-negra "$TONATIUH_LISTA_NEGRA"} --arbol "$arbol"
-printf '\nverde\n'
+step "what CI runs: gofmt, modules, vet, tests (-race; integration without cache), arm64 and generated code up to date"
+TONATIUH_SIN_RED=1 TONATIUH_OFFLINE=1 ../release/ci/backend.sh
+step "guardian"
+tree=$(mktemp -d); trap 'rm -rf "${tree:?}"' EXIT # what goes into the repo (without what is ignored, like node_modules)
+(cd .. && git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$tree")
+../release/guardian/guardian.sh ${TONATIUH_LISTA_NEGRA:+--lista-negra "$TONATIUH_LISTA_NEGRA"} --arbol "$tree"
+printf '\ngreen\n'

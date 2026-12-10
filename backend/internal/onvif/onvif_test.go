@@ -21,7 +21,7 @@ import (
 
 var ctx = context.Background()
 
-// El cliente solo sabe las operaciones de contrato/camaras.yaml: ninguna escribe.
+// The client only knows the operations in contract/cameras.yaml: none writes.
 func TestOnlyOfList(t *testing.T) {
 	d, err := os.ReadFile("../../../contract/cameras.yaml")
 	if err != nil {
@@ -46,10 +46,10 @@ func client(cam *fakeonvif.Camera, password string) *Client {
 
 func allowed(t *testing.T, cam *fakeonvif.Camera) {
 	t.Helper()
-	all := slices.Concat(Operations["device"], Operations["medium"])
+	all := slices.Concat(Operations["device"], Operations["media"])
 	for _, o := range cam.Requested() {
 		if !slices.Contains(all, o) {
-			t.Error("pidió", o)
+			t.Error("asked for", o)
 		}
 	}
 }
@@ -67,7 +67,7 @@ func TestReadACamera(t *testing.T) {
 		t.Fatal(l, err)
 	}
 	if p, ok := Choose(l, nil); !ok || p.Token != "p2" {
-		t.Error("sin pedirlo, el de menor resolución:", p)
+		t.Error("without a request, the lowest resolution:", p)
 	}
 	one := "p1"
 	if p, ok := Choose(l, &one); !ok || p.Token != "p1" {
@@ -75,7 +75,7 @@ func TestReadACamera(t *testing.T) {
 	}
 	other := "p9"
 	if _, ok := Choose(l, &other); ok {
-		t.Error("uno que no existe no se elige")
+		t.Error("one that does not exist is not chosen")
 	}
 	u, err := c.URI(ctx, "p2")
 	if err != nil || u != "rtsp://127.0.0.1:554/p2" {
@@ -91,7 +91,7 @@ func TestBadPassword(t *testing.T) {
 	}
 }
 
-// La URL de video tiene que ser exactamente la IP del equipo, por rtsp o rtsps; el servicio de medios, también en esa IP.
+// The video URL must be exactly the device's IP, over rtsp or rtsps; the media service, on that IP too.
 func TestSameOnlyAddress(t *testing.T) {
 	for _, u := range []string{"rtsp://192.0.2.99:554/x", "http://127.0.0.1/x", "rtsp://usuario:clave@127.0.0.1:554/x", "rtsp://127.0.0.1.ejemplo:554/x", "rtsp:///x", "x"} {
 		cam := fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "c", URI: func(string, string) string { return u }})
@@ -107,16 +107,16 @@ func TestSameOnlyAddress(t *testing.T) {
 	if _, err := client(cam, "c").Profiles(ctx); !errors.Is(err, ErrOtherAddress) {
 		t.Error(err)
 	}
-	// otra IP con el mismo puerto de la cámara: lo frena la IP, no el puerto (mutación onvif.go)
+	// another IP with the camera's same port: the IP stops it, not the port (onvif.go mutation)
 	cam = fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "c"})
 	_, p, _ := strings.Cut(cam.Dir(), ":")
 	cam.Medium = "http://192.0.2.99:" + p + "/onvif/media_service"
 	if _, err := client(cam, "c").Profiles(ctx); !errors.Is(err, ErrOtherAddress) {
-		t.Error("otra IP, mismo puerto:", err)
+		t.Error("another IP, same port:", err)
 	}
 }
 
-// El servicio de medios y la URL de video, solo en los puertos permitidos (los del flujo o la lista); sin fragmento.
+// The media service and the video URL, only on the allowed ports (the stream's or the list's); no fragment.
 func TestOnlyAllowedPorts(t *testing.T) {
 	uri := func(u string) func(string, string) string {
 		return func(h, _ string) string { return strings.ReplaceAll(u, "{h}", h) }
@@ -131,9 +131,9 @@ func TestOnlyAllowedPorts(t *testing.T) {
 	c := client(cam, "c")
 	c.Ports = []int{8554}
 	if u, err := c.URI(ctx, "p"); err != nil || u != "rtsp://127.0.0.1:8554/x" {
-		t.Error("el que está en la lista sí:", u, err)
+		t.Error("the one in the list is allowed:", u, err)
 	}
-	cam = fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "c", Medium: "http://127.0.0.1:1/onvif/media_service"}) // la misma IP, otro puerto
+	cam = fakeonvif.New(t, &fakeonvif.Camera{User: "viewer", Password: "c", Medium: "http://127.0.0.1:1/onvif/media_service"}) // same IP, another port
 	if _, err := client(cam, "c").Profiles(ctx); !errors.Is(err, ErrOtherAddress) {
 		t.Error(err)
 	}

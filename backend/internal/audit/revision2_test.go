@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 7. Nada de «cumple» sin saberlo: no cumple, o no se sabe.
+// 7. No «passes» without knowing it: fails, or unknown.
 func TestFakeWithoutPasses(t *testing.T) {
 	removes := func(q string) string { return strings.Replace(good, q+"\n", "", 1) }
 	set := func(q, p string) string {
@@ -15,7 +15,7 @@ func TestFakeWithoutPasses(t *testing.T) {
 		return strings.Replace(good, q+"\n", p+"\n", 1)
 	}
 	more := func(p string) string { return set("ntp server 192.0.2.1", "ntp server 192.0.2.1\n"+p) }
-	const no, doubt = "no cumple", "no se sabe"
+	const no, doubt = "fails", "unknown"
 	for i, c := range []struct{ id, cfg, want string }{
 		{id: "S1", cfg: more("snmp-server host 192.0.2.5 version 2c secreta"), want: no},
 		{id: "S1", cfg: more("snmp-server host 192.0.2.5 secreta"), want: no},
@@ -52,33 +52,33 @@ func TestFakeWithoutPasses(t *testing.T) {
 		{id: "S22", cfg: set("logging host 192.0.2.61", "logging host 192.0.2.61 discriminator D"), want: doubt},
 	} {
 		x := review(t, c.cfg, ports)[c.id]
-		has := "cumple"
+		has := "passes"
 		if len(x.Findings) > 0 {
 			has = no
 		} else if x.Reason != "" {
 			has = doubt
 		}
 		if has != c.want {
-			t.Errorf("%d %s: %s, se esperaba %s", i, c.id, has, c.want)
+			t.Errorf("%d %s: %s, expected %s", i, c.id, has, c.want)
 		}
 	}
-	// sin saber cuál es el servidor no se afirma que los mensajes le llegan
+	// without knowing which is the server, it is not claimed that messages reach it
 	l := strings.Split(good, "\n")
 	for _, x := range Review(Data{Lines: l, Capped: l, Ports: ports, Protected: protected}) {
 		if x.ID == "S22" && x.Reason == "" {
-			t.Error("S22 sin el servidor")
+			t.Error("S22 without the server")
 		}
 	}
-	// de un puerto del que no se sabe nada no se afirma nada
+	// nothing is claimed about a port nothing is known of
 	r := review(t, good, map[string]Port{})
 	for _, id := range []string{"S16", "S17", "S19", "S20"} {
 		if r[id].Reason == "" {
-			t.Error(id, "sin foto del puerto")
+			t.Error(id, "without a snapshot of the port")
 		}
 	}
 }
 
-// Lo que dice un aviso no es configuración.
+// What a banner says is not configuration.
 func TestWarningNotIsConfiguration(t *testing.T) {
 	cfg := strings.Replace(good, "line con 0\n", "banner motd ^C\nsnmp-server community x RO\nline vty 0 4\n transport input telnet\n^C\nline con 0\n", 1)
 	for id, x := range review(t, cfg, ports) {
@@ -87,7 +87,7 @@ func TestWarningNotIsConfiguration(t *testing.T) {
 		}
 	}
 	if x := review(t, strings.Replace(good, "line con 0\n", "banner motd #hola#\nsnmp-server community x RO\nline con 0\n", 1), ports)["S1"]; len(x.Findings) != 1 {
-		t.Error("un aviso de un renglón se comió lo demás")
+		t.Error("a one-line banner swallowed the rest")
 	}
 }
 

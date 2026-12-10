@@ -1,4 +1,4 @@
-// Package ordenes es el vocabulario entre el núcleo y el ejecutor.
+// Package orders is the vocabulary between the core and the executor.
 package orders
 
 import (
@@ -9,29 +9,29 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Acciones es la lista cerrada (contrato/acciones.yaml).
+// Actions is the closed list (contract/actions.yaml).
 var Actions = []string{"off", "on", "bounce", "description", "vlan", "poe_off", "poe_on", "poe_restart", "cable_test", "save"}
 
-// Nombres con que la interfaz llama a cada una, en español.
-var names = map[string]string{"off": "Apagar", "on": "Prender", "bounce": "Reiniciar enlace", "description": "Descripción", "vlan": "VLAN", "poe_off": "Cortar PoE", "poe_on": "Dar PoE", "poe_restart": "Reiniciar PoE", "cable_test": "Probar cable", "save": "Guardar en el switch"}
+// names the interface gives each one, in English.
+var names = map[string]string{"off": "Shut down", "on": "Bring up", "bounce": "Bounce link", "description": "Description", "vlan": "VLAN", "poe_off": "Cut PoE", "poe_on": "Restore PoE", "poe_restart": "Power-cycle PoE", "cable_test": "Test cable", "save": "Save to the switch"}
 
-// Nombre de una acción para una persona.
+// Name of an action, for a person.
 func Name(action string) string { return cmp.Or(names[action], action) }
 
-// PIN pide verificar el PIN para algo que no es una acción de red.
+// PIN asks to check the PIN for something that is not a network action.
 type PIN struct {
 	PIN    string `json:"pin"`
 	Origin string `json:"origin"`
 }
 
-// Luz de la impresora 3D.
+// Light of the 3D printer.
 type Light struct {
 	On bool `json:"on"`
 }
 
-// Accion que se pide ejecutar. ID lo pone el núcleo.
+// Action asked to run. The core sets ID.
 type Action struct {
-	Switch    string  `json:"switch,omitempty"` // clave, si no es el principal
+	Switch    string  `json:"switch,omitempty"` // key, if not the main one
 	ID        string  `json:"id"`
 	Action    string  `json:"action"`
 	Port      *string `json:"port"`
@@ -41,16 +41,16 @@ type Action struct {
 	Confirmed bool    `json:"confirmed"`
 }
 
-// Fases de una acción.
+// Phases of an action.
 const (
 	InProgress = "in_progress"
 	Done       = "done"
 	Failed     = "failed"
 )
 
-// Estado de una acción aceptada.
+// State of an accepted action.
 type State struct {
-	Switch string      `json:"switch,omitempty"` // clave, si no es el principal
+	Switch string      `json:"switch,omitempty"` // key, if not the main one
 	ID     string      `json:"id"`
 	Action string      `json:"action"`
 	Port   *string     `json:"port"`
@@ -60,16 +60,16 @@ type State struct {
 	Detail string      `json:"detail"`
 	Start  time.Time   `json:"start"`
 	End    *time.Time  `json:"end"`
-	Texts  texts.Texts `json:"texts,omitempty"`     // lo mismo por clave; no se guarda con la acción
-	LastsS int         `json:"durationS,omitempty"` // lo que suele tardar como mucho
-	Step   string      `json:"step,omitempty"`      // en qué va, mientras corre
-	Raw    string      `json:"raw,omitempty"`       // lo que dijo el aparato, con sus direcciones: solo para la bitácora
-	Who    string      `json:"who,omitempty"`       // lo pone el núcleo
-	// el cambio programado que la pidió; lo pone el núcleo
+	Texts  texts.Texts `json:"texts,omitempty"`     // the same, by text key; not stored with the action
+	LastsS int         `json:"durationS,omitempty"` // how long it usually takes at most
+	Step   string      `json:"step,omitempty"`      // where it is, while it runs
+	Raw    string      `json:"raw,omitempty"`       // what the device said, with its addresses: for the audit log only
+	Who    string      `json:"who,omitempty"`       // set by the core
+	// the scheduled change that asked for it; set by the core
 	Scheduled string `json:"scheduledChange,omitempty"`
 }
 
-// Disponible dice qué se puede hacer en un puerto (nulo = el switch entero).
+// Available says what can be done on a port (nil = the whole switch).
 type Available struct {
 	Port          *string         `json:"port"`
 	Actions       []string        `json:"actions"`
@@ -77,12 +77,12 @@ type Available struct {
 	NotReason     *string         `json:"whyNot"`
 	Limited       []Limited       `json:"limited"`
 	NotApplicable []NotApplicable `json:"notApplicable"`
-	// lo que se puede programar, y si nada, por qué
+	// what can be scheduled, and if nothing, why
 	Schedulable    []string `json:"schedulable"`
 	NotSchedulable *string  `json:"notSchedulable"`
 }
 
-// Limitada: la vista SNMP del switch no la deja (rechazada), o no se sabe (sin_comprobar).
+// Limited: the switch's SNMP view does not allow it (rejected), or it is unknown (unchecked).
 type Limited struct {
 	Action string      `json:"action"`
 	State  string      `json:"state"`
@@ -90,34 +90,34 @@ type Limited struct {
 	Texts  texts.Texts `json:"texts"`
 }
 
-// NoAplica: por qué no se ofrece.
+// NotApplicable: why it is not offered.
 type NotApplicable struct {
 	Action string      `json:"action"`
 	Reason string      `json:"reason"`
 	Texts  texts.Texts `json:"texts"`
 }
 
-// Protegido es la regla de un puerto.
-// SinProtegidos: el motivo de otro switch al que no se escribe porque su lista falta, está vacía o no se entiende.
-const NoProtected = "No se escribe en este switch: falta su lista de protegidos, está vacía o no se entiende"
+// NoProtected is the reason for another switch that is not written to because its list is missing, empty or unreadable.
+const NoProtected = "Nothing is written to this switch: its protected-port list is missing, empty or unreadable"
 
-// SinCDP: el de otro switch cuya tabla CDP no se pudo leer: no se sabe cuál puerto es el enlace con otro switch.
-const NoCDP = "No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch"
+// NoCDP is the reason for another switch whose CDP table could not be read: which port links to another switch is unknown.
+const NoCDP = "Nothing is written to this switch: its CDP table could not be read, so the link to another switch is unknown"
 
+// Protected is the rule of a port.
 type Protected struct {
 	Blocks    []string `json:"blocks,omitempty"`
 	Warning   string   `json:"warning,omitempty"`
 	VPNBlocks []string `json:"vpnBlocks,omitempty"`
-	Link      string   `json:"link,omitempty"` // el switch vecino, si es un enlace entre switches (protegido siempre)
+	Link      string   `json:"link,omitempty"` // the neighbor switch, if it is a link between switches (always protected)
 }
 
-// Config que se pide copiar del switch.
+// Config asked to be copied from the switch.
 const (
 	Running = "running"
 	Start   = "startup"
 )
 
-// CambioPlan es un cambio de un plan de puerto. Si: cómo debe estar ahora; si no está así, no se hace nada.
+// PlanChange is one change of a port plan. Si: how it must be now; if it is not, nothing is done.
 type PlanChange struct {
 	Line   string  `json:"line"`
 	Action string  `json:"action"`
@@ -125,16 +125,16 @@ type PlanChange struct {
 	Si     string  `json:"yes"`
 }
 
-// Vecino: lo que hay detrás del puerto y cómo reconocerlo (el nombre por CDP o la MAC).
+// Neighbor: what is behind the port and how to recognize it (its CDP name or its MAC).
 type Neighbor struct {
-	Type string `json:"type"` // cdp | mac | enlace
+	Type string `json:"type"` // cdp | mac | link
 	Name string `json:"name"`
 	MAC  string `json:"mac,omitempty"`
 }
 
-// Plan de varios cambios de un puerto, con un solo PIN. Cada uno se lee de vuelta; si algo no queda o lo de detrás no vuelve, se regresa todo.
+// Plan of several changes to a port, with a single PIN. Each one is read back; if something does not stay or what is behind does not come back, everything is undone.
 type Plan struct {
-	Switch    string       `json:"switch,omitempty"` // clave, si no es el principal
+	Switch    string       `json:"switch,omitempty"` // key, if not the main one
 	ID        string       `json:"id"`
 	Port      string       `json:"port"`
 	Changes   []PlanChange `json:"changes"`
@@ -146,7 +146,7 @@ type Plan struct {
 	Part      string       `json:"part"`
 }
 
-// Partes de un plan. Regresar insiste con lo que no se pudo regresar: sus cambios van como se hicieron (Si: cómo estaba; Valor: cómo lo dejó el plan).
+// Parts of a plan. Revert retries what could not be undone: its changes go as they were made (Si: how it was; Value: how the plan left it).
 const (
 	ApplyPart  = "apply"
 	OnPart     = "on"
@@ -154,7 +154,7 @@ const (
 	RevertPart = "revert"
 )
 
-// PlanAcciones que puede llevar cada parte, en ese orden. Nunca «guardar».
+// ActionsPlan are the actions each part may carry, in that order. Never «save».
 var ActionsPlan = map[string][]string{
 	ApplyPart:  {"description", "vlan", "poe_off"},
 	OnPart:     {"on"},
@@ -162,35 +162,35 @@ var ActionsPlan = map[string][]string{
 	RevertPart: {"description", "vlan", "poe_off", "on"},
 }
 
-// Deshecha: algo no quedó y se regresó todo. Con Fallo, no se pudo regresar; con Revisar, no se sabe cómo quedó.
+// Undone: something did not stay and everything was undone. With Failed, it could not be undone; with Review, how it ended is unknown.
 const (
 	Undone = "undone"
 	Review = "review"
 )
 
-// Cómo va cada cambio de un plan.
+// How each change of a plan is going.
 const (
 	Pending      = "pending"
-	Tried        = "tried" // se mandó y no se sabe si quedó
+	Tried        = "tried" // sent, and whether it stayed is unknown
 	Remained     = "outcome"
 	NotApplied   = "not_applied"
 	Returned     = "undone"
 	UnknownKnows = "unknown"
-	Different    = "different" // ni como estaba ni como el plan lo dejó: alguien lo cambió
+	Different    = "different" // neither as it was nor as the plan left it: someone changed it
 )
 
-// HechoPlan es cómo va un cambio.
+// PlanDone is how one change is going.
 type PlanDone struct {
 	Line   string    `json:"line"`
 	Action string    `json:"action"`
 	Before string    `json:"before"`
 	Want   string    `json:"want"`
 	State  string    `json:"state"`
-	Read   *string   `json:"read,omitempty"` // lo último leído, si es otra cosa
+	Read   *string   `json:"read,omitempty"` // the last value read, if it is something else
 	When   time.Time `json:"when"`
 }
 
-// EscrituraPlan es cada cosa que se escribió, también al regresar.
+// PlanWrite is each thing that was written, also when undoing.
 type PlanWrite struct {
 	Action string    `json:"action"`
 	Before string    `json:"before"`
@@ -200,9 +200,9 @@ type PlanWrite struct {
 	When   time.Time `json:"when"`
 }
 
-// EstadoPlan de uno aceptado.
+// PlanState of an accepted plan.
 type PlanState struct {
-	Switch string      `json:"switch,omitempty"` // clave, si no es el principal
+	Switch string      `json:"switch,omitempty"` // key, if not the main one
 	ID     string      `json:"id"`
 	Port   string      `json:"port"`
 	Phase  string      `json:"phase"`
@@ -218,7 +218,7 @@ type PlanState struct {
 	LastsS int         `json:"durationS"`
 }
 
-// Inversa de una acción de plan, según cómo estaba.
+// Reverse of a plan action, given how it was.
 func Reverse(action, before string) string {
 	switch action {
 	case "off", "on":
@@ -235,7 +235,7 @@ func Reverse(action, before string) string {
 	return action
 }
 
-// Objetivo: el valor en que debe quedar.
+// Target is the value it must end at.
 func Target(action string, value *string) string {
 	switch action {
 	case "off", "poe_off":
@@ -249,9 +249,9 @@ func Target(action string, value *string) string {
 	return *value
 }
 
-// Permiso de un cambio programado: se da con el PIN y lo guarda el ejecutor. Sin él no se corre nada.
+// Permission for a scheduled change: given with the PIN and kept by the executor. Without it nothing runs.
 type Permission struct {
-	Switch      string         `json:"switch,omitempty"` // clave, si no es el principal
+	Switch      string         `json:"switch,omitempty"` // key, if not the main one
 	ID          string         `json:"id"`
 	Action      string         `json:"action"`
 	Port        string         `json:"port"`
@@ -262,21 +262,21 @@ type Permission struct {
 	Origin      string         `json:"origin"`
 	Confirmed   bool           `json:"confirmed"`
 	Created     time.Time      `json:"created"`
-	Description string         `json:"description"` // la del puerto al programar: si cambia, ya no es el mismo
-	Last        time.Time      `json:"last"`        // la última ocasión que se gastó
-	InList      bool           `json:"listed"`      // el puerto estaba en protegidos.json al programar…
-	Warning     string         `json:"warning"`     // …y con este aviso: si cambia, ya no es lo que se aceptó
-	Fingerprint string         `json:"fingerprint"` // del PIN con que se dio; no sale del ejecutor
-	Revoked     bool           `json:"revoked"`     // el PIN cambió
+	Description string         `json:"description"` // the port's, when scheduled: if it changes, it is no longer the same
+	Last        time.Time      `json:"last"`        // the last occasion used up
+	InList      bool           `json:"listed"`      // the port was in protected.json when scheduled…
+	Warning     string         `json:"warning"`     // …with this warning: if it changes, it is no longer what was accepted
+	Fingerprint string         `json:"fingerprint"` // of the PIN it was given with; never leaves the executor
+	Revoked     bool           `json:"revoked"`     // the PIN changed
 }
 
-// PermisoNuevo con el PIN que lo da; el PIN no se guarda.
+// NewPermission with the PIN that grants it; the PIN is not stored.
 type NewPermission struct {
-	Permission        // su Switch dice a qué switch va
+	Permission        // its Switch says which switch it goes to
 	PIN        string `json:"pin"`
 }
 
-// Ocasion de un permiso: a qué hora le tocaba y con qué id corre la acción.
+// Occasion of a permission: when it was due and the id the action runs with.
 type Occasion struct {
 	ID  string    `json:"id"`
 	Due time.Time `json:"due"`

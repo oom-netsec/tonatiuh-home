@@ -12,7 +12,7 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Argon2id con los mínimos de OWASP: 19 MiB, 2 pasadas, 1 hilo. Un solo cálculo a la vez (memoria del servidor).
+// Argon2id with the OWASP minimums: 19 MiB, 2 passes, 1 thread. One computation at a time (server memory).
 const (
 	bKiMemory = 19 * 1024
 	past      = 2
@@ -37,7 +37,7 @@ func compute(ctx context.Context, password string, out []byte, t, m uint32, p ui
 
 func hash(ctx context.Context, password string) (string, error) {
 	out := make([]byte, outLength)
-	_, _ = rand.Read(out) // crypto/rand nunca falla: aborta el programa
+	_, _ = rand.Read(out) // crypto/rand never fails: it aborts the program
 	k, err := compute(ctx, password, out, past, bKiMemory, threads)
 	if err != nil {
 		return "", err
@@ -51,24 +51,24 @@ func matches(ctx context.Context, password, saved string) (bool, error) {
 	var v, m, t uint32
 	var p uint8
 	if len(parts) != 6 || parts[1] != "argon2id" {
-		return false, fmt.Errorf("hash de contraseña con formato desconocido")
+		return false, fmt.Errorf("password hash with an unknown format")
 	}
 	if _, err := fmt.Sscanf(parts[2], "v=%d", &v); err != nil || v != argon2.Version {
-		return false, fmt.Errorf("versión de argon2 desconocida")
+		return false, fmt.Errorf("unknown argon2 version")
 	}
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &m, &t, &p); err != nil || m > 64*1024 || t > 10 || t == 0 || p == 0 {
-		return false, fmt.Errorf("parámetros de argon2 inválidos")
+		return false, fmt.Errorf("invalid argon2 parameters")
 	}
 	out, err1 := base64.RawStdEncoding.DecodeString(parts[4])
 	k, err2 := base64.RawStdEncoding.DecodeString(parts[5])
 	if err1 != nil || err2 != nil || len(k) != keyLength {
-		return false, fmt.Errorf("hash de contraseña dañado")
+		return false, fmt.Errorf("damaged password hash")
 	}
 	given, err := compute(ctx, password, out, t, m, p)
 	return err == nil && subtle.ConstantTimeCompare(given, k) == 1, err
 }
 
-// secreto nuevo (256 bits) y su huella; solo la huella se guarda.
+// newSecret returns a new secret (256 bits) and its fingerprint; only the fingerprint is stored.
 func newSecret() (string, []byte) {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)

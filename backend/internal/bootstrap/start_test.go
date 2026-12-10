@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Menor: una contraseña conserva sus espacios y comillas de las orillas; solo se quita un par de comillas que la envuelve.
+// Minor: a password keeps its leading and trailing spaces and quotes; only one pair of wrapping quotes is removed.
 func TestSecretsNotTrim(t *testing.T) {
 	r := filepath.Join(t.TempDir(), "x.env")
 	os.WriteFile(r, []byte("# nota\nA=con espacio \nB=\"entre comillas\"\nC='a\n  E=e\r\n"), 0o600)
@@ -16,11 +16,11 @@ func TestSecretsNotTrim(t *testing.T) {
 	}
 	for k, w := range map[string]string{"A": "con espacio ", "B": "entre comillas", "C": "'a", "E": "e"} {
 		if g := s[k].Value(); g != w {
-			t.Errorf("%s: %q, quería %q", k, g, w)
+			t.Errorf("%s: %q, wanted %q", k, g, w)
 		}
 	}
 	os.Chmod(r, 0o644)
 	if _, err := Secrets(r); err == nil {
-		t.Fatal("con 644 no vale")
+		t.Fatal("644 is not accepted")
 	}
 }

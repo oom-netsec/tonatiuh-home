@@ -23,10 +23,10 @@ import (
 type fake struct {
 	mu   sync.Mutex
 	w    orders.Wifi
-	c    *orders.WifiChange // nulo: no lo conoce
+	c    *orders.WifiChange // nil: it does not know it
 	asks error
 	view error
-	caps chan struct{} // no contesta hasta que se cierre
+	caps chan struct{} // does not answer until closed
 }
 
 func (f *fake) Request(_ context.Context, method, rpath string, data, destination any) error {
@@ -141,14 +141,14 @@ func TestContinuesAndCloses(t *testing.T) {
 	}
 }
 
-// El ejecutor no lo conoce: primero se insiste; después, no se sabe.
+// The executor does not know it: first it retries; later, the result is unknown.
 func TestNotKnows(t *testing.T) {
 	b := newer(t)
 	b.s.waitTime = 3 * probe
 	c := b.changes(t)
 	time.Sleep(probe * 3 / 2)
 	if x, _ := b.s.One(t.Context(), c.ID); x.Phase != orders.InProgress {
-		t.Error("se rindió antes de tiempo", x)
+		t.Error("gave up too early", x)
 	}
 	b.s.Wait()
 	if x, err := b.s.One(t.Context(), c.ID); err != nil || x.Phase != orders.Review || x.Remained != "unknown" || x.End == nil {
@@ -163,7 +163,7 @@ func TestRejectionAndNotKnows(t *testing.T) {
 		t.Fatal()
 	}
 	if l, err := b.s.All(t.Context()); err != nil || len(l) != 0 {
-		t.Error("lo negado no queda", l, err)
+		t.Error("what was denied does not stay", l, err)
 	}
 	b.con(func(f *fake) { f.asks = signing.ErrNoResponse })
 	b.s.waitTime = probe
@@ -188,8 +188,8 @@ func TestListAndFingerprint(t *testing.T) {
 		}
 	}
 	watches("ready", &[]orders.Excluded{a, z}, true)
-	watches("ready", &[]orders.Excluded{z, a}, true) // el orden no es un cambio
-	watches("not_answering", nil, true)              // ni dejar de saber
+	watches("ready", &[]orders.Excluded{z, a}, true) // the order is not a change
+	watches("not_answering", nil, true)              // nor is ceasing to know
 	watches("ready", &[]orders.Excluded{a, z}, true)
 	if b.list != 0 {
 		t.Error(b.list)
@@ -212,7 +212,7 @@ func TestListAndFingerprint(t *testing.T) {
 	watches("not_answering", nil, true)
 	watches("fingerprint", nil, true)
 	if n := count(); n != 1 {
-		t.Error("un renglón por cambio", n)
+		t.Error("one line per change", n)
 	}
 	watches("ready", &[]orders.Excluded{a}, true)
 	watches("fingerprint", nil, true)
@@ -221,7 +221,7 @@ func TestListAndFingerprint(t *testing.T) {
 	}
 }
 
-// Quien mira no se queda esperando a un aparato.
+// A viewer is not left waiting on a device.
 func TestNotWait(t *testing.T) {
 	b := newer(t)
 	caps := make(chan struct{})
@@ -234,7 +234,7 @@ func TestNotWait(t *testing.T) {
 	close(caps)
 	b.s.Wait()
 	if b.list != 1 {
-		t.Error("al llegar no avisó", b.list)
+		t.Error("did not notify on arrival", b.list)
 	}
 	b.con(func(f *fake) { f.caps = nil })
 	if w, err := b.s.Recent(t.Context()); err != nil || w.State != "ready" || b.list != 1 {
@@ -243,11 +243,11 @@ func TestNotWait(t *testing.T) {
 	caps = make(chan struct{})
 	b.con(func(f *fake) { f.caps = caps })
 	if w, err := b.s.Recent(t.Context()); err != nil || w.State != "ready" {
-		t.Error("lo sabido hace poco vale", w, err)
+		t.Error("what was known recently counts", w, err)
 	}
 	b.s.now = func() time.Time { return time.Now().Add(time.Hour) }
 	if w, err := b.s.Recent(t.Context()); err == nil {
-		t.Error("lo viejo no se da por nuevo", w)
+		t.Error("old data is not passed off as new", w)
 	}
 	close(caps)
 	b.s.Wait()

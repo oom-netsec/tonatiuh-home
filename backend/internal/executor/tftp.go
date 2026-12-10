@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-// Receptor TFTP de UN archivo: se abre unos segundos para que el switch mande su configuración y se cierra.
-// Solo acepta escribir, solo desde la IP esperada y solo con el nombre al azar que se le dio al switch.
-// TFTP no cifra: la configuración viaja en claro por la red de la casa esos segundos.
+// TFTP receiver for ONE file: it opens for a few seconds so the switch can send its configuration, then closes.
+// It only accepts writes, only from the expected IP and only with the random name given to the switch.
+// TFTP does not encrypt: the configuration travels in the clear over the home network for those seconds.
 const (
 	maxConfig = 1 << 20
 	blk       = 512
@@ -49,12 +49,12 @@ func readUntil(ctx context.Context, c *net.UDPConn, buf []byte, waitTime time.Du
 	return n, netip.AddrPortFrom(de.Addr().Unmap(), de.Port()), err
 }
 
-// esperar devuelve el archivo. Lo que no cuadra se ignora sin contestar.
+// wait returns the file. Anything that does not fit is ignored without an answer.
 func (r *receiver) wait(ctx context.Context) ([]byte, error) {
 	buf := make([]byte, blk+4)
 	for {
 		if ctx.Err() != nil {
-			return nil, errors.New("el equipo no mandó la configuración a tiempo")
+			return nil, errors.New("the device did not send the configuration in time")
 		}
 		n, de, err := readUntil(ctx, r.con, buf, time.Second)
 		if err != nil {
@@ -90,7 +90,7 @@ func (r *receiver) transfer(ctx context.Context, who netip.AddrPort) ([]byte, er
 	buf := make([]byte, blk+4)
 	for {
 		if ctx.Err() != nil {
-			return nil, errors.New("el equipo no terminó de mandar la configuración")
+			return nil, errors.New("the device did not finish sending the configuration")
 		}
 		n, de, err := readUntil(ctx, t, buf, 2*time.Second)
 		if err != nil {
@@ -98,7 +98,7 @@ func (r *receiver) transfer(ctx context.Context, who netip.AddrPort) ([]byte, er
 			if !errors.As(err, &ne) || !ne.Timeout() {
 				return nil, err
 			}
-			sends(last) // se perdió algo: repetir el último acuse
+			sends(last) // something was lost: repeat the last ack
 			continue
 		}
 		if de != who || n < 4 {
@@ -107,18 +107,18 @@ func (r *receiver) transfer(ctx context.Context, who netip.AddrPort) ([]byte, er
 		}
 		switch binary.BigEndian.Uint16(buf) {
 		case opERROR:
-			return nil, errors.New("el equipo canceló el envío")
+			return nil, errors.New("the device cancelled the transfer")
 		case opDATA:
 		default:
 			continue
 		}
 		if binary.BigEndian.Uint16(buf[2:]) != expected {
-			sends(last) // repetido: su acuse se perdió
+			sends(last) // repeated: its ack was lost
 			continue
 		}
 		if len(data)+n-4 > maxConfig {
-			sends(append([]byte{0, opERROR, 0, 3}, "muy grande\x00"...))
-			return nil, errors.New("el archivo es demasiado grande")
+			sends(append([]byte{0, opERROR, 0, 3}, "too large\x00"...))
+			return nil, errors.New("the file is too large")
 		}
 		data = append(data, buf[4:n]...)
 		last = ack(expected)

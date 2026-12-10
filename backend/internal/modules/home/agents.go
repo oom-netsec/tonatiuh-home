@@ -9,12 +9,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"tonatiuh/backend/internal/compat"
 
 	"tonatiuh/backend/internal/mqtt"
 	"tonatiuh/backend/internal/reading"
 )
 
-// Topes de agentes.yaml.
+// Limits from agents.yaml.
 const (
 	maxBytesAgent = 16 << 10
 	minAgent      = 30 * time.Second
@@ -23,18 +24,25 @@ const (
 	hourAgent     = 10 * time.Minute
 )
 
-// TemaAgentes: el de todos; cada uno publica en el suyo.
-const AgentsTopic = "tonatiuh/agent/+/state"
+// AgentsTopic: everyone's (protocol v2); each agent publishes on its own. AgentsTopicV1: agents installed before 0.4 (protocol v1,
+// in Spanish), read the same until 1.0.
+const (
+	AgentsTopic   = "tonatiuh/agent/+/state"
+	AgentsTopicV1 = "tonatiuh/agente/+/estado"
+)
 
-var agentTopic = regexp.MustCompile(`^tonatiuh/agente/(agente-[0-9a-f]{32})/estado$`)
+var (
+	agentTopic   = regexp.MustCompile(`^tonatiuh/agent/(agente-[0-9a-f]{32})/state$`)
+	agentTopicV1 = regexp.MustCompile(`^tonatiuh/agente/(agente-[0-9a-f]{32})/estado$`)
+)
 
-// Agentes recibe por MQTT lo que publican los agentes. Solo se suscribe y lee: a un agente no se le manda nada.
+// Agents receives over MQTT what the agents publish. It only subscribes and reads: nothing is sent to an agent.
 type Agents struct {
 	MQTT mqtt.Options
 	Now  func() time.Time
 }
 
-// Correr hasta que se corte. Entrega lo último de cada agente conocido; sin noticias, cada minuto lo mismo (así se sabe que se escucha).
+// Run until cut off. It delivers the latest from each known agent; with no news, the same every minute (so it is known it is listening).
 func (a Agents) Run(ctx context.Context, orders func() reading.Orders, deliver func(any, error)) error {
 	x, err := mqtt.Connect(ctx, a.MQTT)
 	if err != nil {
@@ -44,13 +52,16 @@ func (a Agents) Run(ctx context.Context, orders func() reading.Orders, deliver f
 	if err := x.Subscribe(AgentsTopic); err != nil {
 		return err
 	}
+	if err := x.Subscribe(AgentsTopicV1); err != nil {
+		return err
+	}
 	var mu sync.Mutex
 	last, taken, dropped := map[string]reading.AgentData{}, map[string]time.Time{}, map[string]int{}
 	snapshot := func() []reading.AgentData {
 		r := []reading.AgentData{}
 		for _, o := range orders().Agents {
 			d := last[o.User]
-			if o.Pending || d.Read.Before(o.Since) { // llegó antes del acuse de la credencial vigente: del revocado
+			if o.Pending || d.Read.Before(o.Since) { // arrived before the current credential was acknowledged: from the revoked one
 				d = reading.AgentData{}
 			}
 			d.User, d.Device, d.Dropped = o.User, o.Device, dropped[o.User]
@@ -76,19 +87,22 @@ func (a Agents) Run(ctx context.Context, orders func() reading.Orders, deliver f
 		}
 	}()
 	return x.ReadWithBrand(func(topic string, d []byte, retained bool) {
-		m := agentTopic.FindStringSubmatch(topic)
+		m, v1 := agentTopic.FindStringSubmatch(topic), false
+		if m == nil {
+			m, v1 = agentTopicV1.FindStringSubmatch(topic), true
+		}
 		ords := orders().Agents
 		i := slices.IndexFunc(ords, func(o reading.OrderAgent) bool { return m != nil && o.User == m[1] })
 		if i < 0 {
-			return // de nadie (o revocado): ni se cuenta
+			return // from nobody (or revoked): not even counted
 		}
 		u, now := m[1], a.Now()
 		mu.Lock()
 		defer mu.Unlock()
-		// pendiente: mosquitto aún no aplica la credencial vigente; lo que llegue puede ser del revocado (o su retenido sin marca)
-		if ords[i].Pending || retained || len(d) > maxBytesAgent || now.Sub(taken[u]) < minAgent { // retenido: un estado viejo (agentes.yaml: retener false)
+		// pending: mosquitto doesn't apply the current credential yet; what arrives may be from the revoked one (or its unflagged retained message)
+		if ords[i].Pending || retained || len(d) > maxBytesAgent || now.Sub(taken[u]) < minAgent { // retained: an old state (agents.yaml: retain false)
 			dropped[u]++
-		} else if r, err := readAgent(d, now); err != nil {
+		} else if r, err := readAgent(d, now, v1); err != nil {
 			dropped[u]++
 		} else {
 			last[u], taken[u] = r, now
@@ -97,8 +111,18 @@ func (a Agents) Run(ctx context.Context, orders func() reading.Orders, deliver f
 	})
 }
 
-// leerAgente: lo de agentes.yaml (v 1); lo demás se ignora, lo fuera de rango no se sabe.
-func readAgent(d []byte, now time.Time) (reading.AgentData, error) {
+// readAgent: what contract/agents.yaml lists; the rest is ignored, out of range is not known. A v1 message (Spanish field names, v 1)
+// is read through compat, on the v1 topic only.
+func readAgent(d []byte, now time.Time, v1 bool) (reading.AgentData, error) {
+	version := 2
+	if v1 {
+		version = 1
+		s, err := compat.JSON(string(d))
+		if err != nil {
+			return reading.AgentData{Read: now.UTC()}, errors.New("unreadable")
+		}
+		d = []byte(s)
+	}
 	var x struct {
 		V     int    `json:"v"`
 		Sent  string `json:"sent"`
@@ -114,7 +138,8 @@ func readAgent(d []byte, now time.Time) (reading.AgentData, error) {
 			Active bool   `json:"active"`
 		} `json:"services"`
 		Os *struct {
-			Name, Version string
+			Name    string `json:"name"`
+			Version string `json:"version"`
 		} `json:"os"`
 		Patches *struct {
 			Pending  *int   `json:"pending"`
@@ -122,7 +147,7 @@ func readAgent(d []byte, now time.Time) (reading.AgentData, error) {
 		} `json:"patches"`
 	}
 	r := reading.AgentData{Read: now.UTC()}
-	if json.Unmarshal(d, &x) != nil || x.V != 1 {
+	if json.Unmarshal(d, &x) != nil || x.V != version {
 		return r, errors.New("unreadable")
 	}
 	if _, es := x.Cpu.(string); es {

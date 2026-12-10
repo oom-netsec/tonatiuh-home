@@ -10,7 +10,7 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Un flujo rtsp u onvif se da de alta y se lee con lo suyo; uno Tapo sale como hoy (sin ruta, puerto ni perfil).
+// An rtsp or onvif stream is enrolled and read back with its own fields; a Tapo one comes out as today (no path, port or profile).
 func TestEnrollOfGenericCamera(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -37,7 +37,7 @@ func TestEnrollOfGenericCamera(t *testing.T) {
 	}
 }
 
-// Probar una cámara: solo a una IP de la casa; lo que contesta el recolector, con su motivo en dos idiomas; la contraseña no vuelve.
+// Testing a camera: only a home IP; what the collector answers, with its reason in two languages; the password does not come back.
 func TestTestCamera(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -53,7 +53,7 @@ func TestTestCamera(t *testing.T) {
 		t.Error(w.Code, w.Body)
 	}
 	if len(b.re.testedOne) != 0 {
-		t.Fatal("se probó fuera de la casa o con la clave en la ruta", b.re.testedOne)
+		t.Fatal("it tested outside the home or with the password in the path", b.re.testedOne)
 	}
 	b.re.test = home.Result{Reason: "credential", Profiles: []home.TestProfile{}, Basic: true}
 	var r struct {
@@ -63,7 +63,7 @@ func TestTestCamera(t *testing.T) {
 	}
 	w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "admin", body: body("192.0.2.40")})
 	json.Unmarshal(w.Body.Bytes(), &r)
-	if w.Code != 200 || r.Ok || !r.Basic || r.Reason == nil || *r.Reason != "La cámara no aceptó el usuario o la contraseña" || r.Texts["reason"].Key != "camera.test.credential" {
+	if w.Code != 200 || r.Ok || !r.Basic || r.Reason == nil || *r.Reason != "The camera rejected the user or password" || r.Texts["reason"].Key != "camera.test.credential" {
 		t.Fatal(w.Code, w.Body)
 	}
 	if strings.Contains(w.Body.String(), "secreto-camara-prueba") || len(b.re.testedOne) != 1 || b.re.testedOne[0].Password != "secreto-camara-prueba" {
@@ -74,7 +74,7 @@ func TestTestCamera(t *testing.T) {
 	}
 }
 
-// Una prueba a la vez en toda la casa.
+// One test at a time in the whole home.
 func TestTestAToTime(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -86,7 +86,7 @@ func TestTestAToTime(t *testing.T) {
 	}
 }
 
-// Descubrir solo propone: cada una dice si ya es un equipo (por su IP o su MAC).
+// Discover only proposes: each one says whether it already is a device (by its IP or its MAC).
 func TestDiscoveredCameras(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -95,7 +95,7 @@ func TestDiscoveredCameras(t *testing.T) {
 		"interfaces": []any{map[string]any{"mac": mac(70), "ipMode": "fixed", "expectedIp": "192.0.2.40"}}}}, &e)
 	now := time.Now().UTC().Truncate(time.Second)
 	b.re.wsd = wsd.Result{Asked: now, Cameras: []wsd.Camera{{IP: "192.0.2.40", Port: 80, Name: "Camara patio", Seen: now}, {IP: "192.0.2.41", Port: 8000, Hardware: "IPC-EJ", Seen: now}}}
-	for _, p := range []req{{method: "GET", rpath: "/api/v1/cameras/descubiertas", role: "admin"}, {method: "POST", rpath: "/api/v1/cameras/discover", role: "admin"}} {
+	for _, p := range []req{{method: "GET", rpath: "/api/v1/cameras/discovered", role: "admin"}, {method: "POST", rpath: "/api/v1/cameras/discover", role: "admin"}} {
 		var r struct {
 			When *time.Time
 			Data []struct {
@@ -114,7 +114,7 @@ func TestDiscoveredCameras(t *testing.T) {
 		When *time.Time
 		Data []any
 	}
-	b.good(req{method: "GET", rpath: "/api/v1/cameras/descubiertas", role: "admin"}, &r)
+	b.good(req{method: "GET", rpath: "/api/v1/cameras/discovered", role: "admin"}, &r)
 	if r.When != nil || r.Data == nil {
 		t.Errorf("%+v", r)
 	}

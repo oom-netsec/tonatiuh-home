@@ -1,4 +1,4 @@
-// Package fallo define los errores de dominio que salen por la API con el formato único del contrato.
+// Package fault defines the domain errors that go out through the API in the contract's single format.
 package fault
 
 import (
@@ -8,16 +8,16 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// Fallo es un error esperado: código HTTP, identificador estable y mensaje para el usuario.
-type Failed struct { // las etiquetas son el formato entre servicios
+// Failed is an expected error: HTTP code, stable identifier and a message for the user.
+type Failed struct { // the tags are the format between services
 	HTTP    int            `json:"-"`
 	Code    string         `json:"code"`
 	Message string         `json:"message"`
 	Detail  map[string]any `json:"detail,omitempty"`
-	Text    *texts.Text    `json:"text,omitempty"` // el mismo mensaje por clave
+	Text    *texts.Text    `json:"text,omitempty"` // the same message by key
 }
 
-// T devuelve una copia con su clave y sus datos (contrato/textos).
+// T returns a copy with its key and data (contract/texts).
 func (f *Failed) T(keyName string, data ...any) *Failed {
 	c, t := *f, texts.T(keyName, data...)
 	c.Text = &t
@@ -26,23 +26,23 @@ func (f *Failed) T(keyName string, data ...any) *Failed {
 
 func (f *Failed) Error() string { return f.Code + ": " + f.Message }
 
-// Con devuelve una copia con detalle.
+// Con returns a copy with detail.
 func (f *Failed) Con(detail map[string]any) *Failed {
 	c := *f
 	c.Detail = detail
 	return &c
 }
 
-// crudos llevan lo que dijo un aparato o la red, con sus direcciones.
+// raw keys carry what a device or the network said, with its addresses.
 var raw = map[string]bool{"error.switch.not_answering": true, "error.switch.copy": true, "error.collector.other": true, "error.bambu.other": true}
 
-// Publico es lo que se le puede decir a cualquiera: lo crudo se queda para quien administra, la bitácora y el log.
+// Public is what can be told to anyone: the raw part stays for the administrator, the audit log and the log.
 func (f *Failed) Public() *Failed {
 	if f.Text != nil && !raw[f.Text.Key] {
 		return f
 	}
 	c := *f
-	c.Message = "El equipo no contesta"
+	c.Message = "The device is not responding"
 	return c.T("error.device.not_answering")
 }
 
@@ -75,7 +75,7 @@ func NotAvailable(code, format string, a ...any) *Failed {
 	return newer(503, code, format, a...)
 }
 
-// De devuelve el Fallo que haya dentro de err, o nil.
+// From returns the Failed inside err, or nil.
 func From(err error) *Failed {
 	var f *Failed
 	if errors.As(err, &f) {

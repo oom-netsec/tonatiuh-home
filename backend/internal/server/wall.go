@@ -16,7 +16,7 @@ import (
 	"tonatiuh/backend/internal/inventory"
 )
 
-// Cabeceras con que se sirve un fondo: aunque se abra directo en el navegador, no ejecuta ni carga nada.
+// Headers a background is served with: even when opened directly in the browser, it runs and loads nothing.
 const (
 	backgroundCsp = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
 	nosniff       = "nosniff"
@@ -66,7 +66,7 @@ func (s *Server) RemoveFloor(ctx context.Context, q api.RemoveFloorRequestObject
 func (s *Server) ImportFloors(ctx context.Context, q api.ImportFloorsRequestObject) (api.ImportFloorsResponseObject, error) {
 	var l []inventory.Floor
 	if j, err := json.Marshal(*q.Body); err != nil || json.Unmarshal(j, &l) != nil {
-		return nil, fault.Invalid("floors", "Los pisos no son válidos: forma").T("error.floorPlan.floors", "reason", "shape")
+		return nil, fault.Invalid("floors", "The floors aren't valid: shape").T("error.floor_plan.floors", "reason", "shape")
 	}
 	if err := s.Inventory.ImportFloors(ctx, s.actor(ctx), l); err != nil {
 		return nil, err
@@ -89,18 +89,18 @@ func (s *Server) ImportFloors(ctx context.Context, q api.ImportFloorsRequestObje
 
 func (s *Server) deleteBackground(floor string) {
 	if err := os.Remove(s.backgroundPath(floor)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		s.log.Error("no se pudo borrar el fondo", "floor", floor, "error", err)
+		s.log.Error("could not delete the background", "floor", floor, "error", err)
 	}
 }
 
 func (s *Server) FloorBackground(_ context.Context, q api.FloorBackgroundRequestObject) (api.FloorBackgroundResponseObject, error) {
 	p, there := s.floor(q.Floor)
 	if !there || p.Background == nil {
-		return nil, fault.NotFound("Ese piso no tiene fondo").T("error.floorPlan.no_background")
+		return nil, fault.NotFound("That floor has no background").T("error.floor_plan.no_background")
 	}
 	d, err := os.ReadFile(s.backgroundPath(q.Floor))
 	if err != nil {
-		return nil, fault.NotFound("Ese piso no tiene fondo").T("error.floorPlan.no_background")
+		return nil, fault.NotFound("That floor has no background").T("error.floor_plan.no_background")
 	}
 	h := api.FloorBackground200ResponseHeaders{ContentSecurityPolicy: backgroundCsp, XContentTypeOptions: nosniff}
 	r, n := bytes.NewReader(d), int64(len(d))
@@ -115,7 +115,7 @@ func (s *Server) FloorBackground(_ context.Context, q api.FloorBackgroundRequest
 
 func (s *Server) SetFloorBackground(ctx context.Context, q api.SetFloorBackgroundRequestObject) (api.SetFloorBackgroundResponseObject, error) {
 	if _, there := s.floor(q.Floor); !there {
-		return nil, fault.NotFound("Ese piso no existe").T("error.floorPlan.floor_not_found")
+		return nil, fault.NotFound("That floor doesn't exist").T("error.floor_plan.floor_not_found")
 	}
 	d, err := io.ReadAll(io.LimitReader(q.Body, background.Max+1))
 	if err != nil {
@@ -124,11 +124,11 @@ func (s *Server) SetFloorBackground(ctx context.Context, q api.SetFloorBackgroun
 	img, err := background.Sanitize(d)
 	switch {
 	case errors.Is(err, background.ErrLarge):
-		return nil, fault.Invalid("background_too_large", "La imagen pasa de 2 MB").T("error.floorPlan.background_too_large")
+		return nil, fault.Invalid("background_too_large", "The image is over 2 MB").T("error.floor_plan.background_too_large")
 	case errors.Is(err, background.ErrType):
-		return nil, fault.Invalid("background_type", "Solo PNG, JPEG o SVG").T("error.floorPlan.background_type")
+		return nil, fault.Invalid("background_type", "Only PNG, JPEG or SVG").T("error.floor_plan.background_type")
 	case err != nil:
-		return nil, fault.Invalid("background_unreadable", "La imagen no se entiende").T("error.floorPlan.background_unreadable")
+		return nil, fault.Invalid("background_unreadable", "The image can't be read").T("error.floor_plan.background_unreadable")
 	}
 	rpath := s.backgroundPath(q.Floor)
 	if err := os.MkdirAll(filepath.Dir(rpath), 0o700); err != nil {
@@ -146,7 +146,7 @@ func (s *Server) SetFloorBackground(ctx context.Context, q api.SetFloorBackgroun
 
 func (s *Server) RemoveFloorBackground(ctx context.Context, q api.RemoveFloorBackgroundRequestObject) (api.RemoveFloorBackgroundResponseObject, error) {
 	if _, there := s.floor(q.Floor); !there {
-		return nil, fault.NotFound("Ese piso no existe").T("error.floorPlan.floor_not_found")
+		return nil, fault.NotFound("That floor doesn't exist").T("error.floor_plan.floor_not_found")
 	}
 	if err := s.Inventory.RemoveBackground(ctx, s.actor(ctx), q.Floor); err != nil {
 		return nil, err

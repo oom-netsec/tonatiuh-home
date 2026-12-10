@@ -16,7 +16,7 @@ func TestAuditOfBackup(t *testing.T) {
 		t.Helper()
 		w := b.ask(req{method: "GET", rpath: "/api/v1/operations/audit", role: role})
 		if strings.Contains(w.Body.String(), "muysecreta") {
-			t.Error("salió un secreto")
+			t.Error("a secret came out")
 		}
 		var r api.Audit200JSONResponse
 		b.good(req{method: "GET", rpath: "/api/v1/operations/audit", role: role}, &r)
@@ -25,7 +25,7 @@ func TestAuditOfBackup(t *testing.T) {
 		}
 		return r[0]
 	}
-	if a := view("viewer"); a.Rating != nil || o(a.Reason, "") != "Todavía no hay un respaldo" || a.Total != 24 || a.Reviewed != 0 {
+	if a := view("viewer"); a.Rating != nil || o(a.Reason, "") != "There is no backup yet" || a.Total != 24 || a.Reviewed != 0 {
 		t.Fatalf("%+v", a)
 	}
 	b.backup()
@@ -48,15 +48,15 @@ func TestAuditOfBackup(t *testing.T) {
 	if w := b.ask(req{method: "GET", rpath: "/api/v1/operations/audit", role: "wall"}); w.Code != 403 {
 		t.Error(w.Code)
 	}
-	rpath := "/api/v1/operations/audit/switch/S11.line_vty_0_4/silencio"
+	rpath := "/api/v1/operations/audit/switch/S11.line_vty_0_4/silence"
 	for _, x := range []struct {
 		p    req
 		code int
 	}{
-		{p: req{method: "PUT", rpath: rpath, role: "viewer", body: map[string]any{"reason": "porque sí"}}, code: 403},
+		{p: req{method: "PUT", rpath: rpath, role: "viewer", body: map[string]any{"reason": "just because"}}, code: 403},
 		{p: req{method: "PUT", rpath: rpath, role: "admin", body: map[string]any{"reason": "   \n"}}, code: 400},
-		{p: req{method: "PUT", rpath: strings.Replace(rpath, "S11.line_vty_0_4", "S99", 1), role: "admin", body: map[string]any{"reason": "porque sí"}}, code: 404},
-		{p: req{method: "PUT", rpath: strings.Replace(rpath, "switch", "ewc", 1), role: "admin", body: map[string]any{"reason": "porque sí"}}, code: 404},
+		{p: req{method: "PUT", rpath: strings.Replace(rpath, "S11.line_vty_0_4", "S99", 1), role: "admin", body: map[string]any{"reason": "just because"}}, code: 404},
+		{p: req{method: "PUT", rpath: strings.Replace(rpath, "switch", "ewc", 1), role: "admin", body: map[string]any{"reason": "just because"}}, code: 404},
 		{p: req{method: "DELETE", rpath: rpath, role: "admin"}, code: 404},
 		{p: req{method: "PUT", rpath: rpath, role: "admin", body: map[string]any{"reason": "cuarto cerrado"}}, code: 204},
 	} {
@@ -69,13 +69,13 @@ func TestAuditOfBackup(t *testing.T) {
 		t.Fatalf("%+v", h)
 	}
 	if *m.Rating <= *a.Rating || m.Pass != a.Pass {
-		t.Error("lo silenciado no cuenta, ni cumple", *a.Rating, *m.Rating)
+		t.Error("what is silenced neither counts nor passes", *a.Rating, *m.Rating)
 	}
 	if w := b.ask(req{method: "DELETE", rpath: rpath, role: "admin"}); w.Code != 204 {
 		t.Fatal(w.Code)
 	}
 	if *view("admin").Rating != *a.Rating {
-		t.Error("no se oyó")
+		t.Error("it was not unsilenced")
 	}
 	var bit struct{ Data []api.AuditEntry }
 	b.good(req{method: "GET", rpath: "/api/v1/operations/auditLog", role: "admin"}, &bit)

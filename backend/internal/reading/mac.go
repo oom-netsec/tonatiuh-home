@@ -8,10 +8,10 @@ import (
 
 var macShape = regexp.MustCompile(`^[0-9a-f]{2}(:[0-9a-f]{2}){5}$`)
 
-// MACValida dice si es una MAC en minúsculas con dos puntos.
+// ValidMAC says whether it is a lowercase MAC with colons.
 func ValidMAC(m string) bool { return macShape.MatchString(m) }
 
-// MAC normaliza «AA-BB…» o «0000.5e00.53ee» a minúsculas con dos puntos; vacío si no es una MAC.
+// MAC normalizes «AA-BB…» or «0000.5e00.53ee» to lowercase with colons; empty if it isn't a MAC.
 func MAC(t string) string {
 	clean := strings.ToLower(strings.NewReplacer(":", "", "-", "", ".", "", " ", "").Replace(t))
 	if len(clean) != 12 {
@@ -27,7 +27,7 @@ func MAC(t string) string {
 	return ""
 }
 
-// MACPrivada dice si es «localmente administrada»: la que inventan iOS y Android por red.
+// PrivateMAC says whether it is «locally administered»: the kind iOS and Android make up per network.
 func PrivateMAC(m string) bool {
 	if len(m) < 2 {
 		return false

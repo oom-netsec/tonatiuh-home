@@ -14,26 +14,26 @@ import (
 )
 
 const (
-	quiet     = 5 * time.Minute // sin mensajes: está apagada o sin red
+	quiet     = 5 * time.Minute // no messages: it is off or has no network
 	maxErrors = 20
-	maxPieces = 8 // AMS y bandejas que se recuerdan
+	maxPieces = 8 // AMS units and trays remembered
 )
 
-var states = map[string]string{"IDLE": "en espera", "PREPARE": "preparing", "SLICING": "laminating", "INIT": "starting", "RUNNING": "printing", "PAUSE": "en pausa", "FINISH": "finished", "FAILED": "failed"}
+var states = map[string]string{"IDLE": "idle", "PREPARE": "preparing", "SLICING": "laminating", "INIT": "starting", "RUNNING": "printing", "PAUSE": "paused", "FINISH": "finished", "FAILED": "failed"}
 
 type tray struct{ material, color string }
 
-// estado acumulado: los mensajes traen solo lo que cambió.
+// state accumulates: messages carry only what changed.
 type state struct {
 	wasRead       time.Time
-	disconnected  bool // lo dijo la nube
+	disconnected  bool // the cloud said so
 	raw, task     string
 	taskID        string
 	progress      *float64
 	layer, layers *int
-	remaining     *int // segundos, contados desde termina
+	remaining     *int // seconds, counted from ends
 	ends          time.Time
-	temp          [4]*float64 // boquilla, su objetivo, cama, su objetivo
+	temp          [4]*float64 // nozzle, its target, bed, its target
 	light         *bool
 	humidity      map[int]int
 	ams           map[int]map[int]tray
@@ -48,7 +48,7 @@ func newState() *state {
 
 type object = map[string]any
 
-// aplicar un mensaje. Un campo con forma rara se ignora; los demás valen. reconecto: la impresora volvió a la nube.
+// apply a message. A field with an odd shape is ignored; the rest count. reconnected: the printer came back to the cloud.
 func (e *state) apply(d []byte, now time.Time) (reconnected, ok bool) {
 	var m object
 	if json.Unmarshal(d, &m) != nil {
@@ -66,7 +66,7 @@ func (e *state) apply(d []byte, now time.Time) (reconnected, ok bool) {
 	}
 	p, es := m["print"].(object)
 	if !es {
-		return false, true // p. ej. la respuesta a la luz
+		return false, true // e.g. the reply to the light
 	}
 	e.wasRead, e.disconnected = now, false
 	text(p["gcode_state"], &e.raw)
@@ -132,7 +132,7 @@ func (e *state) applyAMS(a object) {
 			if j < 0 {
 				continue
 			}
-			if typ, there := t["tray_type"]; typ == "" || !there && noNothing(t) { // vacía: la nube manda solo su número
+			if typ, there := t["tray_type"]; typ == "" || !there && noNothing(t) { // empty: the cloud sends only its number
 				delete(e.ams[i], j)
 				continue
 			}
@@ -186,7 +186,7 @@ func (e *state) data(now time.Time) reading.BambuData {
 			d.AMS = append(d.AMS, reading.Tray{Tray: 4*i + j + 1, Material: b.material, Color: b.color, Active: e.active == 4*i+j})
 		}
 	}
-	for _, i := range slices.Sorted(maps.Keys(e.humidity)) { // con varios AMS se muestra el primero
+	for _, i := range slices.Sorted(maps.Keys(e.humidity)) { // with several AMS units, the first one is shown
 		h := e.humidity[i]
 		d.AMSHumidity = &h
 		break
@@ -202,7 +202,7 @@ func (e *state) data(now time.Time) reading.BambuData {
 	return d
 }
 
-// conPortada: lo impreso desde la nube tiene número de tarea; lo local trae 0.
+// withCover: a print from the cloud has a task number; a local one has 0.
 func (e *state) withCover() bool { return e.taskID != "" && e.taskID != "0" }
 
 func temperature(current, target *float64) *reading.Temperature {
@@ -222,7 +222,7 @@ func list(v any) (r []object) {
 	return r
 }
 
-// numero lee lo que unas veces llega como número y otras como texto.
+// number reads what sometimes arrives as a number and sometimes as text.
 func number(v any) *float64 {
 	switch t := v.(type) {
 	case float64:

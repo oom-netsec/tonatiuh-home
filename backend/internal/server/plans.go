@@ -22,13 +22,13 @@ import (
 )
 
 const (
-	oldSnapshot      = 5 * time.Minute  // más vieja no dice cómo está el puerto
-	fingerprintLasts = 15 * time.Minute // lo que se recuerda un simulacro, para aplicar justo eso
+	oldSnapshot      = 5 * time.Minute  // an older one doesn't say how the port is
+	fingerprintLasts = 15 * time.Minute // how long a dry run is remembered, to apply exactly that
 	maxFingerprints  = 64
-	records          = 2 * time.Minute // lo que tarda en verse en las lecturas lo que un plan escribió
+	records          = 2 * time.Minute // how long it takes for what a plan wrote to show in the readings
 )
 
-// simulacro calculado. El switch tiene la última palabra: el ejecutor vuelve a leer cada cosa antes de escribir.
+// dryRun as computed. The switch has the last word: the executor reads each thing again before writing.
 type dryRun struct {
 	port, template, fingerprint, backup string
 	now                                 bool
@@ -39,10 +39,10 @@ type dryRun struct {
 	waitS                               int
 	neighbor                            *orders.Neighbor
 	when                                time.Time
-	config                              // con que se calculó
+	config                              // what it was computed with
 }
 
-// config de un puerto, con sus renglones tapados para enseñarlos.
+// config of a port, with its lines masked for display.
 type config struct{ blk, globals, cappedCount []string }
 
 func fromConfig(c backups.Raw, port string) (r config) {
@@ -58,7 +58,7 @@ func (c config) capped(l string) string {
 	return "…"
 }
 
-// simulacros recientes, por huella.
+// dryRuns: recent dry runs, by fingerprint.
 type dryRuns struct {
 	mu sync.Mutex
 	m  map[string]dryRun
@@ -83,47 +83,47 @@ func (l *dryRuns) take(fingerprint string, now time.Time) (dryRun, bool) {
 func (s *Server) livePort(name string) (reading.Port, error) {
 	f := s.LiveHub.Snapshot()
 	if f.Switch == nil || s.c.Now().Sub(f.ReadSwitch) > oldSnapshot {
-		return reading.Port{}, noData("del switch", "error.no_data.switch")
+		return reading.Port{}, noData("from the switch", "error.no_data.switch")
 	}
 	for _, p := range f.Ports() {
 		if p.Port == name {
 			return p, nil
 		}
 	}
-	return reading.Port{}, fault.NotFound("Ese puerto no existe").T("error.network.port")
+	return reading.Port{}, fault.NotFound("That port doesn't exist").T("error.network.port")
 }
 
 func forbidden(port string) bool { return slices.Contains(templates.All.Forbidden, port) }
 
-// noSePone dice por qué una plantilla no se puede poner en un puerto; nulo si sí.
+// unknownSets says why a template can't be applied to a port; nil if it can.
 func (s *Server) unknownSets(id string, p reading.Port, c config) *fault.Failed {
 	if forbidden(p.Port) {
-		return fault.Forbidden("port", "En este puerto no se aplican plantillas").T("portPlan.reason.forbidden")
+		return fault.Forbidden("port", "Templates are not applied on this port").T("port_plan.reason.forbidden")
 	}
 	if id == "ap" && p.PoE == nil {
-		return fault.Forbidden("poe", "Este puerto no da energía").T("action.not_applicable.no_poe")
+		return fault.Forbidden("poe", "This port does not supply power").T("action.not_applicable.no_poe")
 	}
 	if id == "pc" && p.Trunk {
-		return fault.Forbidden("trunk", "Es troncal: su VLAN de acceso no aplica").T("action.not_applicable.trunk")
+		return fault.Forbidden("trunk", "It is a trunk: its access VLAN does not apply").T("action.not_applicable.trunk")
 	}
 	if l := templates.Unknown(c.blk); l != "" {
 		l = strings.TrimSpace(c.capped(l))
-		return fault.Forbidden("not_recognized", "Puerto con configuración que no reconozco: %s", l).T("error.plan.not_recognized", "line", l)
+		return fault.Forbidden("not_recognized", "Port with configuration I do not recognize: %s", l).T("error.plan.not_recognized", "line", l)
 	}
 	rule := s.Actions.Protected()[p.Port]
 	for _, r := range templates.All.Templates[id].Lines {
-		if r.Cuts && (slices.Contains(rule.Blocks, "poe_off") || slices.Contains(rule.Blocks, "poe_restart")) { // aunque se pegue a mano: puede cortar lo que se protegió
-			return fault.Forbidden("protected", "El puerto está protegido: %s", rule.Warning).T("portPlan.reason.protected", "warning", rule.Warning)
+		if r.Cuts && (slices.Contains(rule.Blocks, "poe_off") || slices.Contains(rule.Blocks, "poe_restart")) { // even if pasted by hand: it may cut what was protected
+			return fault.Forbidden("protected", "The port is protected: %s", rule.Warning).T("port_plan.reason.protected", "warning", rule.Warning)
 		}
-		// regresarlo tampoco puede tocar algo protegido
+		// reverting it can't touch anything protected either
 		if slices.Contains(rule.Blocks, r.Via) || slices.Contains(rule.Blocks, orders.Reverse(r.Via, map[string]string{"on": "off"}[r.Via])) {
-			return fault.Forbidden("protected", "El puerto está protegido: %s", rule.Warning).T("portPlan.reason.protected", "warning", rule.Warning)
+			return fault.Forbidden("protected", "The port is protected: %s", rule.Warning).T("port_plan.reason.protected", "warning", rule.Warning)
 		}
 	}
 	return nil
 }
 
-// PlantillasPuerto que se pueden poner, y la última que se puso.
+// PortTemplates: the templates that can be applied, and the last one applied.
 func (s *Server) PortTemplates(ctx context.Context, q api.PortTemplatesRequestObject) (api.PortTemplatesResponseObject, error) {
 	keyName, err := s.switchKey(q.Params.Switch)
 	if err != nil {
@@ -183,19 +183,19 @@ func (s *Server) PortTemplates(ctx context.Context, q api.PortTemplatesRequestOb
 	return r, nil
 }
 
-// plantillasSinEscritura: las de un switch al que no se escribe (tanda A), con lo que hay hoy y por qué no.
+// templatesWithoutWrite: the templates of a switch that isn't written to (batch A), with what is there today and why not.
 func (s *Server) templatesWithoutWrite(keyName, port string, writes bool) (api.PortTemplatesResponseObject, error) {
-	reason, t := "Este switch solo se lee: el ejecutor no lo tiene configurado para escribir", texts.T("action.why_not.no_write_access")
+	reason, t := "This switch is read-only: the executor is not set up to write to it", texts.T("action.why_not.no_write_access")
 	if writes {
-		reason, t = "En este switch por ahora no hay planes de puerto: solo en el principal", texts.T("error.switch.actions_only", "key", keyName)
+		reason, t = "On “"+keyName+"” there are no port plans for now: only on the main switch", texts.T("error.switch.actions_only", "key", keyName)
 	}
 	d, _ := s.LiveHub.Snapshot().FromSwitch(keyName)
 	if d == nil {
-		return nil, noData("del switch", "error.no_data.switch")
+		return nil, noData("from the switch", "error.no_data.switch")
 	}
 	i := slices.IndexFunc(d.Ports, func(p reading.Port) bool { return p.Port == port })
 	if i < 0 {
-		return nil, fault.NotFound("Ese puerto no existe").T("error.network.port")
+		return nil, fault.NotFound("That port doesn't exist").T("error.network.port")
 	}
 	p := d.Ports[i]
 	r := api.PortTemplates200JSONResponse{Templates: []api.PortTemplate{}}
@@ -225,14 +225,14 @@ func (s *Server) templatesWithoutWrite(keyName, port string, writes bool) (api.P
 }
 
 func variable(field string) error {
-	return fault.Invalid("variable", "Falta «%s» o no es válido", field).T("error.plan.variable", "field", field)
+	return fault.Invalid("variable", "“%s” is missing or not valid", field).T("error.plan.variable", "field", field)
 }
 
-// simular con la configuración del último respaldo, la de ahora (leer) o la misma de otro simulacro (de). Lo demás, siempre con la foto de ahora.
+// simulate with the configuration of the last backup, the current one (read) or the same one as another dry run (from). Everything else, always with the current snapshot.
 func (s *Server) simulate(ctx context.Context, port, id string, description *string, vlan *int, read bool, de *dryRun, who string) (dryRun, error) {
 	m := dryRun{port: port, template: id, now: read, when: s.c.Now()}
 	if forbidden(port) {
-		return m, fault.Forbidden("port", "En %s no se aplican plantillas", port).T("error.plan.port", "port", port)
+		return m, fault.Forbidden("port", "Templates are not applied on %s", port).T("error.plan.port", "port", port)
 	}
 	p, err := s.livePort(port)
 	if err != nil {
@@ -244,7 +244,7 @@ func (s *Server) simulate(ctx context.Context, port, id string, description *str
 	}
 	if slices.Contains(templates.All.Templates[id].Variables, "vlan") {
 		if p.VLAN != nil {
-			v.VLAN = *p.VLAN // sin decir otra, la de hoy
+			v.VLAN = *p.VLAN // unless another is given, today's
 		}
 		if v.VLAN = o(vlan, v.VLAN); !slices.Contains(s.LiveHub.Snapshot().Switch.VLANs, v.VLAN) {
 			return m, variable("vlan")
@@ -259,13 +259,13 @@ func (s *Server) simulate(ctx context.Context, port, id string, description *str
 			return m, err
 		}
 		if len(c.Lines) == 0 {
-			return m, fault.Conflict("no_config", "No hay configuración guardada del switch: lee la de ahora").T("error.plan.no_config")
+			return m, fault.Conflict("no_config", "There is no saved switch configuration: read the current one").T("error.plan.no_config")
 		}
 		if _, _, there := c.FromPort(port); !there {
-			return m, fault.Conflict("no_port", "%s no está en esa configuración", port).T("error.plan.no_port", "port", port)
+			return m, fault.Conflict("no_port", "%s is not in that configuration", port).T("error.plan.no_port", "port", port)
 		}
 		m.backup, m.wasRead, m.config = c.ID, c.Taken, fromConfig(c, port)
-		if p, err = s.livePort(port); err != nil { // leer tarda: lo que hay ahora
+		if p, err = s.livePort(port); err != nil { // reading takes a while: what is there now
 			return m, err
 		}
 	} else {
@@ -295,7 +295,7 @@ func (s *Server) simulate(ctx context.Context, port, id string, description *str
 	return m, nil
 }
 
-// vecino: lo que hay detrás y cómo reconocerlo. Nulo si no hay enlace. Las MAC solo se ven en la VLAN 1.
+// neighbor: what is behind the port and how to recognize it. Nil if there is no link. MACs are only seen on VLAN 1.
 func (s *Server) neighbor(p reading.Port, vlan int) *orders.Neighbor {
 	if p.State != "up" {
 		return nil
@@ -328,52 +328,52 @@ func (s *Server) noticesOf(m dryRun) (l []string, tt texts.Texts) {
 	tt = texts.Texts{}
 	set := func(t string, x texts.Text) { tt["notices."+strconv.Itoa(len(l))] = x; l = append(l, t) }
 	if n := int(s.c.Now().Sub(m.wasRead) / (24 * time.Hour)); !m.now && n >= 1 {
-		t := fmt.Sprintf("La configuración es de hace %d días: puede no ser la de ahora", n)
+		t := fmt.Sprintf("The configuration is %d days old: it may not be the current one", n)
 		if n == 1 {
-			t = "La configuración es de hace 1 día: puede no ser la de ahora"
+			t = "The configuration is 1 day old: it may not be the current one"
 		}
-		set(t, texts.T("portPlan.warning.old", "n", n))
+		set(t, texts.T("port_plan.warning.old", "n", n))
 	}
 	changes := func(f func(templates.Step) bool) bool {
 		return slices.ContainsFunc(m.steps, func(p templates.Step) bool { return p.State != templates.AlreadyIs && f(p) })
 	}
 	if m.neighbor == nil {
-		set("No hay nada conectado: solo se comprueba lo escrito", texts.T("portPlan.warning.no_neighbor"))
+		set("Nothing is connected: only what was written is verified", texts.T("port_plan.warning.no_neighbor"))
 	} else if m.cuts {
-		set(fmt.Sprintf("Ahí está %s: se espera hasta %d s a que vuelva; si no, se regresa todo", m.neighbor.Name, m.waitS), texts.T("portPlan.warning.neighbor", "neighbor", m.neighbor.Name, "n", m.waitS))
-		set("El puerto se corta un momento", texts.T("portPlan.warning.cuts"))
+		set(fmt.Sprintf("%s is there: it waits up to %d s for it to come back; otherwise everything is undone", m.neighbor.Name, m.waitS), texts.T("port_plan.warning.neighbor", "neighbor", m.neighbor.Name, "n", m.waitS))
+		set("The port goes down for a moment", texts.T("port_plan.warning.cuts"))
 		if changes(func(p templates.Step) bool { return p.Cuts }) {
-			set("Puede cortarle la energía a lo que está conectado: en este switch no se sabe", texts.T("portPlan.warning.power"))
+			set("It may cut power to whatever is connected: on this switch it is not known", texts.T("port_plan.warning.power"))
 		}
 	}
 	if changes(func(p templates.Step) bool { return p.Manual && p.Doubt }) {
-		set("Algún comando es de memoria: míralo con «?» antes de pegarlo", texts.T("portPlan.warning.check"))
+		set("Some commands are from memory: check them with “?” before pasting", texts.T("port_plan.warning.check"))
 	}
 	if changes(func(p templates.Step) bool { return p.ID == "on" }) {
-		set("Prender es aparte, después de comprobar lo pegado", texts.T("portPlan.warning.enable_separately"))
+		set("Turning it on is separate, after verifying what you pasted", texts.T("port_plan.warning.enable_separately"))
 	}
-	set("No se guarda en el switch: guardar es aparte", texts.T("portPlan.warning.unsaved"))
+	set("It is not saved on the switch: saving is separate", texts.T("port_plan.warning.unsaved"))
 	return l, tt
 }
 
-// Simulacro no cambia nada.
+// DryRun changes nothing.
 func (s *Server) DryRun(ctx context.Context, q api.DryRunRequestObject) (api.DryRunResponseObject, error) {
 	if err := s.actionsOnly(q.Params.Switch); err != nil {
 		return nil, err
 	}
 	p := de(ctx)
 	read := o(q.Params.Read, false)
-	if read && p.ses.Role != sessions.Admin { // escribe en el switch (la copia) y abre TFTP
-		return nil, fault.Forbidden("no_permission", "Pedirle la configuración al equipo es solo del administrador; compara respaldos guardados").T("error.backup.admin_only")
+	if read && p.ses.Role != sessions.Admin { // it writes to the switch (the copy) and opens TFTP
+		return nil, fault.Forbidden("no_permission", "Only an administrator can request the device's configuration; compare stored backups instead").T("error.backup.admin_only")
 	}
 	if read {
-		s.Backups.Forget("switch") // lo que se va a aplicar se decide con lo de ahora, no con lo de hace un momento
+		s.Backups.Forget("switch") // what will be applied is decided with the current state, not the one from a moment ago
 	}
 	m, err := s.simulate(ctx, q.Port, string(q.Params.Template), q.Params.Description, q.Params.Vlan, read, nil, p.ses.User)
 	if err != nil {
 		return nil, err
 	}
-	var fingerprint *string // con un respaldo se mira; aplicar pide lo leído ahora
+	var fingerprint *string // with a backup it is only a look; applying needs what is read now
 	if m.now {
 		s.dryRuns.set(m)
 		fingerprint = &m.fingerprint
@@ -408,29 +408,29 @@ func line(x templates.Step) map[string]any {
 	return map[string]any{"id": x.ID, "ago": ago, "what": what, "command": x.Command, "before": x.Before, "after": x.Command, "texts": texts.Texts{"what": t}}
 }
 
-// ── planes ──────────────────────────────────────────────────────────────────
+// ── plans ───────────────────────────────────────────────────────────────────
 
 func runs() *fault.Failed {
-	return fault.Conflict("cannot", "El plan todavía corre").T("portPlan.reason.running")
+	return fault.Conflict("cannot", "The plan is still running").T("port_plan.reason.running")
 }
 
 func undone() *fault.Failed {
-	return fault.Conflict("cannot", "El plan se deshizo").T("portPlan.reason.undone")
+	return fault.Conflict("cannot", "The plan was undone").T("port_plan.reason.undone")
 }
 
 func noResolve() *fault.Failed {
-	return fault.Conflict("cannot", "Primero hay que regresarlo o darlo por bueno").T("portPlan.reason.unresolved")
+	return fault.Conflict("cannot", "Undo it or accept it first").T("port_plan.reason.unresolved")
 }
 
 func closed() *fault.Failed {
-	return fault.Conflict("cannot", "Ya se dio por bueno").T("portPlan.reason.closed")
+	return fault.Conflict("cannot", "It was already accepted").T("port_plan.reason.closed")
 }
 
 func afterChange() *fault.Failed {
-	return fault.Conflict("change", "El puerto cambió después").T("portPlan.reason.change")
+	return fault.Conflict("change", "The port changed afterwards").T("port_plan.reason.change")
 }
 
-// puedeComprobar, puedePrender y puedeDeshacer: nulo si sí.
+// canCheck, canOn and canUndo: nil if it can.
 func canCheck(p actions.Plan) *fault.Failed {
 	switch {
 	case p.Phase == orders.InProgress:
@@ -438,12 +438,12 @@ func canCheck(p actions.Plan) *fault.Failed {
 	case p.Closed != nil:
 		return closed()
 	case !slices.ContainsFunc(p.Lines, func(r actions.PlanLine) bool { return r.Manual }):
-		return fault.Conflict("cannot", "No hay nada que comprobar").T("portPlan.reason.nothing_applied")
+		return fault.Conflict("cannot", "There is nothing to verify").T("port_plan.reason.nothing_applied")
 	}
 	return nil
 }
 
-// puedeRegresar lo que quedó sin regresar, o sin saberse.
+// canRevert what was left unreverted, or unknown.
 func canRevert(p actions.Plan) *fault.Failed {
 	switch {
 	case p.Phase == orders.InProgress:
@@ -451,7 +451,7 @@ func canRevert(p actions.Plan) *fault.Failed {
 	case p.Closed != nil:
 		return closed()
 	case p.Phase != orders.Failed && p.Phase != orders.Review || !did(p):
-		return fault.Conflict("cannot", "No quedó nada por regresar").T("portPlan.reason.nothing_to_revert")
+		return fault.Conflict("cannot", "There is nothing left to undo").T("port_plan.reason.nothing_to_revert")
 	}
 	return nil
 }
@@ -487,7 +487,7 @@ func (s *Server) canOn(p actions.Plan, anyway bool) *fault.Failed {
 	case p.Phase == orders.InProgress:
 		return runs()
 	case r == nil || r.Result == orders.Remained:
-		return fault.Conflict("cannot", "El puerto ya está prendido").T("portPlan.reason.already_on")
+		return fault.Conflict("cannot", "The port is already on").T("port_plan.reason.already_on")
 	case p.Closed != nil:
 		return closed()
 	case p.Phase == orders.Undone:
@@ -495,7 +495,7 @@ func (s *Server) canOn(p actions.Plan, anyway bool) *fault.Failed {
 	case p.Phase != orders.Done:
 		return noResolve()
 	case !anyway && p.PasteMissing(s.c.Now()):
-		return fault.Conflict("missing_check", "Falta comprobar lo que se pega, o prender de todos modos").T("error.plan.missing_check")
+		return fault.Conflict("missing_check", "What you paste has not been verified yet; verify it, or turn it on anyway").T("error.plan.missing_check")
 	}
 	return nil
 }
@@ -511,11 +511,11 @@ func (s *Server) canUndo(p actions.Plan) *fault.Failed {
 	case p.Phase != orders.Done:
 		return noResolve()
 	case !did(p):
-		return fault.Conflict("cannot", "Tonatiuh no cambió nada que regresar").T("portPlan.reason.nothing_done")
+		return fault.Conflict("cannot", "Tonatiuh changed nothing to undo").T("port_plan.reason.nothing_done")
 	}
 	f := s.LiveHub.Snapshot()
 	if p.End == nil || f.ReadSwitch.Sub(*p.End) < records {
-		return nil // todavía no se ve en las lecturas: el ejecutor lo mira al escribir
+		return nil // not yet visible in the readings: the executor checks it when writing
 	}
 	for _, x := range f.Ports() {
 		if x.Port != p.Port {
@@ -544,7 +544,7 @@ func (s *Server) canUndo(p actions.Plan) *fault.Failed {
 	return nil
 }
 
-// Plan en la forma del contrato.
+// Plan in the contract's shape.
 func (s *Server) Plan(p actions.Plan) (api.PlanState, error) {
 	rs := []map[string]any{}
 	for _, x := range p.Lines {
@@ -561,7 +561,7 @@ func (s *Server) Plan(p actions.Plan) (api.PlanState, error) {
 		}
 	}
 	view("check", canCheck(p))
-	if fromOn(p) != nil { // la de AP no prende
+	if fromOn(p) != nil { // the AP template doesn't turn on
 		view("on", s.canOn(p, false))
 	}
 	view("undo", s.canUndo(p))
@@ -584,7 +584,7 @@ func (s *Server) Plan(p actions.Plan) (api.PlanState, error) {
 	return pass[api.PlanState](m)
 }
 
-// PlanPared: en qué va y cómo acabó, no lo que se escribe en un puerto.
+// WallPlan: how far along it is and how it ended, not what is written to a port.
 func WallPlan(p api.PlanState) api.PlanState {
 	p.Lines, p.Copy, p.Reverse, p.Neighbor, p.Detail, p.Texts = []api.PlanLine{}, []string{}, []string{}, nil, "", nil
 	return p
@@ -599,7 +599,7 @@ func (s *Server) PlanState(ctx context.Context, q api.PlanStateRequestObject) (a
 	return api.PlanState200JSONResponse(x), err
 }
 
-// AplicarPlan: la parte de Tonatiuh del simulacro aprobado, menos prender.
+// ApplyPlan: Tonatiuh's part of the approved dry run, except turning on.
 func (s *Server) ApplyPlan(ctx context.Context, q api.ApplyPlanRequestObject) (api.ApplyPlanResponseObject, error) {
 	if err := s.actionsOnly(q.Params.Switch); err != nil {
 		return nil, err
@@ -611,19 +611,19 @@ func (s *Server) ApplyPlan(ctx context.Context, q api.ApplyPlanRequestObject) (a
 func (s *Server) requestApply(ctx context.Context, q api.ApplyPlanRequestObject) (r actions.Request, err error) {
 	p, b := de(ctx), *q.Body
 	m, there := s.dryRuns.take(b.Fingerprint, s.c.Now())
-	// solo el simulacro leído en vivo y reciente; se vuelve a calcular con la foto de ahora y esa misma configuración. La huella lleva lo que hay detrás
+	// only a recent dry run read live; it is computed again with the current snapshot and that same configuration. The fingerprint includes what is behind
 	if !there || !m.now || m.port != q.Port || m.template != string(b.Template) || s.c.Now().Sub(m.wasRead) > fingerprintLasts {
-		return r, fault.Conflict("no_config", "Para aplicar hace falta el simulacro con la configuración leída ahora").T("error.plan.not_live")
+		return r, fault.Conflict("no_config", "Applying needs the dry run with the configuration read now").T("error.plan.not_live")
 	}
 	n, err := s.simulate(ctx, q.Port, string(b.Template), b.Description, b.Vlan, false, &m, p.ses.User)
 	if err != nil {
 		return r, err
 	}
 	if n.fingerprint != b.Fingerprint {
-		return r, fault.Conflict("change", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.change")
+		return r, fault.Conflict("change", "The port is no longer as it was in the dry run: run it again").T("error.plan.change")
 	}
 	if n.cuts && !o(b.Confirmed, false) {
-		return r, fault.ConfirmMissing("El puerto se corta un momento").T("portPlan.warning.cuts")
+		return r, fault.ConfirmMissing("The port goes down for a moment").T("port_plan.warning.cuts")
 	}
 	r = actions.Request{Neighbor: n.neighbor, NeighborS: n.waitS,
 		Plan: actions.Plan{ID: ids.New(), Port: n.port, Template: n.template, Who: p.ses.User, Copy: n.copy, Reverse: n.reverse, Neighbor: n.neighbor, Start: s.c.Now().UTC(), Lines: []actions.PlanLine{}}}
@@ -636,13 +636,13 @@ func (s *Server) requestApply(ctx context.Context, q api.ApplyPlanRequestObject)
 			if !x.Manual && x.ID != actions.On {
 				r.Changes = append(r.Changes, orders.PlanChange{Line: x.ID, Action: x.Action, Value: x.Value, Si: x.Si})
 			}
-		case !x.Manual: // lo pegado lo dice una configuración de antes de aplicar: falta comprobarlo
+		case !x.Manual: // what is pasted is described by a configuration from before applying: it still needs verifying
 			y.Result = orders.Remained
 		}
 		r.Plan.Lines = append(r.Plan.Lines, y)
 	}
 	if !missing {
-		return r, fault.Conflict("nothing", "No hay nada que aplicar: ya está todo").T("error.plan.nothing")
+		return r, fault.Conflict("nothing", "There is nothing to apply: it is all in place").T("error.plan.nothing")
 	}
 	return r, nil
 }
@@ -656,7 +656,7 @@ func (s *Server) run(ctx context.Context, part, pin string, confirmed *bool, dec
 	return s.Plan(g)
 }
 
-// PrenderPlan: el último paso.
+// EnablePlan: the last step.
 func (s *Server) EnablePlanPort(ctx context.Context, q api.EnablePlanPortRequestObject) (api.EnablePlanPortResponseObject, error) {
 	x, err := s.run(ctx, actions.On, q.Params.XPin, q.Body.Confirmed, func() (r actions.Request, err error) {
 		if r.Plan, err = s.Actions.Plan(ctx, q.Plan); err != nil {
@@ -671,15 +671,15 @@ func (s *Server) EnablePlanPort(ctx context.Context, q api.EnablePlanPortRequest
 	return api.EnablePlanPort202JSONResponse(x), err
 }
 
-// pideEntiendo si regresar eso apaga, mueve energía o cambia de VLAN.
+// understoodAsks asks for "I understand" if reverting that turns off, changes power or changes VLAN.
 func understoodAsks(p actions.Plan, confirmed *bool) error {
 	if !o(confirmed, false) && slices.ContainsFunc(p.Lines, func(r actions.PlanLine) bool { return r.Did && r.Action != "description" }) {
-		return fault.ConfirmMissing("El puerto se corta un momento").T("portPlan.warning.cuts")
+		return fault.ConfirmMissing("The port goes down for a moment").T("port_plan.warning.cuts")
 	}
 	return nil
 }
 
-// DeshacerPlan: regresa lo de Tonatiuh, de lo último a lo primero, si sigue como el plan lo dejó.
+// UndoPlan: reverts Tonatiuh's part, last to first, if it is still as the plan left it.
 func (s *Server) UndoPlan(ctx context.Context, q api.UndoPlanRequestObject) (api.UndoPlanResponseObject, error) {
 	x, err := s.run(ctx, actions.Undo, q.Params.XPin, q.Body.Confirmed, func() (r actions.Request, err error) {
 		if r.Plan, err = s.Actions.Plan(ctx, q.Plan); err != nil {
@@ -712,7 +712,7 @@ func (s *Server) UndoPlan(ctx context.Context, q api.UndoPlanRequestObject) (api
 			switch c.Action {
 			case "vlan":
 				r.NeighborS = max(r.NeighborS, templates.All.Waits.Neighbor)
-				if r.Neighbor != nil && r.Neighbor.Type == "mac" && x.Si != "1" { // en otra VLAN no se ven las MAC
+				if r.Neighbor != nil && r.Neighbor.Type == "mac" && x.Si != "1" { // MACs aren't seen on another VLAN
 					r.Neighbor = &orders.Neighbor{Type: "link", Name: r.Neighbor.Name}
 				}
 			case "poe_on":
@@ -720,18 +720,18 @@ func (s *Server) UndoPlan(ctx context.Context, q api.UndoPlanRequestObject) (api
 			}
 			r.Changes = append(r.Changes, c)
 		}
-		if r.Changes[0].Action == "off" { // se apaga a propósito: no hay a quién esperar
+		if r.Changes[0].Action == "off" { // it is turned off on purpose: nothing to wait for
 			r.Neighbor = nil
 		}
 		return r, nil
 	})
 	if f := fault.From(err); f != nil && f.Code == "change" {
-		err = fault.Conflict("change", "El puerto ya cambió después de ese plan: no se regresa solo").T("error.plan.no_undo")
+		err = fault.Conflict("change", "The port changed after that plan: it is not undone automatically").T("error.plan.no_undo")
 	}
 	return api.UndoPlan202JSONResponse(x), err
 }
 
-// RegresarPlan vuelve a intentar lo que quedó sin regresar: va como se hizo, y el ejecutor mira cada cosa antes de tocarla.
+// RevertPlan retries what was left unreverted: it goes as it was done, and the executor checks each thing before touching it.
 func (s *Server) RevertPlan(ctx context.Context, q api.RevertPlanRequestObject) (api.RevertPlanResponseObject, error) {
 	x, err := s.run(ctx, actions.Revert, q.Params.XPin, q.Body.Confirmed, func() (r actions.Request, err error) {
 		if r.Plan, err = s.Actions.Plan(ctx, q.Plan); err != nil {
@@ -753,7 +753,7 @@ func (s *Server) RevertPlan(ctx context.Context, q api.RevertPlanRequestObject) 
 	return api.RevertPlan202JSONResponse(x), err
 }
 
-// DarPorBueno cierra un plan como está.
+// AcceptPlan closes a plan as it is.
 func (s *Server) AcceptPlan(ctx context.Context, q api.AcceptPlanRequestObject) (api.AcceptPlanResponseObject, error) {
 	p := de(ctx)
 	g, err := s.Actions.Close(ctx, q.Plan, q.Params.XPin, p.ses.User, p.ip, func(p actions.Plan) error {
@@ -769,7 +769,7 @@ func (s *Server) AcceptPlan(ctx context.Context, q api.AcceptPlanRequestObject) 
 	return api.AcceptPlan200JSONResponse(x), err
 }
 
-// ComprobarPlan le pide al switch su configuración y dice cómo quedó cada renglón.
+// CheckPlan asks the switch for its configuration and says how each line ended up.
 func (s *Server) CheckPlan(ctx context.Context, q api.CheckPlanRequestObject) (api.CheckPlanResponseObject, error) {
 	g, err := s.Actions.Plan(ctx, q.Plan)
 	if err != nil {
@@ -778,14 +778,14 @@ func (s *Server) CheckPlan(ctx context.Context, q api.CheckPlanRequestObject) (a
 	if n := canCheck(g); n != nil {
 		return nil, n
 	}
-	s.Backups.Forget("switch") // recién pegado: lo leído hace un minuto no sirve
+	s.Backups.Forget("switch") // just pasted: what was read a minute ago is no use
 	c, err := s.Backups.Config(ctx, "switch", true, de(ctx).ses.User)
 	if err != nil {
 		return nil, err
 	}
 	blk, globals, there := c.FromPort(g.Port)
 	if !there {
-		return nil, fault.Conflict("no_port", "%s no está en esa configuración", g.Port).T("error.plan.no_port", "port", g.Port)
+		return nil, fault.Conflict("no_port", "%s is not in that configuration", g.Port).T("error.plan.no_port", "port", g.Port)
 	}
 	now := s.c.Now().UTC()
 	g, err = s.Actions.Checked(ctx, g.ID, func(p *actions.Plan) {
@@ -793,7 +793,7 @@ func (s *Server) CheckPlan(ctx context.Context, q api.CheckPlanRequestObject) (a
 		var remain []templates.Step
 		for i := range p.Lines {
 			r := &p.Lines[i]
-			if !r.Manual && p.Phase != orders.Done { // lo que se deshizo, se deshizo
+			if !r.Manual && p.Phase != orders.Done { // what was undone stays undone
 				continue
 			}
 			r.Result, r.Read = templates.Check(p.Template, r.Step, templates.Config{Block: blk, General: globals})

@@ -23,10 +23,10 @@ import (
 	"tonatiuh/backend/internal/sessions"
 )
 
-// ArchivoAjustes: lo que se contestó en el primer arranque, en la carpeta de datos. El recolector lo lee para encender velocidad.
+// SettingsFile: what was answered in the first run, in the settings folder. The collector reads it to turn on the speed test.
 const SettingsFile = "settings.json"
 
-// Ajustes de la instalación (0.1).
+// Settings of the installation (0.1).
 type Settings struct {
 	Language string `json:"language"`
 	Speed    bool   `json:"speed"`
@@ -46,11 +46,11 @@ func (s *Server) settings() (a Settings) {
 	return
 }
 
-// huellaCA: SHA-256 del certificado (DER) de la CA local. Acepta el archivo en PEM o DER.
+// caFingerprint: SHA-256 of the local CA's certificate (DER). Accepts the file in PEM or DER.
 func (s *Server) caFingerprint() (string, error) {
 	b, err := readCA(s.c.CA)
 	if err != nil {
-		return "", fault.NotAvailable("no_data", "Todavía no hay CA local: espera a que arranque la puerta").T("error.no_data.ca")
+		return "", fault.NotAvailable("no_data", "There is no local CA yet: wait for the gateway to start").T("error.no_data.ca")
 	}
 	if p, _ := pem.Decode(b); p != nil {
 		b = p.Bytes
@@ -75,9 +75,9 @@ func (s *Server) ClaimFirstRun(ctx context.Context, q api.ClaimFirstRunRequestOb
 	return api.ClaimFirstRun200JSONResponse{Token: f, Expires: expires}, nil
 }
 
-// TerminarPrimerArranque: la cuenta admin, su idioma, los ajustes y, al final, el PIN en el ejecutor; todo bajo el candado del primer
-// arranque (Hacer). Si algo falla, la ficha sigue valiendo y reintentar con ella no repite lo ya hecho: la cuenta creada con esa ficha
-// se reusa, y el PIN va al final porque fijarlo dos veces da 409.
+// FinishFirstRun: the admin account, its language, the settings and, last, the PIN on the executor; all under the first-run lock
+// (Do). If something fails, the token stays valid and retrying with it does not repeat what is done: the account created with that
+// token is reused, and the PIN goes last because setting it twice gives 409.
 func (s *Server) FinishFirstRun(ctx context.Context, q api.FinishFirstRunRequestObject) (api.FinishFirstRunResponseObject, error) {
 	b := q.Body
 	a := Settings{Language: "en", Speed: true, Provider: o(b.Provider, ""), Home: o(b.Home, "")}
@@ -88,14 +88,14 @@ func (s *Server) FinishFirstRun(ctx context.Context, q api.FinishFirstRunRequest
 		a.Speed = *b.Speed
 	}
 	since := s.actor(ctx).Since
-	resumed := s.First.Resumed() // ya hay admin y solo falta el PIN: no se crea otra cuenta
+	resumed := s.First.Resumed() // there is already an admin and only the PIN is missing: no other account is created
 	err := s.First.Do(b.Token, func() error {
 		h := &s.firstDone
 		if h.token != b.Token {
 			*h = firstDone{token: b.Token}
 		}
 		if !resumed && h.user != b.Admin.User {
-			c, err := s.Sessions.Create(ctx, sessions.Data{User: b.Admin.User, Name: b.Admin.User, Role: sessions.Admin, Password: &b.Admin.Password}, "primer arranque", since)
+			c, err := s.Sessions.Create(ctx, sessions.Data{User: b.Admin.User, Name: b.Admin.User, Role: sessions.Admin, Password: &b.Admin.Password}, "first run", since)
 			if err != nil {
 				return err
 			}
@@ -108,10 +108,10 @@ func (s *Server) FinishFirstRun(ctx context.Context, q api.FinishFirstRunRequest
 		}
 		j, _ := json.Marshal(a)
 		t := s.settingsPath()
-		if err := atomic.Write(t, j, 0o640); err != nil { // el recolector lo lee por grupo
+		if err := atomic.Write(t, j, 0o640); err != nil { // the collector reads it through its group
 			return err
 		}
-		if h.pin == b.Pin { // ya puesto con esta ficha: falló lo de después (guardar que se terminó)
+		if h.pin == b.Pin { // already set with this token: what came after failed (saving that it finished)
 			return nil
 		}
 		if err := s.Actions.SetPIN(ctx, b.Pin); err != nil {
@@ -126,10 +126,10 @@ func (s *Server) FinishFirstRun(ctx context.Context, q api.FinishFirstRunRequest
 	return api.FinishFirstRun204Response{}, nil
 }
 
-// primerHecho: lo que ya hizo el asistente con una ficha, para que reintentar no lo repita. Solo se toca bajo el candado del primer arranque.
+// firstDone: what the wizard already did with a token, so a retry does not repeat it. Only touched under the first-run lock.
 type firstDone struct{ token, user, account, pin string }
 
-// leerCA de una ruta o de una URL de la puerta (Caddy guarda su CA 0600 con otro usuario: el núcleo no la puede leer del disco).
+// readCA from a path or from a URL on the edge (Caddy keeps its CA 0600 under another user: the core cannot read it from disk).
 func readCA(where string) ([]byte, error) {
 	if !strings.HasPrefix(where, "http://") && !strings.HasPrefix(where, "https://") {
 		return os.ReadFile(where)
@@ -141,13 +141,13 @@ func readCA(where string) ([]byte, error) {
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("la puerta dijo %d", r.StatusCode)
+		return nil, fmt.Errorf("the edge answered %d", r.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(r.Body, 64<<10))
 }
 
-// MoverAjustes, al arrancar (de 0.1 a 0.2): en 0.1 ajustes.json quedaba en la carpeta de datos. Si en la de ajustes no hay y en datos
-// sí, se copia (0640: el recolector lo lee por grupo) y se anota; el viejo se queda.
+// MoveSettings, at startup (0.1 to 0.2): in 0.1 the settings file lived in the data folder. If the settings folder has none and the
+// data folder does, it is copied (0640: the collector reads it through its group) and logged; the old one stays.
 func (s *Server) MoveSettings(ctx context.Context) error {
 	old, newer := filepath.Join(s.c.Data, SettingsFile), s.settingsPath()
 	if filepath.Clean(old) == filepath.Clean(newer) {
@@ -166,5 +166,5 @@ func (s *Server) MoveSettings(ctx context.Context) error {
 	if err := atomic.Write(newer, b, 0o640); err != nil {
 		return err
 	}
-	return s.Book.Append(ctx, auditlog.AuditEntry{Who: "core", Since: "core", What: "ajustes movidos", OK: true, Detail: "de " + old + " a " + newer})
+	return s.Book.Append(ctx, auditlog.AuditEntry{Who: "core", Since: "core", What: "settings moved", OK: true, Detail: "from " + old + " to " + newer})
 }

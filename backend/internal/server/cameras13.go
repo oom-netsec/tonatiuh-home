@@ -16,18 +16,18 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Cámaras ONVIF y RTSP.
+// ONVIF and RTSP cameras.
 
-// probando: una prueba a la vez en toda la casa.
+// underTest: one test at a time in the whole home.
 var underTest sync.Mutex
 
-// motivosPrueba: el texto de cada motivo (camara.prueba.<motivo>).
+// testReasons: the text of each reason (camera.test.<reason>).
 var testReasons = map[string]string{
-	"not_answering": "La cámara no contesta", "credential": "La cámara no aceptó el usuario o la contraseña", "no_profiles": "La cámara no tiene perfiles de video",
-	"other_address": "La cámara dio una URL hacia otra dirección: se descarta", "no_video": "Contesta, pero no hay video por esa URL", "not_understood": "La cámara contestó algo que no se entiende",
+	"not_answering": "The camera does not answer", "credential": "The camera rejected the user or password", "no_profiles": "The camera has no video profiles",
+	"other_address": "The camera gave a URL to another address: discarded", "no_video": "It answers, but there is no video at that URL", "not_understood": "The camera answered something that cannot be understood",
 }
 
-// redDeLaCasa: la importada; sin ella (instalación nueva), la subred que reporta el descubridor.
+// homeNetwork: the imported one; without it (a new install), the subnet the discovery service reports.
 func (s *Server) homeNetwork() (netip.Prefix, error) {
 	if p := s.Inventory.Snapshot().Network.Prefix; p != "" {
 		return netip.ParsePrefix(p)
@@ -35,17 +35,17 @@ func (s *Server) homeNetwork() (netip.Prefix, error) {
 	if r := s.LiveHub.Snapshot().SeenNetwork; r.IsValid() {
 		return r, nil
 	}
-	return netip.Prefix{}, errors.New("todavía no se sabe la red de la casa")
+	return netip.Prefix{}, errors.New("the home network is not known yet")
 }
 
-// deLaCasa: una IP de la red de la casa que puede ser un aparato.
+// home: an IP of the home network that can be a device.
 func (s *Server) home(ip string) bool {
 	network, err := s.homeNetwork()
 	a, e2 := netip.ParseAddr(ip)
 	if err != nil || e2 != nil || !a.Is4() || !network.Contains(a) || a == network.Masked().Addr() || !reading.DeviceIP(ip) {
 		return false
 	}
-	last := network.Masked().Addr().As4() // la de difusión tampoco es un aparato
+	last := network.Masked().Addr().As4() // the broadcast address is not a device either
 	for i := network.Bits(); i < 32; i++ {
 		last[i/8] |= 1 << (7 - i%8)
 	}
@@ -55,13 +55,13 @@ func (s *Server) home(ip string) bool {
 func (s *Server) TestCamera(ctx context.Context, q api.TestCameraRequestObject) (api.TestCameraResponseObject, error) {
 	b := q.Body
 	if !s.home(b.Ip) {
-		return nil, fault.Invalid("ip", "%s no es una dirección de la casa", b.Ip).T("error.camera.ip_outside", "ip", b.Ip)
+		return nil, fault.Invalid("ip", "%s is not a home address", b.Ip).T("error.camera.ip_outside", "ip", b.Ip)
 	}
 	if b.Path != nil && inventory.PathWithKey(*b.Path) {
-		return nil, fault.Invalid("path", "La ruta lleva usuario o contraseña: van en el secreto de la cámara").T("error.device.path_with_secret")
+		return nil, fault.Invalid("path", "The path carries a user or password: those go in the camera secret").T("error.device.path_with_secret")
 	}
 	if !underTest.TryLock() {
-		return nil, fault.TooMany("Ya hay una prueba en curso: espera a que termine").T("error.camera.test_one")
+		return nil, fault.TooMany("A test is already running: wait for it to finish").T("error.camera.test_one")
 	}
 	defer underTest.Unlock()
 	p := home.Test{IP: b.Ip, Type: string(b.Type), Path: b.Path, Profile: b.Profile, User: b.User, Password: b.Password}
@@ -127,7 +127,7 @@ func (s *Server) DiscoverCameras(ctx context.Context, _ api.DiscoverCamerasReque
 	return api.DiscoverCameras200JSONResponse(r), err
 }
 
-// descubrir: lo que contestó la LAN (lo pregunta el recolector), con la MAC que se ve en esa IP y el equipo si ya lo es. Solo propone.
+// discover: what answered on the LAN (the collector asks), with the MAC seen at that IP and the device if it already is one. It only proposes.
 func (s *Server) discover(ctx context.Context, method, rpath string, waitTime time.Duration) (api.DiscoveredCameras, error) {
 	c, end := context.WithTimeout(ctx, waitTime)
 	defer end()

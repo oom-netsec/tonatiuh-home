@@ -21,7 +21,7 @@ import (
 	"tonatiuh/backend/internal/versions"
 )
 
-// exportar como admin: el archivo tal cual.
+// export as admin: the file as it is.
 func (b *bench) export() (raw []byte, m map[string]any) {
 	b.t.Helper()
 	w := b.ask(req{method: "GET", rpath: "/api/v1/settings/export", role: "admin"})
@@ -36,7 +36,7 @@ func (b *bench) export() (raw []byte, m map[string]any) {
 
 func (b *bench) simulate(file any, withScheduled bool) (r api.ImportDryRun) {
 	b.t.Helper()
-	rpath := "/api/v1/settings/import/simulacro"
+	rpath := "/api/v1/settings/import/dryRun"
 	if withScheduled {
 		rpath += "?scheduledChanges=true"
 	}
@@ -83,47 +83,47 @@ func TestExportAndImport(t *testing.T) {
 	b.good(b.withPIN("POST", "/scheduledChanges", map[string]any{"action": "bounce", "port": "Gi0/9", "when": map[string]any{"type": "weekly", "hour": "04:00", "days": []string{"monday"}}, "confirmed": true}), &p)
 
 	if w := b.ask(req{method: "GET", rpath: "/api/v1/settings/export", role: "viewer"}); w.Code != 403 {
-		t.Fatal("solo admin", w.Code)
+		t.Fatal("admin only", w.Code)
 	}
 	raw, m := b.export()
 	if strings.Contains(string(raw), keyName) || strings.Contains(string(raw), "$argon") || strings.Contains(string(raw), pin) {
-		t.Fatal("se fue un secreto")
+		t.Fatal("a secret leaked")
 	}
 	d := fileData(m)
 	if len(d["devices"].([]any)) != len(b.s.Inventory.Snapshot().Devices) || len(d["scheduledChanges"].([]any)) != 1 || len(d["silences"].([]any)) != 1 || len(d["floors"].([]any)) != 1 {
 		t.Fatalf("%v", d)
 	}
 	if c := d["floors"].([]any)[0].(map[string]any)["rooms"].([]any)[0].(map[string]any); c["color"] != "#dbeafe" {
-		t.Fatalf("el piso va completo: %v", c)
+		t.Fatalf("the floor goes whole: %v", c)
 	}
 	var n int
-	if err := b.op.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM audit_entries WHERE what = 'exportar' AND who = 'admin'").Scan(&n); err != nil || n != 1 {
-		t.Fatal("sin asiento", n, err)
+	if err := b.op.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM audit_entries WHERE what = 'export' AND who = 'admin'").Scan(&n); err != nil || n != 1 {
+		t.Fatal("no audit entry", n, err)
 	}
 
 	s := b.simulate(m, false)
-	if len(s.Adds)+len(s.Changes)+len(s.Removes)+len(s.Conflicts) > 0 || s.WithScheduledChanges || s.ScheduledChanges != 1 || len(s.Notices) != 1 || s.Since.Who != "admin" || s.Since.Format != 1 {
-		t.Fatalf("lo mismo no cambia nada: %+v", s)
+	if len(s.Adds)+len(s.Changes)+len(s.Removes)+len(s.Conflicts) > 0 || s.WithScheduledChanges || s.ScheduledChanges != 1 || len(s.Notices) != 1 || s.Since.Who != "admin" || s.Since.Format != formatToday {
+		t.Fatalf("the same file changes nothing: %+v", s)
 	}
 
 	deviceIn(m, "DVR")["name"] = "DVR bis"
 	noDevice(m, "HP")
-	d["silences"], d["scheduledChanges"] = []any{}, []any{} // sin la bandera, la programada de aquí se queda
+	d["silences"], d["scheduledChanges"] = []any{}, []any{} // without the flag, the scheduled change here stays
 	s = b.simulate(m, false)
-	if !slices.Equal(changes(s.Changes), []string{"equipo DVR bis"}) || !slices.Equal(s.Changes[0].Fields, []string{"name"}) ||
-		!slices.Equal(changes(s.Removes), []string{"equipo HP", "silencio ntp · switch"}) || s.ScheduledChanges != 0 {
+	if !slices.Equal(changes(s.Changes), []string{"device DVR bis"}) || !slices.Equal(s.Changes[0].Fields, []string{"name"}) ||
+		!slices.Equal(changes(s.Removes), []string{"device HP", "silence ntp · switch"}) || s.ScheduledChanges != 0 {
 		t.Fatalf("%+v", s)
 	}
 	if k, r := b.imp(m, strings.Repeat("0", 64), false); k != 409 || !strings.Contains(r, "error.import.change") {
-		t.Fatal("otra huella", k, r)
+		t.Fatal("another fingerprint", k, r)
 	}
 	if k, r := b.imp(m, s.Fingerprint, true); k != 409 || !strings.Contains(r, "error.import.change") {
-		t.Fatal("otra bandera", k, r)
+		t.Fatal("another flag", k, r)
 	}
 	noPIN := b.withPIN("POST", "/settings/import", map[string]any{"fingerprint": s.Fingerprint, "file": m})
 	noPIN.cab = nil
 	if w := b.ask(noPIN); w.Code != 401 {
-		t.Fatal("sin PIN", w.Code)
+		t.Fatal("no PIN", w.Code)
 	}
 	k, r := b.imp(m, s.Fingerprint, false)
 	var done api.ImportResult
@@ -132,22 +132,22 @@ func TestExportAndImport(t *testing.T) {
 	}
 	f := b.s.Inventory.Snapshot()
 	if f.Device(ids["DVR"]).Name != "DVR bis" || f.Device(ids["HP"]).Stage != inventory.Retired || len(f.Devices) != 8 {
-		t.Fatal("no se aplicó")
+		t.Fatal("not applied")
 	}
 	if l, _ := b.s.Scheduler.List(ctx); len(l) != 1 || !l[0].Active {
-		t.Fatal("la programada de aquí no se toca sin la bandera", l)
+		t.Fatal("the scheduled change here is not touched without the flag", l)
 	}
 	if l, _ := b.s.Silences.From(ctx, "switch"); len(l) != 0 {
-		t.Fatal("el silencio se quita", l)
+		t.Fatal("the silence is removed", l)
 	}
-	if err := b.op.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM audit_entries WHERE what = 'importar' AND who = 'admin'").Scan(&n); err != nil || n != 1 {
-		t.Fatal("sin asiento", n, err)
+	if err := b.op.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM audit_entries WHERE what = 'import' AND who = 'admin'").Scan(&n); err != nil || n != 1 {
+		t.Fatal("no audit entry", n, err)
 	}
 	if k, _ := b.imp(m, s.Fingerprint, false); k != 409 {
-		t.Fatal("la misma huella ya no vale: lo guardado cambió", k)
+		t.Fatal("the same fingerprint no longer works: what is stored changed", k)
 	}
 
-	// el de antes lo deja como estaba
+	// the previous file puts things back as they were
 	old, err := os.ReadFile(filepath.Join(b.data, "imports", done.Before))
 	if err != nil {
 		t.Fatal(err)
@@ -162,13 +162,13 @@ func TestExportAndImport(t *testing.T) {
 	}
 	f = b.s.Inventory.Snapshot()
 	if f.Device(ids["DVR"]).Name != "DVR" || f.Device(ids["HP"]).Stage != inventory.InUse {
-		t.Fatal("no regresó")
+		t.Fatal("did not go back")
 	}
 	if l, _ := b.s.Silences.From(ctx, "switch"); l["ntp"].Reason != "No hay NTP" || l["ntp"].Fingerprint != "h1" {
-		t.Fatal("el silencio regresa con su huella", l)
+		t.Fatal("the silence comes back with its fingerprint", l)
 	}
 	if s := b.simulate(before, false); len(s.Adds)+len(s.Changes)+len(s.Removes) > 0 {
-		t.Fatalf("ya quedó igual: %+v", s)
+		t.Fatalf("already the same: %+v", s)
 	}
 }
 
@@ -187,14 +187,14 @@ func TestImportScheduled(t *testing.T) {
 
 	s := b.simulate(m, false)
 	if len(s.Adds)+len(s.Removes) > 0 || s.ScheduledChanges != 1 || s.WithScheduledChanges {
-		t.Fatalf("sin bandera no se tocan: %+v", s)
+		t.Fatalf("without the flag they are not touched: %+v", s)
 	}
 	s = b.simulate(m, true)
-	if !s.WithScheduledChanges || !slices.Equal(changes(s.Adds), []string{"programada apagar Gi0/9"}) || !slices.Equal(changes(s.Removes), []string{"programada bounce Gi0/9"}) || len(s.Notices) != 0 {
+	if !s.WithScheduledChanges || !slices.Equal(changes(s.Adds), []string{"scheduledChange off Gi0/9"}) || !slices.Equal(changes(s.Removes), []string{"scheduledChange bounce Gi0/9"}) || len(s.Notices) != 0 {
 		t.Fatalf("%+v", s)
 	}
 	if k, r := b.imp(m, s.Fingerprint, false); k != 409 {
-		t.Fatal("la bandera va en la huella", k, r)
+		t.Fatal("the flag is part of the fingerprint", k, r)
 	}
 	b.ej.requested = nil
 	k, r := b.imp(m, s.Fingerprint, true)
@@ -202,8 +202,8 @@ func TestImportScheduled(t *testing.T) {
 	if k != 200 || json.Unmarshal([]byte(r), &done) != nil || done.ScheduledChanges != 2 || done.Added != 1 || done.Removed != 1 {
 		t.Fatal(k, r)
 	}
-	if !slices.Contains(b.ej.requested, "DELETE /permisos/"+p.Id.String()) || !slices.ContainsFunc(b.ej.permissions, func(x orders.Permission) bool { return x.ID == other["id"] && x.Who == "admin" }) {
-		t.Fatal("permisos", b.ej.requested)
+	if !slices.Contains(b.ej.requested, "DELETE /permissions/"+p.Id.String()) || !slices.ContainsFunc(b.ej.permissions, func(x orders.Permission) bool { return x.ID == other["id"] && x.Who == "admin" }) {
+		t.Fatal("permissions", b.ej.requested)
 	}
 	l, _ := b.s.Scheduler.List(ctx)
 	state := map[string]bool{}
@@ -214,7 +214,7 @@ func TestImportScheduled(t *testing.T) {
 		t.Fatal(l)
 	}
 
-	// con el switch que no existe aquí, conflicto
+	// with a switch that doesn't exist here, a conflict
 	_, m = b.export()
 	fileData(m)["scheduledChanges"].([]any)[0].(map[string]any)["switch"] = "sotano"
 	if s := b.simulate(m, true); len(s.Conflicts) != 1 || s.Conflicts[0].Texts == nil {
@@ -225,28 +225,28 @@ func TestImportScheduled(t *testing.T) {
 func TestImportBadFiles(t *testing.T) {
 	b := newBench(t)
 	b.fill()
-	rpath := "/api/v1/settings/import/simulacro"
+	rpath := "/api/v1/settings/import/dryRun"
 	for name, c := range map[string]struct {
 		body    any
 		k       int
 		keyName string
 	}{
-		"más nueva":    {body: map[string]any{"format": 2, "tonatiuh": map[string]any{"version": "2030.01.01-0123456789"}}, k: 409, keyName: "error.import.newer"},
-		"sin datos":    {body: map[string]any{"format": 1}, k: 400, keyName: "error.import.format"},
-		"muy grande":   {body: `{"format":1,"x":"` + strings.Repeat("a", 9<<20) + `"}`, k: 400, keyName: "error.import.large"},
-		"no es objeto": {body: `[]`, k: 400, keyName: ""},
+		"newer":         {body: map[string]any{"format": formatToday + 1, "tonatiuh": map[string]any{"version": "2030.01.01-0123456789"}}, k: 409, keyName: "error.import.newer"},
+		"no data":       {body: map[string]any{"format": 1}, k: 400, keyName: "error.import.format"},
+		"too large":     {body: `{"format":1,"x":"` + strings.Repeat("a", 9<<20) + `"}`, k: 400, keyName: "error.import.large"},
+		"not an object": {body: `[]`, k: 400, keyName: ""},
 	} {
 		w := b.ask(req{method: "POST", rpath: rpath, role: "admin", body: c.body})
 		if w.Code != c.k || !strings.Contains(w.Body.String(), c.keyName) {
 			t.Errorf("%s: %d %.300s", name, w.Code, w.Body)
 		}
 	}
-	// ids que no son canónicos (B7): ni de equipos ni de programadas
+	// ids that are not canonical (B7): neither device nor scheduled-change ids
 	_, m := b.export()
 	e := fileData(m)["devices"].([]any)[0].(map[string]any)
 	e["id"] = strings.ToUpper(e["id"].(string))
 	if w := b.ask(req{method: "POST", rpath: rpath, role: "admin", body: m}); w.Code != 400 {
-		t.Errorf("id de equipo en mayúsculas: %d %.300s", w.Code, w.Body)
+		t.Errorf("device id in upper case: %d %.300s", w.Code, w.Body)
 	}
 	defer func(t int) { fileLimit = t }(fileLimit)
 	fileLimit = 1000
@@ -265,7 +265,7 @@ func TestImportsKeepTen(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, "antes-2026-01-"+string(rune('a'+i))+".json"), []byte("{}"), 0o600)
 	}
 	_, m := b.export()
-	deviceIn(m, "DVR")["notes"] = "otra"
+	deviceIn(m, "DVR")["notes"] = "other"
 	s := b.simulate(m, false)
 	k, r := b.imp(m, s.Fingerprint, false)
 	var done api.ImportResult
@@ -297,8 +297,8 @@ func TestAvailableAbout(t *testing.T) {
 		there, newOne     bool
 	}{
 		{version: "2026.12.03-0f2a87d237", prepared: "2026-12-03T09:00:00Z", there: true, newOne: true},
-		{version: "2026.12.03-0f2a87d237-ensayo", prepared: "2026-12-01T09:00:00Z", there: true, newOne: false}, // preparada antes de que esta arrancara
-		{version: "test", prepared: "2026-12-03T09:00:00Z", there: false, newOne: false},                        // no tiene la forma
+		{version: "2026.12.03-0f2a87d237-ensayo", prepared: "2026-12-01T09:00:00Z", there: true, newOne: false}, // prepared before this one started
+		{version: "test", prepared: "2026-12-03T09:00:00Z", there: false, newOne: false},                        // not the right shape
 		{version: "2026.12.03-0f2a87d237", prepared: "ayer", there: false, newOne: false},
 	} {
 		write(c.version, c.prepared)
@@ -318,14 +318,14 @@ func TestStarted(t *testing.T) {
 		t.Fatal(d, err)
 	}
 	if d, _ := Started(ctx, b.op, "v1", t1.Add(time.Hour)); !d.Equal(t1) {
-		t.Fatal("la misma versión no cambia su desde", d)
+		t.Fatal("the same version keeps its since", d)
 	}
 	if d, _ := Started(ctx, b.op, "v2", t1.Add(time.Hour)); !d.Equal(t1.Add(time.Hour)) {
-		t.Fatal("otra versión empieza su desde", d)
+		t.Fatal("another version starts its since", d)
 	}
 }
 
-// 1.15.1: la clave de desde no cae en el prefijo de versiones, y la fila vieja se muda sin perder la fecha.
+// 1.15.1: the since key doesn't fall under the versions prefix, and the old row moves without losing its date.
 func TestStartedNotDirtiesVersions(t *testing.T) {
 	b := newBench(t)
 	t1 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
@@ -336,14 +336,14 @@ func TestStartedNotDirtiesVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d, err := Started(ctx, b.op, "v1", t1.Add(time.Hour)); err != nil || !d.Equal(t1) {
-		t.Fatal("la fecha de la fila vieja se pierde", d, err)
+		t.Fatal("the old row's date is lost", d, err)
 	}
 	var log bytes.Buffer
 	if _, err := versions.New(ctx, b.op, time.Now, slog.New(slog.NewTextHandler(&log, nil))); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(log.String(), "ERROR") {
-		t.Fatal("versiones lee desde como equipo:", log.String())
+		t.Fatal("versions reads since as a device:", log.String())
 	}
 }
 
@@ -359,7 +359,7 @@ func TestImportKeepsPreviousStage(t *testing.T) {
 	_, x := b.export()
 	s := b.simulate(x, false)
 	if len(s.Adds)+len(s.Changes)+len(s.Removes) > 0 {
-		t.Fatalf("nada cambió: %+v", s)
+		t.Fatalf("nothing changed: %+v", s)
 	}
 	if k, r := b.imp(x, s.Fingerprint, false); k != 200 {
 		t.Fatal(k, r)
@@ -367,7 +367,7 @@ func TestImportKeepsPreviousStage(t *testing.T) {
 	var e api.Device
 	b.good(b.withPIN("DELETE", "/devices/"+id+"/retirement", nil), &e)
 	if e.Stage != "approved" {
-		t.Fatalf("regresó a %s", e.Stage)
+		t.Fatalf("went back to %s", e.Stage)
 	}
 }
 
@@ -389,7 +389,7 @@ func TestImportValidScheduledHowSchedule(t *testing.T) {
 	fileData(m)["scheduledChanges"] = []any{
 		other("0197a000-0000-7000-8000-0000000000f2", func(x map[string]any) { x["port"] = "Gi0/77" }),
 		other("0197a000-0000-7000-8000-0000000000f3", func(x map[string]any) { x["when"] = map[string]any{"type": "once", "hour": "04:00"} }),
-		other("0197a000-0000-7000-8000-0000000000f4", func(x map[string]any) { x["action"] = "poe_off" }), // Gi0/9 no tiene PoE
+		other("0197a000-0000-7000-8000-0000000000f4", func(x map[string]any) { x["action"] = "poe_off" }), // Gi0/9 has no PoE
 	}
 	s := b.simulate(m, true)
 	keys := []string{}
@@ -400,7 +400,7 @@ func TestImportValidScheduledHowSchedule(t *testing.T) {
 		keys = append(keys, (*c.Texts)["message"].Key)
 	}
 	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"error.action.port_not_found", "error.action.no_poe", "error.scheduledChange.when"}) {
+	if !slices.Equal(keys, []string{"error.action.no_poe", "error.action.port_not_found", "error.scheduled_change.when"}) {
 		t.Fatalf("%v %+v", keys, s.Conflicts)
 	}
 }
@@ -410,11 +410,11 @@ func TestPruneNotNewDeletes(t *testing.T) {
 	b.fill()
 	dir := filepath.Join(b.data, "imports")
 	os.MkdirAll(dir, 0o700)
-	for i := range 12 { // el servidor no tiene reloj propio: los de antes pueden parecer del futuro
+	for i := range 12 { // the server has no clock of its own: earlier files may look like they are from the future
 		os.WriteFile(filepath.Join(dir, "antes-2099-01-"+string(rune('a'+i))+".json"), []byte("{}"), 0o600)
 	}
 	_, m := b.export()
-	deviceIn(m, "DVR")["notes"] = "otra"
+	deviceIn(m, "DVR")["notes"] = "other"
 	s := b.simulate(m, false)
 	k, r := b.imp(m, s.Fingerprint, false)
 	var done api.ImportResult
@@ -436,7 +436,7 @@ func TestLargeBeforeWarns(t *testing.T) {
 	d["diagram"].(map[string]any)["nodes"] = []any{}
 	small, _ := json.Marshal(m)
 	defer func(t int) { fileLimit = t }(fileLimit)
-	fileLimit = len(small) + 100 // el archivo cabe; lo de antes, con todos los equipos, no
+	fileLimit = len(small) + 100 // the file fits; the previous state, with all the devices, doesn't
 	s := b.simulate(m, false)
 	k, r := b.imp(m, s.Fingerprint, false)
 	var done api.ImportResult
@@ -444,7 +444,7 @@ func TestLargeBeforeWarns(t *testing.T) {
 		t.Fatal(k, r)
 	}
 	if _, err := os.Stat(filepath.Join(b.data, "imports", done.Before)); err != nil {
-		t.Fatal("se guarda igual", err)
+		t.Fatal("it is saved anyway", err)
 	}
 }
 
@@ -456,8 +456,8 @@ func TestImportSilences(t *testing.T) {
 		return map[string]any{"device": device, "finding": finding, "reason": "No hay NTP", "who": "other", "since": "2020-01-01T00:00:00Z", "fingerprint": "h1"}
 	}
 	fileData(m)["silences"] = []any{silence("switch", "a b")}
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/simulacro", role: "admin", body: m}); w.Code != 400 {
-		t.Fatal("hallazgo con espacio", w.Code)
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/dryRun", role: "admin", body: m}); w.Code != 400 {
+		t.Fatal("finding with a space", w.Code)
 	}
 	fileData(m)["silences"] = []any{silence("nadie", "ntp")}
 	if s := b.simulate(m, false); len(s.Conflicts) != 1 || (*s.Conflicts[0].Texts)["message"].Key != "import.conflict.device" {
@@ -470,12 +470,12 @@ func TestImportSilences(t *testing.T) {
 	}
 	l, _ := b.s.Silences.From(ctx, "switch")
 	if x := l["ntp"]; x.Who != "admin" || x.When.Year() == 2020 || x.Reason != "No hay NTP" {
-		t.Fatalf("entra a nombre de quien importa: %+v", x)
+		t.Fatalf("it comes in under the importer's name: %+v", x)
 	}
 }
 
-// B8: una programada importada con aviso entra por confirmar, sin permiso del ejecutor; el simulacro enseña qué hará y su
-// aviso. El dueño la confirma con PIN, con su 428 de siempre.
+// B8: an imported scheduled change with a warning comes in to be confirmed, without the executor's permission; the dry run shows what
+// it will do and its warning. The owner confirms it with the PIN, with the usual 428.
 func TestImportScheduledWithWarning(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -500,11 +500,11 @@ func TestImportScheduledWithWarning(t *testing.T) {
 	enters := map[string]string{}
 	for _, c := range s.Adds {
 		if c.ScheduledChange == nil {
-			t.Fatalf("sin detalle: %+v", c)
+			t.Fatalf("no detail: %+v", c)
 		}
 		enters[c.Id] = string(c.ScheduledChange.Enters) + " " + textOf(c.ScheduledChange.Warning) + " " + c.ScheduledChange.Action + " " + c.ScheduledChange.Port
 	}
-	if enters[withWarning] != "por_confirmar Se cae el AP de la sala bounce Gi0/5" || enters[noWarning] != "activa \x00 bounce Gi0/9" {
+	if enters[withWarning] != "to_confirm Se cae el AP de la sala bounce Gi0/5" || enters[noWarning] != "active \x00 bounce Gi0/9" {
 		t.Fatalf("%q %+v", enters, s.Conflicts)
 	}
 	if !slices.ContainsFunc(s.Notices, func(a api.ImportWarning) bool {
@@ -519,7 +519,7 @@ func TestImportScheduledWithWarning(t *testing.T) {
 		t.Fatal(k, r)
 	}
 	if slices.ContainsFunc(b.ej.permissions, func(x orders.Permission) bool { return x.ID == withWarning }) {
-		t.Fatal("la de aviso no tiene permiso hasta confirmarla")
+		t.Fatal("the one with a warning has no permission until confirmed")
 	}
 	var l struct{ Data []api.ScheduledChange }
 	b.good(req{method: "GET", rpath: "/api/v1/scheduledChanges", role: "admin"}, &l)
@@ -530,12 +530,12 @@ func TestImportScheduledWithWarning(t *testing.T) {
 
 	rpath := "/scheduledChanges/" + withWarning + "/confirm"
 	if w := b.ask(b.withPIN("POST", rpath, map[string]any{})); w.Code != 428 {
-		t.Fatal("sin «entiendo», 428:", w.Code, w.Body)
+		t.Fatal("without “I understand”, 428:", w.Code, w.Body)
 	}
 	noPin := b.withPIN("POST", rpath, map[string]any{"confirmed": true})
 	noPin.cab = nil
 	if w := b.ask(noPin); w.Code != 401 {
-		t.Fatal("sin PIN:", w.Code, w.Body)
+		t.Fatal("no PIN:", w.Code, w.Body)
 	}
 	var p api.ScheduledChange
 	b.good(b.withPIN("POST", rpath, map[string]any{"confirmed": true}), &p)
@@ -543,10 +543,10 @@ func TestImportScheduledWithWarning(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 	if !slices.ContainsFunc(b.ej.permissions, func(x orders.Permission) bool { return x.ID == withWarning && x.Confirmed && x.Who == "admin" }) {
-		t.Fatal("confirmada sin permiso del ejecutor", b.ej.permissions)
+		t.Fatal("confirmed without the executor's permission", b.ej.permissions)
 	}
-	for _, id := range []string{withWarning, noWarning} { // ya no está por confirmar, o nunca lo estuvo
-		if w := b.ask(b.withPIN("POST", "/scheduledChanges/"+id+"/confirm", map[string]any{"confirmed": true})); w.Code != 409 || !strings.Contains(w.Body.String(), "error.scheduledChange.not_pending_confirmation") {
+	for _, id := range []string{withWarning, noWarning} { // no longer awaiting confirmation, or never was
+		if w := b.ask(b.withPIN("POST", "/scheduledChanges/"+id+"/confirm", map[string]any{"confirmed": true})); w.Code != 409 || !strings.Contains(w.Body.String(), "error.scheduled_change.not_pending_confirmation") {
 			t.Fatal(id, w.Code, w.Body)
 		}
 	}
@@ -555,8 +555,8 @@ func TestImportScheduledWithWarning(t *testing.T) {
 	}
 }
 
-// Importar la propia exportación no toca una programada activa en un puerto con aviso: no «cambia», sigue activa y
-// conserva su permiso. Solo las nuevas o las que cambian, con aviso, entran por confirmar.
+// Importing its own export doesn't touch an active scheduled change on a port with a warning: it doesn't "change", stays active and
+// keeps its permission. Only new or changed ones with a warning come in to be confirmed.
 func TestOutboundAndRoundKeepsScheduledWithWarning(t *testing.T) {
 	b := newBench(t)
 	b.fill()
@@ -569,7 +569,7 @@ func TestOutboundAndRoundKeepsScheduledWithWarning(t *testing.T) {
 	_, m := b.export()
 	s := b.simulate(m, true)
 	if len(s.Adds)+len(s.Changes)+len(s.Removes)+len(s.Conflicts) != 0 {
-		t.Fatalf("la propia exportación no cambia nada: %+v", s)
+		t.Fatalf("its own export changes nothing: %+v", s)
 	}
 	b.ej.mu.Lock()
 	b.ej.requested = nil
@@ -577,8 +577,8 @@ func TestOutboundAndRoundKeepsScheduledWithWarning(t *testing.T) {
 	if k, r := b.imp(m, s.Fingerprint, true); k != 200 {
 		t.Fatal(k, r)
 	}
-	if slices.Contains(b.ej.requested, "DELETE /permisos/"+p.Id.String()) {
-		t.Fatal("le quitó el permiso")
+	if slices.Contains(b.ej.requested, "DELETE /permissions/"+p.Id.String()) {
+		t.Fatal("it removed its permission")
 	}
 	x, err := b.s.Scheduler.Una(ctx, p.Id.String())
 	if err != nil || !x.Active || x.ToConfirm {
@@ -586,10 +586,10 @@ func TestOutboundAndRoundKeepsScheduledWithWarning(t *testing.T) {
 	}
 }
 
-// 0.2: las medidas del piso van y vuelven en el archivo; el fondo (una imagen aparte) no viaja y el piso que ya existe conserva el suyo.
+// 0.2: the floor's measurements go and come back in the file; the background (a separate image) doesn't travel and the existing floor keeps its own.
 func TestMeasurementsOfFloorGoAndReturn(t *testing.T) {
 	b := newBench(t)
-	b.fill() // pb con fondo
+	b.fill() // pb with a background
 	b.good(req{method: "PUT", rpath: prefix + "/home/floors/pb", role: "admin", body: map[string]any{"title": "Planta baja", "widthCm": 800, "depthCm": 1000}}, nil)
 	_, m := b.export()
 	p := fileData(m)["floors"].([]any)[0].(map[string]any)
@@ -597,7 +597,7 @@ func TestMeasurementsOfFloorGoAndReturn(t *testing.T) {
 		t.Fatalf("%v", p)
 	}
 	p["widthCm"] = 900
-	p["rooms"] = p["rooms"].([]any)[:1] // el otro cuarto es hostil a propósito y no se puede volver a guardar
+	p["rooms"] = p["rooms"].([]any)[:1] // the other room is hostile on purpose and can't be saved again
 	matters := func() {
 		t.Helper()
 		if c, x := b.imp(m, b.simulate(m, false).Fingerprint, false); c != 200 {
@@ -614,11 +614,11 @@ func TestMeasurementsOfFloorGoAndReturn(t *testing.T) {
 	p["title"] = "Otra"
 	matters()
 	if pb, _ = b.s.floor("pb"); pb.WidthCm == nil || *pb.WidthCm != 900 || pb.Background == nil || pb.Title != "Otra" {
-		t.Fatalf("sin medidas en el archivo, se quedan las de aquí: %+v", pb)
+		t.Fatalf("without measurements in the file, the ones here stay: %+v", pb)
 	}
 }
 
-// Audit 0.3 N1: an 8 MB file of «{}» in datos.equipos took the núcleo's heap to 4.6 GB (512 KB: 479 MB). The size of what a file
+// Audit 0.3 N1: an 8 MB file of «{}» in data.devices took the core's heap to 4.6 GB (512 KB: 479 MB). The size of what a file
 // would become is checked before decoding it.
 func TestImportWithTooManyItems(t *testing.T) {
 	b := newBench(t)
@@ -626,7 +626,7 @@ func TestImportWithTooManyItems(t *testing.T) {
 		var before, after runtime.MemStats
 		runtime.GC()
 		runtime.ReadMemStats(&before)
-		w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/simulacro", role: "admin", body: c})
+		w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/dryRun", role: "admin", body: c})
 		runtime.ReadMemStats(&after)
 		return after.TotalAlloc - before.TotalAlloc, w
 	}
@@ -672,11 +672,11 @@ func TestImportIdOfFloorHowApi(t *testing.T) {
 		d["floors"] = append(d["floors"].([]any)[:1], map[string]any{"id": id, "title": "Azotea", "heightCm": 260, "wallSegments": []any{}, "rooms": []any{}, "drawing": map[string]any{}})
 	}
 	other("azotea")
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/simulacro", role: "admin", body: m}); w.Code != 200 {
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/dryRun", role: "admin", body: m}); w.Code != 200 {
 		t.Fatalf("a good id: %d %.300s", w.Code, w.Body)
 	}
 	other("Planta Baja")
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/simulacro", role: "admin", body: m}); w.Code != 400 {
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/settings/import/dryRun", role: "admin", body: m}); w.Code != 400 {
 		t.Fatalf("%d %.300s", w.Code, w.Body)
 	}
 }

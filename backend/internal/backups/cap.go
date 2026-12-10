@@ -1,4 +1,4 @@
-// Package respaldos guarda las configuraciones de los equipos y las compara enteras. Traen contraseñas: en pantalla salen tapadas.
+// Package backups keeps the devices' configurations and compares them whole. They carry passwords: on screen they are covered.
 package backups
 
 import (
@@ -13,19 +13,19 @@ import (
 )
 
 var (
-	// líneas que cambian solas en la config del switch: no cuentan como cambio
+	// lines that change by themselves in the switch's config: they don't count as a change
 	noise = regexp.MustCompile(`(?m)^(! (Last configuration change|NVRAM config last updated)|Current configuration|Using \d+ out of|Building configuration|ntp clock-period).*\n?`)
-	// la running trae el certificado entero y la startup no
+	// the running one carries the whole certificate and the startup one doesn't
 	certificate = regexp.MustCompile(`(?m)^( certificate self-signed \S+)[^\n]*\n(?:  [0-9A-F ]+\n)*(?:\s+quit\n)?`)
 	iosSecret   = regexp.MustCompile(`(?im)\b(secret|password|passwd|community-map|community|key-string|psk|passphrase|key|auth(?:entication)? (?:md5|sha)|priv(?:acy)? (?:des|3des|aes)(?: \d+)?)\b((?:[ \t](?:\d|ascii|hex))*[ \t]+\S.*)$`)
-	// HSRP, VRRP y NHRP: la contraseña va justo después de «authentication»
+	// HSRP, VRRP and NHRP: the password goes right after «authentication»
 	authentication = regexp.MustCompile(`(?im)^(\s*(?:standby(?: \d+)?|vrrp \d+|ip nhrp) authentication(?: text)?)[ \t]+(\S.*)$`)
-	hostSNMP       = regexp.MustCompile(`(?im)^(\s*snmp-server host \S+)[ ]+(\S.*)$`) // la comunidad va suelta al final
+	hostSNMP       = regexp.MustCompile(`(?im)^(\s*snmp-server host \S+)[ ]+(\S.*)$`) // the community goes loose at the end
 	inURL          = regexp.MustCompile(`://[^\s/@:]+:[^\s/@]+@`)
 	jsonSecret     = regexp.MustCompile(`(?i)secret|passw|passphrase|psk|community|(^|[-:])keys?($|-string|-material)|credential|token`)
 )
 
-// tapador marca cada secreto con una huella corta que solo sirve para ver si cambió: la sal es nueva en cada arranque.
+// capper marks each secret with a short fingerprint that only serves to see whether it changed: the salt is new on every start.
 type capper struct{ out []byte }
 
 func newCapper() capper {
@@ -90,7 +90,7 @@ func (t capper) json(x any) any {
 			r[i] = t.json(y)
 		}
 		return r
-	case string: // una URL con usuario:contraseña dentro de un valor (B12)
+	case string: // a URL with user:password inside a value (B12)
 		return inURL.ReplaceAllStringFunc(v, func(m string) string { return "://" + t.brand(m) + "@" })
 	}
 	return x

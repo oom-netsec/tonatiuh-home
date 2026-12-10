@@ -19,22 +19,22 @@ func svg(t *testing.T, s string) string {
 	return string(r.Data)
 }
 
-// Una prueba por defensa del saneado del SVG: cada una muere si se quita la suya.
+// One test per defense of the SVG sanitizer: each fails if its defense is removed.
 func TestSvgWithoutNothingThatLoadsOrRuns(t *testing.T) {
 	cases := []struct{ enters, notExits, continues string }{
 		{enters: `<svg><rect fill="url(http://192.0.2.1/x)" stroke="red"/></svg>`, notExits: "url(", continues: `stroke="red"`},
 		{enters: `<svg><rect fill="javascript:alert(1)" stroke="red"/></svg>`, notExits: "javascript", continues: `stroke="red"`},
 		{enters: `<svg><rect fill="data:text/html,x" stroke="red"/></svg>`, notExits: "data:", continues: `stroke="red"`},
 		{enters: `<svg><rect fill="expression(alert(1))" stroke="red"/></svg>`, notExits: "expression", continues: `stroke="red"`},
-		{enters: `<svg xmlns:x="urn:x"><rect x:fill="blue" stroke="red"/></svg>`, notExits: "blue", continues: `stroke="red"`}, // un atributo con espacio de nombres no pasa
+		{enters: `<svg xmlns:x="urn:x"><rect x:fill="blue" stroke="red"/></svg>`, notExits: "blue", continues: `stroke="red"`}, // an attribute with a namespace does not pass
 		{enters: `<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="javascript:x"><text>Sala</text></a></svg>`, notExits: "href", continues: "Sala"},
 		{enters: `<svg><image href="http://192.0.2.1/x.png" width="9"/><rect/></svg>`, notExits: "image", continues: "<rect"},
 		{enters: `<svg><script>alert(1)</script><rect/></svg>`, notExits: "alert", continues: "<rect"},
 		{enters: `<svg onload="alert(1)"><rect onclick="x()"/></svg>`, notExits: "alert", continues: "<rect"},
-		{enters: `<svg><foreignObject><div>hola</div></foreignObject><rect/></svg>`, notExits: "hola", continues: "<rect"},
+		{enters: `<svg><foreignObject><div>hello</div></foreignObject><rect/></svg>`, notExits: "hello", continues: "<rect"},
 		{enters: `<svg><style>rect{fill:url(x)}</style><rect/></svg>`, notExits: "fill:", continues: "<rect"},
 		{enters: `<svg><use href="#a"/><rect/></svg>`, notExits: "use", continues: "<rect"},
-		{enters: `<svg><!-- nota --><?proc x?><rect/></svg>`, notExits: "note", continues: "<rect"},
+		{enters: `<svg><!-- note --><?proc x?><rect/></svg>`, notExits: "note", continues: "<rect"},
 	}
 	for _, c := range cases {
 		s := svg(t, c.enters)
@@ -46,10 +46,10 @@ func TestSvgWithoutNothingThatLoadsOrRuns(t *testing.T) {
 
 func TestUnreadableSvg(t *testing.T) {
 	for _, s := range []string{
-		`<?xml version="1.0"?><!DOCTYPE svg><svg><rect/></svg>`, // un DOCTYPE, aunque no use entidades
+		`<?xml version="1.0"?><!DOCTYPE svg><svg><rect/></svg>`, // a DOCTYPE, even without entities
 		`<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "b">]><svg><text>&a;</text></svg>`,
 		`<svg><rect></svg>`,
-		`<!-- solo un comentario -->`,
+		`<!-- only a comment -->`,
 		`<svg><g></svg></g>`,
 	} {
 		if _, err := Sanitize([]byte(s)); !errors.Is(err, ErrUnreadable) {
@@ -70,11 +70,11 @@ func pngOf(t *testing.T, img image.Image) []byte {
 	return b.Bytes()
 }
 
-// Auditoría 0.2 #2: un PNG chico que se descomprime en cientos de MB se rechaza antes de decodificarlo.
+// Audit 0.2 #2: a small PNG that decompresses into hundreds of MB is rejected before decoding it.
 func TestBombOfPng(t *testing.T) {
-	bomb := pngOf(t, image.NewNRGBA64(image.Rect(0, 0, 6400, 6400))) // ~330 KB; decodificado, ~330 MB
+	bomb := pngOf(t, image.NewNRGBA64(image.Rect(0, 0, 6400, 6400))) // ~330 KB; decoded, ~330 MB
 	if len(bomb) > Max {
-		t.Fatal("la prueba necesita que quepa en 2 MB:", len(bomb))
+		t.Fatal("the test needs it to fit in 2 MB:", len(bomb))
 	}
 	var before, after runtime.MemStats
 	runtime.GC()
@@ -85,11 +85,11 @@ func TestBombOfPng(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d := after.TotalAlloc - before.TotalAlloc; d > 16<<20 {
-		t.Fatalf("asignó %d MB", d>>20)
+		t.Fatalf("allocated %d MB", d>>20)
 	}
-	// 16 Mpx de 8 bits pasan el tope de píxeles; de 16 bits (128 MB decodificados), no.
+	// 16 Mpx at 8 bits pass the pixel cap; at 16 bits (128 MB decoded), they do not.
 	if _, err := Sanitize(pngOf(t, image.NewGray16(image.Rect(0, 0, 4100, 4100)))); !errors.Is(err, ErrUnreadable) {
-		t.Fatal("más de 16 Mpx:", err)
+		t.Fatal("more than 16 Mpx:", err)
 	}
 	if _, err := Sanitize(pngOf(t, image.NewNRGBA64(image.Rect(0, 0, 3000, 3000)))); !errors.Is(err, ErrUnreadable) {
 		t.Fatal("9 Mpx × 8 bytes = 72 MB:", err)

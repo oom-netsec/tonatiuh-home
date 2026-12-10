@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// 0.1: con nucleo.json mínimo (solo lo de la instalación, ningún aparato) el núcleo arranca y contesta, aunque el recolector y el
-// ejecutor todavía no estén.
+// 0.1: with a minimal core.json (only what the install sets, no devices) the core starts and answers, even if the collector and the
+// executor are not there yet.
 func TestStartsWithMin(t *testing.T) {
 	d := t.TempDir()
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
@@ -34,24 +34,24 @@ func TestStartsWithMin(t *testing.T) {
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		select {
 		case err := <-term:
-			t.Fatal("no arrancó:", err)
+			t.Fatal("did not start:", err)
 		default:
 		}
 		if w, err := http.DefaultClient.Do(q); err == nil && w.StatusCode == 200 {
 			break
 		}
 		if time.Now().After(end) {
-			t.Fatal("no contesta")
+			t.Fatal("does not answer")
 		}
 	}
 	if _, err := os.Stat(filepath.Join(cfg.Data, "first-run.txt")); err != nil {
-		t.Fatal("sin cuentas, el asistente espera con su código", err)
+		t.Fatal("with no accounts, the wizard waits with its code", err)
 	}
 	p, _ := os.FindProcess(os.Getpid())
-	p.Signal(os.Interrupt) // arranque.Contexto termina con SIGINT
+	p.Signal(os.Interrupt) // bootstrap.Context ends on SIGINT
 	select {
 	case <-term:
 	case <-time.After(30 * time.Second):
-		t.Fatal("no terminó")
+		t.Fatal("did not finish")
 	}
 }

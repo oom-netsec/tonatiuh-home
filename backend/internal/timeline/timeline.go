@@ -1,4 +1,4 @@
-// Package linea une lo que se sabe de los cambios de configuración (respaldos, acciones, syslog, inventario) en una sola línea de tiempo. Solo calcula.
+// Package timeline joins what is known about configuration changes (backups, actions, syslog, inventory) into a single timeline. It only computes.
 package timeline
 
 import (
@@ -15,35 +15,35 @@ import (
 )
 
 const (
-	beforeOf = 2 * time.Second  // un CONFIG_I por SNMP es de la acción si llega desde aquí antes de que empiece…
-	afterOf  = 10 * time.Second // …hasta aquí después de que acabe
-	inside   = time.Hour        // el aviso sale al dejar «conf t»: uno de hasta esto después pudo cambiar algo antes
-	same     = 5 * time.Minute  // entradas seguidas de la misma persona: una sesión
-	effectIn = 2 * time.Minute  // lo que tarda en verse un efecto en el puerto
-	maxRows  = 40               // por cambio; lo demás se ve comparando
+	beforeOf = 2 * time.Second  // a CONFIG_I over SNMP belongs to the action if it arrives from this long before it starts…
+	afterOf  = 10 * time.Second // …up to this long after it ends
+	inside   = time.Hour        // the notice comes on leaving «conf t»: one up to this much later may have changed something before
+	same     = 5 * time.Minute  // consecutive entries by the same person: one session
+	effectIn = 2 * time.Minute  // how long an effect takes to show on the port
+	maxRows  = 40               // per change; the rest is seen by comparing
 )
 
-// Fila de una comparación.
+// Row of a comparison.
 type Row struct {
 	T      string
 	A, B   *string
 	NA, NB *int
 }
 
-// Bloque que cambió entre dos respaldos.
+// Block that changed between two backups.
 type Block struct {
-	Name string // el renglón que lo encabeza; vacío: generales
+	Name string // the line that heads it; empty: general settings
 	Rows []Row
 }
 
-// Accion hecha. Plan: de qué corrida; vacío si fue suelta.
+// Action that was done. Plan: which run it was part of; empty if it was on its own.
 type Action struct {
 	ID, Action, Port, Before, After, Who, Since, Plan, Template string
 	Start, End                                                  time.Time
-	Failed                                                      bool // no acabó bien; pudo haber escrito
+	Failed                                                      bool // it didn't end well; it may have written
 }
 
-// Config es un aviso del equipo de que alguien la cambió.
+// Config is a notice from the device that someone changed it.
 type Config struct {
 	Device     string
 	When       time.Time
@@ -51,35 +51,35 @@ type Config struct {
 	SNMP       bool
 }
 
-// Respaldo con lo que cambió desde el anterior.
+// Backup with what changed since the previous one.
 type Backup struct {
 	Device, ID string
 	Taken      time.Time
-	Before     string    // id del anterior; vacío si es el primero
-	Same       time.Time // hasta cuándo se sabe que seguía como el anterior
+	Before     string    // id of the previous one; empty if it is the first
+	Same       time.Time // until when it is known to have stayed like the previous one
 	Blocks     []Block
 }
 
-// Visto: a esa hora la configuración era igual al último respaldo.
+// Seen: at that time the configuration was the same as the last backup.
 type Seen struct {
 	Device string
 	When   time.Time
 }
 
-// Revision del inventario.
+// Revision of the inventory.
 type Revision struct {
 	ID, Who, Summary string
 	When             time.Time
 }
 
-// Efecto en un puerto.
+// Effect on a port.
 type Effect struct {
 	N             int64
 	Port, From, A string
 	When          time.Time
 }
 
-// Fuentes de todo lo que hay en el lapso, cada una en orden de tiempo.
+// Sources of everything in the period, each one in time order.
 type Sources struct {
 	Actions   []Action
 	Configs   []Config
@@ -87,40 +87,40 @@ type Sources struct {
 	SeenAll   []Seen
 	Revisions []Revision
 	Effects   []Effect
-	Others    []Change  // ya hechos por quien los sabe
-	Pi        []string  // desde dónde escribe Tonatiuh; vacío: no se sabe
-	ReadSince time.Time // antes de esto, el syslog todavía no se lee
+	Others    []Change  // already built by whoever knows them
+	Pi        []string  // where Tonatiuh writes from; empty: not known
+	ReadSince time.Time // before this, the syslog hasn't been read yet
 }
 
-// Origen de donde salió.
+// Origin it came from.
 type Origin struct {
 	Type, Ref string
 	When      time.Time
 }
 
-// Candidato cuando pudo ser uno de varios.
+// Candidate when it may have been one of several.
 type Candidate struct {
 	Who, Since *string
 	When       time.Time
 }
 
-// NoSe por qué.
+// Unknown and why.
 type Unknown struct {
 	Field, Reason string
 	T             texts.Text
 }
 
-// Enlazado por hora y puerto.
+// Linked by time and port.
 type Linked struct {
 	When             time.Time
 	Type, Port, Text string
 	T                texts.Text
 }
 
-// Cambio de la línea.
+// Change on the timeline.
 type Change struct {
 	ID, Device, Lane, Type, What, Port string
-	DeviceID                           string // en el inventario; vacío si no aplica
+	DeviceID                           string // in the inventory; empty if it doesn't apply
 	T                                  texts.Text
 	When                               time.Time
 	Until                              *time.Time
@@ -128,17 +128,17 @@ type Change struct {
 	Origins                            []Origin
 	Candidates                         []Candidate
 	Same                               bool
-	NoCheck                            bool // solo lo dice el syslog
+	NoCheck                            bool // only the syslog says it
 	Blocks                             []Block
 	Cuts                               bool
 	A, B                               string
 	Unknown                            []Unknown
 	Linked                             []Linked
 	actions                            []Action
-	session, end                       time.Time // la última entrada, o cuándo acabó
+	session, end                       time.Time // the last entry, or when it ended
 }
 
-// Orden en la línea: uno que solo se sabe que fue «entre» va donde se vio.
+// Order on the timeline: one only known to be «between» goes where it was seen.
 func (c Change) Order() time.Time {
 	if c.Until != nil {
 		return *c.Until
@@ -160,13 +160,13 @@ func notSays() texts.Text  { return texts.T("timeline.reason.not_stated") }
 func several() texts.Text  { return texts.T("timeline.reason.several") }
 func noBackup() texts.Text { return texts.T("timeline.reason.no_backup") }
 
-var said = map[string]string{"timeline.reason.no_syslog": "No hay mensaje del switch de ese cambio", "timeline.reason.not_stated": "El mensaje del switch no lo dice", "timeline.reason.several": "Hubo varios en ese lapso", "timeline.reason.no_backup": "No hubo un respaldo entre medio", "timeline.reason.not_tested": "Ese renglón no prueba quién fue", "timeline.reason.not_read": "Faltan por leer mensajes viejos del switch: vuelve a pedirla"}
+var said = map[string]string{"timeline.reason.no_syslog": "There is no message from the switch about that change", "timeline.reason.not_stated": "The switch message does not say", "timeline.reason.several": "There were several in that period", "timeline.reason.no_backup": "There was no backup in between", "timeline.reason.not_tested": "That line does not prove who it was", "timeline.reason.not_read": "Older switch messages are still to be read: request it again"}
 
 func (c *Change) unknown(field string, t texts.Text) {
 	c.Unknown = append(c.Unknown, Unknown{field, said[t.Key], t})
 }
 
-// Unir todo, del más nuevo al más viejo.
+// Join everything, newest to oldest.
 func Join(f Sources) []Change {
 	done := fromActions(f.Actions)
 	var sessions []Change
@@ -205,7 +205,7 @@ func Join(f Sources) []Change {
 		l = append(l, Change{ID: "e-" + strconv.FormatInt(e.N, 10), Device: "switch", Lane: "others", Type: "effect", When: e.When, What: t, T: x, Port: e.Port, Origins: []Origin{{"event", strconv.FormatInt(e.N, 10), e.When}}})
 	}
 	l = append(l, f.Others...)
-	for i := range l { // sin autenticación: hasta que algo leído lo confirme (la configuración vista o renglones de un respaldo)
+	for i := range l { // no authentication: until something read confirms it (the configuration seen, or a backup's lines)
 		c := &l[i]
 		c.NoCheck = len(c.Origins) > 0 && !c.Same && len(c.Blocks) == 0 && !slices.ContainsFunc(c.Origins, func(o Origin) bool { return o.Type != "syslog" })
 	}
@@ -215,7 +215,7 @@ func Join(f Sources) []Change {
 
 func equal(a, b *string) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 
-// deAcciones: cada acción es un cambio; las de una misma corrida de un plan, uno solo. La prueba de cable no cambia nada.
+// fromActions: each action is a change; those of one run of a plan, a single one. The cable test changes nothing.
 func fromActions(as []Action) (l []Change) {
 	plans := map[string]int{}
 	for _, a := range as {
@@ -231,7 +231,7 @@ func fromActions(as []Action) (l []Change) {
 			f.T = "remove"
 		}
 		rows[0] = f
-		if a.Failed { // lo que dice que leyó puede no ser lo que quedó
+		if a.Failed { // what it says it read may not be what was left
 			rows = nil
 		}
 		if i, there := plans[a.Plan]; a.Plan != "" && there {
@@ -243,21 +243,21 @@ func fromActions(as []Action) (l []Change) {
 		c := Change{ID: "a-" + a.ID, Device: "switch", Lane: "configuration", Type: "action", When: a.End, session: a.Start, end: a.End, Who: pointer(a.Who), Since: pointer(a.Since), Port: a.Port, Origins: []Origin{{"action", a.ID, a.End}}}
 		switch {
 		case a.Action == "save":
-			c.Type, c.What, c.T = "saved", "Se guardó la configuración", texts.T("timeline.saved")
+			c.Type, c.What, c.T = "saved", "The configuration was saved", texts.T("timeline.saved")
 		case a.Plan != "":
-			name, t := "Para PC", texts.T("template.pc.name")
+			name, t := "For a PC", texts.T("template.pc.name")
 			if a.Template == "ap" {
-				name, t = "Para AP", texts.T("template.ap.name")
+				name, t = "For an AP", texts.T("template.ap.name")
 			}
 			plans[a.Plan] = len(l)
-			c.ID, c.Type, c.What, c.T = "p-"+a.Plan, "plan", name+" en "+a.Port, texts.T("timeline.plan", "template", t, "port", a.Port)
+			c.ID, c.Type, c.What, c.T = "p-"+a.Plan, "plan", name+" on "+a.Port, texts.T("timeline.plan", "template", t, "port", a.Port)
 			c.Origins = append([]Origin{{"plan", a.Plan, a.End}}, c.Origins...)
 			c.Blocks = []Block{{iface(a.Port), rows}}
 		default:
-			c.What, c.T = orders.Name(a.Action)+" en "+a.Port, texts.T("timeline.action", "action", a.Action, "port", a.Port)
+			c.What, c.T = orders.Name(a.Action)+" on "+a.Port, texts.T("timeline.action", "action", a.Action, "port", a.Port)
 			c.Blocks = []Block{{iface(a.Port), rows}}
 			if a.Failed {
-				c.What, c.T = c.What+", que no acabó bien", texts.T("timeline.action_failed", "action", a.Action, "port", a.Port)
+				c.What, c.T = c.What+", which did not end well", texts.T("timeline.action_failed", "action", a.Action, "port", a.Port)
 				c.Blocks = nil
 			}
 		}
@@ -280,7 +280,7 @@ func portOf(blk string) string {
 	return ""
 }
 
-// deUna: un aviso por SNMP de la hora de una acción es esa acción.
+// fromA: a notice over SNMP at the time of an action is that action.
 func fromA(l []Change, x Config) bool {
 	for i := range l {
 		if x.Device == l[i].Device && en(x.When, l[i].session.Add(-beforeOf), l[i].end.Add(afterOf)) {
@@ -291,7 +291,7 @@ func fromA(l []Change, x Config) bool {
 	return false
 }
 
-// explica: ¿ese renglón es lo que la acción dejó?
+// explains: is that line what the action left?
 func (a Action) explains(f Row) bool {
 	view := func(s *string) string {
 		if s == nil {
@@ -318,7 +318,7 @@ func (a Action) explains(f Row) bool {
 	return false
 }
 
-// repartir lo que cambió entre dos respaldos. Autor solo si lo prueba lo que hizo Tonatiuh y nadie más pudo; lo que dice el syslog son candidatos.
+// spread what changed between two backups. An author only if what Tonatiuh did proves it and nobody else could have; what the syslog says are candidates.
 func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change) {
 	if r.Before == "" {
 		return nil
@@ -332,7 +332,7 @@ func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change)
 	complete := !r.Same.Before(readSince)
 	for n, b := range r.Blocks {
 		p := portOf(b.Name)
-		var own []int // lo que Tonatiuh hizo o intentó en ese puerto
+		var own []int // what Tonatiuh did or tried on that port
 		for i, h := range done {
 			if p != "" && r.Device == "switch" && h.Port == p && h.end.After(r.Same) && !h.session.After(r.Taken) {
 				own = append(own, i)
@@ -351,7 +351,7 @@ func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change)
 		what := nameOf(b)
 		if only && sameWho(done, own) {
 			c.Who = done[own[0]].Who
-			c.What, c.T = fmt.Sprintf("Cambió %s, por %s", what, *c.Who), texts.T("timeline.change", "what", what, "who", *c.Who)
+			c.What, c.T = fmt.Sprintf("%s changed, by %s", what, *c.Who), texts.T("timeline.change", "what", what, "who", *c.Who)
 			for _, i := range own {
 				c.Origins = append(c.Origins, done[i].Origins[0])
 			}
@@ -369,16 +369,16 @@ func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change)
 			}
 		}
 		k := len(c.Candidates)
-		c.What, c.T = fmt.Sprintf("Cambió %s; pudo ser uno de %d", what, k), texts.T("timeline.one_of", "what", what, "n", k)
+		c.What, c.T = fmt.Sprintf("%s changed; it may have been one of %d", what, k), texts.T("timeline.one_of", "what", what, "n", k)
 		switch {
 		case !complete, k == 0:
-			c.What, c.T = "Cambió "+what+"; no se sabe quién", texts.T("timeline.unknown", "what", what)
+			c.What, c.T = what+" changed; it is not known who did it", texts.T("timeline.unknown", "what", what)
 			if c.unknown("who", noSyslog()); !complete {
 				c.Unknown = nil
 				c.unknown("who", texts.T("timeline.reason.not_read"))
 			}
 		case k == 1:
-			c.What = "Cambió " + what + "; hay un candidato, sin probar"
+			c.What = what + " changed; there is one candidate, unproven"
 			c.unknown("who", texts.T("timeline.reason.not_tested"))
 		default:
 			c.unknown("who", several())
@@ -388,7 +388,7 @@ func spread(r Backup, done, sessions []Change, readSince time.Time) (l []Change)
 	return l
 }
 
-// clase de lo que una acción cambia: de cada una solo vale la última.
+// class of what an action changes: of each class only the last one counts.
 func (a Action) class() string {
 	switch a.Action {
 	case "off", "on", "bounce":
@@ -399,7 +399,7 @@ func (a Action) class() string {
 	return a.Action
 }
 
-// explican: ¿cada renglón es justo lo que dejó la última acción de su clase, y ninguna falló?
+// explain: is every line exactly what the last action of its class left, with none of them failed?
 func explain(done []Change, which []int, b Block) bool {
 	last := map[string]Action{}
 	for _, i := range which {
@@ -424,7 +424,7 @@ func explain(done []Change, which []int, b Block) bool {
 	return len(last) > 0
 }
 
-// dudosa: con sesiones o fallas de por medio, también pudo ser esta. Una que ya no manda y acabó bien, no.
+// doubtful: with sessions or failures in between, it may have been this one too. One no longer in effect that ended well, no.
 func doubtful(h Change, b Block) bool {
 	for _, a := range h.actions {
 		if a.Failed {
@@ -453,7 +453,7 @@ func nameOf(b Block) string {
 	if b.Name != "" {
 		return b.Name
 	}
-	for _, f := range b.Rows { // un renglón general: él mismo
+	for _, f := range b.Rows { // a general line: the line itself
 		if x := cmp.Or(f.B, f.A); x != nil {
 			return strings.TrimSpace(*x)
 		}
@@ -468,7 +468,7 @@ func clean(s string) string {
 	return s[:min(len(s), 60)]
 }
 
-// cerrarSesion: alguien dejó «conf t». De qué cambió solo se afirma que quedó igual, y solo con la configuración vista antes de entrar y después de salir.
+// closeSession: someone left «conf t». Of what changed, the only claim is that it stayed the same, and only with the configuration seen before entering and after leaving.
 func closeSession(s *Change, f Sources) {
 	s.unknown("who", notSays())
 	if s.Candidates[0].Who != nil {
@@ -493,12 +493,12 @@ func closeSession(s *Change, f Sources) {
 		if !r.Taken.Before(s.session) && (after.IsZero() || !after.Before(r.Taken)) {
 			after, equal = r.Taken, false
 		}
-		if r.Before != "" && en(r.Taken, s.When.Add(-inside), s.session) { // se vio otra cosa mientras pudo estar dentro
+		if r.Before != "" && en(r.Taken, s.When.Add(-inside), s.session) { // something else was seen while they may have been inside
 			before = false
 		}
 	}
 	if s.Same = before && equal; s.Same {
-		s.What, s.T = "Se tocó y quedó igual, o se regresó", texts.T("timeline.same")
+		s.What, s.T = "It was touched and stayed the same, or was reverted", texts.T("timeline.same")
 		return
 	}
 	if after.IsZero() {
@@ -506,12 +506,12 @@ func closeSession(s *Change, f Sources) {
 	} else {
 		s.unknown("blocks", texts.T("timeline.reason.not_tested"))
 	}
-	s.What, s.T = "Alguien tocó la configuración", texts.T("timeline.session_by_someone")
+	s.What, s.T = "Someone touched the configuration", texts.T("timeline.session_by_someone")
 }
 
-// sinRenglones: lo que una acción dejó se sabe; los renglones, solo con un respaldo después.
+// noLines: what an action left is known; the lines, only with a backup afterwards.
 func noLines(c *Change) {
-	if c.B == "" && c.Type != "saved" { // también si lo de después no lo prueba
+	if c.B == "" && c.Type != "saved" { // also when what came after doesn't prove it
 		c.unknown("blocks", noBackup())
 	}
 }
@@ -520,7 +520,7 @@ func (e Effect) text() (string, texts.Text) {
 	return fmt.Sprintf("%s: %s → %s", e.Port, e.From, e.A), texts.T("timeline.linked.port", "port", e.Port, "from", e.From, "to", e.A)
 }
 
-// enlazar por hora y puerto. Nunca cuenta como cambio de configuración.
+// link by time and port. It never counts as a configuration change.
 func link(l []Change, f Sources) {
 	for i := range l {
 		c := &l[i]
@@ -557,9 +557,9 @@ func link(l []Change, f Sources) {
 	}
 }
 
-// Partir las diferencias por bloque: el renglón sin sangría que las encabeza.
+// Split the differences by block: the unindented line that heads them.
 func Split(rows []Row, json bool) (l []Block) {
-	level := func(s *string) (string, bool) { // su encabezado, si lo es
+	level := func(s *string) (string, bool) { // its heading, if it is one
 		if s == nil || *s == "" {
 			return "", false
 		}

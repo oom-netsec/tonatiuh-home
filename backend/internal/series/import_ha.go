@@ -10,15 +10,15 @@ import (
 	"tonatiuh/backend/internal/db"
 )
 
-// Entidades de Home Assistant que se traen (14 días de su recorder).
+// Home Assistant entities that are brought in (14 days of its recorder). Their ids are Home Assistant's, so they stay as they are.
 const (
 	downHa     = "binary_sensor.internet_caido"
 	downloadHa = "sensor.internet_bajada"
 	uploadHa   = "sensor.internet_subida"
-	haNear     = 600 // s: una velocidad que ya está (la app anterior la recibía de HA) no se repite
+	haNear     = 600 // s: a speed already there (the previous app got it from HA) isn't repeated
 )
 
-// ImportarHA trae caídas de internet y velocidades de home-assistant_v2.db. Todo o nada; con la misma huella no hace nada.
+// ImportHA brings internet outages and speeds from home-assistant_v2.db. All or nothing; with the same fingerprint it does nothing.
 func (s *Series) ImportHA(ctx context.Context, old *sql.DB, fingerprint string) (map[string]int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -31,7 +31,7 @@ func (s *Series) ImportHA(ctx context.Context, old *sql.DB, fingerprint string) 
 		if err := i.haOutages(); err != nil {
 			return err
 		}
-		for e, k := range map[string]string{downloadHa: "net.bajada", uploadHa: "net.subida"} {
+		for e, k := range map[string]string{downloadHa: "net.download", uploadHa: "net.upload"} {
 			if err := i.haSpeed(e, k); err != nil {
 				return err
 			}
@@ -39,18 +39,18 @@ func (s *Series) ImportHA(ctx context.Context, old *sql.DB, fingerprint string) 
 		return mark(ctx, tx, fingerprint, "home-assistant", s.now().Unix())
 	})
 	if err != nil {
-		return nil, fmt.Errorf("historial de HA: %w", err)
+		return nil, fmt.Errorf("HA history: %w", err)
 	}
 	return n, nil
 }
 
 func imported(ctx context.Context, tx db.Querier, fingerprint string) (ya bool, err error) {
-	err = tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM importaciones WHERE huella = ?)", fingerprint).Scan(&ya)
+	err = tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM imports WHERE fingerprint = ?)", fingerprint).Scan(&ya)
 	return ya, err
 }
 
 func mark(ctx context.Context, tx db.Querier, fingerprint, what string, ts int64) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO importaciones VALUES (?,?,?)", fingerprint, what, ts)
+	_, err := tx.ExecContext(ctx, "INSERT INTO imports VALUES (?,?,?)", fingerprint, what, ts)
 	return err
 }
 
@@ -76,7 +76,7 @@ func (i imp) haStates(entity string) (r []haState, err error) {
 	return r, rows.Err()
 }
 
-// caidasHA: de «on» a lo que siga. Si HA dejó de saber (reinicio), la caída acaba ahí. Una que sigue abierta al final no se inventa.
+// haOutages: from «on» to whatever follows. If HA stopped knowing (a restart), the outage ends there. One still open at the end isn't invented.
 func (i imp) haOutages() error {
 	l, err := i.haStates(downHa)
 	if err != nil {
@@ -89,11 +89,11 @@ func (i imp) haOutages() error {
 			ini = e.ts
 		case e.value != "on" && ini > 0:
 			var clashes bool
-			if err := i.tx.QueryRowContext(i.ctx, "SELECT EXISTS (SELECT 1 FROM caidas_internet WHERE inicio <= ? AND fin >= ?)", e.ts, ini).Scan(&clashes); err != nil {
+			if err := i.tx.QueryRowContext(i.ctx, "SELECT EXISTS (SELECT 1 FROM internet_outages WHERE start <= ? AND end >= ?)", e.ts, ini).Scan(&clashes); err != nil {
 				return err
 			}
 			if !clashes {
-				if err := i.exec("caidas_internet", "INSERT INTO caidas_internet VALUES (?,?)", ini, e.ts); err != nil {
+				if err := i.exec("internet_outages", "INSERT INTO internet_outages VALUES (?,?)", ini, e.ts); err != nil {
 					return err
 				}
 			}
@@ -115,23 +115,23 @@ func (i imp) haSpeed(entity, keyName string) error {
 			continue
 		}
 		var ya bool
-		if err := i.tx.QueryRowContext(i.ctx, "SELECT EXISTS (SELECT 1 FROM metricas WHERE clave = ? AND desde BETWEEN ? AND ?)", keyName, e.ts-haNear, e.ts+haNear).Scan(&ya); err != nil {
+		if err := i.tx.QueryRowContext(i.ctx, "SELECT EXISTS (SELECT 1 FROM metrics WHERE key = ? AND since BETWEEN ? AND ?)", keyName, e.ts-haNear, e.ts+haNear).Scan(&ya); err != nil {
 			return err
 		}
 		if ya {
 			continue
 		}
-		if err := i.exec("metricas", "INSERT INTO metricas VALUES (?,?,?,?)", keyName, e.ts, e.ts, v); err != nil {
+		if err := i.exec("metrics", "INSERT INTO metrics VALUES (?,?,?,?)", keyName, e.ts, e.ts, v); err != nil {
 			return err
 		}
 		hours[e.ts/3600*3600] = append(hours[e.ts/3600*3600], v)
 	}
-	for h, vs := range hours { // el resumen ya pasó por esas horas
+	for h, vs := range hours { // the summary already went past those hours
 		mn, mx, sum := math.Inf(1), math.Inf(-1), 0.0
 		for _, v := range vs {
 			mn, mx, sum = min(mn, v), max(mx, v), sum+v
 		}
-		if _, err := i.tx.ExecContext(i.ctx, "INSERT OR IGNORE INTO metricas_hora VALUES (?,?,?,?,?,?)", keyName, h, mn, sum/float64(len(vs)), mx, 60*len(vs)); err != nil {
+		if _, err := i.tx.ExecContext(i.ctx, "INSERT OR IGNORE INTO hourly_metrics VALUES (?,?,?,?,?,?)", keyName, h, mn, sum/float64(len(vs)), mx, 60*len(vs)); err != nil {
 			return err
 		}
 	}

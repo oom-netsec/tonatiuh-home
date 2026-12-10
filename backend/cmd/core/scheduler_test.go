@@ -35,7 +35,7 @@ func (fakeExecutor) Request(_ context.Context, method, rpath string, data, desti
 	return nil
 }
 
-// Lo que el arranque une: quién puede, a quién se avisa, cómo se cierra y qué se recupera.
+// What startup wires together: who may, who is told, how it closes and what is recovered.
 func TestJoinedScheduler(t *testing.T) {
 	ctx, end := context.WithCancel(context.Background())
 	d := t.TempDir()
@@ -56,7 +56,7 @@ func TestJoinedScheduler(t *testing.T) {
 		t.Fatal(err)
 	}
 	n.scheduler(context.Background(), s, center, func(string) {}, sw)
-	p := "una contraseña larga"
+	p := "a long password"
 	c, err := n.ses.Create(ctx, sessions.Data{User: "jefe", Name: "j", Role: sessions.Admin, Password: &p}, "x", "x")
 	if err != nil {
 		t.Fatal(err)
@@ -65,25 +65,25 @@ func TestJoinedScheduler(t *testing.T) {
 		t.Fatal(si, err)
 	}
 	if si, _ := s.Scheduler.IsAdmin(ctx, "nadie"); si {
-		t.Fatal("cualquiera puede")
+		t.Fatal("anyone can")
 	}
 	x, err := s.Scheduler.Create(ctx, scheduled.Scheduled{Action: "bounce", Port: "Gi0/9", When: scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"monday"}}, Who: "jefe", Account: c.ID}, "1", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if e := <-f.C; !e.Para("s", false) || e.Para("s", true) {
-		t.Fatal("la pared lo recibe, o nadie")
+		t.Fatal("the wall gets it, or nobody")
 	}
 	if n.ses == nil || s.Sets == nil {
-		t.Fatal("sin paneles")
+		t.Fatal("no panels")
 	}
-	// quedó una en curso: al arrancar se sigue, y su final se apunta
+	// one was left in progress: on start it continues, and its end is recorded
 	id := "0197a000-0000-7000-8000-000000000061"
 	if err := n.operations.Tx(ctx, func(tx db.Querier) error {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO actions (id, action, port, phase, detail, start, who, since) VALUES (?,'bounce','Gi0/9','in_progress','',?,'jefe','')", id, time.Now().Unix()); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "UPDATE settings SET value = json_set(value, '$.corridas', json(?)) WHERE key = ?", `[{"n":1,"due":"2026-12-01T10:00:00Z","when":null,"result":"in_progress","action":"`+id+`","reason":""}]`, "programada "+x.ID)
+		_, err := tx.ExecContext(ctx, "UPDATE settings SET value = json_set(value, '$.runs', json(?)) WHERE key = ?", `[{"n":1,"due":"2026-12-01T10:00:00Z","when":null,"result":"in_progress","action":"`+id+`","reason":""}]`, "scheduled_change "+x.ID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestJoinedScheduler(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatal("no se apuntó cómo acabó")
+	t.Fatal("how it ended was not recorded")
 }
 
 func TestLayoutAsksStoppedCore(t *testing.T) {
@@ -115,11 +115,11 @@ func TestLayoutAsksStoppedCore(t *testing.T) {
 	if err := os.WriteFile(home, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.layout(home, d); err == nil || !strings.Contains(err.Error(), "detén el núcleo") {
-		t.Fatal("con el núcleo corriendo", err)
+	if err := n.layout(home, d); err == nil || !strings.Contains(err.Error(), "stop the core") {
+		t.Fatal("with the core running", err)
 	}
 	k.Close()
-	if err := n.layout(home, d); err != nil && strings.Contains(err.Error(), "detén el núcleo") {
+	if err := n.layout(home, d); err != nil && strings.Contains(err.Error(), "stop the core") {
 		t.Fatal(err)
 	}
 }

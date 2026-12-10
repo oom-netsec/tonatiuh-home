@@ -42,24 +42,24 @@ func TestCertMqtt(t *testing.T) {
 	if !ca.IsCA || srv.IsCA || srv.CheckSignatureFrom(ca) != nil || !slices.Contains(srv.DNSNames, "tonatiuh.local") || len(srv.IPAddresses) != 1 || srv.IPAddresses[0].String() != "192.0.2.61" {
 		t.Fatalf("%+v", srv)
 	}
-	for k, mode := range map[string]os.FileMode{"ca.key": 0o600, "server.key": 0o640} { // la del servidor la lee mosquitto por grupo
+	for k, mode := range map[string]os.FileMode{"ca.key": 0o600, "server.key": 0o640} { // mosquitto reads the server's through its group
 		if i, _ := os.Stat(filepath.Join(d, k)); i.Mode().Perm() != mode {
 			t.Fatal(k, i.Mode())
 		}
 	}
 	if did, _ := m.Review(); did {
-		t.Fatal("vigente: no se toca")
+		t.Fatal("still valid: not touched")
 	}
 	now = srv.NotAfter.Add(-31 * 24 * time.Hour)
 	if did, _ := m.Review(); did {
-		t.Fatal("faltan 31 días: todavía no")
+		t.Fatal("31 days left: not yet")
 	}
 	now = srv.NotAfter.Add(-29 * 24 * time.Hour)
 	if did, err := m.Review(); !did || err != nil {
-		t.Fatal("30 días antes se renueva", err)
+		t.Fatal("30 days before, it is renewed", err)
 	}
 	if n := certOf(t, filepath.Join(d, "server.crt")); !n.NotAfter.After(srv.NotAfter) || n.CheckSignatureFrom(ca) != nil {
-		t.Fatal("el nuevo, con la misma CA (los agentes no cambian nada)")
+		t.Fatal("the new one, with the same CA (the agents change nothing)")
 	}
 }
 
@@ -72,14 +72,14 @@ func TestBackup(t *testing.T) {
 			return os.WriteFile(filepath.Join(dir, "o.db"), []byte("base de prueba"), 0o600)
 		}}
 	if did, err := r.Run(t.Context()); did || err != nil {
-		t.Fatal("el 14 no toca", did, err)
+		t.Fatal("the 14th doesn't run", did, err)
 	}
 	now = now.Add(24 * time.Hour)
 	if did, err := r.Run(t.Context()); !did || err != nil {
-		t.Fatal("el 15 sí", err)
+		t.Fatal("the 15th does", err)
 	}
 	if did, _ := r.Run(t.Context()); did {
-		t.Fatal("una vez por día")
+		t.Fatal("once a day")
 	}
 	f, err := os.Open(filepath.Join(d, "archives", "20261215.tar.gz.age"))
 	if err != nil {
@@ -90,7 +90,7 @@ func TestBackup(t *testing.T) {
 	}
 	c, err := age.Decrypt(f, id)
 	if err != nil {
-		t.Fatal("cifrado para su destinatario", err)
+		t.Fatal("encrypted for its recipient", err)
 	}
 	z, _ := gzip.NewReader(c)
 	tr := tar.NewReader(z)
@@ -101,25 +101,25 @@ func TestBackup(t *testing.T) {
 	if b, _ := io.ReadAll(tr); string(b) != "base de prueba" {
 		t.Fatal(string(b))
 	}
-	os.WriteFile(filepath.Join(d, "archives", "20260101.tar.gz.age"), nil, 0o600) // de hace más de 6 meses
-	os.WriteFile(filepath.Join(d, "archives", "notes.txt"), nil, 0o600)           // ajeno: no se toca
+	os.WriteFile(filepath.Join(d, "archives", "20260101.tar.gz.age"), nil, 0o600) // older than 6 months
+	os.WriteFile(filepath.Join(d, "archives", "notes.txt"), nil, 0o600)           // not ours: not touched
 	now = time.Date(2027, 1, 1, 3, 0, 0, 0, time.UTC)
 	if did, err := r.Run(t.Context()); !did || err != nil {
 		t.Fatal(err)
 	}
 	l, _ := filepath.Glob(filepath.Join(d, "archives", "*"))
 	if len(l) != 3 || slices.Contains(l, filepath.Join(d, "archives", "20260101.tar.gz.age")) {
-		t.Fatal("se poda lo de más de 183 días, y nada ajeno", l)
+		t.Fatal("what is older than 183 days is pruned, and nothing that isn't ours", l)
 	}
 	sin := r
 	sin.Recipients = nil
 	now = time.Date(2027, 1, 15, 3, 0, 0, 0, time.UTC)
 	if _, err := sin.Run(t.Context()); err == nil {
-		t.Fatal("sin destinatarios no se respalda en claro")
+		t.Fatal("without recipients there is no plain-text backup")
 	}
 }
 
-// #5: la copia no usa el /tmp del proceso (en el contenedor es un tmpfs de 64 MB): con TMPDIR inservible, igual sale.
+// #5: the copy doesn't use the process's /tmp (in the container it is a 64 MB tmpfs): with an unusable TMPDIR, it still works.
 func TestBackupWithoutTmp(t *testing.T) {
 	ro := t.TempDir()
 	os.Chmod(ro, 0o500)
@@ -133,11 +133,11 @@ func TestBackupWithoutTmp(t *testing.T) {
 		t.Fatal(did, err)
 	}
 	if l, _ := os.ReadDir(filepath.Join(d, "archives")); len(l) != 1 {
-		t.Fatal("solo la copia; lo temporal se va", l)
+		t.Fatal("only the copy; the temporary files go away", l)
 	}
 }
 
-// Mutante: si cambia la CA, el certificado del servidor se vuelve a emitir con la nueva.
+// Mutant: if the CA changes, the server certificate is issued again with the new one.
 func TestChangeOfCaReissues(t *testing.T) {
 	d := t.TempDir()
 	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
@@ -151,20 +151,20 @@ func TestChangeOfCaReissues(t *testing.T) {
 	if _, err := (CertMQTT{Folder: other, Now: m.Now}).Review(); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []string{"ca.crt", "ca.key"} { // otra CA, como si alguien la cambiara a mano
+	for _, n := range []string{"ca.crt", "ca.key"} { // another CA, as if someone changed it by hand
 		b, _ := os.ReadFile(filepath.Join(other, n))
 		os.WriteFile(filepath.Join(d, n), b, 0o600)
 	}
 	if did, err := m.Review(); !did || err != nil {
-		t.Fatal("con otra CA, el del servidor ya no vale: se reemite", did, err)
+		t.Fatal("with another CA, the server's no longer counts: it is issued again", did, err)
 	}
 	if certOf(t, filepath.Join(d, "server.crt")).CheckSignatureFrom(certOf(t, filepath.Join(d, "ca.crt"))) != nil {
-		t.Fatal("firmado por la CA de ahora")
+		t.Fatal("signed by the current CA")
 	}
 }
 
 // Audit 0.3 D2: if the process died halfway, the plain-text copies of the databases stayed next to the encrypted ones (a NAS, a USB).
-// Now they are prepared in a private folder (Taller), and any leftover, there or next to the copies, is removed on the next run.
+// Now they are prepared in a private folder (Workshop), and any leftover, there or next to the copies, is removed on the next run.
 func TestBackupNotLeavesNothingInClear(t *testing.T) {
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()
@@ -173,7 +173,8 @@ func TestBackupNotLeavesNothingInClear(t *testing.T) {
 		os.MkdirAll(filepath.Dir(r), 0o700)
 		os.WriteFile(r, []byte("base en claro"), 0o600)
 	}
-	os.WriteFile(filepath.Join(destination, ".nuevo-789"), []byte("a medias"), 0o600)
+	os.WriteFile(filepath.Join(destination, ".nuevo-789"), []byte("a medias"), 0o600) // 0.3's names: a run that died before the upgrade
+	os.WriteFile(filepath.Join(destination, ".new-790"), []byte("a medias"), 0o600)
 	day := 3
 	r := Backup{Destination: destination, Workshop: workshop, Recipients: []string{id.Recipient().String()}, Now: func() time.Time { return time.Date(2026, 12, day, 3, 0, 0, 0, time.UTC) },
 		Prepare: func(dir string) error {
@@ -233,7 +234,7 @@ func TestBackupCarriesFolders(t *testing.T) {
 }
 
 // Audit 0.3: the encrypted copy only ran on days 1 and 15. The days can be configured, and a copy can be asked for at any time by
-// leaving a file named «pedir» next to the copies (the host's CLI does it); it is removed when the copy is done.
+// leaving a file named «request» next to the copies (the host's CLI does it); it is removed when the copy is done.
 func TestBackupDaysAlreadyRequest(t *testing.T) {
 	d := t.TempDir()
 	id, _ := age.GenerateX25519Identity()

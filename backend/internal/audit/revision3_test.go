@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// D6. Lo que una regla debe entender y no entiende es «no se sabe»; lo que abre, «no cumple». Nunca «cumple».
+// D6. What a rule must understand and does not is «unknown»; what opens something, «fails». Never «passes».
 func TestStrict(t *testing.T) {
-	const no, doubt, si = "no cumple", "no se sabe", "cumple"
+	const no, doubt, si = "fails", "unknown", "passes"
 	set := func(q, p string) string {
 		if !strings.Contains(good, q+"\n") {
 			t.Fatal(q)
@@ -87,12 +87,12 @@ func TestStrict(t *testing.T) {
 			has = doubt
 		}
 		if has != c.want {
-			t.Errorf("%d %s: %s, se esperaba %s", i, c.id, has, c.want)
+			t.Errorf("%d %s: %s, expected %s", i, c.id, has, c.want)
 		}
 	}
 }
 
-// D8. Cada hallazgo, su id, siempre el mismo, y que quepa.
+// D8. Each finding has its id, always the same, and it fits.
 func TestUniqueId(t *testing.T) {
 	cfg := good + "snmp-server group G v2c\nsnmp-server group G v3 auth\nline vty 5 15\nusername a/b nopassword\nusername a-b nopassword\nusername " + strings.Repeat("x", 80) + "1 nopassword\nusername " + strings.Repeat("x", 80) + "2 nopassword\nradius-server key 7 a\nradius-server host h key 7 b\n"
 	view := func() map[string]string {
@@ -118,7 +118,7 @@ func TestUniqueId(t *testing.T) {
 	}
 }
 
-// D7. La huella lleva los renglones y el comando.
+// D7. The fingerprint carries the lines and the command.
 func TestFingerprintCarriesCommand(t *testing.T) {
 	de := func(cfg string) string { return review(t, cfg, ports)["S4"].Findings[0].Fingerprint }
 	removes := func(s string, q ...string) string {
@@ -128,6 +128,6 @@ func TestFingerprintCarriesCommand(t *testing.T) {
 		return s
 	}
 	if de(removes(good, "snmp-server view W vmMembershipEntry.2.10108 excluded")) == de(removes(good, "snmp-server view W vmMembershipEntry.2.10108 excluded", "snmp-server view W vmMembershipEntry.2.10107 excluded")) {
-		t.Error("falta más y la huella es la misma")
+		t.Error("more is missing and the fingerprint is the same")
 	}
 }

@@ -1,5 +1,5 @@
-// Package bambu habla con la impresora 3D por el MQTT de la nube de Bambu (ADR 0002): lee su estado, baja la portada y cambia la luz.
-// El token nunca sale en errores ni registros: los errores de aquí son textos fijos.
+// Package bambu talks to the 3D printer through the Bambu cloud's MQTT (ADR 0002): it reads its state, downloads the preview and switches the light.
+// The token never shows up in errors or logs: the errors here are fixed texts.
 package bambu
 
 import (
@@ -17,11 +17,11 @@ import (
 	"tonatiuh/backend/internal/mqtt"
 )
 
-// ErrRechazada: la nube no aceptó la identidad. No se reintenta hasta reiniciar con otro token.
-var ErrRejected = errors.New("Vuelve a vincular la impresora: la nube de Bambu rechazó el token")
+// ErrRejected: the cloud did not accept the identity. No retry until a restart with another token.
+var ErrRejected = errors.New("Link the printer again: the Bambu cloud rejected the token")
 
 var (
-	errConnection = errors.New("sin conexión con la nube de Bambu")
+	errConnection = errors.New("no connection to the Bambu cloud")
 	hostShape     = regexp.MustCompile(`^[a-z0-9-]+\.mqtt\.bambulab\.com:8883$`)
 	uidShape      = regexp.MustCompile(`^[0-9]{1,20}$`)
 	serialShape   = regexp.MustCompile(`^[0-9A-Za-z]{8,32}$`)
@@ -29,28 +29,28 @@ var (
 	shapeID       = regexp.MustCompile(`^tonatiuh-[0-9a-f]{16}$`)
 )
 
-// Cuenta con la que se entra a la nube.
+// Account is what the cloud is entered with.
 type Account struct {
 	Server, UID, Serial, ClientID string
 	Token                         logging.Secret
 	TLS                           *tls.Config
 }
 
-// NuevaCuenta sale del archivo de secretos (BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN). El token solo puede ir a la nube de Bambu.
+// NewAccount comes from the secrets file (BAMBU_UID, BAMBU_SERIAL, BAMBU_TOKEN). The token can only go to the Bambu cloud.
 func NewAccount(server, clientPath string, s map[string]logging.Secret) (Account, error) {
 	c := Account{Server: server, UID: s["BAMBU_UID"].Value(), Serial: s["BAMBU_SERIAL"].Value(), Token: s["BAMBU_TOKEN"], TLS: &tls.Config{MinVersion: tls.VersionTLS12}}
 	switch {
 	case !hostShape.MatchString(server):
-		return Account{}, errors.New("bambu: el servidor debe ser algo.mqtt.bambulab.com:8883")
+		return Account{}, errors.New("bambu: the server must be something.mqtt.bambulab.com:8883")
 	case !uidShape.MatchString(c.UID), !serialShape.MatchString(c.Serial), !tokenShape.MatchString(c.Token.Value()), len(c.Token.Value()) > 4096:
-		return Account{}, errors.New("bambu: faltan o están mal BAMBU_UID, BAMBU_SERIE o BAMBU_TOKEN en el archivo de secretos")
+		return Account{}, errors.New("bambu: BAMBU_UID, BAMBU_SERIAL or BAMBU_TOKEN is missing or wrong in the secrets file")
 	}
 	var err error
 	c.ClientID, err = uniqueClient(clientPath)
 	return c, err
 }
 
-// clienteUnico es el client_id de esta instalación: al azar, se guarda la primera vez. Repetido en otro programa, la nube cortaría a uno de los dos.
+// uniqueClient is this installation's client_id: random, saved the first time. Reused by another program, the cloud would cut one of the two off.
 func uniqueClient(rpath string) (string, error) {
 	d, err := os.ReadFile(rpath)
 	if err == nil && shapeID.Match(d) {
@@ -71,7 +71,7 @@ func uniqueClient(rpath string) (string, error) {
 func (c Account) report() string  { return "device/" + c.Serial + "/report" }
 func (c Account) request() string { return "device/" + c.Serial + "/request" }
 
-// abrir conecta y se suscribe al reporte.
+// open connects and subscribes to the report.
 func (c Account) open(ctx context.Context) (*mqtt.Connection, error) {
 	x, err := mqtt.Connect(ctx, mqtt.Options{Dir: c.Server, ClientID: c.ClientID, User: "u_" + c.UID, Password: c.Token, TLS: c.TLS})
 	if err != nil {
@@ -84,7 +84,7 @@ func (c Account) open(ctx context.Context) (*mqtt.Connection, error) {
 	return x, nil
 }
 
-// limpio deja un texto fijo: el original puede llevar direcciones.
+// clean leaves a fixed text: the original may carry addresses.
 func clean(err error) error {
 	if errors.Is(err, mqtt.ErrRejected) {
 		return ErrRejected

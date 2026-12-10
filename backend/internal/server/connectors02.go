@@ -20,13 +20,13 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-// 0.2, agregar aparato: los bloques de lectura los escribe el núcleo en ajustes/conectores.json (sin secretos); los secretos van al
-// recolector, que los guarda cifrados y rearma solo ese conector.
+// 0.2, add a device: the core writes the read blocks to settings/connectors.json (without secrets); the secrets go to the
+// collector, which stores them encrypted and reloads only that connector.
 
-// esperaProbar: la prueba del recolector (30 s) y un margen para la respuesta.
+// testWait: the collector's test (30 s) plus a margin for the answer.
 const testWait = 35 * time.Second
 
-var muBlocks sync.Mutex // un cambio de bloques a la vez (leer, cambiar, escribir)
+var muBlocks sync.Mutex // one change of blocks at a time (read, change, write)
 
 func (s *Server) blocksPath() string {
 	return filepath.Join(cmp.Or(s.c.Settings, s.c.Data), connector.BlocksFile)
@@ -35,12 +35,18 @@ func (s *Server) blocksPath() string {
 func readingToken(id string) (connector.Token, error) {
 	f, there := connector.From(id)
 	if !there || !f.FromReading() {
-		return f, fault.NotFound("No hay un conector de lectura con ese nombre").T("error.connector.not_found")
+		return f, fault.NotFound("There's no read connector with that name").T("error.connector.not_found")
 	}
 	return f, nil
 }
 
-func textKey(n string) string { return strings.ToLower(strings.ReplaceAll(n, "-", "_")) }
+// textKey of a connector id in the text keys. The speedtest connector's keys stay connector.*.speed (docs/glossary.md).
+func textKey(n string) string {
+	if n == "speedtest" {
+		return "speed"
+	}
+	return strings.ToLower(strings.ReplaceAll(n, "-", "_"))
+}
 
 func (s *Server) ConnectorTypes(context.Context, api.ConnectorTypesRequestObject) (api.ConnectorTypesResponseObject, error) {
 	r := api.ConnectorTypes200JSONResponse{}
@@ -64,7 +70,7 @@ func (s *Server) ConnectorTypes(context.Context, api.ConnectorTypesRequestObject
 			}{}
 		}
 		for _, c := range f.Fields() {
-			k := connector.FieldKey(c.Name) // nombre es la clave técnica; lo que se enseña es la etiqueta
+			k := connector.FieldKey(c.Name) // name is the technical key; what is shown is the label
 			x.Fields = append(x.Fields, api.ConnectorField{Name: c.Name, Label: connector.Label(k), Type: api.ConnectorFieldType(c.Type), Optional: c.Optional,
 				Texts: inAPI(texts.Texts{"label": texts.T(k)})})
 		}
@@ -88,8 +94,8 @@ func (s *Server) ConnectorTypes(context.Context, api.ConnectorTypesRequestObject
 	return r, nil
 }
 
-// bloques guardados. La primera vez (sin archivo) se migran los que había en recolector.json, una sola vez y a la bitácora; sin
-// recolector no se puede saber cuáles eran y no se escribe nada (antes de escribir un bloque, eso es un 409).
+// blocks saved. The first time (no file) the ones in collector.json are migrated, only once and into the audit log; without the
+// collector there's no knowing which they were and nothing is written (before writing a block, that is a 409).
 func (s *Server) blocks(ctx context.Context) (map[string]connector.Block, error) {
 	b, there, err := connector.ReadBlocks(s.blocksPath())
 	if err != nil || there {
@@ -99,7 +105,7 @@ func (s *Server) blocks(ctx context.Context) (map[string]connector.Block, error)
 	c, end := context.WithTimeout(ctx, connectorsWait)
 	defer end()
 	if err := s.Collector.Request(c, "GET", "/connectors/legacy", nil, &h); err != nil {
-		return nil, fault.Conflict("collector", "El recolector no contesta").T("error.collector.not_answering")
+		return nil, fault.Conflict("collector", "The collector isn't responding").T("error.collector.not_answering")
 	}
 	now := s.c.Now().UTC()
 	var ids, outside []string
@@ -109,8 +115,8 @@ func (s *Server) blocks(ctx context.Context) (map[string]connector.Block, error)
 			continue
 		}
 		x := connector.Block{Fields: h[id], Changed: now, Who: "migration"}
-		if err := f.Validate(h[id], nil); err != nil { // se guarda tal cual, marcado: el recolector no lo arma y su rearme dice fallo
-			x.Dropped = "No pasó la migración: " + fault.From(err).Message + "; vuelve a ponerlo"
+		if err := f.Validate(h[id], nil); err != nil { // saved as is, marked: the collector doesn't set it up and its reload says failed
+			x.Dropped = "It didn't pass the migration: " + fault.From(err).Message + "; set it again"
 			outside = append(outside, id+" ("+fault.From(err).Message+")")
 		} else {
 			ids = append(ids, id)
@@ -120,14 +126,14 @@ func (s *Server) blocks(ctx context.Context) (map[string]connector.Block, error)
 	if err := connector.WriteBlocks(s.blocksPath(), b); err != nil {
 		return nil, err
 	}
-	d := "de recolector.json a ajustes/conectores.json: " + cmp.Or(strings.Join(ids, ", "), "none")
+	d := "from collector.json to settings/connectors.json: " + cmp.Or(strings.Join(ids, ", "), "none")
 	if len(outside) > 0 {
-		d += "; descartados: " + strings.Join(outside, ", ")
+		d += "; dropped: " + strings.Join(outside, ", ")
 	}
-	return b, s.Book.Append(ctx, auditlog.AuditEntry{Who: "core", Since: "core", What: "conectores migrados", OK: true, Detail: d})
+	return b, s.Book.Append(ctx, auditlog.AuditEntry{Who: "core", Since: "core", What: "connectors migrated", OK: true, Detail: d})
 }
 
-// MigrarConectores, al arrancar y hasta que se pueda: los bloques de recolector.json pasan a ajustes/conectores.json.
+// MigrateConnectors, at startup and until it can: the blocks in collector.json move to settings/connectors.json.
 func (s *Server) MigrateConnectors(ctx context.Context) error {
 	muBlocks.Lock()
 	defer muBlocks.Unlock()
@@ -135,7 +141,7 @@ func (s *Server) MigrateConnectors(ctx context.Context) error {
 	return err
 }
 
-// estadosRecolector y los secretos puestos; sin recolector, nada (rearme pendiente, secretos sin saber).
+// collectorStates and the secrets set; without the collector, nothing (reload pending, secrets unknown).
 func (s *Server) collectorStates(ctx context.Context) (map[string]collector.ConnectorState, bool) {
 	var l []collector.ConnectorState
 	c, end := context.WithTimeout(ctx, connectorsWait)
@@ -160,7 +166,7 @@ func (s *Server) assigned(ctx context.Context) map[string]bool {
 	return p
 }
 
-// rearme: al_dia si el recolector lo armó con el bloque guardado (o, sin bloque, sin bloque); fallo si con ese no se pudo armar.
+// reload: up_to_date if the collector set it up with the saved block (or, with no block, with none); failed if it couldn't with that one.
 func reload(b *connector.Block, e collector.ConnectorState, there bool) api.Reload {
 	r := api.Reload{State: "pending"}
 	if b != nil {
@@ -190,7 +196,7 @@ func apiBlock(f connector.Token, b connector.Block, e collector.ConnectorState, 
 		for _, c := range f.ReadingSecrets() {
 			x.Secrets[c.Name] = assigned[c.Name]
 		}
-		for n, v := range assigned { // los de los demás switches
+		for n, v := range assigned { // those of the other switches
 			if f.SecretHas(n) {
 				x.Secrets[n] = v
 			}
@@ -204,7 +210,7 @@ func (s *Server) ConnectorBlocks(ctx context.Context, _ api.ConnectorBlocksReque
 	b, err := s.blocks(ctx)
 	muBlocks.Unlock()
 	if err != nil {
-		b = map[string]connector.Block{} // sin migrar todavía: no hay bloques que enseñar
+		b = map[string]connector.Block{} // not migrated yet: there are no blocks to show
 	}
 	states, there := s.collectorStates(ctx)
 	p := s.assigned(ctx)
@@ -217,8 +223,8 @@ func (s *Server) ConnectorBlocks(ctx context.Context, _ api.ConnectorBlocksReque
 	return r, nil
 }
 
-// guardarBloques sin estados a medias: primero conectores.json; luego los secretos, y si el recolector no los toma, vuelve el archivo
-// de antes (409). Si el archivo no se puede escribir, los secretos ni se mandan.
+// saveBlocks without half states: first connectors.json; then the secrets, and if the collector doesn't take them, the previous file
+// comes back (409). If the file can't be written, the secrets aren't even sent.
 func (s *Server) saveBlocks(ctx context.Context, newer, old map[string]connector.Block, sec map[string]*string) error {
 	if err := connector.WriteBlocks(s.blocksPath(), newer); err != nil {
 		return err
@@ -229,13 +235,13 @@ func (s *Server) saveBlocks(ctx context.Context, newer, old map[string]connector
 	return nil
 }
 
-// mandarSecretos al recolector; sin él, 409 y no se cambia nada.
+// sendSecrets to the collector; without it, 409 and nothing changes.
 func (s *Server) sendSecrets(ctx context.Context, c map[string]*string) error {
 	if len(c) == 0 {
 		return nil
 	}
 	if err := s.Collector.Request(ctx, "PUT", "/connectors/secrets", c, nil); err != nil {
-		return fault.Conflict("collector", "No se pudo guardar la contraseña").T("error.collector.secret")
+		return fault.Conflict("collector", "Couldn't save the password").T("error.collector.secret")
 	}
 	return nil
 }
@@ -275,26 +281,26 @@ func (s *Server) SetConnectorBlock(ctx context.Context, q api.SetConnectorBlockR
 	if err := s.saveBlocks(ctx, b, old, sec); err != nil {
 		return nil, err
 	}
-	var d []string // solo nombres
+	var d []string // names only
 	for _, n := range slices.Sorted(maps.Keys(x.Fields)) {
 		d = append(d, n)
 	}
 	for _, n := range slices.Sorted(maps.Keys(sec)) {
 		if sec[n] == nil {
-			d = append(d, n+" quitado")
+			d = append(d, n+" removed")
 		} else {
-			d = append(d, n+" puesto")
+			d = append(d, n+" set")
 		}
 	}
 	id := f.ID
-	if err := s.Book.Append(ctx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "bloque de conector", Object: &id, OK: true, Detail: strings.Join(d, ", ")}); err != nil {
+	if err := s.Book.Append(ctx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "connector block", Object: &id, OK: true, Detail: strings.Join(d, ", ")}); err != nil {
 		return nil, err
 	}
 	states, there := s.collectorStates(ctx)
 	return api.SetConnectorBlock200JSONResponse(apiBlock(f, x, states[f.ID], there, s.assigned(ctx))), nil
 }
 
-// QuitarBloqueConector con sus secretos, salvo los que usa otro conector que sigue con bloque (MQTT de pc y agente).
+// RemoveConnectorBlock with its secrets, except those used by another connector that still has a block (MQTT of pc and agent).
 func (s *Server) RemoveConnectorBlock(ctx context.Context, q api.RemoveConnectorBlockRequestObject) (api.RemoveConnectorBlockResponseObject, error) {
 	f, err := readingToken(q.Connector)
 	if err != nil {
@@ -327,7 +333,7 @@ func (s *Server) RemoveConnectorBlock(ctx context.Context, q api.RemoveConnector
 		return nil, err
 	}
 	a, id := s.actor(ctx), f.ID
-	return api.RemoveConnectorBlock204Response{}, s.Book.Append(ctx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "quitar bloque de conector", Object: &id, OK: true})
+	return api.RemoveConnectorBlock204Response{}, s.Book.Append(ctx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "remove connector block", Object: &id, OK: true})
 }
 
 func (s *Server) TestConnector(ctx context.Context, q api.TestConnectorRequestObject) (api.TestConnectorResponseObject, error) {
@@ -366,9 +372,9 @@ func (s *Server) TestConnector(ctx context.Context, q api.TestConnectorRequestOb
 	return r, nil
 }
 
-// secretosDePrueba: con el destino del bloque guardado, los que no vienen se toman de lo guardado. Con otro destino, nunca: los
-// obligatorios tienen que venir (si no, 400 sin abrir nada) y los demás guardados se mandan nulos, para que el recolector no los use.
-// Así una prueba no puede llevar las contraseñas guardadas a otro equipo.
+// testSecrets: with the saved block's destination, the ones that don't come are taken from what is saved. With another destination,
+// never: the required ones have to come (otherwise 400 without opening anything) and the other saved ones are sent null, so the
+// collector doesn't use them. That way a test can't carry the saved passwords to another device.
 func (s *Server) testSecrets(ctx context.Context, f connector.Token, fields map[string]any, sec map[string]*string) (map[string]*string, error) {
 	b, _, _ := connector.ReadBlocks(s.blocksPath())
 	if g, there := b[f.ID]; there && f.SameDestination(g.Fields, fields) {
@@ -389,10 +395,10 @@ func (s *Server) testSecrets(ctx context.Context, f connector.Token, fields map[
 	}
 	if len(lacking) > 0 {
 		l := strings.Join(lacking, ", ")
-		return nil, fault.Invalid("other_destination", "Con otro destino, escribe sus secretos para probar (%s): los guardados solo van adonde ya iban", l).
+		return nil, fault.Invalid("other_destination", "With a different destination, type its secrets to test (%s): saved ones only go where they already went", l).
 			T("error.connector.other_destination", "secrets", l)
 	}
-	for n := range s.assigned(ctx) { // los de los demás switches
+	for n := range s.assigned(ctx) { // those of the other switches
 		if _, comes := r[n]; !comes && f.SecretHas(n) {
 			r[n] = nil
 		}

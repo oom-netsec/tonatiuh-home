@@ -9,16 +9,16 @@ import (
 	"tonatiuh/backend/internal/signing"
 )
 
-// Otro switch del ejecutor: sus acciones y su copiador.
+// Other is another switch of the executor: its actions and its copier.
 type Other struct {
 	Key string
 	A   *Actions
 	C   *Copier
 }
 
-// Servidor atiende al núcleo por el socket. Va detrás de firma.Exigir. g es la guardia del PIN; a y c, los del principal (nulos sin
-// switch: cada escritura dice no_configurado); otros, los demás switches: lo que se pide va al de su clave (en el cuerpo o en ?switch=),
-// y lo que se busca por id, al que lo tenga.
+// Server serves the core over the socket. It sits behind signing.Require. g is the PIN guard; a and c, the main switch's (nil without
+// a switch: every write says not_configured); others, the other switches: a request goes to the one with its key (in the body or in
+// ?switch=), and a lookup by id to whichever has it.
 func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...Other) http.Handler {
 	m := http.NewServeMux()
 	var all []*Actions
@@ -37,14 +37,14 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 				return x.A, x.C, nil
 			}
 		}
-		return nil, nil, fault.NotFound("No hay un switch «%s»", keyName).T("error.switch.not_found", "key", keyName)
+		return nil, nil, fault.NotFound("There is no switch “%s”", keyName).T("error.switch.not_found", "key", keyName)
 	}
 	for _, x := range others {
 		all = append(all, x.A)
 	}
-	// buscar: el primero que conoce ese id; si ninguno, lo que dice el principal (no existe)
+	// search: the first one that knows that id; if none, what the main one says (not found)
 	search := func(f func(*Actions) error) error {
-		err := error(fault.NotFound("Esa acción no existe").T("error.action.not_found"))
+		err := error(fault.NotFound("That action doesn't exist").T("error.action.not_found"))
 		for _, x := range all {
 			if err = f(x); fault.From(err) == nil || fault.From(err).HTTP != http.StatusNotFound {
 				return err
@@ -52,7 +52,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		}
 		return err
 	}
-	m.HandleFunc("GET /switches", func(w http.ResponseWriter, _ *http.Request) { // a los que se puede escribir, el principal primero
+	m.HandleFunc("GET /switches", func(w http.ResponseWriter, _ *http.Request) { // the ones that can be written to, the main one first
 		l := []string{}
 		if a != nil {
 			l = append(l, "switch")
@@ -62,7 +62,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		}
 		respond(w, l, nil)
 	})
-	m.HandleFunc("GET /salud", func(w http.ResponseWriter, _ *http.Request) {
+	m.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		signing.Respond(w, map[string]bool{"pin": g.Active()})
 	})
 	m.HandleFunc("POST /pin", func(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +77,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
-	m.HandleFunc("POST /pin/fijar", func(w http.ResponseWriter, r *http.Request) { // 0.1: el primer arranque
+	m.HandleFunc("POST /pin/set", func(w http.ResponseWriter, r *http.Request) { // 0.1: the first run
 		var o orders.PIN
 		err := signing.Read(r, &o)
 		if err == nil {
@@ -89,7 +89,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
-	m.HandleFunc("POST /acciones", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /actions", func(w http.ResponseWriter, r *http.Request) {
 		var o orders.Action
 		if err := signing.Read(r, &o); err != nil {
 			signing.Respond(w, err)
@@ -103,7 +103,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		e, err := x.Run(r.Context(), o)
 		respond(w, e, err)
 	})
-	m.HandleFunc("POST /luz", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /light", func(w http.ResponseWriter, r *http.Request) {
 		var o orders.Light
 		err := signing.Read(r, &o)
 		if err == nil {
@@ -115,20 +115,20 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
-	m.HandleFunc("GET /acciones/{id}", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /actions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var e orders.State
 		err := search(func(x *Actions) (err error) { e, err = x.State(r.PathValue("id")); return err })
 		respond(w, e, err)
 	})
-	m.HandleFunc("POST /planes", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /plans", func(w http.ResponseWriter, r *http.Request) {
 		var o orders.Plan
 		if err := signing.Read(r, &o); err != nil {
 			signing.Respond(w, err)
 			return
 		}
 		x, _, err := de(o.Switch)
-		if err == nil && x != a { // planes, solo en el principal (como en el núcleo)
-			err = fault.Conflict("actions_only", "En «%s» por ahora no hay planes de puerto: solo en el principal", o.Switch).T("error.switch.actions_only", "key", o.Switch)
+		if err == nil && x != a { // plans only on the main switch (as in the core)
+			err = fault.Conflict("actions_only", "On “%s” there are no port plans for now: only on the main switch", o.Switch).T("error.switch.actions_only", "key", o.Switch)
 		}
 		if err != nil {
 			signing.Respond(w, err)
@@ -137,19 +137,19 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		e, err := x.RunPlan(r.Context(), o)
 		respond(w, e, err)
 	})
-	m.HandleFunc("GET /planes/{id}", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /plans/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var e orders.PlanState
 		err := search(func(x *Actions) (err error) { e, err = x.PlanState(r.PathValue("id")); return err })
 		respond(w, e, err)
 	})
-	m.HandleFunc("GET /permisos", func(w http.ResponseWriter, _ *http.Request) {
+	m.HandleFunc("GET /permissions", func(w http.ResponseWriter, _ *http.Request) {
 		l := []orders.Permission{}
 		for _, x := range all {
 			l = append(l, x.Permissions()...)
 		}
 		respond(w, l, nil)
 	})
-	m.HandleFunc("POST /permisos", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /permissions", func(w http.ResponseWriter, r *http.Request) {
 		var o orders.NewPermission
 		if err := signing.Read(r, &o); err != nil {
 			signing.Respond(w, err)
@@ -163,9 +163,9 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		p, err := x.Allow(r.Context(), o)
 		respond(w, p, err)
 	})
-	m.HandleFunc("DELETE /permisos/{id}", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("DELETE /permissions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var err error
-		for _, x := range all { // solo del switch que lo tiene; si ninguno lo tiene, ya no corre: no es error
+		for _, x := range all { // only from the switch that has it; if none has it, it no longer runs: not an error
 			if slices.ContainsFunc(x.Permissions(), func(p orders.Permission) bool { return p.ID == r.PathValue("id") }) {
 				err = x.Remove(r.PathValue("id"))
 				break
@@ -173,7 +173,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		}
 		respond(w, true, err)
 	})
-	m.HandleFunc("POST /permisos/{id}/correr", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /permissions/{id}/run", func(w http.ResponseWriter, r *http.Request) {
 		var o orders.Occasion
 		if err := signing.Read(r, &o); err != nil {
 			signing.Respond(w, err)
@@ -184,7 +184,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		respond(w, e, err)
 	})
 	m.HandleFunc("GET /wifi", func(w http.ResponseWriter, r *http.Request) { respond(w, b.View(r.Context(), true), nil) })
-	m.HandleFunc("GET /wifi/puesto", func(w http.ResponseWriter, r *http.Request) { respond(w, b.View(r.Context(), false), nil) })
+	m.HandleFunc("GET /wifi/set", func(w http.ResponseWriter, r *http.Request) { respond(w, b.View(r.Context(), false), nil) })
 	m.HandleFunc("POST /wifi", func(w http.ResponseWriter, r *http.Request) {
 		var o orders.Block
 		if err := signing.Read(r, &o); err != nil {
@@ -194,11 +194,11 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		c, err := b.Change(r.Context(), o)
 		respond(w, c, err)
 	})
-	m.HandleFunc("GET /wifi/cambios/{id}", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /wifi/changes/{id}", func(w http.ResponseWriter, r *http.Request) {
 		c, err := b.State(r.PathValue("id"))
 		respond(w, c, err)
 	})
-	m.HandleFunc("GET /disponibles", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /available", func(w http.ResponseWriter, r *http.Request) {
 		x, _, err := de(r.URL.Query().Get("switch"))
 		if err != nil {
 			signing.Respond(w, err)
@@ -207,7 +207,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		d, err := x.Available(r.Context())
 		respond(w, d, err)
 	})
-	m.HandleFunc("GET /protegidos", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /protected", func(w http.ResponseWriter, r *http.Request) {
 		x, _, err := de(r.URL.Query().Get("switch"))
 		if err != nil {
 			signing.Respond(w, err)
@@ -223,7 +223,7 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 		}
 		respond(w, true, err)
 	})
-	m.HandleFunc("POST /config/{cual}", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /config/{which}", func(w http.ResponseWriter, r *http.Request) {
 		_, x, err := de(r.URL.Query().Get("switch"))
 		if err != nil {
 			signing.Respond(w, err)
@@ -240,8 +240,8 @@ func Server(g *Guard, a *Actions, c *Copier, light *Light, b *Blocks, others ...
 	return m
 }
 
-// sinSwitch: la instalación de fábrica no tiene switch; escribir en él no está configurado.
-var noSwitch = fault.NotAvailable("not_configured", "No hay switch configurado en el ejecutor").T("error.switch.not_configured").Con(map[string]any{"reason": "not_configured"})
+// noSwitch: the factory install has no switch; writing to it is not configured.
+var noSwitch = fault.NotAvailable("not_configured", "No switch is configured in the executor").T("error.switch.not_configured").Con(map[string]any{"reason": "not_configured"})
 
 func respond(w http.ResponseWriter, data any, err error) {
 	if err != nil {

@@ -1,5 +1,5 @@
-// Package tplinkfalso hace de TP-Link Archer AXE75 para las pruebas: el mismo esquema de su página web (llaves RSA de 512
-// bits, AES-128-CBC del cuerpo, firma por trozos), con llaves de prueba. No lleva nada del código del aparato: solo lo que hace.
+// Package faketplink plays a TP-Link Archer AXE75 for tests: the same scheme as its web page (512-bit RSA
+// keys, AES-128-CBC body, signing in chunks), with test keys. It carries none of the device's code: only what it does.
 package faketplink
 
 import (
@@ -27,19 +27,19 @@ import (
 	"time"
 )
 
-// Red: una banda de su configuración Wi-Fi.
+// Network: one band of its Wi-Fi config.
 type Network struct {
 	SSID   string
-	Enable any // «on»/«off», o true/false
+	Enable any // «on»/«off», or true/false
 }
 
-// PSK: la contraseña de mentira que el simulador manda en su configuración Wi-Fi; nada de lo que produce el conector debe llevarla.
+// PSK: the fake password the simulator sends in its Wi-Fi config; nothing the connector produces may carry it.
 const PSK = "psk-de-mentira-7Hq2"
 
-// RutaConfig: la página sin login que dice la certificación del aparato (la misma que el módulo).
+// ConfigPath: the page without login that states the device's certification (the same as the module's).
 const ConfigPath = "/device_config?form=config"
 
-// Cliente como lo da su lista de equipos.
+// Client as its device list gives it.
 type Client struct {
 	MAC           string `json:"mac"`
 	IP            string `json:"ip"`
@@ -47,53 +47,53 @@ type Client struct {
 	DeviceTag     string `json:"deviceTag"`
 	Online        *bool  `json:"online,omitempty"`
 	IsGuest       bool   `json:"isGuest"`
-	DownloadSpeed int64  `json:"downloadSpeed"` // bytes por segundo
+	DownloadSpeed int64  `json:"downloadSpeed"` // bytes per second
 	UploadSpeed   int64  `json:"uploadSpeed"`
-	TxRate        any    `json:"txrate,omitempty"`     // kbps, número o cadena
+	TxRate        any    `json:"txrate,omitempty"`     // kbps, number or string
 	RxRate        any    `json:"rxrate,omitempty"`     // kbps
-	OnlineTime    any    `json:"onlineTime,omitempty"` // segundos, número o cadena
+	OnlineTime    any    `json:"onlineTime,omitempty"` // seconds, number or string
 }
 
-// Aparato falso.
+// Device is the fake device.
 type Device struct {
 	Password    string
 	Clients     []Client
-	OtherInside bool   // ya hay un admin con sesión: «user conflict» si no se fuerza
+	OtherInside bool   // an admin is already logged in: «user conflict» unless forced
 	Blocked     bool   // «exceeded max attempts»
-	NoOut       bool   // el logout falla (la sesión sigue abierta en el aparato)
-	Rejection   string // si no es vacío, el login lo rechaza con este errorcode (otro que «login failed»)
-	// Certificacion la dice device_config. Con «SG CLS L1 STAGE2» (SG_L1_S2), como el AXE75: llaves de 1024 bits,
-	// hash SHA-256 de usuario y contraseña, la firma del login en RSA-OAEP (SHA-1), la contraseña en PKCS#1 v1.5, y en lo demás la firma
-	// con h = SHA-256 de la data cifrada (replace_hash). Una firma del login que no se descifra es un 403, como en el aparato.
+	NoOut       bool   // the logout fails (the session stays open on the device)
+	Rejection   string // if not empty, the login is rejected with this errorcode (other than «login failed»)
+	// Certification is what device_config states. With «SG CLS L1 STAGE2» (SG_L1_S2), like the AXE75: 1024-bit keys,
+	// SHA-256 hash of user and password, the login signature in RSA-OAEP (SHA-1), the password in PKCS#1 v1.5, and elsewhere the signature
+	// with h = SHA-256 of the encrypted data (replace_hash). A login signature that doesn't decrypt is a 403, as on the device.
 	Certification []string
-	Forbidden     bool // el login contesta 403 siempre
-	StateConfig   int  // si no es 0, device_config contesta ese estado HTTP (503: pasajero; 404: no existe)
-	// Inalambrico: la configuración Wi-Fi por formulario («wireless_2g», «wireless_5g»…): ssid y enable. Cada respuesta lleva
-	// también la contraseña de mentira PSK, como el aparato lleva la de verdad.
+	Forbidden     bool // the login always answers 403
+	StateConfig   int  // if not 0, device_config answers that HTTP status (503: transient; 404: doesn't exist)
+	// Wireless: the Wi-Fi config per form («wireless_2g», «wireless_5g»…): ssid and enable. Each reply also carries
+	// the fake password PSK, as the device carries the real one.
 	Wireless map[string]Network
-	Read     []string      // formularios inalámbricos que se pidieron
-	Slow     time.Duration // si no es 0, la configuración Wi-Fi tarda esto en contestar
+	Read     []string      // wireless forms that were requested
+	Slow     time.Duration // if not 0, the Wi-Fi config takes this long to answer
 
 	mu      sync.Mutex
 	srv     *httptest.Server
-	keyName *key // la de la contraseña
-	signing *key // la de la firma
+	keyName *key // the password's
+	signing *key // the signature's
 	seq     int
-	aes     []byte // key e iv de la sesión: los manda el login
+	aes     []byte // the session's key and iv: the login sends them
 	iv      []byte
 	stok    string
-	Entries int // logins que pasaron
+	Entries int // logins that went through
 	Exits   int // logouts
-	Forced  int // logins con confirm=true (nunca deben llegar)
+	Forced  int // logins with confirm=true (must never arrive)
 	Touched []string
 }
 
 type key struct {
 	n, e, d *big.Int
-	priv    *rsa.PrivateKey // solo en SG_L1_S2 (para descifrar OAEP)
+	priv    *rsa.PrivateKey // only in SG_L1_S2 (to decrypt OAEP)
 }
 
-// sg: el modo SG_L1_S2.
+// sg: the SG_L1_S2 mode.
 func (a *Device) sg() bool { return slices.Contains(a.Certification, "SG CLS L1 STAGE2") }
 
 func new1024(t testing.TB) *key {
@@ -104,7 +104,7 @@ func new1024(t testing.TB) *key {
 	return &key{k.N, big.NewInt(int64(k.E)), k.D, k}
 }
 
-// hash de usuario y contraseña: MD5, o SHA-256 en SG_L1_S2.
+// hash of user and password: MD5, or SHA-256 in SG_L1_S2.
 func (a *Device) hash() string {
 	if a.sg() {
 		h := sha256.Sum256([]byte("admin" + a.Password))
@@ -134,7 +134,7 @@ func newOne(t testing.TB) *key {
 	}
 }
 
-// descifrar un bloque RSA PKCS#1 v1.5 (tipo 2).
+// decrypt an RSA PKCS#1 v1.5 block (type 2).
 func (k *key) decrypt(c []byte) (string, error) {
 	m := new(big.Int).Exp(new(big.Int).SetBytes(c), k.d, k.n).Bytes()
 	if len(m) < 2 || m[0] != 2 {
@@ -147,7 +147,7 @@ func (k *key) decrypt(c []byte) (string, error) {
 	return string(m[i+2:]), nil
 }
 
-// Nuevo aparato, ya escuchando.
+// New returns a new device, already listening.
 func New(t testing.TB, a *Device) *Device {
 	a.keyName, a.signing, a.seq = newOne(t), newOne(t), 1000
 	if a.sg() {
@@ -158,7 +158,7 @@ func New(t testing.TB, a *Device) *Device {
 	return a
 }
 
-// URL de su página.
+// URL of its page.
 func (a *Device) URL() string { return a.srv.URL }
 
 func (a *Device) serve(w http.ResponseWriter, r *http.Request) {
@@ -183,7 +183,7 @@ func (a *Device) serve(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "", a.StateConfig)
 			return
 		}
-		if a.Certification == nil { // un firmware sin esa página
+		if a.Certification == nil { // a firmware without that page
 			clear(map[string]any{"success": false, "errorcode": "not found"})
 			return
 		}
@@ -196,7 +196,7 @@ func (a *Device) serve(w http.ResponseWriter, r *http.Request) {
 		clear(map[string]any{"success": true, "data": map[string]any{"key": []string{a.signing.n.Text(16), a.signing.e.Text(16)}, "seq": a.seq}})
 		return
 	}
-	// lo demás va cifrado y firmado
+	// the rest is encrypted and signed
 	data, sign := r.PostForm.Get("data"), r.PostForm.Get("sign")
 	if rpath == "/login?form=login" {
 		if a.Forbidden {
@@ -214,7 +214,7 @@ func (a *Device) serve(w http.ResponseWriter, r *http.Request) {
 				x = string(y)
 			}
 			if err != nil {
-				http.Error(w, "", 403) // como el aparato
+				http.Error(w, "", 403) // like the device
 				return
 			}
 			str.WriteString(x)
@@ -280,12 +280,12 @@ func (a *Device) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		r, there := a.Wireless[form]
 		if !there || q.Get("operation") != "read" {
-			encrypted(map[string]any{"success": false, "errorcode": "not support " + PSK}) // ni en un error debe salir
+			encrypted(map[string]any{"success": false, "errorcode": "not support " + PSK}) // it must not show up even in an error
 			return
 		}
 		encrypted(map[string]any{"success": true, "data": map[string]any{"ssid": r.SSID, "enable": r.Enable, "hidden": "off", "encryption": "psk", "psk_key": PSK, "wpa_key": PSK, "psk_version": "auto"}})
 	case "/admin/system?form=logout":
-		if q.Get("operation") != "write" { // como el simulador de Release
+		if q.Get("operation") != "write" { // like Release's simulator
 			encrypted(map[string]any{"success": false, "errorcode": "invalid"})
 			return
 		}
@@ -301,7 +301,7 @@ func (a *Device) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// firmaBien en el login: como el simulador de Release, solo la cuenta; la contraseña mala la dice «login failed», no la firma.
+// okSigning on login: like Release's simulator, it only checks the count (seq plus length); a bad password is reported by «login failed», not by the signature.
 func (a *Device) okSigning(h, s, data string) bool {
 	n, err := strconv.Atoi(s)
 	return err == nil && len(h) == len(a.hash()) && n == a.seq+len(data)

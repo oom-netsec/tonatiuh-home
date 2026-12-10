@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// rtspFalso: contesta OPTIONS y DESCRIBE con digest; anota los métodos que le piden.
+// fakeRtsp answers OPTIONS and DESCRIBE with digest; it records the methods asked of it.
 func fakeRtsp(t *testing.T, user, keyName string) (string, func() []string) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

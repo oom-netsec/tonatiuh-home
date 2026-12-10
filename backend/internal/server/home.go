@@ -66,11 +66,11 @@ func (s *Server) HomeFloors(context.Context, api.HomeFloorsRequestObject) (api.H
 	return pass[api.HomeFloors200JSONResponse](l)
 }
 
-// pisoAPI: un piso en la forma del contrato (0.2: con sus medidas y su fondo).
+// apiFloor: a floor in the contract's shape (0.2: with its measurements and its background).
 func apiFloor(p inventory.Floor) map[string]any {
 	c := []map[string]any{}
 	for _, q := range p.Rooms {
-		m := map[string]any{"name": q.Name, "x": q.X, "y": q.Y, "width": q.Width, "background": q.Depth}
+		m := map[string]any{"name": q.Name, "x": q.X, "y": q.Y, "width": q.Width, "depth": q.Depth}
 		if len(q.Points) > 2 {
 			m["points"] = q.Points
 		}
@@ -83,7 +83,7 @@ func apiFloor(p inventory.Floor) map[string]any {
 	return map[string]any{"id": p.ID, "title": p.Title, "heightCm": p.HeightCm, "wallSegments": walls, "rooms": c, "widthCm": p.WidthCm, "depthCm": p.BackgroundCm, "background": p.Background}
 }
 
-// Internet en la forma del contrato (también sale por el flujo en vivo).
+// InternetNow in the contract's shape (it also goes out on the live stream).
 func (s *Server) InternetNow(ctx context.Context) (api.Internet, error) {
 	f := s.LiveHub.Snapshot()
 	var r api.Internet
@@ -102,7 +102,7 @@ func (s *Server) InternetNow(ctx context.Context) (api.Internet, error) {
 		return r, err
 	}
 	if c := s.LiveHub.OutageInProgress(); c != nil {
-		if len(l) > 0 && l[0].Start == c.Start { // ya está guardada, y sigue
+		if len(l) > 0 && l[0].Start == c.Start { // already saved, and still going
 			l = l[1:]
 		}
 		l = append([]series.Outage{*c}, l...)
@@ -114,7 +114,7 @@ func (s *Server) InternetNow(ctx context.Context) (api.Internet, error) {
 		}
 	}
 	down := float32(0)
-	for _, c := range l { // de la que empezó antes de los 7 días solo cuenta lo de dentro
+	for _, c := range l { // of one that started before the 7 days, only what falls inside counts
 		down += float32(max(0, c.End-max(c.Start, now-7*series.Day))) / 60
 	}
 	r.DownMinutes7d = &down
@@ -142,7 +142,7 @@ func (s *Server) findings(ctx context.Context) ([]reports.Finding, error) {
 		}
 		if _, err := s.Actions.Available(); err != nil {
 			if f := fault.From(err); f != nil && f.Detail["reason"] == "protected" {
-				h := reports.Finding{Level: "problem", Rule: "protected", Object: "Puertos protegidos", What: f.Message, Review: "Corregir protegidos.json en el servidor; mientras, no se puede cambiar nada",
+				h := reports.Finding{Level: "problem", Rule: "protected", Object: "Protected ports", What: f.Message, Review: "Fix protegidos.json on the server; until then, nothing can be changed",
 					Texts: texts.Texts{"object": texts.T("finding.object.protected"), "review": texts.T("finding.protected.review")}}
 				if f.Text != nil {
 					h.Texts = h.Texts.Con("what", texts.T("finding.protected.what", "reason", *f.Text))
@@ -151,24 +151,24 @@ func (s *Server) findings(ctx context.Context) ([]reports.Finding, error) {
 			}
 		}
 		if y := f.Syslog; y != nil && y.ConfigCapped > s.c.Now().Unix()-series.Day { //
-			own = append(own, reports.Finding{Level: "review", Rule: "config_capped", Object: "Syslog", What: fmt.Sprintf("Llegaron más de %d «CONFIG_I» por minuto de un emisor: se descartaron los de más", syslogd.ByConfigMinute),
-				Review: "Alguien en la red manda mensajes con la IP del switch o del EWC; los cambios de ese minuto pueden faltar en la línea de tiempo",
+			own = append(own, reports.Finding{Level: "review", Rule: "config_capped", Object: "Syslog", What: fmt.Sprintf("More than %d “CONFIG_I” per minute arrived from one sender: the extra ones were dropped", syslogd.ByConfigMinute),
+				Review: "Someone on the network is sending messages with the switch's or the EWC's IP; changes from that minute may be missing from the timeline",
 				Texts:  texts.Texts{"what": texts.T("finding.config_capped.what", "n", syslogd.ByConfigMinute), "review": texts.T("finding.config_capped.review")}})
 		}
-		for _, x := range s.LiveHub.Sources() { // El TP-Link bloqueó la entrada (2 h)
+		for _, x := range s.LiveHub.Sources() { // The TP-Link blocked logins (2 h)
 			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkBlocked {
-				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_blocked", Object: "TP-Link", What: "El TP-Link bloqueó la entrada por demasiados intentos",
-					Review: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras",
+				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_blocked", Object: "TP-Link", What: "The TP-Link blocked logins after too many attempts",
+					Review: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; the block lasts 2 h and Tonatiuh doesn't retry meanwhile",
 					Texts:  texts.Texts{"what": texts.T("finding.tplink_blocked.what"), "review": texts.T("finding.tplink_blocked.review")}})
 			}
-			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkPassword { //: no reintenta solo
-				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_password", Object: "TP-Link", What: "El TP-Link no aceptó el usuario o la contraseña",
-					Review: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link",
+			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkPassword { // it doesn't retry by itself
+				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_password", Object: "TP-Link", What: "The TP-Link didn't accept the username or password",
+					Review: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; Tonatiuh won't try again until they change, so the owner is never locked out of their TP-Link",
 					Texts:  texts.Texts{"what": texts.T("finding.tplink_password.what"), "review": texts.T("finding.tplink_password.review")}})
 			}
-			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkRejection { // Un 403 al entrar
-				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_rejection", Object: "TP-Link", What: "El TP-Link rechazó la entrada (la contraseña o el protocolo)",
-					Review: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos",
+			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkRejection { // A 403 on login
+				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_rejection", Object: "TP-Link", What: "The TP-Link refused the login (password or protocol)",
+					Review: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; if they're right, the device wants another protocol and it should be reported. Tonatiuh won't try again until the secrets change",
 					Texts:  texts.Texts{"what": texts.T("finding.tplink_rejection.what"), "review": texts.T("finding.tplink_rejection.review")}})
 			}
 		}
@@ -182,7 +182,7 @@ func (s *Server) findings(ctx context.Context) ([]reports.Finding, error) {
 }
 
 func (s *Server) incidents(ctx context.Context, days int) ([]api.Incident, error) {
-	return remember(&s.memo, "incidentes "+strconv.Itoa(days), 30*time.Second, func() ([]api.Incident, error) {
+	return remember(&s.memo, "incidents "+strconv.Itoa(days), 30*time.Second, func() ([]api.Incident, error) {
 		ctx := context.WithoutCancel(ctx)
 		m, err := s.messages(ctx, days, reports.IncidentsPatterns...)
 		if err != nil {
@@ -219,7 +219,7 @@ func (s *Server) incidents(ctx context.Context, days int) ([]api.Incident, error
 	})
 }
 
-// Resumen de la portada (también sale por el flujo en vivo).
+// Summary of the home page (it also goes out on the live stream).
 func (s *Server) Summary(ctx context.Context) (api.Summary, error) {
 	r := api.Summary{State: "ok", Presence: s.present(), Clients: len(s.LiveHub.Snapshot().Clients())}
 	var err error
@@ -246,14 +246,14 @@ func (s *Server) Summary(ctx context.Context) (api.Summary, error) {
 	if err != nil {
 		return r, err
 	}
-	for _, x := range h { // «por revisar» son hallazgos; «problemas», equipos (la lista de la portada)
+	for _, x := range h { // «to review» are findings; «problems», devices (the home page's list)
 		if x.Level != "info" {
 			r.ToReview++
 		}
 	}
 	changed := s.changedMac()
 	for _, v := range s.pending() {
-		if changed[v.MAC] != nil { // se sabe quién parece: lo dice Salud
+		if changed[v.MAC] != nil { // it is known who it looks like: Health says so
 			continue
 		}
 		if s.c.Now().Unix()-v.Last <= series.Day {
@@ -264,7 +264,7 @@ func (s *Server) Summary(ctx context.Context) (api.Summary, error) {
 		Id    openapi_types.UUID      `json:"id"`
 		State api.SummaryDevicesState `json:"state"`
 	}{}
-	if p := s.LiveHub.Snapshot().GatewayProbe; p != nil && !p.OK && s.freshSource(reading.Probes) { // 0.2: sin equipos que vigilar, la puerta de enlace
+	if p := s.LiveHub.Snapshot().GatewayProbe; p != nil && !p.OK && s.freshSource(reading.Probes) { // 0.2: with no devices to monitor, the default gateway
 		r.Problems++
 		r.State = "down"
 	}
@@ -313,7 +313,7 @@ func (s *Server) HomeSummary(ctx context.Context, _ api.HomeSummaryRequestObject
 	return api.HomeSummary200JSONResponse(r), err
 }
 
-// ResumenPared es el mismo, sin lo que se escribe en un puerto.
+// WallSummary is the same, without what is written to a port.
 func WallSummary(r api.Summary) api.Summary {
 	if r.Plan != nil {
 		p := WallPlan(*r.Plan)
@@ -322,7 +322,7 @@ func WallSummary(r api.Summary) api.Summary {
 	return r
 }
 
-// ── cámaras ─────────────────────────────────────────────────────────────────
+// ── cameras ──────────────────────────────────────────────────────────────────
 
 func (s *Server) ListCameras(context.Context, api.ListCamerasRequestObject) (api.ListCamerasResponseObject, error) {
 	r, f := api.ListCameras200JSONResponse{}, s.LiveHub.Snapshot()
@@ -344,7 +344,7 @@ func (s *Server) ListCameras(context.Context, api.ListCamerasRequestObject) (api
 	return r, nil
 }
 
-// FlujoCamara: {camara} es el id que da listarCamaras. El permiso dura 2 minutos y solo sirve a esta sesión; las rutas ya lo llevan.
+// CameraStream: {camera} is the id listCameras gives. The permission lasts 2 minutes and only works for this session; the paths carry it.
 func (s *Server) CameraStream(ctx context.Context, q api.CameraStreamRequestObject) (api.CameraStreamResponseObject, error) {
 	for _, e := range s.Inventory.Snapshot().Current() {
 		for _, x := range e.Streams {
@@ -353,7 +353,7 @@ func (s *Server) CameraStream(ctx context.Context, q api.CameraStreamRequestObje
 				continue
 			}
 			if _, there := s.LiveHub.Snapshot().Cameras[n]; !there {
-				return nil, fault.NotAvailable("collector", "El video de esa cámara todavía no está listo").T("error.camera.not_ready")
+				return nil, fault.NotAvailable("collector", "That camera's video isn't ready yet").T("error.camera.not_ready")
 			}
 			expires := s.c.Now().Add(lasts)
 			k := s.videoSigning(n, de(ctx).ses.ID, expires.Unix())
@@ -361,10 +361,10 @@ func (s *Server) CameraStream(ctx context.Context, q api.CameraStreamRequestObje
 			return api.CameraStream200JSONResponse{Webrtc: "/video/ws" + v, Mse: "/video/mse" + v, Key: k, Expires: expires.UTC()}, nil
 		}
 	}
-	return nil, fault.NotFound("Esa cámara no existe").T("error.camera.not_found")
+	return nil, fault.NotFound("That camera doesn't exist").T("error.camera.not_found")
 }
 
-// fuenteFresca: ya leyó y no está caída (una vieja no dice cómo están las cosas ahora).
+// freshSource: it has read and isn't down (an old one doesn't say how things are now).
 func (s *Server) freshSource(id string) bool {
 	for _, f := range s.LiveHub.Sources() {
 		if f.ID == id {

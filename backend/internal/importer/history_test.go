@@ -15,7 +15,7 @@ import (
 	"tonatiuh/backend/internal/series"
 )
 
-// La base la hace la propia app anterior; luego se importa.
+// The database is made the way the previous app makes it; then it is imported.
 
 func readAll(t *testing.T, r string) []byte {
 	t.Helper()
@@ -67,7 +67,7 @@ func TestHistoryHa(t *testing.T) {
 		t.Fatal(err)
 	}
 	bit := auditlog.New(op, "", time.Now)
-	s.Metrics(t0+257*60+30, map[string]float64{"net.bajada": 90.5}) // ya la tenía la app anterior
+	s.Metrics(t0+257*60+30, map[string]float64{"net.download": 90.5}) // the previous app already had it
 	s.Empty(ctx, true)
 	for range 2 {
 		if err := HAHistory(ctx, rpath, op, s, bit, log); err != nil {
@@ -78,9 +78,9 @@ func TestHistoryHa(t *testing.T) {
 	if err != nil || len(c) != 2 || c[1].End-c[1].Start != 1470 || c[0].End-c[0].Start != 60 {
 		t.Fatal(c, err)
 	}
-	b, _ := s.Metric(ctx, "net.bajada", t0, t0+86400)
-	u, _ := s.Metric(ctx, "net.subida", t0, t0+86400)
-	h, _ := s.HoursMetric(ctx, "net.bajada", t0, t0+86400)
+	b, _ := s.Metric(ctx, "net.download", t0, t0+86400)
+	u, _ := s.Metric(ctx, "net.upload", t0, t0+86400)
+	h, _ := s.HoursMetric(ctx, "net.download", t0, t0+86400)
 	if len(b) != 2 || b[0].V != 95.5 || len(u) != 1 || len(h) != 1 || h[0].Avg != 95.5 {
 		t.Fatal(b, u, h)
 	}

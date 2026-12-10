@@ -23,21 +23,21 @@ import (
 	"tonatiuh/backend/internal/fault"
 )
 
-// 0.2: los bloques de lectura los escribe el núcleo en ajustes/conectores.json; el recolector los lee y rearma solo el que cambió.
+// 0.2: the reading blocks are written by the core to settings/connectors.json; the collector reads them and reloads only the one that changed.
 
-// ArchivoBloques en la carpeta de ajustes (junto a ajustes.json), 0640: el recolector lo lee por grupo. Sin secretos.
+// BlocksFile in the settings folder (next to settings.json), 0640: the collector reads it through its group. No secrets.
 const BlocksFile = "connectors.json"
 
-// Bloque de lectura de un conector: sus campos (con punto, como en conectores.yaml), cuándo y quién lo puso.
+// Block is a connector's reading block: its fields (dotted, as in connectors.yaml), when and who set it.
 type Block struct {
 	Fields  map[string]any `json:"fields"`
 	Changed time.Time      `json:"changed"`
 	Who     string         `json:"who"`
-	// Descartado: lo que se migró de recolector.json y no pasa la validación (por qué). El recolector no lo arma; hay que ponerlo otra vez.
+	// Dropped: what was migrated from collector.json and doesn't pass validation (why). The collector doesn't build it; it has to be set again.
 	Dropped string `json:"dropped,omitempty"`
 }
 
-// Campo de un bloque; Secreto, su nombre. Sin valores.
+// Field of a block; Secret, its name. No values.
 type Field struct {
 	Name, Type string
 	Optional   bool
@@ -48,18 +48,12 @@ type Secret struct {
 }
 
 //go:embed labels.yaml
-var rawLabels []byte // las líneas conector.campo.* y conector.secreto.* de contrato/textos/es.yaml; generar.sh las pone
+var rawLabels []byte // the connector.field.* and connector.secret.* lines of contract/texts/en.yaml (canonical); generate.sh puts them here
 
 var labels = func() map[string]string {
-	var d map[string]struct {
-		Text string `yaml:"text"`
-	}
-	if err := yaml.Unmarshal(rawLabels, &d); err != nil {
+	var r map[string]string
+	if err := yaml.Unmarshal(rawLabels, &r); err != nil {
 		panic(err)
-	}
-	r := map[string]string{}
-	for k, v := range d {
-		r[k] = v.Text
 	}
 	return r
 }()
@@ -80,26 +74,26 @@ func FieldKey(n string) string {
 }
 func SecretKey(n string) string { return "connector.secret." + strings.ToLower(n) }
 
-// Etiqueta en español de esa clave; vacía si no está.
+// Label in Spanish for that key; empty if it isn't there.
 func Label(keyName string) string { return labels[keyName] }
 
-// instalacion: lo que pone el instalador, no el usuario.
+// installation: what the installer sets, not the user.
 func installation(name, typ string) bool {
 	return typ == "path" || name == "go2rtc" || name == "syslog.listen"
 }
 
-// DeLectura: el recolector lo lee (lo demás es solo del ejecutor).
+// FromReading: the collector reads it (the rest is only the executor's).
 func (f Token) FromReading() bool { return f.Configuration["collector"] != nil }
 
-// DeFabrica: corre sin bloque (velocidad, según lo que se contestó en el primer arranque).
+// FactoryDefault: runs without a block (speedtest, according to what was answered at first run).
 func (f Token) FactoryDefault() bool {
 	return slices.Contains([]string{"discovery", "host", "probes", "internet", "speedtest"}, f.ID)
 }
 
-// SaleAInternet: su lectura sale de la red de la casa.
+// InternetToExits: its reading leaves the home network.
 func (f Token) InternetToExits() bool { return f.ID == "internet" || f.ID == "speedtest" }
 
-// Campos del bloque de lectura, en el orden del archivo, sin los de la instalación.
+// Fields of the reading block, in file order, without the installation ones.
 func (f Token) Fields() []Field {
 	var r []Field
 	for _, n := range f.order {
@@ -111,7 +105,7 @@ func (f Token) Fields() []Field {
 	return r
 }
 
-// SecretosDeLectura, en el orden del archivo.
+// ReadingSecrets, in file order.
 func (f Token) ReadingSecrets() []Secret {
 	var r []Secret
 	for _, s := range f.Secrets["collector"] {
@@ -121,20 +115,20 @@ func (f Token) ReadingSecrets() []Secret {
 	return r
 }
 
-// secretoDeOtroSwitch: los de los demás switches de cisco-ios (SW_<CLAVE>_USUARIO, _AUTH, _PRIV).
+// otherSwitchSecret: those of the other cisco-ios switches (SW_<KEY>_USER, _AUTH, _PRIV).
 var otherSwitchSecret = regexp.MustCompile(`^SW_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV)$`)
 
-// TieneSecreto: ese nombre es de este conector.
+// SecretHas: that name belongs to this connector.
 func (f Token) SecretHas(n string) bool {
 	return slices.ContainsFunc(f.ReadingSecrets(), func(s Secret) bool { return s.Name == n }) ||
 		f.ID == "cisco-ios" && otherSwitchSecret.MatchString(n)
 }
 
 func badField(n string) *fault.Failed {
-	return fault.Invalid("field", "%s no es válido", n).T("error.connector.field", "field", n)
+	return fault.Invalid("field", "%s isn't valid", n).T("error.connector.field", "field", n)
 }
 
-// Validar un bloque propuesto: cada campo contra su tipo y cada secreto que sea suyo. Los secretos solo se nombran.
+// Validate a proposed block: each field against its type and each secret that is its own. Secrets are only named.
 func (f Token) Validate(fields map[string]any, secrets map[string]*string) error {
 	types := map[string]string{}
 	for _, c := range f.Fields() {
@@ -143,7 +137,7 @@ func (f Token) Validate(fields map[string]any, secrets map[string]*string) error
 	for _, n := range slicesSorted(fields) {
 		t, there := types[n]
 		if !there {
-			return fault.Invalid("too_many", "%s no es de este conector", n).T("error.connector.too_many", "field", n)
+			return fault.Invalid("too_many", "%s doesn't belong to this connector", n).T("error.connector.too_many", "field", n)
 		}
 		if fields[n] != nil && !valid(t, n, fields[n]) {
 			return badField(n)
@@ -151,7 +145,7 @@ func (f Token) Validate(fields map[string]any, secrets map[string]*string) error
 	}
 	for _, n := range slicesSorted(secrets) {
 		if !f.SecretHas(n) {
-			return fault.Invalid("too_many", "%s no es de este conector", n).T("error.connector.too_many", "field", n)
+			return fault.Invalid("too_many", "%s doesn't belong to this connector", n).T("error.connector.too_many", "field", n)
 		}
 	}
 	return nil
@@ -187,7 +181,7 @@ func valid(typ, name string, v any) bool {
 	case "ip":
 		return ipv4(v)
 	case "port":
-		if name == "tplink.port" { // el del switch donde cuelga (Gi1/0/5)
+		if name == "tplink.port" { // the switch port it hangs from (Gi1/0/5)
 			_, ok := text(v, 64)
 			return ok
 		}
@@ -226,7 +220,7 @@ func valid(typ, name string, v any) bool {
 			}
 		}
 		return true
-	case "list": // los demás switches: [{clave, host, puerto?}], a lo más 8
+	case "list": // the other switches: [{key, host, port?}], at most 8
 		l, ok := v.([]any)
 		if !ok || len(l) > 8 {
 			return false
@@ -245,8 +239,8 @@ func valid(typ, name string, v any) bool {
 	return false
 }
 
-// MismoDestino: los campos que dicen adónde se conecta (ip, url, direccion y lista) son iguales en los dos bloques. Solo con el
-// mismo destino se pueden usar los secretos guardados.
+// SameDestination: the fields that say where it connects (ip, url, address and list) are equal in both blocks. Only with the
+// same destination can the saved secrets be used.
 func (f Token) SameDestination(a, b map[string]any) bool {
 	for _, c := range f.Fields() {
 		if (c.Type == "ip" || c.Type == "url" || c.Type == "address" || c.Type == "list") && !reflect.DeepEqual(a[c.Name], b[c.Name]) {
@@ -256,7 +250,7 @@ func (f Token) SameDestination(a, b map[string]any) bool {
 	return true
 }
 
-// camposDeLectura de todos los conectores: los que, migrado, ya no se toman de recolector.json.
+// readingFields of all connectors: those that, once migrated, are no longer taken from collector.json.
 func readingFields() map[string]bool {
 	r := map[string]bool{}
 	for _, f := range list {
@@ -267,8 +261,8 @@ func readingFields() map[string]bool {
 	return r
 }
 
-// Heredados: los bloques que había en recolector.json (antes de 0.2), por conector: los campos que traía. Un conector cuenta si
-// trae alguno de sus campos o el bloque que los contiene (upnp: {} enciende upnp).
+// Legacy: the blocks that were in collector.json (before 0.2), per connector: the fields they carried. A connector counts if
+// it carries any of its fields or the block that holds them (upnp: {} turns upnp on).
 func Legacy(base map[string]any) map[string]map[string]any {
 	r := map[string]map[string]any{}
 	for _, f := range list {
@@ -292,9 +286,9 @@ func Legacy(base map[string]any) map[string]map[string]any {
 	return r
 }
 
-// Mezclar: la configuración con que se arma el conector. Migrado, de recolector.json solo queda lo de la instalación, y encima va el
-// bloque del conector (nil: sin bloque). Un bloque crea los objetos de sus campos (upnp.descripcion crea upnp), así se sabe que está.
-// No toca base.
+// Mix: the configuration the connector is built with. Once migrated, only the installation's part of collector.json remains, and the
+// connector's block goes on top (nil: no block). A block creates the objects of its fields (upnp.description creates upnp), so it is known to be there.
+// It doesn't touch base.
 func (f Token) Mix(base map[string]any, blk map[string]any, migrated bool) map[string]any {
 	var r map[string]any
 	j, _ := json.Marshal(base)
@@ -342,8 +336,8 @@ func (f Token) Mix(base map[string]any, blk map[string]any, migrated bool) map[s
 	return r
 }
 
-// Suyo: de una configuración (como mapa), lo que este conector lee de ella (todos sus campos, también los de la instalación, y si
-// están los objetos que los contienen). Con eso se sabe si cambió algo suyo.
+// Its: from a configuration (as a map), what this connector reads from it (all its fields, the installation ones too, and whether
+// the objects that hold them are there). With that it is known whether anything of its own changed.
 func (f Token) Its(m map[string]any) map[string]any {
 	r := map[string]any{}
 	for _, n := range f.order {
@@ -355,7 +349,7 @@ func (f Token) Its(m map[string]any) map[string]any {
 	return r
 }
 
-// LeerBloques de ajustes/conectores.json; hay dice si existe (si no, no se ha migrado).
+// ReadBlocks from settings/connectors.json; there says whether it exists (if not, it hasn't been migrated).
 func ReadBlocks(rpath string) (b map[string]Block, there bool, err error) {
 	d, err := os.ReadFile(rpath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -376,7 +370,7 @@ func ReadBlocks(rpath string) (b map[string]Block, there bool, err error) {
 	return x.Blocks, true, nil
 }
 
-// EscribirBloques entero, de una vez (0640).
+// WriteBlocks whole, at once (0640).
 func WriteBlocks(rpath string, b map[string]Block) error {
 	j, err := json.MarshalIndent(struct {
 		Blocks map[string]Block `json:"blocks"`

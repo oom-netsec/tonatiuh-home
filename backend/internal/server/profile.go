@@ -15,7 +15,7 @@ import (
 	"tonatiuh/backend/internal/versions"
 )
 
-// reservados para quien no administra: al lector, serie y documentos; a la pared, toda la ficha.
+// reserved for those who don't administer: from the viewer, serial and documents; from the wall, the whole profile.
 func reserved(role string) []string {
 	switch role {
 	case sessions.Admin:
@@ -35,17 +35,17 @@ func noReservation(m map[string]any, role string) (removed bool) {
 	return removed
 }
 
-// sinReservaJSON de un asiento del inventario, que lleva el equipo entero.
+// noJSONReservation of an inventory audit entry, which carries the whole device.
 func noJSONReservation(what string, j *string, role string) *string {
 	if j == nil || role == sessions.Admin || !strings.HasPrefix(what, "inventory: ") {
 		return j
 	}
 	m := map[string]any{}
 	if json.Unmarshal([]byte(*j), &m) != nil {
-		return j // no es un equipo
+		return j // not a device
 	}
 	if !noReservation(m, role) {
-		return j // tal cual
+		return j // as is
 	}
 	b, err := json.Marshal(m)
 	if err != nil {
@@ -55,7 +55,7 @@ func noJSONReservation(what string, j *string, role string) *string {
 	return &t
 }
 
-// ficha en la forma del contrato, según quién la ve. A la pared no le llega nada.
+// token: the profile in the contract's shape, depending on who sees it. The wall gets nothing.
 func (s *Server) token(r *api.Device, e *inventory.Device, role string) {
 	if role == sessions.Wall {
 		return
@@ -63,7 +63,7 @@ func (s *Server) token(r *api.Device, e *inventory.Device, role string) {
 	f, admin := e.Token, role == sessions.Admin
 	et := append([]string{}, f.Labels...)
 	r.SoftwareOs, r.SoftwareVersion, r.Purchase, r.Warranty, r.Labels = &f.OsSoftware, &f.SoftwareVersion, &f.Purchase, &f.Warranty, &et
-	if len(f.Services) > 0 { // sin ninguno no va: lo viejo se ve igual
+	if len(f.Services) > 0 { // with none it is left out: old data looks the same
 		r.WatchedServices = &f.Services
 	}
 	r.WarrantyDays = f.WarrantyDays(s.c.Now(), s.c.Timezone)
@@ -83,7 +83,7 @@ func (s *Server) token(r *api.Device, e *inventory.Device, role string) {
 	}
 }
 
-// deFicha lo que también se busca con `q`.
+// fromToken: what is also searched with `q`.
 func (s *Server) fromToken(e *inventory.Device, role string) string {
 	if role == sessions.Wall {
 		return ""
@@ -129,7 +129,7 @@ func (s *Server) Labels(context.Context, api.LabelsRequestObject) (api.LabelsRes
 	return r, nil
 }
 
-// seLee dice si hay con qué leer solo a un equipo de ese tipo.
+// reads says whether there is a way to read a device of that type by itself.
 var reads = []string{"switch", "controller", "ap", "server", "printer"}
 
 func (s *Server) Versions(ctx context.Context, q api.VersionsRequestObject) (api.VersionsResponseObject, error) {
@@ -147,11 +147,11 @@ func (s *Server) Versions(ctx context.Context, q api.VersionsRequestObject) (api
 	x := s.Software.From(e.ID)
 	switch {
 	case x == nil && slices.Contains(reads, e.Type):
-		no("Todavía no se ha podido leer", "version.not_answering")
+		no("It has not been readable yet", "version.not_answering")
 	case x == nil:
-		no("Este equipo no se lee solo: se escribe a mano", "version.unreadable")
+		no("This device is not read automatically: it is written by hand", "version.unreadable")
 	case x.Now["version"] == "":
-		no("Contesta, pero no lo dice", "version.not_stated")
+		no("It answers, but does not say", "version.not_stated")
 	}
 	written, err := s.Inventory.Written(ctx, e, "softwareOs", "softwareVersion", "serial")
 	if err != nil {
@@ -186,8 +186,9 @@ func (s *Server) Versions(ctx context.Context, q api.VersionsRequestObject) (api
 	return r, nil
 }
 
-// Casar una lectura con su equipo: por la MAC que tiene esa dirección ahora (ARP o Wi-Fi) si se sabe; si no, por la dirección que debe tener.
-// Con ninguno o con varios, de nadie. Lo leído antes del alta del equipo es de otro aparato (uno que reemplazó, con la misma IP).
+// Match a reading with its device: by the MAC that has that address now (ARP or Wi-Fi) if known; otherwise, by the address it should
+// have. With none or with several, nobody's. What was read before the device was enrolled belongs to another device (one it replaced,
+// with the same IP).
 func (s *Server) Match(v reading.Version) (string, bool) {
 	ips := []string{v.IP}
 	if v.IP == "" {
@@ -234,7 +235,7 @@ func id(e *inventory.Device) string {
 	return e.ID
 }
 
-// EnLinea el nombre de un equipo y cómo se llama en la línea de tiempo.
+// Online returns a device's name and what it is called on the timeline.
 func (s *Server) Online(id string) (name, device string) {
 	e := s.Inventory.Snapshot().Device(id)
 	if e == nil {

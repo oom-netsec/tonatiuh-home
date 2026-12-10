@@ -8,17 +8,17 @@ import (
 	"tonatiuh/backend/internal/inventory"
 )
 
-// tipoCuarto por su nombre; abierto si no tiene techo.
+// roomType by the room's name (user data, Spanish or English); open if it has no roof.
 func roomType(c inventory.Room) (typ string, open bool) {
 	typ = "room"
 	n := strings.ToLower(c.Name)
-	for _, x := range [][2]string{{"stairs", "stairs"}, {"hallway", "hallway"}, {"terrace", "terrace"}, {"garage", "garage"}, {"garaje", "garage"}, {"garage", "garage"}} {
+	for _, x := range [][2]string{{"escalera", "stairs"}, {"stairs", "stairs"}, {"pasillo", "hallway"}, {"hallway", "hallway"}, {"terraza", "terrace"}, {"terrace", "terrace"}, {"garage", "garage"}, {"garaje", "garage"}, {"cochera", "garage"}} {
 		if strings.Contains(n, x[0]) {
 			typ = x[1]
 			break
 		}
 	}
-	return typ, c.Style == "punteado" || c.Style == "pergola" || strings.Contains(strings.ToLower(c.Note), "sin techo") || typ == "garage"
+	return typ, c.Style == "punteado" || c.Style == "pergola" || strings.Contains(strings.ToLower(c.Note), "sin techo") || strings.Contains(strings.ToLower(c.Note), "no roof") || typ == "garage"
 }
 
 func point(p []float64) *[]float32 {
@@ -38,7 +38,7 @@ func points(l [][]float64) [][]float32 {
 	return r
 }
 
-// Maqueta de la casa, sin proyectar.
+// Layout of the house, unprojected.
 func (s *Server) Layout(context.Context, api.LayoutRequestObject) (api.LayoutResponseObject, error) {
 	floors := s.Inventory.Snapshot().Floors
 	w, h := measurements(floors...)

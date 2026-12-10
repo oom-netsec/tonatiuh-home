@@ -13,17 +13,17 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Tramo de una métrica: valió V entre Desde y Hasta (la última lectura).
+// Segment of a metric: it was V between Since and Until (the last reading).
 type Segment struct {
 	Since, Until int64
 	V            float64
-	limit        int64 // donde empieza el siguiente; 0 = no hay
+	limit        int64 // where the next one starts; 0 = there is none
 }
 
-// Peso son los segundos del tramo dentro de [ini, fin).
+// Weight is the segment's seconds within [ini, end).
 func (t Segment) Weight(ini, end int64) int64 { return weight(t.Since, t.Until, t.limit, ini, end) }
 
-// peso: una lectura vale CadaLectura, pero nunca pasa de donde empieza el siguiente tramo (B3: lecturas cada 10 s contaban seis veces).
+// weight: a reading is worth EveryReading, but never goes past where the next segment starts (B3: readings every 10 s counted six times).
 func weight(since, until, limit, ini, end int64) int64 {
 	f := min(until+EveryReading, end)
 	if limit > 0 {
@@ -32,17 +32,17 @@ func weight(since, until, limit, ini, end int64) int64 {
 	return max(0, f-max(since, ini))
 }
 
-// Valor: el tramo Wi-Fi como tramo de una métrica con valor v, sin perder dónde empieza el siguiente.
+// Value: the Wi-Fi segment as a metric segment with value v, without losing where the next one starts.
 func (t WiFiSegment) Value(v float64) Segment {
 	return Segment{Since: t.Since, Until: t.Until, V: v, limit: t.limit}
 }
 
-// Segundos del tramo dentro de [ini, fin).
+// Seconds of the segment within [ini, end).
 func (t WiFiSegment) Seconds(ini, end int64) int64 {
 	return weight(t.Since, t.Until, t.limit, ini, end)
 }
 
-// Metrica devuelve los tramos de una clave que tocan [ini, fin).
+// Metric returns the segments of a key that touch [ini, end).
 func (s *Series) Metric(ctx context.Context, keyName string, ini, end int64) ([]Segment, error) {
 	r := []Segment{}
 	err := every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -66,14 +66,14 @@ func (s *Series) Metric(ctx context.Context, keyName string, ini, end int64) ([]
 	return r, err
 }
 
-// Hora es el resumen de una hora.
+// Hour is the summary of one hour.
 type Hour struct {
 	TS            int64
 	Min, Avg, Max float64
 	Seconds       int64
 }
 
-// MetricaHoras devuelve el resumen por hora de una clave.
+// HoursMetric returns the hourly summary of a key.
 func (s *Series) HoursMetric(ctx context.Context, keyName string, ini, end int64) ([]Hour, error) {
 	r := []Hour{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -84,7 +84,7 @@ func (s *Series) HoursMetric(ctx context.Context, keyName string, ini, end int64
 	}, "SELECT ts, min, avg, max, seconds FROM hourly_metrics WHERE key = ? AND ts >= ? AND ts < ? ORDER BY ts", keyName, ini, end)
 }
 
-// HorasDe devuelve, por clave, el promedio y el número de horas con datos desde ini. patron usa GLOB.
+// HoursOf returns, per key, the average and the number of hours with data since ini. pattern uses GLOB.
 func (s *Series) HoursOf(ctx context.Context, pattern string, ini int64) (map[string]Hour, error) {
 	r := map[string]Hour{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -96,7 +96,7 @@ func (s *Series) HoursOf(ctx context.Context, pattern string, ini int64) (map[st
 	}, "SELECT key, AVG(avg), COUNT(*) FROM hourly_metrics WHERE key GLOB ? AND ts >= ? GROUP BY key", pattern, ini)
 }
 
-// Promedios ponderados por duración, por clave, desde ini.
+// Averages weighted by duration, per key, since ini.
 func (s *Series) Averages(ctx context.Context, pattern string, ini int64) (map[string]float64, error) {
 	r := map[string]float64{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -109,7 +109,7 @@ func (s *Series) Averages(ctx context.Context, pattern string, ini int64) (map[s
 		EveryReading, ini, pattern)
 }
 
-// Claves con datos recientes (en memoria), más lo que sale de cada puerto conocido y de quien está en el Wi-Fi.
+// Keys with recent data (in memory), plus those derived from every known port and from whoever is on the Wi-Fi.
 func (s *Series) Keys() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -132,7 +132,7 @@ func (s *Series) Keys() []string {
 	return r
 }
 
-// PuertoDeTasa separa «sw.Gi0/9.entrada».
+// RatePort splits «sw.Gi0/9.in».
 func RatePort(keyName string) (port, direction string, es bool) {
 	if m := ratePort.FindStringSubmatch(keyName); m != nil && fromOtherSwitch(keyName) {
 		c := m[1]
@@ -144,7 +144,7 @@ func RatePort(keyName string) (port, direction string, es bool) {
 	return "", "", false
 }
 
-// ClienteDeSenal separa «wifi.<mac>.rssi».
+// SignalClient splits «wifi.<mac>.rssi».
 func SignalClient(keyName string) (mac string, es bool) {
 	if m := wifiSignal.FindStringSubmatch(keyName); m != nil {
 		return m[1], true
@@ -152,7 +152,7 @@ func SignalClient(keyName string) (mac string, es bool) {
 	return "", false
 }
 
-// MuestraPuerto es un minuto de tráfico de un puerto, que termina en TS.
+// PortSample is one minute of a port's traffic, ending at TS.
 type PortSample struct {
 	Port             string
 	TS, Seconds      int64
@@ -160,7 +160,7 @@ type PortSample struct {
 	Errors, Discards int64
 }
 
-const portColumns = "puerto, ts, segundos, entrada_bps, salida_bps, errores, descartes"
+const portColumns = "port, ts, seconds, in_bps, out_bps, errors, discards"
 
 func (s *Series) portSamples(ctx context.Context, q string, a ...any) ([]PortSample, error) {
 	r := []PortSample{}
@@ -172,12 +172,12 @@ func (s *Series) portSamples(ctx context.Context, q string, a ...any) ([]PortSam
 	}, q, a...)
 }
 
-// Puerto devuelve el tráfico de un puerto en [ini, fin).
+// Port returns a port's traffic in [ini, end).
 func (s *Series) Port(ctx context.Context, port string, ini, end int64) ([]PortSample, error) {
 	return s.portSamples(ctx, "SELECT "+portColumns+" FROM port_samples WHERE port = ? AND ts >= ? AND ts < ? ORDER BY ts", port, ini, end)
 }
 
-// PuertosEn devuelve lo último de cada puerto en (ts-cerca, ts].
+// PortsIn returns the latest of each port in (ts-near, ts].
 func (s *Series) PortsIn(ctx context.Context, ts, near int64) (map[string]PortSample, error) {
 	l, err := s.portSamples(ctx, "SELECT port, MAX(ts), seconds, in_bps, out_bps, errors, discards FROM port_samples WHERE ts <= ? AND ts > ? GROUP BY port", ts, ts-near)
 	r := map[string]PortSample{}
@@ -187,14 +187,14 @@ func (s *Series) PortsIn(ctx context.Context, ts, near int64) (map[string]PortSa
 	return r, err
 }
 
-// SumaPuerto son totales de un puerto en un periodo.
+// PortSum holds a port's totals over a period.
 type PortSum struct {
 	Port             string
 	Errors, Discards int64
 	Bytes            int64
 }
 
-// SumaPuertos suma por puerto en [ini, fin), de más a menos tráfico.
+// PortsSum sums per port in [ini, end), from most to least traffic.
 func (s *Series) PortsSum(ctx context.Context, ini, end int64) ([]PortSum, error) {
 	r := []PortSum{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -205,13 +205,13 @@ func (s *Series) PortsSum(ctx context.Context, ini, end int64) ([]PortSum, error
 	}, "SELECT port, SUM(errors), SUM(discards), SUM((in_bps + out_bps) * seconds) / 8 AS b FROM port_samples WHERE ts >= ? AND ts < ? GROUP BY port ORDER BY b DESC, port", ini, end)
 }
 
-// LapsoPuertos: de cuándo a cuándo hay muestras en [ini, fin), y cuántos segundos del puerto más medido; ceros si no hay.
+// PortsSpan: from when to when there are samples in [ini, end), and how many seconds the most measured port has; zeros if none.
 func (s *Series) PortsSpan(ctx context.Context, ini, end int64) (since, until, seconds int64, err error) {
 	err = s.b.Reads().QueryRowContext(ctx, "SELECT COALESCE(MIN(a), 0), COALESCE(MAX(z), 0), COALESCE(MAX(s), 0) FROM (SELECT MIN(ts) a, MAX(ts) z, SUM(seconds) s FROM port_samples WHERE ts >= ? AND ts < ? GROUP BY port)", ini, end).Scan(&since, &until, &seconds)
 	return
 }
 
-// DiaPuerto es lo de un puerto en un día de 24 h; Hace: cuántos días atrás, desde fin.
+// PortDay is a port's data over one 24 h day; Ago: how many days back, from end.
 type PortDay struct {
 	Port                             string
 	Ago                              int
@@ -219,7 +219,7 @@ type PortDay struct {
 	Samples                          int
 }
 
-// DiasPuertos de los últimos días hasta fin.
+// PortsDays of the last days up to end.
 func (s *Series) PortsDays(ctx context.Context, days int, end int64) ([]PortDay, error) {
 	r := []PortDay{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -230,7 +230,7 @@ func (s *Series) PortsDays(ctx context.Context, days int, end int64) ([]PortDay,
 	}, "SELECT port, (?1 - 1 - ts) / 86400 AS hace, SUM(seconds), SUM(errors), SUM(discards), SUM((in_bps + out_bps) * seconds) / 8, COUNT(*) FROM port_samples WHERE ts >= ?2 AND ts < ?1 GROUP BY port, hace ORDER BY port, hace", end, end-int64(days)*Day)
 }
 
-const wifiColumns = "mac, desde, hasta, ap, ssid, banda, canal, rssi, snr, mbps, ip"
+const wifiColumns = "mac, since, until, ap, ssid, band, channel, rssi, snr, mbps, ip"
 
 func (s *Series) wifiSegments(ctx context.Context, where string, a ...any) ([]WiFiSegment, error) {
 	r := []WiFiSegment{}
@@ -242,13 +242,13 @@ func (s *Series) wifiSegments(ctx context.Context, where string, a ...any) ([]Wi
 	}, "SELECT "+wifiColumns+" FROM samples WHERE "+where, a...)
 }
 
-// conAbiertos agrega lo que aún está solo en memoria.
+// withOpen adds what is still only in memory.
 func (s *Series) withOpen(r []WiFiSegment, serves func(*WiFiSegment) bool) []WiFiSegment {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	where := map[string]int{}
 	for i, t := range r {
-		where[t.MAC] = i // ordenados por desde: queda el último de cada MAC
+		where[t.MAC] = i // ordered by since: the last one of each MAC remains
 	}
 	for mac, a := range s.wifi {
 		if !serves(a) {
@@ -260,7 +260,7 @@ func (s *Series) withOpen(r []WiFiSegment, serves func(*WiFiSegment) bool) []WiF
 			r = append(r, *a)
 		}
 	}
-	sig := map[string]int64{} // el siguiente de cada MAC
+	sig := map[string]int64{} // the next one of each MAC
 	for i := len(r) - 1; i >= 0; i-- {
 		r[i].limit = sig[r[i].MAC]
 		sig[r[i].MAC] = r[i].Since
@@ -268,13 +268,13 @@ func (s *Series) withOpen(r []WiFiSegment, serves func(*WiFiSegment) bool) []WiF
 	return r
 }
 
-// DeCliente devuelve los tramos Wi-Fi de una MAC que tocan [ini, fin), en orden.
+// FromClient returns the Wi-Fi segments of a MAC that touch [ini, end), in order.
 func (s *Series) FromClient(ctx context.Context, mac string, ini, end int64) ([]WiFiSegment, error) {
 	r, err := s.wifiSegments(ctx, "mac = ? AND until >= ? AND since < ? ORDER BY since", mac, ini, end)
 	return s.withOpen(r, func(t *WiFiSegment) bool { return t.MAC == mac && t.Until >= ini && t.Since < end }), err
 }
 
-// ClientesEn devuelve quién estaba en el Wi-Fi en ts. cuando es la lectura más cercana; 0 si no hay ninguna a menos de cerca.
+// ClientsIn returns who was on the Wi-Fi at ts. when is the closest reading; 0 if there is none within near.
 func (s *Series) ClientsIn(ctx context.Context, ts, near int64) (clients []WiFiSegment, when int64, err error) {
 	r, err := s.wifiSegments(ctx, "since <= ? AND until > ? ORDER BY since", ts, ts-near)
 	if err != nil {
@@ -286,7 +286,7 @@ func (s *Series) ClientsIn(ctx context.Context, ts, near int64) (clients []WiFiS
 	}
 	last := map[string]WiFiSegment{}
 	for _, t := range r {
-		if min(t.Until, ts) > when-EveryReading { // los que ya se habían ido en esa lectura no cuentan
+		if min(t.Until, ts) > when-EveryReading { // those already gone at that reading don't count
 			if a, there := last[t.MAC]; !there || t.Since > a.Since {
 				last[t.MAC] = t
 			}
@@ -303,14 +303,14 @@ func (s *Series) ClientsIn(ctx context.Context, ts, near int64) (clients []WiFiS
 	return clients, when, nil
 }
 
-// Senal es la señal de una MAC en un periodo.
+// Signal is a MAC's signal over a period.
 type Signal struct {
 	MAC     string
 	Avg     float64
 	Seconds int64
 }
 
-// Senales resume por MAC desde ini.
+// Signals summarizes per MAC since ini.
 func (s *Series) Signals(ctx context.Context, ini int64) ([]Signal, error) {
 	r := []Signal{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -322,7 +322,7 @@ func (s *Series) Signals(ctx context.Context, ini int64) ([]Signal, error) {
 		FROM samples WHERE until >= ?2 AND rssi > ?3 GROUP BY mac ORDER BY mac`, EveryReading, ini, reading.NoSignal)
 }
 
-// EnBandaRapida dice qué MAC usaron desde ini una banda más rápida que 2.4 GHz. Solo cuenta la que se sabe (lectura.Cliente.BandaSabida).
+// InFastBand says which MACs used a band faster than 2.4 GHz since ini. Only a known band counts (reading.Client.KnownBand).
 func (s *Series) InFastBand(ctx context.Context, ini int64) (map[string]bool, error) {
 	r := map[string]bool{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -333,13 +333,13 @@ func (s *Series) InFastBand(ctx context.Context, ini int64) (map[string]bool, er
 	}, "SELECT DISTINCT mac FROM samples WHERE until >= ? AND (band = '6 GHz' OR band = '5 GHz' AND channel > 0)", ini)
 }
 
-// TramoCable es un periodo en que una MAC se vio en un puerto de orilla.
+// CableSegment is a period in which a MAC was seen on an edge port.
 type CableSegment struct {
 	Since, Until int64
 	Port         string
 }
 
-// Cable devuelve los tramos por cable de una MAC seguida que tocan [ini, fin).
+// Cable returns the wired segments of a followed MAC that touch [ini, end).
 func (s *Series) Cable(ctx context.Context, mac string, ini, end int64) ([]CableSegment, error) {
 	r := []CableSegment{}
 	err := every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -360,23 +360,23 @@ func (s *Series) Cable(ctx context.Context, mac string, ini, end int64) ([]Cable
 	return r, err
 }
 
-// FiltroEventos acota Eventos; los ceros no filtran.
+// EventsFilter narrows Events; zero values don't filter.
 type EventsFilter struct {
 	Since, Until int64
 	Types        []string
 	Objects      []string
-	Before       int64 // cursor: renglones anteriores a este
+	Before       int64 // cursor: rows before this one
 	Limit        int
 	Ascending    bool
 }
 
-// EventoGuardado trae su cursor.
+// SavedEvent carries its cursor.
 type SavedEvent struct {
 	N int64
 	Event
 }
 
-// Eventos devuelve los que cumplen el filtro (por omisión, del más nuevo al más viejo).
+// Events returns those that match the filter (by default, newest to oldest).
 func (s *Series) Events(ctx context.Context, f EventsFilter) ([]SavedEvent, error) {
 	where, a := []string{"1"}, []any{}
 	si := func(passes bool, q string, v ...any) {
@@ -413,8 +413,8 @@ func (s *Series) Events(ctx context.Context, f EventsFilter) ([]SavedEvent, erro
 	}, q, a...)
 }
 
-// Vistos devuelve todas las MAC conocidas por la red, uniendo Wi-Fi y cable: gana lo más reciente. Un puerto de otro switch se dice con
-// el nombre de ese switch, fuera del candado: nombrarlo consulta el inventario.
+// SeenAll returns every MAC known to the network, joining Wi-Fi and cable: the most recent wins. A port of another switch is given with
+// that switch's name, outside the lock: naming it queries the inventory.
 func (s *Series) SeenAll() map[string]Seen {
 	r := s.rawSeenAll()
 	s.mu.Lock()
@@ -426,7 +426,7 @@ func (s *Series) SeenAll() map[string]Seen {
 	return r
 }
 
-// Visto de una MAC, como en Vistos, sin copiar todo el mapa.
+// Seen of one MAC, as in SeenAll, without copying the whole map.
 func (s *Series) Seen(mac string) (Seen, bool) {
 	s.mu.Lock()
 	v, there := s.rawSeen(mac)
@@ -448,7 +448,7 @@ func nameWhere(v Seen, name func(string) string) Seen {
 	return v
 }
 
-// Nombrar: cómo se llama un switch que no es el principal, para decir dónde está una MAC; sin esto, su clave.
+// Name: what a switch other than the main one is called, to say where a MAC is; without it, its key.
 func (s *Series) Name(f func(keyName string) string) {
 	s.mu.Lock()
 	s.name = f
@@ -468,7 +468,7 @@ func (s *Series) rawSeenAll() map[string]Seen {
 	return r
 }
 
-// vistoCrudo de una MAC, por Wi-Fi y por cable: gana lo más reciente. Con s.mu tomado.
+// rawSeen of one MAC, over Wi-Fi and by cable: the most recent wins. With s.mu held.
 func (s *Series) rawSeen(mac string) (Seen, bool) {
 	var x Seen
 	w, hasW := s.seen[mac]
@@ -491,7 +491,7 @@ func (s *Series) rawSeen(mac string) (Seen, bool) {
 	return x, hasW || hasC
 }
 
-// PuertoDe dice en qué puerto de orilla se vio una MAC por última vez.
+// PortOf says on which edge port a MAC was last seen.
 func (s *Series) PortOf(mac string) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -502,10 +502,10 @@ func (s *Series) PortOf(mac string) (string, bool) {
 	return v.location, true
 }
 
-// Ahora es el reloj del almacén.
+// Now is the store's clock.
 func (s *Series) Now() time.Time { return s.now() }
 
-// ClavesDe devuelve las claves guardadas que cumplen el patrón (GLOB) desde ini.
+// KeysOf returns the saved keys that match the pattern (GLOB) since ini.
 func (s *Series) KeysOf(ctx context.Context, pattern string, ini int64) ([]string, error) {
 	r := []string{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -516,16 +516,16 @@ func (s *Series) KeysOf(ctx context.Context, pattern string, ini int64) ([]strin
 	}, "SELECT DISTINCT key FROM metrics WHERE key GLOB ? AND until >= ? ORDER BY key", pattern, ini)
 }
 
-// HayDatosCrudos dice si un instante aún está dentro de lo que se guarda crudo.
+// HasRawData says whether an instant is still within what is kept raw.
 func HasRawData(ts int64, now time.Time) bool { return ts >= now.Unix()-RawDays*Day }
 
-// Estado guardado de un equipo.
+// State saved for a device.
 type State struct {
 	State string
 	Since int64
 }
 
-// Estados guardados de todos los equipos.
+// States saved for every device.
 func (s *Series) States(ctx context.Context) (map[string]State, error) {
 	r := map[string]State{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -537,24 +537,24 @@ func (s *Series) States(ctx context.Context) (map[string]State, error) {
 	}, "SELECT device, state, since FROM states")
 }
 
-// PonerEstado de un equipo (se escribe con el siguiente grupo).
+// SetState of a device (written with the next batch).
 func (s *Series) SetState(device string, e State) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.enqueue("INSERT OR REPLACE INTO states VALUES (?,?,?)", device, e.State, e.Since)
 }
 
-// Caida de internet.
+// Outage of the internet.
 type Outage struct{ Start, End int64 }
 
-// PonerCaida terminada.
+// SetOutage records a finished outage.
 func (s *Series) SetOutage(c Outage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.enqueue("INSERT OR REPLACE INTO internet_outages VALUES (?,?)", c.Start, c.End)
 }
 
-// Caidas de internet desde ini, de la más nueva a la más vieja.
+// Outages of the internet since ini, newest to oldest.
 func (s *Series) Outages(ctx context.Context, ini int64) ([]Outage, error) {
 	r := []Outage{}
 	return r, every(ctx, s.b.Reads(), func(f *sql.Rows) error {
@@ -565,8 +565,8 @@ func (s *Series) Outages(ctx context.Context, ini int64) ([]Outage, error) {
 	}, "SELECT start, end FROM internet_outages WHERE start >= ? ORDER BY start DESC", ini)
 }
 
-// Huecos: los tramos de [ini, fin) de al menos minimo s en que ninguna clave de los patrones (GLOB) tuvo lectura, del más viejo.
-// Una lectura cubre CadaLectura después de la última de su tramo.
+// Gaps: the stretches of [ini, end) at least minimum s long in which no key of the patterns (GLOB) had a reading, oldest first.
+// A reading covers EveryReading after the last one of its segment.
 func (s *Series) Gaps(ctx context.Context, ini, end, minimum int64, patterns ...string) ([][2]int64, error) {
 	var covers [][2]int64
 	for _, p := range patterns {
@@ -575,7 +575,7 @@ func (s *Series) Gaps(ctx context.Context, ini, end, minimum int64, patterns ...
 			return nil, err
 		}
 		s.mu.Lock()
-		for k := range s.metrics { // las que aún no se escriben
+		for k := range s.metrics { // those not yet written
 			if ok, _ := path.Match(p, k); ok && !slices.Contains(ks, k) {
 				ks = append(ks, k)
 			}

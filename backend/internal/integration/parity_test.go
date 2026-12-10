@@ -11,16 +11,16 @@ import (
 	"time"
 )
 
-// Paridad del paso 2 (conectores): con las mismas entradas, /ajustes/fuentes, el inventario y las acciones salen idénticos antes y
-// después. Lo que depende del reloj o del azar (momentos, ids, mediciones) se enmascara; todo lo demás se compara byte por byte.
-// PARIDAD_ESCRIBIR=1 rehace testdata/paridad con el código de hoy: solo antes de un cambio que no debe cambiar nada.
+// Parity of step 2 (connectors): with the same inputs, /settings/sources, the inventory and the actions come out identical before and
+// after. What depends on the clock or on chance (moments, ids, measurements) is masked; everything else is compared byte by byte.
+// PARITY_WRITE=1 rewrites testdata/paridad with today's code: only before a change that must not change anything.
 
 var (
 	moment = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$`)
 	uuid   = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 
-// varian: campos que dependen de cuándo se pidió (estado de las sondas, mediciones, edades).
+// vary: fields that depend on when they were asked for (probe state, measurements, ages).
 var vary = map[string]bool{"lastGood": true}
 
 func mask(x any) any {
@@ -39,7 +39,7 @@ func mask(x any) any {
 		}
 	case string:
 		if moment.MatchString(v) {
-			return "<momento>"
+			return "<moment>"
 		}
 		if uuid.MatchString(v) {
 			return "<id>"
@@ -50,7 +50,7 @@ func mask(x any) any {
 
 func (c *home) parity() {
 	c.t.Helper()
-	for _, r := range []struct{ rpath, file string }{{rpath: "/settings/fuentes", file: "sources.json"}, {rpath: "/devices", file: "devices.json"}, {rpath: "/actions", file: "actions.json"}} {
+	for _, r := range []struct{ rpath, file string }{{rpath: "/settings/sources", file: "sources.json"}, {rpath: "/devices", file: "devices.json"}, {rpath: "/actions", file: "actions.json"}} {
 		k, d := c.ask("GET", r.rpath, "admin", nil, nil)
 		if k != 200 {
 			c.t.Fatalf("%s: %d %s", r.rpath, k, d)
@@ -59,7 +59,7 @@ func (c *home) parity() {
 		if err := json.Unmarshal(d, &x); err != nil {
 			c.t.Fatal(r.rpath, err)
 		}
-		if l, ok := x.([]any); ok && r.file == "sources.json" { // el orden de las fuentes es el de llegada
+		if l, ok := x.([]any); ok && r.file == "sources.json" { // the order of the sources is the order of arrival
 			slices.SortFunc(l, func(a, b any) int {
 				return strings.Compare(a.(map[string]any)["id"].(string), b.(map[string]any)["id"].(string))
 			})
@@ -79,16 +79,16 @@ func (c *home) parity() {
 			c.t.Fatal(err)
 		}
 		if !bytes.Equal(before, today) {
-			c.t.Errorf("%s cambió:\n--- antes\n%s\n--- ahora\n%s", r.rpath, before, today)
+			c.t.Errorf("%s changed:\n--- before\n%s\n--- now\n%s", r.rpath, before, today)
 		}
 	}
 }
 
-// conectores: de punta a punta, lo que dice el recolector de verdad llega a la API (con mayorKb, con lo que se fijan los topes).
+// connectors: end to end, what the real collector says reaches the API (with largestKb, which the limits are set from).
 func (c *home) connectors() {
 	c.t.Helper()
-	c.until("ver los conectores", 20*time.Second, func() bool {
-		k, d := c.ask("GET", "/settings/conectores", "viewer", nil, nil)
+	c.until("see the connectors", 20*time.Second, func() bool {
+		k, d := c.ask("GET", "/settings/connectors", "viewer", nil, nil)
 		var l []struct {
 			Id, State string
 			LargestKb *int
@@ -103,6 +103,6 @@ func (c *home) connectors() {
 				return false
 			}
 		}
-		return e["cisco-ios"] == "ok" && e["cisco-ewc"] == "ok" && e["host"] == "ok" && e["speed"] == "off" && e["bambu"] == "off"
+		return e["cisco-ios"] == "ok" && e["cisco-ewc"] == "ok" && e["host"] == "ok" && e["speedtest"] == "off" && e["bambu"] == "off"
 	})
 }

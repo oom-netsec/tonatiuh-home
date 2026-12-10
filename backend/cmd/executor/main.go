@@ -1,7 +1,7 @@
-// ejecutor: lo único con credenciales de escritura. Escucha solo en un socket Unix y solo al núcleo.
+// executor: the only thing with write credentials. It listens only on a Unix socket and only to the core.
 //
-//	ejecutor -config /etc/tonatiuh/ejecutor.json     atiende
-//	ejecutor -nuevo-pin /ruta/pin.env                pide el PIN dos veces y guarda su hash (600)
+//	executor -config /etc/tonatiuh/executor.json     serves
+//	executor -new-pin /path/pin.env                  asks for the PIN twice and saves its hash (600)
 package main
 
 import (
@@ -30,24 +30,24 @@ import (
 
 type config struct {
 	Socket    string         `json:"socket"`
-	Key       string         `json:"key"`     // archivo con la llave compartida con el núcleo
-	Secrets   string         `json:"secrets"` // SW_RW_USUARIO, SW_RW_AUTH, SW_RW_PRIV
+	Key       string         `json:"key"`     // file with the key shared with the core
+	Secrets   string         `json:"secrets"` // SW_RW_USER, SW_RW_AUTH, SW_RW_PRIV
 	PIN       string         `json:"pin"`
 	Protected string         `json:"protected"`
 	Journal   string         `json:"journal"`
 	Switch    netip.Addr     `json:"switch"`
-	Port      uint16         `json:"port,omitempty"` // 0 = 161; otro solo para ensayar con un equipo simulado
+	Port      uint16         `json:"port,omitempty"` // 0 = 161; another only to rehearse with a simulated device
 	TFTP      netip.AddrPort `json:"tftp"`
 	OwnIP     *netip.Addr    `json:"ownIp,omitempty"`
 	LAN       []netip.Prefix `json:"lan"`
 	VPN       []netip.Prefix `json:"vpn"`
 	Bambu     *struct {
 		Server string `json:"server"`
-	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN
+	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIAL, BAMBU_TOKEN
 	EWC *struct {
-		Address string `json:"address"` // IP_EWC:22; lo demás, junto a los secretos (ewc_*)
-	} `json:"ewc"` // falta = no se bloquea a nadie
-	Switches []otherSwitch `json:"switches"` // los demás a los que se escribe; SW_<CLAVE>_RW_USUARIO, _AUTH, _PRIV
+		Address string `json:"address"` // IP_EWC:22; the rest, next to the secrets (ewc_*)
+	} `json:"ewc"` // missing = nobody is blocked
+	Switches []otherSwitch `json:"switches"` // the others written to; SW_<KEY>_RW_USER, _AUTH, _PRIV
 }
 
 type otherSwitch struct {
@@ -57,31 +57,31 @@ type otherSwitch struct {
 	Protected string     `json:"protected"`
 }
 
-// armarOtros: los demás switches a los que se escribe. Uno mal puesto o sin sus secretos queda solo de lectura (se dice en el log) y no
-// detiene al ejecutor; uno sin su lista de protegidos se arma, pero no se le escribe nada hasta que la tenga.
+// buildOthers: the other switches written to. One set up wrong or without its secrets stays read-only (the log says so) and does not
+// stop the executor; one without its protected list is built, but nothing is written to it until it has one.
 func buildOthers(c config, s map[string]logging.Secret, g *executor.Guard, turn *executor.Turn, archives *sync.Mutex, log *slog.Logger) ([]executor.Other, func()) {
 	var r []executor.Other
 	var closeFn []func()
 	views, ips := map[string]bool{}, map[netip.Addr]bool{c.Switch: true}
 	for i, x := range c.Switches {
-		bad := func(por string) { log.Error("switch sin escritura", "key", x.Key, "reason", por) }
+		bad := func(por string) { log.Error("switch without writing", "key", x.Key, "reason", por) }
 		switch {
 		case i >= 8:
-			bad("a lo más 8")
+			bad("at most 8")
 			continue
 		case !reading.OtherSwitchKey(x.Key) || views[x.Key]:
-			bad("clave repetida o que no vale")
+			bad("repeated or invalid key")
 			continue
 		case !x.Switch.Is4() || x.Protected == "":
-			bad("faltan switch o protegidos")
+			bad("switch or protected is missing")
 			continue
 		case ips[x.Switch]:
-			bad("su IP es la de otro switch")
+			bad("its IP is another switch's")
 			continue
 		}
 		views[x.Key], ips[x.Switch] = true, true
 		p := "SW_" + strings.ToUpper(strings.ReplaceAll(x.Key, "-", "_")) + "_RW_"
-		sw, err := snmp.New(snmp.Config{Host: x.Switch.String(), Port: x.Port, User: s[p+"USUARIO"].Value(), Auth: s[p+"AUTH"], Priv: s[p+"PRIV"]})
+		sw, err := snmp.New(snmp.Config{Host: x.Switch.String(), Port: x.Port, User: s[p+"USER"].Value(), Auth: s[p+"AUTH"], Priv: s[p+"PRIV"]})
 		if err != nil {
 			bad(err.Error())
 			continue
@@ -110,7 +110,7 @@ func main() {
 	log := logging.New(os.Stderr, slog.LevelInfo, "executor")
 	slog.SetDefault(log)
 	rpath := flag.String("config", "/etc/tonatiuh/executor.json", "configuration")
-	newer := flag.String("new-pin", "", "crear el archivo del PIN en esta ruta y salir")
+	newer := flag.String("new-pin", "", "create the PIN file at this path and exit")
 	flag.Parse()
 	err := func() error {
 		if *newer != "" {
@@ -119,7 +119,7 @@ func main() {
 		return run(*rpath, log)
 	}()
 	if err != nil {
-		log.Error("el ejecutor terminó", "error", err)
+		log.Error("the executor ended", "error", err)
 		os.Exit(1)
 	}
 }
@@ -129,12 +129,12 @@ func run(rpath string, log *slog.Logger) error {
 	if err := bootstrap.ReadConfig(rpath, &c); err != nil {
 		return err
 	}
-	// 0.1: de fábrica no hay aparatos; el ejecutor arranca sano y cada escritura sin su bloque dice no_configurado
+	// 0.1: out of the box there are no devices; the executor starts healthy and every write without its block says not_configured
 	if c.Socket == "" || c.Journal == "" {
-		return errors.New("configuración incompleta: socket y diario son obligatorios")
+		return errors.New("incomplete configuration: socket and journal are required")
 	}
 	if c.PIN == "" {
-		c.PIN = filepath.Join(filepath.Dir(c.Journal), "pin.env") // lo escribe el primer arranque
+		c.PIN = filepath.Join(filepath.Dir(c.Journal), "pin.env") // written by the first start
 	}
 	key, err := signing.ReadKey(c.Key)
 	if err != nil {
@@ -148,19 +148,19 @@ func run(rpath string, log *slog.Logger) error {
 	}
 	g := executor.NewGuard(c.PIN, time.Now)
 	if !g.Active() {
-		log.Warn("sin PIN: las acciones están desactivadas hasta el primer arranque")
+		log.Warn("no PIN: actions are disabled until the first start")
 	}
-	turn, archives := &executor.Turn{}, &sync.Mutex{} // una acción o un plan a la vez, y una copia a la vez, en todos los switches
+	turn, archives := &executor.Turn{}, &sync.Mutex{} // one action or plan at a time, and one copy at a time, across all switches
 	var a *executor.Actions
 	var cp *executor.Copier
 	network := executor.Network(c.LAN, c.VPN)
-	// el switch, solo completo (IPv4, lan, protegidos legibles y credenciales SNMP); a medias se dice y se sigue sin él
-	noSwitch := func(por string) { log.Warn("sin switch: las acciones de puerto dicen no_configurado", "reason", por) }
+	// the switch, only when complete (IPv4, lan, readable protected list and SNMP credentials); half set up, it is said and the executor goes on without it
+	noSwitch := func(por string) { log.Warn("no switch: port actions say not_configured", "reason", por) }
 	switch {
 	case !c.Switch.IsValid():
-		noSwitch("no está en la configuración")
+		noSwitch("not in the configuration")
 	case !c.Switch.Is4() || c.Protected == "" || len(c.LAN) == 0:
-		noSwitch("con switch hacen falta lan y protegidos")
+		noSwitch("a switch needs lan and protected")
 	default:
 		sw, err := snmp.New(snmp.Config{Host: c.Switch.String(), Port: c.Port, User: s["SW_RW_USER"].Value(), Auth: s["SW_RW_AUTH"], Priv: s["SW_RW_PRIV"]})
 		if err != nil {
@@ -169,11 +169,11 @@ func run(rpath string, log *slog.Logger) error {
 		}
 		defer sw.Close()
 		if a, err = executor.New(executor.Config{Protected: c.Protected, Journal: c.Journal, LAN: c.LAN, VPN: c.VPN, Turn: turn}, sw, g, log, time.Now); err != nil {
-			noSwitch(err.Error()) // sin su lista de protegidos no se toca nada
+			noSwitch(err.Error()) // without its protected list nothing is touched
 			a = nil
 			break
 		}
-		cp = &executor.Copier{Actions: a, E: sw, Switch: c.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLISHED") == "yes"} // lo pone la misma capa que publica el puerto
+		cp = &executor.Copier{Actions: a, E: sw, Switch: c.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLISHED") == "yes"} // set by the same layer that publishes the port
 		if c.OwnIP != nil {
 			cp.Own = *c.OwnIP
 		}
@@ -182,7 +182,7 @@ func run(rpath string, log *slog.Logger) error {
 	light := &executor.Light{Log: log}
 	if c.Bambu != nil {
 		if b, err := bambu.NewAccount(c.Bambu.Server, filepath.Join(filepath.Dir(c.Journal), "bambu-client"), s); err != nil {
-			log.Warn("sin la luz de la impresora 3D: dice no_configurado", "reason", err) // a medias no detiene al ejecutor
+			log.Warn("no 3D printer light: it says not_configured", "reason", err) // half set up, it does not stop the executor
 		} else {
 			light.Account = &b
 		}
@@ -206,12 +206,12 @@ func run(rpath string, log *slog.Logger) error {
 	if cp != nil {
 		cp.Turn = archives
 		var closeFn func()
-		others, closeFn = buildOthers(c, s, g, turn, archives, log) // los demás switches, solo si hay principal
+		others, closeFn = buildOthers(c, s, g, turn, archives, log) // the other switches, only if there is a main one
 		defer closeFn()
 	}
 	err = bootstrap.Serve(ctx, l, signing.Require(key, time.Now, executor.Server(g, a, cp, light, bl, others...)), 90*time.Second)
 	if a != nil {
-		a.Wait() // una acción en curso termina antes de salir
+		a.Wait() // an action in progress finishes before exiting
 	}
 	for _, x := range others {
 		x.A.Wait()
@@ -227,24 +227,24 @@ func createPIN(destination string) error {
 		fmt.Fprintln(os.Stderr)
 		return string(b), err
 	}
-	p1, err := read("PIN nuevo (solo dígitos, 6 o más): ")
+	p1, err := read("New PIN (digits only, 6 or more): ")
 	if err != nil {
 		return err
 	}
 	if len(p1) < 6 || len(p1) > 32 {
-		return errors.New("el PIN debe ser de 6 a 32 dígitos")
+		return errors.New("the PIN must be 6 to 32 digits")
 	}
 	for _, r := range p1 {
 		if r < '0' || r > '9' {
-			return errors.New("el PIN lleva solo números")
+			return errors.New("the PIN takes digits only")
 		}
 	}
-	p2, err := read("Repítelo: ")
+	p2, err := read("Repeat it: ")
 	if err != nil {
 		return err
 	}
 	if p1 != p2 {
-		return errors.New("no coinciden; no se guardó nada")
+		return errors.New("they do not match; nothing was saved")
 	}
 	h, err := executor.HashPIN(p1)
 	if err != nil {

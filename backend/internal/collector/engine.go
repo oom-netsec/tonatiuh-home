@@ -1,4 +1,4 @@
-// Package recolector corre los módulos de lectura, cada uno aislado: si uno falla, se cuelga o entra en pánico, los demás siguen.
+// Package collector runs the reading modules, each one isolated: if one fails, hangs or panics, the others go on.
 package collector
 
 import (
@@ -16,40 +16,40 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Modulo lee una fuente.
+// Module reads a source.
 type Module struct {
 	Source  string
 	Every   time.Duration
-	Live    time.Duration // ritmo cuando alguien mira en vivo; 0 = el mismo
-	Limit   time.Duration // cuánto puede tardar una lectura
-	MaxWait time.Duration // entre reconexiones de Correr; 0 = 30 s
-	Delay   time.Duration // antes de la primera (p. ej. la prueba de velocidad no corre en cada reinicio)
-	// Leer devuelve los datos, o nil si no hay nada que mandar (p. ej. sin objetivos).
+	Live    time.Duration // pace when someone is watching live; 0 = the same
+	Limit   time.Duration // how long a reading may take
+	MaxWait time.Duration // between Run reconnections; 0 = 30 s
+	Delay   time.Duration // before the first one (e.g. the speed test does not run on every restart)
+	// Read returns the data, or nil if there is nothing to send (e.g. no targets).
 	Read func(context.Context, reading.Orders) (any, error)
-	// Correr, en vez de Leer, es para lo que llega solo (MQTT, syslog): corre hasta que termina ctx; si regresa antes, se reinicia.
+	// Run, instead of Read, is for what arrives on its own (MQTT, syslog): it runs until ctx ends; if it returns earlier, it is restarted.
 	Run func(ctx context.Context, orders func() reading.Orders, deliver func(data any, err error)) error
 
-	Connector string        // de conectores.yaml
-	ReadingKb int           // una entrega más grande se descarta y lo dice; 0 = sin tope
-	Min       time.Duration // entre entregas: una antes espera, y si llega otra, sale la última
+	Connector string        // from connectors.yaml
+	ReadingKb int           // a larger delivery is dropped, and it says so; 0 = no limit
+	Min       time.Duration // between deliveries: an earlier one waits, and if another arrives, the last one goes out
 }
 
 const (
-	maxBatches = 256     // cola en memoria si el núcleo no contesta
-	maxBytes   = 8 << 20 // y cuánto puede pesar
+	maxBatches = 256     // in-memory queue if the core does not answer
+	maxBytes   = 8 << 20 // and how much it may weigh
 	toWait     = time.Second
 	bWait      = 30 * time.Second
-	pWait      = 30 * time.Minute // a lo más, tras pánicos seguidos
+	pWait      = 30 * time.Minute // at most, after consecutive panics
 )
 
-// Motor agenda los módulos y entrega lo leído.
+// Engine schedules the modules and delivers what was read.
 type Engine struct {
 	log    *slog.Logger
 	send   func(context.Context, reading.Batch) (reading.Orders, error)
 	now    func() time.Time
-	factor int // 2 en sombra: cada lectura al doble de intervalo
+	factor int // 2 in shadow mode: every reading at twice the interval
 	orders atomic.Pointer[reading.Orders]
-	change chan struct{} // avisa que cambió el ritmo
+	change chan struct{} // signals that the pace changed
 
 	mu              sync.Mutex
 	queue           []reading.Batch
@@ -58,12 +58,12 @@ type Engine struct {
 	Dropped         atomic.Int64
 	Panics          atomic.Int64
 	waitTime, limit time.Duration
-	largest         map[string]int       // bytes de la entrega más grande, por conector
-	since           map[string]time.Time // desde cuándo se mide
-	save            string               // archivo donde se guarda; vacío: solo en memoria
-	merge           map[*Module]*merged  // por Minimo
-	ctx             context.Context      // el de Correr
-	live            map[string]*armed    // por conector: sus módulos corriendo (0.2: se rearma uno sin tocar a los demás)
+	largest         map[string]int       // bytes of the largest delivery, per connector
+	since           map[string]time.Time // since when it is measured
+	save            string               // file where it is saved; empty: in memory only
+	merge           map[*Module]*merged  // for Min
+	ctx             context.Context      // Run's
+	live            map[string]*armed    // per connector: its running modules (0.2: one is rebuilt without touching the others)
 	wg              sync.WaitGroup
 }
 
@@ -77,7 +77,7 @@ type merged struct {
 	pending *reading.Batch
 }
 
-// Nuevo motor. mandar entrega un lote y trae órdenes.
+// New engine. send delivers a batch and brings back orders.
 func New(log *slog.Logger, shadow bool, now func() time.Time, send func(context.Context, reading.Batch) (reading.Orders, error)) *Engine {
 	m := &Engine{log: log, send: send, now: now, factor: 1, there: make(chan struct{}, 1), change: make(chan struct{}), waitTime: toWait, limit: bWait,
 		largest: map[string]int{}, since: map[string]time.Time{}, merge: map[*Module]*merged{}, live: map[string]*armed{}}
@@ -88,10 +88,10 @@ func New(log *slog.Logger, shadow bool, now func() time.Time, send func(context.
 	return m
 }
 
-// Ordenes vigentes.
+// Orders in force.
 func (m *Engine) Orders() reading.Orders { return *m.orders.Load() }
 
-// Correr hasta que termina ctx.
+// Run until ctx ends.
 func (m *Engine) Run(ctx context.Context, modules []Module) {
 	m.mu.Lock()
 	m.ctx = ctx
@@ -111,8 +111,8 @@ func (m *Engine) Run(ctx context.Context, modules []Module) {
 	m.wg.Wait()
 }
 
-// Armar los módulos de un conector en lugar de los que tenía (ninguno: apagado). Los de antes se cancelan; una lectura colgada no se
-// puede matar, pero lo que traiga ya no se entrega. Falso si Correr no anda (todavía no, o ya no): no se armó nada.
+// Build the modules of a connector in place of the ones it had (none: off). The old ones are cancelled; a hung reading can't
+// be killed, but what it brings is no longer delivered. False if Run is not going (not yet, or no longer): nothing was built.
 func (m *Engine) Build(connector string, modules []Module) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -146,8 +146,8 @@ func (m *Engine) Build(connector string, modules []Module) bool {
 	return true
 }
 
-// Guardar: la entrega más grande de cada conector se guarda en ese archivo del almacén, con desde cuándo se mide; aquí se lee
-// lo guardado. Sobrevive a reinicios e instalaciones.
+// Save: the largest delivery of each connector is saved in that file of the store, with since when it is measured; here what was
+// saved is read. It survives restarts and installs.
 func (m *Engine) Save(rpath string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -164,7 +164,7 @@ func (m *Engine) Save(rpath string) error {
 		Since time.Time `json:"since"`
 	}
 	if err := json.Unmarshal(b, &g); err != nil {
-		return fmt.Errorf("%s: %w", rpath, err) // shortcut: uno ilegible no detiene al recolector (main solo lo registra); se rehace con la siguiente entrega
+		return fmt.Errorf("%s: %w", rpath, err) // shortcut: an unreadable one does not stop the collector (main only logs it); it is rebuilt with the next delivery
 	}
 	for k, v := range g {
 		if v.Bytes >= 0 {
@@ -174,7 +174,7 @@ func (m *Engine) Save(rpath string) error {
 	return nil
 }
 
-// medir una entrega de n bytes de un conector; si es la mayor, se guarda. Con m.mu tomado.
+// measure a delivery of n bytes from a connector; if it is the largest, it is saved. With m.mu held.
 func (m *Engine) measure(connector string, n int) {
 	if _, there := m.since[connector]; !there {
 		m.since[connector] = m.now().UTC()
@@ -191,12 +191,12 @@ func (m *Engine) measure(connector string, n int) {
 	}
 	if b, err := json.Marshal(g); err == nil {
 		if err := write(m.save, b); err != nil {
-			m.log.Warn("no se pudo guardar la entrega más grande", "error", err)
+			m.log.Warn("could not save the largest delivery", "error", err)
 		}
 	}
 }
 
-// escribir de un golpe: a un temporal, a disco, y luego en su lugar; un corte de luz deja la versión vieja o la nueva, nunca media.
+// write in one go: to a temporary file, to disk, and then into place; a power cut leaves the old version or the new one, never half.
 func write(rpath string, d []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(rpath), ".largest-") // 600
 	if err != nil {
@@ -209,7 +209,7 @@ func write(rpath string, d []byte) error {
 	return os.Rename(f.Name(), rpath)
 }
 
-// MayorDesde: desde cuándo se mide la entrega más grande de un conector; falso si no ha entregado.
+// LargestSince: since when a connector's largest delivery has been measured; false if it has not delivered.
 func (m *Engine) LargestSince(connector string) (time.Time, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -217,8 +217,8 @@ func (m *Engine) LargestSince(connector string) (time.Time, bool) {
 	return d, ok
 }
 
-// MayorKb es la entrega más grande de un conector desde MayorDesde (guardada: sobrevive al reinicio), redondeada hacia arriba; falso si
-// no ha entregado.
+// LargestKb is a connector's largest delivery since LargestSince (saved: it survives a restart), rounded up; false if it
+// has not delivered.
 func (m *Engine) LargestKb(connector string) (int, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -248,11 +248,11 @@ func (m *Engine) periodic(ctx context.Context, x *Module) {
 		if p := m.one(ctx, x); p != nil {
 			panics++
 			waitTime := m.rate(x)
-			for i := 0; i < panics && waitTime < pWait; i++ { // se dobla hasta el tope, sin desbordarse por muchos pánicos que haya
+			for i := 0; i < panics && waitTime < pWait; i++ { // doubles up to the limit, without overflowing however many panics there are
 				waitTime *= 2
 			}
 			waitTime = min(waitTime, max(pWait, m.rate(x)))
-			m.set(ctx, x, nil, fmt.Errorf("%w; otra vez en %s", p, waitTime))
+			m.set(ctx, x, nil, fmt.Errorf("%w; again in %s", p, waitTime))
 			select {
 			case <-ctx.Done():
 				return
@@ -261,7 +261,7 @@ func (m *Engine) periodic(ctx context.Context, x *Module) {
 			continue
 		}
 		panics = 0
-		for { // un cambio de ritmo despierta la espera y la recalcula
+		for { // a change of pace wakes the wait and recomputes it
 			m.mu.Lock()
 			change := m.change
 			m.mu.Unlock()
@@ -286,8 +286,8 @@ type wasRead struct {
 	panic bool
 }
 
-// una lectura con tope. Si el módulo ignora su contexto, no se lanza otra hasta que esa regrese: nunca se apilan, y mientras tanto se
-// repite el error cada vez que tocaría leer. Un pánico no se entrega aquí: lo devuelve para que periodico diga cuándo reintenta.
+// one reading with a limit. If the module ignores its context, no other is launched until that one returns: they never pile up, and
+// meanwhile the error is repeated every time a reading is due. A panic is not delivered here: it is returned so periodic says when it retries.
 func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
 	start := time.Now()
 	c, end := context.WithTimeout(ctx, x.Limit)
@@ -298,7 +298,7 @@ func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
 		defer func() {
 			if p := recover(); p != nil {
 				m.Panics.Add(1)
-				l = wasRead{err: fmt.Errorf("error interno del módulo: %v", p), panic: true}
+				l = wasRead{err: fmt.Errorf("internal module error: %v", p), panic: true}
 			}
 			r <- l
 		}()
@@ -311,7 +311,7 @@ func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
 		}
 		m.set(ctx, x, l.data, l.err)
 	case <-c.Done():
-		select { // lo normal: el módulo respeta el contexto y regresa enseguida
+		select { // the normal case: the module honours the context and returns at once
 		case l := <-r:
 			if l.panic {
 				return l.err
@@ -321,7 +321,7 @@ func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
 			}
 			m.set(ctx, x, l.data, l.err)
 		case <-time.After(time.Second):
-			m.set(ctx, x, nil, fmt.Errorf("no terminó en %s", x.Limit))
+			m.set(ctx, x, nil, fmt.Errorf("did not finish in %s", x.Limit))
 			for {
 				t := time.NewTimer(m.rate(x))
 				select {
@@ -332,7 +332,7 @@ func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
 					t.Stop()
 					return nil
 				case <-t.C:
-					m.set(ctx, x, nil, fmt.Errorf("sigue colgada desde hace %s; no se lanza otra hasta que regrese", time.Since(start).Round(time.Second)))
+					m.set(ctx, x, nil, fmt.Errorf("still hung after %s; no other is launched until it returns", time.Since(start).Round(time.Second)))
 				}
 			}
 		}
@@ -349,7 +349,7 @@ func (m *Engine) continuous(ctx context.Context, x *Module) {
 			defer func() {
 				if p := recover(); p != nil {
 					m.Panics.Add(1)
-					panic, err = true, fmt.Errorf("error interno del módulo: %v", p)
+					panic, err = true, fmt.Errorf("internal module error: %v", p)
 				}
 			}()
 			return x.Run(ctx, m.Orders, func(d any, err error) { m.set(ctx, x, d, err) })
@@ -361,7 +361,7 @@ func (m *Engine) continuous(ctx context.Context, x *Module) {
 			waitTime = m.waitTime
 		}
 		if panic {
-			err = fmt.Errorf("%w; otra vez en %s", err, waitTime)
+			err = fmt.Errorf("%w; again in %s", err, waitTime)
 		}
 		if err != nil {
 			m.set(ctx, x, nil, err)
@@ -386,21 +386,21 @@ func (m *Engine) set(ctx context.Context, x *Module, data any, err error) {
 	if err != nil {
 		l.Error = err.Error()
 	}
-	if data != nil { // con error y datos: la lectura sirve a medias
+	if data != nil { // with error and data: the reading is partly usable
 		if l.Data, err = json.Marshal(data); err != nil {
-			l.Error = "datos ilegibles"
+			l.Error = "unreadable data"
 		}
 	}
 	if n := len(l.Data); n > 0 {
 		m.mu.Lock()
-		m.measure(x.Connector, n) // se mide aunque se descarte: con esto se fija el tope
+		m.measure(x.Connector, n) // measured even if dropped: this is how the limit is set
 		m.mu.Unlock()
 		if x.ReadingKb > 0 && n > x.ReadingKb*1024 {
-			l.Data, l.Error = nil, fmt.Sprintf("lectura de %d KB, tope %d", kb(n), x.ReadingKb)
+			l.Data, l.Error = nil, fmt.Sprintf("reading of %d KB, limit %d", kb(n), x.ReadingKb)
 		}
 	}
 	if l.Error != "" {
-		m.log.Warn("lectura fallida", "source", x.Source, "error", l.Error)
+		m.log.Warn("reading failed", "source", x.Source, "error", l.Error)
 	}
 	if x.Min > 0 && !m.wait(x, l) {
 		return
@@ -408,7 +408,7 @@ func (m *Engine) set(ctx context.Context, x *Module, data any, err error) {
 	m.enqueue(l)
 }
 
-// esperar: si la entrega anterior de x fue hace menos de Minimo, esta espera (y si llega otra, sale la última). Falso = ya no se encola aquí.
+// wait: if x's previous delivery was less than Min ago, this one waits (and if another arrives, the last one goes out). False = it is no longer queued here.
 func (m *Engine) wait(x *Module, l reading.Batch) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -437,7 +437,7 @@ func (m *Engine) enqueue(l reading.Batch) {
 	m.mu.Lock()
 	m.queue = append(m.queue, l)
 	m.bytes += len(l.Data)
-	for len(m.queue) > maxBatches || (m.bytes > maxBytes && len(m.queue) > 1) { // se tira lo más viejo, y se cuenta
+	for len(m.queue) > maxBatches || (m.bytes > maxBytes && len(m.queue) > 1) { // the oldest is dropped, and counted
 		m.bytes -= len(m.queue[0].Data)
 		m.queue = m.queue[1:]
 		m.Dropped.Add(1)
@@ -449,7 +449,7 @@ func (m *Engine) enqueue(l reading.Batch) {
 	}
 }
 
-// Ultimo intento de vaciar la cola al apagar no hace falta: lo leído en el último minuto se vuelve a leer al arrancar.
+// deliver: a last attempt to empty the queue on shutdown is not needed: what was read in the last minute is read again at start.
 func (m *Engine) deliver(ctx context.Context) {
 	waitTime := m.waitTime
 	for {
@@ -472,7 +472,7 @@ func (m *Engine) deliver(ctx context.Context) {
 		o, err := m.send(c, *l)
 		end()
 		if err != nil {
-			m.log.Warn("el núcleo no recibió", "error", err)
+			m.log.Warn("the core did not receive", "error", err)
 			select {
 			case <-ctx.Done():
 				return
@@ -487,7 +487,7 @@ func (m *Engine) deliver(ctx context.Context) {
 		}
 		waitTime = m.waitTime
 		m.mu.Lock()
-		if len(m.queue) > 0 && m.queue[0].Source == l.Source && m.queue[0].When.Equal(l.When) { // pudo descartarse mientras tanto
+		if len(m.queue) > 0 && m.queue[0].Source == l.Source && m.queue[0].When.Equal(l.When) { // it may have been dropped meanwhile
 			m.bytes -= len(l.Data)
 			m.queue = m.queue[1:]
 		}

@@ -11,9 +11,9 @@ import (
 	"tonatiuh/backend/internal/texts"
 )
 
-const grace = 10 * 60 // s: los iPhone duermen el Wi-Fi con la pantalla apagada
+const grace = 10 * 60 // s: iPhones put Wi-Fi to sleep with the screen off
 
-// Presente dice si un equipo seguido está en casa.
+// Present says whether a tracked device is at home.
 type Present struct {
 	Device *inventory.Device
 	InHome bool
@@ -23,7 +23,7 @@ type Present struct {
 	Seen   *int64
 }
 
-// Presencia ahora. El Wi-Fi Cisco gana: dice el piso con más precisión.
+// Presence now. Cisco Wi-Fi wins: it tells the floor more precisely.
 func (b Base) Presence(clients []reading.Client, ports []reading.Port) []Present {
 	cable := map[string]string{}
 	for _, p := range ports {
@@ -51,12 +51,12 @@ func (b Base) Presence(clients []reading.Client, ports []reading.Port) []Present
 		} else if i := slices.IndexFunc(macs, func(m string) bool { return cable[m] != "" }); i >= 0 {
 			x.InHome, x.Seen, x.Where = true, &now, "switch "+cable[macs[i]]
 			t = texts.T("location.switch", "port", cable[macs[i]])
-			if b.TplinkPort != "" && cable[macs[i]] == b.TplinkPort { // 0.1: sin puerto fijo; el piso, si se sabe, el del TP-Link en el plano
-				x.Where = "Wi-Fi del TP-Link"
+			if b.TplinkPort != "" && cable[macs[i]] == b.TplinkPort { // 0.1: no fixed port; the floor, if known, is the TP-Link's on the floor plan
+				x.Where = "TP-Link Wi-Fi"
 				t = texts.T("location.wifi_tplink")
 			}
 		} else if x.Seen != nil && now-*x.Seen <= grace {
-			x.InHome, x.Where = true, fmt.Sprintf("visto hace %d min", (now-*x.Seen)/60)
+			x.InHome, x.Where = true, fmt.Sprintf("seen %d min ago", (now-*x.Seen)/60)
 			t = texts.T("location.seen_ago", "ago", (now-*x.Seen)/60*60)
 		}
 		x.Texts = texts.Texts{"where": t}
@@ -65,7 +65,7 @@ func (b Base) Presence(clients []reading.Client, ports []reading.Port) []Present
 	return r
 }
 
-// Franja de la línea de tiempo.
+// Band is a stretch of the timeline.
 type Band struct {
 	Since, Until int64
 	InHome       bool
@@ -75,10 +75,10 @@ type Band struct {
 type interval struct {
 	ini, end int64
 	floor    *string
-	rate     int64 // la gracia entre este y el siguiente: la de siempre, o el ritmo del TP-Link
+	rate     int64 // the grace between this one and the next: the usual one, or the TP-Link's rate
 }
 
-// LineaPresencia: franjas en casa / fuera y de piso. El switch recuerda una MAC 5 min: donde el Wi-Fi Cisco la ve, gana.
+// PresenceTimeline returns home / away and floor bands. The switch remembers a MAC for 5 min: where Cisco Wi-Fi sees it, Wi-Fi wins.
 func (b Base) PresenceTimeline(ctx context.Context, e *inventory.Device, hours int) ([]Band, error) {
 	ini, end := b.now()-int64(hours)*3600, b.now()+1
 	var wifi, cable []interval
@@ -90,7 +90,7 @@ func (b Base) PresenceTimeline(ctx context.Context, e *inventory.Device, hours i
 		}
 		for _, t := range w {
 			floor := b.Inv.APFloor(t.AP)
-			if t.AP == reading.APTplink { // 0.1: en qué piso está el TP-Link no se sabe
+			if t.AP == reading.APTplink { // 0.1: which floor the TP-Link is on is unknown
 				floor = nil
 				byTplink = true
 			} else {
@@ -106,17 +106,17 @@ func (b Base) PresenceTimeline(ctx context.Context, e *inventory.Device, hours i
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range c { // por cable no se sabe el piso
+		for _, t := range c { // over cable the floor is unknown
 			cable = append(cable, interval{max(t.Since, ini), t.Until, nil, grace})
 		}
 	}
-	// hueco donde no midió lo que lo ve: por Wi-Fi, el EWC y sus AP; por cable, el switch. Si usa los dos, basta
-	// con que uno no haya medido: ahí no se sabe dónde estaba.
+	// a gap wherever what sees it did not measure: over Wi-Fi, the EWC and its APs; over cable, the switch. If it uses both, it is
+	// enough that one did not measure: there it is unknown where it was.
 	var gaps [][2]int64
 	for _, x := range []struct {
 		uses    bool
 		pattern string
-	}{{uses: byEWC, pattern: "ap.*"}, {uses: byTplink, pattern: "tplink.*"}, {uses: len(cable) > 0, pattern: "sw.*"}} { // lo que se guarda en cada lectura del EWC (sus AP), del TP-Link y del switch
+	}{{uses: byEWC, pattern: "ap.*"}, {uses: byTplink, pattern: "tplink.*"}, {uses: len(cable) > 0, pattern: "sw.*"}} { // what each reading of the EWC (its APs), the TP-Link and the switch stores
 		if !x.uses {
 			continue
 		}
@@ -129,7 +129,7 @@ func (b Base) PresenceTimeline(ctx context.Context, e *inventory.Device, hours i
 	return noGaps(bands(slices.Concat(wifi, subtract(cable, wifi))), mergeGaps(gaps)), nil
 }
 
-// juntarHuecos en orden y sin encimarse.
+// mergeGaps sorts the gaps and merges the overlapping ones.
 func mergeGaps(l [][2]int64) [][2]int64 {
 	slices.SortFunc(l, func(a, b [2]int64) int { return int(a[0] - b[0]) })
 	var r [][2]int64
@@ -143,7 +143,7 @@ func mergeGaps(l [][2]int64) [][2]int64 {
 	return r
 }
 
-// sinHuecos: lo que no se midió no es «fuera»; esas partes de una franja de fuera no salen.
+// noGaps: what was not measured is not «away»; those parts of an away band are dropped.
 func noGaps(l []Band, gaps [][2]int64) []Band {
 	r := []Band{}
 	for _, f := range l {
@@ -167,7 +167,7 @@ func noGaps(l []Band, gaps [][2]int64) []Band {
 	return r
 }
 
-// restar quita de cable lo que el Wi-Fi cubre, con un minuto de margen.
+// subtract removes from cable what Wi-Fi covers, with a minute of margin.
 func subtract(cable, wifi []interval) []interval {
 	for _, w := range wifi {
 		a, z := w.ini-series.EveryReading-30, w.end+series.EveryReading+30
@@ -192,7 +192,7 @@ func subtract(cable, wifi []interval) []interval {
 func bands(l []interval) []Band {
 	slices.SortStableFunc(l, func(a, b interval) int { return int(a.ini - b.ini) })
 	r := []Band{}
-	var rate int64 // el del último intervalo
+	var rate int64 // the last interval's
 	for _, x := range l {
 		n := len(r)
 		if n == 0 {
@@ -216,7 +216,7 @@ func bands(l []interval) []Band {
 	return r
 }
 
-// SinIdentificar: clientes Wi-Fi sin nombre en el inventario.
+// Unidentified returns Wi-Fi clients without a name in the inventory.
 func (b Base) Unidentified(clients []reading.Client) []reading.Client {
 	r := []reading.Client{}
 	for _, c := range clients {

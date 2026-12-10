@@ -34,7 +34,7 @@ const (
 
 var ctx = context.Background()
 
-// nube simulada: MQTT con TLS y un certificado que solo esta prueba acepta.
+// cloud is a simulated cloud: MQTT over TLS with a certificate only this test accepts.
 func cloud(t *testing.T, b *fakebroker.Broker) Account {
 	t.Helper()
 	s := httptest.NewTLSServer(nil)
@@ -52,7 +52,7 @@ func secret(t *testing.T, texts ...string) {
 	t.Helper()
 	for _, x := range texts {
 		if strings.Contains(x, "secreta") || strings.Contains(x, serial) {
-			t.Fatal("salió un secreto:", x)
+			t.Fatal("a secret leaked:", x)
 		}
 	}
 }
@@ -66,28 +66,28 @@ func TestAccount(t *testing.T) {
 	}
 	b, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, s)
 	if err != nil || a.ClientID != b.ClientID || !shapeID.MatchString(a.ClientID) {
-		t.Fatal("el client_id debe conservarse", a.ClientID, b.ClientID, err)
+		t.Fatal("the client_id must be kept", a.ClientID, b.ClientID, err)
 	}
 	if i, _ := os.Stat(rpath); i.Mode().Perm() != 0o600 {
 		t.Fatal(i.Mode())
 	}
 	if c, _ := NewAccount("us.mqtt.bambulab.com:8883", rpath+"2", s); c.ClientID == a.ClientID {
-		t.Fatal("otra instalación, otro client_id")
+		t.Fatal("another installation, another client_id")
 	}
-	os.WriteFile(rpath, nil, 0o600) // quedó vacío en un corte de luz
+	os.WriteFile(rpath, nil, 0o600) // left empty by a power cut
 	if c, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, s); err != nil || !shapeID.MatchString(c.ClientID) {
 		t.Fatal(err)
 	}
 	for _, h := range []string{"", "us.mqtt.bambulab.com", "ajeno.test:8883", "us.mqtt.bambulab.com.ajeno.test:8883", "x@us.mqtt.bambulab.com:8883", "us.mqtt.bambulab.com:1883"} {
 		if _, err := NewAccount(h, rpath, s); err == nil {
-			t.Error("aceptó", h)
+			t.Error("accepted", h)
 		}
 	}
 	for k, v := range map[string]logging.Secret{"BAMBU_UID": "u_1", "BAMBU_SERIAL": "SERIE/+/#", "BAMBU_TOKEN": "con espacio secreta y salto\n"} {
 		m := map[string]logging.Secret{"BAMBU_UID": "1234", "BAMBU_SERIAL": serial, "BAMBU_TOKEN": token}
 		m[k] = v
 		if _, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, m); err == nil {
-			t.Error("aceptó", k)
+			t.Error("accepted", k)
 		} else {
 			secret(t, err.Error())
 		}
@@ -121,8 +121,8 @@ func TestPartialAccumulates(t *testing.T) {
 	}
 	a = a.Add(time.Minute)
 	d = set(`{"print":{"mc_percent":43,"mc_remaining_time":"59","nozzle_temper":"no sé","ams":{"tray_now":"0"}}}`)
-	if *d.Progress != 43 || *d.RemainingS != 3540 || d.Nozzle.Current != 219.5 || !*d.Light || len(d.AMS) != 2 || !d.AMS[0].Active || *d.Task != "piece" || d.Ends.Minute() != 4 {
-		t.Fatalf("reemplazó en vez de acumular: %+v", d)
+	if *d.Progress != 43 || *d.RemainingS != 3540 || d.Nozzle.Current != 219.5 || !*d.Light || len(d.AMS) != 2 || !d.AMS[0].Active || *d.Task != "pieza" || d.Ends.Minute() != 4 {
+		t.Fatalf("replaced instead of accumulating: %+v", d)
 	}
 	d = set(`{"print":{"print_error":0,"hms":[],"lights_report":[{"node":"chamber_light","mode":"off"}],"ams":{"ams":[{"id":"0","tray":[{"id":"1"}]}]}}}`)
 	if len(d.Errors) != 0 || *d.Light || len(d.AMS) != 1 {
@@ -132,13 +132,13 @@ func TestPartialAccumulates(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	if d = set(`{"event":{"event":"client.disconnected"}}`); d.Online {
-		t.Fatal("dice conectada")
+		t.Fatal("says connected")
 	}
 	if r, _ := e.apply([]byte(`{"event":{"event":"client.connected"}}`), a); !r || !e.data(a).Online {
-		t.Fatal("no volvió")
+		t.Fatal("did not come back")
 	}
 	if e.data(a.Add(quiet)).Online {
-		t.Fatal("callada y conectada")
+		t.Fatal("silent and connected")
 	}
 }
 
@@ -187,7 +187,7 @@ func until(t *testing.T, what string, f func() bool) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatal("no pasó:", what)
+	t.Fatal("did not happen:", what)
 }
 
 func TestModuleSubscribesAsksAndReconnects(t *testing.T) {
@@ -209,7 +209,7 @@ func TestModuleSubscribesAsksAndReconnects(t *testing.T) {
 	ended := make(chan error, 1)
 	run := func() { go func() { ended <- m.Run(c, nil, r.set) }() }
 	run()
-	until(t, "primera entrega", func() bool { n, d, _ := r.last(); return n > 0 && *d.Task == "piece" })
+	until(t, "first delivery", func() bool { n, d, _ := r.last(); return n > 0 && *d.Task == "pieza" })
 	b.View(func() {
 		p := b.Published["device/"+serial+"/request"]
 		if b.User != "u_1234" || b.Password != token || b.ClientID != m.Account.ClientID || len(b.Topics) != 1 || b.Topics[0] != "device/"+serial+"/report" || len(p) != 1 || p[0] != requestAll || len(b.Published) != 1 {
@@ -221,15 +221,15 @@ func TestModuleSubscribesAsksAndReconnects(t *testing.T) {
 	}
 	mu.Lock()
 	partial = `{"print":{"mc_percent":90}}`
-	conn.Close() // se corta
+	conn.Close() // cut off
 	mu.Unlock()
 	err := <-ended
 	if err == nil || errors.Is(err, ErrRejected) {
 		t.Fatal(err)
 	}
 	secret(t, err.Error())
-	run() // lo que hace el motor
-	until(t, "conserva lo sabido al reconectar", func() bool { _, d, _ := r.last(); return d.Progress != nil && *d.Progress == 90 && *d.Task == "piece" })
+	run() // what the engine does
+	until(t, "keeps what it knew on reconnect", func() bool { _, d, _ := r.last(); return d.Progress != nil && *d.Progress == 90 && *d.Task == "pieza" })
 	end()
 	<-ended
 }
@@ -244,16 +244,16 @@ func TestLightSeesImmediately(t *testing.T) {
 	c, end := context.WithCancel(ctx)
 	ended := make(chan error, 1)
 	go func() { ended <- m.Run(c, nil, r.set) }()
-	until(t, "conectar", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
+	until(t, "connect", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
 	mu.Lock()
 	fakebroker.Publish(conn, "device/"+serial+"/report", `{"print":{"lights_report":[{"node":"chamber_light","mode":"on"}]}}`)
 	mu.Unlock()
-	until(t, "entregar la luz", func() bool { n, d, _ := r.last(); return n == 1 && d.Light != nil && *d.Light })
+	until(t, "deliver the light", func() bool { n, d, _ := r.last(); return n == 1 && d.Light != nil && *d.Light })
 	end()
 	<-ended
 }
 
-// Cambios seguidos: lo que llega poco después de una entrega sale al cumplirse la espera, junto y sin aguardar al tic.
+// Consecutive changes: what arrives shortly after a delivery goes out when the wait is over, together and without waiting for the tick.
 func TestConsecutiveLightNotWaitToTic(t *testing.T) {
 	var mu sync.Mutex
 	var conn net.Conn
@@ -264,20 +264,20 @@ func TestConsecutiveLightNotWaitToTic(t *testing.T) {
 	c, end := context.WithCancel(ctx)
 	ended := make(chan error, 1)
 	go func() { ended <- m.Run(c, nil, r.set) }()
-	until(t, "conectar", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
+	until(t, "connect", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
 	light := func(mode string) {
 		mu.Lock()
 		defer mu.Unlock()
 		fakebroker.Publish(conn, "device/"+serial+"/report", `{"print":{"lights_report":[{"node":"chamber_light","mode":"`+mode+`"}]}}`)
 	}
 	light("on")
-	until(t, "entregar la primera", func() bool { n, _, _ := r.last(); return n == 1 })
+	until(t, "deliver the first", func() bool { n, _, _ := r.last(); return n == 1 })
 	light("off")
 	light("on")
 	light("off")
-	until(t, "entregar la última", func() bool { _, d, _ := r.last(); return d.Light != nil && !*d.Light })
+	until(t, "deliver the last", func() bool { _, d, _ := r.last(); return d.Light != nil && !*d.Light })
 	if n, _, _ := r.last(); n != 2 {
-		t.Errorf("%d entregas: la espera no juntó los cambios", n)
+		t.Errorf("%d deliveries: the wait did not batch the changes", n)
 	}
 	end()
 	<-ended
@@ -290,19 +290,19 @@ func TestRejectionNotRetries(t *testing.T) {
 		c, end := context.WithCancel(ctx)
 		ended := make(chan error, 1)
 		go func() { ended <- m.Run(c, nil, r.set) }()
-		until(t, "avisar", func() bool { _, _, n := r.last(); return n == 1 })
+		until(t, "warn", func() bool { _, _, n := r.last(); return n == 1 })
 		select {
 		case err := <-ended:
-			t.Fatal("regresó: el motor reconectaría", err)
+			t.Fatal("returned: the engine would reconnect", err)
 		case <-time.After(300 * time.Millisecond):
 		}
-		if !errors.Is(r.errs[0], ErrRejected) || !strings.Contains(r.errs[0].Error(), "Vuelve a vincular") {
+		if !errors.Is(r.errs[0], ErrRejected) || !strings.Contains(r.errs[0].Error(), "Link the printer again") {
 			t.Fatal(r.errs)
 		}
 		secret(t, r.errs[0].Error())
 		b.View(func() {
 			if b.Connections != 1 {
-				t.Error("conexiones:", b.Connections)
+				t.Error("connections:", b.Connections)
 			}
 		})
 		end()
@@ -341,19 +341,19 @@ func TestLight(t *testing.T) {
 		b *fakebroker.Broker
 		e error
 	}{
-		"confirmada": {b: responds(func(n, _ string) string {
+		"confirmed": {b: responds(func(n, _ string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"` + n + `","result":"success"}}`
 		}), e: nil},
-		"por reporte": {b: responds(func(_, m string) string {
+		"by report": {b: responds(func(_, m string) string {
 			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"` + m + `"}]}}`
 		}), e: nil},
-		"negada": {b: responds(func(n, _ string) string {
+		"denied": {b: responds(func(n, _ string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"` + n + `","result":"failed"}}`
 		}), e: ErrDenied},
-		"de otro": {b: responds(func(string, string) string {
+		"someone else's": {b: responds(func(string, string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"x","result":"success"}}`
 		}), e: ErrNoConfirm},
-		"al revés": {b: responds(func(string, string) string {
+		"opposite": {b: responds(func(string, string) string {
 			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"other"}]}}`
 		}), e: ErrNoConfirm},
 		"rejected": {b: &fakebroker.Broker{Code: 5}, e: ErrRejected},
@@ -381,7 +381,7 @@ func img(t *testing.T, side int) []byte {
 	return b.Bytes()
 }
 
-// tienda simulada: todo host acaba en el servidor de la prueba.
+// store is a simulated shop: every host ends up at the test's server.
 type store struct {
 	mu       sync.Mutex
 	asks     []string
@@ -421,7 +421,7 @@ func covers(t *testing.T, x *store, log *slog.Logger) (*Covers, *time.Time) {
 	t.Cleanup(s.Close)
 	floorPlan := httptest.NewServer(x)
 	t.Cleanup(floorPlan.Close)
-	h := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) { // ni sin cifrar se sale de la prueba
+	h := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) { // not even unencrypted traffic leaves the test
 		return (&net.Dialer{}).DialContext(ctx, network, floorPlan.Listener.Addr().String())
 	}, DialTLSContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true}}).DialContext(ctx, network, s.Listener.Addr().String())
@@ -445,11 +445,11 @@ func TestCover(t *testing.T) {
 	}
 	wg.Wait()
 	if l := x.requested(); len(l) != 2 || l[1] != "public-cdn.bblmw.com/buena.png" || x.profiles["api.bambulab.com"] != "Bearer "+token || x.profiles["public-cdn.bblmw.com"] != "" {
-		t.Fatal("caché y token solo a la API:", l)
+		t.Fatal("cache, and the token only to the API:", l)
 	}
 	p.Module.e.apply([]byte(`{"print":{"task_id":"776"}}`), time.Now())
 	if _, err := p.Fetch(ctx); err != nil || len(x.requested()) != 4 {
-		t.Fatal("tarea nueva, portada nueva", err, x.requested())
+		t.Fatal("new task, new preview", err, x.requested())
 	}
 	p.Module.e.apply([]byte(`{"print":{"task_id":"0"}}`), time.Now())
 	if _, err := p.Fetch(ctx); fault.From(err) == nil || fault.From(err).HTTP != 404 || len(x.requested()) != 4 {
@@ -458,8 +458,8 @@ func TestCover(t *testing.T) {
 }
 
 func TestCoverOfEveryHost(t *testing.T) {
-	if !slices.Contains(coverHosts, "or-cloud-model-prod.s3.us-west-2.amazonaws.com") { // visto en el servidor (2026-12)
-		t.Error("falta el host de S3 sin dualstack")
+	if !slices.Contains(coverHosts, "or-cloud-model-prod.s3.us-west-2.amazonaws.com") { // seen on the server (2026-12)
+		t.Error("the S3 host without dualstack is missing")
 	}
 	for _, h := range coverHosts {
 		x := &store{cover: "https://" + h + "/a.png?firma=secreta", body: img(t, 9)}
@@ -477,24 +477,24 @@ func TestBadCover(t *testing.T) {
 		requested int
 		http      int
 	}{
-		"host ajeno":      {x: &store{cover: "https://ajeno.test/a.png?firma=secreta"}, requested: 1, http: 503},
-		"host parecido":   {x: &store{cover: "https://public-cdn.bblmw.com.ajeno.test/a.png"}, requested: 1, http: 503},
-		"home":            {x: &store{cover: "https://127.0.0.1/a.png"}, requested: 1, http: 503},
-		"otra región":     {x: &store{cover: "https://or-cloud-model-prod.s3.us-east-1.amazonaws.com/a.png"}, requested: 1, http: 503},
-		"otro bucket":     {x: &store{cover: "https://ajeno.s3.us-west-2.amazonaws.com/or-cloud-model-prod/a.png"}, requested: 1, http: 503},
-		"otro puerto":     {x: &store{cover: "https://public-cdn.bblmw.com:8443/a.png"}, requested: 1, http: 503},
-		"con usuario":     {x: &store{cover: "https://public-cdn.bblmw.com@ajeno.test/a.png"}, requested: 1, http: 503},
-		"sin cifrar":      {x: &store{cover: "http://public-cdn.bblmw.com/a.png", body: img(t, 9)}, requested: 1, http: 503},
-		"sin portada":     {x: &store{}, requested: 1, http: 404},
-		"redirige":        {x: &store{cover: good, state: 302}, requested: 1, http: 503},
-		"enorme":          {x: &store{cover: good, body: append(img(t, 9), make([]byte, maxCover)...)}, requested: 2, http: 503},
-		"lado enorme":     {x: &store{cover: good, body: img(t, maxSide+1)}, requested: 2, http: 503},
-		"no es imagen":    {x: &store{cover: good, body: []byte("<svg onload=alert(1)>")}, requested: 2, http: 503},
-		"token rechazado": {x: &store{cover: good, state: 401}, requested: 1, http: 503},
+		"foreign host":   {x: &store{cover: "https://ajeno.test/a.png?firma=secreta"}, requested: 1, http: 503},
+		"lookalike host": {x: &store{cover: "https://public-cdn.bblmw.com.ajeno.test/a.png"}, requested: 1, http: 503},
+		"home":           {x: &store{cover: "https://127.0.0.1/a.png"}, requested: 1, http: 503},
+		"other region":   {x: &store{cover: "https://or-cloud-model-prod.s3.us-east-1.amazonaws.com/a.png"}, requested: 1, http: 503},
+		"other bucket":   {x: &store{cover: "https://ajeno.s3.us-west-2.amazonaws.com/or-cloud-model-prod/a.png"}, requested: 1, http: 503},
+		"other port":     {x: &store{cover: "https://public-cdn.bblmw.com:8443/a.png"}, requested: 1, http: 503},
+		"with user":      {x: &store{cover: "https://public-cdn.bblmw.com@ajeno.test/a.png"}, requested: 1, http: 503},
+		"unencrypted":    {x: &store{cover: "http://public-cdn.bblmw.com/a.png", body: img(t, 9)}, requested: 1, http: 503},
+		"no preview":     {x: &store{}, requested: 1, http: 404},
+		"redirects":      {x: &store{cover: good, state: 302}, requested: 1, http: 503},
+		"huge":           {x: &store{cover: good, body: append(img(t, 9), make([]byte, maxCover)...)}, requested: 2, http: 503},
+		"huge side":      {x: &store{cover: good, body: img(t, maxSide+1)}, requested: 2, http: 503},
+		"not an image":   {x: &store{cover: good, body: []byte("<svg onload=alert(1)>")}, requested: 2, http: 503},
+		"token rejected": {x: &store{cover: good, state: 401}, requested: 1, http: 503},
 	} {
 		var b bytes.Buffer
 		p, a := covers(t, c.x, slog.New(slog.NewTextHandler(&b, nil)))
-		for range 3 { // tras fallar no insiste
+		for range 3 { // after a failure it doesn't insist
 			d, err := p.Fetch(ctx)
 			if f := fault.From(err); d != nil || f == nil || f.HTTP != c.http {
 				t.Error(name, err)
@@ -508,11 +508,11 @@ func TestBadCover(t *testing.T) {
 		*a = a.Add(rest + time.Second)
 		p.Fetch(ctx)
 		other := 2 * c.requested
-		if c.x.state == 401 { // rechazado: nunca
+		if c.x.state == 401 { // rejected: never
 			other = c.requested
 		}
 		if l := c.x.requested(); len(l) != other {
-			t.Error(name, "después de reposar:", l)
+			t.Error(name, "after resting:", l)
 		}
 	}
 }

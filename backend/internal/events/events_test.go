@@ -26,7 +26,7 @@ func TestResume(t *testing.T) {
 		e = <-a.C
 	}
 	last := id(c, e)
-	if !strings.Contains(string(c.Text(e, false, false)), "event: estado\ndata: {\"i\":2}\n\n") {
+	if !strings.Contains(string(c.Text(e, false, false)), "event: state\ndata: {\"i\":2}\n\n") {
 		t.Fatal(string(c.Text(e, false, false)))
 	}
 	c.Close(a)
@@ -48,7 +48,7 @@ func TestResume(t *testing.T) {
 		c.Publish("state", i)
 	}
 	if f, _ := c.Open("yo", "yo", last, true, true); !f.All {
-		t.Fatal("ya no estaba: hay que pedir todo")
+		t.Fatal("it was no longer there: everything must be requested")
 	}
 	if (*live)[0] != true || (*live)[1] != false {
 		t.Fatal(*live)
@@ -86,7 +86,7 @@ func TestLimits(t *testing.T) {
 	}
 	c.Close(one)
 	if _, ok := c.Open("yo", "yo", "", true, true); !ok {
-		t.Fatal("se liberó uno")
+		t.Fatal("one was freed")
 	}
 	for i := bySession; i < maximum+1; i++ {
 		if _, ok := c.Open(string(rune('a'+i)), string(rune('a'+i)), "", true, true); ok != (i < maximum) {
@@ -100,7 +100,7 @@ func TestForWho(t *testing.T) {
 	f, _ := c.Open("s", "s", "", true, true)
 	c.PublishOnly("inventory", 1, "account", "key")
 	c.PublishWithoutWall("scheduledChange", 2)
-	c.PublishOnly("inventory", 3) // a nadie
+	c.PublishOnly("inventory", 3) // to nobody
 	c.Publish("x", 4)
 	a, b, d := <-f.C, <-f.C, <-f.C
 	for i, x := range []struct {
@@ -115,7 +115,7 @@ func TestForWho(t *testing.T) {
 	}
 }
 
-// B10: una llave de pared con muchas sesiones no llena los flujos: tope por cuenta o llave, y siempre quedan para el admin.
+// B10: a wall key with many sessions doesn't fill the streams: a cap per account or key, and there are always some left for the admin.
 func TestAKeyNotLeavesWithoutLiveToAdmin(t *testing.T) {
 	c, _ := newer()
 	n := 0
@@ -127,12 +127,12 @@ func TestAKeyNotLeavesWithoutLiveToAdmin(t *testing.T) {
 		}
 	}
 	if n > 12 {
-		t.Fatal("una llave abrió", n)
+		t.Fatal("one key opened", n)
 	}
-	for s := range 60 { // cuentas no admin hasta que ya no caben
+	for s := range 60 { // non-admin accounts until no more fit
 		c.Open(fmt.Sprint("viewer", s), fmt.Sprint("account", s), "", true, false)
 	}
 	if _, ok := c.Open("admin1", "cuenta-admin", "", true, true); !ok {
-		t.Fatal("el admin se quedó sin vivo")
+		t.Fatal("the admin was left without live")
 	}
 }

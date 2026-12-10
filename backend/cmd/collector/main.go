@@ -1,9 +1,9 @@
-// recolector: lee los equipos (solo lectura) y entrega lo leído al núcleo. Un módulo por fuente, aislado.
+// collector: reads the devices (read only) and delivers what it read to the core. One module per source, isolated.
 //
-//	recolector -config /etc/tonatiuh/recolector.json    atiende
-//	recolector -config … -syslog-previo /var/log/red    trae el syslog que guardaba rsyslog; se puede repetir, con el servicio detenido
+//	collector -config /etc/tonatiuh/collector.json    serves
+//	collector -config … -import-syslog /var/log/net    imports the syslog rsyslog used to keep; may be repeated, with the service stopped
 //
-// Los bloques de lectura (0.2) los escribe el núcleo en ajustes/conectores.json; el recolector rearma en caliente solo el que cambió.
+// The reading blocks (0.2) are written by the core to settings/connectors.json; the collector hot-rebuilds only the one that changed.
 package main
 
 import (
@@ -41,30 +41,30 @@ import (
 	"tonatiuh/backend/internal/syslogd"
 )
 
-// Un bloque ausente apaga su módulo.
+// config: a missing block turns its module off.
 type config struct {
-	Socket  string `json:"socket"` // el propio
-	Key     string `json:"key"`    // archivo con la llave compartida con el núcleo
-	Core    string `json:"core"`   // socket del núcleo
+	Socket  string `json:"socket"` // its own
+	Key     string `json:"key"`    // file with the key shared with the core
+	Core    string `json:"core"`   // the core's socket
 	Secrets string `json:"secrets"`
-	Shadow  bool   `json:"shadow"` // todo al doble de intervalo, junto a la app anterior
+	Shadow  bool   `json:"shadow"` // everything at twice the interval, next to the previous app
 	Store   string `json:"store"`
 	Switch  *struct {
 		Host string `json:"host"`
-		Port uint16 `json:"port,omitempty"` // 0 = 161; otro solo para ensayar con un equipo simulado
-	} `json:"switch"` // SW_USUARIO, SW_AUTH, SW_PRIV
-	Switches []struct { // los demás, a lo más 8
+		Port uint16 `json:"port,omitempty"` // 0 = 161; another only to rehearse against a simulated device
+	} `json:"switch"` // SW_USER, SW_AUTH, SW_PRIV
+	Switches []struct { // the others, at most 8
 		Key  string `json:"key"`
 		Host string `json:"host"`
 		Port uint16 `json:"port,omitempty"`
-	} `json:"switches"` // SW_<CLAVE>_USUARIO, SW_<CLAVE>_AUTH, SW_<CLAVE>_PRIV
+	} `json:"switches"` // SW_<KEY>_USER, SW_<KEY>_AUTH, SW_<KEY>_PRIV
 	EWC *struct {
 		URL         string `json:"url"`
 		Fingerprint string `json:"fingerprint"`
-	} `json:"ewc"` // EWC_USUARIO, EWC_CONTRASENA
+	} `json:"ewc"` // EWC_USER, EWC_PASSWORD
 	Modem    string `json:"modem"`
-	Probes   *bool  `json:"probes"`   // de fábrica: sin decirlo, sí; false lo apaga
-	Internet *bool  `json:"internet"` // igual
+	Probes   *bool  `json:"probes"`   // factory default: unset means on; false turns it off
+	Internet *bool  `json:"internet"` // same
 	Speed    *struct {
 		URL string `json:"url"`
 	} `json:"speed"`
@@ -76,36 +76,36 @@ type config struct {
 		Topic  string            `json:"topic"`
 		MAC    string            `json:"mac"`
 		Fields map[string]string `json:"fields"`
-	} `json:"computer"` // MQTT_USUARIO, MQTT_CONTRASENA
+	} `json:"computer"` // MQTT_USER, MQTT_PASSWORD
 	Printer *struct {
 		IP  string `json:"ip"`
 		URL string `json:"url"`
 	} `json:"printer"`
 	Tplink *struct {
 		URL  string `json:"url"`
-		Port string `json:"port"` // el del switch donde cuelga, si no se deduce (lo usa el núcleo)
-	} `json:"tplink"` // TPLINK_USUARIO (opcional, «admin»), TPLINK_CONTRASENA
+		Port string `json:"port"` // the port of the switch it hangs from, if it can't be deduced (used by the core)
+	} `json:"tplink"` // TPLINK_USER (optional, «admin»), TPLINK_PASSWORD
 	Host *struct {
-		Root string `json:"root"` // donde está montado el / del host; sin bloque, «/»
-		Disk string `json:"disk"` // qué sistema de archivos se mide; sin bloque, «/»
+		Root string `json:"root"` // where the host's / is mounted; without the block, «/»
+		Disk string `json:"disk"` // which file system is measured; without the block, «/»
 	} `json:"host"`
 	Discovery *struct {
-		Socket string `json:"socket"` // sin bloque, /run/descubridor/descubridor.sock
+		Socket string `json:"socket"` // without the block, /run/discovery/discovery.sock
 	} `json:"discovery"`
-	Settings string `json:"settings"` // ajustes.json del núcleo (primer arranque): si se dijo que no a velocidad
+	Settings string `json:"settings"` // the core's settings.json (first start): whether the speed test was declined
 	Bambu    *struct {
 		Server string `json:"server"`
-	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIE, BAMBU_TOKEN
-	Go2rtc string `json:"go2rtc"` // unix:/run/video/go2rtc.sock, o http://…
-	// Convivencia: equipo → rtsp://IP:puerto/flujo de un go2rtc que ya tiene esa cámara; sin ella, directo.
+	} `json:"bambu"` // BAMBU_UID, BAMBU_SERIAL, BAMBU_TOKEN
+	Go2rtc string `json:"go2rtc"` // unix:/run/video/go2rtc.sock, or http://…
+	// Coexistence: device → rtsp://IP:port/stream of a go2rtc that already has that camera; without it, direct.
 	CamerasSources map[string]string `json:"cameraSources"`
 	WSD            *struct {
-		Folder string `json:"folder"` // donde el descubridor (en la red del servidor) deja lo que contestó la LAN
+		Folder string `json:"folder"` // where discovery (on the server's network) leaves what the LAN answered
 	} `json:"wsd"`
 	Syslog *struct {
 		Listen  string `json:"listen"`
 		Folder  string `json:"folder"`
-		LimitMb int64  `json:"maxMb"` // 0: 2048; lo más viejo se borra al pasar de ahí (además de los 183 días)
+		LimitMb int64  `json:"maxMb"` // 0: 2048; the oldest is deleted past that (besides the 183 days)
 	} `json:"syslog"`
 }
 
@@ -113,8 +113,8 @@ func main() {
 	log := logging.New(os.Stderr, slog.LevelInfo, "collector")
 	slog.SetDefault(log)
 	rpath := flag.String("config", "/etc/tonatiuh/collector.json", "configuration")
-	previous := flag.String("import-syslog", "", "importar el syslog que guardaba rsyslog en esta carpeta y salir")
-	once := flag.Bool("tplink-once", false, "entrar al TP-Link, leer, salir, decir cuántos clientes vio y si cerró la sesión, y salir")
+	previous := flag.String("import-syslog", "", "import the syslog rsyslog kept in this folder, then exit")
+	once := flag.Bool("tplink-once", false, "log in to the TP-Link, read, log out, say how many clients it saw and whether it closed the session, then exit")
 	flag.Parse()
 	if *once {
 		if err := tplinkATime(*rpath, os.Stdout); err != nil {
@@ -124,7 +124,7 @@ func main() {
 		return
 	}
 	if err := run(*rpath, *previous, log); err != nil {
-		log.Error("el recolector terminó", "error", err)
+		log.Error("the collector stopped", "error", err)
 		os.Exit(1)
 	}
 }
@@ -138,21 +138,21 @@ func run(rpath, previous string, log *slog.Logger) error {
 		return importSyslog(c, previous, log)
 	}
 	if c.Socket == "" || c.Core == "" || c.Store == "" {
-		return errors.New("configuración incompleta: socket, nucleo y almacen son obligatorios")
+		return errors.New("incomplete configuration: socket, core and store are required")
 	}
 	key, err := signing.ReadKey(c.Key)
 	if err != nil {
 		return err
 	}
-	s := map[string]logging.Secret{} // de fábrica no hay secretos: los conectores que los piden dicen qué les falta
+	s := map[string]logging.Secret{} // no secrets by factory default: the connectors that ask for them say what they lack
 	if c.Secrets != "" {
 		if s, err = bootstrap.Secrets(c.Secrets); err != nil {
 			return err
 		}
 	}
 	m := collector.New(log, c.Shadow, time.Now, collector.BySocket(signing.NewClient(c.Core, key)))
-	if err := m.Save(filepath.Join(c.Store, "connector-largest.json")); err != nil { // Sobrevive a reinicios e instalaciones
-		log.Warn("la entrega más grande guardada no se pudo leer: se vuelve a medir", "error", err)
+	if err := m.Save(filepath.Join(c.Store, "connector-largest.json")); err != nil { // Survives restarts and installs
+		log.Warn("the saved largest delivery could not be read: it is measured again", "error", err)
 	}
 	v, err := newInRunning(log, rpath, s, m)
 	if err != nil {
@@ -166,13 +166,13 @@ func run(rpath, previous string, log *slog.Logger) error {
 	defer end()
 	var wg sync.WaitGroup
 	wg.Go(func() { m.Run(ctx, nil) })
-	wg.Go(func() { // el primero arma todo; luego, solo lo que cambió
-		bootstrap.Every(ctx, log, "rearmar conectores", 2*time.Second, func(context.Context) error { v.review(); return nil })
+	wg.Go(func() { // the first pass builds everything; afterwards, only what changed
+		bootstrap.Every(ctx, log, "rebuild connectors", 2*time.Second, func(context.Context) error { v.review(); return nil })
 	})
 	if c.Syslog != nil {
 		hour := clock.New(filepath.Join(c.Store, "clock.json"), time.Now)
 		wg.Go(func() {
-			bootstrap.Every(ctx, log, "ordenar el syslog", 6*time.Hour, func(context.Context) error {
+			bootstrap.Every(ctx, log, "sort the syslog", 6*time.Hour, func(context.Context) error {
 				ok, err := hour.Trusted()
 				return errors.Join(err, syslogd.Sort(c.Syslog.Folder, time.Now(), c.Syslog.LimitMb<<20, ok))
 			})
@@ -187,15 +187,15 @@ func run(rpath, previous string, log *slog.Logger) error {
 
 func importSyslog(c config, folder string, log *slog.Logger) error {
 	if c.Syslog == nil {
-		return errors.New("falta el bloque syslog: no se sabe dónde dejarlo")
+		return errors.New("the syslog block is missing: there is nowhere to put it")
 	}
 	ctx, end := bootstrap.Context()
 	defer end()
 	n, skipped, err := syslogd.Import(ctx, folder, c.Syslog.Folder, time.Now())
 	for _, s := range skipped {
-		log.Warn("syslog sin importar", "which", s)
+		log.Warn("syslog not imported", "which", s)
 	}
-	log.Info("syslog importado", "messages", n)
+	log.Info("syslog imported", "messages", n)
 	return err
 }
 
@@ -204,28 +204,28 @@ func web(waitTime time.Duration) *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-// salidas: lo que el servidor del recolector necesita de algunos conectores, además de sus módulos.
+// exits: what the collector's server needs from some connectors, besides their modules.
 type exits struct {
 	ewc     *cisco.EWC
 	cover   func(context.Context) ([]byte, error)
-	notices []string // lo que quedó fuera de un conector que sí corre (un switch mal puesto)
+	notices []string // what was left out of a connector that does run (a badly set switch)
 }
 
-// armador de un conector: presente dice si su bloque está en la configuración; armar hace sus módulos.
+// builder of a connector: present says whether its block is in the configuration; build makes its modules.
 type builder struct {
 	present func(config) bool
 	build   func(*slog.Logger, config, map[string]logging.Secret, home.Store, *exits) ([]collector.Module, error)
 }
 
-// comparten: los que no arman módulo propio, y de quién usan el módulo y toman su estado.
+// share: the connectors that build no module of their own, and whose module they use and take the state from.
 var share = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
-// orden en que se arman (el de siempre: la paridad lo compara); son los de conectores.yaml.
+// order in which they are built (the usual one: parity compares it); they are the ones in connectors.yaml.
 var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "discovery"}
 
-var factoryDefault = func(config) bool { return true } // 0.1: corren sin bloque
+var factoryDefault = func(config) bool { return true } // 0.1: they run without a block
 
-// velocidadDicho: lo que se contestó en el primer arranque sobre velocidad; dicho falso si todavía no se contesta.
+// saidSpeed: what was answered at first start about the speed test; said is false if it has not been answered yet.
 func saidSpeed(c config) (si, said bool) {
 	var a struct{ Speed *bool }
 	if b, err := os.ReadFile(c.Settings); err == nil && json.Unmarshal(b, &a) == nil && a.Speed != nil {
@@ -234,7 +234,7 @@ func saidSpeed(c config) (si, said bool) {
 	return false, false
 }
 
-// velocidadSi: se arma salvo que se haya dicho que no (sin contestar todavía, se arma pero no mide).
+// yesSpeed: it is built unless it was declined (not answered yet: built, but it does not measure).
 func yesSpeed(c config) bool { si, said := saidSpeed(c); return si || !said }
 
 var cameras = func(c config) bool { return c.Go2rtc != "" || len(c.CamerasSources) > 0 }
@@ -249,20 +249,20 @@ var builders = map[string]builder{
 		m.Host = c.Switch.Host
 		r := []collector.Module{readSwitch(reading.Main, m.Read)}
 		keys, hosts := map[string]bool{}, map[string]bool{c.Switch.Host: true}
-		for i, x := range c.Switches { // uno mal puesto queda fuera solo él, y se dice por qué
+		for i, x := range c.Switches { // a badly set one is left out on its own, and the reason is given
 			outside := ""
 			switch {
 			case i >= 8:
-				outside = "a lo más 8"
+				outside = "at most 8"
 			case !reading.OtherSwitchKey(x.Key) || keys[x.Key]:
-				outside = "la clave está repetida o no vale (minúsculas, cifras y guiones, hasta 24; ni la de otro equipo que se respalda)"
+				outside = "the key is repeated or not valid (lowercase letters, digits and hyphens, up to 24; not the key of another backed-up device)"
 			case x.Host == "":
-				outside = "no tiene host"
+				outside = "it has no host"
 			case hosts[x.Host]:
-				outside = "su host " + x.Host + " es el de otro switch"
+				outside = "its host " + x.Host + " is another switch's"
 			}
 			if outside != "" {
-				x2.notices = append(x2.notices, fmt.Sprintf("switch «%s» fuera: %s", x.Key, outside))
+				x2.notices = append(x2.notices, fmt.Sprintf("switch «%s» left out: %s", x.Key, outside))
 				continue
 			}
 			keys[x.Key], hosts[x.Host] = true, true
@@ -287,7 +287,7 @@ var builders = map[string]builder{
 	}},
 	"speedtest": {func(c config) bool { return c.Speed != nil || yesSpeed(c) }, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		every, real := 4*time.Hour, 4*time.Hour
-		if c.Shadow { // la app anterior ya mide cada 4 h: una al día basta para ver que funciona (el motor dobla el ritmo)
+		if c.Shadow { // the previous app already measures every 4 h: once a day is enough to see it works (the engine doubles the pace)
 			every, real = 12*time.Hour, 24*time.Hour
 		}
 		v := netmod.Speed{URL: "https://speed.cloudflare.com", H: web(30 * time.Second), Brand: filepath.Join(c.Store, "speedtest")}
@@ -295,8 +295,8 @@ var builders = map[string]builder{
 			v.URL = cmp.Or(c.Speed.URL, v.URL)
 		}
 		read := func(ctx context.Context, o reading.Orders) (any, error) {
-			// Sin bloque, solo mide si el primer arranque dijo que sí: antes nadie sale a internet. Decir que no la apaga en caliente
-			// (enMarcha rearma velocidad cuando cambia lo contestado).
+			// Without a block, it only measures if first start said yes: before that nothing goes out to the internet. Saying no turns it
+			// off hot (running rebuilds speedtest when the answer changes).
 			if si, _ := saidSpeed(c); c.Speed == nil && !si {
 				return nil, nil
 			}
@@ -318,7 +318,7 @@ var builders = map[string]builder{
 	}},
 	"tplink": {func(c config) bool { return c.Tplink != nil }, func(log *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		t := newTplink(log, c, s)
-		return []collector.Module{{Source: reading.Tplink, Every: 15 * time.Minute, Limit: time.Minute, Read: t.Read}}, nil // entra, lee y sale; 96 veces al día
+		return []collector.Module{{Source: reading.Tplink, Every: 15 * time.Minute, Limit: time.Minute, Read: t.Read}}, nil // logs in, reads and logs out; 96 times a day
 	}},
 	"host": {factoryDefault, func(_ *slog.Logger, c config, _ map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		h := &home.Host{Root: "/", Disk: "/"}
@@ -343,8 +343,8 @@ var builders = map[string]builder{
 		x.cover = (&bambu.Covers{Module: m, H: web(15 * time.Second), Log: log}).Fetch
 		return []collector.Module{{Source: reading.Bambu, Every: time.Minute, MaxWait: 5 * time.Minute, Run: m.Run}}, nil
 	}},
-	// tapo y dahua son el mismo módulo (go2rtc según el tipo de flujo del inventario): lo arma tapo y dahua lo comparte.
-	// Con bloques (0.2), enMarcha le da a tapo las fuentesCamaras de todos los conectores de cámaras (camarasDe).
+	// tapo and dahua are the same module (go2rtc by the inventory's stream type): tapo builds it and dahua shares it.
+	// With blocks (0.2), running gives tapo the cameraSources of every camera connector (camerasOf).
 	"tapo": {cameras, func(_ *slog.Logger, c config, _ map[string]logging.Secret, store home.Store, _ *exits) ([]collector.Module, error) {
 		cam, err := home.NewCameras(c.Go2rtc, store, c.CamerasSources, web(10*time.Second), netmod.Touch)
 		if err != nil {
@@ -356,7 +356,7 @@ var builders = map[string]builder{
 	"dahua": {cameras, nil},
 	"onvif": {cameras, nil},
 	"rtsp":  {cameras, nil},
-	// Los agentes publican en 8883 con TLS; el recolector lee del mismo broker con la cuenta de la PC, con otro ClienteID.
+	// The agents publish on 8883 with TLS; the collector reads from the same broker with the PC's account, with another ClientID.
 	"agent": {func(c config) bool { return c.Computer != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		return []collector.Module{{Source: reading.Agents, Every: time.Minute, Run: home.Agents{MQTT: mqtt.Options{Dir: c.Computer.Broker, ClientID: "tonatiuh-agents", User: s["MQTT_USER"].Value(), Password: s["MQTT_PASSWORD"]}, Now: time.Now}.Run}}, nil
 	}},
@@ -366,23 +366,23 @@ var builders = map[string]builder{
 	}},
 }
 
-// leerSwitch: el mismo ritmo para todos los switches; cada uno con su fuente.
+// readSwitch: the same pace for every switch; each one with its source.
 func readSwitch(keyName string, read func(context.Context, reading.Orders) (any, error)) collector.Module {
 	return collector.Module{Source: reading.SwitchSource(keyName), Every: time.Minute, Live: 10 * time.Second, Limit: 45 * time.Second, Read: read}
 }
 
-// otroSwitch: su lectura, o, si no se puede armar (le faltan sus secretos), una que dice qué falta: así su fuente se ve caída con su
-// motivo y el principal sigue leyéndose.
+// otherSwitch: its reading or, if it can't be built (its secrets are missing), one that says what is missing: so its source shows as
+// down with its reason and the main one keeps being read.
 func otherSwitch(keyName, host string, port uint16, s map[string]logging.Secret) func(context.Context, reading.Orders) (any, error) {
 	p := "SW_" + strings.ToUpper(strings.ReplaceAll(keyName, "-", "_")) + "_"
-	sw, err := snmp.New(snmp.Config{Host: host, Port: port, User: s[p+"USUARIO"].Value(), Auth: s[p+"AUTH"], Priv: s[p+"PRIV"]})
+	sw, err := snmp.New(snmp.Config{Host: host, Port: port, User: s[p+"USER"].Value(), Auth: s[p+"AUTH"], Priv: s[p+"PRIV"]})
 	if err == nil {
 		m := cisco.NewSwitch(sw, time.Now)
 		m.Host = host
 		return m.Read
 	}
 	var missing []string
-	for _, n := range []string{"USUARIO", "AUTH", "PRIV"} {
+	for _, n := range []string{"USER", "AUTH", "PRIV"} {
 		if s[p+n].Value() == "" {
 			missing = append(missing, p+n)
 		}
@@ -393,8 +393,8 @@ func otherSwitch(keyName, host string, port uint16, s map[string]logging.Secret)
 	return func(context.Context, reading.Orders) (any, error) { return nil, err }
 }
 
-// modulos arma cada conector por su cuenta: uno sin su bloque queda apagado, y uno a medias o que no se puede armar queda incompleto sin
-// tumbar a los demás (antes, cualquiera de esos detenía al recolector entero).
+// modules builds each connector on its own: one without its block stays off, and one half set or that can't be built stays
+// incomplete without bringing down the others (before, any of those stopped the whole collector).
 func modules(log *slog.Logger, c config, s map[string]logging.Secret, store home.Store) (r []collector.Module, ewc *cisco.EWC, cover func(context.Context) ([]byte, error), states []collector.ConnectorState) {
 	var x exits
 	byID := map[string]collector.ConnectorState{}
@@ -407,8 +407,8 @@ func modules(log *slog.Logger, c config, s map[string]logging.Secret, store home
 	return r, x.ewc, x.cover, states
 }
 
-// armarUno: los módulos y el estado de un conector con esa configuración. previo: los estados ya armados (el que comparte módulo
-// toma el de quien lo arma). Fallo: lo que no dejó armarlo con todo lo requerido puesto.
+// buildOne: the modules and the state of a connector with that configuration. previous: the states already built (the one that
+// shares a module takes the state of the one that builds it). Failed: what kept it from being built with everything required set.
 func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret, store home.Store, x *exits, previous map[string]collector.ConnectorState) (r []collector.Module, e collector.ConnectorState) {
 	var mp map[string]any
 	j, _ := json.Marshal(c)
@@ -425,7 +425,7 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 	case len(f.Missing(mp, there)) > 0:
 		e.State, e.Missing = "incomplete", f.Missing(mp, there)
 		e.Error = lacking(e.Missing)
-	case a.build == nil: // comparte el módulo de otro: tiene su estado
+	case a.build == nil: // shares another's module: it has that one's state
 		e.State, e.Error = previous[share[id]].State, previous[share[id]].Error
 	default:
 		x.notices = nil
@@ -441,17 +441,17 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 		}
 	}
 	if e.Error != "" {
-		log.Warn("conector sin correr", "connector", id, "error", e.Error)
+		log.Warn("connector not running", "connector", id, "error", e.Error)
 	}
 	return r, e
 }
 
-// faltan «a», «a y b», «a, b y c».
+// lacking: «missing a», «missing a and b», «missing a, b and c».
 func lacking(l []string) string {
 	if len(l) == 1 {
-		return "falta " + l[0]
+		return "missing " + l[0]
 	}
-	return "faltan " + strings.Join(l[:len(l)-1], ", ") + " y " + l[len(l)-1]
+	return "missing " + strings.Join(l[:len(l)-1], ", ") + " and " + l[len(l)-1]
 }
 
 func wsdFolder(c config) string {
@@ -461,20 +461,20 @@ func wsdFolder(c config) string {
 	return c.WSD.Folder
 }
 
-// nuevoTplink: el módulo, con su marca en el almacén (bloqueo, contraseña mala y sesión sin cerrar sobreviven al reinicio).
+// newTplink: the module, with its mark in the store (lockout, bad password and an unclosed session survive a restart).
 func newTplink(log *slog.Logger, c config, s map[string]logging.Secret) *tplink.TPLink {
 	return &tplink.TPLink{URL: c.Tplink.URL, Port: c.Tplink.Port, Brand: filepath.Join(c.Store, "tplink-lockout"), User: s["TPLINK_USER"].Value(),
 		Password: s["TPLINK_PASSWORD"], H: web(20 * time.Second), Now: time.Now, Log: log}
 }
 
-// tplinkUnaVez (recolector -tplink-una-vez): una sola vuelta del TP-Link para el ensayo supervisado con el aparato real.
+// tplinkATime (collector -tplink-once): a single TP-Link round, for the supervised trial with the real device.
 func tplinkATime(rpath string, w io.Writer) error {
 	var c config
 	if err := bootstrap.ReadConfig(rpath, &c); err != nil {
 		return err
 	}
 	if c.Tplink == nil || c.Tplink.URL == "" || c.Store == "" {
-		return errors.New("tplink-una-vez: faltan tplink.url o almacen en la configuración")
+		return errors.New("tplink-once: tplink.url or store missing from the configuration")
 	}
 	s, err := bootstrap.Secrets(c.Secrets)
 	if err != nil {
@@ -485,7 +485,7 @@ func tplinkATime(rpath string, w io.Writer) error {
 	return newTplink(slog.Default(), c, s).Once(ctx, w)
 }
 
-// observados: lo que el descubridor (en la red del host) dejó en su socket.
+// observed: what discovery (on the host's network) left in its socket.
 func observed(sock string) func(context.Context, reading.Orders) (any, error) {
 	h := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
@@ -497,11 +497,11 @@ func observed(sock string) func(context.Context, reading.Orders) (any, error) {
 		}
 		w, err := h.Do(q)
 		if err != nil {
-			return nil, fmt.Errorf("el descubridor no contesta: %w", err)
+			return nil, fmt.Errorf("discovery does not answer: %w", err)
 		}
 		defer w.Body.Close()
 		if w.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("el descubridor dijo %d", w.StatusCode)
+			return nil, fmt.Errorf("discovery said %d", w.StatusCode)
 		}
 		var x reading.ObservedData
 		if err := json.NewDecoder(io.LimitReader(w.Body, 4<<20)).Decode(&x); err != nil {
@@ -511,11 +511,11 @@ func observed(sock string) func(context.Context, reading.Orders) (any, error) {
 	}
 }
 
-// armarSeguro: un pánico al armar es un fallo de ese conector, no del recolector.
+// buildSafe: a panic while building is a failure of that connector, not of the collector.
 func buildSafe(a builder, log *slog.Logger, c config, s map[string]logging.Secret, store home.Store, x *exits) (mods []collector.Module, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			mods, err = nil, fmt.Errorf("error interno al armar: %v", p)
+			mods, err = nil, fmt.Errorf("internal error while building: %v", p)
 		}
 	}()
 	return a.build(log, c, s, store, x)

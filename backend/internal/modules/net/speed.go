@@ -21,23 +21,23 @@ const (
 	uploadBytes   = 25_000_000
 )
 
-// Velocidad contra Cloudflare: 4 conexiones, 8 s por sentido. Solo cada 4 horas, para no saturar la casa.
+// Speed measures against Cloudflare: 4 connections, 8 s per direction. Only every 4 hours, so as not to saturate the home.
 type Speed struct {
 	URL   string // https://speed.cloudflare.com
 	H     *http.Client
-	Brand string // archivo que recuerda la última buena: reiniciar no vuelve a cargar la línea
+	Brand string // file that remembers the last good one: a restart doesn't load the line again
 }
 
-// Falta para la siguiente, si se mide cada tanto.
+// Missing is the time until the next one, when measuring every so often.
 func (v Speed) Missing(every time.Duration, now time.Time) time.Duration {
 	i, err := os.Stat(v.Brand)
-	if err != nil || i.ModTime().After(now) { // sin marca, o de una hora que no era
+	if err != nil || i.ModTime().After(now) { // no mark, or one from a wrong clock
 		return 0
 	}
 	return max(0, every-now.Sub(i.ModTime()))
 }
 
-// Leer mide bajada y subida.
+// Read measures download and upload.
 func (v Speed) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	b, err := v.measure(ctx, func(ctx context.Context, n *atomic.Int64) error {
 		r, err := v.ask(ctx, http.MethodGet, fmt.Sprintf("%s/__down?bytes=%d", v.URL, downloadBytes), nil)
@@ -49,7 +49,7 @@ func (v Speed) Read(ctx context.Context, _ reading.Orders) (any, error) {
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("bajada: %w", err)
+		return nil, fmt.Errorf("download: %w", err)
 	}
 	s, err := v.measure(ctx, func(ctx context.Context, n *atomic.Int64) error {
 		r, err := v.ask(ctx, http.MethodPost, v.URL+"/__up", io.TeeReader(io.LimitReader(zeros{}, uploadBytes), counter{n}))
@@ -59,7 +59,7 @@ func (v Speed) Read(ctx context.Context, _ reading.Orders) (any, error) {
 		return r.Body.Close()
 	})
 	if err != nil {
-		return nil, fmt.Errorf("subida: %w", err)
+		return nil, fmt.Errorf("upload: %w", err)
 	}
 	if v.Brand != "" {
 		if err := os.WriteFile(v.Brand, nil, 0o600); err != nil {
@@ -82,7 +82,7 @@ func (v Speed) ask(ctx context.Context, method, url string, body io.Reader) (*ht
 		return nil, err
 	}
 	if r.StatusCode != http.StatusOK {
-		return nil, errors.Join(fmt.Errorf("respondió %d", r.StatusCode), r.Body.Close())
+		return nil, errors.Join(fmt.Errorf("replied %d", r.StatusCode), r.Body.Close())
 	}
 	return r, nil
 }
@@ -108,7 +108,7 @@ func (v Speed) measure(ctx context.Context, one func(context.Context, *atomic.In
 	s := time.Since(t).Seconds()
 	if n.Load() == 0 || s <= 0 {
 		if bad == nil {
-			bad = errors.New("no pasó ningún dato")
+			bad = errors.New("no data went through")
 		}
 		return 0, bad
 	}

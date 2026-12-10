@@ -42,47 +42,47 @@ func code(err error) (int, string) {
 func TestClaimCode(t *testing.T) {
 	p, r, c, d := newer(t)
 	if len(c) != 8 || strings.ContainsAny(c, "0O1Il") {
-		t.Fatalf("8 caracteres sin ambiguos: %q", c)
+		t.Fatalf("8 characters without ambiguous ones: %q", c)
 	}
 	if i, _ := os.Stat(filepath.Join(d, CodeFile)); i.Mode().Perm() != 0o600 {
-		t.Fatal("solo su dueño lo lee", i.Mode())
+		t.Fatal("only its owner reads it", i.Mode())
 	}
 	if saved, _ := os.ReadFile(filepath.Join(d, stateFile)); strings.Contains(string(saved), c) {
-		t.Fatal("el estado guarda el hash, no el código")
+		t.Fatal("the state keeps the hash, not the code")
 	}
 	if !p.Pending() {
-		t.Fatal("recién instalado falta")
+		t.Fatal("just installed, it is pending")
 	}
 	if _, _, err := p.Claim("XXXXXXXX", "192.0.2.9"); err == nil {
-		t.Fatal("código malo")
+		t.Fatal("bad code")
 	} else if h, k := code(err); h != 401 || k != "error.first_run.code" {
 		t.Fatal(h, k)
 	}
-	f, expires, err := p.Claim(strings.ToLower(c), "192.0.2.9") // se escribe como sea
+	f, expires, err := p.Claim(strings.ToLower(c), "192.0.2.9") // however it is typed
 	if err != nil || len(f) < 32 || !expires.Equal(r.t.Add(30*time.Minute)) {
 		t.Fatal(f, expires, err)
 	}
 	if err := p.Validate("otra-" + f); err == nil {
-		t.Fatal("ficha ajena")
+		t.Fatal("someone else's token")
 	}
 	if err := p.Validate(f); err != nil {
 		t.Fatal(err)
 	}
 	r.passes(31 * time.Minute)
 	if h, k := code(p.Validate(f)); h != 401 || k != "error.first_run.token" {
-		t.Fatal("vencida", h, k)
+		t.Fatal("expired", h, k)
 	}
-	// reabrir (reinicio del núcleo) conserva el mismo código
+	// reopening (a core restart) keeps the same code
 	q, err := Open(d, r.now, false)
 	if err != nil || !q.Pending() {
 		t.Fatal(err)
 	}
 	if _, _, err := q.Claim(c, "192.0.2.9"); err != nil {
-		t.Fatal("el mismo código sigue", err)
+		t.Fatal("the same code still works", err)
 	}
 	r.passes(24 * time.Hour)
 	if h, k := code(func() error { _, _, err := q.Claim(c, "192.0.2.9"); return err }()); h != 401 || k != "error.first_run.expired" {
-		t.Fatal("vence a las 24 h", h, k)
+		t.Fatal("it expires after 24 h", h, k)
 	}
 }
 
@@ -97,7 +97,7 @@ func TestClaimLimit(t *testing.T) {
 	_, _, err := p.Claim(c, "192.0.2.9")
 	h, k := code(err)
 	if h != 429 || k != "error.first_run.limit" {
-		t.Fatal("5 fallos bloquean, también al bueno", h, k)
+		t.Fatal("5 failures lock, the good code too", h, k)
 	}
 	if s := Wait(err); s != 15*60 {
 		t.Fatal("Retry-After", s)
@@ -108,7 +108,7 @@ func TestClaimLimit(t *testing.T) {
 	}
 	r.passes(5 * time.Minute)
 	if _, _, err := p.Claim(c, "192.0.2.9"); err != nil {
-		t.Fatal("pasado el bloqueo vuelve", err)
+		t.Fatal("once the lock is over it comes back", err)
 	}
 }
 
@@ -119,10 +119,10 @@ func TestFinishATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p.Pending() {
-		t.Fatal("ya se hizo")
+		t.Fatal("already done")
 	}
 	if _, err := os.Stat(filepath.Join(d, CodeFile)); !os.IsNotExist(err) {
-		t.Fatal("el código se borra al terminar", err)
+		t.Fatal("the code is deleted on finishing", err)
 	}
 	for _, err := range []error{p.Finish(f), p.Validate(f), func() error { _, _, err := p.Claim(c, "192.0.2.9"); return err }()} {
 		if h, k := code(err); h != 404 || k != "error.first_run.done" {
@@ -130,15 +130,15 @@ func TestFinishATime(t *testing.T) {
 		}
 	}
 	if q, _ := Open(d, r.now, false); q.Pending() {
-		t.Fatal("terminado sobrevive al reinicio")
+		t.Fatal("finished survives the restart")
 	}
-	// una instalación que ya tiene admin (creado por la CLI) no tiene asistente
+	// an installation that already has an admin (created by the CLI) has no wizard
 	if q, _ := Open(t.TempDir(), r.now, true); q.Pending() {
-		t.Fatal("con admin no hay asistente")
+		t.Fatal("with an admin there is no wizard")
 	}
 }
 
-// #3: el código se gasta de verdad: de dos que reclaman a la vez con el bueno, uno solo recibe ficha.
+// #3: the code really is spent: of two that claim at once with the good one, only one gets a token.
 func TestClaimATime(t *testing.T) {
 	p, r, c, _ := newer(t)
 	var wg sync.WaitGroup
@@ -160,18 +160,18 @@ func TestClaimATime(t *testing.T) {
 	if profiles != 1 || failures != 1 {
 		t.Fatal(profiles, failures)
 	}
-	r.passes(31 * time.Minute) // la ficha venció sin terminar: el código vuelve a servir, o el asistente quedaría atascado
+	r.passes(31 * time.Minute) // the token expired without finishing: the code works again, or the wizard would be stuck
 	if _, _, err := p.Claim(c, "192.0.2.9"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// Hacer va bajo candado de principio a fin: la ficha se valida, se hace lo de adentro y se gasta sin que otro se cuele.
+// Do runs under the lock from start to end: the token is validated, the inside is done and it is spent without anyone slipping in.
 func TestLowDoLock(t *testing.T) {
 	p, _, c, _ := newer(t)
 	f, _, _ := p.Claim(c, "192.0.2.9")
-	if err := p.Do(f, func() error { return errors.New("falló el disco") }); err == nil || !p.Pending() {
-		t.Fatal("si falla lo de adentro, la ficha sigue valiendo")
+	if err := p.Do(f, func() error { return errors.New("the disk failed") }); err == nil || !p.Pending() {
+		t.Fatal("if the inside fails, the token stays valid")
 	}
 	inside := make(chan struct{})
 	continues := make(chan struct{})
@@ -181,16 +181,16 @@ func TestLowDoLock(t *testing.T) {
 	go func() { ready <- p.Validate(f) }()
 	select {
 	case <-ready:
-		t.Fatal("se coló a la mitad")
+		t.Fatal("someone slipped in halfway")
 	case <-time.After(50 * time.Millisecond):
 	}
 	close(continues)
 	if h, _ := code(<-ready); h != 404 {
-		t.Fatal("ya terminado", h)
+		t.Fatal("already finished", h)
 	}
 }
 
-// Mutante: un acierto pone en cero los fallos (si no, 4 de antes y 1 después bloquearían).
+// Mutant: a success resets the failures to zero (otherwise, 4 before and 1 after would lock).
 func TestHitRestartsFailures(t *testing.T) {
 	p, r, c, _ := newer(t)
 	for range 4 {
@@ -202,11 +202,11 @@ func TestHitRestartsFailures(t *testing.T) {
 	r.passes(31 * time.Minute)
 	p.Claim("ZZZZZZZZ", "192.0.2.9")
 	if _, _, err := p.Claim(c, "192.0.2.9"); err != nil {
-		t.Fatal("los fallos de antes del acierto ya no cuentan", err)
+		t.Fatal("the failures before the success no longer count", err)
 	}
 }
 
-// #12: muestreo uniforme: en muchos códigos sale todo el alfabeto.
+// #12: uniform sampling: across many codes the whole alphabet comes up.
 func TestCodeUsesAllAlphabet(t *testing.T) {
 	seen := map[rune]int{}
 	for range 2000 {
@@ -219,41 +219,41 @@ func TestCodeUsesAllAlphabet(t *testing.T) {
 	}
 }
 
-// Reinicio con la cuenta admin ya creada y el PIN sin fijar: el asistente se reanuda con un código nuevo, y se sabe que es reanudación
-// (no se crea otra cuenta).
+// Restart with the admin account already created and the PIN not set: the wizard resumes with a new code, and it is known to be a resumption
+// (no other account is created).
 func TestReopenWithoutPin(t *testing.T) {
 	p, r, c, d := newer(t)
 	f, _, _ := p.Claim(c, "192.0.2.9")
 	if err := p.Finish(f); err != nil {
 		t.Fatal(err)
 	}
-	q, err := Open(d, r.now, true) // reinicio: hay admin
+	q, err := Open(d, r.now, true) // restart: there is an admin
 	if err != nil || q.Pending() || q.Resumed() {
 		t.Fatal(err)
 	}
-	if err := q.Review(func() (bool, error) { return true, nil }); err != nil { // el ejecutor dijo que no hay PIN
+	if err := q.Review(func() (bool, error) { return true, nil }); err != nil { // the executor said there is no PIN
 		t.Fatal(err)
 	}
 	if !q.Pending() || !q.Resumed() {
-		t.Fatal("se reanuda")
+		t.Fatal("it resumes")
 	}
 	b, err := os.ReadFile(filepath.Join(d, CodeFile))
 	newC := strings.TrimSpace(string(b))
 	if err != nil || len(newC) != 8 || newC == c {
-		t.Fatal("con un código nuevo", newC, err)
+		t.Fatal("with a new code", newC, err)
 	}
 	if _, _, err := q.Claim(c, "192.0.2.9"); err == nil {
-		t.Fatal("el código viejo ya no sirve")
+		t.Fatal("the old code no longer works")
 	}
 	if z, _ := Open(d, r.now, true); !z.Pending() || !z.Resumed() {
-		t.Fatal("reanudado sobrevive a otro reinicio")
+		t.Fatal("resumed survives another restart")
 	}
 	g, _, err := q.Claim(newC, "192.0.2.9")
 	if err != nil || q.Finish(g) != nil || q.Pending() {
 		t.Fatal(err)
 	}
 	if err := q.Review(func() (bool, error) { return true, nil }); err != nil || !q.Pending() {
-		t.Fatal("se puede volver a reanudar si otra vez falta el PIN")
+		t.Fatal("it can resume again if the PIN is missing again")
 	}
 }
 

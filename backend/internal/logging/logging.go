@@ -1,4 +1,4 @@
-// Package registro arma los logs estructurados (JSON) y tapa lo que nunca debe salir en ellos.
+// Package logging builds the structured (JSON) logs and hides what must never appear in them.
 package logging
 
 import (
@@ -11,9 +11,9 @@ const hidden = "‹hidden›"
 
 var (
 	forbidden = regexp.MustCompile(`(?i)contras|passw|secret|token|cookie|llave|autoriz|authoriz|passphrase|clave|hash|^x?-?pin$`)
-	// dentro de un valor: una URL con usuario:contraseña, o «password=…» / «token: …»
+	// inside a value: a URL with user:password, or «password=…» / «token: …»
 	inURL  = regexp.MustCompile(`://[^\s/@:]+:[^\s/@]+@`)
-	inText = regexp.MustCompile(`(?i)\b(\w*(?:contras|passw|secret|token|passphrase|clave)\w*|x?-?pin)(\s*[=:]\s*)\S+`) // «pin» sola: «ping» no
+	inText = regexp.MustCompile(`(?i)\b(\w*(?:contras|passw|secret|token|passphrase|clave)\w*|x?-?pin)(\s*[=:]\s*)\S+`) // «pin» alone: not «ping»
 )
 
 func cap(s string) string {
@@ -21,7 +21,7 @@ func cap(s string) string {
 	return inText.ReplaceAllString(s, "${1}${2}"+hidden)
 }
 
-// Secreto es un texto que se oculta solo al imprimirse, registrarse o serializarse.
+// Secret is a text that hides itself when printed, logged or serialized.
 type Secret string
 
 func (Secret) String() string               { return hidden }
@@ -29,10 +29,10 @@ func (Secret) GoString() string             { return hidden }
 func (Secret) LogValue() slog.Value         { return slog.StringValue(hidden) }
 func (Secret) MarshalText() ([]byte, error) { return []byte(hidden), nil }
 
-// Valor entrega el texto real; usarlo solo al momento de autenticarse.
+// Value returns the real text; use it only at the moment of authenticating.
 func (s Secret) Value() string { return string(s) }
 
-// Nuevo crea un registrador JSON que oculta los atributos con nombre sensible.
+// New creates a JSON logger that hides attributes with a sensitive name.
 func New(out io.Writer, level slog.Level, service string) *slog.Logger {
 	m := slog.NewJSONHandler(out, &slog.HandlerOptions{Level: level, ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
 		if forbidden.MatchString(a.Key) {

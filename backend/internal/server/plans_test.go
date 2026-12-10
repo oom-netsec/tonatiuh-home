@@ -19,13 +19,13 @@ import (
 
 const head = "version 15.2\nhostname SW\n"
 
-// conPuertos: Gi0/5 con AP, Gi0/9 de PC apagado y Gi0/8 con algo en la VLAN 1.
+// withPorts: Gi0/5 with an AP, Gi0/9 a PC port turned off and Gi0/8 with something on VLAN 1.
 func (b *bench) withPorts(off bool) (config *string) {
 	b.t.Helper()
 	c := head + "interface GigabitEthernet0/5\n description AP\ninterface GigabitEthernet0/8\n description TV\ninterface GigabitEthernet0/9\n description libre\n shutdown\n!\nend\n"
 	source := map[string]backups.Source{"switch": func(context.Context) ([]byte, error) { return []byte(c), nil }}
 	b.s.Backups = backups.New(b.t.TempDir(), b.op, b.bit, b.now, slog.New(slog.DiscardHandler), source, source)
-	b.live("free", 1, off, 0)
+	b.live("libre", 1, off, 0)
 	return &c
 }
 
@@ -54,12 +54,12 @@ func (b *bench) backup() {
 
 func (b *bench) dryRun(port, q string) (r api.DryRun) {
 	b.t.Helper()
-	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/" + strings.ReplaceAll(port, "/", "%2F") + "/simulacro?" + q, role: "admin"}, &r)
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/" + strings.ReplaceAll(port, "/", "%2F") + "/dryRun?" + q, role: "admin"}, &r)
 	return r
 }
 
 func allRemains(p orders.Plan, e *orders.PlanState) {
-	e.Phase, e.Detail, e.Texts, e.Step = orders.Done, "quedó como el simulacro", texts.Texts{"detail": texts.T("planState.done")}, ""
+	e.Phase, e.Detail, e.Texts, e.Step = orders.Done, "it matches the dry run", texts.Texts{"detail": texts.T("plan_state.done")}, ""
 	for _, c := range p.Changes {
 		v := orders.Target(c.Action, c.Value)
 		e.Done = append(e.Done, orders.PlanDone{Line: c.Line, Action: c.Action, Before: c.Si, Want: v, State: orders.Remained, When: time.Now()})
@@ -71,17 +71,17 @@ func (b *bench) withPIN(method, rpath string, body any) req {
 	return req{method: method, rpath: "/api/v1" + rpath, role: "admin", body: body, cab: map[string]string{"X-Pin": pin}}
 }
 
-// hasta que el plan termine.
+// plan waits until the plan ends.
 func (b *bench) plan(id string) (p api.PlanState) {
 	b.t.Helper()
 	for range 100 {
-		b.good(req{method: "GET", rpath: "/api/v1/network/planes/" + id, role: "viewer"}, &p)
+		b.good(req{method: "GET", rpath: "/api/v1/network/plans/" + id, role: "viewer"}, &p)
 		if p.Phase != "in_progress" {
 			return p
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	b.t.Fatal("no termina")
+	b.t.Fatal("never ends")
 	return p
 }
 
@@ -101,22 +101,22 @@ func TestTemplatesPort(t *testing.T) {
 		b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/" + strings.ReplaceAll(port, "/", "%2F") + "/templates", role: "viewer"}, &r)
 		var l []string
 		for _, p := range r.Templates {
-			l = append(l, string(p.Id)+":"+o(p.WhyNot, "sí"))
+			l = append(l, string(p.Id)+":"+o(p.WhyNot, "yes"))
 		}
 		return strings.Join(l, " | ")
 	}
 	for port, want := range map[string]string{
-		"Gi0/11": "ap:En este puerto no se aplican plantillas | pc:En este puerto no se aplican plantillas",
-		"Gi0/8":  "ap:Este puerto no da energía | pc:sí",
-		"Gi0/9":  "ap:sí | pc:sí",
-		"Gi0/10": "ap:Este puerto no da energía | pc:Es troncal: su VLAN de acceso no aplica",
+		"Gi0/11": "ap:Templates are not applied on this port | pc:Templates are not applied on this port",
+		"Gi0/8":  "ap:This port does not supply power | pc:yes",
+		"Gi0/9":  "ap:yes | pc:yes",
+		"Gi0/10": "ap:This port does not supply power | pc:It is a trunk: its access VLAN does not apply",
 	} {
 		if x := de(port); x != want {
 			t.Error(port, x)
 		}
 	}
 	if w := b.ask(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/templates", role: "wall"}); w.Code != 403 {
-		t.Error("la pared", w.Code)
+		t.Error("the wall", w.Code)
 	}
 	if w := b.ask(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F77/templates", role: "admin"}); w.Code != 404 {
 		t.Error(w.Code)
@@ -126,39 +126,39 @@ func TestTemplatesPort(t *testing.T) {
 func TestDryRunOfPort(t *testing.T) {
 	b := newBench(t)
 	c := b.withPorts(true)
-	rpath := "/api/v1/network/switch/ports/Gi0%2F9/simulacro?template=pc&description=PC+Oficina&vlan=10"
+	rpath := "/api/v1/network/switch/ports/Gi0%2F9/dryRun?template=pc&description=PC+Oficina&vlan=10"
 	if w := b.ask(req{method: "GET", rpath: rpath, role: "admin"}); w.Code != 409 || code(w) != "no_config" {
 		t.Fatal(w.Code, w.Body)
 	}
 	if w := b.ask(req{method: "GET", rpath: rpath + "&read=true", role: "viewer"}); w.Code != 403 {
-		t.Fatal("un lector le pidió al switch", w.Code)
+		t.Fatal("a viewer asked the switch", w.Code)
 	}
 	b.backup()
 	if x := b.dryRun("Gi0/9", "template=pc&description=PC+Oficina&vlan=10&read=false"); x.Fingerprint != nil || x.Origin != "backup" || x.Backup == nil {
-		t.Fatalf("con un respaldo solo se mira: %+v", x)
+		t.Fatalf("with a backup it is only a look: %+v", x)
 	}
 	m := b.dryRun("Gi0/9", "template=pc&description=PC+Oficina&vlan=10&read=true")
 	if m.Fingerprint == nil || m.Origin != "now" || m.Cuts || m.Neighbor != nil || len(m.Lines) != 9 || m.Copy[1] != "interface GigabitEthernet0/9" || len(m.Copy) != 8 {
 		t.Fatalf("%+v", m)
 	}
 	if x := b.dryRun("Gi0/9", "template=pc&description=PC+Oficina&vlan=10&read=true"); *x.Fingerprint != *m.Fingerprint {
-		t.Error("la huella cambia sola")
+		t.Error("the fingerprint changes on its own")
 	}
 	if x := b.dryRun("Gi0/9", "template=pc&description=Otra&vlan=10&read=true"); *x.Fingerprint == *m.Fingerprint {
-		t.Error("la huella no ve la descripción")
+		t.Error("the fingerprint ignores the description")
 	}
 	*c = strings.Replace(*c, " shutdown", " switchport mode access\n shutdown", 1)
 	if x := b.dryRun("Gi0/9", "template=pc&description=PC+Oficina&vlan=10&read=true"); x.Origin != "now" || x.Backup != nil || len(x.Copy) != 7 || *x.Fingerprint == *m.Fingerprint {
 		t.Fatalf("%+v", x)
 	}
-	// un AP vivo: «power inline static» puede cortarlo, se espera más
-	if x := b.dryRun("Gi0/5", "template=ap&description=AP&read=true"); !x.Cuts || x.WaitS != 300 || x.Neighbor == nil || x.Neighbor.Name != "NORTE" || !slices.Contains(x.Notices, "Puede cortarle la energía a lo que está conectado: en este switch no se sabe") {
+	// a live AP: "power inline static" may cut it, so it waits longer
+	if x := b.dryRun("Gi0/5", "template=ap&description=AP&read=true"); !x.Cuts || x.WaitS != 300 || x.Neighbor == nil || x.Neighbor.Name != "NORTE" || !slices.Contains(x.Notices, "It may cut power to whatever is connected: on this switch it is not known") {
 		t.Fatalf("%+v", x)
 	}
 	if x := b.dryRun("Gi0/8", "template=pc&description=TV&vlan=1&read=true"); x.Cuts || x.Neighbor.Type != "mac" {
 		t.Fatalf("%+v", x)
 	}
-	for q, want := range map[string]int{"Gi0%2F11/simulacro?template=pc": 403, "Gi0%2F13/simulacro?template=ap": 403, "Gi0%2F10/simulacro?template=pc": 403, "Gi0%2F9/simulacro?template=pc&vlan=77": 400, "Gi0%2F9/simulacro?template=pc&description=%C3%B1": 400, "Gi0%2F77/simulacro?template=pc": 404} {
+	for q, want := range map[string]int{"Gi0%2F11/dryRun?template=pc": 403, "Gi0%2F13/dryRun?template=ap": 403, "Gi0%2F10/dryRun?template=pc": 403, "Gi0%2F9/dryRun?template=pc&vlan=77": 400, "Gi0%2F9/dryRun?template=pc&description=%C3%B1": 400, "Gi0%2F77/dryRun?template=pc": 404} {
 		if w := b.ask(req{method: "GET", rpath: "/api/v1/network/switch/ports/" + q, role: "admin"}); w.Code != want {
 			t.Error(q, w.Code, w.Body)
 		}
@@ -176,7 +176,7 @@ func TestPlanInteger(t *testing.T) {
 
 	bad := map[string]any{"template": "pc", "description": "PC Oficina", "vlan": 1, "fingerprint": *m.Fingerprint}
 	if w := b.ask(b.withPIN("POST", rpath, bad)); w.Code != 409 || code(w) != "change" {
-		t.Fatal("otra VLAN que la aprobada", w.Code, w.Body)
+		t.Fatal("a VLAN other than the approved one", w.Code, w.Body)
 	}
 	p := b.withPIN("POST", rpath, body)
 	p.cab["X-Pin"] = "000000"
@@ -186,62 +186,62 @@ func TestPlanInteger(t *testing.T) {
 	var e api.PlanState
 	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9/templates", role: "admin"}, nil)
 	if x, err := b.s.Actions.PlanOf(ctx, "Gi0/9"); err != nil || x != nil {
-		t.Fatal("un PIN malo no deja plan", x, err)
+		t.Fatal("a bad PIN leaves no plan", x, err)
 	}
 	b.good(b.withPIN("POST", rpath, body), &e)
 	if e.Phase != "in_progress" || len(b.ej.plan.Changes) != 3 || *b.ej.plan.Changes[1].Value != "10" || b.ej.plan.Changes[1].Si != "1" || b.ej.plan.Changes[2].Si != "on" {
 		t.Fatalf("%+v %+v", e, b.ej.plan)
 	}
 	q := b.plan(e.Id.String())
-	if q.Phase != "done" || results(q) != "descripcion=quedo modo=pendiente vlan=quedo negociar=pendiente poe=quedo tormenta=pendiente portfast=pendiente bpduguard=pendiente prender=pendiente" || q.Detail != "listo; falta comprobar lo pegado y prender" || !slices.Equal(q.Can, []api.PlanStateCan{"check", "undo", "acceptPlan"}) {
+	if q.Phase != "done" || results(q) != "description=outcome mode=pending vlan=outcome negotiate=pending poe=outcome storm=pending portfast=pending bpduguard=pending on=pending" || q.Detail != "done; verify what you pasted and turn it on" || !slices.Equal(q.Can, []api.PlanStateCan{"check", "undo", "acceptPlan"}) {
 		t.Fatalf("%+v %s", q, results(q))
 	}
-	if w := b.ask(b.withPIN("POST", "/network/planes/"+e.Id.String()+"/on", map[string]any{})); w.Code != 409 {
-		t.Fatal("prendió sin comprobar", w.Code)
+	if w := b.ask(b.withPIN("POST", "/network/plans/"+e.Id.String()+"/on", map[string]any{})); w.Code != 409 {
+		t.Fatal("turned on without verifying", w.Code)
 	}
-	// pega todo menos uno
+	// pastes all but one
 	pasted := " description PC Oficina\n switchport mode access\n switchport access vlan 10\n switchport nonegotiate\n power inline never\n storm-control broadcast level 5.00\n spanning-tree portfast edge\n"
 	before := *c
 	*c = strings.Replace(before, " description libre\n", pasted, 1)
-	check := req{method: "POST", rpath: "/api/v1/network/planes/" + e.Id.String() + "/check", role: "admin"}
+	check := req{method: "POST", rpath: "/api/v1/network/plans/" + e.Id.String() + "/check", role: "admin"}
 	b.good(check, &q)
-	if results(q) != "descripcion=quedo modo=quedo vlan=quedo negociar=quedo poe=quedo tormenta=quedo portfast=quedo bpduguard=falta prender=pendiente" || !slices.Equal(q.Copy, []string{"configure terminal", "interface GigabitEthernet0/9", "spanning-tree bpduguard enable", "end"}) || slices.Contains(q.Can, "on") {
+	if results(q) != "description=outcome mode=outcome vlan=outcome negotiate=outcome poe=outcome storm=outcome portfast=outcome bpduguard=missing on=pending" || !slices.Equal(q.Copy, []string{"configure terminal", "interface GigabitEthernet0/9", "spanning-tree bpduguard enable", "end"}) || slices.Contains(q.Can, "on") {
 		t.Fatalf("%+v %s", q, results(q))
 	}
-	*c = strings.Replace(before, " description libre\n", pasted+" spanning-tree bpduguard enable\n", 1) // enseguida: no sirve lo leído hace un momento
+	*c = strings.Replace(before, " description libre\n", pasted+" spanning-tree bpduguard enable\n", 1) // right away: what was read a moment ago is no use
 	b.good(check, &q)
 	if !slices.Contains(q.Can, "on") || len(q.Copy) != 0 {
 		t.Fatalf("%+v %s", q, results(q))
 	}
-	b.good(b.withPIN("POST", "/network/planes/"+e.Id.String()+"/on", map[string]any{}), nil)
-	if q = b.plan(e.Id.String()); q.Detail != "quedó como el simulacro" || !strings.HasSuffix(results(q), "on=outcome") || b.ej.plan.Changes[0].Action != "on" || b.ej.plan.Neighbor != nil {
+	b.good(b.withPIN("POST", "/network/plans/"+e.Id.String()+"/on", map[string]any{}), nil)
+	if q = b.plan(e.Id.String()); q.Detail != "it matches the dry run" || !strings.HasSuffix(results(q), "on=outcome") || b.ej.plan.Changes[0].Action != "on" || b.ej.plan.Neighbor != nil {
 		t.Fatalf("%+v %s", q, results(q))
 	}
 	if si, err := b.s.Actions.NoSave(ctx); err != nil || !si {
-		t.Error("lo escrito cuenta como sin guardar", err)
+		t.Error("what was written counts as unsaved", err)
 	}
-	// deshacer: de lo último a lo primero
+	// undo: last to first
 	b.live("PC Oficina", 10, false, 0)
-	b.good(b.withPIN("POST", "/network/planes/"+e.Id.String()+"/undo", map[string]any{"confirmed": true}), nil)
+	b.good(b.withPIN("POST", "/network/plans/"+e.Id.String()+"/undo", map[string]any{"confirmed": true}), nil)
 	q = b.plan(e.Id.String())
 	if !q.Start.After(e.Start) {
-		t.Error("el inicio es el de la primera corrida", e.Start, q.Start)
+		t.Error("the start is the first run's", e.Start, q.Start)
 	}
 	var l []string
 	for _, x := range b.ej.plan.Changes {
-		l = append(l, x.Action+" "+o(x.Value, "-")+" si "+x.Si)
+		l = append(l, x.Action+" "+o(x.Value, "-")+" was "+x.Si)
 	}
-	if q.Phase != "undone" || strings.Join(l, ", ") != "apagar - si prendido, poe_prender - si apagado, vlan 1 si 10, descripcion libre si PC Oficina" || len(q.Can) != 1 {
+	if q.Phase != "undone" || strings.Join(l, ", ") != "off - was on, poe_on - was off, vlan 1 was 10, description libre was PC Oficina" || len(q.Can) != 1 {
 		t.Fatalf("%+v %v", q, l)
 	}
-	// todo quedó en la bitácora
+	// everything is in the audit log
 	var bit struct{ Data []api.AuditEntry }
 	b.good(req{method: "GET", rpath: "/api/v1/operations/auditLog", role: "admin"}, &bit)
 	account := map[string]int{}
 	for _, a := range bit.Data {
 		account[fmt.Sprint(a.What, a.Ok)]++
 	}
-	if account["plan: aplicartrue"] != 2 || account["plan: aplicarfalse"] != 1 || account["accion: vlantrue"] != 2 || account["plan: prendertrue"] != 2 || account["plan: deshacertrue"] != 2 {
+	if account["plan: applytrue"] != 2 || account["plan: applyfalse"] != 1 || account["action: vlantrue"] != 2 || account["plan: enabletrue"] != 2 || account["plan: undotrue"] != 2 {
 		t.Error(account)
 	}
 }
@@ -252,7 +252,7 @@ func TestPlanThatUndid(t *testing.T) {
 	b.backup()
 	b.ej.ends = func(p orders.Plan, e *orders.PlanState) {
 		allRemains(p, e)
-		e.Phase, e.Detail, e.Texts, e.Raw = orders.Undone, "PC no volvió en 120 s: se regresó todo", texts.Texts{"detail": texts.T("planState.undone.neighbor", "neighbor", "PC", "n", 120)}, "crudo 192.0.2.1"
+		e.Phase, e.Detail, e.Texts, e.Raw = orders.Undone, "PC did not come back in 120 s: everything was undone", texts.Texts{"detail": texts.T("plan_state.undone.neighbor", "neighbor", "PC", "n", 120)}, "crudo 192.0.2.1"
 		for i := range e.Done {
 			e.Done[i].State = orders.Returned
 		}
@@ -260,7 +260,7 @@ func TestPlanThatUndid(t *testing.T) {
 	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
 	body := map[string]any{"template": "pc", "description": "PC", "vlan": 10, "fingerprint": *m.Fingerprint}
 	if w := b.ask(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", body)); w.Code != 428 {
-		t.Fatal("corta y no pidió «Entiendo»", w.Code)
+		t.Fatal("it cuts and didn't ask for “I understand”", w.Code)
 	}
 	body["confirmed"] = true
 	var e api.PlanState
@@ -269,23 +269,23 @@ func TestPlanThatUndid(t *testing.T) {
 	if q.Phase != "undone" || !strings.HasPrefix(results(q), "description=undone") || slices.Contains(q.Can, "undo") {
 		t.Fatalf("%+v", q)
 	}
-	w := b.ask(req{method: "GET", rpath: "/api/v1/network/planes/" + e.Id.String(), role: "viewer"})
+	w := b.ask(req{method: "GET", rpath: "/api/v1/network/plans/" + e.Id.String(), role: "viewer"})
 	if strings.Contains(w.Body.String(), "raw") {
-		t.Error("salió lo crudo")
+		t.Error("the raw text leaked")
 	}
-	// Audit 0.3 N2: the bitácora gives the wall and the reader only the clean part; what the device said is for the admin.
+	// Audit 0.3 N2: the audit log gives the wall and the viewer only the clean part; what the device said is for the admin.
 	b.s.Actions.Wait()
 	if s := b.ask(req{method: "GET", rpath: "/api/v1/operations/auditLog", role: "admin"}).Body.String(); !strings.Contains(s, "crudo 192.0.2.1") {
 		t.Errorf("the admin sees it all: %.500s", s)
 	}
 	for _, role := range []string{"viewer", "wall"} {
-		if s := b.ask(req{method: "GET", rpath: "/api/v1/operations/auditLog", role: role}).Body.String(); strings.Contains(s, "crudo 192.0.2.1") || !strings.Contains(s, "PC no volvió en 120 s") {
+		if s := b.ask(req{method: "GET", rpath: "/api/v1/operations/auditLog", role: role}).Body.String(); strings.Contains(s, "crudo 192.0.2.1") || !strings.Contains(s, "PC did not come back in 120 s") {
 			t.Errorf("%s: %.800s", role, s)
 		}
 	}
 }
 
-// Si no se pudo regresar: se dice por renglón lo que se sabe, con motivos honestos, y se puede insistir.
+// If it couldn't be reverted: each line says what is known, with honest reasons, and it can be retried.
 func TestPlanWithoutRevertRetries(t *testing.T) {
 	b := newBench(t)
 	b.withPorts(true)
@@ -299,7 +299,7 @@ func TestPlanWithoutRevertRetries(t *testing.T) {
 			}
 			return
 		}
-		e.Phase, e.Detail, e.Texts = orders.Failed, "«VLAN» no se pudo regresar: mira el puerto", texts.Texts{"detail": texts.T("planState.failed", "action", "vlan")}
+		e.Phase, e.Detail, e.Texts = orders.Failed, "“VLAN” could not be undone: check the port", texts.Texts{"detail": texts.T("plan_state.failed", "action", "vlan")}
 		e.Done[0].State, e.Done[1].State, e.Done[2].State = orders.Returned, orders.UnknownKnows, orders.NotApplied
 	}
 	m := b.dryRun("Gi0/9", "template=pc&description=PC&vlan=10&read=true")
@@ -310,11 +310,11 @@ func TestPlanWithoutRevertRetries(t *testing.T) {
 		t.Fatalf("%+v %s", q, results(q))
 	}
 	for _, n := range q.Cannot {
-		if n.What == "on" && n.Reason != "Primero hay que regresarlo o darlo por bueno" {
+		if n.What == "on" && n.Reason != "Undo it or accept it first" {
 			t.Error(n)
 		}
 	}
-	rpath := "/network/planes/" + e.Id.String() + "/revert"
+	rpath := "/network/plans/" + e.Id.String() + "/revert"
 	if w := b.ask(b.withPIN("POST", rpath, map[string]any{})); w.Code != 428 {
 		t.Error(w.Code)
 	}
@@ -328,7 +328,7 @@ func TestPlanWithoutRevertRetries(t *testing.T) {
 	}
 }
 
-// Mientras corre: la portada lo trae, y a la pared sin lo que se escribe.
+// While it runs: the home summary carries it, and the wall gets it without what is written.
 func TestPlanInCover(t *testing.T) {
 	b := newBench(t)
 	b.withPorts(true)
@@ -353,7 +353,7 @@ func TestPlanInCover(t *testing.T) {
 	if w := b.ask(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", map[string]any{"template": "pc", "description": "SECRETA", "fingerprint": *m.Fingerprint})); w.Code != 409 || code(w) != "busy" {
 		t.Error(w.Code, w.Body)
 	}
-	if w := b.ask(req{method: "POST", rpath: "/api/v1/network/planes/" + e.Id.String() + "/check", role: "admin"}); w.Code != 409 {
+	if w := b.ask(req{method: "POST", rpath: "/api/v1/network/plans/" + e.Id.String() + "/check", role: "admin"}); w.Code != 409 {
 		t.Error(w.Code)
 	}
 	b.ej.mu.Lock()
@@ -362,11 +362,11 @@ func TestPlanInCover(t *testing.T) {
 	b.plan(e.Id.String())
 	b.s.Actions.Wait()
 	if r, _ := view("viewer"); r.Plan != nil {
-		t.Error("sigue en la portada")
+		t.Error("still on the home summary")
 	}
 }
 
-// Todo para pegar: no hay qué mandar, pero el PIN se pide y el plan se puede comprobar.
+// All to paste: nothing to send, but the PIN is asked for and the plan can be verified.
 func TestPlanOnlyForPaste(t *testing.T) {
 	b := newBench(t)
 	b.withPorts(false)
@@ -380,12 +380,12 @@ func TestPlanOnlyForPaste(t *testing.T) {
 	p.cab["X-Pin"] = pin
 	var e api.PlanState
 	b.good(p, &e)
-	if e.Phase != "done" || b.ej.plan.ID != "" || !slices.Equal(e.Can, []api.PlanStateCan{"check", "acceptPlan"}) || e.Detail != "listo; falta comprobar lo pegado" {
+	if e.Phase != "done" || b.ej.plan.ID != "" || !slices.Equal(e.Can, []api.PlanStateCan{"check", "acceptPlan"}) || e.Detail != "done; verify what you pasted" {
 		t.Fatalf("%+v", e)
 	}
 }
 
-// Leído en vivo y sin respaldo: se aplica ese simulacro mientras se recuerda.
+// Read live and without a backup: that dry run is applied while it is remembered.
 func TestPlanReadOfInLive(t *testing.T) {
 	b := newBench(t)
 	b.ej.ends = allRemains
@@ -393,11 +393,11 @@ func TestPlanReadOfInLive(t *testing.T) {
 	m := b.dryRun("Gi0/9", "template=pc&description=PC&read=true")
 	body := map[string]any{"template": "pc", "description": "PC", "fingerprint": *m.Fingerprint}
 	b.passes(fingerprintLasts + time.Minute)
-	b.live("free", 1, true, 0)
+	b.live("libre", 1, true, 0)
 	if w := b.ask(b.withPIN("POST", "/network/switch/ports/Gi0%2F9/plan", body)); w.Code != 409 {
-		t.Fatal("un simulacro viejo", w.Code)
+		t.Fatal("an old dry run", w.Code)
 	}
-	b.live("free", 1, true, 0)
+	b.live("libre", 1, true, 0)
 	m = b.dryRun("Gi0/9", "template=pc&description=PC&read=true")
 	body["fingerprint"] = *m.Fingerprint
 	var e api.PlanState
@@ -406,7 +406,7 @@ func TestPlanReadOfInLive(t *testing.T) {
 	b.live("otra", 1, true, 0)
 	b.passes(records + time.Minute)
 	b.live("otra", 1, true, 0)
-	if w := b.ask(b.withPIN("POST", "/network/planes/"+e.Id.String()+"/undo", map[string]any{"confirmed": true})); w.Code != 409 || !strings.Contains(w.Body.String(), "ya cambió") {
-		t.Fatal("el puerto ya cambió", w.Code, w.Body)
+	if w := b.ask(b.withPIN("POST", "/network/plans/"+e.Id.String()+"/undo", map[string]any{"confirmed": true})); w.Code != 409 || !strings.Contains(w.Body.String(), "changed after that plan") {
+		t.Fatal("the port already changed", w.Code, w.Body)
 	}
 }

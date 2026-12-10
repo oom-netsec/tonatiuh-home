@@ -1,5 +1,5 @@
-// Package tplink lee los clientes del TP-Link (Archer AXE75) por la API de su página web: entra, lee y sale. Solo
-// lectura. Nunca entra «a la fuerza» (eso expulsa al dueño si está dentro), y tras un bloqueo por intentos no vuelve a tocarlo en 2 h.
+// Package tplink reads the TP-Link's (Archer AXE75) clients through its web page's API: it logs in, reads and logs out. Read
+// only. It never logs in «by force» (that kicks the owner out if they are logged in), and after an attempts lockout it doesn't touch it for 2 h.
 package tplink
 
 import (
@@ -38,54 +38,54 @@ import (
 )
 
 var (
-	// ErrOcupado: hay otra sesión de administrador; no se expulsa, se reintenta en la siguiente vuelta.
+	// ErrBusy: there is another admin session; it is not kicked out, and the next round retries.
 	ErrBusy = errors.New(reading.TplinkBusy)
-	// ErrBloqueado: el TP-Link bloqueó la entrada por intentos (2 h); no se toca hasta que pase.
+	// ErrBlocked: the TP-Link locked logins after too many attempts (2 h); it isn't touched until that passes.
 	ErrBlocked = errors.New(reading.TplinkBlocked)
-	// ErrContrasena: el aparato no aceptó usuario o contraseña; no se reintenta hasta que cambien (así nunca se llega al bloqueo).
+	// ErrPassword: the device didn't accept the user or password; no retry until they change (so the lockout is never reached).
 	ErrPassword = errors.New(reading.TplinkPassword)
-	// ErrRechazo: un 403 al entrar; puede ser la contraseña o el protocolo. Tampoco se reintenta hasta que cambien los secretos.
+	// ErrRejection: a 403 on login; it may be the password or the protocol. No retry either until the secrets change.
 	ErrRejection = errors.New(reading.TplinkRejection)
-	// ErrSesionPropia: la sesión de antes es de Tonatiuh (no salió, o el recolector murió dentro): no se abre otra hasta que caduque.
+	// ErrOwnSession: the previous session is Tonatiuh's (it didn't log out, or the collector died inside): no new one until it expires.
 	ErrOwnSession = errors.New(reading.TplinkOwnSession)
 
-	errSkipped = errors.New("tplink: otra lectura tiene el candado")
+	errSkipped = errors.New("tplink: another reading holds the lock")
 )
 
-// rechazo: un error que dice el aparato (su errorCode o success:false), no uno de la red.
+// rejection: an error the device states (its errorCode or success:false), not a network one.
 type rejection string
 
 func (r rejection) Error() string { return "tplink: " + string(r) }
 
 const (
 	block = 2 * time.Hour
-	// shortcut: lo que tarda el aparato en caducar una sesión sin logout, supuesto; medirlo en el ensayo supervisado y ajustarlo.
+	// shortcut: how long the device takes to expire a session without logout, assumed; measure it in the supervised trial and adjust.
 	sessionExpires = 30 * time.Minute
 	maxBody        = 1 << 20
-	user           = "admin" // la página lo pone fijo
+	user           = "admin" // the page hard-codes it
 )
 
-// TPLink es el módulo: su página, la contraseña y cuándo deja de estar bloqueado.
+// TPLink is the module: its page, the password and when it stops being locked.
 type TPLink struct {
-	URL      string // http://192.0.2.7 (por HTTPS solo da una página de «Filtered Content»)
-	User     string // vacío: «admin»
+	URL      string // http://192.0.2.7 (over HTTPS it only serves a «Filtered Content» page)
+	User     string // empty: «admin»
 	Password logging.Secret
-	Port     string // tplink.puerto: el del switch donde cuelga, si el núcleo no lo deduce
+	Port     string // tplink.port: the switch port it hangs off, if the core doesn't infer it
 	H        *http.Client
 	Now      func() time.Time
-	Brand    string // archivo con lo que no debe olvidarse al reiniciar (bloqueo, contraseña mala, sesión sin cerrar); vacío: solo en memoria
+	Brand    string // file with what must not be forgotten on restart (lockout, bad password, unclosed session); empty: memory only
 	Log      *slog.Logger
 
 	mu           sync.Mutex
-	readItem     bool                // ya se leyó la marca
-	m            brand               // lo que se recuerda
-	clientsPath  string              // para las pruebas; vacía: la de siempre
-	ssid         map[string]readSsid // la configuración Wi-Fi por banda, en memoria: trae la contraseña, se pide poco
-	ssidDeadline time.Duration       // el de cada banda; cero: 10 s
-	cert         []string            // la certificación que dijo en la última entrada (para -tplink-una-vez)
+	readItem     bool                // the mark was already read
+	m            brand               // what is remembered
+	clientsPath  string              // for tests; empty: the usual one
+	ssid         map[string]readSsid // the Wi-Fi config per band, in memory: it carries the password, so it is asked for rarely
+	ssidDeadline time.Duration       // per band; zero: 10 s
+	cert         []string            // the certification it stated on the last login (for -tplink-once)
 }
 
-// ssidLeido: lo que se guardó de una banda (solo el SSID) y cuándo se pidió.
+// readSsid: what was kept of a band (the SSID only) and when it was asked for.
 type readSsid struct {
 	ssid string
 	ok   bool
@@ -93,23 +93,23 @@ type readSsid struct {
 }
 
 const (
-	everySsid = 24 * time.Hour // la configuración Wi-Fi: al arrancar y luego una vez al día
-	retrySsid = time.Hour      // una banda que falló
+	everySsid = 24 * time.Hour // the Wi-Fi config: at startup and then once a day
+	retrySsid = time.Hour      // a band that failed
 )
 
 func (t *TPLink) bandsDeadline() time.Duration { return cmp.Or(t.ssidDeadline, 10*time.Second) }
 
-// marca: lo que se guarda en Marca. Nunca la contraseña: de la mala, solo una huella con sal.
+// brand: what is saved in Brand. Never the password: of the bad one, only a salted fingerprint.
 type brand struct {
 	Until    time.Time `json:"blockedUntil,omitzero"`   // «exceeded max attempts»
-	Bad      string    `json:"badPassword,omitempty"`   // sal:huella de usuario y contraseña que el aparato no aceptó
-	NoLogout time.Time `json:"noLogoutUntil,omitzero"`  // el logout falló: hasta cuándo sigue viva esa sesión en el aparato
-	Inside   time.Time `json:"insideSince,omitzero"`    // se pone antes de entrar y se quita al salir: si queda, el proceso murió dentro
-	BadBy    string    `json:"badBy,omitempty"`         // «rechazo» si fue un 403; si no, la contraseña
-	Cert     []string  `json:"certification,omitempty"` // la que dijo el aparato cuando se marcó la mala: de ella sale el esquema
+	Bad      string    `json:"badPassword,omitempty"`   // salt:fingerprint of the user and password the device didn't accept
+	NoLogout time.Time `json:"noLogoutUntil,omitzero"`  // the logout failed: until when that session stays alive on the device
+	Inside   time.Time `json:"insideSince,omitzero"`    // set before logging in and cleared on logout: if it remains, the process died inside
+	BadBy    string    `json:"badBy,omitempty"`         // «rejection» if it was a 403; otherwise, the password
+	Cert     []string  `json:"certification,omitempty"` // what the device stated when the bad one was marked: the schema comes from it
 }
 
-// sesion: lo de una entrada.
+// session: what one login holds.
 type session struct {
 	t       *TPLink
 	stok    string
@@ -120,18 +120,18 @@ type session struct {
 	mode    mode
 }
 
-// modo: lo que la certificación del aparato activa en su página. Sin una conocida, todo falso: lo de 1.17.
+// mode: what the device's certification turns on in its page. Without a known one, all false: the 1.17 behaviour.
 type mode struct {
-	sha256  bool // 2_login_SHA256: el hash de usuario y contraseña es SHA-256, no MD5
-	oaep    bool // 13_rsa_pad_with_pkcs1_oaep: la firma del login va en RSA-OAEP (SHA-1); la contraseña sigue en PKCS#1 v1.5
-	replace bool // 12_replace_hash: después del login, h es el SHA-256 de la data cifrada de cada petición
+	sha256  bool // 2_login_SHA256: the user and password hash is SHA-256, not MD5
+	oaep    bool // 13_rsa_pad_with_pkcs1_oaep: the login signature uses RSA-OAEP (SHA-1); the password stays PKCS#1 v1.5
+	replace bool // 12_replace_hash: after login, h is the SHA-256 of each request's encrypted data
 }
 
-// RutaConfig: la página sin login que dice la certificación, la que contestó el aparato; el simulador lleva la misma.
+// ConfigPath: the page without login that states the certification, the one the device answered; the simulator uses the same.
 const ConfigPath = "/device_config?form=config"
 
-// modoDe la certificación que da device_config (las cadenas del CertificationEnum del firmware): RG, SG_L1_S2 o CE_RED → SHA-256;
-// SG_L1_S2 → también OAEP y replace_hash. Las demás (EU CE, US FCC…) no cambian nada.
+// modeOf the certification device_config gives (the strings of the firmware's CertificationEnum): RG, SG_L1_S2 or CE_RED → SHA-256;
+// SG_L1_S2 → also OAEP and replace_hash. The others (EU CE, US FCC…) change nothing.
 func modeOf(cert []string) mode {
 	var m mode
 	for _, c := range cert {
@@ -145,7 +145,7 @@ func modeOf(cert []string) mode {
 	return m
 }
 
-// hashLogin de usuario y contraseña, en hex.
+// hashLogin of the user and password, in hex.
 func hashLogin(u, pw string, m mode) string {
 	if m.sha256 {
 		h := sha256.Sum256([]byte(u + pw))
@@ -155,7 +155,7 @@ func hashLogin(u, pw string, m mode) string {
 	return hex.EncodeToString(h[:])
 }
 
-// cadena que se firma: en el login con la llave AES; después, con replace_hash y stok, h es el SHA-256 de la data cifrada.
+// str is the string that gets signed: on login with the AES key; afterwards, with replace_hash and stok, h is the SHA-256 of the encrypted data.
 func (s *session) str(data string, withKey bool) string {
 	h := s.hash
 	if !withKey && s.mode.replace && s.stok != "" {
@@ -169,31 +169,31 @@ func (s *session) str(data string, withKey bool) string {
 	return c
 }
 
-// firmarTrozo del login con la llave de form=auth: OAEP (SHA-1, MGF1-SHA1, sin etiqueta, como node-rsa) o PKCS#1 v1.5; en hex.
+// signChunk signs a login chunk with the form=auth key: OAEP (SHA-1, MGF1-SHA1, no label, like node-rsa) or PKCS#1 v1.5; in hex.
 func signChunk(k *key, chunk string, oaep bool) (string, error) {
 	if !oaep {
 		return encryptRSA(k, chunk)
 	}
 	if !k.e.IsInt64() || k.n.BitLen() < 1024 {
-		return "", errors.New("tplink: llave que no sirve para OAEP")
+		return "", errors.New("tplink: key unusable for OAEP")
 	}
 	c, err := rsa.EncryptOAEP(sha1.New(), rand.Reader, &rsa.PublicKey{N: k.n, E: int(k.e.Int64())}, []byte(chunk), nil)
 	if err != nil {
-		return "", errors.New("tplink: trozo de más para su llave")
+		return "", errors.New("tplink: chunk too long for its key")
 	}
 	size := (k.n.BitLen() + 7) / 8
 	return hex.EncodeToString(append(make([]byte, size-len(c)), c...)), nil
 }
 
-// contesto: el aparato respondió con un estado HTTP que no es 200.
+// answered: the device replied with an HTTP status other than 200.
 type answered int
 
-func (c answered) Error() string { return fmt.Sprintf("tplink: contestó %d", int(c)) }
+func (c answered) Error() string { return fmt.Sprintf("tplink: replied %d", int(c)) }
 
-// Leer entra, lee los clientes y sale, también si la lectura falla. Si no pudo salir, lo leído vale y se registra.
-// Si -tplink-una-vez tiene el candado, esta vuelta se salta sin tocar el aparato ni mandar lote.
+// Read logs in, reads the clients and logs out, also if the reading fails. If it couldn't log out, what was read counts and it is logged.
+// If -tplink-once holds the lock, this round is skipped without touching the device or sending a batch.
 func (t *TPLink) Read(ctx context.Context, _ reading.Orders) (any, error) {
-	d, _, err := t.read(ctx, false) // el logout fallido ya quedó registrado
+	d, _, err := t.read(ctx, false) // the failed logout was already logged
 	if errors.Is(err, errSkipped) {
 		return nil, nil
 	}
@@ -203,39 +203,39 @@ func (t *TPLink) Read(ctx context.Context, _ reading.Orders) (any, error) {
 	return d, nil
 }
 
-// UnaVez (recolector -tplink-una-vez): entra, lee y sale una vez, y dice cuántos clientes vio y si cerró la sesión. Nada más.
+// Once (collector -tplink-once): logs in, reads and logs out once, and says how many clients it saw and whether it closed the session. Nothing more.
 func (t *TPLink) Once(ctx context.Context, w io.Writer) error {
 	d, errLogout, err := t.read(ctx, true)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "certificación: %s\n", cmp.Or(strings.Join(t.cert, ", "), "none")) // No es secreta; dice qué esquema se usó
-	closed := "sí"
+	fmt.Fprintf(w, "certification: %s\n", cmp.Or(strings.Join(t.cert, ", "), "none")) // not secret; it says which schema was used
+	closed := "yes"
 	if errLogout != nil {
 		closed = "no"
 	}
-	fmt.Fprintf(w, "clientes: %d\nsesión cerrada: %s\n", len(d.Clients), closed)
+	fmt.Fprintf(w, "clients: %d\nsession closed: %s\n", len(d.Clients), closed)
 	return errLogout
 }
 
 func (t *TPLink) read(ctx context.Context, wait bool) (d reading.TplinkData, errLogout, err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.Brand != "" { // la marca es de los dos procesos (-tplink-una-vez y el recolector): uno a la vez
+	if t.Brand != "" { // the mark belongs to both processes (-tplink-once and the collector): one at a time
 		release, err := take(ctx, t.Brand+".lock", wait)
 		if err != nil {
 			return d, nil, err
 		}
 		defer release()
-		t.readItem = false // el otro proceso pudo cambiarla
+		t.readItem = false // the other process may have changed it
 	}
-	if !t.readItem && t.Brand != "" { // un reinicio nunca intenta entrar en medio de un bloqueo (eso lo alargaría)
+	if !t.readItem && t.Brand != "" { // a restart never tries to log in during a lockout (that would extend it)
 		if b, err := os.ReadFile(t.Brand); err == nil {
 			t.m = brand{}
-			if json.Unmarshal(b, &t.m) != nil { // la de antes: solo el «hasta» del bloqueo
+			if json.Unmarshal(b, &t.m) != nil { // the older one: just the lockout's «until»
 				t.m.Until, _ = time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 			}
-			if !t.m.Inside.IsZero() { // murió dentro: esa sesión es nuestra y sigue viva hasta que caduque
+			if !t.m.Inside.IsZero() { // died inside: that session is ours and stays alive until it expires
 				t.m.NoLogout, t.m.Inside = maxT(t.m.NoLogout, t.m.Inside.Add(sessionExpires)), time.Time{}
 			}
 		}
@@ -250,14 +250,14 @@ func (t *TPLink) read(ctx context.Context, wait bool) (d reading.TplinkData, err
 			return d, nil, ErrRejection
 		}
 		return d, nil, ErrPassword
-	case now.Before(t.m.NoLogout): // nuestra sesión de antes sigue abierta: no se abre otra
+	case now.Before(t.m.NoLogout): // our previous session is still open: no new one is opened
 		return d, nil, ErrOwnSession
 	}
 	t.m.Inside = now
 	t.save()
 	s, cert, err := t.login(ctx)
 	t.cert = cert
-	if err != nil { // no entró: que el siguiente arranque no crea que murió dentro
+	if err != nil { // didn't log in: so the next start doesn't think it died inside
 		t.m.Inside = time.Time{}
 		t.save()
 	}
@@ -287,7 +287,7 @@ func (t *TPLink) read(ctx context.Context, wait bool) (d reading.TplinkData, err
 	t.save()
 	if errLogout != nil {
 		if t.Log != nil {
-			t.Log.Warn("tplink: no cerró la sesión; no abre otra hasta que el aparato la caduque", "error", errLogout, "until", t.m.NoLogout)
+			t.Log.Warn("tplink: did not close the session; no new one until the device expires it", "error", errLogout, "until", t.m.NoLogout)
 		}
 	}
 	if err != nil {
@@ -307,7 +307,7 @@ func maxT(a, b time.Time) time.Time {
 	return b
 }
 
-// tomar el candado (flock) de la marca. Sin esperar: si otro lo tiene, errSaltada. Esperando: lo intenta hasta que venza ctx.
+// take the mark's lock (flock). Without waiting: if another holds it, errSkipped. Waiting: it tries until ctx expires.
 func take(ctx context.Context, rpath string, wait bool) (func(), error) {
 	f, err := os.OpenFile(rpath, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
@@ -334,9 +334,9 @@ func take(ctx context.Context, rpath string, wait bool) (func(), error) {
 	}
 }
 
-// otroEsquema: con la marca puesta, si device_config contestó bien y su certificación pide otro esquema que el de la marca:
-// entonces se intenta una vez con el nuevo. Un 404, un rechazo o un fallo no cuentan como cambio (si el aparato alterna, no se gastan
-// intentos).
+// otherSchema: with the mark set, if device_config answered fine and its certification asks for a schema other than the mark's,
+// one attempt is made with the new one. A 404, a rejection or a failure don't count as a change (if the device alternates, no attempts
+// are spent).
 func (t *TPLink) otherSchema(ctx context.Context) bool {
 	cert, said, err := (&session{t: t}).certification(ctx)
 	return err == nil && said && schema(cert) != schema(t.m.Cert)
@@ -344,7 +344,7 @@ func (t *TPLink) otherSchema(ctx context.Context) bool {
 
 func (t *TPLink) user() string { return cmp.Or(t.User, user) }
 
-// guardar la marca; si no se puede, queda en memoria.
+// save the mark; if it can't be saved, it stays in memory.
 func (t *TPLink) save() {
 	if t.Brand == "" {
 		return
@@ -354,12 +354,11 @@ func (t *TPLink) save() {
 	}
 }
 
-// huella de usuario y contraseña con la sal de antes (de «sal:huella»), o con una nueva si no hay.
-// versionEsquema: súbela si cambia cómo se entra con una misma certificación; así una contraseña marcada como mala con el esquema de
-// antes se intenta una vez con el nuevo.
+// schemaVersion: raise it if how to log in changes for the same certification; that way a password marked bad with the previous
+// schema is tried once with the new one.
 const schemaVersion = "1.18"
 
-// esquema con que se entra con esa certificación: la versión y el modo.
+// schema used to log in with that certification: the version and the mode.
 func schema(cert []string) string {
 	m, n := modeOf(cert), "1.17"
 	switch {
@@ -371,7 +370,7 @@ func schema(cert []string) string {
 	return schemaVersion + "/" + n
 }
 
-// huella de usuario, contraseña y esquema, con la sal de antes (de «sal:huella»), o con una nueva si no hay.
+// fingerprint of the user, password and schema, with the previous salt (from «salt:fingerprint»), or a new one if there is none.
 func fingerprint(before, u, pw, corner string) string {
 	out, _, _ := strings.Cut(before, ":")
 	if out == "" {
@@ -383,7 +382,7 @@ func fingerprint(before, u, pw, corner string) string {
 	return out + ":" + hex.EncodeToString(h[:])
 }
 
-// entrar: la certificación, las llaves y el login. Devuelve también la certificación que dijo el aparato.
+// login: the certification, the keys and the login. It also returns the certification the device stated.
 func (t *TPLink) login(ctx context.Context) (*session, []string, error) {
 	s := &session{t: t}
 	cert, _, err := s.certification(ctx)
@@ -395,8 +394,8 @@ func (t *TPLink) login(ctx context.Context) (*session, []string, error) {
 	return r, cert, err
 }
 
-// certificacion que dice device_config, sin sesión (no es un intento de entrar); dicha es que contestó bien. Si no la tiene (404,
-// success:false), nula y no dicha: el esquema de 1.17. Si falla de paso (red, plazo, 5xx), un error: esa vuelta no entra.
+// certification that device_config states, without a session (not a login attempt); said means it answered fine. If it has none (404,
+// success:false), nil and not said: the 1.17 schema. If it fails on the way (network, deadline, 5xx), an error: that round doesn't log in.
 func (s *session) certification(ctx context.Context) (cert []string, said bool, err error) {
 	var c struct {
 		Certification []string `json:"certification"`
@@ -409,7 +408,7 @@ func (s *session) certification(ctx context.Context) (cert []string, said bool, 
 	case errors.As(err, &st) && st == http.StatusNotFound, errors.As(err, &no):
 		return nil, false, nil
 	default:
-		return nil, false, fmt.Errorf("tplink: no dijo su certificación; se reintenta en la siguiente vuelta: %w", err)
+		return nil, false, fmt.Errorf("tplink: did not state its certification; the next round retries: %w", err)
 	}
 }
 
@@ -419,14 +418,14 @@ func (s *session) login(ctx context.Context) (*session, error) {
 		Password []string `json:"password"`
 	}
 	if err := s.clear(ctx, "/login?form=keys", &k); err != nil || len(k.Password) != 2 {
-		return nil, errors.Join(errors.New("tplink: no dio su llave"), err)
+		return nil, errors.Join(errors.New("tplink: did not give its key"), err)
 	}
 	var a struct {
 		Key []string `json:"key"`
 		Seq int      `json:"seq"`
 	}
 	if err := s.clear(ctx, "/login?form=auth", &a); err != nil || len(a.Key) != 2 {
-		return nil, errors.Join(errors.New("tplink: no dio la llave de la firma"), err)
+		return nil, errors.Join(errors.New("tplink: did not give the signing key"), err)
 	}
 	keyName, err := publishes(k.Password)
 	if err != nil {
@@ -444,26 +443,26 @@ func (s *session) login(ctx context.Context) (*session, error) {
 	var r struct {
 		Stok string `json:"stok"`
 	}
-	body := "password=" + pw + "&operation=login&confirm=false" // nunca true: expulsaría a quien esté dentro
+	body := "password=" + pw + "&operation=login&confirm=false" // never true: it would kick out whoever is logged in
 	if err := s.encrypted(ctx, "/login?form=login", body, signing, &r); err != nil {
 		var no rejection
 		var c answered
 		switch {
-		case errors.As(err, &c) && c == http.StatusForbidden: // Contraseña o protocolo; no se reintenta
+		case errors.As(err, &c) && c == http.StatusForbidden: // password or protocol; not retried
 			return nil, ErrRejection
-		case errors.As(err, &no): // cualquier otro «no» del aparato al entrar: como contraseña mala, para no llegar al bloqueo
+		case errors.As(err, &no): // any other «no» from the device on login: like a bad password, so the lockout is never reached
 			return nil, ErrPassword
 		}
 		return nil, err
 	}
 	if r.Stok == "" {
-		return nil, errors.New("tplink: entró sin stok")
+		return nil, errors.New("tplink: logged in without stok")
 	}
 	s.stok = r.Stok
 	return s, nil
 }
 
-// clientes de su lista de equipos, como los enseña su página: sin los desconectados ni los sin IP.
+// clients from its device list, as its page shows them: without the disconnected ones or those without an IP.
 func (s *session) clients(ctx context.Context) (reading.TplinkData, error) {
 	rpath := s.t.clientsPath
 	if rpath == "" {
@@ -476,16 +475,16 @@ func (s *session) clients(ctx context.Context) (reading.TplinkData, error) {
 		DeviceTag     string `json:"deviceTag"`
 		IsGuest       bool   `json:"isGuest"`
 		Online        *bool  `json:"online"`
-		DownloadSpeed any    `json:"downloadSpeed"` // bytes por segundo
+		DownloadSpeed any    `json:"downloadSpeed"` // bytes per second
 		UploadSpeed   any    `json:"uploadSpeed"`
 		TxRate        any    `json:"txrate"`     // kbps
-		OnlineTime    any    `json:"onlineTime"` // segundos
+		OnlineTime    any    `json:"onlineTime"` // seconds
 	}
 	if err := s.encrypted(ctx, rpath, "operation=loadDevice", nil, &l); err != nil {
 		return reading.TplinkData{}, err
 	}
 	d := reading.TplinkData{Clients: []reading.TplinkClient{}}
-	var forms []string // el formulario Wi-Fi de cada cliente, en su orden
+	var forms []string // each client's Wi-Fi form, in order
 	for _, x := range l {
 		mac := reading.MAC(strings.ReplaceAll(x.Mac, "-", ":"))
 		if mac == "" || x.DeviceTag == "offline" || x.Online != nil && !*x.Online || x.Ip == "" || x.Ip == "0.0.0.0" {
@@ -498,8 +497,8 @@ func (s *session) clients(ctx context.Context) (reading.TplinkData, error) {
 		if n, ok := integer(x.UploadSpeed); ok && n >= 0 {
 			c.UploadBps = new(n * 8)
 		}
-		if n, ok := integer(x.TxRate); ok && n >= 50 { // menos saldría «0.0 Mb/s»: sin dato
-			c.Mbps = new(math.Round(float64(n)/100) / 10) // kbps → Mbps con un decimal, como su página
+		if n, ok := integer(x.TxRate); ok && n >= 50 { // less would show «0.0 Mb/s»: no data
+			c.Mbps = new(math.Round(float64(n)/100) / 10) // kbps → Mbps with one decimal, like its page
 		}
 		if n, ok := integer(x.OnlineTime); ok && n > 0 {
 			c.ConnectedS = new(n)
@@ -523,14 +522,14 @@ func (s *session) clients(ctx context.Context) (reading.TplinkData, error) {
 			ask = append(ask, f)
 		}
 	}
-	ssid := s.ssids(ctx, ask) // una vez por vuelta, solo las bandas que se usan
+	ssid := s.ssids(ctx, ask) // once per round, only the bands in use
 	for i, f := range forms {
 		d.Clients[i].SSID = ssid[f]
 	}
 	return d, nil
 }
 
-// entero como lo lee su página (parseInt): un número, o una cadena que empieza con cifras (con signo). Lo demás: no hay.
+// integer as its page reads it (parseInt): a number, or a string starting with digits (signed). Anything else: none.
 func integer(v any) (int64, bool) {
 	switch x := v.(type) {
 	case float64:
@@ -554,7 +553,7 @@ func integer(v any) (int64, bool) {
 	return 0, false
 }
 
-// formWifi: el formulario de su configuración Wi-Fi para la etiqueta de un cliente; vacío si no es inalámbrico.
+// formWifi: the Wi-Fi config form for a client's tag; empty if it isn't wireless.
 func formWifi(tag string) string {
 	switch {
 	case strings.HasPrefix(tag, "2.4G"):
@@ -569,9 +568,9 @@ func formWifi(tag string) string {
 	return ""
 }
 
-// ssids de las bandas pedidas, de su configuración Wi-Fi, con lo guardado en memoria: cada banda se pide al arrancar y luego una
-// vez al día (o a la hora si falló). Esas respuestas traen la contraseña del Wi-Fi: se decodifican en una estructura que solo tiene
-// ssid y enable, y nada más se guarda; un error solo dice qué banda. Cada banda con su plazo. Apagada o que falle: sin SSID.
+// ssids of the requested bands, from its Wi-Fi config, with what is kept in memory: each band is asked for at startup and then once
+// a day (or after an hour if it failed). Those replies carry the Wi-Fi password: they are decoded into a struct that only has
+// ssid and enable, and nothing else is kept; an error only says which band. Each band has its own deadline. Off or failing: no SSID.
 func (s *session) ssids(ctx context.Context, forms []string) map[string]string {
 	t, now := s.t, s.t.Now()
 	if t.ssid == nil {
@@ -595,14 +594,14 @@ func (s *session) ssids(ctx context.Context, forms []string) map[string]string {
 			x.ssid = reading.FromDevice(w.Ssid)
 		}
 		if err != nil && t.Log != nil {
-			t.Log.Debug("tplink: sin el SSID de una banda", "band", f) // sin el error: puede traer lo que dijo el aparato
+			t.Log.Debug("tplink: no SSID for a band", "band", f) // without the error: it may carry what the device said
 		}
 		t.ssid[f], r[f] = x, x.ssid
 	}
 	return r
 }
 
-// claro: una petición sin cifrar (las dos llaves de antes de entrar).
+// clear: an unencrypted request (the two keys before login).
 func (s *session) clear(ctx context.Context, rpath string, destination any) error {
 	r, err := s.post(ctx, rpath, "operation=read")
 	if err != nil {
@@ -612,7 +611,7 @@ func (s *session) clear(ctx context.Context, rpath string, destination any) erro
 		Data json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(r, &x); err != nil {
-		return errors.New("tplink: respuesta que no se entiende")
+		return errors.New("tplink: reply that can't be understood")
 	}
 	if err := code(r); err != nil {
 		return err
@@ -620,7 +619,7 @@ func (s *session) clear(ctx context.Context, rpath string, destination any) erro
 	return json.Unmarshal(x.Data, destination)
 }
 
-// cifrado: el cuerpo en AES y firmado; con firma (el login) la firma va con RSA y lleva la llave AES. La respuesta, descifrada.
+// encrypted: the body in AES and signed; with signing (the login) the signature goes with RSA and carries the AES key. The reply, decrypted.
 func (s *session) encrypted(ctx context.Context, rpath, body string, signing *key, destination any) error {
 	r, err := s.ask(ctx, rpath, body, signing != nil, signing)
 	if err != nil {
@@ -630,7 +629,7 @@ func (s *session) encrypted(ctx context.Context, rpath, body string, signing *ke
 		Data json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(r, &x); err != nil {
-		return errors.New("tplink: respuesta que no se entiende")
+		return errors.New("tplink: reply that can't be understood")
 	}
 	if destination == nil {
 		return nil
@@ -638,7 +637,7 @@ func (s *session) encrypted(ctx context.Context, rpath, body string, signing *ke
 	return json.Unmarshal(x.Data, destination)
 }
 
-// pedir: cifra, firma, manda y descifra. Devuelve el JSON descifrado; un errorCode es un error.
+// ask: encrypts, signs, sends and decrypts. It returns the decrypted JSON; an errorCode is an error.
 func (s *session) ask(ctx context.Context, rpath, body string, withKey bool, signing ...*key) ([]byte, error) {
 	data, err := s.encryptAES([]byte(body))
 	if err != nil {
@@ -667,15 +666,15 @@ func (s *session) ask(ctx context.Context, rpath, body string, withKey bool, sig
 	var x struct {
 		Data string `json:"data"`
 	}
-	if err := code(r); err != nil { // uno sin cifrar (p. ej. la sesión ya no vale)
+	if err := code(r); err != nil { // an unencrypted one (e.g. the session is no longer valid)
 		return nil, err
 	}
 	if json.Unmarshal(r, &x) != nil || x.Data == "" {
-		return nil, errors.New("tplink: respuesta que no se entiende")
+		return nil, errors.New("tplink: reply that can't be understood")
 	}
 	clear, err := s.decryptAES(x.Data)
 	if err != nil {
-		return nil, errors.New("tplink: respuesta que no se descifra")
+		return nil, errors.New("tplink: reply that can't be decrypted")
 	}
 	return clear, code(clear)
 }
@@ -701,12 +700,12 @@ func (s *session) post(ctx context.Context, rpath, body string) ([]byte, error) 
 	s.cookies = append(s.cookies, r.Cookies()...)
 	d, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
 	if err != nil || len(d) > maxBody {
-		return nil, errors.New("tplink: respuesta de más")
+		return nil, errors.New("tplink: reply too large")
 	}
 	return d, nil
 }
 
-// codigo: el error que dice el aparato, con cualquiera de sus nombres.
+// code: the error the device states, under any of its names.
 func code(d []byte) error {
 	var x map[string]any
 	if json.Unmarshal(d, &x) != nil {
@@ -719,7 +718,7 @@ func code(d []byte) error {
 			continue
 		case c == "user conflict":
 			return ErrBusy
-		case c == "exceeded max attempts" || c == "00000089" || c == "multiple login": // Varios a la vez, el aparato se cierra 2 h
+		case c == "exceeded max attempts" || c == "00000089" || c == "multiple login": // several at once: the device locks for 2 h
 			return ErrBlocked
 		case c == "login failed":
 			return ErrPassword
@@ -727,12 +726,12 @@ func code(d []byte) error {
 		return rejection(fmt.Sprintf("%.40s", c))
 	}
 	if ok, there := x["success"].(bool); there && !ok {
-		return rejection("no lo hizo")
+		return rejection("it did not do it")
 	}
 	return nil
 }
 
-// digitos: 16 cifras decimales al azar, como su página arma la llave y el iv de AES.
+// digits: 16 random decimal digits, the way its page builds the AES key and iv.
 func digits() string {
 	var b strings.Builder
 	for range 16 {
@@ -770,23 +769,23 @@ func (s *session) decryptAES(d string) ([]byte, error) {
 	return c[:len(c)-n], nil
 }
 
-// llave RSA pública como la da su página: módulo y exponente en hex.
+// key is a public RSA key as its page gives it: modulus and exponent in hex.
 type key struct{ n, e *big.Int }
 
 func publishes(x []string) (*key, error) {
 	n, ok1 := new(big.Int).SetString(x[0], 16)
 	e, ok2 := new(big.Int).SetString(x[1], 16)
 	if !ok1 || !ok2 || n.BitLen() < 256 || n.BitLen() > 4096 || e.Sign() <= 0 {
-		return nil, errors.New("tplink: llave que no se entiende")
+		return nil, errors.New("tplink: key that can't be understood")
 	}
 	return &key{n, e}, nil
 }
 
-// cifrarRSA: PKCS#1 v1.5 a mano (crypto/rsa no acepta llaves de 512 bits, que son las del aparato), en hex.
+// encryptRSA: PKCS#1 v1.5 by hand (crypto/rsa doesn't accept 512-bit keys, which are the device's), in hex.
 func encryptRSA(k *key, m string) (string, error) {
 	size := (k.n.BitLen() + 7) / 8
 	if len(m) > size-11 {
-		return "", errors.New("tplink: trozo de más para su llave")
+		return "", errors.New("tplink: chunk too long for its key")
 	}
 	b := make([]byte, size)
 	b[1] = 2

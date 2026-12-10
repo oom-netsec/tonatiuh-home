@@ -13,17 +13,17 @@ func TestSourceAndKeyOfEverySwitch(t *testing.T) {
 	}
 	for _, f := range []string{"ewc", "sw-", "sw-Sotano", "sw-switch", "sw-ewc", "sw-a b", "switch2"} {
 		if _, ok := SwitchKey(f); ok {
-			t.Error("no es de un switch:", f)
+			t.Error("not a switch's:", f)
 		}
 	}
 	for _, c := range []string{"sotano", "s", "sw-2", "a23456789012345678901234"} {
 		if !OtherSwitchKey(c) {
-			t.Error("válida:", c)
+			t.Error("valid:", c)
 		}
 	}
 	for _, c := range []string{"switch", "ewc", "", "2a", "Sotano", "a_b", "a234567890123456789012345", "a b"} {
 		if OtherSwitchKey(c) {
-			t.Error("no válida:", c)
+			t.Error("not valid:", c)
 		}
 	}
 }

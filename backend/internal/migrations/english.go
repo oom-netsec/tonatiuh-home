@@ -65,6 +65,7 @@ func seriesEnglish(ctx context.Context, tx db.Querier) error {
 		{"port_state", "port", "state", value},
 		{"port_state", "port", "poe", value},
 		{"imports", "fingerprint", "what", value},
+		{"seen", "mac", "location", seenLocation},
 	} {
 		if err := rewrite(ctx, tx, c.table, c.key, c.column, c.f); err != nil {
 			return err
@@ -103,6 +104,17 @@ func renameKeys(ctx context.Context, tx db.Querier, table string) error {
 		}
 	}
 	return nil
+}
+
+// seenLocation: where a device was seen, as 0.3 stored it; «AP <name>» and «switch <port>» stay (the prefixes are English already).
+func seenLocation(s string) (string, error) {
+	switch s {
+	case "vía TP-Link":
+		return "via the TP-Link", nil
+	case "en la red":
+		return "on the network", nil
+	}
+	return s, nil
 }
 
 func value(s string) (string, error)  { return compat.Value(s), nil }

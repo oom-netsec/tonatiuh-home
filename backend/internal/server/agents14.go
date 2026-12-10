@@ -9,21 +9,21 @@ import (
 	"tonatiuh/backend/internal/inventory"
 )
 
-// PuertoAgentes: el del broker con TLS, por donde entran los agentes.
+// AgentsPort: the broker's TLS port, where the agents come in.
 const AgentsPort = 8883
 
-// equipoVigente: el que existe y no está retirado.
+// currentDevice: one that exists and is not retired.
 func (s *Server) currentDevice(id string) error {
 	if e := s.Inventory.Snapshot().Device(id); e == nil || e.Stage == inventory.Retired {
-		return fault.NotFound("Ese equipo no existe").T("error.device.not_found")
+		return fault.NotFound("That device doesn't exist").T("error.device.not_found")
 	}
 	return nil
 }
 
-// equipoExiste: también retirado (su credencial se puede ver y revocar).
+// existsDevice: retired ones too (their credential can be seen and revoked).
 func (s *Server) existsDevice(id string) error {
 	if s.Inventory.Snapshot().Device(id) == nil {
-		return fault.NotFound("Ese equipo no existe").T("error.device.not_found")
+		return fault.NotFound("That device doesn't exist").T("error.device.not_found")
 	}
 	return nil
 }
@@ -46,12 +46,12 @@ func (s *Server) Agent(_ context.Context, q api.AgentRequestObject) (api.AgentRe
 	a, ok := s.Agents.From(q.Device)
 	if !ok {
 		if a, ok = s.Agents.Revoked(q.Device); !ok {
-			return nil, fault.NotFound("Este equipo no tiene agente").T("error.agent.none")
+			return nil, fault.NotFound("This device has no agent").T("error.agent.none")
 		}
 	}
 	r := api.Agent200JSONResponse{User: a.User, Topic: a.Topic, Created: a.Created, Rotated: a.Rotated, Revoked: a.Revoked, Broker: s.broker()}
 	since, applied := s.Agents.Applied(q.Device)
-	if d, there := s.LiveHub.Snapshot().Agents[q.Device]; there && applied && !d.Read.Before(since) { // lo de antes del acuse puede ser del revocado
+	if d, there := s.LiveHub.Snapshot().Agents[q.Device]; there && applied && !d.Read.Before(since) { // what came before the acknowledgment may be from the revoked one
 		r.Last, r.Dropped = notZero(d.Read), d.Dropped
 	}
 	return r, nil
@@ -66,7 +66,7 @@ func (s *Server) CreateAgent(ctx context.Context, q api.CreateAgentRequestObject
 	if err != nil {
 		return nil, err
 	}
-	s.LiveHub.ForgetAgent(q.Device) // lo del agente anterior no es de esta alta
+	s.LiveHub.ForgetAgent(q.Device) // the previous agent's data does not belong to this enrollment
 	return api.CreateAgent201JSONResponse(s.newAgent(a, c)), nil
 }
 

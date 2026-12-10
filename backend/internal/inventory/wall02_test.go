@@ -16,23 +16,23 @@ func floorsList(f *Snapshot) string {
 	return strings.Join(l, " ")
 }
 
-// 0.2, Pared desde cero: un piso vacío con nombre, orden y medidas; se edita, se reordena y se quita (sus equipos se quedan sin lugar).
+// 0.2, Wall from scratch: an empty floor with a name, order and measurements; it is edited, reordered and removed (its devices lose their location).
 func TestFloorsSinceZero(t *testing.T) {
 	v, bit, _ := open(t)
-	e := create(t, v, "Cámara", 1) // en pb
+	e := create(t, v, "Cámara", 1) // on pb
 	p, err := v.CreateFloor(ctx, yo, NewFloor{Title: "Planta alta", WidthCm: 800, BackgroundCm: 1000})
 	if err != nil || p.ID == "" || p.ID == "pb" || *p.WidthCm != 800 || *p.BackgroundCm != 1000 || len(p.Rooms) != 0 {
 		t.Fatal(p, err)
 	}
 	if floorsList(v.Snapshot()) != "pb:Planta baja "+p.ID+":Planta alta" {
-		t.Fatal("al final si no se dice el orden:", floorsList(v.Snapshot()))
+		t.Fatal("at the end if no order is given:", floorsList(v.Snapshot()))
 	}
 	zero := 0
 	if _, err := v.EditFloor(ctx, yo, p.ID, NewFloor{Title: "Arriba", Order: &zero, WidthCm: 900, BackgroundCm: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	if floorsList(v.Snapshot()) != p.ID+":Arriba pb:Planta baja" {
-		t.Fatal("los demás se recorren:", floorsList(v.Snapshot()))
+		t.Fatal("the others shift:", floorsList(v.Snapshot()))
 	}
 	if _, err := v.EditFloor(ctx, yo, "no-hay", NewFloor{Title: "x", WidthCm: 100, BackgroundCm: 100}); fault.From(err) == nil || fault.From(err).HTTP != 404 {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestFloorsSinceZero(t *testing.T) {
 		t.Fatal(err)
 	}
 	if floorsList(v.Snapshot()) != p.ID+":Arriba" || v.Snapshot().Device(e.ID).Location != nil {
-		t.Fatal("se quitó, y su equipo se quedó sin lugar", floorsList(v.Snapshot()), v.Snapshot().Device(e.ID).Location)
+		t.Fatal("removed, and its device lost its location", floorsList(v.Snapshot()), v.Snapshot().Device(e.ID).Location)
 	}
 	for range 7 {
 		if _, err := v.CreateFloor(ctx, yo, NewFloor{Title: "other", WidthCm: 100, BackgroundCm: 100}); err != nil {
@@ -49,16 +49,16 @@ func TestFloorsSinceZero(t *testing.T) {
 		}
 	}
 	if _, err := v.CreateFloor(ctx, yo, NewFloor{Title: "noveno", WidthCm: 100, BackgroundCm: 100}); fault.From(err) == nil || fault.From(err).HTTP != 409 {
-		t.Fatal("a lo más 8", err)
+		t.Fatal("at most 8", err)
 	}
 	var trace strings.Builder
 	bit.Export(ctx, &trace)
-	if !strings.Contains(trace.String(), "inventario: piso") {
-		t.Fatal("queda en la bitácora", trace.String())
+	if !strings.Contains(trace.String(), "inventory: floor") {
+		t.Fatal("it stays in the audit log", trace.String())
 	}
 }
 
-// Importar los pisos: reemplaza la geometría, conserva el fondo de los que siguen y deja sin lugar a los equipos de los que se van.
+// Importing the floors: replaces the geometry, keeps the background of the ones that remain and leaves the devices of the ones that go without a location.
 func TestImportFloors(t *testing.T) {
 	v, _, _ := open(t)
 	e := create(t, v, "Cámara", 1)
@@ -71,13 +71,13 @@ func TestImportFloors(t *testing.T) {
 	}
 	f := v.Snapshot()
 	if len(f.Floors) != 2 || f.Floors[0].Background == nil || f.Floors[0].Background.Bytes != 10 || len(f.Floors[0].Rooms) != 1 || f.Device(e.ID).Location == nil {
-		t.Fatal("pb sigue con su fondo y su equipo", f.Floors)
+		t.Fatal("pb keeps its background and its device", f.Floors)
 	}
 	if err := v.ImportFloors(ctx, yo, []Floor{{ID: "p1", Title: "Planta alta", HeightCm: 260}}); err != nil {
 		t.Fatal(err)
 	}
 	if f := v.Snapshot(); len(f.Floors) != 1 || f.Device(e.ID).Location != nil {
-		t.Fatal("pb se fue: su equipo se queda sin lugar", f.Floors)
+		t.Fatal("pb went away: its device loses its location", f.Floors)
 	}
 	for _, bad := range [][]Floor{{{ID: "P B", Title: "x"}}, {{ID: "a", Title: ""}}, {{ID: "a", Title: "x"}, {ID: "a", Title: "y"}}} {
 		if err := v.ImportFloors(ctx, yo, bad); fault.From(err) == nil || fault.From(err).HTTP != 400 {
@@ -85,6 +85,6 @@ func TestImportFloors(t *testing.T) {
 		}
 	}
 	if err := v.RemoveBackground(ctx, yo, "p1"); fault.From(err) == nil || fault.From(err).HTTP != 404 {
-		t.Fatal("sin fondo que quitar", err)
+		t.Fatal("no background to remove", err)
 	}
 }

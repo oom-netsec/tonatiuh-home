@@ -44,7 +44,8 @@ func TestSettingKey(t *testing.T) {
 		"red": "network", "acerca desde": "about since", "version desde": "version since", "ficha 0197": "profile 0197",
 		"programada 0197": "scheduled_change 0197", "pared panel Sala": "wall panel Sala", "paneles admin": "panels admin",
 		"silencio switch S11": "silence switch S11", "agente 0197": "agent 0197", "bloqueo 0197": "block 0197", "plan Gi0/9": "plan Gi0/9",
-		"version 0197": "version 0197", "network": "network",
+		"version 0197": "version 0197", "network": "network", "respaldo_fallas switch": "backup_failures switch",
+		"respaldo previo switch/a.cfg": "backup previous switch/a.cfg", "importado abc": "imported abc",
 	} {
 		if got := SettingKey(in); got != out {
 			t.Errorf("SettingKey(%s) = %s, want %s", in, got, out)

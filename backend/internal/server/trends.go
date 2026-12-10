@@ -22,7 +22,7 @@ func (s *Server) Trends(ctx context.Context, _ api.TrendsRequestObject) (api.Tre
 		var done []reports.DoneIn
 		for _, a := range as {
 			if a.Action == "cable_test" {
-				if strings.HasPrefix(a.After, "par ") {
+				if strings.HasPrefix(a.After, "pair ") || strings.HasPrefix(a.After, "par ") { // "par " is what 0.3 stored
 					tests = append(tests, reports.Test{Port: a.Port, Text: a.After, When: a.End})
 				}
 			} else if a.Port != "" {

@@ -1,9 +1,9 @@
-// descubridor: el único contenedor en la red del host (network_mode: host, sin capacidades extra, sistema de solo lectura): lee la tabla
-// ARP del kernel y manda datagramas comunes, nada en crudo. Ve la red de la casa
-// sin switch ni controlador (ARP, mDNS, SSDP y WS-Discovery) y la entrega al recolector por un socket Unix. Solo mira; nunca escribe en
-// un aparato. Si el host no tiene avahi, anuncia tonatiuh.local por mDNS.
+// discovery: the only container on the host network (network_mode: host, no extra capabilities, read-only filesystem): it reads the
+// kernel's ARP table and sends ordinary datagrams, nothing raw. It sees the house network
+// without a switch or a controller (ARP, mDNS, SSDP and WS-Discovery) and hands it to the collector over a Unix socket. It only looks; it
+// never writes to a device. If the host has no avahi, it announces tonatiuh.local over mDNS.
 //
-//	descubridor -config /etc/tonatiuh/descubridor.json
+//	discovery -config /etc/tonatiuh/discovery.json
 package main
 
 import (
@@ -28,10 +28,10 @@ import (
 )
 
 type config struct {
-	Socket   string `json:"socket"`    // /run/descubridor/descubridor.sock; lo lee el recolector
-	WSD      string `json:"wsd"`       // carpeta compartida con el recolector: wsd.json y el pedido «pedir»
-	Announce string `json:"announce"`  // «tonatiuh.local» si el host no tiene avahi (lo decide el instalador); vacío, no se anuncia
-	EveryS   int    `json:"intervalS"` // cada cuánto una vuelta; 0, 60
+	Socket   string `json:"socket"`    // /run/discovery/discovery.sock; the collector reads it
+	WSD      string `json:"wsd"`       // folder shared with the collector: wsd.json and the «request» file
+	Announce string `json:"announce"`  // «tonatiuh.local» if the host has no avahi (the installer decides); empty, nothing is announced
+	EveryS   int    `json:"intervalS"` // how often a round runs; 0, 60
 }
 
 var (
@@ -45,7 +45,7 @@ func main() {
 	rpath := flag.String("config", "/etc/tonatiuh/discovery.json", "configuration")
 	flag.Parse()
 	if err := run(*rpath, log); err != nil {
-		log.Error("el descubridor terminó", "error", err)
+		log.Error("discovery stopped", "error", err)
 		os.Exit(1)
 	}
 }
@@ -56,7 +56,7 @@ func run(rpath string, log *slog.Logger) error {
 		return err
 	}
 	if c.Socket == "" {
-		return errors.New("configuración incompleta: socket es obligatorio")
+		return errors.New("incomplete configuration: socket is required")
 	}
 	every := time.Duration(max(c.EveryS, 60)) * time.Second
 	ctx, end := bootstrap.Context()
@@ -80,7 +80,7 @@ func run(rpath string, log *slog.Logger) error {
 		last := time.Time{}
 		wg.Go(func() {
 			bootstrap.Every(ctx, log, "ws-discovery", time.Second, func(ctx context.Context) error {
-				if time.Since(last) >= 5*time.Minute { // cada 5 min, además de cuando alguien lo pide
+				if time.Since(last) >= 5*time.Minute { // every 5 min, besides whenever someone asks
 					os.WriteFile(filepath.Join(c.WSD, wsd.Request), nil, 0o660)
 					last = time.Now()
 				}
@@ -102,12 +102,12 @@ func run(rpath string, log *slog.Logger) error {
 	return err
 }
 
-// estado: la última vuelta.
+// state: the last round.
 type state struct {
 	mu      sync.Mutex
 	l       []discover.Device
-	network netip.Prefix // la subred real de la ruta por defecto
-	gateway netip.Addr   // su puerta de enlace
+	network netip.Prefix // the real subnet of the default route
+	gateway netip.Addr   // its gateway
 }
 
 func (e *state) set(l []discover.Device, network netip.Prefix, gateway netip.Addr) {
@@ -116,7 +116,7 @@ func (e *state) set(l []discover.Device, network netip.Prefix, gateway netip.Add
 	e.mu.Unlock()
 }
 
-// ServeHTTP: GET /observados, lo último que se vio.
+// ServeHTTP: GET /observed, the last thing seen.
 func (e *state) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/observed" {
 		http.NotFound(w, r)
@@ -142,7 +142,7 @@ func (e *state) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(x)
 }
 
-// escuchar en el socket, 0660: lo lee el recolector por su grupo.
+// listen on the socket, 0660: the collector reads it through its group.
 func listen(rpath string) (net.Listener, error) {
 	_ = os.Remove(rpath)
 	l, err := net.Listen("unix", rpath)
@@ -152,7 +152,7 @@ func listen(rpath string) (net.Listener, error) {
 	return l, os.Chmod(rpath, 0o660)
 }
 
-// subred de la casa: lo que se barre, la subred real y la IP propia en ella.
+// subnet of the house: what is swept, the real subnet and our own IP in it.
 func subnet() (sweep, real netip.Prefix, own netip.Addr, err error) {
 	f, err := os.Open("/proc/net/route")
 	if err != nil {
@@ -180,17 +180,17 @@ func subnet() (sweep, real netip.Prefix, own netip.Addr, err error) {
 			return sweep, real, x.Network.Addr(), nil
 		}
 	}
-	return sweep, real, own, errors.New("sin IP propia en la subred")
+	return sweep, real, own, errors.New("no own IP in the subnet")
 }
 
-// vuelta: barrer (un datagrama a cada dirección hace que el kernel pregunte por ARP), preguntar por mDNS y SSDP, y leer la tabla ARP.
+// round: sweep (a datagram to each address makes the kernel ask over ARP), ask over mDNS and SSDP, and read the ARP table.
 func round(ctx context.Context) ([]discover.Device, netip.Prefix, error) {
 	p, real, own, err := subnet()
 	if err != nil {
 		return nil, real, err
 	}
 	for _, a := range discover.Addresses(p, real, own) {
-		if c, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(a, 9))); err == nil { // discard: nadie contesta
+		if c, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(a, 9))); err == nil { // discard: nobody answers
 			_, _ = c.Write([]byte{0})
 			c.Close()
 		}
@@ -200,7 +200,7 @@ func round(ctx context.Context) ([]discover.Device, netip.Prefix, error) {
 	}
 	names := map[string]string{}
 	ask(ctx, mdns, discover.Question(), func(b []byte, de netip.Addr) { discover.MDNSNames(b, de, names) })
-	ask(ctx, ssdp, discover.MSearch, func([]byte, netip.Addr) {}) // quien contesta queda en la tabla ARP
+	ask(ctx, ssdp, discover.MSearch, func([]byte, netip.Addr) {}) // whoever answers ends up in the ARP table
 	f, err := os.Open("/proc/net/arp")
 	if err != nil {
 		return nil, real, err
@@ -216,7 +216,7 @@ func round(ctx context.Context) ([]discover.Device, netip.Prefix, error) {
 	return r, real, nil
 }
 
-// preguntar por multicast y oír 2 s las respuestas que lleguen a este puerto.
+// ask over multicast and listen 2 s for the answers that reach this port.
 func ask(ctx context.Context, a netip.AddrPort, m []byte, listen func([]byte, netip.Addr)) {
 	c, err := net.ListenUDP("udp4", nil)
 	if err != nil {
@@ -241,7 +241,7 @@ func ask(ctx context.Context, a netip.AddrPort, m []byte, listen func([]byte, ne
 	}
 }
 
-// preguntarWSD en la subred de la casa.
+// askWSD on the house subnet.
 func askWSD(ctx context.Context) (wsd.Result, error) {
 	_, real, _, err := subnet()
 	if err != nil {
@@ -250,7 +250,7 @@ func askWSD(ctx context.Context) (wsd.Result, error) {
 	return wsd.Ask(ctx, wsd.Options{LAN: []netip.Prefix{real}})
 }
 
-// atenderPedido: si el recolector dejó «pedir», se pregunta y se deja wsd.json (lo que lee /camaras/descubiertas).
+// serveRequest: if the collector left «request», ask and leave wsd.json (what /cameras/discovered reads).
 func serveRequest(ctx context.Context, folder string, ask func(context.Context) (wsd.Result, error)) error {
 	req := filepath.Join(folder, wsd.Request)
 	if _, err := os.Stat(req); err != nil {
@@ -263,7 +263,7 @@ func serveRequest(ctx context.Context, folder string, ask func(context.Context) 
 	return errors.Join(wsd.Write(folder, r), os.Remove(req))
 }
 
-// anunciar el nombre por mDNS: contesta a quien pregunte por él con la IP propia en la red de la casa.
+// announce the name over mDNS: answer whoever asks for it with our own IP on the house network.
 func announce(ctx context.Context, name string) error {
 	c, err := net.ListenMulticastUDP("udp4", nil, net.UDPAddrFromAddrPort(mdns))
 	if err != nil {
@@ -283,7 +283,7 @@ func announce(ctx context.Context, name string) error {
 	}
 }
 
-// puerta de enlace de la ruta por defecto; sin ella, la vacía.
+// gateway of the default route; without one, the zero address.
 func gateway() netip.Addr {
 	f, err := os.Open("/proc/net/route")
 	if err != nil {

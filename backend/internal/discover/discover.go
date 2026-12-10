@@ -1,5 +1,5 @@
-// Package descubre ve la red de la casa sin switch ni controlador: ARP (lo que el kernel ya sabe más un barrido de la subred de la ruta por
-// defecto), nombres por mDNS y quién contesta SSDP. Solo mira: nunca escribe en un aparato. Lo usa el contenedor descubridor.
+// Package discover sees the house network without a switch or a controller: ARP (what the kernel already knows plus a sweep of the
+// default route's subnet), names over mDNS and who answers SSDP. It only looks: it never writes to a device. The discovery container uses it.
 package discover
 
 import (
@@ -16,23 +16,23 @@ import (
 )
 
 const (
-	bitsLimit = 22 // a lo más 1024 direcciones: una /16 se acota a las de alrededor de la propia IP
+	bitsLimit = 22 // at most 1024 addresses: a /16 is narrowed to the ones around our own IP
 )
 
-// Interfaz de red: su nombre y su dirección con su máscara.
+// Interface is a network interface: its name and its address with its mask.
 type Interface struct {
 	Name    string
-	Network netip.Prefix // la IP propia con su máscara (192.0.2.10/24)
+	Network netip.Prefix // our own IP with its mask (192.0.2.10/24)
 }
 
-// Equipo visto: IP, MAC y, si se sabe, el nombre que se dio a sí mismo.
+// Device is a device seen: IP, MAC and, if known, the name it gave itself.
 type Device struct {
 	IP   string `json:"ip"`
 	MAC  string `json:"mac"`
 	Name string `json:"name,omitempty"`
 }
 
-// Ignorada: las interfaces de los contenedores y de las VPN, que no son la red de la casa.
+// Ignored reports container and VPN interfaces, which are not the house network.
 func Ignored(name string) bool {
 	for _, p := range []string{"docker", "podman", "br-", "veth", "cni", "virbr", "wg", "tun", "tap", "tailscale", "zt"} {
 		if strings.HasPrefix(name, p) {
@@ -42,8 +42,8 @@ func Ignored(name string) bool {
 	return name == "lo"
 }
 
-// Subred que se barre: la de la interfaz de la ruta por defecto de menor métrica (/proc/net/route), acotada a 1024 direcciones
-// alrededor de la propia; y la subred real, para saber cuáles son su red y su difusión.
+// Subnet is the subnet to sweep: that of the default route's interface with the lowest metric (/proc/net/route), narrowed to 1024
+// addresses around our own; and the real subnet, to know its network and broadcast addresses.
 func Subnet(routes io.Reader, ifaces []Interface) (sweep, real netip.Prefix, err error) {
 	s := bufio.NewScanner(routes)
 	name, metric := "", uint64(1<<63)
@@ -57,7 +57,7 @@ func Subnet(routes io.Reader, ifaces []Interface) (sweep, real netip.Prefix, err
 		}
 	}
 	if name == "" {
-		return sweep, real, errors.New("no hay ruta por defecto por una interfaz de la casa")
+		return sweep, real, errors.New("no default route through a house interface")
 	}
 	for _, i := range ifaces {
 		if i.Name != name || !i.Network.Addr().Is4() {
@@ -66,10 +66,10 @@ func Subnet(routes io.Reader, ifaces []Interface) (sweep, real netip.Prefix, err
 		real = i.Network.Masked()
 		return netip.PrefixFrom(i.Network.Addr(), max(i.Network.Bits(), bitsLimit)).Masked(), real, nil
 	}
-	return sweep, real, errors.New(name + " no tiene dirección IPv4")
+	return sweep, real, errors.New(name + " has no IPv4 address")
 }
 
-// Puerta de enlace de la ruta por defecto de menor métrica por una interfaz de la casa (/proc/net/route, en hexadecimal al revés).
+// Gateway of the lowest-metric default route through a house interface (/proc/net/route, hexadecimal, byte-reversed).
 func Gateway(routes io.Reader) (netip.Addr, bool) {
 	s := bufio.NewScanner(routes)
 	var r netip.Addr
@@ -89,8 +89,8 @@ func Gateway(routes io.Reader) (netip.Addr, bool) {
 	return r, r.IsValid() && !r.IsUnspecified()
 }
 
-// Direcciones que se tocan de barrer: sin la propia ni la de red y la de difusión de la subred real (una /22 recortada de una /16 no
-// tiene ni una ni otra en sus extremos).
+// Addresses to sweep: without our own, nor the real subnet's network and broadcast addresses (a /22 cut out of a /16 has neither
+// at its ends).
 func Addresses(sweep, real netip.Prefix, own netip.Addr) []netip.Addr {
 	network := real.Masked().Addr()
 	a := network.As4()
@@ -105,11 +105,11 @@ func Addresses(sweep, real netip.Prefix, own netip.Addr) []netip.Addr {
 	return r
 }
 
-// LeerARP de /proc/net/arp: solo las completas (flags 0x2), con MAC, y de interfaces de la casa.
+// ReadARP reads /proc/net/arp: only complete entries (flags 0x2), with a MAC, on house interfaces.
 func ReadARP(r io.Reader) []Device {
 	var l []Device
 	s := bufio.NewScanner(r)
-	s.Scan() // encabezado
+	s.Scan() // header
 	for s.Scan() {
 		f := strings.Fields(s.Text())
 		if len(f) < 6 || Ignored(f[5]) {
@@ -127,18 +127,18 @@ func ReadARP(r io.Reader) []Device {
 	return l
 }
 
-// maxRegistros read from one mDNS packet; the rest is ignored.
+// maxRecords read from one mDNS packet; the rest is ignored.
 const maxRecords = 64
 
-// NombresMDNS de una respuesta mDNS: IP → nombre. Gana el de la instancia (lo que el aparato dice de sí, «Equipo 1»); si no, el host sin .local.
-// Only the sender's own address gets a name (origen): a device can't name another one. A record that can't be read drops the whole
+// MDNSNames reads an mDNS answer: IP → name. The instance name wins (what the device says about itself, «Equipo 1»); otherwise the host without .local.
+// Only the sender's own address gets a name (origin): a device can't name another one. A record that can't be read drops the whole
 // packet (it used to loop forever). Returns how many records were read.
 func MDNSNames(m []byte, origin netip.Addr, r map[string]string) (readItems int) {
 	var p dnsmessage.Parser
 	if _, err := p.Start(m); err != nil || p.SkipAllQuestions() != nil {
 		return 0
 	}
-	host, instance := map[string]string{}, map[string]string{} // host → IP; host → instancia
+	host, instance := map[string]string{}, map[string]string{} // host → IP; host → instance
 	for ; readItems < maxRecords; readItems++ {
 		h, err := p.AnswerHeader()
 		if errors.Is(err, dnsmessage.ErrSectionDone) {
@@ -149,7 +149,7 @@ func MDNSNames(m []byte, origin netip.Addr, r map[string]string) (readItems int)
 		}
 	}
 	if readItems < maxRecords && p.SkipAllAuthorities() == nil {
-		for ; readItems < maxRecords; readItems++ { // las adicionales traen lo mismo
+		for ; readItems < maxRecords; readItems++ { // the additional section carries the same
 			h, err := p.AdditionalHeader()
 			if errors.Is(err, dnsmessage.ErrSectionDone) {
 				break
@@ -174,7 +174,7 @@ func MDNSNames(m []byte, origin netip.Addr, r map[string]string) (readItems int)
 	return readItems
 }
 
-// leerRegistro: an error means the parser can't move on; the caller drops the packet.
+// readLogging: an error means the parser can't move on; the caller drops the packet.
 func readLogging(p *dnsmessage.Parser, h dnsmessage.ResourceHeader, host, instance map[string]string, additional bool) error {
 	switch h.Type {
 	case dnsmessage.TypeA:
@@ -201,7 +201,7 @@ func readLogging(p *dnsmessage.Parser, h dnsmessage.ResourceHeader, host, instan
 	return nil
 }
 
-// limpio: un nombre de instancia sin escapes ni caracteres de control, a lo más 60.
+// clean: an instance name without escapes or control characters, at most 60.
 func clean(s string) string {
 	s = strings.ReplaceAll(s, `\032`, " ")
 	s = strings.Map(func(r rune) rune {
@@ -213,18 +213,18 @@ func clean(s string) string {
 	return string([]rune(s)[:min(60, len([]rune(s)))])
 }
 
-// Pregunta mDNS por los servicios que suelen nombrar a un aparato.
+// Question is an mDNS query for the services that usually name a device.
 func Question() []byte {
 	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{})
 	_ = b.StartQuestions()
 	for _, s := range []string{"_device-info._tcp.local.", "_workstation._tcp.local.", "_airplay._tcp.local.", "_googlecast._tcp.local.", "_ipp._tcp.local.", "_hap._tcp.local.", "_http._tcp.local."} {
-		_ = b.Question(dnsmessage.Question{Name: dnsmessage.MustNewName(s), Type: dnsmessage.TypePTR, Class: dnsmessage.ClassINET | 0x8000}) // QU: que contesten al puerto de quien pregunta
+		_ = b.Question(dnsmessage.Question{Name: dnsmessage.MustNewName(s), Type: dnsmessage.TypePTR, Class: dnsmessage.ClassINET | 0x8000}) // QU: answer to the asker's port
 	}
 	m, _ := b.Finish()
 	return m
 }
 
-// Responder a una pregunta mDNS por nombre (tonatiuh.local) con la IP propia. Solo si preguntan por ese nombre y tipo A.
+// Respond answers an mDNS question for our name (tonatiuh.local) with our own IP. Only if they ask for that name and type A.
 func Respond(asks []byte, name string, ip netip.Addr) ([]byte, bool) {
 	var p dnsmessage.Parser
 	h, err := p.Start(asks)
@@ -248,7 +248,7 @@ func Respond(asks []byte, name string, ip netip.Addr) ([]byte, bool) {
 	return m, err == nil
 }
 
-// Contestador answers mDNS questions for our name, without working for every packet on the LAN: it parses first, caches its
+// Responder answers mDNS questions for our name, without working for every packet on the LAN: it parses first, caches its
 // address a minute and answers at most once a second (RFC 6762 §6).
 type Responder struct {
 	Name string
@@ -259,7 +259,7 @@ type Responder struct {
 	ip         netip.Addr
 }
 
-// Contestar a packet: the answer, if it is a question for us and it's time.
+// Answer a packet: the answer, if it is a question for us and it's time.
 func (c *Responder) Answer(asks []byte) ([]byte, bool) {
 	if !questionBy(asks, c.Name) {
 		return nil, false
@@ -282,7 +282,7 @@ func (c *Responder) Answer(asks []byte) ([]byte, bool) {
 	return r, ok
 }
 
-// preguntaPor: a question (not an answer) asking for the A record of nombre.
+// questionBy: a question (not an answer) asking for the A record of name.
 func questionBy(asks []byte, name string) bool {
 	var p dnsmessage.Parser
 	h, err := p.Start(asks)
@@ -302,10 +302,10 @@ func questionBy(asks []byte, name string) bool {
 	return false
 }
 
-// MSearch de SSDP: que se anuncie todo lo que hable UPnP.
+// MSearch for SSDP: everything that speaks UPnP should announce itself.
 var MSearch = []byte("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n")
 
-// DeSSDP: la IP de quien contestó, por su LOCATION. Solo respuestas (HTTP/1.1 200).
+// FromSSDP: the IP of whoever answered, from its LOCATION. Only answers (HTTP/1.1 200).
 func FromSSDP(m []byte) (string, bool) {
 	t := string(m)
 	if !strings.HasPrefix(t, "HTTP/1.1 200") {

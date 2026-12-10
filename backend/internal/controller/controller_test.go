@@ -70,20 +70,20 @@ func TestOutboundAndRound(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, continues := e.List()["0000.5e00.5309"]; continues {
-		t.Error("sigue en la lista")
+		t.Error("still on the list")
 	}
 	allowed := map[string]bool{"terminal length 0": true, "configure terminal": true, "end": true, "show wireless exclusionlist": true, "wireless exclusionlist 0000.5e00.5309 description " + brand: true,
 		"no wireless exclusionlist 0000.5e00.5309": true, "wireless client mac-address 0000.5e00.5309 deauthenticate": true}
 	e.Con(func(e *fakeewc.Controller) {
 		for _, d := range e.Said {
 			if !allowed[d] {
-				t.Errorf("mandó %q", d)
+				t.Errorf("sent %q", d)
 			}
 		}
 	})
 }
 
-// La huella se mira antes de autenticarse: a otro equipo no se le enseña ni la llave.
+// The fingerprint is checked before authenticating: another device is not even shown the key.
 func TestFingerprint(t *testing.T) {
 	e, c := bench(t)
 	fakeewc.Write(t, c.Folder, FingerprintFile, "SHA256:"+strings.Repeat("A", 43)+"\n")
@@ -92,7 +92,7 @@ func TestFingerprint(t *testing.T) {
 	}
 	e.Con(func(e *fakeewc.Controller) {
 		if e.Entered != 0 || len(e.Said) != 0 {
-			t.Error("entró o mandó algo", e.Entered, e.Said)
+			t.Error("signed in or sent something", e.Entered, e.Said)
 		}
 	})
 }
@@ -111,7 +111,7 @@ func TestKeyAndConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	if f := c.Missing(); !reflect.DeepEqual(f, []string{"key"}) {
-		t.Error("una llave que otros leen no vale", f)
+		t.Error("a key others can read is not valid", f)
 	}
 	if f := (Config{Folder: t.TempDir()}).Missing(); !reflect.DeepEqual(f, []string{"address", "user", "key", "fingerprint"}) {
 		t.Error(f)
@@ -143,7 +143,7 @@ func TestRejections(t *testing.T) {
 				t.Error(err)
 			}
 			if order == "configure terminal" && (len(e.Orders()) != 0 || s.Wrote) {
-				t.Error("sin entrar a configurar mandó", e.Orders())
+				t.Error("sent without entering configure", e.Orders())
 			}
 		})
 	}
@@ -154,12 +154,12 @@ func TestMacyBrand(t *testing.T) {
 	s := open(t, c)
 	for _, m := range []string{"", "ff:ff:ff:ff:ff:ff", "01:00:5e:00:00:01", "00:00:00:00:00:00", "02:00:5e:00:00", "00:00:5e:00:53:09\nreload", "0000.5e00.5309", "00:00:5E:00:53:09", "00:00:5e:00:53:09:01:02"} {
 		if s.BlockClient(t.Context(), m, brand) == nil || s.Unblock(t.Context(), m) == nil || s.Eject(t.Context(), m) == nil {
-			t.Errorf("%q pasó", m)
+			t.Errorf("%q passed", m)
 		}
 	}
 	for _, x := range []string{"", "Tonatiuh-0197a00", "Tonatiuh-0197a000 x", "Tonatiuh-0197a000\nreload", "ñandú", "Tonatiuh-0197A000"} {
 		if s.BlockClient(t.Context(), "00:00:5e:00:53:09", x) == nil {
-			t.Errorf("marca %q pasó", x)
+			t.Errorf("brand %q passed", x)
 		}
 	}
 	if len(e.Orders()) != 0 || s.Wrote {
@@ -169,12 +169,12 @@ func TestMacyBrand(t *testing.T) {
 
 func TestUnreadable(t *testing.T) {
 	for n, exits := range map[string]string{
-		"vacía":           "\n",
-		"sin encabezado":  "0000.5e00.5309  x  y  N/A\n",
-		"otro encabezado": "Client   Reason\n0000.5e00.5309 x\n",
-		"renglón raro":    "MAC Address   Description   Exclusion Reason   Time Remaining\nalgo que no es una fila\n",
-		"repetida":        "MAC Address   Description   Exclusion Reason   Time Remaining\n0000.5e00.5309 a b N/A\n0000.5E00.5309 a b N/A\n",
-		"MAC partida":     "MAC Address   Description   Exclusion Reason   Time Remaining\n0000.5e00.53\n",
+		"empty":          "\n",
+		"no header":      "0000.5e00.5309  x  y  N/A\n",
+		"another header": "Client   Reason\n0000.5e00.5309 x\n",
+		"odd line":       "MAC Address   Description   Exclusion Reason   Time Remaining\nsomething that is not a row\n",
+		"repeated":       "MAC Address   Description   Exclusion Reason   Time Remaining\n0000.5e00.5309 a b N/A\n0000.5E00.5309 a b N/A\n",
+		"split MAC":      "MAC Address   Description   Exclusion Reason   Time Remaining\n0000.5e00.53\n",
 	} {
 		if l, err := list(exits); !errors.Is(err, ErrUnreadable) {
 			t.Errorf("%s: %v %v", n, l, err)
@@ -188,7 +188,7 @@ func TestUnreadable(t *testing.T) {
 	}
 }
 
-// Algo que se parece a un aviso, de otro equipo y a media lista, no es el final.
+// Something that looks like a prompt, from another device and mid-list, is not the end.
 func TestForeignWarning(t *testing.T) {
 	e, c := bench(t)
 	s := open(t, c)
@@ -197,7 +197,7 @@ func TestForeignWarning(t *testing.T) {
 	if l, err := s.Read(t.Context()); !errors.Is(err, ErrUnreadable) {
 		t.Error(l, err)
 	}
-	// y partida en dos, se lee entera
+	// and split in two, it is read whole
 	e.Con(func(e *fakeewc.Controller) {
 		e.Out = enc + "0000.5e00.5309 a b N/\x01A\n0000.5e00.530a a b N/A\n"
 	})
@@ -206,7 +206,7 @@ func TestForeignWarning(t *testing.T) {
 	}
 }
 
-// Dijo que sí y no entró a configurar: no se manda nada.
+// It said yes and did not enter configure: nothing is sent.
 func TestNotEnteredToConfigure(t *testing.T) {
 	e, c := bench(t)
 	s := open(t, c)
@@ -232,7 +232,7 @@ func TestCuts(t *testing.T) {
 	}
 }
 
-// Las órdenes de aquí son las del contrato, ni una más.
+// The commands here are the contract's, not one more.
 func TestContract(t *testing.T) {
 	d, err := os.ReadFile("../../../contract/blocks.yaml")
 	if err != nil {
@@ -258,7 +258,7 @@ func TestContract(t *testing.T) {
 	}
 }
 
-// Lo que llega en pedazos se junta antes de buscar el aviso; y de más, no se acepta.
+// What arrives in pieces is joined before looking for the prompt; and too much is not accepted.
 func TestUntilJoinsAndCaps(t *testing.T) {
 	s := &Session{reads: make(chan []byte, 16), name: "EWC"}
 	s.reads <- []byte("uno\r\nEWC#")
@@ -278,7 +278,7 @@ func TestUntilJoinsAndCaps(t *testing.T) {
 	}
 }
 
-// Quien acepta la conexión y no saluda no deja nada colgado.
+// A peer that accepts the connection and never greets leaves nothing hanging.
 func TestNotGreets(t *testing.T) {
 	e, c := bench(t)
 	e.Con(func(e *fakeewc.Controller) { e.Mute = true })
@@ -290,7 +290,7 @@ func TestNotGreets(t *testing.T) {
 	}
 }
 
-// Si no repite la orden, no se sabe qué entendió.
+// If it does not echo the command, what it understood is unknown.
 func TestOtherEco(t *testing.T) {
 	e, c := bench(t)
 	s := open(t, c)

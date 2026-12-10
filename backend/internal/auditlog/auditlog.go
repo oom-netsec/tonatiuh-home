@@ -1,4 +1,4 @@
-// Package bitacora guarda quién hizo qué. Cada renglón lleva el hash del anterior: un cambio, un hueco o un recorte se notan.
+// Package auditlog records who did what. Each line carries the previous one's hash: a change, a gap or a cut shows.
 package auditlog
 
 import (
@@ -9,17 +9,19 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 	"sync"
 	"time"
+	"tonatiuh/backend/internal/compat"
 
 	"tonatiuh/backend/internal/db"
 )
 
-// Asiento es un renglón. N, Cuando y Hash los pone la bitácora.
-// SoloAdmin separates, in an entry's detail, what a device said (with its addresses): only the admin sees what follows it.
+// AdminOnly separates, in an entry's detail, what a device said (with its addresses): only the admin sees what follows it.
+// It stays Spanish: it is stored inside hash-chained entries, and readers cut existing details on it.
 const AdminOnly = " · lo que dijo: "
 
-// ConCrudo: the detail, plus what the device said after SoloAdmin (when it says something else).
+// WithRaw returns the detail, plus what the device said after AdminOnly (when it says something else).
 func WithRaw(detail, raw string) string {
 	if raw == "" || raw == detail {
 		return detail
@@ -27,6 +29,7 @@ func WithRaw(detail, raw string) string {
 	return detail + AdminOnly + raw
 }
 
+// AuditEntry is a line. N, When and Hash are set by the audit log.
 type AuditEntry struct {
 	N      int64   `json:"n"`
 	When   string  `json:"when"`
@@ -41,22 +44,22 @@ type AuditEntry struct {
 	Hash   string  `json:"hash"`
 }
 
-const columns = "n, cuando, quien, desde, que, objeto, antes, despues, ok, detalle, hash"
+const columns = "n, at, who, since, what, object, before, after, ok, detail, hash"
 
-// Bitacora escribe y verifica la cadena. El ancla es un archivo aparte con el último renglón confirmado.
+// AuditLog writes and verifies the chain. The anchor is a separate file with the last committed line.
 type AuditLog struct {
 	b          *db.Base
 	anchorPath string
 	now        func() time.Time
-	mu         sync.Mutex // leer y reescribir el ancla va junto: el gancho tras confirmar corre fuera de la transacción
+	mu         sync.Mutex // reading and rewriting the anchor go together: the post-commit hook runs outside the transaction
 }
 
-// Nueva usa la base de operación; ancla es la ruta del archivo de anclaje («» = sin ancla).
+// New uses the operations database; anchorPath is the anchor file's path («» = no anchor).
 func New(b *db.Base, anchorPath string, now func() time.Time) *AuditLog {
 	return &AuditLog{b: b, anchorPath: anchorPath, now: now}
 }
 
-// Texto convierte un texto en apuntador; vacío es nulo.
+// Text turns a string into a pointer; empty is nil.
 func Text(s string) *string {
 	if s == "" {
 		return nil
@@ -68,13 +71,13 @@ func chain(previous string, a AuditEntry) string {
 	a.Hash = ""
 	j, err := json.Marshal(a)
 	if err != nil {
-		panic(err) // un Asiento solo tiene textos, enteros y booleanos
+		panic(err) // an AuditEntry has only strings, integers and booleans
 	}
 	s := sha256.Sum256(append([]byte(previous+"\n"), j...))
 	return hex.EncodeToString(s[:])
 }
 
-// Anotar agrega un renglón en la transacción dada, para que quede junto con el cambio que describe.
+// Record appends a line in the given transaction, so it is stored together with the change it describes.
 func (l *AuditLog) Record(ctx context.Context, tx db.Querier, a AuditEntry) error {
 	var previous string
 	err := tx.QueryRowContext(ctx, "SELECT n, hash FROM audit_entries ORDER BY n DESC LIMIT 1").Scan(&a.N, &previous)
@@ -94,7 +97,7 @@ func (l *AuditLog) Record(ctx context.Context, tx db.Querier, a AuditEntry) erro
 	return err
 }
 
-// Asentar agrega un renglón en su propia transacción.
+// Append appends a line in its own transaction.
 func (l *AuditLog) Append(ctx context.Context, a AuditEntry) error {
 	return l.b.Tx(ctx, func(tx db.Querier) error { return l.Record(ctx, tx, a) })
 }
@@ -117,31 +120,41 @@ func walk(ctx context.Context, c db.Querier, where string, args []any, f func(Au
 	return rows.Err()
 }
 
-// Pagina devuelve hasta limite renglones, del más nuevo al más viejo, anteriores a antesDe (0 = desde el final).
+// Page returns up to bound lines, newest first, before beforeOf (0 = from the end).
 func (l *AuditLog) Page(ctx context.Context, beforeOf int64, bound int) ([]AuditEntry, error) {
 	where, args := "ORDER BY n DESC LIMIT ?", []any{bound}
 	if beforeOf > 0 {
 		where, args = "WHERE n < ? ORDER BY n DESC LIMIT ?", []any{beforeOf, bound}
 	}
 	r := []AuditEntry{}
-	err := walk(ctx, l.b.Reads(), where, args, func(a AuditEntry) error { r = append(r, a); return nil })
+	err := walk(ctx, l.b.Reads(), where, args, func(a AuditEntry) error { r = append(r, english(a)); return nil })
 	return r, err
 }
 
-// De un objeto, los que dicen «que», desde un momento y en orden.
+// english: an entry as readers see it. Entries written by 0.3 keep their Spanish «what» on disk (the chain covers it); readers get
+// its 0.4 value. Verify and Export read the stored values, never this.
+func english(a AuditEntry) AuditEntry {
+	a.What = compat.AuditWhat(a.What)
+	return a
+}
+
+// From returns an object's lines with that «what», since a moment and in order.
 func (l *AuditLog) From(ctx context.Context, what, object string, since time.Time) ([]AuditEntry, error) {
 	r := []AuditEntry{}
-	err := walk(ctx, l.b.Reads(), "WHERE what = ? AND object = ? AND at >= ? ORDER BY n", []any{what, object, since.UTC().Format("2006-01-02T15:04:05")}, func(a AuditEntry) error { r = append(r, a); return nil })
+	whats := append([]any{what}, compat.AuditWhatBefore(what)...) // and what 0.3 wrote for it
+	in := strings.TrimSuffix(strings.Repeat("?,", len(whats)), ",")
+	err := walk(ctx, l.b.Reads(), "WHERE what IN ("+in+") AND object = ? AND at >= ? ORDER BY n", append(whats, object, since.UTC().Format("2006-01-02T15:04:05")),
+		func(a AuditEntry) error { r = append(r, english(a)); return nil })
 	return r, err
 }
 
-// Exportar escribe la bitácora entera, un JSON por línea.
+// Export writes the whole audit log, one JSON per line.
 func (l *AuditLog) Export(ctx context.Context, w io.Writer) error {
 	e := json.NewEncoder(w)
 	return walk(ctx, l.b.Reads(), "ORDER BY n", nil, func(a AuditEntry) error { return e.Encode(a) })
 }
 
-// Verificacion es el resultado de recorrer la cadena.
+// Verification is the result of walking the chain.
 type Verification struct {
 	Intact       bool
 	Lines        int64
@@ -149,8 +162,8 @@ type Verification struct {
 	Verified     time.Time
 }
 
-// Verificar recorre la cadena y la compara con el ancla: cada renglón confirmado está anclado, así que sobra o falta cualquiera se nota.
-// Corre dentro de una escritura para que nadie agregue a la mitad.
+// Verify walks the chain and compares it with the anchor: every committed line is anchored, so any extra or missing line shows.
+// It runs inside a write so nobody appends halfway.
 func (l *AuditLog) Verify(ctx context.Context) (Verification, error) {
 	v := Verification{Verified: l.now().UTC()}
 	err := l.b.Tx(ctx, func(tx db.Querier) error {
@@ -167,11 +180,11 @@ func (l *AuditLog) Verify(ctx context.Context) (Verification, error) {
 		switch {
 		case l.anchorPath == "" || a.accepts(c.tip):
 		case !there:
-			c.bad(1) // hay renglones y nadie los ancló: borraron el ancla
+			c.bad(1) // there are lines and nobody anchored them: the anchor was deleted
 		case c.tip.N < a.N:
-			c.bad(c.tip.N + 1) // recortaron el final
+			c.bad(c.tip.N + 1) // the end was cut
 		default:
-			c.bad(a.N + 1) // renglones que nadie ancló
+			c.bad(a.N + 1) // lines nobody anchored
 		}
 		v.Intact, v.Lines, v.FirstFailure = c.failure == nil, c.lines, c.failure
 		return nil

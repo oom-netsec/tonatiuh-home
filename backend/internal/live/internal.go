@@ -7,10 +7,10 @@ import (
 	"tonatiuh/backend/internal/signing"
 )
 
-// Interno atiende al recolector por su socket. Va detrás de firma.Exigir.
+// Internal serves the collector over its socket. It sits behind signing.Require.
 func (v *LiveHub) Internal() http.Handler {
 	m := http.NewServeMux()
-	m.HandleFunc("POST /lotes", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /batches", func(w http.ResponseWriter, r *http.Request) {
 		var l reading.Batch
 		if err := signing.Read(r, &l); err != nil {
 			signing.Respond(w, err)

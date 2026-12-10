@@ -13,12 +13,12 @@ import (
 func TestArchiveOfContract(t *testing.T) {
 	d, err := os.ReadFile("../../../contract/templates.yaml")
 	if err != nil || !bytes.Equal(d, raw) {
-		t.Fatal("plantillas.yaml no es la del contrato: corre backend/generar.sh", err)
+		t.Fatal("templates.yaml is not the contract's: run backend/generar.sh", err)
 	}
 	for _, id := range IDs {
 		for _, x := range All.Templates[id].Lines {
 			if n, _ := Name(x.ID); n == x.ID {
-				t.Error(x.ID, "sin nombre")
+				t.Error(x.ID, "no name")
 			}
 		}
 	}
@@ -82,7 +82,7 @@ func TestLegacySimulate(t *testing.T) {
 		}
 	}
 	if c, _ := Copy("Gi0/9", ps); !slices.Contains(c, "spanning-tree portfast edge") {
-		t.Error("lo que no se sabe también se pega", c)
+		t.Error("what is unknown is pasted too", c)
 	}
 }
 
@@ -128,7 +128,7 @@ func TestValidDescription(t *testing.T) {
 	}
 }
 
-// 9. Otro renglón de la familia no es el modo: el inverso regresa el modo.
+// 9. Another line of the family is not the mode: the inverse restores the mode.
 func TestReverseOfPoe(t *testing.T) {
 	for _, other := range []string{" power inline consumption 4000", " power inline police", " power inline port priority high"} {
 		_, i := Copy("Gi0/5", Simulate("ap", Values{Description: "AP"}, Config{Block: []string{other}}, Today{Description: "AP", PoE: true}))

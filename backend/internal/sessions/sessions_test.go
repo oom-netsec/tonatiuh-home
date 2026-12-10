@@ -65,28 +65,28 @@ func TestLoginAndExpire(t *testing.T) {
 		t.Fatalf("%+v %v", ses, err)
 	}
 	if _, err := s.Validate(ctx, c+"x"); code(err) != 401 {
-		t.Fatal("aceptó una cookie ajena")
+		t.Fatal("accepted someone else's cookie")
 	}
-	for range 5 { // el uso la mantiene viva
+	for range 5 { // use keeps it alive
 		r.passes(NoUse - time.Minute)
 		if _, err := s.Validate(ctx, c); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for range 3 { // mirar no es usar
+	for range 3 { // watching is not using
 		r.passes(NoUse / 3)
 		_, _ = s.Watch(ctx, c)
 	}
 	if _, err := s.Validate(ctx, c); code(err) != 401 {
-		t.Fatal("siguió viva sin uso")
+		t.Fatal("stayed alive without use")
 	}
 	_, c, _ = s.Login(ctx, "jefe", keyName, "192.0.2.1", "")
-	for range 61 { // ni con uso pasa de 30 días
+	for range 61 { // not even with use does it go past 30 days
 		r.passes(NoUse - time.Minute)
 		_, err = s.Validate(ctx, c)
 	}
 	if code(err) != 401 {
-		t.Fatal("pasó de 30 días")
+		t.Fatal("went past 30 days")
 	}
 	if err := s.Prune(ctx); err != nil {
 		t.Fatal(err)
@@ -104,10 +104,10 @@ func TestAttempts(t *testing.T) {
 		}
 	}
 	if _, _, err := s.Login(ctx, "jefe", keyName, "192.0.2.1", ""); code(err) != 429 {
-		t.Fatalf("no limitó: %v", err)
+		t.Fatalf("did not limit: %v", err)
 	}
 	if _, _, err := s.Login(ctx, "jefe", keyName, "192.0.2.2", ""); err != nil {
-		t.Fatalf("otro aparato no debe quedar fuera: %v", err)
+		t.Fatalf("another device must not be locked out: %v", err)
 	}
 	r.passes(window)
 	if _, _, err := s.Login(ctx, "jefe", keyName, "192.0.2.1", ""); err != nil {
@@ -119,7 +119,7 @@ func TestAttempts(t *testing.T) {
 	p, _ := bit.Page(ctx, 0, 100)
 	for _, a := range p {
 		if strings.Contains(a.Who+a.Detail, "tecleada") {
-			t.Fatal("un nombre inexistente quedó en la bitácora")
+			t.Fatal("a nonexistent name ended up in the audit log")
 		}
 	}
 	if p[0].OK || p[0].What != "login" || p[0].Since != "192.0.2.3" {
@@ -182,17 +182,17 @@ func TestAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.Validate(ctx, cookie); err != nil {
-		t.Fatal("cambiar el nombre no debe cerrar su sesión")
+		t.Fatal("changing the name must not close its session")
 	}
 	no := false
 	if _, err := s.Edit(ctx, c.ID, Data{User: "ana", Name: "Ana", Role: Viewer, Active: &no}, "jefe", "x"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Validate(ctx, cookie); code(err) != 401 {
-		t.Fatal("desactivada y sigue dentro")
+		t.Fatal("deactivated and still in")
 	}
 	if _, _, err := s.Login(ctx, "ana", keyName, "192.0.2.1", ""); code(err) != 401 {
-		t.Fatal("desactivada y entró")
+		t.Fatal("deactivated and got in")
 	}
 	all, _ := s.Accounts(ctx)
 	var boss string
@@ -202,13 +202,23 @@ func TestAccounts(t *testing.T) {
 		}
 	}
 	if err := s.Delete(ctx, boss, "jefe", "x"); code(err) != 409 {
-		t.Fatalf("dejó sin administradores: %v", err)
+		t.Fatalf("left no administrators: %v", err)
 	}
 	if _, err := s.Edit(ctx, boss, Data{User: "jefe", Name: "J", Role: Viewer}, "jefe", "x"); code(err) != 409 {
-		t.Fatalf("dejó sin administradores: %v", err)
+		t.Fatalf("left no administrators: %v", err)
+	}
+	if err := s.b.Tx(ctx, func(tx db.Querier) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES (?,?)", "panels "+c.ID, "{}")
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.Delete(ctx, c.ID, "jefe", "x"); err != nil {
 		t.Fatal(err)
+	}
+	var n int
+	if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM settings WHERE key = ?", "panels "+c.ID).Scan(&n); err != nil || n != 0 {
+		t.Fatal("the account's panels stayed:", n, err)
 	}
 	if err := s.Delete(ctx, c.ID, "jefe", "x"); code(err) != 404 {
 		t.Fatal(err)
@@ -231,34 +241,44 @@ func TestWall(t *testing.T) {
 	if ses, _ = s.Validate(ctx, cookie); ses.Preferences.Theme != "ivory" {
 		t.Fatalf("%+v", ses)
 	}
-	for range 80 { // en uso no tiene vida máxima
+	for range 80 { // in use it has no maximum life
 		r.passes(NoUse - time.Minute)
 		if ses, err = s.Validate(ctx, cookie); err != nil || !ses.Expires.Equal(r.now().Add(NoUse)) {
-			t.Fatal("la pared se cerró a los 30 días", ses.Expires, err)
+			t.Fatal("the wall closed after 30 days", ses.Expires, err)
 		}
 	}
 	if err := s.Prune(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if a, _ := s.Open(ctx); len(a) != 1 {
-		t.Fatalf("la poda o la lista perdió la pared: %v", a)
+		t.Fatalf("pruning or the list lost the wall: %v", a)
+	}
+	if err := s.b.Tx(ctx, func(tx db.Querier) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO settings VALUES (?,?)", "wall panel "+l.ID, "{}")
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.RevokeKey(ctx, l.ID, "jefe", "x"); err != nil {
 		t.Fatal(err)
 	}
+	var n int
+	if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM settings WHERE key = ?", "wall panel "+l.ID).Scan(&n); err != nil || n != 0 {
+		t.Fatal("the key's panel stayed:", n, err)
+	}
 	if _, err := s.Validate(ctx, cookie); code(err) != 401 {
-		t.Fatal("revocada y sigue dentro")
+		t.Fatal("revoked and still in")
 	}
 	if _, _, err := s.WallLogin(ctx, secret, "192.0.2.8", ""); code(err) != 401 {
-		t.Fatal("revocada y entró")
+		t.Fatal("revoked and got in")
 	}
 	if err := s.RevokeKey(ctx, l.ID, "jefe", "x"); code(err) != 404 {
 		t.Fatal(err)
 	}
 	p, _ := bit.Page(ctx, 0, 100)
-	n := 0
+	n = 0
 	for _, x := range p {
-		if strings.HasSuffix(x.What, "llave de pared") {
+		if strings.HasSuffix(x.What, "wall key") {
 			n++
 			if x.Object == nil || *x.Object != "Sala" {
 				t.Errorf("%s: objeto %+v", x.What, x)
@@ -266,7 +286,7 @@ func TestWall(t *testing.T) {
 		}
 	}
 	if n != 2 {
-		t.Errorf("%d renglones de llaves, se esperaban crear y revocar", n)
+		t.Errorf("%d key lines, expected create and revoke", n)
 	}
 }
 
@@ -286,13 +306,13 @@ func TestCloseAndLogout(t *testing.T) {
 		}
 	}
 	if _, err := s.Validate(ctx, cb); code(err) != 401 {
-		t.Fatal("cerrada y sigue")
+		t.Fatal("closed and still there")
 	}
 	if err := s.Logout(ctx, a, "x"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Validate(ctx, ca); code(err) != 401 {
-		t.Fatal("salió y sigue")
+		t.Fatal("logged out and still there")
 	}
 }
 
@@ -310,7 +330,7 @@ func TestChangePasswordNotLeavesNewSessionsOldWith(t *testing.T) {
 		wg.Wait()
 		if g != "" {
 			if _, err := s.Validate(ctx, g); err == nil {
-				t.Fatal("quedó viva una sesión abierta con la contraseña vieja")
+				t.Fatal("a session opened with the old password stayed alive")
 			}
 		}
 		p := keyName
@@ -321,7 +341,7 @@ func TestChangePasswordNotLeavesNewSessionsOldWith(t *testing.T) {
 func TestCutConnectionNotDeletesTrace(t *testing.T) {
 	s, _, bit := newer(t)
 	c, cut := context.WithCancel(ctx)
-	turn <- struct{}{} // el cálculo espera: da tiempo de cortar
+	turn <- struct{}{} // the computation waits: there is time to cut
 	end := make(chan struct{})
 	go func() { defer close(end); s.Login(c, "jefe", "bad", "192.0.2.66", "") }()
 	time.Sleep(50 * time.Millisecond)
@@ -343,11 +363,11 @@ func TestFillLimitNotForgivesToNobody(t *testing.T) {
 	for i := range maxKeys {
 		l.take(fmt.Sprint("ruido", i))
 		if i%100 == 0 {
-			l.take("castigado") // sigue intentando: cuenta como reciente
+			l.take("castigado") // keeps trying: counts as recent
 		}
 	}
 	if l.take("castigado") {
-		t.Fatal("llenar los contadores perdonó a quien estaba bloqueado")
+		t.Fatal("filling the counters pardoned whoever was blocked")
 	}
 	if len(l.accounts) > maxKeys {
 		t.Fatal(len(l.accounts))
@@ -359,20 +379,20 @@ func TestOwnerEntersSinceItsDevice(t *testing.T) {
 	if _, _, err := s.Login(ctx, "jefe", keyName, "192.0.2.50", "iPad"); err != nil {
 		t.Fatal(err)
 	}
-	for i := range 40 { // alguien bloquea la cuenta desde otras IP
+	for i := range 40 { // someone blocks the account from other IPs
 		s.Login(ctx, "jefe", "bad", fmt.Sprint("198.51.100.", i), "")
 	}
 	if _, _, err := s.Login(ctx, "jefe", keyName, "198.51.100.200", ""); code(err) != 429 {
-		t.Fatal("desde un aparato nuevo, la cuenta está bloqueada", err)
+		t.Fatal("from a new device, the account is blocked", err)
 	}
 	if _, _, err := s.Login(ctx, "jefe", keyName, "192.0.2.50", "iPad"); err != nil {
-		t.Fatal("el dueño quedó fuera de su propio aparato", err)
+		t.Fatal("the owner was locked out of their own device", err)
 	}
 	for range 5 {
 		s.Login(ctx, "jefe", "bad", "192.0.2.50", "")
 	}
 	if _, _, err := s.Login(ctx, "jefe", keyName, "192.0.2.50", ""); code(err) != 429 {
-		t.Fatal("un aparato conocido también tiene su tope", err)
+		t.Fatal("a known device has its limit too", err)
 	}
 }
 
@@ -395,7 +415,7 @@ func TestIsAdmin(t *testing.T) {
 	}
 	view(a, true)
 	view(l, false)
-	view("otra", false) // por su id, no por su nombre
+	view("otra", false) // by its id, not by its name
 	view("", false)
 	if _, err := s.Edit(ctx, a, Data{User: "otra", Name: "x", Role: Admin, Active: &no}, "jefe", "x"); err != nil {
 		t.Fatal(err)
@@ -403,7 +423,7 @@ func TestIsAdmin(t *testing.T) {
 	view(a, false)
 }
 
-// Mutación cuentas.go: cambiar solo la contraseña cierra las sesiones que ya estaban abiertas.
+// Mutation accounts.go: changing only the password closes the sessions that were already open.
 func TestChangePasswordClosesSessions(t *testing.T) {
 	s, _, _ := newer(t)
 	all, _ := s.Accounts(ctx)
@@ -416,12 +436,12 @@ func TestChangePasswordClosesSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.Validate(ctx, g); code(err) != 401 {
-		t.Fatal("la sesión de antes sigue viva", err)
+		t.Fatal("the earlier session is still alive", err)
 	}
 }
 
-// B11: las entradas buenas también tienen tope (cada una deja una sesión y un asiento, y gasta un Argon2), por cuenta y por
-// llave; y una cuenta o llave no guarda más de maxSesiones vivas.
+// B11: good logins have a limit too (each leaves a session and an entry, and spends an Argon2), per account and per
+// key; and an account or key keeps no more than maxSessions alive.
 func TestGoodEntriesWithLimit(t *testing.T) {
 	s, r, _ := newer(t)
 	var cookies []string
@@ -436,7 +456,7 @@ func TestGoodEntriesWithLimit(t *testing.T) {
 		}
 	}
 	if n == 0 || n > 20 {
-		t.Fatal("entradas buenas sin tope:", n)
+		t.Fatal("good logins without a limit:", n)
 	}
 	_, secret, err := s.CreateKey(ctx, "Sala", "", "jefe", "x")
 	if err != nil {
@@ -449,7 +469,7 @@ func TestGoodEntriesWithLimit(t *testing.T) {
 		}
 	}
 	if m == 0 || m > 20 {
-		t.Fatal("llave sin tope:", m)
+		t.Fatal("key without a limit:", m)
 	}
 	r.passes(window + time.Second)
 	for i := range 20 {
@@ -459,14 +479,14 @@ func TestGoodEntriesWithLimit(t *testing.T) {
 	}
 	var active int
 	if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions WHERE user IS NOT NULL").Scan(&active); err != nil || active > maxSessions {
-		t.Fatal("sesiones vivas:", active, err)
+		t.Fatal("live sessions:", active, err)
 	}
 	if _, err := s.Validate(ctx, cookies[len(cookies)-1]); err != nil {
-		t.Fatal("la más nueva sigue:", err)
+		t.Fatal("the newest remains:", err)
 	}
 }
 
-// Cambiar el rol o desactivar la cuenta también cierra las sesiones que ya estaban abiertas.
+// Changing the role or deactivating the account also closes the sessions that were already open.
 func TestChangeRoleOrDisableClosesSessions(t *testing.T) {
 	for name, changes := range map[string]func(*Data){
 		"role":       func(d *Data) { d.Role = Viewer },
@@ -490,7 +510,7 @@ func TestChangeRoleOrDisableClosesSessions(t *testing.T) {
 			}
 			var n int
 			if err := s.b.Reads().QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions WHERE user = ?", c.ID).Scan(&n); err != nil || n != 0 {
-				t.Fatal("quedaron sesiones:", n, err)
+				t.Fatal("sessions remained:", n, err)
 			}
 			if _, err := s.Validate(ctx, g); code(err) != 401 {
 				t.Fatal(err)
@@ -499,8 +519,8 @@ func TestChangeRoleOrDisableClosesSessions(t *testing.T) {
 	}
 }
 
-// Con las entradas buenas de la cuenta llenas, se niega antes de calcular la contraseña: ni se compara (429, no 401)
-// ni deja asiento de contraseña mala.
+// With the account's good logins full, it refuses before computing the password: it neither compares it (429, not 401)
+// nor leaves a wrong-password entry.
 func TestFullSlotDeniesBeforeArgon2(t *testing.T) {
 	s, _, bit := newer(t)
 	for i := range 20 {
@@ -513,6 +533,6 @@ func TestFullSlotDeniesBeforeArgon2(t *testing.T) {
 		t.Fatal(err)
 	}
 	if after, _ := bit.Page(ctx, 0, 1000); len(after) != len(before) {
-		t.Fatal("se comparó la contraseña")
+		t.Fatal("the password was compared")
 	}
 }

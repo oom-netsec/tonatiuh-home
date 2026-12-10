@@ -16,7 +16,7 @@ import (
 	"tonatiuh/backend/internal/wsd"
 )
 
-// Lo que contesta WS-Discovery va a la carpeta que lee el recolector: /camaras/descubiertas lo ve sin más.
+// What WS-Discovery answers goes to the folder the collector reads: /cameras/discovered sees it as is.
 func TestCameraOnviFaCameras(t *testing.T) {
 	d := t.TempDir()
 	n := 0
@@ -25,7 +25,7 @@ func TestCameraOnviFaCameras(t *testing.T) {
 		return wsd.Result{Asked: time.Now().UTC(), Cameras: []wsd.Camera{{IP: "192.0.2.64", Port: 80, Name: "Cámara ejemplo"}}}, nil
 	}
 	if err := serveRequest(t.Context(), d, ask); err != nil || n != 0 {
-		t.Fatal("sin «pedir» no se pregunta", err, n)
+		t.Fatal("without «request» nothing is asked", err, n)
 	}
 	os.WriteFile(filepath.Join(d, wsd.Request), nil, 0o660)
 	if err := serveRequest(t.Context(), d, ask); err != nil || n != 1 {
@@ -36,11 +36,11 @@ func TestCameraOnviFaCameras(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	if _, err := os.Stat(filepath.Join(d, wsd.Request)); !os.IsNotExist(err) {
-		t.Fatal("el pedido se quita al contestar")
+		t.Fatal("the request is removed once answered")
 	}
 }
 
-// El socket entrega la última vuelta, como lectura.DatosObservados; solo GET.
+// The socket hands over the last round, as reading.ObservedData; GET only.
 func TestSocket(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "d.sock")
 	e := &state{}
@@ -63,7 +63,7 @@ func TestSocket(t *testing.T) {
 	}
 	var x reading.ObservedData
 	json.NewDecoder(w.Body).Decode(&x)
-	if len(x.Devices) != 1 || x.Devices[0].Name != "Equipo 1" || x.Network != "192.0.2.0/24" || x.Gateway != "192.0.2.1" { // 0.2: también la subred
+	if len(x.Devices) != 1 || x.Devices[0].Name != "Equipo 1" || x.Network != "192.0.2.0/24" || x.Gateway != "192.0.2.1" { // 0.2: the subnet too
 		t.Fatal(x)
 	}
 	if w, _ := c.Post("http://discovery/observed", "", nil); w.StatusCode != 405 {

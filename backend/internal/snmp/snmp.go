@@ -1,4 +1,4 @@
-// Package snmp es el cliente SNMPv3 (SHA/AES, authPriv) del recolector y del ejecutor, con valores simples: enteros y textos.
+// Package snmp is the SNMPv3 client (SHA/AES, authPriv) of the collector and the executor, with simple values: integers and strings.
 package snmp
 
 import (
@@ -15,26 +15,26 @@ import (
 	"tonatiuh/backend/internal/logging"
 )
 
-// Config de acceso a un equipo.
+// Config to reach a device.
 type Config struct {
 	Host, User string
 	Auth, Priv logging.Secret
 	Port       uint16        // 0 = 161
-	Wait       time.Duration // por intento; 0 = 5 s
-	MaxRows    int           // tope por tabla; 0 = 5000
+	Wait       time.Duration // per attempt; 0 = 5 s
+	MaxRows    int           // cap per table; 0 = 5000
 }
 
-// Cliente de un equipo. Una petición a la vez.
+// Client of a device. One request at a time.
 type Client struct {
 	c  Config
 	mu sync.Mutex
 	g  *gosnmp.GoSNMP
 }
 
-// Nuevo no toca la red: conecta al primer uso.
+// New does not touch the network: it connects on first use.
 func New(c Config) (*Client, error) {
 	if c.Host == "" || c.User == "" || len(c.Auth.Value()) < 8 || len(c.Priv.Value()) < 8 {
-		return nil, errors.New("SNMP: faltan host, usuario o contraseñas (8 caracteres o más)")
+		return nil, errors.New("SNMP: host, user or passwords missing (8 characters or more)")
 	}
 	if c.Port == 0 {
 		c.Port = 161
@@ -62,7 +62,7 @@ func (c *Client) connection(ctx context.Context) (*gosnmp.GoSNMP, error) {
 	return c.g, nil
 }
 
-// con da la conexión a f y la tira si algo falla: el siguiente intento negocia de nuevo (el equipo pudo reiniciarse).
+// con hands the connection to f and drops it if anything fails: the next attempt negotiates again (the device may have restarted).
 func (c *Client) con(ctx context.Context, f func(*gosnmp.GoSNMP) error) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -87,7 +87,7 @@ func (c *Client) closeFn() {
 	c.g = nil
 }
 
-// Cerrar suelta la conexión.
+// Close releases the connection.
 func (c *Client) Close() { c.mu.Lock(); c.closeFn(); c.mu.Unlock() }
 
 func clean(err error) error {
@@ -98,13 +98,13 @@ func clean(err error) error {
 	return fmt.Errorf("SNMP: %s", t)
 }
 
-// ErrRechazado: el equipo contestó que no. Distinto de no contestar: aquí se sabe que no se aplicó.
-var ErrRejected = errors.New("SNMP: el equipo rechazó la escritura")
+// ErrRejected: the device said no. Not the same as not answering: here it is known that it was not applied.
+var ErrRejected = errors.New("SNMP: the device rejected the write")
 
-// ErrSinPermiso: lo rechazó porque no está en su vista de escritura.
-var ErrNoPermission = fmt.Errorf("%w: sin permiso", ErrRejected)
+// ErrNoPermission: rejected because it is not in its write view.
+var ErrNoPermission = fmt.Errorf("%w: no permission", ErrRejected)
 
-// Valor de un OID: Entero si es número; si no, Texto (bytes tal cual).
+// Value of an OID: Num if it is a number; otherwise Text (bytes as is).
 type Value struct {
 	Num   int64
 	Text  string
@@ -125,13 +125,13 @@ func convert(p gosnmp.SnmpPDU) (Value, bool) {
 	return Value{}, false // NoSuchObject, EndOfMib…
 }
 
-// Tabla recorre un OID: sufijo → valor.
+// Table walks an OID: suffix → value.
 func (c *Client) Table(ctx context.Context, oid string) (map[string]Value, error) {
 	r := map[string]Value{}
 	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
 		return g.BulkWalk(oid, func(p gosnmp.SnmpPDU) error {
 			if len(r) >= c.c.MaxRows {
-				return fmt.Errorf("la tabla %s pasa de %d filas", oid, c.c.MaxRows)
+				return fmt.Errorf("table %s has more than %d rows", oid, c.c.MaxRows)
 			}
 			if v, serves := convert(p); serves && strings.HasPrefix(p.Name, oid+".") {
 				r[p.Name[len(oid)+1:]] = v
@@ -142,7 +142,7 @@ func (c *Client) Table(ctx context.Context, oid string) (map[string]Value, error
 	return r, err
 }
 
-// Leer lee un OID.
+// Read reads an OID.
 func (c *Client) Read(ctx context.Context, oid string) (Value, error) {
 	var v Value
 	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
@@ -151,27 +151,27 @@ func (c *Client) Read(ctx context.Context, oid string) (Value, error) {
 			return err
 		}
 		if r.Error != gosnmp.NoError || len(r.Variables) != 1 {
-			return fmt.Errorf("sin valor para %s (%s)", oid, r.Error)
+			return fmt.Errorf("no value for %s (%s)", oid, r.Error)
 		}
 		serves := false
 		if v, serves = convert(r.Variables[0]); !serves {
-			return fmt.Errorf("sin valor para %s", oid)
+			return fmt.Errorf("no value for %s", oid)
 		}
 		return nil
 	})
 	return v, err
 }
 
-// Cambio de un OID. Tipos: entero, texto o IP.
+// Change of an OID. Types: integer, string or IP.
 type Change struct {
 	OID   string
 	Value any // int → INTEGER, string → OCTET STRING, IP → IpAddress
 }
 
-// IP es una dirección para un Cambio.
+// IP is an address for a Change.
 type IP string
 
-// Escribir manda todos los cambios en UNA petición (necesario para crear filas).
+// Write sends all the changes in ONE request (needed to create rows).
 func (c *Client) Write(ctx context.Context, changes ...Change) error {
 	pdus := make([]gosnmp.SnmpPDU, len(changes))
 	for i, x := range changes {
@@ -183,12 +183,12 @@ func (c *Client) Write(ctx context.Context, changes ...Change) error {
 		case IP:
 			pdus[i] = gosnmp.SnmpPDU{Name: x.OID, Type: gosnmp.IPAddress, Value: string(v)}
 		default:
-			return fmt.Errorf("SNMP: tipo %T no soportado", v)
+			return fmt.Errorf("SNMP: type %T not supported", v)
 		}
 	}
 	var no error
 	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
-		g.Retries = 0 // un SET sin respuesta no se reenvía: el segundo caería sobre lo ya hecho
+		g.Retries = 0 // a SET without an answer is not resent: the second would land on what was already done
 		defer func() { g.Retries = 1 }()
 		r, err := g.Set(pdus)
 		if err == nil && r.Error != gosnmp.NoError {
@@ -203,7 +203,7 @@ func (c *Client) Write(ctx context.Context, changes ...Change) error {
 	return errors.Join(err, no)
 }
 
-// Ultimo número de un sufijo «1.10» → 10.
+// Last number of a suffix «1.10» → 10.
 func Last(suffix string) int {
 	n, _ := strconv.Atoi(suffix[strings.LastIndex(suffix, ".")+1:])
 	return n

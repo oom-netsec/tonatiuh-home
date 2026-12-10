@@ -46,27 +46,27 @@ import (
 	"tonatiuh/backend/internal/wifi"
 )
 
-// Config de la API.
+// Config is the API's configuration.
 type Config struct {
-	Hosts          []string       // nombres e IP con que se llega: todo lo demás se rechaza
-	TrustedProxies []netip.Prefix // de quién se cree X-Forwarded-For
+	Hosts          []string       // names and IPs it is reached by: anything else is rejected
+	TrustedProxies []netip.Prefix // whose X-Forwarded-For is trusted
 	Timezone       *time.Location
-	Syslog         string // carpeta
+	Syslog         string // folder
 	Version        string
 	Commit         string
 	Now            func() time.Time
-	Data           string // carpeta del núcleo: ahí van datos/importaciones
-	Notices        string // lo que release deja dicho: ahí está disponible.json
-	CA             string // certificado de la CA local (DER o PEM): una ruta, o una URL http(s) de la puerta por la red interna (0.1)
-	Settings       string // carpeta de ajustes.json, que lee el recolector; vacía, Datos
+	Data           string // the core's folder: data/imports go there
+	Notices        string // what release leaves behind: available.json is there
+	CA             string // the local CA's certificate (DER or PEM): a path, or an http(s) URL of the edge over the internal network (0.1)
+	Settings       string // folder of settings.json, which the collector reads; empty means Data
 }
 
-// Recolector es lo que se le pide al recolector.
+// Collector is what is asked of the collector.
 type Collector interface {
 	Request(ctx context.Context, method, rpath string, data, destination any) error
 }
 
-// Servidor junta los dominios detrás de la API.
+// Server joins the domains behind the API.
 type Server struct {
 	c         Config
 	log       *slog.Logger
@@ -83,13 +83,13 @@ type Server struct {
 	Collector Collector
 	OUI       *oui.List
 	Tasks     *tasks.Logging
-	Scheduler *scheduled.Service       // cambios programados
-	Blocks    *blocks.Service          // en el Wi-Fi
-	Software  *versions.Service        // lo que cada equipo dice de sí mismo
-	Agents    *agents.Service          // credenciales de los agentes
-	Own       func() []reports.Finding // lo que el núcleo sabe de sí mismo (bitácora)
-	Since     time.Time                // cuándo arrancó por primera vez esta versión; cero si no se sabe
-	First     *firstrun.First          // el asistente del primer arranque (0.1)
+	Scheduler *scheduled.Service       // scheduled changes
+	Blocks    *blocks.Service          // on the Wi-Fi
+	Software  *versions.Service        // what each device says about itself
+	Agents    *agents.Service          // the agents' credentials
+	Own       func() []reports.Finding // what the core knows about itself (audit log)
+	Since     time.Time                // when this version first started; zero if unknown
+	First     *firstrun.First          // the first-run wizard (0.1)
 	firstDone firstDone
 
 	dryRuns dryRuns
@@ -97,7 +97,7 @@ type Server struct {
 
 	bound  *bucket
 	video  []byte
-	guides map[string][]api.Guide // por idioma
+	guides map[string][]api.Guide // by language
 	memo   memory
 	end    chan struct{}
 	once   sync.Once
@@ -109,7 +109,7 @@ var jsonGuides []byte
 //go:embed guides.json
 var guidesInJSON []byte
 
-// Nuevo servidor; los dominios se ponen antes de Manejador.
+// New returns a server; the domains are set before Handler.
 func New(c Config, log *slog.Logger) (*Server, error) {
 	s := &Server{c: c, log: log, end: make(chan struct{}), bound: &bucket{byIP: map[string]*drops{}, now: c.Now}, video: make([]byte, 32), memo: memory{now: c.Now, m: map[string]*recall{}}}
 	_, _ = rand.Read(s.video)
@@ -124,7 +124,7 @@ func New(c Config, log *slog.Logger) (*Server, error) {
 	return s, nil
 }
 
-// Manejador HTTP completo.
+// Handler is the complete HTTP handler.
 func (s *Server) Handler() (http.Handler, error) {
 	ops, err := readOperations()
 	if err != nil {
@@ -139,25 +139,25 @@ func (s *Server) Handler() (http.Handler, error) {
 	r := &routes{mux: http.NewServeMux(), s: s, ops: ops}
 	si := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, q *http.Request, _ error) {
-			s.fail(w, q, fault.Invalid("shape", "Petición inválida").T("error.request.shape"))
+			s.fail(w, q, fault.Invalid("shape", "Invalid request").T("error.request.shape"))
 		},
 		ResponseErrorHandlerFunc: s.fail,
 	})
 	api.HandlerWithOptions(si, api.StdHTTPServerOptions{BaseURL: prefix, BaseRouter: r,
 		ErrorHandlerFunc: func(w http.ResponseWriter, q *http.Request, _ error) {
-			s.fail(w, q, fault.Invalid("shape", "Petición inválida").T("error.request.shape"))
+			s.fail(w, q, fault.Invalid("shape", "Invalid request").T("error.request.shape"))
 		}})
 	if r.n != len(ops) {
-		return nil, fmt.Errorf("el contrato tiene %d operaciones y se sirven %d", len(ops), r.n)
+		return nil, fmt.Errorf("the contract has %d operations and %d are served", len(ops), r.n)
 	}
-	r.mux.HandleFunc("GET /interno/video", s.videoPermission)
+	r.mux.HandleFunc("GET /internal/video", s.videoPermission)
 	r.mux.HandleFunc("/", func(w http.ResponseWriter, q *http.Request) {
-		s.fail(w, q, fault.NotFound("No existe").T("error.request.not_found"))
+		s.fail(w, q, fault.NotFound("Not found").T("error.request.not_found"))
 	})
 	return s.handler(r), nil
 }
 
-// memoria comparte unos segundos lo que cuesta calcular, entre quienes miran. Una sola vez a la vez por clave.
+// memory shares for a few seconds what is costly to compute among those watching. Once at a time per key.
 type memory struct {
 	now func() time.Time
 	mu  sync.Mutex
@@ -195,7 +195,7 @@ func remember[T any](m *memory, keyName string, lasts time.Duration, f func() (T
 	return v, err
 }
 
-// ── conversiones ────────────────────────────────────────────────────────────
+// ── conversions ─────────────────────────────────────────────────────────────
 
 func (s *Server) statusReport() reports.Base {
 	return reports.Base{S: s.Series, Inv: s.Inventory.Snapshot(), Timezone: s.c.Timezone, Today: s.c.Now(), TplinkPort: s.LiveHub.TplinkPort()}
@@ -256,8 +256,8 @@ func pDate(ts *int64) *time.Time {
 	return &t
 }
 
-// medido: cero es que no se midió (canal, SNR y velocidad de un cliente Wi-Fi).
-// mbps del controlador (entera) como número del contrato; 0 es «sin dato».
+// measured: zero means it was not measured (a Wi-Fi client's channel, SNR and speed).
+// mbps turns the controller's (integer) mbps into the contract's number; 0 means «no data».
 func mbps(n int) *float64 {
 	if n == 0 {
 		return nil
@@ -287,7 +287,7 @@ func o[T any](p *T, def T) T {
 	return *p
 }
 
-// pasar convierte entre estructuras con el mismo JSON, sin dejar campos de más.
+// pass converts between structs with the same JSON, allowing no extra fields.
 func pass[T any](x any) (T, error) {
 	var r T
 	j, err := json.Marshal(x)
@@ -305,7 +305,7 @@ func cursor(c *string) (int64, error) {
 	}
 	n, err := strconv.ParseInt(*c, 10, 64)
 	if err != nil || n <= 0 {
-		return 0, fault.Invalid("cursor", "Cursor inválido").T("error.request.cursor")
+		return 0, fault.Invalid("cursor", "Invalid cursor").T("error.request.cursor")
 	}
 	return n, nil
 }
@@ -372,7 +372,7 @@ func (s *Server) device(ctx context.Context, e *inventory.Device) api.Device {
 	return r
 }
 
-// interfaces del cuerpo tal como llegaron: aquí importa si un campo vino nulo o no vino.
+// interfaces from the body as they came: here it matters whether a field came null or did not come.
 func (s *Server) interfaces(ctx context.Context, rpath ...string) *[]inventory.NewInterface {
 	raw := json.RawMessage(de(ctx).body)
 	for _, k := range rpath {
@@ -434,7 +434,7 @@ func (s *Server) client(c reading.Client) api.WifiClient {
 	if c.SNR > 0 {
 		bySnr = wifi.SNRQuality(float64(c.SNR))
 	}
-	if q := api.WifiClientQuality(wifi.Worst(byRssi, bySnr)); q != "" { // Gana la peor
+	if q := api.WifiClientQuality(wifi.Worst(byRssi, bySnr)); q != "" { // The worst wins
 		r.Quality = &q
 	}
 	if c.Protocol != "" {
@@ -445,8 +445,8 @@ func (s *Server) client(c reading.Client) api.WifiClient {
 	return r
 }
 
-// clienteTplink en la lista del Wi-Fi: «vía TP-Link», sin señal ni calidad (su firmware no la da).
-// Con su velocidad, «desde» (leido menos el tiempo conectado) y el SSID de su banda; no se bloquea.
+// tplinkClient in the Wi-Fi list: «via TP-Link», without signal or quality (its firmware doesn't give them).
+// With its speed, «since» (read time minus time connected) and its band's SSID; it can't be blocked.
 func (s *Server) tplinkClient(c reading.TplinkClient, wasRead time.Time) api.WifiClient {
 	inv, via := s.Inventory.Snapshot(), api.WifiClientViaTplink
 	r := api.WifiClient{Mac: c.MAC, Device: deviceId(inv.FromMAC(c.MAC)), Name: text(cmp.Or(inv.Name(c.MAC), c.Name)), Ip: text(c.IP), Ap: apTplink, Via: &via,
@@ -462,10 +462,10 @@ func (s *Server) tplinkClient(c reading.TplinkClient, wasRead time.Time) api.Wif
 
 const apTplink = reading.APTplink
 
-// EventoRed en la forma del contrato (también sale por el flujo en vivo).
+// NetworkEvent in the contract's shape (it also goes out on the live stream).
 func (s *Server) NetworkEvent(e series.Event) api.NetworkEvent {
 	r := api.NetworkEvent{When: date(e.TS), Type: api.NetworkEventType(e.Type), Object: e.Object, Device: deviceId(s.Inventory.Snapshot().FromMAC(e.Object)), From: s.locationOf(e.From), To: s.locationOf(e.A)}
-	if c, p, ok := reading.FromOtherSwitch(e.Object); ok { // un puerto de otro switch: su clave aparte
+	if c, p, ok := reading.FromOtherSwitch(e.Object); ok { // a port of another switch: its key apart
 		r.Switch, r.Object = &c, p
 		if d, _ := s.LiveHub.Snapshot().FromSwitch(c); d != nil {
 			for _, x := range d.Ports {
@@ -480,7 +480,7 @@ func (s *Server) NetworkEvent(e series.Event) api.NetworkEvent {
 	return r
 }
 
-// lugarDe un evento (de dónde a dónde se movió una MAC): un puerto de otro switch, con el nombre de ese switch.
+// locationOf an event (where a MAC moved from and to): a port of another switch, with that switch's name.
 func (s *Server) locationOf(l *string) *string {
 	if l == nil {
 		return nil
@@ -491,7 +491,7 @@ func (s *Server) locationOf(l *string) *string {
 	return l
 }
 
-// nombre con que se muestra un objeto: el del equipo, o la descripción del puerto. Nulo si no tiene.
+// name an object is shown with: the device's, or the port's description. Nil if it has none.
 func (s *Server) name(object string, device *string) *string {
 	inv := s.Inventory.Snapshot()
 	if device != nil {
@@ -507,9 +507,21 @@ func (s *Server) name(object string, device *string) *string {
 	return text(inv.Name(object))
 }
 
-// sinDatos: la fuente aún no entrega su primera lectura.
+// noData: the source hasn't delivered its first reading yet. The message is the key's English text; what is unused.
 func noData(what, keyName string) error {
-	return fault.NotAvailable("no_data", "Aún no hay lectura %s", what).T(keyName)
+	return fault.NotAvailable("no_data", "%s", cmp.Or(noDataText[keyName], "There's no reading yet")).T(keyName)
+}
+
+// noDataText: the English texts of error.no_data.* (contract/texts/en.yaml).
+var noDataText = map[string]string{
+	"error.no_data.network":   "There's no reading from the network yet",
+	"error.no_data.wifi":      "There's no Wi-Fi reading yet",
+	"error.no_data.switch":    "There's no reading from the switch yet",
+	"error.no_data.neighbors": "There's no reading of neighboring networks yet",
+	"error.no_data.internet":  "There's no internet reading yet",
+	"error.no_data.host":      "There's no reading from the server yet",
+	"error.no_data.printer":   "There's no reading from the printer yet",
+	"error.no_data.printer3d": "There's no reading from the 3D printer yet",
 }
 
 // ── video ───────────────────────────────────────────────────────────────────
@@ -522,12 +534,12 @@ func (s *Server) videoSigning(stream, session string, expires int64) string {
 	return strconv.FormatInt(expires, 36) + "." + base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
-// permisoVideo contesta a la puerta (Caddy, forward_auth) si ese flujo se le puede dar a esa sesión. La clave es corta y de esa sesión.
+// videoPermission answers the edge (Caddy, forward_auth) whether that stream may be given to that session. The key is short-lived and belongs to that session.
 func (s *Server) videoPermission(w http.ResponseWriter, r *http.Request) {
 	err := func() error {
 		g, err := r.Cookie(cookie)
 		if err != nil {
-			return fault.NoSession("no_session", "Entra primero").T("error.session.login")
+			return fault.NoSession("no_session", "Sign in first").T("error.session.login")
 		}
 		ses, err := s.Sessions.Validate(r.Context(), g.Value)
 		if err != nil {
@@ -535,13 +547,13 @@ func (s *Server) videoPermission(w http.ResponseWriter, r *http.Request) {
 		}
 		u, err := url.Parse(r.Header.Get("X-Forwarded-Uri"))
 		if err != nil || !strings.HasPrefix(u.Path, "/video/") || r.Method != http.MethodGet {
-			return fault.Forbidden("video", "Dirección inválida").T("error.video.address")
+			return fault.Forbidden("video", "Invalid address").T("error.video.address")
 		}
 		q := u.Query()
 		v, _, _ := strings.Cut(q.Get("key"), ".")
 		expires, err := strconv.ParseInt(v, 36, 64)
 		if err != nil || s.c.Now().Unix() > expires || !hmac.Equal([]byte(q.Get("key")), []byte(s.videoSigning(q.Get("src"), ses.ID, expires))) {
-			return fault.Forbidden("video", "Permiso de video vencido").T("error.video.expired")
+			return fault.Forbidden("video", "The video permission expired").T("error.video.expired")
 		}
 		return nil
 	}()

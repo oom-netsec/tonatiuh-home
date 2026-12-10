@@ -13,25 +13,25 @@ import (
 	"tonatiuh/backend/internal/reading"
 )
 
-// Foto es el inventario en un instante. No se modifica: quien la tenga la lee sin candados.
+// Snapshot is the inventory at one instant. It is never modified: whoever holds it reads it without locks.
 type Snapshot struct {
-	Devices  []*Device // por nombre
+	Devices  []*Device // by name
 	Links    []Link
 	Diagrams map[string]Diagram
 	Floors   []Floor
 	Network  Network
 	byID     map[string]*Device
-	byMAC    map[string]*Device // solo no retirados
+	byMAC    map[string]*Device // only devices not retired
 	byAP     map[string]*Device
 }
 
-// Equipo por id; nulo si no existe.
+// Device returns the device with that id; nil if there is none.
 func (f *Snapshot) Device(id string) *Device { return f.byID[id] }
 
-// DeMAC devuelve el equipo vigente con esa MAC; nulo si no hay.
+// FromMAC returns the current device with that MAC; nil if there is none.
 func (f *Snapshot) FromMAC(mac string) *Device { return f.byMAC[mac] }
 
-// Esperada es la IP que debe tener esa MAC; vacía si no se sabe.
+// Expected is the IP that MAC should have; empty if unknown.
 func (f *Snapshot) Expected(mac string) string {
 	if e := f.byMAC[mac]; e != nil {
 		for _, i := range e.Interfaces {
@@ -43,7 +43,7 @@ func (f *Snapshot) Expected(mac string) string {
 	return ""
 }
 
-// DeCasa: una IP que puede ser la de un aparato. Fuera de la red de la casa solo vale la que alguien puso en una ficha.
+// FromHome: an IP that can belong to a device. Outside the home network only an IP someone wrote in a device's record counts.
 func (f *Snapshot) FromHome(ip string) bool {
 	if !reading.DeviceIP(ip) {
 		return false
@@ -62,10 +62,10 @@ func (f *Snapshot) FromHome(ip string) bool {
 	return false
 }
 
-// DeAP devuelve el equipo que es ese AP.
+// FromAP returns the device that is that AP.
 func (f *Snapshot) FromAP(name string) *Device { return f.byAP[strings.ToLower(name)] }
 
-// DeTipo devuelve el primer equipo vigente de un tipo.
+// FromType returns the first current device of a type.
 func (f *Snapshot) FromType(typ string) *Device {
 	for _, e := range f.Devices {
 		if e.Type == typ && e.Stage != Retired {
@@ -75,7 +75,7 @@ func (f *Snapshot) FromType(typ string) *Device {
 	return nil
 }
 
-// Nombre de una MAC; vacío si no está en el inventario o solo está aprobada.
+// Name of a MAC; empty if it is not in the inventory or is only approved.
 func (f *Snapshot) Name(mac string) string {
 	if e := f.byMAC[mac]; e != nil && e.Stage != Approved {
 		return e.Name
@@ -83,7 +83,7 @@ func (f *Snapshot) Name(mac string) string {
 	return ""
 }
 
-// Vigentes son los no retirados.
+// Current returns the devices that are not retired.
 func (f *Snapshot) Current() (r []*Device) {
 	for _, e := range f.Devices {
 		if e.Stage != Retired {
@@ -93,7 +93,7 @@ func (f *Snapshot) Current() (r []*Device) {
 	return r
 }
 
-// Presencia son los equipos que se siguen.
+// Presence returns the devices that are tracked.
 func (f *Snapshot) Presence() (r []*Device) {
 	for _, e := range f.Current() {
 		if e.NetworkRole.Presence && len(e.MACs()) > 0 {
@@ -103,7 +103,7 @@ func (f *Snapshot) Presence() (r []*Device) {
 	return r
 }
 
-// Fijos: MAC → equipo con lugar conocido que no se mueve (calibra distancias, delata cortes de luz).
+// Fixed: MAC → device with a known location that does not move (calibrates distances, reveals power cuts).
 func (f *Snapshot) Fixed() map[string]*Device {
 	r := map[string]*Device{}
 	for _, e := range f.Current() {
@@ -116,7 +116,7 @@ func (f *Snapshot) Fixed() map[string]*Device {
 	return r
 }
 
-// PisoDeAP dice en qué piso está un AP.
+// APFloor says which floor an AP is on.
 func (f *Snapshot) APFloor(ap string) *string {
 	if e := f.FromAP(ap); e != nil && e.Location != nil {
 		return &e.Location.Floor
@@ -174,7 +174,7 @@ func readSnapshot(ctx context.Context, c db.Querier) (*Snapshot, error) {
 			return err
 		}
 		if e := byID[strings.TrimPrefix(k, tokenKey)]; e != nil && json.Unmarshal([]byte(j), &e.Token) != nil {
-			e.Token = Token{} // una dañada no deja sin inventario
+			e.Token = Token{} // a damaged one does not leave us without an inventory
 		}
 		return nil
 	}, "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?", len(tokenKey), tokenKey); err != nil {
@@ -236,10 +236,10 @@ func readSnapshot(ctx context.Context, c db.Querier) (*Snapshot, error) {
 type scannable interface{ Scan(...any) error }
 
 const (
-	deviceColumns    = "id, nombre, tipo, icono, modelo, dueno, notas, etapa, COALESCE(etapa_previa, ''), lugar, vigilancia, rol_red, flujos, reemplaza_a, revision"
-	interfaceColumns = "equipo, id, mac, modo_ip, ip_esperada"
-	linkColumns      = "id, a, a_puerto, b, b_puerto, tipo, origen"
-	diagramColumns   = "id, titulo, revision, nodos, grupos"
+	deviceColumns    = "id, name, type, icon, model, owner, notes, stage, COALESCE(previous_stage, ''), location, monitoring, network_role, streams, replaces, revision"
+	interfaceColumns = "device, id, mac, ip_mode, expected_ip"
+	linkColumns      = "id, a, a_port, b, b_port, type, origin"
+	diagramColumns   = "id, title, revision, nodes, groups"
 )
 
 func scanDevice(r scannable) (*Device, error) {

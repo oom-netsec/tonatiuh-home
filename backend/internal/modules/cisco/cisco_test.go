@@ -52,7 +52,7 @@ func agent(t *testing.T) (*fakeagent.Agent, *snmp.Client) {
 	set("fdb_puerto", "0.0.94.0.83.9", 1)
 	set("fdb_estado", "0.0.94.0.83.9", 3)
 	set("fdb_puerto", "0.0.94.0.83.8", 1)
-	set("fdb_estado", "0.0.94.0.83.8", 4) // propia del switch: no cuenta
+	set("fdb_estado", "0.0.94.0.83.8", 4) // the switch's own: doesn't count
 	set("arp", "1.192.0.2.9", "\x00\x00\x5e\x00\x53\x09")
 	set("cdp_id", "10102.7", "NORTE")
 	set("cdp_puerto", "10102.7", "GigabitEthernet0")
@@ -87,7 +87,7 @@ func TestSwitchBySnmp(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := x.(reading.SwitchData)
-	if d.Host != "192.0.2.2" { // con ella, el núcleo sabe qué equipo del inventario es cada switch
+	if d.Host != "192.0.2.2" { // with it, the core knows which inventory device each switch is
 		t.Error(d.Host)
 	}
 	p := d.Ports[0]
@@ -103,7 +103,7 @@ func TestSwitchBySnmp(t *testing.T) {
 	}
 	a.Set(fast["in_oct"]+".10101", int64(1000+75_000))
 	a.Set(fast["in_err"]+".10101", int64(1003))
-	a.Set(slow["description"]+".10101", "otra") // dentro del minuto no se relee
+	a.Set(slow["description"]+".10101", "otra") // within the minute it isn't reread
 	now = now.Add(10 * time.Second)
 	x, err = s.Read(ctx, reading.Orders{})
 	if err != nil {
@@ -112,7 +112,7 @@ func TestSwitchBySnmp(t *testing.T) {
 	if p = x.(reading.SwitchData).Ports[0]; *p.InBps != 60_000 || *p.Errors != 3 || p.Seconds != 10 || p.Description != "puerto ejemplo" {
 		t.Fatalf("%+v", p)
 	}
-	a.Set(fast["in_oct"]+".10101", int64(5)) // el switch reinició sus contadores
+	a.Set(fast["in_oct"]+".10101", int64(5)) // the switch reset its counters
 	now = now.Add(60 * time.Second)
 	x, _ = s.Read(ctx, reading.Orders{})
 	if p = x.(reading.SwitchData).Ports[0]; p.InBps != nil || p.Description != "otra" {
@@ -120,7 +120,7 @@ func TestSwitchBySnmp(t *testing.T) {
 	}
 	a.Mute(true)
 	if _, err := s.Read(ctx, reading.Orders{}); err == nil {
-		t.Fatal("un switch mudo no es un switch sin puertos")
+		t.Fatal("a mute switch is not a switch without ports")
 	}
 }
 
@@ -134,7 +134,7 @@ func ewcFake(t *testing.T, routes map[string]string) (*EWC, *[]string) {
 			return
 		}
 		*requested = append(*requested, r.URL.String())
-		if v, there := routes["extras"]; there && strings.Contains(r.URL.RawQuery, "policy-data") { // la consulta aparte
+		if v, there := routes["extras"]; there && strings.Contains(r.URL.RawQuery, "policy-data") { // the separate query
 			if v == "" {
 				w.WriteHeader(400)
 				return
@@ -176,11 +176,11 @@ func TestEwcOddCases(t *testing.T) {
 	e, _ := ewcFake(t, empty)
 	x, err := e.Read(ctx, reading.Orders{})
 	if err != nil || len(x.(reading.WiFiData).Clients) != 0 || x.(reading.WiFiData).APs[0].Name != "Norte" {
-		t.Fatalf("cero clientes es una lectura válida: %+v %v", x, err)
+		t.Fatalf("zero clients is a valid reading: %+v %v", x, err)
 	}
 	for name, routes := range map[string]map[string]string{
-		"sin APs": {"client-oper-data": "", "capwap-data": "", "radio-oper-data": "", "rrm-measurement": ""},
-		"404":     {"client-oper-data": ""}, "no es JSON": {"client-oper-data": "<html>", "capwap-data": aps, "radio-oper-data": "", "rrm-measurement": ""},
+		"no APs": {"client-oper-data": "", "capwap-data": "", "radio-oper-data": "", "rrm-measurement": ""},
+		"404":    {"client-oper-data": ""}, "not JSON": {"client-oper-data": "<html>", "capwap-data": aps, "radio-oper-data": "", "rrm-measurement": ""},
 	} {
 		e, _ := ewcFake(t, routes)
 		if _, err := e.Read(ctx, reading.Orders{}); err == nil || strings.Contains(err.Error(), "secreta") {
@@ -210,7 +210,7 @@ func TestEwcOnlyItsCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Read(ctx, reading.Orders{}); err == nil || !strings.Contains(err.Error(), "certificado") {
+	if _, err := e.Read(ctx, reading.Orders{}); err == nil || !strings.Contains(err.Error(), "certificate") {
 		t.Fatal(err)
 	}
 	for _, m := range [][2]string{{"http://192.0.2.1", strings.Repeat("ab", 32)}, {"https://192.0.2.1", ""}} {
@@ -223,20 +223,20 @@ func TestEwcOnlyItsCertificate(t *testing.T) {
 func TestConfigEwc(t *testing.T) {
 	routes := map[string]string{}
 	for _, m := range Models {
-		routes[m] = `{"` + m + `":{"b":1,"to":2}}`
+		routes[m] = `{"` + m + `":{"b":1,"a":2}}`
 	}
 	e, _ := ewcFake(t, routes)
 	d, err := e.Config(ctx)
-	if err != nil || strings.Count(string(d), "native:native") != 2 || strings.Index(string(d), `"to": 2`) > strings.Index(string(d), `"b": 1`) {
+	if err != nil || strings.Count(string(d), "native:native") != 2 || strings.Index(string(d), `"a": 2`) > strings.Index(string(d), `"b": 1`) {
 		t.Fatal(string(d), err)
 	}
 	delete(routes, Models[3])
 	if _, err := e.Config(ctx); err == nil {
-		t.Fatal("un modelo faltante no es una config completa")
+		t.Fatal("a missing model is not a complete config")
 	}
 }
 
-// Una MAC con varias IP: se mandan todas, para que elija quien sabe cuál debe tener.
+// A MAC with several IPs: all are sent, so whoever knows which it should have can pick.
 func TestSeveralIpsInAMac(t *testing.T) {
 	m := snmp.Value{Text: "\x00\x00\x5e\x00\x53\x09"}
 	d, _ := translate(tables{"arp": {"1.192.0.2.7": m, "1.192.0.2.155": m, "1.192.0.2.9": {Text: "\x00\x00\x5e\x00\x53\x0a"}}}, nil, 0)
@@ -245,8 +245,8 @@ func TestSeveralIpsInAMac(t *testing.T) {
 	}
 }
 
-// Protocolo (de ewlc-ms-phy-type, en la misma consulta), y aparte flujos espaciales, VLAN y autenticación. Si la consulta aparte
-// falla (un campo que esa versión no conoce), esos quedan vacíos y los clientes se leen igual.
+// Protocol (from ewlc-ms-phy-type, in the same query), and separately spatial streams, VLAN and authentication. If the separate query
+// fails (a field that version doesn't know), those stay empty and the clients are read anyway.
 func TestEwcDataOfClient(t *testing.T) {
 	aps := `{"x:capwap-data":[{"wtp-mac":"00:00:5e:00:53:01","name":"NORTE","ip-addr":"192.0.2.4"}]}`
 	main := `{"x:client-oper-data":{"common-oper-data":[{"client-mac":"00:00:5E:00:53:09","ap-name":"SUR"}],
@@ -266,16 +266,16 @@ func TestEwcDataOfClient(t *testing.T) {
 	}
 	e, _ = ewcFake(t, map[string]string{"client-oper-data": main, "extras": "", "capwap-data": aps, "radio-oper-data": "", "rrm-measurement": ""})
 	if x, err = e.Read(ctx, reading.Orders{}); err != nil {
-		t.Fatal("la consulta aparte tumbó la lectura:", err)
+		t.Fatal("the separate query brought down the reading:", err)
 	}
 	if c := x.(reading.WiFiData).Clients[0]; c.Protocol != "802.11ax" || c.Streams != nil || c.VLAN != nil || c.Authentication != "" || c.RSSI != -50 {
 		t.Fatalf("%+v", c)
 	}
 	e, _ = ewcFake(t, map[string]string{"client-oper-data": main, "extras": "lenta", "capwap-data": aps, "radio-oper-data": "", "rrm-measurement": ""})
-	e.extrasDeadline = 100 * time.Millisecond //: la aparte lleva su propio plazo (15 s); si tarda, solo ella queda nula
+	e.extrasDeadline = 100 * time.Millisecond // the separate one has its own deadline (15 s); if it is slow, only it stays null
 	start := time.Now()
 	if x, err = e.Read(ctx, reading.Orders{}); err != nil || time.Since(start) > 3*time.Second {
-		t.Fatal("la consulta lenta tumbó o detuvo la lectura:", err, time.Since(start))
+		t.Fatal("the slow query brought down or stalled the reading:", err, time.Since(start))
 	}
 	if c := x.(reading.WiFiData).Clients[0]; c.Streams != nil || c.RSSI != -50 {
 		t.Fatalf("%+v", c)

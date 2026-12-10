@@ -24,7 +24,7 @@ func TestAsksAndResponds(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := Listen(s); err == nil {
-		t.Fatal("dos servicios en el mismo socket")
+		t.Fatal("two services on the same socket")
 	}
 	srv := &http.Server{Handler: Require(key, time.Now, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var x map[string]string
@@ -33,7 +33,7 @@ func TestAsksAndResponds(t *testing.T) {
 			return
 		}
 		if x["a"] == "mal" {
-			Respond(w, fault.Conflict("busy", "Hay otra"))
+			Respond(w, fault.Conflict("busy", "There is another one"))
 			return
 		}
 		Respond(w, map[string]string{"eco": x["a"] + r.URL.Query().Get("q")})
@@ -49,7 +49,7 @@ func TestAsksAndResponds(t *testing.T) {
 		t.Fatal(f)
 	}
 	if f := fault.From(NewClient(s, Key("otra-llave-otra-llave-otra-llave-")).Request(context.Background(), "POST", "/x", map[string]string{}, nil)); f == nil || f.HTTP != 401 {
-		t.Fatal("aceptó otra llave", f)
+		t.Fatal("accepted another key", f)
 	}
 }
 
@@ -78,7 +78,7 @@ func TestKey(t *testing.T) {
 	r := filepath.Join(t.TempDir(), "k")
 	os.WriteFile(r, key, 0o644)
 	if _, err := ReadKey(r); err == nil {
-		t.Fatal("aceptó una llave que otros pueden leer")
+		t.Fatal("accepted a key others can read")
 	}
 	os.Chmod(r, 0o600)
 	if k, err := ReadKey(r); err != nil || string(k) != string(key) {
@@ -86,12 +86,12 @@ func TestKey(t *testing.T) {
 	}
 	os.WriteFile(r, []byte("cuts"), 0o600)
 	if _, err := ReadKey(r); err == nil {
-		t.Fatal("aceptó una llave corta")
+		t.Fatal("accepted a short key")
 	}
 }
 
-// Mutación firma.go: con el mapa de números únicos lleno de los de la ventana, uno nuevo se rechaza: dejarlo pasar sin recordarlo
-// permitiría repetirlo.
+// Mutation signing.go: with the nonce map full of those within the window, a new one is rejected: letting it through without
+// remembering it would allow replaying it.
 func TestUniqueFull(t *testing.T) {
 	h := Require(key, time.Now, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
 	ts := strconv.FormatInt(time.Now().Unix(), 10)

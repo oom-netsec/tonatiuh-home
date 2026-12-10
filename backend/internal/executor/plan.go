@@ -20,35 +20,35 @@ import (
 )
 
 const (
-	cdpOid       = ".1.3.6.1.4.1.9.9.23.1.2.1.1.6" // índice ifIndex.n
-	fdbOid       = ".1.3.6.1.2.1.17.4.3.1.2"       // índice MAC en decimal → puerto de puente
-	bridgeOid    = ".1.3.6.1.2.1.17.1.4.1.2"       // puerto de puente → ifIndex
-	recordS      = 10                              // lo que tarda en caerse lo que se va a caer: antes, lo de detrás se ve como estaba
+	cdpOid       = ".1.3.6.1.4.1.9.9.23.1.2.1.1.6" // index ifIndex.n
+	fdbOid       = ".1.3.6.1.2.1.17.4.3.1.2"       // index MAC in decimal → bridge port
+	bridgeOid    = ".1.3.6.1.2.1.17.1.4.1.2"       // bridge port → ifIndex
+	recordS      = 10                              // how long what is going to drop takes to drop: before that, what is behind looks as it was
 	planLinkS    = 60
 	maxNeighborS = 300
 	maxPlans     = 50
 	planLimit    = 15 * time.Minute
-	readLasts    = 15 * time.Minute // lo que sirve la configuración leída para decidir
-	roundLimit   = 5 * time.Minute  // lo que se insiste en regresar mientras el switch no contesta
-	maxWait      = time.Minute      // entre intento e intento
-	final        = 4                // veces que se intenta anotar el final
+	readLasts    = 15 * time.Minute // how long the read configuration is good for deciding
+	roundLimit   = 5 * time.Minute  // how long reverting keeps trying while the switch does not answer
+	maxWait      = time.Minute      // between attempts
+	final        = 4                // times recording the outcome is tried
 )
 
 var (
-	errNotApplied = errors.New("el switch no dejó el valor pedido")
-	errForeign    = errors.New("ya no está como el plan lo dejó")
-	errIndex      = errors.New("el índice ya es de otro puerto")
-	errJournal    = errors.New("no se pudo anotar")
+	errNotApplied = errors.New("the switch didn't keep the requested value")
+	errForeign    = errors.New("it is no longer as the plan left it")
+	errIndex      = errors.New("the index now belongs to another port")
+	errJournal    = errors.New("it could not be recorded")
 )
 
-// sinPlantillas: puertos en los que nunca (contrato/plantillas.yaml, «prohibidos»).
+// noTemplates: ports where templates never apply (contract/templates.yaml, "forbidden").
 var noTemplates = templates.All.Forbidden
 
-// EjecutarPlan acepta un plan (o dice por qué no) y lo corre aparte, como una acción.
+// RunPlan accepts a plan (or says why not) and runs it apart, like an action.
 func (a *Actions) RunPlan(ctx context.Context, o orders.Plan) (orders.PlanState, error) {
 	var nothing orders.PlanState
 	if !ids.Valid(o.ID) {
-		return nothing, fault.Invalid("id", "Falta el identificador de la acción").T("error.action.missing_id")
+		return nothing, fault.Invalid("id", "Action ID missing").T("error.action.missing_id")
 	}
 	vs, err := a.validatePlan(ctx, o)
 	if err != nil {
@@ -66,8 +66,8 @@ func (a *Actions) RunPlan(ctx context.Context, o orders.Plan) (orders.PlanState,
 	e, err := a.preparePlan(ctx, o, vs)
 	if err == nil {
 		if err = a.recordPlan(e, true); err != nil {
-			a.log.Error("diario de planes", "error", err)
-			err = fault.NotAvailable("executor", "No se pudo anotar la acción: no se hizo nada").T("error.executor.not_recorded").Con(map[string]any{"reason": "journal"})
+			a.log.Error("plans journal", "error", err)
+			err = fault.NotAvailable("executor", "The action couldn't be recorded: nothing was done").T("error.executor.not_recorded").Con(map[string]any{"reason": "journal"})
 		}
 	}
 	if err != nil {
@@ -86,19 +86,19 @@ func (a *Actions) RunPlan(ctx context.Context, o orders.Plan) (orders.PlanState,
 	return archive, nil
 }
 
-// validarPlan: cada cambio como la acción que es, y que regresarlo tampoco toque algo protegido.
+// validatePlan: every change as the action it is, and reverting it must not touch anything protected either.
 func (a *Actions) validatePlan(ctx context.Context, o orders.Plan) (vs []validated, err error) {
 	if slices.Contains(noTemplates, o.Port) {
-		return nil, fault.Forbidden("port", "En %s no se aplican plantillas", o.Port).T("error.plan.port", "port", o.Port)
+		return nil, fault.Forbidden("port", "Templates are not applied on %s", o.Port).T("error.plan.port", "port", o.Port)
 	}
 	if len(o.Changes) == 0 {
-		return nil, fault.Conflict("nothing", "No hay nada que aplicar: ya está todo").T("error.plan.nothing")
+		return nil, fault.Conflict("nothing", "There is nothing to apply: it is all in place").T("error.plan.nothing")
 	}
 	can, location := orders.ActionsPlan[o.Part], -1
 	for _, c := range o.Changes {
-		i := slices.Index(can, c.Action) // solo las de esa parte, cada una una vez y en su orden
+		i := slices.Index(can, c.Action) // only those of that part, each once and in its order
 		if i <= location {
-			return nil, fault.Invalid("action", "Acción desconocida").T("error.action.unknown")
+			return nil, fault.Invalid("action", "Unknown action").T("error.action.unknown")
 		}
 		location = i
 		v, err := a.validate(ctx, orders.Action{Action: c.Action, Port: &o.Port, Value: c.Value, Origin: o.Origin, Confirmed: o.Confirmed})
@@ -109,27 +109,27 @@ func (a *Actions) validatePlan(ctx context.Context, o orders.Plan) (vs []validat
 			v.value = strconv.Itoa(v.vlan)
 		}
 		round := orders.Action{Action: orders.Reverse(c.Action, c.Si), Port: &o.Port, Origin: o.Origin, Confirmed: o.Confirmed}
-		if c.Value != nil || c.Action == "description" || c.Action == "vlan" { // lo que se escribiría al regresar, siempre validado
+		if c.Value != nil || c.Action == "description" || c.Action == "vlan" { // what reverting would write, always validated
 			round.Value = &c.Si
 		}
-		if _, err := a.validate(ctx, round); err != nil { // lo que no se podría regresar, no se hace
+		if _, err := a.validate(ctx, round); err != nil { // what could not be reverted is not done
 			return nil, err
 		}
 		vs = append(vs, v)
 	}
-	if o.Part == orders.ApplyPart { // lo mismo que el núcleo, pero con lo que este servicio leyó del switch
+	if o.Part == orders.ApplyPart { // the same as the core, but with what this service read from the switch
 		blk, err := a.live(o.Port)
 		if err != nil {
 			return nil, err
 		}
 		if templates.Unknown(blk) != "" {
-			return nil, fault.Forbidden("not_recognized", "Puerto con configuración que no reconozco: %s", "…").T("error.plan.not_recognized", "line", "…") // el renglón puede traer un secreto: lo enseña el núcleo, tapado
+			return nil, fault.Forbidden("not_recognized", "Port with configuration I do not recognize: %s", "…").T("error.plan.not_recognized", "line", "…") // the line may hold a secret: the core shows it, masked
 		}
 	}
 	return vs, nil
 }
 
-// vivo: los renglones del puerto en la configuración que este servicio leyó hace poco, sin ningún cambio suyo desde entonces.
+// live: the port's lines in the configuration this service read recently, with no change of its own since then.
 func (a *Actions) live(port string) ([]string, error) {
 	a.mu.Lock()
 	v := a.readItem
@@ -140,10 +140,10 @@ func (a *Actions) live(port string) ([]string, error) {
 			return b, nil
 		}
 	}
-	return nil, fault.Conflict("no_config", "Para aplicar hace falta el simulacro con la configuración leída ahora").T("error.plan.not_live")
+	return nil, fault.Conflict("no_config", "Applying needs the dry run with the configuration read now").T("error.plan.not_live")
 }
 
-// leida del switch: lo que corre, cuándo y cuántos cambios iban al empezar a leer.
+// readItem from the switch: what runs, when, and how many changes there were when reading started.
 type readItem struct {
 	lines []string
 	when  time.Time
@@ -152,7 +152,7 @@ type readItem struct {
 
 func (a *Actions) time() int { a.mu.Lock(); defer a.mu.Unlock(); return a.changes }
 
-// Leida recuerda lo que corre, para decidir con ello. vez: cuántos cambios iban antes de pedirla.
+// Read remembers what runs, to decide with it. time: how many changes there were before asking for it.
 func (a *Actions) Read(d []byte, time int) {
 	r := strings.Split(strings.ReplaceAll(string(d), "\r", ""), "\n")
 	a.mu.Lock()
@@ -160,13 +160,13 @@ func (a *Actions) Read(d []byte, time int) {
 	a.readItem = readItem{r, a.now(), time}
 }
 
-// prepararPlan lee cómo está cada cosa. Si algo no está como en el simulacro, no se hace nada.
+// preparePlan reads how everything is. If something is not as in the dry run, nothing is done.
 func (a *Actions) preparePlan(ctx context.Context, o orders.Plan, vs []validated) (*orders.PlanState, error) {
 	e := &orders.PlanState{ID: o.ID, Port: o.Port, Phase: orders.InProgress, Step: "applying", Start: a.now().UTC(), Writes: []orders.PlanWrite{}}
 	if a.c.other() {
 		e.Switch = a.c.Key
 	}
-	if o.Part == orders.RevertPart { // cada cosa se mira al regresarla: aquí no importa cómo esté
+	if o.Part == orders.RevertPart { // each thing is checked when reverted: how it is does not matter here
 		for i, c := range o.Changes {
 			v := vs[i].value
 			e.Done = append(e.Done, orders.PlanDone{Line: c.Line, Action: c.Action, Before: c.Si, Want: orders.Target(c.Action, &v), State: orders.UnknownKnows, When: e.Start})
@@ -176,17 +176,17 @@ func (a *Actions) preparePlan(ctx context.Context, o orders.Plan, vs []validated
 	}
 	if err := a.sameIndex(ctx, vs[0].p); err != nil {
 		if errors.Is(err, errIndex) {
-			return nil, fault.Conflict("change", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.change")
+			return nil, fault.Conflict("change", "The port is no longer as it was in the dry run: run it again").T("error.plan.change")
 		}
-		return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
+		return nil, fault.Device("The switch isn't responding: %v", err).T("error.switch.not_answering", "reason", err.Error())
 	}
 	for i, c := range o.Changes {
 		today, err := a.value(ctx, vs[i].p, c.Action)
 		if err != nil {
-			return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
+			return nil, fault.Device("The switch isn't responding: %v", err).T("error.switch.not_answering", "reason", err.Error())
 		}
 		if today != c.Si {
-			return nil, fault.Conflict("change", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.change")
+			return nil, fault.Conflict("change", "The port is no longer as it was in the dry run: run it again").T("error.plan.change")
 		}
 		v := vs[i].value
 		e.Done = append(e.Done, orders.PlanDone{Line: c.Line, Action: c.Action, Before: today, Want: orders.Target(c.Action, &v), State: orders.Pending, When: e.Start})
@@ -195,10 +195,10 @@ func (a *Actions) preparePlan(ctx context.Context, o orders.Plan, vs []validated
 	if falls(e) && o.Neighbor == nil && !slices.ContainsFunc(o.Changes, func(c orders.PlanChange) bool { return c.Action == "off" }) {
 		x, err := a.e.Read(ctx, operOid+"."+vs[0].p.ifIndex)
 		if err != nil {
-			return nil, fault.Device("El switch no contesta: %v", err).T("error.switch.not_answering", "reason", err.Error())
+			return nil, fault.Device("The switch isn't responding: %v", err).T("error.switch.not_answering", "reason", err.Error())
 		}
-		if x.Num == 1 { // hay algo detrás que el simulacro no vio
-			return nil, fault.Conflict("change", "El puerto ya no está como en el simulacro: vuelve a hacerlo").T("error.plan.change")
+		if x.Num == 1 { // there is something behind that the dry run did not see
+			return nil, fault.Conflict("change", "The port is no longer as it was in the dry run: run it again").T("error.plan.change")
 		}
 	}
 	if falls(e) && o.Neighbor != nil {
@@ -212,7 +212,7 @@ func (a *Actions) preparePlan(ctx context.Context, o orders.Plan, vs []validated
 
 func neighborWait(o orders.Plan) int { return min(max(o.NeighborS, 0), maxNeighborS) }
 
-// seCae: ¿algún cambio puede tirar lo que hay detrás?
+// falls: can any change bring down what is behind?
 func falls(e *orders.PlanState) bool {
 	return slices.ContainsFunc(e.Done, func(h orders.PlanDone) bool { return h.Action != "description" })
 }
@@ -223,12 +223,12 @@ func (a *Actions) sameIndex(ctx context.Context, p port) error {
 		return err
 	}
 	if name.Text != p.Name {
-		return fmt.Errorf("%w: %s no es %s", errIndex, p.ifIndex, p.Name)
+		return fmt.Errorf("%w: %s is not %s", errIndex, p.ifIndex, p.Name)
 	}
 	return nil
 }
 
-// valor de hoy de lo que esa acción cambia.
+// value: today's value of what that action changes.
 func (a *Actions) value(ctx context.Context, p port, action string) (string, error) {
 	switch action {
 	case "description":
@@ -244,20 +244,20 @@ func (a *Actions) value(ctx context.Context, p port, action string) (string, err
 	}
 	x, err := a.e.Read(ctx, oid)
 	if err == nil && x.Num != 1 && x.Num != 2 {
-		err = errors.New("no se sabe cómo está")
+		err = errors.New("its state is unknown")
 	}
-	return poeState[x.Num], err // 1 prendido, 2 apagado, también lo administrativo
+	return poeState[x.Num], err // 1 on, 2 off, the administrative one too
 }
 
 func (a *Actions) runPlan(ctx context.Context, e *orders.PlanState, o orders.Plan, p port) {
 	defer func() {
 		if x := recover(); x != nil {
-			a.log.Error("plan interrumpido", "plan", e.ID, "error", fmt.Sprint(x))
-			a.revertPlan(e, p, end{"error interno: revisa el estado del puerto", texts.T("action.failed.internal"), fmt.Sprint(x)})
+			a.log.Error("plan interrupted", "plan", e.ID, "error", fmt.Sprint(x))
+			a.revertPlan(e, p, end{"internal error: check the port's status", texts.T("action.failed.internal"), fmt.Sprint(x)})
 		}
 	}()
 	if o.Part == orders.RevertPart {
-		a.revertPlan(e, p, end{"se regresó todo", texts.T("planState.reverted"), ""})
+		a.revertPlan(e, p, end{"everything was undone", texts.T("plan_state.reverted"), ""})
 		return
 	}
 	for i := range e.Done {
@@ -266,7 +266,7 @@ func (a *Actions) runPlan(ctx context.Context, e *orders.PlanState, o orders.Pla
 		if h.Action == "on" {
 			e.Step = "turningOn"
 		}
-		err := a.mark(e, h, orders.Tried) // sin dejarlo escrito no se toca
+		err := a.mark(e, h, orders.Tried) // nothing is touched without recording it first
 		if err == nil {
 			if err = a.writePlan(ctx, e, p, h.Action, h.Want); err == nil {
 				err = a.mark(e, h, orders.Remained)
@@ -278,24 +278,24 @@ func (a *Actions) runPlan(ctx context.Context, e *orders.PlanState, o orders.Pla
 		}
 	}
 	e.Line = ""
-	if o.Neighbor != nil && falls(e) { // aunque el enlace estuviera caído al empezar: el simulacro lo vio
+	if o.Neighbor != nil && falls(e) { // even if the link was down at the start: the dry run saw it
 		if n, who, good := a.waitBehind(ctx, e, o, p); !good {
-			a.revertPlan(e, p, end{fmt.Sprintf("%s no volvió en %d s: se regresó todo", who, n), texts.T("planState.undone.neighbor", "neighbor", who, "n", n), ""})
+			a.revertPlan(e, p, end{fmt.Sprintf("%s did not come back in %d s: everything was undone", who, n), texts.T("plan_state.undone.neighbor", "neighbor", who, "n", n), ""})
 			return
 		}
 	}
-	a.finishPlan(e, orders.Done, "quedó como el simulacro", texts.T("planState.done"), "")
+	a.finishPlan(e, orders.Done, "it matches the dry run", texts.T("plan_state.done"), "")
 }
 
-// porque dice de verdad qué pasó.
+// why says what really happened.
 func why(action string, err error) end {
 	switch {
 	case errors.Is(err, errJournal):
-		return end{"no se pudo anotar: se regresó todo", texts.T("planState.undone.not_recorded"), err.Error()}
+		return end{"it could not be recorded: everything was undone", texts.T("plan_state.undone.not_recorded"), err.Error()}
 	case answered(err) || errors.Is(err, errForeign) || errors.Is(err, errIndex):
-		return end{fmt.Sprintf("«%s» no quedó: se regresó todo", orders.Name(action)), texts.T("planState.undone.not_applied", "action", action), err.Error()}
+		return end{fmt.Sprintf("“%s” did not take: everything was undone", orders.Name(action)), texts.T("plan_state.undone.not_applied", "action", action), err.Error()}
 	}
-	return end{"el switch no contestó: se regresó todo", texts.T("planState.undone.no_answer"), err.Error()}
+	return end{"the switch did not answer: everything was undone", texts.T("plan_state.undone.no_answer"), err.Error()}
 }
 
 type end struct {
@@ -304,13 +304,13 @@ type end struct {
 	raw    string
 }
 
-// escribirPlan escribe un valor, lo lee de vuelta y lo deja dicho.
+// writePlan writes a value, reads it back and records it.
 func (a *Actions) writePlan(ctx context.Context, e *orders.PlanState, p port, action, want string) error {
 	v := validated{action: action, p: p, value: want}
 	if action == "vlan" {
 		n, err := strconv.Atoi(want)
-		if err != nil || n <= 0 { // « 10» no es la VLAN 0
-			return fmt.Errorf("VLAN inválida %q: %w", want, errForeign)
+		if err != nil || n <= 0 { // " 10" is not VLAN 0
+			return fmt.Errorf("invalid VLAN %q: %w", want, errForeign)
 		}
 		v.vlan = n
 	}
@@ -318,15 +318,15 @@ func (a *Actions) writePlan(ctx context.Context, e *orders.PlanState, p port, ac
 	if err != nil {
 		return err
 	}
-	if action == "description" && !ascii64(before) { // no se podría reponer
-		return fmt.Errorf("la descripción de hoy no se podría reponer: %w", errForeign)
+	if action == "description" && !ascii64(before) { // it could not be restored
+		return fmt.Errorf("today's description could not be restored: %w", errForeign)
 	}
 	start := a.now().UTC()
 	r := a.run(ctx, v)
 	if !r.ok && r.err == nil {
 		r.err = errNotApplied
 	}
-	today, errL := a.value(ctx, p, action) // lo que vale es lo leído, no lo contestado
+	today, errL := a.value(ctx, p, action) // what counts is what was read, not what was answered
 	e.Writes = append(e.Writes, orders.PlanWrite{Action: action, Before: before, After: today, OK: errL == nil && today == want, Start: start, When: a.now().UTC()})
 	if errL != nil {
 		return errors.Join(r.err, errL)
@@ -344,7 +344,7 @@ func ascii64(t string) bool {
 	return len(t) <= 64 && strings.IndexFunc(t, func(r rune) bool { return r < 32 || r > 126 }) < 0
 }
 
-// esperarDetras a que vuelva lo que había: el enlace y, si se reconoce, el vecino.
+// waitBehind for what was there to come back: the link and, if recognized, the neighbor.
 func (a *Actions) waitBehind(ctx context.Context, e *orders.PlanState, o orders.Plan, p port) (n int, who string, good bool) {
 	e.Step = "waiting_for_link"
 	a.viewPlan(e)
@@ -402,10 +402,10 @@ func (a *Actions) isThere(ctx context.Context, v orders.Neighbor, p port) bool {
 	return err == nil && strconv.FormatInt(y.Num, 10) == p.ifIndex
 }
 
-// regresarPlan deja cada cosa como estaba, de la última a la primera. Solo lo que sigue como este plan lo dejó: lo que alguien más cambió no se toca.
-// Mientras el switch no conteste insiste un rato; después dice qué no se sabe.
+// revertPlan puts everything back as it was, from last to first. Only what is still as this plan left it: what someone else changed is
+// not touched. While the switch does not answer it keeps trying for a while; then it says what is unknown.
 func (a *Actions) revertPlan(e *orders.PlanState, p port, f end) {
-	ctx, closeFn := context.WithTimeout(context.Background(), planLimit) // aunque al plan se le haya acabado el tiempo
+	ctx, closeFn := context.WithTimeout(context.Background(), planLimit) // even if the plan ran out of time
 	defer closeFn()
 	e.Step, e.Line = "undoing", ""
 	a.viewPlan(e)
@@ -421,29 +421,29 @@ func (a *Actions) revertPlan(e *orders.PlanState, p port, f end) {
 			bad, raw = h.Action, strings.TrimPrefix(raw+"; "+err.Error(), "; ")
 			doubt = doubt || h.State == orders.UnknownKnows
 			index = index || errors.Is(err, errIndex)
-			a.log.Error("plan sin regresar", "plan", e.ID, "action", h.Action, "error", err)
+			a.log.Error("plan not reverted", "plan", e.ID, "action", h.Action, "error", err)
 		}
 		h.When = a.now().UTC()
 		if err := a.recordPlan(e, true); err != nil {
-			a.log.Error("diario de planes", "error", err)
+			a.log.Error("plans journal", "error", err)
 			a.viewPlan(e)
 		}
 	}
 	switch {
 	case index:
-		a.finishPlan(e, orders.Review, "el puerto cambió de índice en el switch: no se escribió más, revísalo", texts.T("planState.review.index"), raw)
+		a.finishPlan(e, orders.Review, "the port changed its index on the switch: nothing more was written, check it", texts.T("plan_state.review.index"), raw)
 	case doubt:
-		a.finishPlan(e, orders.Review, "el switch no contestó: no se sabe cómo quedó, revisa el puerto", texts.T("planState.review.no_answer"), raw)
+		a.finishPlan(e, orders.Review, "the switch did not answer: its state is not known, check the port", texts.T("plan_state.review.no_answer"), raw)
 	case bad != "":
-		a.finishPlan(e, orders.Failed, fmt.Sprintf("«%s» no se pudo regresar: mira el puerto", orders.Name(bad)), texts.T("planState.failed", "action", bad), raw)
-	case !touched && len(e.Writes) == 0 && f.t.Key != "planState.reverted":
-		a.finishPlan(e, orders.Undone, "no se tocó nada", texts.T("planState.untouched"), raw)
+		a.finishPlan(e, orders.Failed, fmt.Sprintf("“%s” could not be undone: check the port", orders.Name(bad)), texts.T("plan_state.failed", "action", bad), raw)
+	case !touched && len(e.Writes) == 0 && f.t.Key != "plan_state.reverted":
+		a.finishPlan(e, orders.Undone, "nothing was touched", texts.T("plan_state.untouched"), raw)
 	default:
 		a.finishPlan(e, orders.Undone, f.detail, f.t, raw)
 	}
 }
 
-// insistir mientras no haya conexión. Un «no» del switch se intenta tres veces; lo que alguien más cambió, o un índice que ya es de otro puerto, ninguna.
+// insist while there is no connection. A "no" from the switch is tried three times; what someone else changed, or an index that now belongs to another port, not at all.
 func (a *Actions) insist(ctx context.Context, until time.Time, f func() error) error {
 	waitTime, noes := 2*time.Second, 0
 	for {
@@ -464,12 +464,12 @@ func (a *Actions) insist(ctx context.Context, until time.Time, f func() error) e
 	}
 }
 
-// contesto: el switch dijo que no, o se leyó que no quedó.
+// answered: the switch said no, or it was read as not applied.
 func answered(err error) bool {
 	return errors.Is(err, snmp.ErrRejected) || errors.Is(err, errNotApplied)
 }
 
-// regresarUno. Su estado es lo que de verdad se sabe: lo último que se leyó, o que no se sabe.
+// revertOne. Its state is what is really known: the last thing read, or that it is unknown.
 func (a *Actions) revertOne(ctx context.Context, e *orders.PlanState, p port, h *orders.PlanDone) error {
 	before := h.State
 	h.State, h.Read = orders.UnknownKnows, nil
@@ -484,11 +484,11 @@ func (a *Actions) revertOne(ctx context.Context, e *orders.PlanState, p port, h 
 	case h.Before:
 		h.State = orders.Returned
 		if before == orders.Tried && !slices.ContainsFunc(e.Writes, func(w orders.PlanWrite) bool { return w.Action == h.Action && w.OK }) {
-			h.State = orders.NotApplied // nunca llegó a quedar
+			h.State = orders.NotApplied // it never took
 		}
 		return nil
 	case h.Want:
-		h.State = orders.Remained // mientras no se regrese, así está
+		h.State = orders.Remained // until reverted, that is how it is
 	default:
 		h.State, h.Read = orders.Different, &today
 		return fmt.Errorf("%s: %w", h.Action, errForeign)
@@ -497,12 +497,12 @@ func (a *Actions) revertOne(ctx context.Context, e *orders.PlanState, p port, h 
 	if err == nil {
 		h.State = orders.Returned
 	} else if !answered(err) {
-		h.State = orders.UnknownKnows // se mandó y no se sabe
+		h.State = orders.UnknownKnows // it was sent and the result is unknown
 	}
 	return err
 }
 
-// cortados: los que quedaron a la mitad con el servicio. Al arrancar no se escribe nada en el switch: se dice lo que se sabe y que hay que mirar.
+// cut: the ones left halfway with the service. At startup nothing is written to the switch: say what is known and that it needs checking.
 func (a *Actions) cut() {
 	for _, id := range a.queue {
 		e := clone(a.plans[id])
@@ -514,9 +514,9 @@ func (a *Actions) cut() {
 				h.State = orders.UnknownKnows
 			}
 		}
-		a.closePlan(&e, orders.Review, "se cortó a la mitad: revisa el puerto", texts.T("planState.review.cut"), "")
-		if err := a.recordPlan(&e, true); err != nil { // al volver a arrancar dirá lo mismo
-			a.log.Error("diario de planes", "error", err)
+		a.closePlan(&e, orders.Review, "it was cut off halfway: check the port", texts.T("plan_state.review.cut"), "")
+		if err := a.recordPlan(&e, true); err != nil { // on the next start it will say the same
+			a.log.Error("plans journal", "error", err)
 		}
 	}
 }
@@ -533,12 +533,12 @@ func (a *Actions) finishPlan(e *orders.PlanState, phase, detail string, t texts.
 	a.seen = nil
 	a.changes++
 	a.mu.Unlock()
-	for n, waitTime := 0, time.Second; ; n, waitTime = n+1, 2*waitTime { // sin anotar el final, al volver no se sabría que acabó
+	for n, waitTime := 0, time.Second; ; n, waitTime = n+1, 2*waitTime { // without recording the outcome, on return it would not be known that it ended
 		err := a.recordPlan(e, true)
 		if err == nil {
 			return
 		}
-		a.log.Error("diario de planes: final sin anotar", "plan", e.ID, "phase", phase, "error", err)
+		a.log.Error("plans journal: outcome not recorded", "plan", e.ID, "phase", phase, "error", err)
 		if n == final {
 			return
 		}
@@ -551,7 +551,7 @@ func (a *Actions) mark(e *orders.PlanState, h *orders.PlanDone, state string) er
 	h.State, h.When = state, a.now().UTC()
 	err := a.recordPlan(e, true)
 	if err != nil {
-		if state == orders.Tried { // no se va a tocar
+		if state == orders.Tried { // it is not going to be touched
 			h.State = before
 		}
 		return fmt.Errorf("%w: %w", errJournal, err)
@@ -567,7 +567,7 @@ func clone(e *orders.PlanState) orders.PlanState {
 	return c
 }
 
-// escribirDiario agrega un renglón. Empieza con salto: si el anterior quedó partido (disco lleno, corte de luz), este no se le pega.
+// writeJournal appends a line. It starts with a newline: if the previous one was left broken (full disk, power cut), this one does not stick to it.
 func (a *Actions) writeJournal(x any) error {
 	if a.c.Journal == "" {
 		return nil
@@ -584,7 +584,7 @@ func (a *Actions) writeJournal(x any) error {
 	return errors.Join(err, f.Sync(), f.Close())
 }
 
-// anotarPlan en el diario (antes de cada escritura: si el servicio se corta, se sabe qué regresar) y en memoria.
+// recordPlan in the journal (before every write: if the service is cut off, it is known what to revert) and in memory.
 func (a *Actions) recordPlan(e *orders.PlanState, write bool) error {
 	c := clone(e)
 	a.mu.Lock()
@@ -604,12 +604,12 @@ func (a *Actions) recordPlan(e *orders.PlanState, write bool) error {
 	return nil
 }
 
-// EstadoPlan por su id.
+// PlanState by its id.
 func (a *Actions) PlanState(id string) (orders.PlanState, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if e := a.plans[id]; e != nil {
 		return clone(e), nil
 	}
-	return orders.PlanState{}, fault.NotFound("Ese plan no existe").T("error.plan.not_found")
+	return orders.PlanState{}, fault.NotFound("That plan does not exist").T("error.plan.not_found")
 }

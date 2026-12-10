@@ -15,7 +15,7 @@ import (
 	"tonatiuh/backend/internal/snmp/fakeagent"
 )
 
-// tarda dice cuándo pasa algo mientras se espera.
+// takes says when something happens while waiting.
 func (b *bench) takes(f func(total time.Duration)) {
 	ini := b.clock.now()
 	b.a.wait = func(_ context.Context, d time.Duration) {
@@ -27,7 +27,7 @@ func (b *bench) takes(f func(total time.Duration)) {
 	}
 }
 
-// 4. El switch calla a media corrida: insiste hasta que contesta, y regresa.
+// 4. The switch goes silent mid-run: it keeps trying until it answers, and reverts.
 func TestInsistsInRevert(t *testing.T) {
 	for _, silences := range []time.Duration{2 * time.Minute, time.Hour} {
 		b := newBench(t)
@@ -57,9 +57,9 @@ func TestInsistsInRevert(t *testing.T) {
 			continue
 		}
 		if e.Phase != orders.Review || e.Done[0].State != orders.UnknownKnows || e.Done[1].State != orders.UnknownKnows {
-			t.Errorf("de lo que no se leyó no se sabe: %+v", e)
+			t.Errorf("what was not read is unknown: %+v", e)
 		}
-		// y se puede volver a intentar
+		// and it can be tried again
 		b.ag.Mute(false)
 		b.ag.React(reaction)
 		for i := range o.Changes {
@@ -73,11 +73,11 @@ func TestInsistsInRevert(t *testing.T) {
 	}
 }
 
-// 5. El final no se pudo anotar: al volver no se deshace, y se dice que hay que mirar.
+// 5. The outcome could not be recorded: on return it is not undone, and it says it needs checking.
 func TestFinalWithoutRecordNotUndoes(t *testing.T) {
 	b := newBench(t)
 	o := orders.Plan{ID: ids.New(), Changes: three()[:2]}
-	b.takes(func(time.Duration) { b.a.c.Journal = filepath.Join(b.dir, "no", "cabe") }) // ya se escribió todo y se espera: se llena el disco
+	b.takes(func(time.Duration) { b.a.c.Journal = filepath.Join(b.dir, "no", "room") }) // everything was written and it is waiting: the disk fills up
 	if e, err := b.plan(o); err != nil || e.Phase != orders.Done {
 		t.Fatalf("%+v %v", e, err)
 	}
@@ -89,7 +89,7 @@ func TestFinalWithoutRecordNotUndoes(t *testing.T) {
 	}
 }
 
-// D8. Ceros y renglones enormes no impiden arrancar ni se llevan lo demás.
+// D8. Zeros and huge lines do not prevent startup or take the rest with them.
 func TestJournalWithZeros(t *testing.T) {
 	b := newBench(t)
 	a := b.good(req{action: "description", value: text("x")})
@@ -106,13 +106,13 @@ func TestJournalWithZeros(t *testing.T) {
 	}
 }
 
-// 5. Si vuelve a caber, el final sí queda anotado.
+// 5. If there is room again, the outcome is recorded.
 func TestFinalRetries(t *testing.T) {
 	b := newBench(t)
 	good, n := b.a.c.Journal, 0
 	b.takes(func(time.Duration) {
 		if n++; n == 1 {
-			b.a.c.Journal = filepath.Join(b.dir, "no", "cabe")
+			b.a.c.Journal = filepath.Join(b.dir, "no", "room")
 		} else if n == 4 {
 			b.a.c.Journal = good
 		}
@@ -127,7 +127,7 @@ func TestFinalRetries(t *testing.T) {
 	}
 }
 
-// 5. Un renglón partido no se lleva al siguiente.
+// 5. A broken line does not take the next one with it.
 func TestSplitJournal(t *testing.T) {
 	b := newBench(t)
 	f, err := os.OpenFile(filepath.Join(b.dir, "actions.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -137,7 +137,7 @@ func TestSplitJournal(t *testing.T) {
 	f.WriteString(`{"plan":{"id":"x","pue`)
 	f.Close()
 	a := orders.State{ID: ids.New(), Action: "description", Phase: orders.Done}
-	if err := b.a.remember(&a, true); err != nil { // su único renglón
+	if err := b.a.remember(&a, true); err != nil { // its only line
 		t.Fatal(err)
 	}
 	e, err := b.plan(orders.Plan{Changes: three()[1:2]})
@@ -146,10 +146,10 @@ func TestSplitJournal(t *testing.T) {
 	}
 	b.restart()
 	if x, err := b.a.State(a.ID); err != nil || x.Phase != orders.Done {
-		t.Error("se perdió la acción", err)
+		t.Error("the action was lost", err)
 	}
 	if x, err := b.a.PlanState(e.ID); err != nil || x.Phase != orders.Done {
-		t.Error("se perdió el plan", err)
+		t.Error("the plan was lost", err)
 	}
 	d, _ := os.ReadFile(filepath.Join(b.dir, "actions.jsonl"))
 	for _, l := range strings.Split(string(d), "\n")[1:] {
@@ -159,7 +159,7 @@ func TestSplitJournal(t *testing.T) {
 	}
 }
 
-// Menor: con el enlace caído al empezar también se espera a lo que el simulacro vio; y con enlace que no vio, no se hace.
+// Minor: with the link down at the start it still waits for what the dry run saw; and with a link it did not see, nothing is done.
 func TestNeighborAndLink(t *testing.T) {
 	b := newBench(t)
 	b.ag.Set(operOid+"."+idx(5), 2)
@@ -175,10 +175,10 @@ func TestNeighborAndLink(t *testing.T) {
 	}
 }
 
-// A2. Al regresar se escribió y no se pudo comprobar: se sigue intentando, y si ya regresó, se dice.
+// A2. When reverting it was written and could not be verified: it keeps trying, and if it already reverted, it says so.
 func TestReturnWithoutCheck(t *testing.T) {
 	b := newBench(t)
-	b.a.e = afterDeletes{b.a.e, b.ag} // en cuanto escribe el 1 de antes, el switch calla
+	b.a.e = afterDeletes{b.a.e, b.ag} // as soon as it writes the previous 1, the switch goes silent
 	var silent time.Duration
 	b.takes(func(d time.Duration) {
 		if v := b.ag.Value(vlanOid + "." + idx(5)); v == 1 && silent == 0 {
@@ -194,7 +194,7 @@ func TestReturnWithoutCheck(t *testing.T) {
 	b.intact()
 }
 
-// 10. Troncal por configuración: apagado no lo parece, pero su VLAN de acceso no se toca.
+// 10. Trunk by configuration: shut down it does not look like one, but its access VLAN is not touched.
 func TestConfiguredTrunk(t *testing.T) {
 	for mode, http := range map[int]int{1: 400, 5: 400, 2: 0, 4: 0} {
 		b := newBench(t)
@@ -205,7 +205,7 @@ func TestConfiguredTrunk(t *testing.T) {
 	}
 }
 
-// Antes de escribir cada cosa, ya está en el diario que se va a intentar.
+// Before writing each thing, the journal already says it is going to be tried.
 func TestRecordsBeforeOfWrite(t *testing.T) {
 	b := newBench(t)
 	journal, missing := filepath.Join(b.dir, "actions.jsonl"), map[string]string{aliasOid: "description", vlanOid: "vlan", poeOid: "poe_off"}
@@ -244,7 +244,7 @@ func tried(journal, action string) bool {
 	return false
 }
 
-// Gi0/8 y Gi0/7: ninguna parte de ningún plan.
+// Gi0/8 and Gi0/7: no part of any plan.
 func TestNonePartInForbidden(t *testing.T) {
 	b := newBench(t)
 	os.WriteFile(filepath.Join(b.dir, "protected.json"), []byte(`{}`), 0o600)
@@ -262,7 +262,7 @@ func TestNonePartInForbidden(t *testing.T) {
 	}
 }
 
-// B1. El índice ya es de otro puerto: no se escribe más, y el motivo es ese.
+// B1. The index now belongs to another port: nothing more is written, and that is the reason given.
 func TestChangedIndex(t *testing.T) {
 	b := newBench(t)
 	b.ag.React(func(v map[string]any, e fakeagent.Write) (bool, error) {
@@ -272,7 +272,7 @@ func TestChangedIndex(t *testing.T) {
 		return false, nil
 	})
 	e, err := b.plan(orders.Plan{Changes: three()})
-	if err != nil || e.Phase != orders.Review || !strings.Contains(e.Detail, "cambió de índice") || len(b.en(poeOid+".1.5")) != 0 || len(b.en(vlanOid+"."+idx(5))) != 1 {
+	if err != nil || e.Phase != orders.Review || !strings.Contains(e.Detail, "changed its index") || len(b.en(poeOid+".1.5")) != 0 || len(b.en(vlanOid+"."+idx(5))) != 1 {
 		t.Fatalf("%+v %v %v", e, err, b.ag.Writes())
 	}
 }

@@ -13,7 +13,7 @@ Los switches D-Link, Zyxel y HPE Aruba se leen con el conector **snmp**. Lee tab
 
 1. Activa **SNMP v3** y crea un usuario, por ejemplo `tonatiuh-ro`, con nivel de seguridad **authPriv**:
    - autenticación **SHA** o **SHA-256** (Tonatiuh prueba las dos y se queda con la que responde), con `<una contraseña larga y aleatoria>`;
-   - privacidad **AES**, con otra `<una contraseña larga y aleatoria>`;
+   - privacidad **AES** (o **DES** solo si el switch no ofrece AES; entonces pon **des** para él en «Agregar aparato»), con otra `<una contraseña larga y aleatoria>`;
    - acceso de **solo lectura** (una vista de lectura, sin vista de escritura).
 2. Solo si el switch no tiene v3: usa **v2c** con una comunidad de solo lectura (`<una comunidad larga y aleatoria>`, nunca `public`). Viaja en texto claro, y Tonatiuh marca ese switch con ese aviso.
 3. Permite SNMP solo desde la dirección de Tonatiuh (suele llamarse equipos de confianza o lista de acceso) (ruta de menú todavía sin confirmar en un firmware concreto).

@@ -41,12 +41,12 @@ Switches JetStream y Omada usados solos (T…G, TL-SG2, TL-SG3, TL-SX, SG2, SG3)
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la página web, enciende SNMP y crea una vista que incluya todo (**SNMP View Config**) en **MAINTENANCE → SNMP → Global Config**; luego un grupo en **MAINTENANCE → SNMP → SNMP v3 → SNMP Group** con esa vista como **Read View**, sin Write View y nivel de seguridad **AuthPriv**; y luego un usuario `tonatiuh-ro` en ese grupo en **SNMP v3 → SNMP User** (según la documentación de TP-Link para la guía «Configuring SNMP & RMON», modelos T1500G a T2600G). Esa guía solo trae DES para la privacidad, y Tonatiuh habla AES 128: si tu switch no ofrece AES, v3 con privacidad no funcionará con Tonatiuh, así que usa el paso 2.
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la página web, enciende SNMP y crea una vista que incluya todo (**SNMP View Config**) en **MAINTENANCE → SNMP → Global Config**; luego un grupo en **MAINTENANCE → SNMP → SNMP v3 → SNMP Group** con esa vista como **Read View**, sin Write View y nivel de seguridad **AuthPriv**; y luego un usuario `tonatiuh-ro` en ese grupo en **SNMP v3 → SNMP User** (según la documentación de TP-Link para la guía «Configuring SNMP & RMON», modelos T1500G a T2600G). Esa guía solo trae DES para la privacidad: en esos modelos, crea el usuario v3 con DES.
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
 3. Permítelo solo desde la dirección de Tonatiuh: en **SECURITY → Access Security → Access Control**, elige **IP-based** y agrega la dirección de Tonatiuh con máscara 255.255.255.255 e interfaz de acceso **SNMP** (según la documentación de TP-Link para la guía «Configuring Access Security», modelos T1500G a T2600G). Después solo las direcciones que agregues llegan al switch, así que agrega también tu propia computadora para **HTTP**/**HTTPS** antes de encenderlo.
-4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Si el usuario v3 del switch usa DES, pon ahí su privacidad de v3 en **des**.
 
-Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
+Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch. La privacidad es AES 128, salvo que pongas **des** para ese switch; Tonatiuh nunca cae a DES por su cuenta. DES es débil, pero mejor que el texto claro de v2c, y Tonatiuh lo dice en ese aparato. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
 
 ### Lo que ves
 

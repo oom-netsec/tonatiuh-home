@@ -12,7 +12,7 @@ D-Link, Zyxel and HPE Aruba switches are read with the **snmp** connector. It re
 
 1. Turn on **SNMP v3** and create a user, for example `tonatiuh-ro`, with security level **authPriv**:
    - authentication **SHA** or **SHA-256** (Tonatiuh tries both and keeps the one that answers), with `<a long random password>`;
-   - privacy **AES**, with another `<a long random password>`;
+   - privacy **AES** (or **DES** only if the switch offers no AES; then set **des** for it in «Add device»), with another `<a long random password>`;
    - access **read-only** (a read view, no write view).
 2. Only if the switch has no v3: use **v2c** with a read-only community (`<a long random community>`, never `public`). It travels in clear text, and Tonatiuh marks that switch with that warning.
 3. Allow SNMP only from Tonatiuh's address (often called trusted hosts or an access list) (menu path not yet confirmed against a specific firmware).

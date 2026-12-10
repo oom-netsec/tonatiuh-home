@@ -6,14 +6,14 @@
 
 RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the **mikrotik** connector over RouterOS's REST API (https).
 
-**Status:** the mikrotik connector is available in «Add device». It is not verified on real hardware yet. The lab exercised RouterOS in a VM (below), but that tested the read-only access, not Tonatiuh's connector.
+**Verified:** on the vendor's software: RouterOS 7.25.3 (CHR, in a VM), Tonatiuh 0.4. The connector read it live in the lab with the read-only group below. Not yet on real hardware, and Wi-Fi is not verified (the VM has no radios).
 
 ### Create the read-only user
 
-1. Create a group with only read and rest-api, and a user in it (not yet confirmed). In a terminal on the router (WinBox, WebFig or SSH), with Tonatiuh at 192.0.2.10 as an example:
+1. Create a group with only read, api and rest-api, and a user in it. In a terminal on the router (WinBox, WebFig or SSH), with Tonatiuh at 192.0.2.10 as an example:
 
    ```text
-   /user group add name=tonatiuh-read policy=read,rest-api
+   /user group add name=tonatiuh-read policy=read,api,rest-api
    /user add name=tonatiuh-ro group=tonatiuh-read address=192.0.2.10/32 password="<a long random password>"
    ```
 
@@ -43,7 +43,7 @@ RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the 
 
 ### What the lab found
 
-On RouterOS 7.25.3 CHR (MikroTik's official image) in a VM, a user in a read-only group read `system/resource`, the interfaces and the DHCP lease of a simulated client over REST. A write (adding an address) was refused with "not enough permissions", and a wrong password was refused. The lab's group had the policies `read,api,rest-api`; the setup above leaves out `api`, which is the separate binary API, not REST (not yet confirmed). CHR has no Wi-Fi radios in a VM, so Wi-Fi and CAPsMAN clients could not be shown.
+On RouterOS 7.25.3 CHR (MikroTik's official image) in a VM, a user in a read-only group read `system/resource`, the interfaces and the DHCP lease of a simulated client over REST. A write (adding an address) was refused with "not enough permissions", and a wrong password was refused. The group needs all three policies, `read,api,rest-api`: without `api`, RouterOS 7.25.3 answers 500 to every REST request. CHR has no Wi-Fi radios in a VM, so Wi-Fi and CAPsMAN clients could not be shown.
 
 ## Report your model
 

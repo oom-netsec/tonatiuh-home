@@ -26,7 +26,10 @@
   let location = $state.raw<E['Location'] | null>(null);
   let mon = $state<E['Monitoring']>({ type: 'ping', port: null, quality: false, offOnPurpose: false });
   let role = $state<E['NetworkRole']>({ syslogSender: false, presence: false, fixedPoint: false, ap: null, rule: null });
-  let video = $state<Video>(''), vText = $state(''), port = $state('');
+  // From «Add device» (a camera entry): ?video=<kind> and ?model=<brand> start it as that camera.
+  const asked = page.url.searchParams.get('video') as Video | null, KINDS: Video[] = ['tapo', 'dahua', 'onvif', 'rtsp'];
+  if (asked && KINDS.includes(asked)) { f.type = f.icon = 'camera'; f.model = page.url.searchParams.get('model')?.slice(0, 60) ?? ''; }
+  let video = $state<Video>(asked && KINDS.includes(asked) ? asked : ''), vText = $state(''), port = $state('');
   let cam = $state<Camera>({ port: '', path: '', profile: '' }), ipCam = $state(''); // ONVIF o RTSP
   const streams = $derived(buildStreams(video, vText, cam)), isIp = $derived(video === 'onvif' || video === 'rtsp');
   const sw = useSwitch(), eq = useDevices();

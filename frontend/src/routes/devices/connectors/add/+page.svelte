@@ -12,7 +12,8 @@
   import { SOURCE } from '#lib/operations/names';
   import Icon from '#lib/components/Icon.svelte';
   import Letters from '#lib/motion/Letters.svelte';
-  import { anyBrand, find, guideUrl, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
+  import { language } from '#lib/language/language.svelte';
+  import { anyBrand, find, guideUrl, webUrl, words, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
   const rT = can ? use('connector-types', () => request(api.GET('/connectors/types'))) : null;
@@ -23,13 +24,18 @@
   // Guide and report addresses come from the core (a development build has none: then only the steps, which are already here).
   const rA = can ? use('about', () => request(api.GET('/settings/about'))) : null;
   const links = $derived<Partial<E['About']>>(rA?.data ?? {});
-  const found = $derived(find(rD?.data ?? [], q));
+  const found = $derived(find(rD?.data ?? [], q)), searching = $derived(words(q).length > 0);
+  const guide = (g: string) => (links.docsBase ? guideUrl(links.docsBase, g, language.current) : null), report = $derived(webUrl(links.deviceReportUrl));
+  const generic = $derived(guide(GENERIC_GUIDE)), entryGuide = $derived(entry ? guide(entry.guide) : null);
+  // Cameras are added one by one as devices (their account goes with each one); syslog needs nothing here but its sender marked.
+  const CAMERAS = ['tapo', 'dahua', 'onvif', 'rtsp'];
+  const addCamera = (e: Entry) => `/devices/new?${new URLSearchParams({ video: e.connector, ...(anyBrand(e) ? {} : { model: e.brand }) })}`;
   const named = (e: Entry) => `${anyBrand(e) ? tr('devices.anyBrand') : e.brand} · ${e.family}`;
   const LEVEL: Record<Level, () => string> = { hardware: () => tr('devices.levelHardware'), vendor_software: () => tr('devices.levelVendorSoftware'), recorded: () => tr('devices.levelRecorded'), community: () => tr('devices.levelCommunity') };
   // Each step puts the focus on its heading (or the search box), so a screen reader hears where it landed; not on the first load.
   const lands = (n: HTMLElement) => { if (moved) n.focus(); };
   const go = (to: number) => { moved = true; step = to; };
-  // Lo que no tiene nada que pedir (lo pone el instalador) no se ofrece.
+  // What has nothing to ask (the installer sets it) is not offered.
   const types = $derived((rT?.data ?? []).filter((t) => t.fields.length || t.secrets.length));
   const type = $derived(types.find((t) => t.id === id));
   const saved = $derived(rB?.data?.find((b) => b.id === id));
@@ -78,15 +84,17 @@
       <div class="finder">
         <h2>{tr('devices.whichDevice')}</h2>
         <label class="label search">{tr('devices.searchBrandModel')} <input class="field" type="search" spellcheck="false" autocomplete="off" placeholder={tr('devices.searchExample')} bind:value={q} {@attach lands} /></label>
-        <p class="dim count" role="status">{q.trim() ? (found.length ? tr('devices.results', { n: found.length }) : tr('devices.nothingMatches', { q: q.trim() })) : ''}</p>
+        <p class="dim count" role="status">{rD?.data && searching ? (found.length ? tr('devices.results', { n: found.length }) : tr('devices.nothingMatches', { q: q.trim() })) : ''}</p>
+        {#if rD?.error && !rD.data}<p class="warning-t row" role="alert"><Icon n="warning" t={16} /> <span>{tr('devices.catalogFailed', { error: rD.error.message })} <button class="link" onclick={() => rD.load()}>{tr('common.retry')}</button></span></p>
+        {:else if !rD?.data}<p class="dim" role="status">{tr('common.loading2')}</p>{/if}
         <ul class="results options">
-          {#each found as e (e.id)}<li><button class="op" onclick={() => open(e)}><b>{named(e)}</b>{#if e.models.some((m) => m !== '*')}<span class="dim">{e.models.join(', ')}</span>{/if}{#if e.connector === 'discovery'}<span class="chip">{tr('devices.discoveryOnly')}</span>{:else if !e.available}<span class="chip">{tr('devices.comingIn04')}</span>{/if}</button></li>{/each}
+          {#each found as e (e.id)}<li><button class="op" onclick={() => open(e)}><b>{named(e)}</b>{#if e.models.some((m) => m !== '*')}<span class="dim">{e.models.join(', ')}</span>{/if}{#if e.connector === 'discovery'}<span class="chip">{tr('devices.discoveryOnly')}</span>{:else if !e.available}<span class="chip">{tr('devices.notAvailable')}</span>{/if}</button></li>{/each}
         </ul>
-        {#if rD?.data}
+        {#if rD?.data || rD?.error}
           <section class="none" aria-labelledby="none-h">
             <h3 id="none-h">{tr('devices.notListed')}</h3>
             <p>{tr('devices.notListedText')}</p>
-            {#if links.docsBase || links.deviceReportUrl}<p class="row">{#if links.docsBase}<a class="link" href={guideUrl(links.docsBase, GENERIC_GUIDE)} target="_blank" rel="noopener noreferrer">{tr('devices.genericGuide')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}{#if links.deviceReportUrl}<a class="link" href={links.deviceReportUrl} target="_blank" rel="noopener noreferrer">{tr('devices.reportDevice')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}</p>{/if}
+            {#if generic || report}<p class="row">{#if generic}<a class="link" href={generic} target="_blank" rel="noopener noreferrer">{tr('devices.genericGuide')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}{#if report}<a class="link" href={report} target="_blank" rel="noopener noreferrer">{tr('devices.reportDevice')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}</p>{/if}
           </section>
         {/if}
         <details class="all"><summary>{tr('devices.allConnections')}</summary>
@@ -99,17 +107,20 @@
       <section class="entry" aria-labelledby="entry-h">
         <h2 id="entry-h" tabindex="-1" {@attach lands}>{named(e)}</h2>
         {#if e.models.some((m) => m !== '*')}<p class="dim">{e.models.join(', ')}</p>{/if}
-        <p class="row"><span class="viewer-only">{tr('devices.verificationLevel')}:</span>{#if e.verified}<span class="chip level">{LEVEL[e.verified.level]()}</span><span class="dim">{tr('devices.testedOn', { version: e.verified.tonatiuh })}</span>{:else}<span class="chip level">{tr('devices.notVerified')}</span>{/if}</p>
+        <p class="row"><span class="viewer-only">{tr('devices.verificationLevel')}:</span>{#if e.verified}<span class="chip level">{LEVEL[e.verified.level]()}</span><span class="dim">{tr('devices.testedOn', { what: e.verified.testedOn, version: e.verified.tonatiuh })}</span>{:else}<span class="chip level">{tr('devices.notVerified')}</span>{/if}</p>
+        {#if CAMERAS.includes(e.connector)}<p class="discovery">{tr('devices.camerasAddedAsDevices')}</p>{:else if e.connector === 'syslog'}<p class="discovery">{tr('devices.syslogNothingHere')}</p>{/if}
         {#if e.connector === 'discovery'}<p class="discovery"><b>{tr('devices.discoveryOnly')}.</b> {tr('devices.discoveryOnlyText')}</p>{/if}
         <div class="sees">
           <div><h3 id="sees-h">{tr('devices.whatYoullSee')}</h3><ul aria-labelledby="sees-h">{#each e.sees as l, i (i)}<li>{l}</li>{/each}</ul></div>
           <div><h3 id="doesnt-h">{tr('devices.whatYouWont')}</h3><ul aria-labelledby="doesnt-h">{#each e.misses as l, i (i)}<li>{l}</li>{/each}</ul></div>
         </div>
         {#if e.steps.length}<h3 id="steps-h">{tr('devices.stepsOnDevice')}</h3><ol aria-labelledby="steps-h">{#each e.steps as l, i (i)}<li>{l}</li>{/each}</ol>{/if}
-        {#if links.docsBase}<p><a class="link" href={guideUrl(links.docsBase, e.guide)} target="_blank" rel="noopener noreferrer">{tr('devices.fullGuide', { brand: named(e) })} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a></p>{/if}
+        {#if entryGuide}<p><a class="link" href={entryGuide} target="_blank" rel="noopener noreferrer">{tr('devices.fullGuide', { brand: named(e) })} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a></p>{/if}
         <div class="footer">
           <button class="button floorPlan" onclick={() => go(0)}><Icon n="behind" t={18} /> {tr('devices.back')}</button>
-          {#if e.connector !== 'discovery' && e.available && types.some((t) => t.id === e.connector)}<button class="button main" onclick={() => choose(e.connector)}>{tr('devices.setUpConnection')}</button>
+          {#if CAMERAS.includes(e.connector)}<a class="button main" href={addCamera(e)}>{tr('devices.addTheCamera')}</a>
+          {:else if e.connector === 'syslog'}<a class="button main" href="/devices">{tr('devices.markSyslogSender')}</a>
+          {:else if e.connector !== 'discovery' && e.available && types.some((t) => t.id === e.connector)}<button class="button main" onclick={() => choose(e.connector)}>{tr('devices.setUpConnection')}</button>
           {:else if e.connector !== 'discovery' && !e.available}<span class="dim">{tr('devices.connectionNotHere')}</span>{/if}
         </div>
       </section>

@@ -9,7 +9,7 @@ Los equipos Ubiquiti se leen de una de dos formas: a través del controlador Uni
 
 UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dream Machine y similares). Lo lee el conector **unifi** por la API local del controlador.
 
-**Estado:** el conector unifi ya está disponible en «Agregar aparato». Todavía no está verificado: las grabaciones del laboratorio están pendientes.
+**Verificado:** en el software del fabricante, hasta donde llega el laboratorio: UniFi Network 10.6.109 (la aplicación, en una VM), Tonatiuh 0.4. El conector entró como administrador de solo lectura por https con la huella fijada y leyó su rol, el sitio default y la información del sistema. Ahí no había nada adoptado, así que los clientes, los APs, los switches y sus puertos todavía no están verificados, ni en un equipo real.
 
 ### Crea el usuario de solo lectura
 

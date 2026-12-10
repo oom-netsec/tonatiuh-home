@@ -8,7 +8,7 @@ Ubiquiti gear is read in one of two ways: through the UniFi Network controller, 
 
 UniFi Network, as the self-hosted application or on a console (Cloud Key, Dream Machine and the like). It is read by the **unifi** connector through the controller's local API.
 
-**Status:** the unifi connector is available in «Add device». It is not verified yet: the lab recordings are pending.
+**Verified:** on the vendor's software, for what the lab has: UniFi Network 10.6.109 (the application, in a VM), Tonatiuh 0.4. The connector logged in as the read-only admin over https with the fingerprint pinned and read its role, the default site and the system information. Nothing was adopted there, so clients, APs, switches and their ports are not verified yet, nor on real hardware.
 
 ### Create the read-only user
 

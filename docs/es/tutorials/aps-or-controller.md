@@ -9,7 +9,7 @@ Quién está en el Wi-Fi, en qué punto de acceso y qué tan buena es su señal:
 | Tu Wi-Fi | Guía | En la 0.4 |
 |---|---|---|
 | Controlador embebido Cisco Catalyst 9800 (EWC) | [EWC](../devices/cisco.md#ewc) | Disponible |
-| UniFi Network (aplicación o consola) | [UniFi](../devices/ubiquiti.md#unifi) | Disponible; todavía sin verificar |
+| UniFi Network (aplicación o consola) | [UniFi](../devices/ubiquiti.md#unifi) | Verificado en el software del fabricante para entrar, el rol y el sitio; clientes y APs todavía no |
 | Controlador TP-Link Omada | [Omada](../devices/tp-link.md#omada) | Disponible; todavía sin verificar |
 | Un router que también es tu punto de acceso | [Tu router](your-router.md) | Depende del router |
 | TP-Link Deco, eero, Google o Nest Wifi | [Deco](../devices/tp-link.md#deco), [Malla en la nube](../devices/other.md#cloud-mesh) | Solo por descubrimiento |

@@ -30,7 +30,7 @@ The simplest case, and the one most home modems support.
 3. Press **Set up the connection**, fill in the modem's address (for example `192.0.2.1`) and press **«Test»**.
 4. Save.
 
-<!-- screenshot: the home page with the WAN's download and upload filled in from the modem, demo data only -->
+![The home page with the WAN's download and upload](../img/tutorials/en/your-router-home.png)
 
 Within a minute the home page shows how much is being downloaded and uploaded. UPnP does not list connected devices; for that, see [access points or a Wi-Fi controller](aps-or-controller.md) or a router whose connector reads clients.
 

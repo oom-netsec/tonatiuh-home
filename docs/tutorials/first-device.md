@@ -13,13 +13,13 @@ This walk-through uses a network printer, because it needs no user at all. The f
    - **Steps on your device**, and a link to the full guide;
    - the **verification level**: whether it was tested on real hardware, on the vendor's software, against recorded responses, reported by the community, or **Not verified yet**.
 
-   <!-- screenshot: «Add device» with a network printer picked, showing what you'll see, the steps and the verification level, demo data only -->
+   ![«Add device» with a network printer picked: what you will see, the steps and the verification level](../img/tutorials/en/first-device-printer.png)
 
 4. Do the steps on your device. For a printer: make sure IPP is on ([printer guide](../devices/printers.md#ipp)).
 5. Press **Set up the connection** and fill in the device's address, for example `192.0.2.30`. Passwords, if the device needs one, are stored encrypted and never shown again.
 6. Press **«Test»**. Tonatiuh reads the device once, without changing anything, and says what it read or why it couldn't.
 
-   <!-- screenshot: the result of «Test» for a printer that read fine, demo data only -->
+   ![The result of «Test» for a printer that read fine](../img/tutorials/en/first-device-test.png)
 
 7. Save. Tonatiuh starts reading it in a moment. The printer's state, ink or toner and paper show on its device page.
 

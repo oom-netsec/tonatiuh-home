@@ -27,7 +27,7 @@ Follow your guide. The idea is always the same: a user that can watch live video
 3. Press **«Test»** with the camera's user and password. Tonatiuh reads the camera once; this password is only for the test and is not saved.
 4. Save, then open the camera's page and type its password there, once. It is stored encrypted and never shown again.
 
-<!-- screenshot: the Cameras screen with one camera online and its video off, demo data only -->
+![The Cameras screen with the demo cameras](../img/tutorials/en/camera-cameras.png)
 
 The camera now shows under **Cameras**, with its place in the house and whether it's online. Video stays off until you tap it or press **Turn them all on**.
 

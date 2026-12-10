@@ -33,7 +33,7 @@ Do it on the switch, following your guide. In short ([the common setup](../devic
 3. Press **«Test»**. If it fails with v3, check that authentication and privacy match what you set on the switch.
 4. Save.
 
-<!-- screenshot: the Switch screen with each port's link, speed and traffic, demo data only -->
+![The Switch screen with each port's link, speed and traffic](../img/tutorials/en/managed-switch-ports.png)
 
 Within a minute the **Switch** screen shows each port: link, speed, traffic and errors, and which device is behind it. If the switch has PoE, the **Power** screen shows each port's PoE state. What a model leaves out (some publish no PoE, temperature or LLDP) is said on its page, never shown as zero.
 

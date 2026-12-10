@@ -30,7 +30,7 @@ El caso más sencillo, y el que aceptan casi todos los módems de casa.
 3. Presiona **Configurar la conexión**, escribe la dirección del módem (por ejemplo `192.0.2.1`) y presiona **«Probar»**.
 4. Guarda.
 
-<!-- screenshot: la portada con la bajada y la subida de la WAN leídas del módem, demo data only -->
+![La portada con la bajada y la subida de la WAN](../../img/tutorials/es/your-router-home.png)
 
 En un minuto la portada muestra cuánto se está bajando y subiendo. UPnP no lista los equipos conectados; para eso, mira [puntos de acceso o un controlador Wi-Fi](aps-or-controller.md) o un router cuyo conector lea clientes.
 

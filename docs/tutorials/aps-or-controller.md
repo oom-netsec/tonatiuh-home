@@ -25,7 +25,7 @@ Controllers ask for two things: a read-only user and, because they use https, th
 3. In «Add device», pick your controller, press **Set up the connection**, and fill in its address, the fingerprint and the user.
 4. Press **«Test»**, then save.
 
-<!-- screenshot: Wi-Fi clients grouped by access point, with band and signal, demo data only -->
+![Wi-Fi: how many clients each access point has, and their signal](../img/tutorials/en/aps-or-controller-wifi.png)
 
 Within a minute the Wi-Fi clients show with their access point, band and signal. What comes in by cable or through another router is not seen by the controller.
 

@@ -25,7 +25,7 @@ Los controladores piden dos cosas: un usuario de solo lectura y, como usan https
 3. En «Agregar aparato», elige tu controlador, presiona **Configurar la conexión** y escribe su dirección, la huella y el usuario.
 4. Presiona **«Probar»** y guarda.
 
-<!-- screenshot: los clientes Wi-Fi agrupados por punto de acceso, con banda y señal, demo data only -->
+![Wi-Fi: cuántos clientes tiene cada punto de acceso, y su señal](../../img/tutorials/es/aps-or-controller-wifi.png)
 
 En un minuto aparecen los clientes Wi-Fi con su punto de acceso, su banda y su señal. Lo que entra por cable o por otro router, el controlador no lo ve.
 

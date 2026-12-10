@@ -21,21 +21,21 @@ import (
 	"testing"
 	"time"
 
-	"tonatiuh/backend/internal/fallo"
-	"tonatiuh/backend/internal/lectura"
-	"tonatiuh/backend/internal/mqtt/brokerfalso"
-	"tonatiuh/backend/internal/registro"
+	"tonatiuh/backend/internal/fault"
+	"tonatiuh/backend/internal/logging"
+	"tonatiuh/backend/internal/mqtt/fakebroker"
+	"tonatiuh/backend/internal/reading"
 )
 
 const (
-	serie = "SERIEDEPRUEBA01"
-	ficha = "ficha-muy-secreta-de-prueba"
+	serial = "SERIEDEPRUEBA01"
+	token  = "ficha-muy-secreta-de-prueba"
 )
 
 var ctx = context.Background()
 
-// nube simulada: MQTT con TLS y un certificado que solo esta prueba acepta.
-func nube(t *testing.T, b *brokerfalso.Broker) Cuenta {
+// cloud is a simulated cloud: MQTT over TLS with a certificate only this test accepts.
+func cloud(t *testing.T, b *fakebroker.Broker) Account {
 	t.Helper()
 	s := httptest.NewTLSServer(nil)
 	t.Cleanup(s.Close)
@@ -44,133 +44,133 @@ func nube(t *testing.T, b *brokerfalso.Broker) Cuenta {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { l.Close() })
-	go b.Servir(l)
-	return Cuenta{Servidor: l.Addr().String(), UID: "1234", Serie: serie, ClienteID: "tonatiuh-0011223344556677", Token: ficha, TLS: s.Client().Transport.(*http.Transport).TLSClientConfig.Clone()}
+	go b.Serve(l)
+	return Account{Server: l.Addr().String(), UID: "1234", Serial: serial, ClientID: "tonatiuh-0011223344556677", Token: token, TLS: s.Client().Transport.(*http.Transport).TLSClientConfig.Clone()}
 }
 
-func secreto(t *testing.T, textos ...string) {
+func secret(t *testing.T, texts ...string) {
 	t.Helper()
-	for _, x := range textos {
-		if strings.Contains(x, "secreta") || strings.Contains(x, serie) {
-			t.Fatal("salió un secreto:", x)
+	for _, x := range texts {
+		if strings.Contains(x, "secreta") || strings.Contains(x, serial) {
+			t.Fatal("a secret leaked:", x)
 		}
 	}
 }
 
-func TestCuenta(t *testing.T) {
-	ruta := filepath.Join(t.TempDir(), "x", "bambu-cliente")
-	s := map[string]registro.Secreto{"BAMBU_UID": "1234", "BAMBU_SERIE": serie, "BAMBU_TOKEN": ficha}
-	a, err := NuevaCuenta("us.mqtt.bambulab.com:8883", ruta, s)
+func TestAccount(t *testing.T) {
+	rpath := filepath.Join(t.TempDir(), "x", "bambu-client")
+	s := map[string]logging.Secret{"BAMBU_UID": "1234", "BAMBU_SERIAL": serial, "BAMBU_TOKEN": token}
+	a, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := NuevaCuenta("us.mqtt.bambulab.com:8883", ruta, s)
-	if err != nil || a.ClienteID != b.ClienteID || !formaID.MatchString(a.ClienteID) {
-		t.Fatal("el client_id debe conservarse", a.ClienteID, b.ClienteID, err)
+	b, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, s)
+	if err != nil || a.ClientID != b.ClientID || !shapeID.MatchString(a.ClientID) {
+		t.Fatal("the client_id must be kept", a.ClientID, b.ClientID, err)
 	}
-	if i, _ := os.Stat(ruta); i.Mode().Perm() != 0o600 {
+	if i, _ := os.Stat(rpath); i.Mode().Perm() != 0o600 {
 		t.Fatal(i.Mode())
 	}
-	if c, _ := NuevaCuenta("us.mqtt.bambulab.com:8883", ruta+"2", s); c.ClienteID == a.ClienteID {
-		t.Fatal("otra instalación, otro client_id")
+	if c, _ := NewAccount("us.mqtt.bambulab.com:8883", rpath+"2", s); c.ClientID == a.ClientID {
+		t.Fatal("another installation, another client_id")
 	}
-	os.WriteFile(ruta, nil, 0o600) // quedó vacío en un corte de luz
-	if c, err := NuevaCuenta("us.mqtt.bambulab.com:8883", ruta, s); err != nil || !formaID.MatchString(c.ClienteID) {
+	os.WriteFile(rpath, nil, 0o600) // left empty by a power cut
+	if c, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, s); err != nil || !shapeID.MatchString(c.ClientID) {
 		t.Fatal(err)
 	}
 	for _, h := range []string{"", "us.mqtt.bambulab.com", "ajeno.test:8883", "us.mqtt.bambulab.com.ajeno.test:8883", "x@us.mqtt.bambulab.com:8883", "us.mqtt.bambulab.com:1883"} {
-		if _, err := NuevaCuenta(h, ruta, s); err == nil {
-			t.Error("aceptó", h)
+		if _, err := NewAccount(h, rpath, s); err == nil {
+			t.Error("accepted", h)
 		}
 	}
-	for k, v := range map[string]registro.Secreto{"BAMBU_UID": "u_1", "BAMBU_SERIE": "SERIE/+/#", "BAMBU_TOKEN": "con espacio secreta y salto\n"} {
-		m := map[string]registro.Secreto{"BAMBU_UID": "1234", "BAMBU_SERIE": serie, "BAMBU_TOKEN": ficha}
+	for k, v := range map[string]logging.Secret{"BAMBU_UID": "u_1", "BAMBU_SERIAL": "SERIE/+/#", "BAMBU_TOKEN": "con espacio secreta y salto\n"} {
+		m := map[string]logging.Secret{"BAMBU_UID": "1234", "BAMBU_SERIAL": serial, "BAMBU_TOKEN": token}
 		m[k] = v
-		if _, err := NuevaCuenta("us.mqtt.bambulab.com:8883", ruta, m); err == nil {
-			t.Error("aceptó", k)
+		if _, err := NewAccount("us.mqtt.bambulab.com:8883", rpath, m); err == nil {
+			t.Error("accepted", k)
 		} else {
-			secreto(t, err.Error())
+			secret(t, err.Error())
 		}
 	}
-	secreto(t, fmt.Sprintf("%v %+v", a.Token, a.Token))
+	secret(t, fmt.Sprintf("%v %+v", a.Token, a.Token))
 }
 
-const completo = `{"print":{"gcode_state":"RUNNING","mc_percent":42,"mc_remaining_time":60,"layer_num":50,"total_layer_num":120,"nozzle_temper":219.5,"nozzle_target_temper":220,"bed_temper":60,"bed_target_temper":60,
+const complete = `{"print":{"gcode_state":"RUNNING","mc_percent":42,"mc_remaining_time":60,"layer_num":50,"total_layer_num":120,"nozzle_temper":219.5,"nozzle_target_temper":220,"bed_temper":60,"bed_target_temper":60,
 "subtask_name":"pieza","task_id":"777","print_error":50348044,"hms":[{"attr":50331904,"code":65543},{"attr":50331904,"code":65543}],"lights_report":[{"node":"work_light","mode":"flashing"},{"node":"chamber_light","mode":"on"}],
 "ams":{"tray_now":"1","ams":[{"id":"0","humidity":"3","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF"},{"id":"1","tray_type":"PETG","tray_color":"111111FF"},{"id":"2"}]}]}}}`
 
-func TestAcumulaParciales(t *testing.T) {
+func TestPartialAccumulates(t *testing.T) {
 	a := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	e := nuevoEstado()
-	if d := e.datos(a); d.EnLinea || d.Leido != nil || d.Estado != "desconocido" || d.AMS == nil || d.Errores == nil {
+	e := newState()
+	if d := e.data(a); d.Online || d.Read != nil || d.State != "unknown" || d.AMS == nil || d.Errors == nil {
 		t.Fatalf("%+v", d)
 	}
-	poner := func(s string) lectura.DatosBambu {
+	set := func(s string) reading.BambuData {
 		t.Helper()
-		if _, ok := e.aplicar([]byte(s), a); !ok {
-			t.Fatal("ilegible", s)
+		if _, ok := e.apply([]byte(s), a); !ok {
+			t.Fatal("unreadable", s)
 		}
-		return e.datos(a)
+		return e.data(a)
 	}
-	d := poner(completo)
+	d := set(complete)
 	j, _ := json.Marshal(d)
-	const quiero = `{"enLinea":true,"estado":"imprimiendo","avance":42,"capa":50,"capas":120,"restanteS":3600,"termina":"2026-01-02T04:04:05Z","tarea":"pieza","portada":true,"boquilla":{"actual":219.5,"objetivo":220},"cama":{"actual":60,"objetivo":60},"luz":true,` +
-		`"ams":[{"bandeja":1,"material":"PLA","color":"#ff0000","activa":false},{"bandeja":2,"material":"PETG","color":"#111111","activa":true}],"humedadAms":3,"errores":["Error 0300-400C","Aviso HMS_0300_0100_0001_0007"],"leido":"2026-01-02T03:04:05Z"}`
-	if string(j) != quiero {
-		t.Fatalf("\n%s\n%s", j, quiero)
+	const want = `{"online":true,"state":"printing","progress":42,"layer":50,"layers":120,"remainingS":3600,"ends":"2026-01-02T04:04:05Z","task":"pieza","cover":true,"nozzle":{"current":219.5,"target":220},"bed":{"current":60,"target":60},"light":true,` +
+		`"ams":[{"tray":1,"material":"PLA","color":"#ff0000","active":false},{"tray":2,"material":"PETG","color":"#111111","active":true}],"amsHumidity":3,"errors":["Error 0300-400C","Warning HMS_0300_0100_0001_0007"],"read":"2026-01-02T03:04:05Z"}`
+	if string(j) != want {
+		t.Fatalf("\n%s\n%s", j, want)
 	}
 	a = a.Add(time.Minute)
-	d = poner(`{"print":{"mc_percent":43,"mc_remaining_time":"59","nozzle_temper":"no sé","ams":{"tray_now":"0"}}}`)
-	if *d.Avance != 43 || *d.RestanteS != 3540 || d.Boquilla.Actual != 219.5 || !*d.Luz || len(d.AMS) != 2 || !d.AMS[0].Activa || *d.Tarea != "pieza" || d.Termina.Minute() != 4 {
-		t.Fatalf("reemplazó en vez de acumular: %+v", d)
+	d = set(`{"print":{"mc_percent":43,"mc_remaining_time":"59","nozzle_temper":"no sé","ams":{"tray_now":"0"}}}`)
+	if *d.Progress != 43 || *d.RemainingS != 3540 || d.Nozzle.Current != 219.5 || !*d.Light || len(d.AMS) != 2 || !d.AMS[0].Active || *d.Task != "pieza" || d.Ends.Minute() != 4 {
+		t.Fatalf("replaced instead of accumulating: %+v", d)
 	}
-	d = poner(`{"print":{"print_error":0,"hms":[],"lights_report":[{"node":"chamber_light","mode":"off"}],"ams":{"ams":[{"id":"0","tray":[{"id":"1"}]}]}}}`)
-	if len(d.Errores) != 0 || *d.Luz || len(d.AMS) != 1 {
+	d = set(`{"print":{"print_error":0,"hms":[],"lights_report":[{"node":"chamber_light","mode":"off"}],"ams":{"ams":[{"id":"0","tray":[{"id":"1"}]}]}}}`)
+	if len(d.Errors) != 0 || *d.Light || len(d.AMS) != 1 {
 		t.Fatalf("%+v", d)
 	}
-	if d = poner(`{"print":{"gcode_state":"FINISH","task_id":"0"}}`); d.Estado != "terminada" || d.RestanteS != nil || d.Termina != nil || d.Portada {
+	if d = set(`{"print":{"gcode_state":"FINISH","task_id":"0"}}`); d.State != "finished" || d.RemainingS != nil || d.Ends != nil || d.Cover {
 		t.Fatalf("%+v", d)
 	}
-	if d = poner(`{"event":{"event":"client.disconnected"}}`); d.EnLinea {
-		t.Fatal("dice conectada")
+	if d = set(`{"event":{"event":"client.disconnected"}}`); d.Online {
+		t.Fatal("says connected")
 	}
-	if r, _ := e.aplicar([]byte(`{"event":{"event":"client.connected"}}`), a); !r || !e.datos(a).EnLinea {
-		t.Fatal("no volvió")
+	if r, _ := e.apply([]byte(`{"event":{"event":"client.connected"}}`), a); !r || !e.data(a).Online {
+		t.Fatal("did not come back")
 	}
-	if e.datos(a.Add(callada)).EnLinea {
-		t.Fatal("callada y conectada")
+	if e.data(a.Add(quiet)).Online {
+		t.Fatal("silent and connected")
 	}
 }
 
-func FuzzAplicar(f *testing.F) {
-	f.Add([]byte(completo))
+func FuzzApply(f *testing.F) {
+	f.Add([]byte(complete))
 	f.Add([]byte(`{"print":{"ams":{"ams":[{"id":-1,"tray":[{"id":99}]},7]},"hms":[null,{"attr":-1,"code":1e99}],"lights_report":{}}}`))
 	f.Fuzz(func(t *testing.T, d []byte) {
-		e := nuevoEstado()
-		e.aplicar(d, time.Unix(1, 0))
-		if _, err := json.Marshal(e.datos(time.Unix(2, 0))); err != nil || len(e.ams) > maxPiezas {
+		e := newState()
+		e.apply(d, time.Unix(1, 0))
+		if _, err := json.Marshal(e.data(time.Unix(2, 0))); err != nil || len(e.ams) > maxPieces {
 			t.Fatal(err)
 		}
 	})
 }
 
-type recibo struct {
+type receipt struct {
 	mu   sync.Mutex
-	d    []lectura.DatosBambu
+	d    []reading.BambuData
 	errs []error
 }
 
-func (r *recibo) poner(d any, err error) {
+func (r *receipt) set(d any, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err != nil {
 		r.errs = append(r.errs, err)
 	} else {
-		r.d = append(r.d, d.(lectura.DatosBambu))
+		r.d = append(r.d, d.(reading.BambuData))
 	}
 }
 
-func (r *recibo) ultimo() (n int, d lectura.DatosBambu, errs int) {
+func (r *receipt) last() (n int, d reading.BambuData, errs int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if n = len(r.d); n > 0 {
@@ -179,7 +179,7 @@ func (r *recibo) ultimo() (n int, d lectura.DatosBambu, errs int) {
 	return n, d, len(r.errs)
 }
 
-func hasta(t *testing.T, que string, f func() bool) {
+func until(t *testing.T, what string, f func() bool) {
 	t.Helper()
 	for i := 0; i < 500; i++ {
 		if f() {
@@ -187,332 +187,332 @@ func hasta(t *testing.T, que string, f func() bool) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatal("no pasó:", que)
+	t.Fatal("did not happen:", what)
 }
 
-func TestModuloSeSuscribePideYReconecta(t *testing.T) {
+func TestModuleSubscribesAsksAndReconnects(t *testing.T) {
 	var mu sync.Mutex
 	var conn net.Conn
-	parcial := completo
-	b := &brokerfalso.Broker{AlPublicar: func(c net.Conn, tema, d string) {
+	partial := complete
+	b := &fakebroker.Broker{OnPublish: func(c net.Conn, topic, d string) {
 		mu.Lock()
 		defer mu.Unlock()
 		conn = c
-		brokerfalso.Publicar(c, "device/otra/report", `{"print":{"subtask_name":"ajena"}}`)
-		brokerfalso.Publicar(c, "device/"+serie+"/report", parcial)
+		fakebroker.Publish(c, "device/otra/report", `{"print":{"subtask_name":"ajena"}}`)
+		fakebroker.Publish(c, "device/"+serial+"/report", partial)
 	}}
-	m := NuevoModulo(nube(t, b), time.Now)
-	m.Cada = 10 * time.Millisecond
-	r := &recibo{}
-	c, fin := context.WithCancel(ctx)
-	defer fin()
-	acabo := make(chan error, 1)
-	correr := func() { go func() { acabo <- m.Correr(c, nil, r.poner) }() }
-	correr()
-	hasta(t, "primera entrega", func() bool { n, d, _ := r.ultimo(); return n > 0 && *d.Tarea == "pieza" })
-	b.Ver(func() {
-		p := b.Publicado["device/"+serie+"/request"]
-		if b.Usuario != "u_1234" || b.Contrasena != ficha || b.ClienteID != m.Cuenta.ClienteID || len(b.Temas) != 1 || b.Temas[0] != "device/"+serie+"/report" || len(p) != 1 || p[0] != pedirTodo || len(b.Publicado) != 1 {
-			t.Errorf("%+v %+v", b.Temas, b.Publicado)
+	m := NewModule(cloud(t, b), time.Now)
+	m.Every = 10 * time.Millisecond
+	r := &receipt{}
+	c, end := context.WithCancel(ctx)
+	defer end()
+	ended := make(chan error, 1)
+	run := func() { go func() { ended <- m.Run(c, nil, r.set) }() }
+	run()
+	until(t, "first delivery", func() bool { n, d, _ := r.last(); return n > 0 && *d.Task == "pieza" })
+	b.View(func() {
+		p := b.Published["device/"+serial+"/request"]
+		if b.User != "u_1234" || b.Password != token || b.ClientID != m.Account.ClientID || len(b.Topics) != 1 || b.Topics[0] != "device/"+serial+"/report" || len(p) != 1 || p[0] != requestAll || len(b.Published) != 1 {
+			t.Errorf("%+v %+v", b.Topics, b.Published)
 		}
 	})
-	if m.tarea() != "777" {
-		t.Fatal(m.tarea())
+	if m.task() != "777" {
+		t.Fatal(m.task())
 	}
 	mu.Lock()
-	parcial = `{"print":{"mc_percent":90}}`
-	conn.Close() // se corta
+	partial = `{"print":{"mc_percent":90}}`
+	conn.Close() // cut off
 	mu.Unlock()
-	err := <-acabo
-	if err == nil || errors.Is(err, ErrRechazada) {
+	err := <-ended
+	if err == nil || errors.Is(err, ErrRejected) {
 		t.Fatal(err)
 	}
-	secreto(t, err.Error())
-	correr() // lo que hace el motor
-	hasta(t, "conserva lo sabido al reconectar", func() bool { _, d, _ := r.ultimo(); return d.Avance != nil && *d.Avance == 90 && *d.Tarea == "pieza" })
-	fin()
-	<-acabo
+	secret(t, err.Error())
+	run() // what the engine does
+	until(t, "keeps what it knew on reconnect", func() bool { _, d, _ := r.last(); return d.Progress != nil && *d.Progress == 90 && *d.Task == "pieza" })
+	end()
+	<-ended
 }
 
-func TestLaLuzSeVeEnseguida(t *testing.T) {
+func TestLightSeesImmediately(t *testing.T) {
 	var mu sync.Mutex
 	var conn net.Conn
-	b := &brokerfalso.Broker{AlPublicar: func(c net.Conn, _, _ string) { mu.Lock(); conn = c; mu.Unlock() }}
-	m := NuevoModulo(nube(t, b), time.Now)
-	m.Cada = time.Hour
-	r := &recibo{}
-	c, fin := context.WithCancel(ctx)
-	acabo := make(chan error, 1)
-	go func() { acabo <- m.Correr(c, nil, r.poner) }()
-	hasta(t, "conectar", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
+	b := &fakebroker.Broker{OnPublish: func(c net.Conn, _, _ string) { mu.Lock(); conn = c; mu.Unlock() }}
+	m := NewModule(cloud(t, b), time.Now)
+	m.Every = time.Hour
+	r := &receipt{}
+	c, end := context.WithCancel(ctx)
+	ended := make(chan error, 1)
+	go func() { ended <- m.Run(c, nil, r.set) }()
+	until(t, "connect", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
 	mu.Lock()
-	brokerfalso.Publicar(conn, "device/"+serie+"/report", `{"print":{"lights_report":[{"node":"chamber_light","mode":"on"}]}}`)
+	fakebroker.Publish(conn, "device/"+serial+"/report", `{"print":{"lights_report":[{"node":"chamber_light","mode":"on"}]}}`)
 	mu.Unlock()
-	hasta(t, "entregar la luz", func() bool { n, d, _ := r.ultimo(); return n == 1 && d.Luz != nil && *d.Luz })
-	fin()
-	<-acabo
+	until(t, "deliver the light", func() bool { n, d, _ := r.last(); return n == 1 && d.Light != nil && *d.Light })
+	end()
+	<-ended
 }
 
-// Cambios seguidos: lo que llega poco después de una entrega sale al cumplirse la espera, junto y sin aguardar al tic.
-func TestLaLuzSeguidaNoEsperaAlTic(t *testing.T) {
+// Consecutive changes: what arrives shortly after a delivery goes out when the wait is over, together and without waiting for the tick.
+func TestConsecutiveLightNotWaitToTic(t *testing.T) {
 	var mu sync.Mutex
 	var conn net.Conn
-	b := &brokerfalso.Broker{AlPublicar: func(c net.Conn, _, _ string) { mu.Lock(); conn = c; mu.Unlock() }}
-	m := NuevoModulo(nube(t, b), time.Now)
-	m.Cada = time.Hour
-	r := &recibo{}
-	c, fin := context.WithCancel(ctx)
-	acabo := make(chan error, 1)
-	go func() { acabo <- m.Correr(c, nil, r.poner) }()
-	hasta(t, "conectar", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
-	luz := func(modo string) {
+	b := &fakebroker.Broker{OnPublish: func(c net.Conn, _, _ string) { mu.Lock(); conn = c; mu.Unlock() }}
+	m := NewModule(cloud(t, b), time.Now)
+	m.Every = time.Hour
+	r := &receipt{}
+	c, end := context.WithCancel(ctx)
+	ended := make(chan error, 1)
+	go func() { ended <- m.Run(c, nil, r.set) }()
+	until(t, "connect", func() bool { mu.Lock(); defer mu.Unlock(); return conn != nil })
+	light := func(mode string) {
 		mu.Lock()
 		defer mu.Unlock()
-		brokerfalso.Publicar(conn, "device/"+serie+"/report", `{"print":{"lights_report":[{"node":"chamber_light","mode":"`+modo+`"}]}}`)
+		fakebroker.Publish(conn, "device/"+serial+"/report", `{"print":{"lights_report":[{"node":"chamber_light","mode":"`+mode+`"}]}}`)
 	}
-	luz("on")
-	hasta(t, "entregar la primera", func() bool { n, _, _ := r.ultimo(); return n == 1 })
-	luz("off")
-	luz("on")
-	luz("off")
-	hasta(t, "entregar la última", func() bool { _, d, _ := r.ultimo(); return d.Luz != nil && !*d.Luz })
-	if n, _, _ := r.ultimo(); n != 2 {
-		t.Errorf("%d entregas: la espera no juntó los cambios", n)
+	light("on")
+	until(t, "deliver the first", func() bool { n, _, _ := r.last(); return n == 1 })
+	light("off")
+	light("on")
+	light("off")
+	until(t, "deliver the last", func() bool { _, d, _ := r.last(); return d.Light != nil && !*d.Light })
+	if n, _, _ := r.last(); n != 2 {
+		t.Errorf("%d deliveries: the wait did not batch the changes", n)
 	}
-	fin()
-	<-acabo
+	end()
+	<-ended
 }
 
-func TestRechazoNoSeReintenta(t *testing.T) {
-	for _, b := range []*brokerfalso.Broker{{Codigo: 5}, {NegarTemas: true}} {
-		m := NuevoModulo(nube(t, b), time.Now)
-		r := &recibo{}
-		c, fin := context.WithCancel(ctx)
-		acabo := make(chan error, 1)
-		go func() { acabo <- m.Correr(c, nil, r.poner) }()
-		hasta(t, "avisar", func() bool { _, _, n := r.ultimo(); return n == 1 })
+func TestRejectionNotRetries(t *testing.T) {
+	for _, b := range []*fakebroker.Broker{{Code: 5}, {DenyTopics: true}} {
+		m := NewModule(cloud(t, b), time.Now)
+		r := &receipt{}
+		c, end := context.WithCancel(ctx)
+		ended := make(chan error, 1)
+		go func() { ended <- m.Run(c, nil, r.set) }()
+		until(t, "warn", func() bool { _, _, n := r.last(); return n == 1 })
 		select {
-		case err := <-acabo:
-			t.Fatal("regresó: el motor reconectaría", err)
+		case err := <-ended:
+			t.Fatal("returned: the engine would reconnect", err)
 		case <-time.After(300 * time.Millisecond):
 		}
-		if !errors.Is(r.errs[0], ErrRechazada) || !strings.Contains(r.errs[0].Error(), "Vuelve a vincular") {
+		if !errors.Is(r.errs[0], ErrRejected) || !strings.Contains(r.errs[0].Error(), "Link the printer again") {
 			t.Fatal(r.errs)
 		}
-		secreto(t, r.errs[0].Error())
-		b.Ver(func() {
-			if b.Conexiones != 1 {
-				t.Error("conexiones:", b.Conexiones)
+		secret(t, r.errs[0].Error())
+		b.View(func() {
+			if b.Connections != 1 {
+				t.Error("connections:", b.Connections)
 			}
 		})
-		fin()
-		if err := <-acabo; err != nil {
+		end()
+		if err := <-ended; err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-func TestCertificadoAjeno(t *testing.T) {
-	c := nube(t, &brokerfalso.Broker{})
+func TestForeignCertificate(t *testing.T) {
+	c := cloud(t, &fakebroker.Broker{})
 	c.TLS = &tls.Config{MinVersion: tls.VersionTLS12}
-	if _, err := c.abrir(ctx); !errors.Is(err, errConexion) {
+	if _, err := c.open(ctx); !errors.Is(err, errConnection) {
 		t.Fatal(err)
 	}
 }
 
-func TestLuz(t *testing.T) {
-	responde := func(f func(n, modo string) string) *brokerfalso.Broker {
-		return &brokerfalso.Broker{AlPublicar: func(c net.Conn, tema, d string) {
+func TestLight(t *testing.T) {
+	responds := func(f func(n, mode string) string) *fakebroker.Broker {
+		return &fakebroker.Broker{OnPublish: func(c net.Conn, topic, d string) {
 			var m struct {
 				System struct {
 					N    string `json:"sequence_id"`
 					Com  string `json:"command"`
-					Nodo string `json:"led_node"`
-					Modo string `json:"led_mode"`
+					Node string `json:"led_node"`
+					Mode string `json:"led_mode"`
 				} `json:"system"`
 			}
-			if json.Unmarshal([]byte(d), &m) != nil || tema != "device/"+serie+"/request" || m.System.Com != "ledctrl" || m.System.Nodo != "chamber_light" {
-				t.Error(tema, d)
+			if json.Unmarshal([]byte(d), &m) != nil || topic != "device/"+serial+"/request" || m.System.Com != "ledctrl" || m.System.Node != "chamber_light" {
+				t.Error(topic, d)
 			}
-			brokerfalso.Publicar(c, "device/"+serie+"/report", f(m.System.N, m.System.Modo))
+			fakebroker.Publish(c, "device/"+serial+"/report", f(m.System.N, m.System.Mode))
 		}}
 	}
-	for nombre, x := range map[string]struct {
-		b *brokerfalso.Broker
+	for name, x := range map[string]struct {
+		b *fakebroker.Broker
 		e error
 	}{
-		"confirmada": {responde(func(n, _ string) string {
+		"confirmed": {b: responds(func(n, _ string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"` + n + `","result":"success"}}`
-		}), nil},
-		"por reporte": {responde(func(_, m string) string {
+		}), e: nil},
+		"by report": {b: responds(func(_, m string) string {
 			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"` + m + `"}]}}`
-		}), nil},
-		"negada": {responde(func(n, _ string) string {
+		}), e: nil},
+		"denied": {b: responds(func(n, _ string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"` + n + `","result":"failed"}}`
-		}), ErrNegada},
-		"de otro": {responde(func(string, string) string {
+		}), e: ErrDenied},
+		"someone else's": {b: responds(func(string, string) string {
 			return `{"system":{"command":"ledctrl","sequence_id":"x","result":"success"}}`
-		}), ErrSinConfirmar},
-		"al revés": {responde(func(string, string) string {
-			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"otro"}]}}`
-		}), ErrSinConfirmar},
-		"rechazada": {&brokerfalso.Broker{Codigo: 5}, ErrRechazada},
+		}), e: ErrNoConfirm},
+		"opposite": {b: responds(func(string, string) string {
+			return `{"print":{"lights_report":[{"node":"chamber_light","mode":"other"}]}}`
+		}), e: ErrNoConfirm},
+		"rejected": {b: &fakebroker.Broker{Code: 5}, e: ErrRejected},
 	} {
 		for _, si := range []bool{true, false} {
-			c, fin := context.WithTimeout(ctx, 500*time.Millisecond)
-			err := nube(t, x.b).Luz(c, si)
-			fin()
+			c, end := context.WithTimeout(ctx, 500*time.Millisecond)
+			err := cloud(t, x.b).Light(c, si)
+			end()
 			if !errors.Is(err, x.e) || x.e == nil && err != nil {
-				t.Error(nombre, si, err)
+				t.Error(name, si, err)
 			}
 			if err != nil {
-				secreto(t, err.Error())
+				secret(t, err.Error())
 			}
 		}
 	}
 }
 
-func imagen(t *testing.T, lado int) []byte {
+func img(t *testing.T, side int) []byte {
 	t.Helper()
 	var b bytes.Buffer
-	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, lado, 1))); err != nil {
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, side, 1))); err != nil {
 		t.Fatal(err)
 	}
 	return b.Bytes()
 }
 
-// tienda simulada: todo host acaba en el servidor de la prueba.
-type tienda struct {
-	mu     sync.Mutex
-	pide   []string
-	cover  string
-	estado int
-	cuerpo []byte
-	fichas map[string]string
+// store is a simulated shop: every host ends up at the test's server.
+type store struct {
+	mu       sync.Mutex
+	asks     []string
+	cover    string
+	state    int
+	body     []byte
+	profiles map[string]string
 }
 
-func (x *tienda) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (x *store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	x.pide = append(x.pide, r.Host+r.URL.Path)
-	x.fichas[r.Host] = r.Header.Get("Authorization")
+	x.asks = append(x.asks, r.Host+r.URL.Path)
+	x.profiles[r.Host] = r.Header.Get("Authorization")
 	if r.Host == "api.bambulab.com" {
-		if x.estado != 0 {
+		if x.state != 0 {
 			w.Header().Set("Location", "https://ajeno.test/")
-			w.WriteHeader(x.estado)
+			w.WriteHeader(x.state)
 			return
 		}
-		fmt.Fprintf(w, `{"hits":[{"id":776,"deviceId":%q,"cover":"https://public-cdn.bblmw.com/vieja.png"},{"id":777,"deviceId":"OTRA","cover":"https://public-cdn.bblmw.com/otra.png"},{"id":777,"deviceId":%q,"cover":%q}]}`, serie, serie, x.cover)
+		fmt.Fprintf(w, `{"hits":[{"id":776,"deviceId":%q,"cover":"https://public-cdn.bblmw.com/vieja.png"},{"id":777,"deviceId":"OTRA","cover":"https://public-cdn.bblmw.com/otra.png"},{"id":777,"deviceId":%q,"cover":%q}]}`, serial, serial, x.cover)
 		return
 	}
-	w.Write(x.cuerpo)
+	w.Write(x.body)
 }
 
-func (x *tienda) pidio() []string {
+func (x *store) requested() []string {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	return append([]string{}, x.pide...)
+	return append([]string{}, x.asks...)
 }
 
-func portadas(t *testing.T, x *tienda, log *slog.Logger) (*Portadas, *time.Time) {
+func covers(t *testing.T, x *store, log *slog.Logger) (*Covers, *time.Time) {
 	t.Helper()
-	x.fichas = map[string]string{}
+	x.profiles = map[string]string{}
 	s := httptest.NewTLSServer(x)
 	t.Cleanup(s.Close)
-	plano := httptest.NewServer(x)
-	t.Cleanup(plano.Close)
-	h := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, red, _ string) (net.Conn, error) { // ni sin cifrar se sale de la prueba
-		return (&net.Dialer{}).DialContext(ctx, red, plano.Listener.Addr().String())
-	}, DialTLSContext: func(ctx context.Context, red, _ string) (net.Conn, error) {
-		return (&tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true}}).DialContext(ctx, red, s.Listener.Addr().String())
+	floorPlan := httptest.NewServer(x)
+	t.Cleanup(floorPlan.Close)
+	h := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) { // not even unencrypted traffic leaves the test
+		return (&net.Dialer{}).DialContext(ctx, network, floorPlan.Listener.Addr().String())
+	}, DialTLSContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true}}).DialContext(ctx, network, s.Listener.Addr().String())
 	}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	a := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	m := NuevoModulo(Cuenta{Serie: serie, Token: ficha}, func() time.Time { return a })
-	m.e.aplicar([]byte(completo), a)
-	return &Portadas{Modulo: m, H: h, Log: log}, &a
+	m := NewModule(Account{Serial: serial, Token: token}, func() time.Time { return a })
+	m.e.apply([]byte(complete), a)
+	return &Covers{Module: m, H: h, Log: log}, &a
 }
 
-func TestPortada(t *testing.T) {
-	x := &tienda{cover: "https://public-cdn.bblmw.com/buena.png?firma=secreta", cuerpo: imagen(t, 9)}
-	p, _ := portadas(t, x, slog.New(slog.DiscardHandler))
+func TestCover(t *testing.T) {
+	x := &store{cover: "https://public-cdn.bblmw.com/buena.png?firma=secreta", body: img(t, 9)}
+	p, _ := covers(t, x, slog.New(slog.DiscardHandler))
 	var wg sync.WaitGroup
 	for range 5 {
 		wg.Go(func() {
-			if d, err := p.Traer(ctx); err != nil || !bytes.Equal(d, x.cuerpo) {
+			if d, err := p.Fetch(ctx); err != nil || !bytes.Equal(d, x.body) {
 				t.Error(err)
 			}
 		})
 	}
 	wg.Wait()
-	if l := x.pidio(); len(l) != 2 || l[1] != "public-cdn.bblmw.com/buena.png" || x.fichas["api.bambulab.com"] != "Bearer "+ficha || x.fichas["public-cdn.bblmw.com"] != "" {
-		t.Fatal("caché y token solo a la API:", l)
+	if l := x.requested(); len(l) != 2 || l[1] != "public-cdn.bblmw.com/buena.png" || x.profiles["api.bambulab.com"] != "Bearer "+token || x.profiles["public-cdn.bblmw.com"] != "" {
+		t.Fatal("cache, and the token only to the API:", l)
 	}
-	p.Modulo.e.aplicar([]byte(`{"print":{"task_id":"776"}}`), time.Now())
-	if _, err := p.Traer(ctx); err != nil || len(x.pidio()) != 4 {
-		t.Fatal("tarea nueva, portada nueva", err, x.pidio())
+	p.Module.e.apply([]byte(`{"print":{"task_id":"776"}}`), time.Now())
+	if _, err := p.Fetch(ctx); err != nil || len(x.requested()) != 4 {
+		t.Fatal("new task, new preview", err, x.requested())
 	}
-	p.Modulo.e.aplicar([]byte(`{"print":{"task_id":"0"}}`), time.Now())
-	if _, err := p.Traer(ctx); fallo.De(err) == nil || fallo.De(err).HTTP != 404 || len(x.pidio()) != 4 {
+	p.Module.e.apply([]byte(`{"print":{"task_id":"0"}}`), time.Now())
+	if _, err := p.Fetch(ctx); fault.From(err) == nil || fault.From(err).HTTP != 404 || len(x.requested()) != 4 {
 		t.Fatal(err)
 	}
 }
 
-func TestPortadaDeCadaHost(t *testing.T) {
-	if !slices.Contains(hostsPortada, "or-cloud-model-prod.s3.us-west-2.amazonaws.com") { // visto en el servidor (2026-12)
-		t.Error("falta el host de S3 sin dualstack")
+func TestCoverOfEveryHost(t *testing.T) {
+	if !slices.Contains(coverHosts, "or-cloud-model-prod.s3.us-west-2.amazonaws.com") { // seen on the server (2026-12)
+		t.Error("the S3 host without dualstack is missing")
 	}
-	for _, h := range hostsPortada {
-		x := &tienda{cover: "https://" + h + "/a.png?firma=secreta", cuerpo: imagen(t, 9)}
-		p, _ := portadas(t, x, slog.New(slog.DiscardHandler))
-		if d, err := p.Traer(ctx); err != nil || !bytes.Equal(d, x.cuerpo) || x.fichas[h] != "" {
+	for _, h := range coverHosts {
+		x := &store{cover: "https://" + h + "/a.png?firma=secreta", body: img(t, 9)}
+		p, _ := covers(t, x, slog.New(slog.DiscardHandler))
+		if d, err := p.Fetch(ctx); err != nil || !bytes.Equal(d, x.body) || x.profiles[h] != "" {
 			t.Error(h, err)
 		}
 	}
 }
 
-func TestPortadaMala(t *testing.T) {
-	buena := "https://public-cdn.bblmw.com/a.png?firma=secreta"
-	for nombre, c := range map[string]struct {
-		x     *tienda
-		pidio int
-		http  int
+func TestBadCover(t *testing.T) {
+	good := "https://public-cdn.bblmw.com/a.png?firma=secreta"
+	for name, c := range map[string]struct {
+		x         *store
+		requested int
+		http      int
 	}{
-		"host ajeno":      {&tienda{cover: "https://ajeno.test/a.png?firma=secreta"}, 1, 503},
-		"host parecido":   {&tienda{cover: "https://public-cdn.bblmw.com.ajeno.test/a.png"}, 1, 503},
-		"casa":            {&tienda{cover: "https://127.0.0.1/a.png"}, 1, 503},
-		"otra región":     {&tienda{cover: "https://or-cloud-model-prod.s3.us-east-1.amazonaws.com/a.png"}, 1, 503},
-		"otro bucket":     {&tienda{cover: "https://ajeno.s3.us-west-2.amazonaws.com/or-cloud-model-prod/a.png"}, 1, 503},
-		"otro puerto":     {&tienda{cover: "https://public-cdn.bblmw.com:8443/a.png"}, 1, 503},
-		"con usuario":     {&tienda{cover: "https://public-cdn.bblmw.com@ajeno.test/a.png"}, 1, 503},
-		"sin cifrar":      {&tienda{cover: "http://public-cdn.bblmw.com/a.png", cuerpo: imagen(t, 9)}, 1, 503},
-		"sin portada":     {&tienda{}, 1, 404},
-		"redirige":        {&tienda{cover: buena, estado: 302}, 1, 503},
-		"enorme":          {&tienda{cover: buena, cuerpo: append(imagen(t, 9), make([]byte, maxPortada)...)}, 2, 503},
-		"lado enorme":     {&tienda{cover: buena, cuerpo: imagen(t, maxLado+1)}, 2, 503},
-		"no es imagen":    {&tienda{cover: buena, cuerpo: []byte("<svg onload=alert(1)>")}, 2, 503},
-		"token rechazado": {&tienda{cover: buena, estado: 401}, 1, 503},
+		"foreign host":   {x: &store{cover: "https://ajeno.test/a.png?firma=secreta"}, requested: 1, http: 503},
+		"lookalike host": {x: &store{cover: "https://public-cdn.bblmw.com.ajeno.test/a.png"}, requested: 1, http: 503},
+		"home":           {x: &store{cover: "https://127.0.0.1/a.png"}, requested: 1, http: 503},
+		"other region":   {x: &store{cover: "https://or-cloud-model-prod.s3.us-east-1.amazonaws.com/a.png"}, requested: 1, http: 503},
+		"other bucket":   {x: &store{cover: "https://ajeno.s3.us-west-2.amazonaws.com/or-cloud-model-prod/a.png"}, requested: 1, http: 503},
+		"other port":     {x: &store{cover: "https://public-cdn.bblmw.com:8443/a.png"}, requested: 1, http: 503},
+		"with user":      {x: &store{cover: "https://public-cdn.bblmw.com@ajeno.test/a.png"}, requested: 1, http: 503},
+		"unencrypted":    {x: &store{cover: "http://public-cdn.bblmw.com/a.png", body: img(t, 9)}, requested: 1, http: 503},
+		"no preview":     {x: &store{}, requested: 1, http: 404},
+		"redirects":      {x: &store{cover: good, state: 302}, requested: 1, http: 503},
+		"huge":           {x: &store{cover: good, body: append(img(t, 9), make([]byte, maxCover)...)}, requested: 2, http: 503},
+		"huge side":      {x: &store{cover: good, body: img(t, maxSide+1)}, requested: 2, http: 503},
+		"not an image":   {x: &store{cover: good, body: []byte("<svg onload=alert(1)>")}, requested: 2, http: 503},
+		"token rejected": {x: &store{cover: good, state: 401}, requested: 1, http: 503},
 	} {
 		var b bytes.Buffer
-		p, a := portadas(t, c.x, slog.New(slog.NewTextHandler(&b, nil)))
-		for range 3 { // tras fallar no insiste
-			d, err := p.Traer(ctx)
-			if f := fallo.De(err); d != nil || f == nil || f.HTTP != c.http {
-				t.Error(nombre, err)
+		p, a := covers(t, c.x, slog.New(slog.NewTextHandler(&b, nil)))
+		for range 3 { // after a failure it doesn't insist
+			d, err := p.Fetch(ctx)
+			if f := fault.From(err); d != nil || f == nil || f.HTTP != c.http {
+				t.Error(name, err)
 				continue
 			}
-			secreto(t, err.Error(), b.String())
+			secret(t, err.Error(), b.String())
 		}
-		if l := c.x.pidio(); len(l) != c.pidio {
-			t.Error(nombre, l)
+		if l := c.x.requested(); len(l) != c.requested {
+			t.Error(name, l)
 		}
-		*a = a.Add(reposo + time.Second)
-		p.Traer(ctx)
-		otra := 2 * c.pidio
-		if c.x.estado == 401 { // rechazado: nunca
-			otra = c.pidio
+		*a = a.Add(rest + time.Second)
+		p.Fetch(ctx)
+		other := 2 * c.requested
+		if c.x.state == 401 { // rejected: never
+			other = c.requested
 		}
-		if l := c.x.pidio(); len(l) != otra {
-			t.Error(nombre, "después de reposar:", l)
+		if l := c.x.requested(); len(l) != other {
+			t.Error(name, "after resting:", l)
 		}
 	}
 }

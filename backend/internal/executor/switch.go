@@ -1,0 +1,253 @@
+package executor
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"tonatiuh/backend/internal/snmp"
+	"tonatiuh/backend/internal/texts"
+)
+
+// OIDs the switch lets us write (view CASA-RW) and the read ones needed to verify.
+const (
+	nameOid        = ".1.3.6.1.2.1.31.1.1.1.1"
+	adminOid       = ".1.3.6.1.2.1.2.2.1.7" // 1 up, 2 off
+	operOid        = ".1.3.6.1.2.1.2.2.1.8"
+	aliasOid       = ".1.3.6.1.2.1.31.1.1.1.18"
+	vlanOid        = ".1.3.6.1.4.1.9.9.68.1.2.2.1.2"
+	vlansOid       = ".1.3.6.1.4.1.9.9.46.1.3.1.1.2"
+	trunkOid       = ".1.3.6.1.4.1.9.9.46.1.6.1.1.14"
+	modeOid        = ".1.3.6.1.4.1.9.9.46.1.6.1.1.13" // as configured: 1 trunk, 2 access, 3 and 4 dynamic, 5 trunk without negotiating
+	poeOid         = ".1.3.6.1.2.1.105.1.1.1.3"       // 1 on, 2 off; index 1.<port>
+	estPoEOid      = ".1.3.6.1.2.1.105.1.1.1.6"       // exists only on ports with PoE
+	archiveOid     = ".1.3.6.1.4.1.9.9.96.1.1.1.1"    // ccCopyEntry: 2 protocol, 3 source, 4 destination, 5 server, 6 file, 10 state, 14 row
+	cableOid       = ".1.3.6.1.4.1.9.9.390.1.2.1.1"   // TDR: 1 action, 2 state, 4 result available
+	pairCableOid   = ".1.3.6.1.4.1.9.9.390.1.2.2.1"   // per pair: 3 length, 5 fault, 7 unit, 8 state
+	nameCDPOid     = ".1.3.6.1.4.1.9.9.23.1.2.1.1.6"  // cdpCacheDeviceId, index <ifIndex>.<n>
+	capacityCDPOid = ".1.3.6.1.4.1.9.9.23.1.2.1.1.9"  // cdpCacheCapabilities: 4 bytes; 0x08 = switch
+
+	startArchive, runningArchive   = 3, 4
+	successArchive, failureArchive = 3, 4
+)
+
+// device is what the executor needs from the switch; in tests, one simulated over real SNMPv3.
+type device interface {
+	Read(context.Context, string) (snmp.Value, error)
+	Table(context.Context, string) (map[string]snmp.Value, error)
+	Write(context.Context, ...snmp.Change) error
+}
+
+type port struct {
+	Name       string
+	ifIndex    string
+	n          int
+	trunk, poe bool
+	// 1 on, 2 off, 0 unknown
+	admin, poeAdmin int64
+}
+
+type seen struct {
+	ports    map[string]port
+	order    []string
+	vlans    map[int]bool
+	links    map[string]string // port → the neighbor switch (CDP with switch capability)
+	cdp      bool              // the CDP table could be read (empty with ports up does not count: the view hides it)
+	readItem time.Time
+}
+
+var portShape = regexp.MustCompile(`^Gi(\d+)/(\d+)$`)
+
+func readSeen(ctx context.Context, e device, now time.Time) (*seen, error) {
+	var t [7]map[string]snmp.Value
+	for i, oid := range []string{nameOid, trunkOid, estPoEOid, vlansOid, adminOid, poeOid, modeOid} {
+		var err error
+		if t[i], err = e.Table(ctx, oid); err != nil {
+			return nil, err
+		}
+	}
+	v := &seen{ports: map[string]port{}, vlans: map[int]bool{}, links: map[string]string{}, readItem: now}
+	byN := map[[2]int]string{}
+	for idx, x := range t[0] {
+		m := portShape.FindStringSubmatch(x.Text)
+		if m == nil {
+			continue // Vlan1 and Null0 are not ports
+		}
+		mod, _ := strconv.Atoi(m[1])
+		n, _ := strconv.Atoi(m[2])
+		inPoE := fmt.Sprintf("1.%d", n)
+		_, poe := t[2][inPoE]
+		// shortcut: PoE group 1 is module 0 (Gi0/N); outside it the group is unknown, and Gi1/3 would turn off Gi0/3's (B16).
+		// If a switch with more modules arrives, map through entPhysical.
+		poe = poe && mod == 0
+		p := port{x.Text, idx, n, t[1][idx].Num == 1 || t[6][idx].Num == 1 || t[6][idx].Num == 5, poe, t[4][idx].Num, 0}
+		if poe {
+			p.poeAdmin = t[5][inPoE].Num
+		}
+		v.ports[x.Text] = p
+		byN[[2]int{mod, n}] = x.Text
+	}
+	for _, k := range slices.SortedFunc(maps.Keys(byN), func(a, b [2]int) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
+		v.order = append(v.order, byN[k])
+	}
+	if len(v.ports) == 0 {
+		return nil, fmt.Errorf("the switch listed no ports")
+	}
+	// CDP apart: if it cannot be read, the view still works (the main switch writes as always); another switch is not written to (cdp false)
+	names, e1 := e.Table(ctx, nameCDPOid)
+	caps, e2 := e.Table(ctx, capacityCDPOid)
+	oper, e3 := e.Table(ctx, operOid)
+	v.cdp = e1 == nil && e2 == nil && e3 == nil
+	if len(caps) == 0 {
+		for _, p := range v.ports {
+			if oper[p.ifIndex].Num == 1 {
+				v.cdp = false
+			}
+		}
+	}
+	for i, c := range caps { // a neighbor that says it is a switch: the port is a link between switches (an AP says "trans-bridge", not switch)
+		if b := []byte(c.Text); len(b) == 4 && b[3]&0x08 != 0 {
+			ifIndex, _, _ := strings.Cut(i, ".")
+			// Only on a port configured as a trunk (1, or 5 without negotiating): on an access port the "switch" is the port's own
+			// device, and saying so must not make its port untouchable (audit 0.3 E3). The operational state is not enough: a dynamic
+			// port can be talked into trunking by that same device.
+			if p, there := t[0][ifIndex]; there && portShape.MatchString(p.Text) && (t[6][ifIndex].Num == 1 || t[6][ifIndex].Num == 5) {
+				v.links[p.Text] = cmp.Or(cdpName(names[i].Text), "another switch")
+			}
+		}
+	}
+	for s, x := range t[3] {
+		if n := snmp.Last(s); x.Num == 1 && (n < 1002 || n > 1005) { // 1002–1005: the token ring ones every Cisco ships with
+			v.vlans[n] = true
+		}
+	}
+	return v, nil
+}
+
+var (
+	adminState   = map[int64]string{1: "up", 2: "off"}
+	poeState     = map[int64]string{1: "on", 2: "off"}
+	pairs        = []string{"1-2", "3-6", "4-5", "7-8"}
+	pairState    = map[int64]string{2: "ok", 3: "unterminated", 4: "unmeasurable", 5: "open", 6: "shorted", 7: "impedance_mismatch", 8: "broken", 9: "undetermined"}
+	pairUnit     = map[int64]string{2: "m", 3: "cm", 4: "km"}
+	cableFailure = map[int64]string{3: "the switch is out of resources", 4: "internal switch error", 5: "a test is already running", 6: "the port is shut down"}
+)
+
+// testCable runs the TDR test. It does not change the configuration.
+func testCable(ctx context.Context, e device, idx string, wait waiter, limitS int) (bool, string, []texts.Pair, error) {
+	if err := e.Write(ctx, snmp.Change{OID: cableOid + ".1." + idx, Value: 1}); err != nil {
+		return false, "", nil, err
+	}
+	term := false
+	for range limitS {
+		wait(ctx, time.Second)
+		v, err := e.Read(ctx, cableOid+".1."+idx)
+		if err != nil {
+			return false, "", nil, err
+		}
+		if v.Num != 3 {
+			term = true
+			break
+		}
+	}
+	if !term {
+		return false, "the test didn't finish in time", nil, nil
+	}
+	v, err := e.Read(ctx, cableOid+".2."+idx)
+	if err != nil {
+		return false, "", nil, err
+	}
+	if v.Num != 1 {
+		if t := cableFailure[v.Num]; t != "" {
+			return false, t, nil, nil
+		}
+		return false, "the switch couldn't run the test", nil, nil
+	}
+	if v, err = e.Read(ctx, cableOid+".4."+idx); err != nil || v.Num != 1 {
+		return false, "the switch returned no result", nil, err
+	}
+	var t []string
+	var pp []texts.Pair
+	for i, pins := range pairs {
+		var c [9]int64
+		for _, n := range []int{3, 5, 7, 8} {
+			x, err := e.Read(ctx, fmt.Sprintf("%s.%d.%s.%d", pairCableOid, n, idx, i+1))
+			if err != nil {
+				return false, "", nil, err
+			}
+			c[n] = x.Num
+		}
+		state, location := pairState[c[8]], ""
+		if state == "" {
+			state = "unknown"
+		}
+		p := texts.Pair{Pins: pins, State: state}
+		en := func(n int64, es string) {
+			d := int(n)
+			p.Distance, p.IsDistance = &d, &es
+			if u := pairUnit[c[7]]; u != "" {
+				p.Unit = &u
+			}
+		}
+		if u := pairUnit[c[7]]; c[8] > 4 && c[5] >= 0 {
+			location = fmt.Sprintf(" at %d %s", c[5], u)
+			en(c[5], "failure")
+		} else if c[3] >= 0 {
+			location = fmt.Sprintf(" (%d %s)", c[3], u)
+			en(c[3], "length")
+		}
+		pp = append(pp, p)
+		t = append(t, "pair "+pins+" "+state+location)
+	}
+	return true, strings.Join(t, " · "), pp, nil
+}
+
+func archiveColumn(row, n int) string { return fmt.Sprintf("%s.%d.%d", archiveOid, n, row) }
+
+func deleteArchive(ctx context.Context, e device, row int) {
+	_ = e.Write(ctx, snmp.Change{OID: archiveColumn(row, 14), Value: 6})
+}
+
+// saveConfig copies running → startup with a temporary ccCopyTable row, which is always destroyed.
+func saveConfig(ctx context.Context, e device, row int, wait waiter, limitS int) (string, error) {
+	defer deleteArchive(context.WithoutCancel(ctx), e, row)
+	if err := e.Write(ctx, snmp.Change{OID: archiveColumn(row, 3), Value: runningArchive}, snmp.Change{OID: archiveColumn(row, 4), Value: startArchive},
+		snmp.Change{OID: archiveColumn(row, 14), Value: 4}); err != nil {
+		return "", err
+	}
+	for range limitS {
+		v, err := e.Read(ctx, archiveColumn(row, 10))
+		if err != nil {
+			return "", err
+		}
+		switch v.Num {
+		case successArchive:
+			return "", nil
+		case failureArchive:
+			return "the switch reported an error while saving", nil
+		}
+		wait(ctx, time.Second)
+	}
+	return "timed out waiting for the switch", nil
+}
+
+// cdpName: what a neighbor says it is called, without control characters and at most 64 characters (it ends up in messages).
+func cdpName(s string) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || r == utf8.RuneError {
+			return -1
+		}
+		return r
+	}, s))
+	if r := []rune(s); len(r) > 64 {
+		s = string(r[:64])
+	}
+	return s
+}

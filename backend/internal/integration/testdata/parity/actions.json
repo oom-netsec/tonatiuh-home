@@ -1,0 +1,785 @@
+[
+ {
+  "actions": [
+   "save"
+  ],
+  "limited": [],
+  "notApplicable": [],
+  "notSchedulable": null,
+  "port": null,
+  "schedulable": [],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/1",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/2",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/3",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/4",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/5",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/6",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart"
+  ],
+  "limited": [],
+  "notApplicable": [
+   {
+    "action": "off",
+    "reason": "Protected: enlace con el servidor",
+    "texts": {
+     "reason": {
+      "data": {
+       "warning": "enlace con el servidor"
+      },
+      "key": "action.not_applicable.protected"
+     }
+    }
+   },
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   },
+   {
+    "action": "cable_test",
+    "reason": "Protected: enlace con el servidor",
+    "texts": {
+     "reason": {
+      "data": {
+       "warning": "enlace con el servidor"
+      },
+      "key": "action.not_applicable.protected"
+     }
+    }
+   }
+  ],
+  "notSchedulable": "Nothing is scheduled on Gi0/7: it is protected",
+  "port": "Gi0/7",
+  "schedulable": [],
+  "texts": {
+   "notSchedulable": {
+    "data": {
+     "port": "Gi0/7"
+    },
+    "key": "error.scheduled_change.port"
+   }
+  },
+  "warning": "enlace con el servidor",
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": "Nothing is scheduled on Gi0/8: it is protected",
+  "port": "Gi0/8",
+  "schedulable": [],
+  "texts": {
+   "notSchedulable": {
+    "data": {
+     "port": "Gi0/8"
+    },
+    "key": "error.scheduled_change.port"
+   }
+  },
+  "warning": "se corta internet",
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/9",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/10",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/11",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ },
+ {
+  "actions": [
+   "off",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_restart",
+   "cable_test"
+  ],
+  "limited": [
+   {
+    "action": "cable_test",
+    "reason": "It is not known whether the switch allows “Test cable”: it needs ccdTdrIfAction in its write view",
+    "state": "unchecked",
+    "texts": {
+     "reason": {
+      "data": {
+       "action": "cable_test",
+       "view": "ccdTdrIfAction"
+      },
+      "key": "action.limited.unchecked"
+     }
+    }
+   }
+  ],
+  "notApplicable": [
+   {
+    "action": "on",
+    "reason": "It is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.already_on"
+     }
+    }
+   },
+   {
+    "action": "poe_on",
+    "reason": "Power is already on",
+    "texts": {
+     "reason": {
+      "data": {},
+      "key": "action.not_applicable.poe_already_on"
+     }
+    }
+   }
+  ],
+  "notSchedulable": null,
+  "port": "Gi0/12",
+  "schedulable": [
+   "off",
+   "on",
+   "bounce",
+   "description",
+   "vlan",
+   "poe_off",
+   "poe_on",
+   "poe_restart",
+   "cable_test"
+  ],
+  "warning": null,
+  "whyNot": null
+ }
+]

@@ -1,0 +1,53 @@
+# Port templates (wave 2). Closed list, like actions.yaml. The lines are the ones the owner asked for (2026-12-01); the PC one was proposed by the architect.
+version: 1.0.0
+rules:
+- Over SNMP go only the actions from actions.yaml that each line names in `via`; the rest comes out as commands to copy, and only what is missing
+- One plan, one PIN, one at a time; every change is read back
+- If something does not stick, or what was behind it does not come back, only what was done over SNMP is undone
+- It never saves on the switch
+- They are not applied on wholly forbidden ports, nor where protected.json blocks any of their actions
+- Whatever extra the port has is not touched or removed
+- Enabling is separate and last: after checking what was pasted, or «anyway»
+- Pasted lines that are missing undo nothing; only what Tonatiuh did counts
+forbidden: [] # 0.1: each home's go in protected.json (a port that blocks any action no longer accepts templates)
+variables:
+  description:
+    type: string
+    max: 64
+    pattern: '^[!-~]([ -~]*[!-~])?$'
+  vlan:
+    type: integer
+    min: 1
+    max: 4094
+    exists: true
+    default: 1
+waits: # seconds: the longest wait before undoing
+  link: 60
+  neighbor: 120
+  withPoe: 300
+# `family`: what the line that holds its place today starts with. `via`: an action from actions.yaml, or copy. `silent`: IOS does not write it when it has that value, so its absence means it is there.
+# `id`: its name in texts/ (template.line.<id>). `cuts`: it can cut power to what is connected (unknown on this IOS: treated as yes).
+# `remove`: how to go back to the factory default if there was nothing before; `unverified`: that text is from memory and must be checked with «?» on the switch.
+templates:
+  ap:
+    variables:
+    - description
+    lines:
+    - {id: description, line: 'description {description}', family: description, via: description}
+    - {id: poe, line: power inline static, family: power inline, via: copy, remove: power inline auto, cuts: true, unverified: true}
+    - {id: storm, line: storm-control broadcast level 5.00, family: storm-control broadcast level, via: copy, remove: no storm-control broadcast level, unverified: true}
+    - {id: portfast, line: spanning-tree portfast edge, family: spanning-tree portfast, via: copy, remove: no spanning-tree portfast edge, unverified: true}
+  pc:
+    variables:
+    - description
+    - vlan
+    lines:
+    - {id: description, line: 'description {description}', family: description, via: description}
+    - {id: mode, line: switchport mode access, family: switchport mode, via: copy, remove: no switchport mode, unverified: true}
+    - {id: vlan, line: 'switchport access vlan {vlan}', family: switchport access vlan, via: vlan, silent: switchport access vlan 1}
+    - {id: negotiate, line: switchport nonegotiate, family: switchport nonegotiate, via: copy, remove: no switchport nonegotiate, unverified: true}
+    - {id: poe, line: power inline never, family: power inline, via: poe_off, cuts: true}
+    - {id: storm, line: storm-control broadcast level 5.00, family: storm-control broadcast level, via: copy, remove: no storm-control broadcast level, unverified: true}
+    - {id: portfast, line: spanning-tree portfast edge, family: spanning-tree portfast, via: copy, remove: no spanning-tree portfast edge, unverified: true}
+    - {id: bpduguard, line: spanning-tree bpduguard enable, family: spanning-tree bpduguard, via: copy, remove: no spanning-tree bpduguard, unverified: true}
+    - {id: 'on', line: no shutdown, family: shutdown, via: 'on', silent: no shutdown}

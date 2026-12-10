@@ -1,0 +1,1 @@
+{"device": "0197a000-0000-7000-8000-000000000001", "days": 7, "first": "2026-11-29T18:00:00Z", "last": "2026-11-29T18:00:00Z", "minutes": 5000, "byAp": {"Norte": 3000}, "byBand": {"5 GHz": 4000}, "ssids": ["RedEjemplo"], "signal": {"min": -80, "avg": -58, "max": -40}, "perHour": [60], "hops": 3, "exits": 2, "ips": ["192.0.2.10"], "ports": ["Gi0/9"]}

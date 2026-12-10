@@ -1,0 +1,1 @@
+[{"key": "switch", "main": true, "device": "0197a000-0000-7000-8000-000000000001", "name": "Switch", "source": "switch", "writes": true, "ports": 10, "read": "2026-11-29T18:00:00Z"}, {"key": "sotano", "main": false, "device": null, "name": "sotano", "source": "sw-sotano", "writes": false, "ports": null, "read": null}]

@@ -1,0 +1,49 @@
+# Agents on PCs and servers: the only thing an agent tells Tonatiuh, and how. Closed list.
+version: 2.0.0
+rules:
+- The agent publishes; the server never connects to the PC
+- The agent subscribes to nothing, receives no orders, runs nothing that comes from Tonatiuh and opens no ports. Its MQTT user can only write to its own topic (ACL)
+- One credential per device. It is enrolled, rotated and revoked with the PIN; the password is shown only once and Tonatiuh keeps only its hash
+- Anything not in this list is ignored. A message larger than messageKb, or one that cannot be understood, changes nothing and is counted
+- What the agent does not say is not known; it is never a zero
+# How: MQTT, Tonatiuh's broker (mosquitto), with TLS on 8883 and the broker's own CA (the core generates it and renews the certificate).
+connection:
+  protocol: mqtt
+  port: 8883
+  tls: CA of Tonatiuh's broker (the broker presents its certificate; the agent checks it)
+  qos: 0
+  retain: false # an old state is not replayed when anyone reconnects
+  topic: tonatiuh/agent/{user}/state # v2; the v1 topic tonatiuh/agente/{user}/estado (v: 1, Spanish fields, see the glossary) is read until 1.0
+user: ^agente-[0-9a-f]{32}$ # agente- and the device's full id in hex, without hyphens (a credential: it keeps its 0.3 name)
+limits:
+  messageKb: 16
+  minIntervalS: 30 # the most often a message is taken; earlier ones are dropped
+  suggestedS: 60 # how often it should publish
+  silentS: 600 # no news in this time: off (or down, if it was not turned off on purpose)
+  agents: 24
+  disks: 16
+  services: 32
+# What it publishes (JSON). Everything optional except v and sent.
+publishes:
+  v: 2 # each topic carries its own version: a v2 message on the v1 topic, or the other way round, is ignored
+  sent: moment # its own clock; if it differs by more than 10 min from the server's, the server's is used and that is reported
+  cpu: pct
+  ram: pct
+  uptime_h: hours
+  disks: [{name: text, pct: pct, free_gb: number}]
+  services: [{name: text, active: 'yes'}] # only the ones the owner set to be monitored on the device; the rest are ignored
+  os: {name: text, version: text}
+  patches: {pending: integer, reviewed: moment}
+# Flat format from before agents, for a PC that already publishes on its own topic (computer.topic, connector pc). It is read the same, with its fields.
+legacy: {cpu: pct, ram: pct, disk_c: pct, disk_e: pct, uptime_h: hours, sshd: 'yes'}
+never:
+- subscribe to a topic
+- receive orders or files
+- run what Tonatiuh sends
+- open a port
+- publish outside its topic
+example:
+  topic: tonatiuh/agent/agente-0197a000000070008000000000000001/state
+  message: '{"v":2,"sent":"2026-12-02T18:00:00Z","cpu":12.5,"ram":41,"uptime_h":30.2,"disks":[{"name":"C:","pct":63,"free_gb":180}],"services":[{"name":"sshd","active":true}],"os":{"name":"Windows 11 Pro","version":"10.0.26100"},"patches":{"pending":2,"reviewed":"2026-12-02T06:00:00Z"}}'
+unverified:
+- 'A revoked user stays connected until mosquitto reloads its passwd (Release watches this); the core says «pending in the broker» until it acknowledges it'

@@ -1,0 +1,247 @@
+# Connectors: everything Tonatiuh reads, discovers or writes goes through one of these. Closed list, compiled in; they are not loaded at runtime.
+version: 0.2.0
+rules:
+- Since 0.2, the core writes the reading blocks to settings/connectors.json (and their secrets, encrypted, to its store); the collector reloads only the connector that changed, without restarting. The executor's stay in its files
+- Reading does not write. Writing belongs only to the executor, with its closed list (writes), PIN and audit log
+- Each connector says which sources it fills; a source belongs to a single connector, except cameras (tapo, dahua, onvif, rtsp and discovery)
+- On out of the box, with no block: discovery, host, probes and internet; speedtest, depending on the answer given at first run (it reaches the internet). No other one reaches the internet without its block
+- Apart from the factory ones, without its block in the configuration it is off; with the block incomplete or wrong, it does not run and says what is missing, and the others start anyway
+- configuration and secrets go per service: collector (reading, collector.json and its secrets file) and executor (writing, executor.json and what sits next to its secrets). Secrets are named, never shown
+- A field or secret marked «?» is optional: required is what the connector needs to read, and without it the connector is incomplete. missing and the state are only about reading; for writing, each write says it (e.g. blocks not_configured)
+- What each connector writes, how it is configured and when it is turned off is said by the executor
+- A panic, a hung read or one larger than readingKb is a failure of that connector and its state says so with its error; the others carry on
+- A delivery larger than readingKb is discarded, and the error is «reading of N KB, limit M»
+- A panic is retried with a growing wait (doubling each time, up to 30 min; back to its pace after a good read) and the error says when. A hung read cannot be killed: no other one is started, and each time a read would be due the error is repeated with since when
+- minIntervalS is the most often it delivers (today, live or on a change); if it delivers sooner, the latest is kept and goes out when the time is up
+- Memory: Go does not measure it per connector; the limit is readingKb per delivery and the usual queue (256 batches, 8 MB) for all of them. readingKb is 512 KB (1024 for syslog and tplink), more than 50 times the largest delivery measured (cisco-ewc, about 10 KB). Health warns (connector_near_limit) if a delivery goes over half of its readingKb
+- What it does not know is said (unknowns); what was not read is «not known», never a zero
+- Discovery only proposes: what is new goes to «pending», never straight into the inventory
+# What each one can write: the file with the closed list, or the only thing it does.
+writes:
+  actions: actions.yaml
+  templates: templates.yaml
+  backup: ask the switch to copy its configuration to a single-use TFTP; it does not change it
+  blocks: blocks.yaml
+  light: the 3D printer's light, on or off
+# how: configuration (its address is in the configuration), inventory (the stream type of the device), own (the machine itself or the network it is on).
+# discovers: list; macs goes to pending and to «On your network», ws-discovery to /cameras/discovered.
+connectors:
+  cisco-ios:
+    version: 0.1.0
+    sources: [switch]
+    discovers: [macs]
+    writes: [actions, templates, backup]
+    recognizes: [{brand: Cisco, model: IOS over SNMPv3, how: configuration}]
+    configuration:
+      collector: {switch.host: ip, switch.port: 'port?', switches: 'list?'}
+      executor: {switch: ip, port: 'port?', tftp: address, protected: path, switches: 'list?'}
+    secrets:
+      collector: [SW_USER, SW_AUTH, SW_PRIV]
+      executor: [SW_RW_USER, SW_RW_AUTH, SW_RW_PRIV]
+    limit: {readingKb: 512, minIntervalS: 10}
+    unknowns:
+    - 'Switches from other brands: only Cisco IOS over SNMP'
+    - The saved configuration is only seen in backups
+  cisco-ewc:
+    version: 0.1.0
+    sources: [ewc, neighbors]
+    discovers: [macs]
+    writes: [blocks]
+    recognizes: [{brand: Cisco, model: Catalyst 9800 embedded (EWC) over RESTCONF, how: configuration}]
+    configuration:
+      collector: {ewc.url: url, ewc.fingerprint: fingerprint}
+      executor: {ewc.address: address}
+    secrets:
+      collector: ['EWC_USER?', 'EWC_PASSWORD?']
+      executor: [ewc_ed25519, ewc_user, ewc_host, ewc_untouchables.json]
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - What comes in by cable or through another router
+    - Whether a block was saved on the controller
+  tapo:
+    version: 0.1.0
+    sources: [cameras]
+    recognizes: [{brand: TP-Link, model: Tapo over RTSP, how: inventory}]
+    configuration:
+      collector: {go2rtc: url, cameraSources: 'map?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 15}
+    unknowns:
+    - The version (it would need a session opened)
+  dahua:
+    version: 0.1.0
+    sources: [cameras]
+    recognizes: [{brand: Dahua, model: DVR over RTSP (channels 1 to 32), how: inventory}]
+    configuration:
+      collector: {go2rtc: url, cameraSources: 'map?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 15}
+    unknowns:
+    - The version (nobody has seen what it answers)
+  onvif:
+    version: 0.1.0
+    sources: [cameras]
+    recognizes: [{brand: any, model: ONVIF Profile S, how: inventory}]
+    configuration:
+      collector: {go2rtc: url}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 15}
+    unknowns:
+    - Motion events (asking for them creates a subscription on the camera)
+    - 'Moving the camera, audio and settings: not touched'
+  rtsp:
+    version: 0.1.0
+    sources: [cameras]
+    recognizes: [{brand: any, model: RTSP, how: inventory}]
+    configuration:
+      collector: {go2rtc: url}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 15}
+    unknowns:
+    - Model and version (RTSP does not say)
+  bambu:
+    version: 0.1.0
+    sources: [bambu]
+    writes: [light]
+    recognizes: [{brand: Bambu Lab, model: over MQTT, how: configuration}]
+    configuration:
+      collector: {bambu.server: url}
+      executor: {bambu.server: url}
+    secrets:
+      collector: [BAMBU_UID, BAMBU_SERIAL, BAMBU_TOKEN]
+      executor: [BAMBU_UID, BAMBU_SERIAL, BAMBU_TOKEN]
+    limit: {readingKb: 512, minIntervalS: 2}
+    unknowns:
+    - The version (it would need a command sent)
+  ipp:
+    version: 0.1.0
+    sources: [printer]
+    recognizes: [{brand: any, model: IPP (RFC 8011), how: configuration}]
+    configuration:
+      collector: {printer.url: 'url?', printer.ip: 'ip?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 300}
+    unknowns:
+    - What the printer does not publish over IPP
+  pc:
+    version: 0.1.0
+    sources: [computer]
+    recognizes: [{brand: any, model: whatever it publishes over MQTT, how: configuration}]
+    configuration:
+      collector: {computer.broker: 'address?', computer.topic: 'text?', computer.mac: 'mac?', computer.fields: 'fields?'}
+    secrets:
+      collector: ['MQTT_USER?', 'MQTT_PASSWORD?']
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Only the fields the PC publishes; if it stops publishing, since when
+  agent:
+    version: 0.1.0
+    sources: [agents]
+    recognizes: [{brand: any, model: Tonatiuh agent over MQTT (agents.yaml), how: inventory}]
+    configuration:
+      collector: {computer.broker: 'address?'}
+    secrets:
+      collector: ['MQTT_USER?', 'MQTT_PASSWORD?']
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - What the agent does not publish; if it stops publishing, since when
+    - 'Why a watched service is not running: only that it is not'
+  upnp:
+    version: 0.1.0
+    sources: [usage]
+    recognizes: [{brand: any, model: modem with UPnP IGD, how: configuration}]
+    configuration:
+      collector: {modem: 'ip?', upnp.description: 'url?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 60}
+    unknowns:
+    - Each device's usage; only the modem total
+  tplink:
+    version: 0.1.0
+    sources: [tplink]
+    recognizes: [{brand: TP-Link, model: Archer AXE75 (AXE5400) through its web page, how: configuration}]
+    configuration:
+      collector: {tplink.url: url, tplink.port: 'port?'}
+    secrets:
+      collector: ['TPLINK_USER?', TPLINK_PASSWORD]
+    limit: {readingKb: 1024, minIntervalS: 900}
+    unknowns:
+    - Each client's signal (this firmware doesn't report it)
+    - What happens between one reading and the next (every 15 min)
+    - If another administrator session is open, that round doesn't read (it doesn't kick it out)
+  probes:
+    version: 0.1.0
+    sources: [probes]
+    recognizes: []
+    configuration:
+      collector: {probes: 'yes?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 30}
+    unknowns:
+    - Why a device does not answer; only that it does not
+  internet:
+    version: 0.1.0
+    sources: [internet]
+    recognizes: []
+    configuration:
+      collector: {internet: 'yes?', modem: 'ip?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 60}
+    unknowns:
+    - Whether the outage is the modem's or the provider's
+  speedtest:
+    version: 0.1.0
+    sources: [speedtest]
+    recognizes: []
+    configuration:
+      collector: {speed.url: 'url?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 14400}
+    unknowns:
+    - The speed between one measurement and the next
+  host:
+    version: 0.1.0
+    sources: [host]
+    recognizes: [{brand: any, model: the machine Tonatiuh runs on (Linux), how: own}]
+    configuration:
+      collector: {host.root: 'path?', host.disk: 'path?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 60}
+    unknowns:
+    - Voltage and throttling, except on a Raspberry Pi
+    - The temperature, if the machine doesn't publish it in /sys
+    - Throttling and voltage history on a Raspberry Pi, if its kernel doesn't publish them (only the current alarm)
+  discovery:
+    version: 0.1.0
+    sources: [observed, cameras]
+    discovers: [macs, ws-discovery]
+    recognizes: [{brand: any, model: whatever answers ARP, mDNS, SSDP or WS-Discovery, how: own}]
+    configuration:
+      collector: {discovery.socket: 'path?', wsd.folder: 'path?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 512, minIntervalS: 60}
+    unknowns:
+    - What is on another subnet or VLAN; it only scans the default route's subnet, up to 1024 addresses
+    - Devices that neither answer ARP nor announce themselves
+  syslog:
+    version: 0.1.0
+    sources: [syslog]
+    recognizes: [{brand: any, model: syslog over UDP, how: configuration}]
+    configuration:
+      collector: {syslog.listen: 'address?', syslog.folder: 'path?'}
+    secrets:
+      collector: []
+    limit: {readingKb: 1024, minIntervalS: 60}
+    unknowns:
+    - What devices not in the inventory send (it is dropped)

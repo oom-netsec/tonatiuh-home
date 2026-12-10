@@ -1,0 +1,1 @@
+{"mac": "00:00:5e:00:53:01", "name": "Servidor ejemplo", "device": null, "privateMac": true, "entersVia": "cable", "via": "Gi0/9", "blocked": false, "can": false, "whyNot": "«Servidor ejemplo» (00:00:5e:00:53:01) es intocable: no se bloquea", "notices": [], "texts": {"whyNot": {"key": "error.block.untouchable", "data": {"mac": "00:00:5e:00:53:01", "name": "Servidor ejemplo"}}}}

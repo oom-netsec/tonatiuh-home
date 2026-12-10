@@ -1,0 +1,787 @@
+# Lo que dice el servidor, por clave: datos con su tipo y el texto en español. Solo {dato}; one/other cuentan `n`.
+
+# Errores: ejecutor y acciones
+error.executor.not_read: {data: {}, text: "Todavía no se lee el switch"}
+error.executor.not_answering: {data: {}, text: "El ejecutor no contesta"}
+error.executor.not_recognized: {data: {}, text: "El ejecutor no reconoce al núcleo: revisa la llave y el reloj"}
+error.executor.unknown: {data: {}, text: "No se sabe si el ejecutor la recibió: revisa cómo va antes de repetirla"}
+error.executor.light_unknown: {data: {}, text: "No se sabe si la luz cambió: revísala"}
+error.executor.protected: {data: {reason: string}, text: "La lista de puertos protegidos no sirve ({reason}): no se toca nada"}
+error.executor.not_recorded: {data: {}, text: "No se pudo anotar la acción: no se hizo nada"}
+error.executor.no_pin: {data: {}, text: "No hay PIN configurado en el ejecutor: las acciones están desactivadas"}
+error.action.not_found: {data: {}, text: "Esa acción no existe"}
+error.action.origin: {data: {}, text: "Solo desde la red de la casa o la VPN"}
+error.action.unknown: {data: {}, text: "Acción desconocida"}
+error.action.save_without_port: {data: {}, text: "«guardar» no lleva puerto"}
+error.action.missing_port: {data: {}, text: "Falta el puerto"}
+error.action.port_not_found: {data: {}, text: "Puerto inexistente"}
+error.action.protected: {data: {port: port, action: action, warning: string}, text: "{port} está protegido para «{action}»: {warning}"}
+error.action.vpn: {data: {action: action, port: port}, text: "Desde la VPN no se puede «{action}» {port}: te cortarías a ti mismo"}
+error.action.no_poe: {data: {port: port}, text: "{port} no tiene PoE"}
+error.action.description: {data: {n: integer}, text: {one: "Descripción: hasta {n} carácter ASCII (sin acentos)", other: "Descripción: hasta {n} caracteres ASCII (sin acentos)"}}
+error.action.invalid_vlan: {data: {}, text: "VLAN inválida"}
+error.action.trunk: {data: {port: port}, text: "{port} es troncal: su VLAN de acceso no aplica"}
+error.action.vlan_not_found: {data: {vlan: integer}, text: "La VLAN {vlan} no existe en el switch"}
+error.action.confirm: {data: {warning: string}, text: "{warning}"}
+error.action.missing_id: {data: {}, text: "Falta el identificador de la acción"}
+error.action.busy: {data: {}, text: "Hay otra acción en curso: vuelve a intentarlo"}
+error.action.busy_with: {data: {action: action, port: port, remaining: seconds}, text: "Hay otra acción en curso: {action} en {port}; suele acabar en menos de {remaining}"}
+error.action.busy_with_switch: {data: {action: action, remaining: seconds}, text: "Hay otra acción en curso: {action}; suele acabar en menos de {remaining}"}
+error.action.too_busy: {data: {action: action, port: port}, text: "Hay otra acción en curso: {action} en {port}; ya tardó más de lo normal"}
+error.action.too_busy_switch: {data: {action: action}, text: "Hay otra acción en curso: {action}; ya tardó más de lo normal"}
+error.switch.not_answering: {data: {reason: string}, text: "El switch no contesta: {reason}"}
+error.device.not_answering: {data: {}, text: "El equipo no contesta"}
+error.switch.which_copy: {data: {}, text: "Solo «corriendo» o «arranque»"}
+error.switch.copy_busy: {data: {}, text: "Hay otra copia en curso"}
+error.switch.copy: {data: {reason: string}, text: "No se pudo copiar la configuración: {reason}"}
+error.switch.no_tftp: {data: {}, text: "Todavía no se puede leer lo que corre ahora: la app anterior usa el puerto de copias. Puedes comparar respaldos guardados."}
+error.pin.blocked: {data: {n: integer}, text: {one: "Demasiados intentos: bloqueado {n} min", other: "Demasiados intentos: bloqueado {n} min"}}
+error.pin.wrong: {data: {}, text: "PIN incorrecto"}
+error.pin.missing: {data: {}, text: "Falta el PIN"}
+
+# Errores: impresora 3D
+error.bambu.no_cover: {data: {}, text: "Lo que imprime no tiene portada"}
+error.bambu.no_cloud_cover: {data: {}, text: "La nube de Bambu no tiene portada de esa tarea"}
+error.bambu.unreadable: {data: {}, text: "La nube de Bambu contestó algo ilegible"}
+error.bambu.server: {data: {}, text: "La portada está en un servidor no permitido"}
+error.bambu.not_png: {data: {}, text: "La portada no es una imagen PNG válida"}
+error.bambu.address: {data: {}, text: "Dirección de portada inválida"}
+error.bambu.not_answering: {data: {}, text: "La nube de Bambu no contesta"}
+error.bambu.replied: {data: {code: integer}, text: "La nube de Bambu respondió {code}"}
+error.bambu.cut_off: {data: {}, text: "La respuesta de la nube de Bambu se cortó o es demasiado grande"}
+error.bambu.rejected: {data: {}, text: "Vuelve a vincular la impresora: la nube de Bambu rechazó el token"}
+error.bambu.no_executor: {data: {}, text: "La impresora 3D no está configurada en el ejecutor"}
+error.bambu.not_configured: {data: {}, text: "La impresora 3D no está configurada"}
+error.bambu.light_busy: {data: {}, text: "Ya se está cambiando la luz"}
+error.bambu.light_denied: {data: {}, text: "la impresora no aceptó el cambio de luz"}
+error.bambu.disconnected: {data: {}, text: "La impresora 3D está desconectada"}
+error.bambu.other: {data: {reason: string}, text: "{reason}"}
+
+# Errores: inventario
+error.device.not_found: {data: {}, text: "Ese equipo no existe"}
+error.device.no_longer_exists: {data: {}, text: "Ese equipo ya no existe"}
+error.device.no_printer3d: {data: {}, text: "No hay impresora 3D en el inventario"}
+error.device.no_printer: {data: {}, text: "No hay impresora en el inventario"}
+error.device.no_router: {data: {}, text: "No hay router en el inventario"}
+error.device.duplicate_mac: {data: {mac: mac, from: string}, text: "La MAC {mac} ya es de «{from}»"}
+error.device.duplicate_ip: {data: {ip: ip, from: string}, text: "La IP {ip} ya es de «{from}»"}
+error.device.duplicate_ap: {data: {from: string, ap: string}, text: "«{from}» ya es el AP {ap}"}
+error.device.too_many: {data: {n: integer}, text: {one: "Hay {n} equipo: borra retirados antes de agregar", other: "Hay {n} equipos: borra retirados antes de agregar"}}
+error.device.would_exceed: {data: {n: integer}, text: {one: "Pasaría de {n} equipo", other: "Pasaría de {n} equipos"}}
+error.device.revision: {data: {}, text: "Alguien lo cambió antes: revisa la versión actual"}
+error.device.no_location: {data: {}, text: "No está en el plano"}
+error.device.already_retired: {data: {}, text: "Ya estaba retirado"}
+error.device.not_retired: {data: {}, text: "No está retirado"}
+error.device.confirmation: {data: {}, text: "Para borrarlo escribe su nombre exacto"}
+error.device.approve: {data: {n: integer}, text: {one: "De 1 a {n} equipo", other: "De 1 a {n} equipos"}}
+error.device.invalid_mac: {data: {}, text: "MAC inválida"}
+error.device.invalid_mac_which: {data: {mac: string}, text: "MAC inválida: {mac}"}
+error.device.invalid_or_duplicate_mac: {data: {mac: string}, text: "MAC inválida o repetida: {mac}"}
+error.device.not_seen: {data: {mac: mac}, text: "{mac} no se ha visto en la red"}
+error.device.not_in_use: {data: {}, text: "Solo se reemplaza un equipo en uso"}
+error.device.same: {data: {}, text: "Esa MAC es la del mismo equipo"}
+error.device.until: {data: {field: field, n: integer}, text: {one: "{field}: hasta {n} carácter", other: "{field}: hasta {n} caracteres"}}
+error.device.control: {data: {field: field}, text: "{field}: sin caracteres de control"}
+error.device.type: {data: {type: string}, text: "Tipo desconocido: {type}"}
+error.device.icon: {data: {icon: string}, text: "Icono desconocido: {icon}"}
+error.device.interfaces: {data: {n: integer}, text: {one: "Hasta {n} interfaz por equipo", other: "Hasta {n} interfaces por equipo"}}
+error.device.ip_mode: {data: {}, text: "Modo de IP desconocido"}
+error.device.expected_ip: {data: {}, text: "La IP esperada va con «fija» o «reserva», y solo con ellas"}
+error.device.invalid_ip: {data: {}, text: "IP inválida"}
+error.device.streams: {data: {n: integer}, text: {one: "Hasta {n} flujo por equipo", other: "Hasta {n} flujos por equipo"}}
+error.device.stream: {data: {}, text: "Flujo inválido: tapo sin canal, o dahua con canal del 1 al 32"}
+error.device.duplicate_stream: {data: {}, text: "Flujo repetido"}
+error.device.floor: {data: {floor: string}, text: "Piso desconocido: {floor}"}
+error.device.coordinate: {data: {}, text: "Coordenada fuera de rango"}
+error.device.label: {data: {}, text: "La etiqueta es [dx, dy]"}
+error.device.angle: {data: {}, text: "Ángulo fuera de rango"}
+error.device.monitoring: {data: {type: string}, text: "Vigilancia desconocida: {type}"}
+error.device.monitoring_port: {data: {}, text: "El puerto va solo con tcp, del 1 al 65535"}
+error.device.rule: {data: {rule: string}, text: "Regla desconocida: {rule}"}
+error.device.no_video: {data: {}, text: "Ese equipo no tiene video"}
+error.device.secret: {data: {}, text: "Usuario hasta 64 y contraseña hasta 128 caracteres"}
+error.device.never_seen: {data: {}, text: "Eso nunca se ha visto en la red"}
+error.inventory.not_empty: {data: {}, text: "El inventario no está vacío: la importación es de una sola vez"}
+error.inventory.network: {data: {}, text: "Direcciones inválidas"}
+error.inventory.not_imported: {data: {}, text: "Aún no se importa el inventario: no se sabe la red de la casa"}
+error.history.not_found: {data: {}, text: "Esa revisión no existe"}
+error.history.already_undone: {data: {}, text: "Ese cambio ya se deshizo"}
+error.history.later_change: {data: {}, text: "Eso volvió a cambiar después; deshaz primero lo más nuevo"}
+error.link.not_found: {data: {}, text: "Ese enlace no existe"}
+error.link.end_not_found: {data: {}, text: "Uno de sus equipos ya no existe: recupéralo primero"}
+error.link.type: {data: {}, text: "Tipo de enlace desconocido"}
+error.link.different: {data: {}, text: "Un enlace une dos equipos distintos"}
+error.link.end: {data: {}, text: "Un extremo no existe o está retirado"}
+error.link.port: {data: {}, text: "Puerto inválido"}
+error.link.repeated: {data: {}, text: "Ese enlace ya existe"}
+error.diagram.not_found: {data: {}, text: "Ese diagrama no existe"}
+error.diagram.revision: {data: {}, text: "Alguien lo guardó antes: revisa la diferencia"}
+error.diagram.groups: {data: {n: integer}, text: {one: "Hasta {n} grupo", other: "Hasta {n} grupos"}}
+error.diagram.group: {data: {}, text: "Grupo inválido o repetido"}
+error.diagram.node: {data: {}, text: "Nodo inválido, repetido o de un equipo retirado"}
+error.floor_plan.floor: {data: {}, text: "Ese piso no existe"}
+
+# Errores: respaldos
+error.backup.device: {data: {}, text: "Ese equipo no se respalda"}
+error.backup.not_found: {data: {}, text: "Ese respaldo no existe"}
+error.backup.damaged: {data: {}, text: "El archivo del respaldo cambió o está dañado"}
+error.backup.manual: {data: {}, text: "Ese equipo no se deja respaldar solo: expórtalo de su página y súbelo"}
+error.backup.busy: {data: {}, text: "Hay otro respaldo en curso"}
+error.backup.incomplete_unsaved: {data: {}, text: "La configuración llegó incompleta; no se guardó"}
+error.backup.incomplete: {data: {}, text: "La configuración llegó incompleta"}
+error.backup.automatic: {data: {}, text: "Ese equipo se respalda con su botón"}
+error.backup.size: {data: {}, text: "El archivo está vacío o pasa de 1 MB"}
+error.backup.file: {data: {}, text: "Archivo inválido"}
+error.backup.binary: {data: {}, text: "Es un archivo binario: solo se puede descargar"}
+error.backup.unreadable: {data: {}, text: "Ese equipo no se deja leer así"}
+error.backup.switch_only: {data: {}, text: "Solo el switch tiene puertos que comparar"}
+error.backup.port: {data: {}, text: "Ese puerto no está en el respaldo"}
+error.backup.admin_only: {data: {}, text: "Pedirle la configuración al equipo es solo del administrador; compara respaldos guardados"}
+
+# Errores: recolector y lecturas
+error.collector.not_answering: {data: {}, text: "El recolector no contesta"}
+error.collector.secret: {data: {}, text: "No se pudo guardar la contraseña"}
+error.collector.ewc: {data: {}, text: "El EWC no está configurado"}
+error.collector.ewc_busy: {data: {}, text: "Ya se está leyendo el EWC"}
+error.collector.other: {data: {reason: string}, text: "{reason}"}
+error.no_data.network: {data: {}, text: "Aún no hay lectura de la red"}
+error.no_data.wifi: {data: {}, text: "Aún no hay lectura del Wi-Fi"}
+error.wifi.not_seen: {data: {}, text: "No se ha visto esa MAC"}
+error.no_data.switch: {data: {}, text: "Aún no hay lectura del switch"}
+error.no_data.neighbors: {data: {}, text: "Aún no hay lectura de las redes vecinas"}
+error.no_data.internet: {data: {}, text: "Aún no hay lectura del internet"}
+error.no_data.host: {data: {}, text: "Aún no hay lectura del servidor"}
+error.no_data.printer: {data: {}, text: "Aún no hay lectura de la impresora"}
+error.no_data.printer3d: {data: {}, text: "Aún no hay lectura de la impresora 3D"}
+error.camera.not_ready: {data: {}, text: "El video de esa cámara todavía no está listo"}
+error.camera.not_found: {data: {}, text: "Esa cámara no existe"}
+error.network.port: {data: {}, text: "Ese puerto no existe"}
+error.operations.when: {data: {n: integer}, text: {one: "Un momento del último día", other: "Un momento de los últimos {n} días"}}
+error.operations.metric: {data: {}, text: "Esa métrica no existe"}
+error.request.cursor: {data: {}, text: "Cursor inválido"}
+
+# Errores: entrada, cuentas y peticiones
+error.session.login: {data: {}, text: "Entra primero"}
+error.session.credential: {data: {}, text: "Usuario o contraseña incorrectos"}
+error.session.key: {data: {}, text: "Llave desconocida o revocada"}
+error.session.too_many: {data: {}, text: "Demasiados intentos. Espera 15 minutos."}
+error.session.read_only: {data: {}, text: "Tu cuenta es de solo lectura"}
+error.session.screens: {data: {}, text: "Hay demasiadas pantallas abiertas"}
+error.account.user: {data: {}, text: "Usuario: de 3 a 30 letras minúsculas, números, punto o guion"}
+error.account.name: {data: {n: integer}, text: {one: "El nombre es obligatorio, hasta {n} carácter", other: "El nombre es obligatorio, hasta {n} caracteres"}}
+error.account.role: {data: {}, text: "Rol desconocido"}
+error.account.password: {data: {min: integer, max: integer}, text: "La contraseña lleva de {min} a {max} caracteres"}
+error.account.not_found: {data: {}, text: "Ese usuario no existe"}
+error.account.missing_password: {data: {}, text: "Falta la contraseña"}
+error.account.repeated: {data: {}, text: "Ya hay un usuario con ese nombre"}
+error.account.last_admin: {data: {}, text: "Debe quedar al menos un administrador activo"}
+error.request.not_found: {data: {}, text: "No existe"}
+error.request.host: {data: {}, text: "Nombre de servidor no permitido"}
+error.request.origin: {data: {}, text: "Petición de otra página"}
+error.request.too_many: {data: {}, text: "Demasiadas peticiones"}
+error.request.no_body: {data: {}, text: "Esta petición no lleva cuerpo"}
+error.request.json_only: {data: {}, text: "Solo JSON"}
+error.request.too_large: {data: {}, text: "La petición es muy grande"}
+error.request.shape: {data: {}, text: "Petición inválida"}
+error.request.invalid: {data: {}, text: "La petición no cumple lo que se espera"}
+error.request.field: {data: {field: field}, text: "«{field}» no cumple lo que se espera"}
+error.request.timeout: {data: {}, text: "Tardó demasiado"}
+error.request.internal: {data: {}, text: "Error interno"}
+error.video.address: {data: {}, text: "Dirección inválida"}
+error.video.expired: {data: {}, text: "Permiso de video vencido"}
+
+# Hallazgos
+finding.archives.what: {data: {warning: string}, text: "{warning}"}
+finding.archives.review: {data: {}, text: "Manual de restauración, «Preparar»"}
+finding.archives.review_when: {data: {when: moment}, text: "Manual de restauración, «Preparar» (dicho por la copia del {when})"}
+finding.filter.what: {data: {warning: string}, text: "{warning}"}
+finding.filter.review: {data: {}, text: "En el servidor, «tonatiuh estado»; manual de instalación"}
+finding.filter.review_when: {data: {when: moment}, text: "En el servidor, «tonatiuh estado»; manual de instalación (visto el {when})"}
+finding.object.filter: {data: {}, text: "Filtro de red del servidor"}
+finding.audit_log.what: {data: {line: integer}, text: "No cuadra en el renglón {line}: alguien la alteró o la base se dañó"}
+finding.audit_log.review: {data: {}, text: "Comparar con la copia más reciente"}
+finding.large_audit_log.what: {data: {mb: integer}, text: "La base de operación pesa {mb} MB"}
+finding.large_audit_log.review: {data: {}, text: "La bitácora no se poda: exportarla y decidir qué archivar"}
+finding.slow_port.what: {data: {mbps: integer}, text: "Enlazó a {mbps} Mb/s en un puerto de 1 Gb/s"}
+finding.slow_port.review: {data: {}, text: "El cable (los 4 pares), los conectores, o si el equipo solo da esa velocidad"}
+finding.half_duplex.what: {data: {}, text: "Trabaja en half duplex"}
+finding.half_duplex.review: {data: {}, text: "Velocidad y duplex en auto en los dos lados"}
+finding.mac_limit.what: {data: {n: integer}, text: "Se llegó al tope de {n} MACs seguidas: entran las nuevas y salen las vistas hace más tiempo"}
+finding.mac_limit.review: {data: {}, text: "Una inundación de MACs en un puerto de orilla, o un equipo que cambia de MAC sin parar"}
+finding.config_capped.what: {data: {n: integer}, text: "Llegaron más de {n} «CONFIG_I» por minuto de un emisor: se descartaron los de más"}
+finding.config_capped.review: {data: {}, text: "Alguien en la red manda mensajes con la IP del switch o del EWC; los cambios de ese minuto pueden faltar en la línea de tiempo"}
+finding.poe_failure.what: {data: {}, text: "El switch marca falla de PoE"}
+finding.poe_failure.review: {data: {}, text: "El cable y el equipo que alimenta"}
+finding.errors.what: {data: {n: integer}, text: {one: "{n} error de entrada en 24 h", other: "{n} errores de entrada en 24 h"}}
+finding.errors.review: {data: {}, text: "Cable o conector; interferencia"}
+finding.discards.what: {data: {n: integer}, text: {one: "{n} paquete descartado al salir en 24 h", other: "{n} paquetes descartados al salir en 24 h"}}
+finding.discards.review: {data: {}, text: "Ráfagas hacia un equipo más lento que la red"}
+finding.outages.what: {data: {n: integer}, text: {one: "Se cayó {n} vez en 7 días", other: "Se cayó {n} veces en 7 días"}}
+finding.outages.review: {data: {}, text: "Cable flojo, o el equipo del otro lado se reinicia o pierde luz"}
+finding.radio_off.what: {data: {}, text: "La radio está apagada"}
+finding.radio_off.review: {data: {}, text: "Si la apagaste a propósito; si no, el estado del radio en el EWC"}
+finding.radio_off.reason_what: {data: {reason: text}, text: "La radio está apagada y el EWC avisó: {reason}"}
+finding.radio_off.reason_review: {data: {}, text: "El AP es de otro dominio: ver si su código de país aplica; si no, hace falta otro modelo"}
+finding.channel_full.what: {data: {channel: integer, pct: integer, n: integer}, text: {one: "El canal {channel} está ocupado {pct} % (promedio de 24 h), con {n} equipo ahora", other: "El canal {channel} está ocupado {pct} % (promedio de 24 h), con {n} equipos ahora"}}
+finding.channel_full.no_data_what: {data: {pct: integer}, text: "El canal está ocupado {pct} % (promedio de 24 h)"}
+finding.channel_full.review: {data: {}, text: "Vecinos o aparatos en ese canal; probar otro"}
+finding.stuck_24.what: {data: {ssid: string}, text: "Está en 2.4 GHz (SSID {ssid}) y esta semana usó una banda más rápida"}
+finding.stuck_24.review: {data: {}, text: "A qué red se conecta solo"}
+finding.bad_signal.what: {data: {dbm: integer}, text: "Señal promedio de {dbm} dBm en 24 h"}
+finding.bad_signal.review: {data: {}, text: "Su lugar o la cobertura del AP más cercano"}
+finding.hops.what: {data: {n: integer}, text: {one: "Cambió de AP {n} vez en 24 h", other: "Cambió de AP {n} veces en 24 h"}}
+finding.hops.fixed_what: {data: {n: integer}, text: {one: "Cambió de AP {n} vez en 24 h y es un equipo fijo", other: "Cambió de AP {n} veces en 24 h y es un equipo fijo"}}
+finding.hops.review: {data: {}, text: "Está a media distancia entre dos APs"}
+finding.reconnections.what: {data: {n: integer}, text: {one: "Se desconectó {n} vez en 24 h", other: "Se desconectó {n} veces en 24 h"}}
+finding.reconnections.review: {data: {}, text: "Ahorro de energía del equipo (normal en algunos) o falla de Wi-Fi"}
+finding.backup.no_tftp_what: {data: {}, text: "No se respalda solo: el puerto 69 del servidor no es de Tonatiuh (falta la capa tftp)"}
+finding.backup.no_tftp_review: {data: {}, text: "Cuando la app anterior ya no use el puerto 69, poner la capa tftp; el respaldo se toma solo en la hora siguiente"}
+finding.backup.failed_what: {data: {n: integer}, text: {one: "El último respaldo automático falló", other: "El respaldo automático falló {n} veces seguidas"}}
+finding.backup.failed_review: {data: {wait: seconds}, text: "El motivo está en la bitácora. Espera {wait} entre intento e intento; «Tomar respaldo» lo intenta ya"}
+finding.protected.what: {data: {reason: text}, text: "{reason}"}
+finding.protected.review: {data: {}, text: "Corregir protegidos.json en el servidor; mientras, no se puede cambiar nada"}
+finding.different_ip.what: {data: {ip: ip, must: ip}, text: "Se ve en otra IP: {ip}; debe tener {must}"}
+finding.different_ip.review: {data: {}, text: "La reserva del módem o la IP puesta en el equipo. Se sigue vigilando la que debe tener"}
+finding.mac_changed.what: {data: {mac: mac, ip: ip}, text: "Parece que cambió de MAC: {mac} (privada) usa su IP {ip}"}
+finding.mac_changed.review: {data: {}, text: "Si es el mismo aparato, pon esa MAC en su ficha o desactiva la MAC privada en él"}
+finding.object.archives: {data: {}, text: "Copias de la app"}
+finding.object.audit_log: {data: {}, text: "Bitácora"}
+finding.object.protected: {data: {}, text: "Puertos protegidos"}
+radio.domain: {data: {country: string, domain: string}, text: "país {country} y dominio regulatorio ({domain}) del AP no coinciden"}
+
+# Incidentes
+incident.switch.title: {data: {}, text: "Se reinició el switch"}
+incident.switch.why: {data: {}, text: "El switch avisó que arrancó de nuevo."}
+incident.change.title: {data: {port: ports}, text: "Cambio hecho desde Tonatiuh en {port}"}
+incident.change.why: {data: {action: action}, text: "En la bitácora hay «{action}» en ese puerto a esa hora."}
+incident.ap.title: {data: {aps: strings, n: integer}, text: {one: "Se cayó el AP {aps}", other: "Se cayó el AP {aps} {n} veces"}}
+incident.ap.why: {data: {}, text: "Solo se cayó el puerto del AP: el AP, su PoE o su cable."}
+incident.light.title: {data: {}, text: "Probable corte de luz"}
+incident.light.why: {data: {down: ports, n: integer}, text: {one: "Se cayó {down} y a la vez se fue {n} equipo fijo del Wi-Fi.", other: "Se cayó {down} y a la vez se fueron {n} equipos fijos del Wi-Fi."}}
+incident.port.title: {data: {port: ports, n: integer}, text: {one: "Se cayó solo {port}", other: "Se cayó solo {port} {n} veces"}}
+incident.port.why: {data: {}, text: "El resto de la red siguió. Lo más probable: ese equipo se reinició o perdió corriente, o su cable falla."}
+incident.several.title: {data: {ports: ports}, text: "Se cayeron {ports}"}
+incident.several.why: {data: {}, text: "Varios puertos, pero los equipos fijos del Wi-Fi siguieron: corriente de esos equipos o sus cables."}
+incident.fixed.title: {data: {n: integer}, text: {one: "Se fue {n} equipo fijo del Wi-Fi", other: "Se fueron {n} equipos fijos del Wi-Fi a la vez"}}
+incident.fixed.why: {data: {}, text: "Ningún puerto se cayó: luz en parte de la casa, o un problema del Wi-Fi."}
+incident.internet.title: {data: {}, text: "Sin internet"}
+incident.internet.why: {data: {}, text: "El módem respondía pero internet no: lo más probable es Proveedor."}
+incident.ap_away.title: {data: {aps: strings}, text: "El AP {aps} se desconectó del EWC"}
+incident.ap_away.why: {data: {}, text: "Su puerto no se cayó: el AP se reinició o perdió contacto con el controlador."}
+incident.flaps: {data: {ports: ports}, text: "Después rebotó {ports}."}
+incident.timeline.link_up: {data: {port: ports}, text: "{port} arriba"}
+incident.timeline.link_down: {data: {port: ports}, text: "{port} abajo"}
+incident.timeline.switch: {data: {}, text: "El switch arrancó"}
+incident.timeline.ap_away: {data: {ap: string}, text: "El AP {ap} dejó el EWC"}
+incident.timeline.internet: {data: {}, text: "Sin internet, el módem responde"}
+incident.timeline.came_back: {data: {device: string}, text: "{device} volvió"}
+incident.timeline.went_away: {data: {device: string}, text: "{device} se fue"}
+incident.timeline.config: {data: {who: string, sender: string}, text: "{who} cambió la configuración de {sender}"}
+incident.timeline.config_since: {data: {who: string, sender: string, since: ip}, text: "{who} cambió la configuración de {sender} desde {since}"}
+incident.timeline.config_by_someone: {data: {sender: string}, text: "alguien cambió la configuración de {sender}"}
+incident.timeline.action: {data: {who: string, action: action, port: port}, text: "{who}: {action} {port}"}
+
+# Acciones en vivo
+action.state.up: {data: {}, text: "arriba"}
+action.state.off: {data: {}, text: "apagado"}
+action.state.on: {data: {}, text: "prendido"}
+action.state.no_link: {data: {}, text: "prendido, sin enlace"}
+action.change: {data: {before: text, after: text}, text: "{before} → {after}"}
+action.change_value: {data: {before: string, after: string}, text: "{before} → {after}"}
+action.change_from_empty: {data: {after: string}, text: "(vacía) → {after}"}
+action.change_to_empty: {data: {before: string}, text: "{before} → (vacía)"}
+action.already_set: {data: {value: text}, text: "ya estaba: {value}"}
+action.already_set_value: {data: {value: string}, text: "ya estaba: {value}"}
+action.already_set_empty: {data: {}, text: "ya estaba: (vacía)"}
+action.restarted: {data: {value: text}, text: "reiniciado: {value}"}
+action.no_link_as_before: {data: {}, text: "prendido, sin enlace, como antes"}
+action.saved: {data: {}, text: "configuración guardada"}
+action.cable: {data: {pairs: pairs}, text: "{pairs}"}
+action.failed.internal: {data: {}, text: "error interno: revisa el estado del puerto"}
+action.failed.device: {data: {}, text: "el equipo no contesta"}
+action.failed.rejected: {data: {}, text: "el equipo rechazó el cambio"}
+action.failed.restart: {data: {}, text: "el ejecutor se reinició sin anotar el final: revisa el estado del puerto"}
+action.failed.outcome_unknown: {data: {}, text: "el ejecutor no sabe cómo terminó: revisa el puerto"}
+action.failed.not_applied: {data: {}, text: "el switch no dejó el valor pedido"}
+action.failed.index: {data: {index: string, port: port}, text: "el índice {index} ya no es {port}: no se tocó nada"}
+action.failed.unchecked: {data: {}, text: "se escribió, pero no se pudo comprobar"}
+action.failed.off: {data: {}, text: "el puerto está apagado: usa «prender»"}
+action.failed.state_unknown: {data: {}, text: "estado desconocido: el switch no respondió a la lectura final"}
+action.failed.stayed_down: {data: {}, text: "quedó abajo (apagado administrativamente)"}
+action.failed.did_not_come_back: {data: {n: integer}, text: {one: "prendido, pero el enlace no volvió en {n} s", other: "prendido, pero el enlace no volvió en {n} s"}}
+action.failed.poe_off: {data: {}, text: "el PoE quedó apagado"}
+action.failed.did_not_turn_off: {data: {}, text: "el switch no apagó: no se reinició nada"}
+action.failed.cable_timeout: {data: {}, text: "la prueba no terminó a tiempo"}
+action.failed.cable_resources: {data: {}, text: "sin recursos en el switch"}
+action.failed.cable_internal: {data: {}, text: "error interno del switch"}
+action.failed.cable_running: {data: {}, text: "ya hay una prueba corriendo"}
+action.failed.cable_off: {data: {}, text: "el puerto está apagado"}
+action.failed.cable_failed: {data: {}, text: "el switch no pudo hacer la prueba"}
+action.failed.cable_no_result: {data: {}, text: "el switch no dejó resultado"}
+action.failed.save: {data: {}, text: "el switch reportó falla al guardar"}
+action.failed.save_timeout: {data: {}, text: "tiempo agotado esperando al switch"}
+
+# Lugares, direcciones y reemplazo
+location.ap: {data: {ap: string}, text: "AP {ap}"}
+location.ap_detail: {data: {ap: string, detail: strings}, text: "AP {ap} · {detail}"}
+location.switch: {data: {port: port}, text: "switch {port}"}
+location.switch_description: {data: {port: port, description: string}, text: "switch {port} · {description}"}
+location.behind_switch: {data: {port: port, from: string}, text: "switch {port} (detrás de {from})"}
+location.absent: {data: {where: text}, text: "no está; lo último fue {where}"}
+location.outside: {data: {}, text: "fuera"}
+location.wifi_tplink: {data: {}, text: "Wi-Fi del TP-Link"}
+location.tplink: {data: {}, text: "vía TP-Link"}
+tplink.no_signal: {data: {}, text: "El TP-Link no da la señal"}
+source.probes.gateway: {data: {ip: ip}, text: "El inventario no tiene equipos que vigilar: se mide la puerta de enlace ({ip})"}
+source.syslog.dropped: {data: {foreign: integer, dropped: integer}, text: "Sin guardar desde que arrancó: {foreign} de equipos que no están en el inventario y {dropped} de depuración o de más"}
+source.probes.nothing: {data: {}, text: "Nada que medir: el inventario no tiene equipos que vigilar y no se conoce la puerta de enlace"}
+tplink.busy: {data: {}, text: "Hay otra sesión de administrador abierta en el TP-Link: no se expulsa; se reintenta en la siguiente vuelta"}
+tplink.blocked: {data: {}, text: "El TP-Link bloqueó la entrada por demasiados intentos (2 h): no se reintenta hasta que pase"}
+tplink.password: {data: {}, text: "El TP-Link no aceptó el usuario o la contraseña: no se reintenta hasta que cambien los secretos"}
+tplink.own_session: {data: {}, text: "La sesión anterior de Tonatiuh en el TP-Link no se cerró: no se abre otra hasta que el aparato la caduque"}
+error.block.cisco_only: {data: {}, text: "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link"}
+error.diagram.common_only: {data: {}, text: "Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)"}
+finding.connector_near_limit.what: {data: {connector: string, kb: integer, limit: integer}, text: "La entrega más grande de «{connector}» fue de {kb} KB: más de la mitad de su tope ({limit} KB)"}
+finding.connector_near_limit.review: {data: {}, text: "Subir su lecturaKb en conectores.yaml antes de que se descarte una lectura"}
+diagram.group.common: {data: {}, text: "Dispositivos comunes"}
+tplink.rejection: {data: {}, text: "El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos"}
+finding.tplink_blocked.what: {data: {}, text: "El TP-Link bloqueó la entrada por demasiados intentos"}
+finding.tplink_blocked.review: {data: {}, text: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras"}
+finding.tplink_password.what: {data: {}, text: "El TP-Link no aceptó el usuario o la contraseña"}
+finding.tplink_password.review: {data: {}, text: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link"}
+finding.tplink_rejection.what: {data: {}, text: "El TP-Link rechazó la entrada (la contraseña o el protocolo)"}
+finding.tplink_rejection.review: {data: {}, text: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos"}
+location.seen_ago: {data: {ago: seconds}, text: "visto hace {ago}"}
+address.visible: {data: {ip: ip}, text: "Se ve en {ip}"}
+address.was_seen: {data: {ip: ip}, text: "Se vio en {ip} hace poco"}
+address.seen_ago: {data: {ip: ip, n: integer}, text: {one: "Se vio en {ip} hace {n} día", other: "Se vio en {ip} hace {n} días"}}
+address.used_by: {data: {macs: strings}, text: "La está usando {macs}"}
+address.used_by_two: {data: {macs: strings}, text: "La usan dos a la vez: también {macs}"}
+address.not_visible: {data: {n: integer}, text: {one: "No se ve desde hace {n} día: quizá ya está libre", other: "No se ve desde hace {n} días: quizá ya está libre"}}
+plan.inherits.name: {data: {}, text: "nombre"}
+plan.inherits.type: {data: {}, text: "tipo"}
+plan.inherits.notes: {data: {}, text: "notas"}
+plan.inherits.monitoring: {data: {}, text: "vigilancia"}
+plan.inherits.location: {data: {}, text: "lugar en el plano"}
+plan.inherits.presence: {data: {}, text: "presencia"}
+plan.inherits.video: {data: {}, text: "video"}
+plan.inherits.links: {data: {}, text: "enlaces y sitio en el diagrama"}
+plan.step.ip: {data: {ip: ip, mac: mac}, text: "Si {ip} está reservada en el módem, cambia la reserva a la MAC {mac}; si es fija en el equipo, ponla en el nuevo."}
+plan.step.different_location: {data: {before: text, now: text}, text: "El anterior estaba en {before} y el nuevo está en {now}: revisa que sea el lugar correcto."}
+plan.step.location: {data: {}, text: "Hereda su lugar en el plano: que quede instalado en el mismo sitio."}
+plan.step.video: {data: {}, text: "Vuelve a poner la contraseña de la cámara: la anterior era del otro aparato."}
+plan.step.private_mac: {data: {}, text: "El nuevo usa MAC privada: desactívala en el equipo o su nombre se perderá cuando cambie."}
+action.no_pin: {data: {}, text: "No hay PIN configurado en el ejecutor"}
+backup.device.switch: {data: {}, text: "Switch"}
+backup.device.ewc: {data: {}, text: "EWC (Wi-Fi Cisco)"}
+backup.device.modem: {data: {}, text: "Módem Proveedor"}
+backup.device.tplink: {data: {}, text: "TP-Link"}
+backup.device.dvr: {data: {}, text: "DVR de cámaras"}
+backup.device.other: {data: {}, text: "Otro equipo"}
+
+# Tareas
+task.backup.saved: {data: {backup: string}, text: "guardado {backup}"}
+task.backup.no_changes: {data: {backup: string}, text: "sin cambios desde {backup}"}
+task.read: {data: {}, text: "configuración leída"}
+task.light.on: {data: {}, text: "encendida"}
+task.light.off: {data: {}, text: "apagada"}
+
+# Plantillas y planes de puerto
+template.line.description: {data: {}, text: "Descripción"}
+template.line.mode: {data: {}, text: "Modo de acceso"}
+template.line.vlan: {data: {}, text: "VLAN"}
+template.line.negotiate: {data: {}, text: "No negociar troncal"}
+template.line.poe: {data: {}, text: "Energía (PoE)"}
+template.line.storm: {data: {}, text: "Freno a tormentas de difusión"}
+template.line.portfast: {data: {}, text: "Red al conectarse (portfast)"}
+template.line.bpduguard: {data: {}, text: "Protección contra lazos (bpduguard)"}
+template.line.on: {data: {}, text: "Prender el puerto"}
+action.limited.rejected: {data: {action: action, view: string}, text: "El switch rechazó «{action}»: falta {view} en su vista de escritura"}
+action.limited.unchecked: {data: {action: action, view: string}, text: "No se sabe si el switch permite «{action}»: necesita {view} en su vista de escritura"}
+action.not_applicable.protected: {data: {warning: string}, text: "Protegido: {warning}"}
+action.not_applicable.no_poe: {data: {}, text: "Este puerto no da energía"}
+action.not_applicable.trunk: {data: {}, text: "Es troncal: su VLAN de acceso no aplica"}
+action.not_applicable.already_off: {data: {}, text: "Ya está apagado"}
+action.not_applicable.already_on: {data: {}, text: "Ya está prendido"}
+action.not_applicable.port_off: {data: {}, text: "El puerto está apagado"}
+action.not_applicable.poe_already_off: {data: {}, text: "La energía ya está apagada"}
+action.not_applicable.poe_already_on: {data: {}, text: "La energía ya está prendida"}
+action.not_applicable.rejected: {data: {view: string}, text: "El switch la rechazó: falta {view} en su vista de escritura"}
+template.ap.name: {data: {}, text: "Para AP"}
+template.pc.name: {data: {}, text: "Para PC"}
+error.plan.port: {data: {port: port}, text: "En {port} no se aplican plantillas"}
+error.plan.not_found: {data: {}, text: "Ese plan no existe"}
+error.plan.change: {data: {}, text: "El puerto ya no está como en el simulacro: vuelve a hacerlo"}
+error.plan.no_config: {data: {}, text: "No hay configuración guardada del switch: lee la de ahora"}
+error.plan.no_port: {data: {port: port}, text: "{port} no está en esa configuración"}
+error.plan.variable: {data: {field: field}, text: "Falta «{field}» o no es válido"}
+error.plan.nothing: {data: {}, text: "No hay nada que aplicar: ya está todo"}
+error.plan.missing_check: {data: {}, text: "Falta comprobar lo que se pega, o prender de todos modos"}
+error.plan.no_undo: {data: {}, text: "El puerto ya cambió después de ese plan: no se regresa solo"}
+port_plan.warning.old: {data: {n: integer}, text: {one: "La configuración es de hace {n} día: puede no ser la de ahora", other: "La configuración es de hace {n} días: puede no ser la de ahora"}}
+port_plan.warning.unsaved: {data: {}, text: "No se guarda en el switch: guardar es aparte"}
+port_plan.warning.neighbor: {data: {neighbor: string, n: integer}, text: {one: "Ahí está {neighbor}: se espera hasta {n} s a que vuelva; si no, se regresa todo", other: "Ahí está {neighbor}: se espera hasta {n} s a que vuelva; si no, se regresa todo"}}
+port_plan.warning.no_neighbor: {data: {}, text: "No hay nada conectado: solo se comprueba lo escrito"}
+port_plan.warning.cuts: {data: {}, text: "El puerto se corta un momento"}
+port_plan.warning.check: {data: {}, text: "Algún comando es de memoria: míralo con «?» antes de pegarlo"}
+port_plan.warning.power: {data: {}, text: "Puede cortarle la energía a lo que está conectado: en este switch no se sabe"}
+port_plan.warning.enable_separately: {data: {}, text: "Prender es aparte, después de comprobar lo pegado"}
+port_plan.reason.inherited: {data: {}, text: "Puede venir de una regla general o de una plantilla del propio switch"}
+port_plan.reason.nothing_done: {data: {}, text: "Tonatiuh no cambió nada que regresar"}
+port_plan.reason.already_on: {data: {}, text: "El puerto ya está prendido"}
+port_plan.reason.nothing_applied: {data: {}, text: "No hay nada que comprobar"}
+port_plan.reason.running: {data: {}, text: "El plan todavía corre"}
+port_plan.reason.undone: {data: {}, text: "El plan se deshizo"}
+port_plan.reason.change: {data: {}, text: "El puerto cambió después"}
+port_plan.reason.protected: {data: {warning: string}, text: "El puerto está protegido: {warning}"}
+port_plan.reason.forbidden: {data: {}, text: "En este puerto no se aplican plantillas"}
+plan_state.enable_pending: {data: {}, text: "listo; falta comprobar lo pegado y prender"}
+plan_state.apply_pending: {data: {}, text: "listo; falta comprobar lo pegado"}
+plan_state.review.cut: {data: {}, text: "se cortó a la mitad: revisa el puerto"}
+plan_state.review.no_answer: {data: {}, text: "el switch no contestó: no se sabe cómo quedó, revisa el puerto"}
+plan_state.undone.no_answer: {data: {}, text: "el switch no contestó: se regresó todo"}
+plan_state.undone.not_recorded: {data: {}, text: "no se pudo anotar: se regresó todo"}
+plan_state.untouched: {data: {}, text: "no se tocó nada"}
+port_plan.reason.closed: {data: {}, text: "Ya se dio por bueno"}
+port_plan.reason.unresolved: {data: {}, text: "Primero hay que regresarlo o darlo por bueno"}
+port_plan.reason.nothing_to_revert: {data: {}, text: "No quedó nada por regresar"}
+error.plan.not_live: {data: {}, text: "Para aplicar hace falta el simulacro con la configuración leída ahora"}
+plan_state.review.index: {data: {}, text: "el puerto cambió de índice en el switch: no se escribió más, revísalo"}
+error.plan.not_closed: {data: {port: port}, text: "{port} tiene un plan sin cerrar: deshazlo, regrésalo o dalo por bueno"}
+error.plan.not_recognized: {data: {line: string}, text: "Puerto con configuración que no reconozco: {line}"}
+plan_state.done: {data: {}, text: "quedó como el simulacro"}
+plan_state.reverted: {data: {}, text: "se regresó todo"}
+plan_state.undone.not_applied: {data: {action: action}, text: "«{action}» no quedó: se regresó todo"}
+plan_state.undone.neighbor: {data: {neighbor: string, n: integer}, text: {one: "{neighbor} no volvió en {n} s: se regresó todo", other: "{neighbor} no volvió en {n} s: se regresó todo"}}
+plan_state.failed: {data: {action: action}, text: "«{action}» no se pudo regresar: mira el puerto"}
+
+# Línea de tiempo
+timeline.reason.no_syslog: {data: {}, text: "No hay mensaje del switch de ese cambio"}
+timeline.reason.not_read: {data: {}, text: "Faltan por leer mensajes viejos del switch: vuelve a pedirla"}
+timeline.action_failed: {data: {action: action, port: port}, text: "{action} en {port}, que no acabó bien"}
+timeline.reason.not_tested: {data: {}, text: "Ese renglón no prueba quién fue"}
+timeline.reason.several: {data: {}, text: "Hubo varios en ese lapso"}
+timeline.reason.no_backup: {data: {}, text: "No hubo un respaldo entre medio"}
+timeline.reason.not_stated: {data: {}, text: "El mensaje del switch no lo dice"}
+timeline.linked.port: {data: {port: port, from: string, to: string}, text: "{port}: {from} → {to}"}
+timeline.linked.inventory: {data: {summary: string}, text: "{summary}"}
+timeline.action: {data: {action: action, port: port}, text: "{action} en {port}"}
+timeline.plan: {data: {template: text, port: port}, text: "{template} en {port}"}
+timeline.saved: {data: {}, text: "Se guardó la configuración"}
+timeline.session_by_someone: {data: {}, text: "Alguien tocó la configuración"}
+timeline.same: {data: {}, text: "Se tocó y quedó igual, o se regresó"}
+timeline.change: {data: {what: string, who: string}, text: "Cambió {what}, por {who}"}
+timeline.one_of: {data: {what: string, n: integer}, text: {one: "Cambió {what}; hay un candidato, sin probar", other: "Cambió {what}; pudo ser uno de {n}"}}
+timeline.unknown: {data: {what: string}, text: "Cambió {what}; no se sabe quién"}
+
+# Auditoría
+audit.reason.no_backup: {data: {}, text: "Todavía no hay un respaldo"}
+audit.reason.nothing_reviewed: {data: {}, text: "No se pudo revisar ninguna regla"}
+audit.reason.factory: {data: {}, text: "IOS no escribe el valor de fábrica: no se sabe cuál es en este"}
+audit.reason.two_backups: {data: {}, text: "Hace falta también la configuración de arranque"}
+audit.reason.not_recognized: {data: {}, text: "Hay algo en la configuración que esta regla no reconoce"}
+audit.reason.not_visible: {data: {}, text: "Eso no sale en la configuración"}
+error.audit.not_found: {data: {}, text: "Ese hallazgo no existe"}
+audit.s1.title: {data: {}, text: "Comunidad SNMP v1 o v2c"}
+audit.s1.why: {data: {}, text: "Una comunidad viaja en claro y quien la oiga puede usarla."}
+audit.s2.title: {data: {}, text: "SNMPv3 sin cifrar"}
+audit.s2.why: {data: {}, text: "Sin «priv» se puede leer lo que se pide y lo que contesta."}
+audit.s3.title: {data: {}, text: "Escritura SNMP sin lista de acceso"}
+audit.s3.why: {data: {}, text: "Cualquiera en la red puede probar esa credencial."}
+audit.s4.title: {data: {}, text: "La vista de escritura alcanza un puerto intocable o todo el equipo"}
+audit.s4.why: {data: {}, text: "Quien tenga la credencial podría cortar por donde se llega al servidor o a internet."}
+audit.s5.title: {data: {}, text: "Entrada por Telnet"}
+audit.s5.why: {data: {}, text: "La contraseña viaja en claro."}
+audit.s6.title: {data: {}, text: "Entrada remota sin lista de acceso"}
+audit.s6.why: {data: {}, text: "Se puede intentar entrar desde cualquier aparato de la casa."}
+audit.s7.title: {data: {}, text: "Página web sin cifrar"}
+audit.s7.why: {data: {}, text: "La sesión de administración viaja en claro."}
+audit.s8.title: {data: {}, text: "Contraseña en claro o reversible"}
+audit.s8.why: {data: {}, text: "Con la configuración en la mano se lee la contraseña."}
+audit.s9.title: {data: {}, text: "Contraseña con un cifrado viejo"}
+audit.s9.why: {data: {}, text: "El tipo 5 se prueba muy rápido si alguien tiene la configuración."}
+audit.s10.title: {data: {}, text: "Entrada sin usuario"}
+audit.s10.why: {data: {}, text: "No se sabe quién entró: todos comparten una contraseña."}
+audit.s11.title: {data: {}, text: "Una sesión que nunca se cierra sola"}
+audit.s11.why: {data: {}, text: "Con exec-timeout 0 0, una consola abierta se queda abierta."}
+audit.s12.title: {data: {}, text: "SSH versión 1 permitido"}
+audit.s12.why: {data: {}, text: "Es vulnerable; se fija la versión 2."}
+audit.s13.title: {data: {}, text: "Troncal con todas las VLAN"}
+audit.s13.why: {data: {}, text: "Una troncal sin lista deja pasar también las que no hacen falta."}
+audit.s14.title: {data: {}, text: "Troncal con la VLAN nativa 1"}
+audit.s14.why: {data: {}, text: "La VLAN 1 va sin etiqueta por la troncal."}
+audit.s15.title: {data: {}, text: "Puerto que negocia si es troncal"}
+audit.s15.why: {data: {}, text: "Un aparato podría pedir ser troncal y ver otras VLAN."}
+audit.s16.title: {data: {}, text: "Equipo final sin portfast"}
+audit.s16.why: {data: {}, text: "Tarda medio minuto en tener red al conectarse."}
+audit.s17.title: {data: {}, text: "Portfast hacia otro equipo de red"}
+audit.s17.why: {data: {}, text: "Ahí un lazo tardaría en detenerse."}
+audit.s18.title: {data: {}, text: "Portfast sin protección contra lazos"}
+audit.s18.why: {data: {}, text: "Si alguien conecta un switch en ese puerto, no se bloquea."}
+audit.s19.title: {data: {}, text: "Puerto libre prendido"}
+audit.s19.why: {data: {}, text: "Quien se conecte ahí entra a la red de la casa."}
+audit.s20.title: {data: {}, text: "Puerto en uso sin descripción, o que no dice quién está"}
+audit.s20.why: {data: {}, text: "Al fallar cuesta saber qué hay del otro lado."}
+audit.s21.title: {data: {}, text: "Sin hora en los mensajes o sin reloj de red"}
+audit.s21.why: {data: {}, text: "Los mensajes no se pueden ordenar con lo demás."}
+audit.s22.title: {data: {}, text: "Mensajes que no llegan al servidor"}
+audit.s22.why: {data: {}, text: "Sin ellos no hay incidentes ni línea de tiempo."}
+audit.s23.title: {data: {}, text: "Sin registro de comandos"}
+audit.s23.why: {data: {}, text: "De un cambio hecho por consola solo se sabe que hubo uno."}
+audit.s24.title: {data: {}, text: "Lo que corre no es lo que está guardado"}
+audit.s24.why: {data: {}, text: "Si se va la luz se pierde lo que no se guardó."}
+
+# Paneles
+error.panel.not_found: {data: {}, text: "Ese panel no existe"}
+error.panel.revision: {data: {}, text: "Otra pantalla guardó ese panel: se muestra lo último"}
+error.panel.limit: {data: {n: integer}, text: {one: "A lo más {n} panel", other: "A lo más {n} paneles"}}
+error.panel.order: {data: {}, text: "El orden debe traer todos tus paneles, cada uno una vez"}
+error.panel.piece: {data: {piece: string}, text: "A la pieza {piece} le falta o le sobra algo"}
+error.panel.repeated: {data: {piece: string}, text: "Hay dos piezas {piece}"}
+error.panel.large: {data: {n: integer}, text: {one: "Tus paneles pasan de {n} KB", other: "Tus paneles pasan de {n} KB"}}
+
+# Cambios programados
+error.scheduled_change.not_found: {data: {}, text: "Ese cambio programado no existe"}
+error.scheduled_change.port: {data: {port: port}, text: "En {port} no se programa nada: está protegido"}
+error.scheduled_change.past: {data: {}, text: "Esa hora ya pasó"}
+error.scheduled_change.when: {data: {}, text: "Falta la fecha o los días"}
+error.scheduled_change.far: {data: {n: integer}, text: {one: "A lo más con {n} día de anticipación", other: "A lo más con {n} días de anticipación"}}
+error.scheduled_change.limit: {data: {n: integer}, text: {one: "Ya hay {n} activa: cancela alguna", other: "Ya hay {n} activas: cancela alguna"}}
+error.scheduled_change.same: {data: {}, text: "Ya hay una igual"}
+error.scheduled_change.clock: {data: {}, text: "La hora del servidor todavía no es de fiar: inténtalo más tarde"}
+error.scheduled_change.finished: {data: {}, text: "Ya acabó o se canceló"}
+error.scheduled_change.not_pending_confirmation: {data: {}, text: "Esa programada no está por confirmar"}
+scheduled_change.done: {data: {}, text: "Se hizo"}
+scheduled_change.skipped.protected: {data: {port: port}, text: "{port} ahora está protegido"}
+scheduled_change.skipped.state: {data: {reason: text}, text: "No hacía falta o no se podía: {reason}"}
+scheduled_change.skipped.change: {data: {port: port}, text: "{port} ya no es el que se programó: cambió su descripción"}
+scheduled_change.skipped.plan: {data: {port: port}, text: "{port} tiene un plan sin cerrar"}
+scheduled_change.skipped.busy: {data: {}, text: "Había otra acción en curso"}
+scheduled_change.skipped.user: {data: {}, text: "Quien la programó ya no puede cambiar nada"}
+scheduled_change.skipped.pin: {data: {}, text: "Ya no hay PIN configurado en el ejecutor"}
+scheduled_change.skipped.off: {data: {}, text: "A esa hora Tonatiuh no estaba corriendo"}
+scheduled_change.skipped.clock: {data: {}, text: "La hora del servidor saltó o no era de fiar"}
+scheduled_change.skipped.permission: {data: {}, text: "El ejecutor ya no tiene el permiso"}
+scheduled_change.skipped.warning: {data: {port: port}, text: "Cambió el aviso de {port}: vuelve a programarlo"}
+scheduled_change.skipped.pin_change: {data: {}, text: "Cambió el PIN: cancélala y vuelve a programarla"}
+scheduled_change.failed.no_answer: {data: {}, text: "El switch no contestó: no se insiste"}
+finding.scheduled_change.what: {data: {action: action, port: port}, text: "Un cambio programado no se hizo: {action} en {port}"}
+finding.scheduled_change.review: {data: {}, text: "El motivo está en Red › Programados"}
+
+# Reporte
+report.coverage.in_progress: {data: {}, text: "El mes todavía no acaba"}
+report.coverage.before: {data: {}, text: "No se medía desde el principio del mes"}
+report.coverage.pruned: {data: {n: integer}, text: {one: "De eso solo se guarda {n} día", other: "De eso solo se guardan {n} días"}}
+report.coverage.gaps: {data: {}, text: "Hubo ratos sin medir"}
+report.coverage.nothing: {data: {}, text: "No se midió en ese mes"}
+error.report.none: {data: {}, text: "De ese mes no hay datos"}
+
+# Tendencias
+trend.change: {data: {before: string, now: string, unit: string}, text: "Pasó de {before} a {now} {unit}"}
+trend.stable: {data: {before: string, now: string, unit: string}, text: "Sigue parecido: {before} y {now} {unit}"}
+trend.speed: {data: {from: string, to: string, n: integer}, text: {one: "De {from} a {to} Mb/s; {n} cambio", other: "De {from} a {to} Mb/s; {n} cambios"}}
+trend.cable: {data: {}, text: "Una prueba de cable salió peor que la anterior"}
+trend.rule.rate: {data: {n: integer}, text: {one: "Los últimos 7 días contra los {n} de antes, por día", other: "Los últimos 7 días contra los {n} de antes, por día"}}
+trend.rule.speed: {data: {}, text: "La velocidad que más tiempo tuvo, antes y ahora"}
+trend.rule.signal: {data: {}, text: "La mediana de la señal de los últimos 7 días contra la de antes"}
+trend.rule.cable: {data: {}, text: "Las dos últimas pruebas de cable, par por par"}
+trend.maybe.device: {data: {}, text: "Cambió el equipo conectado"}
+trend.maybe.speed: {data: {}, text: "Cambió la velocidad del enlace"}
+trend.maybe.ap: {data: {from: string, to: string}, text: "Cambió de AP: de {from} a {to}"}
+trend.maybe.channel: {data: {}, text: "Cambió el canal o la banda"}
+trend.maybe.action: {data: {}, text: "Se hizo una acción en ese puerto"}
+trend.no_history: {data: {n: integer, missing: integer}, text: {one: "Hay {n} día con datos; faltan {missing}", other: "Hay {n} días con datos; faltan {missing}"}}
+trend.no_tests: {data: {n: integer}, text: {one: "Hay {n} prueba de cable; hacen falta dos", other: "Hay {n} pruebas de cable; hacen falta dos"}}
+trend.review.cable: {data: {}, text: "Revisar el cable y el conector, y probar otro puerto"}
+trend.review.signal: {data: {}, text: "Ver si se movió el aparato o el AP, o cambió el canal"}
+
+# Bloquear y desbloquear en el Wi-Fi
+error.block.not_configured: {data: {}, text: "Bloquear en el Wi-Fi no está configurado en el ejecutor"}
+error.block.untouchables: {data: {reason: string}, text: "La lista de intocables no sirve ({reason}): no se toca nada"}
+error.block.untouchable: {data: {mac: mac, name: string}, text: "«{name}» ({mac}) es intocable: no se bloquea"}
+error.block.self: {data: {}, text: "Es el aparato desde el que lo pides: te cortarías a ti mismo"}
+error.block.network: {data: {name: string}, text: "«{name}» es parte de la red: no se bloquea"}
+error.block.mac: {data: {}, text: "Esa MAC no es de un solo aparato: no se puede bloquear"}
+error.block.not_seen: {data: {mac: mac}, text: "{mac} no se ha visto en el Wi-Fi"}
+error.block.name: {data: {}, text: "Su nombre ya no es ese: vuelve a mirar a quién es"}
+error.block.reason: {data: {n: integer}, text: {one: "Motivo: de 1 a {n} carácter, sin caracteres de control", other: "Motivo: de 1 a {n} caracteres, sin caracteres de control"}}
+error.block.confirm: {data: {mac: mac}, text: "Confirma que es {mac}: se queda sin este Wi-Fi"}
+error.block.confirm_remove: {data: {mac: mac}, text: "Confirma que es {mac}: podrá volver a entrar"}
+error.block.busy: {data: {}, text: "Hay otro bloqueo en curso: vuelve a intentarlo"}
+error.block.already: {data: {mac: mac}, text: "{mac} ya está bloqueada"}
+error.block.absent: {data: {mac: mac}, text: "{mac} no está en la lista del controlador"}
+error.block.from_controller: {data: {}, text: "La excluyó el controlador por su cuenta: él la quita"}
+error.block.not_recognized: {data: {}, text: "No se sabe por qué está excluida: quítala en el controlador"}
+error.block.limit: {data: {n: integer, free: moment}, text: {one: "A lo más {n} bloqueo por hora; el siguiente, desde {free}", other: "A lo más {n} bloqueos por hora; el siguiente, desde {free}"}}
+error.block.not_found: {data: {}, text: "Ese cambio no existe"}
+error.controller.not_answering: {data: {}, text: "El controlador Wi-Fi no contesta"}
+error.controller.fingerprint: {data: {}, text: "La huella SSH del controlador no es la guardada: no se le manda nada"}
+error.controller.key: {data: {}, text: "El controlador no aceptó la llave de Tonatiuh"}
+error.controller.rejects: {data: {}, text: "El controlador rechazó la orden"}
+error.controller.unreadable: {data: {}, text: "El controlador contestó algo que Tonatiuh no reconoce"}
+block.detail.blocked: {data: {}, text: "Bloqueado: está en la lista del controlador"}
+block.detail.not_dropped: {data: {}, text: "Bloqueado, pero no se le pudo pedir que lo sacara: puede seguir conectado"}
+block.detail.free: {data: {}, text: "Desbloqueado: ya no está en la lista del controlador"}
+block.detail.not_applied: {data: {}, text: "El controlador aceptó la orden, pero no quedó en su lista"}
+block.detail.still_there: {data: {}, text: "El controlador aceptó la orden, pero sigue en su lista"}
+block.detail.unknown: {data: {}, text: "Se cortó a la mitad: no se sabe cómo quedó. Vuelve a leer la lista"}
+block.warning.restart: {data: {}, text: "Nunca se guarda en el controlador: si se reinicia, puede perderse"}
+block.warning.scope: {data: {}, text: "Solo alcanza a los AP de este controlador: no a lo que entra por cable o por otro router"}
+block.warning.others: {data: {names: strings}, text: "No alcanza a lo que entra por {names}"}
+block.warning.rotating_mac: {data: {}, text: "Un aparato que cambia de MAC puede volver a entrar con otra"}
+block.warning.unreachable: {data: {via: string}, text: "Ahora entra por {via}: bloquearlo no lo saca de ahí"}
+block.warning.since: {data: {}, text: "No se sabe cuál es tu aparato: comprueba que no sea este"}
+timeline.block.block: {data: {name: string}, text: "Bloqueó en el Wi-Fi: {name}"}
+timeline.block.unblock: {data: {name: string}, text: "Desbloqueó en el Wi-Fi: {name}"}
+timeline.block.review: {data: {name: string}, text: "Quiso cambiar un bloqueo del Wi-Fi y no se sabe cómo quedó: {name}"}
+
+# Ficha y versiones
+error.profile.date: {data: {field: field}, text: "{field}: no es un día del calendario"}
+error.profile.warranty: {data: {}, text: "La garantía no puede acabar antes de la compra"}
+error.profile.labels: {data: {n: integer}, text: {one: "Hasta {n} etiqueta por equipo", other: "Hasta {n} etiquetas por equipo"}}
+error.profile.label: {data: {n: integer}, text: {one: "Etiqueta: hasta {n} carácter, sin caracteres de control", other: "Etiqueta: hasta {n} caracteres, sin caracteres de control"}}
+error.profile.documents: {data: {n: integer}, text: {one: "Hasta {n} documento por equipo", other: "Hasta {n} documentos por equipo"}}
+error.profile.document: {data: {}, text: "Documento inválido: título y enlace o nota"}
+error.profile.link: {data: {}, text: "El enlace es https, o http si es de la red de la casa, sin usuario ni contraseña"}
+timeline.version.os: {data: {device: string, before: string, after: string}, text: "Se vio otro sistema en {device}: {before} → {after}"}
+timeline.version.version: {data: {device: string, before: string, after: string}, text: "Se vio otra versión en {device}: {before} → {after}"}
+timeline.version.serial: {data: {device: string, before: string, after: string}, text: "Se vio otra serie en {device}: {before} → {after}"}
+timeline.version.model: {data: {device: string, before: string, after: string}, text: "Se vio otro modelo en {device}: {before} → {after}"}
+timeline.reason.version: {data: {}, text: "Se leyó del equipo, y él no dice quién lo cambió"}
+version.unreadable: {data: {}, text: "Este equipo no se lee solo: se escribe a mano"}
+version.not_answering: {data: {}, text: "Todavía no se ha podido leer"}
+version.not_stated: {data: {}, text: "Contesta, pero no lo dice"}
+
+# Conectores: lo que cada uno no sabe, el mismo texto que conectores.yaml
+connector.unknowns.cisco_ios.0: {data: {}, text: "Switches de otra marca: solo Cisco IOS por SNMP"}
+connector.unknowns.cisco_ios.1: {data: {}, text: "La configuración guardada solo se ve en los respaldos"}
+connector.unknowns.cisco_ewc.0: {data: {}, text: "Lo que entra por cable o por otro router"}
+connector.unknowns.cisco_ewc.1: {data: {}, text: "Si un bloqueo quedó guardado en el controlador"}
+connector.unknowns.tapo.0: {data: {}, text: "La versión (habría que abrirle sesión)"}
+connector.unknowns.dahua.0: {data: {}, text: "La versión (nadie ha visto qué contesta)"}
+connector.unknowns.bambu.0: {data: {}, text: "La versión (habría que mandarle una orden)"}
+connector.unknowns.ipp.0: {data: {}, text: "Lo que la impresora no publica por IPP"}
+connector.unknowns.pc.0: {data: {}, text: "Solo los campos que publica la PC; si deja de publicar, desde cuándo"}
+connector.unknowns.upnp.0: {data: {}, text: "El consumo de cada equipo; solo el total del módem"}
+connector.unknowns.tplink.0: {data: {}, text: "La señal de cada cliente (este firmware no la da)"}
+connector.unknowns.tplink.1: {data: {}, text: "Lo que pasa entre una lectura y otra (cada 15 min)"}
+connector.unknowns.tplink.2: {data: {}, text: "Si hay otra sesión de administrador abierta, esa vuelta no lee (no la expulsa)"}
+connector.unknowns.probes.0: {data: {}, text: "Por qué un equipo no contesta; solo que no contesta"}
+connector.unknowns.internet.0: {data: {}, text: "Si la caída es del módem o de la compañía"}
+connector.unknowns.speed.0: {data: {}, text: "La velocidad entre una medición y otra"}
+connector.unknowns.syslog.0: {data: {}, text: "Lo que manden equipos que no están en el inventario (se descarta)"}
+error.switch.not_found: {data: {key: string}, text: "No hay un switch «{key}»"}
+action.why_not.no_write_access: {data: {}, text: "Este switch solo se lee: el ejecutor no lo tiene configurado para escribir"}
+action.why_not.no_protected_ports: {data: {}, text: "No se escribe en este switch: falta su lista de protegidos, está vacía o no se entiende"}
+action.protected.switch_link: {data: {name: string}, text: "Enlace con {name}"}
+error.switch.no_write_access: {data: {key: string}, text: "El switch «{key}» solo se lee: el ejecutor no lo tiene configurado para escribir"}
+error.switch.actions_only: {data: {key: string}, text: "En «{key}» por ahora no hay planes de puerto: solo en el principal"}
+backup.device.other_switch: {data: {name: string}, text: "Switch {name}"}
+action.why_not.no_cdp: {data: {}, text: "No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch"}
+error.executor.no_cdp: {data: {}, text: "No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch"}
+connector.unknowns.onvif.0: {data: {}, text: "Eventos de movimiento (pedirlos crea una suscripción en la cámara)"}
+connector.unknowns.onvif.1: {data: {}, text: "Mover la cámara, el audio y la configuración: no se tocan"}
+connector.unknowns.rtsp.0: {data: {}, text: "El modelo y la versión (RTSP no los dice)"}
+camera.test.not_answering: {data: {}, text: "La cámara no contesta"}
+camera.test.credential: {data: {}, text: "La cámara no aceptó el usuario o la contraseña"}
+camera.test.no_profiles: {data: {}, text: "La cámara no tiene perfiles de video"}
+camera.test.other_address: {data: {}, text: "La cámara dio una URL hacia otra dirección: se descarta"}
+camera.test.no_video: {data: {}, text: "Contesta, pero no hay video por esa URL"}
+camera.test.not_understood: {data: {}, text: "La cámara contestó algo que no se entiende"}
+camera.test.basic_unencrypted: {data: {}, text: "La cámara solo acepta la contraseña sin cifrar (Basic por http): no se le mandó"}
+error.camera.ip_outside: {data: {ip: ip}, text: "{ip} no es una dirección de la casa"}
+error.camera.discover_limit: {data: {}, text: "Ya se preguntó hace menos de un minuto: espera un poco"}
+error.camera.unavailable: {data: {}, text: "Descubrir cámaras no está configurado en esta instalación"}
+error.device.generic_stream: {data: {}, text: "Flujo inválido: rtsp con su ruta, onvif sin ella; uno solo por cámara"}
+error.camera.test_one: {data: {}, text: "Ya hay una prueba en curso: espera a que termine"}
+error.camera.discovery_unavailable: {data: {}, text: "No se pudo preguntar en la LAN"}
+connector.unknowns.agent.0: {data: {}, text: "Lo que el agente no publica; si deja de publicar, desde cuándo"}
+connector.unknowns.agent.1: {data: {}, text: "Por qué un servicio vigilado no corre: solo que no corre"}
+error.agent.already: {data: {}, text: "Este equipo ya tiene agente: rota su contraseña o revócalo"}
+error.agent.none: {data: {}, text: "Este equipo no tiene agente"}
+error.agent.limit: {data: {n: integer}, text: "Ya hay {n} agentes: es el tope"}
+error.agent.broker: {data: {}, text: "No se pudo poner la credencial en el broker de la casa: no se dio de alta"}
+error.device.path_with_secret: {data: {}, text: "La ruta lleva usuario o contraseña: van en el secreto de la cámara"}
+error.profile.service: {data: {}, text: "Servicio: letras, cifras, espacio, punto, guion, guion bajo o @, hasta 64"}
+error.profile.services: {data: {n: integer}, text: "Hasta {n} servicios por equipo"}
+finding.object.mqtt: {data: {}, text: "Certificado del MQTT de los agentes"}
+finding.mqtt.what: {data: {warning: string}, text: "{warning}"}
+error.import.format: {data: {}, text: "No es un archivo exportado de Tonatiuh, o está dañado"}
+error.import.large: {data: {mb: integer}, text: "El archivo pasa de {mb} MB"}
+error.import.too_many: {data: {n: integer}, text: "El archivo trae una lista o un objeto de más de {n} elementos, o demasiados valores: no es una exportación de Tonatiuh"}
+error.import.newer: {data: {format: integer, version: string, current: string}, text: "Es de Tonatiuh {version} (formato {format}), más nueva que esta ({current}): pon esta al día antes de importarlo"}
+error.import.change: {data: {}, text: "Algo cambió desde el simulacro: vuelve a simularlo"}
+error.import.conflict: {data: {n: integer}, text: {one: "Hay {n} conflicto: resuélvelo antes de importar", other: "Hay {n} conflictos: resuélvelos antes de importar"}}
+import.conflict.mac: {data: {mac: mac, from: string}, text: "La MAC {mac} ya es de «{from}»"}
+import.conflict.ip: {data: {ip: ip, from: string}, text: "La IP {ip} ya es de «{from}»"}
+import.conflict.switch: {data: {key: string}, text: "No hay switch «{key}» en esta instalación"}
+import.warning.converted: {data: {format: integer}, text: "Es del formato {format}: se pasó al de hoy sin perder nada"}
+import.warning.agent: {data: {name: string}, text: "«{name}» se retira y tiene agente: se revoca su credencial"}
+import.warning.camera: {data: {name: string}, text: "«{name}» es nuevo y tiene video: falta su contraseña"}
+import.warning.scheduled_changes: {data: {n: integer}, text: {one: "Trae {n} programada: escribe en la red cuando le toque. Ni ella ni las de aquí se tocan si no la pides", other: "Trae {n} programadas: escriben en la red cuando les toque. Ni ellas ni las de aquí se tocan si no las pides"}}
+import.conflict.ap: {data: {ap: string, from: string}, text: "«{from}» ya es el AP {ap}"}
+import.warning.previous_too_large: {data: {mb: integer}, text: "Lo de antes pasa de {mb} MB: se guardó, pero no se podría volver a importar"}
+import.conflict.device: {data: {device: string}, text: "No hay equipo «{device}» aquí"}
+import.warning.to_confirm: {data: {n: integer}, text: {one: "{n} programada tiene aviso: entra desactivada y se confirma con PIN en Programadas", other: "{n} programadas tienen aviso: entran desactivadas y se confirman con PIN en Programadas"}}
+error.export.large: {data: {mb: integer}, text: "Lo exportado pasa de {mb} MB y no se podría volver a importar"}
+connector.unknowns.host.0: {data: {}, text: "El voltaje y el freno, salvo en una Raspberry Pi"}
+connector.unknowns.host.1: {data: {}, text: "La temperatura, si la máquina no la publica en /sys"}
+connector.unknowns.host.2: {data: {}, text: "El freno y la historia del voltaje en una Raspberry Pi, si su kernel no los publica (solo la alarma de ahora)"}
+connector.unknowns.discovery.0: {data: {}, text: "Lo que está en otra subred o VLAN; solo barre la de la ruta por defecto, hasta 1024 direcciones"}
+connector.unknowns.discovery.1: {data: {}, text: "Los equipos que no contestan ARP ni se anuncian"}
+error.first_run.code: {data: {}, text: "Ese código no es"}
+error.first_run.expired: {data: {}, text: "El código venció: crea la cuenta desde la consola, como dice el manual de instalación"}
+error.first_run.token: {data: {}, text: "La ficha no vale o venció: vuelve a escribir el código"}
+error.first_run.done: {data: {}, text: "El primer arranque ya se hizo"}
+error.first_run.limit: {data: {seconds: seconds}, text: "Demasiados intentos: espera {seconds}"}
+error.pin.format: {data: {}, text: "El PIN es de 6 a 8 dígitos"}
+error.pin.already_set: {data: {}, text: "Ya hay PIN: no se cambia desde el asistente"}
+error.no_data.ca: {data: {}, text: "Todavía no hay CA local: espera a que arranque la puerta"}
+location.network: {data: {}, text: "en la red"}
+error.switch.not_configured: {data: {}, text: "No hay switch configurado en el ejecutor"}
+# Agregar aparato y Pared (0.2)
+connector.field.switch_host: {data: {}, text: "IP del switch (SNMPv3, solo lectura)"}
+connector.field.switch_port: {data: {}, text: "Puerto SNMP; vacío es 161"}
+connector.field.switches: {data: {}, text: "Otros switches: clave, IP y puerto"}
+connector.field.ewc_url: {data: {}, text: "URL de RESTCONF del controlador, por ejemplo https://192.0.2.2/restconf/data/"}
+connector.field.ewc_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
+connector.field.camera_sources: {data: {}, text: "Cámaras que ya están en otro go2rtc: equipo → URL RTSP"}
+connector.field.bambu_server: {data: {}, text: "Servidor MQTT de la impresora 3D"}
+connector.field.printer_url: {data: {}, text: "URL IPP de la impresora, por ejemplo http://192.0.2.6:631/ipp/print"}
+connector.field.printer_ip: {data: {}, text: "IP de la impresora"}
+connector.field.computer_broker: {data: {}, text: "Broker MQTT donde publica la PC (host:puerto)"}
+connector.field.computer_topic: {data: {}, text: "Tema MQTT de la PC"}
+connector.field.computer_mac: {data: {}, text: "MAC de la PC, para saber qué equipo es"}
+connector.field.computer_fields: {data: {}, text: "Si sus claves no son las de siempre: dato → clave"}
+connector.field.modem: {data: {}, text: "IP del módem"}
+connector.field.upnp_description: {data: {}, text: "URL de la descripción UPnP del módem; vacía, se busca"}
+connector.field.tplink_url: {data: {}, text: "URL de la página del TP-Link, por ejemplo http://192.0.2.7"}
+connector.field.tplink_port: {data: {}, text: "Puerto del switch donde cuelga el TP-Link, si no se deduce"}
+connector.field.probes: {data: {}, text: "Medir si los equipos contestan"}
+connector.field.internet: {data: {}, text: "Medir la salida a internet"}
+connector.field.speed_url: {data: {}, text: "Servidor de la prueba de velocidad; vacío, speed.cloudflare.com"}
+connector.secret.sw_user: {data: {}, text: "Usuario SNMPv3 de lectura"}
+connector.secret.sw_auth: {data: {}, text: "Clave de autenticación SNMPv3"}
+connector.secret.sw_priv: {data: {}, text: "Clave de privacidad SNMPv3"}
+connector.secret.ewc_user: {data: {}, text: "Usuario del controlador"}
+connector.secret.ewc_password: {data: {}, text: "Contraseña del controlador"}
+connector.secret.bambu_uid: {data: {}, text: "UID de la cuenta Bambu"}
+connector.secret.bambu_serial: {data: {}, text: "Número de serie de la impresora 3D"}
+connector.secret.bambu_token: {data: {}, text: "Ficha de acceso de la impresora 3D"}
+connector.secret.mqtt_user: {data: {}, text: "Usuario MQTT"}
+connector.secret.mqtt_password: {data: {}, text: "Contraseña MQTT"}
+connector.secret.tplink_user: {data: {}, text: "Usuario del TP-Link; vacío, admin"}
+connector.secret.tplink_password: {data: {}, text: "Contraseña del TP-Link"}
+error.connector.not_found: {data: {}, text: "No hay un conector de lectura con ese nombre"}
+error.connector.field: {data: {field: field}, text: "{field} no es válido"}
+error.connector.too_many: {data: {field: field}, text: "{field} no es de este conector"}
+error.connector.test_busy: {data: {}, text: "Ya hay una prueba en curso: espera a que termine"}
+error.connector.test_timeout: {data: {}, text: "La prueba tardó más de 30 s"}
+error.connector.other_destination: {data: {secrets: string}, text: "Con otro destino, escribe sus secretos para probar ({secrets}): los guardados solo van adonde ya iban"}
+error.floor_plan.background_too_large: {data: {}, text: "La imagen pasa de 2 MB"}
+error.floor_plan.background_type: {data: {}, text: "Solo PNG, JPEG o SVG"}
+error.floor_plan.background_unreadable: {data: {}, text: "La imagen no se entiende"}
+error.floor_plan.floors: {data: {reason: string}, text: "Los pisos no son válidos: {reason}"}
+error.floor_plan.no_background: {data: {}, text: "Ese piso no tiene fondo"}
+error.floor_plan.floor_not_found: {data: {}, text: "Ese piso no existe"}
+error.floor_plan.too_many_floors: {data: {n: integer}, text: {one: "A lo más {n} piso", other: "A lo más {n} pisos"}}

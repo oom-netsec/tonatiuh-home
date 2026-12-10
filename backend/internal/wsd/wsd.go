@@ -1,6 +1,6 @@
-// Package wsd pregunta en la LAN qué cámaras ONVIF hay (WS-Discovery): un Probe NetworkVideoTransmitter, espera unos segundos y
-// anota lo que contesta desde la red de la casa. Solo propone: no da de alta nada ni le escribe a ninguna cámara. Corre en la red de
-// el servidor (recolector -wsd), donde el multicast sale y las respuestas llegan a un puerto fijo; el recolector lee el archivo.
+// Package wsd asks the LAN which ONVIF cameras there are (WS-Discovery): one NetworkVideoTransmitter Probe, it waits a few seconds and
+// notes what answers from the house network. It only proposes: it adds nothing and writes to no camera. It runs on the server's
+// network (the discovery container), where multicast goes out and answers reach a fixed port; the collector reads the file.
 package wsd
 
 import (
@@ -20,93 +20,93 @@ import (
 	"time"
 )
 
-// Archivo que se escribe en la carpeta, y el que pide una pregunta.
+// File written in the folder, and the one that asks for a probe.
 const (
-	Archivo = "wsd.json"
-	Pedir   = "pedir"
+	File    = "wsd.json"
+	Request = "request"
 	maxCam  = 64
 )
 
-// Multicast de WS-Discovery.
+// Multicast address of WS-Discovery.
 var Multicast = netip.MustParseAddrPort("239.255.255.250:3702")
 
-// Camara que contestó.
-type Camara struct {
+// Camera that answered.
+type Camera struct {
 	IP       string    `json:"ip"`
-	Puerto   int       `json:"puerto"`
-	Nombre   string    `json:"nombre"`
+	Port     int       `json:"port"`
+	Name     string    `json:"name"`
 	Hardware string    `json:"hardware"`
-	Visto    time.Time `json:"visto"`
+	Seen     time.Time `json:"seen"`
 }
 
-// Resultado de una pregunta. Preguntado: cuándo salió el Probe (aunque nadie conteste).
-type Resultado struct {
-	Preguntado time.Time `json:"preguntado"`
-	Camaras    []Camara  `json:"camaras"`
+// Result of a probe. Asked: when the Probe went out (even if nobody answers).
+type Result struct {
+	Asked   time.Time `json:"asked"`
+	Cameras []Camera  `json:"cameras"`
 }
 
-// Opciones de una pregunta.
-type Opciones struct {
-	LAN     []netip.Prefix   // solo cuenta lo que contesta desde aquí
-	Puerto  int              // de donde sale el Probe y adonde llegan las respuestas (fijo, para el cortafuegos); 0 = cualquiera
-	Destino []netip.AddrPort // nulo = el multicast; en pruebas, cámaras de mentira
-	Espera  time.Duration    // 0 = 3 s
+// Options of a probe.
+type Options struct {
+	LAN         []netip.Prefix   // only what answers from here counts
+	Port        int              // where the Probe leaves from and answers arrive (fixed, for the firewall); 0 = any
+	Destination []netip.AddrPort // nil = the multicast address; in tests, fake cameras
+	Wait        time.Duration    // 0 = 3 s
 }
 
-// Preguntar una vez. Un error es de red (no se pudo enlazar ni mandar): entonces no hay resultado.
-func Preguntar(ctx context.Context, o Opciones) (Resultado, error) {
+// Ask once. An error is a network error (could not bind or send): then there is no result.
+func Ask(ctx context.Context, o Options) (Result, error) {
 	if len(o.LAN) == 0 {
-		return Resultado{}, errors.New("falta la red de la casa")
+		return Result{}, errors.New("the house network is missing")
 	}
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{Port: o.Puerto})
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{Port: o.Port})
 	if err != nil {
-		return Resultado{}, err
+		return Result{}, err
 	}
 	defer c.Close()
 	id := make([]byte, 16)
 	_, _ = rand.Read(id)
 	probe := `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl"><s:Header><a:Action s:mustUnderstand="1">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</a:Action><a:MessageID>urn:uuid:` +
 		hex.EncodeToString(id) + `</a:MessageID><a:To s:mustUnderstand="1">urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To></s:Header><s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>`
-	destinos := o.Destino
-	if destinos == nil {
-		destinos = []netip.AddrPort{Multicast}
+	destinations := o.Destination
+	if destinations == nil {
+		destinations = []netip.AddrPort{Multicast}
 	}
-	for _, d := range destinos {
+	for _, d := range destinations {
 		if _, err := c.WriteToUDPAddrPort([]byte(probe), d); err != nil {
-			return Resultado{}, err
+			return Result{}, err
 		}
 	}
-	r := Resultado{Preguntado: time.Now().UTC(), Camaras: []Camara{}}
-	espera := o.Espera
-	if espera == 0 {
-		espera = 3 * time.Second
+	r := Result{Asked: time.Now().UTC(), Cameras: []Camera{}}
+	waitTime := o.Wait
+	if waitTime == 0 {
+		waitTime = 3 * time.Second
 	}
-	fin := time.Now().Add(espera)
-	if t, ok := ctx.Deadline(); ok && t.Before(fin) {
-		fin = t
+	end := time.Now().Add(waitTime)
+	if t, ok := ctx.Deadline(); ok && t.Before(end) {
+		end = t
 	}
-	_ = c.SetReadDeadline(fin)
+	_ = c.SetReadDeadline(end)
 	b := make([]byte, 64<<10)
-	vistas := map[netip.Addr]bool{}
-	for len(r.Camaras) < maxCam {
+	views := map[netip.Addr]bool{}
+	for len(r.Cameras) < maxCam {
 		n, de, err := c.ReadFromUDPAddrPort(b)
 		if err != nil {
-			break // se acabó la espera
+			break // the wait is over
 		}
 		ip := de.Addr().Unmap()
-		if vistas[ip] || !enLAN(ip, o.LAN) {
+		if views[ip] || !inLAN(ip, o.LAN) {
 			continue
 		}
-		if m, ok := entender(b[:n], ip); ok {
-			vistas[ip] = true
-			m.Visto = time.Now().UTC()
-			r.Camaras = append(r.Camaras, m)
+		if m, ok := understand(b[:n], ip); ok {
+			views[ip] = true
+			m.Seen = time.Now().UTC()
+			r.Cameras = append(r.Cameras, m)
 		}
 	}
 	return r, nil
 }
 
-func enLAN(ip netip.Addr, lan []netip.Prefix) bool {
+func inLAN(ip netip.Addr, lan []netip.Prefix) bool {
 	for _, p := range lan {
 		if p.Contains(ip) {
 			return true
@@ -115,29 +115,29 @@ func enLAN(ip netip.Addr, lan []netip.Prefix) bool {
 	return false
 }
 
-// entender un ProbeMatch. La IP es de donde contestó; el puerto, el de su XAddr si es esa IP (si no, 80).
-func entender(d []byte, ip netip.Addr) (Camara, bool) {
+// understand a ProbeMatch. The IP is where it answered from; the port, that of its XAddr if it is that IP (otherwise 80).
+func understand(d []byte, ip netip.Addr) (Camera, bool) {
 	var m struct {
 		Scopes string `xml:"Body>ProbeMatches>ProbeMatch>Scopes"`
 		XAddrs string `xml:"Body>ProbeMatches>ProbeMatch>XAddrs"`
 	}
 	if xml.Unmarshal(d, &m) != nil || strings.TrimSpace(m.XAddrs) == "" {
-		return Camara{}, false
+		return Camera{}, false
 	}
-	c := Camara{IP: ip.String(), Puerto: 80}
+	c := Camera{IP: ip.String(), Port: 80}
 	for _, x := range strings.Fields(m.XAddrs) {
 		if u, err := url.Parse(x); err == nil && u.Hostname() == ip.String() && u.Scheme == "http" {
 			if p, err := strconv.Atoi(u.Port()); err == nil && p > 0 && p < 65536 {
-				c.Puerto = p
+				c.Port = p
 			}
 			break
 		}
 	}
 	for _, s := range strings.Fields(m.Scopes) {
-		for k, destino := range map[string]*string{"onvif://www.onvif.org/name/": &c.Nombre, "onvif://www.onvif.org/hardware/": &c.Hardware} {
+		for k, destination := range map[string]*string{"onvif://www.onvif.org/name/": &c.Name, "onvif://www.onvif.org/hardware/": &c.Hardware} {
 			if v, ok := strings.CutPrefix(s, k); ok {
 				if x, err := url.PathUnescape(v); err == nil {
-					*destino = limpio(x)
+					*destination = clean(x)
 				}
 			}
 		}
@@ -145,27 +145,27 @@ func entender(d []byte, ip netip.Addr) (Camara, bool) {
 	return c, true
 }
 
-func limpio(s string) string {
+func clean(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if r < 32 || r == 127 {
 			return -1
 		}
 		return r
 	}, strings.TrimSpace(s))
-	if r := []rune(s); len(r) > 64 { // por runas: nunca se parte un carácter
+	if r := []rune(s); len(r) > 64 { // by runes: a character is never split
 		s = string(r[:64])
 	}
 	return s
 }
 
-// Escribir el resultado en la carpeta, entero o nada (temporal y rename). 0640: lo escribe el descubridor y lo lee el recolector, otro
-// usuario del mismo grupo (CreateTemp lo deja en 0600).
-func Escribir(carpeta string, r Resultado) error {
+// Write the result to the folder, whole or nothing (temp file and rename). 0640: discovery writes it and the collector, another
+// user in the same group, reads it (CreateTemp leaves it at 0600).
+func Write(folder string, r Result) error {
 	d, err := json.Marshal(r)
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(carpeta, ".wsd-")
+	f, err := os.CreateTemp(folder, ".wsd-")
 	if err != nil {
 		return err
 	}
@@ -173,18 +173,18 @@ func Escribir(carpeta string, r Resultado) error {
 	if err = errors.Join(err, f.Chmod(0o640), f.Sync(), f.Close()); err != nil {
 		return errors.Join(err, os.Remove(f.Name()))
 	}
-	return os.Rename(f.Name(), filepath.Join(carpeta, Archivo))
+	return os.Rename(f.Name(), filepath.Join(folder, File))
 }
 
-// Leer el último resultado. Sin archivo, os.ErrNotExist.
-func Leer(carpeta string) (Resultado, error) {
-	var r Resultado
-	d, err := os.ReadFile(filepath.Join(carpeta, Archivo))
+// Read the last result. Without a file, os.ErrNotExist.
+func Read(folder string) (Result, error) {
+	var r Result
+	d, err := os.ReadFile(filepath.Join(folder, File))
 	if err != nil {
 		return r, err
 	}
 	if len(d) > 1<<20 || json.Unmarshal(d, &r) != nil {
-		return Resultado{}, errors.New("wsd.json ilegible")
+		return Result{}, errors.New("wsd.json unreadable")
 	}
 	return r, nil
 }

@@ -1,0 +1,1 @@
+{"online": true, "modem": true, "latencyMs": 12, "lossPct": 0, "downloadMbps": 96, "uploadMbps": 100, "measuredSpeed": "2026-11-29T18:00:00Z", "downloadUsageBps": 1000000.0, "uploadUsageBps": 200000.0, "outages7d": 2, "outages30d": 4, "lastOutage": {"start": "2026-11-29T18:00:00Z", "minutes": 24}}

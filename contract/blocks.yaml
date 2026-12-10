@@ -1,0 +1,35 @@
+# The only thing Tonatiuh writes to the Wi-Fi controller, over SSH and with a key. Closed list. Built by the executor; unconfigured, it opens no connection.
+version: 1.0.0
+rules:
+- PIN, confirmation with name and MAC, audit log before and after; one at a time
+- The executor decides with its list of untouchables, by MAC and in a separate file; without it, or if it is empty or damaged, nobody is blocked. It is not edited through the API
+- In addition, the core refuses the device the request comes from and the inventory devices that are part of the network
+- The private key is generated on the server and never leaves it; the controller's fingerprint is pinned, and if it is not that one there is no authentication
+- At most 5 blocks per hour; restarting does not forget them. Unblocking does not count
+- Nothing is ever saved on the controller, and nothing is written at startup or retried
+- The only things that vary in the message are a validated MAC and a Tonatiuh mark; nothing a person types
+- The resulting state is read from its list; if what it says is not recognized, it is not known
+perHour: 5
+variables:
+  mac: '^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$'
+  brand: '^Tonatiuh-[0-9a-f]{8}$'
+orders:
+  read: {mode: exec, order: show wireless exclusionlist}
+  block: {mode: configure, order: 'wireless exclusionlist {mac} description {brand}', undoes: unblock}
+  unblock: {mode: configure, order: 'no wireless exclusionlist {mac}', undoes: null}
+  eject: {mode: exec, order: 'wireless client mac-address {mac} deauthenticate', undoes: null}
+# To enter «configure» and leave; nothing else.
+session: [terminal length 0, configure terminal, end, exit]
+# A proposal for the owner to write. None of this has been tested on their device.
+account:
+- username tonatiuh-wifi privilege 7
+- privilege exec level 7 configure terminal
+- privilege configure level 7 wireless exclusionlist
+- privilege exec level 7 wireless client mac-address
+- privilege exec level 7 show wireless exclusionlist
+unverified:
+- 'The format of `show wireless exclusionlist` with one entry added by hand, one excluded by the controller, and none'
+- 'Whether the description accepts hyphens and 17 characters'
+- 'Whether with those lines level 7 can do anything else inside `configure terminal` or `wireless client mac-address`'
+- 'Whether the user with a key and no password gets straight in at its level, and whether `no wireless exclusionlist` is within it'
+- 'Whether blocking kicks the connected client off right away or `deauthenticate` is needed'

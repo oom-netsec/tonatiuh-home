@@ -9,74 +9,74 @@ import (
 	"testing"
 	"time"
 
-	"tonatiuh/backend/internal/mqtt/brokerfalso"
+	"tonatiuh/backend/internal/mqtt/fakebroker"
 )
 
-func escuchar(t *testing.T, b *brokerfalso.Broker) string {
+func listen(t *testing.T, b *fakebroker.Broker) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { l.Close() })
-	go b.Servir(l)
+	go b.Serve(l)
 	return l.Addr().String()
 }
 
-func TestSuscribeYLee(t *testing.T) {
-	largo := strings.Repeat("x", 70_000)
-	b := &brokerfalso.Broker{AlSuscribir: func(_ *brokerfalso.Broker, c net.Conn, tema string) {
-		brokerfalso.Publicar(c, "a/b", `{"x":1}`)
-		brokerfalso.Publicar(c, "a/c", largo)
+func TestSubscribesAndReads(t *testing.T) {
+	length := strings.Repeat("x", 70_000)
+	b := &fakebroker.Broker{OnSubscribe: func(_ *fakebroker.Broker, c net.Conn, topic string) {
+		fakebroker.Publish(c, "a/b", `{"x":1}`)
+		fakebroker.Publish(c, "a/c", length)
 	}}
-	ctx, fin := context.WithCancel(context.Background())
-	defer fin()
-	c, err := Conectar(ctx, Opciones{Dir: escuchar(t, b), ClienteID: "yo", Usuario: "u", Contrasena: "p"})
+	ctx, end := context.WithCancel(context.Background())
+	defer end()
+	c, err := Connect(ctx, Options{Dir: listen(t, b), ClientID: "yo", User: "u", Password: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Suscribir("a/#"); err != nil {
+	if err := c.Subscribe("a/#"); err != nil {
 		t.Fatal(err)
 	}
 	n := 0
-	err = c.Leer(func(tema string, d []byte) {
+	err = c.Read(func(topic string, d []byte) {
 		n++
-		if n == 1 && (tema != "a/b" || string(d) != `{"x":1}`) || n == 2 && string(d) != largo {
-			t.Errorf("%s %d", tema, len(d))
+		if n == 1 && (topic != "a/b" || string(d) != `{"x":1}`) || n == 2 && string(d) != length {
+			t.Errorf("%s %d", topic, len(d))
 		}
 		if n == 2 {
-			fin() // cerrar por contexto
+			end() // close through the context
 		}
 	})
 	if err == nil || n != 2 {
 		t.Fatal(n, err)
 	}
-	b.Ver(func() {
-		if b.Usuario != "u" || b.Contrasena != "p" || b.Temas[0] != "a/#" {
-			t.Errorf("%+v", b.Temas)
+	b.View(func() {
+		if b.User != "u" || b.Password != "p" || b.Topics[0] != "a/#" {
+			t.Errorf("%+v", b.Topics)
 		}
 	})
 }
 
-func TestRechazos(t *testing.T) {
-	for _, codigo := range []byte{4, 5} {
-		_, err := Conectar(context.Background(), Opciones{Dir: escuchar(t, &brokerfalso.Broker{Codigo: codigo}), Usuario: "u", Contrasena: "muy-secreta"})
-		if !errors.Is(err, ErrRechazado) || strings.Contains(err.Error(), "secreta") {
+func TestRejections(t *testing.T) {
+	for _, code := range []byte{4, 5} {
+		_, err := Connect(context.Background(), Options{Dir: listen(t, &fakebroker.Broker{Code: code}), User: "u", Password: "muy-secreta"})
+		if !errors.Is(err, ErrRejected) || strings.Contains(err.Error(), "secreta") {
 			t.Fatal(err)
 		}
 	}
-	c, err := Conectar(context.Background(), Opciones{Dir: escuchar(t, &brokerfalso.Broker{NegarTemas: true})})
+	c, err := Connect(context.Background(), Options{Dir: listen(t, &fakebroker.Broker{DenyTopics: true})})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Cerrar()
-	c.Suscribir("x")
-	if err := c.Leer(func(string, []byte) {}); !errors.Is(err, ErrRechazado) {
+	defer c.Close()
+	c.Subscribe("x")
+	if err := c.Read(func(string, []byte) {}); !errors.Is(err, ErrRejected) {
 		t.Fatal(err)
 	}
 }
 
-func FuzzPaquete(f *testing.F) {
+func FuzzPackage(f *testing.F) {
 	f.Add([]byte{0x30, 5, 0, 1, 'a', 'b', 'c'})
 	f.Add([]byte{0x30, 0xff, 0xff, 0xff, 0xff, 0x7f})
 	f.Add([]byte{0x90, 0})
@@ -84,8 +84,8 @@ func FuzzPaquete(f *testing.F) {
 		a, b := net.Pipe()
 		go func() { a.SetDeadline(time.Now().Add(time.Second)); a.Write(d); a.Close() }()
 		go io.Copy(io.Discard, a)
-		c := nuevaPara(b)
-		_ = c.Leer(func(string, []byte) {})
-		c.Cerrar()
+		c := newFor(b)
+		_ = c.Read(func(string, []byte) {})
+		c.Close()
 	})
 }

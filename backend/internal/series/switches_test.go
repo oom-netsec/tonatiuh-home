@@ -4,60 +4,60 @@ import (
 	"slices"
 	"testing"
 
-	"tonatiuh/backend/internal/lectura"
+	"tonatiuh/backend/internal/reading"
 )
 
-// Lo de otro switch se guarda con su clave («<clave> <puerto>») y sus métricas son sw-<clave>.…; lo del principal, igual que siempre.
-func TestMetricasDeOtroSwitch(t *testing.T) {
-	for clave, unidad := range map[string]string{"sw-sotano.cpu": "%", "sw-sotano.temperatura": "°C", "sw-sotano.poe_w": "W", "sw-sotano.Gi0/9.poe_uso_w": "W",
-		"sw-sotano.Gi0/9.entrada": "bit/s", "sw-sotano.Te1/1/1.descartes": "paquetes/h", "sw.Gi0/9.poe_uso_w": "W", "sw.Gi0/9.entrada": "bit/s"} {
-		if u, ok := Unidad(clave); !ok || u != unidad {
-			t.Error(clave, u, ok)
+// What belongs to another switch is saved with its key («<key> <port>») and its metrics are sw-<key>.…; the main one's, as always.
+func TestMetricsOfOtherSwitch(t *testing.T) {
+	for keyName, unit := range map[string]string{"sw-sotano.cpu": "%", "sw-sotano.temperature": "°C", "sw-sotano.poe_w": "W", "sw-sotano.Gi0/9.poe_used_w": "W",
+		"sw-sotano.Gi0/9.in": "bit/s", "sw-sotano.Te1/1/1.discards": "packets/h", "sw.Gi0/9.poe_used_w": "W", "sw.Gi0/9.in": "bit/s"} {
+		if u, ok := Unit(keyName); !ok || u != unit {
+			t.Error(keyName, u, ok)
 		}
 	}
-	for _, clave := range []string{"sw-ewc.cpu", "sw-switch.cpu", "sw-Sotano.cpu", "sw-sotano.Gi0/9.otra", "sw-sotano.Gi 0/9.entrada"} {
-		if _, ok := Unidad(clave); ok {
-			t.Error("no existe:", clave)
+	for _, keyName := range []string{"sw-ewc.cpu", "sw-switch.cpu", "sw-Sotano.cpu", "sw-sotano.Gi0/9.otra", "sw-sotano.Gi 0/9.in"} {
+		if _, ok := Unit(keyName); ok {
+			t.Error("doesn't exist:", keyName)
 		}
 	}
-	if p, sentido, ok := PuertoDeTasa("sw-sotano.Gi0/9.entrada"); !ok || p != "sotano Gi0/9" || sentido != "entrada" {
-		t.Error(p, sentido, ok)
+	if p, direction, ok := RatePort("sw-sotano.Gi0/9.in"); !ok || p != "sotano Gi0/9" || direction != "in" {
+		t.Error(p, direction, ok)
 	}
-	s, _, _ := nueva(t)
+	s, _, _ := newOne(t)
 	no := func(string) bool { return false }
-	s.Switch(t0, []lectura.Puerto{{Puerto: "Gi0/9", Estado: "arriba"}}, "", no)
-	s.Switch(t0, []lectura.Puerto{{Puerto: lectura.PuertoInterno("sotano", "Gi0/9"), Estado: "arriba"}}, "", no)
-	c := s.Claves()
-	for _, k := range []string{"sw.Gi0/9.entrada", "sw-sotano.Gi0/9.entrada", "sw-sotano.Gi0/9.descartes"} {
+	s.Switch(t0, []reading.Port{{Port: "Gi0/9", State: "up"}}, "", no)
+	s.Switch(t0, []reading.Port{{Port: reading.InternalPort("sotano", "Gi0/9"), State: "up"}}, "", no)
+	c := s.Keys()
+	for _, k := range []string{"sw.Gi0/9.in", "sw-sotano.Gi0/9.in", "sw-sotano.Gi0/9.discards"} {
 		if !slices.Contains(c, k) {
 			t.Error(k, c)
 		}
 	}
-	if err := s.Metricas(t0, map[string]float64{"sw-sotano.cpu": 7, "sw-sotano.Gi0/9.poe_uso_w": 3}); err != nil {
+	if err := s.Metrics(t0, map[string]float64{"sw-sotano.cpu": 7, "sw-sotano.Gi0/9.poe_used_w": 3}); err != nil {
 		t.Error(err)
 	}
 }
 
-// Dos switches, un AP en troncal y el enlace entre ellos: un puerto con vecino CDP/LLDP no ubica MACs, como siempre. Lo de detrás del
-// enlace sale en el puerto de orilla del otro switch; los clientes del AP, solo por el Wi-Fi (aquí no hay lectura del Wi-Fi: no salen).
-func TestDosSwitchesUnAPEnTroncalYElEnlace(t *testing.T) {
+// Two switches, an AP on a trunk and the link between them: a port with a CDP/LLDP neighbor doesn't locate MACs, as always. What is behind
+// the link shows up on the other switch's edge port; the AP's clients, only over the Wi-Fi (there's no Wi-Fi reading here: they don't show up).
+func TestTwoSwitchesAApInTrunkAndLink(t *testing.T) {
 	no := func(string) bool { return false }
-	s, _, _ := nueva(t)
-	s.Nombrar(func(c string) string { return map[string]string{"sotano": "Sótano"}[c] })
-	pc, cliente := "00:00:5e:00:53:01", "00:00:5e:00:53:02"
-	s.Switch(t0, []lectura.Puerto{
-		{Puerto: "Gi0/24", Estado: "arriba", Troncal: true, Vecino: &lectura.VecinoCDP{Nombre: "sotano"}, MACs: []lectura.MACPuerto{{MAC: pc}, {MAC: cliente}}},
-		{Puerto: "Gi0/5", Estado: "arriba", Troncal: true, Vecino: &lectura.VecinoCDP{Nombre: "AP Norte"}, MACs: []lectura.MACPuerto{{MAC: cliente}}},
+	s, _, _ := newOne(t)
+	s.Name(func(c string) string { return map[string]string{"sotano": "Sótano"}[c] })
+	pc, client := "00:00:5e:00:53:01", "00:00:5e:00:53:02"
+	s.Switch(t0, []reading.Port{
+		{Port: "Gi0/24", State: "up", Trunk: true, Neighbor: &reading.CDPNeighbor{Name: "sotano"}, MACs: []reading.MACPort{{MAC: pc}, {MAC: client}}},
+		{Port: "Gi0/5", State: "up", Trunk: true, Neighbor: &reading.CDPNeighbor{Name: "AP Norte"}, MACs: []reading.MACPort{{MAC: client}}},
 	}, "", no)
-	s.Switch(t0, []lectura.Puerto{
-		{Puerto: lectura.PuertoInterno("sotano", "Gi0/1"), Estado: "arriba", Troncal: true, Vecino: &lectura.VecinoCDP{Nombre: "switch"}, MACs: []lectura.MACPuerto{{MAC: cliente}}},
-		{Puerto: lectura.PuertoInterno("sotano", "Gi0/9"), Estado: "arriba", MACs: []lectura.MACPuerto{{MAC: pc}}},
+	s.Switch(t0, []reading.Port{
+		{Port: reading.InternalPort("sotano", "Gi0/1"), State: "up", Trunk: true, Neighbor: &reading.CDPNeighbor{Name: "switch"}, MACs: []reading.MACPort{{MAC: client}}},
+		{Port: reading.InternalPort("sotano", "Gi0/9"), State: "up", MACs: []reading.MACPort{{MAC: pc}}},
 	}, "", no)
-	v := s.Vistos()
-	if v[pc].Donde != "Sótano Gi0/9" {
+	v := s.SeenAll()
+	if v[pc].Where != "Sótano Gi0/9" {
 		t.Error(v[pc])
 	}
-	if _, hay := v[cliente]; hay {
-		t.Error("el cliente del AP no se ubica por cable:", v[cliente])
+	if _, there := v[client]; there {
+		t.Error("the AP's client isn't located by cable:", v[client])
 	}
 }

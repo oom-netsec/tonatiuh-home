@@ -1,0 +1,1 @@
+{"aps": [{"ap": "Norte", "location": {"floor": "pb", "x": 120, "y": 340, "angle": null, "label": null}, "p0": -40, "n": 3, "source": "own"}], "rings": [{"mac": "00:00:5e:00:53:01", "device": "0197a000-0000-7000-8000-000000000001", "ap": "Norte", "dCm": 350, "dMinCm": 250, "dMaxCm": 450, "realCm": 340}]}

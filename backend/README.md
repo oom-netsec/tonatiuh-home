@@ -1,97 +1,118 @@
 # Backend
 
-Un módulo Go, tres binarios. Antes de usar `go`: `source ../release/entorno.sh`.
+One Go module, four binaries. Before using `go`: `source ../release/entorno.sh`.
 
-| Binario | Una tarea | Secretos que ve |
+| Binary | One job | Secrets it sees |
 |---|---|---|
-| `nucleo` | API, sesiones, inventario, historial, bitácora, SSE. Único que escribe las bases | llaves de socket, ninguna credencial de equipos |
-| `recolector` | Leer equipos; un módulo por fuente, aislado | solo lectura; contraseñas de cámaras |
-| `ejecutor` | Cambiar el switch: lista cerrada, PIN, relectura | escritura SNMPv3 limitada, hash del PIN |
+| `core` | API, sessions, inventory, history, audit log, SSE. The only one that writes the databases | socket keys, no device credentials |
+| `collector` | Reads devices; one module per source, isolated | read-only; camera passwords |
+| `executor` | Changes the switch: closed list, PIN, read-back | limited SNMPv3 write, the PIN's hash |
+| `discovery` | Listens for WS-Discovery on the LAN and answers the collector | none |
 
 ```
-navegador ─TLS─▶ Caddy ─▶ nucleo ◀─ lotes ── recolector      (sockets Unix, peticiones firmadas con HMAC)
-                             └──── órdenes ─▶ ejecutor ─SNMPv3─▶ switch
+browser ─TLS─▶ Caddy ─▶ core ◀─ batches ── collector      (Unix sockets, HMAC-signed requests)
+                          └──── orders ─▶ executor ─SNMPv3─▶ switch
 ```
 
-| Carpeta | Qué es |
+| Folder | What it is |
 |---|---|
-| `internal/api` | Generado de `contrato/openapi.yaml` (`./generar.sh`; `--comprobar` en CI) |
-| `internal/servidor` | La puerta (Host, origen, límite, sesión, rol, PIN, forma: todo sacado del contrato) y los manejadores |
-| `internal/{sesiones,bitacora,inventario,series,respaldos,informes,wifi,vivo,eventos,acciones}` | Un dominio cada uno |
-| `internal/{recolector,modulos}` | Motor de lectura y sus módulos |
-| `internal/ejecutor` | Acciones, PIN, protegidos, TFTP de un uso |
-| `internal/{base,migraciones,firma,registro,fallo,arranque,snmp,mqtt,syslogred}` | Cimientos |
-| `internal/paridad` | Corre la app anterior (Python) sobre los mismos datos y compara, en las pruebas |
+| `internal/api` | Generated from `contract/openapi.yaml` (`./generate.sh`; `--check` in CI) |
+| `internal/server` | The gateway (Host, origin, limit, session, role, PIN, shape: all taken from the contract) and the handlers |
+| `internal/{sessions,auditlog,inventory,series,backups,reports,wifi,live,events,actions}` | One domain each |
+| `internal/{collector,modules}` | The reading engine and its modules |
+| `internal/executor` | Actions, PIN, protected ports, one-shot TFTP |
+| `internal/{db,migrations,signing,logging,fault,bootstrap,snmp,mqtt,syslogd}` | Foundations |
+| `internal/compat`, `internal/upgrade` | Reading what 0.3 wrote in Spanish; the 0.3 → 0.4 update of an installed root |
 
-## Probar
+## Testing
 
 ```bash
 go test -race ./...
 ```
 
-`internal/integracion` compila y arranca los tres binarios contra equipos simulados (1 min).
+`internal/integration` builds and starts the binaries against simulated devices (1 min). `./green.sh` runs everything CI runs, offline.
 
-## Configurar
+## Configuring
 
-JSON sin campos de más (un error de dedo detiene el arranque). Llaves y secretos en archivos 600. Los ejemplos usan direcciones de documentación.
+JSON with no extra fields (a typo stops the start). Keys and secrets in 600 files. The examples use documentation addresses.
 
-`nucleo.json`
+`core.json`
 ```json
-{"escucha": "127.0.0.1:8080", "hosts": ["tonatiuh.local", "192.0.2.61"], "puertas": ["127.0.0.1/32"], "zona": "Etc/GMT+6",
- "datos": "/datos", "syslog": "/var/log/red", "oui": "/usr/share/ieee-data/oui.txt", "ancla": "/ancla/bitacora.json", "interno": "/run/tonatiuh/nucleo.sock",
- "recolector": {"socket": "/run/tonatiuh/recolector.sock", "llave": "/secretos/llave-recolector"},
- "ejecutor": {"socket": "/run/tonatiuh/ejecutor.sock", "llave": "/secretos/llave-ejecutor"}}
+{"listen": "127.0.0.1:8080", "hosts": ["tonatiuh.local", "192.0.2.61"], "trustedProxies": ["127.0.0.1/32"], "timezone": "Etc/GMT+6",
+ "data": "/data", "syslog": "/var/log/net", "oui": "/usr/share/ieee-data/oui.txt", "anchor": "/anchor/auditlog.json", "internal": "/run/tonatiuh/core.sock",
+ "collector": {"socket": "/run/tonatiuh/collector.sock", "key": "/secrets/collector-key"},
+ "executor": {"socket": "/run/tonatiuh/executor.sock", "key": "/secrets/executor-key"}}
 ```
-`avisos` (opcional; si falta, `/avisos`): carpeta de solo lectura con `copias.json`, `filtro.json` y `mqtt.json`, lo que release deja dicho para Salud. También `disponible.json`, la versión que `desplegar.sh` dejó lista en la laptop (Ajustes → Acerca); si falta o no tiene la forma, no hay `disponible`.
+`notices` (optional; if missing, `/notices`): a read-only folder with `archives.json`, `filter.json` and `mqtt.json`, what Release leaves for
+Health. Also `available.json`, the version that `deploy` left ready on the laptop (Settings → About); if it is missing or malformed, there is no
+`available`.
 
-Importar guarda lo que había antes de cada importación en `datos/importaciones/antes-<momento>.json` (600; se quedan los 10 últimos). Importar uno de ellos lo deja como estaba.
+Importing keeps what was there before each import in `data/imports/before-<moment>.json` (600; the last 10 stay). Importing one of them puts
+things back as they were. Exports are format 2 (English names); format 1 files (0.3) are still imported until 1.0.
 
-`agentes` (opcional): `{"carpeta": "/agentes"}`, de lectura y escritura (en el host, 700 y del usuario del núcleo). Ahí el núcleo deja
-`agentes.json`, `{"cambiado": "<RFC3339>", "agentes": [{"usuario": "agente-<12 hex>", "hash": "$7$10000$<sal>$<hash>"}]}` (PBKDF2-SHA512, el formato de
-mosquitto), escrito de golpe (temporal y `rename`); nunca la contraseña, que se ve una sola vez al dar de alta o rotar. El host rehace con él el
-passwd y la ACL del broker: cada `agente-*` solo escribe en `tonatiuh/agente/<usuario>/estado` y solo entra por 8883 (TLS con certificado de la CA de
-la casa). Una alta solo recarga el broker (SIGHUP), sin cortar a nadie. **Rotar o revocar reinicia el broker: corta unos segundos todo lo de MQTT**
-(una PC por MQTT, la impresora 3D, los agentes), porque un usuario conectado sigue dentro hasta que se reinicia. El recolector deja de tomar lo de un
-revocado en el acto, sin esperar al broker. El host acusa en
-`aplicado.json` (`{"cambiado": "<el de agentes.json>", "aplicado": "<RFC3339>"}`, solo lo escribe él): hasta que su `cambiado` sea el último escrito,
-la credencial está «pendiente en el broker». Retirar o borrar un equipo revoca su agente. Sin carpeta, dar de alta contesta 503. El recolector lee a los agentes con el bloque `computadora`
-(mismo broker y `MQTT_*`); la ACL solo le abre `tonatiuh/agente/#` al usuario `recolector`, que la instalación deja dado de alta: `MQTT_USUARIO`
-tiene que ser ese.
+`agents` (optional): `{"folder": "/agents"}`, read and write (on the host, 700 and owned by the core's user). There the core leaves
+`agents.json`, `{"changed": "<RFC3339>", "agents": [{"user": "agente-<hex>", "hash": "$7$10000$<salt>$<hash>"}]}` (PBKDF2-SHA512, mosquitto's
+format), written whole (temporary file and `rename`); never the password, which is shown only once when enrolling or rotating. From it the host
+rebuilds the broker's passwd and ACL: each `agente-*` user writes only on `tonatiuh/agent/<user>/state` (protocol v2) and, until 1.0, on
+`tonatiuh/agente/<user>/estado` (v1, agents installed before 0.4), and only comes in through 8883 (TLS with a certificate from the house CA).
+Enrolling only reloads the broker (SIGHUP), without cutting anyone off. **Rotating or revoking restarts the broker: it cuts everything on MQTT for a
+few seconds** (a PC on MQTT, the 3D printer, the agents), because a connected user stays in until it restarts. The collector stops taking a revoked
+agent's messages at once, without waiting for the broker. The host acknowledges in `applied.json` (`{"changed": "<agents.json's>", "applied":
+"<RFC3339>"}`, only it writes it): until its `changed` is the last one written, the credential is «pending in the broker». Retiring or deleting a
+device revokes its agent. Without the folder, enrolling answers 503. The collector reads the agents with the `computer` block (same broker and
+`MQTT_*`); the ACL opens `tonatiuh/agent/#` and `tonatiuh/agente/#` only to the `collector` user, which the installation creates: `MQTT_USER`
+must be that one.
 
-`recolector.json` (un bloque ausente apaga su módulo)
+`collector.json` (a missing block turns its module off)
 ```json
-{"socket": "/run/tonatiuh/recolector.sock", "llave": "/secretos/llave-recolector", "nucleo": "/run/tonatiuh/nucleo.sock", "secretos": "/secretos/recolector.env",
- "sombra": true, "almacen": "/almacen/camaras", "switch": {"host": "192.0.2.2"}, "ewc": {"url": "https://192.0.2.3/restconf/data/", "huella": "SHA-256 del certificado"},
- "modem": "192.0.2.1", "sondas": true, "internet": true, "velocidad": {"url": "https://speed.cloudflare.com"}, "upnp": {"descripcion": "http://192.0.2.1:52869/gatedesc.xml"},
- "computadora": {"broker": "127.0.0.1:1883", "tema": "pc/estado", "mac": "00:00:5e:00:53:69"},
- "impresora": {"ip": "192.0.2.76", "url": "http://192.0.2.76:631/ipp/print"}, "github": {"url": "https://api.github.com", "repos": ["org/repo"]},
- "pi": {"raiz": "/host", "disco": "/host"}, "go2rtc": "unix:/run/video/go2rtc.sock", "fuentesCamaras": {"<id del equipo>": "rtsp://127.0.0.1:8554/tapo_sala"}, "bambu": {"servidor": "us.mqtt.bambulab.com:8883"}, "syslog": {"escucha": ":514", "carpeta": "/var/log/red"}}
+{"socket": "/run/tonatiuh/collector.sock", "key": "/secrets/collector-key", "core": "/run/tonatiuh/core.sock", "secrets": "/secrets/collector.env",
+ "shadow": true, "store": "/store/cameras", "switch": {"host": "192.0.2.2"}, "ewc": {"url": "https://192.0.2.3/restconf/data/", "fingerprint": "SHA-256 of the certificate"},
+ "modem": "192.0.2.1", "probes": true, "internet": true, "speed": {"url": "https://speed.cloudflare.com"}, "upnp": {"description": "http://192.0.2.1:52869/gatedesc.xml"},
+ "computer": {"broker": "127.0.0.1:1883", "topic": "pc/state", "mac": "00:00:5e:00:53:69"},
+ "printer": {"ip": "192.0.2.76", "url": "http://192.0.2.76:631/ipp/print"}, "github": {"url": "https://api.github.com", "repos": ["org/repo"]},
+ "pi": {"root": "/host", "disk": "/host"}, "go2rtc": "unix:/run/video/go2rtc.sock", "cameraSources": {"<device id>": "rtsp://127.0.0.1:8554/tapo_living"}, "bambu": {"server": "us.mqtt.bambulab.com:8883"}, "syslog": {"listen": ":514", "folder": "/var/log/net"}}
 ```
-`upnp.descripcion` (opcional): la dirección del módem; si falta o falla se pregunta por SSDP, que detrás de un NAT no contesta. Solo se sigue si es de `modem`, por `http` y en red privada.
+`upnp.description` (optional): the modem's address; if it is missing or fails, SSDP is asked, which does not answer behind a NAT. It is only
+followed if it belongs to `modem`, over `http` and on a private network.
 
-`recolector.env`: `SW_USUARIO SW_AUTH SW_PRIV EWC_USUARIO EWC_CONTRASENA MQTT_USUARIO MQTT_CONTRASENA GITHUB_TOKEN`; con `bambu`, además `BAMBU_UID` (solo números), `BAMBU_SERIE` y `BAMBU_TOKEN`. El `client_id` de la nube se crea solo en `almacen/bambu-cliente` (en el ejecutor, junto al diario). Con `bambu` sin esos secretos el servicio no arranca
+`collector.env`: `SW_USER SW_AUTH SW_PRIV EWC_USER EWC_PASSWORD MQTT_USER MQTT_PASSWORD GITHUB_TOKEN`; with `bambu`, also `BAMBU_UID` (digits
+only), `BAMBU_SERIAL` and `BAMBU_TOKEN`. The cloud's `client_id` is created on its own in `store/bambu-client` (in the executor, next to the
+journal). With `bambu` and without those secrets the service does not start.
 
-`pi`: además de `/proc` y `/sys` bajo `raiz`, lee `voltaje/voltaje.json` si existe (bajo voltaje y freno desde el arranque, dicho por el servidor).
+`pi`: besides `/proc` and `/sys` under `root`, it reads `voltage/voltage.json` if it exists (undervoltage and throttling since boot, as the server
+says).
 
-`ejecutor.json`
+`executor.json`
 ```json
-{"socket": "/run/tonatiuh/ejecutor.sock", "llave": "/secretos/llave-ejecutor", "secretos": "/secretos/ejecutor.env", "pin": "/secretos/pin.env",
- "protegidos": "/etc/tonatiuh/protegidos.json", "diario": "/datos/acciones.jsonl", "switch": "192.0.2.2", "tftp": "0.0.0.0:69",
+{"socket": "/run/tonatiuh/executor.sock", "key": "/secrets/executor-key", "secrets": "/secrets/executor.env", "pin": "/secrets/pin.env",
+ "protected": "/etc/tonatiuh/protected.json", "journal": "/data/actions.jsonl", "switch": "192.0.2.2", "tftp": "0.0.0.0:69",
  "lan": ["192.0.2.0/24"], "vpn": ["198.51.100.0/24"]}
 ```
-`TFTP_PUBLICADO=si` (variable de entorno del ejecutor): el puerto 69 de la casa llega a este receptor. Solo hace falta si `tftp` no es el 69; sin ella no se le pide la configuración al switch y Salud lo dice.
+`TFTP_PUBLISHED=yes` (the executor's environment variable): the house's port 69 reaches this receiver. It is only needed if `tftp` is not 69;
+without it the switch is not asked for its configuration and Health says so.
 
-`ejecutor.env`: `SW_RW_USUARIO SW_RW_AUTH SW_RW_PRIV`. `pin.env` es el de hoy, sin cambios. Opcional, para la luz de la impresora 3D: `"bambu": {"servidor": "us.mqtt.bambulab.com:8883"}` y los mismos `BAMBU_*` en `ejecutor.env`.
+`executor.env`: `SW_RW_USER SW_RW_AUTH SW_RW_PRIV`. `pin.env` is unchanged. Optional, for the 3D printer's light: `"bambu": {"server":
+"us.mqtt.bambulab.com:8883"}` and the same `BAMBU_*` in `executor.env`.
 
-Primera vez: `nucleo -importar inventario.yaml -casa casa.yaml -protegidos protegidos.json`, `nucleo -historial anterior.db` y `nucleo -historial-ha home-assistant_v2.db` (copias, opcionales; si se cortan, se repiten), `nucleo -crear-admin <usuario>` (pide la contraseña), `ejecutor -nuevo-pin <ruta>` si no hay PIN.
+First time: `core -import inventario.yaml -home casa.yaml -protected protected.json`, `core -import-history previous.db` and
+`core -import-ha-history home-assistant_v2.db` (copies, optional; if they are cut short, they are repeated), `core -create-admin <user>` (asks
+for the password), `executor -new-pin <path>` if there is no PIN.
 
-Para los contenedores: el ejecutor necesita `CAP_NET_BIND_SERVICE` (puerto 69, solo mientras copia); el recolector, `net.ipv4.ping_group_range` con su grupo
-para los pings sin privilegios, y la IP real de quien manda syslog (red del host o reenvío que la conserve). Los tres comparten solo `/run/tonatiuh`.
+Updating an install from 0.3.x: `core -upgrade <root>` (with the services stopped, after `tonatiuh update`'s own backup) renames the host
+folders and files, and rewrites the configuration, settings, secrets' names, the store and the journal to 0.4's English names, all or
+nothing. The databases are migrated when the core opens them (operations 0007, series 0004), each with a copy first.
 
-Bitácora: cada renglón se ancla en un archivo aparte (`ancla`) al confirmarse. Después de **restaurar una copia** (trae un ancla más vieja que
-su base): `nucleo -reanclar "motivo"`, que solo acepta una cadena entera que contenga lo anclado. En otra máquina:
-`nucleo -verificar-exportada bitacora.ndjson -visto punta.json` con lo que da «exportar»; recuerda la última punta vista y delata cortes.
+For the containers: the executor needs `CAP_NET_BIND_SERVICE` (port 69, only while copying); the collector, `net.ipv4.ping_group_range` with its
+group for unprivileged pings, and the real IP of whoever sends syslog (host network, or forwarding that keeps it). The three share only
+`/run/tonatiuh`.
 
-Reloj: recién instalada, apagada más de 48 h o tras un salto de la hora no se poda nada hasta verla avanzar un día (`reloj.json` en `datos` y en `almacen`). Se resuelve sola; reiniciar no la regresa, un hueco de más de 8 h sí.
+Audit log: every line is anchored in a separate file (`anchor`) when it is committed. After **restoring an archive** (it brings an anchor older
+than its database): `core -reanchor "reason"`, which only accepts a whole chain that contains what was anchored. On another machine:
+`core -verify-exported auditlog.ndjson -seen tip.json` with what «export» gives; it remembers the last tip seen and reveals cuts. Entries written
+by 0.3 keep their Spanish «what» on disk (the chain covers it); the API reads them in English.
 
-La puerta pregunta por cada video a `GET /interno/video` (Caddy `forward_auth`, con `X-Forwarded-Uri` y la cookie); la ruta `/interno` no se publica.
+Clock: freshly installed, off for more than 48 h or after a jump in the time, nothing is pruned until it is seen moving forward for a day
+(`clock.json` in `data` and in `store`). It resolves itself; restarting does not bring it back, a gap of more than 8 h does.
+
+The edge asks about every video at `GET /internal/video` (Caddy `forward_auth`, with `X-Forwarded-Uri` and the cookie); the `/internal` route is not
+published.

@@ -1,0 +1,1 @@
+{"read": "2026-11-29T18:00:00Z", "neighbors": [{"mac": "00:00:5e:00:53:07", "ssid": "OtraRed", "rssi": -70, "ap": "Norte", "band": "2.4 GHz", "channel": 6, "own": null}], "channels": [{"band": "2.4 GHz", "channel": 6, "networks": 10, "strongest": -50}], "suggestions": [{"ap": "Norte", "channel": 6, "suggested": 11, "load": {"6": 120}}]}

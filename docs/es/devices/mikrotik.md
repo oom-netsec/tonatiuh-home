@@ -18,8 +18,8 @@ RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector **mi
    /user add name=tonatiuh-ro group=tonatiuh-read address=192.0.2.10/32 password="<una contraseña larga y aleatoria>"
    ```
 
-   La política `read` deja ver la configuración y el estado, pero no cambiarlos. `address` deja entrar al usuario solo desde la dirección de Tonatiuh (todavía sin confirmar).
-2. Activa el servicio www-ssl. Necesita un certificado; si el router no tiene, basta uno autofirmado (todavía sin confirmar):
+   La política `read` deja ver la configuración y el estado, pero no cambiarlos. `address` deja entrar al usuario solo desde la dirección de Tonatiuh (según la documentación de MikroTik para RouterOS 7.26).
+2. Activa el servicio www-ssl. Necesita un certificado; si el router no tiene, basta uno firmado por una autoridad de certificación que crees en el mismo router, como abajo (según la documentación de MikroTik para RouterOS 7.26):
 
    ```text
    /certificate add name=tonatiuh-ca common-name=tonatiuh-ca key-usage=key-cert-sign,crl-sign

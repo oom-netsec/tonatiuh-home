@@ -13,7 +13,7 @@ Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C9200, C9300, IE). Los lee e
 
 ### Crea el usuario de solo lectura
 
-1. Crea un usuario SNMPv3 con authPriv y una vista de solo lectura. Desde el modo de configuración del switch, con Tonatiuh en 192.0.2.10 como ejemplo (todavía sin confirmar):
+1. Crea un usuario SNMPv3 con authPriv y una vista de solo lectura. Desde el modo de configuración del switch, con Tonatiuh en 192.0.2.10 como ejemplo (según la documentación de Cisco para IOS XE 17.15.x en Catalyst 9300 para el grupo y el usuario, y la guía de configuración SNMP de IOS XE de Cisco para la vista):
 
    ```text
    ip access-list standard TONATIUH-SNMP
@@ -51,9 +51,9 @@ Switches Cisco Small Business y CBS (SG, CBS). Los lee el conector genérico **s
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la mayoría de los modelos la página web tiene un menú **SNMP**: crea una vista que incluya todo, un grupo con esa vista solo como **Read** (sin Write ni Notify) y nivel de seguridad **Authentication and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo (ruta de menú todavía sin confirmar en un firmware concreto). Si SNMP está apagado, enciéndelo en los ajustes de servicios (muchas veces **Security → TCP/UDP Services**) (ruta de menú todavía sin confirmar en un firmware concreto).
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la página web: crea una vista que incluya todo en **SNMP → Views**, un grupo en **SNMP → Groups** con esa vista solo como **Read** (sin Write ni Notify) y nivel de seguridad **Authentication and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo en **SNMP → Users** (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021). SNMP viene apagado de fábrica: enciende **SNMP Service** en **Security → TCP/UDP Services** (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021).
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
-3. Permítelo solo desde la dirección de Tonatiuh (la lista de acceso de administración, o el equipo permitido de la comunidad o del usuario, según el modelo) (todavía sin confirmar).
+3. Permítelo solo desde la dirección de Tonatiuh. Para v3, usa un perfil de acceso en **Security → Mgmt Access Method → Access Profiles** con una regla en **Profile Rules** que permita SNMP desde la dirección de Tonatiuh; un perfil activo descarta todo lo que no coincide, así que agrega antes una regla para el acceso web de tu propia computadora. Para una comunidad v2c, pon su **SNMP Management Station** en **User Defined** con la dirección de Tonatiuh (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021).
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
@@ -81,14 +81,16 @@ El controlador inalámbrico embebido Catalyst 9800 (C9800, EWC, puntos de acceso
 
 ### Crea el usuario de solo lectura
 
-1. Crea un usuario de solo lectura (privilegio 1) para RESTCONF (todavía sin confirmar):
+1. Crea un usuario de solo lectura (privilegio 1) para RESTCONF y dale al privilegio 1 las reglas de lectura de NACM (según la documentación de Cisco para la guía de programabilidad del Catalyst 9800, 17.5 y posteriores, y la guía de programabilidad de IOS XE 26.x). La última línea se ejecuta desde el modo EXEC privilegiado, no desde el modo de configuración:
 
    ```text
    username tonatiuh-ro privilege 1 secret <una contraseña larga y aleatoria>
+   ip http secure-server
    restconf
+   request platform software yang-management nacm populate-read-rules privilege 1
    ```
 
-   Nunca subas este usuario a privilegio 15. Algunas versiones de IOS XE solo dejan usar RESTCONF con privilegio 15, salvo que NACM le dé lectura a un usuario menor; si «Probar» dice que el acceso fue rechazado, dale a `tonatiuh-ro` una regla de lectura de NACM (todavía sin confirmar).
+   Nunca subas este usuario a privilegio 15. RESTCONF sigue a NACM, y sin reglas de NACM solo el privilegio 15 puede leer algo; las reglas de lectura le dan al privilegio 1 acceso de solo lectura (get, get-config, get-schema) con los secretos ocultos. Cisco documenta este usuario de solo lectura desde la versión 17.5 (según la documentación de Cisco para la guía de programabilidad del Catalyst 9800, 17.5 y posteriores). Antes de 17.5, la guía de Cisco dice que NETCONF necesitaba privilegio 15, así que un usuario de solo lectura puede no funcionar en versiones anteriores (todavía sin confirmar para RESTCONF).
 2. Copia la huella del certificado del controlador (SHA-256). Tu navegador la muestra en los detalles del certificado de la página del controlador o, desde una computadora en la misma red:
 
    ```bash

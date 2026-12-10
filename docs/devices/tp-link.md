@@ -39,9 +39,9 @@ JetStream and Omada switches used standalone (T…G, TL-SG2, TL-SG3, TL-SX, SG2,
 
 ### Create the read-only user
 
-1. Turn on SNMP v3 with a read-only user (authPriv). On most models it is under **SNMP** in the web page (often in **Maintenance**): turn SNMP on, create a view that includes everything, a group with that view as **Read** only and security level **Auth and Privacy**, then a user `tonatiuh-ro` in that group (menu path not yet confirmed against a specific firmware).
+1. Turn on SNMP v3 with a read-only user (authPriv). In the web page, turn SNMP on and create a view that includes everything (**SNMP View Config**) in **MAINTENANCE → SNMP → Global Config**; then a group in **MAINTENANCE → SNMP → SNMP v3 → SNMP Group** with that view as **Read View**, no Write View and security level **AuthPriv**; then a user `tonatiuh-ro` in that group in **SNMP v3 → SNMP User** (per TP-Link docs for the «Configuring SNMP & RMON» guide, T1500G to T2600G models). That guide lists only DES for privacy, while Tonatiuh speaks AES 128: if your switch offers no AES, v3 with privacy will not work with Tonatiuh, so use step 2.
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
-3. Allow it only from Tonatiuh's address (the switch's access control or management access list) (menu path not yet confirmed against a specific firmware).
+3. Allow it only from Tonatiuh's address: in **SECURITY → Access Security → Access Control**, choose **IP-based** and add Tonatiuh's address with mask 255.255.255.255 and access interface **SNMP** (per TP-Link docs for the «Configuring Access Security» guide, T1500G to T2600G models). Only the addresses you add can then reach the switch, so also add your own computer for **HTTP**/**HTTPS** before turning it on.
 4. In «Add device», fill in its address and the read-only user, then press «Test».
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.
@@ -68,8 +68,8 @@ The Omada controller: the software controller, an OC hardware controller or a ga
 
 ### Create the read-only access
 
-1. In the controller, create an OpenAPI application with client credentials and the Viewer role. In the controller's global settings, look for **Platform Integration → Open API** and add an application: mode **Client**, role **Viewer**, and only the sites you want Tonatiuh to read (menu path not yet confirmed against a specific firmware).
-2. Write down the **Client ID**, the **Client Secret** and the controller's **Omada ID** (shown on the same page) (menu path not yet confirmed against a specific firmware). Keep the secret like a password.
+1. In the controller, create an Open API credential with client credentials and the Viewer role. In **Global View**, go to **Settings → Platform Integration → Open API** and click **Add New Credential**: mode **Client**, role **Viewer**, and in **Site Privileges** only the sites you want Tonatiuh to read (per TP-Link docs for Omada Controller 6.4 and later).
+2. Write down the **Client Secret** right away: it is shown once, in the pop-up after the credential is created, and cannot be seen again. Then click **View** under **Action** for the credential to see the **Client ID** and the controller's **Omada ID** (per TP-Link docs for Omada Controller 6.4 and later). Keep the secret like a password.
 3. In «Add device», fill in its address and the read-only user, then press «Test». Over https, «Test» shows the certificate fingerprint it saw so you can pin it.
 
 ### What you will see

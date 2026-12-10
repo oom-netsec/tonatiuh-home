@@ -13,8 +13,8 @@ Routers AVM FRITZ!Box, leídos por TR-064 con el conector **tr064**.
 
 ### Crea el usuario de solo lectura
 
-1. Activa «Permitir acceso para aplicaciones» (TR-064). En la página de la FRITZ!Box está en los ajustes de red de la red doméstica (**Red doméstica → Red → Configuración de red**, con la vista avanzada encendida) (ruta de menú todavía sin confirmar en un firmware concreto).
-2. Crea un usuario de FRITZ!Box sin permisos de ajustes (todavía sin confirmar). En **Sistema → Usuarios de FRITZ!Box**, agrega un usuario `tonatiuh-ro` con `<una contraseña larga y aleatoria>`, deja sin marcar **Configuración de FRITZ!Box** y no le des acceso desde internet (ruta de menú todavía sin confirmar en un firmware concreto).
+1. Activa «Permitir siempre a las aplicaciones» (TR-064). En la página de la FRITZ!Box, ve a **Red local → Red → Configuración de red**, haz clic en **Cambiar la configuración avanzada de red**, marca **Permitir siempre a las aplicaciones** en la sección **Compartir red local** y pulsa **Aplicar** (según la documentación de AVM para FRITZ!OS 8.51 en la FRITZ!Box 7590).
+2. Crea un usuario de FRITZ!Box sin permisos de ajustes (todavía sin confirmar). En **Sistema → Usuarios de FRITZ!Box**, agrega un usuario `tonatiuh-ro` con `<una contraseña larga y aleatoria>`, deja sin marcar **Configuración de FRITZ!Box** y deja apagada **También se permite el acceso desde Internet** (según la documentación de AVM para FRITZ!OS 8.51 en la FRITZ!Box 7590).
 3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 ### Lo que verás

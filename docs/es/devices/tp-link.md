@@ -41,9 +41,9 @@ Switches JetStream y Omada usados solos (T…G, TL-SG2, TL-SG3, TL-SX, SG2, SG3)
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la mayoría de los modelos está en **SNMP** dentro de la página web (muchas veces en **Maintenance**): enciende SNMP, crea una vista que incluya todo, un grupo con esa vista solo como **Read** y nivel de seguridad **Auth and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo (ruta de menú todavía sin confirmar en un firmware concreto).
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la página web, enciende SNMP y crea una vista que incluya todo (**SNMP View Config**) en **MAINTENANCE → SNMP → Global Config**; luego un grupo en **MAINTENANCE → SNMP → SNMP v3 → SNMP Group** con esa vista como **Read View**, sin Write View y nivel de seguridad **AuthPriv**; y luego un usuario `tonatiuh-ro` en ese grupo en **SNMP v3 → SNMP User** (según la documentación de TP-Link para la guía «Configuring SNMP & RMON», modelos T1500G a T2600G). Esa guía solo trae DES para la privacidad, y Tonatiuh habla AES 128: si tu switch no ofrece AES, v3 con privacidad no funcionará con Tonatiuh, así que usa el paso 2.
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
-3. Permítelo solo desde la dirección de Tonatiuh (el control de acceso o la lista de acceso de administración del switch) (ruta de menú todavía sin confirmar en un firmware concreto).
+3. Permítelo solo desde la dirección de Tonatiuh: en **SECURITY → Access Security → Access Control**, elige **IP-based** y agrega la dirección de Tonatiuh con máscara 255.255.255.255 e interfaz de acceso **SNMP** (según la documentación de TP-Link para la guía «Configuring Access Security», modelos T1500G a T2600G). Después solo las direcciones que agregues llegan al switch, así que agrega también tu propia computadora para **HTTP**/**HTTPS** antes de encenderlo.
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
@@ -71,8 +71,8 @@ El controlador Omada: el controlador de software, un controlador de hardware OC 
 
 ### Crea el acceso de solo lectura
 
-1. En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer. En los ajustes globales del controlador busca **Platform Integration → Open API** y agrega una aplicación: modo **Client**, rol **Viewer** y solo los sitios que quieres que Tonatiuh lea (ruta de menú todavía sin confirmar en un firmware concreto).
-2. Anota el **Client ID**, el **Client Secret** y el **Omada ID** del controlador (aparece en la misma página) (ruta de menú todavía sin confirmar en un firmware concreto). Guarda el secreto como una contraseña.
+1. En el controlador, crea una credencial de la Open API con credenciales de cliente y el rol Viewer. En **Global View**, ve a **Settings → Platform Integration → Open API** y haz clic en **Add New Credential**: modo **Client**, rol **Viewer** y, en **Site Privileges**, solo los sitios que quieres que Tonatiuh lea (según la documentación de TP-Link para Omada Controller 6.4 y posteriores).
+2. Anota el **Client Secret** enseguida: se muestra una sola vez, en la ventana que aparece al crear la credencial, y no se puede volver a ver. Luego haz clic en **View** bajo **Action** de la credencial para ver el **Client ID** y el **Omada ID** del controlador (según la documentación de TP-Link para Omada Controller 6.4 y posteriores). Guarda el secreto como una contraseña.
 3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». Por https, «Probar» muestra la huella del certificado que vio para que la fijes.
 
 ### Lo que verás

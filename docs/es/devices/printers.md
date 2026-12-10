@@ -7,7 +7,7 @@ Tonatiuh muestra el estado de tus impresoras en su ficha. Nunca lee los trabajos
 <a id="ipp"></a>
 ## IPP
 
-Casi cualquier impresora de red habla **IPP** (Internet Printing Protocol, RFC 8011) (todavía sin confirmar). Tonatiuh la lee con el conector **ipp**, a lo más cada 5 minutos.
+Casi cualquier impresora de red habla **IPP** (Internet Printing Protocol, RFC 8011) (según la documentación de la PWG para IPP/2.0: casi todas las impresoras que se venden hoy lo soportan). Tonatiuh la lee con el conector **ipp**, a lo más cada 5 minutos.
 
 **Verificado:** en el equipo, una impresora de red, con Tonatiuh 0.2.
 

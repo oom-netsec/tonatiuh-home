@@ -29,12 +29,12 @@ Routers running OpenWrt. They are read by the **openwrt** connector over ubus, t
    ```
 
    It has only a `read` section: no `write`, and no access to `uci`, so the user cannot read or change the configuration files. Signing in (`session login`) needs no entry: rpcd allows it for everyone.
-2. Create the user and tie it to that ACL. `uhttpd -m` turns the password into the hash rpcd stores (not yet confirmed):
+2. Create the user and tie it to that ACL. rpcd stores the password as an MD5-crypt hash: make it on any computer with OpenSSL, `openssl passwd -1 '<a long random password>'`, and paste the result (starting with `$1$`) below; this is how the lab set it up:
 
    ```sh
    uci add rpcd login
    uci set rpcd.@login[-1].username='tonatiuh-ro'
-   uci set rpcd.@login[-1].password="$(uhttpd -m '<a long random password>')"
+   uci set rpcd.@login[-1].password='<the $1$… hash>'
    uci add_list rpcd.@login[-1].read='tonatiuh-ro'
    uci commit rpcd
    /etc/init.d/rpcd restart
@@ -67,7 +67,7 @@ GL.iNet routers (GL-…) run OpenWrt inside. They are read by the same **openwrt
 
 ### Create the read-only user
 
-1. Turn on the advanced OpenWrt settings (LuCI) and follow the OpenWrt steps. In GL.iNet's admin page, the advanced settings (usually under **System**) install or open LuCI (menu path not yet confirmed against a specific firmware); then follow [the OpenWrt steps](#openwrt) above over SSH.
+1. Turn on the advanced OpenWrt settings (LuCI) and follow the OpenWrt steps. In GL.iNet's admin page, go to **SYSTEM → Advanced Settings** and click **Go To LuCI** (per GL.iNet docs for firmware 4.x); then follow [the OpenWrt steps](#openwrt) above over SSH.
 2. In «Add device», pick the GL.iNet entry, fill in the router's address, the read-only user and its password, then press «Test».
 
 ### What you see

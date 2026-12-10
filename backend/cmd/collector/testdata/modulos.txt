@@ -19,4 +19,5 @@ openwrt read every=1m0s live=30s limit=20s maxWait=0s delay=0s readingKb=512 min
 mikrotik read every=1m0s live=30s limit=20s maxWait=0s delay=0s readingKb=512 min=30s
 opnsense read every=1m0s live=30s limit=20s maxWait=0s delay=0s readingKb=512 min=30s
 unifi read every=1m0s live=30s limit=20s maxWait=0s delay=0s readingKb=1024 min=30s
+omada read every=1m0s live=30s limit=20s maxWait=0s delay=0s readingKb=1024 min=30s
 observed read every=1m0s live=0s limit=10s maxWait=0s delay=0s readingKb=512 min=1m0s

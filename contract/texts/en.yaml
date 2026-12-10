@@ -814,6 +814,13 @@ connector.field.unifi_fingerprint: "SHA-256 fingerprint of the controller certif
 connector.field.unifi_site: "Site name; empty, default"
 connector.secret.unifi_user: "Local admin with the View Only role"
 connector.secret.unifi_password: "Password of that admin"
+connector.unknowns.omada.0: "The Viewer role keeps one write: «statics», its own statistics view"
+connector.unknowns.omada.1: "Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)"
+connector.field.omada_url: "Omada controller address, for example https://192.0.2.5:8043"
+connector.field.omada_fingerprint: "SHA-256 fingerprint of the controller certificate"
+connector.field.omada_id: "Controller ID (omadacId, in its Open API page)"
+connector.secret.omada_client_id: "Client ID of the Open API application (Viewer role)"
+connector.secret.omada_client_secret: "Client secret of that application"
 
 # Supported devices (devices.yaml)
 device.cisco_ios.sees.0: "System: uptime, temperature and CPU"

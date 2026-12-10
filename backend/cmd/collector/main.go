@@ -35,6 +35,7 @@ import (
 	"tonatiuh/backend/internal/modules/home"
 	"tonatiuh/backend/internal/modules/mikrotik"
 	netmod "tonatiuh/backend/internal/modules/net"
+	"tonatiuh/backend/internal/modules/omada"
 	"tonatiuh/backend/internal/modules/openwrt"
 	"tonatiuh/backend/internal/modules/opnsense"
 	"tonatiuh/backend/internal/modules/snmpswitch"
@@ -89,6 +90,11 @@ type config struct {
 		Fingerprint string `json:"fingerprint,omitempty"`
 		Site        string `json:"site,omitempty"`
 	} `json:"unifi"` // UNIFI_USER, UNIFI_PASSWORD
+	Omada *struct {
+		URL         string `json:"url"`
+		Fingerprint string `json:"fingerprint,omitempty"`
+		ID          string `json:"id,omitempty"`
+	} `json:"omada"` // OMADA_CLIENT_ID, OMADA_CLIENT_SECRET
 	EWC *struct {
 		URL         string `json:"url"`
 		Fingerprint string `json:"fingerprint"`
@@ -252,7 +258,7 @@ type builder struct {
 var share = map[string]string{"dahua": "tapo", "onvif": "tapo", "rtsp": "tapo"}
 
 // order in which they are built (the usual one: parity compares it); they are the ones in connectors.yaml.
-var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "openwrt", "mikrotik", "opnsense", "unifi", "discovery"}
+var order = []string{"cisco-ios", "cisco-ewc", "probes", "internet", "speedtest", "upnp", "pc", "agent", "ipp", "host", "bambu", "tapo", "dahua", "onvif", "rtsp", "syslog", "tplink", "snmp", "openwrt", "mikrotik", "opnsense", "unifi", "omada", "discovery"}
 
 var factoryDefault = func(config) bool { return true } // 0.1: they run without a block
 
@@ -444,6 +450,13 @@ var builders = map[string]builder{
 			return nil, err
 		}
 		return []collector.Module{{Source: "unifi", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+	}},
+	"omada": {func(c config) bool { return c.Omada != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+		r, err := omada.New(c.Omada.URL, c.Omada.Fingerprint, c.Omada.ID, s["OMADA_CLIENT_ID"].Value(), s["OMADA_CLIENT_SECRET"].Value())
+		if err != nil {
+			return nil, err
+		}
+		return []collector.Module{{Source: "omada", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
 	}},
 	"dahua": {cameras, nil},
 	"onvif": {cameras, nil},

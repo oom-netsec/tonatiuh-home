@@ -242,6 +242,19 @@ connectors:
     unknowns:
     - Cloud-only setups (no local console)
     - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+  omada:
+    version: 0.1.0
+    sources: [omada]
+    discovers: [macs]
+    recognizes: [{brand: TP-Link, model: Omada controller over OpenAPI (client credentials), how: configuration}]
+    configuration:
+      collector: {omada.url: url, omada.fingerprint: 'fingerprint?', omada.id: text}
+    secrets:
+      collector: [OMADA_CLIENT_ID, OMADA_CLIENT_SECRET]
+    limit: {readingKb: 1024, minIntervalS: 30}
+    unknowns:
+    - 'The Viewer role keeps one write: «statics», its own statistics view'
+    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
   probes:
     version: 0.1.0
     sources: [probes]
@@ -326,19 +339,6 @@ connectors:
 #   _PRIV (v3, authPriv) or SNMP_<KEY>_COMMUNITY (v2c). v3 is the recommended one; a v2c device carries an unknown: its community
 #   travels in clear text
 upcoming:
-  omada:
-    version: 0.1.0
-    sources: [omada]
-    discovers: [macs]
-    recognizes: [{brand: TP-Link, model: Omada controller over OpenAPI (client credentials), how: configuration}]
-    configuration:
-      collector: {omada.url: url, omada.fingerprint: 'fingerprint?', omada.id: text}
-    secrets:
-      collector: [OMADA_CLIENT_ID, OMADA_CLIENT_SECRET]
-    limit: {readingKb: 1024, minIntervalS: 30}
-    unknowns:
-    - 'The Viewer role keeps one write: «statics», its own statistics view'
-    - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
   tr064:
     version: 0.1.0
     sources: [tr064]

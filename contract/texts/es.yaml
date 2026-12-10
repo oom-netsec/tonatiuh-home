@@ -814,6 +814,13 @@ connector.field.unifi_fingerprint: {data: {}, text: "Huella SHA-256 del certific
 connector.field.unifi_site: {data: {}, text: "Nombre del sitio; vacío, default"}
 connector.secret.unifi_user: {data: {}, text: "Administrador local con el rol View Only"}
 connector.secret.unifi_password: {data: {}, text: "Contraseña de ese administrador"}
+connector.unknowns.omada.0: {data: {}, text: "El rol Viewer conserva una escritura: «statics», su propia vista de estadísticas"}
+connector.unknowns.omada.1: {data: {}, text: "Las radios Wi-Fi y los equipos adoptados no se han verificado en el software del fabricante (el laboratorio no tiene qué adoptar)"}
+connector.field.omada_url: {data: {}, text: "Dirección del controlador Omada, por ejemplo https://192.0.2.5:8043"}
+connector.field.omada_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
+connector.field.omada_id: {data: {}, text: "ID del controlador (omadacId, en su página de Open API)"}
+connector.secret.omada_client_id: {data: {}, text: "Client ID de la aplicación de Open API (rol Viewer)"}
+connector.secret.omada_client_secret: {data: {}, text: "Client secret de esa aplicación"}
 
 # Equipos soportados (devices.yaml)
 device.cisco_ios.sees.0: {data: {}, text: "Sistema: tiempo encendido, temperatura y CPU"}

@@ -7500,6 +7500,28 @@ Port names, AP names and device ids inside a key are data and stay as they are (
 
 Test files are named after what they test (`respaldar_test.sh` → `backup_test.sh`, `copiar_test.sh` → `archive_test.sh`). Local shell functions and variables are not interfaces: no rows.
 
+### Host names the CLI writes (drafted by Release)
+
+| Spanish | English |
+|---|---|
+| `instalacion.json` (the install manifest) | `install.json` |
+| its keys `version`, `cosas`, `tipo`, `valor` | `version`, `items`, `type`, `value` |
+| its types `dir`, `archivo`, `paquete`, `arrastre`, `imagen`, `systemd`, `openrc`, `cortafuegos`, `limite`, `estado`, `grupo`, `politica`, `fin` (value `completa`) | `dir`, `file`, `package`, `dependency`, `image`, `systemd`, `openrc`, `firewall`, `limit`, `state`, `group`, `policy`, `done` (value `complete`) |
+| `config/{nucleo,recolector,ejecutor,descubridor}.json` | `config/{core,collector,executor,discovery}.json` (implied by the mount points; listed so it is explicit) |
+| `config/*.json.instalado`, `*.nuevo`, `*.anterior` | `*.installed`, `*.new`, `*.previous` |
+| `config/horneado.env` | `config/baked.env` |
+| `respaldos/` (root: `tonatiuh backup` output, not `data/backups`) | `backups/` |
+| `secretos/{nucleo,recolector,ejecutor,go2rtc,mosquitto}/` | `secrets/{core,collector,executor,go2rtc,mosquitto}/` |
+| `secretos/nucleo/llave-recolector`, `llave-ejecutor`; `secretos/{recolector,ejecutor}/llave-nucleo` | `secrets/core/collector-key`, `executor-key`; `secrets/{collector,executor}/core-key` |
+| `secretos/recolector/recolector.env`, `secretos/ejecutor/ejecutor.env` | `secrets/collector/collector.env`, `secrets/executor/executor.env` |
+| `secretos/ejecutor/protegidos.json` | `secrets/executor/protected.json` |
+| `secretos/go2rtc/camaras.yaml` | `secrets/go2rtc/cameras.yaml` |
+| iptables chain `TONATIUH-PRIVADAS` | `TONATIUH-PRIVATE` |
+| engine label `proyecto=tonatiuh-producto` (containers, networks, volumes) | `project=tonatiuh-product` |
+| SD card note `/boot/firmware/tonatiuh-primer-arranque.txt` | `/boot/firmware/tonatiuh-first-run.txt` |
+
+Split of `tonatiuh update`: the CLI's own files (the manifest, `baked.env`, the `.installed/.new/.previous` copies, the root `backups/`, the firewall chain, the engine label, the SD note) are renamed by Release; everything the services read or write (data, settings, store, secrets, config, agents) by `core -upgrade`.
+
 ### Corrections to rows above
 
 | Area | Spanish | Was | Now |

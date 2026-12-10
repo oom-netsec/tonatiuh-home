@@ -2,10 +2,13 @@
 # One cell of the matrix: a disposable VM of that distro (QEMU, isolated network: no home LAN; internet only through proxy.py),
 # with the simulated LAN inside (simulated-lan.sh). Smoke test: install, home page, claim with the code, «En tu red» with the
 # simulated devices, reboot and have everything come back, uninstall leaving nothing. Stops at the first failure and leaves the diagnostics.
+# With FROM=<older package>: install that one with data and an agent v1, update to this one, and check both survived (from-03.sh).
 # Usage: cell.sh <cell> <tonatiuh-<version>.tar.gz>     (the base image comes from fetch.sh)
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cell=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
+# FROM=<older package> (the update cell, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
+from=${FROM:-}; [ -z "$from" ] || [ -r "$from" ] || { echo "FROM: cannot read $from" >&2; exit 2; }; [ -z "$from" ] || from=$(readlink -f "$from")
 vm=$HOME/.cache/tonatiuh-producto/vm
 url=$(awk -v c="$cell" '$1 == c { print $2 }' "$here/cells.txt")
 [ -n "$url" ] || { echo "unknown cell: $cell" >&2; exit 2; }
@@ -98,6 +101,10 @@ ok "VM up, isolated, with the simulated LAN" "kernel $("${S[@]}" 'uname -r'); de
 scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$package" root@127.0.0.1:/root/ || fail "the package was not copied"
 "${S[@]}" "cd /root && tar xzf ${package##*/}" || fail "the package was not unpacked"
 pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')   # the FORWARD policy before the engine
+if [ -n "$from" ]; then
+# shellcheck source=from-03.sh
+source "$here/from-03.sh"
+else
 install() { "${S[@]}" "cd /root && env $proxy_env sh $v/install.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
 install; e=$? kernel=
 # Arch: if its -Syu brought a new kernel, the installer stops with 3 and asks to reboot and repeat the same command; that is what a user does
@@ -125,6 +132,7 @@ r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$token
 [ "$r" = 204 ] || fail "finishing the first run gave $r"
 [ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$password\"}")" = 200 ] || fail "could not log in with the new account"
 ok "first run" "code claimed, finish 204, session 200"
+fi
 
 seen() { api /network/observed | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
 until_s=$((SECONDS + 300))

@@ -6,7 +6,7 @@ mapfile -d '' scripts < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.gi
 "$(release/tools/fetch.sh shellcheck)" -S warning -x -P SCRIPTDIR "${scripts[@]}"; echo "  ✓ shellcheck (${#scripts[@]} scripts)"
 # install.sh and the CLI run in sh (Alpine has no bash)
 "$(release/tools/fetch.sh shellcheck)" -S warning -s sh release/install.sh release/tonatiuh release/images/mosquitto/watcher.sh; echo "  ✓ POSIX sh: install.sh, tonatiuh and the watcher"
-for g in "${scripts[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/) ]] || [ -x "$g" ] || { echo "  ✗ $g is not executable"; exit 1; }; done
+for g in "${scripts[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/|matrix/from-03.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g is not executable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ the guardian turns red on what it must"
 for r in 172.31.250 172.31.251; do NETWORK_BASE=$r python3 -I release/tests/policy.py >/dev/null; done; echo "  ✓ container policy"
 release/tests/watcher_test.sh >/dev/null; echo "  ✓ mosquitto watcher"
@@ -25,7 +25,7 @@ release/tests/all_test.sh >/dev/null; echo "  ✓ the CI requires the blacklist"
 release/matrix/fetch_test.sh >/dev/null; echo "  ✓ VM images: the pinned sum wins"
 release/tools/fetch_test.sh >/dev/null; echo "  ✓ cached tools: checked again on every use"
 release/matrix/no_ssh_test.sh >/dev/null; echo "  ✓ cells: a failed SSH never reads as «nothing left»; the Pi keeps its host key"
-release/matrix/matrix_test.sh >/dev/null; release/matrix/proxy_test.sh >/dev/null; echo "  ✓ matrix: fake cell and proxy"
+release/matrix/matrix_test.sh >/dev/null; release/matrix/proxy_test.sh >/dev/null; release/matrix/cell_from_test.sh >/dev/null; echo "  ✓ matrix: fake cell, proxy and the update cell's guard"
 release/lab/lab_test.sh >/dev/null; echo "  ✓ vendor lab: pins, signatures, targets and the SNMP seed (offline)"
 release/sd-image/sbom_test.sh >/dev/null; echo "  ✓ SBOM for the guardian: only without the zoneinfo catalog"
 release/sd-image/check_test.sh >/dev/null; echo "  ✓ checking the image: a guardian that runs and a sealed package"

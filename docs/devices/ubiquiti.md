@@ -12,7 +12,7 @@ UniFi Network, as the self-hosted application or on a console (Cloud Key, Dream 
 
 ### Create the read-only user
 
-1. Create a local user with the «View Only» role. In UniFi Network, in the admins and users settings, add an admin `tonatiuh-ro`, restrict it to **local access only** (not a Ubiquiti cloud account), give it the **View Only** role, and set `<a long random password>`.
+1. Create a local user with the «View Only» role. In UniFi Network, in the admins and users settings, add an admin `tonatiuh-ro`, restrict it to **local access only** (not a Ubiquiti cloud account), give it the **View Only** role, and set `<a long random password>` (menu path not yet confirmed against a specific firmware).
 2. If you run several sites, note the name of the site Tonatiuh should read.
 3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test». «Test» shows the certificate fingerprint it saw so you can pin it; without a pinned fingerprint nothing is read over https.
 
@@ -38,7 +38,7 @@ EdgeSwitch and other standalone Ubiquiti switches (ES-…, EdgeSwitch…, USW-�
 
 ### Create the read-only user
 
-1. Turn on SNMP v3 with a read-only user (authPriv). On an EdgeSwitch, the SNMP settings are in the web page or the CLI: create a user `tonatiuh-ro` with authentication SHA and encryption AES, in a group or view that can only read.
+1. Turn on SNMP v3 with a read-only user (authPriv). On an EdgeSwitch, the SNMP settings are in the web page or the CLI: create a user `tonatiuh-ro` with authentication SHA and encryption AES, in a group or view that can only read (menu path not yet confirmed against a specific firmware).
 2. Only if the switch has no v3: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
 3. Allow it only from Tonatiuh's address.
 4. In «Add device», fill in its address and the read-only user, then press «Test».

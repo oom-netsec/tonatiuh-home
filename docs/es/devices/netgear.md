@@ -13,9 +13,9 @@ Switches inteligentes y administrables (GS7…, GS3…, GS5…, GS1…T…, GC�
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). Los ajustes de SNMP suelen estar en **System → SNMP** en la página web. Elige autenticación SHA y privacidad AES si el switch las ofrece. En algunos modelos SNMPv3 va atado a una cuenta existente en vez de a un usuario aparte: entonces usa la cuenta de solo lectura (invitado) del switch si la tiene, nunca la de administrador.
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). Los ajustes de SNMP suelen estar en **System → SNMP** en la página web (ruta de menú todavía sin confirmar en un firmware concreto). Elige autenticación SHA y privacidad AES si el switch las ofrece. En algunos modelos SNMPv3 va atado a una cuenta existente en vez de a un usuario aparte: entonces usa la cuenta de solo lectura (invitado) del switch si la tiene, nunca la de administrador (todavía sin confirmar).
 2. Solo si el switch no tiene v3, o v3 solo funciona con la cuenta de administrador: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
-3. Permítelo solo desde la dirección de Tonatiuh (el equipo permitido de la comunidad o la lista de acceso de administración).
+3. Permítelo solo desde la dirección de Tonatiuh (el equipo permitido de la comunidad o la lista de acceso de administración) (ruta de menú todavía sin confirmar en un firmware concreto).
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.

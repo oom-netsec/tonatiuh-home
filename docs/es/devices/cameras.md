@@ -19,13 +19,13 @@ Hoy Tonatiuh elige el flujo de menor resolución de cada cámara (por ejemplo `s
 
 Cámaras TP-Link Tapo (modelos como Tapo C1xx, C2xx, C5xx). Tonatiuh las lee con el conector **tapo**, por RTSP.
 
-**Crea la cuenta de cámara.** Las Tapo tienen una cuenta aparte solo para su video; no es tu TP-Link ID.
+**Crea la cuenta de cámara.** Las Tapo tienen una cuenta aparte solo para su video; no es tu TP-Link ID (todavía sin confirmar).
 
-1. En la app Tapo, abre la cámara y entra a sus ajustes.
-2. En **Ajustes avanzados**, abre **Cuenta de cámara** y crea un usuario y una contraseña (`<una contraseña larga y aleatoria>`).
+1. En la app Tapo, abre la cámara y entra a sus ajustes (ruta de menú todavía sin confirmar en un firmware concreto).
+2. En **Ajustes avanzados**, abre **Cuenta de cámara** y crea un usuario y una contraseña (`<una contraseña larga y aleatoria>`) (ruta de menú todavía sin confirmar en un firmware concreto).
 3. En Tonatiuh, agrega la cámara con esa cuenta.
 
-Esta cuenta puede ver el video. Tapo no ofrece un nivel más bajo, y Tonatiuh solo la usa para mirar.
+Esta cuenta puede ver el video. Tapo no ofrece un nivel más bajo (todavía sin confirmar), y Tonatiuh solo la usa para mirar.
 
 | Lo que verás | Lo que no |
 |---|---|
@@ -39,9 +39,9 @@ DVR y NVR Dahua (modelos como DH-…, XVR…, NVR…, HCVR…). Tonatiuh los lee
 
 **Crea un usuario solo con vista en vivo.**
 
-1. En la página web del DVR (o en su pantalla), abre las cuentas de usuario.
+1. En la página web del DVR (o en su pantalla), abre las cuentas de usuario (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Crea un usuario, por ejemplo `tonatiuh-ro`, con una contraseña larga y aleatoria.
-3. Dale solo **vista en vivo** de los canales que quieras ver. Deja sin marcar reproducción, ajustes, PTZ y todo lo demás.
+3. Dale solo **vista en vivo** de los canales que quieras ver. Deja sin marcar reproducción, ajustes, PTZ y todo lo demás (ruta de menú todavía sin confirmar en un firmware concreto).
 4. En Tonatiuh, agrega el DVR con ese usuario.
 
 | Lo que verás | Lo que no |
@@ -55,9 +55,9 @@ Cámaras y NVR Hikvision (modelos DS-…). Tonatiuh las lee con el conector **on
 
 **Activa ONVIF y crea un usuario ONVIF.**
 
-1. En la página web de la cámara, busca los protocolos de integración (casi siempre en los ajustes avanzados de red).
+1. En la página web de la cámara, busca los protocolos de integración (casi siempre en los ajustes avanzados de red) (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Activa **ONVIF** (Open Network Video Interface).
-3. Agrega un usuario ONVIF, por ejemplo `tonatiuh-ro`, con el nivel **«Media user»**. Puede ver video, no cambiar ajustes.
+3. Agrega un usuario ONVIF, por ejemplo `tonatiuh-ro`, con el nivel **«Media user»**. Puede ver video, no cambiar ajustes (todavía sin confirmar).
 4. En Tonatiuh, agrega la cámara con ese usuario.
 
 | Lo que verás | Lo que no |
@@ -69,7 +69,7 @@ Cámaras y NVR Hikvision (modelos DS-…). Tonatiuh las lee con el conector **on
 
 Cualquier cámara con **ONVIF Profile S**. Tonatiuh la lee con el conector **onvif**. El descubrimiento encuentra solo las cámaras ONVIF de tu red (WS-Discovery, a lo más una pregunta por minuto) y solo las propone: nada se agrega hasta que tú lo agregas.
 
-**Crea un usuario ONVIF** con el nivel más bajo que muestre video (suele llamarse *user*, *viewer* o *media user*) y agrega la cámara en Tonatiuh con ese usuario.
+**Crea un usuario ONVIF** con el nivel más bajo que muestre video (suele llamarse *user*, *viewer* o *media user*) (todavía sin confirmar) y agrega la cámara en Tonatiuh con ese usuario.
 
 A una cámara ONVIF Tonatiuh solo le pide: su fecha y hora, su fabricante, modelo y versión, dónde está su servicio de medios, sus perfiles y la dirección de video de un perfil. Nunca toca PTZ, ajustes de imagen, grabaciones, eventos ni usuarios.
 

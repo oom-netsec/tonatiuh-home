@@ -12,9 +12,9 @@ Smart and managed switches (GS7…, GS3…, GS5…, GS1…T…, GC…, M4…, MS
 
 ### Create the read-only user
 
-1. Turn on SNMP v3 with a read-only user (authPriv). The SNMP settings are usually under **System → SNMP** in the web page. Pick authentication SHA and privacy AES if the switch offers them. On some models SNMPv3 is tied to an existing account instead of a separate user: then use the switch's read-only (guest) account if it has one, never the admin account.
+1. Turn on SNMP v3 with a read-only user (authPriv). The SNMP settings are usually under **System → SNMP** in the web page (menu path not yet confirmed against a specific firmware). Pick authentication SHA and privacy AES if the switch offers them. On some models SNMPv3 is tied to an existing account instead of a separate user: then use the switch's read-only (guest) account if it has one, never the admin account (not yet confirmed).
 2. Only if the switch has no v3, or v3 only works with the admin account: v2c with a read-only community (it travels in clear text). Use a long random community, never `public`.
-3. Allow it only from Tonatiuh's address (the community's allowed host or the management access list).
+3. Allow it only from Tonatiuh's address (the community's allowed host or the management access list) (menu path not yet confirmed against a specific firmware).
 4. In «Add device», fill in its address and the read-only user, then press «Test».
 
 Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the switch accepts; privacy is AES 128. Both passwords need at least 8 characters. Up to 8 SNMP switches can be added.

@@ -13,7 +13,7 @@ UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dr
 
 ### Crea el usuario de solo lectura
 
-1. Crea un usuario local con el rol «View Only». En UniFi Network, en los ajustes de administradores y usuarios, agrega un administrador `tonatiuh-ro`, limítalo a **acceso local** (no una cuenta de la nube de Ubiquiti), dale el rol **View Only** y ponle `<una contraseña larga y aleatoria>`.
+1. Crea un usuario local con el rol «View Only». En UniFi Network, en los ajustes de administradores y usuarios, agrega un administrador `tonatiuh-ro`, limítalo a **acceso local** (no una cuenta de la nube de Ubiquiti), dale el rol **View Only** y ponle `<una contraseña larga y aleatoria>` (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Si tienes varios sitios, anota el nombre del sitio que Tonatiuh debe leer.
 3. Cuando llegue el conector: en «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». «Probar» muestra la huella del certificado que vio para que la fijes; sin una huella fijada no se lee nada por https.
 
@@ -40,7 +40,7 @@ EdgeSwitch y otros switches Ubiquiti sueltos (ES-…, EdgeSwitch…, USW-…). L
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En un EdgeSwitch, los ajustes de SNMP están en la página web o en la CLI: crea un usuario `tonatiuh-ro` con autenticación SHA y cifrado AES, en un grupo o vista que solo pueda leer.
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En un EdgeSwitch, los ajustes de SNMP están en la página web o en la CLI: crea un usuario `tonatiuh-ro` con autenticación SHA y cifrado AES, en un grupo o vista que solo pueda leer (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
 3. Permítelo solo desde la dirección de Tonatiuh.
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».

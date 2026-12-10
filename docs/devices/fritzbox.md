@@ -12,8 +12,8 @@ AVM FRITZ!Box routers, read over TR-064 by the **tr064** connector.
 
 ### Create the read-only user
 
-1. Turn on «Allow access for applications» (TR-064). In the FRITZ!Box page it is in the home network's network settings (**Home Network → Network → Network Settings**, with the advanced view on).
-2. Create a FRITZ!Box user without settings rights. In **System → FRITZ!Box Users**, add a user `tonatiuh-ro` with `<a long random password>`, leave **FRITZ!Box Settings** unticked, and give it no access from the internet.
+1. Turn on «Allow access for applications» (TR-064). In the FRITZ!Box page it is in the home network's network settings (**Home Network → Network → Network Settings**, with the advanced view on) (menu path not yet confirmed against a specific firmware).
+2. Create a FRITZ!Box user without settings rights (not yet confirmed). In **System → FRITZ!Box Users**, add a user `tonatiuh-ro` with `<a long random password>`, leave **FRITZ!Box Settings** unticked, and give it no access from the internet (menu path not yet confirmed against a specific firmware).
 3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test».
 
 ### What you will see
@@ -34,7 +34,7 @@ Provider routers (from your internet company) that offer TR-064. They will be re
 
 ### Set it up
 
-1. Check in the router's page whether TR-064 can be turned on. It may be called TR-064, "access for applications" or "home network apps". If there is no such option, your provider has it off and Tonatiuh cannot read the router this way.
+1. Check in the router's page whether TR-064 can be turned on. It may be called TR-064, "access for applications" or "home network apps" (not yet confirmed). If there is no such option, your provider has it off and Tonatiuh cannot read the router this way (not yet confirmed).
 2. If the router lets you create users, create one without the right to change settings; otherwise the least-privilege option is the router's own password, used only to read.
 3. When the connector arrives: in «Add device», fill in its address and the read-only user, then press «Test».
 

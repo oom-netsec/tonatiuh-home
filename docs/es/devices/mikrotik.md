@@ -11,15 +11,15 @@ RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector **mi
 
 ### Crea el usuario de solo lectura
 
-1. Crea un grupo solo con read y rest-api, y un usuario en él. En una terminal del router (WinBox, WebFig o SSH), con Tonatiuh en 192.0.2.10 como ejemplo:
+1. Crea un grupo solo con read y rest-api, y un usuario en él (todavía sin confirmar). En una terminal del router (WinBox, WebFig o SSH), con Tonatiuh en 192.0.2.10 como ejemplo:
 
    ```text
    /user group add name=tonatiuh-read policy=read,rest-api
    /user add name=tonatiuh-ro group=tonatiuh-read address=192.0.2.10/32 password="<una contraseña larga y aleatoria>"
    ```
 
-   La política `read` deja ver la configuración y el estado, pero no cambiarlos. `address` deja entrar al usuario solo desde la dirección de Tonatiuh.
-2. Activa el servicio www-ssl. Necesita un certificado; si el router no tiene, basta uno autofirmado:
+   La política `read` deja ver la configuración y el estado, pero no cambiarlos. `address` deja entrar al usuario solo desde la dirección de Tonatiuh (todavía sin confirmar).
+2. Activa el servicio www-ssl. Necesita un certificado; si el router no tiene, basta uno autofirmado (todavía sin confirmar):
 
    ```text
    /certificate add name=tonatiuh-ca common-name=tonatiuh-ca key-usage=key-cert-sign,crl-sign
@@ -44,7 +44,7 @@ RouterOS 7: routers, CHR y switches CRS en modo router. Los lee el conector **mi
 
 ### Lo que encontró el laboratorio
 
-Con RouterOS 7.25.3 CHR (la imagen oficial de MikroTik) en una VM, un usuario en un grupo de solo lectura leyó `system/resource`, las interfaces y el arrendamiento DHCP de un cliente simulado por REST. Una escritura (agregar una dirección) fue rechazada con "not enough permissions", y una contraseña equivocada fue rechazada. El grupo del laboratorio tenía las políticas `read,api,rest-api`; el ajuste de arriba deja fuera `api`, que es la API binaria aparte, no REST. CHR no tiene radios Wi-Fi en una VM, así que no se pudieron mostrar clientes Wi-Fi ni de CAPsMAN.
+Con RouterOS 7.25.3 CHR (la imagen oficial de MikroTik) en una VM, un usuario en un grupo de solo lectura leyó `system/resource`, las interfaces y el arrendamiento DHCP de un cliente simulado por REST. Una escritura (agregar una dirección) fue rechazada con "not enough permissions", y una contraseña equivocada fue rechazada. El grupo del laboratorio tenía las políticas `read,api,rest-api`; el ajuste de arriba deja fuera `api`, que es la API binaria aparte, no REST (todavía sin confirmar). CHR no tiene radios Wi-Fi en una VM, así que no se pudieron mostrar clientes Wi-Fi ni de CAPsMAN.
 
 ## Reporta tu modelo
 

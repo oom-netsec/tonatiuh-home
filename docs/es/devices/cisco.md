@@ -13,7 +13,7 @@ Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C9200, C9300, IE). Los lee e
 
 ### Crea el usuario de solo lectura
 
-1. Crea un usuario SNMPv3 con authPriv y una vista de solo lectura. Desde el modo de configuración del switch, con Tonatiuh en 192.0.2.10 como ejemplo:
+1. Crea un usuario SNMPv3 con authPriv y una vista de solo lectura. Desde el modo de configuración del switch, con Tonatiuh en 192.0.2.10 como ejemplo (todavía sin confirmar):
 
    ```text
    ip access-list standard TONATIUH-SNMP
@@ -51,9 +51,9 @@ Switches Cisco Small Business y CBS (SG, CBS). Los lee el conector genérico **s
 
 ### Crea el usuario de solo lectura
 
-1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la mayoría de los modelos la página web tiene un menú **SNMP**: crea una vista que incluya todo, un grupo con esa vista solo como **Read** (sin Write ni Notify) y nivel de seguridad **Authentication and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo. Si SNMP está apagado, enciéndelo en los ajustes de servicios (muchas veces **Security → TCP/UDP Services**).
+1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la mayoría de los modelos la página web tiene un menú **SNMP**: crea una vista que incluya todo, un grupo con esa vista solo como **Read** (sin Write ni Notify) y nivel de seguridad **Authentication and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo (ruta de menú todavía sin confirmar en un firmware concreto). Si SNMP está apagado, enciéndelo en los ajustes de servicios (muchas veces **Security → TCP/UDP Services**) (ruta de menú todavía sin confirmar en un firmware concreto).
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
-3. Permítelo solo desde la dirección de Tonatiuh (la lista de acceso de administración, o el equipo permitido de la comunidad o del usuario, según el modelo).
+3. Permítelo solo desde la dirección de Tonatiuh (la lista de acceso de administración, o el equipo permitido de la comunidad o del usuario, según el modelo) (todavía sin confirmar).
 4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128. Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
@@ -81,14 +81,14 @@ El controlador inalámbrico embebido Catalyst 9800 (C9800, EWC, puntos de acceso
 
 ### Crea el usuario de solo lectura
 
-1. Crea un usuario de solo lectura (privilegio 1) para RESTCONF:
+1. Crea un usuario de solo lectura (privilegio 1) para RESTCONF (todavía sin confirmar):
 
    ```text
    username tonatiuh-ro privilege 1 secret <una contraseña larga y aleatoria>
    restconf
    ```
 
-   Nunca subas este usuario a privilegio 15. Algunas versiones de IOS XE solo dejan usar RESTCONF con privilegio 15, salvo que NACM le dé lectura a un usuario menor; si «Probar» dice que el acceso fue rechazado, dale a `tonatiuh-ro` una regla de lectura de NACM.
+   Nunca subas este usuario a privilegio 15. Algunas versiones de IOS XE solo dejan usar RESTCONF con privilegio 15, salvo que NACM le dé lectura a un usuario menor; si «Probar» dice que el acceso fue rechazado, dale a `tonatiuh-ro` una regla de lectura de NACM (todavía sin confirmar).
 2. Copia la huella del certificado del controlador (SHA-256). Tu navegador la muestra en los detalles del certificado de la página del controlador o, desde una computadora en la misma red:
 
    ```bash

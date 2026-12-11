@@ -30,7 +30,7 @@ ia_re+='|(assist[e]d|co-devel[o]ped|gener[a]ted)-by:.*(cl[a]ude|anthr[o]pic|gpt|
 ia_re+='|(writt[e]n|gener[a]ted|cr[e]ated|pr[o]duced) (by|with) (an? )?(a[i]|llm)\b'
 
 usage() { echo "usage: $0 [--blocklist <file>] (--tree <dir> | --range <a>..<b>)" >&2; exit 2; }
-blocklist='' tree='' range=''
+blocklist='' tree='' range='' kind=''   # kind: «» the blocklist forms of today, «-old» those before 0.4 (history before the baseline)
 while [ $# -gt 0 ]; do
   case $1 in
     --blocklist | --lista-negra) blocklist=${2:-}; shift 2 || usage ;;
@@ -74,14 +74,15 @@ if [ -n "$blocklist" ]; then
   grep -v '^[[:space:]]*\(#\|$\)' "$blocklist" | sed 's/[[:space:]]*$//' | python3 -I -c '
 import base64, re, sys, unicodedata
 out = sys.argv[1]
-terms = set()
+terms, old = set(), set()
 for t in sys.stdin.read().splitlines():
     # each term, also without accents (Pátzcuaro → Patzcuaro); case is folded by grep in a UTF-8 locale
     for v in {t, "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn")}:
+        old.add(v)
         # and across the separators . _ - and space, or without them: «Ana Sol» is also ana.sol, ana_sol, AnaSol (audit 0.4, R5)
         w = [x for x in re.split(r"[ ._-]+", v) if x]
         terms |= {v} | ({s.join(w) for s in ("", ".", "_", "-", " ")} if len(w) > 1 else set())
-b64, enc = set(), set()
+b64, enc, b64_old = set(), set(), set()
 for t in terms:
     for v in {t, t.lower(), t.upper(), t.lower().capitalize()}:   # as is, lower, UPPER and Capitalised
         # in text also reversed, in hex and percent-encoded (audit 0.4, R15); grep -i folds their case
@@ -95,7 +96,10 @@ for t in terms:
                 mid = b[0 if k == 0 else k + 1:(k + len(data)) // 3 * 4]
                 if len(mid) >= 8:
                     b64.add(mid)
-for name, items in (("terms", terms), ("base64", b64), ("encoded", enc)):
+                    if t in old and data == v.encode():
+                        b64_old.add(mid)
+# «-old»: the forms the history before the baseline was reviewed under (before 0.4): no R5 or R15 forms
+for name, items in (("terms", terms), ("base64", b64), ("encoded", enc), ("terms-old", old), ("base64-old", b64_old), ("encoded-old", set())):
     open(f"{out}/{name}", "w", encoding="utf-8").write("".join(sorted(x + "\n" for x in items)))' "$tmp"
 fi
 
@@ -114,7 +118,7 @@ check() {
     # Links: never out of the tree (absolute or climbing up), and their target through the blocklist (grep -r does not follow them)
     find . -type l -not -path './.git/*' "${nm[@]}" -printf '%P\t%l\n' | while IFS=$'\t' read -r f l; do
       case $l in /*) echo "$f:0:link" ;; *) case $(realpath -m --relative-base=. "$(dirname "$f")/$l") in /*) echo "$f:0:link" ;; esac ;; esac
-      [ -s "$tmp/terms" ] && printf '%s\n' "$l" | LC_ALL=C.UTF-8 grep -qiF -f "$tmp/terms" && echo "$f:0:blocklist"
+      [ -s "$tmp/terms$kind" ] && printf '%s\n' "$l" | LC_ALL=C.UTF-8 grep -qiF -f "$tmp/terms$kind" && echo "$f:0:blocklist"
     done
 
     # Private IPs (RFC1918, CGNAT, link-local) outside the allowed networks.
@@ -179,12 +183,12 @@ check() {
     done
 
     # Blocklist: in text regardless of case, in base64, in binaries and in file names.
-    if [ -s "$tmp/terms" ]; then
-      tr '\n' '\0' <"$tmp/text" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiF -f "$tmp/terms" | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist" }'
-      [ -s "$tmp/base64" ] && grep -rnIF "${excl[@]}" -f "$tmp/base64" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-base64" }'
-      LC_ALL=C.UTF-8 grep -rnIiF "${excl[@]}" -f "$tmp/encoded" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-encoded" }'
+    if [ -s "$tmp/terms$kind" ]; then
+      tr '\n' '\0' <"$tmp/text" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiF -f "$tmp/terms$kind" | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist" }'
+      [ -s "$tmp/base64$kind" ] && grep -rnIF "${excl[@]}" -f "$tmp/base64$kind" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-base64" }'
+      [ -s "$tmp/encoded$kind" ] && LC_ALL=C.UTF-8 grep -rnIiF "${excl[@]}" -f "$tmp/encoded$kind" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-encoded" }'
       # a term split across two lines (R15): the end of one line and the start of the next, accents and case folded
-      python3 -I -c '
+      [ -n "$kind" ] || python3 -I -c '
 import sys, unicodedata
 def plain(s): return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn").casefold()
 terms = [plain(t) for t in open(sys.argv[1], encoding="utf-8").read().splitlines() if t]
@@ -193,14 +197,14 @@ for f in open(sys.argv[2], encoding="utf-8", errors="surrogateescape").read().sp
     for i in range(len(ls) - 1):
         j = ls[i].rstrip().rstrip("-") + ls[i + 1].lstrip()
         if any(t in j and t not in ls[i] and t not in ls[i + 1] for t in terms):
-            print(f"{f}:{i + 1}:blocklist-split")' "$tmp/terms" "$tmp/text"
+            print(f"{f}:{i + 1}:blocklist-split")' "$tmp/terms$kind" "$tmp/text"
       # in binaries, TONATIUH_REPO_URL (the public repository's URL, which build.sh links in) is cut out first: that exact string, case
       # and all, may carry a term; nothing else may, and in text it is never allowed
       comm -23 "$tmp/all" "$tmp/text" | while IFS= read -r f; do
         if [ -n "${TONATIUH_REPO_URL:-}" ]; then python3 -I -c 'import os, sys; sys.stdout.buffer.write(open(sys.argv[1], "rb").read().replace(os.environb[b"TONATIUH_REPO_URL"], b""))' "$f"
-        else cat "$f"; fi | LC_ALL=C.UTF-8 grep -qaiF -f "$tmp/terms" && echo "$f:0:blocklist"
+        else cat "$f"; fi | LC_ALL=C.UTF-8 grep -qaiF -f "$tmp/terms$kind" && echo "$f:0:blocklist"
       done
-      LC_ALL=C.UTF-8 grep -iF -f "$tmp/terms" "$tmp/all" | sed 's/$/:0:blocklist-name/'
+      LC_ALL=C.UTF-8 grep -iF -f "$tmp/terms$kind" "$tmp/all" | sed 's/$/:0:blocklist-name/'
     fi
   ) | sed "s|^|$pre|" >>"$findings"
 }
@@ -248,6 +252,7 @@ else
     # the commit's own list, only the rules its parent already had (what a commit adds never covers that commit)
     : >"$tmp/p/own"; list_at "$c" >"$tmp/p/own" && lint_list "$tmp/p/own" "$short:$own"
     before=; [ -z "$baseline" ] || git merge-base --is-ancestor "$baseline" "$c" || before=1
+    kind=${before:+-old}   # the blocklist forms this commit is judged with
     if [ -n "$before" ]; then cat "$tmp/p/own" "$tmp/p/tip-whole" >"$tmp/p/$short"   # before the baseline: as in 0.3.1
     else { [ "$parents" -eq 0 ] || list_at "$c^1"; } | grep -Fxf - "$tmp/p/own" >"$tmp/p/$short"; cat "$tip" >>"$tmp/p/$short"; fi
     allowlist="$tmp/p/$short"
@@ -255,7 +260,7 @@ else
     # outside contributors keep their own identity; identity.py checks it (blocklist, assistant signatures, IPs, MACs).
     # Requiring the maintainer's identity is the job of the local hooks, for commits made on that machine.
     for id in "$an <$ae>" "$cn <$ce>"; do
-      [ "$id" = "$maintainer_name <$maintainer_email>" ] || printf '%s\t%s\n' "$short" "$id" >>"$tmp/identities"
+      [ "$id" = "$maintainer_name <$maintainer_email>" ] || printf '%s\t%s\n' "$short" "$id" >>"$tmp/identities$kind"
     done
     git log -1 --format=%B "$c" | grep -qiE "$ia_re" && echo "$short:0:ai" >>"$findings"
     if [ "$parents" -gt 1 ]; then against=("$c^1" "$c"); else against=(--root "$c"); fi
@@ -275,15 +280,21 @@ else
     check "$d" "$short:"
   done
   allowlist=$tip
-  [ -s "$tmp/identities" ] && python3 -I "$here/identity.py" "$( [ -s "$tmp/terms" ] && echo "$tmp/terms" || echo -)" \
-    "$(allowed network | paste -sd,)" "$(allowed mac | paste -sd,)" <"$tmp/identities" >>"$findings"
+  kind=
+  [ ! -s "$tmp/identities" ] || python3 -I "$here/identity.py" "$( [ -s "$tmp/terms" ] && echo "$tmp/terms" || echo -)" \
+    "$(allowed network | paste -sd,)" "$(allowed mac | paste -sd,)" <"$tmp/identities" >>"$findings" ||
+    echo "identity:0:identity-error" >>"$findings"   # a crash is a finding, never a pass
+  # before the baseline, the blocklist as whole words, as those identities were reviewed
+  [ ! -s "$tmp/identities-old" ] || python3 -I "$here/identity.py" "$( [ -s "$tmp/terms" ] && echo "$tmp/terms-old" || echo -)" \
+    "$(allowed network | paste -sd,)" "$(allowed mac | paste -sd,)" words <"$tmp/identities-old" >>"$findings" ||
+    echo "identity:0:identity-error" >>"$findings"   # a crash is a finding, never a pass
   # tags on these commits: author rule for annotated ones, and their name and message through every content rule
   git for-each-ref refs/tags --format='%(refname:short)%09%(objecttype)%09%(*objectname)%(objectname)' |
-    while IFS=$'\t' read -r tag kind obj; do
-      [ "$kind" = tag ] && obj=${obj:0:40}
+    while IFS=$'\t' read -r tag otype obj; do
+      [ "$otype" = tag ] && obj=${obj:0:40}
       grep -qx "${obj:0:40}" <<<"$commits" || continue
       dt="$tmp/e/$tag"; mkdir -p "$dt"
-      if [ "$kind" = tag ]; then
+      if [ "$otype" = tag ]; then
         IFS=$'\t' read -r tn te < <(git for-each-ref "refs/tags/$tag" --format=$'%(taggername)\t%(taggeremail:trim)')
         { [ "$tn" = "$maintainer_name" ] && [ "$te" = "$maintainer_email" ]; } || echo "tag:$tag:0:author" >>"$findings"
         git for-each-ref "refs/tags/$tag" --format='%(contents)' >"$dt/$tag"

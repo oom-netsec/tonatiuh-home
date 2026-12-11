@@ -18,7 +18,7 @@ grep -nE "compose .*(down|stop)" "$LOG" | head -1 | grep -q . && ok "it stops th
 rm -f "$STATE/up-fails" "$STATE/up-touches"; echo "before" >"$ROOT/data/operations.db"
 printf '#!/bin/bash\ncase "${*: -1}" in *.before-*) echo "cp: No space left on device" >&2; exit 1;; esac\nexec %s/cp "$@"\n' "$BASE" >"$FAKES/cp"; chmod +x "$FAKES/cp"
 : >"$LOG"; s=$(sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?; rm -f "$FAKES/cp"
-[ "$rc" != 0 ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && [ -z "$(ls -A "$ROOT/data" | grep '^\.before-')" ] &&
+[ "$rc" != 0 ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && ! compgen -G "$ROOT/data/.before-*" >/dev/null &&
   ok "a failed database save leaves no partial copy and changes nothing" || fail "db save ($rc): $(ls -A "$ROOT/data"); $s"
 [ "$(tail -1 "$LOG" | grep -c ' up ')" = 1 ] && grep -qiE "databases|bases de datos" <<<"$s" && ok "the old version is started again, and it says why" || fail "not restarted: $(tail -2 "$LOG"); $s"
 finish "update within 0.4"

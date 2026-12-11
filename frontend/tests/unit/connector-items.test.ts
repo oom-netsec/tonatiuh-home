@@ -34,3 +34,25 @@ describe('list elements', () => {
     expect(b.fields['snmp.devices']).toEqual([{ key: 'core-2', host: '192.0.2.5' }, { key: 'old', host: '192.0.2.6', version: 'v2c' }]);
   });
 });
+
+// Verification 0.4 VK8: the destination is judged per row (key + host + port + version; privacy is not a destination).
+describe('per-row destination', async () => {
+  const { rowKept, otherDestination } = await import('../../src/lib/devices/connectors');
+  const saved = [{ key: 'core-2', host: '192.0.2.5' }, { key: 'old', host: '192.0.2.6', port: 1161, version: 'v2c' }];
+  it('a row with the same key, host, port and version keeps its saved secrets', () => {
+    expect(rowKept(SNMP, { key: 'core-2', host: '192.0.2.5' }, saved)).toBe(true);
+    expect(rowKept(SNMP, { key: 'core-2', host: '192.0.2.5', version: 'v3', privacy: 'des' }, saved)).toBe(true); // v3 is the default; privacy does not count
+    expect(rowKept(SNMP, { key: 'old', host: '192.0.2.6', port: '1161', version: 'v2c' }, saved)).toBe(true);
+  });
+  it('a new key, or one that now points elsewhere, asks for its secrets', () => {
+    expect(rowKept(SNMP, { key: 'new', host: '192.0.2.7' }, saved)).toBe(false);
+    expect(rowKept(SNMP, { key: 'core-2', host: '192.0.2.9' }, saved)).toBe(false);
+    expect(rowKept(SNMP, { key: 'old', host: '192.0.2.6', port: '161', version: 'v2c' }, saved)).toBe(false);
+    expect(rowKept(SNMP, { key: 'old', host: '192.0.2.6', port: '1161' }, saved)).toBe(false); // v2c → v3
+    expect(rowKept(SNMP, { key: 'core-2', host: '192.0.2.5' }, undefined)).toBe(false);
+  });
+  it('a list with items is not a whole-block destination any more: adding a switch leaves the fixed secrets alone', () => {
+    const t = { fields: [{ name: 'snmp.devices', label: '', type: 'list', optional: false, items: SNMP }] } as never;
+    expect(otherDestination(t, { 'snmp.devices': rowsValue(SNMP, [...saved.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, String(v)]))), { key: 'new', host: '192.0.2.7' }]) }, { 'snmp.devices': saved })).toBe(false);
+  });
+});

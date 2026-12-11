@@ -376,7 +376,10 @@ export function create() {
     setConnectorBlock: ({ p, b, sess }) => {
       const t = blockChecks(p.connector, b), before = blocks.get(t.id), now = new Date().toISOString();
       const perItem = Object.keys(b.secrets ?? {}).filter((n) => /^(SNMP|SW)_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$/.test(n) && !t.secrets.some((x) => x.name === n)); // like SecretHas: each element's
-      const secrets = Object.fromEntries([...t.secrets.map((x) => x.name), ...perItem, ...Object.keys(before?.secrets ?? {})].map((n) => [n, b.secrets && n in b.secrets ? b.secrets[n] !== null : !!before?.secrets[n]]));
+      // Like the core (verification 0.4 VK3): a row that is gone takes its secrets with it.
+      const rowKeys = new Set(t.fields.filter((c) => c.items).flatMap((c) => (Array.isArray(b.fields[c.name]) ? b.fields[c.name] : []).map((r) => String(r.key).toUpperCase().replaceAll('-', '_'))));
+      const live = (n) => !/^(SNMP|SW)_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$/.test(n) || t.secrets.some((x) => x.name === n) || [...rowKeys].some((k) => new RegExp(`^(SNMP|SW)_${k}_(USER|AUTH|PRIV|COMMUNITY)$`).test(n));
+      const secrets = Object.fromEntries([...t.secrets.map((x) => x.name), ...perItem, ...Object.keys(before?.secrets ?? {})].filter(live).map((n) => [n, b.secrets && n in b.secrets ? b.secrets[n] !== null : !!before?.secrets[n]]));
       const x = { id: t.id, fields: b.fields, secrets, changed: now, who: sess.user ?? 'admin', reload: { state: 'pending', changed: now, armed: before?.reload.armed ?? null, error: null } };
       blocks.set(t.id, x);
       setTimeout(() => { if (blocks.get(t.id) === x) x.reload = { ...x.reload, state: 'up_to_date', armed: new Date().toISOString() }; }, 300).unref();

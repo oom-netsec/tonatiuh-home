@@ -57,7 +57,7 @@ const DESTINATION = new Set(['ip', 'url', 'address', 'list']);
 export function otherDestination(t: Pick<E['ConnectorType'], 'fields'>, values: Record<string, Value | undefined>, saved: Record<string, unknown> | undefined): boolean {
   if (!saved) return false;
   const now = buildBlock({ fields: t.fields, secrets: [] }, values, {}).fields;
-  return t.fields.some((c) => DESTINATION.has(c.type) && JSON.stringify(now[c.name] ?? null) !== JSON.stringify(saved[c.name] ?? null));
+  return t.fields.some((c) => DESTINATION.has(c.type) && !c.items && JSON.stringify(now[c.name] ?? null) !== JSON.stringify(saved[c.name] ?? null)); // a list with items is judged per row (rowKept)
 }
 
 // A list field's elements (audit 0.4 K1): each row is asked field by field, and its secrets are named with its key.
@@ -90,4 +90,13 @@ export function itemFaults(it: Items, rows: Row[]): [number, string, Failure][] 
     }
   });
   return out;
+}
+
+/** Like the core (verification 0.4 VK8): a row whose key still has the same host, port and version as saved keeps its saved secrets;
+ * a new key, or one that points elsewhere, has to bring them. Privacy is not a destination. */
+export function rowKept(it: Items, row: Row, saved: unknown): boolean {
+  if (!Array.isArray(saved)) return false;
+  const def = (n: string) => it.fields.find((f) => f.name === n)?.default ?? '';
+  const was = saved.find((s) => object(s) && (s as Row).key === row.key?.trim()) as Record<string, unknown> | undefined;
+  return !!was && ['host', 'port', 'version'].every((n) => String(was[n] ?? def(n)).trim() === String(row[n] ?? '').trim() || (!row[n]?.trim() && String(was[n] ?? def(n)) === def(n)));
 }

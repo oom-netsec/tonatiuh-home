@@ -48,9 +48,28 @@ test('switches SNMP: uno v3 y uno v2c, cada uno con sus secretos; lo guardado vu
   await expect(sw(page, 1).getByText('Puesto')).toHaveCount(3);
   await expect(sw(page, 2).getByText('Puesto')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Guardar' })).toBeEnabled();
-  // Removing a switch is a change of destination: the other one's secrets are asked again, as with any connector.
+  // Per row (verification 0.4 VK8): removing one switch leaves the other's saved secrets alone; a new one asks only for its own.
   await sw(page, 2).getByRole('button', { name: 'Quitar este switch' }).click();
   await expect(sw(page, 2)).toHaveCount(0);
+  await expect(sw(page, 1).getByText('Puesto')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Agregar un switch' }).click();
+  await sw(page, 2).getByLabel(/^Clave: minúsculas/).fill('rack');
+  await sw(page, 2).getByLabel('IP del switch').fill('192.0.2.8');
+  await expect(sw(page, 1).getByText('Puesto')).toHaveCount(3);
+  await expect(sw(page, 2).getByLabel('Usuario SNMPv3 de solo lectura')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar' })).toBeDisabled(); // rack's secrets are missing
+  // And a key that now points elsewhere asks for its own again.
+  await sw(page, 1).getByLabel('IP del switch').fill('192.0.2.9');
+  await expect(sw(page, 1).getByText('Puesto')).toHaveCount(0);
   await expect(sw(page, 1).getByLabel('Usuario SNMPv3 de solo lectura')).toBeVisible();
+  await sw(page, 1).getByLabel('IP del switch').fill('192.0.2.5');
+  await expect(sw(page, 1).getByText('Puesto')).toHaveCount(3);
+  // Saving without the removed one: its secrets go (VK3), the kept one's stay.
+  await sw(page, 2).getByRole('button', { name: 'Quitar este switch' }).click();
+  const again = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/connectors/snmp/block'));
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  expect((await again).postDataJSON().secrets).toEqual({});
+  const saved = await page.evaluate(async () => (await (await fetch('/api/v1/connectors/blocks')).json()).find((b: { id: string }) => b.id === 'snmp').secrets);
+  expect(saved).toEqual({ SNMP_CORE_2_USER: true, SNMP_CORE_2_AUTH: true, SNMP_CORE_2_PRIV: true });
   expect(complaints).toEqual([]);
 });

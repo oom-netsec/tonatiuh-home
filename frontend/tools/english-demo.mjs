@@ -11,7 +11,7 @@ const NAMES = Object.entries({
   'Recámara 2': 'Bedroom 2', 'Baño': 'Bathroom', 'Pasillo': 'Hallway', 'Terraza': 'Terrace', 'llega de la planta baja': 'to the ground floor', 'de la recámara 2': 'en-suite', 'compartido': 'shared',
   'Fabricante Ejemplo': 'Example Corp', 'Norte Electrónica': 'North Electronics', 'Luz y Señal': 'Light & Signal', 'Obsidiana Labs': 'Obsidian Labs', 'Pantalla de la sala': 'Living room screen',
   'Administrador': 'Administrator', 'Lectora': 'Reader', 'Internet de Ejemplo': 'Example ISP', 'RedEjemplo': 'HomeWiFi', 'MiRed': 'HomeWiFi', 'Vigilancia': 'Cameras', 'préstamo': 'borrowed',
-  'Se cayó internet': 'Internet went down', 'iPad': 'Tablet', 'Soporte de pared': 'Wall bracket', 'Fuera': 'Away',
+  'Se cayó internet': 'Internet went down', 'iPad': 'Tablet', 'Soporte de pared': 'Wall bracket', 'Fuera': 'Away', 'Apagado a mano': 'Turned off by hand', 'Grabador': 'Recorder', 'Servidor': 'Server', 'Reserva': 'Spare', 'Bomba': 'Pump', 'Enlace al switch': 'Uplink to the switch', 'mesa de ensayo': 'test bench', 'puerto ejemplo': 'example port',
   'No contesta desde hace 47 minutos': 'Not answering for 47 minutes', 'Su corriente; es el más lejano del AP Centro': 'Its power supply; it is the farthest from AP Middle',
   'Enlazó a 100 Mb/s y suma 14 errores': 'Linked at 100 Mb/s with 14 errors', 'El cable de la consola': 'The console cable', 'La reserva en el módem': 'The reservation on the modem',
   'Contesta en 192.0.2.26 y se esperaba 192.0.2.40': 'Answers at 192.0.2.26; 192.0.2.40 was expected', 'Tardó más de 10 s en contestar': 'Took more than 10 s to answer',
@@ -30,7 +30,7 @@ const names = (v) => (typeof v === 'string' ? changes(v) : Array.isArray(v) ? v.
 const passes = (x) => {
   if (Array.isArray(x)) return x.map(passes);
   if (!x || typeof x !== 'object') return x;
-  const y = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'texts' ? v : FIELDS.has(k) ? names(v) : passes(v)]));
+  const y = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'texts' ? v : FIELDS.has(k) ? names(v) : k === 'byAp' && v ? Object.fromEntries(Object.entries(v).map(([a, n]) => [changes(a), n])) : passes(v)]));
   if (typeof y.owner === 'string' && y.owner) y.owner = OFFICE.has(y.type) ? 'Office' : 'Home';
   return y;
 };

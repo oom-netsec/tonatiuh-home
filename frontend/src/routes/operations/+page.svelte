@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CONNECTOR } from '#lib/network/controllers';
   import { tr } from '#lib/language/language.svelte';
   import { api, request, type E } from '#lib/api/client';
   import { use } from '#lib/state/resource.svelte';
@@ -50,7 +51,7 @@
       <p class="dim">{#if p.isRaspberryPi && !p.undervoltageNow && !p.undervoltageSinceBoot}{tr('operations.goodVoltage', { p: !p.throttledNow && !p.throttledSinceBoot ? tr('operations.noThrottling') : '' })}{/if}{footer(p)}</p>
     {/snippet}</Load></section>
     <section><h2>{tr('operations.sources')}</h2><Load r={rF}>{#snippet children(l)}{@const badStreams = l.filter((f) => f.state !== 'ok')}
-      <ul>{#each badStreams as f (f.id)}<li class="source"><Icon n={f.state === 'down' ? 'down' : 'warning'} t={16} /><b>{SOURCE[f.id] ?? f.id}</b><span class="dim">{f.error ?? tr('operations.noDetail')}, {ago(f.lastGood)}</span></li>{/each}</ul>
+      <ul>{#each badStreams as f (f.id)}<li class="source"><Icon n={f.state === 'down' ? 'down' : 'warning'} t={16} />{#if f.id in CONNECTOR}<a href="/network/controllers#c-{f.id}"><b>{SOURCE[f.id] ?? f.id}</b></a>{:else}<b>{SOURCE[f.id] ?? f.id}</b>{/if}<span class="dim">{f.error ?? tr('operations.noDetail')}, {ago(f.lastGood)}</span></li>{/each}</ul>
       <p class="dim">{tr('operations.readingFine', { count: l.length - badStreams.length, count2: l.length })} <a href="/settings/sources">{tr('operations.seeThemAll')}</a></p>{/snippet}</Load></section>
   </div>
 </div>

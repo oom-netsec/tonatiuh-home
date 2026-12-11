@@ -13,6 +13,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import Letters from '#lib/motion/Letters.svelte';
   import { language } from '#lib/language/language.svelte';
+  import { CONNECTOR } from '#lib/network/controllers';
   import { anyBrand, find, guideUrl, webUrl, words, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
@@ -136,6 +137,7 @@
           <div><h3 id="doesnt-h">{tr('devices.whatYouWont')}</h3><ul aria-labelledby="doesnt-h">{#each e.misses as l, i (i)}<li>{l}</li>{/each}</ul></div>
         </div>
         {#if e.steps.length}<h3 id="steps-h">{tr('devices.stepsOnDevice')}</h3><ol aria-labelledby="steps-h">{#each e.steps as l, i (i)}<li>{l}</li>{/each}</ol>{/if}
+        {#if e.connector in CONNECTOR}<p><a class="link" href="/network/controllers#c-{e.connector}">{tr('network.seeWhatItReads')}</a></p>{/if}
         {#if entryGuide}<p><a class="link" href={entryGuide} target="_blank" rel="noopener noreferrer">{tr('devices.fullGuide', { brand: named(e) })} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a></p>{/if}
         <div class="footer">
           <button class="button floorPlan" onclick={() => go(0)}><Icon n="behind" t={18} /> {tr('devices.back')}</button>

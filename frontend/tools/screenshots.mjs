@@ -45,6 +45,7 @@ const TUTORIAL_VIEWS = [
     await p.getByLabel(t.printerIp).fill('192.0.2.76'); await p.getByRole('button', { name: t.test }).click(); await p.locator('.t-ok').waitFor();
   }],
   ['your-router-home', '/', true, async () => {}],
+  ['your-router-controllers', '/network/controllers', true, async () => {}],
   ['managed-switch-ports', '/network/switch', true, async () => {}],
   ['aps-or-controller-wifi', '/network/wifi', true, async () => {}],
   ['camera-cameras', '/cameras', true, async () => {}],

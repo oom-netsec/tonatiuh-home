@@ -1,0 +1,218 @@
+- main:
+  - heading "Routers y controladores" [level=1]
+  - paragraph: "Lo último que leyó cada conector de router o controlador. Tonatiuh solo lee: nada aquí cambia el equipo."
+  - navigation "Vistas":
+    - link "Diagrama":
+      - /url: /network
+    - link "Switch":
+      - /url: /network/switch
+    - link "Programados":
+      - /url: /network/scheduled-changes
+    - link "Wi-Fi":
+      - /url: /network/wifi
+    - link "Routers":
+      - /url: /network/controllers
+    - link "Distancia":
+      - /url: /network/distance
+    - link "Vecinos":
+      - /url: /network/neighbors
+    - link "Direcciones":
+      - /url: /network/addresses
+  - region "OpenWrt · main-router":
+    - heading "OpenWrt · main-router" [level=2]
+    - paragraph: Leído hace 1 min
+    - heading "Sistema" [level=3]
+    - term: Nombre
+    - definition: main-router
+    - term: Modelo
+    - definition: GL.iNet GL-MT6000
+    - term: Versión
+    - definition: /OpenWrt \d+\.\d+\.2/
+    - term: Encendido
+    - definition: /\d+ d/
+    - heading "Internet (WAN)" [level=3]
+    - term: Enlace
+    - definition: arriba
+    - term: Entra
+    - definition: /\d+ Mb\/s/
+    - term: Sale
+    - definition: 4.1 Mb/s
+    - heading "Clientes" [level=3]
+    - paragraph: "3 en total: 1 por cable, 1 en Wi-Fi, 0 sin saber cómo, 1 solo por su préstamo de DHCP."
+    - paragraph:
+      - link "Verlos en En tu red":
+        - /url: /devices/on-your-network
+    - heading "Interfaces" [level=3]
+    - table "Interfaces":
+      - rowgroup:
+        - row "Nombre Enlace Velocidad Entra Sale Errores":
+          - columnheader "Nombre"
+          - columnheader "Enlace"
+          - columnheader "Velocidad"
+          - columnheader "Entra"
+          - columnheader "Sale"
+          - columnheader "Errores"
+      - rowgroup:
+        - row /wan arriba \d+,\d+ Mb\/s \d+ Mb\/s 4\.1 Mb\/s 0/:
+          - cell "wan"
+          - cell "arriba"
+          - cell /\d+,\d+ Mb\/s/
+          - cell /\d+ Mb\/s/
+          - cell "4.1 Mb/s"
+          - cell "0"
+        - row /lan1 arriba \d+,\d+ Mb\/s 2\.1 Mb\/s \d+ Mb\/s 3/:
+          - cell "lan1"
+          - cell "arriba"
+          - cell /\d+,\d+ Mb\/s/
+          - cell "2.1 Mb/s"
+          - cell /\d+ Mb\/s/
+          - cell "3"
+        - row "lan2 abajo sin dato sin dato sin dato sin dato":
+          - cell "lan2"
+          - cell "abajo"
+          - cell "sin dato"
+          - cell "sin dato"
+          - cell "sin dato"
+          - cell "sin dato"
+        - row "phy0-ap0 sin dato sin dato 0.9 Mb/s 6.2 Mb/s sin dato":
+          - cell "phy0-ap0"
+          - cell "sin dato"
+          - cell "sin dato"
+          - cell "0.9 Mb/s"
+          - cell "6.2 Mb/s"
+          - cell "sin dato"
+  - region "UniFi · UniFi Network":
+    - heading "UniFi · UniFi Network" [level=2]
+    - paragraph: Leído hace 2 min
+    - heading "Sistema" [level=3]
+    - term: Nombre
+    - definition: UniFi Network
+    - term: Modelo
+    - definition: sin dato
+    - term: Versión
+    - definition: /9\.\d+\.\d+/
+    - term: Encendido
+    - definition: sin dato
+    - heading "Clientes" [level=3]
+    - paragraph: "2 en total: 1 por cable, 1 en Wi-Fi, 0 sin saber cómo, 0 solo por su préstamo de DHCP."
+    - paragraph: "Quedaron fuera por no tener MAC: 1."
+    - paragraph:
+      - link "Verlos en En tu red":
+        - /url: /devices/on-your-network
+    - heading "Puntos de acceso" [level=3]
+    - table "Puntos de acceso":
+      - rowgroup:
+        - row "Nombre Modelo Clientes":
+          - columnheader "Nombre"
+          - columnheader "Modelo"
+          - columnheader "Clientes"
+      - rowgroup:
+        - row "AP Living room U6-Lite 9":
+          - cell "AP Living room"
+          - cell "U6-Lite"
+          - cell "9"
+        - row /\d+:\d+:5e:\d+:\d+:a2 U6-Pro sin dato/:
+          - cell /\d+:\d+:5e:\d+:\d+:a2/
+          - cell "U6-Pro"
+          - cell "sin dato"
+    - heading "Switch Office · USW-Lite-8-PoE" [level=3]
+    - table "Switch Office · USW-Lite-8-PoE":
+      - rowgroup:
+        - row "Puerto Enlace Velocidad PoE":
+          - columnheader "Puerto"
+          - columnheader "Enlace"
+          - columnheader "Velocidad"
+          - columnheader "PoE"
+      - rowgroup:
+        - row /1 arriba \d+,\d+ Mb\/s Encendido/:
+          - cell "1"
+          - cell "arriba"
+          - cell /\d+,\d+ Mb\/s/
+          - cell "Encendido"
+        - row /2 arriba \d+ Mb\/s Apagado/:
+          - cell "2"
+          - cell "arriba"
+          - cell /\d+ Mb\/s/
+          - cell "Apagado"
+        - row /3 arriba \d+,\d+ Mb\/s sin dato/:
+          - cell "3"
+          - cell "arriba"
+          - cell /\d+,\d+ Mb\/s/
+          - cell "sin dato"
+        - row "4 abajo sin dato Apagado":
+          - cell "4"
+          - cell "abajo"
+          - cell "sin dato"
+          - cell "Apagado"
+        - row "5 sin dato sin dato sin dato":
+          - cell "5"
+          - cell "sin dato"
+          - cell "sin dato"
+          - cell "sin dato"
+  - region "Omada · Omada":
+    - heading "Omada · Omada" [level=2]
+    - paragraph: Leído hace 3 min
+    - heading "Sistema" [level=3]
+    - term: Nombre
+    - definition: Omada
+    - term: Modelo
+    - definition: OC200
+    - term: Versión
+    - definition: /\d+\.\d+\.\d+/
+    - term: Encendido
+    - definition: 1 d
+    - heading "Clientes" [level=3]
+    - paragraph: "0 en total: 0 por cable, 0 en Wi-Fi, 0 sin saber cómo, 0 solo por su préstamo de DHCP."
+    - paragraph:
+      - link "Verlos en En tu red":
+        - /url: /devices/on-your-network
+    - heading "Puntos de acceso" [level=3]
+    - table "Puntos de acceso":
+      - rowgroup:
+        - row "Nombre Modelo Clientes":
+          - columnheader "Nombre"
+          - columnheader "Modelo"
+          - columnheader "Clientes"
+      - rowgroup:
+        - row "EAP Patio EAP245 2":
+          - cell "EAP Patio"
+          - cell "EAP245"
+          - cell "2"
+    - heading "Omada switch · TL-SG2008P" [level=3]
+    - paragraph: Este controlador no da los puertos de este switch.
+    - heading "Puertas de enlace" [level=3]
+    - list:
+      - listitem: Gateway · ER605
+  - region /FRITZ!Box \(TR-\d+\)/:
+    - heading /FRITZ!Box \(TR-\d+\)/ [level=2]
+    - paragraph: /Leído hace \d+ min/
+    - status: "/No se pudo leer: Post \"http:\\/\\/\\d+\\.\\d+\\.2\\.1:\\d+\\/upnp\\/control\\/wlanconfig1\": context deadline exceeded\\. Esta es la última lectura buena\\./"
+    - paragraph: "Se lee por http sin cifrar: su inicio de sesión y lo que lee viajan sin cifrar."
+    - heading "Sistema" [level=3]
+    - term: Nombre
+    - definition: sin dato
+    - term: Modelo
+    - definition: /FRITZ!Box \d+/
+    - term: Versión
+    - definition: /\d+\.\d+/
+    - term: Encendido
+    - definition: 1 h
+    - heading "Internet (WAN)" [level=3]
+    - term: Enlace
+    - definition: sin dato
+    - term: Entra
+    - definition: sin dato
+    - term: Sale
+    - definition: sin dato
+    - heading "Clientes" [level=3]
+    - paragraph: "1 en total: 0 por cable, 1 en Wi-Fi, 0 sin saber cómo, 0 solo por su préstamo de DHCP."
+    - paragraph:
+      - link "Verlos en En tu red":
+        - /url: /devices/on-your-network
+  - region "Netgear":
+    - heading "Netgear" [level=2]
+    - paragraph: Todavía no se ha leído
+    - status: "No se pudo leer: Not answering."
+  - paragraph:
+    - link "Agregar un router o controlador":
+      - /url: /devices/connectors/add

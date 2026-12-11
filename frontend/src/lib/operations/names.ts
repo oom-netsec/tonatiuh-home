@@ -1,7 +1,9 @@
 // The server's internal names (series/keys.go, reading.go), as people read them.
 import { tr } from '#lib/language/language.svelte';
 import { inPort } from '#lib/network/switches';
+import { CONNECTOR } from '#lib/network/controllers';
 export const SOURCE: Record<string, string> = {
+  ...CONNECTOR, // routers and controllers (0.4): their brand names
   get switch() { return tr('operations.switch'); }, get tplink() { return tr('common.tpLink'); }, get ewc() { return tr('operations.wiFiController'); }, get neighbors() { return tr('operations.neighboringNetworks'); }, get probes() { return tr('operations.monitoring'); }, get internet() { return tr('operations.internet'); }, get speed() { return tr('operations.speedTest'); }, get usage() { return tr('operations.modemUsage'); }, get computer() { return tr('operations.computer'); },
   get printer() { return tr('operations.inkjetPrinter'); }, get host() { return tr('operations.server'); }, get discovery() { return tr('operations.discovery'); }, get cameras() { return tr('operations.cameras'); }, get syslog() { return tr('operations.syslog'); }, get bambu() { return tr('operations.n3dPrinter'); },
 };

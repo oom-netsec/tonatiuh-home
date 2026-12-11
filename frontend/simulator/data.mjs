@@ -262,3 +262,30 @@ export const versions = (id) => ({
   written: { os: null, version: id === uid(2) ? { who: 'admin', when: ago(60 * 24 * 60) } : null, serial: null },
   data: id === uid(2) ? Array.from({ length: 60 }, (_, k) => ({ id: uid(2000 + k), device: id, field: k === 1 ? 'serial' : 'version', before: `15.2(7)E${59 - k}`, after: `15.2(7)E${60 - k}`, when: ago(60 * 24 * (9 * k + 10)), until: ago(60 * 24 * (9 * k + 9)), source: 'snmp' })) : [],
 });
+
+// Routers and controllers (GET /network/controllers): what each connector last read. Documentation addresses, null for «not known».
+const port = (p, state, mbps, poe) => ({ port: p, state, mbps, poe });
+const client = (n, ip, name, o = {}) => ({ mac: mac(n), ip, name, wired: null, ap: null, port: null, band: null, rssi: null, leaseOnly: false, ...o });
+export const controllers = () => [
+  { connector: 'openwrt', when: ago(1), error: null, data: {
+    system: { name: 'main-router', model: 'GL.iNet GL-MT6000', version: 'OpenWrt 24.10.2', uptimeS: 1_296_000 },
+    clients: [client(0x61, '192.0.2.61', 'Laptop', { wired: false, band: '5 GHz', rssi: -54 }), client(0x62, '192.0.2.62', 'NAS', { wired: true }), client(0x63, '192.0.2.63', null, { leaseOnly: true })],
+    interfaces: [{ name: 'wan', state: 'up', mbps: 1000, inBps: 38_400_000, outBps: 4_100_000, errors: 0 }, { name: 'lan1', state: 'up', mbps: 1000, inBps: 2_100_000, outBps: 31_000_000, errors: 3 }, { name: 'lan2', state: 'down', mbps: null, inBps: null, outBps: null, errors: null }, { name: 'phy0-ap0', state: null, mbps: null, inBps: 900_000, outBps: 6_200_000, errors: null }],
+    aps: [], switches: [], wan: { state: 'up', inBps: 38_400_000, outBps: 4_100_000 }, droppedNoMac: 0 } },
+  { connector: 'unifi', when: ago(2), error: null, data: {
+    system: { name: 'UniFi Network', model: null, version: '9.1.120', uptimeS: null },
+    clients: [client(0x71, '192.0.2.71', 'Phone', { wired: false, ap: 'AP Living room', band: '5 GHz', rssi: -61 }), client(0x72, '192.0.2.72', 'TV', { wired: true, port: '3' })],
+    interfaces: [], wan: null, droppedNoMac: 1,
+    aps: [{ mac: mac(0xa1), name: 'AP Living room', model: 'U6-Lite', clients: 9 }, { mac: mac(0xa2), name: null, model: 'U6-Pro', clients: null }],
+    switches: [{ mac: mac(0xb1), name: 'Switch Office', model: 'USW-Lite-8-PoE', ports: [port('1', 'up', 1000, true), port('2', 'up', 100, false), port('3', 'up', 1000, null), port('4', 'down', null, false), port('5', null, null, null)] }] } },
+  { connector: 'omada', when: ago(3), error: null, data: {
+    system: { name: 'Omada', model: 'OC200', version: '5.15.20', uptimeS: 86_400 },
+    clients: [], interfaces: [], wan: null, droppedNoMac: 0,
+    aps: [{ mac: mac(0xc1), name: 'EAP Patio', model: 'EAP245', clients: 2 }],
+    switches: [{ mac: mac(0xc2), name: 'Omada switch', model: 'TL-SG2008P', ports: null }],
+    gateways: [{ mac: mac(0xc3), name: 'Gateway', model: 'ER605' }] } },
+  { connector: 'tr064', when: ago(42), error: 'Post "http://192.0.2.1:49000/upnp/control/wlanconfig1": context deadline exceeded', data: {
+    system: { name: null, model: 'FRITZ!Box 7590', version: '8.02', uptimeS: 3_600 },
+    clients: [client(0x81, '192.0.2.81', 'Tablet', { wired: false })], interfaces: [], aps: [], switches: [], wan: { state: null, inBps: null, outBps: null }, droppedNoMac: 0, unknowns: ['clear_text'] } },
+  { connector: 'netgear', when: null, error: 'Not answering', data: null },
+];

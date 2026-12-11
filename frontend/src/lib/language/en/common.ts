@@ -335,4 +335,5 @@ export default {
   askingDropDevice: 'asking it to drop the device',
   exportImport: 'Export and import',
   floorPlan: 'Floor plan',
+  routersControllers: 'Routers',
 } as const satisfies Translation<typeof es>;

@@ -19,6 +19,16 @@ allowlist="$here/allowlist.txt"
 gitleaks_version=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$here/../tools/fetch.sh")
 cache_dir=$HOME/.cache/tonatiuh-producto; gitleaks_bin=$cache_dir/tools/gitleaks-$gitleaks_version
 [ -x "$gitleaks_bin" ] || [ ! -x "$cache_dir/herramientas/gitleaks-$gitleaks_version" ] || gitleaks_bin=$cache_dir/herramientas/gitleaks-$gitleaks_version   # the folder's name until 0.4
+# under sudo (check.sh's documented run, HOME=/root) the invoking user's cached copy, only if it is safe to run as root: it, its folder
+# and its sum belong to that user or root and nobody else can write them, and the binary still matches the sum fetch.sh wrote
+if [ -z "${GITLEAKS:-}" ] && [ ! -x "$gitleaks_bin" ] && [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+  IFS=: read -r _ _ sudo_uid _ _ sudo_home _ < <(getent passwd "$SUDO_USER") || true
+  safe() { local o m; read -r o m < <(stat -c '%u %a' -- "$1" 2>/dev/null) || return 1
+    [ ! -L "$1" ] && { [ "$o" = 0 ] || [ "$o" = "${sudo_uid:-x}" ]; } && (( (8#$m & 8#022) == 0 )); }
+  c=${sudo_home:+$sudo_home/.cache/tonatiuh-producto/tools/gitleaks-$gitleaks_version}
+  if [ -n "$c" ] && [ -f "$c" ] && [ -x "$c" ] && safe "$c" && safe "${c%/*}" && safe "$c.sha256" &&
+     [ "$(sha256sum <"$c" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$c.sha256")" ]; then gitleaks_bin=$c; fi
+fi
 gitleaks_bin=${GITLEAKS:-$gitleaks_bin}
 [ -n "${GITLEAKS:-}" ] || [ -x "$gitleaks_bin" ] || gitleaks_bin=$(command -v gitleaks || echo "$gitleaks_bin")
 maintainer_name=zylant

@@ -168,6 +168,23 @@ d=$(tree link_term); echo x >"$d/a.txt"; ln -s "a-$term.txt" "$d/b"; red "the bl
 d=$(tree link_ok); mkdir -p "$d/c"; echo x >"$d/a.txt"; ln -s ../a.txt "$d/c/b"; green "a link inside the tree" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 printf '#!/bin/sh\necho "gitleaks version 8.0.0"\n' >"$tmp/gitleaks-old"; chmod +x "$tmp/gitleaks-old"
 d=$(tree gl_old); echo clean >"$d/a.txt"; red "a gitleaks of another version is not used" "gitleaks-version" env GITLEAKS="$tmp/gitleaks-old" "$g" --tree "$d"
+# under sudo (HOME=/root) the invoking user's cached copy, only if it is safe: it and its folder belong to that user or root, nobody
+# else can write them, and the binary matches the sum fetch.sh wrote. id and getent are faked, as in clean_test.sh
+glv=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$here/../tools/fetch.sh")
+mkdir -p "$tmp/sudo" "$tmp/roothome" "$tmp/user/.cache/tonatiuh-producto/tools"; me=$(id -u)
+printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"\n' >"$tmp/sudo/id"
+printf '#!/bin/sh\necho "fulano:x:%s:%s::%s:/bin/bash"\n' "$me" "$me" "$tmp/user" >"$tmp/sudo/getent"; chmod +x "$tmp/sudo/id" "$tmp/sudo/getent"
+glc="$tmp/user/.cache/tonatiuh-producto/tools"; gl="$glc/gitleaks-$glv"
+printf '#!/bin/sh\n[ "$1" = version ] && echo %s; exit 0\n' "$glv" >"$gl"; chmod 755 "$gl" "$glc"; (cd "$glc" && sha256sum "${gl##*/}" >"${gl##*/}.sha256")
+as_sudo() { env -u GITLEAKS HOME="$tmp/roothome" SUDO_USER=fulano PATH="$tmp/sudo:/usr/bin:/bin" "$g" --tree "$1"; }
+d=$(tree gl_sudo); echo clean >"$d/a.txt"; green "under sudo, the invoking user's safe cached gitleaks" as_sudo "$d"
+red "without sudo, the other user's copy is not looked for" "gitleaks-missing" env -u GITLEAKS HOME="$tmp/roothome" PATH=/usr/bin:/bin "$g" --tree "$d"
+chmod g+w "$gl"; red "under sudo, a group-writable gitleaks is not used" "gitleaks-missing" as_sudo "$d"; chmod 755 "$gl"
+chmod o+w "$glc"; red "under sudo, a gitleaks in a world-writable folder is not used" "gitleaks-missing" as_sudo "$d"; chmod 755 "$glc"
+echo "#" >>"$gl"; red "under sudo, a gitleaks that no longer matches its sum is not used" "gitleaks-missing" as_sudo "$d"
+(cd "$glc" && sha256sum "${gl##*/}" >"${gl##*/}.sha256")
+printf '#!/bin/sh\necho "fulano:x:4242:4242::%s:/bin/bash"\n' "$tmp/user" >"$tmp/sudo/getent"
+red "under sudo, a gitleaks owned by neither that user nor root is not used" "gitleaks-missing" as_sudo "$d"
 
 echo "guardian: range, audit 0.3"
 r2="$tmp/repo2"; git init -q -b main "$r2"

@@ -493,6 +493,35 @@ done
 for c in "192.168"".7" "192.168"".*.*" "192.168"".7.*" "192.168"".*"; do
   red "IPv4 as $c" "a.txt:1:ip" "$g" --tree "$(txt "vr8ip-$RANDOM" "lan $c here")"
 done
+# VR1: a commit that descends neither from the reviewed baseline nor from reviewed history is refused, whatever it merges later
+r7="$tmp/repo7"; git init -q -b main "$r7"; mkdir -p "$r7/release/guardian"
+g7() { git -C "$r7" -c user.name=zylant -c user.email=zylant@casa-panel.local "$@"; }
+in7() { bash -c "cd '$r7' && '${2:-$g}' --blocklist '$tmp/blocklist.txt' --range $1"; }
+why7=$(printf "Merge main\n\nAllowlist-change: brings in main's baseline")
+cp "$here/allowlist.txt" "$r7/release/guardian/"; g7 add -A; g7 commit -q -m Start; r70=$(git -C "$r7" rev-parse HEAD)
+echo "# baseline" >"$r7/release/guardian/allowlist-baseline"; g7 add -A; g7 commit -q -m "$(printf 'Baseline\n\nAllowlist-change: reviewed')"
+b7=$(git -C "$r7" rev-parse HEAD); g7 commit -q --allow-empty -m "On main"
+# house7 <branch> <start>: a rule that hides every MAC and a MAC under it, on a new branch
+house7() { g7 checkout -q -b "$1" "$2"; printf 'mac-file %s\n' "**" >>"$r7/release/guardian/allowlist.txt"; printf 'mac %s\n' "$mac" >"$r7/house.txt"; g7 add -A; g7 commit -q -m House; }
+house7 s1 "$r70"; g7 merge -q --no-ff -m "$why7" main
+red "a branch from before the baseline, merged with main, is refused" "off-baseline" in7 main..s1
+red "and its commit is judged as a new one" "house.txt:1:mac" in7 main..s1
+g7 checkout -q --orphan s3 main; g7 rm -rqf .; printf 'mac %s\n' "$mac" >"$r7/house.txt"; g7 add -A; g7 commit -q -m Root
+g7 merge -q --allow-unrelated-histories -m "$why7" main
+red "an orphan root merged with main is refused" "off-baseline" in7 main..s3
+# the baseline is pinned by hash in the guardian's allowlist-baseline: a second «first» baseline, dated before the real one, moves nothing
+gp="$tmp/gpin/release/guardian"; mkdir -p "$tmp/gpin/release/tools"; cp "$here/../tools/fetch.sh" "$tmp/gpin/release/tools/"; cp -r "$here" "$gp"; printf 'baseline %s\n' "$b7" >"$gp/allowlist-baseline"
+house7 s4 "$r70"; echo "# baseline" >"$r7/release/guardian/allowlist-baseline"; g7 add -A
+GIT_AUTHOR_DATE=2001-01-01T00:00:00+0000 GIT_COMMITTER_DATE=2001-01-01T00:00:00+0000 g7 commit -q -m "$(printf 'Baseline\n\nAllowlist-change: mine')"
+g7 merge -q --no-ff -m "$why7" main
+red "a second baseline dated earlier, with the baseline pinned" "off-baseline" in7 main..s4 "$gp/guardian.sh"
+# history pinned as reviewed («reviewed <hash>»: what it reaches) keeps the 0.3.1 judgement, even from a branch made before the baseline
+g7 checkout -q -b f7 "$r70"; g7 commit -q --allow-empty -m "Reviewed work from before the baseline"
+g7 checkout -q main; g7 merge -q --no-ff -m "Merge f7" f7
+red "a merged branch from before the baseline, not pinned as reviewed" "off-baseline" in7 "$r70..main" "$gp/guardian.sh"
+printf 'reviewed %s\n' "$(git -C "$r7" rev-parse HEAD)" >>"$gp/allowlist-baseline"
+green "the same branch, pinned as reviewed" in7 "$r70..main" "$gp/guardian.sh"
+
 echo "the guardian over its own files"
 d=$(tree own); mkdir -p "$d/release"; cp -r "$here" "$d/release/guardian"; rm -rf "$d/release/guardian/__pycache__"
 green "the guardian's files do not trip its rules" "$g" --tree "$d"

@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # of the range; outside this repo's layout, the guardian's own list. A list never authorises itself (audit 0.4, R4): in --range
 # a commit gets only the rules its parent already had, the tip only those the range's start had, and a commit that changes
 # the list is a finding unless its message says why («Allowlist-change: <reason>»). History reviewed before R4 keeps the 0.3.1
-# rules: the commits before the first one that adds release/guardian/allowlist-baseline (the baseline, protected like the list)
+# rules: the commits the baseline reaches (pinned by hash in allowlist-baseline, protected like the list; see below)
 own=release/guardian/allowlist.txt
 baseline_file=release/guardian/allowlist-baseline
 old=release/guardian/permitidos.txt   # its name before 0.4: a tree or a commit from before still has its rules read
@@ -288,13 +288,26 @@ else
     allowlist="$tmp/p/tip"
   else cp "$allowlist" "$tmp/p/tip-whole"; fi
   tip=$allowlist
-  baseline=$(git log --diff-filter=A --format=%H "${range##*..}" -- "$baseline_file" | tail -1)
+  # the baseline is pinned by hash in the guardian's own allowlist-baseline («baseline <hash>»), with the history reviewed before it
+  # («reviewed <hash>»: what that commit reaches) (verification 0.4, VR1). Where the pinned commit is not in this repository (a test
+  # repository, another project) it is the first commit that adds the file, as before, and only its own ancestors are reviewed
+  baseline=$(sed -n 's/^baseline \([0-9a-f]\{40\}\)$/\1/p' "$here/allowlist-baseline" 2>/dev/null | head -1)
+  if [ -n "$baseline" ] && git cat-file -e "$baseline^{commit}" 2>/dev/null; then
+    mapfile -t reviewed < <(sed -n 's/^reviewed \([0-9a-f]\{40\}\)$/\1/p' "$here/allowlist-baseline")
+  else baseline=$(git log --diff-filter=A --format=%H "${range##*..}" -- "$baseline_file" | tail -1); reviewed=(); fi
   for c in $commits; do
     short=${c:0:7}
     parents=$(( $(git rev-list --parents -n1 "$c" | wc -w) - 1 ))
     # the commit's own list, only the rules its parent already had (what a commit adds never covers that commit)
     : >"$tmp/p/own"; list_at "$c" >"$tmp/p/own" && lint_list "$tmp/p/own" "$short:$own"
-    before=; [ -z "$baseline" ] || git merge-base --is-ancestor "$baseline" "$c" || before=1
+    # before the baseline: what the baseline or reviewed history reaches. A commit neither after the baseline nor reviewed (a branch
+    # started before it and merged with main since, a new root) is refused, and judged as a new one
+    before=
+    if [ -n "$baseline" ] && ! git merge-base --is-ancestor "$baseline" "$c"; then
+      for x in "$baseline" "${reviewed[@]}"; do git merge-base --is-ancestor "$c" "$x" 2>/dev/null && { before=1; break; }; done
+      [ -n "$before" ] || { echo "$short:0:off-baseline" >>"$findings"
+        echo "guardian: $short does not descend from the reviewed baseline ${baseline:0:7}: rebase the branch onto main (git rebase main)" >&2; }
+    fi
     kind=${before:+-old}   # the blocklist forms this commit is judged with
     if [ -n "$before" ]; then cat "$tmp/p/own" "$tmp/p/tip-whole" >"$tmp/p/$short"   # before the baseline: as in 0.3.1
     else { [ "$parents" -eq 0 ] || list_at "$c^1"; } | grep -Fxf - "$tmp/p/own" >"$tmp/p/$short"; cat "$tip" >>"$tmp/p/$short"; fi

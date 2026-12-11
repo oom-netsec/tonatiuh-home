@@ -521,6 +521,25 @@ g7 checkout -q main; g7 merge -q --no-ff -m "Merge f7" f7
 red "a merged branch from before the baseline, not pinned as reviewed" "off-baseline" in7 "$r70..main" "$gp/guardian.sh"
 printf 'reviewed %s\n' "$(git -C "$r7" rev-parse HEAD)" >>"$gp/allowlist-baseline"
 green "the same branch, pinned as reviewed" in7 "$r70..main" "$gp/guardian.sh"
+# «accepted <hash>»: a team branch from before the baseline, merged since, is let in without the off-baseline refusal, but what it
+# reaches is judged with the strict 0.4 rules (never the 0.3.1 ones): its own list never covers it
+house7 s5 "$r70"; s5=$(git -C "$r7" rev-parse HEAD); g7 checkout -q main; g7 merge -q --no-ff -m "$why7" s5
+printf 'accepted %s\n' "$s5" >>"$gp/allowlist-baseline"
+out7=$(in7 "$r70..main" "$gp/guardian.sh" 2>&1)
+grep -q off-baseline <<<"$out7" && { echo "  ✗ an accepted branch is still refused as off-baseline"; failures=$((failures + 1)); } || echo "  ✓ an accepted branch is not refused as off-baseline"
+red "an accepted branch is judged with the strict rules" "house.txt:1:mac" in7 "$r70..main" "$gp/guardian.sh"
+red "with an accepted pin, a branch it does not reach is still refused" "off-baseline" in7 main..s1 "$gp/guardian.sh"
+
+# R4 in a merge: the first parent's list judges it; the refusal says the way out (a fast-forward, or the rule in its own commit first)
+h3="$tmp/hook3"; git init -q -b main "$h3"; git -C "$h3" config core.hooksPath "$here/../../.githooks"
+git -C "$h3" config user.name zylant; git -C "$h3" config user.email zylant@casa-panel.local; mkdir -p "$h3/release/guardian"
+cp "$here/allowlist.txt" "$h3/release/guardian/"; git -C "$h3" add -A; TONATIUH_BLOCKLIST="$tmp/blocklist.txt" TZ=UTC git -C "$h3" commit -q -m "$(printf 'Start\n\nAllowlist-change: the list')"
+git -C "$h3" checkout -q -b rules; printf 'mac-file %s\n' note.txt >>"$h3/release/guardian/allowlist.txt"; git -C "$h3" add -A
+TONATIUH_BLOCKLIST="$tmp/blocklist.txt" TZ=UTC git -C "$h3" commit -q -m "$(printf 'Rule\n\nAllowlist-change: a note')"
+printf 'mac %s\n' "$mac" >"$h3/note.txt"; git -C "$h3" add -A; TONATIUH_BLOCKLIST="$tmp/blocklist.txt" TZ=UTC git -C "$h3" commit -q -m Note
+git -C "$h3" checkout -q main; TONATIUH_BLOCKLIST="$tmp/blocklist.txt" TZ=UTC git -C "$h3" commit -q --allow-empty -m "On main"
+red "a merge bringing a rule and what it allows says the way out" "fast-forward" env TONATIUH_BLOCKLIST="$tmp/blocklist.txt" TZ=UTC git -C "$h3" merge -q --no-ff -m "$(printf 'Merge rules\n\nAllowlist-change: brings the note rule')" rules
+git -C "$h3" merge --abort 2>/dev/null
 
 # VR4, VR5, VR9: pre-push reads what a tag carries and its date, and believes only the remote's own refs
 h2="$tmp/hook2"; git init -q -b main "$h2"; git -C "$h2" config core.hooksPath "$here/../../.githooks"

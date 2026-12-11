@@ -30,6 +30,7 @@ release/tools/fetch_test.sh >/dev/null; echo "  ✓ cached tools: checked again 
 release/matrix/no_ssh_test.sh >/dev/null; echo "  ✓ cells: a failed SSH never reads as «nothing left»; the Pi keeps its host key"
 release/matrix/matrix_test.sh >/dev/null; release/matrix/proxy_test.sh >/dev/null; release/matrix/cell_from_test.sh >/dev/null; echo "  ✓ matrix: fake cell, proxy and the update cell's guard"
 release/lab/lab_test.sh >/dev/null; echo "  ✓ vendor lab: pins, signatures, targets and the SNMP seed (offline)"
+release/lab/fetch_test.sh >/dev/null; echo "  ✓ vendor lab fetch: cache re-check, https only, tofu only where marked, the pinned signing key"
 release/sd-image/sbom_test.sh >/dev/null; echo "  ✓ SBOM for the guardian: only without the zoneinfo catalog"
 release/sd-image/check_test.sh >/dev/null; echo "  ✓ checking the image: a guardian that runs and a sealed package"
 # release notes: the version in release/version has its entry, in es and en, with the same items in both

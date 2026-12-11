@@ -665,7 +665,7 @@ func TestByConfirmNotRunsAndCancels(t *testing.T) {
 // nor are they all given up as lost.
 func TestChangeOfTimezoneNotMovesScheduled(t *testing.T) {
 	x := newer(t)
-	id := x.create(wings4) // 4:00 in Mexico City = 10:00 UTC
+	id := x.create(wings4) // 4:00 at UTC-6 (Etc/GMT+6) = 10:00 UTC
 	x.s.timezone = time.UTC
 	x.passes(4 * time.Minute)
 	x.waitTime(id, "done scheduled_change.done")

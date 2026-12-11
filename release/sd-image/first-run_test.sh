@@ -6,11 +6,11 @@ R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' E
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
 echo "the image's first run"
 prepare() { # $1: how many times install fails before it succeeds
-  rm -rf "$tmp/c"; S=$tmp/c/sys F=$tmp/c/fakes E=$tmp/c/state; mkdir -p "$S/boot/firmware" "$S/opt/tonatiuh-paquete/9.9.9" "$S/etc/systemd/system" "$F" "$E"
+  rm -rf "$tmp/c"; S=$tmp/c/sys F=$tmp/c/fakes E=$tmp/c/state; mkdir -p "$S/boot/firmware" "$S/opt/tonatiuh-package/9.9.9" "$S/etc/systemd/system" "$F" "$E"
   echo "${1:-0}" >"$E/failures"; : >"$E/log"
-  printf 'version=9.9.9\n' >"$S/opt/tonatiuh-paquete/9.9.9/version.txt"
+  printf 'version=9.9.9\n' >"$S/opt/tonatiuh-package/9.9.9/version.txt"
   # fake install.sh: fails the first times (a cut); then writes what the installer leaves and the core's code
-  cat >"$S/opt/tonatiuh-paquete/9.9.9/install.sh" <<'I'
+  cat >"$S/opt/tonatiuh-package/9.9.9/install.sh" <<'I'
 echo "install $*" >>"$E/log"
 n=$(cat "$E/failures"); if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$E/failures"; echo "tonatiuh: el motor no contesta" >&2; exit 1; fi
 mkdir -p "$TONATIUH_SYSROOT/opt/tonatiuh/data"; echo QWERTY23 >"$TONATIUH_SYSROOT/opt/tonatiuh/data/first-run.txt"
@@ -33,13 +33,13 @@ grep -q '^install --yes --install-engine --firewall no$' "$E/log" && ok "install
 a | grep -q 'QWERTY23' && a | grep -q '0123abcd' && a | grep -q 'https://tonatiuh.local' && ok "code, fingerprint and address in /boot/firmware" || fail "file: $(a)"
 a | grep -q '192.0.2.10' && ok "and the IP, in case tonatiuh.local does not resolve" || fail "no IP: $(a)"
 grep -q 'systemctl disable tonatiuh-first-run.service' "$E/log" && ok "disables itself when done" || fail "not disabled"
-[ ! -e "$S/opt/tonatiuh-paquete" ] && ok "deletes the package copy (its images are already in the engine)" || fail "left the package"
+[ ! -e "$S/opt/tonatiuh-package" ] && ok "deletes the package copy (its images are already in the engine)" || fail "left the package"
 
 # a cut: the first time it fails, writes down why and does not disable itself; the next time it resumes and finishes
 prepare 1
 run && fail "with install failing it should fail" || ok "if install fails, it fails (the unit retries)"
 a | grep -q 'el motor no contesta' && ok "and writes the error to /boot/firmware" || fail "no error: $(a)"
-! grep -q 'systemctl disable' "$E/log" && [ -d "$S/opt/tonatiuh-paquete" ] && ok "without disabling itself or deleting the package" || fail "disabled or deleted after failing"
+! grep -q 'systemctl disable' "$E/log" && [ -d "$S/opt/tonatiuh-package" ] && ok "without disabling itself or deleting the package" || fail "disabled or deleted after failing"
 run && a | grep -q 'QWERTY23' && grep -q 'systemctl disable' "$E/log" && ok "the next time it resumes and finishes" || fail "did not resume: $(a)"
 
 # no network (neither cable nor Wi-Fi): the note says so, no install is tried and the unit retries; with a network, it goes on
@@ -50,7 +50,7 @@ a | grep -q 'conecta la Pi a internet' && a | grep -qi 'connect the Pi to the in
 rm "$E/offline"; run && a | grep -q 'QWERTY23' && ok "with a network, the next time it finishes" || fail "with a network it did not finish: $(a)"
 # the engine could not be downloaded (a mirror down or no way out to the internet): the note also asks for internet
 prepare 0
-printf '#!/bin/sh\necho "install $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-paquete/9.9.9/install.sh"
+printf '#!/bin/sh\necho "install $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-package/9.9.9/install.sh"
 run; a | grep -q 'conecta la Pi a internet' && ok "if it could not download the engine, it also asks for internet" || fail "no internet for the engine: $(a)"
 
 # the note is replaced whole at once (a new file and mv), and not rewritten if unchanged: spares the boot FAT
@@ -59,12 +59,12 @@ grep -q "^mv $S/boot/firmware/tonatiuh-first-run.txt.new $S/boot/firmware/tonati
 prepare 0; touch "$E/offline"; run; run; n=$(grep -c "^mv .*tonatiuh-first-run.txt.new" "$E/log")
 [ "$n" = 1 ] && ok "no network twice: the note is written only once (unchanged)" || fail "the note was rewritten $n times"
 # bounded waits: if the core never gives the code or the edge the fingerprint, it finishes anyway (60 × 5 s and 24 × 5 s at most)
-prepare 0; sed -i '/first-run.txt/d' "$S/opt/tonatiuh-paquete/9.9.9/install.sh"; printf '#!/bin/sh\nexit 0\n' >"$F/curl"
+prepare 0; sed -i '/first-run.txt/d' "$S/opt/tonatiuh-package/9.9.9/install.sh"; printf '#!/bin/sh\nexit 0\n' >"$F/curl"
 if timeout 20 env PATH="$F:$PATH" E="$E" TONATIUH_SYSROOT="$S" sh "$R/release/sd-image/first-run.sh" >"$tmp/s" 2>&1; then
   n=$(grep -c '^sleep' "$E/log"); [ "$n" -le 84 ] && ok "no code or fingerprint: finishes after bounded waits ($n)" || fail "waited $n times"
 else fail "no code or fingerprint and it did not finish (unbounded wait?)"; fi
 # without the package: it does not go on
-prepare 0; rm -rf "$S/opt/tonatiuh-paquete/9.9.9"
+prepare 0; rm -rf "$S/opt/tonatiuh-package/9.9.9"
 run && fail "without the package it should fail" || { ! grep -q '^install' "$E/log" && a | grep -q 'no se encontró el paquete' && ok "without the package: does not go on and says so" || fail "went on without the package: $(a)"; }
 # IPv6: an IPv6 default route also counts as a network
 prepare 0; printf '#!/bin/sh\ncase "$*" in *"-6 route show default"*) echo "default via 2001:db8::1 dev eth0";; *) ;; esac\n' >"$F/ip"; chmod +x "$F/ip"
@@ -85,7 +85,7 @@ a | grep -q 'ya se usó' && ok "TONATIUH_SISTEMA and --nota still work" || fail 
 # the unit: once only, after the network, retries if it fails and never without the package
 u=$R/release/sd-image/tonatiuh-first-run.service
 grep -q '^After=.*network-online.target' "$u" && grep -q '^Wants=network-online.target' "$u" && ok "unit: after the network" || fail "unit without network-online"
-grep -q '^ConditionPathExists=/opt/tonatiuh-paquete' "$u" && ok "unit: only if the package is there" || fail "unit without ConditionPathExists"
+grep -q '^ConditionPathExists=/opt/tonatiuh-package' "$u" && ok "unit: only if the package is there" || fail "unit without ConditionPathExists"
 grep -q '^Restart=on-failure' "$u" && grep -q '^StartLimitIntervalSec=0' "$u" && ok "unit: retries if it fails" || fail "unit without retries"
 grep -q '^WantedBy=multi-user.target' "$u" && ok "unit: starts with the system" || fail "unit without WantedBy"
 grep -q '^RestartSec=30s' "$u" && grep -q '^TimeoutStartSec=' "$u" && ok "unit: retries every 30 s and with a time limit" || fail "unit without RestartSec or TimeoutStartSec"

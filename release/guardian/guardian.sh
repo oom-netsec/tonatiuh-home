@@ -13,7 +13,9 @@ old=release/guardian/permitidos.txt   # its name before 0.4: a tree or a commit 
 allowlist="$here/allowlist.txt"
 # gitleaks: the version pinned in release/tools/fetch.sh (its cached copy first); any other version is a finding
 gitleaks_version=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$here/../tools/fetch.sh")
-gitleaks_bin=${GITLEAKS:-$HOME/.cache/tonatiuh-producto/herramientas/gitleaks-$gitleaks_version}
+cache_dir=$HOME/.cache/tonatiuh-producto; gitleaks_bin=$cache_dir/tools/gitleaks-$gitleaks_version
+[ -x "$gitleaks_bin" ] || [ ! -x "$cache_dir/herramientas/gitleaks-$gitleaks_version" ] || gitleaks_bin=$cache_dir/herramientas/gitleaks-$gitleaks_version   # the folder's name until 0.4
+gitleaks_bin=${GITLEAKS:-$gitleaks_bin}
 [ -n "${GITLEAKS:-}" ] || [ -x "$gitleaks_bin" ] || gitleaks_bin=$(command -v gitleaks || echo "$gitleaks_bin")
 maintainer_name=zylant
 maintainer_email=zylant@casa-panel.local

@@ -27,7 +27,7 @@ loop=$(sudo losetup -rfP --show "$T/imagen.img")
 [[ $loop =~ ^/dev/loop[0-9]+$ ]] || { echo "unexpected loop: $loop" >&2; exit 2; }
 sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "could not mount the image" >&2; exit 2; }
 
-grep -qx "version=$v" "$M/opt/tonatiuh-paquete/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-paquete/$v/tonatiuh-imagenes-$v.tar" ] &&
+grep -qx "version=$v" "$M/opt/tonatiuh-package/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-package/$v/tonatiuh-images-$v.tar" ] &&
   ok "the $v package, with its images" || fail "the $v package is not complete"
 [ -f "$M/etc/systemd/system/tonatiuh-first-run.service" ] && [ -L "$M/etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service" ] &&
   cmp -s "$here/tonatiuh-first-run.service" "$M/etc/systemd/system/tonatiuh-first-run.service" && ok "the first-run unit, enabled" || fail "no enabled first-run unit"
@@ -35,7 +35,7 @@ cmp -s "$here/first-run.sh" "$M/usr/local/lib/tonatiuh/first-run.sh" && ok "its 
 cmp -s "$here/tonatiuh-notice.service" "$M/etc/systemd/system/tonatiuh-notice.service" && cmp -s "$here/tonatiuh-notice.timer" "$M/etc/systemd/system/tonatiuh-notice.timer" &&
   ok "the note's unit and timer" || fail "no tonatiuh-notice.service or .timer"
 mkdir -p "$T/sellado"; tar -xzf "$package" -C "$T/sellado" --no-same-owner
-diff -r "$T/sellado/$v" "$M/opt/tonatiuh-paquete/$v" >/dev/null 2>&1 && ok "the image's package equals the sealed one" || fail "the image's package does not equal the sealed one"
+diff -r "$T/sellado/$v" "$M/opt/tonatiuh-package/$v" >/dev/null 2>&1 && ok "the image's package equals the sealed one" || fail "the image's package does not equal the sealed one"
 [ ! -e "$M/opt/tonatiuh" ] && ok "Tonatiuh not installed (the first run installs it)" || fail "it already carries /opt/tonatiuh"
 
 # no keys: neither SSH host keys nor private keys in what does not belong to a system package
@@ -46,7 +46,7 @@ private=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M
 
 # nothing from the home: the guardian, with the blocklist, over what could carry it; the blocklist and gitleaks count
 a=$T/arbol; mkdir -p "$a"
-for d in opt/tonatiuh-paquete usr/local/lib/tonatiuh etc boot/firmware root home var/lib/cloud; do
+for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home var/lib/cloud; do
   [ -e "$M/$d" ] && (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null   # relative: without the mount's path
 done
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"

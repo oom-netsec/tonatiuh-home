@@ -1,5 +1,5 @@
 #!/bin/bash
-# Downloads a tool at a pinned version, checks its SHA256 and prints where it is (outside the repo, in ~/.cache/tonatiuh-producto/herramientas,
+# Downloads a tool at a pinned version, checks its SHA256 and prints where it is (outside the repo, in ~/.cache/tonatiuh-producto/tools,
 # a folder name kept so existing caches stay valid).
 # Usage: $(release/tools/fetch.sh gitleaks)   To move to a new version: change the version and hash here, in a PR.
 set -euo pipefail
@@ -21,7 +21,9 @@ if [ "$1" != oui ] && [ "$(uname -sm)" != "Linux x86_64" ]; then
   echo "fetch.sh: the pinned $1 is for Linux x86-64 and this is $(uname -sm): install $1 $v (that exact version) and put it on your PATH${b:+ (the one at $b is another version)}" >&2
   exit 1
 fi
-d="${HOME:?}/.cache/tonatiuh-producto/herramientas"; dest="$d/$1-$v"; mkdir -p "$d"
+d="${HOME:?}/.cache/tonatiuh-producto/tools"; dest="$d/$1-$v"; mkdir -p "$d"
+# the folder was «herramientas» until 0.4: a copy there is taken (copied: other checkouts may still read the old folder) and checked below
+o="$HOME/.cache/tonatiuh-producto/herramientas"; [ -e "$dest" ] || [ ! -x "$o/$1-$v" ] || cp -p "$o/$1-$v" "$o/$1-$v.sha256" "$d/" 2>/dev/null || true
 # the cached copy is checked again on every use (its sum, written when it was fetched and verified): a changed one is fetched again
 [ -x "$dest" ] && (cd "$d" && sha256sum -c --quiet --status "${dest##*/}.sha256" 2>/dev/null) || rm -f "$dest" "$dest.sha256"
 if [ ! -x "$dest" ]; then

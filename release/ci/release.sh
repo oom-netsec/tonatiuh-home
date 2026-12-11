@@ -22,6 +22,7 @@ release/sd-image/first-run_test.sh >/dev/null; echo "  ✓ the SD image's first 
 release/sd-image/build_test.sh >/dev/null; echo "  ✓ building the SD image: pinned base and only its own loop device"
 release/tests/clean_test.sh >/dev/null; echo "  ✓ clean: nothing from the laptop in what is published"
 release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linked when given, refused when malformed, never in the tree"
+release/tests/english_flags_test.sh >/dev/null; echo "  ✓ English flags and npm scripts, the 0.3 ones as aliases"
 python3 -I release/tests/device_matrix_test.py >/dev/null; python3 -I release/device_matrix.py --check; echo "  ✓ the device matrix: generated from the catalog, and every guide anchor exists (en, es)"
 release/tests/all_test.sh >/dev/null; echo "  ✓ the CI requires the blacklist"
 release/matrix/fetch_test.sh >/dev/null; echo "  ✓ VM images: the pinned sum wins"

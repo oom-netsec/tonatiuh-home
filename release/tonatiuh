@@ -410,11 +410,11 @@ setup_root() {
 
 load_images() {
   t=$(mktemp -d)
-  tar -xf "$HERE/tonatiuh-imagenes-$VERSION.tar" -C "$t" "imagenes-$ARCH.tar.gz" || { rm -rf "$t"; die "$(t "el paquete no trae imágenes para $ARCH" "the package has no images for $ARCH")"; }
-  awk '{ print $1 }' "$HERE/imagenes-$ARCH.txt" | while read -r i; do
+  tar -xf "$HERE/tonatiuh-images-$VERSION.tar" -C "$t" "images-$ARCH.tar.gz" || { rm -rf "$t"; die "$(t "el paquete no trae imágenes para $ARCH" "the package has no images for $ARCH")"; }
+  awk '{ print $1 }' "$HERE/images-$ARCH.txt" | while read -r i; do
     $ENGINE image inspect "$i" >/dev/null 2>&1 || record image "$i"
   done
-  $ENGINE load -q -i "$t/imagenes-$ARCH.tar.gz" >/dev/null
+  $ENGINE load -q -i "$t/images-$ARCH.tar.gz" >/dev/null
   rm -rf "$t"
 }
 
@@ -1086,7 +1086,7 @@ update_03() { # <package> <version>: the 0.3-only steps; the common path finishe
   [ "$free" -ge $((used * 2 + 102400)) ] || die "$(t "no hay disco para copiar $ROOT antes de actualizar: hacen falta $((used * 2 + 102400)) KB libres y hay $free. No se tocó nada." "not enough disk to copy $ROOT before updating: it needs $((used * 2 + 102400)) KB free and there are $free. Nothing was touched.")"
   # the new images first (the core's runs the migration), not recorded yet: the manifest is converted below
   t=$(mktemp -d)
-  tar -xf "$p/tonatiuh-imagenes-$new_version.tar" -C "$t" "imagenes-$ARCH.tar.gz" && $ENGINE load -q -i "$t/imagenes-$ARCH.tar.gz" >/dev/null ||
+  tar -xf "$p/tonatiuh-images-$new_version.tar" -C "$t" "images-$ARCH.tar.gz" && $ENGINE load -q -i "$t/images-$ARCH.tar.gz" >/dev/null ||
     { rm -rf "$t"; die "$(t "no se pudieron cargar las imágenes de $new_version; no se tocó nada" "could not load $new_version's images; nothing was touched")"; }
   rm -rf "$t"; IMAGES_LOADED=1
   say "$(t "Deteniendo $old_version y copiando $ROOT…" "Stopping $old_version and copying $ROOT…")"
@@ -1123,7 +1123,7 @@ update_03() { # <package> <version>: the 0.3-only steps; the common path finishe
   # the CLI's wrapper names the root with the 0.4 variable
   printf '#!/bin/sh\nTONATIUH_ROOT=%s exec sh %s/tonatiuh "$@"\n' "$ROOT" "$ROOT" | make_file "$SYS/usr/local/bin/tonatiuh" 755
   # 0.4's images, recorded now that the manifest is 0.4's
-  awk '{ print $1 }' "$p/imagenes-$ARCH.txt" | while read -r i; do record image "$i"; done
+  awk '{ print $1 }' "$p/images-$ARCH.txt" | while read -r i; do record image "$i"; done
 }
 # rollback_03 <why>: back to 0.3 with its data, and stop here
 rollback_03() {
@@ -1201,7 +1201,7 @@ cmd_update() {
   fi
   # the old version's images go, and leave the manifest with them
   items | sed -n "s|^image \($LABEL/[^:]*:$old_version\)\$|\1|p" | while read -r i; do
-    awk '{ print $1 }' "$p/imagenes-$ARCH.txt" | grep -qxF "$i" && continue   # still used by the new version
+    awk '{ print $1 }' "$p/images-$ARCH.txt" | grep -qxF "$i" && continue   # still used by the new version
     $ENGINE rmi "$i" >/dev/null 2>&1 || true
     grep -vxF "  {\"type\": \"image\", \"value\": \"$i\"}," "$MANIFEST" >"$MANIFEST.new" && mv "$MANIFEST.new" "$MANIFEST"
   done

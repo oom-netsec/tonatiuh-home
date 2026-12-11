@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds a version's package in release/output/<version>/: amd64 and arm64 images, SBOM, compose, configuration templates,
 # install.sh, the CLI and SHA256SUMS; and the same package as release/output/tonatiuh-<version>.tar.gz, with its .sha256 next to it. Nothing leaves the laptop.
-# Usage: build.sh [--arq amd64|arm64|todas]   (default: todas, both architectures)
+# Usage: build.sh [--arch amd64|arm64|all]   (default: all, both architectures; 0.3's --arq … todas still works until 1.0)
 # The images only copy files: nothing foreign runs and no emulation is needed. The base images come from what podman already
 # stores (by digest and architecture); if one is missing it stops: downloading it is the owner's decision.
 set -euo pipefail
@@ -10,7 +10,7 @@ cd "$(dirname "$(readlink -f "$0")")/.."
 source release/env.sh
 arches="amd64 arm64"
 while [ $# -gt 0 ]; do case "$1" in
-  --arq) case "${2:-}" in amd64|arm64) arches=$2;; todas) ;; *) echo "unknown architecture: ${2:-}" >&2; exit 2;; esac; shift 2;;
+  --arch | --arq) case "${2:-}" in amd64|arm64) arches=$2;; all | todas) ;; *) echo "unknown architecture: ${2:-}" >&2; exit 2;; esac; shift 2;;
   *) sed -n '2,4p' "$0" >&2; exit 2;; esac; done
 # TONATIUH_REPO_URL: the public repository's URL, ending in «/» (the core derives its guides and «Report a device» links from it). It
 # never lives in the tree; the maintainer keeps it next to the blocklist and rehearse.sh requires it. Without it (dev and CI builds)
@@ -84,10 +84,10 @@ for arch in $arches; do
   for s in collector executor discovery; do build_image "$s" release/images/service.Dockerfile; done
   build_image go2rtc release/images/go2rtc/Dockerfile
   build_image mosquitto release/images/mosquitto/Dockerfile
-  podman save -q --format docker-archive -m -o "$T/imagenes.tar" "${images[@]}"
+  podman save -q --format docker-archive -m -o "$T/images.tar" "${images[@]}"
   # podman names them localhost/…; docker and podman load them without that prefix
-  python3 -I release/rename_images.py "$T/imagenes.tar" "$T/imagenes-$arch.tar" "$output/imagenes-$arch.txt"
-  gzip -n -9 -f "$T/imagenes-$arch.tar"; rm "$T/imagenes.tar"
+  python3 -I release/rename_images.py "$T/images.tar" "$T/images-$arch.tar" "$output/images-$arch.txt"
+  gzip -n -9 -f "$T/images-$arch.tar"; rm "$T/images.tar"
   syft=$(release/tools/fetch.sh syft)
   for i in "${images[@]}"; do n=${i##*/}; podman save -q --format docker-archive -o "$T/one.tar" "$i"
     # with their own name and version: without them, syft names the document after the tar's local path (the builder's $HOME)
@@ -97,12 +97,12 @@ for arch in $arches; do
   podman rmi -f "${images[@]}" >/dev/null; built=()   # they stay in the package; the next architecture uses the same names
 done
 # a single file with the images of every architecture; install.sh loads its own
-(cd "$T" && tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -cf "$output_abs/tonatiuh-imagenes-$version.tar" imagenes-*.tar.gz)
+(cd "$T" && tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -cf "$output_abs/tonatiuh-images-$version.tar" images-*.tar.gz)
 
 # 3. everything else that ships
 cp release/compose/compose.yml release/compose/compose.tftp.yml release/install.sh release/tonatiuh "$output/"
 cp release/site/{core,collector,executor,discovery}.json "$output/config/"
-printf 'version=%s\ncommit=%s\narquitecturas=%s\n' "$version" "$commit" "$arches" >"$output/version.txt"
+printf 'version=%s\ncommit=%s\narchitectures=%s\n' "$version" "$commit" "$arches" >"$output/version.txt"
 chmod -R u=rwX,go=rX "$output"; chmod 755 "$output/install.sh" "$output/tonatiuh"
 (cd "$output" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) >"$T/sums"; mv "$T/sums" "$output/SHA256SUMS"
 tar -C release/output --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -cf - "$version" | gzip -n -9 >"release/output/tonatiuh-$version.tar.gz"   # -n: no time in the gzip

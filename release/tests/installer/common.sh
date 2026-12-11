@@ -28,12 +28,12 @@ setup() {
   : >"$LOG"
   cp "$REPO/release/tonatiuh" "$REPO/release/install.sh" "$REPO/release/compose/compose.yml" "$REPO/release/compose/compose.tftp.yml" "$PKG/"
   cp "$REPO"/release/site/{core,collector,executor,discovery}.json "$PKG/config/"
-  printf 'version=0.1.0\ncommit=0\narquitecturas=amd64 arm64\n' >"$PKG/version.txt"
+  printf 'version=0.1.0\ncommit=0\narchitectures=amd64 arm64\n' >"$PKG/version.txt"
   for a in amd64 arm64; do
-    echo "image $a" | gzip >"$tmp/case/imagenes-$a.tar.gz"
-    for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PKG/imagenes-$a.txt"
+    echo "image $a" | gzip >"$tmp/case/images-$a.tar.gz"
+    for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PKG/images-$a.txt"
   done
-  tar -C "$tmp/case" -cf "$PKG/tonatiuh-imagenes-0.1.0.tar" imagenes-amd64.tar.gz imagenes-arm64.tar.gz
+  tar -C "$tmp/case" -cf "$PKG/tonatiuh-images-0.1.0.tar" images-amd64.tar.gz images-arm64.tar.gz
   echo x86_64 >"$STATE/arch"
   distro "$d"
   # what was already on the machine: uninstalling never touches it
@@ -80,7 +80,7 @@ case "$1 ${2:-}" in
   "version "*) cat "$STATE/docker";;
   "compose version") echo "Docker Compose version v2.30.0";;
   "image inspect") grep -qx "$3" "$STATE/images" 2>/dev/null;;
-  "load "*) cut -d" " -f1 "$TONATIUH_SISTEMA/../package/imagenes-amd64.txt" >>"$STATE/images";;
+  "load "*) cut -d" " -f1 "$TONATIUH_SISTEMA/../package/images-amd64.txt" >>"$STATE/images";;
   "rmi "*) grep -vx "$2" "$STATE/images" >"$STATE/i2"; mv "$STATE/i2" "$STATE/images";;
   *) ;;
 esac'

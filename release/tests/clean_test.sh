@@ -39,8 +39,8 @@ fresh; echo "not a gzip" >"$d/roto.tar.gz"; red "a tar.gz that cannot be opened"
 fresh; echo clean >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 -czf "$d/p.tar.gz" f; echo clean | xz >"$d/l.xz"; green "clean compressed files"
 # nested: tar → tar.gz → tar with the file inside; and nested too deep
 fresh; mkdir -p "$tmp/w/c"; echo "ruta /home/fulano/src" >"$tmp/w/c/f"; tar -C "$tmp/w/c" --owner=0 --group=0 -cf "$tmp/w/capa.tar" f
-tar -C "$tmp/w" --owner=0 --group=0 -czf "$tmp/w/img.tar.gz" capa.tar; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/imagenes.tar" img.tar.gz
-red "inside tar → tar.gz → tar"; grep -q 'imagenes.tar!img.tar.gz' "$tmp/s" && ok "and it says where" || bad "it did not say where: $(head -1 "$tmp/s")"
+tar -C "$tmp/w" --owner=0 --group=0 -czf "$tmp/w/img.tar.gz" capa.tar; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/images.tar" img.tar.gz
+red "inside tar → tar.gz → tar"; grep -q 'images.tar!img.tar.gz' "$tmp/s" && ok "and it says where" || bad "it did not say where: $(head -1 "$tmp/s")"
 fresh; echo clean >"$tmp/w/f"; a=f; for i in $(seq 1 13); do tar -C "$tmp/w" --owner=0 --group=0 -cf "$tmp/w/n$i.tar" "$a"; a=n$i.tar; done; cp "$tmp/w/$a" "$d/"
 red "nested too deep"; grep -q 'nested too deep' "$tmp/s" && ok "and it says so" || bad "it did not say «nested too deep»"
 # the old variable names (TONATIUH_PRUEBA, TONATIUH_PRIVADOS) still work

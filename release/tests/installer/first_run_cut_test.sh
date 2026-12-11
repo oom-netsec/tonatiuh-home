@@ -5,7 +5,7 @@
 source "$(dirname "$0")/common.sh"
 echo "first run after a cut at the end"
 setup raspbian-13; with_docker
-mkdir -p "$SYS/opt/tonatiuh-paquete" "$SYS/boot/firmware"; cp -r "$PKG" "$SYS/opt/tonatiuh-paquete/0.1.0"
+mkdir -p "$SYS/opt/tonatiuh-package" "$SYS/boot/firmware"; cp -r "$PKG" "$SYS/opt/tonatiuh-package/0.1.0"
 fake ip 'case "$*" in *"route show default"*) echo "default via 192.0.2.1 dev eth0";; *"route get"*) echo "192.0.2.1 dev eth0 src 192.0.2.10 uid 0";; *) exit 1;; esac'
 fake curl 'echo "{\"huellaCA\":\"0123abcd\",\"pendiente\":true}"'; fake sleep 'exit 0'
 first_run() { TONATIUH_SISTEMA="$SYS" sh "$REPO/release/sd-image/first-run.sh" >"$tmp/s" 2>&1; }

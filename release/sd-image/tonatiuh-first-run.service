@@ -2,7 +2,7 @@
 Description=Tonatiuh: first run of the SD image
 Wants=network-online.target
 After=network-online.target avahi-daemon.service
-ConditionPathExists=/opt/tonatiuh-paquete
+ConditionPathExists=/opt/tonatiuh-package
 StartLimitIntervalSec=0
 
 [Service]

@@ -19,8 +19,8 @@ package_03() {
   tar -C "$tmp" -cf "$P03/tonatiuh-imagenes-0.3.1.tar" imagenes-amd64.tar.gz imagenes-arm64.tar.gz
 }
 # the 0.4 package: the harness's, as 0.4.0
-package_04() { sed -i 's/^version=.*/version=0.4.0/' "$PKG/version.txt"; sed -i 's/:0.1.0 /:0.4.0 /' "$PKG"/imagenes-*.txt
-  mv "$PKG/tonatiuh-imagenes-0.1.0.tar" "$PKG/tonatiuh-imagenes-0.4.0.tar"; }
+package_04() { sed -i 's/^version=.*/version=0.4.0/' "$PKG/version.txt"; sed -i 's/:0.1.0 /:0.4.0 /' "$PKG"/images-*.txt
+  mv "$PKG/tonatiuh-images-0.1.0.tar" "$PKG/tonatiuh-images-0.4.0.tar"; }
 # what a fake «core -upgrade» does: the renames Backend's does (enough of them for the CLI's steps), or it fails
 upgrade_ok() { cat >"$STATE/upgrade.sh" <<'EOF'
 #!/bin/bash

@@ -30,7 +30,7 @@ t0=$SECONDS step=0 read_only='' image='' total=8
 case $cell in pi-real-lectura*) read_only=1 total=10 ;; pi-imagen*) image=1 ;; esac
 note=/boot/firmware/tonatiuh-first-run.txt
 # what the image brings on top of Raspberry Pi OS (with PREPARE_IMAGE=1 the cell puts it there, and removes it at the end)
-from_image="/opt/tonatiuh-paquete /usr/local/lib/tonatiuh /etc/systemd/system/tonatiuh-first-run.service /etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service /etc/systemd/system/tonatiuh-notice.service /etc/systemd/system/tonatiuh-notice.timer /etc/systemd/system/timers.target.wants/tonatiuh-notice.timer $note"
+from_image="/opt/tonatiuh-package /usr/local/lib/tonatiuh /etc/systemd/system/tonatiuh-first-run.service /etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service /etc/systemd/system/tonatiuh-notice.service /etc/systemd/system/tonatiuh-notice.timer /etc/systemd/system/timers.target.wants/tonatiuh-notice.timer $note"
 ok() { step=$((step + 1)); printf '%s\t%s\t%s\n' "$step" "$1" "$2" >>"$T/pasos.tsv"; echo "  ✓ $cell $step. $1: $2"; }
 finish() { # one row in the result (nothing from the LAN) and, unless KEEP=1, no logs
   local res=$1 det=$2 sec=$((SECONDS - t0)) r=${RESULT:-${RESULTADO:-$here/result-pi-real-${v%.*}.md}}
@@ -75,7 +75,7 @@ if [ -n "$image" ] && [ "$PREPARE_IMAGE" = 1 ]; then
     "$here/../sd-image/tonatiuh-first-run.service" "$here/../sd-image/tonatiuh-notice.service" "$here/../sd-image/tonatiuh-notice.timer" "$PI_SSH:" || fail "the image's files were not copied"
   pol0=$(pol)   # the FORWARD policy before anything (the first run installs the engine)
   prepared=1
-  "${S[@]}" "sudo mkdir -p /opt/tonatiuh-paquete /usr/local/lib/tonatiuh && sudo tar -xzf ${package##*/} -C /opt/tonatiuh-paquete --no-same-owner &&
+  "${S[@]}" "sudo mkdir -p /opt/tonatiuh-package /usr/local/lib/tonatiuh && sudo tar -xzf ${package##*/} -C /opt/tonatiuh-package --no-same-owner &&
     sudo install -m 755 first-run.sh /usr/local/lib/tonatiuh/ && sudo install -m 644 tonatiuh-first-run.service tonatiuh-notice.service tonatiuh-notice.timer /etc/systemd/system/ &&
     sudo ln -sf /etc/systemd/system/tonatiuh-first-run.service /etc/systemd/system/multi-user.target.wants/ &&
     rm -f ${package##*/} first-run.sh tonatiuh-first-run.service tonatiuh-notice.service tonatiuh-notice.timer" || fail "could not put the image's files in place"
@@ -103,7 +103,7 @@ if [ -n "$image" ]; then
   wait_for 1800 ready || fail "the first run did not finish in 30 min: $("${S[@]}" "sudo head -1 $note" 2>/dev/null)"
   "${S[@]}" "sudo grep -qE 'falló|failed' $note" && fail "the first run failed: $("${S[@]}" "sudo head -1 $note")"
   [ "$("${S[@]}" 'systemctl is-enabled tonatiuh-first-run.service 2>/dev/null')" = disabled ] || fail "the first-run unit is still enabled"
-  "${S[@]}" '[ ! -e /opt/tonatiuh-paquete ]' || fail "the package copy was left in /opt/tonatiuh-paquete"
+  "${S[@]}" '[ ! -e /opt/tonatiuh-package ]' || fail "the package copy was left in /opt/tonatiuh-package"
   "${S[@]}" "sudo grep -Eq 'Certificate fingerprint|[0-9a-f]{64}' $note" || fail "the note does not carry the fingerprint"
   engine=$("${S[@]}" 'sudo docker version --format "docker {{.Server.Version}}"' 2>/dev/null)
   [ -n "$engine" ] || fail "cannot tell which engine it ended up with"

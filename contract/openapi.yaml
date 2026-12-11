@@ -10144,12 +10144,14 @@ components:
         error:
           type: string
           nullable: true
-          description: Why the latest reading failed; with an error, data is the last good one (or null)
+          description: Why the latest reading failed; with an error, data is the last good one (or null). texts.error when it has a key (as Source)
         data:
           allOf:
           - $ref: '#/components/schemas/NetworkData'
           nullable: true
           type: object
+        texts:
+          $ref: '#/components/schemas/Texts'
       required:
       - connector
       - when
@@ -10394,11 +10396,11 @@ components:
           description: Clients the device listed without a valid MAC; not shown (presence never keys on an IP alone)
         unknowns:
           type: array
-          description: 'clear_text: read over plain http, so its login and what it reads travel unencrypted (text switch.unknown.clear_text)'
+          description: 'http_clear_text: read over plain http, so its login and what it reads travel unencrypted (text network.unknown.http_clear_text)'
           items:
             type: string
             enum:
-            - clear_text
+            - http_clear_text
       required:
       - system
       - clients

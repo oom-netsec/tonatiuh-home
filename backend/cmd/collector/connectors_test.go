@@ -337,7 +337,7 @@ func TestControllerSaysClearTextAndRefusal(t *testing.T) {
 	ok := func(context.Context) (reading.NetworkData, error) { return reading.NewNetworkData(), nil }
 	for url, plain := range map[string]bool{"http://192.0.2.1:5000": true, "HTTP://192.0.2.1": true, "https://192.0.2.1": false} {
 		x, _ := controller(url, ok)(t.Context(), reading.Orders{})
-		if slices.Contains(x.(reading.NetworkData).Unknowns, "clear_text") != plain {
+		if slices.Contains(x.(reading.NetworkData).Unknowns, "http_clear_text") != plain {
 			t.Errorf("%s: %v", url, x)
 		}
 	}

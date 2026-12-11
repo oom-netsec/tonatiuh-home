@@ -136,6 +136,16 @@ func TestNetworkControllers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for role, raw := range map[string]bool{"admin": true, "viewer": false, "wall": false} {
+		var tt []struct {
+			Connector string
+			Texts     map[string]struct{ Key string }
+		}
+		b.good(req{method: "GET", rpath: "/api/v1/network/controllers", role: role}, &tt)
+		for _, x := range tt { // the public error carries its key, as in /settings/sources; a device's own words don't
+			if x.Connector == "unifi" && (x.Texts["error"].Key == "error.device.not_answering") == raw {
+				t.Errorf("%s: %+v", role, x.Texts)
+			}
+		}
 		b.good(req{method: "GET", rpath: "/api/v1/network/controllers", role: role}, &l)
 		for _, x := range l {
 			if x.Connector == "unifi" && (x.Error == nil || strings.Contains(*x.Error, "192.0.2.77") != raw || strings.Contains(*x.Error, "tonatiuh-ro") != raw) {

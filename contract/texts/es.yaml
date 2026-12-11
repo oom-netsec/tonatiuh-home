@@ -1130,3 +1130,5 @@ switch.unknown.des_privacy: {data: {}, text: "Privacidad DES: débil (mejor que 
 # Los avisos y errores propios de la impresora 3D, por su código (HMS_… o XXXX-XXXX)
 bambu.hms: {data: {code: string}, text: "Aviso {code}"}
 bambu.error: {data: {code: string}, text: "Error {code}"}
+# A router or controller read over plain http (NetworkData.unknowns)
+network.unknown.http_clear_text: {data: {}, text: "Se lee por http sin cifrar: la contraseña y lo que lee viajan sin cifrar"}

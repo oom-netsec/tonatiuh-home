@@ -49,14 +49,16 @@ const (
 	poeBudget     = ".1.3.6.1.2.1.105.1.3.1.1.2"
 	poeUsed       = ".1.3.6.1.2.1.105.1.3.1.1.4"
 	sensorType    = ".1.3.6.1.2.1.99.1.1.1.1"
+	sensorScale   = ".1.3.6.1.2.1.99.1.1.1.2" // 9 = units, 8 = milli, 10 = kilo… (powers of 1000)
 	sensorPrec    = ".1.3.6.1.2.1.99.1.1.1.3"
 	sensorValue   = ".1.3.6.1.2.1.99.1.1.1.4"
+	sensorStatus  = ".1.3.6.1.2.1.99.1.1.1.5" // 1 = ok
 )
 
 // Tables is the whole list it walks: the closed list of what it asks a switch.
 var Tables = []string{sysDescr, sysUpTime, sysName, entClass, entModel, ifDescr, ifType, ifAdmin, ifOper, ifInOctets, ifInErrors, ifOutOctets, ifOutDiscards, ifName, ifHCIn, ifHCOut, ifHighSpeed,
 	ifAlias, basePortIf, fdbPort, fdbStatus, qFdbPort, qFdbStatus, lldpRemPort, lldpRemDesc, lldpRemName, poeStatus, poeClass, poeBudget, poeUsed, sensorType,
-	sensorPrec, sensorValue}
+	sensorScale, sensorPrec, sensorValue, sensorStatus}
 
 var poeState = map[int64]string{1: "off", 2: "searching", 3: "delivering", 4: "failure", 5: "test", 6: "other_fault"} // the same words as cisco-ios
 
@@ -64,11 +66,9 @@ type viewer interface {
 	Table(context.Context, string) (map[string]snmp.Value, error)
 }
 
-// Data is a switch reading plus what it could not know: counters32 (no 64-bit counters: rates wrap sooner), poe, lldp, temperature.
-type Data struct {
-	reading.SwitchData
-	Unknowns []string `json:"unknowns"`
-}
+// Data is a switch reading; its Unknowns say what it could not know: counters32 (no 64-bit counters: rates wrap sooner), poe,
+// lldp, temperature, model. The very type the core reads (audit 0.4, C1: a wrapper of its own was refused there).
+type Data = reading.SwitchData
 
 type counters struct{ in, out, errors, discards int64 }
 
@@ -99,9 +99,20 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 	bridge := func(bp string) int { return int(c[basePortIf][bp].Num) }
 
 	macs := map[int][]reading.MACPort{}
-	port, status, skip := c[qFdbPort], c[qFdbStatus], 1 // Q-BRIDGE first: the FDB id comes before the MAC
-	if len(port) == 0 {
-		port, status, skip = c[fdbPort], c[fdbStatus], 0
+	// Q-BRIDGE first (the FDB id comes before the MAC), then BRIDGE-MIB; each only with its status column: without it the switch's own
+	// MAC can't be told from a learned one.
+	var port, status map[string]snmp.Value
+	skip := 0
+	switch {
+	case len(c[qFdbPort]) > 0 && len(c[qFdbStatus]) > 0:
+		port, status, skip = c[qFdbPort], c[qFdbStatus], 1
+	case len(c[fdbPort]) > 0 && len(c[fdbStatus]) > 0:
+		port, status = c[fdbPort], c[fdbStatus]
+	case len(c[qFdbPort]) > 0 || len(c[fdbPort]) > 0:
+		d.Unknowns = append(d.Unknowns, "macs")
+	}
+	if len(c[basePortIf]) == 0 { // no bridge port → ifIndex map: MACs, LLDP and PoE can't be placed
+		d.Unknowns = append(d.Unknowns, "bridge")
 	}
 	for suf, bp := range port {
 		p := strings.Split(suf, ".")
@@ -124,7 +135,11 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 	poe := map[int]*reading.PoE{}
 	for suf, st := range c[poeStatus] {
 		if p := strings.Split(suf, "."); len(p) == 2 {
-			x := &reading.PoE{State: poeState[st.Num], Class: int(max(0, c[poeClass][suf].Num-1))} // shortcut: Watts stays 0, POWER-ETHERNET has no per-port power; nullable once the contract says so
+			x := &reading.PoE{State: poeState[st.Num]} // Watts stays null: POWER-ETHERNET has no per-port power
+			if cl, there := c[poeClass][suf]; there && cl.Num >= 1 {
+				k := int(cl.Num - 1)
+				x.Class = &k
+			}
 			if x.State == "" {
 				x.State = "?"
 			}
@@ -137,6 +152,12 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 	if !hc {
 		in, out = c[ifInOctets], c[ifOutOctets]
 		d.Unknowns = append(d.Unknowns, "counters32")
+	}
+	if len(c[ifOper]) == 0 { // without it every port would read «down»
+		d.Unknowns = append(d.Unknowns, "port_state")
+	}
+	if len(c[ifHighSpeed]) == 0 {
+		d.Unknowns = append(d.Unknowns, "speed")
 	}
 	now := map[int]counters{}
 	seconds := t.Sub(r.at).Seconds()
@@ -163,7 +184,13 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 			p.MACs = []reading.MACPort{}
 		}
 		slices.SortFunc(p.MACs, func(a, b reading.MACPort) int { return strings.Compare(a.MAC, b.MAC) })
-		x := counters{in[k].Num, out[k].Num, c[ifInErrors][k].Num, c[ifOutDiscards][k].Num}
+		i, iok := in[k]
+		o, ook := out[k]
+		if !iok || !ook { // a counter it did not give is not 0: no rate for that port
+			d.Ports = append(d.Ports, p)
+			continue
+		}
+		x := counters{i.Num, o.Num, c[ifInErrors][k].Num, c[ifOutDiscards][k].Num}
 		now[ix] = x
 		if a, there := r.previous[ix]; there && seconds > 0 {
 			y := counters{x.in - a.in, x.out - a.out, x.errors - a.errors, x.discards - a.discards}
@@ -197,8 +224,7 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 	}
 	d.PoEBudgetW, d.PoEUsedW = watts(c[poeBudget]), watts(c[poeUsed])
 	for _, k := range slices.Sorted(maps.Keys(c[sensorType])) {
-		if c[sensorType][k].Num == 8 { // celsius; the first one, as listed
-			x := float64(c[sensorValue][k].Num) / math.Pow10(int(c[sensorPrec][k].Num))
+		if x, ok := celsius(c, k); ok { // the first good one, as listed
 			d.Temperature = &x
 			break
 		}
@@ -211,6 +237,27 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 	slices.Sort(d.Unknowns)
 	r.previous, r.at = now, t
 	return d, nil
+}
+
+// celsius of sensor k: only a celsius sensor (type 8) whose status is ok (or not given), with its scale and a sane precision; a value
+// outside -50…150 °C is not believed.
+func celsius(c map[string]map[string]snmp.Value, k string) (float64, bool) {
+	if c[sensorType][k].Num != 8 {
+		return 0, false
+	}
+	if st, there := c[sensorStatus][k]; there && st.Num != 1 {
+		return 0, false
+	}
+	v, there := c[sensorValue][k]
+	prec, scale := c[sensorPrec][k].Num, int64(9)
+	if sc, ok := c[sensorScale][k]; ok {
+		scale = sc.Num
+	}
+	if !there || prec < 0 || prec > 9 || scale < 1 || scale > 17 {
+		return 0, false
+	}
+	x := float64(v.Num) * math.Pow(1000, float64(scale-9)) / math.Pow10(int(prec))
+	return x, x >= -50 && x <= 150
 }
 
 // system: a scalar (.0) the switch says about itself, cleaned; nil if it says nothing.

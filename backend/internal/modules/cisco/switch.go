@@ -243,7 +243,8 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 		}
 		poe := fmt.Sprintf("1.%d", n) // shortcut: a single switch (PoE group 1 = Gi0/N); a stack would need mapping through entPhysical
 		if e, there := c["poe_status"][poe]; there {
-			p.PoE = &reading.PoE{State: poeState[e.Num], Class: int(max(0, c["poe_class"][poe].Num-1)), Watts: float64((c["poe_mw"][poe].Num+50)/100) / 10}
+			class, w := int(max(0, c["poe_class"][poe].Num-1)), float64((c["poe_mw"][poe].Num+50)/100)/10
+			p.PoE = &reading.PoE{State: poeState[e.Num], Class: &class, Watts: &w}
 			if p.PoE.State == "" {
 				p.PoE.State = "?"
 			}

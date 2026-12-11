@@ -91,7 +91,7 @@ func TestSwitchBySnmp(t *testing.T) {
 		t.Error(d.Host)
 	}
 	p := d.Ports[0]
-	if len(d.Ports) != 3 || p.State != "up" || p.InBps != nil || p.PoE.Watts != 13.4 || p.PoE.Class != 4 || *p.ChangeAgoS != 950 ||
+	if len(d.Ports) != 3 || p.State != "up" || p.InBps != nil || *p.PoE.Watts != 13.4 || *p.PoE.Class != 4 || *p.ChangeAgoS != 950 ||
 		!reflect.DeepEqual(p.MACs, []reading.MACPort{{MAC: mac(9), IP: "192.0.2.9"}}) {
 		t.Fatalf("%+v", p)
 	}

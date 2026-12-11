@@ -8069,8 +8069,12 @@ components:
               - '?'
             class:
               type: integer
+              nullable: true
+              description: null if the switch does not say
             watts:
               type: number
+              nullable: true
+              description: null if not known (an snmp switch has no per-port power)
           required:
           - state
           - class
@@ -8213,6 +8217,23 @@ components:
           type: string
           nullable: true
           description: The first line of its sysDescr
+        unknowns:
+          type: array
+          description: 'What it could not know, or how it was read, by key; its text is switch.unknown.<key> in texts/*.yaml (the web app''s catalog); absent for cisco-ios. counters32: no 64-bit counters, rates wrap sooner; poe, lldp, temperature, model: not published; bridge: no bridge port map, so no MACs, LLDP or PoE per port; macs: the MAC table can''t be trusted; port_state, speed: not published; clear_text: SNMP v2c, the community travels in clear text; des_privacy: DES privacy, weak'
+          items:
+            type: string
+            enum:
+            - counters32
+            - poe
+            - lldp
+            - temperature
+            - model
+            - bridge
+            - macs
+            - port_state
+            - speed
+            - clear_text
+            - des_privacy
         temperature:
           type: number
           nullable: true

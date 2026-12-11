@@ -653,7 +653,9 @@ func (v *LiveHub) applySwitch(l reading.Batch, ts int64) (map[string]float64, er
 	}
 	for _, p := range d.Ports {
 		if p.PoE != nil {
-			m["sw."+p.Port+".poe_used_w"] = p.PoE.Watts
+			if p.PoE.Watts != nil {
+				m["sw."+p.Port+".poe_used_w"] = *p.PoE.Watts
+			}
 		}
 	}
 	return m, nil
@@ -695,8 +697,8 @@ func (v *LiveHub) applyOtherSwitch(keyName string, l reading.Batch, ts int64) (m
 		}
 	}
 	for _, p := range d.Ports {
-		if p.PoE != nil {
-			m[pre+p.Port+".poe_used_w"] = p.PoE.Watts
+		if p.PoE != nil && p.PoE.Watts != nil { // not known is not 0 W
+			m[pre+p.Port+".poe_used_w"] = *p.PoE.Watts
 		}
 	}
 	return m, nil

@@ -1113,3 +1113,15 @@ device.anything_else.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.anything_else.misses.0: {data: {}, text: "Sus puertos, clientes y tráfico: sin conector Tonatiuh solo ve lo que muestra la red"}
 device.anything_else.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
 device.anything_else.steps.1: {data: {}, text: "Si tu modelo no está, manda un «Reporte de equipo»"}
+# Audit 0.4 (C1): what a switch read over SNMP could not know
+switch.unknown.counters32: {data: {}, text: "Sin contadores de 64 bits: las tasas se desbordan antes en puertos con mucho tráfico"}
+switch.unknown.poe: {data: {}, text: "No publica PoE"}
+switch.unknown.lldp: {data: {}, text: "No publica vecinos LLDP"}
+switch.unknown.temperature: {data: {}, text: "No publica una temperatura usable"}
+switch.unknown.model: {data: {}, text: "No publica su modelo (ENTITY-MIB)"}
+switch.unknown.bridge: {data: {}, text: "Sin mapa de puertos del bridge: las MAC, LLDP y PoE no se pueden ubicar en puertos"}
+switch.unknown.macs: {data: {}, text: "Su tabla de MAC no es confiable (sin columna de estado): no se muestran MAC"}
+switch.unknown.port_state: {data: {}, text: "No publica el estado de los puertos: se leen como abajo"}
+switch.unknown.speed: {data: {}, text: "No publica la velocidad de los puertos"}
+switch.unknown.clear_text: {data: {}, text: "SNMP v2c: la comunidad viaja sin cifrar"}
+switch.unknown.des_privacy: {data: {}, text: "Privacidad DES: débil (mejor que v2c sin cifrar)"}

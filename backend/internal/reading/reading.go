@@ -199,6 +199,9 @@ type SwitchData struct {
 	ARP         map[string]string   `json:"arp"`           // MAC → IP, to know the IP of what is on cable
 	IPs         map[string][]string `json:"ips,omitempty"` // MAC → all of them, if it has several
 	Versions    []Version           `json:"versions,omitempty"`
+	// Unknowns: what it could not know or should be said about how it was read (snmp: counters32, poe, lldp, temperature, model,
+	// bridge, clear_text, des_privacy…). Missing for cisco-ios.
+	Unknowns []string `json:"unknowns,omitempty"`
 }
 
 // Port is a physical switch port. Rates come from comparing with the previous reading; null if that can't be done.
@@ -225,9 +228,9 @@ type Port struct {
 
 // PoE of a port.
 type PoE struct {
-	State string  `json:"state"`
-	Class int     `json:"class"`
-	Watts float64 `json:"watts"`
+	State string   `json:"state"`
+	Class *int     `json:"class"` // null: the switch does not say (snmp without the class column)
+	Watts *float64 `json:"watts"` // null: not known (POWER-ETHERNET has no per-port power)
 }
 
 // PortNeighbor is what the device on the other side announces, by CDP or LLDP.

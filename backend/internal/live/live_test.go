@@ -520,7 +520,7 @@ func TestMetricsAndNotices(t *testing.T) {
 	n := func(v int64) *int64 { return &v }
 	u := 40
 	x.sends(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(1), AP: "N"}}, APs: []reading.AP{{Name: "N", Radios: []reading.Radio{{Band: "5 GHz", On: true, ChannelUse: &u}, {Band: "2.4 GHz"}}}}})
-	x.sends(reading.Switch, reading.SwitchData{CPU: f(1), Ports: []reading.Port{{Port: "Gi0/9", State: "up", InBps: n(1), OutBps: n(2), Seconds: 60, PoE: &reading.PoE{State: "delivering", Watts: 9}}}})
+	x.sends(reading.Switch, reading.SwitchData{CPU: f(1), Ports: []reading.Port{{Port: "Gi0/9", State: "up", InBps: n(1), OutBps: n(2), Seconds: 60, PoE: &reading.PoE{State: "delivering", Watts: f(9)}}}})
 	x.sends(reading.Usage, reading.UsageData{DownloadBps: 1})
 	x.sends(reading.Speed, reading.SpeedData{DownloadMbps: 1})
 	x.sends(reading.Probes, []reading.Probe{probe(3, true, 5, 0), {Device: "delete", OK: true}})

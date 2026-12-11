@@ -46,7 +46,7 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 	b := newBench(t)
 	b.fill()
 	model := "MU-3P"
-	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", Model: &model, VLANs: []int{1, 20}, Ports: []reading.Port{{Port: "Gi0/9", State: "up", Mbps: 1000, Description: "bodega"}}}, 0)
+	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", Model: &model, Unknowns: []string{"clear_text", "poe"}, VLANs: []int{1, 20}, Ports: []reading.Port{{Port: "Gi0/9", State: "up", Mbps: 1000, Description: "bodega"}}}, 0)
 	var l []struct {
 		Key, Name, Source string
 		Main, Writes      bool
@@ -62,9 +62,10 @@ func TestOtherSwitchReadsAndNotWrites(t *testing.T) {
 		Ports       []struct{ Port, Description string }
 		Vlans       []int
 		Model, Name *string
+		Unknowns    []string
 	}
 	b.good(req{method: "GET", rpath: "/api/v1/network/switch?switch=sotano", role: "viewer"}, &sw)
-	if sw.Model == nil || *sw.Model != "MU-3P" || sw.Name != nil || len(sw.Ports) != 1 || sw.Ports[0].Port != "Gi0/9" || sw.Ports[0].Description != "bodega" || !slices.Equal(sw.Vlans, []int{1, 20}) {
+	if sw.Model == nil || *sw.Model != "MU-3P" || sw.Name != nil || !slices.Equal(sw.Unknowns, []string{"clear_text", "poe"}) || len(sw.Ports) != 1 || sw.Ports[0].Port != "Gi0/9" || sw.Ports[0].Description != "bodega" || !slices.Equal(sw.Vlans, []int{1, 20}) {
 		t.Fatalf("%+v", sw)
 	}
 	b.good(req{method: "GET", rpath: "/api/v1/network/switch/ports/Gi0%2F9?switch=sotano", role: "viewer"}, nil)

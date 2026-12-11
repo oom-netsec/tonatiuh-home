@@ -575,7 +575,7 @@ func (b *bench) fill() map[string]string {
 		batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(1), IP: "192.0.2.100", AP: "Norte", SSID: "network", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30, Mbps: 300},
 			{MAC: mac(40), AP: "Norte", SSID: "network", Band: "2.4 GHz", Channel: 6, RSSI: -70}}, APs: []reading.AP{{Name: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Model: "EJ", Radios: []reading.Radio{{Band: "5 GHz", Channel: k(36), On: true, ChannelUse: k(10), Stations: k(1)}, {Band: "2.4 GHz"}}}}}, ago)
 		p := reading.Port{Port: "Gi0/9", N: 9, Description: "DVR", State: "up", Mbps: 100, Duplex: "full", VLAN: k(1), InBps: n(1000), OutBps: n(2000), Errors: n(0), Discards: n(0), Seconds: 60,
-			PoE: &reading.PoE{State: "delivering", Class: 4, Watts: 9.5}, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}, ChangeAgoS: n(5)}
+			PoE: &reading.PoE{State: "delivering", Class: new(4), Watts: new(9.5)}, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}, ChangeAgoS: n(5)}
 		q := p
 		q.Port, q.N, q.Neighbor, q.MACs = "Gi0/5", 5, &reading.PortNeighbor{Name: "NORTE"}, []reading.MACPort{}
 		z := p

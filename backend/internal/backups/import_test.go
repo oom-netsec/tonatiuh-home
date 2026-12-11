@@ -11,7 +11,7 @@ import (
 
 func TestImportOfPreviousApp(t *testing.T) {
 	x := newer(t)
-	mx, err := time.LoadLocation("Etc/GMT+6")
+	mx, err := time.LoadLocation("Asia/Kolkata")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestImportOfPreviousApp(t *testing.T) {
 		}
 		return r
 	}
-	want := []string{"switch 20260520-140000 text weekly", "switch 20260511-050000 text weekly", "ewc 20260519-090000 json weekly", "modem " + before.ID + " binary uploaded", "modem 20250101-180000 binary uploaded"}
+	want := []string{"switch 20260520-023000 text weekly", "switch 20260510-173000 text weekly", "ewc 20260518-213000 json weekly", "modem " + before.ID + " binary uploaded", "modem 20250101-063000 binary uploaded"} // +05:30: what 0.3 named in local time, in UTC
 	n, skipped, err := x.r.Import(ctx, old, mx)
 	if err != nil || n != 4 || !slices.Equal(list(), want) {
 		t.Fatal(n, err, list())
@@ -69,14 +69,14 @@ func TestImportOfPreviousApp(t *testing.T) {
 			t.Error("it didn't say it skipped", s, skipped)
 		}
 	}
-	if i, err := os.Stat(filepath.Join(x.dir, "switch", "20260520-140000.cfg")); err != nil || i.Mode().Perm() != 0o600 {
+	if i, err := os.Stat(filepath.Join(x.dir, "switch", "20260520-023000.cfg")); err != nil || i.Mode().Perm() != 0o600 {
 		t.Error(i, err)
 	}
-	if t2, err := x.r.View(ctx, "switch", "20260520-140000"); err != nil || !strings.Contains(t2, "hostname Switch") || strings.Contains(t2, "$9$ABCDEF") {
+	if t2, err := x.r.View(ctx, "switch", "20260520-023000"); err != nil || !strings.Contains(t2, "hostname Switch") || strings.Contains(t2, "$9$ABCDEF") {
 		t.Error(t2, err)
 	}
 	// it repeats without duplicating, without more audit entries and without reviving what was deleted here
-	if err := x.r.Delete(ctx, "switch", "20260511-050000", "jefe", "192.0.2.9"); err != nil {
+	if err := x.r.Delete(ctx, "switch", "20260510-173000", "jefe", "192.0.2.9"); err != nil {
 		t.Fatal(err)
 	}
 	b0, _ := x.bit.Page(ctx, 0, 100)

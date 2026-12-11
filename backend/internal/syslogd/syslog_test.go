@@ -17,7 +17,7 @@ import (
 var ctx = context.Background()
 
 func TestParse(t *testing.T) {
-	t0 := time.Date(2026, 11, 20, 21, 3, 11, 402_000_000, time.FixedZone("", -6*3600))
+	t0 := time.Date(2026, 11, 20, 21, 3, 11, 402_000_000, time.FixedZone("", 5*3600+1800))
 	m, ok := Parse([]byte("<187>123: *Nov 20 21:03:11.398: %LINK-3-UPDOWN: Interface GigabitEthernet0/5, changed state to up\n"), "192.0.2.2", "switch", t0)
 	if !ok || m.Facility != "local7" || m.Severity != 3 || m.Level != "err" || m.Cisco != "LINK-3-UPDOWN" || m.Text != "Interface GigabitEthernet0/5, changed state to up" ||
 		m.Raw != "123: *Nov 20 21:03:11.398: %LINK-3-UPDOWN: Interface GigabitEthernet0/5, changed state to up" || !m.When().Equal(t0) {

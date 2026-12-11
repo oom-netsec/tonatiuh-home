@@ -391,31 +391,43 @@ func (b Base) outagesByHour(l []series.Outage, hours map[string][]series.Hour, p
 	for _, h := range hours["net.provider_outage"] {
 		provider[h.TS] = h.Avg * float64(h.Seconds)
 	}
-	down := map[int64]float64{}
+	// what was down, per hour and per local day: in a zone with a half-hour offset an hour straddles midnight, and each part goes
+	// to its own day (verification 0.4: Asia/Kolkata caught it)
+	type slice struct {
+		h   int64  // the hour's start (UTC)
+		day string // local day
+	}
+	down, length, at := map[slice]float64{}, map[slice]float64{}, map[slice]time.Time{}
 	for _, c := range l {
 		for a := c.Start; a < c.End; {
 			h := a - a%3600
-			z := min(c.End, h+3600)
-			down[h] += float64(z - a)
+			_, midnight := b.day(time.Unix(a, 0))
+			z := min(c.End, h+3600, midnight)
+			k := slice{h, day(a)}
+			down[k] += float64(z - a)
+			if length[k] == 0 { // how much of the hour this day has, and a moment of it
+				ini, end := b.day(time.Unix(a, 0))
+				length[k], at[k] = float64(min(h+3600, end)-max(h, ini)), time.Unix(a, 0)
+			}
 			a = z
 		}
 	}
-	for h, s := range down {
-		t := time.Unix(h, 0)
-		m, x, k := de(por, t.In(b.Timezone).Format(format)), network[h], day(h)
-		missing := max(0, s-(1-x.Avg)*float64(x.Seconds)) // what that hour's measurement did not already count
-		free := max(0, 3600-float64(x.Seconds))
-		if !measured[k] {
-			if !full[k] {
+	for k, s := range down {
+		share, t := length[k]/3600, at[k]
+		m, x := de(por, t.In(b.Timezone).Format(format)), network[k.h]
+		missing := max(0, s-(1-x.Avg)*float64(x.Seconds)*share) // what that hour's measurement did not already count
+		free := max(0, (3600-float64(x.Seconds))*share)
+		if !measured[k.day] {
+			if !full[k.day] {
 				ini, end := b.day(t)
 				b.noMeasure(m, ini, end)
-				full[k] = true
+				full[k.day] = true
 			}
 			free = 0
 		}
 		m.seg["net.internet"] += min(missing, free)
 		m.sum["net.internet"] -= max(0, missing-free)
-		m.sum["net.provider_outage"] += max(0, s-provider[h])
+		m.sum["net.provider_outage"] += max(0, s-provider[k.h]*share)
 	}
 }
 

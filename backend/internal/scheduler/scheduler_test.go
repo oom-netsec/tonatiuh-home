@@ -15,7 +15,7 @@ func timezone(t *testing.T, n string) *time.Location {
 }
 
 func TestNext(t *testing.T) {
-	fixed, ny := timezone(t, "Etc/GMT+6"), timezone(t, "America/New_York") // ny: both daylight saving changes
+	fixed, ny := timezone(t, "Asia/Kolkata"), timezone(t, "America/New_York") // ny: both daylight saving changes
 	de := func(s string) time.Time {
 		x, err := time.Parse(time.RFC3339, s)
 		if err != nil {
@@ -29,11 +29,13 @@ func TestNext(t *testing.T) {
 		since string
 		want  string // empty: none left
 	}{
-		{c: When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T10:00:00Z"},
-		{c: When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, z: fixed, since: "2026-12-02T10:00:00Z", want: ""}, // exactly at that time is no longer «after»
-		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"monday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-08T05:30:00Z"},
-		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"tuesday", "monday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T05:30:00Z"},
-		{c: When{Type: "weekly", Hour: "23:30", Days: []string{"tuesday"}}, z: fixed, since: "2026-12-02T05:30:00Z", want: "2026-12-09T05:30:00Z"},
+		// fixed: +05:30 all year (a half-hour offset catches what a whole-hour one hides)
+		{c: When{Type: "once", Date: "2026-12-02", Hour: "15:30"}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T10:00:00Z"},
+		{c: When{Type: "once", Date: "2026-12-02", Hour: "15:30"}, z: fixed, since: "2026-12-02T10:00:00Z", want: ""}, // exactly at that time is no longer «after»
+		{c: When{Type: "weekly", Hour: "11:00", Days: []string{"tuesday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-08T05:30:00Z"},
+		{c: When{Type: "weekly", Hour: "11:00", Days: []string{"wednesday", "tuesday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-02T05:30:00Z"},
+		{c: When{Type: "weekly", Hour: "11:00", Days: []string{"wednesday"}}, z: fixed, since: "2026-12-02T05:30:00Z", want: "2026-12-09T05:30:00Z"},
+		{c: When{Type: "weekly", Hour: "05:15", Days: []string{"wednesday"}}, z: fixed, since: "2026-12-01T18:00:00Z", want: "2026-12-01T23:45:00Z"}, // the local day is the next UTC one
 		{c: When{Type: "once", Date: "2026-03-08", Hour: "02:30"}, z: ny, since: "2026-03-01T00:00:00Z", want: "2026-03-08T07:00:00Z"},
 		{c: When{Type: "once", Date: "2026-11-01", Hour: "01:30"}, z: ny, since: "2026-10-31T00:00:00Z", want: "2026-11-01T05:30:00Z"},
 		{c: When{Type: "weekly", Hour: "02:30", Days: []string{"sunday"}}, z: ny, since: "2026-03-07T00:00:00Z", want: "2026-03-08T07:00:00Z"},

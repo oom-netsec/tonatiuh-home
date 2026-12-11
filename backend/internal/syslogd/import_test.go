@@ -23,7 +23,7 @@ func oldLine(received, text string, sev int) string {
 
 func TestImportPreviousSyslog(t *testing.T) {
 	ctx := context.Background()
-	timezone := time.FixedZone("x", -6*3600)
+	timezone := time.FixedZone("x", 5*3600+1800)
 	now := time.Date(2026, 6, 10, 12, 0, 0, 0, timezone)
 	de, a := t.TempDir(), filepath.Join(t.TempDir(), "syslog")
 	set := func(root, rpath, d string) {
@@ -41,14 +41,14 @@ func TestImportPreviousSyslog(t *testing.T) {
 		w.Close()
 		return b.String()
 	}
-	day := func(d int, h string) string { return fmt.Sprintf("2026-06-%02dT%s.123456-06:00", d, h) }
+	day := func(d int, h string) string { return fmt.Sprintf("2026-06-%02dT%s.123456+05:30", d, h) }
 	set(de, "switch/2026-06/2026-06-05.jsonl.zst", z(oldLine(day(5, "08:00:00"), "cinco a", 3)+oldLine(day(5, "09:00:00"), "cinco b", 3)))
 	set(de, "switch/2026-06/2026-06-08.jsonl", oldLine(day(8, "08:00:00"), "ocho", 6)+"{roto\n"+oldLine(day(8, "08:01:00"), "ruido", 7)+oldLine(day(7, "08:01:00"), "otro dia", 3)+
 		strings.Replace(oldLine(day(8, "08:02:00"), "ip mala", 3), "192.0.2.2", "x", 1)+oldLine(day(8, "08:03:00"), strings.Repeat("g", maxMessage+1), 3))
 	set(de, "switch/2026-06/2026-06-08.jsonl.zst", z(oldLine(day(8, "08:00:00"), "ocho", 6))) // half-written copy of the same file: not duplicated
 	set(de, "switch/2026-06/2026-06-09.jsonl", oldLine(day(9, "08:00:00"), "nueve viejo", 3)+oldLine(day(9, "15:00:00"), "nueve repetido", 3))
 	set(de, "switch/2026-06/2026-06-10.jsonl", oldLine(day(10, "08:00:00"), "hoy sigue escribiendo", 3))
-	set(de, "switch/2025-01/2025-01-05.jsonl", oldLine("2025-01-05T08:00:00.000000-06:00", "viejisimo", 3))
+	set(de, "switch/2025-01/2025-01-05.jsonl", oldLine("2025-01-05T08:00:00.000000+05:30", "viejisimo", 3))
 	set(de, "switch/LEEME.md", "x")
 	set(de, "NO VALE/2026-06/2026-06-08.jsonl", oldLine(day(8, "08:00:00"), "carpeta mala", 3))
 	outside := t.TempDir()

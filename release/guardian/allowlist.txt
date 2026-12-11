@@ -15,6 +15,7 @@ network-file release/compose/** 172.31.250.0/22
 network-file release/site/** 172.31.250.0/22
 network-file release/tests/** 172.31.250.0/22
 network-file release/guardian/guardian_test.sh 172.31.250.0/22
+network-file release/ci/release.sh 172.31.250.0/22
 
 # this file names private networks in order to allow them
 network-file release/guardian/allowlist.txt 0.0.0.0/0

@@ -80,11 +80,16 @@ unpack() {
   fail "packed more than $n deep: the innermost is not checked"
 }
 unpack
+# the world's data out of the copy (world.py: tzdata's zone catalog, the pinned OUI registry, Go's copy of the catalog; unpacked
+# archives read through what they hold and their headers), as decided at 0.4's close; if it fails the check is not that one
+python3 -I "$here/world.py" "$a" >"$T/world" 2>&1 || fail "could not set the world's data apart: $(tail -1 "$T/world")"
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the Spanish name is an alias until 1.0
 blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--blocklist "$TONATIUH_BLOCKLIST")
 [ ${#blocklist[@]} -gt 0 ] || fail "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
 "$root/release/guardian/guardian.sh" "${blocklist[@]}" --tree "$a" >"$T/guardian" 2>&1; g=$?
-home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||")
+# in a layer's CA bundle only a term's encoded forms (reversed, hex) do not count: base64 is full of short runs that read as one
+home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||" |
+  grep -Ev '\.tar\.d/(etc/ssl/certs/ca-certificates\.crt|usr/share/ca-certificates/mozilla/[^/]+\.crt):[0-9]+:blocklist-encoded$')
 if [ "$g" -ge 2 ]; then fail "the guardian did not run (exited $g): $(head -1 "$T/guardian")"
 elif [ -z "$home" ]; then ok "nothing from the home and no secrets (guardian with the blocklist)"
 else fail "the guardian found: $(head -5 <<<"$home" | tr '\n' ' ')"; fi

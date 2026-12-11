@@ -19,6 +19,14 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
     mkdir -p "$tmp/l/etc"; echo "wifi Ciudad_Falsa" >"$tmp/l/etc/wpa.conf"; tar -C "$tmp/l" --owner=0 --group=0 -czf "$tmp/l/abc.tar.gz" etc
     tar -C "$tmp/l" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" abc.tar.gz
   fi
+  case ${1:-} in world*) # a layer as the real ones go (images tar → tar.gz → <layer>.tar) with the world's data in it, and a CA bundle
+    mkdir -p "$tmp/l/L/usr/share/zoneinfo/America" "$tmp/l/L/usr/share/ca-certificates/mozilla" "$tmp/l/L/etc/ssl/certs"
+    echo "TZif2" >"$tmp/l/L/usr/share/zoneinfo/America/Ciudad_Falsa"
+    case $1 in world) ca="MIIB aslaF_daduiC xyz" ;; world-plain) ca="MIIB Ciudad_Falsa xyz" ;; world-other) ca="MIIB aslaF_daduiC xyz"; mkdir -p "$tmp/l/L/etc/otra" ;; esac
+    if [ "$1" = world-other ]; then echo "$ca" >"$tmp/l/L/etc/otra/x.crt"; else echo "$ca" >"$tmp/l/L/usr/share/ca-certificates/mozilla/X.crt"; fi
+    tar -C "$tmp/l/L" --owner=0 --group=0 -cf "$tmp/l/L.tar" usr etc; tar -C "$tmp/l" --owner=0 --group=0 -czf "$tmp/l/images.tar.gz" L.tar
+    tar -C "$tmp/l" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images.tar.gz ;;
+  esac
   [ "${1:-}" = 7z ] && printf '7z\274\257\047\034\000\004algo' >"$r/opt/tonatiuh-package/9.9.9/extra.7z"
   [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
@@ -45,6 +53,11 @@ run "$tmp/blocklist" && fail "with the blocklist in the image it should fail" ||
 # audit 0.4, R6: the blocklist inside what the package carries packed (tar → tar.gz layer → file), and what cannot be opened, red
 tree layer; seal
 run "$tmp/blocklist" && fail "with the blocklist inside a layer it should fail" || { grep -q 'the guardian found: .*wpa.conf:1:blocklist' "$tmp/out" && ok "the blocklist inside an image layer: red, and it says where" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+# the close of 0.4: the world's data (world.py) leaves the copy checked, and in the CA bundle only a term's encoded forms (by chance in
+# base64) do not count; the same encoded form elsewhere, or the term itself in the bundle, is red
+tree world; seal; run "$tmp/blocklist" && ok "a layer's zone catalog and an encoded form in the CA bundle: green" || fail "the world's data: $(grep ✗ "$tmp/out")"
+tree world-plain; seal; run "$tmp/blocklist" && fail "the term itself in the CA bundle should fail" || { grep -q 'mozilla/X.crt:1:blocklist' "$tmp/out" && ok "the term itself in the CA bundle: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree world-other; seal; run "$tmp/blocklist" && fail "an encoded form outside the CA bundle should fail" || { grep -q 'otra/x.crt:1:blocklist-encoded' "$tmp/out" && ok "an encoded form outside the CA bundle: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree 7z; seal; run "$tmp/blocklist" && fail "with something it cannot open it should fail" || ok "something packed it cannot open: red"
 # verification 0.4, VR7: an archive of a known kind that does not open (a broken gzip) is red for that reason, not checked as is
 tree gz; seal

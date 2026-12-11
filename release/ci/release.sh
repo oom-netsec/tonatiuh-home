@@ -38,6 +38,7 @@ release/matrix/matrix_test.sh >/dev/null; release/matrix/proxy_test.sh >/dev/nul
 release/lab/lab_test.sh >/dev/null; echo "  ✓ vendor lab: pins, signatures, targets and the SNMP seed (offline)"
 release/lab/fetch_test.sh >/dev/null; echo "  ✓ vendor lab fetch: cache re-check, https only, tofu only where marked, the pinned signing key"
 release/sd-image/sbom_test.sh >/dev/null; echo "  ✓ SBOM for the guardian: only without the zoneinfo catalog"
+release/sd-image/world_test.sh >/dev/null; echo "  ✓ the world's data out of the SD check's copy: only the zone catalog, the pinned OUI registry, Go's catalog"
 release/sd-image/check_test.sh >/dev/null; echo "  ✓ checking the image: a guardian that runs and a sealed package"
 # release notes: the version in release/version is the newest entry, in es and en, with the same items in both, and the package the
 # README and the installation guides tell people to download (a build names its package from release/version)

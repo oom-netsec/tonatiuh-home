@@ -19,20 +19,27 @@ cam_user=camara cam_pass=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
   elif command -v dnf >/dev/null; then dnf install -y -q --allowerasing --enablerepo=fedora-cisco-openh264 ffmpeg-free openh264
   else echo no apt-get or dnf; exit 1; fi'" >"$T/ffmpeg.log" 2>&1 || fail "ffmpeg did not install: $(tail -3 "$T/ffmpeg.log" | tr '\n' ' ')"
 
+# no authentication on the fake camera: go2rtc's RTSP server only offers Basic, and Tonatiuh never sends a password in clear text,
+# not even to test (rtsp.ErrBasicOnly). Tonatiuh still gets a user and password (the device's secret): a camera that does not ask
+# for them never sees them. Real cameras with Digest are pi-real's.
 # the camera: go2rtc out of the installed image (never started there), as an RTSP server with a password, in its own namespace
 # (simulated-lan.sh's device(), so its log goes with the others into the diagnostics); ffmpeg publishes into it
 "${S[@]}" "set -e; . /opt/tonatiuh/tonatiuh.env; e=\$TONATIUH_ENGINE
   id=\$(\$e create tonatiuh-product/go2rtc:\${TONATIUH_VERSION:-$v}); \$e cp \"\$id:/go2rtc\" /root/camara/go2rtc; \$e rm \"\$id\" >/dev/null
-  printf '%s\n' 'app: {modules: [api, rtsp]}' 'api: {listen: \"\"}' 'rtsp: {listen: \":$cam_port\", username: $cam_user, password: $cam_pass}' 'streams: {test: null}' 'log: {level: info}' >/root/camara/go2rtc.yaml
-  . /usr/local/sbin/simulated-lan.sh; device camara $cam_ip 0c env /root/camara/go2rtc -config /root/camara/go2rtc.yaml" >"$T/camara.log" 2>&1 ||
+  printf '%s\n' 'app: {modules: [api, rtsp]}' 'api: {listen: \"\"}' 'rtsp: {listen: \":$cam_port\"}' 'streams: {test: null}' 'log: {level: info}' >/root/camara/go2rtc.yaml
+  . /usr/local/sbin/simulated-lan.sh; device camara $cam_ip 0c
+  # started here, not through device(): its «pgrep -f» would find this very command line and never start it
+  (setsid nsenter --net=/run/netns/camara /root/camara/go2rtc -config /root/camara/go2rtc.yaml </dev/null >/var/log/simulado-camara.log 2>&1 &)" >"$T/camara.log" 2>&1 ||
   fail "the fake camera did not start: $(tail -3 "$T/camara.log" | tr '\n' ' ')"
 wait_for 60 "${S[@]}" "nsenter --net=/run/netns/camara ss -ltn | grep -q ':$cam_port '" || fail "the fake camera does not listen on $cam_ip:$cam_port"
 enc=$("${S[@]}" 'ffmpeg -hide_banner -encoders 2>/dev/null | grep -qw libx264 && echo libx264 || echo libopenh264')
 x264=; [ "$enc" = libx264 ] && x264="-preset ultrafast -tune zerolatency -profile:v baseline"
-"${S[@]}" "setsid ffmpeg -hide_banner -loglevel warning -re -f lavfi -i testsrc=size=640x360:rate=15 -c:v $enc $x264 -pix_fmt yuv420p -g 15 -b:v 800k \
-  -f rtsp -rtsp_transport tcp rtsp://$cam_user:$cam_pass@$cam_ip:$cam_port/test </dev/null >/var/log/simulado-ffmpeg.log 2>&1 &"
-sleep 5
-"${S[@]}" 'pgrep -x ffmpeg >/dev/null' || fail "ffmpeg is not publishing: $("${S[@]}" 'tail -3 /var/log/simulado-ffmpeg.log' | tr '\n' ' ')"
+# in a loop with a socket timeout: a publish that hangs in its handshake (seen once: connected, nothing flowing) exits and reconnects
+"${S[@]}" "setsid sh -c 'while :; do ffmpeg -hide_banner -loglevel warning -re -f lavfi -i testsrc=size=640x360:rate=15 -c:v $enc $x264 -pix_fmt yuv420p -g 15 -b:v 800k \
+  -f rtsp -rtsp_transport tcp -timeout 5000000 rtsp://$cam_ip:$cam_port/test; sleep 2; done' </dev/null >/var/log/simulado-ffmpeg.log 2>&1 &"
+# the stream is there only when a reader gets its video: that, not a running ffmpeg, is the camera being up
+stream_up() { "${S[@]}" "timeout 8 ffprobe -v error -rtsp_transport tcp -select_streams v -show_entries stream=codec_name -of csv=p=0 rtsp://$cam_ip:$cam_port/test 2>/dev/null | grep -q h264"; }
+wait_for 90 stream_up || fail "the fake camera's stream never carried H.264: $("${S[@]}" 'tail -3 /var/log/simulado-ffmpeg.log' | tr '\n' ' ')"
 
 # as the web app does: test (until the core knows the home network), enroll with a fixed IP, then the password
 camera_test() { [ "$(api /cameras/test -d "{\"ip\":\"$cam_ip\",\"type\":\"rtsp\",\"port\":$cam_port,\"path\":\"/test\",\"user\":\"$cam_user\",\"password\":\"$cam_pass\"}" | tee "$T/camara-prueba.json" | jq -r .ok)" = true ]; }
@@ -52,7 +59,7 @@ cookie=$(awk '$6 == "__Host-tonatiuh" { print $7 }' "$T/galleta")
 read -r lan name port < <("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; echo "$IP_LAN ${NAME:-tonatiuh.local} ${HTTPS_PORT:-443}"')
 [[ $lan =~ ^[0-9.]+$ ]] && [[ $name =~ ^[a-z0-9.-]+$ ]] && [[ $port =~ ^[0-9]+$ ]] || fail "tonatiuh.env has no IP_LAN"
 # the edge's leaf certificate for that name, as Caddy stored it (/data in the edge is /opt/tonatiuh/edge)
-fp=$("${S[@]}" "cat /opt/tonatiuh/edge/caddy/certificates/local/$name/$name.crt" | openssl x509 -outform der 2>/dev/null | sha256sum | cut -c1-64)
+fp=$("${S[@]}" "cat /opt/tonatiuh/edge/certificates/local/$name/$name.crt" | openssl x509 -outform der 2>/dev/null | sha256sum | cut -c1-64)
 [[ $fp =~ ^[0-9a-f]{64}$ ]] && [ "$fp" != e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ] || fail "could not read the edge's certificate for $name"
 "${S[@]}" "/root/camara/webrtc-probe -url 'wss://$name:$port$path' -connect '$lan:$port' -fingerprint $fp -cookie '__Host-tonatiuh=$cookie' -timeout 30s -count 5s" >"$T/sonda.json" 2>&1 ||
   fail "no video through the edge: $(head -c 300 "$T/sonda.json")"

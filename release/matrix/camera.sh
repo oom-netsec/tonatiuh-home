@@ -38,7 +38,8 @@ x264=; [ "$enc" = libx264 ] && x264="-preset ultrafast -tune zerolatency -profil
 "${S[@]}" "setsid sh -c 'while :; do ffmpeg -hide_banner -loglevel warning -re -f lavfi -i testsrc=size=640x360:rate=15 -c:v $enc $x264 -pix_fmt yuv420p -g 15 -b:v 800k \
   -f rtsp -rtsp_transport tcp -timeout 5000000 rtsp://$cam_ip:$cam_port/test; sleep 2; done' </dev/null >/var/log/simulado-ffmpeg.log 2>&1 &"
 # the stream is there only when a reader gets its video: that, not a running ffmpeg, is the camera being up
-stream_up() { "${S[@]}" "timeout 8 ffprobe -v error -rtsp_transport tcp -select_streams v -show_entries stream=codec_name -of csv=p=0 rtsp://$cam_ip:$cam_port/test 2>/dev/null | grep -q h264"; }
+# the SDP, not a decode: Fedora's ffmpeg-free decodes H.264 only through openh264, which fails on this stream
+stream_up() { "${S[@]}" "timeout 5 bash -c 'exec 3<>/dev/tcp/$cam_ip/$cam_port; printf \"DESCRIBE rtsp://$cam_ip:$cam_port/test RTSP/1.0\\r\\nCSeq: 1\\r\\nAccept: application/sdp\\r\\n\\r\\n\" >&3; cat <&3' 2>/dev/null | grep -qa 'rtpmap:[0-9]* H264/'"; }
 wait_for 90 stream_up || fail "the fake camera's stream never carried H.264: $("${S[@]}" 'tail -3 /var/log/simulado-ffmpeg.log' | tr '\n' ' ')"
 
 # as the web app does: test (until the core knows the home network), enroll with a fixed IP, then the password

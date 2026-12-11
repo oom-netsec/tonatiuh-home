@@ -17,6 +17,8 @@ redefined=$(code | sed -nE 's/^[[:space:]]*([a-z_]+)\(\).*/\1/p' | grep -xF "$he
 check "camera.sh redefines none of cell.sh's helpers${redefined:+: $redefined}" test -z "$redefined"
 check "the API goes through cell.sh's api/web, never curl of its own" bash -c '! grep -v "^[[:space:]]*#" "$1" | grep -qw curl' _ "$c"
 check "a failure goes through fail" bash -c 'grep -v "^[[:space:]]*#" "$1" | grep -q "|| fail "' _ "$c"
+check "the stream check reads the SDP (DESCRIBE), never ffprobe: Fedora's ffmpeg-free decodes H.264 only through openh264, which fails on it" \
+  bash -c '! grep -v "^[[:space:]]*#" "$1" | grep -qw ffprobe && grep -v "^[[:space:]]*#" "$1" | grep "^stream_up()" | grep "DESCRIBE" | grep -qF "H264/"' _ "$c"
 probe=$(code | grep 'webrtc-probe -')
 check "the probe is called with a pinned fingerprint" grep -q -- '-fingerprint ' <<<"$probe"
 check "the probe call never skips TLS verification" bash -c '! grep -qE -- "(^|[[:space:]])(-k|--insecure)([[:space:]]|$)|InsecureSkipVerify|-insecure" <<<"$1"' _ "$probe"

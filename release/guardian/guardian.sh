@@ -295,7 +295,10 @@ else
   baseline=$(sed -n 's/^baseline \([0-9a-f]\{40\}\)$/\1/p' "$here/allowlist-baseline" 2>/dev/null | head -1)
   if [ -n "$baseline" ] && git cat-file -e "$baseline^{commit}" 2>/dev/null; then
     mapfile -t reviewed < <(sed -n 's/^reviewed \([0-9a-f]\{40\}\)$/\1/p' "$here/allowlist-baseline")
-  else baseline=$(git log --diff-filter=A --format=%H "${range##*..}" -- "$baseline_file" | tail -1); reviewed=(); fi
+    # «accepted <hash>»: a team branch started before the baseline and merged since; what it reaches is not refused as off-baseline,
+    # and is judged with the strict 0.4 rules, never the 0.3.1 ones
+    mapfile -t accepted < <(sed -n 's/^accepted \([0-9a-f]\{40\}\)$/\1/p' "$here/allowlist-baseline")
+  else baseline=$(git log --diff-filter=A --format=%H "${range##*..}" -- "$baseline_file" | tail -1); reviewed=(); accepted=(); fi
   for c in $commits; do
     short=${c:0:7}
     parents=$(( $(git rev-list --parents -n1 "$c" | wc -w) - 1 ))
@@ -306,7 +309,8 @@ else
     before=
     if [ -n "$baseline" ] && ! git merge-base --is-ancestor "$baseline" "$c"; then
       for x in "$baseline" "${reviewed[@]}"; do git merge-base --is-ancestor "$c" "$x" 2>/dev/null && { before=1; break; }; done
-      [ -n "$before" ] || { echo "$short:0:off-baseline" >>"$findings"
+      ok=$before; for x in "${accepted[@]}"; do [ -n "$ok" ] || ! git merge-base --is-ancestor "$c" "$x" 2>/dev/null || ok=1; done
+      [ -n "$ok" ] || { echo "$short:0:off-baseline" >>"$findings"
         echo "guardian: $short does not descend from the reviewed baseline ${baseline:0:7}: rebase the branch onto main (git rebase main)" >&2; }
     fi
     kind=${before:+-old}   # the blocklist forms this commit is judged with

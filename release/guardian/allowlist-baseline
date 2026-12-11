@@ -6,3 +6,6 @@
 baseline 86f890b30c79f1bddab91ac64ec012c58f40d610
 # the 0.4 branches started before the baseline and merged since, up to the integration verification 0.4 read (5cc4e19..1084877)
 reviewed 1084877b15a8a9baf5fd664a274bfe09ca40f9ec
+# the backend-0.4 commits made after that verification and before the branch took in the baseline (verification 0.4, VR1):
+# not refused, judged with the strict 0.4 rules. Check at the history rewrite whether still needed; drop it if not
+accepted b7fe66dffa5a13397ecc78eb1a555ea1ef92e152

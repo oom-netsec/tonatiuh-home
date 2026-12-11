@@ -18,7 +18,10 @@ trap 'rm -rf "$tmp"' EXIT
 git checkout-index -a --prefix="$tmp/index/"
 # the blocklist is required (audit 0.3, G1): without it the house's data would not be looked for
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "pre-commit: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
-fail() { echo "pre-commit: the guardian found the above; no commit made" >&2; exit 1; }
+fail() { echo "pre-commit: the guardian found the above; no commit made" >&2
+  # a merge is judged with the first parent's list (a list never authorises itself): a rule that arrives with what it allows is not yet there
+  { [ -n "${TONATIUH_IN_MERGE:-}" ] || git rev-parse -q --verify MERGE_HEAD >/dev/null; } && echo "pre-commit: in a merge the rules are the receiving branch's: fast-forward to a branch that already has the rule, or bring the rule in its own commit first" >&2
+  exit 1; }
 # the whole staged tree, with the staged allowlist
 "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/index" || fail
 # what this commit adds or changes, with only the rules HEAD's list already had: a list never authorises itself (audit 0.4, R4),

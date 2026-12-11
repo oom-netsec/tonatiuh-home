@@ -46,22 +46,22 @@ func agent(t *testing.T) (*fakeagent.Agent, *snmp.Client) {
 		for _, k := range []string{"in_oct", "out_oct", "in_err", "out_desc"} {
 			set(k, idx, int64(1000))
 		}
-		set("puente_if", fmt.Sprint(i+1), 10101+i)
+		set("bridge_if", fmt.Sprint(i+1), 10101+i)
 	}
 	set("start", "0", int64(100000))
-	set("fdb_puerto", "0.0.94.0.83.9", 1)
-	set("fdb_estado", "0.0.94.0.83.9", 3)
-	set("fdb_puerto", "0.0.94.0.83.8", 1)
-	set("fdb_estado", "0.0.94.0.83.8", 4) // the switch's own: doesn't count
+	set("fdb_port", "0.0.94.0.83.9", 1)
+	set("fdb_status", "0.0.94.0.83.9", 3)
+	set("fdb_port", "0.0.94.0.83.8", 1)
+	set("fdb_status", "0.0.94.0.83.8", 4) // the switch's own: doesn't count
 	set("arp", "1.192.0.2.9", "\x00\x00\x5e\x00\x53\x09")
 	set("cdp_id", "10102.7", "NORTE")
-	set("cdp_puerto", "10102.7", "GigabitEthernet0")
-	set("cdp_plataforma", "10102.7", "EJ")
-	set("poe_estado", "1.1", 3)
-	set("poe_clase", "1.1", 5)
+	set("cdp_port", "10102.7", "GigabitEthernet0")
+	set("cdp_platform", "10102.7", "EJ")
+	set("poe_status", "1.1", 3)
+	set("poe_class", "1.1", 5)
 	set("poe_mw", "1.1", 13449)
-	set("poe_presupuesto", "1", 240)
-	set("poe_usado", "1", 38)
+	set("poe_budget", "1", 240)
+	set("poe_used", "1", 38)
 	set("temperature", "1004", 52)
 	set("cpu", "1", 24)
 	set("stp", "0", 7)

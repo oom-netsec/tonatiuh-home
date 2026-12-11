@@ -10044,10 +10044,10 @@ components:
         connector:
           type: string
           pattern: ^[a-z][a-z0-9-]{1,30}$
-          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and ping)'
+          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and WS-Discovery)'
         available:
           type: boolean
-          description: 'Its connector is compiled in. false: it is coming in 0.4 and cannot be set up yet'
+          description: 'Its connector is compiled in. false: it is designed but not built yet (devices.yaml upcoming) and cannot be set up'
         verified:
           type: object
           additionalProperties: false
@@ -10741,12 +10741,13 @@ components:
         docsBase:
           type: string
           format: uri
-          pattern: ^https://.+/blob/[A-Za-z0-9.+-]+/$
+          pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/blob/[A-Za-z0-9.+-]+/$
           description: 'Base of the guides, pinned to the running version (v<version>/; main/ when the version is not a release). A catalog guide (docs/devices/x.md#a) is docsBase + guide. The web app holds no outside addresses: they come from here. Missing in a development build (the repository is set when releasing)'
         deviceReportUrl:
           type: string
           format: uri
-          description: The «Device report» form, for «My device is not listed». Missing in a development build
+          pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/issues/new\?template=device_report\.yml$
+          description: The «Device report» form, for «My device is not listed». Missing in a development build, or if the repository the build was given is not an https address
       required:
       - version
       - commit

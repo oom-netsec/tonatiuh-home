@@ -51,6 +51,9 @@ func root03(t *testing.T) string {
 		"agentes/agentes.acl":                               "user agente-01\ntopic write tonatiuh/agente/agente-01/estado\n",
 		"agentes/aplicado.json":                             `{"cambiado":"x"}`,
 		"copias/pedir":                                      "",
+		"avisos/filtro.json":                                `{"cuando":"2026-12-01T00:00:00Z","aviso":"filter off"}`,
+		"avisos/mqtt.json":                                  `{"cuando":"2026-12-01T00:00:00Z","aviso":"broker down"}`,
+		"avisos/disponible.json":                            `{"version":"2026.12.01-0123456789","commit":"0123456","contrato":"0.3.1","preparada":"2026-12-01T00:00:00Z","cambios":["a"],"pasos":["b"]}`,
 		"ancla/bitacora.json":                               "anchor1",
 		"pin/pin.env":                                       "PIN_HASH=x\n",
 		"tonatiuh.env":                                      "PUERTO_HTTPS=443\n",
@@ -134,6 +137,10 @@ func TestFrom03(t *testing.T) {
 	sameJSON(t, "settings.json", read(t, r, "settings/settings.json"), `{"language":"es","speed":true}`)
 	sameJSON(t, "connectors.json", read(t, r, "settings/connectors.json"),
 		`{"blocks":{"ipp":{"fields":{"printer.url":"http://192.0.2.6:631/ipp/print"},"changed":"2026-12-01T00:00:00Z","who":"admin"},"speedtest":{"fields":{"speed.url":"https://speed.example"},"changed":"2026-12-01T00:00:00Z","who":"admin"},"agent":{"fields":{"computer.broker":"mosquitto:1883"},"changed":"2026-12-01T00:00:00Z","who":"jefe"},"cisco-ios":{"fields":{"switch.host":"192.0.2.1","switch.port":1161,"switches":[{"key":"sotano","host":"192.0.2.3","port":161}]},"changed":"2026-12-01T00:00:00Z","who":"admin"},"pc":{"fields":{"computer.fields":{"uptimeH":"up","cpu":"cpu"}},"changed":"2026-12-01T00:00:00Z","who":"admin","dropped":"sin MQTT"}}}`)
+	sameJSON(t, "filter.json", read(t, r, "notices/filter.json"), `{"when":"2026-12-01T00:00:00Z","warning":"filter off"}`) // audit 0.4 (N8)
+	sameJSON(t, "mqtt.json", read(t, r, "notices/mqtt.json"), `{"when":"2026-12-01T00:00:00Z","warning":"broker down"}`)
+	sameJSON(t, "available.json", read(t, r, "notices/available.json"),
+		`{"version":"2026.12.01-0123456789","commit":"0123456","contract":"0.3.1","prepared":"2026-12-01T00:00:00Z","changes":["a"],"steps":["b"]}`)
 	sameJSON(t, "clock.json", read(t, r, "store/clock.json"), `{"good":"2026-12-01T00:00:00Z","since":"x","last":"y"}`)
 	sameJSON(t, "tplink-lockout", read(t, r, "store/tplink-lockout"), `{"blockedUntil":"2026-12-01T00:00:00Z","badPassword":true}`)
 	sameJSON(t, "first-run.json", read(t, r, "data/first-run.json"), `{"resumed":true,"finished":false}`)

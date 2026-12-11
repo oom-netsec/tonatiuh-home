@@ -60,6 +60,7 @@ var renames = []struct{ from, to string }{
 	{"executor/acciones.jsonl", "executor/actions.jsonl"}, {"executor/bloqueos.jsonl", "executor/blocks.jsonl"},
 	{"agents/agentes.json", "agents/agents.json"}, {"agents/agentes.passwd", "agents/agents.passwd"}, {"agents/agentes.acl", "agents/agents.acl"},
 	{"agents/aplicado.json", "agents/applied.json"}, {"anchor/bitacora.json", "anchor/audit-log.json"}, {"archives/pedir", "archives/request"}, {"notices/copias.json", "notices/archives.json"},
+	{"notices/filtro.json", "notices/filter.json"}, {"notices/disponible.json", "notices/available.json"},
 }
 
 // Paths inside the configuration (container side): the mount points and the files that changed name.
@@ -192,6 +193,7 @@ func (u *run) all() error {
 		{"config/protected.json", protected}, {"secrets/executor/protected.json", protected},
 		{"store/clock.json", jsonKeys}, {"data/clock.json", jsonKeys}, {"store/tplink-lockout", jsonKeys}, {"store/connector-largest.json", largest},
 		{"data/first-run.json", jsonKeys}, {"data/audit-log-seen.json", jsonKeys}, {"audit-log-seen.json", jsonKeys}, {"notices/archives.json", jsonKeys},
+		{"notices/filter.json", jsonKeys}, {"notices/mqtt.json", jsonKeys}, {"notices/available.json", jsonKeys},
 		{"agents/agents.json", jsonKeys}, {"agents/applied.json", jsonKeys}, {"agents/agents.acl", acl},
 		{"executor/actions.jsonl", jsonLines}, {"executor/blocks.jsonl", jsonLines},
 	} {

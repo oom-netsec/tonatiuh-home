@@ -175,7 +175,7 @@ func (s *Service) WallLogin(ctx context.Context, key, since, device string) (Ses
 		return Session{}, "", err
 	}
 	s.byIP.ret(since)
-	if !s.good.take("llave " + id) {
+	if !s.good.take("key " + id) {
 		return Session{}, "", tooMany()
 	}
 	return s.open(ctx, nil, &id, "", "wall: "+name, since, device)

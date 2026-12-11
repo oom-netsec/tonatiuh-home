@@ -19,6 +19,6 @@ bl=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}
 if grep -q -- '--blocklist' ../release/guardian/guardian.sh; then # release-0.4 renamed the options (the Spanish ones stay until 1.0)
   ../release/guardian/guardian.sh ${bl:+--blocklist "$bl"} --tree "$tree"
 else
-  ../release/guardian/guardian.sh ${bl:+--lista-negra "$bl"} --arbol "$tree"
+  ../release/guardian/guardian.sh ${bl:+--blocklist "$bl"} --tree "$tree"
 fi
 printf '\ngreen\n'

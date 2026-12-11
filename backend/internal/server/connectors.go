@@ -113,7 +113,7 @@ func (s *Server) limitNear(ctx context.Context) []reports.Finding {
 		}
 		r = append(r, reports.Finding{Level: "review", Rule: "connector_near_limit", Object: d.ID,
 			What:   fmt.Sprintf("The largest delivery from “%s” was %d KB: over half its cap (%d KB)", d.ID, *d.LargestKb, f.Limit.ReadingKb),
-			Review: "Raise its lecturaKb in conectores.yaml before a reading gets dropped",
+			Review: "Raise its readingKb in connectors.yaml before a reading gets dropped",
 			Texts:  texts.Texts{"what": texts.T("finding.connector_near_limit.what", "connector", d.ID, "kb", *d.LargestKb, "limit", f.Limit.ReadingKb), "review": texts.T("finding.connector_near_limit.review")}})
 	}
 	return r

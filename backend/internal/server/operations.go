@@ -456,7 +456,7 @@ type exports struct {
 
 func (e exports) VisitExportAuditLogResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/x-ndjson")
-	w.Header().Set("Content-Disposition", `attachment; filename="bitacora.ndjson"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="audit-log.ndjson"`)
 	return e.s.Book.Export(e.ctx, w)
 }
 

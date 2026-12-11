@@ -239,7 +239,7 @@ finding.backup.no_tftp_review: {data: {}, text: "Cuando la app anterior ya no us
 finding.backup.failed_what: {data: {n: integer}, text: {one: "El último respaldo automático falló", other: "El respaldo automático falló {n} veces seguidas"}}
 finding.backup.failed_review: {data: {wait: seconds}, text: "El motivo está en la bitácora. Espera {wait} entre intento e intento; «Tomar respaldo» lo intenta ya"}
 finding.protected.what: {data: {reason: text}, text: "{reason}"}
-finding.protected.review: {data: {}, text: "Corregir protegidos.json en el servidor; mientras, no se puede cambiar nada"}
+finding.protected.review: {data: {}, text: "Corregir protected.json en el servidor; mientras, no se puede cambiar nada"}
 finding.different_ip.what: {data: {ip: ip, must: ip}, text: "Se ve en otra IP: {ip}; debe tener {must}"}
 finding.different_ip.review: {data: {}, text: "La reserva del módem o la IP puesta en el equipo. Se sigue vigilando la que debe tener"}
 finding.mac_changed.what: {data: {mac: mac, ip: ip}, text: "Parece que cambió de MAC: {mac} (privada) usa su IP {ip}"}
@@ -342,15 +342,15 @@ tplink.own_session: {data: {}, text: "La sesión anterior de Tonatiuh en el TP-L
 error.block.cisco_only: {data: {}, text: "Solo se puede bloquear lo que ve el controlador Cisco; ese aparato está en el TP-Link"}
 error.diagram.common_only: {data: {}, text: "Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)"}
 finding.connector_near_limit.what: {data: {connector: string, kb: integer, limit: integer}, text: "La entrega más grande de «{connector}» fue de {kb} KB: más de la mitad de su tope ({limit} KB)"}
-finding.connector_near_limit.review: {data: {}, text: "Subir su lecturaKb en conectores.yaml antes de que se descarte una lectura"}
+finding.connector_near_limit.review: {data: {}, text: "Subir su readingKb en connectors.yaml antes de que se descarte una lectura"}
 diagram.group.common: {data: {}, text: "Dispositivos comunes"}
 tplink.rejection: {data: {}, text: "El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos"}
 finding.tplink_blocked.what: {data: {}, text: "El TP-Link bloqueó la entrada por demasiados intentos"}
-finding.tplink_blocked.review: {data: {}, text: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras"}
+finding.tplink_blocked.review: {data: {}, text: "TPLINK_USER y TPLINK_PASSWORD en el servidor; el bloqueo dura 2 h y Tonatiuh no reintenta mientras"}
 finding.tplink_password.what: {data: {}, text: "El TP-Link no aceptó el usuario o la contraseña"}
-finding.tplink_password.review: {data: {}, text: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link"}
+finding.tplink_password.review: {data: {}, text: "TPLINK_USER y TPLINK_PASSWORD en el servidor; Tonatiuh no vuelve a intentar hasta que cambien, para no bloquear al dueño fuera de su TP-Link"}
 finding.tplink_rejection.what: {data: {}, text: "El TP-Link rechazó la entrada (la contraseña o el protocolo)"}
-finding.tplink_rejection.review: {data: {}, text: "TPLINK_USUARIO y TPLINK_CONTRASENA en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos"}
+finding.tplink_rejection.review: {data: {}, text: "TPLINK_USER y TPLINK_PASSWORD en el servidor; si están bien, el aparato pide otro protocolo y hay que reportarlo. Tonatiuh no vuelve a intentar hasta que cambien los secretos"}
 location.seen_ago: {data: {ago: seconds}, text: "visto hace {ago}"}
 address.visible: {data: {ip: ip}, text: "Se ve en {ip}"}
 address.was_seen: {data: {ip: ip}, text: "Se vio en {ip} hace poco"}
@@ -652,7 +652,7 @@ version.unreadable: {data: {}, text: "Este equipo no se lee solo: se escribe a m
 version.not_answering: {data: {}, text: "Todavía no se ha podido leer"}
 version.not_stated: {data: {}, text: "Contesta, pero no lo dice"}
 
-# Conectores: lo que cada uno no sabe, el mismo texto que conectores.yaml
+# Conectores: lo que cada uno no sabe, el mismo texto que connectors.yaml
 connector.unknowns.cisco_ios.0: {data: {}, text: "Switches de otra marca: solo Cisco IOS por SNMP"}
 connector.unknowns.cisco_ios.1: {data: {}, text: "La configuración guardada solo se ve en los respaldos"}
 connector.unknowns.cisco_ewc.0: {data: {}, text: "Lo que entra por cable o por otro router"}

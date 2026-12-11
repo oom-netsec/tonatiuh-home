@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	maxArchives = 64 << 10 // what release/respaldos/respaldo.py writes doesn't reach 1 KB
+	maxArchives = 64 << 10 // what release's archiving leaves here doesn't reach 1 KB
 	maxWarning  = 300
 )
 

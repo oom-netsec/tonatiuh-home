@@ -93,7 +93,7 @@ func buildOthers(c config, s map[string]logging.Secret, g *executor.Guard, turn 
 			bad(err.Error())
 			continue
 		}
-		cp := &executor.Copier{Actions: a, E: sw, Switch: x.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLISHED") == "yes", Turn: archives}
+		cp := &executor.Copier{Actions: a, E: sw, Switch: x.Switch, Listen: c.TFTP, Published: tftpPublished(os.Getenv), Turn: archives}
 		if c.OwnIP != nil {
 			cp.Own = *c.OwnIP
 		}
@@ -173,7 +173,7 @@ func run(rpath string, log *slog.Logger) error {
 			a = nil
 			break
 		}
-		cp = &executor.Copier{Actions: a, E: sw, Switch: c.Switch, Listen: c.TFTP, Published: os.Getenv("TFTP_PUBLISHED") == "yes"} // set by the same layer that publishes the port
+		cp = &executor.Copier{Actions: a, E: sw, Switch: c.Switch, Listen: c.TFTP, Published: tftpPublished(os.Getenv)} // set by the same layer that publishes the port
 		if c.OwnIP != nil {
 			cp.Own = *c.OwnIP
 		}
@@ -256,4 +256,13 @@ func createPIN(destination string) error {
 	}
 	_, err = fmt.Fprintf(f, "PIN_HASH=%s\n", h)
 	return errors.Join(err, f.Close())
+}
+
+// tftpPublished: the layer that publishes the TFTP port says so (TFTP_PUBLISHED=yes; 0.3's TFTP_PUBLICADO=si still counts until
+// 1.0, so a user's own compose override keeps working). The English name wins when both are set.
+func tftpPublished(env func(string) string) bool {
+	if v := env("TFTP_PUBLISHED"); v != "" {
+		return v == "yes"
+	}
+	return env("TFTP_PUBLICADO") == "si"
 }

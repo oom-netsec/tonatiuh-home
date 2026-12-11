@@ -142,7 +142,7 @@ func (s *Server) findings(ctx context.Context) ([]reports.Finding, error) {
 		}
 		if _, err := s.Actions.Available(); err != nil {
 			if f := fault.From(err); f != nil && f.Detail["reason"] == "protected" {
-				h := reports.Finding{Level: "problem", Rule: "protected", Object: "Protected ports", What: f.Message, Review: "Fix protegidos.json on the server; until then, nothing can be changed",
+				h := reports.Finding{Level: "problem", Rule: "protected", Object: "Protected ports", What: f.Message, Review: "Fix protected.json on the server; until then, nothing can be changed",
 					Texts: texts.Texts{"object": texts.T("finding.object.protected"), "review": texts.T("finding.protected.review")}}
 				if f.Text != nil {
 					h.Texts = h.Texts.Con("what", texts.T("finding.protected.what", "reason", *f.Text))
@@ -158,17 +158,17 @@ func (s *Server) findings(ctx context.Context) ([]reports.Finding, error) {
 		for _, x := range s.LiveHub.Sources() { // The TP-Link blocked logins (2 h)
 			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkBlocked {
 				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_blocked", Object: "TP-Link", What: "The TP-Link blocked logins after too many attempts",
-					Review: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; the block lasts 2 h and Tonatiuh doesn't retry meanwhile",
+					Review: "TPLINK_USER and TPLINK_PASSWORD on the server; the block lasts 2 h and Tonatiuh doesn't retry meanwhile",
 					Texts:  texts.Texts{"what": texts.T("finding.tplink_blocked.what"), "review": texts.T("finding.tplink_blocked.review")}})
 			}
 			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkPassword { // it doesn't retry by itself
 				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_password", Object: "TP-Link", What: "The TP-Link didn't accept the username or password",
-					Review: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; Tonatiuh won't try again until they change, so the owner is never locked out of their TP-Link",
+					Review: "TPLINK_USER and TPLINK_PASSWORD on the server; Tonatiuh won't try again until they change, so the owner is never locked out of their TP-Link",
 					Texts:  texts.Texts{"what": texts.T("finding.tplink_password.what"), "review": texts.T("finding.tplink_password.review")}})
 			}
 			if x.ID == reading.Tplink && x.Error != nil && *x.Error == reading.TplinkRejection { // A 403 on login
 				own = append(own, reports.Finding{Level: "problem", Rule: "tplink_rejection", Object: "TP-Link", What: "The TP-Link refused the login (password or protocol)",
-					Review: "TPLINK_USUARIO and TPLINK_CONTRASENA on the server; if they're right, the device wants another protocol and it should be reported. Tonatiuh won't try again until the secrets change",
+					Review: "TPLINK_USER and TPLINK_PASSWORD on the server; if they're right, the device wants another protocol and it should be reported. Tonatiuh won't try again until the secrets change",
 					Texts:  texts.Texts{"what": texts.T("finding.tplink_rejection.what"), "review": texts.T("finding.tplink_rejection.review")}})
 			}
 		}

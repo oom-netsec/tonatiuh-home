@@ -1,6 +1,6 @@
 # Backend
 
-One Go module, four binaries. Before using `go`: `source ../release/entorno.sh`.
+One Go module, four binaries. Before using `go`: `source ../release/env.sh`.
 
 | Binary | One job | Secrets it sees |
 |---|---|---|

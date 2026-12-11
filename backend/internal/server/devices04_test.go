@@ -64,6 +64,12 @@ func TestAboutGivesDocsAndReportLinks(t *testing.T) {
 	if docsBase("", "0.4.0") != nil || deviceReport("") != nil || *deviceReport(repo) != repo+"issues/new?template=device_report.yml" {
 		t.Fatal("no repo, no links")
 	}
+	for _, bad := range []string{"http://example.invalid/tonatiuh/", "https://example.invalid/tonatiuh", "javascript:alert(1)//", "https://example.invalid/a b/",
+		"https://example.invalid/t\"><x/", "https:///", "https://user@example.invalid/t/"} { // audit 0.4 (K9): a bad -X bootstrap.Repo gives no links
+		if docsBase(bad, "0.4.0") != nil || deviceReport(bad) != nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
 	b := newBench(t)
 	var a struct{ DocsBase, DeviceReportUrl *string }
 	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)

@@ -50,7 +50,7 @@ func TestMigratesTowardAheadWithArchive(t *testing.T) {
 		t.Fatalf("copias: %v", archives)
 	}
 	if i, _ := os.Stat(archives[0]); i.Mode().Perm() != 0o600 {
-		t.Fatalf("la copia quedó con permisos %v", i.Mode())
+		t.Fatalf("the copy was left with permissions %v", i.Mode())
 	}
 	d, _ := sql.Open("sqlite", archives[0])
 	defer d.Close()
@@ -58,10 +58,10 @@ func TestMigratesTowardAheadWithArchive(t *testing.T) {
 		t.Fatalf("la copia no es la de antes: %d %v", x, err)
 	}
 	if _, err := Open(ctx, rpath, fsys(map[string]string{"0001_a.sql": one}), time.Now); err == nil {
-		t.Fatal("un programa viejo abrió una base más nueva")
+		t.Fatal("an old program opened a newer database")
 	}
 	if _, err := Open(ctx, rpath, fsys(map[string]string{"0001_a.sql": one + " ", "0002_b.sql": "UPDATE a SET x = 2;"}), time.Now); err == nil {
-		t.Fatal("aceptó una migración cambiada")
+		t.Fatal("accepted a changed migration")
 	}
 }
 
@@ -73,7 +73,7 @@ func TestFailedMigrationNotLeavesNothingToAverages(t *testing.T) {
 	}
 	b.Close()
 	if _, err := Open(ctx, rpath, fsys(map[string]string{"0001_a.sql": one, "0002_b.sql": "UPDATE a SET x = 9; CREATE TABLE mala ("}), time.Now); err == nil {
-		t.Fatal("no falló")
+		t.Fatal("it did not fail")
 	}
 	b, err = Open(ctx, rpath, fsys(map[string]string{"0001_a.sql": one}), time.Now)
 	if err != nil {
@@ -82,7 +82,7 @@ func TestFailedMigrationNotLeavesNothingToAverages(t *testing.T) {
 	defer b.Close()
 	var x int
 	if b.Reads().QueryRowContext(ctx, "SELECT x FROM a").Scan(&x); x != 1 {
-		t.Fatalf("quedó a medias: %d", x)
+		t.Fatalf("left half done: %d", x)
 	}
 }
 
@@ -93,7 +93,7 @@ func TestReadingNotWritesAndTxUndoes(t *testing.T) {
 	}
 	defer b.Close()
 	if _, err := b.Reads().ExecContext(ctx, "INSERT INTO a VALUES (5)"); err == nil {
-		t.Fatal("la conexión de lectura escribió")
+		t.Fatal("the read connection wrote")
 	}
 	bad := errors.New("mal")
 	if err := b.Tx(ctx, func(tx Querier) error {
@@ -112,12 +112,12 @@ func TestReadingNotWritesAndTxUndoes(t *testing.T) {
 
 func TestMigrationsOutsideOfOrder(t *testing.T) {
 	if _, err := Open(ctx, filepath.Join(t.TempDir(), "x.db"), fsys(map[string]string{"0002_b.sql": one}), time.Now); err == nil {
-		t.Fatal("aceptó un hueco")
+		t.Fatal("accepted a gap")
 	}
 }
 
-// B2: con WAL y synchronous(NORMAL) un corte de luz puede perder la última transacción después de que el ancla de la bitácora
-// (con fsync) ya avanzó: falsa alarma de «recortaron el final». Cada commit tiene que quedar en disco.
+// B2: with WAL and synchronous(NORMAL) a power cut may lose the last transaction after the audit log's anchor (with fsync) has
+// already moved on: a false "the end was cut" alarm. Every commit has to be on disk.
 func TestEveryCommitRemainsInDisk(t *testing.T) {
 	b, err := Open(ctx, filepath.Join(t.TempDir(), "x.db"), fsys(map[string]string{"0001_a.sql": one}), time.Now)
 	if err != nil {
@@ -137,7 +137,7 @@ func TestEveryCommitRemainsInDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := Open(ctx, filepath.Join(t.TempDir(), "s.db"), fsys(map[string]string{"0001_a.sql": one}), time.Now, Fast) // series: sin bitácora
+	r, err := Open(ctx, filepath.Join(t.TempDir(), "s.db"), fsys(map[string]string{"0001_a.sql": one}), time.Now, Fast) // series: no audit log
 	if err != nil {
 		t.Fatal(err)
 	}

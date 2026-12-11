@@ -13,7 +13,7 @@ import (
 func TestArchiveOfContract(t *testing.T) {
 	d, err := os.ReadFile("../../../contract/templates.yaml")
 	if err != nil || !bytes.Equal(d, raw) {
-		t.Fatal("templates.yaml is not the contract's: run backend/generar.sh", err)
+		t.Fatal("templates.yaml is not the contract's: run backend/generate.sh", err)
 	}
 	for _, id := range IDs {
 		for _, x := range All.Templates[id].Lines {

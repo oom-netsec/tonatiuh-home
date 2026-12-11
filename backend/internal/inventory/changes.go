@@ -521,22 +521,22 @@ const saveRevisions = 20
 
 // prunable: revisions older than ?1, beyond the last saveRevisions of their object, in groups that go whole (undoing half a
 // group would leave a mess).
-const prunable = `WITH viejas AS (
+const prunable = `WITH old AS (
   SELECT n, group_id, object, object_id FROM revisions r WHERE at < ?1
     AND n NOT IN (SELECT n FROM revisions x WHERE x.object = r.object AND x.object_id = r.object_id ORDER BY n DESC LIMIT ?2)),
-borrar AS (SELECT * FROM viejas WHERE group_id IN (
-  SELECT group_id FROM viejas GROUP BY group_id HAVING COUNT(*) = (SELECT COUNT(*) FROM revisions y WHERE y.group_id = viejas.group_id)))`
+doomed AS (SELECT * FROM old WHERE group_id IN (
+  SELECT group_id FROM old GROUP BY group_id HAVING COUNT(*) = (SELECT COUNT(*) FROM revisions y WHERE y.group_id = old.group_id)))`
 
 // PruneRevisions older than before (audit 0.3: they were never pruned). Says how many went.
 func (v *Inventory) PruneRevisions(ctx context.Context, before time.Time) (n int64, err error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return n, v.b.Tx(ctx, func(tx db.Querier) error {
-		if _, err := tx.ExecContext(ctx, prunable+` INSERT INTO pruned_revisions (object, object_id, n) SELECT object, object_id, COUNT(*) FROM borrar WHERE true
+		if _, err := tx.ExecContext(ctx, prunable+` INSERT INTO pruned_revisions (object, object_id, n) SELECT object, object_id, COUNT(*) FROM doomed WHERE true
   GROUP BY object, object_id ON CONFLICT (object, object_id) DO UPDATE SET n = n + excluded.n`, before.Unix(), saveRevisions); err != nil {
 			return err
 		}
-		r, err := tx.ExecContext(ctx, prunable+` DELETE FROM revisions WHERE n IN (SELECT n FROM borrar)`, before.Unix(), saveRevisions)
+		r, err := tx.ExecContext(ctx, prunable+` DELETE FROM revisions WHERE n IN (SELECT n FROM doomed)`, before.Unix(), saveRevisions)
 		if err == nil {
 			n, err = r.RowsAffected()
 		}

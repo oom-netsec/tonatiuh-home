@@ -186,7 +186,7 @@ La gente llega a un conector por el aparato que tiene. `contract/devices.yaml` e
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test connection”"
 ```
 
 - **`models`**: patrones glob, sin distinguir mayúsculas. Las familias de una marca no se enciman y su comodín `*` va después de ellas (`TestFirstMatchIsTheModelsFamily` lo revisa), así que la primera entrada que coincide es la familia del modelo.

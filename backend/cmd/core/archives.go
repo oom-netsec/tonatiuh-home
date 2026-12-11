@@ -74,7 +74,7 @@ func archivesWarning(rpath string, timezone *time.Location) []reports.Finding {
 	if t == "" {
 		return nil
 	}
-	h := reports.Finding{Level: "review", Rule: "archives", Object: "App copies", What: t, Review: "Restore manual, “Preparar” section"}
+	h := reports.Finding{Level: "review", Rule: "archives", Object: "App copies", What: t, Review: "Installation manual, “Restoring a backup”"}
 	h.Texts = texts.Texts{"object": texts.T("finding.object.archives"), "what": texts.T("finding.archives.what", "warning", t), "review": texts.T("finding.archives.review")}
 	if !when.IsZero() {
 		h.Review += " (reported by the " + when.In(timezone).Format("02/01/2006 15:04") + " copy)"

@@ -192,8 +192,8 @@ error.video.expired: {data: {}, text: "Permiso de video vencido"}
 
 # Hallazgos
 finding.archives.what: {data: {warning: string}, text: "{warning}"}
-finding.archives.review: {data: {}, text: "Manual de restauración, «Preparar»"}
-finding.archives.review_when: {data: {when: moment}, text: "Manual de restauración, «Preparar» (dicho por la copia del {when})"}
+finding.archives.review: {data: {}, text: "Manual de instalación, «Restaurar un respaldo»"}
+finding.archives.review_when: {data: {when: moment}, text: "Manual de instalación, «Restaurar un respaldo» (dicho por la copia del {when})"}
 finding.filter.what: {data: {warning: string}, text: "{warning}"}
 finding.filter.review: {data: {}, text: "En el servidor, «sudo tonatiuh status»; manual de instalación"}
 finding.filter.review_when: {data: {when: moment}, text: "En el servidor, «sudo tonatiuh status»; manual de instalación (visto el {when})"}
@@ -863,7 +863,7 @@ device.cisco_ios.misses.0: {data: {}, text: "La configuración guardada solo se 
 device.cisco_ios.misses.1: {data: {}, text: "Qué cliente está en Wi-Fi y su señal: un switch no lo sabe"}
 device.cisco_ios.steps.0: {data: {}, text: "Crea un usuario SNMPv3 con authPriv y una vista de solo lectura"}
 device.cisco_ios.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
-device.cisco_ios.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.cisco_ios.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.cisco_small_business.family: {data: {}, text: "Switches Small Business y CBS"}
 device.cisco_small_business.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.cisco_small_business.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
@@ -874,7 +874,7 @@ device.cisco_small_business.misses.1: {data: {}, text: "Lo que cada modelo deja 
 device.cisco_small_business.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv)"}
 device.cisco_small_business.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.cisco_small_business.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
-device.cisco_small_business.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.cisco_small_business.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.cisco_ewc.family: {data: {}, text: "Controlador inalámbrico integrado Catalyst 9800 (EWC)"}
 device.cisco_ewc.sees.0: {data: {}, text: "Clientes Wi-Fi: en qué AP, en qué banda y su señal"}
 device.cisco_ewc.sees.1: {data: {}, text: "Los APs y sus vecinos"}
@@ -882,13 +882,13 @@ device.cisco_ewc.misses.0: {data: {}, text: "Lo que entra por cable o por otro r
 device.cisco_ewc.steps.0: {data: {}, text: "Crea un usuario de solo lectura (privilegio 1) para RESTCONF"}
 device.cisco_ewc.steps.1: {data: {}, text: "Dale al privilegio 1 las reglas de lectura (NACM): request platform software yang-management nacm populate-read-rules privilege 1"}
 device.cisco_ewc.steps.2: {data: {}, text: "Copia la huella del certificado del controlador"}
-device.cisco_ewc.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.cisco_ewc.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.tplink_archer.family: {data: {}, text: "Routers Archer"}
 device.tplink_archer.sees.0: {data: {}, text: "Equipos conectados, por banda, con su nombre y dirección"}
 device.tplink_archer.misses.0: {data: {}, text: "Otros modelos Archer: solo se conoce la página del AXE75"}
 device.tplink_archer.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
 device.tplink_archer.steps.0: {data: {}, text: "Ten a la mano la contraseña de la página del router"}
-device.tplink_archer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
+device.tplink_archer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar conexión»"}
 device.tplink_jetstream.family: {data: {}, text: "Switches JetStream y Omada (solos)"}
 device.tplink_jetstream.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.tplink_jetstream.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
@@ -901,7 +901,7 @@ device.tplink_jetstream.misses.3: {data: {}, text: "Los T1500G a T2600G solo ofr
 device.tplink_jetstream.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv); en los T1500G a T2600G su privacidad es DES"}
 device.tplink_jetstream.steps.1: {data: {}, text: "En Tonatiuh, pon la privacidad de ese switch en des solo si el switch no ofrece AES"}
 device.tplink_jetstream.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
-device.tplink_jetstream.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tplink_jetstream.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.tplink_omada.family: {data: {}, text: "Controlador Omada (software, controlador OC o gateway)"}
 device.tplink_omada.sees.0: {data: {}, text: "Clientes, con su AP o puerto y su señal"}
 device.tplink_omada.sees.1: {data: {}, text: "Los APs, switches y gateways que maneja el controlador"}
@@ -909,7 +909,7 @@ device.tplink_omada.misses.0: {data: {}, text: "El rol Viewer conserva una escri
 device.tplink_omada.misses.1: {data: {}, text: "En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante"}
 device.tplink_omada.steps.0: {data: {}, text: "En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer"}
 device.tplink_omada.steps.1: {data: {}, text: "Copia su Client ID, su Client Secret y el ID del controlador: el secreto se ve una sola vez"}
-device.tplink_omada.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tplink_omada.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.tplink_easy_smart.family: {data: {}, text: "Switches Easy Smart"}
 device.tplink_easy_smart.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.tplink_easy_smart.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
@@ -936,7 +936,7 @@ device.netgear_managed.misses.1: {data: {}, text: "Lo que cada modelo deja fuera
 device.netgear_managed.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv)"}
 device.netgear_managed.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.netgear_managed.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
-device.netgear_managed.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.netgear_managed.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.netgear_plus.family: {data: {}, text: "Switches Plus"}
 device.netgear_plus.sees.0: {data: {}, text: "Aparece en «En tu red»: dirección, MAC, fabricante y su nombre si lo anuncia"}
 device.netgear_plus.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
@@ -950,7 +950,7 @@ device.netgear_router.misses.1: {data: {}, text: "No tiene usuario de solo lectu
 device.netgear_router.misses.2: {data: {}, text: "Por http su inicio de sesión manda la contraseña de administrador sin cifrar: usa https donde el router lo tenga"}
 device.netgear_router.steps.0: {data: {}, text: "Ten a la mano la contraseña de administrador del router"}
 device.netgear_router.steps.1: {data: {}, text: "Si el router tiene https (el puerto 5555 en muchos modelos), úsalo y fija su huella: por http la contraseña viaja sin cifrar"}
-device.netgear_router.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
+device.netgear_router.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar conexión»"}
 device.mikrotik.family: {data: {}, text: "RouterOS 7 (routers, CHR y CRS en modo router)"}
 device.mikrotik.sees.0: {data: {}, text: "Arrendamientos DHCP e interfaces"}
 device.mikrotik.sees.1: {data: {}, text: "Clientes Wi-Fi y de CAPsMAN"}
@@ -959,7 +959,7 @@ device.mikrotik.misses.0: {data: {}, text: "RouterOS 6: no tiene API REST"}
 device.mikrotik.misses.1: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.mikrotik.steps.0: {data: {}, text: "Crea un grupo solo con read, api y rest-api (sin api, REST no contesta nada), y un usuario en él"}
 device.mikrotik.steps.1: {data: {}, text: "Activa el servicio www-ssl (https) y fija su huella: por www (http) la contraseña viaja sin cifrar"}
-device.mikrotik.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.mikrotik.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.ubiquiti_unifi.family: {data: {}, text: "UniFi Network (aplicación o consola)"}
 device.ubiquiti_unifi.sees.0: {data: {}, text: "Clientes, con su AP o puerto del switch"}
 device.ubiquiti_unifi.sees.1: {data: {}, text: "Los APs, los switches y sus puertos"}
@@ -967,7 +967,7 @@ device.ubiquiti_unifi.misses.0: {data: {}, text: "En el laboratorio no había na
 device.ubiquiti_unifi.misses.1: {data: {}, text: "Consolas UniFi OS (Cloud Key, Dream Machine, UniFi OS Server): se leen en /api/auth/login y /proxy/network, según descripciones públicas; aún sin verificar"}
 device.ubiquiti_unifi.misses.2: {data: {}, text: "Instalaciones de Ubiquiti solo en la nube (sin consola local)"}
 device.ubiquiti_unifi.steps.0: {data: {}, text: "Crea un usuario local con el rol «View Only»"}
-device.ubiquiti_unifi.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.ubiquiti_unifi.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.ubiquiti_switch.family: {data: {}, text: "EdgeSwitch y switches solos (SNMP)"}
 device.ubiquiti_switch.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.ubiquiti_switch.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
@@ -979,7 +979,7 @@ device.ubiquiti_switch.misses.2: {data: {}, text: "Adoptado por UniFi: léelo a 
 device.ubiquiti_switch.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv)"}
 device.ubiquiti_switch.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.ubiquiti_switch.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
-device.ubiquiti_switch.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.ubiquiti_switch.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.openwrt.family: {data: {}, text: "Routers OpenWrt"}
 device.openwrt.sees.0: {data: {}, text: "Clientes DHCP"}
 device.openwrt.sees.1: {data: {}, text: "Clientes Wi-Fi con su señal"}
@@ -987,33 +987,33 @@ device.openwrt.sees.2: {data: {}, text: "Interfaces y sistema"}
 device.openwrt.misses.0: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.openwrt.misses.1: {data: {}, text: "Sin la ACL de rpcd para el usuario de Tonatiuh, no ve nada"}
 device.openwrt.steps.0: {data: {}, text: "Instala la ACL de solo lectura de rpcd de la guía y crea su usuario"}
-device.openwrt.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.openwrt.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.glinet.family: {data: {}, text: "Routers GL.iNet (con OpenWrt dentro)"}
 device.glinet.sees.0: {data: {}, text: "Lo mismo que OpenWrt: clientes DHCP y Wi-Fi, interfaces y sistema"}
 device.glinet.misses.0: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.glinet.misses.1: {data: {}, text: "Solo por la interfaz de OpenWrt (LuCI/ubus), no por la página propia de GL.iNet"}
 device.glinet.steps.0: {data: {}, text: "Activa los ajustes avanzados de OpenWrt (LuCI) y sigue los pasos de OpenWrt"}
-device.glinet.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.glinet.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.opnsense.family: {data: {}, text: "Firewalls OPNsense"}
 device.opnsense.sees.0: {data: {}, text: "Arrendamientos DHCP (Dnsmasq)"}
 device.opnsense.sees.1: {data: {}, text: "Interfaces con su estado y velocidad, la WAN incluida"}
 device.opnsense.misses.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
 device.opnsense.misses.1: {data: {}, text: "Las tasas de tráfico y el estado de los gateways: fuera de los privilegios de la guía"}
 device.opnsense.steps.0: {data: {}, text: "Crea un usuario solo con los privilegios que dice la guía, y una llave de API para él"}
-device.opnsense.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.opnsense.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.fritzbox.family: {data: {}, text: "FRITZ!Box"}
 device.fritzbox.sees.0: {data: {}, text: "Equipos conectados"}
 device.fritzbox.sees.1: {data: {}, text: "La WAN y su tráfico"}
 device.fritzbox.misses.0: {data: {}, text: "Los FRITZ!Repeater y los detalles de la malla"}
 device.fritzbox.steps.0: {data: {}, text: "Activa «Permitir acceso para aplicaciones» (TR-064)"}
 device.fritzbox.steps.1: {data: {}, text: "Crea un usuario de FRITZ!Box para Tonatiuh. Aún sin confirmar: TR-064 puede necesitar el permiso «Ajustes de FRITZ!Box», y con él la cuenta ya no es de solo lectura"}
-device.fritzbox.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y ese usuario y presiona «Probar»"}
+device.fritzbox.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y ese usuario y presiona «Probar conexión»"}
 device.tr064_router.family: {data: {}, text: "Routers de proveedor con TR-064"}
 device.tr064_router.sees.0: {data: {}, text: "Equipos conectados"}
 device.tr064_router.sees.1: {data: {}, text: "La WAN y su tráfico"}
 device.tr064_router.misses.0: {data: {}, text: "Si el tuyo responde: muchos proveedores apagan TR-064"}
 device.tr064_router.steps.0: {data: {}, text: "Revisa en la página del router si se puede activar TR-064"}
-device.tr064_router.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.tr064_router.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.dlink_dgs.family: {data: {}, text: "Switches DGS smart y administrables"}
 device.dlink_dgs.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.dlink_dgs.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
@@ -1024,7 +1024,7 @@ device.dlink_dgs.misses.1: {data: {}, text: "Lo que cada modelo deja fuera de su
 device.dlink_dgs.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv)"}
 device.dlink_dgs.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.dlink_dgs.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
-device.dlink_dgs.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.dlink_dgs.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.zyxel_gs.family: {data: {}, text: "Switches GS y XGS smart y administrables"}
 device.zyxel_gs.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.zyxel_gs.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
@@ -1035,7 +1035,7 @@ device.zyxel_gs.misses.1: {data: {}, text: "Lo que cada modelo deja fuera de sus
 device.zyxel_gs.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv)"}
 device.zyxel_gs.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.zyxel_gs.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
-device.zyxel_gs.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.zyxel_gs.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.hpe_aruba.family: {data: {}, text: "Switches Aruba Instant On, ProCurve y CX"}
 device.hpe_aruba.sees.0: {data: {}, text: "Sistema: nombre, modelo, tiempo encendido y temperatura si la publica"}
 device.hpe_aruba.sees.1: {data: {}, text: "Cada puerto: enlace, velocidad, tráfico y errores"}
@@ -1046,7 +1046,7 @@ device.hpe_aruba.misses.1: {data: {}, text: "Lo que cada modelo deja fuera de su
 device.hpe_aruba.steps.0: {data: {}, text: "Activa SNMP v3 con un usuario de solo lectura (authPriv)"}
 device.hpe_aruba.steps.1: {data: {}, text: "Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro)"}
 device.hpe_aruba.steps.2: {data: {}, text: "Permítelo solo desde la dirección de Tonatiuh"}
-device.hpe_aruba.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.hpe_aruba.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión»"}
 device.dahua.family: {data: {}, text: "DVRs y NVRs"}
 device.dahua.sees.0: {data: {}, text: "El video en vivo de los canales 1 a 32, por RTSP"}
 device.dahua.misses.0: {data: {}, text: "La versión (nadie ha visto lo que responde)"}
@@ -1073,7 +1073,7 @@ device.ipp_printer.family: {data: {}, text: "Impresoras de red (IPP)"}
 device.ipp_printer.sees.0: {data: {}, text: "Estado, y niveles de tinta o tóner"}
 device.ipp_printer.misses.0: {data: {}, text: "Los trabajos de impresión y su contenido: no se leen"}
 device.ipp_printer.steps.0: {data: {}, text: "Asegúrate de que IPP esté activo (casi siempre lo está)"}
-device.ipp_printer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}
+device.ipp_printer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar conexión»"}
 device.bambu.family: {data: {}, text: "Impresoras 3D enlazadas a una cuenta Bambu"}
 device.bambu.sees.0: {data: {}, text: "Avance de la impresión, temperaturas y la vista previa del trabajo"}
 device.bambu.misses.0: {data: {}, text: "Va por el MQTT de la nube de Bambu, no por el modo LAN: sale a internet"}
@@ -1081,7 +1081,7 @@ device.bambu.misses.1: {data: {}, text: "El token de Bambu no separa leer de esc
 device.bambu.misses.2: {data: {}, text: "La versión (habría que mandarle un comando)"}
 device.bambu.steps.0: {data: {}, text: "Necesitas tres cosas: el UID de tu cuenta de la nube de Bambu (solo dígitos), el número de serie de la impresora y un token de acceso"}
 device.bambu.steps.1: {data: {}, text: "Tonatiuh no consigue el token por ti; una fuente conocida es una integración Bambu Lab de Home Assistant en la que ya iniciaste sesión"}
-device.bambu.steps.2: {data: {}, text: "En «Agregar aparato», escríbelos y presiona «Probar»"}
+device.bambu.steps.2: {data: {}, text: "En «Agregar aparato», escríbelos y presiona «Probar conexión»"}
 device.bambu.steps.3: {data: {}, text: "Si la nube rechaza el token, el panel te dice que vuelvas a enlazar la impresora"}
 device.pc_agent.family: {data: {}, text: "PCs y servidores con un agente"}
 device.pc_agent.sees.0: {data: {}, text: "CPU, memoria, discos, tiempo encendido, los servicios que elijas y parches pendientes"}
@@ -1094,7 +1094,7 @@ device.upnp_modem.family: {data: {}, text: "Módems y routers con UPnP IGD"}
 device.upnp_modem.sees.0: {data: {}, text: "Estado y tráfico de la WAN"}
 device.upnp_modem.misses.0: {data: {}, text: "Los equipos conectados: UPnP no los lista"}
 device.upnp_modem.steps.0: {data: {}, text: "Asegúrate de que UPnP esté activo en el módem"}
-device.upnp_modem.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}
+device.upnp_modem.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar conexión»"}
 device.syslog_sender.family: {data: {}, text: "Aparatos que mandan syslog"}
 device.syslog_sender.sees.0: {data: {}, text: "Sus mensajes de registro, conforme llegan"}
 device.syslog_sender.misses.0: {data: {}, text: "Lo que no mandan"}

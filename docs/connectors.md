@@ -186,7 +186,7 @@ People find a connector through the device they own. `contract/devices.yaml` is 
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test connection”"
 ```
 
 - **`models`**: glob patterns, case-insensitive. A brand's families must not overlap and its catch-all `*` goes after them (`TestFirstMatchIsTheModelsFamily` checks it), so the first entry that matches is the model's own family.

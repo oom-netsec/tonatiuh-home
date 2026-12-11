@@ -154,17 +154,23 @@ func TestFirstMatchIsTheModelsFamily(t *testing.T) {
 		}
 		return ""
 	}
-	for model, want := range map[string]string{"GS308E": "netgear_plus", "GS316EP": "netgear_plus", "GS305EPP": "netgear_plus", "GS110EMX": "netgear_plus",
-		"JGS524PE": "netgear_plus", "GS308T": "netgear_managed", "GS724TP": "netgear_managed", "M4250-10G2F": "netgear_managed", "XS708T": "netgear_managed",
-		"R7000": "netgear_router", "C2960X-24PS-L": "cisco_ios", "C1000-24T-4G-L": "cisco_ios", "2960": "cisco_ios", "WS-C3850-24T": "cisco_ios",
-		"C9800-L": "cisco_ewc", "CBS350-24P": "cisco_small_business", "C200": "tapo", "Tapo C210": "tapo", "C520WS": "tapo", "Archer AX55": "tplink_archer",
-		"TL-SG108E": "tplink_easy_smart", "TL-SG2008": "tplink_jetstream", "USW-24": "ubiquiti_switch"} {
-		if got := first("", model); got != want {
-			t.Errorf("%s: %s, want %s", model, got, want)
-		}
+	var v struct { // contract/device-models.yaml: the same cases the web app's finder is checked against (verification 0.4, VK1, VK2)
+		Cases []struct{ Brand, Model, First string }
 	}
-	if first("Ubiquiti", "UDM Pro") != "ubiquiti_unifi" || first("Ubiquiti", "USW-24") != "ubiquiti_switch" || first("Netgear", "GS308E") != "netgear_plus" {
-		t.Error("within the brand, the specific family first")
+	d, err := os.ReadFile("../../../contract/device-models.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal(d, &v); err != nil || len(v.Cases) < 20 {
+		t.Fatal(len(v.Cases), err)
+	}
+	for _, c := range v.Cases {
+		if got := first(c.Brand, c.Model); got != c.First {
+			t.Errorf("%s %s: %s, want %s", c.Brand, c.Model, got, c.First)
+		}
+		if _, there := From(c.First); !there {
+			t.Errorf("%s: no such entry", c.First)
+		}
 	}
 	seen := map[string]bool{} // brands that already had their catch-all
 	for _, d := range List() {
@@ -220,5 +226,23 @@ func TestAddressGuard(t *testing.T) {
 		if hasAddress([]byte(s)) != want {
 			t.Errorf("%s: %v", s, !want)
 		}
+	}
+}
+
+// Verification 0.4 (VD6): the steps name the button as it reads, «Test connection» / «Probar conexión».
+func TestStepsNameTheButton(t *testing.T) {
+	es, err := os.ReadFile("../../../contract/texts/es.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range List() {
+		for _, s := range d.Steps {
+			if strings.Contains(s, "“Test”") {
+				t.Errorf("%s: %s", d.ID, s)
+			}
+		}
+	}
+	if strings.Contains(string(es), "«Probar»") {
+		t.Error("es.yaml still names «Probar»")
 	}
 }

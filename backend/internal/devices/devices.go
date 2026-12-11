@@ -38,7 +38,8 @@ type Device struct {
 	Steps     []string  `yaml:"steps"`
 }
 
-// Matches reports whether a model name fits one of the patterns.
+// Matches reports whether a model name fits one of the patterns. It is the catalog's reference rule: the server does not search (the
+// web app does), and contract/device-models.yaml holds the cases both are checked against.
 func (d Device) Matches(model string) bool {
 	m := strings.ToLower(strings.TrimSpace(model))
 	for _, p := range d.Models {

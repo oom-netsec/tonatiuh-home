@@ -99,6 +99,8 @@ The guardian also checks every commit of a pull request. Your own name and email
 | `identity-ip`, `identity-mac` | the email carries a private IP or a MAC address (often a machine-generated `user@host` address: set `user.email`) |
 | `ai`, or `message:…` with `blocklist`, `private-ip` or `mac` | the same in the commit message; an assistant's co-author trailer counts too |
 
+What the guardian deliberately does not read: a private 10.x network written as three bare numbers (`10.a.b`), because that is exactly how versions are written (`10.6.109`, macOS `10.15.7`) and the tree is full of them; with `*` or a prefix (`10.a.b.*`, `10.a.b/24`) it is caught.
+
 If you think a rejection is wrong, say so in the pull request; the maintainers can check it without you telling them anything private.
 
 The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-push) run the guardian on every commit, merge and push. They are for the maintainers' machines (they need that private list and require the maintainers' identity for every commit made there), so don't enable them. Running the guardian by hand as above is enough.

@@ -1242,7 +1242,13 @@ cmd_update() {
   dbsave=$ROOT/data/.before-$new_version
   if [ -z "$FROM_03" ]; then
     compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
-    rm -rf "$dbsave"; mkdir -p "$dbsave"; for f in "$ROOT"/data/*.db "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || cp -p "$f" "$dbsave/"; done
+    rm -rf "$dbsave"
+    # a save that fails (a full disk) must not leave the old version stopped (VM2)
+    if ! (mkdir -p "$dbsave" && for f in "$ROOT"/data/*.db "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || cp -p "$f" "$dbsave/" || exit 1; done); then
+      rm -rf "$dbsave"; for f in $saved; do rm -f "$f.previous"; done
+      compose up -d --wait >/dev/null 2>&1 || true
+      die "$(t "no se pudieron guardar las bases de datos en $dbsave (¿disco lleno?): no se cambió nada y $old_version arrancó de nuevo" "could not save the databases in $dbsave (is the disk full?): nothing was changed and $old_version was started again")"
+    fi
   fi
   rollback() {
     [ -z "$FROM_03" ] || rollback_03 "$new_version did not start healthy"

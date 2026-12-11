@@ -76,7 +76,7 @@
               <tr>
                 <td class="main"><button class="link" onclick={() => (chosen = p.port)}>{p.port}</button></td>
                 <td data-e={tr('network.connected')}>{p.description || tr('network.noDescription')}</td>
-                <td data-e={tr('network.link')}>{#if p.state === 'up'}<span class:warning-t={p.slow}>{tr('network.mbS', { mbps: num(p.mbps), slow: p.slow ? tr('network.slow') : '' })}</span>{:else}<span class="dim-very">{value(p.state)}</span>{/if}</td>
+                <td data-e={tr('network.link')}>{#if p.state === 'up' && p.mbps != null}<span class:warning-t={p.slow}>{tr('network.mbS', { mbps: num(p.mbps), slow: p.slow ? tr('network.slow') : '' })}</span>{:else}<span class="dim-very">{p.state === 'up' || p.state == null ? tr('network.noData') : value(p.state)}</span>{/if}</td>
                 <td data-e={tr('network.vlan')} class="nums">{p.trunk ? tr('network.trunk') : (p.vlan ?? '—')}</td>
                 <td data-e={tr('network.enters')} class="right nums">{bps(p.inBps)}</td>
                 <td data-e={tr('network.out')} class="right nums">{bps(p.outBps)}</td>

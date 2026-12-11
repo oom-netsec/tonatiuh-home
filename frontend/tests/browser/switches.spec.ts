@@ -51,6 +51,7 @@ test('dos switches: se elige arriba; puertos con su nombre del switch y todo lo 
   await expect(nav.getByRole('link', { name: 'sotano' })).toHaveAttribute('aria-current', 'page');
   // Free names, in the switch's order; no Gi from the main one.
   await expect(page.locator('tbody td.main')).toHaveText(['Fa0/1', 'Fa0/2', 'Te1/1/1', 'Po1']);
+  await expect(page.locator('tbody tr', { hasText: 'Te1/1/1' }).locator('td').nth(2)).toHaveText('sin dato'); // an SNMP switch that doesn't say its state or speed (verification 0.4 C7)
   await expect(page.getByText('sotano-sw · GS308T · Smart Managed Pro Switch')).toBeVisible(); // what an snmp switch says of itself (audit 0.4 D8)
   await expect(page.getByRole('region', { name: 'Lo que este switch no dice' }).getByRole('listitem')).toHaveText(['No publica PoE', 'No publica vecinos LLDP']); // and what it doesn't
   await expect(page.getByRole('button', { name: 'Gi0/9', exact: true })).toHaveCount(0);

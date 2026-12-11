@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildBlock, itemFaults, itemSecrets, rowsOf, rowsValue, type Items } from '../../src/lib/devices/connectors';
 
 const SNMP: Items = {
-  fields: [{ name: 'key', label: 'Key', type: 'key', optional: false }, { name: 'host', label: 'IP', type: 'ip', optional: false }, { name: 'port', label: 'Port', type: 'port', optional: true },
+  fields: [{ name: 'key', label: 'Key', type: 'key', optional: false, reserved: ['switch', 'ewc', 'modem', 'tplink', 'dvr', 'other'] }, { name: 'host', label: 'IP', type: 'ip', optional: false }, { name: 'port', label: 'Port', type: 'port', optional: true },
     { name: 'version', label: 'Version', type: 'choice', choices: ['v3', 'v2c'], default: 'v3', optional: true }, { name: 'privacy', label: 'Privacy', type: 'choice', choices: ['aes', 'des'], default: 'aes', optional: true, when: { version: 'v3' } }],
   secrets: [{ name: 'SNMP_{KEY}_USER', label: 'User', when: { version: 'v3' } }, { name: 'SNMP_{KEY}_AUTH', label: 'Auth', when: { version: 'v3' } }, { name: 'SNMP_{KEY}_PRIV', label: 'Priv', when: { version: 'v3' } }, { name: 'SNMP_{KEY}_COMMUNITY', label: 'Community', when: { version: 'v2c' } }],
 };
@@ -54,5 +54,22 @@ describe('per-row destination', async () => {
   it('a list with items is not a whole-block destination any more: adding a switch leaves the fixed secrets alone', () => {
     const t = { fields: [{ name: 'snmp.devices', label: '', type: 'list', optional: false, items: SNMP }] } as never;
     expect(otherDestination(t, { 'snmp.devices': rowsValue(SNMP, [...saved.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, String(v)]))), { key: 'new', host: '192.0.2.7' }]) }, { 'snmp.devices': saved })).toBe(false);
+  });
+});
+
+describe('reserved keys come from the core (verification 0.4 VK5)', async () => {
+  const { itemFaults } = await import('../../src/lib/devices/connectors');
+  it('«wifi» is a fine key; «ewc» is not, because the core says so', () => {
+    expect(itemFaults(SNMP, [{ key: 'wifi', host: '192.0.2.5' }])).toEqual([]);
+    expect(itemFaults(SNMP, [{ key: 'ewc', host: '192.0.2.5' }])).toEqual([[0, 'key', 'key']]);
+  });
+});
+
+describe('per-row destination, cisco-ios switches (key + host + port)', async () => {
+  const { rowKept } = await import('../../src/lib/devices/connectors');
+  const SW: Items = { fields: [{ name: 'key', label: 'Key', type: 'key', optional: false }, { name: 'host', label: 'IP', type: 'ip', optional: false }, { name: 'port', label: 'Port', type: 'port', optional: true }], secrets: [{ name: 'SW_{KEY}_USER', label: 'User' }] };
+  it('same key, host and port keep; another port does not', () => {
+    expect(rowKept(SW, { key: 'rack', host: '192.0.2.5' }, [{ key: 'rack', host: '192.0.2.5' }])).toBe(true);
+    expect(rowKept(SW, { key: 'rack', host: '192.0.2.5', port: '1161' }, [{ key: 'rack', host: '192.0.2.5' }])).toBe(false);
   });
 });

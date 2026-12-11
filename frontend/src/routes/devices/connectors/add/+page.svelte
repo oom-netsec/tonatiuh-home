@@ -14,6 +14,7 @@
   import Letters from '#lib/motion/Letters.svelte';
   import { language } from '#lib/language/language.svelte';
   import { CONNECTOR } from '#lib/network/controllers';
+  import { say } from '#lib/language/serverTexts';
   import { anyBrand, find, guideUrl, webUrl, words, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
@@ -188,6 +189,7 @@
           <p class="t-ok">{tr('devices.readFine', { time: `${num(testResult.durationMs / 1000, 1)} s` })}</p>
           <ul>{#each testResult.read as l (l.source)}<li><b>{SOURCE[l.source] ?? l.source}</b>{l.count != null ? `: ${num(l.count)}` : ''}{l.version ? ` · ${tr('devices.version', { version: l.version })}` : ''}</li>{/each}</ul>
         {:else if testResult}<p class="field-error" role="alert">{tr('devices.couldntRead', { error: testResult.error ?? tr('devices.somethingWentWrong') })}</p>{/if}
+        {#each testResult?.unknowns ?? [] as k (k)}<p class="warning-t row"><Icon n="lock" t={16} /> {say({ key: `network.unknown.${k}`, data: {} }) ?? k}</p>{/each}
         {#if error}<p class="field-error" role="alert">{error}</p>{/if}
       </section>
 

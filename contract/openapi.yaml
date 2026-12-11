@@ -8024,12 +8024,17 @@ components:
           type: string
         state:
           type: string
+          nullable: true
+          description: null when the switch does not say (an snmp switch without ifOperStatus)
           enum:
           - up
           - down
           - 'off'
+          - null
         mbps:
           type: integer
+          nullable: true
+          description: null when the switch does not give it (no ifHighSpeed)
         duplex:
           type: string
           enum:
@@ -10557,7 +10562,7 @@ components:
                 - ip
                 - port
                 - choice
-                description: 'key: a-z, digits and -, up to 24, starting with a letter, unique in the list and not switch, ewc, modem, tplink, dvr or other; ip: IPv4; port: 1 to 65535; choice: one of choices'
+                description: 'key: a-z, digits and -, up to 24, starting with a letter, unique in the list and among every connector''s lists, and not one of reserved; ip: IPv4; port: 1 to 65535; choice: one of choices'
               optional:
                 type: boolean
               choices:
@@ -10567,6 +10572,11 @@ components:
               default:
                 type: string
                 description: The value a missing choice takes
+              reserved:
+                type: array
+                description: For a key, the values it can't take (connectors.yaml reservedKeys); a key is also unique in its list and among every connector's lists (else 400 error.connector.key_used)
+                items:
+                  type: string
               when:
                 type: object
                 additionalProperties:
@@ -10687,6 +10697,13 @@ components:
           type: string
           nullable: true
           description: Why it failed, without secrets (like the connector's error)
+        unknowns:
+          type: array
+          description: 'http_clear_text: a router or controller tested over plain http: its login just travelled unencrypted (text network.unknown.http_clear_text), said whether it worked or not'
+          items:
+            type: string
+            enum:
+            - http_clear_text
         texts:
           $ref: '#/components/schemas/Texts'
       required:

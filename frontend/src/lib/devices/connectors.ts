@@ -63,7 +63,7 @@ export function otherDestination(t: Pick<E['ConnectorType'], 'fields'>, values: 
 // A list field's elements (audit 0.4 K1): each row is asked field by field, and its secrets are named with its key.
 export type Items = NonNullable<E['ConnectorField']['items']>;
 export type Row = Record<string, string>;
-const KEY = /^[a-z][a-z0-9-]{0,23}$/, RESERVED = ['switch', 'ewc', 'wifi', 'modem', 'tplink', 'dvr', 'other'];
+const KEY = /^[a-z][a-z0-9-]{0,23}$/;
 /** A `when` holds if the row's fields have those values (a missing one counts as its default). */
 export const applies = (it: Items, when: Record<string, string> | undefined, r: Row) => !when || Object.entries(when).every(([k, v]) => (r[k] || it.fields.find((f) => f.name === k)?.default || '') === v);
 /** The rows kept in a list field's value (JSON text, as the other structured fields). */
@@ -84,7 +84,8 @@ export function itemFaults(it: Items, rows: Row[]): [number, string, Failure][] 
       if (!applies(it, f.when, r)) continue;
       const x = (r[f.name] ?? '').trim();
       if (!x) { if (!f.optional) out.push([i, f.name, 'missing']); continue; }
-      if (f.type === 'key' && (!KEY.test(x) || RESERVED.includes(x) || rows.findIndex((o) => o.key?.trim() === x) !== i)) out.push([i, f.name, 'key']);
+      if (f.type === 'key' && (!KEY.test(x) || (f.reserved ?? []).includes(x) || // the core's own list (verification 0.4 VK5)
+         rows.findIndex((o) => o.key?.trim() === x) !== i)) out.push([i, f.name, 'key']);
       else if (f.type === 'ip' || f.type === 'port') { const e = failure(f.type, x, true); if (e || (f.type === 'port' && !/^\d+$/.test(x))) out.push([i, f.name, e ?? 'port']); }
       else if (f.type === 'choice' && !f.choices?.includes(x)) out.push([i, f.name, 'missing']);
     }
@@ -92,11 +93,13 @@ export function itemFaults(it: Items, rows: Row[]): [number, string, Failure][] 
   return out;
 }
 
-/** Like the core (verification 0.4 VK8): a row whose key still has the same host, port and version as saved keeps its saved secrets;
- * a new key, or one that points elsewhere, has to bring them. Privacy is not a destination. */
+/** Like the core (verification 0.4 VK8, connector.NeededItemSecrets): a row's destination is its key, its ip and port fields, and the
+ * fields a secret's `when` depends on (snmp: host, port, version; privacy is not one). A row whose key keeps its destination keeps its
+ * saved secrets; a new key, or one that points elsewhere, has to bring them. A missing field counts as its default. */
 export function rowKept(it: Items, row: Row, saved: unknown): boolean {
   if (!Array.isArray(saved)) return false;
   const def = (n: string) => it.fields.find((f) => f.name === n)?.default ?? '';
   const was = saved.find((s) => object(s) && (s as Row).key === row.key?.trim()) as Record<string, unknown> | undefined;
-  return !!was && ['host', 'port', 'version'].every((n) => String(was[n] ?? def(n)).trim() === String(row[n] ?? '').trim() || (!row[n]?.trim() && String(was[n] ?? def(n)) === def(n)));
+  const dest = it.fields.filter((f) => f.type === 'ip' || f.type === 'port' || it.secrets.some((x) => x.when && f.name in x.when)).map((f) => f.name);
+  return !!was && dest.every((n) => String(was[n] ?? def(n)).trim() === String(row[n] ?? '').trim() || (!row[n]?.trim() && String(was[n] ?? def(n)) === def(n)));
 }

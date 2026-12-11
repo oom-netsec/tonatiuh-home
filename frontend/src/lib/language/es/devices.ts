@@ -485,6 +485,6 @@ export default {
   switchN: 'Switch {n}',
   addSwitch: 'Agregar un switch',
   removeSwitch: 'Quitar este switch',
-  itemKeyRule: 'Minúsculas, dígitos y -, empezando con letra; una distinta por switch, y que no sea switch, ewc, wifi, modem, tplink, dvr ni other',
+  itemKeyRule: 'Minúsculas, dígitos y -, empezando con letra; una distinta por switch, y que no sea switch, ewc, modem, tplink, dvr ni other',
   atMost8: 'A lo más 8 switches',
 } as const;

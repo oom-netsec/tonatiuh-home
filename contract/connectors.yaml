@@ -17,7 +17,9 @@ rules:
 - What it does not know is said (unknowns); what was not read is «not known», never a zero
 - 'agent: without computer.broker it reads the broker the installer sets up, mosquitto:1883; a block that names another one overrides it (pc has no default: its broker is the PC''s own)'
 - Discovery only proposes: what is new goes to «pending», never straight into the inventory
-- 'items: what each element of a list field holds, so a form can ask for it. Per field: key (a-z, digits and -, up to 24, starting with a letter; not switch, wifi, modem, tplink, dvr or other), ip, port, or choice (one of choices; default when missing). when: asked only if the other item fields have those values (a missing one counts as its default). secrets: one set per element, named with {KEY}: the key in upper case with - as _ (key core-2 → SNMP_CORE_2_USER); they go with the block''s secrets, like the fixed ones. At most 8 elements'
+- 'items: what each element of a list field holds, so a form can ask for it. Per field: key (a-z, digits and -, up to 24, starting with a letter; not one of reservedKeys; unique in its list and among every connector''s lists), ip, port, or choice (one of choices; default when missing). when: asked only if the other item fields have those values (a missing one counts as its default). secrets: one set per element, named with {KEY}: the key in upper case with - as _ (key core-2 → SNMP_CORE_2_USER); they go with the block''s secrets, like the fixed ones. At most 8 elements'
+# Keys a list element (a switch) can't take: the devices already backed up by those names. The one list; the core and the web app use it.
+reservedKeys: [switch, ewc, modem, tplink, dvr, other]
 # What each one can write: the file with the closed list, or the only thing it does.
 writes:
   actions: actions.yaml

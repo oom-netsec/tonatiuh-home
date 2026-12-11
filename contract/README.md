@@ -8,6 +8,7 @@ The boundary between backend and frontend. **Nobody invents endpoints**: propose
 | `events.yaml` | Live messages of `GET /events` (SSE) |
 | `actions.yaml` | The only things that can change on the network. Closed list |
 | `connectors.yaml` | Everything Tonatiuh reads, discovers or writes, per connector. Closed list, compiled in |
+| `device-models.yaml` | Test vectors of the catalog: a typed model and the entry it must show first; the backend's `devices.Matches` and the web app's finder are both checked against them |
 | `devices.yaml` | Supported devices per brand and family: connector, what is seen and what is not, verification level, guide and steps. «Add device» searches it (`GET /connectors/devices`) |
 | `agents.yaml` | The protocol of the PC agents over MQTT |
 | `cameras.yaml` | The only things asked of a camera (ONVIF and RTSP). Closed list |

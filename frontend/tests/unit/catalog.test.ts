@@ -109,3 +109,13 @@ describe('glob, as path.Match', () => {
     expect(m('x.y', 'xzy')).toBe(false);
   });
 });
+
+// Verification 0.4 VK1: the same cases the core's devices.Matches passes (contract/device-models.yaml).
+describe('find, against the shared vectors', () => {
+  const C = YAML.parse(readFileSync('../contract/devices.yaml', 'utf8'));
+  const REAL = Object.entries(C.devices).map(([id, d]) => ({ ...(d as object), id, texts: {} })) as unknown as Entry[];
+  const V = YAML.parse(readFileSync('../contract/device-models.yaml', 'utf8')) as { cases: { brand?: string; model: string; first: string }[] };
+  it('has cases', () => expect(V.cases.length).toBeGreaterThan(10));
+  // A case with a brand is the person picking the brand: here, typing it before the model.
+  for (const c of V.cases) it(`${c.brand ?? ''} ${c.model} → ${c.first}`, () => expect(find(REAL, c.brand ? `${c.brand} ${c.model}` : c.model)[0]?.id).toBe(c.first));
+});

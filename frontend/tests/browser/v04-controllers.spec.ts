@@ -97,3 +97,21 @@ test('puesto por http y sin ninguna lectura buena todavía: el aviso de texto cl
   await expect(ng).toContainText('Todavía no se ha leído');
   await expect(ng).toContainText('Se lee por http sin cifrar: la contraseña y lo que lee viajan sin cifrar');
 });
+
+test('«Probar conexión» de un router por http avisa que su contraseña viajó sin cifrar (verificación 0.4 VC4)', async ({ page, home }) => {
+  await home.sim({ silence: true });
+  await login(page, home);
+  await go(page, home, '/devices/connectors/add');
+  await page.getByRole('searchbox', { name: 'Busca la marca o el modelo' }).fill('openwrt');
+  await page.locator('.results button').first().click();
+  await page.getByRole('button', { name: 'Configurar la conexión' }).click();
+  await page.getByLabel(/^Dirección del OpenWrt/).fill('http://192.0.2.1');
+  await page.getByLabel(/^Usuario de solo lectura del OpenWrt/).fill('lector');
+  await page.getByLabel(/^Contraseña de ese usuario/).fill('x');
+  await page.getByRole('button', { name: 'Probar conexión' }).click();
+  await expect(page.locator('.test')).toContainText('Se lee por http sin cifrar');
+  await page.getByLabel(/^Dirección del OpenWrt/).fill('https://192.0.2.1');
+  await page.getByRole('button', { name: 'Probar conexión' }).click();
+  await expect(page.locator('.test')).toContainText('Leyó bien');
+  await expect(page.locator('.test')).not.toContainText('Se lee por http sin cifrar');
+});

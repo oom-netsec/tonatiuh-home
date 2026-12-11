@@ -1,0 +1,36 @@
+# Test vectors of the device catalog (devices.yaml): a model as a person types it, and the entry its search must show first.
+# The matching rule is the catalog's: models are glob patterns (* any run, ? one character, [a-z] one of a class), whole and
+# case-insensitive; with no brand picked, a brand's catch-all «*» and the «any» entries are left aside; with a brand, the first entry
+# of that brand that matches. The backend checks these against devices.Matches; the web app checks its finder against the same
+# file. A new family or pattern adds its cases here.
+version: 0.1.0
+cases:
+- {model: GS308E, first: netgear_plus}
+- {model: GS316EP, first: netgear_plus}
+- {model: GS305EPP, first: netgear_plus}
+- {model: GS110EMX, first: netgear_plus}
+- {model: JGS524PE, first: netgear_plus}
+- {model: GS308T, first: netgear_managed}
+- {model: GS724TP, first: netgear_managed}
+- {model: M4250-10G2F, first: netgear_managed}
+- {model: XS708T, first: netgear_managed}
+- {model: R7000, first: netgear_router}
+- {model: C2960X-24PS-L, first: cisco_ios}
+- {model: C1000-24T-4G-L, first: cisco_ios}
+- {model: "2960", first: cisco_ios}
+- {model: WS-C3850-24T, first: cisco_ios}
+- {model: C9800-L, first: cisco_ewc}
+- {model: CBS350-24P, first: cisco_small_business}
+- {model: C200, first: tapo}
+- {model: C210, first: tapo}
+- {model: Tapo C210, first: tapo}
+- {model: C520WS, first: tapo}
+- {model: Archer AX55, first: tplink_archer}
+- {model: TL-SG108E, first: tplink_easy_smart}
+- {model: TL-SG105PE, first: tplink_easy_smart}
+- {model: TL-SG1016DE, first: tplink_easy_smart}
+- {model: TL-SG2008, first: tplink_jetstream}
+- {model: USW-24, first: ubiquiti_switch}
+- {brand: Ubiquiti, model: UDM Pro, first: ubiquiti_unifi}
+- {brand: Ubiquiti, model: USW-24, first: ubiquiti_switch}
+- {brand: Netgear, model: GS308E, first: netgear_plus}

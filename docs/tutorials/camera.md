@@ -27,8 +27,9 @@ Cameras are added one by one, as devices.
 1. In **Devices**, press «Add device», search for your camera's brand (or `ONVIF`, `RTSP`) and open its entry. The finder has no address field for cameras: its entry says they are added as devices and offers **«Add the camera»**.
 2. **«Add the camera»** opens **«Add device»** with the type already set to Camera, the video kind chosen (ONVIF, RTSP, Tapo or Dahua) and the brand in Model. Go through its steps:
    - **«What showed up»**: the camera's MAC, if you know it (optional).
-   - **«What it is»**: a name, and the video fields **«Camera IP»** (for example `192.0.2.20`), **«User»** and **«Password»**, with the viewing user from step 2. For ONVIF and RTSP cameras, **«Test before adding»** has a **«Test»** button that reads the camera once; Tapo cameras and Dahua DVRs cannot be tested before adding yet (coming in the app).
+   - **«What it is»**: a name and the video kind. You can try the camera there with **«Test before adding»**: type **«Camera IP»** (for example `192.0.2.20`), **«User»** and **«Password»** with the viewing user from step 2 and press **«Test»**; it reads the camera once, for every video kind (ONVIF, RTSP, Tapo and Dahua). That user and password are only for the test and are not saved.
    - **«Where it is»**, **«How it's monitored»** and **«Review»**, then save.
+3. Open the new camera's page. Next to **«Video»** it says «password missing»: press **«Set it»** and type the viewing user from step 2 in **«User»** and **«Password»**. Without this step the camera has no video.
 
 ![The Cameras screen with the demo cameras](../img/tutorials/en/camera-cameras.png)
 

@@ -7,7 +7,7 @@ Tonatiuh muestra el video en vivo de tus cámaras en **Cámaras**. Solo mira:
 - Nunca mueve una cámara, ni le cambia ajustes, ni le crea o cambia usuarios, ni la reinicia ni la actualiza.
 - Solo habla con la dirección privada de la cámara en tu red de casa, en sus puertos de video.
 - La contraseña de la cámara se escribe una vez, en su ficha de Tonatiuh. Se guarda cifrada, no va a ningún otro lado y no se vuelve a mostrar.
-- Antes de agregar una cámara ONVIF (Hikvision incluida) o una cámara RTSP simple puedes probarla: Tonatiuh la lee una vez con una contraseña escrita solo para la prueba, que no se guarda. Las cámaras Tapo y los DVR Dahua todavía no se pueden probar antes de agregarlos en la app; eso llega pronto a la app.
+- Antes de agregar cualquier cámara (ONVIF, Hikvision incluida, RTSP simple, Tapo o un DVR Dahua en su primer canal) puedes probarla: Tonatiuh la lee una vez con una contraseña escrita solo para la prueba, que no se guarda.
 - El video está apagado hasta que tocas una cámara o **Encender todas**, para cuidar la red y el servidor.
 
 Hoy Tonatiuh elige el flujo de menor resolución de cada cámara (por ejemplo `stream2` en Tapo o el subtipo 1 en Dahua). Cuál flujo conviene por omisión todavía no se ha revisado con una cámara en una casa real.

@@ -25,6 +25,7 @@ var underTest sync.Mutex
 var testReasons = map[string]string{
 	"not_answering": "The camera does not answer", "credential": "The camera rejected the user or password", "no_profiles": "The camera has no video profiles",
 	"other_address": "The camera gave a URL to another address: discarded", "no_video": "It answers, but there is no video at that URL", "not_understood": "The camera answered something that cannot be understood",
+	"basic_unencrypted": "The camera only accepts the password unencrypted (Basic over http): it was not sent",
 }
 
 // homeNetwork: the imported one; without it (a new install), the subnet the discovery service reports.

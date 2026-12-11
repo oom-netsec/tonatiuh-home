@@ -75,9 +75,11 @@ make_fakes() {
 # a compose «up» fails once if $STATE/up-fails exists (an unhealthy start)
 case " $* " in *" -upgrade /host "*) r=$(printf "%s\n" "$@" | sed -n "s|^\(.*\):/host:z$|\1|p"); [ ! -x "$STATE/upgrade.sh" ] || exec "$STATE/upgrade.sh" "$r"; exit 0;; esac
 case " $* " in *" up "*) echo "TONATIUH_RESTART=${TONATIUH_RESTART:-}" >"$STATE/compose-env";; esac   # what the compose restart policy gets
+case " $* " in *" up "*) [ ! -f "$STATE/up-fails" ] || [ ! -f "$STATE/up-touches" ] || echo migrated >"$(cat "$STATE/up-touches")";; esac   # a newer core migrated a database, then was unhealthy
 case " $* " in *" up "*) [ ! -f "$STATE/up-fails" ] || { rm -f "$STATE/up-fails"; exit 1; };; esac
 case "$1 ${2:-}" in
   "version "*) cat "$STATE/docker";;
+  "ps "*) [ ! -f "$STATE/running" ] || echo 0123abcd;;   # the containers of an install that was cut after starting them
   "compose version") echo "Docker Compose version v2.30.0";;
   "image inspect") grep -qx "$3" "$STATE/images" 2>/dev/null;;
   "load "*) cut -d" " -f1 "$TONATIUH_SISTEMA/../package/images-amd64.txt" >>"$STATE/images";;

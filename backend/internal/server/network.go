@@ -442,7 +442,14 @@ func (s *Server) apiPort(keyName string, p reading.Port) (api.Port, error) {
 		n := *p.Neighbor
 		n.Via, p.Neighbor = "cdp", &n
 	}
-	x := map[string]any{"port": p.Port, "description": p.Description, "state": p.State, "mbps": p.Mbps, "duplex": p.Duplex, "vlan": p.VLAN, "trunk": p.Trunk, "inBps": p.InBps,
+	var state, mbps any = p.State, p.Mbps // not known (an snmp switch without ifOperStatus or ifHighSpeed): null, not «down» or 0
+	if p.State == "" {
+		state = nil
+	}
+	if p.SpeedUnknown || p.State == "" {
+		mbps = nil
+	}
+	x := map[string]any{"port": p.Port, "description": p.Description, "state": state, "mbps": mbps, "duplex": p.Duplex, "vlan": p.VLAN, "trunk": p.Trunk, "inBps": p.InBps,
 		"outBps": p.OutBps, "errors": p.Errors, "discards": p.Discards, "poe": p.PoE, "neighbor": p.Neighbor, "macs": macs, "changedAgoS": p.ChangeAgoS, "protected": nil,
 		"slow": p.State == "up" && p.Mbps > 0 && p.Mbps < 1000}
 	if r, there := s.Actions.ProtectedOf(keyName)[p.Port]; there {

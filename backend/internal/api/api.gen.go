@@ -1860,15 +1860,18 @@ func (e PortPoeState) Valid() bool {
 
 // Defines values for PortState.
 const (
-	PortStateDown PortState = "down"
-	PortStateOff  PortState = "off"
-	PortStateUp   PortState = "up"
+	PortStateDown        PortState = "down"
+	PortStateLessThannil PortState = "<nil>"
+	PortStateOff         PortState = "off"
+	PortStateUp          PortState = "up"
 )
 
 // Valid indicates whether the value is a known member of the PortState enum.
 func (e PortState) Valid() bool {
 	switch e {
 	case PortStateDown:
+		return true
+	case PortStateLessThannil:
 		return true
 	case PortStateOff:
 		return true
@@ -5589,7 +5592,9 @@ type Port struct {
 		Ip     *string             `json:"ip"`
 		Mac    string              `json:"mac"`
 	} `json:"macs"`
-	Mbps int `json:"mbps"`
+
+	// Mbps null when the switch does not give it (no ifHighSpeed)
+	Mbps *int `json:"mbps"`
 
 	// Neighbor What the device on the other side announces, by CDP (cisco-ios) or LLDP (snmp)
 	Neighbor *struct {
@@ -5614,10 +5619,12 @@ type Port struct {
 		Blocks  []string `json:"blocks"`
 		Warning string   `json:"warning"`
 	} `json:"protected"`
-	Slow  bool      `json:"slow"`
-	State PortState `json:"state"`
-	Trunk bool      `json:"trunk"`
-	Vlan  *int      `json:"vlan"`
+	Slow bool `json:"slow"`
+
+	// State null when the switch does not say (an snmp switch without ifOperStatus)
+	State *PortState `json:"state"`
+	Trunk bool       `json:"trunk"`
+	Vlan  *int       `json:"vlan"`
 }
 
 // PortDuplex defines model for Port.Duplex.
@@ -5629,7 +5636,7 @@ type PortNeighborVia string
 // PortPoeState defines model for Port.Poe.State.
 type PortPoeState string
 
-// PortState defines model for Port.State.
+// PortState null when the switch does not say (an snmp switch without ifOperStatus)
 type PortState string
 
 // PortTemplate defines model for PortTemplate.

@@ -377,13 +377,21 @@ func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, prese
 	defer s.mu.Unlock()
 	var ev []Event
 	for _, p := range ports {
+		if p.State == "" || p.SpeedUnknown { // what the switch did not say is no change and no speed (verification 0.4, C7)
+			if a, was := s.ports[p.Port]; was && p.State == "" {
+				p.State, p.Mbps = a.state, a.mbps
+			} else if was {
+				p.Mbps = a.mbps
+			}
+		}
 		var poe *string
 		if p.PoE != nil {
 			poe = &p.PoE.State
 		}
 		a, was := s.ports[p.Port]
 		n := portState{p.State, p.Mbps, poe}
-		if was { // the first reading only sets the starting point
+		if p.State == "" { // never known yet: nothing to store or compare
+		} else if was { // the first reading only sets the starting point
 			if a.state != p.State {
 				s.event(&ev, ts, "port", p.Port, &a.state, &n.state)
 			} else if p.State == "up" && a.mbps != p.Mbps {
@@ -394,7 +402,7 @@ func (s *Series) Switch(ts int64, ports []reading.Port, tplinkPort string, prese
 				s.event(&ev, ts, "poe", p.Port, a.poe, poe)
 			}
 		}
-		if !was || a.state != n.state || a.mbps != n.mbps || !textSame(a.poe, poe) {
+		if p.State != "" && (!was || a.state != n.state || a.mbps != n.mbps || !textSame(a.poe, poe)) {
 			s.ports[p.Port] = n
 			s.enqueue("INSERT OR REPLACE INTO port_state VALUES (?,?,?,?)", p.Port, n.state, n.mbps, n.poe)
 		}

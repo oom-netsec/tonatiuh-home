@@ -8024,12 +8024,17 @@ components:
           type: string
         state:
           type: string
+          nullable: true
+          description: null when the switch does not say (an snmp switch without ifOperStatus)
           enum:
           - up
           - down
           - 'off'
+          - null
         mbps:
           type: integer
+          nullable: true
+          description: null when the switch does not give it (no ifHighSpeed)
         duplex:
           type: string
           enum:

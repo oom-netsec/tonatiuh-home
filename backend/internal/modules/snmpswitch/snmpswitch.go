@@ -96,7 +96,14 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 	t := r.now()
 	d := Data{Unknowns: []string{}}
 	d.Ports, d.VLANs, d.ARP = []reading.Port{}, []int{}, map[string]string{}
-	bridge := func(bp string) int { return int(c[basePortIf][bp].Num) }
+	unmapped := false // a bridge port missing from a non-empty map: what hangs from it can't be placed
+	bridge := func(bp string) int {
+		v, there := c[basePortIf][bp]
+		if !there && len(c[basePortIf]) > 0 {
+			unmapped = true
+		}
+		return int(v.Num)
+	}
 
 	macs := map[int][]reading.MACPort{}
 	// Q-BRIDGE first (the FDB id comes before the MAC), then BRIDGE-MIB; each only with its status column: without it the switch's own
@@ -110,9 +117,6 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 		port, status = c[fdbPort], c[fdbStatus]
 	case len(c[qFdbPort]) > 0 || len(c[fdbPort]) > 0:
 		d.Unknowns = append(d.Unknowns, "macs")
-	}
-	if len(c[basePortIf]) == 0 { // no bridge port → ifIndex map: MACs, LLDP and PoE can't be placed
-		d.Unknowns = append(d.Unknowns, "bridge")
 	}
 	for suf, bp := range port {
 		p := strings.Split(suf, ".")
@@ -153,12 +157,7 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 		in, out = c[ifInOctets], c[ifOutOctets]
 		d.Unknowns = append(d.Unknowns, "counters32")
 	}
-	if len(c[ifOper]) == 0 { // without it every port would read «down»
-		d.Unknowns = append(d.Unknowns, "port_state")
-	}
-	if len(c[ifHighSpeed]) == 0 {
-		d.Unknowns = append(d.Unknowns, "speed")
-	}
+	stateUnknown, speedUnknown := false, false
 	now := map[int]counters{}
 	seconds := t.Sub(r.at).Seconds()
 	for k, typ := range c[ifType] {
@@ -173,12 +172,22 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 		if name == "" {
 			name = c[ifDescr][k].Text
 		}
-		p := reading.Port{Port: name, IfIndex: ix, Description: c[ifAlias][k].Text, State: "down", MACs: macs[ix], Neighbor: neighbors[ix], PoE: poe[ix]}
-		switch {
-		case c[ifOper][k].Num == 1:
-			p.State, p.Mbps = "up", int(c[ifHighSpeed][k].Num)
+		p := reading.Port{Port: name, IfIndex: ix, Description: c[ifAlias][k].Text, MACs: macs[ix], Neighbor: neighbors[ix], PoE: poe[ix]}
+		oper, operThere := c[ifOper][k]
+		switch { // what the switch did not give is not known (empty), never «down» (verification 0.4, C7)
 		case c[ifAdmin][k].Num == 2:
 			p.State = "off"
+		case !operThere: // neither its state nor so its speed
+			stateUnknown, speedUnknown, p.SpeedUnknown = true, true, true
+		case oper.Num == 1:
+			p.State = "up"
+			if s, there := c[ifHighSpeed][k]; there {
+				p.Mbps = int(s.Num)
+			} else {
+				p.SpeedUnknown, speedUnknown = true, true
+			}
+		default:
+			p.State = "down"
 		}
 		if p.MACs == nil {
 			p.MACs = []reading.MACPort{}
@@ -229,10 +238,13 @@ func (r *Reader) Read(ctx context.Context) (Data, error) {
 			break
 		}
 	}
-	for k, missing := range map[string]bool{"model": d.Model == nil, "poe": len(c[poeStatus]) == 0, "lldp": len(c[lldpRemName]) == 0, "temperature": d.Temperature == nil} {
+	for k, missing := range map[string]bool{"port_state": stateUnknown, "speed": speedUnknown, "model": d.Model == nil, "poe": len(c[poeStatus]) == 0, "lldp": len(c[lldpRemName]) == 0, "temperature": d.Temperature == nil} {
 		if missing {
 			d.Unknowns = append(d.Unknowns, k)
 		}
+	}
+	if len(c[basePortIf]) == 0 || unmapped { // MACs, LLDP and PoE that can't be placed on a port
+		d.Unknowns = append(d.Unknowns, "bridge")
 	}
 	slices.Sort(d.Unknowns)
 	r.previous, r.at = now, t

@@ -290,3 +290,21 @@ func TestSimulateScheduledInOtherSwitch(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// Verification 0.4 (C7): a port whose state or speed the switch did not give reads null, not «down» or 0.
+func TestUnknownPortStateIsNull(t *testing.T) {
+	b := newBench(t)
+	b.fill()
+	b.batch("sw-sotano", reading.SwitchData{Host: "192.0.2.250", Ports: []reading.Port{{Port: "ge1"}, {Port: "ge2", State: "up", SpeedUnknown: true}}}, 0)
+	var sw struct {
+		Ports []struct {
+			Port  string
+			State *string
+			Mbps  *int
+		}
+	}
+	b.good(req{method: "GET", rpath: "/api/v1/network/switch?switch=sotano", role: "viewer"}, &sw)
+	if len(sw.Ports) != 2 || sw.Ports[0].State != nil || sw.Ports[0].Mbps != nil || *sw.Ports[1].State != "up" || sw.Ports[1].Mbps != nil {
+		t.Fatalf("%+v", sw.Ports)
+	}
+}

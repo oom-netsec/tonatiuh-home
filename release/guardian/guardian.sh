@@ -19,6 +19,16 @@ allowlist="$here/allowlist.txt"
 gitleaks_version=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$here/../tools/fetch.sh")
 cache_dir=$HOME/.cache/tonatiuh-producto; gitleaks_bin=$cache_dir/tools/gitleaks-$gitleaks_version
 [ -x "$gitleaks_bin" ] || [ ! -x "$cache_dir/herramientas/gitleaks-$gitleaks_version" ] || gitleaks_bin=$cache_dir/herramientas/gitleaks-$gitleaks_version   # the folder's name until 0.4
+# under sudo (check.sh's documented run, HOME=/root) the invoking user's cached copy, only if it is safe to run as root: it, its folder
+# and its sum belong to that user or root and nobody else can write them, and the binary still matches the sum fetch.sh wrote
+if [ -z "${GITLEAKS:-}" ] && [ ! -x "$gitleaks_bin" ] && [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+  IFS=: read -r _ _ sudo_uid _ _ sudo_home _ < <(getent passwd "$SUDO_USER") || true
+  safe() { local o m; read -r o m < <(stat -c '%u %a' -- "$1" 2>/dev/null) || return 1
+    [ ! -L "$1" ] && { [ "$o" = 0 ] || [ "$o" = "${sudo_uid:-x}" ]; } && (( (8#$m & 8#022) == 0 )); }
+  c=${sudo_home:+$sudo_home/.cache/tonatiuh-producto/tools/gitleaks-$gitleaks_version}
+  if [ -n "$c" ] && [ -f "$c" ] && [ -x "$c" ] && safe "$c" && safe "${c%/*}" && safe "$c.sha256" &&
+     [ "$(sha256sum <"$c" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$c.sha256")" ]; then gitleaks_bin=$c; fi
+fi
 gitleaks_bin=${GITLEAKS:-$gitleaks_bin}
 [ -n "${GITLEAKS:-}" ] || [ -x "$gitleaks_bin" ] || gitleaks_bin=$(command -v gitleaks || echo "$gitleaks_bin")
 maintainer_name=zylant
@@ -139,6 +149,8 @@ words = {tuple(x for x in re.split(r"[ ._-]+", t) if x) for t in old}
 # and with its words the other way round («Sol, Ana»), as lists and directories write names (verification 0.4, VR8)
 words |= {w[::-1] for w in words}
 alt = "|".join(r"(?:[\s/+,._-]|%20|&nbsp;)*".join(map(re.escape, w)) for w in sorted(words) if len(w) > 1)
+# only as a token of its own: not inside a longer run of letters or digits (a 4-number address reversed, glued into minified code)
+alt = rf"(?<![^\W_])(?:{alt})(?![^\W_])" if alt else ""
 open(f"{out}/terms-re", "w", encoding="utf-8").write(alt + "\n" if alt else "")
 # «-old»: the forms the history before the baseline was reviewed under (before 0.4): no R5 or R15 forms
 for name, items in (("terms", terms), ("base64", b64), ("encoded", enc), ("terms-old", old), ("base64-old", b64_old), ("encoded-old", set())):

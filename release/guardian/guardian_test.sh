@@ -168,6 +168,23 @@ d=$(tree link_term); echo x >"$d/a.txt"; ln -s "a-$term.txt" "$d/b"; red "the bl
 d=$(tree link_ok); mkdir -p "$d/c"; echo x >"$d/a.txt"; ln -s ../a.txt "$d/c/b"; green "a link inside the tree" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 printf '#!/bin/sh\necho "gitleaks version 8.0.0"\n' >"$tmp/gitleaks-old"; chmod +x "$tmp/gitleaks-old"
 d=$(tree gl_old); echo clean >"$d/a.txt"; red "a gitleaks of another version is not used" "gitleaks-version" env GITLEAKS="$tmp/gitleaks-old" "$g" --tree "$d"
+# under sudo (HOME=/root) the invoking user's cached copy, only if it is safe: it and its folder belong to that user or root, nobody
+# else can write them, and the binary matches the sum fetch.sh wrote. id and getent are faked, as in clean_test.sh
+glv=$(sed -n 's/^ *gitleaks) *v=\([0-9.]*\);.*/\1/p' "$here/../tools/fetch.sh")
+mkdir -p "$tmp/sudo" "$tmp/roothome" "$tmp/user/.cache/tonatiuh-producto/tools"; me=$(id -u)
+printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"\n' >"$tmp/sudo/id"
+printf '#!/bin/sh\necho "fulano:x:%s:%s::%s:/bin/bash"\n' "$me" "$me" "$tmp/user" >"$tmp/sudo/getent"; chmod +x "$tmp/sudo/id" "$tmp/sudo/getent"
+glc="$tmp/user/.cache/tonatiuh-producto/tools"; gl="$glc/gitleaks-$glv"
+printf '#!/bin/sh\n[ "$1" = version ] && echo %s; exit 0\n' "$glv" >"$gl"; chmod 755 "$gl" "$glc"; (cd "$glc" && sha256sum "${gl##*/}" >"${gl##*/}.sha256")
+as_sudo() { env -u GITLEAKS HOME="$tmp/roothome" SUDO_USER=fulano PATH="$tmp/sudo:/usr/bin:/bin" "$g" --tree "$1"; }
+d=$(tree gl_sudo); echo clean >"$d/a.txt"; green "under sudo, the invoking user's safe cached gitleaks" as_sudo "$d"
+red "without sudo, the other user's copy is not looked for" "gitleaks-missing" env -u GITLEAKS HOME="$tmp/roothome" PATH=/usr/bin:/bin "$g" --tree "$d"
+chmod g+w "$gl"; red "under sudo, a group-writable gitleaks is not used" "gitleaks-missing" as_sudo "$d"; chmod 755 "$gl"
+chmod o+w "$glc"; red "under sudo, a gitleaks in a world-writable folder is not used" "gitleaks-missing" as_sudo "$d"; chmod 755 "$glc"
+echo "#" >>"$gl"; red "under sudo, a gitleaks that no longer matches its sum is not used" "gitleaks-missing" as_sudo "$d"
+(cd "$glc" && sha256sum "${gl##*/}" >"${gl##*/}.sha256")
+printf '#!/bin/sh\necho "fulano:x:4242:4242::%s:/bin/bash"\n' "$tmp/user" >"$tmp/sudo/getent"
+red "under sudo, a gitleaks owned by neither that user nor root is not used" "gitleaks-missing" as_sudo "$d"
 
 echo "guardian: range, audit 0.3"
 r2="$tmp/repo2"; git init -q -b main "$r2"
@@ -496,6 +513,12 @@ done
 for c in "ana" "sol y luna" "Ana Luna"; do
   green "one word of the term is not the term: $c" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8one-$RANDOM" "x $c y")"
 done
+# a term of short numbers (an address in the list is 4 words) is a term only as a token of its own: inside a longer run of digits or
+# letters, as minified code is full of, it is not (the close of 0.4: a reversed address glued inside a number in a bundled worker)
+printf '%s\n' "12.34"".5.6" >"$tmp/blocklist-num.txt"
+red "a reversed numeric term as its own token" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-num.txt" --tree "$(txt "vr8num-$RANDOM" "ptr 6.5"".34.12.in-addr")"
+green "a reversed numeric term inside a longer number" "$g" --blocklist "$tmp/blocklist-num.txt" --tree "$(txt "vr8numin-$RANDOM" "f(7653""412,9)")"
+green "a reversed two-word term inside a longer word" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8wordin-$RANDOM" "x consolana y")"
 # 172.16/12 by three octets or «*», and 10/8 only where it cannot be a version: with «*» or a /prefix
 for c in "172.20"".5" "172.16"".*.*" "172.31"".7.*" "10.66"".0.*" "10.*"".*.*" "10.66"".0/24"; do
   red "IPv4 network as $c" "a.txt:1:ip" "$g" --tree "$(txt "vr8net-$RANDOM" "lan $c here")"

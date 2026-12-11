@@ -13,6 +13,12 @@ check() { # $1: the SBOM as JSON; exits 0 if the guardian (with the blocklist) f
 }
 zone='{"name":"tonatiuh-producto/nucleo","packages":[{"name":"tzdata","versionInfo":"2026a"}],"files":[{"fileName":"usr/share/zoneinfo/America/Ciudad_Falsa"},{"fileName":"usr/share/zoneinfo/right/America/Ciudad_Falsa"},{"fileName":"usr/share/zoneinfo/posix/America/Ciudad_Falsa"}]}'
 check "$zone" && ok "the term in the zoneinfo catalog (and in right/ and posix/) passes" || fail "zoneinfo did not pass"
+# syft names each file's SPDXID after its path, and relationships repeat it: those IDs go with the zoneinfo fileName, and only there
+zid='{"files":[{"SPDXID":"SPDXRef-File-usr-share-zoneinfo-America-Ciudad_Falsa-1a2b","fileName":"usr/share/zoneinfo/America/Ciudad_Falsa"},{"SPDXID":"SPDXRef-File-...zoneinfo-right-America-Ciudad_Falsa-3c4d","fileName":"usr/share/zoneinfo/right/America/Ciudad_Falsa"}],"relationships":[{"spdxElementId":"SPDXRef-Package-tzdata","relatedSpdxElement":"SPDXRef-File-usr-share-zoneinfo-America-Ciudad_Falsa-1a2b","relationshipType":"CONTAINS"},{"spdxElementId":"SPDXRef-File-...zoneinfo-right-America-Ciudad_Falsa-3c4d","relatedSpdxElement":"SPDXRef-Package-tzdata","relationshipType":"OTHER"}]}'
+check "$zid" && ok "a zoneinfo file's SPDXID, and relationships naming it, pass" || fail "a zoneinfo file's SPDXID did not pass"
+check '{"files":[{"SPDXID":"SPDXRef-File-etc-Ciudad_Falsa-1a2b","fileName":"etc/Ciudad_Falsa"}]}' && fail "the SPDXID of another file should fail" || ok "the SPDXID of a file outside zoneinfo: red"
+check '{"files":[{"SPDXID":"SPDXRef-File-x-1a2b","fileName":"usr/share/zoneinfo/x"}],"relationships":[{"spdxElementId":"SPDXRef-Package-x","relatedSpdxElement":"SPDXRef-Ciudad_Falsa"}]}' && fail "a relationship to another ID should fail" || ok "a relationship to an ID of no zoneinfo file: red"
+check '{"files":[{"SPDXID":"SPDXRef-Ciudad_Falsa","fileName":"usr/share/zoneinfo/x"}],"packages":[{"name":"p","comment":"SPDXRef-Ciudad_Falsa"}]}' && fail "a zoneinfo ID outside the ID fields should fail" || ok "a zoneinfo file's ID in another field: red"
 check '{"name":"Ciudad_Falsa","files":[]}' && fail "the term in name should fail" || ok "the term in name: red"
 check '{"packages":[{"name":"x","versionInfo":"1-Ciudad_Falsa"}]}' && fail "the term in a version should fail" || ok "the term in a version: red"
 check '{"files":[{"fileName":"etc/Ciudad_Falsa.conf"}]}' && fail "the term in another path should fail" || ok "the term in another path: red"

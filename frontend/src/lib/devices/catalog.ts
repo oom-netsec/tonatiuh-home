@@ -16,8 +16,27 @@ export const webUrl = (s: string | undefined) => { try { return s && /^https?:$/
 
 const flat = (s: string) => searchable(s).replace(/[^a-z0-9 ]/g, '');
 const compact = (s: string) => flat(s).replaceAll(' ', '');
-// Models compare without spaces or punctuation: «FRITZ!Box *» takes «fritzbox 7590».
-const glob = (p: string) => new RegExp(`^${p.split(/([*?])/).map((x) => (x === '*' ? '.*' : x === '?' ? '.' : compact(x))).join('')}$`);
+/** A model pattern with Go's path.Match semantics, as the core's devices.Matches (both sides lower case): «*» and «?» stop at «/»,
+ * «[...]» is a class («^» negates, «a-z» ranges), «\\» escapes, and every other character, punctuation included, is itself. */
+export function glob(p: string): RegExp {
+  const lit = (c: string) => c.replace(/[.+^${}()|[\]\\/*?-]/g, '\\$&');
+  let r = '';
+  for (let i = 0, q = p.toLowerCase(); i < q.length; i++) {
+    const c = q[i]!;
+    if (c === '*') r += '[^/]*';
+    else if (c === '?') r += '[^/]';
+    else if (c === '\\') r += lit(q[++i] ?? '');
+    else if (c === '[') {
+      let j = i + 1, k = '';
+      if (q[j] === '^') { k = '^'; j++; }
+      for (; j < q.length && q[j] !== ']'; j++) k += q[j] === '\\' ? lit(q[++j] ?? '') : q[j] === '-' ? '-' : lit(q[j]!);
+      r += `[${k}]`; i = j;
+    } else r += lit(c);
+  }
+  return new RegExp(`^${r}$`);
+}
+/** What a person typed as a model: lower case, trimmed, single spaces. Punctuation stays: «TL-SG108E» is not «TLSG108E». */
+const typed = (s: string) => s.toLowerCase().trim().replace(/\s+/g, ' ');
 const real = (p: string) => /[^*?\s]/.test(p);
 /** Not one brand's: «any», or its translation, which keeps the text key. */
 export const anyBrand = (e: Entry) => e.brand === 'any' || !!e.texts?.brand;
@@ -35,6 +54,6 @@ export function find(entries: Entry[], q: string): Entry[] {
     const model = ws.filter((w) => !brand.includes(compact(w))), rest = model.filter((w) => !text.includes(compact(w)));
     if (!rest.length) return true;
     const pats = e.models.filter((p) => real(p) || byBrand).map(glob);
-    return pats.some((r) => r.test(compact(rest.join(' '))) || r.test(compact(model.join(' ')))) || rest.every((w) => pats.some((r) => r.test(compact(w))));
+    return pats.some((r) => r.test(typed(rest.join(' '))) || r.test(typed(model.join(' ')))) || rest.every((w) => pats.some((r) => r.test(typed(w))));
   });
 }

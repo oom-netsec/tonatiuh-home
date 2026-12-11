@@ -1,4 +1,4 @@
-// Auditoría: Recurso no tenía prueba de unidad. Una lectura vieja no pisa a la nueva; lo igual no se vuelve a pintar; la falla se guarda.
+// Audit: Resource had no unit test. An old reading does not overwrite the new one; what is equal is not painted again; the failure is kept.
 import { describe, expect, it } from 'vitest';
 import { Resource } from '../../src/lib/state/resource.svelte';
 

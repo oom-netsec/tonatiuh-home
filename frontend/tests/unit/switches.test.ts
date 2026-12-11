@@ -1,4 +1,4 @@
-// Varios switches: nombres de puerto libres y la clave del switch donde hace falta.
+// Several switches: free port names and the switch key where needed.
 import { describe, expect, it } from 'vitest';
 import { metric } from '../../src/lib/operations/names';
 import { linkOf } from '../../src/lib/network/events';

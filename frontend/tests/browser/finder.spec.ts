@@ -1,4 +1,4 @@
-// Buscador sobre las dos columnas de la comparación (ola 1, 2026-12-01).
+// Search over the two columns of the comparison (wave 1, 2026-12-01).
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, type Home } from './base';
 
@@ -28,7 +28,7 @@ test('Ctrl+F lleva al buscador; cuenta cada lado; Enter y Mayús Enter mueven la
   await page.keyboard.press('Enter');
   await expect(said(page)).toContainText('Coincidencia 3 de 3, línea 206.');
   await expect(page.locator('.r.here')).toBeInViewport();
-  await page.keyboard.press('Enter'); // da la vuelta
+  await page.keyboard.press('Enter'); // wraps around
   await page.keyboard.press('Shift+Enter');
   await expect(said(page)).toContainText('Coincidencia 3 de 3');
   await page.keyboard.press('Escape');
@@ -60,7 +60,7 @@ test('una expresión que explota no traba la página: se corta y se puede seguir
   await page.getByRole('button', { name: 'Expresión regular' }).click();
   await field(page).fill('(a+)+$');
   const t0 = Date.now();
-  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); // sigue pintando
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); // keeps painting
   expect(Date.now() - t0).toBeLessThan(1000);
   await expect(said(page)).toContainText('tarda demasiado', { timeout: 6000 });
   await field(page).fill('vlan');
@@ -92,13 +92,13 @@ test('solo lo que coincide, solo, y junto con solo diferencias', async ({ page, 
   await opens(page, home);
   await field(page).fill('linea 7');
   await page.getByRole('button', { name: 'Solo lo que coincide' }).click();
-  await expect(page.locator('.r')).toHaveCount(11); // linea 7 y 70…79; cada una se encabeza sola
+  await expect(page.locator('.r')).toHaveCount(11); // line 7 and 70…79; each one is its own heading
   await field(page).fill('vlan');
-  await expect(page.locator('.r')).toHaveCount(5); // 3 y las dos que las encabezan
+  await expect(page.locator('.r')).toHaveCount(5); // 3 and the two that head them
   await page.getByRole('button', { name: 'Solo diferencias' }).click();
   await field(page).fill('hostname');
   await expect(page.locator('.r')).toHaveCount(0);
-  await page.locator('.gap').click(); // enseña todo
+  await page.locator('.gap').click(); // shows everything
   await expect(page.locator('.r')).toHaveCount(206);
 });
 

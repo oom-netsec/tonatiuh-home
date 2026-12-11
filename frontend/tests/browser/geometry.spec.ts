@@ -1,4 +1,4 @@
-// La geometría de la casa se pide con sesión: ni la página pública la lleva ni queda en el aparato (hallazgo de Release, 2026-12-01).
+// The house geometry is requested with a session: neither the public page carries it nor does it stay on the device (Release finding, 2026-12-01).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { layout } from '../../simulator/home.mjs';

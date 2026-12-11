@@ -27,8 +27,8 @@
         <div><dt>{tr('network.out')}</dt><dd><NumberText v={rate(p.outBps).v} d={rate(p.outBps).d} u={rate(p.outBps).u} metal /></dd></div>
       </dl>
       <dl class="data">
-        <div><dt>{tr('network.status')}</dt><dd>{value(p.state)}{p.changedAgoS != null ? tr('network.change', { ago: ago((sw.read ? Date.parse(sw.read) : Date.now()) - p.changedAgoS * 1000) }) : ''}</dd></div>
-        <div><dt>{tr('network.link')}</dt><dd class:warning-t={p.slow}>{p.state === 'up' ? `${num(p.mbps)} Mb/s, ${value(p.duplex)}${p.slow ? tr('network.slowerShould') : ''}` : '—'}</dd></div>
+        <div><dt>{tr('network.status')}</dt><dd>{value(p.state) ?? tr('network.noData')}{p.changedAgoS != null ? tr('network.change', { ago: ago((sw.read ? Date.parse(sw.read) : Date.now()) - p.changedAgoS * 1000) }) : ''}</dd></div>
+        <div><dt>{tr('network.link')}</dt><dd class:warning-t={p.slow}>{p.state === 'up' && p.mbps != null ? `${num(p.mbps)} Mb/s, ${value(p.duplex)}${p.slow ? tr('network.slowerShould') : ''}` : p.state === 'up' || p.state == null ? tr('network.noData') : '—'}</dd></div>
         <div><dt>{tr('network.vlan')}</dt><dd>{p.trunk ? tr('network.trunk') : (p.vlan ?? '—')}</dd></div>
         <div><dt>{tr('network.poe')}</dt><dd>{p.poe ? tr('network.poeClass', { state: poeValue(p.poe.state), watts: num(p.poe.watts, 1), class: p.poe.class }) : tr('network.none')}</dd></div>
         <div><dt>{tr('network.errorsDrops')}</dt><dd class:warning-t={!!(p.errors || p.discards)}>{p.errors == null ? tr('network.noData') : tr('network.discardsAndErrors', { errors: num(p.errors), discards: num(p.discards) })}</dd></div>

@@ -9,10 +9,10 @@ describe('campos de un conector', () => {
     expect(failure('ip', '  ', true)).toBe(null);
     expect(failure('port', '161', false)).toBe(null);
     expect(failure('port', '70000', false)).toBe('port');
-    expect(failure('port', 'Gi0/7', false)).toBe(null); // un puerto del switch, en tplink.puerto
+    expect(failure('port', 'Gi0/7', false)).toBe(null); // a switch port, in tplink.port
     expect(failure('url', 'https://192.0.2.2/restconf/data/', false)).toBe(null);
     expect(failure('url', 'ftp://192.0.2.2', false)).toBe('url');
-    expect(failure('url', 'http://yo:clave@192.0.2.2', false)).toBe('url'); // sin usuario ni contraseña en la URL
+    expect(failure('url', 'http://yo:clave@192.0.2.2', false)).toBe('url'); // no username or password in the URL
     expect(failure('fingerprint', 'ab'.repeat(32), false)).toBe(null);
     expect(failure('fingerprint', 'AB:'.repeat(31) + 'AB', false)).toBe(null);
     expect(failure('fingerprint', 'abc', false)).toBe('fingerprint');

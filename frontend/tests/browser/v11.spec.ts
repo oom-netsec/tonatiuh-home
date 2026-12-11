@@ -1,4 +1,4 @@
-// Contrato 1.1 y correcciones de la auditoría. Cada prueba falló antes de su arreglo.
+// Contract 1.1 and audit fixes. Each test failed before its fix.
 import type { Page } from '@playwright/test';
 import { login, expect, go, ROUTES, test, uid } from './base';
 
@@ -136,7 +136,7 @@ test('401: solo sin_sesion saca; pin y credencial no, y nadie sondea', async ({ 
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await page.route('**/operations/auditLog?*', (r) => r.fulfill({ status: 401, json: { code: 'odd', message: 'x', requestId: 'x' } }));
   await page.getByRole('link', { name: 'Bitácora' }).click();
-  await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible(); // código desconocido: manda su estado HTTP
+  await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible(); // unknown code: it sends its HTTP status
   expect(polls).toBe(0);
 });
 
@@ -149,7 +149,7 @@ test('cámaras: pide el flujo con Camara.id tal cual', async ({ page, home }) =>
   expect((await r).url()).toContain('/cameras/dvr-1-k2/stream');
 });
 
-// go2rtc de mentiras: WebRTC no existe y MSE «toca» en cuanto llega la primera parte.
+// Fake go2rtc: WebRTC does not exist and MSE «plays» as soon as the first part arrives.
 async function falseVideo(page: Page, how: 'mse' | 'webrtc') {
   await page.addInitScript((mode) => {
     const w = window as any;
@@ -338,16 +338,16 @@ test('pared: si se pierde la sesión, espera y vuelve sola; nunca enseña un for
   await page.goto(`${home.base}/wall#key=secreta-123`);
   await expect(page.getByText('En casa')).toBeVisible();
   await home.sim({ closeSessions: true, cut: true });
-  await expect(page.getByText('En casa')).toBeVisible({ timeout: 25_000 }); // la llave sigue en memoria: entra de nuevo
+  await expect(page.getByText('En casa')).toBeVisible({ timeout: 25_000 }); // the key is still in memory: it gets in again
   await expect(page.locator('input')).toHaveCount(0);
-  // Recargada ya no tiene la llave: espera sin formulario y, si la sesión vuelve, sigue sola.
+  // Reloaded, it no longer has the key: it waits without a form and, if the session comes back, carries on by itself.
   await home.sim({ closeSessions: true });
   await page.reload();
   await expect(page.getByText(/Se reintenta sola/)).toBeVisible();
   await expect(page.locator('input')).toHaveCount(0);
   await page.evaluate(() => fetch('/api/v1/session/wall', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"key":"otra"}' }));
   await expect(page.getByText('En casa')).toBeVisible({ timeout: 25_000 });
-  // Llave revocada: no la martilla.
+  // Revoked key: it does not hammer it.
   await home.sim({ closeSessions: true });
   await page.reload();
   let attempts = 0;
@@ -359,7 +359,7 @@ test('pared: si se pierde la sesión, espera y vuelve sola; nunca enseña un for
 });
 
 test('pared 24/7: miles de eventos y muchos cortes, memoria estable', async ({ page, home }) => {
-  const times = Number(process.env.LONG ?? 1); // LARGA=8: unos 5 minutos seguidos
+  const times = Number(process.env.LONG ?? 1); // LONG=8: about 5 minutes in a row
   test.setTimeout(200_000 + times * 60_000);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`${home.base}/wall#key=ok`);

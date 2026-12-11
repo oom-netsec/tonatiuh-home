@@ -1,4 +1,4 @@
-// Contrato 1.18: el TP-Link rechazó la entrada (403 al entrar). Fuentes y Salud lo dicen con el texto del núcleo, en su idioma.
+// Contract 1.18: the TP-Link rejected the login (403 on login). Sources and Health say so with the core's text, in their language.
 import { login, expect, go, test } from './base';
 
 for (const [language, source, what, review] of [

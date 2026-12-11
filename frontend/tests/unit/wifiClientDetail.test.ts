@@ -1,4 +1,4 @@
-// Ficha Wi-Fi: la gráfica no une lo no medido.
+// Wi-Fi detail: the chart does not join what was not measured.
 import { describe, expect, it } from 'vitest';
 import { strokes } from '../../src/lib/components/chart';
 import { macDetail, canBlock, signalSeries } from '../../src/lib/network/wifiClientDetail';

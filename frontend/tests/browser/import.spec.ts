@@ -1,10 +1,10 @@
-// Ponerlo al día, exportar e importar. La pantalla no instala nada; importar va en dos pasos: simulacro y luego aplicar con PIN.
+// Updating, exporting and importing. The screen installs nothing; importing takes two steps: dry run and then apply with a PIN.
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, uid } from './base';
 
-/** Exporta desde la pantalla y devuelve el archivo bajado. */
+/** Exports from the screen and returns the downloaded file. */
 async function exportValue(page: Page, button = 'Exportar') {
   const low = page.waitForEvent('download');
   await page.getByRole('button', { name: button, exact: true }).click();
@@ -25,7 +25,7 @@ test('Acerca: desde cuándo corre y la versión nueva lista en la laptop, con su
   await expect(fresh).toContainText('Se puede exportar e importar lo que escribiste');
   await expect(fresh.getByRole('list', { name: 'Pasos a mano' })).toContainText('Respalda antes la tarjeta');
   await expect(fresh).toContainText('Se instala desde la laptop');
-  await expect(fresh.getByRole('button')).toHaveCount(0); // la pantalla no instala nada
+  await expect(fresh.getByRole('button')).toHaveCount(0); // the screen installs nothing
   await home.sim({ available: { version: '2026.11.30-abc1234def', commit: 'abc1234', contract: '1.14.0', prepared: '2026-11-30T09:00:00Z', new: false, changes: [], steps: [] } });
   await page.reload();
   await expect(page.locator('main')).toContainText('Nada nuevo en la laptop: tiene 2026.11.30-abc1234def');
@@ -73,14 +73,14 @@ test('importar: el simulacro dice qué agrega, cambia y quita; con conflicto no 
   await expect(s).toContainText('Con conflictos no se puede importar');
   expect(bodies.filter((c) => c.a.endsWith('/dryRun'))).toHaveLength(1);
 
-  // Sin el conflicto: la tableta trae su propia MAC.
+  // Without the conflict: the tablet brings its own MAC.
   fresh.interfaces = fresh.interfaces.map((i: any) => ({ ...i, id: '0197a000-0000-7000-8000-00000000f003', mac: '00:00:5e:00:53:f1' }));
   await upload(page, a);
   await expect(s.getByRole('list', { name: /^Conflictos/ })).toHaveCount(0);
   expect(a.data.scheduledChanges.length).toBeGreaterThan(0);
   const prog = s.getByLabel(/Traer también/);
   await expect(prog).not.toBeChecked();
-  // La bandera cambia lo que haría: se vuelve a simular con ella, y se aplica con la huella de ese simulacro.
+  // The flag changes what it would do: it simulates again with it, and applies with that dry run's fingerprint.
   const other = page.waitForResponse((x) => x.url().includes('/dryRun?scheduledChanges=true'));
   await prog.check();
   const fingerprint = (await (await other).json()).fingerprint;
@@ -124,8 +124,8 @@ test('revisión: si el simulacro con programadas falla, la casilla dice lo que v
   await go(page, home, '/settings/import');
   const a = JSON.parse((await exportValue(page)).text);
   const result = page.locator('.done[role="status"]'), warning = page.getByRole('region', { name: 'Importar' }).getByRole('alert');
-  await expect(result).toHaveCount(1); // las regiones vivas están montadas antes de que digan algo
-  // Lento a propósito: mientras simula, el archivo no se cambia y el botón lo dice.
+  await expect(result).toHaveCount(1); // the live regions are mounted before they say anything
+  // Slow on purpose: while it simulates, the file is not changed and the button says so.
   let loose = () => {};
   await page.route('**/settings/import/dryRun*', async (r) => { await new Promise<void>((v) => (loose = v)); await r.continue(); });
   await upload(page, a);
@@ -139,13 +139,13 @@ test('revisión: si el simulacro con programadas falla, la casilla dice lo que v
   loose();
   await expect(prog).toBeChecked();
   await page.unroute('**/settings/import/dryRun*');
-  // Falla al quitarla: la casilla regresa a lo que dice el simulacro vigente.
+  // Fails on removal: the checkbox goes back to what the current dry run says.
   await home.sim({ fail: { simulateImport: [503, 'unavailable', 'El núcleo no contestó'] } });
-  await prog.click(); // uncheck() exige que se quede quitada, y aquí regresa a propósito
+  await prog.click(); // uncheck() requires it to stay unchecked, and here it goes back on purpose
   await expect(warning).toContainText('El núcleo no contestó');
   await expect(prog).toBeChecked();
   await home.sim({ fail: {} });
-  // 409 «cambio»: se cierra el PIN, se vuelve a simular con la misma bandera y se puede importar.
+  // 409 «cambio»: the PIN closes, it simulates again with the same flag and can import.
   await home.sim({ importChange: true });
   const other = page.waitForRequest((r) => r.url().includes('/dryRun?scheduledChanges=true'));
   await s.getByRole('button', { name: 'Importar' }).click();
@@ -207,7 +207,7 @@ for (const language of ['es', 'en']) test(`${language}: Acerca con versión nuev
   await page.setViewportSize({ width: 360, height: 800 });
   await login(page, home, 'admin', { language });
   const checks = async () => {
-    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished))); // que no mida a medio aparecer
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished))); // so it does not measure halfway through appearing
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     expect(r.violations.map((v) => v.id)).toEqual([]);

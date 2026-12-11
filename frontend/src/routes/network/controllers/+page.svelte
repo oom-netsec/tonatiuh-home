@@ -6,11 +6,15 @@
   import { ago, bps, duration, num } from '#lib/format';
   import { value } from '#lib/language/values';
   import { say } from '#lib/language/serverTexts';
-  import { CONNECTOR, clientCounts, known } from '#lib/network/controllers';
+  import { CONNECTOR, clientCounts, known, unknownsOf } from '#lib/network/controllers';
+  import { session } from '#lib/state/session.svelte';
   import Load from '#lib/components/Load.svelte';
   import Title from '#lib/components/Title.svelte';
   import Icon from '#lib/components/Icon.svelte';
   const r = use('controllers', () => request(api.GET('/network/controllers')), 'sources');
+  // The admin also has each block: its URL says whether it reads over plain http, even before a first good read.
+  const rB = session.can('setConnectorBlock') ? use('connector-blocks', () => request(api.GET('/connectors/blocks')), 'connectors') : null;
+  const fieldsOf = (id: string) => rB?.data?.find((b) => b.id === id)?.fields;
   const nk = () => tr('network.noData');
   const state = (s: string | null) => known(s, (x) => value(x), nk());
   const rate = (v: number | null) => known(v, bps, nk());
@@ -27,7 +31,7 @@
           <p class="dim">{c.when ? tr('network.read', { read: ago(c.when) }) : tr('network.neverRead')}</p>
         </div>
         {#if c.error}<p class="warning-t row" role="status"><Icon n="warning" t={16} /> {d ? tr('network.lastGoodShown', { error: c.error }) : tr('network.couldntRead', { error: c.error })}</p>{/if}
-        {#each d?.unknowns ?? [] as k (k)}<p class="warning-t row"><Icon n="lock" t={16} /> {say({ key: `network.unknown.${k}`, data: {} }) ?? k}</p>{/each}
+        {#each unknownsOf(c, fieldsOf(c.connector)) as k (k)}<p class="warning-t row"><Icon n="lock" t={16} /> {say({ key: `network.unknown.${k}`, data: {} }) ?? k}</p>{/each}
         {#if d}
           {@const n = clientCounts(d.clients)}
           <div class="blocks">

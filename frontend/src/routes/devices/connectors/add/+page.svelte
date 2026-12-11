@@ -8,12 +8,13 @@
   import { session } from '#lib/state/session.svelte';
   import { ui } from '#lib/state/ui.svelte';
   import { num } from '#lib/format';
-  import { applies, buildBlock, failure, itemFaults, itemSecrets, otherDestination, rowsOf, rowsValue, valuesOf, type Failure as FieldFailure, type Items, type Row, type Value } from '#lib/devices/connectors';
+  import { applies, buildBlock, failure, itemFaults, itemSecrets, otherDestination, rowKept, rowsOf, rowsValue, valuesOf, type Failure as FieldFailure, type Items, type Row, type Value } from '#lib/devices/connectors';
   import { SOURCE } from '#lib/operations/names';
   import Icon from '#lib/components/Icon.svelte';
   import Letters from '#lib/motion/Letters.svelte';
   import { language } from '#lib/language/language.svelte';
   import { CONNECTOR } from '#lib/network/controllers';
+  import { say } from '#lib/language/serverTexts';
   import { anyBrand, find, guideUrl, webUrl, words, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
@@ -51,15 +52,16 @@
   const rows = (c: E['ConnectorField']) => rowsOf(values[c.name] ?? '');
   const faults = $derived(type ? type.fields.map((c) => [c.name, c.items ? (rows(c).length || c.optional ? null : 'missing') : failure(c.type, values[c.name] ?? '', c.optional)] as const).filter(([, f]) => f) : []);
   const rowFaults = $derived(type ? type.fields.flatMap((c) => (c.items ? itemFaults(c.items, rows(c)).map(([i, n, e]) => ({ at: `${c.name}|${i}|${n}`, e })) : [])) : []);
-  const rowSecrets = $derived(type ? type.fields.flatMap((c) => (c.items ? itemSecrets(c.items, rows(c)) : [])) : []);
+  // Each row keeps its saved secrets while its key still points where it did (verification 0.4 VK8).
+  const rowSecrets = $derived(type ? type.fields.flatMap((c) => { const it = c.items, l = rows(c); return it ? itemSecrets(it, l).map((s) => ({ ...s, field: c.name, keep: rowKept(it, l[s.row]!, saved?.fields?.[c.name]) })) : []; }) : []);
   const put = (c: E['ConnectorField'], it: Items, i: number, n: string, v: string) => { const l = rows(c); l[i] = { ...l[i], [n]: v }; values[c.name] = rowsValue(it, l).replace(/^\[\]$/, ''); };
   const keep = (c: E['ConnectorField'], it: Items, l: Row[]) => (values[c.name] = l.length ? rowsValue(it, l) : '');
   const fault = (c: string, i: number, n: string) => rowFaults.find((x) => x.at === `${c}|${i}|${n}`)?.e;
   // With another target, what was saved doesn't carry over: every secret that was set must be typed again (audit 0.2).
   const other = $derived(!!type && otherDestination(type, values, saved?.fields));
-  const set = (n: string) => !other && !!saved?.secrets[n] && secrets[n] === undefined;
+  const set = (n: string, keep = !other) => keep && !!saved?.secrets[n] && secrets[n] === undefined;
   const asks = (s: { name: string; optional: boolean }) => !s.optional || (other && !!saved?.secrets[s.name]);
-  const secretMissing = $derived(!!type?.secrets.some((s) => asks(s) && !set(s.name) && !secrets[s.name]) || rowSecrets.some((s) => !set(s.name) && !secrets[s.name]));
+  const secretMissing = $derived(!!type?.secrets.some((s) => asks(s) && !set(s.name) && !secrets[s.name]) || rowSecrets.some((s) => !set(s.name, s.keep) && !secrets[s.name]));
   const complete = $derived(!!type && !faults.length && !rowFaults.length && !secretMissing);
   const block = () => buildBlock(type!, values, secrets);
   const choose = (t: string) => { id = t; go(2); };
@@ -83,12 +85,12 @@
   const remove = () => (ui.confirms = { title: tr('devices.removeDevice2', { name: title(type!) }), text: type!.factoryDefault ? tr('devices.settingsDeletedGoesBack') : tr('devices.settingsPasswordsDeletedTonatiuh'), button: tr('devices.remove'), danger: true, run: async () => { await request(api.DELETE('/connectors/{connector}/block', { params: { path: { connector: id } } })); refresh('connectors'); refresh('sources'); void goto('/settings/sources'); } });
 </script>
 
-{#snippet secret(name: string, label: string, optional: boolean)}
+{#snippet secret(name: string, label: string, optional: boolean, keep = !other)}
   <div class="secret">
-    {#if set(name)}
+    {#if set(name, keep)}
       <p class="label">{label}</p>
       <p class="row"><span class="chip">{tr('devices.set2')}</span><button type="button" class="button small" onclick={() => (secrets[name] = '')}>{tr('devices.change')}</button><button type="button" class="button small floorPlan" onclick={() => (secrets[name] = null)}>{tr('devices.remove')}</button></p>
-    {:else if secrets[name] === null && !other}
+    {:else if secrets[name] === null && keep}
       <p class="label">{label}</p>
       <p class="row"><span class="warning-t">{tr('devices.willRemovedSave')}</span><button type="button" class="button small floorPlan" onclick={() => (secrets[name] = undefined)}>{tr('devices.undo')}</button></p>
     {:else}
@@ -162,7 +164,7 @@
                     {:else}<label class="label">{x.label}{x.optional ? ` ${tr('devices.optional')}` : ''} <input class="field mono" spellcheck="false" autocapitalize="none" value={row[x.name] ?? ''} oninput={(ev) => put(c, it, i, x.name, ev.currentTarget.value)} aria-invalid={!!e && e !== 'missing'} /></label>{/if}
                     {#if e && e !== 'missing'}<p class="field-error">{FAULTS[e]()}</p>{/if}</div>
                   {/each}
-                  {#each itemSecrets(it, [row]) as x (x.name)}{@render secret(x.name, x.label, false)}{/each}
+                  {#each rowSecrets.filter((s) => s.field === c.name && s.row === i) as x (x.name)}{@render secret(x.name, x.label, false, x.keep)}{/each}
                   <p class="width"><button type="button" class="button small floorPlan" onclick={() => keep(c, it, l.filter((_, k) => k !== i))}>{tr('devices.removeSwitch')}</button></p>
                 </div>
               {/each}
@@ -178,7 +180,7 @@
         {/each}
         {#each type.secrets as s (s.name)}{@render secret(s.name, s.label, s.optional && !asks(s))}{/each}
       </form>
-      {#if other && [...type.secrets, ...rowSecrets].some((s) => saved?.secrets[s.name])}<p class="warning-t row" role="status"><Icon n="warning" t={16} /> {tr('devices.whereConnectsChangedType')}</p>{/if}
+      {#if (other && type.secrets.some((s) => saved?.secrets[s.name])) || rowSecrets.some((s) => !s.keep && saved?.secrets[s.name])}<p class="warning-t row" role="status"><Icon n="warning" t={16} /> {tr('devices.whereConnectsChangedType')}</p>{/if}
       <p class="dim">{tr('devices.passwordsKeysStoredEncrypted')}</p>
 
       <section class="test" aria-live="polite">
@@ -187,6 +189,7 @@
           <p class="t-ok">{tr('devices.readFine', { time: `${num(testResult.durationMs / 1000, 1)} s` })}</p>
           <ul>{#each testResult.read as l (l.source)}<li><b>{SOURCE[l.source] ?? l.source}</b>{l.count != null ? `: ${num(l.count)}` : ''}{l.version ? ` · ${tr('devices.version', { version: l.version })}` : ''}</li>{/each}</ul>
         {:else if testResult}<p class="field-error" role="alert">{tr('devices.couldntRead', { error: testResult.error ?? tr('devices.somethingWentWrong') })}</p>{/if}
+        {#each testResult?.unknowns ?? [] as k (k)}<p class="warning-t row"><Icon n="lock" t={16} /> {say({ key: `network.unknown.${k}`, data: {} }) ?? k}</p>{/each}
         {#if error}<p class="field-error" role="alert">{error}</p>{/if}
       </section>
 

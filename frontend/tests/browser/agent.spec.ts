@@ -1,11 +1,11 @@
-// Agente de una PC o servidor: alta, rotar y revocar con PIN; la contraseña se ve una sola vez y no se guarda en ningún lado.
+// Agent for a PC or server: enroll, rotate and revoke with a PIN; the password is shown only once and stored nowhere.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, uid } from './base';
 
 const PC = uid(8), SERVER = uid(7);
 const section = (p: Page) => p.getByRole('region', { name: 'Agente' });
-/** Manda el diálogo de PIN; con aviso (rotar, revocar) pide «Entiendo». Devuelve la contraseña que contestó el núcleo, si la hubo. */
+/** Sends the PIN dialog; with a warning (rotate, revoke) it asks for «Entiendo». Returns the password the core answered, if any. */
 async function withPin(page: Page, button: RegExp, understood: boolean) {
   const d = page.getByRole('dialog');
   if (understood) await d.getByLabel('Entiendo lo que se cae').check();
@@ -16,7 +16,7 @@ async function withPin(page: Page, button: RegExp, understood: boolean) {
   await expect(d).toHaveCount(0);
   return ((await x.json()).password as string | undefined) ?? '';
 }
-/** Lo que el navegador guarda o enseña fuera de la caja de una vez. */
+/** What the browser stores or shows outside the one-time box. */
 const trail = (page: Page) => page.evaluate(() => JSON.stringify([location.href, history.state, { ...localStorage }, { ...sessionStorage }]));
 
 test('dar de alta: la contraseña se ve una vez, con copiar y su aviso; no queda en la dirección, el historial ni el almacenamiento', async ({ page, home }) => {
@@ -35,7 +35,7 @@ test('dar de alta: la contraseña se ve una vez, con copiar y su aviso; no queda
   await expect(a).toContainText('el agente no podrá entrar hasta que el servidor la aplique');
   await expect(a.getByRole('button', { name: /Copiar/ })).toBeVisible();
   expect(await trail(page)).not.toContain(key);
-  // El ejemplo de configuración: servidor, tema y CA, nunca la contraseña.
+  // The configuration example: server, topic and CA, never the password.
   const ex = s.getByRole('figure', { name: 'Ejemplo de configuración' });
   await expect(ex).toContainText('tonatiuh.local:8883');
   await expect(ex).toContainText(/tonatiuh\/agent\/agente-[0-9a-f]{32}\/state/);
@@ -46,13 +46,13 @@ test('dar de alta: la contraseña se ve una vez, con copiar y su aviso; no queda
   expect(await page.content()).not.toContain(key);
   await expect(s).toContainText(/agente-[0-9a-f]{32}/);
   await expect(s).toContainText('Todavía no ha publicado');
-  // Hasta que el servidor lo aplica en el broker, se dice; no hay evento: se vuelve a preguntar.
+  // Until the server applies it on the broker, it is said; there is no event: it asks again.
   await expect(s).toContainText('Pendiente en el broker');
   await home.sim({ broker: 'applied' });
   await s.getByRole('button', { name: 'Volver a preguntar' }).click();
   await expect(s).toContainText('Ya está en el broker');
   await expect(s.getByRole('button', { name: 'Volver a preguntar' })).toHaveCount(0);
-  // Al volver, ya no está.
+  // On return, it is gone.
   await go(page, home, `/devices/${PC}`);
   await expect(section(page)).toContainText(/agente-[0-9a-f]{32}/);
   expect(await page.content()).not.toContain(key);
@@ -73,7 +73,7 @@ test('rotar y revocar avisan del broker antes del PIN; rotar da otra contraseña
   await s.getByRole('button', { name: 'Revocar el agente' }).click();
   await expect(page.getByRole('dialog')).toContainText('se reinicia el broker');
   await withPin(page, /^Revocar/, true);
-  // Revocado en Tonatiuh; el broker lo saca cuando el servidor lo aplica.
+  // Revoked in Tonatiuh; the broker drops it when the server applies it.
   await expect(s).toContainText(/Revocado el .+; el broker todavía no lo saca/);
   await expect(s.getByRole('button', { name: /Rotar|Revocar|Dar de alta/ })).toHaveCount(0);
   await home.sim({ broker: 'applied' });
@@ -108,7 +108,7 @@ test('el lector no ve nada del agente ni lo pide', async ({ page, home }) => {
 test('no se ofrece en equipos que no son PC ni servidor', async ({ page, home }) => {
   await home.sim({ silence: true });
   await login(page, home);
-  await go(page, home, `/devices/${uid(14)}`); // cámara
+  await go(page, home, `/devices/${uid(14)}`); // camera
   await expect(page.getByRole('heading', { name: 'Ficha' })).toBeVisible();
   await expect(section(page)).toHaveCount(0);
 });

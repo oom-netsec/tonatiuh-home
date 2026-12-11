@@ -1,4 +1,4 @@
-// vivo: la conexión de eventos. No tenía prueba de unidad (auditoría): reintento que crece, el 429 una vez, y vuelve a la espera corta solo si la conexión duró.
+// live: the events connection. It had no unit test (audit): growing retry, the 429 once, and back to the short wait only if the connection lasted.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sse = vi.hoisted(() => ({ listen: vi.fn() }));
@@ -23,7 +23,7 @@ describe('live', () => {
   it('una conexión que abre y se cierra en seguida espera 1, 2, 4… s, no 1 s cada vez', async () => {
     sse.listen.mockImplementation(async (_u: string, _id: unknown, _s: AbortSignal, onOpen: () => void) => { onOpen(); });
     live.begin();
-    await rounds(7600); // 0, 1, 3 y 7 s
+    await rounds(7600); // 0, 1, 3 and 7 s
     expect(sse.listen).toHaveBeenCalledTimes(4);
   });
 
@@ -40,10 +40,10 @@ describe('live', () => {
     let n = 0;
     sse.listen.mockImplementation(async (_u: string, _id: unknown, s: AbortSignal, onOpen: () => void) => { onOpen(); n++; if (n === 3) await new Promise((ok) => setTimeout(ok, 31_000)); });
     live.begin();
-    await rounds(3500); // 0, 1 y 3 s: la tercera dura 31 s
+    await rounds(3500); // 0, 1 and 3 s: the third one lasts 31 s
     await rounds(31_000);
     const before = sse.listen.mock.calls.length;
-    await rounds(1200); // espera corta: 1 s, no 4
+    await rounds(1200); // short wait: 1 s, not 4
     expect(sse.listen.mock.calls.length).toBe(before + 1);
   });
 });

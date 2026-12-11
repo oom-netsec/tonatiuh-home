@@ -1,4 +1,4 @@
-// Huecos de paridad. Cada prueba falló antes de su cambio.
+// Parity gaps. Each test failed before its change.
 import type { Page } from '@playwright/test';
 import { login, expect, go, send, test, uid } from './base';
 
@@ -42,7 +42,7 @@ test('1. en inglés, «broken» no sale con palomita: solo «good» la lleva', a
   await expect(d.getByRole('listitem')).toHaveText([/pair 1-2 good, length 12 m/, /pair 3-6 good, length 12 m/, /pair 4-5 open, fault at 7 m/, /pair 7-8 broken, fault at 3 m/], { timeout: 10_000 });
   const icon = (i: number) => d.getByRole('listitem').nth(i).locator('path').getAttribute('d');
   expect(await icon(0)).toBe(await icon(1));
-  expect(await icon(3)).toBe(await icon(2)); // roto, como abierto: aviso
+  expect(await icon(3)).toBe(await icon(2)); // broken, like open: warning
   expect(await icon(3)).not.toBe(await icon(0));
 });
 
@@ -89,13 +89,13 @@ test('4. plano Wi-Fi: halo por calidad, clientes y señal de cada punto, y tocar
   await login(page, home);
   await go(page, home, '/network/wifi');
   const p = page.locator('.wifi-floor-plan');
-  await expect(p.locator('.halo.good')).toHaveCount(2); // Norte y Centro, en planta baja
+  await expect(p.locator('.halo.good')).toHaveCount(2); // Norte and Centro, on the ground floor
   await expect(p.getByRole('button', { name: /AP Norte: \d+ clientes?, señal -52 dBm/ })).toBeVisible();
   await expect(p.getByRole('link', { name: /Impresora de tinta, en línea/i })).toBeVisible();
   await p.getByRole('button', { name: /AP Centro:/ }).click();
   await expect(page.getByRole('heading', { name: 'En AP Centro' })).toBeVisible();
   await page.getByRole('group', { name: 'Piso' }).getByRole('button', { name: 'Primer piso' }).click();
-  await expect(p.locator('.halo.regular')).toHaveCount(2); // Sur y Azotea, en el primer piso
+  await expect(p.locator('.halo.regular')).toHaveCount(2); // Sur and Azotea, on the first floor
 });
 
 test('4. descartes por hora del puerto de un punto de acceso', async ({ page, home }) => {
@@ -242,7 +242,7 @@ test('8. presencia: vista conjunta, línea a 24 h y aviso de MAC cambiada', asyn
   await expect(page.locator('article', { hasText: 'iPad' })).toContainText('más de 24 h: ¿cambió su MAC');
   await expect(page.locator('article', { hasText: 'Teléfono A' })).not.toContainText('más de 24 h');
   const [l, t] = await page.locator('article').first().locator('.line').evaluate((x) => { const i = x.querySelector('i')!.getBoundingClientRect(), b = x.getBoundingClientRect(); return [(i.left - b.left) / b.width, i.width / b.width]; });
-  expect(l).toBeCloseTo(0.75, 1); // seis de las 24 h: el último cuarto
+  expect(l).toBeCloseTo(0.75, 1); // six of the 24 h: the last quarter
   expect(t).toBeCloseTo(0.25, 1);
   await go(page, home, `/devices/${uid(24)}`);
   await expect(page.getByText('más de 24 h: ¿cambió su MAC')).toBeVisible();

@@ -1,10 +1,10 @@
-// Revisión independiente (901dc33..f179376). Cada prueba falló antes de su arreglo.
+// Independent review (901dc33..f179376). Each test failed before its fix.
 import type { Page } from '@playwright/test';
 import { login, expect, go, send, test, uid } from './base';
 
 const DAY = 864e5;
 const live = async (home: { sim: (c: object) => Promise<any> }) => { await expect.poll(async () => (await home.sim({})).listeners).toBeGreaterThan(0); };
-/** Anota todo lo que se anima, desde antes de que exista la página. */
+/** Records everything that animates, from before the page exists. */
 const records = () => { const w = window as any, a = Element.prototype.animate; w.__n = []; Element.prototype.animate = function (k: any, or: any) { w.__n.push(`${this.tagName}.${this.className}`); return a.call(this, k, or); }; };
 const animated = (page: Page) => page.evaluate(() => (window as any).__n as string[]);
 const metric = (key: string, points: object[], perHour = false) => ({ key, unit: 'clients', perHour, points });
@@ -65,7 +65,7 @@ test('2. al perderse el hilo («todo»), los movimientos se vuelven a pedir', as
   const m = page.locator('.moves li');
   await expect(m).toHaveCount(40);
   await live(home);
-  // lo que pasó mientras no había hilo: solo lo sabe el servidor
+  // what happened while there was no thread: only the server knows it
   await page.route('**/api/v1/network/events*', async (r) => { const x = await (await r.fetch()).json(); await r.fulfill({ json: { ...x, data: [{ when: new Date().toISOString(), type: 'roaming', object: 'Lo perdido', name: 'Lo perdido', device: null, from: 'AP Norte', to: 'AP Sur' }, ...x.data.slice(0, 39)] } }); });
   await home.sim({ event: 'wifi', data: { when: new Date().toISOString(), type: 'roaming', object: 'En vivo', device: null, from: 'AP Norte', to: 'AP Sur' } });
   await expect(m.filter({ hasText: 'En vivo' })).toHaveCount(1);
@@ -75,7 +75,7 @@ test('2. al perderse el hilo («todo»), los movimientos se vuelven a pedir', as
 });
 
 test('3. una serie que terminó hace 18 h no dice que hoy vale eso', async ({ page, home }) => {
-  // 1.21: el núcleo manda el hueco al final (un punto sin `v`); la gráfica lo dice, no lo adivina
+  // 1.21: the core sends the gap at the end (a point without `v`); the chart says it, it does not guess it
   const a = Date.now() - DAY, keys = ['ap.AP Norte.clients', 'ap.AP Sur.clients'];
   await page.route('**/api/v1/operations/metrics', (r) => r.fulfill({ json: keys }));
   await page.route(/operations\/metrics\/.+clients/, (r) => r.fulfill({ json: r.request().url().includes('Norte') ? metric(keys[0]!, [pt(a, 3), pt(a + DAY / 4, 4), pt(a + DAY / 4 + 6e4, null)]) : metric(keys[1]!, [pt(a, 2), pt(a + DAY - 30_000, 2)]) }));
@@ -133,7 +133,7 @@ for (const [n, width, height] of [['barra de arriba', 1194, 834], ['barra de aba
     await page.evaluate(() => scrollTo(0, 260));
     await page.waitForTimeout(300);
     const bar = (await page.locator(width < 1080 ? 'nav.sections' : 'header.bar').boundingBox())!;
-    // lo que se va se fija a la vista: si tapa la barra, la foto de la barra cambia
+    // what leaves is fixed to the viewport: if it covers the bar, the bar's screenshot changes
     await page.evaluate(() => {
       const w = window as any, f = document.startViewTransition.bind(document);
       document.startViewTransition = ((c: () => Promise<void>) => { const t = f(c); w.__t = t.ready.then(() => { for (const a of document.getAnimations()) if ((a.effect as KeyframeEffect).pseudoElement?.includes('old(old)')) { a.pause(); a.currentTime = 1; } }); return t; }) as typeof document.startViewTransition;

@@ -15,7 +15,7 @@ describe('rejilla de paneles', () => {
   it('medir: dentro de 4 × 3', () => {
     expect(measure(L, 'b', 9, 0).find((x) => x.id === 'b')).toEqual(p('b', 4, 1));
     expect(measure(L, 'a', 2, 2)).toBe(L);
-    expect(L[1]).toEqual(p('b')); // lo de antes no se toca: hay «deshacer»
+    expect(L[1]).toEqual(p('b')); // what was there is left alone: there is «undo»
   });
   it('acomodar: llena huecos, cabe en 4, 2 y 1 columnas y nunca se enciman', () => {
     expect(arrange(L, 4).map((x) => [x.id, x.x, x.y, x.w])).toEqual([['a', 0, 0, 2], ['b', 2, 0, 1], ['c', 3, 0, 1], ['d', 0, 2, 4], ['e', 2, 1, 1]]);

@@ -1,4 +1,4 @@
-// 1.20: el regreso de la página del equipo lleva a donde se entró (desde=), con su búsqueda, su filtro y el scroll; directo, a Equipos.
+// 1.20: the device page's back link goes where you came from (since=), with its search, its filter and the scroll; direct, to Devices.
 import { login, expect, go, test, uid } from './base';
 
 test('desde Wi-Fi con búsqueda y punto elegido: «Wi-Fi» regresa ahí con todo, también tras recargar', async ({ page, home }) => {

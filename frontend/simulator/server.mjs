@@ -23,7 +23,8 @@ const IS_TEXTS = Object.fromEntries(Object.entries(YAML.parse(readFileSync(`${RE
 const withLabel = (name, key) => ({ label: IS_TEXTS[key]?.text ?? name, ...(IS_TEXTS[key] ? { texts: { label: { key, data: {} } } } : {}) });
 const CONNECTORS = YAML.parse(readFileSync(`${REPO}contract/connectors.yaml`, 'utf8')).connectors, FACTORY = ['discovery', 'host', 'probes', 'internet', 'speed'];
 // Like the core: a list field's elements, with labels from connector.field.<field>.<name> and connector.secret.<name without {KEY}_>.
-const items = (field, it) => ({ fields: it.fields.map((f) => ({ ...f, ...withLabel(f.name, `connector.field.${field.toLowerCase().replaceAll('.', '_')}.${f.name}`), optional: !!f.optional })), secrets: it.secrets.map((x) => ({ ...x, ...withLabel(x.name, `connector.secret.${x.name.replace('{KEY}_', '').toLowerCase()}`) })) });
+const RESERVED_KEYS = YAML.parse(readFileSync(`${REPO}contract/connectors.yaml`, 'utf8')).reservedKeys;
+const items = (field, it) => ({ fields: it.fields.map((f) => ({ ...f, ...(f.type === 'key' ? { reserved: RESERVED_KEYS } : {}), ...withLabel(f.name, `connector.field.${field.toLowerCase().replaceAll('.', '_')}.${f.name}`), optional: !!f.optional })), secrets: it.secrets.map((x) => ({ ...x, ...withLabel(x.name, `connector.secret.${x.name.replace('{KEY}_', '').toLowerCase()}`) })) });
 const WITH_TYPES = Object.entries(CONNECTORS).map(([id, c]) => ({
   id, version: c.version, sources: c.sources, recognizes: (c.recognizes ?? []).map(({ brand, model }) => ({ brand, model })), factoryDefault: FACTORY.includes(id), reachesInternet: id === 'speed',
   fields: Object.entries(c.configuration?.collector ?? {}).filter(([n, t]) => !t.startsWith('path') && n !== 'go2rtc' && n !== 'syslog.listen').map(([name, t]) => ({ name, ...withLabel(name, `connector.field.${name.toLowerCase().replaceAll('.', '_')}`), type: t.replace('?', ''), optional: t.endsWith('?'), ...(c.items?.[name] ? { items: items(name, c.items[name]) } : {}) })),
@@ -376,7 +377,10 @@ export function create() {
     setConnectorBlock: ({ p, b, sess }) => {
       const t = blockChecks(p.connector, b), before = blocks.get(t.id), now = new Date().toISOString();
       const perItem = Object.keys(b.secrets ?? {}).filter((n) => /^(SNMP|SW)_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$/.test(n) && !t.secrets.some((x) => x.name === n)); // like SecretHas: each element's
-      const secrets = Object.fromEntries([...t.secrets.map((x) => x.name), ...perItem, ...Object.keys(before?.secrets ?? {})].map((n) => [n, b.secrets && n in b.secrets ? b.secrets[n] !== null : !!before?.secrets[n]]));
+      // Like the core (verification 0.4 VK3): a row that is gone takes its secrets with it.
+      const rowKeys = new Set(t.fields.filter((c) => c.items).flatMap((c) => (Array.isArray(b.fields[c.name]) ? b.fields[c.name] : []).map((r) => String(r.key).toUpperCase().replaceAll('-', '_'))));
+      const live = (n) => !/^(SNMP|SW)_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$/.test(n) || t.secrets.some((x) => x.name === n) || [...rowKeys].some((k) => new RegExp(`^(SNMP|SW)_${k}_(USER|AUTH|PRIV|COMMUNITY)$`).test(n));
+      const secrets = Object.fromEntries([...t.secrets.map((x) => x.name), ...perItem, ...Object.keys(before?.secrets ?? {})].filter(live).map((n) => [n, b.secrets && n in b.secrets ? b.secrets[n] !== null : !!before?.secrets[n]]));
       const x = { id: t.id, fields: b.fields, secrets, changed: now, who: sess.user ?? 'admin', reload: { state: 'pending', changed: now, armed: before?.reload.armed ?? null, error: null } };
       blocks.set(t.id, x);
       setTimeout(() => { if (blocks.get(t.id) === x) x.reload = { ...x.reload, state: 'up_to_date', armed: new Date().toISOString() }; }, 300).unref();
@@ -392,7 +396,8 @@ export function create() {
       testing = true;
       try { await new Promise((ok) => setTimeout(ok, testLasts).unref()); } finally { testing = false; }
       const badStreams = badTest ?? (JSON.stringify(b.fields).includes('192.0.2.250') ? 'No contestó en 5 s' : null);
-      return badStreams ? { ok: false, durationMs: testLasts, read: [], error: badStreams } : { ok: true, durationMs: testLasts, read: t.sources.map((f, i) => ({ source: f, count: [16, 4, 12][i % 3], version: i ? null : 'EJ 1.2' })), error: null };
+      const unknowns = /^http:/i.test(String(b.fields[`${t.id}.url`] ?? '')) ? { unknowns: ['http_clear_text'] } : {}; // like the core (VC4): said whether it worked or not
+      return badStreams ? { ok: false, durationMs: testLasts, read: [], error: badStreams, ...unknowns } : { ok: true, durationMs: testLasts, read: t.sources.map((f, i) => ({ source: f, count: [16, 4, 12][i % 3], version: i ? null : 'EJ 1.2' })), error: null, ...unknowns };
     },
     hostHealth: () => (host.isRaspberryPi ? { isRaspberryPi: true, temperature: 54.2, undervoltageNow: false, undervoltageSinceBoot: false, throttledNow: false, throttledSinceBoot: false, diskPct: 38, diskFreeGb: 17.4, ramPct: 41, load: 0.62, uptimeH: 612, ...host } : { isRaspberryPi: false, temperature: null, diskPct: 38, diskFreeGb: 17.4, ramPct: 41, load: 0.62, uptimeH: 612, ...host }),
     syslog: ({ q }) => ({ data: [['switch', 5, '%LINK-3-UPDOWN', 'Interface GigabitEthernet0/7, changed state to up', 92], ['switch', 3, '%LINK-3-UPDOWN', 'Interface GigabitEthernet0/7, changed state to down', 94], ['wifi', 6, '%CLIENT-6-JOIN', 'Cliente 00:00:5e:00:53:16 entró en AP Sur', 3], ['wifi', 4, '%RADIO-4-POWER', 'AP Azotea bajó potencia en 5 GHz', 220], ['switch', 6, '%SYS-6-CONFIG_I', 'Configured from console by admin on vty0', 1400]].map(([sender, severity, code, text, m]) => ({ when: D.ago(m), sender, severity, code, text })).filter((x) => (!q.get('sender') || x.sender === q.get('sender')) && (!q.get('severity') || x.severity <= Number(q.get('severity')))), next: null }),

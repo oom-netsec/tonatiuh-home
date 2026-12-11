@@ -1,4 +1,4 @@
-// Olas 3 (paneles y escenas), 4a (programados) y 5 (reporte y tendencias), contrato 1.8.
+// Waves 3 (panels and scenes), 4a (scheduled) and 5 (report and trends), contract 1.8.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, uid } from './base';
@@ -27,7 +27,7 @@ test('paneles: sin ninguno la portada queda como siempre; se crea, se agrega, se
   await d.getByRole('button', { name: 'Internet' }).click();
   await expect(piece(page, 'Internet')).toContainText('Hay internet');
   await page.getByRole('button', { name: 'Agregar' }).click();
-  await d.getByRole('button', { name: 'Una gráfica' }).click(); // le falta elegir: se abre sola
+  await d.getByRole('button', { name: 'Una gráfica' }).click(); // it still needs a choice: it opens on its own
   await d.getByLabel('Medición').selectOption({ index: 1 });
   await d.getByLabel('Título').fill('Procesador');
   await d.getByRole('button', { name: 'Listo' }).click();
@@ -35,7 +35,7 @@ test('paneles: sin ninguno la portada queda como siempre; se crea, se agrega, se
   await page.getByRole('button', { name: 'Mover Procesador' }).focus();
   await page.keyboard.press('Home');
   await page.keyboard.press('Shift+ArrowRight');
-  await page.getByRole('button', { name: 'Deshacer' }).click(); // el tamaño
+  await page.getByRole('button', { name: 'Deshacer' }).click(); // the size
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('button', { name: 'Acomodar' })).toBeVisible();
   expect(saved.length).toBe(1);
@@ -64,11 +64,11 @@ test('el que abre al entrar, una sola vez; orden y cuál abre se guardan juntos;
   await page.locator('.panels-strip a').first().click();
   await expect(page.locator('.cover')).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(page).toHaveURL(/\/$/); // no regresa
+  await expect(page).toHaveURL(/\/$/); // does not go back
   await login(page, home, 'viewer');
   await go(page, home, `/panels?id=${P(2)}`);
   await expect(page.getByText('Todavía no tienes paneles.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Panel nuevo' })).toBeVisible(); // el lector hace los suyos
+  await expect(page.getByRole('button', { name: 'Panel nuevo' })).toBeVisible(); // the viewer makes their own
 });
 
 test('si otra pantalla lo guardó antes: dice qué cambió y se elige; salir sin guardar pregunta', async ({ page, home }) => {
@@ -140,7 +140,7 @@ test('video: el tope cuenta cada video, no cada cámara; quitar uno no apaga los
   await home.sim({ silence: true });
   await page.route('**/api/v1/cameras', async (r) => { const l = await (await r.fetch()).json(); await r.fulfill({ json: [{ ...l[0], id: CAM(0), name: 'Cam 0' }] }); });
   let streams = 0;
-  await page.route('**/api/v1/cameras/*/stream*', () => { streams++; }); // no contesta: un intento por video
+  await page.route('**/api/v1/cameras/*/stream*', () => { streams++; }); // no answer: one try per video
   const same = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, type: 'cameras', width: 1, height: 1, title: `C${i}`, cameras: [CAM(0)] }));
   await put(home, 'admin', [panel(1, { pieces: same }), panel(2, { pieces: [{ id: 'a', type: 'cameras', width: 2, height: 2, title: 'Rep', cameras: [CAM(0), CAM(0), 'not-there', 'not-there'] }, { id: 'b', type: 'states', width: 1, height: 1, title: 'Eq', devices: [uid(999), uid(999)] }, { id: 'c', type: 'presence', width: 1, height: 1, title: 'Pr', people: [uid(999), uid(999)] }] })]);
   await page.setViewportSize({ width: 1366, height: 2400 });
@@ -150,7 +150,7 @@ test('video: el tope cuenta cada video, no cada cámara; quitar uno no apaga los
   await expect(wait).toHaveCount(8);
   await page.waitForTimeout(400);
   expect(streams).toBe(4);
-  // El letrero no tapa el botón. Quitar uno que espera no mueve a nadie; quitar uno encendido deja entrar a otro, y los otros tres siguen.
+  // The sign does not cover the button. Removing a waiting one moves nobody; removing a playing one lets another in, and the other three keep going.
   const turnsoff = (says: string) => page.locator('.camera').filter({ hasText: says }).first().getByRole('button', { name: 'Apagar Cam 0' }).click({ timeout: 5000 });
   await turnsoff('Espera su turno');
   await expect(wait).toHaveCount(7);
@@ -225,7 +225,7 @@ test('programar: solo lo que se puede, dice cuándo le toca, avisa, pide PIN y �
   await expect(d.getByLabel('PIN')).toHaveCount(0);
   await d.getByRole('button', { name: 'Cancelar' }).last().click();
   await expect(li).toContainText('cancelada por admin');
-  // Protegido: ni se ofrece, y lo dice.
+  // Protected: not even offered, and it says so.
   await page.getByRole('button', { name: 'Programar' }).first().click();
   await f.getByLabel('Puerto').selectOption('Gi0/2');
   await expect(f.getByRole('status')).toContainText('está protegido');
@@ -265,7 +265,7 @@ test('reporte: cifras, lo que no se midió se dice, causas desconocidas no rompe
   expect(await page.locator('.bars i').first().evaluate((e) => getComputedStyle(e).printColorAdjust)).toBe('exact');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.emulateMedia({ media: 'screen' });
-  // Sin nada medido no hay ceros ni rayas: lo dice.
+  // With nothing measured there are no zeros or dashes: it says so.
   await page.route('**/api/v1/operations/reports/2026-11', async (r) => { const x = await (await r.fetch()).json(); Object.assign(x.internet, { availability: null, minutes: null, noInternet: null, byProvider: null, atHome: null, latencyMs: null, downloadMbps: null, uploadMbps: null }); x.power.kwh = null; Object.assign(x.outages, { total: null, list: [] }); x.changes.configuration = null; x.health.incidents = null; x.backups = [{ device: 'a', name: 'Switch', total: null, last: null }]; await r.fulfill({ json: x }); });
   await go(page, home, '/operations/report?month=2026-11');
   await expect(page.locator('dd', { hasText: /^no se midió$/ })).toHaveCount(9);

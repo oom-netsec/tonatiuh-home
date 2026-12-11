@@ -1,11 +1,11 @@
-// Las seis secciones, la pared y la entrada, con cada cuenta, contra los servicios de verdad.
+// The six sections, the wall and the login, with each account, against the real services.
 import { expect, spy, until, go, test, type Role, EXPECTED } from './base';
 
-// Lo que nunca debe leerse en pantalla: campos nulos, JSON, claves internas, identificadores, fechas rotas.
+// What must never be read on screen: null fields, JSON, internal keys, identifiers, broken dates.
 const RAW = /undefined|\bnull\b|\bNaN\b|Invalid Date|\[object|\{"|\[\]|\ben_uso\b|\bin_progress\b|rolRed|ipEsperada|seApagaAProposito|[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-|\b(?:net|ap|sw|pc|pi)\.[A-Za-z]|\bDvr\b|— %|-100 dBm|−100|(?<![\d.,])0 Mb\/s|SNR 0|\b1 equipos|5 GHz, 0\b/;
-// Respuestas que son parte del trato con el backend (docs/estado/frontend.md).
+// Responses that are part of the deal with the backend (docs/estado/frontend.md).
 const EXPECTED_ERRORS = [/^503 GET \/api\/v1\/cameras\/[0-9a-f-]+\/stream/,
-  /^404 GET \/api\/v1\/operations\/metrics\/wifi/, ...EXPECTED]; // quien nunca estuvo en el Wi-Fi; cámaras aún sin contraseña; y lo previsto (base.ts)
+  /^404 GET \/api\/v1\/operations\/metrics\/wifi/, ...EXPECTED]; // whoever was never on the Wi-Fi; cameras still without a password; and what is foreseen (base.ts)
 
 async function routes(home: any) {
   const eq = (await home.request('admin', 'GET', '/devices')).data as { id: string }[];
@@ -29,7 +29,7 @@ test('entrada: contraseña mala, buena, salir y secciones con el teclado', async
   await page.getByRole('button', { name: 'Salir' }).click();
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   expect(spy.complaints).toEqual([]);
-  expect(spy.responses.map((x) => `${x.state} ${x.method} ${x.path}`).filter((x) => !/^401 .*\/session$/.test(x) && !/^503 GET .*\/first-run$/.test(x))).toEqual([]); // sin puerta en el ensayo no hay CA: sin_datos.ca
+  expect(spy.responses.map((x) => `${x.state} ${x.method} ${x.path}`).filter((x) => !/^401 .*\/session$/.test(x) && !/^503 GET .*\/first-run$/.test(x))).toEqual([]); // no gateway in the rehearsal means no CA: no_data.ca
 });
 
 for (const role of ['admin', 'viewer', 'wall'] as Role[])
@@ -112,7 +112,7 @@ for (const [width, height] of [[1366, 1024], [1920, 1080], [1180, 820]] as const
     const p = await c2.newPage();
     await go(p, home, '/wall');
     await p.waitForTimeout(800);
-    // la casa pinta encima de lo que quede debajo: cada renglón de la derecha debe ser lo de hasta arriba
+    // the house paints over whatever is underneath: each row on the right must be the topmost thing
     const down = await p.evaluate(() => {
       document.querySelector('.scene')!.setAttribute('data-test', '');
       const sheet = new CSSStyleSheet(); sheet.replaceSync('.scene[data-test], .scene[data-test] * { pointer-events: auto !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];

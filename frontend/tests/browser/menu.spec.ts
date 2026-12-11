@@ -1,4 +1,4 @@
-// «Acciones rápidas» y «Configs» del puerto (ola 1, 2026-12-01).
+// The port's «Acciones rápidas» and «Configs» (wave 1, 2026-12-01).
 import type { Page } from '@playwright/test';
 import { login, expect, go, test } from './base';
 
@@ -21,7 +21,7 @@ test('dos botones juntan lo del puerto; con teclado se abre, se recorre, se cier
   await page.keyboard.press('Escape');
   await expect(m).toHaveCount(0);
   await expect(b).toBeFocused();
-  await expect(page.locator('.detail h2')).toBeVisible(); // Esc cerró el menú, no el puerto
+  await expect(page.locator('.detail h2')).toBeVisible(); // Esc closed the menu, not the port
   await page.keyboard.press('ArrowUp');
   await expect(m.getByRole('menuitem').last()).toBeFocused();
   await page.locator('h1').click();
@@ -33,7 +33,7 @@ test('dos botones juntan lo del puerto; con teclado se abre, se recorre, se cier
   await expect(page.getByRole('dialog')).toContainText('VLAN');
 });
 
-/** Acción → su motivo, o «sí». */
+/** Action → its reason, or «sí». */
 const state = async (page: Page, menu: string) => {
   await page.getByRole('button', { name: menu, exact: true }).click();
   const r = await page.getByRole('menuitem').evaluateAll((l) => Object.fromEntries(l.map((e) => [e.querySelector('b')!.textContent, e.getAttribute('aria-disabled') === 'true' ? e.querySelector('span')!.textContent : 'sí'])));
@@ -61,7 +61,7 @@ test('siempre todas, en el mismo orden; las que no aplican dicen por qué (prend
   expect(c3.Descripción).toBe(YES);
   expect(c3['Para PC']).toBe('En este puerto no se aplican plantillas');
   expect(c3['Programar…']).not.toBe(YES);
-  // Enfocable, y tocarla o darle Enter no hace nada.
+  // Focusable, and tapping it or pressing Enter does nothing.
   await page.getByRole('button', { name: /Gi0\/10:/ }).click();
   await page.getByRole('button', { name: 'Acciones rápidas' }).click();
   await page.keyboard.press('ArrowDown');
@@ -122,7 +122,7 @@ for (const [w, h] of [[390, 844], [844, 390]] as const) test(`en ${w}x${h} el me
       expect(c.x).toBeGreaterThanOrEqual(0);
       expect(c.x + c.width).toBeLessThanOrEqual(w);
       expect(c.height).toBeGreaterThanOrEqual(44);
-      await expect.poll(() => or.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true); // que nada lo tape
+      await expect.poll(() => or.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true); // nothing covers it
     }
     await page.keyboard.press('Escape');
   }

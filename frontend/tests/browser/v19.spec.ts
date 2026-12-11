@@ -1,4 +1,4 @@
-// Contrato 1.19: los clientes del TP-Link como los del controlador, pero no se bloquean desde Tonatiuh (`bloqueable`). Cada prueba falló antes de su cambio.
+// Contract 1.19: the TP-Link's clients like the controller's, but they are not blocked from Tonatiuh (`blockable`). Each test failed before its change.
 import { login, expect, go, test, uid } from './base';
 
 const TP = '00:00:5e:00:53:a1';

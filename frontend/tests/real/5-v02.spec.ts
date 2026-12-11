@@ -1,7 +1,7 @@
-// Producto 0.2 con los servicios de verdad: «Agregar aparato» (probar contra la impresora de ensayo) y el plano desde cero.
+// Product 0.2 with the real services: «Agregar aparato» (testing against the rehearsal printer) and the floor plan from scratch.
 import { expect, go, test } from './base';
 
-// Un PNG de 2×1 píxeles, sin metadatos.
+// A 2×1 pixel PNG, without metadata.
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000002000000010806000000f4227f8a0000000e49444154789c63f8cfc00042ff010ff903fd851199760000000049454e44ae426082', 'hex');
 
 test('agregar aparato: el núcleo da los tipos, prueba contra la impresora de ensayo sin guardar, y lo malo se dice', async ({ page, home }) => {
@@ -15,10 +15,10 @@ test('agregar aparato: el núcleo da los tipos, prueba contra la impresora de en
   await url.fill('http://192.0.2.76:631/ipp/print');
   await page.getByRole('button', { name: 'Probar conexión' }).click();
   await expect(page.getByText(/Leyó bien, en/)).toBeVisible({ timeout: 40_000 });
-  await url.fill('http://192.0.2.99:631/ipp/print'); // nadie contesta ahí
+  await url.fill('http://192.0.2.99:631/ipp/print'); // nobody answers there
   await page.getByRole('button', { name: 'Probar conexión' }).click();
   await expect(page.locator('.test [role=alert]')).toContainText('No pudo leer', { timeout: 40_000 });
-  // Probar no guarda nada.
+  // Testing saves nothing.
   expect((await home.request('admin', 'GET', '/connectors/blocks')).some((b: any) => b.fields?.['printer.url'] === 'http://192.0.2.99:631/ipp/print')).toBe(false);
 });
 
@@ -37,8 +37,8 @@ test('plano desde cero: crear un piso, subirle fondo (servido solo con sesión) 
   await expect(img).toHaveAttribute('width', '700');
   const href = (await img.getAttribute('href'))!;
   expect(await page.evaluate(async (u) => { const r = await fetch(u); return [r.status, r.headers.get('content-type')]; }, href)).toEqual([200, 'image/png']);
-  expect((await fetch(home.base + href)).status).toBe(401); // sin sesión, nada
-  // Un equipo sin lugar, al plano.
+  expect((await fetch(home.base + href)).status).toBe(401); // no session, nothing
+  // A device with no location, onto the floor plan.
   const row = page.locator('.tray li').first(), name = (await row.locator('span').textContent())!;
   await row.getByRole('button', { name: 'Poner en el plano' }).click();
   const b = (await page.locator('.editor svg').boundingBox())!;
@@ -50,7 +50,7 @@ test('plano desde cero: crear un piso, subirle fondo (servido solo con sesión) 
 
 test('otro destino: el núcleo no manda las contraseñas guardadas a otra IP, y la pantalla las pide de nuevo', async ({ page, home }) => {
   const b = (await home.request('admin', 'GET', '/connectors/blocks')).find((x: any) => x.id === 'cisco-ios');
-  expect(b?.secrets.SW_USER).toBe(true); // el bloque del switch, migrado de recolector.json con sus secretos
+  expect(b?.secrets.SW_USER).toBe(true); // the switch block, migrated from collector.json with its secrets
   const r = await home.request('admin', 'POST', '/connectors/cisco-ios/test', { fields: { ...b.fields, 'switch.host': '192.0.2.99' } }).then(() => 'contestó 200', (x: Error) => x.message);
   expect(r).toMatch(/: 400 .*"code":"other_destination"/);
   await home.session(page.context(), 'admin');

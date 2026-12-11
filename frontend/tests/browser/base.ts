@@ -8,12 +8,12 @@ export interface Home { base: string; sim: (c: object) => Promise<any> }
 const opens = (s: Server) => new Promise<number>((ok) => s.listen(0, '127.0.0.1', () => ok((s.address() as AddressInfo).port)));
 const closes = (s: Server) => new Promise<void>((ok) => { s.closeAllConnections(); s.close(() => ok()); });
 
-/** Cada prueba con su simulador y su servidor (con la CSP de verdad): nadie le mueve los datos a otra. */
+/** Each test with its own simulator and server (with the real CSP): nobody moves another's data. */
 export const test = t.extend<{ home: Home; complaints: string[] }>({
   home: async ({ page }, use) => {
     const a = create().server as Server, pa = await opens(a), w = serve(`http://127.0.0.1:${pa}`) as Server, pw = await opens(w);
     await use({ base: `http://localhost:${pw}`, sim: async (c) => (await fetch(`http://127.0.0.1:${pa}/__sim`, { method: 'POST', body: JSON.stringify(c) })).json() });
-    await page.unrouteAll({ behavior: 'ignoreErrors' }); // una ruta a medias no es una falla
+    await page.unrouteAll({ behavior: 'ignoreErrors' }); // a half-done route is not a failure
     await closes(w);
     await closes(a);
   },
@@ -41,13 +41,13 @@ export const go = async (page: Page, home: Home, path: string) => { await page.g
 export const uid = (n: number) => `0197a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const ROUTES = ['/', '/network', '/network/switch', '/network/wifi', '/network/distance', '/network/neighbors', '/network/addresses', '/devices', '/devices/pending', '/devices/on-your-network', '/devices/presence', '/network/record/00:00:5e:00:53:18', '/devices/connectors', '/devices/connectors/add', '/settings/floor-plan', '/devices/guides', '/devices/new', `/devices/${uid(16)}`, '/cameras', '/operations', '/operations/incidents', '/operations/timeline', '/operations/backups', '/operations/changes', '/operations/audit', '/network/switch/template?port=Gi0%2F16&template=pc', '/operations/audit-log', '/operations/provider', '/operations/power', '/operations/metrics', '/operations/trends', '/operations/report', '/network/scheduled-changes', '/panels', '/settings', '/settings/users', '/settings/sessions', '/settings/wall', '/settings/sources', '/settings/import', '/settings/about', '/wall'];
 
-/** Los dos menús del puerto: abre y elige. */
+/** The port's two menus: open and pick. */
 export async function send(page: Page, menu: 'Acciones rápidas' | 'Configs' | 'Quick actions', action: string) {
   await page.getByRole('button', { name: menu, exact: true }).click();
   await page.getByRole('menuitem', { name: action }).first().click();
 }
 
-/** Si esa acción se puede ahora: abre el menú, mira y lo cierra. */
+/** Whether that action is possible now: opens the menu, looks and closes it. */
 export async function wait(page: Page, action: string, can: boolean, menu = 'Acciones rápidas') {
   await page.getByRole('button', { name: menu, exact: true }).click();
   await expect(page.getByRole('menuitem', { name: action }).first()).toHaveAttribute('aria-disabled', String(!can));

@@ -1,11 +1,11 @@
-// Comparar configuración cuando el puerto de copias es de otra app (2026-11-30, foto del dueño en iPad).
+// Comparing configuration when the backup port belongs to another app (2026-11-30, owner's photo on iPad).
 import type { Page } from '@playwright/test';
 import { login, expect, go, test } from './base';
 
 const TEXT = 'Todavía no se puede leer lo que corre ahora: la app anterior usa el puerto de copias. Puedes comparar respaldos guardados.';
-const failure = { status: 503, json: { code: 'no_tftp', message: TEXT, requestId: '-' } }; // contrato 1.5: ya llega para personas
+const failure = { status: 503, json: { code: 'no_tftp', message: TEXT, requestId: '-' } }; // contract 1.5: it already arrives readable for people
 const live = (u: string) => /[?&](a|b)=(now|start)/.test(u);
-/** El switch no puede leerse; lo guardado sí. */
+/** The switch cannot be read; what is saved can. */
 const noPort = async (page: Page) => {
   await page.route('**/api/v1/backups/switch/compare?*', (r) => (live(r.request().url()) ? r.fulfill(failure) : r.fallback()));
   await page.route('**/api/v1/backups/switch', (r) => (r.request().method() === 'POST' ? r.fulfill(failure) : r.fallback()));
@@ -53,7 +53,7 @@ test('una dirección compartida con «ahora» tampoco enseña el texto técnico'
   await login(page, home);
   await noPort(page);
   await go(page, home, '/operations/backups?device=switch&a=20261122-120004&b=now');
-  await sw(page).getByRole('button', { name: 'Comparar', exact: true }).click(); // auditoría: abrir el enlace no lee el switch; se compara a mano
+  await sw(page).getByRole('button', { name: 'Comparar', exact: true }).click(); // audit: opening the link does not read the switch; you compare by hand
   await closed(page);
 });
 

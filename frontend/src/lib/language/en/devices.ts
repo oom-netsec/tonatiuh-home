@@ -487,6 +487,6 @@ export default {
   switchN: 'Switch {n}',
   addSwitch: 'Add a switch',
   removeSwitch: 'Remove this switch',
-  itemKeyRule: 'Lowercase letters, digits and -, starting with a letter; each switch its own, and not switch, ewc, wifi, modem, tplink, dvr or other',
+  itemKeyRule: 'Lowercase letters, digits and -, starting with a letter; each switch its own, and not switch, ewc, modem, tplink, dvr or other',
   atMost8: 'At most 8 switches',
 } as const satisfies Translation<typeof es>;

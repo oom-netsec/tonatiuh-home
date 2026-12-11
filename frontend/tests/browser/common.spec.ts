@@ -1,4 +1,4 @@
-// 1.20: el grupo automático «Dispositivos comunes» del diagrama: sus equipos en rejilla; no se renombra, mueve ni borra; arrastrar uno a otro grupo lo deja ahí.
+// 1.20: the diagram's automatic «Dispositivos comunes» group: its devices in a grid; it is not renamed, moved or deleted; dragging one to another group leaves it there.
 import { login, expect, go, test, uid } from './base';
 
 const AUTO = '00000000-0000-4000-8000-00000000c0e5';
@@ -10,7 +10,7 @@ test('se ve debajo, con sus equipos dentro y el alto que les cabe; elegido, dice
   const g = page.locator(`.svelte-flow__node[data-id="${AUTO}"]`);
   await expect(g).toContainText('Dispositivos comunes');
   const box = (await g.boundingBox())!, card = (await page.locator(`.svelte-flow__node[data-id="${uid(22)}"]`).boundingBox())!;
-  expect(box.height).toBeGreaterThan(card.height * 1.5); // el alto lo calcula la pantalla: cabe la rejilla
+  expect(box.height).toBeGreaterThan(card.height * 1.5); // the screen computes the height: the grid fits
   for (const n of [22, 23, 24]) {
     const b = (await page.locator(`.svelte-flow__node[data-id="${uid(n)}"]`).boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(box.x - 1); expect(b.y).toBeGreaterThanOrEqual(box.y - 1);

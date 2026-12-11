@@ -1,8 +1,8 @@
-// Lo que se hace desde la interfaz, de punta a punta: interfaz → núcleo → ejecutor o recolector → aparato de mentira, y de vuelta.
+// What is done from the interface, end to end: interface → core → executor or collector → fake device, and back.
 import { readFileSync } from 'node:fs';
 import { expect, until, go, test, EXPECTED } from './base';
 
-// Los de la interfaz (formato.ts), leídos como texto: el módulo usa runas y aquí no hay compilador de Svelte.
+// The interface's ones (format.ts), read as text: the module uses runes and there is no Svelte compiler here.
 const TYPES = [...readFileSync(new URL('../../src/lib/format.ts', import.meta.url), 'utf8').split('export const TYPES')[1]!.split('};')[0]!.matchAll(/get (\w+)\(\) \{ return tr\('common\.\w+'\); \}/g)].map((m) => m[1]!);
 
 const pin = async (page: any, p: string, button: string) => { const d = page.getByRole('dialog'); await d.getByLabel('PIN').fill(p); await d.getByRole('button', { name: button, exact: true }).click(); return d; };
@@ -107,14 +107,14 @@ test('un puerto que se cae en el switch se ve solo', async ({ page, home }) => {
 test('respaldos: tomar, comparar, ahora contra arranque y descargar con PIN', async ({ page, home }) => {
   await home.session(page.context(), 'admin');
   await home.request('admin', 'POST', '/backups/switch');
-  await new Promise((f) => setTimeout(f, 1100)); // el nombre lleva segundos
+  await new Promise((f) => setTimeout(f, 1100)); // the name carries seconds
   await go(page, home, '/operations/backups');
   await page.getByRole('button', { name: 'Tomar respaldo' }).first().click();
   await expect(page.getByText(/respaldo.*(tomado|listo|guardado)|igual/i).first()).toBeVisible({ timeout: 75_000 });
   await page.getByRole('button', { name: 'Qué cambió' }).first().click();
   await expect(page.locator('.comp')).toContainText('vuelta', { timeout: 20_000 });
   await go(page, home, '/operations/backups?device=switch&a=start&b=now');
-  // una dirección con «ahora» no lee el switch sola: deja los lados elegidos y se compara a mano
+  // an address with «now» does not read the switch on its own: it leaves the chosen sides and you compare by hand
   await page.locator('section', { has: page.getByLabel('Primera configuración') }).first().getByRole('button', { name: 'Comparar', exact: true }).click();
   await expect(page.locator('.comp')).toContainText('hostname', { timeout: 75_000 });
   await go(page, home, '/operations/backups');
@@ -191,7 +191,7 @@ test('editor: acomodar, guardar, recargar; y si otro guardó antes, la diferenci
   await page.locator('.svelte-flow__node').first().waitFor();
   await expect(page.getByRole('button', { name: 'Guardado' })).toBeDisabled();
   await page.waitForTimeout(600);
-  // ninguna tarjeta encima de otra después de acomodar
+  // no card on top of another after arranging
   const over = await page.evaluate(() => { const b = [...document.querySelectorAll('.svelte-flow__node:not(.svelte-flow__node-group)')].map((n) => n.getBoundingClientRect()); return b.some((x, i) => b.some((y, j) => j > i && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)); });
   expect(over).toBe(false);
   const node = page.locator('.svelte-flow__node', { hasText: 'AP Arriba' }), a = (await node.boundingBox())!;
@@ -219,7 +219,7 @@ test('ajustes: usuario nuevo con 12 caracteres, llave de pared que abre su panta
   await d.getByLabel('Usuario').fill('visita');
   await d.getByLabel('Contraseña').fill('once-caract');
   await d.getByRole('button', { name: 'Seguir al PIN' }).click();
-  await expect(page.getByLabel('PIN')).toHaveCount(0); // se dice aquí, no después de escribir el PIN
+  await expect(page.getByLabel('PIN')).toHaveCount(0); // it is said here, not after typing the PIN
   await d.getByLabel('Contraseña').fill('doce-caracter');
   await d.getByRole('button', { name: 'Seguir al PIN' }).click();
   await pin(page, home.pin, 'Crear');
@@ -266,7 +266,7 @@ test('idioma de la cuenta y textos del servidor, con los servicios de verdad', a
   const p = await c.newPage();
   await go(p, home, '/settings');
   await expect(p.locator('h1')).toHaveAccessibleName('Appearance');
-  // un error por clave: una MAC que ya es de otro
+  // an error by key: a MAC that already belongs to another
   const mac = (await home.request('admin', 'GET', '/devices?limit=500')).data.flatMap((e: any) => e.interfaces.map((i: any) => i.mac)).find(Boolean) as string;
   const name = (await home.request('admin', 'GET', '/devices?limit=500')).data.find((e: any) => e.interfaces.some((i: any) => i.mac === mac)).name as string;
   await go(p, home, `/devices/new?mac=${mac}`);
@@ -276,10 +276,10 @@ test('idioma de la cuenta y textos del servidor, con los servicios de verdad', a
   for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Continue', exact: true }).click();
   await p.locator('.footer').getByRole('button', { name: 'Add device' }).click();
   await expect(p.getByRole('alert')).toContainText(`MAC ${mac} already belongs to “${name}”`);
-  // ninguna clave que mande el servidor falta en el catálogo: lo que trae textos se lee en inglés
+  // no key the server sends is missing from the catalog: what carries texts is read in English
   await p.evaluate(() => fetch('/api/v1/session/preferences', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: 'gold', level: 'base', reduceMotion: false }) }));
   await p.reload();
-  await expect(p.locator('html')).toHaveAttribute('lang', 'en-US'); // guardar sin idioma no lo cambia
+  await expect(p.locator('html')).toHaveAttribute('lang', 'en-US'); // saving without a language does not change it
   await p.evaluate(() => fetch('/api/v1/session/preferences', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: 'gold', level: 'base', reduceMotion: false, language: 'es' }) }));
   await c.close();
 });
@@ -296,7 +296,7 @@ test('plantilla: simulacro, aplicar, comprobar y deshacer, con los servicios de 
   await expect(page.locator('tr', { hasText: 'Descripción' })).toContainText('description PC de ensayo');
   await expect(page.locator('pre').first()).toContainText('spanning-tree portfast edge');
   const d = page.getByRole('dialog'), e = d.getByLabel('Entiendo lo que se cae');
-  // Otro cambia el puerto entre el simulacro y el PIN: 409, y no se aplica nada.
+  // Someone else changes the port between the dry run and the PIN: 409, and nothing is applied.
   const anotherOne = await page.evaluate(async (pin) => (await fetch('/api/v1/actions', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pin': pin }, body: JSON.stringify({ action: 'description', port: 'Gi0/9', value: 'otra mano', confirmed: true }) })).status, home.pin);
   expect(anotherOne).toBe(202);
   await expect(page.locator('.progress .box.done', { hasText: 'Descripción en Gi0/9' })).toBeVisible({ timeout: 30_000 });
@@ -336,7 +336,7 @@ test('plantilla cortada a la mitad: revisar, regresar y dar por bueno; y un puer
   await home.sent('/cut/on');
   await home.sent('/line', ' ip access-group 10 in\n');
   const cut = async () => {
-    await expect(async () => { // la foto tarda hasta un minuto en ver lo último que se escribió
+    await expect(async () => { // the snapshot takes up to a minute to see the last thing written
       await go(page, home, path);
       const anotherOne = page.getByRole('button', { name: 'Otro simulacro' });
       await expect(anotherOne.or(page.getByLabel('Descripción'))).toBeVisible({ timeout: 5000 });
@@ -359,7 +359,7 @@ test('plantilla cortada a la mitad: revisar, regresar y dar por bueno; y un puer
   };
   await cut();
   await expect(page.locator('.progress .box.attends')).toContainText('se cortó a la mitad');
-  // Nadie pone otro ahí mientras.
+  // Nobody puts another one there meanwhile.
   const another = await home.request('admin', 'GET', '/network/switch/ports/Gi0%2F4/dryRun?template=pc&description=Otra').catch((x) => String(x));
   if (another?.fingerprint) await expect(home.request('admin', 'POST', '/network/switch/ports/Gi0%2F4/plan', { template: 'pc', description: 'Otra', fingerprint: another.fingerprint, confirmed: true }, true)).rejects.toThrow(/409/);
   await page.getByRole('button', { name: 'Regresar' }).click();
@@ -381,7 +381,7 @@ test('plantilla cortada a la mitad: revisar, regresar y dar por bueno; y un puer
   if (await anotherOne.count()) await anotherOne.click();
   await page.getByLabel('Descripción').fill('PC de ensayo');
   const odd = page.locator('main').getByText('no reconozco: ip access-group 10 in').first();
-  await expect(async () => { // lo leído en vivo se comparte 2 min
+  await expect(async () => { // what is read live is shared for 2 min
     if (await odd.isVisible()) return;
     await page.getByRole('button', { name: 'Leer la de ahora' }).click({ timeout: 5000 });
     await expect(odd).toBeVisible({ timeout: 8000 });

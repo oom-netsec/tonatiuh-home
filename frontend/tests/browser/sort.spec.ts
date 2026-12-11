@@ -1,9 +1,9 @@
-// 1.20: las tablas se ordenan con clic en el encabezado (asc → desc → sin orden), por valor y no por texto, y el orden se recuerda.
+// 1.20: tables sort by clicking the header (asc → desc → unsorted), by value and not by text, and the order is remembered.
 import type { Page } from '@playwright/test';
 import { login, expect, go, test } from './base';
 
 const column = (page: Page, i: number) => page.locator('table.table tbody tr').evaluateAll((l, i) => l.map((tr) => (tr.children[i] as HTMLElement | undefined)?.innerText.trim() ?? ''), i);
-const dbm = (t: string) => Number((/-\d+/.exec(t) ?? ['NaN'])[0]); // la señal: la única cifra negativa de la celda
+const dbm = (t: string) => Number((/-\d+/.exec(t) ?? ['NaN'])[0]); // the signal: the cell's only negative figure
 
 test('Wi-Fi: la señal ordena por dBm (número), asc y desc, con aria-sort; la tercera vez quita el orden; se recuerda al volver', async ({ page, home }) => {
   await home.sim({ silence: true });
@@ -22,7 +22,7 @@ test('Wi-Fi: la señal ordena por dBm (número), asc y desc, con aria-sort; la t
   await expect(page.getByRole('columnheader', { name: /Señal/ })).toHaveAttribute('aria-sort', 'descending');
   await page.getByRole('columnheader', { name: /Señal/ }).getByRole('button').click();
   await expect(page.getByRole('columnheader', { name: /Señal/ })).not.toHaveAttribute('aria-sort');
-  await expect(page.locator('th[aria-sort]')).toHaveCount(0); // solo la columna ordenada lo lleva
+  await expect(page.locator('th[aria-sort]')).toHaveCount(0); // only the sorted column carries it
 });
 
 test('Equipos: la dirección ordena por IP (192.0.2.9 antes que 192.0.2.10), no como texto', async ({ page, home }) => {

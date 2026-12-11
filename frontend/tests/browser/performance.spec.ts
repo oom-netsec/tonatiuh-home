@@ -1,4 +1,4 @@
-// Rendimiento: corre al final, sola (proyecto «performance» en playwright.config.ts), porque mide tareas largas y con otras pruebas a la vez la máquina compartida las alarga.
+// Performance: runs last, alone (the «performance» project in playwright.config.ts), because it measures long tasks and with other tests at once the shared machine stretches them.
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, type Home } from './base';
 
@@ -27,10 +27,10 @@ test('8,000 líneas en un teléfono lento: teclear, filtrar y saltar al final si
   await page.evaluate(() => { (window as any).long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) (window as any).long.push(Math.round(e.duration)); }).observe({ type: 'longtask' }); });
   await field(page).pressSequentially('valor', { delay: 40 });
   await expect(said(page)).toContainText(/5,?000 a la izquierda/, { timeout: 20_000 });
-  await page.keyboard.press('Shift+Enter'); // al último
+  await page.keyboard.press('Shift+Enter'); // to the last one
   await expect(page.locator('.r.here .h').first()).toBeInViewport({ timeout: 20_000 });
   await page.waitForTimeout(800);
-  await expect(page.locator('.r.here')).toBeInViewport(); // y ahí se queda
+  await expect(page.locator('.r.here')).toBeInViewport(); // and it stays there
   expect(await page.locator('.r').count()).toBeLessThan(1000);
   await page.locator('.lines').evaluate((e) => e.scrollTo(0, 0));
   await expect(page.locator('.r[data-i="0"]')).toBeInViewport();

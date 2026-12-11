@@ -1,4 +1,4 @@
-// Lujo en cualquier aparato: las reglas del §9, medidas en el navegador.
+// Luxury on any device: the rules of §9, measured in the browser.
 import { login, expect, go, ROUTES, test } from './base';
 
 test('CSP estricta: ninguna vista la viola ni pide nada de fuera', async ({ page, home, complaints }) => {
@@ -9,7 +9,7 @@ test('CSP estricta: ninguna vista la viola ni pide nada de fuera', async ({ page
   await login(page, home);
   for (const r of ROUTES) { await go(page, home, r); await page.waitForTimeout(250); }
   await go(page, home, '/network');
-  await page.getByRole('button', { name: 'Acomodar' }).click(); // ELK en su trabajador
+  await page.getByRole('button', { name: 'Acomodar' }).click(); // ELK in its worker
   await expect(page.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled();
   expect(complaints).toEqual([]);
   expect(away).toEqual([]);
@@ -26,7 +26,7 @@ test('Base no pide WebGL en ninguna vista', async ({ page, home }) => {
   for (const r of ROUTES) { await go(page, home, r); expect(await page.evaluate(() => (window as any).__gl), r).toEqual([]); }
 });
 
-// Cuenta cuadros pedidos y animaciones vivas.
+// Counts requested frames and live animations.
 const count = () => {
   const w = window as any, raf = window.requestAnimationFrame.bind(window);
   w.__raf = 0;
@@ -38,9 +38,9 @@ for (const [path, prefs] of [['/', {}], ['/', { level: 'plus' }], ['/', { level:
     await home.sim({ silence: true });
     await login(page, home, 'admin', prefs);
     await go(page, home, path);
-    // la entrada y la única ola de luz terminan: se espera a que acaben (con la máquina cargada tardan más de 8.5 s)
+    // the entrance and the single light wave end: wait for them to finish (with a loaded machine they take over 8.5 s)
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), { timeout: 30_000, intervals: [500] }).toBe(0);
-    // y lo que se mueve con requestAnimationFrame (el 3D): hasta un segundo entero sin pedir un cuadro
+    // and what moves with requestAnimationFrame (the 3D): up to a whole second without requesting a frame
     await expect.poll(async () => { await page.evaluate(() => ((window as any).__raf = 0)); await page.waitForTimeout(1000); return page.evaluate(() => (window as any).__raf); }, { timeout: 30_000, intervals: [0] }).toBe(0);
     await page.evaluate(() => ((window as any).__raf = 0));
     await page.waitForTimeout(10_000);
@@ -58,7 +58,7 @@ for (const [level, allowed] of [['base', ['clipPath', 'opacity', 'transform']], 
       const looks = () => {
         for (const a of document.getAnimations()) {
           const e = a.effect as KeyframeEffect | null;
-          // El grupo de la transición de vista lleva animation:none; el resto debe cumplir.
+          // The view transition's group has animation:none; the rest must comply.
           for (const k of e?.getKeyframes() ?? []) for (const p of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite', 'transformOrigin'].includes(p)) w.__props.add(`${p}`);
         }
         sessionStorage.setItem('__props', JSON.stringify([...w.__props]));
@@ -108,7 +108,7 @@ test('la preferencia de la cuenta también quita el movimiento', async ({ page, 
 
 test('20 cuadros lentos bajan de nivel y no se vuelve a subir solo', async ({ page, home }) => {
   await page.addInitScript(() => {
-    // Cuadros fingidos: primero fluidos (sube), luego a 60 ms (baja).
+    // Faked frames: smooth first (goes up), then at 60 ms (goes down).
     (window as any).__ms = 16;
     let t = 10_000;
     window.requestAnimationFrame = (f) => setTimeout(() => f((t += (window as any).__ms)), 4) as unknown as number;
@@ -133,11 +133,11 @@ test('sin WebGL por hardware el automático no pasa de Plus', async ({ page, hom
   await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, t: string, ...a: unknown[]) { return /webgl/.test(t) ? null : (g as any).call(this, t, ...a); } as typeof g; });
   await login(page, home, 'admin', { level: '3d' });
   await go(page, home, '/');
-  await expect(page.locator('.sheet').first()).toBeVisible({ timeout: 10_000 }); // cae a la isométrica
+  await expect(page.locator('.sheet').first()).toBeVisible({ timeout: 10_000 }); // falls back to the isometric view
 });
 
 test('entrada: ≤ 1.8 s, se salta y sale una vez por sesión', async ({ page, home }) => {
-  // Se mide dentro de la página: la espera de Playwright sondea y suma.
+  // Measured inside the page: Playwright's wait polls and adds up.
   await page.addInitScript(() => { const w = window as any; new MutationObserver(() => { const e = document.querySelector('.entrance'); if (e && !w.__a) w.__a = performance.now(); if (!e && w.__a && !w.__b) w.__b = performance.now(); }).observe(document, { childList: true, subtree: true }); });
   await page.goto(home.base);
   await page.locator('.entrance').waitFor();

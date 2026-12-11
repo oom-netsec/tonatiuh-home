@@ -1,4 +1,4 @@
-// Lo que hace cada quien, de punta a punta.
+// What each role does, end to end.
 import { login, expect, go, send, ROUTES, test, uid } from './base';
 
 test('entrar: contraseña mala, luego buena; salir', async ({ page, home }) => {
@@ -26,7 +26,7 @@ test('lector: ve todo y no se le ofrece cambiar nada', async ({ page, home }) =>
   for (const r of ROUTES) {
     await go(page, home, r);
     await page.waitForTimeout(300);
-    const texts = (await page.locator('main').getByRole('button').evaluateAll((l) => l.filter((x) => !x.closest('th')).map((x) => x.textContent ?? ''))) /* ordenar una columna no cambia nada */.concat(await page.locator('main a.button').allInnerTexts()).map((x) => x.trim()).filter((x) => FORBIDDEN.test(x));
+    const texts = (await page.locator('main').getByRole('button').evaluateAll((l) => l.filter((x) => !x.closest('th')).map((x) => x.textContent ?? ''))) /* sorting a column changes nothing */.concat(await page.locator('main a.button').allInnerTexts()).map((x) => x.trim()).filter((x) => FORBIDDEN.test(x));
     expect(texts, r).toEqual([]);
   }
   await go(page, home, '/network/switch');
@@ -52,7 +52,7 @@ test('una sola conexión SSE, se corta y reanuda donde iba', async ({ page, home
   expect((await home.sim({})).listeners).toBe(1);
   await home.sim({ cut: true });
   await expect(page.getByText('Sin datos en vivo')).toBeVisible();
-  // Mientras está cortado, cambia un estado: al reanudar debe llegar.
+  // While it is cut off, a state changes: on resume it must arrive.
   await home.sim({ event: 'state', data: { device: uid(12), state: 'down', since: new Date().toISOString() } });
   await expect.poll(() => seen.length).toBe(2);
   expect(Number(seen[1])).toBeGreaterThanOrEqual(n);
@@ -117,7 +117,7 @@ test('editor: conectar, agrupar, icono y avisar al salir', async ({ page, home }
   await node(10).click();
   await page.keyboard.up('Control');
   await page.getByRole('button', { name: 'Agrupar' }).click();
-  await expect(page.locator('.svelte-flow__node-group:not([data-id="00000000-0000-4000-8000-00000000c0e5"])')).toHaveCount(2); // sin contar «Dispositivos comunes»
+  await expect(page.locator('.svelte-flow__node-group:not([data-id="00000000-0000-4000-8000-00000000c0e5"])')).toHaveCount(2); // not counting «Dispositivos comunes»
   await page.getByLabel('Título').fill('Oficina');
   await page.keyboard.press('Tab');
   await expect(page.locator('.svelte-flow__node-group').filter({ hasText: 'Oficina' })).toHaveCount(1);
@@ -145,7 +145,7 @@ test('editor: si alguien guardó antes, enseña la diferencia y deja poner lo m�
   await page.mouse.move(a.x + 10, a.y + 190, { steps: 10 });
   await page.mouse.up();
   await expect(page.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled();
-  // Otro admin guarda desde su aparato.
+  // Another admin saves from their device.
   await request.post(`${home.base}/api/v1/session`, { data: { user: 'admin', password: 'x' } });
   await page.evaluate(async (id) => {
     const d = await (await fetch('/api/v1/network/diagrams/main')).json();
@@ -206,7 +206,7 @@ test('alta guiada, edición con choque, retiro y reactivación', async ({ page, 
   await expect(page.getByText('00:00:5e:00:53:5b')).toBeVisible();
   await page.locator('.footer').getByRole('button', { name: 'Dar de alta' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cámara nueva' })).toBeVisible();
-  // Otro lo cambia mientras lo edito
+  // Someone else changes it while I edit it
   await page.getByRole('button', { name: 'Editar' }).click();
   await page.getByRole('dialog').getByLabel('Nombre', { exact: true }).fill('Cámara del patio');
   await page.evaluate(async () => { const id = location.pathname.split('/').pop(); const e = await (await fetch(`/api/v1/devices/${id}`)).json(); await fetch(`/api/v1/devices/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ revision: e.revision, changes: { name: e.name, type: e.type, notes: 'de otro' } }) }); });
@@ -340,7 +340,7 @@ test('salud en vivo: un equipo que cae vuelve a pedir los hallazgos', async ({ p
   await home.sim({ silence: true });
   await login(page, home);
   await go(page, home, '/operations');
-  await page.waitForTimeout(1200); // que ya haya pedido lo suyo y el SSE esté abierto
+  await page.waitForTimeout(1200); // so it has already requested its data and the SSE is open
   const requested = page.waitForRequest((r) => r.url().endsWith('/operations/health'));
   await home.sim({ event: 'state', data: { device: uid(12), state: 'down', since: new Date().toISOString() } });
   await requested;

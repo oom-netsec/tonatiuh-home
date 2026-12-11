@@ -93,7 +93,7 @@ export const ports = Object.entries(PORTS).map(([port, description], i) => {
 });
 /** Another switch, with port names that are not Gi…: only with `switches` in /__sim. Po1 is the link to the main one. */
 const free = (port, description, i, extra = {}) => ({ port, description, state: 'up', mbps: 100, duplex: 'full', vlan: 1, trunk: false, inBps: [2e6, 0.5e6, 7e6, 30e6][i], outBps: [1e6, 0.2e6, 3e6, 25e6][i], errors: 0, discards: 0, poe: null, neighbor: null, macs: [], changedAgoS: 86400 * (i + 1), protected: null, slow: false, ...extra });
-export const basementPorts = [free('Fa0/1', 'Lavadora', 0), free('Fa0/2', 'Bomba', 1), free('Te1/1/1', 'Respaldo', 2), free('Po1', 'Enlace al switch', 3, { trunk: true, vlan: null, mbps: 1000, neighbor: { name: 'Switch', port: 'Gi0/2', platform: 'cisco WS-C3560' }, protected: { blocks: ['off', 'bounce', 'vlan', 'description'], warning: 'Enlace con Switch' } })];
+export const basementPorts = [free('Fa0/1', 'Lavadora', 0), free('Fa0/2', 'Bomba', 1), free('Te1/1/1', 'Respaldo', 2, { state: null, mbps: null }), free('Po1', 'Enlace al switch', 3, { trunk: true, vlan: null, mbps: 1000, neighbor: { name: 'Switch', port: 'Gi0/2', platform: 'cisco WS-C3560' }, protected: { blocks: ['off', 'bounce', 'vlan', 'description'], warning: 'Enlace con Switch' } })];
 export const sw = () => ({ temperature: 48, cpu: 11, poeUsedW: 38.6, poeBudgetW: 240, uptimeS: 20304000, stpChanges: 3, unsaved: false, vlans: [1, 20], ports, read: ago(0), error: null });
 
 // 1.17: RSSI ≥ −67 good, down to −75 fair; SNR ≥ 25 good, from 15 fair. The worse one wins.

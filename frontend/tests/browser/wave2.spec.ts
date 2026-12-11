@@ -1,4 +1,4 @@
-// Piezas de la ola 2 que no dependen del contrato 1.7 (docs/propuestas/ola-2-interfaz.md).
+// Wave 2 pieces that do not depend on contract 1.7 (docs/propuestas/ola-2-interfaz.md).
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, type Home } from './base';
@@ -54,7 +54,7 @@ test('los filtros viven en la dirección: se recargan, se comparten y uno invent
 });
 
 const template = (port = 'Gi0/16', p = 'pc') => `/network/switch/template?port=${encodeURIComponent(port)}&template=${p}`;
-/** Solo se aplica lo leído en vivo. */
+/** Only what was read live is applied. */
 const reads = async (p: Page) => { await p.getByRole('button', { name: 'Leer la de ahora' }).click(); await expect(p.getByText(/Leído del switch/)).toBeVisible(); await expect(p.getByRole('button', { name: 'Leer la de ahora' })).toBeEnabled(); };
 const box = (p: Page, f = '') => p.locator(`.progress .box${f}`);
 
@@ -83,7 +83,7 @@ test('plantilla, de principio a fin: simulacro, aplicar, pegar, comprobar, prend
   await expect(page.getByRole('button', { name: 'Aplicar', exact: true })).toBeDisabled();
   await expect(page.getByText('Para aplicar, primero «Leer la de ahora»')).toBeVisible();
   await reads(page);
-  expect(sent).toEqual([]); // el simulacro no manda nada
+  expect(sent).toEqual([]); // the dry run sends nothing
   await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
   const d = page.getByRole('dialog');
   await d.getByLabel('PIN').fill('1234');
@@ -94,15 +94,15 @@ test('plantilla, de principio a fin: simulacro, aplicar, pegar, comprobar, prend
   const row = (t: string) => page.locator('tbody tr', { hasText: t });
   await expect(row('Descripción')).toContainText('quedó');
   await expect(row('Prender el puerto')).toContainText('pendiente');
-  expect(read).toBe(1); // que avance el plan no vuelve a leer el equipo
-  // Otra pantalla, de lector: lo mismo sin botones.
+  expect(read).toBe(1); // the plan advancing does not read the device again
+  // Another screen, a viewer's: the same without buttons.
   const other = await (await context.browser()!.newContext()).newPage();
   await login(other, home, 'viewer');
   await go(other, home, template());
   await expect(other.locator('tbody tr', { hasText: 'Descripción' })).toContainText('quedó');
   await expect(other.getByRole('button', { name: /Comprobar|Prender|Deshacer|Aplicar|Leer la de ahora/ })).toHaveCount(0);
   await expect(other.getByRole('button', { name: /^Copiar/ }).first()).toBeVisible();
-  // Comprobar: renglón por renglón; lo que falta vuelve a salir.
+  // Verify: line by line; what is missing shows up again.
   await home.sim({ pasted: ['negotiate', 'portfast'] });
   await page.getByRole('button', { name: 'Comprobar' }).click();
   await expect(row('No negociar troncal')).toContainText('quedó');
@@ -120,11 +120,11 @@ test('plantilla, de principio a fin: simulacro, aplicar, pegar, comprobar, prend
   await expect(d.getByRole('alert')).toContainText('Entiendo');
   await d.getByLabel('Entiendo lo que se cae').check();
   await d.getByRole('button', { name: 'Prender de todos modos' }).click();
-  await expect(box(page, '.in_progress').last()).toContainText(/Para PC en Gi0\/16/); // el mismo plan vuelve a correr
+  await expect(box(page, '.in_progress').last()).toContainText(/Para PC en Gi0\/16/); // the same plan runs again
   await expect(row('Prender el puerto')).toContainText('quedó', { timeout: 8000 });
   await page.getByRole('button', { name: 'Deshacer' }).click();
   await expect(d).toContainText('Lo que pegaste no lo toca');
-  await expect(d).toContainText('Deshacer apaga el puerto'); // Tonatiuh lo prendió
+  await expect(d).toContainText('Deshacer apaga el puerto'); // Tonatiuh turned it on
   await d.getByLabel('PIN').fill('1234');
   await d.getByRole('button', { name: 'Deshacer' }).click();
   await expect(d.getByRole('alert')).toContainText('Entiendo');
@@ -142,7 +142,7 @@ test('si algo no queda se deshace solo y se dice; si el puerto cambió, no aplic
   await expect(page.locator('tr', { hasText: 'description PC de la mesa' })).toBeVisible();
   const d = page.getByRole('dialog');
   await reads(page);
-  // Entre el simulacro y el PIN, alguien cambió el puerto.
+  // Between the dry run and the PIN, someone changed the port.
   await home.sim({ port: { port: 'Gi0/16', description: 'otra cosa' } });
   await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await d.getByLabel('PIN').fill('1234');
@@ -157,7 +157,7 @@ test('si algo no queda se deshace solo y se dice; si el puerto cambió, no aplic
   await d.getByRole('button', { name: 'Aplicar' }).click();
   await expect(box(page, '.undone')).toContainText('se regresó todo', { timeout: 8000 });
   await page.waitForTimeout(7000);
-  await expect(box(page, '.undone')).toBeVisible(); // se queda hasta cerrarla
+  await expect(box(page, '.undone')).toBeVisible(); // stays until it is closed
 });
 
 test('lo que puede cortar la energía va con aviso fuerte y pide «Entiendo»; en un puerto prohibido no hay simulacro', async ({ page, home }) => {
@@ -212,7 +212,7 @@ test('el mismo plan vuelve a correr: cada corrida cuenta desde su inicio; lo vie
   await expect(box(page, '.in_progress')).toContainText(/Para PC en Gi0\/9.*Aplicando · Van 2\d s de unos 60.*La mandó otra/);
   await home.sim({ event: 'plan', data: { ...p, step: null, phase: 'done', detail: 'falta prender', end: t(0) } });
   await expect(box(page, '.done')).toContainText('falta prender');
-  await home.sim({ event: 'plan', data: p }); // repetido
+  await home.sim({ event: 'plan', data: p }); // repeated
   await page.waitForTimeout(400);
   await expect(box(page, '.in_progress')).toHaveCount(0);
   const q = { ...p, start: t(1), step: 'turningOn', line: 'on' };
@@ -233,7 +233,7 @@ test('los 409 del núcleo se dicen y se vuelve a leer lo que se ofrece; un regre
   await login(page, home);
   await go(page, home, template());
   const d = page.getByRole('dialog');
-  // Lo comprobado caducó: al rechazarlo, el botón pasa a «de todos modos».
+  // What was verified expired: on rejection, the button turns into «de todos modos».
   failure = ['check_missing', 'Falta comprobar lo que se pega, o prender de todos modos'];
   await page.getByRole('button', { name: 'Prender el puerto' }).click();
   plan = { ...plan, can: ['check', 'undo'], cannot: [{ what: 'on', reason: failure[1], texts: { reason: { key: 'error.plan.missing_check', data: {} } } }] };
@@ -243,7 +243,7 @@ test('los 409 del núcleo se dicen y se vuelve a leer lo que se ofrece; un regre
   expect(body.anyway).toBe(false);
   await d.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.getByRole('button', { name: 'Prender de todos modos' })).toBeEnabled();
-  // Deshacer mueve la energía: «Entiendo»; y si cambió lo de detrás, lo dice y deja de ofrecerse.
+  // Undo moves power: «Entiendo»; and if what is behind changed, it says so and stops being offered.
   failure = ['change', 'El puerto cambió después'];
   await page.getByRole('button', { name: 'Deshacer' }).click();
   await expect(d).toContainText('cambia la energía del puerto');
@@ -256,11 +256,11 @@ test('los 409 del núcleo se dicen y se vuelve a leer lo que se ofrece; un regre
   await d.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.getByRole('button', { name: 'Deshacer' })).toBeDisabled();
   await expect(page.getByText('El puerto cambió después')).toBeVisible();
-  // Comprobar con otra cosa corriendo.
+  // Verify with something else running.
   failure = ['busy', 'Hay otra acción en curso'];
   await page.getByRole('button', { name: 'Comprobar' }).click();
   await expect(page.locator('.notices .warning')).toContainText('Hay otra acción en curso');
-  // No se pudo regresar: se ofrece otra vez.
+  // It could not be reverted: it is offered again.
   plan = { ...plan, phase: 'failed', detail: 'mira el puerto', can: ['undo'], cannot: [] };
   await go(page, home, template());
   await expect(page.getByText('mira el puerto')).toBeVisible();
@@ -278,7 +278,7 @@ test('una fase del plan que esta versión no conoce pide atención, no dice «li
   await home.sim({ event: 'plan', data: plan });
   await expect(box(page, '.attends')).toContainText('se cortó a la mitad');
   await page.waitForTimeout(7000);
-  await expect(box(page, '.attends')).toBeVisible(); // se queda hasta cerrarla
+  await expect(box(page, '.attends')).toBeVisible(); // stays until it is closed
 });
 
 test('se cortó a la mitad: pide revisarlo, no deja poner otro, y se regresa (con «Entiendo») o se da por bueno', async ({ page, home, context }) => {
@@ -294,7 +294,7 @@ test('se cortó a la mitad: pide revisarlo, no deja poner otro, y se regresa (co
     await d.getByLabel('PIN').fill('1234');
     await d.getByRole('button', { name: 'Aplicar' }).click();
     await expect(d).toHaveCount(0);
-    await page.waitForTimeout(2600); // ya escribió la descripción
+    await page.waitForTimeout(2600); // it has already written the description
     await home.sim({ cut_plan: true });
     await expect(page.locator('.phase')).toContainText('se cortó a la mitad: revisa el puerto');
   };
@@ -304,7 +304,7 @@ test('se cortó a la mitad: pide revisarlo, no deja poner otro, y se regresa (co
   await expect(page.locator('.phase')).toHaveAttribute('role', 'status');
   await expect(page.locator('tr', { hasText: 'Descripción' })).toContainText('no se sabe');
   for (const n of ['Otro simulacro', 'Comprobar', 'Deshacer', /^Prender/]) await expect(page.getByRole('button', { name: n })).toHaveCount(0);
-  // Un lector lo ve sin poder resolverlo.
+  // A viewer sees it without being able to resolve it.
   const other = await (await context.browser()!.newContext()).newPage();
   await login(other, home, 'viewer', { language: 'en' });
   await go(other, home, template());
@@ -319,7 +319,7 @@ test('se cortó a la mitad: pide revisarlo, no deja poner otro, y se regresa (co
   await d.getByLabel('Entiendo lo que se cae').check();
   await d.getByRole('button', { name: 'Regresar' }).click();
   await expect(box(page, '.undone')).toContainText('se regresó todo', { timeout: 9000 });
-  // Otra vez, y ahora se da por bueno: con su PIN, sin tocar el switch, y deja poner otro.
+  // Again, and now it is accepted: with its PIN, without touching the switch, and it allows setting another.
   await expect(page.getByRole('heading', { name: 'Simulacro' })).toBeVisible();
   await applies('mesa dos');
   const far = await context.newPage();
@@ -476,7 +476,7 @@ test('línea de tiempo: por día, renglones, candidatos, intervalo, lo que no se
   await go(page, home, '/operations/changes');
   const li = (t: string) => page.locator('li', { hasText: t }).first();
   await expect(li('Reiniciar enlace en Gi0/9')).toContainText('admin, desde 192.0.2.60');
-  await expect(page.getByText('Se renombró un equipo')).toHaveCount(0); // inventario y efectos, apagados
+  await expect(page.getByText('Se renombró un equipo')).toHaveCount(0); // inventory and effects, turned off
   await li('Para PC en Gi0/13').locator('summary').click();
   await expect(li('Para PC en Gi0/13').locator('.r.change')).toContainText('description mesa');
   await expect(li('Para PC en Gi0/13').locator('.r.add')).toContainText('bpduguard');
@@ -510,7 +510,7 @@ test('línea de tiempo: los filtros van al servidor y a la dirección; lo nuevo 
   await expect(page.locator('summary').first()).toBeVisible();
   await page.getByLabel('Texto').pressSequentially('guardó', { delay: 30 });
   await expect(page.locator('time')).toHaveCount(1);
-  expect(requested.filter((p) => p.get('q')?.startsWith('gu')).length).toBe(1); // se espera a que se termine de escribir
+  expect(requested.filter((p) => p.get('q')?.startsWith('gu')).length).toBe(1); // it waits until typing is finished
   const before = requested.length;
   await home.sim({ event: 'inventory', data: { object: 'line', id: 'line', revision: 1 } });
   const fresh = page.getByRole('button', { name: 'Hay cambios nuevos: ver' });

@@ -1,4 +1,4 @@
-// Reglas de movimiento sobre el CSS fuente: solo transform y opacity se animan; nada de desenfoques; nada en línea ni de fuera.
+// Motion rules over the source CSS: only transform and opacity animate; no blurs; nothing inline or external.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 

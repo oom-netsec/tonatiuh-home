@@ -1,4 +1,4 @@
-// 1.19: la velocidad de un cliente Wi-Fi llega con decimales; con un decimal si es menor que 10, sin decimales desde 10.
+// 1.19: a Wi-Fi client's speed comes with decimals; with one decimal if below 10, with no decimals from 10 up.
 import { describe, expect, it } from 'vitest';
 import { speed } from '../../src/lib/format';
 

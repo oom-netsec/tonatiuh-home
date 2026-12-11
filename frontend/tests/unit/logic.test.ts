@@ -46,8 +46,8 @@ describe('editor', () => {
   it('enlaces: los del otro se enseñan en el choque y juntar no los pisa (auditoría F8)', () => {
     const l = (id: string, type: E['Link']['type'] = 'cable'): E['Link'] => ({ id, a: { device: 'a', port: null }, b: { device: 'b', port: null }, type, origin: 'manual', mbps: null });
     const base = { ...b(n('a', 0), n('b', 0)), links: [l('1'), l('2')] };
-    const mine = { ...base, nodes: [n('a', 4), n('b', 0)], links: [l('1', 'wifi'), l('2')] }; // muevo un nodo y cambio el enlace 1
-    const own = { ...base, links: [l('2', 'logical'), l('3')] }; // quitó el 1, cambió el 2 y puso el 3
+    const mine = { ...base, nodes: [n('a', 4), n('b', 0)], links: [l('1', 'wifi'), l('2')] }; // I move a node and change link 1
+    const own = { ...base, links: [l('2', 'logical'), l('3')] }; // they removed 1, changed 2 and added 3
     const c = compare(base, mine, own).filter((x) => x.type === 'link');
     expect(c.map((x) => [x.id, x.collides])).toEqual([['1', true], ['2', false], ['3', false]]);
     expect(join(base, mine, own).links).toEqual([l('2', 'logical'), l('3'), l('1', 'wifi')]);
@@ -64,10 +64,10 @@ describe('editor', () => {
     const r = grid(g);
     expect(r.positions.map((p) => p.device)).toEqual(['a', 'b', 'c', 'd']);
     const cols = new Set(r.positions.map((p) => p.x)).size;
-    expect(cols).toBe(2); // en 700, con sus márgenes de 34 y huecos de 24, caben 2 de 200
+    expect(cols).toBe(2); // at 700, with its 34 margins and 24 gaps, 2 of 200 fit
     for (const p of r.positions) { expect(p.x).toBeGreaterThanOrEqual(g.x); expect(p.x + 200).toBeLessThanOrEqual(g.x + g.width); expect(p.y + 60).toBeLessThanOrEqual(g.y + r.height); expect(p.y).toBeGreaterThan(g.y); }
-    expect(grid({ ...g, devices: [] }).height).toBeGreaterThan(0); // vacío también se ve
-    expect(grid({ ...g, width: 100, devices: ['a', 'b'] }).positions.map((p) => p.x)).toEqual([g.x + 34, g.x + 34]); // al menos una columna
+    expect(grid({ ...g, devices: [] }).height).toBeGreaterThan(0); // empty is visible too
+    expect(grid({ ...g, width: 100, devices: ['a', 'b'] }).positions.map((p) => p.x)).toEqual([g.x + 34, g.x + 34]); // at least one column
   });
   it('uuid v7 válido y ordenado por tiempo', () => { expect(uuid7()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/); expect(uuid7(1000) < uuid7(2000)).toBe(true); });
 });
@@ -76,7 +76,7 @@ describe('home', () => {
   it('cada piso queda más arriba que el anterior y todo cae dentro de la caja', () => {
     expect(upload('p1')).toBeLessThan(upload('pb'));
     for (const p of ['pb', 'p1']) for (const [x, y] of [[0, 0], [800, 0], [800, 1000], [0, 1000]] as const) { const [a, c] = fraction(p, x, y, 0); expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(1); expect(c).toBeGreaterThan(0); expect(c).toBeLessThan(1); }
-    expect(readFileSync('src/lib/home/IsoHome.svelte', 'utf8')).toMatch(/style:--ratio=\{BOX\.width \/ BOX\.height\}/); // la razón sale de la casa, no de un número fijo
+    expect(readFileSync('src/lib/home/IsoHome.svelte', 'utf8')).toMatch(/style:--ratio=\{BOX\.width \/ BOX\.height\}/); // the ratio comes from the house, not from a fixed number
   });
   it('las partículas solo animan transform y opacity, con tiempos crecientes', () => {
     const k = frames(path({ floor: 'pb', x: 0, y: 0 }, { floor: 'p1', x: 300, y: 900 }, 'cable'), 800, 900);

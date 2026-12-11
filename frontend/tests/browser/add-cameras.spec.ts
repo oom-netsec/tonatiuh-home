@@ -1,4 +1,4 @@
-// Alta de cámaras ONVIF y RTSP: descubrir, probar y dar de alta. La contraseña de la prueba no se guarda ni se muestra de vuelta.
+// Adding ONVIF and RTSP cameras: discover, test and add. The test's password is neither stored nor shown back.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, uid } from './base';
@@ -15,7 +15,7 @@ test('ONVIF: se descubre, se prueba (la contraseña no vuelve), se elige perfil 
   await login(page, home);
   await go(page, home, '/devices/new');
   const network = page.getByRole('region', { name: 'Cámaras en la red' });
-  // Lo último que se descubrió: una nueva y una que ya es equipo.
+  // The latest discovered: a new one and one that is already a device.
   await expect(network.locator('li')).toHaveCount(2);
   await expect(network.locator('li', { hasText: 'Cámara Entrada' }).getByRole('link', { name: 'Ya está en el inventario' })).toHaveAttribute('href', `/devices/${uid(14)}`);
   await network.getByRole('button', { name: 'Buscar cámaras' }).click();
@@ -36,7 +36,7 @@ test('ONVIF: se descubre, se prueba (la contraseña no vuelve), se elige perfil 
   await test.getByLabel('Contraseña').fill('bad');
   await test.getByRole('button', { name: 'Probar' }).click();
   await expect(test.getByRole('status')).toContainText('La cámara no aceptó el usuario o la contraseña');
-  await expect(test.getByLabel('Contraseña')).toHaveValue(''); // no se queda
+  await expect(test.getByLabel('Contraseña')).toHaveValue(''); // it does not stay
   await test.getByLabel('Contraseña').fill('secreta-1');
   await test.getByRole('button', { name: 'Probar' }).click();
   await expect(test.getByRole('status')).toContainText('Hay video');
@@ -46,7 +46,7 @@ test('ONVIF: se descubre, se prueba (la contraseña no vuelve), se elige perfil 
   expect(await page.content()).not.toContain('secreta-1');
   expect(bodies.filter((c) => c.a === '/cameras/test').at(-1)).toMatchObject({ ip: '192.0.2.40', type: 'onvif', port: 80, user: 'admin', password: 'secreta-1' });
   const profiles = test.getByRole('radiogroup', { name: 'Perfil' });
-  await expect(profiles.getByRole('radio', { name: /Secundario, 640 × 360, H264/ })).toBeChecked(); // el que usaría: el de menor resolución
+  await expect(profiles.getByRole('radio', { name: /Secundario, 640 × 360, H264/ })).toBeChecked(); // the one it would use: the lowest resolution
   await profiles.getByRole('radio', { name: /Principal/ }).check();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Seguir', exact: true }).click();
   await expect(page.locator('.checks')).toContainText('Cámara ONVIF');
@@ -82,8 +82,8 @@ test('RTSP a mano: la ruta empieza con /, la IP debe ser de la casa, y sin puert
   await test.getByLabel('Contraseña').fill('x');
   await test.getByRole('button', { name: 'Probar' }).click();
   await expect(test.getByRole('status')).toContainText('Hay video');
-  await expect(test.getByRole('radiogroup')).toHaveCount(0); // RTSP no tiene perfiles
-  await expect(test).toContainText('pidió usuario y contraseña sin cifrar'); // basica: el simulador la pide en RTSP
+  await expect(test.getByRole('radiogroup')).toHaveCount(0); // RTSP has no profiles
+  await expect(test).toContainText('pidió usuario y contraseña sin cifrar'); // basic: the simulator asks for it on RTSP
   expect(bodies.filter((c) => c.a === '/cameras/test').at(-1)).toMatchObject({ ip: '192.0.2.77', type: 'rtsp', path: '/stream1', port: null });
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Seguir', exact: true }).click();
   await page.getByRole('button', { name: 'Dar de alta' }).click();

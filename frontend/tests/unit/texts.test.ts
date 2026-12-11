@@ -1,4 +1,4 @@
-// Lo que el servidor real manda, leído por una persona. Salió del ensayo contra los servicios de verdad.
+// What the real server sends, as a person reads it. It came out of the rehearsal against the real services.
 import { describe, expect, it } from 'vitest';
 import { changes, auditEntryChanges } from '../../src/lib/changes';
 import { ICONS } from '../../src/lib/components/icons';
@@ -39,7 +39,7 @@ describe('métricas', () => {
   it('cada clave del servidor tiene nombre', () => {
     const n = (k: string) => metric(k, (id) => (id === 'abc-1' ? 'PC' : undefined));
     expect(['sw.Gi0/4.poe_used_w', 'ap.Norte.2.4.channel_utilization', 'ap.Norte.clients', 'pc.abc-1.cpu', 'eq.abc-2.loss', 'net.loss'].map(n)).toEqual(['PoE de Gi0/4', 'Uso del canal en Norte, 2.4 GHz', 'Clientes en Norte', 'Procesador de PC', 'Pérdida de un equipo retirado', 'Pérdida de internet']);
-    expect(['net.gateway.latency', 'net.gateway.loss'].map(n)).toEqual(['Router: latencia', 'Router: pérdida']); // 0.2: la puerta de enlace, sin equipos que vigilar
+    expect(['net.gateway.latency', 'net.gateway.loss'].map(n)).toEqual(['Router: latencia', 'Router: pérdida']); // 0.2: the gateway, with no devices to watch
   });
 });
 

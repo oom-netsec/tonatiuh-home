@@ -1,8 +1,8 @@
-// Producto 0.2: «Pared» con el plano de cada casa. Fondo por piso, importar, arrastrar equipos y el estado vacío.
+// Product 0.2: «Pared» with each house's floor plan. Background per floor, import, dragging devices and the empty state.
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, uid } from './base';
 
-// Un PNG de 2×1 píxeles, sin metadatos.
+// A 2×1 pixel PNG, without metadata.
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000002000000010806000000f4227f8a0000000e49444154789c63f8cfc00042ff010ff903fd851199760000000049454e44ae426082', 'hex');
 const upload = (page: Page, name: string, mimeType: string, buffer: Buffer) => page.locator('input[type=file][accept*="image/png"]').setInputFiles({ name: name, mimeType, buffer });
 const brand = (page: Page, name: string) => page.getByRole('button', { name: `Mover ${name}` });
@@ -24,7 +24,7 @@ test('fondo: un PNG se sube y se pinta debajo de los cuartos; lo grande o de otr
   const img = page.locator('.editor svg image.depth');
   await expect(img).toHaveAttribute('href', /\/api\/v1\/home\/floors\/pb\/background\?v=/);
   expect(await page.evaluate(async (u) => (await fetch(u)).headers.get('content-type'), (await img.getAttribute('href'))!)).toBe('image/png');
-  // Debajo de los cuartos: va antes en el dibujo.
+  // Below the rooms: it comes first in the drawing.
   expect(await page.locator('.editor svg').evaluate((s) => [...s.children].findIndex((x) => x.matches('image.depth')) < [...s.children].findIndex((x) => x.matches('polygon.room')))).toBe(true);
   await page.getByRole('button', { name: 'Quitar fondo' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Quitar fondo' }).click();
@@ -54,7 +54,7 @@ test('arrastrar: el equipo se mueve con el ratón y se guarda al soltar; con el 
   const [x2, y2] = await center(page, 'Módem');
   expect(Math.abs(x2 - x - 60)).toBeLessThan(8);
   expect(Math.abs(y2 - y - 40)).toBeLessThan(8);
-  // Teclado: ← acerca a la calle (más a lo largo); varias teclas, un solo guardado.
+  // Keyboard: ← moves closer to the street (further along); several keys, a single save.
   let set = 0;
   page.on('request', (r) => { if (r.method() === 'PUT' && r.url().endsWith(`/devices/${uid(1)}/location`)) set++; });
   await brand(page, 'Módem').focus();
@@ -135,7 +135,7 @@ test('desde cero: crear el primer piso con sus medidas, editarlo y quitarlo; el 
   const img = page.locator('.editor svg image.depth');
   await expect(img).toHaveAttribute('width', '1200');
   await expect(img).toHaveAttribute('height', '800');
-  // Otro piso, más chico: su fondo, a su medida y no a la del terreno.
+  // Another floor, smaller: its background, at its size and not the lot's.
   await page.getByRole('button', { name: 'Nuevo piso' }).click();
   await d.getByLabel('Nombre del piso').fill('Azotea');
   await d.getByLabel('Ancho (cm)').fill('400');
@@ -144,7 +144,7 @@ test('desde cero: crear el primer piso con sus medidas, editarlo y quitarlo; el 
   await expect(page.getByRole('group', { name: 'Piso' }).getByRole('button', { name: 'Azotea' })).toHaveAttribute('aria-pressed', 'true');
   await upload(page, 'azotea.png', 'image/png', PNG);
   await expect(img).toHaveAttribute('width', '600');
-  await expect(img).toHaveAttribute('x', '600'); // pegado al fondo del terreno: la calle queda a la izquierda
+  await expect(img).toHaveAttribute('x', '600'); // against the back of the lot: the street is on the left
   await page.getByRole('button', { name: 'Editar piso' }).click();
   await d.getByLabel('Nombre del piso').fill('Terraza');
   await d.getByRole('button', { name: 'Guardar piso' }).click();

@@ -1,4 +1,4 @@
-// Producto 0.2: «Agregar aparato» (solo lectura). Campos por tipo, secretos que nunca vuelven, probar y guardar.
+// Product 0.2: «Agregar aparato» (read-only). Fields per type, secrets that never come back, test and save.
 import { login, expect, go, test } from './base';
 
 test('agregar: se elige el tipo, se llenan sus campos y secretos, se prueba y se guarda', async ({ page, home }) => {
@@ -27,12 +27,12 @@ test('agregar: se elige el tipo, se llenan sus campos y secretos, se prueba y se
   await expect(page).toHaveURL(/\/settings\/sources$/);
   const row = page.locator('.devices li', { hasText: 'cisco-ewc' });
   await expect(row).toBeVisible();
-  // El secreto nunca vuelve: solo «Puesto».
+  // The secret never comes back: only «Puesto».
   await row.getByRole('link', { name: 'Configurar cisco-ewc' }).click();
   await expect(page.getByRole('heading', { name: 'Configurar aparato', level: 1 })).toBeVisible();
   await expect(page.getByLabel(/URL de RESTCONF/)).toHaveValue('https://192.0.2.2/restconf/data/');
   await expect(page.locator('.secret', { hasText: 'Contraseña del controlador' })).toContainText('Puesto');
-  await expect(page.locator('input[type=password]')).toHaveCount(1); // el usuario del controlador, que no se puso
+  await expect(page.locator('input[type=password]')).toHaveCount(1); // the controller user, which was not set
   expect(await page.content()).not.toContain('rehearsal');
 });
 
@@ -58,7 +58,7 @@ test('editar: un secreto puesto se cambia; quitar uno obligatorio no deja guarda
   await page.getByLabel(/Clave de autenticación SNMPv3/).fill('key-new');
   await page.locator('.secret', { hasText: 'Clave de privacidad SNMPv3' }).getByRole('button', { name: 'Quitar' }).click();
   await expect(page.locator('.secret', { hasText: 'Clave de privacidad SNMPv3' })).toContainText('Se quitará al guardar');
-  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled(); // sin un secreto obligatorio, el bloque queda a medias
+  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled(); // without a required secret, the block stays half done
   await page.locator('.secret', { hasText: 'Clave de privacidad SNMPv3' }).getByRole('button', { name: 'Deshacer' }).click();
   const saves = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/connectors/cisco-ios/block'));
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
@@ -112,7 +112,7 @@ test('otro destino: al cambiar adónde se conecta, las contraseñas guardadas no
   await test.click();
   expect((await asks).postDataJSON()).toEqual({ fields: { 'switch.host': '192.0.2.13' }, secrets: { SW_USER: 'viewer', SW_AUTH: 'key-a', SW_PRIV: 'p-key' } });
   await expect(page.getByText(/Leyó bien, en/)).toBeVisible();
-  // De regreso al destino guardado, las guardadas valen otra vez.
+  // Back at the saved destination, the saved ones count again.
   await ip.fill('192.0.2.12');
   await expect(page.getByText(/Cambió adónde se conecta/)).toHaveCount(0);
 });

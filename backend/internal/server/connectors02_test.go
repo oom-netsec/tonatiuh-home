@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 
 	"tonatiuh/backend/internal/collector"
 	"tonatiuh/backend/internal/connector"
+	"tonatiuh/backend/internal/reading"
 	"tonatiuh/backend/internal/signing"
 )
 
@@ -220,6 +222,30 @@ func TestTestConnector(t *testing.T) {
 	}
 }
 
+// Verification 0.4 (VC4): testing a router or controller over plain http says so, whether it worked or not; https and other
+// connectors don't.
+func TestTestOverHTTPSaysClearText(t *testing.T) {
+	b := newBench(t)
+	msg := "OpenWrt didn't accept the user or password (rpcd login): refused"
+	for body, want := range map[string]bool{"http://192.0.2.1": true, "https://192.0.2.1": false} {
+		b.re.connectorTest = collector.Test{Error: &msg, Read: []collector.Read{}}
+		var p struct{ Unknowns []string }
+		fields := map[string]any{"openwrt.url": body}
+		if !want {
+			fields["openwrt.fingerprint"] = strings.Repeat("ab", 32)
+		}
+		b.good(req{method: "POST", rpath: prefix + "/connectors/openwrt/test", role: "admin", body: map[string]any{"fields": fields, "secrets": map[string]any{"OPENWRT_USER": "u", "OPENWRT_PASSWORD": "p"}}}, &p)
+		if slices.Contains(p.Unknowns, "http_clear_text") != want {
+			t.Errorf("%s: %v", body, p.Unknowns)
+		}
+	}
+	var p struct{ Unknowns []string }
+	b.good(req{method: "POST", rpath: prefix + "/connectors/tplink/test", role: "admin", body: map[string]any{"fields": map[string]any{"tplink.url": "http://192.0.2.7"}, "secrets": map[string]any{"TPLINK_PASSWORD": "c"}}}, &p)
+	if len(p.Unknowns) != 0 {
+		t.Error("only the router and controller connectors", p.Unknowns)
+	}
+}
+
 // Audit 0.2 #1: saved secrets only go to the saved destination. With another destination, the required ones go in the body (otherwise
 // 400 without opening anything) and the optional ones that don't come aren't used.
 func TestTestNotSendsSecretsToOtherDestination(t *testing.T) {
@@ -315,5 +341,101 @@ func TestConnectorsCapsErrorToViewer(t *testing.T) {
 	w := b.ask(req{method: "GET", rpath: prefix + "/settings/connectors", role: "viewer"})
 	if w.Code != 200 || strings.Contains(w.Body.String(), "192.0.2.8") || strings.Contains(w.Body.String(), "usuario-raro") {
 		t.Fatalf("%d %.2000s", w.Code, w.Body)
+	}
+}
+
+// Verification 0.4 (VK3, VK8): a switch row's secrets follow the row. Removing the block or the row deletes them; the same key with
+// another host doesn't use them; untouched rows keep theirs on save and on Test.
+func TestItemSecretsFollowTheirRow(t *testing.T) {
+	b := newBench(t)
+	b.re.legacy = map[string]map[string]any{}
+	dev := func(rows ...[2]string) map[string]any {
+		l := []any{}
+		for _, r := range rows {
+			l = append(l, map[string]any{"key": r[0], "host": r[1]})
+		}
+		return map[string]any{"snmp.devices": l}
+	}
+	v3 := func(k string) map[string]any {
+		return map[string]any{"SNMP_" + k + "_USER": "u", "SNMP_" + k + "_AUTH": "authentication", "SNMP_" + k + "_PRIV": "privacidad"}
+	}
+	both := v3("A")
+	maps.Copy(both, v3("B"))
+	put := func(fields map[string]any, sec map[string]any) map[string]*string {
+		t.Helper()
+		b.re.secrets = nil
+		b.good(req{method: "PUT", rpath: prefix + "/connectors/snmp/block", role: "admin", body: map[string]any{"fields": fields, "secrets": sec}}, nil)
+		if len(b.re.secrets) == 0 {
+			return nil
+		}
+		return b.re.secrets[0]
+	}
+	put(dev([2]string{"a", "192.0.2.1"}, [2]string{"b", "192.0.2.2"}), both)
+	// b gone, a untouched: b's go, a's stay
+	if s := put(dev([2]string{"a", "192.0.2.1"}), map[string]any{}); s == nil || s["SNMP_B_USER"] != nil || len(s) != 4 || slices.ContainsFunc(slices.Collect(maps.Keys(s)), func(n string) bool { return strings.HasPrefix(n, "SNMP_A_") }) {
+		t.Fatal(s)
+	}
+	// a now elsewhere, its secrets not typed: they go
+	if s := put(dev([2]string{"a", "192.0.2.9"}), map[string]any{}); s == nil || s["SNMP_A_USER"] != nil {
+		t.Fatal(s)
+	}
+	put(dev([2]string{"a", "192.0.2.9"}, [2]string{"b", "192.0.2.2"}), both)
+	// Test: b untouched lends its saved ones; c new must bring its own
+	b.re.connectorTest = collector.Test{OK: true, Read: []collector.Read{}}
+	if w := b.ask(req{method: "POST", rpath: prefix + "/connectors/snmp/test", role: "admin", body: map[string]any{"fields": dev([2]string{"a", "192.0.2.9"}, [2]string{"b", "192.0.2.2"}, [2]string{"c", "192.0.2.3"})}}); w.Code != 400 || !strings.Contains(w.Body.String(), "SNMP_C_USER") {
+		t.Fatal(w.Code, w.Body)
+	}
+	b.re.tested = nil
+	b.good(req{method: "POST", rpath: prefix + "/connectors/snmp/test", role: "admin", body: map[string]any{"fields": dev([2]string{"a", "192.0.2.9"}, [2]string{"b", "192.0.2.7"}), "secrets": v3("B")}}, nil)
+	sent, _ := b.re.tested[0]["secrets"].(map[string]*string)
+	if _, nulled := sent["SNMP_A_USER"]; nulled || sent["SNMP_B_USER"] == nil {
+		t.Fatal("a untouched keeps its saved ones; b changed brings its own", sent)
+	}
+	// removing the block deletes every row's
+	b.re.secrets = nil
+	if w := b.ask(req{method: "DELETE", rpath: prefix + "/connectors/snmp/block", role: "admin"}); w.Code != 204 || len(b.re.secrets) != 1 || len(b.re.secrets[0]) != 8 || b.re.secrets[0]["SNMP_A_USER"] != nil {
+		t.Fatal(w.Code, b.re.secrets)
+	}
+}
+
+// Verification 0.4 (VK4, VC5, VK5, VK6): a key another connector's list already has is refused at save; the form gets the reserved
+// keys from the API; removing a router connector drops its last reading from /network/controllers.
+func TestKeysAcrossConnectorsAndRemoval(t *testing.T) {
+	b := newBench(t)
+	b.re.legacy = map[string]map[string]any{}
+	b.good(req{method: "PUT", rpath: prefix + "/connectors/cisco-ios/block", role: "admin", body: map[string]any{"fields": map[string]any{"switch.host": "192.0.2.1",
+		"switches": []any{map[string]any{"key": "garage", "host": "192.0.2.3"}}}}}, nil)
+	w := b.ask(req{method: "PUT", rpath: prefix + "/connectors/snmp/block", role: "admin", body: map[string]any{"fields": map[string]any{"snmp.devices": []any{map[string]any{"key": "garage", "host": "192.0.2.4"}}}}})
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "error.connector.key_used") {
+		t.Fatal(w.Code, w.Body)
+	}
+	var types []struct {
+		Id     string
+		Fields []struct {
+			Items *struct {
+				Fields []struct {
+					Name     string
+					Reserved []string
+				}
+			}
+		}
+	}
+	b.good(req{method: "GET", rpath: prefix + "/connectors/types", role: "admin"}, &types)
+	for _, x := range types {
+		if x.Id == "snmp" && !slices.Equal(x.Fields[0].Items.Fields[0].Reserved, connector.ReservedKeys()) {
+			t.Fatalf("%+v", x.Fields[0].Items.Fields[0])
+		}
+	}
+	d := reading.NewNetworkData()
+	j, _ := json.Marshal(d)
+	b.good(req{method: "PUT", rpath: prefix + "/connectors/openwrt/block", role: "admin", body: map[string]any{"fields": map[string]any{"openwrt.url": "http://192.0.2.1"}, "secrets": map[string]any{"OPENWRT_USER": "u", "OPENWRT_PASSWORD": "p"}}}, nil)
+	if _, err := b.v.Receive(ctx, reading.Batch{Source: "openwrt", When: b.now(), EveryS: 60, Data: j}); err != nil {
+		t.Fatal(err)
+	}
+	if w := b.ask(req{method: "DELETE", rpath: prefix + "/connectors/openwrt/block", role: "admin"}); w.Code != 204 {
+		t.Fatal(w.Code)
+	}
+	if _, there := b.v.Snapshot().Controllers["openwrt"]; there {
+		t.Fatal("a removed connector's last reading is still shown")
 	}
 }

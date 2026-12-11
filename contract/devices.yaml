@@ -30,7 +30,7 @@ devices:
     steps:
     - "Create an SNMPv3 user with authPriv and a read-only view"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   cisco_small_business:
     brand: "Cisco"
     family: "Small Business and CBS switches"
@@ -49,7 +49,7 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv)"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   cisco_ewc:
     brand: "Cisco"
     family: "Catalyst 9800 embedded wireless controller (EWC)"
@@ -65,7 +65,7 @@ devices:
     - "Create a read-only user (privilege 1) for RESTCONF"
     - "Give privilege 1 the read rules (NACM): request platform software yang-management nacm populate-read-rules privilege 1"
     - "Copy the controller's certificate fingerprint"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   tplink_archer:
     brand: "TP-Link"
     family: "Archer routers"
@@ -79,7 +79,7 @@ devices:
     - "It has no read-only user: the admin password is used, and only to read"
     steps:
     - "Have the router's web password at hand"
-    - "In “Add device”, fill in its address and the admin password, then press “Test”"
+    - "In “Add device”, fill in its address and the admin password, then press “Test connection”"
   tplink_jetstream:
     brand: "TP-Link"
     family: "JetStream and Omada switches (standalone)"
@@ -100,7 +100,7 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv); on T1500G to T2600G its privacy is DES"
     - "In Tonatiuh, set that switch's privacy to des only if the switch offers no AES"
     - "Allow it only from Tonatiuh's address"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   tplink_omada:
     brand: "TP-Link"
     family: "Omada controller (software, OC hardware controller or gateway)"
@@ -117,7 +117,7 @@ devices:
     steps:
     - "In the controller, create an OpenAPI application with client credentials and the Viewer role"
     - "Copy its Client ID, Client Secret and the controller ID: the secret is shown only once"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   tplink_easy_smart:
     brand: "TP-Link"
     family: "Easy Smart switches"
@@ -189,7 +189,7 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv)"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   netgear_router:
     brand: "Netgear"
     family: "Nighthawk and Orbi routers"
@@ -206,7 +206,7 @@ devices:
     steps:
     - "Have the router's admin password at hand"
     - "If the router has https (port 5555 on many models), use it and pin its fingerprint: over http the password travels unencrypted"
-    - "In “Add device”, fill in its address and the admin password, then press “Test”"
+    - "In “Add device”, fill in its address and the admin password, then press “Test connection”"
   mikrotik:
     brand: "MikroTik"
     family: "RouterOS 7 (routers, CHR and CRS in router mode)"
@@ -224,7 +224,7 @@ devices:
     steps:
     - "Create a group with only read, api and rest-api (without api, REST answers nothing), and a user in it"
     - "Turn on the www-ssl service (https) and pin its fingerprint: over www (http) the password travels unencrypted"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   ubiquiti_switch:
     brand: "Ubiquiti"
     family: "EdgeSwitch and standalone switches (SNMP)"
@@ -244,7 +244,7 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv)"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   ubiquiti_unifi:
     brand: "Ubiquiti"
     family: "UniFi Network (application or console)"
@@ -261,7 +261,7 @@ devices:
     - "Ubiquiti cloud-only setups (no local console)"
     steps:
     - "Create a local user with the “View Only” role"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   openwrt:
     brand: "OpenWrt"
     family: "OpenWrt routers"
@@ -278,7 +278,7 @@ devices:
     - "Without the rpcd ACL for Tonatiuh's user, it sees nothing"
     steps:
     - "Install the read-only rpcd ACL from the guide and create its user"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   glinet:
     brand: "GL.iNet"
     family: "GL.iNet routers (OpenWrt inside)"
@@ -292,7 +292,7 @@ devices:
     - "Only through the OpenWrt interface (LuCI/ubus), not GL.iNet's own page"
     steps:
     - "Turn on the advanced OpenWrt settings (LuCI) and follow the OpenWrt steps"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   opnsense:
     brand: "OPNsense"
     family: "OPNsense firewalls"
@@ -308,7 +308,7 @@ devices:
     - "Traffic rates and gateway status: outside the guide's privileges"
     steps:
     - "Create a user with only the privileges the guide lists, and an API key for it"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   fritzbox:
     brand: "AVM"
     family: "FRITZ!Box"
@@ -323,7 +323,7 @@ devices:
     steps:
     - "Turn on “Permit access for apps” (TR-064)"
     - "Create a FRITZ!Box user for Tonatiuh. Not yet confirmed: TR-064 may need the “FRITZ!Box Settings” right, and with it the account is no longer read-only"
-    - "In “Add device”, fill in its address and that user, then press “Test”"
+    - "In “Add device”, fill in its address and that user, then press “Test connection”"
   tr064_router:
     brand: "any"
     family: "Provider routers with TR-064"
@@ -337,7 +337,7 @@ devices:
     - "Whether yours answers: many providers turn TR-064 off"
     steps:
     - "Check in the router's page whether TR-064 can be turned on"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   dlink_dgs:
     brand: "D-Link"
     family: "DGS smart and managed switches"
@@ -356,7 +356,7 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv)"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   zyxel_gs:
     brand: "Zyxel"
     family: "GS and XGS smart and managed switches"
@@ -375,7 +375,7 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv)"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   hpe_aruba:
     brand: "HPE Aruba"
     family: "Aruba Instant On, ProCurve and CX switches"
@@ -394,7 +394,7 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv)"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test connection”"
   dahua:
     brand: "Dahua"
     family: "DVRs and NVRs"
@@ -462,7 +462,7 @@ devices:
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test connection”"
   bambu:
     brand: "Bambu Lab"
     family: "3D printers linked to a Bambu account"
@@ -478,7 +478,7 @@ devices:
     steps:
     - "You need three things: your Bambu cloud account's UID (digits only), the printer's serial number and an access token"
     - "Tonatiuh does not get the token for you; one known source is a Home Assistant Bambu Lab integration you are already logged in to"
-    - "In “Add device”, fill them in, then press “Test”"
+    - "In “Add device”, fill them in, then press “Test connection”"
     - "If the cloud rejects the token, the panel says to link the printer again"
   pc_agent:
     brand: "any"
@@ -508,7 +508,7 @@ devices:
     - "Connected devices: UPnP does not list them"
     steps:
     - "Make sure UPnP is on in the modem"
-    - "In “Add device”, fill in its address, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test connection”"
   syslog_sender:
     brand: "any"
     family: "Devices that send syslog"

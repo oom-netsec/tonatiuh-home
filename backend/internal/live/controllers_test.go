@@ -88,3 +88,45 @@ func TestTwoControllersDoNotFlipAClient(t *testing.T) {
 		t.Fatal("EWC versus a controller:", x.av)
 	}
 }
+
+// Verification 0.4 (VC1): a controller read that failed delivers only its error: the last reading stays, its Wi-Fi clients are not
+// «disconnected», and the source goes warning and then down like any other.
+func TestFailedControllerReadKeepsTheLastOne(t *testing.T) {
+	x := newer(t)
+	no, ap := false, "hall"
+	d := reading.NewNetworkData()
+	d.Clients = []reading.NetClient{{MAC: "00:00:5e:00:53:41", Wired: &no, AP: &ap}}
+	x.sends("openwrt", d)
+	x.av = nil
+	for range 3 {
+		if _, err := x.batch("openwrt", nil, "openwrt: dial tcp: connection refused"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if slices.Contains(x.av, "disconnected") {
+		t.Fatal(x.av)
+	}
+	if c := x.v.Snapshot().Controllers["openwrt"]; len(c.Data.Clients) != 1 {
+		t.Fatalf("%+v", c)
+	}
+}
+
+// Verification 0.4 (VC3): a client that really roams from an earlier controller to a later one is «roaming», not «disconnected»
+// then «connected».
+func TestRoamsBetweenControllers(t *testing.T) {
+	x := newer(t)
+	no := false
+	at := func(ap string) reading.NetworkData {
+		d := reading.NewNetworkData()
+		d.Clients = []reading.NetClient{{MAC: "00:00:5e:00:53:51", Wired: &no, AP: &ap}}
+		return d
+	}
+	x.sends("openwrt", at("hall"))
+	x.av = nil
+	x.sends("mikrotik", at("cap1"))              // it got there; openwrt's last reading still lists it
+	x.sends("openwrt", reading.NewNetworkData()) // openwrt no longer has it
+	x.sends("mikrotik", at("cap1"))
+	if slices.Contains(x.av, "disconnected") || !slices.Contains(x.av, "roaming") {
+		t.Fatal(x.av)
+	}
+}

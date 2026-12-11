@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -484,9 +485,6 @@ var builders = map[string]builder{
 		if err != nil {
 			return nil, err
 		}
-		if strings.HasPrefix(strings.ToLower(c.Netgear.URL), "http:") { // audit 0.4 (D1): its login carries the admin password as is
-			x.notices = append(x.notices, "over http the admin password travels unencrypted at every login: use https (port 5555 on the models that have it) with its fingerprint")
-		}
 		return []collector.Module{{Source: "netgear", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: controller(c.Netgear.URL, r.Read)}}, nil
 	}},
 	"dahua": {cameras, nil},
@@ -633,6 +631,9 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 			e.State, e.Error, e.Failed = "incomplete", err.Error(), err.Error()
 			break
 		}
+		if slices.Contains(reading.Controllers, id) && plainURL(mp[id]) { // said at once, even before a reading works (VC4, D1)
+			x.notices = append(x.notices, "over http its login and what it reads travel unencrypted: use https with its fingerprint")
+		}
 		e.State, e.Error = "running", strings.Join(x.notices, "; ")
 		for _, m := range mods {
 			m.Connector, m.ReadingKb, m.Min = id, f.Limit.ReadingKb, time.Duration(f.Limit.MinS)*time.Second
@@ -645,14 +646,21 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 	return r, e
 }
 
+// plainURL: a connector's own section (its <id>.url) is plain http.
+func plainURL(section any) bool {
+	m, _ := section.(map[string]any)
+	u, _ := m["url"].(string)
+	return strings.HasPrefix(strings.ToLower(u), "http:")
+}
+
 // controller: a router or controller connector's reading; over plain http it says so (clear_text): its login and what it reads
 // travel unencrypted (http_clear_text, audit 0.4 C11).
 func controller(url string, read func(context.Context) (reading.NetworkData, error)) func(context.Context, reading.Orders) (any, error) {
 	plain := strings.HasPrefix(strings.ToLower(url), "http:")
 	return func(ctx context.Context, _ reading.Orders) (any, error) {
 		d, err := read(ctx)
-		if errors.Is(err, reading.ErrRefused) {
-			return nil, err // nothing was read: the engine backs off (C5)
+		if err != nil { // a failed read is its error only: the core keeps the last reading and its clients (VC1); refused backs off (C5)
+			return nil, err
 		}
 		if plain {
 			d.Unknowns = append(d.Unknowns, "http_clear_text")

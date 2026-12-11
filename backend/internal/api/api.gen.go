@@ -688,6 +688,21 @@ func (e ConnectorItemsFieldsType) Valid() bool {
 	}
 }
 
+// Defines values for ConnectorTestUnknowns.
+const (
+	ConnectorTestUnknownsHttpClearText ConnectorTestUnknowns = "http_clear_text"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorTestUnknowns enum.
+func (e ConnectorTestUnknowns) Valid() bool {
+	switch e {
+	case ConnectorTestUnknownsHttpClearText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ControllerReadingConnector.
 const (
 	Mikrotik ControllerReadingConnector = "mikrotik"
@@ -1293,13 +1308,13 @@ func (e NetworkDataSwitchesPortsState) Valid() bool {
 
 // Defines values for NetworkDataUnknowns.
 const (
-	HttpClearText NetworkDataUnknowns = "http_clear_text"
+	NetworkDataUnknownsHttpClearText NetworkDataUnknowns = "http_clear_text"
 )
 
 // Valid indicates whether the value is a known member of the NetworkDataUnknowns enum.
 func (e NetworkDataUnknowns) Valid() bool {
 	switch e {
-	case HttpClearText:
+	case NetworkDataUnknownsHttpClearText:
 		return true
 	default:
 		return false
@@ -1845,15 +1860,18 @@ func (e PortPoeState) Valid() bool {
 
 // Defines values for PortState.
 const (
-	PortStateDown PortState = "down"
-	PortStateOff  PortState = "off"
-	PortStateUp   PortState = "up"
+	PortStateDown        PortState = "down"
+	PortStateLessThannil PortState = "<nil>"
+	PortStateOff         PortState = "off"
+	PortStateUp          PortState = "up"
 )
 
 // Valid indicates whether the value is a known member of the PortState enum.
 func (e PortState) Valid() bool {
 	switch e {
 	case PortStateDown:
+		return true
+	case PortStateLessThannil:
 		return true
 	case PortStateOff:
 		return true
@@ -4120,10 +4138,13 @@ type ConnectorItems struct {
 		Name     string `json:"name"`
 		Optional bool   `json:"optional"`
 
+		// Reserved For a key, the values it can't take (connectors.yaml reservedKeys); a key is also unique in its list and among every connector's lists (else 400 error.connector.key_used)
+		Reserved *[]string `json:"reserved,omitempty"`
+
 		// Texts Field of this object → its text by key. «field.0», «field.1»… if the field is a list, or if there are several texts read in sequence. Without it, or with an unknown key, the field is shown as is
 		Texts *Texts `json:"texts,omitempty"`
 
-		// Type key: a-z, digits and -, up to 24, starting with a letter, unique in the list and not switch, ewc, modem, tplink, dvr or other; ip: IPv4; port: 1 to 65535; choice: one of choices
+		// Type key: a-z, digits and -, up to 24, starting with a letter, unique in the list and among every connector's lists, and not one of reserved; ip: IPv4; port: 1 to 65535; choice: one of choices
 		Type ConnectorItemsFieldsType `json:"type"`
 
 		// When Asked only if the element's other fields have these values (a missing one counts as its default); otherwise it is left out
@@ -4144,7 +4165,7 @@ type ConnectorItems struct {
 	} `json:"secrets"`
 }
 
-// ConnectorItemsFieldsType key: a-z, digits and -, up to 24, starting with a letter, unique in the list and not switch, ewc, modem, tplink, dvr or other; ip: IPv4; port: 1 to 65535; choice: one of choices
+// ConnectorItemsFieldsType key: a-z, digits and -, up to 24, starting with a letter, unique in the list and among every connector's lists, and not one of reserved; ip: IPv4; port: 1 to 65535; choice: one of choices
 type ConnectorItemsFieldsType string
 
 // ConnectorTest defines model for ConnectorTest.
@@ -4167,7 +4188,13 @@ type ConnectorTest struct {
 
 	// Texts Field of this object → its text by key. «field.0», «field.1»… if the field is a list, or if there are several texts read in sequence. Without it, or with an unknown key, the field is shown as is
 	Texts *Texts `json:"texts,omitempty"`
+
+	// Unknowns http_clear_text: a router or controller tested over plain http: its login just travelled unencrypted (text network.unknown.http_clear_text), said whether it worked or not
+	Unknowns *[]ConnectorTestUnknowns `json:"unknowns,omitempty"`
 }
+
+// ConnectorTestUnknowns defines model for ConnectorTest.Unknowns.
+type ConnectorTestUnknowns string
 
 // ConnectorType What a connector's reading block asks for, from connectors.yaml
 type ConnectorType struct {
@@ -5568,7 +5595,9 @@ type Port struct {
 		Ip     *string             `json:"ip"`
 		Mac    string              `json:"mac"`
 	} `json:"macs"`
-	Mbps int `json:"mbps"`
+
+	// Mbps null when the switch does not give it (no ifHighSpeed)
+	Mbps *int `json:"mbps"`
 
 	// Neighbor What the device on the other side announces, by CDP (cisco-ios) or LLDP (snmp)
 	Neighbor *struct {
@@ -5593,10 +5622,12 @@ type Port struct {
 		Blocks  []string `json:"blocks"`
 		Warning string   `json:"warning"`
 	} `json:"protected"`
-	Slow  bool      `json:"slow"`
-	State PortState `json:"state"`
-	Trunk bool      `json:"trunk"`
-	Vlan  *int      `json:"vlan"`
+	Slow bool `json:"slow"`
+
+	// State null when the switch does not say (an snmp switch without ifOperStatus)
+	State *PortState `json:"state"`
+	Trunk bool       `json:"trunk"`
+	Vlan  *int       `json:"vlan"`
 }
 
 // PortDuplex defines model for Port.Duplex.
@@ -5608,7 +5639,7 @@ type PortNeighborVia string
 // PortPoeState defines model for Port.Poe.State.
 type PortPoeState string
 
-// PortState defines model for Port.State.
+// PortState null when the switch does not say (an snmp switch without ifOperStatus)
 type PortState string
 
 // PortTemplate defines model for PortTemplate.

@@ -17,6 +17,9 @@ var (
 // reserved: those of the devices already backed up (backups.Devices); a test there checks it.
 var reserved = []string{Main, WiFi, "modem", "tplink", "dvr", "other"}
 
+// ReservedKeys: the keys a switch can't take (the contract's reservedKeys, connectors.yaml; a test there checks they agree).
+func ReservedKeys() []string { return slices.Clone(reserved) }
+
 // OtherSwitchKey: the key of a switch that isn't the main one. It can't clash with another device that is backed up.
 func OtherSwitchKey(c string) bool {
 	return keyShape.MatchString(c) && !slices.Contains(reserved, c)

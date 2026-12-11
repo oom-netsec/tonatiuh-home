@@ -206,24 +206,25 @@ type SwitchData struct {
 
 // Port is a physical switch port. Rates come from comparing with the previous reading; null if that can't be done.
 type Port struct {
-	Port        string        `json:"port"`
-	N           int           `json:"n"`
-	IfIndex     int           `json:"ifIndex,omitempty"` // the switch's (for the audit's SNMP views); 0 if unknown
-	Description string        `json:"description"`
-	State       string        `json:"state"` // up | down | off
-	Mbps        int           `json:"mbps"`
-	Duplex      string        `json:"duplex"`
-	VLAN        *int          `json:"vlan"`
-	Trunk       bool          `json:"trunk"`
-	InBps       *int64        `json:"inBps"`
-	OutBps      *int64        `json:"outBps"`
-	Errors      *int64        `json:"errors"`
-	Discards    *int64        `json:"discards"`
-	Seconds     float64       `json:"seconds"`
-	PoE         *PoE          `json:"poe"`
-	Neighbor    *PortNeighbor `json:"neighbor"`
-	MACs        []MACPort     `json:"macs"`
-	ChangeAgoS  *int64        `json:"changedAgoS"`
+	Port         string        `json:"port"`
+	N            int           `json:"n"`
+	IfIndex      int           `json:"ifIndex,omitempty"` // the switch's (for the audit's SNMP views); 0 if unknown
+	Description  string        `json:"description"`
+	State        string        `json:"state"` // up | down | off; empty: not known (an snmp switch without ifOperStatus)
+	Mbps         int           `json:"mbps"`
+	SpeedUnknown bool          `json:"speedUnknown,omitempty"` // up, but the switch does not give its speed: Mbps is not 0, it is not known
+	Duplex       string        `json:"duplex"`
+	VLAN         *int          `json:"vlan"`
+	Trunk        bool          `json:"trunk"`
+	InBps        *int64        `json:"inBps"`
+	OutBps       *int64        `json:"outBps"`
+	Errors       *int64        `json:"errors"`
+	Discards     *int64        `json:"discards"`
+	Seconds      float64       `json:"seconds"`
+	PoE          *PoE          `json:"poe"`
+	Neighbor     *PortNeighbor `json:"neighbor"`
+	MACs         []MACPort     `json:"macs"`
+	ChangeAgoS   *int64        `json:"changedAgoS"`
 }
 
 // PoE of a port.

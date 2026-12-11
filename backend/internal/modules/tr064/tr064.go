@@ -218,12 +218,6 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	}
 	clients := map[string]reading.NetClient{}
 	for i := range n {
-		if ctx.Err() != nil { // one call per host: past the reading's time, what was read goes, and says it is partial (audit 0.4, C17)
-			for _, m := range slices.Sorted(maps.Keys(clients)) {
-				d.Clients = append(d.Clients, clients[m])
-			}
-			return d, fmt.Errorf("only %d of %d hosts read in time", i, n)
-		}
 		e, err := r.call(ctx, hosts, "GetGenericHostEntry", map[string]string{"NewIndex": strconv.Itoa(i)})
 		if err != nil {
 			return d, err

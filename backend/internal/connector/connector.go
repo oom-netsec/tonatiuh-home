@@ -5,6 +5,7 @@ package connector
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
@@ -64,7 +65,20 @@ type Token struct {
 	order         []string                     // reading fields in file order
 }
 
-var list = load()
+var list, reservedKeys = load(), loadReserved()
+
+// ReservedKeys: the contract's (reservedKeys).
+func ReservedKeys() []string { return slices.Clone(reservedKeys) }
+
+func loadReserved() []string {
+	var d struct {
+		Reserved []string `yaml:"reservedKeys"`
+	}
+	if err := yaml.Unmarshal(raw, &d); err != nil || len(d.Reserved) == 0 {
+		panic(fmt.Sprintf("connectors.yaml: reservedKeys: %v", err))
+	}
+	return d.Reserved
+}
 
 func load() []Token {
 	var d struct {

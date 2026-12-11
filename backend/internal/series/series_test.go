@@ -357,7 +357,7 @@ func TestKeysThatLeaveSavedOf(t *testing.T) {
 			t.Error(k, x, there)
 		}
 	}
-	for _, k := range []string{"wifi.x.rssi", "wifi.02:00:5E:00:00:01.rssi", "sw.Gi0/5.otro"} {
+	for _, k := range []string{"wifi.x.rssi", "wifi.00:00:5E:00:53:01.rssi", "sw.Gi0/5.otro"} {
 		if _, there := Unit(k); there {
 			t.Error(k)
 		}
@@ -610,5 +610,18 @@ func TestSeenToLimitEvictsAndWarns(t *testing.T) {
 	s.mu.Unlock()
 	if !inv || old || n != maxMACs {
 		t.Fatal("the oldest one that isn't in the inventory leaves:", inv, old, n)
+	}
+}
+
+// Verification 0.4 (C7): a port whose state or speed the switch did not give is not a change: no «port» or «speed» event, and an
+// unknown state is never stored.
+func TestUnknownPortStateIsNoChange(t *testing.T) {
+	s, _, _ := newOne(t)
+	no := func(string) bool { return false }
+	s.Switch(1, []reading.Port{{Port: "ge1", State: "up", Mbps: 1000}}, "", no)
+	ev := s.Switch(2, []reading.Port{{Port: "ge1"}, {Port: "ge2"}}, "", no)
+	ev = append(ev, s.Switch(3, []reading.Port{{Port: "ge1", State: "up", SpeedUnknown: true}}, "", no)...)
+	if len(ev) != 0 {
+		t.Fatal(ev)
 	}
 }

@@ -23,6 +23,7 @@ type sim struct {
 	logins  int
 	expire  bool
 	console bool // a UniFi OS console: /api/auth/login and /proxy/network
+	gone404 int  // a classic controller that answers 404 this many times (starting up)
 }
 
 func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -30,6 +31,13 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	s.asked = append(s.asked, r.Method+" "+r.URL.Path)
 	login := "/api/login"
+	if !s.console && (r.URL.Path == "/api/auth/login" || strings.HasPrefix(r.URL.Path, "/proxy/") || s.gone404 > 0) { // not a console's
+		if s.gone404 > 0 {
+			s.gone404--
+		}
+		w.WriteHeader(404)
+		return
+	}
 	if s.console {
 		if r.URL.Path == "/api/login" {
 			w.WriteHeader(404)
@@ -197,7 +205,7 @@ func TestUniFiOSConsole(t *testing.T) {
 		t.Fatal(d, err)
 	}
 	for _, a := range s.asked {
-		if a != "POST /api/login" && !slices.Contains(Requests, strings.Replace(a, "/s/default/", "/s/default/", 1)) {
+		if a != "POST /api/login" && !slices.Contains(Requests, a) { // the console's paths are in the list too (its second check)
 			t.Errorf("asked %s", a)
 		}
 	}
@@ -207,5 +215,36 @@ func TestUniFiOSConsole(t *testing.T) {
 	bad, _ := New(h.URL, "", "", "tonatiuh", "wrong")
 	if _, err := bad.Read(t.Context()); !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
+	}
+}
+
+// Verification 0.4 (VC2): one 404 from a classic controller (starting up) does not leave it stuck as a console.
+func TestOne404IsNotAConsole(t *testing.T) {
+	s := fixture(t)
+	s.gone404 = 1
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "", "tonatiuh", "made-up-password")
+	r.Read(t.Context()) // the classic login answered 404 once, and so did the console's
+	if _, err := r.Read(t.Context()); err != nil || r.console {
+		t.Fatal("stuck as a console", err, r.console)
+	}
+}
+
+// Verification 0.4 (VC6): a console's expired session (401) logs in again once.
+func TestConsoleSessionExpires(t *testing.T) {
+	s := fixture(t)
+	s.console = true
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "", "tonatiuh", "made-up-password")
+	if _, err := r.Read(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.expire = true
+	s.mu.Unlock()
+	if _, err := r.Read(t.Context()); err != nil || s.logins != 2 {
+		t.Fatal("logs in again once", err, s.logins)
 	}
 }

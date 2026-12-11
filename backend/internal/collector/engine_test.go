@@ -172,7 +172,7 @@ func TestHostileErrorCannotStallTheQueue(t *testing.T) {
 			if len(l.Error) > 2000 || l.Source == "y" {
 				t.Fatalf("%s: %d bytes of error, %d of data", l.Source, len(l.Error), len(l.Data))
 			}
-			w += weight(l)
+			w += len(l.Data) + len(l.Error) // counted here by hand: the queue must count errors too (VC6: not weight() against itself)
 		}
 		if w != m.bytes || len(m.queue) == 0 || m.Dropped.Load() == 0 {
 			t.Error(w, m.bytes, len(m.queue), m.Dropped.Load())

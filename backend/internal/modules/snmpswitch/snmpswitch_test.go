@@ -175,6 +175,38 @@ func TestWhatItDoesNotPublishIsNotAFact(t *testing.T) {
 	}
 }
 
+// Verification 0.4 (C7): without ifOperStatus or ifHighSpeed (or without a port's row) a port's state and speed are not known —
+// null and said — never «down» or 0 Mb/s; a bridge port with no ifIndex in a non-empty map is said too.
+func TestPortStateAndSpeedNotKnown(t *testing.T) {
+	d := device()
+	d[ifOper], d[ifHighSpeed] = nil, nil
+	x, _ := New(d, time.Now).Read(context.Background())
+	for _, p := range x.Ports {
+		if p.Port == "Port 3" {
+			if p.State != "off" { // admin down is known
+				t.Errorf("%+v", p)
+			}
+			continue
+		}
+		if p.State != "" || !p.SpeedUnknown {
+			t.Errorf("%s: %q %v", p.Port, p.State, p.SpeedUnknown)
+		}
+	}
+	d = device()
+	delete(d[ifOper], "2")                                                        // one port without its row
+	delete(d[ifHighSpeed], "1")                                                   // an up port without its speed
+	d[qFdbPort]["1.0.0.94.0.83.7"], d[qFdbStatus]["1.0.0.94.0.83.7"] = n(9), n(3) // bridge port 9: not in the map
+	x, _ = New(d, time.Now).Read(context.Background())
+	if x.Ports[1].State != "" || x.Ports[0].State != "up" || !x.Ports[0].SpeedUnknown || x.Ports[0].Mbps != 0 {
+		t.Fatalf("%+v", x.Ports)
+	}
+	for _, u := range []string{"port_state", "speed", "bridge"} {
+		if !slices.Contains(x.Unknowns, u) {
+			t.Errorf("%s not said: %v", u, x.Unknowns)
+		}
+	}
+}
+
 func TestErrorsAreErrors(t *testing.T) {
 	if _, err := New(tables{"fail": {}}, time.Now).Read(context.Background()); err == nil {
 		t.Fatal("a timeout is a failed reading, not an empty switch")

@@ -233,8 +233,31 @@ backup="$tmp/backup.git"; git init -q --bare "$backup"; git -C "$h" remote add b
 red "pre-push: what another remote has is not exempt on the push to origin (R6)" "must be zylant" git -C "$h" push -q origin main
 git -C "$h" reset -q --hard origin/main
 c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree -p HEAD -m "From a pull request" "HEAD^{tree}")
-git -C "$h" update-ref refs/pull/1/head "$c"; git -C "$h" merge -q --ff-only "$c"
-green "pre-push lets an outside contribution from a pull request ref go" bash -c "git -C '$h' push -q origin main 2>&1"
+# a pull request is the remote's own refs/pull/N/head (as GitHub keeps it), fetched here (audit 0.4, R34: a local ref is not enough)
+git -C "$h" push -q --no-verify origin "$c:refs/pull/1/head"; git -C "$h" fetch -q origin refs/pull/1/head:refs/pull/1/head; git -C "$h" merge -q --ff-only "$c"
+green "pre-push lets an outside contribution from the remote's pull request ref go" bash -c "git -C '$h' push -q origin main 2>&1"
+c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree -p HEAD -m "Not a pull request" "HEAD^{tree}")
+git -C "$h" update-ref refs/pull/9/head "$c"; git -C "$h" merge -q --ff-only "$c"
+red "pre-push: a refs/pull/* made locally exempts nothing (R34)" "must be zylant" git -C "$h" push -q origin main
+git -C "$h" update-ref -d refs/pull/9/head; git -C "$h" reset -q --hard origin/main
+# what is pushed besides commits (audit 0.4, R1): tag messages, tag and branch names, and new refs whose commits only another remote has
+git -C "$h" tag -a v9 -m "Release, built at $term"
+red "pre-push: an annotated tag's message" ":blocklist" git -C "$h" push -q origin v9
+git -C "$h" tag -d v9 >/dev/null; git -C "$h" tag -a v9 -m "Release $(printf '%s' "192.168"".7.7")"
+red "pre-push: a private IP in a tag's message" ":private-ip" git -C "$h" push -q origin v9
+git -C "$h" tag -d v9 >/dev/null; git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid tag -a v9 -m "Release"
+red "pre-push: an annotated tag made here by another tagger" "tagger must be zylant" git -C "$h" push -q origin v9
+git -C "$h" tag -d v9 >/dev/null; git -C "$h" tag -a v9 -m "Release 9"
+green "pre-push: a clean annotated tag on a pushed commit" bash -c "git -C '$h' push -q origin v9 2>&1"
+git -C "$h" tag "${term,,}-final"
+red "pre-push: a lightweight tag's name" ":blocklist" git -C "$h" push -q origin "${term,,}-final"
+git -C "$h" tag -d "${term,,}-final" >/dev/null; git -C "$h" branch "${term,,}-wip"
+red "pre-push: a branch's name" ":blocklist" git -C "$h" push -q origin "${term,,}-wip"
+git -C "$h" branch -D "${term,,}-wip" >/dev/null
+git -C "$h" checkout -q -b fresh; git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --no-verify --allow-empty -m "Only on the backup"
+git -C "$h" push -q --no-verify backup fresh
+red "pre-push: a new ref whose commits only another remote has is still checked" "must be zylant" git -C "$h" push -q origin fresh
+git -C "$h" checkout -q main; git -C "$h" branch -D fresh >/dev/null
 
 # a commit is judged by its own allowlist.txt on both sides (0.3.1): pre-commit and pre-push used to read the list of
 # whatever checkout ran the hook, so a commit that one checkout accepted could fail the push from another

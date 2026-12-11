@@ -16,6 +16,6 @@
 
 <style>
   .guides { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 3rem clamp(2rem, 4vw, 5rem); }
-  h2 { padding-bottom: 0.8rem; border-bottom: 1px solid var(--filo-fuerte); }
-  ol { counter-reset: p; } li { counter-increment: p; display: grid; grid-template-columns: 2.6rem 1fr; padding: 0.9rem 0; border-bottom: 1px solid var(--filo); } li::before { content: counter(p); font: 300 1.5rem/1 var(--titulos); color: var(--metal); }
+  h2 { padding-bottom: 0.8rem; border-bottom: 1px solid var(--edge-strong); }
+  ol { counter-reset: p; } li { counter-increment: p; display: grid; grid-template-columns: 2.6rem 1fr; padding: 0.9rem 0; border-bottom: 1px solid var(--edge); } li::before { content: counter(p); font: 300 1.5rem/1 var(--headings); color: var(--metal); }
 </style>

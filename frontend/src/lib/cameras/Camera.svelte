@@ -9,7 +9,7 @@
   import { untrack } from 'svelte';
   import type { Turns } from './turns.svelte';
   import { view, type State as Video } from './video';
-  let { c, live: isLive, large = false, fills = false, onTouch, says, turns }: { c: E['Camera']; live: boolean; large?: boolean; /** ocupa toda su pieza */ fills?: boolean; onTouch?: () => void; says?: string; /** tope de video a la vez */ turns?: Turns } = $props();
+  let { c, live: isLive, large = false, fills = false, onTouch, says, turns }: { c: E['Camera']; live: boolean; large?: boolean; /** fills its whole tile */ fills?: boolean; onTouch?: () => void; says?: string; /** cap on videos at once */ turns?: Turns } = $props();
   let v = $state<HTMLVideoElement>(), box = $state<HTMLElement>(), visible = $state(false), hidden = $state(document.hidden), e = $state<'still' | Video>('still'), message = $state(''), attempt = $state(0);
   const turn = Symbol('video');
   const status = $derived(live.states.get(c.device) ?? c.state);
@@ -38,13 +38,13 @@
 </div>
 
 <style>
-  .camera { display: grid; align-content: start; gap: 0.7rem; min-width: 0; } .frame { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--filo-fuerte); background: radial-gradient(ellipse at 50% 40%, #131215, #060607 75%); overflow: hidden; }
-  .frame:hover { border-color: var(--hondo); }
-  .floorPlan { position: absolute; inset: 0; width: 100%; height: 100%; } rect { fill: #0d0c0e; stroke: #2d2a26; stroke-width: 2; } line { stroke: #2d2a26; stroke-width: 3; } line.ext { stroke: var(--brasa); stroke-width: 4; } .cone { fill: var(--metal); opacity: 0.16; } .here { fill: var(--luz); }
-  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 500ms var(--peso); } video.yes { opacity: 1; } .large video { object-fit: contain; background: #000; }
+  .camera { display: grid; align-content: start; gap: 0.7rem; min-width: 0; } .frame { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--edge-strong); background: radial-gradient(ellipse at 50% 40%, #131215, #060607 75%); overflow: hidden; }
+  .frame:hover { border-color: var(--deep); }
+  .floorPlan { position: absolute; inset: 0; width: 100%; height: 100%; } rect { fill: #0d0c0e; stroke: #2d2a26; stroke-width: 2; } line { stroke: #2d2a26; stroke-width: 3; } line.ext { stroke: var(--ember); stroke-width: 4; } .cone { fill: var(--metal); opacity: 0.16; } .here { fill: var(--light); }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 500ms var(--ease); } video.yes { opacity: 1; } .large video { object-fit: contain; background: #000; }
   .says { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 0.6rem; margin: 0; padding: 0.5rem 0.9rem; min-height: 2.8rem; background: #08080a; font-size: 0.85rem; color: var(--t2); z-index: 1; pointer-events: none; } .says .button { pointer-events: auto; margin-left: auto; position: relative; z-index: 2; }
   .touches { position: absolute; inset: 0; border: 0; background: none; cursor: zoom-in; } .touches:focus-visible { outline-offset: -4px; }
-  .footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 1rem; font-size: 0.85rem; } .footer b { font: 400 1.08rem var(--titulos); } .state { margin-left: auto; }
+  .footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 1rem; font-size: 0.85rem; } .footer b { font: 400 1.08rem var(--headings); } .state { margin-left: auto; }
   .fills { height: 100%; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; gap: 0.3rem; } .fills .frame { aspect-ratio: auto; min-height: 0; }
   .large { height: 100%; align-content: stretch; grid-template-rows: 1fr auto; } .large .frame { aspect-ratio: auto; border: 0; }
 </style>

@@ -1,4 +1,4 @@
-// Lo que el editor calcula sin navegador: historial, pertenencia a grupos, choque de revisiones.
+// What the editor computes without a browser: history, group membership, revision conflicts.
 import type { E } from '#lib/api/client';
 
 export interface Draft { nodes: E['Node'][]; groups: E['Group'][]; links: E['Link'][] }
@@ -16,7 +16,7 @@ export class HistoryView<T> {
   redo(): T { const x = this.#after.pop(); if (x !== undefined) { this.#before.push(this.current); this.current = x; } return this.current; }
 }
 
-/** El grupo que contiene el centro del nodo (el más chico, si hay varios). */
+/** The group containing the node's centre (the smallest, if several). */
 export function groupOf(x: number, y: number, groups: E['Group'][]): string | null {
   const cx = x + WIDTH / 2, cy = y + HEIGHT / 2;
   return groups.filter((g) => cx >= g.x && cx <= g.x + g.width && cy >= g.y && cy <= g.y + g.height).sort((a, b) => a.width * a.height - b.width * b.height)[0]?.id ?? null;
@@ -29,10 +29,10 @@ export interface Change { type: 'node' | 'group' | 'link'; id: string; base: Pie
 const LIST = { node: 'nodes', group: 'groups', link: 'links' } as const;
 const idOf = (type: Change['type'], x: Piece) => (type === 'node' ? (x as E['Node']).device : (x as E['Group'] | E['Link']).id);
 
-/** De un enlace cuenta lo que alguien escribe; `mbps` y `origen` cambian solos con las lecturas. */
+/** For a link, what someone types is what counts; `mbps` and `origin` change on their own with readings. */
 const essence = (type: Change['type'], x: Piece | null) => (type === 'link' && x ? { a: (x as E['Link']).a, b: (x as E['Link']).b, type: (x as E['Link']).type } : x);
 
-/** Qué cambió cada quien desde la misma base. Choca lo que los dos tocaron distinto. */
+/** What each side changed from the same base. What both changed differently conflicts. */
 export function compare(base: Draft, mine: Draft, own: Draft): Change[] {
   return (['node', 'group', 'link'] as const).flatMap((type) => {
     const map = (b: Draft) => new Map<string, Piece>(b[LIST[type]].map((x: Piece) => [idOf(type, x), x]));
@@ -46,7 +46,7 @@ export function compare(base: Draft, mine: Draft, own: Draft): Change[] {
   });
 }
 
-/** Lo del servidor con lo mío encima, para revisarlo antes de volver a guardar. Lo que solo cambió el otro se queda como él lo dejó. */
+/** The server's version with mine on top, to review before saving again. What only the other side changed stays as they left it. */
 export function join(base: Draft, mine: Draft, own: Draft): Draft {
   const r: Draft = { nodes: [...own.nodes], groups: [...own.groups], links: [...own.links] };
   for (const c of compare(base, mine, own)) {
@@ -59,7 +59,7 @@ export function join(base: Draft, mine: Draft, own: Draft): Draft {
   return r;
 }
 
-/** Id para lo que nace en el borrador. UUIDv7, como pide el contrato. */
+/** Id for what is created in the draft. UUIDv7, as the contract requires. */
 export function uuid7(now = Date.now()): string {
   const b = crypto.getRandomValues(new Uint8Array(16));
   for (let i = 0; i < 6; i++) b[i] = Math.floor(now / 2 ** (8 * (5 - i))) & 255;
@@ -69,10 +69,10 @@ export function uuid7(now = Date.now()): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** El grupo automático «Dispositivos comunes»: lo llena el núcleo, no se guarda, no se mueve ni se renombra. */
+/** The automatic «Common devices» group: the core fills it; it is not saved, moved or renamed. */
 export const AUTO = '00000000-0000-4000-8000-00000000c0e5';
 const MARGIN = 34, HEAD = 56, GAP = 24;
-/** Sus equipos en rejilla dentro del ancho que da el núcleo (al menos una columna), y el alto que les cabe. */
+/** Its devices in a grid within the width the core gives (at least one column), and the height they need. */
 export function grid(g: Pick<E['Group'], 'x' | 'y' | 'width'> & { devices?: string[] }): { positions: { device: string; x: number; y: number }[]; height: number } {
   const l = g.devices ?? [], cols = Math.max(1, Math.floor((g.width - 2 * MARGIN + GAP) / (WIDTH + GAP))), rows = Math.max(1, Math.ceil(l.length / cols));
   return {

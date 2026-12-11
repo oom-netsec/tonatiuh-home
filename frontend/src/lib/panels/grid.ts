@@ -1,9 +1,9 @@
-// Rejilla de un panel: por orden, no por coordenadas. Se acomoda sola a 4, 2 o 1 columnas (docs/propuestas/olas-3-5-interfaz.md).
+// A panel's grid: by order, not by coordinates. Fits itself to 4, 2 or 1 columns (docs/propuestas/olas-3-5-interfaz.md).
 export interface Measure { id: string; width: number; height: number }
 export const WIDTH = 4, HEIGHT = 3;
 const between = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-/** La pieza pasa a ser la de ese lugar; las demás se recorren. */
+/** The tile takes that place; the others shift. */
 export function move<T extends Measure>(l: T[], id: string, location: number): T[] {
   const de = l.findIndex((x) => x.id === id), a = between(location, 0, l.length - 1);
   if (de < 0 || de === a) return l;
@@ -17,10 +17,10 @@ export function measure<T extends Measure>(l: T[], id: string, width: number, he
   return !x || (x.width === w && x.height === h) ? l : l.map((y) => (y.id === id ? { ...y, width: w, height: h } : y));
 }
 
-/** Cuántas columnas caben, por el ancho disponible en px. */
+/** How many columns fit, by the available width in px. */
 export const columns = (px: number) => (px >= 900 ? 4 : px >= 560 ? 2 : 1);
 
-/** Dónde queda cada una, como `grid-auto-flow: dense`: el primer hueco en que cabe. Sirve para saber sobre cuál se suelta. */
+/** Where each one lands, like `grid-auto-flow: dense`: the first gap it fits in. Used to know which one a drop lands on. */
 export function arrange(l: Measure[], cols: number): { id: string; x: number; y: number; w: number; h: number }[] {
   const rows: boolean[][] = [];
   const free = (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (rows[j]?.[i]) return false; return true; };
@@ -33,13 +33,13 @@ export function arrange(l: Measure[], cols: number): { id: string; x: number; y:
   });
 }
 
-/** Lugar en el orden al que iría lo que se suelta en esa celda: el de la pieza que está ahí, o el final. */
+/** The place in the order for whatever is dropped in that cell: that of the tile already there, or the end. */
 export function locationIn(l: Measure[], cols: number, x: number, y: number): number {
   const i = arrange(l, cols).findIndex((p) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
   return i < 0 ? l.length - 1 : i;
 }
 
-/** Teclado: flechas, el lugar; con Mayús, el tamaño. Nulo si esa tecla no es de aquí. */
+/** Keyboard: arrows, the place; with Shift, the size. Null if that key isn't handled here. */
 export function moveByKey<T extends Measure>(l: T[], id: string, k: string, caps: boolean): T[] | null {
   const i = l.findIndex((x) => x.id === id), x = l[i];
   if (!x) return null;

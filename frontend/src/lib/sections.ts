@@ -1,11 +1,11 @@
 import { tr } from '#lib/language/language.svelte';
 export interface View { path: string; name: string; icon?: string; operations?: string }
 export interface Section { path: string; name: string; icon: string; views: View[] }
-/** `operacion`: si el rol no puede leerla, la vista no se muestra. */
+/** `operations`: if the role cannot read it, the view is not shown. */
 export const SECTIONS: Section[] = [
   { path: '/', get name() { return tr('common.home'); }, icon: 'home', views: [] },
   { path: '/network', get name() { return tr('common.network2'); }, icon: 'network', views: [
-    { path: '/network', get name() { return tr('common.diagram'); } }, { path: '/network/switch', get name() { return tr('common.switch'); } }, { path: '/network/scheduled-changes', get name() { return tr('common.scheduled'); }, operations: 'scheduledChanges' }, { path: '/network/wifi', get name() { return tr('common.wiFi'); } }, { path: '/network/distance', get name() { return tr('common.distance'); } }, { path: '/network/neighbors', get name() { return tr('common.neighbors'); } }, { path: '/network/addresses', get name() { return tr('common.addresses'); } }] },
+    { path: '/network', get name() { return tr('common.diagram'); } }, { path: '/network/switch', get name() { return tr('common.switch'); } }, { path: '/network/scheduled-changes', get name() { return tr('common.scheduled'); }, operations: 'scheduledChanges' }, { path: '/network/wifi', get name() { return tr('common.wiFi'); } }, { path: '/network/controllers', get name() { return tr('common.routersControllers'); } }, { path: '/network/distance', get name() { return tr('common.distance'); } }, { path: '/network/neighbors', get name() { return tr('common.neighbors'); } }, { path: '/network/addresses', get name() { return tr('common.addresses'); } }] },
   { path: '/devices', get name() { return tr('common.devices'); }, icon: 'devices', views: [
     { path: '/devices', get name() { return tr('common.inventory'); } }, { path: '/devices/pending', get name() { return tr('common.pending'); } }, { path: '/devices/on-your-network', get name() { return tr('home.network'); } }, { path: '/devices/presence', get name() { return tr('common.presence'); } }, { path: '/devices/connectors', get name() { return tr('common.appliances'); } }, { path: '/devices/guides', get name() { return tr('common.guides'); } }] },
   { path: '/cameras', get name() { return tr('common.cameras'); }, icon: 'cameras', views: [] },

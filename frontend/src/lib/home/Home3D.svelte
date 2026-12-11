@@ -25,7 +25,7 @@
   const marks = new Map<string, HTMLElement>(), captions = new Map<string, HTMLElement>();
   let sides = $state.raw(new Map<string, [number, number]>());
   const WEIGHT = { down: 0, warning: 1, unknown: 3, ok: 4 } as const;
-  /** Letreros que no se enciman; se recalcula con cada cuadro y solo se pinta si algo cambió de lado. */
+  /** Labels that don't overlap; recomputed every frame and only repainted if one switched sides. */
   function arranges(q: [number, number][]) {
     const marks = set.flatMap((e, k) => { const st = stateOf(e); return floor && e.location!.floor !== floor ? [] : [{ id: e.id, x: q[k]![0], y: q[k]![1], text: e.name, icon: st === 'down' || st === 'warning', weight: floor || WEIGHT[st] < 2 ? WEIGHT[st] : 9 }]; });
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), w = box!.clientWidth, h = box!.clientHeight;
@@ -59,7 +59,7 @@
     const t = setTimeout(wave, 1300), not = [live.al('traffic', wave), live.al('summary', wave)];
     return () => { clearTimeout(t); not.forEach((f) => f()); or.disconnect(); s = null; x.release(); };
   });
-  $effect(() => { void session.data?.preferences.theme; if (!s) return; const c = getComputedStyle(document.documentElement), v = (k: string) => c.getPropertyValue(k).trim(); s.colors({ light: v('--luz'), metal: v('--metal'), deep: v('--hondo') }); });
+  $effect(() => { void session.data?.preferences.theme; if (!s) return; const c = getComputedStyle(document.documentElement), v = (k: string) => c.getPropertyValue(k).trim(); s.colors({ light: v('--light'), metal: v('--metal'), deep: v('--deep') }); });
   $effect(() => { const p = floor; s?.fly(p); });
 
   let grab: { x: number; y: number; id: number } | null = null;
@@ -67,7 +67,7 @@
   function moves(e: PointerEvent) {
     if (!grab || grab.id !== e.pointerId) return;
     const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
-    if (e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx) * 1.2) { grab = null; return; } // vertical con el dedo: es desplazar la página
+    if (e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx) * 1.2) { grab = null; return; } // vertical with a finger: it is scrolling the page
     box?.setPointerCapture(e.pointerId);
     grab = { x: e.clientX, y: e.clientY, id: e.pointerId };
     s?.rotate(dx, e.pointerType === 'touch' ? 0 : dy);
@@ -97,9 +97,9 @@
 
 <style>
   .home { position: relative; width: 100%; height: 100%; container-type: size; touch-action: pan-y; cursor: grab; } .home:active { cursor: grabbing; }
-  canvas { position: absolute; top: 0; left: -28%; width: 156%; height: 100%; pointer-events: none; } /* ORILLA en escena.ts */
+  canvas { position: absolute; top: 0; left: -28%; width: 156%; height: 100%; pointer-events: none; } /* EDGE in scene.ts */
   .site { position: absolute; left: 0; top: 0; width: 0; height: 0; } .away { display: none; }
-  .floor { position: absolute; right: -2.4rem; top: 0; display: grid; justify-items: end; line-height: 1.3; padding: 0.2rem 0; border: 0; background: none; cursor: pointer; text-align: right; white-space: nowrap; } .floor b { font: 400 1.02rem var(--titulos); } .floor span { font-size: 0.78rem; color: var(--t2); } .floor:hover b { color: var(--luz); }
+  .floor { position: absolute; right: -2.4rem; top: 0; display: grid; justify-items: end; line-height: 1.3; padding: 0.2rem 0; border: 0; background: none; cursor: pointer; text-align: right; white-space: nowrap; } .floor b { font: 400 1.02rem var(--headings); } .floor span { font-size: 0.78rem; color: var(--t2); } .floor:hover b { color: var(--light); }
   .controls { position: absolute; left: 50%; bottom: 0; translate: -50% 0; display: flex; gap: 0.5rem; padding: 0.5rem; background: #08080a; }
   @container (max-width: 560px) { .floor span { display: none; } .controls { flex-wrap: wrap; width: 100%; } }
 </style>

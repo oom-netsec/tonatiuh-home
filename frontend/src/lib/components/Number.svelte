@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Contador corredizo: cada cifra es una tira 0–9 que se desliza con transform. Sin ciclos de dibujo propios.
+  // Rolling counter: each digit is a 0–9 strip that slides with transform. No draw loop of its own.
   import { num } from '#lib/format';
   let { v, d = 0, u = '', metal = false }: { v: number | null | undefined; d?: number; u?: string; metal?: boolean } = $props();
   const text = $derived(num(v, d));
@@ -19,11 +19,11 @@
 </span>
 
 <style>
-  .number { display: inline-flex; align-items: baseline; white-space: nowrap; font-family: var(--titulos); font-variant-numeric: tabular-nums lining-nums; }
+  .number { display: inline-flex; align-items: baseline; white-space: nowrap; font-family: var(--headings); font-variant-numeric: tabular-nums lining-nums; }
   .figures { display: inline-flex; line-height: 1.2; }
   .gap { display: block; height: 1.2em; overflow: hidden; }
-  .strip { display: block; white-space: pre; line-height: 1.2em; transition: transform 700ms var(--peso); }
+  .strip { display: block; white-space: pre; line-height: 1.2em; transition: transform 700ms var(--ease); }
   .sign { display: block; line-height: 1.2em; }
-  .metal { color: transparent; background: var(--metal-cifra) 0 0 / 100% 1.2em repeat-y; background-clip: text; -webkit-background-clip: text; }
-  .unit { margin-left: 0.32em; font-family: var(--texto-f); font-size: max(0.36em, 0.75rem); font-weight: 450; letter-spacing: 0; color: var(--t2); }
+  .metal { color: transparent; background: var(--metal-figure) 0 0 / 100% 1.2em repeat-y; background-clip: text; -webkit-background-clip: text; }
+  .unit { margin-left: 0.32em; font-family: var(--text-font); font-size: max(0.36em, 0.75rem); font-weight: 450; letter-spacing: 0; color: var(--t2); }
 </style>

@@ -32,8 +32,8 @@
   let props: { id: string } = $props();
   const id = untrack(() => props.id), path = { device: id };
   const r = use(`equipo:${id}`, () => request(api.GET('/devices/{device}', { params: { path } })), 'inventory');
-  const since = $derived(validSince(page.url.searchParams.get('since'), page.url.origin)); // regreso adaptativo
-  const rWifi = use('clients', () => request(api.GET('/network/wifi/clients')), 'wifi'); // 1.19: lo del TP-Link no se bloquea desde aquí
+  const since = $derived(validSince(page.url.searchParams.get('since'), page.url.origin)); // adaptive back
+  const rWifi = use('clients', () => request(api.GET('/network/wifi/clients')), 'wifi'); // 1.19: TP-Link clients are not blocked from here
   const rExp = use(`expediente:${id}`, () => request(api.GET('/devices/{device}/record', { params: { path, query: { days: 7 } } })), 'wifi');
   const rRev = use(`revisiones:${id}`, async () => (await request(api.GET('/devices/{device}/revisions', { params: { path, query: { limit: 30 } } }))).data, 'inventory');
   const eq = useDevices(), pa = usePending();
@@ -50,7 +50,7 @@
   {#snippet children(e)}
     {@const status = live.states.get(e.id) ?? e.state}
     <header>
-      <a class="link round" href={since ?? '/devices'} onclick={() => { try { if (since) sessionStorage.setItem('tonatiuh.back', since); } catch { /* sin scroll */ } }}>← {since ? pathName(since) : tr('devices.devices')}</a>
+      <a class="link round" href={since ?? '/devices'} onclick={() => { try { if (since) sessionStorage.setItem('tonatiuh.back', since); } catch { /* no scroll */ } }}>← {since ? pathName(since) : tr('devices.devices')}</a>
       <div class="height">
         <span class="frame" {@attach land(id)}><Icon n={e.icon} t={52} /></span>
         <div class="grows">
@@ -133,12 +133,12 @@
 <style>
   header { padding: clamp(1.2rem, 3vh, 2.4rem) 0 2rem; } .round { display: inline-block; margin-bottom: 1.2rem; }
   .height { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem 1.8rem; margin-bottom: 1.8rem; } .height .grows { min-width: 15rem; }
-  .frame { display: grid; place-items: center; width: 6.2rem; height: 6.2rem; flex: none; border: 1px solid var(--hondo); border-radius: 14px; corner-shape: bevel; color: var(--metal); background: linear-gradient(180deg, #17161a, #0b0b0d); box-shadow: inset 0 1px 0 rgb(255 244 207 / 0.25); }
+  .frame { display: grid; place-items: center; width: 6.2rem; height: 6.2rem; flex: none; border: 1px solid var(--deep); border-radius: 14px; corner-shape: bevel; color: var(--metal); background: linear-gradient(180deg, #17161a, #0b0b0d); box-shadow: inset 0 1px 0 rgb(255 244 207 / 0.25); }
   .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.6rem; margin: 0.6rem 0 0; color: var(--t2); } .state { display: inline-flex; gap: 0.7rem; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 2.6rem clamp(2rem, 5vw, 5.5rem); } .col { display: grid; gap: 2.8rem; align-content: start; min-width: 0; }
   h2 { margin-bottom: 0.6rem; } .head h2 { margin: 0; } .head { align-items: center; min-height: 2.4rem; }
-  .data { margin: 0 0 1rem; } .data div { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; padding: 0.65rem 0; border-bottom: 1px solid var(--filo); } dt { color: var(--t2); font-size: 0.88rem; } dd { margin: 0; overflow-wrap: anywhere; } .block { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; } a.block, button.block { min-height: 1.75rem; }
+  .data { margin: 0 0 1rem; } .data div { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; padding: 0.65rem 0; border-bottom: 1px solid var(--edge); } dt { color: var(--t2); font-size: 0.88rem; } dd { margin: 0; overflow-wrap: anywhere; } .block { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; } a.block, button.block { min-height: 1.75rem; }
   .set { margin-left: 0.8rem; }
-  .revs li { padding: 0.8rem 0; border-bottom: 1px solid var(--filo); } .revs b { font-weight: 500; } .diff { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.35rem 0 0; font-size: 0.86rem; overflow-wrap: anywhere; } .diff s { color: var(--t3); }
+  .revs li { padding: 0.8rem 0; border-bottom: 1px solid var(--edge); } .revs b { font-weight: 500; } .diff { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.35rem 0 0; font-size: 0.86rem; overflow-wrap: anywhere; } .diff s { color: var(--t3); }
   @media (max-width: 980px) { .cols { grid-template-columns: minmax(0, 1fr); } } @media (max-width: 620px) { .frame { width: 4.4rem; height: 4.4rem; } .data div { grid-template-columns: 7rem 1fr; } }
 </style>

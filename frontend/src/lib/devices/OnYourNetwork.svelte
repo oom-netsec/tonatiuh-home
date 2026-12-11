@@ -1,5 +1,5 @@
 <script lang="ts">
-  // «En tu red» (contrato 0.1): lo observado, esté o no en el inventario. También es la portada mientras el inventario está vacío.
+  // «On your network» (contract 0.1): what is observed, in the inventory or not. Also the landing page while the inventory is empty.
   import { tr } from '#lib/language/language.svelte';
   import { api, request } from '#lib/api/client';
   import { refresh, use } from '#lib/state/resource.svelte';

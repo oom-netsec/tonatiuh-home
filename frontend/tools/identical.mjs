@@ -1,4 +1,4 @@
-// ¿La misma versión da los mismos bytes? Compila dos veces y compara todo build/ (también los .br y .gz).
+// Does the same version give the same bytes? Builds twice and compares all of build/ (the .br and .gz too).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -10,5 +10,5 @@ const fingerprint = () => { execFileSync('npm', ['run', '-s', 'build'], { env, s
 const a = fingerprint();
 await new Promise((ok) => setTimeout(ok, 1100));
 const b = fingerprint(), badStreams = [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k));
-console.log(badStreams.length ? `Distintos: ${badStreams.join(', ')}` : `Idénticas: ${a.size} archivos`);
+console.log(badStreams.length ? `Different: ${badStreams.join(', ')}` : `Identical: ${a.size} files`);
 process.exit(badStreams.length ? 1 : 0);

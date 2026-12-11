@@ -48,3 +48,17 @@ export function newPath(path: string): string | null {
   for (const [a, b] of OLD) if (path === a || path.startsWith(`${a}/`)) return b + path.slice(a.length);
   return null;
 }
+
+// 0.3's query parameters, and the values that were words (glossary «frontend routes»).
+const PARAMS: Record<string, string> = { clave: 'key', puerto: 'port', mes: 'month', conector: 'connector', desde: 'since', etiqueta: 'label', garantia: 'warranty', agrupa: 'groups', emisor: 'sender', severidad: 'severity', equipo: 'device', plantilla: 'template' };
+const SIDE = { ahora: 'now', arranque: 'start' };
+const VALUES: Record<string, Record<string, string>> = { warranty: { pronto: 'soon', vencida: 'expired' }, groups: { etiqueta: 'label' }, a: SIDE, b: SIDE };
+/** The whole 0.4 address for a 0.3 one (path, query and fragment), or null if it isn't one. The wall still reads its 0.3 «#llave=». */
+export function newAddress(path: string, search: string, hash: string): string | null {
+  const p = newPath(path);
+  if (!p) return null;
+  const q = new URLSearchParams();
+  for (const [k, v] of new URLSearchParams(search)) { const n = PARAMS[k] ?? k; q.append(n, VALUES[n]?.[v] ?? v); }
+  const s = q.toString();
+  return p + (s ? `?${s}` : '') + hash;
+}

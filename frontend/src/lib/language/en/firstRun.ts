@@ -1,11 +1,11 @@
-// arranque: the first-start wizard (contract 0.1). Part of the base: it shows before signing in.
+// firstRun: the first-start wizard (contract 0.1). Part of the base: it shows before signing in.
 import type es from '../es/firstRun';
 import type { Translation } from '../types';
 export default {
   firstStart: 'First start',
   step: 'Step {n} of 6',
   oneTimeCode: 'One-time code',
-  installerPrintedTonatiuhEstado: 'The installer printed it; «tonatiuh estado» on the server shows it too.',
+  installerPrintedTonatiuhStatus: 'The installer printed it; “sudo tonatiuh status” on the server shows it too.',
   codeHas8Letters: 'The code has 8 letters and digits.',
   language: 'Language',
   espaOl: 'Español',

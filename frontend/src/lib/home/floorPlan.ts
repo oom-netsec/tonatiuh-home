@@ -1,20 +1,20 @@
-// Los planos planos: de la casa (cm; y crece hacia la calle) a la pantalla y de regreso. Todo lo 2D pasa por aquí.
-// Acostado como siempre lo ve el dueño: calle a la izquierda, fondo a la derecha, muro exterior (x = 0) arriba. Es un giro, no un espejo.
+// Flat floor plans: from the house (cm; y grows toward the street) to the screen and back. All 2D goes through here.
+// Laid on its side as the owner always sees it: street on the left, back on the right, exterior wall (x = 0) on top. A rotation, not a mirror.
 import { tr } from '#lib/language/language.svelte';
 import { home, type Xy } from './iso';
 
 export const toFloorPlan = (x: number, y: number): Xy => [home.depth - y, x];
 export const fromHome = (px: number, py: number) => ({ x: py, y: home.depth - px });
-/** El rumbo se mide en la casa desde +x hacia +y, como en casa.yaml; en pantalla, desde la derecha y hacia abajo. */
+/** In the house a bearing is measured from +x toward +y, as in casa.yaml; on screen, from the right and downward. */
 export const heading = (angle: number) => angle + 90;
 export const inFloorPlan = <T extends { x: number; y: number }>(l: T) => { const [x, y] = toFloorPlan(l.x, l.y); return { x, y }; };
 export const points = (pol: number[][]) => pol.map(([x, y]) => toFloorPlan(x!, y!).join(',')).join(' ');
-/** Orilla del dibujo alrededor del terreno. */
+/** Drawing margin around the lot. */
 export const EDGE = { x: 64, y: 44 };
 
 export interface Room { name: string; type?: string; polygon: number[][]; style?: string | null; note?: string | null; label?: number[] | null; lying?: number[] | null }
 type FromApi = { name: string; x: number; y: number; width: number; depth: number; points?: number[][] };
-/** Los cuartos los manda la API (con su contorno o, si no viene, su rectángulo); lo que no trae —estilo, nota, dónde va el nombre— sale de casa.yaml. */
+/** The API sends the rooms (with their outline or, if missing, their rectangle); what it doesn't carry (style, note, where the name goes) comes from casa.yaml. */
 export function roomsOf(floor: string, api?: FromApi[]): Room[] {
   const base: Room[] = home.floors.find((p) => p.id === floor)?.allRooms ?? [];
   if (!api?.length) return base;
@@ -30,7 +30,7 @@ export const m2 = (pol: number[][]) => Math.abs(pol.reduce((s, p, i) => { const 
 const inside = (pol: number[][], x: number, y: number) => pol.reduce((d, a, i) => { const b = pol[(i + 1) % pol.length]!; return a[1]! > y !== b[1]! > y && x < a[0]! + ((y - a[1]!) / (b[1]! - a[1]!)) * (b[0]! - a[0]!) ? !d : d; }, false);
 const crosses = (a: number[], b: number[]) => a[0]! < b[2]! && a[2]! > b[0]! && a[1]! < b[3]! && a[3]! > b[1]!;
 
-/** Dónde va cada nombre, con su área y su nota si caben: su lugar de siempre (plano_svg.py) o, si ahí hay un equipo, el más cercano libre del cuarto. */
+/** Where each name goes, with its area and note if they fit: its usual spot (plano_svg.py) or, if a device is there, the closest free spot in the room. */
 export function names(rooms: Room[], busy: number[][] = [], small = false) {
   return rooms.map((c) => {
     const { x0, y0, x1, y1 } = box(c.polygon), w = y1 - y0, h = x1 - x0;
@@ -54,7 +54,7 @@ export function names(rooms: Room[], busy: number[][] = [], small = false) {
   });
 }
 
-/** Dónde dice a dónde lleva la escalera: en su tramo largo. */
+/** Where the stairs say where they lead: on their long run. */
 export function stairsOf(floor: string, small = false) {
   const e = home.floors.find((p) => p.id === floor)?.stairs;
   if (!e) return null;

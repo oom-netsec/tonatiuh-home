@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, until, go, test, EXPECTED } from './base';
 
 // Los de la interfaz (formato.ts), leídos como texto: el módulo usa runas y aquí no hay compilador de Svelte.
-const TYPES = [...readFileSync(new URL('../../src/lib/format.ts', import.meta.url), 'utf8').split('export const TIPOS')[1]!.split('};')[0]!.matchAll(/get (\w+)\(\) \{ return di\('comun\.\w+'\); \}/g)].map((m) => m[1]!);
+const TYPES = [...readFileSync(new URL('../../src/lib/format.ts', import.meta.url), 'utf8').split('export const TYPES')[1]!.split('};')[0]!.matchAll(/get (\w+)\(\) \{ return tr\('common\.\w+'\); \}/g)].map((m) => m[1]!);
 
 const pin = async (page: any, p: string, button: string) => { const d = page.getByRole('dialog'); await d.getByLabel('PIN').fill(p); await d.getByRole('button', { name: button, exact: true }).click(); return d; };
 
@@ -98,9 +98,9 @@ test('un puerto que se cae en el switch se ve solo', async ({ page, home }) => {
   await go(page, home, '/network/switch');
   const row = page.locator('tr', { hasText: 'Gi0/12' });
   await expect(row).toContainText('1,000 Mb/s');
-  await home.sent('/puerto/12/2');
+  await home.sent('/port/12/2');
   await expect(row).toContainText('abajo', { timeout: 75_000 });
-  await home.sent('/puerto/12/1');
+  await home.sent('/port/12/1');
   await expect(row).toContainText('1,000 Mb/s', { timeout: 75_000 });
 });
 
@@ -113,7 +113,7 @@ test('respaldos: tomar, comparar, ahora contra arranque y descargar con PIN', as
   await expect(page.getByText(/respaldo.*(tomado|listo|guardado)|igual/i).first()).toBeVisible({ timeout: 75_000 });
   await page.getByRole('button', { name: 'Qué cambió' }).first().click();
   await expect(page.locator('.comp')).toContainText('vuelta', { timeout: 20_000 });
-  await go(page, home, '/operations/backups?device=switch&a=firstRun&b=now');
+  await go(page, home, '/operations/backups?device=switch&a=start&b=now');
   // una dirección con «ahora» no lee el switch sola: deja los lados elegidos y se compara a mano
   await page.locator('section', { has: page.getByLabel('Primera configuración') }).first().getByRole('button', { name: 'Comparar', exact: true }).click();
   await expect(page.locator('.comp')).toContainText('hostname', { timeout: 75_000 });
@@ -239,7 +239,7 @@ test('ajustes: usuario nuevo con 12 caracteres, llave de pared que abre su panta
   await page.keyboard.press('Escape');
   await page.locator('tr', { hasText: 'Cocina' }).getByRole('button', { name: 'Revocar' }).click();
   await pin(page, home.pin, 'Revocar');
-  await until('el renglón con el nombre de la llave', async () => (await home.request('admin', 'GET', '/operations/audit-log')).data.some((a: any) => a.what === 'revocar llave de pared' && a.object === 'Cocina'), 10_000);
+  await until('el renglón con el nombre de la llave', async () => (await home.request('admin', 'GET', '/operations/auditLog')).data.some((a: any) => a.what === 'revoke wall key' && a.object === 'Cocina'), 10_000);
   await expect(p.getByText('Esta pantalla no tiene acceso')).toBeVisible({ timeout: 75_000 });
   await c.close();
 });
@@ -253,9 +253,9 @@ test('el núcleo se reinicia: avisa, vuelve solo y sigue en vivo, con la misma s
   home.launch('core');
   await expect(page.getByText('Sin datos en vivo')).toHaveCount(0, { timeout: 45_000 });
   await until('el switch de vuelta', () => home.request('viewer', 'GET', '/network/switch'), 90_000);
-  await home.sent('/puerto/12/2');
+  await home.sent('/port/12/2');
   await expect(page.locator('tr', { hasText: 'Gi0/12' })).toContainText('abajo', { timeout: 40_000 });
-  await home.sent('/puerto/12/1');
+  await home.sent('/port/12/1');
   await home.list();
   expect(spy.complaints.filter((q) => !/ERR_|Failed to load/.test(q))).toEqual([]);
 });
@@ -333,8 +333,8 @@ test('plantilla cortada a la mitad: revisar, regresar y dar por bueno; y un puer
   test.setTimeout(400_000);
   await home.session(page.context(), 'admin');
   const d = page.getByRole('dialog'), e = d.getByLabel('Entiendo lo que se cae'), path = '/network/switch/template?port=Gi0%2F4&template=pc';
-  await home.sent('/corta/si');
-  await home.sent('/renglon', ' ip access-group 10 in\n');
+  await home.sent('/cut/on');
+  await home.sent('/line', ' ip access-group 10 in\n');
   const cut = async () => {
     await expect(async () => { // la foto tarda hasta un minuto en ver lo último que se escribió
       await go(page, home, path);
@@ -374,7 +374,7 @@ test('plantilla cortada a la mitad: revisar, regresar y dar por bueno; y un puer
   await expect(d).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByRole('heading', { name: 'Simulacro' })).toBeVisible();
   await expect(page.locator('.progress .box', { hasText: 'se cortó' })).toHaveCount(0);
-  await home.sent('/corta/no');
+  await home.sent('/cut/off');
   await go(page, home, '/network/switch/template?port=Gi0%2F9&template=pc');
   const anotherOne = page.getByRole('button', { name: 'Otro simulacro' });
   await expect(anotherOne.or(page.getByLabel('Descripción'))).toBeVisible();
@@ -388,5 +388,5 @@ test('plantilla cortada a la mitad: revisar, regresar y dar por bueno; y un puer
   }).toPass({ timeout: 150_000 });
   await expect(page.locator('main').getByRole('button', { name: 'Aplicar', exact: true })).toHaveCount(0);
   await expect(page.locator('main').getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
-  await home.sent('/renglon', '');
+  await home.sent('/line', '');
 });

@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
-  // El encabezado de una columna ordenable: asc → desc → sin orden, con su flecha; aria-sort solo en la ordenada.
-  // En fichas (teléfono) el encabezado no se ve: su botón sale del tabulador y se ordena con «Ordenar por».
+  // The header of a sortable column: asc → desc → unsorted, with its arrow; aria-sort only on the sorted one.
+  // As cards (phone) the header is hidden: its button leaves the tab order and sorting goes through «Sort by».
   import type { Snippet } from 'svelte';
   import { language } from '#lib/language/language.svelte';
   import type { Order } from './order.svelte';
@@ -15,7 +15,7 @@
 
 <style>
   .order { all: unset; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 24px; cursor: pointer; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; }
-  .order:focus-visible { outline: 2px solid var(--luz); outline-offset: 2px; }
+  .order:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; }
   th.right .order { flex-direction: row; justify-content: flex-end; width: 100%; }
-  .arrow { font-size: 0.7em; color: var(--t3); } .arrow.set { color: var(--luz); }
+  .arrow { font-size: 0.7em; color: var(--t3); } .arrow.set { color: var(--light); }
 </style>

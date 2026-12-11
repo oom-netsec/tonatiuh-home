@@ -1,4 +1,4 @@
-/** La escena abierta en esta pantalla: su tema y las cámaras que enciende. Vale mientras está abierta; no toca la cuenta ni manda nada. */
+/** The scene open on this screen: its theme and the cameras it turns on. Lasts while it is open; touches neither the account nor sends anything. */
 class Scene {
   theme = $state<'gold' | 'ivory' | null>(null);
   cameras = $state.raw<ReadonlySet<string>>(new Set());

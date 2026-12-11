@@ -1,5 +1,5 @@
 <script lang="ts">
-  // La historia de algo en la red: la de un equipo o la de una MAC sin alta.
+  // The history of something on the network: a device's, or an unregistered MAC's.
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import { duration, shortDate, num } from '#lib/format';
@@ -27,8 +27,8 @@
 <style>
   h3 { margin-bottom: 0.4rem; } dt { color: var(--t2); font-size: 0.88rem; } dd { margin: 0; }
   .figures { display: flex; flex-wrap: wrap; gap: 1rem 2.6rem; align-items: flex-end; margin: 0 0 1.6rem; } .figures dd { display: flex; font-size: 1.7rem; line-height: 1.2; } .figures div:first-child dd { font-size: 2.9rem; font-weight: 300; line-height: 1.1; }
-  .hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 6rem; margin: 0.8rem 0 2.4rem; } .hours span { position: relative; border-bottom: 1px solid var(--filo-fuerte); } .hours i { display: block; height: 100%; background: linear-gradient(180deg, var(--metal), var(--hondo)); transform-origin: bottom; } .hours small { position: absolute; top: calc(100% + 0.25rem); font-size: 0.72rem; color: var(--t3); }
+  .hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 6rem; margin: 0.8rem 0 2.4rem; } .hours span { position: relative; border-bottom: 1px solid var(--edge-strong); } .hours i { display: block; height: 100%; background: linear-gradient(180deg, var(--metal), var(--deep)); transform-origin: bottom; } .hours small { position: absolute; top: calc(100% + 0.25rem); font-size: 0.72rem; color: var(--t3); }
   .twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.4rem 2.4rem; } h3 { margin-bottom: 0.4rem; }
-  .part { display: flex; justify-content: space-between; flex-wrap: wrap; padding: 0.4rem 0; font-size: 0.9rem; } .line { width: 100%; height: 3px; margin-top: 0.3rem; background: var(--filo); overflow: hidden; } .line b { display: block; height: 100%; background: var(--metal); transform-origin: left; }
+  .part { display: flex; justify-content: space-between; flex-wrap: wrap; padding: 0.4rem 0; font-size: 0.9rem; } .line { width: 100%; height: 3px; margin-top: 0.3rem; background: var(--edge); overflow: hidden; } .line b { display: block; height: 100%; background: var(--metal); transform-origin: left; }
   .footer { margin-top: 1.2rem; }
 </style>

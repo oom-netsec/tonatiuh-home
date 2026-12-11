@@ -1,6 +1,6 @@
 <script lang="ts">
-  // El agente de una PC o servidor. Solo para quien administra. La contraseña nueva vive solo aquí, mientras se ve:
-  // ni en el estado compartido, ni en la dirección, ni en el historial; al cerrarla o salir, se pierde.
+  // The agent of a PC or server. Admins only. The new password lives only here, while shown:
+  // not in shared state, nor the URL, nor the history; on closing or leaving, it is gone.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
@@ -12,7 +12,7 @@
   import Icon from '#lib/components/Icon.svelte';
   let { e }: { e: E['Device'] } = $props();
   const path = untrack(() => ({ device: e.id }));
-  /** 404 = no tiene agente: es un estado, no un error. */
+  /** 404 = no agent: a state, not an error. */
   const r = use(`agente:${path.device}`, async () => { try { return { a: await request(api.GET('/devices/{device}/agent', { params: { path } })) }; } catch (f) { if (f instanceof Failure && f.state === 404) return { a: null }; throw f; } }, 'inventory');
   let a = $state.raw<E['NewAgent'] | null>(null);
   const noAgent = $derived(e.type === 'server' ? tr('devices.serverHasNoAgent') : tr('devices.computerHasNoAgent'));
@@ -26,9 +26,9 @@
   }
   function revoke() {
     ui.pin = { title: tr('devices.revokeAgent'), text: tr('devices.userStopsCountingRight'), button: tr('devices.revoke'), danger: true, warning: tr('devices.doingRestartsHomeBroker'),
-      run: async (pin) => { await request(api.DELETE('/devices/{device}/agent', { params: { path, header: { 'X-Pin': pin } } })); a = null; await r.load(); } }; // 202: sigue «revocado» hasta que el broker lo acuse
+      run: async (pin) => { await request(api.DELETE('/devices/{device}/agent', { params: { path, header: { 'X-Pin': pin } } })); a = null; await r.load(); } }; // 202: stays «revoked» until the broker acknowledges it
   }
-  const example = (x: { user: string; topic: string }) => tr('devices.serverTonatiuhLocalCa', { port: a?.port ?? 8883, user: x.user, theme: x.topic });
+  const example = (x: { user: string; topic: string }) => tr('devices.serverTonatiuhLocalCa', { port: a?.port ?? 8883, user: x.user, topic: x.topic });
 </script>
 
 <section aria-labelledby="agente-h">
@@ -73,8 +73,8 @@
 
 <style>
   .head h2 { margin: 0; } section > p { margin: 0.4rem 0 0.9rem; }
-  .a-time { margin: 0 0 1.2rem; padding: 1rem 1.1rem; border: 1px solid var(--metal); border-radius: var(--corte); min-width: 0; }
-  legend { padding: 0 0.4rem; font: 400 1.05rem var(--titulos); }
+  .a-time { margin: 0 0 1.2rem; padding: 1rem 1.1rem; border: 1px solid var(--metal); border-radius: var(--cut); min-width: 0; }
+  legend { padding: 0 0.4rem; font: 400 1.05rem var(--headings); }
   .warning { display: flex; gap: 0.45rem; align-items: flex-start; margin: 0.4rem 0 0.8rem; }
   .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.6rem 0; }
   .data div { display: grid; grid-template-columns: 9rem 1fr; gap: 0.6rem; padding: 0.4rem 0; } dt { color: var(--t2); } dd { margin: 0; overflow-wrap: anywhere; }

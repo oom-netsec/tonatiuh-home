@@ -1,4 +1,4 @@
-// Qué cambió, para leerlo: dos objetos del servidor → renglones con nombre y valor en el idioma activo. Sin JSON ni claves internas en pantalla.
+// What changed, readable: two server objects → lines with name and value in the active language. No JSON or internal keys on screen.
 import { tr } from '#lib/language/language.svelte';
 import { value } from '#lib/language/values';
 import { STAGE, type } from './format';
@@ -11,7 +11,7 @@ const FIELD: Record<string, string> = {
   get user() { return tr('common.user'); }, get role() { return tr('common.role'); }, get active() { return tr('common.canSign'); }, get on() { return tr('common.light'); },
 };
 const VALUE: Record<string, string> = { dhcp: 'DHCP', get fixed() { return tr('common.static'); }, get reservation() { return tr('common.reserved'); }, get none() { return tr('common.none'); }, ping: 'ping', get tcp() { return tr('common.tcpPort'); }, get source() { return tr('common.ownSource'); }, get set() { return tr('common.set'); }, get missing() { return tr('common.missing'); }, get admin() { return tr('common.administrator2'); }, get viewer() { return tr('common.viewOnly'); } };
-const SILENT = new Set(['id', 'revision', 'created', 'device']); // de la máquina
+const SILENT = new Set(['id', 'revision', 'created', 'device']); // machine-only
 
 const de = (or: Record<string, string>, k: string) => (Object.hasOwn(or, k) ? or[k] : undefined);
 export interface Change { k: string; a: string; d: string }
@@ -26,7 +26,7 @@ function sheets(x: Record<string, unknown>, before = ''): Map<string, string> {
     if (Array.isArray(v)) {
       v.forEach((e, i) => {
         if (!isObject(e)) { r.set(`${n} ${i + 1}`, String(e)); return; }
-        const which = String(e.mac ?? (e.channel ? tr('common.channel', { channel: e.channel as number }) : v.length > 1 ? i + 1 : '')); // la MAC dice cuál es aunque cambie de lugar en la lista
+        const which = String(e.mac ?? (e.channel ? tr('common.channel', { channel: e.channel as number }) : v.length > 1 ? i + 1 : '')); // the MAC says which one it is even if it moves in the list
         r.set(`${n} ${which}`.trim(), tr('common.present'));
         for (const [a, b] of sheets({ ...e, mac: null, channel: null }, `${n} ${which}`.trim())) r.set(a, b);
       });
@@ -36,7 +36,7 @@ function sheets(x: Record<string, unknown>, before = ''): Map<string, string> {
   return r;
 }
 
-/** Solo lo distinto. Un alta o un borrado completos no se enlistan: su renglón ya lo dice. */
+/** Only what differs. A whole creation or deletion is not listed: its line already says so. */
 export function changes(before: unknown, after: unknown): Change[] {
   if (!isObject(before) || !isObject(after)) return [];
   const a = sheets(before), d = sheets(after), r: Change[] = [];
@@ -45,7 +45,7 @@ export function changes(before: unknown, after: unknown): Change[] {
 }
 
 const read = (t: string | null): unknown => { if (t === null || !/^[[{]/.test(t)) return t; try { return JSON.parse(t); } catch { return t; } };
-/** Los de la bitácora llegan como texto, a veces con un objeto adentro. */
+/** Audit log ones arrive as text, sometimes with an object inside. */
 export function auditEntryChanges(before: string | null, after: string | null): Change[] {
   const a = read(before), d = read(after);
   if (isObject(a) || isObject(d)) return changes(a, d);

@@ -1,5 +1,5 @@
-// El indicador que viaja a lo elegido: una raya de luz y una chispa que solo se ve en el trayecto. Recuerda dónde estaba
-// aunque la tira se vuelva a montar en otra página. Se coloca con transform; quieto no hace nada.
+// The indicator that travels to the selection: a streak of light and a spark seen only in transit. It remembers where it was
+// even if the strip remounts on another page. Placed with transform; at rest it does nothing.
 import type { Attachment } from 'svelte/attachments';
 import { level } from '#lib/state/level.svelte';
 import { WEIGHT, TRIP } from './timings';

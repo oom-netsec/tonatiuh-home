@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Amanecer: el sol del logo se arma por capas y se abre (telón). 1.6 s, se salta con tocar o teclear, una vez por sesión del navegador.
+  // Sunrise: the logo's sun builds up in layers and opens (curtain). 1.6 s, skipped by a tap or key, once per browser session.
   import { tr } from '#lib/language/language.svelte';
   let { theme, onOpen, onFinish }: { theme: 'gold' | 'ivory'; onOpen: () => void; onFinish: () => void } = $props();
   const LAYERS = ['minor', 'major', 'ring', 'disk', 'left-t', 'right-t'] as const;
@@ -18,10 +18,10 @@
   <div class="scene" aria-hidden="true">
     <div class="dawn"></div>
     <div class="sun">
-      {#each LAYERS as c (c)}<img class={c} src="/marca/{theme}-{c}.svg" alt="" onload={start} onerror={start} />{/each}
+      {#each LAYERS as c (c)}<img class={c} src="/brand/{theme}-{c}.svg" alt="" onload={start} onerror={start} />{/each}
     </div>
     <div class="ground"></div>
-    <div class="word"><img src="/marca/tonatiuh-word-{theme}.svg" alt="" onload={start} onerror={start} /></div>
+    <div class="word"><img src="/brand/tonatiuh-word-{theme}.svg" alt="" onload={start} onerror={start} /></div>
   </div>
   <button class="viewer-only" onclick={finish}>{tr('common.skipIntro')}</button>
 </div>
@@ -32,17 +32,17 @@
   .sun { position: relative; width: 58%; aspect-ratio: 1; }
   .sun img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
   .dawn { position: absolute; left: 50%; top: 0; width: 170%; aspect-ratio: 1; translate: -50% -22%; background: var(--halo) center / 100% 100% no-repeat; opacity: 0; }
-  .ground { width: 180%; height: 1px; margin: 2.2rem 0 1.4rem; background: var(--metal-filo); transform: scaleX(0); }
+  .ground { width: 180%; height: 1px; margin: 2.2rem 0 1.4rem; background: var(--metal-edge); transform: scaleX(0); }
   .word { overflow: hidden; width: 100%; } .word img { display: block; width: 100%; opacity: 0; }
-  [data-running] .dawn { animation: alba 1100ms var(--peso) 120ms both; }
-  [data-running] .minor { animation: giro-a 900ms var(--peso) 60ms both; }
-  [data-running] .major { animation: giro-b 900ms var(--peso) 140ms both; }
-  [data-running] .ring { animation: nace 620ms var(--peso) 360ms both; }
-  [data-running] .disk { animation: nace 560ms var(--peso) 440ms both; }
-  [data-running] .left-t { animation: de-izq 520ms var(--peso) 620ms both; }
-  [data-running] .right-t { animation: de-der 520ms var(--peso) 620ms both; }
-  [data-running] .ground { animation: abre 760ms var(--peso) 420ms both; }
-  [data-running] .word img { animation: emerge 640ms var(--peso) 720ms both; }
+  [data-running] .dawn { animation: alba 1100ms var(--ease) 120ms both; }
+  [data-running] .minor { animation: giro-a 900ms var(--ease) 60ms both; }
+  [data-running] .major { animation: giro-b 900ms var(--ease) 140ms both; }
+  [data-running] .ring { animation: nace 620ms var(--ease) 360ms both; }
+  [data-running] .disk { animation: nace 560ms var(--ease) 440ms both; }
+  [data-running] .left-t { animation: de-izq 520ms var(--ease) 620ms both; }
+  [data-running] .right-t { animation: de-der 520ms var(--ease) 620ms both; }
+  [data-running] .ground { animation: abre 760ms var(--ease) 420ms both; }
+  [data-running] .word img { animation: emerge 640ms var(--ease) 720ms both; }
   @keyframes alba { from { opacity: 0; transform: translateY(16%) scale(0.5); } to { opacity: 0.9; transform: none; } }
   @keyframes giro-a { from { opacity: 0; transform: rotate(-50deg) scale(0.4); } to { opacity: 1; transform: none; } }
   @keyframes giro-b { from { opacity: 0; transform: rotate(42deg) scale(0.55); } to { opacity: 1; transform: none; } }

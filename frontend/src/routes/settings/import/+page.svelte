@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Exportar e importar. Importar va en dos pasos: el simulacro no cambia nada; aplicar pide el PIN y la huella del simulacro.
+  // Export and import. Import takes two steps: the dry run changes nothing; applying asks for the PIN and the dry run's fingerprint.
   import { tick } from 'svelte';
   import { tr } from '#lib/language/language.svelte';
   import { api, download, Failure, request, type E } from '#lib/api/client';
@@ -13,7 +13,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import Title from '#lib/components/Title.svelte';
 
-  const sws = useSwitches(); // la programada dice de qué switch es: con dos, Gi0/9 no basta
+  const sws = useSwitches(); // a scheduled change says which switch it's for: with two, Gi0/9 isn't enough
   let file = $state.raw<E['ImportedFile'] | null>(null);
   let s = $state.raw<E['ImportDryRun'] | null>(null);
   let done = $state.raw<E['ImportResult'] | null>(null);
@@ -40,7 +40,7 @@
     if (await simulate(a, false)) file = a;
   }
 
-  /** Con o sin programadas: cambia lo que haría y la huella, así que se vuelve a simular. */
+  /** With or without scheduled changes: what it would do and the fingerprint change, so it runs the dry run again. */
   async function simulate(a: E['ImportedFile'], withIt: boolean) {
     simulating = true; badStreams = '';
     try { s = await request(api.POST('/settings/import/dryRun', { params: { query: withIt ? { scheduledChanges: true } : {} }, body: a })); return true; } catch (x) { if (x instanceof Failure) badStreams = x.message; else ui.failed(x); return false; } finally { simulating = false; }
@@ -52,11 +52,11 @@
       run: async (pin) => {
         try { done = await request(api.POST('/settings/import', { params: { header: { 'X-Pin': pin } }, body: { fingerprint: x.fingerprint, file: a, scheduledChanges: x.withScheduledChanges } })); } catch (f) {
           if (!(f instanceof Failure && f.code === 'change')) throw f;
-          ui.pin = null; // reintentar con la misma huella volvería a fallar: se simula otra vez, con la misma bandera
+          ui.pin = null; // retrying with the same fingerprint would fail again: dry-run again, with the same flag
           if (await simulate(a, x.withScheduledChanges)) badStreams = tr('settings.somethingChangedSinceSimulation');
           return;
         }
-        s = null; file = null; ui.pin = null; // cerrarlo aquí: si no, el diálogo devuelve el foco a quien lo abrió, que ya no está
+        s = null; file = null; ui.pin = null; // close it here: otherwise the dialog returns focus to whatever opened it, which is gone
         await tick(); result?.focus();
       } };
   }
@@ -108,12 +108,12 @@
 
 <style>
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 2rem clamp(2rem, 5vw, 5rem); max-width: 72rem; margin-bottom: 2.4rem; }
-  section > p { margin-bottom: 1.2rem; } h2 { margin-bottom: 0.8rem; } .upload { position: relative; } .upload:focus-within { outline: 2px solid var(--luz); outline-offset: 3px; }
-  .badStreams { color: var(--caido); margin-top: 1rem; } .badStreams:empty { margin: 0; } .done .warning { margin-top: 0.6rem; color: var(--aviso); } .done:empty { margin: 0; padding: 0; border: 0; } .done { margin-top: 1rem; padding: 1rem 1.2rem; border-left: 2px solid var(--metal); background: var(--velo); }
-  .dryRun { max-width: 72rem; padding-top: 1.6rem; border-top: 1px solid var(--filo); }
+  section > p { margin-bottom: 1.2rem; } h2 { margin-bottom: 0.8rem; } .upload { position: relative; } .upload:focus-within { outline: 2px solid var(--light); outline-offset: 3px; }
+  .badStreams { color: var(--down); margin-top: 1rem; } .badStreams:empty { margin: 0; } .done .warning { margin-top: 0.6rem; color: var(--warning); } .done:empty { margin: 0; padding: 0; border: 0; } .done { margin-top: 1rem; padding: 1rem 1.2rem; border-left: 2px solid var(--metal); background: var(--veil); }
+  .dryRun { max-width: 72rem; padding-top: 1.6rem; border-top: 1px solid var(--edge); }
   .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.4rem 2.4rem; margin: 1.2rem 0; }
   h3 { font-size: 1rem; margin: 0 0 0.6rem; } ul { margin: 0 0 0.8rem; padding: 0; list-style: none; display: grid; gap: 0.5rem; } li { overflow-wrap: anywhere; }
-  .conflicts h3, .conflicts li { color: var(--caido); } li .warning { color: var(--aviso); }
+  .conflicts h3, .conflicts li { color: var(--down); } li .warning { color: var(--warning); }
   .obj { display: inline-block; min-width: 5.5rem; color: var(--t2); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
   .checkbox { display: flex; gap: 0.6rem; align-items: center; margin-top: 1.2rem; } .checkbox + p { margin: 0.3rem 0 1.2rem 1.9rem; }
   .dryRun > .button { margin-top: 1rem; }

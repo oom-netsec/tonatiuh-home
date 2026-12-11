@@ -1,32 +1,32 @@
-// La geometría llega con la sesión (maqueta.svelte.ts): antes de entrar no hay casa.
+// The geometry arrives with the session (layout.svelte.ts): before signing in there is no house.
 import { build, type Home, type Layout } from './layout';
 
 export const COS = Math.sqrt(3) / 2;
-export const SEP = 600; // separación entre pisos, en unidades del plano
+export const SEP = 600; // spacing between floors, in plane units
 export const DEVICE_Z = 46;
 export const MARGIN = 70;
 export type Xy = [number, number];
 export const iso = (x: number, y: number, z = 0): Xy => [(x - y) * COS, (x + y) * 0.5 - z];
 
-/** Caja de toda la maqueta: los pisos de abajo quedan abajo. */
+/** Box of the whole model: lower floors stay below. */
 const boxOf = (c: Home) => { const n = Math.max(1, c.floors.length); return { x: c.box.x - MARGIN, y: -(n - 1) * SEP - 110, width: c.box.width + MARGIN * 2, height: c.box.height + (n - 1) * SEP + 110 + 60 }; };
 export const EMPTY: Layout = { lot: [0, 0], floors: [] };
 export let home: Home = build(EMPTY);
 export let BOX = boxOf(home);
 export let FLOORS: { id: string; title: string }[] = [];
-/** Antes de montar lo que la pinta; al salir, vacía. */
+/** Before mounting whatever paints it; on leaving, empty. */
 export function setHome(m: Layout) { home = build(m); BOX = boxOf(home); FLOORS = home.floors.map((p) => ({ id: p.id, title: p.title })); }
 export const levelOf = (floor: string) => home.floors.findIndex((p) => p.id === floor);
 export const upload = (floor: string) => -Math.max(0, levelOf(floor)) * SEP;
 
-/** Punto de la maqueta como fracción 0–1 de la caja */
+/** A point of the model as a 0–1 fraction of the box */
 export function fraction(floor: string, x: number, y: number, z = DEVICE_Z): Xy {
   const [a, b] = iso(x, y, z);
   return [(a - BOX.x) / BOX.width, (b + upload(floor) - BOX.y) / BOX.height];
 }
 
 export interface Site { floor: string; x: number; y: number }
-/** Camino de un equipo a otro, en fracciones: por cable dobla en escuadra y sube recto; por Wi-Fi va directo. */
+/** Path from one device to another, in fractions: by cable it turns at right angles and goes straight up; by Wi-Fi it goes direct. */
 export function path(a: Site, b: Site, type: 'cable' | 'wifi' | 'logical'): Xy[] {
   if (type !== 'cable') return [fraction(a.floor, a.x, a.y), fraction(b.floor, b.x, b.y)];
   const p: Xy[] = [fraction(a.floor, a.x, a.y), fraction(a.floor, a.x, a.y, 4), fraction(a.floor, b.x, a.y, 4), fraction(a.floor, b.x, b.y, 4)];
@@ -37,7 +37,7 @@ export function path(a: Site, b: Site, type: 'cable' | 'wifi' | 'logical'): Xy[]
 
 export const length = (p: Xy[], an: number, al: number) => p.slice(1).reduce((s, q, i) => s + Math.hypot((q[0] - p[i]![0]) * an, (q[1] - p[i]![1]) * al), 0);
 
-/** Cuadros de animación (solo transform y opacity) para recorrer el camino a paso parejo. */
+/** Animation keyframes (transform and opacity only) to travel the path at an even pace. */
 export function frames(p: Xy[], an: number, al: number): Keyframe[] {
   const total = length(p, an, al) || 1;
   let goes = 0;
@@ -48,10 +48,10 @@ export function frames(p: Xy[], an: number, al: number): Keyframe[] {
   });
 }
 
-/** Lado que se puede tocar de un equipo, en px, más un pelo (Marcador.svelte). */
+/** A device's tappable side, in px, plus a hair (Marker.svelte). */
 export const markSide = () => Math.max(24, 1.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)) + 1;
 
-/** Aparta lo que se encima (en px) para que cada equipo se pueda tocar; mueve lo menos posible. */
+/** Separates what overlaps (in px) so each device can be tapped; moves as little as possible. */
 export function split(ps: Xy[], min: number): Xy[] {
   const r = ps.map((p): Xy => [...p]);
   for (let v = 0; v < 60; v++) {

@@ -30,7 +30,7 @@
   const PAD = { top: '24px', bottom: '34px', left: '34px', right: '34px' } as const;
   const types = { device: DeviceNode, group: GroupNode }, cableTypes = { cable: Cable };
   const fromServer = (d: E['Diagram']): Draft => ({ nodes: d.nodes, groups: d.groups.filter((g) => !g.automatic && g.id !== AUTO), links: d.links });
-  /** «Dispositivos comunes»: lo llena el núcleo y se pinta aparte; no se guarda. */
+  /** «Common devices»: the core fills it and it is painted apart; not saved. */
   const autoOf = (d: E['Diagram']) => d.groups.find((g) => g.automatic || g.id === AUTO) ?? null;
   let auto = $state.raw<E['Group'] | null>(untrack(() => autoOf(diagram)));
 
@@ -44,19 +44,19 @@
   const byId = $derived(new Map(devices.map((e) => [e.id, e])));
   const stateOf = (id: string) => live.states.get(id) ?? byId.get(id)?.state ?? 'unknown';
 
-  // Solo se recalculan al soltar: dependen del borrador, no de los estados en vivo.
-  /** «Dispositivos comunes» en su rejilla. Si el borrador baja más (Acomodar, un arrastre), el grupo baja con él para no quedar encimado; al guardar, el núcleo lo vuelve a poner. */
+  // Recomputed only on release: they depend on the draft, not on live states.
+  /** «Common devices» on its grid. If the draft extends lower (Arrange, a drag), the group moves down with it so it doesn't overlap; on save, the core places it again. */
   const common = $derived.by(() => {
     if (!auto) return { au: null, inAuto: [] as string[], r: null };
     const depth = Math.max(...current.nodes.map((n) => n.y + HEIGHT), ...current.groups.map((x) => x.y + x.height)) + 60, au = { ...auto, y: Math.max(auto.y, depth) };
     const inAuto = (au.devices ?? []).filter((id) => !current.nodes.some((n) => n.device === id));
     return { au, inAuto, r: grid({ ...au, devices: inAuto }) };
   });
-  // Las rutas cuentan también con las tarjetas del automático: sus enlaces no las cruzan.
+  // Routes also account for the automatic group's cards: their links don't cross them.
   const routes = $derived(drawRoutes([...current.nodes, ...(common.r?.positions.map((p) => ({ ...p, group: AUTO })) ?? [])], current.links));
 
-  let choose: string | null = null; // lo recién creado queda elegido en cuanto se pinta
-  /** Del borrador a lo que pinta Svelte Flow. Conserva lo elegido. */
+  let choose: string | null = null; // what was just created is selected as soon as it is painted
+  /** From the draft to what Svelte Flow paints. Keeps the selection. */
   function paint() {
     const only = choose ? new Set([choose]) : null, selection = only ?? new Set(nodes.filter((n) => n.selected).map((n) => n.id)), sel = only ?? new Set(edges.filter((e) => e.selected).map((e) => e.id));
     choose = null;
@@ -72,15 +72,15 @@
       }),
     ];
     edges = current.links.flatMap((l) => {
-      const there = (id: string) => pos.has(id) || inAuto.includes(id); // 1.20: los del automático también traen sus enlaces
+      const there = (id: string) => pos.has(id) || inAuto.includes(id); // 1.20: the automatic group's ones bring their links too
       if (!there(l.a.device) || !there(l.b.device)) return [];
       const path = routes.get(l.id);
       return [{ id: l.id, type: 'cable', source: l.a.device, target: l.b.device, sourceHandle: path?.from ?? 'bottom', targetHandle: path?.to ?? 'top', selected: sel.has(l.id), ariaLabel: tr('network.link2', { name: byId.get(l.a.device)?.name, name2: byId.get(l.b.device)?.name }), data: { type: l.type, mbps: l.mbps, port: l.b.port ?? l.a.port, points: path?.points ?? null, new: !base.links.some((x) => x.id === l.id) } }];
     });
   }
-  // Repinta con lo del inventario y los estados en vivo, sin tocar el borrador.
+  // Repaints with the inventory and live states, without touching the draft.
   $effect(() => { void byId; void edits; void [...live.states]; void current; untrack(paint); });
-  // Si llega una versión nueva y no hay borrador, se adopta sola.
+  // If a new version arrives and there is no draft, it is adopted on its own.
   $effect(() => { const d = diagram; untrack(() => { if (d.revision !== revision && !dirty && !busy) adopt(d); else if (!dirty && !busy && !same(d.links, base.links)) adopt(d); }); });
 
   function adopt(d: E['Diagram'], draft?: Draft) {
@@ -96,14 +96,14 @@
   const undo = () => { h.undo(); sync(); };
   const redo = () => { h.redo(); sync(); };
 
-  /** De lo pintado al borrador: posiciones absolutas y a qué grupo cayó cada quien. */
+  /** From what is painted to the draft: absolute positions and which group each one landed in. */
   function read() {
     const abs = (n: Node) => { const p = n.parentId ? nodes.find((x) => x.id === n.parentId) : undefined; return { x: Math.round(n.position.x + (p?.position.x ?? 0)), y: Math.round(n.position.y + (p?.position.y ?? 0)) }; };
     const groups = current.groups.flatMap((g) => { const n = nodes.find((x) => x.id === g.id); return n ? [{ ...g, x: Math.round(n.position.x), y: Math.round(n.position.y), width: Math.round(n.width ?? n.measured?.width ?? g.width), height: Math.round(n.height ?? n.measured?.height ?? g.height) }] : []; });
     const g0 = nodes.find((x) => x.id === AUTO), inside = (q: { x: number; y: number }) => !!g0 && q.x + WIDTH / 2 >= g0.position.x && q.x + WIDTH / 2 <= g0.position.x + (g0.width ?? 0) && q.y + HEIGHT / 2 >= g0.position.y && q.y + HEIGHT / 2 <= g0.position.y + (g0.height ?? 0);
-    // Soltar uno en «Dispositivos comunes» lo manda ahí: el núcleo quita su Nodo si cabe, o contesta 400 (solo_comunes).
+    // Dropping one in «Common devices» sends it there: the core removes its Node if it fits, or answers 400 (common_only).
     const graphNodes = current.nodes.flatMap((m) => { const n = nodes.find((x) => x.id === m.device); if (!n) return []; const q = abs(n); return [{ ...m, ...q, group: inside(q) ? AUTO : groupOf(q.x, q.y, groups) }]; });
-    for (const n of nodes) if (n.parentId === AUTO && !graphNodes.some((m) => m.device === n.id)) { const q = abs(n); if (!inside(q)) graphNodes.push({ device: n.id, ...q, group: groupOf(q.x, q.y, groups) }); } // arrastrado fuera: se queda donde cayó
+    for (const n of nodes) if (n.parentId === AUTO && !graphNodes.some((m) => m.device === n.id)) { const q = abs(n); if (!inside(q)) graphNodes.push({ device: n.id, ...q, group: groupOf(q.x, q.y, groups) }); } // dragged out: it stays where it landed
     const there = new Set(graphNodes.map((n) => n.device));
     const links = current.links.filter((l) => edges.some((e) => e.id === l.id) || !there.has(l.a.device) || !there.has(l.b.device));
     set({ nodes: graphNodes, groups, links });
@@ -154,11 +154,11 @@
     await ui.attempt(async () => { await request(api.PATCH('/devices/{device}', { params: { path: { device: e.id } }, body: { revision: e.revision, changes: { name: e.name, type: e.type, icon } } })); refresh('inventory'); });
   }
 
-  // Si el cajón le quita sitio al lienzo (iPad vertical, teléfono), se vuelve a encuadrar.
+  // If the drawer takes room from the canvas (portrait iPad, phone), it refits.
   let before = 0;
   function heightChanges(h: number) { if (before && Math.abs(h - before) > 60) frame(); before = h; }
 
-  // Lo que aún no está en el diagrama
+  // What is not in the diagram yet
   const away = $derived(devices.filter((e) => e.stage !== 'retired' && !current.nodes.some((n) => n.device === e.id) && !(auto?.devices ?? []).includes(e.id)));
   let enroll = $state.raw<{ mac: E['Pending']; x: number; y: number } | null>(null), drawer = $state(false), canvas = $state<HTMLElement>();
   function put(device: string, x: number, y: number) { set({ ...current, nodes: [...current.nodes, { device, x: Math.round(x), y: Math.round(y), group: groupOf(x, y, current.groups) }] }); }
@@ -174,7 +174,7 @@
   }
   const drags = (t: string) => (e: DragEvent) => { e.dataTransfer?.setData('text/plain', `tonatiuh:${t}`); };
 
-  // Guardar: primero el diagrama (ahí se sabe si alguien ganó), luego los enlaces.
+  // Save: first the diagram (that is where we learn if someone else won), then the links.
   let clash = $state.raw<{ own: E['Diagram']; changes: Change[] } | null>(null);
   async function save() {
     if (!dirty || busy) return;
@@ -183,8 +183,8 @@
       const d = await request(api.PUT('/network/diagrams/{diagram}', { params: { path: { diagram: diagram.id } }, body: { revision, nodes: current.nodes, groups: current.groups } }));
       const old = new Map(base.links.map((l) => [l.id, l])), body = (l: E['Link']) => ({ a: l.a, b: l.b, type: l.type });
       const created = new Map<string, E['Link']>();
-      let done = [...base.links]; // los enlaces como van quedando en el núcleo, por si ni siquiera se puede volver a leer
-      // Si releer falla, vale lo que contestó el PUT (su revisión) con los enlaces que sí entraron: el siguiente guardado no choca contra uno mismo.
+      let done = [...base.links]; // the links as they end up in the core, in case they can't even be read back
+      // If reading back fails, the PUT's answer (its revision) holds, with the links that did go in: the next save doesn't conflict with itself.
       const reread = () => request(api.GET('/network/diagrams/{diagram}', { params: { path: { diagram: d.id } } })).catch(() => ({ ...d, links: done }));
       try {
         for (const l of current.links) {
@@ -194,7 +194,7 @@
         }
         for (const v of base.links) if (!current.links.some((l) => l.id === v.id)) { await request(api.DELETE('/network/links/{link}', { params: { path: { link: v.id } } })); done = done.filter((x) => x.id !== v.id); }
       } catch (f) {
-        // No es atómico (el contrato guarda los enlaces aparte): lo que sí entró queda como base, con el id que le dio el núcleo, y lo que falta sigue en el borrador.
+        // Not atomic (the contract saves links separately): what did go in becomes the base, with the id the core gave it, and what is missing stays in the draft.
         adopt(await reread(), { ...current, links: current.links.map((l) => created.get(l.id) ?? l) });
         throw f;
       }
@@ -209,8 +209,8 @@
           clash = { own, changes: compare(base, current, fromServer(own)) };
         } catch (g) { ui.failed(g); }
       } else {
-        // 400 solo_comunes: lo que se soltó en «Dispositivos comunes» y no cabe ahí regresa a donde estaba
-        if (f instanceof Failure && (f.code === 'common_only' || f.key === 'error.diagram.common_only')) /* la clave, de respaldo mientras el núcleo diga «nodos» */ set({ ...current, nodes: current.nodes.flatMap((n) => (n.group !== AUTO ? [n] : base.nodes.filter((m) => m.device === n.device))) });
+        // 400 common_only: whatever was dropped in «Common devices» and doesn't belong there goes back where it was
+        if (f instanceof Failure && (f.code === 'common_only' || f.key === 'error.diagram.common_only')) /* the key, as a fallback while the core says «nodos» */ set({ ...current, nodes: current.nodes.flatMap((n) => (n.group !== AUTO ? [n] : base.nodes.filter((m) => m.device === n.device))) });
         ui.failed(f);
       }
     } finally { busy = false; }
@@ -346,29 +346,29 @@
 </Dialog>
 
 <style>
-  .editor { display: grid; grid-template-rows: auto minmax(0, 1fr); height: max(30rem, calc(100dvh - 15.6rem)); margin: calc(clamp(1.2rem, 2.4vh, 2rem) * -1) calc(var(--margen) * -1) -3rem; overflow: hidden; }
-  .body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; min-height: 0; border-top: 1px solid var(--filo); }
-  .canvas { position: relative; min-height: 0; background: radial-gradient(ellipse at 50% 30%, #100f0e, var(--fondo) 70%); }
-  .canvas :global(.svelte-flow) { --xy-background-color: transparent; --xy-background-pattern-color: #26221a; --xy-handle-background-color: #0c0c0f; --xy-handle-border-color: var(--hondo); --xy-edge-stroke: var(--hondo); --xy-connectionline-stroke: var(--luz); --xy-selection-background-color: var(--velo); --xy-selection-border: 1px solid var(--metal); --xy-attribution-background-color: transparent; --xy-resize-background-color: var(--metal); background: none; font-family: var(--texto-f); }
+  .editor { display: grid; grid-template-rows: auto minmax(0, 1fr); height: max(30rem, calc(100dvh - 15.6rem)); margin: calc(clamp(1.2rem, 2.4vh, 2rem) * -1) calc(var(--gutter) * -1) -3rem; overflow: hidden; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; min-height: 0; border-top: 1px solid var(--edge); }
+  .canvas { position: relative; min-height: 0; background: radial-gradient(ellipse at 50% 30%, #100f0e, var(--bg) 70%); }
+  .canvas :global(.svelte-flow) { --xy-background-color: transparent; --xy-background-pattern-color: #26221a; --xy-handle-background-color: #0c0c0f; --xy-handle-border-color: var(--deep); --xy-edge-stroke: var(--deep); --xy-connectionline-stroke: var(--light); --xy-selection-background-color: var(--veil); --xy-selection-border: 1px solid var(--metal); --xy-attribution-background-color: transparent; --xy-resize-background-color: var(--metal); background: none; font-family: var(--text-font); }
   .canvas :global(.svelte-flow__node) { border-radius: 0; padding: 0; background: none; border: 0; color: var(--t1); text-align: left; }
-  .canvas :global(.svelte-flow__node:focus-visible) { outline: 2px solid var(--luz); outline-offset: 3px; }
+  .canvas :global(.svelte-flow__node:focus-visible) { outline: 2px solid var(--light); outline-offset: 3px; }
   .canvas :global(.svelte-flow__handle) { width: 9px; height: 9px; rotate: 45deg; border-radius: 0; opacity: 0; }
   .canvas :global(.svelte-flow__node:hover .svelte-flow__handle.connectable), .canvas :global(.svelte-flow__node.selected .svelte-flow__handle.connectable) { opacity: 1; }
-  .canvas :global(.svelte-flow__edge-path) { stroke: var(--hondo); stroke-width: 1.4; opacity: 0.62; }
+  .canvas :global(.svelte-flow__edge-path) { stroke: var(--deep); stroke-width: 1.4; opacity: 0.62; }
   .canvas :global(.cable.wifi) { stroke-dasharray: 2 6; } .canvas :global(.cable.logical) { stroke-dasharray: 10 6; }
-  .canvas :global(.cable.new) { stroke: var(--luz); opacity: 1; } .canvas :global(.cable.chosen) { stroke: var(--luz); stroke-width: 2.2; opacity: 1; }
+  .canvas :global(.cable.new) { stroke: var(--light); opacity: 1; } .canvas :global(.cable.chosen) { stroke: var(--light); stroke-width: 2.2; opacity: 1; }
   .canvas :global(.svelte-flow__attribution) { font-size: 9px; color: var(--t3); } .canvas :global(.svelte-flow__attribution a) { color: var(--t3); }
   .canvas :global(.svelte-flow__edge-label) { background: none; }
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 1rem var(--margen) 0.9rem; } .controls .button, .controls .chip { background: #0b0b0e; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 1rem var(--gutter) 0.9rem; } .controls .button, .controls .chip { background: #0b0b0e; }
   .group-b { display: flex; gap: 0.35rem; }
-  .drawer { min-height: 0; padding: 1.3rem var(--margen) 1.3rem 1.4rem; border-left: 1px solid var(--filo); background: #0b0b0e; overflow: auto; }
+  .drawer { min-height: 0; padding: 1.3rem var(--gutter) 1.3rem 1.4rem; border-left: 1px solid var(--edge); background: #0b0b0e; overflow: auto; }
   .right-c { display: grid; align-content: start; gap: 0.9rem; } .right-c p { margin: 0; }
-  .blank p { font-size: 0.9rem; } .account { margin: 1.4rem 0 0; } .account div { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--filo); font-size: 0.9rem; } .account dt { color: var(--t2); } .account dd { margin: 0; font-family: var(--titulos); }
-  .drawer li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid var(--filo); cursor: grab; font-size: 0.9rem; } .drawer li :global(svg) { color: var(--metal); }
+  .blank p { font-size: 0.9rem; } .account { margin: 1.4rem 0 0; } .account div { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--edge); font-size: 0.9rem; } .account dt { color: var(--t2); } .account dd { margin: 0; font-family: var(--headings); }
+  .drawer li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid var(--edge); cursor: grab; font-size: 0.9rem; } .drawer li :global(svg) { color: var(--metal); }
   small { display: block; font-size: 0.76rem; color: var(--t3); }
   .caption, .note { font-size: 0.85rem; color: var(--t2); } .note { color: var(--t3); }
   .icons { display: flex; flex-wrap: wrap; gap: 0.35rem; } .shows { width: 1rem; height: 1rem; }
   .clash { max-height: 45vh; overflow: auto; }
-  @media (max-width: 1080px) { .editor { margin-bottom: 0; height: calc(100dvh - 19.2rem); } .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .drawer { max-height: 19rem; border-left: 0; border-top: 1px solid var(--filo-fuerte); padding-inline: var(--margen); } .drawer.blank { display: none; } }
+  @media (max-width: 1080px) { .editor { margin-bottom: 0; height: calc(100dvh - 19.2rem); } .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .drawer { max-height: 19rem; border-left: 0; border-top: 1px solid var(--edge-strong); padding-inline: var(--gutter); } .drawer.blank { display: none; } }
   @media (max-width: 700px) { .controls { padding-block: 0.7rem; } .controls .button.small span { display: none; } .controls .button.small { padding: 0 0.7rem; } .controls .main span { display: inline; } .editor { height: calc(100dvh - 18.4rem); } .drawer { max-height: 14rem; } }
 </style>

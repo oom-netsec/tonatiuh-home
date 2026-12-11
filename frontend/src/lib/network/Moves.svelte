@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lo que pasó en la red, con «Ver más». `objeto`: un equipo, una MAC o un puerto. Lo que llega en vivo se suma; si se pierde el hilo, se vuelve a pedir.
+  // What happened on the network, with «See more». `object`: a device, a MAC or a port. Live arrivals are added; if the stream is lost, it is requested again.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { api, request, type E } from '#lib/api/client';
@@ -13,7 +13,7 @@
   const key = (e: E['NetworkEvent']) => `${e.when} ${e.type} ${e.object}`;
   const own = (v: E['NetworkEvent']) => !or || v.object === or || v.device === or;
   let fresh = $state.raw(live.recent.filter(own));
-  const arrives = (v: E['NetworkEvent']) => { if (!own(v)) return; fresh = [v, ...fresh]; if (fresh.length % 400 === 0) void p.begin().then(() => { if (!p.error) fresh = fresh.slice(0, 30); }); }; // abierta días: lo viejo se deja al servidor
+  const arrives = (v: E['NetworkEvent']) => { if (!own(v)) return; fresh = [v, ...fresh]; if (fresh.length % 400 === 0) void p.begin().then(() => { if (!p.error) fresh = fresh.slice(0, 30); }); }; // open for days: old entries are left to the server
   $effect(() => { void live.lost; void untrack(p.begin); });
   $effect(() => { const not = [live.al('wifi', arrives), live.al('port', arrives)]; return () => not.forEach((f) => f()); });
   const events = $derived.by(() => { const already = new Set(p.data.map(key)); return p.ready ? [...fresh.filter((v) => !already.has(key(v))), ...p.data].sort((a, b) => new Date(b.when).getTime() - new Date(a.when).getTime()) : []; });
@@ -28,5 +28,5 @@
 {:else if p.next}<button class="button small more" disabled={p.loading} onclick={p.more}>{p.loading ? tr('network.loading') : tr('network.showMore')}</button>{/if}
 
 <style>
-  .moves li { display: grid; grid-template-columns: 6.6rem 1fr; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--filo); font-size: 0.9rem; } time { color: var(--t3); } .more { margin-top: 1.2rem; }
+  .moves li { display: grid; grid-template-columns: 6.6rem 1fr; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--edge); font-size: 0.9rem; } time { color: var(--t3); } .more { margin-top: 1.2rem; }
 </style>

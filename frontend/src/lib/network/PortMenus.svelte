@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Los dos menús de un puerto. Siempre completos: lo que no aplica dice por qué.
+  // A port's two menus. Always complete: what doesn't apply says why.
   import { tr } from '#lib/language/language.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -12,10 +12,10 @@
   import { schedulePath } from './scheduled';
   import { TEMPLATES, templatePath } from './templates';
   let { p, sw, available, noList }: { p: E['Port']; sw: E['Switch']; available?: E['AvailableAction']; noList?: string } = $props();
-  // svelte-ignore state_referenced_locally (el puerto no cambia: se vuelve a armar por puerto)
+  // svelte-ignore state_referenced_locally (the port does not change: it is rebuilt per port)
   const port = p.port, portKey = chosen(page.url), r = use(key(`plantillas:${port}`, portKey), () => request(api.GET('/network/switch/ports/{port}/templates', { params: { path: { port }, query: fromSw(portKey) } })), 'plans');
   const options = (l: readonly Name[]): Option[] => l.map((a) => ({ id: a, name: TEXT[a].name, note: uncertain(a, available) ?? TEXT[a].what, danger: TEXT[a].danger, not: whyNot(a, available, noList), run: () => requestAction(a, p, sw, available, portKey) }));
-  // Una plantilla solo abre su simulacro: se puede aunque corra otra cosa.
+  // A template only opens its dry run: allowed even while something else runs.
   const templates = $derived(TEMPLATES.map((id): Option => {
     const x = r.data?.templates.find((y) => y.id === id);
     return { id, name: x?.name ?? TEMPLATE[id](), note: tr('network.showsWhatWouldChange'), not: x ? x.whyNot : (r.error?.message ?? tr('network.isntKnownYetWhat')), run: () => void goto(templatePath(port, id, portKey)) };

@@ -29,7 +29,7 @@ export class Home {
   #cookies: Partial<Record<Role, string>> = {};
   #procs = new Map<string, ChildProcess>();
   #web?: Server;
-  #eq!: { switch: number; fingerprint: string; series: string; auth: string; priv: string; mac: string };
+  #eq!: { switch: number; user: string; fingerprint: string; series: string; auth: string; priv: string; mac: string };
 
   launch(n: string) {
     const p = spawn(binary(n), n === 'devices' ? [D] : ['-config', path(`${n}.json`)], { env: { ...process.env, ...(n === 'core' ? {} : { SSL_CERT_FILE: path('ca.pem') }) }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -54,9 +54,9 @@ export class Home {
   /** Configuración de los dos que tocan aparatos; `bambu` = sin vincular si es falso. */
   configure(bambu: { collector: boolean; executor: boolean } = { collector: true, executor: true }) {
     const e = this.#eq, cloud = { server: 'us.mqtt.bambulab.com:8883' }, sb = `BAMBU_UID=100001\nBAMBU_SERIAL=${e.series}\nBAMBU_TOKEN=ficha-de-ensayo\n`;
-    file('executor.json', { socket: path('e.sock'), key: path('key-e'), secrets: file('rw.env', `SW_RW_USER=prueba\nSW_RW_AUTH=${e.auth}\nSW_RW_PRIV=${e.priv}\n${sb}`), pin: path('pin.env'), protected: path('protected.json'), journal: path('diario/acciones.jsonl'), switch: '127.0.0.1', port: e.switch, tftp: '127.0.0.1:69', ownIp: '127.0.0.1', lan: ['127.0.0.0/8'], vpn: [], ...(bambu.executor ? { bambu: cloud } : {}) });
+    file('executor.json', { socket: path('e.sock'), key: path('key-e'), secrets: file('rw.env', `SW_RW_USER=${e.user}\nSW_RW_AUTH=${e.auth}\nSW_RW_PRIV=${e.priv}\n${sb}`), pin: path('pin.env'), protected: path('protected.json'), journal: path('diario/acciones.jsonl'), switch: '127.0.0.1', port: e.switch, tftp: '127.0.0.1:69', ownIp: '127.0.0.1', lan: ['127.0.0.0/8'], vpn: [], ...(bambu.executor ? { bambu: cloud } : {}) });
     file('collector.json', { socket: path('r.sock'), key: path('llave-r'), core: path('n.sock'), store: path('cameras'), shadow: false, modem: '192.0.2.1', probes: true, internet: true,
-      secrets: file('ro.env', `SW_USER=prueba\nSW_AUTH=${e.auth}\nSW_PRIV=${e.priv}\nEWC_USUARIO=lector\nEWC_CONTRASENA=secreto-ewc-ensayo\nMQTT_USUARIO=pc\nMQTT_CONTRASENA=x\n${sb}`),
+      secrets: file('ro.env', `SW_USER=${e.user}\nSW_AUTH=${e.auth}\nSW_PRIV=${e.priv}\nEWC_USER=lector\nEWC_PASSWORD=secreto-ewc-ensayo\nMQTT_USER=pc\nMQTT_PASSWORD=x\n${sb}`),
       switch: { host: '127.0.0.1', port: e.switch }, ewc: { url: 'https://192.0.2.3/restconf/data/', fingerprint: e.fingerprint }, upnp: { description: 'http://192.0.2.1/d.xml' },
       computer: { broker: '127.0.0.1:1883', topic: 'pc/estado', mac: e.mac, fields: { cpu: 'cpu', ram: 'ram', disk: 'disk', uptimeH: 'uptime_h', ssh: 'sshd' } }, printer: { ip: '192.0.2.76', url: 'http://192.0.2.76:631/ipp/print' },
       host: { root: '/', disk: '/' }, discovery: { socket: path('d.sock') }, go2rtc: `unix:${path('go2rtc.sock')}`, syslog: { listen: '127.0.0.1:5514', folder: path('syslog') }, ...(bambu.collector ? { bambu: cloud } : {}) });
@@ -74,9 +74,9 @@ export class Home {
       collector: { socket: path('r.sock'), key: path('llave-r') }, executor: { socket: path('e.sock'), key: path('key-e') } });
     spawnSync('mkdir', ['-p', '-m', '700', path('journal'), path('syslog')]);
     this.configure();
-    const i = spawnSync(binary('core'), ['-config', path('core.json'), '-importar', 'rehearsal/inventory.yaml', '-casa', 'simulator/example-home.yaml', '-protegidos', path('protected.json')], { encoding: 'utf8' });
+    const i = spawnSync(binary('core'), ['-config', path('core.json'), '-import', 'rehearsal/inventory.yaml', '-home', 'simulator/example-home.yaml', '-protected', path('protected.json')], { encoding: 'utf8' });
     if (i.status) throw new Error(i.stderr);
-    this.#aTime(this.keys.admin, binary('core'), '-config', path('core.json'), '-crear-admin', 'admin');
+    this.#aTime(this.keys.admin, binary('core'), '-config', path('core.json'), '-create-admin', 'admin');
     this.#aTime(this.pin, binary('executor'), '-new-pin', path('pin.env'));
     for (const n of ['executor', 'core', 'collector']) this.launch(n);
     this.#web = serve('http://127.0.0.1:8080') as Server;
@@ -91,6 +91,8 @@ export class Home {
     this.keys.wall = (await this.request('admin', 'POST', '/settings/walls', { name: 'Pared de ensayo' }, true)).key;
     await this.login('viewer');
     await this.login('wall');
+    // These tests read the Spanish screens; since 0.4 a new account starts in English.
+    for (const r of ['admin', 'viewer'] as const) await this.request(r, 'PUT', '/session/preferences', { theme: 'gold', level: 'base', reduceMotion: false, language: 'es' });
     await this.list(['printer', 'neighbors']);
   }
   /** Cada fuente ya dio su primera lectura (las lentas, tras reiniciar el núcleo, hasta 5 min: no se esperan). */
@@ -114,7 +116,7 @@ export class Home {
   async session(c: BrowserContext, r: Role, prefs: object = {}) {
     await c.addCookies([{ name: '__Host-tonatiuh', value: this.#cookies[r]!, domain: 'localhost', path: '/', httpOnly: true, secure: true, sameSite: 'Strict' }]);
     await c.addInitScript(() => sessionStorage.setItem('tonatiuh.intro', '1'));
-    if (r !== 'wall') await this.request(r, 'PUT', '/session/preferences', { theme: 'gold', level: 'base', reduceMotion: false, ...prefs });
+    if (r !== 'wall') await this.request(r, 'PUT', '/session/preferences', { theme: 'gold', level: 'base', reduceMotion: false, language: 'es', ...prefs });
   }
   logging = () => readFileSync(path('log'), 'utf8');
   async download() {

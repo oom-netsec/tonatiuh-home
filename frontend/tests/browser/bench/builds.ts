@@ -12,5 +12,5 @@ export const bench = () => (done ??= (async () => {
   });
   const s = (Array.isArray(r) ? r[0]! : r) as { output: { type: string; fileName: string; code?: string; source?: string | Uint8Array }[] };
   const js = s.output.find((x) => x.type === 'chunk')!.code!, css = s.output.filter((x) => x.fileName.endsWith('.css')).map((x) => String(x.source)).join('\n');
-  return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>banco</title><style>:root{--luz:#f6e2a8;--filo-fuerte:#555}body{margin:0;background:#08080a;color:#eee}.solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}${css}</style><body><script>${js.replaceAll('</script', '<\\/script')}</script></body></html>`;
+  return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>banco</title><style>:root{--light:#f6e2a8;--edge-strong:#555}body{margin:0;background:#08080a;color:#eee}.solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}${css}</style><body><script>${js.replaceAll('</script', '<\\/script')}</script></body></html>`;
 })());

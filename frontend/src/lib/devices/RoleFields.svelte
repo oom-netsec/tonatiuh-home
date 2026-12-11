@@ -5,7 +5,7 @@
   let { role = $bindable() }: { role: E['NetworkRole'] } = $props();
   const aps = use('aps', () => request(api.GET('/network/wifi/aps')), 'wifi');
   const id = $props.id();
-  // backend/internal/inventario/tipos.go (el contrato no las enlista)
+  // backend/internal/inventory/types.go (the contract doesn't list them)
   const RULES = [['online', tr('devices.onlineAnswers')], ['internet', tr('devices.internetUplink')], ['switch', tr('devices.switch')], ['cameras', tr('devices.cameras')], ['computer', tr('devices.computerReports')], ['printer', tr('devices.inkjetPrinter')], ['fixed', tr('devices.alwaysOk')]] as const;
 </script>
 

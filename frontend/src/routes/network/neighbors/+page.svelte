@@ -47,8 +47,8 @@
   section { margin-bottom: 3.4rem; }
   .bars { display: flex; gap: clamp(1rem, 3vw, 3rem); align-items: flex-end; overflow-x: auto; padding: 0.5rem 0; }
   .bar { display: grid; justify-items: center; gap: 0.15rem; font-size: 0.8rem; white-space: nowrap; min-width: 4.6rem; } .bar b { font-weight: 400; font-size: 1.15rem; margin-top: 0.4rem; } .val { position: absolute; left: 50%; translate: -50% 0; padding-bottom: 0.3rem; font-size: 1rem; color: var(--t2); }
-  .pole { position: relative; display: block; margin-top: 1.8rem; width: 1.5rem; height: 9rem; border-bottom: 1px solid var(--filo-fuerte); } .pole i { display: block; height: 100%; background: linear-gradient(180deg, var(--metal), var(--hondo)); transform-origin: bottom; }
-  .sugg { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 3rem; } .sugg li { padding: 1rem 0; border-top: 1px solid var(--filo-fuerte); } .sugg h3 { margin-bottom: 0.4rem; } .sugg p { margin: 0 0 0.4rem; }
+  .pole { position: relative; display: block; margin-top: 1.8rem; width: 1.5rem; height: 9rem; border-bottom: 1px solid var(--edge-strong); } .pole i { display: block; height: 100%; background: linear-gradient(180deg, var(--metal), var(--deep)); transform-origin: bottom; }
+  .sugg { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 3rem; } .sugg li { padding: 1rem 0; border-top: 1px solid var(--edge-strong); } .sugg h3 { margin-bottom: 0.4rem; } .sugg p { margin: 0 0 0.4rem; }
   .load { display: flex; gap: 1.2rem; font-size: 0.85rem; color: var(--t3); } .east { color: var(--t1); }
   .table .chip { margin-left: 0.8rem; }
 </style>

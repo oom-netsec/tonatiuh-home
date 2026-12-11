@@ -1,5 +1,5 @@
-"""Corre una orden en una terminal y contesta N preguntas (terminan en «:») con el renglón de un archivo, que nunca se imprime.
-Uso: teclear.py <archivo> <N> orden…"""
+"""Runs a command in a terminal and answers N prompts (ending in ":") with the line from a file, which is never printed.
+Usage: rehearsal/type-keys.py <file> <N> command…"""
 import os, pty, re, sys, time
 
 secreto, n = open(sys.argv[1]).read().strip(), int(sys.argv[2])

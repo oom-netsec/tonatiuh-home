@@ -58,7 +58,7 @@ test('programados: se programa con PIN, corre a su hora una vez y se ve; lo prot
   // Lo intocable no se ofrece, con su motivo.
   await f.getByLabel('Puerto').selectOption('Gi0/7');
   await expect(f.getByLabel('Qué hace')).toBeDisabled();
-  await expect(f).toContainText('protected');
+  await expect(f).toContainText('protegido');
   const send = async () => {
     await f.getByRole('button', { name: 'Programar' }).click();
     await d.getByLabel('PIN').fill(home.pin);
@@ -110,7 +110,9 @@ test('reporte y tendencias: una casa recién instalada lo dice, sin inventar', a
   expect(t.data).toEqual([]);
   await go(page, home, '/operations/trends');
   await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
-  if (t.noHistory[0]) await expect(page.locator('main')).toContainText(t.noHistory[0].reason ?? '');
+  // The core speaks English; the screen says it again in Spanish from the text key.
+  const d = t.noHistory[0]?.texts?.reason?.data;
+  if (d) await expect(page.locator('main')).toContainText(`Hay ${d.n} ${d.n === 1 ? 'día' : 'días'} con datos; faltan ${d.missing}`);
   await expect(page.locator('main')).not.toContainText(/NaN|undefined|va a fallar/i);
   expect(spy.complaints).toEqual([]);
 });

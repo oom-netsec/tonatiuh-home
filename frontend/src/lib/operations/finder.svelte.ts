@@ -3,7 +3,7 @@ import type { Row } from './compare';
 
 const DEADLINE = 600, PAUSE = 150; // ms
 
-/** Se busca en un hilo aparte, para no trabar la página con miles de líneas, y se corta si una expresión tarda. Mientras se teclea, se espera. */
+/** Searches in a separate thread, so thousands of lines don't freeze the page, and stops if an expression takes too long. While typing, it waits. */
 export class Finder {
   result = $state.raw<Result>(EMPTY);
   searching = $state(false);
@@ -19,7 +19,7 @@ export class Finder {
     const n = ++this.#n;
     clearTimeout(this.#deadline);
     clearTimeout(this.#pause);
-    if (this.#running) this.#cut(); // la anterior seguía: no se espera
+    if (this.#running) this.#cut(); // the previous one was still running: no waiting
     if (!q || q.length > LENGTH) return this.#put(find(this.rows, q, or));
     this.searching = true;
     this.#pause = setTimeout(() => this.#send(n, q, or), PAUSE);
@@ -27,14 +27,14 @@ export class Finder {
 
   #running = false;
   #send(n: number, q: string, or: Options) {
-    const no = () => this.#put(or.regex ? { ...EMPTY, error: 'bad' } : find(this.rows, q, or)); // sin hilo: el texto aquí; una expresión, no
+    const no = () => this.#put(or.regex ? { ...EMPTY, error: 'bad' } : find(this.rows, q, or)); // no thread: plain text here; an expression, no
     try { this.#w ??= new Worker(new URL('./search.worker.ts', import.meta.url), { type: 'module' }); } catch { return no(); }
     const first = !this.#sent;
     this.#w.onmessage = (ev: MessageEvent<{ n: number; r: Result }>) => { if (ev.data.n === this.#n) { clearTimeout(this.#deadline); this.#put(ev.data.r); } };
     this.#w.onerror = () => { if (n === this.#n) { this.#cut(); no(); } };
     this.#w.postMessage({ ...(first ? { rows: this.rows } : {}), n, q, or });
     this.#sent = this.#running = true;
-    this.#deadline = setTimeout(() => { if (n === this.#n) { this.#cut(); this.#put({ ...EMPTY, error: 'takes' }); } }, first ? this.deadline * 4 : this.deadline); // la primera también arranca el hilo
+    this.#deadline = setTimeout(() => { if (n === this.#n) { this.#cut(); this.#put({ ...EMPTY, error: 'takes' }); } }, first ? this.deadline * 4 : this.deadline); // the first one also starts the thread
   }
 
   #put(r: Result) { this.searching = this.#running = false; this.result = r; }

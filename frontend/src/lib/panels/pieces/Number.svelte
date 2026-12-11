@@ -13,9 +13,9 @@
   import NumberText from '#lib/components/Number.svelte';
   let { key, hours, chart, height }: { key: string; hours: number; chart: boolean; height: number } = $props();
   const eq = useDevices();
-  const r = untrack(() => { const c = key, h = hours; return use(`metrica:${c}:${h}`, () => request(api.GET('/operations/metrics/{key}', { params: { path: { key: c }, query: { hours: h } } })), 'metricas'); });
+  const r = untrack(() => { const c = key, h = hours; return use(`metric:${c}:${h}`, () => request(api.GET('/operations/metrics/{key}', { params: { path: { key: c }, query: { hours: h } } })), 'metricas'); });
   const name = $derived(metric(key, (id) => eq.data?.find((e) => e.id === id)?.name));
-  // Lo medido no trae evento propio: se vuelve a pedir con las lecturas, a lo más una vez por minuto (el tráfico llega cada 10 s); lo mismo no se vuelve a pintar.
+  // Measured data has no event of its own: it is requested again with the readings, at most once a minute (traffic arrives every 10 s); the same data is not repainted.
   let last = Date.now();
   $effect(() => live.al('traffic', () => { if (Date.now() - last < 60_000) return; last = Date.now(); void r.load(); }));
 </script>

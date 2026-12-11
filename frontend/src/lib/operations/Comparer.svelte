@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lado a lado, numerado, con lo distinto marcado dentro de la línea, mapa de diferencias, saltos, buscador y «solo diferencias».
+  // Side by side, numbered, with differences marked within the line, a diff map, jumps, search and «differences only».
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import Icon from '#lib/components/Icon.svelte';
@@ -20,7 +20,7 @@
   const filters = $derived(onlyFinds && !!q && !r.error);
   const NOBODY = new Set<number>();
   const rs = $derived(lines(d.rows, only, only || filters ? new Set(hs.keys()) : NOBODY, filters));
-  // Miles de líneas van por bloques: solo está pintado lo que se ve y lo de junto; los demás guardan su alto.
+  // Thousands of lines go in blocks: only what is visible and its neighbours are painted; the rest keep their height.
   const BLOCK = 100, MANY = 600, LINE = 22;
   const byBlock = $derived(rs.length > MANY ? Array.from({ length: Math.ceil(rs.length / BLOCK) }, (_, k) => rs.slice(k * BLOCK, (k + 1) * BLOCK)) : [rs]);
   let near = $state.raw(new Set([0, 1]));
@@ -39,7 +39,7 @@
       return () => looks?.unobserve(e);
     };
   }
-  // Se va de línea en línea: las dos columnas se mueven juntas. Con «solo» lo que queda a la vista.
+  // Moves line by line: both columns move together. With «only», what remains in view.
   const stops = $derived(rs.flatMap((x) => (x.type === 'row' && hs.has(x.i) ? [x.i] : [])));
   let in2 = $state(-1);
   $effect(() => { const or = { regex, caps }, text = q; untrack(() => searches.search(text, or)); });
@@ -50,7 +50,7 @@
   const hereBlock = $derived(here === undefined ? -1 : Math.floor(rs.findIndex((x) => x.type === 'row' && x.i === here) / BLOCK));
 
   let going = 0;
-  /** Se pinta su bloque, se va, y se vuelve a centrar: al pintarse lo de junto cambia de alto. */
+  /** Its block is painted, it jumps there, and recentres: painting the neighbours changes the height. */
   async function view(i: number, n = ++going) {
     const k = Math.floor(rs.findIndex((x) => x.type === 'row' && x.i === i) / BLOCK);
     if (byBlock.length > 1 && k >= 0 && !near.has(k)) near = new Set([...near, k]);
@@ -126,14 +126,14 @@
 
 <style>
   .up { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.6rem; margin-bottom: 1rem; } .account { display: flex; gap: 1.3rem; margin: 0; flex: 1; } .account b { font-weight: 500; }
-  .account .change { color: var(--aviso); } .account .remove { color: var(--caido); } .account .add { color: var(--ok); } .pos { min-width: 4.5rem; text-align: center; font-size: 0.85rem; }
-  .searches { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; margin-bottom: 0.9rem; } .finder { position: relative; display: flex; align-items: center; } .finder :global(svg) { position: absolute; left: 0.8rem; color: var(--t3); } .finder .field { width: 17rem; min-height: 2.25rem; padding-left: 2.3rem; font: 400 0.88rem var(--mono); } .badStreams .field { border-color: var(--aviso); } .modes { gap: 0.4rem; } .said { margin: 0; min-height: 1.4em; font-size: 0.85rem; }
-  .frame-c { position: relative; border: 1px solid var(--filo-fuerte); background: #0a0a0c; }
+  .account .change { color: var(--warning); } .account .remove { color: var(--down); } .account .add { color: var(--ok); } .pos { min-width: 4.5rem; text-align: center; font-size: 0.85rem; }
+  .searches { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; margin-bottom: 0.9rem; } .finder { position: relative; display: flex; align-items: center; } .finder :global(svg) { position: absolute; left: 0.8rem; color: var(--t3); } .finder .field { width: 17rem; min-height: 2.25rem; padding-left: 2.3rem; font: 400 0.88rem var(--mono); } .badStreams .field { border-color: var(--warning); } .modes { gap: 0.4rem; } .said { margin: 0; min-height: 1.4em; font-size: 0.85rem; }
+  .frame-c { position: relative; border: 1px solid var(--edge-strong); background: #0a0a0c; }
   .lines { height: max(26rem, calc(100dvh - 24rem)); overflow: auto; padding-right: 14px; font: 400 0.82rem/1.65 var(--mono); outline-offset: -2px; }
-  .sides { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.6rem; background: #111014; border-bottom: 1px solid var(--filo-fuerte); font: 500 0.88rem var(--texto-f); } .sides b { padding: 0.7rem 0 0.7rem 4rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gap { display: block; width: 100%; min-height: 2rem; padding: 0; border: 0; border-block: 1px solid var(--filo); background: #0d0d10; color: var(--t3); font: 400 0.8rem var(--texto-f); cursor: pointer; } .gap:hover { color: var(--t1); }
-  .map { position: absolute; top: 2.9rem; bottom: 0; right: 0; width: 12px; border-left: 1px solid var(--filo); background: #0a0a0c; } .map button { position: absolute; left: 1px; right: 1px; padding: 0; border: 0; cursor: pointer; } .map .change { background: var(--aviso); } .map .remove { background: var(--caido); } .map .add { background: var(--ok); } .map .here { box-shadow: 0 0 0 2px var(--luz); }
-  /* angosto: una columna, primero lo de antes y debajo lo nuevo */
+  .sides { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.6rem; background: #111014; border-bottom: 1px solid var(--edge-strong); font: 500 0.88rem var(--text-font); } .sides b { padding: 0.7rem 0 0.7rem 4rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gap { display: block; width: 100%; min-height: 2rem; padding: 0; border: 0; border-block: 1px solid var(--edge); background: #0d0d10; color: var(--t3); font: 400 0.8rem var(--text-font); cursor: pointer; } .gap:hover { color: var(--t1); }
+  .map { position: absolute; top: 2.9rem; bottom: 0; right: 0; width: 12px; border-left: 1px solid var(--edge); background: #0a0a0c; } .map button { position: absolute; left: 1px; right: 1px; padding: 0; border: 0; cursor: pointer; } .map .change { background: var(--warning); } .map .remove { background: var(--down); } .map .add { background: var(--ok); } .map .here { box-shadow: 0 0 0 2px var(--light); }
+  /* narrow: one column, the old first and the new below */
   .narrow .sides { grid-template-columns: minmax(0, 1fr); } .narrow .sides b { padding: 0.4rem 1rem; } .narrow .sides b:first-child { color: #ffb3a5; } .narrow .sides b:last-child { color: #b9dcb5; }
   @media (max-width: 700px) { .controls, .searches { width: 100%; } .finder, .finder .field { width: 100%; } .modes { width: 100%; } .said { width: 100%; } .account { flex-basis: 100%; order: 3; flex-wrap: wrap; } .lines { font-size: 0.76rem; } }
 </style>

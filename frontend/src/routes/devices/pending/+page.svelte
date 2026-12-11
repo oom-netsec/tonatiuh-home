@@ -18,14 +18,14 @@
   // Audit: a MAC that is no longer pending can't stay ticked.
   $effect(() => { const there = new Set((r.data ?? []).map((x) => x.mac)); if (marked.some((m) => !there.has(m))) marked = marked.filter((m) => there.has(m)); });
   const approve = (macs: string[]) => ui.attempt(async () => { await request(api.POST('/devices/pending', { body: { macs } })); marked = []; refresh('inventory'); }, tr('devices.approvedNoLongerFlagged'));
-  /** De una misma marca y más de uno. Lo que parece ser un equipo conocido no entra: ese se resuelve aparte. */
+  /** Same brand and more than one. What looks like a known device is left out: that's resolved separately. */
   function byBrand(l: E['Pending'][]) {
     const m = new Map<string, string[]>();
     for (const x of l) if (x.vendor && !x.macChangedFrom) m.set(x.vendor, [...(m.get(x.vendor) ?? []), x.mac]);
     return [...m].filter(([, macs]) => macs.length > 1);
   }
   const all = (f: string, macs: string[]) => (ui.confirms = { title: tr('devices.approveAll2', { count: macs.length, f }), text: tr('devices.theyReNoLonger'), button: tr('devices.approve2'), run: async () => { await approve(macs); } });
-  /** El mismo aparato con otra MAC: cambia la de su interfaz con IP puesta y conserva lo demás. */
+  /** The same device with another MAC: changes the one on its interface with an IP set and keeps the rest. */
   // Audit: with several interfaces, which one changed is not guessed: the person picks it.
   let interfaceChooses = $state<{ e: E['Device']; mac: string } | null>(null);
   /** The picker closes first: one modal dialog at a time. */
@@ -84,9 +84,9 @@
 
 <style>
   .interfaces { display: grid; gap: 0.5rem; margin: 1rem 0; } .interfaces .button { width: 100%; justify-content: space-between; gap: 1rem; }
-  li { display: grid; grid-template-columns: auto minmax(13rem, 1.1fr) 2fr auto; align-items: center; gap: 1rem 2rem; padding: 1.3rem 0; border-bottom: 1px solid var(--filo); }
+  li { display: grid; grid-template-columns: auto minmax(13rem, 1.1fr) 2fr auto; align-items: center; gap: 1rem 2rem; padding: 1.3rem 0; border-bottom: 1px solid var(--edge); }
   li.small { display: flex; flex-wrap: wrap; padding: 0.8rem 0; }
-  .who { display: grid; gap: 0.25rem; justify-items: start; } .who b { font: 400 1.1rem var(--titulos); }
+  .who { display: grid; gap: 0.25rem; justify-items: start; } .who b { font: 400 1.1rem var(--headings); }
   dl { display: flex; flex-wrap: wrap; gap: 0.6rem 2.2rem; margin: 0; } dt { font-size: 0.8rem; color: var(--t3); } dd { margin: 0; }
   .marks { margin-bottom: 1rem; } section { margin-top: 3.5rem; }
   @media (max-width: 1200px) { li { grid-template-columns: auto 1fr; } li > dl, li > .row { grid-column: 1 / -1; } }

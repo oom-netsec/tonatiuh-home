@@ -1,4 +1,4 @@
-// La casa en WebGL, con la misma composición que la isométrica. Dibuja bajo demanda: si nada se mueve, no hay cuadros.
+// The house in WebGL, with the same composition as the isometric one. Draws on demand: if nothing moves, no frames.
 import {
   AmbientLight, BoxGeometry, BufferGeometry, Color, DirectionalLight, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, PointLight, Scene, Shape, Vector3, WebGLRenderer, Quaternion, AdditiveBlending, CanvasTexture,
@@ -6,13 +6,13 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BOX, home, SEP, type Site } from './iso';
 
-const K = 1.2247448714; // isométrica exacta: lo que el plano de iso.ts agranda respecto al mundo
-/** El lienzo es más ancho que su caja para que el piso acercado no se corte en la orilla. */
+const K = 1.2247448714; // exact isometric: how much the iso.ts plane enlarges relative to the world
+/** The canvas is wider than its box so a zoomed-in floor is not cut at the edge. */
 const EDGE = 0.28;
 export interface Path { a: Site; b: Site; cable: boolean; enters: number; exits: number }
 export interface Colors { light: string; metal: string; deep: string }
 
-/** ¿Hay WebGL2 por hardware? Por software se ve lento: mejor quedarse en Plus. */
+/** Is there hardware WebGL2? In software it is slow: better to stay on Plus. */
 export function webglWorks(r: WebGLRenderer): boolean {
   const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info');
   const n = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : '';
@@ -61,7 +61,7 @@ export function create(canvas: HTMLCanvasElement, al: { frame: (projects: (s: Si
     put(segments.filter((t) => t.ext).map((t) => ({ ...t, y: t.height / 2 })), extWallSegment);
     put(segments.filter((t) => !t.ext).map((t) => ({ ...t, y: t.height / 2 })), intWallSegment);
     put(edges.map(([a, b, y, gr]) => ({ a, b, height: gr, y: y + 1, gr })), gold);
-    if (p.beams.length) { // pérgola de la terraza
+    if (p.beams.length) { // terrace pergola
       const c = p.rooms.find((x) => x.type === 'terrace');
       if (c) { const ys = c.polygon.map((v) => v[1]!), y0 = Math.min(...ys), y1 = Math.max(...ys), n = Math.round((y1 - y0) / 88); put(Array.from({ length: n + 1 }, (_, k) => { const z = y0 + ((y1 - y0) * k) / n; return { a: [0, z], b: [home.width, z], height: 4, y: 95, gr: 4 }; }).concat([{ a: [0, y0], b: [0, y1], height: 4, y: 95, gr: 4 }, { a: [home.width, y0], b: [home.width, y1], height: 4, y: 95, gr: 4 }]), gold); }
     }
@@ -70,7 +70,7 @@ export function create(canvas: HTMLCanvasElement, al: { frame: (projects: (s: Si
   });
 
   scene.add(new AmbientLight(0xfff1d6, 0.1));
-  // Una luz cálida por piso: da caída de luz, que con sol solo no habría en vista ortográfica.
+  // One warm light per floor: gives light falloff, which sunlight alone would not give in an orthographic view.
   home.floors.forEach((_, i) => { const l = new PointLight(0xffdf9e, 260000, 1500, 1.75); l.position.set(330, i * SEP + 210, 360); scene.add(l); });
   const sun = new DirectionalLight(0xffe2a8, 1.15);
   sun.position.set(-500, 2300, 1500);
@@ -87,7 +87,7 @@ export function create(canvas: HTMLCanvasElement, al: { frame: (projects: (s: Si
   r.shadowMap.autoUpdate = false;
   r.shadowMap.needsUpdate = true;
 
-  // Luces que viajan: un solo InstancedMesh
+  // Travelling lights: a single InstancedMesh
   const TOTAL = 90;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
@@ -103,7 +103,7 @@ export function create(canvas: HTMLCanvasElement, al: { frame: (projects: (s: Si
 
   const cam = new OrthographicCamera(-1, 1, 1, -1, 10, 9000);
   const CENTER = new Vector3(home.width / 2, 0.5 * (home.width / 2 + home.depth / 2) - (BOX.y + BOX.height / 2), home.depth / 2);
-  let az = 0, el = 0, azM = 0, m = 0; // giro respecto a la isométrica
+  let az = 0, el = 0, azM = 0, m = 0; // rotation relative to the isometric view
   let zoom = 1, zoomM = 1;
   const focus = CENTER.clone(), mFocus = CENTER.clone();
   let an = 1, alt = 1, scale = 1, box = 1;
@@ -131,7 +131,7 @@ export function create(canvas: HTMLCanvasElement, al: { frame: (projects: (s: Si
     const dt = previous ? Math.min(64, t - previous) : 16;
     const about = 1 - Math.exp(-dt / 170);
     const moves = Math.abs(azM - az) + Math.abs(m - el) > 1e-4 || Math.abs(zoomM - zoom) > 1e-3 || focus.distanceToSquared(mFocus) > 0.2;
-    if (!moves && flights.length && !dirty && t - previous < 30) { frame = requestAnimationFrame(paints); return; } // solo luces: 30 fps
+    if (!moves && flights.length && !dirty && t - previous < 30) { frame = requestAnimationFrame(paints); return; } // lights only: 30 fps
     previous = t;
     if (moves) { az += (azM - az) * about; el += (m - el) * about; zoom += (zoomM - zoom) * about; focus.lerp(mFocus, about); }
     else { az = azM; el = m; zoom = zoomM; focus.copy(mFocus); }

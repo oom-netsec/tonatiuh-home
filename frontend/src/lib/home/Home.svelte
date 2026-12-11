@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Elige cómo se ve la casa según el nivel. El 3D se baja solo cuando el aparato ya demostró que puede.
+  // Picks how the house looks by level. 3D is downloaded only once the device has shown it can.
   import type { E } from '#lib/api/client';
   import { level } from '#lib/state/level.svelte';
   import IsoHome from './IsoHome.svelte';
   import { home } from './iso';
   interface Props { devices: E['Device'][]; links?: E['Link'][]; traffic?: E['Summary']['traffic']; stateOf: (e: E['Device']) => E['Device']['state']; floor?: string | null; chosen?: string | null; noControls?: boolean }
   let { floor = $bindable(null), chosen = $bindable(null), ...rest }: Props = $props();
-  const threeD = $derived(level.current === '3d' && home.floors.length > 0); // sin plano, la isométrica dice cómo poner uno
+  const threeD = $derived(level.current === '3d' && home.floors.length > 0); // without a floor plan, the isometric view says how to add one
 </script>
 
 {#if threeD}

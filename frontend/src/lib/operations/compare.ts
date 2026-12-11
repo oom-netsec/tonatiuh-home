@@ -1,9 +1,9 @@
-// Comparación de configuraciones enteras. Portado de legado/app/web/js/comparar.js, sin tocar la página.
+// Comparison of whole configurations. Ported from legado/app/web/js/comparar.js, without touching the page.
 import type { E } from '#lib/api/client';
 export type Row = E['DiffRow'];
 const CONTEXT = 2;
 
-/** Marca lo que difiere entre dos líneas: lo común al principio y al final queda sin marcar. */
+/** Marks what differs between two lines: what they share at the start and end stays unmarked. */
 export function mark(a: string, b: string): [[string, string, string], [string, string, string]] {
   let i = 0, f = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
@@ -12,9 +12,9 @@ export function mark(a: string, b: string): [[string, string, string], [string, 
   return [m(a), m(b)];
 }
 
-/** Qué fila encabeza a cada una: la anterior con menos sangría que diga algo (no una llave); -1 si ninguna. Una pasada. */
+/** Which row heads each one: the previous one with less indentation that says something (not a brace); -1 if none. One pass. */
 export function lead(rows: Row[]): number[] {
-  const stack: [number, number][] = []; // [fila, sangría], de afuera hacia adentro
+  const stack: [number, number][] = []; // [row, indent], outside in
   return rows.map((f, i) => {
     const t = f.a ?? f.b ?? '', s = t.search(/\S/);
     if (s < 0) return stack.at(-1)?.[0] ?? -1;
@@ -25,7 +25,7 @@ export function lead(rows: Row[]): number[] {
   });
 }
 
-/** Con «solo diferencias»: las distintas, su contexto y las líneas que encabezan su bloque. */
+/** With «differences only»: the differing lines, their context and the lines heading their block. */
 export function nearby(rows: Row[]): Set<number> {
   const v = new Set<number>(), parents = lead(rows);
   rows.forEach((f, i) => {
@@ -36,7 +36,7 @@ export function nearby(rows: Row[]): Set<number> {
   return v;
 }
 
-/** Primera y última fila de cada grupo seguido de diferencias: es por donde se salta. */
+/** First and last row of each run of differences: that is where jumps land. */
 export function blocks(rows: Row[]): { since: number; until: number; t: Row['t'] }[] {
   const r: { since: number; until: number; t: Row['t'] }[] = [];
   rows.forEach((f, i) => {
@@ -48,10 +48,10 @@ export function blocks(rows: Row[]): { since: number; until: number; t: Row['t']
 }
 
 export type DiffLine = { type: 'row'; i: number; f: Row } | { type: 'gap'; n: number; i: number; equal: boolean };
-// El mismo renglón para la misma fila: al buscar solo se repinta lo que cambió.
+// The same line object for the same row: when searching only what changed is repainted.
 const done = new WeakMap<Row, DiffLine>();
 const fromRow = (f: Row, i: number): DiffLine => { let x = done.get(f); if (!x) done.set(f, (x = { type: 'row', i, f })); return x; };
-/** `solo`: las diferencias, su contexto y lo hallado. `halla`: solo lo hallado y lo que lo encabeza. Los dos: lo hallado que además es distinto. */
+/** `only`: the differences, their context and the matches. `finds`: only the matches and what heads them. Both: the matches that also differ. */
 export function lines(rows: Row[], only: boolean, found: Set<number>, finds = false): DiffLine[] {
   let visible: Set<number> | null = null;
   if (finds) { visible = new Set(); const parents = lead(rows); for (const i of found) if (!only || rows[i]!.t !== 'same') for (let k = i; k >= 0 && !visible.has(k); k = parents[k]!) visible.add(k); } else if (only) { visible = nearby(rows); for (const i of found) visible.add(i); }

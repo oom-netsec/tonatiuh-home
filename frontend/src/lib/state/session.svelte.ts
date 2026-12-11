@@ -7,7 +7,7 @@ type State = 'checking' | 'away' | 'inside' | 'no_network';
 class Session {
   state = $state<State>('checking');
   data = $state.raw<E['Session'] | null>(null);
-  /** Por qué no se pudo saber si hay sesión (503, sin red) */
+  /** Why it couldn't tell whether there is a session (503, no network) */
   reason = $state('');
   role = $derived(this.data?.role);
   isAdmin = $derived(this.role === 'admin');
@@ -71,7 +71,7 @@ class Session {
   async prefer(change: Partial<E['Preferences']>) {
     if (!this.data) return;
     const before = this.data;
-    this.data = { ...before, preferences: { ...before.preferences, ...change } }; // se ve al instante
+    this.data = { ...before, preferences: { ...before.preferences, ...change } }; // shows instantly
     try {
       await request(api.PUT('/session/preferences', { body: this.data.preferences }));
     } catch (f) {

@@ -1,4 +1,4 @@
-// Las piezas de un panel. Lista cerrada.
+// A panel's tiles. A closed list.
 import { tr } from '#lib/language/language.svelte';
 import type { E } from '#lib/api/client';
 
@@ -11,13 +11,13 @@ export const TYPE: Record<Type, { name: () => string; icon: string; width: numbe
 };
 export const TYPES = Object.keys(TYPE) as Type[];
 export const pieceName = (p: Piece) => p.title || (Object.hasOwn(TYPE, p.type) ? TYPE[p.type].name() : p.type);
-/** Nueva, con lo que su tipo pide para guardarse. */
+/** New, with what its type needs to be saved. */
 export function fresh(type: Type): Piece {
   const { width, height } = TYPE[type], p: Piece = { id: crypto.randomUUID().slice(0, 8), type, width, height, title: null };
   if (type === 'cameras') p.cameras = [];
   if (type === 'chart') p.hours = 24;
   return p;
 }
-/** Le falta algo para poder guardarse. */
+/** Something is missing before it can be saved. */
 export const incomplete = (p: Piece) => (p.type === 'cameras' && !p.cameras?.length) || ((p.type === 'number' || p.type === 'chart') && !p.metric) || (p.type === 'port' && !p.port);
 export const SCENE_ICON: Record<E['Scene']['icon'], () => string> = { moon: () => tr('panels.moon'), sun: () => tr('panels.sun'), logout: () => tr('panels.leaving'), arrive: () => tr('panels.arriving'), cinema: () => tr('panels.cinema'), meal: () => tr('panels.meal'), job: () => tr('panels.work'), alert: () => tr('panels.alert') };

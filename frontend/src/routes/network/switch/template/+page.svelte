@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Plantilla de un puerto: el simulacro enseña qué cambiaría antes de pedir el PIN.
+  // Port template: the dry run shows what would change before asking for the PIN.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -23,17 +23,17 @@
   let template = $state<Template>(TEMPLATES.find((x) => x === requested) ?? 'pc');
   const r = use(key(`plantillas:${port}`, sw), () => request(api.GET('/network/switch/ports/{port}/templates', { params: { path: { port }, query: fromSw(sw) } })), 'plans');
   const is = $derived(r.data?.templates.find((x) => x.id === template));
-  let description = $state<string | null>(null), vlan = $state<number | null>(null); // nulos: lo de hoy
+  let description = $state<string | null>(null), vlan = $state<number | null>(null); // null: keep the current value
   const field = (id: 'description' | 'vlan') => is?.fields.find((c) => c.id === id);
   const worth = $derived({ description: description ?? field('description')?.today ?? '', vlan: !field('vlan') ? null : (vlan ?? (Number(field('vlan')?.today) || (field('vlan')?.options?.[0] ?? null))) });
   const bad = $derived.by(() => { const c = field('description'); return !!c && (!worth.description || worth.description.length > (c.max ?? 64) || (!!c.pattern && !new RegExp(c.pattern).test(worth.description))); });
 
   let s = $state.raw<E['DryRun'] | null>(null), fromWhat = $state(''), error = $state(''), fromTruth = $state(false), reading = $state(false), other = $state(false);
-  // Solo se aplica lo leído en vivo, y cada lectura le pide al switch su configuración: se hace cuando se pide, no al escribir.
+  // Only what was read live is applied, and each read asks the switch for its configuration: done on request, not while typing.
   let turn = 0, wait: ReturnType<typeof setTimeout> | undefined;
   const now = $derived(JSON.stringify([template, worth]));
   async function simulate(read = false) {
-    clearTimeout(wait); // lo que se iba a simular es esto mismo
+    clearTimeout(wait); // what was about to be dry-run is this same thing
     const mine = ++turn, what = now;
     if (bad || !is || is.whyNot) { s = null; error = ''; reading = false; return; }
     if (read) reading = true;
@@ -45,14 +45,14 @@
   }
   const onDay = $derived(!!s && fromWhat === now && s.fingerprint !== null && !bad);
   const last = $derived(r.data?.last ?? null);
-  // Al instante por su evento; lo demás, con la lectura.
+  // Instantly from its event; the rest, with the read.
   let byEvent = $state.raw<E['PlanState'] | null>(null);
   $effect(() => live.al('plan', (x) => { if (x.port === port && x.switch === sw) { byEvent = x; if (x.phase === 'in_progress') other = false; } }));
-  $effect(() => { void r.data; untrack(() => (byEvent = null)); }); // la lectura ya lo trae
+  $effect(() => { void r.data; untrack(() => (byEvent = null)); }); // the read already has it
   const plan = $derived((progress.rows.find((f) => busy(f.thing) && 'template' in f.thing && f.thing.port === port && f.thing.switch === sw && f.thing.phase === 'in_progress')?.thing as E['PlanState'] | undefined) ?? byEvent ?? last);
   const open = $derived(!!plan && unclosed(plan)), urge = $derived(open && (plan?.phase === 'failed' || plan?.phase === 'review'));
   const inPlan = $derived(!!plan && (plan.phase === 'in_progress' || urge || (!other && !plan.closed && plan.can.length > 0)));
-  // Al escribir se espera; un simulacro viejo no se puede aplicar mientras llega el nuevo. Solo por lo que se pide: que llegue algo del plan no vuelve a leer el equipo.
+  // While typing it waits; a stale dry run can't be applied while the new one arrives. Only on request: something arriving for the plan doesn't re-read the device.
   const requestable = $derived(!!is && !is.whyNot && !inPlan);
   $effect(() => { void now; const ready = requestable; wait = setTimeout(() => { if (ready) untrack(() => void simulate()); }, 350); return () => clearTimeout(wait); });
   function chooses(id: Template) { template = id; other = true; vlan = null; atAddress({ port, template: id }); }

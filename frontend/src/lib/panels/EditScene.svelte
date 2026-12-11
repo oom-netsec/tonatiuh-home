@@ -4,7 +4,7 @@
   import { use } from '#lib/state/resource.svelte';
   import { SCENE_ICON } from './types';
   let { scene, onSave, onClose }: { scene: E['Scene'] | null; onSave: (e: E['Scene'] | null) => void; onClose: () => void } = $props();
-  // svelte-ignore state_referenced_locally (se monta al abrir)
+  // svelte-ignore state_referenced_locally (mounted on open)
   let yes = $state(!!scene), theme = $state<string>(scene?.theme ?? ''), icon = $state<E['Scene']['icon']>(scene?.icon ?? 'moon'), cams = $state<string[]>([...(scene?.cameras ?? [])]);
   const r = use('cameras', () => request(api.GET('/cameras')), 'inventory');
 </script>

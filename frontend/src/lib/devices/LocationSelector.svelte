@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Toca el plano para poner el equipo; también se puede escribir en cm.
+  // Tap the floor plan to place the device; it can also be typed in cm.
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import { home, FLOORS } from '#lib/home/iso';
@@ -42,7 +42,7 @@
 {/if}
 
 <style>
-  .floors { margin-bottom: 0.8rem; } .floorPlan { border: 1px solid var(--filo); } .edits { cursor: crosshair; }
-  .here { fill: var(--luz); stroke: #08080a; stroke-width: 5; } .cone { fill: var(--metal); opacity: 0.2; }
+  .floors { margin-bottom: 0.8rem; } .floorPlan { border: 1px solid var(--edge); } .edits { cursor: crosshair; }
+  .here { fill: var(--light); stroke: #08080a; stroke-width: 5; } .cone { fill: var(--metal); opacity: 0.2; }
   .cm { margin-top: 1rem; align-items: flex-end; } .cm .label { width: 9rem; } .floor-plan-b { border-color: transparent; }
 </style>

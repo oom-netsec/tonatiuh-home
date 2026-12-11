@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Un plan aplicado: renglón por renglón cómo quedó, qué falta pegar, y qué se puede ahora.
+  // An applied plan: line by line how it went, what is left to paste, and what can be done now.
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import { progress, stepOf } from '#lib/state/progress.svelte';
@@ -15,19 +15,19 @@
     outcome: { icon: 'ok', says: () => tr('network.done'), class: 't-ok' }, pending: { icon: 'clock', says: () => tr('network.pending'), class: 'dim' }, not_applied: { icon: 'down', says: () => tr('network.didntStick'), class: 'down-t' },
     undone: { icon: 'behind', says: () => tr('network.undone'), class: 'warning-t' }, missing: { icon: 'warning', says: () => tr('network.missing'), class: 'warning-t' }, different: { icon: 'warning', says: () => tr('network.different'), class: 'warning-t' }, unknown: { icon: 'unknown', says: () => tr('network.unknown'), class: 'dim' },
   };
-  const ODD = HOW.unknown; // uno que aún no se conoce
+  const ODD = HOW.unknown; // one not yet known
   const running = $derived(p.phase === 'in_progress');
   const missing = $derived(p.lines.filter((r) => r.doneBy === 'manual' && r.result !== 'outcome').map((r) => r.what));
   const byOn = $derived(p.lines.some((r) => r.id === 'on' && r.result === 'pending'));
   const bad = $derived(p.phase === 'failed' || p.phase === 'review');
   const not = (what: E['PlanState']['cannot'][number]['what']) => p.cannot.find((x) => x.what === what);
-  // Solo lo detiene que falte comprobar lo pegado: se puede de todos modos, con su aviso.
+  // Only unverified pasted lines hold it back: it can still be done, with its warning.
   const toWeigh = $derived(not('on')?.texts?.reason?.key === 'error.plan.missing_check' && p.phase === 'done' && byOn);
   const sends = $derived(session.can('applyPlan'));
   let reading = $state(false);
   async function checks() { reading = true; await ui.attempt(() => check(p)); reading = false; }
   const PHASE: Record<string, readonly [string, string]> = { in_progress: ['clock', 'dim'], done: ['ok', 't-ok'], undone: ['warning', 'warning-t'], failed: ['down', 'down-t'], review: ['warning', 'warning-t'] };
-  const phase = $derived(Object.hasOwn(PHASE, p.phase) ? PHASE[p.phase]! : (['warning', 'warning-t'] as const)); // una que aún no se conoce pide atención, no tranquiliza
+  const phase = $derived(Object.hasOwn(PHASE, p.phase) ? PHASE[p.phase]! : (['warning', 'warning-t'] as const)); // one not yet known asks for attention, it doesn't reassure
 </script>
 
 <p class="phase {phase[1]}" class:strong={bad && !p.closed} role={bad ? 'status' : undefined}><Icon n={phase[0]} t={20} /> <b>{running ? stepOf(p) || tr('network.applying') : p.detail}</b> <span class="dim">{moment(p.start)}{p.who ? ` · ${p.who}` : ''}</span></p>
@@ -68,6 +68,6 @@
 
 <style>
   .phase { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0 0 1rem; } .strong { padding: 0.8rem 1rem; border: 1px solid #6b352d; } .phase b { font-weight: 500; color: var(--t1); } .phase .dim { font-size: 0.85rem; }
-  code { font: 400 0.85rem var(--mono); overflow-wrap: anywhere; } .how { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; } small { flex-basis: 100%; color: var(--t3); font-size: 0.8rem; } .goes td { background: var(--velo); }
+  code { font: 400 0.85rem var(--mono); overflow-wrap: anywhere; } .how { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; } small { flex-basis: 100%; color: var(--t3); font-size: 0.8rem; } .goes td { background: var(--veil); }
   h3 { margin: 2rem 0 0.5rem; } .do { display: flex; flex-wrap: wrap; gap: 1rem 1.6rem; margin: 1.6rem 0; } .do > div { max-width: 20rem; } details { margin-top: 1rem; }
 </style>

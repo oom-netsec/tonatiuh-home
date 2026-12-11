@@ -1,4 +1,4 @@
-// Palabras que el servidor manda como valor (estados, colores, calidades): se traducen por valor. Lo que no esté aquí se enseña como llegó.
+// Words the server sends as values (states, colors, qualities): translated by value. Anything not here is shown as it arrived.
 import { tr, type Key } from './language.svelte';
 
 const VALUES: Record<string, Extract<Key, `common.v_${string}`>> = {
@@ -41,7 +41,7 @@ const VALUES: Record<string, Extract<Key, `common.v_${string}`>> = {
   'fixed': 'common.v_fixed',
   'reservation': 'common.v_reservation',
 };
-/** Al PoE no se le dice «shut down». */
+/** PoE is not called «shut down». */
 export const poeValue = (v: string) => (v === 'off' ? tr('common.v_poe_off') : value(v));
 export function value(v: string): string;
 export function value(v: string | null | undefined): string | null | undefined;

@@ -1,4 +1,4 @@
-// CSP sin 'unsafe-inline': el arranque que SvelteKit escribe dentro de index.html sale a un archivo con su hash, y se recomprime.
+// CSP without 'unsafe-inline': the boot script SvelteKit writes inside index.html moves to a hashed file, and gets recompressed.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
@@ -12,10 +12,10 @@ const saves = (r, t) => {
 };
 let html = readFileSync(`${B}index.html`, 'utf8');
 const m = /<script>([\s\S]*?)<\/script>/.exec(html);
-if (!m) throw new Error('No encontré el arranque en línea: ¿cambió SvelteKit?');
-const code = m[1].replace(/\n\t+/g, '\n').trim(), name = `_app/immutable/arranque.${createHash('sha256').update(code).digest('hex').slice(0, 10)}.js`;
+if (!m) throw new Error('Inline boot script not found: did SvelteKit change?');
+const code = m[1].replace(/\n\t+/g, '\n').trim(), name = `_app/immutable/boot.${createHash('sha256').update(code).digest('hex').slice(0, 10)}.js`;
 saves(name, code);
 saves('boot.css', readFileSync(`${B}boot.css`));
 html = html.replace(m[0], `<script src="/${name}"></script>`);
-if (/<script>(?!<)|<style|\sstyle=|\son\w+=/.test(html)) throw new Error('Quedó algo en línea en index.html');
+if (/<script>(?!<)|<style|\sstyle=|\son\w+=/.test(html)) throw new Error('Something inline is still left in index.html');
 saves('index.html', html);

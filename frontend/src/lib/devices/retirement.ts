@@ -1,10 +1,10 @@
-// Reactivar y borrar: los mismos desde la lista de retirados y desde el expediente.
+// Reactivate and delete: the same from the retired list and from the record.
 import { tr } from '#lib/language/language.svelte';
 import { api, request, type E } from '#lib/api/client';
 import { refresh } from '#lib/state/resource.svelte';
 import { ui } from '#lib/state/ui.svelte';
 
-const requesting = new Set<string>(); // un segundo toque antes de que conteste no pide otra vez
+const requesting = new Set<string>(); // a second tap before it answers doesn't request again
 export async function reactivate(e: E['Device']) {
   if (requesting.has(e.id)) return;
   requesting.add(e.id);

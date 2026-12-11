@@ -333,4 +333,5 @@ export default {
   askingDropDevice: 'pidiendo que lo saque',
   exportImport: 'Exportar e importar',
   floorPlan: 'Plano',
+  routersControllers: 'Routers',
 } as const;

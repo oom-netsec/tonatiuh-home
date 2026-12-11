@@ -2,8 +2,8 @@
 import { login, expect, go, test } from './base';
 
 for (const [language, what, review] of [
-  ['es', 'La entrega más grande de «tplink» fue de 700 KB: más de la mitad de su tope (1,024 KB)', 'subir su lecturaKb en conectores.yaml'],
-  ['en', 'The largest delivery from “tplink” was 700 KB: over half its cap (1,024 KB)', 'raise its lecturaKb in conectores.yaml'],
+  ['es', 'La entrega más grande de «tplink» fue de 700 KB: más de la mitad de su tope (1,024 KB)', 'subir su readingKb en connectors.yaml'],
+  ['en', 'The largest delivery from “tplink” was 700 KB: over half its cap (1,024 KB)', 'raise its readingKb in connectors.yaml'],
 ] as const) test(`${language}: conector_cerca_tope en Salud con conector, KB y tope`, async ({ page, home }) => {
   await home.sim({ silence: true, nearConnector: true });
   await login(page, home, 'admin', { language });

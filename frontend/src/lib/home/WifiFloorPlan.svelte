@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Cada piso con sus equipos y el halo de cada punto de acceso según su calidad. Tocar las cifras de un punto filtra la lista.
+  // Each floor with its devices and each access point's halo by its quality. Tapping an access point's figures filters the list.
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import { STATE } from '#lib/format';
@@ -18,15 +18,15 @@
   const here = $derived(set.filter((e) => e.location!.floor === floor));
   const site = $derived(new Map(here.map((e) => [e.id, inFloorPlan(e.location!)])));
   const text = (a: E['Ap']) => [`${a.name}: `, a.averageSignal == null ? tr('home.clients', { n: a.clients }) : tr('home.clientsSignalDbm', { n: a.clients, signal: a.averageSignal })] as const;
-  // En un dibujo chico (iPad, teléfono) todo lo que se lee o se toca va más grande.
+  // In a small drawing (iPad, phone) everything read or tapped is larger.
   let width = $state(0);
   const small = $derived(width > 0 && width < 1000), k = $derived(small ? 1.5 : 1);
   const icons = $derived(here.map((e) => { const q = site.get(e.id)!; return [q.x - 18 * k, q.y - 24 * k, q.x + 22 * k, q.y + 18 * k]; }));
-  /** En chico caben las cifras, no las palabras; el lector sí oye las dos. */
+  /** When small, the figures fit but not the words; the screen reader hears both. */
   const seen = (a: E['Ap']) => (small ? `${a.clients}${a.averageSignal == null ? '' : ` · ${a.averageSignal} dBm`}` : text(a)[1]);
-  // Las cifras de un punto de acceso se ven siempre: si cerca no hay hueco, el más próximo.
+  // An access point's figures always show: if there is no room nearby, the closest free spot.
   const FAR = Array.from({ length: 21 * 21 }, (_, n): [number, number] => [((n % 21) - 10) * 40, (Math.floor(n / 21) - 10) * 22]).sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
-  // Cada letrero busca lugar: abajo, arriba, a un lado; ni sobre otro letrero ni sobre un icono. Los puntos de acceso escogen primero.
+  // Each label looks for a spot: below, above, to one side; never over another label or an icon. Access points pick first.
   const weight = (e: E['Device']) => (fromAp.has(e.id) ? 2 : ['down', 'warning'].includes(stateOf(e)) ? 1 : 0);
   type SetOf = { x: number; y: number; w: number; h: number; silent?: boolean };
   const labels = $derived.by(() => {
@@ -41,7 +41,7 @@
         if (over < worst) { worst = over; best = { x, y, w, h }; }
         if (!over) break;
       }
-      // Un nombre que se encimaría se calla: queda al pasar o enfocar su marca. Lo que pide atención y los puntos de acceso se ven siempre.
+      // A name that would overlap is hidden: it shows on hovering or focusing its marker. What needs attention and the access points always show.
       if (!a && worst > 60 && worst < Infinity && !['down', 'warning'].includes(stateOf(e))) { r.set(e.id, { ...best, silent: true }); continue; }
       boxes.push([best.x - w / 2, best.y - h / 2, best.x + w / 2, best.y + h / 2]);
       r.set(e.id, best);
@@ -72,13 +72,13 @@
 </div>
 
 <style>
-  .wifi-floor-plan { margin-bottom: 3rem; } .floors { margin-bottom: 1rem; } .box { border: 1px solid var(--filo); overflow-x: auto; }
-  .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0 auto; font-size: 0.82rem; color: var(--t2); } .legend span { display: inline-flex; align-items: center; gap: 0.45rem; } .legend i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: currentColor; } .legend .good i { color: var(--ok); } .legend .regular i { color: var(--aviso); } .legend .bad i { color: var(--caido); } .legend .no_signal i { color: #8fa3b8; } .legend .no_clients i { color: var(--t3); }
-  .g.good { stop-color: var(--ok); } .g.regular { stop-color: var(--aviso); } .g.bad { stop-color: var(--caido); } .g.no_signal { stop-color: #8fa3b8; } .g.no_clients { stop-color: var(--t3); }
+  .wifi-floor-plan { margin-bottom: 3rem; } .floors { margin-bottom: 1rem; } .box { border: 1px solid var(--edge); overflow-x: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0 auto; font-size: 0.82rem; color: var(--t2); } .legend span { display: inline-flex; align-items: center; gap: 0.45rem; } .legend i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: currentColor; } .legend .good i { color: var(--ok); } .legend .regular i { color: var(--warning); } .legend .bad i { color: var(--down); } .legend .no_signal i { color: #8fa3b8; } .legend .no_clients i { color: var(--t3); }
+  .g.good { stop-color: var(--ok); } .g.regular { stop-color: var(--warning); } .g.bad { stop-color: var(--down); } .g.no_signal { stop-color: #8fa3b8; } .g.no_clients { stop-color: var(--t3); }
   .halo { pointer-events: none; transform-box: fill-box; transform-origin: center; }
-  .eq { cursor: pointer; outline: none; } .eq circle { fill: #0b0b0e; stroke: var(--filo-fuerte); stroke-width: 2; } .eq:hover circle, .eq:focus-visible circle { stroke: var(--luz); stroke-width: 3; } .ico { fill: none; stroke: var(--metal); stroke-width: 1.7; }
-  .led { fill: var(--t3); stroke: #08080a; stroke-width: 2; } .ok .led { fill: var(--ok); } .warning .led { fill: var(--aviso); } .down .led { fill: var(--caido); }
-  text { fill: var(--t1); font: 500 17px var(--texto-f); text-anchor: middle; paint-order: stroke; stroke: #0c0c0f; stroke-width: 4px; }
-  .small text { font-size: 25px; } .small .figure text { font-size: 24px; } .silent { opacity: 0; } .eq:hover .silent, .eq:focus-visible .silent { opacity: 1; } .figure { cursor: pointer; outline: none; } .figure rect { fill: #08080a; stroke: var(--filo-fuerte); stroke-width: 1.5; } .figure .n { fill: var(--luz); font-family: var(--titulos); } .figure text { stroke: none; font-size: 16px; } .figure:hover rect, .figure:focus-visible rect { stroke: var(--hondo); stroke-width: 2.5; } .figure[aria-pressed='true'] rect { stroke: var(--metal); stroke-width: 2.5; fill: #15130e; } .figure:focus-visible rect { stroke: var(--luz); stroke-width: 4.5; }
+  .eq { cursor: pointer; outline: none; } .eq circle { fill: #0b0b0e; stroke: var(--edge-strong); stroke-width: 2; } .eq:hover circle, .eq:focus-visible circle { stroke: var(--light); stroke-width: 3; } .ico { fill: none; stroke: var(--metal); stroke-width: 1.7; }
+  .led { fill: var(--t3); stroke: #08080a; stroke-width: 2; } .ok .led { fill: var(--ok); } .warning .led { fill: var(--warning); } .down .led { fill: var(--down); }
+  text { fill: var(--t1); font: 500 17px var(--text-font); text-anchor: middle; paint-order: stroke; stroke: #0c0c0f; stroke-width: 4px; }
+  .small text { font-size: 25px; } .small .figure text { font-size: 24px; } .silent { opacity: 0; } .eq:hover .silent, .eq:focus-visible .silent { opacity: 1; } .figure { cursor: pointer; outline: none; } .figure rect { fill: #08080a; stroke: var(--edge-strong); stroke-width: 1.5; } .figure .n { fill: var(--light); font-family: var(--headings); } .figure text { stroke: none; font-size: 16px; } .figure:hover rect, .figure:focus-visible rect { stroke: var(--deep); stroke-width: 2.5; } .figure[aria-pressed='true'] rect { stroke: var(--metal); stroke-width: 2.5; fill: #15130e; } .figure:focus-visible rect { stroke: var(--light); stroke-width: 4.5; }
   @media (max-width: 700px) { .box :global(.sheet) { width: 54rem; } }
 </style>

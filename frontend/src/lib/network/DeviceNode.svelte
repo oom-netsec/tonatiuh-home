@@ -17,10 +17,10 @@
 </div>
 
 <style>
-  .node { display: flex; align-items: center; gap: 0.75rem; width: 200px; height: 60px; padding: 0 0.9rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); corner-shape: bevel; background: linear-gradient(180deg, #17161a, #0c0c0f); color: var(--metal); }
+  .node { display: flex; align-items: center; gap: 0.75rem; width: 200px; height: 60px; padding: 0 0.9rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); corner-shape: bevel; background: linear-gradient(180deg, #17161a, #0c0c0f); color: var(--metal); }
   .txt { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
   b { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; font-size: 13.5px; line-height: 1.18; color: var(--t1); } .mono { font-size: 11.5px; color: var(--t3); }
-  .sel { border-color: var(--luz); box-shadow: 0 0 0 1px var(--luz); }
-  .down { border-color: var(--caido); } .warning { border-color: var(--aviso); }
+  .sel { border-color: var(--light); box-shadow: 0 0 0 1px var(--light); }
+  .down { border-color: var(--down); } .warning { border-color: var(--warning); }
   .unknown { border-style: dashed; }
 </style>

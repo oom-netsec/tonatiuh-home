@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Los dos diálogos que comparten todas las vistas: PIN y confirmación. El PIN nunca se guarda: se borra al cerrar.
+  // The two dialogs every view shares: PIN and confirmation. The PIN is never stored: it is cleared on close.
   import { tr } from '#lib/language/language.svelte';
   import { Failure } from '#lib/api/client';
   import { ui } from '#lib/state/ui.svelte';
@@ -19,7 +19,7 @@
 
   async function accept(e: SubmitEvent) {
     e.preventDefault();
-    const mine = p, own = () => ui.pin === mine; // se pudo cerrar mientras, o abrir otro
+    const mine = p, own = () => ui.pin === mine; // it may have closed meanwhile, or another opened
     if (!mine || busy || block) return;
     if (warning && !understood) { error = tr('common.checkIUnderstandContinue'); return; }
     if (mine.field?.pattern && !mine.field.pattern.test(value)) { error = mine.field.help ?? tr('common.valueIsntValid'); return; }
@@ -85,11 +85,11 @@
 </Dialog>
 
 <style>
-  .result li { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0; border-bottom: 1px solid var(--filo); font-size: 1.05rem; }
+  .result li { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0; border-bottom: 1px solid var(--edge); font-size: 1.05rem; }
 
   form { display: grid; gap: 1rem; }
   form p { margin: 0; }
-  .dialog-warning { padding: 0.8rem 0 0.8rem 1rem; border-left: 2px solid var(--aviso); color: var(--t1); }
+  .dialog-warning { padding: 0.8rem 0 0.8rem 1rem; border-left: 2px solid var(--warning); color: var(--t1); }
   .block { color: var(--t1); }
-  .pin { letter-spacing: 0.4em; font-family: var(--titulos); font-size: 1.3rem; }
+  .pin { letter-spacing: 0.4em; font-family: var(--headings); font-size: 1.3rem; }
 </style>

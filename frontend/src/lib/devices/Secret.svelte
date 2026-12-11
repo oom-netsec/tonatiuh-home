@@ -1,5 +1,5 @@
 <script lang="ts">
-  // La contraseña del equipo se escribe una vez y va directo al almacén de secretos: la interfaz nunca la vuelve a leer.
+  // The device password is typed once and goes straight to the secret store: the interface never reads it back.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import { refresh } from '#lib/state/resource.svelte';

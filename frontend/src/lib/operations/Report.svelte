@@ -61,7 +61,7 @@
 </Load>
 
 <style>
-  section { margin-bottom: 3rem; } h2 { margin-bottom: 0.8rem; } h3 { margin: 1.6rem 0 0.5rem; } .figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem clamp(1.4rem, 3vw, 3.4rem); margin: 0 0 1.4rem; } dt { font-size: 0.85rem; color: var(--t2); } dd { margin: 0; font: 400 1.5rem/1.2 var(--titulos); } .largest dd { font-size: 2.8rem; font-weight: 300; }
-  figure { margin: 0 0 1.4rem; } figcaption { font-size: 0.88rem; color: var(--t2); margin-bottom: 0.4rem; } .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 6rem; border-bottom: 1px solid var(--filo-fuerte); } .bars span { display: flex; align-items: flex-end; } .bars i { width: 100%; min-height: 1px; background: var(--metal); } .gap { background: repeating-linear-gradient(135deg, var(--filo) 0 3px, transparent 3px 7px); } figure p { margin: 0.3rem 0 0; }
+  section { margin-bottom: 3rem; } h2 { margin-bottom: 0.8rem; } h3 { margin: 1.6rem 0 0.5rem; } .figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem clamp(1.4rem, 3vw, 3.4rem); margin: 0 0 1.4rem; } dt { font-size: 0.85rem; color: var(--t2); } dd { margin: 0; font: 400 1.5rem/1.2 var(--headings); } .largest dd { font-size: 2.8rem; font-weight: 300; }
+  figure { margin: 0 0 1.4rem; } figcaption { font-size: 0.88rem; color: var(--t2); margin-bottom: 0.4rem; } .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 6rem; border-bottom: 1px solid var(--edge-strong); } .bars span { display: flex; align-items: flex-end; } .bars i { width: 100%; min-height: 1px; background: var(--metal); } .gap { background: repeating-linear-gradient(135deg, var(--edge) 0 3px, transparent 3px 7px); } figure p { margin: 0.3rem 0 0; }
   .actions { margin: 0 0 1.2rem; display: flex; flex-wrap: wrap; gap: 0.3rem 1.8rem; }
 </style>

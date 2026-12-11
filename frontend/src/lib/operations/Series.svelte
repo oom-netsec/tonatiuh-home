@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Varias series en una gráfica. Si una no se pudo leer, las demás se ven y se dice cuál falta.
+  // Several series in one chart. If one couldn't be read, the rest show and it says which is missing.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { api, request } from '#lib/api/client';

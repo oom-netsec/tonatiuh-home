@@ -1,18 +1,18 @@
 <script lang="ts">
-  // Probar una cámara ONVIF o RTSP antes del alta. La contraseña solo viaja en la prueba: se borra al terminar y nunca se muestra de vuelta.
+  // Test a camera before adding it (Tapo and Dahua try the same stream they will get; Dahua on its first channel). The password only travels in the test: it is cleared when done and never shown back.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import Icon from '#lib/components/Icon.svelte';
   import type { Camera } from './streams';
-  let { type, cam = $bindable(), ip = $bindable() }: { type: 'onvif' | 'rtsp'; cam: Camera; ip: string } = $props();
+  let { type, cam = $bindable(), ip = $bindable(), channel = null }: { type: 'onvif' | 'rtsp' | 'tapo' | 'dahua'; cam: Camera; ip: string; channel?: number | null } = $props();
   let user = $state(''), password = $state(''), testing = $state(false), result = $state.raw<E['TestResult'] | null>(null), error = $state('');
   async function test(ev: SubmitEvent) {
     ev.preventDefault();
     testing = true; error = ''; result = null;
     const key = password;
-    password = ''; // no se queda en la pantalla, salga como salga
+    password = ''; // does not stay on screen, however it turns out
     try {
-      result = await request(api.POST('/cameras/test', { body: { ip: ip.trim(), type, port: cam.port.trim() ? Number(cam.port) : null, path: type === 'rtsp' ? cam.path || null : null, profile: type === 'onvif' ? cam.profile || null : null, user, password: key } }));
+      result = await request(api.POST('/cameras/test', { body: { ip: ip.trim(), type, channel: type === 'dahua' ? channel : null, port: (type === 'onvif' || type === 'rtsp') && cam.port.trim() ? Number(cam.port) : null, path: type === 'rtsp' ? cam.path || null : null, profile: type === 'onvif' ? cam.profile || null : null, user, password: key } }));
     } catch (f) { error = f instanceof Failure ? f.message : tr('devices.somethingWentWrong'); } finally { testing = false; }
   }
   const who = $derived(result ? [[result.vendor, result.model].filter(Boolean).join(' '), result.version].filter(Boolean).join(', ') : '');
@@ -40,8 +40,8 @@
 </fieldset>
 
 <style>
-  .test { grid-column: 1 / -1; margin: 0.4rem 0 1.6rem; padding: 1.1rem 1.2rem 0.6rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); min-width: 0; }
-  legend { padding: 0 0.4rem; font: 400 1.1rem var(--titulos); }
+  .test { grid-column: 1 / -1; margin: 0.4rem 0 1.6rem; padding: 1.1rem 1.2rem 0.6rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); min-width: 0; }
+  legend { padding: 0 0.4rem; font: 400 1.1rem var(--headings); }
   .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.9rem 1.2rem; align-items: end; margin: 0.8rem 0; }
   .box-button { display: flex; } p[role='status']:empty { display: none; } p[role='status'] { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
   .profiles { display: grid; gap: 0.3rem; margin: 0.6rem 0 0.4rem; }

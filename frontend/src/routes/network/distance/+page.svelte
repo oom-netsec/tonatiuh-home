@@ -49,5 +49,5 @@
 <style>
   .floors { margin-bottom: 1.4rem; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 2rem clamp(2rem, 5vw, 5rem); margin-top: 2.4rem; } h2 { margin-bottom: 0.7rem; }
-  li .grows { min-width: 7rem; } li { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; padding: 0.6rem 0; border-bottom: 1px solid var(--filo); font-size: 0.92rem; } .nums { min-width: 4.2rem; text-align: right; } li .dim-very { min-width: 8rem; }
+  li .grows { min-width: 7rem; } li { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; padding: 0.6rem 0; border-bottom: 1px solid var(--edge); font-size: 0.92rem; } .nums { min-width: 4.2rem; text-align: right; } li .dim-very { min-width: 8rem; }
 </style>

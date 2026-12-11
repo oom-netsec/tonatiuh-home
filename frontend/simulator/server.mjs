@@ -1,5 +1,5 @@
-// API simulada con estado y una casa inventada más rica que los ejemplos. Respeta el contrato: rutas, roles y PIN salen de openapi.yaml;
-// lo que aquí no está, contesta el ejemplo del contrato. PIN de prueba: cualquiera de 4+ cifras, menos 9999 (malo) y 8888 (bloqueado).
+// A stateful simulated API with an invented house richer than the examples. Follows the contract: paths, roles and PINs come from openapi.yaml;
+// whatever is not here answers with the contract's example. Test PIN: any of 4+ digits, except 9999 (wrong) and 8888 (locked).
 import { createHash, randomUUID, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -18,16 +18,18 @@ const example = (n) => JSON.parse(readFileSync(`${REPO}contract/examples/${n}.js
 const fixed = (r) => r.split('/').filter((x) => x.startsWith('{')).length;
 export const ops = Object.entries(api.paths).flatMap(([path, p]) => Object.entries(p).filter(([m]) => m !== 'parameters').map(([m, or]) => ({ path, m: m.toUpperCase(), ...or, re: new RegExp(`^${path.replace(/\{([^}]+)\}/g, '(?<$1>[^/]+)')}$`) }))).sort((a, b) => fixed(a.path) - fixed(b.path));
 
-// Como el núcleo: de conectores.yaml, lo que se pide en «Agregar aparato»; lo de la instalación (rutas, go2rtc, syslog.escucha) no sale.
+// Like the core: from connectors.yaml, what «Add device» asks for; installation settings (paths, go2rtc, syslog.listen) are left out.
 const IS_TEXTS = Object.fromEntries(Object.entries(YAML.parse(readFileSync(`${REPO}contract/texts/en.yaml`, 'utf8'))).map(([k, t]) => [k, { text: t }])); // the core speaks English
 const withLabel = (name, key) => ({ label: IS_TEXTS[key]?.text ?? name, ...(IS_TEXTS[key] ? { texts: { label: { key, data: {} } } } : {}) });
 const CONNECTORS = YAML.parse(readFileSync(`${REPO}contract/connectors.yaml`, 'utf8')).connectors, FACTORY = ['discovery', 'host', 'probes', 'internet', 'speed'];
+// Like the core: a list field's elements, with labels from connector.field.<field>.<name> and connector.secret.<name without {KEY}_>.
+const items = (field, it) => ({ fields: it.fields.map((f) => ({ ...f, ...withLabel(f.name, `connector.field.${field.toLowerCase().replaceAll('.', '_')}.${f.name}`), optional: !!f.optional })), secrets: it.secrets.map((x) => ({ ...x, ...withLabel(x.name, `connector.secret.${x.name.replace('{KEY}_', '').toLowerCase()}`) })) });
 const WITH_TYPES = Object.entries(CONNECTORS).map(([id, c]) => ({
   id, version: c.version, sources: c.sources, recognizes: (c.recognizes ?? []).map(({ brand, model }) => ({ brand, model })), factoryDefault: FACTORY.includes(id), reachesInternet: id === 'speed',
-  fields: Object.entries(c.configuration?.collector ?? {}).filter(([n, t]) => !t.startsWith('path') && n !== 'go2rtc' && n !== 'syslog.listen').map(([name, t]) => ({ name, ...withLabel(name, `connector.field.${name.toLowerCase().replaceAll('.', '_')}`), type: t.replace('?', ''), optional: t.endsWith('?') })),
+  fields: Object.entries(c.configuration?.collector ?? {}).filter(([n, t]) => !t.startsWith('path') && n !== 'go2rtc' && n !== 'syslog.listen').map(([name, t]) => ({ name, ...withLabel(name, `connector.field.${name.toLowerCase().replaceAll('.', '_')}`), type: t.replace('?', ''), optional: t.endsWith('?'), ...(c.items?.[name] ? { items: items(name, c.items[name]) } : {}) })),
   secrets: (c.secrets?.collector ?? []).map((s) => ({ name: s.replace('?', ''), ...withLabel(s.replace('?', ''), `connector.secret.${s.replace('?', '').toLowerCase()}`), optional: s.endsWith('?') })), limit: c.limit, unknowns: c.unknowns ?? [],
 }));
-/** Como el núcleo: solo PNG, JPEG o SVG de hasta 2 MB; el tipo se mira en los bytes, no en lo que diga el archivo. */
+/** Like the core: only PNG, JPEG or SVG up to 2 MB; the type is read from the bytes, not from what the file claims. */
 const imageType = (x) => (x[0] === 0x89 && x.toString('latin1', 1, 4) === 'PNG' ? 'image/png' : x[0] === 0xff && x[1] === 0xd8 ? 'image/jpeg' : /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(x.toString('utf8', 0, 512)) ? 'image/svg+xml' : null);
 const blockChecks = (id, b) => {
   const t = WITH_TYPES.find((x) => x.id === id) ?? not(404, 'not_found', 'Ese conector no existe');
@@ -45,12 +47,12 @@ const LAYOUT = layout(fileURLToPath(new URL('./example-home.yaml', import.meta.u
 class Failure extends Error { constructor(c, code, message, detail, texts) { super(message); Object.assign(this, { c, code, detail, texts }); } }
 const not = (c, code, m, d, texts) => { throw new Failure(c, code, m, d, texts); };
 
-// Como el núcleo: el cuerpo se valida contra el contrato antes de tocar nada.
+// Like the core: the body is validated against the contract before touching anything.
 const ajv = new Ajv({ strict: false, allErrors: true });
 formats(ajv);
 const schema = (x) => { if (Array.isArray(x)) return x.map(schema); if (!x || typeof x !== 'object') return x; if (x.$ref) return schema(x.$ref.slice(2).split('/').reduce((or, k) => or[k], api)); const r = Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'nullable' && k !== 'example').map(([k, v]) => [k, schema(v)])); return x.nullable ? { anyOf: [r, { type: 'null' }] } : r; };
 const validates = new Map(ops.filter((or) => or.requestBody?.content?.['application/json']).map((or) => [or.operationId, ajv.compile(schema(or.requestBody.content['application/json'].schema))]));
-// backend/internal/inventario/tipos.go
+// backend/internal/inventory/types.go
 export const TYPES = ['internet', 'modem', 'switch', 'controller', 'ap', 'router', 'camera', 'dvr', 'server', 'computer', 'laptop', 'phone', 'tablet', 'tv', 'speaker', 'printer', 'printer3d', 'washer', 'plug', 'console', 'iot', 'other'];
 const RULES = ['online', 'internet', 'switch', 'cameras', 'computer', 'printer', 'fixed'];
 function review(n) {
@@ -64,7 +66,7 @@ function review(n) {
 export function create() {
   const e = structuredClone({ devices: D.devices, links: D.links, diagram: D.diagram, ports: D.ports, listPending: D.listPending, backups: D.backups, revisions: D.revisions });
   const actions = new Map(), prefs = new Map(), sessions = new Map(), listeners = new Set(), queue = [];
-  let release = false, n = 0, available = example('about').available, imported = 0, largeBefore = false, silence = false, lasts = 1200, taskLasts = 120, fail = {}, badTask = null; const tasks = new Map(); // fallar: operación → [estado, código, mensaje]
+  let release = false, n = 0, available = example('about').available, imported = 0, largeBefore = false, silence = false, lasts = 1200, taskLasts = 120, fail = {}, badTask = null; const tasks = new Map(); // fail: operation → [status, code, message]
   const burst = (i) => [['traffic', { when: new Date().toISOString(), ports: D.ports.map((p) => ({ port: p.port, inBps: i * 1000, outBps: i * 500 })) }], ['state', { device: D.uid(12 + (i % 8)), state: i % 3 ? 'ok' : 'down', since: new Date().toISOString() }], ['wifi', { when: new Date(Date.now() + i).toISOString(), type: 'roaming', object: 'iPad', device: D.uid(24), from: 'AP Norte', to: 'AP Sur' }], ['port', { when: new Date().toISOString(), type: 'port', object: 'Gi0/7', device: null, from: 'up', to: 'down' }], ['summary', D.summary()]][i % 5];
   const users = [{ id: D.uid(401), user: 'admin', name: 'Administrador', role: 'admin', active: true, lastLogin: D.ago(4) }, { id: D.uid(402), user: 'lector', name: 'Lectora', role: 'viewer', active: true, lastLogin: D.ago(96) }];
   const walls = [{ id: D.uid(501), name: 'Pantalla de la sala', language: 'es', created: D.ago(90000), last: D.ago(2) }];
@@ -75,7 +77,7 @@ export function create() {
   const LASTS = { bounce: 65, save: 60, cable_test: 30, poe_restart: 5, on: 8 };
   const STEPS = { off: ['turningOff'], on: ['turningOn', 'waiting_for_link'], bounce: ['turningOff', 'waiting', 'turningOn', 'waiting_for_link'], poe_restart: ['turningOff', 'waiting', 'turningOn'], poe_off: ['turningOff'], poe_on: ['turningOn'], cable_test: ['measuring'], save: ['saving'] };
   const summary = () => ({ ...D.summary(), action: [...actions.values()].find((a) => a.phase === 'in_progress') ?? null, plan: [...plans.values()].find((a) => a.phase === 'in_progress') ?? null, tasks: [...tasks.values()] });
-  // Como tareas.Registro del núcleo: avisa al empezar, al cambiar de paso y al terminar; solo en memoria.
+  // Like the core's tasks.Logging: notifies on start, on each step change and on finish; in memory only.
   const task = async (cssClass, device, name, who, run, says) => {
     const x = { id: randomUUID(), task: cssClass, device, name, phase: 'in_progress', before: null, after: null, detail: '', start: new Date().toISOString(), end: null, durationS: cssClass === 'light' ? 10 : 30, ...(cssClass === 'light' ? {} : { step: 'reading' }), who };
     tasks.set(x.id, x); emit('task', x);
@@ -99,24 +101,24 @@ export function create() {
   const panelsMy = (sess) => { const u = sess?.user ?? 'admin'; if (!panels.has(u)) panels.set(u, { panels: [], opens: null, max: { panels: 12, pieces: 24, bytes: 65536 } }); return panels.get(u); };
   const piecesChecks = (l) => { const ids = new Set(); for (const x of l) { if (ids.has(x.id)) not(400, 'repeated', `Hay dos piezas ${x.id}`); ids.add(x.id); const DE = { cameras: ['cameras'], states: ['devices'], number: ['metric'], chart: ['metric', 'hours'], port: ['port'], floorPlan: ['floor'], presence: ['people'] }[x.type] ?? [], ASKS = { cameras: ['cameras'], number: ['metric'], chart: ['metric', 'hours'], port: ['port'] }[x.type] ?? []; if (['cameras'].some((k) => new Set(x[k]).size !== (x[k]?.length ?? 0)) || ASKS.some((k) => x[k] === undefined || (Array.isArray(x[k]) && !x[k].length)) || Object.keys(x).some((k) => !['id', 'type', 'width', 'height', 'title', ...DE].includes(k))) not(400, 'piece', `A la pieza ${x.id} le falta o le sobra algo`); } };
   const TIMEZONE = 'UTC', scheduledChanges = D.scheduledChanges();
-  // 1.17: el TP-Link. Sus clientes salen con la bandera `tplink` de /__sim; su fuente, «ok», «ocupado» o «bloqueado».
-  let tplinkSim = false, tplinkSource = 'ok', ewcNoData = false, nearConnector = false; // 1.21: conectorCerca agrega el hallazgo conector_cerca_tope // 1.17: sin datos del EWC, la lista lleva solo los del TP-Link (o 503 si tampoco hay)
+  // 1.17: the TP-Link. Its clients appear with the `tplink` flag in /__sim; its source, `tplinkSource`: 'ok', 'busy' or 'blocked'.
+  let tplinkSim = false, tplinkSource = 'ok', ewcNoData = false, nearConnector = false; // 1.21: nearConnector adds the limit_near_connector finding // 1.17: with no EWC data, the list has only the TP-Link's (or 503 if it has none either)
   const TPLINK = [
     { mac: '00:00:5e:00:53:a1', name: 'Portátil invitada', ip: '192.0.2.150', band: '5 GHz', mbps: 574, wired: false, guest: true, downloadBps: 2400000, uploadBps: 310000 },
     { mac: '00:00:5e:00:53:a2', name: 'Impresora de visita', ip: '192.0.2.151', band: null, mbps: 0.5, wired: true, guest: false, downloadBps: 12000, uploadBps: 3000 },
   ];
-  const noWallIp = (l, sess) => (sess?.role === 'wall' ? l.map((c) => ({ ...c, ip: null })) : l); // revisión de 1.17
-  const SSID_TPLINK = { '2.4 GHz': 'MiRed', '5 GHz': 'MiRed' }; // 1.19: de su configuración Wi-Fi, por banda (la contraseña nunca sale)
+  const noWallIp = (l, sess) => (sess?.role === 'wall' ? l.map((c) => ({ ...c, ip: null })) : l); // 1.17 review
+  const SSID_TPLINK = { '2.4 GHz': 'MiRed', '5 GHz': 'MiRed' }; // 1.19: from its Wi-Fi configuration, per band (the password never leaves)
   const fromTplink = (t) => ({ mac: t.mac, device: null, name: t.name, ip: t.ip, ap: 'TP-Link', ssid: t.band ? SSID_TPLINK[t.band] : null, band: t.band, channel: null, rssi: null, snr: null, mbps: t.mbps, since: D.ago(50), quality: null, via: 'tplink', blockable: false });
   const TPLINK_SOURCE = {
     ok: () => ({ id: 'tplink', state: 'ok', lastGood: D.ago(2), error: null, intervalS: 900 }),
     busy: () => ({ id: 'tplink', state: 'warning', lastGood: D.ago(12), error: 'Hay otra sesión de administrador abierta en el TP-Link: no se expulsa; se reintenta en la siguiente vuelta', intervalS: 900, texts: { error: { key: 'tplink.busy', data: {} } } }),
     ownSession: () => ({ id: 'tplink', state: 'warning', lastGood: D.ago(20), error: 'La sesión anterior de Tonatiuh en el TP-Link no se cerró: no se abre otra hasta que el aparato la caduque', intervalS: 900, texts: { error: { key: 'tplink.own_session', data: {} } } }),
-    rejection: () => ({ id: 'tplink', state: 'down', lastGood: D.ago(60), error: 'El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos', intervalS: 900, texts: { error: { key: 'tplink.rejection', data: {} } } }), // 1.18: el 403 al entrar
+    rejection: () => ({ id: 'tplink', state: 'down', lastGood: D.ago(60), error: 'El TP-Link rechazó la entrada (la contraseña o el protocolo): no se reintenta hasta que cambien los secretos', intervalS: 900, texts: { error: { key: 'tplink.rejection', data: {} } } }), // 1.18: the 403 on login
     password: () => ({ id: 'tplink', state: 'down', lastGood: D.ago(90), error: 'El TP-Link no aceptó el usuario o la contraseña: no se reintenta hasta que cambien los secretos', intervalS: 900, texts: { error: { key: 'tplink.password', data: {} } } }),
     blocked: () => ({ id: 'tplink', state: 'down', lastGood: D.ago(40), error: 'El TP-Link bloqueó la entrada por demasiados intentos (2 h): no se reintenta hasta que pase', intervalS: 900, texts: { error: { key: 'tplink.blocked', data: {} } } }),
   };
-  // Calidad 1.17: umbrales fijos y gana la peor; con una sola, esa.
+  // Quality 1.17: fixed thresholds and the worse one wins; with only one, that one.
   const levelOf = (v, good, regular) => (v == null ? null : v >= good ? 'good' : v >= regular ? 'regular' : 'bad');
   const worst = (a, b) => ['bad', 'regular', 'good'].find((x) => x === a || x === b) ?? null;
   const detail = (m, hours, wall) => {
@@ -133,7 +135,7 @@ export function create() {
     const where = devx?.interfaces.find((i) => i.mac === m)?.where ?? '';
     return { mac: m, device: c?.device ?? devx?.id ?? null, name: c?.name ?? devx?.name ?? t?.name ?? null, connection: c ? 'wifi' : t ? 'tplink' : where.startsWith('Gi') ? 'cable' : 'none', blockable: !!c, now, tplink, history };
   };
-  // Siguientes veces, como las da el núcleo: en la hora de la casa (sin horario de verano: −6).
+  // Next runs, as the core gives them: in the house's time zone (no daylight saving: −6).
   const hourSimulates = (x, c) => {
     const DAY = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], now = Date.now(), next = [];
     if (c.type === 'once') { const t = Date.parse(`${c.date}T${c.hour}:00Z`); if (t > now) next.push(new Date(t).toISOString()); }
@@ -141,25 +143,25 @@ export function create() {
     const not_ = x.protected?.blocks.length || ['Gi0/8', 'Gi0/2'].includes(x.port) ? `En ${x.port} no se programa nada: está protegido` : null;
     return { next, warning: not_ ? null : warningOf(x), whyNot: not_ };
   };
-  // Cámaras: lo último que contestó a WS-Discovery; buscar otra vez, a lo más una por minuto.
+  // Cameras: the last WS-Discovery answers; searching again, at most once a minute.
   const viewsCameras = () => ({ when: D.ago(30), data: [{ ip: '192.0.2.40', mac: '00:00:5e:00:53:40', port: 80, name: 'Camara patio', hardware: 'IPC-EJEMPLO', device: null, seen: D.ago(30) }, { ip: '192.0.2.24', mac: D.mac(14), port: 80, name: 'Cámara Entrada', hardware: 'EJ-CAM2', device: D.uid(14), seen: D.ago(30) }] });
   let discovered = viewsCameras(), lastSearch = 0;
-  // Agentes: uno ya publica en el servidor; la contraseña solo sale en el alta y al rotar, y aquí no se guarda.
-  const topicOf = (u) => `tonatiuh/agent/${u}/state`, userOf = (id) => `agente-${id.replaceAll('-', '')}`; // 1.20: el id entero, 32 cifras
+  // Agents: one already publishes to the server; the password is only shown on creation and rotation, and is not stored here.
+  const topicOf = (u) => `tonatiuh/agent/${u}/state`, userOf = (id) => `agente-${id.replaceAll('-', '')}`; // 1.20: the whole id, 32 digits
   const agents = new Map([[D.uid(7), { user: userOf(D.uid(7)), topic: topicOf(userOf(D.uid(7))), created: D.ago(60 * 24 * 20), rotated: null, last: D.ago(1), dropped: 3, broker: 'applied' }]]);
-  // Acuse del broker (revisión de 1.14): lo nuevo queda «pendiente» hasta `broker: 'aplicado'` en /__sim, que también saca a los revocados.
+  // Broker acknowledgement (1.14 review): new ones stay pending until `broker: 'applied'` in /__sim, which also removes the revoked ones.
   const acknowledge = () => { for (const [k, a] of agents) { if (a.revoked) agents.delete(k); else a.broker = 'applied'; } };
   const withKey = (a) => ({ user: a.user, password: randomBytes(30).toString('base64url'), topic: a.topic, port: 8883, broker: a.broker });
   const NO_TEST = { vendor: null, model: null, version: null, serial: null, profiles: [], chosen: null };
   const plans = new Map(), pasted = new Set(), audits = D.audit(), basement = structuredClone(D.basementPorts);
-  let switches = false, readsBasement = false, noCdpBasement = false;
-  // 0.1: primer arranque (código de un uso ABCD2345; 5 fallas lo topan) y el host, Raspberry o no. Con `primerArranque` en /__sim queda pendiente.
+  let switches = false, readsBasement = false, noCdpBasement = false, noControllers = false;
+  // 0.1: first run (one-time code ABCD2345; 5 failures lock it) and the host, Raspberry or not. With `firstRun` in /__sim it stays pending.
   const firstRun = { pending: false, faults: 0, token: null }; let host = { isRaspberryPi: true };
-  // 0.2: «Agregar aparato». Los tipos salen de conectores.yaml como en el núcleo; los bloques, en memoria. Con `pruebaMal` en /__sim la prueba falla con ese texto; `duraPrueba`, cuánto tarda.
+  // 0.2: «Add device». The types come from connectors.yaml as in the core; the blocks, in memory. With `badTest` in /__sim the test fails with that text; `testLasts`, how long it takes.
   const blocks = new Map([['ipp', { id: 'ipp', fields: { 'printer.url': 'http://192.0.2.76:631/ipp/print' }, secrets: {}, changed: D.ago(60 * 24 * 3), who: 'admin', reload: { state: 'up_to_date', changed: D.ago(60 * 24 * 3), armed: D.ago(60 * 24 * 3), error: null } }], ['cisco-ios', { id: 'cisco-ios', fields: { 'switch.host': '192.0.2.12' }, secrets: { SW_USER: true, SW_AUTH: true, SW_PRIV: true }, changed: D.ago(60 * 24 * 9), who: 'admin', reload: { state: 'up_to_date', changed: D.ago(60 * 24 * 9), armed: D.ago(60 * 24 * 9), error: null } }]]);
   let badTest = null, testLasts = 400, testing = false;
-  // 0.2: «Pared» con el plano de cada casa. La geometría es de esta instancia (importar la cambia); los fondos, por piso, en memoria. `sinPlano` en /__sim: una casa sin pisos.
-  const home = { layout: LAYOUT, built: HOME }, backgrounds = new Map(), measures = new Map(); // medidas: piso → [anchoCm, fondoCm], de los pisos hechos desde cero
+  // 0.2: «Wall» with each house's floor plan. The geometry belongs to this instance (importing changes it); backgrounds, per floor, in memory. `noFloorPlan` in /__sim: a house with no floors.
+  const home = { layout: LAYOUT, built: HOME }, backgrounds = new Map(), measures = new Map(); // measures: floor → [widthCm, depthCm], for floors made from scratch
   const setBackground = (floor, x) => {
     if (!home.layout.floors.some((p) => p.id === floor)) not(404, 'not_found', 'Ese piso no existe', undefined, { message: { key: 'error.floor_plan.floor', data: {} } });
     if (x.length > 2097152) not(400, 'background_too_large', 'La imagen pasa de 2 MB', undefined, { message: { key: 'error.floor_plan.background_too_large', data: {} } });
@@ -169,9 +171,9 @@ export function create() {
     backgrounds.set(floor, { meta, bytes: x });
     return meta;
   };
-  /** El terreno alcanza al piso más grande (y a los cuartos que haya). */
+  /** The lot covers the largest floor (and whatever rooms there are). */
   const withLot = (floors) => ({ lot: [Math.max(100, ...floors.map((x) => measures.get(x.id)?.[0] ?? home.layout.lot[0] ?? 0)), Math.max(100, ...floors.map((x) => measures.get(x.id)?.[1] ?? home.layout.lot[1] ?? 0))], floors });
-  const setLayout = (m) => { home.layout = m; home.built = build(m); for (const k of backgrounds.keys()) if (!m.floors.some((p) => p.id === k)) backgrounds.delete(k); }; // contrato 1.12: con `switches` en /__sim hay un segundo switch, «sotano»; con `sotanoLee`, solo se lee
+  const setLayout = (m) => { home.layout = m; home.built = build(m); for (const k of backgrounds.keys()) if (!m.floors.some((p) => p.id === k)) backgrounds.delete(k); }; // contract 1.12: with `switches` in /__sim there is a second switch, «sotano»; with `readsBasement`, it is read-only
   const ONLY = (c) => [`En «${c}» por ahora no hay planes de puerto: solo en el principal`, { key: 'error.switch.actions_only', data: { key: c } }];
   const READS = ['Este switch solo se lee: el ejecutor no lo tiene configurado para escribir', { key: 'action.why_not.no_write_access', data: {} }];
   const NO_CDP = ['No se escribe en este switch: no se pudo leer su tabla CDP y no se sabe cuál puerto es el enlace con otro switch', { key: 'action.why_not.no_cdp', data: {} }];
@@ -207,7 +209,7 @@ export function create() {
     Object.assign(y, { phase: 'in_progress', step: steps[0]?.[0] ?? 'applying', end: null, start: new Date().toISOString(), detail: '' }); offers(y); emit('plan', y);
     const archive = structuredClone(y), { start } = y, every = lasts / Math.max(1, steps.length);
     const gives = (i) => setTimeout(() => {
-      if (y.phase !== 'in_progress' || y.start !== start) return; // se cortó a la mitad, y quizá ya corre otra vez
+      if (y.phase !== 'in_progress' || y.start !== start) return; // it was cut halfway, and may already be running again
       const [step, line, f] = steps[i] ?? [];
       const badStreams = f?.() === 'badStreams';
       if (!badStreams && i + 1 < steps.length) { Object.assign(y, { step: steps[i + 1][0], line: steps[i + 1][1] }); emit('plan', y); return gives(i + 1); }
@@ -219,17 +221,17 @@ export function create() {
     return archive;
   };
   const busy = () => [...actions.values(), ...plans.values()].some((a) => a.phase === 'in_progress');
-  // 1.20: el grupo automático «Dispositivos comunes», como el núcleo: debajo de los demás, con los equipos personales sin Nodo; no se guarda.
+  // 1.20: the automatic group «Dispositivos comunes», like the core: below the others, with the personal devices that have no Node; not saved.
   const AUTO = '00000000-0000-4000-8000-00000000c0e5', PERSONAL = ['phone', 'tablet', 'computer', 'laptop'];
   const diag = () => {
     const gs = e.diagram.groups, withIt = new Set(e.diagram.nodes.map((n) => n.device));
     const devices = e.devices.filter((x) => x.stage !== 'retired' && !withIt.has(x.id) && PERSONAL.includes(x.type)).sort((a, b) => a.name.localeCompare(b.name)).map((x) => x.id);
-    const x0 = gs.length ? Math.min(...gs.map((g) => g.x)) : 0, x1 = gs.length ? Math.max(...gs.map((g) => g.x + g.width)) : 400, y = Math.max(0, ...gs.map((g) => g.y + g.height), ...e.diagram.nodes.map((n) => n.y + 60)) + 60; // debajo de todo, también de los nodos sueltos: si no, se enciman
+    const x0 = gs.length ? Math.min(...gs.map((g) => g.x)) : 0, x1 = gs.length ? Math.max(...gs.map((g) => g.x + g.width)) : 400, y = Math.max(0, ...gs.map((g) => g.y + g.height), ...e.diagram.nodes.map((n) => n.y + 60)) + 60; // below everything, loose nodes included: otherwise they overlap
     return { ...e.diagram, links: e.links, groups: [...gs, { id: AUTO, title: 'Dispositivos comunes', color: '#918B7E', x: x0, y, width: Math.max(400, x1 - x0), height: 0, automatic: true, devices, texts: { title: { key: 'diagram.group.common', data: {} } } }] };
   };
-  /** Como el núcleo, solo con los equipos: se casan por id; lo que el archivo no trae se retira. */
+  /** Like the core, devices only: matched by id; whatever the file lacks is retired. */
   const confirmWarning = (n) => ({ message: n === 1 ? '1 programada tiene aviso: entra desactivada y se confirma con PIN en Programadas' : `${n} programadas tienen aviso: entran desactivadas y se confirman con PIN en Programadas`, texts: { message: { key: 'import.warning.to_confirm', data: { n } } } });
-  /** Como el núcleo: lo nuevo entra, lo que cambia se pone y lo que quita se retira (con su historia). */
+  /** Like the core: new ones come in, changed ones are updated and removed ones are retired (with their history). */
   const apply = (a, s) => {
     const fresh = new Map(a.data.devices.map((x) => [x.id, x]));
     for (const x of s.adds.filter((c) => c.object === 'device')) e.devices.push(structuredClone(fresh.get(x.id)));
@@ -241,7 +243,7 @@ export function create() {
     if (!Array.isArray(a.data?.devices) || !a.tonatiuh) not(400, 'format', 'No es un archivo exportado de Tonatiuh, o está dañado');
     const there = new Map(e.devices.map((x) => [x.id, x])), ids = new Set(a.data.devices.map((x) => x.id)), de = (x, fields = []) => ({ object: 'device', id: x.id, name: x.name, fields });
     const newOnes = a.data.devices.filter((x) => !there.has(x.id)), n = a.data.scheduledChanges?.length ?? 0;
-    // 1.16: con la bandera, cada programada que entra o cambia trae su detalle; con aviso entra por confirmar.
+    // 1.16: with the flag, each scheduled change that comes in or changes brings its detail; with a warning it comes in awaiting confirmation.
     const progs = !withIt ? [] : (a.data.scheduledChanges ?? []).flatMap((p) => {
       const y = scheduledChanges.find((z) => z.id === p.id), fields = y ? ['action', 'port', 'value', 'when'].filter((k) => JSON.stringify(p[k]) !== JSON.stringify(y[k])) : [];
       if (y && !fields.length) return [];
@@ -263,7 +265,7 @@ export function create() {
   const config = (id) => D.CONFIGS[id] ?? not(404, 'not_found', 'Ese respaldo no existe');
   const base = (c) => ({ stage: 'approved', vendor: '', model: '', owner: '', notes: '', state: 'unknown', stateSince: null, location: null, monitoring: null, networkRole: null, streams: [], replaces: null, revision: 1, icon: c.type, serial: '', softwareOs: '', softwareVersion: '', purchase: '', warranty: '', warrantyDays: null, labels: [], documents: [], softwareReading: null, ...c });
 
-  // Al lector no le llegan serie ni documentos.
+  // The reader gets neither the serial number nor the documents.
   const noDetail = (sess) => (x) => { if (sess?.role !== 'viewer') return x; const q = ({ serial: _s, documents: _d, ...r }) => ({ ...r, ...(r.softwareReading ? { softwareReading: { ...r.softwareReading, serial: null } } : {}) }); return x.data ? { ...x, data: x.data.map(q) } : q(x); };
   const warningOf = (x) => x.protected?.warning ?? (x.neighbor ? `Deja sin red a ${x.neighbor.name} y a sus clientes.` : null);
   const known = () => new Set([...e.devices.flatMap((x) => x.interfaces.map((i) => i.mac)), ...e.listPending.map((x) => x.mac), ...D.clients.map((x) => x.mac)]);
@@ -272,32 +274,33 @@ export function create() {
     homeSummary: summary, presence: () => D.presence,
     layout: () => home.layout,
     homeFloors: () => home.layout.floors.map(({ id, title }, i) => ({ id, title, heightCm: 260, widthCm: measures.get(id)?.[0] ?? null, depthCm: measures.get(id)?.[1] ?? null, ...(backgrounds.has(id) ? { background: backgrounds.get(id).meta } : {}), wallSegments: home.built.floors[i].wallSegments.map((m) => [...m.a, ...m.b]), rooms: home.built.floors[i].allRooms.map((c) => { const xs = c.polygon.map((v) => v[0]), ys = c.polygon.map((v) => v[1]), [x, y] = [Math.min(...xs), Math.min(...ys)]; return { name: c.name, x, y, width: Math.max(...xs) - x, depth: Math.max(...ys) - y, ...(c.polygon.length > 4 ? { points: c.polygon } : {}) }; }) })),
-    presenceTimeline: () => { const already = (m) => new Date(Date.now() - m * 6e4).toISOString(); /* con la hora de ahora: si no, tras unos minutos sale otro hueco al final */ return [{ since: already(1440), until: already(800), atHome: true, floor: 'p1' }, { since: already(800), until: already(600), atHome: false, floor: null } /* 1.16: de 600 a 330 min no hubo lectura: hueco */, { since: already(330), until: already(0), atHome: true, floor: 'pb' }]; },
+    presenceTimeline: () => { const already = (m) => new Date(Date.now() - m * 6e4).toISOString(); /* with the current time: otherwise after a few minutes another gap shows at the end */ return [{ since: already(1440), until: already(800), atHome: true, floor: 'p1' }, { since: already(800), until: already(600), atHome: false, floor: null } /* 1.16: no reading from 600 to 330 min: a gap */, { since: already(330), until: already(0), atHome: true, floor: 'pb' }]; },
     diagram: diag,
-    saveDiagram: ({ b }) => { const here = b.nodes.filter((n) => n.group === AUTO).map((n) => e.devices.find((x) => x.id === n.device)); if (here.some((x) => x && !PERSONAL.includes(x.type) && x.type !== 'other')) not(400, 'common_only', 'Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)'); /* 1.21: el código que decidió el Arquitecto; sin textos, para probar que basta el código */ if (b.revision !== e.diagram.revision) not(409, 'conflict', 'Alguien guardó antes', { current: diag() }); Object.assign(e.diagram, { nodes: b.nodes.filter((n) => n.group !== AUTO), groups: b.groups.filter((g) => !g.automatic && g.id !== AUTO), revision: e.diagram.revision + 1 }); emit('inventory', { object: 'diagram', id: 'main', revision: e.diagram.revision }); return diag(); },
+    saveDiagram: ({ b }) => { const here = b.nodes.filter((n) => n.group === AUTO).map((n) => e.devices.find((x) => x.id === n.device)); if (here.some((x) => x && !PERSONAL.includes(x.type) && x.type !== 'other')) not(400, 'common_only', 'Ese grupo se llena solo con equipos personales (y los sin clasificar que se ven por Wi-Fi)'); /* 1.21: the code the Architect decided on; no texts, to prove the code is enough */ if (b.revision !== e.diagram.revision) not(409, 'conflict', 'Alguien guardó antes', { current: diag() }); Object.assign(e.diagram, { nodes: b.nodes.filter((n) => n.group !== AUTO), groups: b.groups.filter((g) => !g.automatic && g.id !== AUTO), revision: e.diagram.revision + 1 }); emit('inventory', { object: 'diagram', id: 'main', revision: e.diagram.revision }); return diag(); },
     createLink: ({ b }) => { const x = { id: randomUUID(), ...b, origin: 'manual', mbps: null }; e.links.push(x); return x; },
     editLink: ({ b, p }) => Object.assign(e.links.find((x) => x.id === p.link) ?? not(404, 'not_found', 'No existe'), b),
     deleteLink: ({ p }) => { e.links = e.links.filter((x) => x.id !== p.link); },
     wifiClients: ({ q, sess }) => noWallIp([...(ewcNoData ? (tplinkSim ? [] : not(503, 'no_data', 'El controlador Wi-Fi todavía no ha dado datos')) : D.clients), ...(tplinkSim ? TPLINK.map(fromTplink) : [])].filter((c) => !q.get('ap') || c.ap === q.get('ap')), sess),
     wifiClientDetail: ({ p, q, sess }) => detail(decodeURIComponent(p.mac), Number(q.get('hours') ?? 24), sess?.role === 'wall'), aps: () => D.apList, neighbors: () => D.neighbors, distanceMap: () => D.map, unidentified: ({ sess }) => noWallIp(D.clients.filter((c) => !c.device), sess),
-    switch: () => ({ ...D.sw(), ports: e.ports }),
+    switch: () => ({ ...D.sw(), ports: e.ports, ...(e.ports === basement ? { name: 'sotano-sw', model: 'GS308T', description: 'Smart Managed Pro Switch', unknowns: ['poe', 'lldp'] } : {}) }), // an snmp switch says what it is
     agent: ({ p }) => agents.get(p.device) ?? not(404, 'none', 'Este equipo no tiene agente'),
     createAgent: ({ p }) => { if (agents.has(p.device)) not(409, 'already', 'Este equipo ya tiene agente: rota su contraseña o revócalo'); const u = userOf(p.device), a = { user: u, topic: topicOf(u), created: new Date().toISOString(), rotated: null, last: null, dropped: 0, broker: 'pending' }; agents.set(p.device, a); return withKey(a); },
     rotateAgent: ({ p }) => { const a = agents.get(p.device) ?? not(404, 'none', 'Este equipo no tiene agente'); a.rotated = new Date().toISOString(); a.broker = 'pending'; return withKey(a); },
     revokeAgent: ({ p }) => { const a = agents.get(p.device); if (!a || a.revoked) not(404, 'none', 'Este equipo no tiene agente'); Object.assign(a, { revoked: new Date().toISOString(), broker: 'pending' }); return { broker: a.broker }; },
     discoveredCameras: () => discovered,
     discoverCameras: () => { if (Date.now() - lastSearch < 60_000) not(429, 'limit', 'Ya se preguntó hace menos de un minuto: espera un poco'); lastSearch = Date.now(); return (discovered = { ...viewsCameras(), when: new Date().toISOString() }); },
-    testCamera: ({ b }) => { // como el núcleo: solo IP de la casa; la contraseña no se guarda ni vuelve
+    testCamera: ({ b }) => { // like the core: house IPs only; the password is neither stored nor returned
       if (!/^(192\.0\.2\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(b.ip)) not(400, 'outside_ip', `${b.ip} no es una dirección de la casa`);
       if (b.password === 'bad') return { ok: false, reason: 'La cámara no aceptó el usuario o la contraseña', ...NO_TEST, codec: null, basic: false, texts: { reason: { key: 'camera.test.credential', data: {} } } };
-      if (b.password === 'basic-only') return { ok: false, reason: 'La cámara solo acepta la contraseña sin cifrar (Basic por http): no se le mandó', ...NO_TEST, codec: null, basic: false, texts: { reason: { key: 'camera.test.basic_unencrypted', data: {} } } }; // 1.16: no se intenta
-      if (b.type === 'rtsp') return { ok: true, reason: null, ...NO_TEST, codec: 'H264', basic: true }; // la de ejemplo pide Basic
+      if (b.password === 'basic-only') return { ok: false, reason: 'La cámara solo acepta la contraseña sin cifrar (Basic por http): no se le mandó', ...NO_TEST, codec: null, basic: false, texts: { reason: { key: 'camera.test.basic_unencrypted', data: {} } } }; // 1.16: not attempted
+      if (b.type === 'rtsp') return { ok: true, reason: null, ...NO_TEST, codec: 'H264', basic: true }; // the example one asks for Basic
+      if (b.type === 'tapo' || b.type === 'dahua') return { ok: true, reason: null, ...NO_TEST, codec: 'H264', basic: false }; // the stream it will get: no ONVIF profiles
       return { ...example('testCamera'), chosen: b.profile ?? 'perfil_2' };
     },
     switches: () => [{ key: 'switch', main: true, device: e.devices.find((x) => x.type === 'switch')?.id ?? null, name: 'Switch', source: 'switch', writes: true, ports: e.ports.length, read: D.ago(0) }, ...(switches ? [{ key: 'sotano', main: false, device: null, name: 'sotano', source: 'sw-basement', writes: !readsBasement, ports: basement.length, read: D.ago(0) }] : [])],
     port: ({ p }) => { const x = e.ports.find((y) => y.port === decodeURIComponent(p.port)) ?? not(404, 'not_found', 'Ese puerto no existe'); return { port: x, series: [D.series(`sw.${x.port}.in`, 'bit/s', 24, x.inBps / 2, x.inBps / 4), D.series(`sw.${x.port}.out`, 'bit/s', 24, x.outBps / 2, x.outBps / 4)] }; },
     networkEvents: ({ q }) => { const or = q.get('object'), macs = or ? [or, ...(e.devices.find((x) => x.id === or)?.interfaces.map((i) => i.mac) ?? [])] : null, l = D.networkEvents.filter((x) => !macs || macs.includes(x.object)), d = Number(q.get('cursor') ?? 0), n = Number(q.get('limit') ?? 100); return { data: l.slice(d, d + n), next: d + n < l.length ? String(d + n) : null }; },
-    macRecord: ({ p: { mac } }) => { const p = { mac: decodeURIComponent(mac) }; const t = tplinkSim && TPLINK.find((y) => y.mac === p.mac); if (t) { const { device: _e, ...x } = H.record({ p: { device: D.uid(16) }, q: new URLSearchParams() }); return { ...x, mac: p.mac, byAp: { 'TP-Link': x.minutes }, byBand: t.band ? { [t.band]: x.minutes } : {}, signal: null }; } /* 1.19: su historia ya va en las series */ if (!known().has(p.mac)) not(404, 'not_found', 'Eso nunca se ha visto en la red'); const { device: _e, ...x } = H.record({ p: { device: D.uid(16) }, q: new URLSearchParams() }); return { ...x, mac: p.mac }; },
+    macRecord: ({ p: { mac } }) => { const p = { mac: decodeURIComponent(mac) }; const t = tplinkSim && TPLINK.find((y) => y.mac === p.mac); if (t) { const { device: _e, ...x } = H.record({ p: { device: D.uid(16) }, q: new URLSearchParams() }); return { ...x, mac: p.mac, byAp: { 'TP-Link': x.minutes }, byBand: t.band ? { [t.band]: x.minutes } : {}, signal: null }; } /* 1.19: its history is already in the series */ if (!known().has(p.mac)) not(404, 'not_found', 'Eso nunca se ha visto en la red'); const { device: _e, ...x } = H.record({ p: { device: D.uid(16) }, q: new URLSearchParams() }); return { ...x, mac: p.mac }; },
     addresses: () => ({ network: '192.0.2.0/24', dhcpStart: '192.0.2.101', addresses: D.addresses }),
     search: ({ q }) => { const t = (q.get('q') ?? '').toLowerCase(); return e.devices.filter((x) => `${x.name} ${x.interfaces.map((i) => `${i.ip} ${i.mac}`).join(' ')}`.toLowerCase().includes(t)).slice(0, 8).map((x) => ({ type: x.interfaces[0]?.where?.startsWith('AP') ? 'wifi' : 'cable', device: x.id, name: x.name, mac: x.interfaces[0]?.mac ?? '', ip: x.interfaces[0]?.ip ?? null, where: x.interfaces[0]?.where ?? '', view: x.interfaces[0]?.view ?? null })); },
     listDevices: ({ q, sess }) => noDetail(sess)( ({ data: e.devices.filter((x) => (q.get('stage') ? x.stage === q.get('stage') : x.stage !== 'retired') && (!q.get('type') || x.type === q.get('type'))), next: null })),
@@ -309,12 +312,12 @@ export function create() {
     guides: () => [{ device: 'AP', steps: ['Revisa que el puerto entregue PoE', 'Reinicia el PoE desde su puerto', 'Si no vuelve en 5 minutos, cambia el cable'] }, { device: 'Cámara', steps: ['Mira si contesta el ping', 'Revisa su corriente', 'Quita y pon su flujo en Cámaras'] }, { device: 'Módem', steps: ['Espera 3 minutos', 'Apágalo 30 segundos', 'Llama al proveedor con el reporte de Proveedor'] }],
     bambu: () => ({ device: D.uid(11), online: true, state: 'printing', progress: 64, layer: 188, layers: 294, remainingS: 4980, ends: D.ago(-83), task: 'Soporte de pared', cover: null, camera: null, nozzle: { current: 219, target: 220 }, bed: { current: 60, target: 60 }, light: true, ams: [{ tray: 1, material: 'PLA', color: '#E8E2D4', active: true }, { tray: 2, material: 'PLA', color: '#1B1B1E', active: false }, { tray: 3, material: 'PETG', color: '#B88A2B', active: false }, { tray: 4, material: 'TPU', color: '#6E6A62', active: false }], amsHumidity: 3, errors: [], read: D.ago(0) }),
     printer: () => ({ device: D.uid(10), state: 'ready', online: true, inks: [{ color: 'black', percentage: 72 }, { color: 'cyan', percentage: 54 }, { color: 'magenta', percentage: 61 }, { color: 'yellow', percentage: 23 }] }),
-    computers: () => [{ device: D.uid(8), cpu: 18, ram: 46, disk: 61, disks: [{ name: 'C:', pct: 61 }, { name: 'E:', pct: null }], uptimeH: 31.5, ssh: true, read: new Date(Date.now() - 6e4).toISOString() }], // con la hora de ahora: D.hace cuenta desde que arrancó el proceso y en una corrida larga envejece
+    computers: () => [{ device: D.uid(8), cpu: 18, ram: 46, disk: 61, disks: [{ name: 'C:', pct: 61 }, { name: 'E:', pct: null }], uptimeH: 31.5, ssh: true, read: new Date(Date.now() - 6e4).toISOString() }], // with the current time: D.ago counts from process start and goes stale in a long run
     routerTplink: () => ({ device: D.uid(21), clients: 3, online: true }),
     device: ({ p, sess }) => noDetail(sess)(eq(p.device)),
     editDevice: ({ p, b, pin }) => { const x = eq(p.device);
       if (pin === '8888') not(423, 'blocked', 'PIN bloqueado 15 minutos'); if (pin === '9999') not(403, 'pin', 'Ese PIN no es');
-      // 1.16: cambiar IP, MAC o flujo sin PIN deja la contraseña de video en «falta»
+      // 1.16: changing the IP, MAC or stream without a PIN leaves the video password as missing
       const touches = (b.changes?.streams || (b.changes?.interfaces && JSON.stringify(b.changes.interfaces.map((i) => [i.mac, i.expectedIp])) !== JSON.stringify(x.interfaces.map((i) => [i.mac, i.expectedIp])))) && !pin;
       if (touches && b.revision === x.revision) for (const f of [...(b.changes.streams ?? []), ...(x.streams ?? [])]) f.secret = 'missing'; if (b.revision !== x.revision) not(409, 'conflict', 'Alguien lo cambió antes', { current: x }); review(b.changes ?? {}); const { macs: _m, interfaces, ...c } = b.changes ?? {}; if (interfaces) c.interfaces = interfaces.map((n) => { const v = x.interfaces.find((y) => y.mac === n.mac); return v ? { ...v, ...n } : { id: randomUUID(), privateMac: false, vendor: '', ip: null, ipMode: 'dhcp', expectedIp: null, view: null, where: null, ...n }; }); e.revisions.unshift({ id: randomUUID(), when: new Date().toISOString(), who: 'admin', object: 'device', objectId: x.id, summary: 'Editó el equipo', before: { name: x.name }, after: { name: c.name ?? x.name }, undone: false }); if ('warranty' in c) c.warrantyDays = c.warranty ? Math.round((Date.parse(c.warranty) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5) : null; return touch(x, c); },
     deleteDevice: ({ p, q }) => { if (q.get('confirm') !== eq(p.device).name) not(409, 'confirm', 'El nombre no coincide'); e.devices = e.devices.filter((x) => x.id !== p.device); },
@@ -368,11 +371,12 @@ export function create() {
       for (const x of e.devices) if (x.location?.floor === p.floor) x.location = null;
     },
     removeFloorBackground: ({ p }) => { if (!backgrounds.delete(p.floor)) not(404, 'not_found', 'Ese piso no tiene fondo'); },
-    connectorTypes: () => WITH_TYPES, supportedDevices: () => DEVICES, networkControllers: () => [], // like the core: nothing until a phase-B connector is built
+    connectorTypes: () => WITH_TYPES, supportedDevices: () => DEVICES, networkControllers: ({ sess }) => (noControllers ? [] : D.controllers().map((x) => (x.error && sess.role !== 'admin' ? { ...x, error: 'The device is not responding' } : x))), // like the core: outside the admin, a source's public error
     connectorBlocks: () => [...blocks.values()],
     setConnectorBlock: ({ p, b, sess }) => {
       const t = blockChecks(p.connector, b), before = blocks.get(t.id), now = new Date().toISOString();
-      const secrets = Object.fromEntries(t.secrets.map((x) => [x.name, b.secrets && x.name in b.secrets ? b.secrets[x.name] !== null : !!before?.secrets[x.name]]));
+      const perItem = Object.keys(b.secrets ?? {}).filter((n) => /^(SNMP|SW)_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$/.test(n) && !t.secrets.some((x) => x.name === n)); // like SecretHas: each element's
+      const secrets = Object.fromEntries([...t.secrets.map((x) => x.name), ...perItem, ...Object.keys(before?.secrets ?? {})].map((n) => [n, b.secrets && n in b.secrets ? b.secrets[n] !== null : !!before?.secrets[n]]));
       const x = { id: t.id, fields: b.fields, secrets, changed: now, who: sess.user ?? 'admin', reload: { state: 'pending', changed: now, armed: before?.reload.armed ?? null, error: null } };
       blocks.set(t.id, x);
       setTimeout(() => { if (blocks.get(t.id) === x) x.reload = { ...x.reload, state: 'up_to_date', armed: new Date().toISOString() }; }, 300).unref();
@@ -381,7 +385,7 @@ export function create() {
     removeConnectorBlock: ({ p }) => { if (!blocks.delete(p.connector)) not(404, 'not_found', 'Ese conector no tiene bloque'); },
     testConnector: async ({ p, b }) => {
       const t = blockChecks(p.connector, b), before = blocks.get(t.id);
-      // Como el núcleo (auditoría 0.2): con otro destino, los secretos guardados no se usan.
+      // Like the core (audit 0.2): with another target, the saved secrets are not used.
       const destination = (c) => JSON.stringify(t.fields.filter((x) => ['ip', 'url', 'address', 'list'].includes(x.type)).map((x) => c?.[x.name] ?? null));
       if (before && t.secrets.length && destination(before.fields) !== destination(b.fields) && !Object.keys(b.secrets ?? {}).length) { const l = t.secrets.map((x) => x.name).join(', '); not(400, 'other_destination', `Con otro destino, escribe sus secretos para probar (${l}): los guardados solo van adonde ya iban`, { secrets: l }, { message: { key: 'error.connector.other_destination', data: { secrets: l } } }); }
       if (testing) not(429, 'test_busy', 'Ya hay una prueba en curso: espera a que termine', undefined, { message: { key: 'error.connector.test_busy', data: {} } });
@@ -395,7 +399,7 @@ export function create() {
     configChanges: () => [{ when: D.ago(1400), sender: 'switch', who: 'admin', since: '192.0.2.60', text: 'Configuró desde vty0' }, { when: D.ago(9000), sender: 'wifi', who: 'admin', since: '192.0.2.60', text: 'Cambió el canal de AP Norte' }],
     auditLog: () => ({ data: D.auditLog, next: null }), verifyAuditLog: () => ({ intact: true, lines: 412, firstFailure: null, verified: D.ago(600) }),
     listBackups: () => [...e.backups, ...(switches ? [{ device: 'sotano', name: 'Switch sotano', automatic: true, start: true, backups: [{ id: '20261129-120500', type: 'text', bytes: 2210, taken: D.ago(9), origin: 'weekly' }], texts: { name: { key: 'backup.device.other_switch', data: { name: 'sotano' } } } }] : [])],
-    // Plantillas: como plantillas.yaml y el plan del núcleo, con datos sintéticos.
+    // Templates: like templates.yaml and the core's plan, with synthetic data.
     portTemplates: ({ p }) => { const x = portOf(p.port), not = forbidden(x); return { templates: ['ap', 'pc'].map((id) => ({ id, name: id === 'ap' ? 'Para AP' : 'Para PC', fields: [{ id: 'description', type: 'string', today: x.description || null, max: 64, pattern: '^[!-~]([ -~]*[!-~])?$' }, ...(id === 'pc' ? [{ id: 'vlan', type: 'vlan', today: x.vlan === null ? null : String(x.vlan), options: D.sw().vlans }] : [])], whyNot: not, texts: { name: { key: `template.${id}.name`, data: {} }, ...(not ? { whyNot: { key: 'port_plan.reason.forbidden', data: {} } } : {}) } })), last: [...plans.values()].filter((y) => y.port === x.port).at(-1) ?? null }; },
     dryRun: async ({ p, q, sess }) => {
       const x = portOf(p.port), id = q.get('template');
@@ -460,7 +464,7 @@ export function create() {
     scheduledChangeRuns: ({ p, q }) => { const x = scheduledChanges.find((y) => y.id === p.scheduledChange) ?? not(404, 'not_found', 'Ese cambio programado no existe'); const l = x.last ? [x.last, ...Array.from({ length: 40 }, (_, i) => ({ due: D.ago(60 * 24 * 7 * (i + 2)), when: D.ago(60 * 24 * 7 * (i + 2)), result: i === 1 ? 'failed' : 'done', action: null, reason: i === 1 ? 'El switch no contestó: no se insiste' : 'Se hizo' }))] : [], d = Number(q.get('cursor') ?? 0), n = Number(q.get('limit') ?? 30); return { data: l.slice(d, d + n), next: d + n < l.length ? String(d + n) : null }; },
     cancelScheduledChange: ({ p, sess }) => { const x = scheduledChanges.find((y) => y.id === p.scheduledChange) ?? not(404, 'not_found', 'Ese cambio programado no existe'); if (!x.active) not(409, 'finished', 'Ya acabó o se canceló'); Object.assign(x, { active: false, next: null, cancelled: { who: sess.user, when: new Date().toISOString() } }); emit('scheduledChange', x); },
     reports: () => D.reports(), report: ({ p }) => D.report(p.month) ?? not(404, 'none', 'De ese mes no hay datos'), trends: () => D.trends(),
-    // Bloqueos: como el núcleo, lee la lista, niega antes del PIN y solo dice «hecha» si la leyó de vuelta.
+    // Blocks: like the core, reads the list, refuses before the PIN and only says done if it read it back.
     wifiBlocks: () => ({ state: wifiBlock.state, reason: wifiBlock.state === 'ready' ? null : BLOCK_REASON[wifiBlock.state][0], missing: wifiBlock.state === 'not_configured' ? ['key', 'fingerprint', 'untouchables'] : [], read: wifiBlock.state === 'not_configured' || wifiBlock.never ? null : D.ago(wifiBlock.state === 'ready' ? 0 : 95), blocked: wifiBlock.state === 'not_configured' || wifiBlock.never ? null : blocked, untouchables: wifiBlock.state === 'not_configured' ? null : D.untouchables, perHour: { max: 5, remain: wifiBlock.remain, free: wifiBlock.remain ? null : D.ago(-22) },
       notices: BLOCK_NOTICES.map((x) => x[0]), inProgress: changesB.find((x) => x.phase === 'in_progress') ?? null, last: null, texts: { ...(wifiBlock.state === 'ready' ? {} : { reason: { key: BLOCK_REASON[wifiBlock.state][1], data: {} } }), ...Object.fromEntries(BLOCK_NOTICES.map((x, i) => [`notices.${i}`, { key: x[1], data: x[2] ?? {} }])) } }),
     canBlock: ({ p }) => {
@@ -506,7 +510,7 @@ export function create() {
     compareBackups: ({ p, q, sess }) => [q.get('a'), q.get('b')].some((x) => x === 'now' || x === 'start') && sess?.role !== 'admin' ? not(403, 'no_permission', 'Pedirle la configuración al equipo es solo de quien administra') : [q.get('a'), q.get('b')].includes('now') ? task('read_config', p.device, e.backups.find((x) => x.device === p.device)?.name ?? p.device, sess.user, () => differences(q.get('a'), q.get('b'), config(q.get('a')), config(q.get('b'))), () => ({ text: 'configuración leída', key: 'task.read' })) : differences(q.get('a'), q.get('b'), config(q.get('a')), config(q.get('b'))),
     comparePorts: ({ q }) => { const c = config(q.get('backup')), one = (p) => { const i = c.indexOf(`interface GigabitEthernet${p.slice(2)}`), f = c.indexOf('!', i); return i < 0 ? [] : c.slice(i, f); }; return differences(q.get('a'), q.get('b'), one(q.get('a')), one(q.get('b'))); },
     viewBackup: ({ p }) => ({ text: config(p.backup).join('\n') }), deleteBackup: ({ p }) => { const r = e.backups.find((x) => x.device === p.device); r.backups = r.backups.filter((x) => x.id !== p.backup); },
-    availableActions: () => { // como Disponibles() del ejecutor: todas, cada una una vez
+    availableActions: () => { // like the executor's Available(): all of them, each once
       const why = (x, a) => x.protected?.blocks.includes(a) ? ['protected', `Protegido: ${x.protected.warning}`, { warning: x.protected.warning }] : a.startsWith('poe_') && !x.poe ? ['no_poe', 'Este puerto no da energía'] : a === 'vlan' && x.trunk ? ['trunk', 'Es troncal: su VLAN de acceso no aplica']
         : a === 'on' && x.state !== 'off' ? ['already_on', 'Ya está prendido'] : a === 'off' && x.state === 'off' ? ['already_off', 'Ya está apagado'] : (a === 'bounce' || a === 'cable_test') && x.state === 'off' ? ['off_port', 'El puerto está apagado']
         : (a === 'poe_off' || a === 'poe_restart') && x.poe?.state === 'off' ? ['poe_already_off', 'La energía ya está apagada'] : a === 'poe_on' && x.poe?.state !== 'off' ? ['poe_already_on', 'La energía ya está prendida'] : null;
@@ -514,7 +518,7 @@ export function create() {
       return [...e.ports.map((x) => ({ port: x.port, actions: PORT.filter((a) => !why(x, a)), warning: warningOf(x), whyNot: null, notApplicable: PORT.flatMap((action) => { const m = why(x, action); return m ? [{ action, reason: m[1], texts: { reason: { key: `action.not_applicable.${m[0]}`, data: m[2] ?? {} } } }] : []; }),
         schedulable: x.protected?.blocks.length || ['Gi0/8', 'Gi0/2'].includes(x.port) ? [] : x.protected ? PORT.filter((a) => ['bounce', 'poe_restart'].includes(a)) : PORT, notSchedulable: x.protected?.blocks.length || ['Gi0/8', 'Gi0/2'].includes(x.port) ? `En ${x.port} no se programa nada: está protegido` : null, limited: why(x, 'cable_test') ? [] : [{ action: 'cable_test', state: 'unchecked', reason: 'No se sabe si el switch permite «Probar cable»: necesita ccdTdrIfAction en su vista de escritura', texts: { reason: { key: 'action.limited.unchecked', data: { action: 'cable_test', view: 'ccdTdrIfAction' } } } }] })), { port: null, actions: ['save'], warning: null, whyNot: null, notApplicable: [], limited: [], schedulable: [], notSchedulable: 'Guardar no se programa' }];
     },
-    runAction: ({ b, sess }) => { // como validar() y Ejecutar() del ejecutor, en su orden
+    runAction: ({ b, sess }) => { // like the executor's validate() and Run(), in that order
       if (b.action === 'save' && b.port) not(400, 'port', '«guardar» no lleva puerto');
       const x = e.ports.find((y) => y.port === b.port), poe = b.action.startsWith('poe_');
       if (b.action !== 'save') {
@@ -528,9 +532,9 @@ export function create() {
         if (warningOf(x) && !b.confirmed) not(428, 'confirm_missing', warningOf(x));
       }
       if ([...actions.values()].some((a) => a.phase === 'in_progress')) { const c = [...actions.values()].find((a) => a.phase === 'in_progress'); not(409, 'busy', `Hay otra acción en curso: ${c.action}${c.port ? ` en ${c.port}` : ''}; le quedan unos 40 s`, { id: c.id, action: c.action, ...(c.port ? { port: c.port } : {}), start: c.start, remainingS: 40 }); }
-      const result = () => { // como legible() del ejecutor
+      const result = () => { // like the executor's readable()
         if (b.action === 'save') return { before: null, after: 'guardada', detail: 'configuración guardada' };
-        if (b.action === 'cable_test') { // como el ejecutor: el texto en español y los pares para traducirlo
+        if (b.action === 'cable_test') { // like the executor: the text in Spanish and the pairs to translate it
           const pairs = [['1-2', 'ok', 12], ['3-6', 'ok', 12], ['4-5', 'open', 7], ['7-8', 'broken', 3]].map(([pins, state, distance]) => ({ pins, state, distance, unit: 'm', isDistance: state === 'ok' ? 'length' : 'failure' }));
           const t = pairs.map((p) => `par ${p.pins} ${p.state}${p.state === 'ok' ? ` (${p.distance} m)` : ` a ${p.distance} m`}`).join(' · '), c = { key: 'action.cable', data: { pairs } };
           return { before: null, after: t, detail: t, texts: { after: c, detail: c } };
@@ -577,7 +581,7 @@ export function create() {
     const chunks = [];
     for await (const t of asks) chunks.push(t);
     const raw = Buffer.concat(chunks), body = raw.toString('utf8');
-    if (url.pathname === '/__sim') { const c = JSON.parse(body); if ('silence' in c) silence = c.silence; if ('release' in c) release = c.release; if ('firstRun' in c) Object.assign(firstRun, { pending: c.firstRun, faults: 0, token: null }); if (c.host) host = c.host; if ('badTest' in c) badTest = c.badTest; if (c.noFloorPlan) setLayout({ lot: [0, 0], floors: [] }); if (c.testLasts) testLasts = c.testLasts; if (c.noInventory) e.devices = []; if ('available' in c) available = c.available; if ('largeBefore' in c) largeBefore = c.largeBefore; if ('tplink' in c) tplinkSim = c.tplink; if ('ewcNoData' in c) ewcNoData = c.ewcNoData; if ('nearConnector' in c) nearConnector = c.nearConnector; if (c.tplinkSource) tplinkSource = c.tplinkSource; if (c.importChange) imported++; /* lo guardado cambió: la huella del simulacro ya no sirve */ if (c.lasts) lasts = c.lasts; if (c.taskLasts) taskLasts = c.taskLasts; if ('badTask' in c) badTask = c.badTask; if (c.block) Object.assign(wifiBlock, c.block); if ('badPlan' in c) badPlan = c.badPlan; if ('noLive' in c) noLive = c.noLive; if ('switches' in c) switches = c.switches; if ('readsBasement' in c) readsBasement = c.readsBasement; if ('noCdpBasement' in c) noCdpBasement = c.noCdpBasement; if (c.broker === 'applied') acknowledge(); if (c.repeat_plan) emit('plan', [...plans.values()].at(-1)); if (c.cut_plan) for (const y of plans.values()) if (y.phase === 'in_progress') { Object.assign(y, { phase: 'review', step: null, line: null, end: new Date().toISOString(), detail: 'se cortó a la mitad: revisa el puerto', texts: { detail: { key: 'plan_state.review.cut', data: {} } } }); for (const r of y.lines) if (r.doneBy === 'tonatiuh' && r.when) r.result = 'unknown'; offers(y); emit('plan', y); } for (const x of c.pasted ?? []) pasted.add(x); if (c.port) Object.assign(portOf(c.port.port), c.port); for (const [u, m] of Object.entries(c.panels ?? {})) panels.set(u, { opens: null, max: { panels: 12, pieces: 24, bytes: 65536 }, ...m }); if (c.event) { recent.push([emit(c.event, c.data), Date.now()]); if (recent.length > 50) recent.shift(); } if (c.summary) emit('summary', { ...summary(), ...(c.summary === true ? {} : c.summary) }); if (c.cut) for (const or of listeners) or.destroy(); if (c.revision) e.diagram.revision += 1; if (c.closeSessions) sessions.clear(); if ('fail' in c) fail = c.fail; for (let i = 0; i < (c.burst ?? 0); i++) emit(...burst(i)); return json(200, { n, listeners: listeners.size }); }
+    if (url.pathname === '/__sim') { const c = JSON.parse(body); if ('silence' in c) silence = c.silence; if ('release' in c) release = c.release; if ('firstRun' in c) Object.assign(firstRun, { pending: c.firstRun, faults: 0, token: null }); if (c.host) host = c.host; if ('badTest' in c) badTest = c.badTest; if (c.noFloorPlan) setLayout({ lot: [0, 0], floors: [] }); if (c.testLasts) testLasts = c.testLasts; if (c.noInventory) e.devices = []; if ('available' in c) available = c.available; if ('largeBefore' in c) largeBefore = c.largeBefore; if ('tplink' in c) tplinkSim = c.tplink; if ('ewcNoData' in c) ewcNoData = c.ewcNoData; if ('nearConnector' in c) nearConnector = c.nearConnector; if (c.tplinkSource) tplinkSource = c.tplinkSource; if (c.importChange) imported++; /* what is saved changed: the dry run's fingerprint no longer holds */ if (c.lasts) lasts = c.lasts; if (c.taskLasts) taskLasts = c.taskLasts; if ('badTask' in c) badTask = c.badTask; if (c.block) Object.assign(wifiBlock, c.block); if ('badPlan' in c) badPlan = c.badPlan; if ('noLive' in c) noLive = c.noLive; if ('switches' in c) switches = c.switches; if ('noControllers' in c) noControllers = c.noControllers; if ('readsBasement' in c) readsBasement = c.readsBasement; if ('noCdpBasement' in c) noCdpBasement = c.noCdpBasement; if (c.broker === 'applied') acknowledge(); if (c.repeat_plan) emit('plan', [...plans.values()].at(-1)); if (c.cut_plan) for (const y of plans.values()) if (y.phase === 'in_progress') { Object.assign(y, { phase: 'review', step: null, line: null, end: new Date().toISOString(), detail: 'se cortó a la mitad: revisa el puerto', texts: { detail: { key: 'plan_state.review.cut', data: {} } } }); for (const r of y.lines) if (r.doneBy === 'tonatiuh' && r.when) r.result = 'unknown'; offers(y); emit('plan', y); } for (const x of c.pasted ?? []) pasted.add(x); if (c.port) Object.assign(portOf(c.port.port), c.port); for (const [u, m] of Object.entries(c.panels ?? {})) panels.set(u, { opens: null, max: { panels: 12, pieces: 24, bytes: 65536 }, ...m }); if (c.event) { recent.push([emit(c.event, c.data), Date.now()]); if (recent.length > 50) recent.shift(); } if (c.summary) emit('summary', { ...summary(), ...(c.summary === true ? {} : c.summary) }); if (c.cut) for (const or of listeners) or.destroy(); if (c.revision) e.diagram.revision += 1; if (c.closeSessions) sessions.clear(); if ('fail' in c) fail = c.fail; for (let i = 0; i < (c.burst ?? 0); i++) emit(...burst(i)); return json(200, { n, listeners: listeners.size }); }
     const path = url.pathname.replace(/^\/api\/v1/, ''), op = ops.find((or) => or.m === asks.method && or.re.test(path));
     try {
       if (!op) not(404, 'not_found', 'No existe');
@@ -605,7 +609,7 @@ export function create() {
         const since = Number(asks.headers['last-event-id'] ?? NaN);
         gives.write(': hola\n\n');
         if (Number.isNaN(since)) { const already = Date.now() - 2000; for (const [k, t] of queue) if (recent.some(([id, when]) => id === k && when >= already)) gives.write(t); }
-        if (!Number.isNaN(since)) { if (queue.length && queue[0][0] > since + 1) gives.write(`event: inventario\ndata: ${JSON.stringify({ object: 'all', id: '', revision: 0 })}\n\n`); for (const [k, t] of queue) if (k > since) gives.write(t); }
+        if (!Number.isNaN(since)) { if (queue.length && queue[0][0] > since + 1) gives.write(`event: inventory\ndata: ${JSON.stringify({ object: 'all', id: '', revision: 0 })}\n\n`); for (const [k, t] of queue) if (k > since) gives.write(t); }
         listeners.add(gives); return gives.on('close', () => listeners.delete(gives));
       }
       if (op.operationId === 'bambuCover') not(404, 'not_found', 'Sin portada');
@@ -616,12 +620,12 @@ export function create() {
       if (op.operationId === 'exportAuditLog') { gives.writeHead(200, { 'content-type': 'application/x-ndjson' }); return gives.end(D.auditLog.map((x) => JSON.stringify(x)).join('\n')); }
       if (fail[op.operationId]) not(...fail[op.operationId]);
       const c = Number(Object.keys(op.responses).find((x) => x.startsWith('2')));
-      // ?switch= o `switch` en el cuerpo: el otro switch presta sus puertos mientras contesta (los manejadores del switch no esperan nada).
+      // ?switch= or `switch` in the body: the other switch lends its ports while it answers (the switch handlers await nothing).
       const key = url.searchParams.get('switch') ?? b.switch;
       if (key && key !== 'switch' && !(switches && key === 'sotano')) not(404, 'not_found', `No hay un switch «${key}»`);
       const own = e.ports;
       if (key === 'sotano') e.ports = basement;
-      // Como el núcleo: planes y simulacro, solo en el principal; a un switch que solo se lee no se le manda nada.
+      // Like the core: plans and dry run, only on the main one; nothing is sent to a read-only switch.
       if (key === 'sotano' && (op.operationId === 'dryRun' || op.operationId === 'applyPlan')) { e.ports = own; not(409, 'actions_only', ONLY('sotano')[0]); }
       if (key === 'sotano' && readsBasement && (op.operationId === 'runAction' || op.operationId === 'scheduleChange')) { e.ports = own; not(409, 'no_write_access', 'El switch «sotano» solo se lee: el ejecutor no lo tiene configurado para escribir'); }
       if (key === 'sotano' && noCdpBasement && (op.operationId === 'runAction' || op.operationId === 'scheduleChange')) { e.ports = own; not(503, 'executor', NO_CDP[0]); }
@@ -643,7 +647,7 @@ export function create() {
     setInterval(() => { if (silence) return; for (const p of e.ports) if (p.state === 'up') { p.inBps = Math.round(p.inBps * (0.8 + Math.random() * 0.42)); p.outBps = Math.round(p.outBps * (0.8 + Math.random() * 0.42)); } emit('traffic', { when: new Date().toISOString(), ports: e.ports.map((p) => ({ port: p.port, inBps: p.inBps, outBps: p.outBps })) }); const r = summary(); r.internet = { ...r.internet, latencyMs: 10 + Math.round(Math.random() * 6), downloadUsageBps: e.ports[0].inBps, uploadUsageBps: e.ports[0].outBps }; emit('summary', r); }, 10000),
   ];
   server.on('close', () => clock.forEach(clearInterval));
-  return { server, handlers: H, setTplink: (v = true) => { tplinkSim = v; } }; // para la prueba de unidad de la ficha del TP-Link
+  return { server, handlers: H, setTplink: (v = true) => { tplinkSim = v; } }; // for the TP-Link device sheet unit test
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

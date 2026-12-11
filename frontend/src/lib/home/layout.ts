@@ -1,4 +1,4 @@
-// De la geometría que manda el núcleo con sesión (cm reales) a la maqueta isométrica: se proyecta una vez, al entrar. Sin importar nada: también la usa el simulador.
+// From the geometry the core sends with a session (real cm) to the isometric model: projected once, on entry. Imports nothing: the simulator uses it too.
 export interface Layout { lot: number[]; floors: LayoutFloor[] }
 export interface LayoutFloor { id: string; title: string; rooms: LayoutRoom[]; stairs: { name: string; polygon: number[][] } | null; entrance: number[][] | null }
 export interface LayoutRoom { name: string; type: string; open: boolean; polygon: number[][]; style: string | null; note: string | null; label: number[] | null; lying: number[] | null }
@@ -7,15 +7,15 @@ interface WallSegment { axis: 'h' | 'v'; fixed: number; p: number; q: number; ex
 export const COS = Math.sqrt(3) / 2, SEN = 0.5;
 export const EXT_HEIGHT = 95, ALTO_INT = 62, SLAB = 16;
 const r1 = (n: number) => Math.round(n * 10) / 10;
-/** cm de la casa → plano de la pantalla (cm isométricos); z hacia arriba */
+/** house cm → screen plane (isometric cm); z up */
 export const iso = (x: number, y: number, z = 0): number[] => [r1((x - y) * COS), r1((x + y) * SEN - z)];
 const d = (ps: number[][], closes = true) => ps.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join('') + (closes ? 'Z' : '');
 const floorPlan = (pol: number[][], z = 0) => d(pol.map(([x, y]) => iso(x!, y!, z)));
 const xy = (pol: number[][]) => { const xs = pol.map((q) => q[0]!), ys = pol.map((q) => q[1]!); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
 
-/** Muros únicos: parte los lados que se enciman y cuenta de cuántos cuartos son (1 = exterior). */
+/** Unique walls: splits overlapping sides and counts how many rooms each belongs to (1 = exterior). */
 export function wallSegments(rooms: { polygon: number[][] }[], entrance: number[][] | null): WallSegment[] {
-  const lines = new Map<string, number[][]>(); // «h:y» o «v:x» → tramos
+  const lines = new Map<string, number[][]>(); // «h:y» or «v:x» → segments
   for (const c of rooms) for (const [k, a] of c.polygon.entries()) {
     const b = c.polygon[(k + 1) % c.polygon.length]!, h = a[1] === b[1], l = h ? `h:${a[1]}` : `v:${a[0]}`, [i, f] = h ? [a[0]!, b[0]!] : [a[1]!, b[1]!];
     if (!lines.has(l)) lines.set(l, []);
@@ -37,7 +37,7 @@ export function wallSegments(rooms: { polygon: number[][] }[], entrance: number[
   return out;
 }
 
-/** Hasta dónde llega un contorno en escuadra a esa altura, y si no, en su orilla. */
+/** How far a right-angled outline reaches at that height, or else at its edge. */
 function until(pol: number[][], y: number): number {
   const xs = pol.flatMap((a, i) => { const b = pol[(i + 1) % pol.length]!; return a[0] === b[0] && Math.min(a[1]!, b[1]!) <= y && Math.max(a[1]!, b[1]!) > y ? [a[0]!] : []; });
   return xs.length ? Math.max(...xs) : xy(pol.filter((p) => p[1]! >= y - 0.01)).x1;
@@ -73,7 +73,7 @@ export function build({ lot, floors: raw }: Layout) {
         return { name: c.name, type: c.type, cx: cx!, cy: cy!, open: c.open, d: floorPlan(c.polygon), polygon: c.polygon };
       }),
       wallSegments: ms.map(({ z: _z, ...m }) => m), steps, beams,
-      // Para los planos planos (plano.ts): todos los cuartos. La maqueta no los usa.
+      // For the flat floor plans (floorPlan.ts): every room. The model doesn't use them.
       allRooms: f.rooms.map((c) => ({ name: c.name, type: c.type, polygon: c.polygon, style: c.style, note: c.note, label: c.label, lying: c.lying })),
       stairs: f.stairs, entrance: f.entrance,
     };

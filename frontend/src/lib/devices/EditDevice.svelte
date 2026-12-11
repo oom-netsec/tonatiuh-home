@@ -37,15 +37,15 @@
   const detailOf = (e: E['Device']) => ({ serial: e.serial ?? '', softwareOs: e.softwareOs ?? '', softwareVersion: e.softwareVersion ?? '', purchase: e.purchase ?? '', warranty: e.warranty ?? '', labels: [...(e.labels ?? [])], documents: (e.documents ?? []).map((d) => ({ ...d })) });
   let detail = $state(untrack(() => detailOf(device)));
   let beforeToken = untrack(() => detailOf(device));
-  let fBefore = untrack(() => de(device)); // contra esto se ve qué toqué: solo eso se manda (nombre y tipo siempre, los pide el contrato)
+  let fBefore = untrack(() => de(device)); // what I touched is measured against this: only that is sent (name and type always, the contract requires them)
   let f = $state(untrack(() => de(device))), revision = $state(untrack(() => device.revision)), error = $state(''), busy = $state(false);
   let own = $state.raw<E['Device'] | null>(null), pinVideo = $state('');
-  // 1.16: con la contraseña de video puesta, cambiar IP, MAC o flujo sin PIN la deja en «falta»
+  // 1.16: with the video password set, changing IP, MAC or stream without a PIN leaves it «missing»
   const setSecret = (e: E['Device']) => (e.streams ?? []).some((x) => x.secret === 'set');
   let withSecret = $state(untrack(() => setSecret(device)));
   const videoTouches = $derived(withSecret && (JSON.stringify(clean($state.snapshot(is))) !== isAntes || `${video} ${vText.trim()}` !== vBefore));
   const txt = (x: unknown) => JSON.stringify(x);
-  /** Cada parte con su base, lo mío y lo guardado: lo que no toqué no es «mío». */
+  /** Each part with its base, mine and the saved one: what I didn't touch is not «mine». */
   type Part = { k: string; name: string; base: unknown; mine: unknown; own: unknown };
   function parts(x: E['Device']): Part[] {
     const fs = $state.snapshot(f) as Record<string, unknown>, fi = $state.snapshot(detail) as Record<string, unknown>, ds = de(x) as Record<string, unknown>, fx = detailOf(x) as Record<string, unknown>;
@@ -57,9 +57,9 @@
     ];
   }
   const touched = (p: Part) => txt(p.mine) !== txt(p.base);
-  // Se enseña lo que toqué y quedó distinto de lo guardado, y lo que cambió el otro sin que yo lo tocara.
+  // Shows what I touched that ended up different from the saved one, and what the other person changed that I didn't touch.
   const different = $derived(own ? parts(own).filter((p) => (touched(p) && txt(p.mine) !== txt(p.own)) || (!touched(p) && txt(p.own) !== txt(p.base))) : []);
-  /** Un valor de la tabla del choque: lo de adentro de vigilancia o del papel en la red, en palabras. */
+  /** A value in the conflict table: the inner part of surveillance or of the network role, in words. */
   const value = (x: unknown): string => Array.isArray(x) ? x.map(value).join('; ') || '—' : (x && typeof x === 'object' ? Object.entries(x).filter(([, v]) => v != null && v !== false && v !== '').map(([k, v]) => (v === true ? fieldName(k) : `${fieldName(k)}: ${String(v)}`)).join(', ') : String(x ?? '')) || '—';
 
   async function save(ev: SubmitEvent) {
@@ -67,9 +67,9 @@
     const l = clean($state.snapshot(is)), changed = JSON.stringify(l) !== isAntes;
     error = changed ? review(l) : '';
     let streams = null as E['Stream'][] | null;
-    const v = `${video} ${vText.trim()}` !== vBefore ? buildStreams(video, vText) : null; // sin tocarlo no se manda
+    const v = `${video} ${vText.trim()}` !== vBefore ? buildStreams(video, vText) : null; // not sent unless touched
     if (typeof v === 'string') error = v; else streams = v;
-    // Solo lo que cambió: lo que no se manda se queda como está.
+    // Only what changed: what is not sent stays as it is.
     const fi = $state.snapshot(detail), touched = Object.fromEntries(Object.entries(fi).filter(([k, x]) => JSON.stringify(x) !== JSON.stringify(beforeToken[k as keyof typeof beforeToken])));
     if (!error && 'documents' in touched && fi.documents.some((d) => !d.title.trim() || !d.value.trim() || (d.type === 'link' && !link(d.value.trim())))) error = tr('devices.eachLinkNoteNeeds');
     if (error) return;
@@ -85,10 +85,10 @@
       } else error = x instanceof Failure ? x.message : tr('devices.somethingWentWrong');
     } finally { busy = false; }
   }
-  /** La base nueva es lo guardado: lo de antes ya no sirve para saber qué toqué. */
+  /** The new base is what was saved: the old one no longer tells what I touched. */
   function rebase(x: E['Device']) { fBefore = de(x); beforeToken = detailOf(x); isAntes = JSON.stringify(lines(x)); vBefore = videoText(x); withSecret = setSecret(x); revision = x.revision; }
   function take() { if (own) { f = de(own); detail = detailOf(own); video = videoOf(own.streams); vText = write(own.streams); is = lines(own); rebase(own); own = null; } }
-  /** Lo mío encima solo en lo que toqué; lo demás queda como el otro lo guardó (y nombre y tipo, que siempre se mandan, no le revierten nada). */
+  /** Mine on top only where I touched; the rest stays as the other person saved it (and name and type, always sent, revert nothing of theirs). */
   function over() {
     if (!own) return;
     const x = own, l = parts(x).filter((p) => !touched(p)).map((p) => p.k), ds = de(x), fx = detailOf(x);
@@ -152,6 +152,6 @@
 
 <style>
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.4rem; } .width { grid-column: 1 / -1; } .checkboxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin: 0.8rem 0; } .icons { gap: 0.35rem; margin-top: -0.5rem; }
-  fieldset { margin: 0.6rem 0 1.2rem; padding: 1rem 0 0; border: 0; border-top: 1px solid var(--filo); } legend { float: left; width: 100%; font: 500 1.02rem var(--titulos); margin-bottom: 0.8rem; } .interface { clear: both; display: grid; grid-template-columns: 1.3fr 1.2fr 1fr auto; align-items: end; gap: 0.8rem; margin-bottom: 0.8rem; } .note { margin: 0.7rem 0 0; font-size: 0.82rem; color: var(--t3); }
+  fieldset { margin: 0.6rem 0 1.2rem; padding: 1rem 0 0; border: 0; border-top: 1px solid var(--edge); } legend { float: left; width: 100%; font: 500 1.02rem var(--headings); margin-bottom: 0.8rem; } .interface { clear: both; display: grid; grid-template-columns: 1.3fr 1.2fr 1fr auto; align-items: end; gap: 0.8rem; margin-bottom: 0.8rem; } .note { margin: 0.7rem 0 0; font-size: 0.82rem; color: var(--t3); }
   @media (max-width: 560px) { .interface { grid-template-columns: 1fr auto; } .interface label { grid-column: 1; } .interface button { grid-column: 2; grid-row: 1; } .fields { grid-template-columns: minmax(0, 1fr); } }
 </style>

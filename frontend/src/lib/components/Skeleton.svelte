@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lo que va a llegar, con su forma. Una luz lo recorre una sola vez: si tarda más, se queda quieto.
+  // What is about to arrive, in its shape. A light sweeps it once: if it takes longer, it stays still.
   import { tr } from '#lib/language/language.svelte';
   let { shape = 'lines', rows = 4 }: { shape?: 'lines' | 'table' | 'figures' | 'cards' | 'chart' | 'map'; rows?: number } = $props();
 </script>
@@ -14,14 +14,14 @@
 </div>
 
 <style>
-  .skeleton { position: relative; overflow: hidden; padding: 0.75rem 0; animation: aparece 260ms var(--peso) 90ms backwards; }
-  .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, var(--velo) 46%, var(--velo) 54%, transparent 70%); transform: translateX(100%); animation: barre 1100ms var(--peso) 160ms backwards; }
+  .skeleton { position: relative; overflow: hidden; padding: 0.75rem 0; animation: aparece 260ms var(--ease) 90ms backwards; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, var(--veil) 46%, var(--veil) 54%, transparent 70%); transform: translateX(100%); animation: barre 1100ms var(--ease) 160ms backwards; }
   @keyframes barre { from { transform: translateX(-100%); } }
-  span, b { display: block; height: 1px; background: linear-gradient(90deg, var(--filo-fuerte), transparent 85%); } b { height: 1.1rem; background: var(--fondo-2); }
+  span, b { display: block; height: 1px; background: linear-gradient(90deg, var(--edge-strong), transparent 85%); } b { height: 1.1rem; background: var(--bg-2); }
   .lines { display: grid; gap: 1.1rem; } .cuts { width: 62%; }
-  .line { display: grid; grid-template-columns: 2.6rem 2fr 1fr 1fr; align-items: center; gap: 1.2rem; padding: 0.8rem 0; border-bottom: 1px solid var(--filo); } .line b { height: 2.6rem; }
+  .line { display: grid; grid-template-columns: 2.6rem 2fr 1fr 1fr; align-items: center; gap: 1.2rem; padding: 0.8rem 0; border-bottom: 1px solid var(--edge); } .line b { height: 2.6rem; }
   .figures { display: flex; flex-wrap: wrap; gap: 1.4rem 2.8rem; } .number { display: grid; gap: 0.7rem; width: 7rem; } .number b { height: 2.2rem; width: 80%; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1rem; } .card { display: grid; gap: 1.2rem; align-content: start; height: 13rem; padding: 1.3rem; border: 1px solid var(--filo); } .card b { width: 45%; }
-  .chart { display: grid; align-content: space-between; height: 12rem; margin-left: 3.4rem; } .axis { height: 1px; background: var(--filo); }
-  .floorPlan { display: grid; grid-template-columns: 1fr 2fr 1.4fr; gap: 1px; height: min(26rem, 40vw); border: 1px solid var(--filo); background: var(--filo); } .floorPlan i { background: var(--fondo-1); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1rem; } .card { display: grid; gap: 1.2rem; align-content: start; height: 13rem; padding: 1.3rem; border: 1px solid var(--edge); } .card b { width: 45%; }
+  .chart { display: grid; align-content: space-between; height: 12rem; margin-left: 3.4rem; } .axis { height: 1px; background: var(--edge); }
+  .floorPlan { display: grid; grid-template-columns: 1fr 2fr 1.4fr; gap: 1px; height: min(26rem, 40vw); border: 1px solid var(--edge); background: var(--edge); } .floorPlan i { background: var(--bg-1); }
 </style>

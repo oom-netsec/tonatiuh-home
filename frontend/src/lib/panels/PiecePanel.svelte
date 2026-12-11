@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Una pieza: pide solo lo suyo. Lo que nombra puede haber dejado de existir, y se dice.
+  // A tile: requests only its own data. What it names may no longer exist, and it says so.
   import { tr } from '#lib/language/language.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Cameras from './pieces/Cameras.svelte';
@@ -35,5 +35,5 @@
 </section>
 
 <style>
-  .p { display: flex; flex-direction: column; height: 100%; padding: 0.8rem 1rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); background: #0b0b0e; overflow: hidden; } h2 { flex: none; margin: 0 0 0.4rem; font: 400 0.85rem var(--texto-f); color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .body { flex: 1; min-height: 0; overflow: auto; } .cameras .body, .floorPlan .body { overflow: hidden; }
+  .p { display: flex; flex-direction: column; height: 100%; padding: 0.8rem 1rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); background: #0b0b0e; overflow: hidden; } h2 { flex: none; margin: 0 0 0.4rem; font: 400 0.85rem var(--text-font); color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .body { flex: 1; min-height: 0; overflow: auto; } .cameras .body, .floorPlan .body { overflow: hidden; }
 </style>

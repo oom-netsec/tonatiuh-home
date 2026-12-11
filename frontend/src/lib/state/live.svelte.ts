@@ -1,4 +1,4 @@
-// Una sola conexión SSE por pestaña, con reanudación. Oculta más de 20 s: se cierra; al volver pide lo que se perdió.
+// A single SSE connection per tab, with resume. Hidden more than 20 s: it closes; on return it requests what was missed.
 import { SvelteMap } from 'svelte/reactivity';
 import { listen } from '#lib/api/sse';
 import { EVENTS } from '#gen/events';
@@ -30,19 +30,22 @@ export interface Data {
 }
 export type Type = (typeof EVENTS)[number] & keyof Data;
 
-const LOST_HEARTBEAT = 40_000; // el contrato promete uno cada 15 s
+const LOST_HEARTBEAT = 40_000; // the contract promises one every 15 s
 const HIDDEN = 20_000;
+
+/** A failed action, task, plan or Wi-Fi block carries its reason in the error catalog: its event waits for it (a little). */
+export const waitsForErrors = (event: string, text: string) => ['action', 'task', 'plan', 'wifiBlock'].includes(event) && text.includes('"failed"');
 
 class Live {
   connected = $state(false);
   summary = $state.raw<E['Summary'] | null>(null);
   internet = $state.raw<E['Internet'] | null>(null);
   bambu = $state.raw<E['Bambu'] | null>(null);
-  /** puerto → última lectura */
+  /** port → last reading */
   traffic = new SvelteMap<string, { inBps: number; outBps: number }>();
-  /** equipo → último estado avisado */
+  /** device → last reported state */
   states = new SvelteMap<string, E['Device']['state']>();
-  /** Since when, from the live change (audit F1): the list's estadoDesde belongs to the old reading. */
+  /** Since when, from the live change (audit F1): the list's stateSince belongs to the old reading. */
   sinces = new SvelteMap<string, string>();
   sinceOf(e: Pick<E['Device'], 'id' | 'state' | 'stateSince'>): string | null {
     const d = this.sinces.get(e.id);
@@ -50,7 +53,7 @@ class Live {
     const s = this.states.get(e.id);
     return s && s !== e.state ? null : (e.stateSince ?? null); // changed without a date: unknown, never the old one
   }
-  /** Cuántas veces se perdió el hilo: quien junta lo que llega lo vuelve a pedir */
+  /** How many times the stream was lost: whoever collects arrivals requests them again */
   lost = $state(0);
   recent = $state.raw<E['NetworkEvent'][]>([]);
   connections = 0;
@@ -87,7 +90,7 @@ class Live {
     this.#close();
     this.#last = null;
     this.#otherWas = false;
-    this.#wait = 1000; // otra sesión empieza con la espera corta, no con la que dejó la anterior
+    this.#wait = 1000; // another session starts with the short wait, not the one the previous left
     this.#said429 = false;
     this.summary = this.internet = this.bambu = null;
     this.traffic.clear();
@@ -120,16 +123,16 @@ class Live {
     const cuts = (this.#cuts = new AbortController());
     this.connections++;
     await ready();
-    this.#beat(); // también vigila una conexión que nunca contesta
+    this.#beat(); // also watches a connection that never answers
     let isOpen = 0;
     try {
       await listen('/api/v1/events', this.#last, cuts.signal, () => {
         this.connected = true;
         isOpen = Date.now();
         this.#beat();
-        if (this.#otherWas && !this.#last) this.#fromNew(); // sin id no hay desde dónde reanudar
+        if (this.#otherWas && !this.#last) this.#fromNew(); // without an id there is nowhere to resume from
         this.#otherWas = true;
-        void homeNow().then((r) => progress.summary(r)).catch(() => {}); // quien llega a media acción
+        void homeNow().then((r) => progress.summary(r)).catch(() => {}); // whoever arrives mid-action
       }, (m) => {
         this.#beat();
         if (m.id) this.#last = m.id;
@@ -138,9 +141,9 @@ class Live {
     } catch (f) {
       const x = f as { state?: number; message?: string | null };
       if (x.state === 401) return session.lose();
-      if (x.state === 429 && x.message && !this.#said429) { this.#said429 = true; ui.notify(x.message, true); } // una vez, no en cada reintento
+      if (x.state === 429 && x.message && !this.#said429) { this.#said429 = true; ui.notify(x.message, true); } // once, not on every retry
     }
-    if (isOpen && Date.now() - isOpen > 30_000) { this.#wait = 1000; this.#said429 = false; } // solo una conexión que duró vuelve a la espera corta
+    if (isOpen && Date.now() - isOpen > 30_000) { this.#wait = 1000; this.#said429 = false; } // only a connection that lasted goes back to the short wait
     if (cuts.signal.aborted) return;
     this.#close();
     if (document.hidden || !this.#active) return;
@@ -148,10 +151,10 @@ class Live {
     this.#wait = Math.min(30_000, this.#wait * 2);
   }
 
-  /** Cambió el idioma: lo que llegó en el anterior se vuelve a pedir. */
+  /** The language changed: what arrived in the previous one is requested again. */
   otherLanguage() { if (this.#active) this.#fromNew(); }
 
-  /** No se sabe qué se perdió: se olvida lo que llegó en vivo y se vuelve a pedir lo que se está viendo. */
+  /** What was missed is unknown: live arrivals are forgotten and what is on screen is requested again. */
   #fromNew() {
     this.summary = this.internet = this.bambu = null;
     this.traffic.clear();
@@ -169,8 +172,8 @@ class Live {
       try { d = translate(JSON.parse(text)) as never; } catch { return; }
       this.apply(event as Type, d);
     };
-    // El motivo de una falla está en el catálogo de errores: se espera (poco), y lo que llegue mientras, detrás y en su orden.
-    const failure = (event === 'action' || event === 'task' || event === 'plan' || event === 'wifiBlock') && text.includes('"fallo"');
+    // A failure's reason is in the error catalog: wait (briefly), and whatever arrives meanwhile goes after, in order.
+    const failure = waitsForErrors(event, text);
     if (!this.#queue && !failure) return goes();
     const c = (this.#queue ?? Promise.resolve()).then(() => (failure ? Promise.race([ready(true), new Promise((ok) => setTimeout(ok, 3000))]) : undefined)).then(goes).finally(() => { if (this.#queue === c) this.#queue = null; });
     this.#queue = c;
@@ -199,7 +202,7 @@ class Live {
       case 'port': {
         const e = d as E['NetworkEvent'];
         this.recent = [e, ...this.recent].slice(0, 30);
-        this.traffic.delete(key(e.object, e.switch)); // su última lectura ya no vale
+        this.traffic.delete(key(e.object, e.switch)); // its last reading no longer holds
         refresh('switch');
         break;
       }
@@ -210,7 +213,7 @@ class Live {
       case 'wifiBlock': { const x = d as E['WifiBlockChange']; progress.arrives(x); if (x.phase !== 'in_progress') refresh('blocks'); break; }
       case 'scheduledChange': refresh('scheduledChanges'); break;
       case 'heartbeat': progress.offset = Date.parse((d as Data['heartbeat']).when) - Date.now(); break;
-      case 'source': refresh('sources'); if ((d as E['Source']).id === 'bambu') { this.bambu = null; refresh('bambu'); } break; // rechazada o de vuelta: no llega otro evento `bambu`
+      case 'source': refresh('sources'); if ((d as E['Source']).id === 'bambu') { this.bambu = null; refresh('bambu'); } break; // rejected or back: no other `bambu` event arrives
     }
     for (const f of this.#listeners.get(type) ?? []) f(d as never);
   }

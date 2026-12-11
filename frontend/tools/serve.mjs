@@ -1,11 +1,11 @@
-// Sirve build/ como lo hará la puerta: comprimido, con CSP estricta y reenviando /api al simulador (o a API=); conserva Host, como la puerta. Solo para probar.
+// Serves build/ the way the gateway will: compressed, with a strict CSP and forwarding /api to the simulator (or to API=); keeps Host, like the gateway. Testing only.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-const B = process.env.BUILD ? `${process.env.BUILD.replace(/\/$/, '')}/` : fileURLToPath(new URL('../build/', import.meta.url)); // BUILD=carpeta compara otra compilación
+const B = process.env.BUILD ? `${process.env.BUILD.replace(/\/$/, '')}/` : fileURLToPath(new URL('../build/', import.meta.url)); // BUILD=folder compares another build
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 export function serve(api = 'http://127.0.0.1:4010') {
@@ -14,7 +14,7 @@ export function serve(api = 'http://127.0.0.1:4010') {
     if (path.startsWith('/api/') || path === '/__sim') {
       const u = new URL(asks.url, api);
       const r = request(u, { method: asks.method, headers: asks.headers }, (x) => { gives.writeHead(x.statusCode, x.headers); x.on('aborted', () => gives.destroy()); x.pipe(gives); });
-      r.on('error', () => { if (!gives.headersSent) gives.writeHead(502, { 'content-type': 'application/json' }); gives.end('{"code":"sin_nucleo","message":"El núcleo no contesta","requestId":"-"}'); });
+      r.on('error', () => { if (!gives.headersSent) gives.writeHead(502, { 'content-type': 'application/json' }); gives.end('{"code":"no_core","message":"El núcleo no contesta","requestId":"-"}'); });
       gives.on('close', () => r.destroy());
       return asks.pipe(r);
     }

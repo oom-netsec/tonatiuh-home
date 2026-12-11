@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Línea con cruz y dato exacto al pasar o con las flechas. Un solo eje. La tabla de abajo dice lo mismo en texto.
+  // Line with crosshair and exact value on hover or with the arrow keys. One axis. The table below says the same in text.
   import { value } from '#lib/language/values';
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
@@ -7,14 +7,14 @@
   import { autoAxis, strokes } from './chart';
 
   let { series, height = 11, band = true, scale = (v: number) => v, unit, decimals = 1, range, guides = [] }:
-    { series: { name: string; series: E['Series']; unit?: string }[]; /** Eje fijo [mínimo, máximo]; sin él va de cero a lo más alto */ range?: [number, number]; guides?: number[]; height?: number; band?: boolean; scale?: (v: number) => number; unit?: string; decimals?: number } = $props();
+    { series: { name: string; series: E['Series']; unit?: string }[]; /** Fixed axis [min, max]; without it, from zero to the highest value */ range?: [number, number]; guides?: number[]; height?: number; band?: boolean; scale?: (v: number) => number; unit?: string; decimals?: number } = $props();
   const conv = (s: E['Series']): E['Point'][] => s.points.map((p) => ({ t: p.t, v: p.v === null ? null : scale(p.v), min: p.min === null ? null : scale(p.min), max: p.max === null ? null : scale(p.max) }));
   const data = $derived(series.map((s) => ({ name: s.name, points: conv(s.series), u: value(s.unit ?? unit ?? s.series.unit) })));
   const u = $derived(data.every((d) => d.u === data[0]?.u) ? (data[0]?.u ?? '') : '');
-  // todos los momentos de todas las series: el núcleo manda tramos y no coinciden entre sí
+  // every instant of every series: the core sends segments and they don't line up
   const base = $derived([...new Set(data.flatMap((d) => d.points.map((p) => p.t)))].sort((a, b) => new Date(a).getTime() - new Date(b).getTime()).map((t) => ({ t, ms: new Date(t).getTime() })));
   const timings = $derived(data.map((d) => d.points.map((p) => new Date(p.t).getTime())));
-  /** Lo que valía esa serie en ese momento: su último punto hasta entonces */
+  /** That series' value at that instant: its last point up to then */
   function en(k: number, ms: number): E['Point'] | null { const l = timings[k]!; let a = 0, z = l.length; while (a < z) { const m = (a + z) >> 1; if (l[m]! <= ms) a = m + 1; else z = m; } return data[k]!.points[a - 1] ?? null; }
   const since = $derived(base[0]?.ms ?? 0), until = $derived(base.at(-1)?.ms ?? 1);
   const axis = $derived(range ?? autoAxis(data.flatMap((d) => d.points.flatMap((p) => [p.v ?? 0, ...(band && data.length === 1 ? [p.max ?? 0, p.min ?? 0] : [])]))));
@@ -22,7 +22,7 @@
   const curves = $derived(data.map((d) => strokes(depth ? d.points.map((p) => ({ ...p, v: p.v === null ? null : Math.max(0, p.v - depth), min: p.min === null ? null : Math.max(0, p.min - depth), max: p.max === null ? null : Math.max(0, p.max - depth) })) : d.points, since, until, t)));
   const height100 = (v: number) => (1 - Math.max(0, Math.min(1, (v - depth) / t))) * 100;
   const there = $derived(data.some((d) => d.points.some((p) => p.v !== null)));
-  /** La última lectura de cada serie: ahí termina su trazo */
+  /** Each series' last reading: its line ends there */
   const last = $derived(data.map((d, k) => { for (let n = d.points.length - 1; n >= 0; n--) { const v = d.points[n]!.v; if (v !== null) return { v, x: (timings[k]![n]! - since) / Math.max(1, until - since) }; } return null; }));
   let i = $state<number | null>(null);
   const frac = $derived(i === null || !base[i] ? 0 : (base[i]!.ms - since) / Math.max(1, until - since));
@@ -85,12 +85,12 @@
   .floorPlan { position: relative; height: 100%; touch-action: pan-y; cursor: crosshair; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .traces { position: absolute; inset: -4px 0; overflow: hidden; } .traces svg { inset: 4px 0; height: calc(100% - 8px); } .end { width: 6px; height: 6px; margin: -3px; pointer-events: none; }
-  .guide { stroke: var(--filo); vector-effect: non-scaling-stroke; }
-  .line { fill: none; stroke: var(--metal); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .line.s1 { stroke: #8fa3b8; } .line.s2 { stroke: #b5654a; stroke-dasharray: 7 3; } .line.s3 { stroke: #5f9e8f; stroke-dasharray: 2 3; } .threshold { stroke: var(--filo-fuerte); stroke-dasharray: 4 4; }
+  .guide { stroke: var(--edge); vector-effect: non-scaling-stroke; }
+  .line { fill: none; stroke: var(--metal); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .line.s1 { stroke: #8fa3b8; } .line.s2 { stroke: #b5654a; stroke-dasharray: 7 3; } .line.s3 { stroke: #5f9e8f; stroke-dasharray: 2 3; } .threshold { stroke: var(--edge-strong); stroke-dasharray: 4 4; }
   .band { fill: var(--metal); opacity: 0.1; }
   .cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--t3); }
-  .pt { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--luz); box-shadow: 0 0 0 2px var(--fondo); } .pt.s1 { background: #8fa3b8; } .pt.s2 { background: #b5654a; } .pt.s3 { background: #5f9e8f; }
-  .bubble { position: absolute; z-index: 2; bottom: calc(100% - 2.2rem); margin-left: 0.8rem; display: grid; gap: 0.15rem; padding: 0.55rem 0.8rem; border: 1px solid var(--filo-fuerte); background: var(--fondo-2); font-size: 0.82rem; white-space: nowrap; pointer-events: none; }
+  .pt { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--light); box-shadow: 0 0 0 2px var(--bg); } .pt.s1 { background: #8fa3b8; } .pt.s2 { background: #b5654a; } .pt.s3 { background: #5f9e8f; }
+  .bubble { position: absolute; z-index: 2; bottom: calc(100% - 2.2rem); margin-left: 0.8rem; display: grid; gap: 0.15rem; padding: 0.55rem 0.8rem; border: 1px solid var(--edge-strong); background: var(--bg-2); font-size: 0.82rem; white-space: nowrap; pointer-events: none; }
   .bubble.left { translate: -100% 0; margin-left: -0.8rem; } .bubble b { font-weight: 500; color: var(--t2); }
   .timings span { position: absolute; top: calc(100% + 0.55rem); translate: -50% 0; font-size: 0.75rem; color: var(--t3); white-space: nowrap; }
   .timings .main { translate: 0 0; } .timings .last { translate: -100% 0; }

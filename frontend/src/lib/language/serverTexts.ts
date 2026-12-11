@@ -1,5 +1,5 @@
-// Los textos del servidor en el idioma activo: su español se queda si es español, o si falta la clave o un dato.
-// Se traducen al llegar, en un solo lugar (respuestas, eventos y errores): las vistas leen los mismos campos de siempre.
+// Server texts in the active language: its Spanish stays if the language is Spanish, or if the key or a value is missing.
+// Translated on arrival, in one place (responses, events and errors): views read the same fields as always.
 import { ACTION } from '#lib/state/progress.svelte';
 import { fieldName } from '#lib/changes';
 import { date, num, byLanguage } from '#lib/format';
@@ -14,22 +14,25 @@ const cat: Server = { texts: {}, auditEntry: {}, pairs: {} };
 const downloaded = { base: false, errors: false, language: '' };
 const CATALOG = { en: { base: () => import('#gen/server-en'), errors: () => import('#gen/errors-en') }, es: { base: () => import('#gen/server-es'), errors: () => import('#gen/errors-es') } };
 const sum = (c: Partial<Server>) => { Object.assign(cat.texts, c.texts); Object.assign(cat.auditEntry, c.auditEntry); Object.assign(cat.pairs, c.pairs); };
-/** Antes de traducir algo; los errores, solo cuando hay uno. Sin red se queda el español: nunca se cae una vista por esto. */
+/** Before translating anything; the errors, only when there is one. With no network the Spanish stays: a view never breaks over this. */
 export async function ready(error = false): Promise<void> {
   const l = language.current; // the core speaks English; each language says its texts again from its own catalog, with its own numbers and dates
   if (downloaded.language !== l) { cat.texts = {}; cat.auditEntry = {}; cat.pairs = {}; Object.assign(downloaded, { base: false, errors: false, language: l }); }
   try {
     if (!downloaded.base) { sum((await CATALOG[l].base()).default); downloaded.base = true; }
     if (error && !downloaded.errors) { sum((await CATALOG[l].errors()).default); downloaded.errors = true; }
-  } catch { /* otra vez será */ }
+  } catch { /* next time */ }
 }
+
+/** A good answer can carry an error text (a Wi-Fi block's «not configured»): then the error catalog is needed too. English needs none. */
+export const carriesErrorText = (x: unknown) => language.current !== 'en' && JSON.stringify(x ?? null).includes('"key":"error.');
 
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const string = (x: unknown) => (typeof x === 'string' ? isolate(x) : undefined);
-const de = <T>(or: Record<string, T>, k: string): T | undefined => (Object.hasOwn(or, k) ? or[k] : undefined); // «constructor» no es una clave
-const FAILURE = ['open', 'shorted', 'impedance_mismatch', 'broken', 'undetermined']; // en ellas la distancia es dónde; en las demás, el largo
+const de = <T>(or: Record<string, T>, k: string): T | undefined => (Object.hasOwn(or, k) ? or[k] : undefined); // «constructor» is not a key
+const FAILURE = ['open', 'shorted', 'impedance_mismatch', 'broken', 'undetermined']; // for these the distance is where; for the rest, the length
 const ES_WORDS: Record<string, string> = { pair: 'par', length: 'largo', failure: 'falla a', unknown: 'desconocido', ok: 'bien', unterminated: 'sin terminar', unmeasurable: 'no se puede medir', open: 'abierto', shorted: 'en corto', impedance_mismatch: 'impedancia mala', broken: 'roto', undetermined: 'indeterminado' };
-/** Un par de la prueba de cable: «largo 12 m» o «falla a 12 m» según `distanciaEs`; sin él, según el estado. */
+/** A cable test pair: «length 12 m» or «failure at 12 m» by `isDistance`; without it, by the state. */
 export function pairText(p: unknown): string | undefined {
   if (!isObject(p) || typeof p.state !== 'string') return undefined;
   const es = language.current === 'es', w = es ? ES_WORDS : cat.pairs, state = de(w, p.state) ?? p.state;
@@ -41,7 +44,7 @@ const join = byLanguage((r) => new Intl.ListFormat(r, { type: 'conjunction' }));
 const time = (s: number) => (s < 60 ? `${num(s)} s` : s < 3600 ? `${num(Math.round(s / 60))} min` : `${num(Math.round(s / 3600))} h`);
 const list = (x: unknown, f: (y: unknown) => string | undefined) => { if (!Array.isArray(x)) return undefined; const r = x.map(f); return r.every((y) => y !== undefined) ? r : undefined; };
 
-/** Un dato según su tipo; sin valor si falta o no es lo que se esperaba. */
+/** A value by its type; no value if missing or not what was expected. */
 const DE: Record<Type, (x: unknown) => string | undefined> = {
   string, mac: string, ip: string, port: string,
   integer: (x) => (typeof x === 'number' ? num(x) : undefined),
@@ -76,18 +79,18 @@ function fields(or: Record<string, unknown>, texts: Record<string, unknown>) {
   for (const [k, p] of parts) {
     const v = or[k];
     if (Array.isArray(v)) r[k] = v.map((x: unknown, i) => p.get(i) ?? x);
-    else if (typeof v === 'string') { const l = [...p].sort((a, b) => a[0] - b[0]).map((x) => x[1]); if (l.every((x) => x !== undefined)) r[k] = l.join(' '); } // varios seguidos: o todos, o el español
+    else if (typeof v === 'string') { const l = [...p].sort((a, b) => a[0] - b[0]).map((x) => x[1]); if (l.every((x) => x !== undefined)) r[k] = l.join(' '); } // several in a row: all of them, or the Spanish
   }
   return r;
 }
 function passes(x: unknown): unknown {
   if (Array.isArray(x)) return x.map(passes);
-  if (!isObject(x)) return x;
+  if (!isObject(x) || Object.getPrototypeOf(x) !== Object.prototype) return x; // a Blob (an image, a file) goes as it came
   const r: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x)) r[k] = k === 'texts' ? v : passes(v);
   return isObject(x.texts) ? fields(r, x.texts) : r;
 }
-/** Lo que llegó del servidor, con sus textos en el idioma activo. */
+/** What came from the server, with its texts in the active language. */
 export const translate = <T>(x: T): T => passes(x) as T;
-/** Qué se hizo, en la bitácora: se traduce por su valor; lo que no esté se enseña tal cual. */
+/** What was done, in the audit log: translated by its value; anything missing is shown as is. */
 export const auditEntry = (what: string) => (language.current === 'es' ? what : (de(cat.auditEntry, what) ?? what));

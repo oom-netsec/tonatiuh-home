@@ -3,7 +3,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
-// Versión fija: el mismo commit da los mismos bytes. La imagen se arma sin .git, así que Release la pasa por TONATIUH_VERSION.
+// Fixed version: the same commit gives the same bytes. The image is built without .git, so Release passes it in TONATIUH_VERSION.
 function version(): string {
   const v = process.env.TONATIUH_VERSION?.trim();
   if (v) return v;
@@ -14,7 +14,7 @@ const api = process.env.API ?? 'http://127.0.0.1:4010';
 export default defineConfig({
   plugins: [
     {
-      // El anunciador de SvelteKit trae style="" en su plantilla y la CSP lo rechaza: su estilo vive en app.css.
+      // SvelteKit's announcer has style="" in its template and the CSP rejects it: its style lives in app.css.
       name: 'in-line-no-style',
       enforce: 'pre',
       transform: (code, id) => (id.includes('/runtime/components/root.svelte') ? code.replace(/style="position: absolute[^"]*"/, '') : null),
@@ -26,7 +26,7 @@ export default defineConfig({
       version: { name: version() },
     }),
   ],
-  build: { target: 'es2022', assetsInlineLimit: 0 }, // sin data: en la CSP
+  build: { target: 'es2022', assetsInlineLimit: 0 }, // no data: in the CSP
   server: { proxy: { '/api': api }, fs: { allow: ['..'] } },
   test: { setupFiles: ['tests/unit/language.setup.ts'], include: ['tests/unit/**/*.test.ts'], environment: 'node' },
 });

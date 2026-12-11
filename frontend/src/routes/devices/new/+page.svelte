@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Alta guiada: qué es → cómo se llama → dónde está → cómo se vigila → revisar. Se puede volver atrás sin perder nada.
+  // Guided add: what it is → what it's called → where it is → how it's monitored → review. You can go back without losing anything.
   import { tr } from '#lib/language/language.svelte';
   import { goto } from '$app/navigation';
   import Letters from '#lib/motion/Letters.svelte';
@@ -14,7 +14,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import RoleFields from '#lib/devices/RoleFields.svelte';
   import VideoFields from '#lib/devices/VideoFields.svelte';
-  import { buildStreams, badStreams, type Camera, type Video } from '#lib/devices/streams';
+  import { buildStreams, badStreams, channels, type Camera, type Video } from '#lib/devices/streams';
   import NetworkCameras from '#lib/devices/NetworkCameras.svelte';
   import CameraTest from '#lib/devices/CameraTest.svelte';
   import LocationSelector from '#lib/devices/LocationSelector.svelte';
@@ -26,11 +26,14 @@
   let location = $state.raw<E['Location'] | null>(null);
   let mon = $state<E['Monitoring']>({ type: 'ping', port: null, quality: false, offOnPurpose: false });
   let role = $state<E['NetworkRole']>({ syslogSender: false, presence: false, fixedPoint: false, ap: null, rule: null });
-  let video = $state<Video>(''), vText = $state(''), port = $state('');
-  let cam = $state<Camera>({ port: '', path: '', profile: '' }), ipCam = $state(''); // ONVIF o RTSP
+  // From «Add device» (a camera entry): ?video=<kind> and ?model=<brand> start it as that camera.
+  const asked = page.url.searchParams.get('video') as Video | null, KINDS: Video[] = ['tapo', 'dahua', 'onvif', 'rtsp'];
+  if (asked && KINDS.includes(asked)) { f.type = f.icon = 'camera'; f.model = page.url.searchParams.get('model')?.slice(0, 60) ?? ''; }
+  let video = $state<Video>(asked && KINDS.includes(asked) ? asked : ''), vText = $state(''), port = $state('');
+  let cam = $state<Camera>({ port: '', path: '', profile: '' }), ipCam = $state(''); // ONVIF or RTSP
   const streams = $derived(buildStreams(video, vText, cam)), isIp = $derived(video === 'onvif' || video === 'rtsp');
   const sw = useSwitch(), eq = useDevices();
-  /** Sin enlace y sin nadie detrás */
+  /** No link and nobody behind it */
   const free = $derived((sw.data?.ports ?? []).filter((p) => p.state !== 'up' && !p.macs.length));
   const switchDevice = $derived(eq.data?.find((e) => e.type === 'switch'));
   const m = $derived(mac.trim().toLowerCase()), okMac = $derived(!m || /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(m));
@@ -38,14 +41,14 @@
   const ready = $derived([okMac, !!f.name.trim() && !!f.type && typeof streams !== 'string', true, mon.type !== 'tcp' || !!mon.port, true]);
   let box = $state<HTMLElement>();
   function go(n: number) { step = n; box?.focus(); }
-  /** Una cámara que contestó en la red: lo que dijo llena el alta. */
+  /** A camera that answered on the network: what it said fills in the form. */
   function useCamera(c: E['DiscoveredCamera']) { mac = c.mac ?? ''; f.name = c.name ?? ''; f.type = f.icon = 'camera'; f.model = c.hardware ?? ''; video = 'onvif'; cam = { port: String(c.port), path: '', profile: '' }; ipCam = c.ip; }
   async function create() {
     busy = true;
     error = '';
     try {
       const e = await request(api.POST('/devices', { body: { name: f.name.trim(), type: f.type, icon: f.icon || f.type, model: f.model, owner: f.owner, notes: f.notes, macs: m ? [m] : [], location, monitoring: mon, networkRole: { ...$state.snapshot(role), fixedPoint: !!location }, ...(video ? { streams: streams as E['Stream'][] } : {}) } }));
-      // el equipo ya quedó: si el enlace falla se dice, pero no se pierde el alta
+      // the device is already saved: if the link fails it's said, but the new device isn't lost
       if (port && switchDevice) await ui.attempt(() => request(api.POST('/network/links', { body: { a: { device: e.id, port: null }, b: { device: switchDevice.id, port }, type: 'cable' } })));
       refresh('inventory');
       ui.notify(tr('devices.nowInventory', { name: e.name }));
@@ -80,7 +83,7 @@
           </div>
           {#if video === 'dahua' && vText.trim() && typeof streams === 'string'}<p class="field-error" role="alert">{badStreams()}</p>{/if}
           {#if isIp && (cam.path || cam.port) && typeof streams === 'string'}<p class="field-error" role="alert">{streams}</p>{/if}
-          {#if isIp}{@const viewIp = ipUtil(seen?.ip) ?? ''}<CameraTest type={video as 'onvif' | 'rtsp'} bind:cam bind:ip={() => ipCam || viewIp, (v) => (ipCam = v)} />{/if}
+          {#if video}{@const viewIp = ipUtil(seen?.ip) ?? ''}<CameraTest type={video} channel={channels(vText)?.[0] ?? 1} bind:cam bind:ip={() => ipCam || viewIp, (v) => (ipCam = v)} />{/if}
           <p class="label">{tr('devices.icon')}</p>
           <div class="row icons">{#each cat.data?.icons ?? [] as i (i)}<button class="button icon" aria-label={typeName(i)} aria-pressed={f.icon === i} onclick={() => (f.icon = i)}><Icon n={i} t={22} /></button>{/each}</div>
         {:else if step === 2}
@@ -126,13 +129,13 @@
 <style>
   .high { max-width: 68rem; margin: 0 auto; padding-top: clamp(1.6rem, 4vh, 3rem); } header { display: grid; gap: 0.5rem; justify-items: start; }
   .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; margin: 2rem 0 2.4rem; }
-  .steps button { width: 100%; min-height: 3rem; padding: 0; border: 0; border-top: 1px solid var(--filo-fuerte); background: none; text-align: left; color: var(--t3); cursor: pointer; font-size: 0.88rem; } .steps button:disabled { cursor: default; }
-  .steps button[aria-current] { border-top-color: var(--metal); color: var(--luz); box-shadow: 0 -1px 0 var(--metal); }
+  .steps button { width: 100%; min-height: 3rem; padding: 0; border: 0; border-top: 1px solid var(--edge-strong); background: none; text-align: left; color: var(--t3); cursor: pointer; font-size: 0.88rem; } .steps button:disabled { cursor: default; }
+  .steps button[aria-current] { border-top-color: var(--metal); color: var(--light); box-shadow: 0 -1px 0 var(--metal); }
   .body { min-height: 22rem; outline: none; } h2 { font-size: 1.7rem; margin-bottom: 1.3rem; font-weight: 300; }
   .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.9rem; margin-bottom: 1.6rem; } .small { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
-  .op { display: grid; gap: 0.25rem; padding: 1.1rem 1.2rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); corner-shape: bevel; background: var(--fondo-1); text-align: left; cursor: pointer; font-size: 0.9rem; } .op b { font: 400 1.1rem var(--titulos); } .op:hover { border-color: var(--hondo); } .op[aria-pressed='true'] { border-color: var(--metal); background: #15130e; }
+  .op { display: grid; gap: 0.25rem; padding: 1.1rem 1.2rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); corner-shape: bevel; background: var(--bg-1); text-align: left; cursor: pointer; font-size: 0.9rem; } .op b { font: 400 1.1rem var(--headings); } .op:hover { border-color: var(--deep); } .op[aria-pressed='true'] { border-color: var(--metal); background: #15130e; }
   .mac { max-width: 24rem; } .fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem 1.6rem; margin-bottom: 1.4rem; } .width { grid-column: 1 / -1; } .icons { gap: 0.4rem; }
-  .checks div { display: grid; grid-template-columns: 11rem 1fr; padding: 0.8rem 0; border-bottom: 1px solid var(--filo); } dt { color: var(--t2); } dd { margin: 0; }
-  .footer { display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1.4rem; border-top: 1px solid var(--filo); }
+  .checks div { display: grid; grid-template-columns: 11rem 1fr; padding: 0.8rem 0; border-bottom: 1px solid var(--edge); } dt { color: var(--t2); } dd { margin: 0; }
+  .footer { display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1.4rem; border-top: 1px solid var(--edge); }
   @media (max-width: 620px) { .steps { grid-template-columns: repeat(5, 1fr); } .steps button { font-size: 0; min-height: 1.5rem; } .steps button[aria-current] { font-size: 0.85rem; white-space: nowrap; } .fields { grid-template-columns: minmax(0, 1fr); } .checks div { grid-template-columns: 7rem 1fr; } }
 </style>

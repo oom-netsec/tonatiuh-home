@@ -1,4 +1,4 @@
-// Las acciones del switch (contrato/acciones.yaml): qué dicen y cómo se piden.
+// The switch actions (contract/actions.yaml): what they say and how they are requested.
 import { tr } from '#lib/language/language.svelte';
 import { api, Failure, request, type E } from '#lib/api/client';
 import { ui } from '#lib/state/ui.svelte';
@@ -22,11 +22,11 @@ export const TEXT: Record<Name, { name: string; what: string; danger?: boolean }
   save: { get name() { return ACTION.save; }, get what() { return tr('network.savesRunningConfigurationNext'); } },
 };
 
-/** Los dos menús, siempre completos y en este orden. */
+/** The two menus, always complete and in this order. */
 export const QUICK: readonly Name[] = ['on', 'off', 'bounce', 'poe_restart'];
 export const CONFIGS: readonly Name[] = ['description', 'vlan', 'poe_on', 'poe_off', 'cable_test'];
 
-/** Por qué esa acción no se puede ahora en ese puerto; nulo si se puede. Lo dice el núcleo. */
+/** Why that action can't be done now on that port; null if it can. The core says so. */
 export function whyNot(a: Name, d: E['AvailableAction'] | undefined, noList?: string): string | null {
   if (progress.reason) return progress.reason;
   if (!d) return noList ?? tr('network.isntKnownYetWhat');
@@ -34,17 +34,17 @@ export function whyNot(a: Name, d: E['AvailableAction'] | undefined, noList?: st
   if (d.actions.includes(a)) return null;
   return d.notApplicable?.find((x) => x.action === a)?.reason ?? tr('network.switchDoesntAllowRight');
 }
-/** Se puede pedir, pero no se sabe si el switch la deja. */
+/** Can be requested, but whether the switch allows it is unknown. */
 export const uncertain = (a: Name, d: E['AvailableAction'] | undefined) => d?.limited?.find((x) => x.action === a && x.state === 'unchecked')?.reason;
 
-/** Lo cambiado se ve hasta que el recolector vuelve a leerlo (descripción y VLAN, cada minuto) y eso no trae evento propio: se refresca con cada lectura. */
+/** A change shows only once the collector reads it again (description and VLAN, every minute) and that has no event of its own: it refreshes with each reading. */
 function onDay() {
   refresh('switch');
   const not = live.al('traffic', () => refresh('switch'));
   setTimeout(not, 75_000);
 }
 
-/** El 409 dice con qué; si no lo dice, queda solo su mensaje. */
+/** The 409 says with what; if not, only its message remains. */
 function busy(f: Failure) {
   const d = f.detail;
   if (f.code !== 'busy' || typeof d?.id !== 'string' || typeof d.action !== 'string' || !(d.action in ACTION)) return;
@@ -52,12 +52,12 @@ function busy(f: Failure) {
   progress.arrives({ id: d.id, action: d.action as Name, port: typeof d.port === 'string' ? d.port : null, phase: 'in_progress', before: null, after: null, detail: '', start, end: null, durationS: typeof d.remainingS === 'number' ? Math.max(1, Math.round(carries + d.remainingS)) : undefined });
 }
 
-/** `clave`: el switch, si no es el principal. */
+/** `key`: the switch, if it is not the main one. */
 export function requestAction(action: Name, port: E['Port'] | null, sw: E['Switch'], available?: E['AvailableAction'], key?: string) {
   const t = TEXT[action], who = port?.port ?? null;
   ui.pin = {
     title: port ? `${t.name}: ${port.port}${port.description ? `, ${port.description}` : ''}` : t.name,
-    block: () => progress.reason, text: [t.what, uncertain(action, available)].filter(Boolean).join(' '), button: t.name, danger: t.danger, warning: available?.warning, // el ejecutor pide confirmar cualquier acción de un puerto con aviso
+    block: () => progress.reason, text: [t.what, uncertain(action, available)].filter(Boolean).join(' '), button: t.name, danger: t.danger, warning: available?.warning, // the executor requires confirming any action on a port with a warning
     field: action === 'description' ? { label: tr('network.description'), value: port?.description ?? '', type: 'text', max: 64, pattern: /^[\x20-\x7e]{0,64}$/, help: tr('network.up64CharactersNo') }
       : action === 'vlan' ? { label: 'VLAN', value: String(port?.vlan ?? sw.vlans[0] ?? ''), type: 'list', options: sw.vlans.map(String) } : undefined,
     run: async (pin, confirmed, value) => {
@@ -66,7 +66,7 @@ export function requestAction(action: Name, port: E['Port'] | null, sw: E['Switc
         a = await progress.send(who ? tr('common.inAction', { action: t.name, port: who }) : t.name, request(api.POST('/actions', { params: { header: { 'X-Pin': pin } }, body: { action, port: port?.port ?? null, value: action === 'description' || action === 'vlan' ? value : null, confirmed, ...fromSw(key) } })), true);
       } catch (f) { if (f instanceof Failure) busy(f); throw f; }
       progress.onEnd(a.id, (x) => {
-        if (x.phase === 'done' && action === 'cable_test') ui.result = { title: tr('network.cableTest', { port: who }), lines: cableLines(result(x), (x as { texts?: Parameters<typeof cableLines>[1] }).texts) }; // da más que leer que la franja: se queda hasta cerrarla
+        if (x.phase === 'done' && action === 'cable_test') ui.result = { title: tr('network.cableTest', { port: who }), lines: cableLines(result(x), (x as { texts?: Parameters<typeof cableLines>[1] }).texts) }; // more to read than the strip holds: it stays until closed
         onDay();
       });
       progress.arrives(a);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // El mes, con lo que ya hay. En pantalla y en papel es la misma hoja; no se manda a nadie.
+  // The month, with what's already there. On screen and on paper it's the same sheet; it's not sent to anyone.
   import { tr } from '#lib/language/language.svelte';
   import { page } from '$app/state';
   import { api, request, type E } from '#lib/api/client';

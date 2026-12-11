@@ -1,4 +1,4 @@
-// El idioma activo y sus textos (ADR 0011). Cada idioma se baja en dos partes: la base, antes de pintar, y el resto, al entrar a otra sección.
+// The active language and its texts (ADR 0011). Each language is downloaded in two parts: the base, before painting, and the rest, on entering another section.
 import '#lib/storage-moves'; // before reading the saved language
 import type { Data, Message, Section } from './types';
 import type base from './es/base';
@@ -30,22 +30,22 @@ export class Languages {
 
   async #download(i: Language, parts: Iterable<'base' | 'rest'>) { return Object.assign({}, ...(await Promise.all([...parts].map(async (p) => (await this.parts[i][p]()).default)))) as Record<string, Section>; }
 
-  /** Se espera antes de pintar lo que la usa (los `load` de cada sección). */
+  /** Awaited before painting what uses it (each section's `load`). */
   async fetch(part: 'base' | 'rest'): Promise<void> {
     if (this.#parts.has(part)) return;
     const i = this.current, more = await this.#download(i, [part]);
-    if (i !== this.current) return this.fetch(part); // cambió mientras bajaba
+    if (i !== this.current) return this.fetch(part); // changed while downloading
     this.#parts.add(part);
     this.#texts = { ...this.#texts, ...more };
   }
 
   #turn = 0;
-  /** Otro idioma: se baja lo que ya se tenía y se cambia todo de una vez. Manda lo último que se pidió; dice si fue esta. */
+  /** Another language: downloads what was already loaded and switches everything at once. The last request wins; says whether it was this one. */
   async change(i: Language): Promise<boolean> {
     const mine = ++this.#turn;
     if (i !== this.current) {
       let texts: Record<string, Section>, parts: number;
-      do { // si otra parte acabó de llegar mientras tanto, también hace falta en el nuevo
+      do { // if another part arrived meanwhile, the new language needs it too
         parts = this.#parts.size;
         texts = await this.#download(i, this.#parts);
         if (mine !== this.#turn) return false;
@@ -53,21 +53,21 @@ export class Languages {
       this.#texts = texts;
       this.current = i;
     }
-    try { localStorage.setItem(KEY, i); } catch { /* vale por esta carga */ }
+    try { localStorage.setItem(KEY, i); } catch { /* lasts for this page load */ }
     return true;
   }
 
-  /** Para pruebas: sin bajar nada. */
+  /** For tests: downloads nothing. */
   set(i: Language, texts: Record<string, Section>) { this.#texts = texts; this.current = i; this.#parts = new Set(['base', 'rest']); }
 
   message(k: string): Message | undefined { const p = k.indexOf('.'); return this.#texts[k.slice(0, p)]?.[k.slice(p + 1)]; }
 }
 export const language = new Languages();
 
-/** Lo que escribió alguien de derecha a izquierda (o con marcas de dirección) no voltea la frase que lo rodea. */
+/** Text someone wrote right-to-left (or with direction marks) does not flip the sentence around it. */
 export const isolate = (s: string) => (/[\u0590-\u08ff\ufb1d-\ufefc\u202a-\u202e\u2066-\u2069]/.test(s) ? `\u2068${s.replace(/[\u202a-\u202e\u2066-\u2069]/g, '')}\u2069` : s);
 
-/** El texto de una clave en el idioma activo. Los datos llegan con su formato; solo `n` de un plural se escribe como número del idioma. */
+/** A key's text in the active language. Values arrive already formatted; only a plural's `n` is written as a number in the language. */
 export function tr<K extends Key>(k: K, ...[d]: Data<MessageOf<K>>): string {
   const m = language.message(k), data = (d ?? {}) as Record<string, string | number | null | undefined>;
   if (m === undefined) return k;

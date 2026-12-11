@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Los paneles y escenas de la cuenta: verlos, acomodarlos y guardarlos.
+  // The account's panels and scenes: view, arrange and save them.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
@@ -25,7 +25,7 @@
   interface Draft { name: string; pieces: Piece[]; scene: E['Scene'] | null }
   const r = usePanels(), turns = new Turns(4);
   const id = $derived(page.url.searchParams.get('id')), panel = $derived(r.data?.panels.find((p) => p.id === id) ?? null);
-  // Sin panel pedido, el primero.
+  // No panel requested: the first one.
   $effect(() => { const x = r.data?.panels; if (x?.length && !id) void goto(panelPath(x[0]!.id), { replaceState: true }); });
 
   let b = $state.raw<Draft | null>(null), history = $state.raw<Draft[]>([]), base = $state.raw<Panel | null>(null), saving = $state(false), error = $state('');
@@ -40,9 +40,9 @@
   const loose = () => { b = null; base = null; history = []; error = ''; };
   const leave = () => { if (!changed) return loose(); ui.confirms = { title: tr('panels.unsavedChanges'), text: tr('panels.leaveNowTheyRe'), button: tr('panels.discard'), danger: true, run: () => loose() }; };
   beforeNavigate((n) => { if (!changed || !n.to || n.willUnload) return; const a = n.to.url; n.cancel(); ui.confirms = { title: tr('panels.unsavedChanges'), text: tr('panels.leaveNowTheyRe'), button: tr('panels.discard'), danger: true, run: () => { loose(); void goto(a); } }; });
-  // Otro panel: se empieza de nuevo.
+  // Another panel: start over.
   $effect(() => { void id; untrack(() => { if (base && base.id !== id) loose(); }); });
-  // Lo guardó otra pantalla mientras se acomoda aquí.
+  // Another screen saved it while it's being arranged here.
   const otherSaved = $derived(!!b && !!base && !!panel && panel.revision !== base.revision);
 
   async function saves(revision = base?.revision) {
@@ -59,7 +59,7 @@
       else error = f instanceof Failure ? f.message : tr('common.somethingWentWrong');
     } finally { saving = false; }
   }
-  /** Qué hizo la otra pantalla, para decidir. */
+  /** What the other screen did, to decide. */
   const own = (c: Panel) => { const a = new Map((base?.pieces ?? []).map((p) => [p.id, JSON.stringify(p)])), n = new Set(c.pieces.map((p) => p.id)); return { more: c.pieces.filter((p) => !a.has(p.id)), less: (base?.pieces ?? []).filter((p) => !n.has(p.id)), other: c.pieces.filter((p) => a.has(p.id) && a.get(p.id) !== JSON.stringify(p)) }; };
   const names = (l: Piece[]) => l.map(pieceName).join(', ');
 
@@ -78,7 +78,7 @@
     { id: 'order', name: tr('panels.orderWhichOpensFirst'), run: () => (opens = 'order') },
     { id: 'delete', name: tr('panels.delete'), danger: true, run: () => deletes(panel!) },
   ] : []);
-  // La escena vale mientras el panel está abierto.
+  // The scene holds while the panel is open.
   $effect(() => { const e = seen?.scene ?? null; untrack(() => { if (e) scene.set(e); else scene.remove(); }); return () => scene.remove(); });
   const TEXTS = { move: (n: string) => tr('panels.move', { name: n }), measure: (n: string) => tr('panels.measure', { name: n }), how: tr('panels.arrowsMoveShiftResize'), says: (n: string, location: number, count: number, width: number, height: number) => tr('panels.positionWidthHeight', { name: n, location, from: count, width, height }), removed: (n: string) => tr('panels.removed', { name: n }) };
 </script>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lo que contestó a WS-Discovery en la LAN. Solo propone: nada entra al inventario hasta darla de alta.
+  // What answered WS-Discovery on the LAN. It only suggests: nothing enters the inventory until it is added.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import { use } from '#lib/state/resource.svelte';
@@ -31,9 +31,9 @@
 </section>
 
 <style>
-  .network { margin: 0 0 1.8rem; } .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; } h3 { font: 400 1.2rem var(--titulos); margin: 0; }
+  .network { margin: 0 0 1.8rem; } .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; } h3 { font: 400 1.2rem var(--headings); margin: 0; }
   p[role='status']:empty { display: none; }
   ul { list-style: none; margin: 0.8rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
-  li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.7rem 0.9rem; border: 1px solid var(--filo); border-radius: var(--corte); }
+  li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.7rem 0.9rem; border: 1px solid var(--edge); border-radius: var(--cut); }
   li div { display: grid; gap: 0.15rem; min-width: 0; } li span { overflow-wrap: anywhere; }
 </style>

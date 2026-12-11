@@ -111,3 +111,26 @@ test('descubrir no configurado (503): se dice en lugar de la lista, y el alta si
   await expect(page.getByRole('region', { name: 'Cámaras en la red' })).toContainText('Descubrir cámaras no está configurado en esta instalación');
   await expect(page.getByRole('button', { name: 'Seguir sin MAC' })).toBeEnabled();
 });
+
+test('Tapo y Dahua también se prueban antes de dar de alta: el mismo stream que tendrán, Dahua con su primer canal (audit 0.4 D4)', async ({ page, home }) => {
+  await home.sim({ silence: true });
+  const bodies = hears(page);
+  await login(page, home);
+  await go(page, home, '/devices/new?video=dahua&model=Dahua');
+  await page.getByRole('button', { name: 'Quién es' }).click();
+  await page.getByLabel('Canales').fill('3-4, 6');
+  const test = page.getByRole('group', { name: 'Probar antes de dar de alta' });
+  await test.getByLabel('IP de la cámara').fill('192.0.2.41');
+  await test.getByLabel('Usuario').fill('visor');
+  await test.getByLabel('Contraseña').fill('secreta-2');
+  await test.getByRole('button', { name: 'Probar' }).click();
+  await expect(test.getByRole('status')).toContainText('Hay video');
+  await expect(test.getByRole('radiogroup')).toHaveCount(0); // profiles are ONVIF's
+  expect(bodies.filter((c) => c.a === '/cameras/test').at(-1)).toMatchObject({ ip: '192.0.2.41', type: 'dahua', channel: 3, port: null, path: null, profile: null, user: 'visor' });
+  await page.locator('select:has(option[value="tapo"])').selectOption('tapo');
+  await test.getByLabel('Usuario').fill('cuenta-tapo');
+  await test.getByLabel('Contraseña').fill('secreta-3');
+  await test.getByRole('button', { name: 'Probar' }).click();
+  await expect(test.getByRole('status')).toContainText('Hay video');
+  expect(bodies.filter((c) => c.a === '/cameras/test').at(-1)).toMatchObject({ ip: '192.0.2.41', type: 'tapo', channel: null, user: 'cuenta-tapo' });
+});

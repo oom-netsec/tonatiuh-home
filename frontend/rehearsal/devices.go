@@ -1,6 +1,6 @@
-// equipos: los aparatos de mentira del ensayo con los servicios de verdad. SNMPv3, RESTCONF, MQTT, IPP, GitHub, UPnP, go2rtc, TFTP y la nube de Bambu.
-// No vive en backend/: se compila con -overlay (real.sh) para poder usar sus equipos simulados sin tocarlo. Solo dentro de la red aislada de real.sh.
-// Mandos en 127.0.0.1:9100: POST /bambu (parcial), /luz/{si,niega,muda}, /identidad/{buena,mala}, /portada/{N}, /puerto/{n}/{1,2}.
+// devices: the rehearsal's fake devices for the real services. SNMPv3, RESTCONF, MQTT, IPP, GitHub, UPnP, go2rtc, TFTP and the Bambu cloud.
+// It does not live in backend/: it is built with -overlay (real.sh) to use backend's simulated devices without touching it. Only inside real.sh's isolated network.
+// Controls on 127.0.0.1:9100: POST /bambu (partial), /light/{on,deny,mute}, /identity/{good,bad}, /cover/{N}, /cut/{on,off}, /line, /event/{what}, /port/{n}/{1,2}.
 package main
 
 import (
@@ -32,78 +32,78 @@ import (
 	"sync"
 	"time"
 
-	"tonatiuh/backend/internal/mqtt/brokerfalso"
-	"tonatiuh/backend/internal/snmp/agentefalso"
+	"tonatiuh/backend/internal/mqtt/fakebroker"
+	"tonatiuh/backend/internal/snmp/fakeagent"
 )
 
-const serie = "ENSAYO0000001"
+const serial = "ENSAYO0000001"
 
-func no(err error) {
+func must(err error) {
 	if err != nil {
 		log.Fatal(err)
 	}
 }
 
-func escucha(dir string) net.Listener {
+func listen(dir string) net.Listener {
 	l, err := net.Listen("tcp", dir)
-	no(err)
+	must(err)
 	return l
 }
 
-func servir(dir string, f http.HandlerFunc) { l := escucha(dir); go func() { no(http.Serve(l, f)) }() }
+func serve(dir string, f http.HandlerFunc) { l := listen(dir); go func() { must(http.Serve(l, f)) }() }
 
-// certificado propio: de él salen el del EWC (por huella) y los de la nube (por la CA que se le da a los dos servicios).
-func certificado(nombres ...string) (tls.Certificate, []byte) {
+// self-signed certificate: the EWC's comes from it (pinned by fingerprint) and so do the cloud's (via the CA given to both services).
+func certificate(names ...string) (tls.Certificate, []byte) {
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	no(err)
-	p := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: "ensayo"}, DNSNames: nombres, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+	must(err)
+	p := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: "ensayo"}, DNSNames: names, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
 	d, err := x509.CreateCertificate(rand.Reader, p, p, &k.PublicKey, k)
-	no(err)
+	must(err)
 	return tls.Certificate{Certificate: [][]byte{d}, PrivateKey: k}, d
 }
 
 func mac(n int) string { return fmt.Sprintf("00:00:5e:00:53:%02x", n) }
 
-// control: lo que una prueba le cambia al switch.
+// control: what a test changes on the switch.
 var control struct {
-	mu      sync.Mutex
-	corta   bool
-	renglon string
+	mu   sync.Mutex
+	cut  bool
+	line string
 }
 
-// tftp hace de switch que manda su configuración.
-func tftp(servidor, archivo string, datos []byte) {
+// tftp plays the switch sending its configuration.
+func tftp(server, file string, data []byte) {
 	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
-	a := &net.UDPAddr{IP: net.ParseIP(servidor), Port: 69}
-	_, _ = c.WriteToUDP(append([]byte{0, 2}, archivo+"\x00octet\x00"...), a)
+	a := &net.UDPAddr{IP: net.ParseIP(server), Port: 69}
+	_, _ = c.WriteToUDP(append([]byte{0, 2}, file+"\x00octet\x00"...), a)
 	b := make([]byte, 600)
 	for n := 0; ; n++ {
-		k, de, err := c.ReadFromUDP(b)
-		if err != nil || k < 4 || b[1] != 4 || n*512 > len(datos) {
+		k, from, err := c.ReadFromUDP(b)
+		if err != nil || k < 4 || b[1] != 4 || n*512 > len(data) {
 			return
 		}
-		parte := datos[n*512 : min(len(datos), (n+1)*512)]
-		_, _ = c.WriteToUDP(append(binary.BigEndian.AppendUint16([]byte{0, 3}, uint16(n+1)), parte...), de)
+		part := data[n*512 : min(len(data), (n+1)*512)]
+		_, _ = c.WriteToUDP(append(binary.BigEndian.AppendUint16([]byte{0, 3}, uint16(n+1)), part...), from)
 	}
 }
 
-func elSwitch() *agentefalso.Agente {
+func fakeSwitch() *fakeagent.Agent {
 	v := map[string]any{".1.3.6.1.2.1.1.3.0": int64(8640000), ".1.3.6.1.4.1.9.9.46.1.3.1.1.2.1.1": 1, ".1.3.6.1.4.1.9.9.46.1.3.1.1.2.1.10": 1, ".1.3.6.1.4.1.9.9.109.1.1.1.1.8.1": 20, ".1.3.6.1.4.1.9.9.13.1.3.1.3.1004": 50,
 		".1.3.6.1.2.1.105.1.3.1.1.2.1": 240, ".1.3.6.1.2.1.105.1.3.1.1.4.1": 31, ".1.3.6.1.2.1.17.2.4.0": int64(4)}
 	for n := 1; n <= 16; n++ {
-		i, arriba := fmt.Sprint(10100+n), 1
+		i, up := fmt.Sprint(10100+n), 1
 		if n == 14 {
-			arriba = 2
+			up = 2
 		}
 		v[".1.3.6.1.2.1.31.1.1.1.1."+i] = fmt.Sprintf("Gi0/%d", n)
 		v[".1.3.6.1.2.1.31.1.1.1.18."+i] = []string{"puerto ejemplo", ""}[n%2]
-		v[".1.3.6.1.2.1.2.2.1.7."+i], v[".1.3.6.1.2.1.2.2.1.8."+i] = 1, arriba
+		v[".1.3.6.1.2.1.2.2.1.7."+i], v[".1.3.6.1.2.1.2.2.1.8."+i] = 1, up
 		v[".1.3.6.1.2.1.31.1.1.1.15."+i], v[".1.3.6.1.2.1.10.7.2.1.19."+i] = 1000, 3
 		for _, o := range []string{"31.1.1.1.6", "31.1.1.1.10", "2.2.1.14", "2.2.1.19", "2.2.1.9"} {
 			v[".1.3.6.1.2.1."+o+"."+i] = int64(1000)
@@ -116,7 +116,7 @@ func elSwitch() *agentefalso.Agente {
 		v[fmt.Sprintf(".1.3.6.1.2.1.17.1.4.1.2.%d", n)] = 10100 + n
 		v[".1.3.6.1.4.1.9.9.68.1.2.2.1.2."+i] = 1
 	}
-	for m, p := range map[int]int{1: 1, 4: 4, 0x10: 8, 0x71: 5, 0x50: 9, 0x51: 10, 0x99: 11, 0x52: 12, 0x53: 13, 0x54: 13, 0x55: 13} { // MAC → puerto
+	for m, p := range map[int]int{1: 1, 4: 4, 0x10: 8, 0x71: 5, 0x50: 9, 0x51: 10, 0x99: 11, 0x52: 12, 0x53: 13, 0x54: 13, 0x55: 13} { // MAC → port
 		v[fmt.Sprintf(".1.3.6.1.2.1.17.4.3.1.2.0.0.94.0.83.%d", m)], v[fmt.Sprintf(".1.3.6.1.2.1.17.4.3.1.3.0.0.94.0.83.%d", m)] = p, 3
 		ip := m // 00:00:5e:00:53:71 ↔ 192.0.2.71
 		if x, err := strconv.Atoi(fmt.Sprintf("%x", m)); err == nil {
@@ -124,48 +124,48 @@ func elSwitch() *agentefalso.Agente {
 		}
 		v[fmt.Sprintf(".1.3.6.1.2.1.4.22.1.2.1.192.0.2.%d", ip)] = string([]byte{0, 0, 0x5e, 0, 0x53, byte(m)})
 	}
-	a, _, err := agentefalso.Abrir(v)
-	no(err)
-	vuelta := 0
-	a.Reaccionar(func(v map[string]any, e agentefalso.Escritura) (bool, error) {
+	a, _, err := fakeagent.Open(v)
+	must(err)
+	round := 0
+	a.React(func(v map[string]any, e fakeagent.Write) (bool, error) {
 		control.mu.Lock()
-		corta, renglon := control.corta, control.renglon
+		cut, line := control.cut, control.line
 		control.mu.Unlock()
-		if p, hay := strings.CutPrefix(e.OID, ".1.3.6.1.2.1.105.1.1.1.3.1."); hay && corta { // al quitarle la energía se cae; al regresarla, vuelve
-			v[".1.3.6.1.2.1.2.2.1.8.1010"+p] = e.Valor
+		if p, ok := strings.CutPrefix(e.OID, ".1.3.6.1.2.1.105.1.1.1.3.1."); ok && cut { // cutting its power takes it down; restoring it brings it back
+			v[".1.3.6.1.2.1.2.2.1.8.1010"+p] = e.Value
 		}
-		if p, hay := strings.CutPrefix(e.OID, ".1.3.6.1.2.1.2.2.1.7."); hay {
-			v[".1.3.6.1.2.1.2.2.1.8."+p] = e.Valor
+		if p, ok := strings.CutPrefix(e.OID, ".1.3.6.1.2.1.2.2.1.7."); ok {
+			v[".1.3.6.1.2.1.2.2.1.8."+p] = e.Value
 		}
-		if i, hay := strings.CutPrefix(e.OID, ".1.3.6.1.4.1.9.9.390.1.2.1.1.1."); hay && e.Valor == 1 { // prueba de cable: el tercer par, abierto
+		if i, ok := strings.CutPrefix(e.OID, ".1.3.6.1.4.1.9.9.390.1.2.1.1.1."); ok && e.Value == 1 { // cable test: the third pair, open
 			v[".1.3.6.1.4.1.9.9.390.1.2.1.1.2."+i], v[".1.3.6.1.4.1.9.9.390.1.2.1.1.4."+i] = 1, 1
 			for p := 1; p <= 4; p++ {
-				estado := 2
+				status := 2
 				if p == 3 {
-					estado = 5
+					status = 5
 				}
-				for c, x := range map[int]int{3: 12, 5: 7, 7: 2, 8: estado} {
+				for c, x := range map[int]int{3: 12, 5: 7, 7: 2, 8: status} {
 					v[fmt.Sprintf(".1.3.6.1.4.1.9.9.390.1.2.2.1.%d.%s.%d", c, i, p)] = x
 				}
 			}
 		}
-		const copia = ".1.3.6.1.4.1.9.9.96.1.1.1.1."
-		if f, hay := strings.CutPrefix(e.OID, copia+"14."); hay && e.Valor == 4 {
-			v[copia+"10."+f] = 3
-			if s, es := v[copia+"5."+f].(agentefalso.IP); es {
-				vuelta++
-				archivo, _ := v[copia+"6."+f].(string)
-				go tftp(string(s), archivo, fmt.Appendf(nil, "! ensayo\nversion 15.2\nhostname SWITCH-ENSAYO\n!\ninterface GigabitEthernet0/9\n description vuelta %d\n%s!\ninterface GigabitEthernet0/4\n description puerto ejemplo\n!\nend\n", vuelta, renglon))
+		const copyTable = ".1.3.6.1.4.1.9.9.96.1.1.1.1."
+		if f, ok := strings.CutPrefix(e.OID, copyTable+"14."); ok && e.Value == 4 {
+			v[copyTable+"10."+f] = 3
+			if s, isIP := v[copyTable+"5."+f].(fakeagent.IP); isIP {
+				round++
+				file, _ := v[copyTable+"6."+f].(string)
+				go tftp(string(s), file, fmt.Appendf(nil, "! ensayo\nversion 15.2\nhostname SWITCH-ENSAYO\n!\ninterface GigabitEthernet0/9\n description vuelta %d\n%s!\ninterface GigabitEthernet0/4\n description puerto ejemplo\n!\nend\n", round, line))
 			}
 		}
 		return false, nil
 	})
-	go func() { // tráfico
+	go func() { // traffic
 		for i := int64(1); ; i++ {
 			time.Sleep(2 * time.Second)
 			for n := 1; n <= 13; n++ {
-				a.Poner(fmt.Sprintf(".1.3.6.1.2.1.31.1.1.1.6.%d", 10100+n), 1000+i*int64(n)*250000)
-				a.Poner(fmt.Sprintf(".1.3.6.1.2.1.31.1.1.1.10.%d", 10100+n), 1000+i*int64(n)*80000)
+				a.Set(fmt.Sprintf(".1.3.6.1.2.1.31.1.1.1.6.%d", 10100+n), 1000+i*int64(n)*250000)
+				a.Set(fmt.Sprintf(".1.3.6.1.2.1.31.1.1.1.10.%d", 10100+n), 1000+i*int64(n)*80000)
 			}
 		}
 	}()
@@ -173,10 +173,10 @@ func elSwitch() *agentefalso.Agente {
 }
 
 func ewc() string {
-	c, d := certificado("ewc.invalid")
-	l := tls.NewListener(escucha("192.0.2.3:443"), &tls.Config{Certificates: []tls.Certificate{c}})
+	c, d := certificate("ewc.invalid")
+	l := tls.NewListener(listen("192.0.2.3:443"), &tls.Config{Certificates: []tls.Certificate{c}})
 	go func() {
-		no(http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		must(http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if _, p, _ := r.BasicAuth(); p != "secreto-ewc-ensayo" {
 				w.WriteHeader(401)
 				return
@@ -205,31 +205,31 @@ func ewc() string {
 
 func ipp(w http.ResponseWriter, _ *http.Request) {
 	b := []byte{1, 1, 0, 0, 0, 0, 0, 1, 4}
-	at := func(tipo byte, nombre string, v []byte) {
-		b = append(binary.BigEndian.AppendUint16(append(b, tipo), uint16(len(nombre))), nombre...)
+	at := func(tag byte, name string, v []byte) {
+		b = append(binary.BigEndian.AppendUint16(append(b, tag), uint16(len(name))), name...)
 		b = append(binary.BigEndian.AppendUint16(b, uint16(len(v))), v...)
 	}
 	at(0x23, "printer-state", []byte{0, 0, 0, 3})
 	for i, c := range []string{"#00FFFF", "#FF00FF", "#FFFF00", "#000000"} {
 		at(0x42, []string{"marker-colors", "", "", ""}[i], []byte(c))
 	}
-	for i, n := range []int32{80, 9, -2, 55} { // -2: no sabe
+	for i, n := range []int32{80, 9, -2, 55} { // -2: unknown
 		at(0x21, []string{"marker-levels", "", "", ""}[i], binary.BigEndian.AppendUint32(nil, uint32(n)))
 	}
 	_, _ = w.Write(append(b, 3))
 }
 
-var bytesModem uint32
+var modemBytes uint32
 
 func upnp(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		_, _ = io.WriteString(w, `<root><device><serviceList><service><serviceType>urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1</serviceType><controlURL>/control</controlURL></service></serviceList></device></root>`)
 		return
 	}
-	bytesModem += 9_000_000
+	modemBytes += 9_000_000
 	for _, a := range []string{"Received", "Sent"} {
 		if strings.Contains(r.Header.Get("SOAPAction"), a) {
-			_, _ = fmt.Fprintf(w, `<x><NewTotalBytes%s>%d</NewTotalBytes%s></x>`, a, bytesModem, a)
+			_, _ = fmt.Fprintf(w, `<x><NewTotalBytes%s>%d</NewTotalBytes%s></x>`, a, modemBytes, a)
 		}
 	}
 }
@@ -249,103 +249,103 @@ func github(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func go2rtc(ruta string) {
-	l, err := net.Listen("unix", ruta)
-	no(err)
+func go2rtc(path string) {
+	l, err := net.Listen("unix", path)
+	must(err)
 	var mu sync.Mutex
-	hay := map[string]any{}
+	streams := map[string]any{}
 	go func() {
-		no(http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		must(http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			mu.Lock()
 			defer mu.Unlock()
 			switch r.Method {
 			case "PUT":
-				hay[r.URL.Query().Get("name")] = map[string]any{"producers": []any{}}
+				streams[r.URL.Query().Get("name")] = map[string]any{"producers": []any{}}
 			case "DELETE":
-				delete(hay, r.URL.Query().Get("src"))
+				delete(streams, r.URL.Query().Get("src"))
 			default:
-				_ = json.NewEncoder(w).Encode(hay)
+				_ = json.NewEncoder(w).Encode(streams)
 			}
 		})))
 	}()
 }
 
-// nube de Bambu: MQTT con TLS, la lista de tareas y las imágenes.
-type nube struct {
-	mu      sync.Mutex
-	b       *brokerfalso.Broker
-	estado  map[string]any
-	luz     string
-	portada string // código con que contesta la API
-	oyentes map[net.Conn]bool
+// Bambu cloud: MQTT over TLS, the task list and the images.
+type cloud struct {
+	mu        sync.Mutex
+	b         *fakebroker.Broker
+	status    map[string]any
+	light     string
+	cover     string // status code the API answers with
+	listeners map[net.Conn]bool
 }
 
-func (n *nube) publicar(c net.Conn, v any) {
+func (n *cloud) publish(c net.Conn, v any) {
 	j, _ := json.Marshal(v)
-	brokerfalso.Publicar(c, "device/"+serie+"/report", string(j))
+	fakebroker.Publish(c, "device/"+serial+"/report", string(j))
 }
 
-func (n *nube) todos(v any) {
-	for c := range n.oyentes {
-		n.publicar(c, v)
+func (n *cloud) broadcast(v any) {
+	for c := range n.listeners {
+		n.publish(c, v)
 	}
 }
 
-func (n *nube) encender(carpeta string) {
-	n.oyentes, n.luz, n.portada = map[net.Conn]bool{}, "si", "200"
-	luces := func(m string) []any { return []any{map[string]any{"node": "chamber_light", "mode": m}} }
-	n.estado = map[string]any{"gcode_state": "RUNNING", "subtask_name": "Pieza de ejemplo", "task_id": "111", "mc_percent": 42, "layer_num": 84, "total_layer_num": 200, "mc_remaining_time": 73,
-		"nozzle_temper": 219.6, "nozzle_target_temper": 220, "bed_temper": 54.9, "bed_target_temper": 55, "lights_report": luces("off"), "print_error": 0, "hms": []any{},
+func (n *cloud) start(dir string) {
+	n.listeners, n.light, n.cover = map[net.Conn]bool{}, "on", "200"
+	lights := func(m string) []any { return []any{map[string]any{"node": "chamber_light", "mode": m}} }
+	n.status = map[string]any{"gcode_state": "RUNNING", "subtask_name": "Pieza de ejemplo", "task_id": "111", "mc_percent": 42, "layer_num": 84, "total_layer_num": 200, "mc_remaining_time": 73,
+		"nozzle_temper": 219.6, "nozzle_target_temper": 220, "bed_temper": 54.9, "bed_target_temper": 55, "lights_report": lights("off"), "print_error": 0, "hms": []any{},
 		"ams": map[string]any{"tray_now": "1", "ams": []any{map[string]any{"id": "0", "humidity": "4", "tray": []any{map[string]any{"id": "0", "tray_type": "PLA", "tray_color": "F2F2F2FF"}, map[string]any{"id": "1", "tray_type": "PETG", "tray_color": "1A3C6EFF"}, map[string]any{"id": "2"}}}}}}
-	n.b = &brokerfalso.Broker{
-		AlSuscribir: func(_ *brokerfalso.Broker, c net.Conn, _ string) { n.mu.Lock(); n.oyentes[c] = true; n.mu.Unlock() },
-		AlPublicar: func(c net.Conn, _, datos string) {
+	n.b = &fakebroker.Broker{
+		OnSubscribe: func(_ *fakebroker.Broker, c net.Conn, _ string) { n.mu.Lock(); n.listeners[c] = true; n.mu.Unlock() },
+		OnPublish: func(c net.Conn, _, data string) {
 			n.mu.Lock()
 			defer n.mu.Unlock()
 			var m struct {
 				System struct {
 					N    string `json:"sequence_id"`
-					Modo string `json:"led_mode"`
+					Mode string `json:"led_mode"`
 				} `json:"system"`
 			}
-			_ = json.Unmarshal([]byte(datos), &m)
+			_ = json.Unmarshal([]byte(data), &m)
 			switch {
-			case strings.Contains(datos, "pushall"):
-				n.publicar(c, map[string]any{"print": n.estado})
-			case m.System.Modo == "" || n.luz == "muda":
-			case n.luz == "niega":
-				n.publicar(c, map[string]any{"system": map[string]any{"command": "ledctrl", "sequence_id": m.System.N, "result": "fail"}})
+			case strings.Contains(data, "pushall"):
+				n.publish(c, map[string]any{"print": n.status})
+			case m.System.Mode == "" || n.light == "mute":
+			case n.light == "deny":
+				n.publish(c, map[string]any{"system": map[string]any{"command": "ledctrl", "sequence_id": m.System.N, "result": "fail"}})
 			default:
-				n.estado["lights_report"] = luces(m.System.Modo)
-				n.todos(map[string]any{"print": map[string]any{"lights_report": luces(m.System.Modo)}})
+				n.status["lights_report"] = lights(m.System.Mode)
+				n.broadcast(map[string]any{"print": map[string]any{"lights_report": lights(m.System.Mode)}})
 			}
 		}}
-	c, d := certificado("us.mqtt.bambulab.com", "api.bambulab.com", "public-cdn.bblmw.com")
-	no(os.WriteFile(filepath.Join(carpeta, "ca.pem"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: d}), 0o600))
+	c, d := certificate("us.mqtt.bambulab.com", "api.bambulab.com", "public-cdn.bblmw.com")
+	must(os.WriteFile(filepath.Join(dir, "ca.pem"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: d}), 0o600))
 	t := &tls.Config{Certificates: []tls.Certificate{c}}
-	go n.b.Servir(tls.NewListener(escucha("127.0.0.1:8883"), t))
-	l := tls.NewListener(escucha("127.0.0.1:443"), t)
-	go func() { no(http.Serve(l, http.HandlerFunc(n.web))) }()
+	go n.b.Serve(tls.NewListener(listen("127.0.0.1:8883"), t))
+	l := tls.NewListener(listen("127.0.0.1:443"), t)
+	go func() { must(http.Serve(l, http.HandlerFunc(n.web))) }()
 }
 
-func (n *nube) web(w http.ResponseWriter, r *http.Request) {
+func (n *cloud) web(w http.ResponseWriter, r *http.Request) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if r.Host == "api.bambulab.com" {
-		if k, _ := strconv.Atoi(n.portada); k != 200 {
+		if k, _ := strconv.Atoi(n.cover); k != 200 {
 			w.WriteHeader(k)
 			return
 		}
-		_, _ = fmt.Fprintf(w, `{"hits":[{"id":111,"deviceId":%q,"cover":"https://public-cdn.bblmw.com/111.png"},{"id":222,"deviceId":%q,"cover":"https://public-cdn.bblmw.com/222.png"}]}`, serie, serie)
+		_, _ = fmt.Fprintf(w, `{"hits":[{"id":111,"deviceId":%q,"cover":"https://public-cdn.bblmw.com/111.png"},{"id":222,"deviceId":%q,"cover":"https://public-cdn.bblmw.com/222.png"}]}`, serial, serial)
 		return
 	}
-	lado := 64 // la de 222 mide distinto: así la prueba sabe cuál se ve
+	side := 64 // 222's is a different size: that way the test knows which one is shown
 	if strings.Contains(r.URL.Path, "222") {
-		lado = 96
+		side = 96
 	}
-	m := image.NewRGBA(image.Rect(0, 0, lado, lado))
-	for i := range lado * lado {
-		m.Set(i%lado, i/lado, color.RGBA{uint8(i % lado * 2), 120, 160, 255})
+	m := image.NewRGBA(image.Rect(0, 0, side, side))
+	for i := range side * side {
+		m.Set(i%side, i/side, color.RGBA{uint8(i % side * 2), 120, 160, 255})
 	}
 	var b bytes.Buffer
 	_ = png.Encode(&b, m)
@@ -353,26 +353,26 @@ func (n *nube) web(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	carpeta := os.Args[1]
-	sw, huella := elSwitch(), ewc()
-	n := &nube{}
-	n.encender(carpeta)
-	servir("192.0.2.76:631", ipp)
-	servir("192.0.2.1:80", upnp)
-	servir("127.0.0.1:9101", github)
-	for _, d := range []string{"192.0.2.71:554", "192.0.2.10:554"} { // el puerto de video de las cámaras
-		servir(d, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(404) })
+	dir := os.Args[1]
+	sw, fingerprint := fakeSwitch(), ewc()
+	n := &cloud{}
+	n.start(dir)
+	serve("192.0.2.76:631", ipp)
+	serve("192.0.2.1:80", upnp)
+	serve("127.0.0.1:9101", github)
+	for _, d := range []string{"192.0.2.71:554", "192.0.2.10:554"} { // the cameras' video port
+		serve(d, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(404) })
 	}
-	go2rtc(filepath.Join(carpeta, "go2rtc.sock"))
-	pc := &brokerfalso.Broker{AlSuscribir: func(_ *brokerfalso.Broker, c net.Conn, tema string) {
+	go2rtc(filepath.Join(dir, "go2rtc.sock"))
+	pc := &fakebroker.Broker{OnSubscribe: func(_ *fakebroker.Broker, c net.Conn, topic string) {
 		go func() {
 			for range 600 {
-				brokerfalso.Publicar(c, tema, `{"cpu":7.5,"ram":20,"disco":61,"disco_c":61,"disco_e":12.5,"encendido_h":12.5,"sshd":true}`)
+				fakebroker.Publish(c, topic, `{"cpu":7.5,"ram":20,"disco":61,"disco_c":61,"disco_e":12.5,"encendido_h":12.5,"sshd":true}`)
 				time.Sleep(5 * time.Second)
 			}
 		}()
 	}}
-	go pc.Servir(escucha("127.0.0.1:1883"))
+	go pc.Serve(listen("127.0.0.1:1883"))
 
 	m := http.NewServeMux()
 	m.HandleFunc("POST /bambu", func(w http.ResponseWriter, r *http.Request) {
@@ -384,49 +384,53 @@ func main() {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		for k, x := range p {
-			n.estado[k] = x
+			n.status[k] = x
 		}
-		n.todos(map[string]any{"print": p})
+		n.broadcast(map[string]any{"print": p})
 	})
-	m.HandleFunc("POST /evento/{que}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /event/{what}", func(_ http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		defer n.mu.Unlock()
-		n.todos(map[string]any{"event": map[string]any{"event": "client." + r.PathValue("que")}})
+		n.broadcast(map[string]any{"event": map[string]any{"event": "client." + r.PathValue("what")}})
 	})
-	m.HandleFunc("POST /luz/{modo}", func(_ http.ResponseWriter, r *http.Request) { n.mu.Lock(); n.luz = r.PathValue("modo"); n.mu.Unlock() })
-	m.HandleFunc("POST /portada/{codigo}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /light/{mode}", func(_ http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
-		n.portada = r.PathValue("codigo")
+		n.light = r.PathValue("mode")
 		n.mu.Unlock()
 	})
-	m.HandleFunc("POST /identidad/{cual}", func(_ http.ResponseWriter, r *http.Request) {
-		n.b.Ver(func() { n.b.Codigo = map[string]byte{"mala": 5}[r.PathValue("cual")] })
+	m.HandleFunc("POST /cover/{code}", func(_ http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
-		for c := range n.oyentes { // y se corta: al volver, la nube contesta lo nuevo
+		n.cover = r.PathValue("code")
+		n.mu.Unlock()
+	})
+	m.HandleFunc("POST /identity/{which}", func(_ http.ResponseWriter, r *http.Request) {
+		n.b.View(func() { n.b.Code = map[string]byte{"bad": 5}[r.PathValue("which")] })
+		n.mu.Lock()
+		for c := range n.listeners { // and cut them off: on reconnect, the cloud answers with the new identity
 			_ = c.Close()
-			delete(n.oyentes, c)
+			delete(n.listeners, c)
 		}
 		n.mu.Unlock()
 	})
-	m.HandleFunc("POST /corta/{si}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /cut/{on}", func(_ http.ResponseWriter, r *http.Request) {
 		control.mu.Lock()
-		control.corta = r.PathValue("si") == "si"
+		control.cut = r.PathValue("on") == "on"
 		control.mu.Unlock()
 	})
-	m.HandleFunc("POST /renglon", func(_ http.ResponseWriter, r *http.Request) { // uno más en Gi0/9
+	m.HandleFunc("POST /line", func(_ http.ResponseWriter, r *http.Request) { // one more line under Gi0/9
 		b, _ := io.ReadAll(r.Body)
 		control.mu.Lock()
-		control.renglon = string(b)
+		control.line = string(b)
 		control.mu.Unlock()
 	})
-	m.HandleFunc("POST /puerto/{n}/{estado}", func(_ http.ResponseWriter, r *http.Request) {
-		e, _ := strconv.Atoi(r.PathValue("estado"))
-		sw.Poner(".1.3.6.1.2.1.2.2.1.8.101"+fmt.Sprintf("%02s", r.PathValue("n")), e)
+	m.HandleFunc("POST /port/{n}/{state}", func(_ http.ResponseWriter, r *http.Request) {
+		e, _ := strconv.Atoi(r.PathValue("state"))
+		sw.Set(".1.3.6.1.2.1.2.2.1.8.101"+fmt.Sprintf("%02s", r.PathValue("n")), e)
 	})
-	l := escucha("127.0.0.1:9100")
-	// listo: aquí está lo que hace falta para configurar los servicios
-	j, _ := json.Marshal(map[string]any{"switch": sw.Puerto, "huella": huella, "serie": serie, "auth": agentefalso.Auth, "priv": agentefalso.Priv, "mac": mac(0x99)})
-	no(os.WriteFile(filepath.Join(carpeta, "equipos.nuevo"), j, 0o600))
-	no(os.Rename(filepath.Join(carpeta, "equipos.nuevo"), filepath.Join(carpeta, "equipos.json")))
-	no(http.Serve(l, m))
+	l := listen("127.0.0.1:9100")
+	// ready: here is what is needed to configure the services
+	j, _ := json.Marshal(map[string]any{"switch": sw.Port, "fingerprint": fingerprint, "series": serial, "user": fakeagent.User, "auth": fakeagent.Auth, "priv": fakeagent.Priv, "mac": mac(0x99)})
+	must(os.WriteFile(filepath.Join(dir, "devices.new"), j, 0o600))
+	must(os.Rename(filepath.Join(dir, "devices.new"), filepath.Join(dir, "devices.json")))
+	must(http.Serve(l, m))
 }

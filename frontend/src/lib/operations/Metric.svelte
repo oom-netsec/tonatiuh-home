@@ -8,7 +8,7 @@
   import Chart from '#lib/components/Chart.svelte';
   import NumberText from '#lib/components/Number.svelte';
   let { key, hours, name }: { key: string; hours: number; name: string } = $props();
-  const r = untrack(() => { const c = key, h = hours; return use(`metrica:${c}:${h}`, () => request(api.GET('/operations/metrics/{key}', { params: { path: { key: c }, query: { hours: h } } }))); });
+  const r = untrack(() => { const c = key, h = hours; return use(`metric:${c}:${h}`, () => request(api.GET('/operations/metrics/{key}', { params: { path: { key: c }, query: { hours: h } } }))); });
   const vs = $derived(r.data?.points.flatMap((p) => (p.v === null ? [] : [p.v])) ?? []);
 </script>
 

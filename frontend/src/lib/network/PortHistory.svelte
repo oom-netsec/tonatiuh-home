@@ -8,7 +8,7 @@
   import { page } from '$app/state';
   import { fromSw, chosen, key } from './switches';
   let { port }: { port: string } = $props();
-  const p = untrack(() => port); // se monta uno por puerto ({#key})
+  const p = untrack(() => port); // one is mounted per port ({#key})
   const sw = chosen(page.url), r = use(key(`puerto:${p}`, sw), () => request(api.GET('/network/switch/ports/{port}', { params: { path: { port: p }, query: { hours: 24, ...fromSw(sw) } } })), 'switch');
 </script>
 

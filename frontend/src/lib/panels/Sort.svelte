@@ -1,10 +1,10 @@
 <script lang="ts">
-  // El orden de los paneles y cuál abre al entrar: se guardan juntos.
+  // The panels' order and which one opens on entry: saved together.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import Icon from '#lib/components/Icon.svelte';
   let { d, onSave, onClose }: { d: E['Panels']; onSave: () => Promise<void>; onClose: () => void } = $props();
-  // svelte-ignore state_referenced_locally (se monta al abrir)
+  // svelte-ignore state_referenced_locally (mounted on open)
   let l = $state.raw(d.panels.map((p) => ({ id: p.id, name: p.name }))), opens = $state<string>(d.opens ?? ''), error = $state(''), said = $state('');
   function up(i: number, n: number) { const j = i + n; if (j < 0 || j >= l.length) return; const x = [...l]; [x[i], x[j]] = [x[j]!, x[i]!]; l = x; said = tr('panels.inRemained', { name: x[j]!.name, location: j + 1, from: x.length }); }
   async function saves(ev: SubmitEvent) {
@@ -21,4 +21,4 @@
   <div class="dialog-footer"><button type="button" class="button floorPlan" onclick={onClose}>{tr('common.cancel')}</button><button class="button main">{tr('panels.save')}</button></div>
 </form>
 
-<style>fieldset { margin: 0; padding: 0; border: 0; } legend { color: var(--t2); font-size: 0.85rem; } ol { margin: 0; padding: 0; list-style: none; } li { display: flex; align-items: center; gap: 0.3rem; border-bottom: 1px solid var(--filo); }</style>
+<style>fieldset { margin: 0; padding: 0; border: 0; } legend { color: var(--t2); font-size: 0.85rem; } ol { margin: 0; padding: 0; list-style: none; } li { display: flex; align-items: center; gap: 0.3rem; border-bottom: 1px solid var(--edge); }</style>

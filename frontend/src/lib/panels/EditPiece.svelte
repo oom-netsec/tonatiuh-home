@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Los datos de una pieza, según su tipo.
+  // A tile's data, by its type.
   import { tr } from '#lib/language/language.svelte';
   import { api, request } from '#lib/api/client';
   import { use } from '#lib/state/resource.svelte';
@@ -10,7 +10,7 @@
   import { WIDTH, HEIGHT } from './grid';
   import { incomplete, pieceName, type Piece } from './types';
   let { p, onSave, onClose }: { p: Piece; onSave: (p: Piece) => void; onClose: () => void } = $props();
-  // svelte-ignore state_referenced_locally (se monta uno por pieza)
+  // svelte-ignore state_referenced_locally (one is mounted per tile)
   let b = $state<Piece>(structuredClone($state.snapshot(p))), q = $state('');
   const cams = use('cameras', () => request(api.GET('/cameras')), 'inventory'), eq = useDevices(), sw = useSwitch(), result = useSummary(), keys = use('keys', () => request(api.GET('/operations/metrics')));
   const name = (k: string) => metric(k, (id) => eq.data?.find((e) => e.id === id)?.name);
@@ -20,7 +20,7 @@
     ev.preventDefault();
     const x: Piece = $state.snapshot(b);
     x.title = x.title?.trim() || null;
-    for (const k of ['devices', 'people'] as const) if (!x[k]?.length) delete x[k]; // sin él, todos
+    for (const k of ['devices', 'people'] as const) if (!x[k]?.length) delete x[k]; // without it, all
     if (!x.floor) delete x.floor;
     onSave(x);
   }

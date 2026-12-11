@@ -1,15 +1,15 @@
-// «Agregar aparato» (contrato 0.2): revisar los campos de un conector y armar el bloque que se manda. Sin textos: las vistas dicen qué falla.
+// «Add device» (contract 0.2): check a connector's fields and build the block that is sent. No texts: the views say what is wrong.
 import type { E } from '#lib/api/client';
 
 export type Value = string | boolean;
-export type Failure = 'missing' | 'ip' | 'port' | 'url' | 'fingerprint' | 'mac' | 'address' | 'json';
+export type Failure = 'missing' | 'ip' | 'port' | 'url' | 'fingerprint' | 'mac' | 'address' | 'json' | 'key' | 'tooMany';
 
 const IP = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 const STRUCTURE = new Set(['list', 'map', 'fields']);
 const json = (s: string): unknown => { try { return JSON.parse(s); } catch { return undefined; } };
 const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
 
-/** Qué tiene mal un valor según su tipo; null si está bien. Lo opcional vacío está bien. */
+/** What is wrong with a value by its type; null if fine. An empty optional is fine. */
 export function failure(type: E['ConnectorField']['type'], v: Value, optional: boolean): Failure | null {
   if (type === 'yes') return null;
   const s = String(v).trim();
@@ -27,22 +27,23 @@ export function failure(type: E['ConnectorField']['type'], v: Value, optional: b
   }
 }
 
-/** El bloque para probar o guardar. Un secreto viaja solo si se escribió (texto) o se quitó (null); el que no se toca se queda. */
-export function buildBlock(t: Pick<E['ConnectorType'], 'fields' | 'secrets'>, values: Record<string, Value | undefined>, secrets: Record<string, string | null | undefined>): E['NewConnectorBlock'] {
+/** The block to test or save. A secret travels only if typed (text) or removed (null); one left alone stays. */
+export function buildBlock(t: { fields: E['ConnectorField'][]; secrets: Pick<E['ConnectorType']['secrets'][number], 'name'>[] }, values: Record<string, Value | undefined>, secrets: Record<string, string | null | undefined>): E['NewConnectorBlock'] {
   const fields: Record<string, unknown> = {};
   for (const c of t.fields) {
     const v = values[c.name];
     if (c.type === 'yes') { if (v !== undefined) fields[c.name] = !!v; continue; }
     const s = String(v ?? '').trim();
     if (!s) continue;
-    fields[c.name] = STRUCTURE.has(c.type) ? json(s) : c.type === 'port' && /^\d+$/.test(s) ? +s : s;
+    fields[c.name] = STRUCTURE.has(c.type) ? json(s) : c.type === 'port' && /^\d+$/.test(s) ? +s : c.type === 'fingerprint' ? s.replaceAll(':', '').toLowerCase() : s; // the core takes 64 hex, no colons
   }
   const s: Record<string, string | null> = {};
-  for (const x of t.secrets) { const v = secrets[x.name]; if (v === null || (typeof v === 'string' && v !== '')) s[x.name] = v; }
+  const names = [...t.secrets.map((x) => x.name), ...t.fields.flatMap((c) => (c.items ? itemSecrets(c.items, rowsOf(values[c.name] ?? '')).map((x) => x.name) : []))];
+  for (const n of names) { const v = secrets[n]; if (v === null || (typeof v === 'string' && v !== '')) s[n] = v; }
   return { fields, secrets: s };
 }
 
-/** Lo guardado, de vuelta en los campos para editarlo. Los secretos nunca vienen. */
+/** What was saved, back in the fields for editing. Secrets never come back. */
 export function valuesOf(t: Pick<E['ConnectorType'], 'fields'>, saved: Record<string, unknown> | undefined): Record<string, Value> {
   return Object.fromEntries(t.fields.map((c) => {
     const v = saved?.[c.name];
@@ -52,9 +53,41 @@ export function valuesOf(t: Pick<E['ConnectorType'], 'fields'>, saved: Record<st
 }
 
 const DESTINATION = new Set(['ip', 'url', 'address', 'list']);
-/** Como el núcleo (auditoría 0.2): si cambió adónde se conecta, los secretos guardados no se usan; hay que escribirlos de nuevo. */
+/** Like the core (audit 0.2): if where it connects changed, the saved secrets are not used; they must be typed again. */
 export function otherDestination(t: Pick<E['ConnectorType'], 'fields'>, values: Record<string, Value | undefined>, saved: Record<string, unknown> | undefined): boolean {
   if (!saved) return false;
   const now = buildBlock({ fields: t.fields, secrets: [] }, values, {}).fields;
   return t.fields.some((c) => DESTINATION.has(c.type) && JSON.stringify(now[c.name] ?? null) !== JSON.stringify(saved[c.name] ?? null));
+}
+
+// A list field's elements (audit 0.4 K1): each row is asked field by field, and its secrets are named with its key.
+export type Items = NonNullable<E['ConnectorField']['items']>;
+export type Row = Record<string, string>;
+const KEY = /^[a-z][a-z0-9-]{0,23}$/, RESERVED = ['switch', 'ewc', 'wifi', 'modem', 'tplink', 'dvr', 'other'];
+/** A `when` holds if the row's fields have those values (a missing one counts as its default). */
+export const applies = (it: Items, when: Record<string, string> | undefined, r: Row) => !when || Object.entries(when).every(([k, v]) => (r[k] || it.fields.find((f) => f.name === k)?.default || '') === v);
+/** The rows kept in a list field's value (JSON text, as the other structured fields). */
+export function rowsOf(v: Value): Row[] {
+  const l = json(String(v ?? ''));
+  return Array.isArray(l) ? l.filter(object).map((r) => Object.fromEntries(Object.entries(r as object).map(([k, x]) => [k, String(x ?? '')]))) : [];
+}
+/** Back to the value: only what applies and is not empty; a port as a number. */
+export const rowsValue = (it: Items, rows: Row[]) => JSON.stringify(rows.map((r) => Object.fromEntries(it.fields.filter((f) => r[f.name]?.trim() && applies(it, f.when, r)).map((f) => { const x = r[f.name]!.trim(); return [f.name, f.type === 'port' && /^\d+$/.test(x) ? +x : x]; }))));
+/** The secrets each row asks for now: SNMP_{KEY}_USER with key core-2 → SNMP_CORE_2_USER. A row without a valid key asks none yet. */
+export const itemSecrets = (it: Items, rows: Row[]) => rows.flatMap((r, row) => (KEY.test(r.key ?? '') ? it.secrets.filter((x) => applies(it, x.when, r)).map((x) => ({ ...x, row, name: x.name.replace('{KEY}', r.key!.toUpperCase().replaceAll('-', '_')) })) : []));
+/** What is wrong, as [row, field, failure]. */
+export function itemFaults(it: Items, rows: Row[]): [number, string, Failure][] {
+  const out: [number, string, Failure][] = [];
+  rows.forEach((r, i) => {
+    if (i >= 8) out.push([i, 'key', 'tooMany']);
+    for (const f of it.fields) {
+      if (!applies(it, f.when, r)) continue;
+      const x = (r[f.name] ?? '').trim();
+      if (!x) { if (!f.optional) out.push([i, f.name, 'missing']); continue; }
+      if (f.type === 'key' && (!KEY.test(x) || RESERVED.includes(x) || rows.findIndex((o) => o.key?.trim() === x) !== i)) out.push([i, f.name, 'key']);
+      else if (f.type === 'ip' || f.type === 'port') { const e = failure(f.type, x, true); if (e || (f.type === 'port' && !/^\d+$/.test(x))) out.push([i, f.name, e ?? 'port']); }
+      else if (f.type === 'choice' && !f.choices?.includes(x)) out.push([i, f.name, 'missing']);
+    }
+  });
+  return out;
 }

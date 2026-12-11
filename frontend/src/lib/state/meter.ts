@@ -1,8 +1,8 @@
-// Reglas puras para subir y bajar de nivel: sin navegador, para poder probarlas.
+// Pure rules for moving level up and down: no browser, so they can be tested.
 export type Level = 'base' | 'plus' | '3d';
 export const ORDER: Level[] = ['base', 'plus', '3d'];
 
-const SLOW_MS = 34; // peor que 30 fps
+const SLOW_MS = 34; // worse than 30 fps
 const CONSECUTIVE_SLOW = 20;
 const SHOWS = 90;
 
@@ -15,13 +15,13 @@ export function account(ms: number[]): Account {
   return { fps: 1000 / medium, p1: 1000 / worst, frames: ms.length };
 }
 
-/** Recibe la duración de cada cuadro animado y dice si toca bajar, subir o nada. */
+/** Takes each animated frame's duration and says whether to go down, up, or nothing. */
 export class Meter {
   #ms: number[] = [];
   #slow = 0;
 
   frame(ms: number): 'low' | 'up' | null {
-    if (ms > 1000) { this.#slow = 0; return null; } // la pestaña estuvo dormida: no es un cuadro
+    if (ms > 1000) { this.#slow = 0; return null; } // the tab was asleep: not a frame
     this.#slow = ms > SLOW_MS ? this.#slow + 1 : 0;
     if (this.#slow >= CONSECUTIVE_SLOW) { this.restart(); return 'low'; }
     this.#ms.push(ms);
@@ -34,7 +34,7 @@ export class Meter {
   restart() { this.#ms = []; this.#slow = 0; }
 }
 
-/** El nivel que toca: el fijado a mano manda; si no, uno a la vez y sin pasar del techo que ya se trabó. */
+/** The level to use: one set by hand wins; otherwise one step at a time, never past the ceiling that already stuttered. */
 export function next(current: Level, verdict: 'low' | 'up', ceiling: Level): Level {
   const i = ORDER.indexOf(current);
   return verdict === 'low' ? ORDER[Math.max(0, i - 1)]! : ORDER[Math.min(ORDER.indexOf(ceiling), i + 1)]!;

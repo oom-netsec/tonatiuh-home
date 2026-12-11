@@ -11,6 +11,7 @@
   import { bps, duration, num, sum } from '#lib/format';
   import { live } from '#lib/state/live.svelte';
   import { value, poeValue } from '#lib/language/values';
+  import { say } from '#lib/language/serverTexts';
   import { progress } from '#lib/state/progress.svelte';
   import { requestAction } from '#lib/network/actions';
   import Front from '#lib/network/Front.svelte';
@@ -22,9 +23,9 @@
   import ChooseSwitch from '#lib/network/ChooseSwitch.svelte';
   import { fromSw, chosen as swOf, key } from '#lib/network/switches';
 
-  const switchKey = swOf(page.url), r = useSwitch(switchKey), eq = useDevices(), list = useSwitches(); // el layout lo vuelve a armar si cambia el switch
+  const switchKey = swOf(page.url), r = useSwitch(switchKey), eq = useDevices(), list = useSwitches(); // the layout rebuilds it if the switch changes
   const disp = use(key('actions', switchKey), () => request(api.GET('/actions', { params: { query: fromSw(switchKey) } })), 'switch');
-  // Por qué no se escribe en este switch: lo dice el renglón de «guardar» o, si el núcleo no lo manda (solo se lee), el motivo que comparten todos los puertos.
+  // Why this switch isn't written to: the «save» row says it or, if the core doesn't send it (read-only), the reason all ports share.
   const switchDevice = $derived(disp.data?.find((d) => d.port === null));
   const swReason = $derived(switchDevice ? switchDevice.whyNot : disp.data?.length && disp.data.every((d) => d.whyNot && d.whyNot === disp.data![0]!.whyNot) ? disp.data[0]!.whyNot : null);
   const noSaves = $derived(disp.data && !switchDevice?.actions.includes('save') ? (swReason ?? tr('network.switchDoesntAllowRight')) : undefined);
@@ -50,6 +51,8 @@
   {#snippet children(sw)}
     {#if sw.error}<p class="warning-t row"><Icon n="warning" t={18} /> {tr('network.lastReadingFailed', { error: sw.error })}</p>{/if}
     {#if sw.unsaved}<p class="warning-t row"><Icon n="warning" t={18} /> {tr('network.unsavedChangesSwitchRestarts')}</p>{/if}
+    {#if sw.name || sw.model || sw.description}<p class="dim">{[sw.name, sw.model, sw.description].filter(Boolean).join(' · ')}</p>{/if}
+    {#if sw.unknowns?.length}<section class="unknowns" aria-labelledby="unknowns-h"><h2 id="unknowns-h" class="label">{tr('network.whatThisSwitchDoesntSay')}</h2><ul class="dim">{#each sw.unknowns as k (k)}<li>{say({ key: `switch.unknown.${k}`, data: {} }) ?? k}</li>{/each}</ul></section>{/if}
     <dl class="figures">
       <div><dt>{tr('network.throughputNow')}</dt><dd><NumberText v={total === null ? null : total / 1e6} d={0} u="Mb/s" metal /></dd></div>
       <div><dt>{tr('network.portsUp')}</dt><dd><NumberText v={up} u={tr('network.of2', { count: ports.length })} /></dd></div>
@@ -90,9 +93,10 @@
 </Load>
 
 <style>
-  td.main .link { min-height: 24px; display: inline-flex; align-items: center; } /* objetivo de 24 px (WCAG 2.5.8) */
+  .unknowns { margin: 0 0 1.2rem; } .unknowns h2 { font-size: 0.9rem; margin: 0; } .unknowns ul { margin: 0.3rem 0 0; padding-left: 1.2rem; list-style: disc; }
+  td.main .link { min-height: 24px; display: inline-flex; align-items: center; } /* 24 px target (WCAG 2.5.8) */
   .figures { display: flex; flex-wrap: wrap; gap: 1.4rem clamp(1.6rem, 3.4vw, 4rem); align-items: flex-end; margin: 0 0 2.4rem; }
-  dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.7rem; line-height: 1.2; } .txt { font-family: var(--titulos); }
+  dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.7rem; line-height: 1.2; } .txt { font-family: var(--headings); }
   .figures div:first-child dd { font-size: 3.4rem; font-weight: 300; line-height: 1.1; }
   .box-table { margin-top: 2.4rem; }
 </style>

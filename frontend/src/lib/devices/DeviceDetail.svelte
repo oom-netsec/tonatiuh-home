@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lo leído y lo escrito a mano, en renglones que no se mezclan. Lo que no se sabe, se dice.
+  // What was read and what was typed by hand, on lines that don't mix. What isn't known is said so.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { api, request, type E } from '#lib/api/client';
@@ -45,8 +45,8 @@
 </section>
 
 <style>
-  h2 { margin: 0; } .head { align-items: center; min-height: 2.4rem; margin-bottom: 0.6rem; } .data { margin: 0 0 0.6rem; } .data > div { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; padding: 0.65rem 0; border-bottom: 1px solid var(--filo); } dt { color: var(--t2); font-size: 0.88rem; } dd { margin: 0; overflow-wrap: anywhere; } dd p { margin: 0; } dd p :global(svg) { display: inline-block; vertical-align: -0.12em; } small { color: var(--t3); font-size: 0.82rem; }
+  h2 { margin: 0; } .head { align-items: center; min-height: 2.4rem; margin-bottom: 0.6rem; } .data { margin: 0 0 0.6rem; } .data > div { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; padding: 0.65rem 0; border-bottom: 1px solid var(--edge); } dt { color: var(--t2); font-size: 0.88rem; } dd { margin: 0; overflow-wrap: anywhere; } dd p { margin: 0; } dd p :global(svg) { display: inline-block; vertical-align: -0.12em; } small { color: var(--t3); font-size: 0.82rem; }
   .doc { display: grid; padding: 0.2rem 0; } .doc b { font-weight: 500; } .doc span { white-space: pre-line; color: var(--t2); } .row { gap: 0.4rem; } .chip { text-decoration: none; white-space: normal; } .chip:hover { border-color: var(--metal); color: var(--t1); }
-  li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--filo); font-size: 0.88rem; } li b { font-weight: 500; } s { color: var(--t3); }
+  li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--edge); font-size: 0.88rem; } li b { font-weight: 500; } s { color: var(--t3); }
   @media (max-width: 620px) { .data > div { grid-template-columns: 7rem 1fr; } }
 </style>

@@ -32,19 +32,19 @@
   const theme = $derived(scene.theme ?? session.data?.preferences.theme ?? savedTopic());
   const alreadyEntered = () => { try { return sessionStorage.getItem('tonatiuh.intro') === '1'; } catch { return true; } };
   let entrance = $state(!alreadyEntered() && !matchMedia('(prefers-reduced-motion: reduce)').matches && location.pathname !== '/wall');
-  const inEnd = () => { entrance = false; try { sessionStorage.setItem('tonatiuh.intro', '1'); } catch { /* sin almacenamiento: se repetirá */ } };
+  const inEnd = () => { entrance = false; try { sessionStorage.setItem('tonatiuh.intro', '1'); } catch { /* no storage: it will play again */ } };
 
   function savedTopic() { try { return localStorage.getItem('tonatiuh.theme') === 'ivory' ? 'ivory' : 'gold'; } catch { return 'gold'; } }
   $effect(() => {
     document.documentElement.dataset.theme = theme;
-    if (scene.theme) return; // el de una escena no se recuerda
-    try { localStorage.setItem('tonatiuh.theme', theme); } catch { /* solo evita un parpadeo */ }
+    if (scene.theme) return; // a scene's theme is not remembered
+    try { localStorage.setItem('tonatiuh.theme', theme); } catch { /* only avoids a flash */ }
   });
   $effect(() => {
     document.documentElement.toggleAttribute('data-still', level.noMotion);
     document.documentElement.dataset.level = level.current;
   });
-  // El de la cuenta manda; antes de entrar, el de este aparato.
+  // The account's wins; before signing in, this device's.
   $effect(() => { const i = session.data?.preferences.language; if (i) untrack(() => void language.change(i).catch(() => {})); });
   let spoke = language.current;
   $effect(() => { const i = language.current; untrack(() => { if (i !== spoke) { spoke = i; void ready().then(() => live.otherLanguage()); } }); });
@@ -54,7 +54,7 @@
   void session.look();
   // Audit: with the session gone, a PIN or confirm dialog from before has nothing left to do.
   $effect(() => { if (session.state !== 'inside') untrack(() => { ui.pin = null; ui.confirms = null; }); });
-  // Sin sesión y sin primera cuenta: al asistente (contrato 0.1).
+  // No session and no first account yet: to the setup wizard (contract 0.1).
   $effect(() => { if (session.state === 'away' && !inWizard) untrack(() => void request(api.GET('/first-run')).then((p) => { if (p.pending) void goto('/first-run', { replaceState: true }); }, () => {})); });
   $effect(() => {
     if (session.state !== 'inside') return;
@@ -66,42 +66,42 @@
     const other = nav.from?.url.pathname !== nav.to?.url.pathname;
     if (!other || level.noMotion) return;
     choreography.prepare(nav.to?.url.pathname ?? '');
-    // En Base entra solo lo nuevo: fotografiar la pantalla vieja es lo caro en un aparato débil.
+    // In Base only the new page animates in: snapshotting the old screen is the costly part on a weak device.
     if (level.current === 'base' || !document.startViewTransition) return;
     flash(light);
     return new Promise((ready) => {
-      // Solo se fotografía lo que se va: lo nuevo y la barra quedan vivos y se tocan desde el primer momento.
+      // Only what leaves is snapshotted: the new page and the bar stay live and can be touched from the first moment.
       const el = content;
       if (el) el.style.viewTransitionName = 'old';
       const t = document.startViewTransition(async () => { ready(); try { await nav.complete; } finally { if (el) el.style.viewTransitionName = ''; } });
       t.finished.catch(() => {});
-      t.ready.then(() => setTimeout(() => t.skipTransition(), 1500), () => {}); // si su salida nunca avisa, lo viejo no se queda encima
+      t.ready.then(() => setTimeout(() => t.skipTransition(), 1500), () => {}); // if its exit never reports, the old page doesn't stay on top
     });
   });
 
   afterNavigate((nav) => {
-    written = false; // página nueva: nada a medias
+    written = false; // new page: nothing half-typed
     if (nav.from && nav.from.url.pathname !== nav.to?.url.pathname) choreography.open(content);
-    // Regreso: si se volvió con «←», el scroll de antes, cuando la página ya tenga alto para él.
+    // Going back: if «←» was used, restore the previous scroll once the page is tall enough for it.
     let y: number | null = null;
-    try { const k = `tonatiuh.scroll:${location.pathname}${location.search}`; if (sessionStorage.getItem('tonatiuh.back') === `${location.pathname}${location.search}`) { y = Number(sessionStorage.getItem(k)); sessionStorage.removeItem('tonatiuh.back'); } } catch { /* sin almacenamiento: arriba */ }
+    try { const k = `tonatiuh.scroll:${location.pathname}${location.search}`; if (sessionStorage.getItem('tonatiuh.back') === `${location.pathname}${location.search}`) { y = Number(sessionStorage.getItem(k)); sessionStorage.removeItem('tonatiuh.back'); } } catch { /* no storage: stay at the top */ }
     if (y) { const end = Date.now() + 1500; const goes = () => { if (document.documentElement.scrollHeight >= y! + innerHeight || Date.now() > end) scrollTo(0, y!); else requestAnimationFrame(goes); }; requestAnimationFrame(goes); }
   });
-  /** Un enlace a un equipo lleva de dónde se viene (`desde=`), y el scroll de aquí se guarda para volver. */
+  /** A link to a device carries where it came from (`since=`), and the scroll here is saved for coming back. */
   function recordsSince(ev: MouseEvent) {
     const a = (ev.target as HTMLElement | null)?.closest?.('a');
     if (!a || a.origin !== location.origin) return;
     const here = `${location.pathname}${location.search}`, withIt = withSince(`${a.pathname}${a.search}`, here, location.origin);
     if (!withIt) return;
     a.href = withIt;
-    try { sessionStorage.setItem(`tonatiuh.scroll:${here}`, String(Math.round(scrollY))); } catch { /* sin almacenamiento: sin scroll */ }
+    try { sessionStorage.setItem(`tonatiuh.scroll:${here}`, String(Math.round(scrollY))); } catch { /* no storage: no scroll */ }
   }
-  // La primera vez: cuando hay sesión y ya se quitó el telón.
+  // The first time: once there is a session and the curtain is gone.
   $effect(() => { if (content && session.state === 'inside' && !entrance) untrack(() => { if (first) { first = false; choreography.prepare(page.url.pathname); choreography.open(content); } }); });
-  // La pared no navega: su título cae al encender y ahí se cierra la ventana.
+  // The wall doesn't navigate: its title drops at power-on and the window closes there.
   $effect(() => { if (inWall && session.state === 'inside') choreography.close(); });
   let first = true, shell = $state<HTMLElement>(), light = $state<HTMLElement>(), opening = $state(false);
-  /** El sol se abre y deja ver la página, que llega mientras tanto. */
+  /** The sun opens and reveals the page, which loads meanwhile. */
   async function rise() {
     if (!shell) return inEnd();
     opening = level.current !== 'base';
@@ -111,13 +111,13 @@
     inEnd();
   }
 
-  /** La casa que llega tarde vuelve a armar solo la página, y no a mitad de un diálogo ni de algo que se escribe. */
+  /** A home that arrives late rebuilds only the page, and not in the middle of a dialog or of something being typed. */
   let setHome = $state(untrack(() => homeLayout.round)), written = false;
   const writtenRecords = (ev: Event) => { if ((ev.target as HTMLElement | null)?.closest?.('main')) written = true; };
   $effect(() => {
     const v = homeLayout.round;
     if (v === untrack(() => setHome)) return;
-    // Si se escribió algo en esta página (aunque el campo ya no tenga el foco), la casa espera a la siguiente navegación: no se pierde nada.
+    // If something was typed on this page (even if the field no longer has focus), the home waits for the next navigation: nothing is lost.
     const free = () => !written && !document.querySelector('[role=dialog], dialog[open]') && !document.activeElement?.closest('input, textarea, select, [contenteditable]');
     if (free()) { setHome = v; return; }
     const t = setInterval(() => { if (free()) { setHome = v; clearInterval(t); } }, 1000);
@@ -136,7 +136,7 @@
 <svelte:head><title>{title === 'Tonatiuh' ? title : `${title} · Tonatiuh`}</title></svelte:head>
 <svelte:window onkeydown={moveByKey} onclickcapture={recordsSince} oninput={writtenRecords} />
 
-<!-- Otro idioma: todo se vuelve a armar. La casa que llega tarde, solo la página. -->
+<!-- Another language: everything is rebuilt. A home that arrives late: only the page. -->
 {#key language.current}
 {#if entrance}<Intro {theme} onOpen={rise} onFinish={inEnd} />{/if}
 
@@ -163,10 +163,10 @@
 <Notices />
 
 <style>
-  .opening { position: relative; z-index: 91; min-height: 100dvh; background: var(--fondo); }
+  .opening { position: relative; z-index: 91; min-height: 100dvh; background: var(--bg); }
   .light { position: fixed; z-index: 1; inset: -10% 0 auto; height: 100vh; background: var(--halo) center / 90% 90% no-repeat; opacity: 0; pointer-events: none; }
-  main { width: 100%; max-width: 130rem; margin: 0 auto; padding: 0 var(--margen) 3rem; outline: none; }
+  main { width: 100%; max-width: 130rem; margin: 0 auto; padding: 0 var(--gutter) 3rem; outline: none; }
   @media (max-width: 1080px) { main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); } }
-  .skip { position: fixed; z-index: 80; left: 1rem; top: -5rem; padding: 0.7rem 1rem; background: var(--fondo-2); border: 1px solid var(--metal); }
+  .skip { position: fixed; z-index: 80; left: 1rem; top: -5rem; padding: 0.7rem 1rem; background: var(--bg-2); border: 1px solid var(--metal); }
   .skip:focus { top: 1rem; }
 </style>

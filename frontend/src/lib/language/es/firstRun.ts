@@ -3,7 +3,7 @@ export default {
   firstStart: 'Primer arranque',
   step: 'Paso {n} de 6',
   oneTimeCode: 'Código de un uso',
-  installerPrintedTonatiuhEstado: 'Lo imprimió el instalador; también lo dice «tonatiuh estado» en el servidor.',
+  installerPrintedTonatiuhStatus: 'Lo imprimió el instalador; también lo dice «sudo tonatiuh status» en el servidor.',
   codeHas8Letters: 'El código tiene 8 letras y números.',
   language: 'Idioma',
   espaOl: 'Español',

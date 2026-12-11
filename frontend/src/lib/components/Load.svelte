@@ -1,5 +1,5 @@
 <script lang="ts" generics="T">
-  // Un solo lugar para cargando, error y vacío. Si ya había datos, un error no los borra: se avisa arriba.
+  // One place for loading, error and empty. If there was data already, an error does not clear it: a notice goes on top.
   import { tr } from '#lib/language/language.svelte';
   import type { ComponentProps, Snippet } from 'svelte';
   import type { Resource } from '#lib/state/resource.svelte';
@@ -29,5 +29,5 @@
   .error { display: grid; justify-items: start; gap: 0.75rem; padding: 2rem 0; color: var(--t2); }
   .error p { margin: 0; color: var(--t1); }
   .error .id { font: 400 0.78rem var(--mono); color: var(--t3); }
-  .error-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 1rem; color: var(--aviso); font-size: 0.875rem; }
+  .error-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 1rem; color: var(--warning); font-size: 0.875rem; }
 </style>

@@ -7,10 +7,10 @@ Una PC o un servidor le cuenta a Tonatiuh cómo está por medio de un **agente**
 El broker ya lo deja listo el instalador: no hay nada que configurar para él.
 
 1. Asegúrate de que la PC esté en tu inventario (apruébala en **Equipos → Por aprobar** si no lo está).
-2. En «Agregar aparato», busca `agent`, elige **PCs and servers with an agent** y enciende el conector «agent». No necesita campos.
-3. En la ficha de la PC, presiona **Dar de alta el agente** para crear su credencial. Pide el PIN. Tonatiuh muestra el usuario, la contraseña y el tema del agente **una sola vez**, con una configuración de ejemplo. Cópialos ya.
+2. En «Agregar aparato», busca `agent`, elige **PCs y servidores con un agente** y enciende el conector «agent». No necesita campos.
+3. En la ficha de la PC, presiona **Dar de alta el agente** para crear su credencial. Pide el PIN. Tonatiuh muestra el usuario, la contraseña y el tema del agente, con una configuración de ejemplo. La contraseña se ve **una sola vez**: cópiala ya. El usuario y el tema se pueden volver a ver en la ficha.
 
-   ![Las credenciales del agente, que se ven una sola vez](../../img/tutorials/es/pc-agent-credentials.png)
+   ![Las credenciales del agente; la contraseña se ve una sola vez](../../img/tutorials/es/pc-agent-credentials.png)
 
 4. En la PC, configura un agente con esa credencial y el broker de Tonatiuh (MQTT con TLS, puerto 8883), como explica [Agentes](../agentes.md) (trae un agente mínimo de ejemplo para Linux), y arráncalo.
 5. Abre la ficha de la PC en Tonatiuh. En un minuto o dos muestra CPU, memoria, discos y tiempo encendido, y cuándo llegó el último mensaje.

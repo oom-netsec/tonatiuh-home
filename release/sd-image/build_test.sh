@@ -38,7 +38,7 @@ fake sfdisk 'case "$*" in *-d*) echo "/dev/loop7p2 : start=     1064960, size= 5
 fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
 : >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1 || fail "build failed: $(tail -2 "$tmp/s")"
 ! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
-grep -q '^tar -xzf .*opt/tonatiuh-paquete' "$L" && ok "copies the package into /opt/tonatiuh-paquete" || fail "no package: $(grep '^tar' "$L")"
+grep -q '^tar -xzf .*opt/tonatiuh-package' "$L" && ok "copies the package into /opt/tonatiuh-package" || fail "no package: $(grep '^tar' "$L")"
 grep -q '^ln -sf /etc/systemd/system/tonatiuh-first-run.service .*multi-user.target.wants/' "$L" && ok "and enables the unit with a link (no systemctl)" || fail "no link for the unit"
 grep -q '^umount ' "$L" && grep -q '^losetup -d /dev/loop7' "$L" && ok "unmounts and releases its loop at the end" || fail "did not unmount or did not release its loop"
 

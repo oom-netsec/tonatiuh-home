@@ -13,7 +13,7 @@ A PC or server at home tells Tonatiuh how it is doing through an **agent**: a sm
 **Nothing to set up for the broker.** The agents connector reads the broker the installer sets up (`mosquitto:1883`) by default. You only change it if you run your own broker.
 
 1. Turn on the «agent» connector. It needs no fields.
-2. On the PC's page, create its agent credential (**Add the agent**). It asks for the PIN. Tonatiuh shows the agent's username, password and topic **only once**, with an example configuration. Copy them now: Tonatiuh keeps only a fingerprint of the password.
+2. On the PC's page, create its agent credential (**Add the agent**). It asks for the PIN. Tonatiuh shows the agent's username, password and topic, with an example configuration. The password is shown **only once**: copy it now, Tonatiuh keeps only a fingerprint of it. The username and topic can be seen again on the PC's page.
 3. On the PC, set up an agent with that credential and Tonatiuh's broker (MQTT over TLS, port 8883, with the broker's CA certificate), as [Agents](../agents.md) explains, and start it.
 4. Within a minute or two the PC's page shows its data.
 

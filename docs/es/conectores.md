@@ -63,7 +63,7 @@ Si el conector trae datos nuevos para la interfaz, súmalos también a `contract
 Comprueba el contrato:
 
 ```bash
-cd release/contract && npm ci && npm test && npm run generar
+cd release/contract && npm ci && npm test && npm run generate
 ```
 
 ```bash

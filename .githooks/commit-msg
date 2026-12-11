@@ -1,12 +1,17 @@
 #!/bin/bash
 # The commit message through every rule of the guardian (audit 0.3): an IP, a MAC or a blocklist term in a message is
-# published just like a file. git's own comment lines (#) are not part of the message.
+# published just like a file. «#» lines are checked too: --cleanup=verbatim, whitespace or scissors and -m/-F keep them (audit 0.4,
+# R38); only what «commit -v» adds for the editor is left out: its scissors line and, after it, git's «#» note and the diff.
 # Requires TONATIUH_BLOCKLIST=<file> (the blocklist, which never lives in the repo; TONATIUH_LISTA_NEGRA until 1.0).
 set -uo pipefail
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the English name wins; the Spanish one is an alias until 1.0
 g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "commit-msg: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/m"; grep -v '^#' "$1" >"$tmp/m/message" || true   # the file name «message» is what findings print
+mkdir "$tmp/m"   # the file name «message» is what findings print
+awk -v cut='^# -+ >8 -+$' 'NR > 1 { if (prev ~ cut && /^#/) exit; print prev } { prev = $0 } END { if (NR && prev !~ cut) print prev }' "$1" >"$tmp/m/message"
+# a change to the allowlist or to its baseline says why (audit 0.4, R4), as the guardian requires in --range
+git diff --cached --quiet -- release/guardian/allowlist.txt release/guardian/allowlist-baseline || grep -qE '^Allowlist-change: *[^ ]' "$1" ||
+  { echo "commit-msg: this commit changes release/guardian/allowlist.txt or allowlist-baseline: say why in a line «Allowlist-change: <reason>»; no commit made" >&2; exit 1; }
 "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/m" ||
   { echo "commit-msg: the guardian found the above in the message; no commit made" >&2; exit 1; }

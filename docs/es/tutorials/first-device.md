@@ -17,13 +17,13 @@ Este recorrido usa una impresora de red, porque no pide ningún usuario. El cami
 
 4. Haz los pasos en tu equipo. Para una impresora: asegúrate de que IPP esté activo ([guía de impresoras](../devices/printers.md#ipp)).
 5. Presiona **Configurar la conexión** y escribe la dirección del equipo, por ejemplo `192.0.2.30`. Las contraseñas, si el equipo pide una, se guardan cifradas y no se vuelven a mostrar.
-6. Presiona **«Probar»**. Tonatiuh lee el equipo una vez, sin cambiarle nada, y dice qué leyó o por qué no pudo.
+6. Presiona **«Probar conexión»**. Tonatiuh lee el equipo una vez, sin cambiarle nada, y dice qué leyó o por qué no pudo.
 
-   ![El resultado de «Probar» con una impresora que leyó bien](../../img/tutorials/es/first-device-test.png)
+   ![El resultado de «Probar conexión» con una impresora que leyó bien](../../img/tutorials/es/first-device-test.png)
 
-7. Guarda. Tonatiuh lo empieza a leer en un momento. El estado de la impresora, la tinta o el tóner y el papel aparecen en su ficha.
+7. Guarda. Tonatiuh lo empieza a leer en un momento. El estado de la impresora y sus niveles de tinta o tóner aparecen en su ficha.
 
-**Si «Probar» falla**, el mensaje dice qué salió mal: la dirección, el usuario o algo que hay que activar en el equipo. Revisa los pasos de la guía del equipo y prueba otra vez; nada se guarda hasta que guardas.
+**Si «Probar conexión» falla**, el mensaje dice qué salió mal: la dirección, el usuario o algo que hay que activar en el equipo. Revisa los pasos de la guía del equipo y prueba otra vez; nada se guarda hasta que guardas.
 
 **Mi equipo no está.** Igual aparece en tu red por descubrimiento. Cuéntanos de él con el formulario «Reporte de equipo» ([cómo](../devices/other.md#reporta-tu-modelo)).
 

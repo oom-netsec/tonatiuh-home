@@ -10,7 +10,7 @@ La excepción son los problemas de seguridad: nunca en un issue público. Lee [S
 
 | Carpeta | Qué hay |
 |---|---|
-| `contrato/` | El contrato OpenAPI: la única fuente de verdad de la API |
+| `contract/` | El contrato OpenAPI: la única fuente de verdad de la API |
 | `backend/` | Los servicios en Go (el núcleo, el descubridor, el recolector, el ejecutor…) |
 | `frontend/` | La aplicación web en SvelteKit, su simulador y sus pruebas en navegador |
 | `release/` | Las imágenes de contenedor, el instalador y el comando `tonatiuh` (POSIX `sh`), la imagen de SD, la matriz de pruebas y la CI en la laptop |
@@ -30,7 +30,7 @@ Los guiones guardan sus cachés en `~/.cache/tonatiuh-producto` y no instalan na
 ## Compilar y correr
 
 ```bash
-cd frontend && npm ci && npm run simular   # el simulador: la aplicación web con datos de ejemplo, sin aparatos
+cd frontend && npm ci && npm run simulate  # el simulador: la aplicación web con datos de ejemplo, sin aparatos
 ```
 
 ```bash
@@ -63,12 +63,14 @@ Cada cambio trae una prueba que falla sin él. Si arreglas una falla, agrega la 
 
 ### Cómo se publica una versión (mantenedores)
 
-Dos valores nunca viven en el repositorio; cada mantenedor los guarda en una carpeta privada fuera de él:
+Tres cosas nunca viven en el repositorio; cada mantenedor las guarda fuera de él:
 
 - `TONATIUH_BLOCKLIST`: el archivo con los datos personales que busca el guardián.
 - `TONATIUH_REPO_URL`: la URL del repositorio público, terminada en `/` (guardada como `repo-url.txt` junto a la lista negra). `build.sh` la enlaza en los binarios; de ella el núcleo saca los enlaces a las guías (`docsBase`) y el de «Reportar un aparato». Una versión se arma con ella: `rehearse.sh` se detiene sin ella y `build.sh` rechaza una mal formada. Las compilaciones de desarrollo y de CI van sin ella: esos enlaces simplemente no aparecen.
 
-En orden, con las dos exportadas (`export TONATIUH_REPO_URL="$(cat <carpeta privada>/repo-url.txt)"`):
+- `TONATIUH_FROM`: el `tonatiuh-0.3.1.tar.gz` sellado (su suma está fijada en `release/matrix/from-0.3.1.sha256`), desde el que actualizan las celdas de actualización de la matriz.
+
+En orden, con las tres exportadas (`export TONATIUH_REPO_URL="$(cat <carpeta privada>/repo-url.txt)"`):
 
 1. `release/rehearse.sh`: la CI, dos compilaciones que tienen que ser idénticas y la matriz; deja el sello y el paquete probado.
 2. `release/sd-image/build.sh`, y luego `sudo --preserve-env=TONATIUH_BLOCKLIST,TONATIUH_REPO_URL release/sd-image/check.sh <imagen> <paquete sellado>`.
@@ -84,7 +86,9 @@ Tonatiuh corre en casas de personas, así que nada personal puede llegar a este 
 release/guardian/guardian.sh --tree .
 ```
 
-En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/allowlist.txt` (`network-file`) y explica por qué en el pull request.
+En ejemplos, pruebas y manuales usa solo las direcciones de documentación (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) y las MACs `00:00:5E:00:53:xx`. Si una prueba de verdad necesita una dirección privada, permítela solo para ese archivo en `release/guardian/allowlist.txt` (`network-file`, siempre con su `/prefijo`) y explica por qué en el pull request.
+
+La lista de permitidos nunca se autoriza a sí misma. Un commit se juzga solo con las reglas que ya tenían él y su padre, así que una regla vale desde el commit siguiente: primero la regla, luego el archivo que cubre. Todo cambio a `allowlist.txt` (o a `release/guardian/allowlist-baseline`) necesita una línea `Allowlist-change: <motivo>` en su mensaje de commit, para que el mantenedor lo vea. La historia anterior a la línea base, el primer commit que agregó `allowlist-baseline`, se revisó con la regla de antes y se juzga con ella.
 
 El guardián también revisa cada commit de un pull request. Tu propio nombre y correo están bien; cuando el guardián rechaza algo, dice la regla, nunca lo que coincidió:
 
@@ -103,16 +107,17 @@ Los ganchos de git de `.githooks/` (pre-commit, commit-msg, pre-merge-commit y p
 
 - Mensajes de commit en inglés: una línea corta de resumen y, si no es obvio, el porqué.
 - Usa el nombre y el correo de autor que quieras; sirve la dirección `noreply` de GitHub. **No** hace falta firmar el Developer Certificate of Origin.
-- Las contribuciones llegan solo como pull requests y se integran con tu autoría: con los botones *rebase* o *squash* de GitHub, o por un mantenedor en su equipo a partir de los commits del propio pull request. Los commits de merge están desactivados en el repositorio.
+- Las contribuciones llegan solo como pull requests, y un mantenedor las integra en su equipo, con tu autoría (nunca con los botones de GitHub, que no corren nada). Los commits de merge están desactivados en el repositorio.
 - Un tema por pull request, con sus pruebas y, si cambia lo que ve la gente, los manuales en los dos idiomas (`docs/` y `docs/es/`).
 - Todo texto para el usuario tiene versión en inglés y en español: los diccionarios de la aplicación web en `frontend/`, y `t "<es>" "<en>"` en el instalador y el comando `tonatiuh`.
-- Si cambias la API, cambia primero `contrato/`; el backend y el frontend se generan de él y se comprueban contra él.
+- Si cambias la API, cambia primero `contract/`; el backend y el frontend se generan de él y se comprueban contra él.
 
 ## Para los mantenedores
 
-- Activa los ganchos (`git config core.hooksPath .githooks`) y exporta `TONATIUH_LISTA_NEGRA` en cada commit, merge y push.
+- Activa los ganchos (`git config core.hooksPath .githooks`) y exporta `TONATIUH_BLOCKLIST` en cada commit, merge y push.
+- Haz commit con `TZ=UTC` (por ejemplo, `export TZ=UTC` en la terminal desde la que haces commit): git guarda el desfase UTC de tu equipo en las fechas de cada commit, y ese desfase es tu zona horaria. pre-commit y pre-push rechazan cualquier otro desfase en los commits hechos en tu equipo.
 - Todo commit hecho en tu equipo debe tener la identidad del mantenedor como autor y como quien hace el commit: pre-commit lo revisa, y pre-push lo revisa otra vez para lo que se saltó pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
-- Un pull request se integra con el botón *rebase* o *squash* de GitHub, o en tu equipo después de `git fetch origin pull/N/head:refs/pull/N/head`: pre-push solo exime lo que `origin` ya tiene y lo que está en `refs/pull/*`, así que los commits de quien contribuye pasan por el guardián con su autoría y no se confunden con los tuyos. Nunca vuelvas a hacer el commit del cambio de alguien con tu identidad, ni el tuyo con la suya.
+- Nunca integres un pull request con los botones *merge*, *rebase* o *squash* de GitHub: no corren el guardián, y la CI vive en tu laptop. Intégralo en tu equipo: `git fetch origin pull/N/head:refs/pull/N/head`, corre `release/guardian/guardian.sh --blocklist "$TONATIUH_BLOCKLIST" --range main..refs/pull/N/head`, avanza `main` hasta él (`git merge --ff-only refs/pull/N/head`; si no está encima de `main`, pídele a quien contribuye que haga rebase: si lo haces tú, salen commits nuevos que ya no son los del pull request), corre `release/ci/all.sh` y haz push. pre-push solo exime una identidad ajena en commits que `origin` mismo tiene como ese pull request, así que los commits de quien contribuye pasan por el guardián con su autoría y no se confunden con los tuyos. Nunca vuelvas a hacer el commit del cambio de alguien con tu identidad, ni el tuyo con la suya.
 
 Al contribuir, aceptas que tu contribución queda bajo la [Licencia Apache 2.0](LICENSE) del proyecto.
 

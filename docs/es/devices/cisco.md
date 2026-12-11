@@ -7,7 +7,7 @@ Tonatiuh lee los switches Cisco y el controlador inalámbrico embebido Catalyst 
 <a id="ios-switches"></a>
 ## Switches con IOS
 
-Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C9200, C9300, IE). Los lee el conector **cisco-ios** por SNMPv3.
+Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C1000, C2960, C3560, C3650, C3850, C9200, C9300, C9500, también escritos sin la C, e IE). Los lee el conector **cisco-ios** por SNMPv3.
 
 **Verificado:** todavía no, ni en un switch real ni en el software de Cisco. Nada de lo que sigue promete más que eso.
 
@@ -25,7 +25,7 @@ Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C9200, C9300, IE). Los lee e
 
    El grupo tiene una vista `read` y ninguna `write`, así que el usuario solo puede leer. La lista de acceso deja usarlo solo desde la dirección de Tonatiuh. Usa SHA para la autenticación y AES 128 para la privacidad, con contraseñas de al menos 8 caracteres: es lo que habla el conector cisco-ios.
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). El conector cisco-ios solo habla SNMPv3, así que un switch con v2c se agrega como switch SNMP genérico (mira [Small Business](#small-business)) y pierdes lo que solo lee el conector de Cisco (los vecinos CDP y los respaldos).
-3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».
 
 Los respaldos de la configuración son trabajo de escritura: el ejecutor le pide al switch que copie su configuración a un TFTP de un solo uso, con su propio usuario aparte. El usuario de solo lectura de arriba no puede hacerlo.
 
@@ -54,7 +54,7 @@ Switches Cisco Small Business y CBS (SG, CBS). Los lee el conector genérico **s
 1. Activa SNMP v3 con un usuario de solo lectura (authPriv). En la página web: crea una vista que incluya todo en **SNMP → Views**, un grupo en **SNMP → Groups** con esa vista solo como **Read** (sin Write ni Notify) y nivel de seguridad **Authentication and Privacy**, y luego un usuario `tonatiuh-ro` en ese grupo en **SNMP → Users** (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021). SNMP viene apagado de fábrica: enciende **SNMP Service** en **Security → TCP/UDP Services** (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021).
 2. Solo si el switch no tiene v3: v2c con una comunidad de solo lectura (viaja en texto claro). Usa una comunidad larga y aleatoria, nunca `public`.
 3. Permítelo solo desde la dirección de Tonatiuh. Para v3, usa un perfil de acceso en **Security → Mgmt Access Method → Access Profiles** con una regla en **Profile Rules** que permita SNMP desde la dirección de Tonatiuh; un perfil activo descarta todo lo que no coincide, así que agrega antes una regla para el acceso web de tu propia computadora. Para una comunidad v2c, pon su **SNMP Management Station** en **User Defined** con la dirección de Tonatiuh (según la documentación de Cisco para la serie Cisco Business 350, guía de administración actualizada en diciembre de 2021).
-4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar».
+4. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión».
 
 Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que acepte el switch; la privacidad es AES 128, o DES si pones **des** para un switch que no ofrece AES (Tonatiuh nunca cae a DES por su cuenta). Las dos contraseñas necesitan al menos 8 caracteres. Se pueden agregar hasta 8 switches SNMP.
 
@@ -97,7 +97,7 @@ El controlador inalámbrico embebido Catalyst 9800 (C9800, EWC, puntos de acceso
    openssl s_client -connect 192.0.2.3:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
    ```
 
-3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar». La dirección de RESTCONF se ve como `https://192.0.2.3/restconf/data/`.
+3. En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar conexión». La dirección de RESTCONF se ve como `https://192.0.2.3/restconf/data/`.
 
 ### Lo que ves
 

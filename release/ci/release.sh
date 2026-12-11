@@ -6,10 +6,10 @@ mapfile -d '' scripts < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.gi
 "$(release/tools/fetch.sh shellcheck)" -S warning -x -P SCRIPTDIR "${scripts[@]}"; echo "  ✓ shellcheck (${#scripts[@]} scripts)"
 # install.sh and the CLI run in sh (Alpine has no bash)
 "$(release/tools/fetch.sh shellcheck)" -S warning -s sh release/install.sh release/tonatiuh release/images/mosquitto/watcher.sh; echo "  ✓ POSIX sh: install.sh, tonatiuh and the watcher"
-for g in "${scripts[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/|matrix/from-03.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g is not executable"; exit 1; }; done
+for g in "${scripts[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/|matrix/from-03.sh|matrix/camera.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g is not executable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ the guardian turns red on what it must"
 for r in 172.31.250 172.31.251; do NETWORK_BASE=$r python3 -I release/tests/policy.py >/dev/null; done; echo "  ✓ container policy"
-release/tests/watcher_test.sh >/dev/null; echo "  ✓ mosquitto watcher"
+release/tests/watcher_test.sh >/dev/null; release/tests/broker_acl_test.sh >/dev/null; echo "  ✓ mosquitto watcher and the collector's ACL (agents v1 and v2)"
 for p in release/tests/installer/*_test.sh; do "$p" >/dev/null || { echo "  ✗ $p"; "$p" | grep -v ✓; exit 1; }; done; echo "  ✓ installer and CLI"
 (cd release/tools/health && test -z "$(gofmt -l .)" && go vet ./... && go test ./... >/dev/null); echo "  ✓ health"
 node --test release/tests/budget.test.mjs >/dev/null; echo "  ✓ size budget"
@@ -22,13 +22,16 @@ release/sd-image/first-run_test.sh >/dev/null; echo "  ✓ the SD image's first 
 release/sd-image/build_test.sh >/dev/null; echo "  ✓ building the SD image: pinned base and only its own loop device"
 release/tests/clean_test.sh >/dev/null; echo "  ✓ clean: nothing from the laptop in what is published"
 release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linked when given, refused when malformed, never in the tree"
+release/tests/english_flags_test.sh >/dev/null; echo "  ✓ English flags and npm scripts, the 0.3 ones as aliases"
+release/tests/toolchain_test.sh >/dev/null; echo "  ✓ the Go toolchain (go1.27.5) and the third-party builds' pins (x/net, go2rtc 1.10)"
 python3 -I release/tests/device_matrix_test.py >/dev/null; python3 -I release/device_matrix.py --check; echo "  ✓ the device matrix: generated from the catalog, and every guide anchor exists (en, es)"
 release/tests/all_test.sh >/dev/null; echo "  ✓ the CI requires the blacklist"
 release/matrix/fetch_test.sh >/dev/null; echo "  ✓ VM images: the pinned sum wins"
 release/tools/fetch_test.sh >/dev/null; echo "  ✓ cached tools: checked again on every use"
 release/matrix/no_ssh_test.sh >/dev/null; echo "  ✓ cells: a failed SSH never reads as «nothing left»; the Pi keeps its host key"
-release/matrix/matrix_test.sh >/dev/null; release/matrix/proxy_test.sh >/dev/null; release/matrix/cell_from_test.sh >/dev/null; echo "  ✓ matrix: fake cell, proxy and the update cell's guard"
+release/matrix/matrix_test.sh >/dev/null; release/matrix/proxy_test.sh >/dev/null; release/matrix/cell_from_test.sh >/dev/null; release/matrix/camera_test.sh >/dev/null; echo "  ✓ matrix: fake cell, proxy, the update and camera cells and the WebRTC probe"
 release/lab/lab_test.sh >/dev/null; echo "  ✓ vendor lab: pins, signatures, targets and the SNMP seed (offline)"
+release/lab/fetch_test.sh >/dev/null; echo "  ✓ vendor lab fetch: cache re-check, https only, tofu only where marked, the pinned signing key"
 release/sd-image/sbom_test.sh >/dev/null; echo "  ✓ SBOM for the guardian: only without the zoneinfo catalog"
 release/sd-image/check_test.sh >/dev/null; echo "  ✓ checking the image: a guardian that runs and a sealed package"
 # release notes: the version in release/version has its entry, in es and en, with the same items in both
@@ -41,9 +44,8 @@ for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/Alexx
   # the edge's Caddyfile through the Caddy we ship: it adapts, and its error routes carry the security headers
   [ "${x%%:*}" != caddy ] || IP_LAN=192.0.2.10 NAME=tonatiuh.local "$T/b-$(go env GOARCH)" adapt --config ../../images/edge/Caddyfile 2>/dev/null |
     jq -e '[.apps.http.servers[].errors.routes // empty | .. | objects | select(.handler == "headers") | .response.set["X-Frame-Options"]] | length > 0' >/dev/null
-  # Accepted: GO-2026-4479 (pion/dtls v2, no fix for the go2rtc 1.9.9 branch; it only encrypts WebRTC inside the LAN). Removed when moving to 1.10 (ADR 0010)
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -mode=binary -format=openvex "$T/b-arm64" >"$T/s"
-  others=$(jq -r '(.statements // [])[] | select(.status=="affected") | .vulnerability.name | select(. != "GO-2026-4479")' "$T/s")
+  others=$(jq -r '(.statements // [])[] | select(.status=="affected") | .vulnerability.name ' "$T/s")
   jq -e '.["@context"]' "$T/s" >/dev/null   # an empty report is not «no vulnerabilities»
   [ -z "$others" ] || { echo "  ✗ ${x%%:*}: $others"; exit 1; }
   cd ../../..

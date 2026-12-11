@@ -49,6 +49,9 @@ ask() {
   case "$r" in [sSyY]*) return 0 ;; *) return 1 ;; esac
 }
 
+# the English variables, with their 0.3 names as fallbacks until 1.0 (glossary «tonatiuh.env and compose variables»)
+LAN_NETWORK=${LAN_NETWORK:-${RED_LAN:-}} NETWORK_BASE=${NETWORK_BASE:-${RED_BASE:-}}
+TONATIUH_RESTART=${TONATIUH_RESTART:-${TONATIUH_REINICIO:-}}; [ -z "$TONATIUH_RESTART" ] || export TONATIUH_RESTART   # compose's restart policy
 # ---- detection ----------------------------------------------------------------------------------------------------
 detect() {
   [ -r "$SYS/etc/os-release" ] || die "$(t "no hay $SYS/etc/os-release: no sé qué distro es" "there is no $SYS/etc/os-release: I don't know which distribution this is")"
@@ -122,7 +125,7 @@ free_port_from() { n=$1; [ "$n" -le 65535 ] || n=20000; while port_busy "$n" "$2
 # the LAN IP: the one of the default route
 detect_network() {
   IP_LAN=${IP_LAN:-$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)}
-  RED_LAN=${RED_LAN:-$(ip -4 -o addr show 2>/dev/null | awk -v ip="$IP_LAN" '{ split($4, a, "/") } a[1] == ip { print $4 }' | head -1)}
+  LAN_NETWORK=${LAN_NETWORK:-$(ip -4 -o addr show 2>/dev/null | awk -v ip="$IP_LAN" '{ split($4, a, "/") } a[1] == ip { print $4 }' | head -1)}
   [ -n "$IP_LAN" ] || die "$(t "no encuentro la IP de la LAN (ruta por defecto); pásala con IP_LAN=…" "I can't find the LAN IP (default route); pass it with IP_LAN=…")"
   TZ_HOST=${TZ:-$(cat "$SYS/etc/timezone" 2>/dev/null || readlink "$SYS/etc/localtime" 2>/dev/null | sed 's|.*/zoneinfo/||' || true)}
   [ -n "$TZ_HOST" ] || TZ_HOST=UTC
@@ -202,7 +205,7 @@ plan() {
   say "$(t "Tonatiuh $VERSION en" "Tonatiuh $VERSION on") $DISTRO $DISTRO_VERSION ($ARCH${PI:+, Raspberry Pi: $PI}), init $INIT"
   none=$(t ninguno none)
   say "  $(t motor engine): ${ENGINE:-$none}${OLD_ENGINE:+ ($(t viejo old): $OLD_ENGINE)}; $(t cortafuegos firewall): ${FIREWALL:-$none}; avahi: $AVAHI"
-  say "  LAN: $IP_LAN ${RED_LAN:+($RED_LAN)}; $(t zona 'time zone'): $TZ_HOST; $(t raíz root): $ROOT"
+  say "  LAN: $IP_LAN ${LAN_NETWORK:+($LAN_NETWORK)}; $(t zona 'time zone'): $TZ_HOST; $(t raíz root): $ROOT"
   say "Plan:"
   n=1
   step() { say "  $n. $*"; n=$((n + 1)); }
@@ -407,11 +410,11 @@ setup_root() {
 
 load_images() {
   t=$(mktemp -d)
-  tar -xf "$HERE/tonatiuh-imagenes-$VERSION.tar" -C "$t" "imagenes-$ARCH.tar.gz" || { rm -rf "$t"; die "$(t "el paquete no trae imágenes para $ARCH" "the package has no images for $ARCH")"; }
-  awk '{ print $1 }' "$HERE/imagenes-$ARCH.txt" | while read -r i; do
+  tar -xf "$HERE/tonatiuh-images-$VERSION.tar" -C "$t" "images-$ARCH.tar.gz" || { rm -rf "$t"; die "$(t "el paquete no trae imágenes para $ARCH" "the package has no images for $ARCH")"; }
+  awk '{ print $1 }' "$HERE/images-$ARCH.txt" | while read -r i; do
     $ENGINE image inspect "$i" >/dev/null 2>&1 || record image "$i"
   done
-  $ENGINE load -q -i "$t/imagenes-$ARCH.tar.gz" >/dev/null
+  $ENGINE load -q -i "$t/images-$ARCH.tar.gz" >/dev/null
   rm -rf "$t"
 }
 
@@ -420,10 +423,10 @@ same() { [ -f "$1" ] && [ -f "$2" ] && [ "$(sha256sum <"$1")" = "$(sha256sum <"$
 # bake <template>: a service's configuration with this machine's values
 bake() {
   sed -e "s|\${ANNOUNCE}|$ANNOUNCE|g" -e "s|\${IP_LAN}|$IP_LAN|g" -e "s|\${NAME}|tonatiuh.local|g" -e "s|\${TZ}|$TZ_HOST|g" \
-    -e "s|\${NETWORK_BASE}|$RED_BASE|g" -e "s|\${LAN_NETWORK}|${RED_LAN:-$IP_LAN/32}|g" "$1"
+    -e "s|\${NETWORK_BASE}|$NETWORK_BASE|g" -e "s|\${LAN_NETWORK}|${LAN_NETWORK:-$IP_LAN/32}|g" "$1"
 }
 write_config() {
-  RED_BASE=${RED_BASE:-172.31.250}
+  NETWORK_BASE=${NETWORK_BASE:-172.31.250}
   # with SELinux enforcing, the sockets' tmpfs need the container label or nobody can create their socket
   SELINUX_TMPFS=; [ -e "$SYS/sys/fs/selinux/enforce" ] && SELINUX_TMPFS=,context=system_u:object_r:container_file_t:s0
   HTTPS_COLON=; [ "$HTTPS_PORT" = 443 ] || HTTPS_COLON=:$HTTPS_PORT
@@ -432,10 +435,10 @@ write_config() {
 TONATIUH_VERSION=$VERSION
 TONATIUH_ROOT=$ROOT
 IP_LAN=$IP_LAN
-LAN_NETWORK=${RED_LAN:-$IP_LAN/32}
+LAN_NETWORK=${LAN_NETWORK:-$IP_LAN/32}
 NAME=tonatiuh.local
 TZ=$TZ_HOST
-NETWORK_BASE=$RED_BASE
+NETWORK_BASE=$NETWORK_BASE
 HTTPS_PORT=$HTTPS_PORT
 HTTP_PORT=$HTTP_PORT
 SYSLOG_PORT=$SYSLOG_PORT
@@ -455,7 +458,7 @@ EOF
     make_file "$ROOT/config/$s.json.installed" 644 <"$ROOT/config/$s.json"
   done
   # what was baked into the JSON files, so «recover» can carry an edit of tonatiuh.env into them
-  printf 'IP_LAN=%s\nTZ=%s\nLAN_NETWORK=%s\n' "$IP_LAN" "$TZ_HOST" "${RED_LAN:-$IP_LAN/32}" | make_file "$ROOT/config/baked.env" 644
+  printf 'IP_LAN=%s\nTZ=%s\nLAN_NETWORK=%s\n' "$IP_LAN" "$TZ_HOST" "${LAN_NETWORK:-$IP_LAN/32}" | make_file "$ROOT/config/baked.env" 644
   for f in compose.yml compose.tftp.yml; do make_file "$ROOT/compose/$f" 644 <"$HERE/$f"; done
   make_file "$ROOT/tonatiuh" 755 <"$HERE/tonatiuh"
   make_file "$SYS/usr/local/bin/tonatiuh" 755 <<EOF
@@ -641,12 +644,14 @@ cmd_install() {
   # what prevents installing is said before touching anything
   bad=
   [ -n "$ARCH" ] || bad="$bad\n  - $(t "arquitectura $(uname -m): solo amd64 y arm64" "architecture $(uname -m): only amd64 and arm64")"
-  # every port compose publishes, before touching anything; for each busy one, a free one that can be used
+  # every port compose publishes, before touching anything; for each busy one, a free one that can be used. An install cut after
+  # «compose up» (a power cut on the SD image's first boot) runs again: the ports its own running containers hold are not busy (R7)
+  own=; [ -f "$ROOT/install.json" ] && [ -n "$ENGINE" ] && [ -n "$($ENGINE ps -q --filter "label=project=$LABEL" 2>/dev/null)" ] && own=1
   for x in "$HTTPS_PORT tcp --https-port" "$HTTP_PORT tcp --http-port" "$SYSLOG_PORT udp --syslog-port" \
     "$WEBRTC_PORT tcp --webrtc-port" "$WEBRTC_PORT udp --webrtc-port" "$MQTT_PORT tcp --mqtt-port" "$AGENTS_MQTT_PORT tcp --agents-mqtt-port"; do
     # shellcheck disable=SC2086  # «port protocol option», split into words on purpose
     set -- $x
-    port_busy "$1" "$2" && bad="$bad\n  - $(t "el puerto $1/$2 ya está ocupado: usa" "port $1/$2 is already in use: use") $3 $(free_port_from $(($1 + 10000)) "$2")"
+    [ -n "$own" ] || ! port_busy "$1" "$2" || bad="$bad\n  - $(t "el puerto $1/$2 ya está ocupado: usa" "port $1/$2 is already in use: use") $3 $(free_port_from $(($1 + 10000)) "$2")"
   done
   if [ -z "$ENGINE" ] && [ -z "$PKG_MGR" ]; then
     bad="$bad\n  - $(t "no hay motor y no sé cuál es el gestor de paquetes de $DISTRO: instala a mano Docker ≥ 24 o Podman ≥ 4.9 con compose v2 y vuelve a correr la misma orden" "there is no container engine and the package manager of $DISTRO is unknown: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 by hand and run the same command again")"
@@ -704,13 +709,13 @@ load_env() {
 # ENV_03: each tonatiuh.env key and its 0.3 name; env_value reads the 0.4 key, or its 0.3 name in a file not yet migrated
 ENV_03="TONATIUH_ROOT:TONATIUH_RAIZ LAN_NETWORK:RED_LAN NAME:NOMBRE NETWORK_BASE:RED_BASE HTTPS_PORT:PUERTO_HTTPS HTTP_PORT:PUERTO_HTTP
   SYSLOG_PORT:PUERTO_SYSLOG WEBRTC_PORT:PUERTO_WEBRTC MQTT_PORT:PUERTO_MQTT AGENTS_MQTT_PORT:PUERTO_MQTT_AGENTES HTTPS_COLON:DOS_PUNTOS_HTTPS
-  TONATIUH_ENGINE:TONATIUH_MOTOR LIMIT:LIMITAR"
+  TONATIUH_ENGINE:TONATIUH_MOTOR LIMIT:LIMITAR TONATIUH_RESTART:TONATIUH_REINICIO"
 env_value() {
   v=$(sed -n "s/^$1=//p" "$ROOT/tonatiuh.env" | tail -1)
   if [ -z "$v" ]; then for x in $ENV_03; do [ "${x%%:*}" != "$1" ] || v=$(sed -n "s/^${x#*:}=//p" "$ROOT/tonatiuh.env" | tail -1); done; fi
   printf '%s\n' "$v"
 }
-# rebake: IP_LAN, TZ and RED_LAN edited in tonatiuh.env reach the JSON files (each was baked as a whole JSON string, so only
+# rebake: IP_LAN, TZ and LAN_NETWORK edited in tonatiuh.env reach the JSON files (each was baked as a whole JSON string, so only
 # that exact string is replaced and nothing else the user changed there)
 rebake() {
   h=$ROOT/config/baked.env; [ -r "$h" ] || return 0
@@ -941,7 +946,7 @@ cmd_uninstall() {
             for x in $h; do nft delete rule $c handle "$x"; done ;;
           iptables) iptables -D INPUT -p "${p#*/}" --dport "${p%/*}" -m comment --comment tonatiuh -j ACCEPT ;;
         esac || true ;;
-      limit) remove_limit "${value#*:}" ;;
+      limit) remove_limit "${value#*:}"; remove_limit "${value#*:}" TONATIUH-PRIVADAS ;;   # 0.3's chain too, if an update before 0.4.0 left it
       state | group | policy) ;;   # after the packages: while the daemon is still installed, it creates them again
       package) ;;   # all together, below: the package manager resolves the order among them
     esac
@@ -1079,19 +1084,27 @@ manifest_03() {
 update_03() { # <package> <version>: the 0.3-only steps; the common path finishes (new compose, CLI, unit, start)
   p=$1 new_version=$2
   # room for the copy, before touching anything (a copy that runs out of disk would leave both halves broken)
+  # the copy, the root itself, the series migration's peak (about 3× series.db, measured) and the images being loaded (M15)
   used=$(du -sk "$ROOT" | cut -f1); free=${TONATIUH_TEST_FREE_KB:-$(df -Pk "$(dirname "$ROOT")" | awk 'NR == 2 { print $4 }')}
-  [ "$free" -ge $((used * 2 + 102400)) ] || die "$(t "no hay disco para copiar $ROOT antes de actualizar: hacen falta $((used * 2 + 102400)) KB libres y hay $free. No se tocó nada." "not enough disk to copy $ROOT before updating: it needs $((used * 2 + 102400)) KB free and there are $free. Nothing was touched.")"
+  series=$(du -sk "$ROOT/datos/series.db" 2>/dev/null | cut -f1); imgs=$(du -sk "$p/tonatiuh-images-$new_version.tar" 2>/dev/null | cut -f1)
+  need=$((used * 2 + ${series:-0} * 3 + ${imgs:-0} * 2 + 102400))
+  [ "$free" -ge "$need" ] || die "$(t "no hay disco para actualizar: hacen falta $need KB libres (la copia de $ROOT, la migración de las series y las imágenes) y hay $free. No se tocó nada." "not enough disk to update: it needs $need KB free (the copy of $ROOT, the series migration and the images) and there are $free. Nothing was touched.")"
   # the new images first (the core's runs the migration), not recorded yet: the manifest is converted below
   t=$(mktemp -d)
-  tar -xf "$p/tonatiuh-imagenes-$new_version.tar" -C "$t" "imagenes-$ARCH.tar.gz" && $ENGINE load -q -i "$t/imagenes-$ARCH.tar.gz" >/dev/null ||
+  tar -xf "$p/tonatiuh-images-$new_version.tar" -C "$t" "images-$ARCH.tar.gz" && $ENGINE load -q -i "$t/images-$ARCH.tar.gz" >/dev/null ||
     { rm -rf "$t"; die "$(t "no se pudieron cargar las imágenes de $new_version; no se tocó nada" "could not load $new_version's images; nothing was touched")"; }
   rm -rf "$t"; IMAGES_LOADED=1
   say "$(t "Deteniendo $old_version y copiando $ROOT…" "Stopping $old_version and copying $ROOT…")"
   compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
-  BACKUP_COPY=$ROOT.$old_version-backup-$(date +%Y%m%d-%H%M%S)
+  BACKUP_COPY=$ROOT.$old_version-backup-$(date +%Y%m%d-%H%M%S)-$$   # never an earlier copy's name (M18)
+  [ ! -e "$BACKUP_COPY" ] || die "$(t "$BACKUP_COPY ya existe; no se tocó nada" "$BACKUP_COPY already exists; nothing was touched")"
   if ! cp -a "$ROOT" "$BACKUP_COPY"; then rm -rf "$BACKUP_COPY"; compose up -d >/dev/null 2>&1; die "$(t "no se pudo copiar $ROOT; $old_version sigue igual" "could not copy $ROOT; $old_version is unchanged")"; fi
   # what lives outside the root and changes too: the unit (or OpenRC service) and the CLI's wrapper
   for f in "$unit" "$SYS/usr/local/bin/tonatiuh"; do [ ! -f "$f" ] || cp -p "$f" "$BACKUP_COPY.${f##*/}.03"; done
+  # from here on the root may be half migrated: a state file next to it names the good copy, so a rerun after a kill or a power cut
+  # restores that copy, never a half-migrated one (M8); Ctrl-C and TERM roll back at once
+  printf 'backup=%s\nold=%s\nnew=%s\n' "$BACKUP_COPY" "$old_version" "$new_version" >"$ROOT.update-state"
+  trap 'rollback_03 interrupted' INT TERM HUP
   FROM_03=1
   # which configuration files the user never edited: they take the 0.4 template below
   unedited=; for x in nucleo:core recolector:collector ejecutor:executor descubridor:discovery; do
@@ -1115,23 +1128,47 @@ update_03() { # <package> <version>: the 0.3-only steps; the common path finishe
     { i = index($0, "="); k = substr($0, 1, i - 1); if (k in new_key) $0 = new_key[k] substr($0, i); print }' "$ROOT/tonatiuh.env" >"$ROOT/tonatiuh.env.new" &&
     mv "$ROOT/tonatiuh.env.new" "$ROOT/tonatiuh.env" || rollback_03 "tonatiuh.env"
   # the firewall limit: 0.3's chain goes; «tonatiuh limit» puts 0.4's back on every start
-  [ "$(env_value LIMIT)" != si ] || remove_limit "$(items | sed -n 's/^limit iptables://p' | head -1)" TONATIUH-PRIVATE_NETS
-  n=$SYS/boot/firmware/tonatiuh-primer-arranque.txt; [ ! -f "$n" ] || mv "$n" "$SYS/boot/firmware/tonatiuh-first-run.txt" || true
+  [ "$(env_value LIMIT)" != si ] || remove_limit "$(items | sed -n 's/^limit iptables://p' | head -1)" TONATIUH-PRIVADAS
+  n=$SYS/boot/firmware/tonatiuh-primer-arranque.txt; [ ! -f "$n" ] || { mv "$n" "$SYS/boot/firmware/tonatiuh-first-run.txt" && NOTE_MOVED=1; } || true
   # the CLI's wrapper names the root with the 0.4 variable
   printf '#!/bin/sh\nTONATIUH_ROOT=%s exec sh %s/tonatiuh "$@"\n' "$ROOT" "$ROOT" | make_file "$SYS/usr/local/bin/tonatiuh" 755
   # 0.4's images, recorded now that the manifest is 0.4's
-  awk '{ print $1 }' "$p/imagenes-$ARCH.txt" | while read -r i; do record image "$i"; done
+  awk '{ print $1 }' "$p/images-$ARCH.txt" | while read -r i; do record image "$i"; done
 }
-# rollback_03 <why>: back to 0.3 with its data, and stop here
+# rollback_03 <why>: back to 0.3 with its data, and stop here; it says what it could not do (M16)
 rollback_03() {
+  trap - INT TERM HUP
   compose down >/dev/null 2>&1 || true
-  failed_dir=$ROOT.$new_version-failed-$(date +%Y%m%d-%H%M%S)
-  mv "$ROOT" "$failed_dir" && mv "$BACKUP_COPY" "$ROOT"
+  failed_dir=$ROOT.$new_version-failed-$(date +%Y%m%d-%H%M%S)-$$
+  if ! mv "$ROOT" "$failed_dir"; then
+    die "$(t "la actualización a $new_version falló ($1) y no se pudo apartar $ROOT: la copia buena de $old_version está en $BACKUP_COPY; vuelve a correr la misma orden" "the update to $new_version failed ($1) and $ROOT could not be moved aside: the good copy of $old_version is $BACKUP_COPY; run the same command again")"
+  fi
+  if ! mv "$BACKUP_COPY" "$ROOT"; then
+    die "$(t "la actualización a $new_version falló ($1) y no se pudo poner de vuelta $BACKUP_COPY en $ROOT (lo migrado a medias está en $failed_dir); vuelve a correr la misma orden" "the update to $new_version failed ($1) and $BACKUP_COPY could not be put back as $ROOT (the half-migrated tree is in $failed_dir); run the same command again")"
+  fi
   for f in "$unit" "$SYS/usr/local/bin/tonatiuh"; do c=$BACKUP_COPY.${f##*/}.03; [ ! -f "$c" ] || mv "$c" "$f"; done
   mv "$BACKUP_COPY.upgrade.log" "$failed_dir.upgrade.log" 2>/dev/null || true
+  rm -f "$ROOT.update-state"
+  # what the update brought and the restored 0.3 does not know (M17): 0.4's images, and the first-run note's new name
+  [ -z "$IMAGES_LOADED" ] || awk '{ print $1 }' "$p/images-$ARCH.txt" | while read -r i; do $ENGINE rmi "$i" >/dev/null 2>&1 || true; done
+  [ -z "${NOTE_MOVED:-}" ] || mv "$SYS/boot/firmware/tonatiuh-first-run.txt" "$SYS/boot/firmware/tonatiuh-primer-arranque.txt" 2>/dev/null || true
   [ "$INIT" != systemd ] || systemctl daemon-reload
-  $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" up -d --wait >/dev/null 2>&1 || true
-  die "$(t "la actualización a $new_version falló ($1): se volvió a $old_version con sus datos. Lo migrado a medias quedó en $failed_dir." "the update to $new_version failed ($1): it went back to $old_version with its data. The half-migrated tree is in $failed_dir.")"
+  if $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" up -d --wait >/dev/null 2>&1; then
+    die "$(t "la actualización a $new_version falló ($1): se volvió a $old_version con sus datos. Lo migrado a medias quedó en $failed_dir." "the update to $new_version failed ($1): it went back to $old_version with its data. The half-migrated tree is in $failed_dir.")"
+  fi
+  die "$(t "la actualización a $new_version falló ($1): se puso de vuelta $old_version con sus datos en $ROOT, pero no volvió a arrancar: corre «tonatiuh recuperar» y mira «tonatiuh registro». Lo migrado a medias quedó en $failed_dir." "the update to $new_version failed ($1): $old_version was put back with its data in $ROOT, but it did not start again: run «tonatiuh recuperar» and look at «tonatiuh registro». The half-migrated tree is in $failed_dir.")"
+}
+# resume_03: an earlier update from 0.3 was cut (a kill, a power cut) after its copy was made: put that ORIGINAL copy back, say so,
+# and start again from it (M8)
+resume_03() {
+  b=$(sed -n 's/^backup=//p' "$ROOT.update-state"); o=$(sed -n 's/^old=//p' "$ROOT.update-state"); n=$(sed -n 's/^new=//p' "$ROOT.update-state")
+  [ -d "$b" ] || die "$(t "una actualización interrumpida dejó $ROOT.update-state, pero su copia $b ya no está: no se tocó nada" "an interrupted update left $ROOT.update-state, but its copy $b is gone: nothing was touched")"
+  for c in "$ROOT/compose/compose.yml" "$b/compose/compose.yml"; do [ ! -f "$c" ] || $COMPOSE -f "$c" down >/dev/null 2>&1 || true; done
+  f=$ROOT.$n-failed-$(date +%Y%m%d-%H%M%S)-$$
+  mv "$ROOT" "$f" && mv "$b" "$ROOT" || die "$(t "no se pudo poner de vuelta la copia $b en $ROOT" "could not put the copy $b back as $ROOT")"
+  for x in "$unit" "$SYS/usr/local/bin/tonatiuh"; do c=$b.${x##*/}.03; [ ! -f "$c" ] || mv "$c" "$x"; done
+  rm -f "$ROOT.update-state"; mv "$b.upgrade.log" "$f.upgrade.log" 2>/dev/null || true
+  say "$(t "Una actualización a $n se interrumpió: se puso de vuelta la copia original de $o, $b, en $ROOT; lo migrado a medias quedó en $f. Se actualiza de nuevo desde $o." "An update to $n was interrupted: the original copy of $o, $b, was put back as $ROOT; the half-migrated tree is in $f. Updating again from $o.")"
 }
 
 cmd_update() {
@@ -1141,6 +1178,10 @@ cmd_update() {
   load_env
   # the new version's CLI does the update: it knows what its own version needs (unit, configuration)
   if [ -z "${TONATIUH_DELEGATED:-${TONATIUH_DELEGADO:-}}" ] && ! same "$0" "$p/tonatiuh"; then TONATIUH_DELEGATED=1 exec sh "$p/tonatiuh" update "$@"; fi
+  if [ -f "$ROOT.update-state" ]; then
+    detect; unit=$SYS/etc/systemd/system/tonatiuh.service; [ "$INIT" = systemd ] || unit=$SYS/etc/init.d/tonatiuh
+    resume_03; load_env
+  fi
   new_version=$(sed -n 's/^version=//p' "$p/version.txt")
   # never backwards: the data of a newer version may not be readable by an older one
   [ "$new_version" != "$VERSION" ] && version_at_least "$new_version" "$VERSION" ||
@@ -1157,8 +1198,17 @@ cmd_update() {
   # a 0.3.x root (its manifest is still instalacion.json) is migrated first; then the common path
   if [ -f "$ROOT/instalacion.json" ] && [ ! -f "$ROOT/install.json" ]; then update_03 "$p" "$new_version"; fi
   for f in $saved; do [ ! -f "$f" ] || cp -p "$f" "$f.previous"; done
+  # the databases too (M19): a newer core may migrate them on its first start; they are saved with the old version stopped
+  dbsave=$ROOT/data/.before-$new_version
+  if [ -z "$FROM_03" ]; then
+    compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
+    rm -rf "$dbsave"; mkdir -p "$dbsave"; for f in "$ROOT"/data/*.db "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || cp -p "$f" "$dbsave/"; done
+  fi
   rollback() {
     [ -z "$FROM_03" ] || rollback_03 "$new_version did not start healthy"
+    compose down >/dev/null 2>&1 || true
+    for f in "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || [ -f "$dbsave/${f##*/}" ] || rm -f "$f"; done
+    for f in "$dbsave"/*; do [ ! -f "$f" ] || cp -p "$f" "$ROOT/data/"; done; rm -rf "$dbsave"
     for f in $saved; do [ ! -f "$f.previous" ] || mv "$f.previous" "$f"; done
     [ "$INIT" != systemd ] || systemctl daemon-reload
     compose up -d --wait || true
@@ -1170,7 +1220,7 @@ cmd_update() {
   sed "s/^TONATIUH_VERSION=.*/TONATIUH_VERSION=$new_version/" "$ROOT/tonatiuh.env" >"$ROOT/tonatiuh.env.new" && mv "$ROOT/tonatiuh.env.new" "$ROOT/tonatiuh.env"
   grep -q '^LIMIT=' "$ROOT/tonatiuh.env" || echo LIMIT= >>"$ROOT/tonatiuh.env"
   # the configuration from the new templates, with this machine's values; a file the user edited stays, with the new one next to it
-  IP_LAN=$(env_value IP_LAN) TZ_HOST=$(env_value TZ) RED_LAN=$(env_value LAN_NETWORK) RED_BASE=$(env_value NETWORK_BASE)
+  IP_LAN=$(env_value IP_LAN) TZ_HOST=$(env_value TZ) LAN_NETWORK=$(env_value LAN_NETWORK) NETWORK_BASE=$(env_value NETWORK_BASE)
   ANNOUNCE=tonatiuh.local; [ ! -f "$SYS/etc/avahi/services/tonatiuh.service" ] || ANNOUNCE=
   for s in core collector executor discovery; do
     f=$ROOT/config/$s.json; bake "$p/config/$s.json" >"$f.plantilla"
@@ -1185,6 +1235,11 @@ cmd_update() {
   setup_startup   # the unit (or the OpenRC service) of the new version
   compose up -d --wait || rollback
   for f in $saved; do rm -f "$f.previous"; done
+  rm -rf "$dbsave"; trap - INT TERM HUP; rm -f "$ROOT.update-state"
+  # the firewall limit, at once (M14): the unit applies it on every start, but an update does not restart the unit
+  if [ "$(env_value LIMIT)" = si ]; then
+    LIMIT=si SYSLOG_PORT=$(env_value SYSLOG_PORT) WEBRTC_PORT=$(env_value WEBRTC_PORT) AGENTS_MQTT_PORT=$(env_value AGENTS_MQTT_PORT); apply_limit
+  fi
   if [ -n "$FROM_03" ]; then   # 0.3's images (another name) and what compose left with 0.3's label; the copy stays
     items | sed -n 's|^image \(tonatiuh-producto/.*\)$|\1|p' | while read -r i; do
       $ENGINE rmi "$i" >/dev/null 2>&1 || true
@@ -1198,7 +1253,7 @@ cmd_update() {
   fi
   # the old version's images go, and leave the manifest with them
   items | sed -n "s|^image \($LABEL/[^:]*:$old_version\)\$|\1|p" | while read -r i; do
-    awk '{ print $1 }' "$p/imagenes-$ARCH.txt" | grep -qxF "$i" && continue   # still used by the new version
+    awk '{ print $1 }' "$p/images-$ARCH.txt" | grep -qxF "$i" && continue   # still used by the new version
     $ENGINE rmi "$i" >/dev/null 2>&1 || true
     grep -vxF "  {\"type\": \"image\", \"value\": \"$i\"}," "$MANIFEST" >"$MANIFEST.new" && mv "$MANIFEST.new" "$MANIFEST"
   done

@@ -6,10 +6,10 @@
 
 | Version | Supported |
 |---|:-:|
-| 0.3.x | ✅ |
-| < 0.3 | ❌ |
+| 0.4.x | ✅ |
+| < 0.4 | ❌ |
 
-Fixes go into the latest 0.3.x release. Update with `sudo tonatiuh update <package>` or by flashing the new SD image.
+Fixes go into the latest 0.4.x release; 0.3.x gets no more fixes. Update with `sudo tonatiuh update <package>` or by flashing the new SD image; from 0.3, see [Updating from 0.3](docs/installation.md#updating-from-03).
 
 ## Reporting a vulnerability
 
@@ -31,7 +31,7 @@ Please leave out your own network's data: use the documentation addresses (`192.
 
 - An acknowledgement within **7 days**.
 - A first assessment (whether we can reproduce it and how severe it is) within **14 days**.
-- A fix in a 0.3.x release as soon as it is ready, and a GitHub Security Advisory when it ships, crediting you if you want.
+- A fix in a 0.4.x release as soon as it is ready, and a GitHub Security Advisory when it ships, crediting you if you want.
 
 Tonatiuh is maintained by volunteers, so please allow up to **90 days** before disclosing publicly; we'll agree on a date together.
 

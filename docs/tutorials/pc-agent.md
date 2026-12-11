@@ -8,9 +8,9 @@ The broker is already set up by the installer: there is nothing to configure for
 
 1. Make sure the PC is in your inventory (approve it under **Devices → Pending** if it isn't).
 2. In «Add device», search for `agent`, pick **PCs and servers with an agent** and turn on the «agent» connector. It needs no fields.
-3. On the PC's page, press **Add the agent** to create its credential. It asks for the PIN. Tonatiuh shows the agent's username, password and topic **only once**, with an example configuration. Copy them now.
+3. On the PC's page, press **Add the agent** to create its credential. It asks for the PIN. Tonatiuh shows the agent's username, password and topic, with an example configuration. The password is shown **only once**: copy it now. The username and topic can be seen again on the PC's page.
 
-   ![The agent's credentials, shown only once](../img/tutorials/en/pc-agent-credentials.png)
+   ![The agent's credentials; the password is shown only once](../img/tutorials/en/pc-agent-credentials.png)
 
 4. On the PC, set up an agent with that credential and Tonatiuh's broker (MQTT over TLS, port 8883), as [Agents](../agents.md) explains (it includes a minimal example agent for Linux), and start it.
 5. Open the PC's page in Tonatiuh. Within a minute or two it shows CPU, memory, disks and uptime, and when the last message arrived.

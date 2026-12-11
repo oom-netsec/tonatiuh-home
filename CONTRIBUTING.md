@@ -10,7 +10,7 @@ Security problems are the exception: never in a public issue. See [SECURITY.md](
 
 | Folder | What lives there |
 |---|---|
-| `contrato/` | The OpenAPI contract: the single source of truth for the API |
+| `contract/` | The OpenAPI contract: the single source of truth for the API |
 | `backend/` | Go services (the core, the discoverer, the collector, the executor…) |
 | `frontend/` | The SvelteKit web app, its simulator and its browser tests |
 | `release/` | Container images, the installer and `tonatiuh` command (POSIX `sh`), the SD image, the test matrix and the laptop CI |
@@ -30,7 +30,7 @@ The scripts keep their caches in `~/.cache/tonatiuh-producto` and install nothin
 ## Build and run
 
 ```bash
-cd frontend && npm ci && npm run simular   # the simulator: the web app with sample data, no devices needed
+cd frontend && npm ci && npm run simulate  # the simulator: the web app with sample data, no devices needed
 ```
 
 ```bash
@@ -63,12 +63,14 @@ Every change comes with a test that fails without it. If you fix a bug, add the 
 
 ### Release procedure (maintainers)
 
-Two values never live in the repository; each maintainer keeps them in a private folder outside it:
+Three things never live in the repository; each maintainer keeps them outside it:
 
 - `TONATIUH_BLOCKLIST`: the file with the personal data the guardian looks for.
 - `TONATIUH_REPO_URL`: the public repository's URL, ending in `/` (kept as `repo-url.txt` next to the blocklist). `build.sh` links it into the binaries; the core derives its guide links (`docsBase`) and its "Report a device" link from it. A release build needs it, `rehearse.sh` stops without it, and `build.sh` refuses a malformed one. Dev and CI builds go without it: those links are just absent.
 
-In order, with both exported (`export TONATIUH_REPO_URL="$(cat <private folder>/repo-url.txt)"`):
+- `TONATIUH_FROM`: the sealed `tonatiuh-0.3.1.tar.gz` (its sum is pinned in `release/matrix/from-0.3.1.sha256`), which the matrix's update cells update from.
+
+In order, with the three exported (`export TONATIUH_REPO_URL="$(cat <private folder>/repo-url.txt)"`):
 
 1. `release/rehearse.sh`: the CI, two builds that must be identical, and the matrix; it leaves the seal and the tested package.
 2. `release/sd-image/build.sh`, then `sudo --preserve-env=TONATIUH_BLOCKLIST,TONATIUH_REPO_URL release/sd-image/check.sh <image> <sealed package>`.
@@ -84,7 +86,9 @@ Tonatiuh runs in people's homes, so nothing personal may reach this repository: 
 release/guardian/guardian.sh --tree .
 ```
 
-In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/allowlist.txt` (`network-file`) and say why in the pull request.
+In examples, tests and docs, use only the documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MACs (`00:00:5E:00:53:xx`). If a test really needs a private address, add it for that one file in `release/guardian/allowlist.txt` (`network-file`, always with its `/prefix`) and say why in the pull request.
+
+The allowlist never authorises itself. A commit is judged only by the rules both it and its parent already had, so a rule takes effect from the next commit on: add the rule first, then the file it covers. Every change to `allowlist.txt` (or to `release/guardian/allowlist-baseline`) needs a line `Allowlist-change: <reason>` in its commit message, so the maintainer sees it. History before the baseline, the first commit that added `allowlist-baseline`, was reviewed under the earlier rule and is judged by it.
 
 The guardian also checks every commit of a pull request. Your own name and email are fine; when the guardian rejects something, it names the rule, never what matched:
 
@@ -103,16 +107,17 @@ The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-
 
 - Commit messages in English: a short summary line, then the why if it isn't obvious.
 - Use whatever author name and email you like; GitHub's `noreply` address works. A Developer Certificate of Origin sign-off is **not** required.
-- Contributions arrive only as pull requests, and they are merged with your authorship: with GitHub's *rebase* or *squash* buttons, or by a maintainer locally from the pull request's own commits. Merge commits are off in the repository.
+- Contributions arrive only as pull requests, and a maintainer merges them locally, keeping your authorship (never with GitHub's buttons, which run nothing). Merge commits are off in the repository.
 - One topic per pull request, with its tests and, if it changes what users see, the manuals in both languages (`docs/` and `docs/es/`).
 - User-facing text has an English and a Spanish version: the web app's dictionaries in `frontend/`, and `t "<es>" "<en>"` in the installer and the `tonatiuh` command.
-- If you change the API, change `contrato/` first; the backend and the frontend are generated from it and checked against it.
+- If you change the API, change `contract/` first; the backend and the frontend are generated from it and checked against it.
 
 ## For maintainers
 
-- Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_LISTA_NEGRA` for every commit, merge and push.
+- Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_BLOCKLIST` for every commit, merge and push.
+- Commit with `TZ=UTC` (for example `export TZ=UTC` in the shell you commit from): git records your machine's UTC offset in every commit's dates, and that offset is your time zone. pre-commit and pre-push refuse any other offset on commits made on your machine.
 - Every commit made on your machine must have the maintainer identity as both author and committer: pre-commit checks it, and pre-push checks it again for anything that skipped pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
-- A pull request is merged with GitHub's *rebase* or *squash* button, or locally after `git fetch origin pull/N/head:refs/pull/N/head`: pre-push exempts only what `origin` already has and what is under `refs/pull/*`, so the contributor's commits go through the guardian with their authorship and are not taken for yours. Never re-commit a contributor's change under your identity, nor yours under theirs.
+- Never merge a pull request with GitHub's *merge*, *rebase* or *squash* buttons: they run no guardian, and the CI lives on your laptop. Merge locally: `git fetch origin pull/N/head:refs/pull/N/head`, run `release/guardian/guardian.sh --blocklist "$TONATIUH_BLOCKLIST" --range main..refs/pull/N/head`, fast-forward `main` to it (`git merge --ff-only refs/pull/N/head`; if it is not on top of `main`, ask the contributor to rebase it: rebasing it yourself makes new commits that are not the pull request's), run `release/ci/all.sh`, and push. pre-push exempts an outside identity only for commits `origin` itself holds as that pull request, so the contributor's commits go through the guardian with their authorship and are not taken for yours. Never re-commit a contributor's change under your identity, nor yours under theirs.
 
 By contributing you agree that your contribution is licensed under the project's [Apache License 2.0](LICENSE).
 

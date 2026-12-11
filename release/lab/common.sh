@@ -70,7 +70,7 @@ labhost_up() {
   local imagen=${LAB_HOST:-debian13-amd64} fwd=''
   local base=$VMCACHE/$imagen.qcow2
   [ -z "${LAB_HOST_PORT:-}" ] || fwd=",hostfwd=tcp:127.0.0.1:$P_API-:$LAB_HOST_PORT"
-  [ -f "$base" ] || "$MATRIZ/fetch.sh" "$imagen" >&2 || return 1
+  "$MATRIZ/fetch.sh" "$imagen" >&2 || return 1   # also when cached: fetch.sh checks it against its pin on every use
   python3 -I "$MATRIZ/proxy.py" "$P_PROXY" </dev/null >/dev/null 2>"$R/proxy.log" &
   echo $! >"$R/proxy.pid"
   ssh-keygen -q -t ed25519 -N '' -f "$R/key"
@@ -117,11 +117,13 @@ EOF
 }
 
 # apt_repo <name> <key url> <key fingerprint> <deb line without signed-by>: a vendor's apt repository on the lab host, only if
-# its signing key has the pinned fingerprint (the key is fetched through the proxy; apt then checks every package against it)
+# its signing key has the pinned fingerprint and the file holds no other key (the key is fetched through the proxy; apt then checks
+# every package against it)
 apt_repo() {
   local n=$1 url=$2 fpr=$3 linea=$4
   H "set -e; t=\$(mktemp); env $proxy_env curl -fsSL --max-time 60 -o \$t '$url'
-     gpg --show-keys --with-colons \$t | awk -F: -v k=$fpr '\$1 == \"fpr\" && \$10 == k { e = 1 } END { exit !e }' || { echo 'the $n key does not have the pinned fingerprint' >&2; exit 1; }
+     gpg --show-keys --with-colons \$t | awk -F: -v k=$fpr '\$1 == \"pub\" { c++; p = 1; next } \$1 == \"fpr\" && p { if (\$10 == k) e = 1; p = 0 } END { exit !(e && c == 1) }' ||
+       { echo 'the $n key does not have the pinned fingerprint, or comes with other keys' >&2; exit 1; }
      gpg --dearmor <\$t >/usr/share/keyrings/lab-$n.gpg; rm -f \$t
      echo 'deb [signed-by=/usr/share/keyrings/lab-$n.gpg] $linea' >/etc/apt/sources.list.d/lab-$n.list" || { falla "the $n apt repository"; return 1; }
 }
@@ -132,9 +134,17 @@ dhcp_client() {
     sed -n 's/.*lease of \([0-9.]*\) obtained.*/\1/p' | head -1
 }
 
+# down_all: stops what this run started. A pid file is trusted only while that pid is still one of this run's (after a reboot it
+# may be anything): a qemu whose command line names this run's folder, or the proxy on this run's port
 down_all() {
-  local p
-  for p in "$R"/*.pid; do [ -f "$p" ] && kill "$(cat "$p")" 2>/dev/null; done
+  local p pid proxy
+  proxy=$(sed -n 's/^P_PROXY=//p' "$R/run.env" 2>/dev/null)
+  for p in "$R"/*.pid; do
+    [ -f "$p" ] || continue; pid=$(cat "$p"); [[ $pid =~ ^[0-9]+$ ]] || continue
+    case " $(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)" in
+      *qemu*" $R/"* | *qemu*"=$R/"* | *qemu*",$R/"* | *"/proxy.py ${proxy:-none} "*) kill "$pid" 2>/dev/null ;;
+    esac
+  done
   sleep 2
   rm -rf "$R"
 }

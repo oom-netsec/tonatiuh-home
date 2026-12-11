@@ -4,6 +4,7 @@
 set -u
 # the maintainer's own blocklist (all.sh exports it) would win over the test's in the hooks: the test uses only its own
 unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
+export TZ=UTC   # the maintainer commits in UTC (audit 0.4): the test's own commits carry +0000
 here=$(cd "$(dirname "$0")" && pwd)
 g="$here/guardian.sh"
 tmp=$(mktemp -d)
@@ -35,9 +36,10 @@ printf '%s\n' "# synthetic" "$term" >"$tmp/blocklist.txt"
 
 echo "guardian: green"
 d=$(tree green)
-mkdir -p "$d/marca"
-printf 'server 192.0.2.5\noctal %s is not an IP\nmac 00:00:5E:00:53:01\ncontainer 172.31.250.10\ndemo 198.51.100.7 203.0.113.9\n' "010.8"".8.8" >"$d/example.txt"
-base64 -d <<<"$png" >"$d/marca/logo.png"
+mkdir -p "$d/brand" "$d/release/compose"
+printf 'server 192.0.2.5\noctal %s is not an IP\nmac 00:00:5E:00:53:01\ndemo 198.51.100.7 203.0.113.9\n' "010.8"".8.8" >"$d/example.txt"
+printf 'container %s\n' "172.31.250"".10" >"$d/release/compose/compose.yml"
+base64 -d <<<"$png" >"$d/brand/logo.png"
 green "documentation, the compose network and an allowed logo" "$g" --tree "$d"
 green "with a blocklist and nothing from it" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 
@@ -57,8 +59,8 @@ d=$(tree mac); printf 'device %s\n' "02:00:00"":ab:cd:ef" >"$d/a.txt"
 red "a MAC not for documentation" "a.txt:1:mac" "$g" --tree "$d"
 d=$(tree maccisco); printf 'device %s\n' "0200.00""ab.cdef" >"$d/a.txt"
 red "a MAC in Cisco format" "a.txt:1:mac" "$g" --tree "$d"
-d=$(tree exif); mkdir -p "$d/marca"; base64 -d <<<"$png_exif" >"$d/marca/logo.png"
-red "a PNG with EXIF" "marca/logo.png:0:exif" "$g" --tree "$d"
+d=$(tree exif); mkdir -p "$d/brand"; base64 -d <<<"$png_exif" >"$d/brand/logo.png"
+red "a PNG with EXIF" "brand/logo.png:0:exif" "$g" --tree "$d"
 d=$(tree binario); base64 -d <<<"$png" >"$d/screenshot.png"
 red "a binary not on the list" "screenshot.png:0:binary" "$g" --tree "$d"
 # the tutorials' screenshots (Frontend's, demo data only) are allowed PNGs, in both languages; the same PNG one folder over is not
@@ -115,14 +117,14 @@ printf '%s\n' "Sol" >"$tmp/blocklist-short.txt"
 idr "a blocklisted author with a clean committer" identity-blocklist "$tmp/blocklist.txt" "${clean[@]}" bash -c "$(declare -f cm); r='$r'; cm 'Ana $term' ana@ejemplo.invalid Change"
 idr "a committer email on the blocklist" identity-blocklist "$tmp/blocklist.txt" env GIT_COMMITTER_EMAIL="x@$term.invalid" bash -c "$(declare -f cm); r='$r'; cm otra otra@ejemplo.invalid Change"
 idr "the blocklist in an identity, in capitals" identity-blocklist "$tmp/blocklist.txt" cm "ANA ${term^^}" ana@ejemplo.invalid "Change"
-idv "a short term inside an unrelated name passes" "$tmp/blocklist-short.txt" cm "Solange Martin" solange@ejemplo.invalid "Change"
+idr "a short term inside a longer name, too (audit 0.4, R5)" identity-blocklist "$tmp/blocklist-short.txt" cm "Solange Martin" solange@ejemplo.invalid "Change"
 idr "a short term as a whole word of a name" identity-blocklist "$tmp/blocklist-short.txt" cm "Ana Sol" ana@ejemplo.invalid "Change"
 idr "a short term as a field of an email" identity-blocklist "$tmp/blocklist-short.txt" cm "Ana" ana.sol@ejemplo.invalid "Change"
 idr "an assistant's vendor noreply address" identity-ai "$tmp/blocklist.txt" cm otra "noreply@$(printf '%s' "anth""ropic").com" "Change"
-idr "an assistant's name as the whole identity" identity-ai "$tmp/blocklist.txt" cm "$(printf '%s' "Cl""aude")" otra@ejemplo.invalid "Change"
+idr "an assistant's name as the whole identity" identity-ai "$tmp/blocklist.txt" cm "$(printf '%s' "Cl""aude Code")" otra@ejemplo.invalid "Change"
 idr "an assistant bot on GitHub's noreply domain" identity-ai "$tmp/blocklist.txt" cm "$(printf '%s' "Cop""ilot")" "$(printf '%s' "198982749+Cop""ilot@users.noreply.github.com")" "Change"
 idv "a person whose name contains an assistant's word" "$tmp/blocklist.txt" cm "$(printf '%s' "Jean-Cl""aude Dupont")" jc@ejemplo.invalid "Change"
-idv "an email whose domain contains an assistant's word" "$tmp/blocklist.txt" cm Ana "$(printf '%s' "ana@cop""ilot-kitchens.example")" "Change"
+idv "an email whose domain contains an assistant's word inside another" "$tmp/blocklist.txt" cm Ana "$(printf '%s' "ana@cop""ilotkitchens.example")" "Change"
 idr "a private IP inside an identity's email" identity-ip "$tmp/blocklist.txt" cm Ana "$(printf '%s' "ana@pc.192.168"".7.7.nip.io")" "Change"
 idr "a MAC inside an identity's email" identity-mac "$tmp/blocklist.txt" cm Ana "$(printf '%s' "ana@b8-27-eb""-12-34-56.lan")" "Change"
 printf 'device %s\n' "10"".9.9.9" >"$r/old.txt"
@@ -150,10 +152,10 @@ d=$(tree v4dash); printf 'host %s\n' "192-168""-7-7" >"$d/a.txt"; red "private I
 d=$(tree ip172); printf 'x %s\n' "172.16"".4.4" >"$d/a.txt"; red "IP 172.16/12" "a.txt:1:private-ip" "$g" --tree "$d"
 d=$(tree ip169); printf 'x %s\n' "169.254"".4.4" >"$d/a.txt"; red "IP 169.254/16" "a.txt:1:private-ip" "$g" --tree "$d"
 d=$(tree nul); { head -c 200000 /dev/zero | tr '\0' a; printf '\0\nserver %s\n' "10"".1.2.3"; } >"$d/a.txt"; red "an IP after a late NUL (read past the NUL, or the file is a disallowed binary)" "a.txt:" "$g" --tree "$d"
-d=$(tree pnggz); mkdir -p "$d/marca"; printf 'lives in %s\n' "$term" | gzip >"$d/marca/logo.png"; red "an allowed .png that is not a PNG" "marca/logo.png:0:binary" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
-d=$(tree pngip); mkdir -p "$d/marca"; { base64 -d <<<"$png"; printf 'server %s\n' "10"".1.2.3"; } >"$d/marca/logo.png"; red "an IP inside an allowed PNG" "marca/logo.png" "$g" --tree "$d"
-d=$(tree pngterm); mkdir -p "$d/marca"; { base64 -d <<<"$png"; printf '%s' "$term"; } >"$d/marca/logo.png"; red "the blocklist inside an allowed PNG" "marca/logo.png:0:blocklist" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
-d=$(tree pngdeep); mkdir -p "$d/marca/otra"; base64 -d <<<"$png" >"$d/marca/otra/logo.png"; red "«*» in an allowed pattern does not cross folders" "marca/otra/logo.png:0:binary" "$g" --tree "$d"
+d=$(tree pnggz); mkdir -p "$d/brand"; printf 'lives in %s\n' "$term" | gzip >"$d/brand/logo.png"; red "an allowed .png that is not a PNG" "brand/logo.png:0:binary" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+d=$(tree pngip); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf 'server %s\n' "10"".1.2.3"; } >"$d/brand/logo.png"; red "an IP inside an allowed PNG" "brand/logo.png" "$g" --tree "$d"
+d=$(tree pngterm); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf '%s' "$term"; } >"$d/brand/logo.png"; red "the blocklist inside an allowed PNG" "brand/logo.png:0:blocklist" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+d=$(tree pngdeep); mkdir -p "$d/brand/otra"; base64 -d <<<"$png" >"$d/brand/otra/logo.png"; red "«*» in an allowed pattern does not cross folders" "brand/otra/logo.png:0:binary" "$g" --tree "$d"
 printf '%s\n' "Ñandú""landia" "Pátz""cuaro" >"$tmp/blocklist2.txt"
 d=$(tree enye); printf 'lives in %s\n' "ñandú""landia" >"$d/a.txt"; red "the blocklist folds Ñ/ñ" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist2.txt" --tree "$d"
 d=$(tree accent); printf 'lives in %s\n' "patz""cuaro" >"$d/a.txt"; red "the blocklist ignores accents" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist2.txt" --tree "$d"
@@ -212,11 +214,15 @@ red "stops a staged private IP" "bad.txt:1:private-ip" git -C "$h" commit -q -m 
 git -C "$h" rm -q --cached bad.txt
 red "a local commit with another identity" "must be zylant" git -C "$h" -c user.name=otra commit -q --allow-empty -m Foreign
 red "a commit made here with another author (R1)" "must be zylant" git -C "$h" commit -q --allow-empty --author='Otra <otra@ejemplo.invalid>' -m 'Applied patch'
+red "a commit made here with an offset other than +0000 (the machine's zone leaks)" "offset must be +0000" env TZ=Etc/GMT+3 git -C "$h" commit -q --allow-empty -m Zoned
+red "a commit dated by hand with an offset" "offset must be +0000" env GIT_AUTHOR_DATE="2026-01-01T00:00:00+0300" git -C "$h" commit -q --allow-empty -m Dated
 
 git -C "$h" reset -q
 red "commit-msg: a private IP in the message" "message:1:private-ip" git -C "$h" commit -q --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
 red "commit-msg: the blocklist in the message" "message:1:blocklist" git -C "$h" commit -q --allow-empty -m "Visit $term"
-green "commit-msg: git's own comment lines do not count" bash -c "printf 'Clean\n# a comment with %s\n' '192.168''.7.7' >'$tmp/msg' && git -C '$h' commit -q --allow-empty --cleanup=strip -F '$tmp/msg' 2>&1"
+red "commit-msg: a «#» line is checked, --cleanup=verbatim keeps it (audit 0.4, R38)" "message:2:private-ip" bash -c "printf 'Clean\n# a comment with %s\n' '192.168''.7.7' >'$tmp/msg' && git -C '$h' commit -q --allow-empty --cleanup=verbatim -F '$tmp/msg'"
+printf 'Clean\n# ------------------------ >8 ------------------------\n# Do not modify or remove the line above.\nx %s\n' "192.168"".7.7" >"$tmp/msg"
+green "commit-msg: what «commit -v» adds below its scissors line is not the message" env GIT_EDITOR="cp '$tmp/msg'" git -C "$h" commit -q -v --allow-empty
 echo "pre-push"
 remote="$tmp/remote.git"; git init -q --bare "$remote"; git -C "$h" remote add origin "$remote"
 green "pre-push lets a clean history go" bash -c "git -C '$h' push -q origin main 2>&1"
@@ -233,16 +239,62 @@ backup="$tmp/backup.git"; git init -q --bare "$backup"; git -C "$h" remote add b
 red "pre-push: what another remote has is not exempt on the push to origin (R6)" "must be zylant" git -C "$h" push -q origin main
 git -C "$h" reset -q --hard origin/main
 c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree -p HEAD -m "From a pull request" "HEAD^{tree}")
-git -C "$h" update-ref refs/pull/1/head "$c"; git -C "$h" merge -q --ff-only "$c"
-green "pre-push lets an outside contribution from a pull request ref go" bash -c "git -C '$h' push -q origin main 2>&1"
+git -C "$h" reset -q --hard origin/main
+GIT_AUTHOR_DATE="2026-01-01T00:00:00+0300" GIT_COMMITTER_DATE="2026-01-01T00:00:00+0300" git -C "$h" commit -q --no-verify --allow-empty -m "Dated elsewhere"
+red "pre-push stops a commit made here with an offset other than +0000" "offset must be +0000" git -C "$h" push -q origin main
+git -C "$h" reset -q --hard origin/main
+# a pull request is the remote's own refs/pull/N/head (as GitHub keeps it), fetched here (audit 0.4, R34: a local ref is not enough)
+git -C "$h" push -q --no-verify origin "$c:refs/pull/1/head"; git -C "$h" fetch -q origin refs/pull/1/head:refs/pull/1/head; git -C "$h" merge -q --ff-only "$c"
+green "pre-push lets an outside contribution from the remote's pull request ref go" bash -c "git -C '$h' push -q origin main 2>&1"
+c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree -p HEAD -m "Not a pull request" "HEAD^{tree}")
+git -C "$h" update-ref refs/pull/9/head "$c"; git -C "$h" merge -q --ff-only "$c"
+red "pre-push: a refs/pull/* made locally exempts nothing (R34)" "must be zylant" git -C "$h" push -q origin main
+git -C "$h" update-ref -d refs/pull/9/head; git -C "$h" reset -q --hard origin/main
+# what is pushed besides commits (audit 0.4, R1): tag messages, tag and branch names, and new refs whose commits only another remote has
+git -C "$h" tag -a v9 -m "Release, built at $term"
+red "pre-push: an annotated tag's message" ":blocklist" git -C "$h" push -q origin v9
+git -C "$h" tag -d v9 >/dev/null; git -C "$h" tag -a v9 -m "Release $(printf '%s' "192.168"".7.7")"
+red "pre-push: a private IP in a tag's message" ":private-ip" git -C "$h" push -q origin v9
+git -C "$h" tag -d v9 >/dev/null; git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid tag -a v9 -m "Release"
+red "pre-push: an annotated tag made here by another tagger" "tagger must be zylant" git -C "$h" push -q origin v9
+git -C "$h" tag -d v9 >/dev/null; git -C "$h" tag -a v9 -m "Release 9"
+green "pre-push: a clean annotated tag on a pushed commit" bash -c "git -C '$h' push -q origin v9 2>&1"
+git -C "$h" tag "${term,,}-final"
+red "pre-push: a lightweight tag's name" ":blocklist" git -C "$h" push -q origin "${term,,}-final"
+git -C "$h" tag -d "${term,,}-final" >/dev/null; git -C "$h" branch "${term,,}-wip"
+red "pre-push: a branch's name" ":blocklist" git -C "$h" push -q origin "${term,,}-wip"
+git -C "$h" branch -D "${term,,}-wip" >/dev/null
+git -C "$h" checkout -q -b fresh; git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --no-verify --allow-empty -m "Only on the backup"
+git -C "$h" push -q --no-verify backup fresh
+red "pre-push: a new ref whose commits only another remote has is still checked" "must be zylant" git -C "$h" push -q origin fresh
+git -C "$h" checkout -q main; git -C "$h" branch -D fresh >/dev/null
 
 # a commit is judged by its own allowlist.txt on both sides (0.3.1): pre-commit and pre-push used to read the list of
-# whatever checkout ran the hook, so a commit that one checkout accepted could fail the push from another
-mkdir -p "$h/release/guardian"; cp "$here/allowlist.txt" "$h/release/guardian/"
+# whatever checkout ran the hook, so a commit that one checkout accepted could fail the push from another. A list never
+# authorises itself (audit 0.4, R4): a commit gets only the rules its parent had, and a change to the list says why
+printf 'The list\n\nAllowlist-change: %s\n' "the rules for a test" >"$tmp/why"
+mkdir -p "$h/release/guardian"; cp "$here/allowlist.txt" "$h/release/guardian/"; git -C "$h" add release
+red "commit-msg: a change to the allowlist without «Allowlist-change:» (R4)" "Allowlist-change" git -C "$h" commit -q -m "The list"
+green "the allowlist with its reason" bash -c "git -C '$h' commit -q -F '$tmp/why' 2>&1"
 printf 'red-archivo nota.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/allowlist.txt"
 printf 'device %s\n' "10.9""9.1.1" >"$h/nota.txt"; git -C "$h" add release nota.txt
+red "pre-commit: a rule does not cover the commit that adds it (R4)" "nota.txt:1:private-ip" git -C "$h" commit -q -F "$tmp/why"
+git -C "$h" reset -q nota.txt
+green "the rule first" bash -c "git -C '$h' commit -q -F '$tmp/why' 2>&1"
+git -C "$h" add nota.txt
 green "pre-commit accepts a private IP that the commit's own allowlist.txt allows" bash -c "git -C '$h' commit -q -m 'Allowed for this file' 2>&1"
-green "pre-push accepts the same commit (both read the commit's own list)" bash -c "git -C '$h' push -q origin main 2>&1"
+green "pre-push accepts the same commits (both read the commit's own list)" bash -c "git -C '$h' push -q origin main 2>&1"
+# what HEAD already has is judged with the staged list; only what the commit adds or changes with HEAD's rules (as --range does),
+# so a rule can be added for content already committed (e.g. a MAC a stricter regex now sees) without a deadlock
+printf 'wifi.%s.rssi\n' "02:00:5e:00"":99:01" >"$h/mac.txt"; git -C "$h" add mac.txt; git -C "$h" commit -q --no-verify -m "Seen only now"
+printf 'mac %s\n' "02:00:5e:00"":99:01" >>"$h/release/guardian/allowlist.txt"; git -C "$h" add release
+green "pre-commit: a rule alone, with its reason, for content already committed" bash -c "git -C '$h' commit -q -F '$tmp/why' 2>&1"
+printf 'mac %s\n' "02:00:5e:00"":99:02" >>"$h/release/guardian/allowlist.txt"; printf 'wifi.%s.rssi\n' "02:00:5e:00"":99:02" >"$h/mac2.txt"; git -C "$h" add release mac2.txt
+red "pre-commit: a rule plus a new file it would cover" "mac2.txt:1:mac" git -C "$h" commit -q -F "$tmp/why"
+git -C "$h" reset -q --hard origin/main
+echo "# baseline" >"$h/release/guardian/allowlist-baseline"; git -C "$h" add release
+red "commit-msg: the baseline without «Allowlist-change:»" "Allowlist-change" git -C "$h" commit -q -m "Baseline"
+git -C "$h" reset -q --hard origin/main
 printf 'device %s\n' "10.9""9.1.1" >"$h/other.txt"; git -C "$h" add other.txt
 red "the commit's allowance names only its file" "other.txt:1:private-ip" git -C "$h" commit -q -m "Another file"
 git -C "$h" commit -q --no-verify -m "Another file, skipping the hooks"
@@ -251,13 +303,15 @@ git -C "$h" reset -q --hard origin/main
 printf 'device %s\n' "10.9""9.1.1" >"$h/other.txt"; git -C "$h" add other.txt
 git -C "$h" commit -q --no-verify -m "A test IP before its allowance existed"
 printf 'red-archivo other.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/allowlist.txt"; git -C "$h" add release
-git -C "$h" commit -q -m "Its allowance, added later"
-green "an allowance added later covers the history before it (the tip's list)" bash -c "git -C '$h' push -q origin main 2>&1"
+git -C "$h" commit -q -F "$tmp/why"
+red "an allowance added later does not cover the history before it (R4)" "other.txt:1:private-ip" git -C "$h" push -q origin main
 
 # 0.4 renamed the list (permitidos.txt → allowlist.txt): a tree or a commit from before still has its rules read
 r5="$tmp/repo5"; git init -q -b main "$r5"; mkdir -p "$r5/release/guardian"
 git -C "$r5" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m Start; base5=$(git -C "$r5" rev-parse HEAD)
-printf 'red-archivo old.txt %s\nred-archivo release/guardian/permitidos.txt 0.0.0.0/0\n' "10.9""8.0.0/16" >"$r5/release/guardian/permitidos.txt"; printf 'device %s\n' "10.9""8.1.1" >"$r5/old.txt"
+printf 'red-archivo old.txt %s\nred-archivo release/guardian/permitidos.txt 0.0.0.0/0\n' "10.9""8.0.0/16" >"$r5/release/guardian/permitidos.txt"
+git -C "$r5" add -A; git -C "$r5" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -F "$tmp/why"
+printf 'device %s\n' "10.9""8.1.1" >"$r5/old.txt"
 git -C "$r5" add -A; git -C "$r5" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "Before the rename"
 green "a commit with the old list name keeps its rules (--range)" bash -c "cd '$r5' && '$g' --range $base5..HEAD"
 green "a tree with the old list name keeps its rules (--tree)" "$g" --tree "$r5"
@@ -266,6 +320,121 @@ green "a tree with the old list name keeps its rules (--tree)" "$g" --tree "$r5"
 d=$(tree oldopts); printf 'x %s\n' "10"".1.2.3" >"$d/a.txt"
 red "the 0.3 options still work (--lista-negra, --arbol)" "a.txt:1:private-ip" "$g" --lista-negra "$tmp/blocklist.txt" --arbol "$d"
 green "and --rango" bash -c "cd '$r5' && '$g' --rango $base5..HEAD"
+
+echo "guardian: audit 0.4 (R2-R5, R11-R16, R35-R37)"
+# txt <case> <line>: a tree with a.txt holding that line
+txt() { local d; d=$(tree "$1"); printf '%s\n' "$2" >"$d/a.txt"; echo "$d"; }
+# R2: MACs in the forms and places they are really written
+for c in "host b8-27-eb""-12-34-56.example.lan" "dev b8:27:eb"":12:34:56.example" "tapo-b8-27-eb""-12-34-56-cam" "b8:27:eb"":12:34:56-eth0" \
+  "cafe-b8-27-eb""-12-34-56" "arp a4:5e:60"":c:1d:2" "b8 27 eb"" 12 34 56" "serial b827eb""123456" "mac_address=b827eb""123456"; do
+  red "MAC: $c" "a.txt:1:mac" "$g" --tree "$(txt "mac-$RANDOM" "$c")"
+done
+for c in "dev 00:00:5E"":00:53:01 up" "png 89 50 4e 47"" 0d 0a 1a 0a" "addr 2001:db8:1:2"":3:4:5:6" "at 12:34"":56 today"; do
+  green "not a MAC: $c" "$g" --tree "$(txt "notmac-$RANDOM" "$c")"
+done
+# R3: a network entry without /prefix is an error that names its line (it used to allow every private IP)
+d=$(tree noprefix); mkdir -p "$d/release/guardian"; printf '# x\nnetwork %s\n' "10.0"".0.5" >"$d/release/guardian/allowlist.txt"; printf 'x %s\n' "192.168"".7.7" >"$d/a.txt"
+red "a network entry without /prefix stops the guardian" "allowlist.txt:2: network without /prefix" "$g" --tree "$d"
+printf 'network-file a.txt %s\n' "10.0"".0.5" >"$d/release/guardian/allowlist.txt"
+red "a network-file entry without /prefix stops the guardian" "allowlist.txt:1: network-file without /prefix" "$g" --tree "$d"
+red "ips.py: a network without /prefix is an error" "prefix" bash -c 'python3 -I "$0" "$1" </dev/null' "$here/ips.py" "10.0"".0.5"
+red "identity.py: a network without /prefix is an error" "prefix" bash -c 'python3 -I "$0" - "$1" "" </dev/null' "$here/identity.py" "10.0"".0.5"
+# R5: a term is found inside words and across . _ - and space, or with them removed
+printf '%s\n' "Ana Sol" >"$tmp/blocklist-two.txt"
+for c in "ana.sol" "ana_sol" "AnaSol" "ana-sol" "mi anasol2"; do
+  red "the blocklist across separators: $c" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "sep-$RANDOM" "x $c y")"
+done
+d=$(tree sepname); echo x >"$d/ana_sol.txt"; red "the blocklist across separators in a file name" "ana_sol.txt:0:blocklist-name" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$d"
+# R14: IPv4 written in other notations
+for c in "192.168.007"".001" "x1.192.168"".7.7" "7.7.168"".192.in-addr.arpa" "192.168.7"".x" "0300.0250"".07.07" "0xC0.0xA8"".0x07.0x07" "::ffff:c0a8"":707" "ip=32322""37319"; do
+  red "IPv4 as $c" "a.txt:1:" "$g" --tree "$(txt "v4-$RANDOM" "x $c y")"
+done
+green "an octal-looking public IP and an SNMP OID are not private IPs" "$g" --tree "$(txt v4ok "$(printf 'dns %s oid %s' "010.8"".8.8" "1.3.6.1.4.1.2021"".10.1.3.1")")"
+# R15: the blocklist in other encodings in text
+rev=$(rev <<<"$term")
+for c in "$(printf '%s' "${term:0:4}")"$'\n'"$(printf '%s' "${term:4}")" "$(printf '%s' "$term" | od -An -tx1 | tr -d ' \n')" \
+  "$(printf '%s' "$term" | od -An -tx1 | tr -d '\n' | sed 's/ /%/g')" "$rev" "$(printf 'lives in %s, room' "$term" | iconv -t UTF-16LE | base64 -w0)"; do
+  red "the blocklist encoded: ${c:0:12}…" "a.txt:" "$g" --blocklist "$tmp/blocklist.txt" --tree "$(txt "enc-$RANDOM" "$c")"
+done
+# R16: TONATIUH_REPO_URL exempts nothing unless it is a repository's https URL ending in «/»
+d=$(tree repo-url-bad); printf 'ELF\0%s\0' "$term" >"$d/core"
+red "TONATIUH_REPO_URL that is not a repository URL is an error" "TONATIUH_REPO_URL" env TONATIUH_REPO_URL="$term" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+# R35: the compose networks only in the files that describe them
+d=$(tree compose-net); mkdir -p "$d/release/compose"; printf 'subnet %s\n' "172.31.250"".0/28" >"$d/release/compose/compose.yml"
+green "the compose network in compose.yml" "$g" --tree "$d"
+printf 'home %s\n' "172.31.250"".9" >"$d/notes.txt"
+red "the compose network in any other file" "notes.txt:1:private-ip" "$g" --tree "$d"
+# R37: an assistant's mention inside a binary
+d=$(tree ia-bin); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf '%s' "Co-Authored""-By: x"; } >"$d/brand/logo.png"
+red "an assistant mention inside an allowed PNG" "brand/logo.png:0:ai" "$g" --tree "$d"
+d=$(tree ia-text); printf 'This file was %s.\n' "written by an A""I assistant" >"$d/README.md"
+red "«written by» an assistant, in a file" "README.md:1:ai" "$g" --tree "$d"
+
+echo "guardian: range, audit 0.4"
+r6="$tmp/repo6"; git init -q -b main "$r6"; mkdir -p "$r6/release/guardian"
+cm6() { git -C "$r6" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q "$@"; }
+in6() { bash -c "cd '$r6' && '$g' --blocklist '$tmp/blocklist.txt' --range $1"; }
+cp "$here/allowlist.txt" "$r6/release/guardian/"; git -C "$r6" add -A; cm6 -m "Start"; base6=$(git -C "$r6" rev-parse HEAD)
+# R12: assistants' identities, and a person with one of their first names
+ai=$(printf '%s' "Cl""aude")
+for who in "$ai Opus 4|$(printf '%s' "cl""aude")@example.com" "$ai Code Bot|x@ejemplo.invalid" "$(printf '%s' "cl""aude")-bot|x@ejemplo.invalid" "$ai (AI)|x@ejemplo.invalid" \
+  "Ana ($(printf '%s' "ai""der"))|ana@ejemplo.invalid" "$(printf '%s' "open""hands")|x@ejemplo.invalid" "$(printf '%s' "Chat""GPT Codex")|x@ejemplo.invalid"; do
+  git -C "$r6" -c user.name="${who%|*}" -c user.email="${who#*|}" commit -q --allow-empty -m Change
+  red "an assistant's identity: ${who%|*}" ":0:identity-ai" in6 "$base6..HEAD"; git -C "$r6" reset -q --hard "$base6"
+done
+git -C "$r6" -c user.name="$ai" -c user.email="$(printf '%s' "cl""aude").martin@ejemplo.invalid" commit -q --allow-empty -m Change
+green "a person called $ai" in6 "$base6..HEAD"; git -C "$r6" reset -q --hard "$base6"
+for t in "$(printf '%s' "Assisted""-by: Cursor")" "$(printf '%s' "Co-developed""-by: GPT-4o")"; do
+  cm6 --allow-empty -m "$(printf 'Change\n\n%s' "$t")"; red "a trailer naming an assistant: ${t%%:*}" ":0:ai" in6 "$base6..HEAD"; git -C "$r6" reset -q --hard "$base6"
+done
+# R13: an identity with a bare MAC, an IPv6 or a hex IPv4
+for e in "ana@b827eb""123456.lan" "ana@[fd12:3456:""789a::1]" "ana@0xC0A8""0707.lan"; do
+  git -C "$r6" -c user.name=Ana -c user.email="$e" commit -q --allow-empty -m Change
+  red "an identity with ${e#ana@}" ":0:identity-" in6 "$base6..HEAD"; git -C "$r6" reset -q --hard "$base6"
+done
+# R5: identities
+for e in "anasol@ejemplo.invalid" "x@ana-sol2.lan"; do
+  git -C "$r6" -c user.name=Ana -c user.email="$e" commit -q --allow-empty -m Change
+  red "the blocklist inside an identity: $e" ":0:identity-blocklist" bash -c "cd '$r6' && '$g' --blocklist '$tmp/blocklist-two.txt' --range $base6..HEAD"; git -C "$r6" reset -q --hard "$base6"
+done
+# R4: a change to the allowlist is flagged unless the message says why, and what a commit adds never covers that commit or the history before it
+printf 'network-file x.txt %s\n' "10.97"".0.0/16" >>"$r6/release/guardian/allowlist.txt"; printf 'device %s\n' "10.97"".1.1" >"$r6/x.txt"
+git -C "$r6" add -A; cm6 -m "Rule and file together"
+red "an allowlist change without «Allowlist-change:»" "release/guardian/allowlist.txt:0:allowlist-changed" in6 "$base6..HEAD"
+red "a rule does not cover the commit that adds it" "x.txt:1:private-ip" in6 "$base6..HEAD"
+git -C "$r6" reset -q --soft "$base6"; git -C "$r6" reset -q x.txt; cm6 -m "$(printf 'A test network\n\nAllowlist-change: x.txt needs a private IP')"
+git -C "$r6" add x.txt; cm6 -m "The file"
+green "the rule first (with its reason), then the file" in6 "$base6..HEAD"
+git -C "$r6" reset -q --hard "$base6"; printf 'device %s\n' "10.97"".1.1" >"$r6/x.txt"; git -C "$r6" add x.txt; cm6 -m "The file first"
+printf 'network-file x.txt %s\n' "10.97"".0.0/16" >>"$r6/release/guardian/allowlist.txt"; git -C "$r6" add -A; cm6 -m "$(printf 'Rule\n\nAllowlist-change: later')"
+red "a rule added later does not cover the history before it" "x.txt:1:private-ip" in6 "$base6..HEAD"
+git -C "$r6" reset -q --hard "$base6"; printf 'mac-file %s\n' "**" >>"$r6/release/guardian/allowlist.txt"; printf 'mac %s\n' "b8:27:eb"":12:34:56" >"$r6/y.txt"
+git -C "$r6" add -A; cm6 -m "$(printf 'Everything\n\nAllowlist-change: why not')"
+red "a rule that hides everything does not hide its own commit" "y.txt:1:mac" in6 "$base6..HEAD"
+# the baseline: history before the first commit that adds allowlist-baseline is judged as in 0.3.1, the rest with R4
+git -C "$r6" reset -q --hard "$base6"
+printf 'network-file z.txt %s\n' "10.96"".0.0/16" >>"$r6/release/guardian/allowlist.txt"; printf 'device %s\n' "10.96"".1.1" >"$r6/z.txt"
+git -C "$r6" add -A; cm6 -m "Rule and file together, before the baseline"
+echo "# baseline" >"$r6/release/guardian/allowlist-baseline"; git -C "$r6" add -A; cm6 -m "$(printf 'Baseline\n\nAllowlist-change: reviewed')"
+green "before the baseline, a rule with its file and no «Allowlist-change:» pass (0.3.1)" in6 "$base6..HEAD"
+baseline6=$(git -C "$r6" rev-parse HEAD)
+printf 'network-file w.txt %s\n' "10.95"".0.0/16" >>"$r6/release/guardian/allowlist.txt"; printf 'device %s\n' "10.95"".1.1" >"$r6/w.txt"
+git -C "$r6" add -A; cm6 -m "Rule and file together, after the baseline"
+red "after the baseline, the same is flagged (allowlist-changed)" "allowlist.txt:0:allowlist-changed" in6 "$base6..HEAD"
+red "after the baseline, the same is flagged (its own rule)" "w.txt:1:private-ip" in6 "$base6..HEAD"
+git -C "$r6" reset -q --hard "$baseline6"; echo "# moved" >>"$r6/release/guardian/allowlist-baseline"; git -C "$r6" add -A; cm6 -m "Baseline changed"
+red "changing the baseline without «Allowlist-change:»" "allowlist-baseline:0:allowlist-changed" in6 "$base6..HEAD"
+git -C "$r6" commit -q --amend -m "$(printf 'Baseline changed\n\nAllowlist-change: a reason')"
+green "changing the baseline with its reason" in6 "$base6..HEAD"
+git -C "$r6" reset -q --hard "$baseline6"; git -C "$r6" rm -q release/guardian/allowlist-baseline; cm6 -m "Baseline gone"
+red "deleting the baseline without «Allowlist-change:»" "allowlist-baseline:0:allowlist-changed" in6 "$base6..HEAD"
+# R36: a link in a commit
+git -C "$r6" reset -q --hard "$base6"; ln -s /etc/hostname "$r6/l"; git -C "$r6" add l; cm6 -m "A link"
+red "a link out of the tree in a commit" ":l:0:link" in6 "$base6..HEAD"
+# R11: an annotated tag by someone else
+git -C "$r6" reset -q --hard "$base6"; cm6 --allow-empty -m "Tagged"; git -C "$r6" -c user.name=otra -c user.email=otra@ejemplo.invalid tag -a v8 -m "Release"
+red "an annotated tag by someone else" "tag:v8:0:author" in6 "$base6..HEAD"
+git -C "$r6" tag -d v8 >/dev/null
 
 echo "the guardian over its own files"
 d=$(tree own); mkdir -p "$d/release"; cp -r "$here" "$d/release/guardian"; rm -rf "$d/release/guardian/__pycache__"

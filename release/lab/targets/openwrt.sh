@@ -32,7 +32,7 @@ set dhcp.lan.start='100'
 set dhcp.lan.limit='50'
 set rpcd.lab=login
 set rpcd.lab.username='$LAB_RO_USER'
-set rpcd.lab.password='$(openssl passwd -1 "$LAB_RO_PASS")'
+set rpcd.lab.password='$(openssl passwd -6 "$LAB_RO_PASS")'
 add_list rpcd.lab.read='lab-ro'
 commit
 UCI

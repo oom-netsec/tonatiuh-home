@@ -14,11 +14,11 @@ Casi cualquier impresora de red habla **IPP** (Internet Printing Protocol, RFC 8
 Las preguntas de estado de IPP no piden usuario, así que no hay usuario de solo lectura que crear.
 
 1. Asegúrate de que IPP esté activo (casi siempre lo está). En la página web de la impresora puede aparecer como IPP, IPP Everywhere o AirPrint (ruta de menú todavía sin confirmar en un firmware concreto).
-2. En «Agregar aparato», busca la impresora IPP y escribe su dirección (por ejemplo `192.0.2.30`, o su dirección IPP completa si la sabes). Presiona «Probar» y guarda.
+2. En «Agregar aparato», busca la impresora IPP y escribe su dirección (por ejemplo `192.0.2.30`, o su dirección IPP completa si la sabes). Presiona «Probar conexión» y guarda.
 
 | Lo que verás | Lo que no |
 |---|---|
-| Estado, tinta o tóner y papel | Los trabajos de impresión y su contenido: no se leen |
+| Estado, y niveles de tinta o tóner | Los trabajos de impresión y su contenido: no se leen |
 | | Lo que la impresora no publica por IPP |
 
 <a id="bambu"></a>
@@ -32,7 +32,7 @@ Impresoras 3D Bambu Lab (series X1, P1 y A1) ligadas a una cuenta Bambu. Tonatiu
 
 1. Necesitas tres cosas: el UID de tu cuenta de la nube de Bambu (solo dígitos), el número de serie de la impresora y un token de acceso.
 2. Tonatiuh no consigue el token por ti. Una fuente conocida es una integración Bambu Lab de Home Assistant en la que ya iniciaste sesión.
-3. En «Agregar aparato», escríbelos y presiona «Probar».
+3. En «Agregar aparato», escríbelos. El campo obligatorio **server** es el servidor MQTT en la nube de Bambu de tu cuenta, escrito como host y puerto sin `mqtts://`: `<algo>.mqtt.bambulab.com:8883`. Tonatiuh rechaza cualquier otra dirección. Qué nombre corresponde a la región de tu cuenta (por ejemplo `us` para la mayoría de las cuentas, `cn` para cuentas en China) todavía está sin confirmar; la misma integración que te dio el token suele mostrarlo. Luego presiona «Probar conexión».
 4. Si después la nube rechaza el token, el panel te dice que vuelvas a enlazar la impresora: repite estos pasos con un token nuevo.
 
 **No hay acceso de solo lectura.** El token de Bambu no separa leer de escribir: quien lo tiene puede controlar la impresora. Tonatiuh lo guarda cifrado y solo lee. Lo único que puede cambiar es la **luz** de la impresora, y solo si lo configuras aparte, en sus archivos; cada cambio pide el PIN y queda en la bitácora.

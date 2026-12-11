@@ -28,12 +28,12 @@ setup() {
   : >"$LOG"
   cp "$REPO/release/tonatiuh" "$REPO/release/install.sh" "$REPO/release/compose/compose.yml" "$REPO/release/compose/compose.tftp.yml" "$PKG/"
   cp "$REPO"/release/site/{core,collector,executor,discovery}.json "$PKG/config/"
-  printf 'version=0.1.0\ncommit=0\narquitecturas=amd64 arm64\n' >"$PKG/version.txt"
+  printf 'version=0.1.0\ncommit=0\narchitectures=amd64 arm64\n' >"$PKG/version.txt"
   for a in amd64 arm64; do
-    echo "image $a" | gzip >"$tmp/case/imagenes-$a.tar.gz"
-    for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PKG/imagenes-$a.txt"
+    echo "image $a" | gzip >"$tmp/case/images-$a.tar.gz"
+    for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PKG/images-$a.txt"
   done
-  tar -C "$tmp/case" -cf "$PKG/tonatiuh-imagenes-0.1.0.tar" imagenes-amd64.tar.gz imagenes-arm64.tar.gz
+  tar -C "$tmp/case" -cf "$PKG/tonatiuh-images-0.1.0.tar" images-amd64.tar.gz images-arm64.tar.gz
   echo x86_64 >"$STATE/arch"
   distro "$d"
   # what was already on the machine: uninstalling never touches it
@@ -74,12 +74,15 @@ make_fakes() {
 # 0.4 update: «run … core -upgrade /host» runs $STATE/upgrade.sh with the mounted root (missing: it does nothing and says 0);
 # a compose «up» fails once if $STATE/up-fails exists (an unhealthy start)
 case " $* " in *" -upgrade /host "*) r=$(printf "%s\n" "$@" | sed -n "s|^\(.*\):/host:z$|\1|p"); [ ! -x "$STATE/upgrade.sh" ] || exec "$STATE/upgrade.sh" "$r"; exit 0;; esac
+case " $* " in *" up "*) echo "TONATIUH_RESTART=${TONATIUH_RESTART:-}" >"$STATE/compose-env";; esac   # what the compose restart policy gets
+case " $* " in *" up "*) [ ! -f "$STATE/up-fails" ] || [ ! -f "$STATE/up-touches" ] || echo migrated >"$(cat "$STATE/up-touches")";; esac   # a newer core migrated a database, then was unhealthy
 case " $* " in *" up "*) [ ! -f "$STATE/up-fails" ] || { rm -f "$STATE/up-fails"; exit 1; };; esac
 case "$1 ${2:-}" in
   "version "*) cat "$STATE/docker";;
+  "ps "*) [ ! -f "$STATE/running" ] || echo 0123abcd;;   # the containers of an install that was cut after starting them
   "compose version") echo "Docker Compose version v2.30.0";;
   "image inspect") grep -qx "$3" "$STATE/images" 2>/dev/null;;
-  "load "*) cut -d" " -f1 "$TONATIUH_SISTEMA/../package/imagenes-amd64.txt" >>"$STATE/images";;
+  "load "*) cut -d" " -f1 "$TONATIUH_SISTEMA/../package/images-amd64.txt" >>"$STATE/images";;
   "rmi "*) grep -vx "$2" "$STATE/images" >"$STATE/i2"; mv "$STATE/i2" "$STATE/images";;
   *) ;;
 esac'

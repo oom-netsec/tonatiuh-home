@@ -30,29 +30,29 @@ For a home, 1 GB of free memory and 2 GB of disk are enough. All the containers 
 Download the `tonatiuh-<version>.tar.gz` package and its checksum, `tonatiuh-<version>.tar.gz.sha256`, from the [Releases](../../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
 
 ```bash
-sha256sum -c tonatiuh-0.3.1.tar.gz.sha256
+sha256sum -c tonatiuh-0.4.0.tar.gz.sha256
 ```
 
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.3.1.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](../release/signing/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.4.0.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](../release/signing/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.3.1.tar.gz.sig <tonatiuh-0.3.1.tar.gz
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
 ```
 
-With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to the package, `install.sh` checks it by itself; `--key <path>` gives it the key from elsewhere, and `--require-signature` makes it stop if the signature cannot be checked.
+With the `.sig` next to the package, `install.sh` checks it by itself against the release key pinned inside it (the same as `release/signing/tonatiuh-release.pub`) and prints that key's fingerprint; a `.pub` lying next to the package is never trusted; `--key <path>` gives it the key from elsewhere, and `--require-signature` makes it stop if the signature cannot be checked.
 
 Unpack it and run the installer as root:
 
 ```bash
-tar xzf tonatiuh-0.3.1.tar.gz
+tar xzf tonatiuh-0.4.0.tar.gz
 ```
 
 ```bash
-sudo ./0.3.1/install.sh
+sudo ./0.4.0/install.sh
 ```
 
 It first detects your distribution, the architecture, the container engine, the init system (systemd, OpenRC or other), the firewall and whether avahi is there. Then it shows the plan, step by step, and asks "Continue?". If you answer no, it touches nothing.
@@ -60,7 +60,7 @@ It first detects your distribution, the architecture, the container engine, the 
 To see only the plan, without touching anything:
 
 ```bash
-sudo ./0.3.1/install.sh --plan
+sudo ./0.4.0/install.sh --plan
 ```
 
 When it finishes it gives you two things:
@@ -73,7 +73,7 @@ When it finishes it gives you two things:
 | Option | What it does |
 |---|---|
 | `--plan` | Only shows the plan. |
-| `--require-signature` | Stops if the release signature cannot be checked (`tonatiuh-<version>.tar.gz.sig` and `tonatiuh-release.pub` next to the package, or `--key`). |
+| `--require-signature` | Stops if the release signature cannot be checked (`tonatiuh-<version>.tar.gz.sig` next to the package, checked with the pinned key or `--key`). |
 | `--key <path>` | The release public key (`tonatiuh-release.pub`) from another place. |
 | `--yes` | Answers yes to everything, except the firewall, which is never forced. |
 | `--install-engine` | If there is no container engine, installs one without asking. |
@@ -89,7 +89,7 @@ When it finishes it gives you two things:
 Before touching anything, the installer checks every port Tonatiuh uses: 443 and 80, 1883 and 8883 (MQTT), 5514/udp (syslog) and 8555 (video). If one is taken (another Mosquitto on 1883 is common), it says so, suggests a free one and does not install. For example:
 
 ```bash
-sudo ./0.3.1/install.sh --https-port 8443 --http-port 8080
+sudo ./0.4.0/install.sh --https-port 8443 --http-port 8080
 ```
 
 The address becomes `https://<IP>:8443`.
@@ -110,13 +110,13 @@ On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image,
 
 > **Beta:** the image is tested in parts (its contents, checked automatically, and the first start, on a real Raspberry Pi), but not yet written to a card end to end. If something fails, the [normal method](#install) works just as well on the Pi.
 
-1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.3.1-raspberrypi-arm64.img.xz` and `tonatiuh-0.3.1-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
+1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
 
    ```bash
-   sha256sum -c tonatiuh-0.3.1-raspberrypi-arm64.img.xz.sha256
+   sha256sum -c tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256
    ```
 
-   On Windows: `certutil -hashfile tonatiuh-0.3.1-raspberrypi-arm64.img.xz SHA256`, and compare the result with the one in the `.sha256` file.
+   On Windows: `certutil -hashfile tonatiuh-0.4.0-raspberrypi-arm64.img.xz SHA256`, and compare the result with the one in the `.sha256` file.
 
 2. **Write it with Raspberry Pi Imager** (from raspberrypi.com/software):
    - *Device*: your Raspberry Pi 4 or 5.
@@ -139,7 +139,7 @@ On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image,
 
 ## First start
 
-Open the address in your browser. The first time it warns that the certificate is not trusted: Tonatiuh creates its own local certificate authority (CA) on every installation. You can go on, or install the CA, which you can download from `http://<IP>/ca.crt`. Its fingerprint is shown at the end of the wizard so you can check that it is yours.
+Open the address in your browser. The first time it warns that the certificate is not trusted: Tonatiuh creates its own local certificate authority (CA) on every installation. You can go on, or [install the CA](#installing-the-ca), which you can download from `http://<IP>/ca.crt`. Its fingerprint is shown at the end of the wizard so you can check that it is yours.
 
 The wizard asks for:
 
@@ -150,7 +150,25 @@ The wizard asks for:
 5. whether to measure the internet speed: it goes out to speed.cloudflare.com and is on by default;
 6. the name of your internet provider and of your home (optional).
 
-When you finish, the wizard is gone. The first thing you see is "On your network": what Tonatiuh found on your network (IP, MAC, maker, when it was last seen). From there you approve devices one by one or with "Approve all".
+When you finish, the wizard is gone. The first thing you see is "On your network": what Tonatiuh found on your network (IP, MAC, maker, when it was last seen). From there you approve devices one by one or with "Approve all". To add your router, switches, access points and the rest with «Add device», see [Supported devices](devices/README.md) (every brand and family, how far each was tested, and a guide for each) and the [tutorials](tutorials/README.md).
+
+### Installing the CA
+
+Optional: it only stops the browser's warning, and Tonatiuh works the same without it. Install it only on your own devices.
+
+1. **Download it** from `http://<IP>/ca.crt` or `http://tonatiuh.local/ca.crt` (if you installed with `--http-port`, add `:<that port>`). It is saved as `tonatiuh-ca.crt`. That page is not encrypted, so check the file before trusting it.
+2. **Check its fingerprint.** It must be the SHA-256 fingerprint the wizard showed at the end (the same digits; colons and upper or lower case don't matter). If it is different, stop and don't install it.
+   - Linux and macOS: `openssl x509 -in tonatiuh-ca.crt -noout -fingerprint -sha256`
+   - Windows: `certutil -dump tonatiuh-ca.crt`, the line `Cert Hash(sha256)`.
+3. **Install it** on each device. Menu names change a little between versions:
+   - **Windows:** double-click `tonatiuh-ca.crt` → *Install Certificate* → *Current User* → *Place all certificates in the following store* → *Browse* → *Trusted Root Certification Authorities* → *Finish*, and say yes to the warning. Edge and Chrome use it.
+   - **macOS:** double-click `tonatiuh-ca.crt`; it goes into the *login* keychain in Keychain Access. Open the certificate there (its name starts with "Tonatiuh"), expand *Trust* and set *When using this certificate* to *Always Trust*; close it and type your password. Safari and Chrome use it.
+   - **Linux:** on Debian, Ubuntu and Raspberry Pi OS, `sudo cp tonatiuh-ca.crt /usr/local/share/ca-certificates/` and then `sudo update-ca-certificates`; on Fedora, AlmaLinux and Rocky, `sudo cp tonatiuh-ca.crt /etc/pki/ca-trust/source/anchors/` and then `sudo update-ca-trust`.
+   - **Firefox** (on any system) may keep its own list: if it still warns, *Settings* → *Privacy & Security* → *Certificates* → *View Certificates* → *Authorities* → *Import*, pick `tonatiuh-ca.crt` and tick *Trust this CA to identify websites*.
+   - **Android:** *Settings* → *Security* → *Encryption & credentials* → *Install a certificate* → *CA certificate*, and pick the downloaded file (on some phones it is under *More security settings*).
+   - **iPhone and iPad:** open `http://<IP>/instalar` in **Safari**; that page walks you through it (in Spanish for now). In short: download the certificate and allow it; *Settings* → *Profile Downloaded* → *Install* (check the SHA-256 fingerprint under *More Details* first); then *Settings* → *General* → *About* → *Certificate Trust Settings* and turn on "Tonatiuh".
+
+After a reinstall Tonatiuh has a new CA: remove the old one and install the new one the same way.
 
 ## The `tonatiuh` command
 
@@ -165,11 +183,17 @@ When you finish, the wizard is gone. The first thing you see is "On your network
 | `sudo tonatiuh create-admin <user>` | Creates another administrator if you lost access (asks for the password). |
 | `sudo tonatiuh uninstall [--delete-data]` | Undoes the installation (below). |
 
-**Encrypted copies** (on days 1 and 15, kept six months) are made by Tonatiuh itself in `/opt/tonatiuh/archives`, only if you give it one or more [age](https://age-encryption.org) public keys in `archives.recipients` of `/opt/tonatiuh/config/core.json`. Without keys it copies nothing: it never keeps an unencrypted copy.
+**Encrypted copies** (on days 1 and 15, kept six months) are made by Tonatiuh itself in `/opt/tonatiuh/archives`, only if you give it one or more [age](https://age-encryption.org) public keys in `archives.recipients` of `/opt/tonatiuh/config/core.json`. Without keys it copies nothing: it never keeps an unencrypted copy. The days are changed with `archives.days` (for example `[1, 8, 15, 22]`), and you can ask for a copy at any time by leaving a file named `request` next to the copies (`sudo tonatiuh archive` does the same):
+
+```bash
+sudo touch /opt/tonatiuh/archives/request
+```
+
+In less than a minute the copy appears (with the time in its name) and the `request` file is removed. Copies older than six months are pruned, only when the machine's clock can be trusted.
 
 What each one carries:
 - `tonatiuh backup` carries everything, including the collector's store: the cameras' passwords and the secrets of the devices you added, encrypted, together with their key (`connector-secrets.key`). That is why it restores completely.
-- The encrypted copies of days 1 and 15 are made by the core, which cannot read the store: they carry the databases, the settings and the devices' blocks (`connectors.json`, without secrets). If you restore from one of them, type the devices' and cameras' passwords again.
+- The encrypted copies of days 1 and 15 are made by the core, which cannot read the store: they carry the databases, the settings, the devices' blocks (`connectors.json`, without secrets), the switches' configuration backups (`backups/`) and the floors' backgrounds (`backgrounds/`). Those two folders go in `data` when restoring. If you restore from one of them, type the devices' and cameras' passwords again.
 
 The devices' secrets are kept encrypted, with their key in another file of the same store. That protects a copy of the store that does not carry the key; it does not protect against someone who can read the whole disk. Look after the backup as you would look after those passwords.
 
@@ -250,7 +274,8 @@ Everything is in `/opt/tonatiuh`. Outside it there are only the `/usr/local/bin/
 | `settings`, `store` | What the first start answered and the devices' blocks; the collector's encrypted secrets. |
 | `config`, `compose`, `tonatiuh.env` | The configuration the installer wrote. |
 | `secrets` | The keys between services and the devices' credentials, each service in its own folder. |
-| `agents`, `mqtt`, `edge`, `executor`, `pin` | The agents' broker, the web front's certificates, the executor's journal and the PIN. |
+| `agents`, `mqtt` | The agents' MQTT users; the CA and certificate of their broker. |
+| `edge`, `executor`, `pin` | The web front's certificates and its local CA, the executor's journal and the PIN. |
 | `archives`, `backups` | The encrypted copies and the `tonatiuh backup` backups. |
 
 On Fedora, AlmaLinux and Rocky (SELinux on), the folders are mounted with the label SELinux needs; there is no need to turn it off.

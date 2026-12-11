@@ -17,7 +17,7 @@ OPNsense has no "read only" switch: its privileges are per page and API path. Th
    - **Status: Interfaces** (`page-status-interfaces`): the interfaces and their state;
    - the **Dnsmasq** DNS/DHCP privilege (`page-services-dnsforwarder`): the DHCP leases.
 3. Save, then in the same user, under **API keys**, create a key. OPNsense downloads a small file with the key and its secret; keep it like a password and delete the file once Tonatiuh has them (menu path not yet confirmed against a specific firmware).
-4. In «Add device», fill in its address and the read-only user (the key and its secret), then press «Test». Over https, with the fingerprint pinned it reads; without it, it reads nothing and «Test» shows the certificate fingerprint it saw so you can pin it.
+4. In «Add device», fill in its address and the read-only user (the key and its secret), then press «Test connection». Over https, with the fingerprint pinned it reads; without it, it reads nothing and «Test connection» shows the certificate fingerprint it saw so you can pin it.
 
 **Know this before you do it:** there is no lease-only privilege. The Dnsmasq one is the only privilege that covers the DHCP leases, and it also lets that key change Dnsmasq's settings. Tonatiuh only reads with it, but whoever holds the key could change Dnsmasq. Everything else is refused to this key.
 

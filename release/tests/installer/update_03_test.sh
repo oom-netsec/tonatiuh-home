@@ -19,8 +19,8 @@ package_03() {
   tar -C "$tmp" -cf "$P03/tonatiuh-imagenes-0.3.1.tar" imagenes-amd64.tar.gz imagenes-arm64.tar.gz
 }
 # the 0.4 package: the harness's, as 0.4.0
-package_04() { sed -i 's/^version=.*/version=0.4.0/' "$PKG/version.txt"; sed -i 's/:0.1.0 /:0.4.0 /' "$PKG"/imagenes-*.txt
-  mv "$PKG/tonatiuh-imagenes-0.1.0.tar" "$PKG/tonatiuh-imagenes-0.4.0.tar"; }
+package_04() { sed -i 's/^version=.*/version=0.4.0/' "$PKG/version.txt"; sed -i 's/:0.1.0 /:0.4.0 /' "$PKG"/images-*.txt
+  mv "$PKG/tonatiuh-images-0.1.0.tar" "$PKG/tonatiuh-images-0.4.0.tar"; }
 # what a fake «core -upgrade» does: the renames Backend's does (enough of them for the CLI's steps), or it fails
 upgrade_ok() { cat >"$STATE/upgrade.sh" <<'EOF'
 #!/bin/bash
@@ -43,7 +43,7 @@ EOF
 upgrade_fails() { printf '#!/bin/sh\necho "upgrade: settings/connectors.json: unknown connector «x»" >&2\nexit 1\n' >"$STATE/upgrade.sh"; chmod +x "$STATE/upgrade.sh"; }
 install_03() {
   setup debian-13; with_docker; package_03
-  sh "$P03/tonatiuh" instalar --si --cortafuegos no >"$tmp/s03" 2>&1 || { fail "0.3.1 did not install: $(tail -3 "$tmp/s03")"; return 1; }
+  sh "$P03/tonatiuh" instalar --si --cortafuegos no "$@" >"$tmp/s03" 2>&1 || { fail "0.3.1 did not install: $(tail -3 "$tmp/s03")"; return 1; }
   echo QWERTY23 >"$ROOT/datos/primer-arranque.txt"; echo "household data" >"$ROOT/datos/operacion.db"
   package_04
 }
@@ -108,4 +108,52 @@ install_03 || exit 1
 before=$(root_snapshot); upgrade_ok; : >"$LOG"
 s=$(TONATIUH_TEST_FREE_KB=1 sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
 [ "$rc" != 0 ] && grep -qiE "disk|disco" <<<"$s" && [ "$(root_snapshot)" = "$before" ] && [ -z "$(mutations)" ] && ok "without room for the copy it stops before touching anything" || fail "disk ($rc): $s"
+# 5. with 0.3's firewall limit on (audit 0.4, N5): its chain, TONATIUH-PRIVADAS, and its PREROUTING jumps go; 0.4 puts its own back
+install_03 --limitar si || exit 1
+upgrade_ok; : >"$LOG"
+s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null) || fail "update with the limit: $s"
+grep -q 'iptables -t raw -X TONATIUH-PRIVADAS$' "$LOG" && grep -q 'iptables -t raw -D PREROUTING .*-j TONATIUH-PRIVADAS' "$LOG" &&
+  ok "the update removes 0.3's chain TONATIUH-PRIVADAS and its jumps" || fail "0.3 chain left: $(grep -- '-t raw' "$LOG" | head -5)"
+grep -q 'iptables -t raw -N TONATIUH-PRIVATE$' "$LOG" && ok "and applies 0.4's own chain right away, not at the next start (M14)" || fail "0.4 chain not applied: $(grep -- '-t raw' "$LOG" | tail -3)"
+# and uninstall removes it too, in case an update left it (one done before this fix)
+echo "delete data" >"$TONATIUH_TTY"; : >"$LOG"; env LANG=C sh "$ROOT/tonatiuh" uninstall --yes --delete-data >/dev/null 2>&1
+grep -q 'iptables -t raw -X TONATIUH-PRIVADAS$' "$LOG" && grep -q 'iptables -t raw -X TONATIUH-PRIVATE$' "$LOG" &&
+  ok "uninstall removes both chains, 0.4's and an orphan 0.3 one" || fail "uninstall chains: $(grep -- '-t raw -X' "$LOG")"
+# 6. killed halfway through, then run again (audit 0.4, M8): the rerun restores the ORIGINAL copy of 0.3, says which, and updates from it
+install_03 || exit 1
+cat >"$STATE/upgrade.sh" <<'K'
+#!/bin/bash
+cd "$1" && mv datos data && kill -9 $PPID   # a power cut in the middle of the migration
+K
+chmod +x "$STATE/upgrade.sh"; sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
+first=$(ls -d "$ROOT".0.3.1-backup-*/ 2>/dev/null | head -1); first=${first%/}
+[ -n "$first" ] && [ -d "$ROOT/data" ] && [ ! -e "$ROOT/datos" ] && ok "(the cut left a half-migrated tree and the copy $first)" || fail "the cut did not happen as staged: $(ls "$ROOT")"
+upgrade_ok; s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
+grep -qiE "interrupted|interrump" <<<"$s" && grep -qF "$first" <<<"$s" && ok "the rerun says an update was interrupted and restores the original copy, by name" || fail "rerun message: $s"
+f=$(ls -d "$ROOT".0.4.0-failed-*/ 2>/dev/null | head -1); f=${f%/}; [ -n "$f" ] && grep -qF "$f" <<<"$s" && ok "and names where the half-migrated tree went" || fail "failed tree: ${f:-none}"
+[ "$rc" = 0 ] && [ "$(cat "$ROOT/data/operacion.db" 2>/dev/null || cat "$ROOT/data/operations.db" 2>/dev/null)" = "household data" ] && grep -q 'TONATIUH_VERSION=0.4.0' "$ROOT/tonatiuh.env" &&
+  ok "then it updates from the clean 0.3 tree, with its data" || fail "rerun ($rc): $(tail -3 <<<"$s")"
+[ ! -e "$ROOT.update-state" ] && ok "and leaves no state behind once it succeeded" || fail "state left: $(ls "$(dirname "$ROOT")")"
+
+# 7. rollback when 0.3 does not start again (M16): it says so, it does not claim success
+install_03 || exit 1
+upgrade_fails; touch "$STATE/up-fails"; : >"$LOG"
+s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null)
+grep -qiE "did not start again|no volvió a arrancar" <<<"$s" && grep -q "tonatiuh recuperar" <<<"$s" && ok "a rollback whose 0.3 does not start says so, and what to run (0.3's own command)" || fail "rollback start: $s"
+
+# 8. what a rollback leaves (M17): 0.4's images are unloaded and the Pi's first-run note gets its 0.3 name back
+install_03 || exit 1
+mkdir -p "$SYS/boot/firmware"; echo code >"$SYS/boot/firmware/tonatiuh-primer-arranque.txt"
+upgrade_ok; touch "$STATE/up-fails"; : >"$LOG"
+sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
+grep -q '^docker rmi tonatiuh-product/core:0.4.0$' "$LOG" && ok "a rollback unloads 0.4's images" || fail "0.4 images left: $(grep rmi "$LOG")"
+[ -f "$SYS/boot/firmware/tonatiuh-primer-arranque.txt" ] && [ ! -e "$SYS/boot/firmware/tonatiuh-first-run.txt" ] && ok "and gives the first-run note its 0.3 name back" || fail "note: $(ls "$SYS/boot/firmware")"
+
+# 9. the disk check counts the series migration and the images (M15)
+install_03 || exit 1
+head -c 4000000 /dev/zero >"$ROOT/datos/series.db"
+used=$(du -sk "$ROOT" | cut -f1); before=$(root_snapshot); upgrade_ok; : >"$LOG"
+s=$(TONATIUH_TEST_FREE_KB=$((used * 2 + 102400 + 100)) sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
+[ "$rc" != 0 ] && grep -qiE "disk|disco" <<<"$s" && [ "$(root_snapshot)" = "$before" ] && ok "room for the copy but not for the series migration: it stops before touching anything" || fail "disk with series ($rc): $s"
+
 finish "update from 0.3"

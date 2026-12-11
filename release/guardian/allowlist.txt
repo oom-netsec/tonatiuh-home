@@ -1,6 +1,6 @@
 # What the guardian lets through. One line per rule: <type> <value>.
-#   network <cidr>               private IPs that may appear
-#   network-file <pattern> <cidr> private IPs that may appear only in those files
+#   network <cidr>               private IPs that may appear (always with its /prefix)
+#   network-file <pattern> <cidr> private IPs that may appear only in those files (always with its /prefix)
 #   mac <mac>                    MACs outside 00:00:5E:00:53 that may appear
 #   mac-file <pattern>           files where MACs are not checked
 #   ip-file <pattern>            files where IPv6 and the unusual IPv4 forms are not checked (ips.py)
@@ -9,9 +9,12 @@
 #   ai-file <pattern>            files where assistant mentions are not checked (only the guardian)
 # (their 0.3 names, red, red-archivo, mac-archivo, ip-archivo, binario and ia-archivo, are still read in trees and commits from before)
 
-# compose's internal network (RED_BASE, 172.31.250 by default) and the three bases of the parallel rehearsals
-network 172.31.250.0/23
-network 172.31.252.0/23
+# compose's internal network (NETWORK_BASE, 172.31.250 by default) and the bases of the parallel rehearsals: only in the files
+# that define or test them (audit 0.4, R35)
+network-file release/compose/** 172.31.250.0/22
+network-file release/site/** 172.31.250.0/22
+network-file release/tests/** 172.31.250.0/22
+network-file release/guardian/guardian_test.sh 172.31.250.0/22
 
 # this file names private networks in order to allow them
 network-file release/guardian/allowlist.txt 0.0.0.0/0
@@ -82,21 +85,26 @@ mac 01:00:5e:00:00:01
 # synthetic, for tests: a private MAC (local bit) and a vendor one that is not in the list
 mac 02:00:5e:00:53:01
 mac 02:00:5e:00:53:02
+# synthetic Wi-Fi clients of the series tests and the simulator (local bit), in the history too
+mac 02:00:5e:00:00:01
+mac 02:00:5e:00:00:18
+mac 02:00:5e:00:00:fe
 mac 00:11:22:33:44:55
 
 # the vendors' OUI file
 mac-file backend/internal/oui/**
 
-binary marca/*.png
-binary marca/*.ico
+binary brand/*.png
+binary brand/*.ico
 binary frontend/static/**.png
 binary frontend/static/**.ico
 binary frontend/static/**.woff2
 
-# manual screenshots: only from the simulator, with sample data (npm run capturas; docs/img: npm run capturas:lanzamiento)
+# manual screenshots: only from the simulator, with sample data (npm run screenshots; docs/img: its launch shots)
 binary docs/screenshots/*.png
 binary docs/es/capturas/*.png
 binary docs/img/*.png
+binary docs/es/img/*.png
 binary docs/img/tutorials/**.png
 # where the screenshots lived until 0.3 (still in the history, which --rango checks)
 binary docs/capturas/*.png

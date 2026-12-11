@@ -7,7 +7,7 @@ body:
       value: |
         Thanks! Each report tells others what really works with their model. You can write in English or Spanish. / ¡Gracias! Cada reporte le dice a otros qué funciona de verdad con su modelo. Puedes escribir en inglés o en español.
 
-        **Please don't post data about your home:** no IP or MAC addresses, serial numbers, network (Wi-Fi) names, people's or devices' names, passwords, tokens, keys, or screenshots that show any of them. Brand, model and firmware version are all we need.
+        **Please don't post data about your home:** no IP or MAC addresses, serial numbers, network (Wi-Fi) names, people's or devices' names, passwords, SNMP communities, API keys and secrets, tokens, agent usernames, camera stream addresses (RTSP URLs), the Bambu UID, serial or token, or screenshots that show any of them. Brand, model and firmware version are all we need.
   - type: input
     id: brand
     attributes:
@@ -73,11 +73,11 @@ body:
     id: failed
     attributes:
       label: What didn't
-      description: What was missing or wrong, and any error «Test» showed (remove users, passwords and addresses from it first).
+      description: What was missing or wrong, and any error «Test connection» showed (remove users, passwords and addresses from it first).
   - type: checkboxes
     id: privacy
     attributes:
       label: Privacy
       options:
-        - label: This report has no IP or MAC addresses, serial numbers, passwords, or screenshots with personal data.
+        - label: This report has no IP or MAC addresses, serial numbers, network names, people's or devices' names, passwords, SNMP communities, API keys or secrets, tokens, agent usernames, camera stream addresses, Bambu UID, serial or token, or screenshots that show any of them.
           required: true

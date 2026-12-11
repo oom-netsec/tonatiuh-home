@@ -8,7 +8,7 @@
 # For tests: TONATIUH_SYSROOT (or the old TONATIUH_SISTEMA) puts a folder in front of /boot, /opt and /etc.
 set -u
 SYSROOT=${TONATIUH_SYSROOT:-${TONATIUH_SISTEMA:-}}
-PKG=$SYSROOT/opt/tonatiuh-paquete
+PKG=$SYSROOT/opt/tonatiuh-package
 A=$SYSROOT/boot/firmware/tonatiuh-first-run.txt
 write_note() { # the file is replaced whole at once (never left half-written on the card) and only if its text changed: spares the FAT
   printf '%s\n' "$@" | cmp -s - "$A" 2>/dev/null && return 0
@@ -25,8 +25,8 @@ if [ "${1:-}" = --notice ] || [ "${1:-}" = --nota ]; then
   exit 0
 fi
 v=$(ls "$PKG" 2>/dev/null | head -1)
-[ -n "$v" ] && [ -r "$PKG/$v/install.sh" ] || { write_note "Tonatiuh: the package was not found in /opt/tonatiuh-paquete." \
-  "Tonatiuh: no se encontró el paquete en /opt/tonatiuh-paquete."; exit 1; }
+[ -n "$v" ] && [ -r "$PKG/$v/install.sh" ] || { write_note "Tonatiuh: the package was not found in /opt/tonatiuh-package." \
+  "Tonatiuh: no se encontró el paquete en /opt/tonatiuh-package."; exit 1; }
 no_network() {
   write_note "Tonatiuh $v: connect the Pi to the internet (Wi-Fi or cable) to install the engine, just once; it retries by itself." \
     "Tonatiuh $v: conecta la Pi a internet (Wi-Fi o cable) para instalar el motor, una sola vez; se reintenta sola." "" "$@"

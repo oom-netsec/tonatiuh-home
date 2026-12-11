@@ -30,7 +30,7 @@ Hazlo en el switch, siguiendo tu guía. En corto ([la configuración común](../
 
 1. En «Agregar aparato», busca la marca o el modelo de tu switch y elígelo.
 2. Presiona **Configurar la conexión**. Escribe la dirección del switch (por ejemplo `192.0.2.2`), la versión (v3 o v2c) y el nombre y las contraseñas del usuario (o la comunidad).
-3. Presiona **«Probar»**. Si falla con v3, revisa que la autenticación y la privacidad coincidan con lo que pusiste en el switch.
+3. Presiona **«Probar conexión»**. Si falla con v3, revisa que la autenticación y la privacidad coincidan con lo que pusiste en el switch.
 4. Guarda.
 
 ![La pantalla Switch con el enlace, la velocidad y el tráfico de cada puerto](../../img/tutorials/es/managed-switch-ports.png)

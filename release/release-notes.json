@@ -1,6 +1,29 @@
 {
   "versions": [
     {
+      "version": "0.4.0",
+      "en": [
+        "Breaking change for anyone using the API: the API and its contract are now in English. Paths changed (for example /api/v1/live instead of /api/v1/viva), the JSON fields are English, and every error comes as {code, message, requestId}. There is no second, Spanish API: scripts, integrations and bookmarks on /api/v1 must be updated. docs/glossary.md gives the English name of every 0.3 name.",
+        "Everything is in English, with the Spanish translation kept: the web app, the installer and the tonatiuh command, the configuration, the folders under /opt/tonatiuh and the manuals. The 0.3 Spanish commands, options and environment variables (tonatiuh estado, --si, TONATIUH_RAIZ…) keep working until 1.0, and the installer speaks Spanish when LANG starts with es.",
+        "Updating from 0.3: sudo sh ./0.4.0/tonatiuh update ./0.4.0 makes a full copy of /opt/tonatiuh, migrates the data, the settings, the secrets and both databases to the English names and starts 0.4; if anything fails, it goes back to 0.3 with its data by itself. See “Updating from 0.3” in the installation guide.",
+        "A catalog of supported devices behind “Add device”: pick the brand, and the entry for your model says which connector reads it, what you see and what you don't, how to create a read-only user and how far it was tested. The same catalog makes the Supported devices table in the docs, with a guide for each brand and short tutorials.",
+        "New read-only connectors: OpenWrt, MikroTik RouterOS, OPNsense, UniFi Network, Omada, FRITZ!Box and other routers with TR-064, Netgear Nighthawk and Orbi, and switches over SNMP (v3, or v2c). Each one reads with a read-only user where the device has one.",
+        "Each catalog entry says how far it was verified: on real hardware, on the vendor's own software in a VM or container, with recorded real responses, or by a user's report. OpenWrt, RouterOS, OPNsense, UniFi Network and Omada were verified on the vendor's software (Wi-Fi clients could not be shown there: a VM has no radios); nothing is claimed beyond what was tested.",
+        "SNMP v3 privacy can be set to DES, by hand and per switch, only for a switch that offers no AES; Tonatiuh marks it as weak.",
+        "Agents speak protocol v2 (an English MQTT topic and fields). Agents already installed with v1 keep being read until 1.0, so you don't need to touch them now."
+      ],
+      "es": [
+        "Cambio que rompe a quien usa la API: la API y su contrato pasan al inglés. Cambian las rutas (por ejemplo /api/v1/live en vez de /api/v1/viva), los campos del JSON van en inglés y todo error llega como {code, message, requestId}. No hay una segunda API en español: hay que actualizar los guiones, integraciones y marcadores sobre /api/v1. docs/glossary.md da el nombre en inglés de cada nombre de la 0.3.",
+        "Todo está en inglés, con la traducción al español: la aplicación web, el instalador y la orden tonatiuh, la configuración, las carpetas de /opt/tonatiuh y los manuales. Las órdenes, opciones y variables de entorno en español de la 0.3 (tonatiuh estado, --si, TONATIUH_RAIZ…) siguen funcionando hasta la 1.0, y el instalador habla español cuando LANG empieza con es.",
+        "Actualizar desde la 0.3: sudo sh ./0.4.0/tonatiuh update ./0.4.0 hace una copia completa de /opt/tonatiuh, pasa los datos, los ajustes, los secretos y las dos bases a los nombres en inglés y arranca la 0.4; si algo falla, vuelve sola a la 0.3 con sus datos. Mira «Actualizar desde la 0.3» en el manual de instalación.",
+        "Un catálogo de aparatos detrás de «Agregar aparato»: eliges la marca, y la ficha de tu modelo dice qué conector lo lee, qué ves y qué no, cómo crear un usuario de solo lectura y hasta dónde se probó. El mismo catálogo arma la tabla de aparatos de los manuales, con una guía por marca y tutoriales cortos.",
+        "Conectores nuevos, de solo lectura: OpenWrt, MikroTik RouterOS, OPNsense, UniFi Network, Omada, FRITZ!Box y otros routers con TR-064, Netgear Nighthawk y Orbi, y switches por SNMP (v3, o v2c). Cada uno lee con un usuario de solo lectura donde el aparato lo tiene.",
+        "Cada ficha del catálogo dice hasta dónde se verificó: en hardware real, en el software del propio fabricante en una VM o contenedor, con respuestas reales grabadas, o por el reporte de un usuario. OpenWrt, RouterOS, OPNsense, UniFi Network y Omada se verificaron en el software del fabricante (ahí no se pudieron mostrar clientes Wi-Fi: una VM no tiene radios); no se promete más de lo que se probó.",
+        "La privacidad de SNMP v3 puede ser DES, a mano y por switch, solo para un switch que no ofrece AES; Tonatiuh la marca como débil.",
+        "Los agentes hablan el protocolo v2 (tema MQTT y campos en inglés). Los agentes ya instalados con la v1 se siguen leyendo hasta la 1.0, así que no hace falta tocarlos ahora."
+      ]
+    },
+    {
       "version": "0.3.1",
       "en": [
         "Fixed: the wall opened with its key (for a screen on the wall) no longer loses its home to the first session check.",

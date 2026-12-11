@@ -25,4 +25,7 @@ grep -q "^$good cell1 " "$m/images.sha256" && ok "the pinned sum is not overwrit
 cp "$tmp/good" "$tmp/served"; fetch && ok "the pinned image is accepted" || fail "the pinned image was refused: $(tail -1 "$tmp/s")"
 echo "changed" >"$tmp/home/.cache/tonatiuh-producto/vm/cell1.qcow2"; cp "$tmp/other" "$tmp/served"
 fetch && fail "a changed cached image was accepted" || ok "a cached image is checked against the pinned sum every time"
+# the seal's own cells (update:…, camera:…) have no image of their own (audit 0.4, R9): they are skipped, and a cell name matches exactly
+printf 'cell1 https://images.invalid/d/one.qcow2\nupdate:cell1\ncamera:cell1\n' >"$m/cells.txt"
+cp "$tmp/good" "$tmp/served"; fetch cell1 && ok "a distro cell is fetched while its update: and camera: rows are skipped" || fail "with update:/camera: rows: $(tail -2 "$tmp/s")"
 exit "$failures"

@@ -10,12 +10,14 @@ TARGET=${1:-}; accion=${2:-all}
 . "$aqui/common.sh"
 # shellcheck disable=SC1090
 . "$aqui/targets/$TARGET.sh"
+# Ctrl-C or TERM while it starts or runs: what this run started is stopped (down_all checks each pid is still ours)
+stop() { trap - INT TERM; echo "lab: $TARGET interrupted: stopping what it started" >&2; down_all; exit 130; }
 case $accion in
-  up) estado; up ;;
+  up) estado; trap stop INT TERM; up ;;
   smoke) estado; smoke ;;
   down) down_all ;;
   all)
-    estado
+    estado; trap stop INT TERM
     inicio=$SECONDS
     up && smoke; rc=$?
     [ "${KEEP:-}" = 1 ] || down_all

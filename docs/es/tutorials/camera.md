@@ -22,10 +22,13 @@ Sigue tu guía. La idea siempre es la misma: un usuario que pueda ver el video e
 
 ## 3. Agrégala en Tonatiuh
 
-1. En «Agregar aparato», busca la marca de tu cámara o `ONVIF` y elígela.
-2. Escribe la dirección de la cámara (por ejemplo `192.0.2.20`), o su dirección RTSP si es una cámara RTSP simple.
-3. Presiona **«Probar»** con el usuario y la contraseña de la cámara. Tonatiuh lee la cámara una vez; esta contraseña es solo para la prueba y no se guarda.
-4. Guarda, abre la ficha de la cámara y escribe ahí su contraseña, una vez. Se guarda cifrada y no se vuelve a mostrar.
+Las cámaras se agregan una por una, como equipos.
+
+1. En **Equipos**, presiona «Agregar aparato», busca la marca de tu cámara (o `ONVIF`, `RTSP`) y abre su ficha. El buscador no tiene un campo de dirección para cámaras: su ficha dice que se agregan como equipos y ofrece **«Agregar la cámara»**.
+2. **«Agregar la cámara»** abre **«Dar de alta»** con el tipo ya puesto en Cámara, el tipo de video elegido (ONVIF, RTSP, Tapo o Dahua) y la marca en Modelo. Sigue sus pasos:
+   - **«Qué apareció»**: la MAC de la cámara, si la sabes (opcional).
+   - **«Quién es»**: un nombre, y los campos de video **«IP de la cámara»** (por ejemplo `192.0.2.20`), **«Usuario»** y **«Contraseña»**, con el usuario de solo ver del paso 2. En cámaras ONVIF y RTSP, **«Probar antes de dar de alta»** tiene un botón **«Probar»** que lee la cámara una vez; las cámaras Tapo y los DVR Dahua todavía no se pueden probar antes de agregarlos (llega pronto a la app).
+   - **«Dónde está»**, **«Cómo se vigila»** y **«Revisar»**, y guarda.
 
 ![La pantalla Cámaras con las cámaras de demostración](../../img/tutorials/es/camera-cameras.png)
 

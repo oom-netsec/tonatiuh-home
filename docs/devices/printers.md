@@ -13,11 +13,11 @@ Almost any network printer speaks **IPP** (the Internet Printing Protocol, RFC 8
 IPP's status questions need no user, so there is no read-only user to create.
 
 1. Make sure IPP is on (it usually is). In the printer's web page it may be listed as IPP, IPP Everywhere or AirPrint (menu path not yet confirmed against a specific firmware).
-2. In «Add device», search for the IPP printer and fill in its address (for example `192.0.2.30`, or its full IPP address if you know it). Press «Test», then save.
+2. In «Add device», search for the IPP printer and fill in its address (for example `192.0.2.30`, or its full IPP address if you know it). Press «Test connection», then save.
 
 | What you see | What you don't |
 |---|---|
-| State, ink or toner and paper | Print jobs and their content: not read |
+| State, and ink or toner levels | Print jobs and their content: not read |
 | | Whatever the printer does not publish over IPP |
 
 ## Bambu
@@ -30,7 +30,7 @@ Bambu Lab 3D printers (X1, P1 and A1 series) linked to a Bambu account. Tonatiuh
 
 1. You need three things: your Bambu cloud account's UID (digits only), the printer's serial number and an access token.
 2. Tonatiuh does not get the token for you. One known source is a Home Assistant Bambu Lab integration you are already logged in to.
-3. In «Add device», fill them in, then press «Test».
+3. In «Add device», fill them in. The required **server** field is the Bambu cloud MQTT server of your account, written as host and port with no `mqtts://`: `<something>.mqtt.bambulab.com:8883`. Tonatiuh refuses any other address. Which name fits your account's region (for example `us` for most accounts, `cn` for accounts in China) is not yet confirmed; the same integration that gave you the token usually shows it. Then press «Test connection».
 4. If the cloud later rejects the token, the panel says to link the printer again: repeat these steps with a new token.
 
 **There is no read-only access.** Bambu's token does not separate reading from writing: whoever holds it can control the printer. Tonatiuh keeps it encrypted and only reads. The one thing it can change is the printer's **light**, and only if you set that up apart, in its files; each change asks for the PIN and goes to the audit log.

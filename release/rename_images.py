@@ -1,5 +1,5 @@
 """Removes «localhost/» from the names in a podman docker-archive and writes the list name → fingerprint of its layers.
-Usage: rename_images.py <input.tar> <output.tar> <imagenes.txt>"""
+Usage: rename_images.py <input.tar> <output.tar> <images.txt>"""
 import hashlib, io, json, sys, tarfile
 
 source, output, listing = sys.argv[1:]

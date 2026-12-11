@@ -14,6 +14,7 @@ case $1 in
   --amd64 | --arm64) cells=$(grep -v '^#' "$here/cells.txt" | awk '{ print $1 }' | grep -- "-${1#--}$") ;;
   *) cells=$* ;;
 esac
+[ -n "${cells//[[:space:]]/}" ] || { echo "matrix.sh: no cells to run ($1): a matrix with nothing in it is not a green" >&2; exit 2; }
 retry=${RETRY:-${REINTENTAR:-}} minimum=${MINIMUM:-${MINIMO:-60}}
 v=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 commit=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)

@@ -16,7 +16,7 @@ D-Link, Zyxel and HPE Aruba switches are read with the **snmp** connector. It re
    - access **read-only** (a read view, no write view).
 2. Only if the switch has no v3: use **v2c** with a read-only community (`<a long random community>`, never `public`). It travels in clear text, and Tonatiuh marks that switch with that warning.
 3. Allow SNMP only from Tonatiuh's address (often called trusted hosts or an access list) (menu path not yet confirmed against a specific firmware).
-4. In «Add device», fill in its address and the read-only user, then press «Test».
+4. In «Add device», fill in its address and the read-only user, then press «Test connection».
 
 Its data shows on the **Switch** and **Power** screens, like any other switch.
 
@@ -56,7 +56,7 @@ Modems and routers with **UPnP IGD** (Internet Gateway Device), with the **upnp*
 UPnP's status questions need no user, so there is no read-only user to create.
 
 1. Make sure UPnP is on in the modem.
-2. In «Add device», fill in the modem's address (for example `192.0.2.1`), then press «Test».
+2. In «Add device», fill in the modem's address (for example `192.0.2.1`), then press «Test connection».
 
 UPnP also lets programs on your network open ports on the modem. Tonatiuh never asks for that, it only reads. If you prefer UPnP off, Tonatiuh cannot read the modem this way.
 
@@ -73,6 +73,7 @@ Any device that can send its log over **syslog (UDP)**, received by the **syslog
 
 1. Make sure the device is in Tonatiuh's inventory (approved). What devices not in the inventory send is dropped.
 2. In the device's settings, point its syslog at Tonatiuh's address, UDP port **5514** (the installer's default; it changes if you installed with `--syslog-port`).
+3. In Tonatiuh, its «Add device» entry offers **«Go to its device»**: open the device under **Devices** and mark it **«Sends syslog»**.
 
 | What you see | What you don't |
 |---|---|

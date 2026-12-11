@@ -8,23 +8,40 @@ g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 zero=0000000000000000000000000000000000000000
 dest=$1   # the remote's name (or its URL, which has no remote-tracking refs: then nothing is exempt but refs/pull/*)
 bad=0
-while read -r _ local _ remote; do
+me="zylant <zylant@casa-panel.local>"
+# check_text <name> <text>: the guardian over a piece of what is pushed that is not a file (a ref's name, a tag's message)
+check_text() { local d; d=$(mktemp -d); printf '%s\n' "$2" >"$d/$1"; "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$d" || bad=1; rm -rf "$d"; }
+# outside contributions keep their identity only if the remote itself holds them as a pull request (audit 0.4, R34: a local
+# refs/pull/* proves nothing); asked once, from the remote
+mapfile -t pulls < <(git ls-remote "$dest" 'refs/pull/*/head' 2>/dev/null | cut -f1)
+while read -r lref local rref remote; do
   [ "$local" = "$zero" ] && continue   # a delete
+  # what is pushed besides commits (audit 0.4, R1): both refs' names, and an annotated tag's message and tagger
+  check_text ref-names "$lref $rref"
+  if [ "$(git cat-file -t "$local" 2>/dev/null)" = tag ]; then
+    check_text tag-message "$(git cat-file tag "$local" | sed '1,/^$/d')"
+    tagger=$(git cat-file tag "$local" | sed -n 's/^tagger \(.*>\) [0-9]* [-+][0-9]*$/\1/p')
+    [ "$tagger" = "$me" ] || { echo "$lref: the tagger must be zylant <zylant@casa-panel.local>, not $tagger (tagger must be zylant)" >&2; bad=1; }
+  fi
   c=$(git rev-parse "$local^{commit}" 2>/dev/null) || continue
   if [ "$remote" != "$zero" ] && git cat-file -e "$remote^{commit}" 2>/dev/null; then range=$remote..$c
-  else   # a new ref: what no remote has; all of it if nothing is anywhere yet
-    first=$(git rev-list --reverse "$c" --not --remotes | head -1)
+  else   # a new ref: what this remote does not have (R1: never exempt for what only another remote, a backup or a fork, has)
+    first=$(git rev-list --reverse "$c" --not --remotes="$dest" | head -1)
     [ -n "$first" ] || continue
     if git rev-parse -q --verify "$first^" >/dev/null; then range=$first^..$c; else range=$c; fi
   fi
   "$g" --blocklist "$TONATIUH_BLOCKLIST" --range "$range" || bad=1
   # commits made on this machine must have zylant as author and committer (audit 0.3.1, R1): this is the backstop for
   # --no-verify, cherry-pick, rebase and am, which skip pre-commit. Exempt only what the remote being pushed to already has, or
-  # a pull request fetched into refs/pull/* (R6: not what another remote, a backup or a fork, has)
-  git log --format='%h%x09%an <%ae>%x09%cn <%ce>' "$range" --not --remotes="$dest" --glob='refs/pull/*' |
-    while IFS=$'\t' read -r h a c; do
+  # one of its own pull requests
+  git log --format='%h%x09%an <%ae>%x09%cn <%ce>%x09%ai%x09%ci' "$range" --not --remotes="$dest" "${pulls[@]}" |
+    while IFS=$'\t' read -r h a c ad cd; do
       for who in "$a" "$c"; do
-        [ "$who" = "zylant <zylant@casa-panel.local>" ] || echo "$h: author and committer must be zylant <zylant@casa-panel.local>, not $who"
+        [ "$who" = "$me" ] || echo "$h: author and committer must be zylant <zylant@casa-panel.local>, not $who"
+      done
+      # and their dates carry +0000 (audit 0.4): an offset is the machine's time zone, a datum of the house
+      for d in "$ad" "$cd"; do
+        [ "${d##* }" = "+0000" ] || echo "$h: its dates' offset must be +0000, not ${d##* } (commit with TZ=UTC)"
       done
     done | grep . >&2 && bad=1
 done

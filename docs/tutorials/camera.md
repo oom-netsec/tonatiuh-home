@@ -22,10 +22,13 @@ Follow your guide. The idea is always the same: a user that can watch live video
 
 ## 3. Add it in Tonatiuh
 
-1. In «Add device», search for your camera's brand or `ONVIF` and pick it.
-2. Fill in the camera's address (for example `192.0.2.20`), or its RTSP address for a plain RTSP camera.
-3. Press **«Test»** with the camera's user and password. Tonatiuh reads the camera once; this password is only for the test and is not saved.
-4. Save, then open the camera's page and type its password there, once. It is stored encrypted and never shown again.
+Cameras are added one by one, as devices.
+
+1. In **Devices**, press «Add device», search for your camera's brand (or `ONVIF`, `RTSP`) and open its entry. The finder has no address field for cameras: its entry says they are added as devices and offers **«Add the camera»**.
+2. **«Add the camera»** opens **«Add device»** with the type already set to Camera, the video kind chosen (ONVIF, RTSP, Tapo or Dahua) and the brand in Model. Go through its steps:
+   - **«What showed up»**: the camera's MAC, if you know it (optional).
+   - **«What it is»**: a name, and the video fields **«Camera IP»** (for example `192.0.2.20`), **«User»** and **«Password»**, with the viewing user from step 2. For ONVIF and RTSP cameras, **«Test before adding»** has a **«Test»** button that reads the camera once; Tapo cameras and Dahua DVRs cannot be tested before adding yet (coming in the app).
+   - **«Where it is»**, **«How it's monitored»** and **«Review»**, then save.
 
 ![The Cameras screen with the demo cameras](../img/tutorials/en/camera-cameras.png)
 

@@ -9,13 +9,22 @@ g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 for v in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
   who=$(git var "$v" | sed 's/ [0-9]* [-+][0-9]*$//')
   [ "$who" = "zylant <zylant@casa-panel.local>" ] || { echo "pre-commit: author and committer must be zylant <zylant@casa-panel.local>, not $who" >&2; exit 1; }
+  # its dates carry +0000: the offset of the machine's zone is the house's time zone (audit 0.4). Commit with TZ=UTC
+  off=$(git var "$v" | sed -n 's/.* [0-9]* \([-+][0-9]*\)$/\1/p')
+  [ "$off" = "+0000" ] || { echo "pre-commit: the commit's offset must be +0000, not $off: commit with TZ=UTC (and no date of your own with another offset)" >&2; exit 1; }
 done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git checkout-index -a --prefix="$tmp/index/"
 # the blocklist is required (audit 0.3, G1): without it the house's data would not be looked for
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "pre-commit: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
-if ! "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/index"; then
-  echo "pre-commit: the guardian found the above; no commit made" >&2
-  exit 1
-fi
+fail() { echo "pre-commit: the guardian found the above; no commit made" >&2; exit 1; }
+# the whole staged tree, with the staged allowlist
+"$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/index" || fail
+# what this commit adds or changes, with only the rules HEAD's list already had: a list never authorises itself (audit 0.4, R4),
+# as --range judges a commit; what HEAD already has may get a new rule without a deadlock
+mkdir "$tmp/new"
+git diff --cached --name-only -z --diff-filter=ACMR | git checkout-index -z --stdin --prefix="$tmp/new/"
+l=release/guardian/allowlist.txt
+[ ! -f "$tmp/index/$l" ] || { mkdir -p "$tmp/new/${l%/*}"; git show "HEAD:$l" 2>/dev/null | grep -Fxf - "$tmp/index/$l" >"$tmp/new/$l"; }
+[ -z "$(ls -A "$tmp/new")" ] || "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/new" || fail

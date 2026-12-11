@@ -1,6 +1,6 @@
 module tonatiuh/release/age
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	filippo.io/age/cmd/age

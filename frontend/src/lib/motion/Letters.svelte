@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Un título que cae letra por letra al entrar. El lector de pantalla oye el título entero; al terminar vuelve a ser texto normal.
+  // A title that drops in letter by letter on entry. The screen reader hears the whole title; when done it is plain text again.
   import { onMount, untrack } from 'svelte';
   import { choreography } from './choreography';
   import { level } from '#lib/state/level.svelte';
@@ -9,7 +9,7 @@
   let split = $state(choreography.isOpen && !level.noMotion && !choreography.cuts && born.trim().length > 0 && born.length <= 34);
   let box = $state<HTMLElement>();
   const words = born.split(' ');
-  // en Base, hasta doce letras; un título más largo cae por palabras (cada letra es una capa)
+  // on Base, up to twelve letters; a longer title drops by words (each letter is a layer)
   const chunks = (p: string) => (level.current === 'base' && born.length > 12 ? [p] : [...p]);
   onMount(() => {
     if (!split || !box) return;
@@ -17,7 +17,7 @@
     const a = l.map((x, i) => x.animate([{ opacity: 0, transform: 'translateY(-0.55em) rotate(-9deg)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: (level.current === 'base' ? 0 : LEAVE_MS) + i * step, easing: WEIGHT, fill: 'backwards' }));
     const end = () => (split = false);
     a.at(-1)!.finished.then(end, end);
-    const t = setTimeout(end, 1200); // aunque nunca avise que terminó
+    const t = setTimeout(end, 1200); // even if it never reports it ended
     return () => { clearTimeout(t); a.forEach((x) => x.cancel()); };
   });
 </script>

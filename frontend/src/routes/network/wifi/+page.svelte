@@ -24,22 +24,22 @@
 
   const rAps = use('aps', () => request(api.GET('/network/wifi/aps')), 'wifi');
   const rCli = use('clients', () => request(api.GET('/network/wifi/clients')), 'wifi');
-  // 1.17: sin datos del controlador, la lista trae solo los del TP-Link; se dice arriba para no hacerla pasar por la de siempre.
+  // 1.17: without controller data, the list has only the TP-Link's clients; that's said at the top so it isn't taken for the usual one.
   const rF = use('sources', () => request(api.GET('/settings/sources')), 'sources');
   const ewcBad = $derived(rF.data?.some((f) => f.id === 'ewc' && f.state !== 'ok') ?? false);
   const rBlo = useBlocks(), away = $derived(new Map(rBlo.data?.blocked?.map((b) => [b.mac, b]))), blocks = $derived(session.can('changeWifiBlock') && !!rBlo.data && rBlo.data.state !== 'not_configured');
   let removes = $state<string | null>(null);
   let ap = $state(page.url.searchParams.get('ap') ?? ''), q = $state(page.url.searchParams.get('q') ?? '');
-  $effect(() => atAddress({ ap, q })); // el regreso desde un equipo los conserva
+  $effect(() => atAddress({ ap, q })); // coming back from a device keeps them
   const eq = useDevices(), sw = useSwitch();
   const measured = $derived((rCli.data ?? []).flatMap((c) => (c.rssi === null ? [] : [c.rssi])));
   const avg = $derived(measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) : null);
-  /** El punto elegido; si no, el de la sala (el que se vigilaba en la app anterior) o el que más descarta. */
+  /** The chosen access point; otherwise the living-room one (the one watched in the previous app) or the one that discards most. */
   const portOf = (a: E['Ap']) => sw.data?.ports.find((p) => p.macs.some((m) => m.device && m.device === a.device)) ?? sw.data?.ports.find((p) => p.neighbor?.name.toLowerCase() === a.name.toLowerCase());
   const withPort = $derived((rAps.data ?? []).flatMap((a) => { const p = portOf(a); return p ? [{ a, p }] : []; }));
   const desc = $derived(withPort.find((x) => x.a.name === ap) ?? (ap ? undefined : [...withPort].sort((x, y) => (y.p.discards ?? 0) - (x.p.discards ?? 0))[0]));
   const CAL = { good: tr('network.good'), regular: tr('network.fair'), bad: tr('network.poor'), no_clients: tr('network.noClients'), no_signal: tr('network.signalNotMeasured') } as const;
-  // 1.20: ordenar por columna; sin orden elegido, el de siempre (mejor señal primero)
+  // 1.20: sort by column; with no sort chosen, the usual one (best signal first)
   const order = new Order<E['WifiClient']>('wifi', { device: (c) => c.name ?? c.mac, signal: (c) => c.rssi, point: (c) => c.ap, network: (c) => c.ssid, band: (c) => c.band, speed: (c) => c.mbps, since: (c) => (c.since ? Date.parse(c.since) : null) });
   const clients = $derived((rCli.data ?? []).filter((c) => (!ap || c.ap === ap) && (!q || searchable(`${c.name ?? ''} ${c.ip ?? ''} ${c.mac} ${c.ssid ?? ''}`).includes(searchable(q)))).sort((a, b) => (b.rssi ?? -Infinity) - (a.rssi ?? -Infinity) || a.mac.localeCompare(b.mac)));
 </script>
@@ -106,14 +106,14 @@
 
 <style>
   .aps { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1rem; margin-bottom: 3rem; }
-  .ap { display: grid; gap: 0.5rem; padding: 1.2rem 1.3rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); corner-shape: bevel; background: linear-gradient(180deg, #111014, #0a0a0c); text-align: left; cursor: pointer; align-content: start; }
-  .ap:hover { border-color: var(--hondo); } .ap[aria-pressed='true'] { border-color: var(--metal); background: linear-gradient(180deg, #1a1813, #0c0b0b); }
-  .height { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; } .height b { font: 400 1.15rem var(--titulos); } .height .dim { font-size: 0.78rem; }
+  .ap { display: grid; gap: 0.5rem; padding: 1.2rem 1.3rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); corner-shape: bevel; background: linear-gradient(180deg, #111014, #0a0a0c); text-align: left; cursor: pointer; align-content: start; }
+  .ap:hover { border-color: var(--deep); } .ap[aria-pressed='true'] { border-color: var(--metal); background: linear-gradient(180deg, #1a1813, #0c0b0b); }
+  .height { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; } .height b { font: 400 1.15rem var(--headings); } .height .dim { font-size: 0.78rem; }
   .people { display: flex; align-items: baseline; gap: 0.7rem; } .people :global(.number) { font-size: 2.8rem; font-weight: 300; } .people .dim { font-size: 0.85rem; }
-  .cal { font-size: 0.85rem; } .good { color: var(--ok); } .regular { color: var(--aviso); } .bad { color: var(--caido); } .no_clients, .no_signal { color: var(--t3); }
-  .radio { display: grid; grid-template-columns: 3.6rem 1fr auto; gap: 0.1rem 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--filo); font-size: 0.82rem; color: var(--t2); } .off { color: var(--t3); }
+  .cal { font-size: 0.85rem; } .good { color: var(--ok); } .regular { color: var(--warning); } .bad { color: var(--down); } .no_clients, .no_signal { color: var(--t3); }
+  .radio { display: grid; grid-template-columns: 3.6rem 1fr auto; gap: 0.1rem 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--edge); font-size: 0.82rem; color: var(--t2); } .off { color: var(--t3); }
   .radio > :first-child { color: var(--t1); } .radio > :nth-child(2) { grid-column: 2 / -1; text-align: right; }
-  .use { grid-column: 1 / 3; align-self: center; height: 3px; background: var(--filo); overflow: hidden; } .use i { display: block; height: 100%; background: var(--metal); transform-origin: left; transition: transform 700ms var(--peso); } .use i.height { background: var(--aviso); }
+  .use { grid-column: 1 / 3; align-self: center; height: 3px; background: var(--edge); overflow: hidden; } .use i { display: block; height: 100%; background: var(--metal); transform-origin: left; transition: transform 700ms var(--ease); } .use i.height { background: var(--warning); }
   .two { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 4vw, 5rem); }
   .finder { position: relative; display: block; max-width: 24rem; margin-bottom: 1.2rem; } .finder :global(svg) { position: absolute; left: 0.9rem; top: 0.85rem; color: var(--t3); } .finder .field { padding-left: 2.6rem; } .signal { text-decoration: none; }
   small { display: block; color: var(--t3); }

@@ -42,7 +42,7 @@
   let values = $state<Record<string, Value>>({}), secrets = $state<Record<string, string | null | undefined>>({});
   let testResult = $state<E['ConnectorTest'] | null>(null), testing = $state(false), saving = $state(false), error = $state('');
   let paraReady = '';
-  // Al elegir otro tipo (o al llegar lo guardado), los campos empiezan de nuevo; los secretos nunca vienen.
+  // When another type is picked (or the saved one arrives), the fields start over; secrets never come back.
   $effect(() => { const k = `${id}|${!!rB?.data}`; if (type && k !== paraReady) { paraReady = k; values = valuesOf(type, saved?.fields); for (const c of type.fields) if (c.items && !rowsOf(values[c.name] ?? '').length && !c.optional) values[c.name] = '[{}]'; secrets = {}; testResult = null; error = ''; } });
   const title = (t: E['ConnectorType']) => (t.recognizes[0] ? `${t.recognizes[0].brand} · ${t.recognizes[0].model}` : t.id);
   const FAULTS: Record<FieldFailure, () => string> = { missing: () => tr('devices.missing'), ip: () => tr('devices.ipSuch1920'), port: () => tr('devices.number165535Switch'), url: () => tr('devices.addressStartingHttpHttps'), fingerprint: () => tr('devices.sha256Fingerprint64'), mac: () => tr('devices.sixPairsSeparatedSuch'), address: () => tr('devices.nameIpPortSuch'), json: () => tr('devices.isntValidJsonShape'), key: () => tr('devices.itemKeyRule'), tooMany: () => tr('devices.atMost8') };
@@ -54,7 +54,7 @@
   const put = (c: E['ConnectorField'], it: Items, i: number, n: string, v: string) => { const l = rows(c); l[i] = { ...l[i], [n]: v }; values[c.name] = rowsValue(it, l).replace(/^\[\]$/, ''); };
   const keep = (c: E['ConnectorField'], it: Items, l: Row[]) => (values[c.name] = l.length ? rowsValue(it, l) : '');
   const fault = (c: string, i: number, n: string) => rowFaults.find((x) => x.at === `${c}|${i}|${n}`)?.e;
-  // Con otro destino, lo guardado no viaja: cada secreto que estaba puesto se vuelve a escribir (auditoría 0.2).
+  // With another target, what was saved doesn't carry over: every secret that was set must be typed again (audit 0.2).
   const other = $derived(!!type && otherDestination(type, values, saved?.fields));
   const set = (n: string) => !other && !!saved?.secrets[n] && secrets[n] === undefined;
   const asks = (s: { name: string; optional: boolean }) => !s.optional || (other && !!saved?.secrets[s.name]);
@@ -63,7 +63,7 @@
   const block = () => buildBlock(type!, values, secrets);
   const choose = (t: string) => { id = t; go(2); };
   const open = (e: Entry) => { entry = e; go(1); };
-  // Cualquier cambio deja vieja la prueba anterior.
+  // Any change makes the previous test stale.
   $effect(() => { void JSON.stringify(values); void JSON.stringify(secrets); testResult = null; });
 
   async function runTest() {
@@ -200,15 +200,15 @@
   .add { max-width: 68rem; margin: 0 auto; padding-top: clamp(1.6rem, 4vh, 3rem); } header { display: grid; gap: 0.5rem; justify-items: start; margin-bottom: 1rem; }
   .note { margin-bottom: 2rem; max-width: 52rem; } h2 { font-size: 1.7rem; margin-bottom: 1.3rem; font-weight: 300; }
   .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.9rem; }
-  .op { display: grid; gap: 0.3rem; justify-items: start; padding: 1.1rem 1.2rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); corner-shape: bevel; background: var(--fondo-1); text-align: left; cursor: pointer; font-size: 0.9rem; } .op b { font: 400 1.1rem var(--titulos); } .op:hover, .op[aria-pressed='true'] { border-color: var(--metal); }
+  .op { display: grid; gap: 0.3rem; justify-items: start; padding: 1.1rem 1.2rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); corner-shape: bevel; background: var(--bg-1); text-align: left; cursor: pointer; font-size: 0.9rem; } .op b { font: 400 1.1rem var(--headings); } .op:hover, .op[aria-pressed='true'] { border-color: var(--metal); }
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.6rem; margin-bottom: 1rem; } .width { grid-column: 1 / -1; } .secret p { margin: 0 0 0.4rem; } .secret .row { gap: 0.6rem; align-items: center; }
-  .test { display: grid; gap: 0.7rem; justify-items: start; margin: 1.6rem 0; padding: 1.2rem 0; border-top: 1px solid var(--filo); } .test ul { margin: 0; }
-  .footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 1.4rem; border-top: 1px solid var(--filo); } .footer .row { gap: 1rem; align-items: center; margin-left: auto; }
+  .test { display: grid; gap: 0.7rem; justify-items: start; margin: 1.6rem 0; padding: 1.2rem 0; border-top: 1px solid var(--edge); } .test ul { margin: 0; }
+  .footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-top: 1.4rem; border-top: 1px solid var(--edge); } .footer .row { gap: 1rem; align-items: center; margin-left: auto; }
   .search { display: grid; gap: 0.4rem; max-width: 34rem; } .count { min-height: 1.4em; margin: 0.6rem 0; } .results { list-style: none; padding: 0; margin: 0 0 2rem; } .results .op { width: 100%; height: 100%; }
-  .none { padding: 1.2rem 0; border-top: 1px solid var(--filo); max-width: 52rem; } .none .row { gap: 1.4rem; flex-wrap: wrap; } .all { margin-top: 1rem; } .all summary { cursor: pointer; margin-bottom: 1rem; }
-  .entry h2 { margin-bottom: 0.4rem; } .entry h3 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; } .discovery { max-width: 52rem; padding: 0.9rem 1.1rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); }
+  .none { padding: 1.2rem 0; border-top: 1px solid var(--edge); max-width: 52rem; } .none .row { gap: 1.4rem; flex-wrap: wrap; } .all { margin-top: 1rem; } .all summary { cursor: pointer; margin-bottom: 1rem; }
+  .entry h2 { margin-bottom: 0.4rem; } .entry h3 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; } .discovery { max-width: 52rem; padding: 0.9rem 1.1rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); }
   .entry ol, .entry ul { padding-left: 1.4rem; } .entry ol { list-style: decimal; } .entry ul { list-style: disc; } .entry li { margin: 0.2rem 0; }
-  .items { display: grid; gap: 1rem; border: 0; padding: 0; margin: 0; } .item { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1.6rem; padding: 1rem 1.1rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); } .item p { margin: 0; }
+  .items { display: grid; gap: 1rem; border: 0; padding: 0; margin: 0; } .item { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1.6rem; padding: 1rem 1.1rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); } .item p { margin: 0; }
   .sees { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; } .entry .footer { margin-top: 1.6rem; }
   @media (max-width: 620px) { .fields, .sees, .item { grid-template-columns: minmax(0, 1fr); } }
 </style>

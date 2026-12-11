@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Bloquear una MAC en el Wi-Fi: a quién, qué no alcanza, por qué, y PIN. Lo que se puede lo dice el núcleo al abrir.
+  // Block a MAC on the Wi-Fi: who, what it won't reach, why, and PIN. The core says what is possible on open.
   import { tr } from '#lib/language/language.svelte';
   import { onMount, untrack } from 'svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
@@ -13,16 +13,16 @@
   let x = $state.raw<E['CanBlock'] | null>(null), reason = $state(''), written = $state(''), understood = $state(false), pin = $state(''), error = $state(''), busy = $state(false);
   const end = mac.slice(-5), clean = (t: string) => t.trim().toLocaleLowerCase();
   const confirms = $derived(!!x && (x.name ? clean(written) === clean(x.name) : clean(written).replaceAll(/[:-]/g, '') === end.replace(':', '')));
-  let onlyCisco = $state(false); // 1.19: el controlador ya no lo ve (está en el TP-Link): reintentar no sirve
+  let onlyCisco = $state(false); // 1.19: the controller no longer sees it (it is on the TP-Link): retrying won't help
   const ready = $derived(confirms && understood && !!reason.trim() && !!pin && !busy && !onlyCisco);
   const where = (p: E['CanBlock']) => (!p.via || p.entersVia === 'unknown' ? tr('network.notKnownHowConnects') : tr(p.entersVia === 'cable' ? 'network.connectedCable' : p.entersVia === 'other_router' ? 'network.connectedThroughAnotherRouter' : 'network.connectedThrough', { via: p.via }));
   const key = (p: E['CanBlock'], i: number) => (p.texts as Record<string, { key: string }> | undefined)?.[`notices.${i}`]?.key ?? '';
   const strong = (p: E['CanBlock'], i: number) => STRONG.includes(key(p, i));
-  // Los generales van siempre, aunque los de esta MAC lleguen vacíos.
+  // The general ones always go, even if this MAC's arrive empty.
   const own = (p: E['CanBlock']) => p.notices.flatMap((a, i) => (GENERAL.includes(key(p, i)) ? [] : [{ a, strong: strong(p, i) }]));
   const looks = async () => { try { x = await request(api.GET('/network/wifi/blocks/{mac}', { params: { path: { mac } } })); error = ''; } catch (f) { error = f instanceof Failure ? f.message : tr('common.somethingWentWrong'); } };
   onMount(() => void looks());
-  // Si el controlador tardó, la lista llega después y avisa.
+  // If the controller was slow, the list arrives later and says so.
   $effect(() => live.al('inventory', (d) => { if (d.object === 'blocks' && !x) void looks(); }));
 
   async function sends(e: SubmitEvent) {
@@ -35,7 +35,7 @@
       props.onClose();
     } catch (f) {
       const m = f instanceof Failure ? f.message : tr('common.somethingWentWrong');
-      if (f instanceof Failure && f.code === 'name') { // ya es otro: se vuelve a confirmar
+      if (f instanceof Failure && f.code === 'name') { // it is someone else now: confirm again
         written = '';
         understood = false;
         x = null;
@@ -70,6 +70,6 @@
 </Dialog>
 
 <style>
-  form { display: grid; gap: 1rem; } form p, .mac, .dim { margin: 0; } .mac { font-size: 1.25rem; overflow-wrap: anywhere; } .dim { margin-bottom: 1rem; } .pin { letter-spacing: 0.4em; font-family: var(--titulos); font-size: 1.3rem; }
-  ul { display: grid; gap: 0.6rem; } li { display: grid; grid-template-columns: auto 1fr; gap: 0.7rem; color: var(--t2); } .strong { padding: 0.6rem 0 0.6rem 0.8rem; border-left: 2px solid var(--aviso); color: var(--t1); } .strong :global(svg) { color: var(--aviso); }
+  form { display: grid; gap: 1rem; } form p, .mac, .dim { margin: 0; } .mac { font-size: 1.25rem; overflow-wrap: anywhere; } .dim { margin-bottom: 1rem; } .pin { letter-spacing: 0.4em; font-family: var(--headings); font-size: 1.3rem; }
+  ul { display: grid; gap: 0.6rem; } li { display: grid; grid-template-columns: auto 1fr; gap: 0.7rem; color: var(--t2); } .strong { padding: 0.6rem 0 0.6rem 0.8rem; border-left: 2px solid var(--warning); color: var(--t1); } .strong :global(svg) { color: var(--warning); }
 </style>

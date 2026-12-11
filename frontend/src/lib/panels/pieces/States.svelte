@@ -21,4 +21,4 @@
   {:else}<li class="dim">{serve ? tr('panels.nothingNeedsAttention') : tr('panels.noDevices')}</li>{/each}</ul>{/snippet}
 </Load>
 
-<style>li { display: flex; align-items: center; gap: 0.6rem; min-height: 2rem; border-bottom: 1px solid var(--filo); font-size: 0.9rem; } a { text-decoration: none; } a:hover { color: var(--luz); } .grows { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dim { font-size: 0.8rem; white-space: nowrap; }</style>
+<style>li { display: flex; align-items: center; gap: 0.6rem; min-height: 2rem; border-bottom: 1px solid var(--edge); font-size: 0.9rem; } a { text-decoration: none; } a:hover { color: var(--light); } .grows { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dim { font-size: 0.8rem; white-space: nowrap; }</style>

@@ -12,18 +12,18 @@
   const put = (c: Partial<E['Preferences']>) => ui.attempt(() => session.prefer(c));
   const LEVELS = [['auto', tr('settings.automatic'), tr('settings.startsBaseStepsUp')], ['base', tr('settings.base'), tr('settings.houseLayersNoGraphics')], ['plus', tr('settings.plus'), tr('settings.moreParticlesTransitions')], ['3d', '3D', tr('settings.houseRealTimeLight')]] as const;
   const SAID = { base: tr('settings.base'), plus: tr('settings.plus'), '3d': '3D' } as const;
-  /** Se ve al instante; se recuerda en la cuenta y, para la entrada, en este aparato. */
+  /** Shows at once; remembered in the account and, for the sign-in screen, on this device. */
   async function speak(i: Language) {
     const before = language.current;
     let outcome = false;
-    await ui.attempt(async () => { outcome = await language.change(i); }); // aunque sea el de ahora: cancela otro que venga en camino
+    await ui.attempt(async () => { outcome = await language.change(i); }); // even if it's the current one: cancels another one on its way
     if (!outcome || i === before) return;
     ui.notify(tr('settings.nowEnglish'));
     void tick().then(() => document.querySelector<HTMLElement>('.languages [aria-checked="true"]')?.focus());
     await ui.attempt(() => session.prefer({ language: i }));
   }
   let measuring = $state(false), fps = $state<number | null>(null), p1 = $state<number | null>(null);
-  /** Dos segundos de cuadros con algo moviéndose; fuera de aquí no se mide por gusto. */
+  /** Two seconds of frames with something moving; outside here nothing is measured just because. */
   function measure() {
     measuring = true;
     const ms: number[] = [];
@@ -44,7 +44,7 @@
   <h2>{tr('settings.theme')}</h2>
   <div class="themes" role="radiogroup" aria-label={tr('settings.theme')}>
     {#each [['gold', tr('settings.gold'), tr('settings.blackMetallicGold')], ['ivory', tr('settings.ivory'), tr('settings.blackIvorySameLight')]] as [k, t, n] (k)}
-      <button role="radio" aria-checked={p.theme === k} data-theme={k} class="theme" onclick={() => put({ theme: k as 'gold' })}><img src="/marca/sol-{k}.svg" alt="" width="72" height="72" /><span class="fig">128</span><span class="t-edge"></span><span class="two"><b>{t}</b><small>{n}</small></span></button>
+      <button role="radio" aria-checked={p.theme === k} data-theme={k} class="theme" onclick={() => put({ theme: k as 'gold' })}><img src="/brand/sol-{k}.svg" alt="" width="72" height="72" /><span class="fig">128</span><span class="t-edge"></span><span class="two"><b>{t}</b><small>{n}</small></span></button>
     {/each}
   </div>
 </section>
@@ -81,9 +81,9 @@
 <style>
   section { margin-bottom: 3.2rem; max-width: 72rem; } h2 { margin-bottom: 1rem; } section > p { margin-bottom: 1.2rem; }
   .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; max-width: 52rem; }
-  .theme { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1rem 1.6rem; padding: 1.6rem; border: 1px solid #2b2824; border-radius: var(--corte); corner-shape: bevel; background: #08080a; text-align: left; cursor: pointer; } .theme[aria-checked='true'] { border-color: var(--metal); }
-  .fig { font: 300 3.2rem/1 var(--titulos); color: transparent; background: var(--metal-cifra); background-clip: text; -webkit-background-clip: text; text-align: right; } .t-edge { grid-column: 1 / -1; height: 1px; background: var(--metal-filo); } .two { grid-column: 1 / -1; display: grid; } .two b { font: 400 1.2rem var(--titulos); color: #f4efe4; } small { color: #b9b3a5; font-size: 0.85rem; }
-  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.9rem; margin-bottom: 1.3rem; } .op { display: grid; gap: 0.3rem; align-content: start; padding: 1.1rem 1.2rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); corner-shape: bevel; background: var(--fondo-1); text-align: left; cursor: pointer; font-size: 0.88rem; } .op b { font: 400 1.15rem var(--titulos); } .op:hover { border-color: var(--hondo); } .op[aria-checked='true'] { border-color: var(--metal); background: var(--velo); }
+  .theme { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1rem 1.6rem; padding: 1.6rem; border: 1px solid #2b2824; border-radius: var(--cut); corner-shape: bevel; background: #08080a; text-align: left; cursor: pointer; } .theme[aria-checked='true'] { border-color: var(--metal); }
+  .fig { font: 300 3.2rem/1 var(--headings); color: transparent; background: var(--metal-figure); background-clip: text; -webkit-background-clip: text; text-align: right; } .t-edge { grid-column: 1 / -1; height: 1px; background: var(--metal-edge); } .two { grid-column: 1 / -1; display: grid; } .two b { font: 400 1.2rem var(--headings); color: #f4efe4; } small { color: #b9b3a5; font-size: 0.85rem; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.9rem; margin-bottom: 1.3rem; } .op { display: grid; gap: 0.3rem; align-content: start; padding: 1.1rem 1.2rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); corner-shape: bevel; background: var(--bg-1); text-align: left; cursor: pointer; font-size: 0.88rem; } .op b { font: 400 1.15rem var(--headings); } .op:hover { border-color: var(--deep); } .op[aria-checked='true'] { border-color: var(--metal); background: var(--veil); }
   .languages { max-width: 34rem; }
   .measure { display: inline-flex; gap: 1.6rem; font-size: 1.3rem; }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Paleta de comandos: secciones, vistas, equipos, «¿dónde está?» y mandos. Ctrl/⌘ K o «/».
+  // Command palette: sections, views, devices, «where is it?» and controls. Ctrl/⌘ K or «/».
   import { tr } from '#lib/language/language.svelte';
   import { goto } from '$app/navigation';
   import { api, request, type E } from '#lib/api/client';
@@ -48,7 +48,7 @@
     const mine = ++turn, t = q.trim();
     if (t.length < 2) { found = []; return; }
     wait = setTimeout(async () => {
-      try { const r = await request(api.GET('/network/search', { params: { query: { q: t } } })); if (mine === turn) found = r; } catch { /* la lista local sigue sirviendo */ }
+      try { const r = await request(api.GET('/network/search', { params: { query: { q: t } } })); if (mine === turn) found = r; } catch { /* the local list still works */ }
     }, 220);
   }
   function choose(or: Option | undefined) { if (or) { ui.palette = false; void or.run(); } }
@@ -82,13 +82,13 @@
 <style>
   .palette { margin: 12vh auto auto; padding: 0; width: min(44rem, calc(100vw - 2rem)); overflow: hidden; }
   .line { display: flex; align-items: center; gap: 1rem; padding: 0 1.4rem; color: var(--metal); }
-  input { flex: 1; min-width: 0; height: 4.4rem; border: 0; background: none; outline: none; font: 400 1.25rem var(--titulos); color: var(--t1); }
+  input { flex: 1; min-width: 0; height: 4.4rem; border: 0; background: none; outline: none; font: 400 1.25rem var(--headings); color: var(--t1); }
   input::placeholder { color: var(--t3); }
   ul { max-height: min(56vh, 30rem); overflow: auto; padding: 0.5rem; }
   li { display: flex; align-items: center; gap: 1rem; min-height: 3.1rem; padding: 0.3rem 0.95rem; cursor: pointer; border-left: 2px solid transparent; }
   li .dim { font-size: 0.83rem; text-align: right; }
   li .grows { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  li[aria-selected='true'] { background: var(--velo); border-left-color: var(--metal); color: var(--luz); }
+  li[aria-selected='true'] { background: var(--veil); border-left-color: var(--metal); color: var(--light); }
   li.empty { cursor: default; }
   @media (max-width: 700px) { .palette { margin-top: 1rem; } li .dim { font-size: 0.76rem; } }
 </style>

@@ -1,13 +1,13 @@
 import { ready, translate } from '#lib/language/serverTexts';
-// Lector de SSE sobre fetch: a diferencia de EventSource, deja mandar Last-Event-ID al volver de una pestaña oculta.
+// SSE reader over fetch: unlike EventSource, it can send Last-Event-ID on returning from a hidden tab.
 export interface Message { id: string | null; event: string; data: string }
 
-/** Separa un flujo de texto en mensajes. Guarda lo que llegue a medias. */
+/** Splits a text stream into messages. Keeps whatever arrives half-way. */
 export function separator(onMessage: (m: Message) => void) {
   let rest = '';
   return (chunk: string) => {
     rest = (rest + chunk).replace(/\r\n?/g, '\n');
-    if (rest.length > 4e6) throw new Error('SSE sin fin de mensaje'); // una pared de meses no acumula basura
+    if (rest.length > 4e6) throw new Error('SSE sin fin de mensaje'); // a wall left on for months doesn't pile up garbage
     let i: number;
     while ((i = rest.indexOf('\n\n')) >= 0) {
       const block = rest.slice(0, i);

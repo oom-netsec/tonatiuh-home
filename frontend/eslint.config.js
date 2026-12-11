@@ -12,10 +12,10 @@ export default ts.config(
   { files: ['**/*.svelte', '**/*.svelte.ts'], languageOptions: { parserOptions: { parser: ts.parser } } },
   {
     rules: {
-      // Se sirve siempre desde la raíz: las rutas van tal cual.
+      // Always served from the root: paths go as they are.
       'svelte/no-navigation-without-resolve': 'off',
-      // Los Map/Set locales de cálculo no son estado.
-      'svelte/no-useless-children-snippet': 'off', // Cargar recibe {#snippet children(datos)}; sin parámetro se conserva la misma forma
+      // Local Map/Set used for computing are not state.
+      'svelte/no-useless-children-snippet': 'off', // Load receives {#snippet children(data)}; without a parameter the same shape is kept
       'svelte/prefer-svelte-reactivity': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },

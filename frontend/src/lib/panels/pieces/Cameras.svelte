@@ -1,5 +1,5 @@
 <script lang="ts">
-  // En Base, cada cámara espera a que la toquen, o a una escena que la encienda. En los demás niveles, las que están a la vista, hasta el tope.
+  // On Base, each camera waits to be tapped, or for a scene to turn it on. On other levels, the ones in view, up to the cap.
   import { tr } from '#lib/language/language.svelte';
   import { api, request } from '#lib/api/client';
   import type { Turns } from '#lib/cameras/turns.svelte';
@@ -12,7 +12,7 @@
   import Icon from '#lib/components/Icon.svelte';
   let { ids, turns }: { ids: string[]; turns: Turns } = $props();
   const r = use('cameras', () => request(api.GET('/cameras')), 'inventory');
-  const unique = $derived([...new Set(ids)]); // repetidas tronarían la vista
+  const unique = $derived([...new Set(ids)]); // duplicates would break the view
   const touched = new SvelteMap<string, boolean>();
   const live = (id: string) => touched.get(id) ?? (scene.cameras.has(id) || level.current !== 'base');
 </script>

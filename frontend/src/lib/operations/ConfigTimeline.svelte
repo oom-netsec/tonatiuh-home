@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Línea de tiempo de la configuración: qué cambió, quién, desde dónde y qué renglones. Lo que no se sabe, se dice.
+  // Configuration timeline: what changed, who, from where and which lines. What isn't known is said so.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -16,8 +16,8 @@
   const one = <T extends string>(l: readonly T[], v: string | null): T | '' => l.find((x) => x === v) ?? '';
   const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : '');
   let device = $state(one(EQ, asks.get('device'))), type = $state(one(TI, asks.get('type'))), who = $state((asks.get('who') ?? '').slice(0, 64)), since = $state(day(asks.get('since'))), until = $state(day(asks.get('until'))), q = $state((asks.get('q') ?? '').slice(0, 64)), others = $state(asks.get('others') === 'yes');
-  let whoList = $state.raw<string[]>([]) /* equipo y tipo son listas fijas: del servidor solo sirve quién */, comparable = $state<string | null>(null), hasNew = $state(false), narrow = $state(false);
-  // El día es el de aquí: de la medianoche del primero a la del que sigue al último.
+  let whoList = $state.raw<string[]>([]) /* device and type are fixed lists: from the server only who is needed */, comparable = $state<string | null>(null), hasNew = $state(false), narrow = $state(false);
+  // The day is local: from midnight of the first to midnight after the last.
   const start = (d: string) => new Date(`${d}T00:00:00`).toISOString(), final = (d: string) => new Date(new Date(`${d}T00:00:00`).getTime() + 864e5 - 1).toISOString();
   const p = new Pages<C>(async (cursor) => {
     const x = await request(api.GET('/operations/timeline', { params: { query: { limit: 100, cursor, device: device || undefined, who: who || undefined, type: type || undefined, since: since ? start(since) : undefined, until: until ? final(until) : undefined, q: q.trim() || undefined } } }));
@@ -29,7 +29,7 @@
   const begins = () => { hasNew = false; void p.begin(); };
   $effect(() => { untrack(begins); return () => clearTimeout(writes); });
   function filters(wait = 0) { clearTimeout(writes); writes = setTimeout(() => { atAddress({ device, who, type, since, until, q: q.trim(), others: others ? 'yes' : '' }); begins(); }, wait); }
-  // Lo nuevo no mueve lo que se lee: se ofrece.
+  // New entries don't move what you're reading: they are offered.
   $effect(() => live.al('inventory', (d) => { if (d.object === 'line' || d.object === 'all') hasNew = true; }));
   const fromOthers = $derived(others || type === 'inventory' || type === 'effect' || type === 'version');
   const seen = $derived(p.data.filter((c) => c.lane === 'configuration' || fromOthers));
@@ -42,7 +42,7 @@
   const name = (m: object, k: string) => (Object.hasOwn(m, k) ? (m as Record<string, () => string>)[k]!() : k);
   const missing = (c: C, field: string) => c.unknown.find((x) => x.field === field);
   const hasMore = (c: C) => c.blocks.length || c.candidates.length || c.linked.length || c.unknown.length || c.origins.length || c.backupA || c.deviceId;
-  // Sin prueba no hay autor: se dice quiénes pudieron ser.
+  // No proof, no author: it says who it could have been.
   const could = (c: C) => { const l = [...new Set(c.candidates.map((x) => x.who ?? tr('operations.someoneNoName')))]; return l.length > 2 ? tr('operations.one', { n: c.candidates.length }) : tr('operations.whoBeCould', { who: or().format(l) }); };
   const removes = () => { device = ''; type = ''; who = since = until = q = ''; filters(); };
   const hasFilters = $derived(!!(device || type || who || since || until || q.trim()));
@@ -96,8 +96,8 @@
 
 <style>
   .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem 1rem; margin-bottom: 1.2rem; } .filters .label { min-width: 9rem; flex: 0 1 auto; } .filters .field { width: 100%; min-width: 0; } .filters .grows { flex: 1 1 14rem; }
-  h3 { margin: 1.8rem 0 0.3rem; font-size: 0.95rem; color: var(--t2); font-weight: 450; } li { border-bottom: 1px solid var(--filo); } .other b { font-weight: 400; color: var(--t2); }
+  h3 { margin: 1.8rem 0 0.3rem; font-size: 0.95rem; color: var(--t2); font-weight: 450; } li { border-bottom: 1px solid var(--edge); } .other b { font-weight: 400; color: var(--t2); }
   summary b { font-weight: 500; } time { min-width: 6.5rem; color: var(--t3); } small { display: block; color: var(--t3); } .q { min-width: 12rem; }
-  .more { display: grid; gap: 0.6rem; padding: 0.2rem 0 1.4rem; justify-items: start; } .more > * { margin: 0; } .code { width: 100%; padding: 0.4rem 0; border: 1px solid var(--filo-fuerte); background: #0a0a0c; font: 400 0.82rem/1.65 var(--mono); } .lock { display: grid; gap: 0.2rem; } .lock li { border: 0; color: var(--t2); } h4 { font-size: 0.85rem; font-weight: 500; color: var(--t2); }
+  .more { display: grid; gap: 0.6rem; padding: 0.2rem 0 1.4rem; justify-items: start; } .more > * { margin: 0; } .code { width: 100%; padding: 0.4rem 0; border: 1px solid var(--edge-strong); background: #0a0a0c; font: 400 0.82rem/1.65 var(--mono); } .lock { display: grid; gap: 0.2rem; } .lock li { border: 0; color: var(--t2); } h4 { font-size: 0.85rem; font-weight: 500; color: var(--t2); }
   @media (max-width: 700px) { .filters .label { flex: 1 1 44%; min-width: 0; } .q { min-width: 0; flex-basis: 100%; padding-left: 1.45rem; } time { min-width: 0; } }
 </style>

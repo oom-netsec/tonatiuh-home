@@ -1,5 +1,5 @@
 <script lang="ts">
-  // El color nunca va solo: forma distinta por estado y su texto (visible u oculto para lector de pantalla).
+  // Color never goes alone: a distinct shape per state and its text (visible, or hidden for screen readers).
   import { STATE } from '#lib/format';
   import { pulse } from '#lib/motion/choreography';
   let { e, text = true, t = 12 }: { e: 'ok' | 'warning' | 'down' | 'unknown'; text?: boolean; t?: number } = $props();
@@ -20,7 +20,7 @@
 <style>
   .state { display: inline-flex; align-items: center; gap: 0.5em; white-space: nowrap; }
   svg { flex: none; fill: currentColor; }
-  .ok { color: var(--ok); } .warning { color: var(--aviso); } .down { color: var(--caido); } .unknown { color: var(--t3); }
+  .ok { color: var(--ok); } .warning { color: var(--warning); } .down { color: var(--down); } .unknown { color: var(--t3); }
   .hollow { fill: none; stroke: currentColor; stroke-width: 1.5; }
-  .cut { stroke: var(--fondo); stroke-width: 1.4; fill: none; }
+  .cut { stroke: var(--bg); stroke-width: 1.4; fill: none; }
 </style>

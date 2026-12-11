@@ -28,9 +28,9 @@
     try {
       await progress.send(tr('common.lightTask', { name: b ? name(b.device) : '' }), request(api.PUT('/devices/bambu/light', { body: { on } })));
       if (b) live.bambu = { ...b, light: on };
-    } catch (f) { setTimeout(() => { if (!(f instanceof Failure && progress.alreadySaid(f.message))) ui.failed(f); }, 400); } // el evento de su final puede llegar un instante después
+    } catch (f) { setTimeout(() => { if (!(f instanceof Failure && progress.alreadySaid(f.message))) ui.failed(f); }, 400); } // the event for its end may arrive a moment later
   }
-  // Una computadora apagada no es una falla: se dice que no reporta y desde cuándo. Manda cada minuto; 10 sin nada ya es silencio.
+  // A computer that's off is not a fault: say it isn't reporting and since when. It sends every minute; 10 with nothing is silence.
   const reports = (read: string | null) => !!read && Date.now() - new Date(read).getTime() < 6e5;
   function silence(e: E['Device'], read: string | null) {
     const s = live.states.get(e.id) ?? e.state, view = e.interfaces.map((i) => i.view).filter((v) => v !== null).sort().at(-1) ?? null;
@@ -92,14 +92,14 @@
 </div>
 
 <style>
-  .bambu { display: grid; grid-template-columns: minmax(14rem, 21rem) 1fr auto; gap: 2rem clamp(2rem, 5vw, 5rem); align-items: center; padding-bottom: 3rem; margin-bottom: 3rem; border-bottom: 1px solid var(--filo); }
-  .progress { position: relative; display: grid; place-items: center; aspect-ratio: 1; } .progress svg { position: absolute; inset: 0; rotate: -90deg; } circle { fill: none; } .rail { stroke: var(--filo); stroke-width: 2; } .goes { stroke: var(--metal); stroke-width: 3; }
+  .bambu { display: grid; grid-template-columns: minmax(14rem, 21rem) 1fr auto; gap: 2rem clamp(2rem, 5vw, 5rem); align-items: center; padding-bottom: 3rem; margin-bottom: 3rem; border-bottom: 1px solid var(--edge); }
+  .progress { position: relative; display: grid; place-items: center; aspect-ratio: 1; } .progress svg { position: absolute; inset: 0; rotate: -90deg; } circle { fill: none; } .rail { stroke: var(--edge); stroke-width: 2; } .goes { stroke: var(--metal); stroke-width: 3; }
   .progress div { display: grid; justify-items: center; } .progress :global(.number) { font-size: clamp(3.4rem, 5vw, 5.2rem); font-weight: 300; } .progress :global(.unit) { font-size: 1.2rem; }
   .what h2 { font-size: 2rem; font-weight: 300; margin: 0.1rem 0 0.7rem; } .what > p { margin: 0 0 0.4rem; }
-  .temps { display: flex; flex-wrap: wrap; gap: 1rem 2.6rem; margin: 1.2rem 0; } dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.65rem; line-height: 1.2; } .txt { font-family: var(--titulos); font-size: 1.3rem; align-items: center; }
-  .ams { display: flex; flex-wrap: wrap; gap: 0.7rem 1.8rem; margin: 0 0 1.4rem; } .ams li { display: grid; grid-template-columns: auto auto; gap: 0 0.7rem; align-items: center; font-size: 0.88rem; } .ams i { grid-row: 1 / 3; width: 2rem; height: 2rem; border: 1px solid var(--filo-fuerte); } .active i { box-shadow: 0 0 0 2px #08080a, 0 0 0 3px var(--metal); } .ams .dim-very { font-size: 0.78rem; }
+  .temps { display: flex; flex-wrap: wrap; gap: 1rem 2.6rem; margin: 1.2rem 0; } dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.65rem; line-height: 1.2; } .txt { font-family: var(--headings); font-size: 1.3rem; align-items: center; }
+  .ams { display: flex; flex-wrap: wrap; gap: 0.7rem 1.8rem; margin: 0 0 1.4rem; } .ams li { display: grid; grid-template-columns: auto auto; gap: 0 0.7rem; align-items: center; font-size: 0.88rem; } .ams i { grid-row: 1 / 3; width: 2rem; height: 2rem; border: 1px solid var(--edge-strong); } .active i { box-shadow: 0 0 0 2px #08080a, 0 0 0 3px var(--metal); } .ams .dim-very { font-size: 0.78rem; }
   .rest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3.2rem clamp(2rem, 4vw, 4.5rem); } .wide { grid-column: span 2; } h2 { margin-bottom: 0.6rem; }
-  .ink { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 0.55rem 0; } .line { width: 100%; height: 3px; margin-top: 0.4rem; background: var(--filo); overflow: hidden; } .line b { display: block; height: 100%; transform-origin: left; }
+  .ink { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 0.55rem 0; } .line { width: 100%; height: 3px; margin-top: 0.4rem; background: var(--edge); overflow: hidden; } .line b { display: block; height: 100%; transform-origin: left; }
   .silent { margin: 0.8rem 0 1.6rem; } .silent p { margin: 0 0 0.3rem; }
   .large { font-size: 2.6rem; }
   @media (max-width: 980px) { .bambu { grid-template-columns: 1fr; justify-items: start; } .progress { width: min(18rem, 70vw); } .rest { grid-template-columns: minmax(0, 1fr); } .wide { grid-column: auto; } }

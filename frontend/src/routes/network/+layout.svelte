@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Al cambiar de switch (?switch=) cada pantalla se vuelve a armar con lo suyo: sus lecturas son por switch.
+  // On switching switch (?switch=) each screen is rebuilt with its own data: its reads are per switch.
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
   import { chosen } from '#lib/network/switches';

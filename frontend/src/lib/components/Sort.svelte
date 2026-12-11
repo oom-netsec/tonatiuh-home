@@ -1,5 +1,5 @@
 <script lang="ts" generics="T">
-  // En fichas (teléfono) no se ve el encabezado de la tabla: aquí se elige la columna y el sentido.
+  // As cards (phone) the table header is hidden: the column and direction are picked here.
   import { tr } from '#lib/language/language.svelte';
   import type { Order } from './order.svelte';
   import { tiles } from './tiles.svelte';

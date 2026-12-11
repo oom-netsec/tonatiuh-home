@@ -8,11 +8,11 @@
   import Icon from '#lib/components/Icon.svelte';
   import Title from '#lib/components/Title.svelte';
   const r = use('cameras', () => request(api.GET('/cameras')), 'inventory');
-  // En Base, el mosaico espera: varios videos a la vez cansan a un aparato débil. Se enciende con un botón y se recuerda.
+  // In Base the grid waits: several videos at once tire a weak device. A button turns it on and it's remembered.
   const saved = (() => { try { return localStorage.getItem('tonatiuh.cameras'); } catch { return null; } })();
   let chosen = $state<boolean | null>(saved === null ? null : saved === '1');
   const all = $derived(chosen ?? level.current !== 'base');
-  function changes() { chosen = !all; try { localStorage.setItem('tonatiuh.cameras', chosen ? '1' : '0'); } catch { /* solo esta visita */ } }
+  function changes() { chosen = !all; try { localStorage.setItem('tonatiuh.cameras', chosen ? '1' : '0'); } catch { /* this visit only */ } }
   // Audit: the big view follows the camera by id, so a list that changes under it doesn't switch cameras.
   let chosenId = $state<string | null>(null), d = $state<HTMLDialogElement>();
   const list = $derived(r.data ?? []), current = $derived(list.find((c) => c.id === chosenId) ?? null), i = $derived(current ? list.indexOf(current) : null);

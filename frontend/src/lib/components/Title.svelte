@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Encabezado de cada vista: título grande, el horizonte y las vistas hermanas como texto.
+  // Each view's header: large title, the horizon and the sibling views as text.
   import { tr } from '#lib/language/language.svelte';
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
@@ -30,8 +30,8 @@
   .height { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
   .height p { margin: 0.5rem 0 0; color: var(--t2); max-width: 42rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .views { position: relative; display: flex; gap: clamp(1.1rem, 2vw, 2.2rem); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--filo); margin-inline: calc(var(--margen) * -1); padding-inline: var(--margen); }
+  .views { position: relative; display: flex; gap: clamp(1.1rem, 2vw, 2.2rem); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--edge); margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
   .views a { position: relative; flex: none; display: flex; align-items: center; min-height: 2.75rem; color: var(--t2); text-decoration: none; font-size: 0.92rem; }
   .views a:hover { color: var(--t1); }
-  .views { --viajero-y: auto auto 0; --viajero-alto: 1px; } .views a[aria-current] { color: var(--luz); }
+  .views { --traveler-y: auto auto 0; --traveler-height: 1px; } .views a[aria-current] { color: var(--light); }
 </style>

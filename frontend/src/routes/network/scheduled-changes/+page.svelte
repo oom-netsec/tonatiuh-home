@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Cambios programados de un puerto: próximos y hechos. La hora es la de la casa; `siguiente` la calcula el núcleo.
+  // A port's scheduled changes: upcoming and done. The time is the home's; the core computes `next`.
   import { tr, REGION, language } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -20,21 +20,21 @@
 
   type P = E['ScheduledChange'];
   const r = use('scheduledChanges', () => request(api.GET('/scheduledChanges')), 'scheduledChanges'), east = chosen(page.url), disp = use(key('actions', east), () => request(api.GET('/actions', { params: { query: fromSw(east) } })), 'switch'), sw = useSwitch(east), list = useSwitches();
-  /** Otro switch se dice por su nombre delante del puerto; el principal, como siempre. */
+  /** Another switch is named before the port; the main one, as always. */
   const isWhere = (port: string, itemKey?: string) => inPort(port, itemKey ? (list.data?.find((x) => x.key === itemKey)?.name ?? itemKey) : undefined);
   const sends = $derived(session.can('scheduleChange'));
   const active = $derived((r.data?.data ?? []).filter((p) => p.active).sort((a, b) => (a.next ?? '9').localeCompare(b.next ?? '9'))), done = $derived((r.data?.data ?? []).filter((p) => !p.active && !p.toConfirm)), toConfirm = $derived((r.data?.data ?? []).filter((p) => p.toConfirm));
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  /** En la zona de la casa; si no es la de este aparato, lo dice. */
+  /** In the home's time zone; if it isn't this device's, it says so. */
   const inTimezone = (c: string, z: string) => new Intl.DateTimeFormat(REGION[language.current], { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: z, ...(z === here ? {} : { timeZoneName: 'short' }) }).format(new Date(c));
 
   const what = (p: P) => tr('common.inAction', { action: ACTION[p.action], port: isWhere(p.port, p.switch) }) + (p.value ? `: ${p.value}` : '');
-  /** 1.16: una importada con aviso corre solo cuando el dueño la confirma, con PIN y «Entiendo». */
+  /** 1.16: an imported one with a warning runs only once the owner confirms it, with PIN and «I understand». */
   const confirms = (p: P) => (ui.pin = { title: tr('network.confirmTitle', { what: what(p) }), text: `${says(p.when, p.timezone)}. ${tr('network.theyCameImportWarning')}`, button: tr('network.confirm'), warning: p.warning ?? undefined, danger: !!p.warning,
     run: async (pin, confirmed) => { await request(api.POST('/scheduledChanges/{scheduledChange}/confirm', { params: { header: { 'X-Pin': pin }, path: { scheduledChange: p.id } }, body: { confirmed } })); await r.load(); ui.notify(tr('network.scheduled2')); } });
   const cancels = (p: P) => (ui.confirms = { title: tr('network.cancel2'), text: tr('network.wontDoneAnyMore', { what: what(p) }), button: tr('network.cancel2'), danger: false, run: async () => { await request(api.DELETE('/scheduledChanges/{scheduledChange}', { params: { path: { scheduledChange: p.id } } })); await r.load(); } });
 
-  // --- Crear
+  // --- Create
   let open = $state(page.url.searchParams.has('port')), port = $state(page.url.searchParams.get('port') ?? ''), action = $state<P['action'] | ''>(''), value = $state(''), type = $state<'once' | 'weekly'>('once'), date = $state(''), hour = $state(''), days = $state<(typeof DAYS)[number][]>([]);
   const ports = $derived((disp.data ?? []).filter((d) => d.port !== null)), de = $derived(ports.find((d) => d.port === port));
   const actions = $derived((de?.schedulable ?? []) as P['action'][]), valueAsks = $derived(action === 'description' || action === 'vlan');
@@ -128,7 +128,7 @@
 </Load>
 
 <style>
-  .new { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.6rem; margin-bottom: 2.6rem; padding: 1.4rem; border: 1px solid var(--filo-fuerte); } .new > .label { flex: 1 1 14rem; max-width: 24rem; } fieldset { flex: 1 1 100%; margin: 0; padding: 0; border: 0; } legend { color: var(--t2); font-size: 0.85rem; } .days { gap: 0.2rem 1.2rem; } .checkbox { text-transform: none; } .sim, .new > .row { flex: 1 1 100%; } .sim { min-height: 1.6rem; } .sim p { margin: 0.3rem 0; } .sim ul { margin: 0.2rem 0; } .strong { color: #ffb3a5; }
-  section { margin-bottom: 3rem; } h2 { margin-bottom: 0.6rem; } .list li { padding: 1rem 0; border-bottom: 1px solid var(--filo); } .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; } .head b { font-weight: 500; } .list p { margin: 0.3rem 0; } .how { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; } small { color: var(--t3); }
+  .new { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.6rem; margin-bottom: 2.6rem; padding: 1.4rem; border: 1px solid var(--edge-strong); } .new > .label { flex: 1 1 14rem; max-width: 24rem; } fieldset { flex: 1 1 100%; margin: 0; padding: 0; border: 0; } legend { color: var(--t2); font-size: 0.85rem; } .days { gap: 0.2rem 1.2rem; } .checkbox { text-transform: none; } .sim, .new > .row { flex: 1 1 100%; } .sim { min-height: 1.6rem; } .sim p { margin: 0.3rem 0; } .sim ul { margin: 0.2rem 0; } .strong { color: #ffb3a5; }
+  section { margin-bottom: 3rem; } h2 { margin-bottom: 0.6rem; } .list li { padding: 1rem 0; border-bottom: 1px solid var(--edge); } .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; } .head b { font-weight: 500; } .list p { margin: 0.3rem 0; } .how { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; } small { color: var(--t3); }
   @media (max-width: 700px) { .head .grows { flex-basis: 100%; } }
 </style>

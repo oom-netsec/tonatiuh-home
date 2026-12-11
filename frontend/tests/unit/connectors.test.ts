@@ -38,6 +38,9 @@ describe('el bloque que se manda', () => {
     const b = buildBlock(type as never, { 'switch.host': ' 192.0.2.5 ', 'switch.port': '1161', switches: '', probes: false }, {});
     expect(b).toEqual({ fields: { 'switch.host': '192.0.2.5', 'switch.port': 1161, probes: false }, secrets: {} });
     expect(buildBlock(type as never, { 'switch.host': '192.0.2.5', switches: '[{"key":"b","host":"192.0.2.6"}]' }, {}).fields.switches).toEqual([{ key: 'b', host: '192.0.2.6' }]);
+    // What `openssl x509 -fingerprint -sha256` prints, colons and all, goes out as the 64 hex the core takes (audit 0.4 C13).
+    const fp = buildBlock({ fields: [{ name: 'ewc.fingerprint', type: 'fingerprint', optional: false }], secrets: [] } as never, { 'ewc.fingerprint': ' ' + 'AB:'.repeat(31) + 'AB ' }, {});
+    expect(fp.fields['ewc.fingerprint']).toBe('ab'.repeat(32));
   });
   it('un secreto solo viaja si se escribió o se quitó; el puesto que no se toca, no', () => {
     const b = buildBlock(type as never, { 'switch.host': '192.0.2.5' }, { SW_USER: 'viewer', SW_AUTH: null, SW_PRIV: undefined });

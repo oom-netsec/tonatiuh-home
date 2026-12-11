@@ -9,7 +9,7 @@
   import Title from '#lib/components/Title.svelte';
   import DayLine from '#lib/devices/DayLine.svelte';
   import Lost from '#lib/devices/Lost.svelte';
-  // todos juntos: quién está, en qué piso, y su día a la misma escala
+  // all together: who is here, on which floor, and their day on the same scale
   const r = use('presence-day', async () => {
     const l = await request(api.GET('/home/presence'));
     return Promise.all(l.map(async (p) => ({ ...p, day: await request(api.GET('/home/presence/{device}', { params: { path: { device: p.device }, query: { hours: 24 } } })).catch(() => null) })));
@@ -33,6 +33,6 @@
 </Load>
 
 <style>
-  article { padding: 1.6rem 0; border-bottom: 1px solid var(--filo); } h2 { display: flex; align-items: center; gap: 0.8rem; font-size: 1.35rem; font-weight: 400; } h2 a { text-decoration: none; } h2 a:hover { color: var(--luz); } b { font: 400 1.35rem var(--titulos); } .away b, .away h2 { color: var(--t2); } article > p { margin: 0.3rem 0 0.9rem; }
-  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin-top: 1.2rem; font-size: 0.82rem; color: var(--t2); } .legend span { display: inline-flex; align-items: center; gap: 0.5rem; } .legend i { width: 0.8rem; height: 0.8rem; background: var(--hondo); } .legend .p1 { background: var(--metal); } .legend .p2 { background: #8fa3b8; }
+  article { padding: 1.6rem 0; border-bottom: 1px solid var(--edge); } h2 { display: flex; align-items: center; gap: 0.8rem; font-size: 1.35rem; font-weight: 400; } h2 a { text-decoration: none; } h2 a:hover { color: var(--light); } b { font: 400 1.35rem var(--headings); } .away b, .away h2 { color: var(--t2); } article > p { margin: 0.3rem 0 0.9rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin-top: 1.2rem; font-size: 0.82rem; color: var(--t2); } .legend span { display: inline-flex; align-items: center; gap: 0.5rem; } .legend i { width: 0.8rem; height: 0.8rem; background: var(--deep); } .legend .p1 { background: var(--metal); } .legend .p2 { background: #8fa3b8; }
 </style>

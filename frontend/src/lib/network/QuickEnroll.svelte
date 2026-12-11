@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lo mínimo para dar de alta un equipo detectado; el resto se completa en su expediente.
+  // The minimum to register a discovered device; the rest is filled in on its record.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import { useCatalogs } from '#lib/state/readings';

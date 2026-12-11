@@ -1,11 +1,11 @@
-// Tablas ordenables: clic en el encabezado ordena asc → desc → sin orden. Se ordenan los datos, no el texto pintado:
-// números por número, IP por octeto, MAC por valor, y lo que falta siempre al final. El orden se recuerda por tabla en este navegador.
+// Sortable tables: clicking the header sorts asc → desc → unsorted. The data is sorted, not the painted text:
+// numbers by number, IP by octet, MAC by value, and missing values always last. The order is remembered per table in this browser.
 import { byLanguage } from '#lib/format';
 
 export type Value = string | number | boolean | null | undefined;
 
 const IP = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/, MAC = /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i;
-const text = byLanguage((r) => new Intl.Collator(r, { numeric: true, sensitivity: 'base' })); // el del idioma de quien mira
+const text = byLanguage((r) => new Intl.Collator(r, { numeric: true, sensitivity: 'base' })); // the viewer's language
 
 export function compare(a: Value, b: Value): number {
   const fa = a == null || a === '', fb = b == null || b === '';
@@ -22,12 +22,12 @@ export class Order<T> {
   col = $state<string | null>(null);
   dir = $state<'asc' | 'desc'>('asc');
   #key: string;
-  /** `bajaPrimero`: columnas que empiezan de mayor a menor (lo más nuevo primero). */
+  /** `firstLow`: columns that start high to low (newest first). */
   constructor(key: string, private cols: Record<string, (x: T) => Value>, private firstLow: string[] = []) {
     this.#key = `tonatiuh.order.${key}`;
-    try { const g = JSON.parse(localStorage.getItem(this.#key) ?? 'null') as { col: string; dir: 'asc' | 'desc' } | null; if (g && g.col in cols) { this.col = g.col; this.dir = g.dir === 'desc' ? 'desc' : 'asc'; } } catch { /* sin almacenamiento: sin orden guardado */ }
+    try { const g = JSON.parse(localStorage.getItem(this.#key) ?? 'null') as { col: string; dir: 'asc' | 'desc' } | null; if (g && g.col in cols) { this.col = g.col; this.dir = g.dir === 'desc' ? 'desc' : 'asc'; } } catch { /* no storage: no saved order */ }
   }
-  /** El nombre visible de cada columna, como lo pinta su encabezado: lo usa «Ordenar por» en las fichas del teléfono. */
+  /** Each column's visible name, as its header paints it: used by «Sort by» on phone cards. */
   names = $state<Record<string, string>>({});
   toggle(k: string) {
     const first = this.firstLow.includes(k) ? 'desc' : 'asc';
@@ -35,10 +35,10 @@ export class Order<T> {
   }
   set(col: string | null, dir: 'asc' | 'desc') {
     this.col = col && col in this.cols ? col : null; this.dir = dir;
-    try { if (this.col) localStorage.setItem(this.#key, JSON.stringify({ col: this.col, dir: this.dir })); else localStorage.removeItem(this.#key); } catch { /* solo dura esta visita */ }
+    try { if (this.col) localStorage.setItem(this.#key, JSON.stringify({ col: this.col, dir: this.dir })); else localStorage.removeItem(this.#key); } catch { /* lasts this visit only */ }
   }
   aria(k: string): 'ascending' | 'descending' | 'none' { return this.col !== k ? 'none' : this.dir === 'asc' ? 'ascending' : 'descending'; }
-  /** Estable; lo que falta va al final en los dos sentidos. Sin orden, la misma lista. */
+  /** Stable; missing values go last in both directions. Unsorted, the same list. */
   sort(l: T[]): T[] {
     const f = this.col ? this.cols[this.col] : undefined;
     if (!f) return l;

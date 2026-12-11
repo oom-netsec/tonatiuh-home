@@ -1,4 +1,4 @@
-// «Agregar aparato» (contrato 0.2): revisar los campos de un conector y armar el bloque que se manda. Sin textos: las vistas dicen qué falla.
+// «Add device» (contract 0.2): check a connector's fields and build the block that is sent. No texts: the views say what is wrong.
 import type { E } from '#lib/api/client';
 
 export type Value = string | boolean;
@@ -9,7 +9,7 @@ const STRUCTURE = new Set(['list', 'map', 'fields']);
 const json = (s: string): unknown => { try { return JSON.parse(s); } catch { return undefined; } };
 const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
 
-/** Qué tiene mal un valor según su tipo; null si está bien. Lo opcional vacío está bien. */
+/** What is wrong with a value by its type; null if fine. An empty optional is fine. */
 export function failure(type: E['ConnectorField']['type'], v: Value, optional: boolean): Failure | null {
   if (type === 'yes') return null;
   const s = String(v).trim();
@@ -27,7 +27,7 @@ export function failure(type: E['ConnectorField']['type'], v: Value, optional: b
   }
 }
 
-/** El bloque para probar o guardar. Un secreto viaja solo si se escribió (texto) o se quitó (null); el que no se toca se queda. */
+/** The block to test or save. A secret travels only if typed (text) or removed (null); one left alone stays. */
 export function buildBlock(t: { fields: E['ConnectorField'][]; secrets: Pick<E['ConnectorType']['secrets'][number], 'name'>[] }, values: Record<string, Value | undefined>, secrets: Record<string, string | null | undefined>): E['NewConnectorBlock'] {
   const fields: Record<string, unknown> = {};
   for (const c of t.fields) {
@@ -35,7 +35,7 @@ export function buildBlock(t: { fields: E['ConnectorField'][]; secrets: Pick<E['
     if (c.type === 'yes') { if (v !== undefined) fields[c.name] = !!v; continue; }
     const s = String(v ?? '').trim();
     if (!s) continue;
-    fields[c.name] = STRUCTURE.has(c.type) ? json(s) : c.type === 'port' && /^\d+$/.test(s) ? +s : s;
+    fields[c.name] = STRUCTURE.has(c.type) ? json(s) : c.type === 'port' && /^\d+$/.test(s) ? +s : c.type === 'fingerprint' ? s.replaceAll(':', '').toLowerCase() : s; // the core takes 64 hex, no colons
   }
   const s: Record<string, string | null> = {};
   const names = [...t.secrets.map((x) => x.name), ...t.fields.flatMap((c) => (c.items ? itemSecrets(c.items, rowsOf(values[c.name] ?? '')).map((x) => x.name) : []))];
@@ -43,7 +43,7 @@ export function buildBlock(t: { fields: E['ConnectorField'][]; secrets: Pick<E['
   return { fields, secrets: s };
 }
 
-/** Lo guardado, de vuelta en los campos para editarlo. Los secretos nunca vienen. */
+/** What was saved, back in the fields for editing. Secrets never come back. */
 export function valuesOf(t: Pick<E['ConnectorType'], 'fields'>, saved: Record<string, unknown> | undefined): Record<string, Value> {
   return Object.fromEntries(t.fields.map((c) => {
     const v = saved?.[c.name];
@@ -53,7 +53,7 @@ export function valuesOf(t: Pick<E['ConnectorType'], 'fields'>, saved: Record<st
 }
 
 const DESTINATION = new Set(['ip', 'url', 'address', 'list']);
-/** Como el núcleo (auditoría 0.2): si cambió adónde se conecta, los secretos guardados no se usan; hay que escribirlos de nuevo. */
+/** Like the core (audit 0.2): if where it connects changed, the saved secrets are not used; they must be typed again. */
 export function otherDestination(t: Pick<E['ConnectorType'], 'fields'>, values: Record<string, Value | undefined>, saved: Record<string, unknown> | undefined): boolean {
   if (!saved) return false;
   const now = buildBlock({ fields: t.fields, secrets: [] }, values, {}).fields;

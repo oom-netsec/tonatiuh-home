@@ -1,5 +1,5 @@
 <script lang="ts">
-  // «Pared» con el plano de cada casa (contrato 0.2): por piso, su fondo (debajo de los cuartos) y sus equipos, que el admin pone y arrastra. Lector y pared solo ven.
+  // «Wall» with each home's floor plan (contract 0.2): per floor, its background (under the rooms) and its devices, which the admin places and drags. Reader and wall only view.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import { refresh } from '#lib/state/resource.svelte';
@@ -21,7 +21,7 @@
   let round = $state(0), floor = $state(home.floors[0]?.id ?? ''), error = $state(''), busy = $state(false);
   const floors = $derived((void round, home.floors.map((p) => ({ id: p.id, title: p.title }))));
   const background = $derived(rP.data?.find((p) => p.id === floor)?.background ?? null);
-  // Lo que se arrastra se ve al momento; se guarda al soltar (o tras una pausa con el teclado).
+  // A drag shows at once; it's saved on release (or after a pause with the keyboard).
   let moved = $state<Record<string, E['Location']>>({}), setting = $state<string | null>(null);
   const locationOf = (e: E['Device']) => moved[e.id] ?? e.location;
   const inFloor = $derived((rE.data ?? []).filter((e) => e.stage !== 'retired' && locationOf(e)?.floor === floor));
@@ -41,7 +41,7 @@
     clearTimeout(waits.get(e.id));
     waits.set(e.id, setTimeout(() => { waits.delete(e.id); void save(e, l); }, wait));
   }
-  /** Del punto de la pantalla a la casa, en cm. */
+  /** From the screen point to the home, in cm. */
   function toHome(ev: PointerEvent | MouseEvent) {
     const svg = (ev.currentTarget as Element).closest('.editor')?.querySelector('svg'), m = svg?.getScreenCTM()?.inverse();
     if (!m) return null;
@@ -55,7 +55,7 @@
   function moveByKey(ev: KeyboardEvent, e: E['Device']) {
     const l = locationOf(e), d = ev.shiftKey ? 50 : 10;
     if (!edits || !l) return;
-    // En la pantalla la calle va a la izquierda: ← acerca a la calle (más y), ↑ va al muro exterior (menos x).
+    // On screen the street is on the left: ← moves toward the street (more y), ↑ toward the outer wall (less x).
     const step = ({ ArrowLeft: [0, d], ArrowRight: [0, -d], ArrowUp: [-d, 0], ArrowDown: [d, 0] } as Record<string, number[]>)[ev.key];
     if (!step) return;
     ev.preventDefault();
@@ -91,7 +91,7 @@
     } catch (f) { failure(f); } finally { busy = false; }
   }
   const removeBackground = () => (ui.confirms = { title: tr('settings.removeBackground'), text: tr('settings.floorImageDeletedDevices'), button: tr('settings.removeBackground'), danger: true, run: async () => { await request(api.DELETE('/home/floors/{floor}/background', { params: { path: { floor } } })); refresh('home'); } });
-  // Pisos desde cero (contrato 0.2): nombre, medidas en cm y su lugar en la lista. Hasta 8.
+  // Floors from scratch (contract 0.2): name, size in cm and position in the list. Up to 8.
   type Shape = { id: string | null; title: string; widthCm: number | null; depthCm: number | null; order: number };
   let shape = $state<Shape | null>(null), shapeError = $state('');
   const fresh = () => { shapeError = ''; shape = { id: null, title: '', widthCm: null, depthCm: null, order: floors.length }; };
@@ -200,10 +200,10 @@
 
 <style>
   .head { justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; } .busy { opacity: 0.6; pointer-events: none; }
-  .editor { margin: 1rem 0 2rem; border: 1px solid var(--filo); } .setting { cursor: crosshair; }
-  .eq circle { fill: var(--luz); stroke: #08080a; stroke-width: 5; } .eq text { fill: var(--t1); font-size: 30px; text-anchor: middle; paint-order: stroke; stroke: #08080a; stroke-width: 6px; }
+  .editor { margin: 1rem 0 2rem; border: 1px solid var(--edge); } .setting { cursor: crosshair; }
+  .eq circle { fill: var(--light); stroke: #08080a; stroke-width: 5; } .eq text { fill: var(--t1); font-size: 30px; text-anchor: middle; paint-order: stroke; stroke: #08080a; stroke-width: 6px; }
   .moves { cursor: grab; touch-action: none; } .moves:focus-visible circle { stroke: var(--metal); stroke-width: 9; } .eq { outline: none; }
-  .tray ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.4rem 2rem; } .tray li { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--filo); }
+  .tray ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.4rem 2rem; } .tray li { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--edge); }
   .floor-plan-empty { max-width: 40rem; padding: 3rem 0; } .floor-plan-empty h2 { margin-bottom: 1rem; } .floor-plan-empty .button { margin-top: 1rem; }
   .floor-shape { display: grid; gap: 1rem; } .floor-shape .row { gap: 1rem; } .floor-shape .row .label { flex: 1; }
 </style>

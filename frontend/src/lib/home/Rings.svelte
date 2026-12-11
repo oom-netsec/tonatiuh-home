@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Mapa de distancia: lo usan Red y la máquina del tiempo.
+  // Distance map: used by Network and the time machine.
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import FloorPlan from './FloorPlan.svelte';
@@ -9,7 +9,7 @@
   let width = $state(0);
   const small = $derived(width > 0 && width < 1000), k = $derived(small ? 1.35 : 1);
   const apColon = $derived([...here.map((a) => [a.p.x - 46 * k, a.p.y - 46 * k, a.p.x + 46 * k, a.p.y + 18]), ...rings.flatMap((x) => { const l = x.realCm != null && here.some((a) => a.ap === x.ap) ? devices.find((e) => e.id === x.device)?.location : null; if (!l || l.floor !== floor) return []; const q = inFloorPlan(l); return [[q.x - 13, q.y - 13, q.x + 13, q.y + 13]]; })]);
-  // Un rumbo por equipo con el ángulo áureo, saltando lo que se encimaría con otro nombre.
+  // One bearing per device by the golden angle, skipping anything that would overlap another name.
   const set = $derived.by(() => {
     const boxes = [...names(roomsOf(floor), apColon, small).map((n) => n.box), ...apColon];
     return rings.flatMap((x, i) => {
@@ -25,7 +25,7 @@
         if (c < best.c) best = { ...q, c, left };
         if (!c) break;
       }
-      best.x = Math.max(best.left ? w + 8 : 20, Math.min(best.left ? 1580 : 1584 - w, best.x)); // si la señal lo pone fuera de la casa, se queda en la orilla
+      best.x = Math.max(best.left ? w + 8 : 20, Math.min(best.left ? 1580 : 1584 - w, best.x)); // if the signal places it outside the house, it stays at the edge
       best.y = Math.max(24, Math.min(431, best.y));
       boxes.push(best.left ? [best.x - w, best.y - h, best.x + 14, best.y + h] : [best.x - 14, best.y - h, best.x + w, best.y + h]);
       return [{ ...x, a, name, px: best.x, py: best.y, left: best.left, real: e?.location?.floor === floor && x.realCm != null ? toFloorPlan(e.location.x, e.location.y) : null }];
@@ -44,6 +44,6 @@
 
 <style>
   .box { overflow-x: auto; } @media (max-width: 700px) { .box :global(.sheet) { width: 54rem; } }
-  .range { fill: none; stroke: var(--metal); opacity: 0.02; } .ring { fill: none; stroke: var(--metal); stroke-width: 1.6; opacity: 0.3; } .client { fill: var(--luz); } .real { fill: none; stroke: var(--t2); stroke-width: 2.4; }
-  .ap { fill: #0b0b0e; stroke: var(--metal); stroke-width: 4; } .rot { fill: var(--t1); font: 500 20px var(--texto-f); paint-order: stroke; stroke: #0c0c0f; stroke-width: 5px; } .small .rot { font-size: 27px; } .left { text-anchor: end; } .ap-t { text-anchor: middle; fill: var(--luz); font-family: var(--titulos); }
+  .range { fill: none; stroke: var(--metal); opacity: 0.02; } .ring { fill: none; stroke: var(--metal); stroke-width: 1.6; opacity: 0.3; } .client { fill: var(--light); } .real { fill: none; stroke: var(--t2); stroke-width: 2.4; }
+  .ap { fill: #0b0b0e; stroke: var(--metal); stroke-width: 4; } .rot { fill: var(--t1); font: 500 20px var(--text-font); paint-order: stroke; stroke: #0c0c0f; stroke-width: 5px; } .small .rot { font-size: 27px; } .left { text-anchor: end; } .ap-t { text-anchor: middle; fill: var(--light); font-family: var(--headings); }
 </style>

@@ -14,7 +14,7 @@
   import Dialog from '#lib/components/Dialog.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Title from '#lib/components/Title.svelte';
-  const r = session.can('listWallKeys') ? use('walls', () => request(api.GET('/settings/walls'))) : null; // el lector ni lo pide
+  const r = session.can('listWallKeys') ? use('walls', () => request(api.GET('/settings/walls'))) : null; // a reader doesn't even ask
   const rP = usePanels();
   const panel = (k: E['WallKey'], id: string) => ui.attempt(async () => { await request(api.PUT('/settings/walls/{key}/panel', { params: { path: { key: k.id } }, body: { panel: id || null } })); await r?.load(); }, tr('settings.done'));
   let name = $state(''), speaks = $state<Language>(language.current), key = $state('');

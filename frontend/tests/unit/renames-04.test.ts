@@ -8,8 +8,8 @@ import { waitsForErrors } from '../../src/lib/state/live.svelte';
 const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(d, f.name)) : [join(d, f.name)]));
 
 describe('renames 0.4', () => {
-  it('N1: every /marca/ image the app names is one the generator writes', () => {
-    const named = new Set(files('src').flatMap((f) => readFileSync(f, 'utf8').match(/\/marca\/[a-z0-9-]+\.svg/g) ?? []));
+  it('N1: every /brand/ image the app names is one the generator writes', () => {
+    const named = new Set(files('src').flatMap((f) => readFileSync(f, 'utf8').match(/\/brand\/[a-z0-9-]+\.svg/g) ?? []));
     expect(named.size).toBeGreaterThan(0);
     for (const n of named) expect(existsSync(`static${n}`), n).toBe(true);
   });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Cómo ha salido un cambio programado. Se pide solo al abrirlo.
+  // How a scheduled change has gone. Requested only when opened.
   import { tr, language, REGION } from '#lib/language/language.svelte';
   import { api, request, type E } from '#lib/api/client';
   import { Pages } from '#lib/state/pages.svelte';
@@ -8,7 +8,7 @@
   import { OUTCOME } from './scheduled';
   let { id, timezone }: { id: string; timezone: string } = $props();
   const p = new Pages<E['ScheduledChangeRun']>((cursor) => request(api.GET('/scheduledChanges/{scheduledChange}/runs', { params: { path: { scheduledChange: id }, query: { limit: 30, cursor } } })));
-  const f = (c: string) => new Intl.DateTimeFormat(REGION[language.current], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: timezone, ...(timezone === Intl.DateTimeFormat().resolvedOptions().timeZone ? {} : { timeZoneName: 'short' }) }).format(new Date(c)); // en otra zona, la dice
+  const f = (c: string) => new Intl.DateTimeFormat(REGION[language.current], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: timezone, ...(timezone === Intl.DateTimeFormat().resolvedOptions().timeZone ? {} : { timeZoneName: 'short' }) }).format(new Date(c)); // in another time zone, it names it
 </script>
 
 <details class="collapsible" ontoggle={(e) => { if (e.currentTarget.open && !p.ready) void p.begin(); }}>
@@ -17,4 +17,4 @@
   <Footer {p} empty={tr('network.hasntRun')} />
 </details>
 
-<style>li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--filo); } span { display: inline-flex; align-items: center; gap: 0.4rem; } time { min-width: 8rem; }</style>
+<style>li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--edge); } span { display: inline-flex; align-items: center; gap: 0.4rem; } time { min-width: 8rem; }</style>

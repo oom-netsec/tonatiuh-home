@@ -45,4 +45,4 @@
   </div>
 </Dialog>
 
-<style>.body { display: grid; gap: 1.1rem; } .plan { display: grid; gap: 0.4rem; padding-top: 0.6rem; border-top: 1px solid var(--filo-fuerte); } ol { list-style: decimal; padding-left: 1.3rem; display: grid; gap: 0.35rem; }</style>
+<style>.body { display: grid; gap: 1.1rem; } .plan { display: grid; gap: 0.4rem; padding-top: 0.6rem; border-top: 1px solid var(--edge-strong); } ol { list-style: decimal; padding-left: 1.3rem; display: grid; gap: 0.35rem; }</style>

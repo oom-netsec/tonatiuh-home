@@ -408,7 +408,7 @@ export default {
   hasNotPublishedYet: 'It has not published yet',
   messagesDiscardedOver16: { one: '{n} message discarded (over 16 KB, unreadable or too early)', other: '{n} messages discarded (over 16 KB, unreadable or too early)' },
   exampleConfiguration: 'Example configuration',
-  serverTonatiuhLocalCa: 'server: tonatiuh.local:{port}\nca: raiz.crt  # the home CA\nuser: {user}\npassword: the one shown once\ntopic: {theme}\nqos: 0\nretain: no\nevery: 60 s',
+  serverTonatiuhLocalCa: 'server: tonatiuh.local:{port}\nca: ca.crt  # the home CA\nuser: {user}\npassword: the one shown once\ntopic: {topic}\nqos: 0\nretain: no\nevery: 60 s',
   broker: 'It is on the broker',
   pendingBrokerServerHas: 'Pending on the broker: the server has not applied it yet',
   brokerDoesNotHave: 'The broker does not have it yet: the agent cannot get in until the server applies it.',

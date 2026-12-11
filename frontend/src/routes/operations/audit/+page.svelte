@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Reglas sobre la configuración guardada. Lo que no se sabe no suma ni resta, y se dice.
+  // Rules over the saved configuration. What isn't known neither adds nor subtracts, and that is said.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import { use } from '#lib/state/resource.svelte';
@@ -82,6 +82,6 @@
 
 <style>
   section { margin-bottom: 4rem; } .figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.2rem clamp(1.6rem, 4vw, 4.5rem); margin: 0 0 1.2rem; } dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.8rem; line-height: 1.2; } .largest dd { font-size: 3.4rem; font-weight: 300; line-height: 1.1; } .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1.2rem; margin-bottom: 1.2rem; } .head h2, .head p { margin: 0; } h3 { margin: 2.2rem 0 0.4rem; } .no { font-size: 1rem; color: var(--t2); }
-  .h { padding: 1rem 0 1.1rem; border-bottom: 1px solid var(--filo); } .what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; } .what h4 { margin: 0; font-weight: 500; font-size: 1rem; } .h p { margin: 0.35rem 0; max-width: 60rem; }
-  .lines { margin: 0.6rem 0; padding: 0.7rem 0.9rem; border: 1px solid var(--filo-fuerte); background: #0a0a0c; font: 400 0.84rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .n { display: inline-block; min-width: 2.6rem; color: var(--t3); user-select: none; } .silent { margin-top: 2rem; }
+  .h { padding: 1rem 0 1.1rem; border-bottom: 1px solid var(--edge); } .what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; } .what h4 { margin: 0; font-weight: 500; font-size: 1rem; } .h p { margin: 0.35rem 0; max-width: 60rem; }
+  .lines { margin: 0.6rem 0; padding: 0.7rem 0.9rem; border: 1px solid var(--edge-strong); background: #0a0a0c; font: 400 0.84rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .n { display: inline-block; min-width: 2.6rem; color: var(--t3); user-select: none; } .silent { margin-top: 2rem; }
 </style>

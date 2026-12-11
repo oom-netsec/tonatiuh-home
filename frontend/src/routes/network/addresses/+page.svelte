@@ -12,22 +12,22 @@
   import Icon from '#lib/components/Icon.svelte';
   import Title from '#lib/components/Title.svelte';
   const r = use('addresses', () => request(api.GET('/network/addresses')), 'inventory');
-  let q = $state(''), filter = $state<'all' | 'libresFija' | 'libresModem' | 'usadas' | 'differences'>('usadas');
-  const FILTERS = [['usadas', tr('network.used')], ['all', tr('network.all')], ['libresFija', tr('network.freeStatic')], ['libresModem', tr('network.freeModemPool')], ['differences', tr('network.mismatched')]] as const;
-  const passes = (d: E['Address']) => (filter === 'all' || (filter === 'libresFija' ? free(d) && !modem(d) : filter === 'libresModem' ? free(d) && modem(d) : filter === 'usadas' ? !free(d) : !!d.difference)) && (!chosen.length || chosen.includes(block(d))) && (!q || searchable(`${d.ip} ${d.name ?? ''} ${d.mac ?? ''} ${block(d)}`).includes(searchable(q)));
-  // El bloque es el grupo en que está su tarjeta en el diagrama: los de la app anterior se importaron como grupos.
+  let q = $state(''), filter = $state<'all' | 'freeStatic' | 'freeModem' | 'used' | 'differences'>('used');
+  const FILTERS = [['used', tr('network.used')], ['all', tr('network.all')], ['freeStatic', tr('network.freeStatic')], ['freeModem', tr('network.freeModemPool')], ['differences', tr('network.mismatched')]] as const;
+  const passes = (d: E['Address']) => (filter === 'all' || (filter === 'freeStatic' ? free(d) && !modem(d) : filter === 'freeModem' ? free(d) && modem(d) : filter === 'used' ? !free(d) : !!d.difference)) && (!chosen.length || chosen.includes(block(d))) && (!q || searchable(`${d.ip} ${d.name ?? ''} ${d.mac ?? ''} ${block(d)}`).includes(searchable(q)));
+  // The block is the group its card is in on the diagram: the previous app's blocks were imported as groups.
   const day = useDiagram();
   const blockOf = $derived.by(() => { const g = new Map((day.data?.groups ?? []).map((x) => [x.id, x.title])); return new Map((day.data?.nodes ?? []).flatMap((n) => (n.group && g.has(n.group) ? [[n.device, g.get(n.group)!] as const] : []))); });
-  /** Con MAC no está libre aunque no tenga equipo */
+  /** With a MAC it isn't free even without a device */
   const free = (d: E['Address']) => d.mode === 'free' && !d.mac;
-  /** Desde aquí reparte el módem: lo libre de antes sirve para una IP fija; lo de después, no. */
+  /** The modem hands out from here: free addresses below it suit a fixed IP; those after it don't. */
   const modem = (d: E['Address']) => num(d.ip) >= num(r.data?.dhcpStart ?? '');
   const freeOf = (d: E['Address']) => (modem(d) ? tr('network.freeModemSPool2') : tr('network.freeStaticUse2'));
   const NO = tr('network.noBlock');
   const block = (d: E['Address']) => (free(d) ? '' : d.device ? (blockOf.get(d.device) ?? NO) : tr('network.unidentified'));
   let chosen = $state<string[]>([]);
   const num = (ip: string) => ip.split('.').reduce((a, b) => a * 256 + Number(b), 0);
-  // 1.21: como las demás tablas (se recuerda, «sin orden», «Ordenar por» en teléfono). Sin orden, por IP; «Vista» empieza por lo más nuevo.
+  // 1.21: like the other tables (remembered, «unsorted», «Sort by» on phones). Unsorted means by IP; «Seen» starts with the newest.
   const order = new Order<E['Address']>('addresses', { ip: (d) => d.ip, name: (d) => d.name, block: (d) => block(d) || null, mode: (d) => d.mode, mac: (d) => d.mac, view: (d) => (d.view ? Date.parse(d.view) : null) }, ['view']);
   const byIp = (a: E['Address'], b: E['Address']) => num(a.ip) - num(b.ip);
   const end = (ip: string) => ip.split('.').pop();
@@ -65,17 +65,17 @@
 </Load>
 
 <style>
-  .timezone { margin: 1.6rem 0; } .timezone h2 { margin-bottom: 0.8rem; } .timezone h2 span { font: 400 0.9rem var(--texto-f); margin-left: 0.6rem; } .modem { padding-top: 1.6rem; border-top: 1px solid var(--hondo); }
-  /* de diez en diez: cada columna es la misma terminación y la vista no se pierde entre 254 */
+  .timezone { margin: 1.6rem 0; } .timezone h2 { margin-bottom: 0.8rem; } .timezone h2 span { font: 400 0.9rem var(--text-font); margin-left: 0.6rem; } .modem { padding-top: 1.6rem; border-top: 1px solid var(--deep); }
+  /* in tens: each column is the same last digit and the eye doesn't get lost among 254 */
   .map { display: grid; grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 3px; }
-  .map span { display: grid; place-items: center; aspect-ratio: 1.15; font: 400 0.74rem var(--titulos); color: var(--t2); border: 1px solid var(--filo-fuerte); min-width: 0; } .modem .free { color: var(--t3); border-style: dotted; border-color: var(--filo-fuerte); }
-  .map .fixed { background: var(--metal); color: #14100a; border-color: var(--luz); } .map .reservation { background: #5b471b; color: var(--luz); border-color: var(--hondo); } .map .dhcp { background: #221d13; color: var(--t1); border-color: var(--brasa); } .map .diff { background: var(--aviso); color: #14100a; border-color: var(--aviso); }
+  .map span { display: grid; place-items: center; aspect-ratio: 1.15; font: 400 0.74rem var(--headings); color: var(--t2); border: 1px solid var(--edge-strong); min-width: 0; } .modem .free { color: var(--t3); border-style: dotted; border-color: var(--edge-strong); }
+  .map .fixed { background: var(--metal); color: #14100a; border-color: var(--light); } .map .reservation { background: #5b471b; color: var(--light); border-color: var(--deep); } .map .dhcp { background: #221d13; color: var(--t1); border-color: var(--ember); } .map .diff { background: var(--warning); color: #14100a; border-color: var(--warning); }
   :global([data-theme='ivory']) .map .reservation:not(.diff) { background: #5e5c58; } :global([data-theme='ivory']) .map .dhcp:not(.diff) { background: #26262a; }
-  .map span.off { background: none; border-color: var(--filo); color: var(--t3); }
-  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; font-size: 0.82rem; color: var(--t2); } .legend span { display: inline-flex; align-items: center; gap: 0.5rem; } .legend i { width: 0.8rem; height: 0.8rem; border: 1px solid var(--filo-fuerte); } .legend .fixed { background: var(--metal); } .legend .reservation { background: #5b471b; } .legend .dhcp { background: #221d13; } .legend .diff { background: var(--aviso); }
+  .map span.off { background: none; border-color: var(--edge); color: var(--t3); }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; font-size: 0.82rem; color: var(--t2); } .legend span { display: inline-flex; align-items: center; gap: 0.5rem; } .legend i { width: 0.8rem; height: 0.8rem; border: 1px solid var(--edge-strong); } .legend .fixed { background: var(--metal); } .legend .reservation { background: #5b471b; } .legend .dhcp { background: #221d13; } .legend .diff { background: var(--warning); }
   :global([data-theme='ivory']) .legend .reservation { background: #5e5c58; } :global([data-theme='ivory']) .legend .dhcp { background: #26262a; }
   .f-bar { margin: 2rem 0 1.4rem; } .finder { position: relative; min-width: 14rem; } .finder :global(svg) { position: absolute; left: 0.9rem; top: 0.85rem; color: var(--t3); } .finder .field { padding-left: 2.6rem; }
-  .blocks { gap: 0.4rem; margin-bottom: 1.4rem; } .order { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .order:hover { color: var(--luz); }
+  .blocks { gap: 0.4rem; margin-bottom: 1.4rem; } .order { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .order:hover { color: var(--light); }
   .t-diff { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 1rem; font-size: 0.84rem; }
   .legend .m-free { border-style: dotted; }
   @media (max-width: 1280px) { .map { grid-template-columns: repeat(20, minmax(0, 1fr)); } .map span { aspect-ratio: 1.5; font-size: 0.82rem; } } @media (max-width: 560px) { .map { grid-template-columns: repeat(10, minmax(0, 1fr)); } .map span { aspect-ratio: 1.2; } .timezone h2 span { display: block; margin: 0.2rem 0 0; } }

@@ -7,15 +7,15 @@ export interface AsksPin {
   text: string;
   button: string;
   danger?: boolean;
-  /** Si hay algo que se cae: hay que marcar «Entiendo». También lo pide el servidor con 428. */
+  /** If something will go down: «I understand» must be ticked. The server also asks for it with 428. */
   warning?: string | null;
   field?: { label: string; value: string; type: 'text' | 'list'; options?: string[]; max?: number; pattern?: RegExp; help?: string };
-  /** Por qué ahora no se puede; mientras lo haya, no se envía y lo escrito se queda. */
+  /** Why it can't be done now; while set, nothing is sent and what was typed stays. */
   block?: () => string | null;
   run: (pin: string, confirmed: boolean, value: string) => Promise<void>;
 }
 export interface Confirms { title: string; text: string; button: string; danger?: boolean;
-  /** Hay que escribirlo igual para poder aceptar; llega a `hacer` */
+  /** Must be typed exactly to accept; passed to `run` */
   write?: string;
   run: (written: string) => Promise<void> | void }
 
@@ -23,10 +23,10 @@ class Ui {
   notices = $state.raw<Warning[]>([]);
   pin = $state.raw<AsksPin | null>(null);
   confirms = $state.raw<Confirms | null>(null);
-  /** Un resultado largo: se queda en pantalla hasta cerrarlo */
+  /** A long result: stays on screen until closed */
   result = $state.raw<{ title: string; lines: { text: string; ok: boolean }[] } | null>(null);
   palette = $state(false);
-  /** La ficha Wi-Fi de una MAC: se abre desde el mapa, Equipos o Wi-Fi. */
+  /** A MAC's Wi-Fi card: opened from the map, Devices or Wi-Fi. */
   wifiClientDetail = $state.raw<{ mac: string; name: string | null } | null>(null);
   #n = 0;
 
@@ -40,7 +40,7 @@ class Ui {
 
   failed(f: unknown) { this.notify(f instanceof Failure ? f.message : tr('common.somethingWentWrong2'), true); }
 
-  /** Ejecuta y avisa si sale mal. Devuelve si salió bien. */
+  /** Runs it and reports if it goes wrong. Returns whether it went well. */
   async attempt(f: () => Promise<unknown>, ok?: string) {
     try { await f(); if (ok) this.notify(ok); return true; } catch (x) { this.failed(x); return false; }
   }

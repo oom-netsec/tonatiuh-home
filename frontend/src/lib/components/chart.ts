@@ -1,6 +1,6 @@
 import type { E } from '#lib/api/client';
 
-/** Tope «redondo» para el eje */
+/** A «round» top for the axis */
 export function limit(max: number): number {
   if (max <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(max));
@@ -13,7 +13,7 @@ export function autoAxis(values: number[]): [number, number] {
   return [min < 0 ? -limit(-min) : 0, max > 0 || min === 0 ? limit(max) : 0];
 }
 
-/** Trazos de una serie en una caja 1000×100; donde falta el dato, la línea se corta: no se inventa. */
+/** A series' strokes in a 1000×100 box; where a value is missing, the line breaks: nothing is made up. */
 export function strokes(points: E['Point'][], since: number, until: number, t: number): { line: string; band: string } {
   const x = (p: E['Point']) => (((new Date(p.t).getTime() - since) / Math.max(1, until - since)) * 1000).toFixed(1);
   const y = (v: number) => (100 - Math.min(1, v / t) * 100).toFixed(2);

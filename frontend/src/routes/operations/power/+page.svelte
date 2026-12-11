@@ -10,12 +10,12 @@
   import NumberText from '#lib/components/Number.svelte';
   import Title from '#lib/components/Title.svelte';
   const r = use('power', () => request(api.GET('/operations/power')));
-  const EFFICIENCY = 0.8; // lo que se pierde al convertir batería a corriente alterna (estimado)
-  // Lo escribe cada quien y se queda en su navegador, como en la app de hoy.
+  const EFFICIENCY = 0.8; // what's lost converting battery to AC (estimate)
+  // Each person types it and it stays in their browser, as in today's app.
   const read = (k: string) => { try { const v = localStorage.getItem(`tonatiuh.power.${k}`); return v ? Number(v) : null; } catch { return null; } };
   let price = $state(read('price')), wh = $state(read('wh')), others = $state(read('others'));
-  $effect(() => { for (const [k, v] of Object.entries({ price, wh, others })) try { localStorage.setItem(`tonatiuh.power.${k}`, v == null ? '' : String(v)); } catch { /* solo dura esta visita */ } });
-  const currency = byLanguage((r) => new Intl.NumberFormat(r, { style: 'currency', currency: 'MXN' })); // en pesos, con el formato del idioma (MX$ en inglés)
+  $effect(() => { for (const [k, v] of Object.entries({ price, wh, others })) try { localStorage.setItem(`tonatiuh.power.${k}`, v == null ? '' : String(v)); } catch { /* lasts this visit only */ } });
+  const currency = byLanguage((r) => new Intl.NumberFormat(r, { style: 'currency', currency: 'MXN' })); // in pesos, formatted for the language (MX$ in English)
   const weights = (k: number) => (price ? currency().format(k * price) : '—');
   const min = (w: number) => (wh && w + (others ?? 0) > 0 ? (wh * EFFICIENCY * 60) / (w + (others ?? 0)) : null);
   type P = { port: string; description: string; watts: number | null; kwhPerMonth: number | null };
@@ -40,7 +40,7 @@
 </Load>
 
 <style>
-  .figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.2rem clamp(1.6rem, 4vw, 4.5rem); margin: 0 0 1.2rem; } dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.8rem; line-height: 1.2; } .txt { font-family: var(--titulos); } .figures div:first-child dd { font-size: 3.4rem; font-weight: 300; line-height: 1.1; }
+  .figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.2rem clamp(1.6rem, 4vw, 4.5rem); margin: 0 0 1.2rem; } dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.8rem; line-height: 1.2; } .txt { font-family: var(--headings); } .figures div:first-child dd { font-size: 3.4rem; font-weight: 300; line-height: 1.1; }
   .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem 1.6rem; max-width: 60rem; margin: 2rem 0 2.6rem; align-items: start; } .label span { color: var(--t3); }
-  .t-bar { width: 34%; } .line { display: block; height: 3px; background: var(--filo); overflow: hidden; } .line b { display: block; height: 100%; background: var(--metal); transform-origin: left; } @media (max-width: 700px) { td.t-bar { display: block !important; width: 100%; } .line { width: 100%; } }
+  .t-bar { width: 34%; } .line { display: block; height: 3px; background: var(--edge); overflow: hidden; } .line b { display: block; height: 100%; background: var(--metal); transform-origin: left; } @media (max-width: 700px) { td.t-bar { display: block !important; width: 100%; } .line { width: 100%; } }
 </style>

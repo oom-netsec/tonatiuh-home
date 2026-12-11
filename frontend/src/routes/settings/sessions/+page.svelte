@@ -10,7 +10,7 @@
   import { ago, moment } from '#lib/format';
   import Load from '#lib/components/Load.svelte';
   import Title from '#lib/components/Title.svelte';
-  const r = session.can('listSessions') ? use('sessions', () => request(api.GET('/settings/sessions'))) : null; // el lector ni lo pide
+  const r = session.can('listSessions') ? use('sessions', () => request(api.GET('/settings/sessions'))) : null; // a reader doesn't even ask
   const close = (s: E['OpenSession']) => (ui.confirms = { title: tr('settings.closeSession'), text: tr('settings.theyLlHaveSign', { user: s.user, device: s.device }), button: tr('settings.closeSession2'), run: async () => { await request(api.DELETE('/settings/sessions/{session}', { params: { path: { session: s.id } } })); await r?.load(); ui.notify(tr('settings.sessionClosed')); } });
   const order = new Order<E['OpenSession']>('sessions', { device: (s) => s.device, user: (s) => s.user, since: (s) => s.since, isOpen: (s) => Date.parse(s.start), last: (s) => (s.last ? Date.parse(s.last) : null) }); // 1.20
 </script>

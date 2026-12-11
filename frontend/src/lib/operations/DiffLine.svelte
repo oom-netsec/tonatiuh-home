@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Un renglón de una diferencia, lado a lado o, angosto, uno sobre otro. Lo distinto y lo hallado se ven a la vez.
+  // One line of a diff, side by side or, when narrow, one above the other. Differences and matches show at once.
   import { tr } from '#lib/language/language.svelte';
   import { chunks, type SearchMatch } from './search';
   import { mark, type Row } from './compare';
@@ -24,13 +24,13 @@
   .r { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) 1.6rem 3.4rem minmax(0, 1fr); content-visibility: auto; contain-intrinsic-size: auto 1.65em; }
   code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 0.6rem; min-height: 1.65em; } .n { color: var(--t3); text-align: right; padding-right: 0.8rem; user-select: none; } .s { text-align: center; color: var(--t2); user-select: none; }
   .change code { background: #21170d; } .change mark { background: #7a4a1a; color: #fff3e2; } .remove .a { background: #2a1310; color: #ffd0c6; } .add .b { background: #12210f; color: #d3edcf; } .remove .b, .add .a { background: repeating-linear-gradient(135deg, #0f0f11 0 6px, #0b0b0d 6px 12px); }
-  .change .s { color: var(--aviso); } .remove .s { color: var(--caido); } .add .s { color: var(--ok); }
+  .change .s { color: var(--warning); } .remove .s { color: var(--down); } .add .s { color: var(--ok); }
   .current { box-shadow: inset 3px 0 0 var(--metal), inset -3px 0 0 var(--metal); }
-  /* lo hallado va con filo, no con fondo: el color de las diferencias se sigue viendo debajo */
-  .h { box-shadow: inset 0 0 0 1px var(--metal), inset 0 -2px 0 var(--luz); color: var(--luz); border-radius: 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; } .here { background: var(--velo); } .here .h { box-shadow: inset 0 0 0 2px var(--luz); } .here .n { color: var(--luz); }
+  /* matches get an outline, not a background: the diff color still shows underneath */
+  .h { box-shadow: inset 0 0 0 1px var(--metal), inset 0 -2px 0 var(--light); color: var(--light); border-radius: 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; } .here { background: var(--veil); } .here .h { box-shadow: inset 0 0 0 2px var(--light); } .here .n { color: var(--light); }
   .narrow { grid-template-columns: 2.8rem minmax(0, 1fr); } .narrow .s { display: none; } .same.narrow .nb, .same.narrow .b { display: none; }
   .remove.narrow .b, .add.narrow .a, .remove.narrow .nb, .add.narrow .na { display: none; }
   .change.narrow .a { background: #2a1310; } .change.narrow .b { background: #12210f; }
-  /* angosto no hay columna de signo: va junto al número, para que no sea solo color */
-  .remove.narrow .na::after, .change.narrow .na::after { content: ' −'; color: var(--caido); } .add.narrow .nb::after, .change.narrow .nb::after { content: ' +'; color: var(--ok); }
+  /* when narrow there is no sign column: it goes next to the number, so it isn't color alone */
+  .remove.narrow .na::after, .change.narrow .na::after { content: ' −'; color: var(--down); } .add.narrow .nb::after, .change.narrow .nb::after { content: ' +'; color: var(--ok); }
 </style>

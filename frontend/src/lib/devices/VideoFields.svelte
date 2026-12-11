@@ -1,8 +1,8 @@
 <script lang="ts">
   import { tr } from '#lib/language/language.svelte';
   import type { Camera, Video } from './streams';
-  // `original`: el del equipo; si es ONVIF o RTSP, su opción se queda para poder regresar a ella.
-  // `cam`: solo en el alta, donde ONVIF y RTSP se ofrecen y se arman.
+  // `original`: the device's own; if it is ONVIF or RTSP, its option stays so you can go back to it.
+  // `cam`: only when adding, where ONVIF and RTSP are offered and built.
   let { video = $bindable(), text = $bindable(), original = '', cam = $bindable() }: { video: Video; text: string; original?: Video; cam?: Camera } = $props();
   const own = $derived(original === 'onvif' || original === 'rtsp' ? original : video === 'onvif' || video === 'rtsp' ? video : null);
 </script>

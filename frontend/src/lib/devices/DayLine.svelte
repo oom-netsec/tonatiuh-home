@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Las últimas 24 horas, siempre a escala: un hueco es que no hay dato.
+  // The last 24 hours, always to scale: a gap means no data.
   import { tr } from '#lib/language/language.svelte';
   import { FLOORS } from '#lib/home/iso';
   import { hour, moment } from '#lib/format';
@@ -10,7 +10,7 @@
   $effect(() => { void l; now = received = Date.now(); const t = setInterval(() => (now = Date.now()), 60_000); return () => clearInterval(t); });
   const x = (t: string) => Math.max(0, Math.min(100, ((new Date(t).getTime() - (now - DAY)) / DAY) * 100));
   const n = (p: string | null) => FLOORS.findIndex((y) => y.id === p);
-  /** Contrato 1.16: lo que ninguna franja cubre no se midió; no es «fuera». Menos de 2 min es el paso entre lecturas. */
+  /** Contract 1.16: what no band covers was not measured; it is not «away». Under 2 min is the gap between readings. */
   const gaps = $derived.by(() => {
     if (!l.length) return [];
     const r: { since: number; until: number }[] = [];
@@ -20,7 +20,7 @@
       if (d - goes > 12e4) r.push({ since: goes, until: d });
       goes = Math.max(goes, Date.parse(t.until));
     }
-    if (received - goes > 12e4) r.push({ since: goes, until: received }); // lo que pasó después de pedir la lista no se sabe aún: no es un hueco
+    if (received - goes > 12e4) r.push({ since: goes, until: received }); // what happened after the list was requested isn't known yet: not a gap
     return r;
   });
   const said = $derived([...l.filter((t) => t.atHome).map((t) => tr('devices.a', { floor: floor(t.floor), since: moment(t.since), until: hour(t.until) })), ...gaps.map((h) => tr('devices.noData2', { since: hour(new Date(h.since).toISOString()), until: hour(new Date(h.until).toISOString()) }))].join('; ') || (l.length ? tr('devices.awayAllDay') : tr('devices.noDataLastDay')));
@@ -31,6 +31,6 @@
 <div class="axis" aria-hidden="true"><span>{tr('devices.n24HAgo')}</span><span>{tr('devices.n12HAgo')}</span><span>{tr('devices.now')}</span></div>
 
 <style>
-  .line { position: relative; height: 1.2rem; border-bottom: 1px solid var(--filo-fuerte); } i { position: absolute; inset-block: 0; background: var(--hondo); } .p1 { background: var(--metal); } .p2 { background: #8fa3b8; } .no-floor { background: none; border: 1px solid var(--hondo); } .away { inset-block: auto 0; height: 2px; background: var(--filo-fuerte); } .gap { background: repeating-linear-gradient(135deg, var(--filo) 0 3px, transparent 3px 7px); } .nothing { font-size: 0.78rem; color: var(--t3); }
+  .line { position: relative; height: 1.2rem; border-bottom: 1px solid var(--edge-strong); } i { position: absolute; inset-block: 0; background: var(--deep); } .p1 { background: var(--metal); } .p2 { background: #8fa3b8; } .no-floor { background: none; border: 1px solid var(--deep); } .away { inset-block: auto 0; height: 2px; background: var(--edge-strong); } .gap { background: repeating-linear-gradient(135deg, var(--edge) 0 3px, transparent 3px 7px); } .nothing { font-size: 0.78rem; color: var(--t3); }
   .axis { display: flex; justify-content: space-between; padding-top: 0.3rem; font-size: 0.75rem; color: var(--t3); }
 </style>

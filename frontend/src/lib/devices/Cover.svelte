@@ -1,5 +1,5 @@
 <script lang="ts">
-  // La imagen de lo que imprime. Su dirección es siempre la misma, así que se baja al cambiar de pieza; si no hay, no se enseña nada.
+  // The image of what it is printing. Its URL never changes, so it is downloaded when the part changes; if there is none, nothing is shown.
   import { tr } from '#lib/language/language.svelte';
   import { api, request } from '#lib/api/client';
   let { task }: { task: string | null } = $props();
@@ -8,7 +8,7 @@
     void task; void round;
     let still_there = true, u = '', t: ReturnType<typeof setTimeout> | undefined;
     request(api.GET('/devices/bambu/cover', { parseAs: 'blob' })).then((b) => { if (still_there) src = u = URL.createObjectURL(b as unknown as Blob); })
-      .catch(() => { if (still_there) t = setTimeout(() => round++, 301_000); }); // el servidor no insiste en 5 min; antes contestaría lo mismo
+      .catch(() => { if (still_there) t = setTimeout(() => round++, 301_000); }); // the server doesn't retry for 5 min; sooner it would answer the same
     return () => { still_there = false; clearTimeout(t); src = ''; if (u) URL.revokeObjectURL(u); };
   });
 </script>

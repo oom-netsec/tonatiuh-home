@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Qué switch se ve. Con uno solo no aparece: la pantalla queda como siempre.
+  // Which switch is shown. With only one it doesn't appear: the screen stays as always.
   import { tr } from '#lib/language/language.svelte';
   import { page } from '$app/state';
   import { chosen, MAIN } from './switches';
   import { useSwitches } from '#lib/state/readings';
   const r = useSwitches(), current = chosen(page.url) ?? MAIN;
-  /** La misma pantalla en otro switch; el puerto elegido es de este, no se lleva. */
+  /** The same screen on another switch; the chosen port belongs to this one and is not carried over. */
   const a = (key: string) => { const q = new URLSearchParams(page.url.search); q.delete('port'); if (key === MAIN) q.delete('switch'); else q.set('switch', key); const s = q.toString(); return s ? `${page.url.pathname}?${s}` : page.url.pathname; };
 </script>
 
@@ -17,7 +17,7 @@
 
 <style>
   .switches { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: -0.6rem 0 1.6rem; }
-  a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--filo); border-radius: var(--corte); color: var(--t2); text-decoration: none; }
-  a:hover { border-color: var(--filo-fuerte); color: var(--t1); }
-  a[aria-current='page'] { border-color: var(--metal); background: var(--velo); color: var(--t1); }
+  a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--edge); border-radius: var(--cut); color: var(--t2); text-decoration: none; }
+  a:hover { border-color: var(--edge-strong); color: var(--t1); }
+  a[aria-current='page'] { border-color: var(--metal); background: var(--veil); color: var(--t1); }
 </style>

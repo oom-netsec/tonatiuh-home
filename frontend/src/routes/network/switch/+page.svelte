@@ -22,9 +22,9 @@
   import ChooseSwitch from '#lib/network/ChooseSwitch.svelte';
   import { fromSw, chosen as swOf, key } from '#lib/network/switches';
 
-  const switchKey = swOf(page.url), r = useSwitch(switchKey), eq = useDevices(), list = useSwitches(); // el layout lo vuelve a armar si cambia el switch
+  const switchKey = swOf(page.url), r = useSwitch(switchKey), eq = useDevices(), list = useSwitches(); // the layout rebuilds it if the switch changes
   const disp = use(key('actions', switchKey), () => request(api.GET('/actions', { params: { query: fromSw(switchKey) } })), 'switch');
-  // Por qué no se escribe en este switch: lo dice el renglón de «guardar» o, si el núcleo no lo manda (solo se lee), el motivo que comparten todos los puertos.
+  // Why this switch isn't written to: the «save» row says it or, if the core doesn't send it (read-only), the reason all ports share.
   const switchDevice = $derived(disp.data?.find((d) => d.port === null));
   const swReason = $derived(switchDevice ? switchDevice.whyNot : disp.data?.length && disp.data.every((d) => d.whyNot && d.whyNot === disp.data![0]!.whyNot) ? disp.data[0]!.whyNot : null);
   const noSaves = $derived(disp.data && !switchDevice?.actions.includes('save') ? (swReason ?? tr('network.switchDoesntAllowRight')) : undefined);
@@ -90,9 +90,9 @@
 </Load>
 
 <style>
-  td.main .link { min-height: 24px; display: inline-flex; align-items: center; } /* objetivo de 24 px (WCAG 2.5.8) */
+  td.main .link { min-height: 24px; display: inline-flex; align-items: center; } /* 24 px target (WCAG 2.5.8) */
   .figures { display: flex; flex-wrap: wrap; gap: 1.4rem clamp(1.6rem, 3.4vw, 4rem); align-items: flex-end; margin: 0 0 2.4rem; }
-  dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.7rem; line-height: 1.2; } .txt { font-family: var(--titulos); }
+  dt { font-size: 0.85rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.7rem; line-height: 1.2; } .txt { font-family: var(--headings); }
   .figures div:first-child dd { font-size: 3.4rem; font-weight: 300; line-height: 1.1; }
   .box-table { margin-top: 2.4rem; }
 </style>

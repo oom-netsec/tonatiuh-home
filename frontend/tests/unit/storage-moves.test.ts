@@ -16,4 +16,9 @@ describe('0.3 storage', () => {
     migrateStorage(s, MOVES_0_3);
     expect(Object.fromEntries(s.m)).toEqual({ 'tonatiuh.theme': 'gold', 'tonatiuh.ceiling': 'plus' });
   });
+  it('a sort order keeps its column under the 0.4 id (audit 0.4 M23)', () => {
+    const s = of({ 'tonatiuh.orden.switch': '{"col":"puerto","dir":"desc"}', 'tonatiuh.orden.usuarios': '{"col":"papel","dir":"asc"}', 'tonatiuh.orden.proveedor-mes': '{"col":"sin","dir":"desc"}', 'tonatiuh.orden.wifi': '{"col":"ap","dir":"asc"}', 'tonatiuh.orden.fuentes': 'not json' });
+    migrateStorage(s, MOVES_0_3);
+    expect(Object.fromEntries(s.m)).toEqual({ 'tonatiuh.order.switch': '{"col":"port","dir":"desc"}', 'tonatiuh.order.users': '{"col":"role","dir":"asc"}', 'tonatiuh.order.provider-month': '{"col":"no","dir":"desc"}', 'tonatiuh.order.wifi': '{"col":"ap","dir":"asc"}', 'tonatiuh.order.sources': 'not json' });
+  });
 });

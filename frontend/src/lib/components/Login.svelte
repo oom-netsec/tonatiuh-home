@@ -19,8 +19,8 @@
 <main>
   <div class="dawn" aria-hidden="true"></div>
   <section class="arrives">
-    <img class="sun" src="/marca/sol-{theme}.svg" alt="" width="160" height="160" />
-    <h1><img src="/marca/tonatiuh-word-{theme}.svg" alt={tr('common.tonatiuh')} /></h1>
+    <img class="sun" src="/brand/sol-{theme}.svg" alt="" width="160" height="160" />
+    <h1><img src="/brand/tonatiuh-word-{theme}.svg" alt={tr('common.tonatiuh')} /></h1>
     <hr class="horizon" />
     {#if session.state === 'no_network'}
       <p class="dim" role="alert">{tr('common.homeNetworkKeepsWorking', { reason: session.reason || tr('common.tonatiuhIsntResponding2') })}</p>
@@ -37,7 +37,7 @@
 </main>
 
 <style>
-  main { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 2rem var(--margen); overflow: hidden; }
+  main { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 2rem var(--gutter); overflow: hidden; }
   .dawn { position: absolute; left: 50%; top: 50%; width: min(78rem, 180vw); aspect-ratio: 1.5; translate: -50% -66%; background: var(--halo) center / 100% 100% no-repeat; opacity: 0.55; pointer-events: none; }
   section { position: relative; display: grid; justify-items: center; gap: 1.6rem; width: min(22rem, 100%); text-align: center; }
   .sun { width: 9rem; height: 9rem; }

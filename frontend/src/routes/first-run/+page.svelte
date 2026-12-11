@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  // Fuera del componente: cambiar de idioma vuelve a armar la página y lo escrito no se pierde.
+  // Outside the component: changing language rebuilds the page and what was typed isn't lost.
   const NEW = { step: 0, code: '', token: '', user: '', password: '', password2: '', pin: '', pin2: '', speed: true, provider: '', home: '' };
   const w = $state({ ...NEW });
 </script>
@@ -11,7 +11,7 @@
   request(api.GET('/first-run')).then((x) => (status = x), (f) => (error = f instanceof Failure ? f.message : tr('common.somethingWentWrong')));
   const fingerprint = $derived(status?.caFingerprint.match(/.{2}/g)?.join(':') ?? '');
 
-  /** Lo que cada paso revisa antes de seguir; un texto si algo falta. */
+  /** What each step checks before going on; a message if something is missing. */
   const checks: Record<number, () => string> = {
     2: () => (!/^[a-z0-9_.-]{3,30}$/.test(w.user) ? tr('firstRun.usernameTakes330') : w.password.length < 12 ? tr('firstRun.passwordNeedsLeast12') : w.password !== w.password2 ? tr('firstRun.theyDontMatch') : ''),
     3: () => (!/^[0-9]{6,8}$/.test(w.pin) ? tr('firstRun.pinHas68') : w.pin !== w.pin2 ? tr('firstRun.theyDontMatch') : ''),
@@ -30,14 +30,14 @@
       } else if (w.step === 5) {
         const optional = (k: 'provider' | 'home') => (w[k].trim() ? { [k]: w[k].trim() } : {});
         await request(api.POST('/first-run/finish', { body: { token: w.token, language: language.current, admin: { user: w.user, password: w.password }, pin: w.pin, speed: w.speed, ...optional('provider'), ...optional('home') } }));
-        Object.assign(w, NEW); // ni la contraseña ni el PIN se quedan en memoria
+        Object.assign(w, NEW); // neither the password nor the PIN stays in memory
         done = true;
         return;
       }
       w.step++;
     } catch (f) {
       error = f instanceof Failure ? f.message : tr('common.somethingWentWrong');
-      if (f instanceof Failure && f.code === 'token') w.step = 0; // venció: otra vez el código
+      if (f instanceof Failure && f.code === 'token') w.step = 0; // expired: back to the code
     } finally { busy = false; }
   }
   const behind = () => { error = ''; w.step--; };
@@ -47,7 +47,7 @@
 <main>
   <div class="dawn" aria-hidden="true"></div>
   <section>
-    <img class="sun" src="/marca/sol-gold.svg" alt="" width="120" height="120" />
+    <img class="sun" src="/brand/sol-gold.svg" alt="" width="120" height="120" />
     {#if done || (status && !status.pending)}
       <h1>{tr('firstRun.tonatiuhReady')}</h1>
       {#if done}
@@ -61,7 +61,7 @@
         <form onsubmit={follow}>
           {#if w.step === 0}
             <label class="label">{tr('firstRun.oneTimeCode')} <input class="field mono" bind:value={w.code} maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required /></label>
-            <p class="dim">{tr('firstRun.installerPrintedTonatiuhEstado')}</p>
+            <p class="dim">{tr('firstRun.installerPrintedTonatiuhStatus')}</p>
           {:else if w.step === 1}
             <fieldset><legend class="label">{tr('firstRun.language')}</legend>
               {#each [['es', tr('firstRun.espaOl')], ['en', tr('firstRun.english')]] as const as [i, name] (i)}<label class="option"><input type="radio" name="idioma" value={i} checked={language.current === i} onchange={() => otherLanguage(i)} /> {name}</label>{/each}
@@ -96,7 +96,7 @@
 </main>
 
 <style>
-  main { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 2rem var(--margen); overflow: hidden; }
+  main { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 2rem var(--gutter); overflow: hidden; }
   .dawn { position: absolute; left: 50%; top: 50%; width: min(78rem, 180vw); aspect-ratio: 1.5; translate: -50% -66%; background: var(--halo) center / 100% 100% no-repeat; opacity: 0.55; pointer-events: none; }
   section { position: relative; display: grid; justify-items: center; gap: 1.2rem; width: min(26rem, 100%); text-align: center; }
   .sun { width: 6rem; height: 6rem; }

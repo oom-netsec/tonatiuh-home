@@ -21,10 +21,10 @@
   import OnYourNetwork from '#lib/devices/OnYourNetwork.svelte';
 
   const rP = usePanels();
-  // El que la persona marcó, una vez al entrar.
+  // The one the person marked, once on entering.
   $effect(() => { const a = rP.data?.opens, u = session.data?.user; if (!rP.data || !u || !shouldOpen(u)) return; if (a && rP.data.panels.some((p) => p.id === a)) void goto(panelPath(a), { replaceState: true }); });
   const rDevices = useDevices(), rDiagram = useDiagram(), rSummary = useSummary();
-  const rWifi = use('clients', () => request(api.GET('/network/wifi/clients')), 'wifi'); // la MAC de la ficha, con la misma regla que Equipos
+  const rWifi = use('clients', () => request(api.GET('/network/wifi/clients')), 'wifi'); // the card's MAC, with the same rule as Devices
   const r = $derived(live.summary ?? rSummary.data);
   const net = $derived(live.internet ?? r?.internet ?? null);
   const devices = $derived(rDevices.data ?? []);
@@ -40,7 +40,7 @@
   const selTraffic = $derived.by(() => { const l = rDiagram.data?.links.find((x) => x.a.device === chosen || (x.b.device === chosen && x.b.port)); return l ? r?.traffic.find((t) => t.link === l.id) : undefined; });
 </script>
 
-<!-- Inventario vacío (instalación nueva): la portada es lo que se ve en la red. -->
+<!-- Empty inventory (new install): the home page is what is seen on the network. -->
 {#if rDevices.data?.length === 0}
 <OnYourNetwork />
 {:else}
@@ -65,7 +65,7 @@
 
   <aside class="side">
     {#if sel}
-      <div class="ficha-sel arrives">
+      <div class="card-selected arrives">
         <div class="row between"><h2>{sel.name}</h2><button class="button floorPlan icon small" aria-label={tr('home.closeCard')} onclick={() => (chosen = null)}><Icon n="close" t={18} /></button></div>
         <hr class="horizon" />
         <dl class="data">
@@ -109,7 +109,7 @@
 <style>
   .cover { position: relative; display: grid; grid-template-columns: minmax(min(19rem, 26vw), 1fr) minmax(0, 2.3fr) minmax(17rem, 1fr); min-height: calc(100dvh - 4.5rem - 2rem); margin-bottom: -4rem; isolation: isolate; }
   .cover::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 46%; width: 96%; height: 108%; translate: -50% -50%; background: var(--halo) center / 100% 100% no-repeat; opacity: 0.34; pointer-events: none; }
-  .said { position: relative; z-index: 1; grid-column: 1; grid-row: 1; align-self: start; padding-top: clamp(2rem, 7vh, 5.5rem); pointer-events: none; transition: opacity 500ms var(--peso); }
+  .said { position: relative; z-index: 1; grid-column: 1; grid-row: 1; align-self: start; padding-top: clamp(2rem, 7vh, 5.5rem); pointer-events: none; transition: opacity 500ms var(--ease); }
   .with-strip { min-height: calc(100dvh - 4.5rem - 2rem - 2.75rem); }
   .separate { opacity: 0; }
   .said .link { pointer-events: auto; }
@@ -122,15 +122,15 @@
   dd { margin: 0; } .figures dd { font-size: 1.65rem; line-height: 1.2; font-weight: 400; }
   .scene { grid-column: 1 / -1; grid-row: 1; position: relative; min-height: 0; padding: 1rem 0; margin: 0 clamp(17rem, 21.6vw, 26rem) 0 clamp(13rem, 17vw, 24rem); }
   .side { grid-column: 3; grid-row: 1; align-self: end; justify-self: end; width: 100%; max-width: 26rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.9rem; padding-bottom: 2rem; z-index: 2; }
-  .group h2, .ficha-sel h2 { font-size: 1.02rem; font-weight: 500; }
-  .group h2 { margin-bottom: 0.35rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--filo-fuerte); }
-  .line { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.6rem; border: 0; border-bottom: 1px solid var(--filo); background: none; padding: 0; text-align: left; text-decoration: none; font-size: 0.9rem; }
-  button.line, a.line { cursor: pointer; } button.line:hover, a.line:hover { color: var(--luz); border-color: var(--hondo); }
+  .group h2, .card-selected h2 { font-size: 1.02rem; font-weight: 500; }
+  .group h2 { margin-bottom: 0.35rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--edge-strong); }
+  .line { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.6rem; border: 0; border-bottom: 1px solid var(--edge); background: none; padding: 0; text-align: left; text-decoration: none; font-size: 0.9rem; }
+  button.line, a.line { cursor: pointer; } button.line:hover, a.line:hover { color: var(--light); border-color: var(--deep); }
   .line .dim { font-size: 0.82rem; white-space: nowrap; }
   .line .grows { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .line .dos-l { white-space: normal; text-wrap: pretty; line-height: 1.35; padding: 0.5rem 0; }
-  .ficha-sel { display: grid; gap: 0.9rem; padding: 1.4rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); background: #0b0b0e; }
-  .data { display: grid; margin: 0; } .data div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--filo); font-size: 0.9rem; }
+  .card-selected { display: grid; gap: 0.9rem; padding: 1.4rem; border: 1px solid var(--edge-strong); border-radius: var(--cut); background: #0b0b0e; }
+  .data { display: grid; margin: 0; } .data div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--edge); font-size: 0.9rem; }
 
   @media (max-width: 1080px) {
     .cover { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; gap: 0 2rem; margin-bottom: 0; }
@@ -139,7 +139,7 @@
     .said h1, .said > p { grid-column: 1; } .said h1 { max-width: none; } .said > p { margin: 0; align-self: start; }
     .largest-number { grid-column: 2; grid-row: 1 / 3; justify-self: end; margin: 0; text-align: right; justify-items: end; }
     .largest-number :global(.number) { font-size: 4.4rem; }
-    .figures { grid-column: 1 / -1; grid-template-columns: repeat(4, auto); justify-content: space-between; width: 100%; padding: 1rem 0; margin: 1rem 0 0; border-top: 1px solid var(--filo); }
+    .figures { grid-column: 1 / -1; grid-template-columns: repeat(4, auto); justify-content: space-between; width: 100%; padding: 1rem 0; margin: 1rem 0 0; border-top: 1px solid var(--edge); }
     .separate { opacity: 1; }
     .scene { grid-row: 2; margin: 0; height: min(58rem, 112vw, max(34rem, 100dvh - 22.5rem)); padding: 0; }
     .side { grid-column: 1 / -1; grid-row: 3; max-width: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.4rem 2.2rem; padding: 1.5rem 0; align-items: start; }
@@ -149,6 +149,6 @@
     .said { display: block; padding-top: 1.5rem; }
     .largest-number { margin-top: 1.1rem; justify-self: start; justify-items: start; text-align: left; } .largest-number :global(.number) { font-size: 3.6rem; }
     .figures { grid-template-columns: repeat(2, 1fr); gap: 0.9rem; } .figures dd { font-size: 1.45rem; }
-    .scene { height: 116vw; margin: 0 calc(var(--margen) * -0.6); }
+    .scene { height: 116vw; margin: 0 calc(var(--gutter) * -0.6); }
   }
 </style>

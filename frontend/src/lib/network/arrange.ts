@@ -1,4 +1,4 @@
-// ELK corre en su propio trabajador y solo se baja cuando alguien pide acomodar.
+// ELK runs in its own worker and is only downloaded when someone asks to arrange.
 import { HEIGHT, WIDTH, type Draft } from './diagram';
 
 export async function arrange(b: Draft): Promise<Draft> {
@@ -14,7 +14,7 @@ export async function arrange(b: Draft): Promise<Draft> {
         ...b.groups.map((g) => ({ id: g.id, children: b.nodes.filter((n) => n.group === g.id).map((n) => sheet(n.device)), layoutOptions: { 'elk.padding': '[top=64,left=34,bottom=34,right=34]' } })),
         ...b.nodes.filter((n) => !n.group).map((n) => sheet(n.device)),
       ],
-      // De quien da la red hacia quien la usa: el extremo con puerto queda arriba.
+      // From whoever provides the network to whoever uses it: the end with a port goes on top.
       edges: b.links.filter((l) => put.has(l.a.device) && put.has(l.b.device)).map((l) => ({ id: l.id, sources: [l.b.device], targets: [l.a.device] })),
     });
     const where = new Map<string, { x: number; y: number; width?: number; height?: number }>();

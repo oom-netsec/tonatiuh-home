@@ -319,7 +319,7 @@ test('sin servidor: dice qué pasa y reintenta; un error de vista no tira lo dem
 test('tema Marfil: sin un solo dorado en los estilos', async ({ page, home }) => {
   await login(page, home, 'admin', { theme: 'ivory' });
   await go(page, home, '/');
-  const v = await page.evaluate(() => { const c = getComputedStyle(document.documentElement); return ['--luz', '--metal', '--hondo', '--brasa', '--filo', '--filo-fuerte'].map((k) => c.getPropertyValue(k).trim()); });
+  const v = await page.evaluate(() => { const c = getComputedStyle(document.documentElement); return ['--light', '--metal', '--deep', '--ember', '--edge', '--edge-strong'].map((k) => c.getPropertyValue(k).trim()); });
   for (const x of v) { const h = x.length === 4 ? x.replace(/[^#]/g, '$&$&') : x, [r, , b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); expect(r! - b!, x).toBeLessThan(20); }
 });
 

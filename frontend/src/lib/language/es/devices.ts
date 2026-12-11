@@ -406,7 +406,7 @@ export default {
   hasNotPublishedYet: 'Todavía no ha publicado',
   messagesDiscardedOver16: { one: '{n} mensaje descartado (de más de 16 KB, ilegible o antes de tiempo)', other: '{n} mensajes descartados (de más de 16 KB, ilegibles o antes de tiempo)' },
   exampleConfiguration: 'Ejemplo de configuración',
-  serverTonatiuhLocalCa: 'servidor: tonatiuh.local:{port}\nca: raiz.crt  # la CA de la casa\nusuario: {user}\ncontraseña: la que se mostró una vez\ntema: {theme}\nqos: 0\nretener: no\ncada: 60 s',
+  serverTonatiuhLocalCa: 'servidor: tonatiuh.local:{port}\nca: ca.crt  # la CA de la casa\nusuario: {user}\ncontraseña: la que se mostró una vez\ntema: {topic}\nqos: 0\nretener: no\ncada: 60 s',
   broker: 'Ya está en el broker',
   pendingBrokerServerHas: 'Pendiente en el broker: el servidor todavía no lo aplica',
   brokerDoesNotHave: 'El broker todavía no la tiene: el agente no podrá entrar hasta que el servidor la aplique.',

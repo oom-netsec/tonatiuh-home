@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Las que se leen juntas: clientes por punto, switch, y el canal de cada punto en sus dos bandas.
+  // The ones read together: clients per access point, switch, and each access point's channel on its two bands.
   import { tr } from '#lib/language/language.svelte';
   import Series from './Series.svelte';
   let { keys, hours }: { keys: string[]; hours: number } = $props();
   const groups = $derived.by(() => {
     const r: { title: string; l: { key: string; name: string; unit?: string }[]; pct?: boolean }[] = [];
     const cl = keys.flatMap((k) => { const m = /^ap\.([^.]+)\.clients$/.exec(k); return m ? [{ key: k, name: m[1]!, unit: tr('common.v_clients') }] : []; });
-    const parts = Math.ceil(cl.length / 4), de = Math.ceil(cl.length / parts); // hasta cuatro por gráfica, que es lo que se distingue, y repartidas: ninguna sola
+    const parts = Math.ceil(cl.length / 4), de = Math.ceil(cl.length / parts); // up to four per chart, which is what can be told apart, and spread evenly: none left alone
     for (let k = 0; k < parts; k++) r.push({ title: parts > 1 ? tr('operations.clientsPerAccessPoint2', { part: k + 1, parts }) : tr('operations.clientsPerAccessPoint'), l: cl.slice(k * de, (k + 1) * de) });
     const sw = [{ key: 'sw.temperature', name: tr('operations.temperature'), unit: '°C' }, { key: 'sw.cpu', name: tr('operations.cpu'), unit: '%' }].filter((x) => keys.includes(x.key));
     if (sw.length) r.push({ title: tr('operations.switchTemperatureCpu'), l: sw });

@@ -1,13 +1,13 @@
 <script lang="ts" generics="T extends Measure">
-  // Las piezas de un panel, en orden. Editando: con dedo o ratón por sus asas, o con el teclado en el asa (flechas, Mayús + flechas, Supr).
+  // A panel's tiles, in order. While editing: by finger or mouse on their handles, or by keyboard on the handle (arrows, Shift + arrows, Delete).
   import { tick, type Snippet } from 'svelte';
   import { columns, locationIn, measure, move, moveByKey, type Measure } from './grid';
   interface Texts { move: (n: string) => string; measure: (n: string) => string; how: string; says: (n: string, location: number, de: number, width: number, height: number) => string; removed: (n: string) => string }
-  let { pieces, editing = false, piece, controls, name, texts, onChange }: { pieces: T[]; editing?: boolean; piece: Snippet<[T]>; /** otros mandos de cada pieza al editar */ controls?: Snippet<[T]>; name: (x: T) => string; /** solo al editar */ texts?: Texts; onChange?: (l: T[]) => void } = $props();
+  let { pieces, editing = false, piece, controls, name, texts, onChange }: { pieces: T[]; editing?: boolean; piece: Snippet<[T]>; /** each tile's other controls while editing */ controls?: Snippet<[T]>; name: (x: T) => string; /** only while editing */ texts?: Texts; onChange?: (l: T[]) => void } = $props();
   const ROW = 144, GAP = 16, BORDER = 70;
   const id = $props.id();
   let box = $state<HTMLElement>(), width = $state(0), said = $state('');
-  /** Mientras se arrastra: no se mueve el documento, solo el orden en que se pinta; así no se pierde el dedo. */
+  /** While dragging: the document doesn't move, only the paint order; that way the finger isn't lost. */
   let draft = $state.raw<T[] | null>(null), grab: { id: string; what: 'move' | 'measure'; x: number; y: number; w: number; h: number; pointer: number } | null = null, grabbed = $state('');
   const cols = $derived(columns(width)), view = $derived(draft ?? pieces);
   const order = $derived(new Map(view.map((x, i) => [x.id, { i, x }])));
@@ -47,7 +47,7 @@
     const k = pieces.findIndex((y) => y.id === x.id), removed = l.length < pieces.length;
     onChange?.(l);
     if (removed) said = texts?.removed(name(x)) ?? ''; else tr(l, x.id);
-    await tick(); // al moverse en el documento pierde el foco: se le devuelve, o pasa a la de junto
+    await tick(); // moving in the document loses focus: it is given back, or passes to the neighbour
     const f = removed ? l[Math.min(k, l.length - 1)]?.id : x.id;
     if (f) box?.querySelector<HTMLElement>(`[data-piece="${CSS.escape(f)}"] .handle`)?.focus();
   }
@@ -74,9 +74,9 @@
 
 <style>
   .grid { display: grid; grid-auto-rows: 144px; grid-auto-flow: dense; gap: 16px; }
-  .piece { position: relative; min-width: 0; min-height: 0; } .inside { height: 100%; overflow: hidden; } .editing .piece { outline: 1px dashed var(--filo-fuerte); outline-offset: -1px; } .editing .inside { opacity: 0.55; padding-top: 3.4rem; }
-  .piece.grabbed { outline: 2px solid var(--luz); z-index: 2; } .grabbed .inside { opacity: 0.9; }
+  .piece { position: relative; min-width: 0; min-height: 0; } .inside { height: 100%; overflow: hidden; } .editing .piece { outline: 1px dashed var(--edge-strong); outline-offset: -1px; } .editing .inside { opacity: 0.55; padding-top: 3.4rem; }
+  .piece.grabbed { outline: 2px solid var(--light); z-index: 2; } .grabbed .inside { opacity: 0.9; }
   .controls { position: absolute; right: 0.4rem; top: 0.4rem; display: flex; gap: 0.3rem; } .controls :global(.button) { width: 2.75rem; height: 2.75rem; background: #08080a; }
-  .handle, .corner { position: absolute; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--filo-fuerte); background: #08080a; color: var(--luz); touch-action: none; } .handle { left: 0.4rem; top: 0.4rem; cursor: grab; } .grabbed .handle { cursor: grabbing; } .corner { right: 0.4rem; bottom: 0.4rem; cursor: nwse-resize; }
+  .handle, .corner { position: absolute; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--edge-strong); background: #08080a; color: var(--light); touch-action: none; } .handle { left: 0.4rem; top: 0.4rem; cursor: grab; } .grabbed .handle { cursor: grabbing; } .corner { right: 0.4rem; bottom: 0.4rem; cursor: nwse-resize; }
   .handle i { width: 1.1rem; height: 0.7rem; background: repeating-linear-gradient(currentColor 0 2px, transparent 2px 5px); } .corner i { width: 0.8rem; height: 0.8rem; border: solid currentColor; border-width: 0 2px 2px 0; }
 </style>

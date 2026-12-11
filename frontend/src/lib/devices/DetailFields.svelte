@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Los campos de la ficha al editar. Vacío = sin poner.
+  // The detail fields when editing. Empty = not set.
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import { useDevices } from '#lib/state/readings';
@@ -15,7 +15,7 @@
   function moveByKey(e: KeyboardEvent) {
     if (e.isComposing) return;
     if ((e.key === 'Enter' || e.key === ',') && fresh.trim()) { e.preventDefault(); put(); }
-    else if (e.key === 'Enter' || e.key === ',') e.preventDefault(); // que Enter no guarde todo
+    else if (e.key === 'Enter' || e.key === ',') e.preventDefault(); // so Enter doesn't save everything
     else if (e.key === 'Backspace' && !fresh && f.labels.length) takes(f.labels.at(-1)!);
   }
 </script>
@@ -51,8 +51,8 @@
 </fieldset>
 
 <style>
-  fieldset { margin: 0.6rem 0 1.2rem; padding: 1rem 0 0; border: 0; border-top: 1px solid var(--filo); } legend { float: left; width: 100%; font: 500 1.02rem var(--titulos); margin-bottom: 0.8rem; } .fields { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.4rem; } .width { grid-column: 1 / -1; min-width: 0; } .width > .label { margin: 0 0 0.4rem; }
+  fieldset { margin: 0.6rem 0 1.2rem; padding: 1rem 0 0; border: 0; border-top: 1px solid var(--edge); } legend { float: left; width: 100%; font: 500 1.02rem var(--headings); margin-bottom: 0.8rem; } .fields { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.4rem; } .width { grid-column: 1 / -1; min-width: 0; } .width > .label { margin: 0 0 0.4rem; }
   ul { gap: 0.4rem; margin-bottom: 0.5rem; } .chip { white-space: normal; } .chip button { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; margin-right: -0.5rem; border: 0; background: none; color: inherit; cursor: pointer; } .note { margin: 0.4rem 0 0; font-size: 0.82rem; color: var(--t3); }
-  .doc { display: grid; grid-template-columns: 1.6fr 1fr auto; align-items: end; gap: 0.6rem 0.8rem; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--filo); } .doc-value { grid-column: 1 / -1; }
+  .doc { display: grid; grid-template-columns: 1.6fr 1fr auto; align-items: end; gap: 0.6rem 0.8rem; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--edge); } .doc-value { grid-column: 1 / -1; }
   @media (max-width: 560px) { .fields { grid-template-columns: minmax(0, 1fr); } .fields > span { display: none; } .doc { grid-template-columns: 1fr auto; } .doc > .label:nth-child(2) { grid-column: 1; grid-row: 2; } }
 </style>

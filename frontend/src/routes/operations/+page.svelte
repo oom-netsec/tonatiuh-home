@@ -19,7 +19,7 @@
   const LEVEL = { problem: ['down', tr('operations.problem')], review: ['warning', tr('operations.check')], info: ['info', tr('operations.goodKnow')] } as const;
   const ORDER = { problem: 0, review: 1, info: 2 };
   const count = (l: E['Finding'][], n: E['Finding']['level']) => l.filter((h) => h.level === n).length;
-  // Voltaje y freno solo los sabe una Raspberry Pi (contrato 0.1).
+  // Only a Raspberry Pi knows voltage and throttling (contract 0.1).
   const notices = (p: E['HostHealth']) => (p.isRaspberryPi ? [p.undervoltageNow && tr('operations.undervoltageNow'), p.throttledNow && tr('operations.throttledNow'), !p.undervoltageNow && p.undervoltageSinceBoot && tr('operations.undervoltageSinceBoot'), !p.throttledNow && p.throttledSinceBoot && tr('operations.throttledSinceBoot')].filter(Boolean) : []);
   const footer = (p: E['HostHealth']) => tr('operations.onAgo', { diskFreeGb: p.diskFreeGb == null ? '' : tr('operations.gbFree', { diskFreeGb: num(p.diskFreeGb, 1) }), uptimeH: duration(p.uptimeH * 60) });
 </script>
@@ -57,9 +57,9 @@
 
 <style>
   .two { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 6vw, 7rem); } .col { display: grid; gap: 2.8rem; align-content: start; }
-  .large { font: 300 1.9rem var(--titulos); margin-bottom: 1.6rem; }
-  .hall li { display: grid; grid-template-columns: 3rem 1fr; padding: 1.2rem 0; border-top: 1px solid var(--filo); } .hall p { margin: 0.2rem 0 0; } .problem .ic { color: var(--caido); } .review .ic { color: var(--aviso); } .info .ic { color: var(--t3); } .hall h3 { font-size: 1.12rem; } .hall a { text-decoration-color: var(--filo-fuerte); text-underline-offset: 0.25em; }
+  .large { font: 300 1.9rem var(--headings); margin-bottom: 1.6rem; }
+  .hall li { display: grid; grid-template-columns: 3rem 1fr; padding: 1.2rem 0; border-top: 1px solid var(--edge); } .hall p { margin: 0.2rem 0 0; } .problem .ic { color: var(--down); } .review .ic { color: var(--warning); } .info .ic { color: var(--t3); } .hall h3 { font-size: 1.12rem; } .hall a { text-decoration-color: var(--edge-strong); text-underline-offset: 0.25em; }
   .expire { display: flex; align-items: center; gap: 0.6rem; margin-top: 1.4rem; } h2 { margin-bottom: 0.9rem; } .figures { display: flex; flex-wrap: wrap; gap: 1rem 2.2rem; margin: 0 0 1rem; } dt { font-size: 0.83rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 1.6rem; line-height: 1.2; }
-  .source { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; padding: 0.5rem 0; color: var(--aviso); } .source b { color: var(--t1); font-weight: 500; }
+  .source { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; padding: 0.5rem 0; color: var(--warning); } .source b { color: var(--t1); font-weight: 500; }
   @media (max-width: 980px) { .two { grid-template-columns: minmax(0, 1fr); } }
 </style>

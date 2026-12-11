@@ -1,4 +1,4 @@
-// Diferencia por líneas (subsecuencia común más larga) con la forma de `Comparacion` del contrato.
+// Line diff (longest common subsequence) in the shape of the contract's `Comparison`.
 export function differences(na, nb, a, b) {
   const L = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);

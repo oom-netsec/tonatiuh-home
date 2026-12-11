@@ -1,7 +1,7 @@
 import { tr } from '#lib/language/language.svelte';
 import { Failure } from '#lib/api/client';
 
-/** Lista por cursor: «cargar más» agrega; nunca pide todo. */
+/** Cursor list: «load more» appends; never requests everything. */
 export class Pages<T> {
   data = $state.raw<T[]>([]);
   next = $state<string | null>(null);

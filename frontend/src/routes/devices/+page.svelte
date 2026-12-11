@@ -27,7 +27,7 @@
 
   const active = useDevices(), retired = useRetired(), pa = usePending();
   let q = $state(page.url.searchParams.get('q') ?? ''), stage = $state<'active' | 'retired'>('active'), status = $state(''), t = $state('');
-  // Etiquetas y garantía se quedan en la dirección, para compartirla.
+  // Tags and warranty stay in the address, so it can be shared.
   const asks = page.url.searchParams;
   let labels = $state.raw(asks.getAll('label').slice(0, 12).map((x) => x.slice(0, 24))), gar = $state<Expires>(asks.get('warranty') === 'soon' ? 'soon' : asks.get('warranty') === 'expired' ? 'expired' : ''), groupBy = $state(asks.get('groups') === 'label');
   const openGroups = untrack(() => labels.length > 0 || groupBy);
@@ -42,7 +42,7 @@
     && (!q || searchable(`${e.name} ${type(e.type)} ${e.vendor} ${e.model} ${e.owner} ${e.serial ?? ''} ${(e.labels ?? []).join(' ')} ${e.interfaces.map((i) => `${i.ip} ${i.expectedIp} ${i.mac} ${i.where}`).join(' ')}`).includes(searchable(q)));
   const list = $derived((r.data ?? []).filter(passes).sort((a, b) => WEIGHT[stateOf(a)] - WEIGHT[stateOf(b)] || a.name.localeCompare(b.name)));
   const all = $derived(labelsOf(r.data ?? [])), visible = $derived([...all.map((x) => x.label), ...labels.filter((x) => !all.some((y) => same(y.label) === same(x)))]);
-  // Un equipo con dos etiquetas sale en los dos grupos; la cuenta de arriba no lo repite.
+  // A device with two tags shows in both groups; the count at the top doesn't count it twice.
   const groups = $derived(groupBy ? [...labelsOf(list).map((x) => ({ name: x.label, l: list.filter((e) => takesAll(e, [x.label])) })), { name: '', l: list.filter((e) => !e.labels?.length) }].filter((g) => g.l.length || !list.length) : [{ name: '', l: list }]);
   const hasFilters = $derived(!!(q || t || status || labels.length || gar));
   function openGroup(e: E['Device'], ev: MouseEvent) {
@@ -50,11 +50,11 @@
     const m = (ev.currentTarget as HTMLElement).closest('tr')?.querySelector('.frame');
     if (m) takeOff(e.id, m);
   }
-  // La MAC de la ficha Wi-Fi: la misma regla que el mapa, con la lista del Wi-Fi.
+  // The MAC on the Wi-Fi card: same rule as the map, with the Wi-Fi list.
   const rWifi = use('clients', () => request(api.GET('/network/wifi/clients')), 'wifi');
   const withWifi = (e: E['Device']) => macDetail(e, rWifi.data ?? []);
   const GRAVE = { down: 0, warning: 1, unknown: 2, ok: 3 } as Record<string, number>;
-  const order = new Order<E['Device']>('devices', { device: (e) => e.name, state: (e) => GRAVE[stateOf(e)] ?? null, address: (e) => address(e.interfaces)?.ip ?? null, connected: (e) => e.interfaces[0]?.where ?? null, owner: (e) => e.owner || null, seen: (e) => { const v = e.interfaces.map((i) => i.view).filter(Boolean).sort().at(-1); return v ? Date.parse(v) : null; } }); // 1.20: dentro de cada grupo
+  const order = new Order<E['Device']>('devices', { device: (e) => e.name, state: (e) => GRAVE[stateOf(e)] ?? null, address: (e) => address(e.interfaces)?.ip ?? null, connected: (e) => e.interfaces[0]?.where ?? null, owner: (e) => e.owner || null, seen: (e) => { const v = e.interfaces.map((i) => i.view).filter(Boolean).sort().at(-1); return v ? Date.parse(v) : null; } }); // 1.20: within each group
 </script>
 
 <Title title={tr('devices.devices')}>
@@ -107,7 +107,7 @@
   .labels { margin: -0.4rem 0 1.2rem; } .labels .row { gap: 0.45rem; margin-bottom: 0.6rem; } .labels .chip { background: none; cursor: pointer; min-height: 2.2rem; } .labels .chip[aria-pressed='true'] { border-color: var(--metal); color: var(--t1); } h2 { margin: 2rem 0 0.6rem; } h2 .dim { font-size: 0.85rem; } .tags { color: var(--t2); }
   .account { font-size: 0.85rem; margin-bottom: 1rem; }
   .name { display: flex; align-items: center; gap: 1rem; } .name b { display: block; font-weight: 500; }
-  .frame { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; border: 1px solid var(--filo-fuerte); border-radius: 6px; corner-shape: bevel; color: var(--metal); background: var(--fondo-1); }
+  .frame { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; border: 1px solid var(--edge-strong); border-radius: 6px; corner-shape: bevel; color: var(--metal); background: var(--bg-1); }
   .name:hover .frame { border-color: var(--metal); }
   .buttons { justify-content: flex-end; gap: 0.4rem; flex-wrap: nowrap; }
   small { display: block; font-size: 0.8rem; color: var(--t3); }

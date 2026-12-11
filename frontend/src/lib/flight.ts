@@ -1,4 +1,4 @@
-// La tarjeta se vuelve su página: se recuerda de dónde salió y la pieza vuela (solo transform) hasta su lugar nuevo.
+// The card becomes its page: where it came from is remembered and the piece flies (transform only) to its new place.
 import type { Attachment } from 'svelte/attachments';
 import { level } from '#lib/state/level.svelte';
 

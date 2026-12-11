@@ -1,4 +1,4 @@
-// Una expresión puede tardar lo que quiera sin trabar la página: corre aparte y se corta (buscador.svelte.ts).
+// An expression can take as long as it likes without freezing the page: it runs apart and gets cut off (finder.svelte.ts).
 import { find, type Options } from './search';
 import type { Row } from './compare';
 

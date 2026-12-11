@@ -12,7 +12,7 @@
   import Dialog from '#lib/components/Dialog.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Title from '#lib/components/Title.svelte';
-  const r = session.can('listUsers') ? use('users', () => request(api.GET('/settings/users'))) : null; // el lector ni lo pide
+  const r = session.can('listUsers') ? use('users', () => request(api.GET('/settings/users'))) : null; // a reader doesn't even ask
   let open = $state(false), edits = $state.raw<E['User'] | null>(null), errorF = $state('');
   let f = $state({ user: '', name: '', role: 'viewer' as 'admin' | 'viewer', password: '', active: true });
   function openEditor(u: E['User'] | null) { edits = u; f = u ? { user: u.user, name: u.name, role: u.role, password: '', active: u.active } : { user: '', name: '', role: 'viewer', password: '', active: true }; errorF = ''; open = true; }
@@ -37,13 +37,13 @@
     } };
   }
   const remove = (u: E['User']) => (ui.pin = { title: tr('settings.delete2', { name: u.name }), text: tr('settings.theyLoseAccessTheir'), button: tr('settings.delete'), danger: true, run: async (pin) => { await request(api.DELETE('/settings/users/{user}', { params: { path: { user: u.id }, header: { 'X-Pin': pin } } })); ui.notify(tr('settings.deleted')); await r?.load(); } });
-  const order = new Order<E['User']>('users', { name: (u) => u.name, user: (u) => u.user, paper: (u) => u.role, last: (u) => (u.lastLogin ? Date.parse(u.lastLogin) : null) }); // 1.20
+  const order = new Order<E['User']>('users', { name: (u) => u.name, user: (u) => u.user, role: (u) => u.role, last: (u) => (u.lastLogin ? Date.parse(u.lastLogin) : null) }); // 1.20
 </script>
 
 <Title title={tr('settings.users')}>{#snippet actions()}{#if session.isAdmin}<button class="button main" onclick={() => openEditor(null)}><Icon n="more" t={18} /> {tr('settings.createUser')}</button>{/if}{/snippet}</Title>
 {#if !r}<p class="empty">{tr('settings.onlyAdministratorsCanSee3')}</p>{:else}
   <Load {r} shape="table">{#snippet children(l)}
-    <div class="box-table"><Sort or={order} /><table class="table tiles"><thead><tr><SortHeader or={order} k="name">{tr('settings.name')}</SortHeader><SortHeader or={order} k="user">{tr('settings.user')}</SortHeader><SortHeader or={order} k="paper">{tr('settings.role')}</SortHeader><SortHeader or={order} k="last">{tr('settings.lastSign')}</SortHeader><th></th></tr></thead>
+    <div class="box-table"><Sort or={order} /><table class="table tiles"><thead><tr><SortHeader or={order} k="name">{tr('settings.name')}</SortHeader><SortHeader or={order} k="user">{tr('settings.user')}</SortHeader><SortHeader or={order} k="role">{tr('settings.role')}</SortHeader><SortHeader or={order} k="last">{tr('settings.lastSign')}</SortHeader><th></th></tr></thead>
       <tbody>{#each order.sort(l) as u (u.id)}<tr><td class="main">{u.name}{#if !u.active}<span class="chip inactive">{tr('settings.noAccess')}</span>{/if}</td><td data-e={tr('settings.user')} class="mono">{u.user}</td><td data-e={tr('settings.role')}>{u.role === 'admin' ? tr('settings.administrator') : tr('settings.seesEverythingChangesNothing')}</td><td data-e={tr('settings.lastSign')}>{ago(u.lastLogin)}</td><td class="right"><div class="row buttons"><button class="button small" onclick={() => openEditor(u)}>{tr('settings.edit')}</button>{#if u.user !== session.data?.user}<button class="button small danger" onclick={() => remove(u)}>{tr('settings.delete')}</button>{/if}</div></td></tr>{/each}</tbody></table></div>
   {/snippet}</Load>
 {/if}

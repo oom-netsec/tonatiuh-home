@@ -1,4 +1,4 @@
-// Por dónde pasa cada cable sin cruzar tarjetas: camino en escuadra por los pasillos entre ellas (A* sobre una rejilla de sus orillas).
+// Where each cable runs without crossing cards: a right-angle path along the corridors between them (A* over a grid of their edges).
 import type { E } from '#lib/api/client';
 import { HEIGHT, WIDTH } from './diagram';
 
@@ -7,18 +7,18 @@ export type Side = 'top' | 'right' | 'bottom' | 'left';
 export interface Path { points: P[]; from: Side; to: Side }
 interface Box { id: string; x0: number; y0: number; x1: number; y1: number }
 
-const HALLWAY = 10; // a cuánto de una tarjeta corre un cable
-const SLACK = 3; // menos que esto ya es tocarla
-const ROUND = 45; // una esquina cuesta como este tramo: caminos derechos
-const LANES = [10, 18, 26]; // varios carriles por pasillo: dos cables ajenos no van encimados
-const OVER = 4; // compartir tramo con un cable de otros equipos
-const CROSS = 60; // sin pasillo posible (tarjetas encimadas), cruzar cuesta 60 veces
+const HALLWAY = 10; // how far from a card a cable runs
+const SLACK = 3; // less than this is touching it
+const ROUND = 45; // a corner costs as much as this length: straight paths
+const LANES = [10, 18, 26]; // several lanes per corridor: two unrelated cables don't overlap
+const OVER = 4; // sharing a segment with a cable of other devices
+const CROSS = 60; // with no corridor possible (overlapping cards), crossing costs 60 times
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
 
 const anchor = (c: Box, l: Side): P => (l === 'top' ? [(c.x0 + c.x1) / 2, c.y0] : l === 'bottom' ? [(c.x0 + c.x1) / 2, c.y1] : l === 'left' ? [c.x0, (c.y0 + c.y1) / 2] : [c.x1, (c.y0 + c.y1) / 2]);
 const away = ([x, y]: P, l: Side): P => (l === 'top' ? [x, y - HALLWAY] : l === 'bottom' ? [x, y + HALLWAY] : l === 'left' ? [x - HALLWAY, y] : [x + HALLWAY, y]);
 
-/** ¿El tramo (horizontal o vertical) toca por dentro la caja? */
+/** Does the (horizontal or vertical) segment touch the inside of the box? */
 export const touches = (a: P, b: P, c: { x0: number; y0: number; x1: number; y1: number }, h = 0) => Math.max(a[0], b[0]) > c.x0 - h && Math.min(a[0], b[0]) < c.x1 + h && Math.max(a[1], b[1]) > c.y0 - h && Math.min(a[1], b[1]) < c.y1 + h;
 
 class Pile {
@@ -48,8 +48,8 @@ export function drawRoutes(nodes: E['Node'][], links: E['Link'][]): Map<string, 
   const unique = (l: number[]) => [...new Set(l)].sort((a, b) => a - b);
   const xs = unique(boxes.flatMap((c) => [(c.x0 + c.x1) / 2, ...LANES.flatMap((k) => [c.x0 - k, c.x1 + k])])), ys = unique(boxes.flatMap((c) => [(c.y0 + c.y1) / 2, ...LANES.flatMap((k) => [c.y0 - k, c.y1 + k])]));
   const X = xs.length, Y = ys.length, ix = new Map(xs.map((x, i) => [x, i])), iy = new Map(ys.map((y, i) => [y, i]));
-  // Costo de cada tramo de la rejilla: su largo, multiplicado si pisa una tarjeta.
-  const H = new Float64Array(X * Y), V = new Float64Array(X * Y); // de (i,j) a (i+1,j) y a (i,j+1)
+  // Cost of each grid segment: its length, multiplied if it runs over a card.
+  const H = new Float64Array(X * Y), V = new Float64Array(X * Y); // from (i,j) to (i+1,j) and to (i,j+1)
   for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) {
     const a: P = [xs[i]!, ys[j]!];
     if (i + 1 < X) { const b: P = [xs[i + 1]!, ys[j]!]; H[j * X + i] = (b[0] - a[0]) * (boxes.some((c) => touches(a, b, c, SLACK)) ? CROSS : 1); }
@@ -66,11 +66,11 @@ export function drawRoutes(nodes: E['Node'][], links: E['Link'][]): Map<string, 
     const bx = (B.x0 + B.x1) / 2, by = (B.y0 + B.y1) / 2;
     const node = (p: P) => iy.get(p[1])! * X + ix.get(p[0])!;
     const h = (v: number) => Math.max(0, Math.abs(xs[v % X]! - bx) - WIDTH / 2 - HALLWAY) + Math.max(0, Math.abs(ys[(v / X) | 0]! - by) - HEIGHT / 2 - HALLWAY);
-    // El tramo corto que sale de la tarjeta también puede pisar a otra vecina pegada.
+    // The short segment leaving the card can also run over an adjacent neighbour.
     const short = (c: Box, side: Side) => { const p = anchor(c, side), q = away(p, side); return HALLWAY * (boxes.some((or) => or !== c && touches(p, q, or, SLACK)) ? CROSS : 1); };
     for (const side of SIDES) {
       meta.set(node(away(anchor(B, side), side)), side);
-      const v = node(away(anchor(A, side), side)), s = v * 2 + (side === 'top' || side === 'bottom' ? 1 : 0); // sale en su dirección
+      const v = node(away(anchor(A, side), side)), s = v * 2 + (side === 'top' || side === 'bottom' ? 1 : 0); // leaves in its direction
       out.set(v, side);
       const c = short(A, side);
       if (c < g[s]!) { g[s] = c; m.puts(s, c + h(v)); }
@@ -109,12 +109,12 @@ export function drawRoutes(nodes: E['Node'][], links: E['Link'][]): Map<string, 
   return r;
 }
 
-/** Quita los puntos que sobran en medio de un tramo recto. */
+/** Removes the extra points in the middle of a straight segment. */
 function rights(ps: P[]): P[] {
   return ps.filter((p, i) => { const a = ps[i - 1], b = ps[i + 1]; return !a || !b || !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1])); });
 }
 
-/** Trazo SVG con esquinas suaves, y el punto medio para el letrero. */
+/** SVG path with rounded corners, and the midpoint for the label. */
 export function stroke(ps: P[], radio = 5): { d: string; middle: P } {
   const dist = (a: P, b: P) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   let d = `M${ps[0]![0]} ${ps[0]![1]}`;

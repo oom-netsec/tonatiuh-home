@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Qué se está degradando, con lo que se midió. Nunca dice que algo va a fallar.
+  // What is degrading, from what was measured. It never says something will fail.
   import { tr } from '#lib/language/language.svelte';
   import { api, request, type E } from '#lib/api/client';
   import { use } from '#lib/state/resource.svelte';
@@ -41,7 +41,7 @@
 </Load>
 
 <style>
-  section { margin-bottom: 3.2rem; } h2 { margin-bottom: 0.6rem; } section > ul > li { padding: 1.1rem 0 1.3rem; border-bottom: 1px solid var(--filo); } .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; } .head h3 { margin: 0; font-size: 1.05rem; font-weight: 500; } p { margin: 0.4rem 0; max-width: 60rem; }
-  dl { display: flex; flex-wrap: wrap; gap: 0.8rem 3rem; margin: 0.7rem 0; } dt { font-size: 0.83rem; color: var(--t2); } dd { margin: 0; font: 400 1.5rem/1.25 var(--titulos); } dd.dim-very { font: 400 0.8rem var(--texto-f); } small { font-size: 0.85rem; color: var(--t2); }
-  .cam li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; padding: 0.4rem 0; border-bottom: 1px solid var(--filo); } .cam b { font-weight: 500; } time { min-width: 10rem; }
+  section { margin-bottom: 3.2rem; } h2 { margin-bottom: 0.6rem; } section > ul > li { padding: 1.1rem 0 1.3rem; border-bottom: 1px solid var(--edge); } .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; } .head h3 { margin: 0; font-size: 1.05rem; font-weight: 500; } p { margin: 0.4rem 0; max-width: 60rem; }
+  dl { display: flex; flex-wrap: wrap; gap: 0.8rem 3rem; margin: 0.7rem 0; } dt { font-size: 0.83rem; color: var(--t2); } dd { margin: 0; font: 400 1.5rem/1.25 var(--headings); } dd.dim-very { font: 400 0.8rem var(--text-font); } small { font-size: 0.85rem; color: var(--t2); }
+  .cam li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; padding: 0.4rem 0; border-bottom: 1px solid var(--edge); } .cam b { font-weight: 500; } time { min-width: 10rem; }
 </style>

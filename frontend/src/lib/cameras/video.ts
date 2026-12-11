@@ -1,31 +1,31 @@
-// Cliente mínimo de go2rtc: WebRTC primero, MSE si no se puede. Señalización por WebSocket del mismo origen; sin recodificar.
-// Si el video se corta después de estar en vivo, se avisa y se vuelve a intentar solo, con espera creciente y permiso nuevo cada vez.
+// Minimal go2rtc client: WebRTC first, MSE if that fails. Signalling over a same-origin WebSocket; no transcoding.
+// If the video drops after being live, it says so and retries on its own, with growing waits and a fresh permission each time.
 import { tr } from '#lib/language/language.svelte';
 import { api, Failure, request } from '#lib/api/client';
 
 export type State = 'connecting' | 'live' | 'cut' | 'no_video';
-const STARTS = 9000; // lo que se espera la primera imagen
-const LOOKS = 4000; // cada cuánto se comprueba que la imagen avanza
+const STARTS = 9000; // how long to wait for the first picture
+const LOOKS = 4000; // how often to check that the picture is moving
 const MAX_WAIT = 30_000;
 const ws = (path: string) => Object.assign(new WebSocket(new URL(path, location.href.replace(/^http/, 'ws'))), { binaryType: 'arraybuffer' as const });
 
-/** Deja el video puesto en `v`. Devuelve cómo soltarlo. `al` recibe el estado y, si lo hay, lo que dijo el servidor. */
+/** Puts the video in `v`. Returns how to release it. `al` gets the state and, if any, what the server said. */
 export function view(camera: string, v: HTMLVideoElement, al: (e: State, message?: string) => void): () => void {
   let closed = false, failures = 0, was = false;
-  let listeners = new AbortController(); // lo que se le colgó a `v` en este intento
+  let listeners = new AbortController(); // what was attached to `v` in this attempt
   let clean: () => void = () => {};
   let wakes: () => void = () => {};
-  const loose = () => { listeners.abort(); listeners = new AbortController(); clean(); clean = () => {}; v.srcObject = null; v.removeAttribute('src'); v.load(); }; // sin load() el navegador no suelta lo que tenía cargado
+  const loose = () => { listeners.abort(); listeners = new AbortController(); clean(); clean = () => {}; v.srcObject = null; v.removeAttribute('src'); v.load(); }; // without load() the browser keeps what it had loaded
 
-  /** Promesa que se rompe cuando la conexión deja de servir; sirve antes y después de estar en vivo. */
+  /** A promise that rejects when the connection stops working; works before and after going live. */
   function breakable() {
     let split: (m: string) => void = () => {};
     const broken = new Promise<never>((_, badStreams) => { split = (m) => badStreams(new Error(m)); });
-    broken.catch(() => {}); // puede romperse cuando ya nadie la espera
+    broken.catch(() => {}); // it can reject when nobody awaits it any more
     return { broken, split };
   }
   const plays = () => new Promise<void>((ok, badStreams) => { const t = setTimeout(() => badStreams(new Error('late')), STARTS); v.addEventListener('playing', () => { clearTimeout(t); ok(); }, { once: true, signal: listeners.signal }); });
-  /** Ya en vivo: dos miradas seguidas sin que avance el tiempo es un cuadro congelado. */
+  /** Once live: two checks in a row with no time advance is a frozen frame. */
   function frozen(split: (m: string) => void) {
     let before = -1, still = 0;
     const t = setInterval(() => { const x = v.currentTime; still = x === before ? still + 1 : 0; before = x; if (still >= 2) split('frozen'); }, LOOKS);
@@ -34,7 +34,7 @@ export function view(camera: string, v: HTMLVideoElement, al: (e: State, message
 
   async function webrtc(url: string): Promise<{ broken: Promise<never> }> {
     const { broken, split } = breakable();
-    const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), s = ws(url); // LAN: sin servidores STUN de fuera
+    const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), s = ws(url); // LAN: no outside STUN servers
     clean = () => { s.onclose = s.onerror = null; pc.onconnectionstatechange = null; s.close(); pc.close(); };
     pc.addTransceiver('video', { direction: 'recvonly' });
     pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -42,7 +42,7 @@ export function view(camera: string, v: HTMLVideoElement, al: (e: State, message
     pc.ontrack = (e) => { stream.addTrack(e.track); e.track.onended = () => split('end'); v.srcObject = stream; void v.play().catch(() => {}); };
     pc.onicecandidate = (e) => { if (e.candidate && s.readyState === 1) s.send(JSON.stringify({ type: 'webrtc/candidate', value: e.candidate.candidate })); };
     pc.onconnectionstatechange = () => { if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) split(pc.connectionState); };
-    // Aunque WebRTC podría seguir sin él, la puerta cierra el socket para que se vuelva a pedir permiso.
+    // Though WebRTC could go on without it, the gate closes the socket so permission is asked again.
     s.onerror = s.onclose = () => split('ws');
     s.onmessage = (e) => {
       if (typeof e.data !== 'string') return;
@@ -68,7 +68,7 @@ export function view(camera: string, v: HTMLVideoElement, al: (e: State, message
     const s = ws(url), m = new MS(), dir = URL.createObjectURL(m);
     clean = () => { s.onclose = s.onerror = null; s.close(); URL.revokeObjectURL(dir); };
     s.onerror = s.onclose = () => split('ws');
-    v.disableRemotePlayback = true; // lo pide ManagedMediaSource en iPad
+    v.disableRemotePlayback = true; // ManagedMediaSource requires it on iPad
     v.src = dir;
     v.addEventListener('error', () => split('middle'), { once: true, signal: listeners.signal });
     await Promise.race([Promise.all([new Promise((ok) => (s.onopen = ok)), new Promise((ok) => m.addEventListener('sourceopen', ok, { once: true }))]), broken]);
@@ -82,7 +82,7 @@ export function view(camera: string, v: HTMLVideoElement, al: (e: State, message
         if (b.length && b.end(b.length - 1) - b.start(0) > 20) return sb.remove(b.start(0), b.end(b.length - 1) - 8);
         const x = queue.shift();
         if (x) sb.appendBuffer(x);
-        if (b.length && b.end(b.length - 1) - v.currentTime > 3) v.currentTime = b.end(b.length - 1) - 0.3; // no se atrasa
+        if (b.length && b.end(b.length - 1) - v.currentTime > 3) v.currentTime = b.end(b.length - 1) - 0.3; // doesn't fall behind
       } catch { split('memoria'); }
     };
     s.onmessage = (e) => {
@@ -97,7 +97,7 @@ export function view(camera: string, v: HTMLVideoElement, al: (e: State, message
       if (queue.length > 120) queue.splice(0, 60);
       puts();
     };
-    const touches = plays(); // antes de pedir: la primera imagen puede llegar enseguida
+    const touches = plays(); // before asking: the first picture can arrive right away
     touches.catch(() => {});
     s.send(JSON.stringify({ type: 'mse', value: CODECS.filter((c) => MS.isTypeSupported(`video/mp4; codecs="${c}"`)).join() }));
     void v.play().catch(() => {});
@@ -113,7 +113,7 @@ export function view(camera: string, v: HTMLVideoElement, al: (e: State, message
       let message: string | undefined, live = false;
       for (const how of [webrtc, mse] as const) {
         try {
-          const f = await request(api.GET('/cameras/{camera}/stream', { params: { path: { camera } } })); // permiso corto: uno por intento
+          const f = await request(api.GET('/cameras/{camera}/stream', { params: { path: { camera } } })); // short-lived permission: one per attempt
           if (closed) return;
           const { broken } = await how(how === webrtc ? f.webrtc : f.mse);
           if (closed) return;
@@ -124,10 +124,10 @@ export function view(camera: string, v: HTMLVideoElement, al: (e: State, message
         } catch (f) {
           loose();
           if (closed) return;
-          if (f instanceof Failure && f.state === 401) return; // ya no hay sesión: se va a entrar
+          if (f instanceof Failure && f.state === 401) return; // no session any more: heading to sign-in
           if (f instanceof Failure && (f.state === 403 || f.state === 404)) { al('no_video', f.message); return; } // audit: not allowed or gone, retrying won't change it
-          if (f instanceof Failure) { message = f.message; break; } // no hay permiso: el otro camino tampoco servirá
-          if (live) break; // se cortó en vivo: se espera y se empieza de nuevo
+          if (f instanceof Failure) { message = f.message; break; } // no permission: the other path won't work either
+          if (live) break; // dropped while live: wait and start over
         }
       }
       al(was ? 'cut' : 'no_video', message);

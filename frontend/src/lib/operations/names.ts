@@ -1,4 +1,4 @@
-// Los nombres internos del servidor (series/claves.go, lectura.go), como se leen.
+// The server's internal names (series/keys.go, reading.go), as people read them.
 import { tr } from '#lib/language/language.svelte';
 import { inPort } from '#lib/network/switches';
 export const SOURCE: Record<string, string> = {
@@ -12,7 +12,7 @@ const FIXED: Record<string, string> = {
 const DE: Record<string, string> = { get cpu() { return tr('operations.cpu'); }, get ram() { return tr('operations.memory'); }, get latency() { return tr('operations.latency'); }, get loss() { return tr('operations.packetLoss'); } };
 export function metric(key: string, device: (id: string) => string | undefined, client?: (mac: string) => string | undefined): string {
   if (FIXED[key]) return FIXED[key];
-  // `sw.` el principal, `sw-<clave>.` los demás; el puerto se llama como lo diga el switch.
+  // `sw.` the main one, `sw-<key>.` the others; the port is named as the switch names it.
   let m = /^sw(?:-([a-z][a-z0-9-]{0,23}))?\.([A-Za-z0-9][A-Za-z0-9./:-]{0,31})\.(in|out|poe_used_w|discards)$/.exec(key);
   if (m) return tr(({ in: 'operations.enters', out: 'operations.exits', poe_used_w: 'operations.poe', discards: 'operations.hourlyDrops' } as const)[m[3] as 'in'], { port: inPort(m[2]!, m[1]) });
   if ((m = /^sw-([a-z][a-z0-9-]{0,23})\.(temperature|cpu|poe_w)$/.exec(key))) return tr('operations.metric', { metric: { temperature: tr('operations.temperature'), cpu: DE.cpu, poe_w: tr('operations.poe2') }[m[2]!], device: m[1] });

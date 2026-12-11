@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, until, go, test, EXPECTED } from './base';
 
 // Los de la interfaz (formato.ts), leídos como texto: el módulo usa runas y aquí no hay compilador de Svelte.
-const TYPES = [...readFileSync(new URL('../../src/lib/format.ts', import.meta.url), 'utf8').split('export const TIPOS')[1]!.split('};')[0]!.matchAll(/get (\w+)\(\) \{ return di\('comun\.\w+'\); \}/g)].map((m) => m[1]!);
+const TYPES = [...readFileSync(new URL('../../src/lib/format.ts', import.meta.url), 'utf8').split('export const TYPES')[1]!.split('};')[0]!.matchAll(/get (\w+)\(\) \{ return tr\('common\.\w+'\); \}/g)].map((m) => m[1]!);
 
 const pin = async (page: any, p: string, button: string) => { const d = page.getByRole('dialog'); await d.getByLabel('PIN').fill(p); await d.getByRole('button', { name: button, exact: true }).click(); return d; };
 

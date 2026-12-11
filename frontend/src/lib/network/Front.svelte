@@ -1,13 +1,13 @@
 <script lang="ts">
-  // El frente del 3560: dos hileras, cada puerto se enciende con su tráfico real. Se enciende en orden al entrar.
+  // The 3560's front panel: two rows, each port lights up with its real traffic. Lights up in order on entry.
   import { tr } from '#lib/language/language.svelte';
   import type { E } from '#lib/api/client';
   import { value } from '#lib/language/values';
   import { bps } from '#lib/format';
-  // `placa`: el nombre de otro switch; el principal sigue diciendo su modelo.
+  // `board`: another switch's name; the main one still shows its model.
   let { ports, chosen = $bindable(null), board }: { ports: E['Port'][]; chosen?: string | null; board?: string } = $props();
   const cols = $derived(Math.ceil(ports.length / 2));
-  /** 0.35–1 según el tráfico, en escala logarítmica */
+  /** 0.35–1 by traffic, on a log scale */
   const light = (p: E['Port']) => (p.state !== 'up' ? 0 : 0.35 + 0.65 * Math.min(1, Math.max(0, (Math.log10(Math.max(1e4, (p.inBps ?? 0) + (p.outBps ?? 0))) - 4) / 4)));
   const said = (p: E['Port']) => `${p.port.split('/').pop()} ${p.description || (p.state === 'off' ? tr('common.v_off') : tr('common.v_free'))}, ${p.port}: ${p.state === 'up' ? tr('network.upMbSOut', { mbps: p.mbps, inBps: bps(p.inBps), outBps: bps(p.outBps) }) : value(p.state)}${p.slow ? tr('network.slow') : ''}${p.protected ? tr('network.protected2') : ''}`;
 </script>
@@ -32,18 +32,18 @@
 </div>
 
 <style>
-  .chassis { position: relative; padding: 1.2rem clamp(1rem, 2.2vw, 2.4rem) 1.4rem; border: 1px solid #302b22; border-radius: var(--corte); corner-shape: bevel; background: linear-gradient(180deg, #232125, #131216 12%, #0f0e11 86%, #08080a); box-shadow: inset 0 1px 0 rgb(255 244 207 / 0.2), 0 26px 60px rgb(0 0 0 / 0.7); overflow-x: auto; }
-  .board { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1.1rem; font: 500 0.78rem var(--titulos); color: var(--hondo); letter-spacing: 0.12em; } .board i { flex: 1; height: 1px; background: linear-gradient(90deg, var(--brasa), transparent); }
+  .chassis { position: relative; padding: 1.2rem clamp(1rem, 2.2vw, 2.4rem) 1.4rem; border: 1px solid #302b22; border-radius: var(--cut); corner-shape: bevel; background: linear-gradient(180deg, #232125, #131216 12%, #0f0e11 86%, #08080a); box-shadow: inset 0 1px 0 rgb(255 244 207 / 0.2), 0 26px 60px rgb(0 0 0 / 0.7); overflow-x: auto; }
+  .board { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1.1rem; font: 500 0.78rem var(--headings); color: var(--deep); letter-spacing: 0.12em; } .board i { flex: 1; height: 1px; background: linear-gradient(90deg, var(--ember), transparent); }
   .ports { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-template-columns: repeat(var(--cols), minmax(4.4rem, 1fr)); gap: 0.9rem 0.5rem; }
   .port { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'num jack leds' 'pie pie pie'; align-items: center; gap: 0.25rem 0.4rem; padding: 0.45rem; border: 1px solid transparent; border-radius: 2px; background: none; cursor: pointer; min-width: 0; }
-  .port:hover { border-color: var(--filo-fuerte); } .chosen { border-color: var(--metal); background: var(--velo); }
-  .num { grid-area: num; font: 500 0.78rem var(--titulos); color: var(--t3); width: 1.2rem; text-align: right; }
+  .port:hover { border-color: var(--edge-strong); } .chosen { border-color: var(--metal); background: var(--veil); }
+  .num { grid-area: num; font: 500 0.78rem var(--headings); color: var(--t3); width: 1.2rem; text-align: right; }
   svg { grid-area: jack; width: 100%; max-width: 3.1rem; justify-self: center; }
-  .gap { fill: #050506; stroke: #3a352b; stroke-width: 1.4; } .pin { stroke: var(--brasa); stroke-width: 1.5; }
-  .plug { fill: #24211d; stroke: var(--hondo); stroke-width: 1.3; } .struck { stroke: var(--t3); stroke-width: 1.6; }
+  .gap { fill: #050506; stroke: #3a352b; stroke-width: 1.4; } .pin { stroke: var(--ember); stroke-width: 1.5; }
+  .plug { fill: #24211d; stroke: var(--deep); stroke-width: 1.3; } .struck { stroke: var(--t3); stroke-width: 1.6; }
   .leds { grid-area: leds; display: grid; gap: 0.35rem; width: 0.55rem; }
-  .led { display: block; width: 0.5rem; height: 0.5rem; background: var(--luz); box-shadow: 0 0 10px 1px var(--metal); transition: opacity 600ms var(--peso); animation: enciende 380ms var(--peso) backwards; }
-  .led.poe { background: #8fa3b8; box-shadow: none; opacity: 0.85; } .slow .led:not(.poe) { background: var(--aviso); box-shadow: 0 0 10px 1px var(--aviso); }
+  .led { display: block; width: 0.5rem; height: 0.5rem; background: var(--light); box-shadow: 0 0 10px 1px var(--metal); transition: opacity 600ms var(--ease); animation: enciende 380ms var(--ease) backwards; }
+  .led.poe { background: #8fa3b8; box-shadow: none; opacity: 0.85; } .slow .led:not(.poe) { background: var(--warning); box-shadow: 0 0 10px 1px var(--warning); }
   @keyframes enciende { from { opacity: 0; } }
   .port:nth-child(n + 3) .led { animation-delay: 40ms; } .port:nth-child(n + 5) .led { animation-delay: 80ms; } .port:nth-child(n + 7) .led { animation-delay: 120ms; } .port:nth-child(n + 9) .led { animation-delay: 160ms; } .port:nth-child(n + 11) .led { animation-delay: 200ms; } .port:nth-child(n + 13) .led { animation-delay: 240ms; } .port:nth-child(n + 15) .led { animation-delay: 280ms; }
   .footer { grid-area: pie; font-size: 0.74rem; color: var(--t2); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

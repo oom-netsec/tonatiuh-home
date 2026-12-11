@@ -1,4 +1,4 @@
-// Plantillas de puerto: cerradas, como las acciones.
+// Port templates: a closed set, like the actions.
 import type { E } from '#lib/api/client';
 import { withSw } from './switches';
 export type Template = E['PortTemplate']['id'];

@@ -1,13 +1,13 @@
-// Trazo propio, 24×24, línea de 1.5. Cada cadena es uno o varios `d`.
+// Our own strokes, 24×24, 1.5 line width. Each string is one or more `d`.
 export const ICONS: Record<string, string> = {
-  // secciones
+  // sections
   home: 'M12 3 3.5 8v8L12 21l8.5-5V8zM3.5 8 12 13l8.5-5M12 13v8',
   network: 'M12 4.5v5M12 9.5 5.5 15M12 9.5l6.5 5.5M9.5 4.5h5M3 15h5v4.5H3zM16 15h5v4.5h-5z',
   devices: 'M4 5h16v5H4zM4 14h16v5H4zM7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6',
   cameras: 'M3 7.5h12v9H3zM15 10.5l6-3v9l-6-3M6.5 12h.01',
   operations: 'M3 12h4l2.5-6.5 5 13L17 12h4',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5',
-  // equipos
+  // devices
   modem: 'M4 13h16v6H4zM8 16h.01M11.5 16h.01M8 13V8M16 13V8M12 8.5a4 4 0 0 1 0-4',
   switch: 'M2.5 8.5h19v7h-19zM6 11h1.5v2H6zM9.5 11H11v2H9.5zM13 11h1.5v2H13zM16.5 11H18v2h-1.5z',
   ap: 'M12 15.5h.01M8.7 12.2a4.7 4.7 0 0 1 6.6 0M6 9.4a8.5 8.5 0 0 1 12 0M3.3 6.6a12.3 12.3 0 0 1 17.4 0M9 19.5h6',
@@ -31,7 +31,7 @@ export const ICONS: Record<string, string> = {
   iot: 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4.2 4.2a11 11 0 0 0 0 15.6M19.8 4.2a11 11 0 0 1 0 15.6',
   other: 'M12 3.5 20 8v8l-8 4.5L4 16V8zM9.7 10a2.3 2.3 0 1 1 3.4 2c-.8.5-1.1 1-1.1 1.9M12 16.6h.01',
   device: 'M4.5 4.5h15v15h-15zM9 9h6v6H9z',
-  // acciones
+  // actions
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20.5 20.5',
   close: 'M6 6l12 12M18 6 6 18',
   more: 'M12 5v14M5 12h14',
@@ -65,7 +65,7 @@ export const ICONS: Record<string, string> = {
   print: 'M7 9V4h10v5M4 9h16v7h-3M4 9v7h3M7 13.5h10V20H7z',
   move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   book: 'M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h9M9 8h4',
-  // estado (siempre con texto o nombre accesible)
+  // state (always with text or an accessible name)
   ok: 'M5 12.5l4.5 4.5L19 7.5',
   warning: 'M12 4 2.8 20h18.4zM12 10v4.5M12 17.2h.01',
   down: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9 9l6 6M15 9l-6 6',

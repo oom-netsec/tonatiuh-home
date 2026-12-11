@@ -1,4 +1,4 @@
-// Casa inventada, más rica que los ejemplos del contrato. Nada es real: IP de documentación (192.0.2.x) y MAC de documentación (00:00:5e:00:53).
+// An invented house, richer than the contract's examples. Nothing is real: documentation IPs (192.0.2.x) and documentation MACs (00:00:5e:00:53).
 export const NOW = Date.now();
 export const ago = (min) => new Date(NOW - min * 60000).toISOString();
 export const uid = (n) => `0197a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -7,7 +7,7 @@ let s = 11;
 export const random = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 const between = (a, b) => Math.round(a + random() * (b - a));
 
-// n, nombre, tipo, piso, x, y, dónde, estado, extra
+// n, name, type, floor, x, y, where, state, extra
 const LIST = [
   [1, 'Módem', 'modem', 'pb', 60, 560, 'Gi0/8', 'ok'],
   [2, 'Switch', 'switch', 'pb', 560, 300, 'Gi0/16', 'ok'],
@@ -67,7 +67,7 @@ const POS = { Módem: [520, 0], Switch: [520, 170], 'AP Norte': [0, 360], 'AP Ce
 const children = {};
 export const diagram = {
   id: 'main', title: 'Red de la casa',
-  nodes: devices.filter((e) => e.stage === 'in_use' && e.type !== 'phone' && e.type !== 'tablet').map((e) => { // 1.20: los teléfonos y la tableta van en «Dispositivos comunes»
+  nodes: devices.filter((e) => e.stage === 'in_use' && e.type !== 'phone' && e.type !== 'tablet').map((e) => { // 1.20: the phones and the tablet go in «Dispositivos comunes»
     if (POS[e.name]) return { device: e.id, x: POS[e.name][0], y: POS[e.name][1], group: null };
     const d = e.interfaces[0].where, k = (children[d] = (children[d] ?? -1) + 1), b = POS[d] ?? [0, 0];
     return { device: e.id, x: b[0] - 80 + (k % 2) * 225, y: b[1] + 140 + Math.floor(k / 2) * 80, group: null };
@@ -91,17 +91,17 @@ export const ports = Object.entries(PORTS).map(([port, description], i) => {
     slow: n === 7,
   };
 });
-/** Otro switch, con nombres de puerto que no son Gi…: solo con `switches` en /__sim. Po1 es el enlace con el principal. */
+/** Another switch, with port names that are not Gi…: only with `switches` in /__sim. Po1 is the link to the main one. */
 const free = (port, description, i, extra = {}) => ({ port, description, state: 'up', mbps: 100, duplex: 'full', vlan: 1, trunk: false, inBps: [2e6, 0.5e6, 7e6, 30e6][i], outBps: [1e6, 0.2e6, 3e6, 25e6][i], errors: 0, discards: 0, poe: null, neighbor: null, macs: [], changedAgoS: 86400 * (i + 1), protected: null, slow: false, ...extra });
 export const basementPorts = [free('Fa0/1', 'Lavadora', 0), free('Fa0/2', 'Bomba', 1), free('Te1/1/1', 'Respaldo', 2), free('Po1', 'Enlace al switch', 3, { trunk: true, vlan: null, mbps: 1000, neighbor: { name: 'Switch', port: 'Gi0/2', platform: 'cisco WS-C3560' }, protected: { blocks: ['off', 'bounce', 'vlan', 'description'], warning: 'Enlace con Switch' } })];
 export const sw = () => ({ temperature: 48, cpu: 11, poeUsedW: 38.6, poeBudgetW: 240, uptimeS: 20304000, stpChanges: 3, unsaved: false, vlans: [1, 20], ports, read: ago(0), error: null });
 
-// 1.17: RSSI ≥ −67 buena, hasta −75 regular; SNR ≥ 25 buena, desde 15 regular. Gana la peor.
+// 1.17: RSSI ≥ −67 good, down to −75 fair; SNR ≥ 25 good, from 15 fair. The worse one wins.
 const level = (v, b, r) => (v == null ? null : v >= b ? 'good' : v >= r ? 'regular' : 'bad');
 export const qualityOf = (rssi, snr) => ['bad', 'regular', 'good'].find((x) => x === level(rssi, -67, -75) || x === level(snr, 25, 15)) ?? null;
 const wifiOf = (e, i) => ({ mac: e.interfaces[0].mac, device: e.id, name: e.name, ip: e.interfaces[0].ip, ap: e.interfaces[0].where, ssid: 'RedEjemplo', band: i % 3 ? '5 GHz' : '2.4 GHz', channel: i % 3 ? [36, 44, 149][i % 3] : [1, 6, 11][i % 3], rssi: -44 - ((i * 7) % 34), snr: 46 - ((i * 5) % 28), mbps: i % 3 ? 866 : 144, since: ago(30 + i * 41), quality: qualityOf(-44 - ((i * 7) % 34), 46 - ((i * 5) % 28)), blockable: true });
 export const clients = devices.filter((e) => e.stage === 'in_use' && aps.includes(e.interfaces[0].where) && e.type !== 'ap' && e.state !== 'down').map(wifiOf);
-clients.push({ ...clients[0], mac: mac(90), device: null, name: null, ip: '192.0.2.88', ap: 'AP Sur', ssid: null, band: null, channel: null, rssi: null, snr: null, mbps: null, quality: null, since: ago(6) }); // recién llegado: aún no se le mide nada
+clients.push({ ...clients[0], mac: mac(90), device: null, name: null, ip: '192.0.2.88', ap: 'AP Sur', ssid: null, band: null, channel: null, rssi: null, snr: null, mbps: null, quality: null, since: ago(6) }); // just arrived: nothing measured yet
 export const apList = aps.map((name, i) => ({
   name, device: byName[name].id, model: 'EJ-AP1800', ip: byName[name].interfaces[0].ip, clients: clients.filter((c) => c.ap === name).length, averageSignal: [-52, -56, -61, -67][i], quality: ['good', 'good', 'regular', 'regular'][i],
   radios: [{ band: '2.4 GHz', channel: [1, 6, 11, 1][i], widthMhz: 20, on: i !== 3, channelUtilization: [34, 41, 28, 0][i], stations: [2, 3, 1, 0][i], offReason: i === 3 ? 'Apagado a mano' : null }, { band: '5 GHz', channel: [36, 44, 149, 157][i], widthMhz: 80, on: true, channelUtilization: [12, 18, 9, 6][i], stations: [4, 5, 3, 2][i], offReason: null }],
@@ -158,7 +158,7 @@ export const addresses = Array.from({ length: 254 }, (_, k) => {
   const ip = `192.0.2.${k + 1}`, e = devices.find((x) => x.interfaces[0].ip === ip);
   return { ip, device: e?.id ?? null, name: e?.name ?? null, mac: e?.interfaces[0].mac ?? null, mode: e ? e.interfaces[0].ipMode : 'free', view: e ? e.interfaces[0].view : null, difference: e && e.interfaces[0].expectedIp && e.interfaces[0].expectedIp !== ip ? `Se esperaba ${e.interfaces[0].expectedIp}` : null };
 });
-Object.assign(addresses[60], { mode: 'dhcp', mac: mac(90), view: ago(6) }); // con MAC y sin equipo: no está libre
+Object.assign(addresses[60], { mode: 'dhcp', mac: mac(90), view: ago(6) }); // has a MAC and no device: not free
 export const cameras = [
   ...devices.filter((e) => e.type === 'camera' && e.stage === 'in_use').map((e, i) => ({ id: `cam-${i + 1}-x7`, device: e.id, channel: 1, name: e.name, location: e.location, state: e.state, codec: 'h264', lastImage: ago(e.state === 'ok' ? 0 : 12) })),
   ...['Patio', 'Pasillo', 'Calle', 'Escalera'].map((n, i) => ({ id: `dvr-${i + 1}-k2`, device: uid(17), channel: i + 1, name: n, location: { floor: 'pb', x: 100 + i * 150, y: 120, angle: 90, label: null }, state: 'ok', codec: i % 2 ? 'h265' : 'h264', lastImage: ago(0) })),
@@ -169,10 +169,10 @@ export const listPending = [
 ];
 export const networkEvents = [
   ['connected', 'Teléfono A', null, 'AP Sur', 3], ['roaming', 'Teléfono A', 'AP Centro', 'AP Sur', 3], ['new_mac', mac(90), null, 'AP Sur', 6], ['disconnected', 'Teléfono B', 'AP Centro', null, 192], ['speed', 'Gi0/7', '1000', '100', 90], ['port', 'Gi0/7', 'down', 'up', 92], ['port', 'Gi0/7', 'up', 'down', 94], ['roaming', 'iPad', 'AP Norte', 'AP Centro', 141], ['poe', 'Gi0/12', '7.2 W', '8.1 W', 260],
-].map(([type, who, de, a, m]) => { const x = byName[who]; return { when: ago(m), type, object: x ? x.interfaces[0].mac : who, device: x?.id ?? null, name: x?.name ?? PORTS[who] ?? null, from: de, to: a }; }); // objeto: la MAC o el puerto, como el núcleo
+].map(([type, who, de, a, m]) => { const x = byName[who]; return { when: ago(m), type, object: x ? x.interfaces[0].mac : who, device: x?.id ?? null, name: x?.name ?? PORTS[who] ?? null, from: de, to: a }; }); // object: the MAC or the port, like the core
 for (let i = 0; i < 70; i++) { const x = byName[['Teléfono A', 'iPad', 'Laptop'][i % 3]]; networkEvents.push({ when: ago(300 + i * 37), type: 'roaming', object: x.interfaces[0].mac, device: x.id, name: x.name, from: aps[i % 4], to: aps[(i + 1) % 4] }); }
 export const health = [
-  // 1.16: los topes del núcleo (series.MaxMACs = 2048, syslogred.PorMinutoConfig = 60), con sus textos
+  // 1.16: the core's limits (series.MaxMACs = 2048, syslogd.ByConfigMinute = 60), with their texts
   { level: 'review', rule: 'mac_limit', object: 'Switch', device: null, what: 'Se llegó al tope de 2048 MACs seguidas: entran las nuevas y salen las vistas hace más tiempo', review: 'Una inundación de MACs en un puerto de orilla, o un equipo que cambia de MAC sin parar', texts: { what: { key: 'finding.mac_limit.what', data: { n: 2048 } }, review: { key: 'finding.mac_limit.review', data: {} } } },
   { level: 'review', rule: 'capped_config', object: 'Syslog', device: null, what: 'Llegaron más de 60 «CONFIG_I» por minuto de un emisor: se descartaron los de más', review: 'Alguien en la red manda mensajes con la IP del switch o del EWC; los cambios de ese minuto pueden faltar en la línea de tiempo', texts: { what: { key: 'finding.config_capped.what', data: { n: 60 } }, review: { key: 'finding.config_capped.review', data: {} } } },
   { level: 'problem', rule: 'down', object: mac(25), device: uid(25), name: 'Sensor de cisterna', what: 'No contesta desde hace 47 minutos', review: 'Su corriente; es el más lejano del AP Centro' },
@@ -183,14 +183,14 @@ export const health = [
 ];
 export const neighbors = { read: ago(22), neighbors: ['Casa vecina', 'RedInvitada', 'OtraRed', 'Local 4', 'Red del parque'].map((ssid, i) => ({ mac: mac(120 + i), ssid, rssi: -58 - i * 6, ap: aps[i % 4], band: i % 2 ? '5 GHz' : '2.4 GHz', channel: [6, 36, 1, 149, 11][i], own: null })), channels: [1, 6, 11, 36, 44, 149].map((channel, i) => ({ band: i < 3 ? '2.4 GHz' : '5 GHz', channel, networks: [4, 10, 3, 2, 1, 3][i], strongest: [-61, -50, -66, -70, -80, -64][i] })), suggestions: [{ ap: 'AP Centro', channel: 6, suggested: 11, load: { 1: 64, 6: 120, 11: 38 } }, { ap: 'AP Norte', channel: 1, suggested: null, load: { 1: 30, 6: 96, 11: 44 } }] };
 const ring = (c) => { const ap = byName[c.ap].location, e = devices.find((x) => x.id === c.device); const real = e?.location && e.location.floor === ap.floor ? Math.round(Math.hypot(e.location.x - ap.x, e.location.y - ap.y)) : null; const dd = Math.max(60, Math.round(real ? real * (0.85 + random() * 0.3) : 180 + random() * 220)); return { mac: c.mac, device: c.device, ap: c.ap, dCm: dd, dMinCm: Math.round(dd * 0.75), dMaxCm: Math.round(dd * 1.3), realCm: real }; };
-export const rings = clients.filter((c) => c.rssi !== null).map(ring); // sin señal no hay distancia
+export const rings = clients.filter((c) => c.rssi !== null).map(ring); // no signal, no distance
 export const map = { aps: aps.map((a, i) => ({ ap: a, location: byName[a].location, p0: -40 + i, n: 3, source: ['own', 'own', 'home', 'typical'][i] })), rings };
 export const revisions = [
   { id: uid(301), when: ago(20), who: 'admin', object: 'device', objectId: uid(16), summary: 'Cambió la IP esperada', before: { expectedIp: '192.0.2.26' }, after: { expectedIp: '192.0.2.40' }, undone: false },
   { id: uid(302), when: ago(4000), who: 'admin', object: 'device', objectId: uid(16), summary: 'Cambió el nombre', before: { name: 'Cámara nueva' }, after: { name: 'Cámara Azotea' }, undone: false },
 ];
 
-// Ola 2: auditoría y línea de tiempo, sintéticas.
+// Wave 2: audit and timeline, synthetic.
 const finding = (id, severity, what, why, x = {}) => ({ id, rule: id.split('.')[0], severity, what, why, object: x.port ?? x.block ?? 'todo el equipo', port: null, block: null, lines: [], missing: false, command: [], review: null, template: null, silenced: null, texts: { what: { key: `audit.${id.split('.')[0].toLowerCase()}.title`, data: {} }, why: { key: `audit.${id.split('.')[0].toLowerCase()}.porque`, data: {} } }, ...x });
 export const audit = () => [{
   device: 'switch', name: 'Switch 3560-CX', backup: '20261129-120003', taken: ago(60 * 24 * 4), rating: 71, reason: null, reviewed: 22, total: 24, pass: 17, texts: { name: { key: 'backup.device.switch', data: {} } },
@@ -204,7 +204,7 @@ export const audit = () => [{
   ],
   unknown: [{ rule: 'S15', what: 'Puerto que negocia si es troncal', reason: 'IOS no escribe el valor de fábrica: no se sabe cuál es en este', texts: { what: { key: 'audit.s15.title', data: {} }, reason: { key: 'audit.reason.factory', data: {} } } }, { rule: 'S24', what: 'Lo que corre no es lo que está guardado', reason: 'Hace falta también la configuración de arranque', texts: { what: { key: 'audit.s24.title', data: {} }, reason: { key: 'audit.reason.two_backups', data: {} } } }],
 }];
-const change = (id, min, type, what, x = {}) => ({ id, when: ago(min), until: null, device: 'switch', lane: 'configuration', type, what, who: null, since: null, port: null, origins: [], candidates: [], unchanged: false, blocks: [], cuts: false, backupA: null, backupB: null, unknown: [], linked: [], ...x, ...(x.origins?.length && x.origins.every((or) => or.type === 'syslog') ? { unchecked: true } : {}) }); // 1.16: solo el syslog lo dice
+const change = (id, min, type, what, x = {}) => ({ id, when: ago(min), until: null, device: 'switch', lane: 'configuration', type, what, who: null, since: null, port: null, origins: [], candidates: [], unchanged: false, blocks: [], cuts: false, backupA: null, backupB: null, unknown: [], linked: [], ...x, ...(x.origins?.length && x.origins.every((or) => or.type === 'syslog') ? { unchecked: true } : {}) }); // 1.16: only syslog says so
 export const line = () => [
   change('view-1', 30, 'version', 'Se vio otra versión en Switch: 15.2(7)E6 → 15.2(7)E7', { lane: 'others', device: 'switch', deviceId: uid(2), until: ago(20), origins: [{ type: 'version', ref: uid(950), when: ago(20) }], unknown: [{ field: 'who', reason: 'Se leyó del equipo, y él no dice quién lo cambió', texts: { reason: { key: 'timeline.reason.version', data: {} } } }] }),
   change('b-1', 35, 'action', 'Bloqueó en el Wi-Fi: Tableta ejemplo', { device: 'ewc', who: 'admin', origins: [{ type: 'action', ref: uid(960), when: ago(35) }], texts: { what: { key: 'timeline.block.block', data: { name: 'Tableta ejemplo' } } } }),
@@ -218,13 +218,13 @@ export const line = () => [
   ...Array.from({ length: 140 }, (_, k) => change(`v-${k}`, 60 * 24 * (14 + k), 'session', 'Alguien tocó la configuración', { device: k % 3 ? 'switch' : 'ewc', origins: [{ type: 'syslog', ref: 'SYS-5-CONFIG_I', when: ago(60 * 24 * (14 + k)) }], unknown: [{ field: 'who', reason: 'El mensaje del switch no lo dice', texts: { reason: { key: 'timeline.reason.not_stated', data: {} } } }], texts: { what: { key: 'timeline.session_by_someone', data: {} } } })),
 ];
 
-// Olas 4a y 5, sintéticas.
+// Waves 4a and 5, synthetic.
 const prog = (n, x) => ({ id: uid(n), value: null, timezone: 'UTC', who: 'admin', created: ago(60 * 24 * 14), active: true, next: null, cancelled: null, last: null, whyNot: null, ...x });
 export const scheduledChanges = () => [
   prog(921, { action: 'poe_off', port: 'Gi0/9', when: { type: 'weekly', hour: '23:30', days: ['monday', 'tuesday'] }, next: ago(-60 * 30), last: { due: ago(60 * 24 * 5), when: null, result: 'not_done', action: null, reason: 'A esa hora Tonatiuh no estaba corriendo', texts: { reason: { key: 'scheduled_change.skipped.off', data: {} } } } }),
   prog(922, { action: 'bounce', port: 'Gi0/6', when: { type: 'once', date: ago(-60 * 24 * 3).slice(0, 10), hour: '04:00' }, next: ago(-60 * 24 * 3), whyNot: 'Gi0/6 tiene un plan sin cerrar', texts: { whyNot: { key: 'scheduled_change.skipped.plan', data: { port: 'Gi0/6' } } } }),
   prog(923, { action: 'on', port: 'Gi0/16', when: { type: 'once', date: ago(60 * 24 * 2).slice(0, 10), hour: '08:00' }, active: false, last: { due: ago(60 * 24 * 2), when: ago(60 * 24 * 2), result: 'done', action: uid(811), reason: 'Se hizo', texts: { reason: { key: 'scheduled_change.done', data: {} } } } }),
-  // 1.16: vino de una importación con aviso; espera que el dueño la confirme con PIN
+  // 1.16: came from an import with a warning; waits for the owner to confirm it with a PIN
   prog(925, { action: 'poe_restart', port: 'Gi0/9', when: { type: 'weekly', hour: '05:00', days: ['wednesday'] }, active: false, toConfirm: true, warning: 'Deja sin red a AP Norte y a sus clientes.', next: null }),
   prog(924, { action: 'off', port: 'Gi0/13', when: { type: 'weekly', hour: '01:00', days: ['sunday'] }, active: false, cancelled: { who: 'admin', when: ago(300) } }),
 ];
@@ -249,7 +249,7 @@ export const trends = () => ({ computed: ago(20), data: [
   tend('senal.00-00-5e-00-53-18', { object: 'client', mac: '00:00:5e:00:53:18', device: uid(24), name: 'iPad', what: 'signal', unit: 'dBm', verdict: 'stable', before: measure(28, 7, -58, 900, 21), now: measure(7, 0, -57, 300, 7), reason: 'Sigue parecido: -58 y -57 dBm' }),
 ], noHistory: [{ object: 'port', port: 'Gi0/9', mac: null, device: null, name: 'AP Norte', what: 'cable', days: 1, missing: 1, reason: 'Hay 1 prueba de cable; hacen falta dos', texts: { reason: { key: 'trend.no_tests', data: { n: 1 } } } }] });
 
-// 4b y ficha, sintéticos.
+// 4b and the device sheet, synthetic.
 export const blocked = () => [
   { mac: mac(94), name: 'Tableta ejemplo', device: null, privateMac: true, type: 'manual', brand: 'Tonatiuh-0197a000', who: 'admin', since: ago(35), reason: 'Se perdió', can: true, whyNot: null },
   { mac: mac(92), name: null, device: null, privateMac: false, type: 'manual', brand: 'puesta en consola', who: null, since: null, reason: null, can: true, whyNot: null },

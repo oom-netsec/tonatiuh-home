@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Un día de presencia: cuándo estuvo en casa y en qué piso.
+  // A day of presence: when it was home and on which floor.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import { api, request } from '#lib/api/client';
@@ -27,5 +27,5 @@
 
 <style>
   .head h2 { margin: 0; } ul { margin-top: 0.6rem; }
-  li { display: flex; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--filo); font-size: 0.9rem; }
+  li { display: flex; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--edge); font-size: 0.9rem; }
 </style>

@@ -6,7 +6,7 @@
   import Load from '#lib/components/Load.svelte';
   import Chart from '#lib/components/Chart.svelte';
   let { port, name }: { port: string; name: string } = $props();
-  const r = untrack(() => { const key = `sw.${port}.discards`; return use(`metrica:${key}:24`, () => request(api.GET('/operations/metrics/{key}', { params: { path: { key }, query: { hours: 24 } } }))); });
+  const r = untrack(() => { const key = `sw.${port}.discards`; return use(`metric:${key}:24`, () => request(api.GET('/operations/metrics/{key}', { params: { path: { key }, query: { hours: 24 } } }))); });
 </script>
 
 <p class="dim">{tr('network.hourlyDropsPacketsSwitch', { name, port })}</p>

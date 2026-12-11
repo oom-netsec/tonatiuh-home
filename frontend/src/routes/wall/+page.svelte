@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Pantalla de pared: sin botones, siempre en Base. La llave llega en el fragmento (#llave=…), que nunca viaja al servidor en la dirección.
+  // Wall screen: no buttons, always in Base. The key arrives in the fragment (#key=…), which never travels to the server in the address.
   import { tr } from '#lib/language/language.svelte';
   import { onMount, untrack } from 'svelte';
   import { updated } from '$app/state';
@@ -7,10 +7,10 @@
   import { session } from '#lib/state/session.svelte';
   import Wall from '#lib/home/Wall.svelte';
   import { language } from '#lib/language/language.svelte';
-  // El panel trae los textos de todas las secciones: solo se baja si es una pared, y con ellos.
+  // The panel brings the texts of every section: it's only downloaded if this is a wall, and with them.
   const withPanel = () => language.fetch('rest').then(() => import('#lib/panels/WallPanel.svelte'));
   let written = $state(''), error = $state(''), keyAsks = $state(false);
-  // La llave vive solo en memoria, para volver a entrar sin nadie enfrente. No se guarda: recargada, la pantalla depende de su galleta.
+  // The key lives only in memory, to sign back in with nobody in front. It isn't stored: after a reload, the screen depends on its cookie.
   let inMemory: string | null = null;
   let failures = 0, t: ReturnType<typeof setTimeout> | undefined;
   const theme = $derived(session.data?.preferences.theme ?? 'gold');
@@ -18,11 +18,11 @@
   async function login(k: string) {
     inMemory = k; // audit F4: a network error keeps the key for the next try; only a real 401 forgets it
     try { await session.wallLogin(k); error = ''; keyAsks = false; failures = 0; } catch (f) {
-      if (f instanceof Failure && f.state === 401) inMemory = null; // revocada o mal escrita: no se martilla
+      if (f instanceof Failure && f.state === 401) inMemory = null; // revoked or mistyped: don't hammer
       error = f instanceof Failure ? f.message : tr('home.somethingWentWrong');
     }
   }
-  /** Sin sesión: se prueba sola, cada vez más espaciado y sin pasar de un minuto. */
+  /** No session: it retries on its own, further apart each time and never more than a minute. */
   async function test() {
     t = undefined;
     if (session.state === 'inside') return;
@@ -47,7 +47,7 @@
 {#if session.state === 'inside'}{#if session.role !== 'wall'}<Wall />{:else}{#await withPanel()}<Wall />{:then m}<m.default />{:catch}<Wall />{/await}{/if}
 {:else if session.state !== 'checking'}
   <main>
-    <img src="/marca/sol-{theme}.svg" alt="" width="140" height="140" />
+    <img src="/brand/sol-{theme}.svg" alt="" width="140" height="140" />
     {#if session.state === 'no_network'}<h1>{session.reason || tr('home.tonatiuhIsntResponding')}</h1><p class="dim">{tr('home.retriesOwnHomeNetwork')}</p>
     {:else if keyAsks}
       <h1>{tr('home.wallDisplay')}</h1>

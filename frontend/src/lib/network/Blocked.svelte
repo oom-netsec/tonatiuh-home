@@ -3,7 +3,7 @@
   import { api as api_, request as request_, type E as E_ } from '#lib/api/client';
   import { progress as progress_ } from '#lib/state/progress.svelte';
   import { ui as ui_ } from '#lib/state/ui.svelte';
-  /** Desbloquear lo puesto a mano: confirmación con nombre y MAC, y PIN. */
+  /** Unblock what was set by hand: confirmation with name and MAC, and PIN. */
   export const unblock = (b: E_['WifiBlock'], onFail: () => void) => (ui_.pin = {
     title: di_('network.unblockA', { name: b.name ?? b.mac }), text: `${di_('network.willAbleJoinWi', { mac: b.mac })}${b.who ? '' : ` ${di_('network.tonatiuhDidNotSet')}`}`, button: di_('network.unblock'),
     run: async (pin) => { try { progress_.arrives(await request_(api_.POST('/network/wifi/blocks', { params: { header: { 'X-Pin': pin } }, body: { action: 'unblock', mac: b.mac, name: b.name, confirmed: true } }))); } catch (f) { onFail(); throw f; } },
@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  // A quién no deja entrar el controlador, leído de él. Nulo es «no se sabe», nunca «ninguno».
+  // Who the controller keeps out, read from it. Null is «unknown», never «none».
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import type { E } from '#lib/api/client';
@@ -23,7 +23,7 @@
   import Icon from '#lib/components/Icon.svelte';
   let { r }: { r: Resource<E['WifiBlocks']> } = $props();
   type B = E['WifiBlock'];
-  // Quien entra a media: el cambio ya viene en la lista.
+  // Whoever joins midway: the change is already in the list.
   $effect(() => { const c = r.data?.inProgress; if (c) untrack(() => progress.arrives(c)); });
   const or = byLanguage((l) => new Intl.ListFormat(l, { type: 'conjunction' }));
   const MISSING: Record<E['WifiBlocks']['missing'][number], () => string> = { address: () => tr('network.missing_address'), user: () => tr('network.missing_user'), key: () => tr('network.missing_key'), fingerprint: () => tr('network.missing_fingerprint'), untouchables: () => tr('network.missing_untouchables') };
@@ -63,6 +63,6 @@
 </section>
 
 <style>
-  section { margin-top: 3.4rem; max-width: 62rem; } .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; padding: 0.9rem 0; border-bottom: 1px solid var(--filo); } .list .grows { min-width: min(100%, 16rem); } .list p { margin: 0.15rem 0 0; } .list b { font-weight: 500; } .mono { color: var(--t2); font-size: 0.88rem; overflow-wrap: anywhere; }
-  .state { display: grid; grid-template-columns: auto 1fr; gap: 0.9rem; padding: 1rem 0 1rem 1rem; margin-bottom: 1rem; border-left: 2px solid var(--filo-fuerte); } .state p { margin: 0; } .height { border-color: var(--caido); } .height > :global(svg) { color: var(--caido); } .notices-b { display: grid; gap: 0.35rem; margin: 1.2rem 0; color: var(--t2); font-size: 0.88rem; } .notices-b li { display: flex; align-items: baseline; gap: 0.6rem; } .notices-b :global(svg) { flex: none; translate: 0 0.15em; }
+  section { margin-top: 3.4rem; max-width: 62rem; } .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; padding: 0.9rem 0; border-bottom: 1px solid var(--edge); } .list .grows { min-width: min(100%, 16rem); } .list p { margin: 0.15rem 0 0; } .list b { font-weight: 500; } .mono { color: var(--t2); font-size: 0.88rem; overflow-wrap: anywhere; }
+  .state { display: grid; grid-template-columns: auto 1fr; gap: 0.9rem; padding: 1rem 0 1rem 1rem; margin-bottom: 1rem; border-left: 2px solid var(--edge-strong); } .state p { margin: 0; } .height { border-color: var(--down); } .height > :global(svg) { color: var(--down); } .notices-b { display: grid; gap: 0.35rem; margin: 1.2rem 0; color: var(--t2); font-size: 0.88rem; } .notices-b li { display: flex; align-items: baseline; gap: 0.6rem; } .notices-b :global(svg) { flex: none; translate: 0 0.15em; }
 </style>

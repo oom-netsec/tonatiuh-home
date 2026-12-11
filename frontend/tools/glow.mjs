@@ -1,11 +1,11 @@
-// Brillos prehechos (PNG con ruido para que el negro no haga bandas). Así el navegador no desenfoca ni filtra nada.
+// Prebuilt glows (PNGs with noise so the black does not band). That way the browser blurs and filters nothing.
 import { deflateSync } from 'node:zlib';
 
 const crc = (() => {
   const t = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
   return (b) => { let c = 0xffffffff; for (const x of b) c = t[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 })();
-let seed = 7; // ruido repetible: la misma compilación da el mismo archivo
+let seed = 7; // repeatable noise: the same build gives the same file
 const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
 function chunk(type, data) {
@@ -14,12 +14,12 @@ function chunk(type, data) {
   return Buffer.concat([l, t, c]);
 }
 
-/** alfa(x,y) en 0..1 con x,y en -1..1; color fijo */
-export function png(width, height, [r, g, b], alfa) {
+/** alpha(x,y) in 0..1 with x,y in -1..1; fixed colour */
+export function png(width, height, [r, g, b], alpha) {
   const f = Buffer.alloc((width * 4 + 1) * height);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const or = y * (width * 4 + 1) + 1 + x * 4;
-    const a = alfa((x / (width - 1)) * 2 - 1, (y / (height - 1)) * 2 - 1) * 255;
+    const a = alpha((x / (width - 1)) * 2 - 1, (y / (height - 1)) * 2 - 1) * 255;
     f[or] = r; f[or + 1] = g; f[or + 2] = b;
     f[or + 3] = Math.max(0, Math.min(255, Math.floor(a + random())));
   }

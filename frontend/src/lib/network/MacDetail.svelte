@@ -1,6 +1,6 @@
 <script lang="ts">
   import { canBlock } from './wifiClientDetail';
-  // Un cliente o una MAC sin alta: dónde está, su señal de 24 h, lo que ha hecho y su historia.
+  // A client or an unregistered MAC: where it is, its 24 h signal, what it has done and its history.
   import { tr } from '#lib/language/language.svelte';
   import { untrack } from 'svelte';
   import Letters from '#lib/motion/Letters.svelte';
@@ -21,7 +21,7 @@
   const eq = useDevices();
   let blocks = $state(false);
   const rCli = use('clients', () => request(api.GET('/network/wifi/clients')), 'wifi');
-  // sin señal guardada (va por cable, o nunca estuvo en el Wi-Fi) no hay gráfica: no es un error
+  // with no saved signal (wired, or never on the Wi-Fi) there is no chart: not an error
   const rSignal = use<E['Series'] | { points: [] }>(`rssi:${mac}`, async () => { try { return await request(api.GET('/operations/metrics/{key}', { params: { path: { key: `wifi.${mac}.rssi` }, query: { hours: 24 } } })); } catch (f) { if (f instanceof Failure && f.state === 404) return { points: [] }; throw f; } }, 'wifi');
   const rExp = use(`expediente-mac:${mac}`, () => request(api.GET('/network/record/{mac}', { params: { path: { mac }, query: { days: 7 } } })), 'wifi');
   const e = $derived(eq.data?.find((x) => x.interfaces.some((i) => i.mac === mac)));
@@ -61,6 +61,6 @@
 <style>
   header { padding: clamp(1.2rem, 3vh, 2.4rem) 0 2rem; } .round { display: inline-block; margin-bottom: 1.2rem; } header p { margin: 0.4rem 0 1.6rem; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 2.6rem clamp(2rem, 5vw, 5.5rem); } h2 { margin: 0 0 0.6rem; } .data { margin: 0 0 2.4rem; }
-  .data div { display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--filo); } dt { color: var(--t2); font-size: 0.88rem; } dd { margin: 0; } .head { margin-top: 0.6rem; } .footer { font-size: 0.82rem; margin-bottom: 2.6rem; }
+  .data div { display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--edge); } dt { color: var(--t2); font-size: 0.88rem; } dd { margin: 0; } .head { margin-top: 0.6rem; } .footer { font-size: 0.82rem; margin-bottom: 2.6rem; }
   @media (max-width: 980px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -1,5 +1,5 @@
-// Graba la coreografía: entrar, cambiar de sección y abrir un detalle. node herramientas/video.mjs <carpeta> [tema] [nivel] [ancho] [alto]
-// Playwright graba con su ffmpeg; si no está, sirve el del sistema: PLAYWRIGHT_BROWSERS_PATH=<carpeta con ffmpeg-1013/ffmpeg-linux>.
+// Records the choreography: entering, switching sections and opening a detail. node tools/video.mjs <folder> [theme] [level] [width] [height]
+// Playwright records with its own ffmpeg; if it is missing, the system one works: PLAYWRIGHT_BROWSERS_PATH=<folder with ffmpeg-1013/ffmpeg-linux>.
 import { chromium } from '@playwright/test';
 import { create } from '../simulator/server.mjs';
 import { serve } from './serve.mjs';

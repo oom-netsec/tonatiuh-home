@@ -1,23 +1,23 @@
-// La coreografía de entrada, para todas las páginas. Nadie anima a mano: al navegar se abre una ventana corta en la que lo que aparece
-// en la página llega en cascada (piezas), lo que mide crece (data-crece), las gráficas se trazan (data-traza) y las cifras ruedan.
-// Cerrada la ventana no queda nada escuchando: un dato vivo no reanima la página. Base: solo transform, opacity y clip-path;
-// el desenfoque es de Plus y 3D. Sin dibujar por su cuenta: todo es WAAPI, y al terminar no queda ni una animación.
+// The entry choreography, for every page. Nobody animates by hand: on navigation a short window opens in which whatever appears
+// on the page cascades in (pieces), what measures grows (data-grows), charts are traced (data-traces) and numbers roll.
+// Once the window closes nothing keeps listening: live data doesn't reanimate the page. Base: only transform, opacity and clip-path;
+// blur is for Plus and 3D. No drawing of its own: it is all WAAPI, and when done not a single animation remains.
 import { level } from '#lib/state/level.svelte';
 import { LEAVE_MS, STEP, WEIGHT, PIECE, CURTAIN, STROKE, LAST, ALREADY_SEEN } from './timings';
 
-const INTEGER = '.svelte-flow, .scene'; // el editor y la casa tienen lo suyo: solo aparecen
+const INTEGER = '.svelte-flow, .scene'; // the editor and the house have their own: they only appear
 const FOREIGN = '.svelte-flow *, .scene *, .number, .viewer-only, dialog, video, svg *, [data-still]';
 const MAX = 36, FIGURES_MAX = 60, LIMIT = 4000;
-const BASE = { pieces: 12, figures: 14 }; // medido: con más capas, un aparato sin GPU baja de 48 a 28 fps al cambiar de página
+const BASE = { pieces: 12, figures: 14 }; // measured: with more layers, a device without a GPU drops from 48 to 28 fps on page change
 
-/** Parte un bloque en lo que se ve llegar: baja mientras sea grande y tenga hijos; una lista o tabla, por renglones. */
+/** Splits a block into what is seen arriving: descends while it is large and has children; a list or table, by rows. */
 export function pieces(root: Element, height: number, until = MAX, thick = false, cut = 0.28): HTMLElement[] {
   const r: HTMLElement[] = [];
   const view = (e: Element) => {
     if (r.length >= until || !(e instanceof HTMLElement) || e.matches(FOREIGN)) return;
     const b = e.getBoundingClientRect();
     if (!b.width || b.top > height || b.bottom < 0) {
-      // con display: contents la caja es cero y los hijos sí se ven
+      // with display: contents the box is zero and the children do show
       if (!b.width && getComputedStyle(e).display === 'contents') for (const h of e.children) view(h);
       return;
     }
@@ -32,7 +32,7 @@ export function pieces(root: Element, height: number, until = MAX, thick = false
 }
 
 class Choreography {
-  /** La ventana está abierta (o por abrirse): lo lee quien nace dentro de ella, como el título. */
+  /** The window is open (or about to be): read by whatever is born inside it, like the title. */
   isOpen = true;
   cuts = false;
   #views = new Set<string>();
@@ -42,7 +42,7 @@ class Choreography {
   #done = new WeakSet<Element>();
   #start = 0;
 
-  /** Antes de que exista la página nueva. */
+  /** Before the new page exists. */
   prepare(path: string) {
     this.close();
     this.isOpen = !level.noMotion;
@@ -50,7 +50,7 @@ class Choreography {
     this.#views.add(path);
   }
 
-  /** La página ya está: llega lo que hay y, mientras dure la ventana, lo que vaya llegando. */
+  /** The page is there: what exists arrives and, while the window lasts, whatever keeps arriving. */
   open(root: HTMLElement | undefined) {
     if (!root || level.noMotion) { this.close(); return; }
     this.#eye?.disconnect();
@@ -75,7 +75,7 @@ class Choreography {
   #wait() {
     clearTimeout(this.#closes);
     this.#closes = setTimeout(() => {
-      if (performance.now() - this.#start < LIMIT && this.#root?.querySelector('[aria-busy=true]')) this.#wait(); // falta algo por llegar
+      if (performance.now() - this.#start < LIMIT && this.#root?.querySelector('[aria-busy=true]')) this.#wait(); // something is still to arrive
       else this.close();
     }, 800);
   }
@@ -84,25 +84,25 @@ class Choreography {
 
   #arrive(fresh: Element[]) {
     if (!fresh.length) return;
-    const k = this.cuts ? ALREADY_SEEN : 1, height = innerHeight, soft = level.current !== 'base', leave = soft ? LEAVE_MS : 0; // con lo viejo todavía yéndose, lo nuevo espera un instante
+    const k = this.cuts ? ALREADY_SEEN : 1, height = innerHeight, soft = level.current !== 'base', leave = soft ? LEAVE_MS : 0; // with the old still leaving, the new waits a moment
     const l: HTMLElement[] = [], max = soft ? MAX : BASE.pieces, figures = soft ? FIGURES_MAX : BASE.figures;
     const arrive = fresh.filter((n) => !n.closest(FOREIGN) && !this.#already(n));
-    for (const cut of soft ? [0.28] : [0.5, 0.28, 0.14]) { // Base: bloques grandes; si salen pocos, más finos
+    for (const cut of soft ? [0.28] : [0.5, 0.28, 0.14]) { // Base: large blocks; if too few come out, finer ones
       l.length = 0;
       for (const n of arrive) if (l.length < max) l.push(...pieces(n, height, max - l.length, !soft, cut));
       if (l.length >= 6) break;
     }
     const away = new Map(l.map((e) => [e, e.getBoundingClientRect()] as const));
-    l.sort((a, b) => away.get(a)!.top + away.get(a)!.left * 0.35 - away.get(b)!.top - away.get(b)!.left * 0.35); // en diagonal, como se lee
+    l.sort((a, b) => away.get(a)!.top + away.get(a)!.left * 0.35 - away.get(b)!.top - away.get(b)!.left * 0.35); // diagonally, the way people read
     const arrives = (i: number) => (leave + Math.min(i * STEP, LAST - leave)) * k;
     l.forEach((e, i) => {
       this.#done.add(e);
       const own = e.matches(INTEGER) || getComputedStyle(e).transform !== 'none', blur = soft && i < 18 && !e.matches(INTEGER);
       e.animate([{ opacity: 0, ...(own ? {} : { transform: 'translateY(16px)' }), ...(blur ? { filter: 'blur(7px)' } : {}) }, { opacity: 1, ...(own ? {} : { transform: 'none' }), ...(blur ? { filter: 'blur(0)' } : {}) }], { duration: PIECE * k, delay: arrives(i), easing: WEIGHT, fill: 'backwards' });
     });
-    // lo que mide, se traza o rueda: con su lectura de verdad, desde cero hasta ella
+    // what measures, traces or rolls: with its real reading, from zero up to it
     const inside = (sel: string) => fresh.flatMap((n) => [...(n.matches(sel) ? [n] : []), ...n.querySelectorAll(sel)]).filter((e): e is HTMLElement => e instanceof HTMLElement || e instanceof SVGElement).filter((e) => { if (this.#done.has(e)) return false; const b = e.getBoundingClientRect(); return b.top < height && b.bottom >= 0; });
-    // offset 0: un solo cuadro sin él sería el final, no el principio
+    // offset 0: a single keyframe without it would be the end, not the start
     const t = { duration: (STROKE - 60) * k, easing: WEIGHT, fill: 'backwards' as const };
     inside('[data-grows]').slice(0, figures * 2).forEach((e, i) => { this.#done.add(e); e.animate([{ transform: { x: 'scaleX(0)', y: 'scaleY(0)', halo: 'scale(0.55)', turns: 'rotate(-150deg)' }[e.dataset.grows!] ?? 'none', offset: 0 }], { ...t, delay: Math.min(i * 14, 110) * k }); });
     inside('[data-traces]').slice(0, soft ? 8 : 2).forEach((e) => { this.#done.add(e); e.animate([{ transform: 'translateX(-101%)', offset: 0 }], t); e.firstElementChild?.animate([{ transform: 'translateX(101%)', offset: 0 }], t); });
@@ -113,10 +113,10 @@ class Choreography {
 
 export const choreography = new Choreography();
 
-/** Lo que dure, y un poco: una animación que nunca avisa no deja nada a medias. */
+/** Its duration, plus a little: an animation that never reports leaves nothing half done. */
 const until = (a: Animation, ms: number) => Promise.race([a.finished.catch(() => {}), new Promise((r) => setTimeout(r, ms + 150))]);
 
-/** La pantalla se abre en círculo desde donde está el sol, que está a media pantalla y no a media página. En Base el recorte repintaría la pantalla entera en cada cuadro: ahí el sol se desvanece. */
+/** The screen opens in a circle from where the sun is, mid-screen rather than mid-page. On Base the clip would repaint the whole screen every frame: there the sun fades instead. */
 export function curtain(shell: HTMLElement): Promise<unknown> {
   if (level.noMotion) return Promise.resolve();
   level.animating(CURTAIN);
@@ -127,11 +127,11 @@ export function curtain(shell: HTMLElement): Promise<unknown> {
   return until(shell.animate([{ clipPath: `circle(0px at ${en})` }, { clipPath: `circle(${r.toFixed(1)}px at ${en})` }], { duration: CURTAIN, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' }), CURTAIN);
 }
 
-/** Un dato real cambió: la pieza lo acusa una vez. */
+/** Real data changed: the piece acknowledges it once. */
 export function pulse(el: Element | null | undefined) {
   if (!el || level.noMotion || document.hidden) return;
   el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.9)', opacity: 0.55, offset: 0.3 }, { transform: 'scale(1)', opacity: 1 }], { duration: 700, easing: WEIGHT });
 }
 
-/** Entre una página y otra, una mancha de luz cruza el fondo una vez (Plus y 3D). */
+/** Between pages, a patch of light crosses the background once (Plus and 3D). */
 export const flash = (el: HTMLElement | undefined) => void el?.animate([{ opacity: 0, transform: 'translate(-12%, -6%) scale(0.9)' }, { opacity: 0.55, offset: 0.35 }, { opacity: 0, transform: 'translate(8%, 4%) scale(1.1)' }], { duration: 640, easing: 'ease-out' });

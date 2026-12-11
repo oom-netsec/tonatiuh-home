@@ -4,5 +4,5 @@ build/
 test-results/
 playwright-report/
 src/lib/generated/
-static/marca/
+static/brand/
 static/glow/

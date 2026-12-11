@@ -11,7 +11,7 @@
   import State from '#lib/components/State.svelte';
   import Title from '#lib/components/Title.svelte';
   import { session } from '#lib/state/session.svelte';
-  // 0.2: los aparatos configurados desde la interfaz, para cambiarlos (solo admin).
+  // 0.2: the devices configured from the interface, to change them (admin only).
   const rB = session.can('setConnectorBlock') ? use('connector-blocks', () => request(api.GET('/connectors/blocks')), 'connectors') : null;
   const reload = (b: E['ConnectorBlock']) => (b.reload.state === 'up_to_date' ? tr('settings.upDate') : b.reload.state === 'pending' ? tr('settings.applyingChange') : tr('settings.couldntApply', { error: b.reload.error ?? '' }));
   const r = use('sources', () => request(api.GET('/settings/sources')), 'sources');
@@ -36,5 +36,5 @@
 
 <style>
   .devices { margin-top: 3rem; } .head { justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-  .devices li { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; align-items: baseline; padding: 0.8rem 0; border-bottom: 1px solid var(--filo); } .devices li .link { margin-left: auto; }
+  .devices li { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; align-items: baseline; padding: 0.8rem 0; border-bottom: 1px solid var(--edge); } .devices li .link { margin-left: auto; }
 </style>

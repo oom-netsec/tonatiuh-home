@@ -20,7 +20,7 @@
   const SEV = [tr('operations.emergency'), tr('operations.alert'), tr('operations.critical'), tr('operations.error'), tr('operations.warning'), tr('operations.notice'), tr('operations.informational'), tr('operations.debug')];
   let senders = $state<string[]>(untrack(() => (sender ? [sender] : [])));
   $effect(() => { const s = [...new Set([...senders, ...log.data.map((x) => x.sender)])]; if (s.length !== senders.length) senders = s.sort(); });
-  const order = new Order<E['Syslog']>('syslog', { when: (x) => Date.parse(x.when), sender: (x) => x.sender, severity: (x) => x.severity, message: (x) => x.text }); // 1.20: ordena lo cargado
+  const order = new Order<E['Syslog']>('syslog', { when: (x) => Date.parse(x.when), sender: (x) => x.sender, severity: (x) => x.severity, message: (x) => x.text }); // 1.20: sorts what's loaded
 </script>
 
 <Title title={tr('operations.changes')} note={tr('operations.whoTouchedDevicesConfiguration')} />

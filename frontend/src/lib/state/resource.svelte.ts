@@ -1,4 +1,4 @@
-// Lecturas de la API con caché: al volver a una vista se pinta lo último y se refresca atrás. Sin sondeo: se refresca por eventos.
+// Cached API reads: on returning to a view the latest is painted and refreshed behind. No polling: events refresh it.
 import { Failure } from '#lib/api/client';
 
 export class Resource<T> {
@@ -15,8 +15,8 @@ export class Resource<T> {
     this.loading = true;
     try {
       const d = await this.read();
-      if (mine !== this.#turn) return; // ya hay una lectura más nueva
-      if (this.data === null || JSON.stringify(d) !== JSON.stringify(this.data)) this.data = d; // lo mismo no se vuelve a pintar
+      if (mine !== this.#turn) return; // a newer read is already there
+      if (this.data === null || JSON.stringify(d) !== JSON.stringify(this.data)) this.data = d; // the same data is not repainted
       this.error = null;
     } catch (f) {
       if (mine !== this.#turn) return;
@@ -32,11 +32,11 @@ let pending: ReturnType<typeof setTimeout> | undefined;
 let groups = new Set<string>();
 let all = false;
 
-/** Vuelve a pedir lo que se está viendo de ese grupo; lo que no se ve se olvida. `null` = todo. Junta las ráfagas. */
+/** Requests again what is on screen from that group; what isn't is forgotten. `null` = all. Bursts are merged. */
 export function refresh(group: string | null) {
   if (group === null) all = true;
   else groups.add(group);
-  pending ??= setTimeout(() => { // no se pospone: una ráfaga sin pausa dejaría la vista vieja
+  pending ??= setTimeout(() => { // not postponed: a burst with no pause would leave the view stale
     pending = undefined;
     const [g, t] = [groups, all];
     groups = new Set();
@@ -47,7 +47,7 @@ export function refresh(group: string | null) {
 
 export const forget = () => cache.clear();
 
-/** Se llama al crear un componente. `clave` identifica la lectura; `grupo` dice qué evento la refresca. */
+/** Called when a component is created. `key` identifies the read; `group` says which event refreshes it. */
 export function use<T>(key: string, read: () => Promise<T>, group = ''): Resource<T> {
   let r = cache.get(key) as Resource<T> | undefined;
   if (!r) cache.set(key, (r = new Resource(group, read)) as Resource<unknown>);

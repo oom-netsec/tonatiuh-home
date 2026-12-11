@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Cada lectura real de tráfico suelta una ola de luz por los enlaces y se apaga: entre lecturas no se dibuja nada.
+  // Each real traffic reading sends a wave of light along the links and fades: nothing is drawn between readings.
   import { onMount } from 'svelte';
   import { level } from '#lib/state/level.svelte';
   import { live } from '#lib/state/live.svelte';
@@ -22,7 +22,7 @@
       const r = order[i % order.length]!, round = Math.floor(i / order.length);
       const low = (i + round) % 2 === 0 ? r.enters >= r.exits : r.enters < r.exits;
       const bps = low ? r.enters : r.exits;
-      const p = low ? [...r.path].reverse() : r.path; // entra = hacia el equipo
+      const p = low ? [...r.path].reverse() : r.path; // in = toward the device
       const lasts = Math.min(3400, Math.max(900, length(p, an, al) * (9 - Math.min(6, Math.log10(Math.max(1e3, bps)) - 3))));
       const wait = (i % order.length) * 55 + round * 620;
       el.animate(frames(p, an, al), { duration: lasts, delay: wait, easing: 'linear', fill: 'backwards' });
@@ -44,5 +44,5 @@
 
 <style>
   .particles { position: absolute; inset: 0; pointer-events: none; contain: strict; }
-  i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: var(--chispa) center / contain no-repeat; opacity: 0; }
+  i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: var(--spark) center / contain no-repeat; opacity: 0; }
 </style>

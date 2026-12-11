@@ -1,7 +1,7 @@
 import { tr } from '#lib/language/language.svelte';
 export interface View { path: string; name: string; icon?: string; operations?: string }
 export interface Section { path: string; name: string; icon: string; views: View[] }
-/** `operacion`: si el rol no puede leerla, la vista no se muestra. */
+/** `operations`: if the role cannot read it, the view is not shown. */
 export const SECTIONS: Section[] = [
   { path: '/', get name() { return tr('common.home'); }, icon: 'home', views: [] },
   { path: '/network', get name() { return tr('common.network2'); }, icon: 'network', views: [

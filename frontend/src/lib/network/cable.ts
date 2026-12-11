@@ -1,4 +1,4 @@
-// La prueba de cable: una línea por par, y si está bien lo dice el estado del contrato, no el texto (en inglés «broken» contiene «ok»).
+// The cable test: one line per pair, and whether it is fine comes from the contract state, not the text (in English «broken» contains «ok»).
 import { pairText } from '#lib/language/serverTexts';
 type Texts = Record<string, { key: string; data?: Record<string, unknown> } | undefined> | undefined;
 

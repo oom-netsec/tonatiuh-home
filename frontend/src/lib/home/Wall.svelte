@@ -24,10 +24,10 @@
   const bad = $derived((rEq.data ?? []).filter((e) => e.stage === 'in_use' && ['down', 'warning'].includes(stateOf(e))));
   const phrase = $derived(net?.online === false ? tr('home.noInternet') : !r ? tr('home.readingHouse') : r.problems ? tr('home.devicesNeedAttention', { n: r.problems }) : r.state === 'ok' ? tr('home.allClear') : tr('home.fewThingsCheck'));
   const low = $derived(rate(net?.downloadUsageBps));
-  // El reloj cambia una vez por minuto, justo al minuto: entre uno y otro no se dibuja.
+  // The clock changes once a minute, right on the minute: nothing is drawn in between.
   let now = $state(new Date());
   $effect(() => { let t: ReturnType<typeof setTimeout>; const step = () => { now = new Date(); t = setTimeout(step, 60_000 - (Date.now() % 60_000) + 20); }; step(); return () => clearTimeout(t); });
-  // Un dato viejo en la pared es un dato falso: «hoy» solo si es de hoy; el switch, con cada lectura y solo si contestó.
+  // Stale data on the wall is false data: «today» only if it is from today; the switch, with each reading and only if it answered.
   const date = $derived(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`);
   const today = $derived(rT.error ? undefined : rT.data?.days.find((d) => d.period === date)), sw = $derived(rS.error || rS.data?.error ? null : rS.data);
   $effect(() => { void date; refresh('provider'); });
@@ -57,7 +57,7 @@
     <div><h2>{tr('home.home')}</h2><ul>{#each r?.presence ?? [] as p (p.device)}<li><Icon n={p.atHome ? 'home' : 'logout'} /><span class="grows">{p.name}</span><span class="dim">{p.atHome ? (floor(p.floor) ?? p.where) : tr('home.away')}</span></li>{/each}</ul></div>
     {#if rAps.data}<div><h2>{tr('home.wiFi2')}</h2><ul class="aps">{#each rAps.data as a, ai (ai)}<li><span class="grows">{a.name}</span><NumberText v={a.clients} /></li>{/each}</ul></div>{/if}
     {#if b?.online && b.progress != null && b.remainingS}<div><h2>{tr('home.printing')}</h2><p class="print"><span class="grows">{b.task}</span><NumberText v={b.progress} u="%" /></p><i class="line"><b data-grows="x" style:transform="scaleX({b.progress / 100})"></b></i><p class="dim">{tr('home.missing', { remainingS: duration(b.remainingS / 60) })}</p></div>{/if}
-    <p class="dim footer">{#if rC.data}{tr('home.camerasLive', { count: num(rC.data.filter((c) => c.state === 'ok' && (live.states.get(c.device) ?? 'ok') === 'ok').length /* el estado es por canal; el de vivo, del equipo entero (un DVR): vale el peor */), count2: num(rC.data.length) })}{/if}{r?.lastOutage ? tr('home.lastIncident', { title: r.lastOutage.title.toLowerCase(), start: moment(r.lastOutage.start) }) : r ? tr('home.noOutages') : ''}{#if !live.connected}<span class="warning-t"> {tr('home.noLiveData')}</span>{/if}</p>
+    <p class="dim footer">{#if rC.data}{tr('home.camerasLive', { count: num(rC.data.filter((c) => c.state === 'ok' && (live.states.get(c.device) ?? 'ok') === 'ok').length /* the state is per channel; the live one, for the whole device (a DVR): the worse one wins */), count2: num(rC.data.length) })}{/if}{r?.lastOutage ? tr('home.lastIncident', { title: r.lastOutage.title.toLowerCase(), start: moment(r.lastOutage.start) }) : r ? tr('home.noOutages') : ''}{#if !live.connected}<span class="warning-t"> {tr('home.noLiveData')}</span>{/if}</p>
   </section>
 </main>
 
@@ -67,10 +67,10 @@
   .scene { position: absolute; inset: 3vh 27vw 3vh 20vw; pointer-events: none; }
   .left, .side { position: relative; z-index: 1; }
   .left { grid-column: 1; align-self: stretch; display: flex; flex-direction: column; } .day { margin: 0; color: var(--t2); } .day::first-letter { text-transform: uppercase; }
-  .hour { display: flex; margin: 0; font: 200 clamp(4.6rem, 8.4vw, 13rem)/1 var(--titulos); letter-spacing: -0.03em; } .hour > span:not(.min) { color: var(--hondo); margin: 0 0.04em; } .min { display: flex; }
+  .hour { display: flex; margin: 0; font: 200 clamp(4.6rem, 8.4vw, 13rem)/1 var(--headings); letter-spacing: -0.03em; } .hour > span:not(.min) { color: var(--deep); margin: 0 0.04em; } .min { display: flex; }
   .hour :global(.figures), .hour :global(.gap) { line-height: 1.2; }
   h1 { margin-top: clamp(1rem, 4vh, 3rem); max-width: 12ch; font-size: clamp(1.8rem, 2.7vw, 4rem); }
   .figures { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 1.2rem 3rem; margin: auto 0 0; } dt { font-size: 0.95rem; color: var(--t2); } dd { display: flex; margin: 0; font-size: 2.1rem; line-height: 1.2; } .largest { grid-column: 1 / -1; } .largest dd { font-size: 4.4rem; font-weight: 300; line-height: 1.1; }
-  .side { grid-column: 3; align-self: end; display: grid; gap: 1.7rem; } h2 { margin-bottom: 0.3rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--filo-fuerte); font-size: 1.15rem; } li { display: flex; align-items: center; gap: 0.8rem; min-height: 2.7rem; border-bottom: 1px solid var(--filo); } li .dim { font-size: 0.92rem; } .aps { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; } .print { display: flex; gap: 1rem; align-items: baseline; margin: 0.5rem 0; font-size: 1.15rem; } .line { display: block; height: 3px; background: var(--filo); overflow: hidden; margin-bottom: 0.5rem; } .line b { display: block; height: 100%; background: var(--metal); transform-origin: left; } .footer { margin: 0; font-size: 0.92rem; } .worst { margin: 0.4rem 0; color: var(--caido); font-size: 0.98rem; } dd small { align-self: end; margin: 0 0 0.35rem 0.6rem; color: var(--t2); font-size: 0.85rem; white-space: nowrap; }
+  .side { grid-column: 3; align-self: end; display: grid; gap: 1.7rem; } h2 { margin-bottom: 0.3rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--edge-strong); font-size: 1.15rem; } li { display: flex; align-items: center; gap: 0.8rem; min-height: 2.7rem; border-bottom: 1px solid var(--edge); } li .dim { font-size: 0.92rem; } .aps { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; } .print { display: flex; gap: 1rem; align-items: baseline; margin: 0.5rem 0; font-size: 1.15rem; } .line { display: block; height: 3px; background: var(--edge); overflow: hidden; margin-bottom: 0.5rem; } .line b { display: block; height: 100%; background: var(--metal); transform-origin: left; } .footer { margin: 0; font-size: 0.92rem; } .worst { margin: 0.4rem 0; color: var(--down); font-size: 0.98rem; } dd small { align-self: end; margin: 0 0 0.35rem 0.6rem; color: var(--t2); font-size: 0.85rem; white-space: nowrap; }
   @media (max-aspect-ratio: 11/10) { .wall { display: block; height: auto; min-height: 100dvh; } .scene { position: relative; inset: auto; height: 100vw; margin: 1.5rem 0; } .left { display: block; } .figures { margin-top: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); } .wall { display: flex; flex-direction: column; } .left { order: 0; } .scene { order: 1; } .side { order: 2; } }
 </style>

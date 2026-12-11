@@ -76,7 +76,7 @@ describe('home', () => {
   it('cada piso queda más arriba que el anterior y todo cae dentro de la caja', () => {
     expect(upload('p1')).toBeLessThan(upload('pb'));
     for (const p of ['pb', 'p1']) for (const [x, y] of [[0, 0], [800, 0], [800, 1000], [0, 1000]] as const) { const [a, c] = fraction(p, x, y, 0); expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(1); expect(c).toBeGreaterThan(0); expect(c).toBeLessThan(1); }
-    expect(readFileSync('src/lib/home/IsoHome.svelte', 'utf8')).toMatch(/style:--razon=\{BOX\.width \/ BOX\.height\}/); // la razón sale de la casa, no de un número fijo
+    expect(readFileSync('src/lib/home/IsoHome.svelte', 'utf8')).toMatch(/style:--ratio=\{BOX\.width \/ BOX\.height\}/); // la razón sale de la casa, no de un número fijo
   });
   it('las partículas solo animan transform y opacity, con tiempos crecientes', () => {
     const k = frames(path({ floor: 'pb', x: 0, y: 0 }, { floor: 'p1', x: 300, y: 900 }, 'cable'), 800, 900);

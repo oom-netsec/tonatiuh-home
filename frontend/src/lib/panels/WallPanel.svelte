@@ -1,5 +1,5 @@
 <script lang="ts">
-  // La pantalla de pared: su panel si le pusieron uno; si no, la de siempre. Sin asas ni botones.
+  // The wall screen: its panel if one was set; otherwise the usual one. No handles or buttons.
   import { untrack } from 'svelte';
   import { api, request } from '#lib/api/client';
   import { Turns } from '#lib/cameras/turns.svelte';

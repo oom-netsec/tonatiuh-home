@@ -55,4 +55,30 @@ cd "$O2" 2>/dev/null && {
   [ "$(git log -1 --format=%cd --date=format:%z topic)" = "+0000" ] && ok "a range rewrites its commits" || fail "the range kept its offset"
 }
 "$R/release/tools/rewrite-history.sh" "$S" "$O" >/dev/null 2>&1 && fail "it wrote over an existing folder" || ok "it refuses an existing output folder"
+
+# scrubbing, from a list that lives outside the repo: a blob replaced with the next commit's version, blocklist terms replaced in a
+# file and in a message (the terms come from the blocklist file, never from the script), a text dropped from a message
+P=$tmp/scrub-src; git init -q -b main "$P"; cd "$P" || exit 1
+echo 'clean' >gen.go; echo 'x' >imp.go; git add .; at '2026-02-01T10:00:00+0000' 'start'
+echo 'chance hit AAAA' >gen.go; printf 'host := "Zorro  Azul"\nzorro_azul\n' >imp.go; git add .; at '2026-02-02T10:00:00+0000' 'import'
+bad=$(git rev-parse HEAD)
+echo 'regenerated' >gen.go; git add .; at '2026-02-03T10:00:00+0000' 'regenerate'
+at '2026-02-04T10:00:00+0000' 'sweep: nothing of ZorroAzul left'; msg=$(git rev-parse HEAD)
+at '2026-02-05T10:00:00+0000' 'test: the zone is the fixed one (UTC-9, Etc/GMT+9)'; zone=$(git rev-parse HEAD)
+printf 'zorro azul\n' >"$tmp/blocklist"
+printf '# made-up\nblob-next %s gen.go\nblob-terms %s imp.go\nmsg-terms %s\nmsg-drop %s UTC-9, Etc/GMT+9\n' "${bad:0:7}" "${bad:0:7}" "${msg:0:7}" "$zone" >"$tmp/scrub"
+O3=$tmp/out3
+"$R/release/tools/rewrite-history.sh" --blocklist "$tmp/blocklist" --scrub "$tmp/scrub" "$P" "$O3" >"$tmp/log3" 2>&1 || { fail "the scrubbing rewrite failed"; tail -5 "$tmp/log3"; }
+cd "$O3" 2>/dev/null && {
+  nb=$(git rev-parse main~3)
+  [ "$(git show "$nb:gen.go")" = regenerated ] && ok "a blob is replaced with the next commit's version" || fail "gen.go: $(git show "$nb:gen.go")"
+  git log -p --all --format=%B | grep -qiE 'zorro[^a-z]*azul' && fail "a blocklist term is left in the new history" || ok "no blocklist term left, in files or messages"
+  [ "$(git show "$nb:imp.go" | wc -l)" = 2 ] && ok "the rest of the file stays" || fail "imp.go: lines changed"
+  git log -1 --format=%s main | grep -qx 'test: the zone is the fixed one' && ok "a text is dropped from a message" || fail "message: $(git log -1 --format=%s main)"
+  git log --format=%s main | grep -qx 'regenerate' && ok "other messages stay" || fail "another message changed"
+  grep -q 'zorro\|Zorro' "$tmp/log3" && fail "the log shows a term" || ok "the log never shows a term"
+}
+cd "$tmp" && printf 'blob-next deadbee gen.go\n' >"$tmp/scrub2"
+"$R/release/tools/rewrite-history.sh" --scrub "$tmp/scrub2" "$P" "$tmp/out4" >/dev/null 2>&1 && fail "a scrub line naming no commit passed" || ok "a scrub line naming no commit stops the rewrite"
+"$R/release/tools/rewrite-history.sh" --check main "$P" "$tmp/out5" >/dev/null 2>&1 && fail "--check ran without a blocklist" || ok "--check needs the blocklist"
 echo "failures: $failures"; [ "$failures" = 0 ]

@@ -34,3 +34,10 @@ since changed to the documentation range in 9f63afb), which the rewrite's scrub 
 The caddy advisories wait on the owner's decision; nothing else is red. secrets.sh comes after release.sh, so all.sh does not reach it
 while caddy is red: run on its own over the branch to publish, after the rewrite, it is green (each commit with its parent's
 gitleaks exemptions).
+
+## What the guardian leaves out, and why
+
+Every form the verification listed (VR8) is read now, with one exception that cannot be read without false positives: a private
+10.x network written as three bare numbers (`10.a.b`). It looks exactly like a version, and the tree has many (UniFi `10.6.109`,
+macOS `10.15.7`); with `*` or a /prefix it is caught. The 172.16/12 network forms count, in a range, from the commit that brought
+them in: the older commits carry the project's own compose bases from before there was a rule for them.

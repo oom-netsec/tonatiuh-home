@@ -1,0 +1,5 @@
+# Reachable advisories accepted by the owner, «<tool> <ID> <YYYY-MM-DD expiry> <reason>»: after the date the check is red again.
+caddy GO-2026-6810 2027-03-31 go-jose v3 pulled in by caddypki/smallstep; the edge's config does not reach it; remove when smallstep moves to go-jose v4
+caddy GO-2026-6811 2027-03-31 go-jose v3 pulled in by caddypki/smallstep; the edge's config does not reach it; remove when smallstep moves to go-jose v4
+caddy GO-2026-6812 2027-03-31 go-jose v3 pulled in by caddypki/smallstep; the edge's config does not reach it; remove when smallstep moves to go-jose v4
+caddy GO-2026-6813 2027-03-31 go-jose v3 pulled in by caddypki/smallstep; the edge's config does not reach it; remove when smallstep moves to go-jose v4

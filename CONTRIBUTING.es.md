@@ -99,6 +99,8 @@ El guardián también revisa cada commit de un pull request. Tu propio nombre y 
 | `identity-ip`, `identity-mac` | el correo lleva una IP privada o una MAC (a menudo una dirección `usuario@equipo` que generó la máquina: configura `user.email`) |
 | `ai`, o `message:…` con `blocklist`, `private-ip` o `mac` | lo mismo en el mensaje del commit; la línea de coautoría de un asistente también cuenta |
 
+Lo que el guardián no lee a propósito: una red privada 10.x escrita como tres números sueltos (`10.a.b`), porque así se escriben las versiones (`10.6.109`, macOS `10.15.7`) y el árbol está lleno de ellas; con `*` o un prefijo (`10.a.b.*`, `10.a.b/24`) sí la ve.
+
 Si crees que un rechazo está mal, dilo en el pull request; los mantenedores pueden revisarlo sin que les cuentes nada privado.
 
 Los ganchos de git de `.githooks/` (pre-commit, commit-msg, pre-merge-commit y pre-push) corren el guardián en cada commit, merge y push. Son para los equipos de los mantenedores (necesitan esa lista privada y exigen la identidad de los mantenedores en todo commit hecho ahí), así que no los actives. Basta con correr el guardián a mano como arriba.

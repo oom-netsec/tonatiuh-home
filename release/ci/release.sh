@@ -25,6 +25,7 @@ release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linke
 release/tests/rewrite_history_test.sh >/dev/null; echo "  ✓ the history rewrite: +0000 dates at the same instant, cited hashes follow, trees and the source untouched"
 release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app (en, es)"
 release/tests/gitleaks_exemptions_test.sh >/dev/null; echo "  ✓ gitleaks: no exemption outlives what it was for"
+release/tests/advisories_test.sh >/dev/null; echo "  ✓ accepted advisories: only the listed IDs, only until their date"
 release/tests/secrets_test.sh >/dev/null 2>&1; echo "  ✓ secrets over the history: each commit with its parent's gitleaks exemptions"
 release/tests/house_offset_test.sh >/dev/null || { release/tests/house_offset_test.sh; exit 1; }; echo "  ✓ no form of the house's UTC offset in the tree"
 release/tests/english_flags_test.sh >/dev/null; echo "  ✓ English flags and npm scripts, the 0.3 ones as aliases"
@@ -46,7 +47,7 @@ if not (len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"])): sys.exit
 if n["versions"][0]["version"]!=v: sys.exit("release/version is "+v+" but the newest release notes are "+n["versions"][0]["version"])
 bad=[f for f in ("README.md","README.es.md","docs/installation.md","docs/es/instalacion.md") if "tonatiuh-"+v+".tar.gz" not in open(f).read()]
 if bad: sys.exit("they download another package than tonatiuh-"+v+".tar.gz: "+", ".join(bad))'; echo "  ✓ the version's release notes, and the package the guides name"
-T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # the third-party code we build: intact modules and no known vulnerabilities
+ROOT_RELEASE=$PWD/release; T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # the third-party code we build: intact modules and no known vulnerabilities
 for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/AlexxIT/go2rtc age:filippo.io/age/cmd/age; do
   cd "release/tools/${x%%:*}"
   go mod verify >/dev/null
@@ -55,7 +56,9 @@ for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/Alexx
   [ "${x%%:*}" != caddy ] || IP_LAN=192.0.2.10 NAME=tonatiuh.local "$T/b-$(go env GOARCH)" adapt --config ../../images/edge/Caddyfile 2>/dev/null |
     jq -e '[.apps.http.servers[].errors.routes // empty | .. | objects | select(.handler == "headers") | .response.set["X-Frame-Options"]] | length > 0' >/dev/null
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -mode=binary -format=openvex "$T/b-arm64" >"$T/s"
-  others=$(jq -r '(.statements // [])[] | select(.status=="affected") | .vulnerability.name ' "$T/s")
+  # less the ones the owner accepted, each until its date (release/tools/accepted-advisories.txt)
+  others=$(jq -r '(.statements // [])[] | select(.status=="affected") | .vulnerability.name ' "$T/s" | "$ROOT_RELEASE/tools/advisories.sh" "${x%%:*}") ||
+    { echo "  ✗ ${x%%:*}: the advisory check or release/tools/accepted-advisories.txt failed"; exit 1; }
   jq -e '.["@context"]' "$T/s" >/dev/null   # an empty report is not «no vulnerabilities»
   [ -z "$others" ] || { echo "  ✗ ${x%%:*}: $others"; exit 1; }
   cd ../../..

@@ -85,6 +85,8 @@ with tempfile.TemporaryDirectory() as root:
     check('an upcoming connector says it is coming', 'coming' in en.split('Routers')[1].split('\n')[0], en)
     check('discovery only says so', 'discovery only' in en.lower())
     check('a «|» in a field does not break the table', 'Routers \\| with OpenWrt' in en, en)
+    check('what you see and what you don\'t, as columns (audit 0.4, D17)', '| What you see | What you don\'t |' in en and 'Each port' in table and 'Wi-Fi clients' in table, en)
+    check('in Spanish, the catalog\'s es texts', 'Cada puerto' in es and 'Clientes Wi-Fi' in es, es)
     check('the Spanish one, in Spanish', 'Todavía no' in es and 'hardware real' in es, es)
     r = run(root, '--check')
     check('--check: up to date passes', r.returncode == 0, r.stdout + r.stderr)

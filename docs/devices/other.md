@@ -73,6 +73,7 @@ Any device that can send its log over **syslog (UDP)**, received by the **syslog
 
 1. Make sure the device is in Tonatiuh's inventory (approved). What devices not in the inventory send is dropped.
 2. In the device's settings, point its syslog at Tonatiuh's address, UDP port **5514** (the installer's default; it changes if you installed with `--syslog-port`).
+3. In Tonatiuh, its «Add device» entry offers **«Go to its device»**: open the device under **Devices** and mark it **«Sends syslog»**.
 
 | What you see | What you don't |
 |---|---|

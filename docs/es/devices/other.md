@@ -79,6 +79,7 @@ Cualquier equipo que pueda mandar su registro por **syslog (UDP)**, recibido por
 
 1. Asegúrate de que el equipo esté en el inventario de Tonatiuh (aprobado). Lo que mandan los equipos fuera del inventario se descarta.
 2. En los ajustes del equipo, apunta su syslog a la dirección de Tonatiuh, puerto UDP **5514** (el del instalador; cambia si instalaste con `--syslog-port`).
+3. En Tonatiuh, su ficha de «Agregar aparato» ofrece **«Ir a su equipo»**: abre el equipo en **Equipos** y márcalo **«Manda syslog»**.
 
 | Lo que verás | Lo que no |
 |---|---|

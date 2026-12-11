@@ -93,7 +93,7 @@ binary frontend/static/**.png
 binary frontend/static/**.ico
 binary frontend/static/**.woff2
 
-# manual screenshots: only from the simulator, with sample data (npm run capturas; docs/img: npm run capturas:lanzamiento)
+# manual screenshots: only from the simulator, with sample data (npm run screenshots; docs/img: its launch shots)
 binary docs/screenshots/*.png
 binary docs/es/capturas/*.png
 binary docs/img/*.png

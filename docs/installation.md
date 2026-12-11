@@ -108,7 +108,7 @@ If your machine has avahi, the installer registers the name `tonatiuh.local` the
 
 On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image, based on Raspberry Pi OS Lite 64-bit (Trixie), that already carries Tonatiuh. It installs itself on the first start. **It needs the internet that one time** (through the Wi-Fi or cable you set up in Raspberry Pi Imager): it downloads the container engine from Raspberry Pi OS's repositories. After that it is not needed.
 
-> **Beta:** the image is tested in parts (its contents, checked automatically, and the first start, on a real Raspberry Pi), but not yet written to a card end to end. If something fails, the [normal method](#install) works just as well on the Pi.
+> **Beta:** the image is tested in parts (its contents, checked automatically; its first start on a real Raspberry Pi was tried with 0.3, not again for 0.4), but not yet written to a card end to end. If something fails, the [normal method](#install) works just as well on the Pi.
 
 1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
 

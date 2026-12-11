@@ -41,3 +41,9 @@ Every form the verification listed (VR8) is read now, with one exception that ca
 10.x network written as three bare numbers (`10.a.b`). It looks exactly like a version, and the tree has many (UniFi `10.6.109`,
 macOS `10.15.7`); with `*` or a /prefix it is caught. The 172.16/12 network forms count, in a range, from the commit that brought
 them in: the older commits carry the project's own compose bases from before there was a rule for them.
+
+## Not run in 0.4
+
+`pi-real-lectura` and `pi-real`: not run in 0.4. They need installing on the house's Pi, which the owner keeps untouched. The
+catalog's `hardware` entries keep the version they were verified on (0.2), and the guides say the SD image's first start on a real
+Pi was tried with 0.3, not again for 0.4.

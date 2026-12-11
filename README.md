@@ -104,7 +104,7 @@ Everything it installs lives in `/opt/tonatiuh`, and it records each thing it ad
 
 ### Raspberry Pi: the ready-made image
 
-Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal; it needs the internet once, to download the container engine. **Beta:** tested in parts (the image's contents and the first start on a real Pi), not yet written to a card end to end. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
+Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal; it needs the internet once, to download the container engine. **Beta:** tested in parts (the image's contents, checked automatically; its first start on a real Pi was tried with 0.3, not again for 0.4), not yet written to a card end to end. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
 
 ### First start
 

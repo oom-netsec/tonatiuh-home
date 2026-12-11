@@ -59,7 +59,7 @@ sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
 while IFS= read -r -d '' j; do python3 -I "$here/sbom-for-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || fail "could not read the SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)
 # clean.sh first, while the archives are still whole (it reads their headers, and reds what it cannot open or does not know)
 "$root/release/clean.sh" "$a" >"$T/limpio" 2>&1 && ok "nothing from the laptop that built it and no build paths" || fail "it carries something from the laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
-# then every tar, gzip, xz, zstd, bzip2 and zip is opened next to itself (<file>.d), at any depth, for the guardian to read inside
+# then every tar, gzip, xz, zstd, bzip2, zip and cpio is opened next to itself (<file>.d), at any depth, for the guardian to read inside
 unpack() {
   local f x n more
   for n in $(seq 1 12); do
@@ -70,6 +70,10 @@ unpack() {
         1f8b*) mkdir "$x" && gzip -dc "$f" >"$x/x" ;; fd377a585a00) mkdir "$x" && xz -dc "$f" >"$x/x" ;;
         28b52ffd*) mkdir "$x" && zstd -qdc "$f" >"$x/x" ;; 425a68*) mkdir "$x" && bzip2 -dc "$f" >"$x/x" ;;
         504b0304* | 504b0506*) mkdir "$x" && unzip -qq "$f" -d "$x" ;;
+        # cpio (an initramfs): its members in <file>.d, and what follows its trailer (another cpio, compressed) in <file>.after-trailer
+        30373037303[127]) mkdir "$x" && e=$(python3 -I "$root/release/tools/cpio-end.py" "$f") &&
+          (cd "$x" && cpio -id --no-absolute-filenames --no-preserve-owner --quiet) <"$f" &&
+          { [ "$e" -ge "$(stat -c %s "$f")" ] || tail -c +$((e + 1)) "$f" >"$f.after-trailer"; } ;;
         *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue
           mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;
       esac 2>/dev/null || fail "could not open ${f#"$a"/}: what is inside it cannot be checked"

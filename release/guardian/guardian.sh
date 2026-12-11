@@ -148,9 +148,12 @@ for t in terms:
 words = {tuple(x for x in re.split(r"[ ._-]+", t) if x) for t in old}
 # and with its words the other way round («Sol, Ana»), as lists and directories write names (verification 0.4, VR8)
 words |= {w[::-1] for w in words}
-alt = "|".join(r"(?:[\s/+,._-]|%20|&nbsp;)*".join(map(re.escape, w)) for w in sorted(words) if len(w) > 1)
-# only as a token of its own: not inside a longer run of letters or digits (a 4-number address reversed, glued into minified code)
-alt = rf"(?<![^\W_])(?:{alt})(?![^\W_])" if alt else ""
+def form(w):
+    f = r"(?:[\s/+,._-]|%20|&nbsp;)*".join(map(re.escape, w))
+    # a term of only numbers (an address) only as a token of its own, not glued inside a longer number as minified code is full of;
+    # a term with letters keeps matching inside longer words, where names hide
+    return rf"(?<![^\W_]){f}(?![^\W_])" if all(x.isdigit() for x in w) else f
+alt = "|".join(form(w) for w in sorted(words) if len(w) > 1)
 open(f"{out}/terms-re", "w", encoding="utf-8").write(alt + "\n" if alt else "")
 # «-old»: the forms the history before the baseline was reviewed under (before 0.4): no R5 or R15 forms
 for name, items in (("terms", terms), ("base64", b64), ("encoded", enc), ("terms-old", old), ("base64-old", b64_old), ("encoded-old", set())):

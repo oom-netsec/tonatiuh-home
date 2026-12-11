@@ -513,12 +513,15 @@ done
 for c in "ana" "sol y luna" "Ana Luna"; do
   green "one word of the term is not the term: $c" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8one-$RANDOM" "x $c y")"
 done
-# a term of short numbers (an address in the list is 4 words) is a term only as a token of its own: inside a longer run of digits or
-# letters, as minified code is full of, it is not (the close of 0.4: a reversed address glued inside a number in a bundled worker)
+# a term of only numbers and separators (an address in the list is 4 words) is a term only as a token of its own: inside a longer
+# run of digits or letters, as minified code is full of, it is not (the close of 0.4: a reversed address glued inside a number in a bundled worker)
 printf '%s\n' "12.34"".5.6" >"$tmp/blocklist-num.txt"
 red "a reversed numeric term as its own token" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-num.txt" --tree "$(txt "vr8num-$RANDOM" "ptr 6.5"".34.12.in-addr")"
 green "a reversed numeric term inside a longer number" "$g" --blocklist "$tmp/blocklist-num.txt" --tree "$(txt "vr8numin-$RANDOM" "f(7653""412,9)")"
-green "a reversed two-word term inside a longer word" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8wordin-$RANDOM" "x consolana y")"
+# a term with letters keeps matching inside longer words: names hide that way
+for c in "SolAna2" "casaSolAna" "x_SolAna" "consolana"; do
+  red "a reversed two-word term inside a longer word: $c" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8wordin-$RANDOM" "x $c y")"
+done
 # 172.16/12 by three octets or «*», and 10/8 only where it cannot be a version: with «*» or a /prefix
 for c in "172.20"".5" "172.16"".*.*" "172.31"".7.*" "10.66"".0.*" "10.*"".*.*" "10.66"".0/24"; do
   red "IPv4 network as $c" "a.txt:1:ip" "$g" --tree "$(txt "vr8net-$RANDOM" "lan $c here")"

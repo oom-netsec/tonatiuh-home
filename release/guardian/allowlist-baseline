@@ -1,3 +1,8 @@
-# The allowlist baseline (audit 0.4, R4). The first commit that adds this file marks where the rule «a list never authorises
-# itself» starts: guardian.sh --range judges the history before it as 0.3.1 did (that history was reviewed), and this commit
-# and every one after it with R4. Changing or deleting this file needs «Allowlist-change: <reason>» in the commit message.
+# The allowlist baseline (audit 0.4, R4). The commit that first added this file marks where the rule «a list never authorises
+# itself» starts: guardian.sh --range judges the history it reaches as 0.3.1 did (that history was reviewed), and it and every
+# commit after it with R4. Changing or deleting this file needs «Allowlist-change: <reason>» in the commit message.
+# Pinned by hash (verification 0.4, VR1), so a rebase or a second «first» commit cannot move it. A commit that is neither after
+# the baseline nor reached by it or by a «reviewed» commit (a branch started before it, merged with main since) is refused.
+baseline 86f890b30c79f1bddab91ac64ec012c58f40d610
+# the 0.4 branches started before the baseline and merged since, up to the integration verification 0.4 read (5cc4e19..1084877)
+reviewed 1084877b15a8a9baf5fd664a274bfe09ca40f9ec

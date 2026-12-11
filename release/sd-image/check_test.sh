@@ -20,6 +20,7 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
     tar -C "$tmp/l" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" abc.tar.gz
   fi
   [ "${1:-}" = 7z ] && printf '7z\274\257\047\034\000\004algo' >"$r/opt/tonatiuh-package/9.9.9/extra.7z"
+  [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
   cp "$R/release/sd-image/tonatiuh-first-run.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-first-run.service "$r/etc/systemd/system/multi-user.target.wants/"
@@ -45,6 +46,9 @@ run "$tmp/blocklist" && fail "with the blocklist in the image it should fail" ||
 tree layer; seal
 run "$tmp/blocklist" && fail "with the blocklist inside a layer it should fail" || { grep -q 'the guardian found: .*wpa.conf:1:blocklist' "$tmp/out" && ok "the blocklist inside an image layer: red, and it says where" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree 7z; seal; run "$tmp/blocklist" && fail "with something it cannot open it should fail" || ok "something packed it cannot open: red"
+# verification 0.4, VR7: an archive of a known kind that does not open (a broken gzip) is red for that reason, not checked as is
+tree gz; seal
+run "$tmp/blocklist" && fail "with a broken gzip it should fail" || { grep -q 'could not open .*broken.gz' "$tmp/out" && ok "a broken gzip: red, and it says which" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 # audit 0.4, R11: each guard has a test that fails without it
 tree; seal; echo broken >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 run "$tmp/blocklist" && fail "with a wrong .sha256 it should fail" || { grep -q '.sha256 does not match' "$tmp/out" && ok "a wrong .sha256: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }

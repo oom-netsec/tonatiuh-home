@@ -7574,6 +7574,27 @@ Rule names it prints:
 
 Split of `tonatiuh update`: the CLI's own files (the manifest, `baked.env`, the `.installed/.new/.previous` copies, the root `backups/`, the firewall chain, the engine label, the SD note) are renamed by Release; everything the services read or write (data, settings, store, secrets, config, agents) by `core -upgrade`.
 
+### Release flags, package and brand files (audit 0.4, N14, N18)
+
+The Spanish flags and npm scripts stay as aliases until 1.0 (tested by `release/tests/english_flags_test.sh`).
+
+| Spanish | English |
+|---|---|
+| `release/build.sh --arq amd64\|arm64\|todas` | `--arch amd64\|arm64\|all` |
+| `release/ci/all.sh --lista` | `--list` |
+| `npm run simular`, `npm run generar` (`release/contract/`) | `npm run simulate`, `npm run generate` |
+| `arquitecturas=` (in the package's `version.txt`) | `architectures=` |
+| `imagenes-<arch>.txt` (in the package) | `images-<arch>.txt` |
+| `tonatiuh-imagenes-<v>.tar` | `tonatiuh-images-<v>.tar` |
+| `/opt/tonatiuh-paquete` (SD image) | `/opt/tonatiuh-package` |
+| tool cache `~/.cache/tonatiuh-producto/herramientas` | `~/.cache/tonatiuh-producto/tools` (`release/tools/fetch.sh` still copies from the old folder) |
+| npm package `tonatiuh-contrato` (`release/contract/package.json`) | unchanged (private, never published) |
+| `marca/` (and `marca/generar.py`) | `brand/` (`brand/generate.py`) |
+| `frontend/static/marca/` (generated) | `frontend/static/brand/` (the old folder stays ignored, for checkouts from before) |
+| logos `tonatiuh-{icono,chico,marfil}.svg`, `-mono-{oscuro,claro}`, `-horizontal-{oro,marfil,claro}`, `-vertical-{oro,marfil}`, `-palabra-{oro,marfil,claro}` | `tonatiuh-{icon,small,ivory}.svg`, `-mono-{dark,light}`, `-horizontal-{gold,ivory,light}`, `-vertical-{gold,ivory}`, `-word-{gold,ivory,light}` (`tonatiuh.svg` unchanged) |
+| screenshots `camaras`, `asistente-codigo`, `asistente-huella`, `asistente-velocidad`, `salud`, `portada`, `en-tu-red`, `proveedor`, `usuarios` (`.png`) | `cameras`, `first-run-code`, `first-run-fingerprint`, `first-run-speed`, `health`, `home`, `on-your-network`, `provider`, `users`, in `docs/screenshots/` and `docs/es/capturas/` (the Spanish folder keeps its Spanish name, like the rest of `docs/es/`) |
+| `docs/estado/` | unchanged: each team's status log by version (`backend.md`, `frontend.md`, `release.md`), internal notes kept as written, not user docs |
+
 ### Corrections to rows above
 
 | Area | Spanish | Was | Now |

@@ -34,7 +34,9 @@ Within a minute the home page shows how much is being downloaded and uploaded. U
 
 ## 3. See what your router reads
 
-For a router or controller read by its own connector (OpenWrt, MikroTik, OPNsense, TP-Link Archer, FRITZ!Box and TR-064, Netgear, UniFi, Omada), **Network → «Routers»** («Routers and controllers») shows, for each one, what it read: the system (name, model, version, uptime), the WAN, the clients by how they connect, and its interfaces, access points, switches with their ports and PoE, and gateways. Whatever it did not read says «no data», and a connector that fails shows its error there. Each of those entries in «Add device» also has a «See what it reads» link to this page.
+For a router or controller read by its own connector (OpenWrt, MikroTik, OPNsense, FRITZ!Box and TR-064, Netgear, UniFi, Omada), **Network → «Routers»** («Routers and controllers») shows, for each one, what it read: the system (name, model, version, uptime), the WAN, the clients by how they connect, and its interfaces, access points, switches with their ports and PoE, and gateways. Whatever it did not read says «no data», and a connector that fails shows its error there. Each of those entries in «Add device» also has a «See what it reads» link to this page.
+
+A TP-Link Archer is not on that screen: its connector reads only the connected clients, and its Wi-Fi clients show up in **Network → «Wi-Fi»** with «via TP-Link» as their access point.
 
 ![Network → Routers: what each router and controller reads](../img/tutorials/en/your-router-controllers.png)
 

@@ -58,4 +58,7 @@ openssl dgst -sha256 -sign "$tmp/rsa.key" "$tmp/www/sums2" | openssl base64 >"$t
 printf 'demo openssl https://pkg.opnsense.org/x/sums2 https://pkg.opnsense.org/x/sums2.sig https://pkg.opnsense.org/x/vendor.pub %s\n' "$(sha256sum "$tmp/www/vendor.pub" | cut -d' ' -f1)" >"$tmp/firmas"
 refuse "openssl: a checksum file changed after signing is refused" "signature" fetchf demo
 [ ! -e "$tmp/cache/img.bin" ] && ok "and nothing is left in the cache" || mal "a download with a bad signature stayed in the cache"
+# verification 0.4, VR7: the checksum file, its signature and the vendor key are https only too, redirects included
+sin=$(for u in sums sums.asc key.asc sums2 sums2.sig vendor.pub; do grep -q -- "--proto =https --proto-redir =https .* [^ ]*/$u\$" "$tmp/curl.log" || echo "$u"; done)
+[ -z "$sin" ] && ok "the checksum, signature and key downloads allow https only" || mal "downloaded without https-only: $sin"
 echo; [ "$fallos" -eq 0 ] && echo "lab fetch: all green" || echo "lab fetch: $fallos failed"; [ "$fallos" -eq 0 ]

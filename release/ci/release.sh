@@ -22,6 +22,9 @@ release/sd-image/first-run_test.sh >/dev/null; echo "  ✓ the SD image's first 
 release/sd-image/build_test.sh >/dev/null; echo "  ✓ building the SD image: pinned base and only its own loop device"
 release/tests/clean_test.sh >/dev/null; echo "  ✓ clean: nothing from the laptop in what is published"
 release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linked when given, refused when malformed, never in the tree"
+release/tests/rewrite_history_test.sh >/dev/null; echo "  ✓ the history rewrite: +0000 dates at the same instant, cited hashes follow, trees and the source untouched"
+release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app (en, es)"
+release/tests/house_offset_test.sh >/dev/null || { release/tests/house_offset_test.sh; exit 1; }; echo "  ✓ no form of the house's UTC offset in the tree"
 release/tests/english_flags_test.sh >/dev/null; echo "  ✓ English flags and npm scripts, the 0.3 ones as aliases"
 release/tests/toolchain_test.sh >/dev/null; echo "  ✓ the Go toolchain (go1.27.5) and the third-party builds' pins (x/net, go2rtc 1.10)"
 python3 -I release/tests/device_matrix_test.py >/dev/null; python3 -I release/device_matrix.py --check; echo "  ✓ the device matrix: generated from the catalog, and every guide anchor exists (en, es)"
@@ -34,8 +37,13 @@ release/lab/lab_test.sh >/dev/null; echo "  ✓ vendor lab: pins, signatures, ta
 release/lab/fetch_test.sh >/dev/null; echo "  ✓ vendor lab fetch: cache re-check, https only, tofu only where marked, the pinned signing key"
 release/sd-image/sbom_test.sh >/dev/null; echo "  ✓ SBOM for the guardian: only without the zoneinfo catalog"
 release/sd-image/check_test.sh >/dev/null; echo "  ✓ checking the image: a guardian that runs and a sealed package"
-# release notes: the version in release/version has its entry, in es and en, with the same items in both
-python3 -I -c 'import json,sys; v=open("release/version").read().strip(); n=json.load(open("release/release-notes.json")); e=[x for x in n["versions"] if x["version"]==v]; sys.exit(0 if len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"]) else "release-notes.json: no entry for "+v+" in es and en")'; echo "  ✓ the version's release notes"
+# release notes: the version in release/version is the newest entry, in es and en, with the same items in both, and the package the
+# README and the installation guides tell people to download (a build names its package from release/version)
+python3 -I -c 'import json,sys; v=open("release/version").read().strip(); n=json.load(open("release/release-notes.json")); e=[x for x in n["versions"] if x["version"]==v]
+if not (len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"])): sys.exit("release-notes.json: no entry for "+v+" in es and en")
+if n["versions"][0]["version"]!=v: sys.exit("release/version is "+v+" but the newest release notes are "+n["versions"][0]["version"])
+bad=[f for f in ("README.md","README.es.md","docs/installation.md","docs/es/instalacion.md") if "tonatiuh-"+v+".tar.gz" not in open(f).read()]
+if bad: sys.exit("they download another package than tonatiuh-"+v+".tar.gz: "+", ".join(bad))'; echo "  ✓ the version's release notes, and the package the guides name"
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # the third-party code we build: intact modules and no known vulnerabilities
 for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/AlexxIT/go2rtc age:filippo.io/age/cmd/age; do
   cd "release/tools/${x%%:*}"

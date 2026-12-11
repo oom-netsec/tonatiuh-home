@@ -346,7 +346,7 @@ for c in "ana.sol" "ana_sol" "AnaSol" "ana-sol" "mi anasol2"; do
 done
 d=$(tree sepname); echo x >"$d/ana_sol.txt"; red "the blocklist across separators in a file name" "ana_sol.txt:0:blocklist-name" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$d"
 # R14: IPv4 written in other notations
-for c in "192.168.007"".001" "x1.192.168"".7.7" "7.7.168"".192.in-addr.arpa" "192.168.7"".x" "0300.0250"".07.07" "0xC0.0xA8"".0x07.0x07" "::ffff:c0a8"":707" "ip=32322""37319"; do
+for c in "192.168.007"".001" "x1.192.168"".7.7" "7.7.168"".192.in-addr.arpa" "192.16""8.7.x" "0300.0250"".07.07" "0xC0.0xA8"".0x07.0x07" "::ffff:c0a8"":707" "ip=32322""37319"; do
   red "IPv4 as $c" "a.txt:1:" "$g" --tree "$(txt "v4-$RANDOM" "x $c y")"
 done
 green "an octal-looking public IP and an SNMP OID are not private IPs" "$g" --tree "$(txt v4ok "$(printf 'dns %s oid %s' "010.8"".8.8" "1.3.6.1.4.1.2021"".10.1.3.1")")"
@@ -449,6 +449,96 @@ red "a link out of the tree in a commit" ":l:0:link" in6 "$base6..HEAD"
 git -C "$r6" reset -q --hard "$base6"; cm6 --allow-empty -m "Tagged"; git -C "$r6" -c user.name=otra -c user.email=otra@ejemplo.invalid tag -a v8 -m "Release"
 red "an annotated tag by someone else" "tag:v8:0:author" in6 "$base6..HEAD"
 git -C "$r6" tag -d v8 >/dev/null
+
+echo "guardian: verification 0.4 (VR1-VR9)"
+# VR2: a network entry python cannot read stops the run with its line (awk and python agree), and a helper crash is never a pass
+v6=$(printf '%s' "fd12:3456:""789a::1")
+for n in "10.66"".0.1/24" "10.0"".0.0/33" "10.0"".0.0/8/0" "foo/0"; do
+  d=$(tree "badnet-$RANDOM"); mkdir -p "$d/release/guardian"; printf '# x\nnetwork %s\n' "$n" >"$d/release/guardian/allowlist.txt"; printf 'x %s\n' "$v6" >"$d/a.txt"
+  red "a network entry that is not a network stops the guardian: $n" "allowlist.txt:2: network" "$g" --tree "$d"
+done
+printf 'network-file a.txt %s\n' "10.66"".0.0/33" >"$d/release/guardian/allowlist.txt"
+red "a network-file entry with a bad prefix stops the guardian" "allowlist.txt:1: network-file" "$g" --tree "$d"
+mkdir -p "$tmp/pybin"; py=$(command -v python3)
+printf '#!/bin/bash\ncase "$*" in *"$FAIL_ON"*) exit 1 ;; esac\nexec %s "$@"\n' "$py" >"$tmp/pybin/python3"; chmod +x "$tmp/pybin/python3"
+d=$(txt pycrash "x $v6")
+red "an ips.py crash is a finding, not a pass" "helper-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=ips.py "$g" --tree "$d"
+red "a crash of the split-term helper is a finding" "helper-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=blocklist-split "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+red "a crash of the blocklist forms' builder stops the guardian" "cannot build the blocklist's forms" env PATH="$tmp/pybin:$PATH" FAIL_ON=b64encode "$g" --blocklist "$tmp/blocklist.txt" --tree "$(txt pycrash-clean "clean")"
+d=$(tree pycrash-bin); printf 'ELF\0%s\0' "$term" >"$d/core"
+red "a crash of the repository URL helper is a finding" "helper-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=TONATIUH_REPO_URL TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+# VR7: an identity.py crash is a finding (the guard e9cfcad added had no test)
+r8="$tmp/repo8"; git init -q -b main "$r8"; git -C "$r8" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m Start
+base8=$(git -C "$r8" rev-parse HEAD); git -C "$r8" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --allow-empty -m "Outside contribution"
+red "an identity.py crash is a finding, not a pass" "identity:0:identity-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=identity.py bash -c "cd '$r8' && '$g' --range $base8..HEAD"
+# VR3: a file name with a newline is read by every rule (NUL-separated lists), and is a finding of its own
+d=$(tree nlname); printf 'lives in %s\nserver %s\nmac %s\naddr %s\n' "$term" "10"".1.2.3" "$mac" "$v6" >"$d/notes"$'\n'".txt"
+for rule in newline-name :blocklist :private-ip :mac :ip-v6; do
+  red "a file named «notes\\n.txt»: $rule" "$rule" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+done
+d=$(tree nlbin); base64 -d <<<"$png" >"$d/shot"$'\n'".png"
+red "a binary with a newline in its name is still a binary" "binary" "$g" --tree "$d"
+# VR8: the forms that still passed. MACs with «_» or «.» between bytes, as two halves, and bare next to an interface's name
+for c in "id b8_27_eb""_12_34_56" "id B8.27.EB"".12.34.56" "id b827eb""-123456" "wlan0 b827eb""123456" "eth1=b827eb""123456" "wlp3s0 b827eb""123456"; do
+  red "MAC: $c" "a.txt:1:mac" "$g" --tree "$(txt "vr8mac-$RANDOM" "$c")"
+done
+for c in "base 172.31.250 here" "go 1.27.5 node 22.11.0" "uuid 0197a000-0000-7000-8000-0000000""00031" "snake_case_name a_b_c" "UniFi 10.6.109 macOS 10.15.7"; do
+  green "not a MAC nor an IP: $c" "$g" --tree "$(txt "vr8not-$RANDOM" "$c")"
+done
+# a two-word term with any run of whitespace, «/», «+», «,», «%20» or «&nbsp;» between its words
+for c in "ana  sol" "ana"$'\t'"sol" "ana/sol" "ana+sol" "ana,sol" "ana, sol" "ana%20sol" "ana&nbsp;sol" "ANA / SOL"; do
+  red "the blocklist across «${c//[a-zA-Z]/}»" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8sep-$RANDOM" "x $c y")"
+done
+# a private network written with three octets or with «*» for the host part
+for c in "192.168"".7" "192.168"".*.*" "192.168"".7.*" "192.168"".*"; do
+  red "IPv4 as $c" "a.txt:1:ip" "$g" --tree "$(txt "vr8ip-$RANDOM" "lan $c here")"
+done
+# VR1: a commit that descends neither from the reviewed baseline nor from reviewed history is refused, whatever it merges later
+r7="$tmp/repo7"; git init -q -b main "$r7"; mkdir -p "$r7/release/guardian"
+g7() { git -C "$r7" -c user.name=zylant -c user.email=zylant@casa-panel.local "$@"; }
+in7() { bash -c "cd '$r7' && '${2:-$g}' --blocklist '$tmp/blocklist.txt' --range $1"; }
+why7=$(printf "Merge main\n\nAllowlist-change: brings in main's baseline")
+cp "$here/allowlist.txt" "$r7/release/guardian/"; g7 add -A; g7 commit -q -m Start; r70=$(git -C "$r7" rev-parse HEAD)
+echo "# baseline" >"$r7/release/guardian/allowlist-baseline"; g7 add -A; g7 commit -q -m "$(printf 'Baseline\n\nAllowlist-change: reviewed')"
+b7=$(git -C "$r7" rev-parse HEAD); g7 commit -q --allow-empty -m "On main"
+# house7 <branch> <start>: a rule that hides every MAC and a MAC under it, on a new branch
+house7() { g7 checkout -q -b "$1" "$2"; printf 'mac-file %s\n' "**" >>"$r7/release/guardian/allowlist.txt"; printf 'mac %s\n' "$mac" >"$r7/house.txt"; g7 add -A; g7 commit -q -m House; }
+house7 s1 "$r70"; g7 merge -q --no-ff -m "$why7" main
+red "a branch from before the baseline, merged with main, is refused" "off-baseline" in7 main..s1
+red "and its commit is judged as a new one" "house.txt:1:mac" in7 main..s1
+g7 checkout -q --orphan s3 main; g7 rm -rqf .; printf 'mac %s\n' "$mac" >"$r7/house.txt"; g7 add -A; g7 commit -q -m Root
+g7 merge -q --allow-unrelated-histories -m "$why7" main
+red "an orphan root merged with main is refused" "off-baseline" in7 main..s3
+# the baseline is pinned by hash in the guardian's allowlist-baseline: a second «first» baseline, dated before the real one, moves nothing
+gp="$tmp/gpin/release/guardian"; mkdir -p "$tmp/gpin/release/tools"; cp "$here/../tools/fetch.sh" "$tmp/gpin/release/tools/"; cp -r "$here" "$gp"; printf 'baseline %s\n' "$b7" >"$gp/allowlist-baseline"
+house7 s4 "$r70"; echo "# baseline" >"$r7/release/guardian/allowlist-baseline"; g7 add -A
+GIT_AUTHOR_DATE=2001-01-01T00:00:00+0000 GIT_COMMITTER_DATE=2001-01-01T00:00:00+0000 g7 commit -q -m "$(printf 'Baseline\n\nAllowlist-change: mine')"
+g7 merge -q --no-ff -m "$why7" main
+red "a second baseline dated earlier, with the baseline pinned" "off-baseline" in7 main..s4 "$gp/guardian.sh"
+# history pinned as reviewed («reviewed <hash>»: what it reaches) keeps the 0.3.1 judgement, even from a branch made before the baseline
+g7 checkout -q -b f7 "$r70"; g7 commit -q --allow-empty -m "Reviewed work from before the baseline"
+g7 checkout -q main; g7 merge -q --no-ff -m "Merge f7" f7
+red "a merged branch from before the baseline, not pinned as reviewed" "off-baseline" in7 "$r70..main" "$gp/guardian.sh"
+printf 'reviewed %s\n' "$(git -C "$r7" rev-parse HEAD)" >>"$gp/allowlist-baseline"
+green "the same branch, pinned as reviewed" in7 "$r70..main" "$gp/guardian.sh"
+
+# VR4, VR5, VR9: pre-push reads what a tag carries and its date, and believes only the remote's own refs
+h2="$tmp/hook2"; git init -q -b main "$h2"; git -C "$h2" config core.hooksPath "$here/../../.githooks"
+git -C "$h2" config user.name zylant; git -C "$h2" config user.email zylant@casa-panel.local
+export TONATIUH_BLOCKLIST="$tmp/blocklist.txt"
+git init -q --bare "$tmp/remote2.git"; git -C "$h2" remote add origin "$tmp/remote2.git"
+echo demo >"$h2/a.txt"; git -C "$h2" add a.txt; git -C "$h2" commit -q -m Start; git -C "$h2" push -q origin main
+TZ=Asia/Kolkata git -C "$h2" tag -a v1 -m Release
+red "pre-push: a tag dated with an offset other than +0000" "offset must be +0000" git -C "$h2" push -q origin v1
+git -C "$h2" tag -d v1 >/dev/null; git -C "$h2" tag -a inner -m "Built at $term"; git -C "$h2" tag -a outer -m Release inner; git -C "$h2" tag -d inner >/dev/null
+red "pre-push: the message of a tag inside a tag" ":blocklist" git -C "$h2" push -q origin outer
+blob=$(printf 'device %s\n' "192.168"".7.7" | git -C "$h2" hash-object -w --stdin); git -C "$h2" tag blobtag "$blob"
+red "pre-push: a tag on a blob has the blob read" "private-ip" git -C "$h2" push -q origin blobtag
+git -C "$h2" tag treetag "$(printf '100644 blob %s\tnote.txt\n' "$blob" | git -C "$h2" mktree)"
+red "pre-push: a tag on a tree has the tree read" "note.txt:1:private-ip" git -C "$h2" push -q origin treetag
+git -C "$h2" checkout -q -b b7; git -C "$h2" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --no-verify --allow-empty -m "Made here as someone else"
+git -C "$h2" update-ref refs/remotes/origin/fake HEAD
+red "pre-push: a local refs/remotes/origin/* exempts nothing (only the remote's own refs)" "must be zylant" git -C "$h2" push -q origin b7
 
 echo "the guardian over its own files"
 d=$(tree own); mkdir -p "$d/release"; cp -r "$here" "$d/release/guardian"; rm -rf "$d/release/guardian/__pycache__"

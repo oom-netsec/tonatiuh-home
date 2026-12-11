@@ -7,7 +7,7 @@ Los equipos Ubiquiti se leen de una de dos formas: a través del controlador Uni
 <a id="unifi"></a>
 ## UniFi
 
-UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dream Machine y similares). Lo lee el conector **unifi** por la API local del controlador.
+UniFi Network, como aplicación instalada por ti o en una consola UniFi OS (Cloud Key, Dream Machine, UniFi OS Server). Lo lee el conector **unifi** por la API local del controlador. Solo se ha probado la aplicación instalada por ti; las consolas se leen según descripciones públicas y aún no están verificadas.
 
 **Verificado:** en el software del fabricante, hasta donde llega el laboratorio: UniFi Network 10.6.109 (la aplicación, en una VM), Tonatiuh 0.4. El conector entró como administrador de solo lectura por https con la huella fijada y leyó su rol, el sitio default y la información del sistema. Ahí no había nada adoptado, así que los clientes, los APs, los switches y sus puertos todavía no están verificados, ni en un equipo real.
 
@@ -25,6 +25,7 @@ UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dr
 ### Lo que no verás
 
 - En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante
+- Consolas UniFi OS (Cloud Key, Dream Machine, UniFi OS Server): se leen en /api/auth/login y /proxy/network, según descripciones públicas; aún sin verificar
 - Instalaciones de Ubiquiti solo en la nube (sin consola local)
 
 ### Lo que encontró el laboratorio

@@ -68,7 +68,7 @@ Estos routers no tienen usuario de solo lectura, así que la opción con menos p
 > **Por http, la contraseña de administrador del router viaja sin cifrar.** La interfaz SOAP manda el usuario y la contraseña en cada inicio de sesión. Con `http://` (puerto 5000 u 80), cualquiera que pueda observar la red de tu casa puede leer la contraseña completa de administrador de tu router, en cada inicio de sesión. Usa https si tu router lo ofrece; Tonatiuh lo avisa en el aparato cuando lee por http.
 
 1. Ten a la mano la contraseña de administrador del router.
-2. Si el router tiene https (el puerto 5555 en muchos modelos), úsalo y fija su huella: por http la contraseña viaja sin cifrar. Entonces escribe su dirección con https, por ejemplo `https://192.0.2.1:5555`. Solo si tu router no tiene https, usa `http://192.0.2.1:5000`, sabiendo que la contraseña cruza la red sin cifrar.
+2. Si el router tiene https, úsalo y fija su huella: por http la contraseña viaja sin cifrar. Entonces escribe su dirección con https y el puerto de su página https (lo dice el manual de tu router), por ejemplo `https://192.0.2.1:<puerto>`. Solo si tu router no tiene https, usa `http://192.0.2.1:5000`, sabiendo que la contraseña cruza la red sin cifrar.
 3. En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar conexión». Por https, el primer «Probar conexión» no lee nada y muestra la huella (SHA-256) del certificado del router: revísala, pégala en el campo de la huella y presiona «Probar conexión» otra vez. Desde entonces Tonatiuh solo habla con un router con ese certificado. La contraseña se usa solo para leer.
 
 ### Lo que verás

@@ -75,7 +75,8 @@ grep -q '"192.0.2.10"' "$ROOT/config/core.json" && grep -q '"listen": "0.0.0.0:8
   [ ! -e "$ROOT/config/core.json.new" ] && ok "an unedited configuration takes the 0.4 template, with this machine's values" || fail "core.json: $(ls "$ROOT/config")"
 grep -q '^  core:$' "$ROOT/compose/compose.yml" && grep -q 'TONATIUH_ROOT=' "$SYS/usr/local/bin/tonatiuh" && grep -q 'tonatiuh limit$' "$SYS/etc/systemd/system/tonatiuh.service" &&
   ok "the 0.4 compose file, CLI and unit" || fail "compose/CLI/unit"
-grep -q '^docker rmi tonatiuh-producto/nucleo:0.3.1$' "$LOG" && ok "the 0.3 images go once 0.4 is up" || fail "old images: $(grep rmi "$LOG")"
+u=$(grep -n ' up -d --wait' "$LOG" | tail -1 | cut -d: -f1); r=$(grep -n '^docker rmi tonatiuh-producto/nucleo:0.3.1$' "$LOG" | head -1 | cut -d: -f1)
+[ -n "$r" ] && [ -n "$u" ] && [ "$r" -gt "$u" ] && ok "the 0.3 images go once 0.4 is up" || fail "old images (up $u, rmi $r): $(grep rmi "$LOG")"
 grep -q 'label=proyecto=tonatiuh-producto' "$LOG" && ok "and what is left with the 0.3 label (networks, volumes)" || fail "old label"
 s=$(env LANG=C sh "$ROOT/tonatiuh" status 2>&1); grep -q "Tonatiuh 0.4.0 in" <<<"$s" && ok "status: 0.4.0" || fail "status: $s"
 grep -q 'One-time code' <<<"$s" && grep -q 'QWERTY23' <<<"$s" && ok "the one-time code still shows (data/first-run.txt)" || fail "code: $s"
@@ -98,9 +99,12 @@ f=$(ls -d "$ROOT".0.4.0-failed-*/ 2>/dev/null | head -1); f=${f%/}; [ -n "$f" ] 
 
 # 3. 0.4 does not start healthy: back to 0.3 too
 install_03 || exit 1
-before=$(root_snapshot); upgrade_ok; touch "$STATE/up-fails"; : >"$LOG"
+before=$(root_snapshot); wrapper=$(cat "$SYS/usr/local/bin/tonatiuh"); upgrade_ok; touch "$STATE/up-fails"; : >"$LOG"
 s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
 [ "$rc" != 0 ] && [ "$(root_snapshot)" = "$before" ] && grep -q 'TONATIUH_VERSION=0.3.1' "$ROOT/tonatiuh.env" && ok "0.4 unhealthy: back to 0.3 with its data" || fail "unhealthy ($rc): $s"
+[ "$(cat "$SYS/usr/local/bin/tonatiuh")" = "$wrapper" ] && ok "and 0.3's /usr/local/bin/tonatiuh is back (M9)" || fail "wrapper: $(cat "$SYS/usr/local/bin/tonatiuh")"
+awk '/ up /{u++; next} u == 1 && / down$/{d=1} END{exit !(u == 2 && d)}' "$LOG" && ok "what 0.4 started is brought down before 0.3 starts again (M9)" || fail "no down between the ups: $(grep -E ' (up|down)' "$LOG")"
+! grep -q '^docker rmi tonatiuh-producto' "$LOG" && ok "0.3's images stay while 0.4 is not healthy (M9)" || fail "0.3 images removed: $(grep rmi "$LOG")"
 grep -q 'instalar --si\|install --yes' "$SYS/etc/systemd/system/tonatiuh.service" && fail "unit" || { grep -q 'tonatiuh limitar$' "$SYS/etc/systemd/system/tonatiuh.service" && ok "and the 0.3 unit is back" || fail "unit: $(grep Exec "$SYS/etc/systemd/system/tonatiuh.service")"; }
 
 # 4. not enough disk for the copy: nothing is touched
@@ -155,5 +159,63 @@ head -c 4000000 /dev/zero >"$ROOT/datos/series.db"
 used=$(du -sk "$ROOT" | cut -f1); before=$(root_snapshot); upgrade_ok; : >"$LOG"
 s=$(TONATIUH_TEST_FREE_KB=$((used * 2 + 102400 + 100)) sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
 [ "$rc" != 0 ] && grep -qiE "disk|disco" <<<"$s" && [ "$(root_snapshot)" = "$before" ] && ok "room for the copy but not for the series migration: it stops before touching anything" || fail "disk with series ($rc): $s"
+
+# 10. a cut during 0.4's start (audit 0.4, VM1 and VM3), at the start itself and in the tail after it: 0.4 runs after the reboot.
+# A rerun finishes what the cut left (0.4's firewall chain, 0.3's images, the outside copies, where the 0.3 copy is) and a later
+# update keeps the data written since: it never puts the old 0.3 copy back.
+package_041() { rm -rf "$tmp/p041"; cp -r "$PKG" "$tmp/p041"; sed -i 's/^version=.*/version=0.4.1/' "$tmp/p041/version.txt"; sed -i 's/:0.4.0 /:0.4.1 /' "$tmp/p041"/images-*.txt
+  mv "$tmp/p041/tonatiuh-images-0.4.0.tar" "$tmp/p041/tonatiuh-images-0.4.1.tar"; }
+install_03 || exit 1
+upgrade_ok; : >"$LOG"; sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
+up=$(grep '^docker ' "$LOG" | grep -n ' up -d --wait' | head -1 | cut -d: -f1)   # the docker call that starts 0.4
+for cut in "$up" "$((up + 1))"; do
+  install_03 --limitar si || exit 1
+  upgrade_ok; echo "$cut" >"$STATE/cut"; rm -f "$STATE/count"
+  setsid -w sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null; rm -f "$STATE/cut"
+  b=$(ls -d "$ROOT".0.3.1-backup-*/ 2>/dev/null | head -1); b=${b%/}
+  grep -q 'TONATIUH_VERSION=0.4.0' "$ROOT/tonatiuh.env" && [ -n "$b" ] && ok "(cut at docker call $cut: 0.4 in place, the copy $b)" || { fail "cut $cut not staged: $(ls "$(dirname "$ROOT")")"; continue; }
+  echo "three weeks of 0.4 data" >"$ROOT/data/operacion.db"   # 0.4 ran since the reboot
+  : >"$LOG"; s=$(sh "$ROOT/tonatiuh" update "$PKG" --yes 2>&1 </dev/null); rc=$?
+  [ "$rc" = 0 ] && grep -q 'iptables -t raw -N TONATIUH-PRIVATE$' "$LOG" && ok "cut $cut: the rerun applies 0.4's firewall chain" || fail "cut $cut: rerun ($rc) chain: $s"
+  ! grep -q '"value": "tonatiuh-producto/' "$ROOT/install.json" && grep -q '^docker rmi tonatiuh-producto/' "$LOG" && ok "cut $cut: and removes 0.3's images, from the engine and the manifest" || fail "cut $cut: 0.3 images: $(grep -c tonatiuh-producto "$ROOT/install.json")"
+  [ -z "$(ls "$b".*.03 2>/dev/null)" ] && grep -qF "$b" <<<"$s" && ok "cut $cut: clears the outside copies and says where the 0.3 copy is" || fail "cut $cut: $(ls "$b".*.03 2>/dev/null) / $s"
+  [ "$(cat "$ROOT/data/operacion.db")" = "three weeks of 0.4 data" ] && [ -z "$(ls -d "$ROOT".*-failed-* 2>/dev/null)" ] &&
+    ok "cut $cut: it keeps the data written since, it does not put the 0.3 copy back" || fail "cut $cut: data: $(cat "$ROOT/data/operacion.db")"
+  package_041
+  s=$(sh "$ROOT/tonatiuh" update "$tmp/p041" --yes 2>&1 </dev/null); rc=$?
+  [ "$rc" = 0 ] && [ "$(cat "$ROOT/data/operacion.db")" = "three weeks of 0.4 data" ] && grep -q 'TONATIUH_VERSION=0.4.1' "$ROOT/tonatiuh.env" &&
+    ok "cut $cut: weeks later, 0.4.1 updates the live data, never the old 0.3 copy" || fail "cut $cut: update to 0.4.1 ($rc): $(cat "$ROOT/data/operacion.db"); $s"
+done
+
+# 11. an update cut halfway, then the root uninstalled and 0.4 installed fresh (VM1): the leftover state file is not this
+# install's; it is discarded with a notice naming the 0.3 copy, and the update goes on from the fresh install
+install_03 || exit 1
+printf '#!/bin/bash\ncd "$1" && mv datos data && kill -9 $PPID\n' >"$STATE/upgrade.sh"; chmod +x "$STATE/upgrade.sh"
+sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
+b=$(ls -d "$ROOT".0.3.1-backup-*/ 2>/dev/null | head -1); b=${b%/}
+[ -f "$ROOT.update-state" ] && [ -n "$b" ] && ok "(the cut left $ROOT.update-state and the copy $b)" || fail "cut not staged"
+rm -rf "$ROOT" "$SYS/etc/systemd/system/tonatiuh.service" "$SYS/usr/local/bin/tonatiuh"; : >"$STATE/enabled"   # an uninstall leaves both
+tonatiuh install --yes --firewall no >"$tmp/s" 2>&1 || fail "fresh install: $(tail -3 "$tmp/s")"
+echo "fresh install data" >"$ROOT/data/operations.db"; package_041; upgrade_ok
+s=$(sh "$ROOT/tonatiuh" update "$tmp/p041" --yes 2>&1 </dev/null); rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$ROOT/data/operations.db")" = "fresh install data" ] && [ ! -e "$ROOT/datos" ] && [ -z "$(ls -d "$ROOT".*-failed-* 2>/dev/null)" ] &&
+  ok "a stale state file never puts the 0.3 copy over a fresh install" || fail "stale state ($rc): $(ls "$ROOT"); $s"
+grep -qF "$ROOT.update-state" <<<"$s" && grep -qF "$b" <<<"$s" && [ ! -e "$ROOT.update-state" ] && [ -d "$b" ] &&
+  ok "it says what it discarded and where the 0.3 copy is, which stays" || fail "notice: $s"
+
+# 12. Ctrl-C or TERM in the middle of the migration (M8, VM4): back to 0.3 at once, byte for byte, no state left
+install_03 || exit 1
+before=$(root_snapshot)
+printf '#!/bin/bash\ncd "$1" && mv datos data && kill -TERM $PPID\n' >"$STATE/upgrade.sh"; chmod +x "$STATE/upgrade.sh"
+s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
+[ "$rc" != 0 ] && grep -q interrupted <<<"$s" && [ "$(root_snapshot)" = "$before" ] && [ ! -e "$ROOT.update-state" ] &&
+  ok "a TERM during the migration rolls back to 0.3 at once" || fail "TERM ($rc): $s; $(ls "$ROOT")"
+
+# 13. the copy's name never meets an earlier one (M18, VM4): with an older copy of the same second, the update goes ahead and leaves it alone
+install_03 || exit 1
+fake date 'case "$1" in +%Y%m%d-%H%M%S) echo 20261211-120000;; *) exec '"$BASE"'/date "$@";; esac'
+mkdir "$ROOT.0.3.1-backup-20261211-120000"; echo earlier >"$ROOT.0.3.1-backup-20261211-120000/mark"; upgrade_ok
+s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?; rm -f "$FAKES/date"
+[ "$rc" = 0 ] && [ "$(ls -A "$ROOT.0.3.1-backup-20261211-120000")" = mark ] && ok "an earlier copy with the same timestamp neither blocks the update nor is touched" || fail "same name ($rc): $s"
 
 finish "update from 0.3"

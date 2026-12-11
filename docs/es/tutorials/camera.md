@@ -27,8 +27,9 @@ Las cámaras se agregan una por una, como equipos.
 1. En **Equipos**, presiona «Agregar aparato», busca la marca de tu cámara (o `ONVIF`, `RTSP`) y abre su ficha. El buscador no tiene un campo de dirección para cámaras: su ficha dice que se agregan como equipos y ofrece **«Agregar la cámara»**.
 2. **«Agregar la cámara»** abre **«Dar de alta»** con el tipo ya puesto en Cámara, el tipo de video elegido (ONVIF, RTSP, Tapo o Dahua) y la marca en Modelo. Sigue sus pasos:
    - **«Qué apareció»**: la MAC de la cámara, si la sabes (opcional).
-   - **«Quién es»**: un nombre, y los campos de video **«IP de la cámara»** (por ejemplo `192.0.2.20`), **«Usuario»** y **«Contraseña»**, con el usuario de solo ver del paso 2. En cámaras ONVIF y RTSP, **«Probar antes de dar de alta»** tiene un botón **«Probar»** que lee la cámara una vez; las cámaras Tapo y los DVR Dahua todavía no se pueden probar antes de agregarlos (llega pronto a la app).
+   - **«Quién es»**: un nombre y el tipo de video. Ahí puedes probar la cámara con **«Probar antes de dar de alta»**: escribe **«IP de la cámara»** (por ejemplo `192.0.2.20`), **«Usuario»** y **«Contraseña»** con el usuario de solo ver del paso 2 y presiona **«Probar»**; lee la cámara una vez, en todos los tipos de video (ONVIF, RTSP, Tapo y Dahua). Ese usuario y esa contraseña son solo para la prueba y no se guardan.
    - **«Dónde está»**, **«Cómo se vigila»** y **«Revisar»**, y guarda.
+3. Abre la ficha de la cámara nueva. Junto a **«Video»** dice «falta contraseña»: presiona **«Poner»** y escribe el usuario de solo ver del paso 2 en **«Usuario»** y **«Contraseña»**. Sin este paso la cámara no tiene video.
 
 ![La pantalla Cámaras con las cámaras de demostración](../../img/tutorials/es/camera-cameras.png)
 

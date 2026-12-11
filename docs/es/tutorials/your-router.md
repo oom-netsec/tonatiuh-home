@@ -34,7 +34,9 @@ En un minuto la portada muestra cuánto se está bajando y subiendo. UPnP no lis
 
 ## 3. Mira lo que lee tu router
 
-En un router o un controlador que lee su propio conector (OpenWrt, MikroTik, OPNsense, TP-Link Archer, FRITZ!Box y TR-064, Netgear, UniFi, Omada), **Red → «Routers»** («Routers y controladores») muestra, de cada uno, lo que leyó: el sistema (nombre, modelo, versión, tiempo encendido), la WAN, los clientes según cómo se conectan, y sus interfaces, puntos de acceso, switches con sus puertos y PoE, y gateways. Lo que no leyó dice «sin datos», y un conector que falla muestra ahí su error. Cada una de esas fichas de «Agregar aparato» tiene además el enlace «Ver lo que lee» a esta página.
+En un router o un controlador que lee su propio conector (OpenWrt, MikroTik, OPNsense, FRITZ!Box y TR-064, Netgear, UniFi, Omada), **Red → «Routers»** («Routers y controladores») muestra, de cada uno, lo que leyó: el sistema (nombre, modelo, versión, tiempo encendido), la WAN, los clientes según cómo se conectan, y sus interfaces, puntos de acceso, switches con sus puertos y PoE, y gateways. Lo que no leyó dice «sin datos», y un conector que falla muestra ahí su error. Cada una de esas fichas de «Agregar aparato» tiene además el enlace «Ver lo que lee» a esta página.
+
+Un TP-Link Archer no está en esa pantalla: su conector lee solo los clientes conectados, y sus clientes de Wi-Fi aparecen en **Red → «Wi-Fi»** con «vía TP-Link» como punto de acceso.
 
 ![Red → Routers: lo que lee cada router y controlador](../../img/tutorials/es/your-router-controllers.png)
 

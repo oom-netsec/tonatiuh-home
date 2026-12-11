@@ -11,8 +11,6 @@
 
 # compose's internal network (NETWORK_BASE, 172.31.250 by default) and the bases of the parallel rehearsals: only in the files
 # that define or test them (audit 0.4, R35)
-network 172.31.250.0/23
-network 172.31.252.0/23
 network-file release/compose/** 172.31.250.0/22
 network-file release/site/** 172.31.250.0/22
 network-file release/tests/** 172.31.250.0/22

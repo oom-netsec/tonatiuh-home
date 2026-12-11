@@ -1,0 +1,3 @@
+# The allowlist baseline (audit 0.4, R4). The first commit that adds this file marks where the rule «a list never authorises
+# itself» starts: guardian.sh --range judges the history before it as 0.3.1 did (that history was reviewed), and this commit
+# and every one after it with R4. Changing or deleting this file needs «Allowlist-change: <reason>» in the commit message.

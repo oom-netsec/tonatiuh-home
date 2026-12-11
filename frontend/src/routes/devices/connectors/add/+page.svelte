@@ -8,7 +8,7 @@
   import { session } from '#lib/state/session.svelte';
   import { ui } from '#lib/state/ui.svelte';
   import { num } from '#lib/format';
-  import { buildBlock, failure, otherDestination, valuesOf, type Failure as FieldFailure, type Value } from '#lib/devices/connectors';
+  import { applies, buildBlock, failure, itemFaults, itemSecrets, otherDestination, rowsOf, rowsValue, valuesOf, type Failure as FieldFailure, type Items, type Row, type Value } from '#lib/devices/connectors';
   import { SOURCE } from '#lib/operations/names';
   import Icon from '#lib/components/Icon.svelte';
   import Letters from '#lib/motion/Letters.svelte';
@@ -43,16 +43,23 @@
   let testResult = $state<E['ConnectorTest'] | null>(null), testing = $state(false), saving = $state(false), error = $state('');
   let paraReady = '';
   // Al elegir otro tipo (o al llegar lo guardado), los campos empiezan de nuevo; los secretos nunca vienen.
-  $effect(() => { const k = `${id}|${!!rB?.data}`; if (type && k !== paraReady) { paraReady = k; values = valuesOf(type, saved?.fields); secrets = {}; testResult = null; error = ''; } });
+  $effect(() => { const k = `${id}|${!!rB?.data}`; if (type && k !== paraReady) { paraReady = k; values = valuesOf(type, saved?.fields); for (const c of type.fields) if (c.items && !rowsOf(values[c.name] ?? '').length && !c.optional) values[c.name] = '[{}]'; secrets = {}; testResult = null; error = ''; } });
   const title = (t: E['ConnectorType']) => (t.recognizes[0] ? `${t.recognizes[0].brand} · ${t.recognizes[0].model}` : t.id);
-  const FAULTS: Record<FieldFailure, () => string> = { missing: () => tr('devices.missing'), ip: () => tr('devices.ipSuch1920'), port: () => tr('devices.number165535Switch'), url: () => tr('devices.addressStartingHttpHttps'), fingerprint: () => tr('devices.sha256Fingerprint64'), mac: () => tr('devices.sixPairsSeparatedSuch'), address: () => tr('devices.nameIpPortSuch'), json: () => tr('devices.isntValidJsonShape') };
-  const faults = $derived(type ? type.fields.map((c) => [c.name, failure(c.type, values[c.name] ?? '', c.optional)] as const).filter(([, f]) => f) : []);
+  const FAULTS: Record<FieldFailure, () => string> = { missing: () => tr('devices.missing'), ip: () => tr('devices.ipSuch1920'), port: () => tr('devices.number165535Switch'), url: () => tr('devices.addressStartingHttpHttps'), fingerprint: () => tr('devices.sha256Fingerprint64'), mac: () => tr('devices.sixPairsSeparatedSuch'), address: () => tr('devices.nameIpPortSuch'), json: () => tr('devices.isntValidJsonShape'), key: () => tr('devices.itemKeyRule'), tooMany: () => tr('devices.atMost8') };
+  // A list with items is asked row by row (audit 0.4 K1): its faults and secrets come from its rows.
+  const rows = (c: E['ConnectorField']) => rowsOf(values[c.name] ?? '');
+  const faults = $derived(type ? type.fields.map((c) => [c.name, c.items ? (rows(c).length || c.optional ? null : 'missing') : failure(c.type, values[c.name] ?? '', c.optional)] as const).filter(([, f]) => f) : []);
+  const rowFaults = $derived(type ? type.fields.flatMap((c) => (c.items ? itemFaults(c.items, rows(c)).map(([i, n, e]) => ({ at: `${c.name}|${i}|${n}`, e })) : [])) : []);
+  const rowSecrets = $derived(type ? type.fields.flatMap((c) => (c.items ? itemSecrets(c.items, rows(c)) : [])) : []);
+  const put = (c: E['ConnectorField'], it: Items, i: number, n: string, v: string) => { const l = rows(c); l[i] = { ...l[i], [n]: v }; values[c.name] = rowsValue(it, l).replace(/^\[\]$/, ''); };
+  const keep = (c: E['ConnectorField'], it: Items, l: Row[]) => (values[c.name] = l.length ? rowsValue(it, l) : '');
+  const fault = (c: string, i: number, n: string) => rowFaults.find((x) => x.at === `${c}|${i}|${n}`)?.e;
   // Con otro destino, lo guardado no viaja: cada secreto que estaba puesto se vuelve a escribir (auditoría 0.2).
   const other = $derived(!!type && otherDestination(type, values, saved?.fields));
   const set = (n: string) => !other && !!saved?.secrets[n] && secrets[n] === undefined;
   const asks = (s: { name: string; optional: boolean }) => !s.optional || (other && !!saved?.secrets[s.name]);
-  const secretMissing = $derived(!!type?.secrets.some((s) => asks(s) && !set(s.name) && !secrets[s.name]));
-  const complete = $derived(!!type && !faults.length && !secretMissing);
+  const secretMissing = $derived(!!type?.secrets.some((s) => asks(s) && !set(s.name) && !secrets[s.name]) || rowSecrets.some((s) => !set(s.name) && !secrets[s.name]));
+  const complete = $derived(!!type && !faults.length && !rowFaults.length && !secretMissing);
   const block = () => buildBlock(type!, values, secrets);
   const choose = (t: string) => { id = t; go(2); };
   const open = (e: Entry) => { entry = e; go(1); };
@@ -74,6 +81,20 @@
   }
   const remove = () => (ui.confirms = { title: tr('devices.removeDevice2', { name: title(type!) }), text: type!.factoryDefault ? tr('devices.settingsDeletedGoesBack') : tr('devices.settingsPasswordsDeletedTonatiuh'), button: tr('devices.remove'), danger: true, run: async () => { await request(api.DELETE('/connectors/{connector}/block', { params: { path: { connector: id } } })); refresh('connectors'); refresh('sources'); void goto('/settings/sources'); } });
 </script>
+
+{#snippet secret(name: string, label: string, optional: boolean)}
+  <div class="secret">
+    {#if set(name)}
+      <p class="label">{label}</p>
+      <p class="row"><span class="chip">{tr('devices.set2')}</span><button type="button" class="button small" onclick={() => (secrets[name] = '')}>{tr('devices.change')}</button><button type="button" class="button small floorPlan" onclick={() => (secrets[name] = null)}>{tr('devices.remove')}</button></p>
+    {:else if secrets[name] === null && !other}
+      <p class="label">{label}</p>
+      <p class="row"><span class="warning-t">{tr('devices.willRemovedSave')}</span><button type="button" class="button small floorPlan" onclick={() => (secrets[name] = undefined)}>{tr('devices.undo')}</button></p>
+    {:else}
+      <label class="label">{label}{optional ? ` ${tr('devices.optional')}` : ''} <input class="field" type="password" autocomplete="new-password" bind:value={() => secrets[name] ?? '', (v) => (secrets[name] = v)} /></label>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="add">
   <header><a class="link" href="/devices/connectors">{tr('common.appliances')}</a><h1><Letters text={editing ? tr('devices.configureDevice') : tr('devices.addDevice2')} /></h1></header>
@@ -130,6 +151,21 @@
       <form class="fields" onsubmit={(e) => e.preventDefault()}>
         {#each type.fields as c (c.name)}{@const f = failure(c.type, values[c.name] ?? '', c.optional)}
           {#if c.type === 'yes'}<label class="checkbox width"><input type="checkbox" bind:checked={() => !!values[c.name], (v) => (values[c.name] = v)} /> {c.label}</label>
+          {:else if c.items}{@const it = c.items}{@const l = rows(c)}
+            <fieldset class="items width"><legend class="label">{c.label}</legend>
+              {#each l as row, i (i)}
+                <div class="item" role="group" aria-label={tr('devices.switchN', { n: i + 1 })}>
+                  {#each it.fields.filter((x) => applies(it, x.when, row)) as x (x.name)}{@const e = fault(c.name, i, x.name)}
+                    <div>{#if x.type === 'choice'}<label class="label">{x.label} <select class="field" value={row[x.name] || x.default} onchange={(ev) => put(c, it, i, x.name, ev.currentTarget.value)}>{#each x.choices ?? [] as o (o)}<option value={o}>{o}</option>{/each}</select></label>
+                    {:else}<label class="label">{x.label}{x.optional ? ` ${tr('devices.optional')}` : ''} <input class="field mono" spellcheck="false" autocapitalize="none" value={row[x.name] ?? ''} oninput={(ev) => put(c, it, i, x.name, ev.currentTarget.value)} aria-invalid={!!e && e !== 'missing'} /></label>{/if}
+                    {#if e && e !== 'missing'}<p class="field-error">{FAULTS[e]()}</p>{/if}</div>
+                  {/each}
+                  {#each itemSecrets(it, [row]) as x (x.name)}{@render secret(x.name, x.label, false)}{/each}
+                  <p class="width"><button type="button" class="button small floorPlan" onclick={() => keep(c, it, l.filter((_, k) => k !== i))}>{tr('devices.removeSwitch')}</button></p>
+                </div>
+              {/each}
+              {#if l.length < 8}<button type="button" class="button small" onclick={() => keep(c, it, [...l, {}])}>{tr('devices.addSwitch')}</button>{/if}
+            </fieldset>
           {:else if c.type === 'list' || c.type === 'map' || c.type === 'fields'}
             <label class="label width">{c.label}{c.optional ? ` ${tr('devices.optional')}` : ''} <textarea class="field mono" rows="3" spellcheck="false" bind:value={() => String(values[c.name] ?? ''), (v) => (values[c.name] = v)} aria-invalid={!!f && String(values[c.name] ?? '').trim() !== ''}></textarea></label>
             {#if f && String(values[c.name] ?? '').trim()}<p class="field-error width">{FAULTS[f]()}</p>{/if}
@@ -138,21 +174,9 @@
             {#if f && f !== 'missing'}<p class="field-error">{FAULTS[f]()}</p>{/if}</div>
           {/if}
         {/each}
-        {#each type.secrets as s (s.name)}
-          <div class="secret">
-            {#if set(s.name)}
-              <p class="label">{s.label}</p>
-              <p class="row"><span class="chip">{tr('devices.set2')}</span><button type="button" class="button small" onclick={() => (secrets[s.name] = '')}>{tr('devices.change')}</button><button type="button" class="button small floorPlan" onclick={() => (secrets[s.name] = null)}>{tr('devices.remove')}</button></p>
-            {:else if secrets[s.name] === null && !other}
-              <p class="label">{s.label}</p>
-              <p class="row"><span class="warning-t">{tr('devices.willRemovedSave')}</span><button type="button" class="button small floorPlan" onclick={() => (secrets[s.name] = undefined)}>{tr('devices.undo')}</button></p>
-            {:else}
-              <label class="label">{s.label}{s.optional && !asks(s) ? ` ${tr('devices.optional')}` : ''} <input class="field" type="password" autocomplete="new-password" bind:value={() => secrets[s.name] ?? '', (v) => (secrets[s.name] = v)} /></label>
-            {/if}
-          </div>
-        {/each}
+        {#each type.secrets as s (s.name)}{@render secret(s.name, s.label, s.optional && !asks(s))}{/each}
       </form>
-      {#if other && type.secrets.some((s) => saved?.secrets[s.name])}<p class="warning-t row" role="status"><Icon n="warning" t={16} /> {tr('devices.whereConnectsChangedType')}</p>{/if}
+      {#if other && [...type.secrets, ...rowSecrets].some((s) => saved?.secrets[s.name])}<p class="warning-t row" role="status"><Icon n="warning" t={16} /> {tr('devices.whereConnectsChangedType')}</p>{/if}
       <p class="dim">{tr('devices.passwordsKeysStoredEncrypted')}</p>
 
       <section class="test" aria-live="polite">
@@ -184,6 +208,7 @@
   .none { padding: 1.2rem 0; border-top: 1px solid var(--filo); max-width: 52rem; } .none .row { gap: 1.4rem; flex-wrap: wrap; } .all { margin-top: 1rem; } .all summary { cursor: pointer; margin-bottom: 1rem; }
   .entry h2 { margin-bottom: 0.4rem; } .entry h3 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; } .discovery { max-width: 52rem; padding: 0.9rem 1.1rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); }
   .entry ol, .entry ul { padding-left: 1.4rem; } .entry ol { list-style: decimal; } .entry ul { list-style: disc; } .entry li { margin: 0.2rem 0; }
+  .items { display: grid; gap: 1rem; border: 0; padding: 0; margin: 0; } .item { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1.6rem; padding: 1rem 1.1rem; border: 1px solid var(--filo-fuerte); border-radius: var(--corte); } .item p { margin: 0; }
   .sees { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; } .entry .footer { margin-top: 1.6rem; }
-  @media (max-width: 620px) { .fields, .sees { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) { .fields, .sees, .item { grid-template-columns: minmax(0, 1fr); } }
 </style>

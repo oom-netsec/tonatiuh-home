@@ -22,9 +22,11 @@ export const ops = Object.entries(api.paths).flatMap(([path, p]) => Object.entri
 const IS_TEXTS = Object.fromEntries(Object.entries(YAML.parse(readFileSync(`${REPO}contract/texts/en.yaml`, 'utf8'))).map(([k, t]) => [k, { text: t }])); // the core speaks English
 const withLabel = (name, key) => ({ label: IS_TEXTS[key]?.text ?? name, ...(IS_TEXTS[key] ? { texts: { label: { key, data: {} } } } : {}) });
 const CONNECTORS = YAML.parse(readFileSync(`${REPO}contract/connectors.yaml`, 'utf8')).connectors, FACTORY = ['discovery', 'host', 'probes', 'internet', 'speed'];
+// Like the core: a list field's elements, with labels from connector.field.<field>.<name> and connector.secret.<name without {KEY}_>.
+const items = (field, it) => ({ fields: it.fields.map((f) => ({ ...f, ...withLabel(f.name, `connector.field.${field.toLowerCase().replaceAll('.', '_')}.${f.name}`), optional: !!f.optional })), secrets: it.secrets.map((x) => ({ ...x, ...withLabel(x.name, `connector.secret.${x.name.replace('{KEY}_', '').toLowerCase()}`) })) });
 const WITH_TYPES = Object.entries(CONNECTORS).map(([id, c]) => ({
   id, version: c.version, sources: c.sources, recognizes: (c.recognizes ?? []).map(({ brand, model }) => ({ brand, model })), factoryDefault: FACTORY.includes(id), reachesInternet: id === 'speed',
-  fields: Object.entries(c.configuration?.collector ?? {}).filter(([n, t]) => !t.startsWith('path') && n !== 'go2rtc' && n !== 'syslog.listen').map(([name, t]) => ({ name, ...withLabel(name, `connector.field.${name.toLowerCase().replaceAll('.', '_')}`), type: t.replace('?', ''), optional: t.endsWith('?') })),
+  fields: Object.entries(c.configuration?.collector ?? {}).filter(([n, t]) => !t.startsWith('path') && n !== 'go2rtc' && n !== 'syslog.listen').map(([name, t]) => ({ name, ...withLabel(name, `connector.field.${name.toLowerCase().replaceAll('.', '_')}`), type: t.replace('?', ''), optional: t.endsWith('?'), ...(c.items?.[name] ? { items: items(name, c.items[name]) } : {}) })),
   secrets: (c.secrets?.collector ?? []).map((s) => ({ name: s.replace('?', ''), ...withLabel(s.replace('?', ''), `connector.secret.${s.replace('?', '').toLowerCase()}`), optional: s.endsWith('?') })), limit: c.limit, unknowns: c.unknowns ?? [],
 }));
 /** Como el núcleo: solo PNG, JPEG o SVG de hasta 2 MB; el tipo se mira en los bytes, no en lo que diga el archivo. */
@@ -372,7 +374,8 @@ export function create() {
     connectorBlocks: () => [...blocks.values()],
     setConnectorBlock: ({ p, b, sess }) => {
       const t = blockChecks(p.connector, b), before = blocks.get(t.id), now = new Date().toISOString();
-      const secrets = Object.fromEntries(t.secrets.map((x) => [x.name, b.secrets && x.name in b.secrets ? b.secrets[x.name] !== null : !!before?.secrets[x.name]]));
+      const perItem = Object.keys(b.secrets ?? {}).filter((n) => /^(SNMP|SW)_[A-Z0-9_]{1,24}_(USER|AUTH|PRIV|COMMUNITY)$/.test(n) && !t.secrets.some((x) => x.name === n)); // like SecretHas: each element's
+      const secrets = Object.fromEntries([...t.secrets.map((x) => x.name), ...perItem, ...Object.keys(before?.secrets ?? {})].map((n) => [n, b.secrets && n in b.secrets ? b.secrets[n] !== null : !!before?.secrets[n]]));
       const x = { id: t.id, fields: b.fields, secrets, changed: now, who: sess.user ?? 'admin', reload: { state: 'pending', changed: now, armed: before?.reload.armed ?? null, error: null } };
       blocks.set(t.id, x);
       setTimeout(() => { if (blocks.get(t.id) === x) x.reload = { ...x.reload, state: 'up_to_date', armed: new Date().toISOString() }; }, 300).unref();

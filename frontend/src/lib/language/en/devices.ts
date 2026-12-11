@@ -484,4 +484,9 @@ export default {
   markSyslogSender: 'Go to its device',
   camerasAddedAsDevices: 'Cameras are added one by one, as devices: its address and account go with each camera.',
   syslogNothingHere: 'Nothing to set up here. Point its syslog at Tonatiuh, then mark it as “Sends syslog” on its device page.',
+  switchN: 'Switch {n}',
+  addSwitch: 'Add a switch',
+  removeSwitch: 'Remove this switch',
+  itemKeyRule: 'Lowercase letters, digits and -, starting with a letter; each switch its own, and not switch, ewc, wifi, modem, tplink, dvr or other',
+  atMost8: 'At most 8 switches',
 } as const satisfies Translation<typeof es>;

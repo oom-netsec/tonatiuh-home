@@ -10444,9 +10444,11 @@ components:
           - list
           - map
           - 'yes'
-          description: 'ip: IPv4; port: 1 to 65535 (or a switch port, in tplink.port); url: http(s), without username or password; fingerprint: SHA-256 in hex; address: host:port; yes: boolean; fields and map: object of string to string; list: the other switches, [{key, host, port?}]'
+          description: 'ip: IPv4; port: 1 to 65535 (or a switch port, in tplink.port); url: http(s), without username or password; fingerprint: SHA-256 in hex; address: host:port; yes: boolean; fields and map: object of string to string; list: up to 8 objects, each as items says'
         optional:
           type: boolean
+        items:
+          $ref: '#/components/schemas/ConnectorItems'
         texts:
           $ref: '#/components/schemas/Texts'
       required:
@@ -10454,6 +10456,79 @@ components:
       - label
       - type
       - optional
+    ConnectorItems:
+      type: object
+      additionalProperties: false
+      description: 'Only for a list field (always there for one): what each element holds, so a form can ask for it, from connectors.yaml items. secrets go one set per element in NewConnectorBlock.secrets (and are reported in ConnectorBlock.secrets) like the fixed ones, each named by replacing {KEY} with the element''s key in upper case and - as _ (core-2 → SNMP_CORE_2_USER)'
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,30}$
+                description: The element's key in the block; never translated
+              label:
+                type: string
+                description: What is shown, canonical (connector.field.<list field>.<name>); in another language, texts.label
+              type:
+                type: string
+                enum:
+                - key
+                - ip
+                - port
+                - choice
+                description: 'key: a-z, digits and -, up to 24, starting with a letter, unique in the list and not switch, ewc, modem, tplink, dvr or other; ip: IPv4; port: 1 to 65535; choice: one of choices'
+              optional:
+                type: boolean
+              choices:
+                type: array
+                items:
+                  type: string
+              default:
+                type: string
+                description: The value a missing choice takes
+              when:
+                type: object
+                additionalProperties:
+                  type: string
+                description: Asked only if the element's other fields have these values (a missing one counts as its default); otherwise it is left out
+              texts:
+                $ref: '#/components/schemas/Texts'
+            required:
+            - name
+            - label
+            - type
+            - optional
+        secrets:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+                pattern: ^[A-Z][A-Z0-9_]*\{KEY\}[A-Z0-9_]*$
+                description: Template of the secret's name; {KEY} as said above. Never translated
+              label:
+                type: string
+                description: What is shown, canonical (connector.secret.<name without {KEY}_, lowercase>); in another language, texts.label
+              when:
+                type: object
+                additionalProperties:
+                  type: string
+                description: Required only if the element's fields have these values (a missing one counts as its default); otherwise not asked
+              texts:
+                $ref: '#/components/schemas/Texts'
+            required:
+            - name
+            - label
+      required:
+      - fields
+      - secrets
     NewConnectorBlock:
       type: object
       additionalProperties: false

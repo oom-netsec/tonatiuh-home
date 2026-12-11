@@ -13,7 +13,8 @@
         "Agents speak protocol v2 (an English MQTT topic and fields). Agents already installed with v1 keep being read until 1.0, so you don't need to touch them now.",
         "Cameras: every kind, Tapo and Dahua included, can be tested before adding it. The user and password typed for the test are not saved: set them on the camera's page afterwards («Set it» next to «Video»).",
         "Updates are safer: an update cut short (a power cut, a reboot) either finishes or goes back on the next run, and never puts an old copy over a running 0.4; if the databases cannot be saved first (a full disk), the old version starts again and says why. On Podman, restart through tonatiuh or its service: a bare compose down and up could leave the panel unreachable, and tonatiuh now clears what caused it.",
-        "A router or controller whose reading fails shows the error, never the last data as if it were current; a switch port with no link state or speed says no data instead of a guess."
+        "A router or controller whose reading fails shows the error, never the last data as if it were current; a switch port with no link state or speed says no data instead of a guess.",
+        "Known issue: the Caddy at the edge carries go-jose v3 through its certificate code (caddypki, from smallstep), with four advisories, GO-2026-6810 to 6813. Tonatiuh's edge configuration does not reach that code; they are accepted until 2027-03-31 or until smallstep moves to go-jose v4, and the release check turns red again after that date."
       ],
       "es": [
         "Cambio que rompe a quien usa la API: la API y su contrato pasan al inglés. Cambian las rutas (por ejemplo /api/v1/live en vez de /api/v1/viva), los campos del JSON van en inglés y todo error llega como {code, message, requestId}. No hay una segunda API en español: hay que actualizar los guiones, integraciones y marcadores sobre /api/v1. docs/glossary.md da el nombre en inglés de cada nombre de la 0.3.",
@@ -26,7 +27,8 @@
         "Los agentes hablan el protocolo v2 (tema MQTT y campos en inglés). Los agentes ya instalados con la v1 se siguen leyendo hasta la 1.0, así que no hace falta tocarlos ahora.",
         "Cámaras: cualquier tipo, Tapo y Dahua incluidas, se puede probar antes de agregarla. El usuario y la contraseña que escribes para la prueba no se guardan: ponlos después en la ficha de la cámara («Poner» junto a «Video»).",
         "Las actualizaciones son más seguras: una actualización cortada (un apagón, un reinicio) termina o vuelve atrás en la siguiente corrida, y nunca pone una copia vieja encima de una 0.4 que ya corre; si antes no se pueden guardar las bases (un disco lleno), la versión anterior arranca otra vez y dice por qué. En Podman, reinicia con tonatiuh o con su servicio: un compose down y up a mano podía dejar el panel sin respuesta, y tonatiuh ahora limpia lo que lo causaba.",
-        "Un router o controlador cuya lectura falla muestra el error, nunca los últimos datos como si fueran actuales; un puerto de switch sin estado de enlace ni velocidad dice sin datos en vez de adivinar."
+        "Un router o controlador cuya lectura falla muestra el error, nunca los últimos datos como si fueran actuales; un puerto de switch sin estado de enlace ni velocidad dice sin datos en vez de adivinar.",
+        "Problema conocido: el Caddy de la entrada trae go-jose v3 por su código de certificados (caddypki, de smallstep), con cuatro avisos, GO-2026-6810 a 6813. La configuración de la entrada de Tonatiuh no llega a ese código; se aceptan hasta el 2027-03-31 o hasta que smallstep pase a go-jose v4, y la comprobación de la versión vuelve a rojo después de esa fecha."
       ]
     },
     {

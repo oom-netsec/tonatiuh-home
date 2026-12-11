@@ -15,8 +15,8 @@ else grep -q 'the hooks are off.*core.hooksPath' <<<"$s" && echo "  ✓ without 
 rm -rf "$t"
 grep -q 'config core.hooksPath .githooks' "$R/release/rehearse.sh" && echo "  ✓ rehearse.sh turns the hooks on in its clone" || { echo "  ✗ rehearse.sh does not turn the hooks on in its clone"; failures=1; }
 # the steps themselves (audit 0.4, R11): a fake repo whose steps log their command line; the one named in $f/fail fails
-f=$(mktemp -d); trap 'rm -rf "$f"' EXIT; r=$f/repo; mkdir -p "$r/release/ci" "$r/release/guardian" "$r/release/tests" "$r/release/contract" "$f/bin" "$f/home"
-cp "$R/release/ci/all.sh" "$r/release/ci/"; cp "$R/release/env.sh" "$r/release/"; echo '{}' >"$r/release/contract/package.json"
+f=$(mktemp -d); trap 'rm -rf "$f"' EXIT; r=$f/repo; mkdir -p "$r/frontend" "$r/release/ci"  "$r/release/guardian" "$r/release/tests" "$r/release/contract" "$f/bin" "$f/home"
+touch "$r/frontend/.keep"; cp "$R/release/ci/all.sh" "$r/release/ci/"; cp "$R/release/env.sh" "$r/release/"; echo '{}' >"$r/release/contract/package.json"
 for s in guardian/guardian.sh tests/contract-red.sh ci/backend.sh ci/frontend.sh ci/release.sh ci/secrets.sh; do
   printf '#!/bin/sh\necho "${0#./}" "$@" >>"%s/steps"\necho "${0##*/} offline=${TONATIUH_OFFLINE:-}${TONATIUH_SIN_RED:-}" >>"%s/env"\n[ "${0##*/}" != "$(cat "%s/fail" 2>/dev/null)" ]\n' "$f" "$f" "$f" >"$r/release/$s"; chmod +x "$r/release/$s"
 done
@@ -27,6 +27,7 @@ ci() { rm -f "$f/steps"; HOME=$f/home PATH="$f/bin:$PATH" TONATIUH_BLOCKLIST="$f
 ci && echo "  ✓ every step green: the CI is green" || { echo "  ✗ the fake CI failed: $(tail -3 "$f/out")"; failures=1; }
 grep -qx "release/guardian/guardian.sh --blocklist $f/blocklist --range HEAD" "$f/steps" && echo "  ✓ the guardian runs over the history (--range HEAD)" || { echo "  ✗ no guardian --range HEAD: $(cat "$f/steps")"; failures=1; }
 grep -qx "release/guardian/guardian.sh --blocklist $f/blocklist --tree ." "$f/steps" && echo "  ✓ the guardian runs over the tree" || { echo "  ✗ no guardian --tree .: $(cat "$f/steps")"; failures=1; }
+grep -qx "npm run browser" "$f/steps" && echo "  ✓ the whole browser suite (Playwright) runs" || { echo "  ✗ no Playwright step: $(cat "$f/steps")"; failures=1; }
 grep -qx "release/ci/secrets.sh" "$f/steps" && echo "  ✓ the secrets step runs" || { echo "  ✗ no secrets step: $(cat "$f/steps")"; failures=1; }
 # the maintainer's CI always runs govulncheck (audit 0.4, R32): an offline switch inherited from the caller does not reach the steps
 rm -f "$f/env"; TONATIUH_OFFLINE=1 TONATIUH_SIN_RED=1 ci

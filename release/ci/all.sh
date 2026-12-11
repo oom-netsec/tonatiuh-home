@@ -10,6 +10,7 @@ contract|release/contract|npm run generate
 contract|.|release/tests/contract-red.sh
 backend|.|release/ci/backend.sh
 frontend|.|release/ci/frontend.sh
+browser|frontend|npm run browser
 release|.|release/ci/release.sh
 secrets|.|release/ci/secrets.sh'
 case "${1:-}" in --list | --lista) echo "$STEPS"; exit;; '') ;; *) sed -n '2,3p' "$0" >&2; exit 2;; esac

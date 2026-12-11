@@ -1,9 +1,10 @@
-// Manual screenshots (docs/screenshots in English, docs/es/capturas in Spanish): solo del simulador, con datos de ejemplo. PNG de Chromium (sin EXIF). Pide `npm run build` antes.
+// Manual screenshots (docs/screenshots in English, docs/es/capturas in Spanish): from the simulator only, with example data. Chromium PNGs (no EXIF). Needs `npm run build` first.
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { create } from '../simulator/server.mjs';
 import { serve } from './serve.mjs';
+import { englishDemo } from './english-demo.mjs';
 
 // `node tools/screenshots.mjs tutorials`: the tutorials' screenshots, in docs/img/tutorials/<language>/.
 const TUTORIALS = process.argv[2] === 'tutorials';
@@ -66,6 +67,7 @@ try {
     servers.push(web, sim);
     await fetch(`http://127.0.0.1:${pa}/__sim`, { method: 'POST', body: JSON.stringify({ firstRun: !TUTORIALS, silence: true }) });
     const ctx = await nav.newContext({ viewport: { width: 1280, height: 800 }, locale: language, timezoneId: 'UTC', reducedMotion: 'reduce' });
+    if (language === 'en') await englishDemo(ctx); // English screens with English demo data (audit 0.4 D25)
     const p = await ctx.newPage();
     await p.addInitScript((i) => { sessionStorage.setItem('tonatiuh.intro', '1'); localStorage.setItem('tonatiuh.language', i); }, language);
     let inside = false;

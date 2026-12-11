@@ -34,3 +34,19 @@ cases:
 - {brand: Ubiquiti, model: UDM Pro, first: ubiquiti_unifi}
 - {brand: Ubiquiti, model: USW-24, first: ubiquiti_switch}
 - {brand: Netgear, model: GS308E, first: netgear_plus}
+# The usual spellings of names with punctuation find the same entry (alias patterns in devices.yaml)
+- {model: FRITZ!Box 7590, first: fritzbox}
+- {model: fritzbox 7590, first: fritzbox}
+- {model: fritz box 7590, first: fritzbox}
+- {model: TL SG108E, first: tplink_easy_smart}
+- {model: TLSG108E, first: tplink_easy_smart}
+- {model: TL SG2008, first: tplink_jetstream}
+- {model: USW 24, first: ubiquiti_switch}
+- {model: USW24, first: ubiquiti_switch}
+- {model: ES 24 Lite, first: ubiquiti_switch}
+- {model: WS C2960X 24PS L, first: cisco_ios}
+- {model: GL MT3000, first: glinet}
+- {model: DGS 1210 10P, first: dlink_dgs}
+- {model: DH XVR5108, first: dahua}
+- {model: DS 2CD2143G2, first: hikvision}
+- {brand: Google, model: Google Wi-Fi, first: google_wifi}

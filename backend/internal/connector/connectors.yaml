@@ -311,7 +311,7 @@ connectors:
     - Built from the public specification; no real responses recorded yet
     - Which models and firmware answer changes with each one
     - 'It has no read-only user: the admin password is used, and only to read'
-    - 'Over http its login sends the admin password unencrypted: https (port 5555 on many models) with its fingerprint avoids it'
+    - 'Over http its login sends the admin password unencrypted: https (the port of the router''s https page, per its manual) with its fingerprint avoids it'
   probes:
     version: 0.1.0
     sources: [probes]

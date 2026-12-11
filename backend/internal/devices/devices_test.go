@@ -229,6 +229,16 @@ func TestAddressGuard(t *testing.T) {
 	}
 }
 
+// Verification 0.4 (VD4): no vendor fact without a source: the netgear https port is the one its manual gives, not «5555».
+func TestNoUnsourcedNetgearPort(t *testing.T) {
+	for _, f := range []string{"../../../contract/devices.yaml", "../../../contract/connectors.yaml", "../../../contract/texts/en.yaml", "../../../contract/texts/es.yaml"} {
+		d, _ := os.ReadFile(f)
+		if strings.Contains(string(d), "5555") {
+			t.Errorf("%s still says 5555", f)
+		}
+	}
+}
+
 // Verification 0.4 (VD6): the steps name the button as it reads, «Test connection» / «Probar conexión».
 func TestStepsNameTheButton(t *testing.T) {
 	es, err := os.ReadFile("../../../contract/texts/es.yaml")

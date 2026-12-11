@@ -468,7 +468,7 @@ red "a crash of the blocklist forms' builder stops the guardian" "cannot build t
 d=$(tree pycrash-bin); printf 'ELF\0%s\0' "$term" >"$d/core"
 red "a crash of the repository URL helper is a finding" "helper-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=TONATIUH_REPO_URL TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 # VR7: an identity.py crash is a finding (the guard e9cfcad added had no test)
-r8="$tmp/repo8"; git init -q -b main "$r8"; git -C "$r8" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m Start
+r8="$tmp/repo-gitleaks-parent"; git init -q -b main "$r8"; git -C "$r8" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m Start
 base8=$(git -C "$r8" rev-parse HEAD); git -C "$r8" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --allow-empty -m "Outside contribution"
 red "an identity.py crash is a finding, not a pass" "identity:0:identity-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=identity.py bash -c "cd '$r8' && '$g' --range $base8..HEAD"
 # VR3: a file name with a newline is read by every rule (NUL-separated lists), and is a finding of its own
@@ -543,6 +543,26 @@ red "pre-push: a local refs/remotes/origin/* exempts nothing (only the remote's 
 echo "the guardian over its own files"
 d=$(tree own); mkdir -p "$d/release"; cp -r "$here" "$d/release/guardian"; rm -rf "$d/release/guardian/__pycache__"
 green "the guardian's files do not trip its rules" "$g" --tree "$d"
+
+echo "guardian: range, each commit's gitleaks exemptions are its parent's (verification 0.4, VN2)"
+r8="$tmp/repo-gitleaks-parent"; git init -q -b main "$r8"; mkdir -p "$r8/release/guardian"; cp "$here/allowlist.txt" "$r8/release/guardian/"
+cm8() { git -C "$r8" -c user.name=zylant -c user.email=zylant@casa-panel.local add -A; git -C "$r8" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "$1"; }
+key8=$(printf 'aws_access_key_id = "%s"' "AKIA""Z7QWERTYUIOPLKJH")
+printf '[extend]\nuseDefault = true\n[[allowlists]]\npaths = ['"'(^|/)gen\.go$'"']
+' >"$r8/.gitleaks.toml"; echo start >"$r8/gen.go"; cm8 "Start, with an exemption for gen.go"; base8=$(git -C "$r8" rev-parse HEAD)
+printf '%s
+' "$key8" >"$r8/gen.go"; cm8 "Generated, inside the exemption"
+echo regenerated >"$r8/gen.go"; printf '[extend]
+useDefault = true
+' >"$r8/.gitleaks.toml"; cm8 "The exemption goes with what it was for"
+green "an exemption removed later still covers the commits its parent had it for" bash -c "cd '$r8' && '$g' --range $base8..HEAD"
+printf '[extend]
+useDefault = true
+[[allowlists]]
+paths = ['"'(^|/)other\.go$'"']
+' >"$r8/.gitleaks.toml"; printf '%s
+' "$key8" >"$r8/other.go"; cm8 "A key and its own exemption, together"
+red "a commit's own new exemption does not cover it" "other.go:1:gitleaks" bash -c "cd '$r8' && '$g' --range $base8..HEAD"
 
 echo
 [ "$failures" -eq 0 ] && echo "guardian: all green" || echo "guardian: $failures red"

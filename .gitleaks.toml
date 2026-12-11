@@ -1,10 +1,2 @@
-# Lo generado con el contrato comprimido (base64 partido en renglones) se parece a llaves por azar: solo esos renglones de ese archivo se saltan.
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "swaggerSpec: el contrato OpenAPI comprimido, en el código generado"
-condition = "AND"
-regexTarget = "match"
-paths = ['''(^|/)backend/internal/api/api\.gen\.go$'''] # con --arbol, gitleaks da la ruta absoluta
-regexes = ['''^[A-Za-z0-9+/=",\s]{40,}$''']

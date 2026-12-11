@@ -449,5 +449,4 @@ export default {
   gateways: 'Gateways',
   addRouter: 'Add a router or controller',
   seeWhatItReads: 'See what it reads',
-  readOverHttp: 'Read over plain http: its login and what it reads travel unencrypted.',
 } as const satisfies Translation<typeof es>;

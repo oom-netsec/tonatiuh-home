@@ -286,6 +286,6 @@ export const controllers = () => [
     gateways: [{ mac: mac(0xc3), name: 'Gateway', model: 'ER605' }] } },
   { connector: 'tr064', when: ago(42), error: 'Post "http://192.0.2.1:49000/upnp/control/wlanconfig1": context deadline exceeded', data: {
     system: { name: null, model: 'FRITZ!Box 7590', version: '8.02', uptimeS: 3_600 },
-    clients: [client(0x81, '192.0.2.81', 'Tablet', { wired: false })], interfaces: [], aps: [], switches: [], wan: { state: null, inBps: null, outBps: null }, droppedNoMac: 0, unknowns: ['clear_text'] } },
+    clients: [client(0x81, '192.0.2.81', 'Tablet', { wired: false })], interfaces: [], aps: [], switches: [], wan: { state: null, inBps: null, outBps: null }, droppedNoMac: 0, unknowns: ['http_clear_text'] } },
   { connector: 'netgear', when: null, error: 'Not answering', data: null },
 ];

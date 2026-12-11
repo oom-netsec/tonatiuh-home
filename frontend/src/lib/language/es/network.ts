@@ -447,5 +447,4 @@ export default {
   gateways: 'Puertas de enlace',
   addRouter: 'Agregar un router o controlador',
   seeWhatItReads: 'Ver lo que lee',
-  readOverHttp: 'Se lee por http sin cifrar: su inicio de sesión y lo que lee viajan sin cifrar.',
 } as const;

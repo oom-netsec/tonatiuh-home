@@ -34,7 +34,7 @@ test('cada conector con su sistema, interfaces, WAN, APs, switches con PoE, gate
   const fritz = page.getByRole('region', { name: /^FRITZ!Box/ });
   await expect(fritz).toContainText('No se pudo leer:');
   await expect(fritz).toContainText('Esta es la última lectura buena.');
-  await expect(fritz).toContainText('Se lee por http sin cifrar');
+  await expect(fritz).toContainText('Se lee por http sin cifrar: la contraseña y lo que lee viajan sin cifrar');
   await expect(page.getByRole('region', { name: /^Netgear/ })).toContainText('Todavía no se ha leído');
 
   await expect(page.locator('main')).toMatchAriaSnapshot({ name: 'controllers.aria.yml' });
@@ -48,7 +48,7 @@ test('quien no es admin ve el error público, sin direcciones ni rutas del recol
   await login(page, home, 'viewer');
   await go(page, home, PAGE);
   const fritz = page.getByRole('region', { name: /^FRITZ!Box/ });
-  await expect(fritz).toContainText('No se pudo leer:');
+  await expect(fritz).toContainText('No se pudo leer: El equipo no contesta.'); // the core's public text, in the screen's language
   await expect(fritz).not.toContainText('192.0.2.1:49000');
 });
 

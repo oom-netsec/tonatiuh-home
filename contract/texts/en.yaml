@@ -1130,3 +1130,5 @@ switch.unknown.des_privacy: "DES privacy: weak (better than v2c clear text)"
 # The 3D printer's own notices and errors, by their code (HMS_… or XXXX-XXXX)
 bambu.hms: "Warning {code}"
 bambu.error: "Error {code}"
+# A router or controller read over plain http (NetworkData.unknowns)
+network.unknown.http_clear_text: "Read over plain http: the password and what it reads travel unencrypted"

@@ -823,6 +823,7 @@ connector.secret.opnsense_key: {data: {}, text: "Llave de API del usuario lector
 connector.secret.opnsense_secret: {data: {}, text: "Secreto de API de esa llave"}
 connector.unknowns.unifi.0: {data: {}, text: "Instalaciones solo en la nube (sin consola local)"}
 connector.unknowns.unifi.1: {data: {}, text: "Las radios Wi-Fi y los equipos adoptados no se han verificado en el software del fabricante (el laboratorio no tiene qué adoptar)"}
+connector.unknowns.unifi.2: {data: {}, text: "Consolas UniFi OS (/api/auth/login y /proxy/network): hechas con descripciones públicas, aún sin verificar"}
 connector.field.unifi_url: {data: {}, text: "Dirección de UniFi Network, por ejemplo https://192.0.2.5:8443"}
 connector.field.unifi_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
 connector.field.unifi_site: {data: {}, text: "Nombre del sitio; vacío, default"}
@@ -963,7 +964,8 @@ device.ubiquiti_unifi.family: {data: {}, text: "UniFi Network (aplicación o con
 device.ubiquiti_unifi.sees.0: {data: {}, text: "Clientes, con su AP o puerto del switch"}
 device.ubiquiti_unifi.sees.1: {data: {}, text: "Los APs, los switches y sus puertos"}
 device.ubiquiti_unifi.misses.0: {data: {}, text: "En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante"}
-device.ubiquiti_unifi.misses.1: {data: {}, text: "Instalaciones de Ubiquiti solo en la nube (sin consola local)"}
+device.ubiquiti_unifi.misses.1: {data: {}, text: "Consolas UniFi OS (Cloud Key, Dream Machine, UniFi OS Server): se leen en /api/auth/login y /proxy/network, según descripciones públicas; aún sin verificar"}
+device.ubiquiti_unifi.misses.2: {data: {}, text: "Instalaciones de Ubiquiti solo en la nube (sin consola local)"}
 device.ubiquiti_unifi.steps.0: {data: {}, text: "Crea un usuario local con el rol «View Only»"}
 device.ubiquiti_unifi.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.ubiquiti_switch.family: {data: {}, text: "EdgeSwitch y switches solos (SNMP)"}

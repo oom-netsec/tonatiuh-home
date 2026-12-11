@@ -85,7 +85,7 @@ func TestRequiredIsThatCodeRequired(t *testing.T) {
 // snmp: devices [{key, host, port?, version?}] (v3 if missing), at most 8; secrets per device, never another connector's.
 func TestSNMPBlock(t *testing.T) {
 	f, ok := From("snmp")
-	if !ok || !slices.Equal(f.Sources, []string{"snmp"}) {
+	if !ok || !slices.Equal(f.Sources, []string{"sw-<key>"}) { // one per device (audit 0.4, C21)
 		t.Fatal(f)
 	}
 	dev := func(m map[string]any) map[string]any { return map[string]any{"snmp.devices": []any{m}} }

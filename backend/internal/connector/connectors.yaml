@@ -268,6 +268,7 @@ connectors:
     unknowns:
     - Cloud-only setups (no local console)
     - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+    - 'UniFi OS consoles (/api/auth/login and /proxy/network): built from public descriptions, not verified yet'
   omada:
     version: 0.1.0
     sources: [omada]

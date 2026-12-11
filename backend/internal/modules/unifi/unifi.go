@@ -1,5 +1,7 @@
 // Package unifi reads a UniFi Network application (self-hosted controller) as a local «View Only» admin: clients with their AP or
-// switch port, APs, switches and their ports. Read only: it logs in and asks only Requests (GET stat/*).
+// switch port, APs, switches and their ports. Read only: it logs in and asks only Requests (GET stat/*). A UniFi OS console (Cloud Key,
+// Dream Machine, UniFi OS Server) logs in at /api/auth/login and serves the same application under /proxy/network: told apart by
+// the classic login answering 404 there. Consoles are built from the public descriptions of that interface, not verified yet.
 package unifi
 
 import (
@@ -17,7 +19,8 @@ import (
 )
 
 // Requests is the closed list for the default site; another site has the same paths under its name.
-var Requests = []string{"POST /api/login", "GET /api/s/default/stat/sysinfo", "GET /api/s/default/stat/sta", "GET /api/s/default/stat/device"}
+var Requests = []string{"POST /api/login", "GET /api/s/default/stat/sysinfo", "GET /api/s/default/stat/sta", "GET /api/s/default/stat/device",
+	"POST /api/auth/login", "GET /proxy/network/api/s/default/stat/sysinfo", "GET /proxy/network/api/s/default/stat/sta", "GET /proxy/network/api/s/default/stat/device"}
 
 var siteShape = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
@@ -27,6 +30,7 @@ type Reader struct {
 	site       string
 	user, pass string
 	logged     bool
+	console    bool // a UniFi OS console: /api/auth/login and /proxy/network
 }
 
 // New: url is https://controller:8443; site, «default» if empty.
@@ -51,8 +55,17 @@ type answer struct {
 
 func (r *Reader) login(ctx context.Context) error {
 	b, _ := json.Marshal(map[string]string{"username": r.user, "password": r.pass})
-	if _, err := r.c.Post(ctx, "/api/login", "application/json", b, nil); err != nil {
-		if strings.Contains(err.Error(), "answered 400") || strings.Contains(err.Error(), "answered 401") {
+	p := "/api/login"
+	if r.console {
+		p = "/api/auth/login"
+	}
+	_, err := r.c.Post(ctx, p, "application/json", b, nil)
+	if err != nil && !r.console && strings.Contains(err.Error(), "answered 404") { // no classic login here: a UniFi OS console
+		r.console = true
+		return r.login(ctx)
+	}
+	if err != nil {
+		if strings.Contains(err.Error(), "answered 400") || strings.Contains(err.Error(), "answered 401") || r.console && strings.Contains(err.Error(), "answered 403") {
 			return fmt.Errorf("UniFi didn't accept the user or password: %w", reading.ErrRefused)
 		}
 		return err
@@ -63,9 +76,8 @@ func (r *Reader) login(ctx context.Context) error {
 
 // stat GETs one stat path of the site; an expired session logs in again once.
 func (r *Reader) stat(ctx context.Context, what string, into any) error {
-	p := "/api/s/" + r.site + "/stat/" + what
-	if !slices.Contains(Requests, "GET "+strings.Replace(p, "/s/"+r.site+"/", "/s/default/", 1)) {
-		panic("unifi: " + p + " is not in Requests")
+	if !slices.Contains(Requests, "GET /api/s/default/stat/"+what) { // before anything leaves, the login too
+		panic("unifi: stat/" + what + " is not in Requests")
 	}
 	for try := 0; ; try++ {
 		if !r.logged {
@@ -73,11 +85,18 @@ func (r *Reader) stat(ctx context.Context, what string, into any) error {
 				return err
 			}
 		}
+		p := "/api/s/" + r.site + "/stat/" + what
+		if r.console {
+			p = "/proxy/network" + p
+		}
+		if !slices.Contains(Requests, "GET "+strings.Replace(p, "/s/"+r.site+"/", "/s/default/", 1)) {
+			panic("unifi: " + p + " is not in Requests")
+		}
 		b, err := r.c.Get(ctx, p)
 		var a answer
 		_ = json.Unmarshal(b, &a)
 		switch {
-		case a.Meta.Msg == "api.err.LoginRequired" && try == 0:
+		case (a.Meta.Msg == "api.err.LoginRequired" || r.console && err != nil && strings.Contains(err.Error(), "answered 401")) && try == 0:
 			r.logged = false
 			continue
 		case a.Meta.Msg == "api.err.NoPermission":

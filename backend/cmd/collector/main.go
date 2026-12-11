@@ -651,8 +651,8 @@ func controller(url string, read func(context.Context) (reading.NetworkData, err
 	plain := strings.HasPrefix(strings.ToLower(url), "http:")
 	return func(ctx context.Context, _ reading.Orders) (any, error) {
 		d, err := read(ctx)
-		if errors.Is(err, reading.ErrRefused) {
-			return nil, err // nothing was read: the engine backs off (C5)
+		if err != nil { // a failed read is its error only: the core keeps the last reading and its clients (VC1); refused backs off (C5)
+			return nil, err
 		}
 		if plain {
 			d.Unknowns = append(d.Unknowns, "http_clear_text")

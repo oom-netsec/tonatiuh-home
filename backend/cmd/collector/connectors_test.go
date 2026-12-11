@@ -347,6 +347,10 @@ func TestControllerSaysClearTextAndRefusal(t *testing.T) {
 	if x, err := controller("https://192.0.2.1", no)(t.Context(), reading.Orders{}); x != nil || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(x, err)
 	}
+	down := func(context.Context) (reading.NetworkData, error) { return reading.NewNetworkData(), errors.New("connection refused") }
+	if x, err := controller("https://192.0.2.1", down)(t.Context(), reading.Orders{}); x != nil || err == nil { // VC1: an empty reading would «disconnect» everyone
+		t.Fatal("a failed read delivered a reading", x, err)
+	}
 }
 
 // Audit 0.4 (C23): a v3 device never falls back to a community that happens to be stored: without its v3 secrets it says what is

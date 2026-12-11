@@ -32,4 +32,10 @@ The simplest case, and the one most home modems support.
 
 Within a minute the home page shows how much is being downloaded and uploaded. UPnP does not list connected devices; for that, see [access points or a Wi-Fi controller](aps-or-controller.md) or a router whose connector reads clients.
 
+## 3. See what your router reads
+
+For a router or controller read by its own connector (OpenWrt, MikroTik, OPNsense, TP-Link Archer, FRITZ!Box and TR-064, Netgear, UniFi, Omada), **Network → «Routers»** («Routers and controllers») shows, for each one, what it read: the system (name, model, version, uptime), the WAN, the clients by how they connect, and its interfaces, access points, switches with their ports and PoE, and gateways. Whatever it did not read says «no data», and a connector that fails shows its error there. Each of those entries in «Add device» also has a «See what it reads» link to this page.
+
+![Network → Routers: what each router and controller reads](../img/tutorials/en/your-router-controllers.png)
+
 Next: [a managed switch](managed-switch.md).

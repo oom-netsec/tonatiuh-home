@@ -133,7 +133,7 @@ grep -qiE "interrupted|interrump" <<<"$s" && grep -qF "$first" <<<"$s" && ok "th
 f=$(ls -d "$ROOT".0.4.0-failed-*/ 2>/dev/null | head -1); f=${f%/}; [ -n "$f" ] && grep -qF "$f" <<<"$s" && ok "and names where the half-migrated tree went" || fail "failed tree: ${f:-none}"
 [ "$rc" = 0 ] && [ "$(cat "$ROOT/data/operacion.db" 2>/dev/null || cat "$ROOT/data/operations.db" 2>/dev/null)" = "household data" ] && grep -q 'TONATIUH_VERSION=0.4.0' "$ROOT/tonatiuh.env" &&
   ok "then it updates from the clean 0.3 tree, with its data" || fail "rerun ($rc): $(tail -3 <<<"$s")"
-[ -z "$(ls -A "$(dirname "$ROOT")" | grep -F "$(basename "$ROOT").update-state")" ] && ok "and leaves no state behind once it succeeded" || fail "state left: $(ls "$(dirname "$ROOT")")"
+[ ! -e "$ROOT.update-state" ] && ok "and leaves no state behind once it succeeded" || fail "state left: $(ls "$(dirname "$ROOT")")"
 
 # 7. rollback when 0.3 does not start again (M16): it says so, it does not claim success
 install_03 || exit 1

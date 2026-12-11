@@ -32,4 +32,10 @@ El caso más sencillo, y el que aceptan casi todos los módems de casa.
 
 En un minuto la portada muestra cuánto se está bajando y subiendo. UPnP no lista los equipos conectados; para eso, mira [puntos de acceso o un controlador Wi-Fi](aps-or-controller.md) o un router cuyo conector lea clientes.
 
+## 3. Mira lo que lee tu router
+
+En un router o un controlador que lee su propio conector (OpenWrt, MikroTik, OPNsense, TP-Link Archer, FRITZ!Box y TR-064, Netgear, UniFi, Omada), **Red → «Routers»** («Routers y controladores») muestra, de cada uno, lo que leyó: el sistema (nombre, modelo, versión, tiempo encendido), la WAN, los clientes según cómo se conectan, y sus interfaces, puntos de acceso, switches con sus puertos y PoE, y gateways. Lo que no leyó dice «sin datos», y un conector que falla muestra ahí su error. Cada una de esas fichas de «Agregar aparato» tiene además el enlace «Ver lo que lee» a esta página.
+
+![Red → Routers: lo que lee cada router y controlador](../../img/tutorials/es/your-router-controllers.png)
+
 Sigue: [un switch administrable](managed-switch.md).

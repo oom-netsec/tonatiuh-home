@@ -10,7 +10,10 @@
         "New read-only connectors: OpenWrt, MikroTik RouterOS, OPNsense, UniFi Network, Omada, FRITZ!Box and other routers with TR-064, Netgear Nighthawk and Orbi, and switches over SNMP (v3, or v2c). Each one reads with a read-only user where the device has one.",
         "Each catalog entry says how far it was verified: on real hardware, on the vendor's own software in a VM or container, with recorded real responses, or by a user's report. OpenWrt, RouterOS, OPNsense, UniFi Network and Omada were verified on the vendor's software (Wi-Fi clients could not be shown there: a VM has no radios); nothing is claimed beyond what was tested.",
         "SNMP v3 privacy can be set to DES, by hand and per switch, only for a switch that offers no AES; Tonatiuh marks it as weak.",
-        "Agents speak protocol v2 (an English MQTT topic and fields). Agents already installed with v1 keep being read until 1.0, so you don't need to touch them now."
+        "Agents speak protocol v2 (an English MQTT topic and fields). Agents already installed with v1 keep being read until 1.0, so you don't need to touch them now.",
+        "Cameras: every kind, Tapo and Dahua included, can be tested before adding it. The user and password typed for the test are not saved: set them on the camera's page afterwards («Set it» next to «Video»).",
+        "Updates are safer: an update cut short (a power cut, a reboot) either finishes or goes back on the next run, and never puts an old copy over a running 0.4; if the databases cannot be saved first (a full disk), the old version starts again and says why. On Podman, restart through tonatiuh or its service: a bare compose down and up could leave the panel unreachable, and tonatiuh now clears what caused it.",
+        "A router or controller whose reading fails shows the error, never the last data as if it were current; a switch port with no link state or speed says no data instead of a guess."
       ],
       "es": [
         "Cambio que rompe a quien usa la API: la API y su contrato pasan al inglés. Cambian las rutas (por ejemplo /api/v1/live en vez de /api/v1/viva), los campos del JSON van en inglés y todo error llega como {code, message, requestId}. No hay una segunda API en español: hay que actualizar los guiones, integraciones y marcadores sobre /api/v1. docs/glossary.md da el nombre en inglés de cada nombre de la 0.3.",
@@ -20,7 +23,10 @@
         "Conectores nuevos, de solo lectura: OpenWrt, MikroTik RouterOS, OPNsense, UniFi Network, Omada, FRITZ!Box y otros routers con TR-064, Netgear Nighthawk y Orbi, y switches por SNMP (v3, o v2c). Cada uno lee con un usuario de solo lectura donde el aparato lo tiene.",
         "Cada ficha del catálogo dice hasta dónde se verificó: en hardware real, en el software del propio fabricante en una VM o contenedor, con respuestas reales grabadas, o por el reporte de un usuario. OpenWrt, RouterOS, OPNsense, UniFi Network y Omada se verificaron en el software del fabricante (ahí no se pudieron mostrar clientes Wi-Fi: una VM no tiene radios); no se promete más de lo que se probó.",
         "La privacidad de SNMP v3 puede ser DES, a mano y por switch, solo para un switch que no ofrece AES; Tonatiuh la marca como débil.",
-        "Los agentes hablan el protocolo v2 (tema MQTT y campos en inglés). Los agentes ya instalados con la v1 se siguen leyendo hasta la 1.0, así que no hace falta tocarlos ahora."
+        "Los agentes hablan el protocolo v2 (tema MQTT y campos en inglés). Los agentes ya instalados con la v1 se siguen leyendo hasta la 1.0, así que no hace falta tocarlos ahora.",
+        "Cámaras: cualquier tipo, Tapo y Dahua incluidas, se puede probar antes de agregarla. El usuario y la contraseña que escribes para la prueba no se guardan: ponlos después en la ficha de la cámara («Poner» junto a «Video»).",
+        "Las actualizaciones son más seguras: una actualización cortada (un apagón, un reinicio) termina o vuelve atrás en la siguiente corrida, y nunca pone una copia vieja encima de una 0.4 que ya corre; si antes no se pueden guardar las bases (un disco lleno), la versión anterior arranca otra vez y dice por qué. En Podman, reinicia con tonatiuh o con su servicio: un compose down y up a mano podía dejar el panel sin respuesta, y tonatiuh ahora limpia lo que lo causaba.",
+        "Un router o controlador cuya lectura falla muestra el error, nunca los últimos datos como si fueran actuales; un puerto de switch sin estado de enlace ni velocidad dice sin datos en vez de adivinar."
       ]
     },
     {

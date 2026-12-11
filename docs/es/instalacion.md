@@ -108,7 +108,7 @@ Si tu equipo tiene avahi, el instalador registra ahí el nombre `tonatiuh.local`
 
 En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada en Raspberry Pi OS Lite de 64 bits (Trixie), que ya trae Tonatiuh. En el primer arranque se instala sola. **Necesita internet esa vez** (por el Wi-Fi o el cable que configures en Raspberry Pi Imager): baja el motor de los repositorios de Raspberry Pi OS. Después ya no hace falta.
 
-> **Beta:** la imagen está probada por partes (su contenido, revisado automáticamente, y el primer arranque, en una Raspberry Pi real), pero todavía no grabada en una tarjeta de punta a punta. Si algo falla, el [método normal](#instalar) funciona igual en la Pi.
+> **Beta:** la imagen está probada por partes (su contenido, revisado automáticamente; su primer arranque en una Raspberry Pi real se probó con la 0.3, no otra vez con la 0.4), pero todavía no grabada en una tarjeta de punta a punta. Si algo falla, el [método normal](#instalar) funciona igual en la Pi.
 
 1. **Baja la imagen y su suma** de la página de Releases: `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` y `tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256`. Comprueba que llegó completa (debe decir `OK`):
 

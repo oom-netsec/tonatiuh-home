@@ -1,5 +1,5 @@
 #!/bin/bash
-# Audit 0.3, the installer's low findings that are fixed in 0.3 (the rest are in docs/estado/release.md with their reason).
+# Audit 0.3, the installer's low findings that are fixed in 0.3.
 source "$(dirname "$0")/common.sh"
 cd "$tmp" || exit 1
 echo "audit 0.3: installer (low)"

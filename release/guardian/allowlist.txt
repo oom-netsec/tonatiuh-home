@@ -30,7 +30,6 @@ network-file release/tonatiuh 169.254.0.0/16
 network-file release/images/edge/Caddyfile 100.64.0.0/10
 network-file release/tests/edge_test.py 100.64.0.0/10
 network-file release/ci/release.sh 100.64.0.0/10
-network-file docs/estado/release.md 100.64.0.0/10
 
 # generic private IPs in tests that need exactly that (is it private?, is it link-local?, Docker's bridge): each in its own file (audit 0.3)
 network-file backend/internal/ejecutor/release_test.go 10.0.0.0/30

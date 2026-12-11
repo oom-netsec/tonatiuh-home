@@ -7593,7 +7593,6 @@ The Spanish flags and npm scripts stay as aliases until 1.0 (tested by `release/
 | `frontend/static/marca/` (generated) | `frontend/static/brand/` (the old folder stays ignored, for checkouts from before) |
 | logos `tonatiuh-{icono,chico,marfil}.svg`, `-mono-{oscuro,claro}`, `-horizontal-{oro,marfil,claro}`, `-vertical-{oro,marfil}`, `-palabra-{oro,marfil,claro}` | `tonatiuh-{icon,small,ivory}.svg`, `-mono-{dark,light}`, `-horizontal-{gold,ivory,light}`, `-vertical-{gold,ivory}`, `-word-{gold,ivory,light}` (`tonatiuh.svg` unchanged) |
 | screenshots `camaras`, `asistente-codigo`, `asistente-huella`, `asistente-velocidad`, `salud`, `portada`, `en-tu-red`, `proveedor`, `usuarios` (`.png`) | `cameras`, `first-run-code`, `first-run-fingerprint`, `first-run-speed`, `health`, `home`, `on-your-network`, `provider`, `users`, in `docs/screenshots/` and `docs/es/capturas/` (the Spanish folder keeps its Spanish name, like the rest of `docs/es/`) |
-| `docs/estado/` | unchanged: each team's status log by version (`backend.md`, `frontend.md`, `release.md`), internal notes kept as written, not user docs |
 
 ### Corrections to rows above
 

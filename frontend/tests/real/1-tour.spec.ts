@@ -3,7 +3,7 @@ import { expect, spy, until, go, test, type Role, EXPECTED } from './base';
 
 // What must never be read on screen: null fields, JSON, internal keys, identifiers, broken dates.
 const RAW = /undefined|\bnull\b|\bNaN\b|Invalid Date|\[object|\{"|\[\]|\ben_uso\b|\bin_progress\b|rolRed|ipEsperada|seApagaAProposito|[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-|\b(?:net|ap|sw|pc|pi)\.[A-Za-z]|\bDvr\b|— %|-100 dBm|−100|(?<![\d.,])0 Mb\/s|SNR 0|\b1 equipos|5 GHz, 0\b/;
-// Responses that are part of the deal with the backend (docs/estado/frontend.md).
+// Responses that are part of the deal with the backend.
 const EXPECTED_ERRORS = [/^503 GET \/api\/v1\/cameras\/[0-9a-f-]+\/stream/,
   /^404 GET \/api\/v1\/operations\/metrics\/wifi/, ...EXPECTED]; // whoever was never on the Wi-Fi; cameras still without a password; and what is foreseen (base.ts)
 

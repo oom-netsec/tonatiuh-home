@@ -15,4 +15,6 @@ for f in docs/tutorials/your-router.md docs/es/tutorials/your-router.md; do
   sed -n '/«Routers»/p' "$R/$f" | grep -q 'Archer' && fail "$f: lists Archer on Network → «Routers»" || ok "$f: Archer is not on «Routers»"
 done
 grep -q 5555 "$R/docs/devices/netgear.md" "$R/docs/es/devices/netgear.md" && fail "netgear: the unsourced port 5555" || ok "netgear: no unsourced port"
+# the teams' internal status logs are not part of what is published (owner's decision, 0.4 close): no folder, no reference
+[ ! -e "$R/docs/estado" ] && ! (cd "$R" && git grep -q 'docs/estado' -- . ':!release/tests/docs_claims_test.sh') && ok "no docs/estado and nothing points at it" || fail "docs/estado or a reference to it is still in the tree"
 echo "failures: $failures"; [ "$failures" = 0 ]

@@ -8069,8 +8069,12 @@ components:
               - '?'
             class:
               type: integer
+              nullable: true
+              description: null if the switch does not say
             watts:
               type: number
+              nullable: true
+              description: null if not known (an snmp switch has no per-port power)
           required:
           - state
           - class
@@ -8213,6 +8217,23 @@ components:
           type: string
           nullable: true
           description: The first line of its sysDescr
+        unknowns:
+          type: array
+          description: 'What it could not know, or how it was read, by key; its text is switch.unknown.<key> in texts/*.yaml (the web app''s catalog); absent for cisco-ios. counters32: no 64-bit counters, rates wrap sooner; poe, lldp, temperature, model: not published; bridge: no bridge port map, so no MACs, LLDP or PoE per port; macs: the MAC table can''t be trusted; port_state, speed: not published; clear_text: SNMP v2c, the community travels in clear text; des_privacy: DES privacy, weak'
+          items:
+            type: string
+            enum:
+            - counters32
+            - poe
+            - lldp
+            - temperature
+            - model
+            - bridge
+            - macs
+            - port_state
+            - speed
+            - clear_text
+            - des_privacy
         temperature:
           type: number
           nullable: true
@@ -9916,7 +9937,7 @@ components:
           description: Since when `largestKb` has been measured (the first delivery that was stored). Null when `largestKb` is null
         sources:
           type: array
-          description: The Source ids it fills
+          description: 'The Source ids it fills; sw-<key> stands for one per device of its list (snmp), each with that device''s key'
           items:
             type: string
         discovers:
@@ -10287,6 +10308,8 @@ components:
                 nullable: true
               ports:
                 type: array
+                nullable: true
+                description: null when the controller gives no ports for it (omada)
                 items:
                   type: object
                   additionalProperties: false
@@ -10365,7 +10388,14 @@ components:
         droppedNoMac:
           type: integer
           minimum: 0
-          description: Clients the device listed without a MAC; not shown (presence never keys on an IP alone)
+          description: Clients the device listed without a valid MAC; not shown (presence never keys on an IP alone)
+        unknowns:
+          type: array
+          description: 'clear_text: read over plain http, so its login and what it reads travel unencrypted (text switch.unknown.clear_text)'
+          items:
+            type: string
+            enum:
+            - clear_text
       required:
       - system
       - clients

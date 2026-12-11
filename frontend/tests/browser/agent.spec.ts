@@ -39,7 +39,7 @@ test('dar de alta: la contraseña se ve una vez, con copiar y su aviso; no queda
   const ex = s.getByRole('figure', { name: 'Ejemplo de configuración' });
   await expect(ex).toContainText('tonatiuh.local:8883');
   await expect(ex).toContainText(/tonatiuh\/agent\/agente-[0-9a-f]{32}\/state/);
-  await expect(ex).toContainText('raiz.crt');
+  await expect(ex).toContainText('ca.crt');
   await expect(ex).not.toContainText(key);
   await a.getByRole('button', { name: 'Ya la guardé' }).click();
   await expect(a).toHaveCount(0);

@@ -425,4 +425,5 @@ export default {
   excludedController: 'Excluido por el controlador',
   excludedReasonUnknown: 'Excluido, no se sabe por qué',
   switches: 'Switches',
+  whatThisSwitchDoesntSay: "Lo que este switch no dice",
 } as const;

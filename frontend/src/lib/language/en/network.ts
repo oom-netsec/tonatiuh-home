@@ -427,4 +427,5 @@ export default {
   excludedController: 'Excluded by the controller',
   excludedReasonUnknown: 'Excluded, reason unknown',
   switches: 'Switches',
+  whatThisSwitchDoesntSay: "What this switch doesn't say",
 } as const satisfies Translation<typeof es>;

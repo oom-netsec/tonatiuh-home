@@ -1,1 +1,1 @@
-{"user": "agente-0197a000000070008000000000000001", "topic": "tonatiuh/agente/agente-0197a000000070008000000000000001/estado", "created": "2026-11-29T18:00:00Z", "rotated": null, "last": "2026-11-29T18:01:00Z", "dropped": 0, "broker": "pending"}
+{"user": "agente-0197a000000070008000000000000001", "topic": "tonatiuh/agent/agente-0197a000000070008000000000000001/state", "created": "2026-11-29T18:00:00Z", "rotated": null, "last": "2026-11-29T18:01:00Z", "dropped": 0, "broker": "pending"}

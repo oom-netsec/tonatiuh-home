@@ -257,6 +257,7 @@ devices:
     - "APs, switches and their ports"
     misses:
     - "Nothing was adopted in the lab: clients, APs and switches are not verified on the vendor's software yet"
+    - "UniFi OS consoles (Cloud Key, Dream Machine, UniFi OS Server): read at /api/auth/login and /proxy/network, from public descriptions; not verified yet"
     - "Ubiquiti cloud-only setups (no local console)"
     steps:
     - "Create a local user with the “View Only” role"

@@ -823,6 +823,7 @@ connector.secret.opnsense_key: {data: {}, text: "Llave de API del usuario lector
 connector.secret.opnsense_secret: {data: {}, text: "Secreto de API de esa llave"}
 connector.unknowns.unifi.0: {data: {}, text: "Instalaciones solo en la nube (sin consola local)"}
 connector.unknowns.unifi.1: {data: {}, text: "Las radios Wi-Fi y los equipos adoptados no se han verificado en el software del fabricante (el laboratorio no tiene qué adoptar)"}
+connector.unknowns.unifi.2: {data: {}, text: "Consolas UniFi OS (/api/auth/login y /proxy/network): hechas con descripciones públicas, aún sin verificar"}
 connector.field.unifi_url: {data: {}, text: "Dirección de UniFi Network, por ejemplo https://192.0.2.5:8443"}
 connector.field.unifi_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del controlador"}
 connector.field.unifi_site: {data: {}, text: "Nombre del sitio; vacío, default"}
@@ -963,7 +964,8 @@ device.ubiquiti_unifi.family: {data: {}, text: "UniFi Network (aplicación o con
 device.ubiquiti_unifi.sees.0: {data: {}, text: "Clientes, con su AP o puerto del switch"}
 device.ubiquiti_unifi.sees.1: {data: {}, text: "Los APs, los switches y sus puertos"}
 device.ubiquiti_unifi.misses.0: {data: {}, text: "En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante"}
-device.ubiquiti_unifi.misses.1: {data: {}, text: "Instalaciones de Ubiquiti solo en la nube (sin consola local)"}
+device.ubiquiti_unifi.misses.1: {data: {}, text: "Consolas UniFi OS (Cloud Key, Dream Machine, UniFi OS Server): se leen en /api/auth/login y /proxy/network, según descripciones públicas; aún sin verificar"}
+device.ubiquiti_unifi.misses.2: {data: {}, text: "Instalaciones de Ubiquiti solo en la nube (sin consola local)"}
 device.ubiquiti_unifi.steps.0: {data: {}, text: "Crea un usuario local con el rol «View Only»"}
 device.ubiquiti_unifi.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.ubiquiti_switch.family: {data: {}, text: "EdgeSwitch y switches solos (SNMP)"}
@@ -1113,3 +1115,15 @@ device.anything_else.sees.1: {data: {}, text: "Si responde, y desde cuándo"}
 device.anything_else.misses.0: {data: {}, text: "Sus puertos, clientes y tráfico: sin conector Tonatiuh solo ve lo que muestra la red"}
 device.anything_else.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
 device.anything_else.steps.1: {data: {}, text: "Si tu modelo no está, manda un «Reporte de equipo»"}
+# Audit 0.4 (C1): what a switch read over SNMP could not know
+switch.unknown.counters32: {data: {}, text: "Sin contadores de 64 bits: las tasas se desbordan antes en puertos con mucho tráfico"}
+switch.unknown.poe: {data: {}, text: "No publica PoE"}
+switch.unknown.lldp: {data: {}, text: "No publica vecinos LLDP"}
+switch.unknown.temperature: {data: {}, text: "No publica una temperatura usable"}
+switch.unknown.model: {data: {}, text: "No publica su modelo (ENTITY-MIB)"}
+switch.unknown.bridge: {data: {}, text: "Sin mapa de puertos del bridge: las MAC, LLDP y PoE no se pueden ubicar en puertos"}
+switch.unknown.macs: {data: {}, text: "Su tabla de MAC no es confiable (sin columna de estado): no se muestran MAC"}
+switch.unknown.port_state: {data: {}, text: "No publica el estado de los puertos: se leen como abajo"}
+switch.unknown.speed: {data: {}, text: "No publica la velocidad de los puertos"}
+switch.unknown.clear_text: {data: {}, text: "SNMP v2c: la comunidad viaja sin cifrar"}
+switch.unknown.des_privacy: {data: {}, text: "Privacidad DES: débil (mejor que v2c sin cifrar)"}

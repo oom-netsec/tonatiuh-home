@@ -282,7 +282,7 @@ export function create() {
     deleteLink: ({ p }) => { e.links = e.links.filter((x) => x.id !== p.link); },
     wifiClients: ({ q, sess }) => noWallIp([...(ewcNoData ? (tplinkSim ? [] : not(503, 'no_data', 'El controlador Wi-Fi todavía no ha dado datos')) : D.clients), ...(tplinkSim ? TPLINK.map(fromTplink) : [])].filter((c) => !q.get('ap') || c.ap === q.get('ap')), sess),
     wifiClientDetail: ({ p, q, sess }) => detail(decodeURIComponent(p.mac), Number(q.get('hours') ?? 24), sess?.role === 'wall'), aps: () => D.apList, neighbors: () => D.neighbors, distanceMap: () => D.map, unidentified: ({ sess }) => noWallIp(D.clients.filter((c) => !c.device), sess),
-    switch: () => ({ ...D.sw(), ports: e.ports, ...(e.ports === basement ? { name: 'sotano-sw', model: 'GS308T', description: 'Smart Managed Pro Switch' } : {}) }), // an snmp switch says what it is
+    switch: () => ({ ...D.sw(), ports: e.ports, ...(e.ports === basement ? { name: 'sotano-sw', model: 'GS308T', description: 'Smart Managed Pro Switch', unknowns: ['poe', 'lldp'] } : {}) }), // an snmp switch says what it is
     agent: ({ p }) => agents.get(p.device) ?? not(404, 'none', 'Este equipo no tiene agente'),
     createAgent: ({ p }) => { if (agents.has(p.device)) not(409, 'already', 'Este equipo ya tiene agente: rota su contraseña o revócalo'); const u = userOf(p.device), a = { user: u, topic: topicOf(u), created: new Date().toISOString(), rotated: null, last: null, dropped: 0, broker: 'pending' }; agents.set(p.device, a); return withKey(a); },
     rotateAgent: ({ p }) => { const a = agents.get(p.device) ?? not(404, 'none', 'Este equipo no tiene agente'); a.rotated = new Date().toISOString(); a.broker = 'pending'; return withKey(a); },

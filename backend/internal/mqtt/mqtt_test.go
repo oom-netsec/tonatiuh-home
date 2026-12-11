@@ -70,8 +70,7 @@ func TestRejections(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	c.Subscribe("x")
-	if err := c.Read(func(string, []byte) {}); !errors.Is(err, ErrRejected) {
+	if err := c.Subscribe("x"); !errors.Is(err, ErrRejected) || !strings.Contains(err.Error(), "x") { // audit 0.4 (M3): said at once, naming the topic
 		t.Fatal(err)
 	}
 }

@@ -61,6 +61,8 @@ var renames = []struct{ from, to string }{
 	{"agents/agentes.json", "agents/agents.json"}, {"agents/agentes.passwd", "agents/agents.passwd"}, {"agents/agentes.acl", "agents/agents.acl"},
 	{"agents/aplicado.json", "agents/applied.json"}, {"anchor/bitacora.json", "anchor/audit-log.json"}, {"archives/pedir", "archives/request"}, {"notices/copias.json", "notices/archives.json"},
 	{"notices/filtro.json", "notices/filter.json"}, {"notices/disponible.json", "notices/available.json"},
+	{"executor/programadas.json", "executor/scheduledChanges.json"}, {"data/backups/otro", "data/backups/other"},
+	{"mqtt/servidor.crt", "mqtt/server.crt"}, {"mqtt/servidor.key", "mqtt/server.key"}, {"executor/bambu-cliente", "executor/bambu-client"},
 }
 
 // Paths inside the configuration (container side): the mount points and the files that changed name.
@@ -133,13 +135,30 @@ func SecretName(n string) string {
 // From03 upgrades root. A root that is already 0.4 (nothing left with a 0.3 name) is not touched.
 func From03(root string) (Report, error) {
 	u := &run{root: root, saved: map[string][]byte{}}
-	if !u.is03() {
+	resumed := u.marked()
+	if !resumed && !u.is03() {
 		return Report{}, nil
 	}
+	// the marker goes down before anything moves and is lifted only when it is all done: a run killed halfway (a power cut) leaves
+	// it, and the next run finishes the job instead of taking a half-renamed root for 0.4 (audit 0.4, M8). Every step is
+	// idempotent: a rename already made is skipped, a rewrite of what is already 0.4 changes nothing.
+	if !resumed {
+		if err := os.WriteFile(u.p(marker), []byte("upgrade from 0.3 in progress\n"), 0o600); err != nil {
+			return Report{}, err
+		}
+	}
 	if err := u.all(); err != nil {
+		if resumed { // what was there before the first run is gone: undoing would leave it worse; the marker stays for the next run
+			return Report{}, fmt.Errorf("resuming an interrupted upgrade: %w", err)
+		}
 		if e := u.undo(); e != nil {
 			return Report{}, fmt.Errorf("%w; undoing it also failed, the root needs a hand: %v", err, e)
 		}
+		_ = os.Remove(u.p(marker))
+		return Report{}, err
+	}
+	u.orphans()
+	if err := os.Remove(u.p(marker)); err != nil {
 		return Report{}, err
 	}
 	sort.Strings(u.rep.Rewrote)
@@ -156,6 +175,30 @@ type run struct {
 
 func (u *run) p(rel string) string { return filepath.Join(u.root, filepath.FromSlash(rel)) }
 
+// soft: renames whose 0.4 file the installer may already have made; the old one is then left to orphans.
+var soft = map[string]bool{"mqtt/servidor.crt": true, "mqtt/servidor.key": true, "executor/bambu-cliente": true}
+
+// marker: an upgrade under way (or killed halfway).
+const marker = ".upgrade-0.4"
+
+func (u *run) marked() bool { _, err := os.Lstat(u.p(marker)); return err == nil }
+
+// orphans 0.4 has no use for (audit 0.4, M13): the core's old lock file, and an old-named file whose 0.4 one already exists (the
+// installer made a new one), the MQTT private key among them. Only after everything else went well: removing is not undone.
+func (u *run) orphans() {
+	for _, f := range []struct{ old, now string }{{"data/nucleo.candado", ""}, {"mqtt/servidor.crt", "mqtt/server.crt"}, {"mqtt/servidor.key", "mqtt/server.key"},
+		{"executor/bambu-cliente", "executor/bambu-client"}} {
+		if _, err := os.Lstat(u.p(f.old)); err != nil {
+			continue
+		}
+		if _, err := os.Lstat(u.p(f.now)); f.now == "" || err == nil {
+			if os.Remove(u.p(f.old)) == nil {
+				u.rep.Rewrote = append(u.rep.Rewrote, f.old+" (removed: 0.4 has no use for it)")
+			}
+		}
+	}
+}
+
 func (u *run) is03() bool {
 	for _, r := range renames {
 		if _, err := os.Lstat(u.p(r.from)); err == nil && !strings.HasPrefix(r.from, "data/") && !strings.HasPrefix(r.from, "store/") &&
@@ -169,8 +212,21 @@ func (u *run) is03() bool {
 
 func (u *run) all() error {
 	for _, r := range renames {
+		if _, err := os.Lstat(u.p(r.to)); err == nil && soft[r.from] {
+			continue // the installer already made the 0.4 one: the old one is an orphan (orphans)
+		}
 		if err := u.rename(r.from, r.to); err != nil {
 			return err
+		}
+	}
+	// each other switch's executor files: scheduled-change permissions and its journal (audit 0.4, M4)
+	for _, g := range []struct{ glob, from, to string }{{"executor/programadas-*.json", "programadas-", "scheduled-"}, {"executor/acciones-*.jsonl", "acciones-", "actions-"}} {
+		l, _ := filepath.Glob(u.p(g.glob))
+		for _, f := range l {
+			b := filepath.Base(f)
+			if err := u.rename("executor/"+b, "executor/"+g.to+strings.TrimPrefix(b, g.from)); err != nil {
+				return err
+			}
 		}
 	}
 	// the copies a database left before a migration keep its (new) name, so they age out with the new ones
@@ -194,14 +250,56 @@ func (u *run) all() error {
 		{"store/clock.json", jsonKeys}, {"data/clock.json", jsonKeys}, {"store/tplink-lockout", jsonKeys}, {"store/connector-largest.json", largest},
 		{"data/first-run.json", jsonKeys}, {"data/audit-log-seen.json", jsonKeys}, {"audit-log-seen.json", jsonKeys}, {"notices/archives.json", jsonKeys},
 		{"notices/filter.json", jsonKeys}, {"notices/mqtt.json", jsonKeys}, {"notices/available.json", jsonKeys},
-		{"agents/agents.json", jsonKeys}, {"agents/applied.json", jsonKeys}, {"agents/agents.acl", acl},
+		{"agents/agents.json", jsonKeys}, {"agents/applied.json", applied}, {"agents/agents.acl", acl},
 		{"executor/actions.jsonl", jsonLines}, {"executor/blocks.jsonl", jsonLines},
+		{"executor/scheduledChanges.json", jsonKeys}, {"secrets/executor/ewc_untouchables.json", jsonKeys},
 	} {
 		if err := u.rewrite(f.rel, f.edit); err != nil {
 			return fmt.Errorf("%s: %w", f.rel, err)
 		}
 	}
+	for _, g := range []struct {
+		glob string
+		edit func([]byte) ([]byte, error)
+	}{{"executor/scheduled-*.json", jsonKeys}, {"executor/actions-*.jsonl", jsonLines}, {"store/*.json", credential}} {
+		l, _ := filepath.Glob(u.p(g.glob))
+		for _, f := range l {
+			rel := filepath.ToSlash(strings.TrimPrefix(f, u.root+string(filepath.Separator)))
+			if strings.HasPrefix(rel, "store/") && !device.MatchString(filepath.Base(f)) {
+				continue // only a camera's credential, by its device id
+			}
+			if err := u.rewrite(rel, g.edit); err != nil {
+				return fmt.Errorf("%s: %w", rel, err)
+			}
+		}
+	}
 	return u.store()
+}
+
+// applied: the broker watcher's acknowledgment; its «aplicado» is the time it applied (audit 0.4, M21).
+func applied(d []byte) ([]byte, error) {
+	d, err := jsonKeys(d)
+	if err != nil || len(bytes.TrimSpace(d)) == 0 {
+		return d, err
+	}
+	v, err := decode(d)
+	if err != nil {
+		return nil, err
+	}
+	return encode(renameKeys(v, map[string]string{"aplicado": "applied"}))
+}
+
+// device: a camera's credential file in the store, named after its device id.
+var device = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$`)
+
+// credential: a camera's {usuario, contrasena} (audit 0.4, M2). Only those two keys: the values are a user and a password, never
+// vocabulary.
+func credential(d []byte) ([]byte, error) {
+	v, err := decode(d)
+	if err != nil {
+		return nil, err
+	}
+	return encode(renameKeys(v, map[string]string{"usuario": "user", "contrasena": "password"}))
 }
 
 func (u *run) rename(from, to string) error {
@@ -435,7 +533,13 @@ func config(d []byte) ([]byte, error) {
 		}
 		return x
 	}
-	return encode(walk(v))
+	r := walk(v)
+	if m, ok := r.(map[string]any); ok { // a PC's own field names (computer.fields): their data were renamed too (audit 0.4, M12)
+		if pc, ok := m["computer"].(map[string]any); ok {
+			pc["fields"] = renameKeys(pc["fields"], computerData)
+		}
+	}
+	return encode(r)
 }
 
 func containerPath(s string) string {

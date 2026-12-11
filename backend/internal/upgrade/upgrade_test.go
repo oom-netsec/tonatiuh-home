@@ -25,7 +25,7 @@ func root03(t *testing.T) string {
 	r := t.TempDir()
 	files := map[string]string{
 		"config/nucleo.json":                                `{"escucha":"127.0.0.1:8080","zona":"Etc/UTC","datos":"/datos","ajustes":"/ajustes","ancla":"/ancla/bitacora.json","ca":"http://puerta:8081/ca.crt","copias":{"carpeta":"/copias","dias":7},"recolector":{"socket":"/run/recolector/recolector.sock","llave":"/run/secretos/llave-recolector"}}`,
-		"config/recolector.json":                            `{"almacen":"/almacen","ajustes":"/ajustes/ajustes.json","descubridor":{"socket":"/run/descubridor/descubridor.sock"}}`,
+		"config/recolector.json":                            `{"almacen":"/almacen","ajustes":"/ajustes/ajustes.json","descubridor":{"socket":"/run/descubridor/descubridor.sock"},"computadora":{"campos":{"encendidoH":"up","disco":"d"}}}`,
 		"config/ejecutor.json":                              `{"protegidos":"/run/secretos/protegidos.json","diario":"/estado/acciones.jsonl"}`,
 		"config/descubridor.json":                           `{"wsd":"/wsd"}`,
 		"datos/operacion.db":                                "sqlite",
@@ -49,8 +49,18 @@ func root03(t *testing.T) string {
 		"agentes/agentes.json":                              `{"cambiado":"x","agentes":[{"usuario":"agente-01","hash":"h"}]}`,
 		"agentes/agentes.passwd":                            "agente-01:h\n",
 		"agentes/agentes.acl":                               "user agente-01\ntopic write tonatiuh/agente/agente-01/estado\n",
-		"agentes/aplicado.json":                             `{"cambiado":"x"}`,
+		"agentes/aplicado.json":                             `{"cambiado":"x","aplicado":"y"}`,
 		"copias/pedir":                                      "",
+		"almacen/0b6f2c1e-4a1d-4c55-9a77-1f1f1f1f1f1f.json": `{"usuario":"camara","contrasena":"apagado"}`,
+		"ejecutor/programadas.json":                         `[{"id":"p1","accion":"poe_apagar","puerto":"Gi0/5","quien":"ana","descripcion":"camara"}]`,
+		"ejecutor/programadas-sotano.json":                  `[]`,
+		"ejecutor/acciones-sotano.jsonl":                    `{"accion":"apagar","fase":"hecha"}` + "\n",
+		"secretos/ejecutor/ewc_intocables.json":             `[{"mac":"00:00:5e:00:53:01","porque":"el servidor"}]`,
+		"datos/respaldos/otro/nas.bin":                      "x",
+		"mqtt/servidor.crt":                                 "crt",
+		"mqtt/servidor.key":                                 "key",
+		"ejecutor/bambu-cliente":                            "{}",
+		"datos/nucleo.candado":                              "",
 		"avisos/filtro.json":                                `{"cuando":"2026-12-01T00:00:00Z","aviso":"filter off"}`,
 		"avisos/mqtt.json":                                  `{"cuando":"2026-12-01T00:00:00Z","aviso":"broker down"}`,
 		"avisos/disponible.json":                            `{"version":"2026.12.01-0123456789","commit":"0123456","contrato":"0.3.1","preparada":"2026-12-01T00:00:00Z","cambios":["a"],"pasos":["b"]}`,
@@ -132,7 +142,21 @@ func TestFrom03(t *testing.T) {
 	}
 	sameJSON(t, "core.json", read(t, r, "config/core.json"),
 		`{"listen":"127.0.0.1:8080","timezone":"Etc/UTC","data":"/data","settings":"/settings","anchor":"/anchor/audit-log.json","ca":"http://edge:8081/ca.crt","archives":{"folder":"/archives","days":7},"collector":{"socket":"/run/collector/collector.sock","key":"/run/secrets/collector-key"}}`)
-	sameJSON(t, "collector.json", read(t, r, "config/collector.json"), `{"store":"/store","settings":"/settings/settings.json","discovery":{"socket":"/run/discovery/discovery.sock"}}`)
+	sameJSON(t, "collector.json", read(t, r, "config/collector.json"), `{"store":"/store","settings":"/settings/settings.json","discovery":{"socket":"/run/discovery/discovery.sock"},"computer":{"fields":{"uptimeH":"up","disk":"d"}}}`) // M12
+	// audit 0.4: camera passwords (M2), scheduled-change permissions and per-switch journals (M4), untouchables (M5), «otro» (M7),
+	// the orphans (M13) and applied.json's key (M21)
+	sameJSON(t, "camera", read(t, r, "store/0b6f2c1e-4a1d-4c55-9a77-1f1f1f1f1f1f.json"), `{"user":"camara","password":"apagado"}`)
+	sameJSON(t, "scheduledChanges.json", read(t, r, "executor/scheduledChanges.json"), `[{"id":"p1","action":"poe_off","port":"Gi0/5","who":"ana","description":"camara"}]`)
+	sameJSON(t, "scheduled-sotano.json", read(t, r, "executor/scheduled-sotano.json"), `[]`)
+	sameJSON(t, "actions-sotano.jsonl", strings.TrimSpace(read(t, r, "executor/actions-sotano.jsonl")), `{"action":"off","phase":"done"}`)
+	sameJSON(t, "untouchables", read(t, r, "secrets/executor/ewc_untouchables.json"), `[{"mac":"00:00:5e:00:53:01","why":"el servidor"}]`)
+	sameJSON(t, "applied.json", read(t, r, "agents/applied.json"), `{"changed":"x","applied":"y"}`)
+	for f, want := range map[string]bool{"data/backups/other/nas.bin": true, "mqtt/server.crt": true, "mqtt/server.key": true, "executor/bambu-client": true,
+		"mqtt/servidor.key": false, "data/nucleo.candado": false, "data/backups/otro": false, ".upgrade-0.4": false} {
+		if _, err := os.Stat(filepath.Join(r, f)); (err == nil) != want {
+			t.Errorf("%s: there %v", f, err == nil)
+		}
+	}
 	sameJSON(t, "executor.json", read(t, r, "config/executor.json"), `{"protected":"/run/secrets/protected.json","journal":"/state/actions.jsonl"}`)
 	sameJSON(t, "settings.json", read(t, r, "settings/settings.json"), `{"language":"es","speed":true}`)
 	sameJSON(t, "connectors.json", read(t, r, "settings/connectors.json"),
@@ -284,5 +308,39 @@ func TestKeepsOwners(t *testing.T) {
 		if !strings.HasPrefix(filepath.Base(p), "operations.db") {
 			t.Errorf("chowned %s", p)
 		}
+	}
+}
+
+// Audit 0.4 (M8): a run killed halfway (renames made, content still 0.3) is finished by the next one, not taken for 0.4.
+func TestResumesAfterAKill(t *testing.T) {
+	r := root03(t)
+	if err := os.WriteFile(filepath.Join(r, ".upgrade-0.4"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range [][2]string{{"config/nucleo.json", "config/core.json"}, {"datos", "data"}, {"ajustes", "settings"}, {"almacen", "store"}, {"secretos", "secrets"},
+		{"ancla", "anchor"}, {"copias", "archives"}, {"agentes", "agents"}, {"ejecutor", "executor"}, {"avisos", "notices"}} { // as far as the kill let it go
+		if err := os.Rename(filepath.Join(r, m[0]), filepath.Join(r, m[1])); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(r, "mqtt/server.key"), []byte("new"), 0o600); err != nil { // the installer made a new key meanwhile
+		t.Fatal(err)
+	}
+	rep, err := From03(r)
+	if err != nil || !rep.Changed {
+		t.Fatal(rep, err)
+	}
+	sameJSON(t, "core.json", read(t, r, "config/core.json"),
+		`{"listen":"127.0.0.1:8080","timezone":"Etc/UTC","data":"/data","settings":"/settings","anchor":"/anchor/audit-log.json","ca":"http://edge:8081/ca.crt","archives":{"folder":"/archives","days":7},"collector":{"socket":"/run/collector/collector.sock","key":"/run/secrets/collector-key"}}`)
+	if read(t, r, "mqtt/server.key") != "new" {
+		t.Error("the installer's key was replaced")
+	}
+	for _, f := range []string{".upgrade-0.4", "mqtt/servidor.key"} {
+		if _, err := os.Stat(filepath.Join(r, f)); err == nil {
+			t.Errorf("%s still there", f)
+		}
+	}
+	if rep, err := From03(r); err != nil || rep.Changed { // done: a third run touches nothing
+		t.Fatal(rep, err)
 	}
 }

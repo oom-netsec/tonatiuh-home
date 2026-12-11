@@ -41,15 +41,36 @@ func operationsEnglish(ctx context.Context, tx db.Querier) error {
 		{"revisions", "n", "before", compat.JSON},
 		{"revisions", "n", "after", compat.JSON},
 		{"actions", "n", "action", value},
-		{"actions", "n", "before", value},
-		{"actions", "n", "after", value},
 		{"settings", "key", "value", jsonOrText},
 	} {
 		if err := rewrite(ctx, tx, c.table, c.key, c.column, c.f); err != nil {
 			return err
 		}
 	}
-	return rewrite(ctx, tx, "settings", "key", "key", func(k string) (string, error) { return compat.SettingKey(k), nil })
+	// an action's before/after are vocabulary (port states) except a description's, which is the port's own free text (audit 0.4, M10)
+	for _, col := range []string{"before", "after"} {
+		if err := rewriteWhere(ctx, tx, "actions", "n", col, "action <> 'description'", value); err != nil {
+			return err
+		}
+	}
+	if err := rewrite(ctx, tx, "settings", "key", "key", func(k string) (string, error) { return compat.SettingKey(k), nil }); err != nil {
+		return err
+	}
+	// ids that were words (audit 0.4): the main diagram «principal» (M1) and the backups' «otro» device (M7), wherever they are a key
+	for _, q := range []string{
+		"UPDATE diagrams SET id = 'main' WHERE id = 'principal'",
+		"UPDATE revisions SET object_id = 'main' WHERE object = 'diagram' AND object_id = 'principal'",
+		"UPDATE pruned_revisions SET object_id = 'main' WHERE object = 'diagram' AND object_id = 'principal'",
+		"UPDATE backups SET device = 'other' WHERE device = 'otro'",
+		"UPDATE backup_attempts SET device = 'other' WHERE device = 'otro'",
+		"UPDATE settings SET key = 'backup_failures other' WHERE key = 'backup_failures otro'",
+		"UPDATE settings SET key = 'backup previous other' WHERE key = 'backup previous otro'",
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("%s: %w", q, err)
+		}
+	}
+	return nil
 }
 
 // seriesEnglish is the Go half of series 0004: event types and states, port states and metric keys.
@@ -59,8 +80,6 @@ func seriesEnglish(ctx context.Context, tx db.Querier) error {
 		f                  func(string) (string, error)
 	}{
 		{"events", "rowid", "type", value},
-		{"events", "rowid", "from_value", value},
-		{"events", "rowid", "to_value", value},
 		{"states", "device", "state", value},
 		{"port_state", "port", "state", value},
 		{"port_state", "port", "poe", value},
@@ -68,6 +87,16 @@ func seriesEnglish(ctx context.Context, tx db.Querier) error {
 		{"seen", "mac", "location", seenLocation},
 	} {
 		if err := rewrite(ctx, tx, c.table, c.key, c.column, c.f); err != nil {
+			return err
+		}
+	}
+	// an event's from/to are vocabulary only for port and PoE states; a new MAC's is where it was seen; AP names, ports and speeds
+	// are names (audit 0.4, M10)
+	for _, col := range []string{"from_value", "to_value"} {
+		if err := rewriteWhere(ctx, tx, "events", "rowid", col, "type IN ('port', 'poe')", value); err != nil {
+			return err
+		}
+		if err := rewriteWhere(ctx, tx, "events", "rowid", col, "type = 'new_mac'", seenLocation); err != nil {
 			return err
 		}
 	}
@@ -117,8 +146,7 @@ func seenLocation(s string) (string, error) {
 	return s, nil
 }
 
-func value(s string) (string, error)  { return compat.Value(s), nil }
-func metric(s string) (string, error) { return compat.Metric(s), nil }
+func value(s string) (string, error) { return compat.Value(s), nil }
 
 // jsonOrText: a settings value is JSON, except the few that are plain text.
 func jsonOrText(s string) (string, error) {
@@ -130,7 +158,12 @@ func jsonOrText(s string) (string, error) {
 
 // rewrite applies f to one column of every row, keyed by key. NULLs stay NULL.
 func rewrite(ctx context.Context, tx db.Querier, table, key, column string, f func(string) (string, error)) error {
-	rows, err := tx.QueryContext(ctx, fmt.Sprintf("SELECT %s, %s FROM %s WHERE %s IS NOT NULL", key, column, table, column))
+	return rewriteWhere(ctx, tx, table, key, column, "true", f)
+}
+
+// rewriteWhere is rewrite for the rows where (an SQL condition written here, never from data) holds.
+func rewriteWhere(ctx context.Context, tx db.Querier, table, key, column, where string, f func(string) (string, error)) error {
+	rows, err := tx.QueryContext(ctx, fmt.Sprintf("SELECT %s, %s FROM %s WHERE %s IS NOT NULL AND (%s)", key, column, table, column, where))
 	if err != nil {
 		return err
 	}

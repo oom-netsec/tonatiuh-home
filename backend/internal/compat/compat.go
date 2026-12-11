@@ -59,6 +59,10 @@ func walk(v any, key string) any {
 				if _, isNumber := val.(json.Number); isNumber {
 					n = "depth"
 				}
+			case "corre": // a plan caught mid-run: its run (an object), 0.4's «runs»
+				if _, run := val.(map[string]any); run {
+					n = "runs"
+				}
 			case "tema": // an agent's MQTT topic, or the screen's theme
 				n = "theme"
 				if _, agent := x["usuario"]; agent {
@@ -74,6 +78,9 @@ func walk(v any, key string) any {
 		}
 		return x
 	case string:
+		if key == "metric" { // a panel piece's metric (net.bajada → net.download)
+			return Metric(x)
+		}
 		if enumKeys[key] {
 			return Value(x)
 		}

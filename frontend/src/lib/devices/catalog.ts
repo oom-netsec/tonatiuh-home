@@ -54,6 +54,7 @@ export function find(entries: Entry[], q: string): Entry[] {
     const model = ws.filter((w) => !brand.includes(compact(w))), rest = model.filter((w) => !text.includes(compact(w)));
     if (!rest.length) return true;
     const pats = e.models.filter((p) => real(p) || byBrand).map(glob);
-    return pats.some((r) => r.test(typed(rest.join(' '))) || r.test(typed(model.join(' ')))) || rest.every((w) => pats.some((r) => r.test(typed(w))));
+    return pats.some((r) => r.test(typed(rest.join(' '))) || r.test(typed(model.join(' '))) || r.test(typed(ws.join(' ')))) || // the whole query too: «GL MT3000» is a model, «GL» included
+       rest.every((w) => pats.some((r) => r.test(typed(w))));
   });
 }

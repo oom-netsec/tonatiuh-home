@@ -344,3 +344,29 @@ func TestResumesAfterAKill(t *testing.T) {
 		t.Fatal(rep, err)
 	}
 }
+
+// killed so late that no top-level 0.3 name is left: only the marker says the job isn't done, and the run must still finish it.
+func TestResumesWhenOnlyTheMarkerIsLeft(t *testing.T) {
+	r := root03(t)
+	if err := os.WriteFile(filepath.Join(r, ".upgrade-0.4"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range [][2]string{{"config/nucleo.json", "config/core.json"}, {"config/recolector.json", "config/collector.json"}, {"config/ejecutor.json", "config/executor.json"},
+		{"config/descubridor.json", "config/discovery.json"}, {"datos", "data"}, {"ajustes", "settings"}, {"almacen", "store"}, {"secretos", "secrets"}, {"ancla", "anchor"},
+		{"copias", "archives"}, {"agentes", "agents"}, {"ejecutor", "executor"}, {"avisos", "notices"}, {"anchor/bitacora.json", "anchor/audit-log.json"},
+		{"mqtt/servidor.crt", "mqtt/server.crt"}, {"mqtt/servidor.key", "mqtt/server.key"}} {
+		if err := os.Rename(filepath.Join(r, m[0]), filepath.Join(r, m[1])); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	rep, err := From03(r)
+	if err != nil || !rep.Changed {
+		t.Fatal(rep, err)
+	}
+	for _, f := range []string{".upgrade-0.4", "data/primer-arranque.json"} {
+		if _, err := os.Stat(filepath.Join(r, f)); err == nil {
+			t.Errorf("%s still there", f)
+		}
+	}
+	sameJSON(t, "first-run.json", read(t, r, "data/first-run.json"), `{"resumed":true,"finished":false}`)
+}

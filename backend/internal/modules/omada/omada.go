@@ -67,7 +67,7 @@ func (r *Reader) login(ctx context.Context) error {
 	var a answer
 	var t struct{ AccessToken string }
 	if json.Unmarshal(body, &a) != nil || a.ErrorCode != 0 || json.Unmarshal(a.Result, &t) != nil || t.AccessToken == "" {
-		return errors.New("Omada didn't accept the client ID or secret (Open API application)")
+		return fmt.Errorf("Omada didn't accept the client ID or secret (Open API application): %w", reading.ErrRefused)
 	}
 	r.token = t.AccessToken
 	return nil
@@ -75,8 +75,8 @@ func (r *Reader) login(ctx context.Context) error {
 
 // get one page; an expired token is asked for again once.
 func (r *Reader) get(ctx context.Context, rpath string, page int, into any) (total int, err error) {
-	if !Allowed("GET", rpath) {
-		panic("omada: " + rpath + " is not allowed")
+	if !Allowed("GET", rpath) { // a siteId the controller gave that is not one (audit 0.4, C3): an error, never a request or a panic
+		return 0, fmt.Errorf("omada: %s is not in the list of what it asks", reading.Said(rpath))
 	}
 	q := url.Values{"page": {fmt.Sprint(page)}, "pageSize": {fmt.Sprint(pageSize)}}
 	for try := 0; ; try++ {
@@ -100,7 +100,7 @@ func (r *Reader) get(ctx context.Context, rpath string, page int, into any) (tot
 		case a.ErrorCode == -1007:
 			return 0, fmt.Errorf("%s: the application's role has no permission there", rpath)
 		case a.ErrorCode != 0:
-			return 0, fmt.Errorf("%s: %d %s", rpath, a.ErrorCode, a.Msg)
+			return 0, fmt.Errorf("%s: %d %s", rpath, a.ErrorCode, reading.Said(a.Msg))
 		}
 		var p struct {
 			TotalRows int             `json:"totalRows"`
@@ -140,13 +140,7 @@ func text(s string) *string {
 }
 
 // mac of Omada's «00-00-5E-00-53-21».
-func mac(s string) string {
-	s = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), "-", ":"))
-	if len(s) != 17 || strings.Count(s, ":") != 5 {
-		return ""
-	}
-	return s
-}
+func mac(s string) string { return reading.MAC(s) } // hex digits checked: one bad MAC never costs the batch (audit 0.4, C9)
 
 var radios = map[int]string{0: "2.4 GHz", 1: "5 GHz", 2: "5 GHz", 3: "6 GHz"}
 

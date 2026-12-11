@@ -144,7 +144,7 @@ func (r *Reader) call(ctx context.Context, service, action string, args map[stri
 		}
 		if status == 401 {
 			if try == 1 || !strings.HasPrefix(hdr.Get("WWW-Authenticate"), "Digest ") {
-				return nil, errors.New("the device didn't accept the user or password (TR-064)")
+				return nil, fmt.Errorf("the device didn't accept the user or password (TR-064): %w", reading.ErrRefused)
 			}
 			r.digest, r.nc = map[string]string{}, 0
 			for _, m := range challenge.FindAllStringSubmatch(hdr.Get("WWW-Authenticate"), -1) {
@@ -223,8 +223,8 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if e["NewActive"] != "1" { // a host it remembers, not one connected now
 			continue
 		}
-		m := strings.ToLower(strings.TrimSpace(e["NewMACAddress"]))
-		if len(m) != 17 || strings.Count(m, ":") != 5 {
+		m := reading.MAC(e["NewMACAddress"]) // hex digits checked (audit 0.4, C9)
+		if m == "" {
 			d.DroppedNoMac++
 			continue
 		}

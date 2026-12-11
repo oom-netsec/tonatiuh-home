@@ -55,7 +55,7 @@ func (r *Reader) get(ctx context.Context, p string, into any) error {
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "answered 401"):
-			return errors.New("RouterOS didn't accept the user or password")
+			return fmt.Errorf("RouterOS didn't accept the user or password: %w", reading.ErrRefused)
 		case strings.Contains(err.Error(), "answered 400") || strings.Contains(err.Error(), "answered 404"):
 			return fmt.Errorf("%s: %w", p, errMissing)
 		case strings.Contains(err.Error(), "answered 500"): // what RouterOS 7.25.3 answers a user whose group lacks api (lab)
@@ -78,13 +78,7 @@ func text(s string) *string {
 	return &s
 }
 
-func mac(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	if len(s) != 17 || strings.Count(s, ":") != 5 {
-		return ""
-	}
-	return s
-}
+func mac(s string) string { return reading.MAC(s) } // hex digits checked: one bad MAC never costs the batch (audit 0.4, C9)
 
 var uptime = regexp.MustCompile(`(\d+)([wdhms])`)
 

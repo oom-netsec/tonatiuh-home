@@ -2,6 +2,7 @@ package opnsense
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"tonatiuh/backend/internal/reading"
 )
 
 // sim answers OPNsense's API like the lab's reader key: basic auth with key and secret, 403 outside its privileges.
@@ -95,7 +97,7 @@ func TestWrongKeyAndMissingPrivilege(t *testing.T) {
 	h := httptest.NewServer(s)
 	defer h.Close()
 	bad, _ := New(h.URL, "", "made-up-key", "wrong", time.Now)
-	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "key or secret") {
+	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "key or secret") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 	delete(s.answers, "/api/dnsmasq/leases/search")

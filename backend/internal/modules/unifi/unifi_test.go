@@ -2,6 +2,7 @@ package unifi
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"tonatiuh/backend/internal/reading"
 )
 
 // sim answers the UniFi Network application: POST /api/login gives a session cookie; without it, LoginRequired; a read-only admin
@@ -121,7 +123,7 @@ func TestWrongPasswordNoPermissionAndSite(t *testing.T) {
 	h := httptest.NewServer(s)
 	defer h.Close()
 	bad, _ := New(h.URL, "", "", "tonatiuh", "wrong")
-	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") {
+	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 	other, _ := New(h.URL, "", "branch", "tonatiuh", "made-up-password")

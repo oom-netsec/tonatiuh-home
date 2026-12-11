@@ -35,11 +35,12 @@ type Module struct {
 }
 
 const (
-	maxBatches = 256     // in-memory queue if the core does not answer
-	maxBytes   = 8 << 20 // and how much it may weigh
-	toWait     = time.Second
-	bWait      = 30 * time.Second
-	pWait      = 30 * time.Minute // at most, after consecutive panics
+	maxBatches  = 256     // in-memory queue if the core does not answer
+	maxBytes    = 8 << 20 // and how much it may weigh
+	toWait      = time.Second
+	bWait       = 30 * time.Second
+	pWait       = 30 * time.Minute // at most, after consecutive panics
+	refusedWait = 6 * time.Hour    // at most, after the device refused the credentials again and again (a few tries a day, not 1440)
 )
 
 // Engine schedules the modules and delivers what was read.
@@ -242,10 +243,27 @@ func (m *Engine) periodic(ctx context.Context, x *Module) {
 		return
 	case <-time.After(x.Delay):
 	}
-	panics := 0
+	panics, refusals := 0, 0
 	for {
 		start := time.Now()
-		if p := m.one(ctx, x); p != nil {
+		p, refused := m.one(ctx, x)
+		if refused != nil { // the device refused the credentials: each new try waits twice as long, up to refusedWait (audit 0.4, C5)
+			refusals++
+			waitTime := m.rate(x)
+			for i := 1; i < refusals && waitTime < refusedWait; i++ {
+				waitTime *= 2
+			}
+			waitTime = min(waitTime, max(refusedWait, m.rate(x)))
+			m.set(ctx, x, nil, fmt.Errorf("%w; tried again in %s, or at once if its block changes", refused, waitTime.Round(time.Second)))
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(waitTime - time.Since(start)):
+			}
+			continue
+		}
+		refusals = 0
+		if p != nil {
 			panics++
 			waitTime := m.rate(x)
 			for i := 0; i < panics && waitTime < pWait; i++ { // doubles up to the limit, without overflowing however many panics there are
@@ -288,7 +306,7 @@ type wasRead struct {
 
 // one reading with a limit. If the module ignores its context, no other is launched until that one returns: they never pile up, and
 // meanwhile the error is repeated every time a reading is due. A panic is not delivered here: it is returned so periodic says when it retries.
-func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
+func (m *Engine) one(ctx context.Context, x *Module) (panic, refused error) {
 	start := time.Now()
 	c, end := context.WithTimeout(ctx, x.Limit)
 	defer end()
@@ -307,14 +325,17 @@ func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
 	select {
 	case l := <-r:
 		if l.panic {
-			return l.err
+			return l.err, nil
+		}
+		if l.data == nil && errors.Is(l.err, reading.ErrRefused) {
+			return nil, l.err
 		}
 		m.set(ctx, x, l.data, l.err)
 	case <-c.Done():
 		select { // the normal case: the module honours the context and returns at once
 		case l := <-r:
 			if l.panic {
-				return l.err
+				return l.err, nil
 			}
 			if l.err == nil && l.data == nil {
 				l.err = c.Err()
@@ -327,17 +348,17 @@ func (m *Engine) one(ctx context.Context, x *Module) (panic error) {
 				select {
 				case <-r:
 					t.Stop()
-					return nil
+					return nil, nil
 				case <-ctx.Done():
 					t.Stop()
-					return nil
+					return nil, nil
 				case <-t.C:
 					m.set(ctx, x, nil, fmt.Errorf("still hung after %s; no other is launched until it returns", time.Since(start).Round(time.Second)))
 				}
 			}
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 func (m *Engine) continuous(ctx context.Context, x *Module) {
@@ -384,7 +405,7 @@ func (m *Engine) set(ctx context.Context, x *Module, data any, err error) {
 	}
 	l := reading.Batch{Source: x.Source, When: m.now().UTC(), EveryS: int(m.rate(x) / time.Second)}
 	if err != nil {
-		l.Error = err.Error()
+		l.Error = cutError(err.Error())
 	}
 	if data != nil { // with error and data: the reading is partly usable
 		if l.Data, err = json.Marshal(data); err != nil {
@@ -433,12 +454,31 @@ func (m *Engine) wait(x *Module, l reading.Batch) bool {
 	return false
 }
 
+// weight of a batch in the queue: its data and its error (audit 0.4, C2: errors counted too).
+func weight(l reading.Batch) int { return len(l.Data) + len(l.Error) }
+
+// maxBatch: what the core takes in one request (signing's body cap, with room for the JSON around it). A larger batch would be
+// refused forever and stall everything behind it: it is dropped here, and counted.
+const maxBatch = 3 << 20
+
+// cutError: an error goes to the core at most this long (the core keeps 300 characters of it).
+func cutError(e string) string {
+	if r := []rune(e); len(r) > 300 {
+		return string(r[:300]) + "…"
+	}
+	return e
+}
+
 func (m *Engine) enqueue(l reading.Batch) {
+	if weight(l) > maxBatch {
+		m.Dropped.Add(1)
+		return
+	}
 	m.mu.Lock()
 	m.queue = append(m.queue, l)
-	m.bytes += len(l.Data)
+	m.bytes += weight(l)
 	for len(m.queue) > maxBatches || (m.bytes > maxBytes && len(m.queue) > 1) { // the oldest is dropped, and counted
-		m.bytes -= len(m.queue[0].Data)
+		m.bytes -= weight(m.queue[0])
 		m.queue = m.queue[1:]
 		m.Dropped.Add(1)
 	}
@@ -488,7 +528,7 @@ func (m *Engine) deliver(ctx context.Context) {
 		waitTime = m.waitTime
 		m.mu.Lock()
 		if len(m.queue) > 0 && m.queue[0].Source == l.Source && m.queue[0].When.Equal(l.When) { // it may have been dropped meanwhile
-			m.bytes -= len(l.Data)
+			m.bytes -= weight(*l)
 			m.queue = m.queue[1:]
 		}
 		m.mu.Unlock()

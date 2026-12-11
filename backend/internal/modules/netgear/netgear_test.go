@@ -2,6 +2,7 @@ package netgear
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"tonatiuh/backend/internal/reading"
 )
 
 // sim is a Netgear router's SOAP service: SOAPLogin gives a session cookie; actions answer with ResponseCode 000, or 401 without it.
@@ -63,7 +65,7 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestReadsAttachedDevicesAndModel(t *testing.T) {
-	s := &sim{attach: "3@1;192.0.2.21;laptop;00:00:5E:00:53:21;wireless;433;80@2;192.0.2.22;&lt;unknown&gt;;00:00:5E:00:53:22;wired@3;192.0.2.23;nomac;;wired"}
+	s := &sim{attach: "3@1;192.0.2.21;laptop;00:00:5E:00:53:21;wireless;433;80@2;192.0.2.22;&lt;unknown&gt;;00:00:5E:00:53:22;wired@3;192.0.2.23;nomac;;wired@4;192.0.2.24;ana@home;00:00:5E:00:53:24;wired@5;192.0.2.25;bad;zz:zz:zz:zz:zz:zz;wired"}
 	h := httptest.NewServer(s)
 	defer h.Close()
 	r, err := New(h.URL, "", "", "made-up-password")
@@ -77,7 +79,8 @@ func TestReadsAttachedDevicesAndModel(t *testing.T) {
 	if *d.System.Model != "RAX50" || *d.System.Version != "V1.0.0.0" || d.System.UptimeS != nil {
 		t.Fatalf("%+v", d.System)
 	}
-	if len(d.Clients) != 2 || d.DroppedNoMac != 1 || *d.Clients[0].Wired || *d.Clients[0].Name != "laptop" || d.Clients[0].RSSI != nil || !*d.Clients[1].Wired || d.Clients[1].Name != nil {
+	// audit 0.4: a name with «@» keeps its client (C18); a MAC with no hex digits is dropped and counted (C9)
+	if len(d.Clients) != 3 || d.DroppedNoMac != 2 || *d.Clients[2].Name != "ana@home" || *d.Clients[0].Wired || *d.Clients[0].Name != "laptop" || d.Clients[0].RSSI != nil || !*d.Clients[1].Wired || d.Clients[1].Name != nil {
 		t.Fatalf("a signal in percent is not dBm, and «<unknown>» is no name: %+v", d.Clients)
 	}
 	if d.WAN != nil {
@@ -103,7 +106,7 @@ func TestWrongPassword(t *testing.T) {
 	h := httptest.NewServer(&sim{})
 	defer h.Close()
 	r, _ := New(h.URL, "", "", "wrong")
-	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") {
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 }

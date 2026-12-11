@@ -53,7 +53,7 @@ func (r *Reader) login(ctx context.Context) error {
 	b, _ := json.Marshal(map[string]string{"username": r.user, "password": r.pass})
 	if _, err := r.c.Post(ctx, "/api/login", "application/json", b, nil); err != nil {
 		if strings.Contains(err.Error(), "answered 400") || strings.Contains(err.Error(), "answered 401") {
-			return fmt.Errorf("UniFi didn't accept the user or password")
+			return fmt.Errorf("UniFi didn't accept the user or password: %w", reading.ErrRefused)
 		}
 		return err
 	}
@@ -87,7 +87,7 @@ func (r *Reader) stat(ctx context.Context, what string, into any) error {
 		case err != nil:
 			return fmt.Errorf("%s: %w", p, err)
 		case a.Meta.RC != "ok":
-			return fmt.Errorf("%s: %s", p, a.Meta.Msg)
+			return fmt.Errorf("%s: %s", p, reading.Said(a.Meta.Msg))
 		}
 		return json.Unmarshal(a.Data, into)
 	}
@@ -102,13 +102,7 @@ func text(s string) *string {
 	return &s
 }
 
-func mac(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	if len(s) != 17 || strings.Count(s, ":") != 5 {
-		return ""
-	}
-	return s
-}
+func mac(s string) string { return reading.MAC(s) } // hex digits checked: one bad MAC never costs the batch (audit 0.4, C9)
 
 var radios = map[string]string{"ng": "2.4 GHz", "na": "5 GHz", "6e": "6 GHz"}
 

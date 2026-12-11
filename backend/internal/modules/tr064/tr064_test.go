@@ -2,6 +2,7 @@ package tr064
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"tonatiuh/backend/internal/reading"
 )
 
 const desc = `<?xml version="1.0"?>
@@ -146,7 +148,7 @@ func TestWrongPassword(t *testing.T) {
 	h := httptest.NewServer(newSim())
 	defer h.Close()
 	r, _ := New(h.URL, "", "tonatiuh", "wrong", time.Now)
-	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") {
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 }

@@ -393,7 +393,7 @@ func (v *LiveHub) recordSource(l reading.Batch) {
 	f.ID, f.EveryS, f.Error = l.Source, l.EveryS, nil
 	if l.Error != "" {
 		e := []rune(outPort.ReplaceAllString(l.Error, ""))
-		t := string(e[:min(len(e), 200)])
+		t := string(e[:min(len(e), 300)]) // a pinned certificate's fingerprint fits (audit 0.4, C12)
 		f.Error = &t
 	}
 	f.failures++
@@ -520,17 +520,25 @@ func (v *LiveHub) apply(l reading.Batch) error {
 	case reading.Controllers[0], reading.Controllers[1], reading.Controllers[2], reading.Controllers[3], reading.Controllers[4], reading.Controllers[5], reading.Controllers[6]:
 		var x reading.NetworkData
 		if x, err = read[reading.NetworkData](l); err == nil {
-			for _, c := range x.Clients {
-				if _, e := net.ParseMAC(c.MAC); e != nil || len(c.MAC) != 17 || c.MAC != strings.ToLower(c.MAC) {
-					return fmt.Errorf("%s: a client without a valid MAC (%q)", l.Source, c.MAC)
+			// a client with a bad MAC is dropped and counted, the others stay (audit 0.4, C9: one bad MAC lost the whole batch)
+			x.Clients = slices.DeleteFunc(x.Clients, func(c reading.NetClient) bool {
+				_, e := net.ParseMAC(c.MAC)
+				bad := e != nil || len(c.MAC) != 17 || c.MAC != strings.ToLower(c.MAC)
+				if bad {
+					x.DroppedNoMac++
 				}
-			}
-			seen := make([]reading.Observed, len(x.Clients))
-			for i, c := range x.Clients { // to «On your network», as discovery's: by MAC, with its IP if it has one
-				seen[i] = reading.Observed{MAC: c.MAC}
+				return bad
+			})
+			var seen []reading.Observed
+			for _, c := range x.Clients { // to «On your network», as discovery's: by MAC, with its IP if it has one
+				if c.LeaseOnly { // a DHCP lease is not the device being there now (audit 0.4, C6): it doesn't advance its last seen
+					continue
+				}
+				o := reading.Observed{MAC: c.MAC}
 				if c.IP != nil && reading.DeviceIP(*c.IP) {
-					seen[i].IP = *c.IP
+					o.IP = *c.IP
 				}
+				seen = append(seen, o)
 			}
 			for _, e := range v.s.Discovered(ts, seen) {
 				v.notices.Network(e)

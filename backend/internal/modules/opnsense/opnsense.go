@@ -50,7 +50,7 @@ func (r *Reader) get(ctx context.Context, p string, into any) error {
 	b, err := r.c.Get(ctx, p, r.auth)
 	switch {
 	case err != nil && strings.Contains(err.Error(), "answered 401"):
-		return fmt.Errorf("OPNsense didn't accept the API key or secret")
+		return fmt.Errorf("OPNsense didn't accept the API key or secret: %w", reading.ErrRefused)
 	case err != nil && strings.Contains(err.Error(), "answered 403"):
 		return fmt.Errorf("%s: the user lacks that privilege (see the guide)", p)
 	case err != nil:
@@ -121,8 +121,8 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	t := r.now()
 	clients := map[string]reading.NetClient{}
 	for _, l := range leases.Rows {
-		m := strings.ToLower(strings.TrimSpace(l.HWAddr))
-		if len(m) != 17 || strings.Count(m, ":") != 5 {
+		m := reading.MAC(l.HWAddr) // hex digits checked (audit 0.4, C9)
+		if m == "" {
 			d.DroppedNoMac++
 			continue
 		}

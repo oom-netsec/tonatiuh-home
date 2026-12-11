@@ -2,6 +2,7 @@ package openwrt
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -162,7 +163,7 @@ func TestSessionExpiresWrongPasswordAndACL(t *testing.T) {
 		t.Fatal("an expired session logs in again once", err, s.sessions)
 	}
 	bad, _ := New(h.URL, "", "tonatiuh", "wrong", time.Now)
-	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") {
+	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 	s.mu.Lock()
@@ -170,6 +171,16 @@ func TestSessionExpiresWrongPasswordAndACL(t *testing.T) {
 	s.mu.Unlock()
 	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "luci-rpc getDHCPLeases") || !strings.Contains(err.Error(), "ACL") {
 		t.Fatal("without the ACL it says which call", err)
+	}
+}
+
+// Audit 0.4 (C4): a login that fails for another reason says that reason: over https without a fingerprint, the one to pin.
+func TestLoginSaysTheRealError(t *testing.T) {
+	h := httptest.NewTLSServer(fixture(t))
+	defer h.Close()
+	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", time.Now)
+	if _, err := r.Read(t.Context()); err == nil || strings.Contains(err.Error(), "user or password") || !strings.Contains(err.Error(), "certificate is") {
+		t.Fatal(err)
 	}
 }
 

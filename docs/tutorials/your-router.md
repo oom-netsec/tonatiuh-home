@@ -2,7 +2,7 @@
 
 *Español: [../es/tutorials/your-router.md](../es/tutorials/your-router.md)*
 
-The router is where the internet comes in. Even with nothing added, Tonatiuh measures whether there is internet and whose fault an outage was (**Operations → Health** and **Provider**). Adding the router adds what only it knows: its WAN traffic and, on some models, who is connected.
+The router is where the internet comes in. Even with nothing added, Tonatiuh measures whether there is internet and whose fault an outage was (**Operations → Health** and **Provider**). Adding the router adds what only it knows: depending on the model, who is connected, and its WAN state and traffic.
 
 ## 1. Find your router's guide
 
@@ -11,7 +11,7 @@ In «Add device», search for its brand or model. The entry links to its guide:
 | Your router | Guide | In 0.4 |
 |---|---|---|
 | Any modem with UPnP | [UPnP](../devices/other.md#upnp) | Available; verified on a home modem |
-| TP-Link Archer | [Archer](../devices/tp-link.md#archer) | Available; only the AXE75's page is known, and it has no read-only user (see the guide) |
+| TP-Link Archer | [Archer](../devices/tp-link.md#archer) | Available; connected clients only; only the AXE75's page is known, and it has no read-only user (see the guide) |
 | OpenWrt, GL.iNet | [OpenWrt](../devices/openwrt.md#openwrt), [GL.iNet](../devices/openwrt.md#glinet) | Verified on the vendor's software (OpenWrt only) |
 | MikroTik | [RouterOS](../devices/mikrotik.md#routeros) | Verified on the vendor's software |
 | OPNsense | [OPNsense](../devices/opnsense.md#opnsense) | Verified on the vendor's software |

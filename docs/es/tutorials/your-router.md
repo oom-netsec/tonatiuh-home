@@ -2,7 +2,7 @@
 
 *English: [../../tutorials/your-router.md](../../tutorials/your-router.md)*
 
-El router es por donde entra internet. Aun sin agregar nada, Tonatiuh mide si hay internet y de quién fue la falla cuando se cae (**Operación → Salud** y **Proveedor**). Agregar el router suma lo que solo él sabe: el tráfico de la WAN y, en algunos modelos, quién está conectado.
+El router es por donde entra internet. Aun sin agregar nada, Tonatiuh mide si hay internet y de quién fue la falla cuando se cae (**Operación → Salud** y **Proveedor**). Agregar el router suma lo que solo él sabe: según el modelo, quién está conectado, y el estado y el tráfico de la WAN.
 
 ## 1. Encuentra la guía de tu router
 
@@ -11,7 +11,7 @@ En «Agregar aparato», busca su marca o modelo. La entrada enlaza a su guía:
 | Tu router | Guía | En la 0.4 |
 |---|---|---|
 | Cualquier módem con UPnP | [UPnP](../devices/other.md#upnp) | Disponible; verificado en un módem de casa |
-| TP-Link Archer | [Archer](../devices/tp-link.md#archer) | Disponible; solo se conoce la página del AXE75, y no tiene usuario de solo lectura (mira la guía) |
+| TP-Link Archer | [Archer](../devices/tp-link.md#archer) | Disponible; solo los equipos conectados; solo se conoce la página del AXE75, y no tiene usuario de solo lectura (mira la guía) |
 | OpenWrt, GL.iNet | [OpenWrt](../devices/openwrt.md#openwrt), [GL.iNet](../devices/openwrt.md#glinet) | Verificado en el software del fabricante (solo OpenWrt) |
 | MikroTik | [RouterOS](../devices/mikrotik.md#routeros) | Verificado en el software del fabricante |
 | OPNsense | [OPNsense](../devices/opnsense.md#opnsense) | Verificado en el software del fabricante |

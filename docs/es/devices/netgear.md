@@ -7,7 +7,7 @@ Netgear tiene switches que Tonatiuh lee por SNMP, switches Plus que solo puede v
 <a id="managed-switches"></a>
 ## Switches inteligentes y administrables
 
-Switches inteligentes y administrables (GS7…, GS3…, GS5…, GS1…T…, GC…, M4…, MS5…, XS7…). Los lee el conector genérico **snmp**, con MIB estándar (IF-MIB, BRIDGE y Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).
+Switches inteligentes y administrables (GS1…T…, GS3…T…, GS5…T…, GS7…T…, GSM…, GC…, M4…, MS5…, XS7…T…). Los lee el conector genérico **snmp**, con MIB estándar (IF-MIB, BRIDGE y Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).
 
 **Verificado:** todavía no en un switch Netgear real. La lectura SNMP genérica se comprobó en el laboratorio contra net-snmp con tablas de switch sembradas, no con el firmware de Netgear.
 
@@ -36,7 +36,7 @@ Tonatiuh prueba SHA-1 y SHA-256 para la autenticación y se queda con el que ace
 <a id="plus"></a>
 ## Switches Plus
 
-Switches Plus (GS1…E, GS3…E, GS1…PE, JGS5…E). Tonatiuh solo los ve por **descubrimiento**.
+Switches Plus (GS1…E, GS3…E, GS1…EP, GS3…EP, GS3…EPP, GS1…PE, GS1…EMX, JGS5…E, JGS5…PE). Tonatiuh solo los ve por **descubrimiento**.
 
 Los switches Plus no tienen SNMP, y la utilidad de configuración de Netgear no es una interfaz que Tonatiuh pueda leer, así que no hay forma de entrar solo a leer.
 
@@ -68,19 +68,20 @@ Estos routers no tienen usuario de solo lectura, así que la opción con menos p
 > **Por http, la contraseña de administrador del router viaja sin cifrar.** La interfaz SOAP manda el usuario y la contraseña en cada inicio de sesión. Con `http://` (puerto 5000 u 80), cualquiera que pueda observar la red de tu casa puede leer la contraseña completa de administrador de tu router, en cada inicio de sesión. Usa https si tu router lo ofrece; Tonatiuh lo avisa en el aparato cuando lee por http.
 
 1. Ten a la mano la contraseña de administrador del router.
-2. En «Agregar aparato», escribe su dirección. Prefiere https en el puerto 5555, por ejemplo `https://192.0.2.1:5555`, si tu router lo tiene (qué modelos tienen el puerto 5555 todavía está sin confirmar). Solo si no lo tiene, usa `http://192.0.2.1:5000`, sabiendo que la contraseña cruza la red sin cifrar.
-3. Escribe la contraseña de administrador y presiona «Probar conexión». Por https, el primer «Probar conexión» no lee nada y muestra la huella (SHA-256) del certificado del router: revísala, pégala en el campo de la huella y presiona «Probar conexión» otra vez. Desde entonces Tonatiuh solo habla con un router con ese certificado. La contraseña se usa solo para leer.
+2. Si el router tiene https (el puerto 5555 en muchos modelos), úsalo y fija su huella: por http la contraseña viaja sin cifrar. Entonces escribe su dirección con https, por ejemplo `https://192.0.2.1:5555`. Solo si tu router no tiene https, usa `http://192.0.2.1:5000`, sabiendo que la contraseña cruza la red sin cifrar.
+3. En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar conexión». Por https, el primer «Probar conexión» no lee nada y muestra la huella (SHA-256) del certificado del router: revísala, pégala en el campo de la huella y presiona «Probar conexión» otra vez. Desde entonces Tonatiuh solo habla con un router con ese certificado. La contraseña se usa solo para leer.
 
 ### Lo que verás
 
 - Equipos conectados, con su nombre y dirección
-- El tráfico de internet
+- Su modelo y versión de firmware
 
 ### Lo que no verás
 
 - Qué modelos y firmware responden: cambia con cada uno
 - No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer
-- Por http, esa contraseña de administrador viaja sin cifrar en cada inicio de sesión
+- Por http su inicio de sesión manda la contraseña de administrador sin cifrar: usa https donde el router lo tenga
+- El tráfico de internet: no se lee
 
 ## Reporta tu modelo
 

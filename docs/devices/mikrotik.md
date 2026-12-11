@@ -18,7 +18,7 @@ RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the 
    ```
 
    The `read` policy lets the user see the configuration and state but not change them. `address` lets the user sign in only from Tonatiuh's address (per MikroTik docs for RouterOS 7.26).
-2. Turn on the www-ssl service. It needs a certificate; if the router has none, one signed by a certificate authority you create on the router itself is enough, as below (per MikroTik docs for RouterOS 7.26):
+2. Turn on the www-ssl service (https) and pin its fingerprint: over www (http) the password travels unencrypted. www-ssl needs a certificate; if the router has none, one signed by a certificate authority you create on the router itself is enough, as below (per MikroTik docs for RouterOS 7.26):
 
    ```text
    /certificate add name=tonatiuh-ca common-name=tonatiuh-ca key-usage=key-cert-sign,crl-sign
@@ -34,11 +34,12 @@ RouterOS 7: routers, CHR, and CRS switches in router mode. They are read by the 
 
 - DHCP leases and interfaces
 - Wi-Fi and CAPsMAN clients
-- CPU, memory and uptime
+- Its name, model, version and uptime
 
 ### What you don't see
 
 - RouterOS 6: it has no REST API
+- CPU and memory: not read
 - Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)
 
 ### What the lab found

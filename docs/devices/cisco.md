@@ -6,7 +6,7 @@ Tonatiuh reads Cisco switches and the Catalyst 9800 embedded wireless controller
 
 ## IOS switches
 
-Catalyst switches with IOS or IOS XE (Catalyst, WS-C, C9200, C9300, IE). They are read by the **cisco-ios** connector over SNMPv3.
+Catalyst switches with IOS or IOS XE (Catalyst, WS-C, C1000, C2960, C3560, C3650, C3850, C9200, C9300, C9500, also written without the C, and IE). They are read by the **cisco-ios** connector over SNMPv3.
 
 **Verified:** not yet on a real switch or on Cisco's software. Nothing here claims more than that.
 

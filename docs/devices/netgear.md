@@ -6,7 +6,7 @@ Netgear has switches Tonatiuh reads over SNMP, Plus switches it can only see on 
 
 ## Managed switches
 
-Smart and managed switches (GS7…, GS3…, GS5…, GS1…T…, GC…, M4…, MS5…, XS7…). They are read by the generic **snmp** connector, with standard MIBs (IF-MIB, BRIDGE and Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).
+Smart and managed switches (GS1…T…, GS3…T…, GS5…T…, GS7…T…, GSM…, GC…, M4…, MS5…, XS7…T…). They are read by the generic **snmp** connector, with standard MIBs (IF-MIB, BRIDGE and Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR).
 
 **Verified:** not yet on a real Netgear switch. The generic SNMP reading was checked in the lab against net-snmp with seeded switch tables, not Netgear's firmware.
 
@@ -35,7 +35,7 @@ Tonatiuh tries SHA-1 and SHA-256 for authentication and keeps whichever the swit
 <a id="plus"></a>
 ## Plus switches
 
-Plus switches (GS1…E, GS3…E, GS1…PE, JGS5…E). Tonatiuh only sees them through **discovery**.
+Plus switches (GS1…E, GS3…E, GS1…EP, GS3…EP, GS3…EPP, GS1…PE, GS1…EMX, JGS5…E, JGS5…PE). Tonatiuh only sees them through **discovery**.
 
 Plus switches have no SNMP, and Netgear's configuration utility is not an interface Tonatiuh can read, so there is no read-only way in.
 
@@ -67,19 +67,20 @@ These routers have no read-only user, so the least-privilege option is the admin
 > **Over http, the router's admin password travels unencrypted.** The SOAP interface sends the username and password in every login. On `http://` (port 5000 or 80), anyone who can watch your home network can read the full admin password of your router, at every login. Use https when your router offers it; Tonatiuh says so on the device when it reads over http.
 
 1. Have the router's admin password at hand.
-2. In «Add device», fill in its address. Prefer https on port 5555, for example `https://192.0.2.1:5555`, if your router has it (which models have port 5555 is not yet confirmed). Only if it does not, use `http://192.0.2.1:5000`, knowing the password crosses the network unencrypted.
-3. Fill in the admin password and press «Test connection». Over https, the first «Test connection» reads nothing and shows the fingerprint (SHA-256) of the router's certificate: check it, paste it in the fingerprint field and press «Test connection» again. From then on Tonatiuh only talks to a router with that certificate. The password is used only to read.
+2. If the router has https (port 5555 on many models), use it and pin its fingerprint: over http the password travels unencrypted. Then write its address with https, for example `https://192.0.2.1:5555`. Only if your router has no https, use `http://192.0.2.1:5000`, knowing the password crosses the network unencrypted.
+3. In «Add device», fill in its address and the admin password, then press «Test connection». Over https, the first «Test connection» reads nothing and shows the fingerprint (SHA-256) of the router's certificate: check it, paste it in the fingerprint field and press «Test connection» again. From then on Tonatiuh only talks to a router with that certificate. The password is used only to read.
 
 ### What you will see
 
 - Connected devices, with their name and address
-- Internet traffic
+- Its model and firmware version
 
 ### What you won't see
 
 - Which models and firmware answer: it changes with each one
 - It has no read-only user: the admin password is used, and only to read
-- Over http, that admin password travels unencrypted at every login
+- Over http its login sends the admin password unencrypted: use https where the router has it
+- Internet traffic: not read
 
 ## Report your model
 

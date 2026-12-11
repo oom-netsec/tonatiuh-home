@@ -23,7 +23,7 @@ UniFi Network, as the self-hosted application or on a console (Cloud Key, Dream 
 
 ### What you won't see
 
-- Wi-Fi clients and radios: not verified on the vendor's software yet (nothing was adopted in the lab: a controller only knows the clients of the APs it manages)
+- Nothing was adopted in the lab: clients, APs and switches are not verified on the vendor's software yet
 - Ubiquiti cloud-only setups (no local console)
 
 ### What the lab found

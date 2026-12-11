@@ -7,7 +7,7 @@ Tonatiuh lee los switches Cisco y el controlador inalámbrico embebido Catalyst 
 <a id="ios-switches"></a>
 ## Switches con IOS
 
-Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C9200, C9300, IE). Los lee el conector **cisco-ios** por SNMPv3.
+Switches Catalyst con IOS o IOS XE (Catalyst, WS-C, C1000, C2960, C3560, C3650, C3850, C9200, C9300, C9500, también escritos sin la C, e IE). Los lee el conector **cisco-ios** por SNMPv3.
 
 **Verificado:** todavía no, ni en un switch real ni en el software de Cisco. Nada de lo que sigue promete más que eso.
 

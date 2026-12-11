@@ -17,7 +17,7 @@ IPP's status questions need no user, so there is no read-only user to create.
 
 | What you see | What you don't |
 |---|---|
-| State, ink or toner and paper | Print jobs and their content: not read |
+| State, and ink or toner levels | Print jobs and their content: not read |
 | | Whatever the printer does not publish over IPP |
 
 ## Bambu

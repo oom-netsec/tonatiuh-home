@@ -7,7 +7,7 @@ Tonatiuh shows your cameras' live video under **Cameras**. It only watches:
 - It never moves a camera, changes its settings, creates or changes users on it, restarts it or updates it.
 - It only talks to the camera's private address on your home network, on its video ports.
 - The camera's password is typed once, on the camera's page in Tonatiuh. It is stored encrypted, sent nowhere else and never shown again.
-- Before adding an ONVIF camera (Hikvision included) or a plain RTSP camera you can test it: Tonatiuh reads it once with a password typed only for the test, which is not saved. Tapo cameras and Dahua DVRs cannot be tested before adding.
+- Before adding an ONVIF camera (Hikvision included) or a plain RTSP camera you can test it: Tonatiuh reads it once with a password typed only for the test, which is not saved. Tapo cameras and Dahua DVRs cannot be tested before adding in the app yet; that is coming in the app.
 - Video stays off until you tap a camera or **Turn them all on**, to spare the network and the server.
 
 Today Tonatiuh picks each camera's lowest-resolution stream (for example Tapo's `stream2` or Dahua's subtype 1). Which stream is best by default has not been checked on a camera in a real home yet.
@@ -16,7 +16,7 @@ Today Tonatiuh picks each camera's lowest-resolution stream (for example Tapo's 
 
 ## Tapo
 
-TP-Link Tapo cameras (models such as Tapo C1xx, C2xx, C5xx). Tonatiuh reads them with the **tapo** connector, over RTSP.
+TP-Link Tapo cameras (models Tapo C100 to C599, with or without letters after the number). Tonatiuh reads them with the **tapo** connector, over RTSP.
 
 **Create the camera account.** Tapo cameras have a separate account just for their video; it is not your TP-Link ID.
 

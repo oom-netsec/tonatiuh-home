@@ -18,7 +18,7 @@ Las preguntas de estado de IPP no piden usuario, así que no hay usuario de solo
 
 | Lo que verás | Lo que no |
 |---|---|
-| Estado, tinta o tóner y papel | Los trabajos de impresión y su contenido: no se leen |
+| Estado, y niveles de tinta o tóner | Los trabajos de impresión y su contenido: no se leen |
 | | Lo que la impresora no publica por IPP |
 
 <a id="bambu"></a>

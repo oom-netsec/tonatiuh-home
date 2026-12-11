@@ -21,7 +21,7 @@ Este recorrido usa una impresora de red, porque no pide ningún usuario. El cami
 
    ![El resultado de «Probar conexión» con una impresora que leyó bien](../../img/tutorials/es/first-device-test.png)
 
-7. Guarda. Tonatiuh lo empieza a leer en un momento. El estado de la impresora, la tinta o el tóner y el papel aparecen en su ficha.
+7. Guarda. Tonatiuh lo empieza a leer en un momento. El estado de la impresora y sus niveles de tinta o tóner aparecen en su ficha.
 
 **Si «Probar conexión» falla**, el mensaje dice qué salió mal: la dirección, el usuario o algo que hay que activar en el equipo. Revisa los pasos de la guía del equipo y prueba otra vez; nada se guarda hasta que guardas.
 

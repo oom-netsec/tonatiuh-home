@@ -7,7 +7,7 @@ TP-Link hace varias familias que Tonatiuh trata de forma muy distinta: unas las 
 <a id="archer"></a>
 ## Archer
 
-Routers Archer, leídos por el conector **tplink** a través de la página web del propio router. Solo se conoce la página del Archer AXE75 (AXE5400).
+Routers Archer, leídos por el conector **tplink** a través de la página web del propio router. Solo lee los equipos conectados. Solo se conoce la página del Archer AXE75 (AXE5400).
 
 **Verificado:** todavía no.
 
@@ -23,13 +23,13 @@ El router admite una sola sesión de administrador a la vez. Si estás dentro de
 ### Lo que ves
 
 - Equipos conectados, por banda, con su nombre y dirección
-- La WAN del router y su tráfico
 
 ### Lo que no ves
 
 - Otros modelos Archer: solo se conoce la página del AXE75
 - No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer
 - La señal de cada cliente (este firmware no la reporta)
+- La WAN del router y su tráfico: no se leen
 - Lo que pasa entre una lectura y la siguiente
 
 <a id="jetstream"></a>
@@ -86,7 +86,7 @@ Estos pasos siguen la documentación de TP-Link para Omada Controller 6.4 y post
 ### Lo que no verás
 
 - El rol Viewer conserva una escritura: «statics», su propia vista de estadísticas
-- Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (en el laboratorio no había nada adoptado: un controlador solo conoce los clientes de los APs que administra)
+- En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante
 
 ### Lo que encontró el laboratorio
 

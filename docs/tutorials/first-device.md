@@ -21,7 +21,7 @@ This walk-through uses a network printer, because it needs no user at all. The f
 
    ![The result of «Test connection» for a printer that read fine](../img/tutorials/en/first-device-test.png)
 
-7. Save. Tonatiuh starts reading it in a moment. The printer's state, ink or toner and paper show on its device page.
+7. Save. Tonatiuh starts reading it in a moment. The printer's state and its ink or toner levels show on its device page.
 
 **If «Test connection» fails**, the message says what went wrong: the address, the user, or something the device must turn on. Check the device guide's steps and test again; nothing is saved until you save.
 

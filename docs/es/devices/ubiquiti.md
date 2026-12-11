@@ -24,7 +24,7 @@ UniFi Network, como aplicación instalada por ti o en una consola (Cloud Key, Dr
 
 ### Lo que no verás
 
-- Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (en el laboratorio no había nada adoptado: un controlador solo conoce los clientes de los APs que administra)
+- En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante
 - Instalaciones de Ubiquiti solo en la nube (sin consola local)
 
 ### Lo que encontró el laboratorio

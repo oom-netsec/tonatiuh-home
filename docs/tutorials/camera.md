@@ -27,7 +27,7 @@ Cameras are added one by one, as devices.
 1. In **Devices**, press «Add device», search for your camera's brand (or `ONVIF`, `RTSP`) and open its entry. The finder has no address field for cameras: its entry says they are added as devices and offers **«Add the camera»**.
 2. **«Add the camera»** opens **«Add device»** with the type already set to Camera, the video kind chosen (ONVIF, RTSP, Tapo or Dahua) and the brand in Model. Go through its steps:
    - **«What showed up»**: the camera's MAC, if you know it (optional).
-   - **«What it is»**: a name, and the video fields **«Camera IP»** (for example `192.0.2.20`), **«User»** and **«Password»**, with the viewing user from step 2. For ONVIF and RTSP cameras, **«Test before adding»** has a **«Test»** button that reads the camera once; Tapo cameras and Dahua DVRs cannot be tested before adding.
+   - **«What it is»**: a name, and the video fields **«Camera IP»** (for example `192.0.2.20`), **«User»** and **«Password»**, with the viewing user from step 2. For ONVIF and RTSP cameras, **«Test before adding»** has a **«Test»** button that reads the camera once; Tapo cameras and Dahua DVRs cannot be tested before adding yet (coming in the app).
    - **«Where it is»**, **«How it's monitored»** and **«Review»**, then save.
 
 ![The Cameras screen with the demo cameras](../img/tutorials/en/camera-cameras.png)

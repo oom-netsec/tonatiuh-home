@@ -6,3 +6,5 @@ playwright-report/
 src/lib/generated/
 static/brand/
 static/glow/
+# generated before 0.4 renamed it to static/brand/: an old checkout may still have it (verification 0.4 VN1)
+static/marca/

@@ -84,3 +84,16 @@ test('desde Salud, la fuente caída de un router lleva a lo que leyó', async ({
   await expect(page).toHaveURL(/\/network\/controllers#c-tr064$/);
   await expect(page.getByRole('region', { name: /^FRITZ!Box/ })).toContainText('No se pudo leer:');
 });
+
+test('puesto por http y sin ninguna lectura buena todavía: el aviso de texto claro ya sale (verificación 0.4 VK7)', async ({ page, home }) => {
+  await home.sim({ silence: true });
+  await login(page, home);
+  await go(page, home, PAGE);
+  await expect(page.getByRole('region', { name: /^Netgear/ })).not.toContainText('Se lee por http sin cifrar');
+  const s = await page.evaluate(async () => (await fetch('/api/v1/connectors/netgear/block', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fields: { 'netgear.url': 'http://192.0.2.1:5000' }, secrets: { NETGEAR_USER: 'lector', NETGEAR_PASSWORD: 'x' } }) })).status);
+  expect(s).toBe(200);
+  await go(page, home, PAGE);
+  const ng = page.getByRole('region', { name: /^Netgear/ });
+  await expect(ng).toContainText('Todavía no se ha leído');
+  await expect(ng).toContainText('Se lee por http sin cifrar: la contraseña y lo que lee viajan sin cifrar');
+});

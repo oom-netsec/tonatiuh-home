@@ -15,3 +15,18 @@ describe('controllers', () => {
     expect(known(0, String, 'not known')).toBe('0');
   });
 });
+
+describe('the http clear-text warning (verification 0.4 VK7)', async () => {
+  const { unknownsOf } = await import('../../src/lib/network/controllers');
+  const reading = (data: object | null) => ({ connector: 'tr064' as const, when: null, error: 'bad password', data: data as never });
+  it('comes from the saved URL too: it shows before any read succeeded', () => {
+    expect(unknownsOf(reading(null), { 'tr064.url': 'http://192.0.2.1:49000' })).toEqual(['http_clear_text']);
+    expect(unknownsOf(reading(null), { 'tr064.url': 'HTTP://192.0.2.1' })).toEqual(['http_clear_text']);
+    expect(unknownsOf(reading(null), { 'tr064.url': 'https://192.0.2.1' })).toEqual([]);
+    expect(unknownsOf(reading(null), undefined)).toEqual([]); // not admin: no block to look at
+  });
+  it('and from the reading, once, whichever says it', () => {
+    expect(unknownsOf(reading({ unknowns: ['http_clear_text'] }), { 'tr064.url': 'http://192.0.2.1' })).toEqual(['http_clear_text']);
+    expect(unknownsOf(reading({ unknowns: ['http_clear_text'] }), undefined)).toEqual(['http_clear_text']);
+  });
+});

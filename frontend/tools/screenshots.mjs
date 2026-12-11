@@ -11,7 +11,7 @@ const TUTORIALS = process.argv[2] === 'tutorials';
 const OUT = TUTORIALS ? { en: fileURLToPath(new URL('../../docs/img/tutorials/en/', import.meta.url)), es: fileURLToPath(new URL('../../docs/img/tutorials/es/', import.meta.url)) } : { en: fileURLToPath(new URL('../../docs/screenshots/', import.meta.url)), es: fileURLToPath(new URL('../../docs/es/capturas/', import.meta.url)) };
 const opens = (s) => new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(s.address().port)));
 
-/** nombre, ruta, ¿con sesión?, lo que se hace antes de la foto */
+/** name, path, signed in?, what is done before the shot */
 const VIEWS = [
   ['first-run-code', '/first-run', false, async () => {}],
   ['first-run-speed', '/first-run', false, async (p, t) => {

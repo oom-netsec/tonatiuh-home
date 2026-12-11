@@ -38,4 +38,11 @@ check "recover"
 direct=$(grep -nE '\$COMPOSE .* up( |$)' "$REPO/release/tonatiuh" | grep -v clear_stale_bridge_sysctl)
 [ -z "$direct" ] && ok "every direct «\$COMPOSE … up» clears first" || fail "a direct «up» without the cleanup: $direct"
 grep -qE '^compose\(\) \{ .*clear_stale_bridge_sysctl' "$REPO/release/tonatiuh" && ok "the compose() wrapper clears before «up»" || fail "compose() does not clear before «up»"
+# the guide says it in both languages: restart through the unit (stop keeps the networks), and after a manual «down» bring it up with
+# «tonatiuh recover» (or reboot: /run is cleared), with the reason
+for d in docs/installation.md docs/es/instalacion.md; do
+  sec=$(sed -n '/^## \(If something fails\|Si algo falla\)/,$p' "$REPO/$d")
+  grep -q 'systemctl restart tonatiuh' <<<"$sec" && grep -q 'podman compose' <<<"$sec" && grep -q 'tonatiuh recover' <<<"$sec" &&
+    grep -q '/run/sysctl.d' <<<"$sec" && ok "$d: the Podman down/up entry is in its troubleshooting" || fail "$d: no Podman down/up entry in its troubleshooting"
+done
 finish "stale netavark sysctl files"

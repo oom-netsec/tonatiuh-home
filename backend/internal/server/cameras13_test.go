@@ -1,7 +1,10 @@
 package server
 
 import (
+	"os"
+
 	"encoding/json"
+	"go.yaml.in/yaml/v4"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +74,42 @@ func TestTestCamera(t *testing.T) {
 	}
 	if w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "viewer", body: body("192.0.2.40")}); w.Code != 403 {
 		t.Error(w.Code)
+	}
+}
+
+// Every reason a camera test can give has its text, the same as the catalog's (basic_unencrypted was missing: reason null, no text).
+func TestEveryCameraTestReasonHasItsText(t *testing.T) {
+	d, err := os.ReadFile("../../../contract/texts/en.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var en map[string]any
+	if err := yaml.Unmarshal(d, &en); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for k, v := range en {
+		if r, ok := strings.CutPrefix(k, "camera.test."); ok {
+			n++
+			if testReasons[r] != v {
+				t.Errorf("%s: %q, the catalog says %q", r, testReasons[r], v)
+			}
+		}
+	}
+	if n != len(testReasons) || testReasons["basic_unencrypted"] == "" {
+		t.Fatal(n, len(testReasons))
+	}
+	b := newBench(t)
+	b.fill()
+	b.re.test = home.Result{Reason: "basic_unencrypted", Profiles: []home.TestProfile{}, Basic: true}
+	var r struct {
+		Reason *string
+		Texts  map[string]struct{ Key string }
+	}
+	w := b.ask(req{method: "POST", rpath: "/api/v1/cameras/test", role: "admin", body: map[string]any{"ip": "192.0.2.40", "type": "onvif", "user": "u", "password": "c"}})
+	json.Unmarshal(w.Body.Bytes(), &r)
+	if r.Reason == nil || r.Texts["reason"].Key != "camera.test.basic_unencrypted" {
+		t.Fatal(w.Body)
 	}
 }
 

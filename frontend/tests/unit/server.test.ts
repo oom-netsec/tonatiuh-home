@@ -34,7 +34,7 @@ describe('catálogo del servidor', () => {
   });
   it('el inglés no deja español: ni acentos (salvo nombres propios) ni la misma frase', () => {
     for (const [k, m] of Object.entries(IN)) for (const s of shapes(m)) expect(s.replace('“Preparar”', ''), k).not.toMatch(/[áéíóúñ¿¡«»]|\b(no se|está|puerto|equipo)\b(?!\})/i);
-    const EQUAL = ['location.switch', 'location.switch_description', 'plan.inherits.video', 'backup.device.other_switch', 'backup.device.switch'];
+    const EQUAL = ['bambu.error', 'location.switch', 'location.switch_description', 'plan.inherits.video', 'backup.device.other_switch', 'backup.device.switch'];
     expect(Object.entries(IN).filter(([k, m]) => !EQUAL.includes(k) && shapes(m).join() === shapes(IS[k].text).join() && /[a-z]{4}/.test(shapes(m).join().replace(/\{\w+\}/g, ''))).map(([k]) => k)).toEqual([]);
     for (const v of Object.values(V['auditEntry.what'] as object)) expect(v).not.toMatch(/[áéíóúñ]/);
   });

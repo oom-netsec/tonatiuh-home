@@ -24,6 +24,9 @@ export async function ready(error = false): Promise<void> {
   } catch { /* next time */ }
 }
 
+/** A good answer can carry an error text (a Wi-Fi block's «not configured»): then the error catalog is needed too. English needs none. */
+export const carriesErrorText = (x: unknown) => language.current !== 'en' && JSON.stringify(x ?? null).includes('"key":"error.');
+
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const string = (x: unknown) => (typeof x === 'string' ? isolate(x) : undefined);
 const de = <T>(or: Record<string, T>, k: string): T | undefined => (Object.hasOwn(or, k) ? or[k] : undefined); // «constructor» is not a key
@@ -82,7 +85,7 @@ function fields(or: Record<string, unknown>, texts: Record<string, unknown>) {
 }
 function passes(x: unknown): unknown {
   if (Array.isArray(x)) return x.map(passes);
-  if (!isObject(x)) return x;
+  if (!isObject(x) || Object.getPrototypeOf(x) !== Object.prototype) return x; // a Blob (an image, a file) goes as it came
   const r: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x)) r[k] = k === 'texts' ? v : passes(v);
   return isObject(x.texts) ? fields(r, x.texts) : r;

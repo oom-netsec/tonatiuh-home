@@ -1,7 +1,7 @@
 // Typed client: paths and types come from contract/openapi.yaml; here the errors are only unified.
 import { tr } from '#lib/language/language.svelte';
 import createClient from 'openapi-fetch';
-import { ready, translate } from '#lib/language/serverTexts';
+import { carriesErrorText, ready, translate } from '#lib/language/serverTexts';
 import type { components, paths } from '#gen/api';
 import { OPERATIONS } from '#gen/operations';
 
@@ -43,7 +43,7 @@ export async function request<T>(p: Promise<{ data?: T; error?: unknown; respons
   } catch {
     throw new Failure('no_network', tr('common.tonatiuhIsntResponding'), 0);
   }
-  await ready(!r.response.ok);
+  await ready(!r.response.ok || carriesErrorText(r.data));
   if (!r.response.ok) throw failure(r.response.status, r.error, new URL(r.response.url, 'file:///').pathname /* absolute in the browser; the base only serves node */);
   return translate(r.data as T);
 }

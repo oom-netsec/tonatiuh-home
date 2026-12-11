@@ -1,6 +1,6 @@
 // devices: the rehearsal's fake devices for the real services. SNMPv3, RESTCONF, MQTT, IPP, GitHub, UPnP, go2rtc, TFTP and the Bambu cloud.
 // It does not live in backend/: it is built with -overlay (real.sh) to use backend's simulated devices without touching it. Only inside real.sh's isolated network.
-// Controls on 127.0.0.1:9100: POST /bambu (partial), /luz/{si,niega,muda}, /identidad/{buena,mala}, /portada/{N}, /puerto/{n}/{1,2}.
+// Controls on 127.0.0.1:9100: POST /bambu (partial), /light/{on,deny,mute}, /identity/{good,bad}, /cover/{N}, /cut/{on,off}, /line, /event/{what}, /port/{n}/{1,2}.
 package main
 
 import (
@@ -292,7 +292,7 @@ func (n *cloud) broadcast(v any) {
 }
 
 func (n *cloud) start(dir string) {
-	n.listeners, n.light, n.cover = map[net.Conn]bool{}, "si", "200"
+	n.listeners, n.light, n.cover = map[net.Conn]bool{}, "on", "200"
 	lights := func(m string) []any { return []any{map[string]any{"node": "chamber_light", "mode": m}} }
 	n.status = map[string]any{"gcode_state": "RUNNING", "subtask_name": "Pieza de ejemplo", "task_id": "111", "mc_percent": 42, "layer_num": 84, "total_layer_num": 200, "mc_remaining_time": 73,
 		"nozzle_temper": 219.6, "nozzle_target_temper": 220, "bed_temper": 54.9, "bed_target_temper": 55, "lights_report": lights("off"), "print_error": 0, "hms": []any{},
@@ -312,8 +312,8 @@ func (n *cloud) start(dir string) {
 			switch {
 			case strings.Contains(data, "pushall"):
 				n.publish(c, map[string]any{"print": n.status})
-			case m.System.Mode == "" || n.light == "muda":
-			case n.light == "niega":
+			case m.System.Mode == "" || n.light == "mute":
+			case n.light == "deny":
 				n.publish(c, map[string]any{"system": map[string]any{"command": "ledctrl", "sequence_id": m.System.N, "result": "fail"}})
 			default:
 				n.status["lights_report"] = lights(m.System.Mode)
@@ -388,23 +388,23 @@ func main() {
 		}
 		n.broadcast(map[string]any{"print": p})
 	})
-	m.HandleFunc("POST /evento/{what}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /event/{what}", func(_ http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		n.broadcast(map[string]any{"event": map[string]any{"event": "client." + r.PathValue("what")}})
 	})
-	m.HandleFunc("POST /luz/{mode}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /light/{mode}", func(_ http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		n.light = r.PathValue("mode")
 		n.mu.Unlock()
 	})
-	m.HandleFunc("POST /portada/{code}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /cover/{code}", func(_ http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		n.cover = r.PathValue("code")
 		n.mu.Unlock()
 	})
-	m.HandleFunc("POST /identidad/{which}", func(_ http.ResponseWriter, r *http.Request) {
-		n.b.View(func() { n.b.Code = map[string]byte{"mala": 5}[r.PathValue("which")] })
+	m.HandleFunc("POST /identity/{which}", func(_ http.ResponseWriter, r *http.Request) {
+		n.b.View(func() { n.b.Code = map[string]byte{"bad": 5}[r.PathValue("which")] })
 		n.mu.Lock()
 		for c := range n.listeners { // and cut them off: on reconnect, the cloud answers with the new identity
 			_ = c.Close()
@@ -412,18 +412,18 @@ func main() {
 		}
 		n.mu.Unlock()
 	})
-	m.HandleFunc("POST /corta/{on}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /cut/{on}", func(_ http.ResponseWriter, r *http.Request) {
 		control.mu.Lock()
-		control.cut = r.PathValue("on") == "si"
+		control.cut = r.PathValue("on") == "on"
 		control.mu.Unlock()
 	})
-	m.HandleFunc("POST /renglon", func(_ http.ResponseWriter, r *http.Request) { // one more line under Gi0/9
+	m.HandleFunc("POST /line", func(_ http.ResponseWriter, r *http.Request) { // one more line under Gi0/9
 		b, _ := io.ReadAll(r.Body)
 		control.mu.Lock()
 		control.line = string(b)
 		control.mu.Unlock()
 	})
-	m.HandleFunc("POST /puerto/{n}/{state}", func(_ http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("POST /port/{n}/{state}", func(_ http.ResponseWriter, r *http.Request) {
 		e, _ := strconv.Atoi(r.PathValue("state"))
 		sw.Set(".1.3.6.1.2.1.2.2.1.8.101"+fmt.Sprintf("%02s", r.PathValue("n")), e)
 	})

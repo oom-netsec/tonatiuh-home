@@ -83,7 +83,7 @@ test('cámaras: el estado es el de cada cámara y, sin video, lo dice', async ({
   await go(page, home, '/cameras');
   const l = await home.request('viewer', 'GET', '/cameras');
   const T: Record<string, string> = { ok: 'En línea', warning: 'Con aviso', down: 'Caído', unknown: 'Sin dato' };
-  for (const c of l) await expect(page.locator('.camera', { hasText: c.name }).locator('.state')).toContainText(T[c.state]!);
+  for (const c of l) await expect(page.locator('.camera', { hasText: c.name }).locator('.state').first()).toContainText(T[c.state]!);
   const r = page.waitForResponse((x) => x.url().includes('/stream'));
   await page.getByRole('button', { name: `Ver ${l[0].name} en grande` }).click();
   const f = await r;

@@ -26,6 +26,7 @@ describe('0.3 addresses', () => {
     expect(newAddress('/equipos', '?garantia=vencida', '')).toBe('/devices?warranty=expired');
     expect(newAddress('/operacion/cambios', '?emisor=switch&severidad=3', '')).toBe('/operations/changes?sender=switch&severity=3');
     expect(newAddress('/operacion/respaldos', '?equipo=switch&a=1&b=2', '')).toBe('/operations/backups?device=switch&a=1&b=2');
+    expect(newAddress('/operacion/respaldos', '?equipo=switch&a=arranque&b=ahora', '')).toBe('/operations/backups?device=switch&a=start&b=now');
     // The wall keeps its 0.3 fragment, which it still reads.
     expect(newAddress('/pared', '', '#llave=abc')).toBe('/wall#llave=abc');
     expect(newAddress('/devices', '?clave=x', '')).toBe(null);

@@ -51,7 +51,8 @@ export function newPath(path: string): string | null {
 
 // 0.3's query parameters, and the values that were words (glossary «frontend routes»).
 const PARAMS: Record<string, string> = { clave: 'key', puerto: 'port', mes: 'month', conector: 'connector', desde: 'since', etiqueta: 'label', garantia: 'warranty', agrupa: 'groups', emisor: 'sender', severidad: 'severity', equipo: 'device', plantilla: 'template' };
-const VALUES: Record<string, Record<string, string>> = { warranty: { pronto: 'soon', vencida: 'expired' }, groups: { etiqueta: 'label' } };
+const SIDE = { ahora: 'now', arranque: 'start' };
+const VALUES: Record<string, Record<string, string>> = { warranty: { pronto: 'soon', vencida: 'expired' }, groups: { etiqueta: 'label' }, a: SIDE, b: SIDE };
 /** The whole 0.4 address for a 0.3 one (path, query and fragment), or null if it isn't one. The wall still reads its 0.3 «#llave=». */
 export function newAddress(path: string, search: string, hash: string): string | null {
   const p = newPath(path);

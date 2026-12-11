@@ -7,7 +7,10 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000002000000010806000
 test('agregar aparato: el núcleo da los tipos, prueba contra la impresora de ensayo sin guardar, y lo malo se dice', async ({ page, home }) => {
   await home.session(page.context(), 'admin');
   await go(page, home, '/devices/connectors/add');
-  await page.getByRole('button', { name: /IPP/ }).click();
+  // 0.4: through the finder, as a person would.
+  await page.getByRole('searchbox', { name: 'Busca la marca o el modelo' }).fill('ipp');
+  await page.locator('.results button').first().click();
+  await page.getByRole('button', { name: 'Configurar la conexión' }).click();
   const url = page.getByLabel(/^URL IPP de la impresora/);
   await url.fill('http://192.0.2.76:631/ipp/print');
   await page.getByRole('button', { name: 'Probar conexión' }).click();
@@ -49,7 +52,7 @@ test('otro destino: el núcleo no manda las contraseñas guardadas a otra IP, y 
   const b = (await home.request('admin', 'GET', '/connectors/blocks')).find((x: any) => x.id === 'cisco-ios');
   expect(b?.secrets.SW_USER).toBe(true); // el bloque del switch, migrado de recolector.json con sus secretos
   const r = await home.request('admin', 'POST', '/connectors/cisco-ios/test', { fields: { ...b.fields, 'switch.host': '192.0.2.99' } }).then(() => 'contestó 200', (x: Error) => x.message);
-  expect(r).toMatch(/: 400 .*"codigo":"otro_destino"/);
+  expect(r).toMatch(/: 400 .*"code":"other_destination"/);
   await home.session(page.context(), 'admin');
   await go(page, home, '/devices/connectors/add?connector=cisco-ios');
   await page.getByLabel(/^IP del switch/).fill('192.0.2.99');

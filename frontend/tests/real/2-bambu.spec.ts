@@ -64,14 +64,14 @@ test('luz: solo admin; prende, y 409 y 503 con su mensaje', async ({ page, home,
   await go(p, home, '/devices/connectors');
   await expect(p.getByText('Luz encendida', { exact: true })).toBeVisible({ timeout: 7000 });
   await expect(p.getByRole('button', { name: /la luz/ })).toHaveCount(0);
-  await home.sent('/light/niega');
+  await home.sent('/light/deny');
   await page.getByRole('button', { name: 'Apagar la luz' }).click();
   await expect(page.locator('.progress .box.failed', { hasText: 'la impresora no aceptó el cambio de luz' })).toBeVisible({ timeout: 15_000 });
-  await home.sent('/light/muda');
+  await home.sent('/light/mute');
   await page.getByRole('button', { name: 'Apagar la luz' }).click();
   await expect(page.locator('.progress .box.failed', { hasText: 'El equipo no contesta' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Apagar la luz' })).toBeVisible(); // sigue como estaba
-  await home.sent('/light/si');
+  await home.sent('/light/on');
   await page.getByRole('button', { name: 'Apagar la luz' }).click();
   await expect(p.getByText('Luz apagada', { exact: true })).toBeVisible({ timeout: 7000 }); // el lector se entera por el evento
   await c.close();
@@ -82,7 +82,7 @@ test('luz: solo admin; prende, y 409 y 503 con su mensaje', async ({ page, home,
 test('apagada: lo dice, y la luz contesta 409 con su mensaje', async ({ page, home }) => {
   await home.session(page.context(), 'admin');
   await go(page, home, '/devices/connectors');
-  await home.sent('/evento/disconnected');
+  await home.sent('/event/disconnected');
   await expect(inScreen(page)).toContainText('desconectada', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Encender la luz' }).click();
   await expect(page.getByText('La impresora 3D está desconectada')).toBeVisible();
@@ -110,10 +110,10 @@ test('«Vuelve a vincular la impresora»: sale sola, con lo último que se leyó
   await go(p, home, '/settings/sources');
   await home.session(page.context(), 'viewer');
   await go(page, home, '/devices/connectors');
-  await home.sent('/identidad/mala');
+  await home.sent('/identity/bad');
   await home.stop('collector');
   home.launch('collector');
-  await until('que la API lo diga', async () => (await now(home)).errors.some((x: string) => x.startsWith('Vuelve a vincular')), 60_000);
+  await until('que la API lo diga', async () => (await now(home)).errors.some((x: string) => x.startsWith('Link the printer again')), 60_000);
   await expect(inScreen(page)).toContainText('Vuelve a vincular la impresora', { timeout: 5000 }); // sin recargar
   await expect(inScreen(page)).toContainText('Pieza de ejemplo');
   await expect(p.locator('tr', { hasText: 'Impresora 3D' })).toContainText('Vuelve a vincular la impresora');
@@ -121,11 +121,11 @@ test('«Vuelve a vincular la impresora»: sale sola, con lo último que se leyó
   // el núcleo recién arrancado no tiene nada que enseñar: 503 con el mismo aviso
   await home.stop('core');
   home.launch('core');
-  await until('el aviso otra vez', async () => { try { await now(home); return false; } catch (x) { return String(x).includes('503') && String(x).includes('Vuelve a vincular'); } }, 90_000);
+  await until('el aviso otra vez', async () => { try { await now(home); return false; } catch (x) { return String(x).includes('503') && String(x).includes('Link the printer again'); } }, 90_000);
   await go(page, home, '/devices/connectors');
   await expect(page.getByRole('status').filter({ hasText: 'Vuelve a vincular la impresora' })).toBeVisible();
   // vuelve a vincularse: reiniciar el recolector con otro token basta
-  await home.sent('/identidad/buena');
+  await home.sent('/identity/good');
   await home.stop('collector');
   home.launch('collector');
   await until('que vuelva', async () => (await now(home)).online, 60_000);
@@ -137,11 +137,11 @@ test('la nube corta y al volver rechaza el token: también sale sola', async ({ 
     await until('la impresora', async () => (await now(home)).online);
     await home.session(page.context(), 'viewer');
     await go(page, home, '/devices/connectors');
-    await home.sent('/identidad/mala');
-    await until('que la API lo diga', async () => (await now(home)).errors.some((x: string) => x.startsWith('Vuelve a vincular')), 60_000);
+    await home.sent('/identity/bad');
+    await until('que la API lo diga', async () => (await now(home)).errors.some((x: string) => x.startsWith('Link the printer again')), 60_000);
     await expect(inScreen(page)).toContainText('Vuelve a vincular la impresora', { timeout: 5000 });
   } finally {
-    await home.sent('/identidad/buena');
+    await home.sent('/identity/good');
     await home.stop('collector');
     home.launch('collector');
   }

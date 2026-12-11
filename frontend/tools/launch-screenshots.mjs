@@ -8,7 +8,9 @@ import { create } from '../simulator/server.mjs';
 import { serve } from './serve.mjs';
 import { englishDemo } from './english-demo.mjs';
 
-const OUT = fileURLToPath(new URL('../../docs/img/', import.meta.url));
+// `node tools/launch-screenshots.mjs es`: the same views in Spanish, with the simulator's own Spanish names, for README.es (docs/es/img).
+const ES = process.argv[2] === 'es', L = ES ? 'es' : 'en';
+const OUT = fileURLToPath(new URL(ES ? '../../docs/es/img/' : '../../docs/img/', import.meta.url));
 const opens = (s) => new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(s.address().port)));
 const uid = (n) => `0197a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -20,15 +22,15 @@ const adjusts = (or) => fetch(`http://127.0.0.1:${pa}/__sim`, { method: 'POST', 
 mkdirSync(OUT, { recursive: true });
 
 async function context({ width = 1440, height = 900, mobile = false } = {}) {
-  const c = await nav.newContext({ viewport: { width: width, height: height }, deviceScaleFactor: mobile ? 2 : 1, locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce' });
-  await englishDemo(c);
+  const c = await nav.newContext({ viewport: { width: width, height: height }, deviceScaleFactor: mobile ? 2 : 1, locale: ES ? 'es-MX' : 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce' });
+  if (!ES) await englishDemo(c);
   const p = await c.newPage();
-  await p.addInitScript(() => { sessionStorage.setItem('tonatiuh.intro', '1'); localStorage.setItem('tonatiuh.language', 'en'); });
+  await p.addInitScript((l) => { sessionStorage.setItem('tonatiuh.intro', '1'); localStorage.setItem('tonatiuh.language', l); }, L);
   return { c, p };
 }
 async function enters(p, user = 'admin') {
   await p.goto(`${base}/`);
-  await p.evaluate(async (u) => { const h = { 'content-type': 'application/json' }; await fetch('/api/v1/session', { method: 'POST', headers: h, body: JSON.stringify({ user: u, password: 'x' }) }); await fetch('/api/v1/session/preferences', { method: 'PUT', headers: h, body: JSON.stringify({ theme: 'gold', level: 'base', reduceMotion: true, language: 'en' }) }); }, user);
+  await p.evaluate(async ([u, l]) => { const h = { 'content-type': 'application/json' }; await fetch('/api/v1/session', { method: 'POST', headers: h, body: JSON.stringify({ user: u, password: 'x' }) }); await fetch('/api/v1/session/preferences', { method: 'PUT', headers: h, body: JSON.stringify({ theme: 'gold', level: 'base', reduceMotion: true, language: l }) }); }, [user, L]);
 }
 const snapshot = async (p, name, path, wait = 1800) => { if (path) await p.goto(base + path); await p.locator('h1').first().waitFor(); await p.waitForTimeout(wait); await p.screenshot({ path: `${OUT}${name}.png` }); console.log(name); };
 
@@ -47,7 +49,7 @@ try {
     await p.screenshot({ path: `${OUT}wall.png` }); console.log('wall'); await c.close(); }
   await adjusts({ firstRun: true });
   { const { c, p } = await context();
-    await p.goto(`${base}/`); await p.getByLabel('One-time code').fill('ABCD2345'); await p.getByRole('button', { name: 'Next' }).click();
+    await p.goto(`${base}/`); await p.getByLabel(ES ? 'Código de un uso' : 'One-time code').fill('ABCD2345'); await p.getByRole('button', { name: ES ? 'Seguir' : 'Next' }).click();
     await snapshot(p, 'first-start', null, 800); await c.close(); }
 } finally {
   await nav.close(); web.closeAllConnections(); web.close(); sim.closeAllConnections(); sim.close();

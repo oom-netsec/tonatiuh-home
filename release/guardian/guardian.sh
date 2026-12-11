@@ -136,6 +136,8 @@ for t in terms:
                         b64_old.add(mid)
 # a term of several words with any run of whitespace, / + , . _ - %20 or &nbsp; between them (verification 0.4, VR8): one PCRE
 words = {tuple(x for x in re.split(r"[ ._-]+", t) if x) for t in old}
+# and with its words the other way round («Sol, Ana»), as lists and directories write names (verification 0.4, VR8)
+words |= {w[::-1] for w in words}
 alt = "|".join(r"(?:[\s/+,._-]|%20|&nbsp;)*".join(map(re.escape, w)) for w in sorted(words) if len(w) > 1)
 open(f"{out}/terms-re", "w", encoding="utf-8").write(alt + "\n" if alt else "")
 # «-old»: the forms the history before the baseline was reviewed under (before 0.4): no R5 or R15 forms
@@ -223,7 +225,14 @@ check() {
     # Blocklist: in text regardless of case, in base64, in binaries and in file names.
     if [ -s "$tmp/terms$kind" ]; then
       { cat "$tmp/text" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiF -f "$tmp/terms$kind"
-        [ -n "$kind" ] || ! [ -s "$tmp/terms-re" ] || cat "$tmp/text" | LC_ALL=C.UTF-8 xargs -0 -r grep -HnaiP -f "$tmp/terms-re"; } |
+        # the multi-word forms in python: grep -P refuses a pattern this large, and its error would switch the rule off unseen
+        [ -n "$kind" ] || ! [ -s "$tmp/terms-re" ] || python3 -I -c '
+import re, sys
+pat = re.compile(open(sys.argv[1], encoding="utf-8").read().strip(), re.I)
+for f in filter(None, open(sys.argv[2], encoding="utf-8", errors="surrogateescape").read().split("\0")):
+    for i, l in enumerate(open(f, encoding="utf-8", errors="replace"), 1):
+        if pat.search(l):
+            print(f"{f}:{i}:")' "$tmp/terms-re" "$tmp/text" || echo "./terms-re:0:helper-error"; } |
         awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist" }'
       [ -s "$tmp/base64$kind" ] && grep -rnIF "${excl[@]}" -f "$tmp/base64$kind" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-base64" }'
       [ -s "$tmp/encoded$kind" ] && LC_ALL=C.UTF-8 grep -rnIiF "${excl[@]}" -f "$tmp/encoded$kind" . | awk -F: '{ sub(/^\.\//, "", $1); print $1 ":" $2 ":blocklist-encoded" }'
@@ -299,6 +308,7 @@ else
     # and is judged with the strict 0.4 rules, never the 0.3.1 ones
     mapfile -t accepted < <(sed -n 's/^accepted \([0-9a-f]\{40\}\)$/\1/p' "$here/allowlist-baseline")
   else baseline=$(git log --diff-filter=A --format=%H "${range##*..}" -- "$baseline_file" | tail -1); reviewed=(); accepted=(); fi
+  net_forms=$(git log --format=%H -S'NET10' "${range##*..}" -- release/guardian/ips.py 2>/dev/null | tail -1)
   for c in $commits; do
     short=${c:0:7}
     parents=$(( $(git rev-list --parents -n1 "$c" | wc -w) - 1 ))
@@ -314,6 +324,8 @@ else
         echo "guardian: $short does not descend from the reviewed baseline ${baseline:0:7}: rebase the branch onto main (git rebase main)" >&2; }
     fi
     kind=${before:+-old}   # the blocklist forms this commit is judged with
+    # the 172.16/12 and 10/8 network forms count from the commit that brought them into ips.py on (verification 0.4, VR8)
+    if [ -n "$net_forms" ] && ! git merge-base --is-ancestor "$net_forms" "$c" 2>/dev/null; then export TONATIUH_NET_FORMS=old; else unset TONATIUH_NET_FORMS; fi
     if [ -n "$before" ]; then cat "$tmp/p/own" "$tmp/p/tip-whole" >"$tmp/p/$short"   # before the baseline: as in 0.3.1
     else { [ "$parents" -eq 0 ] || list_at "$c^1"; } | grep -Fxf - "$tmp/p/own" >"$tmp/p/$short"; cat "$tip" >>"$tmp/p/$short"; fi
     allowlist="$tmp/p/$short"

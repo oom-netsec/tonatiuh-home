@@ -482,13 +482,37 @@ red "a binary with a newline in its name is still a binary" "binary" "$g" --tree
 for c in "id b8_27_eb""_12_34_56" "id B8.27.EB"".12.34.56" "id b827eb""-123456" "wlan0 b827eb""123456" "eth1=b827eb""123456" "wlp3s0 b827eb""123456"; do
   red "MAC: $c" "a.txt:1:mac" "$g" --tree "$(txt "vr8mac-$RANDOM" "$c")"
 done
-for c in "base 172.31.250 here" "go 1.27.5 node 22.11.0" "uuid 0197a000-0000-7000-8000-0000000""00031" "snake_case_name a_b_c" "UniFi 10.6.109 macOS 10.15.7"; do
+for c in "go 1.27.5 node 22.11.0" "uuid 0197a000-0000-7000-8000-0000000""00031" "snake_case_name a_b_c" "UniFi 10.6.109 macOS 10.15.7"; do
   green "not a MAC nor an IP: $c" "$g" --tree "$(txt "vr8not-$RANDOM" "$c")"
 done
 # a two-word term with any run of whitespace, «/», «+», «,», «%20» or «&nbsp;» between its words
 for c in "ana  sol" "ana"$'\t'"sol" "ana/sol" "ana+sol" "ana,sol" "ana, sol" "ana%20sol" "ana&nbsp;sol" "ANA / SOL"; do
   red "the blocklist across «${c//[a-zA-Z]/}»" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8sep-$RANDOM" "x $c y")"
 done
+# a two-word term with its words the other way round, as lists and directories write names («Sol, Ana»); either word alone is not it
+for c in "sol ana" "Sol, Ana" "SOL/ANA" "sol_ana" "SolAna"; do
+  red "the blocklist in reverse order: $c" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8rev-$RANDOM" "x $c y")"
+done
+for c in "ana" "sol y luna" "Ana Luna"; do
+  green "one word of the term is not the term: $c" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8one-$RANDOM" "x $c y")"
+done
+# 172.16/12 by three octets or «*», and 10/8 only where it cannot be a version: with «*» or a /prefix
+for c in "172.20"".5" "172.16"".*.*" "172.31"".7.*" "10.66"".0.*" "10.*"".*.*" "10.66"".0/24"; do
+  red "IPv4 network as $c" "a.txt:1:ip" "$g" --tree "$(txt "vr8net-$RANDOM" "lan $c here")"
+done
+for c in "UniFi 10.6"".109" "macOS 10.15"".7" "Python 3.10"".12" "chrome 172.0"".1" "v172.20"".5"; do
+  green "a version is not a network: $c" "$g" --tree "$(txt "vr8ver-$RANDOM" "$c")"
+done
+# in a range, the 172.16/12 and 10/8 network forms count from the commit that brought them into ips.py (NET10) on: older commits were
+# reviewed without them (the project's own compose bases, «for r in 172.31.250 …», were written before any rule for them)
+r9="$tmp/repo-netforms"; git init -q -b main "$r9"; mkdir -p "$r9/release/guardian"; cp "$here/allowlist.txt" "$r9/release/guardian/"
+c9() { git -C "$r9" add -A; git -C "$r9" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "$1"; }
+echo start >"$r9/a.txt"; c9 Start; b9=$(git -C "$r9" rev-parse HEAD)
+echo "base 172.20"".5" >"$r9/old.txt"; c9 "Before the forms"
+echo "NET10 = ..." >"$r9/release/guardian/ips.py"; c9 "The forms"
+green "a range: a 172.16/12 network by three octets before the forms came in" bash -c "cd '$r9' && '$g' --range $b9..HEAD"
+echo "base 172.20"".6" >"$r9/new.txt"; c9 "After the forms"
+red "a range: the same after the forms came in" "new.txt:1:ip" bash -c "cd '$r9' && '$g' --range $b9..HEAD"
 # a private network written with three octets or with «*» for the host part
 for c in "192.168"".7" "192.168"".*.*" "192.168"".7.*" "192.168"".*"; do
   red "IPv4 as $c" "a.txt:1:ip" "$g" --tree "$(txt "vr8ip-$RANDOM" "lan $c here")"

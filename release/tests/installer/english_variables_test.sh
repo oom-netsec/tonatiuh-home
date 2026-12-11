@@ -8,8 +8,8 @@ LAN_NETWORK=192.0.2.0/25 NETWORK_BASE=172.31.251 tonatiuh install --yes --firewa
 grep -q '^LAN_NETWORK=192.0.2.0/25$' "$ROOT/tonatiuh.env" && ok "LAN_NETWORK given to install is used" || fail "LAN_NETWORK: $(grep LAN_NETWORK "$ROOT/tonatiuh.env")"
 grep -q '^NETWORK_BASE=172.31.251$' "$ROOT/tonatiuh.env" && ok "NETWORK_BASE given to install is used" || fail "NETWORK_BASE: $(grep NETWORK_BASE "$ROOT/tonatiuh.env")"
 setup debian-13; with_docker
-RED_LAN=192.0.2.0/26 RED_BASE=172.31.252 tonatiuh install --yes --firewall no >"$tmp/s" 2>&1 || { fail "install failed"; cat "$tmp/s"; }
-grep -q '^LAN_NETWORK=192.0.2.0/26$' "$ROOT/tonatiuh.env" && grep -q '^NETWORK_BASE=172.31.252$' "$ROOT/tonatiuh.env" &&
+RED_LAN=192.0.2.0/26 RED_BASE=172.31.251 tonatiuh install --yes --firewall no >"$tmp/s" 2>&1 || { fail "install failed"; cat "$tmp/s"; }
+grep -q '^LAN_NETWORK=192.0.2.0/26$' "$ROOT/tonatiuh.env" && grep -q '^NETWORK_BASE=172.31.251$' "$ROOT/tonatiuh.env" &&
   ok "RED_LAN and RED_BASE (0.3) still work" || fail "0.3 names: $(grep -E 'LAN_NETWORK|NETWORK_BASE' "$ROOT/tonatiuh.env" | tr '\n' ' ')"
 # compose gets TONATIUH_RESTART; TONATIUH_REINICIO (0.3) is passed on as TONATIUH_RESTART
 : >"$LOG"; TONATIUH_REINICIO=no tonatiuh recover >"$tmp/s" 2>&1

@@ -181,15 +181,15 @@ People find a connector through the device they own. `contract/devices.yaml` is 
     verified: {level: hardware, testedOn: "a network printer", tonatiuh: "0.2"}
     guide: docs/devices/printers.md#ipp
     sees:
-    - "State, ink or toner and paper"
+    - "State, and ink or toner levels"
     misses:
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test”"
 ```
 
-- **`models`**: glob patterns, case-insensitive; the first entry that matches is shown.
+- **`models`**: glob patterns, case-insensitive. A brand's families must not overlap and its catch-all `*` goes after them (`TestFirstMatchIsTheModelsFamily` checks it), so the first entry that matches is the model's own family.
 - **`guide`**: `docs/devices/<file>.md#<anchor>`. Write that section of the guide in English, and its Spanish copy at the same file name under `docs/es/devices/` with the same anchor. The guide says how to create the read-only user step by step.
 - **`sees`**, **`misses`** and **`steps`**: each sentence also goes in `contract/texts/en.yaml` (the same English) and `es.yaml`, under `device.<id>.sees|misses|steps.<i>`.
 - **`verified`**: leave it out until the device was really tested. Fill it only after a real test, saying the level (`hardware`, `vendor_software`, `recorded` or `community`), what it was tested on and with which Tonatiuh version. A connector that is not compiled in yet goes in `upcoming` and has nothing verified.

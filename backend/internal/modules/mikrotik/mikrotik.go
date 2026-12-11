@@ -1,5 +1,5 @@
 // Package mikrotik reads RouterOS 7 over its REST API (GET only): DHCP leases, Wi-Fi clients (wifi package, legacy wireless and
-// CAPsMAN), interfaces with rates and the system. Read only: a group with read and rest-api is enough, and it asks only Paths.
+// CAPsMAN), interfaces with rates and the system. Read only: a group with read, api and rest-api (without api, REST answers 500), and it asks only Paths.
 package mikrotik
 
 import (

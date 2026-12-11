@@ -813,7 +813,7 @@ connector.unknowns.mikrotik.0: {data: {}, text: "RouterOS 6 (no tiene REST)"}
 connector.unknowns.mikrotik.1: {data: {}, text: "Las radios Wi-Fi no se han verificado en el software del fabricante (las VMs del laboratorio no tienen)"}
 connector.field.mikrotik_url: {data: {}, text: "Dirección del RouterOS, por ejemplo https://192.0.2.1"}
 connector.field.mikrotik_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
-connector.secret.mikrotik_user: {data: {}, text: "Usuario de solo lectura del RouterOS (read y rest-api)"}
+connector.secret.mikrotik_user: {data: {}, text: "Usuario de solo lectura del RouterOS (read, api y rest-api)"}
 connector.secret.mikrotik_password: {data: {}, text: "Contraseña de ese usuario"}
 connector.unknowns.opnsense.0: {data: {}, text: "No hay privilegio solo de arrendamientos: el de Dnsmasq también permite a ese usuario cambiar Dnsmasq"}
 connector.unknowns.opnsense.1: {data: {}, text: "Las tasas de tráfico y el estado de los gateways: fuera de los privilegios de la guía (OPNsense contesta 403)"}
@@ -839,11 +839,12 @@ connector.unknowns.tr064.0: {data: {}, text: "Hecho con la especificación públ
 connector.unknowns.tr064.1: {data: {}, text: "Muchos proveedores apagan TR-064"}
 connector.field.tr064_url: {data: {}, text: "Dirección de TR-064, por ejemplo http://192.0.2.1:49000 o https://192.0.2.1:49443"}
 connector.field.tr064_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
-connector.secret.tr064_user: {data: {}, text: "Usuario del router sin permisos de ajustes; vacío si no tiene"}
+connector.secret.tr064_user: {data: {}, text: "Usuario del router (puede necesitar permisos de ajustes: aún sin confirmar); vacío si no tiene"}
 connector.secret.tr064_password: {data: {}, text: "Contraseña de ese usuario"}
 connector.unknowns.netgear.0: {data: {}, text: "Hecho con descripciones públicas de esta interfaz; todavía sin respuestas reales grabadas"}
 connector.unknowns.netgear.1: {data: {}, text: "Qué modelos y firmware contestan cambia con cada uno"}
 connector.unknowns.netgear.2: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
+connector.unknowns.netgear.3: {data: {}, text: "Por http su inicio de sesión manda la contraseña de administrador sin cifrar: https (el puerto 5555 en muchos modelos) con su huella lo evita"}
 connector.field.netgear_url: {data: {}, text: "Dirección SOAP del router, por ejemplo http://192.0.2.1:5000"}
 connector.field.netgear_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
 connector.secret.netgear_user: {data: {}, text: "Usuario del router; vacío, admin"}
@@ -883,7 +884,6 @@ device.cisco_ewc.steps.2: {data: {}, text: "Copia la huella del certificado del 
 device.cisco_ewc.steps.3: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.tplink_archer.family: {data: {}, text: "Routers Archer"}
 device.tplink_archer.sees.0: {data: {}, text: "Equipos conectados, por banda, con su nombre y dirección"}
-device.tplink_archer.sees.1: {data: {}, text: "La WAN del router y su tráfico"}
 device.tplink_archer.misses.0: {data: {}, text: "Otros modelos Archer: solo se conoce la página del AXE75"}
 device.tplink_archer.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
 device.tplink_archer.steps.0: {data: {}, text: "Ten a la mano la contraseña de la página del router"}
@@ -905,7 +905,7 @@ device.tplink_omada.family: {data: {}, text: "Controlador Omada (software, contr
 device.tplink_omada.sees.0: {data: {}, text: "Clientes, con su AP o puerto y su señal"}
 device.tplink_omada.sees.1: {data: {}, text: "Los APs, switches y gateways que maneja el controlador"}
 device.tplink_omada.misses.0: {data: {}, text: "El rol Viewer conserva una escritura: «statics», su propia vista de estadísticas"}
-device.tplink_omada.misses.1: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
+device.tplink_omada.misses.1: {data: {}, text: "En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante"}
 device.tplink_omada.steps.0: {data: {}, text: "En el controlador, crea una aplicación OpenAPI con credenciales de cliente y el rol Viewer"}
 device.tplink_omada.steps.1: {data: {}, text: "Copia su Client ID, su Client Secret y el ID del controlador: el secreto se ve una sola vez"}
 device.tplink_omada.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
@@ -943,24 +943,26 @@ device.netgear_plus.misses.0: {data: {}, text: "Sus puertos y tráfico: los swit
 device.netgear_plus.steps.0: {data: {}, text: "Nada que configurar: conéctalo a tu red y Tonatiuh lo encuentra"}
 device.netgear_router.family: {data: {}, text: "Routers Nighthawk y Orbi"}
 device.netgear_router.sees.0: {data: {}, text: "Equipos conectados, con su nombre y dirección"}
-device.netgear_router.sees.1: {data: {}, text: "El tráfico de internet"}
+device.netgear_router.sees.1: {data: {}, text: "Su modelo y versión de firmware"}
 device.netgear_router.misses.0: {data: {}, text: "Qué modelos y firmware responden: cambia con cada uno"}
 device.netgear_router.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
+device.netgear_router.misses.2: {data: {}, text: "Por http su inicio de sesión manda la contraseña de administrador sin cifrar: usa https donde el router lo tenga"}
 device.netgear_router.steps.0: {data: {}, text: "Ten a la mano la contraseña de administrador del router"}
-device.netgear_router.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
+device.netgear_router.steps.1: {data: {}, text: "Si el router tiene https (el puerto 5555 en muchos modelos), úsalo y fija su huella: por http la contraseña viaja sin cifrar"}
+device.netgear_router.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar»"}
 device.mikrotik.family: {data: {}, text: "RouterOS 7 (routers, CHR y CRS en modo router)"}
 device.mikrotik.sees.0: {data: {}, text: "Arrendamientos DHCP e interfaces"}
 device.mikrotik.sees.1: {data: {}, text: "Clientes Wi-Fi y de CAPsMAN"}
-device.mikrotik.sees.2: {data: {}, text: "CPU, memoria y tiempo encendido"}
+device.mikrotik.sees.2: {data: {}, text: "Su nombre, modelo, versión y tiempo encendido"}
 device.mikrotik.misses.0: {data: {}, text: "RouterOS 6: no tiene API REST"}
 device.mikrotik.misses.1: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
 device.mikrotik.steps.0: {data: {}, text: "Crea un grupo solo con read, api y rest-api (sin api, REST no contesta nada), y un usuario en él"}
-device.mikrotik.steps.1: {data: {}, text: "Activa el servicio www-ssl"}
+device.mikrotik.steps.1: {data: {}, text: "Activa el servicio www-ssl (https) y fija su huella: por www (http) la contraseña viaja sin cifrar"}
 device.mikrotik.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
 device.ubiquiti_unifi.family: {data: {}, text: "UniFi Network (aplicación o consola)"}
 device.ubiquiti_unifi.sees.0: {data: {}, text: "Clientes, con su AP o puerto del switch"}
 device.ubiquiti_unifi.sees.1: {data: {}, text: "Los APs, los switches y sus puertos"}
-device.ubiquiti_unifi.misses.0: {data: {}, text: "Clientes y radios Wi-Fi: aún sin verificar en el software del fabricante (las VMs del laboratorio no tienen radios)"}
+device.ubiquiti_unifi.misses.0: {data: {}, text: "En el laboratorio no había nada adoptado: clientes, APs y switches aún sin verificar en el software del fabricante"}
 device.ubiquiti_unifi.misses.1: {data: {}, text: "Instalaciones de Ubiquiti solo en la nube (sin consola local)"}
 device.ubiquiti_unifi.steps.0: {data: {}, text: "Crea un usuario local con el rol «View Only»"}
 device.ubiquiti_unifi.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
@@ -1002,8 +1004,8 @@ device.fritzbox.sees.0: {data: {}, text: "Equipos conectados"}
 device.fritzbox.sees.1: {data: {}, text: "La WAN y su tráfico"}
 device.fritzbox.misses.0: {data: {}, text: "Los FRITZ!Repeater y los detalles de la malla"}
 device.fritzbox.steps.0: {data: {}, text: "Activa «Permitir acceso para aplicaciones» (TR-064)"}
-device.fritzbox.steps.1: {data: {}, text: "Crea un usuario de FRITZ!Box sin permisos de ajustes"}
-device.fritzbox.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y el usuario de solo lectura y presiona «Probar»"}
+device.fritzbox.steps.1: {data: {}, text: "Crea un usuario de FRITZ!Box para Tonatiuh. Aún sin confirmar: TR-064 puede necesitar el permiso «Ajustes de FRITZ!Box», y con él la cuenta ya no es de solo lectura"}
+device.fritzbox.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y ese usuario y presiona «Probar»"}
 device.tr064_router.family: {data: {}, text: "Routers de proveedor con TR-064"}
 device.tr064_router.sees.0: {data: {}, text: "Equipos conectados"}
 device.tr064_router.sees.1: {data: {}, text: "La WAN y su tráfico"}
@@ -1066,7 +1068,7 @@ device.rtsp_camera.misses.0: {data: {}, text: "Modelo y versión (RTSP no lo dic
 device.rtsp_camera.steps.0: {data: {}, text: "Busca la dirección RTSP de la cámara en su manual"}
 device.rtsp_camera.steps.1: {data: {}, text: "Agrega la cámara en Tonatiuh con esa dirección"}
 device.ipp_printer.family: {data: {}, text: "Impresoras de red (IPP)"}
-device.ipp_printer.sees.0: {data: {}, text: "Estado, tinta o tóner y papel"}
+device.ipp_printer.sees.0: {data: {}, text: "Estado, y niveles de tinta o tóner"}
 device.ipp_printer.misses.0: {data: {}, text: "Los trabajos de impresión y su contenido: no se leen"}
 device.ipp_printer.steps.0: {data: {}, text: "Asegúrate de que IPP esté activo (casi siempre lo está)"}
 device.ipp_printer.steps.1: {data: {}, text: "En «Agregar aparato», escribe su dirección y presiona «Probar»"}

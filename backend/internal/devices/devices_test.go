@@ -135,8 +135,57 @@ func TestLabFindingsAreLimitations(t *testing.T) {
 	}
 	says("opnsense", "Dnsmasq")
 	says("tplink_omada", "statics")
-	for _, id := range []string{"openwrt", "mikrotik", "ubiquiti_unifi", "tplink_omada"} {
+	for _, id := range []string{"openwrt", "mikrotik"} {
 		says(id, "radios")
+	}
+	for _, id := range []string{"ubiquiti_unifi", "tplink_omada"} { // audit 0.4 (D11): a controller's limit is that nothing was adopted
+		says(id, "Nothing was adopted in the lab")
+	}
+}
+
+// Audit 0.4 (K3, K6): within a brand, families do not overlap and a catch-all «*» comes after them, so the first match is the
+// model's own family; Cisco's and Tapo's model numbers do not collide either.
+func TestFirstMatchIsTheModelsFamily(t *testing.T) {
+	first := func(brand, model string) string {
+		for _, d := range List() {
+			if (brand == "" && !slices.Contains(d.Models, "*") || d.Brand == brand) && d.Matches(model) { // no brand picked: catch-alls aside
+				return d.ID
+			}
+		}
+		return ""
+	}
+	for model, want := range map[string]string{"GS308E": "netgear_plus", "GS316EP": "netgear_plus", "GS305EPP": "netgear_plus", "GS110EMX": "netgear_plus",
+		"JGS524PE": "netgear_plus", "GS308T": "netgear_managed", "GS724TP": "netgear_managed", "M4250-10G2F": "netgear_managed", "XS708T": "netgear_managed",
+		"R7000": "netgear_router", "C2960X-24PS-L": "cisco_ios", "C1000-24T-4G-L": "cisco_ios", "2960": "cisco_ios", "WS-C3850-24T": "cisco_ios",
+		"C9800-L": "cisco_ewc", "CBS350-24P": "cisco_small_business", "C200": "tapo", "Tapo C210": "tapo", "C520WS": "tapo", "Archer AX55": "tplink_archer",
+		"TL-SG108E": "tplink_easy_smart", "TL-SG2008": "tplink_jetstream", "USW-24": "ubiquiti_switch"} {
+		if got := first("", model); got != want {
+			t.Errorf("%s: %s, want %s", model, got, want)
+		}
+	}
+	if first("Ubiquiti", "UDM Pro") != "ubiquiti_unifi" || first("Ubiquiti", "USW-24") != "ubiquiti_switch" || first("Netgear", "GS308E") != "netgear_plus" {
+		t.Error("within the brand, the specific family first")
+	}
+	seen := map[string]bool{} // brands that already had their catch-all
+	for _, d := range List() {
+		if d.Brand == "any" {
+			continue
+		}
+		if seen[d.Brand] {
+			t.Errorf("%s comes after %s's catch-all", d.ID, d.Brand)
+		}
+		if slices.Contains(d.Models, "*") {
+			seen[d.Brand] = true
+			continue
+		}
+		for _, p := range d.Models { // a sample of each pattern matches only its own family within the brand
+			sample := strings.NewReplacer("*", "x1", "?", "1", "[1-5]", "2", "[0-9]", "0", "[A-Z]", "W").Replace(p)
+			for _, o := range List() {
+				if o.ID != d.ID && o.Brand == d.Brand && !slices.Contains(o.Models, "*") && o.Matches(sample) {
+					t.Errorf("%s (%s) also matches %s", sample, d.ID, o.ID)
+				}
+			}
+		}
 	}
 }
 

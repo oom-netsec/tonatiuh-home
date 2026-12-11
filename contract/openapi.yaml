@@ -3780,7 +3780,7 @@ paths:
     get:
       operationId: supportedDevices
       summary: 'Add device: the supported-device catalog, per brand and family'
-      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; the first entry whose models match is the one shown'
+      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; a brand''s families do not overlap and its catch-all «*» comes last (the catalog''s own test checks it), so the first entry whose models match is the model''s own family'
       tags:
       - connectors
       x-roles:
@@ -8475,6 +8475,7 @@ components:
     CameraTest:
       type: object
       additionalProperties: false
+      description: 'tapo and dahua try the same stream the camera gets once added (tapo /stream2; dahua /cam/realmonitor with its channel), on port (554 if missing)'
       properties:
         ip:
           type: string
@@ -8484,6 +8485,14 @@ components:
           enum:
           - onvif
           - rtsp
+          - tapo
+          - dahua
+        channel:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 32
+          description: dahua only; 1 if missing
         port:
           type: integer
           nullable: true

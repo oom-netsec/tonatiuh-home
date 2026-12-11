@@ -68,6 +68,9 @@ func (s *Server) TestCamera(ctx context.Context, q api.TestCameraRequestObject) 
 	if b.Port != nil {
 		p.Port = *b.Port
 	}
+	if b.Channel != nil {
+		p.Channel = *b.Channel
+	}
 	c, end := context.WithTimeout(ctx, home.TestLimit+2*time.Second)
 	defer end()
 	var r home.Result

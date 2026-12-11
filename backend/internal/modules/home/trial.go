@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -27,7 +28,8 @@ var TestPorts = []int{80, 443, 554, 8000, 8080}
 // Test of a camera before adding it. The password is not saved.
 type Test struct {
 	IP       string  `json:"ip"`
-	Type     string  `json:"type"` // onvif | rtsp
+	Type     string  `json:"type"`              // onvif | rtsp | tapo | dahua
+	Channel  int     `json:"channel,omitempty"` // dahua: 1 to 32 (1 if missing)
 	Port     int     `json:"port,omitempty"`
 	Path     *string `json:"path,omitempty"`
 	Profile  *string `json:"profile,omitempty"`
@@ -66,13 +68,14 @@ func RunTest(ctx context.Context, p Test, ports []int) (r Result) {
 	defer func() { r.hide(p.Password) }()
 	ip, err := netip.ParseAddr(p.IP)
 	if err != nil || !ip.Is4() || p.User == "" || len(p.User) > 64 || strings.ContainsAny(p.User, "\"\\\r\n") || len(p.Password) > 128 ||
-		(p.Type != "onvif" && p.Type != "rtsp") || (p.Type == "rtsp" && (p.Path == nil || !inventory.RTSPPath.MatchString(*p.Path) || inventory.PathWithKey(*p.Path))) {
+		!slices.Contains([]string{"onvif", "rtsp", "tapo", "dahua"}, p.Type) || p.Channel < 0 || p.Channel > 32 ||
+		(p.Type == "rtsp" && (p.Path == nil || !inventory.RTSPPath.MatchString(*p.Path) || inventory.PathWithKey(*p.Path))) {
 		r.Reason = "not_understood"
 		return r
 	}
 	allowed := func(n int) bool { return slices.Contains(ports, n) }
 	var uri string
-	if p.Type == "rtsp" {
+	if p.Type != "onvif" {
 		port := p.Port
 		if port == 0 {
 			port = 554
@@ -81,7 +84,11 @@ func RunTest(ctx context.Context, p Test, ports []int) (r Result) {
 			r.Reason = "other_address"
 			return r
 		}
-		uri = "rtsp://" + net.JoinHostPort(p.IP, strconv.Itoa(port)) + *p.Path
+		path := testPath(p.Type, p.Channel)
+		if p.Type == "rtsp" {
+			path = *p.Path
+		}
+		uri = "rtsp://" + net.JoinHostPort(p.IP, strconv.Itoa(port)) + path
 	} else {
 		port := p.Port
 		if port == 0 {
@@ -132,6 +139,14 @@ func RunTest(ctx context.Context, p Test, ports []int) (r Result) {
 	}
 	r.OK, r.Codec = true, d.Codec
 	return r
+}
+
+// testPath: the stream a tapo or dahua camera gets (as source does).
+func testPath(kind string, channel int) string {
+	if kind == "dahua" {
+		return fmt.Sprintf("/cam/realmonitor?channel=%d&subtype=1", max(channel, 1))
+	}
+	return "/stream2"
 }
 
 func portCmp(u *url.URL) string {

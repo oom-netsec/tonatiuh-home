@@ -13,15 +13,17 @@
 #        msg-drop <commit> <text>     <text> (and the brackets left around it) goes from that commit's message
 #     A blob is replaced wherever the same content appears. The terms come only from --blocklist, read where the callbacks run; they
 #     are never copied or printed.
+#     --main BRANCH: OUT keeps only main, at BRANCH's rewritten tip, and the release tags (v*): what gets pushed, nothing else.
 #     --check RANGE (repeatable, names as in OUT, e.g. 3b035d8..integracion-0.4 or main): after the rewrite, the guardian of RANGE's
 #     tip, with --blocklist (gitleaks included), judges RANGE; any finding fails the run.
 set -euo pipefail
 usage() { echo "usage: $0 [--blocklist FILE] [--scrub FILE] SOURCE OUT [REVS...]" >&2; exit 2; }
-blocklist='' scrub='' checks=()
+blocklist='' scrub='' checks=() main=''
 while [ $# -gt 0 ]; do case $1 in
   --blocklist) blocklist=${2:-}; shift 2 || usage ;;
   --scrub) scrub=${2:-}; shift 2 || usage ;;
   --check) checks+=("${2:-}"); shift 2 || usage ;;
+  --main) main=${2:-}; shift 2 || usage ;;
   --*) usage ;;
   *) break ;;
 esac; done
@@ -188,10 +190,20 @@ for ref in git("for-each-ref", "--format=%(refname)", "refs/heads").decode().spl
     print(ref, "->", c[:12], "updates", len(changed), "file(s)")
 EOF
 
+if [ -n "$main" ]; then   # what gets pushed: main at that branch's rewritten tip, the release tags, nothing else
+  tip=$(git rev-parse --verify -q "refs/heads/$main^{commit}") || { echo "--main $main: no such branch" >&2; exit 1; }
+  git for-each-ref --format='%(refname)' refs/heads | while read -r r; do git update-ref -d "$r"; done
+  git update-ref refs/heads/main "$tip"; git symbolic-ref HEAD refs/heads/main
+  git for-each-ref --format='%(refname)' refs/tags | { grep -v '^refs/tags/v[0-9]' || true; } | while read -r r; do git update-ref -d "$r"; done
+  git reflog expire --expire=now --all; git gc -q --prune=now
+fi
+
 # the check: every author, committer and tagger date in +0000, and the guardian of each RANGE's tip over RANGE
 # (what was rewritten: the new commits of the map, and the annotated tags on them)
-bad=$(cut -d' ' -f2 hash-map.txt | git log --no-walk --stdin --format='%ad%n%cd' --date=format:%z | sort -u | grep -vx '+0000' || true)
-bad=$bad$(git for-each-ref --format='%(*objectname) %(taggerdate:format:%z)' refs/tags | grep -Ff <(cut -d' ' -f2 hash-map.txt) | grep -v ' +0000$' || true)
+# (with --main, what is no longer reachable was pruned: only the commits still here)
+kept=$(cut -d' ' -f2 hash-map.txt | git cat-file --batch-check='%(objectname) %(objecttype)' | awk '$2 == "commit" { print $1 }')
+bad=$(printf '%s\n' "$kept" | { grep . || true; } | git log --no-walk --stdin --format='%ad%n%cd' --date=format:%z | sort -u | grep -vx '+0000' || true)
+bad=$bad$(git for-each-ref --format='%(*objectname) %(taggerdate:format:%z)' refs/tags | grep -Ff <(printf '%s\n' "$kept") | grep -v ' +0000$' || true)
 [ -z "$bad" ] || { echo "offsets left after the rewrite: $bad" >&2; exit 1; }
 for r in "${checks[@]}"; do
   tip=$(git rev-parse --verify -q "${r##*..}^{commit}") || { echo "--check $r: no such tip" >&2; exit 1; }

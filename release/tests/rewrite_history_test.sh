@@ -83,4 +83,12 @@ cd "$O3" 2>/dev/null && {
 cd "$tmp" && printf 'blob-next deadbee gen.go\n' >"$tmp/scrub2"
 "$R/release/tools/rewrite-history.sh" --scrub "$tmp/scrub2" "$P" "$tmp/out4" >/dev/null 2>&1 && fail "a scrub line naming no commit passed" || ok "a scrub line naming no commit stops the rewrite"
 "$R/release/tools/rewrite-history.sh" --check main "$P" "$tmp/out5" >/dev/null 2>&1 && fail "--check ran without a blocklist" || ok "--check needs the blocklist"
+# --main BRANCH: OUT keeps only main (that branch's rewritten tip) and the release tags (v*), ready to push
+cd "$S" && git tag scratch-tag HEAD~1 2>/dev/null; git branch -q extra main~1 2>/dev/null
+"$R/release/tools/rewrite-history.sh" --main topic "$S" "$tmp/out6" >/dev/null 2>&1 || fail "--main failed"
+cd "$tmp/out6" 2>/dev/null && {
+  [ "$(git for-each-ref --format='%(refname)' | sort | tr '\n' ' ')" = "refs/heads/main refs/tags/v1 " ] && ok "--main: only main and the release tags" || fail "refs: $(git for-each-ref --format='%(refname)' | tr '\n' ' ')"
+  [ "$(git rev-parse 'main^{tree}')" = "$(cd "$S" && git rev-parse 'topic^{tree}')" ] || [ "$(git log -1 --format=%s main | cut -c1-16)" = "History rewrite:" ] && ok "--main: main is the branch's tree" || fail "main's tree"
+  [ "$(git symbolic-ref HEAD)" = refs/heads/main ] && ok "--main: HEAD is main" || fail "HEAD: $(git symbolic-ref HEAD)"
+}
 echo "failures: $failures"; [ "$failures" = 0 ]

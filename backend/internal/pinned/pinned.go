@@ -28,6 +28,11 @@ type Client struct {
 	limit int64
 }
 
+// Fingerprint as compared: hex, lower case; colons (as openssl prints it) and spaces dropped (audit 0.4, C13).
+func Fingerprint(f string) string {
+	return strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(strings.TrimSpace(f)))
+}
+
 // New: base is http(s)://host[:port]; fingerprint, the certificate's SHA-256 (hex, colons and case ignored), for https; wait, the cap
 // per request; limit, the most bytes one response may have.
 func New(base, fingerprint string, wait time.Duration, limit int64) (*Client, error) {
@@ -35,9 +40,15 @@ func New(base, fingerprint string, wait time.Duration, limit int64) (*Client, er
 	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
 		return nil, errors.New("the address must be http:// or https:// with a host")
 	}
-	fp := strings.ToLower(strings.ReplaceAll(fingerprint, ":", ""))
+	if u.User != nil || u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "" { // every request would miss (audit 0.4, C14)
+		return nil, errors.New("the address is the device's, without a path: http(s)://host[:port]")
+	}
+	fp := Fingerprint(fingerprint)
 	if b, err := hex.DecodeString(fp); fp != "" && (err != nil || len(b) != sha256.Size) {
 		return nil, errors.New("the fingerprint must be the certificate's SHA-256 (64 hex digits)")
+	}
+	if fp != "" && u.Scheme == "http" { // it would be ignored: the user thinks it is pinned (audit 0.4, C11)
+		return nil, errors.New("a fingerprint goes only with https://; over http:// nothing is pinned and everything travels unencrypted")
 	}
 	t := &http.Transport{MaxConnsPerHost: 2, IdleConnTimeout: 2 * time.Minute, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12,
 		InsecureSkipVerify: true, // self-signed: the chain says nothing, the fingerprint is compared

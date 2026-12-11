@@ -200,16 +200,24 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if i["type"] == "loopback" || i["name"] == "" {
 			continue
 		}
-		x := reading.NetInterface{Name: i["name"], State: ptr("down")}
+		x := reading.NetInterface{Name: i["name"]} // what it does not say stays null, not «down» or 0 (audit 0.4, C20)
 		switch {
 		case i["disabled"] == "true":
 			x.State = ptr("off")
 		case i["running"] == "true":
 			x.State = ptr("up")
+		case i["running"] == "false":
+			x.State = ptr("down")
+		}
+		_, rx := i["rx-byte"]
+		_, tx := i["tx-byte"]
+		if !rx || !tx {
+			d.Interfaces = append(d.Interfaces, x)
+			continue
 		}
 		c := counters{num(i["rx-byte"]), num(i["tx-byte"]), num(i["rx-error"]) + num(i["tx-error"])}
 		now[x.Name] = c
-		if a, there := r.previous[x.Name]; there && secs > 0 && *x.State == "up" {
+		if a, there := r.previous[x.Name]; there && secs > 0 && x.State != nil && *x.State == "up" {
 			if y := (counters{c.in - a.in, c.out - a.out, c.errors - a.errors}); y.in >= 0 && y.out >= 0 && y.errors >= 0 {
 				x.InBps, x.OutBps, x.Errors = ptr(int64(float64(y.in)*8/secs+.5)), ptr(int64(float64(y.out)*8/secs+.5)), ptr(y.errors)
 			}

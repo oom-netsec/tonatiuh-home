@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -327,5 +329,22 @@ func TestNetgearOverHTTPSaysThePasswordIsUnencrypted(t *testing.T) {
 	_, e := build(t, `{"netgear": {"url": "http://127.0.0.1:5000"}}`, map[string]logging.Secret{"NETGEAR_PASSWORD": "made-up"})
 	if e["netgear"].State != "running" || !strings.Contains(e["netgear"].Error, "password travels unencrypted") {
 		t.Fatal(e["netgear"])
+	}
+}
+
+// Audit 0.4: a controller read over plain http says so (C11); refused credentials deliver nothing, so the engine backs off (C5).
+func TestControllerSaysClearTextAndRefusal(t *testing.T) {
+	ok := func(context.Context) (reading.NetworkData, error) { return reading.NewNetworkData(), nil }
+	for url, plain := range map[string]bool{"http://192.0.2.1:5000": true, "HTTP://192.0.2.1": true, "https://192.0.2.1": false} {
+		x, _ := controller(url, ok)(t.Context(), reading.Orders{})
+		if slices.Contains(x.(reading.NetworkData).Unknowns, "clear_text") != plain {
+			t.Errorf("%s: %v", url, x)
+		}
+	}
+	no := func(context.Context) (reading.NetworkData, error) {
+		return reading.NewNetworkData(), fmt.Errorf("wrong password: %w", reading.ErrRefused)
+	}
+	if x, err := controller("https://192.0.2.1", no)(t.Context(), reading.Orders{}); x != nil || !errors.Is(err, reading.ErrRefused) {
+		t.Fatal(x, err)
 	}
 }

@@ -28,6 +28,7 @@ type NetworkData struct {
 	Gateways     []NetGateway   `json:"gateways,omitempty"` // only a controller that manages them (omada)
 	WAN          *NetWAN        `json:"wan"`
 	DroppedNoMac int            `json:"droppedNoMac"`
+	Unknowns     []string       `json:"unknowns,omitempty"` // clear_text: read over plain http, its login and data unencrypted
 }
 
 // NetSystem: the device itself.

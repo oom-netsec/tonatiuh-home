@@ -217,7 +217,7 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 			case "ap":
 				d.APs = append(d.APs, reading.NetAP{MAC: m, Name: text(x.Name), Model: text(x.Model), Clients: x.ClientNum})
 			case "switch":
-				d.Switches = append(d.Switches, reading.NetSwitch{MAC: m, Name: text(x.Name), Model: text(x.Model), Ports: []reading.NetSwitchPort{}})
+				d.Switches = append(d.Switches, reading.NetSwitch{MAC: m, Name: text(x.Name), Model: text(x.Model)}) // ports: not read (null), not «none» (audit 0.4, C20)
 			case "gateway":
 				d.Gateways = append(d.Gateways, reading.NetGateway{MAC: m, Name: text(x.Name), Model: text(x.Model)})
 			}

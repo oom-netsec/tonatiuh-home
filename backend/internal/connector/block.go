@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"tonatiuh/backend/internal/pinned"
 
 	"go.yaml.in/yaml/v4"
 
@@ -201,8 +202,9 @@ func valid(typ, name string, v any) bool {
 		s, ok := text(v, 512)
 		u, err := url.Parse(s)
 		return ok && err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.User == nil
-	case "fingerprint":
-		s, ok := text(v, 64)
+	case "fingerprint": // 64 hex digits, or with colons as openssl prints them (audit 0.4, C13)
+		s, ok := text(v, 100)
+		s = pinned.Fingerprint(s)
 		_, err := hex.DecodeString(s)
 		return ok && len(s) == 64 && err == nil
 	case "address":
@@ -313,12 +315,22 @@ func ItemSecretKey(template string) string {
 	return SecretKey(strings.Replace(template, "{KEY}_", "", 1))
 }
 
-// SameDestination: the fields that say where it connects (ip, url, address and list) are equal in both blocks. Only with the
-// same destination can the saved secrets be used.
+// SameDestination: the fields that say where it connects (ip, url, address, list and the certificate's fingerprint) are equal in
+// both blocks. Only with the same destination can the saved secrets be used: a changed fingerprint could be another machine taking
+// the address, and the saved password must not go to it (audit 0.4, C15).
 func (f Token) SameDestination(a, b map[string]any) bool {
 	for _, c := range f.Fields() {
-		if (c.Type == "ip" || c.Type == "url" || c.Type == "address" || c.Type == "list") && !reflect.DeepEqual(a[c.Name], b[c.Name]) {
-			return false
+		switch c.Type {
+		case "ip", "url", "address", "list":
+			if !reflect.DeepEqual(a[c.Name], b[c.Name]) {
+				return false
+			}
+		case "fingerprint":
+			x, _ := a[c.Name].(string)
+			y, _ := b[c.Name].(string)
+			if pinned.Fingerprint(x) != pinned.Fingerprint(y) {
+				return false
+			}
 		}
 	}
 	return true

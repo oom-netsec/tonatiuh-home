@@ -168,3 +168,23 @@ func TestItemsDeclareEveryListField(t *testing.T) {
 		t.Fatal(m)
 	}
 }
+
+// Audit 0.4: a fingerprint with colons is valid (C13), and a changed fingerprint is another destination, so the saved secrets are
+// not reused for it (C15).
+func TestFingerprintFormsAndDestination(t *testing.T) {
+	o, _ := From("openwrt")
+	fp := strings.Repeat("ab", 32)
+	colons := strings.TrimSuffix(strings.Repeat("AB:", 32), ":")
+	for _, v := range []string{fp, colons} {
+		if err := o.Validate(map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": v}, nil); err != nil {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+	a := map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": fp}
+	if !o.SameDestination(a, map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": colons}) {
+		t.Error("the same fingerprint written with colons")
+	}
+	if o.SameDestination(a, map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": strings.Repeat("cd", 32)}) {
+		t.Error("another certificate is another destination")
+	}
+}

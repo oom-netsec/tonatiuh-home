@@ -78,3 +78,23 @@ func TestCapsTimeAndSize(t *testing.T) {
 		t.Fatal(string(b), err)
 	}
 }
+
+// Audit 0.4: an address with a path or query would make every request miss (C14); a fingerprint with http would be ignored (C11);
+// a fingerprint with colons, as openssl prints it, is the same one (C13).
+func TestAddressAndFingerprintShapes(t *testing.T) {
+	fp := strings.Repeat("ab", 32)
+	for _, bad := range [][2]string{{"https://192.0.2.1/cgi-bin/luci", fp}, {"https://192.0.2.1/?x=1", fp}, {"https://u:p@192.0.2.1", fp}, {"http://192.0.2.1", fp}, {"https://192.0.2.1#a", fp}} {
+		if _, err := New(bad[0], bad[1], time.Second, 1<<10); err == nil {
+			t.Errorf("%s accepted", bad[0])
+		}
+	}
+	for _, good := range [][2]string{{"https://192.0.2.1/", fp}, {"https://192.0.2.1:8443", strings.ToUpper(fp)}, {"http://192.0.2.1:5000", ""}} {
+		if _, err := New(good[0], good[1], time.Second, 1<<10); err != nil {
+			t.Errorf("%s: %v", good[0], err)
+		}
+	}
+	colons := strings.TrimSuffix(strings.Repeat("AB:", 32), ":")
+	if Fingerprint(colons) != fp || Fingerprint(" "+fp+" ") != fp {
+		t.Fatal(Fingerprint(colons))
+	}
+}

@@ -70,7 +70,7 @@ func (r *Reader) soap(ctx context.Context, action, args string) (map[string]stri
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	m, last, dec := map[string]string{}, "", xml.NewDecoder(bytes.NewReader(b))
+	m, last, dec := map[string]string{}, "", reading.XMLDecoder(b)
 	for {
 		t, err := dec.Token()
 		if err == io.EOF {

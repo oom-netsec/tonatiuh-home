@@ -58,3 +58,33 @@ func TestControllerWiFiIsPresence(t *testing.T) {
 		t.Fatal("a DHCP lease advanced its last seen")
 	}
 }
+
+// Audit 0.4 (C10): the same Wi-Fi client seen by two controllers belongs to the first one; the other's rounds don't flip it, and
+// the EWC still wins over both.
+func TestTwoControllersDoNotFlipAClient(t *testing.T) {
+	x := newer(t)
+	no := false
+	at := func(ap string) reading.NetworkData {
+		d := reading.NewNetworkData()
+		d.Clients = []reading.NetClient{{MAC: "00:00:5e:00:53:31", Wired: &no, AP: &ap}}
+		return d
+	}
+	x.sends("openwrt", at("hall"))
+	x.av = nil
+	for range 3 {
+		x.sends("mikrotik", at("cap1"))
+		x.sends("openwrt", at("hall"))
+	}
+	if slices.Contains(x.av, "roaming") {
+		t.Fatal(x.av)
+	}
+	x.sends("ewc", reading.WiFiData{Clients: []reading.Client{{MAC: "00:00:5e:00:53:31", AP: "North", RSSI: -50}}}) // the EWC wins over both
+	x.av = nil
+	for range 2 {
+		x.sends("openwrt", at("hall"))
+		x.sends("ewc", reading.WiFiData{Clients: []reading.Client{{MAC: "00:00:5e:00:53:31", AP: "North", RSSI: -50}}})
+	}
+	if slices.Contains(x.av, "roaming") {
+		t.Fatal("EWC versus a controller:", x.av)
+	}
+}

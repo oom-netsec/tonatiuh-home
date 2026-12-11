@@ -242,6 +242,23 @@ func inEWC(f Snapshot, mac string, now time.Time) bool {
 	return f.WiFi != nil && now.Sub(f.ReadWiFi) <= currentWifi && slices.ContainsFunc(f.WiFi.Clients, func(c reading.Client) bool { return c.MAC == mac })
 }
 
+// inOtherController: an earlier controller in reading.Controllers sees mac on its Wi-Fi now. The same client reported by two
+// controllers belongs to the first one, so the two rounds don't flip it between APs on every batch (audit 0.4, C10).
+func inOtherController(f Snapshot, source, mac string, now time.Time) bool {
+	for _, id := range reading.Controllers {
+		if id == source {
+			return false
+		}
+		c, there := f.Controllers[id]
+		if there && now.Sub(c.Read) <= currentWifi && slices.ContainsFunc(c.Data.Clients, func(x reading.NetClient) bool {
+			return x.MAC == mac && x.Wired != nil && !*x.Wired && x.AP != nil
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
 func inTplink(f Snapshot, mac string, now time.Time) bool {
 	return f.Tplink != nil && now.Sub(f.TplinkRead) <= tplinkMeasured && slices.ContainsFunc(f.Tplink.Clients, func(c reading.TplinkClient) bool { return c.MAC == mac && !c.Wired })
 }
@@ -546,7 +563,7 @@ func (v *LiveHub) apply(l reading.Batch) error {
 			var wifi []reading.Client // presence: its own Wi-Fi clients; one the EWC sees now is the EWC's
 			f := v.Snapshot()
 			for _, c := range x.Clients {
-				if c.Wired == nil || *c.Wired || c.AP == nil || inEWC(f, c.MAC, l.When) {
+				if c.Wired == nil || *c.Wired || c.AP == nil || inEWC(f, c.MAC, l.When) || inOtherController(f, l.Source, c.MAC, l.When) {
 					continue
 				}
 				y := reading.Client{MAC: c.MAC, AP: reading.ControllerAP(l.Source, *c.AP), RSSI: reading.NoSignal}

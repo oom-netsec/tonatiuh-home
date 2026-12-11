@@ -166,7 +166,7 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	var ifaces struct {
 		Interface []struct {
 			Interface string `json:"interface"`
-			Up        bool   `json:"up"`
+			Up        *bool  `json:"up"` // nil: it did not say (not «down», audit 0.4 C20)
 			L3        string `json:"l3_device"`
 			Device    string `json:"device"`
 		} `json:"interface"`
@@ -249,11 +249,12 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if i.Interface == "loopback" || dev == "lo" {
 			continue
 		}
-		x := reading.NetInterface{Name: i.Interface, State: ptr("down")}
-		if i.Up {
-			x.State = ptr("up")
+		x := reading.NetInterface{Name: i.Interface}
+		up := i.Up != nil && *i.Up
+		if i.Up != nil {
+			x.State = ptr(map[bool]string{true: "up", false: "down"}[up])
 		}
-		if s, ok := devs[dev]; ok && i.Up {
+		if s, ok := devs[dev]; ok && up {
 			if s.Link != nil && s.Link.Speed > 0 {
 				x.Mbps = ptr(s.Link.Speed)
 			}

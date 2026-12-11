@@ -131,7 +131,7 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		Ports                  []struct {
 			Idx   int    `json:"port_idx"`
 			Name  string `json:"name"`
-			Up    bool   `json:"up"`
+			Up    *bool  `json:"up"` // nil: it did not say (audit 0.4, C20)
 			Speed int    `json:"speed"`
 			PoE   *bool  `json:"poe_enable"`
 		} `json:"port_table"`
@@ -167,8 +167,11 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		case "usw":
 			s := reading.NetSwitch{MAC: m, Name: text(x.Name), Model: text(x.Model), Ports: []reading.NetSwitchPort{}}
 			for _, p := range x.Ports {
-				q := reading.NetSwitchPort{Port: cmpOr(p.Name, fmt.Sprint("Port ", p.Idx)), State: ptr("down"), PoE: p.PoE}
-				if p.Up {
+				q := reading.NetSwitchPort{Port: cmpOr(p.Name, fmt.Sprint("Port ", p.Idx)), PoE: p.PoE}
+				if p.Up != nil && !*p.Up {
+					q.State = ptr("down")
+				}
+				if p.Up != nil && *p.Up {
 					q.State = ptr("up")
 					if p.Speed > 0 {
 						q.Mbps = ptr(p.Speed)

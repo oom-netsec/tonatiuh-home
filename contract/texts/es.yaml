@@ -845,7 +845,7 @@ connector.secret.tr064_password: {data: {}, text: "Contraseña de ese usuario"}
 connector.unknowns.netgear.0: {data: {}, text: "Hecho con descripciones públicas de esta interfaz; todavía sin respuestas reales grabadas"}
 connector.unknowns.netgear.1: {data: {}, text: "Qué modelos y firmware contestan cambia con cada uno"}
 connector.unknowns.netgear.2: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
-connector.unknowns.netgear.3: {data: {}, text: "Por http su inicio de sesión manda la contraseña de administrador sin cifrar: https (el puerto 5555 en muchos modelos) con su huella lo evita"}
+connector.unknowns.netgear.3: {data: {}, text: "Por http su inicio de sesión manda la contraseña de administrador sin cifrar: https (el puerto de la página https del router, según su manual) con su huella lo evita"}
 connector.field.netgear_url: {data: {}, text: "Dirección SOAP del router, por ejemplo http://192.0.2.1:5000"}
 connector.field.netgear_fingerprint: {data: {}, text: "Huella SHA-256 del certificado del router (solo con https)"}
 connector.secret.netgear_user: {data: {}, text: "Usuario del router; vacío, admin"}
@@ -949,7 +949,7 @@ device.netgear_router.misses.0: {data: {}, text: "Qué modelos y firmware respon
 device.netgear_router.misses.1: {data: {}, text: "No tiene usuario de solo lectura: se usa la contraseña de administrador, y solo para leer"}
 device.netgear_router.misses.2: {data: {}, text: "Por http su inicio de sesión manda la contraseña de administrador sin cifrar: usa https donde el router lo tenga"}
 device.netgear_router.steps.0: {data: {}, text: "Ten a la mano la contraseña de administrador del router"}
-device.netgear_router.steps.1: {data: {}, text: "Si el router tiene https (el puerto 5555 en muchos modelos), úsalo y fija su huella: por http la contraseña viaja sin cifrar"}
+device.netgear_router.steps.1: {data: {}, text: "Si el router tiene página https (su puerto viene en el manual del router), úsala y fija su huella: por http la contraseña viaja sin cifrar"}
 device.netgear_router.steps.2: {data: {}, text: "En «Agregar aparato», escribe su dirección y la contraseña de administrador y presiona «Probar conexión»"}
 device.mikrotik.family: {data: {}, text: "RouterOS 7 (routers, CHR y CRS en modo router)"}
 device.mikrotik.sees.0: {data: {}, text: "Arrendamientos DHCP e interfaces"}

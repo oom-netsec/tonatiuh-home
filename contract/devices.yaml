@@ -15,7 +15,7 @@ devices:
   cisco_ios:
     brand: "Cisco"
     family: "Catalyst switches with IOS"
-    models: ["Catalyst *", "WS-C*", "C1000*", "C2960*", "C3560*", "C3650*", "C3850*", "C9200*", "C9300*", "C9500*", "2960*", "3560*", "3650*", "3850*", "9200*", "9300*", "9500*", "IE-*"]
+    models: ["Catalyst *", "WS-C*", "WS C*", "WSC*", "C1000*", "C2960*", "C3560*", "C3650*", "C3850*", "C9200*", "C9300*", "C9500*", "2960*", "3560*", "3650*", "3850*", "9200*", "9300*", "9500*", "IE-*", "IE *"]
     connector: cisco-ios
     guide: docs/devices/cisco.md#ios-switches
     sees:
@@ -83,7 +83,7 @@ devices:
   tplink_jetstream:
     brand: "TP-Link"
     family: "JetStream and Omada switches (standalone)"
-    models: ["T*G-*", "TL-SG2*", "TL-SG3*", "TL-SX*", "SG2*", "SG3*"]
+    models: ["T*G-*", "T*G *", "TL-SG2*", "TL SG2*", "TLSG2*", "TL-SG3*", "TL SG3*", "TLSG3*", "TL-SX*", "TL SX*", "TLSX*", "SG2*", "SG3*"]
     connector: snmp
     guide: docs/devices/tp-link.md#jetstream
     sees:
@@ -121,7 +121,7 @@ devices:
   tplink_easy_smart:
     brand: "TP-Link"
     family: "Easy Smart switches"
-    models: ["TL-SG1*E", "TL-SG1*PE"]
+    models: ["TL-SG1*E", "TL SG1*E", "TLSG1*E", "TL-SG1*PE", "TL SG1*PE", "TLSG1*PE"]
     connector: discovery
     guide: docs/devices/tp-link.md#easy-smart
     sees:
@@ -205,7 +205,7 @@ devices:
     - "Over http its login sends the admin password unencrypted: use https where the router has it"
     steps:
     - "Have the router's admin password at hand"
-    - "If the router has https (port 5555 on many models), use it and pin its fingerprint: over http the password travels unencrypted"
+    - "If the router has an https page (its port is in the router's manual), use it and pin its fingerprint: over http the password travels unencrypted"
     - "In “Add device”, fill in its address and the admin password, then press “Test connection”"
   mikrotik:
     brand: "MikroTik"
@@ -228,7 +228,7 @@ devices:
   ubiquiti_switch:
     brand: "Ubiquiti"
     family: "EdgeSwitch and standalone switches (SNMP)"
-    models: ["ES-*", "EdgeSwitch*", "USW-*"]
+    models: ["ES-*", "ES *", "EdgeSwitch*", "Edge Switch*", "USW-*", "USW *", "USW[0-9]*"]
     connector: snmp
     guide: docs/devices/ubiquiti.md#snmp
     sees:
@@ -282,7 +282,7 @@ devices:
   glinet:
     brand: "GL.iNet"
     family: "GL.iNet routers (OpenWrt inside)"
-    models: ["GL-*"]
+    models: ["GL-*", "GL *", "GL.iNet *", "GLiNet *"]
     connector: openwrt
     guide: docs/devices/openwrt.md#glinet
     sees:
@@ -312,7 +312,7 @@ devices:
   fritzbox:
     brand: "AVM"
     family: "FRITZ!Box"
-    models: ["FRITZ!Box *", "FRITZ!Box*"]
+    models: ["FRITZ!Box *", "FRITZ!Box*", "FritzBox *", "FritzBox*", "Fritz Box *", "Fritz!Box *"]
     connector: tr064
     guide: docs/devices/fritzbox.md#fritzbox
     sees:
@@ -341,7 +341,7 @@ devices:
   dlink_dgs:
     brand: "D-Link"
     family: "DGS smart and managed switches"
-    models: ["DGS-*"]
+    models: ["DGS-*", "DGS *", "DGS[0-9]*"]
     connector: snmp
     guide: docs/devices/other.md#d-link
     sees:
@@ -398,7 +398,7 @@ devices:
   dahua:
     brand: "Dahua"
     family: "DVRs and NVRs"
-    models: ["DH-*", "XVR*", "NVR*", "HCVR*"]
+    models: ["DH-*", "DH *", "XVR*", "NVR*", "HCVR*"]
     connector: dahua
     guide: docs/devices/cameras.md#dahua
     sees:
@@ -411,7 +411,7 @@ devices:
   hikvision:
     brand: "Hikvision"
     family: "Cameras and NVRs"
-    models: ["DS-*"]
+    models: ["DS-*", "DS *"]
     connector: onvif
     guide: docs/devices/cameras.md#hikvision
     sees:
@@ -537,7 +537,7 @@ devices:
   google_wifi:
     brand: "Google"
     family: "Google Wifi and Nest Wifi"
-    models: ["*Wifi*"]
+    models: ["*Wifi*", "*Wi-Fi*", "*Wi Fi*"]
     connector: discovery
     guide: docs/devices/other.md#cloud-mesh
     sees:

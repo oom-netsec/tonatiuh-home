@@ -259,6 +259,22 @@ func inOtherController(f Snapshot, source, mac string, now time.Time) bool {
 	return false
 }
 
+// otherControllerAP: another controller whose fresh reading has mac on its Wi-Fi, and the AP.
+func otherControllerAP(f Snapshot, source, mac string, now time.Time) (string, string) {
+	for _, id := range reading.Controllers {
+		c, there := f.Controllers[id]
+		if id == source || !there || now.Sub(c.Read) > currentWifi {
+			continue
+		}
+		for _, x := range c.Data.Clients {
+			if x.MAC == mac && x.Wired != nil && !*x.Wired && x.AP != nil {
+				return id, *x.AP
+			}
+		}
+	}
+	return "", ""
+}
+
 func inTplink(f Snapshot, mac string, now time.Time) bool {
 	return f.Tplink != nil && now.Sub(f.TplinkRead) <= tplinkMeasured && slices.ContainsFunc(f.Tplink.Clients, func(c reading.TplinkClient) bool { return c.MAC == mac && !c.Wired })
 }
@@ -577,6 +593,16 @@ func (v *LiveHub) apply(l reading.Batch) error {
 					y.RSSI = *c.RSSI
 				}
 				wifi = append(wifi, y)
+			}
+			// one of its clients that left it and another controller now has: it roamed there, not «disconnected» then «connected»
+			// (verification 0.4, VC3)
+			for _, c := range f.Controllers[l.Source].Data.Clients {
+				if c.Wired == nil || *c.Wired || c.AP == nil || slices.ContainsFunc(x.Clients, func(y reading.NetClient) bool { return y.MAC == c.MAC }) {
+					continue
+				}
+				if id, ap := otherControllerAP(f, l.Source, c.MAC, l.When); id != "" {
+					wifi = append(wifi, reading.Client{MAC: c.MAC, AP: reading.ControllerAP(id, ap), RSSI: reading.NoSignal})
+				}
 			}
 			its := func(_, ap string) bool { return strings.HasPrefix(ap, l.Source+"/") }
 			for _, e := range v.s.WiFiOf(ts, wifi, its) {

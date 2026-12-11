@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"tonatiuh/backend/internal/reading"
 
 	"tonatiuh/backend/internal/api"
 	"tonatiuh/backend/internal/auditlog"
@@ -409,7 +410,23 @@ func (s *Server) TestConnector(ctx context.Context, q api.TestConnectorRequestOb
 	if p.Time {
 		r.Texts = inAPI(texts.Texts{"error": texts.T("error.connector.test_timeout")})
 	}
+	if plainHTTP(f, q.Body.Fields) { // the login already went over it, whatever the result (VC4)
+		r.Unknowns = &[]api.ConnectorTestUnknowns{"http_clear_text"}
+	}
 	return r, nil
+}
+
+// plainHTTP: a router or controller connector whose address is http://: its login and what it reads travel unencrypted.
+func plainHTTP(f connector.Token, fields map[string]any) bool {
+	if !slices.Contains(reading.Controllers, f.ID) {
+		return false
+	}
+	for _, c := range f.Fields() {
+		if u, ok := fields[c.Name].(string); ok && c.Type == "url" && strings.HasPrefix(strings.ToLower(u), "http:") {
+			return true
+		}
+	}
+	return false
 }
 
 // testSecrets: with the saved block's destination, the ones that don't come are taken from what is saved. With another destination,

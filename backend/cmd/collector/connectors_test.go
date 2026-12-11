@@ -324,11 +324,21 @@ func TestSNMPPrivacyDES(t *testing.T) {
 	}
 }
 
-// Audit 0.4 (D1): over http the Netgear login carries the admin password unencrypted, and the running connector says so.
-func TestNetgearOverHTTPSaysThePasswordIsUnencrypted(t *testing.T) {
-	_, e := build(t, `{"netgear": {"url": "http://127.0.0.1:5000"}}`, map[string]logging.Secret{"NETGEAR_PASSWORD": "made-up"})
-	if e["netgear"].State != "running" || !strings.Contains(e["netgear"].Error, "password travels unencrypted") {
-		t.Fatal(e["netgear"])
+// Audit 0.4 (D1) and verification (VC4): a router or controller over http says so at once, in its state, before any reading works;
+// over https it doesn't.
+func TestControllerOverHTTPSaysItAtOnce(t *testing.T) {
+	for cfg, plain := range map[string]bool{`{"netgear": {"url": "http://127.0.0.1:5000"}}`: true, `{"openwrt": {"url": "http://127.0.0.1"}}`: true,
+		`{"mikrotik": {"url": "http://127.0.0.1"}, "openwrt": {"url": "https://127.0.0.1", "fingerprint": "` + strings.Repeat("ab", 32) + `"}}`: true} {
+		_, e := build(t, cfg, map[string]logging.Secret{"NETGEAR_PASSWORD": "made-up", "OPENWRT_USER": "u", "OPENWRT_PASSWORD": "p", "MIKROTIK_USER": "u", "MIKROTIK_PASSWORD": "p"})
+		for id, x := range e {
+			if x.State != "running" || id != "netgear" && id != "openwrt" && id != "mikrotik" {
+				continue
+			}
+			http := !strings.Contains(cfg, `"`+id+`": {"url": "https`)
+			if strings.Contains(x.Error, "travel unencrypted") != (plain && http) {
+				t.Errorf("%s %s: %q", cfg, id, x.Error)
+			}
+		}
 	}
 }
 
@@ -347,7 +357,9 @@ func TestControllerSaysClearTextAndRefusal(t *testing.T) {
 	if x, err := controller("https://192.0.2.1", no)(t.Context(), reading.Orders{}); x != nil || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(x, err)
 	}
-	down := func(context.Context) (reading.NetworkData, error) { return reading.NewNetworkData(), errors.New("connection refused") }
+	down := func(context.Context) (reading.NetworkData, error) {
+		return reading.NewNetworkData(), errors.New("connection refused")
+	}
 	if x, err := controller("https://192.0.2.1", down)(t.Context(), reading.Orders{}); x != nil || err == nil { // VC1: an empty reading would «disconnect» everyone
 		t.Fatal("a failed read delivered a reading", x, err)
 	}

@@ -220,6 +220,30 @@ func TestTestConnector(t *testing.T) {
 	}
 }
 
+// Verification 0.4 (VC4): testing a router or controller over plain http says so, whether it worked or not; https and other
+// connectors don't.
+func TestTestOverHTTPSaysClearText(t *testing.T) {
+	b := newBench(t)
+	msg := "OpenWrt didn't accept the user or password (rpcd login): refused"
+	for body, want := range map[string]bool{"http://192.0.2.1": true, "https://192.0.2.1": false} {
+		b.re.connectorTest = collector.Test{Error: &msg, Read: []collector.Read{}}
+		var p struct{ Unknowns []string }
+		fields := map[string]any{"openwrt.url": body}
+		if !want {
+			fields["openwrt.fingerprint"] = strings.Repeat("ab", 32)
+		}
+		b.good(req{method: "POST", rpath: prefix + "/connectors/openwrt/test", role: "admin", body: map[string]any{"fields": fields, "secrets": map[string]any{"OPENWRT_USER": "u", "OPENWRT_PASSWORD": "p"}}}, &p)
+		if slices.Contains(p.Unknowns, "http_clear_text") != want {
+			t.Errorf("%s: %v", body, p.Unknowns)
+		}
+	}
+	var p struct{ Unknowns []string }
+	b.good(req{method: "POST", rpath: prefix + "/connectors/tplink/test", role: "admin", body: map[string]any{"fields": map[string]any{"tplink.url": "http://192.0.2.7"}, "secrets": map[string]any{"TPLINK_PASSWORD": "c"}}}, &p)
+	if len(p.Unknowns) != 0 {
+		t.Error("only the router and controller connectors", p.Unknowns)
+	}
+}
+
 // Audit 0.2 #1: saved secrets only go to the saved destination. With another destination, the required ones go in the body (otherwise
 // 400 without opening anything) and the optional ones that don't come aren't used.
 func TestTestNotSendsSecretsToOtherDestination(t *testing.T) {

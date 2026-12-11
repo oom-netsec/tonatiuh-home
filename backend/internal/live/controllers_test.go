@@ -110,3 +110,23 @@ func TestFailedControllerReadKeepsTheLastOne(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+// Verification 0.4 (VC3): a client that really roams from an earlier controller to a later one is «roaming», not «disconnected»
+// then «connected».
+func TestRoamsBetweenControllers(t *testing.T) {
+	x := newer(t)
+	no := false
+	at := func(ap string) reading.NetworkData {
+		d := reading.NewNetworkData()
+		d.Clients = []reading.NetClient{{MAC: "00:00:5e:00:53:51", Wired: &no, AP: &ap}}
+		return d
+	}
+	x.sends("openwrt", at("hall"))
+	x.av = nil
+	x.sends("mikrotik", at("cap1"))              // it got there; openwrt's last reading still lists it
+	x.sends("openwrt", reading.NewNetworkData()) // openwrt no longer has it
+	x.sends("mikrotik", at("cap1"))
+	if slices.Contains(x.av, "disconnected") || !slices.Contains(x.av, "roaming") {
+		t.Fatal(x.av)
+	}
+}

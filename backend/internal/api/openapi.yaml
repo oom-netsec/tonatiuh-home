@@ -10687,6 +10687,13 @@ components:
           type: string
           nullable: true
           description: Why it failed, without secrets (like the connector's error)
+        unknowns:
+          type: array
+          description: 'http_clear_text: a router or controller tested over plain http: its login just travelled unencrypted (text network.unknown.http_clear_text), said whether it worked or not'
+          items:
+            type: string
+            enum:
+            - http_clear_text
         texts:
           $ref: '#/components/schemas/Texts'
       required:

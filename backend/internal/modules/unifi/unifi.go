@@ -55,14 +55,16 @@ type answer struct {
 
 func (r *Reader) login(ctx context.Context) error {
 	b, _ := json.Marshal(map[string]string{"username": r.user, "password": r.pass})
-	p := "/api/login"
-	if r.console {
-		p = "/api/auth/login"
-	}
-	_, err := r.c.Post(ctx, p, "application/json", b, nil)
-	if err != nil && !r.console && strings.Contains(err.Error(), "answered 404") { // no classic login here: a UniFi OS console
-		r.console = true
-		return r.login(ctx)
+	var err error
+	for try := 0; try < 2; try++ { // the login path that answers 404 is the other kind: classic ↔ UniFi OS console, decided anew each time
+		p := "/api/login"
+		if r.console {
+			p = "/api/auth/login"
+		}
+		if _, err = r.c.Post(ctx, p, "application/json", b, nil); err == nil || !strings.Contains(err.Error(), "answered 404") {
+			break
+		}
+		r.console = !r.console // after two 404s it is back where it was (VC2: never stuck on a single 404)
 	}
 	if err != nil {
 		if strings.Contains(err.Error(), "answered 400") || strings.Contains(err.Error(), "answered 401") || r.console && strings.Contains(err.Error(), "answered 403") {

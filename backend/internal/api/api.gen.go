@@ -688,6 +688,21 @@ func (e ConnectorItemsFieldsType) Valid() bool {
 	}
 }
 
+// Defines values for ConnectorTestUnknowns.
+const (
+	ConnectorTestUnknownsHttpClearText ConnectorTestUnknowns = "http_clear_text"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorTestUnknowns enum.
+func (e ConnectorTestUnknowns) Valid() bool {
+	switch e {
+	case ConnectorTestUnknownsHttpClearText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ControllerReadingConnector.
 const (
 	Mikrotik ControllerReadingConnector = "mikrotik"
@@ -1293,13 +1308,13 @@ func (e NetworkDataSwitchesPortsState) Valid() bool {
 
 // Defines values for NetworkDataUnknowns.
 const (
-	HttpClearText NetworkDataUnknowns = "http_clear_text"
+	NetworkDataUnknownsHttpClearText NetworkDataUnknowns = "http_clear_text"
 )
 
 // Valid indicates whether the value is a known member of the NetworkDataUnknowns enum.
 func (e NetworkDataUnknowns) Valid() bool {
 	switch e {
-	case HttpClearText:
+	case NetworkDataUnknownsHttpClearText:
 		return true
 	default:
 		return false
@@ -4167,7 +4182,13 @@ type ConnectorTest struct {
 
 	// Texts Field of this object → its text by key. «field.0», «field.1»… if the field is a list, or if there are several texts read in sequence. Without it, or with an unknown key, the field is shown as is
 	Texts *Texts `json:"texts,omitempty"`
+
+	// Unknowns http_clear_text: a router or controller tested over plain http: its login just travelled unencrypted (text network.unknown.http_clear_text), said whether it worked or not
+	Unknowns *[]ConnectorTestUnknowns `json:"unknowns,omitempty"`
 }
+
+// ConnectorTestUnknowns defines model for ConnectorTest.Unknowns.
+type ConnectorTestUnknowns string
 
 // ConnectorType What a connector's reading block asks for, from connectors.yaml
 type ConnectorType struct {

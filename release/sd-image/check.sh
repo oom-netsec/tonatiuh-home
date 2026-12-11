@@ -2,7 +2,8 @@
 # Checks an SD image already built, mounted read-only: it carries the Tonatiuh package of its version, the first-run unit
 # (enabled) and its script (not the engine: the first run installs it), and nothing from the home and no secrets: the guardian with
 # the blocklist over what could carry them (ours, etc, boot, root, home and cloud-init's) and no private key or SSH host key
-# (a shared image cannot carry keys: they would be the same on every Pi).
+# (a shared image cannot carry keys: they would be the same on every Pi). What the package carries packed (the images: tar → tar.gz
+# layers) is opened, so the blocklist is looked for inside it too; what cannot be opened is red.
 # Also, the package the image carries has to be the one sealed by a rehearsal (its sum in a release/output/rehearsed-*), and the
 # image's copy has to equal that package. A guardian that does not get to run (exits ≥2) is a failure.
 # Usage: TONATIUH_BLOCKLIST=<file> check.sh <…-raspberrypi-arm64.img.xz> <sealed tonatiuh-<version>.tar.gz>   (sudo: loop and mount)
@@ -13,7 +14,10 @@ here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 xzimg=$(readlink -f "${1:?usage: check.sh <.img.xz image> <sealed package>}"); package=$(readlink -f "${2:?usage: check.sh <.img.xz image> <sealed package>}")
 seals=$root/release/output; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || seals=${TONATIUH_SEALS:-${TONATIUH_SELLOS:-$seals}}
 v=$(basename "$xzimg" | sed -n 's/^tonatiuh-\(.*\)-raspberrypi-arm64\.img\.xz$/\1/p'); [ -n "$v" ] || { echo "unexpected image name" >&2; exit 2; }
-T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX"); M=$T/raiz; mkdir -p "$M"; loop=; failures=0
+# under sudo HOME is root's, which may not have the cache folder yet; without a temporary folder nothing below is safe
+mkdir -p "$HOME/.cache/tonatiuh-producto/tmp" && T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX") && [ -d "$T" ] ||
+  { echo "could not make a temporary folder in $HOME/.cache/tonatiuh-producto/tmp" >&2; exit 2; }
+M=$T/raiz; mkdir -p "$M"; loop=; failures=0
 clean_up() { for m in "$M/boot/firmware" "$M"; do mountpoint -q "$m" && sudo umount -l "$m"; done; [ -n "$loop" ] && sudo losetup -d "$loop"; rm -rf "$T"; }
 trap clean_up EXIT
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
@@ -47,11 +51,35 @@ private=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M
 # nothing from the home: the guardian, with the blocklist, over what could carry it; the blocklist and gitleaks count
 a=$T/arbol; mkdir -p "$a"
 for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home var/lib/cloud; do
-  [ -e "$M/$d" ] && (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null   # relative: without the mount's path
+  [ -e "$M/$d" ] || continue
+  (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null || fail "could not copy $d from the image: the check would see only part of it"   # relative: without the mount's path
 done
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
 # the SBOMs, flattened and without tzdata's zone catalog (usr/share/zoneinfo/): the rest of them is checked in full
 while IFS= read -r -d '' j; do python3 -I "$here/sbom-for-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || fail "could not read the SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)
+# clean.sh first, while the archives are still whole (it reads their headers, and reds what it cannot open or does not know)
+"$root/release/clean.sh" "$a" >"$T/limpio" 2>&1 && ok "nothing from the laptop that built it and no build paths" || fail "it carries something from the laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
+# then every tar, gzip, xz, zstd, bzip2 and zip is opened next to itself (<file>.d), at any depth, for the guardian to read inside
+unpack() {
+  local f x n more
+  for n in $(seq 1 12); do
+    more=0
+    while IFS= read -r -d '' f; do
+      x=$f.d; [ -e "$x" ] && continue
+      case $(od -An -tx1 -N6 "$f" 2>/dev/null | tr -d ' \n') in
+        1f8b*) mkdir "$x" && gzip -dc "$f" >"$x/x" ;; fd377a585a00) mkdir "$x" && xz -dc "$f" >"$x/x" ;;
+        28b52ffd*) mkdir "$x" && zstd -qdc "$f" >"$x/x" ;; 425a68*) mkdir "$x" && bzip2 -dc "$f" >"$x/x" ;;
+        504b0304* | 504b0506*) mkdir "$x" && unzip -qq "$f" -d "$x" ;;
+        *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue
+          mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;
+      esac 2>/dev/null || fail "could not open ${f#"$a"/}: what is inside it cannot be checked"
+      chmod -R u+rwX "$x" 2>/dev/null; more=1
+    done < <(find "$a" -type f -print0)
+    [ "$more" = 1 ] || return 0
+  done
+  fail "packed more than $n deep: the innermost is not checked"
+}
+unpack
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the Spanish name is an alias until 1.0
 blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--blocklist "$TONATIUH_BLOCKLIST")
 [ ${#blocklist[@]} -gt 0 ] || fail "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
@@ -60,7 +88,5 @@ home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-
 if [ "$g" -ge 2 ]; then fail "the guardian did not run (exited $g): $(head -1 "$T/guardian")"
 elif [ -z "$home" ]; then ok "nothing from the home and no secrets (guardian with the blocklist)"
 else fail "the guardian found: $(head -5 <<<"$home" | tr '\n' ' ')"; fi
-
-"$root/release/clean.sh" "$a" >"$T/limpio" 2>&1 && ok "nothing from the laptop that built it and no build paths" || fail "it carries something from the laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
 
 echo; [ "$failures" = 0 ] && echo "SD image: all green" || echo "SD image: $failures failed"; exit "$failures"

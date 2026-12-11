@@ -4,7 +4,8 @@ es texts, device.<id>.sees|misses.<i>; brands and families as the catalog names 
 Usage: device_matrix.py [--root DIR] [--check]
 --check writes nothing: red if either matrix is stale, or if a guide anchor the catalog points to (docs/devices/<file>.md#<anchor>)
 does not exist in that guide, in English or in its Spanish copy (docs/es/devices/<file>.md, the same anchors). Without a catalog
-(a branch where Backend's is not merged yet) it says so and passes."""
+it passes only on a branch with no backend/ yet (before Backend's is merged), and says so; with backend/ it is red. A guide
+outside docs/devices/ is red."""
 import argparse, os, re, sys
 
 import yaml
@@ -90,9 +91,16 @@ def main():
     a = ap.parse_args()
     src = os.path.join(a.root, SOURCE)
     if not os.path.exists(src):
+        if os.path.isdir(os.path.join(a.root, 'backend')):
+            print(f'  ✗ no {SOURCE}, yet this branch has backend/: the catalog is missing')
+            return 1
         print(f'no {SOURCE} on this branch yet: nothing to generate or check')
         return 0
     cat = yaml.safe_load(open(src, encoding='utf-8'))
+    outside = [f"{k}: its guide {d['guide']} is not under docs/devices/" for k, d in cat['devices'].items() if not d['guide'].startswith('docs/devices/')]
+    if outside:
+        print('\n'.join(f'  ✗ {b}' for b in outside))
+        return 1
     esp = os.path.join(a.root, 'contract/texts/es.yaml')
     es = yaml.safe_load(open(esp, encoding='utf-8')) if os.path.exists(esp) else {}
     bad = []

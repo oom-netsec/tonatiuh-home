@@ -133,6 +133,50 @@ done
 grep -q "openssl passwd -6" "$aqui/targets/openwrt.sh" && ! grep -q "openssl passwd -1" "$aqui/targets/openwrt.sh" &&
   ok "openwrt.sh: the rpcd user's hash is SHA-512 crypt (-6), not MD5-crypt" || mal "openwrt.sh: the rpcd user's hash is not made with openssl passwd -6"
 
+echo "lab: cached images, keys and stopping (audit 0.4)"
+# common.sh sourced on its own, with a fake HOME, a fake matrix folder and no qemu, genisoimage or ssh-keygen: nothing starts
+mkdir -p "$tmp/h" "$tmp/fm" "$tmp/nobin"; for b in qemu-system-x86_64 qemu-img genisoimage ssh-keygen; do printf '#!/bin/sh\nexit 1\n' >"$tmp/nobin/$b"; chmod +x "$tmp/nobin/$b"; done
+: >"$tmp/fm/proxy.py"; printf '#!/bin/sh\necho "$1" >>"%s/fetched"; exit 1\n' "$tmp" >"$tmp/fm/fetch.sh"; chmod +x "$tmp/fm/fetch.sh"
+common() { HOME="$tmp/h" PATH="$tmp/nobin:$PATH" TARGET=t aqui="$aqui" bash -c '. "$aqui/common.sh"; MATRIZ='"$tmp/fm"'; mkdir -p "$R"; '"$1"; }
+# R25: a cached lab host image is checked against its pin on every use (fetch.sh does it), not only when it is missing
+mkdir -p "$tmp/h/.cache/tonatiuh-producto/vm"; echo tampered >"$tmp/h/.cache/tonatiuh-producto/vm/debian13-amd64.qcow2"; rm -f "$tmp/fetched"
+common 'P_PROXY=1 P_SSH=2 P_API=3 P_LAN_A=4 P_LAN_B=5 labhost_up 512' >/dev/null 2>&1
+grep -qx debian13-amd64 "$tmp/fetched" 2>/dev/null && ok "a cached lab host image goes through fetch.sh (its pin) every time" || mal "a cached lab host image was used without checking its pin"
+# R25: OPNsense's unpacked image is compared with the verified download on every use, not trusted for being newer
+mkdir -p "$tmp/fl"; echo "opnsense image" | bzip2 >"$tmp/fl/img.bz2"; printf '#!/bin/sh\necho %s/fl/img.bz2\n' "$tmp" >"$tmp/fl/fetch.sh"; chmod +x "$tmp/fl/fetch.sh"
+echo tampered >"$tmp/fl/img"; touch -d '+1 hour' "$tmp/fl/img"
+HOME="$tmp/h" PATH="$tmp/nobin:$PATH" TARGET=opnsense aqui="$aqui" bash -c '. "$aqui/common.sh"; . "$aqui/targets/opnsense.sh"; aqui='"$tmp/fl"'; mkdir -p "$R"; up' >/dev/null 2>&1
+[ "$(cat "$tmp/fl/img")" = "opnsense image" ] && ok "a changed unpacked OPNsense image is unpacked again" || mal "a changed unpacked OPNsense image was used"
+# R27: the vendor's key file must hold the pinned key and nothing else
+export GNUPGHOME="$tmp/gpg2"; mkdir -m 700 "$GNUPGHOME"
+for u in one two; do gpg -q --batch --passphrase "" --quick-gen-key "lab $u <$u@example.invalid>" ed25519 sign never >/dev/null 2>&1; done
+fpr1=$(gpg --with-colons --list-keys 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
+gpg -q --armor --export 2>/dev/null >"$tmp/www/two.asc"; gpg -q --armor --export "$fpr1" 2>/dev/null >"$tmp/www/one.asc"; unset GNUPGHOME
+mkdir -m 700 "$tmp/gpgshow"; mkdir -p "$tmp/kr" "$tmp/src"
+apt() { common 'H() { PATH='"$tmp/bin"':$PATH FAKE_WWW='"$tmp/www"' GNUPGHOME='"$tmp/gpgshow"' bash -c "$(sed "s|/usr/share/keyrings|'"$tmp/kr"'|g; s|/etc/apt/sources.list.d|'"$tmp/src"'|g" <<<"$*")"; }; apt_repo demo https://x.invalid/'"$1"' '"$fpr1"' "https://x.invalid/deb stable main"'; }
+refuse "apt_repo: a key file with the pinned key plus another is refused" "pinned fingerprint" apt two.asc
+check "apt_repo: a key file with only the pinned key is accepted" apt one.asc
+# R28: down_all kills only what this run started: a pid file pointing at an unrelated process leaves it alone
+sleep 60 & other=$!
+python3 -c 'import time; time.sleep(60)' qemu-system-x86_64 -pidfile "$tmp/h/.cache/tonatiuh-producto/lab/run/t/vm.pid" & ours=$!
+common "echo $other >\"\$R/stale.pid\"; echo $ours >\"\$R/vm.pid\"; down_all" >/dev/null 2>&1
+kill -0 "$other" 2>/dev/null && ok "down_all leaves an unrelated process alone (a stale pid file)" || mal "down_all killed an unrelated process"
+sleep 1; kill -0 "$ours" 2>/dev/null && mal "down_all did not stop this run's qemu" || ok "down_all stops this run's qemu"
+kill "$other" "$ours" 2>/dev/null
+# R28: Ctrl-C or TERM during «all» stops what it started (a copy of lab.sh with a fake target whose «VM» waits)
+mkdir -p "$tmp/lab/targets"; cp "$aqui/lab.sh" "$aqui/common.sh" "$tmp/lab/"
+cat >"$tmp/lab/targets/fake.sh" <<'EOF'
+RAM_MB=1
+DISK_MB=1
+up() { python3 -c 'import time; time.sleep(60)' qemu-system-x86_64 -pidfile "$R/fake.pid" & echo $! >"$R/fake.pid"; sleep 30 & wait $!; }
+smoke() { :; }
+EOF
+HOME="$tmp/h" "$tmp/lab/lab.sh" fake all >/dev/null 2>&1 & lab=$!
+for _ in $(seq 50); do [ -s "$tmp/h/.cache/tonatiuh-producto/lab/run/fake/fake.pid" ] && break; sleep 0.1; done
+vmpid=$(cat "$tmp/h/.cache/tonatiuh-producto/lab/run/fake/fake.pid" 2>/dev/null); kill -TERM "$lab"; wait "$lab" 2>/dev/null; sleep 1
+[ -n "$vmpid" ] && ! kill -0 "$vmpid" 2>/dev/null && ok "TERM during «all»: the run's VM is stopped" || { mal "TERM during «all» left the VM running"; kill "$vmpid" 2>/dev/null; }
+[ ! -e "$tmp/h/.cache/tonatiuh-producto/lab/run/fake" ] && ok "and its run folder is gone" || mal "the run folder stayed"
+
 echo
 [ "$fallos" -eq 0 ] && echo "lab: all green" || echo "lab: $fallos red"
 [ "$fallos" -eq 0 ]

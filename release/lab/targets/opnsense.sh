@@ -18,8 +18,8 @@ up() {
   local bz base
   bz=$("$aqui/fetch.sh" opnsense) || return 1
   base=${bz%.bz2}
-  # unpacked once from the verified download, again whenever the download is newer
-  [ -f "$base" ] && [ "$base" -nt "$bz" ] || { bunzip2 -kc "$bz" >"$base.part" && mv "$base.part" "$base"; } || { falla "could not unpack the image"; return 1; }
+  # unpacked from the verified download, and on every use compared with it again: kept only if it is still exactly that
+  [ -f "$base" ] && bunzip2 -kc "$bz" | cmp -s - "$base" || { bunzip2 -kc "$bz" >"$base.part" && mv "$base.part" "$base"; } || { falla "could not unpack the image"; return 1; }
   qemu-img create -q -f qcow2 -F raw -b "$base" "$R/opnsense.qcow2" || return 1
   labhost_up 1024 || return 1
   SERIAL=chardev:con vm opnsense "$RAM_MB" -chardev "socket,id=con,path=$R/console.sock,server=on,wait=off,logfile=$R/opnsense.log" \

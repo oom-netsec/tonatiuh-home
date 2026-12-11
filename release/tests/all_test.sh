@@ -18,7 +18,7 @@ grep -q 'config core.hooksPath .githooks' "$R/release/rehearse.sh" && echo "  �
 f=$(mktemp -d); trap 'rm -rf "$f"' EXIT; r=$f/repo; mkdir -p "$r/release/ci" "$r/release/guardian" "$r/release/tests" "$r/release/contract" "$f/bin" "$f/home"
 cp "$R/release/ci/all.sh" "$r/release/ci/"; cp "$R/release/env.sh" "$r/release/"; echo '{}' >"$r/release/contract/package.json"
 for s in guardian/guardian.sh tests/contract-red.sh ci/backend.sh ci/frontend.sh ci/release.sh ci/secrets.sh; do
-  printf '#!/bin/sh\necho "${0#./}" "$@" >>"%s/steps"\n[ "${0##*/}" != "$(cat "%s/fail" 2>/dev/null)" ]\n' "$f" "$f" >"$r/release/$s"; chmod +x "$r/release/$s"
+  printf '#!/bin/sh\necho "${0#./}" "$@" >>"%s/steps"\necho "${0##*/} offline=${TONATIUH_OFFLINE:-}${TONATIUH_SIN_RED:-}" >>"%s/env"\n[ "${0##*/}" != "$(cat "%s/fail" 2>/dev/null)" ]\n' "$f" "$f" "$f" >"$r/release/$s"; chmod +x "$r/release/$s"
 done
 printf '#!/bin/sh\necho "npm $*" >>"%s/steps"\n' "$f" >"$f/bin/npm"; for x in go node python3; do printf '#!/bin/sh\necho fake\n' >"$f/bin/$x"; done; chmod +x "$f"/bin/*
 git -C "$r" init -q; git -C "$r" add -A; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qm x; git -C "$r" config core.hooksPath .githooks
@@ -28,6 +28,9 @@ ci && echo "  ✓ every step green: the CI is green" || { echo "  ✗ the fake C
 grep -qx "release/guardian/guardian.sh --blocklist $f/blocklist --range HEAD" "$f/steps" && echo "  ✓ the guardian runs over the history (--range HEAD)" || { echo "  ✗ no guardian --range HEAD: $(cat "$f/steps")"; failures=1; }
 grep -qx "release/guardian/guardian.sh --blocklist $f/blocklist --tree ." "$f/steps" && echo "  ✓ the guardian runs over the tree" || { echo "  ✗ no guardian --tree .: $(cat "$f/steps")"; failures=1; }
 grep -qx "release/ci/secrets.sh" "$f/steps" && echo "  ✓ the secrets step runs" || { echo "  ✗ no secrets step: $(cat "$f/steps")"; failures=1; }
+# the maintainer's CI always runs govulncheck (audit 0.4, R32): an offline switch inherited from the caller does not reach the steps
+rm -f "$f/env"; TONATIUH_OFFLINE=1 TONATIUH_SIN_RED=1 ci
+grep -q '^backend.sh offline=$' "$f/env" && echo "  ✓ an inherited TONATIUH_OFFLINE (or TONATIUH_SIN_RED) does not reach the steps" || { echo "  ✗ the offline switch reached a step: $(cat "$f/env")"; failures=1; }
 echo backend.sh >"$f/fail"
 if ci; then echo "  ✗ a failing step left the CI green"; failures=1
 else ! grep -q backend.sh "$f/steps" || grep -q frontend.sh "$f/steps" && { echo "  ✗ the CI went on after a failing step: $(cat "$f/steps")"; failures=1; } || echo "  ✓ a failing step stops the CI"; fi

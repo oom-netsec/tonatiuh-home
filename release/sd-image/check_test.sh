@@ -12,9 +12,14 @@ fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
 fake mount 'for x; do t=$x; done; case "$*" in *p2*) cp -a "$TREE/root/." "$t";; *p1*) cp -a "$TREE/boot/." "$t";; esac'
-tree() { # $1: if «other», the image's package is not the sealed one
-  rm -rf "$tmp/tree" "$tmp/p"; local r=$tmp/tree/root; mkdir -p "$r/opt/tonatiuh-package/9.9.9" "$r/etc/systemd/system/multi-user.target.wants" "$r/usr/local/lib/tonatiuh" "$r/boot/firmware" "$r/etc/ssh" "$tmp/tree/boot"
+tree() { # $1: if «other», the image's package is not the sealed one; «layer», the blocklist inside a layer of the images; «7z», a 7z in it
+  rm -rf "$tmp/tree" "$tmp/p" "$tmp/l"; local r=$tmp/tree/root; mkdir -p "$r/opt/tonatiuh-package/9.9.9" "$r/etc/systemd/system/multi-user.target.wants" "$r/usr/local/lib/tonatiuh" "$r/boot/firmware" "$r/etc/ssh" "$tmp/tree/boot"
   echo version=9.9.9 >"$r/opt/tonatiuh-package/9.9.9/version.txt"; echo layer >"$tmp/layer"; tar -C "$tmp" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" layer
+  if [ "${1:-}" = layer ]; then # the images as they go: a tar of tar.gz layers, the term inside a layer
+    mkdir -p "$tmp/l/etc"; echo "wifi Ciudad_Falsa" >"$tmp/l/etc/wpa.conf"; tar -C "$tmp/l" --owner=0 --group=0 -czf "$tmp/l/abc.tar.gz" etc
+    tar -C "$tmp/l" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" abc.tar.gz
+  fi
+  [ "${1:-}" = 7z ] && printf '7z\274\257\047\034\000\004algo' >"$r/opt/tonatiuh-package/9.9.9/extra.7z"
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
   cp "$R/release/sd-image/tonatiuh-first-run.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-first-run.service "$r/etc/systemd/system/multi-user.target.wants/"
@@ -25,7 +30,7 @@ mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
 # the seal, in the format release/rehearse.sh writes
 seal() { printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\n' "$(sha256sum "$tmp/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" >"$tmp/seals/rehearsed-abc"; }
 gl=${GITLEAKS:-$("$R/release/tools/fetch.sh" gitleaks)}
-run() { env HOME="$tmp/home" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" \
+run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" \
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1; }
 tree; seal
 run "$tmp/blocklist" && ok "everything in order: green" || fail "should be green: $(grep ✗ "$tmp/out")"
@@ -36,6 +41,26 @@ tree; seal; run "$tmp/blocklist"; ! grep -q 'carries something from the laptop' 
 # something from the blocklist in the image (0.4: the guardian's rule is «blocklist»; 0.3 called it «lista-negra»)
 tree; echo "Ciudad_Falsa" >"$tmp/tree/root/etc/hostname"; seal
 run "$tmp/blocklist" && fail "with the blocklist in the image it should fail" || { grep -q 'the guardian found: .*etc/hostname:1:blocklist' "$tmp/out" && ok "the blocklist in the image: red, and it says where" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+# audit 0.4, R6: the blocklist inside what the package carries packed (tar → tar.gz layer → file), and what cannot be opened, red
+tree layer; seal
+run "$tmp/blocklist" && fail "with the blocklist inside a layer it should fail" || { grep -q 'the guardian found: .*wpa.conf:1:blocklist' "$tmp/out" && ok "the blocklist inside an image layer: red, and it says where" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree 7z; seal; run "$tmp/blocklist" && fail "with something it cannot open it should fail" || ok "something packed it cannot open: red"
+# audit 0.4, R11: each guard has a test that fails without it
+tree; seal; echo broken >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
+run "$tmp/blocklist" && fail "with a wrong .sha256 it should fail" || { grep -q '.sha256 does not match' "$tmp/out" && ok "a wrong .sha256: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree; seal; run "" && fail "without TONATIUH_BLOCKLIST it should fail" || { grep -q 'without TONATIUH_BLOCKLIST' "$tmp/out" && ok "without the blocklist: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree; echo key >"$tmp/tree/root/etc/ssh/ssh_host_ed25519_key"; seal
+run "$tmp/blocklist" && fail "with SSH host keys it should fail" || { grep -q 'carries SSH host keys' "$tmp/out" && ok "SSH host keys: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree; mkdir -p "$tmp/tree/root/usr/local/share"; printf -- '-----BEGIN ''PRIVATE KEY-----\nx\n' >"$tmp/tree/root/usr/local/share/k"; seal
+run "$tmp/blocklist" && fail "with a private key it should fail" || { grep -q 'private keys: /usr/local/share/k' "$tmp/out" && ok "a private key: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree; echo "/home/fulano/src" >"$tmp/tree/root/etc/motd"; seal
+TONATIUH_PRIVATE_TERMS="/home/fulano" run "$tmp/blocklist" && fail "with the laptop's home in it it should fail" || { grep -q 'carries something from the laptop' "$tmp/out" && ok "the laptop's home in the image: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+# audit 0.4, R21 and R22: a fresh HOME (sudo's) works; no temporary folder stops it; a partial copy is red
+tree; seal; mkdir -p "$tmp/home2"; HOME2=$tmp/home2 run "$tmp/blocklist" && ok "a HOME without the cache folder (as under sudo): green" || fail "a fresh HOME: $(grep ✗ "$tmp/out" | head -3)"
+mkdir -m 555 "$tmp/home3"; HOME2=$tmp/home3 run "$tmp/blocklist"; e=$?
+[ "$e" = 2 ] && grep -q 'temporary folder' "$tmp/out" && ok "no temporary folder: it stops" || fail "without a temporary folder it went on (exit $e): $(tail -2 "$tmp/out")"
+fake cp 'case "$*" in *--parents*etc*) exit 1;; esac; exec /usr/bin/cp "$@"'; run "$tmp/blocklist"; rm "$F/cp"
+grep -q 'could not copy etc' "$tmp/out" && ok "a copy that fails: red" || fail "a failed copy was not red: $(grep ✗ "$tmp/out")"
 tree; seal
 # the old names (TONATIUH_PRUEBA, TONATIUH_SELLOS, TONATIUH_LISTA_NEGRA) still work
 env HOME="$tmp/home" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_PRUEBA=1 TONATIUH_SELLOS="$tmp/seals" TONATIUH_LISTA_NEGRA="$tmp/blocklist" \

@@ -13,6 +13,7 @@ frontend|.|release/ci/frontend.sh
 release|.|release/ci/release.sh
 secrets|.|release/ci/secrets.sh'
 case "${1:-}" in --list | --lista) echo "$STEPS"; exit;; '') ;; *) sed -n '2,3p' "$0" >&2; exit 2;; esac
+unset TONATIUH_OFFLINE TONATIUH_SIN_RED   # the maintainer's CI always checks for vulnerabilities (audit 0.4, R32): never skipped from outside
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: TONATIUH_LISTA_NEGRA is an alias until 1.0
 # the blocklist is required: without it the house's data would not be looked for (audit 0.3, G1)
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "all.sh is for maintainers: it needs their private blocklist (TONATIUH_BLOCKLIST=<readable file>). Contributors: run release/ci/backend.sh, release/ci/frontend.sh, release/ci/release.sh and release/guardian/guardian.sh --tree . (see CONTRIBUTING.md)" >&2; exit 1; }

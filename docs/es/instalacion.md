@@ -43,7 +43,7 @@ printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 
 ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
 ```
 
-Con el `.sig` y `tonatiuh-release.pub` (también en la página de Releases) junto al paquete, `install.sh` la comprueba solo; `--key <ruta>` le da la llave desde otro lado, y con `--require-signature` se detiene si no se puede comprobar la firma.
+Con el `.sig` junto al paquete, `install.sh` la comprueba solo contra la llave de las versiones que lleva fijada dentro (la misma que `release/signing/tonatiuh-release.pub`) y muestra la huella de esa llave; nunca confía en un `.pub` que esté junto al paquete; `--key <ruta>` le da la llave desde otro lado, y con `--require-signature` se detiene si no se puede comprobar la firma.
 
 Descomprímelo y corre el instalador como root:
 
@@ -73,7 +73,7 @@ Al terminar te da dos cosas:
 | Opción | Qué hace |
 |---|---|
 | `--plan` | Solo muestra el plan. |
-| `--require-signature` | Se detiene si no se puede comprobar la firma de la versión (`tonatiuh-<versión>.tar.gz.sig` y `tonatiuh-release.pub` junto al paquete, o `--key`). |
+| `--require-signature` | Se detiene si no se puede comprobar la firma de la versión (`tonatiuh-<versión>.tar.gz.sig` junto al paquete, comprobada con la llave fijada o con `--key`). |
 | `--key <ruta>` | La llave pública de las versiones (`tonatiuh-release.pub`) desde otro lado. |
 | `--yes` | Contesta que sí a todo, salvo al cortafuegos, que nunca se impone. |
 | `--install-engine` | Si no hay motor, lo instala sin preguntar. |

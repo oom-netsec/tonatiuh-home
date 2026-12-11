@@ -108,5 +108,15 @@ with tempfile.TemporaryDirectory() as root:
     r = run(root, '--check')
     check('without a catalog (before Backend\'s is merged) it passes and says so', r.returncode == 0 and 'no contract/devices.yaml' in r.stdout, r.stdout + r.stderr)
 
+# audit 0.4, R29: a tree with backend/ and no catalog is red; a guide outside docs/devices/ is a clean error
+with tempfile.TemporaryDirectory() as root:
+    os.makedirs(os.path.join(root, 'backend'))
+    r = run(root, '--check')
+    check('with backend/ and no catalog: red', r.returncode != 0 and 'contract/devices.yaml' in r.stdout + r.stderr, r.stdout + r.stderr)
+with tempfile.TemporaryDirectory() as root:
+    write(root, 'contract/devices.yaml', CATALOG.replace('guide: docs/devices/other.md#anything-else', 'guide: docs/other.md#anything-else'))
+    r = run(root, '--check')
+    check('a guide outside docs/devices/: red, without a traceback', r.returncode != 0 and 'Traceback' not in r.stderr and 'docs/other.md' in r.stdout, r.stdout + r.stderr)
+
 print('\ndevice matrix: ' + ('all green' if not failures else f'{failures} red'))
 sys.exit(1 if failures else 0)

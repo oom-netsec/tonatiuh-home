@@ -80,7 +80,7 @@ printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 
 ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
 ```
 
-With the `.sig` and `tonatiuh-release.pub` (also on the Releases page) next to the package, `install.sh` checks it by itself; `--key <path>` gives it the key from elsewhere, and `--require-signature` makes it stop if the signature cannot be checked.
+With the `.sig` next to the package, `install.sh` checks it by itself against the release key pinned inside it (the same as `release/signing/tonatiuh-release.pub`) and prints that key's fingerprint; a `.pub` lying next to the package is never trusted; `--key <path>` gives it the key from elsewhere, and `--require-signature` makes it stop if the signature cannot be checked.
 
 Unpack it and run the installer as root:
 

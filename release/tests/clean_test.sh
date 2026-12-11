@@ -61,4 +61,34 @@ fresh; core "$url" "$tmp/w/core"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/p.
 fresh; core "$url and /home/fulano" "$d/core"; TONATIUH_REPO_URL=$url red "the repository URL plus \$HOME"
 fresh; core "https://example.com/FULANO/tonatiuh/" "$d/core"; TONATIUH_REPO_URL=$url red "the URL in another case"
 fresh; echo "fulano" >"$d/x.txt"; TONATIUH_REPO_URL=$url red "the user alone, with TONATIUH_REPO_URL"
+# audit 0.4: the URL is allowed only in binaries (CONTRIBUTING.md), and only a real https repository URL exempts anything (R16, R17)
+fresh; echo "see $url" >"$d/notes.txt"; TONATIUH_REPO_URL=$url red "the repository URL in a text file"
+fresh; echo "ruta /home/fulano/src" >"$d/x.txt"; TONATIUH_REPO_URL=/home/fulano red "TONATIUH_REPO_URL that is not an https repository URL"
+grep -q 'TONATIUH_REPO_URL' "$tmp/s" && ok "and it says why" || bad "it did not name TONATIUH_REPO_URL: $(head -1 "$tmp/s")"
+# audit 0.4, R11: each guard has a test that fails without it
+fresh; echo clean >"$d/de-fulano.txt"; red "the user in the name of a loose file"
+fresh; echo clean >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 --mode=000 -czf "$d/p.tar.gz" f; green "a clean mode 000 file inside the tar.gz"
+fresh; printf '\037\213\010\000garbage' >"$d/roto.bin"; red "a gzip that cannot be opened"; grep -q 'roto.bin: could not be opened$' "$tmp/s" && ok "and it says so" || bad "it did not say «could not be opened»: $(head -1 "$tmp/s")"
+# audit 0.4, R18: a zip member named «x» does not hide the others
+fresh; echo clean >"$tmp/w/x"; echo "/home/fulano" >"$tmp/w/y.txt"; (cd "$tmp/w" && zip -q "$d/p.zip" x y.txt); red "a zip with a member named x and a dirty one"
+# audit 0.4, R19: a folder that cannot be read is red
+fresh; mkdir "$d/cerrada"; echo "/home/fulano" >"$d/cerrada/f"; chmod 000 "$d/cerrada"; red "a folder that cannot be read"
+# audit 0.4, R20: archive metadata, data after a tar's end, containers it does not open, UTF-16 and base64
+fresh; echo clean >"$tmp/w/de-fulano"; gzip "$tmp/w/de-fulano"; mv "$tmp/w/de-fulano.gz" "$d/a.gz"; red "the user in a gzip's stored name"
+fresh; python3 -I -c 'import sys, zlib; c = zlib.compressobj(9, zlib.DEFLATED, -15); b = b"clean\n"; d = c.compress(b) + c.flush()
+sys.stdout.buffer.write(b"\x1f\x8b\x08\x10\0\0\0\0\0\3" + b"/home/fulano\0" + d + zlib.crc32(b).to_bytes(4, "little") + len(b).to_bytes(4, "little"))' >"$d/c.gz"
+red "\$HOME in a gzip's comment"
+fresh; echo clean >"$tmp/w/f"; (cd "$tmp/w" && zip -q "$d/x.zip" f && echo "/home/fulano" | zip -qz "$d/x.zip"); red "\$HOME in a zip's comment"
+fresh; echo clean >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 -cf "$d/p.tar" f; echo "/home/fulano" | gzip >>"$d/p.tar"; red "a gzip after the tar's end"
+fresh; echo "/home/fulano" | gzip >"$tmp/w/data.gz"; (cd "$tmp/w" && ar rc "$d/x.a" data.gz); red "an ar archive (it does not open it)"
+fresh; echo "/home/fulano" | gzip >"$tmp/w/data.gz"; (cd "$tmp/w" && echo data.gz | cpio -o -H newc 2>/dev/null >"$d/x.cpio"); red "a cpio archive (it does not open it)"
+fresh; printf '\211LZO\000\r\n\032\nalgo' >"$d/x.lzo"; red "an lzop file (it does not open it)"
+fresh; printf 'ruta /home/fulano/src' | iconv -t UTF-16LE >"$d/x.txt"; red "\$HOME in UTF-16"
+fresh; printf 'ruta /home/fulano/src' | base64 >"$d/x.txt"; red "\$HOME in base64"
+# audit 0.4, R22: under sudo the laptop's terms are the user who called sudo (its user and home), not root's
+fresh; mkdir -p "$tmp/sudo"; printf '#!/bin/bash\ncase "$1" in -u) echo 0 ;; -un) echo root ;; *) exec /usr/bin/id "$@" ;; esac\n' >"$tmp/sudo/id"
+printf '#!/bin/bash\necho "fulano:x:1000:1000::/home/fulano:/bin/bash"\n' >"$tmp/sudo/getent"; chmod +x "$tmp/sudo/id" "$tmp/sudo/getent"
+as_sudo() { env -u TONATIUH_TEST -u TONATIUH_PRUEBA HOME=/root SUDO_USER=fulano PATH="$tmp/sudo:$PATH" "$R/release/clean.sh" "$d" >"$tmp/s" 2>&1; }
+echo "a /root path, owned by root" >"$d/x.txt"; as_sudo && ok "under sudo, root and /root are not the laptop's terms" || bad "under sudo it looked for root: $(head -2 "$tmp/s")"
+echo "ruta /home/fulano/src" >"$d/x.txt"; as_sudo && bad "under sudo it did not look for the invoking user's home" || ok "under sudo, the invoking user's home is red"
 echo; [ "$failures" = 0 ] && echo "clean: all green" || echo "clean: $failures red"; exit "$failures"

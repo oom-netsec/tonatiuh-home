@@ -39,4 +39,8 @@ row | grep -q '| verde |.*attempt 2 of 3' && ok "REINTENTAR (old name) still ret
 rm -f "$tmp/r.md" "$tmp/corrida/attempts"
 CELL=$tmp/cell2.sh RUN_DIR=$tmp/corrida RESULT=$tmp/r.md MINIMUM=0 "$here/matrix.sh" debian12-amd64 "$tmp/paquete.tar.gz" >/dev/null 2>&1
 row | grep -q '| rojo |' && ok "without RETRY, no retry" || fail "retried without being asked: $(row)"
+# audit 0.4, R24: --full (or --amd64) with no cells is an error, never a green
+mkdir -p "$tmp/m"; cp "$here/matrix.sh" "$tmp/m/"; printf '# no cells\n' >"$tmp/m/cells.txt"
+CELL=$tmp/cell.sh RUN_DIR=$tmp/corrida RESULT=$tmp/r.md STEPS=7 MINIMUM=0 "$tmp/m/matrix.sh" --full "$tmp/paquete.tar.gz" >"$tmp/out" 2>&1 &&
+  fail "--full with zero cells exited 0" || { grep -q 'no cells' "$tmp/out" && ok "--full with zero cells: an error, and it says so" || fail "zero cells, red for another reason: $(cat "$tmp/out")"; }
 echo; [ "$failures" -eq 0 ] && echo "matrix: all green" || echo "matrix: $failures failed"; [ "$failures" -eq 0 ]

@@ -1,0 +1,18 @@
+#!/bin/bash
+# What the guides claim about the app, against the code at 0.4 (Code review's verification, VD1–VD4), in English and Spanish:
+# the camera tutorial sends the reader to the camera's page for its password (the test form's is never saved); Tapo and Dahua
+# can be tested before adding; TP-Link Archer is not on Network → «Routers»; no unsourced Netgear https port.
+set -u
+R=$(cd "$(dirname "$0")/../.." && pwd); failures=0
+ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
+echo "what the guides claim"
+grep -q '«Set it»' "$R/docs/tutorials/camera.md" && grep -q '«Poner»' "$R/docs/es/tutorials/camera.md" &&
+  ok "the camera tutorial sets the password on the camera's page" || fail "the camera tutorial never sets the camera's password"
+for f in docs/tutorials/camera.md docs/devices/cameras.md docs/es/tutorials/camera.md docs/es/devices/cameras.md; do
+  grep -qiE 'cannot be tested|no se pueden? probar|that is coming|eso viene|está por llegar' "$R/$f" && fail "$f: says Tapo/Dahua cannot be tested yet" || ok "$f: no «cannot be tested yet»"
+done
+for f in docs/tutorials/your-router.md docs/es/tutorials/your-router.md; do
+  sed -n '/«Routers»/p' "$R/$f" | grep -q 'Archer' && fail "$f: lists Archer on Network → «Routers»" || ok "$f: Archer is not on «Routers»"
+done
+grep -q 5555 "$R/docs/devices/netgear.md" "$R/docs/es/devices/netgear.md" && fail "netgear: the unsourced port 5555" || ok "netgear: no unsourced port"
+echo "failures: $failures"; [ "$failures" = 0 ]

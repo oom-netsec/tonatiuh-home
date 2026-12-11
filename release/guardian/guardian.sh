@@ -259,7 +259,8 @@ gitleaks() {
   if ! [ -x "$gitleaks_bin" ]; then echo "gitleaks:0:gitleaks-missing" >>"$findings"; echo "$missing" >&2; return; fi
   "$gitleaks_bin" version 2>/dev/null | grep -qx "v\?$gitleaks_version" || { echo "gitleaks:0:gitleaks-version" >>"$findings"; echo "$missing (found another version at $gitleaks_bin)" >&2; return; }
   local conf=()
-  [ -f "$root/.gitleaks.toml" ] && conf=(-c "$root/.gitleaks.toml")
+  if [ -n "${gitleaks_conf+x}" ]; then [ -z "$gitleaks_conf" ] || conf=(-c "$gitleaks_conf")   # a range: the parent's (below)
+  elif [ -f "$root/.gitleaks.toml" ]; then conf=(-c "$root/.gitleaks.toml"); fi
   printf '%s' '{{range .}}{{if .Commit}}{{printf "%.7s" .Commit}}:{{end}}{{.File}}:{{.StartLine}}:gitleaks-{{.RuleID}}
 {{end}}' >"$tmp/template"
   "$gitleaks_bin" "$@" "${conf[@]}" --no-banner --log-level error --redact --exit-code 0 --report-format template \
@@ -357,7 +358,16 @@ else
       else : >"$dt/$tag"; fi
       check "$dt" "tag:"
     done
-  gitleaks "$root" git --log-opts="$range" "$root"
+  # each commit with its parent's .gitleaks.toml, as with the allowlist: an exemption removed later still covers the commits it was
+  # written for, and one a commit adds never covers that commit (verification 0.4, VN2). One gitleaks run per distinct config.
+  mkdir -p "$tmp/gl"
+  for c in $commits; do echo "$(git rev-parse -q --verify "$c^1:.gitleaks.toml" 2>/dev/null || echo none) $c"; done | sort >"$tmp/gl/by-conf"
+  for k in $(cut -d' ' -f1 "$tmp/gl/by-conf" | uniq); do
+    gitleaks_conf=; [ "$k" = none ] || { git cat-file blob "$k" >"$tmp/gl/$k.toml"; gitleaks_conf=$tmp/gl/$k.toml; }
+    rm -f "$tmp/gitleaks"
+    gitleaks "$root" git --log-opts="--no-walk $(awk -v k="$k" '$1 == k { print $2 }' "$tmp/gl/by-conf" | paste -sd' ')" "$root"   # no trailing space: gitleaks would scan nothing
+  done
+  unset gitleaks_conf
 fi
 
 sort -u "$findings" | grep -v '^$'

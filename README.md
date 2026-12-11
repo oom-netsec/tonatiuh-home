@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="marca/tonatiuh-horizontal-oro.svg" alt="Tonatiuh" width="420">
+  <img src="brand/tonatiuh-horizontal-gold.svg" alt="Tonatiuh" width="420">
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@ Tonatiuh is a web page you open in the browser of your computer, tablet or phone
 - **Looking never changes anything.** Anything that does change a device (blocking someone from the Wi-Fi, turning a port off) asks for a **PIN** and goes into the **log**: who, when and what happened.
 
 <p align="center">
-  <img src="docs/screenshots/en-tu-red.png" alt="The &quot;On your network&quot; screen" width="820">
+  <img src="docs/screenshots/on-your-network.png" alt="The &quot;On your network&quot; screen" width="820">
 </p>
 
 ## Screenshots

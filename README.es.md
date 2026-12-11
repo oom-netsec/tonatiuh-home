@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="marca/tonatiuh-horizontal-oro.svg" alt="Tonatiuh" width="420">
+  <img src="brand/tonatiuh-horizontal-gold.svg" alt="Tonatiuh" width="420">
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ Tonatiuh es una página que abres en el navegador de tu computadora, tableta o t
 - **Mirar nunca cambia nada.** Lo que sí cambia algo en un aparato (bloquear a alguien del Wi-Fi, apagar un puerto) pide un **PIN** y queda en la **bitácora**: quién, cuándo y qué pasó.
 
 <p align="center">
-  <img src="docs/es/capturas/en-tu-red.png" alt="La pantalla «En tu red»" width="820">
+  <img src="docs/es/capturas/on-your-network.png" alt="La pantalla «En tu red»" width="820">
 </p>
 
 ## Capturas

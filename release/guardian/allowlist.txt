@@ -87,8 +87,8 @@ mac 00:11:22:33:44:55
 # the vendors' OUI file
 mac-file backend/internal/oui/**
 
-binary marca/*.png
-binary marca/*.ico
+binary brand/*.png
+binary brand/*.ico
 binary frontend/static/**.png
 binary frontend/static/**.ico
 binary frontend/static/**.woff2

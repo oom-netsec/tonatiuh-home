@@ -13,19 +13,19 @@ Al terminar, el instalador imprime dos cosas: la dirección del panel (normalmen
 1. Abre la dirección en el navegador. La primera vez el navegador avisará que la conexión «no es privada» o que el certificado «no es de confianza»: lee la sección 2 antes de seguir.
 2. Escribe el código de un uso y oprime **Seguir**.
 
-   ![Primer paso del asistente: el código de un uso](capturas/asistente-codigo.png)
+   ![Primer paso del asistente: el código de un uso](capturas/first-run-code.png)
 
 3. Elige el idioma. Lo puedes cambiar después en Ajustes.
 4. Crea tu cuenta de administrador: un usuario (minúsculas, números, punto o guion) y una contraseña de **al menos 12 caracteres**. Escríbela dos veces.
 5. Elige un **PIN** de 6 a 8 cifras, distinto de la contraseña. Se pide cada vez que algo cambia en un aparato (sección 6).
 6. Decide si Tonatiuh mide la velocidad de internet. Para medirla se conecta unas veces al día a `speed.cloudflare.com`. Es lo único que sale a internet mientras no agregues un aparato. Puedes dejarla apagada.
 
-   ![El paso de la velocidad, con su aviso](capturas/asistente-velocidad.png)
+   ![El paso de la velocidad, con su aviso](capturas/first-run-speed.png)
 
 7. Si quieres, escribe el nombre de tu proveedor de internet y de tu casa. Los dos son opcionales.
 8. Oprime **Terminar**. La página muestra la **huella del certificado**: anótala o déjala abierta para la sección 2. Después oprime **Entrar** y entra con la cuenta que acabas de crear.
 
-   ![Al terminar: la huella del certificado](capturas/asistente-huella.png)
+   ![Al terminar: la huella del certificado](capturas/first-run-fingerprint.png)
 
 El código sirve **una sola vez** y vence a las 24 horas. Si escribes un código equivocado cinco veces, el asistente se bloquea 15 minutos. Nadie más en tu Wi-Fi puede quedarse con el panel sin ese código.
 
@@ -47,11 +47,11 @@ Tonatiuh cifra la conexión con un certificado que genera tu propio servidor, no
 
 La portada resume tu casa: cuántos aparatos están en línea, cuáles piden atención, cuánto se está bajando y subiendo ahora, y quién está en casa.
 
-![La portada](capturas/portada.png)
+![La portada](capturas/home.png)
 
 Mientras tu inventario está vacío (una instalación nueva), la portada es **«En tu red»**: todo lo que Tonatiuh ha visto en tu red, con su dirección, su MAC, el fabricante, cuándo se vio por última vez y si está conectado ahora. Siempre la encuentras en **Equipos → En tu red**.
 
-![En tu red](capturas/en-tu-red.png)
+![En tu red](capturas/on-your-network.png)
 
 Lo nuevo entra al inventario solo cuando lo apruebas:
 
@@ -71,17 +71,17 @@ En **Operación → Proveedor** ves cuánto tiempo no hubo internet en los últi
 
 El título del informe es el nombre del proveedor que escribiste en el primer arranque. El botón **Imprimir** lo deja listo para papel, por si tienes que reclamar.
 
-![El informe del proveedor](capturas/proveedor.png)
+![El informe del proveedor](capturas/provider.png)
 
 En **Operación → Salud** también está la salud del servidor donde corre Tonatiuh: temperatura, memoria, disco y carga. En una Raspberry Pi, además, avisa si le faltó corriente o si se frenó por calor.
 
-![Salud](capturas/salud.png)
+![Salud](capturas/health.png)
 
 ## 5. Las cámaras
 
 En **Cámaras** ves todas tus cámaras, cada una con su lugar en la casa y si está en línea. Para cuidar la red y el servidor, el video está apagado hasta que tocas una cámara o **Encender todas**. Una cámara aparece aquí cuando la agregas como aparato (en **Equipos**) con su tipo de cámara; su contraseña se escribe una vez en su ficha y Tonatiuh no la vuelve a mostrar.
 
-![Cámaras](capturas/camaras.png)
+![Cámaras](capturas/cameras.png)
 
 ## 6. El PIN: lo que cambia algo
 
@@ -109,7 +109,7 @@ En **Ajustes → Usuarios** el administrador crea las cuentas de la familia. Hay
 | **Lector** | Ve todo, no cambia nada. Útil para que cualquiera en casa sepa si hay internet. |
 | **Pared** | Una pantalla fija (una tableta en la pared). Entra con una **llave** en lugar de usuario y contraseña, y solo muestra. |
 
-![Usuarios](capturas/usuarios.png)
+![Usuarios](capturas/users.png)
 
 Cada persona tiene su propia cuenta y sus preferencias: idioma, tema y si quiere menos movimiento en la pantalla. El PIN es uno solo para la casa; compártelo solo con quien deba poder cambiar cosas.
 

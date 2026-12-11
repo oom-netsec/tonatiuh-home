@@ -4,6 +4,7 @@
 set -u
 # the maintainer's own blocklist (all.sh exports it) would win over the test's in the hooks: the test uses only its own
 unset TONATIUH_BLOCKLIST TONATIUH_LISTA_NEGRA
+export TZ=UTC   # the maintainer commits in UTC (audit 0.4): the test's own commits carry +0000
 here=$(cd "$(dirname "$0")" && pwd)
 g="$here/guardian.sh"
 tmp=$(mktemp -d)
@@ -213,6 +214,8 @@ red "stops a staged private IP" "bad.txt:1:private-ip" git -C "$h" commit -q -m 
 git -C "$h" rm -q --cached bad.txt
 red "a local commit with another identity" "must be zylant" git -C "$h" -c user.name=otra commit -q --allow-empty -m Foreign
 red "a commit made here with another author (R1)" "must be zylant" git -C "$h" commit -q --allow-empty --author='Otra <otra@ejemplo.invalid>' -m 'Applied patch'
+red "a commit made here with an offset other than +0000 (the machine's zone leaks)" "offset must be +0000" env TZ=Etc/GMT+3 git -C "$h" commit -q --allow-empty -m Zoned
+red "a commit dated by hand with an offset" "offset must be +0000" env GIT_AUTHOR_DATE="2026-01-01T00:00:00+0300" git -C "$h" commit -q --allow-empty -m Dated
 
 git -C "$h" reset -q
 red "commit-msg: a private IP in the message" "message:1:private-ip" git -C "$h" commit -q --allow-empty -m "Fix for $(printf '%s' "192.168"".7.7")"
@@ -236,6 +239,10 @@ backup="$tmp/backup.git"; git init -q --bare "$backup"; git -C "$h" remote add b
 red "pre-push: what another remote has is not exempt on the push to origin (R6)" "must be zylant" git -C "$h" push -q origin main
 git -C "$h" reset -q --hard origin/main
 c=$(git -C "$h" -c user.name=otra -c user.email=otra@ejemplo.invalid commit-tree -p HEAD -m "From a pull request" "HEAD^{tree}")
+git -C "$h" reset -q --hard origin/main
+GIT_AUTHOR_DATE="2026-01-01T00:00:00+0300" GIT_COMMITTER_DATE="2026-01-01T00:00:00+0300" git -C "$h" commit -q --no-verify --allow-empty -m "Dated elsewhere"
+red "pre-push stops a commit made here with an offset other than +0000" "offset must be +0000" git -C "$h" push -q origin main
+git -C "$h" reset -q --hard origin/main
 # a pull request is the remote's own refs/pull/N/head (as GitHub keeps it), fetched here (audit 0.4, R34: a local ref is not enough)
 git -C "$h" push -q --no-verify origin "$c:refs/pull/1/head"; git -C "$h" fetch -q origin refs/pull/1/head:refs/pull/1/head; git -C "$h" merge -q --ff-only "$c"
 green "pre-push lets an outside contribution from the remote's pull request ref go" bash -c "git -C '$h' push -q origin main 2>&1"

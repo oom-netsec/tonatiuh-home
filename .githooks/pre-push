@@ -34,10 +34,14 @@ while read -r lref local rref remote; do
   # commits made on this machine must have zylant as author and committer (audit 0.3.1, R1): this is the backstop for
   # --no-verify, cherry-pick, rebase and am, which skip pre-commit. Exempt only what the remote being pushed to already has, or
   # one of its own pull requests
-  git log --format='%h%x09%an <%ae>%x09%cn <%ce>' "$range" --not --remotes="$dest" "${pulls[@]}" |
-    while IFS=$'\t' read -r h a c; do
+  git log --format='%h%x09%an <%ae>%x09%cn <%ce>%x09%ai%x09%ci' "$range" --not --remotes="$dest" "${pulls[@]}" |
+    while IFS=$'\t' read -r h a c ad cd; do
       for who in "$a" "$c"; do
         [ "$who" = "$me" ] || echo "$h: author and committer must be zylant <zylant@casa-panel.local>, not $who"
+      done
+      # and their dates carry +0000 (audit 0.4): an offset is the machine's time zone, a datum of the house
+      for d in "$ad" "$cd"; do
+        [ "${d##* }" = "+0000" ] || echo "$h: its dates' offset must be +0000, not ${d##* } (commit with TZ=UTC)"
       done
     done | grep . >&2 && bad=1
 done

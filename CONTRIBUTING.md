@@ -115,6 +115,7 @@ The git hooks in `.githooks/` (pre-commit, commit-msg, pre-merge-commit and pre-
 ## For maintainers
 
 - Turn the hooks on (`git config core.hooksPath .githooks`) and export `TONATIUH_BLOCKLIST` for every commit, merge and push.
+- Commit with `TZ=UTC` (for example `export TZ=UTC` in the shell you commit from): git records your machine's UTC offset in every commit's dates, and that offset is your time zone. pre-commit and pre-push refuse any other offset on commits made on your machine.
 - Every commit made on your machine must have the maintainer identity as both author and committer: pre-commit checks it, and pre-push checks it again for anything that skipped pre-commit (`--no-verify`, cherry-pick, rebase, `am`).
 - Never merge a pull request with GitHub's *merge*, *rebase* or *squash* buttons: they run no guardian, and the CI lives on your laptop. Merge locally: `git fetch origin pull/N/head:refs/pull/N/head`, run `release/guardian/guardian.sh --blocklist "$TONATIUH_BLOCKLIST" --range main..refs/pull/N/head`, fast-forward `main` to it (`git merge --ff-only refs/pull/N/head`; if it is not on top of `main`, ask the contributor to rebase it: rebasing it yourself makes new commits that are not the pull request's), run `release/ci/all.sh`, and push. pre-push exempts an outside identity only for commits `origin` itself holds as that pull request, so the contributor's commits go through the guardian with their authorship and are not taken for yours. Never re-commit a contributor's change under your identity, nor yours under theirs.
 

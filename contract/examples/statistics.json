@@ -1,1 +1,1 @@
-[{"date": "2026-11-29", "maxClients": 15, "peakHour": "08:36", "new": 1, "hops": 22, "portOutages": 0, "topPorts": [{"port": "Gi0/9", "bytes": 1000000}], "presenceMinutes": {"Teléfono ejemplo": 800}}]
+[{"date": "2026-11-29", "maxClients": 15, "peakHour": "08:36", "new": 1, "hops": 22, "portOutages": 0, "topPorts": [{"port": "Gi0/9", "bytes": 1000000}], "presenceMinutes": {"Example phone": 800}}]

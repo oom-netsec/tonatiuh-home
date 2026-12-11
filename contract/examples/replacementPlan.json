@@ -1,1 +1,1 @@
-{"name": "Cámara ejemplo", "inherits": ["nombre"], "steps": ["Hereda su lugar en el plano: que quede instalado en el mismo sitio."], "texts": {"inherits.0": {"key": "plan.inherits.name", "data": {}}, "steps.0": {"key": "plan.step.location", "data": {}}}}
+{"name": "Example camera", "inherits": ["name"], "steps": ["It inherits the location on the floor plan: make sure it's installed in the same spot."], "texts": {"inherits.0": {"key": "plan.inherits.name", "data": {}}, "steps.0": {"key": "plan.step.location", "data": {}}}}

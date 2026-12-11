@@ -1,1 +1,1 @@
-{"a": "20261129-214412", "b": "ahora", "account": {"changes": 1, "removes": 0, "adds": 0}, "rows": [{"t": "same", "a": "hostname A", "b": "hostname B", "na": 1, "nb": 1}]}
+{"a": "20261129-214412", "b": "now", "account": {"changes": 1, "removes": 0, "adds": 0}, "rows": [{"t": "same", "a": "hostname A", "b": "hostname B", "na": 1, "nb": 1}]}

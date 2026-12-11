@@ -195,8 +195,8 @@ finding.archives.what: {data: {warning: string}, text: "{warning}"}
 finding.archives.review: {data: {}, text: "Manual de restauración, «Preparar»"}
 finding.archives.review_when: {data: {when: moment}, text: "Manual de restauración, «Preparar» (dicho por la copia del {when})"}
 finding.filter.what: {data: {warning: string}, text: "{warning}"}
-finding.filter.review: {data: {}, text: "En el servidor, «tonatiuh estado»; manual de instalación"}
-finding.filter.review_when: {data: {when: moment}, text: "En el servidor, «tonatiuh estado»; manual de instalación (visto el {when})"}
+finding.filter.review: {data: {}, text: "En el servidor, «sudo tonatiuh status»; manual de instalación"}
+finding.filter.review_when: {data: {when: moment}, text: "En el servidor, «sudo tonatiuh status»; manual de instalación (visto el {when})"}
 finding.object.filter: {data: {}, text: "Filtro de red del servidor"}
 finding.audit_log.what: {data: {line: integer}, text: "No cuadra en el renglón {line}: alguien la alteró o la base se dañó"}
 finding.audit_log.review: {data: {}, text: "Comparar con la copia más reciente"}

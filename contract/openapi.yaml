@@ -10453,7 +10453,7 @@ components:
                 description: Technical key of the secret; never translated
               label:
                 type: string
-                description: What is shown, in Spanish (connector.secret.<lowercase name>); in another language, texts.label
+                description: What is shown, canonical English (connector.secret.<lowercase name>); in another language, texts.label
               optional:
                 type: boolean
               texts:
@@ -10500,7 +10500,7 @@ components:
           description: As in connectors.yaml (switch.host); in the block it is the same, with a dot. Technical key; never translated
         label:
           type: string
-          description: What is shown, in Spanish (connector.field.<name with _ and lowercase>); in another language, texts.label
+          description: What is shown, canonical English (connector.field.<name with _ and lowercase>); in another language, texts.label
         type:
           type: string
           enum:

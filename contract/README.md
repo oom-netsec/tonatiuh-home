@@ -111,7 +111,7 @@ First version of the product. Breaks with what came before without migration: th
 **New: first run** (public, no session)
 - `GET /primer-arranque` → `{pendiente, huellaCA}`. `huellaCA` is the SHA-256 of the local CA certificate (DER), 64 lowercase hexadecimal characters; the interface groups it for reading.
 - `POST /primer-arranque/reclamar` `{codigo}` → `{ficha, vence}`.
-  - The code is 8 characters, single use; the installer prints it and `tonatiuh estado` repeats it. It expires after 24 h.
+  - The code is 8 characters, single use; the installer prints it and `sudo tonatiuh status` repeats it. It expires after 24 h.
   - 5 failures in a row lock for 15 minutes for everyone: 429 with `Retry-After` (seconds) and the text `error.primer_arranque.tope`.
     If someone triggers it, the owner waits or creates the account with `tonatiuh` in the CLI (`nucleo -crear-admin`).
   - Wrong code, 401 `error.primer_arranque.codigo`; expired, 401 `error.primer_arranque.vencido`.

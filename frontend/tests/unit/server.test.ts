@@ -1,4 +1,4 @@
-// Catálogo del servidor: completo en los dos idiomas, y su intérprete.
+// Server catalog: complete in both languages, and its interpreter.
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import YAML from 'yaml';
@@ -56,7 +56,7 @@ describe('intérprete', () => {
     expect(d('error.device.until', { field: 'notes', n: 200 })).toBe('Notes: up to 200 characters');
     expect(d('incident.ap.title', { aps: ['Sala', 'Cuarto'], n: 2 })).toBe('AP Sala and Cuarto went down 2 times');
     expect(d('action.change', { before: { key: 'action.state.up', data: {} }, after: { key: 'action.state.no_link', data: {} } })).toBe('up → on, no link');
-    // 1.21: «largo» o «falla a», según `distanciaEs`; sin él, según el estado (bien y sin terminar: largo)
+    // 1.21: «largo» or «falla a», per `isDistance`; without it, per the state (good and unfinished: largo)
     expect(d('action.cable', { pairs: [{ pins: '1-2', state: 'ok', distance: 12, unit: 'm', isDistance: 'length' }, { pins: '4-5', state: 'open', distance: null, unit: null, isDistance: null }] })).toBe('pair 1-2 good, length 12 m · pair 4-5 open');
     expect(d('action.cable', { pairs: [{ pins: '3-6', state: 'open', distance: 4, unit: 'm', isDistance: 'failure' }, { pins: '7-8', state: 'unknown', distance: 9, unit: 'm', isDistance: 'length' }, { pins: '4-5', state: 'shorted', distance: 0, unit: 'm' }] })).toBe('pair 3-6 open, fault at 4 m · pair 7-8 unknown, length 9 m · pair 4-5 shorted, fault at 0 m');
     expect(d('finding.archives.review_when', { when: '2026-11-28T15:17:00Z' })).toMatch(/Nov 28/);
@@ -71,7 +71,7 @@ describe('intérprete', () => {
       expect(d('error.device.control', { field: k }), k).toMatch(/^.{4,}: no control/);
       expect(typeof type(k), k).toBe('string');
     }
-    expect(say({ key: 'error.device.duplicate_mac', data: Object.create({ mac: 'x', from: 'y' }) })).toBeUndefined(); // heredado no es un dato
+    expect(say({ key: 'error.device.duplicate_mac', data: Object.create({ mac: 'x', from: 'y' }) })).toBeUndefined(); // inherited is not data
     expect(d('error.device.duplicate_mac', { mac: 'x' })).toBeUndefined();
     expect(d('finding.outages.what', { n: '3' })).toBeUndefined();
     expect(d('action.change', { before: { key: 'not.exists', data: {} }, after: { key: 'action.state.up', data: {} } })).toBeUndefined();
@@ -89,7 +89,7 @@ describe('intérprete', () => {
     expect(auditEntry('new')).toBe('new');
   });
   it('lo que escribió alguien de derecha a izquierda, o con marcas de dirección, no voltea la frase', () => {
-    expect(d('location.ap', { ap: 'Sala' })).toBe('AP Sala'); // lo normal, sin marcas invisibles
+    expect(d('location.ap', { ap: 'Sala' })).toBe('AP Sala'); // the normal case, without invisible marks
     expect(d('error.device.duplicate_mac', { mac: 'm', from: 'שלום' })).toBe('MAC m already belongs to “\u2068שלום\u2069”');
     expect(d('location.ap', { ap: 'a\u202eb' })).toBe('AP \u2068ab\u2069');
     expect(tr('home.stairs', { name: 'سلم' })).toBe('Stairs \u2068سلم\u2069');

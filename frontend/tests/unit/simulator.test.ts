@@ -6,7 +6,7 @@ import YAML from 'yaml';
 import { create, ops } from '../../simulator/server.mjs';
 
 const api = YAML.parse(readFileSync('../contract/openapi.yaml', 'utf8'));
-// OpenAPI 3.0 → JSON Schema: referencias y `nullable`
+// OpenAPI 3.0 → JSON Schema: references and `nullable`
 function schema(s: any): any {
   if (Array.isArray(s)) return s.map(schema);
   if (!s || typeof s !== 'object') return s;
@@ -25,7 +25,7 @@ describe('el simulador cumple el contrato', () => {
     it(op.operationId, async () => {
       const s = op.responses['200']?.content?.['application/json']?.schema;
       const qq = op.operationId === 'comparePorts' ? new URLSearchParams({ backup: '20261129-120003', a: 'Gi0/1', b: 'Gi0/9' }) : q;
-      const pp = op.operationId === 'agent' ? { ...p, device: '0197a000-0000-7000-8000-000000000007' } : p; // el que ya tiene agente
+      const pp = op.operationId === 'agent' ? { ...p, device: '0197a000-0000-7000-8000-000000000007' } : p; // the one that already has an agent
       const d = JSON.parse(JSON.stringify(await handlers[op.operationId]({ p: pp, q: qq, b: {}, sess: { role: 'admin' } })));
       const v = ajv.compile(schema(s));
       expect(v(d), JSON.stringify(v.errors?.slice(0, 4))).toBe(true);
@@ -49,8 +49,8 @@ describe('el simulador cumple el contrato', () => {
     expect(c.level).toBe([c.byRssi, c.bySnr].filter(Boolean).sort((a: string, b: string) => order.indexOf(a) - order.indexOf(b))[0]);
     expect([wall.now.ip, wall.now.vlan, wall.now.authentication, wall.history]).toEqual([null, null, null, null]);
     const q = new URLSearchParams({ when: new Date().toISOString() }), wall2 = { p: {}, q, b: {}, sess: { role: 'wall' } };
-    for (const l of [sim.handlers.wifiClients(wall2), sim.handlers.unidentified(wall2), sim.handlers.snapshot(wall2).clients]) expect(l.every((c: { ip: unknown }) => c.ip === null)).toBe(true); // la pared no ve IP en las listas
-    expect([tablet.blockable, tp.blockable]).toEqual([true, false]); // 1.19: solo lo del controlador se bloquea
+    for (const l of [sim.handlers.wifiClients(wall2), sim.handlers.unidentified(wall2), sim.handlers.snapshot(wall2).clients]) expect(l.every((c: { ip: unknown }) => c.ip === null)).toBe(true); // the wall sees no IP in the lists
+    expect([tablet.blockable, tp.blockable]).toEqual([true, false]); // 1.19: only the controller's are blocked
     expect(tp).toMatchObject({ connection: 'tplink', now: { ap: 'TP-Link', rssi: null, quality: { level: null } }, tplink: { rssi: null, note: 'El TP-Link no da la señal', texts: { note: { key: 'tplink.no_signal' } } } });
   });
   it('importar aplica de verdad: lo nuevo entra, lo que cambia se pone y lo que quita se retira', async () => {
@@ -84,7 +84,7 @@ describe('el simulador cumple el contrato', () => {
     expect(await failure(() => handlers.import({ p: {}, q, b: { fingerprint: collides.fingerprint, file: a }, sess }))).toEqual([409, 'conflict']);
     a.data.devices.pop();
     expect(await failure(() => handlers.import({ p: {}, q, b: { fingerprint: collides.fingerprint, file: a }, sess }))).toEqual([409, 'change']);
-    // La bandera de programadas va en el simulacro y entra en la huella (contrato 1.15, e30e564).
+    // The scheduled-changes flag goes in the dry run and enters the fingerprint (contract 1.15, e30e564).
     expect(same.withScheduledChanges).toBe(false);
     const withIt = await handlers.simulateImport({ p: {}, q: new URLSearchParams({ scheduledChanges: 'true' }), b: a, sess });
     expect(shape('ImportDryRun')(withIt)).toBe(true);

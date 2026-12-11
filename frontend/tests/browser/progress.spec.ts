@@ -1,4 +1,4 @@
-// Progreso de lo que se le manda a un equipo (docs/propuesta-progreso.md, contrato 1.6).
+// Progress of what is sent to a device (docs/propuesta-progreso.md, contract 1.6).
 import type { Page } from '@playwright/test';
 import { login, wait, expect, go, send, test, uid } from './base';
 
@@ -29,17 +29,17 @@ test('de principio a fin: mandando, paso, cómo quedó y cuánto tardó, en las 
   await expect(d).toHaveCount(0);
   for (const p of [page, other]) {
     await expect(box(p, '.in_progress')).toContainText(/Esperando unos segundos · Van \d s de unos 65/);
-    await expect(box(p, '.in_progress')).not.toContainText('La mandó'); // la mandó quien la ve
+    await expect(box(p, '.in_progress')).not.toContainText('La mandó'); // it was sent by whoever is viewing it
   }
   await expect(box(page, '.in_progress').locator('.line')).toBeVisible();
   for (const p of [page, other]) {
     await expect(box(p, '.done')).toContainText(/Reiniciar enlace en Gi0\/9.*reiniciado: arriba · \d s.*Listo: ya puedes mandar otra\./, { timeout: 9000 });
-    await expect(p.locator('.notices .warning')).toHaveCount(0); // lo dice la franja, no un aviso aparte
+    await expect(p.locator('.notices .warning')).toHaveCount(0); // the strip says it, not a separate notice
   }
   await wait(page, 'Reiniciar enlace', true);
   await expect(box(page)).toHaveCount(0, { timeout: 9000 });
   const oyo: string[] = await page.evaluate(() => (window as any).oyo);
-  expect(oyo.length).toBeLessThanOrEqual(8); // mandando, principio, cuatro pasos y final
+  expect(oyo.length).toBeLessThanOrEqual(8); // sending, start, four steps and end
   expect(oyo.filter((t) => /Van \d/.test(t))).toEqual([]);
   expect(oyo.at(-1)).toContain('Listo: ya puedes mandar otra.');
 });
@@ -66,7 +66,7 @@ test('falló: se queda hasta cerrarla, dice por qué y deja mandar otra; un paso
   await expect(box(page, '.failed')).toContainText(/Falló: el enlace no subió · 2\d s.*Ya puedes mandar otra\./);
   await page.waitForTimeout(8000);
   await expect(box(page, '.failed')).toBeVisible();
-  await home.sim({ event: 'action', data: action() }); // repetido al reanudar: ya acabó
+  await home.sim({ event: 'action', data: action() }); // repeated on resume: already finished
   await box(page, '.failed').getByRole('button', { name: 'Quitar' }).click();
   await expect(box(page)).toHaveCount(0);
 });
@@ -90,7 +90,7 @@ test('tareas: no bloquean el switch; si el resumen ya no las trae, no se supo c�
   await home.sim({ event: 'task', data: task() });
   await expect(box(page)).toContainText(/Respaldo: Switch 3560-CX.*Leyendo · Van \d s de unos 30.*Automática/);
   await wait(page, 'Reiniciar enlace', true);
-  await home.sim({ summary: true }); // recién empezada: ese resumen pudo armarse antes
+  await home.sim({ summary: true }); // just started: that summary may have been built earlier
   await page.waitForTimeout(600);
   await expect(box(page, '.in_progress')).toBeVisible();
   await page.waitForTimeout(5000);
@@ -137,7 +137,7 @@ test('más de 300 s: dice que no se supo, y si llega su final verdadero, manda',
   await expect(box(page, '.failed')).toContainText('No se supo cómo terminó');
   await home.sim({ summary: { tasks: [task({ start: new Date(Date.now() - 310e3).toISOString() })] } });
   await page.waitForTimeout(1500);
-  await expect(box(page, '.failed')).toContainText('No se supo cómo terminó'); // no va y viene
+  await expect(box(page, '.failed')).toContainText('No se supo cómo terminó'); // does not flip back and forth
   await home.sim({ event: 'task', data: task({ phase: 'done', detail: 'guardado 20261129-180012', start: new Date(Date.now() - 310e3).toISOString(), end: new Date().toISOString() }) });
   await expect(box(page, '.done')).toContainText('guardado 20261129-180012');
   await expect(box(page)).toHaveCount(1);
@@ -161,7 +161,7 @@ test('lo ajeno no borra mi «Mandando…»; Esc con el envío en vuelo no libera
   await expect(d).toHaveCount(0);
   await wait(page, 'Reiniciar enlace', false);
   await expect(page.getByText('Espera a que termine: Reiniciar enlace en Gi0/9.')).toBeVisible();
-  await expect(page.locator('.notices .warning')).toContainText('Ese PIN no es', { timeout: 6000 }); // el diálogo ya no está: se dice aparte
+  await expect(page.locator('.notices .warning')).toContainText('Ese PIN no es', { timeout: 6000 }); // the dialog is gone: it is said separately
   await wait(page, 'Reiniciar enlace', true);
 });
 
@@ -212,7 +212,7 @@ test('respaldo y luz: principio y final en la franja; una falla se dice una vez'
   await page.getByRole('button', { name: 'Tomar respaldo' }).first().click();
   for (const p of [page, other]) await expect(box(p, '.in_progress')).toContainText(/Respaldo: .*Leyendo/);
   for (const p of [page, other]) await expect(box(p, '.done')).toContainText('guardado 20261129-180000', { timeout: 6000 });
-  await expect(other.locator('tbody tr')).toHaveCount(before + 1); // y la lista de la otra pantalla se puso al día
+  await expect(other.locator('tbody tr')).toHaveCount(before + 1); // and the other screen's list caught up
   await go(page, home, '/devices/connectors');
   await home.sim({ taskLasts: 200, badTask: 'la impresora no aceptó el cambio de luz' });
   await page.getByRole('button', { name: /la luz/ }).click();

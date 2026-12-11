@@ -1,4 +1,4 @@
-// Una pieza suelta de la interfaz, sin la app alrededor: para lo que todavía no tiene vista.
+// A standalone piece of the interface, without the app around it: for what has no view yet.
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { build } from 'vite';
 

@@ -1,4 +1,4 @@
-// Producto 0.1: asistente de primer arranque, «En tu red», informe del proveedor y salud del host.
+// Product 0.1: first-start wizard, «En tu red», provider report and host health.
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, type Home } from './base';
 

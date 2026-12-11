@@ -1,9 +1,9 @@
-// La coreografía: piezas que llegan en cascada, trazos, cifras, indicador y telón. Y sus límites: legible pronto, quieta después.
+// The choreography: pieces arriving in cascade, strokes, figures, indicator and curtain. And its limits: readable soon, still afterwards.
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, uid } from './base';
 
 const section = (page: Page, n: string) => page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: n });
-// Anota cada animación que nace: quién, cuándo termina y qué mueve.
+// Records each animation that starts: who, when it ends and what it moves.
 const records = () => {
   const w = window as any, a = Element.prototype.animate;
   w.__anim = [];
@@ -31,7 +31,7 @@ for (const [width, height] of [[390, 844], [834, 1194], [1194, 834], [1920, 1080
       const l = (await views(page)).filter((x) => x.opaque && x.tag !== 'I');
       expect(l.length, s).toBeGreaterThan(2);
       expect(new Set(l.map((x) => x.delay)).size, s).toBeGreaterThan(2);
-      expect(l.length, s).toBeLessThanOrEqual(30); // Base: pocas capas
+      expect(l.length, s).toBeLessThanOrEqual(30); // Base: few layers
       expect(Math.max(...l.map((x) => x.end)), s).toBeLessThanOrEqual(700);
     }
     await page.waitForTimeout(800);
@@ -78,9 +78,9 @@ test('se puede tocar desde el primer momento, en Base y en Plus', async ({ page,
     await login(page, home, 'admin', { level });
     await go(page, home, '/');
     await page.evaluate(() => { const l = [...document.querySelectorAll('nav[aria-label=Secciones] a')].find((a) => a.textContent!.includes('Equipos')) as HTMLElement; l.click(); });
-    // con el ratón de verdad y sin la espera de Playwright, que aguarda a que todo se asiente
+    // with the real mouse and without Playwright's wait, which waits for everything to settle
     const b = await (await page.waitForFunction(() => { const x = [...document.querySelectorAll('button')].find((y) => y.textContent!.trim() === 'Retirados')?.getBoundingClientRect(); return x?.width ? { x: x.left + x.width / 2, y: x.top + x.height / 2, live: document.getAnimations().length } : null; }, null, { polling: 5 })).jsonValue();
-    expect(b!.live, level).toBeGreaterThan(3); // a media coreografía
+    expect(b!.live, level).toBeGreaterThan(3); // mid-choreography
     await page.mouse.click(b!.x, b!.y);
     await expect(page.getByRole('button', { name: 'Retirados' })).toHaveAttribute('aria-pressed', 'true');
   }
@@ -196,7 +196,7 @@ test('trazos y cifras van hacia su lectura, nunca al revés', async ({ page, hom
   await page.evaluate(() => { const w = window as any, y = (e: Element | null, i: number) => (e ? Number(getComputedStyle(e).transform.split(',')[i]?.replace(')', '') ?? 0) : null); w.__m = []; const t0 = performance.now(), f = () => { const tr = document.querySelector('.traces'), d = [...document.querySelectorAll('main .strip')].find((x) => !(x as HTMLElement).style.transform.includes('(0%)')) ?? null; if (tr && d) w.__m.push([y(tr, 4), y(d, 5)]); if (performance.now() - t0 < 1500) requestAnimationFrame(f); }; f(); ([...document.querySelectorAll('nav[aria-label=Vistas] a')].find((a) => a.textContent === 'Métricas') as HTMLElement).click(); });
   await page.waitForTimeout(1800);
   const m = await page.evaluate(() => (window as any).__m as [number, number][]), end = m.at(-1)!;
-  const anim = m.findIndex(([t]) => t < -50); // ya empezó: el trazo sale de la izquierda
+  const anim = m.findIndex(([t]) => t < -50); // already started: the stroke comes from the left
   expect(anim).toBeGreaterThanOrEqual(0);
   for (const c of [0, 1] as const) { const d = m.slice(anim).map((x) => Math.abs(x[c] - end[c])); for (let i = 1; i < d.length; i++) expect(d[i]!, `columna ${c}, cuadro ${i}`).toBeLessThanOrEqual(d[i - 1]! + 0.5); expect(d[0]!).toBeGreaterThan(5); }
 });

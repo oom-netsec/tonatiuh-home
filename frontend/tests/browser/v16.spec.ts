@@ -1,4 +1,4 @@
-// Contrato 1.16 (de la auditoría): lo no comprobado y lo no medido se dicen. Cada prueba falló antes de su cambio.
+// Contract 1.16 (from the audit): what is not checked and what is not measured are said. Each test failed before its change.
 import { login, expect, go, test, uid } from './base';
 
 test('línea de tiempo: lo que solo dice el syslog sale «según syslog, sin comprobar»', async ({ page, home }) => {
@@ -74,11 +74,11 @@ test('editar una cámara con contraseña: cambiar la IP avisa que sin PIN pasa a
   expect((await asks).headers()['x-pin']).toBe('1234');
   await expect(d).toHaveCount(0);
   expect(await secret()).toBe('set');
-  await expect(page.getByText('192.0.2.88').first()).toBeVisible(); // la página ya tiene la revisión nueva
+  await expect(page.getByText('192.0.2.88').first()).toBeVisible(); // the page already has the new revision
 
   await page.getByRole('button', { name: 'Editar' }).click();
   await d.getByLabel('IP esperada').first().fill('192.0.2.89');
-  await expect(d.getByText(/contraseña del video pasa a «falta»/)).toBeVisible(); // se avisa antes de guardar sin PIN
+  await expect(d.getByText(/contraseña del video pasa a «falta»/)).toBeVisible(); // it warns before saving without a PIN
   const noPin = page.waitForRequest((r) => r.method() === 'PATCH');
   await d.getByRole('button', { name: 'Guardar' }).click();
   expect((await noPin).headers()['x-pin']).toBeUndefined();

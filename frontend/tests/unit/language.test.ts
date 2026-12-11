@@ -1,4 +1,4 @@
-// Guardas de idioma (ADR 0011): nada de texto suelto, catálogos iguales en claves, datos y plurales, y la base basta para lo primero que se ve.
+// Language guards (ADR 0011): no loose text, catalogs equal in keys, data and plurals, and the base is enough for the first thing seen.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { parse } from 'svelte/compiler';
@@ -16,9 +16,9 @@ const PRE = '<script lang="ts">';
 const tree = (f: string, t: string) => parse(f.endsWith('.svelte') ? t : `${PRE}${t}</script>`, { modern: true }) as unknown as { fragment: N; instance?: { content: N }; module?: { content: N } };
 
 const LETTERS = /[A-Za-zÁÉÍÓÚáéíóúñÑ]{2}/;
-/** Siglas, marcas, unidades y ejemplos que se escriben igual en los dos idiomas. */
+/** Acronyms, brands, units and examples written the same in both languages. */
 const SAME = /^(?:[\s\d.,:;·×«»()[\]/%°+−–—>→…?¿!¡$#"'-]|Aa|MAC|IP|DHCP|VLAN|SNR|SSH|PIN|PoE|UPS|CPU|RAM|AP|DVR|Wi-Fi|WiFi|TP-Link|OpenWrt|MikroTik|RouterOS|UniFi|Omada|OPNsense|FRITZ|Box|TR-064|Netgear|Tonatiuh|Syslog|MSE|WebRTC|dBm|Mb\/s|Gb\/s|kb\/s|kWh|Wh|MHz|GHz|GB|MB|kB|fps|min|ms|cm|kW|W|°C|MXN|NFD|Ctrl|ID|x|y|h|d|s|m|A|B|E)+$/;
-/** Lo que un literal de código puede ser sin ser texto para personas. */
+/** What a code literal can be without being text for people. */
 const human = (s: string) => {
   if (!LETTERS.test(s) || SAME.test(s.trim())) return false;
   if (/^(https?:|[#/.]|M-?[\d.]|data:|@|--|var\(|translate|rotate|scale|rgb|cubic|:root|application\/|image\/|text\/|\$)/.test(s)) return false;
@@ -44,7 +44,7 @@ function loose(f: string, t: string): string[] {
     if (n.type === 'CallExpression') { const c = n.callee as N, name = String(c.type === 'MemberExpression' ? (c.property as N).name : c.name); js(c, n); for (const x of n.arguments as N[]) if (!(NOARG.has(name) && (x.type === 'Literal' || x.type === 'TemplateLiteral'))) js(x, n); return; }
     for (const k in n) if (!['loc', 'metadata', 'typeAnnotation', 'typeArguments', 'typeParameters', 'returnType'].includes(k)) js(n[k], n);
   };
-  /** Lo que una expresión del marcado puede llegar a pintar: ahí ni una palabra suelta en minúsculas. */
+  /** What a markup expression may end up painting: not a single loose lowercase word there. */
   const exits = (n: unknown): void => {
     if (!isN(n)) return;
     if (n.type === 'Literal' && typeof n.value === 'string' && LETTERS.test(n.value) && !SAME.test(n.value.trim()) && !human(n.value)) r.push(n.value);
@@ -67,7 +67,7 @@ function loose(f: string, t: string): string[] {
   return r;
 }
 
-/** `di` al cargar un módulo quedaría pegado al primer idioma. */
+/** `tr` at module load would stay stuck to the first language. */
 function onLoad(f: string, t: string): string[] {
   const r: string[] = [], a = tree(f, t);
   const sees = (n: unknown): void => {

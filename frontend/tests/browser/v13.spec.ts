@@ -1,6 +1,6 @@
-// Contrato 1.3: lo que no se sabe se dice «sin dato»; nunca 0 ni −100.
+// Contract 1.3: what is not known is said as «sin dato»; never 0 or −100.
 import { login, expect, go, test, uid } from './base';
-const MAC = '00:00:5e:00:53:5a'; // conectado, sin medir todavía
+const MAC = '00:00:5e:00:53:5a'; // connected, not measured yet
 const INVENTED = /-100|−100|\bnull\b|undefined|NaN|0 Mb\/s|SNR 0|canal 0|— Mb|— dBm/;
 
 test('un cliente sin medir: tabla, detalle, sin identificar y Tiempo dicen «sin dato»', async ({ page, home }) => {
@@ -46,7 +46,7 @@ test('nadie medido en la casa: no hay promedio', async ({ page, home }) => {
 
 test('expediente sin historia: 200 con nulos, en calma y sin 1970', async ({ page, home }) => {
   await login(page, home);
-  await go(page, home, `/devices/${uid(27)}`); // «Cámara anterior»: nunca se ha visto
+  await go(page, home, `/devices/${uid(27)}`); // «Cámara anterior»: never seen
   await expect(page.getByText('Sin historial todavía.')).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/1970|Primera vez/);
 });
@@ -55,7 +55,7 @@ test('imprimir Proveedor: papel blanco, letra negra, barras con su color, tabla 
   await login(page, home);
   await go(page, home, '/operations/provider');
   await page.locator('.days i').first().waitFor({ state: 'attached' });
-  await page.setViewportSize({ width: 688, height: 980 }); // A4 con sus márgenes
+  await page.setViewportSize({ width: 688, height: 980 }); // A4 with its margins
   await page.emulateMedia({ media: 'print' });
   const how = (s: string, p: string) => page.locator(s).first().evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), p);
   expect(await how('body', 'background-color')).toBe('rgb(255, 255, 255)');

@@ -1,4 +1,4 @@
-// Contrato 1.21: Salud dice cuando un conector pasa de la mitad de su tope de lectura, con el texto del núcleo, en su idioma.
+// Contract 1.21: Health says when a connector goes over half of its reading limit, with the core's text, in its language.
 import { login, expect, go, test } from './base';
 
 for (const [language, what, review] of [

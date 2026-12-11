@@ -1,4 +1,4 @@
-// curso: lo que se mandó a un equipo, de «en curso» a su final, en todas las pantallas. No tenía prueba de unidad (auditoría).
+// progress: what was sent to a device, from «en curso» to its end, on every screen. It had no unit test (audit).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { progress } from '../../src/lib/state/progress.svelte';
 
@@ -39,12 +39,12 @@ describe('progress', () => {
 
   it('una tarea que pasa del tope sin final queda perdida («sin final»), sin bloquear a nadie', () => {
     progress.arrives(task('t1'));
-    expect(progress.current).toBe(null); // una tarea no ocupa el switch
+    expect(progress.current).toBe(null); // a task does not occupy the switch
     vi.advanceTimersByTime(302_000);
     const f = progress.rows.find((x) => x.id === 't1')!;
     expect(f.loss).toBe(true);
     expect(f.thing).toMatchObject({ phase: 'failed' });
-    progress.arrives(task('t1', { phase: 'done', end: new Date(T0 + 303_000).toISOString() })); // si su final llega, manda
+    progress.arrives(task('t1', { phase: 'done', end: new Date(T0 + 303_000).toISOString() })); // if its end arrives, it wins
     vi.advanceTimersByTime(2000);
     expect(progress.rows.find((x) => x.id === 't1')?.thing).toMatchObject({ phase: 'done' });
   });

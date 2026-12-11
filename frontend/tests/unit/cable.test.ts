@@ -1,4 +1,4 @@
-// Auditoría F2: la palomita de cada par sale del estado del contrato, no del texto traducido.
+// Audit F2: each pair's check mark comes from the contract's state, not from the translated text.
 import { describe, expect, it } from 'vitest';
 import { cableLines } from '../../src/lib/network/cable';
 

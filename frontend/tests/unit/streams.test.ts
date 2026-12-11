@@ -1,4 +1,4 @@
-// Flujos de video: ONVIF y RTSP se reconocen y nunca se vuelven Dahua.
+// Video streams: ONVIF and RTSP are recognized and never become Dahua.
 import { describe, expect, it } from 'vitest';
 import { buildStreams, videoOf } from '../../src/lib/devices/streams';
 

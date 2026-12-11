@@ -4,17 +4,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import YAML from 'yaml';
 import { create } from '../../simulator/server.mjs';
 
-// Lo que el simulador contesta se ata al contrato: si no, se prueba contra sí mismo (auditoría).
+// What the simulator answers is tied to the contract: otherwise it is tested against itself (audit).
 const contract = YAML.parse(readFileSync('../contract/openapi.yaml', 'utf8'));
 const declared = Object.keys(contract.paths['/actions'].post.responses);
-// …y al núcleo: cada código que devuelve el simulador existe como texto en el backend (no inventado aquí).
+// …and to the core: every code the simulator returns exists as text in the backend (not invented here).
 const goDe = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? goDe(`${d}/${x.name}`) : x.name.endsWith('.go') && !x.name.endsWith('_test.go') ? [readFileSync(`${d}/${x.name}`, 'utf8')] : []));
 const core = goDe('../backend/internal').join('\n');
 
 const p = (t: number, v: number | null) => ({ t: new Date(t).toISOString(), v, min: null, max: null });
 const H = 36e5;
 
-// 1.21: el núcleo manda el hueco (un punto sin `v`) en medio y al final; la gráfica no adivina nada.
+// 1.21: the core sends the gap (a point without `v`) in the middle and at the end; the chart guesses nothing.
 describe('huecos de una serie', () => {
   const segments = (l: ReturnType<typeof p>[]) => (strokes(l, 0, 4 * H, 10).line.match(/M/g) ?? []).length;
   it('un hueco del núcleo entre dos lecturas iguales corta la línea', () => { expect(segments([p(0, 4), p(H, 4), p(2 * H, null), p(3 * H, 4), p(4 * H, 4)])).toBe(2); });

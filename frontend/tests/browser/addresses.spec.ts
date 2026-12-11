@@ -1,4 +1,4 @@
-// Direcciones de .1 a .254, con lo libre para fija aparte de lo que reparte el módem (2026-11-30).
+// Addresses from .1 to .254, with the free ones for static apart from what the modem hands out (2026-11-30).
 import { login, expect, go, test } from './base';
 
 test('dos zonas: dónde empieza el módem, los dos totales y un filtro para cada libre', async ({ page, home }) => {

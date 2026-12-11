@@ -10,7 +10,7 @@ import { fraction } from '../../src/lib/home/iso';
 import { address, addressText, ipUtil } from '../../src/lib/format';
 
 const C = build(fromYaml(fileURLToPath(new URL('../../simulator/example-home.yaml', import.meta.url))));
-/** Signo del giro de tres puntos: igual en la casa y en la pantalla si no hay espejo. */
+/** Sign of the turn of three points: the same in the house and on the screen if there is no mirroring. */
 const turn = (a: number[], b: number[], c: number[]) => Math.sign((b[0]! - a[0]!) * (c[1]! - a[1]!) - (b[1]! - a[1]!) * (c[0]! - a[0]!));
 
 describe('orientación', () => {
@@ -22,7 +22,7 @@ describe('orientación', () => {
     expect(turn(...(t.map(([x, y]) => toFloorPlan(x, y)) as unknown as [number[], number[], number[]]))).toBe(home);
     expect(turn(...(t.map(([x, y]) => fraction('pb', x, y, 0)) as unknown as [number[], number[], number[]]))).toBe(home);
     const [cx, cy] = fraction('pb', 400, 1000, 0), [fx, fy] = fraction('pb', 400, 0, 0);
-    expect(cx).toBeLessThan(fx); expect(cy).toBeGreaterThan(fy); // calle abajo a la izquierda
+    expect(cx).toBeLessThan(fx); expect(cy).toBeGreaterThan(fy); // street at the bottom left
   });
   it('nadie más pasa de la casa al plano por su cuenta', () => { for (const f of ['home/FloorPlan', 'home/WifiFloorPlan', 'home/Rings', 'devices/LocationSelector']) expect(readFileSync(new URL(`../../src/lib/${f}.svelte`, import.meta.url), 'utf8'), f).not.toMatch(/(cx|x)=\{[^}]*lugar!?\.[xy]|\$\{y\},\$\{x\}/); });
 });

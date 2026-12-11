@@ -17,7 +17,7 @@ describe('buscar en las dos columnas', () => {
     expect(find(rows, '(', { regex: true, caps: false }).error).toBe('bad');
     expect(find(rows, '[a', { regex: true, caps: false }).error).toBe('bad');
     expect(find(rows, 'a'.repeat(LENGTH + 1), { regex: true, caps: false }).error).toBe('bad');
-    expect(find(rows, 'z*', { regex: true, caps: false })).toMatchObject({ a: 0, b: 0 }); // coincide con nada
+    expect(find(rows, 'z*', { regex: true, caps: false })).toMatchObject({ a: 0, b: 0 }); // matches nothing
     expect(expression('\\-', { regex: true, caps: false })).not.toBe(null);
   });
   it('lo tapado no se busca: ni su marca, ni su huella, ni lo que la abarca; lo demás de la línea, sí', () => {

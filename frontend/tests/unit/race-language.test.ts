@@ -1,4 +1,4 @@
-// Cambiar de idioma mientras algo baja (revisión de 6b5036a, M2).
+// Changing language while something downloads (review of 6b5036a, M2).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Languages } from '../../src/lib/language/language.svelte';
 
@@ -14,7 +14,7 @@ describe('carrera de idiomas', () => {
 
   it('el resto que acaba mientras se cambia también queda en el idioma nuevo', async () => {
     const c = x.change('en'), r = x.fetch('rest');
-    await arrives('es.rest'); // entra en español, a media bajada del inglés
+    await arrives('es.rest'); // Spanish comes in halfway through the English download
     await arrives('en.base');
     if (pending.get('en.base')?.length) await arrives('en.base');
     await arrives('en.rest');

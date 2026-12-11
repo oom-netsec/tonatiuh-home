@@ -1,4 +1,4 @@
-// Dos idiomas por cuenta (ADR 0011).
+// Two languages per account (ADR 0011).
 import type { Page } from '@playwright/test';
 import inBase from '../../src/lib/language/en/base';
 import inRest from '../../src/lib/language/en/rest';
@@ -10,7 +10,7 @@ type Cat = Record<string, Record<string, string | { one: string; other: string }
 const es = { ...isBase, ...isRest } as unknown as Cat, en = { ...inBase, ...inRest } as unknown as Cat;
 const texts = (c: Cat) => Object.values(c).flatMap((d) => Object.values(d)).flatMap((m) => (typeof m === 'string' ? [m] : [m.one, m.other])).map((x) => x.trim());
 const english = new Set(texts(en).map((x) => x.toLowerCase()));
-/** Frases del español que no pueden verse en inglés. */
+/** Spanish phrases that must not show in English. */
 const onlyEs = new Set(texts(es).filter((x) => !x.includes('{') && /[a-záéíóú]{3}/i.test(x) && !english.has(x.toLowerCase())));
 const read = (page: Page) => page.evaluate(() => {
   const r = new Set<string>(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), p = new Map<Element, string>();
@@ -50,11 +50,11 @@ test('Ajustes: cambia sin recargar, con `lang`, foco, aviso y título; se recuer
   await expect(page.getByRole('status').getByText('Now in English.')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'English' })).toBeFocused();
   await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
-  expect(low.length).toBeGreaterThan(0); // el otro idioma se baja al pedirlo
+  expect(low.length).toBeGreaterThan(0); // the other language is downloaded when requested
   await expect(page).toHaveTitle('Settings · Tonatiuh');
   await page.getByRole('link', { name: 'Devices', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Devices');
-  await expect(page.locator('tbody tr', { hasText: 'Cámara Cochera' })).toBeVisible(); // lo del dueño no se traduce
+  await expect(page.locator('tbody tr', { hasText: 'Cámara Cochera' })).toBeVisible(); // the owner's data is not translated
   await expect(page.locator('tbody')).toContainText(/\d+ (min|h|d).* ago|now/);
   expect(await page.evaluate(() => (window as any).noReload)).toBe(true);
   await page.reload();
@@ -75,7 +75,7 @@ test('la cuenta manda sobre el aparato: se usa al entrar y el cambio se guarda e
   await page.getByRole('radio', { name: 'Español' }).click();
   expect((await saves).postDataJSON()).toMatchObject({ language: 'es', theme: 'gold' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Apariencia');
-  await page.evaluate(() => localStorage.setItem('tonatiuh.language', 'en')); // otro aparato
+  await page.evaluate(() => localStorage.setItem('tonatiuh.language', 'en')); // another device
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Apariencia');
 });
@@ -102,7 +102,7 @@ test('textos del servidor: se traducen al llegar, por respuesta, por evento y po
   await expect(page.getByText('Sala came back')).toBeAttached();
   await go(page, home, '/network/neighbors');
   await expect(page.getByText("There's no reading of neighboring networks yet")).toBeVisible();
-  // en español no se toca nada ni se baja el catálogo
+  // in Spanish nothing is touched and the catalog is not downloaded
   const js: string[] = [];
   page.on('response', (r) => { if (r.url().endsWith('.js')) void r.text().then((x) => js.push(x)).catch(() => {}); });
   await page.evaluate(() => fetch('/api/v1/session/preferences', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: 'gold', level: 'base', reduceMotion: false, language: 'es' }) }));

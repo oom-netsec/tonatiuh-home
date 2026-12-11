@@ -1,4 +1,4 @@
-// Bloquear en el Wi-Fi y ficha de equipo.
+// Blocking on the Wi-Fi and the device detail.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { login, expect, go, test, uid } from './base';
@@ -16,11 +16,11 @@ test('bloquear: dice a quién y qué no alcanza, pide leerlo, motivo, nombre y P
   const d = await opens(page, home, TEL);
   await expect(d.getByRole('heading')).toHaveText('Bloquear en el Wi-Fi: Teléfono A');
   await expect(d).toContainText(TEL);
-  await expect(d.locator('.strong')).toContainText('puede volver a entrar con otra'); // MAC privada
+  await expect(d.locator('.strong')).toContainText('puede volver a entrar con otra'); // private MAC
   const b = d.getByRole('button', { name: 'Bloquear', exact: true });
   await expect(b).toBeDisabled();
   await fills(d, /Escribe «Teléfono A»/, 'teléfono b');
-  await expect(b).toBeDisabled(); // no es su nombre
+  await expect(b).toBeDisabled(); // it is not its name
   await d.getByLabel(/Escribe «Teléfono A»/).fill('teléfono a');
   await d.getByLabel('PIN').fill('9999');
   await b.click();
@@ -60,7 +60,7 @@ test('lo que no se puede lo dice: intocable, de la red y sin cupo; por cable avi
   await go(page, home, `/devices/${uid(2)}`);
   await page.getByRole('button', { name: 'Bloquear en el Wi-Fi…' }).click();
   await expect(page.getByRole('dialog')).toContainText('«Switch» es parte de la red');
-  d = await opens(page, home, '00:00:5e:00:53:0c'); // la televisión, por cable
+  d = await opens(page, home, '00:00:5e:00:53:0c'); // the TV, wired
   await expect(d.locator('.strong')).toContainText('Ahora entra por Gi0/6: bloquearlo no lo saca de ahí');
   await home.sim({ block: { remain: 0 } });
   await fills(d, /Escribe «Televisión»/, 'Televisión');
@@ -129,7 +129,7 @@ test('si el controlador tarda, lo dice y se completa solo al llegar la lista', a
   await go(page, home, '/network/wifi');
   await expect(blo(page)).toContainText('Todavía se está leyendo');
   takes = false;
-  // La página recién cargada abre su conexión en vivo al rato: un evento mandado antes no le llega. Se reenvía hasta que llega.
+  // The freshly loaded page opens its live connection after a while: an event sent before does not reach it. It is resent until it arrives.
   let revision = 2;
   await expect(async () => { await home.sim({ event: 'inventory', data: { object: 'blocks', id: '', revision: revision++ } }); await expect(blo(page).locator('.list > li', { hasText: 'Tableta ejemplo' })).toBeVisible({ timeout: 1000 }); }).toPass();
 });
@@ -145,13 +145,13 @@ test('los avisos generales salen siempre, aunque los de la MAC vengan vacíos', 
 
 test('en la lista de clientes: lo puesto a mano se marca y se desbloquea ahí; lo que excluyó el controlador se dice distinto y no se ofrece', async ({ page, home }) => {
   await home.sim({ silence: true });
-  // Recién bloqueados: el controlador todavía los enseña un momento.
+  // Just blocked: the controller still shows them for a moment.
   await page.route('**/api/v1/network/wifi/clients', async (r) => { const l = await (await r.fetch()).json(); await r.fulfill({ json: [...l, ...[[94, 'Tableta ejemplo'], [93, null]].map(([n, name]) => ({ ...l[1], mac: `00:00:5e:00:53:${(n as number).toString(16)}`, device: null, name, ip: `192.0.2.${70 + (n as number)}` }))] }); });
   await login(page, home);
   await go(page, home, '/network/wifi');
   const row = (t: string) => page.locator('tbody tr', { hasText: t });
   await expect(row('192.0.2.163').locator('.chip')).toHaveText('Excluido por el controlador');
-  await expect(row('192.0.2.163').getByRole('button', { name: /bloquear/i })).toHaveCount(0); // la ficha Wi-Fi sí se ofrece
+  await expect(row('192.0.2.163').getByRole('button', { name: /bloquear/i })).toHaveCount(0); // the Wi-Fi detail is offered
   await expect(row('Tableta ejemplo').locator('.chip')).toHaveText('Bloqueado');
   await row('Tableta ejemplo').getByRole('button', { name: /^Desbloquear/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Podrá volver a entrar');
@@ -215,7 +215,7 @@ test('editar la ficha: etiquetas con teclado, enlace peligroso no pasa, y solo s
   await page.getByRole('button', { name: 'Editar' }).click();
   const d = page.getByRole('dialog'), e = d.getByLabel('Agregar etiqueta');
   await e.fill('Sala');
-  await page.keyboard.press('Enter'); // no guarda el formulario
+  await page.keyboard.press('Enter'); // does not submit the form
   await expect(d.getByRole('button', { name: 'Quitar Sala' })).toBeVisible();
   await e.fill('SALA');
   await page.keyboard.press('Enter');
@@ -270,7 +270,7 @@ test('equipos: filtro por todas las etiquetas elegidas, en la dirección; grupos
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([/entrada 1/, /Vigilancia 4/]);
   await go(page, home, '/operations');
   await page.getByRole('link', { name: '2 garantías por vencer' }).click();
-  await expect(page.getByText('2 equipos')).toBeVisible(); // 24 días y hoy; a 61 no
+  await expect(page.getByText('2 equipos')).toBeVisible(); // 24 days and today; at 61 not
   await page.getByLabel('Garantía').selectOption('expired');
   await expect(page.locator('tbody tr')).toHaveText([/Impresora de tinta/]);
   await page.getByLabel('Buscar equipo').fill('zzz');
@@ -308,9 +308,9 @@ test('cámara ONVIF: se ve como tal al editar y su flujo no se toca si no se cam
   await go(page, home, `/devices/${uid(15)}`);
   await page.getByRole('button', { name: 'Editar' }).click();
   const d = page.getByRole('dialog');
-  await expect(d.locator('select:has(option[value="tapo"]) option:checked')).toHaveText('Cámara ONVIF'); // el select del video (el de «Tipo» también dice «Cámara»)
+  await expect(d.locator('select:has(option[value="tapo"]) option:checked')).toHaveText('Cámara ONVIF'); // the video select (the «Tipo» one also says «Cámara»)
   const video = d.locator('select:has(option[value="tapo"])');
-  await video.selectOption('tapo'); // se equivoca y regresa sin cancelar
+  await video.selectOption('tapo'); // picks wrong and goes back without cancelling
   await video.selectOption('onvif');
   await expect(video.locator('option:checked')).toHaveText('Cámara ONVIF');
   await d.getByLabel('Notas').fill('Junto al portón');

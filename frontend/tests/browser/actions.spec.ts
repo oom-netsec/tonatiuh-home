@@ -1,4 +1,4 @@
-// La acción que corre se ve en todas las pantallas y no deja pedir otra; contrato 1.4 (2026-11-30).
+// The running action shows on every screen and does not allow requesting another; contract 1.4 (2026-11-30).
 import type { Page } from '@playwright/test';
 import { login, wait, expect, go, send, test, uid } from './base';
 
@@ -46,8 +46,8 @@ test('409 con detalle: quien llegó a media acción se entera de cuál es; sin d
   detail = { id, action: 'bounce', port: 'Gi0/3', start: new Date(Date.now() - 45e3).toISOString(), remainingS: 20 };
   await d.getByRole('button', { name: 'Reiniciar PoE' }).click();
   await expect(d.getByRole('status')).toContainText('Espera a que termine: Reiniciar enlace en Gi0/3.');
-  await expect(page.locator('.progress')).toContainText(/Van 4[5-9] s de unos 65/); // lo que falta lo dijo el servidor
-  phase = 'done'; // el evento del final se perdió: se pregunta
+  await expect(page.locator('.progress')).toContainText(/Van 4[5-9] s de unos 65/); // the server said what is left
+  phase = 'done'; // the end event was lost: it asks
   await expect(page.locator('.progress .box.in_progress')).toHaveCount(0, { timeout: 10_000 });
 });
 

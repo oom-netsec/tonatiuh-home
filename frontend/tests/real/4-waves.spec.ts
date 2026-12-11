@@ -1,4 +1,4 @@
-// Olas 3, 4a y 5 con los servicios de verdad.
+// Waves 3, 4a and 5 with the real services.
 import { expect, go, test } from './base';
 
 test('paneles: se crea, se acomoda, se guarda y vuelve igual; otra pantalla lo ve cambiar; cada quien los suyos; el de la pared', async ({ page, home, browser, spy }) => {
@@ -20,12 +20,12 @@ test('paneles: se crea, se acomoda, se guarda y vuelve igual; otra pantalla lo v
   for (const n of ['Internet', 'Por atender', 'Impresión 3D']) await expect(piece(page, n)).toBeVisible();
   const { panels } = await home.request('viewer', 'GET', '/panels'), own = panels[0];
   expect((await home.request('admin', 'GET', '/panels')).panels).toEqual([]);
-  // Guardado desde otra pantalla: llega solo.
+  // Saved from another screen: it arrives on its own.
   await home.request('viewer', 'PUT', `/panels/${own.id}`, { revision: own.revision, name: 'Noche', pieces: own.pieces.slice(0, 1), scene: null });
   await expect(piece(page, 'Por atender')).toHaveCount(0, { timeout: 10_000 });
   await expect(piece(page, 'Internet')).toBeVisible();
   expect(spy.complaints).toEqual([]);
-  // La pared: solo el que le pone un admin, y si se le quita, la de siempre.
+  // The wall: only the one an admin sets, and if it is removed, the usual one.
   const mine = await home.request('admin', 'POST', '/panels', { name: 'Pasillo', pieces: [{ id: 'a', type: 'presence', width: 2, height: 1, title: 'Quién está' }], scene: null });
   const key = (await home.request('viewer', 'GET', '/settings/walls').catch(() => home.request('admin', 'GET', '/settings/walls')))[0];
   const c = await browser.newContext();
@@ -55,7 +55,7 @@ test('programados: se programa con PIN, corre a su hora una vez y se ve; lo prot
   expect(l.find((x) => x.port === port).schedulable).toContain('bounce');
   await go(page, home, `/network/scheduled-changes?port=${encodeURIComponent(port)}`);
   const f = page.getByRole('form', { name: 'Programar' }), d = page.getByRole('dialog');
-  // Lo intocable no se ofrece, con su motivo.
+  // What is untouchable is not offered, with its reason.
   await f.getByLabel('Puerto').selectOption('Gi0/7');
   await expect(f.getByLabel('Qué hace')).toBeDisabled();
   await expect(f).toContainText('protegido');
@@ -82,7 +82,7 @@ test('programados: se programa con PIN, corre a su hora una vez y se ve; lo prot
   console.log('  corrida:', (await li.innerText()).replace(/\s+/g, ' '));
   const s = (await home.request('admin', 'GET', '/scheduledChanges')).data.find((x: any) => x.port === port);
   expect([s.active, s.last.result]).toEqual([false, 'done']);
-  // Semanal, y se cancela sin PIN.
+  // Weekly, and it is cancelled without a PIN.
   const poe = l.find((x) => x.schedulable.includes('poe_restart')).port as string;
   await go(page, home, `/network/scheduled-changes?port=${encodeURIComponent(poe)}`);
   await f.getByLabel('Qué hace').selectOption('poe_restart');
@@ -100,7 +100,7 @@ test('programados: se programa con PIN, corre a su hora una vez y se ve; lo prot
 
 test('reporte y tendencias: una casa recién instalada lo dice, sin inventar', async ({ page, home, spy }) => {
   await home.session(page.context(), 'viewer');
-  // El mes aparece con su primera hora completa: aquí no la hay, y con datos solo se prueba en el simulador.
+  // The month appears with its first complete hour: there is none here, and with data it is only tested in the simulator.
   const months = await home.request('viewer', 'GET', '/operations/reports');
   await go(page, home, '/operations/report');
   await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
@@ -124,7 +124,7 @@ test('bloquear en el Wi-Fi, sin configurar: lo dice, no ofrece nada y no abre na
   await expect(b).toContainText('no está configurado en el ejecutor');
   await expect(b).toContainText('la lista de intocables');
   await expect(page.getByRole('button', { name: /^(Bloquear|Desbloquear)/ })).toHaveCount(0);
-  // uno que no se lee solo (el switch sí se lee: su ficha dice «Todavía no se ha podido leer» o su versión)
+  // one that is not read on its own (the switch is: its detail says «Todavía no se ha podido leer» or its version)
   const eq = (await home.request('admin', 'GET', '/devices')).data.find((e: any) => !['switch', 'controller', 'ap', 'server', 'printer'].includes(e.type));
   await go(page, home, `/devices/${eq.id}`);
   await expect(page.getByRole('heading', { name: 'Ficha', exact: true })).toBeVisible();

@@ -1,4 +1,4 @@
-// Recorrido de la app instalada (2026-11-30): orientación, planos completos, portada, computadora apagada e IP fija. Geometría de la casa de ejemplo (simulador/casa-ejemplo.yaml).
+// Tour of the installed app (2026-11-30): orientation, full floor plans, cover, computer off and static IP. Geometry of the example house (simulator/example-home.yaml).
 import type { Locator, Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { layout } from '../../simulator/home.mjs';
@@ -7,7 +7,7 @@ import { login, expect, go, test, uid } from './base';
 type Home = { lot: [number, number]; floors: { id: string; title: string; rooms: { name: string; polygon: [number, number][] }[] }[] };
 const HOME = layout(fileURLToPath(new URL('../../simulator/example-home.yaml', import.meta.url))) as Home;
 const [, BACKGROUND] = HOME.lot;
-/** La del dueño: calle a la izquierda, fondo a la derecha, muro exterior arriba (plano_svg.transformacion, girar=True). */
+/** The owner's: street on the left, back on the right, outer wall at the top (plano_svg.transformacion, girar=True). */
 const T = (x: number, y: number) => [BACKGROUND - y, x] as const;
 const LOCATION = async (page: Page, n: number) => page.evaluate(async (id) => (await (await fetch(`/api/v1/devices/${id}`)).json()).location as { x: number; y: number; floor: string }, uid(n));
 const center = async (l: Locator) => { const b = (await l.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
@@ -24,7 +24,7 @@ test('Wi-Fi: equipos y halos con la calle a la izquierda y el muro exterior arri
   const ap = await LOCATION(page, 3), h = svg.locator('.halo').first();
   const halos = await svg.locator('.halo').evaluateAll((x) => x.map((e) => [Number(e.getAttribute('cx')), Number(e.getAttribute('cy'))]));
   expect(halos).toContainEqual([...T(ap.x, ap.y)]);
-  expect(await h.getAttribute('r')).toBe('210'); // misma escala en los dos sentidos
+  expect(await h.getAttribute('r')).toBe('210'); // same scale both ways
   const [gx] = await center(svg.getByText('Sala', { exact: true })), [ex] = await center(svg.getByText('Comedor', { exact: true }));
   expect(gx).toBeLessThan(ex);
   const [, sy] = await center(svg.getByText('Sala', { exact: true })), [, cy] = await center(svg.getByText('Cocina', { exact: true }));
@@ -47,17 +47,17 @@ test('lugar: tocar el plano pone el punto tocado (ida y vuelta) y el cono mira a
   await login(page, home);
   await go(page, home, `/devices/${uid(16)}`);
   const svg = page.locator('.floorPlan svg[role=img]');
-  await expect(svg.locator('.cone')).toHaveAttribute('transform', /rotate\(225\)/); // 135° en la casa: hacia la calle y el muro exterior
+  await expect(svg.locator('.cone')).toHaveAttribute('transform', /rotate\(225\)/); // 135° in the house: toward the street and the outer wall
   const [cx, cy] = await center(svg.locator('.here')), k = (await svg.boundingBox())!.width;
   const [ox, oy] = await center(svg.locator('.cone'));
   expect(ox).toBeLessThan(cx); expect(oy).toBeLessThan(cy); expect(k).toBeGreaterThan(300);
   await page.getByRole('button', { name: 'Mover' }).click();
-  // Se toca donde debe estar (100, 900): cerca de la calle y del muro exterior.
+  // Tap where it should be (100, 900): near the street and the outer wall.
   const p = await svg.evaluate((s, [x, y]) => { const q = new DOMPoint(x, y).matrixTransform((s as SVGSVGElement).getScreenCTM()!); return [q.x, q.y]; }, T(100, 900));
   await page.mouse.click(p[0]!, p[1]!);
   near(Number(await page.getByLabel('A lo ancho (cm)').inputValue()), 100, 5);
   near(Number(await page.getByLabel('A lo largo (cm)').inputValue()), 900, 5);
-  // Y la marca queda en ese mismo punto del dibujo (medido en el dibujo: la página se acomoda al abrir los campos).
+  // And the mark stays at that same point of the drawing (measured in the drawing: the page rearranges when the fields open).
   const [mx, my] = (await svg.locator('.here').getAttribute('d'))!.match(/^M([\d.]+) ([\d.-]+)/)!.slice(1).map(Number);
   near(mx!, T(100, 900)[0], 5); near(my! + 20, 100, 5);
 });
@@ -82,7 +82,7 @@ for (const theme of ['gold', 'ivory']) test(`los tres pisos completos como la re
   }
   await expect(page.locator('.box svg path.pergola-v')).toHaveCount(1);
   await expect(page.getByText('Escalera llega')).toBeVisible();
-  // Terraza del lado de la calle, recámara al fondo
+  // Terrace on the street side, bedroom at the back
   const [tx] = await center(page.locator('.box svg text', { hasText: /^Terraza$/ })), [qx] = await center(page.locator('.box svg text', { hasText: /^Recámara 1$/ }));
   expect(tx).toBeLessThan(qx);
 });
@@ -93,7 +93,7 @@ test('Primer piso: donde dos cuartos se traslapan (410 a 420) se ve uno solo', a
   await page.getByRole('button', { name: 'Primer piso' }).click();
   const up = await page.locator('.box svg').evaluate((s, ps) => ps.map(([x, y]) => [...s.querySelectorAll<SVGPolygonElement>('polygon.room')].filter((p) => p.isPointInFill(new DOMPoint(x, y))).at(-1)?.dataset.room), [T(100, 415), T(100, 430), T(100, 405)]);
   expect(up).toEqual(['Recámara 2', 'Recámara 2', 'Recámara 1']);
-  expect(await page.locator('.box svg line.wallSegment').count()).toBe(0); // los muros son el filo de cada cuarto, no otra capa encima
+  expect(await page.locator('.box svg line.wallSegment').count()).toBe(0); // the walls are the edge of each room, not another layer on top
 });
 
 test('los nombres de los cuartos no quedan bajo un equipo', async ({ page, home }) => {
@@ -126,7 +126,7 @@ for (const [an, al] of [[390, 844], [834, 1194], [1600, 900]] as const) test(`cu
       expect(r.px, `${path} ${floor.id}`).toBeGreaterThanOrEqual(10.5);
       expect(r.line).toBeGreaterThanOrEqual(2);
       expect(r.collides, `${path} ${floor.id}`).toEqual([]);
-      // las cifras de un punto de acceso no tapan la marca de otro equipo
+      // an access point's figures do not cover another device's mark
       const covers = await svg.evaluate((s) => [...s.querySelectorAll('.figure rect')].flatMap((q) => { const c = q.getBoundingClientRect(); return [...s.querySelectorAll('.eq circle')].map((e) => e.getBoundingClientRect()).filter((b) => c.left < b.right - 2 && c.right > b.left + 2 && c.top < b.bottom - 2 && c.bottom > b.top + 2).map(() => q.parentElement!.getAttribute('aria-label')); }));
       expect(covers, `${path} ${floor.id}`).toEqual([]);
     }
@@ -134,7 +134,7 @@ for (const [an, al] of [[390, 844], [834, 1194], [1600, 900]] as const) test(`cu
 });
 
 const LENGTH = 'Se cayó solo Uplink-modem (Gi0/8) 3 veces';
-/** Un mal día: varios caídos juntos y un incidente de título largo. */
+/** A bad day: several down together and an incident with a long title. */
 async function badDay(page: Page) {
   const down: Record<string, [string, string, number, number]> = { [uid(17)]: ['DVR', 'p1', 60, 560], [uid(12)]: ['Tapo Patio', 'p1', 90, 575], [uid(21)]: ['Router del cuarto', 'pb', 190, 265], [uid(13)]: ['Tapo Sala', 'pb', 200, 290], [uid(19)]: ['Telefono-1 de la recámara', 'p1', 70, 580] };
   await page.route('**/api/v1/devices?*', async (r) => { const x = await (await r.fetch()).json(); for (const e of x.data) { const c = down[e.id]; if (c) { e.name = c[0]; e.location = { ...e.location, floor: c[1], x: c[2], y: c[3] }; e.state = 'down'; } } await r.fulfill({ json: x }); });
@@ -152,9 +152,9 @@ for (const [an, al] of [[1180, 820], [1194, 834], [1280, 720], [1366, 900], [144
   const away = await page.locator('.cover .side').evaluate((l) => [...l.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5).map((e) => e.textContent));
   expect(away).toEqual([]);
   const line = page.locator('.side a.line');
-  const hour = (await line.locator('.dim').boundingBox())!; // la hora del incidente, completa
+  const hour = (await line.locator('.dim').boundingBox())!; // the incident's time, in full
   expect(hour.x + hour.width).toBeLessThanOrEqual(an);
-  expect(await line.locator('.grows').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1); // se lee completo
+  expect(await line.locator('.grows').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1); // it reads in full
   const boxes = await page.locator('.device.caption .label').evaluateAll((x) => x.map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent, x0: b.left, x1: b.right, y0: b.top, y1: b.bottom }; }));
   expect(boxes.length).toBeGreaterThanOrEqual(5);
   const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0).map((b) => `${a.t} / ${b.t}`));
@@ -235,7 +235,7 @@ test('la isométrica y la 3D no están en espejo: calle abajo a la izquierda, mu
     await page.waitForTimeout(2500);
     const en = async (n: string) => center(page.getByRole('button', { name: new RegExp(`^${n},`) }));
     const [cx, cy] = await en('Cámara Cochera'), [ex, ey] = await en('Impresora de tinta'), [sx, sy] = await en('Sensor de cisterna');
-    expect(cx).toBeLessThan(ex); expect(cy).toBeGreaterThan(ey); // la calle, abajo y a la izquierda del fondo
-    expect(sx).toBeLessThan(cx); expect(sy).toBeLessThan(cy); // x = 60 (muro exterior) a la izquierda de x = 750 (vecino)
+    expect(cx).toBeLessThan(ex); expect(cy).toBeGreaterThan(ey); // the street, below and to the left of the back
+    expect(sx).toBeLessThan(cx); expect(sy).toBeLessThan(cy); // x = 60 (outer wall) to the left of x = 750 (neighbor)
   }
 });

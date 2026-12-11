@@ -1,4 +1,4 @@
-// Cada vista en cada tamaño: nada se desborda, nada se corta en los mandos, y accesible según axe (WCAG AA).
+// Every view at every size: nothing overflows, nothing is cut in the controls, and accessible per axe (WCAG AA).
 import AxeBuilder from '@axe-core/playwright';
 import { login, expect, go, send, ROUTES, test } from './base';
 
@@ -21,7 +21,7 @@ for (const [n, width, height] of SIZES) {
           if (!b.width || slides(e) || e.closest('.viewer-only, .site, .skip')) continue;
           if (b.right > an + 1 || b.left < -1) q.push(`${path}: ${e.tagName} «${(e.textContent ?? '').trim().slice(0, 30)}» de ${Math.round(b.left)} a ${Math.round(b.right)}`);
         }
-        // botones que se enciman entre sí
+        // buttons overlapping each other
         const bs = [...document.querySelectorAll('main button, main a.button, header button, header a')].filter((e) => !e.closest('.site, .svelte-flow, .home, .controls, .rail, .map, .viewer-only, .tiles thead') && !e.classList.contains('touches') && !e.classList.contains('skip')).map((e) => ({ e, b: e.getBoundingClientRect() })).filter((x) => x.b.width && getComputedStyle(x.e).visibility !== 'hidden');
         for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
           const [a, c] = [bs[i]!, bs[j]!];

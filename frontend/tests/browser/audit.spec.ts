@@ -1,4 +1,4 @@
-// Auditoría de main ff42a98 (FRONTEND): lo no medido no se presenta como medición. Cada prueba falló antes de su cambio.
+// Audit of main ff42a98 (FRONTEND): what is not measured is not presented as a measurement. Each test failed before its change.
 import { login, expect, go, test, uid } from './base';
 
 test('máquina del tiempo sin Wi-Fi cerca de ese momento: no son «0 clientes» ni «Nadie»', async ({ page, home }) => {
@@ -92,7 +92,7 @@ test('la casa que llega tarde no remonta la app: el PIN a medias y lo escrito se
   await page.route('**/api/v1/home/layout', async (r) => { await wait; await r.continue(); });
   await login(page, home);
   await page.goto(`${home.base}/network/switch`);
-  await page.locator('h1').first().waitFor({ timeout: 10_000 }); // entra sin la casa a los 4 s
+  await page.locator('h1').first().waitFor({ timeout: 10_000 }); // gets in without the house at 4 s
   await page.getByRole('button', { name: /Gi0\/6:/ }).click();
   await page.getByRole('button', { name: 'Configs', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Descripción' }).first().click();
@@ -119,7 +119,7 @@ test('vivo: una conexión que abre y cierra no reintenta cada segundo; el 429 di
   await page.route('**/api/v1/events', (r) => { n++; return r.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }); });
   await go(page, home, '/network');
   await page.waitForTimeout(6000);
-  expect(n).toBeLessThanOrEqual(4); // 1 s, 2 s, 4 s… y no seis o más
+  expect(n).toBeLessThanOrEqual(4); // 1 s, 2 s, 4 s… and not six or more
 
   await page.unroute('**/api/v1/events');
   await page.route('**/api/v1/events', (r) => r.fulfill({ status: 429, json: { code: 'demasiadas', message: 'Hay demasiadas pantallas conectadas' } }));
@@ -328,7 +328,7 @@ test('Proveedor: con todo en cero, «el más alto» no es un 1 inventado', async
 test('vivo: el motivo del 429 llega en el idioma de quien mira', async ({ page, home }) => {
   await home.sim({ silence: true });
   await page.route('**/api/v1/events', (r) => r.fulfill({ status: 429, json: { code: 'pantallas', message: 'Hay demasiadas pantallas abiertas', requestId: '-', texts: { message: { key: 'error.session.screens', data: {} } } } }));
-  await page.addInitScript(() => localStorage.setItem('tonatiuh.language', 'en')); // quien usa inglés ya lo tiene guardado al abrir
+  await page.addInitScript(() => localStorage.setItem('tonatiuh.language', 'en')); // an English user already has it saved on opening
   await login(page, home, 'admin', { language: 'en' });
   await go(page, home, '/network');
   await expect(page.getByText('Too many displays are open')).toBeVisible({ timeout: 10_000 });
@@ -438,7 +438,7 @@ test('la casa que llega tarde tampoco borra lo escrito en un campo que ya no tie
   await page.locator('h1').first().waitFor({ timeout: 10_000 });
   const search = page.getByLabel('Buscar equipo');
   await search.fill('escrito a medias');
-  await page.locator('h1').first().click(); // el campo ya no tiene el foco
+  await page.locator('h1').first().click(); // the field no longer has focus
   loose();
   await page.waitForResponse('**/api/v1/home/layout');
   await page.waitForTimeout(2500);

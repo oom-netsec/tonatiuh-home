@@ -1,4 +1,4 @@
-// Contrato 1.17: la ficha Wi-Fi («Client Details» del 9800) y el TP-Link. Cada prueba falló antes de su cambio.
+// Contract 1.17: the Wi-Fi detail (the 9800's «Client Details») and the TP-Link. Each test failed before its change.
 import AxeBuilder from '@axe-core/playwright';
 import { login, expect, go, test } from './base';
 
@@ -13,11 +13,11 @@ test('Wi-Fi: al tocar un cliente se abre su ficha: estado, calidad con la peor, 
   for (const t of ['RedEjemplo', 'AP Centro', '802.11', 'WPA2-PSK', '192.0.2.']) await expect(f).toContainText(t);
   await expect(f.getByText(/dBm/).first()).toBeVisible();
   await expect(f.locator('dt', { hasText: 'VLAN' }).locator('+ dd')).toHaveText('10');
-  await expect(f.getByRole('status')).toHaveText('Ficha Wi-Fi de iPad: lista.'); // el lector oye que terminó de cargar
+  await expect(f.getByRole('status')).toHaveText('Ficha Wi-Fi de iPad: lista.'); // the screen reader hears it finished loading
   const level = await page.evaluate(async (m) => (await (await fetch(`/api/v1/network/wifi/clients/${m}`)).json()).now.quality.level, TABLET);
   await expect(f.getByRole('region', { name: 'Calidad' })).toContainText(`${{ good: 'Buena', regular: 'Regular', bad: 'Mala' }[level as string]}. Por la señal (RSSI)`);
   const h = f.getByRole('region', { name: 'Historia' });
-  // en el orden en que pasó, con día y hora
+  // in the order it happened, with day and time
   const DAY = '\\d{1,2} \\p{L}+\\.?, \\d{2}:\\d{2}';
   await expect(h.getByRole('listitem')).toHaveText([new RegExp(`^Sin datos de ${DAY} a ${DAY}`, 'u'), new RegExp(`^Desconectado de ${DAY} a ${DAY}`, 'u'), new RegExp(`^${DAY}: pasó de AP (Sur|Norte) a AP Centro`, 'u')]);
   await expect(h.getByRole('img', { name: /RSSI/ })).toBeVisible();
@@ -50,7 +50,7 @@ test('Equipos y mapa: la ficha se abre desde el equipo', async ({ page, home }) 
   await expect(page.getByRole('dialog', { name: 'Ficha Wi-Fi de iPad' })).toContainText('AP Centro');
   await page.getByRole('dialog', { name: 'Ficha Wi-Fi de iPad' }).getByRole('button', { name: 'Cerrar' }).first().click();
   await go(page, home, '/');
-  await page.getByRole('button', { name: /^iPad, / }).first().click(); // su marca en el mapa
+  await page.getByRole('button', { name: /^iPad, / }).first().click(); // its mark on the map
   await page.getByRole('button', { name: 'Ficha Wi-Fi' }).click();
   await expect(page.getByRole('dialog', { name: 'Ficha Wi-Fi de iPad' })).toContainText('AP Centro');
 });
@@ -126,7 +126,7 @@ test('TP-Link: lo que falta lo dice la nota del núcleo (en su idioma), no un te
   await expect(page.getByRole('dialog', { name: 'Ficha Wi-Fi de Portátil invitada' })).toContainText('Nota de prueba del núcleo');
   await page.keyboard.press('Escape');
   const r = await page.evaluate(async () => { const x = await fetch('/api/v1/network/wifi/clients/00:00:5e:00:53:ee'); return [x.status, (await x.json()).message]; });
-  expect(r).toEqual([404, 'No se ha visto esa MAC']); // error.wifi.no_visto: el diálogo enseña el mensaje de la Falla
+  expect(r).toEqual([404, 'No se ha visto esa MAC']); // error.wifi.not_seen: the dialog shows the Failure's message
 });
 
 test('Wi-Fi sin datos del controlador: arriba lo dice, y los clientes del TP-Link se ven', async ({ page, home }) => {

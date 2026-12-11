@@ -1,4 +1,4 @@
-// Levanta los tres servicios de verdad y los aparatos de mentira, en la red aislada de ensayo/real.sh.
+// Starts the three real services and the fake devices, on the isolated network of rehearsal/real.sh.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import type { Server } from 'node:http';
 import { test as t, type BrowserContext, type Page } from '@playwright/test';
 import { serve } from '../../tools/serve.mjs';
 
-// Cada arranque en su carpeta: tras una prueba fallida Playwright empieza otra vez, con la casa limpia.
+// Each start in its own folder: after a failed test Playwright starts again, with a clean house.
 const D = mkdtempSync(`${process.env.REHEARSAL}/c`);
 const path = (n: string) => `${D}/${n}`;
 const binary = (n: string) => `${process.env.REHEARSAL}/bin/${n}`;
@@ -41,7 +41,7 @@ export class Home {
     this.#procs.delete(n);
     if (p && p.exitCode === null) await new Promise((f) => { p.once('exit', f); p.kill('SIGTERM'); });
   }
-  /** Se muere sin avisar. */
+  /** Dies without warning. */
   async kill(n: string) {
     const p = this.#procs.get(n);
     this.#procs.delete(n);
@@ -51,7 +51,7 @@ export class Home {
     const r = spawnSync('python3', ['-I', 'rehearsal/type-keys.py', file('types', key), '2', ...order], { encoding: 'utf8' });
     if (r.status) throw new Error(`${order[0]}: ${r.stdout}${r.stderr}`);
   }
-  /** Configuración de los dos que tocan aparatos; `bambu` = sin vincular si es falso. */
+  /** Configuration of the two that touch devices; `bambu` = unlinked if false. */
   configure(bambu: { collector: boolean; executor: boolean } = { collector: true, executor: true }) {
     const e = this.#eq, cloud = { server: 'us.mqtt.bambulab.com:8883' }, sb = `BAMBU_UID=100001\nBAMBU_SERIAL=${e.series}\nBAMBU_TOKEN=ficha-de-ensayo\n`;
     file('executor.json', { socket: path('e.sock'), key: path('key-e'), secrets: file('rw.env', `SW_RW_USER=${e.user}\nSW_RW_AUTH=${e.auth}\nSW_RW_PRIV=${e.priv}\n${sb}`), pin: path('pin.env'), protected: path('protected.json'), journal: path('diario/acciones.jsonl'), switch: '127.0.0.1', port: e.switch, tftp: '127.0.0.1:69', ownIp: '127.0.0.1', lan: ['127.0.0.0/8'], vpn: [], ...(bambu.executor ? { bambu: cloud } : {}) });
@@ -84,7 +84,7 @@ export class Home {
     this.base = `http://localhost:${w}`;
     await until('que conteste el núcleo', async () => (await fetch(`${this.base}/api/v1/live`)).ok, 20_000);
     await this.login('admin');
-    // la casa de ensayo, dada de alta por la API como lo haría el dueño
+    // the rehearsal house, registered through the API as the owner would do it
     for (const [name, type, m, or] of [['Impresora 3D de ejemplo', 'printer3d', 0x50, {}], ['Impresora de ejemplo', 'printer', 0x51, { monitoring: { type: 'ping', port: null, quality: false, offOnPurpose: true } }], ['Computadora de ejemplo', 'computer', 0x99, {}], ['Router de ejemplo', 'router', 0x52, {}], ['Servidor de ejemplo', 'server', 0x54, {}]] as const)
       await this.request('admin', 'POST', '/devices', { name, type, macs: [`00:00:5e:00:53:${m.toString(16)}`], ...or });
     await this.request('admin', 'POST', '/settings/users', { user: 'viewer', name: 'Lector', role: 'viewer', password: this.keys.viewer }, true);
@@ -95,7 +95,7 @@ export class Home {
     for (const r of ['admin', 'viewer'] as const) await this.request(r, 'PUT', '/session/preferences', { theme: 'gold', level: 'base', reduceMotion: false, language: 'es' });
     await this.list(['printer', 'neighbors']);
   }
-  /** Cada fuente ya dio su primera lectura (las lentas, tras reiniciar el núcleo, hasta 5 min: no se esperan). */
+  /** Each source has given its first reading (the slow ones, after restarting the core, up to 5 min: not waited for). */
   list = (also: string[] = []) => until('la primera lectura', async () => { const f = new Set((await this.request('viewer', 'GET', '/settings/sources')).filter((x: any) => x.lastGood).map((x: any) => x.id)); return ['switch', 'ewc', 'probes', 'internet', 'host', 'cameras', 'bambu', 'computer', ...also].every((x) => f.has(x)); }, 100_000);
   async login(r: Role) {
     const x = await fetch(`${this.base}/api/v1/session${r === 'wall' ? '/wall' : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r === 'wall' ? { key: this.keys.wall } : { user: r, password: this.keys[r] }) });
@@ -108,7 +108,7 @@ export class Home {
     if (!x.ok) throw new Error(`${method} ${path}: ${x.status} ${d}`);
     return d ? JSON.parse(d) : null;
   }
-  /** Aparatos: lo que la impresora, la nube o el switch harían solos. */
+  /** Devices: what the printer, the cloud or the switch would do on their own. */
   async sent(path: string, body?: object | string) {
     const x = await fetch(`http://127.0.0.1:9100${path}`, { method: 'POST', body: typeof body === 'string' ? body : body ? JSON.stringify(body) : undefined });
     if (!x.ok) throw new Error(`mando ${path}: ${x.status}`);
@@ -126,15 +126,15 @@ export class Home {
   }
 }
 
-/** Respuestas que el contrato prevé y la pantalla pide sin poder saberlo antes: no son errores.
- *  503 de descubrir cámaras: no está configurado en el ensayo (`no_disponible`); la pantalla de alta lo dice y sigue.
- *  404 del agente: el equipo no tiene agente; la sección «Agente» ofrece darlo de alta. */
+/** Responses the contract foresees and the screen requests without being able to know beforehand: not errors.
+ *  503 from camera discovery: not configured in the rehearsal (`unavailable`); the add screen says so and moves on.
+ *  404 from the agent: the device has no agent; the «Agente» section offers to enroll one. */
 export const EXPECTED = [/^503 GET \/api\/v1\/cameras\/discovered$/, /^404 GET \/api\/v1\/devices\/[0-9a-f-]+\/agent$/];
-/** Lo que la página no debió hacer: errores, avisos de CSP y respuestas 4xx/5xx que nadie esperaba. */
+/** What the page should not have done: errors, CSP warnings and 4xx/5xx responses nobody expected. */
 export interface Spy { complaints: string[]; responses: { method: string; path: string; state: number; body: string }[] }
 export function spy(page: Page): Spy {
   const e: Spy = { complaints: [], responses: [] };
-  // aquí no hay puerta: el video no llega, y Chromium anota cada intento
+  // there is no gateway here: the video does not arrive, and Chromium logs each attempt
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/status of [45]\d\d|WebSocket connection to '[^']*\/video\//.test(m.text())) e.complaints.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (x) => e.complaints.push(`pageerror: ${x.message}`));
   page.on('response', async (r) => {

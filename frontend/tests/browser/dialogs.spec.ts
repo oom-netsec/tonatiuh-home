@@ -1,4 +1,4 @@
-// Dialogos (el PIN y la confirmación que comparten las vistas): el PIN nunca se guarda; uno malo lo dice y deja reintentar.
+// Dialogs (the PIN and the confirmation the views share): the PIN is never stored; a wrong one says so and allows a retry.
 import { login, expect, go, send, test } from './base';
 
 test('PIN: se borra al cerrar y no queda guardado; uno malo lo dice sin cerrar el diálogo', async ({ page, home }) => {

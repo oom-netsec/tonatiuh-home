@@ -1,4 +1,4 @@
-// Rejilla de paneles (ola 3), suelta: todavía no tiene vista.
+// Panel grid (wave 3), standalone: it has no view yet.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { bench } from './bench/builds';
@@ -17,7 +17,7 @@ test('arrastrar: se ve al momento y se guarda una vez, al soltar; Esc y salir de
   await drags(page, await center(page, '[data-piece=e] .handle'), await center(page, '[data-piece=b]'), false);
   await expect(page.locator('[data-piece=e]')).toHaveClass(/grabbed/);
   await expect(page.locator('#cambios')).toHaveText('0');
-  expect((await page.locator('[data-piece=e]').boundingBox())!.y).toBe((await page.locator('[data-piece=a]').boundingBox())!.y); // ya se pinta donde quedaría
+  expect((await page.locator('[data-piece=e]').boundingBox())!.y).toBe((await page.locator('[data-piece=a]').boundingBox())!.y); // it is already painted where it would land
   await page.mouse.up();
   await expect(order(page)).toHaveText('a22 e11 b11 c11 d41');
   await expect(page.locator('#cambios')).toHaveText('1');
@@ -48,7 +48,7 @@ test('teclado: lugar, tamaño y quitar; el foco sigue a la pieza y se anuncia', 
   await page.keyboard.press('Shift+ArrowDown');
   await expect(page.getByRole('status')).toHaveText('pieza b, lugar 3 de 5, ancho 2, alto 2');
   await page.keyboard.press('Home');
-  await page.keyboard.press('ArrowLeft'); // ya es la primera: no cambia, pero se dice
+  await page.keyboard.press('ArrowLeft'); // already the first: nothing changes, but it is announced
   await expect(order(page)).toHaveText('b22 a22 c11 d41 e11');
   await page.keyboard.press('Delete');
   await expect(order(page)).toHaveText('a22 c11 d41 e11');
@@ -84,5 +84,5 @@ test('se acomoda a 4, 2 y 1 columnas sin salirse ni encimarse; fuera de edición
   await page.locator('.cosa').first().click();
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
   await page.locator('#listo').click();
-  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).disableRules(['color-contrast']).analyze()).violations.map((v) => `${v.id} ${v.nodes[0]?.target}`)).toEqual([]); // lo de dentro, tenue, está inerte
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).disableRules(['color-contrast']).analyze()).violations.map((v) => `${v.id} ${v.nodes[0]?.target}`)).toEqual([]); // what is inside, dimmed, is inert
 });

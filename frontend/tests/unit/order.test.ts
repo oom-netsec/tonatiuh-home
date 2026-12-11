@@ -1,4 +1,4 @@
-// 1.20: tablas ordenables. Números por número, IP y MAC por valor, lo que falta siempre al final; asc → desc → sin orden; se recuerda por tabla.
+// 1.20: sortable tables. Numbers by number, IP and MAC by value, missing values always last; asc → desc → unsorted; remembered per table.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compare, Order } from '../../src/lib/components/order.svelte';
 import { language } from '../../src/lib/language/language.svelte';
@@ -33,7 +33,7 @@ describe('Orden', () => {
     expect(or.sort(rows).map((x) => x.n)).toEqual(['b', 'a', 'c']);
     or.toggle('v'); expect([or.aria('v'), or.aria('n')]).toEqual(['ascending', 'none']); expect(or.sort(rows).map((x) => x.n)).toEqual(['c', 'b', 'a']);
     or.toggle('v'); expect(or.aria('v')).toBe('descending'); expect(or.sort(rows).map((x) => x.n)).toEqual(['b', 'c', 'a']);
-    expect(new Order<(typeof rows)[number]>('test', { n: (x) => x.n, v: (x) => x.v }).aria('v')).toBe('descending'); // se recordó
+    expect(new Order<(typeof rows)[number]>('test', { n: (x) => x.n, v: (x) => x.v }).aria('v')).toBe('descending'); // it was remembered
     or.toggle('v'); expect(or.aria('v')).toBe('none'); expect(or.sort(rows)).toBe(rows);
   });
   it('una columna puede empezar de mayor a menor (lo más nuevo primero): desc → asc → sin orden', () => {

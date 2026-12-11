@@ -1,4 +1,4 @@
-// Package base abre las bases SQLite (WAL) y aplica sus migraciones: numeradas, solo hacia adelante y con copia previa.
+// Package db opens the SQLite databases (WAL) and applies their migrations: numbered, forward only and with a copy first.
 package db
 
 import (
@@ -18,29 +18,29 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite" // SQLite en Go puro (sin cgo)
+	_ "modernc.org/sqlite" // SQLite in pure Go (no cgo)
 )
 
 const previousArchives = 3
 
-// Base es una base abierta: una sola conexión escribe, unas pocas leen.
+// Base is an open database: a single connection writes, a few read.
 type Base struct {
 	writes, reads *sql.DB
 	Path          string
 }
 
-// Consultor es lo común entre la base y una transacción.
+// Querier is what the database and a transaction have in common.
 type Querier interface {
 	ExecContext(ctx context.Context, q string, a ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, q string, a ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, q string, a ...any) *sql.Row
 }
 
-// Opcion al abrir.
+// Option when opening.
 type Option int
 
-// Rapida: synchronous(NORMAL) con WAL; un corte de luz puede perder la última transacción. Solo para una base sin bitácora (series):
-// la de operación va en FULL para que ningún commit quede detrás del ancla (B2).
+// Fast: synchronous(NORMAL) with WAL; a power cut may lose the last transaction. Only for a database without an audit log (series):
+// the operations one goes in FULL so that no commit stays behind the anchor (B2).
 const Fast Option = 1
 
 func dsn(rpath string, readingOnly, fast bool) string {
@@ -57,7 +57,7 @@ func dsn(rpath string, readingOnly, fast bool) string {
 	return "file:" + rpath + "?" + q.Encode()
 }
 
-// Abrir abre (o crea, 600) la base y la deja en la última migración de migr.
+// Open opens (or creates, 600) the database and leaves it at the last migration of migr.
 func Open(ctx context.Context, rpath string, migr fs.FS, now func() time.Time, o ...Option) (*Base, error) {
 	fast := slices.Contains(o, Fast)
 	if f, err := os.OpenFile(rpath, os.O_CREATE|os.O_RDWR, 0o600); err != nil {
@@ -73,7 +73,7 @@ func Open(ctx context.Context, rpath string, migr fs.FS, now func() time.Time, o
 	b := &Base{writes: e, Path: rpath}
 	if err := b.migrate(ctx, migr, now); err != nil {
 		_ = e.Close()
-		return nil, fmt.Errorf("base %s: %w", filepath.Base(rpath), err)
+		return nil, fmt.Errorf("database %s: %w", filepath.Base(rpath), err)
 	}
 	l, err := sql.Open("sqlite", dsn(rpath, true, fast))
 	if err != nil {
@@ -86,13 +86,13 @@ func Open(ctx context.Context, rpath string, migr fs.FS, now func() time.Time, o
 	return b, nil
 }
 
-// Cerrar cierra las conexiones.
+// Close closes the connections.
 func (b *Base) Close() error { return errors.Join(b.reads.Close(), b.writes.Close()) }
 
-// Lee es la conexión de solo lectura.
+// Reads is the read-only connection.
 func (b *Base) Reads() Querier { return b.reads }
 
-// Tx corre f en una transacción de escritura: todo o nada.
+// Tx runs f in a write transaction: all or nothing.
 func (b *Base) Tx(ctx context.Context, f func(Querier) error) error {
 	tx, err := b.writes.BeginTx(ctx, nil)
 	if err != nil {
@@ -112,20 +112,20 @@ func (b *Base) Tx(ctx context.Context, f func(Querier) error) error {
 	return nil
 }
 
-// conGanchos es la transacción más lo que se hace solo si se confirma, y datos que viven lo que ella.
+// withHooks is the transaction plus what is done only if it commits, and data that live as long as it.
 type withHooks struct {
 	*sql.Tx
 	after []func()
 	data  map[string]any
 }
 
-// AlConfirmar corre f después de confirmar; si se deshace, no corre.
+// OnConfirm runs f after the commit; if it is rolled back, it does not run.
 func (c *withHooks) OnConfirm(f func()) { c.after = append(c.after, f) }
 
-// Dato guardado en esta transacción.
+// Datum: one kept in this transaction.
 func (c *withHooks) Datum(k string) any { return c.data[k] }
 
-// PonerDato lo guarda.
+// SetDatum keeps it.
 func (c *withHooks) SetDatum(k string, v any) {
 	if c.data == nil {
 		c.data = map[string]any{}
@@ -140,9 +140,9 @@ func ignoreClosed(err error) error {
 	return err
 }
 
-// Copiar deja en destino (que no debe existir) una copia consistente.
+// Copy leaves a consistent copy at destination (which must not exist).
 func (b *Base) Copy(ctx context.Context, destination string) error {
-	c, err := sql.Open("sqlite", dsn(b.Path, false, false)) // conexión aparte: copiar no detiene a quien escribe
+	c, err := sql.Open("sqlite", dsn(b.Path, false, false)) // a separate connection: copying does not stop the writer
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func readMigrations(migr fs.FS) ([]migration, error) {
 	for i, a := range files {
 		n, err := strconv.Atoi(strings.SplitN(a, "_", 2)[0])
 		if err != nil || n != i+1 {
-			return nil, fmt.Errorf("migración fuera de orden: %s", a)
+			return nil, fmt.Errorf("migration out of order: %s", a)
 		}
 		t, err := fs.ReadFile(migr, a)
 		if err != nil {
@@ -199,11 +199,11 @@ func (b *Base) migrate(ctx context.Context, migr fs.FS, now func() time.Time) er
 		return err
 	}
 	if len(done) > len(ms) {
-		return fmt.Errorf("la base está en la migración %d y este programa solo conoce hasta la %d: no se toca", len(done), len(ms))
+		return fmt.Errorf("the database is at migration %d and this program only knows up to %d: it is left untouched", len(done), len(ms))
 	}
 	for i, h := range done {
 		if h != ms[i].sum {
-			return fmt.Errorf("la migración %s cambió después de aplicarse", ms[i].name)
+			return fmt.Errorf("migration %s changed after it was applied", ms[i].name)
 		}
 	}
 	pending := ms[len(done):]
@@ -212,7 +212,7 @@ func (b *Base) migrate(ctx context.Context, migr fs.FS, now func() time.Time) er
 	}
 	if len(done) > 0 {
 		if err := b.previousArchive(ctx, len(done), now()); err != nil {
-			return fmt.Errorf("copia previa a migrar: %w", err)
+			return fmt.Errorf("copy before migrating: %w", err)
 		}
 	}
 	for _, m := range pending {
@@ -228,7 +228,7 @@ func (b *Base) migrate(ctx context.Context, migr fs.FS, now func() time.Time) er
 			_, err := tx.ExecContext(ctx, "INSERT INTO migrations VALUES (?,?,?,?)", m.n, m.name, m.sum, now().UTC().Format(time.RFC3339))
 			return err
 		}); err != nil {
-			return fmt.Errorf("migración %s: %w", m.name, err)
+			return fmt.Errorf("migration %s: %w", m.name, err)
 		}
 	}
 	return nil
@@ -269,7 +269,7 @@ func (b *Base) done(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		if n != len(r)+1 {
-			return nil, fmt.Errorf("falta la migración %d en la base", len(r)+1)
+			return nil, fmt.Errorf("migration %d is missing from the database", len(r)+1)
 		}
 		r = append(r, s)
 	}

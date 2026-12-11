@@ -441,49 +441,53 @@ var builders = map[string]builder{
 		if err != nil {
 			return nil, err
 		}
-		return []collector.Module{{Source: "openwrt", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+		return []collector.Module{{Source: "openwrt", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: controller(c.OpenWrt.URL, r.Read)}}, nil
 	}},
 	"mikrotik": {func(c config) bool { return c.MikroTik != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		r, err := mikrotik.New(c.MikroTik.URL, c.MikroTik.Fingerprint, s["MIKROTIK_USER"].Value(), s["MIKROTIK_PASSWORD"].Value(), time.Now)
 		if err != nil {
 			return nil, err
 		}
-		return []collector.Module{{Source: "mikrotik", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+		return []collector.Module{{Source: "mikrotik", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: controller(c.MikroTik.URL, r.Read)}}, nil
 	}},
 	"opnsense": {func(c config) bool { return c.OPNsense != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		r, err := opnsense.New(c.OPNsense.URL, c.OPNsense.Fingerprint, s["OPNSENSE_KEY"].Value(), s["OPNSENSE_SECRET"].Value(), time.Now)
 		if err != nil {
 			return nil, err
 		}
-		return []collector.Module{{Source: "opnsense", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+		return []collector.Module{{Source: "opnsense", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: controller(c.OPNsense.URL, r.Read)}}, nil
 	}},
 	"unifi": {func(c config) bool { return c.UniFi != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		r, err := unifi.New(c.UniFi.URL, c.UniFi.Fingerprint, c.UniFi.Site, s["UNIFI_USER"].Value(), s["UNIFI_PASSWORD"].Value())
 		if err != nil {
 			return nil, err
 		}
-		return []collector.Module{{Source: "unifi", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+		return []collector.Module{{Source: "unifi", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: controller(c.UniFi.URL, r.Read)}}, nil
 	}},
 	"omada": {func(c config) bool { return c.Omada != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		r, err := omada.New(c.Omada.URL, c.Omada.Fingerprint, c.Omada.ID, s["OMADA_CLIENT_ID"].Value(), s["OMADA_CLIENT_SECRET"].Value())
 		if err != nil {
 			return nil, err
 		}
-		return []collector.Module{{Source: "omada", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+		return []collector.Module{{Source: "omada", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: controller(c.Omada.URL, r.Read)}}, nil
 	}},
 	"tr064": {func(c config) bool { return c.TR064 != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
 		r, err := tr064.New(c.TR064.URL, c.TR064.Fingerprint, s["TR064_USER"].Value(), s["TR064_PASSWORD"].Value(), time.Now)
 		if err != nil {
 			return nil, err
 		}
-		return []collector.Module{{Source: "tr064", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+		return []collector.Module{{Source: "tr064", Every: time.Minute, Live: 30 * time.Second, Limit: 45 * time.Second, // one call per host (C17)
+			Read: controller(c.TR064.URL, r.Read)}}, nil
 	}},
-	"netgear": {func(c config) bool { return c.Netgear != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, _ *exits) ([]collector.Module, error) {
+	"netgear": {func(c config) bool { return c.Netgear != nil }, func(_ *slog.Logger, c config, s map[string]logging.Secret, _ home.Store, x *exits) ([]collector.Module, error) {
 		r, err := netgear.New(c.Netgear.URL, c.Netgear.Fingerprint, s["NETGEAR_USER"].Value(), s["NETGEAR_PASSWORD"].Value())
 		if err != nil {
 			return nil, err
 		}
-		return []collector.Module{{Source: "netgear", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: func(ctx context.Context, _ reading.Orders) (any, error) { return r.Read(ctx) }}}, nil
+		if strings.HasPrefix(strings.ToLower(c.Netgear.URL), "http:") { // audit 0.4 (D1): its login carries the admin password as is
+			x.notices = append(x.notices, "over http the admin password travels unencrypted at every login: use https (port 5555 on the models that have it) with its fingerprint")
+		}
+		return []collector.Module{{Source: "netgear", Every: time.Minute, Live: 30 * time.Second, Limit: 20 * time.Second, Read: controller(c.Netgear.URL, r.Read)}}, nil
 	}},
 	"dahua": {cameras, nil},
 	"onvif": {cameras, nil},
@@ -639,6 +643,22 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 		log.Warn("connector not running", "connector", id, "error", e.Error)
 	}
 	return r, e
+}
+
+// controller: a router or controller connector's reading; over plain http it says so (clear_text): its login and what it reads
+// travel unencrypted (audit 0.4, C11).
+func controller(url string, read func(context.Context) (reading.NetworkData, error)) func(context.Context, reading.Orders) (any, error) {
+	plain := strings.HasPrefix(strings.ToLower(url), "http:")
+	return func(ctx context.Context, _ reading.Orders) (any, error) {
+		d, err := read(ctx)
+		if errors.Is(err, reading.ErrRefused) {
+			return nil, err // nothing was read: the engine backs off (C5)
+		}
+		if plain {
+			d.Unknowns = append(d.Unknowns, "clear_text")
+		}
+		return d, err
+	}
 }
 
 // lacking: «missing a», «missing a and b», «missing a, b and c».

@@ -3,9 +3,11 @@ package collector
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -148,6 +150,52 @@ func TestRejectedBatchNotCapsQueue(t *testing.T) {
 		defer m.mu.Unlock()
 		if len(m.queue) != 0 {
 			t.Error("it got stuck")
+		}
+	})
+}
+
+// Audit 0.4 (C2): a hostile device's 5 MB message is cut before it is queued, the queue counts errors too, and a batch too big for
+// the core is dropped instead of stalling everything behind it.
+func TestHostileErrorCannotStallTheQueue(t *testing.T) {
+	big := strings.Repeat("x", 5<<20)
+	test(t, false, []Module{{Source: "x", Every: time.Second, Limit: time.Second, Read: read(nil, errors.New(big))},
+		{Source: "y", Every: time.Second, Limit: time.Second, Read: read(strings.Repeat("a", 4<<20), nil)}}, func(m *Engine, n *core) {
+		n.mu.Lock()
+		n.fail = errors.New("no core")
+		n.mu.Unlock()
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		w := 0
+		for _, l := range m.queue {
+			if len(l.Error) > 2000 || l.Source == "y" {
+				t.Fatalf("%s: %d bytes of error, %d of data", l.Source, len(l.Error), len(l.Data))
+			}
+			w += weight(l)
+		}
+		if w != m.bytes || len(m.queue) == 0 || m.Dropped.Load() == 0 {
+			t.Error(w, m.bytes, len(m.queue), m.Dropped.Load())
+		}
+	})
+}
+
+// Audit 0.4 (C5): refused credentials are not retried every minute: each try waits twice as long, up to refusedWait, and says when.
+func TestRefusedCredentialsBackOff(t *testing.T) {
+	var tries atomic.Int32
+	refused := func(context.Context, reading.Orders) (any, error) {
+		tries.Add(1)
+		return nil, fmt.Errorf("the router didn't accept the user or password: %w", reading.ErrRefused)
+	}
+	test(t, false, []Module{{Source: "x", Every: time.Minute, Limit: 10 * time.Second, Read: refused}}, func(m *Engine, n *core) {
+		time.Sleep(24 * time.Hour)
+		synctest.Wait()
+		if k := tries.Load(); k < 5 || k > 14 { // 1+1+2+4+…+256 min, then every 6 h: about a dozen a day, not 1440
+			t.Error(k, "tries in a day")
+		}
+		l := n.de("x")
+		if len(l) == 0 || !strings.Contains(l[len(l)-1].Error, "tried again in 6h0m0s") {
+			t.Error(l[len(l)-1].Error)
 		}
 	})
 }

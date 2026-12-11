@@ -141,15 +141,22 @@ func convert(p gosnmp.SnmpPDU) (Value, bool) {
 	return Value{}, false // NoSuchObject, EndOfMib…
 }
 
+// maxTableBytes: the most one table may hold (names and texts), whatever its rows.
+const maxTableBytes = 4 << 20
+
 // Table walks an OID: suffix → value.
 func (c *Client) Table(ctx context.Context, oid string) (map[string]Value, error) {
-	r := map[string]Value{}
+	r, pdus, size := map[string]Value{}, 0, 0
 	err := c.con(ctx, func(g *gosnmp.GoSNMP) error {
 		return g.BulkWalk(oid, func(p gosnmp.SnmpPDU) error {
-			if len(r) >= c.c.MaxRows {
+			pdus++ // every PDU counts, the ones of a type it does not keep too (audit 0.4, C22)
+			if pdus > c.c.MaxRows || len(r) >= c.c.MaxRows {
 				return fmt.Errorf("table %s has more than %d rows", oid, c.c.MaxRows)
 			}
 			if v, serves := convert(p); serves && strings.HasPrefix(p.Name, oid+".") {
+				if size += len(p.Name) + len(v.Text) + 8; size > maxTableBytes {
+					return fmt.Errorf("table %s is larger than %d KB", oid, maxTableBytes/1024)
+				}
 				r[p.Name[len(oid)+1:]] = v
 			}
 			return nil

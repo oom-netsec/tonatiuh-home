@@ -2,6 +2,7 @@ package mikrotik
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"tonatiuh/backend/internal/reading"
 )
 
 // sim answers RouterOS's REST: GET only, basic auth; a path that is not there (a package not installed) is 400 «no such command».
@@ -108,7 +110,7 @@ func TestWrongPasswordAndMissingPermission(t *testing.T) {
 	h := httptest.NewServer(s)
 	defer h.Close()
 	bad, _ := New(h.URL, "", "tonatiuh", "wrong", time.Now)
-	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") {
+	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 	delete(s.answers, "/rest/ip/dhcp-server/lease")

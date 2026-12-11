@@ -32,27 +32,27 @@ var fast = map[string]string{
 }
 
 var slow = map[string]string{
-	"name":            ".1.3.6.1.2.1.31.1.1.1.1",
-	"description":     ".1.3.6.1.2.1.31.1.1.1.18",       // Switch screen
-	"duplex":          ".1.3.6.1.2.1.10.7.2.1.19",       // half_duplex rule
-	"vlan":            ".1.3.6.1.4.1.9.9.68.1.2.2.1.2",  // Switch screen, vlan action
-	"trunk":           ".1.3.6.1.4.1.9.9.46.1.6.1.1.14", // Switch screen
-	"fdb_puerto":      ".1.3.6.1.2.1.17.4.3.1.2",        // where is it? (and presence behind the TP-Link, VLAN 1)
-	"fdb_estado":      ".1.3.6.1.2.1.17.4.3.1.3",
-	"puente_if":       ".1.3.6.1.2.1.17.1.4.1.2",
-	"cdp_id":          ".1.3.6.1.4.1.9.9.23.1.2.1.1.6", // neighbor: which AP hangs off which port (incidents)
-	"cdp_puerto":      ".1.3.6.1.4.1.9.9.23.1.2.1.1.7",
-	"cdp_plataforma":  ".1.3.6.1.4.1.9.9.23.1.2.1.1.8",
-	"poe_estado":      ".1.3.6.1.2.1.105.1.1.1.6",       // poe_failure rule
-	"poe_clase":       ".1.3.6.1.2.1.105.1.1.1.10",      // Switch screen
-	"poe_mw":          ".1.3.6.1.4.1.9.9.402.1.2.1.9",   // power; .10 is the peak and is not used
-	"poe_presupuesto": ".1.3.6.1.2.1.105.1.3.1.1.2",     // Switch screen
-	"poe_usado":       ".1.3.6.1.2.1.105.1.3.1.1.4",     // Switch screen
-	"arp":             ".1.3.6.1.2.1.4.22.1.2",          // IP of what is wired
-	"temperature":     ".1.3.6.1.4.1.9.9.13.1.3.1.3",    // Switch screen
-	"cpu":             ".1.3.6.1.4.1.9.9.109.1.1.1.1.8", // Switch screen
-	"vlans":           ".1.3.6.1.4.1.9.9.46.1.3.1.1.2",  // vlan action
-	"stp":             ".1.3.6.1.2.1.17.2.4",            // STP changes
+	"name":         ".1.3.6.1.2.1.31.1.1.1.1",
+	"description":  ".1.3.6.1.2.1.31.1.1.1.18",       // Switch screen
+	"duplex":       ".1.3.6.1.2.1.10.7.2.1.19",       // half_duplex rule
+	"vlan":         ".1.3.6.1.4.1.9.9.68.1.2.2.1.2",  // Switch screen, vlan action
+	"trunk":        ".1.3.6.1.4.1.9.9.46.1.6.1.1.14", // Switch screen
+	"fdb_port":     ".1.3.6.1.2.1.17.4.3.1.2",        // where is it? (and presence behind the TP-Link, VLAN 1)
+	"fdb_status":   ".1.3.6.1.2.1.17.4.3.1.3",
+	"bridge_if":    ".1.3.6.1.2.1.17.1.4.1.2",
+	"cdp_id":       ".1.3.6.1.4.1.9.9.23.1.2.1.1.6", // neighbor: which AP hangs off which port (incidents)
+	"cdp_port":     ".1.3.6.1.4.1.9.9.23.1.2.1.1.7",
+	"cdp_platform": ".1.3.6.1.4.1.9.9.23.1.2.1.1.8",
+	"poe_status":   ".1.3.6.1.2.1.105.1.1.1.6",       // poe_failure rule
+	"poe_class":    ".1.3.6.1.2.1.105.1.1.1.10",      // Switch screen
+	"poe_mw":       ".1.3.6.1.4.1.9.9.402.1.2.1.9",   // power; .10 is the peak and is not used
+	"poe_budget":   ".1.3.6.1.2.1.105.1.3.1.1.2",     // Switch screen
+	"poe_used":     ".1.3.6.1.2.1.105.1.3.1.1.4",     // Switch screen
+	"arp":          ".1.3.6.1.2.1.4.22.1.2",          // IP of what is wired
+	"temperature":  ".1.3.6.1.4.1.9.9.13.1.3.1.3",    // Switch screen
+	"cpu":          ".1.3.6.1.4.1.9.9.109.1.1.1.1.8", // Switch screen
+	"vlans":        ".1.3.6.1.4.1.9.9.46.1.3.1.1.2",  // vlan action
+	"stp":          ".1.3.6.1.2.1.17.2.4",            // STP changes
 }
 
 var (
@@ -201,9 +201,9 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 	}
 	start := first(c["start"])
 	macs := map[string][]reading.MACPort{}
-	for suf, bp := range c["fdb_puerto"] {
-		idx := c["puente_if"][strconv.FormatInt(bp.Num, 10)]
-		if m := oidMac(suf); m != "" && c["fdb_estado"][suf].Num == 3 && idx.Num > 0 {
+	for suf, bp := range c["fdb_port"] {
+		idx := c["bridge_if"][strconv.FormatInt(bp.Num, 10)]
+		if m := oidMac(suf); m != "" && c["fdb_status"][suf].Num == 3 && idx.Num > 0 {
 			k := strconv.FormatInt(idx.Num, 10)
 			macs[k] = append(macs[k], reading.MACPort{MAC: m, IP: d.ARP[m]})
 		}
@@ -211,7 +211,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 	neighbors := map[string]*reading.PortNeighbor{}
 	for suf, n := range c["cdp_id"] {
 		idx, _ := cut(suf)
-		neighbors[idx] = &reading.PortNeighbor{Via: "cdp", Name: n.Text, Port: c["cdp_puerto"][suf].Text, Platform: c["cdp_plataforma"][suf].Text}
+		neighbors[idx] = &reading.PortNeighbor{Via: "cdp", Name: n.Text, Port: c["cdp_port"][suf].Text, Platform: c["cdp_platform"][suf].Text}
 	}
 	cont := map[string]counters{}
 	for idx, name := range c["name"] {
@@ -242,8 +242,9 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 			p.MACs = []reading.MACPort{}
 		}
 		poe := fmt.Sprintf("1.%d", n) // shortcut: a single switch (PoE group 1 = Gi0/N); a stack would need mapping through entPhysical
-		if e, there := c["poe_estado"][poe]; there {
-			p.PoE = &reading.PoE{State: poeState[e.Num], Class: int(max(0, c["poe_clase"][poe].Num-1)), Watts: float64((c["poe_mw"][poe].Num+50)/100) / 10}
+		if e, there := c["poe_status"][poe]; there {
+			class, w := int(max(0, c["poe_class"][poe].Num-1)), float64((c["poe_mw"][poe].Num+50)/100)/10
+			p.PoE = &reading.PoE{State: poeState[e.Num], Class: &class, Watts: &w}
 			if p.PoE.State == "" {
 				p.PoE.State = "?"
 			}
@@ -261,7 +262,7 @@ func translate(c tables, previous map[string]counters, seconds float64) (reading
 	}
 	sort.Slice(d.Ports, func(i, j int) bool { return d.Ports[i].N < d.Ports[j].N })
 	d.Temperature, d.CPU = floating(first(c["temperature"])), floating(first(c["cpu"]))
-	d.PoEUsedW, d.PoEBudgetW, d.STPChanges = floating(first(c["poe_usado"])), floating(first(c["poe_presupuesto"])), first(c["stp"])
+	d.PoEUsedW, d.PoEBudgetW, d.STPChanges = floating(first(c["poe_used"])), floating(first(c["poe_budget"])), first(c["stp"])
 	if start != nil {
 		x := *start / 100
 		d.OnS = &x

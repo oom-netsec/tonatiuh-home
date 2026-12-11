@@ -3,6 +3,6 @@
   "type": "port",
   "object": "Gi0/5",
   "device": null,
-  "from": "arriba",
-  "to": "abajo"
+  "from": "up",
+  "to": "down"
 }

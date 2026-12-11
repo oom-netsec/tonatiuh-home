@@ -38,6 +38,7 @@ type Connection struct {
 	mu    sync.Mutex // write
 	id    uint16
 	ready func() bool
+	early [][]byte // messages that came while waiting for a SUBACK: Read delivers them first (each the whole PUBLISH: type, then body)
 }
 
 func text(b []byte, s string) []byte {
@@ -158,11 +159,40 @@ func (c *Connection) pkg(waitTime time.Duration) (byte, []byte, error) {
 	return typ, d, nil
 }
 
-// Subscribe to a topic with QoS 0.
+// Subscribe to a topic with QoS 0 and wait for its SUBACK: a topic the broker's ACL refuses (0x80) is an error now, not a
+// subscription that silently never delivers (audit 0.4, M3). Call it before Read.
 func (c *Connection) Subscribe(topic string) error {
 	c.id++
-	return c.send(0x82, append(text(binary.BigEndian.AppendUint16(nil, c.id), topic), 0))
+	if err := c.send(0x82, append(text(binary.BigEndian.AppendUint16(nil, c.id), topic), 0)); err != nil {
+		return err
+	}
+	for {
+		typ, d, err := c.pkg(subackWait)
+		if err != nil {
+			return err
+		}
+		switch typ >> 4 {
+		case 9:
+			if len(d) < 3 || binary.BigEndian.Uint16(d) != c.id {
+				return errors.New("MQTT: unexpected SUBACK")
+			}
+			if d[2] == 0x80 {
+				return fmt.Errorf("%w: subscription to %s denied", ErrRejected, topic)
+			}
+			return nil
+		case 3: // a retained message of an earlier subscription
+			if len(c.early) >= 256 {
+				return errors.New("MQTT: too many messages before the SUBACK")
+			}
+			c.early = append(c.early, append([]byte{typ}, d...))
+		case 13:
+		default:
+			return fmt.Errorf("MQTT: unexpected packet (%d)", typ>>4)
+		}
+	}
 }
+
+const subackWait = 10 * time.Second
 
 // Publish with QoS 0.
 func (c *Connection) Publish(topic string, data []byte) error {
@@ -193,8 +223,12 @@ func (c *Connection) ReadWithBrand(f func(topic string, data []byte, retained bo
 		}
 	}()
 	for {
-		typ, d, err := c.pkg(heartbeat * 5 / 2)
-		if err != nil {
+		var typ byte
+		var d []byte
+		var err error
+		if len(c.early) > 0 {
+			typ, d, c.early = c.early[0][0], c.early[0][1:], c.early[1:]
+		} else if typ, d, err = c.pkg(heartbeat * 5 / 2); err != nil {
 			return err
 		}
 		switch typ >> 4 {

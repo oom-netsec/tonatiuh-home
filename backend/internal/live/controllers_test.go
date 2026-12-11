@@ -21,10 +21,11 @@ func TestControllerReadingKept(t *testing.T) {
 	if !slices.Contains(x.av, "new_mac") { // its clients go to «On your network», as discovery's
 		t.Fatal(x.av)
 	}
-	bad := reading.NewNetworkData()
-	bad.Clients = append(bad.Clients, reading.NetClient{MAC: "not-a-mac"})
-	if _, err := x.batch("mikrotik", bad, ""); err == nil {
-		t.Fatal("a client without a valid MAC is refused")
+	bad := reading.NewNetworkData() // audit 0.4 (C9): a client with a bad MAC is dropped and counted; the good ones stay
+	bad.Clients = append(bad.Clients, reading.NetClient{MAC: "zz:zz:zz:zz:zz:zz"}, reading.NetClient{MAC: "00:00:5e:00:53:23"})
+	x.sends("mikrotik", bad)
+	if c := x.v.Snapshot().Controllers["mikrotik"]; len(c.Data.Clients) != 1 || c.Data.DroppedNoMac != 1 {
+		t.Fatalf("%+v", c)
 	}
 	if _, err := x.batch("routeros", d, ""); err == nil {
 		t.Fatal("not a source")
@@ -52,5 +53,38 @@ func TestControllerWiFiIsPresence(t *testing.T) {
 	x.sends("openwrt", d) // gone from OpenWrt's own round: it left
 	if !slices.Contains(x.av, "disconnected") {
 		t.Fatal(x.av)
+	}
+	if _, seen := x.s.Seen("00:00:5e:00:53:22"); seen { // audit 0.4 (C6): a lease alone is not «seen now»
+		t.Fatal("a DHCP lease advanced its last seen")
+	}
+}
+
+// Audit 0.4 (C10): the same Wi-Fi client seen by two controllers belongs to the first one; the other's rounds don't flip it, and
+// the EWC still wins over both.
+func TestTwoControllersDoNotFlipAClient(t *testing.T) {
+	x := newer(t)
+	no := false
+	at := func(ap string) reading.NetworkData {
+		d := reading.NewNetworkData()
+		d.Clients = []reading.NetClient{{MAC: "00:00:5e:00:53:31", Wired: &no, AP: &ap}}
+		return d
+	}
+	x.sends("openwrt", at("hall"))
+	x.av = nil
+	for range 3 {
+		x.sends("mikrotik", at("cap1"))
+		x.sends("openwrt", at("hall"))
+	}
+	if slices.Contains(x.av, "roaming") {
+		t.Fatal(x.av)
+	}
+	x.sends("ewc", reading.WiFiData{Clients: []reading.Client{{MAC: "00:00:5e:00:53:31", AP: "North", RSSI: -50}}}) // the EWC wins over both
+	x.av = nil
+	for range 2 {
+		x.sends("openwrt", at("hall"))
+		x.sends("ewc", reading.WiFiData{Clients: []reading.Client{{MAC: "00:00:5e:00:53:31", AP: "North", RSSI: -50}}})
+	}
+	if slices.Contains(x.av, "roaming") {
+		t.Fatal("EWC versus a controller:", x.av)
 	}
 }

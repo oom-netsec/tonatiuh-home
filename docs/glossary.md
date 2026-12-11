@@ -4001,6 +4001,10 @@ Only the Spanish flags change; flags of external tools (`--no-deps`, `--env-file
 | `agentes/aplicado.json` | `agents/applied.json` |
 | `copias/pedir` | `archives/request` |
 | `avisos/copias.json` | `notices/archives.json` |
+| `avisos/filtro.json` | `notices/filter.json` (keys `cuando`, `aviso` → `when`, `warning`) |
+| `avisos/disponible.json` | `notices/available.json` (keys `contrato`, `preparada`, `cambios`, `pasos` → `contract`, `prepared`, `changes`, `steps`) |
+| `avisos/mqtt.json` | `notices/mqtt.json` (keys `cuando`, `aviso` → `when`, `warning`) |
+| `bitacora.ndjson` (the audit log download's file name) | `audit-log.ndjson` |
 | `bitacora-vista.json` | `audit-log-seen.json` |
 | `ancla/bitacora.json` | `anchor/audit-log.json` |
 
@@ -4349,10 +4353,10 @@ User-visible URLs. The 0.3 URLs keep working: the frontend reroutes every old pa
 | `pruebas/navegador/respaldos.spec.ts` | `tests/browser/backups.spec.ts` |
 | `pruebas/navegador/revision.spec.ts` | `tests/browser/revision.spec.ts` |
 | `pruebas/navegador/switches.spec.ts` | `tests/browser/switches.spec.ts` |
-| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-plantilla.aria.yml` | `tests/browser/switches.spec.ts-snapshots/template-a-switch.aria.yml` |
-| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-programados.aria.yml` | `tests/browser/switches.spec.ts-snapshots/scheduled-a-switch.aria.yml` |
-| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-puerto.aria.yml` | `tests/browser/switches.spec.ts-snapshots/port-a-switch.aria.yml` |
-| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-switch.aria.yml` | `tests/browser/switches.spec.ts-snapshots/switch-a-switch.aria.yml` |
+| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-plantilla.aria.yml` | `tests/browser/switches.spec.ts-snapshots/one-switch-template.aria.yml` |
+| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-programados.aria.yml` | `tests/browser/switches.spec.ts-snapshots/one-switch-scheduled.aria.yml` |
+| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-puerto.aria.yml` | `tests/browser/switches.spec.ts-snapshots/one-switch-port.aria.yml` |
+| `pruebas/navegador/switches.spec.ts-snapshots/un-switch-switch.aria.yml` | `tests/browser/switches.spec.ts-snapshots/one-switch-switch.aria.yml` |
 | `pruebas/navegador/v01.spec.ts` | `tests/browser/v01.spec.ts` |
 | `pruebas/navegador/v02-agregar.spec.ts` | `tests/browser/v02-add.spec.ts` |
 | `pruebas/navegador/v02-plano.spec.ts` | `tests/browser/v02-floorPlan.spec.ts` |
@@ -4520,7 +4524,7 @@ User-visible URLs. The 0.3 URLs keep working: the frontend reroutes every old pa
 | `src/lib/idioma/es/red.ts` | `src/lib/language/es/network.ts` |
 | `src/lib/idioma/es/resto.ts` | `src/lib/language/es/rest.ts` |
 | `src/lib/idioma/idioma.svelte.ts` | `src/lib/language/language.svelte.ts` |
-| `src/lib/idioma/servidor.ts` | `src/lib/language/server.ts` |
+| `src/lib/idioma/servidor.ts` | `src/lib/language/serverTexts.ts` |
 | `src/lib/idioma/tipos.ts` | `src/lib/language/types.ts` |
 | `src/lib/idioma/valores.ts` | `src/lib/language/values.ts` |
 | `src/lib/movimiento/Letras.svelte` | `src/lib/motion/Letters.svelte` |
@@ -7422,6 +7426,7 @@ Port names, AP names and device ids inside a key are data and stay as they are (
 | `acerca desde`, `version desde` | `about since`, `version since` |
 | `agente <id>`, `bloqueo <id>`, `ficha <id>`, `programada <id>` | `agent <id>`, `block <id>`, `profile <id>`, `scheduled_change <id>` |
 | `pared panel <key>`, `paneles <user>`, `silencio <device> <finding>` | `wall panel <key>`, `panels <user>`, `silence <device> <finding>` |
+| `respaldo_fallas <device>`, `respaldo previo <device>`, `importado <file>` | `backup_failures <device>`, `backup previous <device>`, `imported <file>` |
 | `plan <port>`, `version <id>` | unchanged |
 
 ### SQLite, decisions
@@ -7488,14 +7493,14 @@ Port names, AP names and device ids inside a key are data and stay as they are (
 | `release/guardian/permitidos.txt` | `release/guardian/allowlist.txt` |
 | `release/herramientas/` (traer.sh, salud/) | `release/tools/` (fetch.sh, health/) |
 | `release/imagen-sd/` | `release/sd-image/` |
-| `imagen-sd/armar.sh`, `revisar.sh`, `primer-arranque.sh`, `sbom-para-guardian.py` | `build.sh`, `check.sh`, `first-run.sh`, `sbom-for-guardian.py` |
+| `imagen-sd/armar.sh`, `revisar.sh`, `primer-arranque.sh`, `sbom-para-guardian.py` | `build.sh`, `check.sh`, `first-run.sh`, `sbom-for-guardian.py` (`first-run.sh --nota` → `--notice`) |
 | `tonatiuh-primer-arranque.service`, `tonatiuh-nota.service/.timer` | `tonatiuh-first-run.service`, `tonatiuh-notice.service/.timer` |
 | `release/imagenes/` | `release/images/` |
 | `imagenes/nucleo.Dockerfile`, `servicio.Dockerfile` | `core.Dockerfile`, `service.Dockerfile` |
 | `imagenes/puerta/` (instalar/estilo.css) | `images/edge/` (install/style.css) |
 | `imagenes/mosquitto/vigilante.sh` | `images/mosquitto/watcher.sh` |
 | `release/matriz/` | `release/matrix/` |
-| `matriz/celda.sh`, `celdas.txt`, `matriz.sh`, `traer.sh`, `imagenes.sha256` | `cell.sh`, `cells.txt`, `matrix.sh`, `fetch.sh`, `images.sha256` |
+| `matriz/celda.sh`, `celdas.txt`, `matriz.sh`, `traer.sh`, `imagenes.sha256` | `cell.sh`, `cells.txt`, `matrix.sh`, `fetch.sh`, `images.sha256` (`matrix.sh --completa` → `--full`) |
 | `matriz/red-simulada.sh`, `lectura-descubre.py`, `sin_ssh_test.sh`, `resultado-0.x.md` | `simulated-lan.sh`, `read-discovery.py`, `no_ssh_test.sh`, `result-0.x.md` |
 | `release/pruebas/` | `release/tests/` (`instalador/` → `installer/`, `comun.sh` → `common.sh`) |
 | `release/salida/` | `release/output/` (with `TONATIUH_SALIDA` → `TONATIUH_OUTPUT`) |

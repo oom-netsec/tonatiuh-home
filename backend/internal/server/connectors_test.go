@@ -96,6 +96,32 @@ func TestOtherDownSwitchSeesInItsConnector(t *testing.T) {
 	}
 }
 
+// Audit 0.4 (C21): an snmp switch's source (sw-<key>, its key in snmp's block) counts for snmp, not for cisco-ios.
+func TestSNMPSwitchSourceIsSNMPs(t *testing.T) {
+	b := newBench(t)
+	if err := connector.WriteBlocks(b.s.blocksPath(), map[string]connector.Block{"snmp": {Fields: map[string]any{"snmp.devices": []any{map[string]any{"key": "garage", "host": "192.0.2.30"}}}, Changed: b.now(), Who: "admin"}}); err != nil {
+		t.Fatal(err)
+	}
+	b.re.connectors = []collector.ConnectorState{{ID: "cisco-ios", State: "running", Missing: []string{}}, {ID: "snmp", State: "running", Missing: []string{}}}
+	if _, err := b.v.Receive(ctx, reading.Batch{Source: "sw-garage", When: b.now(), EveryS: 60, Error: "the switch did not answer"}); err != nil {
+		t.Fatal(err)
+	}
+	var l []seenConnector
+	b.good(req{method: "GET", rpath: "/api/v1/settings/connectors", role: "admin"}, &l)
+	for _, x := range l {
+		switch x.Id {
+		case "snmp":
+			if x.Error == nil || *x.Error != "the switch did not answer" {
+				t.Errorf("%+v", x)
+			}
+		case "cisco-ios":
+			if x.Error != nil {
+				t.Errorf("not cisco-ios's: %+v", x)
+			}
+		}
+	}
+}
+
 // A connector that runs but left out a misconfigured switch says so: warning, with why.
 func TestConnectorThatRunsWithNotices(t *testing.T) {
 	b := newBench(t)

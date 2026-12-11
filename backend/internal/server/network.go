@@ -475,6 +475,14 @@ func (s *Server) Switch(ctx context.Context, q api.SwitchRequestObject) (api.Swi
 	if d == nil {
 		return nil, noData("from the switch", "error.no_data.switch")
 	}
+	r.Name, r.Model, r.Description = d.Name, d.Model, d.Description
+	if len(d.Unknowns) > 0 {
+		u := make([]api.SwitchUnknowns, len(d.Unknowns)) // keys: their text is switch.unknown.<key>
+		for i, x := range d.Unknowns {
+			u[i] = api.SwitchUnknowns(x)
+		}
+		r.Unknowns = &u
+	}
 	r.Temperature, r.Cpu, r.PoeUsedW, r.PoeBudgetW, r.UptimeS, r.StpChanges = f32(d.Temperature), f32(d.CPU), f32(d.PoEUsedW), f32(d.PoEBudgetW), ent(d.OnS), ent(d.STPChanges)
 	r.Vlans = append(r.Vlans, d.VLANs...)
 	for _, p := range d.Ports {

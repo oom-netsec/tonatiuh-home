@@ -35,6 +35,16 @@ func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) 
 		por[d.ID] = d
 	}
 	active := s.LiveHub.Sources()
+	snmpKeys := map[string]bool{} // an sw-<key> source is snmp's if its key is in snmp's block, cisco-ios's otherwise (audit 0.4, C21)
+	if l, ok := blocks["snmp"].Fields["snmp.devices"].([]any); ok {
+		for _, x := range l {
+			if m, ok := x.(map[string]any); ok {
+				if k, ok := m["key"].(string); ok {
+					snmpKeys[k] = true
+				}
+			}
+		}
+	}
 	r := api.Connectors200JSONResponse{}
 	for _, f := range connector.List() {
 		x := api.Connector{Id: f.ID, Version: f.Version, State: "unknown", Missing: []string{}, Sources: f.Sources, Writes: []api.ConnectorWrites{}, Unknowns: f.NotKnows}
@@ -74,8 +84,10 @@ func (s *Server) Connectors(ctx context.Context, _ api.ConnectorsRequestObject) 
 			case "running":
 				x.LargestKb, x.LargestKbSince = d.LargestKb, d.LargestKbSince
 				worst := -1
-				for i, v := range active { // the switch source is every switch's: sw-<key> too
-					if _, sw := reading.SwitchKey(v.ID); (slices.Contains(f.Sources, v.ID) || sw && slices.Contains(f.Sources, reading.Switch)) &&
+				for i, v := range active { // cisco-ios's switch source is all its switches': sw-<key> too, except snmp's
+					k, sw := reading.SwitchKey(v.ID)
+					mine := slices.Contains(f.Sources, v.ID) || sw && k != reading.Main && (f.ID == "snmp" && snmpKeys[k] || slices.Contains(f.Sources, reading.Switch) && !snmpKeys[k])
+					if mine &&
 						(worst < 0 || severity[v.State] > severity[active[worst].State]) {
 						worst = i
 					}
@@ -113,7 +125,7 @@ func (s *Server) limitNear(ctx context.Context) []reports.Finding {
 		}
 		r = append(r, reports.Finding{Level: "review", Rule: "connector_near_limit", Object: d.ID,
 			What:   fmt.Sprintf("The largest delivery from “%s” was %d KB: over half its cap (%d KB)", d.ID, *d.LargestKb, f.Limit.ReadingKb),
-			Review: "Raise its lecturaKb in conectores.yaml before a reading gets dropped",
+			Review: "Raise its readingKb in connectors.yaml before a reading gets dropped",
 			Texts:  texts.Texts{"what": texts.T("finding.connector_near_limit.what", "connector", d.ID, "kb", *d.LargestKb, "limit", f.Limit.ReadingKb), "review": texts.T("finding.connector_near_limit.review")}})
 	}
 	return r

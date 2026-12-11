@@ -145,11 +145,8 @@ func source(c reading.Camera, k Credential) string {
 		u.Path, u.RawPath, u.RawQuery = r.Path, r.RawPath, r.RawQuery
 		return u.String()
 	}
-	if c.Type == "dahua" {
-		u.Path, u.RawQuery = "/cam/realmonitor", fmt.Sprintf("channel=%d&subtype=1", c.Channel)
-	} else {
-		u.Path = "/stream2"
-	}
+	r, _ := url.Parse(testPath(c.Type, c.Channel)) // tapo or dahua: the stream the test tries too
+	u.Path, u.RawQuery = r.Path, r.RawQuery
 	return u.String()
 }
 

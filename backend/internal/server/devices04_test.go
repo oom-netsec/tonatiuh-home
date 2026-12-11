@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,6 +64,12 @@ func TestAboutGivesDocsAndReportLinks(t *testing.T) {
 	if docsBase("", "0.4.0") != nil || deviceReport("") != nil || *deviceReport(repo) != repo+"issues/new?template=device_report.yml" {
 		t.Fatal("no repo, no links")
 	}
+	for _, bad := range []string{"http://example.invalid/tonatiuh/", "https://example.invalid/tonatiuh", "javascript:alert(1)//", "https://example.invalid/a b/",
+		"https://example.invalid/t\"><x/", "https:///", "https://user@example.invalid/t/"} { // audit 0.4 (K9): a bad -X bootstrap.Repo gives no links
+		if docsBase(bad, "0.4.0") != nil || deviceReport(bad) != nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
 	b := newBench(t)
 	var a struct{ DocsBase, DeviceReportUrl *string }
 	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)
@@ -123,5 +130,17 @@ func TestNetworkControllers(t *testing.T) {
 	if len(l) != 2 || l[0].Connector != "openwrt" || l[0].When == nil || l[0].Data == nil || l[0].Data.Clients[0].Mac != "00:00:5e:00:53:21" || !l[0].Data.Clients[0].LeaseOnly || l[0].Data.DroppedNoMac != 1 ||
 		l[1].Connector != "mikrotik" || l[1].Data != nil || l[1].Error == nil {
 		t.Fatalf("%+v", l)
+	}
+	// audit 0.4 (K2): a source's error carries addresses, users and URLs; outside the admin, the public text (as /settings/sources)
+	if _, err := b.v.Receive(ctx, reading.Batch{Source: "unifi", When: b.now(), EveryS: 30, Error: `Post "https://192.0.2.77:8443/api/login": dial tcp (user tonatiuh-ro)`}); err != nil {
+		t.Fatal(err)
+	}
+	for role, raw := range map[string]bool{"admin": true, "viewer": false, "wall": false} {
+		b.good(req{method: "GET", rpath: "/api/v1/network/controllers", role: role}, &l)
+		for _, x := range l {
+			if x.Connector == "unifi" && (x.Error == nil || strings.Contains(*x.Error, "192.0.2.77") != raw || strings.Contains(*x.Error, "tonatiuh-ro") != raw) {
+				t.Errorf("%s: %v", role, *x.Error)
+			}
+		}
 	}
 }

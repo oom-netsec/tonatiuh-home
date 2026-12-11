@@ -691,7 +691,7 @@ func (s *session) post(ctx context.Context, rpath, body string) ([]byte, error) 
 	}
 	r, err := s.t.H.Do(q)
 	if err != nil {
-		return nil, errors.New("tplink: no contesta")
+		return nil, errors.New("tplink: not answering")
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {

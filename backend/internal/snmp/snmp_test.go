@@ -151,3 +151,17 @@ func TestV3DES(t *testing.T) {
 		t.Fatal("AES is not DES")
 	}
 }
+
+// Audit 0.4 (C23): a v2c client never writes: it refuses before sending anything.
+func TestV2cNeverWrites(t *testing.T) {
+	a := fakeagent.New(t, map[string]any{".1.3.6.1.9.3": "before"})
+	a.SetCommunity("made-up-community")
+	c, err := New(Config{Host: "127.0.0.1", Port: a.Port, Community: "made-up-community", Wait: 300 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if err := c.Write(ctx, Change{".1.3.6.1.9.3", "x"}); err == nil || !strings.Contains(err.Error(), "only for reading") || len(a.Writes()) != 0 {
+		t.Fatal(err, a.Writes())
+	}
+}

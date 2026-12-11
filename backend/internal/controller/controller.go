@@ -165,7 +165,7 @@ type Session struct {
 func Open(ctx context.Context, c Config) (*Session, error) {
 	p, lacking := c.read()
 	if len(lacking) > 0 {
-		return nil, fmt.Errorf("%w: falta %s", ErrKey, strings.Join(lacking, ", "))
+		return nil, fmt.Errorf("%w: missing %s", ErrKey, strings.Join(lacking, ", "))
 	}
 	var d net.Dialer
 	ctx1, end1 := context.WithTimeout(ctx, connectLimit)

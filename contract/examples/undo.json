@@ -1,1 +1,1 @@
-{"id": "0197a000-0000-7000-8000-000000000007", "when": "2026-11-29T18:00:00Z", "who": "admin", "object": "equipo", "objectId": "0197a000-0000-7000-8000-000000000001", "summary": "Cambió el nombre", "before": {"nombre": "A"}, "after": {"nombre": "B"}, "undone": false}
+{"id": "0197a000-0000-7000-8000-000000000007", "when": "2026-11-29T18:00:00Z", "who": "admin", "object": "device", "objectId": "0197a000-0000-7000-8000-000000000001", "summary": "Changed name of B", "before": {"name": "A"}, "after": {"name": "B"}, "undone": false}

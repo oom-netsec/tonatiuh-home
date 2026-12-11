@@ -79,7 +79,7 @@ func (c Account) open(ctx context.Context) (*mqtt.Connection, error) {
 	}
 	if err := x.Subscribe(c.report()); err != nil {
 		x.Close()
-		return nil, errConnection
+		return nil, clean(err) // a denied subscription is a rejection: retrying does not help
 	}
 	return x, nil
 }

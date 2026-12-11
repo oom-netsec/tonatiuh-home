@@ -252,18 +252,18 @@ func TestCompare(t *testing.T) {
 	a, _ := x.take(t)
 	x.now = x.now.Add(time.Hour)
 	x.sw = strings.Replace(strings.Replace(cfg, "publica RO", "otra RO", 1), "10:00:00", "12:00:00", 1)
-	c, err := x.r.Compare(ctx, "switch", a.ID, "running", "jefe")
+	c, err := x.r.Compare(ctx, "switch", a.ID, "now", "jefe")
 	if err != nil || c.Changes != 1 || c.Removes+c.Adds != 0 || len(c.Rows) < 20 {
 		t.Fatalf("it shows that a password changed, without showing it: %+v %v", c, err)
 	}
 	n := x.times
 	for range 3 { // whoever looks doesn't ask the device every moment
-		x.r.Compare(ctx, "switch", a.ID, "running", "jefe")
+		x.r.Compare(ctx, "switch", a.ID, "now", "jefe")
 	}
 	if x.times != n {
 		t.Fatal(x.times)
 	}
-	if c, err = x.r.Compare(ctx, "switch", "running", "startup", "jefe"); err != nil || c.Changes+c.Removes+c.Adds != 0 {
+	if c, err = x.r.Compare(ctx, "switch", "now", "start", "jefe"); err != nil || c.Changes+c.Removes+c.Adds != 0 {
 		t.Fatalf("the certificate is not a difference: %+v %v", c, err)
 	}
 	if c, err = x.r.ComparePorts(ctx, "switch", a.ID, "Gi0/1", "Gi0/2", "jefe"); err != nil || c.Changes != 1 || c.Adds != 1 || c.Removes != 0 {
@@ -274,7 +274,7 @@ func TestCompare(t *testing.T) {
 			t.Fatal(p, err)
 		}
 	}
-	for _, p := range [][3]string{{"nada", "a", "b"}, {"switch", "a", "b"}, {"ewc", "startup", "startup"}, {"modem", "running", "running"}} {
+	for _, p := range [][3]string{{"nada", "a", "b"}, {"switch", "a", "b"}, {"ewc", "start", "start"}, {"modem", "now", "now"}} {
 		if _, err := x.r.Compare(ctx, p[0], p[1], p[2], "jefe"); code(err) != 404 {
 			t.Fatal(p, err)
 		}
@@ -502,12 +502,12 @@ func TestTasksSeenTo(t *testing.T) {
 		t.Error(last)
 	}
 	av = nil
-	if _, err := x.r.Compare(ctx, "switch", "running", a.ID, "jefe"); err != nil {
+	if _, err := x.r.Compare(ctx, "switch", "now", a.ID, "jefe"); err != nil {
 		t.Fatal(err)
 	}
 	goes("just read: nothing is asked")
 	x.now = x.now.Add(time.Hour)
-	if _, err := x.r.Compare(ctx, "switch", "running", "startup", "jefe"); err != nil {
+	if _, err := x.r.Compare(ctx, "switch", "now", "start", "jefe"); err != nil {
 		t.Fatal(err)
 	}
 	one := []string{"read_config switch in_progress  jefe", "read_config switch in_progress reading jefe", "read_config switch done  jefe"}
@@ -549,10 +549,10 @@ func TestCloseAppNotCutsReading(t *testing.T) {
 	}
 	c, closeFn := context.WithCancel(ctx)
 	ready := make(chan error, 2)
-	go func() { _, err := x.r.Compare(c, "switch", "running", "running", "jefe"); ready <- err }()
+	go func() { _, err := x.r.Compare(c, "switch", "now", "now", "jefe"); ready <- err }()
 	<-entered
 	closeFn()
-	go func() { _, err := x.r.Compare(ctx, "switch", "running", "running", "other"); ready <- err }()
+	go func() { _, err := x.r.Compare(ctx, "switch", "now", "now", "other"); ready <- err }()
 	if l := x.r.Tasks.Current(); len(l) != 1 || l[0].Who != "jefe" {
 		t.Errorf("%+v", l)
 	}
@@ -581,11 +581,11 @@ func TestReadingsWithoutRow(t *testing.T) {
 		go func() { _, err := x.r.Compare(c, "switch", what, what, "jefe"); ready <- err }()
 	}
 	for range 100 {
-		asks(c, "running")
+		asks(c, "now")
 	}
 	<-entered
 	for range 100 { // another read, which has to wait for its turn
-		asks(c, "startup")
+		asks(c, "start")
 	}
 	time.Sleep(50 * time.Millisecond)
 	leave()
@@ -611,7 +611,7 @@ func TestReadingWithPanic(t *testing.T) {
 	x.r.Tasks = tasks.New(time.Now, func(y tasks.Task) { last = y })
 	good := x.r.sources["switch"]
 	x.r.sources["switch"] = func(context.Context) ([]byte, error) { panic("x") }
-	if _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); err == nil || last.Phase != orders.Failed {
+	if _, err := x.r.Compare(ctx, "switch", "now", "now", "jefe"); err == nil || last.Phase != orders.Failed {
 		t.Fatal(err, last)
 	}
 	func() {
@@ -622,7 +622,7 @@ func TestReadingWithPanic(t *testing.T) {
 		t.Fatalf("%+v", last)
 	}
 	x.r.sources["switch"] = good
-	if _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); err != nil {
+	if _, err := x.r.Compare(ctx, "switch", "now", "now", "jefe"); err != nil {
 		t.Fatal("it stayed taken", err)
 	}
 }
@@ -648,7 +648,7 @@ func TestSameReadingShares(t *testing.T) {
 	}
 	ready := make(chan error, 50)
 	for range 50 {
-		go func() { _, err := x.r.Compare(ctx, "switch", "running", "running", "jefe"); ready <- err }()
+		go func() { _, err := x.r.Compare(ctx, "switch", "now", "now", "jefe"); ready <- err }()
 	}
 	x.until(t, "for the 50 to wait", func() bool {
 		x.r.flightMu.Lock()

@@ -25,8 +25,10 @@ type NetworkData struct {
 	Interfaces   []NetInterface `json:"interfaces"`
 	APs          []NetAP        `json:"aps"`
 	Switches     []NetSwitch    `json:"switches"`
+	Gateways     []NetGateway   `json:"gateways,omitempty"` // only a controller that manages them (omada)
 	WAN          *NetWAN        `json:"wan"`
 	DroppedNoMac int            `json:"droppedNoMac"`
+	Unknowns     []string       `json:"unknowns,omitempty"` // clear_text: read over plain http, its login and data unencrypted
 }
 
 // NetSystem: the device itself.
@@ -74,6 +76,13 @@ type NetSwitch struct {
 	Name  *string         `json:"name"`
 	Model *string         `json:"model"`
 	Ports []NetSwitchPort `json:"ports"`
+}
+
+// NetGateway managed by a controller (the router it adopted).
+type NetGateway struct {
+	MAC   string  `json:"mac"`
+	Name  *string `json:"name"`
+	Model *string `json:"model"`
 }
 
 // NetSwitchPort of a controller's switch.

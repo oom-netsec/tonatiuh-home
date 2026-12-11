@@ -2,6 +2,7 @@ package connector
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -84,7 +85,7 @@ func TestRequiredIsThatCodeRequired(t *testing.T) {
 // snmp: devices [{key, host, port?, version?}] (v3 if missing), at most 8; secrets per device, never another connector's.
 func TestSNMPBlock(t *testing.T) {
 	f, ok := From("snmp")
-	if !ok || !slices.Equal(f.Sources, []string{"snmp"}) {
+	if !ok || !slices.Equal(f.Sources, []string{"sw-<key>"}) { // one per device (audit 0.4, C21)
 		t.Fatal(f)
 	}
 	dev := func(m map[string]any) map[string]any { return map[string]any{"snmp.devices": []any{m}} }
@@ -113,5 +114,77 @@ func TestSNMPBlock(t *testing.T) {
 	}
 	if c.SecretHas("SNMP_GARAGE_USER") {
 		t.Error("not cisco-ios's")
+	}
+}
+
+// Audit 0.4 (K1): every list field declares its items, so a form can ask for each element's fields and secrets; the validator and
+// the secrets accepted are the ones declared.
+func TestItemsDeclareEveryListField(t *testing.T) {
+	for _, f := range List() {
+		for _, c := range f.Fields() {
+			it, there := f.Items[c.Name]
+			if (c.Type == "list") != there {
+				t.Errorf("%s.%s: list %v, items %v", f.ID, c.Name, c.Type == "list", there)
+			}
+			if !there {
+				continue
+			}
+			names := map[string]ItemField{}
+			for _, x := range it.Fields {
+				names[x.Name] = x
+				if !slices.Contains([]string{"key", "ip", "port", "choice"}, x.Type) || x.Type == "choice" && (len(x.Choices) == 0 || x.Default != "" && !slices.Contains(x.Choices, x.Default)) {
+					t.Errorf("%s.%s.%s: %+v", f.ID, c.Name, x.Name, x)
+				}
+				if Label(ItemFieldKey(c.Name, x.Name)) == "" {
+					t.Errorf("%s: no label", ItemFieldKey(c.Name, x.Name))
+				}
+			}
+			if names["key"].Type != "key" || names["key"].Optional {
+				t.Errorf("%s.%s: every element has a required key", f.ID, c.Name)
+			}
+			for _, s := range it.Secrets {
+				if strings.Count(s.Name, "{KEY}") != 1 || !f.SecretHas(SecretName(s.Name, "core-2")) || Label(ItemSecretKey(s.Name)) == "" {
+					t.Errorf("%s: %s", f.ID, s.Name)
+				}
+				for k, v := range s.When {
+					if !slices.Contains(names[k].Choices, v) {
+						t.Errorf("%s: when %s=%s is not a choice", s.Name, k, v)
+					}
+				}
+			}
+		}
+		for n := range f.Items {
+			if !slices.ContainsFunc(f.Fields(), func(c Field) bool { return c.Name == n }) {
+				t.Errorf("%s: items for %s, which is not a field", f.ID, n)
+			}
+		}
+	}
+	s, _ := From("snmp")
+	if SecretName("SNMP_{KEY}_USER", "core-2") != "SNMP_CORE_2_USER" || ItemSecretKey("SNMP_{KEY}_USER") != "connector.secret.snmp_user" || ItemFieldKey("snmp.devices", "host") != "connector.field.snmp_devices.host" {
+		t.Fatal("names")
+	}
+	dev := map[string]any{"snmp": map[string]any{"devices": []any{map[string]any{"key": "core-2", "host": "192.0.2.30"}}}}
+	if m := s.Missing(dev, nil); len(m) != 0 { // a device without its secrets is left out on its own, the others read (collector)
+		t.Fatal(m)
+	}
+}
+
+// Audit 0.4: a fingerprint with colons is valid (C13), and a changed fingerprint is another destination, so the saved secrets are
+// not reused for it (C15).
+func TestFingerprintFormsAndDestination(t *testing.T) {
+	o, _ := From("openwrt")
+	fp := strings.Repeat("ab", 32)
+	colons := strings.TrimSuffix(strings.Repeat("AB:", 32), ":")
+	for _, v := range []string{fp, colons} {
+		if err := o.Validate(map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": v}, nil); err != nil {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+	a := map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": fp}
+	if !o.SameDestination(a, map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": colons}) {
+		t.Error("the same fingerprint written with colons")
+	}
+	if o.SameDestination(a, map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": strings.Repeat("cd", 32)}) {
+		t.Error("another certificate is another destination")
 	}
 }

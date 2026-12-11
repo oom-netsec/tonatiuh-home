@@ -345,6 +345,6 @@ func (a *Actions) RunPermission(ctx context.Context, id string, o orders.Occasio
 	if err != nil {
 		return nothing, err
 	}
-	a.log.Info("cambio programado", "id", id, "action", p.Action, "port", p.Port, "who", p.Who, "due", fmt.Sprint(o.Due))
+	a.log.Info("scheduled change", "id", id, "action", p.Action, "port", p.Port, "who", p.Who, "due", fmt.Sprint(o.Due))
 	return e, nil
 }

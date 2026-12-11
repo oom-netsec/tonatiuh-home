@@ -207,7 +207,13 @@ func (v *running) RunTest(ctx context.Context, id string, fields map[string]any,
 	start := time.Now()
 	p.Read = []collector.Read{}
 	defer func() { p.DurationMs = int(time.Since(start) / time.Millisecond) }()
-	bad := func(m string) collector.Test { p.Error = &m; return p }
+	bad := func(m string) collector.Test { // as a batch's error: never a device's whole message (audit 0.4, C2)
+		if r := []rune(m); len(r) > 300 {
+			m = string(r[:300]) + "…"
+		}
+		p.Error = &m
+		return p
+	}
 	if v.hung.Load() > 0 { // a reading that ignored the limit is still alive: no other one is launched on top
 		return bad("a previous test is still hung: wait for it to finish")
 	}

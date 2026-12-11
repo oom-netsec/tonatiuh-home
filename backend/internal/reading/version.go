@@ -1,6 +1,7 @@
 package reading
 
 import (
+	"errors"
 	"strings"
 	"time"
 	"unicode"
@@ -32,6 +33,25 @@ type Version struct {
 // Empty: it said nothing.
 func (v Version) Empty() bool {
 	return v.SO == "" && v.Version == "" && v.Serial == "" && v.Model == ""
+}
+
+// ErrRefused: the device refused the credentials (wrong user, password, key or token). A module wraps it so the engine backs off
+// instead of retrying the admin login every minute (audit 0.4, C5).
+var ErrRefused = errors.New("refused")
+
+// Said: a device's own message as it may go into an error: control characters out, at most 200 characters (audit 0.4, C2: a
+// hostile controller's 5 MB message must not reach the queue or the screen).
+func Said(t string) string {
+	t = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, t)
+	if r := []rune(strings.TrimSpace(t)); len(r) > 200 {
+		return string(r[:200]) + "…"
+	}
+	return strings.TrimSpace(t)
 }
 
 // FromDevice cleans what a device said: one line, no control characters, short; empty if it isn't text.

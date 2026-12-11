@@ -456,7 +456,7 @@ type exports struct {
 
 func (e exports) VisitExportAuditLogResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/x-ndjson")
-	w.Header().Set("Content-Disposition", `attachment; filename="bitacora.ndjson"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="audit-log.ndjson"`)
 	return e.s.Book.Export(e.ctx, w)
 }
 
@@ -518,9 +518,9 @@ func comparison(c backups.Comparison) api.Comparison {
 	return r
 }
 
-// savedOnly: "running" and "startup" ask the switch for a copy (it writes over SNMP and opens TFTP): admin only.
+// savedOnly: "now" and "start" ask the switch for a copy (it writes over SNMP and opens TFTP): admin only.
 func savedOnly(ctx context.Context, sides ...string) error {
-	if de(ctx).ses.Role != sessions.Admin && (slices.Contains(sides, "running") || slices.Contains(sides, "startup")) {
+	if de(ctx).ses.Role != sessions.Admin && slices.ContainsFunc(sides, func(x string) bool { return slices.Contains([]string{"now", "start", "running", "startup"}, x) }) {
 		return fault.Forbidden("no_permission", "Only an administrator can request the device's configuration; compare stored backups instead").T("error.backup.admin_only")
 	}
 	return nil

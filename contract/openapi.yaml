@@ -3780,7 +3780,7 @@ paths:
     get:
       operationId: supportedDevices
       summary: 'Add device: the supported-device catalog, per brand and family'
-      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; the first entry whose models match is the one shown'
+      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; a brand''s families do not overlap and its catch-all «*» comes last (the catalog''s own test checks it), so the first entry whose models match is the model''s own family'
       tags:
       - connectors
       x-roles:
@@ -4139,7 +4139,7 @@ paths:
     get:
       operationId: networkControllers
       summary: 'Routers and controllers read by a connector (openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear): their latest reading'
-      description: One entry per connector that has a block. Its clients also go to «On your network» and to presence, by MAC
+      description: 'One entry per router or controller connector the collector runs or that has delivered (with an error, data is the last good reading). error is the collector''s own only for the admin; for viewer and wall, its public text (as /settings/sources). Its clients also go to «On your network» and to presence, by MAC'
       tags:
       - network
       x-roles:
@@ -8069,8 +8069,12 @@ components:
               - '?'
             class:
               type: integer
+              nullable: true
+              description: null if the switch does not say
             watts:
               type: number
+              nullable: true
+              description: null if not known (an snmp switch has no per-port power)
           required:
           - state
           - class
@@ -8201,6 +8205,35 @@ components:
       type: object
       additionalProperties: false
       properties:
+        name:
+          type: string
+          nullable: true
+          description: What the switch says about itself (an snmp switch, sysName); absent if it says nothing or it is the main cisco-ios one
+        model:
+          type: string
+          nullable: true
+          description: Its chassis model (ENTITY-MIB), only if it lists a single chassis
+        description:
+          type: string
+          nullable: true
+          description: The first line of its sysDescr
+        unknowns:
+          type: array
+          description: 'What it could not know, or how it was read, by key; its text is switch.unknown.<key> in texts/*.yaml (the web app''s catalog); absent for cisco-ios. counters32: no 64-bit counters, rates wrap sooner; poe, lldp, temperature, model: not published; bridge: no bridge port map, so no MACs, LLDP or PoE per port; macs: the MAC table can''t be trusted; port_state, speed: not published; clear_text: SNMP v2c, the community travels in clear text; des_privacy: DES privacy, weak'
+          items:
+            type: string
+            enum:
+            - counters32
+            - poe
+            - lldp
+            - temperature
+            - model
+            - bridge
+            - macs
+            - port_state
+            - speed
+            - clear_text
+            - des_privacy
         temperature:
           type: number
           nullable: true
@@ -8463,6 +8496,7 @@ components:
     CameraTest:
       type: object
       additionalProperties: false
+      description: 'tapo and dahua try the same stream the camera gets once added (tapo /stream2; dahua /cam/realmonitor with its channel), on port (554 if missing)'
       properties:
         ip:
           type: string
@@ -8472,6 +8506,14 @@ components:
           enum:
           - onvif
           - rtsp
+          - tapo
+          - dahua
+        channel:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 32
+          description: dahua only; 1 if missing
         port:
           type: integer
           nullable: true
@@ -8729,8 +8771,11 @@ components:
           nullable: true
         errors:
           type: array
+          description: 'Its notices and errors, in English; texts.errors.<i> translates each one (error.bambu.rejected, bambu.hms {code}, bambu.error {code})'
           items:
             type: string
+        texts:
+          $ref: '#/components/schemas/Texts'
         read:
           type: string
           format: date-time
@@ -9895,7 +9940,7 @@ components:
           description: Since when `largestKb` has been measured (the first delivery that was stored). Null when `largestKb` is null
         sources:
           type: array
-          description: The Source ids it fills
+          description: 'The Source ids it fills; sw-<key> stands for one per device of its list (snmp), each with that device''s key'
           items:
             type: string
         discovers:
@@ -10023,10 +10068,10 @@ components:
         connector:
           type: string
           pattern: ^[a-z][a-z0-9-]{1,30}$
-          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and ping)'
+          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and WS-Discovery)'
         available:
           type: boolean
-          description: 'Its connector is compiled in. false: it is coming in 0.4 and cannot be set up yet'
+          description: 'Its connector is compiled in. false: it is designed but not built yet (devices.yaml upcoming) and cannot be set up'
         verified:
           type: object
           additionalProperties: false
@@ -10266,6 +10311,8 @@ components:
                 nullable: true
               ports:
                 type: array
+                nullable: true
+                description: null when the controller gives no ports for it (omada)
                 items:
                   type: object
                   additionalProperties: false
@@ -10297,6 +10344,26 @@ components:
             - name
             - model
             - ports
+        gateways:
+          type: array
+          description: Only a controller that manages gateways (omada); absent otherwise
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              mac:
+                type: string
+                pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+              name:
+                type: string
+                nullable: true
+              model:
+                type: string
+                nullable: true
+            required:
+            - mac
+            - name
+            - model
         wan:
           type: object
           additionalProperties: false
@@ -10324,7 +10391,14 @@ components:
         droppedNoMac:
           type: integer
           minimum: 0
-          description: Clients the device listed without a MAC; not shown (presence never keys on an IP alone)
+          description: Clients the device listed without a valid MAC; not shown (presence never keys on an IP alone)
+        unknowns:
+          type: array
+          description: 'clear_text: read over plain http, so its login and what it reads travel unencrypted (text switch.unknown.clear_text)'
+          items:
+            type: string
+            enum:
+            - clear_text
       required:
       - system
       - clients
@@ -10382,7 +10456,7 @@ components:
                 description: Technical key of the secret; never translated
               label:
                 type: string
-                description: What is shown, in Spanish (connector.secret.<lowercase name>); in another language, texts.label
+                description: What is shown, canonical English (connector.secret.<lowercase name>); in another language, texts.label
               optional:
                 type: boolean
               texts:
@@ -10429,7 +10503,7 @@ components:
           description: As in connectors.yaml (switch.host); in the block it is the same, with a dot. Technical key; never translated
         label:
           type: string
-          description: What is shown, in Spanish (connector.field.<name with _ and lowercase>); in another language, texts.label
+          description: What is shown, canonical English (connector.field.<name with _ and lowercase>); in another language, texts.label
         type:
           type: string
           enum:
@@ -10444,9 +10518,11 @@ components:
           - list
           - map
           - 'yes'
-          description: 'ip: IPv4; port: 1 to 65535 (or a switch port, in tplink.port); url: http(s), without username or password; fingerprint: SHA-256 in hex; address: host:port; yes: boolean; fields and map: object of string to string; list: the other switches, [{key, host, port?}]'
+          description: 'ip: IPv4; port: 1 to 65535 (or a switch port, in tplink.port); url: http(s), without username or password; fingerprint: SHA-256 in hex; address: host:port; yes: boolean; fields and map: object of string to string; list: up to 8 objects, each as items says'
         optional:
           type: boolean
+        items:
+          $ref: '#/components/schemas/ConnectorItems'
         texts:
           $ref: '#/components/schemas/Texts'
       required:
@@ -10454,6 +10530,79 @@ components:
       - label
       - type
       - optional
+    ConnectorItems:
+      type: object
+      additionalProperties: false
+      description: 'Only for a list field (always there for one): what each element holds, so a form can ask for it, from connectors.yaml items. secrets go one set per element in NewConnectorBlock.secrets (and are reported in ConnectorBlock.secrets) like the fixed ones, each named by replacing {KEY} with the element''s key in upper case and - as _ (core-2 → SNMP_CORE_2_USER)'
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,30}$
+                description: The element's key in the block; never translated
+              label:
+                type: string
+                description: What is shown, canonical (connector.field.<list field>.<name>); in another language, texts.label
+              type:
+                type: string
+                enum:
+                - key
+                - ip
+                - port
+                - choice
+                description: 'key: a-z, digits and -, up to 24, starting with a letter, unique in the list and not switch, ewc, modem, tplink, dvr or other; ip: IPv4; port: 1 to 65535; choice: one of choices'
+              optional:
+                type: boolean
+              choices:
+                type: array
+                items:
+                  type: string
+              default:
+                type: string
+                description: The value a missing choice takes
+              when:
+                type: object
+                additionalProperties:
+                  type: string
+                description: Asked only if the element's other fields have these values (a missing one counts as its default); otherwise it is left out
+              texts:
+                $ref: '#/components/schemas/Texts'
+            required:
+            - name
+            - label
+            - type
+            - optional
+        secrets:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+                pattern: ^[A-Z][A-Z0-9_]*\{KEY\}[A-Z0-9_]*$
+                description: Template of the secret's name; {KEY} as said above. Never translated
+              label:
+                type: string
+                description: What is shown, canonical (connector.secret.<name without {KEY}_, lowercase>); in another language, texts.label
+              when:
+                type: object
+                additionalProperties:
+                  type: string
+                description: Required only if the element's fields have these values (a missing one counts as its default); otherwise not asked
+              texts:
+                $ref: '#/components/schemas/Texts'
+            required:
+            - name
+            - label
+      required:
+      - fields
+      - secrets
     NewConnectorBlock:
       type: object
       additionalProperties: false
@@ -10625,12 +10774,13 @@ components:
         docsBase:
           type: string
           format: uri
-          pattern: ^https://.+/blob/[A-Za-z0-9.+-]+/$
+          pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/blob/[A-Za-z0-9.+-]+/$
           description: 'Base of the guides, pinned to the running version (v<version>/; main/ when the version is not a release). A catalog guide (docs/devices/x.md#a) is docsBase + guide. The web app holds no outside addresses: they come from here. Missing in a development build (the repository is set when releasing)'
         deviceReportUrl:
           type: string
           format: uri
-          description: The «Device report» form, for «My device is not listed». Missing in a development build
+          pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/issues/new\?template=device_report\.yml$
+          description: The «Device report» form, for «My device is not listed». Missing in a development build, or if the repository the build was given is not an https address
       required:
       - version
       - commit

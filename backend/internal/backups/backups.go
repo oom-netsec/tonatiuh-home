@@ -641,12 +641,14 @@ func (c Raw) FromPort(port string) (blk, globals []string, there bool) {
 	return blk, globals, there
 }
 
-// side of a comparison: a backup, what is running «now» or what is in the «startup» configuration.
+// side of a comparison: a backup, what is running «now» or what is in the «start» (startup) configuration. now and start are the
+// contract's names (0.3: ahora, arranque); running and startup are the switch's, never taken from the request.
 func (r *Backups) side(ctx context.Context, device, value, who string) (string, error) {
 	var d []byte
 	typ := r.typ(device)
 	switch value {
-	case "running", "startup":
+	case "now", "start", "running", "startup": // running and startup: the names a build of 0.4 before the audit took; still read
+		value = map[string]string{"now": "running", "start": "startup", "running": "running", "startup": "startup"}[value]
 		f := r.source(device)
 		if value == "startup" {
 			f = r.fromStart(device)

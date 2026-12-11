@@ -2,6 +2,7 @@ package unifi
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"tonatiuh/backend/internal/reading"
 )
 
 // sim answers the UniFi Network application: POST /api/login gives a session cookie; without it, LoginRequired; a read-only admin
@@ -20,13 +22,28 @@ type sim struct {
 	answers map[string]json.RawMessage
 	logins  int
 	expire  bool
+	console bool // a UniFi OS console: /api/auth/login and /proxy/network
 }
 
 func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.asked = append(s.asked, r.Method+" "+r.URL.Path)
-	if r.URL.Path == "/api/login" && r.Method == "POST" {
+	login := "/api/login"
+	if s.console {
+		if r.URL.Path == "/api/login" {
+			w.WriteHeader(404)
+			return
+		}
+		login = "/api/auth/login"
+		if p, ok := strings.CutPrefix(r.URL.Path, "/proxy/network"); ok {
+			r.URL.Path = p
+		} else if r.URL.Path != login {
+			w.WriteHeader(404)
+			return
+		}
+	}
+	if r.URL.Path == login && r.Method == "POST" {
 		var a struct{ Username, Password string }
 		b, _ := io.ReadAll(r.Body)
 		json.Unmarshal(b, &a)
@@ -121,7 +138,7 @@ func TestWrongPasswordNoPermissionAndSite(t *testing.T) {
 	h := httptest.NewServer(s)
 	defer h.Close()
 	bad, _ := New(h.URL, "", "", "tonatiuh", "wrong")
-	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") {
+	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 	other, _ := New(h.URL, "", "branch", "tonatiuh", "made-up-password")
@@ -165,5 +182,30 @@ func TestLab(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("%s: %d clients, %d APs", *d.System.Version, len(d.Clients), len(d.APs))
+	}
+}
+
+// A UniFi OS console: the classic login is not there (404), so it logs in at /api/auth/login and reads under /proxy/network.
+func TestUniFiOSConsole(t *testing.T) {
+	s := fixture(t)
+	s.console = true
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "", "tonatiuh", "made-up-password")
+	d, err := r.Read(t.Context())
+	if err != nil || len(d.Clients) == 0 {
+		t.Fatal(d, err)
+	}
+	for _, a := range s.asked {
+		if a != "POST /api/login" && !slices.Contains(Requests, strings.Replace(a, "/s/default/", "/s/default/", 1)) {
+			t.Errorf("asked %s", a)
+		}
+	}
+	if !slices.Contains(s.asked, "GET /proxy/network/api/s/default/stat/sta") {
+		t.Fatal(s.asked)
+	}
+	bad, _ := New(h.URL, "", "", "tonatiuh", "wrong")
+	if _, err := bad.Read(t.Context()); !errors.Is(err, reading.ErrRefused) {
+		t.Fatal(err)
 	}
 }

@@ -187,7 +187,7 @@ var release = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
 
 // docsBase: the guides of the running version; a build that is not a release reads main. Without a repo (development), nil.
 func docsBase(repo, version string) *string {
-	if repo == "" {
+	if !repoShape.MatchString(repo) {
 		return nil
 	}
 	r := repo + "blob/main/"
@@ -197,8 +197,12 @@ func docsBase(repo, version string) *string {
 	return &r
 }
 
+// repoShape: what the linker may set as the repository (https, a host, a path, a final «/»); anything else gives no links, so a
+// hand-built binary with a bad -X bootstrap.Repo never puts it in a page.
+var repoShape = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/$`)
+
 func deviceReport(repo string) *string {
-	if repo == "" {
+	if !repoShape.MatchString(repo) {
 		return nil
 	}
 	r := repo + "issues/new?template=device_report.yml"

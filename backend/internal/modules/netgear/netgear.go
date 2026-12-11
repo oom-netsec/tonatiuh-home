@@ -13,6 +13,7 @@ import (
 	"html"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,9 @@ const (
 
 // Actions is the closed list.
 var Actions = []string{login, info, attach}
+
+// entry: where each attached device begins in GetAttachDevice's answer.
+var entry = regexp.MustCompile(`@\d+;`)
 
 // Allowed: that SOAP action is in Actions.
 func Allowed(a string) bool { return slices.Contains(Actions, a) }
@@ -66,7 +70,7 @@ func (r *Reader) soap(ctx context.Context, action, args string) (map[string]stri
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	m, last, dec := map[string]string{}, "", xml.NewDecoder(bytes.NewReader(b))
+	m, last, dec := map[string]string{}, "", reading.XMLDecoder(b)
 	for {
 		t, err := dec.Token()
 		if err == io.EOF {
@@ -106,7 +110,7 @@ func (r *Reader) call(ctx context.Context, action string) (map[string]string, er
 			_ = xml.EscapeText(&a, []byte(r.pass))
 			fmt.Fprint(&a, "</Password>")
 			if _, err := r.soap(ctx, login, a.String()); errors.Is(err, errSession) {
-				return nil, errors.New("the Netgear router didn't accept the user or password")
+				return nil, fmt.Errorf("the Netgear router didn't accept the user or password: %w", reading.ErrRefused)
 			} else if err != nil {
 				return nil, err
 			}
@@ -144,22 +148,23 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	if err != nil {
 		return d, err
 	}
-	// «N@1;ip;name;mac;wired|wireless[;link rate;signal %…]@2;…»: the first part is the count
-	parts := strings.Split(a["NewAttachDevice"], "@")
+	// «N@1;ip;name;mac;wired|wireless[;link rate;signal %…]@2;…»: the first part is the count. Split on «@<n>;», not on every «@»: a
+	// device name may hold one (audit 0.4, C18)
+	parts := entry.Split(a["NewAttachDevice"], -1)
 	clients := map[string]reading.NetClient{}
 	for _, p := range parts[min(1, len(parts)):] {
 		f := strings.Split(p, ";")
-		if len(f) < 4 {
-			continue
+		m := ""
+		if len(f) >= 3 {
+			m = reading.MAC(f[2]) // hex digits checked (audit 0.4, C9)
 		}
-		m := strings.ToLower(strings.TrimSpace(f[3]))
-		if len(m) != 17 || strings.Count(m, ":") != 5 {
+		if m == "" {
 			d.DroppedNoMac++
 			continue
 		}
-		c := reading.NetClient{MAC: m, IP: text(f[1]), Name: text(f[2])}
-		if len(f) > 4 {
-			switch strings.ToLower(strings.TrimSpace(f[4])) {
+		c := reading.NetClient{MAC: m, IP: text(f[0]), Name: text(f[1])}
+		if len(f) > 3 {
+			switch strings.ToLower(strings.TrimSpace(f[3])) {
 			case "wired":
 				c.Wired = ptr(true)
 			case "wireless":

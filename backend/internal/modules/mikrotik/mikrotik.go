@@ -1,5 +1,5 @@
 // Package mikrotik reads RouterOS 7 over its REST API (GET only): DHCP leases, Wi-Fi clients (wifi package, legacy wireless and
-// CAPsMAN), interfaces with rates and the system. Read only: a group with read and rest-api is enough, and it asks only Paths.
+// CAPsMAN), interfaces with rates and the system. Read only: a group with read, api and rest-api (without api, REST answers 500), and it asks only Paths.
 package mikrotik
 
 import (
@@ -55,7 +55,7 @@ func (r *Reader) get(ctx context.Context, p string, into any) error {
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "answered 401"):
-			return errors.New("RouterOS didn't accept the user or password")
+			return fmt.Errorf("RouterOS didn't accept the user or password: %w", reading.ErrRefused)
 		case strings.Contains(err.Error(), "answered 400") || strings.Contains(err.Error(), "answered 404"):
 			return fmt.Errorf("%s: %w", p, errMissing)
 		case strings.Contains(err.Error(), "answered 500"): // what RouterOS 7.25.3 answers a user whose group lacks api (lab)
@@ -78,13 +78,7 @@ func text(s string) *string {
 	return &s
 }
 
-func mac(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	if len(s) != 17 || strings.Count(s, ":") != 5 {
-		return ""
-	}
-	return s
-}
+func mac(s string) string { return reading.MAC(s) } // hex digits checked: one bad MAC never costs the batch (audit 0.4, C9)
 
 var uptime = regexp.MustCompile(`(\d+)([wdhms])`)
 
@@ -206,16 +200,24 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if i["type"] == "loopback" || i["name"] == "" {
 			continue
 		}
-		x := reading.NetInterface{Name: i["name"], State: ptr("down")}
+		x := reading.NetInterface{Name: i["name"]} // what it does not say stays null, not «down» or 0 (audit 0.4, C20)
 		switch {
 		case i["disabled"] == "true":
 			x.State = ptr("off")
 		case i["running"] == "true":
 			x.State = ptr("up")
+		case i["running"] == "false":
+			x.State = ptr("down")
+		}
+		_, rx := i["rx-byte"]
+		_, tx := i["tx-byte"]
+		if !rx || !tx {
+			d.Interfaces = append(d.Interfaces, x)
+			continue
 		}
 		c := counters{num(i["rx-byte"]), num(i["tx-byte"]), num(i["rx-error"]) + num(i["tx-error"])}
 		now[x.Name] = c
-		if a, there := r.previous[x.Name]; there && secs > 0 && *x.State == "up" {
+		if a, there := r.previous[x.Name]; there && secs > 0 && x.State != nil && *x.State == "up" {
 			if y := (counters{c.in - a.in, c.out - a.out, c.errors - a.errors}); y.in >= 0 && y.out >= 0 && y.errors >= 0 {
 				x.InBps, x.OutBps, x.Errors = ptr(int64(float64(y.in)*8/secs+.5)), ptr(int64(float64(y.out)*8/secs+.5)), ptr(y.errors)
 			}

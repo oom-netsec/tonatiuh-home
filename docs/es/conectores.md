@@ -181,15 +181,15 @@ La gente llega a un conector por el aparato que tiene. `contract/devices.yaml` e
     verified: {level: hardware, testedOn: "a network printer", tonatiuh: "0.2"}
     guide: docs/devices/printers.md#ipp
     sees:
-    - "State, ink or toner and paper"
+    - "State, and ink or toner levels"
     misses:
     - "Print jobs and their content: not read"
     steps:
     - "Make sure IPP is on (it usually is)"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "In “Add device”, fill in its address, then press “Test”"
 ```
 
-- **`models`**: patrones glob, sin distinguir mayúsculas; se muestra la primera entrada que coincide.
+- **`models`**: patrones glob, sin distinguir mayúsculas. Las familias de una marca no se enciman y su comodín `*` va después de ellas (`TestFirstMatchIsTheModelsFamily` lo revisa), así que la primera entrada que coincide es la familia del modelo.
 - **`guide`**: `docs/devices/<archivo>.md#<ancla>`. Escribe esa sección de la guía en inglés, y su copia en español con el mismo nombre de archivo en `docs/es/devices/` y la misma ancla. La guía dice paso a paso cómo crear el usuario de solo lectura.
 - **`sees`**, **`misses`** y **`steps`** (lo que se ve, lo que no y los pasos): cada frase va también en `contract/texts/en.yaml` (el mismo inglés) y `es.yaml`, con la clave `device.<id>.sees|misses|steps.<i>`.
 - **`verified`**: no lo pongas hasta que el aparato se haya probado de verdad. Se llena solo después de una prueba real, con el nivel (`hardware`, `vendor_software`, `recorded` o `community`), en qué se probó y con qué versión de Tonatiuh. Un conector que todavía no se compila va en `upcoming` y no tiene nada verificado.

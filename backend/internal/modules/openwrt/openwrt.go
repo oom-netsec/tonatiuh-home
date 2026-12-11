@@ -74,11 +74,14 @@ func (r *Reader) call(ctx context.Context, sid, object, method string, args any,
 		if a.Error.Code == -32002 { // access denied: an expired session, or a call the ACL does not allow
 			return errExpired
 		}
-		return fmt.Errorf("%s %s: %s", object, method, a.Error.Message)
+		return fmt.Errorf("%s %s: %s", object, method, reading.Said(a.Error.Message))
 	}
 	var code int
 	if len(a.Result) == 0 || json.Unmarshal(a.Result[0], &code) != nil {
 		return fmt.Errorf("%s %s: no result", object, method)
+	}
+	if code == 6 && object == "session" && method == "login" { // UBUS_STATUS_PERMISSION_DENIED: the user or password
+		return errLogin
 	}
 	if code != 0 {
 		return fmt.Errorf("%s %s: ubus status %d", object, method, code)
@@ -89,13 +92,21 @@ func (r *Reader) call(ctx context.Context, sid, object, method string, args any,
 	return json.Unmarshal(a.Result[1], into)
 }
 
+// maxRadios: the most radio names a reading asks about.
+const maxRadios = 16
+
+var errLogin = fmt.Errorf("OpenWrt didn't accept the user or password (rpcd login): %w", reading.ErrRefused)
+
 func (r *Reader) login(ctx context.Context) error {
 	var s struct {
 		Session string `json:"ubus_rpc_session"`
 	}
 	err := r.call(ctx, noSession, "session", "login", map[string]string{"username": r.user, "password": r.pass}, &s)
-	if err != nil || s.Session == "" {
-		return errors.New("OpenWrt didn't accept the user or password (rpcd login)")
+	switch {
+	case errors.Is(err, errLogin) || errors.Is(err, errExpired) || err == nil && s.Session == "":
+		return errLogin
+	case err != nil: // not the password: a fingerprint to pin, a timeout, a wrong address… said as it is (audit 0.4, C4)
+		return err
 	}
 	r.session = s.Session
 	return nil
@@ -130,13 +141,7 @@ func text(s string) *string {
 }
 
 // mac in lowercase with colons; "" if it is not one.
-func mac(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	if len(s) != 17 || strings.Count(s, ":") != 5 {
-		return ""
-	}
-	return s
-}
+func mac(s string) string { return reading.MAC(s) } // hex digits checked: one bad MAC never costs the batch (audit 0.4, C9)
 
 func band(mhz int) *string {
 	switch {
@@ -164,7 +169,7 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	var ifaces struct {
 		Interface []struct {
 			Interface string `json:"interface"`
-			Up        bool   `json:"up"`
+			Up        *bool  `json:"up"` // nil: it did not say (not «down», audit 0.4 C20)
 			L3        string `json:"l3_device"`
 			Device    string `json:"device"`
 		} `json:"interface"`
@@ -202,6 +207,9 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 			continue
 		}
 		clients[m] = &reading.NetClient{MAC: m, IP: text(l.Ipaddr), Name: text(l.Hostname), LeaseOnly: true}
+	}
+	if len(radios.Devices) > maxRadios { // two calls per radio name it lists: a list this long is not radios (audit 0.4, C22)
+		return d, fmt.Errorf("the router lists %d radios, more than %d", len(radios.Devices), maxRadios)
 	}
 	for _, dev := range radios.Devices {
 		var ri struct{ Frequency int }
@@ -247,11 +255,12 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if i.Interface == "loopback" || dev == "lo" {
 			continue
 		}
-		x := reading.NetInterface{Name: i.Interface, State: ptr("down")}
-		if i.Up {
-			x.State = ptr("up")
+		x := reading.NetInterface{Name: i.Interface}
+		up := i.Up != nil && *i.Up
+		if i.Up != nil {
+			x.State = ptr(map[bool]string{true: "up", false: "down"}[up])
 		}
-		if s, ok := devs[dev]; ok && i.Up {
+		if s, ok := devs[dev]; ok && up {
 			if s.Link != nil && s.Link.Speed > 0 {
 				x.Mbps = ptr(s.Link.Speed)
 			}

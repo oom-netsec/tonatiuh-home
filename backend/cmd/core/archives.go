@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	maxArchives = 64 << 10 // what release/respaldos/respaldo.py writes doesn't reach 1 KB
+	maxArchives = 64 << 10 // what release's archiving leaves here doesn't reach 1 KB
 	maxWarning  = 300
 )
 
@@ -59,7 +59,7 @@ func filterWarning(rpath string, timezone *time.Location) []reports.Finding {
 	if t == "" {
 		return nil
 	}
-	h := reports.Finding{Level: "problem", Rule: "filter", Object: "Server network filter", What: t, Review: "On the server, “tonatiuh estado”; installation manual"}
+	h := reports.Finding{Level: "problem", Rule: "filter", Object: "Server network filter", What: t, Review: "On the server, “sudo tonatiuh status”; installation manual"}
 	h.Texts = texts.Texts{"object": texts.T("finding.object.filter"), "what": texts.T("finding.filter.what", "warning", t), "review": texts.T("finding.filter.review")}
 	if !when.IsZero() {
 		h.Review += " (seen on " + when.In(timezone).Format("02/01/2006 15:04") + ")"
@@ -89,7 +89,7 @@ func mqttWarning(rpath string, timezone *time.Location) []reports.Finding {
 	if t == "" {
 		return nil
 	}
-	h := reports.Finding{Level: "review", Rule: "mqtt", Object: "Agents MQTT certificate", What: t, Review: "On the server, “tonatiuh estado”; installation manual"}
+	h := reports.Finding{Level: "review", Rule: "mqtt", Object: "Agents MQTT certificate", What: t, Review: "On the server, “sudo tonatiuh status”; installation manual"}
 	h.Texts = texts.Texts{"object": texts.T("finding.object.mqtt"), "what": texts.T("finding.mqtt.what", "warning", t), "review": texts.T("finding.filter.review")}
 	if !when.IsZero() {
 		h.Review += " (seen on " + when.In(timezone).Format("02/01/2006 15:04") + ")"

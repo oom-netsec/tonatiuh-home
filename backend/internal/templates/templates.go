@@ -18,7 +18,7 @@ import (
 )
 
 //go:embed templates.yaml
-var raw []byte // copy of contract/templates.yaml; generar.sh puts it here and CI compares it
+var raw []byte // copy of contract/templates.yaml; generate.sh puts it here and CI compares it
 
 // Line of a template.
 type Line struct {

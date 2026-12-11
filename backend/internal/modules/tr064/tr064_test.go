@@ -1,7 +1,9 @@
 package tr064
 
 import (
+	"cmp"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,8 +11,10 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+	"tonatiuh/backend/internal/reading"
 )
 
 const desc = `<?xml version="1.0"?>
@@ -30,13 +34,16 @@ type sim struct {
 	actions  []string
 	hosts    []map[string]string
 	received uint32
+	omit     map[string]bool // arguments it leaves out of its answers
+	desc     string          // its description, if not the usual one
+	latin1   bool            // it answers with an ISO-8859-1 prolog
 }
 
 var param = regexp.MustCompile(`(\w+)="?([^",]*)"?`)
 
 func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/tr64desc.xml" && r.Method == "GET" {
-		io.WriteString(w, desc)
+		io.WriteString(w, cmp.Or(s.desc, desc))
 		return
 	}
 	a := map[string]string{}
@@ -80,7 +87,13 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var x strings.Builder
 	for k, v := range out {
-		fmt.Fprintf(&x, "<%s>%s</%s>", k, v, k)
+		if !s.omit[k] {
+			fmt.Fprintf(&x, "<%s>%s</%s>", k, v, k)
+		}
+	}
+	if s.latin1 {
+		fmt.Fprintf(w, `<?xml version="1.0" encoding="ISO-8859-1"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:%sResponse xmlns:u="x">%s</u:%sResponse></s:Body></s:Envelope>`, name, strings.ReplaceAll(x.String(), "laptop", "Sal\xf3n"), name)
+		return
 	}
 	fmt.Fprintf(w, `<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:%sResponse xmlns:u="x">%s</u:%sResponse></s:Body></s:Envelope>`, name, x.String(), name)
 }
@@ -146,7 +159,60 @@ func TestWrongPassword(t *testing.T) {
 	h := httptest.NewServer(newSim())
 	defer h.Close()
 	r, _ := New(h.URL, "", "tonatiuh", "wrong", time.Now)
-	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") {
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "user or password") || !errors.Is(err, reading.ErrRefused) {
+		t.Fatal(err)
+	}
+}
+
+// Audit 0.4: what the device leaves out is not a fact (C16), and a Latin-1 answer is read (C19).
+func TestAbsentIsNotAFactAndLatin1(t *testing.T) {
+	s := newSim()
+	s.omit = map[string]bool{"NewPhysicalLinkStatus": true, "NewTotalBytesReceived": true}
+	s.latin1 = true
+	h := httptest.NewServer(s)
+	defer h.Close()
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", func() time.Time { return now })
+	d, err := r.Read(t.Context())
+	if err != nil || d.WAN == nil || d.WAN.State != nil || d.WAN.InBps != nil || *d.Clients[0].Name != "Salón" {
+		t.Fatalf("%+v %v", d, err)
+	}
+	s.mu.Lock()
+	s.omit, s.received = nil, 1<<30
+	s.mu.Unlock()
+	now = now.Add(time.Minute)
+	if d, _ = r.Read(t.Context()); d.WAN.InBps != nil { // the counter it did not give before is not 0: no rate from it
+		t.Fatal(*d.WAN.InBps)
+	}
+	s.mu.Lock()
+	s.omit = map[string]bool{"NewHostNumberOfEntries": true}
+	s.mu.Unlock()
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "how many hosts") {
+		t.Fatal("no count is not 0 clients", err)
+	}
+}
+
+// Audit 0.4 (C23): a control URL that is not a path on the device (an SSRF) is not used; more hosts than maxHosts is an error.
+func TestControlURLAndHostCap(t *testing.T) {
+	var elsewhere atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
+	defer other.Close()
+	s := newSim()
+	s.desc = strings.ReplaceAll(desc, "<controlURL>/upnp/control/deviceinfo</controlURL>", "<controlURL>"+other.URL+"/x</controlURL>")
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", time.Now)
+	if _, err := r.Read(t.Context()); err == nil || elsewhere.Load() != 0 {
+		t.Fatal("a control URL elsewhere was used", err, elsewhere.Load())
+	}
+	s = newSim()
+	for len(s.hosts) <= maxHosts {
+		s.hosts = append(s.hosts, s.hosts[0])
+	}
+	h2 := httptest.NewServer(s)
+	defer h2.Close()
+	r, _ = New(h2.URL, "", "tonatiuh", "made-up-password", time.Now)
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "more than") {
 		t.Fatal(err)
 	}
 }

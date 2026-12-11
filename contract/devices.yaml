@@ -6,16 +6,16 @@ rules:
 - "Never more than was tested: verified is missing until it was, and says on what and with which Tonatiuh version"
 - "Levels, from most to least: hardware (a real device), vendor_software (the vendor's system in a VM or container), recorded (real responses, replayed), community (a “Device report”)"
 - "Everything is read only, with a read-only user where the device has one; the guide says how to create it"
-- "The person picks the brand; within it, models are glob patterns, case-insensitive, and the first entry that matches is shown"
+- "The person picks the brand; within it, models are glob patterns, case-insensitive. A brand's families do not overlap and its catch-all «*» comes after them (a test checks it), so the first entry that matches is the model's own family"
 - "A device with no possible integration is still seen by discovery, and its entry says exactly that"
 levels: [hardware, vendor_software, recorded, community]
-# Connectors of phase B (0.4) not compiled in yet: their entries show, with nothing verified.
+# Connectors designed and not compiled in yet: their entries show as not available, with nothing verified (none since 0.4).
 upcoming: []
 devices:
   cisco_ios:
     brand: "Cisco"
     family: "Catalyst switches with IOS"
-    models: ["Catalyst *", "WS-C*", "C9200*", "C9300*", "IE-*"]
+    models: ["Catalyst *", "WS-C*", "C1000*", "C2960*", "C3560*", "C3650*", "C3850*", "C9200*", "C9300*", "C9500*", "2960*", "3560*", "3650*", "3850*", "9200*", "9300*", "9500*", "IE-*"]
     connector: cisco-ios
     guide: docs/devices/cisco.md#ios-switches
     sees:
@@ -69,12 +69,11 @@ devices:
   tplink_archer:
     brand: "TP-Link"
     family: "Archer routers"
-    models: ["Archer AXE75", "AXE5400"]
+    models: ["Archer *", "AXE5400"]
     connector: tplink
     guide: docs/devices/tp-link.md#archer
     sees:
     - "Connected clients, by band, with their name and address"
-    - "The router's WAN and its traffic"
     misses:
     - "Other Archer models: only the AXE75's web page is known"
     - "It has no read-only user: the admin password is used, and only to read"
@@ -114,7 +113,7 @@ devices:
     - "APs, switches and gateways the controller manages"
     misses:
     - "The Viewer role still keeps one write: “statics”, its own statistics view"
-    - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
+    - "Nothing was adopted in the lab: clients, APs and switches are not verified on the vendor's software yet"
     steps:
     - "In the controller, create an OpenAPI application with client credentials and the Viewer role"
     - "Copy its Client ID, Client Secret and the controller ID: the secret is shown only once"
@@ -148,7 +147,7 @@ devices:
   tapo:
     brand: "TP-Link"
     family: "Tapo cameras"
-    models: ["Tapo C*", "C1*", "C2*", "C5*"]
+    models: ["Tapo C*", "C[1-5][0-9][0-9]", "C[1-5][0-9][0-9][A-Z]*"]
     connector: tapo
     guide: docs/devices/cameras.md#tapo
     sees:
@@ -159,10 +158,23 @@ devices:
     steps:
     - "In the Tapo app, create a camera account (Advanced settings)"
     - "Add the camera in Tonatiuh with that account"
+  netgear_plus:
+    brand: "Netgear"
+    family: "Plus switches"
+    models: ["GS1*E", "GS3*E", "GS1*EP", "GS3*EP", "GS3*EPP", "GS1*PE", "GS1*EMX", "JGS5*E", "JGS5*PE"]
+    connector: discovery
+    guide: docs/devices/netgear.md#plus
+    sees:
+    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
+    - "Whether it answers, and since when"
+    misses:
+    - "Its ports and traffic: Plus switches have no SNMP"
+    steps:
+    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
   netgear_managed:
     brand: "Netgear"
     family: "Smart and managed switches"
-    models: ["GS7*", "GS3*", "GS5*", "GS1*T*", "GC*", "M4*", "MS5*", "XS7*"]
+    models: ["GS1*T*", "GS3*T*", "GS5*T*", "GS7*T*", "GSM*", "GC*", "M4*", "MS5*", "XS7*T*"]
     connector: snmp
     guide: docs/devices/netgear.md#managed-switches
     sees:
@@ -178,19 +190,6 @@ devices:
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
-  netgear_plus:
-    brand: "Netgear"
-    family: "Plus switches"
-    models: ["GS1*E", "GS3*E", "GS1*PE", "JGS5*E"]
-    connector: discovery
-    guide: docs/devices/netgear.md#plus
-    sees:
-    - "It shows up in “On your network”: address, MAC, maker and its name if it announces one"
-    - "Whether it answers, and since when"
-    misses:
-    - "Its ports and traffic: Plus switches have no SNMP"
-    steps:
-    - "Nothing to set up: connect it to your network and Tonatiuh finds it"
   netgear_router:
     brand: "Netgear"
     family: "Nighthawk and Orbi routers"
@@ -199,12 +198,14 @@ devices:
     guide: docs/devices/netgear.md#nighthawk-orbi
     sees:
     - "Connected devices, with their name and address"
-    - "Internet traffic"
+    - "Its model and firmware version"
     misses:
     - "Which models and firmware answer: it changes with each one"
     - "It has no read-only user: the admin password is used, and only to read"
+    - "Over http its login sends the admin password unencrypted: use https where the router has it"
     steps:
     - "Have the router's admin password at hand"
+    - "If the router has https (port 5555 on many models), use it and pin its fingerprint: over http the password travels unencrypted"
     - "In “Add device”, fill in its address and the admin password, then press “Test”"
   mikrotik:
     brand: "MikroTik"
@@ -216,29 +217,13 @@ devices:
     sees:
     - "DHCP leases and interfaces"
     - "Wi-Fi and CAPsMAN clients"
-    - "CPU, memory and uptime"
+    - "Its name, model, version and uptime"
     misses:
     - "RouterOS 6: it has no REST API"
     - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
     steps:
     - "Create a group with only read, api and rest-api (without api, REST answers nothing), and a user in it"
-    - "Turn on the www-ssl service"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
-  ubiquiti_unifi:
-    brand: "Ubiquiti"
-    family: "UniFi Network (application or console)"
-    models: ["*"]
-    connector: unifi
-    verified: {level: vendor_software, testedOn: "UniFi Network 10.6.109 application, in a VM: login, role and site (nothing adopted)", tonatiuh: "0.4"}
-    guide: docs/devices/ubiquiti.md#unifi
-    sees:
-    - "Clients, with their AP or switch port"
-    - "APs, switches and their ports"
-    misses:
-    - "Wi-Fi clients and radios: not verified on the vendor's software yet (the lab VMs have no radios)"
-    - "Ubiquiti cloud-only setups (no local console)"
-    steps:
-    - "Create a local user with the “View Only” role"
+    - "Turn on the www-ssl service (https) and pin its fingerprint: over www (http) the password travels unencrypted"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   ubiquiti_switch:
     brand: "Ubiquiti"
@@ -259,6 +244,23 @@ devices:
     - "Turn on SNMP v3 with a read-only user (authPriv)"
     - "Only if the switch has no v3: v2c with a read-only community (it travels in clear text)"
     - "Allow it only from Tonatiuh's address"
+    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+  ubiquiti_unifi:
+    brand: "Ubiquiti"
+    family: "UniFi Network (application or console)"
+    models: ["*"]
+    connector: unifi
+    verified: {level: vendor_software, testedOn: "UniFi Network 10.6.109 application, in a VM: login, role and site (nothing adopted)", tonatiuh: "0.4"}
+    guide: docs/devices/ubiquiti.md#unifi
+    sees:
+    - "Clients, with their AP or switch port"
+    - "APs, switches and their ports"
+    misses:
+    - "Nothing was adopted in the lab: clients, APs and switches are not verified on the vendor's software yet"
+    - "UniFi OS consoles (Cloud Key, Dream Machine, UniFi OS Server): read at /api/auth/login and /proxy/network, from public descriptions; not verified yet"
+    - "Ubiquiti cloud-only setups (no local console)"
+    steps:
+    - "Create a local user with the “View Only” role"
     - "In “Add device”, fill in its address and the read-only user, then press “Test”"
   openwrt:
     brand: "OpenWrt"
@@ -319,9 +321,9 @@ devices:
     misses:
     - "FRITZ!Repeater and mesh details"
     steps:
-    - "Turn on “Allow access for applications” (TR-064)"
-    - "Create a FRITZ!Box user without settings rights"
-    - "In “Add device”, fill in its address and the read-only user, then press “Test”"
+    - "Turn on “Permit access for apps” (TR-064)"
+    - "Create a FRITZ!Box user for Tonatiuh. Not yet confirmed: TR-064 may need the “FRITZ!Box Settings” right, and with it the account is no longer read-only"
+    - "In “Add device”, fill in its address and that user, then press “Test”"
   tr064_router:
     brand: "any"
     family: "Provider routers with TR-064"
@@ -455,7 +457,7 @@ devices:
     verified: {level: hardware, testedOn: "a network printer", tonatiuh: "0.2"}
     guide: docs/devices/printers.md#ipp
     sees:
-    - "State, ink or toner and paper"
+    - "State, and ink or toner levels"
     misses:
     - "Print jobs and their content: not read"
     steps:

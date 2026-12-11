@@ -575,7 +575,7 @@ func (b *bench) fill() map[string]string {
 		batch(reading.WiFi, reading.WiFiData{Clients: []reading.Client{{MAC: mac(1), IP: "192.0.2.100", AP: "Norte", SSID: "network", Band: "5 GHz", Channel: 36, RSSI: -50, SNR: 30, Mbps: 300},
 			{MAC: mac(40), AP: "Norte", SSID: "network", Band: "2.4 GHz", Channel: 6, RSSI: -70}}, APs: []reading.AP{{Name: "Norte", IP: "192.0.2.4", MACRadio: mac(4), Model: "EJ", Radios: []reading.Radio{{Band: "5 GHz", Channel: k(36), On: true, ChannelUse: k(10), Stations: k(1)}, {Band: "2.4 GHz"}}}}}, ago)
 		p := reading.Port{Port: "Gi0/9", N: 9, Description: "DVR", State: "up", Mbps: 100, Duplex: "full", VLAN: k(1), InBps: n(1000), OutBps: n(2000), Errors: n(0), Discards: n(0), Seconds: 60,
-			PoE: &reading.PoE{State: "delivering", Class: 4, Watts: 9.5}, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}, ChangeAgoS: n(5)}
+			PoE: &reading.PoE{State: "delivering", Class: new(4), Watts: new(9.5)}, MACs: []reading.MACPort{{MAC: mac(9), IP: "192.0.2.10"}}, ChangeAgoS: n(5)}
 		q := p
 		q.Port, q.N, q.Neighbor, q.MACs = "Gi0/5", 5, &reading.PortNeighbor{Name: "NORTE"}, []reading.MACPort{}
 		z := p
@@ -1515,7 +1515,8 @@ func TestCompareAgainstDeviceIsOnlyOfAdmin(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
 	r := prefix + "/backups/switch/"
-	for _, x := range []string{"compare?a=running&b=" + ids["backup"], "compare?b=startup&a=" + ids["backup"], "ports?backup=running&a=Gi0%2F1&b=Gi0%2F2", "ports?backup=startup&a=Gi0%2F1&b=Gi0%2F2"} {
+	for _, x := range []string{"compare?a=now&b=" + ids["backup"], "compare?b=start&a=" + ids["backup"], "ports?backup=now&a=Gi0%2F1&b=Gi0%2F2", "ports?backup=start&a=Gi0%2F1&b=Gi0%2F2",
+		"compare?a=running&b=startup"} { // the contract's now and start; running and startup still taken (a build before the audit)
 		for role, w := range map[string]int{"admin": 200, "viewer": 403, "wall": 403} {
 			if d := b.ask(req{method: "GET", rpath: r + x, role: role}); d.Code != w || w == 403 && code(d) != "no_permission" {
 				t.Error(x, role, d.Code, d.Body)
@@ -2296,7 +2297,7 @@ func TestCodesWithDownServices(t *testing.T) {
 			}
 			b.ask(p)
 		}
-		for _, r := range []string{"/backups/switch/compare?a=running&b=startup", "/backups/switch/ports?backup=running&a=Gi0%2F1&b=Gi0%2F2", "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(9), "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(99)} {
+		for _, r := range []string{"/backups/switch/compare?a=now&b=start", "/backups/switch/ports?backup=now&a=Gi0%2F1&b=Gi0%2F2", "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(9), "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(99)} {
 			b.ask(req{method: "GET", rpath: prefix + r, role: "admin"})
 		}
 	}
@@ -2594,5 +2595,26 @@ func TestHealthWarnsLimitOfConfig(t *testing.T) {
 	b.batch(reading.Syslog, reading.SyslogData{Saved: 1, ConfigCapped: b.now().Unix() - 60}, 0)
 	if !there() {
 		t.Fatal("it didn't warn")
+	}
+}
+
+// The printer's notices and errors travel with their keys, so a Spanish screen reads «Aviso HMS_…» (0.4 real-services run).
+func TestBambuErrorsHaveTexts(t *testing.T) {
+	b := newBench(t)
+	b.fill()
+	j, _ := json.Marshal(reading.BambuData{Online: true, State: "printing", AMS: []reading.Tray{}, Errors: []string{"Error 0300-400C", "Warning HMS_0700_2000_0002_0001"}})
+	if _, err := b.v.Receive(ctx, reading.Batch{Source: reading.Bambu, When: b.now().UTC(), EveryS: 60, Data: j}); err != nil {
+		t.Fatal(err)
+	}
+	var d struct {
+		Errors []string
+		Texts  map[string]struct {
+			Key  string
+			Data map[string]any
+		}
+	}
+	b.good(req{method: "GET", rpath: prefix + "/devices/bambu", role: "wall"}, &d)
+	if len(d.Errors) != 2 || d.Texts["errors.0"].Key != "bambu.error" || d.Texts["errors.1"].Key != "bambu.hms" || d.Texts["errors.1"].Data["code"] != "HMS_0700_2000_0002_0001" {
+		t.Fatalf("%+v", d)
 	}
 }

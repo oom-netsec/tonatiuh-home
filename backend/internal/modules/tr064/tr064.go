@@ -5,7 +5,6 @@
 package tr064
 
 import (
-	"bytes"
 	"context"
 	"crypto/md5"
 	"crypto/rand"
@@ -73,7 +72,7 @@ func (r *Reader) services(ctx context.Context) error {
 		return fmt.Errorf("no TR-064 description (/tr64desc.xml): %w; it may be turned off", err)
 	}
 	m := map[string]string{}
-	dec := xml.NewDecoder(bytes.NewReader(b))
+	dec := reading.XMLDecoder(b)
 	for {
 		t, err := dec.Token()
 		if err == io.EOF {
@@ -144,7 +143,7 @@ func (r *Reader) call(ctx context.Context, service, action string, args map[stri
 		}
 		if status == 401 {
 			if try == 1 || !strings.HasPrefix(hdr.Get("WWW-Authenticate"), "Digest ") {
-				return nil, errors.New("the device didn't accept the user or password (TR-064)")
+				return nil, fmt.Errorf("the device didn't accept the user or password (TR-064): %w", reading.ErrRefused)
 			}
 			r.digest, r.nc = map[string]string{}, 0
 			for _, m := range challenge.FindAllStringSubmatch(hdr.Get("WWW-Authenticate"), -1) {
@@ -162,7 +161,7 @@ func (r *Reader) call(ctx context.Context, service, action string, args map[stri
 
 // leaves: the action's response arguments, by name.
 func leaves(b []byte) (map[string]string, error) {
-	r, dec, last := map[string]string{}, xml.NewDecoder(bytes.NewReader(b)), ""
+	r, dec, last := map[string]string{}, reading.XMLDecoder(b), ""
 	for {
 		t, err := dec.Token()
 		if err == io.EOF {
@@ -210,12 +209,21 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	if err != nil {
 		return d, err
 	}
-	n, _ := strconv.Atoi(c["NewHostNumberOfEntries"])
+	n, err := strconv.Atoi(c["NewHostNumberOfEntries"])
+	if err != nil || n < 0 { // not «0 clients»: it did not say (audit 0.4, C16)
+		return d, errors.New("the device did not say how many hosts it has (GetHostNumberOfEntries)")
+	}
 	if n > maxHosts {
 		return d, fmt.Errorf("the device lists %d hosts, more than %d", n, maxHosts)
 	}
 	clients := map[string]reading.NetClient{}
 	for i := range n {
+		if ctx.Err() != nil { // one call per host: past the reading's time, what was read goes, and says it is partial (audit 0.4, C17)
+			for _, m := range slices.Sorted(maps.Keys(clients)) {
+				d.Clients = append(d.Clients, clients[m])
+			}
+			return d, fmt.Errorf("only %d of %d hosts read in time", i, n)
+		}
 		e, err := r.call(ctx, hosts, "GetGenericHostEntry", map[string]string{"NewIndex": strconv.Itoa(i)})
 		if err != nil {
 			return d, err
@@ -223,8 +231,8 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if e["NewActive"] != "1" { // a host it remembers, not one connected now
 			continue
 		}
-		m := strings.ToLower(strings.TrimSpace(e["NewMACAddress"]))
-		if len(m) != 17 || strings.Count(m, ":") != 5 {
+		m := reading.MAC(e["NewMACAddress"]) // hex digits checked (audit 0.4, C9)
+		if m == "" {
 			d.DroppedNoMac++
 			continue
 		}
@@ -245,18 +253,25 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if err != nil {
 			return d, err
 		}
-		w := &reading.NetWAN{State: ptr("down")}
-		if l["NewPhysicalLinkStatus"] == "Up" {
+		w := &reading.NetWAN{} // a link status it does not give is not known, not «down» (C16)
+		switch l["NewPhysicalLinkStatus"] {
+		case "Up":
 			w.State = ptr("up")
+		case "Down":
+			w.State = ptr("down")
 		}
 		in, err1 := r.call(ctx, wan, "GetTotalBytesReceived", nil)
 		out, err2 := r.call(ctx, wan, "GetTotalBytesSent", nil)
 		if err := errors.Join(err1, err2); err != nil {
 			return d, err
 		}
-		i, _ := strconv.ParseInt(in["NewTotalBytesReceived"], 10, 64)
-		o, _ := strconv.ParseInt(out["NewTotalBytesSent"], 10, 64)
+		i, e1 := strconv.ParseInt(in["NewTotalBytesReceived"], 10, 64)
+		o, e2 := strconv.ParseInt(out["NewTotalBytesSent"], 10, 64)
 		t := r.now()
+		if e1 != nil || e2 != nil { // a counter it did not give: no rate now, and none from 0 on the next poll (C16)
+			r.previous, d.WAN = nil, w
+			return d, nil
+		}
 		if p, secs := r.previous, t.Sub(r.at).Seconds(); p != nil && secs > 0 && i >= p[0] && o >= p[1] { // 32-bit counters: a wrap gives no rate
 			w.InBps, w.OutBps = ptr(int64(float64(i-p[0])*8/secs+.5)), ptr(int64(float64(o-p[1])*8/secs+.5))
 		}

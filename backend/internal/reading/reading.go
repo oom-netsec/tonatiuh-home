@@ -185,6 +185,9 @@ type Neighbor struct {
 // SwitchData: totals and ports (Switch and Power screens; health rules and incidents).
 type SwitchData struct {
 	Host        string              `json:"host,omitempty"` // its address: it is matched to the inventory device by it
+	Name        *string             `json:"name,omitempty"` // what it says about itself (snmp: sysName, sysDescr, the ENTITY chassis model)
+	Description *string             `json:"description,omitempty"`
+	Model       *string             `json:"model,omitempty"`
 	Temperature *float64            `json:"temperature"`
 	CPU         *float64            `json:"cpu"`
 	PoEUsedW    *float64            `json:"poeUsedW"`
@@ -196,6 +199,9 @@ type SwitchData struct {
 	ARP         map[string]string   `json:"arp"`           // MAC → IP, to know the IP of what is on cable
 	IPs         map[string][]string `json:"ips,omitempty"` // MAC → all of them, if it has several
 	Versions    []Version           `json:"versions,omitempty"`
+	// Unknowns: what it could not know or should be said about how it was read (snmp: counters32, poe, lldp, temperature, model,
+	// bridge, clear_text, des_privacy…). Missing for cisco-ios.
+	Unknowns []string `json:"unknowns,omitempty"`
 }
 
 // Port is a physical switch port. Rates come from comparing with the previous reading; null if that can't be done.
@@ -204,7 +210,7 @@ type Port struct {
 	N           int           `json:"n"`
 	IfIndex     int           `json:"ifIndex,omitempty"` // the switch's (for the audit's SNMP views); 0 if unknown
 	Description string        `json:"description"`
-	State       string        `json:"state"` // arriba | abajo | apagado
+	State       string        `json:"state"` // up | down | off
 	Mbps        int           `json:"mbps"`
 	Duplex      string        `json:"duplex"`
 	VLAN        *int          `json:"vlan"`
@@ -222,9 +228,9 @@ type Port struct {
 
 // PoE of a port.
 type PoE struct {
-	State string  `json:"state"`
-	Class int     `json:"class"`
-	Watts float64 `json:"watts"`
+	State string   `json:"state"`
+	Class *int     `json:"class"` // null: the switch does not say (snmp without the class column)
+	Watts *float64 `json:"watts"` // null: not known (POWER-ETHERNET has no per-port power)
 }
 
 // PortNeighbor is what the device on the other side announces, by CDP or LLDP.

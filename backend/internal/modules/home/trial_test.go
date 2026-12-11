@@ -40,6 +40,17 @@ func TestTestCamera(t *testing.T) {
 	if !r.OK || r.Codec != "H264" || r.Model != "" {
 		t.Fatalf("%+v", r)
 	}
+	for _, kind := range []string{"tapo", "dahua"} { // audit 0.4 (D4): the same stream the camera module sets up, on its port (554 if none)
+		if r = RunTest(ctx, Test{IP: vh, Type: kind, Port: videoP, Channel: 2, User: "viewer", Password: "secreto-camara-prueba"}, ports); !r.OK || r.Codec != "H264" {
+			t.Fatalf("%s: %+v", kind, r)
+		}
+	}
+	if r = RunTest(ctx, Test{IP: vh, Type: "dahua", Port: videoP, Channel: 33, User: "viewer", Password: "x"}, ports); r.OK || r.Reason != "not_understood" {
+		t.Fatalf("%+v", r)
+	}
+	if testPath("tapo", 0) != "/stream2" || testPath("dahua", 0) != "/cam/realmonitor?channel=1&subtype=1" || testPath("dahua", 3) != "/cam/realmonitor?channel=3&subtype=1" {
+		t.Fatal(testPath("dahua", 0))
+	}
 	r = RunTest(ctx, Test{IP: vh, Type: "rtsp", Port: 9, Path: &rpath, User: "viewer", Password: "x"}, ports) // port not allowed: not tried
 	if r.OK || r.Reason != "other_address" {
 		t.Fatalf("%+v", r)

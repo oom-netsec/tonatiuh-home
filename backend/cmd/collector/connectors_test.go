@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -320,4 +322,47 @@ func TestSNMPPrivacyDES(t *testing.T) {
 	if _, err := got["sw-aes"].Read(t.Context(), reading.Orders{}); err == nil || !strings.Contains(err.Error(), "privacy: des") {
 		t.Fatalf("the default stays AES and only suggests des: %v", err)
 	}
+}
+
+// Audit 0.4 (D1): over http the Netgear login carries the admin password unencrypted, and the running connector says so.
+func TestNetgearOverHTTPSaysThePasswordIsUnencrypted(t *testing.T) {
+	_, e := build(t, `{"netgear": {"url": "http://127.0.0.1:5000"}}`, map[string]logging.Secret{"NETGEAR_PASSWORD": "made-up"})
+	if e["netgear"].State != "running" || !strings.Contains(e["netgear"].Error, "password travels unencrypted") {
+		t.Fatal(e["netgear"])
+	}
+}
+
+// Audit 0.4: a controller read over plain http says so (C11); refused credentials deliver nothing, so the engine backs off (C5).
+func TestControllerSaysClearTextAndRefusal(t *testing.T) {
+	ok := func(context.Context) (reading.NetworkData, error) { return reading.NewNetworkData(), nil }
+	for url, plain := range map[string]bool{"http://192.0.2.1:5000": true, "HTTP://192.0.2.1": true, "https://192.0.2.1": false} {
+		x, _ := controller(url, ok)(t.Context(), reading.Orders{})
+		if slices.Contains(x.(reading.NetworkData).Unknowns, "clear_text") != plain {
+			t.Errorf("%s: %v", url, x)
+		}
+	}
+	no := func(context.Context) (reading.NetworkData, error) {
+		return reading.NewNetworkData(), fmt.Errorf("wrong password: %w", reading.ErrRefused)
+	}
+	if x, err := controller("https://192.0.2.1", no)(t.Context(), reading.Orders{}); x != nil || !errors.Is(err, reading.ErrRefused) {
+		t.Fatal(x, err)
+	}
+}
+
+// Audit 0.4 (C23): a v3 device never falls back to a community that happens to be stored: without its v3 secrets it says what is
+// missing, even if the switch would answer that community.
+func TestV3NeverUsesAStoredCommunity(t *testing.T) {
+	a := fakeagent.New(t, map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1})
+	a.SetCommunity("made-up-community")
+	mods, _ := build(t, fmt.Sprintf(`{"snmp": {"devices": [{"key": "garage", "host": "127.0.0.1", "port": %d}]}}`, a.Port), map[string]logging.Secret{"SNMP_GARAGE_COMMUNITY": "made-up-community"})
+	for _, m := range mods {
+		if m.Source != "sw-garage" {
+			continue
+		}
+		if _, err := m.Read(t.Context(), reading.Orders{}); err == nil || !strings.Contains(err.Error(), "USER") {
+			t.Fatal("a v3 device read with a community", err)
+		}
+		return
+	}
+	t.Fatal("no sw-garage module")
 }

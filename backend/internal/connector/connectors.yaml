@@ -17,6 +17,7 @@ rules:
 - What it does not know is said (unknowns); what was not read is «not known», never a zero
 - 'agent: without computer.broker it reads the broker the installer sets up, mosquitto:1883; a block that names another one overrides it (pc has no default: its broker is the PC''s own)'
 - Discovery only proposes: what is new goes to «pending», never straight into the inventory
+- 'items: what each element of a list field holds, so a form can ask for it. Per field: key (a-z, digits and -, up to 24, starting with a letter; not switch, wifi, modem, tplink, dvr or other), ip, port, or choice (one of choices; default when missing). when: asked only if the other item fields have those values (a missing one counts as its default). secrets: one set per element, named with {KEY}: the key in upper case with - as _ (key core-2 → SNMP_CORE_2_USER); they go with the block''s secrets, like the fixed ones. At most 8 elements'
 # What each one can write: the file with the closed list, or the only thing it does.
 writes:
   actions: actions.yaml
@@ -39,6 +40,16 @@ connectors:
     secrets:
       collector: [SW_USER, SW_AUTH, SW_PRIV]
       executor: [SW_RW_USER, SW_RW_AUTH, SW_RW_PRIV]
+    items:
+      switches:
+        fields:
+        - {name: key, type: key}
+        - {name: host, type: ip}
+        - {name: port, type: port, optional: true}
+        secrets:
+        - {name: 'SW_{KEY}_USER'}
+        - {name: 'SW_{KEY}_AUTH'}
+        - {name: 'SW_{KEY}_PRIV'}
     limit: {readingKb: 512, minIntervalS: 10}
     unknowns:
     - 'Switches from other brands: only Cisco IOS over SNMP'
@@ -178,13 +189,26 @@ connectors:
     - If another administrator session is open, that round doesn't read (it doesn't kick it out)
   snmp:
     version: 0.1.0
-    sources: [snmp]
+    sources: [sw-<key>] # one per device, by its key (cisco-ios's other switches are sw-<key> too: the block says whose)
     discovers: [macs]
     recognizes: [{brand: any, model: switch with SNMP v3 or v2c (IF-MIB, BRIDGE/Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR), how: configuration}]
     configuration:
       collector: {snmp.devices: list}
     secrets:
       collector: []
+    items:
+      snmp.devices:
+        fields:
+        - {name: key, type: key}
+        - {name: host, type: ip}
+        - {name: port, type: port, optional: true}
+        - {name: version, type: choice, choices: [v3, v2c], default: v3, optional: true}
+        - {name: privacy, type: choice, choices: [aes, des], default: aes, optional: true, when: {version: v3}}
+        secrets:
+        - {name: 'SNMP_{KEY}_USER', when: {version: v3}}
+        - {name: 'SNMP_{KEY}_AUTH', when: {version: v3}}
+        - {name: 'SNMP_{KEY}_PRIV', when: {version: v3}}
+        - {name: 'SNMP_{KEY}_COMMUNITY', when: {version: v2c}}
     limit: {readingKb: 512, minIntervalS: 10}
     unknowns:
     - What each model leaves out of its MIBs (PoE, temperature or LLDP), said per switch
@@ -244,6 +268,7 @@ connectors:
     unknowns:
     - Cloud-only setups (no local console)
     - Wi-Fi radios and adopted devices have not been verified on the vendor's software (the lab has none to adopt)
+    - 'UniFi OS consoles (/api/auth/login and /proxy/network): built from public descriptions, not verified yet'
   omada:
     version: 0.1.0
     sources: [omada]
@@ -284,6 +309,7 @@ connectors:
     - Built from the public specification; no real responses recorded yet
     - Which models and firmware answer changes with each one
     - 'It has no read-only user: the admin password is used, and only to read'
+    - 'Over http its login sends the admin password unencrypted: https (port 5555 on many models) with its fingerprint avoids it'
   probes:
     version: 0.1.0
     sources: [probes]
@@ -354,9 +380,9 @@ connectors:
     limit: {readingKb: 1024, minIntervalS: 60}
     unknowns:
     - What devices not in the inventory send (it is dropped)
-# Phase B (0.4): designed and not compiled in yet. Each one moves up to connectors when it is built, with its tests; until then «Add
-# device» shows it as not available (devices.yaml, upcoming). All read only: a closed list of read operations per connector, checked
-# against this file by a test (as cameras.yaml with ONVIF). Shared rules:
+# Phase B (0.4): all compiled in (upcoming is empty). A connector designed later waits in upcoming until it is built, with its tests;
+# until then «Add device» shows it as not available (devices.yaml, upcoming). All read only: a closed list of read operations per
+# connector, checked against this file by a test (as cameras.yaml with ONVIF). Shared rules:
 # - https needs the device's certificate fingerprint; without it nothing is read, and the error (and «Test») says the fingerprint seen,
 #   for the wizard to propose pinning it. Over plain http there is no fingerprint (tr064 and netgear on their http ports)
 # - per request 5 s, per reading 20 s, at most 5000 rows per table; past readingKb the reading is discarded (as in the others)

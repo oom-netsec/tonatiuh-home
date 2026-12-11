@@ -26,6 +26,10 @@ func s(x string) snmp.Value { return snmp.Value{Text: x} }
 func device() tables {
 	return tables{
 		sysUpTime:     {"0": n(360000)},
+		sysName:       {"0": s("closet")},
+		sysDescr:      {"0": s("Made-up 3-port switch, firmware 1.0\r\nCopyright nobody")},
+		entClass:      {"1": n(3), "2": n(10), "3": n(10)}, // one chassis and its ports
+		entModel:      {"1": s("MU-3P"), "2": s(""), "3": s("")},
 		ifType:        {"1": n(6), "2": n(6), "3": n(6), "100": n(53)},
 		ifName:        {"1": s("ge1"), "2": s("ge2"), "3": s(""), "100": s("vlan1")},
 		ifDescr:       {"1": s("Port 1"), "2": s("Port 2"), "3": s("Port 3"), "100": s("VLAN 1")},
@@ -73,11 +77,14 @@ func TestReadsStandardMIBs(t *testing.T) {
 	if nb := x.Ports[0].Neighbor; nb == nil || nb.Via != "lldp" || nb.Name != "ap-hall" || nb.Port != "eth0" || nb.Platform != "Made-up AP" {
 		t.Fatalf("%+v", nb)
 	}
-	if p := x.Ports[0].PoE; p == nil || p.State != "delivering" || p.Class != 2 || x.Ports[1].PoE == nil || x.Ports[1].PoE.State != "searching" || x.Ports[2].PoE != nil {
+	if p := x.Ports[0].PoE; p == nil || p.State != "delivering" || p.Class == nil || *p.Class != 2 || p.Watts != nil || x.Ports[1].PoE == nil || x.Ports[1].PoE.State != "searching" || x.Ports[2].PoE != nil {
 		t.Fatalf("%+v %+v", p, x.Ports[1].PoE)
 	}
 	if *x.PoEBudgetW != 60 || *x.PoEUsedW != 7 || *x.Temperature != 41.5 || *x.OnS != 3600 || x.CPU != nil {
 		t.Fatalf("%v %v %v %v", *x.PoEBudgetW, *x.PoEUsedW, *x.Temperature, *x.OnS)
+	}
+	if x.Name == nil || *x.Name != "closet" || *x.Model != "MU-3P" || *x.Description != "Made-up 3-port switch, firmware 1.0" { // audit 0.4 (D8)
+		t.Fatalf("%v %v %v", x.Name, x.Model, x.Description)
 	}
 	// 10 s later: rates from the 64-bit counters
 	now = now.Add(10 * time.Second)
@@ -103,18 +110,68 @@ func TestFallsBackAndSaysNothingItDoesNotKnow(t *testing.T) {
 	}
 	d[qFdbPort], d[qFdbStatus] = nil, nil
 	d[ifInOctets], d[ifOutOctets], d[ifHCIn], d[ifHCOut] = d[ifHCIn], d[ifHCOut], nil, nil
-	for _, k := range []string{poeStatus, poeClass, poeBudget, poeUsed, sensorType, sensorValue, sensorPrec, lldpRemName} {
+	d[entClass]["2"] = n(3) // two chassis (a stack): which one is «the» model is not known
+	for _, k := range []string{poeStatus, poeClass, poeBudget, poeUsed, sensorType, sensorValue, sensorPrec, lldpRemName, sysName} {
 		d[k] = nil
 	}
 	x, err := New(d, time.Now).Read(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(x.Ports[0].MACs) != 2 || x.Ports[0].PoE != nil || x.Ports[0].Neighbor != nil || x.Temperature != nil || x.PoEBudgetW != nil || x.PoEUsedW != nil {
+	if len(x.Ports[0].MACs) != 2 || x.Ports[0].PoE != nil || x.Ports[0].Neighbor != nil || x.Temperature != nil || x.PoEBudgetW != nil || x.PoEUsedW != nil || x.Name != nil || x.Model != nil {
 		t.Fatalf("%+v", x)
 	}
-	if !slices.Contains(x.Unknowns, "counters32") || !slices.Contains(x.Unknowns, "poe") || !slices.Contains(x.Unknowns, "lldp") || !slices.Contains(x.Unknowns, "temperature") {
+	if !slices.Contains(x.Unknowns, "counters32") || !slices.Contains(x.Unknowns, "poe") || !slices.Contains(x.Unknowns, "lldp") || !slices.Contains(x.Unknowns, "temperature") || !slices.Contains(x.Unknowns, "model") {
 		t.Fatal(x.Unknowns)
+	}
+}
+
+// Audit 0.4 (C7, C8): what the switch did not publish, or published in another unit, is not shown as a fact.
+func TestWhatItDoesNotPublishIsNotAFact(t *testing.T) {
+	d := device()
+	d[sensorScale] = map[string]snmp.Value{"1001": n(8)} // milli: 41500 is 41.5 °C
+	d[sensorValue]["1001"], d[sensorPrec]["1001"] = n(41500), n(0)
+	x, err := New(d, time.Now).Read(context.Background())
+	if err != nil || x.Temperature == nil || *x.Temperature != 41.5 {
+		t.Fatal(x.Temperature, err)
+	}
+	for name, change := range map[string]func(tables){
+		"unavailable": func(d tables) { d[sensorStatus] = map[string]snmp.Value{"1001": n(2)}; d[sensorValue]["1001"] = n(0) },
+		"precision":   func(d tables) { d[sensorPrec]["1001"] = n(-400) }, // hostile: +Inf would lose the whole reading
+		"absurd":      func(d tables) { d[sensorValue]["1001"], d[sensorPrec]["1001"] = n(41500), n(0) },
+	} {
+		d := device()
+		change(d)
+		x, err := New(d, time.Now).Read(context.Background())
+		if err != nil || x.Temperature != nil || !slices.Contains(x.Unknowns, "temperature") {
+			t.Errorf("%s: %v %v", name, x.Temperature, err)
+		}
+	}
+	d = device()
+	d[ifOper], d[ifHighSpeed], d[basePortIf], d[poeClass] = nil, nil, nil, nil
+	delete(d[ifHCIn], "2")
+	x, _ = New(d, time.Now).Read(context.Background())
+	for _, u := range []string{"port_state", "speed", "bridge"} {
+		if !slices.Contains(x.Unknowns, u) {
+			t.Errorf("%s not said: %v", u, x.Unknowns)
+		}
+	}
+	d = device()
+	d[qFdbStatus] = nil // a Q-BRIDGE port column without its status, and no BRIDGE-MIB: the MACs can't be trusted
+	if x, _ = New(d, time.Now).Read(context.Background()); !slices.Contains(x.Unknowns, "macs") || len(x.Ports[0].MACs) != 0 {
+		t.Errorf("%v %v", x.Unknowns, x.Ports[0].MACs)
+	}
+	d = device()
+	d[poeClass] = nil
+	if x, _ = New(d, time.Now).Read(context.Background()); x.Ports[0].PoE == nil || x.Ports[0].PoE.Class != nil {
+		t.Errorf("class not given is null: %+v", x.Ports[0].PoE)
+	}
+	d = device()
+	r := New(d, time.Now) // a counter missing for a port on one reading gives no rate, not a jump from 0
+	r.Read(context.Background())
+	delete(d[ifHCIn], "1")
+	if x, _ = r.Read(context.Background()); x.Ports[0].InBps != nil {
+		t.Error(*x.Ports[0].InBps)
 	}
 }
 

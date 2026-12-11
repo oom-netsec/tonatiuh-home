@@ -1,15 +1,19 @@
 package omada
 
 import (
+	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"tonatiuh/backend/internal/reading"
 )
 
 const cid = "0123456789abcdef0123456789abcdef"
@@ -21,7 +25,10 @@ type sim struct {
 	tokens  int
 	expire  bool
 	clients []map[string]any
+	site    *string // the siteId it gives; nil: site-1
 }
+
+var site1 = "site-1"
 
 func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
@@ -58,7 +65,7 @@ func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/openapi/v1/" + cid + "/sites":
-		page([]map[string]any{{"siteId": "site-1", "name": "Home"}})
+		page([]map[string]any{{"siteId": *cmp.Or(s.site, &site1), "name": "Home"}})
 	case "/openapi/v1/" + cid + "/sites/site-1/clients":
 		page(s.clients)
 	case "/openapi/v1/" + cid + "/sites/site-1/devices":
@@ -106,6 +113,9 @@ func TestReadsSitesClientsAndDevicesPaged(t *testing.T) {
 	if len(d.APs) != 1 || *d.APs[0].Clients != 2 || d.APs[0].MAC != "00:00:5e:00:53:a1" || len(d.Switches) != 1 || *d.Switches[0].Model != "SG2210MP" {
 		t.Fatalf("%+v %+v", d.APs, d.Switches)
 	}
+	if len(d.Gateways) != 1 || d.Gateways[0].MAC != "00:00:5e:00:53:c1" || *d.Gateways[0].Model != "ER605" || *d.Gateways[0].Name != "Gateway" { // audit 0.4 (D9)
+		t.Fatalf("%+v", d.Gateways)
+	}
 	s.mu.Lock()
 	s.expire = true
 	s.mu.Unlock()
@@ -124,7 +134,7 @@ func TestWrongSecretAndID(t *testing.T) {
 	h := httptest.NewServer(newSim())
 	defer h.Close()
 	bad, _ := New(h.URL, "", cid, "made-up-client", "wrong")
-	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "client ID or secret") {
+	if _, err := bad.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "client ID or secret") || !errors.Is(err, reading.ErrRefused) {
 		t.Fatal(err)
 	}
 	if _, err := New(h.URL, "", "../x", "c", "s"); err == nil {
@@ -190,5 +200,43 @@ func TestLab(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("%d clients, %d APs, %d switches", len(d.Clients), len(d.APs), len(d.Switches))
+	}
+}
+
+// Audit 0.4 (C3): a siteId the controller gives that is not one is an error, never a panic or a request.
+func TestBadSiteIDIsAnError(t *testing.T) {
+	for _, site := range []string{"", "a/b", "site.1", strings.Repeat("s", 65)} {
+		s := newSim()
+		s.site = &site
+		h := httptest.NewServer(s)
+		r, _ := New(h.URL, "", cid, "made-up-client", "made-up-secret")
+		_, err := r.Read(t.Context())
+		h.Close()
+		if err == nil || !strings.Contains(err.Error(), "not in the list") || slices.ContainsFunc(s.asked, func(a string) bool { return strings.Contains(a, "/sites/"+site+"/") && site != "" }) {
+			t.Errorf("%q: %v %v", site, err, s.asked)
+		}
+	}
+}
+
+// Audit 0.4 (C23): a list that never ends stops at maxPages, with an error.
+func TestPageCap(t *testing.T) {
+	s := newSim()
+	for len(s.clients) < pageSize*maxPages+1 {
+		s.clients = append(s.clients, map[string]any{"mac": fmt.Sprintf("00-00-5E-00-%02X-%02X", len(s.clients)/256%256, len(s.clients)%256)})
+	}
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", cid, "made-up-client", "made-up-secret")
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, a := range s.asked {
+		if strings.HasSuffix(a, "/clients") {
+			n++
+		}
+	}
+	if n > maxPages {
+		t.Fatal(n, "pages asked")
 	}
 }

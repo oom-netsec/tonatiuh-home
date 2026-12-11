@@ -50,7 +50,7 @@ func (r *Reader) get(ctx context.Context, p string, into any) error {
 	b, err := r.c.Get(ctx, p, r.auth)
 	switch {
 	case err != nil && strings.Contains(err.Error(), "answered 401"):
-		return fmt.Errorf("OPNsense didn't accept the API key or secret")
+		return fmt.Errorf("OPNsense didn't accept the API key or secret: %w", reading.ErrRefused)
 	case err != nil && strings.Contains(err.Error(), "answered 403"):
 		return fmt.Errorf("%s: the user lacks that privilege (see the guide)", p)
 	case err != nil:
@@ -121,8 +121,8 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 	t := r.now()
 	clients := map[string]reading.NetClient{}
 	for _, l := range leases.Rows {
-		m := strings.ToLower(strings.TrimSpace(l.HWAddr))
-		if len(m) != 17 || strings.Count(m, ":") != 5 {
+		m := reading.MAC(l.HWAddr) // hex digits checked (audit 0.4, C9)
+		if m == "" {
 			d.DroppedNoMac++
 			continue
 		}
@@ -147,14 +147,18 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		if name == "" {
 			name = i.Identifier
 		}
-		x := reading.NetInterface{Name: name, State: ptr("down")}
+		x := reading.NetInterface{Name: name} // what it does not say stays null, not «down» or 0 (audit 0.4, C20)
 		switch {
 		case i.Enabled != nil && !*i.Enabled:
 			x.State = ptr("off")
 		case i.Status == "up":
 			x.State, x.Mbps = ptr("up"), mbps(i.Media)
+		case i.Status != "":
+			x.State = ptr("down")
 		}
-		if *x.State == "up" && len(i.Statistics) > 0 {
+		_, rx := i.Statistics["bytes received"]
+		_, tx := i.Statistics["bytes transmitted"]
+		if x.State != nil && *x.State == "up" && rx && tx {
 			s := i.Statistics
 			c := counters{num(s["bytes received"]), num(s["bytes transmitted"]), num(s["input errors"]) + num(s["output errors"])}
 			now[i.Device] = c
@@ -166,7 +170,7 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 		}
 		if i.Identifier == "wan" {
 			d.WAN = &reading.NetWAN{State: x.State, InBps: x.InBps, OutBps: x.OutBps}
-			if *x.State == "off" {
+			if x.State != nil && *x.State == "off" {
 				d.WAN.State = ptr("down")
 			}
 		}

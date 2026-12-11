@@ -75,3 +75,12 @@ test('desde «Agregar aparato», la entrada de un router lleva a lo que lee', as
   await expect(page).toHaveURL(/\/network\/controllers#c-openwrt$/);
   await expect(page.getByRole('region', { name: /^OpenWrt/ })).toBeVisible();
 });
+
+test('desde Salud, la fuente caída de un router lleva a lo que leyó', async ({ page, home }) => {
+  await home.sim({ silence: true, routerSource: true });
+  await login(page, home);
+  await go(page, home, '/operations');
+  await page.getByRole('link', { name: 'FRITZ!Box (TR-064)' }).click();
+  await expect(page).toHaveURL(/\/network\/controllers#c-tr064$/);
+  await expect(page.getByRole('region', { name: /^FRITZ!Box/ })).toContainText('No se pudo leer:');
+});

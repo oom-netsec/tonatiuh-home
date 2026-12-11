@@ -335,10 +335,10 @@ func TestThreeServices(t *testing.T) {
 	}
 	c.until("back up the EWC (the automatic one may have gone first)", 30*time.Second, func() bool { k, _ := c.ask("POST", "/backups/ewc", "admin", nil, nil); return k == 200 })
 	c.until("compare the EWC", 5*time.Second, func() bool {
-		k, d := c.ask("GET", "/backups/ewc/compare?a=running&b=running", "admin", nil, nil)
+		k, d := c.ask("GET", "/backups/ewc/compare?a=now&b=now", "admin", nil, nil)
 		return k == 200 && strings.Contains(string(d), `"rows"`)
 	})
-	if k, _ := c.ask("GET", "/backups/ewc/compare?a=running&b=running", "viewer", nil, nil); k != 403 {
+	if k, _ := c.ask("GET", "/backups/ewc/compare?a=now&b=now", "viewer", nil, nil); k != 403 {
 		t.Fatal(k)
 	}
 

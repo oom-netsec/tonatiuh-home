@@ -274,7 +274,7 @@ func TestCompare(t *testing.T) {
 			t.Fatal(p, err)
 		}
 	}
-	for _, p := range [][3]string{{"nada", "a", "b"}, {"switch", "a", "b"}, {"ewc", "start", "start"}, {"modem", "now", "now"}, {"switch", "running", "startup"}} {
+	for _, p := range [][3]string{{"nada", "a", "b"}, {"switch", "a", "b"}, {"ewc", "start", "start"}, {"modem", "now", "now"}} {
 		if _, err := x.r.Compare(ctx, p[0], p[1], p[2], "jefe"); code(err) != 404 {
 			t.Fatal(p, err)
 		}

@@ -1515,7 +1515,8 @@ func TestCompareAgainstDeviceIsOnlyOfAdmin(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
 	r := prefix + "/backups/switch/"
-	for _, x := range []string{"compare?a=now&b=" + ids["backup"], "compare?b=start&a=" + ids["backup"], "ports?backup=now&a=Gi0%2F1&b=Gi0%2F2", "ports?backup=start&a=Gi0%2F1&b=Gi0%2F2"} {
+	for _, x := range []string{"compare?a=now&b=" + ids["backup"], "compare?b=start&a=" + ids["backup"], "ports?backup=now&a=Gi0%2F1&b=Gi0%2F2", "ports?backup=start&a=Gi0%2F1&b=Gi0%2F2",
+		"compare?a=running&b=startup"} { // the contract's now and start; running and startup still taken (a build before the audit)
 		for role, w := range map[string]int{"admin": 200, "viewer": 403, "wall": 403} {
 			if d := b.ask(req{method: "GET", rpath: r + x, role: role}); d.Code != w || w == 403 && code(d) != "no_permission" {
 				t.Error(x, role, d.Code, d.Body)

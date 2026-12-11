@@ -647,12 +647,12 @@ func (r *Backups) side(ctx context.Context, device, value, who string) (string, 
 	var d []byte
 	typ := r.typ(device)
 	switch value {
-	case "now", "start":
+	case "now", "start", "running", "startup": // running and startup: the names a build of 0.4 before the audit took; still read
+		value = map[string]string{"now": "running", "start": "startup", "running": "running", "startup": "startup"}[value]
 		f := r.source(device)
-		if value == "start" {
+		if value == "startup" {
 			f = r.fromStart(device)
 		}
-		value = map[string]string{"now": "running", "start": "startup"}[value]
 		if f == nil {
 			return "", fault.NotFound("That device can't be read that way").T("error.backup.unreadable")
 		}

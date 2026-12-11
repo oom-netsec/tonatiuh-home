@@ -22,6 +22,10 @@ def block(start):  # the text of the block that opens at the first line starting
 hdr = block("(security_headers)")
 for h in ("Content-Security-Policy", "X-Content-Type-Options nosniff", "X-Frame-Options DENY", "Referrer-Policy no-referrer", "Permissions-Policy", "Cross-Origin-Opener-Policy", "-Server"):
     if h not in hdr: bad.append(f"(security_headers) without {h}")
+# a failed request's log never carries the video key: 0.4's parameter is «key» (audit 0.4, M24), and 0.3's «clave» for old links
+q = block("request>uri query")
+for k in ("key", "clave"):
+    if f"replace {k} REDACTED" not in q: bad.append(f"the log does not redact the query parameter «{k}»")
 if "import security_headers" not in block("handle_errors"): bad.append("handle_errors does not import security_headers")
 if "import security_headers" not in block("\troute {"): bad.append("the site's route does not import security_headers")
 if "Content-Security-Policy" in c.replace(hdr, "", 1).split("http://:8081")[0]: bad.append("security headers written twice: only in (security_headers)")

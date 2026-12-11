@@ -9,11 +9,12 @@
 	grace_period 5s
 	log {
 		level WARN
-		# an error logs the whole request: neither the PIN nor the video key («clave») may stay in the log (Caddy already hides the cookie)
+		# an error logs the whole request: neither the PIN nor the video key («key», 0.3's «clave») may stay in the log (Caddy already hides the cookie)
 		format filter {
 			wrap json
 			request>headers>X-Pin delete
 			request>uri query {
+				replace key REDACTED
 				replace clave REDACTED
 			}
 		}

@@ -22,7 +22,7 @@ const NAMES = Object.entries({
   'El módem contestó todo el tiempo y la casa siguió: fue del proveedor.': 'The modem answered the whole time and the house kept going: it was the ISP.', 'No contesta por RESTCONF': 'Not answering over RESTCONF', 'Patio': 'Patio', 'Calle': 'Street', 'Escalera': 'Stairs', 'Oficina': 'Office', 'Sala': 'Living room',
 }).sort((a, b) => b[0].length - a[0].length);
 // Only fields people read as names or prose; ids, enum values and every other field reach the page as the simulator sent them.
-const FIELDS = new Set(['name', 'vendor', 'where', 'ap', 'description', 'ssid', 'ssids', 'labels', 'title', 'review', 'note', 'what', 'why', 'task', 'error']);
+const FIELDS = new Set(['name', 'suggestedName', 'vendor', 'where', 'ap', 'description', 'ssid', 'ssids', 'labels', 'title', 'review', 'note', 'what', 'why', 'task', 'error']);
 // The simulator gives every fifth device to «Oficina», a washing machine included: here only work devices belong to the office.
 const OFFICE = new Set(['computer', 'laptop', 'printer']);
 const changes = (s) => { for (const [a, b] of NAMES) s = s.split(a).join(b); return s; };

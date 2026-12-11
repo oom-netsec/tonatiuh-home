@@ -1,6 +1,6 @@
 // Everything computed before building: contract types, the house model, glows, the logo in parts and the editor's CSS.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 import { spark, grain, halo } from './glow.mjs';
@@ -33,13 +33,11 @@ const THEMES = { gold: [232, 199, 102], ivory: [244, 239, 228] };
 for (const [t, c] of Object.entries(THEMES)) { writes(`${HERE}static/glow/halo-${t}.png`, halo(c)); writes(`${HERE}static/glow/spark-${t}.png`, spark(c)); }
 writes(`${HERE}static/glow/grain.png`, grain());
 
-// shortcut: reads marca/ (Spanish file names) until release-0.4 renames it to brand/ (audit 0.4 N18); drop the fallback after that integration.
-const BRAND = existsSync(`${REPO}brand`) ? 'brand/' : 'marca/', SRC = (f) => (BRAND === 'brand/' ? f : { 'tonatiuh-horizontal-gold': 'tonatiuh-horizontal-oro', 'tonatiuh-horizontal-ivory': 'tonatiuh-horizontal-marfil', 'tonatiuh-word-gold': 'tonatiuh-palabra-oro', 'tonatiuh-word-ivory': 'tonatiuh-palabra-marfil', 'tonatiuh-icon': 'tonatiuh-icono', 'tonatiuh-small': 'tonatiuh-chico', 'tonatiuh-ivory': 'tonatiuh-marfil' }[f] ?? f);
-for (const f of ['tonatiuh-horizontal-gold', 'tonatiuh-horizontal-ivory', 'tonatiuh-word-gold', 'tonatiuh-word-ivory', 'tonatiuh-icon', 'tonatiuh-small']) copyFileSync(`${REPO}${BRAND}${SRC(f)}.svg`, `${HERE}static/brand/${f}.svg`);
+for (const f of ['tonatiuh-horizontal-gold', 'tonatiuh-horizontal-ivory', 'tonatiuh-word-gold', 'tonatiuh-word-ivory', 'tonatiuh-icon', 'tonatiuh-small']) copyFileSync(`${REPO}brand/${f}.svg`, `${HERE}static/brand/${f}.svg`);
 // The approved logo, not one stroke changed, split into layers so the entrance can assemble it.
 for (const [t, f] of [['gold', 'tonatiuh'], ['ivory', 'tonatiuh-ivory']]) {
-  const s = readFileSync(`${REPO}${BRAND}${SRC(f)}.svg`, 'utf8'), defs = s.match(/<defs>[\s\S]*?<\/defs>/)[0];
-  copyFileSync(`${REPO}${BRAND}${SRC(f)}.svg`, `${HERE}static/brand/sol-${t}.svg`);
+  const s = readFileSync(`${REPO}brand/${f}.svg`, 'utf8'), defs = s.match(/<defs>[\s\S]*?<\/defs>/)[0];
+  copyFileSync(`${REPO}brand/${f}.svg`, `${HERE}static/brand/sol-${t}.svg`);
   const shapes = s.replace(defs, '').match(/<(polygon|path|circle)[^>]*\/>/g);
   const pol = shapes.filter((x) => x.startsWith('<polygon')), others = shapes.filter((x) => !x.startsWith('<polygon'));
   const disk = others.filter((x) => /cx="256(\.00)?" cy="256/.test(x)), tNodes = others.slice(others.lastIndexOf(disk.at(-1)) + 1), ring = others.filter((x) => !disk.includes(x) && !tNodes.includes(x));

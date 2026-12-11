@@ -1515,7 +1515,7 @@ func TestCompareAgainstDeviceIsOnlyOfAdmin(t *testing.T) {
 	b := newBench(t)
 	ids := b.fill()
 	r := prefix + "/backups/switch/"
-	for _, x := range []string{"compare?a=running&b=" + ids["backup"], "compare?b=startup&a=" + ids["backup"], "ports?backup=running&a=Gi0%2F1&b=Gi0%2F2", "ports?backup=startup&a=Gi0%2F1&b=Gi0%2F2"} {
+	for _, x := range []string{"compare?a=now&b=" + ids["backup"], "compare?b=start&a=" + ids["backup"], "ports?backup=now&a=Gi0%2F1&b=Gi0%2F2", "ports?backup=start&a=Gi0%2F1&b=Gi0%2F2"} {
 		for role, w := range map[string]int{"admin": 200, "viewer": 403, "wall": 403} {
 			if d := b.ask(req{method: "GET", rpath: r + x, role: role}); d.Code != w || w == 403 && code(d) != "no_permission" {
 				t.Error(x, role, d.Code, d.Body)
@@ -2296,7 +2296,7 @@ func TestCodesWithDownServices(t *testing.T) {
 			}
 			b.ask(p)
 		}
-		for _, r := range []string{"/backups/switch/compare?a=running&b=startup", "/backups/switch/ports?backup=running&a=Gi0%2F1&b=Gi0%2F2", "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(9), "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(99)} {
+		for _, r := range []string{"/backups/switch/compare?a=now&b=start", "/backups/switch/ports?backup=now&a=Gi0%2F1&b=Gi0%2F2", "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(9), "/devices/replacement?old=" + ids["DVR"] + "&mac=" + mac(99)} {
 			b.ask(req{method: "GET", rpath: prefix + r, role: "admin"})
 		}
 	}

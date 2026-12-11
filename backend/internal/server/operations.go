@@ -518,9 +518,9 @@ func comparison(c backups.Comparison) api.Comparison {
 	return r
 }
 
-// savedOnly: "running" and "startup" ask the switch for a copy (it writes over SNMP and opens TFTP): admin only.
+// savedOnly: "now" and "start" ask the switch for a copy (it writes over SNMP and opens TFTP): admin only.
 func savedOnly(ctx context.Context, sides ...string) error {
-	if de(ctx).ses.Role != sessions.Admin && (slices.Contains(sides, "running") || slices.Contains(sides, "startup")) {
+	if de(ctx).ses.Role != sessions.Admin && (slices.Contains(sides, "now") || slices.Contains(sides, "start")) {
 		return fault.Forbidden("no_permission", "Only an administrator can request the device's configuration; compare stored backups instead").T("error.backup.admin_only")
 	}
 	return nil

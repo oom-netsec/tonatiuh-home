@@ -9937,7 +9937,7 @@ components:
           description: Since when `largestKb` has been measured (the first delivery that was stored). Null when `largestKb` is null
         sources:
           type: array
-          description: The Source ids it fills
+          description: 'The Source ids it fills; sw-<key> stands for one per device of its list (snmp), each with that device''s key'
           items:
             type: string
         discovers:

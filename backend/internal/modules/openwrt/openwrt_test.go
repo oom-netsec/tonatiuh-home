@@ -241,3 +241,20 @@ func TestLab(t *testing.T) {
 		time.Sleep(2 * time.Second)
 	}
 }
+
+// Audit 0.4 (C22): a radio list this long is not radios: refused before asking two calls for each.
+func TestTooManyRadios(t *testing.T) {
+	s := fixture(t)
+	names := make([]string, 3000)
+	for i := range names {
+		names[i] = fmt.Sprint("phy", i)
+	}
+	j, _ := json.Marshal(map[string]any{"devices": names})
+	s.answers["iwinfo devices"] = j
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", time.Now)
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "radios") {
+		t.Fatal(err)
+	}
+}

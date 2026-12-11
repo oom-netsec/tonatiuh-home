@@ -1,6 +1,7 @@
 package tr064
 
 import (
+	"cmp"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"tonatiuh/backend/internal/reading"
@@ -33,6 +35,7 @@ type sim struct {
 	hosts    []map[string]string
 	received uint32
 	omit     map[string]bool // arguments it leaves out of its answers
+	desc     string          // its description, if not the usual one
 	latin1   bool            // it answers with an ISO-8859-1 prolog
 }
 
@@ -40,7 +43,7 @@ var param = regexp.MustCompile(`(\w+)="?([^",]*)"?`)
 
 func (s *sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/tr64desc.xml" && r.Method == "GET" {
-		io.WriteString(w, desc)
+		io.WriteString(w, cmp.Or(s.desc, desc))
 		return
 	}
 	a := map[string]string{}
@@ -186,5 +189,30 @@ func TestAbsentIsNotAFactAndLatin1(t *testing.T) {
 	s.mu.Unlock()
 	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "how many hosts") {
 		t.Fatal("no count is not 0 clients", err)
+	}
+}
+
+// Audit 0.4 (C23): a control URL that is not a path on the device (an SSRF) is not used; more hosts than maxHosts is an error.
+func TestControlURLAndHostCap(t *testing.T) {
+	var elsewhere atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
+	defer other.Close()
+	s := newSim()
+	s.desc = strings.ReplaceAll(desc, "<controlURL>/upnp/control/deviceinfo</controlURL>", "<controlURL>"+other.URL+"/x</controlURL>")
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", "tonatiuh", "made-up-password", time.Now)
+	if _, err := r.Read(t.Context()); err == nil || elsewhere.Load() != 0 {
+		t.Fatal("a control URL elsewhere was used", err, elsewhere.Load())
+	}
+	s = newSim()
+	for len(s.hosts) <= maxHosts {
+		s.hosts = append(s.hosts, s.hosts[0])
+	}
+	h2 := httptest.NewServer(s)
+	defer h2.Close()
+	r, _ = New(h2.URL, "", "tonatiuh", "made-up-password", time.Now)
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Fatal(err)
 	}
 }

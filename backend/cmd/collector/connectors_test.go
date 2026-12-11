@@ -348,3 +348,21 @@ func TestControllerSaysClearTextAndRefusal(t *testing.T) {
 		t.Fatal(x, err)
 	}
 }
+
+// Audit 0.4 (C23): a v3 device never falls back to a community that happens to be stored: without its v3 secrets it says what is
+// missing, even if the switch would answer that community.
+func TestV3NeverUsesAStoredCommunity(t *testing.T) {
+	a := fakeagent.New(t, map[string]any{".1.3.6.1.2.1.2.2.1.3.1": 6, ".1.3.6.1.2.1.31.1.1.1.1.1": "ge1", ".1.3.6.1.2.1.2.2.1.8.1": 1})
+	a.SetCommunity("made-up-community")
+	mods, _ := build(t, fmt.Sprintf(`{"snmp": {"devices": [{"key": "garage", "host": "127.0.0.1", "port": %d}]}}`, a.Port), map[string]logging.Secret{"SNMP_GARAGE_COMMUNITY": "made-up-community"})
+	for _, m := range mods {
+		if m.Source != "sw-garage" {
+			continue
+		}
+		if _, err := m.Read(t.Context(), reading.Orders{}); err == nil || !strings.Contains(err.Error(), "USER") {
+			t.Fatal("a v3 device read with a community", err)
+		}
+		return
+	}
+	t.Fatal("no sw-garage module")
+}

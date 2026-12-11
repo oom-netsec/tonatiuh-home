@@ -92,6 +92,9 @@ func (r *Reader) call(ctx context.Context, sid, object, method string, args any,
 	return json.Unmarshal(a.Result[1], into)
 }
 
+// maxRadios: the most radio names a reading asks about.
+const maxRadios = 16
+
 var errLogin = fmt.Errorf("OpenWrt didn't accept the user or password (rpcd login): %w", reading.ErrRefused)
 
 func (r *Reader) login(ctx context.Context) error {
@@ -204,6 +207,9 @@ func (r *Reader) Read(ctx context.Context) (reading.NetworkData, error) {
 			continue
 		}
 		clients[m] = &reading.NetClient{MAC: m, IP: text(l.Ipaddr), Name: text(l.Hostname), LeaseOnly: true}
+	}
+	if len(radios.Devices) > maxRadios { // two calls per radio name it lists: a list this long is not radios (audit 0.4, C22)
+		return d, fmt.Errorf("the router lists %d radios, more than %d", len(radios.Devices), maxRadios)
 	}
 	for _, dev := range radios.Devices {
 		var ri struct{ Frequency int }

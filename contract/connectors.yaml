@@ -189,7 +189,7 @@ connectors:
     - If another administrator session is open, that round doesn't read (it doesn't kick it out)
   snmp:
     version: 0.1.0
-    sources: [snmp]
+    sources: [sw-<key>] # one per device, by its key (cisco-ios's other switches are sw-<key> too: the block says whose)
     discovers: [macs]
     recognizes: [{brand: any, model: switch with SNMP v3 or v2c (IF-MIB, BRIDGE/Q-BRIDGE, LLDP, POWER-ETHERNET, ENTITY-SENSOR), how: configuration}]
     configuration:

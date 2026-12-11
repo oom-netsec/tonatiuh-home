@@ -217,3 +217,26 @@ func TestBadSiteIDIsAnError(t *testing.T) {
 		}
 	}
 }
+
+// Audit 0.4 (C23): a list that never ends stops at maxPages, with an error.
+func TestPageCap(t *testing.T) {
+	s := newSim()
+	for len(s.clients) < pageSize*maxPages+1 {
+		s.clients = append(s.clients, map[string]any{"mac": fmt.Sprintf("00-00-5E-00-%02X-%02X", len(s.clients)/256%256, len(s.clients)%256)})
+	}
+	h := httptest.NewServer(s)
+	defer h.Close()
+	r, _ := New(h.URL, "", cid, "made-up-client", "made-up-secret")
+	if _, err := r.Read(t.Context()); err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, a := range s.asked {
+		if strings.HasSuffix(a, "/clients") {
+			n++
+		}
+	}
+	if n > maxPages {
+		t.Fatal(n, "pages asked")
+	}
+}

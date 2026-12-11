@@ -2,11 +2,13 @@ package pinned
 
 import (
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -96,5 +98,42 @@ func TestAddressAndFingerprintShapes(t *testing.T) {
 	colons := strings.TrimSuffix(strings.Repeat("AB:", 32), ":")
 	if Fingerprint(colons) != fp || Fingerprint(" "+fp+" ") != fp {
 		t.Fatal(Fingerprint(colons))
+	}
+}
+
+// Audit 0.4 (C23): a redirect to a reachable place is still not followed; HTTP_PROXY is never used; TLS below 1.2 is refused.
+func TestNoRedirectNoProxyNoOldTLS(t *testing.T) {
+	var reached, proxied atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+	defer target.Close()
+	proxy := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { proxied.Add(1) }))
+	defer proxy.Close()
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+	dev := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, target.URL+"/x", http.StatusFound) }))
+	defer dev.Close()
+	c, err := New(dev.URL, "", time.Second, 1<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Get(t.Context(), "/")
+	tr := c.h.Transport.(*http.Transport) // the env proxy skips loopback, so look too: no proxy at all, and TLS 1.2 at least
+	if tr.Proxy != nil || tr.TLSClientConfig.MinVersion < tls.VersionTLS12 {
+		t.Fatal("a proxy or old TLS is allowed")
+	}
+	if reached.Load() != 0 || proxied.Load() != 0 {
+		t.Fatal("followed a redirect or went through the proxy", reached.Load(), proxied.Load())
+	}
+	old := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+	old.TLS = &tls.Config{MaxVersion: tls.VersionTLS11}
+	old.StartTLS()
+	defer old.Close()
+	s := sha256.Sum256(old.Certificate().Raw)
+	o, err := New(old.URL, hex.EncodeToString(s[:]), time.Second, 1<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.Get(t.Context(), "/"); err == nil || reached.Load() != 0 {
+		t.Fatal("TLS 1.1 was accepted")
 	}
 }

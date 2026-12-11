@@ -137,7 +137,7 @@ test("texts: those in the examples exist, match their types and belong to a fiel
 
 test("texts: who carries them, always optional; not the audit log or the history", () => {
   const S = api.components.schemas, withTexts = Object.keys(S).filter((k) => JSON.stringify(S[k]).includes("schemas/Texts"));
-  assert.deepEqual(withTexts.sort(), ["AvailableAction", "ActionState", "Ap", "Address", "Error", "SearchMatch", "Finding", "Incident", "Interface", "Group", "Audit", "WifiBlock", "WifiBlocks", "CanBlock", "Versions", "Connector", "TestResult", "WifiBlockChange", "TimelineChange", "Coverage", "ScheduledChangeRun", "ScheduledChange", "Report", "NoHistory", "Trend", "AuditFinding", "Plan", "PlanState", "PortTemplate", "PlanLine", "DryRunLine", "DryRun", "Pending", "Presence", "DeviceConfigBackups", "Task", "ImportedChange", "ImportWarning", "WifiClientDetail", "TplinkClient", "Source", "ConnectorType", "ConnectorField", "ConnectorTest", "SupportedDevice"].sort());
+  assert.deepEqual(withTexts.sort(), ["AvailableAction", "ActionState", "Ap", "Address", "Error", "SearchMatch", "Finding", "Incident", "Interface", "Group", "Audit", "WifiBlock", "WifiBlocks", "CanBlock", "Versions", "Connector", "TestResult", "WifiBlockChange", "TimelineChange", "Coverage", "ScheduledChangeRun", "ScheduledChange", "Report", "NoHistory", "Trend", "AuditFinding", "Plan", "PlanState", "PortTemplate", "PlanLine", "DryRunLine", "DryRun", "Pending", "Presence", "DeviceConfigBackups", "Task", "ImportedChange", "ImportWarning", "WifiClientDetail", "TplinkClient", "Source", "ConnectorType", "ConnectorField", "ConnectorTest", "SupportedDevice", "ConnectorItems", "Bambu"].sort());
   for (const k of withTexts) assert.ok(!S[k].required.includes("texts"), k);
   for (const k of ["Preferences", "WallKey"]) { assert.deepEqual(S[k].properties.language.enum, ["es", "en"]); assert.ok(!S[k].required.includes("language"), k); }
   for (const id of ["guides", "exportFloorPlan", "exportFloorPlans"]) assert.equal(byId[id].params.find((p) => p.name === "language")?.required, false, id);
@@ -325,7 +325,16 @@ test("connectors: a closed list; each source from one only, what they write with
   const textKey = (k) => (k === "speedtest" ? "speed" : k.replaceAll("-", "_"));   // the speedtest connector's texts are under «speed» (glossary)
   for (const [k, x] of Object.entries(c.connectors)) {
     assert.ok(id.test(k) && /^\d+\.\d+\.\d+$/.test(x.version), k);
-    assert.deepEqual(Object.keys(x).filter((y) => !["discovers", "writes"].includes(y)).sort(), ["configuration", "limit", "recognizes", "secrets", "sources", "unknowns", "version"], k);
+    assert.deepEqual(Object.keys(x).filter((y) => !["discovers", "writes", "items"].includes(y)).sort(), ["configuration", "limit", "recognizes", "secrets", "sources", "unknowns", "version"], k);
+    // items (optional): the shape of each element of a list field, its fields and its secrets per element ({KEY})
+    for (const [f, it] of Object.entries(x.items ?? {})) {
+      assert.match(x.configuration.collector[f] ?? "", /^list\??$/, `${k}: items for ${f}, which is not one of its list fields`);
+      for (const e of it.fields) {
+        assert.ok(e.name && ["key", "ip", "port", "choice"].includes(e.type), `${k} ${f}: ${JSON.stringify(e)}`);
+        if (e.type === "choice") assert.ok(e.choices?.length && (e.default === undefined || e.choices.includes(e.default)), `${k} ${f}.${e.name}: its choices`);
+      }
+      for (const e of it.secrets ?? []) assert.match(e.name, /^[A-Z][A-Z0-9_]*\{KEY\}[A-Z0-9_]*$/, `${k} ${f}: secret ${e.name}`);
+    }
     const services = x.writes?.length ? ["collector", "executor"] : ["collector"];
     assert.deepEqual(Object.keys(x.configuration).sort(), services, `${k}: configuration for reading, and for writing only if it writes`);
     assert.deepEqual(Object.keys(x.secrets).sort(), services, `${k}: secrets per service`);
@@ -344,7 +353,7 @@ test("connectors: a closed list; each source from one only, what they write with
   for (const [f, from] of Object.entries(bySource)) assert.ok(from.length === 1 || (f === "cameras" && from.join() === "tapo,dahua,onvif,rtsp,discovery"), `${f}: ${from}`);
   // the sources come from connectors.yaml itself (a new connector's source needs no edit here); what is checked is that each one is a
   // well-formed name and that every «source.<name>.…» text speaks of a source some connector fills
-  for (const f of Object.keys(bySource)) assert.match(f, /^[a-z][a-z0-9-]*$/, `source ${f}`);
+  for (const f of Object.keys(bySource)) assert.match(f, /^[a-z][a-z0-9-]*(<key>)?$/, `source ${f}`);   // «sw-<key>»: one source per device
   for (const k of new Set([...Object.keys(en), ...Object.keys(es)].filter((k) => k.startsWith("source.")))) assert.ok(k.split(".")[1] in bySource, `${k}: no connector fills that source`);
   assert.ok(Object.keys(es).filter((k) => k.startsWith("connector.unknowns.")).every((k) => { const [, , q, i] = k.split("."); return Object.keys(c.connectors).some((k) => textKey(k) === q && c.connectors[k].unknowns[i] !== undefined); }), "no texts left over");
   assert.ok(!JSON.stringify(c).match(/\b\d{1,3}(\.\d{1,3}){3}\b/), "no addresses");
@@ -445,7 +454,7 @@ test("add a device: the catalog comes from connectors.yaml, secrets never come b
       const key = x.texts?.label?.key;
       assert.ok(!x.texts?.name, `${t.id}.${x.name}: the name is not translated`);
       assert.ok(key && es[key] && en[key], `${t.id}.${x.name}: its label in es and en`);
-      assert.equal(x.label, es[key].text ?? es[key], `${t.id}.${x.name}: the label is the Spanish text`);
+      assert.equal(x.label, en[key].text ?? en[key], `${t.id}.${x.name}: the label is the canonical English text (en.yaml)`);
     }
   }
   assert.equal(S.ConnectorBlock.properties.secrets.additionalProperties.type, "boolean", "of a secret, only whether it is set is said");

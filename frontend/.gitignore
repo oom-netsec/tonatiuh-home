@@ -5,4 +5,6 @@ test-results/
 playwright-report/
 src/lib/generated/
 static/brand/
+# left by checkouts from before the brand rename
+static/marca/
 static/glow/

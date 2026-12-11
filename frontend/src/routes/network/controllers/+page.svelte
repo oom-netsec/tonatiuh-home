@@ -27,7 +27,7 @@
           <p class="dim">{c.when ? tr('network.read', { read: ago(c.when) }) : tr('network.neverRead')}</p>
         </div>
         {#if c.error}<p class="warning-t row" role="status"><Icon n="warning" t={16} /> {d ? tr('network.lastGoodShown', { error: c.error }) : tr('network.couldntRead', { error: c.error })}</p>{/if}
-        {#each d?.unknowns ?? [] as k (k)}<p class="warning-t row"><Icon n="lock" t={16} /> {k === 'clear_text' ? tr('network.readOverHttp') : (say({ key: `switch.unknown.${k}`, data: {} }) ?? k)}</p>{/each}
+        {#each d?.unknowns ?? [] as k (k)}<p class="warning-t row"><Icon n="lock" t={16} /> {say({ key: `network.unknown.${k}`, data: {} }) ?? k}</p>{/each}
         {#if d}
           {@const n = clientCounts(d.clients)}
           <div class="blocks">

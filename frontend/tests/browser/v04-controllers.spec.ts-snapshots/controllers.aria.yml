@@ -187,7 +187,7 @@
     - heading /FRITZ!Box \(TR-\d+\)/ [level=2]
     - paragraph: /Leído hace \d+ min/
     - status: "/No se pudo leer: Post \"http:\\/\\/\\d+\\.\\d+\\.2\\.1:\\d+\\/upnp\\/control\\/wlanconfig1\": context deadline exceeded\\. Esta es la última lectura buena\\./"
-    - paragraph: "Se lee por http sin cifrar: su inicio de sesión y lo que lee viajan sin cifrar."
+    - paragraph: "Se lee por http sin cifrar: la contraseña y lo que lee viajan sin cifrar"
     - heading "Sistema" [level=3]
     - term: Nombre
     - definition: sin dato

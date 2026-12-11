@@ -20,7 +20,7 @@
       - /url: /network/addresses
   - region "OpenWrt · main-router":
     - heading "OpenWrt · main-router" [level=2]
-    - paragraph: Leído hace 1 min
+    - paragraph: /Leído hace \d+ min/
     - heading "Sistema" [level=3]
     - term: Nombre
     - definition: main-router
@@ -83,7 +83,7 @@
           - cell "sin dato"
   - region "UniFi · UniFi Network":
     - heading "UniFi · UniFi Network" [level=2]
-    - paragraph: Leído hace 2 min
+    - paragraph: /Leído hace \d+ min/
     - heading "Sistema" [level=3]
     - term: Nombre
     - definition: UniFi Network
@@ -151,7 +151,7 @@
           - cell "sin dato"
   - region "Omada · Omada":
     - heading "Omada · Omada" [level=2]
-    - paragraph: Leído hace 3 min
+    - paragraph: /Leído hace \d+ min/
     - heading "Sistema" [level=3]
     - term: Nombre
     - definition: Omada

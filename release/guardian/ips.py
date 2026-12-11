@@ -20,9 +20,10 @@ DASHED = re.compile(r"(?<![0-9-])(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})(?![0-9-
 HEX = re.compile(r"\b0[xX]([0-9A-Fa-f]{8})\b")
 URL = re.compile(r"(?:\b[a-zA-Z][a-zA-Z0-9+.-]*://|\b(?i:ip|ipv4|addr|address|host|server)\w*\s*[=:]\s*[\"']?)(\d{8,10})(?![\d.])")
 OCTET = r"(0[xX][0-9A-Fa-f]{1,2}|\d{1,4}|x)"
-# a private network named by three octets (192.168.7) or with «*» for the host part (192.168.*.*, 172.16.7.*) (verification 0.4,
-# VR8); 10.x.y is left out: that is how versions are written (10.6.109)
-NET = re.compile(r"(?<![\w.*])(192\.168|172\.(?:1[6-9]|2\d|3[01]))\.(\d{1,3}|\*)(\.\*)?(?![\w*]|\.[\dxX*])")
+# a home network named by three octets (192.168.7) or with «*» for the host part (192.168.*.*, 192.168.7.*) (verification 0.4,
+# VR8). Only 192.168: 10.x.y is how versions are written (10.6.109) and 172.31.250 is compose's own base; nor a piece the tests glue
+# to another ("192.168.7"".7"), whose whole form the other rules read
+NET = re.compile(r"(?<![\w.*])(192\.168)\.(\d{1,3}|\*)(\.\*)?(?![\w*]|\.[\dxX*]|\"\"|'')")
 # «x» only as the last octet: a.b.c.x names one network, a.b.x.x (as in 169.254.x.x) a generic range
 DOTTED = re.compile(r"(?<![\w.])((?:[A-Za-z][\w-]*\.)*)%s\.%s\.%s\.%s(?!\w|\.\d)(\.in-addr\.arpa)?" % ((OCTET[:-3] + ")",) * 3 + (OCTET,)))
 

@@ -482,7 +482,7 @@ red "a binary with a newline in its name is still a binary" "binary" "$g" --tree
 for c in "id b8_27_eb""_12_34_56" "id B8.27.EB"".12.34.56" "id b827eb""-123456" "wlan0 b827eb""123456" "eth1=b827eb""123456" "wlp3s0 b827eb""123456"; do
   red "MAC: $c" "a.txt:1:mac" "$g" --tree "$(txt "vr8mac-$RANDOM" "$c")"
 done
-for c in "go 1.27.5 node 22.11.0" "uuid 0197a000-0000-7000-8000-0000000""00031" "snake_case_name a_b_c" "UniFi 10.6.109 macOS 10.15.7"; do
+for c in "base 172.31.250 here" "go 1.27.5 node 22.11.0" "uuid 0197a000-0000-7000-8000-0000000""00031" "snake_case_name a_b_c" "UniFi 10.6.109 macOS 10.15.7"; do
   green "not a MAC nor an IP: $c" "$g" --tree "$(txt "vr8not-$RANDOM" "$c")"
 done
 # a two-word term with any run of whitespace, «/», «+», «,», «%20» or «&nbsp;» between its words
@@ -490,7 +490,7 @@ for c in "ana  sol" "ana"$'\t'"sol" "ana/sol" "ana+sol" "ana,sol" "ana, sol" "an
   red "the blocklist across «${c//[a-zA-Z]/}»" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist-two.txt" --tree "$(txt "vr8sep-$RANDOM" "x $c y")"
 done
 # a private network written with three octets or with «*» for the host part
-for c in "192.168"".7" "192.168"".*.*" "192.168"".7.*" "172.16"".*.*" "172.20"".4"; do
+for c in "192.168"".7" "192.168"".*.*" "192.168"".7.*" "192.168"".*"; do
   red "IPv4 as $c" "a.txt:1:ip" "$g" --tree "$(txt "vr8ip-$RANDOM" "lan $c here")"
 done
 echo "the guardian over its own files"

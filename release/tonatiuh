@@ -679,7 +679,7 @@ cmd_install() {
   if [ "$LIMIT" = si ]; then sed "s/^LIMIT=.*/LIMIT=si/" "$ROOT/tonatiuh.env" >"$ROOT/tonatiuh.env.new" && mv "$ROOT/tonatiuh.env.new" "$ROOT/tonatiuh.env"; fi
   setup_avahi
   say "$(t "Arrancando…" "Starting…")"
-  $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" up -d --wait
+  clear_stale_bridge_sysctl; $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" up -d --wait
   record "done" complete   # the install finished: the SD image's first run does not repeat it (uninstall does nothing with this)
   url="https://$IP_LAN$HTTPS_COLON"
   say "$(t "Listo: $url (o https://tonatiuh.local$HTTPS_COLON)" "Ready: $url (or https://tonatiuh.local$HTTPS_COLON)")"
@@ -731,7 +731,18 @@ rebake() {
     sed "s|^$v=.*|$v=$new_val|" "$h" >"$h.new" && mv "$h.new" "$h"
   done
 }
-compose() { $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" "$@"; }
+# netavark (Podman) writes $SYS/run/sysctl.d/10-netavark-<bridge>.conf for each bridge and leaves it when «down» removes the
+# network; udev applies it to the next bridge with that name. An «internal» network's says forwarding = 0, and the names come back
+# in another order after a down/up: on the edge's bridge the host no longer reaches the panel. Before any «up», the files of
+# bridges that no longer exist go (they apply only to a bridge being created).
+clear_stale_bridge_sysctl() {
+  for _nv in "$SYS"/run/sysctl.d/10-netavark-*.conf; do
+    [ -f "$_nv" ] || continue
+    _br=${_nv##*/10-netavark-}; _br=${_br%.conf}
+    [ -e "$SYS/sys/class/net/$_br" ] || rm -f "$_nv"
+  done
+}
+compose() { [ "${1:-}" != up ] || clear_stale_bridge_sysctl; $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" "$@"; }
 
 # stop_engine: before removing the packages of the engine Tonatiuh installed, its services (and sockets, which would revive it) are
 # disabled and stopped, and it waits until they really stop (up to a minute): alive, it recreates its state while it is deleted
@@ -1153,7 +1164,7 @@ rollback_03() {
   [ -z "$IMAGES_LOADED" ] || awk '{ print $1 }' "$p/images-$ARCH.txt" | while read -r i; do $ENGINE rmi "$i" >/dev/null 2>&1 || true; done
   [ -z "${NOTE_MOVED:-}" ] || mv "$SYS/boot/firmware/tonatiuh-first-run.txt" "$SYS/boot/firmware/tonatiuh-primer-arranque.txt" 2>/dev/null || true
   [ "$INIT" != systemd ] || systemctl daemon-reload
-  if $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" up -d --wait >/dev/null 2>&1; then
+  if clear_stale_bridge_sysctl; $COMPOSE --env-file "$ROOT/tonatiuh.env" -f "$ROOT/compose/compose.yml" up -d --wait >/dev/null 2>&1; then
     die "$(t "la actualización a $new_version falló ($1): se volvió a $old_version con sus datos. Lo migrado a medias quedó en $failed_dir." "the update to $new_version failed ($1): it went back to $old_version with its data. The half-migrated tree is in $failed_dir.")"
   fi
   die "$(t "la actualización a $new_version falló ($1): se puso de vuelta $old_version con sus datos en $ROOT, pero no volvió a arrancar: corre «tonatiuh recuperar» y mira «tonatiuh registro». Lo migrado a medias quedó en $failed_dir." "the update to $new_version failed ($1): $old_version was put back with its data in $ROOT, but it did not start again: run «tonatiuh recuperar» and look at «tonatiuh registro». The half-migrated tree is in $failed_dir.")"

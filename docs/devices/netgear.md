@@ -67,7 +67,7 @@ These routers have no read-only user, so the least-privilege option is the admin
 > **Over http, the router's admin password travels unencrypted.** The SOAP interface sends the username and password in every login. On `http://` (port 5000 or 80), anyone who can watch your home network can read the full admin password of your router, at every login. Use https when your router offers it; Tonatiuh says so on the device when it reads over http.
 
 1. Have the router's admin password at hand.
-2. If the router has https (port 5555 on many models), use it and pin its fingerprint: over http the password travels unencrypted. Then write its address with https, for example `https://192.0.2.1:5555`. Only if your router has no https, use `http://192.0.2.1:5000`, knowing the password crosses the network unencrypted.
+2. If the router has https, use it and pin its fingerprint: over http the password travels unencrypted. Then write its address with https and the port of its https page (your router's manual says which), for example `https://192.0.2.1:<port>`. Only if your router has no https, use `http://192.0.2.1:5000`, knowing the password crosses the network unencrypted.
 3. In «Add device», fill in its address and the admin password, then press «Test connection». Over https, the first «Test connection» reads nothing and shows the fingerprint (SHA-256) of the router's certificate: check it, paste it in the fingerprint field and press «Test connection» again. From then on Tonatiuh only talks to a router with that certificate. The password is used only to read.
 
 ### What you will see

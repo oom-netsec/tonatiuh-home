@@ -15,7 +15,8 @@ GIT_COMMITTER_DATE='2026-01-01T11:00:00+0530' g tag -a v1 -m 'v1'
 echo b >f; git add f; at '2026-01-02T10:00:00+0000' "second, after ${first:0:7}"
 git checkout -q -b topic
 printf 'pinned %s\nshort %s\nsum %s\n' "$first" "${first:0:9}" "$(printf x | sha256sum | cut -c1-64)" >cites.txt
-git add cites.txt; at '2026-01-03T10:00:00+0530' 'third cites in a file'
+mkdir -p release/guardian; printf 'baseline %s\n' "$first" >release/guardian/allowlist-baseline
+git add cites.txt release/guardian; at '2026-01-03T10:00:00+0530' 'third cites in a file'
 git checkout -q main; GIT_AUTHOR_DATE='2026-01-04T10:00:00+0530' GIT_COMMITTER_DATE='2026-01-04T10:00:00+0530' g merge -q --no-ff -m 'merge topic' topic
 git update-ref refs/stray/x HEAD~1   # a private ref (an old backup): not part of what is published
 before=$(git for-each-ref --format='%(refname) %(objectname)' | sort)
@@ -47,6 +48,7 @@ grep -qx "sum $(printf x | sha256sum | cut -c1-64)" <<<"$c" && ok "a checksum is
 [ -z "$(git remote)" ] && ok "the output has no remote (nothing can be pushed by mistake)" || fail "remotes: $(git remote)"
 [ "$(git show -s --format="%an %ae" "$base")" = "$(cd "$S" && git show -s --format="%an %ae" main)" ] && ok "authorship as it was" || fail "authorship changed"
 
+git log -1 --format=%B main | grep -q '^Allowlist-change: ' && ok "updating the guardian's pinned hashes says why (Allowlist-change)" || fail "no Allowlist-change line: $(git log -1 --format=%B main)"
 # a range: only what the remote does not have is rewritten; main stays as it is
 O2=$tmp/out2
 "$R/release/tools/rewrite-history.sh" "$S" "$O2" main~1..topic >"$tmp/log2" 2>&1 || { fail "the range rewrite failed"; tail -5 "$tmp/log2"; }

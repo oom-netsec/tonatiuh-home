@@ -181,6 +181,8 @@ for ref in git("for-each-ref", "--format=%(refname)", "refs/heads").decode().spl
     for k, v in (("NAME", "%an"), ("EMAIL", "%ae")):
         who["GIT_AUTHOR_" + k] = who["GIT_COMMITTER_" + k] = git("show", "-s", "--format=" + v, tip).decode().strip()
     msg = "History rewrite: the commit hashes cited in " + ", ".join(sorted(changed)) + " follow the new history (dates in +0000)\n"
+    if any(p.startswith("release/guardian/allowlist") for p in changed):   # the guardian asks why its lists change
+        msg += "\nAllowlist-change: the pinned commit hashes follow the rewritten history\n"
     c = git("commit-tree", tree, "-p", tip, inp=msg.encode(), env=who).decode().strip()
     git("update-ref", ref, c, tip)
     print(ref, "->", c[:12], "updates", len(changed), "file(s)")

@@ -50,6 +50,7 @@
   {#snippet children(sw)}
     {#if sw.error}<p class="warning-t row"><Icon n="warning" t={18} /> {tr('network.lastReadingFailed', { error: sw.error })}</p>{/if}
     {#if sw.unsaved}<p class="warning-t row"><Icon n="warning" t={18} /> {tr('network.unsavedChangesSwitchRestarts')}</p>{/if}
+    {#if sw.name || sw.model || sw.description}<p class="dim">{[sw.name, sw.model, sw.description].filter(Boolean).join(' · ')}</p>{/if}
     <dl class="figures">
       <div><dt>{tr('network.throughputNow')}</dt><dd><NumberText v={total === null ? null : total / 1e6} d={0} u="Mb/s" metal /></dd></div>
       <div><dt>{tr('network.portsUp')}</dt><dd><NumberText v={up} u={tr('network.of2', { count: ports.length })} /></dd></div>

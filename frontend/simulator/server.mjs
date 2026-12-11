@@ -282,7 +282,7 @@ export function create() {
     deleteLink: ({ p }) => { e.links = e.links.filter((x) => x.id !== p.link); },
     wifiClients: ({ q, sess }) => noWallIp([...(ewcNoData ? (tplinkSim ? [] : not(503, 'no_data', 'El controlador Wi-Fi todavía no ha dado datos')) : D.clients), ...(tplinkSim ? TPLINK.map(fromTplink) : [])].filter((c) => !q.get('ap') || c.ap === q.get('ap')), sess),
     wifiClientDetail: ({ p, q, sess }) => detail(decodeURIComponent(p.mac), Number(q.get('hours') ?? 24), sess?.role === 'wall'), aps: () => D.apList, neighbors: () => D.neighbors, distanceMap: () => D.map, unidentified: ({ sess }) => noWallIp(D.clients.filter((c) => !c.device), sess),
-    switch: () => ({ ...D.sw(), ports: e.ports }),
+    switch: () => ({ ...D.sw(), ports: e.ports, ...(e.ports === basement ? { name: 'sotano-sw', model: 'GS308T', description: 'Smart Managed Pro Switch' } : {}) }), // an snmp switch says what it is
     agent: ({ p }) => agents.get(p.device) ?? not(404, 'none', 'Este equipo no tiene agente'),
     createAgent: ({ p }) => { if (agents.has(p.device)) not(409, 'already', 'Este equipo ya tiene agente: rota su contraseña o revócalo'); const u = userOf(p.device), a = { user: u, topic: topicOf(u), created: new Date().toISOString(), rotated: null, last: null, dropped: 0, broker: 'pending' }; agents.set(p.device, a); return withKey(a); },
     rotateAgent: ({ p }) => { const a = agents.get(p.device) ?? not(404, 'none', 'Este equipo no tiene agente'); a.rotated = new Date().toISOString(); a.broker = 'pending'; return withKey(a); },
@@ -294,6 +294,7 @@ export function create() {
       if (b.password === 'bad') return { ok: false, reason: 'La cámara no aceptó el usuario o la contraseña', ...NO_TEST, codec: null, basic: false, texts: { reason: { key: 'camera.test.credential', data: {} } } };
       if (b.password === 'basic-only') return { ok: false, reason: 'La cámara solo acepta la contraseña sin cifrar (Basic por http): no se le mandó', ...NO_TEST, codec: null, basic: false, texts: { reason: { key: 'camera.test.basic_unencrypted', data: {} } } }; // 1.16: not attempted
       if (b.type === 'rtsp') return { ok: true, reason: null, ...NO_TEST, codec: 'H264', basic: true }; // the example one asks for Basic
+      if (b.type === 'tapo' || b.type === 'dahua') return { ok: true, reason: null, ...NO_TEST, codec: 'H264', basic: false }; // the stream it will get: no ONVIF profiles
       return { ...example('testCamera'), chosen: b.profile ?? 'perfil_2' };
     },
     switches: () => [{ key: 'switch', main: true, device: e.devices.find((x) => x.type === 'switch')?.id ?? null, name: 'Switch', source: 'switch', writes: true, ports: e.ports.length, read: D.ago(0) }, ...(switches ? [{ key: 'sotano', main: false, device: null, name: 'sotano', source: 'sw-basement', writes: !readsBasement, ports: basement.length, read: D.ago(0) }] : [])],

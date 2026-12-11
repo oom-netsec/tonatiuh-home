@@ -14,7 +14,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import RoleFields from '#lib/devices/RoleFields.svelte';
   import VideoFields from '#lib/devices/VideoFields.svelte';
-  import { buildStreams, badStreams, type Camera, type Video } from '#lib/devices/streams';
+  import { buildStreams, badStreams, channels, type Camera, type Video } from '#lib/devices/streams';
   import NetworkCameras from '#lib/devices/NetworkCameras.svelte';
   import CameraTest from '#lib/devices/CameraTest.svelte';
   import LocationSelector from '#lib/devices/LocationSelector.svelte';
@@ -83,7 +83,7 @@
           </div>
           {#if video === 'dahua' && vText.trim() && typeof streams === 'string'}<p class="field-error" role="alert">{badStreams()}</p>{/if}
           {#if isIp && (cam.path || cam.port) && typeof streams === 'string'}<p class="field-error" role="alert">{streams}</p>{/if}
-          {#if isIp}{@const viewIp = ipUtil(seen?.ip) ?? ''}<CameraTest type={video as 'onvif' | 'rtsp'} bind:cam bind:ip={() => ipCam || viewIp, (v) => (ipCam = v)} />{/if}
+          {#if video}{@const viewIp = ipUtil(seen?.ip) ?? ''}<CameraTest type={video} channel={channels(vText)?.[0] ?? 1} bind:cam bind:ip={() => ipCam || viewIp, (v) => (ipCam = v)} />{/if}
           <p class="label">{tr('devices.icon')}</p>
           <div class="row icons">{#each cat.data?.icons ?? [] as i (i)}<button class="button icon" aria-label={typeName(i)} aria-pressed={f.icon === i} onclick={() => (f.icon = i)}><Icon n={i} t={22} /></button>{/each}</div>
         {:else if step === 2}

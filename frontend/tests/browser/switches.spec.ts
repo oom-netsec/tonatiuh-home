@@ -51,6 +51,7 @@ test('dos switches: se elige arriba; puertos con su nombre del switch y todo lo 
   await expect(nav.getByRole('link', { name: 'sotano' })).toHaveAttribute('aria-current', 'page');
   // Nombres libres, en el orden del switch; nada de Gi del principal.
   await expect(page.locator('tbody td.main')).toHaveText(['Fa0/1', 'Fa0/2', 'Te1/1/1', 'Po1']);
+  await expect(page.getByText('sotano-sw · GS308T · Smart Managed Pro Switch')).toBeVisible(); // what an snmp switch says of itself (audit 0.4 D8)
   await expect(page.getByRole('button', { name: 'Gi0/9', exact: true })).toHaveCount(0);
   expect(requests).toContain('/network/switch?switch=sotano');
   expect(requests).toContain('/actions?switch=sotano');

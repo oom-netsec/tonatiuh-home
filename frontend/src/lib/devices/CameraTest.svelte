@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Test an ONVIF or RTSP camera before adding it. The password only travels in the test: it is cleared when done and never shown back.
+  // Test a camera before adding it (Tapo and Dahua try the same stream they will get; Dahua on its first channel). The password only travels in the test: it is cleared when done and never shown back.
   import { tr } from '#lib/language/language.svelte';
   import { api, Failure, request, type E } from '#lib/api/client';
   import Icon from '#lib/components/Icon.svelte';
   import type { Camera } from './streams';
-  let { type, cam = $bindable(), ip = $bindable() }: { type: 'onvif' | 'rtsp'; cam: Camera; ip: string } = $props();
+  let { type, cam = $bindable(), ip = $bindable(), channel = null }: { type: 'onvif' | 'rtsp' | 'tapo' | 'dahua'; cam: Camera; ip: string; channel?: number | null } = $props();
   let user = $state(''), password = $state(''), testing = $state(false), result = $state.raw<E['TestResult'] | null>(null), error = $state('');
   async function test(ev: SubmitEvent) {
     ev.preventDefault();
@@ -12,7 +12,7 @@
     const key = password;
     password = ''; // does not stay on screen, however it turns out
     try {
-      result = await request(api.POST('/cameras/test', { body: { ip: ip.trim(), type, port: cam.port.trim() ? Number(cam.port) : null, path: type === 'rtsp' ? cam.path || null : null, profile: type === 'onvif' ? cam.profile || null : null, user, password: key } }));
+      result = await request(api.POST('/cameras/test', { body: { ip: ip.trim(), type, channel: type === 'dahua' ? channel : null, port: (type === 'onvif' || type === 'rtsp') && cam.port.trim() ? Number(cam.port) : null, path: type === 'rtsp' ? cam.path || null : null, profile: type === 'onvif' ? cam.profile || null : null, user, password: key } }));
     } catch (f) { error = f instanceof Failure ? f.message : tr('devices.somethingWentWrong'); } finally { testing = false; }
   }
   const who = $derived(result ? [[result.vendor, result.model].filter(Boolean).join(' '), result.version].filter(Boolean).join(', ') : '');

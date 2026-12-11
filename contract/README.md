@@ -16,7 +16,7 @@ The boundary between backend and frontend. **Nobody invents endpoints**: propose
 | `blocks.yaml` | The only thing written to the Wi-Fi controller. Closed list; off until configured |
 | `examples/` | Made-up data: documentation IPs (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and MAC `00:00:5e:00:53:xx`. The frontend simulator serves them |
 
-In `release/contrato` (Node): `npm ci`, `npm test` (rules), `npm run generar` (does it compile in Go and TypeScript?), `npm run simular`
+In `release/contract` (Node): `npm ci`, `npm test` (rules), `npm run generate` (does it compile in Go and TypeScript?), `npm run simulate`
 (fake API on :4010; users `admin` and `viewer`, any password).
 
 Before 1.0, any change bumps the minor version and is noted here. From 1.0 on: compatible, minor; breaking, major.
@@ -26,7 +26,8 @@ Before 1.0, any change bumps the minor version and is noted here. From 1.0 on: c
 Everything renamed to English (contract, API, keys); see `docs/glossary.md`. Breaking change.
 
 - New: `devices.yaml`, the supported-device catalog, and `GET /connectors/devices` → `[SupportedDevice]` (admin, viewer, wall; read only). `verified` is missing until a device was tested; `available: false` marks a phase-B connector that is not compiled in yet (`upcoming`). Texts: `device.<id>.sees|misses|steps.<i>`.
-- Phase B connectors (snmp, openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear) are designed in `connectors.yaml` under `upcoming` (version 0.3.0) and move up to `connectors` as each is built. snmp delivers more switches (`SwitchData`); the other seven deliver `NetworkData`, listed by `GET /network/controllers` → `[ControllerReading]` (empty until one is built). `Port.neighbor` carries `via: cdp | lldp` (a reading saved before 0.4 is CDP).
+- Phase B connectors (snmp, openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear) are all compiled in; `upcoming` is empty. snmp delivers more switches (`SwitchData`); the other seven deliver `NetworkData`, listed by `GET /network/controllers` → `[ControllerReading]` (its `error` is the public text outside the admin). `Port.neighbor` carries `via: cdp | lldp` (a reading saved before 0.4 is CDP).
+- Audit 0.4: a list field's `ConnectorField.items` (`ConnectorItems`) says each element's fields and its per-element secrets (`SNMP_{KEY}_USER`…), so a form can ask for them. `Switch` gains `name`, `model` and `description` (snmp: sysName, ENTITY chassis model, sysDescr); `NetworkData` gains `gateways` (omada). `CameraTest.type` adds `tapo` and `dahua` (with `channel`). `About.docsBase` and `deviceReportUrl` carry a strict pattern and are left out for a bad repository. A brand's catalog families no longer overlap, so the first match is the model's family. `events.yaml` 1.6.1: the resume object is `all`, the timeline's is `line`.
 - agent connector: `computer.broker` stays optional and defaults to `mosquitto:1883`, the broker the installer sets up.
 - `About` carries `docsBase` (the guides of the running version: `v<version>/`, or `main/` for a build that is not a release) and `deviceReportUrl`: the web app holds no outside addresses.
 

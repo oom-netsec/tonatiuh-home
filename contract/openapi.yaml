@@ -3780,7 +3780,7 @@ paths:
     get:
       operationId: supportedDevices
       summary: 'Add device: the supported-device catalog, per brand and family'
-      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; the first entry whose models match is the one shown'
+      description: 'Comes from devices.yaml, compiled in: which connector reads each one (discovery: discovery only), what is seen and what is not, how far it was verified and the steps to enable it. The person picks the brand and searches the model; a brand''s families do not overlap and its catch-all «*» comes last (the catalog''s own test checks it), so the first entry whose models match is the model''s own family'
       tags:
       - connectors
       x-roles:
@@ -4139,7 +4139,7 @@ paths:
     get:
       operationId: networkControllers
       summary: 'Routers and controllers read by a connector (openwrt, mikrotik, unifi, omada, opnsense, tr064, netgear): their latest reading'
-      description: One entry per connector that has a block. Its clients also go to «On your network» and to presence, by MAC
+      description: 'One entry per router or controller connector the collector runs or that has delivered (with an error, data is the last good reading). error is the collector''s own only for the admin; for viewer and wall, its public text (as /settings/sources). Its clients also go to «On your network» and to presence, by MAC'
       tags:
       - network
       x-roles:
@@ -8201,6 +8201,18 @@ components:
       type: object
       additionalProperties: false
       properties:
+        name:
+          type: string
+          nullable: true
+          description: What the switch says about itself (an snmp switch, sysName); absent if it says nothing or it is the main cisco-ios one
+        model:
+          type: string
+          nullable: true
+          description: Its chassis model (ENTITY-MIB), only if it lists a single chassis
+        description:
+          type: string
+          nullable: true
+          description: The first line of its sysDescr
         temperature:
           type: number
           nullable: true
@@ -8463,6 +8475,7 @@ components:
     CameraTest:
       type: object
       additionalProperties: false
+      description: 'tapo and dahua try the same stream the camera gets once added (tapo /stream2; dahua /cam/realmonitor with its channel), on port (554 if missing)'
       properties:
         ip:
           type: string
@@ -8472,6 +8485,14 @@ components:
           enum:
           - onvif
           - rtsp
+          - tapo
+          - dahua
+        channel:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 32
+          description: dahua only; 1 if missing
         port:
           type: integer
           nullable: true
@@ -10023,10 +10044,10 @@ components:
         connector:
           type: string
           pattern: ^[a-z][a-z0-9-]{1,30}$
-          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and ping)'
+          description: 'The connector that reads it; discovery: discovery only (ARP, mDNS, SSDP and WS-Discovery)'
         available:
           type: boolean
-          description: 'Its connector is compiled in. false: it is coming in 0.4 and cannot be set up yet'
+          description: 'Its connector is compiled in. false: it is designed but not built yet (devices.yaml upcoming) and cannot be set up'
         verified:
           type: object
           additionalProperties: false
@@ -10297,6 +10318,26 @@ components:
             - name
             - model
             - ports
+        gateways:
+          type: array
+          description: Only a controller that manages gateways (omada); absent otherwise
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              mac:
+                type: string
+                pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+              name:
+                type: string
+                nullable: true
+              model:
+                type: string
+                nullable: true
+            required:
+            - mac
+            - name
+            - model
         wan:
           type: object
           additionalProperties: false
@@ -10700,12 +10741,13 @@ components:
         docsBase:
           type: string
           format: uri
-          pattern: ^https://.+/blob/[A-Za-z0-9.+-]+/$
+          pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/blob/[A-Za-z0-9.+-]+/$
           description: 'Base of the guides, pinned to the running version (v<version>/; main/ when the version is not a release). A catalog guide (docs/devices/x.md#a) is docsBase + guide. The web app holds no outside addresses: they come from here. Missing in a development build (the repository is set when releasing)'
         deviceReportUrl:
           type: string
           format: uri
-          description: The «Device report» form, for «My device is not listed». Missing in a development build
+          pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/issues/new\?template=device_report\.yml$
+          description: The «Device report» form, for «My device is not listed». Missing in a development build, or if the repository the build was given is not an https address
       required:
       - version
       - commit

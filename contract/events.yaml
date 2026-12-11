@@ -1,7 +1,7 @@
 # Messages of GET /events (SSE). `data` uses the schemas of openapi.yaml.
-version: 1.6.0
+version: 1.6.1
 resume: Last-Event-ID; if the server no longer has it, it sends `inventory` with object
-  «todo»
+  «all»
 events:
   state:
     description: A device's state changed
@@ -67,7 +67,7 @@ events:
     data:
       $ref: '#/components/schemas/NetworkEvent'
   inventory:
-    description: 'The inventory or a diagram changed, or, with object `audit`, `timeline` or `blocks`, the audit, the timeline or the list of blocked clients: fetch it again'
+    description: 'The inventory or a diagram changed, or, with object `audit`, `line` or `blocks`, the audit, the timeline or the list of blocked clients: fetch it again'
     data:
       type: object
       additionalProperties: false

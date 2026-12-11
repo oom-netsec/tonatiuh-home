@@ -5,7 +5,8 @@ folder <name>.tar.d that check.sh unpacked), only at these paths:
 - the IEEE OUI registry the discoverer ships, usr/share/ieee-data/oui.txt, only if it is the one release/tools/fetch.sh pins
 And in any ELF binary, Go's copy of the zone catalog (time/tzdata: a stored zip whose every entry is TZif data) is cut out.
 Every archive check.sh unpacked (<file> next to <file>.d) is then read through what it holds and its headers, written to
-<file>.headers.txt (tar: names, owners, link targets, pax records; gzip: name, comment, extra; zip: comments, extra fields),
+<file>.headers.txt (tar: names, owners, link targets, pax records; gzip: name, comment, extra; zip: comments, extra fields;
+cpio: nothing, its names are its members'),
 instead of its packed bytes, which carry the above again.
 Usage: python3 -I world.py <tree>   (changes the tree in place; prints what it took out, one line each)"""
 import hashlib, io, os, shutil, struct, sys, tarfile, zipfile, zlib
@@ -89,6 +90,8 @@ def headers(f):
         for i in z.infolist():
             out += [i.filename.encode(), i.comment, i.extra]
         return out
+    if m in (b"070701", b"070702", b"070707"):
+        return out   # cpio: its names are read through <file>.d, what follows its trailer through <file>.after-trailer
     if m[:6] in (b"\xfd7zXZ\0",) or m[:4] == b"\x28\xb5\x2f\xfd" or m[:3] == b"BZh":
         return out   # xz, zstd, bzip2: no names nor comments
     try:

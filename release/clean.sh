@@ -18,6 +18,7 @@ target=${1:?usage: clean.sh <folder or file>}
   { echo "TONATIUH_REPO_URL is not an https URL of a repository ending in «/»: nothing is checked" >&2; exit 2; }
 tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 test_mode=${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}; private_terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}
+tools=$(cd "$(dirname "$0")/tools" && pwd)
 cpio_bin=cpio; [ "$test_mode" != 1 ] || cpio_bin=${TONATIUH_CPIO:-cpio}
 if [ "$test_mode" = 1 ] && [ -n "$private_terms" ]; then printf '%s\n' $private_terms >"$tmp/terms"
 else
@@ -86,32 +87,8 @@ else:
             d = (z.unused_data + h.read(1 << 20))[8:]
 ' "$1" "$2" 2>/dev/null
 }
-# cpio_end <file>: the byte after the first cpio archive (newc, crc or odc) and the zeros that pad it, where an initramfs puts the
-# next one; fails on a broken header or a member that climbs out («..»); cpio itself refuses a member under a symlink member
-cpio_end() {
-  python3 -I -c '
-import sys
-f = open(sys.argv[1], "rb"); o = 0
-def up(x, a): return (x + a - 1) // a * a
-while True:
-    f.seek(o); m = f.read(6)
-    if m in (b"070701", b"070702"):
-        h = f.read(104); ns, fs, hl, a = int(h[88:96], 16), int(h[48:56], 16), 110, 4
-    elif m == b"070707":
-        h = f.read(70); ns, fs, hl, a = int(h[53:59], 8), int(h[59:70], 8), 76, 1
-    else: sys.exit(1)
-    name = f.read(ns).rstrip(b"\0")
-    if name == b"TRAILER!!!": o = up(up(o + hl + ns, a) + fs, a); break
-    if b".." in name.split(b"/"): sys.exit(1)
-    o = up(up(o + hl + ns, a) + fs, a)
-if o > f.seek(0, 2): sys.exit(1)
-f.seek(o)
-while c := f.read(65536):
-    t = c.lstrip(b"\0"); o += len(c) - len(t)
-    if t: break
-print(o)
-' "$1" 2>/dev/null
-}
+# cpio_end <file>: where the first cpio archive ends (release/tools/cpio-end.py)
+cpio_end() { python3 -I "$tools/cpio-end.py" "$1" 2>/dev/null; }
 # walk <folder> <prefix for the report> <depth>: everything in it; a folder that cannot be read is red (find fails)
 walk() {
   local l x; l=$(mktemp "$tmp/l.XXXXXX")

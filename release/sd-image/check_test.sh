@@ -27,6 +27,11 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
     tar -C "$tmp/l/L" --owner=0 --group=0 -cf "$tmp/l/L.tar" usr etc; tar -C "$tmp/l" --owner=0 --group=0 -czf "$tmp/l/images.tar.gz" L.tar
     tar -C "$tmp/l" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images.tar.gz ;;
   esac
+  case ${1:-} in initrd*) # an initramfs as Raspberry Pi OS ships it: an early cpio, then a zstd cpio after its trailer
+    mkdir -p "$tmp/i1/kernel" "$tmp/i2/etc"; echo fw >"$tmp/i1/kernel/fw"; echo ok >"$tmp/i2/etc/conf"
+    if [ "$1" = initrd-second ]; then echo "wifi Ciudad_Falsa" >"$tmp/i2/etc/conf"; elif [ "$1" = initrd-first ]; then echo "wifi Ciudad_Falsa" >"$tmp/i1/kernel/fw"; fi
+    { (cd "$tmp/i1" && printf '%s\n' kernel kernel/fw | cpio -o -H newc 2>/dev/null); (cd "$tmp/i2" && printf '%s\n' etc etc/conf | cpio -o -H newc 2>/dev/null) | zstd -q; } >"$tmp/tree/boot/initramfs8" ;;
+  esac
   [ "${1:-}" = 7z ] && printf '7z\274\257\047\034\000\004algo' >"$r/opt/tonatiuh-package/9.9.9/extra.7z"
   [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
@@ -58,6 +63,10 @@ run "$tmp/blocklist" && fail "with the blocklist inside a layer it should fail" 
 tree world; seal; run "$tmp/blocklist" && ok "a layer's zone catalog and an encoded form in the CA bundle: green" || fail "the world's data: $(grep ✗ "$tmp/out")"
 tree world-plain; seal; run "$tmp/blocklist" && fail "the term itself in the CA bundle should fail" || { grep -q 'mozilla/X.crt:1:blocklist' "$tmp/out" && ok "the term itself in the CA bundle: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree world-other; seal; run "$tmp/blocklist" && fail "an encoded form outside the CA bundle should fail" || { grep -q 'otra/x.crt:1:blocklist-encoded' "$tmp/out" && ok "an encoded form outside the CA bundle: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+# the initramfs is opened like the images: the guardian reads its members, also those of the zstd cpio after the first one
+tree initrd; seal; run "$tmp/blocklist" && ok "a clean initramfs (cpio, then zstd cpio): green" || fail "a clean initramfs: $(grep ✗ "$tmp/out")"
+tree initrd-second; seal; run "$tmp/blocklist" && fail "the term in the initramfs's second cpio should fail" || { grep -q 'the guardian found: .*initramfs8.*etc/conf:1:blocklist' "$tmp/out" && ok "the term in the initramfs's zstd cpio: red, and it names the member" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
+tree initrd-first; seal; run "$tmp/blocklist" && fail "the term in the initramfs's first cpio should fail" || { grep -q 'the guardian found: .*initramfs8\.d/kernel/fw:1:blocklist' "$tmp/out" && ! grep -q 'boot/firmware/initramfs8:0:' "$tmp/out" && ok "the term in the initramfs's first cpio: red in its member, not in the packed bytes" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree 7z; seal; run "$tmp/blocklist" && fail "with something it cannot open it should fail" || ok "something packed it cannot open: red"
 # verification 0.4, VR7: an archive of a known kind that does not open (a broken gzip) is red for that reason, not checked as is
 tree gz; seal

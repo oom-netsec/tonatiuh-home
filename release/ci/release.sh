@@ -24,6 +24,7 @@ release/tests/clean_test.sh >/dev/null; echo "  ✓ clean: nothing from the lapt
 release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linked when given, refused when malformed, never in the tree"
 release/tests/rewrite_history_test.sh >/dev/null; echo "  ✓ the history rewrite: +0000 dates at the same instant, cited hashes follow, trees and the source untouched"
 release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app (en, es)"
+release/tests/house_offset_test.sh >/dev/null || { release/tests/house_offset_test.sh; exit 1; }; echo "  ✓ no form of the house's UTC offset in the tree"
 release/tests/english_flags_test.sh >/dev/null; echo "  ✓ English flags and npm scripts, the 0.3 ones as aliases"
 release/tests/toolchain_test.sh >/dev/null; echo "  ✓ the Go toolchain (go1.27.5) and the third-party builds' pins (x/net, go2rtc 1.10)"
 python3 -I release/tests/device_matrix_test.py >/dev/null; python3 -I release/device_matrix.py --check; echo "  ✓ the device matrix: generated from the catalog, and every guide anchor exists (en, es)"

@@ -9,14 +9,14 @@ echo "history rewrite"
 S=$tmp/src; git init -q -b main "$S"; cd "$S" || exit 1
 g() { git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null "$@"; }
 at() { GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1" g commit -q --allow-empty -m "$2"; }
-echo a >f; git add f; at '2026-01-01T10:00:00-0600' 'first'
+echo a >f; git add f; at '2026-01-01T10:00:00+0530' 'first'
 first=$(git rev-parse HEAD)
-GIT_COMMITTER_DATE='2026-01-01T11:00:00-0600' g tag -a v1 -m 'v1'
+GIT_COMMITTER_DATE='2026-01-01T11:00:00+0530' g tag -a v1 -m 'v1'
 echo b >f; git add f; at '2026-01-02T10:00:00+0000' "second, after ${first:0:7}"
 git checkout -q -b topic
 printf 'pinned %s\nshort %s\nsum %s\n' "$first" "${first:0:9}" "$(printf x | sha256sum | cut -c1-64)" >cites.txt
-git add cites.txt; at '2026-01-03T10:00:00-0600' 'third cites in a file'
-git checkout -q main; GIT_AUTHOR_DATE='2026-01-04T10:00:00-0600' GIT_COMMITTER_DATE='2026-01-04T10:00:00-0600' g merge -q --no-ff -m 'merge topic' topic
+git add cites.txt; at '2026-01-03T10:00:00+0530' 'third cites in a file'
+git checkout -q main; GIT_AUTHOR_DATE='2026-01-04T10:00:00+0530' GIT_COMMITTER_DATE='2026-01-04T10:00:00+0530' g merge -q --no-ff -m 'merge topic' topic
 git update-ref refs/stray/x HEAD~1   # a private ref (an old backup): not part of what is published
 before=$(git for-each-ref --format='%(refname) %(objectname)' | sort)
 tree=$(git rev-parse 'main^{tree}'); stamps=$(git log --format='%at %ct' main)

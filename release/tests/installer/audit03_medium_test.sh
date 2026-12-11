@@ -84,10 +84,10 @@ grep -q 'redes privadas' "$tmp/s" && ok "I10: with a public IP, the limit is off
 # I11: editing tonatiuh.env and «recover» reaches the services' configuration
 setup debian-13; with_docker
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "I11: install failed"
-sed -i -e 's/^IP_LAN=.*/IP_LAN=192.0.2.20/' -e 's|^TZ=.*|TZ=Etc/GMT+6|' -e 's|^LAN_NETWORK=.*|LAN_NETWORK=192.0.2.0/25|' "$ROOT/tonatiuh.env"
+sed -i -e 's/^IP_LAN=.*/IP_LAN=192.0.2.20/' -e 's|^TZ=.*|TZ=Asia/Kolkata|' -e 's|^LAN_NETWORK=.*|LAN_NETWORK=192.0.2.0/25|' "$ROOT/tonatiuh.env"
 grep -q '^LAN_NETWORK=' "$ROOT/tonatiuh.env" || fail "I11: LAN_NETWORK is not in tonatiuh.env"
 tonatiuh recuperar >/dev/null 2>&1
-grep -q '"192.0.2.20"' "$ROOT/config/core.json" && grep -q '"Etc/GMT+6"' "$ROOT/config/core.json" && grep -q '"192.0.2.20"' "$ROOT/config/executor.json" &&
+grep -q '"192.0.2.20"' "$ROOT/config/core.json" && grep -q '"Asia/Kolkata"' "$ROOT/config/core.json" && grep -q '"192.0.2.20"' "$ROOT/config/executor.json" &&
   grep -q '"192.0.2.0/25"' "$ROOT/config/executor.json" && ! grep -q '"192.0.2.10"' "$ROOT"/config/*.json && ok "I11: IP, zone and LAN reach the configuration" || fail "I11: $(grep -h '192.0.2\|zona' "$ROOT"/config/*.json)"
 # I12: without Avahi discovery answers tonatiuh.local, so the firewall offer includes mDNS
 setup debian-13; with_docker; echo ufw >"$STATE/firewall"

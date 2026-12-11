@@ -9,7 +9,7 @@ mapfile -d '' scripts < <(git ls-files -z 'release/*.sh' 'release/tonatiuh' '.gi
 for g in "${scripts[@]}"; do [[ $g =~ ^release/(env.sh|contract/|tests/installer/common.sh|lab/common.sh|lab/targets/|matrix/from-03.sh) ]] || [ -x "$g" ] || { echo "  ✗ $g is not executable"; exit 1; }; done
 release/guardian/guardian_test.sh >/dev/null; echo "  ✓ the guardian turns red on what it must"
 for r in 172.31.250 172.31.251; do NETWORK_BASE=$r python3 -I release/tests/policy.py >/dev/null; done; echo "  ✓ container policy"
-release/tests/watcher_test.sh >/dev/null; echo "  ✓ mosquitto watcher"
+release/tests/watcher_test.sh >/dev/null; release/tests/broker_acl_test.sh >/dev/null; echo "  ✓ mosquitto watcher and the collector's ACL (agents v1 and v2)"
 for p in release/tests/installer/*_test.sh; do "$p" >/dev/null || { echo "  ✗ $p"; "$p" | grep -v ✓; exit 1; }; done; echo "  ✓ installer and CLI"
 (cd release/tools/health && test -z "$(gofmt -l .)" && go vet ./... && go test ./... >/dev/null); echo "  ✓ health"
 node --test release/tests/budget.test.mjs >/dev/null; echo "  ✓ size budget"

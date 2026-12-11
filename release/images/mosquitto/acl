@@ -1,3 +1,5 @@
-# recolector (the collector's MQTT user): only reads what devices and agents publish.
+# recolector (the collector's MQTT user): only reads what devices and agents publish. Agents: v2 (tonatiuh/agent/…) and, until 1.0,
+# v1 (tonatiuh/agente/…)
 user recolector
+topic read tonatiuh/agent/#
 topic read tonatiuh/agente/#

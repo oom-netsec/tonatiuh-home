@@ -6,16 +6,24 @@
 # Usage: cell.sh <cell> <tonatiuh-<version>.tar.gz>     (the base image comes from fetch.sh)
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-cell=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
+name=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
+# the seal's own cells (audit 0.4, R9): «update:<cell>» updates from 0.3.1 (FROM, below), «camera:<cell>» proves video end to end
+mode=; cell=$name; case $name in update:* | camera:*) mode=${name%%:*} cell=${name#*:} ;; esac
 # FROM=<older package> (the update cell, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
-from=${FROM:-}; [ -z "$from" ] || [ -r "$from" ] || { echo "FROM: cannot read $from" >&2; exit 2; }; [ -z "$from" ] || from=$(readlink -f "$from")
+from=${FROM:-}
+if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, kept by the maintainer outside the repo, checked against its pin
+  from=${TONATIUH_FROM:-$here/../output/publicar-0.3.1/tonatiuh-0.3.1.tar.gz}
+  [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.3.1.sha256")" ] ||
+    { echo "update cell: $from is missing or does not match the pinned sum in from-0.3.1.sha256 (set TONATIUH_FROM)" >&2; exit 2; }
+fi
+[ -z "$from" ] || [ -r "$from" ] || { echo "FROM: cannot read $from" >&2; exit 2; }; [ -z "$from" ] || from=$(readlink -f "$from")
 vm=$HOME/.cache/tonatiuh-producto/vm
 url=$(awk -v c="$cell" '$1 == c { print $2 }' "$here/cells.txt")
 [ -n "$url" ] || { echo "unknown cell: $cell" >&2; exit 2; }
 base=$vm/$cell.${url##*.}
-[ -f "$base" ] || { echo "the image for $cell is missing: release/matrix/fetch.sh $cell" >&2; exit 2; }
+"$here/fetch.sh" "$cell" >&2 || exit 2   # the cached image, checked again against its pin (fetched if missing)
 arch=${cell##*-}
-T=$vm/corrida/$cell; rm -rf "$T"; mkdir -p "$T"
+T=$vm/corrida/$name; rm -rf "$T"; mkdir -p "$T"
 v=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 PSSH=$(free_port) PWEB=$(free_port) PPROXY=$(free_port)
@@ -101,6 +109,7 @@ ok "VM up, isolated, with the simulated LAN" "kernel $("${S[@]}" 'uname -r'); de
 scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$package" root@127.0.0.1:/root/ || fail "the package was not copied"
 "${S[@]}" "cd /root && tar xzf ${package##*/}" || fail "the package was not unpacked"
 pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')   # the FORWARD policy before the engine
+[ -n "$pol0" ] || fail "could not read the FORWARD policy before installing (SSH failed)"
 if [ -n "$from" ]; then
 # shellcheck source=from-03.sh
 source "$here/from-03.sh"
@@ -134,6 +143,10 @@ r=$(api /first-run/finish -o /dev/null -w '%{http_code}' -d "{\"token\":\"$token
 ok "first run" "code claimed, finish 204, session 200"
 fi
 
+if [ "$mode" = camera ]; then
+# shellcheck source=camera.sh
+source "$here/camera.sh"   # video end to end, in place of «En tu red» (the plain cell proves that one)
+else
 seen() { api /network/observed | jq -r '.. | .ip? // empty' 2>/dev/null | grep -c '^10\.66\.0\.\(10\|11\|254\)$'; }
 until_s=$((SECONDS + 300))
 until [ "$(seen)" -ge 2 ]; do
@@ -141,6 +154,7 @@ until [ "$(seen)" -ge 2 ]; do
   sleep 10
 done
 ok "«En tu red»" "$(seen) of 3 simulated devices"
+fi
 
 boot1=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 "${S[@]}" 'reboot' >/dev/null 2>&1; sleep 20
@@ -148,7 +162,8 @@ wait_for 900 "${S[@]}" true || fail "did not come back from the reboot"
 boot2=$("${S[@]}" 'cat /proc/sys/kernel/random/boot_id')
 [ -n "$boot2" ] && [ "$boot1" != "$boot2" ] || fail "the VM did not really reboot (same boot_id)"
 wait_for 600 healthy || fail "after the reboot, the home page or /live do not answer"
-"${S[@]}" 'tonatiuh status' >"$T/estado-reinicio.txt" 2>&1
+"${S[@]}" 'tonatiuh status' >"$T/estado-reinicio.txt" 2>&1 || fail "after the reboot tonatiuh status failed: $(tail -2 "$T/estado-reinicio.txt" | tr '\n' ' ')"
+grep -q . "$T/estado-reinicio.txt" || fail "after the reboot tonatiuh status said nothing"
 grep -Eq 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" && fail "after the reboot some services are unwell: $(grep -E 'unhealthy|Exited|Restarting' "$T/estado-reinicio.txt" | head -3)"
 # the data survives: the same account logs in and the first-run wizard no longer exists
 [ "$(api /session -o /dev/null -w '%{http_code}' -d "{\"user\":\"jefe\",\"password\":\"$password\"}")" = 200 ] || fail "after the reboot the account created does not log in"
@@ -186,10 +201,10 @@ if grep -qE '^(package|paquete) [a-z]*:(docker\.io|docker-ce|docker|moby-engine)
     command -v nft >/dev/null && nft list ruleset 2>/dev/null | grep -iE "docker"; } | wc -l') || fail "could not check what was left: SSH failed"
   [ "$docker_net" = 0 ] || fail "uninstall left $docker_net lines of Docker's network (docker0 or rules) without a reboot"
   pol1=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')
-  [ "$pol1" = "$pol0" ] || fail "the FORWARD policy was left at $pol1 (before installing: $pol0)"
+  [ -n "$pol1" ] && [ "$pol1" = "$pol0" ] || fail "the FORWARD policy was left at ${pol1:-(unreadable)} (before installing: $pol0)"
   docker_net="; docker0 and Docker rules: none; FORWARD at $pol1, as before"
 fi
-remaining=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=project=tonatiuh-product 2>/dev/null; done; done; true') || fail "could not check what was left: SSH failed"
+remaining=$("${S[@]}" 'for m in docker podman; do command -v $m >/dev/null || continue; for o in "ps -a" images "volume ls" "network ls"; do $m $o -q --filter label=project=tonatiuh-product 2>/dev/null; $m $o -q --filter label=proyecto=tonatiuh-producto 2>/dev/null; done; done; true') || fail "could not check what was left: SSH failed"
 [ -z "$remaining" ] || fail "containers, images, volumes or networks were left: $remaining"
 ok "uninstalled" "$(wc -l <"$T/manifiesto.txt") manifest items, none left; nothing with the label in the engine${docker_net#0}"
 passed=1; echo "  ✓ $cell: green"

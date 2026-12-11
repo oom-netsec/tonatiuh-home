@@ -18,7 +18,8 @@ official() {
   done
   return 1
 }
-grep -v '^#' "$here/cells.txt" | grep -- "${1:-}" | while read -r cell url; do
+# one cell by its exact name, or all of them; rows without an image (the seal's update: and camera: cells) are skipped
+grep -v '^#' "$here/cells.txt" | awk -v c="${1:-}" 'NF >= 2 && (c == "" || $1 == c)' | while read -r cell url; do
   f=$d/$cell.${url##*.}
   # the pinned sum (versioned in images.sha256) wins: a cached image is checked against it every time, a download has to match
   # it, and it is never overwritten (audit 0.3, G11). Without a pin, the project's published sum is used and becomes the pin.

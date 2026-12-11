@@ -156,4 +156,47 @@ used=$(du -sk "$ROOT" | cut -f1); before=$(root_snapshot); upgrade_ok; : >"$LOG"
 s=$(TONATIUH_TEST_FREE_KB=$((used * 2 + 102400 + 100)) sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?
 [ "$rc" != 0 ] && grep -qiE "disk|disco" <<<"$s" && [ "$(root_snapshot)" = "$before" ] && ok "room for the copy but not for the series migration: it stops before touching anything" || fail "disk with series ($rc): $s"
 
+# 10. a cut during 0.4's start (audit 0.4, VM1 and VM3), at the start itself and in the tail after it: 0.4 runs after the reboot.
+# A rerun finishes what the cut left (0.4's firewall chain, 0.3's images, the outside copies, where the 0.3 copy is) and a later
+# update keeps the data written since: it never puts the old 0.3 copy back.
+package_041() { rm -rf "$tmp/p041"; cp -r "$PKG" "$tmp/p041"; sed -i 's/^version=.*/version=0.4.1/' "$tmp/p041/version.txt"; sed -i 's/:0.4.0 /:0.4.1 /' "$tmp/p041"/images-*.txt
+  mv "$tmp/p041/tonatiuh-images-0.4.0.tar" "$tmp/p041/tonatiuh-images-0.4.1.tar"; }
+install_03 || exit 1
+upgrade_ok; : >"$LOG"; sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
+up=$(grep '^docker ' "$LOG" | grep -n ' up -d --wait' | head -1 | cut -d: -f1)   # the docker call that starts 0.4
+for cut in "$up" "$((up + 1))"; do
+  install_03 --limitar si || exit 1
+  upgrade_ok; echo "$cut" >"$STATE/cut"; rm -f "$STATE/count"
+  setsid -w sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null; rm -f "$STATE/cut"
+  b=$(ls -d "$ROOT".0.3.1-backup-*/ 2>/dev/null | head -1); b=${b%/}
+  grep -q 'TONATIUH_VERSION=0.4.0' "$ROOT/tonatiuh.env" && [ -n "$b" ] && ok "(cut at docker call $cut: 0.4 in place, the copy $b)" || { fail "cut $cut not staged: $(ls "$(dirname "$ROOT")")"; continue; }
+  echo "three weeks of 0.4 data" >"$ROOT/data/operacion.db"   # 0.4 ran since the reboot
+  : >"$LOG"; s=$(sh "$ROOT/tonatiuh" update "$PKG" --yes 2>&1 </dev/null); rc=$?
+  [ "$rc" = 0 ] && grep -q 'iptables -t raw -N TONATIUH-PRIVATE$' "$LOG" && ok "cut $cut: the rerun applies 0.4's firewall chain" || fail "cut $cut: rerun ($rc) chain: $s"
+  ! grep -q '"value": "tonatiuh-producto/' "$ROOT/install.json" && grep -q '^docker rmi tonatiuh-producto/' "$LOG" && ok "cut $cut: and removes 0.3's images, from the engine and the manifest" || fail "cut $cut: 0.3 images: $(grep -c tonatiuh-producto "$ROOT/install.json")"
+  [ -z "$(ls "$b".*.03 2>/dev/null)" ] && grep -qF "$b" <<<"$s" && ok "cut $cut: clears the outside copies and says where the 0.3 copy is" || fail "cut $cut: $(ls "$b".*.03 2>/dev/null) / $s"
+  [ "$(cat "$ROOT/data/operacion.db")" = "three weeks of 0.4 data" ] && [ -z "$(ls -d "$ROOT".*-failed-* 2>/dev/null)" ] &&
+    ok "cut $cut: it keeps the data written since, it does not put the 0.3 copy back" || fail "cut $cut: data: $(cat "$ROOT/data/operacion.db")"
+  package_041
+  s=$(sh "$ROOT/tonatiuh" update "$tmp/p041" --yes 2>&1 </dev/null); rc=$?
+  [ "$rc" = 0 ] && [ "$(cat "$ROOT/data/operacion.db")" = "three weeks of 0.4 data" ] && grep -q 'TONATIUH_VERSION=0.4.1' "$ROOT/tonatiuh.env" &&
+    ok "cut $cut: weeks later, 0.4.1 updates the live data, never the old 0.3 copy" || fail "cut $cut: update to 0.4.1 ($rc): $(cat "$ROOT/data/operacion.db"); $s"
+done
+
+# 11. an update cut halfway, then the root uninstalled and 0.4 installed fresh (VM1): the leftover state file is not this
+# install's; it is discarded with a notice naming the 0.3 copy, and the update goes on from the fresh install
+install_03 || exit 1
+printf '#!/bin/bash\ncd "$1" && mv datos data && kill -9 $PPID\n' >"$STATE/upgrade.sh"; chmod +x "$STATE/upgrade.sh"
+sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
+b=$(ls -d "$ROOT".0.3.1-backup-*/ 2>/dev/null | head -1); b=${b%/}
+[ -f "$ROOT.update-state" ] && [ -n "$b" ] && ok "(the cut left $ROOT.update-state and the copy $b)" || fail "cut not staged"
+rm -rf "$ROOT" "$SYS/etc/systemd/system/tonatiuh.service" "$SYS/usr/local/bin/tonatiuh"; : >"$STATE/enabled"   # an uninstall leaves both
+tonatiuh install --yes --firewall no >"$tmp/s" 2>&1 || fail "fresh install: $(tail -3 "$tmp/s")"
+echo "fresh install data" >"$ROOT/data/operations.db"; package_041; upgrade_ok
+s=$(sh "$ROOT/tonatiuh" update "$tmp/p041" --yes 2>&1 </dev/null); rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$ROOT/data/operations.db")" = "fresh install data" ] && [ ! -e "$ROOT/datos" ] && [ -z "$(ls -d "$ROOT".*-failed-* 2>/dev/null)" ] &&
+  ok "a stale state file never puts the 0.3 copy over a fresh install" || fail "stale state ($rc): $(ls "$ROOT"); $s"
+grep -qF "$ROOT.update-state" <<<"$s" && grep -qF "$b" <<<"$s" && [ ! -e "$ROOT.update-state" ] && [ -d "$b" ] &&
+  ok "it says what it discarded and where the 0.3 copy is, which stays" || fail "notice: $s"
+
 finish "update from 0.3"

@@ -1115,6 +1115,8 @@ update_03() { # <package> <version>: the 0.3-only steps; the common path finishe
   # from here on the root may be half migrated: a state file next to it names the good copy, so a rerun after a kill or a power cut
   # restores that copy, never a half-migrated one (M8); Ctrl-C and TERM roll back at once
   printf 'backup=%s\nold=%s\nnew=%s\n' "$BACKUP_COPY" "$old_version" "$new_version" >"$ROOT.update-state"
+  # and the root itself says it is the one being migrated: a state file next to another root (a fresh install) is stale (VM1)
+  echo "$BACKUP_COPY" >"$ROOT/.update-03"
   trap 'rollback_03 interrupted' INT TERM HUP
   FROM_03=1
   # which configuration files the user never edited: they take the 0.4 template below
@@ -1159,7 +1161,7 @@ rollback_03() {
   fi
   for f in "$unit" "$SYS/usr/local/bin/tonatiuh"; do c=$BACKUP_COPY.${f##*/}.03; [ ! -f "$c" ] || mv "$c" "$f"; done
   mv "$BACKUP_COPY.upgrade.log" "$failed_dir.upgrade.log" 2>/dev/null || true
-  rm -f "$ROOT.update-state"
+  rm -f "$ROOT.update-state" "$ROOT.update-finish"
   # what the update brought and the restored 0.3 does not know (M17): 0.4's images, and the first-run note's new name
   [ -z "$IMAGES_LOADED" ] || awk '{ print $1 }' "$p/images-$ARCH.txt" | while read -r i; do $ENGINE rmi "$i" >/dev/null 2>&1 || true; done
   [ -z "${NOTE_MOVED:-}" ] || mv "$SYS/boot/firmware/tonatiuh-first-run.txt" "$SYS/boot/firmware/tonatiuh-primer-arranque.txt" 2>/dev/null || true
@@ -1173,6 +1175,12 @@ rollback_03() {
 # and start again from it (M8)
 resume_03() {
   b=$(sed -n 's/^backup=//p' "$ROOT.update-state"); o=$(sed -n 's/^old=//p' "$ROOT.update-state"); n=$(sed -n 's/^new=//p' "$ROOT.update-state")
+  # only over the very root that update was migrating; any other (fully 0.4, a fresh install) keeps running as it is (VM1)
+  if [ "$(cat "$ROOT/.update-03" 2>/dev/null)" != "$b" ]; then
+    rm -f "$ROOT.update-state"
+    say "$(t "Se descartó $ROOT.update-state, de una actualización a $n que se interrumpió: $ROOT no es el árbol que migraba, así que no se tocó. La copia de $o sigue en $b; bórrala si ya no te sirve." "Discarded $ROOT.update-state, left by an interrupted update to $n: $ROOT is not the tree it was migrating, so it was left alone. The copy of $o is still in $b; delete it if you no longer need it.")"
+    return 0
+  fi
   [ -d "$b" ] || die "$(t "una actualización interrumpida dejó $ROOT.update-state, pero su copia $b ya no está: no se tocó nada" "an interrupted update left $ROOT.update-state, but its copy $b is gone: nothing was touched")"
   for c in "$ROOT/compose/compose.yml" "$b/compose/compose.yml"; do [ ! -f "$c" ] || $COMPOSE -f "$c" down >/dev/null 2>&1 || true; done
   f=$ROOT.$n-failed-$(date +%Y%m%d-%H%M%S)-$$
@@ -1181,6 +1189,20 @@ resume_03() {
   rm -f "$ROOT.update-state"; mv "$b.upgrade.log" "$f.upgrade.log" 2>/dev/null || true
   say "$(t "Una actualización a $n se interrumpió: se puso de vuelta la copia original de $o, $b, en $ROOT; lo migrado a medias quedó en $f. Se actualiza de nuevo desde $o." "An update to $n was interrupted: the original copy of $o, $b, was put back as $ROOT; the half-migrated tree is in $f. Updating again from $o.")"
 }
+# finish_03: once 0.4 is up, what is left of 0.3: its images (another name) and what compose left with its label; the copy stays
+finish_03() {
+  b=$(sed -n 's/^backup=//p' "$ROOT.update-finish"); o=$(sed -n 's/^old=//p' "$ROOT.update-finish")
+  items | sed -n 's|^image \(tonatiuh-producto/.*\)$|\1|p' | while read -r i; do
+    $ENGINE rmi "$i" >/dev/null 2>&1 || true
+    grep -vxF "  {\"type\": \"image\", \"value\": \"$i\"}," "$MANIFEST" >"$MANIFEST.new" && mv "$MANIFEST.new" "$MANIFEST"
+  done
+  for x in network volume; do
+    for y in $($ENGINE $x ls -q --filter label=proyecto=tonatiuh-producto 2>/dev/null); do $ENGINE $x rm "$y" >/dev/null 2>&1 || true; done
+  done
+  rm -f "$b".*.03 "$ROOT.update-finish"
+  say "$(t "La copia de $o quedó en $b (y su registro en $b.upgrade.log); bórrala cuando 0.4 te convenza: sudo rm -rf $b $b.upgrade.log" "The copy of $o is in $b (and its log in $b.upgrade.log); delete it once 0.4 has convinced you: sudo rm -rf $b $b.upgrade.log")"
+}
+limit_now() { LIMIT=$(env_value LIMIT) SYSLOG_PORT=$(env_value SYSLOG_PORT) WEBRTC_PORT=$(env_value WEBRTC_PORT) AGENTS_MQTT_PORT=$(env_value AGENTS_MQTT_PORT); apply_limit; }
 
 cmd_update() {
   p=; YES=0
@@ -1194,6 +1216,13 @@ cmd_update() {
     resume_03; load_env
   fi
   new_version=$(sed -n 's/^version=//p' "$p/version.txt")
+  # an update from 0.3 was cut after it switched to 0.4 (VM3): finish its tail once 0.4 is up
+  if [ -f "$ROOT.update-finish" ]; then
+    detect; compose up -d --wait >/dev/null 2>&1 ||
+      die "$(t "una actualización desde 0.3 se interrumpió y $VERSION no arranca sano: no se quitó nada de 0.3 (su copia está en $(sed -n 's/^backup=//p' "$ROOT.update-finish")). «tonatiuh logs» dice por qué." "an update from 0.3 was interrupted and $VERSION does not start healthy: nothing of 0.3 was removed (its copy is in $(sed -n 's/^backup=//p' "$ROOT.update-finish")). «tonatiuh logs» says why.")"
+    limit_now; finish_03
+    [ "$new_version" != "$VERSION" ] || { say "$(t "Actualizado a $VERSION." "Updated to $VERSION.")"; exit 0; }
+  fi
   # never backwards: the data of a newer version may not be readable by an older one
   [ "$new_version" != "$VERSION" ] && version_at_least "$new_version" "$VERSION" ||
     die "$(t "el paquete es $new_version y aquí está $VERSION: solo se actualiza a una versión más nueva" "the package is $new_version and $VERSION is installed: only a newer version can be installed over it")"
@@ -1244,24 +1273,17 @@ cmd_update() {
     fi
   done
   setup_startup   # the unit (or the OpenRC service) of the new version
+  # the switch is decided: the root is all 0.4 and so is the unit, so a cut from here on boots 0.4 and must never bring the 0.3
+  # copy back (VM1); what is left of 0.3 waits in update-finish until the tail below is done (VM3)
+  if [ -n "$FROM_03" ]; then
+    printf 'backup=%s\nold=%s\n' "$BACKUP_COPY" "$old_version" >"$ROOT.update-finish"; rm -f "$ROOT/.update-03" "$ROOT.update-state"
+  fi
   compose up -d --wait || rollback
   for f in $saved; do rm -f "$f.previous"; done
-  rm -rf "$dbsave"; trap - INT TERM HUP; rm -f "$ROOT.update-state"
+  rm -rf "$dbsave"; trap - INT TERM HUP
   # the firewall limit, at once (M14): the unit applies it on every start, but an update does not restart the unit
-  if [ "$(env_value LIMIT)" = si ]; then
-    LIMIT=si SYSLOG_PORT=$(env_value SYSLOG_PORT) WEBRTC_PORT=$(env_value WEBRTC_PORT) AGENTS_MQTT_PORT=$(env_value AGENTS_MQTT_PORT); apply_limit
-  fi
-  if [ -n "$FROM_03" ]; then   # 0.3's images (another name) and what compose left with 0.3's label; the copy stays
-    items | sed -n 's|^image \(tonatiuh-producto/.*\)$|\1|p' | while read -r i; do
-      $ENGINE rmi "$i" >/dev/null 2>&1 || true
-      grep -vxF "  {\"type\": \"image\", \"value\": \"$i\"}," "$MANIFEST" >"$MANIFEST.new" && mv "$MANIFEST.new" "$MANIFEST"
-    done
-    for o in network volume; do
-      for x in $($ENGINE $o ls -q --filter label=proyecto=tonatiuh-producto 2>/dev/null); do $ENGINE $o rm "$x" >/dev/null 2>&1 || true; done
-    done
-    rm -f "$BACKUP_COPY".*.03
-    say "$(t "La copia de $old_version quedó en $BACKUP_COPY (y su registro en $BACKUP_COPY.upgrade.log); bórrala cuando 0.4 te convenza: sudo rm -rf $BACKUP_COPY $BACKUP_COPY.upgrade.log" "The copy of $old_version is in $BACKUP_COPY (and its log in $BACKUP_COPY.upgrade.log); delete it once 0.4 has convinced you: sudo rm -rf $BACKUP_COPY $BACKUP_COPY.upgrade.log")"
-  fi
+  limit_now
+  [ -z "$FROM_03" ] || finish_03
   # the old version's images go, and leave the manifest with them
   items | sed -n "s|^image \($LABEL/[^:]*:$old_version\)\$|\1|p" | while read -r i; do
     awk '{ print $1 }' "$p/images-$ARCH.txt" | grep -qxF "$i" && continue   # still used by the new version
@@ -1279,8 +1301,7 @@ case $cmd in
   status | estado) cmd_status ;;
   logs | registro) load_env; compose logs --tail 200 "$@" ;;
   recover | recuperar) load_env; rebake; compose up -d --wait ;;
-  limit | limitar) load_env; LIMIT=$(env_value LIMIT); SYSLOG_PORT=$(env_value SYSLOG_PORT)
-    WEBRTC_PORT=$(env_value WEBRTC_PORT); AGENTS_MQTT_PORT=$(env_value AGENTS_MQTT_PORT); apply_limit ;;
+  limit | limitar) load_env; limit_now ;;
   create-admin | crear-admin) cmd_create_admin "$@" ;;
   backup | respaldar) cmd_backup ;;
   archive | copiar) cmd_archive ;;

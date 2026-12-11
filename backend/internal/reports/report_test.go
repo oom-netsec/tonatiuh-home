@@ -26,10 +26,10 @@ type history struct {
 	Base
 }
 
-// withHistory: 2026-12-20 12:00 at UTC−6, with one fixed device.
+// withHistory: 2026-12-20 12:00 in Asia/Kolkata (+05:30), with one fixed device.
 func withHistory(t *testing.T) *history {
 	t.Helper()
-	z, err := time.LoadLocation("Etc/GMT+6")
+	z, err := time.LoadLocation("Asia/Kolkata")
 	if err != nil {
 		t.Fatal(err)
 	}

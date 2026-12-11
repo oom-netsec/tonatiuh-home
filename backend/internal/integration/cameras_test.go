@@ -64,7 +64,7 @@ func TestNoneOutSaysPasswordOfACamera(t *testing.T) {
 	key := func(n string) string { return c.file(n, strings.Repeat(n, 12)) }
 	kr, ke := key("llave-r"), key("llave-e")
 	c.file("pin.env", "PIN_HASH="+hashPIN+hashOf(t)+"\n")
-	c.config("core.json", map[string]any{"listen": port, "hosts": []string{"tonatiuh.local"}, "trustedProxies": []string{}, "timezone": "Etc/GMT+6", "data": c.rpath("data"), "syslog": c.rpath("syslog"), "oui": "", "anchor": c.rpath("anchor.json"),
+	c.config("core.json", map[string]any{"listen": port, "hosts": []string{"tonatiuh.local"}, "trustedProxies": []string{}, "timezone": "Asia/Kolkata", "data": c.rpath("data"), "syslog": c.rpath("syslog"), "oui": "", "anchor": c.rpath("anchor.json"),
 		"notices":  filepath.Dir(c.file("archives.json", `{"when":"2026-11-30T03:00:00+00:00","llaves":1}`)),
 		"internal": c.rpath("n.sock"), "collector": map[string]string{"socket": c.rpath("r.sock"), "key": kr}, "executor": map[string]string{"socket": c.rpath("e.sock"), "key": ke}})
 	c.config("executor.json", map[string]any{"socket": c.rpath("e.sock"), "key": ke, "secrets": c.file("rw.env", "SW_RW_USER="+fakeagent.User+"\nSW_RW_AUTH="+fakeagent.Auth+"\nSW_RW_PRIV="+fakeagent.Priv+"\n"), "pin": c.rpath("pin.env"),

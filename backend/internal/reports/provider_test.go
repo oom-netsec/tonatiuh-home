@@ -15,7 +15,7 @@ var ctx = context.Background()
 
 // An outage imported from HA, from when nothing was measured here, counts in Provider the same as in internet; and one both measured and saved does not count twice.
 func TestProviderAccountSavedOutages(t *testing.T) {
-	timezone, _ := time.LoadLocation("Etc/GMT+6")
+	timezone, _ := time.LoadLocation("Asia/Kolkata")
 	now := time.Date(2026, 6, 10, 12, 0, 0, 0, timezone)
 	clock := func() time.Time { return now }
 	b, err := db.Open(ctx, filepath.Join(t.TempDir(), "s.db"), migrations.Series, time.Now)

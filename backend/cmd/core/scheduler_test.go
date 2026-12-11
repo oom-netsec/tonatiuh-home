@@ -39,7 +39,7 @@ func (fakeExecutor) Request(_ context.Context, method, rpath string, data, desti
 func TestJoinedScheduler(t *testing.T) {
 	ctx, end := context.WithCancel(context.Background())
 	d := t.TempDir()
-	n, err := open(config{Data: d, Hosts: []string{"x"}, Anchor: filepath.Join(d, "anchor"), Timezone: "Etc/GMT+6"}, slog.New(slog.DiscardHandler))
+	n, err := open(config{Data: d, Hosts: []string{"x"}, Anchor: filepath.Join(d, "anchor"), Timezone: "Asia/Kolkata"}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

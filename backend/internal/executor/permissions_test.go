@@ -28,7 +28,7 @@ func withClock(t *testing.T) *bench {
 
 // tomorrow at 4:00 house time is 10:00 UTC.
 func permission(action, port string) orders.NewPermission {
-	return orders.NewPermission{PIN: pin, Permission: orders.Permission{ID: ids.New(), Action: action, Port: port, When: scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"}, Timezone: "Etc/GMT+6", Who: "jefe", Origin: lan}}
+	return orders.NewPermission{PIN: pin, Permission: orders.Permission{ID: ids.New(), Action: action, Port: port, When: scheduler.When{Type: "once", Date: "2026-12-02", Hour: "15:30"}, Timezone: "Asia/Kolkata", Who: "jefe", Origin: lan}}
 }
 
 var fourWings = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
@@ -144,7 +144,7 @@ func TestRunPermission(t *testing.T) {
 func TestWeeklyRun(t *testing.T) {
 	b := withClock(t)
 	p := permission("bounce", "Gi0/5")
-	p.When = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"wednesday"}}
+	p.When = scheduler.When{Type: "weekly", Hour: "15:30", Days: []string{"wednesday"}}
 	if _, err := b.a.Allow(ctx, p); err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestPermissionWithoutTraps(t *testing.T) {
 	}
 	// an occasion before the permission was given is not its own, even within the margin
 	q := permission("bounce", "Gi0/5")
-	q.When = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"wednesday"}}
+	q.When = scheduler.When{Type: "weekly", Hour: "15:30", Days: []string{"wednesday"}}
 	b.clock.t = fourWings.Add(time.Minute)
 	if _, err := b.a.Allow(ctx, q); err != nil {
 		t.Fatal(err)
@@ -438,7 +438,7 @@ func TestWeeklyDescription(t *testing.T) {
 	b := withClock(t)
 	p := permission("description", "Gi0/5")
 	p.Value = text("at night")
-	p.When = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"wednesday"}}
+	p.When = scheduler.When{Type: "weekly", Hour: "15:30", Days: []string{"wednesday"}}
 	if _, err := b.a.Allow(ctx, p); err != nil {
 		t.Fatal(err)
 	}

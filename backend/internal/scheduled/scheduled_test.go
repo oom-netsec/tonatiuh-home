@@ -124,7 +124,7 @@ func (x *bench) review() {
 // skips the clock without real time passing.
 func (x *bench) skips(d time.Duration) { x.mu.Lock(); x.hour = x.hour.Add(d); x.mu.Unlock() }
 
-var timezone, _ = time.LoadLocation("Etc/GMT+6")
+var timezone, _ = time.LoadLocation("Asia/Kolkata")
 
 func newer(t *testing.T) *bench {
 	t.Helper()
@@ -207,8 +207,8 @@ func (x *bench) trace() string {
 }
 
 var (
-	wings4   = scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"}
-	everyDay = scheduler.When{Type: "weekly", Hour: "04:00", Days: []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}}
+	wings4   = scheduler.When{Type: "once", Date: "2026-12-02", Hour: "15:30"}
+	everyDay = scheduler.When{Type: "weekly", Hour: "15:30", Days: []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}}
 	inPoint  = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	notOff   = "not_done scheduled_change.skipped.off"
 	notClock = "not_done scheduled_change.skipped.clock"
@@ -434,7 +434,7 @@ func TestTwoSameToHour(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	a := x.create(wings4)
-	b := x.create(scheduler.When{Type: "once", Date: "2026-12-02", Hour: "04:00"})
+	b := x.create(scheduler.When{Type: "once", Date: "2026-12-02", Hour: "15:30"})
 	x.passes(3 * time.Minute)
 	x.waitTime(a, "done scheduled_change.done")
 	x.waitTime(b, "done scheduled_change.done")
@@ -581,7 +581,7 @@ func TestRevokedPermissionSays(t *testing.T) {
 	if _, m := x.s.NoPermission(d); m == nil || m.Key != "scheduled_change.skipped.permission" {
 		t.Error(m)
 	}
-	if r := x.trace(); !strings.Contains(r, "weekly sunday monday") || !strings.Contains(r, "Etc/GMT+6") {
+	if r := x.trace(); !strings.Contains(r, "weekly sunday monday") || !strings.Contains(r, "Asia/Kolkata") {
 		t.Error("audit log without days or zone", r)
 	}
 }
@@ -665,7 +665,7 @@ func TestByConfirmNotRunsAndCancels(t *testing.T) {
 // nor are they all given up as lost.
 func TestChangeOfTimezoneNotMovesScheduled(t *testing.T) {
 	x := newer(t)
-	id := x.create(wings4) // 4:00 at UTC-6 (Etc/GMT+6) = 10:00 UTC
+	id := x.create(wings4) // 15:30 in Asia/Kolkata (+05:30) = 10:00 UTC
 	x.s.timezone = time.UTC
 	x.passes(4 * time.Minute)
 	x.waitTime(id, "done scheduled_change.done")

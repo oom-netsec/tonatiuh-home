@@ -124,12 +124,12 @@ func TestInvalidToken(t *testing.T) {
 }
 
 func TestDaysOfWarranty(t *testing.T) {
-	z, err := time.LoadLocation("Etc/GMT+6")
+	z, err := time.LoadLocation("Asia/Kolkata")
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC) // over there it is still December 1
-	for g, q := range map[string]int{"2026-12-01": 0, "2026-12-25": 24, "2026-11-30": -1, "2027-12-01": 365} {
+	now := time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC) // over there (+05:30) it is already December 2
+	for g, q := range map[string]int{"2026-12-02": 0, "2026-12-25": 23, "2026-12-01": -1, "2027-12-02": 365} {
 		if n := (Token{Warranty: g}).WarrantyDays(now, z); n == nil || *n != q {
 			t.Error(g, n)
 		}

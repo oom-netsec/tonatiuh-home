@@ -117,7 +117,7 @@ Nada.
 
 ## No se hará en 0.1
 
-- La zona `Etc/GMT+6` de las pruebas se queda. Por qué: es un desfase genérico (−06:00, el de buena parte de América Central y del Norte), no una ciudad; cambiarla obliga a recalcular a mano unas 25 pruebas de programadas, permisos y agenda que fijan horas en UTC, con riesgo de romper lo que cuidan (el horario de verano y los saltos de reloj) a cambio de una pista muy débil.
+- (Revertido en 0.4.) La zona fija de las pruebas era un desfase genérico; en 0.4 el arquitecto decidió que cualquier forma del desfase de la casa es dato de la casa. Las pruebas usan Asia/Kolkata (+05:30), cuya media hora además destapó un error del informe del proveedor, y una prueba impide que vuelva.
 
 - Un agente de referencia: 0.1 publica el protocolo y un ejemplo mínimo (`docs/agents.md`). Por qué: lo decidió el arquitecto (diseño, §12 bis); el agente de referencia queda para después de la 1.0.
 

@@ -38,7 +38,7 @@ JSON with no extra fields (a typo stops the start). Keys and secrets in 600 file
 
 `core.json`
 ```json
-{"listen": "127.0.0.1:8080", "hosts": ["tonatiuh.local", "192.0.2.61"], "trustedProxies": ["127.0.0.1/32"], "timezone": "Etc/GMT+6",
+{"listen": "127.0.0.1:8080", "hosts": ["tonatiuh.local", "192.0.2.61"], "trustedProxies": ["127.0.0.1/32"], "timezone": "Asia/Kolkata",
  "data": "/data", "syslog": "/var/log/net", "oui": "/usr/share/ieee-data/oui.txt", "anchor": "/anchor/auditlog.json", "internal": "/run/tonatiuh/core.sock",
  "collector": {"socket": "/run/tonatiuh/collector.sock", "key": "/secrets/collector-key"},
  "executor": {"socket": "/run/tonatiuh/executor.sock", "key": "/secrets/executor-key"}}

@@ -31,7 +31,8 @@ echo "CI on the laptop: $(git rev-parse --short HEAD) · $(go env GOVERSION) · 
 while IFS='|' read -r job dir cmd <&3; do
   t0=$SECONDS
   if (cd "$T/repo/$dir" && bash -eo pipefail -c "$cmd") >"$T/output" 2>&1 </dev/null; then echo "  ✓ $job: $cmd ($((SECONDS - t0)) s)"
-  else echo "  ✗ $job: $cmd"; tail -40 "$T/output"; exit 1; fi
+  else echo "  ✗ $job: $cmd"; grep -E '^ *✗' "$T/output" | head -20 | sed 's/^ */    /'   # the step's own failed checks first
+    echo "  (its last 40 lines:)"; tail -40 "$T/output"; exit 1; fi
 done 3<<<"$STEPS"
 [ -z "$(git -C "$T/repo" status --porcelain)" ] || { echo "  ✗ the CI changed files in the repo:"; git -C "$T/repo" status --short | head; exit 1; }
 echo "CI on the laptop: all OK ($SECONDS s)"

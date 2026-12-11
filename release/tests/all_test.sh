@@ -32,6 +32,10 @@ grep -qx "release/ci/secrets.sh" "$f/steps" && echo "  ✓ the secrets step runs
 # the maintainer's CI always runs govulncheck (audit 0.4, R32): an offline switch inherited from the caller does not reach the steps
 rm -f "$f/env"; TONATIUH_OFFLINE=1 TONATIUH_SIN_RED=1 ci
 grep -q '^backend.sh offline=$' "$f/env" && echo "  ✓ an inherited TONATIUH_OFFLINE (or TONATIUH_SIN_RED) does not reach the steps" || { echo "  ✗ the offline switch reached a step: $(cat "$f/env")"; failures=1; }
+# a failing step's own «✗» lines are shown even when its output is long (the tail alone can cut them off)
+cp "$r/release/ci/release.sh" "$f/release.keep"; printf '#!/bin/sh\necho "  ✗ the early check"\nseq 1 80\nexit 1\n' >"$r/release/ci/release.sh"; git -C "$r" commit -qam long -c user.name=x 2>/dev/null || git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qam long
+ci; grep -q '✗ the early check' "$f/out" && echo "  ✓ a failing step names its failed check, however long its output" || { echo "  ✗ the failed check is cut off: $(head -5 "$f/out")"; failures=1; }
+cp "$f/release.keep" "$r/release/ci/release.sh"; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qam back
 echo backend.sh >"$f/fail"
 if ci; then echo "  ✗ a failing step left the CI green"; failures=1
 else ! grep -q backend.sh "$f/steps" || grep -q frontend.sh "$f/steps" && { echo "  ✗ the CI went on after a failing step: $(cat "$f/steps")"; failures=1; } || echo "  ✓ a failing step stops the CI"; fi

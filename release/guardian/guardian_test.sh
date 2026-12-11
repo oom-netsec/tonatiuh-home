@@ -522,6 +522,24 @@ red "a merged branch from before the baseline, not pinned as reviewed" "off-base
 printf 'reviewed %s\n' "$(git -C "$r7" rev-parse HEAD)" >>"$gp/allowlist-baseline"
 green "the same branch, pinned as reviewed" in7 "$r70..main" "$gp/guardian.sh"
 
+# VR4, VR5, VR9: pre-push reads what a tag carries and its date, and believes only the remote's own refs
+h2="$tmp/hook2"; git init -q -b main "$h2"; git -C "$h2" config core.hooksPath "$here/../../.githooks"
+git -C "$h2" config user.name zylant; git -C "$h2" config user.email zylant@casa-panel.local
+export TONATIUH_BLOCKLIST="$tmp/blocklist.txt"
+git init -q --bare "$tmp/remote2.git"; git -C "$h2" remote add origin "$tmp/remote2.git"
+echo demo >"$h2/a.txt"; git -C "$h2" add a.txt; git -C "$h2" commit -q -m Start; git -C "$h2" push -q origin main
+TZ=Asia/Kolkata git -C "$h2" tag -a v1 -m Release
+red "pre-push: a tag dated with an offset other than +0000" "offset must be +0000" git -C "$h2" push -q origin v1
+git -C "$h2" tag -d v1 >/dev/null; git -C "$h2" tag -a inner -m "Built at $term"; git -C "$h2" tag -a outer -m Release inner; git -C "$h2" tag -d inner >/dev/null
+red "pre-push: the message of a tag inside a tag" ":blocklist" git -C "$h2" push -q origin outer
+blob=$(printf 'device %s\n' "192.168"".7.7" | git -C "$h2" hash-object -w --stdin); git -C "$h2" tag blobtag "$blob"
+red "pre-push: a tag on a blob has the blob read" "private-ip" git -C "$h2" push -q origin blobtag
+git -C "$h2" tag treetag "$(printf '100644 blob %s\tnote.txt\n' "$blob" | git -C "$h2" mktree)"
+red "pre-push: a tag on a tree has the tree read" "note.txt:1:private-ip" git -C "$h2" push -q origin treetag
+git -C "$h2" checkout -q -b b7; git -C "$h2" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --no-verify --allow-empty -m "Made here as someone else"
+git -C "$h2" update-ref refs/remotes/origin/fake HEAD
+red "pre-push: a local refs/remotes/origin/* exempts nothing (only the remote's own refs)" "must be zylant" git -C "$h2" push -q origin b7
+
 echo "the guardian over its own files"
 d=$(tree own); mkdir -p "$d/release"; cp -r "$here" "$d/release/guardian"; rm -rf "$d/release/guardian/__pycache__"
 green "the guardian's files do not trip its rules" "$g" --tree "$d"

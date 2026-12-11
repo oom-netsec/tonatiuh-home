@@ -6,27 +6,42 @@ TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the
 g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "pre-push: missing blocklist: TONATIUH_BLOCKLIST=<readable file> (TONATIUH_LISTA_NEGRA also works until 1.0)" >&2; exit 1; }
 zero=0000000000000000000000000000000000000000
-dest=$1   # the remote's name (or its URL, which has no remote-tracking refs: then nothing is exempt but refs/pull/*)
+dest=$1   # the remote's name or its URL
 bad=0
 me="zylant <zylant@casa-panel.local>"
 # check_text <name> <text>: the guardian over a piece of what is pushed that is not a file (a ref's name, a tag's message)
 check_text() { local d; d=$(mktemp -d); printf '%s\n' "$2" >"$d/$1"; "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$d" || bad=1; rm -rf "$d"; }
-# outside contributions keep their identity only if the remote itself holds them as a pull request (audit 0.4, R34: a local
-# refs/pull/* proves nothing); asked once, from the remote
-mapfile -t pulls < <(git ls-remote "$dest" 'refs/pull/*/head' 2>/dev/null | cut -f1)
+# what the remote really holds, as it lists its refs, asked once (verification 0.4, VR9): never the local refs/remotes/<dest>/*,
+# which any update-ref or a stale fetch can move. Only tips this clone has can exempt anything. Outside contributions keep their
+# identity only if the remote holds them as a pull request (audit 0.4, R34: a local refs/pull/* proves nothing)
+refs=$(git ls-remote "$dest" 2>/dev/null)   # unreachable: nothing is exempt
+have() { git cat-file --batch-check='%(objectname) %(objecttype)' 2>/dev/null | awk 'NF == 2 && $2 != "missing" { print $1 }'; }
+mapfile -t held < <(awk '$2 !~ /^refs\/pull\// && $2 !~ /\^\{\}$/ { print $1 }' <<<"$refs" | have)
+mapfile -t pulls < <(awk '$2 ~ /^refs\/pull\/[0-9]+\/head$/ { print $1 }' <<<"$refs" | have)
 while read -r lref local rref remote; do
   [ "$local" = "$zero" ] && continue   # a delete
-  # what is pushed besides commits (audit 0.4, R1): both refs' names, and an annotated tag's message and tagger
+  # what is pushed besides commits (audit 0.4, R1): both refs' names; each tag's message, tagger and date, down to what it
+  # points at, a tag inside a tag included (verification 0.4, VR4 and VR5)
   check_text ref-names "$lref $rref"
-  if [ "$(git cat-file -t "$local" 2>/dev/null)" = tag ]; then
-    check_text tag-message "$(git cat-file tag "$local" | sed '1,/^$/d')"
-    tagger=$(git cat-file tag "$local" | sed -n 's/^tagger \(.*>\) [0-9]* [-+][0-9]*$/\1/p')
+  o=$local
+  while [ "$(git cat-file -t "$o" 2>/dev/null)" = tag ]; do
+    check_text tag-message "$(git cat-file tag "$o" | sed '1,/^$/d')"
+    t=$(git cat-file tag "$o" | sed -n 's/^tagger //p'); tagger=${t% * *}
     [ "$tagger" = "$me" ] || { echo "$lref: the tagger must be zylant <zylant@casa-panel.local>, not $tagger (tagger must be zylant)" >&2; bad=1; }
-  fi
+    [ "${t##* }" = "+0000" ] || { echo "$lref: the tag's date offset must be +0000, not ${t##* } (tag with TZ=UTC)" >&2; bad=1; }
+    o=$(git cat-file tag "$o" | sed -n '1s/^object //p')
+  done
+  # a tag on a blob or a tree: its content through every rule, as a tree
+  case $(git cat-file -t "$o" 2>/dev/null) in
+    blob | tree)
+      d=$(mktemp -d)
+      if [ "$(git cat-file -t "$o")" = blob ]; then git cat-file blob "$o" >"$d/tagged-blob"; else git archive "$o" | tar -x -C "$d"; fi
+      "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$d" || bad=1; rm -rf "$d"; continue ;;
+  esac
   c=$(git rev-parse "$local^{commit}" 2>/dev/null) || continue
   if [ "$remote" != "$zero" ] && git cat-file -e "$remote^{commit}" 2>/dev/null; then range=$remote..$c
   else   # a new ref: what this remote does not have (R1: never exempt for what only another remote, a backup or a fork, has)
-    first=$(git rev-list --reverse "$c" --not --remotes="$dest" | head -1)
+    first=$(git rev-list --reverse "$c" --not "${held[@]}" | head -1)
     [ -n "$first" ] || continue
     if git rev-parse -q --verify "$first^" >/dev/null; then range=$first^..$c; else range=$c; fi
   fi
@@ -34,7 +49,9 @@ while read -r lref local rref remote; do
   # commits made on this machine must have zylant as author and committer (audit 0.3.1, R1): this is the backstop for
   # --no-verify, cherry-pick, rebase and am, which skip pre-commit. Exempt only what the remote being pushed to already has, or
   # one of its own pull requests
-  git log --format='%h%x09%an <%ae>%x09%cn <%ce>%x09%ai%x09%ci' "$range" --not --remotes="$dest" "${pulls[@]}" |
+  log=$(git log --format='%h%x09%an <%ae>%x09%cn <%ce>%x09%ai%x09%ci' "$range" --not "${held[@]}" "${pulls[@]}") ||
+    { echo "pre-push: cannot list the commits of $range" >&2; bad=1; }
+  printf '%s\n' "$log" | grep . |
     while IFS=$'\t' read -r h a c ad cd; do
       for who in "$a" "$c"; do
         [ "$who" = "$me" ] || echo "$h: author and committer must be zylant <zylant@casa-panel.local>, not $who"

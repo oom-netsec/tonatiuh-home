@@ -2,13 +2,13 @@
 # Nothing from the laptop that built it goes into what is published: not its $HOME, its user, its host name, nor build paths
 # (the tonatiuh-producto cache, the build temporaries). It looks everywhere: the content of each file, tars also raw (their
 # headers carry uname and gname), the names of files and folders, the target of each link, and inside tar, gzip, xz, zstd,
-# bzip2 and zip at any depth (the images go as tar → tar.gz → tar of layers), with their metadata (gzip names and comments, zip
+# bzip2, zip and cpio (newc, crc, odc; with what follows its trailer, as in an initramfs) at any depth (the images go as tar → tar.gz → tar of layers), with their metadata (gzip names and comments, zip
 # comments), also in UTF-16 and in base64. Fails closed: what it cannot read or open, a compressed format or archive it does not
-# know (7z, lz4, lzma, lzop, compress, lzip, cpio, ar), and data after a tar's end, is red.
+# know (7z, lz4, lzma, lzop, compress, lzip, binary cpio, ar, or a cpio without the cpio tool), and data after a tar's end, is red.
 # shortcut: brotli has no magic number, so a brotli stream reads as opaque data; open it if one ever ships.
 # Under sudo (check.sh's documented run) the laptop's user and home are those of who called sudo, not root's.
 # Usage: clean.sh <folder or file>   Exits 0 if clean; otherwise says where (file!inside!the!tar).
-# Only in the tests (with TONATIUH_TEST=1): TONATIUH_PRIVATE_TERMS="<terms>" instead of this laptop's.
+# Only in the tests (with TONATIUH_TEST=1): TONATIUH_PRIVATE_TERMS="<terms>" instead of this laptop's, TONATIUH_CPIO=<the cpio tool>.
 # (TONATIUH_PRUEBA and TONATIUH_PRIVADOS, the old names, still work.)
 set -uo pipefail
 export LC_ALL=C
@@ -18,6 +18,7 @@ target=${1:?usage: clean.sh <folder or file>}
   { echo "TONATIUH_REPO_URL is not an https URL of a repository ending in «/»: nothing is checked" >&2; exit 2; }
 tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 test_mode=${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}; private_terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}
+cpio_bin=cpio; [ "$test_mode" != 1 ] || cpio_bin=${TONATIUH_CPIO:-cpio}
 if [ "$test_mode" = 1 ] && [ -n "$private_terms" ]; then printf '%s\n' $private_terms >"$tmp/terms"
 else
   user=$(id -un) home=$HOME
@@ -85,6 +86,32 @@ else:
             d = (z.unused_data + h.read(1 << 20))[8:]
 ' "$1" "$2" 2>/dev/null
 }
+# cpio_end <file>: the byte after the first cpio archive (newc, crc or odc) and the zeros that pad it, where an initramfs puts the
+# next one; fails on a broken header or a member that climbs out («..»); cpio itself refuses a member under a symlink member
+cpio_end() {
+  python3 -I -c '
+import sys
+f = open(sys.argv[1], "rb"); o = 0
+def up(x, a): return (x + a - 1) // a * a
+while True:
+    f.seek(o); m = f.read(6)
+    if m in (b"070701", b"070702"):
+        h = f.read(104); ns, fs, hl, a = int(h[88:96], 16), int(h[48:56], 16), 110, 4
+    elif m == b"070707":
+        h = f.read(70); ns, fs, hl, a = int(h[53:59], 8), int(h[59:70], 8), 76, 1
+    else: sys.exit(1)
+    name = f.read(ns).rstrip(b"\0")
+    if name == b"TRAILER!!!": o = up(up(o + hl + ns, a) + fs, a); break
+    if b".." in name.split(b"/"): sys.exit(1)
+    o = up(up(o + hl + ns, a) + fs, a)
+if o > f.seek(0, 2): sys.exit(1)
+f.seek(o)
+while c := f.read(65536):
+    t = c.lstrip(b"\0"); o += len(c) - len(t)
+    if t: break
+print(o)
+' "$1" 2>/dev/null
+}
 # walk <folder> <prefix for the report> <depth>: everything in it; a folder that cannot be read is red (find fails)
 walk() {
   local l x; l=$(mktemp "$tmp/l.XXXXXX")
@@ -96,8 +123,9 @@ kind() {
   local m; m=$(od -An -tx1 -N6 "$1" 2>/dev/null | tr -d ' \n')
   case $m in
     1f8b*) echo gz ;; fd377a585a00) echo xz ;; 28b52ffd*) echo zst ;; 425a68*) echo bz2 ;; 504b0304* | 504b0506*) echo zip ;;
-    # 7z, lz4, lzma, compress, lzip, lzop, ar, cpio (ASCII and binary)
-    377abcaf271c | 04224d18* | 5d00000* | 1f9d* | 1fa0* | 4c5a4950* | 894c5a4f000d | 213c61726368 | 30373037303[127] | c771* | 71c7*) echo unknown ;;
+    30373037303[127]) echo cpio ;;   # cpio in ASCII: newc, crc, odc
+    # 7z, lz4, lzma, compress, lzip, lzop, ar, binary cpio
+    377abcaf271c | 04224d18* | 5d00000* | 1f9d* | 1fa0* | 4c5a4950* | 894c5a4f000d | 213c61726368 | c771* | 71c7*) echo unknown ;;
     *) [ "$(od -An -c -j257 -N5 "$1" 2>/dev/null | tr -d ' ')" = ustar ] && echo tar || echo other ;;
   esac
 }
@@ -109,8 +137,9 @@ check() {
   [ -f "$f" ] || return 0
   [ -r "$f" ] || { red "$name: cannot be read"; return; }
   t=$(kind "$f")
+  [ "$t" != cpio ] || command -v "$cpio_bin" >/dev/null || t=unknown
   case $t in
-    gz | xz | zst | bz2 | zip | tar)
+    gz | xz | zst | bz2 | zip | tar | cpio)
       [ "$n" -lt 12 ] || { red "$name: nested too deep to check"; return; }   # the real package reaches ~9 (each decompression counts)
       case $t in gz | zip) meta "$f" "$t" | carries && red "$name: its metadata (names, comments) carries something from the laptop" ;; esac
       d=$(mktemp -d "$tmp/t.XXXXXX"); mkdir "$d/a"   # a stream goes to $d/x, an archive's members under $d/a: a member named x hides nothing
@@ -119,9 +148,14 @@ check() {
         zip) unzip -qq "$f" -d "$d/a" ;; tar) file_carries "$f" && red "$name: the tar carries something from the laptop (content or headers)"
           meta "$f" tar || red "$name: there is data after the tar's end"
           tar -xf "$f" -C "$d/a" --no-same-owner ;;
+        cpio) e=$(cpio_end "$f") && (cd "$d/a" && "$cpio_bin" -id --no-absolute-filenames --no-preserve-owner --quiet) <"$f" && tail -c +$((e + 1)) "$f" >"$d/x" ;;
       esac 2>/dev/null || { red "$name: could not be opened"; rm -rf "$d"; return; }
       chmod -R u+rwX "$d" 2>/dev/null   # what is inside gets read even if it comes without permissions (mode 000)
-      case $t in zip | tar) walk "$d/a" "$name!" $((n + 1)) ;; *) check "$d/x" "$name!(${t})" $((n + 1)) ;; esac
+      case $t in
+        zip | tar) walk "$d/a" "$name!" $((n + 1)) ;;
+        cpio) walk "$d/a" "$name!" $((n + 1)); [ ! -s "$d/x" ] || check "$d/x" "$name" $((n + 1)) ;;   # what follows the trailer
+        *) check "$d/x" "$name!(${t})" $((n + 1)) ;;
+      esac
       rm -rf "$d" ;;
     unknown) red "$name: a compressed format it cannot open" ;;
     *) # named like a compressed file but it is not one: there is no telling what it is

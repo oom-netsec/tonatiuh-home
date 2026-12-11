@@ -6,7 +6,7 @@ Ubiquiti gear is read in one of two ways: through the UniFi Network controller, 
 
 ## UniFi
 
-UniFi Network, as the self-hosted application or on a console (Cloud Key, Dream Machine and the like). It is read by the **unifi** connector through the controller's local API.
+UniFi Network, as the self-hosted application or on a UniFi OS console (Cloud Key, Dream Machine, UniFi OS Server). It is read by the **unifi** connector through the controller's local API. Only the self-hosted application has been tried; consoles are read from public descriptions and are not verified yet.
 
 **Verified:** on the vendor's software, for what the lab has: UniFi Network 10.6.109 (the application, in a VM), Tonatiuh 0.4. The connector logged in as the read-only admin over https with the fingerprint pinned and read its role, the default site and the system information. Nothing was adopted there, so clients, APs, switches and their ports are not verified yet, nor on real hardware.
 
@@ -24,6 +24,7 @@ UniFi Network, as the self-hosted application or on a console (Cloud Key, Dream 
 ### What you won't see
 
 - Nothing was adopted in the lab: clients, APs and switches are not verified on the vendor's software yet
+- UniFi OS consoles (Cloud Key, Dream Machine, UniFi OS Server): read at /api/auth/login and /proxy/network, from public descriptions; not verified yet
 - Ubiquiti cloud-only setups (no local console)
 
 ### What the lab found

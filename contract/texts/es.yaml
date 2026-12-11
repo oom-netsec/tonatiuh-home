@@ -1132,3 +1132,4 @@ bambu.hms: {data: {code: string}, text: "Aviso {code}"}
 bambu.error: {data: {code: string}, text: "Error {code}"}
 # A router or controller read over plain http (NetworkData.unknowns)
 network.unknown.http_clear_text: {data: {}, text: "Se lee por http sin cifrar: la contraseña y lo que lee viajan sin cifrar"}
+error.connector.key_used: {data: {key: string, connector: string}, text: "La clave {key} ya es de {connector}"}

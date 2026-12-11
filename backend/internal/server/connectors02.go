@@ -102,6 +102,7 @@ func itemsOf(list string, it connector.Items, isList bool) *api.ConnectorItems {
 		return nil
 	}
 	type field struct {
+		Reserved []string          `json:"reserved,omitempty"`
 		Name     string            `json:"name"`
 		Label    string            `json:"label"`
 		Type     string            `json:"type"`
@@ -123,7 +124,11 @@ func itemsOf(list string, it connector.Items, isList bool) *api.ConnectorItems {
 	}{Fields: []field{}, Secrets: []secret{}}
 	for _, c := range it.Fields {
 		k := connector.ItemFieldKey(list, c.Name)
-		r.Fields = append(r.Fields, field{c.Name, connector.Label(k), c.Type, c.Optional, c.Choices, c.Default, c.When, inAPI(texts.Texts{"label": texts.T(k)})})
+		x := field{nil, c.Name, connector.Label(k), c.Type, c.Optional, c.Choices, c.Default, c.When, inAPI(texts.Texts{"label": texts.T(k)})}
+		if c.Type == "key" { // the one list, the contract's (VK5)
+			x.Reserved = connector.ReservedKeys()
+		}
+		r.Fields = append(r.Fields, x)
 	}
 	for _, c := range it.Secrets {
 		k := connector.ItemSecretKey(c.Name)
@@ -317,6 +322,23 @@ func (s *Server) SetConnectorBlock(ctx context.Context, q api.SetConnectorBlockR
 	}
 	a := s.actor(ctx)
 	x := connector.Block{Fields: noNull(q.Body.Fields), Changed: s.c.Now().UTC(), Who: a.Who}
+	for id, o := range b { // a key once among every connector's lists: both would read as sw-<key> (VK4, VC5)
+		if t, _ := connector.From(id); id != f.ID {
+			for _, k := range f.KeysOf(x.Fields) {
+				if slices.Contains(t.KeysOf(o.Fields), k) {
+					return nil, fault.Invalid("key_used", "The key %s is already %s's", k, id).T("error.connector.key_used", "key", k, "connector", id)
+				}
+			}
+		}
+	}
+	if sec == nil {
+		sec = map[string]*string{}
+	}
+	for _, n := range f.StaleItemSecrets(b[f.ID].Fields, x.Fields) { // a row gone, or its key now going elsewhere: its saved secrets go (VK3)
+		if _, typed := sec[n]; !typed {
+			sec[n] = nil
+		}
+	}
 	old := maps.Clone(b)
 	b[f.ID] = x
 	if err := s.saveBlocks(ctx, b, old, sec); err != nil {
@@ -357,8 +379,11 @@ func (s *Server) RemoveConnectorBlock(ctx context.Context, q api.RemoveConnector
 		return api.RemoveConnectorBlock204Response{}, nil
 	}
 	old := maps.Clone(b)
-	delete(b, f.ID)
 	remove := map[string]*string{}
+	for _, n := range f.StaleItemSecrets(b[f.ID].Fields, nil) { // every row's own secrets too (VK3)
+		remove[n] = nil
+	}
+	delete(b, f.ID)
 	for _, c := range f.ReadingSecrets() {
 		used := false
 		for id := range b {
@@ -373,6 +398,7 @@ func (s *Server) RemoveConnectorBlock(ctx context.Context, q api.RemoveConnector
 	if err := s.saveBlocks(ctx, b, old, remove); err != nil {
 		return nil, err
 	}
+	s.LiveHub.ForgetController(f.ID) // its last reading no longer shows as current (VK6)
 	a, id := s.actor(ctx), f.ID
 	return api.RemoveConnectorBlock204Response{}, s.Book.Append(ctx, auditlog.AuditEntry{Who: a.Who, Since: a.Since, What: "remove connector block", Object: &id, OK: true})
 }
@@ -434,14 +460,32 @@ func plainHTTP(f connector.Token, fields map[string]any) bool {
 // collector doesn't use them. That way a test can't carry the saved passwords to another device.
 func (s *Server) testSecrets(ctx context.Context, f connector.Token, fields map[string]any, sec map[string]*string) (map[string]*string, error) {
 	b, _, _ := connector.ReadBlocks(s.blocksPath())
-	if g, there := b[f.ID]; there && f.SameDestination(g.Fields, fields) {
-		return sec, nil
-	}
+	g, there := b[f.ID]
 	r := maps.Clone(sec)
 	if r == nil {
 		r = map[string]*string{}
 	}
+	// a list's rows are judged one by one (VK8): untouched rows lend their saved secrets; a new row, or one whose key goes elsewhere,
+	// has to bring its own, and the saved ones of a changed row are not sent
 	var lacking []string
+	for _, n := range f.NeededItemSecrets(g.Fields, fields) {
+		if _, comes := r[n]; !comes {
+			lacking = append(lacking, n)
+		}
+	}
+	for _, n := range f.StaleItemSecrets(g.Fields, fields) {
+		if _, comes := r[n]; !comes {
+			r[n] = nil
+		}
+	}
+	if there && f.SameDestination(g.Fields, fields) {
+		if len(lacking) > 0 {
+			l := strings.Join(lacking, ", ")
+			return nil, fault.Invalid("other_destination", "With a different destination, type its secrets to test (%s): saved ones only go where they already went", l).
+				T("error.connector.other_destination", "secrets", l)
+		}
+		return r, nil
+	}
 	for _, x := range f.ReadingSecrets() {
 		if _, comes := r[x.Name]; !comes {
 			if !x.Optional {
@@ -455,7 +499,7 @@ func (s *Server) testSecrets(ctx context.Context, f connector.Token, fields map[
 		return nil, fault.Invalid("other_destination", "With a different destination, type its secrets to test (%s): saved ones only go where they already went", l).
 			T("error.connector.other_destination", "secrets", l)
 	}
-	for n := range s.assigned(ctx) { // those of the other switches
+	for n := range s.assigned(ctx) { // whole destination changed: no saved one of its rows goes either
 		if _, comes := r[n]; !comes && f.SecretHas(n) {
 			r[n] = nil
 		}

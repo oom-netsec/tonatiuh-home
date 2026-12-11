@@ -1132,3 +1132,4 @@ bambu.hms: "Warning {code}"
 bambu.error: "Error {code}"
 # A router or controller read over plain http (NetworkData.unknowns)
 network.unknown.http_clear_text: "Read over plain http: the password and what it reads travel unencrypted"
+error.connector.key_used: "The key {key} is already {connector}'s"

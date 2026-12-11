@@ -275,6 +275,16 @@ func otherControllerAP(f Snapshot, source, mac string, now time.Time) (string, s
 	return "", ""
 }
 
+// ForgetController: a router or controller connector was removed: its last reading is not current any more (verification 0.4, VK6).
+func (v *LiveHub) ForgetController(id string) {
+	v.set(func(f *Snapshot) {
+		if _, there := f.Controllers[id]; there {
+			f.Controllers = maps.Clone(f.Controllers)
+			delete(f.Controllers, id)
+		}
+	})
+}
+
 func inTplink(f Snapshot, mac string, now time.Time) bool {
 	return f.Tplink != nil && now.Sub(f.TplinkRead) <= tplinkMeasured && slices.ContainsFunc(f.Tplink.Clients, func(c reading.TplinkClient) bool { return c.MAC == mac && !c.Wired })
 }

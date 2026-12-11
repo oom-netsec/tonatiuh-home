@@ -4138,10 +4138,13 @@ type ConnectorItems struct {
 		Name     string `json:"name"`
 		Optional bool   `json:"optional"`
 
+		// Reserved For a key, the values it can't take (connectors.yaml reservedKeys); a key is also unique in its list and among every connector's lists (else 400 error.connector.key_used)
+		Reserved *[]string `json:"reserved,omitempty"`
+
 		// Texts Field of this object → its text by key. «field.0», «field.1»… if the field is a list, or if there are several texts read in sequence. Without it, or with an unknown key, the field is shown as is
 		Texts *Texts `json:"texts,omitempty"`
 
-		// Type key: a-z, digits and -, up to 24, starting with a letter, unique in the list and not switch, ewc, modem, tplink, dvr or other; ip: IPv4; port: 1 to 65535; choice: one of choices
+		// Type key: a-z, digits and -, up to 24, starting with a letter, unique in the list and among every connector's lists, and not one of reserved; ip: IPv4; port: 1 to 65535; choice: one of choices
 		Type ConnectorItemsFieldsType `json:"type"`
 
 		// When Asked only if the element's other fields have these values (a missing one counts as its default); otherwise it is left out
@@ -4162,7 +4165,7 @@ type ConnectorItems struct {
 	} `json:"secrets"`
 }
 
-// ConnectorItemsFieldsType key: a-z, digits and -, up to 24, starting with a letter, unique in the list and not switch, ewc, modem, tplink, dvr or other; ip: IPv4; port: 1 to 65535; choice: one of choices
+// ConnectorItemsFieldsType key: a-z, digits and -, up to 24, starting with a letter, unique in the list and among every connector's lists, and not one of reserved; ip: IPv4; port: 1 to 65535; choice: one of choices
 type ConnectorItemsFieldsType string
 
 // ConnectorTest defines model for ConnectorTest.

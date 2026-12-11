@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net"
 	"net/netip"
@@ -154,6 +155,9 @@ func (f Token) Validate(fields map[string]any, secrets map[string]*string) error
 		if fields[n] != nil && (t == "list" && !validList(f.Items[n], fields[n]) || t != "list" && !valid(t, n, fields[n])) {
 			return badField(n)
 		}
+		if l, ok := fields[n].([]any); ok && t == "list" && len(l) == 0 && !f.optional(n) { // a required list says at least one (VK4)
+			return badField(n)
+		}
 	}
 	for _, n := range slicesSorted(secrets) {
 		if !f.SecretHas(n) {
@@ -239,6 +243,23 @@ func valid(typ, name string, v any) bool {
 	return false
 }
 
+// optional: that reading field may be left out.
+func (f Token) optional(n string) bool {
+	return slices.ContainsFunc(f.Fields(), func(c Field) bool { return c.Name == n && c.Optional })
+}
+
+// KeysOf: the keys of every list element in a block (switches of cisco-ios, devices of snmp).
+func (f Token) KeysOf(fields map[string]any) []string {
+	var r []string
+	for field := range f.Items {
+		for k := range rows(fields, field) {
+			r = append(r, k)
+		}
+	}
+	slices.Sort(r)
+	return r
+}
+
 // validList: at most 8 elements, each with only the declared item fields, the required ones present and each valid for its type.
 // A field asked only «when» others have some values is refused when they do not.
 func validList(it Items, v any) bool {
@@ -246,11 +267,13 @@ func validList(it Items, v any) bool {
 	if !ok || len(l) > 8 || len(it.Fields) == 0 {
 		return false
 	}
+	keys := map[any]bool{}
 	for _, x := range l {
 		m, ok := x.(map[string]any)
-		if !ok {
+		if !ok || keys[m["key"]] { // a key once per list (VK4)
 			return false
 		}
+		keys[m["key"]] = true
 		for k := range m {
 			if !slices.ContainsFunc(it.Fields, func(c ItemField) bool { return c.Name == k }) {
 				return false
@@ -315,13 +338,13 @@ func ItemSecretKey(template string) string {
 	return SecretKey(strings.Replace(template, "{KEY}_", "", 1))
 }
 
-// SameDestination: the fields that say where it connects (ip, url, address, list and the certificate's fingerprint) are equal in
+// SameDestination: the fields that say where it connects (ip, url, address and the certificate's fingerprint; a list, row by row) are equal in
 // both blocks. Only with the same destination can the saved secrets be used: a changed fingerprint could be another machine taking
 // the address, and the saved password must not go to it (audit 0.4, C15).
 func (f Token) SameDestination(a, b map[string]any) bool {
 	for _, c := range f.Fields() {
 		switch c.Type {
-		case "ip", "url", "address", "list":
+		case "ip", "url", "address": // a list is judged row by row: StaleItemSecrets
 			if !reflect.DeepEqual(a[c.Name], b[c.Name]) {
 				return false
 			}
@@ -465,4 +488,79 @@ func WriteBlocks(rpath string, b map[string]Block) error {
 		return err
 	}
 	return atomic.Write(rpath, j, 0o640) // all or nothing (audit 0.3 E2)
+}
+
+// rows of a list field by key.
+func rows(fields map[string]any, field string) map[string]map[string]any {
+	r := map[string]map[string]any{}
+	l, _ := fields[field].([]any)
+	for _, x := range l {
+		if m, ok := x.(map[string]any); ok {
+			if k, ok := m["key"].(string); ok {
+				r[k] = m
+			}
+		}
+	}
+	return r
+}
+
+// destination of a row: its key, its ip and port fields, and those a secret depends on (version); privacy is not one.
+func (it Items) destination(m map[string]any) string {
+	var b strings.Builder
+	for _, c := range it.Fields {
+		used := c.Type == "key" || c.Type == "ip" || c.Type == "port"
+		for _, s := range it.Secrets {
+			_, w := s.When[c.Name]
+			used = used || w
+		}
+		if used {
+			v, there := m[c.Name]
+			if !there && c.Default != "" {
+				v = c.Default
+			}
+			fmt.Fprintf(&b, "%s=%v;", c.Name, v)
+		}
+	}
+	return b.String()
+}
+
+// StaleItemSecrets: the per-element secrets of old's rows that new no longer has with the same destination (a row removed, or its
+// key now going elsewhere): saved ones must not be used again, and are deleted. Untouched rows keep theirs (verification 0.4,
+// VK3, VK8). Sorted names; new nil = the block is removed.
+func (f Token) StaleItemSecrets(old, new map[string]any) []string {
+	var r []string
+	for field, it := range f.Items {
+		now := rows(new, field)
+		for k, m := range rows(old, field) {
+			if n, there := now[k]; there && it.destination(n) == it.destination(m) {
+				continue
+			}
+			for _, s := range it.Secrets {
+				r = append(r, SecretName(s.Name, k))
+			}
+		}
+	}
+	slices.Sort(r)
+	return r
+}
+
+// NeededItemSecrets: the per-element secrets new's rows need that old's rows can't lend (a new row, or one whose destination
+// changed): they have to come typed. Only those that apply (when).
+func (f Token) NeededItemSecrets(old, new map[string]any) []string {
+	var r []string
+	for field, it := range f.Items {
+		before := rows(old, field)
+		for k, m := range rows(new, field) {
+			if o, there := before[k]; there && it.destination(o) == it.destination(m) {
+				continue
+			}
+			for _, s := range it.Secrets {
+				if it.Applies(s.When, m) {
+					r = append(r, SecretName(s.Name, k))
+				}
+			}
+		}
+	}
+	slices.Sort(r)
+	return r
 }

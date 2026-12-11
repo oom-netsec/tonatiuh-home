@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"tonatiuh/backend/internal/reading"
 )
 
 func TestListIsOfContractInItsOrder(t *testing.T) {
@@ -186,5 +187,62 @@ func TestFingerprintFormsAndDestination(t *testing.T) {
 	}
 	if o.SameDestination(a, map[string]any{"openwrt.url": "https://192.0.2.1", "openwrt.fingerprint": strings.Repeat("cd", 32)}) {
 		t.Error("another certificate is another destination")
+	}
+}
+
+// Verification 0.4 (VK3, VK8): a row's secrets follow the row. A row gone, or the same key with another destination (host, port,
+// version), leaves its secrets stale; untouched rows keep theirs, whatever happens to the others.
+func TestStaleItemSecrets(t *testing.T) {
+	s, _ := From("snmp")
+	row := func(k, host string, extra ...any) map[string]any {
+		m := map[string]any{"key": k, "host": host}
+		for i := 0; i+1 < len(extra); i += 2 {
+			m[extra[i].(string)] = extra[i+1]
+		}
+		return m
+	}
+	block := func(rows ...map[string]any) map[string]any {
+		l := []any{}
+		for _, r := range rows {
+			l = append(l, r)
+		}
+		return map[string]any{"snmp.devices": l}
+	}
+	old := block(row("a", "192.0.2.1"), row("b", "192.0.2.2"), row("c", "192.0.2.3"), row("d", "192.0.2.4"))
+	now := block(row("a", "192.0.2.1", "privacy", "des"), row("b", "192.0.2.9"), row("d", "192.0.2.4", "version", "v2c"), row("e", "192.0.2.5"))
+	got := s.StaleItemSecrets(old, now)
+	want := []string{"SNMP_B_AUTH", "SNMP_B_COMMUNITY", "SNMP_B_PRIV", "SNMP_B_USER", "SNMP_C_AUTH", "SNMP_C_COMMUNITY", "SNMP_C_PRIV", "SNMP_C_USER",
+		"SNMP_D_AUTH", "SNMP_D_COMMUNITY", "SNMP_D_PRIV", "SNMP_D_USER"} // a: privacy is not a destination; e: new, nothing saved
+	if !slices.Equal(got, want) {
+		t.Fatal(got)
+	}
+	if all := s.StaleItemSecrets(old, nil); len(all) != 16 {
+		t.Fatal("removing the block leaves every row's secrets stale", all)
+	}
+	if n := s.NeededItemSecrets(old, now); !slices.Equal(n, []string{"SNMP_B_AUTH", "SNMP_B_PRIV", "SNMP_B_USER", "SNMP_D_COMMUNITY", "SNMP_E_AUTH", "SNMP_E_PRIV", "SNMP_E_USER"}) {
+		t.Fatal(n)
+	}
+	if !s.SameDestination(old, now) {
+		t.Error("lists are judged row by row, not as a whole")
+	}
+}
+
+// Verification 0.4 (VK4, VK5): one reserved-key list, the contract's, the same the core uses; a list's keys are unique; a required
+// list is not empty.
+func TestReservedKeysAndListRules(t *testing.T) {
+	if !slices.Equal(ReservedKeys(), reading.ReservedKeys()) || !slices.Contains(ReservedKeys(), "ewc") {
+		t.Fatal(ReservedKeys(), reading.ReservedKeys())
+	}
+	s, _ := From("snmp")
+	two := []any{map[string]any{"key": "a", "host": "192.0.2.1"}, map[string]any{"key": "a", "host": "192.0.2.2"}}
+	if s.Validate(map[string]any{"snmp.devices": two}, nil) == nil {
+		t.Error("a repeated key")
+	}
+	if s.Validate(map[string]any{"snmp.devices": []any{}}, nil) == nil {
+		t.Error("a required list left empty")
+	}
+	c, _ := From("cisco-ios")
+	if err := c.Validate(map[string]any{"switch.host": "192.0.2.1", "switches": []any{}}, nil); err != nil {
+		t.Error("an optional list may be empty", err)
 	}
 }

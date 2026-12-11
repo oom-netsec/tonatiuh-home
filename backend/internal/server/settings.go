@@ -121,6 +121,23 @@ func (s *Server) Sources(ctx context.Context, _ api.SourcesRequestObject) (api.S
 	return r, nil
 }
 
+// errorText: the key of a source's error as the asker sees it: the reasons that have one (TP-Link, Bambu rejected) and the public
+// text; a device's own words (the admin's raw error) have none.
+func errorText(err *string) *texts.Text {
+	var t texts.Text
+	switch {
+	case err == nil:
+		return nil
+	case whySource[*err] != "":
+		t = texts.T(whySource[*err])
+	case *err == (&fault.Failed{}).Public().Message:
+		t = texts.T("error.device.not_answering")
+	default:
+		return nil
+	}
+	return &t
+}
+
 // publicError: a source's error carries the collector's addresses, users and URLs; outside the admin, the public text.
 func publicError(e *string) *string {
 	if e == nil || whySource[*e] != "" { // those carry nothing secret
@@ -140,10 +157,8 @@ func (s *Server) PublishSource(f live.Source) {
 func (s *Server) Source(f live.Source, err *string) api.Source {
 	r := api.Source{Id: f.ID, State: api.SourceState(f.State), LastGood: f.LastGood, Error: err, IntervalS: f.EveryS}
 	t := texts.Texts{}
-	if err != nil {
-		if k := whySource[*err]; k != "" { // TP-Link and Bambu rejected: the reason in both languages
-			t["error"] = texts.T(k)
-		}
+	if k := errorText(err); k != nil {
+		t["error"] = *k
 	}
 	datum := func(k string) any { // from the key/value pairs
 		for i := 0; i+1 < len(f.DataNote); i += 2 {

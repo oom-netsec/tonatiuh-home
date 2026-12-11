@@ -60,6 +60,9 @@ func (s *Server) NetworkControllers(ctx context.Context, _ api.NetworkController
 			continue
 		}
 		x := api.ControllerReading{Connector: api.ControllerReadingConnector(id), Error: e}
+		if k := errorText(e); k != nil { // as /settings/sources
+			x.Texts = inAPI(texts.Texts{"error": *k})
+		}
 		if read {
 			d, err := pass[api.NetworkData](c.Data)
 			if err != nil {

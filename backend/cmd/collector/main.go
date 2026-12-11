@@ -646,7 +646,7 @@ func buildOne(log *slog.Logger, id string, c config, s map[string]logging.Secret
 }
 
 // controller: a router or controller connector's reading; over plain http it says so (clear_text): its login and what it reads
-// travel unencrypted (audit 0.4, C11).
+// travel unencrypted (http_clear_text, audit 0.4 C11).
 func controller(url string, read func(context.Context) (reading.NetworkData, error)) func(context.Context, reading.Orders) (any, error) {
 	plain := strings.HasPrefix(strings.ToLower(url), "http:")
 	return func(ctx context.Context, _ reading.Orders) (any, error) {
@@ -655,7 +655,7 @@ func controller(url string, read func(context.Context) (reading.NetworkData, err
 			return nil, err // nothing was read: the engine backs off (C5)
 		}
 		if plain {
-			d.Unknowns = append(d.Unknowns, "clear_text")
+			d.Unknowns = append(d.Unknowns, "http_clear_text")
 		}
 		return d, err
 	}

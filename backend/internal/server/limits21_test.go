@@ -38,7 +38,7 @@ func TestConnectorNearOfLimit(t *testing.T) {
 
 // Source errors that are public by design travel with their key to the viewer too: Bambu
 // with a rejected identity says "Link the printer again" (error.bambu.rejected), not "The device is not responding". A network
-// error stays masked with the generic one.
+// error stays masked with the generic one, which carries its key; the admin's raw one carries none.
 func TestPublicErrorOfSourceWithItsKey(t *testing.T) {
 	b := newBench(t)
 	source := func(role string) api.Source {
@@ -63,10 +63,10 @@ func TestPublicErrorOfSourceWithItsKey(t *testing.T) {
 	if _, err := b.v.Receive(ctx, reading.Batch{Source: reading.Bambu, When: b.now(), EveryS: 60, Error: "dial tcp 192.0.2.5:8883: connection refused"}); err != nil {
 		t.Fatal(err)
 	}
-	if f = source("viewer"); f.Error == nil || *f.Error != "The device is not responding" || f.Texts != nil {
+	if f = source("viewer"); f.Error == nil || *f.Error != "The device is not responding" || f.Texts == nil || (*f.Texts)["error"].Key != "error.device.not_answering" { // with its key too (0.4)
 		t.Fatalf("network error for the viewer: %+v", f)
 	}
-	if f = source("admin"); f.Error == nil || !strings.Contains(*f.Error, "192.0.2.5") {
+	if f = source("admin"); f.Error == nil || !strings.Contains(*f.Error, "192.0.2.5") || f.Texts != nil {
 		t.Fatalf("the admin sees the raw one: %+v", f)
 	}
 }

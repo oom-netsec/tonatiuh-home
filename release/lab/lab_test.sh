@@ -176,6 +176,13 @@ for _ in $(seq 50); do [ -s "$tmp/h/.cache/tonatiuh-producto/lab/run/fake/fake.p
 vmpid=$(cat "$tmp/h/.cache/tonatiuh-producto/lab/run/fake/fake.pid" 2>/dev/null); kill -TERM "$lab"; wait "$lab" 2>/dev/null; sleep 1
 [ -n "$vmpid" ] && ! kill -0 "$vmpid" 2>/dev/null && ok "TERM during «all»: the run's VM is stopped" || { mal "TERM during «all» left the VM running"; kill "$vmpid" 2>/dev/null; }
 [ ! -e "$tmp/h/.cache/tonatiuh-producto/lab/run/fake" ] && ok "and its run folder is gone" || mal "the run folder stayed"
+# verification 0.4, VR7: the same for «up» alone, and for Ctrl-C (INT; job control on, or a background job would ignore INT)
+for c in "up TERM" "all INT"; do
+  set -m; HOME="$tmp/h" "$tmp/lab/lab.sh" fake ${c% *} >/dev/null 2>&1 & lab=$!; set +m
+  for _ in $(seq 50); do [ -s "$tmp/h/.cache/tonatiuh-producto/lab/run/fake/fake.pid" ] && break; sleep 0.1; done
+  vmpid=$(cat "$tmp/h/.cache/tonatiuh-producto/lab/run/fake/fake.pid" 2>/dev/null); kill -"${c#* }" "$lab"; wait "$lab" 2>/dev/null; sleep 1
+  [ -n "$vmpid" ] && ! kill -0 "$vmpid" 2>/dev/null && ok "${c#* } during «${c% *}»: the run's VM is stopped" || { mal "${c#* } during «${c% *}» left the VM running"; kill "$vmpid" 2>/dev/null; }
+done
 
 echo
 [ "$fallos" -eq 0 ] && echo "lab: all green" || echo "lab: $fallos red"

@@ -428,6 +428,20 @@ git -C "$r6" commit -q --amend -m "$(printf 'Baseline changed\n\nAllowlist-chang
 green "changing the baseline with its reason" in6 "$base6..HEAD"
 git -C "$r6" reset -q --hard "$baseline6"; git -C "$r6" rm -q release/guardian/allowlist-baseline; cm6 -m "Baseline gone"
 red "deleting the baseline without «Allowlist-change:»" "allowlist-baseline:0:allowlist-changed" in6 "$base6..HEAD"
+# before the baseline the blocklist matches as it did when that history was reviewed (whole terms, no R5/R15 forms); after it, as now
+in6two() { bash -c "cd '$r6' && '$g' --blocklist '$tmp/blocklist-two.txt' --range $1"; }
+git -C "$r6" reset -q --hard "$base6"; echo "x ana.sol y" >"$r6/s.txt"; git -C "$r6" add s.txt; cm6 -m "A term with a dot"
+git -C "$r6" -c user.name=Ana -c user.email=anasol@ejemplo.invalid commit -q --allow-empty -m "An identity"
+echo "# baseline" >"$r6/release/guardian/allowlist-baseline"; git -C "$r6" add -A; cm6 -m "$(printf 'Baseline\n\nAllowlist-change: reviewed')"
+green "before the baseline, «ana.sol» and «anasol@» pass for «Ana Sol» (the matching it was reviewed under)" in6two "$base6..HEAD"
+baseline6=$(git -C "$r6" rev-parse HEAD)
+echo "x ana.sol z" >"$r6/t.txt"; git -C "$r6" add t.txt; cm6 -m "After"
+red "after the baseline, «ana.sol» is the term" "t.txt:1:blocklist" in6two "$base6..HEAD"
+git -C "$r6" reset -q --hard "$baseline6"; git -C "$r6" -c user.name=Ana -c user.email=anasol@ejemplo.invalid commit -q --allow-empty -m "After"
+red "after the baseline, «anasol@» is the term" ":0:identity-blocklist" in6two "$base6..HEAD"
+git -C "$r6" reset -q --hard "$base6"; echo "x Ana Sol y" >"$r6/s.txt"; git -C "$r6" add s.txt; cm6 -m "The whole term"
+echo "# baseline" >"$r6/release/guardian/allowlist-baseline"; git -C "$r6" add -A; cm6 -m "$(printf 'Baseline\n\nAllowlist-change: reviewed')"
+red "before the baseline, the whole term is still the term" "s.txt:1:blocklist" in6two "$base6..HEAD"
 # R36: a link in a commit
 git -C "$r6" reset -q --hard "$base6"; ln -s /etc/hostname "$r6/l"; git -C "$r6" add l; cm6 -m "A link"
 red "a link out of the tree in a commit" ":l:0:link" in6 "$base6..HEAD"

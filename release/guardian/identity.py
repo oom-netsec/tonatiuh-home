@@ -7,7 +7,7 @@ own name and email are fine; an identity fails when it carries
 - a private IPv4 (dots, dashes or 0xHHHHHHHH, also inside a host name) outside the allowed networks, a home IPv6 (a ULA with a
   global ID, or an EUI-64 suffix), or a MAC outside 00:00:5E:00:53 (also 12 bare hex digits with a letter among them).
 Prints «<commit>:0:identity-<rule>», never the matched term.
-Usage: python3 -I identity.py <terms file or -> <allowed cidr,…> <allowed mac,…>  < lines «<commit><TAB><name> <<email>>»"""
+Usage: python3 -I identity.py <terms file or -> <allowed cidr,…> <allowed mac,…> [words]  < lines «<commit><TAB><name> <<email>>»"""
 import ipaddress, re, sys, unicodedata
 
 
@@ -21,6 +21,8 @@ for n in sys.argv[2].split(","):
     if n and "/" not in n:
         sys.exit(f"identity.py: the allowed network {n} has no /prefix")
 nets = [ipaddress.ip_network(n) for n in sys.argv[2].split(",") if n]
+# «words» (history before the allowlist baseline): a term only as a whole word or field, as before 0.4
+whole_words = sys.argv[4:] == ["words"]
 macs = {re.sub(r"[:.-]", "", m.lower()) for m in sys.argv[3].split(",") if m}
 # RFC1918, CGNAT and link-local, built from their parts so this file does not trip the guardian's own IP rule
 PRIVATE = [ipaddress.ip_network(f"{a}.{b}.0.0/{n}") for a, b, n in ((10, 0, 8), (172, 16, 12), (192, 168, 16), (100, 64, 10), (169, 254, 16))]
@@ -56,7 +58,7 @@ def rules(identity):
     m = re.fullmatch(r"(.*?) ?<(.*)>", identity)
     name, email = (m.group(1), m.group(2)) if m else (identity, "")
     p = plain(identity)
-    if any(t in p for t in terms):
+    if any(re.search(r"(?<![^\W_])" + re.escape(t) + r"(?![^\W_])", p) if whole_words else t in p for t in terms):
         yield "blocklist"
     words = re.findall(r"[a-z0-9]+", p)
     if any(TOOL.fullmatch(w) for w in words) or "amazon q" in " ".join(words) or \

@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -437,8 +438,31 @@ func (s *Server) BambuNow() (api.Bambu, error) {
 		x := "/api/v1/devices/bambu/cover"
 		cover = &x
 	}
+	t := texts.Texts{}
+	for i, x := range errors { // each one with its key, so a Spanish screen reads it in Spanish
+		if k := bambuText(x); k != nil {
+			t = t.Con(fmt.Sprint("errors.", i), *k)
+		}
+	}
 	return pass[api.Bambu](map[string]any{"device": e.ID, "online": d.Online, "state": d.State, "progress": d.Progress, "layer": d.Layer, "layers": d.Layers, "remainingS": d.RemainingS, "ends": d.Ends,
-		"task": d.Task, "cover": cover, "camera": nil, "nozzle": d.Nozzle, "bed": d.Bed, "light": d.Light, "ams": d.AMS, "amsHumidity": d.AMSHumidity, "errors": errors, "read": d.Read})
+		"task": d.Task, "cover": cover, "camera": nil, "nozzle": d.Nozzle, "bed": d.Bed, "light": d.Light, "ams": d.AMS, "amsHumidity": d.AMSHumidity, "errors": errors, "read": d.Read,
+		"texts": inAPI(t)})
+}
+
+// bambuText: the key of one of the printer's notices or errors (the reading carries them in English).
+func bambuText(x string) *texts.Text {
+	var t texts.Text
+	switch {
+	case x == bambu.ErrRejected.Error():
+		t = texts.T("error.bambu.rejected")
+	case strings.HasPrefix(x, "Warning HMS_"):
+		t = texts.T("bambu.hms", "code", strings.TrimPrefix(x, "Warning "))
+	case strings.HasPrefix(x, "Error "):
+		t = texts.T("bambu.error", "code", strings.TrimPrefix(x, "Error "))
+	default:
+		return nil
+	}
+	return &t
 }
 
 func (s *Server) BambuCover(ctx context.Context, _ api.BambuCoverRequestObject) (api.BambuCoverResponseObject, error) {

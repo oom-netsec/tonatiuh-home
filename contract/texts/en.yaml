@@ -1127,3 +1127,6 @@ switch.unknown.port_state: "It publishes no port state: ports read as down"
 switch.unknown.speed: "It publishes no port speed"
 switch.unknown.clear_text: "SNMP v2c: the community travels in clear text"
 switch.unknown.des_privacy: "DES privacy: weak (better than v2c clear text)"
+# The 3D printer's own notices and errors, by their code (HMS_… or XXXX-XXXX)
+bambu.hms: "Warning {code}"
+bambu.error: "Error {code}"

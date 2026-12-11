@@ -2596,3 +2596,24 @@ func TestHealthWarnsLimitOfConfig(t *testing.T) {
 		t.Fatal("it didn't warn")
 	}
 }
+
+// The printer's notices and errors travel with their keys, so a Spanish screen reads «Aviso HMS_…» (0.4 real-services run).
+func TestBambuErrorsHaveTexts(t *testing.T) {
+	b := newBench(t)
+	b.fill()
+	j, _ := json.Marshal(reading.BambuData{Online: true, State: "printing", AMS: []reading.Tray{}, Errors: []string{"Error 0300-400C", "Warning HMS_0700_2000_0002_0001"}})
+	if _, err := b.v.Receive(ctx, reading.Batch{Source: reading.Bambu, When: b.now().UTC(), EveryS: 60, Data: j}); err != nil {
+		t.Fatal(err)
+	}
+	var d struct {
+		Errors []string
+		Texts  map[string]struct {
+			Key  string
+			Data map[string]any
+		}
+	}
+	b.good(req{method: "GET", rpath: prefix + "/devices/bambu", role: "wall"}, &d)
+	if len(d.Errors) != 2 || d.Texts["errors.0"].Key != "bambu.error" || d.Texts["errors.1"].Key != "bambu.hms" || d.Texts["errors.1"].Data["code"] != "HMS_0700_2000_0002_0001" {
+		t.Fatalf("%+v", d)
+	}
+}

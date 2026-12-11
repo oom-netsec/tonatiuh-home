@@ -8771,8 +8771,11 @@ components:
           nullable: true
         errors:
           type: array
+          description: 'Its notices and errors, in English; texts.errors.<i> translates each one (error.bambu.rejected, bambu.hms {code}, bambu.error {code})'
           items:
             type: string
+        texts:
+          $ref: '#/components/schemas/Texts'
         read:
           type: string
           format: date-time

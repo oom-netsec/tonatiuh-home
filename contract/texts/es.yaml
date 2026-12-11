@@ -1127,3 +1127,6 @@ switch.unknown.port_state: {data: {}, text: "No publica el estado de los puertos
 switch.unknown.speed: {data: {}, text: "No publica la velocidad de los puertos"}
 switch.unknown.clear_text: {data: {}, text: "SNMP v2c: la comunidad viaja sin cifrar"}
 switch.unknown.des_privacy: {data: {}, text: "Privacidad DES: débil (mejor que v2c sin cifrar)"}
+# Los avisos y errores propios de la impresora 3D, por su código (HMS_… o XXXX-XXXX)
+bambu.hms: {data: {code: string}, text: "Aviso {code}"}
+bambu.error: {data: {code: string}, text: "Error {code}"}

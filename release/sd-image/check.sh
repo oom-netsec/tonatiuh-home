@@ -41,6 +41,10 @@ cmp -s "$here/tonatiuh-notice.service" "$M/etc/systemd/system/tonatiuh-notice.se
 mkdir -p "$T/sellado"; tar -xzf "$package" -C "$T/sellado" --no-same-owner
 diff -r "$T/sellado/$v" "$M/opt/tonatiuh-package/$v" >/dev/null 2>&1 && ok "the image's package equals the sealed one" || fail "the image's package does not equal the sealed one"
 [ ! -e "$M/opt/tonatiuh" ] && ok "Tonatiuh not installed (the first run installs it)" || fail "it already carries /opt/tonatiuh"
+# 0.5: the engine in the image holds exactly the sealed package's images and nothing of an engine that ran (engine_check.py)
+tar -xf "$T/sellado/$v/tonatiuh-images-$v.tar" -C "$T" images-arm64.tar.gz 2>/dev/null || fail "the sealed package has no images-arm64.tar.gz"
+sudo python3 -I "$here/engine_check.py" "$M" "$T/images-arm64.tar.gz" >"$T/engine" 2>&1 &&
+  ok "the engine holds exactly the sealed package's images (by digest and tag), and nothing of an engine that ran" || fail "the engine: $(head -3 "$T/engine" | tr '\n' ' ')"
 
 # no keys: neither SSH host keys nor private keys in what does not belong to a system package
 found=; for k in "$M"/etc/ssh/ssh_host_*key; do [ -e "$k" ] && found=1; done
@@ -50,7 +54,7 @@ private=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M
 
 # nothing from the home: the guardian, with the blocklist, over what could carry it; the blocklist and gitleaks count
 a=$T/arbol; mkdir -p "$a"
-for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home var/lib/cloud; do
+for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home var/lib/cloud var/lib/docker; do
   [ -e "$M/$d" ] || continue
   (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null || fail "could not copy $d from the image: the check would see only part of it"   # relative: without the mount's path
 done

@@ -10799,7 +10799,7 @@ components:
           type: string
           format: uri
           pattern: ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/v[0-9A-Za-z.+-]+/$
-          description: 'Base of the docs site (GitHub Pages) for the running release, https://<owner, lower-cased>.github.io/<repo>/v<version>/, derived from the repository the build was given. The «Help» link is siteBase + page. Missing when the build is not a release or its repository is not https://github.com/<owner>/<repo>/; docsBase keeps pointing at the guides in the repository'
+          description: 'Base of the docs site (GitHub Pages) for the running release, https://<owner, lower-cased>.github.io/<repo>/v<version>/, derived from the repository the build was given. The «Help» link is siteBase + page. Missing when the build is not a published release (x.y.z; an -rc build has no site pages) or its repository is not https://github.com/<owner>/<repo>/; docsBase keeps pointing at the guides in the repository'
         deviceReportUrl:
           type: string
           format: uri

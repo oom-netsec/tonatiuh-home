@@ -217,15 +217,18 @@ func docsBase(repo, version string) *string {
 var repoShape = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/$`)
 
 // siteBase: the docs site (GitHub Pages) of the running release, derived from the repository: only https://github.com/<owner>/<repo>
-// has one. Any other host or form, or a build that is not a release, gives none.
+// has one. Any other host or form, or a build that is not a published release (x.y.z), gives none.
 func siteBase(repo, version string) *string {
 	m := githubRepo.FindStringSubmatch(repo)
-	if m == nil || !release.MatchString(version) {
+	if m == nil || !published.MatchString(version) {
 		return nil
 	}
 	r := "https://" + strings.ToLower(m[1]) + ".github.io/" + m[2] + "/v" + version + "/"
 	return &r
 }
+
+// published: the site has only released versions (x.y.z); an -rc build has no pages there and the app falls back to docsBase.
+var published = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
 var githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/?$`)
 

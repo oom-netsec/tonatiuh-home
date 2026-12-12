@@ -233,9 +233,8 @@ def main(tree):
             with open(f + ".headers.txt", "wb") as o:
                 o.write(b"".join(x + b"\n" for x in h if x))
             gone(f, "an archive, read through what it holds and its headers")
-    if problems:
-        print("\n".join(problems), file=sys.stderr)
-        sys.exit(1)
+    if problems:   # after everything else printed, on the same stream: check.sh shows these lines
+        sys.stdout.flush(); print("\n".join(f"problem: {p}" for p in problems)); sys.exit(1)
 
 
 if __name__ == "__main__":

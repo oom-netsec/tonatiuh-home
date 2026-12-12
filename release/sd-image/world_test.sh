@@ -25,6 +25,9 @@ def z(n, bad=False):
     return b.getvalue()
 for name, data in (("go", z(150)), ("notz", z(150, True)), ("few", z(20))):
     open(f"{sys.argv[1]}/{name}.bin", "wb").write(b"\x7fELF head " + data + b" tail")
+import os   # the same binary inside a packed layer and inside an engine layer
+for d in ("x.d/abc.tar.d/servicio", "var/lib/docker/overlay2/0123abcd/diff/servicio"):
+    os.makedirs(os.path.dirname(f"{sys.argv[1]}/{d}"), exist_ok=True); open(f"{sys.argv[1]}/{d}", "wb").write(b"\x7fELF head " + z(150) + b" tail")
 PY
 # archives check.sh unpacked (with <file>.d): a tar with an owner's name in its header, a gzip with a name in its header
 mkdir -p "$tmp/w"; echo hi >"$tmp/w/f"; tar -C "$tmp/w" --owner=Ciudad_Falsa:1000 --group=0 -cf "$t/p.tar" f; mkdir "$t/p.tar.d"
@@ -95,6 +98,7 @@ if [ -n "${oui:-}" ]; then gone x.d/abc.tar.d/usr/share/ieee-data/oui.txt "the p
 kept y.d/def.tar.d/usr/share/ieee-data/oui.txt "an oui.txt that is not the pinned one: kept"
 grep -q Ciudad_Falsa "$t/go.bin" && fail "Go's zone catalog was not cut out of the ELF" || ok "Go's zone catalog: cut out of the ELF"
 grep -q '^.ELF head  tail$' "$t/go.bin" && ok "and the rest of the ELF is kept" || fail "the rest of the ELF changed"
+! grep -q Ciudad_Falsa "$t/x.d/abc.tar.d/servicio" "$t/var/lib/docker/overlay2/0123abcd/diff/servicio" && ok "and inside a packed layer and an engine layer" || fail "Go's catalog left in a layer's binary"
 grep -q Ciudad_Falsa "$t/notz.bin" && ok "a zip with an entry that is not TZif: kept" || fail "a zip that is not the zone catalog was cut"
 grep -q Ciudad_Falsa "$t/few.bin" && ok "a zip of only a few TZif entries: kept" || fail "a small zip was cut"
 [ ! -e "$t/p.tar" ] && grep -qx Ciudad_Falsa "$t/p.tar.headers.txt" && ok "an unpacked tar: read through its headers (the owner's name)" || fail "the tar's headers: $(cat "$t/p.tar.headers.txt" 2>&1)"

@@ -90,8 +90,12 @@ unpack() {
 unpack
 # the world's data out of the copy (world.py: tzdata's zone catalog, the pinned OUI registry, Go's copy of the catalog; unpacked
 # archives read through what they hold and their headers), as decided at 0.4's close; if it fails the check is not that one
-python3 -I "$here/world.py" "$a" >"$T/world" 2>&1 || fail "could not set the world's data apart: $(tail -1 "$T/world")"
+python3 -I "$here/world.py" "$a" >"$T/world" 2>&1 ||   # its problems, or what it crashed on: never a status line instead
+  fail "could not set the world's data apart: $({ grep -E '^problem: |^[A-Za-z]*(Error|Exception)' "$T/world" || tail -3 "$T/world"; } | head -5 | tr '\n' ' ')"
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the Spanish name is an alias until 1.0
+# a release's binaries carry the repository's URL (build.sh links it in): the guardian takes out that exact string, and only it
+[ -n "${TONATIUH_REPO_URL:-}" ] || fail "missing TONATIUH_REPO_URL: a release is built with the repository's URL, which the guardian has to know to take it out of the binaries (and nothing else)"
+export TONATIUH_REPO_URL
 blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--blocklist "$TONATIUH_BLOCKLIST")
 [ ${#blocklist[@]} -gt 0 ] || fail "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
 "$root/release/guardian/guardian.sh" "${blocklist[@]}" --tree "$a" >"$T/guardian" 2>&1; g=$?

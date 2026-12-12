@@ -1,6 +1,7 @@
 """The SD check's copy of the image, made ready for the guardian: what is the world's and nobody's home leaves the copy (read and
 decided at 0.4's close, where each of these carried a city name or matched a term by chance). Only inside the images' layers (a
-folder <name>.tar.d that check.sh unpacked), only at these paths:
+folder <name>.tar.d that check.sh unpacked, or var/lib/docker/overlay2/<id>/diff, a layer the image's engine keeps unpacked), only
+at these paths:
 - tzdata's zone catalog, usr/share/zoneinfo/ (as in the SBOMs), and the tzdata package's changelog and file list
 - the IEEE OUI registry the discoverer ships, usr/share/ieee-data/oui.txt, only if it is the one release/tools/fetch.sh pins
 And in any ELF binary, Go's copy of the zone catalog (time/tzdata: a stored zip whose every entry is TZif data) is cut out.
@@ -109,7 +110,8 @@ def headers(f):
 def main(tree):
     for root, dirs, files in os.walk(tree):
         for d in list(dirs):
-            if d.endswith(".tar.d"):
+            # a layer: one check.sh unpacked (<name>.tar.d), or one the engine in the image keeps unpacked (0.5: overlay2/<id>/diff)
+            if d.endswith(".tar.d") or (d == "diff" and os.path.dirname(root).endswith(os.path.join("var", "lib", "docker", "overlay2"))):
                 layer(os.path.join(root, d))
     for root, dirs, files in os.walk(tree):
         for n in files:

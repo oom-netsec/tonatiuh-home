@@ -58,5 +58,7 @@ kill "$(cat "$M/run/tonatiuh-build.pid")"; i=0; while [ -e "$M/run/tonatiuh-buil
 # 3. nothing of the VM
 c apt-get clean; rm -rf "$M/var/lib/apt/lists/"*; rm -f "$M/usr/sbin/policy-rc.d" "$r"
 [ ! -e "$saved" ] && [ ! -L "$saved" ] || mv "$saved" "$r"
-rm -rf "$M/var/lib/docker/network" "$M/var/lib/docker/runtimes" 2>/dev/null || true   # state of the build's dockerd, not of the Pi's
+# the build's dockerd's own state, not the Pi's (check.sh's engine_check.py: only the images, nothing of an engine that ran)
+for x in network runtimes buildkit volumes tmp; do rm -rf "${M:?}/var/lib/docker/$x"; done
+find "$M/var/lib/docker/containers" -mindepth 1 -delete 2>/dev/null || true
 echo "engine and images in $rootp"

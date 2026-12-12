@@ -34,6 +34,20 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
   esac
   [ "${1:-}" = 7z ] && printf '7z\274\257\047\034\000\004algo' >"$r/opt/tonatiuh-package/9.9.9/extra.7z"
   [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
+  # 0.5: the engine in the image, holding the package's arm64 images (a docker-archive appended to the images tar); «engine-extra»: one more
+  python3 -I - "$tmp" "$r" "${1:-}" <<'PY2'
+import hashlib, io, json, os, sys, tarfile
+t, r, case = sys.argv[1:]; body = b'{"core":1}'; h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
+with tarfile.open(fileobj=b, mode="w:gz") as a:
+    for n, d in ((f"{h}.json", body), ("manifest.json", json.dumps([{"Config": f"{h}.json", "RepoTags": ["tonatiuh-product/core:9.9.9"], "Layers": []}]).encode())):
+        i = tarfile.TarInfo(n); i.size = len(d); a.addfile(i, io.BytesIO(d))
+open(f"{t}/images-arm64.tar.gz", "wb").write(b.getvalue())
+d = f"{r}/var/lib/docker/image/overlay2"; os.makedirs(f"{d}/imagedb/content/sha256"); os.makedirs(f"{r}/var/lib/docker/overlay2/{h[:12]}/diff/etc")
+open(f"{d}/imagedb/content/sha256/{h}", "wb").write(body); open(f"{r}/var/lib/docker/overlay2/{h[:12]}/diff/etc/os-release", "w").write("ID=x\n")
+if case == "engine-extra": open(f"{d}/imagedb/content/sha256/{'7' * 64}", "w").write("{}")
+json.dump({"Repositories": {"tonatiuh-product/core": {"tonatiuh-product/core:9.9.9": f"sha256:{h}"}}}, open(f"{d}/repositories.json", "w"))
+PY2
+  tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
   cp "$R/release/sd-image/tonatiuh-first-run.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-first-run.service "$r/etc/systemd/system/multi-user.target.wants/"
@@ -52,6 +66,13 @@ run "$tmp/does-not-exist" && fail "with an unreadable blocklist it should fail" 
 rm "$tmp/seals/rehearsed-abc"; run "$tmp/blocklist" && fail "with an unsealed package it should fail" || { grep -q 'not one sealed' "$tmp/out" && ok "an unsealed package: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree other; seal; run "$tmp/blocklist" && fail "with another package in the image it should fail" || { grep -q 'does not equal the sealed one' "$tmp/out" && ok "the image's package differs from the sealed one: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree; seal; run "$tmp/blocklist"; ! grep -q 'carries something from the laptop' "$tmp/out" && ok "the checked tree does not carry the mount's path (with the \$HOME)" || fail "copied with the mount's path: $(grep laptop "$tmp/out" | head -1)"
+# 0.5: the engine holds exactly the sealed package's images; one more image in it: red
+tree engine-extra; seal; run "$tmp/blocklist" && fail "with an image the package does not have it should fail" ||
+  { grep -q 'the engine: an image the package does not have' "$tmp/out" && ok "an image in the engine the package does not have: red" || fail "engine-extra red for another reason: $(grep ✗ "$tmp/out")"; }
+# the engine's layers are scanned too: the blocklist in one is red
+tree; echo "wifi Ciudad_Falsa" >"$(ls -d "$tmp"/tree/root/var/lib/docker/overlay2/*/diff/etc)/wpa.conf"; seal
+run "$tmp/blocklist" && fail "with the blocklist in an engine layer it should fail" ||
+  { grep -q 'the guardian found: .*overlay2/.*/diff/etc/wpa.conf:1:blocklist' "$tmp/out" && ok "the blocklist in a layer of the engine: red, and it says where" || fail "engine layer: $(grep ✗ "$tmp/out")"; }
 # something from the blocklist in the image (0.4: the guardian's rule is «blocklist»; 0.3 called it «lista-negra»)
 tree; echo "Ciudad_Falsa" >"$tmp/tree/root/etc/hostname"; seal
 run "$tmp/blocklist" && fail "with the blocklist in the image it should fail" || { grep -q 'the guardian found: .*etc/hostname:1:blocklist' "$tmp/out" && ok "the blocklist in the image: red, and it says where" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }

@@ -8,6 +8,8 @@ contract|release/contract|npm ci --no-fund
 contract|release/contract|npm test
 contract|release/contract|npm run generate
 contract|.|release/tests/contract-red.sh
+docs-site|release/docs-site|npm ci --no-fund
+docs-site|release/docs-site|npm test
 backend|.|release/ci/backend.sh
 frontend|.|release/ci/frontend.sh
 browser|frontend|npm run browser

@@ -1,0 +1,3 @@
+{"name": "tonatiuh-docs-site", "private": true, "type": "module",
+ "scripts": {"test": "node --test", "build": "node site.mjs"},
+ "devDependencies": {"marked": "18.3.0"}}

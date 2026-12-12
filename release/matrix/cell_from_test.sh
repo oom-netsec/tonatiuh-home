@@ -41,4 +41,5 @@ grep -q 'get-for.sh" "$here/../get.sh"' "$here/cell.sh" &&
   echo "  ✓ the get: cell generates its get.sh from the shipped one" || { echo "  ✗ cell.sh does not generate get.sh with tools/get-for.sh"; failures=1; }
 python3 -I -m py_compile "$here/release-server.py" 2>/dev/null && grep -q 'device release 10.66.0.30' "$here/simulated-lan.sh" &&
   echo "  ✓ the fake Release: release-server.py on the simulated LAN (10.66.0.30)" || { echo "  ✗ no release-server.py or no release device in simulated-lan.sh"; failures=1; }
+grep -q "is not the release key" "$here/cell.sh" && echo "  ✓ the get: cell checks install.sh warned that its key is not the release key" || { echo "  ✗ the get: cell does not check the --key warning"; failures=1; }
 exit "$failures"

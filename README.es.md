@@ -81,7 +81,7 @@ printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 
 ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
 ```
 
-Con el `.sig` junto al paquete, `install.sh` la comprueba solo contra la llave de las versiones que lleva fijada dentro (la misma que `release/signing/tonatiuh-release.pub`) y muestra la huella de esa llave; nunca confía en un `.pub` que esté junto al paquete; `--key <ruta>` le da la llave desde otro lado, y con `--require-signature` se detiene si no se puede comprobar la firma.
+Con el `.sig` junto al paquete, `install.sh` la comprueba solo contra la llave de las versiones que lleva fijada dentro (la misma que `release/signing/tonatiuh-release.pub`) y muestra la huella de esa llave; nunca confía en un `.pub` que esté junto al paquete; `--key <ruta>` es solo para un fork que firma sus versiones con su propia llave: install.sh comprueba con esa llave y avisa que no es la llave de las versiones de Tonatiuh; nunca es una forma de pasar una firma que no cuadra. Con `--require-signature` se detiene si no se puede comprobar la firma.
 
 Descomprímelo y corre el instalador como root:
 

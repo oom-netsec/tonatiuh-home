@@ -145,6 +145,8 @@ if [ $e = 3 ] && grep -qE 'Arch actualizó el kernel|Arch updated the kernel' "$
 fi
 [ $e = 0 ] || fail "install failed: $(tail -3 "$T/instalar.log" | tr '\n' ' ')"
 grep -qE '^(Listo|Ready): https://' "$T/instalar.log" || fail "install did not say «Listo» or «Ready»"
+# the get: cell's Release is signed with its one-time key: install.sh has to say that is not the release key (design 0.5 §2)
+[ "$mode" != get ] || grep -q 'is not the release key' "$T/instalar.log" || fail "install.sh checked with get.sh's key without warning it is not the release key"
 engine=$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; [ "${TONATIUH_ENGINE:-$TONATIUH_MOTOR}" = docker ] && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null)
 [ -n "$engine" ] || fail "cannot tell which engine it ended up with"
 ok "installed" "$engine; install said «Ready»$kernel"

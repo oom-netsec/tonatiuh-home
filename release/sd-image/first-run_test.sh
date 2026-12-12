@@ -48,6 +48,11 @@ run && fail "without a network it should fail" || ok "without a network it fails
 a | grep -q 'conecta la Pi a internet' && a | grep -qi 'connect the Pi to the internet' && ok "and the note asks to connect it to the internet (es and en)" || fail "no-network note: $(a)"
 ! grep -q '^install' "$E/log" && ok "without trying to install" || fail "tried to install without a network"
 rm "$E/offline"; run && a | grep -q 'QWERTY23' && ok "with a network, the next time it finishes" || fail "with a network it did not finish: $(a)"
+# 0.5 (design §1): the image comes with the engine and the images in it; without any network at all the first run still finishes
+prepare 0; touch "$E/offline"; mkdir -p "$S/usr/bin"; printf '#!/bin/sh\n' >"$S/usr/bin/docker"; chmod +x "$S/usr/bin/docker"
+run && a | grep -q 'QWERTY23' && grep -q '^install --yes --firewall no$' "$E/log" && ok "the engine in the image and no network: installs offline (no --install-engine) and leaves the code" ||
+  fail "engine in the image, offline: $(tail -2 "$tmp/s"); $(grep install "$E/log"); $(a)"
+a | grep -q 'the Pi IP' && ok "with no network, the note says to look up the Pi's IP" || fail "offline note: $(a)"
 # the engine could not be downloaded (a mirror down or no way out to the internet): the note also asks for internet
 prepare 0
 printf '#!/bin/sh\necho "install $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-package/9.9.9/install.sh"

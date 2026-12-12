@@ -1,7 +1,8 @@
 #!/bin/sh
 # First run of the SD image (runs once, as root, from tonatiuh-first-run.service): installs Tonatiuh from the package
-# that comes in the image (its images are loaded from the package); the engine is downloaded from the Raspberry Pi OS repos, so it needs
-# internet this one time (the Wi-Fi or cable set up in Raspberry Pi Imager). Without a network, the note asks for it and it retries. It leaves on the
+# that comes in the image. Since 0.5 the image also carries the engine, with the package's images already loaded in it (design 0.5 §1),
+# so it needs no network at all. An image without the engine (0.4's) downloads it from the Raspberry Pi OS repos: that needs internet
+# this one time, and without a network the note asks for it and it retries. It leaves on the
 # boot partition what is needed to get in: the address, the one-time code and the certificate fingerprint. If something fails, it writes it
 # there and exits with an error: the unit retries and, since the installer resumes from its manifest, a cut halfway carries on where it stopped.
 # When done it disables itself and deletes the package copy (its images are already in the engine).
@@ -32,12 +33,14 @@ no_network() {
     "Tonatiuh $v: conecta la Pi a internet (Wi-Fi o cable) para instalar el motor, una sola vez; se reintenta sola." "" "$@"
   exit 1
 }
-[ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] || no_network "(sin ruta por defecto / no default route)"   # IPv4 or IPv6
+engine=--install-engine; [ ! -x "$SYSROOT/usr/bin/docker" ] || engine=   # the engine already in the image: nothing to download
+[ -z "$engine" ] || [ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] ||
+  no_network "(sin ruta por defecto / no default route)"   # IPv4 or IPv6
 # if a cut came after the installation finished (the containers already listen), it is not repeated: only the note is missing
 if grep -q '"type": "done", "value": "complete"' "$SYSROOT/opt/tonatiuh/install.json" 2>/dev/null; then output=
 else
 write_note "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
-if ! output=$(TONATIUH_SYSROOT="$SYSROOT" sh "$PKG/$v/install.sh" --yes --install-engine --firewall no 2>&1); then
+if ! output=$(TONATIUH_SYSROOT="$SYSROOT" sh "$PKG/$v/install.sh" --yes $engine --firewall no 2>&1); then
   # it could not download the engine: a mirror down or the Pi without a way out to the internet
   printf '%s\n' "$output" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
     no_network "$(printf '%s\n' "$output" | tail -3)"

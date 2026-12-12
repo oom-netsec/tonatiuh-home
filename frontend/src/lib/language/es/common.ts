@@ -101,6 +101,8 @@ export default {
   topic: 'Tema {theme}',
   appearance: 'Apariencia',
   signOut: 'Salir',
+  help: 'Ayuda',
+  opensNewTab: '(abre en otra pestaña)',
   showingLastReading: '{error}. Se muestra lo último que se leyó.',
   retry: 'Reintentar',
   request: 'Petición {v1}',

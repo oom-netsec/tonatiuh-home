@@ -15,7 +15,8 @@
   import { language } from '#lib/language/language.svelte';
   import { CONNECTOR } from '#lib/network/controllers';
   import { say } from '#lib/language/serverTexts';
-  import { anyBrand, find, guideUrl, webUrl, words, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
+  import { guideLink, type DocsBases } from '#lib/help';
+  import { anyBrand, find, webUrl, words, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
   const rT = can ? use('connector-types', () => request(api.GET('/connectors/types'))) : null;
@@ -27,7 +28,7 @@
   const rA = can ? use('about', () => request(api.GET('/settings/about'))) : null;
   const links = $derived<Partial<E['About']>>(rA?.data ?? {});
   const found = $derived(find(rD?.data ?? [], q)), searching = $derived(words(q).length > 0);
-  const guide = (g: string) => (links.docsBase ? guideUrl(links.docsBase, g, language.current) : null), report = $derived(webUrl(links.deviceReportUrl));
+  const guide = (g: string) => guideLink(links as DocsBases, g, language.current), report = $derived(webUrl(links.deviceReportUrl));
   const generic = $derived(guide(GENERIC_GUIDE)), entryGuide = $derived(entry ? guide(entry.guide) : null);
   // Cameras are added one by one as devices (their account goes with each one); syslog needs nothing here but its sender marked.
   const CAMERAS = ['tapo', 'dahua', 'onvif', 'rtsp'];

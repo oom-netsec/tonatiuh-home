@@ -13,7 +13,7 @@
 set -eu
 PINNED_KEY='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPcC9VGDbcDc56cwoKEYc+hw3pN0Fos4GdXtSNCPB4yH'
 RELEASES='@RELEASES@'
-PROTO=https
+PROTO=${RELEASES%%:*}   # https for every built get.sh (build.sh only takes an https repository URL); downloads never leave it
 case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in es*) ES=1 ;; *) ES= ;; esac
 t() { if [ -n "$ES" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 die() { t "get.sh: $1" "get.sh: $2" >&2; exit 1; }

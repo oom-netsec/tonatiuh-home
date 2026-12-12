@@ -63,11 +63,14 @@ run "$tmp/get-pinned.sh" --yes; e=$?
 
 # the shipped one: build.sh makes it with the pinned key and the repository's https Releases URL
 "$variant" "$get" - "https://example.com/someone/tonatiuh/releases" >"$tmp/get-shipped.sh" &&
-  grep -qx "RELEASES='https://example.com/someone/tonatiuh/releases'" "$tmp/get-shipped.sh" && grep -qx 'PROTO=https' "$tmp/get-shipped.sh" &&
+  grep -qx "RELEASES='https://example.com/someone/tonatiuh/releases'" "$tmp/get-shipped.sh" && 
   grep -qx "PINNED_KEY='$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")'" "$tmp/get-shipped.sh" &&
   ok "for an https Releases URL and «-»: the pinned key, https only" || fail "the shipped form: $(grep -E '^(RELEASES|PROTO|PINNED_KEY)=' "$tmp/get-shipped.sh")"
 grep -q 'release/tools/get-for.sh release/get.sh - "${repo_url}releases" >release/output/get.sh' "$R/release/build.sh" &&
   ok "build.sh makes release/output/get.sh that way, from the repository URL" || fail "build.sh does not make release/output/get.sh with get-for.sh"
+# the test copy is generated from the shipped one and differs from it only in the two constants: the key and the Releases URL
+d=$(diff "$tmp/get-shipped.sh" "$tmp/get.sh" | grep '^[<>]' | sed 's/^[<>] //' | cut -d= -f1 | sort -u | tr '\n' ' ')
+[ "$d" = "PINNED_KEY RELEASES " ] && ok "the test copy differs from the shipped get.sh only in PINNED_KEY and RELEASES" || fail "the test copy also differs in: $d"
 # already installed: it updates, never installs again
 mkdir -p "$tmp/installed"; echo '{}' >"$tmp/installed/install.json"
 root=$tmp/installed run "$tmp/get.sh" --yes && grep -q '^tonatiuh update /.*/9\.9\.9 --yes$' "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&

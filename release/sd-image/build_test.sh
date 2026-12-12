@@ -14,10 +14,12 @@ fake mountpoint 'exit 1'
 # a loop that is NOT the image's: its backing file is something else
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) echo /other/thing.img;; esac; exit 0'
 fake curl 'o=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; [ -n "$o" ] && echo "other image" | xz >"$o"; exit 0'
+# in-vm.sh boots the arm64 VM: faked, it says what it got and whether a loop still held the image
+printf '#!/bin/bash\necho "in-vm $*" >>"%s"\n' "$L" >"$F/in-vm"; chmod +x "$F/in-vm"
 pkg=$tmp/tonatiuh-9.9.9.tar.gz; mkdir -p "$tmp/p/9.9.9"; echo version=9.9.9 >"$tmp/p/9.9.9/version.txt"; tar -C "$tmp/p" -czf "$pkg" 9.9.9
 base=$H/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz; echo "official image" | xz >"$base"
 mkdir -p "$tmp/out"
-run() { env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1; }
+run() { env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" TONATIUH_IN_VM="$F/in-vm" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1; }
 
 # 1. the base image only from downloads.raspberrypi.com
 echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://mirror.invalid/raspios.img.xz" >"$tmp/pins"
@@ -36,8 +38,10 @@ fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOME
 fake dumpe2fs 'printf "Block count: 1000\nBlock size: 4096\n"'; fake resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
 fake sfdisk 'case "$*" in *-d*) echo "/dev/loop7p2 : start=     1064960, size= 5013504, type=83";; esac; exit 0'
 fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
-: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1 || fail "build failed: $(tail -2 "$tmp/s")"
-! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
+: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" TONATIUH_IN_VM="$F/in-vm" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1 || fail "build failed: $(tail -2 "$tmp/s")"
+! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu on this laptop" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
+grep -q '^in-vm .*/imagen-sd\.[^/]*/imagen\.img$' "$L" && ok "the engine and the images go in through the arm64 VM (in-vm.sh), with the image file" || fail "in-vm.sh not called with the image: $(grep in-vm "$L")"
+awk '/^in-vm /{ exit !d } /^losetup -d /{ d=1 } /^losetup -fP/{ d=0 }' "$L" && grep -B3 '^in-vm ' "$L" | grep -q '^umount' && ok "with the image unmounted and its loop released first" || fail "in-vm.sh ran with the image mounted or attached: $(grep -E '^(losetup|umount|mount|in-vm)' "$L" | tr '\n' ';')"
 grep -q '^tar -xzf .*opt/tonatiuh-package' "$L" && ok "copies the package into /opt/tonatiuh-package" || fail "no package: $(grep '^tar' "$L")"
 grep -q '^ln -sf /etc/systemd/system/tonatiuh-first-run.service .*multi-user.target.wants/' "$L" && ok "and enables the unit with a link (no systemctl)" || fail "no link for the unit"
 grep -q '^umount ' "$L" && grep -q '^losetup -d /dev/loop7' "$L" && ok "unmounts and releases its loop at the end" || fail "did not unmount or did not release its loop"
@@ -50,12 +54,12 @@ echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-t
 echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
 : >"$L"; run; grep -q '^curl .*--proto =https .*--proto-redir =https' "$L" && ok "curl only over https, also on redirects" || fail "curl: $(grep '^curl' "$L")"
 # 6. without the test flag, TONATIUH_IMAGES does not count: the real pinned sums are used
-: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1
+: >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" TONATIUH_IN_VM="$F/in-vm" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1
 url=$(awk '$2 == "raspios-trixie-arm64" { print $3 }' "$R/release/matrix/images.sha256")
 grep -qF "$url" "$L" && ok "without TONATIUH_TEST=1, the test variables do not count" || fail "used TONATIUH_IMAGES without the flag: $(grep '^curl' "$L")"
 # the old names (TONATIUH_PRUEBA, TONATIUH_IMAGENES) still work
 echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://mirror.invalid/raspios.img.xz" >"$tmp/pins"
-env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1
+env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" TONATIUH_IN_VM="$F/in-vm" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1
 grep -q 'mirror.invalid' "$tmp/s" && ok "TONATIUH_PRUEBA and TONATIUH_IMAGENES still work" || fail "old names: $(tail -1 "$tmp/s")"
 # 7. a device that is not /dev/loopN, even if it claims to be the image's: not touched or released
 echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
@@ -77,5 +81,12 @@ size=$(xz --robot -l "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" 2>/dev/n
 # 9. if sfdisk does not say where the partition starts, it stops: no image trimmed to 1 MiB
 fake sfdisk 'exit 0'; rm -f "$tmp/out"/*; : >"$L"
 run && fail "without the partition's start it should not go on" || { [ ! -e "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" ] && ok "without the partition's start: stops, no image" || fail "left an image"; }
+
+# the VM side (design 0.5 §1), proven for real by the build and by pi-imagen-sin-red; here: they parse, and the offline cell says what
+# it does not prove (the Pi's own boot chain: the real-card cell's)
+shellcheck -S warning "$R/release/sd-image/in-vm.sh" "$R/release/sd-image/offline-test.sh" && shellcheck -S warning -s sh "$R/release/sd-image/engine-in-image.sh" &&
+  ok "in-vm.sh, engine-in-image.sh and offline-test.sh pass shellcheck" || fail "shellcheck on the VM side"
+grep -q "What it does NOT prove: the Pi's own boot chain" "$R/release/sd-image/offline-test.sh" && ok "pi-imagen-sin-red states what it does not prove" || fail "offline-test.sh does not state its limit"
+grep -q 'restrict=on' "$R/release/sd-image/offline-test.sh" && ! grep -q 'guestfwd' "$R/release/sd-image/offline-test.sh" && ok "and boots with no way out (restrict=on, no proxy)" || fail "offline-test.sh gives the VM a way out"
 
 echo; [ "$failures" = 0 ] && echo "build: all green" || echo "build: $failures failed"; exit "$failures"

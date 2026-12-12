@@ -1,9 +1,10 @@
 #!/bin/bash
 # Builds the SD image for Raspberry Pi: tonatiuh-<version>-raspberrypi-arm64.img.xz (and its .sha256) in release/output/, from
 # the official Raspberry Pi OS Lite Trixie arm64 image (its SHA-256 pinned in release/matrix/images.sha256) and the version's normal
-# package. It only adds the package (with its container images) in /opt/tonatiuh-package and the first-run unit,
-# enabled with a link: no chroot or qemu, nothing runs inside the image. The first run installs the engine, from the
-# Raspberry Pi OS repos (that is why it needs internet that one time). Fills with zeros, shrinks and compresses. Nothing from the home goes in.
+# package. It adds the package in /opt/tonatiuh-package and the first-run unit, enabled with a link; then (design 0.5 §1) the engine,
+# from the Raspberry Pi OS repos, and the package's images loaded in it, natively in an arm64 VM of the matrix (in-vm.sh and
+# engine-in-image.sh: a chroot there, never on this laptop, and no qemu-user). So the first run needs no internet. Fills with zeros,
+# shrinks and compresses. Nothing from the home goes in.
 # Usage: build.sh <tonatiuh-<version>.tar.gz>   (with passwordless sudo: loop and mount). The base image is downloaded, if missing,
 # only from downloads.raspberrypi.com, to ~/.cache/tonatiuh-producto/vm.
 # Safety: the only device touched is THIS image's loop (checked first); it is always unmounted and released (trap).
@@ -38,7 +39,7 @@ clean_up() { # in reverse order of mounting; never leaves mounts or its own loop
 }
 trap clean_up EXIT
 xz -dc "$base" >"$img"
-truncate -s +512M "$img"   # room for the package; on first boot, Raspberry Pi OS grows the partition to the card («resize»)
+truncate -s +6G "$img"   # room for the package, the engine and its images (shrunk again below); on first boot, Raspberry Pi OS grows the partition to the card
 attach() { # saved as soon as it exists (a Ctrl-C no longer leaves it hanging); the trap only releases it if it is ours
   loop=$(sudo losetup -fP --show "$img")
   is_ours "$loop" || { echo "loop $loop is not the image's: nothing is touched" >&2; exit 1; }
@@ -58,12 +59,20 @@ sudo install -m 644 "$here/tonatiuh-notice.service" "$here/tonatiuh-notice.timer
 sudo ln -sf /etc/systemd/system/tonatiuh-first-run.service "$M/etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service"
 sudo chown -R root:root "$M/opt/tonatiuh-package"
 
+# the engine and the images, in an arm64 VM (the image file is its second disk: unmounted and with no loop here meanwhile)
+for m in "$M/boot/firmware" "$M"; do sudo umount "$m"; done
+sudo losetup -d "$loop"; loop=
+in_vm=$here/in-vm.sh; [ -z "$testing" ] || in_vm=${TONATIUH_IN_VM:-$in_vm}
+"$in_vm" "$img" || { echo "putting the engine and the images in the image failed" >&2; exit 1; }
+attach; fsck
+sudo mount "${loop}p2" "$M"; sudo mount "${loop}p1" "$M/boot/firmware"
+
 # zeros in the free space (compresses better), unmount, shrink the file system and the partition, trim the image
 sudo dd if=/dev/zero of="$M/cero" bs=4M status=none 2>/dev/null || true; sudo rm -f "$M/cero"; sync
 for m in "$M/boot/firmware" "$M"; do sudo umount "$m"; done
 fsck
-# not to the minimum: the first run installs the engine and loads the images; although Raspberry Pi OS grows the partition, 2 GiB free
-# in case it does not do it first (as zeros, they weigh almost nothing compressed)
+# not to the minimum: the first run loads the images again and starts the services; although Raspberry Pi OS grows the partition,
+# 2 GiB free in case it does not do it first (as zeros, they weigh almost nothing compressed)
 bsize=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Block size: *//p')
 minimum=$(sudo resize2fs -P "${loop}p2" 2>/dev/null | awk -F': *' '/minimum size/ { print $2 }')
 [ -n "$bsize" ] && [ -n "$minimum" ] || { echo "could not read the file system's size" >&2; exit 1; }

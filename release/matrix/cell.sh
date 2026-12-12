@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 name=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
 # the seal's own cells (audit 0.4, R9): «update:<cell>» updates from 0.3.1 and «update04:<cell>» from 0.4.0 (FROM, below), «camera:<cell>»
 # proves video end to end
-mode=; cell=$name; case $name in update:* | update04:* | camera:*) mode=${name%%:*} cell=${name#*:} ;; esac
+mode=; cell=$name; case $name in update:* | update04:* | camera:* | get:*) mode=${name%%:*} cell=${name#*:} ;; esac
 # FROM=<older package> (the update cell, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
 from=${FROM:-}
 if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, kept by the maintainer outside the repo, checked against its pin
@@ -62,6 +62,7 @@ chpasswd: {expire: false, users: [{name: root, password: "$(head -c 24 /dev/uran
 write_files:
   - {path: /opt/simulados/modem.py, encoding: b64, content: $(b64 "$here/../tests/modem.py")}
   - {path: /opt/simulados/tplink.py, encoding: b64, content: $(b64 "$here/../tests/tplink.py")}
+  - {path: /opt/simulados/release-server.py, encoding: b64, content: $(b64 "$here/release-server.py")}
   - {path: /usr/local/sbin/simulated-lan.sh, permissions: '0755', encoding: b64, content: $(b64 "$here/simulated-lan.sh")}
 bootcmd:
   - [sh, -c, "[ -x /usr/local/sbin/simulated-lan.sh ] && /usr/local/sbin/simulated-lan.sh || true"]
@@ -124,6 +125,16 @@ elif [ -n "$from" ]; then
 source "$here/from-03.sh"
 else
 install() { "${S[@]}" "cd /root && env $proxy_env sh $v/install.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
+if [ "$mode" = get ]; then   # design 0.5 §2: with get.sh, from a fake Release on the simulated LAN signed with a one-time key
+  ssh-keygen -q -t ed25519 -N '' -C cell -f "$T/release-key"
+  rd=$T/release/download/v$v; mkdir -p "$rd" "$T/release/latest"; ln -s "../download/v$v" "$T/release/latest/download"
+  cp "$package" "$rd/"; (cd "$rd" && sha256sum "${package##*/}" >SHA256SUMS)
+  for f in "$rd/${package##*/}" "$rd/SHA256SUMS"; do ssh-keygen -q -Y sign -f "$T/release-key" -n tonatiuh-release "$f"; done
+  "$here/../tools/get-for.sh" "$here/../get.sh" "$T/release-key.pub" http://10.66.0.30 >"$T/get.sh" || fail "could not make get.sh for the fake Release"
+  tar -C "$T" -cf - release get.sh | "${S[@]}" 'tar -C /opt/simulados -xf - && mv /opt/simulados/get.sh /root/get.sh && sh /usr/local/sbin/simulated-lan.sh' ||
+    fail "could not put the fake Release on the simulated LAN"
+  install() { "${S[@]}" "cd /root && env $proxy_env no_proxy=10.66.0.30 NO_PROXY=10.66.0.30 sh get.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
+fi
 install; e=$? kernel=
 # Arch: if its -Syu brought a new kernel, the installer stops with 3 and asks to reboot and repeat the same command; that is what a user does
 if [ $e = 3 ] && grep -qE 'Arch actualizó el kernel|Arch updated the kernel' "$T/instalar.log"; then

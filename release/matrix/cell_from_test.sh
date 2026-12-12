@@ -31,4 +31,14 @@ out=$(TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz TONATIUH_FROM=$tmp/fake-0.3.1.tar.
 [ $e = 2 ] && grep -q 'from-0.4.0.sha256' <<<"$out" && echo "  ✓ an update04 cell with a 0.4.0 package that does not match its pin stops before the VM" || { echo "  ✗ wrong 0.4.0 package: exit $e: $out"; failures=1; }
 [ -f "$here/from-04.sh" ] && bash -n "$here/from-04.sh" && echo "  ✓ from-04.sh parses" || { echo "  ✗ from-04.sh missing or does not parse"; failures=1; }
 grep -q 'source "$here/from-04.sh"' "$here/cell.sh" && echo "  ✓ cell.sh runs the 0.4 update steps for update04" || { echo "  ✗ cell.sh does not source from-04.sh"; failures=1; }
+# 0.5 (design §2): «get:<cell>» installs with get.sh, every install cell has one; the fake Release is served on the simulated LAN and
+# signed with the cell's one-time key; the get.sh it runs is generated from the shipped one (tools/get-for.sh), never a copy kept by hand
+missing=$(grep -v '^#' "$here/cells.txt" | awk 'NF >= 2 { print $1 }' | while read -r c; do grep -qx "get:$c" "$here/cells.txt" || echo "$c"; done)
+[ -z "$missing" ] && echo "  ✓ cells.txt has a get: cell for every install cell" || { echo "  ✗ no get: cell for: $(tr '\n' ' ' <<<"$missing")"; failures=1; }
+out=$(HOME=$tmp "$here/cell.sh" get:nowhere-amd64 "$tmp/p.tar.gz" 2>&1); e=$?
+[ $e = 2 ] && grep -q 'unknown cell: nowhere-amd64' <<<"$out" && echo "  ✓ get:<cell> names its distro cell" || { echo "  ✗ get:nowhere-amd64: $e: $out"; failures=1; }
+grep -q 'get-for.sh" "$here/../get.sh"' "$here/cell.sh" &&
+  echo "  ✓ the get: cell generates its get.sh from the shipped one" || { echo "  ✗ cell.sh does not generate get.sh with tools/get-for.sh"; failures=1; }
+python3 -I -m py_compile "$here/release-server.py" 2>/dev/null && grep -q 'device release 10.66.0.30' "$here/simulated-lan.sh" &&
+  echo "  ✓ the fake Release: release-server.py on the simulated LAN (10.66.0.30)" || { echo "  ✗ no release-server.py or no release device in simulated-lan.sh"; failures=1; }
 exit "$failures"

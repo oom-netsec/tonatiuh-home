@@ -6,7 +6,8 @@
 #   1. downloads SHA256SUMS and SHA256SUMS.sig from ONE release (the latest, or --version X.Y.Z), and checks that signature with the
 #      release public key written below (PINNED_KEY, the same one as in install.sh and in the manual);
 #   2. downloads that release's tonatiuh-<version>.tar.gz and .sig, checks the package's SHA-256 against SHA256SUMS and its signature;
-#   3. unpacks it in a temporary folder and runs its install.sh --require-signature, or «tonatiuh update» if Tonatiuh is installed.
+#   3. unpacks it in a temporary folder and runs its install.sh --require-signature with that same key, or «tonatiuh update» if
+#      Tonatiuh is installed.
 # It needs root for step 3 only. As root it just runs; otherwise it says the sudo command and asks first (with --yes, it does not ask).
 # Nothing is sent anywhere: it only downloads from the Releases URL below, with curl or wget, and deletes what it downloaded on exit.
 # Usage: sh get.sh [--version X.Y.Z] [--yes] [more install.sh options]
@@ -74,7 +75,9 @@ tar -xzf "$T/$p" -C "$T"
 if [ -e "${TONATIUH_ROOT:-/opt/tonatiuh}/install.json" ] && command -v tonatiuh >/dev/null 2>&1; then
   set -- tonatiuh update "$T/$v" ${yes:+"$yes"}
 else
-  set -- sh "$T/$v/install.sh" --require-signature ${yes:+"$yes"} "$@"
+  # install.sh checks the signature again, with the same key this script checked it with
+  printf '%s tonatiuh-release\n' "$PINNED_KEY" >"$T/tonatiuh-release.pub"
+  set -- sh "$T/$v/install.sh" --require-signature --key "$T/tonatiuh-release.pub" ${yes:+"$yes"} "$@"
 fi
 if [ "$(id -u)" != 0 ]; then
   t "Hace falta root para esto; se va a correr: sudo $*" "This needs root; it will run: sudo $*"

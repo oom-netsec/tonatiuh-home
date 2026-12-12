@@ -17,7 +17,7 @@ sign() { rm -f "$2.sig"; ssh-keygen -q -Y sign -f "$1" -n tonatiuh-release "$2";
 # a fake package 9.9.9: its install.sh and CLI only say what they were called with
 pkg() { # <dir> <version>
   mkdir -p "$1/$2"; printf 'version=%s\n' "$2" >"$1/$2/version.txt"
-  printf '#!/bin/sh\necho "install.sh $*" >>"%s/ran"\n' "$tmp" >"$1/$2/install.sh"
+  printf '#!/bin/sh\necho "install.sh $*" >>"%s/ran"\n[ "$2" != --key ] || cat "$3" >"%s/key-given"\n' "$tmp" "$tmp" >"$1/$2/install.sh"
   (cd "$1" && tar -czf "tonatiuh-$2.tar.gz" "$2" && rm -rf "$2" && sha256sum "tonatiuh-$2.tar.gz" >SHA256SUMS)
   sign "$tmp/key" "$1/tonatiuh-$2.tar.gz"; sign "$tmp/key" "$1/SHA256SUMS"
 }
@@ -35,8 +35,9 @@ run() { # <get.sh> [args…]: in a clean environment, with no installation (TONA
 }
 says() { grep -qi -- "$1" "$tmp/out"; }
 
-run "$tmp/get.sh" --yes && [ "$(cat "$tmp/ran" 2>/dev/null)" = "install.sh --require-signature --yes" ] &&
-  ok "the latest Release, signed and summed: install.sh runs (--require-signature)" || fail "a good Release: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+run "$tmp/get.sh" --yes && grep -qx 'install.sh --require-signature --key /[^ ]*/tonatiuh-release.pub --yes' "$tmp/ran" &&
+  ok "the latest Release, signed and summed: install.sh runs (--require-signature, with the key get.sh checked with)" || fail "a good Release: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+[ "$(cut -d' ' -f1,2 "$tmp/key-given" 2>/dev/null)" = "$(cut -d' ' -f1,2 "$tmp/key.pub")" ] && ok "install.sh is given the key get.sh checked with" || fail "install.sh got another key: $(cat "$tmp/key-given" 2>/dev/null)"
 run "$tmp/get.sh" --version 9.9.9 --yes && [ -s "$tmp/ran" ] && ok "--version 9.9.9: installs that one" || fail "--version 9.9.9: $(tail -3 "$tmp/out")"
 nothing() { [ ! -e "$tmp/ran" ]; }
 run "$tmp/get.sh" --version 1.2.3 --yes; e=$?
@@ -81,7 +82,7 @@ printf '#!/bin/sh\n[ "$1" = -u ] && echo 1000 || exec /usr/bin/id "$@"\n' >"$tmp
 printf '#!/bin/sh\necho "sudo $*" >>"%s/ran"\n' "$tmp" >"$tmp/bin/sudo"; chmod +x "$tmp/bin/sudo"
 SH="setsid -w sh" run "$tmp/get.sh" </dev/null; e=$?   # setsid: no controlling terminal
 [ $e != 0 ] && nothing && says --yes && ok "not root, no terminal and no --yes: stops and says how (sudo)" || fail "not root without --yes: exit $e: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
-run "$tmp/get.sh" --yes && grep -q '^sudo sh /.*/9\.9\.9/install\.sh --require-signature --yes$' "$tmp/ran" && says 'sudo' &&
+run "$tmp/get.sh" --yes && grep -q '^sudo sh /.*/9\.9\.9/install\.sh --require-signature --key /[^ ]*/tonatiuh-release\.pub --yes$' "$tmp/ran" && says 'sudo' &&
   ok "not root with --yes: install.sh through sudo, said first" || fail "not root with --yes: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 
 # the shipped file: unbuilt it refuses; POSIX sh; the same key as install.sh and release/signing
@@ -91,7 +92,7 @@ head -1 "$get" | grep -qx '#!/bin/sh' && shellcheck -s sh "$get" && ok "POSIX sh
 for s in dash "busybox sh"; do
   command -v "${s%% *}" >/dev/null || { echo "  - $s not here"; continue; }
   SH=$s run "$tmp/get.sh" --yes; :   # (id says 1000 now: through the fake sudo)
-  grep -q 'install.sh --require-signature --yes' "$tmp/ran" 2>/dev/null && ok "runs under $s" || fail "under $s: $(tail -3 "$tmp/out")"
+  grep -q 'install.sh --require-signature --key' "$tmp/ran" 2>/dev/null && ok "runs under $s" || fail "under $s: $(tail -3 "$tmp/out")"
 done
 k=$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$get")
 [ -n "$k" ] && [ "$k" = "$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$R/release/install.sh")" ] && [ "$k" = "$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")" ] &&

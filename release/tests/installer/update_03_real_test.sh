@@ -8,7 +8,7 @@ source "$(dirname "$0")/common.sh"
 echo "update from 0.3, real core -upgrade"
 [ -d "$REPO/backend" ] && [ -n "$GO" ] && [ -n "$PY" ] || { echo "  - skipped: needs backend/, go and python3"; exit 0; }
 (source "$REPO/release/env.sh" && cd "$REPO/backend" && CGO_ENABLED=0 "$GO" build -o "$tmp/core" ./cmd/core) || { fail "the core does not build"; finish "update from 0.3, real"; exit; }
-O=3b035d8   # 0.3.1
+O=635e95c   # 0.3.1
 P03=$tmp/p03 MIG=$tmp/mig03
 for d in operacion series; do
   mkdir -p "$MIG/$d"

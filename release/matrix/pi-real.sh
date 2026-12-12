@@ -182,7 +182,7 @@ ok "«En tu red»" "$n devices seen (count only)"
 
 if [ -n "$read_only" ]; then
   # ONVIF cameras: only the WS-Discovery Probe (it writes to none)
-  # required; REQUIRE_ONVIF=0 only if the wsd fix is missing (Backend 2774c2f: before it, wsd.json came out 0600 and the collector could not read it): then it is noted, not a failure
+  # required; REQUIRE_ONVIF=0 only if the wsd fix is missing (Backend b91f9fd: before it, wsd.json came out 0600 and the collector could not read it): then it is noted, not a failure
   until_s=$((SECONDS + 180)); nc=0
   until [ "$nc" -ge 1 ]; do
     nc=$(api /cameras/discover -X POST | jq '.data | length' 2>/dev/null || echo 0)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # tonatiuh update from 0.3.x (design §A.4): a full copy first, then the CLI's own renames, then «core -upgrade /host» (Backend:
 # the data, settings, secrets, store and configuration), then start and check; on any failure, back to 0.3 with its data. The
-# 0.3 side is the real 0.3.1 CLI (3b035d8), installed and then asked to update, as a user would.
+# 0.3 side is the real 0.3.1 CLI (635e95c), installed and then asked to update, as a user would.
 GIT=$(command -v git)   # before the harness narrows PATH to its fakes
 source "$(dirname "$0")/common.sh"
 echo "update from 0.3"
@@ -9,8 +9,8 @@ P03=$tmp/p03
 # the 0.3.1 package: its CLI, compose and site templates from git, images named as 0.3 named them
 package_03() {
   rm -rf "$P03"; mkdir -p "$P03/config"
-  for f in tonatiuh instalar.sh compose/compose.yml compose/compose.tftp.yml; do "$GIT" -C "$REPO" show "3b035d8:release/$f" >"$P03/${f##*/}"; done
-  for s in nucleo recolector ejecutor descubridor; do "$GIT" -C "$REPO" show "3b035d8:release/sitio/$s.json" >"$P03/config/$s.json"; done
+  for f in tonatiuh instalar.sh compose/compose.yml compose/compose.tftp.yml; do "$GIT" -C "$REPO" show "635e95c:release/$f" >"$P03/${f##*/}"; done
+  for s in nucleo recolector ejecutor descubridor; do "$GIT" -C "$REPO" show "635e95c:release/sitio/$s.json" >"$P03/config/$s.json"; done
   printf 'version=0.3.1\ncommit=0\narquitecturas=amd64 arm64\n' >"$P03/version.txt"
   for a in amd64 arm64; do
     echo "image $a" | gzip >"$tmp/imagenes-$a.tar.gz"

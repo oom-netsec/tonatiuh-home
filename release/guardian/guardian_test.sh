@@ -484,7 +484,7 @@ red "a crash of the split-term helper is a finding" "helper-error" env PATH="$tm
 red "a crash of the blocklist forms' builder stops the guardian" "cannot build the blocklist's forms" env PATH="$tmp/pybin:$PATH" FAIL_ON=b64encode "$g" --blocklist "$tmp/blocklist.txt" --tree "$(txt pycrash-clean "clean")"
 d=$(tree pycrash-bin); printf 'ELF\0%s\0' "$term" >"$d/core"
 red "a crash of the repository URL helper is a finding" "helper-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=TONATIUH_REPO_URL TONATIUH_REPO_URL="$url" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
-# VR7: an identity.py crash is a finding (the guard e9cfcad added had no test)
+# VR7: an identity.py crash is a finding (the guard 8fc772b added had no test)
 r8="$tmp/repo-gitleaks-parent"; git init -q -b main "$r8"; git -C "$r8" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q --allow-empty -m Start
 base8=$(git -C "$r8" rev-parse HEAD); git -C "$r8" -c user.name=otra -c user.email=otra@ejemplo.invalid commit -q --allow-empty -m "Outside contribution"
 red "an identity.py crash is a finding, not a pass" "identity:0:identity-error" env PATH="$tmp/pybin:$PATH" FAIL_ON=identity.py bash -c "cd '$r8' && '$g' --range $base8..HEAD"

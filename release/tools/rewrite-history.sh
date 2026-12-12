@@ -14,7 +14,7 @@
 #     A blob is replaced wherever the same content appears. The terms come only from --blocklist, read where the callbacks run; they
 #     are never copied or printed.
 #     --main BRANCH: OUT keeps only main, at BRANCH's rewritten tip, and the release tags (v*): what gets pushed, nothing else.
-#     --check RANGE (repeatable, names as in OUT, e.g. 3b035d8..integracion-0.4 or main): after the rewrite, the guardian of RANGE's
+#     --check RANGE (repeatable, names as in OUT, e.g. 635e95c..integracion-0.4 or main): after the rewrite, the guardian of RANGE's
 #     tip, with --blocklist (gitleaks included), judges RANGE; any finding fails the run.
 set -euo pipefail
 usage() { echo "usage: $0 [--blocklist FILE] [--scrub FILE] SOURCE OUT [REVS...]" >&2; exit 2; }

@@ -110,8 +110,9 @@ def headers(f):
 def main(tree):
     for root, dirs, files in os.walk(tree):
         for d in list(dirs):
-            # a layer: one check.sh unpacked (<name>.tar.d), or one the engine in the image keeps unpacked (0.5: overlay2/<id>/diff)
-            if d.endswith(".tar.d") or (d == "diff" and os.path.dirname(root).endswith(os.path.join("var", "lib", "docker", "overlay2"))):
+            # a layer: one check.sh unpacked (<name>.tar.d), or one the image's engine keeps unpacked (0.5: overlay2/<id>/diff, only
+            # under the root's own var/lib/docker)
+            if d.endswith(".tar.d") or (d == "diff" and os.path.relpath(os.path.dirname(root), tree) == os.path.join("var", "lib", "docker", "overlay2")):
                 layer(os.path.join(root, d))
     for root, dirs, files in os.walk(tree):
         for n in files:

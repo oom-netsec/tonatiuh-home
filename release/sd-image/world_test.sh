@@ -34,14 +34,19 @@ ln -s ../usr/share/zoneinfo/America/Ciudad_Falsa "$tmp/w/etc/localtime"; ln -s A
 tar -C "$tmp/w" -cf "$t/x.d/lay.tar" usr etc; mkdir -p "$t/x.d/lay.tar.d"
 tar -C "$tmp/w" -cf "$t/r.tar" f   # no r.tar.d: it was not unpacked, it stays as it is
 # 0.5: the engine in the image keeps each layer unpacked, var/lib/docker/overlay2/<id>/diff: a layer too
-D=$t/raiz/var/lib/docker/overlay2/0123abcd/diff; mkdir -p "$D/usr/share/zoneinfo/America" "$t/raiz/var/lib/docker/overlay2/0123abcd/work/usr/share/zoneinfo"
-echo "TZif2 Ciudad_Falsa" >"$D/usr/share/zoneinfo/America/Ciudad_Falsa"; echo "TZif2 Ciudad_Falsa" >"$t/raiz/var/lib/docker/overlay2/0123abcd/work/usr/share/zoneinfo/x"
+# only the image root's var/lib/docker: decoys elsewhere (srv/xvar/…, or a var/lib/docker nested deeper) keep their zoneinfo
+for o in var/lib/docker srv/xvar/lib/docker raiz/var/lib/docker; do
+  mkdir -p "$t/$o/overlay2/0123abcd/diff/usr/share/zoneinfo/America" "$t/$o/overlay2/0123abcd/work/usr/share/zoneinfo"
+  echo "TZif2 Ciudad_Falsa" >"$t/$o/overlay2/0123abcd/diff/usr/share/zoneinfo/America/Ciudad_Falsa"; echo "TZif2 Ciudad_Falsa" >"$t/$o/overlay2/0123abcd/work/usr/share/zoneinfo/x"
+done
 python3 -I "$R/release/sd-image/world.py" "$t" >"$tmp/out" || fail "world.py failed: $(tail -2 "$tmp/out")"
 gone() { [ ! -e "$t/$1" ] && ok "$2" || fail "$2: still there"; }; kept() { [ -e "$t/$1" ] && ok "$2" || fail "$2: taken out"; }
 gone x.d/abc.tar.d/usr/share/zoneinfo "the zone catalog in a layer: out"
 kept usr/share/zoneinfo/Ciudad_Falsa "a zone catalog outside a layer: kept"
-gone raiz/var/lib/docker/overlay2/0123abcd/diff/usr/share/zoneinfo "the zone catalog in an unpacked layer of the engine (overlay2/<id>/diff): out"
-kept raiz/var/lib/docker/overlay2/0123abcd/work/usr/share/zoneinfo/x "under overlay2/<id>, only diff is a layer: kept"
+gone var/lib/docker/overlay2/0123abcd/diff/usr/share/zoneinfo "the zone catalog in an unpacked layer of the engine (overlay2/<id>/diff): out"
+kept var/lib/docker/overlay2/0123abcd/work/usr/share/zoneinfo/x "under overlay2/<id>, only diff is a layer: kept"
+kept srv/xvar/lib/docker/overlay2/0123abcd/diff/usr/share/zoneinfo "a decoy diff outside the root's var/lib/docker (srv/xvar/…): kept"
+kept raiz/var/lib/docker/overlay2/0123abcd/diff/usr/share/zoneinfo "a var/lib/docker nested deeper than the root: kept"
 gone x.d/abc.tar.d/usr/share/doc/tzdata/changelog.gz "tzdata's changelog: out"
 gone x.d/abc.tar.d/usr/share/doc/tzdata/changelog.gz.d "and its unpacked copy: out"
 kept x.d/abc.tar.d/usr/share/doc/otro/changelog.gz "another package's changelog: kept"

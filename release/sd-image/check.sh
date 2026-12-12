@@ -43,6 +43,7 @@ diff -r "$T/sellado/$v" "$M/opt/tonatiuh-package/$v" >/dev/null 2>&1 && ok "the 
 [ ! -e "$M/opt/tonatiuh" ] && ok "Tonatiuh not installed (the first run installs it)" || fail "it already carries /opt/tonatiuh"
 # 0.5: the engine in the image holds exactly the sealed package's images and nothing of an engine that ran (engine_check.py)
 tar -xf "$T/sellado/$v/tonatiuh-images-$v.tar" -C "$T" images-arm64.tar.gz 2>/dev/null || fail "the sealed package has no images-arm64.tar.gz"
+# shellcheck disable=SC2024  # root reads the engine's files; the report is this user's own file
 sudo python3 -I "$here/engine_check.py" "$M" "$T/images-arm64.tar.gz" >"$T/engine" 2>&1 &&
   ok "the engine holds exactly the sealed package's images (by digest and tag), and nothing of an engine that ran" || fail "the engine: $(head -3 "$T/engine" | tr '\n' ' ')"
 

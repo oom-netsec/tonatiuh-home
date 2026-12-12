@@ -91,7 +91,7 @@ tree; seal; run "$tmp/blocklist"; ! grep -q 'carries something from the laptop' 
 tree engine-extra; seal; run "$tmp/blocklist" && fail "with an image the package does not have it should fail" ||
   { grep -q 'the engine: an image the package does not have' "$tmp/out" && ok "an image in the engine the package does not have: red" || fail "engine-extra red for another reason: $(grep ✗ "$tmp/out")"; }
 # the repository URL build.sh links into binaries: required, and only that exact string is taken out before the guardian reads them
-tree repo-url; seal; REPO_URL= run "$tmp/blocklist" && fail "without TONATIUH_REPO_URL it should fail" ||
+tree repo-url; seal; REPO_URL='' run "$tmp/blocklist" && fail "without TONATIUH_REPO_URL it should fail" ||
   { grep -q 'TONATIUH_REPO_URL' "$tmp/out" && ok "without TONATIUH_REPO_URL (a release is built with it): red" || fail "no repo URL: $(grep ✗ "$tmp/out")"; }
 run "$tmp/blocklist" && ok "a binary with the repository URL in it (its owner on the blocklist): green" || fail "repo URL in a binary: $(grep ✗ "$tmp/out")"
 tree repo-handle; seal; run "$tmp/blocklist" && fail "the handle outside the URL passed" ||

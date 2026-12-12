@@ -32,23 +32,22 @@ clean_up() {
   if [ -z "$keep" ]; then rm -rf "$T"; else rm -f "$T"/*.img "$T"/*.raw; fi
 }
 trap clean_up EXIT
-attach() { # <file>: a loop for it, checked to be its own
-  local l; l=$(sudo losetup -fP --show "$1"); loops+=("$l")
-  [ "$(sudo losetup -nO BACK-FILE "$l" | sed 's/ (deleted)$//')" = "$(readlink -f "$1")" ] || { echo "loop $l is not $1's" >&2; exit 1; }
-  echo "$l"
+attach() { # <file>: a loop for it, checked to be its own, in $loop (in this shell: a $(…) would lose it from $loops, never released)
+  loop=$(sudo losetup -fP --show "$1"); loops+=("$loop")
+  [ "$(sudo losetup -nO BACK-FILE "$loop" | sed 's/ (deleted)$//')" = "$(readlink -f "$1")" ] || { echo "loop $loop is not $1's" >&2; exit 1; }
 }
 mnt() { mkdir -p "$2"; sudo mount "${@:3}" "$1" "$2"; mnts+=("$2"); }
 
 # the throwaway copy, and the Debian kernel with its modules
 xz -dc "$xzimg" >"$T/pi.img"; truncate -s +2G "$T/pi.img"
 qemu-img convert -O raw "$deb" "$T/deb.raw"
-d=$(attach "$T/deb.raw"); mnt "${d}p1" "$T/deb" -o ro
+attach "$T/deb.raw"; d=$loop; mnt "${d}p1" "$T/deb" -o ro
 k=$(cd "$T/deb/boot" && ls vmlinuz-* | sort -V | tail -1); kv=${k#vmlinuz-}
 # shellcheck disable=SC2024  # root reads them (Debian keeps them 0600); the copies are this user's
 sudo cat "$T/deb/boot/$k" >"$T/vmlinuz"
 # shellcheck disable=SC2024
 sudo cat "$T/deb/boot/initrd.img-$kv" >"$T/initrd"
-p=$(attach "$T/pi.img"); sudo parted -s "$p" resizepart 2 100%; sudo e2fsck -fy "${p}p2" >/dev/null || [ $? -le 1 ]; sudo resize2fs "${p}p2" >/dev/null
+attach "$T/pi.img"; p=$loop; sudo parted -s "$p" resizepart 2 100%; sudo e2fsck -fy "${p}p2" >/dev/null || [ $? -le 1 ]; sudo resize2fs "${p}p2" >/dev/null
 mnt "${p}p2" "$T/pi"; mnt "${p}p1" "$T/pi/boot/firmware"
 sudo cp -a "$T/deb/lib/modules/$kv" "$T/pi/lib/modules/"
 # a way in for this test only: a one-time key for root and sshd on (as Raspberry Pi Imager's «enable SSH» does)

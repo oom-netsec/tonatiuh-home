@@ -111,3 +111,14 @@ binary docs/img/tutorials/**.png
 # where the screenshots lived until 0.3 (still in the history, which --rango checks)
 binary docs/capturas/*.png
 binary docs/capturas/en/*.png
+# the docs site as release/docs-site/publish.sh hands it to the guardian (v* is the version folder): docs/'s images, folder by
+# folder as above, and the app's three self-hosted fonts (THIRD-PARTY-NOTICES.md)
+binary docs-site/v*/screenshots/*.png
+binary docs-site/v*/img/*.png
+binary docs-site/v*/img/tutorials/en/*.png
+binary docs-site/v*/img/tutorials/es/*.png
+binary docs-site/v*/es/img/*.png
+binary docs-site/v*/es/capturas/*.png
+binary docs-site/v*/fonts/inter.woff2
+binary docs-site/v*/fonts/jetbrains-mono.woff2
+binary docs-site/v*/fonts/oxanium.woff2

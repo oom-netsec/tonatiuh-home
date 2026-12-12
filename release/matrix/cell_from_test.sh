@@ -20,4 +20,15 @@ out=$(TONATIUH_FROM=$tmp/fake-0.3.1.tar.gz HOME=$tmp "$here/cell.sh" update:debi
 out=$(HOME=$tmp "$here/cell.sh" camera:nowhere-amd64 "$tmp/p.tar.gz" 2>&1); e=$?
 [ $e = 2 ] && grep -q 'unknown cell: nowhere-amd64' <<<"$out" && echo "  ✓ a prefixed cell names its distro cell (camera:nowhere-amd64 → unknown cell nowhere-amd64)" || { echo "  ✗ prefixed unknown cell: $e: $out"; failures=1; }
 grep -q 'source "$here/camera.sh"' "$here/cell.sh" && echo "  ✓ the camera cell runs camera.sh" || { echo "  ✗ cell.sh does not run camera.sh"; failures=1; }
+# 0.5 (design §4): «update04:<cell>» updates from the sealed 0.4.0 package with data (from-04.sh), next to the 0.3.1 one; the package
+# comes from TONATIUH_FROM_04 and is checked against from-0.4.0.sha256 before any VM
+grep -qx 'update04:debian13-amd64' "$here/cells.txt" && grep -qx 'update04:fedora45-amd64' "$here/cells.txt" &&
+  echo "  ✓ cells.txt has the 0.4.0 update cells on debian13 and fedora45" || { echo "  ✗ cells.txt lacks update04:debian13-amd64 / update04:fedora45-amd64"; failures=1; }
+[ "$(cut -d' ' -f1 "$here/from-0.4.0.sha256" 2>/dev/null)" = ba600901421e029733f613dc47a1684cbd33e86d883519085903ae4bcb847bd1 ] &&
+  echo "  ✓ from-0.4.0.sha256 pins the published 0.4.0 package" || { echo "  ✗ from-0.4.0.sha256 does not pin the published 0.4.0 package"; failures=1; }
+printf 'not the package\n' >"$tmp/fake-0.4.0.tar.gz"
+out=$(TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz TONATIUH_FROM=$tmp/fake-0.3.1.tar.gz HOME=$tmp "$here/cell.sh" update04:debian13-amd64 "$tmp/p.tar.gz" 2>&1); e=$?
+[ $e = 2 ] && grep -q 'from-0.4.0.sha256' <<<"$out" && echo "  ✓ an update04 cell with a 0.4.0 package that does not match its pin stops before the VM" || { echo "  ✗ wrong 0.4.0 package: exit $e: $out"; failures=1; }
+[ -f "$here/from-04.sh" ] && bash -n "$here/from-04.sh" && echo "  ✓ from-04.sh parses" || { echo "  ✗ from-04.sh missing or does not parse"; failures=1; }
+grep -q 'source "$here/from-04.sh"' "$here/cell.sh" && echo "  ✓ cell.sh runs the 0.4 update steps for update04" || { echo "  ✗ cell.sh does not source from-04.sh"; failures=1; }
 exit "$failures"

@@ -7,14 +7,20 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 name=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
-# the seal's own cells (audit 0.4, R9): «update:<cell>» updates from 0.3.1 (FROM, below), «camera:<cell>» proves video end to end
-mode=; cell=$name; case $name in update:* | camera:*) mode=${name%%:*} cell=${name#*:} ;; esac
+# the seal's own cells (audit 0.4, R9): «update:<cell>» updates from 0.3.1 and «update04:<cell>» from 0.4.0 (FROM, below), «camera:<cell>»
+# proves video end to end
+mode=; cell=$name; case $name in update:* | update04:* | camera:*) mode=${name%%:*} cell=${name#*:} ;; esac
 # FROM=<older package> (the update cell, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
 from=${FROM:-}
 if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, kept by the maintainer outside the repo, checked against its pin
   from=${TONATIUH_FROM:-$here/../output/publicar-0.3.1/tonatiuh-0.3.1.tar.gz}
   [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.3.1.sha256")" ] ||
     { echo "update cell: $from is missing or does not match the pinned sum in from-0.3.1.sha256 (set TONATIUH_FROM)" >&2; exit 2; }
+fi
+if [ "$mode" = update04 ] && [ -z "$from" ]; then   # the published 0.4.0 package (design 0.5 §4), the same way
+  from=${TONATIUH_FROM_04:-$here/../output/publish-0.4.0/tonatiuh-0.4.0.tar.gz}
+  [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.4.0.sha256")" ] ||
+    { echo "update04 cell: $from is missing or does not match the pinned sum in from-0.4.0.sha256 (set TONATIUH_FROM_04)" >&2; exit 2; }
 fi
 [ -z "$from" ] || [ -r "$from" ] || { echo "FROM: cannot read $from" >&2; exit 2; }; [ -z "$from" ] || from=$(readlink -f "$from")
 vm=$HOME/.cache/tonatiuh-producto/vm
@@ -110,7 +116,10 @@ scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFil
 "${S[@]}" "cd /root && tar xzf ${package##*/}" || fail "the package was not unpacked"
 pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')   # the FORWARD policy before the engine
 [ -n "$pol0" ] || fail "could not read the FORWARD policy before installing (SSH failed)"
-if [ -n "$from" ]; then
+if [ "$mode" = update04 ]; then
+# shellcheck source=from-04.sh
+source "$here/from-04.sh"
+elif [ -n "$from" ]; then
 # shellcheck source=from-03.sh
 source "$here/from-03.sh"
 else

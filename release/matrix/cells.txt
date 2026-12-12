@@ -28,5 +28,8 @@ alpine3.25-arm64 https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpi
 # video end to end (an RTSP camera through the edge, WebRTC). Their distro cell's image is the one above.
 update:debian13-amd64
 update:fedora45-amd64
+# 0.5 (design §4): «update04:» updates from the published 0.4.0 package with data, the same way (from-04.sh)
+update04:debian13-amd64
+update04:fedora45-amd64
 camera:debian13-amd64
 camera:fedora45-amd64

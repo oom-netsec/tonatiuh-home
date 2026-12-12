@@ -2,7 +2,6 @@
 // phone width, accessible, and nothing from a third party (no scripts, fonts or addresses from outside).
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-// @ts-expect-error a plain .mjs tool without types
 import { assets, page, TOKENS } from '../../tools/docs-theme.mjs';
 
 type Asset = { path: string; bytes: Uint8Array };
@@ -11,8 +10,8 @@ const text = (p: string) => new TextDecoder().decode(files.find((f) => f.path ==
 const css = text('theme.css');
 const html = page({
   lang: 'es', title: 'Guía <de> usuario', body: '<h1 id="guia">Guía</h1><p>Texto</p><pre><code>sh get.sh</code></pre><table><tr><td>a</td></tr></table>', root: '../', version: '0.5.0',
-  nav: [{ href: 'index.html', text: 'Inicio' }, { href: 'usuario.html', text: 'Usuario & más', current: true }],
-  alternate: { href: '../user.html', lang: 'en', text: 'English' },
+  nav: [{ href: 'index.html', title: 'Inicio', current: false }, { href: 'usuario.html', title: 'Usuario & más', current: true }],
+  alternate: { lang: 'en', href: '../user.html' },
 });
 
 /** WCAG relative luminance and contrast of two #rrggbb colors. */
@@ -34,7 +33,7 @@ describe('docs site theme', () => {
   it('text and links reach WCAG AA (4.5:1) on every background, in both schemes', () => {
     for (const s of ['light', 'dark'] as const) {
       const t = TOKENS[s];
-      for (const bg of [t.bg, t['bg-1'], t['bg-2']]) for (const fg of [t.t1, t.t2, t.t3, t.link]) expect(contrast(fg, bg), `${s} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      for (const bg of [t.bg, t['bg-1'], t['bg-2']]) for (const fg of [t.t1, t.t2, t.t3, t.link]) expect(contrast(fg!, bg!), `${s} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
   });
   it('the page is accessible and fits a phone', () => {
@@ -49,6 +48,9 @@ describe('docs site theme', () => {
     expect(html).toContain('<a href="../user.html" hreflang="en" lang="en">English</a>');
     expect(html).toContain('<link rel="stylesheet" href="../theme.css">');
     expect(html).toContain('0.5.0');
+    // No other language: no switch at all, not a dead link.
+    const alone = page({ lang: 'en', title: 'T', body: '', root: '', version: '0.5.0', nav: [], alternate: null });
+    expect(alone).not.toMatch(/hreflang/);
     expect(html).toContain('<pre tabindex="0"><code>'); // what scrolls sideways can be reached by keyboard (axe scrollable-region-focusable)
     expect(html).toContain('<table tabindex="0">');
     expect(css).toMatch(/overflow-wrap: anywhere/); // long commands and addresses don't push the page sideways

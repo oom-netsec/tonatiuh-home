@@ -1,7 +1,7 @@
 // 0.5: «Help» opens the docs site's page for the screen, pinned to the running version, in the UI's language.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { HELP, helpDoc, helpUrl, sitePage } from '../../src/lib/help';
+import { HELP, guideLink, helpDoc, helpUrl, sitePage } from '../../src/lib/help';
 
 /** GitHub's heading ids (the site generator keeps them, so the catalog's anchors still work). */
 const slug = (h: string) => h.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
@@ -13,12 +13,12 @@ describe('help', () => {
       for (const [t, dir] of [[en, 'docs/'], [es, 'docs/es/']] as const) {
         const [doc, anchor] = t.split('#');
         expect(existsSync(`../${dir}${doc}`), dir + t).toBe(true);
-        if (anchor) expect(anchorsOf(dir + doc!), dir + t).toContain(anchor);
+        if (anchor) expect(anchorsOf(dir + doc!), dir + t).toContain(decodeURIComponent(anchor));
       }
   });
   it('the screen picks its page: the longest matching prefix, home only for itself, the user guide otherwise', () => {
     expect(helpDoc('/cameras/x', 'en')).toBe('user.md#5-cameras');
-    expect(helpDoc('/cameras', 'es')).toBe('usuario.md#5-las-cámaras');
+    expect(helpDoc('/cameras', 'es')).toBe('usuario.md#5-las-c%C3%A1maras');
     expect(helpDoc('/devices/connectors/add', 'en')).toBe('devices/README.md');
     expect(helpDoc('/', 'en')).toBe('user.md#3-home-and-on-your-network');
     expect(helpDoc('/operations/incidents', 'en')).toBe('user.md');
@@ -29,11 +29,20 @@ describe('help', () => {
     expect(sitePage('usuario.md#5-las-cámaras', 'es')).toBe('es/usuario.html#5-las-cámaras');
     expect(sitePage('user.md', 'en')).toBe('user.html');
   });
-  it('the address is the base the core gives plus the page; no base or a bad one, no link', () => {
-    expect(helpUrl('https://example.invalid/tonatiuh/v0.5.0/', '/cameras', 'es')).toBe('https://example.invalid/tonatiuh/v0.5.0/es/usuario.html#5-las-c%C3%A1maras');
-    expect(helpUrl('https://example.invalid/tonatiuh/v0.5.0/', '/settings/users', 'en')).toBe('https://example.invalid/tonatiuh/v0.5.0/user.html#7-accounts-and-roles');
-    expect(helpUrl(undefined, '/', 'en')).toBeNull();
-    expect(helpUrl('not a url', '/', 'en')).toBeNull();
-    expect(helpUrl('javascript:alert(1)//', '/', 'en')).toBeNull();
+  const site = 'https://example.invalid/tonatiuh/v0.5.0/', docs = 'https://example.invalid/owner/tonatiuh/blob/v0.5.0/';
+  it('with the site base, the site page; without it, the doc in the repository (docsBase); with neither, no link', () => {
+    expect(helpUrl({ siteBase: site, docsBase: docs }, '/cameras', 'es')).toBe(`${site}es/usuario.html#5-las-c%C3%A1maras`);
+    expect(helpUrl({ siteBase: site }, '/settings/users', 'en')).toBe(`${site}user.html#7-accounts-and-roles`);
+    expect(helpUrl({ docsBase: docs }, '/cameras', 'es')).toBe(`${docs}docs/es/usuario.md#5-las-c%C3%A1maras`);
+    expect(helpUrl({ docsBase: docs }, '/devices', 'en')).toBe(`${docs}docs/devices/README.md`);
+    expect(helpUrl({}, '/', 'en')).toBeNull();
+    expect(helpUrl({ siteBase: 'not a url' }, '/', 'en')).toBeNull();
+    expect(helpUrl({ siteBase: 'javascript:alert(1)//', docsBase: docs }, '/', 'en')).toBe(`${docs}docs/user.md#3-home-and-on-your-network`);
+  });
+  it('catalog guides: the site page with the site base, the repository doc without it', () => {
+    expect(guideLink({ siteBase: site, docsBase: docs }, 'docs/devices/cameras.md#tapo', 'es')).toBe(`${site}es/devices/cameras.html#tapo`);
+    expect(guideLink({ siteBase: site }, 'docs/devices/README.md', 'en')).toBe(`${site}devices/index.html`);
+    expect(guideLink({ docsBase: docs }, 'docs/devices/cameras.md#tapo', 'es')).toBe(`${docs}docs/es/devices/cameras.md#tapo`);
+    expect(guideLink({}, 'docs/devices/cameras.md', 'en')).toBeNull();
   });
 });

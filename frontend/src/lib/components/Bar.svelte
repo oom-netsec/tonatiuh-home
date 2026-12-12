@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tr } from '#lib/language/language.svelte';
+  import { language, tr } from '#lib/language/language.svelte';
   import { page } from '$app/state';
   import { scene } from '#lib/state/scene.svelte';
   import { session } from '#lib/state/session.svelte';
@@ -8,11 +8,17 @@
   import { SECTIONS, sectionOf } from '#lib/sections';
   import { useSwitch } from '#lib/state/readings';
   import { traveler } from '#lib/motion/traveler';
+  import { api, request } from '#lib/api/client';
+  import { use } from '#lib/state/resource.svelte';
+  import { helpUrl, type DocsBases } from '#lib/help';
   import Icon from './Icon.svelte';
   const current = $derived(sectionOf(page.url.pathname)?.path);
   const theme = $derived(scene.theme ?? session.data?.preferences.theme ?? 'gold');
   const sw = useSwitch();
   let menu = $state(false);
+  // Help: the screen's page of the docs, pinned to the running version (a development build has no address: no link).
+  const rA = use('about', () => request(api.GET('/settings/about')));
+  const help = $derived(helpUrl((rA.data ?? {}) as DocsBases, page.url.pathname, language.current));
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape') menu = false; }} onclick={(e) => { if (menu && !(e.target as Element).closest('.account')) menu = false; }} />
@@ -39,6 +45,7 @@
           <button onclick={() => ui.attempt(() => session.prefer({ theme: theme === 'gold' ? 'ivory' : 'gold' }))}><Icon n="sun" t={18} /> {tr('common.topic', { theme: theme === 'gold' ? tr('common.ivory') : tr('common.gold') })}</button>
           <a href="/panels" onclick={() => (menu = false)}><Icon n="screen" t={18} /> {tr('common.myPanels')}</a>
           <a href="/settings" onclick={() => (menu = false)}><Icon n="settings" t={18} /> {tr('common.appearance')}</a>
+          {#if help}<a href={help} target="_blank" rel="noopener noreferrer" onclick={() => (menu = false)}><Icon n="book" t={18} /> {tr('common.help')} <span class="viewer-only">{tr('common.opensNewTab')}</span></a>{/if}
           <button onclick={() => ui.attempt(() => session.logout())}><Icon n="logout" t={18} /> {tr('common.signOut')}</button>
         </div>
       {/if}

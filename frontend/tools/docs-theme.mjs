@@ -62,14 +62,15 @@ export function assets() {
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const LANGUAGE_NAME = { en: 'English', es: 'Español' };
 const WORDS = { en: { skip: 'Skip to content', nav: 'Documentation', version: 'Version' }, es: { skip: 'Saltar al contenido', nav: 'Documentación', version: 'Versión' } };
 
 /** One page. `body` is the page's HTML (trusted: the generator's own Markdown output); `root` is the relative path to the site
- * root ('' or '../'…); `nav` [{ href, text, current? }]; `alternate` the same page in the other language { href, lang, text }. */
+ * root ('' or '../'…); `nav` [{ title, href, current }] (hrefs relative to the page); `alternate` the same page in the other language { lang, href } or null. */
 export function page({ lang, title, body, root, version, nav, alternate }) {
   const w = WORDS[lang] ?? WORDS.en;
-  const items = nav.map((n) => `<li><a href="${esc(n.href)}"${n.current ? ' aria-current="page"' : ''}>${esc(n.text)}</a></li>`).join('');
-  const other = alternate ? `<a href="${esc(alternate.href)}" hreflang="${esc(alternate.lang)}" lang="${esc(alternate.lang)}">${esc(alternate.text)}</a>` : '';
+  const items = nav.map((n) => `<li><a href="${esc(n.href)}"${n.current ? ' aria-current="page"' : ''}>${esc(n.title)}</a></li>`).join('');
+  const other = alternate ? `<a href="${esc(alternate.href)}" hreflang="${esc(alternate.lang)}" lang="${esc(alternate.lang)}">${LANGUAGE_NAME[alternate.lang] ?? esc(alternate.lang)}</a>` : '';
   return `<!doctype html>
 <html lang="${esc(lang)}">
 <head>

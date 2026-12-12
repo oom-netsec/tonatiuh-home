@@ -103,6 +103,8 @@ export default {
   topic: '{theme} theme',
   appearance: 'Appearance',
   signOut: 'Sign out',
+  help: 'Help',
+  opensNewTab: '(opens in a new tab)',
   showingLastReading: '{error}. Showing the last reading.',
   retry: 'Retry',
   request: 'Request {v1}',

@@ -10795,6 +10795,11 @@ components:
           format: uri
           pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/blob/[A-Za-z0-9.+-]+/$
           description: 'Base of the guides, pinned to the running version (v<version>/; main/ when the version is not a release). A catalog guide (docs/devices/x.md#a) is docsBase + guide. The web app holds no outside addresses: they come from here. Missing in a development build (the repository is set when releasing)'
+        siteBase:
+          type: string
+          format: uri
+          pattern: ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/v[0-9A-Za-z.+-]+/$
+          description: 'Base of the docs site (GitHub Pages) for the running release, https://<owner, lower-cased>.github.io/<repo>/v<version>/, derived from the repository the build was given. The «Help» link is siteBase + page. Missing when the build is not a release or its repository is not https://github.com/<owner>/<repo>/; docsBase keeps pointing at the guides in the repository'
         deviceReportUrl:
           type: string
           format: uri

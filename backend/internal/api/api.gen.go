@@ -3569,8 +3569,11 @@ type About struct {
 	MemoryMb float32 `json:"memoryMb"`
 
 	// Since When this version first started on the host; missing if unknown
-	Since   *time.Time `json:"since,omitempty"`
-	Version string     `json:"version"`
+	Since *time.Time `json:"since,omitempty"`
+
+	// SiteBase Base of the docs site (GitHub Pages) for the running release, https://<owner, lower-cased>.github.io/<repo>/v<version>/, derived from the repository the build was given. The «Help» link is siteBase + page. Missing when the build is not a release or its repository is not https://github.com/<owner>/<repo>/; docsBase keeps pointing at the guides in the repository
+	SiteBase *string `json:"siteBase,omitempty"`
+	Version  string  `json:"version"`
 }
 
 // Action defines model for Action.

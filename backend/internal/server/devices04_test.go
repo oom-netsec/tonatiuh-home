@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -152,5 +153,44 @@ func TestNetworkControllers(t *testing.T) {
 				t.Errorf("%s: %v", role, *x.Error)
 			}
 		}
+	}
+}
+
+// 0.5: the docs site (GitHub Pages) of the running release, derived from the repository the linker sets: only a github.com
+// repository has one, at <owner, lower-cased>.github.io/<repo>/v<version>/. Any other host or form, or a build that is not a
+// release, gives none; docsBase is unchanged.
+func TestAboutGivesSiteBase(t *testing.T) {
+	for repo, want := range map[string]string{"https://github.com/example/tonatiuh/": "https://example.github.io/tonatiuh/v0.5.0/",
+		"https://github.com/Example-Org/tonatiuh/": "https://example-org.github.io/tonatiuh/v0.5.0/", "https://github.com/example/tonatiuh": "https://example.github.io/tonatiuh/v0.5.0/"} {
+		if got := siteBase(repo, "0.5.0"); got == nil || *got != want {
+			t.Errorf("%s: %v", repo, got)
+		}
+	}
+	for _, v := range []string{"development", "test", "1.0/../x", ""} {
+		if siteBase("https://github.com/example/tonatiuh/", v) != nil {
+			t.Errorf("%q is not a release", v)
+		}
+	}
+	for _, bad := range []string{"", "https://example.invalid/tonatiuh/", "https://gitlab.com/example/tonatiuh/", "https://www.github.com/example/tonatiuh/",
+		"http://github.com/example/tonatiuh/", "https://github.com/example/", "https://github.com/example/tonatiuh/tree/main/", "https://github.com/example/tonatiuh//",
+		"https://github.com/example/to\"><x/", "https://user@github.com/example/tonatiuh/", "https://github.com:443/example/tonatiuh/", "javascript:alert(1)//"} {
+		if got := siteBase(bad, "0.5.0"); got != nil {
+			t.Errorf("%q gave %s", bad, *got)
+		}
+	}
+	b := newBench(t)
+	b.s.c.Version = "0.5.0"
+	var a struct{ SiteBase, DocsBase *string }
+	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)
+	if a.SiteBase != nil {
+		t.Fatalf("without a repository: %v", *a.SiteBase)
+	}
+	b.s.c.Repo = "https://github.com/Example/tonatiuh/"
+	b.good(req{method: "GET", rpath: "/api/v1/settings/about", role: "wall"}, &a)
+	if a.SiteBase == nil || *a.SiteBase != "https://example.github.io/tonatiuh/v0.5.0/" || a.DocsBase == nil || *a.DocsBase != b.s.c.Repo+"blob/v0.5.0/" {
+		t.Fatalf("%v %v", a.SiteBase, a.DocsBase)
+	}
+	if !regexp.MustCompile(`^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/v[0-9A-Za-z.+-]+/$`).MatchString(*a.SiteBase) {
+		t.Fatal("outside the contract's pattern")
 	}
 }

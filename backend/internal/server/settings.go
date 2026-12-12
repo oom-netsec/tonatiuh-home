@@ -195,7 +195,7 @@ var contractVersion string // the embedded contract's; read at startup
 func (s *Server) About(context.Context, api.AboutRequestObject) (api.AboutResponseObject, error) {
 	m, c := usage()
 	return api.About200JSONResponse{Version: s.c.Version, Commit: s.c.Commit, Contract: contractVersion, MemoryMb: float32(m), CpuPct: float32(c), Since: notZero(s.Since), Available: s.available(),
-		DocsBase: docsBase(s.c.Repo, s.c.Version), DeviceReportUrl: deviceReport(s.c.Repo)}, nil
+		DocsBase: docsBase(s.c.Repo, s.c.Version), DeviceReportUrl: deviceReport(s.c.Repo), SiteBase: siteBase(s.c.Repo, s.c.Version)}, nil
 }
 
 var release = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
@@ -215,6 +215,19 @@ func docsBase(repo, version string) *string {
 // repoShape: what the linker may set as the repository (https, a host, a path, a final «/»); anything else gives no links, so a
 // hand-built binary with a bad -X bootstrap.Repo never puts it in a page.
 var repoShape = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+/$`)
+
+// siteBase: the docs site (GitHub Pages) of the running release, derived from the repository: only https://github.com/<owner>/<repo>
+// has one. Any other host or form, or a build that is not a release, gives none.
+func siteBase(repo, version string) *string {
+	m := githubRepo.FindStringSubmatch(repo)
+	if m == nil || !release.MatchString(version) {
+		return nil
+	}
+	r := "https://" + strings.ToLower(m[1]) + ".github.io/" + m[2] + "/v" + version + "/"
+	return &r
+}
+
+var githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/?$`)
 
 func deviceReport(repo string) *string {
 	if !repoShape.MatchString(repo) {

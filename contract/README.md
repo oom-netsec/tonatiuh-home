@@ -22,6 +22,10 @@ In `release/contract` (Node): `npm ci`, `npm test` (rules), `npm run generate` (
 
 Before 1.0, any change bumps the minor version and is noted here. From 1.0 on: compatible, minor; breaking, major.
 
+## 0.5 (unreleased)
+
+- `About.siteBase` (optional): the docs site (GitHub Pages) of the running release, `https://<owner, lower-cased>.github.io/<repo>/v<version>/`, derived from the repository. Missing when the build is not a release or its repository is not on github.com; `docsBase` keeps its meaning.
+
 ## 0.4 (unreleased)
 
 Everything renamed to English (contract, API, keys); see `docs/glossary.md`. Breaking change.

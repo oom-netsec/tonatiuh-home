@@ -1,0 +1,89 @@
+#!/bin/sh
+# Tonatiuh in one command: downloads a release from the project's GitHub Releases, checks it, and installs it, or updates the
+# Tonatiuh already on this machine. Read it before running it:
+#   curl -fsSLO <Releases URL>/latest/download/get.sh && less get.sh && sh get.sh
+# What it does, in order, and it stops at the first thing that does not match:
+#   1. downloads SHA256SUMS and SHA256SUMS.sig from ONE release (the latest, or --version X.Y.Z), and checks that signature with the
+#      release public key written below (PINNED_KEY, the same one as in install.sh and in the manual);
+#   2. downloads that release's tonatiuh-<version>.tar.gz and .sig, checks the package's SHA-256 against SHA256SUMS and its signature;
+#   3. unpacks it in a temporary folder and runs its install.sh --require-signature, or «tonatiuh update» if Tonatiuh is installed.
+# It needs root for step 3 only. As root it just runs; otherwise it says the sudo command and asks first (with --yes, it does not ask).
+# Nothing is sent anywhere: it only downloads from the Releases URL below, with curl or wget, and deletes what it downloaded on exit.
+# Usage: sh get.sh [--version X.Y.Z] [--yes] [more install.sh options]
+set -eu
+PINNED_KEY='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPcC9VGDbcDc56cwoKEYc+hw3pN0Fos4GdXtSNCPB4yH'
+RELEASES='@RELEASES@'
+PROTO=https
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in es*) ES=1 ;; *) ES= ;; esac
+t() { if [ -n "$ES" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+die() { t "get.sh: $1" "get.sh: $2" >&2; exit 1; }
+case $RELEASES in @*) die "este get.sh no se armó para una versión (le falta la dirección de las Releases): baja el de una Release" \
+  "this get.sh was not built for a release (it has no Releases URL): download the one from a Release" ;; esac
+
+want='' yes=''
+n=$#; i=0
+while [ "$i" -lt "$n" ]; do
+  a=$1; shift; i=$((i + 1))
+  case $a in
+    --version) [ "$i" -lt "$n" ] || die "--version necesita X.Y.Z" "--version needs X.Y.Z"
+      want=$1; shift; i=$((i + 1)) ;;
+    --yes) yes=--yes ;;
+    *) set -- "$@" "$a" ;;
+  esac
+done
+case $want in '' | [0-9]*.[0-9]*.[0-9]*) ;; *) die "--version $want no es X.Y.Z" "--version $want is not X.Y.Z" ;; esac
+
+if command -v curl >/dev/null 2>&1; then fetch() { curl -fsSL --proto "=$PROTO" --proto-redir "=$PROTO" --retry 3 -o "$2" "$1"; }
+elif command -v wget >/dev/null 2>&1; then fetch() { wget -q -O "$2" "$1"; }
+else die "hace falta curl o wget" "it needs curl or wget"; fi
+for x in ssh-keygen sha256sum tar; do
+  command -v "$x" >/dev/null 2>&1 || die "hace falta $x para comprobar la firma (en Debian y Ubuntu viene en openssh-client)" \
+    "it needs $x to check the signature (on Debian and Ubuntu it comes in openssh-client)"
+done
+
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$PINNED_KEY" >"$T/signers"
+verify() { ssh-keygen -q -Y verify -f "$T/signers" -I tonatiuh-release -n tonatiuh-release -s "$1.sig" <"$1" >/dev/null 2>&1; }
+
+# 1. SHA256SUMS of one release, signed
+if [ -n "$want" ]; then base=$RELEASES/download/v$want; else base=$RELEASES/latest/download; fi
+fetch "$base/SHA256SUMS" "$T/SHA256SUMS" ||
+  die "no se pudo bajar $base/SHA256SUMS${want:+ (¿existe la versión $want?)}" "could not download $base/SHA256SUMS${want:+ (does version $want exist?)}"
+fetch "$base/SHA256SUMS.sig" "$T/SHA256SUMS.sig" || die "no se pudo bajar $base/SHA256SUMS.sig: sin firma no se instala" \
+  "could not download $base/SHA256SUMS.sig: without its signature nothing is installed"
+verify "$T/SHA256SUMS" || die "la firma de SHA256SUMS NO es válida con la llave de la versión: no se instala nada" \
+  "the signature of SHA256SUMS is NOT valid with the release key: nothing is installed"
+v=$(sed -n 's/^[0-9a-f]\{64\}  tonatiuh-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz$/\1/p' "$T/SHA256SUMS")
+case $v in '' | *[!0-9.]*) die "SHA256SUMS no nombra un paquete tonatiuh-X.Y.Z.tar.gz" "SHA256SUMS names no tonatiuh-X.Y.Z.tar.gz package" ;; esac
+[ -z "$want" ] || [ "$v" = "$want" ] || die "pediste $want y el SHA256SUMS de esa Release es de $v: no se instala" \
+  "you asked for $want and that Release's SHA256SUMS is for $v: nothing is installed"
+
+# 2. the package, its sum and its signature
+p=tonatiuh-$v.tar.gz
+fetch "$RELEASES/download/v$v/$p" "$T/$p" || die "no se pudo bajar $p" "could not download $p"
+fetch "$RELEASES/download/v$v/$p.sig" "$T/$p.sig" || die "no se pudo bajar $p.sig" "could not download $p.sig"
+(cd "$T" && grep "  $p\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1) ||
+  die "$p no coincide con su suma en SHA256SUMS: no se instala" "$p does not match its sum in SHA256SUMS: nothing is installed"
+verify "$T/$p" || die "la firma de $p NO es válida con la llave de la versión: no se instala" \
+  "the signature of $p is NOT valid with the release key: nothing is installed"
+fpr=$(printf '%s\n' "$PINNED_KEY" | ssh-keygen -lf - | cut -d' ' -f2)
+t "Tonatiuh $v: firma y suma comprobadas (llave $fpr)." "Tonatiuh $v: signature and sum checked (key $fpr)."
+tar -xzf "$T/$p" -C "$T"
+
+# 3. install, or update what is here
+if [ -e "${TONATIUH_ROOT:-/opt/tonatiuh}/install.json" ] && command -v tonatiuh >/dev/null 2>&1; then
+  set -- tonatiuh update "$T/$v" ${yes:+"$yes"}
+else
+  set -- sh "$T/$v/install.sh" --require-signature ${yes:+"$yes"} "$@"
+fi
+if [ "$(id -u)" != 0 ]; then
+  t "Hace falta root para esto; se va a correr: sudo $*" "This needs root; it will run: sudo $*"
+  if [ -z "$yes" ]; then
+    ( : </dev/tty ) 2>/dev/null || die "no hay terminal para preguntar: córrelo como root, o con --yes para que use sudo" \
+      "there is no terminal to ask on: run it as root, or with --yes to let it use sudo"
+    printf '%s ' "$(t "¿Sigo con sudo? [s/N]" "Continue with sudo? [y/N]")"; read -r r </dev/tty
+    case $r in [sSyY]*) ;; *) exit 1 ;; esac
+  fi
+  set -- sudo "$@"
+fi
+"$@"

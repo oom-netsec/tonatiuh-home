@@ -97,7 +97,7 @@ blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--blocklist "$TONATIUH_
 "$root/release/guardian/guardian.sh" "${blocklist[@]}" --tree "$a" >"$T/guardian" 2>&1; g=$?
 # in a layer's CA bundle only a term's encoded forms (reversed, hex) do not count: base64 is full of short runs that read as one
 home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||" |
-  grep -Ev '\.tar\.d/(etc/ssl/certs/ca-certificates\.crt|usr/share/ca-certificates/mozilla/[^/]+\.crt):[0-9]+:blocklist-encoded$')
+  grep -Ev '(\.tar\.d|^var/lib/docker/overlay2/[0-9a-f]+/diff)/(etc/ssl/certs/ca-certificates\.crt|usr/share/ca-certificates/mozilla/[^/]+\.crt):[0-9]+:blocklist-encoded$')
 if [ "$g" -ge 2 ]; then fail "the guardian did not run (exited $g): $(head -1 "$T/guardian")"
 elif [ -z "$home" ]; then ok "nothing from the home and no secrets (guardian with the blocklist)"
 else fail "the guardian found: $(head -5 <<<"$home" | tr '\n' ' ')"; fi

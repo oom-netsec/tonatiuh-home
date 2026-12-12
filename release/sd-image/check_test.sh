@@ -46,8 +46,24 @@ d = f"{r}/var/lib/docker/image/overlay2"; os.makedirs(f"{d}/imagedb/content/sha2
 open(f"{d}/imagedb/content/sha256/{h}", "wb").write(body); open(f"{r}/var/lib/docker/overlay2/{h[:12]}/diff/etc/os-release", "w").write("ID=x\n")
 if case == "engine-extra": open(f"{d}/imagedb/content/sha256/{'7' * 64}", "w").write("{}")
 json.dump({"Repositories": {"tonatiuh-product/core": {"tonatiuh-product/core:9.9.9": f"sha256:{h}"}}}, open(f"{d}/repositories.json", "w"))
+# its tar-split (the layer's tar headers, base64 in gzipped JSON); «tarsplit-term»: the blocklist inside an encoded header (an owner)
+import base64, gzip
+lb = io.BytesIO()
+with tarfile.open(fileobj=lb, mode="w", format=tarfile.PAX_FORMAT) as lt:
+    for n, data, kind in (("etc", b"", tarfile.DIRTYPE), ("etc/os-release", b"ID=x\n", tarfile.REGTYPE)):
+        i = tarfile.TarInfo(n); i.type = kind; i.size = len(data); i.uname = "Ciudad_Falsa" if case == "tarsplit-term" else "root"
+        lt.addfile(i, io.BytesIO(data) if data else None)
+raw, ts, end = lb.getvalue(), [], 0
+for m in tarfile.open(fileobj=io.BytesIO(raw)).getmembers():
+    ts += [{"type": 2, "payload": base64.b64encode(raw[end:m.offset_data]).decode()}, {"type": 1, "name": m.name, "size": m.size}]; end = m.offset_data + m.size
+ts.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
+ld = f"{d}/layerdb/sha256/{'1' * 64}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12])
+open(f"{ld}/tar-split.json.gz", "wb").write(gzip.compress("".join(json.dumps(e) + "\n" for e in ts).encode(), mtime=0))
 PY2
   tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
+  # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
+  case ${1:-} in engine-ca*) e=$(ls -d "$r"/var/lib/docker/overlay2/*/diff); mkdir -p "$e/etc/ssl/certs" "$e/etc/otra"
+    if [ "$1" = engine-ca ]; then echo "MIIB aslaF_daduiC xyz" >"$e/etc/ssl/certs/ca-certificates.crt"; else echo "MIIB aslaF_daduiC xyz" >"$e/etc/otra/x.crt"; fi ;; esac
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
   cp "$R/release/sd-image/tonatiuh-first-run.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-first-run.service "$r/etc/systemd/system/multi-user.target.wants/"
@@ -69,6 +85,13 @@ tree; seal; run "$tmp/blocklist"; ! grep -q 'carries something from the laptop' 
 # 0.5: the engine holds exactly the sealed package's images; one more image in it: red
 tree engine-extra; seal; run "$tmp/blocklist" && fail "with an image the package does not have it should fail" ||
   { grep -q 'the engine: an image the package does not have' "$tmp/out" && ok "an image in the engine the package does not have: red" || fail "engine-extra red for another reason: $(grep ✗ "$tmp/out")"; }
+# the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
+tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
+tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||
+  { grep -q 'the guardian found: .*overlay2/.*/diff/etc/otra/x.crt:1:blocklist-encoded' "$tmp/out" && ok "the same elsewhere in an engine layer: red" || fail "engine CA other: $(grep ✗ "$tmp/out")"; }
+# the engine's tar-split is read through its decoded headers: the blocklist inside an encoded header is red, where it is
+tree tarsplit-term; seal; run "$tmp/blocklist" && fail "with the blocklist in an encoded tar-split header it should fail" ||
+  { grep -q 'the guardian found: .*layerdb/sha256/1*/tar-split.headers.txt:[0-9]*:blocklist' "$tmp/out" && ok "the blocklist inside an encoded header of the engine's tar-split: red, in its decoded headers" || fail "tar-split term: $(grep ✗ "$tmp/out")"; }
 # the engine's layers are scanned too: the blocklist in one is red
 tree; echo "wifi Ciudad_Falsa" >"$(ls -d "$tmp"/tree/root/var/lib/docker/overlay2/*/diff/etc)/wpa.conf"; seal
 run "$tmp/blocklist" && fail "with the blocklist in an engine layer it should fail" ||

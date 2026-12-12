@@ -9,8 +9,11 @@ Every archive check.sh unpacked (<file> next to <file>.d) is then read through w
 <file>.headers.txt (tar: names, owners, link targets, pax records; gzip: name, comment, extra; zip: comments, extra fields;
 cpio: nothing, its names are its members'),
 instead of its packed bytes, which carry the above again.
+The image's engine keeps each layer's tar headers in var/lib/docker/image/overlay2/layerdb/sha256/<id>/tar-split.json.gz (base64 in
+JSON, unpacked by check.sh to <file>.d/): read as its decoded headers instead (tar-split.headers.txt, the world's members left out),
+and every entry has to be in that layer's diff (overlay2/<cache-id>/diff) with its size, so nothing rides there that the layer lacks.
 Usage: python3 -I world.py <tree>   (changes the tree in place; prints what it took out, one line each)"""
-import hashlib, io, os, shutil, struct, sys, tarfile, zipfile, zlib
+import base64, hashlib, io, json, os, shutil, struct, sys, tarfile, zipfile, zlib
 
 # release/tools/fetch.sh oui: its version and the sum of the oui.txt it yields (check_test.sh keeps the version in step)
 OUI = ("20260625", "fdf24f7d7839a158093bfd24d17a1acc1d1d058eedff3f048cff8f0c80a390be")
@@ -107,7 +110,98 @@ def headers(f):
         return None
 
 
+class TarSplit(io.RawIOBase):
+    # the layer's tar stream rebuilt from its tar-split: the headers as they were, each file's body as zeros of its size (streamed);
+    # it keeps every segment it gave (where it starts, its bytes), to check later that what is no header's is all NUL
+    def __init__(self, lines):
+        self.entries, self.left, self.zeros, self.pos, self.segments = iter(lines), b"", 0, 0, []
+    def readable(self):
+        return True
+    def _next(self):
+        e = next(self.entries, None)
+        if e is None:
+            return False
+        e = json.loads(e)
+        if e["type"] == 2:
+            self.left = base64.b64decode(e.get("payload") or ""); self.segments.append((self.pos, self.left))
+        else:
+            self.zeros = e.get("size", 0)
+        return True
+    def readinto(self, buf):
+        while not self.left and not self.zeros:
+            if not self._next():
+                return 0
+        if self.left:
+            n = min(len(buf), len(self.left)); buf[:n] = self.left[:n]; self.left = self.left[n:]
+        else:
+            n = min(len(buf), self.zeros); buf[:n] = bytes(n); self.zeros -= n
+        self.pos += n
+        return n
+    def drain(self):
+        # what tarfile does not read (after the end of the archive) is still the layer's: read to the end
+        while self.readinto(bytearray(1 << 16)):
+            pass
+
+
+def tarsplit(tree):
+    # every tar-split of the image's engine → its decoded headers; the problems: an entry the layer's diff does not match, a name out of
+    # the layer, a byte that is no header's and is not NUL (in a padding or after the end, where tarfile reads nothing)
+    base, problems = os.path.join(tree, "var", "lib", "docker", "image", "overlay2", "layerdb", "sha256"), []
+    if not os.path.isdir(base):
+        return problems
+    for lid in sorted(os.listdir(base)):
+        d = os.path.join(base, lid); u = os.path.join(d, "tar-split.json.gz.d")
+        if not os.path.isdir(u):
+            continue
+        cache = open(os.path.join(d, "cache-id")).read().strip()
+        diff = os.path.join(tree, "var", "lib", "docker", "overlay2", cache, "diff")
+        out = []
+        for f in sorted(os.listdir(u)):
+            heads = []
+            with open(os.path.join(u, f), "rb") as h:
+                ts = TarSplit(h)
+                with tarfile.open(fileobj=io.BufferedReader(ts), mode="r|") as t:
+                    for m in t:
+                        heads.append((m.offset, m.offset_data))
+                        name = m.name.removeprefix("./").rstrip("/")
+                        if os.path.isabs(m.name) or ".." in name.split("/"):
+                            problems.append(f"tar-split of layer {lid}: {m.name}: a name out of the layer"); continue
+                        if world(name):
+                            continue   # the world's, as in a layer: out with its name
+                        out += [x.encode("utf-8", "surrogateescape") for x in (m.name, m.uname, m.gname, m.linkname)]
+                        out += [f"{k}={v}".encode("utf-8", "surrogateescape") for k, v in m.pax_headers.items()]
+                        p, b = os.path.join(diff, name), os.path.basename(name)
+                        if b == ".wh..wh..opq":
+                            continue
+                        if b.startswith(".wh."):   # a whiteout: the layer's diff holds the name it hides
+                            ok = os.path.lexists(os.path.join(os.path.dirname(p), b[4:]))
+                        elif m.isreg():
+                            ok = os.path.isfile(p) and not os.path.islink(p) and os.path.getsize(p) == m.size
+                        elif m.isdir():
+                            ok = os.path.isdir(p)
+                        elif m.issym():
+                            ok = os.path.islink(p)
+                        else:
+                            ok = os.path.lexists(p)
+                        if not ok:
+                            problems.append(f"tar-split of layer {lid}: {name} ({m.size} bytes) is not in its diff as such")
+                ts.drain()
+            for start, data in ts.segments:   # every byte of a segment that no header covers: NUL
+                left = bytearray(data)
+                for a, z in heads:
+                    lo, hi = max(a, start) - start, min(z, start + len(data)) - start
+                    if lo < hi:
+                        left[lo:hi] = bytes(hi - lo)
+                if left.strip(b"\0"):
+                    problems.append(f"tar-split of layer {lid}: bytes that are no header's and not NUL at {start + len(data) - len(left.lstrip(b'\0'))}")
+        with open(os.path.join(d, "tar-split.headers.txt"), "wb") as o:
+            o.write(b"".join(x + b"\n" for x in out if x))
+        gone(u, "the engine's tar-split, read through its decoded headers")
+    return problems
+
+
 def main(tree):
+    problems = tarsplit(tree)   # first: the layers' diffs as they are, before anything below changes them
     for root, dirs, files in os.walk(tree):
         for d in list(dirs):
             # a layer: one check.sh unpacked (<name>.tar.d), or one the image's engine keeps unpacked (0.5: overlay2/<id>/diff, only
@@ -139,6 +233,8 @@ def main(tree):
             with open(f + ".headers.txt", "wb") as o:
                 o.write(b"".join(x + b"\n" for x in h if x))
             gone(f, "an archive, read through what it holds and its headers")
+    if problems:   # after everything else printed, on the same stream: check.sh shows these lines
+        sys.stdout.flush(); print("\n".join(f"problem: {p}" for p in problems)); sys.exit(1)
 
 
 if __name__ == "__main__":

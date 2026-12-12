@@ -18,7 +18,9 @@ others=$(find "$built" -mindepth 1 -maxdepth 1 ! -name "v$v" ! -name index.html 
 guardian=("$here/../guardian/guardian.sh" --tree)
 [ "${TONATIUH_TEST:-}" != 1 ] || [ -z "${TONATIUH_GUARDIAN:-}" ] || guardian=("$TONATIUH_GUARDIAN")
 [ "${TONATIUH_TEST:-}" = 1 ] || [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "missing TONATIUH_BLOCKLIST=<readable file>: the site goes through the guardian first" >&2; exit 2; }
-"${guardian[@]}" "$built" || { echo "the guardian found the above in the built site: nothing is published" >&2; exit 1; }
+# the site staged as docs-site/: the guardian's allowlist names docs-site/v*/… for its images and fonts (copies of docs/'s and the app's)
+stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT; cp -a "$built" "$stage/docs-site"
+"${guardian[@]}" "$stage" || { echo "the guardian found the above in the built site: nothing is published" >&2; exit 1; }
 
 rm -rf "${pages:?}/v$v"; cp -a "$built/v$v" "$pages/v$v"; cp "$built/index.html" "$pages/index.html"
 touch "$pages/.nojekyll"   # the pages as they are, without GitHub's Jekyll

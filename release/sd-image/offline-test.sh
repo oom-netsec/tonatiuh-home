@@ -7,20 +7,26 @@
 # card). QEMU cannot boot those, so this boots the image's root file system directly with the pinned Debian arm64 cloud kernel and its
 # initrd, and copies that kernel's modules into a throwaway copy of the image. Only the real-card cell on the test Pi covers that part.
 # The image itself is never changed: everything happens on a copy, which is deleted.
-# Usage: offline-test.sh <tonatiuh-<version>-raspberrypi-arm64.img.xz>   (with passwordless sudo: loop and mount, as build.sh)
+# Two homes without internet: by default, a LAN with a router whose WAN is dead (QEMU's user network with its gateway, run inside an
+# empty network namespace of its own, so nothing beyond the gateway answers); with --no-router, a LAN with no gateway at all (QEMU's
+# restricted network: an address and no default route), where the installer falls back to the interface's address and the note says so.
+# Usage: offline-test.sh <tonatiuh-<version>-raspberrypi-arm64.img.xz> [--no-router]   (with passwordless sudo: loop and mount, as build.sh)
 set -euo pipefail
 export LC_ALL=C
 xzimg=$(readlink -f "${1:?usage: offline-test.sh <image.img.xz>}"); [ -f "$xzimg" ] || { echo "no image: $1" >&2; exit 2; }
+router=1; case ${2:-} in '') ;; --no-router) router= ;; *) echo "usage: offline-test.sh <image.img.xz> [--no-router]" >&2; exit 2 ;; esac
+cell=pi-imagen-sin-red; [ -n "$router" ] || cell=pi-imagen-sin-red-sin-router
 here=$(cd "$(dirname "$0")" && pwd); m=$here/../matrix; cache=$HOME/.cache/tonatiuh-producto
-cell=debian13-arm64; url=$(awk -v c="$cell" '$1 == c { print $2 }' "$m/cells.txt"); deb=$cache/vm/$cell.${url##*.}
-"$m/fetch.sh" "$cell" >&2
+url=$(awk '$1 == "debian13-arm64" { print $2 }' "$m/cells.txt"); deb=$cache/vm/debian13-arm64.${url##*.}
+"$m/fetch.sh" debian13-arm64 >&2
 T=$(mktemp -d "$cache/tmp/pi-offline.XXXXXX"); loops=(); mnts=()
-ok() { echo "  ✓ pi-imagen-sin-red: $1"; }
-fail() { echo "  ✗ pi-imagen-sin-red: $1 (diagnostics in $T, kept)"; keep=1; exit 1; }
+ok() { echo "  ✓ $cell: $1"; }
+fail() { echo "  ✗ $cell: $1 (diagnostics in $T, kept)"; keep=1; exit 1; }
 keep=
 clean_up() {
   set +e
   [ ! -f "$T/qemu.pid" ] || kill "$(cat "$T/qemu.pid")" 2>/dev/null
+  [ -z "${holder:-}" ] || kill "$holder" 2>/dev/null
   for ((i = ${#mnts[@]} - 1; i >= 0; i--)); do mountpoint -q "${mnts[$i]}" && sudo umount -l "${mnts[$i]}"; done
   for l in "${loops[@]}"; do [[ $l =~ ^/dev/loop[0-9]+$ ]] && sudo losetup -d "$l" 2>/dev/null; done
   if [ -z "$keep" ]; then rm -rf "$T"; else rm -f "$T"/*.img "$T"/*.raw; fi
@@ -55,26 +61,54 @@ for ((i = ${#mnts[@]} - 1; i >= 0; i--)); do sudo umount "${mnts[$i]}"; done; mn
 for l in "${loops[@]}"; do sudo losetup -d "$l"; done; loops=(); rm -f "$T/deb.raw"
 ok "a copy of the image with the Debian arm64 kernel $kv and its modules (test only), no way out"
 
-# boot it: restrict=on, so the VM reaches nothing but its own forwarded ports
+# boot it. With a router: QEMU's gateway and DHCP, the VM inside an empty network namespace (rootless), so the gateway answers and
+# nothing beyond it does. Without: restrict=on, an address and no gateway. Either way, only its forwarded ports reach it.
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
-PSSH=$(free_port) PWEB=$(free_port)
-qemu-system-aarch64 -machine virt -cpu max -m 3072 -smp 4 -display none -daemonize -pidfile "$T/qemu.pid" -serial "file:$T/console.log" \
+PSSH=$(free_port) PWEB=$(free_port); N=(); net=user,id=n0,restrict=on
+if [ -n "$router" ]; then
+  unshare -rn sleep infinity & holder=$!; sleep 1
+  N=(nsenter -t "$holder" -U -n --preserve-credentials); "${N[@]}" ip link set lo up || fail "no network namespace of its own for the VM"
+  net=user,id=n0
+fi
+"${N[@]}" qemu-system-aarch64 -machine virt -cpu max -m 3072 -smp 4 -display none -daemonize -pidfile "$T/qemu.pid" -serial "file:$T/console.log" \
   -kernel "$T/vmlinuz" -initrd "$T/initrd" -append "root=/dev/vda2 rootfstype=ext4 rootwait rw console=ttyAMA0" \
   -drive "file=$T/pi.img,if=virtio,format=raw" \
-  -netdev "user,id=n0,restrict=on,hostfwd=tcp:127.0.0.1:$PSSH-:22,hostfwd=tcp:127.0.0.1:$PWEB-:443" -device virtio-net-pci,netdev=n0
-S=(ssh -q -i "$T/key" -p "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes root@127.0.0.1)
+  -netdev "$net,hostfwd=tcp:127.0.0.1:$PSSH-:22,hostfwd=tcp:127.0.0.1:$PWEB-:443" -device virtio-net-pci,netdev=n0
+# -F /dev/null: inside the namespace the system's ssh_config files belong to nobody, and ssh refuses them
+S=("${N[@]}" ssh -q -F /dev/null -i "$T/key" -p "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes root@127.0.0.1)
 wait_for() { local until_s=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $until_s ] || return 1; sleep 15; done; }
 wait_for 2400 "${S[@]}" true || fail "the image did not boot to SSH (console.log)"
 ok "booted: $("${S[@]}" 'cat /etc/os-release | sed -n "s/^PRETTY_NAME=//p"; uname -r' | tr '\n' ' ')"
 "${S[@]}" 'curl -s --max-time 10 -o /dev/null https://deb.debian.org/ && echo REACHED' | grep -q REACHED && fail "the VM reached the internet"
 ok "no way out: the internet does not answer"
+if [ -n "$router" ]; then   # the router is there and answers on the LAN: the default route goes through it, its MAC is known
+  "${S[@]}" 'gw=$(ip -4 route show default | sed -n "s/^default via \([0-9.]*\).*/\1/p" | head -1); [ -n "$gw" ] &&
+    { ping -c1 -W2 "$gw" >/dev/null 2>&1; ip neigh show "$gw" | grep -q lladdr; }' || fail "no router answering on the LAN (a default route through it)"
+  ok "a router on the LAN (default route through it, it answers ARP), its WAN dead"
+else
+  "${S[@]}" '[ -z "$(ip -4 route show default)" ] && ip -4 -o addr show scope global | grep -q inet' || fail "the no-router case has a default route or no address"
+  ok "an address and no router (no default route)"
+fi
 note() { "${S[@]}" 'cat /boot/firmware/tonatiuh-first-run.txt' 2>/dev/null; }
-ready() { note | grep -q 'One-time code / Código de un uso: *[A-Za-z0-9]\{8\}'; }
-wait_for 5400 ready || { "${S[@]}" 'journalctl -u tonatiuh-first-run --no-pager | tail -80; docker ps -a' >"$T/inside.log" 2>&1; fail "no «Ready» note with a code: $(note | head -3 | tr '\n' ' ')"; }
+# the note read once, then searched (with pipefail, «note | grep -q» can fail on a match: ssh gets SIGPIPE when grep stops early)
+ready() { local n; n=$(note) && grep -q 'One-time code / Código de un uso: *[A-Za-z0-9]\{8\}' <<<"$n"; }
+restarts() { "${S[@]}" 'systemctl show -p NRestarts --value tonatiuh-first-run' 2>/dev/null || echo 0; }
+# done, or the unit has failed five times (it retries every 30 s for ever: no point waiting the whole time)
+done_or_failing() { ready || [ "$(restarts)" -ge 5 ]; }
+if ! wait_for 5400 done_or_failing || ! ready; then
+  "${S[@]}" 'systemctl stop tonatiuh-first-run; echo "== network"; ip -4 addr; ip route; ip -6 route; systemctl is-active NetworkManager systemd-networkd
+    nmcli -t -f DEVICE,TYPE,STATE,CONNECTION dev 2>/dev/null; journalctl -u NetworkManager --no-pager 2>/dev/null | tail -20
+    journalctl -u tonatiuh-first-run --no-pager | tail -40; echo "== first-run.sh by hand"
+    sh -x /usr/local/lib/tonatiuh/first-run.sh 2>&1 | tail -80; docker ps -a; docker image ls' >"$T/inside.log" 2>&1
+  fail "no «Ready» note with a code after $(restarts) failed first runs: $(note | head -3 | tr '\n' ' ')"
+fi
 ok "first run done offline: the note on the boot partition has the one-time code"
-web() { curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" "https://tonatiuh.local:$PWEB$1" "${@:2}"; }
+if [ -z "$router" ]; then n=$(note); addr=$("${S[@]}" 'ip -4 -o addr show scope global | grep -v docker | sed -n "s|.* inet \([0-9.]*\)/.*|\1|p" | head -1')
+  [ -n "$addr" ] && grep -q 'No router (default route)' <<<"$n" && grep -qF "https://$addr" <<<"$n" || fail "the note does not give the address ($addr) or say there is no router: $(tr '\n' ' ' <<<"$n")"
+  ok "and, with no router, the note gives the Pi's address and says so"; fi
+web() { "${N[@]}" curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" "https://tonatiuh.local:$PWEB$1" "${@:2}"; }
 [ "$(web / -o /dev/null -w '%{http_code}')" = 200 ] && web /api/v1/live -o /dev/null -f || fail "the home page or /api/v1/live do not answer"
 apt=$("${S[@]}" 'journalctl -u tonatiuh-first-run --no-pager | grep -c "apt-get\|Get:[0-9]"' || true)
 [ "${apt:-0}" = 0 ] || fail "the first run tried to download packages ($apt lines)"
 ok "home page 200 and /api/v1/live 200; the first run downloaded nothing ($("${S[@]}" 'docker version --format "docker {{.Server.Version}}"'))"
-echo "  ✓ pi-imagen-sin-red: green (the Pi's own boot chain is the real-card cell's)"
+echo "  ✓ $cell: green (the Pi's own boot chain is the real-card cell's)"

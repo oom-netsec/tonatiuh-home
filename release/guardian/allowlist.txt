@@ -77,6 +77,8 @@ network-file release/matrix/** 10.0.2.0/24
 # the vendor lab: the same simulated LAN and QEMU user network (release/lab/README.md)
 network-file release/lab/** 10.66.0.0/24
 network-file release/lab/** 10.0.2.0/24
+# the SD image's build VM (in-vm.sh): QEMU's user-mode network and the matrix proxy on it, only that file
+network-file release/sd-image/in-vm.sh 10.0.2.0/24
 
 # MACs that belong to everyone and to no one
 mac ff:ff:ff:ff:ff:ff

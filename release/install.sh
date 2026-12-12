@@ -42,6 +42,12 @@ if [ -f "$pkg.sig" ] && [ -f "$pkg" ] && { [ -z "$key" ] || [ -f "$key" ]; } && 
   [ "$(tar -xzOf "$pkg" "$v/SHA256SUMS" 2>/dev/null | sha256sum)" = "$(sha256sum <"$HERE/SHA256SUMS")" ] || {
     t "tonatiuh: esta carpeta no es la del paquete firmado: no se instala." "tonatiuh: this folder is not the signed package's: not installing." >&2; exit 1; }
   t "Firma OK ($pkg.sig, tonatiuh-release, llave $fpr)." "Good signature ($pkg.sig, tonatiuh-release, key $fpr)."
+  # --key is for a fork that signs with its own key: never quietly in place of the release key
+  if [ "$pub" != "$PINNED_KEY" ]; then
+    pfpr=$(printf '%s\n' "$PINNED_KEY" | ssh-keygen -lf - 2>/dev/null | cut -d' ' -f2)
+    t "AVISO: la llave de --key ($fpr) no es la llave de las versiones de Tonatiuh ($pfpr): este paquete lo firmó otra llave, no el proyecto." \
+      "WARNING: the --key key ($fpr) is not the release key of Tonatiuh ($pfpr): this package was signed by another key, not by the project." >&2
+  fi
 elif [ "$require" = 1 ]; then
   missing=; for f in "$pkg.sig" "$pkg" ${key:+"$key"}; do [ -f "$f" ] || missing="$missing $f"; done
   command -v ssh-keygen >/dev/null 2>&1 || missing="$missing ssh-keygen"

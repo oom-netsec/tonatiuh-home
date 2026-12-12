@@ -1,0 +1,101 @@
+#!/bin/bash
+# get.sh (design 0.5 §2): against a fake Release served here, signed with a test key. It installs only what the pinned key signed and
+# SHA256SUMS lists, and stops on anything else: a bad signature, a bad sum, a version that does not exist, another key. On a machine
+# that already has Tonatiuh it updates instead. The test copy differs from get.sh only in the key, the Releases URL and http
+# (release/tools/get-for.sh, the same one the matrix uses).
+set -u
+R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); failures=0; srv=
+trap '[ -z "$srv" ] || kill "$srv" 2>/dev/null; rm -rf "$tmp"' EXIT
+ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
+echo "get.sh"
+get=$R/release/get.sh; variant=$R/release/tools/get-for.sh
+[ -f "$get" ] && [ -x "$variant" ] || { fail "release/get.sh or release/tools/get-for.sh is missing"; exit 1; }
+
+# keys: the test's release key and another one
+ssh-keygen -q -t ed25519 -N '' -C test -f "$tmp/key"; ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
+sign() { rm -f "$2.sig"; ssh-keygen -q -Y sign -f "$1" -n tonatiuh-release "$2"; }
+# a fake package 9.9.9: its install.sh and CLI only say what they were called with
+pkg() { # <dir> <version>
+  mkdir -p "$1/$2"; printf 'version=%s\n' "$2" >"$1/$2/version.txt"
+  printf '#!/bin/sh\necho "install.sh $*" >>"%s/ran"\n[ "$2" != --key ] || cat "$3" >"%s/key-given"\n' "$tmp" "$tmp" >"$1/$2/install.sh"
+  (cd "$1" && tar -czf "tonatiuh-$2.tar.gz" "$2" && rm -rf "$2" && sha256sum "tonatiuh-$2.tar.gz" >SHA256SUMS)
+  sign "$tmp/key" "$1/tonatiuh-$2.tar.gz"; sign "$tmp/key" "$1/SHA256SUMS"
+}
+rel=$tmp/www/r; pkg "$rel/download/v9.9.9" 9.9.9; pkg "$rel/download/v9.9.6" 9.9.6; mkdir -p "$rel/latest"; ln -s ../download/v9.9.9 "$rel/latest/download"
+port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+(cd "$tmp/www" && exec python3 -I -m http.server --bind 127.0.0.1 "$port" >/dev/null 2>&1) & srv=$!
+for _ in $(seq 50); do curl -fs "http://127.0.0.1:$port/r/download/v9.9.9/SHA256SUMS" >/dev/null && break; sleep 0.1; done
+"$variant" "$get" "$tmp/key.pub" "http://127.0.0.1:$port/r" >"$tmp/get.sh" || fail "get-for.sh failed"
+
+# root is faked (id -u says 0) so nothing here needs sudo; the CLI of an installation already here is faked too
+mkdir -p "$tmp/bin"; printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"\n' >"$tmp/bin/id"
+printf '#!/bin/sh\necho "tonatiuh $*" >>"%s/ran"\n' "$tmp" >"$tmp/bin/tonatiuh"; chmod +x "$tmp/bin/"*
+run() { # <get.sh> [args…]: in a clean environment, with no installation (TONATIUH_ROOT empty) unless $root is set
+  rm -f "$tmp/ran"; env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" TONATIUH_ROOT="${root:-$tmp/none}" ${SH:-sh} "$@" >"$tmp/out" 2>&1
+}
+says() { grep -qi -- "$1" "$tmp/out"; }
+
+run "$tmp/get.sh" --yes && grep -qx 'install.sh --require-signature --key /[^ ]*/tonatiuh-release.pub --yes' "$tmp/ran" &&
+  ok "the latest Release, signed and summed: install.sh runs (--require-signature, with the key get.sh checked with)" || fail "a good Release: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+[ "$(cut -d' ' -f1,2 "$tmp/key-given" 2>/dev/null)" = "$(cut -d' ' -f1,2 "$tmp/key.pub")" ] && ok "install.sh is given the key get.sh checked with" || fail "install.sh got another key: $(cat "$tmp/key-given" 2>/dev/null)"
+run "$tmp/get.sh" --version 9.9.9 --yes && [ -s "$tmp/ran" ] && ok "--version 9.9.9: installs that one" || fail "--version 9.9.9: $(tail -3 "$tmp/out")"
+nothing() { [ ! -e "$tmp/ran" ]; }
+run "$tmp/get.sh" --version 1.2.3 --yes; e=$?
+[ $e != 0 ] && nothing && says 1.2.3 && ok "a version that does not exist: stops, naming it" || fail "a version that does not exist: exit $e: $(tail -3 "$tmp/out")"
+
+broken() { # <case> <what to break in the Release, run in it> <word expected in the message>: v9.9.9 broken, then put back
+  rm -rf "$tmp/keep"; cp -a "$rel/download/v9.9.9" "$tmp/keep"
+  (cd "$rel/download/v9.9.9" && eval "$2")
+  run "$tmp/get.sh" --version 9.9.9 --yes; e=$?
+  rm -rf "$rel/download/v9.9.9"; mv "$tmp/keep" "$rel/download/v9.9.9"
+  [ $e != 0 ] && nothing && says "$3" && ok "$1: stops before installing" || fail "$1: exit $e, ran: $(cat "$tmp/ran" 2>/dev/null): $(tail -3 "$tmp/out")"
+}
+broken "SHA256SUMS signed by another key" 'rm -f SHA256SUMS.sig; ssh-keygen -q -Y sign -f "$tmp/other" -n tonatiuh-release SHA256SUMS' signature
+broken "SHA256SUMS changed after it was signed" 'sed -i "s/^[0-9a-f]*/$(printf %064d 0)/" SHA256SUMS' signature
+broken "no SHA256SUMS.sig" 'rm -f SHA256SUMS.sig' SHA256SUMS.sig
+broken "a package that does not match SHA256SUMS" 'echo x >>tonatiuh-9.9.9.tar.gz' sum
+broken "the package signed by another key (its sum right)" 'rm -f tonatiuh-9.9.9.tar.gz.sig; ssh-keygen -q -Y sign -f "$tmp/other" -n tonatiuh-release tonatiuh-9.9.9.tar.gz' signature
+broken "the signed SHA256SUMS of another release (9.9.6) in this one" 'cp ../v9.9.6/SHA256SUMS ../v9.9.6/SHA256SUMS.sig .' 9.9.6
+# the key swapped: the shipped get.sh (the pinned release key) against this Release, signed with the test key
+"$variant" "$get" - "http://127.0.0.1:$port/r" >"$tmp/get-pinned.sh"
+grep -qF "$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")" "$tmp/get-pinned.sh" || fail "get-for.sh with «-» did not keep the pinned key"
+run "$tmp/get-pinned.sh" --yes; e=$?
+[ $e != 0 ] && nothing && says signature && ok "a Release signed with another key than the pinned one: stops" || fail "swapped key: exit $e: $(tail -3 "$tmp/out")"
+
+# the shipped one: build.sh makes it with the pinned key and the repository's https Releases URL
+"$variant" "$get" - "https://example.com/someone/tonatiuh/releases" >"$tmp/get-shipped.sh" &&
+  grep -qx "RELEASES='https://example.com/someone/tonatiuh/releases'" "$tmp/get-shipped.sh" && 
+  grep -qx "PINNED_KEY='$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")'" "$tmp/get-shipped.sh" &&
+  ok "for an https Releases URL and «-»: the pinned key, https only" || fail "the shipped form: $(grep -E '^(RELEASES|PROTO|PINNED_KEY)=' "$tmp/get-shipped.sh")"
+grep -q 'release/tools/get-for.sh release/get.sh - "${repo_url}releases" >release/output/get.sh' "$R/release/build.sh" &&
+  ok "build.sh makes release/output/get.sh that way, from the repository URL" || fail "build.sh does not make release/output/get.sh with get-for.sh"
+# the test copy is generated from the shipped one and differs from it only in the two constants: the key and the Releases URL
+d=$(diff "$tmp/get-shipped.sh" "$tmp/get.sh" | grep '^[<>]' | sed 's/^[<>] //' | cut -d= -f1 | sort -u | tr '\n' ' ')
+[ "$d" = "PINNED_KEY RELEASES " ] && ok "the test copy differs from the shipped get.sh only in PINNED_KEY and RELEASES" || fail "the test copy also differs in: $d"
+# already installed: it updates, never installs again
+mkdir -p "$tmp/installed"; echo '{}' >"$tmp/installed/install.json"
+root=$tmp/installed run "$tmp/get.sh" --yes && grep -q '^tonatiuh update /.*/9\.9\.9 --yes$' "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
+  ok "with Tonatiuh installed: «tonatiuh update», not install.sh" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+
+# not root: sudo only when asked for; without a terminal to ask on, only with --yes
+printf '#!/bin/sh\n[ "$1" = -u ] && echo 1000 || exec /usr/bin/id "$@"\n' >"$tmp/bin/id"
+printf '#!/bin/sh\necho "sudo $*" >>"%s/ran"\n' "$tmp" >"$tmp/bin/sudo"; chmod +x "$tmp/bin/sudo"
+SH="setsid -w sh" run "$tmp/get.sh" </dev/null; e=$?   # setsid: no controlling terminal
+[ $e != 0 ] && nothing && says --yes && ok "not root, no terminal and no --yes: stops and says how (sudo)" || fail "not root without --yes: exit $e: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+run "$tmp/get.sh" --yes && grep -q '^sudo sh /.*/9\.9\.9/install\.sh --require-signature --key /[^ ]*/tonatiuh-release\.pub --yes$' "$tmp/ran" && says 'sudo' &&
+  ok "not root with --yes: install.sh through sudo, said first" || fail "not root with --yes: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+
+# the shipped file: unbuilt it refuses; POSIX sh; the same key as install.sh and release/signing
+run "$get" --yes; e=$?
+[ $e != 0 ] && nothing && says 'not built' && ok "get.sh as it is in the tree (no Releases URL): refuses" || fail "unbuilt get.sh: exit $e: $(tail -3 "$tmp/out")"
+head -1 "$get" | grep -qx '#!/bin/sh' && shellcheck -s sh "$get" && ok "POSIX sh (shellcheck -s sh)" || fail "get.sh is not clean POSIX sh"
+for s in dash "busybox sh"; do
+  command -v "${s%% *}" >/dev/null || { echo "  - $s not here"; continue; }
+  SH=$s run "$tmp/get.sh" --yes; :   # (id says 1000 now: through the fake sudo)
+  grep -q 'install.sh --require-signature --key' "$tmp/ran" 2>/dev/null && ok "runs under $s" || fail "under $s: $(tail -3 "$tmp/out")"
+done
+k=$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$get")
+[ -n "$k" ] && [ "$k" = "$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$R/release/install.sh")" ] && [ "$k" = "$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")" ] &&
+  ok "the pinned key: the same in get.sh, install.sh and release/signing" || fail "get.sh's pinned key differs from install.sh's or release/signing's"
+
+echo; [ "$failures" = 0 ] && echo "get: all green" || echo "get: $failures failed"; exit "$failures"

@@ -1,0 +1,27 @@
+#!/bin/bash
+# Publishes a built docs site (site.mjs) into a checkout of the gh-pages branch, from the laptop: first the guardian with the blocklist
+# (and gitleaks) over what was built; then v<version>/ is put in place and the root index.html updated. Older versions are never
+# touched: each release's pages stay at their path, which every installed version's «Help» links to. It commits; pushing is the
+# owner's, with the command it prints. Nothing goes through Actions or holds a secret.
+# Usage: publish.sh <built folder> <gh-pages checkout> <version>
+# (only in tests, with TONATIUH_TEST=1: TONATIUH_GUARDIAN replaces the guardian)
+set -euo pipefail
+built=${1:?usage: publish.sh <built folder> <gh-pages checkout> <version>}; pages=${2:?}; v=${3:?}
+here=$(cd "$(dirname "$0")" && pwd)
+[[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a version: $v" >&2; exit 2; }
+[ -d "$built/v$v" ] && [ -f "$built/index.html" ] || { echo "$built has no v$v/ and index.html: build that version with site.mjs" >&2; exit 2; }
+others=$(find "$built" -mindepth 1 -maxdepth 1 ! -name "v$v" ! -name index.html -printf '%f ')
+[ -z "$others" ] || { echo "$built holds more than v$v/ and index.html ($others): nothing is published" >&2; exit 2; }
+[ "$(git -C "$pages" rev-parse --abbrev-ref HEAD 2>/dev/null)" = gh-pages ] || { echo "$pages is not a checkout of gh-pages" >&2; exit 2; }
+[ -z "$(git -C "$pages" status --porcelain)" ] || { echo "$pages has uncommitted changes" >&2; exit 2; }
+
+guardian=("$here/../guardian/guardian.sh" --tree)
+[ "${TONATIUH_TEST:-}" != 1 ] || [ -z "${TONATIUH_GUARDIAN:-}" ] || guardian=("$TONATIUH_GUARDIAN")
+[ "${TONATIUH_TEST:-}" = 1 ] || [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "missing TONATIUH_BLOCKLIST=<readable file>: the site goes through the guardian first" >&2; exit 2; }
+"${guardian[@]}" "$built" || { echo "the guardian found the above in the built site: nothing is published" >&2; exit 1; }
+
+rm -rf "${pages:?}/v$v"; cp -a "$built/v$v" "$pages/v$v"; cp "$built/index.html" "$pages/index.html"
+touch "$pages/.nojekyll"   # the pages as they are, without GitHub's Jekyll
+git -C "$pages" add -A
+TZ=UTC git -C "$pages" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "Docs site $v"
+echo "published v$v in $pages ($(git -C "$pages" rev-parse --short HEAD)); push it with: git -C $pages push <repository> gh-pages"

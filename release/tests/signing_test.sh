@@ -47,6 +47,15 @@ run --llave "$tmp/missing.pub" --exigir-firma --plan; ! grep -q 'install ran' "$
 run --llave "$tmp/key.pub" --exigir-firma --plan && grep -q 'install ran: install --plan$' "$tmp/s" && ok "--llave <path>: checks with that key, and neither option is passed along" || fail "--llave: $(cat "$tmp/s")"
 # 0.4: the English options; the Spanish ones above stay as aliases until 1.0
 run --key "$tmp/key.pub" --require-signature --plan && grep -q 'install ran: install --plan$' "$tmp/s" && ok "--key and --require-signature (0.4 names): checked, and neither passed along" || fail "--key: $(cat "$tmp/s")"
+# --key with a key other than the pinned one (a fork's): it checks with it, but warns, naming both fingerprints, in en and es
+ofpr=$(ssh-keygen -lf "$tmp/other.pub" | cut -d' ' -f2)
+build; ssh-keygen -q -Y sign -f "$tmp/other" -n tonatiuh-release "$tmp/d/tonatiuh-9.9.9.tar.gz" 2>/dev/null
+run --key "$tmp/other.pub" --plan && grep -q 'install ran' "$tmp/s" && grep -qi 'warning.*not the release key' "$tmp/s" && grep -qF "$ofpr" "$tmp/s" && grep -qF "$fpr" "$tmp/s" &&
+  ok "--key with another key than the pinned one: checks with it and warns, naming both fingerprints" || fail "--key other, no warning: $(cat "$tmp/s")"
+LANG=es_MX.UTF-8 sh "$tmp/d/9.9.9/install.sh" --key "$tmp/other.pub" --plan >"$tmp/s" 2>&1; grep -qi 'aviso.*no es la llave de las versiones' "$tmp/s" && grep -qF "$ofpr" "$tmp/s" &&
+  ok "and in Spanish" || fail "--key other, es: $(cat "$tmp/s")"
+build; "$R/release/sign.sh" "$tmp/key" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1
+run --key "$tmp/key.pub" --plan && ! grep -qi 'not the release key' "$tmp/s" && ok "--key with the pinned key itself: no warning" || fail "--key pinned: $(cat "$tmp/s")"
 run --llave "$tmp/other.pub" --plan; ! grep -q 'install ran' "$tmp/s" && ok "--llave with another key: stops" || fail "--llave other: $(cat "$tmp/s")"
 "$R/release/sign.sh" "$tmp/missing" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 && fail "sign.sh with a missing key should fail" || ok "sign.sh without the key: fails"
 echo; [ "$failures" = 0 ] && echo "signing: all green" || echo "signing: $failures red"; [ "$failures" = 0 ]

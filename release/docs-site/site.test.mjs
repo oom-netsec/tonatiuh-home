@@ -1,0 +1,142 @@
+// The docs site (design 0.5 §3): docs/ and docs/es/ (and the README as each language's index) rendered into v<version>/ and
+// v<version>/es/, links following the pages, GitHub's heading ids, nothing from third parties, and a publish that never removes an
+// older version. With a small repo built here and with the real docs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build, slugger } from './site.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '../..');
+const repo = 'https://example.com/someone/tonatiuh/';
+
+// a theme like Frontend's docs-theme.mjs: page() lays the parts out, assets() gives the stylesheet
+const theme = {
+  page: ({ lang, title, body, nav, version, alternate, root: r }) =>
+    `<!doctype html><html lang="${lang}"><title>${title}</title><link rel="stylesheet" href="${r}theme.css">` +
+    `<nav>${nav.map((n) => `<a href="${n.href}"${n.current ? ' aria-current="page"' : ''}>${n.title}</a>`).join('')}</nav>` +
+    (alternate ? `<a class="alt" hreflang="${alternate.lang}" href="${alternate.href}">alt</a>` : '') + `<main data-v="${version}">${body}</main></html>`,
+  assets: () => [{ path: 'theme.css', bytes: Buffer.from('body{}') }],
+};
+
+function files(d, base = d) {
+  return readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), base) : [relative(base, join(d, n))])).sort();
+}
+function small() {
+  const r = mkdtempSync(join(tmpdir(), 'site-'));
+  const w = (p, s) => { mkdirSync(dirname(join(r, p)), { recursive: true }); writeFileSync(join(r, p), s); };
+  w('README.md', '# Tonatiuh\n\nSee [install](docs/installation.md#raspberry-pi-writing-the-image), [the licence](LICENSE), ' +
+    '[releases](../../releases/latest) and ![shot](docs/screenshots/a.png).\n\n<p align="center"><img src="docs/screenshots/a.png" onerror="alert(1)" alt="a"><img src="brand/logo.svg" alt="logo"></p>\n');
+  w('README.es.md', '# Tonatiuh\n\nVe [instalar](docs/es/instalacion.md).\n');
+  w('docs/installation.md', '# Installation\n\n## Raspberry Pi: writing the image\n\n## Updating from 0.3\n\n## Updating from 0.3\n\n' +
+    '## Ñandú, café & «tildes»\n\nBack to [the start](../README.md) and [devices](devices/README.md#tp-link). Use <device> here; <b>bold</b>.\n' +
+    '<script>alert(1)</script>\n');
+  w('docs/devices/README.md', '# Devices\n\n## TP-Link\n\n[Cameras](cameras.md), [by hand](cameras.md#by-hand) and [a guide](../../release/signing/tonatiuh-release.pub).\n');
+  w('docs/devices/cameras.md', '# Cameras\n\n<a id="by-hand"></a>\n\nText.\n');
+  w('docs/glossary.md', '# Glossary\n');
+  w('docs/es/instalacion.md', '# Instalación\n\n[Inicio](../../README.es.md)\n');
+  w('docs/es/devices/README.md', '# Aparatos\n');
+  w('docs/screenshots/a.png', 'png');
+  w('brand/logo.svg', '<svg/>'); w('brand/other.svg', '<svg/>');
+  return r;
+}
+
+test('GitHub slugs: lowercase, punctuation out, spaces to hyphens, repeats numbered', () => {
+  const s = slugger();
+  assert.equal(s('Raspberry Pi: writing the image'), 'raspberry-pi-writing-the-image');
+  assert.equal(s('Updating from 0.3'), 'updating-from-03');
+  assert.equal(s('Updating from 0.3'), 'updating-from-03-1');
+  assert.equal(s('2. The browser warning and the fingerprint'), '2-the-browser-warning-and-the-fingerprint');
+  assert.equal(s('Ñandú, café & «tildes»'), 'ñandú-café--tildes');
+});
+
+test('a small repo: pages, links, ids, languages, assets', async () => {
+  const src = small(); const out = mkdtempSync(join(tmpdir(), 'out-'));
+  await build({ src, out, version: '9.9.9', repo, theme });
+  const v = join(out, 'v9.9.9'); const read = (p) => readFileSync(join(v, p), 'utf8');
+  assert.deepEqual(files(v), ['devices/cameras.html', 'devices/index.html', 'es/devices/index.html', 'es/index.html', 'es/instalacion.html',
+    'glossary.html', 'index.html', 'installation.html', 'repository/brand/logo.svg', 'screenshots/a.png', 'theme.css']);
+  const index = read('index.html');
+  assert.match(index, /href="installation\.html#raspberry-pi-writing-the-image"/);
+  assert.match(index, /href="https:\/\/example\.com\/someone\/tonatiuh\/blob\/v9\.9\.9\/LICENSE"/, 'a file outside docs: the repository at the tag');
+  assert.match(index, /href="https:\/\/example\.com\/someone\/tonatiuh\/releases\/latest"/, 'a GitHub page of the repository');
+  assert.match(index, /<img src="screenshots\/a\.png" alt="shot"/); assert.match(index, /<img src="screenshots\/a\.png" alt="a">/, 'raw HTML too');
+  assert.match(index, /hreflang="es" href="es\/index\.html"/);
+  assert.match(index, /<img src="repository\/brand\/logo\.svg" alt="logo">/, 'an image from outside docs/: copied, only the ones shown');
+  const inst = read('installation.html');
+  for (const id of ['raspberry-pi-writing-the-image', 'updating-from-03', 'updating-from-03-1', 'ñandú-café--tildes']) assert.match(inst, new RegExp(`id="${id}"`));
+  assert.match(inst, /href="index\.html"/); assert.match(inst, /href="devices\/index\.html#tp-link"/);
+  assert.match(inst, /&lt;device&gt;/, 'an unknown tag is shown as text'); assert.match(inst, /<b>bold<\/b>/);
+  assert.doesNotMatch(inst, /<script/i, 'no script, ever');
+  assert.doesNotMatch(index, /onerror/i, 'no event attributes');
+  assert.match(inst, /hreflang="es" href="es\/instalacion\.html"/);
+  assert.doesNotMatch(read('glossary.html'), /class="alt"/, 'no Spanish page: no language switch');
+  const dev = read('devices/index.html');
+  assert.match(dev, /href="cameras\.html"/); assert.match(dev, /href="cameras\.html#by-hand"/, 'an anchor set by hand with <a id>'); assert.match(dev, /href="\.\.\/theme\.css"/, 'assets relative to the page');
+  assert.match(dev, /href="https:\/\/example\.com\/someone\/tonatiuh\/blob\/v9\.9\.9\/release\/signing\/tonatiuh-release\.pub"/);
+  assert.match(read('es/instalacion.html'), /href="index\.html"/); assert.match(read('es/instalacion.html'), /hreflang="en" href="\.\.\/installation\.html"/);
+  assert.match(read('es/instalacion.html'), /href="\.\.\/theme\.css"/);
+  assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /url=v9\.9\.9\/index\.html/, 'the root index points to this version');
+});
+
+test('a link to a page or anchor that does not exist stops the build', async () => {
+  const src = small(); writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n[x](installation.md#nowhere)\n');
+  await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), /installation\.md#nowhere/);
+});
+test('a link to a page that does not exist stops the build', async () => {
+  const src = small(); writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n[x](nowhere.md)\n');
+  await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), /nowhere\.md: no such page/);
+});
+
+test('the real docs: every internal link and anchor resolves, nothing from third parties', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'out-'));
+  await build({ src: root, out, version: '9.9.9', repo, theme });
+  const v = join(out, 'v9.9.9'); const all = files(v).filter((f) => f.endsWith('.html'));
+  assert.ok(all.includes('index.html') && all.includes('es/index.html') && all.includes('devices/index.html') && all.includes('es/usuario.html'));
+  for (const f of all) {
+    const h = readFileSync(join(v, f), 'utf8');
+    assert.doesNotMatch(h, /<script|<iframe|<link[^>]+href="https?:/i, `${f}: a script, a frame or an outside stylesheet`);
+    assert.doesNotMatch(h, /\ssrc="(https?:)?\/\//i, `${f}: something loaded from another site`);
+    for (const [, href, id] of h.matchAll(/href="([^":#]*\.html)?(?:#([^"]*))?"/g)) {
+      const target = href ? join(dirname(join(v, f)), href) : join(v, f);
+      assert.ok(existsSync(target), `${f}: ${href} does not exist`);
+      if (id) assert.match(readFileSync(target, 'utf8'), new RegExp(`id="${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`), `${f}: #${id} is not in ${href || f}`);
+    }
+  }
+});
+
+test('marked is the site builder\'s only, never the app\'s', () => {
+  const lock = JSON.parse(readFileSync(join(root, 'frontend/package-lock.json'), 'utf8'));
+  assert.ok(!Object.keys(lock.packages).some((p) => p.endsWith('node_modules/marked')), 'marked is in the frontend lockfile');
+  const mine = JSON.parse(readFileSync(join(here, 'package-lock.json'), 'utf8')).packages['node_modules/marked'];
+  assert.equal(mine.version, '18.3.0'); assert.ok(mine.dev, 'a devDependency'); assert.match(mine.integrity, /^sha512-/);
+  assert.match(readFileSync(join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8'), /marked 18\.3\.0[\s\S]*MIT/, 'its licence in the notices');
+});
+
+test('publish: a new version is added next to the older ones, which stay as they were', () => {
+  const t = mkdtempSync(join(tmpdir(), 'pub-')); const pages = join(t, 'pages'); const built = join(t, 'built');
+  const git = (...a) => execFileSync('git', ['-C', pages, '-c', 'user.name=x', '-c', 'user.email=x@x.invalid', ...a], { encoding: 'utf8' });
+  mkdirSync(join(pages, 'v0.4.9'), { recursive: true }); execFileSync('git', ['init', '-q', '-b', 'gh-pages', pages]);
+  writeFileSync(join(pages, 'v0.4.9/index.html'), 'old'); writeFileSync(join(pages, 'index.html'), 'root'); git('add', '-A'); git('commit', '-qm', 'old');
+  mkdirSync(join(built, 'v9.9.9'), { recursive: true }); writeFileSync(join(built, 'v9.9.9/index.html'), 'new'); writeFileSync(join(built, 'index.html'), 'newroot');
+  execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true' } });
+  assert.equal(readFileSync(join(pages, 'v0.4.9/index.html'), 'utf8'), 'old', 'the older version is kept');
+  assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new'); assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'newroot');
+  assert.match(git('log', '--format=%s', '-1'), /9\.9\.9/); assert.equal(git('status', '--porcelain'), '');
+  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '0.4.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }),
+    'a built folder that is not the version asked for');
+  writeFileSync(join(built, 'v9.9.9/index.html'), 'leak');
+  mkdirSync(join(built, 'v0.4.9')); writeFileSync(join(built, 'v0.4.9/index.html'), 'other');
+  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }),
+    'a built folder with another version in it');
+  assert.equal(readFileSync(join(pages, 'v0.4.9/index.html'), 'utf8'), 'old'); assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new');
+  execFileSync('rm', ['-r', join(built, 'v0.4.9')]);
+  writeFileSync(join(built, 'v9.9.9/index.html'), 'leak');
+  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/false' }, stdio: 'pipe' }),
+    'the guardian says no: nothing is published');
+  assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new');
+});

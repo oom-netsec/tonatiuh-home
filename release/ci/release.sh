@@ -22,6 +22,7 @@ release/sd-image/first-run_test.sh >/dev/null; echo "  ✓ the SD image's first 
 release/sd-image/build_test.sh >/dev/null; echo "  ✓ building the SD image: pinned base and only its own loop device"
 release/tests/clean_test.sh >/dev/null; echo "  ✓ clean: nothing from the laptop in what is published"
 release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linked when given, refused when malformed, never in the tree"
+release/tests/get_test.sh >/dev/null; echo "  ✓ get.sh: installs only what the pinned key signed and SHA256SUMS lists, updates what is installed"
 release/tests/rewrite_history_test.sh >/dev/null; echo "  ✓ the history rewrite: +0000 dates at the same instant, cited hashes follow, trees and the source untouched"
 release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app (en, es)"
 release/tests/gitleaks_exemptions_test.sh >/dev/null; echo "  ✓ gitleaks: no exemption outlives what it was for"

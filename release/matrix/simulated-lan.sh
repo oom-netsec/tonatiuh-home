@@ -30,5 +30,7 @@ device() {
 device modem 10.66.0.254 fe python3 "$S/modem.py"
 device tplink 10.66.0.10 0a python3 "$S/tplink.py" 80 8081
 device telefono 10.66.0.11 0b
+# the get: cells' fake Release (cell.sh puts it in $S/release first)
+[ ! -d "$S/release" ] || device release 10.66.0.30 1e python3 "$S/release-server.py" "$S/release"
 # the simulated LAN rules: it holds the default route (metric 1, ahead of DHCP's)
 ip route replace default via 10.66.0.254 dev simlan metric 1

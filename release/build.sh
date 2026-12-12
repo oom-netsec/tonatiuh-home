@@ -110,4 +110,6 @@ tar -C release/output --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeri
 release/clean.sh "release/output/tonatiuh-$version.tar.gz" || { echo "the package carries something from this laptop: it is not published" >&2; rm -f "release/output/tonatiuh-$version.tar.gz"; exit 1; }
 # the package's sum, next to it, for the Release: whoever downloads it checks it with «sha256sum -c tonatiuh-<version>.tar.gz.sha256»
 (cd release/output && sha256sum "tonatiuh-$version.tar.gz" >"tonatiuh-$version.tar.gz.sha256")
+# get.sh for this repository's Releases (design 0.5 §2): only with the repository URL, which never lives in the tree
+[ -z "$repo_url" ] || release/tools/get-for.sh release/get.sh - "${repo_url}releases" >release/output/get.sh
 echo "$output ($(du -sh "$output" | cut -f1)), release/output/tonatiuh-$version.tar.gz and its .sha256"

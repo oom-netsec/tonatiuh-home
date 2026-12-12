@@ -74,7 +74,8 @@ fi
   -kernel "$T/vmlinuz" -initrd "$T/initrd" -append "root=/dev/vda2 rootfstype=ext4 rootwait rw console=ttyAMA0" \
   -drive "file=$T/pi.img,if=virtio,format=raw" \
   -netdev "$net,hostfwd=tcp:127.0.0.1:$PSSH-:22,hostfwd=tcp:127.0.0.1:$PWEB-:443" -device virtio-net-pci,netdev=n0
-S=("${N[@]}" ssh -q -i "$T/key" -p "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes root@127.0.0.1)
+# -F /dev/null: inside the namespace the system's ssh_config files belong to nobody, and ssh refuses them
+S=("${N[@]}" ssh -q -F /dev/null -i "$T/key" -p "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes root@127.0.0.1)
 wait_for() { local until_s=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $until_s ] || return 1; sleep 15; done; }
 wait_for 2400 "${S[@]}" true || fail "the image did not boot to SSH (console.log)"
 ok "booted: $("${S[@]}" 'cat /etc/os-release | sed -n "s/^PRETTY_NAME=//p"; uname -r' | tr '\n' ' ')"
@@ -89,7 +90,8 @@ else
   ok "an address and no router (no default route)"
 fi
 note() { "${S[@]}" 'cat /boot/firmware/tonatiuh-first-run.txt' 2>/dev/null; }
-ready() { note | grep -q 'One-time code / Código de un uso: *[A-Za-z0-9]\{8\}'; }
+# the note read once, then searched (with pipefail, «note | grep -q» can fail on a match: ssh gets SIGPIPE when grep stops early)
+ready() { local n; n=$(note) && grep -q 'One-time code / Código de un uso: *[A-Za-z0-9]\{8\}' <<<"$n"; }
 restarts() { "${S[@]}" 'systemctl show -p NRestarts --value tonatiuh-first-run' 2>/dev/null || echo 0; }
 # done, or the unit has failed five times (it retries every 30 s for ever: no point waiting the whole time)
 done_or_failing() { ready || [ "$(restarts)" -ge 5 ]; }
@@ -101,7 +103,8 @@ if ! wait_for 5400 done_or_failing || ! ready; then
   fail "no «Ready» note with a code after $(restarts) failed first runs: $(note | head -3 | tr '\n' ' ')"
 fi
 ok "first run done offline: the note on the boot partition has the one-time code"
-if [ -z "$router" ]; then note | grep -q 'No router (default route)' && note | grep -qF "https://$("${S[@]}" 'ip -4 -o addr show scope global | grep -v docker | sed -n "s|.* inet \([0-9.]*\)/.*|\1|p" | head -1')" || fail "the note does not give the address or say there is no router: $(note | tr '\n' ' ')"
+if [ -z "$router" ]; then n=$(note); addr=$("${S[@]}" 'ip -4 -o addr show scope global | grep -v docker | sed -n "s|.* inet \([0-9.]*\)/.*|\1|p" | head -1')
+  [ -n "$addr" ] && grep -q 'No router (default route)' <<<"$n" && grep -qF "https://$addr" <<<"$n" || fail "the note does not give the address ($addr) or say there is no router: $(tr '\n' ' ' <<<"$n")"
   ok "and, with no router, the note gives the Pi's address and says so"; fi
 web() { "${N[@]}" curl -sk --max-time 20 --resolve "tonatiuh.local:$PWEB:127.0.0.1" "https://tonatiuh.local:$PWEB$1" "${@:2}"; }
 [ "$(web / -o /dev/null -w '%{http_code}')" = 200 ] && web /api/v1/live -o /dev/null -f || fail "the home page or /api/v1/live do not answer"

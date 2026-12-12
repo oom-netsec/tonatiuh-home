@@ -51,6 +51,12 @@ fi
 fi
 # the Pi's IP, from its route (the installer's output is not there if it was skipped)
 ip=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
+# no default route (a bare switch, a LAN with no gateway): the address the installer chose, and the note says why
+router=
+if [ -z "$ip" ]; then
+  ip=$(sed -n 's/^IP_LAN=//p' "$SYSROOT/opt/tonatiuh/tonatiuh.env" 2>/dev/null | head -1)
+  router="No router (default route) found: this is the Pi's own address on its network. / Sin router (ruta por defecto): es la dirección de la Pi en su red."
+fi
 # the core generates the code as soon as it starts: wait up to 5 minutes
 i=0; while [ ! -s "$SYSROOT/opt/tonatiuh/data/first-run.txt" ] && [ $i -lt 60 ]; do sleep 5; i=$((i + 1)); done
 code=$(cat "$SYSROOT/opt/tonatiuh/data/first-run.txt" 2>/dev/null)
@@ -61,11 +67,13 @@ while [ -z "$fingerprint" ] && [ $i -lt 24 ]; do
     sed -n 's/.*"caFingerprint":"\([0-9a-f]*\)".*/\1/p')
   [ -n "$fingerprint" ] || sleep 5; i=$((i + 1))
 done
-write_note "Tonatiuh $v" "" \
+set -- "Tonatiuh $v" "" \
   "Open / Abre:            https://tonatiuh.local   (or / o https://${ip:-<the Pi IP / la IP de la Pi>})" \
   "One-time code / Código de un uso:   ${code:-(sudo tonatiuh status)}" \
   "Certificate fingerprint / Huella del certificado (SHA-256):" "  ${fingerprint:-(shown by the wizard / la muestra el asistente)}" "" \
   "The code works once and expires in 24 hours. / El código sirve una sola vez y vence en 24 horas."
+[ -z "$router" ] || set -- "$@" "" "$router"
+write_note "$@"
 systemctl disable tonatiuh-first-run.service >/dev/null 2>&1 || true
 systemctl enable --now tonatiuh-notice.timer >/dev/null 2>&1 || true   # so the note says «already used» when the wizard is finished
 rm -rf "$PKG"

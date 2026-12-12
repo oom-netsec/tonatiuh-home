@@ -52,7 +52,11 @@ rm "$E/offline"; run && a | grep -q 'QWERTY23' && ok "with a network, the next t
 prepare 0; touch "$E/offline"; mkdir -p "$S/usr/bin"; printf '#!/bin/sh\n' >"$S/usr/bin/docker"; chmod +x "$S/usr/bin/docker"
 run && a | grep -q 'QWERTY23' && grep -q '^install --yes --firewall no$' "$E/log" && ok "the engine in the image and no network: installs offline (no --install-engine) and leaves the code" ||
   fail "engine in the image, offline: $(tail -2 "$tmp/s"); $(grep install "$E/log"); $(a)"
-a | grep -q 'the Pi IP' && ok "with no network, the note says to look up the Pi's IP" || fail "offline note: $(a)"
+# no default route: the note has the address the installer chose (tonatiuh.env) and says there was no router
+prepare 0; touch "$E/offline"; mkdir -p "$S/usr/bin"; printf '#!/bin/sh\n' >"$S/usr/bin/docker"; chmod +x "$S/usr/bin/docker"
+sed -i 's|^echo "Listo|mkdir -p "$TONATIUH_SYSROOT/opt/tonatiuh"; echo IP_LAN=192.0.2.20 >"$TONATIUH_SYSROOT/opt/tonatiuh/tonatiuh.env"\necho "Listo|' "$S/opt/tonatiuh-package/9.9.9/install.sh"
+run; a | grep -q 'https://192.0.2.20' && a | grep -q 'No router (default route)' && a | grep -q 'Sin router (ruta por defecto)' &&
+  ok "no default route: the note has the installer's address and says there is no router (en and es)" || fail "offline note: $(a)"
 # the engine could not be downloaded (a mirror down or no way out to the internet): the note also asks for internet
 prepare 0
 printf '#!/bin/sh\necho "install $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-package/9.9.9/install.sh"

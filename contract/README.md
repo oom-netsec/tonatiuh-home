@@ -24,7 +24,7 @@ Before 1.0, any change bumps the minor version and is noted here. From 1.0 on: c
 
 ## 0.5 (unreleased)
 
-- `About.siteBase` (optional): the docs site (GitHub Pages) of the running release, `https://<owner, lower-cased>.github.io/<repo>/v<version>/`, derived from the repository. Missing when the build is not a release or its repository is not on github.com; `docsBase` keeps its meaning.
+- `About.siteBase` (optional): the docs site (GitHub Pages) of the running release, `https://<owner, lower-cased>.github.io/<repo>/v<version>/`, derived from the repository. Missing when the build is not a published release (x.y.z, no -rc) or its repository is not on github.com; `docsBase` keeps its meaning.
 
 ## 0.4 (unreleased)
 

@@ -166,9 +166,9 @@ func TestAboutGivesSiteBase(t *testing.T) {
 			t.Errorf("%s: %v", repo, got)
 		}
 	}
-	for _, v := range []string{"development", "test", "1.0/../x", ""} {
+	for _, v := range []string{"development", "test", "1.0/../x", "", "0.5.0-rc.1"} {
 		if siteBase("https://github.com/example/tonatiuh/", v) != nil {
-			t.Errorf("%q is not a release", v)
+			t.Errorf("%q is not a published release", v)
 		}
 	}
 	for _, bad := range []string{"", "https://example.invalid/tonatiuh/", "https://gitlab.com/example/tonatiuh/", "https://www.github.com/example/tonatiuh/",

@@ -66,6 +66,10 @@ test('a small repo: pages, links, ids, languages, assets', async () => {
   assert.match(index, /href="https:\/\/example\.com\/someone\/tonatiuh\/releases\/latest"/, 'a GitHub page of the repository');
   assert.match(index, /<img src="screenshots\/a\.png" alt="shot"/); assert.match(index, /<img src="screenshots\/a\.png" alt="a">/, 'raw HTML too');
   assert.match(index, /hreflang="es" href="es\/index\.html"/);
+  assert.match(index, /<title>Tonatiuh<\/title>/, 'the home page is «Tonatiuh», not «README»');
+  assert.match(index, /<nav><a href="index\.html" aria-current="page">Home<\/a><a href="installation\.html">Install<\/a><a href="devices\/index\.html">Devices<\/a><\/nav>/,
+    'short nav labels, in a fixed order, without the glossary');
+  assert.match(read('es/index.html'), /<nav><a href="index\.html" aria-current="page">Inicio<\/a><a href="instalacion\.html">Instalar<\/a><a href="devices\/index\.html">Aparatos<\/a><\/nav>/);
   assert.match(index, /<img src="repository\/brand\/logo\.svg" alt="logo">/, 'an image from outside docs/: copied, only the ones shown');
   const inst = read('installation.html');
   for (const id of ['raspberry-pi-writing-the-image', 'updating-from-03', 'updating-from-03-1', 'ñandú-café--tildes']) assert.match(inst, new RegExp(`id="${id}"`));
@@ -115,6 +119,8 @@ test('marked is the site builder\'s only, never the app\'s', () => {
   const mine = JSON.parse(readFileSync(join(here, 'package-lock.json'), 'utf8')).packages['node_modules/marked'];
   assert.equal(mine.version, '18.3.0'); assert.ok(mine.dev, 'a devDependency'); assert.match(mine.integrity, /^sha512-/);
   assert.match(readFileSync(join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8'), /marked 18\.3\.0[\s\S]*MIT/, 'its licence in the notices');
+  const notices = readFileSync(join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8');
+  for (const f of ['Inter', 'JetBrains Mono', 'Oxanium']) assert.match(notices, new RegExp(`## ${f} \\(@fontsource-variable/[a-z-]+ [0-9.]+, OFL-1\\.1\\)[\\s\\S]*SIL OPEN FONT LICENSE`), `${f}'s licence in the notices`);
 });
 
 test('publish: a new version is added next to the older ones, which stay as they were', () => {
@@ -123,7 +129,10 @@ test('publish: a new version is added next to the older ones, which stay as they
   mkdirSync(join(pages, 'v0.4.9'), { recursive: true }); execFileSync('git', ['init', '-q', '-b', 'gh-pages', pages]);
   writeFileSync(join(pages, 'v0.4.9/index.html'), 'old'); writeFileSync(join(pages, 'index.html'), 'root'); git('add', '-A'); git('commit', '-qm', 'old');
   mkdirSync(join(built, 'v9.9.9'), { recursive: true }); writeFileSync(join(built, 'v9.9.9/index.html'), 'new'); writeFileSync(join(built, 'index.html'), 'newroot');
-  execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true' } });
+  // the guardian reads the site staged as docs-site/ (its allowlist names docs-site/v*/… for the site's images and fonts)
+  const g = join(t, 'guardian'); writeFileSync(g, `#!/bin/sh\n[ -f "$1/docs-site/v9.9.9/index.html" ] && [ -f "$1/docs-site/index.html" ] && echo "$1" >${join(t, 'seen')}\n`, { mode: 0o755 });
+  execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_GUARDIAN: g } });
+  assert.ok(existsSync(join(t, 'seen')), 'the guardian got the site staged under docs-site/');
   assert.equal(readFileSync(join(pages, 'v0.4.9/index.html'), 'utf8'), 'old', 'the older version is kept');
   assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new'); assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'newroot');
   assert.match(git('log', '--format=%s', '-1'), /9\.9\.9/); assert.equal(git('status', '--porcelain'), '');

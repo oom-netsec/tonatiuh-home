@@ -12,9 +12,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // the pages in both languages that are each other's translation; docs/<x> and docs/es/<x> with the same name are too
 const PAIRS = [['README.md', 'README.es.md'], ['docs/installation.md', 'docs/es/instalacion.md'], ['docs/user.md', 'docs/es/usuario.md'],
   ['docs/connectors.md', 'docs/es/conectores.md'], ['docs/agents.md', 'docs/es/agentes.md']];
-const NAV = {
-  en: ['README.md', 'docs/installation.md', 'docs/user.md', 'docs/tutorials/README.md', 'docs/devices/README.md', 'docs/connectors.md', 'docs/agents.md', 'docs/glossary.md'],
-  es: ['README.es.md', 'docs/es/instalacion.md', 'docs/es/usuario.md', 'docs/es/tutorials/README.md', 'docs/es/devices/README.md', 'docs/es/conectores.md', 'docs/es/agentes.md'],
+const NAV = { // the site's menu: short labels, in this order (a page that is not there is left out)
+  en: [['README.md', 'Home'], ['docs/installation.md', 'Install'], ['docs/user.md', 'User guide'], ['docs/tutorials/README.md', 'Tutorials'],
+    ['docs/devices/README.md', 'Devices'], ['docs/connectors.md', 'Connectors'], ['docs/agents.md', 'Agents']],
+  es: [['README.es.md', 'Inicio'], ['docs/es/instalacion.md', 'Instalar'], ['docs/es/usuario.md', 'Guía'], ['docs/es/tutorials/README.md', 'Tutoriales'],
+    ['docs/es/devices/README.md', 'Aparatos'], ['docs/es/conectores.md', 'Conectores'], ['docs/es/agentes.md', 'Agentes']],
 };
 // raw HTML in the pages: these tags stay (without event attributes), any other is escaped
 const TAGS = new Set(['a', 'img', 'br', 'p', 'b', 'i', 'em', 'strong', 'code', 'kbd', 'sub', 'sup', 'details', 'summary', 'picture', 'source']);
@@ -102,7 +104,7 @@ export async function build({ src, out, version, repo, theme }) {
       },
     });
     const body = md.parse(readFileSync(join(src, page), 'utf8'));
-    ids.set(page, pageIds); rendered.set(page, { body, title: title ?? posix.basename(page, '.md') });
+    ids.set(page, pageIds); rendered.set(page, { body, title: page.startsWith('README') ? 'Tonatiuh' : (title ?? posix.basename(page, '.md')) });
   }
   for (const c of checks) if (!ids.get(c.target)?.has(c.anchor)) errors.push(`${c.page}: ${c.url}: no such anchor`);
   if (errors.length) throw new Error(`the site has broken links:\n${errors.join('\n')}`);
@@ -111,7 +113,7 @@ export async function build({ src, out, version, repo, theme }) {
   const write = (p, data) => { mkdirSync(dirname(join(v, p)), { recursive: true }); writeFileSync(join(v, p), data); };
   for (const page of pages) {
     const s = sitePath(page); const l = lang(page); const { body, title } = rendered.get(page);
-    const nav = NAV[l].filter((p) => rendered.has(p)).map((p) => ({ title: rendered.get(p).title, href: rel(s, sitePath(p)), current: p === page }));
+    const nav = NAV[l].filter(([p]) => rendered.has(p)).map(([p, label]) => ({ title: label, href: rel(s, sitePath(p)), current: p === page }));
     const a = alt.get(page);
     const root = posix.relative(posix.dirname(s), '.') ;
     write(s, theme.page({ lang: l, title, body, nav, version, alternate: a ? { lang: lang(a), href: rel(s, sitePath(a)) } : null, root: root ? `${root}/` : '' }));

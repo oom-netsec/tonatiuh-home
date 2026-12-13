@@ -31,7 +31,8 @@ grep -qE "$url" <<<"$(sed -n "s/^RELEASES='\(.*\)'$/\1/p" "$src/get.sh" 2>/dev/n
   die "$src/get.sh's pinned key is not the release key ($pub)"
 [ ! -e "$dst" ] || [ -z "$(ls -A "$dst")" ] || die "$dst already holds something: give a new folder"
 mkdir -p "$dst"; dst=$(readlink -f "$dst")
-cp "$src/$p" "$src/$p.sha256" "$src/$img" "$src/$img.sha256" "$src/get.sh" "$dst/"; cp "$pub" "$dst/tonatiuh-release.pub"
+eng=${img%.img.xz}.engine.txt; [ -s "$src/$eng" ] || die "$eng is missing in $src: the engine's package versions go with the image"
+cp "$src/$p" "$src/$p.sha256" "$src/$img" "$src/$img.sha256" "$src/$eng" "$src/get.sh" "$dst/"; cp "$pub" "$dst/tonatiuh-release.pub"
 (cd "$dst" && sha256sum "$p" "$img" get.sh >SHA256SUMS)
 echo "the Release's assets for $v in $dst; the owner signs them with:"
 echo "  release/sign.sh <release private key> $dst/$p $dst/$img $dst/get.sh $dst/SHA256SUMS"

@@ -37,7 +37,7 @@ l=docker.io; for p in docker-cli docker-compose iptables; do c apt-cache show "$
 # shellcheck disable=SC2086  # a list of package names
 c apt-get install -y -q --no-install-recommends $l
 # shellcheck disable=SC2016,SC2086  # dpkg's format, and a list of package names
-c dpkg-query -W -f '${Package} ${Version}\n' $l
+c dpkg-query -W -f 'engine: ${Package} ${Version}\n' $l   # build.sh keeps these lines next to the image
 
 # 2. the images, with that engine
 v=$(ls "$M/opt/tonatiuh-package"); [ "$(printf '%s\n' "$v" | wc -l)" = 1 ] || { echo "not one package in /opt/tonatiuh-package: $v" >&2; exit 1; }

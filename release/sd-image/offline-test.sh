@@ -35,8 +35,10 @@ clean_up() {
 }
 trap clean_up EXIT
 attach() { # <file>: a loop for it, checked to be its own, in $loop (in this shell: a $(…) would lose it from $loops, never released)
-  loop=$(sudo losetup -fP --show "$1"); loops+=("$loop")
+  loop=$(sudo losetup -fP --show "$1")
+  # only once it is proven its own does it go on the list the trap releases: someone else's loop is never released (audit 0.5 S16)
   [ "$(sudo losetup -nO BACK-FILE "$loop" | sed 's/ (deleted)$//')" = "$(readlink -f "$1")" ] || { echo "loop $loop is not $1's" >&2; exit 1; }
+  loops+=("$loop")
 }
 mnt() { mkdir -p "$2"; sudo mount "${@:3}" "$1" "$2"; mnts+=("$2"); }
 

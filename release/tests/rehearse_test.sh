@@ -21,7 +21,7 @@ echo "RELEASES='https://example.com/someone/tonatiuh/releases'" >release/output/
 C
 # the SD image, its check and the offline cells (audit 0.5 S5): fakes that say they ran; the offline cell fails when $tmp/offline-fails exists
 mkdir -p "$r/release/sd-image"
-printf '#!/bin/sh\necho "sd-build $*" >>"%s/sd"\nv=$(cat release/version); echo image | xz >release/output/tonatiuh-$v-raspberrypi-arm64.img.xz; (cd release/output && sha256sum tonatiuh-$v-raspberrypi-arm64.img.xz >tonatiuh-$v-raspberrypi-arm64.img.xz.sha256)\n' "$tmp" >"$r/release/sd-image/build.sh"
+printf '#!/bin/sh\necho "sd-build $*" >>"%s/sd"\nv=$(cat release/version); echo image | xz >release/output/tonatiuh-$v-raspberrypi-arm64.img.xz; (cd release/output && sha256sum tonatiuh-$v-raspberrypi-arm64.img.xz >tonatiuh-$v-raspberrypi-arm64.img.xz.sha256); echo "docker.io 1" >release/output/tonatiuh-$v-raspberrypi-arm64.engine.txt\n' "$tmp" >"$r/release/sd-image/build.sh"
 printf '#!/bin/sh\necho "sd-check $*" >>"%s/sd"\n' "$tmp" >"$r/release/sd-image/check.sh"
 printf '#!/bin/sh\necho "offline $*" >>"%s/sd"\n[ ! -f "%s/offline-fails" ] || exit 1\n' "$tmp" "$tmp" >"$r/release/sd-image/offline-test.sh"
 printf '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n' >"$tmp/bin/sudo"; chmod +x "$tmp/bin/sudo"
@@ -64,8 +64,8 @@ grep -q "^sd-build release/output/tonatiuh-9.9.9.tar.gz$" "$tmp/sd" && grep -q "
   echo "  ✓ the SD image from the sealed package, its check and both offline cells run (audit 0.5 S5)" || { echo "  ✗ the SD steps: $(cat "$tmp/sd" 2>/dev/null)"; failed=1; }
 grep -qx "imagen $(cut -d' ' -f1 "$r/release/output/$img.sha256" 2>/dev/null) $img" "$r/release/output/rehearsed-$c" &&
   grep -qx 'offline pi-imagen-sin-red green' "$r/release/output/rehearsed-$c" && grep -qx 'offline pi-imagen-sin-red-sin-router green' "$r/release/output/rehearsed-$c" &&
-  (cd "$r/release/output" && sha256sum -c "$img.sha256" >/dev/null 2>&1) &&
-  echo "  ✓ the seal records the image's sum and both offline cells; the image is next to it" || { echo "  ✗ the seal: $(cat "$r/release/output/rehearsed-$c" 2>/dev/null)"; failed=1; }
+  (cd "$r/release/output" && sha256sum -c "$img.sha256" >/dev/null 2>&1) && [ -s "$r/release/output/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt" ] &&
+  echo "  ✓ the seal records the image's sum and both offline cells; the image and its engine versions are next to it" || { echo "  ✗ the seal: $(cat "$r/release/output/rehearsed-$c" 2>/dev/null)"; failed=1; }
 grep -q 'reproducible: two builds' "$tmp/s" && echo "  ✓ builds twice in two clones and compares" || { echo "  ✗ no second build"; failed=1; }
 # a failing step, a dirty tree or a package that does not match its sum: no seal (audit 0.4, R11)
 no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the output>

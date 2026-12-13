@@ -11,7 +11,7 @@ port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0))
 out=$tmp/out; mkdir -p "$out" "$tmp/p/9.9.9"   # what a rehearsal leaves, and the image next to it
 printf 'version=9.9.9\n' >"$tmp/p/9.9.9/version.txt"; printf '#!/bin/sh\necho "install.sh $*" >>"%s/ran"\n' "$tmp" >"$tmp/p/9.9.9/install.sh"
 printf '#!/bin/sh\necho "tonatiuh $*" >>"%s/ran"\n' "$tmp" >"$tmp/p/9.9.9/tonatiuh"
-tar -C "$tmp/p" -czf "$out/tonatiuh-9.9.9.tar.gz" 9.9.9; echo image | xz >"$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"
+tar -C "$tmp/p" -czf "$out/tonatiuh-9.9.9.tar.gz" 9.9.9; echo image | xz >"$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; echo "docker.io 26.1.5" >"$out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt"
 (cd "$out" && sha256sum tonatiuh-9.9.9.tar.gz >tonatiuh-9.9.9.tar.gz.sha256 && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\nimagen %s tonatiuh-9.9.9-raspberrypi-arm64.img.xz\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\n' \
   "$(sha256sum "$out/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" "$(sha256sum "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" | cut -d' ' -f1)" >"$out/rehearsed-abc"
@@ -19,8 +19,8 @@ printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz
 asm() { rm -rf "$tmp/pub"; TONATIUH_TEST=1 TONATIUH_RELEASE_PUB="$tmp/key.pub" "$R/release/assemble.sh" "$out" "$tmp/pub" >"$tmp/s" 2>&1; }
 asm || fail "assemble.sh failed: $(tail -3 "$tmp/s")"
 p=$tmp/pub
-[ "$(cd "$p" && ls | LC_ALL=C sort | tr '\n' ' ')" = "SHA256SUMS get.sh tonatiuh-9.9.9-raspberrypi-arm64.img.xz tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256 tonatiuh-9.9.9.tar.gz tonatiuh-9.9.9.tar.gz.sha256 tonatiuh-release.pub " ] &&
-  ok "the set: package, image, get.sh, their .sha256, the public key and SHA256SUMS" || fail "the set: $(ls "$p" | tr '\n' ' ')"
+[ "$(cd "$p" && ls | LC_ALL=C sort | tr '\n' ' ')" = "SHA256SUMS get.sh tonatiuh-9.9.9-raspberrypi-arm64.engine.txt tonatiuh-9.9.9-raspberrypi-arm64.img.xz tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256 tonatiuh-9.9.9.tar.gz tonatiuh-9.9.9.tar.gz.sha256 tonatiuh-release.pub " ] &&
+  ok "the set: package, image (and its engine versions), get.sh, their .sha256, the public key and SHA256SUMS" || fail "the set: $(ls "$p" | tr '\n' ' ')"
 [ "$(cut -c67- "$p/SHA256SUMS" | sort | tr '\n' ' ')" = "get.sh tonatiuh-9.9.9-raspberrypi-arm64.img.xz tonatiuh-9.9.9.tar.gz " ] && ! grep -q $'\r' "$p/SHA256SUMS" &&
   grep -qE '^[0-9a-f]{64}  tonatiuh-9\.9\.9\.tar\.gz$' "$p/SHA256SUMS" && (cd "$p" && sha256sum -c SHA256SUMS >/dev/null) &&
   ok "SHA256SUMS: the package, the image and get.sh, in sha256sum's text form (two spaces, LF), and it checks" || fail "SHA256SUMS: $(cat "$p/SHA256SUMS")"

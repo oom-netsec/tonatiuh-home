@@ -15,7 +15,7 @@ fake mountpoint 'exit 1'
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) echo /other/thing.img;; esac; exit 0'
 fake curl 'o=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; [ -n "$o" ] && echo "other image" | xz >"$o"; exit 0'
 # in-vm.sh boots the arm64 VM: faked, it says what it got and whether a loop still held the image
-printf '#!/bin/bash\necho "in-vm $*" >>"%s"\n' "$L" >"$F/in-vm"; chmod +x "$F/in-vm"
+printf '#!/bin/bash\necho "in-vm $*" >>"%s"\necho "something else"\necho "engine: docker.io 26.1.5+dfsg1-9"\necho "engine: iptables 1.8.11-2"\n' "$L" >"$F/in-vm"; chmod +x "$F/in-vm"
 pkg=$tmp/tonatiuh-9.9.9.tar.gz; mkdir -p "$tmp/p/9.9.9"; echo version=9.9.9 >"$tmp/p/9.9.9/version.txt"; tar -C "$tmp/p" -czf "$pkg" 9.9.9
 base=$H/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz; echo "official image" | xz >"$base"
 mkdir -p "$tmp/out"
@@ -33,12 +33,15 @@ echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://download
 ! grep -qE '^(parted|mount|e2fsck|resize2fs|chroot|sfdisk) ' "$L" && ok "and does not touch that device (no parted, mount or fsck)" || fail "touched: $(grep -E '^(parted|mount|e2fsck|resize2fs|chroot|sfdisk) ' "$L" | head -2)"
 ! grep -q '^losetup -d /dev/loop7' "$L" && ok "nor releases it on exit: someone else's loop is not ours" || fail "released someone else's loop"
 [ -z "$(ls "$H/.cache/tonatiuh-producto/tmp")" ] && ok "and deletes its work folder" || fail "left: $(ls "$H/.cache/tonatiuh-producto/tmp")"
-# 4. with the image's loop: no chroot or qemu (the first run installs the engine), and it copies the package and the enabled unit
+# 4. with the image's loop: no chroot or qemu on the laptop (the engine goes in through the arm64 VM, in-vm.sh), and it copies the
+#    package and the enabled unit
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
 fake dumpe2fs 'printf "Block count: 1000\nBlock size: 4096\n"'; fake resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
-fake sfdisk 'case "$*" in *-d*) echo "/dev/loop7p2 : start=     1064960, size= 5013504, type=83";; esac; exit 0'
+fake sfdisk 'case " $* " in *" -d "*) echo "/dev/loop7p2 : start=     1064960, size= 5013504, type=83";; esac; exit 0'
 fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
 : >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" TONATIUH_IN_VM="$F/in-vm" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1 || fail "build failed: $(tail -2 "$tmp/s")"
+[ "$(cat "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt" 2>/dev/null)" = "$(printf 'docker.io 26.1.5+dfsg1-9\niptables 1.8.11-2')" ] &&
+  ok "the engine's package versions kept next to the image (audit 0.5 S17)" || fail "no engine versions next to the image: $(ls "$tmp/out")"
 awk '/^resize2fs \/dev\/loop7p2 [0-9]/ { r = 1 } /^tune2fs -M \/ \/dev\/loop7p2$/ && r { t = 1 } /^losetup -d/ && t { d = 1 } END { exit !d }' "$L" &&
   ok "after its last write, the last-mounted field is set to / (audit 0.5 S1: not the build's mount point under the builder's home)" || fail "tune2fs -M / is not after the last resize: $(grep -E '^(resize2fs|tune2fs|losetup -d)' "$L" | tr '\n' ';')"
 ! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu on this laptop" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
@@ -70,7 +73,7 @@ fake losetup 'case "$*" in *--show*) echo /dev/sda;; *BACK-FILE*) ls -1 "$HOME"/
 # 8. the shrink: fsck first, never below the minimum plus 2 GiB free, partition ≥ file system, image ≥ partition
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
 fake dumpe2fs 'printf "Block count: 2000000\nBlock size: 4096\n"'; fake resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
-fake sfdisk 'case "$*" in *-d*) echo "imagen.img2 : start=     1064960, size= 5013504, type=83";; *-N*) read -r l; echo "sfdisk-input $l" >>"'"$L"'";; esac; exit 0'
+fake sfdisk 'case " $* " in *" -d "*) echo "imagen.img2 : start=     1064960, size= 5013504, type=83";; *" -N "*) read -r l; echo "sfdisk-input $l" >>"'"$L"'";; esac; exit 0'
 rm -f "$tmp/out"/*; : >"$L"; run || fail "build failed: $(tail -2 "$tmp/s")"
 fsck=$(grep -n '^e2fsck' "$L" | tail -1 | cut -d: -f1); shrink=$(grep -nE '^resize2fs /dev/loop7p2 [0-9]+$' "$L" | tail -1 | cut -d: -f1)
 [ -n "$fsck" ] && [ -n "$shrink" ] && [ "$fsck" -lt "$shrink" ] && ok "fsck before shrinking" || fail "shrinks without fsck first"
@@ -88,6 +91,8 @@ run && fail "without the partition's start it should not go on" || { [ ! -e "$tm
 # it does not prove (the Pi's own boot chain: the real-card cell's)
 shellcheck -S warning "$R/release/sd-image/in-vm.sh" "$R/release/sd-image/offline-test.sh" && shellcheck -S warning -s sh "$R/release/sd-image/engine-in-image.sh" &&
   ok "in-vm.sh, engine-in-image.sh and offline-test.sh pass shellcheck" || fail "shellcheck on the VM side"
+sed -n '/^attach() {/,/^}/p' "$R/release/sd-image/offline-test.sh" | awk '/BACK-FILE/ { c = NR } /loops\+=/ { l = NR } END { exit !(c && l > c) }' &&
+  ok "offline-test.sh lists a loop for release only once it is proven its own (audit 0.5 S16)" || fail "offline-test.sh lists a loop before checking it is its own"
 ! grep -q '=$(attach' "$R/release/sd-image/offline-test.sh" && ok "offline-test.sh attaches its loops in the shell itself (a \$(…) subshell would lose them and leave them attached)" || fail "offline-test.sh attaches a loop inside \$(…): it is never released"
 grep -q "What it does NOT prove: the Pi's own boot chain" "$R/release/sd-image/offline-test.sh" && ok "pi-imagen-sin-red states what it does not prove" || fail "offline-test.sh does not state its limit"
 grep -q 'the first run failed' "$R/release/sd-image/offline-test.sh" && ok "the offline cell needs the first run to finish the first time (audit 0.5 S6)" || fail "offline-test.sh accepts failed first runs"

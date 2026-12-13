@@ -54,7 +54,7 @@ mkdir -p "$ROOT/release/output"
 cp "release/output/tonatiuh-$v.tar.gz" "release/output/tonatiuh-$v.tar.gz.sha256" "$ROOT/release/output/"
 # and the get.sh build.sh made for the repository's Releases: a Release asset (release/assemble.sh; audit 0.5 T2)
 cp release/output/get.sh "$ROOT/release/output/get.sh"
-cp "release/output/$img" "release/output/$img.sha256" "$ROOT/release/output/"
+cp "release/output/$img" "release/output/$img.sha256" "release/output/${img%.img.xz}.engine.txt" "$ROOT/release/output/"
 (cd "$ROOT/release/output" && sha256sum -c "tonatiuh-$v.tar.gz.sha256" && sha256sum -c "$img.sha256")
 # the seal's format is read by release/sd-image/check.sh («paquete <sum> <file>») and release/assemble.sh (the image's line and its
 # offline cells, audit 0.5 S5/G4)

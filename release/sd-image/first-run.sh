@@ -1,7 +1,8 @@
 #!/bin/sh
 # First run of the SD image (runs once, as root, from tonatiuh-first-run.service): installs Tonatiuh from the package
 # that comes in the image. Since 0.5 the image also carries the engine, with the package's images already loaded in it (design 0.5 §1),
-# so it needs no network at all. An image without the engine (0.4's) downloads it from the Raspberry Pi OS repos: that needs internet
+# so it needs no internet: only an IPv4 address on an interface (from a router, or any DHCP; with no default route the installer takes
+# the interface's own address). An image without the engine (0.4's) downloads it from the Raspberry Pi OS repos: that needs internet
 # this one time, and without a network the note asks for it and it retries. It leaves on the
 # boot partition what is needed to get in: the address, the one-time code and the certificate fingerprint. If something fails, it writes it
 # there and exits with an error: the unit retries and, since the installer resumes from its manifest, a cut halfway carries on where it stopped.

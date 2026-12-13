@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks an SD image already built, mounted read-only: it carries the Tonatiuh package of its version, the first-run unit
-# (enabled) and its script (not the engine: the first run installs it), and nothing from the home and no secrets: the guardian with
-# the blocklist over what could carry them (ours, etc, boot, root, home and cloud-init's) and no private key or SSH host key
+# (enabled) and its script, and the engine with exactly the package's images (Tonatiuh itself not installed: the first run does it);
+# nothing from the home and no secrets: the guardian with the blocklist over what could carry them (ours, etc, boot, root, home,
+# cloud-init's, the engine's store, and whatever the build added or changed anywhere) and no private key or SSH host key
 # (a shared image cannot carry keys: they would be the same on every Pi). What the package carries packed (the images: tar → tar.gz
 # layers) is opened, so the blocklist is looked for inside it too; what cannot be opened is red.
 # Also, the package the image carries has to be the one sealed by a rehearsal (its sum in a release/output/rehearsed-*), and the

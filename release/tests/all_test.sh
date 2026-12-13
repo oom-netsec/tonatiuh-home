@@ -36,6 +36,11 @@ grep -q '^backend.sh offline=$' "$f/env" && echo "  ✓ an inherited TONATIUH_OF
 # a failing step's own «✗» lines are shown even when its output is long (the tail alone can cut them off)
 cp "$r/release/ci/release.sh" "$f/release.keep"; printf '#!/bin/sh\necho "  ✗ the early check"\nseq 1 80\nexit 1\n' >"$r/release/ci/release.sh"; git -C "$r" commit -qam long -c user.name=x 2>/dev/null || git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qam long
 ci; grep -q '✗ the early check' "$f/out" && echo "  ✓ a failing step names its failed check, however long its output" || { echo "  ✗ the failed check is cut off: $(head -5 "$f/out")"; failures=1; }
+# a failing step with no «✗» line of its own (a test runner's summary): its tail is still shown, and every step's whole output is kept
+printf '#!/bin/sh\necho "  1 failed"\necho "  some.spec.ts:12 timed out"\nexit 1\n' >"$r/release/ci/release.sh"; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qam quiet
+ci; grep -q 'some.spec.ts:12 timed out' "$f/out" && echo "  ✓ a failing step without a «✗» line of its own: its tail is shown" || { echo "  ✗ the tail of a step without «✗» lines was not shown: $(cat "$f/out")"; failures=1; }
+lg=$(sed -n 's/^  (its whole output: \(.*\))$/\1/p' "$f/out"); [ -n "$lg" ] && grep -q 'some.spec.ts:12 timed out' "$lg" && echo "  ✓ and its whole output is kept in a log, named" || { echo "  ✗ no log of the failing step: $(tail -3 "$f/out")"; failures=1; }
+ls "$(dirname "${lg:-/nonexistent/x}")"/*guardian*.log >/dev/null 2>&1 && echo "  ✓ every step's output is kept, the green ones too" || { echo "  ✗ the green steps' output is not kept: $(ls "$(dirname "${lg:-/x/x}")" 2>&1)"; failures=1; }
 cp "$f/release.keep" "$r/release/ci/release.sh"; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qam back
 echo backend.sh >"$f/fail"
 if ci; then echo "  ✗ a failing step left the CI green"; failures=1

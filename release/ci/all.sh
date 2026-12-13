@@ -30,11 +30,14 @@ source release/env.sh
 T=$(mktemp -d "$TONATIUH_CACHE/tmp/all.XXXXXX"); trap 'rm -rf "${T:?}"' EXIT
 git clone -q --no-hardlinks "$ROOT" "$T/repo"; git -C "$T/repo" checkout -q --detach "$(git rev-parse HEAD)"
 echo "CI on the laptop: $(git rev-parse --short HEAD) · $(go env GOVERSION) · node $(node --version) · $(python3 --version)"
+# every step's whole output is kept, the green ones too, in one folder per run: a red step shows where its own failure is
+logs=$TONATIUH_CACHE/ci/$(git rev-parse --short HEAD)-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$logs"; n=0
 while IFS='|' read -r job dir cmd <&3; do
-  t0=$SECONDS
-  if (cd "$T/repo/$dir" && bash -eo pipefail -c "$cmd") >"$T/output" 2>&1 </dev/null; then echo "  ✓ $job: $cmd ($((SECONDS - t0)) s)"
-  else echo "  ✗ $job: $cmd"; grep -E '^ *✗' "$T/output" | head -20 | sed 's/^ */    /'   # the step's own failed checks first
-    echo "  (its last 40 lines:)"; tail -40 "$T/output"; exit 1; fi
+  t0=$SECONDS; n=$((n + 1)); out=$logs/$(printf %02d "$n")-$job.log
+  if (cd "$T/repo/$dir" && bash -eo pipefail -c "$cmd") >"$out" 2>&1 </dev/null; then echo "  ✓ $job: $cmd ($((SECONDS - t0)) s)"
+  else echo "  ✗ $job: $cmd"; { grep -E '^ *✗' "$out" || true; } | head -20 | sed 's/^ */    /'   # the step's own failed checks first (it may have none)
+    echo "  (its last 40 lines:)"; tail -40 "$out"; echo "  (its whole output: $out)"; exit 1; fi
 done 3<<<"$STEPS"
+echo "  (every step's output: $logs)"
 [ -z "$(git -C "$T/repo" status --porcelain)" ] || { echo "  ✗ the CI changed files in the repo:"; git -C "$T/repo" status --short | head; exit 1; }
 echo "CI on the laptop: all OK ($SECONDS s)"

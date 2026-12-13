@@ -7,10 +7,10 @@ echo "update checks the folder"
 setup debian-13; with_docker
 tonatiuh install --yes --firewall no >"$tmp/s" 2>&1 || { fail "install failed"; cat "$tmp/s"; }
 ssh-keygen -q -t ed25519 -N '' -C test -f "$tmp/key"; ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
-newpkg() { # a 0.1.1 next to its tar.gz, in $tmp/u; its CLI leaves a mark when it runs
+newpkg() { # a 0.1.1 next to its tar.gz, in $tmp/u; its CLI leaves a mark as soon as it starts from there (verification 0.5 VT9)
   rm -rf "$tmp/u"; mkdir -p "$tmp/u"; cp -r "$PKG" "$tmp/u/0.1.1"; local n=$tmp/u/0.1.1
   sed -i 's/^version=.*/version=0.1.1/' "$n/version.txt"; sed -i 's/:0.1.0 /:0.1.1 /' "$n"/images-*.txt; mv "$n/tonatiuh-images-0.1.0.tar" "$n/tonatiuh-images-0.1.1.tar"
-  printf '\n# test: the new CLI ran\ntouch "%s/new-cli-ran"\n' "$tmp" >>"$n/tonatiuh"; resum "$n"; rm -f "$tmp/new-cli-ran"
+  sed -i "1a case \$0 in '$tmp/u/'*) touch '$tmp/new-cli-ran' ;; esac   # test: the new CLI ran" "$n/tonatiuh"; resum "$n"; rm -f "$tmp/new-cli-ran"
   tar -C "$tmp/u" -czf "$tmp/u/tonatiuh-0.1.1.tar.gz" 0.1.1
 }
 up() { s=$(LANG=C.UTF-8 sh "$ROOT/tonatiuh" update "$tmp/u/0.1.1" --yes "$@" 2>&1 </dev/null); rc=$?; }
@@ -42,4 +42,24 @@ pinned "$tmp/key"; up --require-signature --key "$tmp/k-odd"
 pinned "$tmp/other"; up --require-signature --key "$tmp/o-odd"
 [ "$rc" = 0 ] && grep -q 'not the release key' <<<"$s" && ok "another key in such a file: still warned" || fail "other key, odd file ($rc): $(tail -3 <<<"$s")"
 grep -q "^PINNED_KEY='$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$REPO/release/install.sh")'$" "$REPO/release/tonatiuh" && ok "the CLI pins the same release key as install.sh" || fail "the CLI's PINNED_KEY differs from install.sh's"
+# verification 0.5 VT9 (audit 0.5 T4): a folder with no SHA256SUMS, and a self-consistent folder that is not the signed tarball's
+fresh() { setup debian-13; with_docker; tonatiuh install --yes --firewall no >"$tmp/s" 2>&1; }
+fresh; newpkg; rm "$tmp/u/0.1.1/SHA256SUMS"; up
+[ "$rc" != 0 ] && grep -q 'SHA256SUMS' <<<"$s" && [ ! -e "$tmp/new-cli-ran" ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" &&
+  ok "a folder with no SHA256SUMS: refused before its CLI runs" || fail "no SHA256SUMS ($rc): $(tail -2 <<<"$s")"
+newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"; echo changed >>"$tmp/u/0.1.1/compose.yml"; resum "$tmp/u/0.1.1"
+up --key "$tmp/key.pub"
+[ "$rc" != 0 ] && grep -q 'not the signed package' <<<"$s" && [ ! -e "$tmp/new-cli-ran" ] && ok "a folder changed and summed again, next to a good signature of the real one: refused" || fail "not the signed folder ($rc): $(tail -2 <<<"$s")"
+# VT2: the folder given as «.» (or any relative path): the signature next to it is found as with an absolute path
+dot() { s=$(cd "$tmp/u/0.1.1" && LANG=C.UTF-8 sh "$ROOT/tonatiuh" update . --yes "$@" 2>&1 </dev/null); rc=$?; }
+newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"; echo changed >>"$tmp/u/0.1.1/compose.yml"; resum "$tmp/u/0.1.1"
+dot --key "$tmp/key.pub"
+[ "$rc" != 0 ] && grep -q 'not the signed package' <<<"$s" && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && ok "«update .» on a changed folder: the signature next to it catches it" || fail "update . altered ($rc): $(tail -2 <<<"$s")"
+newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"; dot --require-signature --key "$tmp/key.pub"
+[ "$rc" = 0 ] && grep -q 'TONATIUH_VERSION=0.1.1' "$ROOT/tonatiuh.env" && ok "«update . --require-signature» on a signed folder: updates" || fail "update . signed ($rc): $(tail -2 <<<"$s")"
+# VT8: --key naming no file never quietly drops the signature check
+fresh; newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"; echo changed >>"$tmp/u/0.1.1/compose.yml"; resum "$tmp/u/0.1.1"
+up --key "$tmp/missing.pub"
+[ "$rc" != 0 ] && grep -q 'missing.pub' <<<"$s" && [ ! -e "$tmp/new-cli-ran" ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" &&
+  ok "--key with a file that is not there: refused, naming it" || fail "--key missing ($rc): $(tail -2 <<<"$s")"
 finish "update checks the folder"

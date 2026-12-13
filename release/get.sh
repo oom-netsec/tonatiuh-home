@@ -7,7 +7,9 @@
 #      release public key written below (PINNED_KEY, the same one as in install.sh and in the manual);
 #   2. downloads that release's tonatiuh-<version>.tar.gz and .sig, checks the package's SHA-256 against SHA256SUMS and its signature;
 #   3. unpacks it in a temporary folder and runs its install.sh --require-signature with that same key, or, if Tonatiuh is installed
-#      (its root holds a manifest, whatever the PATH), the package's own «tonatiuh update»: never a fresh install over it.
+#      (its root's manifest records a finished install, whatever the PATH), the package's own «tonatiuh update»: never a fresh
+#      install over it. It never goes to an older version than what is here: over an installation never, over the data an
+#      uninstall left behind only with --allow-downgrade.
 # It needs root for step 3 only. As root it just runs; otherwise it says the sudo command and asks first (with --yes, it does not ask).
 # Nothing is sent anywhere: it only downloads from the Releases URL below, with curl or wget, and deletes what it downloaded on exit.
 # Usage: sh get.sh [--version X.Y.Z] [--yes] [--root DIR] [--allow-downgrade] [more install.sh options]
@@ -69,14 +71,23 @@ v=$(sed -n 's/^[0-9a-f]\{64\}  tonatiuh-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\
 case $v in '' | *[!0-9.]*) die "SHA256SUMS no nombra exactamente un paquete tonatiuh-X.Y.Z.tar.gz" "SHA256SUMS does not name exactly one tonatiuh-X.Y.Z.tar.gz package" ;; esac
 [ -z "$want" ] || [ "$v" = "$want" ] || die "pediste $want y el SHA256SUMS de esa Release es de $v: no se instala" \
   "you asked for $want and that Release's SHA256SUMS is for $v: nothing is installed"
-# what is installed (audit 0.5 T11, T3): the same version is up to date; an older one goes only with --allow-downgrade
-root=${root:-${TONATIUH_ROOT:-/opt/tonatiuh}}
+# what is here (audit 0.5 T11, T3; verification 0.5 VT1): installed is what «tonatiuh install» calls installed, the manifest's «done»
+# record (or a 0.3 root), with its version in tonatiuh.env; a manifest without it (a cut install, or the data a default uninstall
+# kept) is carried on by install.sh, and its first line names that data's version. Never backwards from either
+# the root: --root, TONATIUH_ROOT (or 0.3's TONATIUH_RAIZ), else the one the CLI's wrapper names, so an installation made with another
+# --root is found again (verification 0.5 VT4); TONATIUH_SYSROOT is the CLI's own test prefix
+w=$(sed -n -e 's/^TONATIUH_ROOT=\(.*\) exec .*/\1/p' -e 's/^TONATIUH_RAIZ=\(.*\) exec .*/\1/p' "${TONATIUH_SYSROOT:-}/usr/local/bin/tonatiuh" 2>/dev/null | head -1)
+root=${root:-${TONATIUH_ROOT:-${TONATIUH_RAIZ:-${w:-/opt/tonatiuh}}}}
 older() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 } exit 1 }'; }
-iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$root/tonatiuh.env" 2>/dev/null | head -1)
-if [ -n "$iv" ] && [ -e "$root/install.json" ]; then
-  [ "$iv" != "$v" ] || { t "Tonatiuh $v ya está instalado en $root: está al día." "Tonatiuh $v is already installed in $root: it is up to date."; exit 0; }
-  ! older "$v" "$iv" || [ -n "$down" ] || die "la Release es $v y aquí está $iv, más nueva: no se instala una versión anterior (con --allow-downgrade, si de verdad lo quieres)" \
-    "the Release is $v and $iv, a newer one, is installed: an older version is not installed (with --allow-downgrade, if you really mean it)"
+installed=; if grep -q '"type": "done", "value": "complete"' "$root/install.json" 2>/dev/null || [ -e "$root/instalacion.json" ]; then installed=1; fi
+if [ -n "$installed" ]; then iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$root/tonatiuh.env" 2>/dev/null | head -1)
+else iv=$(sed -n '1s/^{"version": "\([0-9.]*\)".*/\1/p' "$root/install.json" 2>/dev/null || true); fi
+if [ -n "$installed" ] && [ "$iv" = "$v" ]; then t "Tonatiuh $v ya está instalado en $root: está al día." "Tonatiuh $v is already installed in $root: it is up to date."; exit 0; fi
+if [ -n "$iv" ] && older "$v" "$iv"; then
+  [ -z "$installed" ] || die "la Release es $v y aquí está instalada $iv, más nueva: «tonatiuh update» solo va hacia adelante, nunca a una versión anterior" \
+    "the Release is $v and $iv, a newer one, is installed: «tonatiuh update» only goes forward, never to an older version"
+  [ -n "$down" ] || die "la Release es $v y $root tiene los datos de $iv, más nueva: no se instala una versión anterior encima (con --allow-downgrade, si de verdad lo quieres)" \
+    "the Release is $v and $root holds the data of $iv, a newer one: an older version is not installed over it (with --allow-downgrade, if you really mean it)"
 fi
 
 # 2. the package, its sum and its signature
@@ -92,13 +103,13 @@ t "Tonatiuh $v: firma y suma comprobadas (llave $fpr)." "Tonatiuh $v: signature 
 tar -xzf "$T/$p" -C "$T"
 
 # 3. install, or update what is here: decided on the root's own files, never on what the PATH holds (audit 0.5 T1), and updated with
-# the new package's CLI (0.4's and 0.5's manifest install.json, 0.3's instalacion.json)
+# the new package's CLI (installed, as decided above: the «done» record of 0.4's and 0.5's install.json, or 0.3's instalacion.json)
 # install.sh, or «update», checks the signature again, with the same key this script checked it with (audit 0.5 T4)
 printf '%s tonatiuh-release\n' "$PINNED_KEY" >"$T/tonatiuh-release.pub"
-if [ -e "$root/install.json" ] || [ -e "$root/instalacion.json" ]; then
+if [ -n "$installed" ]; then
   set -- env TONATIUH_ROOT="$root" sh "$T/$v/tonatiuh" update "$T/$v" --require-signature --key "$T/tonatiuh-release.pub" ${yes:+"$yes"}
 else
-  set -- sh "$T/$v/install.sh" --require-signature --key "$T/tonatiuh-release.pub" ${yes:+"$yes"} "$@"
+  set -- env TONATIUH_ROOT="$root" sh "$T/$v/install.sh" --require-signature --key "$T/tonatiuh-release.pub" ${yes:+"$yes"} ${down:+--allow-downgrade} "$@"
 fi
 if [ "$(id -u)" != 0 ]; then
   t "Hace falta root para esto; se va a correr: sudo $*" "This needs root; it will run: sudo $*"

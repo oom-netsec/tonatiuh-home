@@ -14,7 +14,7 @@ set -uo pipefail
 export LC_ALL=C
 target=${1:?usage: clean.sh <folder or file>}
 # the same rule as build.sh: anything else (a path, a bare word) would exempt what it names
-[ -z "${TONATIUH_REPO_URL:-}" ] || [[ $TONATIUH_REPO_URL =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)+/$ ]] ||
+[ -z "${TONATIUH_REPO_URL:-}" ] || [[ $TONATIUH_REPO_URL =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+){2,}/$ ]] ||
   { echo "TONATIUH_REPO_URL is not an https URL of a repository ending in «/»: nothing is checked" >&2; exit 2; }
 tmp=$(mktemp -d); trap 'chmod -R u+rwX "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 test_mode=${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}; private_terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}

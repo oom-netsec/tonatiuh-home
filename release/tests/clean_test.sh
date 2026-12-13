@@ -65,6 +65,7 @@ fresh; echo "fulano" >"$d/x.txt"; TONATIUH_REPO_URL=$url red "the user alone, wi
 fresh; echo "see $url" >"$d/notes.txt"; TONATIUH_REPO_URL=$url red "the repository URL in a text file"
 fresh; echo "ruta /home/fulano/src" >"$d/x.txt"; TONATIUH_REPO_URL=/home/fulano red "TONATIUH_REPO_URL that is not an https repository URL"
 grep -q 'TONATIUH_REPO_URL' "$tmp/s" && ok "and it says why" || bad "it did not name TONATIUH_REPO_URL: $(head -1 "$tmp/s")"
+fresh; core "${url%/*/}/other/" "$d/core"; TONATIUH_REPO_URL=${url%/*/}/ red "TONATIUH_REPO_URL with an owner and no repository (audit 0.5 S13)"
 # audit 0.4, R11: each guard has a test that fails without it
 fresh; echo clean >"$d/de-fulano.txt"; red "the user in the name of a loose file"
 fresh; echo clean >"$tmp/w/f"; tar -C "$tmp/w" --owner=0 --group=0 --mode=000 -czf "$d/p.tar.gz" f; green "a clean mode 000 file inside the tar.gz"

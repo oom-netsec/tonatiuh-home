@@ -52,7 +52,7 @@ done
 { [ -n "$tree" ] && [ -z "$range" ]; } || { [ -z "$tree" ] && [ -n "$range" ]; } || usage
 [ -z "$blocklist" ] || [ -r "$blocklist" ] || { echo "cannot read the blocklist: $blocklist" >&2; exit 2; }
 # the URL exempts a string in binaries, so it has to be one (audit 0.4, R16): the rule of release/build.sh; never printed
-[ -z "${TONATIUH_REPO_URL:-}" ] || [[ $TONATIUH_REPO_URL =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)+/$ ]] ||
+[ -z "${TONATIUH_REPO_URL:-}" ] || [[ $TONATIUH_REPO_URL =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+){2,}/$ ]] ||
   { echo "TONATIUH_REPO_URL is not an https URL of a repository ending in «/» (letters, digits and . _ ~ - only)" >&2; exit 2; }
 
 tmp=$(mktemp -d)

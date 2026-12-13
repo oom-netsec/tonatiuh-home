@@ -402,6 +402,8 @@ done
 # R16: TONATIUH_REPO_URL exempts nothing unless it is a repository's https URL ending in «/»
 d=$(tree repo-url-bad); printf 'ELF\0%s\0' "$term" >"$d/core"
 red "TONATIUH_REPO_URL that is not a repository URL is an error" "TONATIUH_REPO_URL" env TONATIUH_REPO_URL="$term" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+# audit 0.5 S13: an owner's URL with no repository would exempt every repository of that owner
+red "TONATIUH_REPO_URL with an owner and no repository is an error" "TONATIUH_REPO_URL" env TONATIUH_REPO_URL="https://example.com/someone/" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 # R35: the compose networks only in the files that describe them
 d=$(tree compose-net); mkdir -p "$d/release/compose"; printf 'subnet %s\n' "172.31.250"".0/28" >"$d/release/compose/compose.yml"
 green "the compose network in compose.yml" "$g" --tree "$d"

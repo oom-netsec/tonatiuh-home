@@ -138,7 +138,7 @@ On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image,
 
 > **Tested:** each release's image boots in an arm64 VM with no way out to the internet, once on a network with a router and once on one with no router, and finishes its first start the first time: the note carries the one-time code, the home page answers and nothing was downloaded. That VM runs the image's own system with a Debian arm64 kernel: the Pi's own boot chain (its firmware, its kernel, the card growing) is not part of that test. If something fails, the [normal method](#install) works just as well on the Pi.
 
-**The clock:** with no internet the Pi has no time server, so its clock may be behind (it starts from the image's build time or its last shutdown). Tonatiuh's certificates are made to last long enough for that (the web certificate 397 days, its intermediate 400 days), so a browser with the right time still accepts them. When the clock was not set, the note on the card says so: if the browser ever says the certificate has expired, connect the Pi to the internet once and the time is set.
+**The clock:** with no internet the Pi has no time server, so its clock may be behind (it starts from the image's build time or its last shutdown). Tonatiuh's certificates are made for that: a browser with the right time still accepts them with the Pi's clock up to 132 days behind. When the clock was not set, the note on the card says so: if the browser ever says the certificate has expired, connect the Pi to the internet once and the time is set.
 
 1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
 
@@ -309,6 +309,10 @@ Everything is in `/opt/tonatiuh`. Outside it there are only the `/usr/local/bin/
 | `archives`, `backups` | The encrypted copies and the `tonatiuh backup` backups. |
 
 On Fedora, AlmaLinux and Rocky (SELinux on), the folders are mounted with the label SELinux needs; there is no need to turn it off.
+
+## Known limits
+
+- **The web front's own certificate authority lives 3600 days.** Each installation's edge makes its local CA on its first start; the root of that CA lasts 3600 days (about 9.9 years), and the Caddy that Tonatiuh ships does not renew it. Caddy refuses to start once that root has no more left than its intermediate's 800 days, so the edge stops starting about 7.7 years after the first start. Re-creating the CA (a new root, and accepting its fingerprint again in the browser) is planned as a `tonatiuh` command before then; there is no supported step for it yet.
 
 ## If something fails
 

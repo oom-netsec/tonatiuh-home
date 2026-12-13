@@ -138,7 +138,7 @@ En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada e
 
 > **Probada:** la imagen de cada versión arranca en una VM arm64 sin salida a internet, una vez en una red con router y otra en una sin router, y termina su primer arranque al primer intento: la nota trae el código de un uso, la página de inicio responde y no se bajó nada. Esa VM corre el sistema propio de la imagen con un kernel arm64 de Debian: la cadena de arranque propia de la Pi (su firmware, su kernel, el crecer la tarjeta) no entra en esa prueba. Si algo falla, el [método normal](#instalar) funciona igual en la Pi.
 
-**El reloj:** sin internet la Pi no tiene servidor de hora, así que su reloj puede ir atrasado (empieza en la hora en que se armó la imagen o en la de su último apagado). Los certificados de Tonatiuh están hechos para durar lo suficiente (el de la web 397 días, su intermedio 400 días), así que un navegador con la hora correcta los sigue aceptando. Cuando el reloj no se puso, la nota de la tarjeta lo dice: si alguna vez el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora.
+**El reloj:** sin internet la Pi no tiene servidor de hora, así que su reloj puede ir atrasado (empieza en la hora en que se armó la imagen o en la de su último apagado). Los certificados de Tonatiuh están hechos para eso: un navegador con la hora correcta los sigue aceptando con el reloj de la Pi hasta 132 días atrasado. Cuando el reloj no se puso, la nota de la tarjeta lo dice: si alguna vez el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora.
 
 1. **Baja la imagen y su suma** de la página de Releases: `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` y `tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256`. Comprueba que llegó completa (debe decir `OK`):
 
@@ -309,6 +309,10 @@ Todo está en `/opt/tonatiuh`. Fuera de ahí solo quedan la orden `/usr/local/bi
 | `archives`, `backups` | Las copias cifradas y los respaldos de `tonatiuh backup`. |
 
 En Fedora, AlmaLinux y Rocky (SELinux activo), las carpetas se montan con la etiqueta que SELinux necesita; no hay que desactivarlo.
+
+## Límites conocidos
+
+- **La autoridad de certificados propia de la entrada web dura 3600 días.** La entrada de cada instalación crea su CA local en su primer arranque; la raíz de esa CA dura 3600 días (unos 9,9 años), y el Caddy que trae Tonatiuh no la renueva. Caddy se niega a arrancar cuando a esa raíz no le quedan más que los 800 días de su intermedio, así que la entrada deja de arrancar unos 7,7 años después del primer arranque. Volver a crear la CA (una raíz nueva, y aceptar de nuevo su huella en el navegador) está previsto como una orden de `tonatiuh` antes de esa fecha; todavía no hay un paso soportado para hacerlo.
 
 ## Si algo falla
 

@@ -31,8 +31,8 @@ grep -qE "$url" <<<"$(sed -n "s/^RELEASES='\(.*\)'$/\1/p" "$src/get.sh" 2>/dev/n
   die "$src/get.sh's pinned key is not the release key ($pub)"
 # and the rest of it is this tree's release/get.sh (verification 0.5 VT7): an edited or stale file with those two lines right is not
 # signed. The tree is the sealed commit's when the owner assembles; the seal itself does not record get.sh
-"$here/tools/get-for.sh" "$here/get.sh" "$pub" "$(sed -n "s/^RELEASES='\(.*\)'$/\1/p" "$src/get.sh")" | cmp -s - "$src/get.sh" ||
-  die "$src/get.sh is not this tree's release/get.sh built for its Releases URL (an edited or stale copy): build it again"
+"$here/tools/get-for.sh" "$here/get.sh" "$pub" "$(sed -n "s/^RELEASES='\(.*\)'$/\1/p" "$src/get.sh")" "$v" | cmp -s - "$src/get.sh" ||
+  die "$src/get.sh is not this tree's release/get.sh built for its Releases URL and the version $v (an edited or stale copy): build it again"
 [ ! -e "$dst" ] || [ -z "$(ls -A "$dst")" ] || die "$dst already holds something: give a new folder"
 mkdir -p "$dst"; dst=$(readlink -f "$dst")
 eng=${img%.img.xz}.engine.txt; [ -s "$src/$eng" ] || die "$eng is missing in $src: the engine's package versions go with the image"

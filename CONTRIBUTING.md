@@ -79,7 +79,7 @@ In order, with the four exported (`export TONATIUH_REPO_URL="$(cat <private fold
 4. Every file in that folder, the `.sig` files included, goes up to the GitHub Release `v<version>`: `get.sh` downloads `SHA256SUMS` and `SHA256SUMS.sig` from it, and without them it installs nothing.
 5. The docs site: `npm ci` in `release/docs-site`, then `node release/docs-site/site.mjs <out> <version> "$TONATIUH_REPO_URL"` and `release/docs-site/publish.sh <out> <gh-pages checkout> <version>`. It runs the guardian with the blocklist over the built site first, then puts `v<version>/` in the checkout and commits; it prints the push command, and pushing is the owner's.
 
-The URL is the one string from the blocklist allowed in what is published, and only in binaries and only exactly: `clean.sh` and the guardian cut out that exact string (case and all) before looking, so anything else from the list is still red.
+The URL is the one string from the blocklist allowed in what is published, and only exactly: in binaries, where `clean.sh` and the guardian cut out that exact string (case and all) before looking, and in the docs site's pages, which link to the repository and where `publish.sh` cuts it out the same way before its guardian run. Anything else from the list is still red, and in the repository's own text the URL is never allowed.
 
 ## The guardian and gitleaks
 

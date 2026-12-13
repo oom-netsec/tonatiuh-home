@@ -12,7 +12,7 @@ instead of its packed bytes, which carry the above again.
 The image's engine keeps each layer's tar headers in var/lib/docker/image/overlay2/layerdb/sha256/<id>/tar-split.json.gz (base64 in
 JSON, unpacked by check.sh to <file>.d/): read as its decoded headers instead (tar-split.headers.txt, the world's members left out),
 and every entry has to be in that layer's diff (overlay2/<cache-id>/diff) with its size, so nothing rides there that the layer lacks.
-Usage: python3 -I world.py <tree>   (changes the tree in place; prints what it took out, one line each)"""
+Usage: python3 -I world.py <tree> <the folders check.sh unpacked, one per line>   (changes the tree in place; prints what it took out)"""
 import base64, hashlib, io, json, os, shutil, struct, sys, tarfile, zipfile, zlib
 
 # release/tools/fetch.sh oui: its version and the sum of the oui.txt it yields (check_test.sh keeps the version in step)
@@ -200,14 +200,20 @@ def tarsplit(tree):
     return problems
 
 
-def main(tree):
+def main(tree, unpacked_list):
+    # the folders check.sh unpacked (its list): only they are unpacked archives and layers (audit 0.5 S11); a symlink is never one (S12)
+    unpacked = {os.path.normpath(x) for x in open(unpacked_list).read().splitlines() if x}
+    def real(d):
+        return os.path.normpath(d) in unpacked and not os.path.islink(d)
     problems = tarsplit(tree)   # first: the layers' diffs as they are, before anything below changes them
     for root, dirs, files in os.walk(tree):
         for d in list(dirs):
             # a layer: one check.sh unpacked (<name>.tar.d), or one the image's engine keeps unpacked (0.5: overlay2/<id>/diff, only
             # under the root's own var/lib/docker)
-            if d.endswith(".tar.d") or (d == "diff" and os.path.relpath(os.path.dirname(root), tree) == os.path.join("var", "lib", "docker", "overlay2")):
-                layer(os.path.join(root, d))
+            p = os.path.join(root, d)
+            if (d.endswith(".tar.d") and real(p)) or (d == "diff" and not os.path.islink(p) and
+                                                     os.path.relpath(os.path.dirname(root), tree) == os.path.join("var", "lib", "docker", "overlay2")):
+                layer(p)
     for root, dirs, files in os.walk(tree):
         for n in files:
             f = os.path.join(root, n)
@@ -225,7 +231,7 @@ def main(tree):
     for root, dirs, files in os.walk(tree, topdown=False):
         for n in files:
             f = os.path.join(root, n)
-            if os.path.islink(f) or not os.path.isdir(f + ".d"):
+            if os.path.islink(f) or not real(f + ".d"):
                 continue
             h = headers(f)
             if h is None:
@@ -238,4 +244,4 @@ def main(tree):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])

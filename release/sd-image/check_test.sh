@@ -75,6 +75,10 @@ PY2
   echo "TZif2 Ciudad_Falsa" >"$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa"; cp "$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa" "$r/usr/share/zoneinfo/America/"
   # «added-log»: the build wrote the blocklist in a file outside the folders checked before 0.5 (an apt log)
   [ "${1:-}" = added-log ] && { mkdir -p "$r/var/log/apt"; echo "Commandline: wifi Ciudad_Falsa" >"$r/var/log/apt/history.log"; }
+  # «predot»: an archive with a folder <archive>.d already next to it in the image (audit 0.5 S4); «decoy-ca»: a plain folder named
+  # *.tar.d, not an unpacked layer, with an encoded form of the blocklist in a CA bundle (S11)
+  [ "${1:-}" = predot ] && { mkdir -p "$tmp/pd/etc" "$r/etc/x.tar.d"; echo "wifi Ciudad_Falsa" >"$tmp/pd/etc/wpa.conf"; tar -C "$tmp/pd" --owner=0 --group=0 -cf "$r/etc/x.tar" etc; }
+  [ "${1:-}" = decoy-ca ] && { mkdir -p "$r/etc/decoy.tar.d/etc/ssl/certs"; echo "MIIB aslaF_daduiC xyz" >"$r/etc/decoy.tar.d/etc/ssl/certs/ca-certificates.crt"; }
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
   cp "$R/release/sd-image/tonatiuh-first-run.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-first-run.service "$r/etc/systemd/system/multi-user.target.wants/"
@@ -110,6 +114,10 @@ tree tarsplit-extra; seal; run "$tmp/blocklist" && fail "a tar-split entry the l
 # audit 0.5 S2: what the build added anywhere is checked, not only the folders listed before 0.5; the base's own files are not
 tree added-log; seal; run "$tmp/blocklist" && fail "the blocklist in a log the build wrote (var/log) passed" ||
   { grep -q 'the guardian found: .*var/log/apt/history.log:1:blocklist' "$tmp/out" && ok "the blocklist in a file the build wrote outside the old folders (var/log): red" || fail "added log: $(grep ✗ "$tmp/out")"; }
+tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d already next to it passed" ||
+  { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread" || fail "predot: $(grep ✗ "$tmp/out")"; }
+tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
+  { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
 # audit 0.5 S3: what the guardian could not read is not clean: its helper-error and newline-name findings are red
 tree; printf 'x' >"$tmp/tree/root/etc/a
 b"; seal; run "$tmp/blocklist" && fail "a file name with a newline passed" ||

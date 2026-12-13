@@ -94,11 +94,16 @@ while IFS= read -r -d '' j; do python3 -I "$here/sbom-for-guardian.py" "$j" >"${
 "$root/release/clean.sh" "$a" >"$T/limpio" 2>&1 && ok "nothing from the laptop that built it and no build paths" || fail "it carries something from the laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
 # then every tar, gzip, xz, zstd, bzip2, zip and cpio is opened next to itself (<file>.d), at any depth, for the guardian to read inside
 unpack() {
-  local f x n more
+  local f x n more; : >"$T/unpacked"; : >"$T/refused"   # the folders this unpacked: only they are unpacked archives and layers for world.py
   for n in $(seq 1 12); do
     more=0
     while IFS= read -r -d '' f; do
-      x=$f.d; [ -e "$x" ] && continue
+      x=$f.d
+      if [ -e "$x" ] || [ -L "$x" ]; then   # one this unpacked before (its list); one the image brought is red (audit 0.5 S4)
+        grep -qxF "$x" "$T/unpacked" "$T/refused" ||
+          { fail "${x#"$a"/} is already next to ${f#"$a"/} in the image: that archive cannot be opened and checked"; echo "$x" >>"$T/refused"; }
+        continue
+      fi
       case $(od -An -tx1 -N6 "$f" 2>/dev/null | tr -d ' \n') in
         1f8b*) mkdir "$x" && gzip -dc "$f" >"$x/x" ;; fd377a585a00) mkdir "$x" && xz -dc "$f" >"$x/x" ;;
         28b52ffd*) mkdir "$x" && zstd -qdc "$f" >"$x/x" ;; 425a68*) mkdir "$x" && bzip2 -dc "$f" >"$x/x" ;;
@@ -110,7 +115,7 @@ unpack() {
         *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue
           mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;
       esac 2>/dev/null || fail "could not open ${f#"$a"/}: what is inside it cannot be checked"
-      chmod -R u+rwX "$x" 2>/dev/null; more=1
+      echo "$x" >>"$T/unpacked"; chmod -R u+rwX "$x" 2>/dev/null; more=1
     done < <(find "$a" -type f -print0)
     [ "$more" = 1 ] || return 0
   done
@@ -119,7 +124,7 @@ unpack() {
 unpack
 # the world's data out of the copy (world.py: tzdata's zone catalog, the pinned OUI registry, Go's copy of the catalog; unpacked
 # archives read through what they hold and their headers), as decided at 0.4's close; if it fails the check is not that one
-python3 -I "$here/world.py" "$a" >"$T/world" 2>&1 ||   # its problems, or what it crashed on: never a status line instead
+python3 -I "$here/world.py" "$a" "$T/unpacked" >"$T/world" 2>&1 ||   # its problems, or what it crashed on: never a status line instead
   fail "could not set the world's data apart: $({ grep -E '^problem: |^[A-Za-z]*(Error|Exception)' "$T/world" || tail -3 "$T/world"; } | head -5 | tr '\n' ' ')"
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the Spanish name is an alias until 1.0
 # a release's binaries carry the repository's URL (build.sh links it in): the guardian takes out that exact string, and only it
@@ -131,7 +136,15 @@ blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--blocklist "$TONATIUH_
 # in a layer's CA bundle only a term's encoded forms (reversed, hex) do not count: base64 is full of short runs that read as one
 # what it could not read is not clean (audit 0.5 S3): its helper-error and newline-name findings count too
 home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+|helper-error|newline-name)$' "$T/guardian" | sed "s|$a||" |
-  grep -Ev '(\.tar\.d|^var/lib/docker/overlay2/[0-9a-f]+/diff)/(etc/ssl/certs/ca-certificates\.crt|usr/share/ca-certificates/mozilla/[^/]+\.crt):[0-9]+:blocklist-encoded$')
+  python3 -I -c 'import re, sys
+# the CA exemption only for a CA bundle right inside a real layer: a folder this unpacked (its list) or an engine layer under the
+# root (audit 0.5 S11)
+a = sys.argv[1].rstrip("/") + "/"
+layers = [re.escape(x[len(a):]) for x in open(sys.argv[2]).read().splitlines() if x.endswith(".tar.d") and x.startswith(a)]
+ca = re.compile("(" + "|".join(layers + [r"var/lib/docker/overlay2/[0-9a-f]+/diff"]) + r")/(etc/ssl/certs/ca-certificates\.crt|usr/share/ca-certificates/mozilla/[^/]+\.crt):[0-9]+:blocklist-encoded")
+for line in sys.stdin.read().splitlines():
+    if not ca.fullmatch(line):
+        print(line)' "$a" "$T/unpacked")
 if [ "$g" -ge 2 ]; then fail "the guardian did not run (exited $g): $(head -1 "$T/guardian")"
 elif [ -z "$home" ]; then ok "nothing from the home and no secrets (guardian with the blocklist)"
 else fail "the guardian found: $(head -5 <<<"$home" | tr '\n' ' ')"; fi

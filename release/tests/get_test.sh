@@ -75,13 +75,30 @@ d=$(diff "$tmp/get-shipped.sh" "$tmp/get.sh" | grep '^[<>]' | sed 's/^[<>] //' |
 [ "$d" = "PINNED_KEY RELEASES " ] && ok "the test copy differs from the shipped get.sh only in PINNED_KEY and RELEASES" || fail "the test copy also differs in: $d"
 # already installed: it updates with the package's own CLI, never installs again, whatever the PATH (audit 0.5 T1)
 mkdir -p "$tmp/installed"; echo '{}' >"$tmp/installed/install.json"
-root=$tmp/installed run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update /.*/9\.9\.9 --yes root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
-  ok "with Tonatiuh installed and no «tonatiuh» on the PATH: the package's CLI updates it, install.sh never runs" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+root=$tmp/installed run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update /.*/9\.9\.9 --require-signature --key /[^ ]*/tonatiuh-release.pub --yes root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
+  ok "with Tonatiuh installed and no «tonatiuh» on the PATH: the package's CLI updates it, checking the signature with get.sh's key (audit 0.5 T4), install.sh never runs" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 mkdir -p "$tmp/installed03"; echo '[]' >"$tmp/installed03/instalacion.json"
 root=$tmp/installed03 run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update .* root=$tmp/installed03$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "a 0.3 installation (instalacion.json): updated too" || fail "0.3 installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 run "$tmp/get.sh" --yes --root "$tmp/installed" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "--root <an installation>: decided on that root, and updated" || fail "--root installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+
+# the installed version (tonatiuh.env): the same one is «up to date», exit 0; an older one is refused unless --allow-downgrade (T11, T3)
+mkdir -p "$tmp/same"; echo '{}' >"$tmp/same/install.json"; echo TONATIUH_VERSION=9.9.9 >"$tmp/same/tonatiuh.env"
+root=$tmp/same run "$tmp/get.sh" --yes && nothing && says 'up to date' && ok "the same version installed: up to date, exit 0, nothing run" || fail "same version: exit $?: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+mkdir -p "$tmp/newer"; echo '{}' >"$tmp/newer/install.json"; echo TONATIUH_VERSION=10.0.0 >"$tmp/newer/tonatiuh.env"
+root=$tmp/newer run "$tmp/get.sh" --yes; e=$?
+[ $e != 0 ] && nothing && says 'allow-downgrade' && ok "a release older than the installed one: refused, naming --allow-downgrade" || fail "downgrade: exit $e: $(tail -2 "$tmp/out")"
+root=$tmp/newer run "$tmp/get.sh" --yes --allow-downgrade && grep -q '^pkg-tonatiuh update' "$tmp/ran" && ok "with --allow-downgrade it goes on (the CLI has the last word)" || fail "--allow-downgrade: $(tail -2 "$tmp/out")"
+# wget: https only, like curl; a wget that cannot (BusyBox) stops and asks for curl
+mkdir -p "$tmp/wbin"; for x in sh sed grep cut tar sha256sum ssh-keygen mktemp rm cat printf id env tr head; do ln -sf "$(command -v "$x")" "$tmp/wbin/$x"; done
+"$variant" "$get" "$tmp/key.pub" "https://127.0.0.1:9/r" >"$tmp/get-https.sh"
+printf '#!/bin/sh\n[ "$1" = --help ] && { echo "  --https-only"; exit 0; }\necho "wget $*" >>"%s/wget-args"; exit 1\n' "$tmp" >"$tmp/wbin/wget"; chmod +x "$tmp/wbin/wget"
+rm -f "$tmp/wget-args"; env -i PATH="$tmp/wbin" HOME="$tmp" sh "$tmp/get-https.sh" --yes >"$tmp/out" 2>&1
+grep -q -- '--https-only' "$tmp/wget-args" 2>/dev/null && ok "wget (no curl): asked for https only" || fail "wget without --https-only: $(cat "$tmp/wget-args" 2>/dev/null)"
+printf '#!/bin/sh\n[ "$1" = --help ] && { echo "BusyBox wget"; exit 0; }\necho "wget $*" >>"%s/wget-args"; exit 1\n' "$tmp" >"$tmp/wbin/wget"
+rm -f "$tmp/wget-args"; env -i PATH="$tmp/wbin" HOME="$tmp" sh "$tmp/get-https.sh" --yes >"$tmp/out" 2>&1; e=$?
+[ $e != 0 ] && [ ! -e "$tmp/wget-args" ] && grep -qi curl "$tmp/out" && ok "a wget that cannot keep to https: stops before downloading, asking for curl" || fail "busybox wget: exit $e: $(tail -2 "$tmp/out")"
 
 # not root: sudo only when asked for; without a terminal to ask on, only with --yes
 printf '#!/bin/sh\n[ "$1" = -u ] && echo 1000 || exec /usr/bin/id "$@"\n' >"$tmp/bin/id"

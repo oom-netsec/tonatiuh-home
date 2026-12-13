@@ -73,6 +73,11 @@ set -- "Tonatiuh $v" "" \
   "Certificate fingerprint / Huella del certificado (SHA-256):" "  ${fingerprint:-(shown by the wizard / la muestra el asistente)}" "" \
   "The code works once and expires in 24 hours. / El código sirve una sola vez y vence en 24 horas."
 [ -z "$router" ] || set -- "$@" "" "$router"
+# offline the Pi's clock was never set (fake-hwclock: the image's build time or the last shutdown; audit 0.5 S7): the certificate's
+# validity starts from it, so say how it is fixed
+[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || set -- "$@" "" \
+  "The Pi's clock has not been set (no time server): if the browser says the certificate has expired, connect the Pi to the internet once and the time is set." \
+  "El reloj de la Pi no se ha puesto (sin servidor de hora): si el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora."
 write_note "$@"
 systemctl disable tonatiuh-first-run.service >/dev/null 2>&1 || true
 systemctl enable --now tonatiuh-notice.timer >/dev/null 2>&1 || true   # so the note says «already used» when the wizard is finished

@@ -90,6 +90,8 @@ shellcheck -S warning "$R/release/sd-image/in-vm.sh" "$R/release/sd-image/offlin
   ok "in-vm.sh, engine-in-image.sh and offline-test.sh pass shellcheck" || fail "shellcheck on the VM side"
 ! grep -q '=$(attach' "$R/release/sd-image/offline-test.sh" && ok "offline-test.sh attaches its loops in the shell itself (a \$(…) subshell would lose them and leave them attached)" || fail "offline-test.sh attaches a loop inside \$(…): it is never released"
 grep -q "What it does NOT prove: the Pi's own boot chain" "$R/release/sd-image/offline-test.sh" && ok "pi-imagen-sin-red states what it does not prove" || fail "offline-test.sh does not state its limit"
+grep -q -- '-rtc base=' "$R/release/sd-image/offline-test.sh" && grep -q 'fake-hwclock.data' "$R/release/sd-image/offline-test.sh" && grep -q -- '--cacert' "$R/release/sd-image/offline-test.sh" &&
+  ok "the offline cell runs the Pi 30 days behind and checks the edge's certificate against its root with the host's time (audit 0.5 S7)" || fail "offline-test.sh does not check the certificate with a clock behind"
 grep -q 'restrict=on' "$R/release/sd-image/offline-test.sh" && grep -q 'unshare -rn' "$R/release/sd-image/offline-test.sh" && ! grep -q 'guestfwd' "$R/release/sd-image/offline-test.sh" &&
   ok "and boots with no way out: with a router, in an empty network namespace; without, restrict=on; never a proxy" || fail "offline-test.sh gives the VM a way out"
 

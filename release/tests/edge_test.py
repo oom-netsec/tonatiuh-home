@@ -32,5 +32,9 @@ if "Content-Security-Policy" in c.replace(hdr, "", 1).split("http://:8081")[0]: 
 if re.search(r"(?i)strict-transport-security", c): bad.append("HSTS: with a local CA per installation, a reinstall would lock the browser out")
 outside = re.findall(r"@outside not remote_ip (.*)", c)
 if len(outside) != 2 or any(a.split() != ["private_ranges", "100.64.0.0/10"] for a in outside): bad.append(f"@outside: {outside}")
+# audit 0.5 S7: an offline Pi's clock is the image's build time or its last shutdown (fake-hwclock): long lifetimes keep the leaf
+# valid for a browser with the right time; 48 h and Caddy's 7-day intermediate would already have expired
+if not re.search(r"\bintermediate_lifetime 400d\b", block("\t\tca local")): bad.append("the local CA's intermediate is not 400 days (intermediate_lifetime 400d)")
+if not re.search(r"\blifetime 397d\b", block("\t\tissuer internal")): bad.append("the leaf is not 397 days (issuer internal lifetime 397d)")
 print("\n".join(f"  ✗ {m}" for m in bad) or "  ✓ edge: same headers on errors, no HSTS, private networks with 100.64.0.0/10")
 sys.exit(bool(bad))

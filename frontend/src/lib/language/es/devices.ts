@@ -457,6 +457,7 @@ export default {
   notListed: 'Mi equipo no está',
   notListedText: 'Igual aparece en tu red por descubrimiento (ARP, mDNS, SSDP y WS-Discovery). La guía general dice qué más se puede, y con el formulario de reporte nos cuentas tu modelo.',
   genericGuide: 'Guía general',
+  guideInRepository: 'La misma guía en el repositorio',
   reportDevice: 'Reportar mi equipo',
   opensNewTab: '(abre en otra pestaña)',
   whatYoullSee: 'Lo que verás',

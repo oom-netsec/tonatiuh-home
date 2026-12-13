@@ -15,7 +15,7 @@
   import { language } from '#lib/language/language.svelte';
   import { CONNECTOR } from '#lib/network/controllers';
   import { say } from '#lib/language/serverTexts';
-  import { guideLink, type DocsBases } from '#lib/help';
+  import { guideLink, repoGuideLink, type DocsBases } from '#lib/help';
   import { anyBrand, find, webUrl, words, GENERIC_GUIDE, type Entry, type Level } from '#lib/devices/catalog';
 
   const can = session.can('setConnectorBlock');
@@ -30,6 +30,9 @@
   const found = $derived(find(rD?.data ?? [], q)), searching = $derived(words(q).length > 0);
   const guide = (g: string) => guideLink(links as DocsBases, g, language.current), report = $derived(webUrl(links.deviceReportUrl));
   const generic = $derived(guide(GENERIC_GUIDE)), entryGuide = $derived(entry ? guide(entry.guide) : null);
+  // With a site, also the guide in the repository: a fork may have published no site (audit 0.5 W8).
+  const inRepo = (g: string) => repoGuideLink(links as DocsBases, g, language.current);
+  const genericRepo = $derived(inRepo(GENERIC_GUIDE)), entryRepo = $derived(entry ? inRepo(entry.guide) : null);
   // Cameras are added one by one as devices (their account goes with each one); syslog needs nothing here but its sender marked.
   const CAMERAS = ['tapo', 'dahua', 'onvif', 'rtsp'];
   const addCamera = (e: Entry) => `/devices/new?${new URLSearchParams({ video: e.connector, ...(anyBrand(e) ? {} : { model: e.brand }) })}`;
@@ -119,7 +122,7 @@
           <section class="none" aria-labelledby="none-h">
             <h3 id="none-h">{tr('devices.notListed')}</h3>
             <p>{tr('devices.notListedText')}</p>
-            {#if generic || report}<p class="row">{#if generic}<a class="link" href={generic} target="_blank" rel="noopener noreferrer">{tr('devices.genericGuide')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}{#if report}<a class="link" href={report} target="_blank" rel="noopener noreferrer">{tr('devices.reportDevice')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}</p>{/if}
+            {#if generic || genericRepo || report}<p class="row">{#if generic}<a class="link" href={generic} target="_blank" rel="noopener noreferrer">{tr('devices.genericGuide')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}{#if genericRepo}<a class="link" href={genericRepo} target="_blank" rel="noopener noreferrer">{tr('devices.guideInRepository')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}{#if report}<a class="link" href={report} target="_blank" rel="noopener noreferrer">{tr('devices.reportDevice')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}</p>{/if}
           </section>
         {/if}
         <details class="all"><summary>{tr('devices.allConnections')}</summary>
@@ -141,7 +144,7 @@
         </div>
         {#if e.steps.length}<h3 id="steps-h">{tr('devices.stepsOnDevice')}</h3><ol aria-labelledby="steps-h">{#each e.steps as l, i (i)}<li>{l}</li>{/each}</ol>{/if}
         {#if e.connector in CONNECTOR}<p><a class="link" href="/network/controllers#c-{e.connector}">{tr('network.seeWhatItReads')}</a></p>{/if}
-        {#if entryGuide}<p><a class="link" href={entryGuide} target="_blank" rel="noopener noreferrer">{tr('devices.fullGuide', { brand: named(e) })} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a></p>{/if}
+        {#if entryGuide}<p class="row"><a class="link" href={entryGuide} target="_blank" rel="noopener noreferrer">{tr('devices.fullGuide', { brand: named(e) })} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{#if entryRepo}<a class="link" href={entryRepo} target="_blank" rel="noopener noreferrer">{tr('devices.guideInRepository')} <span class="viewer-only">{tr('devices.opensNewTab')}</span></a>{/if}</p>{/if}
         <div class="footer">
           <button class="button floorPlan" onclick={() => go(0)}><Icon n="behind" t={18} /> {tr('devices.back')}</button>
           {#if CAMERAS.includes(e.connector)}<a class="button main" href={addCamera(e)}>{tr('devices.addTheCamera')}</a>

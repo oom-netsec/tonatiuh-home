@@ -459,6 +459,7 @@ export default {
   notListed: "My device isn't listed",
   notListedText: 'It still shows up on your network through discovery (ARP, mDNS, SSDP and WS-Discovery). The generic guide says what else is possible, and the report form lets you tell us about your model.',
   genericGuide: 'Generic guide',
+  guideInRepository: 'The same guide in the repository',
   reportDevice: 'Report my device',
   opensNewTab: '(opens in a new tab)',
   whatYoullSee: "What you'll see",

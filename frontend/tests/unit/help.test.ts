@@ -1,7 +1,9 @@
 // 0.5: «Help» opens the docs site's page for the screen, pinned to the running version, in the UI's language.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { HELP, guideLink, helpDoc, helpUrl, repoHelpUrl, sitePage } from '../../src/lib/help';
+import YAML from 'yaml';
+import { GENERIC_GUIDE } from '../../src/lib/devices/catalog';
+import { HELP, guideLink, helpDoc, helpUrl, repoGuideLink, repoHelpUrl, sitePage } from '../../src/lib/help';
 
 /** GitHub's heading ids (the site generator keeps them, so the catalog's anchors still work). */
 const slug = (h: string) => h.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
@@ -50,5 +52,22 @@ describe('help', () => {
     expect(guideLink({ siteBase: site }, 'docs/devices/README.md', 'en')).toBe(`${site}devices/index.html`);
     expect(guideLink({ docsBase: docs }, 'docs/devices/cameras.md#tapo', 'es')).toBe(`${docs}docs/es/devices/cameras.md#tapo`);
     expect(guideLink({}, 'docs/devices/cameras.md', 'en')).toBeNull();
+  });
+  it('W8: every catalog guide, in both languages: the site with siteBase, the repository without it, and with both also a link to the repository', () => {
+    const guides = [GENERIC_GUIDE, ...new Set(Object.values((YAML.parse(readFileSync('../contract/devices.yaml', 'utf8')) as { devices: Record<string, { guide: string }> }).devices).map((e) => e.guide))];
+    expect(guides.length).toBeGreaterThan(10);
+    for (const g of guides)
+      for (const lang of ['en', 'es']) {
+        const page = sitePage(g.replace(/^docs\//, ''), lang), repo = `${docs}${lang === 'es' ? g.replace(/^docs\//, 'docs/es/') : g}`.replace(/#.*/, '');
+        const anchor = g.includes('#') ? `#${g.split('#')[1]}` : '';
+        expect(existsSync(`../${repo.slice(docs.length)}`), repo).toBe(true);
+        expect(guideLink({ siteBase: site, docsBase: docs }, g, lang), g).toBe(`${site}${page}`);
+        expect(guideLink({ siteBase: site }, g, lang), g).toBe(`${site}${page}`);
+        expect(guideLink({ docsBase: docs }, g, lang), g).toBe(repo + anchor); // no site: the repository
+        expect(repoGuideLink({ siteBase: site, docsBase: docs }, g, lang), g).toBe(repo + anchor); // a fork may have no site
+        expect(repoGuideLink({ docsBase: docs }, g, lang), g).toBeNull(); // the guide link already goes there
+        expect(repoGuideLink({ siteBase: site }, g, lang), g).toBeNull();
+        expect(guideLink({}, g, lang)).toBeNull();
+      }
   });
 });

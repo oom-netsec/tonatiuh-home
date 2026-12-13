@@ -45,7 +45,7 @@ En orden, y deteniéndose en lo primero que no cuadre:
 2. baja el `tonatiuh-<versión>.tar.gz` de esa versión y su `.sig`, y comprueba la suma del paquete contra `SHA256SUMS` y su firma;
 3. lo descomprime en una carpeta temporal y corre su `install.sh --require-signature` con esa misma llave o, si Tonatiuh ya está instalado (la 0.3 y la 0.4 incluidas), el `tonatiuh update` del propio paquete: nunca instala encima de una instalación. La misma versión se deja como está, y una anterior solo va con `--allow-downgrade`.
 
-Solo necesita root para el paso 3: como root simplemente corre; si no, muestra la orden con `sudo` y pregunta antes (con `--yes` no pregunta). Necesita `curl` (o `wget`), `ssh-keygen`, `sha256sum` y `tar`. No manda nada a ningún lado: solo baja de las Releases del proyecto, y borra lo que bajó al terminar. `--root DIR` y las [opciones](#opciones) de abajo pasan al instalador.
+Solo necesita root para el paso 3: como root simplemente corre; si no, muestra la orden con `sudo` y pregunta antes (con `--yes` no pregunta). Necesita `curl` (o el `wget` de GNU: el de BusyBox, como en Alpine, no puede quedarse en https, así que ahí instala `curl`), `ssh-keygen`, `sha256sum` y `tar`. No manda nada a ningún lado: solo baja de las Releases del proyecto, y borra lo que bajó al terminar. En una instalación nueva `--root DIR` y las [opciones](#opciones) de abajo pasan al instalador, salvo `--key` y `--require-signature`, que get.sh rechaza: siempre comprueba con su propia llave. De esas opciones una actualización solo toma `--yes` y `--root`, e ignora las demás.
 
 Lo mismo sin leerlo antes, en una línea:
 

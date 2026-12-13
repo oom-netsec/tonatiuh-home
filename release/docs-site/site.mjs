@@ -2,12 +2,12 @@
 // README.es.md and docs/es/ become v<version>/es/; x.md → x.html, README.md → index.html; docs/'s images are copied. Links follow the
 // pages (a link to anything outside them goes to the repository at the version's tag), headings get GitHub's ids, and a link to a page
 // or anchor that does not exist stops the build, as does a link that is not http, https or mailto, an image from another site, or one
-// outside docs/ that is not an image under brand/. Raw HTML keeps only a few harmless tags with a few plain attributes; any other tag
+// outside docs/ that is not an image under brand/, or a tracked symbolic link. Raw HTML keeps only a few harmless tags with a few plain attributes; any other tag
 // is shown as text. The look
 // comes from Frontend's theme (frontend/tools/docs-theme.mjs: page() and assets()); nothing is loaded from anywhere else.
 // Usage: node site.mjs <out> <version> <repository URL, ending in /> [theme module]
 import { Marked } from 'marked';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, lstatSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -73,12 +73,12 @@ export async function build({ src, out, version, repo, theme }) {
   function link(url, page, image = false) { // a link or image source in <page>, as it goes in the site
     url = url.trim(); const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1].toLowerCase();
     if (scheme || url.startsWith('//')) {
-      if (!image && ['http', 'https', 'mailto'].includes(scheme)) return url;
+      if (!image && (scheme === 'mailto' || /^https?:\/\//i.test(url))) return url;   // «https:x.md» is relative to a browser
       errors.push(`${page}: ${url}: ${image ? 'an image from another site' : 'not an http, https or mailto link'}`); return '#';
     }
     const [path, anchor] = url.split('#', 2); const hash = anchor === undefined ? '' : `#${anchor}`;
     if (!path) { if (anchor) checks.push({ page, target: page, anchor, url }); return url; }
-    let p = posix.normalize(posix.join(posix.dirname(page), decodeURI(path)));
+    let p; try { p = posix.normalize(posix.join(posix.dirname(page), decodeURI(path))); } catch { errors.push(`${page}: ${url}: a bad % escape`); return url; }
     if (p.startsWith('../') && !image) return repo + p.replace(/^(\.\.\/)+/, '') + hash;   // a GitHub page of the repository (releases…)
     if (!known.has(p) && known.has(posix.join(p, 'README.md'))) p = posix.join(p, 'README.md');
     const s = sitePath(p);
@@ -133,6 +133,8 @@ export async function build({ src, out, version, repo, theme }) {
     ids.set(page, pageIds); rendered.set(page, { body, title: page.startsWith('README') ? 'Tonatiuh' : (title ?? posix.basename(page, '.md')) });
   }
   for (const c of checks) if (!ids.get(c.target)?.has(c.anchor)) errors.push(`${c.page}: ${c.url}: no such anchor`);
+  // copying follows a link: a tracked one would publish its target, tracked or not
+  for (const f of [...pages, ...assets, ...shown]) if (lstatSync(join(src, f)).isSymbolicLink()) errors.push(`${f}: a symbolic link: the site takes only files`);
   if (errors.length) throw new Error(`the site has broken links:\n${errors.join('\n')}`);
 
   const v = join(out, `v${version}`);

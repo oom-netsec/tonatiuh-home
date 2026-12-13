@@ -23,6 +23,9 @@
 		# each installation's own local CA: Caddy creates it the first time in /data/pki/authorities/local (storage /data)
 		ca local {
 			name Tonatiuh
+			# an offline Pi's clock is the image's build time or its last shutdown (audit 0.5 S7): a long intermediate, so the leaf
+			# under it (397 days) is still valid for a browser that has the right time
+			intermediate_lifetime 400d
 		}
 	}
 	servers {
@@ -57,7 +60,7 @@
 	tls {
 		issuer internal {
 			ca local
-			lifetime 48h
+			lifetime 397d
 		}
 	}
 

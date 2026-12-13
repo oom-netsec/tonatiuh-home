@@ -1,7 +1,8 @@
 #!/bin/sh
 # First run of the SD image (runs once, as root, from tonatiuh-first-run.service): installs Tonatiuh from the package
 # that comes in the image. Since 0.5 the image also carries the engine, with the package's images already loaded in it (design 0.5 §1),
-# so it needs no network at all. An image without the engine (0.4's) downloads it from the Raspberry Pi OS repos: that needs internet
+# so it needs no internet: only an IPv4 address on an interface (from a router, or any DHCP; with no default route the installer takes
+# the interface's own address). An image without the engine (0.4's) downloads it from the Raspberry Pi OS repos: that needs internet
 # this one time, and without a network the note asks for it and it retries. It leaves on the
 # boot partition what is needed to get in: the address, the one-time code and the certificate fingerprint. If something fails, it writes it
 # there and exits with an error: the unit retries and, since the installer resumes from its manifest, a cut halfway carries on where it stopped.
@@ -40,7 +41,9 @@ engine=--install-engine; [ ! -x "$SYSROOT/usr/bin/docker" ] || engine=   # the e
 if grep -q '"type": "done", "value": "complete"' "$SYSROOT/opt/tonatiuh/install.json" 2>/dev/null; then output=
 else
 write_note "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
-if ! output=$(TONATIUH_SYSROOT="$SYSROOT" sh "$PKG/$v/install.sh" --yes $engine --firewall no 2>&1); then
+inst=0; output=$(TONATIUH_SYSROOT="$SYSROOT" sh "$PKG/$v/install.sh" --yes $engine --firewall no 2>&1) || inst=$?
+printf '%s\n' "$output"   # into the journal too: what the installer did is read there (audit 0.5 S6), not only its tail in the note
+if [ "$inst" != 0 ]; then
   # it could not download the engine: a mirror down or the Pi without a way out to the internet
   printf '%s\n' "$output" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
     no_network "$(printf '%s\n' "$output" | tail -3)"
@@ -73,6 +76,11 @@ set -- "Tonatiuh $v" "" \
   "Certificate fingerprint / Huella del certificado (SHA-256):" "  ${fingerprint:-(shown by the wizard / la muestra el asistente)}" "" \
   "The code works once and expires in 24 hours. / El código sirve una sola vez y vence en 24 horas."
 [ -z "$router" ] || set -- "$@" "" "$router"
+# offline the Pi's clock was never set (fake-hwclock: the image's build time or the last shutdown; audit 0.5 S7): the certificate's
+# validity starts from it, so say how it is fixed
+[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || set -- "$@" "" \
+  "The Pi's clock has not been set (no time server): if the browser says the certificate has expired, connect the Pi to the internet once and the time is set." \
+  "El reloj de la Pi no se ha puesto (sin servidor de hora): si el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora."
 write_note "$@"
 systemctl disable tonatiuh-first-run.service >/dev/null 2>&1 || true
 systemctl enable --now tonatiuh-notice.timer >/dev/null 2>&1 || true   # so the note says «already used» when the wizard is finished

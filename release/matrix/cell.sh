@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 name=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
 # the seal's own cells (audit 0.4, R9): «update:<cell>» updates from 0.3.1 and «update04:<cell>» from 0.4.0 (FROM, below), «camera:<cell>»
 # proves video end to end
-mode=; cell=$name; case $name in update:* | update04:* | camera:* | get:*) mode=${name%%:*} cell=${name#*:} ;; esac
+mode=; cell=$name; case $name in update:* | update04:* | getupdate04:* | camera:* | get:*) mode=${name%%:*} cell=${name#*:} ;; esac
 # FROM=<older package> (the update cell, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
 from=${FROM:-}
 if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, kept by the maintainer outside the repo, checked against its pin
@@ -17,10 +17,10 @@ if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, ke
   [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.3.1.sha256")" ] ||
     { echo "update cell: $from is missing or does not match the pinned sum in from-0.3.1.sha256 (set TONATIUH_FROM)" >&2; exit 2; }
 fi
-if [ "$mode" = update04 ] && [ -z "$from" ]; then   # the published 0.4.0 package (design 0.5 §4), the same way
+if { [ "$mode" = update04 ] || [ "$mode" = getupdate04 ]; } && [ -z "$from" ]; then   # the published 0.4.0 package (design 0.5 §4), the same way
   from=${TONATIUH_FROM_04:-$here/../output/publish-0.4.0/tonatiuh-0.4.0.tar.gz}
   [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.4.0.sha256")" ] ||
-    { echo "update04 cell: $from is missing or does not match the pinned sum in from-0.4.0.sha256 (set TONATIUH_FROM_04)" >&2; exit 2; }
+    { echo "$mode cell: $from is missing or does not match the pinned sum in from-0.4.0.sha256 (set TONATIUH_FROM_04)" >&2; exit 2; }
 fi
 [ -z "$from" ] || [ -r "$from" ] || { echo "FROM: cannot read $from" >&2; exit 2; }; [ -z "$from" ] || from=$(readlink -f "$from")
 vm=$HOME/.cache/tonatiuh-producto/vm
@@ -117,7 +117,17 @@ scp -q -i "$T/llave" -P "$PSSH" -o StrictHostKeyChecking=no -o UserKnownHostsFil
 "${S[@]}" "cd /root && tar xzf ${package##*/}" || fail "the package was not unpacked"
 pol0=$("${S[@]}" '{ command -v iptables >/dev/null && iptables -S FORWARD 2>/dev/null | sed -n "s/^-P FORWARD //p"; } || { nft list chain ip filter FORWARD 2>/dev/null | grep -q "policy drop" && echo DROP || echo ACCEPT; }')   # the FORWARD policy before the engine
 [ -n "$pol0" ] || fail "could not read the FORWARD policy before installing (SSH failed)"
-if [ "$mode" = update04 ]; then
+# a fake Release of this package on the simulated LAN, signed with a one-time key, and /root/get.sh made for it (design 0.5 §2)
+fake_release() {
+  ssh-keygen -q -t ed25519 -N '' -C cell -f "$T/release-key"
+  rd=$T/release/download/v$v; mkdir -p "$rd" "$T/release/latest"; ln -s "../download/v$v" "$T/release/latest/download"
+  cp "$package" "$rd/"; (cd "$rd" && sha256sum "${package##*/}" >SHA256SUMS)
+  for f in "$rd/${package##*/}" "$rd/SHA256SUMS"; do ssh-keygen -q -Y sign -f "$T/release-key" -n tonatiuh-release "$f"; done
+  "$here/../tools/get-for.sh" "$here/../get.sh" "$T/release-key.pub" http://10.66.0.30 >"$T/get.sh" || fail "could not make get.sh for the fake Release"
+  tar -C "$T" -cf - release get.sh | "${S[@]}" 'tar -C /opt/simulados -xf - && mv /opt/simulados/get.sh /root/get.sh && sh /usr/local/sbin/simulated-lan.sh' ||
+    fail "could not put the fake Release on the simulated LAN"
+}
+if [ "$mode" = update04 ] || [ "$mode" = getupdate04 ]; then
 # shellcheck source=from-04.sh
 source "$here/from-04.sh"
 elif [ -n "$from" ]; then
@@ -126,13 +136,7 @@ source "$here/from-03.sh"
 else
 install() { "${S[@]}" "cd /root && env $proxy_env sh $v/install.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
 if [ "$mode" = get ]; then   # design 0.5 §2: with get.sh, from a fake Release on the simulated LAN signed with a one-time key
-  ssh-keygen -q -t ed25519 -N '' -C cell -f "$T/release-key"
-  rd=$T/release/download/v$v; mkdir -p "$rd" "$T/release/latest"; ln -s "../download/v$v" "$T/release/latest/download"
-  cp "$package" "$rd/"; (cd "$rd" && sha256sum "${package##*/}" >SHA256SUMS)
-  for f in "$rd/${package##*/}" "$rd/SHA256SUMS"; do ssh-keygen -q -Y sign -f "$T/release-key" -n tonatiuh-release "$f"; done
-  "$here/../tools/get-for.sh" "$here/../get.sh" "$T/release-key.pub" http://10.66.0.30 >"$T/get.sh" || fail "could not make get.sh for the fake Release"
-  tar -C "$T" -cf - release get.sh | "${S[@]}" 'tar -C /opt/simulados -xf - && mv /opt/simulados/get.sh /root/get.sh && sh /usr/local/sbin/simulated-lan.sh' ||
-    fail "could not put the fake Release on the simulated LAN"
+  fake_release
   install() { "${S[@]}" "cd /root && env $proxy_env no_proxy=10.66.0.30 NO_PROXY=10.66.0.30 sh get.sh --yes --install-engine --firewall yes" >>"$T/instalar.log" 2>&1; }
 fi
 install; e=$? kernel=

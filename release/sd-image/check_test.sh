@@ -11,7 +11,9 @@ F=$tmp/fakes; mkdir -p "$F" "$tmp/home/.cache/tonatiuh-producto/tmp"
 fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
-fake mount 'for x; do t=$x; done; case "$*" in *p2*) cp -a "$TREE/root/." "$t";; *p1*) cp -a "$TREE/boot/." "$t";; esac'
+fake mount 'for x; do t=$x; done; case "$t" in */base) cp -a "$TREE/base/." "$t";; *) case "$*" in *p2*) cp -a "$TREE/root/." "$t";; *p1*) cp -a "$TREE/boot/." "$t";; esac;; esac'
+# the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it
+fake dumpe2fs 'echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
 tree() { # $1: if «other», the image's package is not the sealed one; «layer», the blocklist inside a layer of the images; «7z», a 7z in it
   rm -rf "$tmp/tree" "$tmp/p" "$tmp/l"; local r=$tmp/tree/root; mkdir -p "$r/opt/tonatiuh-package/9.9.9" "$r/etc/systemd/system/multi-user.target.wants" "$r/usr/local/lib/tonatiuh" "$r/boot/firmware" "$r/etc/ssh" "$tmp/tree/boot"
   echo version=9.9.9 >"$r/opt/tonatiuh-package/9.9.9/version.txt"; echo layer >"$tmp/layer"; tar -C "$tmp" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" layer
@@ -37,7 +39,8 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
   # 0.5: the engine in the image, holding the package's arm64 images (a docker-archive appended to the images tar); «engine-extra»: one more
   python3 -I - "$tmp" "$r" "${1:-}" <<'PY2'
 import hashlib, io, json, os, sys, tarfile
-t, r, case = sys.argv[1:]; body = b'{"core":1}'; h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
+t, r, case = sys.argv[1:]; diff = "sha256:" + hashlib.sha256(b"layer").hexdigest()   # one layer: its chain id is its diff id
+body = json.dumps({"rootfs": {"type": "layers", "diff_ids": [diff]}}).encode(); h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
 with tarfile.open(fileobj=b, mode="w:gz") as a:
     for n, d in ((f"{h}.json", body), ("manifest.json", json.dumps([{"Config": f"{h}.json", "RepoTags": ["tonatiuh-product/core:9.9.9"], "Layers": []}]).encode())):
         i = tarfile.TarInfo(n); i.size = len(d); a.addfile(i, io.BytesIO(d))
@@ -58,7 +61,7 @@ raw, ts, end = lb.getvalue(), [], 0
 for m in tarfile.open(fileobj=io.BytesIO(raw)).getmembers():
     ts += [{"type": 2, "payload": base64.b64encode(raw[end:m.offset_data]).decode()}, {"type": 1, "name": m.name, "size": m.size}]; end = m.offset_data + m.size
 ts.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
-ld = f"{d}/layerdb/sha256/{'1' * 64}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12])
+ld = f"{d}/layerdb/sha256/{diff[7:]}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12]); open(f"{ld}/diff", "w").write(diff)
 open(f"{ld}/tar-split.json.gz", "wb").write(gzip.compress("".join(json.dumps(e) + "\n" for e in ts).encode(), mtime=0))
 PY2
   tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
@@ -68,6 +71,15 @@ PY2
     [ "$1" = repo-handle ] && printf 'user\0Ciudad_Falsa\0' >>"$e/servicio" ;; esac
   case ${1:-} in engine-ca*) e=$(ls -d "$r"/var/lib/docker/overlay2/*/diff); mkdir -p "$e/etc/ssl/certs" "$e/etc/otra"
     if [ "$1" = engine-ca ]; then echo "MIIB aslaF_daduiC xyz" >"$e/etc/ssl/certs/ca-certificates.crt"; else echo "MIIB aslaF_daduiC xyz" >"$e/etc/otra/x.crt"; fi ;; esac
+  # the pinned base image the build started from (audit 0.5 S2): what it shipped untouched is not the build's (its zone catalog, say)
+  mkdir -p "$tmp/tree/base/usr/share/zoneinfo/America" "$r/usr/share/zoneinfo/America"
+  echo "TZif2 Ciudad_Falsa" >"$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa"; cp "$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa" "$r/usr/share/zoneinfo/America/"
+  # «added-log»: the build wrote the blocklist in a file outside the folders checked before 0.5 (an apt log)
+  [ "${1:-}" = added-log ] && { mkdir -p "$r/var/log/apt"; echo "Commandline: wifi Ciudad_Falsa" >"$r/var/log/apt/history.log"; }
+  # «predot»: an archive with a folder <archive>.d already next to it in the image (audit 0.5 S4); «decoy-ca»: a plain folder named
+  # *.tar.d, not an unpacked layer, with an encoded form of the blocklist in a CA bundle (S11)
+  [ "${1:-}" = predot ] && { mkdir -p "$tmp/pd/etc" "$r/etc/x.tar.d"; echo "wifi Ciudad_Falsa" >"$tmp/pd/etc/wpa.conf"; tar -C "$tmp/pd" --owner=0 --group=0 -cf "$r/etc/x.tar" etc; }
+  [ "${1:-}" = decoy-ca ] && { mkdir -p "$r/etc/decoy.tar.d/etc/ssl/certs"; echo "MIIB aslaF_daduiC xyz" >"$r/etc/decoy.tar.d/etc/ssl/certs/ca-certificates.crt"; }
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
   cp "$R/release/sd-image/tonatiuh-first-run.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-first-run.service "$r/etc/systemd/system/multi-user.target.wants/"
@@ -78,7 +90,8 @@ mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
 # the seal, in the format release/rehearse.sh writes
 seal() { printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\n' "$(sha256sum "$tmp/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" >"$tmp/seals/rehearsed-abc"; }
 gl=${GITLEAKS:-$("$R/release/tools/fetch.sh" gitleaks)}
-run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" \
+echo base | xz >"$tmp/base.xz"
+run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" TONATIUH_BASE_XZ="$tmp/base.xz" \
   TONATIUH_REPO_URL="${REPO_URL-https://example.com/Ciudad_Falsa/tonatiuh/}" \
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1; }
 tree; seal
@@ -99,13 +112,33 @@ tree repo-handle; seal; run "$tmp/blocklist" && fail "the handle outside the URL
 # world.py's problems are shown, never a status line instead
 tree tarsplit-extra; seal; run "$tmp/blocklist" && fail "a tar-split entry the layer lacks passed" ||
   { grep -q "could not set the world's data apart: .*etc/riding-along.*is not in its diff" "$tmp/out" && ok "a tar-split entry the layer lacks: red, naming it" || fail "tarsplit-extra: $(grep ✗ "$tmp/out")"; }
+# audit 0.5 S2: what the build added anywhere is checked, not only the folders listed before 0.5; the base's own files are not
+tree added-log; seal; run "$tmp/blocklist" && fail "the blocklist in a log the build wrote (var/log) passed" ||
+  { grep -q 'the guardian found: .*var/log/apt/history.log:1:blocklist' "$tmp/out" && ok "the blocklist in a file the build wrote outside the old folders (var/log): red" || fail "added log: $(grep ✗ "$tmp/out")"; }
+tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d already next to it passed" ||
+  { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread" || fail "predot: $(grep ✗ "$tmp/out")"; }
+tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
+  { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
+# audit 0.5 S3: what the guardian could not read is not clean: its helper-error and newline-name findings are red
+tree; printf 'x' >"$tmp/tree/root/etc/a
+b"; seal; run "$tmp/blocklist" && fail "a file name with a newline passed" ||
+  { grep -q 'newline-name' "$tmp/out" && ok "a file name with a newline (the guardian's newline-name): red" || fail "newline-name: $(grep ✗ "$tmp/out")"; }
+tree; printf '\0bin' >"$tmp/tree/root/etc/blob.bin"; seal
+# the guardian reads it from inside the tree (a relative path); clean.sh, earlier, by its full path: only the guardian's read fails
+printf '#!/bin/bash\ncase "$*" in *TONATIUH_REPO_URL*) [ "${*: -1}" = etc/blob.bin ] && exit 1;; esac\nexec %s "$@"\n' "$(command -v python3)" >"$F/python3"; chmod +x "$F/python3"
+run "$tmp/blocklist"; rc=$?; rm -f "$F/python3"
+[ $rc != 0 ] && grep -q 'helper-error' "$tmp/out" && ok "a binary the guardian could not read (its helper-error): red" || fail "helper-error ($rc): $(grep ✗ "$tmp/out")"
+# audit 0.5 S1: ext4 keeps the last place the root file system was mounted; a build path there (the builder's home) is red
+for lm in / "<not available>"; do tree; echo "$lm" >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && ok "the last-mounted field «$lm»: green" || fail "last-mounted $lm: $(grep ✗ "$tmp/out")"; done
+tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "a build path in the last-mounted field passed" ||
+  { grep -q 'last-mounted field holds a path' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in the last-mounted field: red, and the path is not printed" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
 # the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
 tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
 tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||
   { grep -q 'the guardian found: .*overlay2/.*/diff/etc/otra/x.crt:1:blocklist-encoded' "$tmp/out" && ok "the same elsewhere in an engine layer: red" || fail "engine CA other: $(grep ✗ "$tmp/out")"; }
 # the engine's tar-split is read through its decoded headers: the blocklist inside an encoded header is red, where it is
 tree tarsplit-term; seal; run "$tmp/blocklist" && fail "with the blocklist in an encoded tar-split header it should fail" ||
-  { grep -q 'the guardian found: .*layerdb/sha256/1*/tar-split.headers.txt:[0-9]*:blocklist' "$tmp/out" && ok "the blocklist inside an encoded header of the engine's tar-split: red, in its decoded headers" || fail "tar-split term: $(grep ✗ "$tmp/out")"; }
+  { grep -q 'the guardian found: .*layerdb/sha256/[0-9a-f]*/tar-split.headers.txt:[0-9]*:blocklist' "$tmp/out" && ok "the blocklist inside an encoded header of the engine's tar-split: red, in its decoded headers" || fail "tar-split term: $(grep ✗ "$tmp/out")"; }
 # the engine's layers are scanned too: the blocklist in one is red
 tree; echo "wifi Ciudad_Falsa" >"$(ls -d "$tmp"/tree/root/var/lib/docker/overlay2/*/diff/etc)/wpa.conf"; seal
 run "$tmp/blocklist" && fail "with the blocklist in an engine layer it should fail" ||
@@ -147,7 +180,7 @@ fake cp 'case "$*" in *--parents*etc*) exit 1;; esac; exec /usr/bin/cp "$@"'; ru
 grep -q 'could not copy etc' "$tmp/out" && ok "a copy that fails: red" || fail "a failed copy was not red: $(grep ✗ "$tmp/out")"
 tree; seal
 # the old names (TONATIUH_PRUEBA, TONATIUH_SELLOS, TONATIUH_LISTA_NEGRA) still work
-env HOME="$tmp/home" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_PRUEBA=1 TONATIUH_SELLOS="$tmp/seals" TONATIUH_LISTA_NEGRA="$tmp/blocklist" TONATIUH_REPO_URL=https://example.com/Ciudad_Falsa/tonatiuh/ \
+env HOME="$tmp/home" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_PRUEBA=1 TONATIUH_SELLOS="$tmp/seals" TONATIUH_LISTA_NEGRA="$tmp/blocklist" TONATIUH_BASE_XZ="$tmp/base.xz" TONATIUH_REPO_URL=https://example.com/Ciudad_Falsa/tonatiuh/ \
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1 &&
   ok "TONATIUH_PRUEBA, TONATIUH_SELLOS and TONATIUH_LISTA_NEGRA still work" || fail "old names: $(grep ✗ "$tmp/out")"
 echo; [ "$failures" = 0 ] && echo "check: all green" || echo "check: $failures failed"; exit "$failures"

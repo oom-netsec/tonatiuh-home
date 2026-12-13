@@ -63,7 +63,9 @@ sudo chown -R root:root "$M/opt/tonatiuh-package"
 for m in "$M/boot/firmware" "$M"; do sudo umount "$m"; done
 sudo losetup -d "$loop"; loop=
 in_vm=$here/in-vm.sh; [ -z "$testing" ] || in_vm=${TONATIUH_IN_VM:-$in_vm}
-"$in_vm" "$img" || { echo "putting the engine and the images in the image failed" >&2; exit 1; }
+"$in_vm" "$img" >"$T/in-vm.log" 2>&1 || { cat "$T/in-vm.log"; echo "putting the engine and the images in the image failed" >&2; exit 1; }
+cat "$T/in-vm.log"
+sed -n 's/^engine: //p' "$T/in-vm.log" >"$T/engine.txt"; [ -s "$T/engine.txt" ] || { echo "the engine's package versions were not reported" >&2; exit 1; }
 attach; fsck
 sudo mount "${loop}p2" "$M"; sudo mount "${loop}p1" "$M/boot/firmware"
 
@@ -80,6 +82,8 @@ blocks=$(( minimum + 2 * 1024 * 1024 * 1024 / bsize ))
 current=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
 [ "$blocks" -lt "$current" ] || blocks=$current
 sudo resize2fs "${loop}p2" "$blocks" >/dev/null
+# ext4 keeps where it was last mounted: here, under this laptop's home (audit 0.5 S1). / is what a running Pi records anyway
+sudo tune2fs -M / "${loop}p2" >/dev/null
 sudo losetup -d "$loop"; loop=
 # the partition is adjusted in the image file, with no loop any more (so the kernel need not be told)
 start=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *\([0-9]*\).*|\1|p')
@@ -91,6 +95,7 @@ echo "$start,$sectors" | sfdisk -q -N 2 "$img" >/dev/null
 truncate -s $(( (start + sectors + 2048) * 512 )) "$img"
 
 out=$root/release/output; [ -z "$testing" ] || out=${TONATIUH_OUTPUT:-${TONATIUH_SALIDA:-$out}}; mkdir -p "$out"; s=$out/tonatiuh-$v-raspberrypi-arm64.img.xz
+cp "$T/engine.txt" "$out/tonatiuh-$v-raspberrypi-arm64.engine.txt"   # the engine's package versions, kept next to the image (audit 0.5 S17)
 xz -T0 -6 -c "$img" >"$s.parte"; mv "$s.parte" "$s"
 (cd "$out" && sha256sum "${s##*/}" >"${s##*/}.sha256")
 echo "$s ($(du -h "$s" | cut -f1)) and its .sha256"

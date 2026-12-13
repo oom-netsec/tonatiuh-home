@@ -17,6 +17,8 @@ mkdir -p "$TONATIUH_SYSROOT/opt/tonatiuh/data"; echo QWERTY23 >"$TONATIUH_SYSROO
 echo "Listo: https://192.0.2.10 (o https://tonatiuh.local)"
 I
   printf '#!/bin/sh\necho "systemctl $*" >>"$E/log"\n' >"$F/systemctl"
+  # the clock: synced unless $E/nosync exists (timedatectl's NTPSynchronized)
+  printf '#!/bin/sh\n[ -e "$E/nosync" ] && echo no || echo yes\n' >"$F/timedatectl"
   printf '#!/bin/sh\necho "curl $*" >>"$E/log"\necho %s\n' "'{\"caFingerprint\":\"0123abcd\",\"pending\":true}'" >"$F/curl"
   printf '#!/bin/sh\necho "sleep $*" >>"$E/log"\nexit 0\n' >"$F/sleep"
   printf '#!/bin/sh\necho "mv $*" >>"$E/log"\nexec /usr/bin/mv "$@"\n' >"$F/mv"
@@ -29,6 +31,7 @@ a() { cat "$S/boot/firmware/tonatiuh-first-run.txt" 2>/dev/null; }
 
 prepare 0
 run && ok "succeeds" || fail "failed: $(tail -2 "$tmp/s")"
+grep -q '^Listo: https://' "$tmp/s" && ok "the installer's output reaches the first run's own output (the journal; audit 0.5 S6)" || fail "the installer's output is not in the journal: $(cat "$tmp/s")"
 grep -q '^install --yes --install-engine --firewall no$' "$E/log" && ok "installs from the local package, with the engine, without asking" || fail "install: $(grep install "$E/log")"
 a | grep -q 'QWERTY23' && a | grep -q '0123abcd' && a | grep -q 'https://tonatiuh.local' && ok "code, fingerprint and address in /boot/firmware" || fail "file: $(a)"
 a | grep -q '192.0.2.10' && ok "and the IP, in case tonatiuh.local does not resolve" || fail "no IP: $(a)"
@@ -62,6 +65,10 @@ prepare 0
 printf '#!/bin/sh\necho "install $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-package/9.9.9/install.sh"
 run; a | grep -q 'conecta la Pi a internet' && ok "if it could not download the engine, it also asks for internet" || fail "no internet for the engine: $(a)"
 
+# audit 0.5 S7: offline the Pi's clock was never set: the note says so, and that being online once sets it; with the clock synced, nothing
+prepare 0; touch "$E/nosync"; run; a | grep -q "The Pi's clock has not been set" && a | grep -q 'El reloj de la Pi no se ha puesto' &&
+  ok "the clock never synced: the note says so and how to fix it (en and es)" || fail "no-sync note: $(a)"
+prepare 0; run; ! a | grep -q "clock has not been set" && ok "the clock synced: no such line" || fail "the clock line with the clock synced: $(a)"
 # the note is replaced whole at once (a new file and mv), and not rewritten if unchanged: spares the boot FAT
 prepare 0; run
 grep -q "^mv $S/boot/firmware/tonatiuh-first-run.txt.new $S/boot/firmware/tonatiuh-first-run.txt$" "$E/log" && ok "the note is written aside and replaced at once (mv)" || fail "the note is not replaced at once"

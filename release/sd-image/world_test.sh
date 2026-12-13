@@ -80,7 +80,15 @@ open(f"{d}/tar-split.json.gz.d/tar-split.json", "w").write("".join(json.dumps(e)
 PY2
 }
 tarsplit aaaa1111 cache1 term
-python3 -I "$R/release/sd-image/world.py" "$t" >"$tmp/out" || fail "world.py failed: $(tail -2 "$tmp/out")"
+# audit 0.5 S11, S12: only the folders check.sh unpacked count (its list, the second argument); a plain folder named *.tar.d is not a
+# layer, and a symlink named diff or *.tar.d is never followed (its target, outside the tree, stays untouched)
+mkdir -p "$t/etc/decoy.tar.d/usr/share/zoneinfo" "$tmp/outside/usr/share/zoneinfo"; echo "TZif2 Ciudad_Falsa" >"$t/etc/decoy.tar.d/usr/share/zoneinfo/x"
+echo "TZif2 Ciudad_Falsa" >"$tmp/outside/usr/share/zoneinfo/x"
+mkdir -p "$t/var/lib/docker/overlay2/link1" "$t/opt"; ln -s "$tmp/outside" "$t/var/lib/docker/overlay2/link1/diff"; ln -s "$tmp/outside" "$t/opt/pkg.tar.d"
+{ find "$t" -type d \( -name '*.tar.d' -o -name '*.gz.d' \) ! -path "$t/etc/decoy.tar.d" | sort; echo "$t/opt/pkg.tar.d"; } >"$tmp/unpacked"
+python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out" || fail "world.py failed: $(tail -2 "$tmp/out")"
+[ -e "$t/etc/decoy.tar.d/usr/share/zoneinfo/x" ] && ok "a plain folder named *.tar.d that check.sh did not unpack: not a layer, kept" || fail "a plain *.tar.d folder was taken as a layer"
+[ -e "$tmp/outside/usr/share/zoneinfo/x" ] && ok "a symlink named diff or *.tar.d is not followed: its target outside the tree is untouched" || fail "world.py deleted outside the tree through a symlink"
 gone() { [ ! -e "$t/$1" ] && ok "$2" || fail "$2: still there"; }; kept() { [ -e "$t/$1" ] && ok "$2" || fail "$2: taken out"; }
 gone x.d/abc.tar.d/usr/share/zoneinfo "the zone catalog in a layer: out"
 kept usr/share/zoneinfo/Ciudad_Falsa "a zone catalog outside a layer: kept"
@@ -113,7 +121,7 @@ h=$t/var/lib/docker/image/overlay2/layerdb/sha256/aaaa1111/tar-split.headers.txt
 ! grep -q zoneinfo "$h" && ok "and its world members (the zone catalog) left out, as in a layer" || fail "the zone catalog is in the decoded headers"
 for c in extra size dotdot pad trailer; do   # an entry the layer's diff does not match, a name out of it, a byte that is no header's: fails
   rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit "bbbb$c" "cache-$c" "$c"
-  python3 -I "$R/release/sd-image/world.py" "$t" >"$tmp/out2" 2>&1 && fail "a tar-split entry that is not in the layer ($c) passed" ||
+  python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out2" 2>&1 && fail "a tar-split entry that is not in the layer ($c) passed" ||
     { grep -q "tar-split of layer bbbb$c: .*\(riding-along\|hostname\|escape.*out of the layer\|not NUL\)" "$tmp/out2" && ok "tar-split, $c: fails, naming the layer" || fail "$c: $(cat "$tmp/out2")"; }
 done
 v=$(sed -n 's/^ *oui) *v=\([0-9]*\);.*/\1/p' "$R/release/tools/fetch.sh")

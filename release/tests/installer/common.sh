@@ -14,7 +14,7 @@ finish() { echo; if [ "$failures" -eq 0 ]; then echo "$1: all green"; else echo 
 BASE=$tmp/base
 mkdir -p "$BASE"
 for o in sh bash sed awk grep tar gzip cat mkdir chmod mv rm rmdir head od tr sort mktemp dirname cut printf id date \
-  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm tail du df; do
+  readlink ls cp touch env find sleep kill wc setsid sha256sum diff seq stat comm tail du df ssh-keygen; do
   ln -s "$(command -v "$o")" "$BASE/$o"
 done
 
@@ -34,6 +34,7 @@ setup() {
     for s in edge core collector executor go2rtc mosquitto discovery; do echo "tonatiuh-product/$s:0.1.0 0"; done >"$PKG/images-$a.txt"
   done
   tar -C "$tmp/case" -cf "$PKG/tonatiuh-images-0.1.0.tar" images-amd64.tar.gz images-arm64.tar.gz
+  resum "$PKG"
   echo x86_64 >"$STATE/arch"
   distro "$d"
   # what was already on the machine: uninstalling never touches it
@@ -47,6 +48,9 @@ setup() {
   # these tests check the Spanish messages; language_test.sh checks English (the default) and the language choice
   export LANG=es_MX.UTF-8; unset LC_ALL LC_MESSAGES
 }
+
+# resum <package folder>: its SHA256SUMS, as build.sh writes it (after a test changes a copy of the package; audit 0.5 T4)
+resum() { (cd "$1" && find . -type f ! -name SHA256SUMS ! -name SHA256SUMS.new -printf '%P\n' | sort | while IFS= read -r f; do sha256sum "$f"; done) >"$1/SHA256SUMS.new" && mv "$1/SHA256SUMS.new" "$1/SHA256SUMS"; }
 
 # distro <name-version>: its /etc/os-release (made up, with the fields that matter)
 distro() {

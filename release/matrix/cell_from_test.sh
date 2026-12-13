@@ -42,4 +42,11 @@ grep -q 'get-for.sh" "$here/../get.sh"' "$here/cell.sh" &&
 python3 -I -m py_compile "$here/release-server.py" 2>/dev/null && grep -q 'device release 10.66.0.30' "$here/simulated-lan.sh" &&
   echo "  ✓ the fake Release: release-server.py on the simulated LAN (10.66.0.30)" || { echo "  ✗ no release-server.py or no release device in simulated-lan.sh"; failures=1; }
 grep -q "is not the release key" "$here/cell.sh" && echo "  ✓ the get: cell checks install.sh warned that its key is not the release key" || { echo "  ✗ the get: cell does not check the --key warning"; failures=1; }
+# audit 0.5 T1/T5: «getupdate04:<cell>» updates the published 0.4.0, with data, through get.sh run with a PATH that has no tonatiuh on it
+grep -qx 'getupdate04:debian13-amd64' "$here/cells.txt" && grep -qx 'getupdate04:fedora45-amd64' "$here/cells.txt" &&
+  echo "  ✓ cells.txt has the get.sh update cells on debian13 and fedora45" || { echo "  ✗ cells.txt lacks getupdate04: cells"; failures=1; }
+out=$(TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$here/cell.sh" getupdate04:debian13-amd64 "$tmp/p.tar.gz" 2>&1); e=$?
+[ $e = 2 ] && grep -q 'from-0.4.0.sha256' <<<"$out" && echo "  ✓ a getupdate04 cell checks its 0.4.0 package against the pin before the VM" || { echo "  ✗ getupdate04 wrong package: exit $e: $out"; failures=1; }
+grep -q 'env -i PATH=/usr/bin:/bin' "$here/from-04.sh" && grep -q 'fake_release' "$here/from-04.sh" &&
+  echo "  ✓ from-04.sh updates through get.sh from the fake Release with a reduced PATH for getupdate04" || { echo "  ✗ from-04.sh has no get.sh update with a reduced PATH"; failures=1; }
 exit "$failures"

@@ -20,7 +20,7 @@ package_03() {
 }
 # the 0.4 package: the harness's, as 0.4.0
 package_04() { sed -i 's/^version=.*/version=0.4.0/' "$PKG/version.txt"; sed -i 's/:0.1.0 /:0.4.0 /' "$PKG"/images-*.txt
-  mv "$PKG/tonatiuh-images-0.1.0.tar" "$PKG/tonatiuh-images-0.4.0.tar"; }
+  mv "$PKG/tonatiuh-images-0.1.0.tar" "$PKG/tonatiuh-images-0.4.0.tar"; resum "$PKG"; }
 # what a fake «core -upgrade» does: the renames Backend's does (enough of them for the CLI's steps), or it fails
 upgrade_ok() { cat >"$STATE/upgrade.sh" <<'EOF'
 #!/bin/bash
@@ -164,7 +164,7 @@ s=$(TONATIUH_TEST_FREE_KB=$((used * 2 + 102400 + 100)) sh "$ROOT/tonatiuh" actua
 # A rerun finishes what the cut left (0.4's firewall chain, 0.3's images, the outside copies, where the 0.3 copy is) and a later
 # update keeps the data written since: it never puts the old 0.3 copy back.
 package_041() { rm -rf "$tmp/p041"; cp -r "$PKG" "$tmp/p041"; sed -i 's/^version=.*/version=0.4.1/' "$tmp/p041/version.txt"; sed -i 's/:0.4.0 /:0.4.1 /' "$tmp/p041"/images-*.txt
-  mv "$tmp/p041/tonatiuh-images-0.4.0.tar" "$tmp/p041/tonatiuh-images-0.4.1.tar"; }
+  mv "$tmp/p041/tonatiuh-images-0.4.0.tar" "$tmp/p041/tonatiuh-images-0.4.1.tar"; resum "$tmp/p041"; }
 install_03 || exit 1
 upgrade_ok; : >"$LOG"; sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
 up=$(grep '^docker ' "$LOG" | grep -n ' up -d --wait' | head -1 | cut -d: -f1)   # the docker call that starts 0.4

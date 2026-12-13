@@ -1,13 +1,17 @@
 #!/bin/bash
 # Checks an SD image already built, mounted read-only: it carries the Tonatiuh package of its version, the first-run unit
-# (enabled) and its script (not the engine: the first run installs it), and nothing from the home and no secrets: the guardian with
-# the blocklist over what could carry them (ours, etc, boot, root, home and cloud-init's) and no private key or SSH host key
+# (enabled) and its script, and the engine with exactly the package's images (Tonatiuh itself not installed: the first run does it);
+# nothing from the home and no secrets: the guardian with the blocklist over what could carry them (ours, etc, boot, root, home,
+# cloud-init's, the engine's store, and whatever the build added or changed anywhere) and no private key or SSH host key
 # (a shared image cannot carry keys: they would be the same on every Pi). What the package carries packed (the images: tar → tar.gz
 # layers) is opened, so the blocklist is looked for inside it too; what cannot be opened is red.
 # Also, the package the image carries has to be the one sealed by a rehearsal (its sum in a release/output/rehearsed-*), and the
 # image's copy has to equal that package. A guardian that does not get to run (exits ≥2) is a failure.
 # Usage: TONATIUH_BLOCKLIST=<file> check.sh <…-raspberrypi-arm64.img.xz> <sealed tonatiuh-<version>.tar.gz>   (sudo: loop and mount)
-# Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_SEALS=<folder> (or TONATIUH_SELLOS) instead of release/output.
+# It needs the pinned base image the build started from (release/matrix/images.sha256, in the cache build.sh uses; under sudo, the
+# invoking user's): what the build added or changed anywhere is checked against it (audit 0.5 S2).
+# Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_SEALS=<folder> (or TONATIUH_SELLOS) instead of release/output,
+# and TONATIUH_BASE_XZ=<file> instead of the pinned base image.
 set -uo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
@@ -18,7 +22,9 @@ v=$(basename "$xzimg" | sed -n 's/^tonatiuh-\(.*\)-raspberrypi-arm64\.img\.xz$/\
 mkdir -p "$HOME/.cache/tonatiuh-producto/tmp" && T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX") && [ -d "$T" ] ||
   { echo "could not make a temporary folder in $HOME/.cache/tonatiuh-producto/tmp" >&2; exit 2; }
 M=$T/raiz; mkdir -p "$M"; loop=; failures=0
-clean_up() { for m in "$M/boot/firmware" "$M"; do mountpoint -q "$m" && sudo umount -l "$m"; done; [ -n "$loop" ] && sudo losetup -d "$loop"; rm -rf "$T"; }
+bloop=
+clean_up() { for m in "$M/boot/firmware" "$M" "$T/base"; do mountpoint -q "$m" && sudo umount -l "$m"; done
+  for l in "$loop" "$bloop"; do [ -n "$l" ] && sudo losetup -d "$l"; done; rm -rf "$T"; }
 trap clean_up EXIT
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
 echo "SD image $v"
@@ -29,6 +35,10 @@ grep -qsx "paquete $sum $(basename "$package")" "$seals"/rehearsed-* && ok "the 
 xz -dc "$xzimg" >"$T/imagen.img"
 loop=$(sudo losetup -rfP --show "$T/imagen.img")
 [[ $loop =~ ^/dev/loop[0-9]+$ ]] || { echo "unexpected loop: $loop" >&2; exit 2; }
+# ext4 keeps where the root file system was last mounted: only / (or nothing) may be there, never a build path (audit 0.5 S1)
+lm=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Last mounted on: *//p')
+case $lm in / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
+  *) fail "the root file system's last-mounted field holds a path (${#lm} characters, $(printf %s "$lm" | sed 's/[A-Za-z0-9]/x/g')): the build's mount point" ;; esac
 sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "could not mount the image" >&2; exit 2; }
 
 grep -qx "version=$v" "$M/opt/tonatiuh-package/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-package/$v/tonatiuh-images-$v.tar" ] &&
@@ -59,6 +69,25 @@ for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home
   [ -e "$M/$d" ] || continue
   (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null || fail "could not copy $d from the image: the check would see only part of it"   # relative: without the mount's path
 done
+# what the build added or changed anywhere in the image, against the pinned base image it started from (audit 0.5 S2): the folders
+# above are not all it writes (apt and dpkg, the engine, logs); what the base shipped untouched stays out
+testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
+if [ -n "$testing" ] && [ -n "${TONATIUH_BASE_XZ:-}" ]; then basexz=$TONATIUH_BASE_XZ
+else
+  read -r bsum _ _ < <(grep ' raspios-trixie-arm64 ' "$root/release/matrix/images.sha256")
+  basexz=$HOME/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz
+  [ -f "$basexz" ] || [ -z "${SUDO_USER:-}" ] || basexz=$(getent passwd "$SUDO_USER" | cut -d: -f6)/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz
+  [ -f "$basexz" ] && [ "$(sha256sum "$basexz" | cut -d' ' -f1)" = "$bsum" ] || basexz=
+fi
+if [ -z "$basexz" ]; then fail "no pinned base image to tell what the build added (release/sd-image/build.sh downloads it)"
+else
+  mkdir -p "$T/base"; xz -dc "$basexz" >"$T/base.img"; bloop=$(sudo losetup -rfP --show "$T/base.img")
+  if [[ $bloop =~ ^/dev/loop[0-9]+$ ]] && sudo mount -o ro "${bloop}p2" "$T/base"; then
+    # shellcheck disable=SC2024  # root reads the image; the report is this user's file
+    sudo python3 -I "$here/added.py" "$T/base" "$M" "$a" >"$T/added" 2>&1 && ok "what the build added or changed anywhere is checked too ($(tail -1 "$T/added"))" ||
+      fail "could not tell what the build added: $(tail -1 "$T/added")"
+  else fail "could not mount the base image"; fi
+fi
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
 # the SBOMs, flattened and without tzdata's zone catalog (usr/share/zoneinfo/): the rest of them is checked in full
 while IFS= read -r -d '' j; do python3 -I "$here/sbom-for-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || fail "could not read the SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)
@@ -66,11 +95,16 @@ while IFS= read -r -d '' j; do python3 -I "$here/sbom-for-guardian.py" "$j" >"${
 "$root/release/clean.sh" "$a" >"$T/limpio" 2>&1 && ok "nothing from the laptop that built it and no build paths" || fail "it carries something from the laptop: $(head -3 "$T/limpio" | tr '\n' ' ')"
 # then every tar, gzip, xz, zstd, bzip2, zip and cpio is opened next to itself (<file>.d), at any depth, for the guardian to read inside
 unpack() {
-  local f x n more
+  local f x n more; : >"$T/unpacked"; : >"$T/refused"   # the folders this unpacked: only they are unpacked archives and layers for world.py
   for n in $(seq 1 12); do
     more=0
     while IFS= read -r -d '' f; do
-      x=$f.d; [ -e "$x" ] && continue
+      x=$f.d
+      if [ -e "$x" ] || [ -L "$x" ]; then   # one this unpacked before (its list); one the image brought is red (audit 0.5 S4)
+        grep -qxF "$x" "$T/unpacked" "$T/refused" ||
+          { fail "${x#"$a"/} is already next to ${f#"$a"/} in the image: that archive cannot be opened and checked"; echo "$x" >>"$T/refused"; }
+        continue
+      fi
       case $(od -An -tx1 -N6 "$f" 2>/dev/null | tr -d ' \n') in
         1f8b*) mkdir "$x" && gzip -dc "$f" >"$x/x" ;; fd377a585a00) mkdir "$x" && xz -dc "$f" >"$x/x" ;;
         28b52ffd*) mkdir "$x" && zstd -qdc "$f" >"$x/x" ;; 425a68*) mkdir "$x" && bzip2 -dc "$f" >"$x/x" ;;
@@ -82,7 +116,7 @@ unpack() {
         *) [ "$(od -An -c -j257 -N5 "$f" 2>/dev/null | tr -d ' ')" = ustar ] || continue
           mkdir "$x" && tar -xf "$f" -C "$x" --no-same-owner --no-same-permissions ;;
       esac 2>/dev/null || fail "could not open ${f#"$a"/}: what is inside it cannot be checked"
-      chmod -R u+rwX "$x" 2>/dev/null; more=1
+      echo "$x" >>"$T/unpacked"; chmod -R u+rwX "$x" 2>/dev/null; more=1
     done < <(find "$a" -type f -print0)
     [ "$more" = 1 ] || return 0
   done
@@ -91,7 +125,7 @@ unpack() {
 unpack
 # the world's data out of the copy (world.py: tzdata's zone catalog, the pinned OUI registry, Go's copy of the catalog; unpacked
 # archives read through what they hold and their headers), as decided at 0.4's close; if it fails the check is not that one
-python3 -I "$here/world.py" "$a" >"$T/world" 2>&1 ||   # its problems, or what it crashed on: never a status line instead
+python3 -I "$here/world.py" "$a" "$T/unpacked" >"$T/world" 2>&1 ||   # its problems, or what it crashed on: never a status line instead
   fail "could not set the world's data apart: $({ grep -E '^problem: |^[A-Za-z]*(Error|Exception)' "$T/world" || tail -3 "$T/world"; } | head -5 | tr '\n' ' ')"
 TONATIUH_BLOCKLIST=${TONATIUH_BLOCKLIST:-${TONATIUH_LISTA_NEGRA:-}}   # 0.4: the Spanish name is an alias until 1.0
 # a release's binaries carry the repository's URL (build.sh links it in): the guardian takes out that exact string, and only it
@@ -101,8 +135,17 @@ blocklist=(); [ -n "$TONATIUH_BLOCKLIST" ] && blocklist=(--blocklist "$TONATIUH_
 [ ${#blocklist[@]} -gt 0 ] || fail "without TONATIUH_BLOCKLIST the blocklist cannot be checked"
 "$root/release/guardian/guardian.sh" "${blocklist[@]}" --tree "$a" >"$T/guardian" 2>&1; g=$?
 # in a layer's CA bundle only a term's encoded forms (reversed, hex) do not count: base64 is full of short runs that read as one
-home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+)$' "$T/guardian" | sed "s|$a||" |
-  grep -Ev '(\.tar\.d|^var/lib/docker/overlay2/[0-9a-f]+/diff)/(etc/ssl/certs/ca-certificates\.crt|usr/share/ca-certificates/mozilla/[^/]+\.crt):[0-9]+:blocklist-encoded$')
+# what it could not read is not clean (audit 0.5 S3): its helper-error and newline-name findings count too
+home=$(grep -E ':(blocklist[a-z0-9-]*|lista-negra[a-z0-9-]*|gitleaks-[A-Za-z0-9-]+|helper-error|newline-name)$' "$T/guardian" | sed "s|$a||" |
+  python3 -I -c 'import re, sys
+# the CA exemption only for a CA bundle right inside a real layer: a folder this unpacked (its list) or an engine layer under the
+# root (audit 0.5 S11)
+a = sys.argv[1].rstrip("/") + "/"
+layers = [re.escape(x[len(a):]) for x in open(sys.argv[2]).read().splitlines() if x.endswith(".tar.d") and x.startswith(a)]
+ca = re.compile("(" + "|".join(layers + [r"var/lib/docker/overlay2/[0-9a-f]+/diff"]) + r")/(etc/ssl/certs/ca-certificates\.crt|usr/share/ca-certificates/mozilla/[^/]+\.crt):[0-9]+:blocklist-encoded")
+for line in sys.stdin.read().splitlines():
+    if not ca.fullmatch(line):
+        print(line)' "$a" "$T/unpacked")
 if [ "$g" -ge 2 ]; then fail "the guardian did not run (exited $g): $(head -1 "$T/guardian")"
 elif [ -z "$home" ]; then ok "nothing from the home and no secrets (guardian with the blocklist)"
 else fail "the guardian found: $(head -5 <<<"$home" | tr '\n' ' ')"; fi

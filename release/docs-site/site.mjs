@@ -1,11 +1,14 @@
 // The docs site (design 0.5 §3): the same pages as the repository, not a second source. README.md and docs/ become v<version>/,
 // README.es.md and docs/es/ become v<version>/es/; x.md → x.html, README.md → index.html; docs/'s images are copied. Links follow the
 // pages (a link to anything outside them goes to the repository at the version's tag), headings get GitHub's ids, and a link to a page
-// or anchor that does not exist stops the build. Raw HTML keeps only a few harmless tags; anything else is shown as text. The look
+// or anchor that does not exist stops the build, as does a link that is not http, https or mailto, an image from another site, or one
+// outside docs/ that is not an image under brand/. Raw HTML keeps only a few harmless tags with a few plain attributes; any other tag
+// is shown as text. The look
 // comes from Frontend's theme (frontend/tools/docs-theme.mjs: page() and assets()); nothing is loaded from anywhere else.
 // Usage: node site.mjs <out> <version> <repository URL, ending in /> [theme module]
 import { Marked } from 'marked';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, dirname, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -18,8 +21,12 @@ const NAV = { // the site's menu: short labels, in this order (a page that is no
   es: [['README.es.md', 'Inicio'], ['docs/es/instalacion.md', 'Instalar'], ['docs/es/usuario.md', 'Guía'], ['docs/es/tutorials/README.md', 'Tutoriales'],
     ['docs/es/devices/README.md', 'Aparatos'], ['docs/es/conectores.md', 'Conectores'], ['docs/es/agentes.md', 'Agentes']],
 };
-// raw HTML in the pages: these tags stay (without event attributes), any other is escaped
+// raw HTML in the pages: these tags stay with only these attributes (no event handler, no style), any other tag is escaped
 const TAGS = new Set(['a', 'img', 'br', 'p', 'b', 'i', 'em', 'strong', 'code', 'kbd', 'sub', 'sup', 'details', 'summary', 'picture', 'source']);
+const ATTRS = new Set(['href', 'src', 'srcset', 'alt', 'title', 'width', 'height', 'align', 'id', 'name', 'open', 'media', 'type', 'lang']);
+// a tag with its attributes (a quoted value may hold «>»); a comment; or a stray «<» or «>», which is escaped
+const TAG = /<(\/?)([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|<!--[\s\S]*?-->|[<>]/g;
+const ATTR = /([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
 export function slugger() { // GitHub's heading ids (github-slugger): repeats get -1, -2…
   const seen = new Map();
@@ -42,15 +49,18 @@ function sitePath(p) { // a repository path → its path in the version's folder
   const d = p.slice(5);
   return d.endsWith('.md') ? d.replace(/(^|\/)README\.md$/, '$1index.md').replace(/\.md$/, '.html') : d;
 }
-function files(src, d) {
-  return readdirSync(join(src, d)).flatMap((n) => (statSync(join(src, d, n)).isDirectory() ? files(src, posix.join(d, n)) : [posix.join(d, n)]));
+function tracked(src) { // what git tracks in the checkout: the site never takes a stray file from the working tree
+  try {
+    return new Set(execFileSync('git', ['-C', src, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean));
+  } catch { throw new Error(`${src} is not a git checkout: the site is built from what git tracks`); }
 }
 
 export async function build({ src, out, version, repo, theme }) {
   if (!/^\d+\.\d+\.\d+(-rc\.\d+)?$/.test(version)) throw new Error(`not a version: ${version}`);
-  if (!/^https:\/\/[^\s"']+\/$/.test(repo)) throw new Error(`not a repository URL ending in /: ${repo}`);
-  const all = files(src, 'docs');
-  const pages = ['README.md', 'README.es.md', ...all.filter((f) => f.endsWith('.md'))].filter((p) => existsSync(join(src, p)));
+  if (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~-]+)+\/$/.test(repo)) throw new Error(`not a repository URL ending in /: ${repo}`);   // build.sh's rule: no user:token@, nothing to escape
+  const git = tracked(src);
+  const all = [...git].filter((f) => f.startsWith('docs/')).sort();
+  const pages = ['README.md', 'README.es.md', ...all.filter((f) => f.endsWith('.md'))].filter((p) => git.has(p));
   const assets = all.filter((f) => !f.endsWith('.md'));
   const known = new Set([...pages, ...assets]);
   const alt = new Map();
@@ -61,25 +71,41 @@ export async function build({ src, out, version, repo, theme }) {
 
   const shown = new Set();   // images from outside docs/ (the README's logo): copied under repository/<path>
   function link(url, page, image = false) { // a link or image source in <page>, as it goes in the site
-    if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) return url;
+    url = url.trim(); const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1].toLowerCase();
+    if (scheme || url.startsWith('//')) {
+      if (!image && ['http', 'https', 'mailto'].includes(scheme)) return url;
+      errors.push(`${page}: ${url}: ${image ? 'an image from another site' : 'not an http, https or mailto link'}`); return '#';
+    }
     const [path, anchor] = url.split('#', 2); const hash = anchor === undefined ? '' : `#${anchor}`;
     if (!path) { if (anchor) checks.push({ page, target: page, anchor, url }); return url; }
     let p = posix.normalize(posix.join(posix.dirname(page), decodeURI(path)));
-    if (p.startsWith('../')) return repo + p.replace(/^(\.\.\/)+/, '') + hash;   // a GitHub page of the repository (releases…)
+    if (p.startsWith('../') && !image) return repo + p.replace(/^(\.\.\/)+/, '') + hash;   // a GitHub page of the repository (releases…)
     if (!known.has(p) && known.has(posix.join(p, 'README.md'))) p = posix.join(p, 'README.md');
     const s = sitePath(p);
-    if (!s && image && existsSync(join(src, p)) && statSync(join(src, p)).isFile()) { shown.add(p); return rel(sitePath(page), `repository/${p}`); }
+    if (!s && image) {   // only the project's own images (the README's logo), never any other file of the repository
+      if (/^brand\/.+\.(png|jpe?g|gif|svg|webp)$/i.test(p) && git.has(p)) { shown.add(p); return rel(sitePath(page), `repository/${p}`); }
+      errors.push(`${page}: ${url}: not an image under brand/`); return url;
+    }
     if (!s) return `${repo}blob/v${version}/${p}${hash}`;
     if (!known.has(p)) { errors.push(`${page}: ${url}: no such page or file`); return url; }
     if (anchor && p.endsWith('.md')) checks.push({ page, target: p, anchor, url });
     return rel(sitePath(page), s) + hash;
   }
-  const raw = (html, page, pageIds) => html.replace(/<(\/?)([a-zA-Z][\w-]*)([^>]*)>/g, (all, close, tag, attrs) => {
+  const raw = (html, page, pageIds) => html.replace(TAG, (all, close, tag, attrs) => {
+    if (!tag) return all.startsWith('<!--') ? '' : esc(all);
     if (!TAGS.has(tag.toLowerCase())) return esc(all);
-    for (const [, , id] of attrs.matchAll(/\s(id|name)\s*=\s*"([^"]*)"/gi)) pageIds.add(id);   // an anchor set by hand
-    attrs = attrs.replace(/\s+on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      .replace(/(\s(?:href|src|srcset)\s*=\s*)"([^"]*)"/gi, (m, a, u) => `${a}"${esc(link(unesc(u), page, !/href/i.test(a)))}"`);
-    return `<${close}${tag}${attrs}>`;
+    let out = '';   // rebuilt from what was parsed, every value double-quoted and escaped
+    for (const [, n, ...v] of attrs.matchAll(ATTR)) {
+      const name = n.toLowerCase(); if (!ATTRS.has(name)) continue;
+      let val = v.find((x) => x !== undefined);
+      if (val === undefined) { out += ` ${name}`; continue; }
+      val = unesc(val);
+      if (name === 'id' || name === 'name') pageIds.add(val);   // an anchor set by hand
+      if (name === 'href' || name === 'src') val = link(val, page, name === 'src');
+      if (name === 'srcset') val = val.split(',').map((c) => c.trim().replace(/^\S+/, (u) => link(u, page, true))).join(', ');
+      out += ` ${name}="${esc(val)}"`;
+    }
+    return close ? `</${tag}>` : `<${tag}${out}>`;
   });
 
   const rendered = new Map();

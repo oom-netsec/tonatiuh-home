@@ -40,10 +40,24 @@ rm -rf "${T:?}/other"
 # the distro matrix (Task 7): without it there is no seal
 [ -x release/matrix/matrix.sh ] || { echo "release/matrix/matrix.sh is missing: without the full matrix there is no seal" >&2; exit 1; }
 release/matrix/matrix.sh --full "release/output/tonatiuh-$(cat release/version).tar.gz"
+# the SD image from this package, its check and both offline cells (audit 0.5 S5): part of the seal, not a step that can be skipped.
+# check.sh reads the seal's «paquete» line: a provisional seal in the clone, until the real one below
+v=$(cat release/version); img=tonatiuh-$v-raspberrypi-arm64.img.xz
+release/sd-image/build.sh "release/output/tonatiuh-$v.tar.gz"
+printf 'paquete %s %s\n' "$(cut -d' ' -f1 "release/output/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz" >"release/output/rehearsed-provisional"
+sudo --preserve-env=TONATIUH_BLOCKLIST,TONATIUH_REPO_URL release/sd-image/check.sh "release/output/$img" "release/output/tonatiuh-$v.tar.gz"
+rm -f release/output/rehearsed-provisional
+release/sd-image/offline-test.sh "release/output/$img"
+release/sd-image/offline-test.sh "release/output/$img" --no-router
 # the tested package and its sum, next to the seal: the clone is deleted on exit, and what gets published is this, not a rebuilt one
-v=$(cat release/version); mkdir -p "$ROOT/release/output"
+mkdir -p "$ROOT/release/output"
 cp "release/output/tonatiuh-$v.tar.gz" "release/output/tonatiuh-$v.tar.gz.sha256" "$ROOT/release/output/"
-(cd "$ROOT/release/output" && sha256sum -c "tonatiuh-$v.tar.gz.sha256")
-# the seal's format is read by release/sd-image/check.sh («paquete <sum> <file>»): it stays as it is
-printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$ROOT/release/output/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz" >"$ROOT/release/output/rehearsed-$commit"   # which package was sealed
+# and the get.sh build.sh made for the repository's Releases: a Release asset (release/assemble.sh; audit 0.5 T2)
+cp release/output/get.sh "$ROOT/release/output/get.sh"
+cp "release/output/$img" "release/output/$img.sha256" "release/output/${img%.img.xz}.engine.txt" "$ROOT/release/output/"
+(cd "$ROOT/release/output" && sha256sum -c "tonatiuh-$v.tar.gz.sha256" && sha256sum -c "$img.sha256")
+# the seal's format is read by release/sd-image/check.sh («paquete <sum> <file>») and release/assemble.sh (the image's line and its
+# offline cells, audit 0.5 S5/G4)
+{ printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$ROOT/release/output/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz"   # which package was sealed
+  printf 'imagen %s %s\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\n' "$(cut -d' ' -f1 "$ROOT/release/output/$img.sha256")" "$img"; } >"$ROOT/release/output/rehearsed-$commit"
 echo "rehearsed $commit in $((SECONDS / 60)) min"

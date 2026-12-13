@@ -17,6 +17,8 @@ ROOT=${TONATIUH_ROOT:-${TONATIUH_RAIZ:-/opt/tonatiuh}}
 TONATIUH_ENGINE=${TONATIUH_ENGINE:-${TONATIUH_MOTOR:-}}
 TTY=${TONATIUH_TTY:-/dev/tty}
 LABEL=tonatiuh-product
+# the release public key (release/signing/tonatiuh-release.pub), the same one install.sh pins: «update» checks a new package with it
+PINNED_KEY='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPcC9VGDbcDc56cwoKEYc+hw3pN0Fos4GdXtSNCPB4yH'
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 # Language: English by default; Spanish if LC_ALL, LC_MESSAGES or LANG starts with «es». t "<spanish>" "<english>" picks one.
@@ -632,6 +634,12 @@ cmd_install() {
     esac
     shift
   done
+  # over a finished installation (0.4's manifest with its «done» record, or a 0.3 root) install never runs again: update moves a
+  # version forward with its data (audit 0.5 T1). A cut install has no «done» record and carries on from its manifest
+  if grep -q '"type": "done", "value": "complete"' "$ROOT/install.json" 2>/dev/null || [ -f "$ROOT/instalacion.json" ]; then
+    iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1); iv=${iv:+ ($iv)}
+    die "$(t "Tonatiuh ya está instalado en $ROOT$iv: para pasar a otra versión con sus datos, «tonatiuh update <carpeta del paquete>»; para quitarlo, «tonatiuh uninstall»." "Tonatiuh is already installed in $ROOT$iv: to move to another version with its data, «tonatiuh update <package folder>»; to remove it, «tonatiuh uninstall».")"
+  fi
   # the ports: whole numbers between 1 and 65535 and no repeats, before looking at anything
   seen=
   for x in "--https-port $HTTPS_PORT" "--http-port $HTTP_PORT" "--syslog-port $SYSLOG_PORT" "--webrtc-port $WEBRTC_PORT" \
@@ -1210,12 +1218,49 @@ finish_03() {
 }
 limit_now() { LIMIT=$(env_value LIMIT) SYSLOG_PORT=$(env_value SYSLOG_PORT) WEBRTC_PORT=$(env_value WEBRTC_PORT) AGENTS_MQTT_PORT=$(env_value AGENTS_MQTT_PORT); apply_limit; }
 
+# verify_package <folder>: before anything of it runs as root, as install.sh does (audit 0.5 T4): every file against its SHA256SUMS
+# and, when the release signature (tonatiuh-<v>.tar.gz.sig) is next to the package, that signature with the pinned key, or with --key
+# on purpose (said when it is not the release key); --require-signature stops without one. It is the installed CLI that checks
+verify_package() {
+  (cd "$1" && [ -f SHA256SUMS ] && sha256sum -c SHA256SUMS >/dev/null 2>&1) ||
+    die "$(t "la carpeta $1 no coincide con su SHA256SUMS (un archivo cambió o falta): no se actualiza. Vuelve a bajar el paquete." "the folder $1 does not match its SHA256SUMS (a file changed or is missing): not updating. Download the package again.")"
+  vv=$(sed -n 's/^version=//p' "$1/version.txt"); vk=$(dirname "$1")/tonatiuh-$vv.tar.gz
+  if [ -f "$vk.sig" ] && [ -f "$vk" ] && { [ -z "$UKEY" ] || [ -f "$UKEY" ]; } && command -v ssh-keygen >/dev/null 2>&1; then
+    vpub=$PINNED_KEY; [ -z "$UKEY" ] || vpub=$(cut -d' ' -f1,2 "$UKEY")
+    vs=$(mktemp); printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$vpub" >"$vs"
+    vok=0; ssh-keygen -q -Y verify -f "$vs" -I tonatiuh-release -n tonatiuh-release -s "$vk.sig" <"$vk" >/dev/null 2>&1 && vok=1; rm -f "$vs"
+    [ "$vok" = 1 ] || die "$(t "la firma de $vk NO es válida: no se actualiza." "the signature of $vk is NOT valid: not updating.")"
+    [ "$(tar -xzOf "$vk" "$vv/SHA256SUMS" 2>/dev/null | sha256sum)" = "$(sha256sum <"$1/SHA256SUMS")" ] ||
+      die "$(t "$1 no es la carpeta del paquete firmado: no se actualiza." "$1 is not the signed package's folder: not updating.")"
+    vf=$(printf '%s\n' "$vpub" | ssh-keygen -lf - 2>/dev/null | cut -d' ' -f2)
+    say "$(t "Firma OK ($vk.sig, llave $vf)." "Good signature ($vk.sig, key $vf).")"
+    if [ "$vpub" != "$PINNED_KEY" ]; then
+      vpf=$(printf '%s\n' "$PINNED_KEY" | ssh-keygen -lf - 2>/dev/null | cut -d' ' -f2)
+      say "$(t "AVISO: la llave de --key ($vf) no es la llave de las versiones de Tonatiuh ($vpf): este paquete lo firmó otra llave, no el proyecto." "WARNING: the --key key ($vf) is not the release key of Tonatiuh ($vpf): this package was signed by another key, not by the project.")" >&2
+    fi
+  elif [ "$REQUIRE_SIG" = 1 ]; then
+    die "$(t "--require-signature, y no se puede comprobar la firma (hace falta $vk y su .sig junto a la carpeta${UKEY:+, y $UKEY}, y ssh-keygen): no se actualiza." "--require-signature, and the signature cannot be checked (it needs $vk and its .sig next to the folder${UKEY:+, and $UKEY}, and ssh-keygen): not updating.")"
+  else
+    say "$(t "Aviso: no se comprobó la firma (hace falta $vk.sig junto al paquete): solo el SHA-256." "Warning: the signature was not checked (it needs $vk.sig next to the package): only the SHA-256.")" >&2
+  fi
+}
+
 cmd_update() {
-  p=; YES=0
-  for x in "$@"; do case $x in --yes | --si) YES=1 ;; *) p=$x ;; esac; done
-  [ -r "$p/version.txt" ] || die "$(t "uso: update <carpeta del paquete nuevo> [--yes]" "usage: update <new package folder> [--yes]")"
+  p=; YES=0; REQUIRE_SIG=0; UKEY=
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --yes | --si) YES=1 ;;
+      --require-signature | --exigir-firma) REQUIRE_SIG=1 ;;
+      --key | --llave) [ $# -ge 2 ] || die "$(t "$1 necesita la ruta de la llave" "$1 needs the key's path")"; UKEY=$2; shift ;;
+      *) p=$1 ;;
+    esac
+    shift
+  done
+  [ -r "$p/version.txt" ] || die "$(t "uso: update <carpeta del paquete nuevo> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]" "usage: update <new package folder> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]")"
+  verify_package "$p"
   load_env
   # the new version's CLI does the update: it knows what its own version needs (unit, configuration)
+  set -- "$p"; [ "$YES" = 0 ] || set -- "$@" --yes; [ "$REQUIRE_SIG" = 0 ] || set -- "$@" --require-signature; [ -z "$UKEY" ] || set -- "$@" --key "$UKEY"
   if [ -z "${TONATIUH_DELEGATED:-${TONATIUH_DELEGADO:-}}" ] && ! same "$0" "$p/tonatiuh"; then TONATIUH_DELEGATED=1 exec sh "$p/tonatiuh" update "$@"; fi
   if [ -f "$ROOT.update-state" ]; then
     detect; unit=$SYS/etc/systemd/system/tonatiuh.service; [ "$INIT" = systemd ] || unit=$SYS/etc/init.d/tonatiuh

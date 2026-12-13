@@ -46,7 +46,7 @@ c=$(sed -n 's/^MQTT_PASSWORD=//p' "$ROOT/secrets/collector/collector.env")
 [ -n "$c" ] && ! grep -qF "$c" "$LOG" && grep -q 'mosquitto_passwd' "$LOG" && ok "the MQTT password is not on any command line" || fail "the MQTT password is on a command line"
 # update: run by the new version's CLI; the unit is written again, and the configuration too unless the user edited it
 cp -r "$PKG" "$tmp/new"; sed -i 's/^version=.*/version=0.2.0/' "$tmp/new/version.txt"; cp "$PKG/tonatiuh-images-0.1.0.tar" "$tmp/new/tonatiuh-images-0.2.0.tar"
-sed -i 's/^  "timezone"/  "newKey": 1,\n  "timezone"/' "$tmp/new/config/core.json"; echo '# 0.2.0' >>"$tmp/new/tonatiuh"
+sed -i 's/^  "timezone"/  "newKey": 1,\n  "timezone"/' "$tmp/new/config/core.json"; echo '# 0.2.0' >>"$tmp/new/tonatiuh"; resum "$tmp/new"
 echo ' ' >>"$ROOT/config/executor.json"   # the user edited this one
 sed -i '/^TimeoutStopSec=/d' "$SYS/etc/systemd/system/tonatiuh.service"   # an older unit
 : >"$LOG"; sh "$ROOT/tonatiuh" actualizar "$tmp/new" --si >"$tmp/s" 2>&1 </dev/null || fail "update failed: $(tail -2 "$tmp/s")"

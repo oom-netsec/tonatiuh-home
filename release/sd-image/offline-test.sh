@@ -10,6 +10,8 @@
 # Two homes without internet: by default, a LAN with a router whose WAN is dead (QEMU's user network with its gateway, run inside an
 # empty network namespace of its own, so nothing beyond the gateway answers); with --no-router, a LAN with no gateway at all (QEMU's
 # restricted network: an address and no default route), where the installer falls back to the interface's address and the note says so.
+# The no-router case still has DHCP (QEMU hands out an address, no gateway). A LAN with no DHCP at all leaves only a link-local address,
+# where install.sh stops and says so: that branch is release/tests/installer/lan_ip_test.sh's, not a cell's (audit 0.5 S6).
 # Usage: offline-test.sh <tonatiuh-<version>-raspberrypi-arm64.img.xz> [--no-router]   (with passwordless sudo: loop and mount, as build.sh)
 set -euo pipefail
 export LC_ALL=C
@@ -33,8 +35,10 @@ clean_up() {
 }
 trap clean_up EXIT
 attach() { # <file>: a loop for it, checked to be its own, in $loop (in this shell: a $(…) would lose it from $loops, never released)
-  loop=$(sudo losetup -fP --show "$1"); loops+=("$loop")
+  loop=$(sudo losetup -fP --show "$1")
+  # only once it is proven its own does it go on the list the trap releases: someone else's loop is never released (audit 0.5 S16)
   [ "$(sudo losetup -nO BACK-FILE "$loop" | sed 's/ (deleted)$//')" = "$(readlink -f "$1")" ] || { echo "loop $loop is not $1's" >&2; exit 1; }
+  loops+=("$loop")
 }
 mnt() { mkdir -p "$2"; sudo mount "${@:3}" "$1" "$2"; mnts+=("$2"); }
 
@@ -54,6 +58,8 @@ sudo cp -a "$T/deb/lib/modules/$kv" "$T/pi/lib/modules/"
 ssh-keygen -q -t ed25519 -N '' -f "$T/key"
 sudo install -d -m 700 "$T/pi/root/.ssh"; sudo install -m 600 "$T/key.pub" "$T/pi/root/.ssh/authorized_keys"
 sudo ln -sf /lib/systemd/system/ssh.service "$T/pi/etc/systemd/system/multi-user.target.wants/ssh.service"
+# the Pi's clock 30 days behind, as an image built a month earlier and never online (audit 0.5 S7): the RTC below, and fake-hwclock
+behind=$(date -u -d '30 days ago' '+%Y-%m-%d %H:%M:%S'); printf '%s\n' "$behind" | sudo tee "$T/pi/etc/fake-hwclock.data" >/dev/null
 grep -q 'One-time code' "$T/pi/boot/firmware/tonatiuh-first-run.txt" 2>/dev/null && fail "the image already carries a first-run note"
 [ -x "$T/pi/usr/bin/docker" ] || fail "the image has no engine (/usr/bin/docker)"
 for ((i = ${#mnts[@]} - 1; i >= 0; i--)); do sudo umount "${mnts[$i]}"; done; mnts=()
@@ -70,7 +76,7 @@ if [ -n "$router" ]; then
   net=user,id=n0
 fi
 "${N[@]}" qemu-system-aarch64 -machine virt -cpu max -m 3072 -smp 4 -display none -daemonize -pidfile "$T/qemu.pid" -serial "file:$T/console.log" \
-  -kernel "$T/vmlinuz" -initrd "$T/initrd" -append "root=/dev/vda2 rootfstype=ext4 rootwait rw console=ttyAMA0" \
+  -rtc base="$(date -u -d '30 days ago' '+%Y-%m-%dT%H:%M:%S')" -kernel "$T/vmlinuz" -initrd "$T/initrd" -append "root=/dev/vda2 rootfstype=ext4 rootwait rw console=ttyAMA0" \
   -drive "file=$T/pi.img,if=virtio,format=raw" \
   -netdev "$net,hostfwd=tcp:127.0.0.1:$PSSH-:22,hostfwd=tcp:127.0.0.1:$PWEB-:443" -device virtio-net-pci,netdev=n0
 # -F /dev/null: inside the namespace the system's ssh_config files belong to nobody, and ssh refuses them
@@ -80,6 +86,9 @@ wait_for 2400 "${S[@]}" true || fail "the image did not boot to SSH (console.log
 ok "booted: $("${S[@]}" 'cat /etc/os-release | sed -n "s/^PRETTY_NAME=//p"; uname -r' | tr '\n' ' ')"
 "${S[@]}" 'curl -s --max-time 10 -o /dev/null https://deb.debian.org/ && echo REACHED' | grep -q REACHED && fail "the VM reached the internet"
 ok "no way out: the internet does not answer"
+lag=$(( $(date +%s) - $("${S[@]}" 'date +%s') ))
+[ "$lag" -ge $((25 * 86400)) ] || fail "the Pi's clock is not behind ($lag s): the certificate check below would prove nothing"
+ok "the Pi's clock $((lag / 86400)) days behind the host's (no time server)"
 if [ -n "$router" ]; then   # the router is there and answers on the LAN: the default route goes through it, its MAC is known
   "${S[@]}" 'gw=$(ip -4 route show default | sed -n "s/^default via \([0-9.]*\).*/\1/p" | head -1); [ -n "$gw" ] &&
     { ping -c1 -W2 "$gw" >/dev/null 2>&1; ip neigh show "$gw" | grep -q lladdr; }' || fail "no router answering on the LAN (a default route through it)"
@@ -101,7 +110,13 @@ if ! wait_for 5400 done_or_failing || ! ready; then
     sh -x /usr/local/lib/tonatiuh/first-run.sh 2>&1 | tail -80; docker ps -a; docker image ls' >"$T/inside.log" 2>&1
   fail "no «Ready» note with a code after $(restarts) failed first runs: $(note | head -3 | tr '\n' ' ')"
 fi
+[ "$(restarts)" = 0 ] || fail "the first run failed $(restarts) times before it finished: offline it has to finish the first time"
 ok "first run done offline: the note on the boot partition has the one-time code"
+n=$(note); grep -q "The Pi's clock has not been set" <<<"$n" || fail "the note does not say the clock was never set"
+"${S[@]}" 'cat /opt/tonatiuh/edge/pki/authorities/local/root.crt' >"$T/root.crt" 2>/dev/null && grep -q 'BEGIN CERTIFICATE' "$T/root.crt" || fail "could not read the edge's root certificate"
+[ "$("${N[@]}" curl -s --max-time 20 --cacert "$T/root.crt" --resolve "tonatiuh.local:$PWEB:127.0.0.1" -o /dev/null -w '%{http_code}' "https://tonatiuh.local:$PWEB/")" = 200 ] ||
+  fail "the edge's certificate does not check against its root with the host's time (its clock is behind)"
+ok "the edge's certificate checks against its root with the host's time, no -k, though the Pi is behind; the note says how to set the clock"
 if [ -z "$router" ]; then n=$(note); addr=$("${S[@]}" 'ip -4 -o addr show scope global | grep -v docker | sed -n "s|.* inet \([0-9.]*\)/.*|\1|p" | head -1')
   [ -n "$addr" ] && grep -q 'No router (default route)' <<<"$n" && grep -qF "https://$addr" <<<"$n" || fail "the note does not give the address ($addr) or say there is no router: $(tr '\n' ' ' <<<"$n")"
   ok "and, with no router, the note gives the Pi's address and says so"; fi

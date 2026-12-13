@@ -31,6 +31,9 @@ update:fedora45-amd64
 # 0.5 (design §4): «update04:» updates from the published 0.4.0 package with data, the same way (from-04.sh)
 update04:debian13-amd64
 update04:fedora45-amd64
+# audit 0.5 T1/T5: the same 0.4.0 with data, updated through get.sh with a PATH that has no tonatiuh on it
+getupdate04:debian13-amd64
+getupdate04:fedora45-amd64
 camera:debian13-amd64
 camera:fedora45-amd64
 # 0.5 (design §2): every install cell again, installing with get.sh from a fake Release on the simulated LAN

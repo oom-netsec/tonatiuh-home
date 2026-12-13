@@ -27,17 +27,17 @@ tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "I6: install fai
 setup debian-13; with_docker
 tonatiuh instalar --si --cortafuegos no >/dev/null 2>&1 || fail "I7: install failed"
 cp -r "$PKG" "$tmp/new"; sed -i 's/^version=.*/version=0.2.0/' "$tmp/new/version.txt"; cp "$PKG/tonatiuh-images-0.1.0.tar" "$tmp/new/tonatiuh-images-0.2.0.tar"
-echo "# 0.2.0" >>"$tmp/new/compose.yml"; cp "$ROOT/compose/compose.yml" "$tmp/compose.before"; cp "$ROOT/tonatiuh.env" "$tmp/env.before"
+echo "# 0.2.0" >>"$tmp/new/compose.yml"; resum "$tmp/new"; cp "$ROOT/compose/compose.yml" "$tmp/compose.before"; cp "$ROOT/tonatiuh.env" "$tmp/env.before"
 sed -i '3i case "$*" in compose*" up "*) [ -f "$STATE/fail-up" ] && { rm -f "$STATE/fail-up"; exit 1; };; esac' "$FAKES/docker"
 touch "$STATE/fail-up"; : >"$LOG"
 tonatiuh actualizar "$tmp/new" --si >"$tmp/s" 2>&1 </dev/null && fail "I7: a failed start should fail the update"
 diff -q "$ROOT/compose/compose.yml" "$tmp/compose.before" >/dev/null && diff -q "$ROOT/tonatiuh.env" "$tmp/env.before" >/dev/null && [ "$(grep -c 'compose .* up ' "$LOG")" -ge 2 ] &&
   ok "I7: failed update: back to 0.1.0 and started again" || fail "I7: $(tail -3 "$tmp/s"); $(grep TONATIUH_VERSION "$ROOT/tonatiuh.env")"
-sed -i 's/:0.1.0 /:0.2.0 /' "$tmp/new/images-amd64.txt"; : >"$LOG"
+sed -i 's/:0.1.0 /:0.2.0 /' "$tmp/new/images-amd64.txt"; resum "$tmp/new"; : >"$LOG"
 tonatiuh actualizar "$tmp/new" --si >"$tmp/s" 2>&1 </dev/null || fail "I7: the update failed: $(tail -2 "$tmp/s")"
 grep -q '^docker rmi tonatiuh-product/core:0.1.0' "$LOG" && ! grep -q 'core:0.1.0' "$ROOT/install.json" && grep -q 'core:0.2.0' "$ROOT/install.json" &&
   ok "I7: after a good update the old images go, also from the manifest" || fail "I7: $(grep rmi "$LOG" | head -2)"
-sed -i 's/^version=.*/version=0.0.9/' "$tmp/new/version.txt"; cp "$ROOT/tonatiuh.env" "$tmp/env.before"
+sed -i 's/^version=.*/version=0.0.9/' "$tmp/new/version.txt"; resum "$tmp/new"; cp "$ROOT/tonatiuh.env" "$tmp/env.before"
 tonatiuh actualizar "$tmp/new" >"$tmp/s" 2>&1 </dev/null && fail "I7: a downgrade should be refused"
 diff -q "$ROOT/tonatiuh.env" "$tmp/env.before" >/dev/null && grep -q '0.0.9' "$tmp/s" && ok "I7: an older version is refused" || fail "I7: downgrade: $(cat "$tmp/s")"
 # I8: a port already open stays open after uninstalling; iptables never doubles the rule

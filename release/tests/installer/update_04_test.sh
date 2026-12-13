@@ -8,6 +8,7 @@ tonatiuh install --yes --firewall no >"$tmp/s" 2>&1 || { fail "install failed"; 
 echo "before" >"$ROOT/data/operations.db"
 cp -r "$PKG" "$tmp/new"; sed -i 's/^version=.*/version=0.1.1/' "$tmp/new/version.txt"; sed -i 's/:0.1.0 /:0.1.1 /' "$tmp/new"/images-*.txt
 mv "$tmp/new/tonatiuh-images-0.1.0.tar" "$tmp/new/tonatiuh-images-0.1.1.tar"
+resum "$tmp/new"
 touch "$STATE/up-fails"; echo "$ROOT/data/operations.db" >"$STATE/up-touches"; : >"$LOG"
 s=$(sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?
 [ "$rc" != 0 ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && ok "an unhealthy 0.1.1 goes back to 0.1.0" || fail "rollback ($rc): $s"

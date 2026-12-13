@@ -94,6 +94,20 @@ PY2
     bad-sbom) mkdir -p "$r/opt/tonatiuh-package/9.9.9/sbom"; echo '{ not json' >"$r/opt/tonatiuh-package/9.9.9/sbom/core.spdx.json" ;;
     empty-images) : >"$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" ;;
   esac
+  # verification 0.5 VS3 and S2: the term under the root's own run/ and dev/, as an empty folder's or a FIFO's name; what the VM that
+  # put the engine in leaves (engine-in-image.sh): its policy-rc.d, the image's resolver saved aside or the VM's in its place, apt lists
+  case ${1:-} in
+    run-term) mkdir -p "$r/run/x" "$r/dev"; echo "wifi Ciudad_Falsa" >"$r/run/x/y"; echo "wifi Ciudad_Falsa" >"$r/dev/note" ;;
+    dir-term) mkdir -p "$r/var/lib/Ciudad_Falsa" ;;
+    fifo-term) mkdir -p "$r/var/lib"; mkfifo "$r/var/lib/Ciudad_Falsa" ;;
+    policy-rc) mkdir -p "$r/usr/sbin"; printf '#!/bin/sh\nexit 101\n' >"$r/usr/sbin/policy-rc.d" ;;
+    resolv-saved) echo "nameserver 192.0.2.53" >"$r/etc/.resolv.conf.tonatiuh" ;;
+    resolv-vm) echo "nameserver 192.0.2.53" >"$r/etc/resolv.conf" ;;
+    apt-lists) mkdir -p "$r/var/lib/apt/lists"; echo "Package: docker.io" >"$r/var/lib/apt/lists/archive.example_debian_dists_trixie_main_binary-arm64_Packages" ;;
+    # S11: a decoy path that only ends like an engine layer, deeper in the tree, gets no CA exemption
+    decoy-engine-ca) mkdir -p "$r/etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs"
+      echo "MIIB aslaF_daduiC xyz" >"$r/etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs/ca-certificates.crt" ;;
+  esac
   [ "${1:-}" = decoy-ca ] && { mkdir -p "$r/etc/decoy.tar.d/etc/ssl/certs"; echo "MIIB aslaF_daduiC xyz" >"$r/etc/decoy.tar.d/etc/ssl/certs/ca-certificates.crt"; }
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
@@ -114,7 +128,7 @@ mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
 seal() { printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\n' "$(sha256sum "$tmp/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" >"$tmp/seals/rehearsed-abc"; }
 gl=${GITLEAKS:-$("$R/release/tools/fetch.sh" gitleaks)}
 echo base | xz >"$tmp/base.xz"
-run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" TONATIUH_BASE_XZ="$tmp/base.xz" \
+run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" TONATIUH_BASE_XZ="${BASE-$tmp/base.xz}" \
   TONATIUH_REPO_URL="${REPO_URL-https://example.com/Ciudad_Falsa/tonatiuh/}" \
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1; }
 tree; seal
@@ -142,6 +156,21 @@ tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d a
   { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread" || fail "predot: $(grep ✗ "$tmp/out")"; }
 tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
   { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
+# verification 0.5 VS3, S2: what the build left under run/ or dev/, or only as a name, and what the VM left, is red
+for c in "run-term|the guardian found: .*run/x/y:1:blocklist" "dir-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" "fifo-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
+         "policy-rc|left by the VM that put the engine in: /usr/sbin/policy-rc.d" "resolv-saved|left by the VM that put the engine in: /etc/.resolv.conf.tonatiuh" \
+         "resolv-vm|left by the VM that put the engine in: /etc/resolv.conf" "apt-lists|left by the VM that put the engine in: /var/lib/apt/lists/" \
+         "decoy-engine-ca|the guardian found: .*etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded"; do
+  tree "${c%%|*}"; seal; run "$tmp/blocklist" && fail "${c%%|*}: it passed" ||
+    { grep -q "${c#*|}" "$tmp/out" && ok "${c%%|*}: red («${c#*|}»)" || fail "${c%%|*}: red for something else: $(grep ✗ "$tmp/out" | head -2)"; }
+done
+# audit 0.5 S2: without the pinned base image (none, or one whose sum is not the pinned one) it cannot tell what the build added: red
+tree; seal; BASE='' run "$tmp/blocklist" && fail "with no pinned base image it passed" ||
+  { grep -q 'no pinned base image' "$tmp/out" && ok "no pinned base image: red" || fail "no base: $(grep ✗ "$tmp/out" | head -2)"; }
+mkdir -p "$tmp/home/.cache/tonatiuh-producto/vm"; echo other | xz >"$tmp/home/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz"
+BASE='' run "$tmp/blocklist" && fail "with a base image that is not the pinned one it passed" ||
+  { grep -q 'no pinned base image' "$tmp/out" && ok "a base image whose sum is not the pinned one: red" || fail "wrong base: $(grep ✗ "$tmp/out" | head -2)"; }
+rm -rf "$tmp/home/.cache/tonatiuh-producto/vm"
 # audit 0.5 S19: each of these is red, naming what is wrong
 for c in "opt-installed|it already carries /opt/tonatiuh" "deep|packed more than" "bad-sbom|could not read the SBOM" "empty-images|is not complete" \
          "unit-diff|no enabled first-run unit" "script-diff|no first-run script" "timer-diff|no tonatiuh-notice" "no-arm64|has no images-arm64.tar.gz"; do

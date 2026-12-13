@@ -104,4 +104,11 @@ check && ok "empty pull metadata, mounts and tmp, and a package image's lastUpda
 l=$(grep -E '^for x in .*; do rm -rf "\$\{M:\?\}/var/lib/docker/\$x"; done$' "$R/release/sd-image/engine-in-image.sh")
 miss=; for x in network runtimes buildkit volumes tmp containerd engine-id swarm trust plugins; do grep -qw -- "$x" <<<"${l%%; do*}" || miss="$miss $x"; done
 [ -n "$l" ] && [ -z "$miss" ] && ok "engine-in-image.sh removes what an engine that ran leaves" || fail "engine-in-image.sh does not remove:${miss:- (no cleanup line)}"
+# verification 0.5 S2, S19: and nothing of the VM: the apt lists, policy-rc.d and the VM's resolver out, the image's own put back, no container
+miss=; while IFS= read -r x; do grep -qxF -- "$x" "$R/release/sd-image/engine-in-image.sh" || miss="$miss «$x»"; done <<'EOF2'
+c apt-get clean; rm -rf "$M/var/lib/apt/lists/"*; rm -f "$M/usr/sbin/policy-rc.d" "$r"
+[ ! -e "$saved" ] && [ ! -L "$saved" ] || mv "$saved" "$r"
+find "$M/var/lib/docker/containers" -mindepth 1 -delete 2>/dev/null || true
+EOF2
+[ -z "$miss" ] && ok "engine-in-image.sh takes out what the VM put in and puts the image's resolver back" || fail "engine-in-image.sh does not:$miss"
 echo; [ "$failures" = 0 ] && echo "engine: all green" || echo "engine: $failures failed"; exit "$failures"

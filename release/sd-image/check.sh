@@ -96,6 +96,14 @@ else
     # shellcheck disable=SC2024  # root reads the image; the report is this user's file
     sudo python3 -I "$here/added.py" "$T/base" "$M" "$a" >"$T/added" 2>&1 && ok "what the build added or changed anywhere is checked too ($(tail -1 "$T/added"))" ||
       fail "could not tell what the build added: $(tail -1 "$T/added")"
+    # nothing of the VM that put the engine in (engine-in-image.sh; audit 0.5 S2): its policy-rc.d, the image's resolver saved aside or
+    # the VM's in its place, apt lists; each as the base image has it, or absent as in the base
+    same() { if [ -L "$M/$1" ] || [ -L "$T/base/$1" ]; then [ "$(readlink "$M/$1")" = "$(readlink "$T/base/$1")" ]
+      elif [ -e "$M/$1" ] || [ -e "$T/base/$1" ]; then sudo cmp -s "$M/$1" "$T/base/$1"; fi; }
+    vm=; while IFS= read -r f; do same "$f" || vm="$vm /$f"; done < <(printf '%s\n' usr/sbin/policy-rc.d etc/.resolv.conf.tonatiuh etc/resolv.conf
+      cd "$M" && sudo find var/lib/apt/lists -type f 2>/dev/null)
+    [ -z "$vm" ] && ok "nothing left of the VM that put the engine in (policy-rc.d, resolver, apt lists as the base has them)" ||
+      fail "left by the VM that put the engine in:$(cut -d' ' -f1-6 <<<"$vm")"
   else fail "could not mount the base image"; fi
 fi
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"

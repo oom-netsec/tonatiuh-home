@@ -45,7 +45,7 @@ In order, and stopping at the first thing that does not match, it:
 2. downloads that release's `tonatiuh-<version>.tar.gz` and its `.sig`, and checks the package's sum against `SHA256SUMS` and its signature;
 3. unpacks it in a temporary folder and runs its `install.sh --require-signature` with that same key or, if Tonatiuh is already installed (0.3 and 0.4 included), the package's own `tonatiuh update`: it never installs over an installation. The same version is left as it is, and it never goes to an older version: over an installation not at all (`tonatiuh update` only goes forward), and over the data an uninstall left behind only with `--allow-downgrade`. An install that was cut halfway is carried on.
 
-It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or `wget`), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. `--root DIR` and the [options](#options) below go to the installer.
+It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or `wget`), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. `--root DIR` and the [options](#options) below go to the installer. `get.sh` is itself in the release's signed `SHA256SUMS` and has its own `get.sh.sig`: to check it before running it, use the two `ssh-keygen` lines under [By hand](#by-hand) with `get.sh` in place of the package.
 
 The same without reading it first, as one line:
 

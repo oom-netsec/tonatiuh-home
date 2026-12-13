@@ -46,6 +46,9 @@ cp "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256" "$tmp/sha.keep"; sed -i
 asm && fail "an image that does not match its .sha256 was assembled" || { grep -q 'sha256' "$tmp/s" && ok "an image that does not match its .sha256: refused" || fail "bad sum: $(tail -1 "$tmp/s")"; }; cp "$tmp/sha.keep" "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 cp "$out/get.sh" "$tmp/get.keep"; cp "$R/release/get.sh" "$out/get.sh"
 asm && fail "an unbuilt get.sh was assembled" || { grep -q 'get.sh' "$tmp/s" && ok "get.sh as it is in the tree (no Releases URL): refused" || fail "unbuilt get.sh: $(tail -1 "$tmp/s")"; }; cp "$tmp/get.keep" "$out/get.sh"
+# verification 0.5 VT7: the rest of get.sh is this tree's too, not only its two built lines: an edited or stale one is refused
+sed -i 's/^set -eu$/set -eu; echo edited/' "$out/get.sh"
+asm && fail "an edited get.sh was assembled" || { grep -q 'get.sh' "$tmp/s" && ok "a get.sh edited after it was built (its URL and key right): refused" || fail "edited get.sh: $(tail -1 "$tmp/s")"; }; cp "$tmp/get.keep" "$out/get.sh"
 # outside test mode the test copy of get.sh (a local http URL, a key that is not the release key) is never assembled
 rm -rf "$tmp/pub3"; env -u TONATIUH_TEST -u TONATIUH_RELEASE_PUB "$R/release/assemble.sh" "$out" "$tmp/pub3" >"$tmp/s" 2>&1 &&
   fail "a test get.sh was assembled outside test mode" || { [ ! -e "$tmp/pub3" ] && grep -q 'get.sh' "$tmp/s" && ok "outside test mode, a test get.sh (local URL, test key): refused" || fail "test get.sh outside test mode: $(tail -1 "$tmp/s")"; }

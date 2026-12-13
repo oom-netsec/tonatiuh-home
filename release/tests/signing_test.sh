@@ -56,6 +56,16 @@ LANG=es_MX.UTF-8 sh "$tmp/d/9.9.9/install.sh" --key "$tmp/other.pub" --plan >"$t
   ok "and in Spanish" || fail "--key other, es: $(cat "$tmp/s")"
 build; "$R/release/sign.sh" "$tmp/key" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1
 run --key "$tmp/key.pub" --plan && ! grep -qi 'not the release key' "$tmp/s" && ok "--key with the pinned key itself: no warning" || fail "--key pinned: $(cat "$tmp/s")"
+# the same key written another way is the same key (audit 0.5 T7): a tab, CRLF, a comment line first, the pinned key and another line
+read -r kt kb _ <"$tmp/key.pub"; read -r ot ob _ <"$tmp/other.pub"
+printf '%s\t%s test\n' "$kt" "$kb" >"$tmp/k-tab"; printf '%s %s\r\n' "$kt" "$kb" >"$tmp/k-crlf"
+printf '# the release key\n\n  %s  %s\n' "$kt" "$kb" >"$tmp/k-comment"; printf '%s %s\n%s %s\n' "$kt" "$kb" "$ot" "$ob" >"$tmp/k-two"
+for k in tab crlf comment two; do
+  run --key "$tmp/k-$k" --require-signature --plan && grep -q 'install ran' "$tmp/s" && ! grep -qi 'not the release key' "$tmp/s" && ok "--key with the pinned key in a file with $k: no warning" || fail "--key $k: $(cat "$tmp/s")"
+done
+build; ssh-keygen -q -Y sign -f "$tmp/other" -n tonatiuh-release "$tmp/d/tonatiuh-9.9.9.tar.gz" 2>/dev/null; printf '%s\t%s\r\n' "$ot" "$ob" >"$tmp/o-tab"
+run --key "$tmp/o-tab" --plan && grep -qi 'warning.*not the release key' "$tmp/s" && ok "another key in a tab and CRLF file: still warned" || fail "--key other tab: $(cat "$tmp/s")"
+build; "$R/release/sign.sh" "$tmp/key" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1
 run --llave "$tmp/other.pub" --plan; ! grep -q 'install ran' "$tmp/s" && ok "--llave with another key: stops" || fail "--llave other: $(cat "$tmp/s")"
 "$R/release/sign.sh" "$tmp/missing" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 && fail "sign.sh with a missing key should fail" || ok "sign.sh without the key: fails"
 echo; [ "$failures" = 0 ] && echo "signing: all green" || echo "signing: $failures red"; [ "$failures" = 0 ]

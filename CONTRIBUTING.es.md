@@ -63,18 +63,21 @@ Cada cambio trae una prueba que falla sin él. Si arreglas una falla, agrega la 
 
 ### Cómo se publica una versión (mantenedores)
 
-Tres cosas nunca viven en el repositorio; cada mantenedor las guarda fuera de él:
+Cuatro cosas nunca viven en el repositorio; cada mantenedor las guarda fuera de él:
 
 - `TONATIUH_BLOCKLIST`: el archivo con los datos personales que busca el guardián.
 - `TONATIUH_REPO_URL`: la URL del repositorio público, terminada en `/` (guardada como `repo-url.txt` junto a la lista negra). `build.sh` la enlaza en los binarios; de ella el núcleo saca los enlaces a las guías (`docsBase`) y el de «Reportar un aparato». Una versión se arma con ella: `rehearse.sh` se detiene sin ella y `build.sh` rechaza una mal formada. Las compilaciones de desarrollo y de CI van sin ella: esos enlaces simplemente no aparecen.
 
 - `TONATIUH_FROM`: el `tonatiuh-0.3.1.tar.gz` sellado (su suma está fijada en `release/matrix/from-0.3.1.sha256`), desde el que actualizan las celdas de actualización de la matriz.
+- `TONATIUH_FROM_04`: el `tonatiuh-0.4.0.tar.gz` publicado (su suma está fijada en `release/matrix/from-0.4.0.sha256`), desde el que actualizan las celdas `update04` de la matriz.
 
-En orden, con las tres exportadas (`export TONATIUH_REPO_URL="$(cat <carpeta privada>/repo-url.txt)"`):
+En orden, con las cuatro exportadas (`export TONATIUH_REPO_URL="$(cat <carpeta privada>/repo-url.txt)"`), sobre un árbol ya confirmado y con `sudo` sin contraseña (la imagen de la SD se arma y se revisa con dispositivos loop):
 
-1. `release/rehearse.sh`: la CI, dos compilaciones que tienen que ser idénticas y la matriz; deja el sello y el paquete probado.
-2. `release/sd-image/build.sh`, y luego `sudo --preserve-env=TONATIUH_BLOCKLIST,TONATIUH_REPO_URL release/sd-image/check.sh <imagen> <paquete sellado>`.
-3. `release/sign.sh`.
+1. `release/rehearse.sh`: en un clon limpio del commit, la CI, dos compilaciones que tienen que ser idénticas, la matriz, y luego la imagen de la SD de ese paquete (`release/sd-image/build.sh`), su revisión (`release/sd-image/check.sh`) y las dos celdas sin red (`release/sd-image/offline-test.sh`, en una red con router y con `--no-router`). Solo si todo sale en verde deja el sello `release/output/rehearsed-<commit>` (nombra el paquete, la imagen y las dos celdas sin red) y, junto a él, el paquete probado, la imagen, la lista de paquetes del motor de la imagen (`.engine.txt`), sus archivos `.sha256` y `get.sh`.
+2. `release/assemble.sh release/output <carpeta nueva>`: los archivos de la Release en una carpeta: el paquete y la imagen con sus `.sha256`, el `.engine.txt`, `get.sh`, la llave pública de las versiones y un solo `SHA256SUMS` sobre el paquete, la imagen y `get.sh`. Rechaza un paquete o una imagen que el sello no nombra, o un sello sin las dos celdas sin red en verde, e imprime la orden para firmar.
+3. El dueño firma con esa orden: `release/sign.sh <llave privada de las versiones> <carpeta>/tonatiuh-<versión>.tar.gz <carpeta>/tonatiuh-<versión>-raspberrypi-arm64.img.xz <carpeta>/get.sh <carpeta>/SHA256SUMS`, que deja un `.sig` junto a cada uno.
+4. Todos los archivos de esa carpeta, los `.sig` incluidos, se suben a la Release `v<versión>` de GitHub: `get.sh` baja de ahí `SHA256SUMS` y `SHA256SUMS.sig`, y sin ellos no instala nada.
+5. El sitio de los manuales: `npm ci` en `release/docs-site`, luego `node release/docs-site/site.mjs <salida> <versión> "$TONATIUH_REPO_URL"` y `release/docs-site/publish.sh <salida> <checkout de gh-pages> <versión>`. Primero pasa el guardián con la lista negra sobre el sitio armado, luego pone `v<versión>/` en el checkout y hace el commit; imprime la orden para subirlo, y subirlo es del dueño.
 
 La URL es la única cadena de la lista negra que se permite en lo publicado, solo en binarios y solo exacta: `clean.sh` y el guardián quitan esa cadena exacta (con mayúsculas y todo) antes de buscar, así que cualquier otra cosa de la lista sigue en rojo.
 

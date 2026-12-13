@@ -22,4 +22,31 @@ printf '#!/bin/bash\ncase "${*: -1}" in *.before-*) echo "cp: No space left on d
 [ "$rc" != 0 ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && ! compgen -G "$ROOT/data/.before-*" >/dev/null &&
   ok "a failed database save leaves no partial copy and changes nothing" || fail "db save ($rc): $(ls -A "$ROOT/data"); $s"
 [ "$(tail -1 "$LOG" | grep -c ' up ')" = 1 ] && grep -qiE "databases|bases de datos" <<<"$s" && ok "the old version is started again, and it says why" || fail "not restarted: $(tail -2 "$LOG"); $s"
+
+# audit 0.5 T9: TERM while the new images load (the old version already stopped) goes back at once: the old version up again, the
+# files and the databases as they were, nothing of the update left
+echo "before" >"$ROOT/data/operations.db"; touch "$STATE/load-term"; : >"$LOG"
+s=$(sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?
+[ "$rc" != 0 ] && [ ! -e "$STATE/load-term" ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && [ "$(grep -c ' down' "$LOG")" -ge 1 ] && tail -1 "$LOG" | grep -q ' up ' &&
+  ok "killed while the images load: the old version is up again" || fail "killed during load ($rc): $(tail -3 "$LOG"); $s"
+[ -z "$(find "$ROOT" "$SYS/etc" -name '*.previous')" ] && ! compgen -G "$ROOT/data/.before-*" >/dev/null && [ "$(cat "$ROOT/data/operations.db")" = before ] &&
+  ok "and the saved files and databases are put back, none left over" || fail "left over: $(find "$ROOT" "$SYS/etc" -name '*.previous'; ls -A "$ROOT/data")"
+touch "$STATE/down-term"; : >"$LOG"
+s=$(sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?
+[ "$rc" != 0 ] && [ ! -e "$STATE/down-term" ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && tail -1 "$LOG" | grep -q ' up ' &&
+  [ -z "$(find "$ROOT" "$SYS/etc" -name '*.previous')" ] && ! compgen -G "$ROOT/data/.before-*" >/dev/null &&
+  ok "killed as it stops the old version, before the databases are saved: the old version is up again, nothing left over" || fail "killed at down ($rc): $(tail -2 "$LOG"); $(find "$ROOT" -name '*.previous'); $s"
+echo "before" >"$ROOT/data/operations.db"; touch "$STATE/up-term" "$STATE/up-fails"; echo "$ROOT/data/operations.db" >"$STATE/up-touches"; : >"$LOG"
+s=$(sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?; rm -f "$STATE/up-touches" "$STATE/up-fails"
+[ "$rc" != 0 ] && [ ! -e "$STATE/up-term" ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && tail -1 "$LOG" | grep -q ' up ' &&
+  [ -z "$(find "$ROOT" "$SYS/etc" -name '*.previous')" ] && [ "$(cat "$ROOT/data/operations.db")" = before ] &&
+  ok "killed as the new version starts (the files already replaced): all of the old version back, and it is up" || fail "killed at up ($rc): $(tail -2 "$LOG"); $(grep VERSION "$ROOT/tonatiuh.env"); $s"
+# T9: a cut between writing update-finish and removing update-state (an update from 0.3 that had already switched) never puts the
+# 0.3 copy back over the live root
+copy=$ROOT.0.0.9-backup-test; mkdir -p "$copy"; echo 0.3 >"$copy/mark"; echo "$copy" >"$ROOT/.update-03"
+printf 'backup=%s\nold=0.0.9\nnew=0.1.0\n' "$copy" >"$ROOT.update-state"; printf 'backup=%s\nold=0.0.9\n' "$copy" >"$ROOT.update-finish"
+s=$(sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?
+[ -f "$ROOT/install.json" ] && [ ! -e "$ROOT/mark" ] && [ -f "$copy/mark" ] && [ ! -e "$ROOT.update-state" ] && [ ! -e "$ROOT/.update-03" ] &&
+  ok "update-state and update-finish both there: the 0.3 copy is not restored, the state is dropped" || fail "state+finish ($rc): $(ls "$ROOT" | head -5); $s"
+[ "$rc" = 0 ] && grep -q 'TONATIUH_VERSION=0.1.1' "$ROOT/tonatiuh.env" && ok "and the update goes on" || fail "state+finish, no update ($rc): $s"
 finish "update within 0.4"

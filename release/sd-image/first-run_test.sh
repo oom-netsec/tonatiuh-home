@@ -55,6 +55,14 @@ rm "$E/offline"; run && a | grep -q 'QWERTY23' && ok "with a network, the next t
 prepare 0; touch "$E/offline"; mkdir -p "$S/usr/bin"; printf '#!/bin/sh\n' >"$S/usr/bin/docker"; chmod +x "$S/usr/bin/docker"
 run && a | grep -q 'QWERTY23' && grep -q '^install --yes --firewall no$' "$E/log" && ok "the engine in the image and no network: installs offline (no --install-engine) and leaves the code" ||
   fail "engine in the image, offline: $(tail -2 "$tmp/s"); $(grep install "$E/log"); $(a)"
+# audit 0.5 S15: the engine in the image but not answering: the note says so (not «connect to the internet»), nothing is installed
+prepare 0; touch "$E/offline"; mkdir -p "$S/usr/bin"; printf '#!/bin/sh\n[ "$1" = version ] && exit 1; exit 0\n' >"$S/usr/bin/docker"; chmod +x "$S/usr/bin/docker"
+run && fail "with the engine not answering it should fail (the unit retries)" || ok "the engine in the image not answering: it fails (the unit retries)"
+a | grep -q 'engine in the image does not answer' && a | grep -q 'motor de contenedores de la imagen no contesta' && ! a | grep -qi 'internet' &&
+  ok "the note says the image's engine does not answer (en and es), not «connect to the internet»" || fail "engine not answering note: $(a)"
+! grep -q '^install' "$E/log" && ok "and installs nothing (no engine download)" || fail "it ran: $(grep install "$E/log")"
+grep -qx 'After=.*docker\.service.*' "$R/release/sd-image/tonatiuh-first-run.service" &&
+  ok "the unit starts after the image's engine (not a «does not answer» from an engine still starting, and a restart)" || fail "the first-run unit is not ordered after docker.service"
 # no default route: the note has the address the installer chose (tonatiuh.env) and says there was no router
 prepare 0; touch "$E/offline"; mkdir -p "$S/usr/bin"; printf '#!/bin/sh\n' >"$S/usr/bin/docker"; chmod +x "$S/usr/bin/docker"
 sed -i 's|^echo "Listo|mkdir -p "$TONATIUH_SYSROOT/opt/tonatiuh"; echo IP_LAN=192.0.2.20 >"$TONATIUH_SYSROOT/opt/tonatiuh/tonatiuh.env"\necho "Listo|' "$S/opt/tonatiuh-package/9.9.9/install.sh"
@@ -65,6 +73,8 @@ prepare 0
 printf '#!/bin/sh\necho "install $*" >>"$E/log"\necho "tonatiuh: el espejo de tu distro falló (apt-get, 3 intentos); vuelve a intentar en unos minutos." >&2; exit 1\n' >"$S/opt/tonatiuh-package/9.9.9/install.sh"
 run; a | grep -q 'conecta la Pi a internet' && ok "if it could not download the engine, it also asks for internet" || fail "no internet for the engine: $(a)"
 
+# audit 0.5 S19: with a default route, no «No router» line (it is only for a LAN without one)
+prepare 0; run; ! a | grep -q 'No router' && ok "with a default route: no «No router» line" || fail "the no-router line with a route: $(a)"
 # audit 0.5 S7: offline the Pi's clock was never set: the note says so, and that being online once sets it; with the clock synced, nothing
 prepare 0; touch "$E/nosync"; run; a | grep -q "The Pi's clock has not been set" && a | grep -q 'El reloj de la Pi no se ha puesto' &&
   ok "the clock never synced: the note says so and how to fix it (en and es)" || fail "no-sync note: $(a)"

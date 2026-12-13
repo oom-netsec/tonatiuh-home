@@ -13,7 +13,9 @@ The image's engine keeps each layer's tar headers in var/lib/docker/image/overla
 JSON, unpacked by check.sh to <file>.d/): read as its decoded headers instead (tar-split.headers.txt, the world's members left out),
 and every entry has to be in that layer's diff (overlay2/<cache-id>/diff) with its size, so nothing rides there that the layer lacks.
 Usage: python3 -I world.py <tree> <the folders check.sh unpacked, one per line>   (changes the tree in place; prints what it took out)"""
-import base64, hashlib, io, json, os, shutil, struct, sys, tarfile, zipfile, zlib
+import base64, hashlib, io, json, os, posixpath, shutil, struct, sys, tarfile, zipfile, zlib
+
+posix_join = lambda a, b: posixpath.normpath(posixpath.join(a, b))
 
 # release/tools/fetch.sh oui: its version and the sum of the oui.txt it yields (check_test.sh keeps the version in step)
 OUI = ("20260625", "fdf24f7d7839a158093bfd24d17a1acc1d1d058eedff3f048cff8f0c80a390be")
@@ -45,6 +47,27 @@ def layer(d):
         gone(o, f"the IEEE OUI registry (ieee-data {OUI[0]})")
 
 
+def tzif(b):
+    # a real TZif file (RFC 8536): the header's magic, version and reserved bytes, and counts its size can hold (audit 0.5 S10)
+    if len(b) < 44 or b[:4] != b"TZif" or b[4:5] not in (b"\0", b"2", b"3", b"4") or b[5:20] != bytes(15):
+        return False
+    isut, isstd, leap, timec, typec, charc = struct.unpack(">6l", b[20:44])
+    if typec < 1 or charc < 1 or min(isut, isstd, leap, timec) < 0 or isut not in (0, typec) or isstd not in (0, typec):
+        return False
+    return len(b) >= 44 + timec * 5 + typec * 6 + charc + leap * 8 + isstd + isut
+
+
+def contiguous(z, data, cd):
+    # the zip's local entries run from its start to its central directory, with nothing between or after them
+    end = 0
+    for i in sorted(z.infolist(), key=lambda x: x.header_offset):
+        if i.header_offset != end or data[end:end + 4] != b"PK\x03\x04":
+            return False
+        n, e = struct.unpack("<HH", data[end + 26:end + 30])
+        end += 30 + n + e + i.compress_size
+    return end == cd
+
+
 def go_tzdata(b):
     # (start, end) of Go's embedded zone catalog, or None: a zip ending at its end record whose every entry is TZif data
     e = b.rfind(b"PK\x05\x06")
@@ -55,7 +78,7 @@ def go_tzdata(b):
             try:
                 z = zipfile.ZipFile(io.BytesIO(b[s:e + 22]))
                 names = z.namelist()
-                if len(names) > 100 and all(z.read(n)[:4] == b"TZif" for n in names):
+                if len(names) > 100 and contiguous(z, b[s:e + 22], offset) and all(tzif(z.read(n)) for n in names):
                     return s, e + 22
             except (zipfile.BadZipFile, ValueError, OSError, EOFError):
                 pass
@@ -99,8 +122,11 @@ def headers(f):
     if m[:6] in (b"\xfd7zXZ\0",) or m[:4] == b"\x28\xb5\x2f\xfd" or m[:3] == b"BZh":
         return out   # xz, zstd, bzip2: no names nor comments
     try:
-        with tarfile.open(f, "r:") as t:
+        with tarfile.open(f, "r:") as t, open(f, "rb") as raw:
             for i in t:
+                raw.seek(i.offset_data - 512); h = raw.read(512)
+                if raw_header(h):   # bytes tarfile never reads in this header (audit 0.5 S9): the whole block goes to the guardian
+                    out.append(h.replace(b"\0", b"\n"))
                 if f.endswith(".tar") and world(i.name):
                     continue   # a layer's member that left the copy above: its name and link target go with it
                 out += [x.encode("utf-8", "surrogateescape") for x in (i.name, i.uname, i.gname, i.linkname)]
@@ -114,7 +140,7 @@ class TarSplit(io.RawIOBase):
     # the layer's tar stream rebuilt from its tar-split: the headers as they were, each file's body as zeros of its size (streamed);
     # it keeps every segment it gave (where it starts, its bytes), to check later that what is no header's is all NUL
     def __init__(self, lines):
-        self.entries, self.left, self.zeros, self.pos, self.segments = iter(lines), b"", 0, 0, []
+        self.entries, self.left, self.zeros, self.pos, self.segments, self.names, self.odd = iter(lines), b"", 0, 0, [], [], []
     def readable(self):
         return True
     def _next(self):
@@ -122,10 +148,16 @@ class TarSplit(io.RawIOBase):
         if e is None:
             return False
         e = json.loads(e)
-        if e["type"] == 2:
+        if e.get("type") == 2:
             self.left = base64.b64decode(e.get("payload") or ""); self.segments.append((self.pos, self.left))
+            if set(e) - {"type", "payload", "position"}:
+                self.odd.append(f"an entry with a key it does not have ({', '.join(sorted(set(e) - {'type', 'payload', 'position'}))})")
+        elif e.get("type") == 1:
+            self.zeros = e.get("size", 0); self.names.append(str(e.get("name", "")))
+            if set(e) - {"type", "name", "size", "payload", "position"}:
+                self.odd.append(f"an entry with a key it does not have ({', '.join(sorted(set(e) - {'type', 'name', 'size', 'payload', 'position'}))})")
         else:
-            self.zeros = e.get("size", 0)
+            self.odd.append(f"an entry of a type that does not exist ({e.get('type')!r})")   # its bytes would be read by nobody
         return True
     def readinto(self, buf):
         while not self.left and not self.zeros:
@@ -143,6 +175,24 @@ class TarSplit(io.RawIOBase):
             pass
 
 
+FIELDS = ((0, 100), (157, 100), (265, 32), (297, 32))   # name, linkname, uname, gname: NUL-terminated strings
+
+
+def raw_header(h):
+    # what a header holds that tarfile never reads (audit 0.5 S9): bytes after the NUL that ends a string field, and in a POSIX
+    # ustar header the prefix's tail and the 12 spare bytes; returns the problems
+    out, fields = [], list(FIELDS)
+    if h[257:263] == b"ustar\0":
+        fields.append((345, 155))
+        if h[500:512].strip(b"\0"):
+            out.append("bytes in the header's 12 spare bytes")
+    for o, n in fields:
+        f = h[o:o + n]; i = f.find(b"\0")
+        if i >= 0 and f[i:].strip(b"\0"):
+            out.append(f"bytes after its end in the header field at {o}")
+    return out
+
+
 def tarsplit(tree):
     # every tar-split of the image's engine → its decoded headers; the problems: an entry the layer's diff does not match, a name out of
     # the layer, a byte that is no header's and is not NUL (in a padding or after the end, where tarfile reads nothing)
@@ -152,6 +202,8 @@ def tarsplit(tree):
     for lid in sorted(os.listdir(base)):
         d = os.path.join(base, lid); u = os.path.join(d, "tar-split.json.gz.d")
         if not os.path.isdir(u):
+            if os.path.lexists(os.path.join(d, "tar-split.json.gz")):
+                problems.append(f"tar-split of layer {lid}: not unpacked, so not read")   # never skipped silently (audit 0.5 S9)
             continue
         cache = open(os.path.join(d, "cache-id")).read().strip()
         diff = os.path.join(tree, "var", "lib", "docker", "overlay2", cache, "diff")
@@ -166,8 +218,11 @@ def tarsplit(tree):
                         name = m.name.removeprefix("./").rstrip("/")
                         if os.path.isabs(m.name) or ".." in name.split("/"):
                             problems.append(f"tar-split of layer {lid}: {m.name}: a name out of the layer"); continue
-                        if world(name):
-                            continue   # the world's, as in a layer: out with its name
+                        if world(name):   # the world's: only its name goes (and a link into the catalog); its owners and pax still read
+                            inside = m.linkname and world(posix_join(os.path.dirname(name), m.linkname))
+                            out += [x.encode("utf-8", "surrogateescape") for x in (m.uname, m.gname) + (() if inside else (m.linkname,))]
+                            out += [f"{k}={v}".encode("utf-8", "surrogateescape") for k, v in m.pax_headers.items() if k not in ("path", "linkpath")]
+                            continue
                         out += [x.encode("utf-8", "surrogateescape") for x in (m.name, m.uname, m.gname, m.linkname)]
                         out += [f"{k}={v}".encode("utf-8", "surrogateescape") for k, v in m.pax_headers.items()]
                         p, b = os.path.join(diff, name), os.path.basename(name)
@@ -186,6 +241,13 @@ def tarsplit(tree):
                         if not ok:
                             problems.append(f"tar-split of layer {lid}: {name} ({m.size} bytes) is not in its diff as such")
                 ts.drain()
+            out += [n.encode("utf-8", "surrogateescape") for n in ts.names if not world(n.removeprefix("./").rstrip("/"))]   # read too
+            problems += [f"tar-split of layer {lid}: {x}" for x in ts.odd]
+            for a, z in heads:   # every header block, raw
+                for p0 in range(a, z, 512):
+                    blk = next((data[p0 - st:p0 - st + 512] for st, data in ts.segments if st <= p0 < st + len(data)), b"")
+                    if len(blk) == 512 and blk[257:262] == b"ustar":
+                        problems += [f"tar-split of layer {lid}: {x}" for x in raw_header(blk)]
             for start, data in ts.segments:   # every byte of a segment that no header covers: NUL
                 left = bytearray(data)
                 for a, z in heads:

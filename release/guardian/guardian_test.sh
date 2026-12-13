@@ -156,6 +156,20 @@ d=$(tree pnggz); mkdir -p "$d/brand"; printf 'lives in %s\n' "$term" | gzip >"$d
 d=$(tree pngip); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf 'server %s\n' "10"".1.2.3"; } >"$d/brand/logo.png"; red "an IP inside an allowed PNG" "brand/logo.png" "$g" --tree "$d"
 d=$(tree pngterm); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf '%s' "$term"; } >"$d/brand/logo.png"; red "the blocklist inside an allowed PNG" "brand/logo.png:0:blocklist" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 d=$(tree pngdeep); mkdir -p "$d/brand/otra"; base64 -d <<<"$png" >"$d/brand/otra/logo.png"; red "«*» in an allowed pattern does not cross folders" "brand/otra/logo.png:0:binary" "$g" --tree "$d"
+# audit 0.5, G5: an allowed PNG carries no text chunks (Author, Software, Creation Time) and nothing after IEND; a CGNAT address in
+# it is found as the text rule finds it; docs-site/ allows only a version folder
+pngchunk() { python3 -I -c 'import base64, struct, sys, zlib; p = base64.b64decode(sys.argv[1]); t = sys.argv[2].encode(); d = sys.argv[3].encode().replace(b"|", b"\0")
+sys.stdout.buffer.write(p[:-12] + struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d)) + p[-12:])' "$png" "$@"; }
+d=$(tree pngtext); mkdir -p "$d/brand"; pngchunk tEXt 'Software|x' >"$d/brand/logo.png"; red "a tEXt chunk in an allowed PNG" "brand/logo.png:0:png-text" "$g" --tree "$d"
+d=$(tree pngztxt); mkdir -p "$d/brand"; pngchunk zTXt 'Author||x' >"$d/brand/logo.png"; red "a zTXt chunk in an allowed PNG" "brand/logo.png:0:png-text" "$g" --tree "$d"
+d=$(tree pngtail); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf x; } >"$d/brand/logo.png"; red "bytes after IEND in an allowed PNG" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
+d=$(tree pngcgnat); mkdir -p "$d/brand"; pngchunk prVt "at $(printf '%s' "100.6""4.1.2") now" >"$d/brand/logo.png"
+red "a CGNAT address inside an allowed PNG" "brand/logo.png:0:private-ip-in-binary" "$g" --tree "$d"
+d=$(tree docsite); mkdir -p "$d/release/guardian" "$d/docs-site/vendor/img" "$d/docs-site/v0.5.0/img"; cp "$here/allowlist.txt" "$d/release/guardian/"
+base64 -d <<<"$png" >"$d/docs-site/v0.5.0/img/x.png"
+green "a PNG in the docs site's version folder, under the repository's own allowlist" "$g" --tree "$d"
+base64 -d <<<"$png" >"$d/docs-site/vendor/img/x.png"
+red "a PNG in a docs-site folder that is not a version" "docs-site/vendor/img/x.png:0:binary" "$g" --tree "$d"
 printf '%s\n' "Ñandú""landia" "Pátz""cuaro" >"$tmp/blocklist2.txt"
 d=$(tree enye); printf 'lives in %s\n' "ñandú""landia" >"$d/a.txt"; red "the blocklist folds Ñ/ñ" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist2.txt" --tree "$d"
 d=$(tree accent); printf 'lives in %s\n' "patz""cuaro" >"$d/a.txt"; red "the blocklist ignores accents" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist2.txt" --tree "$d"
@@ -322,6 +336,18 @@ git -C "$h" commit -q --no-verify -m "A test IP before its allowance existed"
 printf 'red-archivo other.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/allowlist.txt"; git -C "$h" add release
 git -C "$h" commit -q -F "$tmp/why"
 red "an allowance added later does not cover the history before it (R4)" "other.txt:1:private-ip" git -C "$h" push -q origin main
+# audit 0.5, G6: a list does not authorise itself under another name either. One commit that deletes allowlist.txt and adds the list
+# as permitidos.txt (the name the guardian still reads) with a new rule, plus the file that rule allows, is red in pre-commit
+h6="$tmp/hook6"; git init -q -b main "$h6"; git -C "$h6" config core.hooksPath "$here/../../.githooks"
+git -C "$h6" config user.name zylant; git -C "$h6" config user.email zylant@casa-panel.local
+mkdir -p "$h6/release/guardian"; cp "$here/allowlist.txt" "$h6/release/guardian/"; git -C "$h6" add -A; git -C "$h6" commit -q --no-verify -F "$tmp/why"; h6base=$(git -C "$h6" rev-parse HEAD)
+git -C "$h6" mv release/guardian/allowlist.txt release/guardian/permitidos.txt
+printf 'red-archivo ren.txt %s\n' "10.9""7.0.0/16" >>"$h6/release/guardian/permitidos.txt"; printf 'device %s\n' "10.9""7.1.1" >"$h6/ren.txt"
+git -C "$h6" add -A
+red "pre-commit: a renamed list's new rule does not cover the commit that adds it (G6)" "ren.txt:1:private-ip" git -C "$h6" commit -q -F "$tmp/why"
+git -C "$h6" reset -q --hard "$h6base"; git -C "$h6" clean -qfd
+cp "$here/allowlist.txt" "$h6/release/guardian/permitidos.txt"; git -C "$h6" add -A
+red "commit-msg: a new list under its old name without «Allowlist-change:» (G6)" "Allowlist-change" git -C "$h6" commit -q -m "Another list"
 
 # 0.4 renamed the list (permitidos.txt → allowlist.txt): a tree or a commit from before still has its rules read
 r5="$tmp/repo5"; git init -q -b main "$r5"; mkdir -p "$r5/release/guardian"
@@ -376,6 +402,8 @@ done
 # R16: TONATIUH_REPO_URL exempts nothing unless it is a repository's https URL ending in «/»
 d=$(tree repo-url-bad); printf 'ELF\0%s\0' "$term" >"$d/core"
 red "TONATIUH_REPO_URL that is not a repository URL is an error" "TONATIUH_REPO_URL" env TONATIUH_REPO_URL="$term" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
+# audit 0.5 S13: an owner's URL with no repository would exempt every repository of that owner
+red "TONATIUH_REPO_URL with an owner and no repository is an error" "TONATIUH_REPO_URL" env TONATIUH_REPO_URL="https://example.com/someone/" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 # R35: the compose networks only in the files that describe them
 d=$(tree compose-net); mkdir -p "$d/release/compose"; printf 'subnet %s\n' "172.31.250"".0/28" >"$d/release/compose/compose.yml"
 green "the compose network in compose.yml" "$g" --tree "$d"

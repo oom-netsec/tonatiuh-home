@@ -9,7 +9,7 @@ echo "repository URL"
 r=$tmp/repo; mkdir -p "$r/release"; cp "$R/release/build.sh" "$R/release/env.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"
 git -C "$r" init -q; git -C "$r" add -A; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qm x
 build() { env -u TONATIUH_REPO_URL "$@" "$r/release/build.sh" >"$tmp/s" 2>&1; }
-for u in "http://example.com/someone/tonatiuh/" "https://example.com/someone/tonatiuh" "https://example.com/some one/tonatiuh/" "https://example.com/a'b/" 'https://example.com/$x/'; do
+for u in "https://example.com/someone/" "http://example.com/someone/tonatiuh/" "https://example.com/someone/tonatiuh" "https://example.com/some one/tonatiuh/" "https://example.com/a'b/" 'https://example.com/$x/'; do
   build TONATIUH_REPO_URL="$u"; e=$?
   [ $e = 2 ] && grep -q 'TONATIUH_REPO_URL' "$tmp/s" && ok "refused before building: $u" || bad "not refused ($e): $u: $(tail -1 "$tmp/s")"
 done

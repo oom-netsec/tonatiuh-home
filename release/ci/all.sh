@@ -31,9 +31,11 @@ T=$(mktemp -d "$TONATIUH_CACHE/tmp/all.XXXXXX"); trap 'rm -rf "${T:?}"' EXIT
 git clone -q --no-hardlinks "$ROOT" "$T/repo"; git -C "$T/repo" checkout -q --detach "$(git rev-parse HEAD)"
 echo "CI on the laptop: $(git rev-parse --short HEAD) · $(go env GOVERSION) · node $(node --version) · $(python3 --version)"
 # every step's whole output is kept, the green ones too, in one folder per run: a red step shows where its own failure is
-logs=$TONATIUH_CACHE/ci/$(git rev-parse --short HEAD)-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$logs"; n=0
+# (audit 0.5, G7): the owner's alone (mktemp: 700, files 600), unique however close two runs are, and only the last 10 runs kept
+mkdir -p "$TONATIUH_CACHE/ci"; logs=$(mktemp -d "$TONATIUH_CACHE/ci/$(git rev-parse --short HEAD)-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX"); n=0
+find "$TONATIUH_CACHE/ci" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\0' | sort -zrn | tail -zn +11 | cut -zd' ' -f2- | xargs -0r rm -rf
 while IFS='|' read -r job dir cmd <&3; do
-  t0=$SECONDS; n=$((n + 1)); out=$logs/$(printf %02d "$n")-$job.log
+  t0=$SECONDS; n=$((n + 1)); out=$logs/$(printf %02d "$n")-$job.log; install -m 600 /dev/null "$out"
   if (cd "$T/repo/$dir" && bash -eo pipefail -c "$cmd") >"$out" 2>&1 </dev/null; then echo "  ✓ $job: $cmd ($((SECONDS - t0)) s)"
   else echo "  ✗ $job: $cmd"; { grep -E '^ *✗' "$out" || true; } | head -20 | sed 's/^ */    /'   # the step's own failed checks first (it may have none)
     echo "  (its last 40 lines:)"; tail -40 "$out"; echo "  (its whole output: $out)"; exit 1; fi

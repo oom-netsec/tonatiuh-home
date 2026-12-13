@@ -1,6 +1,6 @@
 #!/bin/bash
 # The Release's assets in one folder (audit 0.5 T2, G8), from what a rehearsal left (its seal, the package it sealed and get.sh) and
-# the SD image built from that package: the package, the image and get.sh with their .sha256, the release public key, and one
+# the SD image built from that package: the package and the image with their .sha256, get.sh, the release public key, and one
 # SHA256SUMS over the package, the image and get.sh, in sha256sum's text form, which get.sh reads and the owner signs. It signs nothing:
 # it prints the owner's signing command (release/sign.sh), get.sh included. A package no rehearsal sealed, a file that does not match
 # its .sha256, a get.sh not built for a Releases URL, or a publish folder that already holds something: refused, nothing written.
@@ -24,7 +24,7 @@ seal=$(grep -lsx "paquete $(sha256sum "$src/$p" | cut -d' ' -f1) $p" "$src"/rehe
 grep -qx "imagen $(sha256sum "$src/$img" | cut -d' ' -f1) $img" "$seal" || die "$img is not the image the rehearsal sealed with $p (no «imagen» line with its sum)"
 for c in pi-imagen-sin-red pi-imagen-sin-red-sin-router; do grep -qx "offline $c green" "$seal" || die "the seal does not record the offline cell $c green"; done
 # get.sh as build.sh makes it: an https Releases URL and the release key (a test copy, with its local URL and test key, only in tests)
-url='^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)+/releases$'; [ "${TONATIUH_TEST:-}" != 1 ] || url="$url|^http://127\.0\.0\.1:[0-9]+/r$"
+url='^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+){2,}/releases$'; [ "${TONATIUH_TEST:-}" != 1 ] || url="$url|^http://127\.0\.0\.1:[0-9]+/r$"
 grep -qE "$url" <<<"$(sed -n "s/^RELEASES='\(.*\)'$/\1/p" "$src/get.sh" 2>/dev/null)" ||
   die "$src/get.sh is not one built for the repository's Releases (build.sh makes it from the repository URL)"
 [ "$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$src/get.sh")" = "$(cut -d' ' -f1,2 "$pub")" ] ||

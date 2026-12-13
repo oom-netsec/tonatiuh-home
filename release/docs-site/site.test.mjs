@@ -125,7 +125,7 @@ test('only http, https and mailto links; nothing loaded from another site; an im
 });
 
 test('a repository URL: https, a host and a path, nothing else', async () => {
-  for (const r of ['https://user:token@example.com/someone/tonatiuh/', 'https://example.com/some<one/tonatiuh/', 'https://example.com/', 'http://example.com/someone/tonatiuh/'])
+  for (const r of ['https://user:token@example.com/someone/tonatiuh/', 'https://example.com/some<one/tonatiuh/', 'https://example.com/', 'https://example.com/someone/', 'http://example.com/someone/tonatiuh/'])
     await assert.rejects(build({ src: small(), out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo: r, theme }), /not a repository URL/, r);
 });
 
@@ -183,7 +183,7 @@ test('publish: a new version is added next to the older ones, which stay as they
   mkdirSync(join(pages, 'v0.4.9'), { recursive: true }); execFileSync('git', ['init', '-q', '-b', 'gh-pages', pages]);
   writeFileSync(join(pages, 'v0.4.9/index.html'), 'old'); writeFileSync(join(pages, 'index.html'), 'root'); git('add', '-A'); git('commit', '-qm', 'old');
   mkdirSync(join(built, 'v9.9.9'), { recursive: true }); writeFileSync(join(built, 'v9.9.9/index.html'), 'new'); writeFileSync(join(built, 'index.html'), 'newroot');
-  // the guardian reads the site staged as docs-site/ (its allowlist names docs-site/v*/… for the site's images and fonts)
+  // the guardian reads the site staged as docs-site/ (its allowlist names docs-site/<version>/…, the v<version> folder, for the site's images and fonts)
   const g = join(t, 'guardian'); writeFileSync(g, `#!/bin/sh\n[ -f "$1/docs-site/v9.9.9/index.html" ] && [ -f "$1/docs-site/index.html" ] && echo "$1" >${join(t, 'seen')}\n`, { mode: 0o755 });
   execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: g } });
   assert.ok(existsSync(join(t, 'seen')), 'the guardian got the site staged under docs-site/');

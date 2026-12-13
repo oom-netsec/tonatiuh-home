@@ -18,6 +18,9 @@ esac
 retry=${RETRY:-${REINTENTAR:-}} minimum=${MINIMUM:-${MINIMO:-60}}
 v=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^version=//p')
 commit=$(tar -xzOf "$package" --wildcards '*/version.txt' | sed -n 's/^commit=//p' | cut -c1-10)
+# audit 0.5 G3: the default result file is the version being released; an older package never rewrites a recorded result-<minor>.md
+[ -n "${RESULT:-${RESULTADO:-}}" ] || [ "$v" = "$(cat "$here/../version" 2>/dev/null)" ] ||
+  { echo "matrix.sh: the package is $v but release/version is $(cat "$here/../version" 2>/dev/null): give RESULT=<file> to run it" >&2; exit 2; }
 r=${RESULT:-${RESULTADO:-$here/result-${v%.*}.md}}
 cell_sh=${CELL:-${CELDA:-$here/cell.sh}}; runs=${RUN_DIR:-${CORRIDA:-$HOME/.cache/tonatiuh-producto/vm/corrida}}
 # the results file keeps its Spanish header and verde/rojo values: it is the format of the existing result-*.md

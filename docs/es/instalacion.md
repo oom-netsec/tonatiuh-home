@@ -27,20 +27,48 @@ Para una casa, 1 GB de memoria libre y 2 GB de disco bastan. Los contenedores ju
 
 ## Instalar
 
-Descarga el paquete `tonatiuh-<versión>.tar.gz` y su suma, `tonatiuh-<versión>.tar.gz.sha256`, de la página de [Releases](../../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+### Con un comando: get.sh
+
+Baja `get.sh` de la página de [Releases](../../../releases/latest), léelo y córrelo:
 
 ```bash
-sha256sum -c tonatiuh-0.4.0.tar.gz.sha256
+less get.sh
 ```
 
-La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.4.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/signing/tonatiuh-release.pub`](../../release/signing/tonatiuh-release.pub) en este repositorio y en la página de Releases (debe decir `Good "tonatiuh-release" signature`):
+```bash
+sh get.sh
+```
+
+En orden, y deteniéndose en lo primero que no cuadre:
+
+1. baja `SHA256SUMS` y `SHA256SUMS.sig` de una sola versión (la última, o la que diga `--version X.Y.Z`) y comprueba esa firma con la llave pública de las versiones que lleva escrita dentro (la misma que `release/signing/tonatiuh-release.pub`), cuya huella es `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`;
+2. baja el `tonatiuh-<versión>.tar.gz` de esa versión y su `.sig`, y comprueba la suma del paquete contra `SHA256SUMS` y su firma;
+3. lo descomprime en una carpeta temporal y corre su `install.sh --require-signature` con esa misma llave o, si Tonatiuh ya está instalado (la 0.3 y la 0.4 incluidas), el `tonatiuh update` del propio paquete: nunca instala encima de una instalación. La misma versión se deja como está, y una anterior solo va con `--allow-downgrade`.
+
+Solo necesita root para el paso 3: como root simplemente corre; si no, muestra la orden con `sudo` y pregunta antes (con `--yes` no pregunta). Necesita `curl` (o `wget`), `ssh-keygen`, `sha256sum` y `tar`. No manda nada a ningún lado: solo baja de las Releases del proyecto, y borra lo que bajó al terminar. `--root DIR` y las [opciones](#opciones) de abajo pasan al instalador.
+
+Lo mismo sin leerlo antes, en una línea:
+
+```bash
+curl -fsSL https://github.com/<owner>/<repository>/releases/latest/download/get.sh | sh
+```
+
+### A mano
+
+Para un equipo sin internet, o para comprobar cada paso tú. Descarga el paquete `tonatiuh-<versión>.tar.gz` y su suma, `tonatiuh-<versión>.tar.gz.sha256`, de la página de [Releases](../../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+
+```bash
+sha256sum -c tonatiuh-0.5.0.tar.gz.sha256
+```
+
+La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.5.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/signing/tonatiuh-release.pub`](../../release/signing/tonatiuh-release.pub) en este repositorio y en la página de Releases (`ssh-keygen -lf tonatiuh-release.pub` debe mostrar `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; la comprobación debe decir `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig <tonatiuh-0.5.0.tar.gz
 ```
 
 Con el `.sig` junto al paquete, `install.sh` la comprueba solo contra la llave de las versiones que lleva fijada dentro (la misma que `release/signing/tonatiuh-release.pub`) y muestra la huella de esa llave; nunca confía en un `.pub` que esté junto al paquete; `--key <ruta>` es solo para un fork que firma sus versiones con su propia llave: install.sh comprueba con esa llave y avisa que no es la llave de las versiones de Tonatiuh; nunca es una forma de pasar una firma que no cuadra. Con `--require-signature` se detiene si no se puede comprobar la firma.
@@ -48,11 +76,11 @@ Con el `.sig` junto al paquete, `install.sh` la comprueba solo contra la llave d
 Descomprímelo y corre el instalador como root:
 
 ```bash
-tar xzf tonatiuh-0.4.0.tar.gz
+tar xzf tonatiuh-0.5.0.tar.gz
 ```
 
 ```bash
-sudo ./0.4.0/install.sh
+sudo ./0.5.0/install.sh
 ```
 
 Primero detecta tu distribución, la arquitectura, el motor, el sistema de arranque (systemd, OpenRC u otro), el cortafuegos y si hay avahi. Después muestra el plan, paso por paso, y pregunta «¿Sigo?». Si contestas que no, no toca nada.
@@ -60,7 +88,7 @@ Primero detecta tu distribución, la arquitectura, el motor, el sistema de arran
 Para ver solo el plan, sin tocar nada:
 
 ```bash
-sudo ./0.4.0/install.sh --plan
+sudo ./0.5.0/install.sh --plan
 ```
 
 Al terminar te da dos cosas:
@@ -75,7 +103,7 @@ Al terminar te da dos cosas:
 | `--plan` | Solo muestra el plan. |
 | `--require-signature` | Se detiene si no se puede comprobar la firma de la versión (`tonatiuh-<versión>.tar.gz.sig` junto al paquete, comprobada con la llave fijada o con `--key`). |
 | `--key <ruta>` | Solo para un fork con su propia llave: comprueba con esa llave pública y avisa que no es la de Tonatiuh. Nunca para saltarse un error de firma. |
-| `--yes` | Contesta que sí a todo, salvo al cortafuegos, que nunca se impone. |
+| `--yes` | Contesta que sí a todo, salvo al cortafuegos, que nunca se impone, y a instalar un motor, que necesita `--install-engine`. |
 | `--install-engine` | Si no hay motor, lo instala sin preguntar. |
 | `--firewall yes\|no` | Abre (o no) los puertos de Tonatiuh en el cortafuegos que detecte. |
 | `--limit yes\|no` | En un equipo con IP pública, deja (o no) que solo las redes privadas lleguen a 5514/udp, 8555 y 8883. |
@@ -89,7 +117,7 @@ Al terminar te da dos cosas:
 Antes de tocar nada, el instalador revisa todos los puertos que usa Tonatiuh: 443 y 80, 1883 y 8883 (MQTT), 5514/udp (syslog) y 8555 (video). Si alguno está ocupado (es común tener otro Mosquitto en 1883), lo dice, propone uno libre y no instala. Por ejemplo:
 
 ```bash
-sudo ./0.4.0/install.sh --https-port 8443 --http-port 8080
+sudo ./0.5.0/install.sh --https-port 8443 --http-port 8080
 ```
 
 La dirección queda como `https://<IP>:8443`.
@@ -106,17 +134,19 @@ Si tu equipo tiene avahi, el instalador registra ahí el nombre `tonatiuh.local`
 
 ## Raspberry Pi: grabar la imagen
 
-En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada en Raspberry Pi OS Lite de 64 bits (Trixie), que ya trae Tonatiuh. En el primer arranque se instala sola. **Necesita internet esa vez** (por el Wi-Fi o el cable que configures en Raspberry Pi Imager): baja el motor de los repositorios de Raspberry Pi OS. Después ya no hace falta.
+En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada en Raspberry Pi OS Lite de 64 bits (Trixie), que ya trae Tonatiuh y el motor de contenedores, con las imágenes de Tonatiuh cargadas. En el primer arranque se instala sola, **sin internet**. La Pi solo necesita una dirección en tu red (por el Wi-Fi o el cable que configures en Raspberry Pi Imager), de tu router o de cualquier servidor DHCP. Sin router (una red con DHCP pero sin puerta de enlace), usa la dirección propia de la Pi en esa red, y la nota de la tarjeta la da y lo dice. Una red sin ningún DHCP no alcanza: la instalación se detiene y la nota dice por qué.
 
-> **Beta:** la imagen está probada por partes (su contenido, revisado automáticamente; su primer arranque en una Raspberry Pi real se probó con la 0.3, no otra vez con la 0.4), pero todavía no grabada en una tarjeta de punta a punta. Si algo falla, el [método normal](#instalar) funciona igual en la Pi.
+> **Probada:** la imagen de cada versión arranca en una VM arm64 sin salida a internet, una vez en una red con router y otra en una sin router, y termina su primer arranque al primer intento: la nota trae el código de un uso, la página de inicio responde y no se bajó nada. Esa VM corre el sistema propio de la imagen con un kernel arm64 de Debian: la cadena de arranque propia de la Pi (su firmware, su kernel, el crecer la tarjeta) no entra en esa prueba. Si algo falla, el [método normal](#instalar) funciona igual en la Pi.
 
-1. **Baja la imagen y su suma** de la página de Releases: `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` y `tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256`. Comprueba que llegó completa (debe decir `OK`):
+**El reloj:** sin internet la Pi no tiene servidor de hora, así que su reloj puede ir atrasado (empieza en la hora en que se armó la imagen o en la de su último apagado). Los certificados de Tonatiuh están hechos para durar lo suficiente (el de la web 397 días, su intermedio 400 días), así que un navegador con la hora correcta los sigue aceptando. Cuando el reloj no se puso, la nota de la tarjeta lo dice: si alguna vez el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora.
+
+1. **Baja la imagen y su suma** de la página de Releases: `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` y `tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256`. Comprueba que llegó completa (debe decir `OK`):
 
    ```bash
-   sha256sum -c tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256
+   sha256sum -c tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256
    ```
 
-   En Windows: `certutil -hashfile tonatiuh-0.4.0-raspberrypi-arm64.img.xz SHA256`, y compara el resultado con el del archivo `.sha256`.
+   En Windows: `certutil -hashfile tonatiuh-0.5.0-raspberrypi-arm64.img.xz SHA256`, y compara el resultado con el del archivo `.sha256`.
 
 2. **Grábala con Raspberry Pi Imager** (de raspberrypi.com/software):
    - *Dispositivo*: tu Raspberry Pi 4 o 5.
@@ -124,10 +154,10 @@ En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada e
    - *Almacenamiento*: tu tarjeta. Todo lo que tenga se borra.
    - Cuando pregunte si quieres **personalizar el sistema**, di que sí y pon:
      - un **usuario y contraseña** (la imagen no trae ninguno);
-     - tu **Wi-Fi** (nombre, contraseña y país), si la Pi no va por cable: el primer arranque necesita internet;
+     - tu **Wi-Fi** (nombre, contraseña y país), si la Pi no va por cable: el primer arranque necesita una red, no internet;
      - **SSH** encendido, si quieres entrar por terminal (opcional).
 
-3. **Pon la tarjeta en la Pi y préndela.** El primer arranque tarda unos minutos: agranda la tarjeta, instala el motor (de internet), carga Tonatiuh y lo arranca.
+3. **Pon la tarjeta en la Pi y préndela.** El primer arranque tarda unos minutos: agranda la tarjeta, instala Tonatiuh con el motor y las imágenes que ya trae la tarjeta, y lo arranca.
 
 4. **Abre `https://tonatiuh.local`** desde cualquier computadora o teléfono de tu red. Si no abre, usa la IP de la Pi (la ves en tu módem).
 
@@ -135,7 +165,7 @@ En una Raspberry Pi 4 o 5 no hace falta terminal: hay una imagen lista, basada e
    - con SSH: `cat /boot/firmware/tonatiuh-first-run.txt`; cuando la instalación termina, también `sudo tonatiuh status` (antes esa orden todavía no existe: el avance está en `systemctl status tonatiuh-first-run`);
    - sin terminal: apaga la Pi (desconéctala cuando el LED verde deje de parpadear), pon la tarjeta en tu computadora y abre ese archivo.
 
-   Con el código, el asistente sigue igual que en la sección siguiente. Cuando lo terminas, la nota dice «ya se usó» y ya no trae el código. Si la instalación falló, ese mismo archivo dice por qué; la Pi lo vuelve a intentar sola cada 30 segundos. Si dice **«conecta la Pi a internet»**, revisa el cable o el Wi-Fi: en cuanto tenga red, sigue sola.
+   Con el código, el asistente sigue igual que en la sección siguiente. Cuando lo terminas, la nota dice «ya se usó» y ya no trae el código. Si la instalación falló, ese mismo archivo dice por qué; la Pi lo vuelve a intentar sola cada 30 segundos.
 
 ## Primer arranque
 
@@ -199,25 +229,25 @@ Los secretos de los aparatos se guardan cifrados, con su llave en otro archivo d
 
 ## Actualizar desde la 0.3
 
-La 0.4 pasa al inglés las carpetas y archivos de `/opt/tonatiuh`, la configuración y las bases de datos, así que actualizar
-desde la 0.3.x hace más que de costumbre, y con cuidado. Corre la CLI del paquete nuevo:
+Desde la 0.4 las carpetas y archivos de `/opt/tonatiuh`, la configuración y las bases de datos tienen nombres en inglés, así que actualizar
+desde la 0.3.x hace más que de costumbre, y con cuidado. `get.sh` lo hace solo; a mano, corre la CLI del paquete nuevo:
 
 ```bash
-sudo sh ./0.4.0/tonatiuh update ./0.4.0
+sudo sh ./0.5.0/tonatiuh update ./0.5.0
 ```
 
-(La orden de la 0.3, `sudo tonatiuh actualizar ./0.4.0`, hace lo mismo: le pasa la tarea a la nueva.) En orden:
+(La orden de la 0.3, `sudo tonatiuh actualizar ./0.5.0`, hace lo mismo: le pasa la tarea a la nueva.) En orden:
 
 1. comprueba que hay disco para una copia completa de `/opt/tonatiuh` (si no lo hay, no toca nada);
-2. carga las imágenes de la 0.4, detiene la 0.3 y copia `/opt/tonatiuh` entera, al lado, como `/opt/tonatiuh.<versión 0.3>-backup-<fecha>`;
-3. migra los datos, los ajustes, los secretos y las dos bases (la migración del propio núcleo, desde la imagen de la 0.4, sin
+2. carga las imágenes de la versión nueva, detiene la 0.3 y copia `/opt/tonatiuh` entera, al lado, como `/opt/tonatiuh.<versión 0.3>-backup-<fecha>`;
+3. migra los datos, los ajustes, los secretos y las dos bases (la migración del propio núcleo, desde la imagen nueva, sin
    red) y renombra sus propios archivos (`install.json`, `tonatiuh.env`…);
-4. arranca la 0.4 y espera a que todos los servicios estén sanos.
+4. arranca la versión nueva y espera a que todos los servicios estén sanos.
 
 Si algo falla en los pasos 3 o 4, vuelve a la 0.3 **con sus datos**: aparta el árbol migrado a medias (y te dice dónde), pone
 la copia en su lugar y arranca la 0.3 otra vez. Tus datos nunca quedan a medias.
 
-Al terminar te dice dónde quedó la copia. Guárdala hasta que la 0.4 te convenza y luego bórrala con la orden que te da. Un
+Al terminar te dice dónde quedó la copia. Guárdala hasta que la versión nueva te convenza y luego bórrala con la orden que te da. Un
 respaldo hecho con `tonatiuh respaldar` en la 0.3 es un árbol de la 0.3: restáuralo sobre la 0.3 (abajo) y luego actualiza.
 
 ## Restaurar un respaldo

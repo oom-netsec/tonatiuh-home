@@ -70,7 +70,17 @@ until_heard() { # <image> <path> <after> <user> <password> <topic>: publish ever
 }
 until_heard "tonatiuh-product/mosquitto:$fv" "/devices/$device/agent" 0 "$auser" "$apass" "$atopic" || fail "$fv: the agent's messages never reached the core (see agente.log)"
 last04=$(api "/devices/$device/agent" | jq -r .last)
-ok "$fv with data" "account, device $device and its agent, last message $last04; camera $cam with its password; diagram «main» with 2 nodes and group $gid; panel $panel with net.download; backup $bid in «other»"
+# a metric's history (audit 0.5 T12): the agent's CPU, kept in the series as pc.<device>.cpu
+metric=pc.$device.cpu
+points() { # <hours> <before>: the metric has a point with a value stamped before <before>
+  [ "$(api "/operations/metrics/$metric?hours=$1" | jq --arg b "$2" '[.points[] | select(.v != null and .t < $b)] | length' 2>/dev/null)" -gt 0 ] 2>/dev/null
+}
+wait_for 300 points 1 9 || fail "$fv: the agent's CPU never reached the series: $(api "/operations/metrics/$metric?hours=1" | head -c 300)"
+# a settings value (T12): the admin's own preferences, none of them the default
+prefs='{"theme":"ivory","level":"plus","reduceMotion":true,"language":"en"}'
+mine() { jq -S -c '{theme, level, reduceMotion, language}' 2>/dev/null; }
+[ "$(api /session/preferences -X PUT -d "$prefs" | mine)" = "$(mine <<<"$prefs")" ] || fail "$fv: saving the preferences gave: $(api /session | head -c 300)"
+ok "$fv with data" "account, device $device and its agent, last message $last04; $metric in the series; preferences $prefs; camera $cam with its password; diagram «main» with 2 nodes and group $gid; panel $panel with net.download; backup $bid in «other»"
 
 # a failed update first: this package with its core's health check pointed at a path that does not answer; it has to go back to
 # 0.4.0 with its data (the new version's CLI does the update and the rollback)
@@ -113,7 +123,9 @@ jq -e --arg a "$device" --arg b "$cam" --arg g "$gid" '([.nodes[].device] | sort
 [ "$(api /panels | jq -r --arg id "$panel" '.panels[] | select(.id == $id) | .pieces[0].metric')" = net.download ] || lost+=("the panel's net.download piece")
 api /backups | jq -e --arg b "$bid" 'any(.[]; .device == "other" and any(.backups[]; .id == $b))' >/dev/null 2>&1 &&
   [ "$(api "/backups/other/$bid/file" -H "X-Pin: $pin" | base64 -w0)" = "$bk64" ] || lost+=("the «other» backup $bid")
+points 24 "$t_update" || lost+=("the history of $metric before the update: $(api "/operations/metrics/$metric?hours=24" | head -c 200)")
+[ "$(api /session | jq '.preferences' | mine)" = "$(mine <<<"$prefs")" ] || lost+=("the preferences: $(api /session | jq -c .preferences 2>/dev/null | head -c 200)")
 [ ${#lost[@]} = 0 ] || fail "after the update data was lost: $(printf '%s; ' "${lost[@]}")"
 until_heard "tonatiuh-product/mosquitto:$v" "/devices/$device/agent" "$t_update" "$auser" "$apass" "$atopic" ||
   fail "after the update the agent's messages do not reach the core (see agente.log; last: $(api "/devices/$device/agent" | jq -r .last))"
-ok "data and agent after the update" "account logs in, wizard closed; device, agent, diagram «main», camera password, panel and «other» backup kept; agent heard at $(api "/devices/$device/agent" | jq -r .last)"
+ok "data and agent after the update" "account logs in, wizard closed; device, agent, $metric's history, preferences, diagram «main», camera password, panel and «other» backup kept; agent heard at $(api "/devices/$device/agent" | jq -r .last)"

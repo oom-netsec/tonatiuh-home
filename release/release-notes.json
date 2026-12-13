@@ -1,6 +1,27 @@
 {
   "versions": [
     {
+      "version": "0.5.0",
+      "en": [
+        "One command to install or update: get.sh. Download it from the Releases page, read it, run it (sh get.sh). It takes everything from one Release, checks SHA256SUMS against the release key pinned inside it, then the package against SHA256SUMS and its own signature, and then runs the installer, or tonatiuh update if Tonatiuh is already installed. It only goes to a newer version (an older one only with --allow-downgrade) and only over https.",
+        "The Raspberry Pi image carries the container engine and Tonatiuh's images: its first start needs no internet, only a network address, from a router or, with no router at all, from the Wi-Fi or cable you set up (the note on the card says so). Both cases are tested with the image itself in a virtual machine with no way out.",
+        "With no internet the Pi has no clock to set itself by, and its clock may be behind. The certificates its edge makes now last 397 days (the intermediate 400) so the browser still accepts them, and the note on the card says when the clock is not synchronized.",
+        "Updating from 0.4: sudo tonatiuh update ./0.5.0, or get.sh. Tested with data on the published 0.4.0: an update made to fail goes back to 0.4.0 with its data, and the real one keeps everything.",
+        "Safer installs and updates: the installer refuses to install over an existing installation (use tonatiuh update), and tonatiuh update checks the new package's sums and signature before anything of it runs.",
+        "The documentation is a site, one copy per version, and Help in the web app opens the one for your version.",
+        "Known issue: the Caddy at the edge carries go-jose v3 through its certificate code (caddypki, from smallstep), with four advisories, GO-2026-6810 to 6813. Tonatiuh's edge configuration does not reach that code; they are accepted until 2027-03-31 or until smallstep moves to go-jose v4, and the release check turns red again after that date."
+      ],
+      "es": [
+        "Un comando para instalar o actualizar: get.sh. Descárgalo de la página de Releases, léelo y ejecútalo (sh get.sh). Toma todo de una sola Release, comprueba SHA256SUMS con la llave de las versiones que lleva fijada, luego el paquete con SHA256SUMS y con su propia firma, y después ejecuta el instalador, o tonatiuh update si Tonatiuh ya está instalado. Solo va a una versión más nueva (a una anterior, solo con --allow-downgrade) y solo por https.",
+        "La imagen para Raspberry Pi lleva dentro el motor de contenedores y las imágenes de Tonatiuh: su primer arranque no necesita internet, solo una dirección de red, de un router o, sin router, del Wi-Fi o el cable que configuraste (la nota de la tarjeta lo dice). Los dos casos se prueban con la propia imagen en una máquina virtual sin salida.",
+        "Sin internet la Pi no tiene con qué poner su reloj en hora, y puede ir atrasado. Los certificados que hace su entrada duran ahora 397 días (el intermedio 400) para que el navegador los siga aceptando, y la nota de la tarjeta avisa cuando el reloj no está sincronizado.",
+        "Actualizar desde 0.4: sudo tonatiuh update ./0.5.0, o get.sh. Probado con datos sobre la 0.4.0 publicada: una actualización hecha fallar vuelve a 0.4.0 con sus datos, y la real lo conserva todo.",
+        "Instalar y actualizar es más seguro: el instalador se niega a instalar encima de una instalación (usa tonatiuh update), y tonatiuh update comprueba las sumas y la firma del paquete nuevo antes de ejecutar nada de él.",
+        "La documentación es un sitio, una copia por versión, y Ayuda en la aplicación web abre la de tu versión.",
+        "Problema conocido: el Caddy de la entrada trae go-jose v3 por su código de certificados (caddypki, de smallstep), con cuatro avisos, GO-2026-6810 a 6813. La configuración de la entrada de Tonatiuh no llega a ese código; se aceptan hasta el 2027-03-31 o hasta que smallstep pase a go-jose v4, y la comprobación de la versión vuelve a rojo después de esa fecha."
+      ]
+    },
+    {
       "version": "0.4.0",
       "en": [
         "The repository's history was rewritten before this release to remove data about the machine it was made on (time-zone offsets in commit dates and messages, a computer's name, generated blobs). Every commit and the tags v0.1.0 to v0.3.1 have new hashes; their release files (packages, images, signatures and sums) are the same, byte for byte. If you have a clone, clone it again.",

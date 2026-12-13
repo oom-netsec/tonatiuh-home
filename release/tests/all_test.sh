@@ -42,6 +42,15 @@ ci; grep -q 'some.spec.ts:12 timed out' "$f/out" && echo "  ✓ a failing step w
 lg=$(sed -n 's/^  (its whole output: \(.*\))$/\1/p' "$f/out"); [ -n "$lg" ] && grep -q 'some.spec.ts:12 timed out' "$lg" && echo "  ✓ and its whole output is kept in a log, named" || { echo "  ✗ no log of the failing step: $(tail -3 "$f/out")"; failures=1; }
 ls "$(dirname "${lg:-/nonexistent/x}")"/*guardian*.log >/dev/null 2>&1 && echo "  ✓ every step's output is kept, the green ones too" || { echo "  ✗ the green steps' output is not kept: $(ls "$(dirname "${lg:-/x/x}")" 2>&1)"; failures=1; }
 cp "$f/release.keep" "$r/release/ci/release.sh"; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qam back
+# audit 0.5, G7: the logs are their owner's alone (folder 700, no file readable by others), two runs never share a folder (the same
+# commit in the same second: date is faked), and only the last 10 runs' folders are kept
+ld=$(dirname "${lg:-/x/x}"); [ "$(stat -c %a "$ld" 2>&1)" = 700 ] && [ -n "$(ls "$ld")" ] && [ -z "$(find "$ld" -type f -perm /044)" ] && echo "  ✓ the logs are readable only by their owner (folder 700)" || { echo "  ✗ the logs are readable by others: $(stat -c '%a %n' "$ld" "$ld"/* 2>&1 | head -3)"; failures=1; }
+run_dir() { sed -n 's/^  (every step.s output: \(.*\))$/\1/p' "$f/out"; }
+printf '#!/bin/sh\necho 20260101T000000Z\n' >"$f/bin/date"; chmod +x "$f/bin/date"; ci; a=$(run_dir); ci; b=$(run_dir); rm "$f/bin/date"
+[ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ] && echo "  ✓ two runs of one commit in the same second get a folder each" || { echo "  ✗ two runs share a log folder: «$a» «$b»"; failures=1; }
+for _ in $(seq 10); do ci; done; last=$(run_dir)
+n=$(find "$f/home/.cache/tonatiuh-producto/ci" -mindepth 1 -maxdepth 1 -type d | wc -l)
+[ "$n" = 10 ] && [ -d "$last" ] && [ ! -e "$a" ] && echo "  ✓ only the last 10 runs' logs are kept" || { echo "  ✗ $n log folders after 16 runs (want 10, the last one kept: $last)"; failures=1; }
 echo backend.sh >"$f/fail"
 if ci; then echo "  ✗ a failing step left the CI green"; failures=1
 else ! grep -q backend.sh "$f/steps" || grep -q frontend.sh "$f/steps" && { echo "  ✗ the CI went on after a failing step: $(cat "$f/steps")"; failures=1; } || echo "  ✓ a failing step stops the CI"; fi

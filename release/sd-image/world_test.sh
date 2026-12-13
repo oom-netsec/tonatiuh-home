@@ -17,12 +17,34 @@ mkdir -p "$t/y.d/def.tar.d/usr/share/ieee-data"; echo "Ciudad_Falsa" >"$t/y.d/de
 # an ELF with Go's zone catalog (a stored zip of TZif entries), one with a zip that is not it, one with too few entries
 python3 -I - "$t" <<'PY'
 import io, sys, zipfile
+# a minimal valid TZif (version 2): header, no transitions, one type (UTC), its abbreviation, then the same for v2 and a footer
+import struct
+def tzif():
+    h = lambda: b"TZif2" + bytes(15) + struct.pack(">6l", 0, 0, 0, 0, 1, 4)
+    body = struct.pack(">lBB", 0, 0, 0) + b"UTC\0"
+    return h() + body + h() + body + b"\nUTC0\n"
+TZ = tzif()
 def z(n, bad=False):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as f:
         for i in range(n):
-            f.writestr("America/Ciudad_Falsa" if i == 7 else f"Area/City_{i}", b"NOTZ" if bad and i == 3 else b"TZif2 data")
+            f.writestr("America/Ciudad_Falsa" if i == 7 else f"Area/City_{i}", b"NOTZ" if bad and i == 3 else TZ)
     return b.getvalue()
+# audit 0.5 S10: a zip whose entries only start with «TZif» (text after it, not a TZif header) is not Go's catalog, and neither is
+# one with bytes between its last entry and its central directory
+def fake(n):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as f:
+        for i in range(n): f.writestr(f"Area/City_{i}", b"TZif wifi Ciudad_Falsa")
+    return b.getvalue()
+def gap(n):
+    d = z(n); e = d.rfind(b"PK\x01\x02"); first_cd = d.find(b"PK\x01\x02")
+    import struct as st
+    size, off = st.unpack("<II", d[-22 + 12:-22 + 20])
+    d = d[:first_cd] + b"Ciudad_Falsa hidden" + d[first_cd:]
+    return d[:-22] + d[-22:-22 + 16] + st.pack("<I", off + 19) + d[-2:]
+open(f"{sys.argv[1]}/notes.bin", "wb").write(b"\x7fELF head " + fake(101) + b" tail")
+open(f"{sys.argv[1]}/gap.bin", "wb").write(b"\x7fELF head " + gap(150) + b" tail")
 for name, data in (("go", z(150)), ("notz", z(150, True)), ("few", z(20))):
     open(f"{sys.argv[1]}/{name}.bin", "wb").write(b"\x7fELF head " + data + b" tail")
 import os   # the same binary inside a packed layer and inside an engine layer
@@ -36,6 +58,13 @@ mkdir -p "$tmp/w/usr/share/zoneinfo/America" "$tmp/w/etc"; echo TZif2 >"$tmp/w/u
 ln -s ../usr/share/zoneinfo/America/Ciudad_Falsa "$tmp/w/etc/localtime"; ln -s America/Ciudad_Falsa "$tmp/w/usr/share/zoneinfo/Otra"
 tar -C "$tmp/w" -cf "$t/x.d/lay.tar" usr etc; mkdir -p "$t/x.d/lay.tar.d"
 tar -C "$tmp/w" -cf "$t/r.tar" f   # no r.tar.d: it was not unpacked, it stays as it is
+# audit 0.5 S9: a plain tar's header with bytes after the NUL that ends its owner's name: they are read too
+tar -C "$tmp/w" --owner=root:0 --group=0 -cf "$t/n.tar" f; mkdir "$t/n.tar.d"
+python3 -I - "$t/n.tar" <<'PY3'
+import sys
+p = sys.argv[1]; b = bytearray(open(p, "rb").read()); b[265 + 5:265 + 17] = b"Ciudad_Falsa"; b[148:156] = b"        "
+b[148:156] = b"%06o\0 " % sum(b[0:512]); open(p, "wb").write(b)
+PY3
 # 0.5: the engine in the image keeps each layer unpacked, var/lib/docker/overlay2/<id>/diff: a layer too
 # only the image root's var/lib/docker: decoys elsewhere (srv/xvar/…, or a var/lib/docker nested deeper) keep their zoneinfo
 for o in var/lib/docker srv/xvar/lib/docker raiz/var/lib/docker; do
@@ -60,6 +89,14 @@ with tarfile.open(fileobj=b, mode="w", format=tarfile.PAX_FORMAT) as a:
     add("usr/share/zoneinfo/America/Ciudad_Falsa", b"TZif2")   # the world's: left out of the decoded headers
     if case == "extra": add("etc/riding-along", b"x")
     if case == "size": add("etc/hostname", b"box, but longer\n")
+    if case == "worldowner": add("usr/share/zoneinfo/Europe/Otra", b"TZif2", uname="Ciudad_Falsa")   # a catalog member's owner is still read
+    # audit 0.5 S19: entries the layer's diff does not match in kind, and header fields that must reach the decoded headers
+    if case == "whiteout": add("etc/.wh.gone")                       # hides a name the diff does not hold
+    if case == "dirmismatch": add("etc/hostname", kind=tarfile.DIRTYPE)   # a directory entry where the diff has a file
+    if case == "symmismatch": i = tarfile.TarInfo("etc/hostname"); i.type = tarfile.SYMTYPE; i.linkname = "x"; a.addfile(i)
+    if case == "hardmissing": i = tarfile.TarInfo("etc/hard"); i.type = tarfile.LNKTYPE; i.linkname = "etc/hostname"; a.addfile(i)
+    if case == "paxterm": i = tarfile.TarInfo("etc/hostname"); i.size = 4; i.pax_headers = {"comment": "wifi Ciudad_Falsa"}; a.addfile(i, io.BytesIO(b"box\n"))
+    if case == "gnameterm": i = tarfile.TarInfo("etc/hostname"); i.size = 4; i.gname = "Ciudad_Falsa"; a.addfile(i, io.BytesIO(b"box\n"))
     if case == "dotdot":   # and a file of that size where it would land, next to the diff: without the name check it would match
         add("../escape", b"x"); open(f"{diff}/../escape", "w").write("x")
 raw = bytearray(b.getvalue())
@@ -67,11 +104,20 @@ if case in ("pad", "trailer"):   # a byte that is no header's, where tarfile doe
     ms = tarfile.open(fileobj=io.BytesIO(bytes(raw))).getmembers(); f = [m for m in ms if m.name == "etc/hostname"][0]
     if case == "pad": raw[f.offset_data + f.size] = ord("X")
     else: pass   # the trailer: separate segments after the last one (below), which tarfile never asks for
+def patch(name, off, data):   # change a member's header bytes in place and fix its checksum, so tarfile still reads it
+    m = [x for x in tarfile.open(fileobj=io.BytesIO(bytes(raw))).getmembers() if x.name == name][0]; h = m.offset_data - 512
+    raw[h + off:h + off + len(data)] = data; raw[h + 148:h + 156] = b"        "
+    raw[h + 148:h + 156] = b"%06o\0 " % sum(raw[h:h + 512])
+if case == "regsymlink": os.rename(f"{diff}/etc/hostname", f"{diff}/../hostname.same"); os.symlink(os.path.abspath(f"{diff}/../hostname.same"), f"{diff}/etc/hostname")   # a file entry, a symlink in the diff (to a file of the same size)
+if case == "nulname": patch("etc/hostname", 13, b"\0Ciudad_Falsa")   # after the NUL that ends the name field
+if case == "spare": patch("etc/hostname", 500, b"Ciudad_Fals")       # the 12 spare bytes at the end of a ustar header
 raw = bytes(raw); out = []; end = 0
 for m in tarfile.open(fileobj=io.BytesIO(raw)).getmembers():
     out.append({"type": 2, "payload": base64.b64encode(raw[end:m.offset_data]).decode()})
     out.append({"type": 1, "name": m.name, "size": m.size}); end = m.offset_data + m.size
 out.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
+if case == "jsonkey": [e.update(note="Ciudad_Falsa") for e in out if e.get("name") == "etc/hostname"]   # an extra key in a JSON entry
+if case == "unknown": out.insert(-1, {"type": 3, "payload": base64.b64encode(b"Ciudad_Falsa").decode()})   # an entry of an unknown type
 if case == "trailer":
     out += [{"type": 2, "payload": base64.b64encode(bytes(20480)).decode()}, {"type": 2, "payload": base64.b64encode(b"X" + bytes(511)).decode()}]
 d = f"{t}/var/lib/docker/image/overlay2/layerdb/sha256/{lid}"; os.makedirs(f"{d}/tar-split.json.gz.d", exist_ok=True)
@@ -85,10 +131,12 @@ tarsplit aaaa1111 cache1 term
 mkdir -p "$t/etc/decoy.tar.d/usr/share/zoneinfo" "$tmp/outside/usr/share/zoneinfo"; echo "TZif2 Ciudad_Falsa" >"$t/etc/decoy.tar.d/usr/share/zoneinfo/x"
 echo "TZif2 Ciudad_Falsa" >"$tmp/outside/usr/share/zoneinfo/x"
 mkdir -p "$t/var/lib/docker/overlay2/link1" "$t/opt"; ln -s "$tmp/outside" "$t/var/lib/docker/overlay2/link1/diff"; ln -s "$tmp/outside" "$t/opt/pkg.tar.d"
+mkdir -p "$tmp/outside2" "$t/var/lib/docker/overlay2/zl/diff/usr/share"; echo TZif2 >"$tmp/outside2/x"; ln -s "$tmp/outside2" "$t/var/lib/docker/overlay2/zl/diff/usr/share/zoneinfo"
 { find "$t" -type d \( -name '*.tar.d' -o -name '*.gz.d' \) ! -path "$t/etc/decoy.tar.d" | sort; echo "$t/opt/pkg.tar.d"; } >"$tmp/unpacked"
 python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out" || fail "world.py failed: $(tail -2 "$tmp/out")"
 [ -e "$t/etc/decoy.tar.d/usr/share/zoneinfo/x" ] && ok "a plain folder named *.tar.d that check.sh did not unpack: not a layer, kept" || fail "a plain *.tar.d folder was taken as a layer"
 [ -e "$tmp/outside/usr/share/zoneinfo/x" ] && ok "a symlink named diff or *.tar.d is not followed: its target outside the tree is untouched" || fail "world.py deleted outside the tree through a symlink"
+[ -e "$tmp/outside2/x" ] && [ -L "$t/var/lib/docker/overlay2/zl/diff/usr/share/zoneinfo" ] && ok "a layer's usr/share/zoneinfo that is a symlink is not followed (S19)" || fail "world.py followed a zoneinfo symlink out of the tree"
 gone() { [ ! -e "$t/$1" ] && ok "$2" || fail "$2: still there"; }; kept() { [ -e "$t/$1" ] && ok "$2" || fail "$2: taken out"; }
 gone x.d/abc.tar.d/usr/share/zoneinfo "the zone catalog in a layer: out"
 kept usr/share/zoneinfo/Ciudad_Falsa "a zone catalog outside a layer: kept"
@@ -107,6 +155,8 @@ kept y.d/def.tar.d/usr/share/ieee-data/oui.txt "an oui.txt that is not the pinne
 grep -q Ciudad_Falsa "$t/go.bin" && fail "Go's zone catalog was not cut out of the ELF" || ok "Go's zone catalog: cut out of the ELF"
 grep -q '^.ELF head  tail$' "$t/go.bin" && ok "and the rest of the ELF is kept" || fail "the rest of the ELF changed"
 ! grep -q Ciudad_Falsa "$t/x.d/abc.tar.d/servicio" "$t/var/lib/docker/overlay2/0123abcd/diff/servicio" && ok "and inside a packed layer and an engine layer" || fail "Go's catalog left in a layer's binary"
+grep -q Ciudad_Falsa "$t/notes.bin" && ok "a zip of «TZif» text entries (no TZif header): not Go's catalog, kept" || fail "a fake zone catalog was cut out"
+grep -q 'Ciudad_Falsa hidden' "$t/gap.bin" && ok "bytes between the last entry and the central directory: not cut with the catalog" || fail "a gap before the central directory was cut"
 grep -q Ciudad_Falsa "$t/notz.bin" && ok "a zip with an entry that is not TZif: kept" || fail "a zip that is not the zone catalog was cut"
 grep -q Ciudad_Falsa "$t/few.bin" && ok "a zip of only a few TZif entries: kept" || fail "a small zip was cut"
 [ ! -e "$t/p.tar" ] && grep -qx Ciudad_Falsa "$t/p.tar.headers.txt" && ok "an unpacked tar: read through its headers (the owner's name)" || fail "the tar's headers: $(cat "$t/p.tar.headers.txt" 2>&1)"
@@ -115,15 +165,29 @@ grep -q 'zoneinfo/America/Ciudad_Falsa$' "$t/x.d/lay.tar.headers.txt" && ok "a l
 ! grep -qx 'usr/share/zoneinfo/America/Ciudad_Falsa' "$t/x.d/lay.tar.headers.txt" && ! grep -qx 'America/Ciudad_Falsa' "$t/x.d/lay.tar.headers.txt" &&
   ok "a layer's headers: the catalog's own names and link targets are not" || fail "the catalog's names are in the headers: $(cat "$t/x.d/lay.tar.headers.txt")"
 kept r.tar "a tar that was not unpacked: kept, packed bytes and all"
+grep -aq Ciudad_Falsa "$t/n.tar.headers.txt" 2>/dev/null && ok "a plain tar's header: bytes after a field's NUL are read too" || fail "bytes after a header field's NUL were dropped"
 h=$t/var/lib/docker/image/overlay2/layerdb/sha256/aaaa1111/tar-split.headers.txt
 [ ! -e "$t/var/lib/docker/image/overlay2/layerdb/sha256/aaaa1111/tar-split.json.gz.d" ] && grep -qx 'etc/hostname' "$h" && grep -qx 'Ciudad_Falsa' "$h" &&
   ok "the engine's tar-split: read as its decoded headers (names, owners), the base64 JSON out" || fail "tar-split: $(cat "$h" 2>&1 | head -5)"
 ! grep -q zoneinfo "$h" && ok "and its world members (the zone catalog) left out, as in a layer" || fail "the zone catalog is in the decoded headers"
-for c in extra size dotdot pad trailer; do   # an entry the layer's diff does not match, a name out of it, a byte that is no header's: fails
+for c in extra size dotdot pad trailer nulname spare jsonkey unknown whiteout dirmismatch symmismatch hardmissing regsymlink; do   # an entry the diff does not match, a name out of it, bytes read nowhere: fail
   rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit "bbbb$c" "cache-$c" "$c"
   python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out2" 2>&1 && fail "a tar-split entry that is not in the layer ($c) passed" ||
-    { grep -q "tar-split of layer bbbb$c: .*\(riding-along\|hostname\|escape.*out of the layer\|not NUL\)" "$tmp/out2" && ok "tar-split, $c: fails, naming the layer" || fail "$c: $(cat "$tmp/out2")"; }
+    { grep -q "tar-split of layer bbbb$c: .*\(riding-along\|hostname\|escape.*out of the layer\|not NUL\|after its end\|spare\|key\|type\|wh.gone\|etc/hard\)" "$tmp/out2" && ok "tar-split, $c: fails, naming the layer" || fail "$c: $(cat "$tmp/out2")"; }
 done
+# audit 0.5 S9: a zone catalog member's owner, group, link target and pax records are still read (only its name is the world's)
+rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit cccc1111 cache-w worldowner; python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >/dev/null 2>&1
+grep -qx Ciudad_Falsa "$t/var/lib/docker/image/overlay2/layerdb/sha256/cccc1111/tar-split.headers.txt" 2>/dev/null &&
+  ok "a zone catalog member's owner is still in the decoded headers" || fail "a catalog member's owner was dropped with its name"
+for c in paxterm gnameterm; do   # a pax record and a group name reach the decoded headers
+  rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit "eeee$c" "cache-$c" "$c"; python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >/dev/null 2>&1
+  grep -aq Ciudad_Falsa "$t/var/lib/docker/image/overlay2/layerdb/sha256/eeee$c/tar-split.headers.txt" 2>/dev/null && ok "tar-split, $c: in the decoded headers" || fail "tar-split, $c: not in the decoded headers"
+done
+# a tar-split that check.sh did not unpack (no .d next to it) is a problem, not skipped
+rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; mkdir -p "$t/var/lib/docker/image/overlay2/layerdb/sha256/dddd1111"; echo x | gzip >"$t/var/lib/docker/image/overlay2/layerdb/sha256/dddd1111/tar-split.json.gz"
+python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out2" 2>&1 && fail "a tar-split nobody unpacked passed" ||
+  { grep -q 'dddd1111.*not unpacked' "$tmp/out2" && ok "a tar-split check.sh did not unpack: a problem, not skipped" || fail "no .d: $(cat "$tmp/out2")"; }
+rm -rf "$t/var/lib/docker/image/overlay2/layerdb"
 v=$(sed -n 's/^ *oui) *v=\([0-9]*\);.*/\1/p' "$R/release/tools/fetch.sh")
 grep -q "^OUI = (\"$v\"," "$R/release/sd-image/world.py" && ok "world.py pins the oui.txt of fetch.sh's version ($v)" || fail "world.py's OUI is not fetch.sh's version $v: change its sum with it"
 

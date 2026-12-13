@@ -27,32 +27,60 @@ For a home, 1 GB of free memory and 2 GB of disk are enough. All the containers 
 
 ## Install
 
-Download the `tonatiuh-<version>.tar.gz` package and its checksum, `tonatiuh-<version>.tar.gz.sha256`, from the [Releases](../../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
+### In one command: get.sh
+
+Download `get.sh` from the [Releases](../../../releases/latest) page, read it, and run it:
 
 ```bash
-sha256sum -c tonatiuh-0.4.0.tar.gz.sha256
+less get.sh
 ```
 
-The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.4.0.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](../release/signing/tonatiuh-release.pub) in this repository and on the Releases page (it should say `Good "tonatiuh-release" signature`):
+```bash
+sh get.sh
+```
+
+In order, and stopping at the first thing that does not match, it:
+
+1. downloads `SHA256SUMS` and `SHA256SUMS.sig` from one release (the latest, or the one `--version X.Y.Z` names) and checks that signature with the release public key written inside it (the same as `release/signing/tonatiuh-release.pub`), whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`;
+2. downloads that release's `tonatiuh-<version>.tar.gz` and its `.sig`, and checks the package's sum against `SHA256SUMS` and its signature;
+3. unpacks it in a temporary folder and runs its `install.sh --require-signature` with that same key or, if Tonatiuh is already installed (0.3 and 0.4 included), the package's own `tonatiuh update`: it never installs over an installation. The same version is left as it is, and an older one goes only with `--allow-downgrade`.
+
+It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or `wget`), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. `--root DIR` and the [options](#options) below go to the installer.
+
+The same without reading it first, as one line:
+
+```bash
+curl -fsSL https://github.com/<owner>/<repository>/releases/latest/download/get.sh | sh
+```
+
+### By hand
+
+For a machine with no internet, or to check each step yourself. Download the `tonatiuh-<version>.tar.gz` package and its checksum, `tonatiuh-<version>.tar.gz.sha256`, from the [Releases](../../../releases/latest) page. Check that the package arrived complete and unchanged (it should say `OK`):
+
+```bash
+sha256sum -c tonatiuh-0.5.0.tar.gz.sha256
+```
+
+The checksum proves the package is complete; the **signature** proves it is ours. Download also `tonatiuh-0.5.0.tar.gz.sig` and check it with the release public key, [`release/signing/tonatiuh-release.pub`](../release/signing/tonatiuh-release.pub) in this repository and on the Releases page (`ssh-keygen -lf tonatiuh-release.pub` must show `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; the check should say `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig <tonatiuh-0.5.0.tar.gz
 ```
 
-With the `.sig` next to the package, `install.sh` checks it by itself against the release key pinned inside it (the same as `release/signing/tonatiuh-release.pub`) and prints that key's fingerprint; a `.pub` lying next to the package is never trusted; `--key <path>` is only for a fork that signs its releases with its own key: install.sh then checks with that key and warns that it is not Tonatiuh's release key; it is never a way past a signature that does not check out. `--require-signature` `--require-signature` makes it stop if the signature cannot be checked.
+With the `.sig` next to the package, `install.sh` checks it by itself against the release key pinned inside it (the same as `release/signing/tonatiuh-release.pub`) and prints that key's fingerprint; a `.pub` lying next to the package is never trusted; `--key <path>` is only for a fork that signs its releases with its own key: install.sh then checks with that key and warns that it is not Tonatiuh's release key; it is never a way past a signature that does not check out. `--require-signature` makes it stop if the signature cannot be checked.
 
 Unpack it and run the installer as root:
 
 ```bash
-tar xzf tonatiuh-0.4.0.tar.gz
+tar xzf tonatiuh-0.5.0.tar.gz
 ```
 
 ```bash
-sudo ./0.4.0/install.sh
+sudo ./0.5.0/install.sh
 ```
 
 It first detects your distribution, the architecture, the container engine, the init system (systemd, OpenRC or other), the firewall and whether avahi is there. Then it shows the plan, step by step, and asks "Continue?". If you answer no, it touches nothing.
@@ -60,7 +88,7 @@ It first detects your distribution, the architecture, the container engine, the 
 To see only the plan, without touching anything:
 
 ```bash
-sudo ./0.4.0/install.sh --plan
+sudo ./0.5.0/install.sh --plan
 ```
 
 When it finishes it gives you two things:
@@ -75,7 +103,7 @@ When it finishes it gives you two things:
 | `--plan` | Only shows the plan. |
 | `--require-signature` | Stops if the release signature cannot be checked (`tonatiuh-<version>.tar.gz.sig` next to the package, checked with the pinned key or `--key`). |
 | `--key <path>` | Only for a fork with its own key: checks with that public key and warns it is not Tonatiuh's. Never to get past a signature error. |
-| `--yes` | Answers yes to everything, except the firewall, which is never forced. |
+| `--yes` | Answers yes to everything, except the firewall, which is never forced, and installing an engine, which needs `--install-engine`. |
 | `--install-engine` | If there is no container engine, installs one without asking. |
 | `--firewall yes\|no` | Opens (or not) Tonatiuh's ports in the firewall it detects. |
 | `--avahi yes\|no` | Announces (or not) `tonatiuh.local` with avahi, if it is there. |
@@ -89,7 +117,7 @@ When it finishes it gives you two things:
 Before touching anything, the installer checks every port Tonatiuh uses: 443 and 80, 1883 and 8883 (MQTT), 5514/udp (syslog) and 8555 (video). If one is taken (another Mosquitto on 1883 is common), it says so, suggests a free one and does not install. For example:
 
 ```bash
-sudo ./0.4.0/install.sh --https-port 8443 --http-port 8080
+sudo ./0.5.0/install.sh --https-port 8443 --http-port 8080
 ```
 
 The address becomes `https://<IP>:8443`.
@@ -106,17 +134,19 @@ If your machine has avahi, the installer registers the name `tonatiuh.local` the
 
 ## Raspberry Pi: writing the image
 
-On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image, based on Raspberry Pi OS Lite 64-bit (Trixie), that already carries Tonatiuh. It installs itself on the first start. **It needs the internet that one time** (through the Wi-Fi or cable you set up in Raspberry Pi Imager): it downloads the container engine from Raspberry Pi OS's repositories. After that it is not needed.
+On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image, based on Raspberry Pi OS Lite 64-bit (Trixie), that already carries Tonatiuh and the container engine, with Tonatiuh's images loaded in it. It installs itself on the first start, **with no internet**. The Pi only needs an address on your network (through the Wi-Fi or cable you set up in Raspberry Pi Imager), from your router or any DHCP server. With no router (a network with DHCP but no gateway), it uses the Pi's own address on that network, and the note on the card gives it and says so. A network with no DHCP at all is not enough: the installation stops and the note says why.
 
-> **Beta:** the image is tested in parts (its contents, checked automatically; its first start on a real Raspberry Pi was tried with 0.3, not again for 0.4), but not yet written to a card end to end. If something fails, the [normal method](#install) works just as well on the Pi.
+> **Tested:** each release's image boots in an arm64 VM with no way out to the internet, once on a network with a router and once on one with no router, and finishes its first start the first time: the note carries the one-time code, the home page answers and nothing was downloaded. That VM runs the image's own system with a Debian arm64 kernel: the Pi's own boot chain (its firmware, its kernel, the card growing) is not part of that test. If something fails, the [normal method](#install) works just as well on the Pi.
 
-1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
+**The clock:** with no internet the Pi has no time server, so its clock may be behind (it starts from the image's build time or its last shutdown). Tonatiuh's certificates are made to last long enough for that (the web certificate 397 days, its intermediate 400 days), so a browser with the right time still accepts them. When the clock was not set, the note on the card says so: if the browser ever says the certificate has expired, connect the Pi to the internet once and the time is set.
+
+1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
 
    ```bash
-   sha256sum -c tonatiuh-0.4.0-raspberrypi-arm64.img.xz.sha256
+   sha256sum -c tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256
    ```
 
-   On Windows: `certutil -hashfile tonatiuh-0.4.0-raspberrypi-arm64.img.xz SHA256`, and compare the result with the one in the `.sha256` file.
+   On Windows: `certutil -hashfile tonatiuh-0.5.0-raspberrypi-arm64.img.xz SHA256`, and compare the result with the one in the `.sha256` file.
 
 2. **Write it with Raspberry Pi Imager** (from raspberrypi.com/software):
    - *Device*: your Raspberry Pi 4 or 5.
@@ -124,10 +154,10 @@ On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image,
    - *Storage*: your card. Everything on it is erased.
    - When it asks whether you want to **customise the OS settings**, say yes and set:
      - a **username and password** (the image has none);
-     - your **Wi-Fi** (name, password and country), if the Pi is not on a cable: the first start needs the internet;
+     - your **Wi-Fi** (name, password and country), if the Pi is not on a cable: the first start needs a network, not the internet;
      - **SSH** on, if you want to log in from a terminal (optional).
 
-3. **Put the card in the Pi and power it on.** The first start takes a few minutes: it grows the card, installs the engine (from the internet), loads Tonatiuh and starts it.
+3. **Put the card in the Pi and power it on.** The first start takes a few minutes: it grows the card, installs Tonatiuh with the engine and images already on the card, and starts it.
 
 4. **Open `https://tonatiuh.local`** from any computer or phone on your network. If it does not open, use the Pi's IP (your router shows it).
 
@@ -135,7 +165,7 @@ On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image,
    - over SSH: `cat /boot/firmware/tonatiuh-first-run.txt`; once the installation is done, also `sudo tonatiuh status` (before that the command does not exist yet: the progress is in `systemctl status tonatiuh-first-run`);
    - without a terminal: shut the Pi down (unplug it once the green LED stops blinking), put the card in your computer and open that file.
 
-   With the code, the wizard goes on as in the next section. When you finish it, the note says "already used" and no longer carries the code. If the installation failed, that same file says why; the Pi tries again by itself every 30 seconds. If it says **"connect the Pi to the internet"**, check the cable or the Wi-Fi: as soon as it has a network, it carries on by itself.
+   With the code, the wizard goes on as in the next section. When you finish it, the note says "already used" and no longer carries the code. If the installation failed, that same file says why; the Pi tries again by itself every 30 seconds.
 
 ## First start
 
@@ -199,25 +229,25 @@ The devices' secrets are kept encrypted, with their key in another file of the s
 
 ## Updating from 0.3
 
-0.4 renames the folders and files under `/opt/tonatiuh`, the configuration and the databases into English, so the update from
-0.3.x does more than usual, and it is careful about it. Run the new package's own CLI:
+Since 0.4 the folders and files under `/opt/tonatiuh`, the configuration and the databases have English names, so the update from
+0.3.x does more than usual, and it is careful about it. `get.sh` does it by itself; by hand, run the new package's own CLI:
 
 ```bash
-sudo sh ./0.4.0/tonatiuh update ./0.4.0
+sudo sh ./0.5.0/tonatiuh update ./0.5.0
 ```
 
-(The 0.3 command, `sudo tonatiuh actualizar ./0.4.0`, does the same: it hands over to the new one.) In order, it:
+(The 0.3 command, `sudo tonatiuh actualizar ./0.5.0`, does the same: it hands over to the new one.) In order, it:
 
 1. checks there is room on the disk for a full copy of `/opt/tonatiuh` (it touches nothing if there is not);
-2. loads the 0.4 images, stops 0.3 and copies `/opt/tonatiuh` whole, next to it, as `/opt/tonatiuh.<0.3 version>-backup-<date>`;
-3. migrates the data, the settings, the secrets and both databases (the core's own migration, from the 0.4 image, without
+2. loads the new version's images, stops 0.3 and copies `/opt/tonatiuh` whole, next to it, as `/opt/tonatiuh.<0.3 version>-backup-<date>`;
+3. migrates the data, the settings, the secrets and both databases (the core's own migration, from the new image, without
    network), and renames its own files (`install.json`, `tonatiuh.env`…);
-4. starts 0.4 and waits until every service is healthy.
+4. starts the new version and waits until every service is healthy.
 
 If anything fails in steps 3 or 4, it goes back to 0.3 **with its data**: it moves the half-migrated tree aside (and tells
 you where), puts the copy back and starts 0.3 again. Your data is never left halfway.
 
-When it is done it tells you where the copy is. Keep it until 0.4 has convinced you, then delete it with the command it gives.
+When it is done it tells you where the copy is. Keep it until the new version has convinced you, then delete it with the command it gives.
 A backup made with `tonatiuh respaldar` on 0.3 is a 0.3 tree: restore it onto 0.3 (below), then update.
 
 ## Restoring a backup

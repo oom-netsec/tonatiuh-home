@@ -10,8 +10,8 @@ g="$(cd "$(dirname "$0")/.." && pwd)/release/guardian/guardian.sh"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/m"   # the file name «message» is what findings print
 awk -v cut='^# -+ >8 -+$' 'NR > 1 { if (prev ~ cut && /^#/) exit; print prev } { prev = $0 } END { if (NR && prev !~ cut) print prev }' "$1" >"$tmp/m/message"
-# a change to the allowlist or to its baseline says why (audit 0.4, R4), as the guardian requires in --range
-git diff --cached --quiet -- release/guardian/allowlist.txt release/guardian/allowlist-baseline || grep -qE '^Allowlist-change: *[^ ]' "$1" ||
+# a change to the allowlist (under either name the guardian reads: audit 0.5, G6) or to its baseline says why (audit 0.4, R4), as the guardian requires in --range
+git diff --cached --quiet -- release/guardian/allowlist.txt release/guardian/permitidos.txt release/guardian/allowlist-baseline || grep -qE '^Allowlist-change: *[^ ]' "$1" ||
   { echo "commit-msg: this commit changes release/guardian/allowlist.txt or allowlist-baseline: say why in a line «Allowlist-change: <reason>»; no commit made" >&2; exit 1; }
 "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/m" ||
   { echo "commit-msg: the guardian found the above in the message; no commit made" >&2; exit 1; }

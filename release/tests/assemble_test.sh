@@ -52,6 +52,9 @@ rm -rf "$tmp/pub3"; env -u TONATIUH_TEST -u TONATIUH_RELEASE_PUB "$R/release/ass
 "$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "https://example.com/someone/tonatiuh/releases" >"$out/get.sh"
 rm -rf "$tmp/pub3"; env -u TONATIUH_TEST -u TONATIUH_RELEASE_PUB "$R/release/assemble.sh" "$out" "$tmp/pub3" >"$tmp/s" 2>&1 &&
   fail "a get.sh with another key was assembled" || { grep -q 'key' "$tmp/s" && ok "a get.sh whose pinned key is not the release key: refused" || fail "other key: $(tail -1 "$tmp/s")"; }
+# audit 0.5 S13: a Releases URL of an owner alone (no repository) is not a repository's
+"$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "https://example.com/someone/releases" >"$out/get.sh"
+asm && fail "a get.sh for an owner's URL with no repository was assembled" || { grep -q 'get.sh' "$tmp/s" && ok "a get.sh whose Releases URL has no repository: refused" || fail "one segment: $(tail -1 "$tmp/s")"; }
 cp "$tmp/get.keep" "$out/get.sh"
 mkdir -p "$tmp/pub2"; touch "$tmp/pub2/old"; TONATIUH_TEST=1 TONATIUH_RELEASE_PUB="$tmp/key.pub" "$R/release/assemble.sh" "$out" "$tmp/pub2" >"$tmp/s" 2>&1 &&
   fail "assembled into a folder that already held something" || { [ -e "$tmp/pub2/old" ] && [ "$(ls "$tmp/pub2")" = old ] && ok "a publish folder that is not empty: refused, untouched" || fail "non-empty folder: $(ls "$tmp/pub2")"; }

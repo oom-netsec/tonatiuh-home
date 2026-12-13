@@ -24,6 +24,7 @@ release/tests/clean_test.sh >/dev/null; echo "  ✓ clean: nothing from the lapt
 release/tests/repo_url_test.sh >/dev/null; echo "  ✓ the repository URL: linked when given, refused when malformed, never in the tree"
 release/tests/get_test.sh >/dev/null; echo "  ✓ get.sh: installs only what the pinned key signed and SHA256SUMS lists, updates what is installed"
 release/tests/assemble_test.sh >/dev/null; echo "  ✓ the Release's assets: sealed package, image and get.sh, one SHA256SUMS over them, get.sh installs from exactly that set"
+release/tests/docs_version_test.sh >/dev/null; echo "  ✓ the guides: get.sh first, only this version's package, and the release key's fingerprint"
 release/tests/rewrite_history_test.sh >/dev/null; echo "  ✓ the history rewrite: +0000 dates at the same instant, cited hashes follow, trees and the source untouched"
 release/tests/docs_claims_test.sh >/dev/null; echo "  ✓ what the guides claim about cameras, routers and Netgear matches the app (en, es)"
 release/tests/gitleaks_exemptions_test.sh >/dev/null; echo "  ✓ gitleaks: no exemption outlives what it was for"
@@ -52,6 +53,10 @@ if not (len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"])): sys.exit
 if n["versions"][0]["version"]!=v: sys.exit("release/version is "+v+" but the newest release notes are "+n["versions"][0]["version"])
 bad=[f for f in ("README.md","README.es.md","docs/installation.md","docs/es/instalacion.md") if "tonatiuh-"+v+".tar.gz" not in open(f).read()]
 if bad: sys.exit("they download another package than tonatiuh-"+v+".tar.gz: "+", ".join(bad))'; echo "  ✓ the version's release notes, and the package the guides name"
+# audit 0.5 G3: this version is newer than the 0.4 package the update cells start from (a tip still calling itself 0.4.0 seals nothing)
+v=$(cat release/version); f=$(cut -c67- release/matrix/from-0.4.0.sha256); f=${f#tonatiuh-}; f=${f%.tar.gz}
+[ "$v" != "$f" ] && [ "$(printf '%s\n%s\n' "$f" "$v" | sort -V | tail -1)" = "$v" ] || { echo "release/version ($v) is not newer than $f, the version the update cells start from" >&2; exit 1; }
+echo "  ✓ release/version ($v) is newer than $f, the update cells' starting version"
 ROOT_RELEASE=$PWD/release; T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # the third-party code we build: intact modules and no known vulnerabilities
 for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/AlexxIT/go2rtc age:filippo.io/age/cmd/age; do
   cd "release/tools/${x%%:*}"

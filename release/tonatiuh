@@ -124,12 +124,16 @@ port_busy() {
 # free_port_from <n> <tcp|udp>: the first free port from n onwards (to offer another one)
 free_port_from() { n=$1; [ "$n" -le 65535 ] || n=20000; while port_busy "$n" "$2"; do n=$((n + 1)); [ "$n" -le 65535 ] || n=1024; done; echo "$n"; }
 
-# the LAN IP: the one of the default route; without one (a bare switch, a LAN with no gateway: design 0.5 §1), the first global IPv4
-# address of an interface that is up and is not loopback nor a container's or a VM's bridge
+# the LAN IP: the one of the default route; without one (a bare switch, a LAN with no gateway: design 0.5 §1), the global IPv4 address
+# of an interface with carrier that is not loopback, a container's or a VM's bridge, nor a tunnel or VPN; a private one first (audit 0.5 T10)
 detect_network() {
   IP_LAN=${IP_LAN:-$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)}
   if [ -z "$IP_LAN" ]; then
-    lan_if=$(ip -4 -o addr show up scope global 2>/dev/null | awk '$2 !~ /^(lo|docker|br-|veth|podman|cni|virbr|vnet|flannel|cali|tonatiuh)/ { split($4, a, "/"); print $2, a[1]; exit }')
+    carrier=" $(ip -o link show up 2>/dev/null | awk -F': ' 'index($0, "LOWER_UP") { sub(/@.*/, "", $2); printf "%s ", $2 }')"
+    lan_if=$(ip -4 -o addr show up scope global 2>/dev/null | awk -v carrier="$carrier" '
+      $2 == "lo" || $2 ~ /^(docker|br-|veth|podman|cni|virbr|vnet|flannel|cali|tonatiuh|tailscale|wg|tun|tap|zt|ppp|lxcbr|incusbr|lxdbr|vboxnet|vmnet|cilium|nerdctl)/ || !index(carrier, " " $2 " ") { next }
+      { split($4, a, "/") } a[1] ~ /^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\./ { print $2, a[1]; found = 1; exit }
+      first == "" { first = $2 " " a[1] } END { if (!found && first != "") print first }')
     IP_LAN=${lan_if#* }; [ -n "$lan_if" ] || IP_LAN=
     [ -z "$IP_LAN" ] || say "$(t "Sin ruta por defecto: se usa la dirección de ${lan_if%% *}, $IP_LAN." "No default route: using ${lan_if%% *}'s address, $IP_LAN.")"
   fi
@@ -670,7 +674,8 @@ cmd_install() {
   if [ -z "$ENGINE" ] && [ -z "$PKG_MGR" ]; then
     bad="$bad\n  - $(t "no hay motor y no sé cuál es el gestor de paquetes de $DISTRO: instala a mano Docker ≥ 24 o Podman ≥ 4.9 con compose v2 y vuelve a correr la misma orden" "there is no container engine and the package manager of $DISTRO is unknown: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 by hand and run the same command again")"
   elif [ -z "$ENGINE" ] && [ "$INSTALL_ENGINE" = 0 ] && [ "$PLAN_ONLY" = 0 ]; then
-    [ "$YES" = 1 ] || ask "$(t "No hay motor (Docker ≥ 24 o Podman ≥ 4.9 con compose v2). ¿Lo instalo con $PKG_MGR?" "There is no container engine (Docker ≥ 24 or Podman ≥ 4.9 with compose v2). Install one with $PKG_MGR?")" && INSTALL_ENGINE=1
+    # --yes answers the questions; it never stands for --install-engine (audit 0.5 S15: an engine in the SD image that does not answer)
+    [ "$YES" != 1 ] && ask "$(t "No hay motor (Docker ≥ 24 o Podman ≥ 4.9 con compose v2). ¿Lo instalo con $PKG_MGR?" "There is no container engine (Docker ≥ 24 or Podman ≥ 4.9 with compose v2). Install one with $PKG_MGR?")" && INSTALL_ENGINE=1
     [ "$INSTALL_ENGINE" = 1 ] || bad="$bad\n  - $(t "sin motor: instala Docker ≥ 24 o Podman ≥ 4.9 con compose v2 (o usa --install-engine)" "no container engine: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 (or use --install-engine)")"
   fi
   if [ -n "$bad" ]; then printf '%s%b\n%s\n' "$(t 'No se puede instalar:' 'Cannot install:')" "$bad" "$(t 'No se tocó nada.' 'Nothing was touched.')" >&2; exit 1; fi
@@ -1189,6 +1194,9 @@ rollback_03() {
 # and start again from it (M8)
 resume_03() {
   b=$(sed -n 's/^backup=//p' "$ROOT.update-state"); o=$(sed -n 's/^old=//p' "$ROOT.update-state"); n=$(sed -n 's/^new=//p' "$ROOT.update-state")
+  # update-finish is written before update-state goes: with both, the switch was decided and the root is the new version's; a cut
+  # between the two never brings the copy back over it (audit 0.5 T9); update-finish finishes the tail
+  if [ -f "$ROOT.update-finish" ]; then rm -f "$ROOT/.update-03" "$ROOT.update-state"; return 0; fi
   # only over the very root that update was migrating; any other (fully 0.4, a fresh install) keeps running as it is (VM1)
   if [ "$(cat "$ROOT/.update-03" 2>/dev/null)" != "$b" ]; then
     rm -f "$ROOT.update-state"
@@ -1226,7 +1234,8 @@ verify_package() {
     die "$(t "la carpeta $1 no coincide con su SHA256SUMS (un archivo cambió o falta): no se actualiza. Vuelve a bajar el paquete." "the folder $1 does not match its SHA256SUMS (a file changed or is missing): not updating. Download the package again.")"
   vv=$(sed -n 's/^version=//p' "$1/version.txt"); vk=$(dirname "$1")/tonatiuh-$vv.tar.gz
   if [ -f "$vk.sig" ] && [ -f "$vk" ] && { [ -z "$UKEY" ] || [ -f "$UKEY" ]; } && command -v ssh-keygen >/dev/null 2>&1; then
-    vpub=$PINNED_KEY; [ -z "$UKEY" ] || vpub=$(cut -d' ' -f1,2 "$UKEY")
+    # the key's type and base64 from its first line that is not a comment, whatever the spacing or line ends (audit 0.5 T7)
+    vpub=$PINNED_KEY; [ -z "$UKEY" ] || vpub=$(tr -d '\r' <"$UKEY" | awk '$1 != "" && $1 !~ /^#/ { print $1, $2; exit }')
     vs=$(mktemp); printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$vpub" >"$vs"
     vok=0; ssh-keygen -q -Y verify -f "$vs" -I tonatiuh-release -n tonatiuh-release -s "$vk.sig" <"$vk" >/dev/null 2>&1 && vok=1; rm -f "$vs"
     [ "$vok" = 1 ] || die "$(t "la firma de $vk NO es válida: no se actualiza." "the signature of $vk is NOT valid: not updating.")"
@@ -1291,26 +1300,32 @@ cmd_update() {
   for f in $saved; do [ ! -f "$f" ] || cp -p "$f" "$f.previous"; done
   # the databases too (M19): a newer core may migrate them on its first start; they are saved with the old version stopped
   dbsave=$ROOT/data/.before-$new_version
-  if [ -z "$FROM_03" ]; then
-    compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
-    rm -rf "$dbsave"
-    # a save that fails (a full disk) must not leave the old version stopped (VM2)
-    if ! (mkdir -p "$dbsave" && for f in "$ROOT"/data/*.db "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || cp -p "$f" "$dbsave/" || exit 1; done); then
-      rm -rf "$dbsave"; for f in $saved; do rm -f "$f.previous"; done
-      compose up -d --wait >/dev/null 2>&1 || true
-      die "$(t "no se pudieron guardar las bases de datos en $dbsave (¿disco lleno?): no se cambió nada y $old_version arrancó de nuevo" "could not save the databases in $dbsave (is the disk full?): nothing was changed and $old_version was started again")"
-    fi
-  fi
-  rollback() {
-    [ -z "$FROM_03" ] || rollback_03 "$new_version did not start healthy"
+  rollback() { # [interrupted]
+    trap - INT TERM HUP
+    [ -z "$FROM_03" ] || rollback_03 "${1:-$new_version did not start healthy}"
     compose down >/dev/null 2>&1 || true
     for f in "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || [ -f "$dbsave/${f##*/}" ] || rm -f "$f"; done
     for f in "$dbsave"/*; do [ ! -f "$f" ] || cp -p "$f" "$ROOT/data/"; done; rm -rf "$dbsave"
     for f in $saved; do [ ! -f "$f.previous" ] || mv "$f.previous" "$f"; done
     [ "$INIT" != systemd ] || systemctl daemon-reload
     compose up -d --wait || true
+    [ -z "${1:-}" ] || die "$(t "la actualización a $new_version se interrumpió: se volvió a $old_version con sus datos." "the update to $new_version was interrupted: it went back to $old_version with its data.")"
     die "$(t "$new_version no arrancó; se volvió a $old_version (sus imágenes siguen cargadas). «tonatiuh logs» dice por qué." "$new_version did not start; it went back to $old_version (its images are still loaded). «tonatiuh logs» says why.")"
   }
+  if [ -z "$FROM_03" ]; then
+    # a kill (Ctrl-C, TERM, a closed terminal) from here on never leaves the old version stopped (audit 0.5 T9): before the databases
+    # are saved nothing has changed, so it only starts again; after, everything goes back as when the new version does not start
+    trap 'trap - INT TERM HUP; rm -rf "$dbsave"; for f in $saved; do rm -f "$f.previous"; done; compose up -d --wait >/dev/null 2>&1; die "$(t "la actualización se interrumpió: no se cambió nada y $old_version arrancó de nuevo" "the update was interrupted: nothing was changed and $old_version was started again")"' INT TERM HUP
+    compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
+    rm -rf "$dbsave"
+    # a save that fails (a full disk) must not leave the old version stopped (VM2)
+    if ! (mkdir -p "$dbsave" && for f in "$ROOT"/data/*.db "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || cp -p "$f" "$dbsave/" || exit 1; done); then
+      trap - INT TERM HUP; rm -rf "$dbsave"; for f in $saved; do rm -f "$f.previous"; done
+      compose up -d --wait >/dev/null 2>&1 || true
+      die "$(t "no se pudieron guardar las bases de datos en $dbsave (¿disco lleno?): no se cambió nada y $old_version arrancó de nuevo" "could not save the databases in $dbsave (is the disk full?): nothing was changed and $old_version was started again")"
+    fi
+    trap 'rollback interrupted' INT TERM HUP
+  fi
   HERE=$p; VERSION=$new_version; [ -n "$IMAGES_LOADED" ] || load_images
   for f in compose.yml compose.tftp.yml; do cp "$p/$f" "$ROOT/compose/$f.new" && mv "$ROOT/compose/$f.new" "$ROOT/compose/$f"; done
   cp "$p/tonatiuh" "$ROOT/tonatiuh.new" && mv "$ROOT/tonatiuh.new" "$ROOT/tonatiuh"
@@ -1336,8 +1351,9 @@ cmd_update() {
     printf 'backup=%s\nold=%s\n' "$BACKUP_COPY" "$old_version" >"$ROOT.update-finish"; rm -f "$ROOT/.update-03" "$ROOT.update-state"
   fi
   compose up -d --wait || rollback
+  trap - INT TERM HUP   # the new version is up: what was saved goes, and a kill now must not put the old databases back
   for f in $saved; do rm -f "$f.previous"; done
-  rm -rf "$dbsave"; trap - INT TERM HUP
+  rm -rf "$dbsave"
   # the firewall limit, at once (M14): the unit applies it on every start, but an update does not restart the unit
   limit_now
   [ -z "$FROM_03" ] || finish_03

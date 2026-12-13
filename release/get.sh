@@ -32,12 +32,15 @@ while [ "$i" -lt "$n" ]; do
     --allow-downgrade) down=1 ;;
     --root | --raiz) [ "$i" -lt "$n" ] || die "$a necesita una carpeta" "$a needs a folder"
       root=$1; set -- "$@" "$a" "$1"; shift; i=$((i + 1)) ;;   # also for install.sh, and the install-or-update decision is made on it
+    # install.sh keeps the last --key: one from here would check with another key than the one get.sh checked with (audit 0.5 T6)
+    --key | --llave | --require-signature | --exigir-firma) die "$a es de get.sh: siempre comprueba la firma con la llave de la versión; quítalo" \
+      "$a is get.sh's own: it always checks the signature with the release key; leave it out" ;;
     *) set -- "$@" "$a" ;;
   esac
 done
 case $want in '' | [0-9]*.[0-9]*.[0-9]*) ;; *) die "--version $want no es X.Y.Z" "--version $want is not X.Y.Z" ;; esac
 
-if command -v curl >/dev/null 2>&1; then fetch() { curl -fsSL --proto "=$PROTO" --proto-redir "=$PROTO" --retry 3 -o "$2" "$1"; }
+if command -v curl >/dev/null 2>&1; then fetch() { curl -q -fsSL --proto "=$PROTO" --proto-redir "=$PROTO" --retry 3 -o "$2" "$1"; }
 elif command -v wget >/dev/null 2>&1; then   # https only, like curl (audit 0.5 T3); BusyBox's wget cannot promise that
   if [ "$PROTO" = https ]; then
     wget --help 2>&1 | grep -q -- --https-only || die "este wget (el de BusyBox) no puede quedarse en https: instala curl (en Alpine: apk add curl) y vuelve a correrlo" \
@@ -63,7 +66,7 @@ fetch "$base/SHA256SUMS.sig" "$T/SHA256SUMS.sig" || die "no se pudo bajar $base/
 verify "$T/SHA256SUMS" || die "la firma de SHA256SUMS NO es válida con la llave de la versión: no se instala nada" \
   "the signature of SHA256SUMS is NOT valid with the release key: nothing is installed"
 v=$(sed -n 's/^[0-9a-f]\{64\}  tonatiuh-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz$/\1/p' "$T/SHA256SUMS")
-case $v in '' | *[!0-9.]*) die "SHA256SUMS no nombra un paquete tonatiuh-X.Y.Z.tar.gz" "SHA256SUMS names no tonatiuh-X.Y.Z.tar.gz package" ;; esac
+case $v in '' | *[!0-9.]*) die "SHA256SUMS no nombra exactamente un paquete tonatiuh-X.Y.Z.tar.gz" "SHA256SUMS does not name exactly one tonatiuh-X.Y.Z.tar.gz package" ;; esac
 [ -z "$want" ] || [ "$v" = "$want" ] || die "pediste $want y el SHA256SUMS de esa Release es de $v: no se instala" \
   "you asked for $want and that Release's SHA256SUMS is for $v: nothing is installed"
 # what is installed (audit 0.5 T11, T3): the same version is up to date; an older one goes only with --allow-downgrade

@@ -3,6 +3,7 @@
 # SHA256SUMS lists, and stops on anything else: a bad signature, a bad sum, a version that does not exist, another key. On a machine
 # that already has Tonatiuh it updates instead. The test copy differs from get.sh only in the key, the Releases URL and http
 # (release/tools/get-for.sh, the same one the matrix uses).
+# It also runs get.sh under dash (Debian's /bin/sh): without dash it is red, unless TONATIUH_NO_DASH=1 says so on purpose.
 set -u
 R=$(cd "$(dirname "$0")/../.." && pwd); tmp=$(mktemp -d); failures=0; srv=
 trap '[ -z "$srv" ] || kill "$srv" 2>/dev/null; rm -rf "$tmp"' EXIT
@@ -29,10 +30,11 @@ for _ in $(seq 50); do curl -fs "http://127.0.0.1:$port/r/download/v9.9.9/SHA256
 "$variant" "$get" "$tmp/key.pub" "http://127.0.0.1:$port/r" >"$tmp/get.sh" || fail "get-for.sh failed"
 
 # root is faked (id -u says 0) so nothing here needs sudo; the CLI of an installation already here is faked too
-mkdir -p "$tmp/bin"; printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"\n' >"$tmp/bin/id"
+mkdir -p "$tmp/bin" "$tmp/t"; printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"\n' >"$tmp/bin/id"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/curl-args"\nexec %s "$@"\n' "$tmp" "$(command -v curl)" >"$tmp/bin/curl"   # what get.sh asks curl
 chmod +x "$tmp/bin/"*   # no «tonatiuh» on the PATH: get.sh must not need one (audit 0.5 T1)
 run() { # <get.sh> [args…]: in a clean environment, with no installation (TONATIUH_ROOT empty) unless $root is set
-  rm -f "$tmp/ran"; env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" TONATIUH_ROOT="${root:-$tmp/none}" ${SH:-sh} "$@" >"$tmp/out" 2>&1
+  rm -f "$tmp/ran" "$tmp/curl-args"; env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" TMPDIR="$tmp/t" TONATIUH_ROOT="${root:-$tmp/none}" ${SH:-sh} "$@" >"$tmp/out" 2>&1
 }
 says() { grep -qi -- "$1" "$tmp/out"; }
 
@@ -43,6 +45,26 @@ run "$tmp/get.sh" --version 9.9.9 --yes && [ -s "$tmp/ran" ] && ok "--version 9.
 nothing() { [ ! -e "$tmp/ran" ]; }
 run "$tmp/get.sh" --version 1.2.3 --yes; e=$?
 [ $e != 0 ] && nothing && says 1.2.3 && ok "a version that does not exist: stops, naming it" || fail "a version that does not exist: exit $e: $(tail -3 "$tmp/out")"
+# curl: -q first (no ~/.curlrc), and redirects only to the Releases URL's own scheme, https for a built get.sh (audit 0.5 T13, T8)
+run "$tmp/get.sh" --yes; [ -s "$tmp/curl-args" ] && ! grep -qv '^-q .*--proto =http --proto-redir =http ' "$tmp/curl-args" &&
+  ok "curl: -q first, and --proto/--proto-redir the Releases URL's scheme" || fail "curl called with: $(cat "$tmp/curl-args" 2>/dev/null)"
+"$variant" "$get" "$tmp/key.pub" "https://127.0.0.1:9/r" >"$tmp/get-https.sh"
+run "$tmp/get-https.sh" --yes; grep -q '^-q .*--proto =https --proto-redir =https ' "$tmp/curl-args" && ok "and =https for an https Releases URL" || fail "https: curl called with: $(cat "$tmp/curl-args" 2>/dev/null)"
+# the key and the signature requirement are get.sh's own: never among the options for install.sh, refused before downloading (T6)
+for o in --key --llave --require-signature --exigir-firma; do
+  run "$tmp/get.sh" --yes "$o" "$tmp/other.pub"; e=$?
+  [ $e != 0 ] && nothing && [ ! -e "$tmp/curl-args" ] && says "$o" && ok "$o among the extra options: refused before downloading" || fail "$o: exit $e: $(tail -2 "$tmp/out"; cat "$tmp/curl-args" 2>/dev/null)"
+done
+# a --version that is not X.Y.Z: refused before downloading (T8)
+for w in 1.2 x; do
+  run "$tmp/get.sh" --version "$w" --yes; e=$?
+  [ $e != 0 ] && nothing && [ ! -e "$tmp/curl-args" ] && says 'not X.Y.Z' && ok "--version $w: refused before downloading" || fail "--version $w: exit $e: $(tail -2 "$tmp/out"; cat "$tmp/curl-args" 2>/dev/null)"
+done
+# the package comes from download/v<version>/, the folder of the version SHA256SUMS names, not from latest/ (T8)
+rm "$rel/latest/download"; mkdir "$rel/latest/download"; cp "$rel/download/v9.9.9/SHA256SUMS" "$rel/download/v9.9.9/SHA256SUMS.sig" "$rel/latest/download/"
+for x in '' .sig; do cp "$rel/download/v9.9.6/tonatiuh-9.9.6.tar.gz$x" "$rel/latest/download/tonatiuh-9.9.9.tar.gz$x"; done
+run "$tmp/get.sh" --yes && grep -q '^install\.sh ' "$tmp/ran" && ok "the package is downloaded from download/v9.9.9/, not from latest/download/" || fail "package from latest/: $(tail -2 "$tmp/out")"
+rm -rf "$rel/latest/download"; ln -s ../download/v9.9.9 "$rel/latest/download"
 
 broken() { # <case> <what to break in the Release, run in it> <word expected in the message>: v9.9.9 broken, then put back
   rm -rf "$tmp/keep"; cp -a "$rel/download/v9.9.9" "$tmp/keep"
@@ -57,6 +79,17 @@ broken "no SHA256SUMS.sig" 'rm -f SHA256SUMS.sig' SHA256SUMS.sig
 broken "a package that does not match SHA256SUMS" 'echo x >>tonatiuh-9.9.9.tar.gz' sum
 broken "the package signed by another key (its sum right)" 'rm -f tonatiuh-9.9.9.tar.gz.sig; ssh-keygen -q -Y sign -f "$tmp/other" -n tonatiuh-release tonatiuh-9.9.9.tar.gz' signature
 broken "the signed SHA256SUMS of another release (9.9.6) in this one" 'cp ../v9.9.6/SHA256SUMS ../v9.9.6/SHA256SUMS.sig .' 9.9.6
+# a signed SHA256SUMS naming two packages, or none: exactly one or nothing (T8); the latest Release, so no --version to compare with
+one() { # <case> <SHA256SUMS, a printf format given the package's sum>
+  rm -rf "$tmp/keep"; cp -a "$rel/download/v9.9.9" "$tmp/keep"
+  # shellcheck disable=SC2059
+  (cd "$rel/download/v9.9.9" && printf "$2" "$(sha256sum <tonatiuh-9.9.9.tar.gz | cut -d' ' -f1)" >SHA256SUMS); sign "$tmp/key" "$rel/download/v9.9.9/SHA256SUMS"
+  run "$tmp/get.sh" --yes; e=$?
+  rm -rf "$rel/download/v9.9.9"; mv "$tmp/keep" "$rel/download/v9.9.9"
+  [ $e != 0 ] && nothing && says 'exactly one' && ok "$1: stops" || fail "$1: exit $e, ran: $(cat "$tmp/ran" 2>/dev/null): $(tail -2 "$tmp/out")"
+}
+one "a signed SHA256SUMS naming two packages" "%s  tonatiuh-9.9.9.tar.gz\n$(printf %064d 0)  tonatiuh-9.9.8.tar.gz\n"
+one "a signed SHA256SUMS naming no package" "%s  other.tar.gz\n"
 # the key swapped: the shipped get.sh (the pinned release key) against this Release, signed with the test key
 "$variant" "$get" - "http://127.0.0.1:$port/r" >"$tmp/get-pinned.sh"
 grep -qF "$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")" "$tmp/get-pinned.sh" || fail "get-for.sh with «-» did not keep the pinned key"
@@ -113,10 +146,12 @@ run "$get" --yes; e=$?
 [ $e != 0 ] && nothing && says 'not built' && ok "get.sh as it is in the tree (no Releases URL): refuses" || fail "unbuilt get.sh: exit $e: $(tail -3 "$tmp/out")"
 head -1 "$get" | grep -qx '#!/bin/sh' && shellcheck -s sh "$get" && ok "POSIX sh (shellcheck -s sh)" || fail "get.sh is not clean POSIX sh"
 for s in dash "busybox sh"; do
-  command -v "${s%% *}" >/dev/null || { echo "  - $s not here"; continue; }
+  command -v "${s%% *}" >/dev/null || { if [ "$s" != dash ] || [ "${TONATIUH_NO_DASH:-}" = 1 ]; then echo "  - $s not here"
+    else fail "dash is not installed: get.sh was not run under a POSIX shell (TONATIUH_NO_DASH=1 to go without it on purpose)"; fi; continue; }
   SH=$s run "$tmp/get.sh" --yes; :   # (id says 1000 now: through the fake sudo)
   grep -q 'install.sh --require-signature --key' "$tmp/ran" 2>/dev/null && ok "runs under $s" || fail "under $s: $(tail -3 "$tmp/out")"
 done
+[ -z "$(ls -A "$tmp/t")" ] && ok "no temporary folder left behind, whether it installed or stopped" || fail "left in TMPDIR: $(ls -A "$tmp/t")"
 k=$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$get")
 [ -n "$k" ] && [ "$k" = "$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$R/release/install.sh")" ] && [ "$k" = "$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")" ] &&
   ok "the pinned key: the same in get.sh, install.sh and release/signing" || fail "get.sh's pinned key differs from install.sh's or release/signing's"

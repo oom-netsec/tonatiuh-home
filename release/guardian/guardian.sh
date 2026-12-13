@@ -91,8 +91,10 @@ for i, l in enumerate(open(sys.argv[1], encoding="utf-8", errors="replace"), 1):
 sys.exit(bad)' "$1" "$2" || exit 2
 }
 allowed() { awk -v t="$1" -v o="$(type_03 "$1")" '$1 == t || $1 == o { print $2 }' "$allowlist" "$tmp/self"; }
-# pattern_re <pattern>: the pattern as a regex; «*» does not cross folders, «**» does
-pattern_re() { printf '%s' "$1" | sed -e 's/[.[\^$+?(){}|]/\\&/g' -e 's/\*\*/\x01/g' -e 's/\*/[^\/]*/g' -e 's/\x01/.*/g'; }
+# pattern_re <pattern>: the pattern as a regex; «*» does not cross folders, «**» does; «<version>» is one folder named as publish.sh
+# names a release's (v0.5.0, v0.5.0-rc.1), so docs-site/v… is not any folder starting with «v» (audit 0.5, G5)
+pattern_re() { printf '%s' "$1" | sed -e 's/[.[\^$+?(){}|]/\\&/g' -e 's/\*\*/\x01/g' -e 's/\*/[^\/]*/g' -e 's/\x01/.*/g' \
+  -e 's/<version>/v[0-9]+\\.[0-9]+\\.[0-9]+(-rc\\.[0-9]+)?/g'; }
 matches() { # matches <path> <type>: does the path fall under any pattern of that type?
   local p re
   while read -r p; do re=$(pattern_re "$p"); [[ $1 =~ ^${re}$ ]] && return 0; done < <(allowed "$2")
@@ -230,8 +232,16 @@ check() {
       else # an allowed binary has to be what its name says, and plain text inside it is checked too
         m=$(od -An -tx1 -N8 "$f" | tr -d ' \n')
         case $f in *.png) [ "$m" = 89504e470d0a1a0a ] ;; *.ico) [ "${m:0:8}" = 00000100 ] ;; *.woff2) [ "${m:0:8}" = 774f4632 ] ;; *) false ;; esac || echo "$f:0:binary"
-        grep -aoP '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])' "$f" | awk -F. '($1 == 10 || ($1 == 172 && $2 >= 16 && $2 <= 31) || ($1 == 192 && $2 == 168) || ($1 == 169 && $2 == 254)) && $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255 { print; exit }' |
+        grep -aoP '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])' "$f" | awk -F. '($1 == 10 || ($1 == 172 && $2 >= 16 && $2 <= 31) || ($1 == 192 && $2 == 168) || ($1 == 100 && $2 >= 64 && $2 <= 127) || ($1 == 169 && $2 == 254)) && $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255 { print; exit }' |
           grep -q . && echo "$f:0:private-ip-in-binary"
+        # a PNG's text chunks (Author, Software, Creation Time) and bytes after IEND carry what no screenshot needs (audit 0.5, G5)
+        case $f in *.png) python3 -I -c '
+import struct, sys
+d, i, end = open(sys.argv[1], "rb").read(), 8, False
+while not end and i + 8 <= len(d):
+    n, t = struct.unpack(">I4s", d[i:i + 8]); i += 12 + n; end = t == b"IEND"
+    if t in (b"tEXt", b"zTXt", b"iTXt"): print(sys.argv[1] + ":0:png-text")
+if i < len(d): print(sys.argv[1] + ":0:png-trailing")' "$f" || echo "$f:0:helper-error" ;; esac
       fi
       grep -qaP 'Exif\x00\x00|eXIf|x:xmpmeta' "$f" && echo "$f:0:exif"
       grep -qaiE "$ia_re" "$f" && ! matches "$f" ai-file && echo "$f:0:ai"   # a binary is no place to hide one (audit 0.4, R37)

@@ -156,6 +156,20 @@ d=$(tree pnggz); mkdir -p "$d/brand"; printf 'lives in %s\n' "$term" | gzip >"$d
 d=$(tree pngip); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf 'server %s\n' "10"".1.2.3"; } >"$d/brand/logo.png"; red "an IP inside an allowed PNG" "brand/logo.png" "$g" --tree "$d"
 d=$(tree pngterm); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf '%s' "$term"; } >"$d/brand/logo.png"; red "the blocklist inside an allowed PNG" "brand/logo.png:0:blocklist" "$g" --blocklist "$tmp/blocklist.txt" --tree "$d"
 d=$(tree pngdeep); mkdir -p "$d/brand/otra"; base64 -d <<<"$png" >"$d/brand/otra/logo.png"; red "«*» in an allowed pattern does not cross folders" "brand/otra/logo.png:0:binary" "$g" --tree "$d"
+# audit 0.5, G5: an allowed PNG carries no text chunks (Author, Software, Creation Time) and nothing after IEND; a CGNAT address in
+# it is found as the text rule finds it; docs-site/ allows only a version folder
+pngchunk() { python3 -I -c 'import base64, struct, sys, zlib; p = base64.b64decode(sys.argv[1]); t = sys.argv[2].encode(); d = sys.argv[3].encode().replace(b"|", b"\0")
+sys.stdout.buffer.write(p[:-12] + struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d)) + p[-12:])' "$png" "$@"; }
+d=$(tree pngtext); mkdir -p "$d/brand"; pngchunk tEXt 'Software|x' >"$d/brand/logo.png"; red "a tEXt chunk in an allowed PNG" "brand/logo.png:0:png-text" "$g" --tree "$d"
+d=$(tree pngztxt); mkdir -p "$d/brand"; pngchunk zTXt 'Author||x' >"$d/brand/logo.png"; red "a zTXt chunk in an allowed PNG" "brand/logo.png:0:png-text" "$g" --tree "$d"
+d=$(tree pngtail); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf x; } >"$d/brand/logo.png"; red "bytes after IEND in an allowed PNG" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
+d=$(tree pngcgnat); mkdir -p "$d/brand"; pngchunk prVt "at $(printf '%s' "100.6""4.1.2") now" >"$d/brand/logo.png"
+red "a CGNAT address inside an allowed PNG" "brand/logo.png:0:private-ip-in-binary" "$g" --tree "$d"
+d=$(tree docsite); mkdir -p "$d/release/guardian" "$d/docs-site/vendor/img" "$d/docs-site/v0.5.0/img"; cp "$here/allowlist.txt" "$d/release/guardian/"
+base64 -d <<<"$png" >"$d/docs-site/v0.5.0/img/x.png"
+green "a PNG in the docs site's version folder, under the repository's own allowlist" "$g" --tree "$d"
+base64 -d <<<"$png" >"$d/docs-site/vendor/img/x.png"
+red "a PNG in a docs-site folder that is not a version" "docs-site/vendor/img/x.png:0:binary" "$g" --tree "$d"
 printf '%s\n' "Ñandú""landia" "Pátz""cuaro" >"$tmp/blocklist2.txt"
 d=$(tree enye); printf 'lives in %s\n' "ñandú""landia" >"$d/a.txt"; red "the blocklist folds Ñ/ñ" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist2.txt" --tree "$d"
 d=$(tree accent); printf 'lives in %s\n' "patz""cuaro" >"$d/a.txt"; red "the blocklist ignores accents" "a.txt:1:blocklist" "$g" --blocklist "$tmp/blocklist2.txt" --tree "$d"

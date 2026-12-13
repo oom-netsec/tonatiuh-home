@@ -124,12 +124,16 @@ port_busy() {
 # free_port_from <n> <tcp|udp>: the first free port from n onwards (to offer another one)
 free_port_from() { n=$1; [ "$n" -le 65535 ] || n=20000; while port_busy "$n" "$2"; do n=$((n + 1)); [ "$n" -le 65535 ] || n=1024; done; echo "$n"; }
 
-# the LAN IP: the one of the default route; without one (a bare switch, a LAN with no gateway: design 0.5 §1), the first global IPv4
-# address of an interface that is up and is not loopback nor a container's or a VM's bridge
+# the LAN IP: the one of the default route; without one (a bare switch, a LAN with no gateway: design 0.5 §1), the global IPv4 address
+# of an interface with carrier that is not loopback, a container's or a VM's bridge, nor a tunnel or VPN; a private one first (audit 0.5 T10)
 detect_network() {
   IP_LAN=${IP_LAN:-$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)}
   if [ -z "$IP_LAN" ]; then
-    lan_if=$(ip -4 -o addr show up scope global 2>/dev/null | awk '$2 !~ /^(lo|docker|br-|veth|podman|cni|virbr|vnet|flannel|cali|tonatiuh)/ { split($4, a, "/"); print $2, a[1]; exit }')
+    carrier=" $(ip -o link show up 2>/dev/null | awk -F': ' 'index($0, "LOWER_UP") { sub(/@.*/, "", $2); printf "%s ", $2 }')"
+    lan_if=$(ip -4 -o addr show up scope global 2>/dev/null | awk -v carrier="$carrier" '
+      $2 == "lo" || $2 ~ /^(docker|br-|veth|podman|cni|virbr|vnet|flannel|cali|tonatiuh|tailscale|wg|tun|tap|zt|ppp|lxcbr|incusbr|lxdbr|vboxnet|vmnet|cilium|nerdctl)/ || !index(carrier, " " $2 " ") { next }
+      { split($4, a, "/") } a[1] ~ /^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\./ { print $2, a[1]; found = 1; exit }
+      first == "" { first = $2 " " a[1] } END { if (!found && first != "") print first }')
     IP_LAN=${lan_if#* }; [ -n "$lan_if" ] || IP_LAN=
     [ -z "$IP_LAN" ] || say "$(t "Sin ruta por defecto: se usa la dirección de ${lan_if%% *}, $IP_LAN." "No default route: using ${lan_if%% *}'s address, $IP_LAN.")"
   fi

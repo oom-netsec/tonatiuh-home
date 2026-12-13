@@ -39,6 +39,16 @@ test('with the site: the page of the screen, versioned, in the UI language, in a
   // The catalog guides go to the site too.
   await go(page, home, '/devices/connectors/add');
   await expect(page.getByRole('region', { name: "My device isn't listed" }).getByRole('link', { name: /generic guide/i })).toHaveAttribute('href', `${SITE}devices/other.html#anything-else`);
+  // W8: and the same guide in the repository, since a fork may have published no site.
+  const none = page.getByRole('region', { name: "My device isn't listed" });
+  await expect(none.getByRole('link', { name: /guide in the repository/i })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/other.md#anything-else');
+  await page.getByRole('searchbox', { name: /brand or model/i }).fill('9800');
+  await page.getByRole('button', { name: /Cisco · .*9800/ }).click();
+  await expect(page.getByRole('link', { name: /Guide: Cisco/ })).toHaveAttribute('href', `${SITE}devices/cisco.html#ewc`);
+  const guideRepo = page.getByRole('link', { name: /guide in the repository/i }).last();
+  await expect(guideRepo).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/cisco.md#ewc');
+  await expect(guideRepo).toHaveAttribute('target', '_blank');
+  await expect(guideRepo).toHaveAttribute('rel', 'noopener noreferrer');
   expect(complaints).toEqual([]);
 });
 
@@ -49,4 +59,7 @@ test('without a site (docsBase only): the doc in the repository', async ({ page,
   const m = await menu(page);
   await expect(m.getByRole('link', { name: /Ayuda/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/es/usuario.md#5-las-c%C3%A1maras');
   await expect(m.getByRole('link', { name: /repositorio/ })).toHaveCount(0); // Help already goes there: no second link
+  await go(page, home, '/devices/connectors/add'); // and the guides: only the repository, once
+  await expect(page.getByRole('region', { name: 'Mi equipo no está' }).getByRole('link', { name: /Guía general/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/es/devices/other.md#anything-else');
+  await expect(page.getByRole('link', { name: /en el repositorio/ })).toHaveCount(0);
 });

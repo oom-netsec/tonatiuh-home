@@ -40,3 +40,5 @@ export const helpUrl = (b: DocsBases, path: string, lang: string) => { const d =
 export const guideLink = (b: DocsBases, g: string, lang: string) => link(b, g.replace(/^docs\//, ''), g, lang);
 /** With a site, also the doc in the repository: the app cannot know whether a fork published its site (audit 0.5 W8). */
 export const repoHelpUrl = (b: DocsBases, path: string, lang: string) => (webUrl(b.siteBase) && webUrl(b.docsBase) ? helpUrl({ docsBase: b.docsBase }, path, lang) : null);
+/** Same for a catalog guide: with a site, also the guide in the repository (audit 0.5 W8). */
+export const repoGuideLink = (b: DocsBases, g: string, lang: string) => (webUrl(b.siteBase) && webUrl(b.docsBase) ? guideLink({ docsBase: b.docsBase }, g, lang) : null);

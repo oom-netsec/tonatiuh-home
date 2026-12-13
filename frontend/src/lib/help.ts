@@ -38,3 +38,5 @@ function link(b: DocsBases, doc: string, repoDoc: string, lang: string): string 
 export const helpUrl = (b: DocsBases, path: string, lang: string) => { const d = helpDoc(path, lang); return link(b, d, `docs/${d}`, lang); };
 /** A catalog guide (docs/devices/x.md#a; the Spanish one has the same name under docs/es/). */
 export const guideLink = (b: DocsBases, g: string, lang: string) => link(b, g.replace(/^docs\//, ''), g, lang);
+/** With a site, also the doc in the repository: the app cannot know whether a fork published its site (audit 0.5 W8). */
+export const repoHelpUrl = (b: DocsBases, path: string, lang: string) => (webUrl(b.siteBase) && webUrl(b.docsBase) ? helpUrl({ docsBase: b.docsBase }, path, lang) : null);

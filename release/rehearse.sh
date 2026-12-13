@@ -43,6 +43,8 @@ release/matrix/matrix.sh --full "release/output/tonatiuh-$(cat release/version).
 # the tested package and its sum, next to the seal: the clone is deleted on exit, and what gets published is this, not a rebuilt one
 v=$(cat release/version); mkdir -p "$ROOT/release/output"
 cp "release/output/tonatiuh-$v.tar.gz" "release/output/tonatiuh-$v.tar.gz.sha256" "$ROOT/release/output/"
+# and the get.sh build.sh made for the repository's Releases: a Release asset (release/assemble.sh; audit 0.5 T2)
+cp release/output/get.sh "$ROOT/release/output/get.sh"
 (cd "$ROOT/release/output" && sha256sum -c "tonatiuh-$v.tar.gz.sha256")
 # the seal's format is read by release/sd-image/check.sh («paquete <sum> <file>»): it stays as it is
 printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$ROOT/release/output/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz" >"$ROOT/release/output/rehearsed-$commit"   # which package was sealed

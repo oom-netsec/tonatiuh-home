@@ -15,6 +15,7 @@ cat >"$r/release/build.sh" <<C
 NO_REPRO=$tmp/no-repro
 echo "\${TONATIUH_REPO_URL:-}" >"$tmp/url-seen"
 mkdir -p release/output && { echo package; [ ! -f "\$NO_REPRO" ] || pwd; } >release/output/tonatiuh-9.9.9.tar.gz && (cd release/output && sha256sum tonatiuh-9.9.9.tar.gz >tonatiuh-9.9.9.tar.gz.sha256)
+echo "RELEASES='https://example.com/someone/tonatiuh/releases'" >release/output/get.sh
 [ ! -f "$tmp/bad-sum" ] || printf '%064d  tonatiuh-9.9.9.tar.gz\n' 0 >release/output/tonatiuh-9.9.9.tar.gz.sha256
 [ ! -f "$tmp/build-fails-once" ] || { rm -f "$tmp/build-fails-once"; exit 1; }
 C
@@ -50,6 +51,7 @@ c=$(git -C "$r" rev-parse HEAD)
 (cd "$r/release/output" && sha256sum -c tonatiuh-9.9.9.tar.gz.sha256 >/dev/null 2>&1) && echo "  ✓ and the package it tested, with its .sha256, next to the seal" || { echo "  ✗ the tested package is not next to the seal: $(ls "$r/release/output")"; failed=1; }
 grep -qx "paquete $(sha256sum "$r/release/output/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1) tonatiuh-9.9.9.tar.gz" "$r/release/output/rehearsed-$c" &&
   echo "  ✓ the seal says which package it sealed (its sum)" || { echo "  ✗ the seal does not carry the package's sum: $(cat "$r/release/output/rehearsed-$c")"; failed=1; }
+grep -qx "RELEASES='https://example.com/someone/tonatiuh/releases'" "$r/release/output/get.sh" 2>/dev/null && echo "  ✓ and the get.sh that build made, for the Release (audit 0.5 T2)" || { echo "  ✗ the built get.sh is not next to the seal: $(ls "$r/release/output")"; failed=1; }
 grep -q 'reproducible: two builds' "$tmp/s" && echo "  ✓ builds twice in two clones and compares" || { echo "  ✗ no second build"; failed=1; }
 # a failing step, a dirty tree or a package that does not match its sum: no seal (audit 0.4, R11)
 no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the output>

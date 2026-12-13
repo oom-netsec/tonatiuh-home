@@ -101,6 +101,15 @@ tree repo-handle; seal; run "$tmp/blocklist" && fail "the handle outside the URL
 # world.py's problems are shown, never a status line instead
 tree tarsplit-extra; seal; run "$tmp/blocklist" && fail "a tar-split entry the layer lacks passed" ||
   { grep -q "could not set the world's data apart: .*etc/riding-along.*is not in its diff" "$tmp/out" && ok "a tar-split entry the layer lacks: red, naming it" || fail "tarsplit-extra: $(grep ✗ "$tmp/out")"; }
+# audit 0.5 S3: what the guardian could not read is not clean: its helper-error and newline-name findings are red
+tree; printf 'x' >"$tmp/tree/root/etc/a
+b"; seal; run "$tmp/blocklist" && fail "a file name with a newline passed" ||
+  { grep -q 'newline-name' "$tmp/out" && ok "a file name with a newline (the guardian's newline-name): red" || fail "newline-name: $(grep ✗ "$tmp/out")"; }
+tree; printf '\0bin' >"$tmp/tree/root/etc/blob.bin"; seal
+# the guardian reads it from inside the tree (a relative path); clean.sh, earlier, by its full path: only the guardian's read fails
+printf '#!/bin/bash\ncase "$*" in *TONATIUH_REPO_URL*) [ "${*: -1}" = etc/blob.bin ] && exit 1;; esac\nexec %s "$@"\n' "$(command -v python3)" >"$F/python3"; chmod +x "$F/python3"
+run "$tmp/blocklist"; rc=$?; rm -f "$F/python3"
+[ $rc != 0 ] && grep -q 'helper-error' "$tmp/out" && ok "a binary the guardian could not read (its helper-error): red" || fail "helper-error ($rc): $(grep ✗ "$tmp/out")"
 # audit 0.5 S1: ext4 keeps the last place the root file system was mounted; a build path there (the builder's home) is red
 for lm in / "<not available>"; do tree; echo "$lm" >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && ok "the last-mounted field «$lm»: green" || fail "last-mounted $lm: $(grep ✗ "$tmp/out")"; done
 tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "a build path in the last-mounted field passed" ||

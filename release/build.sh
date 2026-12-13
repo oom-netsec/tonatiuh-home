@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do case "$1" in
 # never lives in the tree; the maintainer keeps it next to the blocklist and rehearse.sh requires it. Without it (dev and CI builds)
 # those fields are just absent. Checked before anything is built; never printed (its owner's handle is on the blocklist)
 repo_url=${TONATIUH_REPO_URL:-}
-[ -z "$repo_url" ] || [[ $repo_url =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)+/$ ]] ||
+[ -z "$repo_url" ] || [[ $repo_url =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+){2,}/$ ]] ||
   { echo "TONATIUH_REPO_URL is not an https URL of a repository ending in «/» (letters, digits and . _ ~ - only)" >&2; exit 2; }
 [ -z "$(git status --porcelain)" ] || { echo "uncommitted changes: a version is built from a commit" >&2; exit 1; }
 for s in core collector executor discovery; do [ -d "backend/cmd/$s" ] || { echo "backend/cmd/$s is missing: build on top of the integration branch" >&2; exit 1; }; done

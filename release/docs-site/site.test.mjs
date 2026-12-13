@@ -125,7 +125,7 @@ test('only http, https and mailto links; nothing loaded from another site; an im
 });
 
 test('a repository URL: https, a host and a path, nothing else', async () => {
-  for (const r of ['https://user:token@example.com/someone/tonatiuh/', 'https://example.com/some<one/tonatiuh/', 'https://example.com/', 'http://example.com/someone/tonatiuh/'])
+  for (const r of ['https://user:token@example.com/someone/tonatiuh/', 'https://example.com/some<one/tonatiuh/', 'https://example.com/', 'https://example.com/someone/', 'http://example.com/someone/tonatiuh/'])
     await assert.rejects(build({ src: small(), out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo: r, theme }), /not a repository URL/, r);
 });
 

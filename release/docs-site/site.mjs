@@ -57,7 +57,7 @@ function tracked(src) { // what git tracks in the checkout: the site never takes
 
 export async function build({ src, out, version, repo, theme }) {
   if (!/^\d+\.\d+\.\d+(-rc\.\d+)?$/.test(version)) throw new Error(`not a version: ${version}`);
-  if (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~-]+)+\/$/.test(repo)) throw new Error(`not a repository URL ending in /: ${repo}`);   // build.sh's rule: no user:token@, nothing to escape
+  if (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~-]+){2,}\/$/.test(repo)) throw new Error(`not a repository URL ending in /: ${repo}`);   // build.sh's rule: no user:token@, nothing to escape
   const git = tracked(src);
   const all = [...git].filter((f) => f.startsWith('docs/')).sort();
   const pages = ['README.md', 'README.es.md', ...all.filter((f) => f.endsWith('.md'))].filter((p) => git.has(p));

@@ -61,6 +61,11 @@ grep -q '^umount ' "$L" && grep -q '^losetup -d /dev/loop7' "$L" && ok "unmounts
 
 (cd "$tmp/out" && sha256sum -c tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256 >/dev/null 2>&1) && ok "leaves the .img.xz image with its .sha256" || fail "no image or no .sha256"
 
+# audit 0.5 S17: the VM reports no engine versions: no image
+printf '#!/bin/bash\necho "in-vm $*" >>"%s"\necho "something else"\n' "$L" >"$F/in-vm"; rm -f "$tmp/out"/*; : >"$L"
+run && fail "with no engine versions reported it should not go on" ||
+  { grep -q "engine's package versions were not reported" "$tmp/s" && [ ! -e "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" ] && ok "no engine versions from the VM: stops, no image" || fail "no versions: $(tail -1 "$tmp/s")"; }
+printf '#!/bin/bash\necho "in-vm $*" >>"%s"\necho "something else"\necho "engine: docker.io 26.1.5+dfsg1-9"\necho "engine: iptables 1.8.11-2"\n' "$L" >"$F/in-vm"
 # 5. the URL filter is the exact host, and curl only over https (also when following a redirect)
 echo "0000000000000000000000000000000000000000000000000000000000000000 raspios-trixie-arm64 https://downloads.raspberrypi.com.other.invalid/x.img.xz" >"$tmp/pins"
 : >"$L"; run && fail "with a look-alike host it should not go on" || { ! grep -q '^curl' "$L" && ok "a look-alike host (downloads.raspberrypi.com.other): no download" || fail "downloaded from a look-alike host"; }

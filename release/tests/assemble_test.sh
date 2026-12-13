@@ -44,6 +44,10 @@ for drop in '^imagen ' 'sin-red green' 'sin-router green'; do
 done; cp "$tmp/seal.keep" "$out/rehearsed-abc"
 cp "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256" "$tmp/sha.keep"; sed -i 's/^./0/; s/^0/1/' "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 asm && fail "an image that does not match its .sha256 was assembled" || { grep -q 'sha256' "$tmp/s" && ok "an image that does not match its .sha256: refused" || fail "bad sum: $(tail -1 "$tmp/s")"; }; cp "$tmp/sha.keep" "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
+# audit 0.5 S17: the engine's package versions go with the image; without them nothing is assembled
+mv "$out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt" "$tmp/engine.keep"
+asm && fail "assembled without the engine's versions" || { grep -q 'engine.txt is missing' "$tmp/s" && ok "no engine.txt next to the image: refused" || fail "no engine.txt: $(tail -1 "$tmp/s")"; }
+mv "$tmp/engine.keep" "$out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt"
 cp "$out/get.sh" "$tmp/get.keep"; cp "$R/release/get.sh" "$out/get.sh"
 asm && fail "an unbuilt get.sh was assembled" || { grep -q 'get.sh' "$tmp/s" && ok "get.sh as it is in the tree (no Releases URL): refused" || fail "unbuilt get.sh: $(tail -1 "$tmp/s")"; }; cp "$tmp/get.keep" "$out/get.sh"
 # outside test mode the test copy of get.sh (a local http URL, a key that is not the release key) is never assembled

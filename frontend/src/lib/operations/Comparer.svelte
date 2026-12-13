@@ -53,8 +53,13 @@
   /** Its block is painted, it jumps there, and recentres: painting the neighbours changes the height. */
   async function view(i: number, n = ++going) {
     const k = Math.floor(rs.findIndex((x) => x.type === 'row' && x.i === i) / BLOCK);
-    if (byBlock.length > 1 && k >= 0 && !near.has(k)) near = new Set([...near, k]);
+    // The block above too: painted later, when the observer reports (late on a slow phone), it would push the match down.
+    const add = byBlock.length > 1 && k >= 0 ? [k, k - 1].filter((x) => x >= 0 && !near.has(x)) : [];
+    if (add.length) near = new Set([...near, ...add]);
     await tick();
+    // A fresh report for the block above: if it is out of reach it is measured and let go (no leftover painted blocks).
+    const above = box?.querySelector<HTMLElement>(`[data-block="${k - 1}"]`);
+    if (above && looks && add.includes(k - 1)) { looks.unobserve(above); looks.observe(above); }
     for (let times = byBlock.length > 1 ? 3 : 1; times && n === going; times--) {
       box?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'center' });
       if (times > 1) await new Promise((ok) => setTimeout(ok, 60));

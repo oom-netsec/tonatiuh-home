@@ -18,6 +18,7 @@ sign() { rm -f "$2.sig"; ssh-keygen -q -Y sign -f "$1" -n tonatiuh-release "$2";
 pkg() { # <dir> <version>
   mkdir -p "$1/$2"; printf 'version=%s\n' "$2" >"$1/$2/version.txt"
   printf '#!/bin/sh\necho "install.sh $*" >>"%s/ran"\n[ "$2" != --key ] || cat "$3" >"%s/key-given"\n' "$tmp" "$tmp" >"$1/$2/install.sh"
+  printf '#!/bin/sh\necho "pkg-tonatiuh $* root=${TONATIUH_ROOT:-}" >>"%s/ran"\n' "$tmp" >"$1/$2/tonatiuh"   # the package's own CLI
   (cd "$1" && tar -czf "tonatiuh-$2.tar.gz" "$2" && rm -rf "$2" && sha256sum "tonatiuh-$2.tar.gz" >SHA256SUMS)
   sign "$tmp/key" "$1/tonatiuh-$2.tar.gz"; sign "$tmp/key" "$1/SHA256SUMS"
 }
@@ -29,7 +30,7 @@ for _ in $(seq 50); do curl -fs "http://127.0.0.1:$port/r/download/v9.9.9/SHA256
 
 # root is faked (id -u says 0) so nothing here needs sudo; the CLI of an installation already here is faked too
 mkdir -p "$tmp/bin"; printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"\n' >"$tmp/bin/id"
-printf '#!/bin/sh\necho "tonatiuh $*" >>"%s/ran"\n' "$tmp" >"$tmp/bin/tonatiuh"; chmod +x "$tmp/bin/"*
+chmod +x "$tmp/bin/"*   # no «tonatiuh» on the PATH: get.sh must not need one (audit 0.5 T1)
 run() { # <get.sh> [args…]: in a clean environment, with no installation (TONATIUH_ROOT empty) unless $root is set
   rm -f "$tmp/ran"; env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" TONATIUH_ROOT="${root:-$tmp/none}" ${SH:-sh} "$@" >"$tmp/out" 2>&1
 }
@@ -72,10 +73,15 @@ grep -q 'release/tools/get-for.sh release/get.sh - "${repo_url}releases" >releas
 # the test copy is generated from the shipped one and differs from it only in the two constants: the key and the Releases URL
 d=$(diff "$tmp/get-shipped.sh" "$tmp/get.sh" | grep '^[<>]' | sed 's/^[<>] //' | cut -d= -f1 | sort -u | tr '\n' ' ')
 [ "$d" = "PINNED_KEY RELEASES " ] && ok "the test copy differs from the shipped get.sh only in PINNED_KEY and RELEASES" || fail "the test copy also differs in: $d"
-# already installed: it updates, never installs again
+# already installed: it updates with the package's own CLI, never installs again, whatever the PATH (audit 0.5 T1)
 mkdir -p "$tmp/installed"; echo '{}' >"$tmp/installed/install.json"
-root=$tmp/installed run "$tmp/get.sh" --yes && grep -q '^tonatiuh update /.*/9\.9\.9 --yes$' "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
-  ok "with Tonatiuh installed: «tonatiuh update», not install.sh" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+root=$tmp/installed run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update /.*/9\.9\.9 --yes root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
+  ok "with Tonatiuh installed and no «tonatiuh» on the PATH: the package's CLI updates it, install.sh never runs" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+mkdir -p "$tmp/installed03"; echo '[]' >"$tmp/installed03/instalacion.json"
+root=$tmp/installed03 run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update .* root=$tmp/installed03$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
+  ok "a 0.3 installation (instalacion.json): updated too" || fail "0.3 installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+run "$tmp/get.sh" --yes --root "$tmp/installed" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
+  ok "--root <an installation>: decided on that root, and updated" || fail "--root installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 
 # not root: sudo only when asked for; without a terminal to ask on, only with --yes
 printf '#!/bin/sh\n[ "$1" = -u ] && echo 1000 || exec /usr/bin/id "$@"\n' >"$tmp/bin/id"

@@ -1,5 +1,6 @@
 # shellcheck shell=bash disable=SC2154  # from, v, proxy_env and the rest come from cell.sh, which sources this
-# The 0.4.0 → this version update cell (sourced by cell.sh for «update04:<cell>»; design 0.5 §4): the published 0.4.0 package is
+# The 0.4.0 → this version update cell (sourced by cell.sh for «update04:<cell>» and «getupdate04:<cell>», the latter updating through
+# get.sh with a PATH that has no tonatiuh on it; design 0.5 §4, audit 0.5 T1/T5): the published 0.4.0 package is
 # installed and given data (the account, a device and its agent, which publishes; a diagram layout, a camera with its password, a wall
 # panel with a metric and an «Other device» backup), then updated to this package with «tonatiuh update». First an update made to fail
 # on purpose (this package with its core's health check pointed at a path that does not answer) has to go back to 0.4.0 with its
@@ -84,7 +85,14 @@ wait_for 300 healthy || fail "after the failed update, $fv's home page or /api/v
 
 # the update
 t_update=$("${S[@]}" 'date -u +%Y-%m-%dT%H:%M:%SZ')   # the VM's clock, the one the core stamps with
-"${S[@]}" "cd /root && tonatiuh update /root/$v --yes" >"$T/actualizar.log" 2>&1 || fail "the update failed: $(tail -3 "$T/actualizar.log" | tr '\n' ' ')"
+if [ "$mode" = getupdate04 ]; then   # audit 0.5 T1/T5: through get.sh, with a PATH that has no tonatiuh on it: it must update, never install
+  fake_release
+  "${S[@]}" "cd /root && env -i PATH=/usr/bin:/bin HOME=/root no_proxy=10.66.0.30 NO_PROXY=10.66.0.30 sh get.sh --yes" >"$T/actualizar.log" 2>&1 ||
+    fail "the update through get.sh failed: $(tail -3 "$T/actualizar.log" | tr '\n' ' ')"
+  ! grep -qE '(Listo|Ready): https://' "$T/actualizar.log" || fail "get.sh ran a fresh install over 0.4.0 instead of updating it"
+else
+  "${S[@]}" "cd /root && tonatiuh update /root/$v --yes" >"$T/actualizar.log" 2>&1 || fail "the update failed: $(tail -3 "$T/actualizar.log" | tr '\n' ' ')"
+fi
 grep -qE "^(Actualizado a|Updated to) $v" "$T/actualizar.log" || fail "the update did not say «Updated to $v»: $(tail -3 "$T/actualizar.log" | tr '\n' ' ')"
 wait_for 300 healthy || fail "after the update, the home page or /api/v1/live do not answer"
 engine=$("${S[@]}" '. /opt/tonatiuh/tonatiuh.env; [ "$TONATIUH_ENGINE" = docker ] && docker version --format "docker {{.Server.Version}}" || podman version --format "podman {{.Client.Version}}"' 2>/dev/null)

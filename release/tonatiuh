@@ -632,6 +632,12 @@ cmd_install() {
     esac
     shift
   done
+  # over a finished installation (0.4's manifest with its «done» record, or a 0.3 root) install never runs again: update moves a
+  # version forward with its data (audit 0.5 T1). A cut install has no «done» record and carries on from its manifest
+  if grep -q '"type": "done", "value": "complete"' "$ROOT/install.json" 2>/dev/null || [ -f "$ROOT/instalacion.json" ]; then
+    iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1); iv=${iv:+ ($iv)}
+    die "$(t "Tonatiuh ya está instalado en $ROOT$iv: para pasar a otra versión con sus datos, «tonatiuh update <carpeta del paquete>»; para quitarlo, «tonatiuh uninstall»." "Tonatiuh is already installed in $ROOT$iv: to move to another version with its data, «tonatiuh update <package folder>»; to remove it, «tonatiuh uninstall».")"
+  fi
   # the ports: whole numbers between 1 and 65535 and no repeats, before looking at anything
   seen=
   for x in "--https-port $HTTPS_PORT" "--http-port $HTTP_PORT" "--syslog-port $SYSLOG_PORT" "--webrtc-port $WEBRTC_PORT" \

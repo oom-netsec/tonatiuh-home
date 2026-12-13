@@ -6,8 +6,8 @@
 #   1. downloads SHA256SUMS and SHA256SUMS.sig from ONE release (the latest, or --version X.Y.Z), and checks that signature with the
 #      release public key written below (PINNED_KEY, the same one as in install.sh and in the manual);
 #   2. downloads that release's tonatiuh-<version>.tar.gz and .sig, checks the package's SHA-256 against SHA256SUMS and its signature;
-#   3. unpacks it in a temporary folder and runs its install.sh --require-signature with that same key, or «tonatiuh update» if
-#      Tonatiuh is installed.
+#   3. unpacks it in a temporary folder and runs its install.sh --require-signature with that same key, or, if Tonatiuh is installed
+#      (its root holds a manifest, whatever the PATH), the package's own «tonatiuh update»: never a fresh install over it.
 # It needs root for step 3 only. As root it just runs; otherwise it says the sudo command and asks first (with --yes, it does not ask).
 # Nothing is sent anywhere: it only downloads from the Releases URL below, with curl or wget, and deletes what it downloaded on exit.
 # Usage: sh get.sh [--version X.Y.Z] [--yes] [more install.sh options]
@@ -21,7 +21,7 @@ die() { t "get.sh: $1" "get.sh: $2" >&2; exit 1; }
 case $RELEASES in @*) die "este get.sh no se armó para una versión (le falta la dirección de las Releases): baja el de una Release" \
   "this get.sh was not built for a release (it has no Releases URL): download the one from a Release" ;; esac
 
-want='' yes=''
+want='' yes='' root=''
 n=$#; i=0
 while [ "$i" -lt "$n" ]; do
   a=$1; shift; i=$((i + 1))
@@ -29,6 +29,8 @@ while [ "$i" -lt "$n" ]; do
     --version) [ "$i" -lt "$n" ] || die "--version necesita X.Y.Z" "--version needs X.Y.Z"
       want=$1; shift; i=$((i + 1)) ;;
     --yes) yes=--yes ;;
+    --root | --raiz) [ "$i" -lt "$n" ] || die "$a necesita una carpeta" "$a needs a folder"
+      root=$1; set -- "$@" "$a" "$1"; shift; i=$((i + 1)) ;;   # also for install.sh, and the install-or-update decision is made on it
     *) set -- "$@" "$a" ;;
   esac
 done
@@ -71,9 +73,11 @@ fpr=$(printf '%s\n' "$PINNED_KEY" | ssh-keygen -lf - | cut -d' ' -f2)
 t "Tonatiuh $v: firma y suma comprobadas (llave $fpr)." "Tonatiuh $v: signature and sum checked (key $fpr)."
 tar -xzf "$T/$p" -C "$T"
 
-# 3. install, or update what is here
-if [ -e "${TONATIUH_ROOT:-/opt/tonatiuh}/install.json" ] && command -v tonatiuh >/dev/null 2>&1; then
-  set -- tonatiuh update "$T/$v" ${yes:+"$yes"}
+# 3. install, or update what is here: decided on the root's own files, never on what the PATH holds (audit 0.5 T1), and updated with
+# the new package's CLI (0.4's and 0.5's manifest install.json, 0.3's instalacion.json)
+root=${root:-${TONATIUH_ROOT:-/opt/tonatiuh}}
+if [ -e "$root/install.json" ] || [ -e "$root/instalacion.json" ]; then
+  set -- env TONATIUH_ROOT="$root" sh "$T/$v/tonatiuh" update "$T/$v" ${yes:+"$yes"}
 else
   # install.sh checks the signature again, with the same key this script checked it with
   printf '%s tonatiuh-release\n' "$PINNED_KEY" >"$T/tonatiuh-release.pub"

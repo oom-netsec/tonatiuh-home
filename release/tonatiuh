@@ -674,7 +674,8 @@ cmd_install() {
   if [ -z "$ENGINE" ] && [ -z "$PKG_MGR" ]; then
     bad="$bad\n  - $(t "no hay motor y no sé cuál es el gestor de paquetes de $DISTRO: instala a mano Docker ≥ 24 o Podman ≥ 4.9 con compose v2 y vuelve a correr la misma orden" "there is no container engine and the package manager of $DISTRO is unknown: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 by hand and run the same command again")"
   elif [ -z "$ENGINE" ] && [ "$INSTALL_ENGINE" = 0 ] && [ "$PLAN_ONLY" = 0 ]; then
-    [ "$YES" = 1 ] || ask "$(t "No hay motor (Docker ≥ 24 o Podman ≥ 4.9 con compose v2). ¿Lo instalo con $PKG_MGR?" "There is no container engine (Docker ≥ 24 or Podman ≥ 4.9 with compose v2). Install one with $PKG_MGR?")" && INSTALL_ENGINE=1
+    # --yes answers the questions; it never stands for --install-engine (audit 0.5 S15: an engine in the SD image that does not answer)
+    [ "$YES" != 1 ] && ask "$(t "No hay motor (Docker ≥ 24 o Podman ≥ 4.9 con compose v2). ¿Lo instalo con $PKG_MGR?" "There is no container engine (Docker ≥ 24 or Podman ≥ 4.9 with compose v2). Install one with $PKG_MGR?")" && INSTALL_ENGINE=1
     [ "$INSTALL_ENGINE" = 1 ] || bad="$bad\n  - $(t "sin motor: instala Docker ≥ 24 o Podman ≥ 4.9 con compose v2 (o usa --install-engine)" "no container engine: install Docker ≥ 24 or Podman ≥ 4.9 with compose v2 (or use --install-engine)")"
   fi
   if [ -n "$bad" ]; then printf '%s%b\n%s\n' "$(t 'No se puede instalar:' 'Cannot install:')" "$bad" "$(t 'No se tocó nada.' 'Nothing was touched.')" >&2; exit 1; fi

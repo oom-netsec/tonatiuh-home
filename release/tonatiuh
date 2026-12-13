@@ -1193,6 +1193,9 @@ rollback_03() {
 # and start again from it (M8)
 resume_03() {
   b=$(sed -n 's/^backup=//p' "$ROOT.update-state"); o=$(sed -n 's/^old=//p' "$ROOT.update-state"); n=$(sed -n 's/^new=//p' "$ROOT.update-state")
+  # update-finish is written before update-state goes: with both, the switch was decided and the root is the new version's; a cut
+  # between the two never brings the copy back over it (audit 0.5 T9); update-finish finishes the tail
+  if [ -f "$ROOT.update-finish" ]; then rm -f "$ROOT/.update-03" "$ROOT.update-state"; return 0; fi
   # only over the very root that update was migrating; any other (fully 0.4, a fresh install) keeps running as it is (VM1)
   if [ "$(cat "$ROOT/.update-03" 2>/dev/null)" != "$b" ]; then
     rm -f "$ROOT.update-state"
@@ -1296,26 +1299,32 @@ cmd_update() {
   for f in $saved; do [ ! -f "$f" ] || cp -p "$f" "$f.previous"; done
   # the databases too (M19): a newer core may migrate them on its first start; they are saved with the old version stopped
   dbsave=$ROOT/data/.before-$new_version
-  if [ -z "$FROM_03" ]; then
-    compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
-    rm -rf "$dbsave"
-    # a save that fails (a full disk) must not leave the old version stopped (VM2)
-    if ! (mkdir -p "$dbsave" && for f in "$ROOT"/data/*.db "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || cp -p "$f" "$dbsave/" || exit 1; done); then
-      rm -rf "$dbsave"; for f in $saved; do rm -f "$f.previous"; done
-      compose up -d --wait >/dev/null 2>&1 || true
-      die "$(t "no se pudieron guardar las bases de datos en $dbsave (¿disco lleno?): no se cambió nada y $old_version arrancó de nuevo" "could not save the databases in $dbsave (is the disk full?): nothing was changed and $old_version was started again")"
-    fi
-  fi
-  rollback() {
-    [ -z "$FROM_03" ] || rollback_03 "$new_version did not start healthy"
+  rollback() { # [interrupted]
+    trap - INT TERM HUP
+    [ -z "$FROM_03" ] || rollback_03 "${1:-$new_version did not start healthy}"
     compose down >/dev/null 2>&1 || true
     for f in "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || [ -f "$dbsave/${f##*/}" ] || rm -f "$f"; done
     for f in "$dbsave"/*; do [ ! -f "$f" ] || cp -p "$f" "$ROOT/data/"; done; rm -rf "$dbsave"
     for f in $saved; do [ ! -f "$f.previous" ] || mv "$f.previous" "$f"; done
     [ "$INIT" != systemd ] || systemctl daemon-reload
     compose up -d --wait || true
+    [ -z "${1:-}" ] || die "$(t "la actualización a $new_version se interrumpió: se volvió a $old_version con sus datos." "the update to $new_version was interrupted: it went back to $old_version with its data.")"
     die "$(t "$new_version no arrancó; se volvió a $old_version (sus imágenes siguen cargadas). «tonatiuh logs» dice por qué." "$new_version did not start; it went back to $old_version (its images are still loaded). «tonatiuh logs» says why.")"
   }
+  if [ -z "$FROM_03" ]; then
+    # a kill (Ctrl-C, TERM, a closed terminal) from here on never leaves the old version stopped (audit 0.5 T9): before the databases
+    # are saved nothing has changed, so it only starts again; after, everything goes back as when the new version does not start
+    trap 'trap - INT TERM HUP; rm -rf "$dbsave"; for f in $saved; do rm -f "$f.previous"; done; compose up -d --wait >/dev/null 2>&1; die "$(t "la actualización se interrumpió: no se cambió nada y $old_version arrancó de nuevo" "the update was interrupted: nothing was changed and $old_version was started again")"' INT TERM HUP
+    compose down >/dev/null 2>&1 || compose stop >/dev/null 2>&1 || true
+    rm -rf "$dbsave"
+    # a save that fails (a full disk) must not leave the old version stopped (VM2)
+    if ! (mkdir -p "$dbsave" && for f in "$ROOT"/data/*.db "$ROOT"/data/*.db-wal "$ROOT"/data/*.db-shm; do [ ! -f "$f" ] || cp -p "$f" "$dbsave/" || exit 1; done); then
+      trap - INT TERM HUP; rm -rf "$dbsave"; for f in $saved; do rm -f "$f.previous"; done
+      compose up -d --wait >/dev/null 2>&1 || true
+      die "$(t "no se pudieron guardar las bases de datos en $dbsave (¿disco lleno?): no se cambió nada y $old_version arrancó de nuevo" "could not save the databases in $dbsave (is the disk full?): nothing was changed and $old_version was started again")"
+    fi
+    trap 'rollback interrupted' INT TERM HUP
+  fi
   HERE=$p; VERSION=$new_version; [ -n "$IMAGES_LOADED" ] || load_images
   for f in compose.yml compose.tftp.yml; do cp "$p/$f" "$ROOT/compose/$f.new" && mv "$ROOT/compose/$f.new" "$ROOT/compose/$f"; done
   cp "$p/tonatiuh" "$ROOT/tonatiuh.new" && mv "$ROOT/tonatiuh.new" "$ROOT/tonatiuh"
@@ -1341,8 +1350,9 @@ cmd_update() {
     printf 'backup=%s\nold=%s\n' "$BACKUP_COPY" "$old_version" >"$ROOT.update-finish"; rm -f "$ROOT/.update-03" "$ROOT.update-state"
   fi
   compose up -d --wait || rollback
+  trap - INT TERM HUP   # the new version is up: what was saved goes, and a kill now must not put the old databases back
   for f in $saved; do rm -f "$f.previous"; done
-  rm -rf "$dbsave"; trap - INT TERM HUP
+  rm -rf "$dbsave"
   # the firewall limit, at once (M14): the unit applies it on every start, but an update does not restart the unit
   limit_now
   [ -z "$FROM_03" ] || finish_03

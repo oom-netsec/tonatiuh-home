@@ -44,6 +44,14 @@ fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
   ok "the engine's package versions kept next to the image (audit 0.5 S17)" || fail "no engine versions next to the image: $(ls "$tmp/out")"
 awk '/^resize2fs \/dev\/loop7p2 [0-9]/ { r = 1 } /^tune2fs -M \/ \/dev\/loop7p2$/ && r { t = 1 } /^losetup -d/ && t { d = 1 } END { exit !d }' "$L" &&
   ok "after its last write, the last-mounted field is set to / (audit 0.5 S1: not the build's mount point under the builder's home)" || fail "tune2fs -M / is not after the last resize: $(grep -E '^(resize2fs|tune2fs|losetup -d)' "$L" | tr '\n' ';')"
+# verification 0.5 VS1: the journal keeps copies of the superblock (every mount point so far): dropped after the VM and before the last
+# mount (no mount after the VM comes first), its blocks then zeroed by the fill, the image unmounted and shrunk, and only then a new
+# journal and the field set to /; nothing mounts it again
+awk '/^in-vm / { v = 1 } /^mount / && v && !j { bad = 1 } /^tune2fs -O \^has_journal \/dev\/loop7p2$/ && v { j = 1 } /^mount \/dev\/loop7p2 / && j { m = 1 }
+  /^dd if=\/dev\/zero / && m { z = 1 } /^resize2fs \/dev\/loop7p2 [0-9]/ && z { r = 1 } /^tune2fs -O has_journal \/dev\/loop7p2$/ && r { n = 1 }
+  /^mount / && n { bad = 1 } /^tune2fs -M \/ \/dev\/loop7p2$/ && n { t = 1 } /^losetup -d/ && t { d = 1 } END { exit !(d && !bad) }' "$L" &&
+  ok "the journal dropped before the last mount and made anew after the shrink, then the field set to / (verification 0.5 VS1)" ||
+  fail "the journal is not dropped before the last mount and made anew after the shrink: $(grep -E '^(in-vm|mount /dev/loop7p2|dd|resize2fs|tune2fs|losetup -d)' "$L" | tr '\n' ';')"
 ! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu on this laptop" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
 grep -q '^in-vm .*/imagen-sd\.[^/]*/imagen\.img$' "$L" && ok "the engine and the images go in through the arm64 VM (in-vm.sh), with the image file" || fail "in-vm.sh not called with the image: $(grep in-vm "$L")"
 awk '/^in-vm /{ exit !d } /^losetup -d /{ d=1 } /^losetup -fP/{ d=0 }' "$L" && grep -B3 '^in-vm ' "$L" | grep -q '^umount' && ok "with the image unmounted and its loop released first" || fail "in-vm.sh ran with the image mounted or attached: $(grep -E '^(losetup|umount|mount|in-vm)' "$L" | tr '\n' ';')"

@@ -96,7 +96,11 @@ PY2
     unit-diff) echo "# x" >>"$r/etc/systemd/system/tonatiuh-first-run.service" ;; script-diff) echo "# x" >>"$r/usr/local/lib/tonatiuh/first-run.sh" ;;
     timer-diff) echo "# x" >>"$r/etc/systemd/system/tonatiuh-notice.timer" ;;
   esac
-  echo "image" | xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
+  # «raw-build», «raw-home»: a build path or the home in the image's raw bytes, 1 MiB in (a journal block of the root file system,
+  # far from its superblock), in no file the guardian reads (verification 0.5 VS1)
+  { echo "image"; case ${1:-} in raw-*) head -c 1048576 /dev/zero
+      if [ "$1" = raw-build ]; then printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0'; else printf '/home/fulano/x\0'; fi ;; esac; } |
+    xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
 mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
 # the seal, in the format release/rehearse.sh writes
@@ -149,7 +153,12 @@ run "$tmp/blocklist"; rc=$?; rm -f "$F/python3"
 # audit 0.5 S1: ext4 keeps the last place the root file system was mounted; a build path there (the builder's home) is red
 for lm in / "<not available>"; do tree; echo "$lm" >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && ok "the last-mounted field «$lm»: green" || fail "last-mounted $lm: $(grep ✗ "$tmp/out")"; done
 tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "a build path in the last-mounted field passed" ||
-  { grep -q 'last-mounted field holds a path' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in the last-mounted field: red, and the path is not printed" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
+  { grep -q 'last-mounted field holds a path (64 characters):' "$tmp/out" && ! grep -q 'someone\|xxxx' "$tmp/out" && ok "a build path in the last-mounted field: red; only its length is printed, not the path nor its shape (verification 0.5 VS7)" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
+# verification 0.5 VS1: the raw bytes of the whole image too (the root file system's journal and free blocks): counted, never printed
+tree raw-build; seal; run "$tmp/blocklist" && fail "a build path in the image's raw bytes passed" ||
+  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in a journal-like block, in no file: red, and not printed" || fail "raw build path: $(grep ✗ "$tmp/out")"; }
+tree raw-home; seal; TONATIUH_PRIVATE_TERMS="/home/fulano" run "$tmp/blocklist" && fail "the home in the image's raw bytes passed" ||
+  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q fulano "$tmp/out" && ok "the home in the image's raw bytes, in no file: red, and not printed" || fail "raw home: $(grep ✗ "$tmp/out")"; }
 # the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
 tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
 tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||

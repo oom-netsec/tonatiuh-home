@@ -38,7 +38,18 @@ loop=$(sudo losetup -rfP --show "$T/imagen.img")
 # ext4 keeps where the root file system was last mounted: only / (or nothing) may be there, never a build path (audit 0.5 S1)
 lm=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Last mounted on: *//p')
 case $lm in / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
-  *) fail "the root file system's last-mounted field holds a path (${#lm} characters, $(printf %s "$lm" | sed 's/[A-Za-z0-9]/x/g')): the build's mount point" ;; esac
+  *) fail "the root file system's last-mounted field holds a path (${#lm} characters): the build's mount point" ;; esac
+# and the raw bytes of the whole image (verification 0.5 VS1): a copy of the superblock in the journal, a deleted file in free blocks
+# or slack is in no file the guardian reads. Counted, never printed. Under sudo the home is the caller's; root's own would match
+# Raspberry Pi OS itself
+testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
+h=$HOME; [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || h=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}; [ -n "$testing" ] || terms=
+{ echo .cache/tonatiuh-producto; if [ -n "$terms" ]; then printf '%s\n' $terms; else case $h in / | /root | '') ;; *) echo "$h" ;; esac; fi; } >"$T/raw-terms"
+n=$(grep -caF -f "$T/raw-terms" "$T/imagen.img"); e=$?
+if [ "$e" -ge 2 ]; then fail "could not read the image's raw bytes"
+elif [ "$n" = 0 ]; then ok "the image's raw bytes hold no build path nor the home (journal and free blocks included)"
+else fail "the image's raw bytes hold $n build path(s) or the home, outside any file (the root file system's journal or free blocks)"; fi
 sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "could not mount the image" >&2; exit 2; }
 
 grep -qx "version=$v" "$M/opt/tonatiuh-package/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-package/$v/tonatiuh-images-$v.tar" ] &&
@@ -71,7 +82,6 @@ for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home
 done
 # what the build added or changed anywhere in the image, against the pinned base image it started from (audit 0.5 S2): the folders
 # above are not all it writes (apt and dpkg, the engine, logs); what the base shipped untouched stays out
-testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
 if [ -n "$testing" ] && [ -n "${TONATIUH_BASE_XZ:-}" ]; then basexz=$TONATIUH_BASE_XZ
 else
   read -r bsum _ _ < <(grep ' raspios-trixie-arm64 ' "$root/release/matrix/images.sha256")

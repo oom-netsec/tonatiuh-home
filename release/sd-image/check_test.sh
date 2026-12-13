@@ -64,7 +64,7 @@ ts.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
 ld = f"{d}/layerdb/sha256/{diff[7:]}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12]); open(f"{ld}/diff", "w").write(diff)
 open(f"{ld}/tar-split.json.gz", "wb").write(gzip.compress("".join(json.dumps(e) + "\n" for e in ts).encode(), mtime=0))
 PY2
-  tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
+  [ "${1:-}" = no-arm64 ] || tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
   # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
   # «repo-url»: the engine's binary carries the repository URL build.sh links in (its owner on the blocklist); «repo-handle»: and the handle alone
   case ${1:-} in repo-*) e=$(ls -d "$r"/var/lib/docker/overlay2/*/diff); printf '\177ELF\0\0https://example.com/Ciudad_Falsa/tonatiuh/\0\0' >"$e/servicio"
@@ -79,11 +79,22 @@ PY2
   # «predot»: an archive with a folder <archive>.d already next to it in the image (audit 0.5 S4); «decoy-ca»: a plain folder named
   # *.tar.d, not an unpacked layer, with an encoded form of the blocklist in a CA bundle (S11)
   [ "${1:-}" = predot ] && { mkdir -p "$tmp/pd/etc" "$r/etc/x.tar.d"; echo "wifi Ciudad_Falsa" >"$tmp/pd/etc/wpa.conf"; tar -C "$tmp/pd" --owner=0 --group=0 -cf "$r/etc/x.tar" etc; }
+  # audit 0.5 S19: cases the guards below were never seen to catch
+  case ${1:-} in
+    opt-installed) mkdir -p "$r/opt/tonatiuh" ;;
+    deep) mkdir -p "$tmp/dp"; echo inner >"$tmp/dp/x"; for k in $(seq 1 13); do gzip -c "$tmp/dp/x" >"$tmp/dp/y"; mv "$tmp/dp/y" "$tmp/dp/x"; done; cp "$tmp/dp/x" "$r/etc/deep.gz" ;;
+    bad-sbom) mkdir -p "$r/opt/tonatiuh-package/9.9.9/sbom"; echo '{ not json' >"$r/opt/tonatiuh-package/9.9.9/sbom/core.spdx.json" ;;
+    empty-images) : >"$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" ;;
+  esac
   [ "${1:-}" = decoy-ca ] && { mkdir -p "$r/etc/decoy.tar.d/etc/ssl/certs"; echo "MIIB aslaF_daduiC xyz" >"$r/etc/decoy.tar.d/etc/ssl/certs/ca-certificates.crt"; }
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
   cp "$R/release/sd-image/tonatiuh-first-run.service" "$r/etc/systemd/system/"; ln -s /etc/systemd/system/tonatiuh-first-run.service "$r/etc/systemd/system/multi-user.target.wants/"
   cp "$R/release/sd-image/first-run.sh" "$r/usr/local/lib/tonatiuh/"; cp "$R/release/sd-image/tonatiuh-notice.service" "$R/release/sd-image/tonatiuh-notice.timer" "$r/etc/systemd/system/"
+  case ${1:-} in   # one line different from the repository's (S19: each of these runs as root on every Pi)
+    unit-diff) echo "# x" >>"$r/etc/systemd/system/tonatiuh-first-run.service" ;; script-diff) echo "# x" >>"$r/usr/local/lib/tonatiuh/first-run.sh" ;;
+    timer-diff) echo "# x" >>"$r/etc/systemd/system/tonatiuh-notice.timer" ;;
+  esac
   echo "image" | xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
 mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
@@ -119,6 +130,12 @@ tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d a
   { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread" || fail "predot: $(grep ✗ "$tmp/out")"; }
 tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
   { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
+# audit 0.5 S19: each of these is red, naming what is wrong
+for c in "opt-installed|it already carries /opt/tonatiuh" "deep|packed more than" "bad-sbom|could not read the SBOM" "empty-images|is not complete" \
+         "unit-diff|no enabled first-run unit" "script-diff|no first-run script" "timer-diff|no tonatiuh-notice" "no-arm64|has no images-arm64.tar.gz"; do
+  tree "${c%%|*}"; seal; run "$tmp/blocklist" && fail "${c%%|*}: it passed" ||
+    { grep -q "${c#*|}" "$tmp/out" && ok "${c%%|*}: red («${c#*|}»)" || fail "${c%%|*}: red for something else: $(grep ✗ "$tmp/out" | head -2)"; }
+done
 # audit 0.5 S3: what the guardian could not read is not clean: its helper-error and newline-name findings are red
 tree; printf 'x' >"$tmp/tree/root/etc/a
 b"; seal; run "$tmp/blocklist" && fail "a file name with a newline passed" ||

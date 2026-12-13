@@ -43,7 +43,7 @@ En orden, y deteniéndose en lo primero que no cuadre:
 
 1. baja `SHA256SUMS` y `SHA256SUMS.sig` de una sola versión (la última, o la que diga `--version X.Y.Z`) y comprueba esa firma con la llave pública de las versiones que lleva escrita dentro (la misma que `release/signing/tonatiuh-release.pub`), cuya huella es `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`;
 2. baja el `tonatiuh-<versión>.tar.gz` de esa versión y su `.sig`, y comprueba la suma del paquete contra `SHA256SUMS` y su firma;
-3. lo descomprime en una carpeta temporal y corre su `install.sh --require-signature` con esa misma llave o, si Tonatiuh ya está instalado (la 0.3 y la 0.4 incluidas), el `tonatiuh update` del propio paquete: nunca instala encima de una instalación. La misma versión se deja como está, y una anterior solo va con `--allow-downgrade`.
+3. lo descomprime en una carpeta temporal y corre su `install.sh --require-signature` con esa misma llave o, si Tonatiuh ya está instalado (la 0.3 y la 0.4 incluidas), el `tonatiuh update` del propio paquete: nunca instala encima de una instalación. La misma versión se deja como está, y nunca baja a una versión anterior: sobre una instalación de ningún modo (`tonatiuh update` solo va hacia adelante), y sobre los datos que dejó una desinstalación solo con `--allow-downgrade`. Una instalación que se cortó a la mitad se continúa.
 
 Solo necesita root para el paso 3: como root simplemente corre; si no, muestra la orden con `sudo` y pregunta antes (con `--yes` no pregunta). Necesita `curl` (o `wget`), `ssh-keygen`, `sha256sum` y `tar`. No manda nada a ningún lado: solo baja de las Releases del proyecto, y borra lo que bajó al terminar. `--root DIR` y las [opciones](#opciones) de abajo pasan al instalador.
 
@@ -103,6 +103,7 @@ Al terminar te da dos cosas:
 | `--plan` | Solo muestra el plan. |
 | `--require-signature` | Se detiene si no se puede comprobar la firma de la versión (`tonatiuh-<versión>.tar.gz.sig` junto al paquete, comprobada con la llave fijada o con `--key`). |
 | `--key <ruta>` | Solo para un fork con su propia llave: comprueba con esa llave pública y avisa que no es la de Tonatiuh. Nunca para saltarse un error de firma. |
+| `--allow-downgrade` | Sobre los datos que dejó una desinstalación, instala aunque la versión sea anterior a la de esos datos. Sin ella se detiene: los datos de una versión más nueva quizá no los lea una anterior. |
 | `--yes` | Contesta que sí a todo, salvo al cortafuegos, que nunca se impone, y a instalar un motor, que necesita `--install-engine`. |
 | `--install-engine` | Si no hay motor, lo instala sin preguntar. |
 | `--firewall yes\|no` | Abre (o no) los puertos de Tonatiuh en el cortafuegos que detecte. |

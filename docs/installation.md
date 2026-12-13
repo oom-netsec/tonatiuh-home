@@ -43,7 +43,7 @@ In order, and stopping at the first thing that does not match, it:
 
 1. downloads `SHA256SUMS` and `SHA256SUMS.sig` from one release (the latest, or the one `--version X.Y.Z` names) and checks that signature with the release public key written inside it (the same as `release/signing/tonatiuh-release.pub`), whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`;
 2. downloads that release's `tonatiuh-<version>.tar.gz` and its `.sig`, and checks the package's sum against `SHA256SUMS` and its signature;
-3. unpacks it in a temporary folder and runs its `install.sh --require-signature` with that same key or, if Tonatiuh is already installed (0.3 and 0.4 included), the package's own `tonatiuh update`: it never installs over an installation. The same version is left as it is, and an older one goes only with `--allow-downgrade`.
+3. unpacks it in a temporary folder and runs its `install.sh --require-signature` with that same key or, if Tonatiuh is already installed (0.3 and 0.4 included), the package's own `tonatiuh update`: it never installs over an installation. The same version is left as it is, and it never goes to an older version: over an installation not at all (`tonatiuh update` only goes forward), and over the data an uninstall left behind only with `--allow-downgrade`. An install that was cut halfway is carried on.
 
 It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or `wget`), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. `--root DIR` and the [options](#options) below go to the installer.
 
@@ -103,6 +103,7 @@ When it finishes it gives you two things:
 | `--plan` | Only shows the plan. |
 | `--require-signature` | Stops if the release signature cannot be checked (`tonatiuh-<version>.tar.gz.sig` next to the package, checked with the pinned key or `--key`). |
 | `--key <path>` | Only for a fork with its own key: checks with that public key and warns it is not Tonatiuh's. Never to get past a signature error. |
+| `--allow-downgrade` | Over the data an uninstall left behind, installs even a version older than that data's. Without it, it stops: a newer version's data may not be readable by an older one. |
 | `--yes` | Answers yes to everything, except the firewall, which is never forced, and installing an engine, which needs `--install-engine`. |
 | `--install-engine` | If there is no container engine, installs one without asking. |
 | `--firewall yes\|no` | Opens (or not) Tonatiuh's ports in the firewall it detects. |

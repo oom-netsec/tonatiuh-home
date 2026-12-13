@@ -106,8 +106,11 @@ grep -q 'release/tools/get-for.sh release/get.sh - "${repo_url}releases" >releas
 # the test copy is generated from the shipped one and differs from it only in the two constants: the key and the Releases URL
 d=$(diff "$tmp/get-shipped.sh" "$tmp/get.sh" | grep '^[<>]' | sed 's/^[<>] //' | cut -d= -f1 | sort -u | tr '\n' ' ')
 [ "$d" = "PINNED_KEY RELEASES " ] && ok "the test copy differs from the shipped get.sh only in PINNED_KEY and RELEASES" || fail "the test copy also differs in: $d"
-# already installed: it updates with the package's own CLI, never installs again, whatever the PATH (audit 0.5 T1)
-mkdir -p "$tmp/installed"; echo '{}' >"$tmp/installed/install.json"
+# already installed: it updates with the package's own CLI, never installs again, whatever the PATH (audit 0.5 T1). Installed is what
+# «tonatiuh install» calls installed: the manifest's «done» record, or a 0.3 root (verification 0.5 VT1)
+manifest() { # <version> [finished]: an install.json as the CLI writes it
+  printf '{"version": "%s", "items": [\n  {"type": "dir", "value": "/x"},\n' "$1"; [ -z "${2:-}" ] || printf '  {"type": "done", "value": "complete"},\n'; printf ']}\n'; }
+mkdir -p "$tmp/installed"; manifest 9.9.6 finished >"$tmp/installed/install.json"
 root=$tmp/installed run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update /.*/9\.9\.9 --require-signature --key /[^ ]*/tonatiuh-release.pub --yes root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "with Tonatiuh installed and no «tonatiuh» on the PATH: the package's CLI updates it, checking the signature with get.sh's key (audit 0.5 T4), install.sh never runs" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 mkdir -p "$tmp/installed03"; echo '[]' >"$tmp/installed03/instalacion.json"
@@ -115,14 +118,29 @@ root=$tmp/installed03 run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update .
   ok "a 0.3 installation (instalacion.json): updated too" || fail "0.3 installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 run "$tmp/get.sh" --yes --root "$tmp/installed" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "--root <an installation>: decided on that root, and updated" || fail "--root installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+# a manifest with no «done» record is a cut install, or the data a default uninstall kept: install.sh carries on over it, as
+# «tonatiuh install» does; never «up to date», never «update» (VT1)
+mkdir -p "$tmp/cut"; manifest 9.9.9 >"$tmp/cut/install.json"; echo TONATIUH_VERSION=9.9.9 >"$tmp/cut/tonatiuh.env"
+root=$tmp/cut run "$tmp/get.sh" --yes && grep -q '^install\.sh --require-signature' "$tmp/ran" && ! says 'up to date' &&
+  ok "a cut install of the same version (no «done» record): install.sh carries it on, not «up to date»" || fail "cut install: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+mkdir -p "$tmp/kept"; manifest 9.9.6 >"$tmp/kept/install.json"   # what «uninstall» leaves: the manifest of the data, no tonatiuh.env
+root=$tmp/kept run "$tmp/get.sh" --yes && grep -q '^install\.sh --require-signature' "$tmp/ran" && ! grep -q '^pkg-tonatiuh' "$tmp/ran" &&
+  ok "the data an uninstall kept: install.sh installs over it" || fail "kept data: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 
-# the installed version (tonatiuh.env): the same one is «up to date», exit 0; an older one is refused unless --allow-downgrade (T11, T3)
-mkdir -p "$tmp/same"; echo '{}' >"$tmp/same/install.json"; echo TONATIUH_VERSION=9.9.9 >"$tmp/same/tonatiuh.env"
+# never backwards (T11, T3, VT6): the same version installed is «up to date», exit 0; an older release is never put over an
+# installation («tonatiuh update» only goes forward), and over the data an uninstall kept only with --allow-downgrade
+mkdir -p "$tmp/same"; manifest 9.9.6 finished >"$tmp/same/install.json"; echo TONATIUH_VERSION=9.9.9 >"$tmp/same/tonatiuh.env"
 root=$tmp/same run "$tmp/get.sh" --yes && nothing && says 'up to date' && ok "the same version installed: up to date, exit 0, nothing run" || fail "same version: exit $?: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
-mkdir -p "$tmp/newer"; echo '{}' >"$tmp/newer/install.json"; echo TONATIUH_VERSION=10.0.0 >"$tmp/newer/tonatiuh.env"
-root=$tmp/newer run "$tmp/get.sh" --yes; e=$?
-[ $e != 0 ] && nothing && says 'allow-downgrade' && ok "a release older than the installed one: refused, naming --allow-downgrade" || fail "downgrade: exit $e: $(tail -2 "$tmp/out")"
-root=$tmp/newer run "$tmp/get.sh" --yes --allow-downgrade && grep -q '^pkg-tonatiuh update' "$tmp/ran" && ok "with --allow-downgrade it goes on (the CLI has the last word)" || fail "--allow-downgrade: $(tail -2 "$tmp/out")"
+mkdir -p "$tmp/newer"; manifest 9.9.6 finished >"$tmp/newer/install.json"; echo TONATIUH_VERSION=10.0.0 >"$tmp/newer/tonatiuh.env"
+for o in '' --allow-downgrade; do
+  root=$tmp/newer run "$tmp/get.sh" --yes $o; e=$?
+  [ $e != 0 ] && nothing && says 'only goes forward' && ok "a release older than the installed one${o:+, even with $o}: refused before downloading the package" || fail "downgrade $o: exit $e: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+done
+mkdir -p "$tmp/keptnewer"; manifest 10.0.0 >"$tmp/keptnewer/install.json"
+root=$tmp/keptnewer run "$tmp/get.sh" --yes; e=$?
+[ $e != 0 ] && nothing && says 'allow-downgrade' && says '10.0.0' && ok "the data of a newer version kept by an uninstall: refused, naming --allow-downgrade (T3)" || fail "kept newer data: exit $e: $(tail -2 "$tmp/out")"
+root=$tmp/keptnewer run "$tmp/get.sh" --yes --allow-downgrade && grep -q '^install\.sh --require-signature .* --allow-downgrade' "$tmp/ran" &&
+  ok "with --allow-downgrade: install.sh, told so" || fail "kept newer, --allow-downgrade: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 # wget: https only, like curl; a wget that cannot (BusyBox) stops and asks for curl
 mkdir -p "$tmp/wbin"; for x in sh sed grep cut tar sha256sum ssh-keygen mktemp rm cat printf id env tr head; do ln -sf "$(command -v "$x")" "$tmp/wbin/$x"; done
 "$variant" "$get" "$tmp/key.pub" "https://127.0.0.1:9/r" >"$tmp/get-https.sh"

@@ -82,7 +82,7 @@ PY2
   # audit 0.5 S19: cases the guards below were never seen to catch
   case ${1:-} in
     opt-installed) mkdir -p "$r/opt/tonatiuh" ;;
-    deep) mkdir -p "$tmp/dp"; echo inner >"$tmp/dp/x"; for k in $(seq 1 13); do gzip -c "$tmp/dp/x" >"$tmp/dp/y"; mv "$tmp/dp/y" "$tmp/dp/x"; done; cp "$tmp/dp/x" "$r/etc/deep.gz" ;;
+    deep) mkdir -p "$tmp/dp"; echo inner >"$tmp/dp/x"; for _ in $(seq 1 13); do gzip -c "$tmp/dp/x" >"$tmp/dp/y"; mv "$tmp/dp/y" "$tmp/dp/x"; done; cp "$tmp/dp/x" "$r/etc/deep.gz" ;;
     bad-sbom) mkdir -p "$r/opt/tonatiuh-package/9.9.9/sbom"; echo '{ not json' >"$r/opt/tonatiuh-package/9.9.9/sbom/core.spdx.json" ;;
     empty-images) : >"$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" ;;
   esac

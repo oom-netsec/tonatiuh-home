@@ -9,6 +9,7 @@
         "Updating from 0.4: sudo tonatiuh update ./0.5.0, or get.sh. Tested with data on the published 0.4.0: an update made to fail goes back to 0.4.0 with its data, and the real one keeps everything.",
         "Safer installs and updates: the installer refuses to install over an existing installation (use tonatiuh update), and tonatiuh update checks the new package's sums and signature before anything of it runs.",
         "The documentation is a site, one copy per version, and Help in the web app opens the one for your version.",
+        "The Raspberry Pi images of 0.3.0, 0.3.1 and 0.4.0 were withdrawn: a filesystem field in them held the path the build machine had mounted them at (no data about any home). This release's image is built clean, and its check refuses that field.",
         "Known issue: the Caddy at the edge carries go-jose v3 through its certificate code (caddypki, from smallstep), with four advisories, GO-2026-6810 to 6813. Tonatiuh's edge configuration does not reach that code; they are accepted until 2027-03-31 or until smallstep moves to go-jose v4, and the release check turns red again after that date."
       ],
       "es": [
@@ -18,6 +19,7 @@
         "Actualizar desde 0.4: sudo tonatiuh update ./0.5.0, o get.sh. Probado con datos sobre la 0.4.0 publicada: una actualización hecha fallar vuelve a 0.4.0 con sus datos, y la real lo conserva todo.",
         "Instalar y actualizar es más seguro: el instalador se niega a instalar encima de una instalación (usa tonatiuh update), y tonatiuh update comprueba las sumas y la firma del paquete nuevo antes de ejecutar nada de él.",
         "La documentación es un sitio, una copia por versión, y Ayuda en la aplicación web abre la de tu versión.",
+        "Se retiraron las imágenes para Raspberry Pi de 0.3.0, 0.3.1 y 0.4.0: un campo de su sistema de archivos guardaba la ruta donde la máquina que las construyó las había montado (ningún dato de ninguna casa). La imagen de esta versión se construye limpia, y su comprobación rechaza ese campo.",
         "Problema conocido: el Caddy de la entrada trae go-jose v3 por su código de certificados (caddypki, de smallstep), con cuatro avisos, GO-2026-6810 a 6813. La configuración de la entrada de Tonatiuh no llega a ese código; se aceptan hasta el 2027-03-31 o hasta que smallstep pase a go-jose v4, y la comprobación de la versión vuelve a rojo después de esa fecha."
       ]
     },

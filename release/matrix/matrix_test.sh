@@ -43,4 +43,15 @@ row | grep -q '| rojo |' && ok "without RETRY, no retry" || fail "retried withou
 mkdir -p "$tmp/m"; cp "$here/matrix.sh" "$tmp/m/"; printf '# no cells\n' >"$tmp/m/cells.txt"
 CELL=$tmp/cell.sh RUN_DIR=$tmp/corrida RESULT=$tmp/r.md STEPS=7 MINIMUM=0 "$tmp/m/matrix.sh" --full "$tmp/paquete.tar.gz" >"$tmp/out" 2>&1 &&
   fail "--full with zero cells exited 0" || { grep -q 'no cells' "$tmp/out" && ok "--full with zero cells: an error, and it says so" || fail "zero cells, red for another reason: $(cat "$tmp/out")"; }
+# audit 0.5 G3: with no RESULT, only the version being released (release/version) gets its result-<minor>.md: a package that calls
+# itself an older version never rewrites that version's recorded rows. In a copy: release/version 0.5.0, a recorded result-0.4.md
+mkdir -p "$tmp/g/release/matrix"; cp "$here/matrix.sh" "$tmp/g/release/matrix/"; echo 0.5.0 >"$tmp/g/release/version"
+printf '| debian12-amd64 | old | verde | 1 min 00 s | recorded |\n' >"$tmp/g/release/matrix/result-0.4.md"; cp "$tmp/g/release/matrix/result-0.4.md" "$tmp/r04.keep"
+mkdir -p "$tmp/p4/0.4.0"; printf 'version=0.4.0\ncommit=abc1234567\n' >"$tmp/p4/0.4.0/version.txt"; tar -C "$tmp/p4" -czf "$tmp/p4.tar.gz" 0.4.0
+CELL=$tmp/cell.sh RUN_DIR=$tmp/corrida STEPS=7 MINIMUM=0 "$tmp/g/release/matrix/matrix.sh" debian12-amd64 "$tmp/p4.tar.gz" >"$tmp/out" 2>&1; e=$?
+[ $e = 2 ] && cmp -s "$tmp/r04.keep" "$tmp/g/release/matrix/result-0.4.md" && grep -q 'RESULT' "$tmp/out" &&
+  ok "a 0.4.0 package with release/version at 0.5.0 and no RESULT: refused, result-0.4.md untouched" || fail "older package: exit $e: $(cat "$tmp/out")"
+mkdir -p "$tmp/p5/0.5.0"; printf 'version=0.5.0\ncommit=abc1234567\n' >"$tmp/p5/0.5.0/version.txt"; tar -C "$tmp/p5" -czf "$tmp/p5.tar.gz" 0.5.0
+CELL=$tmp/cell.sh RUN_DIR=$tmp/corrida STEPS=7 MINIMUM=0 "$tmp/g/release/matrix/matrix.sh" debian12-amd64 "$tmp/p5.tar.gz" >/dev/null 2>&1
+grep -q '| verde |' "$tmp/g/release/matrix/result-0.5.md" 2>/dev/null && ok "the 0.5.0 package: its row in result-0.5.md" || fail "0.5.0 package: no row in result-0.5.md"
 echo; [ "$failures" -eq 0 ] && echo "matrix: all green" || echo "matrix: $failures failed"; [ "$failures" -eq 0 ]

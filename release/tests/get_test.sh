@@ -90,6 +90,14 @@ one() { # <case> <SHA256SUMS, a printf format given the package's sum>
 }
 one "a signed SHA256SUMS naming two packages" "%s  tonatiuh-9.9.9.tar.gz\n$(printf %064d 0)  tonatiuh-9.9.8.tar.gz\n"
 one "a signed SHA256SUMS naming no package" "%s  other.tar.gz\n"
+# verification 0.5 T3: get.sh never installs a release older than its own version (stamped from release/version at build time),
+# on any machine, a fresh one too, unless --allow-downgrade
+grep -qx "OWN_VERSION='$(cat "$R/release/version")'" "$tmp/get.sh" && ok "get-for.sh stamps get.sh with release/version" || fail "get.sh's OWN_VERSION is not release/version: $(grep '^OWN_VERSION=' "$tmp/get.sh")"
+"$variant" "$get" "$tmp/key.pub" "http://127.0.0.1:$port/r" 9.9.7 >"$tmp/get-997.sh"
+run "$tmp/get-997.sh" --version 9.9.6 --yes; e=$?
+[ $e != 0 ] && nothing && says 'older' && ok "a get.sh of 9.9.7 on a fresh machine: release 9.9.6 refused" || fail "older than get.sh: exit $e: $(tail -2 "$tmp/out")"
+run "$tmp/get-997.sh" --version 9.9.6 --allow-downgrade --yes && grep -q '^install\.sh .*--allow-downgrade' "$tmp/ran" && ok "with --allow-downgrade it installs it" || fail "older with --allow-downgrade: $(tail -2 "$tmp/out")"
+run "$tmp/get-997.sh" --yes && grep -q '^install\.sh ' "$tmp/ran" && ok "a release newer than get.sh's own version: installs" || fail "newer than get.sh: $(tail -2 "$tmp/out")"
 # the key swapped: the shipped get.sh (the pinned release key) against this Release, signed with the test key
 "$variant" "$get" - "http://127.0.0.1:$port/r" >"$tmp/get-pinned.sh"
 grep -qF "$(cut -d' ' -f1,2 "$R/release/signing/tonatiuh-release.pub")" "$tmp/get-pinned.sh" || fail "get-for.sh with «-» did not keep the pinned key"

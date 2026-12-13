@@ -17,7 +17,7 @@ port=$("$PY" -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); 
 (cd "$tmp/www" && exec "$PY" -I -m http.server --bind 127.0.0.1 "$port" >/dev/null 2>&1) & srv=$!
 trap 'kill "$srv" 2>/dev/null; chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 for _ in $(seq 50); do "$CURL" -fs "http://127.0.0.1:$port/r/latest/download/SHA256SUMS" >/dev/null && break; sleep 0.1; done
-"$REPO/release/tools/get-for.sh" "$REPO/release/get.sh" "$tmp/key.pub" "http://127.0.0.1:$port/r" >"$tmp/get.sh" || fail "get-for.sh failed"
+"$REPO/release/tools/get-for.sh" "$REPO/release/get.sh" "$tmp/key.pub" "http://127.0.0.1:$port/r" 0.1.0 >"$tmp/get.sh"   # its own release: 0.1.0 || fail "get-for.sh failed"
 get() { s=$(LANG=C.UTF-8 TONATIUH_ROOT=$ROOT sh "$tmp/get.sh" --yes --firewall no 2>&1 </dev/null); rc=$?; }
 finished() { grep -q '"type": "done", "value": "complete"' "$ROOT/install.json"; }
 

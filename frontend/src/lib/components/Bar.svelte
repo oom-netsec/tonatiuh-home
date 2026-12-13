@@ -10,7 +10,7 @@
   import { traveler } from '#lib/motion/traveler';
   import { api, request } from '#lib/api/client';
   import { use } from '#lib/state/resource.svelte';
-  import { helpUrl, type DocsBases } from '#lib/help';
+  import { helpUrl, repoHelpUrl, type DocsBases } from '#lib/help';
   import Icon from './Icon.svelte';
   const current = $derived(sectionOf(page.url.pathname)?.path);
   const theme = $derived(scene.theme ?? session.data?.preferences.theme ?? 'gold');
@@ -19,6 +19,7 @@
   // Help: the screen's page of the docs, pinned to the running version (a development build has no address: no link).
   const rA = use('about', () => request(api.GET('/settings/about')));
   const help = $derived(helpUrl((rA.data ?? {}) as DocsBases, page.url.pathname, language.current));
+  const repoHelp = $derived(repoHelpUrl((rA.data ?? {}) as DocsBases, page.url.pathname, language.current));
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape') menu = false; }} onclick={(e) => { if (menu && !(e.target as Element).closest('.account')) menu = false; }} />
@@ -46,6 +47,7 @@
           <a href="/panels" onclick={() => (menu = false)}><Icon n="screen" t={18} /> {tr('common.myPanels')}</a>
           <a href="/settings" onclick={() => (menu = false)}><Icon n="settings" t={18} /> {tr('common.appearance')}</a>
           {#if help}<a href={help} target="_blank" rel="noopener noreferrer" onclick={() => (menu = false)}><Icon n="book" t={18} /> {tr('common.help')} <span class="viewer-only">{tr('common.opensNewTab')}</span></a>{/if}
+          {#if repoHelp}<a href={repoHelp} target="_blank" rel="noopener noreferrer" onclick={() => (menu = false)}><Icon n="book" t={18} /> {tr('common.docsInRepository')} <span class="viewer-only">{tr('common.opensNewTab')}</span></a>{/if}
           <button onclick={() => ui.attempt(() => session.logout())}><Icon n="logout" t={18} /> {tr('common.signOut')}</button>
         </div>
       {/if}

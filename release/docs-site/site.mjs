@@ -5,7 +5,8 @@
 // comes from Frontend's theme (frontend/tools/docs-theme.mjs: page() and assets()); nothing is loaded from anywhere else.
 // Usage: node site.mjs <out> <version> <repository URL, ending in /> [theme module]
 import { Marked } from 'marked';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, dirname, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -42,15 +43,18 @@ function sitePath(p) { // a repository path → its path in the version's folder
   const d = p.slice(5);
   return d.endsWith('.md') ? d.replace(/(^|\/)README\.md$/, '$1index.md').replace(/\.md$/, '.html') : d;
 }
-function files(src, d) {
-  return readdirSync(join(src, d)).flatMap((n) => (statSync(join(src, d, n)).isDirectory() ? files(src, posix.join(d, n)) : [posix.join(d, n)]));
+function tracked(src) { // what git tracks in the checkout: the site never takes a stray file from the working tree
+  try {
+    return new Set(execFileSync('git', ['-C', src, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean));
+  } catch { throw new Error(`${src} is not a git checkout: the site is built from what git tracks`); }
 }
 
 export async function build({ src, out, version, repo, theme }) {
   if (!/^\d+\.\d+\.\d+(-rc\.\d+)?$/.test(version)) throw new Error(`not a version: ${version}`);
   if (!/^https:\/\/[^\s"']+\/$/.test(repo)) throw new Error(`not a repository URL ending in /: ${repo}`);
-  const all = files(src, 'docs');
-  const pages = ['README.md', 'README.es.md', ...all.filter((f) => f.endsWith('.md'))].filter((p) => existsSync(join(src, p)));
+  const git = tracked(src);
+  const all = [...git].filter((f) => f.startsWith('docs/')).sort();
+  const pages = ['README.md', 'README.es.md', ...all.filter((f) => f.endsWith('.md'))].filter((p) => git.has(p));
   const assets = all.filter((f) => !f.endsWith('.md'));
   const known = new Set([...pages, ...assets]);
   const alt = new Map();
@@ -68,7 +72,7 @@ export async function build({ src, out, version, repo, theme }) {
     if (p.startsWith('../')) return repo + p.replace(/^(\.\.\/)+/, '') + hash;   // a GitHub page of the repository (releases…)
     if (!known.has(p) && known.has(posix.join(p, 'README.md'))) p = posix.join(p, 'README.md');
     const s = sitePath(p);
-    if (!s && image && existsSync(join(src, p)) && statSync(join(src, p)).isFile()) { shown.add(p); return rel(sitePath(page), `repository/${p}`); }
+    if (!s && image && git.has(p)) { shown.add(p); return rel(sitePath(page), `repository/${p}`); }
     if (!s) return `${repo}blob/v${version}/${p}${hash}`;
     if (!known.has(p)) { errors.push(`${page}: ${url}: no such page or file`); return url; }
     if (anchor && p.endsWith('.md')) checks.push({ page, target: p, anchor, url });

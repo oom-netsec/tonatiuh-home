@@ -15,15 +15,26 @@ others=$(find "$built" -mindepth 1 -maxdepth 1 ! -name "v$v" ! -name index.html 
 [ "$(git -C "$pages" rev-parse --abbrev-ref HEAD 2>/dev/null)" = gh-pages ] || { echo "$pages is not a checkout of gh-pages" >&2; exit 2; }
 [ -z "$(git -C "$pages" status --porcelain)" ] || { echo "$pages has uncommitted changes" >&2; exit 2; }
 
-guardian=("$here/../guardian/guardian.sh" --tree)
-[ "${TONATIUH_TEST:-}" != 1 ] || [ -z "${TONATIUH_GUARDIAN:-}" ] || guardian=("$TONATIUH_GUARDIAN")
+# the guardian with the blocklist: the only gate there is (the gh-pages checkout has no hooks)
 [ "${TONATIUH_TEST:-}" = 1 ] || [ -r "${TONATIUH_BLOCKLIST:-}" ] || { echo "missing TONATIUH_BLOCKLIST=<readable file>: the site goes through the guardian first" >&2; exit 2; }
+guardian=("$here/../guardian/guardian.sh" --blocklist "${TONATIUH_BLOCKLIST:-}" --tree)
+[ "${TONATIUH_TEST:-}" != 1 ] || [ -z "${TONATIUH_GUARDIAN:-}" ] || guardian=("$TONATIUH_GUARDIAN")
+# the pages link to the repository (site.mjs): that exact URL, and only it, is taken out of the copy the guardian reads, as check.sh
+# does for binaries; the owner's handle anywhere else is still red
+[[ ${TONATIUH_REPO_URL:-} =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+){2,}/$ ]] ||
+  { echo "missing or malformed TONATIUH_REPO_URL (https://<host>/<owner>/<repository>/): the site was built with it" >&2; exit 2; }
 # the site staged as docs-site/: the guardian's allowlist names docs-site/v*/… for its images and fonts (copies of docs/'s and the app's)
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT; cp -a "$built" "$stage/docs-site"
+python3 -I -c 'import os, sys
+u = os.environb[b"TONATIUH_REPO_URL"]
+for d, _, fs in os.walk(sys.argv[1]):
+    for f in fs:
+        p = os.path.join(d, f); b = open(p, "rb").read()
+        if u in b: open(p, "wb").write(b.replace(u, b""))' "$stage"
 "${guardian[@]}" "$stage" || { echo "the guardian found the above in the built site: nothing is published" >&2; exit 1; }
 
 rm -rf "${pages:?}/v$v"; cp -a "$built/v$v" "$pages/v$v"; cp "$built/index.html" "$pages/index.html"
 touch "$pages/.nojekyll"   # the pages as they are, without GitHub's Jekyll
 git -C "$pages" add -A
 TZ=UTC git -C "$pages" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "Docs site $v"
-echo "published v$v in $pages ($(git -C "$pages" rev-parse --short HEAD)); push it with: git -C $pages push <repository> gh-pages"
+echo "published v$v in $pages ($(git -C "$pages" rev-parse --short HEAD)); push it with: git -C $(printf %q "$pages") push <repository> gh-pages"

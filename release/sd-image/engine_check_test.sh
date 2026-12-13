@@ -63,4 +63,8 @@ engine; python3 -I -c "import json,sys;p=sys.argv[1];r=json.load(open(p));r['Rep
 red "a repository reference to an image the package does not have" "someone/other"
 engine; python3 -I -c "import json,sys;p=sys.argv[1];r=json.load(open(p));c=r['Repositories']['tonatiuh-product/core'];c['tonatiuh-product/core@sha256:'+'8'*64]=c['tonatiuh-product/core:9.9.9'];json.dump(r,open(p,'w'))" "$d/image/overlay2/repositories.json"
 check && ok "a digest reference to a package image: not a tag, green" || fail "a digest ref: $(cat "$tmp/out")"
+# audit 0.5 S19: engine-in-image.sh takes out of the image what its loading engine left (each name engine_check.py refuses)
+l=$(grep -E '^for x in .*; do rm -rf "\$\{M:\?\}/var/lib/docker/\$x"; done$' "$R/release/sd-image/engine-in-image.sh")
+miss=; for x in network runtimes buildkit volumes tmp containerd engine-id swarm trust plugins; do grep -qw -- "$x" <<<"${l%%; do*}" || miss="$miss $x"; done
+[ -n "$l" ] && [ -z "$miss" ] && ok "engine-in-image.sh removes what an engine that ran leaves" || fail "engine-in-image.sh does not remove:${miss:- (no cleanup line)}"
 echo; [ "$failures" = 0 ] && echo "engine: all green" || echo "engine: $failures failed"; exit "$failures"

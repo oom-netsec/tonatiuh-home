@@ -74,7 +74,10 @@ case $v in '' | *[!0-9.]*) die "SHA256SUMS no nombra exactamente un paquete tona
 # what is here (audit 0.5 T11, T3; verification 0.5 VT1): installed is what «tonatiuh install» calls installed, the manifest's «done»
 # record (or a 0.3 root), with its version in tonatiuh.env; a manifest without it (a cut install, or the data a default uninstall
 # kept) is carried on by install.sh, and its first line names that data's version. Never backwards from either
-root=${root:-${TONATIUH_ROOT:-/opt/tonatiuh}}
+# the root: --root, TONATIUH_ROOT (or 0.3's TONATIUH_RAIZ), else the one the CLI's wrapper names, so an installation made with another
+# --root is found again (verification 0.5 VT4); TONATIUH_SYSROOT is the CLI's own test prefix
+w=$(sed -n -e 's/^TONATIUH_ROOT=\(.*\) exec .*/\1/p' -e 's/^TONATIUH_RAIZ=\(.*\) exec .*/\1/p' "${TONATIUH_SYSROOT:-}/usr/local/bin/tonatiuh" 2>/dev/null | head -1)
+root=${root:-${TONATIUH_ROOT:-${TONATIUH_RAIZ:-${w:-/opt/tonatiuh}}}}
 older() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 } exit 1 }'; }
 installed=; if grep -q '"type": "done", "value": "complete"' "$root/install.json" 2>/dev/null || [ -e "$root/instalacion.json" ]; then installed=1; fi
 if [ -n "$installed" ]; then iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$root/tonatiuh.env" 2>/dev/null | head -1)
@@ -106,7 +109,7 @@ printf '%s tonatiuh-release\n' "$PINNED_KEY" >"$T/tonatiuh-release.pub"
 if [ -n "$installed" ]; then
   set -- env TONATIUH_ROOT="$root" sh "$T/$v/tonatiuh" update "$T/$v" --require-signature --key "$T/tonatiuh-release.pub" ${yes:+"$yes"}
 else
-  set -- sh "$T/$v/install.sh" --require-signature --key "$T/tonatiuh-release.pub" ${yes:+"$yes"} ${down:+--allow-downgrade} "$@"
+  set -- env TONATIUH_ROOT="$root" sh "$T/$v/install.sh" --require-signature --key "$T/tonatiuh-release.pub" ${yes:+"$yes"} ${down:+--allow-downgrade} "$@"
 fi
 if [ "$(id -u)" != 0 ]; then
   t "Hace falta root para esto; se va a correr: sudo $*" "This needs root; it will run: sudo $*"

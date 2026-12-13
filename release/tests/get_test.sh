@@ -118,6 +118,15 @@ root=$tmp/installed03 run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update .
   ok "a 0.3 installation (instalacion.json): updated too" || fail "0.3 installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 run "$tmp/get.sh" --yes --root "$tmp/installed" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "--root <an installation>: decided on that root, and updated" || fail "--root installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+# the root of an installation made with another --root, when neither --root nor TONATIUH_ROOT is given again (verification 0.5 VT4):
+# 0.3's TONATIUH_RAIZ, which the CLI still honours, and the root the CLI's wrapper (/usr/local/bin/tonatiuh) names
+bare() { rm -f "$tmp/ran"; env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" TMPDIR="$tmp/t" "$@" sh "$tmp/get.sh" --yes >"$tmp/out" 2>&1; }
+bare TONATIUH_RAIZ="$tmp/installed" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ok "TONATIUH_RAIZ (0.3's name) names the root too" || fail "TONATIUH_RAIZ: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+mkdir -p "$tmp/sys/usr/local/bin"; printf '#!/bin/sh\nTONATIUH_ROOT=%s exec sh %s/tonatiuh "$@"\n' "$tmp/installed" "$tmp/installed" >"$tmp/sys/usr/local/bin/tonatiuh"
+bare TONATIUH_SYSROOT="$tmp/sys" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
+  ok "an installation in another root, named by the CLI's wrapper: updated there, not installed again in /opt/tonatiuh" || fail "wrapper root: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+printf '#!/bin/sh\nTONATIUH_RAIZ=%s exec sh %s/tonatiuh "$@"\n' "$tmp/installed03" "$tmp/installed03" >"$tmp/sys/usr/local/bin/tonatiuh"
+bare TONATIUH_SYSROOT="$tmp/sys" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed03$" "$tmp/ran" && ok "and 0.3's wrapper (TONATIUH_RAIZ)" || fail "0.3 wrapper root: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 # a manifest with no «done» record is a cut install, or the data a default uninstall kept: install.sh carries on over it, as
 # «tonatiuh install» does; never «up to date», never «update» (VT1)
 mkdir -p "$tmp/cut"; manifest 9.9.9 >"$tmp/cut/install.json"; echo TONATIUH_VERSION=9.9.9 >"$tmp/cut/tonatiuh.env"
@@ -156,8 +165,8 @@ printf '#!/bin/sh\n[ "$1" = -u ] && echo 1000 || exec /usr/bin/id "$@"\n' >"$tmp
 printf '#!/bin/sh\necho "sudo $*" >>"%s/ran"\n' "$tmp" >"$tmp/bin/sudo"; chmod +x "$tmp/bin/sudo"
 SH="setsid -w sh" run "$tmp/get.sh" </dev/null; e=$?   # setsid: no controlling terminal
 [ $e != 0 ] && nothing && says --yes && ok "not root, no terminal and no --yes: stops and says how (sudo)" || fail "not root without --yes: exit $e: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
-run "$tmp/get.sh" --yes && grep -q '^sudo sh /.*/9\.9\.9/install\.sh --require-signature --key /[^ ]*/tonatiuh-release\.pub --yes$' "$tmp/ran" && says 'sudo' &&
-  ok "not root with --yes: install.sh through sudo, said first" || fail "not root with --yes: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+run "$tmp/get.sh" --yes && grep -q "^sudo env TONATIUH_ROOT=$tmp/none sh /.*/9\.9\.9/install\.sh --require-signature --key /[^ ]*/tonatiuh-release\.pub --yes$" "$tmp/ran" && says 'sudo' &&
+  ok "not root with --yes: install.sh through sudo, said first, given the root (sudo resets the environment; VT4)" || fail "not root with --yes: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 
 # the shipped file: unbuilt it refuses; POSIX sh; the same key as install.sh and release/signing
 run "$get" --yes; e=$?

@@ -7,7 +7,10 @@
 # Also, the package the image carries has to be the one sealed by a rehearsal (its sum in a release/output/rehearsed-*), and the
 # image's copy has to equal that package. A guardian that does not get to run (exits ≥2) is a failure.
 # Usage: TONATIUH_BLOCKLIST=<file> check.sh <…-raspberrypi-arm64.img.xz> <sealed tonatiuh-<version>.tar.gz>   (sudo: loop and mount)
-# Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_SEALS=<folder> (or TONATIUH_SELLOS) instead of release/output.
+# It needs the pinned base image the build started from (release/matrix/images.sha256, in the cache build.sh uses; under sudo, the
+# invoking user's): what the build added or changed anywhere is checked against it (audit 0.5 S2).
+# Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_SEALS=<folder> (or TONATIUH_SELLOS) instead of release/output,
+# and TONATIUH_BASE_XZ=<file> instead of the pinned base image.
 set -uo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
@@ -18,7 +21,9 @@ v=$(basename "$xzimg" | sed -n 's/^tonatiuh-\(.*\)-raspberrypi-arm64\.img\.xz$/\
 mkdir -p "$HOME/.cache/tonatiuh-producto/tmp" && T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX") && [ -d "$T" ] ||
   { echo "could not make a temporary folder in $HOME/.cache/tonatiuh-producto/tmp" >&2; exit 2; }
 M=$T/raiz; mkdir -p "$M"; loop=; failures=0
-clean_up() { for m in "$M/boot/firmware" "$M"; do mountpoint -q "$m" && sudo umount -l "$m"; done; [ -n "$loop" ] && sudo losetup -d "$loop"; rm -rf "$T"; }
+bloop=
+clean_up() { for m in "$M/boot/firmware" "$M" "$T/base"; do mountpoint -q "$m" && sudo umount -l "$m"; done
+  for l in "$loop" "$bloop"; do [ -n "$l" ] && sudo losetup -d "$l"; done; rm -rf "$T"; }
 trap clean_up EXIT
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
 echo "SD image $v"
@@ -63,6 +68,25 @@ for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home
   [ -e "$M/$d" ] || continue
   (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null || fail "could not copy $d from the image: the check would see only part of it"   # relative: without the mount's path
 done
+# what the build added or changed anywhere in the image, against the pinned base image it started from (audit 0.5 S2): the folders
+# above are not all it writes (apt and dpkg, the engine, logs); what the base shipped untouched stays out
+testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
+if [ -n "$testing" ] && [ -n "${TONATIUH_BASE_XZ:-}" ]; then basexz=$TONATIUH_BASE_XZ
+else
+  read -r bsum _ _ < <(grep ' raspios-trixie-arm64 ' "$root/release/matrix/images.sha256")
+  basexz=$HOME/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz
+  [ -f "$basexz" ] || [ -z "${SUDO_USER:-}" ] || basexz=$(getent passwd "$SUDO_USER" | cut -d: -f6)/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz
+  [ -f "$basexz" ] && [ "$(sha256sum "$basexz" | cut -d' ' -f1)" = "$bsum" ] || basexz=
+fi
+if [ -z "$basexz" ]; then fail "no pinned base image to tell what the build added (release/sd-image/build.sh downloads it)"
+else
+  mkdir -p "$T/base"; xz -dc "$basexz" >"$T/base.img"; bloop=$(sudo losetup -rfP --show "$T/base.img")
+  if [[ $bloop =~ ^/dev/loop[0-9]+$ ]] && sudo mount -o ro "${bloop}p2" "$T/base"; then
+    # shellcheck disable=SC2024  # root reads the image; the report is this user's file
+    sudo python3 -I "$here/added.py" "$T/base" "$M" "$a" >"$T/added" 2>&1 && ok "what the build added or changed anywhere is checked too ($(tail -1 "$T/added"))" ||
+      fail "could not tell what the build added: $(tail -1 "$T/added")"
+  else fail "could not mount the base image"; fi
+fi
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
 # the SBOMs, flattened and without tzdata's zone catalog (usr/share/zoneinfo/): the rest of them is checked in full
 while IFS= read -r -d '' j; do python3 -I "$here/sbom-for-guardian.py" "$j" >"${j%.json}.txt" && rm "$j" || fail "could not read the SBOM ${j#"$a"/}"; done < <(find "$a" -name '*.spdx.json' -print0)

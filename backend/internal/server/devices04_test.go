@@ -161,7 +161,8 @@ func TestNetworkControllers(t *testing.T) {
 // release, gives none; docsBase is unchanged.
 func TestAboutGivesSiteBase(t *testing.T) {
 	for repo, want := range map[string]string{"https://github.com/example/tonatiuh/": "https://example.github.io/tonatiuh/v0.5.0/",
-		"https://github.com/Example-Org/tonatiuh/": "https://example-org.github.io/tonatiuh/v0.5.0/", "https://github.com/example/tonatiuh": "https://example.github.io/tonatiuh/v0.5.0/"} {
+		"https://github.com/Example-Org/tonatiuh/": "https://example-org.github.io/tonatiuh/v0.5.0/", "https://github.com/example/tonatiuh": "https://example.github.io/tonatiuh/v0.5.0/",
+		"https://github.com/o/r.git": "https://o.github.io/r/v0.5.0/", "https://github.com/o/r.git/": "https://o.github.io/r/v0.5.0/", "https://github.com/o/r/": "https://o.github.io/r/v0.5.0/"} { // a clone URL's .git is not part of the site's path (audit 0.5, W8)
 		if got := siteBase(repo, "0.5.0"); got == nil || *got != want {
 			t.Errorf("%s: %v", repo, got)
 		}

@@ -230,7 +230,7 @@ func siteBase(repo, version string) *string {
 // published: the site has only released versions (x.y.z); an -rc build has no pages there and the app falls back to docsBase.
 var published = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
-var githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/?$`)
+var githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$`) // a clone URL's .git is not part of the repository's name
 
 func deviceReport(repo string) *string {
 	if !repoShape.MatchString(repo) {

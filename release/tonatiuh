@@ -1214,6 +1214,11 @@ resume_03() {
     say "$(t "Se descartó $ROOT.update-state, de una actualización a $n que se interrumpió: $ROOT no es el árbol que migraba, así que no se tocó. La copia de $o sigue en $b; bórrala si ya no te sirve." "Discarded $ROOT.update-state, left by an interrupted update to $n: $ROOT is not the tree it was migrating, so it was left alone. The copy of $o is still in $b; delete it if you no longer need it.")"
     return 0
   fi
+  # tonatiuh.env already names the new version: the compose file, the CLI and the unit were switched before it, so a reboot has run
+  # the new version on this root since; its copy never goes back over that data, the switch is finished as decided (verification 0.5 VT3)
+  if [ "$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1)" = "$n" ]; then
+    printf 'backup=%s\nold=%s\n' "$b" "$o" >"$ROOT.update-finish"; rm -f "$ROOT/.update-03" "$ROOT.update-state"; return 0
+  fi
   [ -d "$b" ] || die "$(t "una actualización interrumpida dejó $ROOT.update-state, pero su copia $b ya no está: no se tocó nada" "an interrupted update left $ROOT.update-state, but its copy $b is gone: nothing was touched")"
   for c in "$ROOT/compose/compose.yml" "$b/compose/compose.yml"; do [ ! -f "$c" ] || $COMPOSE -f "$c" down >/dev/null 2>&1 || true; done
   f=$ROOT.$n-failed-$(date +%Y%m%d-%H%M%S)-$$

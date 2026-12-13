@@ -187,6 +187,22 @@ for cut in "$up" "$((up + 1))"; do
     ok "cut $cut: weeks later, 0.4.1 updates the live data, never the old 0.3 copy" || fail "cut $cut: update to 0.4.1 ($rc): $(cat "$ROOT/data/operacion.db"); $s"
 done
 
+# 10b. a cut as the new unit goes in (its systemctl daemon-reload): tonatiuh.env, the compose file, the CLI and the unit are already
+# 0.4's, so a reboot runs 0.4; update-finish was not written yet. A later update keeps the data written since (verification 0.5 VT3)
+install_03 || exit 1
+upgrade_ok; fake systemctl '[ "$1" != daemon-reload ] || [ ! -f "$STATE/cut-reload" ] || { rm -f "$STATE/cut-reload"; kill -9 -- "-$(cut -d" " -f5 /proc/$$/stat)"; }
+case "$1" in is-enabled) grep -qx "$3" "$STATE/enabled" 2>/dev/null; exit;; enable) echo "$3" >>"$STATE/enabled";; is-active) exit 3;; esac; exit 0'
+touch "$STATE/cut-reload"; setsid -w sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null
+b=$(ls -d "$ROOT".0.3.1-backup-*/ 2>/dev/null | head -1); b=${b%/}
+[ ! -e "$STATE/cut-reload" ] && [ -f "$ROOT.update-state" ] && [ ! -e "$ROOT.update-finish" ] && grep -q 'TONATIUH_VERSION=0.4.0' "$ROOT/tonatiuh.env" &&
+  ok "(cut at the new unit's daemon-reload: 0.4 on disk, update-state left, no update-finish)" || fail "unit cut not staged: $(ls "$(dirname "$ROOT")")"
+echo "three weeks of 0.4 data" >"$ROOT/data/operacion.db"   # 0.4 ran since the reboot
+package_041; s=$(sh "$ROOT/tonatiuh" update "$tmp/p041" --yes 2>&1 </dev/null); rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$ROOT/data/operacion.db" 2>/dev/null)" = "three weeks of 0.4 data" ] && [ -z "$(ls -d "$ROOT".*-failed-* 2>/dev/null)" ] &&
+  grep -q 'TONATIUH_VERSION=0.4.1' "$ROOT/tonatiuh.env" && ok "cut at the unit: weeks later, 0.4.1 updates the live data, never the old 0.3 copy" ||
+  fail "cut at the unit ($rc): $(cat "$ROOT/data/operacion.db" 2>/dev/null); $(ls -d "$ROOT".*-failed-* 2>/dev/null); $s"
+[ -n "$b" ] && [ -d "$b" ] && [ -z "$(ls "$b".*.03 2>/dev/null)" ] && grep -qF "$b" <<<"$s" && ok "cut at the unit: the 0.3 copy stays, named, and the outside copies go" || fail "cut at the unit, copy: $(ls -d "$b"* 2>/dev/null)"
+
 # 11. an update cut halfway, then the root uninstalled and 0.4 installed fresh (VM1): the leftover state file is not this
 # install's; it is discarded with a notice naming the 0.3 copy, and the update goes on from the fresh install
 install_03 || exit 1

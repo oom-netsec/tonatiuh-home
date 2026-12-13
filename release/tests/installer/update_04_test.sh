@@ -49,4 +49,13 @@ s=$(sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?
 [ -f "$ROOT/install.json" ] && [ ! -e "$ROOT/mark" ] && [ -f "$copy/mark" ] && [ ! -e "$ROOT.update-state" ] && [ ! -e "$ROOT/.update-03" ] &&
   ok "update-state and update-finish both there: the 0.3 copy is not restored, the state is dropped" || fail "state+finish ($rc): $(ls "$ROOT" | head -5); $s"
 [ "$rc" = 0 ] && grep -q 'TONATIUH_VERSION=0.1.1' "$ROOT/tonatiuh.env" && ok "and the update goes on" || fail "state+finish, no update ($rc): $s"
+# verification 0.5 VT9 (audit 0.5 T9): a kill once the new version is up (here, as its firewall limit is applied) is no longer a
+# rollback: the new version stays, nothing is stopped or put back, and it does not claim to have gone back
+setup debian-13; with_docker; tonatiuh install --yes --firewall no --limit yes >"$tmp/s" 2>&1 || fail "install --limit yes: $(tail -2 "$tmp/s")"
+fake iptables '[ "$1 $2 $3" != "-t raw -N" ] || [ ! -f "$STATE/limit-term" ] || { rm -f "$STATE/limit-term"; kill -TERM "$PPID"; }; [ "$1" != -C ] || exit 1; exit 0'
+touch "$STATE/limit-term"; : >"$LOG"
+s=$(LANG=C.UTF-8 sh "$ROOT/tonatiuh" update "$tmp/new" --yes 2>&1 </dev/null); rc=$?
+[ ! -e "$STATE/limit-term" ] && grep -q 'TONATIUH_VERSION=0.1.1' "$ROOT/tonatiuh.env" && ! grep -q 'went back' <<<"$s" &&
+  [ -z "$(sed -n '/ up -d --wait/,$p' "$LOG" | grep -E 'compose .* (down|stop)')" ] &&
+  ok "killed after the new version is up: it stays up, nothing rolled back" || fail "killed after up ($rc): $(tail -3 "$LOG"); $s"
 finish "update within 0.4"

@@ -37,17 +37,30 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
   esac
   [ "${1:-}" = 7z ] && printf '7z\274\257\047\034\000\004algo' >"$r/opt/tonatiuh-package/9.9.9/extra.7z"
   [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
+  # its one layer, unpacked (overlay2/<cache id>/diff), as it is in the package's images (verification 0.5 S8: the same files)
+  e=$r/var/lib/docker/overlay2/c0ffee000000/diff; mkdir -p "$e/etc"; echo ID=x >"$e/etc/os-release"
+  # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
+  # «repo-url»: the engine's binary carries the repository URL build.sh links in (its owner on the blocklist); «repo-handle»: and the handle alone
+  case ${1:-} in repo-*) printf '\177ELF\0\0https://example.com/Ciudad_Falsa/tonatiuh/\0\0' >"$e/servicio"
+    [ "$1" = repo-handle ] && printf 'user\0Ciudad_Falsa\0' >>"$e/servicio" ;; esac
+  case ${1:-} in engine-ca*) mkdir -p "$e/etc/ssl/certs" "$e/etc/otra"
+    if [ "$1" = engine-ca ]; then echo "MIIB aslaF_daduiC xyz" >"$e/etc/ssl/certs/ca-certificates.crt"; else echo "MIIB aslaF_daduiC xyz" >"$e/etc/otra/x.crt"; fi ;; esac
   # 0.5: the engine in the image, holding the package's arm64 images (a docker-archive appended to the images tar); «engine-extra»: one more
   python3 -I - "$tmp" "$r" "${1:-}" <<'PY2'
 import hashlib, io, json, os, sys, tarfile
-t, r, case = sys.argv[1:]; diff = "sha256:" + hashlib.sha256(b"layer").hexdigest()   # one layer: its chain id is its diff id
+t, r, case = sys.argv[1:]; cache = "c0ffee000000"; e = f"{r}/var/lib/docker/overlay2/{cache}/diff"
+lt = io.BytesIO()   # the layer as the package carries it: a tar of its diff (one layer: its chain id is its diff id)
+with tarfile.open(fileobj=lt, mode="w", format=tarfile.PAX_FORMAT) as a:
+    for p in sorted(os.path.relpath(os.path.join(w, n), e) for w, ds, fs in os.walk(e) for n in ds + fs):
+        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uid=0, gid=0, uname="root", gname="root", mtime=0))
+layer = lt.getvalue(); diff = "sha256:" + hashlib.sha256(layer).hexdigest()
 body = json.dumps({"rootfs": {"type": "layers", "diff_ids": [diff]}}).encode(); h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
 with tarfile.open(fileobj=b, mode="w:gz") as a:
-    for n, d in ((f"{h}.json", body), ("manifest.json", json.dumps([{"Config": f"{h}.json", "RepoTags": ["tonatiuh-product/core:9.9.9"], "Layers": []}]).encode())):
+    for n, d in ((f"{diff[7:]}.tar", layer), (f"{h}.json", body), ("manifest.json", json.dumps([{"Config": f"{h}.json", "RepoTags": ["tonatiuh-product/core:9.9.9"], "Layers": [f"{diff[7:]}.tar"]}]).encode())):
         i = tarfile.TarInfo(n); i.size = len(d); a.addfile(i, io.BytesIO(d))
 open(f"{t}/images-arm64.tar.gz", "wb").write(b.getvalue())
-d = f"{r}/var/lib/docker/image/overlay2"; os.makedirs(f"{d}/imagedb/content/sha256"); os.makedirs(f"{r}/var/lib/docker/overlay2/{h[:12]}/diff/etc")
-open(f"{d}/imagedb/content/sha256/{h}", "wb").write(body); open(f"{r}/var/lib/docker/overlay2/{h[:12]}/diff/etc/os-release", "w").write("ID=x\n")
+d = f"{r}/var/lib/docker/image/overlay2"; os.makedirs(f"{d}/imagedb/content/sha256")
+open(f"{d}/imagedb/content/sha256/{h}", "wb").write(body)
 if case == "engine-extra": open(f"{d}/imagedb/content/sha256/{'7' * 64}", "w").write("{}")
 json.dump({"Repositories": {"tonatiuh-product/core": {"tonatiuh-product/core:9.9.9": f"sha256:{h}"}}}, open(f"{d}/repositories.json", "w"))
 # its tar-split (the layer's tar headers, base64 in gzipped JSON); «tarsplit-term»: the blocklist inside an encoded header (an owner)
@@ -62,16 +75,10 @@ raw, ts, end = lb.getvalue(), [], 0
 for m in tarfile.open(fileobj=io.BytesIO(raw)).getmembers():
     ts += [{"type": 2, "payload": base64.b64encode(raw[end:m.offset_data]).decode()}, {"type": 1, "name": m.name, "size": m.size}]; end = m.offset_data + m.size
 ts.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
-ld = f"{d}/layerdb/sha256/{diff[7:]}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12]); open(f"{ld}/diff", "w").write(diff)
+ld = f"{d}/layerdb/sha256/{diff[7:]}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(cache); open(f"{ld}/diff", "w").write(diff)
 open(f"{ld}/tar-split.json.gz", "wb").write(gzip.compress("".join(json.dumps(e) + "\n" for e in ts).encode(), mtime=0))
 PY2
   [ "${1:-}" = no-arm64 ] || tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
-  # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
-  # «repo-url»: the engine's binary carries the repository URL build.sh links in (its owner on the blocklist); «repo-handle»: and the handle alone
-  case ${1:-} in repo-*) e=$(ls -d "$r"/var/lib/docker/overlay2/*/diff); printf '\177ELF\0\0https://example.com/Ciudad_Falsa/tonatiuh/\0\0' >"$e/servicio"
-    [ "$1" = repo-handle ] && printf 'user\0Ciudad_Falsa\0' >>"$e/servicio" ;; esac
-  case ${1:-} in engine-ca*) e=$(ls -d "$r"/var/lib/docker/overlay2/*/diff); mkdir -p "$e/etc/ssl/certs" "$e/etc/otra"
-    if [ "$1" = engine-ca ]; then echo "MIIB aslaF_daduiC xyz" >"$e/etc/ssl/certs/ca-certificates.crt"; else echo "MIIB aslaF_daduiC xyz" >"$e/etc/otra/x.crt"; fi ;; esac
   # the pinned base image the build started from (audit 0.5 S2): what it shipped untouched is not the build's (its zone catalog, say)
   mkdir -p "$tmp/tree/base/usr/share/zoneinfo/America" "$r/usr/share/zoneinfo/America"
   echo "TZif2 Ciudad_Falsa" >"$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa"; cp "$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa" "$r/usr/share/zoneinfo/America/"

@@ -17,12 +17,34 @@ mkdir -p "$t/y.d/def.tar.d/usr/share/ieee-data"; echo "Ciudad_Falsa" >"$t/y.d/de
 # an ELF with Go's zone catalog (a stored zip of TZif entries), one with a zip that is not it, one with too few entries
 python3 -I - "$t" <<'PY'
 import io, sys, zipfile
+# a minimal valid TZif (version 2): header, no transitions, one type (UTC), its abbreviation, then the same for v2 and a footer
+import struct
+def tzif():
+    h = lambda: b"TZif2" + bytes(15) + struct.pack(">6l", 0, 0, 0, 0, 1, 4)
+    body = struct.pack(">lBB", 0, 0, 0) + b"UTC\0"
+    return h() + body + h() + body + b"\nUTC0\n"
+TZ = tzif()
 def z(n, bad=False):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as f:
         for i in range(n):
-            f.writestr("America/Ciudad_Falsa" if i == 7 else f"Area/City_{i}", b"NOTZ" if bad and i == 3 else b"TZif2 data")
+            f.writestr("America/Ciudad_Falsa" if i == 7 else f"Area/City_{i}", b"NOTZ" if bad and i == 3 else TZ)
     return b.getvalue()
+# audit 0.5 S10: a zip whose entries only start with «TZif» (text after it, not a TZif header) is not Go's catalog, and neither is
+# one with bytes between its last entry and its central directory
+def fake(n):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as f:
+        for i in range(n): f.writestr(f"Area/City_{i}", b"TZif wifi Ciudad_Falsa")
+    return b.getvalue()
+def gap(n):
+    d = z(n); e = d.rfind(b"PK\x01\x02"); first_cd = d.find(b"PK\x01\x02")
+    import struct as st
+    size, off = st.unpack("<II", d[-22 + 12:-22 + 20])
+    d = d[:first_cd] + b"Ciudad_Falsa hidden" + d[first_cd:]
+    return d[:-22] + d[-22:-22 + 16] + st.pack("<I", off + 19) + d[-2:]
+open(f"{sys.argv[1]}/notes.bin", "wb").write(b"\x7fELF head " + fake(101) + b" tail")
+open(f"{sys.argv[1]}/gap.bin", "wb").write(b"\x7fELF head " + gap(150) + b" tail")
 for name, data in (("go", z(150)), ("notz", z(150, True)), ("few", z(20))):
     open(f"{sys.argv[1]}/{name}.bin", "wb").write(b"\x7fELF head " + data + b" tail")
 import os   # the same binary inside a packed layer and inside an engine layer
@@ -107,6 +129,8 @@ kept y.d/def.tar.d/usr/share/ieee-data/oui.txt "an oui.txt that is not the pinne
 grep -q Ciudad_Falsa "$t/go.bin" && fail "Go's zone catalog was not cut out of the ELF" || ok "Go's zone catalog: cut out of the ELF"
 grep -q '^.ELF head  tail$' "$t/go.bin" && ok "and the rest of the ELF is kept" || fail "the rest of the ELF changed"
 ! grep -q Ciudad_Falsa "$t/x.d/abc.tar.d/servicio" "$t/var/lib/docker/overlay2/0123abcd/diff/servicio" && ok "and inside a packed layer and an engine layer" || fail "Go's catalog left in a layer's binary"
+grep -q Ciudad_Falsa "$t/notes.bin" && ok "a zip of «TZif» text entries (no TZif header): not Go's catalog, kept" || fail "a fake zone catalog was cut out"
+grep -q 'Ciudad_Falsa hidden' "$t/gap.bin" && ok "bytes between the last entry and the central directory: not cut with the catalog" || fail "a gap before the central directory was cut"
 grep -q Ciudad_Falsa "$t/notz.bin" && ok "a zip with an entry that is not TZif: kept" || fail "a zip that is not the zone catalog was cut"
 grep -q Ciudad_Falsa "$t/few.bin" && ok "a zip of only a few TZif entries: kept" || fail "a small zip was cut"
 [ ! -e "$t/p.tar" ] && grep -qx Ciudad_Falsa "$t/p.tar.headers.txt" && ok "an unpacked tar: read through its headers (the owner's name)" || fail "the tar's headers: $(cat "$t/p.tar.headers.txt" 2>&1)"

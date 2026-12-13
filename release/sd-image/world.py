@@ -45,6 +45,27 @@ def layer(d):
         gone(o, f"the IEEE OUI registry (ieee-data {OUI[0]})")
 
 
+def tzif(b):
+    # a real TZif file (RFC 8536): the header's magic, version and reserved bytes, and counts its size can hold (audit 0.5 S10)
+    if len(b) < 44 or b[:4] != b"TZif" or b[4:5] not in (b"\0", b"2", b"3", b"4") or b[5:20] != bytes(15):
+        return False
+    isut, isstd, leap, timec, typec, charc = struct.unpack(">6l", b[20:44])
+    if typec < 1 or charc < 1 or min(isut, isstd, leap, timec) < 0 or isut not in (0, typec) or isstd not in (0, typec):
+        return False
+    return len(b) >= 44 + timec * 5 + typec * 6 + charc + leap * 8 + isstd + isut
+
+
+def contiguous(z, data, cd):
+    # the zip's local entries run from its start to its central directory, with nothing between or after them
+    end = 0
+    for i in sorted(z.infolist(), key=lambda x: x.header_offset):
+        if i.header_offset != end or data[end:end + 4] != b"PK\x03\x04":
+            return False
+        n, e = struct.unpack("<HH", data[end + 26:end + 30])
+        end += 30 + n + e + i.compress_size
+    return end == cd
+
+
 def go_tzdata(b):
     # (start, end) of Go's embedded zone catalog, or None: a zip ending at its end record whose every entry is TZif data
     e = b.rfind(b"PK\x05\x06")
@@ -55,7 +76,7 @@ def go_tzdata(b):
             try:
                 z = zipfile.ZipFile(io.BytesIO(b[s:e + 22]))
                 names = z.namelist()
-                if len(names) > 100 and all(z.read(n)[:4] == b"TZif" for n in names):
+                if len(names) > 100 and contiguous(z, b[s:e + 22], offset) and all(tzif(z.read(n)) for n in names):
                     return s, e + 22
             except (zipfile.BadZipFile, ValueError, OSError, EOFError):
                 pass

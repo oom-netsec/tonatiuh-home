@@ -55,6 +55,8 @@ bad=[f for f in ("README.md","README.es.md","docs/installation.md","docs/es/inst
 if bad: sys.exit("they download another package than tonatiuh-"+v+".tar.gz: "+", ".join(bad))'; echo "  ✓ the version's release notes, and the package the guides name"
 # audit 0.5 G3: this version is newer than the 0.4 package the update cells start from (a tip still calling itself 0.4.0 seals nothing)
 v=$(cat release/version); f=$(cut -c67- release/matrix/from-0.4.0.sha256); f=${f#tonatiuh-}; f=${f%.tar.gz}
+# verification 0.5 VG4: pre-releases are not sealed (assemble.sh and the matrix's update cells take only x.y.z)
+[[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release/version ($v) is not x.y.z: pre-releases are not sealed" >&2; exit 1; }
 [ "$v" != "$f" ] && [ "$(printf '%s\n%s\n' "$f" "$v" | sort -V | tail -1)" = "$v" ] || { echo "release/version ($v) is not newer than $f, the version the update cells start from" >&2; exit 1; }
 echo "  ✓ release/version ($v) is newer than $f, the update cells' starting version"
 ROOT_RELEASE=$PWD/release; T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # the third-party code we build: intact modules and no known vulnerabilities

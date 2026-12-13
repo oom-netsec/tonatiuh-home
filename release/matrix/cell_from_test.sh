@@ -49,4 +49,14 @@ out=$(TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$here/cell.sh" getupdat
 [ $e = 2 ] && grep -q 'from-0.4.0.sha256' <<<"$out" && echo "  ✓ a getupdate04 cell checks its 0.4.0 package against the pin before the VM" || { echo "  ✗ getupdate04 wrong package: exit $e: $out"; failures=1; }
 grep -q 'env -i PATH=/usr/bin:/bin' "$here/from-04.sh" && grep -q 'fake_release' "$here/from-04.sh" &&
   echo "  ✓ from-04.sh updates through get.sh from the fake Release with a reduced PATH for getupdate04" || { echo "  ✗ from-04.sh has no get.sh update with a reduced PATH"; failures=1; }
+# audit 0.5 T12: FROM never stands in for the pinned package of the seal's update cells (a cell that does not exist: a regression
+# stops at «unknown cell», never at a download); and from-04.sh checks a metric's history and a settings value across the update
+for c in update update04 getupdate04; do
+  out=$(FROM=$tmp/p.tar.gz HOME=$tmp "$here/cell.sh" "$c:nowhere-amd64" "$tmp/p.tar.gz" 2>&1); e=$?
+  [ $e = 2 ] && grep -q "FROM is not taken" <<<"$out" || { echo "  ✗ FROM with $c:<cell>: exit $e: $out"; failures=1; }
+done
+[ "$failures" = 0 ] && echo "  ✓ FROM with an update:, update04: or getupdate04: cell: refused before any VM (their package is the pinned one)"
+grep -q 'metric=pc.$device.cpu' "$here/from-04.sh" && grep -q 'points 24 "$t_update" ||' "$here/from-04.sh" &&
+  grep -q 'api /session/preferences -X PUT' "$here/from-04.sh" && grep -q "api /session | jq '.preferences' | mine" "$here/from-04.sh" &&
+  echo "  ✓ from-04.sh records a metric and a settings value before the update and reads both back after" || { echo "  ✗ from-04.sh does not read back a metric and a setting"; failures=1; }
 exit "$failures"

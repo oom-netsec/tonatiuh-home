@@ -10,8 +10,10 @@ name=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?u
 # the seal's own cells (audit 0.4, R9): «update:<cell>» updates from 0.3.1 and «update04:<cell>» from 0.4.0 (FROM, below), «camera:<cell>»
 # proves video end to end
 mode=; cell=$name; case $name in update:* | update04:* | getupdate04:* | camera:* | get:*) mode=${name%%:*} cell=${name#*:} ;; esac
-# FROM=<older package> (the update cell, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
+# FROM=<older package> (the update cell of a plain cell only, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
 from=${FROM:-}
+# the seal's update cells update from the pinned package only: FROM would skip the pin check (audit 0.5 T12)
+case $mode in update | update04 | getupdate04) [ -z "$from" ] || { echo "$mode cell: FROM is not taken here: its package is the pinned one (TONATIUH_FROM / TONATIUH_FROM_04, checked against from-0.3.1.sha256 / from-0.4.0.sha256)" >&2; exit 2; } ;; esac
 if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, kept by the maintainer outside the repo, checked against its pin
   from=${TONATIUH_FROM:-$here/../output/publicar-0.3.1/tonatiuh-0.3.1.tar.gz}
   [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.3.1.sha256")" ] ||

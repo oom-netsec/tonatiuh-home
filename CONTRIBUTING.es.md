@@ -79,7 +79,7 @@ En orden, con las cuatro exportadas (`export TONATIUH_REPO_URL="$(cat <carpeta p
 4. Todos los archivos de esa carpeta, los `.sig` incluidos, se suben a la Release `v<versión>` de GitHub: `get.sh` baja de ahí `SHA256SUMS` y `SHA256SUMS.sig`, y sin ellos no instala nada.
 5. El sitio de los manuales: `npm ci` en `release/docs-site`, luego `node release/docs-site/site.mjs <salida> <versión> "$TONATIUH_REPO_URL"` y `release/docs-site/publish.sh <salida> <checkout de gh-pages> <versión>`. Primero pasa el guardián con la lista negra sobre el sitio armado, luego pone `v<versión>/` en el checkout y hace el commit; imprime la orden para subirlo, y subirlo es del dueño.
 
-La URL es la única cadena de la lista negra que se permite en lo publicado, solo en binarios y solo exacta: `clean.sh` y el guardián quitan esa cadena exacta (con mayúsculas y todo) antes de buscar, así que cualquier otra cosa de la lista sigue en rojo.
+La URL es la única cadena de la lista negra que se permite en lo publicado, y solo exacta: en binarios, donde `clean.sh` y el guardián quitan esa cadena exacta (con mayúsculas y todo) antes de buscar, y en el sitio de los manuales, cuyas páginas enlazan al repositorio, donde `publish.sh` la quita de cada archivo antes de que el guardián los lea. Cualquier otra cosa de la lista sigue en rojo.
 
 ## El guardián y gitleaks
 

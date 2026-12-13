@@ -74,7 +74,7 @@ less get.sh
 sh get.sh
 ```
 
-It downloads the latest release's `SHA256SUMS` and checks its signature with the release public key written inside it, whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; then the package, its sum and its signature. It stops at the first thing that does not match. Then it runs the installer, or, if Tonatiuh is already installed, updates it instead. It asks before using `sudo`, and it needs `curl` (or `wget`), `ssh-keygen`, `sha256sum` and `tar`. `sh get.sh --version 0.5.0` takes that version; any other option goes to the installer.
+It downloads the latest release's `SHA256SUMS` and checks its signature with the release public key written inside it, whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; then the package, its sum and its signature. It stops at the first thing that does not match. Then it runs the installer, or, if Tonatiuh is already installed, updates it instead. It asks before using `sudo`, and it needs `curl` (or GNU `wget`: BusyBox's, as on Alpine, cannot keep to https, so install `curl` there), `ssh-keygen`, `sha256sum` and `tar`. `sh get.sh --version 0.5.0` takes that version. On a new install any other option goes to the installer, except `--key` and `--require-signature`, which get.sh refuses: it always checks with its own key. Of those options an update takes only `--yes` and `--root`, and ignores the rest.
 
 The same without reading it first, as one line:
 

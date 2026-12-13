@@ -35,7 +35,7 @@ echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://download
 [ -z "$(ls "$H/.cache/tonatiuh-producto/tmp")" ] && ok "and deletes its work folder" || fail "left: $(ls "$H/.cache/tonatiuh-producto/tmp")"
 # 4. with the image's loop: no chroot or qemu on the laptop (the engine goes in through the arm64 VM, in-vm.sh), and it copies the
 #    package and the enabled unit
-fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
+fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) readlink -f "$(ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1)";; esac; exit 0'
 fake dumpe2fs 'printf "Block count: 1000\nBlock size: 4096\n"'; fake resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
 fake sfdisk 'case " $* " in *" -d "*) echo "/dev/loop7p2 : start=     1064960, size= 5013504, type=83";; esac; exit 0'
 fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
@@ -68,10 +68,10 @@ env HOME="$H" PATH="$F:$PATH" TONATIUH_PRUEBA=1 TONATIUH_IMAGENES="$tmp/pins" TO
 grep -q 'mirror.invalid' "$tmp/s" && ok "TONATIUH_PRUEBA and TONATIUH_IMAGENES still work" || fail "old names: $(tail -1 "$tmp/s")"
 # 7. a device that is not /dev/loopN, even if it claims to be the image's: not touched or released
 echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
-fake losetup 'case "$*" in *--show*) echo /dev/sda;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
+fake losetup 'case "$*" in *--show*) echo /dev/sda;; *BACK-FILE*) readlink -f "$(ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1)";; esac; exit 0'
 : >"$L"; run && fail "with /dev/sda it should not go on" || { ! grep -qE '^(parted|mount|e2fsck) ' "$L" && ! grep -q '^losetup -d /dev/sda' "$L" && ok "/dev/sda is not a loop: neither touched nor released" || fail "touched /dev/sda"; }
 # 8. the shrink: fsck first, never below the minimum plus 2 GiB free, partition ≥ file system, image ≥ partition
-fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1;; esac; exit 0'
+fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) readlink -f "$(ls -1 "$HOME"/.cache/tonatiuh-producto/tmp/imagen-sd.*/imagen.img 2>/dev/null | head -1)";; esac; exit 0'
 fake dumpe2fs 'printf "Block count: 2000000\nBlock size: 4096\n"'; fake resize2fs '[ "${1:-}" = -P ] && echo "Estimated minimum size of the filesystem: 500"; exit 0'
 fake sfdisk 'case " $* " in *" -d "*) echo "imagen.img2 : start=     1064960, size= 5013504, type=83";; *" -N "*) read -r l; echo "sfdisk-input $l" >>"'"$L"'";; esac; exit 0'
 rm -f "$tmp/out"/*; : >"$L"; run || fail "build failed: $(tail -2 "$tmp/s")"

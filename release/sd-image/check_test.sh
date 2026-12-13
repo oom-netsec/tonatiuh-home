@@ -11,7 +11,8 @@ F=$tmp/fakes; mkdir -p "$F" "$tmp/home/.cache/tonatiuh-producto/tmp"
 fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
-fake mount 'for x; do t=$x; done; case "$t" in */base) cp -a "$TREE/base/." "$t";; *) case "$*" in *p2*) cp -a "$TREE/root/." "$t";; *p1*) cp -a "$TREE/boot/." "$t";; esac;; esac'
+# by the device argument itself, never by «$*»: a temporary path can hold «p2» by chance (verification 0.5 VS6)
+fake mount 'for x; do d=${t:-}; t=$x; done; case "$t" in */base) cp -a "$TREE/base/." "$t";; *) case "$d" in /dev/loop7p2) cp -a "$TREE/root/." "$t";; /dev/loop7p1) cp -a "$TREE/boot/." "$t";; esac;; esac'
 # the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it
 fake dumpe2fs 'echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
 tree() { # $1: if «other», the image's package is not the sealed one; «layer», the blocklist inside a layer of the images; «7z», a 7z in it

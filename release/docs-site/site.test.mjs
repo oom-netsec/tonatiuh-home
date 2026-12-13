@@ -102,6 +102,27 @@ test('only what git tracks: an untracked page or image under docs/ is not publis
   assert.ok(!existsSync(join(out, 'v9.9.9/untracked.html')) && !existsSync(join(out, 'v9.9.9/screenshots/untracked.png')), 'an untracked file reached the site');
 });
 
+test('raw HTML: attribute values escaped, a stray «<» or «>» escaped, comments dropped', async () => {
+  const src = small(); const out = mkdtempSync(join(tmpdir(), 'out-'));
+  writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n<p title=\'" onmouseover="alert(5)\'>t</p>\n\n<p>1 < 2 > 0</p>\n\n<!-- a private note -->\n');
+  await build({ src, out, version: '9.9.9', repo, theme });
+  const g = readFileSync(join(out, 'v9.9.9/glossary.html'), 'utf8');
+  assert.match(g, /<p title="&quot; onmouseover=&quot;alert\(5\)">/); assert.doesNotMatch(g, /onmouseover="/);
+  assert.match(g, /1 &lt; 2 &gt; 0/); assert.doesNotMatch(g, /private note/);
+});
+
+test('an untracked image under brand/ or a tracked symbolic link stops the build', async () => {
+  let src = small(); writeFileSync(join(src, 'brand/untracked.svg'), '<svg/>'); writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n![x](../brand/untracked.svg)\n');
+  await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), /untracked\.svg: not an image under brand\//);
+  for (const name of ['docs/link.png', 'docs/link.md', 'brand/link.svg']) {   // the target is git-ignored: a link would publish it all the same
+    src = small(); mkdirSync(join(src, '.secret')); writeFileSync(join(src, '.secret/x.txt'), 'secret'); writeFileSync(join(src, '.gitignore'), '.secret/\n');
+    symlinkSync(relative(dirname(join(src, name)), join(src, '.secret/x.txt')), join(src, name));
+    if (name.startsWith('brand/')) writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n![x](../brand/link.svg)\n');
+    execFileSync('git', ['-C', src, 'add', '-A']);
+    await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), new RegExp(`${name.replace('.', '\\.')}: a symbolic link`), name);
+  }
+});
+
 test('a link to a page or anchor that does not exist stops the build', async () => {
   const src = small(); writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n[x](installation.md#nowhere)\n');
   await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), /installation\.md#nowhere/);
@@ -114,6 +135,8 @@ test('a link to a page that does not exist stops the build', async () => {
 test('only http, https and mailto links; nothing loaded from another site; an image outside docs/ only from brand/', async () => {
   for (const [line, why] of [['[x](javascript:alert(4))', /javascript:alert\(4\): not an http/], ["<a href='javascript:alert(4)'>x</a>", /javascript:alert\(4\): not an http/],
     ['<a href=javascript:alert(4)>x</a>', /javascript:alert\(4\): not an http/], ['[x](//other.example/)', /other\.example\/: not an http/],
+    ['[x](https:other.md)', /https:other\.md: not an http/], ['<a href="http:glossary.md">x</a>', /http:glossary\.md: not an http/],
+    ['[x](%zz.md)', /docs\/glossary\.md: %zz\.md: a bad % escape/],
     ["<img src='https://other.example/t.gif'>", /t\.gif: an image from another site/], ['![x](https://other.example/t.gif)', /t\.gif: an image from another site/],
     ['<img srcset="screenshots/a.png 1x, https://other.example/t.gif 2x">', /t\.gif: an image from another site/],
     ['![x](../.secret/note.txt)', /note\.txt: not an image under brand\//], ['![x](../brand/notes.txt)', /notes\.txt: not an image under brand\//],

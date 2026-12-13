@@ -24,6 +24,8 @@ while [ "$i" -lt "$n" ]; do
     *) set -- "$@" "$a" ;;
   esac
 done
+# a --key that names no file is a mistake, never a quiet way past the signature (verification 0.5 VT8)
+[ -z "$key" ] || [ -f "$key" ] || { t "tonatiuh: --key $key no es un archivo: no se instala." "tonatiuh: --key $key is not a file: not installing." >&2; exit 1; }
 (cd "$HERE" && sha256sum -c SHA256SUMS >/dev/null 2>&1) || {
   t "tonatiuh: el paquete no coincide con su SHA256SUMS (un archivo cambió o falta): no se instala. Vuelve a bajarlo." \
     "tonatiuh: the package does not match its SHA256SUMS (a file changed or is missing): not installing. Download it again." >&2; exit 1; }

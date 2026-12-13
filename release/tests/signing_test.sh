@@ -68,4 +68,7 @@ run --key "$tmp/o-tab" --plan && grep -qi 'warning.*not the release key' "$tmp/s
 build; "$R/release/sign.sh" "$tmp/key" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1
 run --llave "$tmp/other.pub" --plan; ! grep -q 'install ran' "$tmp/s" && ok "--llave with another key: stops" || fail "--llave other: $(cat "$tmp/s")"
 "$R/release/sign.sh" "$tmp/missing" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1 && fail "sign.sh with a missing key should fail" || ok "sign.sh without the key: fails"
+# verification 0.5 VT8: --key naming no file never quietly drops the check of a .sig that is there
+build; "$R/release/sign.sh" "$tmp/key" "$tmp/d/tonatiuh-9.9.9.tar.gz" >/dev/null 2>&1
+run --key "$tmp/missing.pub" --plan; ! grep -q 'install ran' "$tmp/s" && grep -q 'missing.pub' "$tmp/s" && ok "--key with a missing file, without --require-signature: stops, naming it" || fail "--key missing, no require: $(cat "$tmp/s")"
 echo; [ "$failures" = 0 ] && echo "signing: all green" || echo "signing: $failures red"; [ "$failures" = 0 ]

@@ -1277,6 +1277,10 @@ cmd_update() {
     shift
   done
   [ -r "$p/version.txt" ] || die "$(t "uso: update <carpeta del paquete nuevo> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]" "usage: update <new package folder> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]")"
+  # absolute, as install.sh does: «update .» looks for the signature next to the folder, not inside it (verification 0.5 VT2)
+  p=$(cd "$p" && pwd)
+  # a --key that names no file is a mistake, never a quiet way past the signature (VT8)
+  [ -z "$UKEY" ] || [ -f "$UKEY" ] || die "$(t "--key $UKEY no es un archivo: no se actualiza." "--key $UKEY is not a file: not updating.")"
   verify_package "$p"
   load_env
   # the new version's CLI does the update: it knows what its own version needs (unit, configuration)

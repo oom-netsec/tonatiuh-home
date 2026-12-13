@@ -9,7 +9,7 @@ r=$tmp/repo; mkdir -p "$r/release/ci" "$r/release/matrix" "$tmp/bin"
 cp "$R/release/rehearse.sh" "$R/release/env.sh" "$r/release/"; echo 9.9.9 >"$r/release/version"
 # the fakes fail when their flag file exists in $tmp: ci-fails, matrix-fails, build-fails-once (only the first build), bad-sum
 printf '#!/bin/sh\necho "$TONATIUH_BLOCKLIST" >"%s/list-seen"; echo "${LEAKED:-}" >"%s/leak-seen"\n[ ! -f "%s/ci-fails" ] || exit 2\n' "$tmp" "$tmp" "$tmp" >"$r/release/ci/all.sh"
-printf '#!/bin/sh\necho "$*" >"%s/matrix-args"\necho "${TONATIUH_FROM:-}" >"%s/from-seen"\necho "${TONATIUH_FROM_04:-}" >"%s/from04-seen"\n[ ! -f "%s/matrix-fails" ] || exit 1\n' "$tmp" "$tmp" "$tmp" "$tmp" >"$r/release/matrix/matrix.sh"
+printf '#!/bin/sh\necho "$*" >"%s/matrix-args"\necho "${TONATIUH_FROM:-}" >"%s/from-seen"\necho "${TONATIUH_FROM_04:-}" >"%s/from04-seen"\nprintf "| cell1 | abc | verde |\\n" >release/matrix/result-9.9.md\n[ ! -f "%s/matrix-fails" ] || exit 1\n' "$tmp" "$tmp" "$tmp" "$tmp" >"$r/release/matrix/matrix.sh"
 cat >"$r/release/build.sh" <<C
 #!/bin/sh
 NO_REPRO=$tmp/no-repro
@@ -19,11 +19,12 @@ echo "RELEASES='https://example.com/someone/tonatiuh/releases'" >release/output/
 [ ! -f "$tmp/bad-sum" ] || printf '%064d  tonatiuh-9.9.9.tar.gz\n' 0 >release/output/tonatiuh-9.9.9.tar.gz.sha256
 [ ! -f "$tmp/build-fails-once" ] || { rm -f "$tmp/build-fails-once"; exit 1; }
 C
-# the SD image, its check and the offline cells (audit 0.5 S5): fakes that say they ran; the offline cell fails when $tmp/offline-fails exists
+# the SD image, its check and the offline cells (audit 0.5 S5): fakes that say they ran; the cell with a router fails when
+# $tmp/offline-fails exists, the one without when $tmp/offline-no-router-fails does
 mkdir -p "$r/release/sd-image"
 printf '#!/bin/sh\necho "sd-build $*" >>"%s/sd"\nv=$(cat release/version); echo image | xz >release/output/tonatiuh-$v-raspberrypi-arm64.img.xz; (cd release/output && sha256sum tonatiuh-$v-raspberrypi-arm64.img.xz >tonatiuh-$v-raspberrypi-arm64.img.xz.sha256); echo "docker.io 1" >release/output/tonatiuh-$v-raspberrypi-arm64.engine.txt\n' "$tmp" >"$r/release/sd-image/build.sh"
 printf '#!/bin/sh\necho "sd-check $*" >>"%s/sd"\n' "$tmp" >"$r/release/sd-image/check.sh"
-printf '#!/bin/sh\necho "offline $*" >>"%s/sd"\n[ ! -f "%s/offline-fails" ] || exit 1\n' "$tmp" "$tmp" >"$r/release/sd-image/offline-test.sh"
+printf '#!/bin/sh\necho "offline $*" >>"%s/sd"\ncase "$*" in *--no-router) [ ! -f "%s/offline-no-router-fails" ] ;; *) [ ! -f "%s/offline-fails" ] ;; esac\n' "$tmp" "$tmp" "$tmp" >"$r/release/sd-image/offline-test.sh"
 printf '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n' >"$tmp/bin/sudo"; chmod +x "$tmp/bin/sudo"
 chmod +x "$r"/release/*.sh "$r"/release/ci/*.sh "$r"/release/matrix/*.sh "$r"/release/sd-image/*.sh
 for x in podman docker node go python3 jq; do printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/$x"; chmod +x "$tmp/bin/$x"; done
@@ -66,6 +67,10 @@ grep -qx "imagen $(cut -d' ' -f1 "$r/release/output/$img.sha256" 2>/dev/null) $i
   grep -qx 'offline pi-imagen-sin-red green' "$r/release/output/rehearsed-$c" && grep -qx 'offline pi-imagen-sin-red-sin-router green' "$r/release/output/rehearsed-$c" &&
   (cd "$r/release/output" && sha256sum -c "$img.sha256" >/dev/null 2>&1) && [ -s "$r/release/output/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt" ] &&
   echo "  ✓ the seal records the image's sum and both offline cells; the image and its engine versions are next to it" || { echo "  ✗ the seal: $(cat "$r/release/output/rehearsed-$c" 2>/dev/null)"; failed=1; }
+# audit 0.5 G4: the matrix's results outlive the clone, next to the seal, and the seal names them by their sum
+grep -qx '| cell1 | abc | verde |' "$r/release/output/result-9.9.md" 2>/dev/null &&
+  grep -qx "matriz $(sha256sum <"$r/release/output/result-9.9.md" | cut -d' ' -f1) result-9.9.md" "$r/release/output/rehearsed-$c" &&
+  echo "  ✓ the matrix's results are kept next to the seal, which names them by their sum" || { echo "  ✗ the matrix's results: $(ls "$r/release/output"; cat "$r/release/output/rehearsed-$c")"; failed=1; }
 grep -q 'reproducible: two builds' "$tmp/s" && echo "  ✓ builds twice in two clones and compares" || { echo "  ✗ no second build"; failed=1; }
 # a failing step, a dirty tree or a package that does not match its sum: no seal (audit 0.4, R11)
 no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the output>
@@ -79,7 +84,8 @@ no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the ou
 no_seal "the CI fails" ci-fails ''
 no_seal "the first build fails" build-fails-once ''
 no_seal "the matrix fails" matrix-fails ''
-no_seal "an offline cell fails" offline-fails ''
+no_seal "the offline cell with a router fails" offline-fails ''
+no_seal "the offline cell without a router fails" offline-no-router-fails ''
 no_seal "uncommitted changes" dirty 'uncommitted changes'
 no_seal "the package does not match its .sha256" bad-sum 'FAILED'
 [ ! -f "$tmp/matrix-args" ] && echo "  ✓ and the matrix never ran on that package" || { echo "  ✗ the matrix ran on a package that does not match its sum"; failed=1; }

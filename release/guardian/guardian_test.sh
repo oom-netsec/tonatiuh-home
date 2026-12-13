@@ -336,6 +336,18 @@ git -C "$h" commit -q --no-verify -m "A test IP before its allowance existed"
 printf 'red-archivo other.txt %s\n' "10.9""9.0.0/16" >>"$h/release/guardian/allowlist.txt"; git -C "$h" add release
 git -C "$h" commit -q -F "$tmp/why"
 red "an allowance added later does not cover the history before it (R4)" "other.txt:1:private-ip" git -C "$h" push -q origin main
+# audit 0.5, G6: a list does not authorise itself under another name either. One commit that deletes allowlist.txt and adds the list
+# as permitidos.txt (the name the guardian still reads) with a new rule, plus the file that rule allows, is red in pre-commit
+h6="$tmp/hook6"; git init -q -b main "$h6"; git -C "$h6" config core.hooksPath "$here/../../.githooks"
+git -C "$h6" config user.name zylant; git -C "$h6" config user.email zylant@casa-panel.local
+mkdir -p "$h6/release/guardian"; cp "$here/allowlist.txt" "$h6/release/guardian/"; git -C "$h6" add -A; git -C "$h6" commit -q --no-verify -F "$tmp/why"; h6base=$(git -C "$h6" rev-parse HEAD)
+git -C "$h6" mv release/guardian/allowlist.txt release/guardian/permitidos.txt
+printf 'red-archivo ren.txt %s\n' "10.9""7.0.0/16" >>"$h6/release/guardian/permitidos.txt"; printf 'device %s\n' "10.9""7.1.1" >"$h6/ren.txt"
+git -C "$h6" add -A
+red "pre-commit: a renamed list's new rule does not cover the commit that adds it (G6)" "ren.txt:1:private-ip" git -C "$h6" commit -q -F "$tmp/why"
+git -C "$h6" reset -q --hard "$h6base"; git -C "$h6" clean -qfd
+cp "$here/allowlist.txt" "$h6/release/guardian/permitidos.txt"; git -C "$h6" add -A
+red "commit-msg: a new list under its old name without «Allowlist-change:» (G6)" "Allowlist-change" git -C "$h6" commit -q -m "Another list"
 
 # 0.4 renamed the list (permitidos.txt → allowlist.txt): a tree or a commit from before still has its rules read
 r5="$tmp/repo5"; git init -q -b main "$r5"; mkdir -p "$r5/release/guardian"

@@ -28,6 +28,9 @@ fail() { echo "pre-commit: the guardian found the above; no commit made" >&2
 # as --range judges a commit; what HEAD already has may get a new rule without a deadlock
 mkdir "$tmp/new"
 git diff --cached --name-only -z --diff-filter=ACMR | git checkout-index -z --stdin --prefix="$tmp/new/"
-l=release/guardian/allowlist.txt
-[ ! -f "$tmp/index/$l" ] || { mkdir -p "$tmp/new/${l%/*}"; git show "HEAD:$l" 2>/dev/null | grep -Fxf - "$tmp/index/$l" >"$tmp/new/$l"; }
-[ -z "$(ls -A "$tmp/new")" ] || "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/new" || fail
+[ -n "$(ls -A "$tmp/new")" ] || exit 0
+# the rules: HEAD's list under either name the guardian reads, only those the staged list (either name) still has; never what a
+# list renamed, added or left unstaged on disk says (audit 0.5, G6)
+l=release/guardian/allowlist.txt o=release/guardian/permitidos.txt; mkdir -p "$tmp/new/${l%/*}"
+{ git show "HEAD:$l" 2>/dev/null || git show "HEAD:$o" 2>/dev/null; } | grep -Fxf - <(cat "$tmp/index/$l" "$tmp/index/$o" 2>/dev/null) >"$tmp/new/$l"
+"$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/new" || fail

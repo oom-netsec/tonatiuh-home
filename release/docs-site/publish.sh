@@ -23,7 +23,7 @@ guardian=("$here/../guardian/guardian.sh" --blocklist "${TONATIUH_BLOCKLIST:-}" 
 # does for binaries; the owner's handle anywhere else is still red
 [[ ${TONATIUH_REPO_URL:-} =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+){2,}/$ ]] ||
   { echo "missing or malformed TONATIUH_REPO_URL (https://<host>/<owner>/<repository>/): the site was built with it" >&2; exit 2; }
-# the site staged as docs-site/: the guardian's allowlist names docs-site/v*/… for its images and fonts (copies of docs/'s and the app's)
+# the site staged as docs-site/: the guardian's allowlist names docs-site/<version>/… (the v<version> folder) for its images and fonts (copies of docs/'s and the app's)
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT; cp -a "$built" "$stage/docs-site"
 python3 -I -c 'import os, sys
 u = os.environb[b"TONATIUH_REPO_URL"]

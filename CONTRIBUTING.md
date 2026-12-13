@@ -63,18 +63,21 @@ Every change comes with a test that fails without it. If you fix a bug, add the 
 
 ### Release procedure (maintainers)
 
-Three things never live in the repository; each maintainer keeps them outside it:
+Four things never live in the repository; each maintainer keeps them outside it:
 
 - `TONATIUH_BLOCKLIST`: the file with the personal data the guardian looks for.
 - `TONATIUH_REPO_URL`: the public repository's URL, ending in `/` (kept as `repo-url.txt` next to the blocklist). `build.sh` links it into the binaries; the core derives its guide links (`docsBase`) and its "Report a device" link from it. A release build needs it, `rehearse.sh` stops without it, and `build.sh` refuses a malformed one. Dev and CI builds go without it: those links are just absent.
 
 - `TONATIUH_FROM`: the sealed `tonatiuh-0.3.1.tar.gz` (its sum is pinned in `release/matrix/from-0.3.1.sha256`), which the matrix's update cells update from.
+- `TONATIUH_FROM_04`: the published `tonatiuh-0.4.0.tar.gz` (its sum is pinned in `release/matrix/from-0.4.0.sha256`), which the matrix's `update04` cells update from.
 
-In order, with the three exported (`export TONATIUH_REPO_URL="$(cat <private folder>/repo-url.txt)"`):
+In order, with the four exported (`export TONATIUH_REPO_URL="$(cat <private folder>/repo-url.txt)"`), on a committed tree and with passwordless `sudo` (the SD image is built and checked through loop devices):
 
-1. `release/rehearse.sh`: the CI, two builds that must be identical, and the matrix; it leaves the seal and the tested package.
-2. `release/sd-image/build.sh`, then `sudo --preserve-env=TONATIUH_BLOCKLIST,TONATIUH_REPO_URL release/sd-image/check.sh <image> <sealed package>`.
-3. `release/sign.sh`.
+1. `release/rehearse.sh`: on a clean clone of the commit, the CI, two builds that must be identical, the matrix, then the SD image from that package (`release/sd-image/build.sh`), its check (`release/sd-image/check.sh`) and both offline cells (`release/sd-image/offline-test.sh`, on a network with a router and with `--no-router`). Only if everything is green does it leave the seal `release/output/rehearsed-<commit>` (it names the package, the image and both offline cells) and, next to it, the tested package, the image, the image's engine package list (`.engine.txt`), their `.sha256` files and `get.sh`.
+2. `release/assemble.sh release/output <new folder>`: the Release's assets in one folder: the package and the image with their `.sha256`, the `.engine.txt`, `get.sh`, the release public key and one `SHA256SUMS` over the package, the image and `get.sh`. It refuses a package or an image the seal does not name, or a seal without both offline cells green, and it prints the signing command.
+3. The owner signs with that command: `release/sign.sh <release private key> <folder>/tonatiuh-<version>.tar.gz <folder>/tonatiuh-<version>-raspberrypi-arm64.img.xz <folder>/get.sh <folder>/SHA256SUMS`, which leaves a `.sig` next to each one.
+4. Every file in that folder, the `.sig` files included, goes up to the GitHub Release `v<version>`: `get.sh` downloads `SHA256SUMS` and `SHA256SUMS.sig` from it, and without them it installs nothing.
+5. The docs site: `npm ci` in `release/docs-site`, then `node release/docs-site/site.mjs <out> <version> "$TONATIUH_REPO_URL"` and `release/docs-site/publish.sh <out> <gh-pages checkout> <version>`. It runs the guardian with the blocklist over the built site first, then puts `v<version>/` in the checkout and commits; it prints the push command, and pushing is the owner's.
 
 The URL is the one string from the blocklist allowed in what is published, and only in binaries and only exactly: `clean.sh` and the guardian cut out that exact string (case and all) before looking, so anything else from the list is still red.
 

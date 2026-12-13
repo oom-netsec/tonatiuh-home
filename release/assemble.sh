@@ -1,6 +1,6 @@
 #!/bin/bash
 # The Release's assets in one folder (audit 0.5 T2, G8), from what a rehearsal left (its seal, the package it sealed and get.sh) and
-# the SD image built from that package: the package, the image and get.sh with their .sha256, the release public key, and one
+# the SD image built from that package: the package and the image with their .sha256, get.sh, the release public key, and one
 # SHA256SUMS over the package, the image and get.sh, in sha256sum's text form, which get.sh reads and the owner signs. It signs nothing:
 # it prints the owner's signing command (release/sign.sh), get.sh included. A package no rehearsal sealed, a file that does not match
 # its .sha256, a get.sh not built for a Releases URL, or a publish folder that already holds something: refused, nothing written.

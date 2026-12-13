@@ -65,20 +65,38 @@ Para una casa bastan **1 GB de memoria libre y 2 GB de disco**; todo junto usa c
 
 ## Instalar
 
-Descarga `tonatiuh-0.4.0.tar.gz` y su suma, `tonatiuh-0.4.0.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+**Con un comando:** baja `get.sh` de la página de [Releases](../../releases/latest), léelo y córrelo:
 
 ```bash
-sha256sum -c tonatiuh-0.4.0.tar.gz.sha256
+less get.sh
 ```
 
-La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.4.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/signing/tonatiuh-release.pub`](release/signing/tonatiuh-release.pub) en este repositorio y en la página de Releases (debe decir `Good "tonatiuh-release" signature`):
+```bash
+sh get.sh
+```
+
+Baja el `SHA256SUMS` de la última versión y comprueba su firma con la llave pública de las versiones que lleva escrita dentro, cuya huella es `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; luego el paquete, su suma y su firma. Se detiene en lo primero que no cuadre. Después corre el instalador o, si Tonatiuh ya está instalado, lo actualiza. Pregunta antes de usar `sudo`, y necesita `curl` (o `wget`), `ssh-keygen`, `sha256sum` y `tar`. `sh get.sh --version 0.5.0` toma esa versión; cualquier otra opción pasa al instalador.
+
+Lo mismo sin leerlo antes, en una línea:
+
+```bash
+curl -fsSL https://github.com/<owner>/<repository>/releases/latest/download/get.sh | sh
+```
+
+**A mano** (también para un equipo sin internet): descarga `tonatiuh-0.5.0.tar.gz` y su suma, `tonatiuh-0.5.0.tar.gz.sha256`, de la página de [Releases](../../releases/latest). Comprueba que el paquete llegó completo y sin cambios (debe decir `OK`):
+
+```bash
+sha256sum -c tonatiuh-0.5.0.tar.gz.sha256
+```
+
+La suma prueba que el paquete está completo; la **firma** prueba que es nuestro. Descarga también `tonatiuh-0.5.0.tar.gz.sig` y compruébala con la llave pública de las versiones, [`release/signing/tonatiuh-release.pub`](release/signing/tonatiuh-release.pub) en este repositorio y en la página de Releases (`ssh-keygen -lf tonatiuh-release.pub` debe mostrar `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; la comprobación debe decir `Good "tonatiuh-release" signature`):
 
 ```bash
 printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$(cut -d' ' -f1,2 tonatiuh-release.pub)" >firmantes
 ```
 
 ```bash
-ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.4.0.tar.gz.sig <tonatiuh-0.4.0.tar.gz
+ssh-keygen -Y verify -f firmantes -I tonatiuh-release -n tonatiuh-release -s tonatiuh-0.5.0.tar.gz.sig <tonatiuh-0.5.0.tar.gz
 ```
 
 Con el `.sig` junto al paquete, `install.sh` la comprueba solo contra la llave de las versiones que lleva fijada dentro (la misma que `release/signing/tonatiuh-release.pub`) y muestra la huella de esa llave; nunca confía en un `.pub` que esté junto al paquete; `--key <ruta>` es solo para un fork que firma sus versiones con su propia llave: install.sh comprueba con esa llave y avisa que no es la llave de las versiones de Tonatiuh; nunca es una forma de pasar una firma que no cuadra. Con `--require-signature` se detiene si no se puede comprobar la firma.
@@ -86,26 +104,26 @@ Con el `.sig` junto al paquete, `install.sh` la comprueba solo contra la llave d
 Descomprímelo y corre el instalador como root:
 
 ```bash
-tar xzf tonatiuh-0.4.0.tar.gz
+tar xzf tonatiuh-0.5.0.tar.gz
 ```
 
 ```bash
-sudo ./0.4.0/install.sh
+sudo ./0.5.0/install.sh
 ```
 
 Primero detecta tu sistema y te muestra **el plan, paso por paso**; luego pregunta si sigue («Continue?»; en español, «¿Sigo?»). Si contestas que no, no toca nada. Para ver solo el plan:
 
 ```bash
-sudo ./0.4.0/install.sh --plan
+sudo ./0.5.0/install.sh --plan
 ```
 
-Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--https-port 8443 --http-port 8080`). El instalador habla inglés, o español si tu `LANG` (o `LC_ALL`) empieza con `es` (por ejemplo `sudo LANG=es_MX.UTF-8 ./0.4.0/install.sh`). Todas las opciones están en el [manual de instalación](docs/es/instalacion.md).
+Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quitarla. Si el 80 o el 443 ya están ocupados, te lo dice antes y te propone otros (`--https-port 8443 --http-port 8080`). El instalador habla inglés, o español si tu `LANG` (o `LC_ALL`) empieza con `es` (por ejemplo `sudo LANG=es_MX.UTF-8 ./0.5.0/install.sh`). Todas las opciones están en el [manual de instalación](docs/es/instalacion.md).
 
-**¿Ya tienes la 0.3?** No reinstales: `tonatiuh update` pasa tus datos a la 0.4 y vuelve sola a la 0.3 si algo falla. Mira [Actualizar desde la 0.3](docs/es/instalacion.md#actualizar-desde-la-03).
+**¿Ya tienes la 0.3 o la 0.4?** No reinstales: `get.sh` la actualiza (o, a mano, `tonatiuh update` con el paquete nuevo), y vuelve sola a la versión que tenías si algo falla. Desde la 0.3 además pasa tus datos a los nombres en inglés: mira [Actualizar desde la 0.3](docs/es/instalacion.md#actualizar-desde-la-03).
 
 ### Raspberry Pi: la imagen lista
 
-¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.4.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal; necesita internet una vez, para bajar el motor. **Beta:** probada por partes (el contenido de la imagen, revisado automáticamente; su primer arranque en una Pi real se probó con la 0.3, no otra vez con la 0.4), todavía no grabada en una tarjeta de punta a punta. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-first-run.txt` (o, por SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Paso por paso: [grabar la imagen](docs/es/instalacion.md#raspberry-pi-grabar-la-imagen).
+¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi si la Pi no va por cable y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal y **sin internet**: la imagen trae el motor de contenedores con las imágenes de Tonatiuh ya cargadas. La Pi solo necesita una dirección en tu red, de tu router (o, sin router, de cualquier servidor DHCP). **Probada:** la imagen de cada versión arranca en una VM arm64 sin salida a internet, en una red con router y en una sin router, y termina su primer arranque; la cadena de arranque propia de la Pi (su firmware, su kernel, el crecer la tarjeta) queda fuera de esa prueba. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-first-run.txt` (o, por SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Paso por paso: [grabar la imagen](docs/es/instalacion.md#raspberry-pi-grabar-la-imagen).
 
 ### El primer arranque
 
@@ -152,12 +170,13 @@ sudo tonatiuh uninstall --delete-data
 
 ## Estado
 
-**0.4, beta pública.** Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en [`release/release-notes.json`](release/release-notes.json).
+**0.5, beta pública.** Cada versión se prueba instalando, usando, reiniciando y desinstalando en todas las combinaciones de la tabla de arriba antes de publicarse. Lo nuevo de cada versión está en [`release/release-notes.json`](release/release-notes.json).
 
 **Hoja de ruta:**
 
 - **0.3:** imagen de SD para Raspberry Pi, en beta: la grabas, la conectas y listo.
-- **0.4 (esta):** todo en inglés (el código, la API, el contrato, la orden `tonatiuh` y estos manuales), con la traducción al español; un catálogo de aparatos detrás de «Agregar aparato»; conectores de solo lectura para más routers, cortafuegos y controladoras Wi-Fi (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box y otros routers con TR-064, Netgear Nighthawk y Orbi, y switches por SNMP).
+- **0.4:** todo en inglés (el código, la API, el contrato, la orden `tonatiuh` y estos manuales), con la traducción al español; un catálogo de aparatos detrás de «Agregar aparato»; conectores de solo lectura para más routers, cortafuegos y controladoras Wi-Fi (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box y otros routers con TR-064, Netgear Nighthawk y Orbi, y switches por SNMP).
+- **0.5 (esta):** instalar con un comando con `get.sh`, que comprueba la firma antes de instalar o actualizar; una imagen para Raspberry Pi que trae el motor de contenedores y arranca sin internet; los manuales como sitio web.
 - **1.0:** la primera versión estable.
 
 ## Seguridad

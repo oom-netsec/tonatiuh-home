@@ -21,7 +21,8 @@
 </div>
 
 <style>
-  .r { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) 1.6rem 3.4rem minmax(0, 1fr); content-visibility: auto; contain-intrinsic-size: auto 1.65em; }
+  /* no content-visibility: rows laid out late change height after a jump and carry the match out of view (Comparer paints by blocks already) */
+  .r { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) 1.6rem 3.4rem minmax(0, 1fr); }
   code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 0.6rem; min-height: 1.65em; } .n { color: var(--t3); text-align: right; padding-right: 0.8rem; user-select: none; } .s { text-align: center; color: var(--t2); user-select: none; }
   .change code { background: #21170d; } .change mark { background: #7a4a1a; color: #fff3e2; } .remove .a { background: #2a1310; color: #ffd0c6; } .add .b { background: #12210f; color: #d3edcf; } .remove .b, .add .a { background: repeating-linear-gradient(135deg, #0f0f11 0 6px, #0b0b0d 6px 12px); }
   .change .s { color: var(--warning); } .remove .s { color: var(--down); } .add .s { color: var(--ok); }

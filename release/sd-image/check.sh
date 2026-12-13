@@ -38,7 +38,18 @@ loop=$(sudo losetup -rfP --show "$T/imagen.img")
 # ext4 keeps where the root file system was last mounted: only / (or nothing) may be there, never a build path (audit 0.5 S1)
 lm=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Last mounted on: *//p')
 case $lm in / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
-  *) fail "the root file system's last-mounted field holds a path (${#lm} characters, $(printf %s "$lm" | sed 's/[A-Za-z0-9]/x/g')): the build's mount point" ;; esac
+  *) fail "the root file system's last-mounted field holds a path (${#lm} characters): the build's mount point" ;; esac
+# and the raw bytes of the whole image (verification 0.5 VS1): a copy of the superblock in the journal, a deleted file in free blocks
+# or slack is in no file the guardian reads. Counted, never printed. Under sudo the home is the caller's; root's own would match
+# Raspberry Pi OS itself
+testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
+h=$HOME; [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || h=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}; [ -n "$testing" ] || terms=
+{ echo .cache/tonatiuh-producto; if [ -n "$terms" ]; then printf '%s\n' $terms; else case $h in / | /root | '') ;; *) echo "$h" ;; esac; fi; } >"$T/raw-terms"
+n=$(grep -caF -f "$T/raw-terms" "$T/imagen.img"); e=$?
+if [ "$e" -ge 2 ]; then fail "could not read the image's raw bytes"
+elif [ "$n" = 0 ]; then ok "the image's raw bytes hold no build path nor the home (journal and free blocks included)"
+else fail "the image's raw bytes hold $n build path(s) or the home, outside any file (the root file system's journal or free blocks)"; fi
 sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "could not mount the image" >&2; exit 2; }
 
 grep -qx "version=$v" "$M/opt/tonatiuh-package/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-package/$v/tonatiuh-images-$v.tar" ] &&
@@ -71,7 +82,6 @@ for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home
 done
 # what the build added or changed anywhere in the image, against the pinned base image it started from (audit 0.5 S2): the folders
 # above are not all it writes (apt and dpkg, the engine, logs); what the base shipped untouched stays out
-testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
 if [ -n "$testing" ] && [ -n "${TONATIUH_BASE_XZ:-}" ]; then basexz=$TONATIUH_BASE_XZ
 else
   read -r bsum _ _ < <(grep ' raspios-trixie-arm64 ' "$root/release/matrix/images.sha256")
@@ -86,6 +96,14 @@ else
     # shellcheck disable=SC2024  # root reads the image; the report is this user's file
     sudo python3 -I "$here/added.py" "$T/base" "$M" "$a" >"$T/added" 2>&1 && ok "what the build added or changed anywhere is checked too ($(tail -1 "$T/added"))" ||
       fail "could not tell what the build added: $(tail -1 "$T/added")"
+    # nothing of the VM that put the engine in (engine-in-image.sh; audit 0.5 S2): its policy-rc.d, the image's resolver saved aside or
+    # the VM's in its place, apt lists; each as the base image has it, or absent as in the base
+    same() { if [ -L "$M/$1" ] || [ -L "$T/base/$1" ]; then [ "$(readlink "$M/$1")" = "$(readlink "$T/base/$1")" ]
+      elif [ -e "$M/$1" ] || [ -e "$T/base/$1" ]; then sudo cmp -s "$M/$1" "$T/base/$1"; fi; }
+    vm=; while IFS= read -r f; do same "$f" || vm="$vm /$f"; done < <(printf '%s\n' usr/sbin/policy-rc.d etc/.resolv.conf.tonatiuh etc/resolv.conf
+      cd "$M" && sudo find var/lib/apt/lists -type f 2>/dev/null)
+    [ -z "$vm" ] && ok "nothing left of the VM that put the engine in (policy-rc.d, resolver, apt lists as the base has them)" ||
+      fail "left by the VM that put the engine in:$(cut -d' ' -f1-6 <<<"$vm")"
   else fail "could not mount the base image"; fi
 fi
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"

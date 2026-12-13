@@ -35,26 +35,42 @@ def gone(p, why):
 
 
 def layer(d):
+    # only what really sits in the layer: a parent that is a symlink (usr -> elsewhere) is never followed (verification 0.5 VS4)
+    inside = lambda p: os.path.realpath(os.path.dirname(p)) == os.path.join(os.path.realpath(d), os.path.dirname(os.path.relpath(p, d)))
     z = os.path.join(d, "usr/share/zoneinfo")
-    if os.path.isdir(z) and not os.path.islink(z):
+    if os.path.isdir(z) and not os.path.islink(z) and inside(z):
         gone(z, "tzdata's zone catalog")
     for t in TZDATA:
         for p in (os.path.join(d, t), os.path.join(d, t) + ".d"):
-            if os.path.lexists(p):
+            if os.path.lexists(p) and inside(p):
                 gone(p, "the tzdata package's changelog or file list")
     o = os.path.join(d, "usr/share/ieee-data/oui.txt")
-    if os.path.isfile(o) and not os.path.islink(o) and hashlib.sha256(open(o, "rb").read()).hexdigest() == OUI[1]:
+    if os.path.isfile(o) and not os.path.islink(o) and inside(o) and hashlib.sha256(open(o, "rb").read()).hexdigest() == OUI[1]:
         gone(o, f"the IEEE OUI registry (ieee-data {OUI[0]})")
 
 
-def tzif(b):
-    # a real TZif file (RFC 8536): the header's magic, version and reserved bytes, and counts its size can hold (audit 0.5 S10)
-    if len(b) < 44 or b[:4] != b"TZif" or b[4:5] not in (b"\0", b"2", b"3", b"4") or b[5:20] != bytes(15):
-        return False
+def tzif_block(b, version, wide):
+    # the size of one TZif header and its data (RFC 8536), or None: magic, version, reserved bytes and counts that can be
+    t = 8 if wide else 4
+    if len(b) < 44 or b[:4] != b"TZif" or b[4:5] != version or b[5:20] != bytes(15):
+        return None
     isut, isstd, leap, timec, typec, charc = struct.unpack(">6l", b[20:44])
     if typec < 1 or charc < 1 or min(isut, isstd, leap, timec) < 0 or isut not in (0, typec) or isstd not in (0, typec):
+        return None
+    return 44 + timec * (t + 1) + typec * 6 + charc + leap * (t + 4) + isstd + isut
+
+
+def tzif(b):
+    # a real TZif file (RFC 8536) and nothing after it (audit 0.5 S10, verification 0.5 VS5): a version 1 file is exactly its block;
+    # version 2+ has a second block with 64-bit times and a footer, a TZ string between two newlines, and then its end
+    n = tzif_block(b, b[4:5], False) if b[4:5] in (b"\0", b"2", b"3", b"4") else None
+    if n is None or b[4:5] == b"\0":
+        return n == len(b)
+    m = tzif_block(b[n:], b[4:5], True)
+    if m is None:
         return False
-    return len(b) >= 44 + timec * 5 + typec * 6 + charc + leap * 8 + isstd + isut
+    f = b[n + m:]
+    return len(f) >= 2 and f[:1] == f[-1:] == b"\n" and b"\n" not in f[1:-1] and all(32 < c < 127 for c in f[1:-1])
 
 
 def contiguous(z, data, cd):
@@ -178,14 +194,23 @@ class TarSplit(io.RawIOBase):
 FIELDS = ((0, 100), (157, 100), (265, 32), (297, 32))   # name, linkname, uname, gname: NUL-terminated strings
 
 
+GNU_NUMBERS = [(345, 12), (357, 12), (369, 12)] + [(386 + 12 * i, 12) for i in range(8)] + [(483, 12)]   # times, sparse map, size
+
+
 def raw_header(h):
     # what a header holds that tarfile never reads (audit 0.5 S9): bytes after the NUL that ends a string field, and in a POSIX
-    # ustar header the prefix's tail and the 12 spare bytes; returns the problems
+    # ustar header the prefix's tail and the 12 spare bytes; in a GNU header (verification 0.5 VS5) its numbers must be octal and
+    # its unused bytes NUL; an old v7 header ends at 257, and nothing may follow; returns the problems
     out, fields = [], list(FIELDS)
     if h[257:263] == b"ustar\0":
         fields.append((345, 155))
         if h[500:512].strip(b"\0"):
             out.append("bytes in the header's 12 spare bytes")
+    elif h[257:265] == b"ustar  \0":
+        if any(h[o:o + n].strip(b" \0").strip(b"01234567") for o, n in GNU_NUMBERS) or h[381:386].strip(b"\0") or h[482] > 1 or h[495:512].strip(b"\0"):
+            out.append("bytes a GNU header does not use, or a number that is not octal")
+    elif h[257:512].strip(b"\0"):
+        out.append("bytes after the end of an old (v7) header")
     for o, n in fields:
         f = h[o:o + n]; i = f.find(b"\0")
         if i >= 0 and f[i:].strip(b"\0"):
@@ -243,10 +268,10 @@ def tarsplit(tree):
                 ts.drain()
             out += [n.encode("utf-8", "surrogateescape") for n in ts.names if not world(n.removeprefix("./").rstrip("/"))]   # read too
             problems += [f"tar-split of layer {lid}: {x}" for x in ts.odd]
-            for a, z in heads:   # every header block, raw
-                for p0 in range(a, z, 512):
+            for a, z in heads:   # every header block, raw: the first (a pax or GNU long-name one, or the member's) and the member's own
+                for p0 in {a, z - 512}:
                     blk = next((data[p0 - st:p0 - st + 512] for st, data in ts.segments if st <= p0 < st + len(data)), b"")
-                    if len(blk) == 512 and blk[257:262] == b"ustar":
+                    if len(blk) == 512:
                         problems += [f"tar-split of layer {lid}: {x}" for x in raw_header(blk)]
             for start, data in ts.segments:   # every byte of a segment that no header covers: NUL
                 left = bytearray(data)

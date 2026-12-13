@@ -67,6 +67,10 @@ in_vm=$here/in-vm.sh; [ -z "$testing" ] || in_vm=${TONATIUH_IN_VM:-$in_vm}
 cat "$T/in-vm.log"
 sed -n 's/^engine: //p' "$T/in-vm.log" >"$T/engine.txt"; [ -s "$T/engine.txt" ] || { echo "the engine's package versions were not reported" >&2; exit 1; }
 attach; fsck
+# ext4 writes the last-mounted field through its journal, so the journal keeps copies of the superblock with every mount point so
+# far (this laptop's, under its home; the VM's). Dropped now, its blocks are free and the zeros below overwrite them; the last mount
+# runs with no journal, and a new one (made from zeroed blocks: tune2fs does not zero it itself) comes after the shrink (verification 0.5 VS1)
+sudo tune2fs -O ^has_journal "${loop}p2" >/dev/null
 sudo mount "${loop}p2" "$M"; sudo mount "${loop}p1" "$M/boot/firmware"
 
 # zeros in the free space (compresses better), unmount, shrink the file system and the partition, trim the image
@@ -82,6 +86,7 @@ blocks=$(( minimum + 2 * 1024 * 1024 * 1024 / bsize ))
 current=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
 [ "$blocks" -lt "$current" ] || blocks=$current
 sudo resize2fs "${loop}p2" "$blocks" >/dev/null
+sudo tune2fs -O has_journal "${loop}p2" >/dev/null
 # ext4 keeps where it was last mounted: here, under this laptop's home (audit 0.5 S1). / is what a running Pi records anyway
 sudo tune2fs -M / "${loop}p2" >/dev/null
 sudo losetup -d "$loop"; loop=

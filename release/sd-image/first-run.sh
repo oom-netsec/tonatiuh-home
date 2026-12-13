@@ -81,10 +81,10 @@ set -- "Tonatiuh $v" "" \
   "The code works once and expires in 24 hours. / El código sirve una sola vez y vence en 24 horas."
 [ -z "$router" ] || set -- "$@" "" "$router"
 # offline the Pi's clock was never set (fake-hwclock: the image's build time or the last shutdown; audit 0.5 S7): the certificate's
-# validity starts from it, so say how it is fixed
+# validity starts from it, so say how it is fixed. Online, the first sync may simply not have come yet: said as of now (verification 0.5 VS7)
 [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || set -- "$@" "" \
-  "The Pi's clock has not been set (no time server): if the browser says the certificate has expired, connect the Pi to the internet once and the time is set." \
-  "El reloj de la Pi no se ha puesto (sin servidor de hora): si el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora."
+  "The Pi's clock has not been set by a time server yet, when this note was written: if the browser says the certificate has expired, connect the Pi to the internet once and the time is set." \
+  "El reloj de la Pi no se ha puesto con un servidor de hora todavía, al escribir esta nota: si el navegador dice que el certificado venció, conecta la Pi a internet una vez y se pone la hora."
 write_note "$@"
 systemctl disable tonatiuh-first-run.service >/dev/null 2>&1 || true
 systemctl enable --now tonatiuh-notice.timer >/dev/null 2>&1 || true   # so the note says «already used» when the wizard is finished

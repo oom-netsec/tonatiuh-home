@@ -11,7 +11,8 @@ F=$tmp/fakes; mkdir -p "$F" "$tmp/home/.cache/tonatiuh-producto/tmp"
 fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
-fake mount 'for x; do t=$x; done; case "$t" in */base) cp -a "$TREE/base/." "$t";; *) case "$*" in *p2*) cp -a "$TREE/root/." "$t";; *p1*) cp -a "$TREE/boot/." "$t";; esac;; esac'
+# by the device argument itself, never by «$*»: a temporary path can hold «p2» by chance (verification 0.5 VS6)
+fake mount 'for x; do d=${t:-}; t=$x; done; case "$t" in */base) cp -a "$TREE/base/." "$t";; *) case "$d" in /dev/loop7p2) cp -a "$TREE/root/." "$t";; /dev/loop7p1) cp -a "$TREE/boot/." "$t";; esac;; esac'
 # the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it
 fake dumpe2fs 'echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
 tree() { # $1: if «other», the image's package is not the sealed one; «layer», the blocklist inside a layer of the images; «7z», a 7z in it
@@ -36,17 +37,30 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
   esac
   [ "${1:-}" = 7z ] && printf '7z\274\257\047\034\000\004algo' >"$r/opt/tonatiuh-package/9.9.9/extra.7z"
   [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
+  # its one layer, unpacked (overlay2/<cache id>/diff), as it is in the package's images (verification 0.5 S8: the same files)
+  e=$r/var/lib/docker/overlay2/c0ffee000000/diff; mkdir -p "$e/etc"; echo ID=x >"$e/etc/os-release"
+  # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
+  # «repo-url»: the engine's binary carries the repository URL build.sh links in (its owner on the blocklist); «repo-handle»: and the handle alone
+  case ${1:-} in repo-*) printf '\177ELF\0\0https://example.com/Ciudad_Falsa/tonatiuh/\0\0' >"$e/servicio"
+    [ "$1" = repo-handle ] && printf 'user\0Ciudad_Falsa\0' >>"$e/servicio" ;; esac
+  case ${1:-} in engine-ca*) mkdir -p "$e/etc/ssl/certs" "$e/etc/otra"
+    if [ "$1" = engine-ca ]; then echo "MIIB aslaF_daduiC xyz" >"$e/etc/ssl/certs/ca-certificates.crt"; else echo "MIIB aslaF_daduiC xyz" >"$e/etc/otra/x.crt"; fi ;; esac
   # 0.5: the engine in the image, holding the package's arm64 images (a docker-archive appended to the images tar); «engine-extra»: one more
   python3 -I - "$tmp" "$r" "${1:-}" <<'PY2'
 import hashlib, io, json, os, sys, tarfile
-t, r, case = sys.argv[1:]; diff = "sha256:" + hashlib.sha256(b"layer").hexdigest()   # one layer: its chain id is its diff id
+t, r, case = sys.argv[1:]; cache = "c0ffee000000"; e = f"{r}/var/lib/docker/overlay2/{cache}/diff"
+lt = io.BytesIO()   # the layer as the package carries it: a tar of its diff (one layer: its chain id is its diff id)
+with tarfile.open(fileobj=lt, mode="w", format=tarfile.PAX_FORMAT) as a:
+    for p in sorted(os.path.relpath(os.path.join(w, n), e) for w, ds, fs in os.walk(e) for n in ds + fs):
+        a.add(os.path.join(e, p), arcname=p, recursive=False, filter=lambda i: i.replace(uid=0, gid=0, uname="root", gname="root", mtime=0))
+layer = lt.getvalue(); diff = "sha256:" + hashlib.sha256(layer).hexdigest()
 body = json.dumps({"rootfs": {"type": "layers", "diff_ids": [diff]}}).encode(); h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
 with tarfile.open(fileobj=b, mode="w:gz") as a:
-    for n, d in ((f"{h}.json", body), ("manifest.json", json.dumps([{"Config": f"{h}.json", "RepoTags": ["tonatiuh-product/core:9.9.9"], "Layers": []}]).encode())):
+    for n, d in ((f"{diff[7:]}.tar", layer), (f"{h}.json", body), ("manifest.json", json.dumps([{"Config": f"{h}.json", "RepoTags": ["tonatiuh-product/core:9.9.9"], "Layers": [f"{diff[7:]}.tar"]}]).encode())):
         i = tarfile.TarInfo(n); i.size = len(d); a.addfile(i, io.BytesIO(d))
 open(f"{t}/images-arm64.tar.gz", "wb").write(b.getvalue())
-d = f"{r}/var/lib/docker/image/overlay2"; os.makedirs(f"{d}/imagedb/content/sha256"); os.makedirs(f"{r}/var/lib/docker/overlay2/{h[:12]}/diff/etc")
-open(f"{d}/imagedb/content/sha256/{h}", "wb").write(body); open(f"{r}/var/lib/docker/overlay2/{h[:12]}/diff/etc/os-release", "w").write("ID=x\n")
+d = f"{r}/var/lib/docker/image/overlay2"; os.makedirs(f"{d}/imagedb/content/sha256")
+open(f"{d}/imagedb/content/sha256/{h}", "wb").write(body)
 if case == "engine-extra": open(f"{d}/imagedb/content/sha256/{'7' * 64}", "w").write("{}")
 json.dump({"Repositories": {"tonatiuh-product/core": {"tonatiuh-product/core:9.9.9": f"sha256:{h}"}}}, open(f"{d}/repositories.json", "w"))
 # its tar-split (the layer's tar headers, base64 in gzipped JSON); «tarsplit-term»: the blocklist inside an encoded header (an owner)
@@ -61,16 +75,10 @@ raw, ts, end = lb.getvalue(), [], 0
 for m in tarfile.open(fileobj=io.BytesIO(raw)).getmembers():
     ts += [{"type": 2, "payload": base64.b64encode(raw[end:m.offset_data]).decode()}, {"type": 1, "name": m.name, "size": m.size}]; end = m.offset_data + m.size
 ts.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
-ld = f"{d}/layerdb/sha256/{diff[7:]}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12]); open(f"{ld}/diff", "w").write(diff)
+ld = f"{d}/layerdb/sha256/{diff[7:]}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(cache); open(f"{ld}/diff", "w").write(diff)
 open(f"{ld}/tar-split.json.gz", "wb").write(gzip.compress("".join(json.dumps(e) + "\n" for e in ts).encode(), mtime=0))
 PY2
   [ "${1:-}" = no-arm64 ] || tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
-  # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
-  # «repo-url»: the engine's binary carries the repository URL build.sh links in (its owner on the blocklist); «repo-handle»: and the handle alone
-  case ${1:-} in repo-*) e=$(ls -d "$r"/var/lib/docker/overlay2/*/diff); printf '\177ELF\0\0https://example.com/Ciudad_Falsa/tonatiuh/\0\0' >"$e/servicio"
-    [ "$1" = repo-handle ] && printf 'user\0Ciudad_Falsa\0' >>"$e/servicio" ;; esac
-  case ${1:-} in engine-ca*) e=$(ls -d "$r"/var/lib/docker/overlay2/*/diff); mkdir -p "$e/etc/ssl/certs" "$e/etc/otra"
-    if [ "$1" = engine-ca ]; then echo "MIIB aslaF_daduiC xyz" >"$e/etc/ssl/certs/ca-certificates.crt"; else echo "MIIB aslaF_daduiC xyz" >"$e/etc/otra/x.crt"; fi ;; esac
   # the pinned base image the build started from (audit 0.5 S2): what it shipped untouched is not the build's (its zone catalog, say)
   mkdir -p "$tmp/tree/base/usr/share/zoneinfo/America" "$r/usr/share/zoneinfo/America"
   echo "TZif2 Ciudad_Falsa" >"$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa"; cp "$tmp/tree/base/usr/share/zoneinfo/America/Ciudad_Falsa" "$r/usr/share/zoneinfo/America/"
@@ -86,6 +94,20 @@ PY2
     bad-sbom) mkdir -p "$r/opt/tonatiuh-package/9.9.9/sbom"; echo '{ not json' >"$r/opt/tonatiuh-package/9.9.9/sbom/core.spdx.json" ;;
     empty-images) : >"$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" ;;
   esac
+  # verification 0.5 VS3 and S2: the term under the root's own run/ and dev/, as an empty folder's or a FIFO's name; what the VM that
+  # put the engine in leaves (engine-in-image.sh): its policy-rc.d, the image's resolver saved aside or the VM's in its place, apt lists
+  case ${1:-} in
+    run-term) mkdir -p "$r/run/x" "$r/dev"; echo "wifi Ciudad_Falsa" >"$r/run/x/y"; echo "wifi Ciudad_Falsa" >"$r/dev/note" ;;
+    dir-term) mkdir -p "$r/var/lib/Ciudad_Falsa" ;;
+    fifo-term) mkdir -p "$r/var/lib"; mkfifo "$r/var/lib/Ciudad_Falsa" ;;
+    policy-rc) mkdir -p "$r/usr/sbin"; printf '#!/bin/sh\nexit 101\n' >"$r/usr/sbin/policy-rc.d" ;;
+    resolv-saved) echo "nameserver 192.0.2.53" >"$r/etc/.resolv.conf.tonatiuh" ;;
+    resolv-vm) echo "nameserver 192.0.2.53" >"$r/etc/resolv.conf" ;;
+    apt-lists) mkdir -p "$r/var/lib/apt/lists"; echo "Package: docker.io" >"$r/var/lib/apt/lists/archive.example_debian_dists_trixie_main_binary-arm64_Packages" ;;
+    # S11: a decoy path that only ends like an engine layer, deeper in the tree, gets no CA exemption
+    decoy-engine-ca) mkdir -p "$r/etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs"
+      echo "MIIB aslaF_daduiC xyz" >"$r/etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs/ca-certificates.crt" ;;
+  esac
   [ "${1:-}" = decoy-ca ] && { mkdir -p "$r/etc/decoy.tar.d/etc/ssl/certs"; echo "MIIB aslaF_daduiC xyz" >"$r/etc/decoy.tar.d/etc/ssl/certs/ca-certificates.crt"; }
   mkdir -p "$tmp/p"; cp -a "$r/opt/tonatiuh-package/9.9.9" "$tmp/p/"; tar -C "$tmp/p" --owner=0 --group=0 -czf "$tmp/tonatiuh-9.9.9.tar.gz" 9.9.9
   [ "${1:-}" = other ] && echo changed >"$r/opt/tonatiuh-package/9.9.9/version.txt.extra"
@@ -95,14 +117,18 @@ PY2
     unit-diff) echo "# x" >>"$r/etc/systemd/system/tonatiuh-first-run.service" ;; script-diff) echo "# x" >>"$r/usr/local/lib/tonatiuh/first-run.sh" ;;
     timer-diff) echo "# x" >>"$r/etc/systemd/system/tonatiuh-notice.timer" ;;
   esac
-  echo "image" | xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
+  # «raw-build», «raw-home»: a build path or the home in the image's raw bytes, 1 MiB in (a journal block of the root file system,
+  # far from its superblock), in no file the guardian reads (verification 0.5 VS1)
+  { echo "image"; case ${1:-} in raw-*) head -c 1048576 /dev/zero
+      if [ "$1" = raw-build ]; then printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0'; else printf '/home/fulano/x\0'; fi ;; esac; } |
+    xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
 mkdir -p "$tmp/s" "$tmp/seals"; echo "Ciudad_Falsa" >"$tmp/blocklist"
 # the seal, in the format release/rehearse.sh writes
 seal() { printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\n' "$(sha256sum "$tmp/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" >"$tmp/seals/rehearsed-abc"; }
 gl=${GITLEAKS:-$("$R/release/tools/fetch.sh" gitleaks)}
 echo base | xz >"$tmp/base.xz"
-run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" TONATIUH_BASE_XZ="$tmp/base.xz" \
+run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp/tree" TONATIUH_TEST=1 TONATIUH_SEALS="$tmp/seals" TONATIUH_BLOCKLIST="$1" TONATIUH_BASE_XZ="${BASE-$tmp/base.xz}" \
   TONATIUH_REPO_URL="${REPO_URL-https://example.com/Ciudad_Falsa/tonatiuh/}" \
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1; }
 tree; seal
@@ -130,6 +156,21 @@ tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d a
   { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread" || fail "predot: $(grep ✗ "$tmp/out")"; }
 tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
   { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
+# verification 0.5 VS3, S2: what the build left under run/ or dev/, or only as a name, and what the VM left, is red
+for c in "run-term|the guardian found: .*run/x/y:1:blocklist" "dir-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" "fifo-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
+         "policy-rc|left by the VM that put the engine in: /usr/sbin/policy-rc.d" "resolv-saved|left by the VM that put the engine in: /etc/.resolv.conf.tonatiuh" \
+         "resolv-vm|left by the VM that put the engine in: /etc/resolv.conf" "apt-lists|left by the VM that put the engine in: /var/lib/apt/lists/" \
+         "decoy-engine-ca|the guardian found: .*etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded"; do
+  tree "${c%%|*}"; seal; run "$tmp/blocklist" && fail "${c%%|*}: it passed" ||
+    { grep -q "${c#*|}" "$tmp/out" && ok "${c%%|*}: red («${c#*|}»)" || fail "${c%%|*}: red for something else: $(grep ✗ "$tmp/out" | head -2)"; }
+done
+# audit 0.5 S2: without the pinned base image (none, or one whose sum is not the pinned one) it cannot tell what the build added: red
+tree; seal; BASE='' run "$tmp/blocklist" && fail "with no pinned base image it passed" ||
+  { grep -q 'no pinned base image' "$tmp/out" && ok "no pinned base image: red" || fail "no base: $(grep ✗ "$tmp/out" | head -2)"; }
+mkdir -p "$tmp/home/.cache/tonatiuh-producto/vm"; echo other | xz >"$tmp/home/.cache/tonatiuh-producto/vm/raspios-trixie-arm64.xz"
+BASE='' run "$tmp/blocklist" && fail "with a base image that is not the pinned one it passed" ||
+  { grep -q 'no pinned base image' "$tmp/out" && ok "a base image whose sum is not the pinned one: red" || fail "wrong base: $(grep ✗ "$tmp/out" | head -2)"; }
+rm -rf "$tmp/home/.cache/tonatiuh-producto/vm"
 # audit 0.5 S19: each of these is red, naming what is wrong
 for c in "opt-installed|it already carries /opt/tonatiuh" "deep|packed more than" "bad-sbom|could not read the SBOM" "empty-images|is not complete" \
          "unit-diff|no enabled first-run unit" "script-diff|no first-run script" "timer-diff|no tonatiuh-notice" "no-arm64|has no images-arm64.tar.gz"; do
@@ -148,7 +189,12 @@ run "$tmp/blocklist"; rc=$?; rm -f "$F/python3"
 # audit 0.5 S1: ext4 keeps the last place the root file system was mounted; a build path there (the builder's home) is red
 for lm in / "<not available>"; do tree; echo "$lm" >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && ok "the last-mounted field «$lm»: green" || fail "last-mounted $lm: $(grep ✗ "$tmp/out")"; done
 tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "a build path in the last-mounted field passed" ||
-  { grep -q 'last-mounted field holds a path' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in the last-mounted field: red, and the path is not printed" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
+  { grep -q 'last-mounted field holds a path (64 characters):' "$tmp/out" && ! grep -q 'someone\|xxxx' "$tmp/out" && ok "a build path in the last-mounted field: red; only its length is printed, not the path nor its shape (verification 0.5 VS7)" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
+# verification 0.5 VS1: the raw bytes of the whole image too (the root file system's journal and free blocks): counted, never printed
+tree raw-build; seal; run "$tmp/blocklist" && fail "a build path in the image's raw bytes passed" ||
+  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in a journal-like block, in no file: red, and not printed" || fail "raw build path: $(grep ✗ "$tmp/out")"; }
+tree raw-home; seal; TONATIUH_PRIVATE_TERMS="/home/fulano" run "$tmp/blocklist" && fail "the home in the image's raw bytes passed" ||
+  { grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -q fulano "$tmp/out" && ok "the home in the image's raw bytes, in no file: red, and not printed" || fail "raw home: $(grep ✗ "$tmp/out")"; }
 # the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
 tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
 tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||

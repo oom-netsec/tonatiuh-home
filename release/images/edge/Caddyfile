@@ -24,8 +24,11 @@
 		ca local {
 			name Tonatiuh
 			# an offline Pi's clock is the image's build time or its last shutdown (audit 0.5 S7): a long intermediate, so the leaf
-			# under it (397 days) is still valid for a browser that has the right time
-			intermediate_lifetime 400d
+			# under it (397 days) is still valid for a browser that has the right time; renewed with 400 days left, so no leaf is ever
+			# cut short; and short enough that Caddy, whose 3600-day root is never renewed, still starts until day 2800
+			# (verification 0.5 VS2; release/tools/ca_lifetimes.py checks all this)
+			intermediate_lifetime 800d
+			renewal_window_ratio 0.5
 		}
 	}
 	servers {

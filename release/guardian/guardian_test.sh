@@ -163,7 +163,18 @@ sys.stdout.buffer.write(p[:-12] + struct.pack(">I", len(d)) + t + d + struct.pac
 d=$(tree pngtext); mkdir -p "$d/brand"; pngchunk tEXt 'Software|x' >"$d/brand/logo.png"; red "a tEXt chunk in an allowed PNG" "brand/logo.png:0:png-text" "$g" --tree "$d"
 d=$(tree pngztxt); mkdir -p "$d/brand"; pngchunk zTXt 'Author||x' >"$d/brand/logo.png"; red "a zTXt chunk in an allowed PNG" "brand/logo.png:0:png-text" "$g" --tree "$d"
 d=$(tree pngtail); mkdir -p "$d/brand"; { base64 -d <<<"$png"; printf x; } >"$d/brand/logo.png"; red "bytes after IEND in an allowed PNG" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
-d=$(tree pngcgnat); mkdir -p "$d/brand"; pngchunk prVt "at $(printf '%s' "100.6""4.1.2") now" >"$d/brand/logo.png"
+d=$(tree pngitxt); mkdir -p "$d/brand"; pngchunk iTXt 'Author|||||x' >"$d/brand/logo.png"; red "an iTXt chunk in an allowed PNG" "brand/logo.png:0:png-text" "$g" --tree "$d"
+# verification 0.5, VG1: only the image's own chunks (no private, profile or animation chunk, wherever it sits), an empty IEND, and the
+# walk ends exactly at the file's end (no IEND, or a last chunk longer than the file, is «bytes after the image» too)
+for c in prVt iCCP sPLT fdAT; do d=$(tree "png$c"); mkdir -p "$d/brand"; pngchunk "$c" 'at home x' >"$d/brand/logo.png"; red "a $c chunk in an allowed PNG" "brand/logo.png:0:png-chunk" "$g" --tree "$d"; done
+d=$(tree pngfirst); mkdir -p "$d/brand"; python3 -I -c 'import base64, struct, sys, zlib; p = base64.b64decode(sys.argv[1]); c = b"prVtat home"
+sys.stdout.buffer.write(p[:8] + struct.pack(">I", len(c) - 4) + c + struct.pack(">I", zlib.crc32(c)) + p[8:])' "$png" >"$d/brand/logo.png"
+red "a private chunk before IHDR in an allowed PNG" "brand/logo.png:0:png-chunk" "$g" --tree "$d"
+d=$(tree pngnoend); mkdir -p "$d/brand"; { base64 -d <<<"$png" | head -c -12; printf '\0\0\0\0IDAT\0\0\0\0'; } >"$d/brand/logo.png"; red "an allowed PNG without IEND (its last chunk empty)" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
+d=$(tree pngiend); mkdir -p "$d/brand"; { base64 -d <<<"$png" | head -c -12; printf '\0\0\0\11IENDat home x\0\0\0\0'; } >"$d/brand/logo.png"; red "an IEND with a payload" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
+d=$(tree pnglong); mkdir -p "$d/brand"; { base64 -d <<<"$png" | head -c -12; printf '\0\0\3\350IDATat home x'; } >"$d/brand/logo.png"; red "a last chunk longer than the file" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
+d=$(tree pngsrgb); mkdir -p "$d/brand"; pngchunk sRGB '|' >"$d/brand/logo.png"; green "a colour chunk (sRGB) in an allowed PNG" "$g" --tree "$d"
+d=$(tree pngcgnat); mkdir -p "$d/brand"; pngchunk IDAT "at $(printf '%s' "100.6""4.1.2") now" >"$d/brand/logo.png"
 red "a CGNAT address inside an allowed PNG" "brand/logo.png:0:private-ip-in-binary" "$g" --tree "$d"
 d=$(tree docsite); mkdir -p "$d/release/guardian" "$d/docs-site/vendor/img" "$d/docs-site/v0.5.0/img"; cp "$here/allowlist.txt" "$d/release/guardian/"
 base64 -d <<<"$png" >"$d/docs-site/v0.5.0/img/x.png"
@@ -348,6 +359,11 @@ red "pre-commit: a renamed list's new rule does not cover the commit that adds i
 git -C "$h6" reset -q --hard "$h6base"; git -C "$h6" clean -qfd
 cp "$here/allowlist.txt" "$h6/release/guardian/permitidos.txt"; git -C "$h6" add -A
 red "commit-msg: a new list under its old name without «Allowlist-change:» (G6)" "Allowlist-change" git -C "$h6" commit -q -m "Another list"
+# verification 0.5, VG2: the list's own new lines are content judged by HEAD's rules too: a rule that exempts the list from the
+# assistant check does not cover the mark that arrives with it
+git -C "$h6" reset -q --hard "$h6base"; git -C "$h6" clean -qfd
+printf 'ai-file %s\n# %s\n' release/guardian/allowlist.txt "Co-Authored""-By: someone" >>"$h6/release/guardian/allowlist.txt"; git -C "$h6" add -A
+red "pre-commit: the list's added lines are judged by HEAD's rules (VG2)" ":ai" git -C "$h6" commit -q -F "$tmp/why"
 
 # 0.4 renamed the list (permitidos.txt → allowlist.txt): a tree or a commit from before still has its rules read
 r5="$tmp/repo5"; git init -q -b main "$r5"; mkdir -p "$r5/release/guardian"

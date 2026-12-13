@@ -229,19 +229,23 @@ check() {
     comm -z -23 "$tmp/all" "$tmp/text" | while IFS= read -r -d '' f; do
       [ -s "$f" ] || continue
       if ! matches "$f" binary; then echo "$f:0:binary"
-      else # an allowed binary has to be what its name says, and plain text inside it is checked too
+      else # an allowed binary has to be what its name says, and its raw bytes are searched too; what is compressed in it (a PNG's
+        # IDAT, a woff2's tables) is not read, and an .ico or a .woff2 is checked for its magic bytes only (verification 0.5, VG1)
         m=$(od -An -tx1 -N8 "$f" | tr -d ' \n')
         case $f in *.png) [ "$m" = 89504e470d0a1a0a ] ;; *.ico) [ "${m:0:8}" = 00000100 ] ;; *.woff2) [ "${m:0:8}" = 774f4632 ] ;; *) false ;; esac || echo "$f:0:binary"
         grep -aoP '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])' "$f" | awk -F. '($1 == 10 || ($1 == 172 && $2 >= 16 && $2 <= 31) || ($1 == 192 && $2 == 168) || ($1 == 100 && $2 >= 64 && $2 <= 127) || ($1 == 169 && $2 == 254)) && $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255 { print; exit }' |
           grep -q . && echo "$f:0:private-ip-in-binary"
-        # a PNG's text chunks (Author, Software, Creation Time) and bytes after IEND carry what no screenshot needs (audit 0.5, G5)
+        # a PNG's text chunks (Author, Software, Creation Time) and bytes after IEND carry what no screenshot needs (audit 0.5, G5); only the
+        # image's own chunks, an empty IEND and nothing past it: a private, profile or animation chunk, or a walk that does not end
+        # exactly at the file's end, is a place for text too (verification 0.5, VG1)
         case $f in *.png) python3 -I -c '
 import struct, sys
-d, i, end = open(sys.argv[1], "rb").read(), 8, False
+d, i, end, n = open(sys.argv[1], "rb").read(), 8, False, 0
 while not end and i + 8 <= len(d):
     n, t = struct.unpack(">I4s", d[i:i + 8]); i += 12 + n; end = t == b"IEND"
     if t in (b"tEXt", b"zTXt", b"iTXt"): print(sys.argv[1] + ":0:png-text")
-if i < len(d): print(sys.argv[1] + ":0:png-trailing")' "$f" || echo "$f:0:helper-error" ;; esac
+    elif t not in (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND", b"gAMA", b"cHRM", b"sRGB"): print(sys.argv[1] + ":0:png-chunk")
+if not end or n or i != len(d): print(sys.argv[1] + ":0:png-trailing")' "$f" || echo "$f:0:helper-error" ;; esac
       fi
       grep -qaP 'Exif\x00\x00|eXIf|x:xmpmeta' "$f" && echo "$f:0:exif"
       grep -qaiE "$ia_re" "$f" && ! matches "$f" ai-file && echo "$f:0:ai"   # a binary is no place to hide one (audit 0.4, R37)

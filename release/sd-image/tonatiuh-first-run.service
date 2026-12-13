@@ -1,7 +1,7 @@
 [Unit]
 Description=Tonatiuh: first run of the SD image
 Wants=network-online.target
-After=network-online.target avahi-daemon.service
+After=network-online.target avahi-daemon.service docker.service
 ConditionPathExists=/opt/tonatiuh-package
 StartLimitIntervalSec=0
 

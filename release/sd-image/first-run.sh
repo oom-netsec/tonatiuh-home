@@ -37,6 +37,10 @@ no_network() {
 engine=--install-engine; [ ! -x "$SYSROOT/usr/bin/docker" ] || engine=   # the engine already in the image: nothing to download
 [ -z "$engine" ] || [ -n "$(ip -4 route show default 2>/dev/null; ip -6 route show default 2>/dev/null)" ] ||
   no_network "(sin ruta por defecto / no default route)"   # IPv4 or IPv6
+# the engine in the image but not answering (audit 0.5 S15): say so; asking for internet would be wrong, and nothing is downloaded
+[ -n "$engine" ] || "$SYSROOT/usr/bin/docker" version >/dev/null 2>&1 || {
+  write_note "Tonatiuh $v: the container engine in the image does not answer; it retries by itself. On the Pi: sudo systemctl status docker" \
+    "Tonatiuh $v: el motor de contenedores de la imagen no contesta; se vuelve a intentar sola."; exit 1; }
 # if a cut came after the installation finished (the containers already listen), it is not repeated: only the note is missing
 if grep -q '"type": "done", "value": "complete"' "$SYSROOT/opt/tonatiuh/install.json" 2>/dev/null; then output=
 else

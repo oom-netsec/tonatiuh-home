@@ -1226,7 +1226,8 @@ verify_package() {
     die "$(t "la carpeta $1 no coincide con su SHA256SUMS (un archivo cambió o falta): no se actualiza. Vuelve a bajar el paquete." "the folder $1 does not match its SHA256SUMS (a file changed or is missing): not updating. Download the package again.")"
   vv=$(sed -n 's/^version=//p' "$1/version.txt"); vk=$(dirname "$1")/tonatiuh-$vv.tar.gz
   if [ -f "$vk.sig" ] && [ -f "$vk" ] && { [ -z "$UKEY" ] || [ -f "$UKEY" ]; } && command -v ssh-keygen >/dev/null 2>&1; then
-    vpub=$PINNED_KEY; [ -z "$UKEY" ] || vpub=$(cut -d' ' -f1,2 "$UKEY")
+    # the key's type and base64 from its first line that is not a comment, whatever the spacing or line ends (audit 0.5 T7)
+    vpub=$PINNED_KEY; [ -z "$UKEY" ] || vpub=$(tr -d '\r' <"$UKEY" | awk '$1 != "" && $1 !~ /^#/ { print $1, $2; exit }')
     vs=$(mktemp); printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$vpub" >"$vs"
     vok=0; ssh-keygen -q -Y verify -f "$vs" -I tonatiuh-release -n tonatiuh-release -s "$vk.sig" <"$vk" >/dev/null 2>&1 && vok=1; rm -f "$vs"
     [ "$vok" = 1 ] || die "$(t "la firma de $vk NO es válida: no se actualiza." "the signature of $vk is NOT valid: not updating.")"

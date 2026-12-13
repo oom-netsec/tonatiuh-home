@@ -27,5 +27,19 @@ newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh
 setup debian-13; with_docker; tonatiuh install --yes --firewall no >"$tmp/s" 2>&1
 newpkg; up
 [ "$rc" = 0 ] && grep -qi 'signature was not checked' <<<"$s" && grep -q 'TONATIUH_VERSION=0.1.1' "$ROOT/tonatiuh.env" && ok "summed, no signature next to it: updates, warning that only the sums were checked" || fail "no sig ($rc): $(tail -3 <<<"$s")"
+# the same key written another way is the same key (T7): with the test key pinned in both CLIs, --key with it in a file with a comment
+# line, a tab and CRLF updates without the warning; another key written that way is still named
+read -r kt kb _ <"$tmp/key.pub"; read -r ot ob _ <"$tmp/other.pub"
+printf '# the release key\r\n%s\t%s\r\n' "$kt" "$kb" >"$tmp/k-odd"; printf '%s\t%s\r\n' "$ot" "$ob" >"$tmp/o-odd"
+pinned() { # <signing key>: a fresh install and a new package whose CLIs pin the test key, signed by <signing key>
+  setup debian-13; with_docker; tonatiuh install --yes --firewall no >"$tmp/s" 2>&1; newpkg
+  sed -i "s|^PINNED_KEY=.*|PINNED_KEY='$kt $kb'|" "$ROOT/tonatiuh" "$tmp/u/0.1.1/tonatiuh"; resum "$tmp/u/0.1.1"
+  tar -C "$tmp/u" -czf "$tmp/u/tonatiuh-0.1.1.tar.gz" 0.1.1; ssh-keygen -q -Y sign -f "$1" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"
+}
+pinned "$tmp/key"; up --require-signature --key "$tmp/k-odd"
+[ "$rc" = 0 ] && ! grep -q 'not the release key' <<<"$s" && grep -q 'TONATIUH_VERSION=0.1.1' "$ROOT/tonatiuh.env" &&
+  ok "--key with the pinned key in a file with a comment line, a tab and CRLF: updates, no warning" || fail "pinned key, odd file ($rc): $(tail -3 <<<"$s")"
+pinned "$tmp/other"; up --require-signature --key "$tmp/o-odd"
+[ "$rc" = 0 ] && grep -q 'not the release key' <<<"$s" && ok "another key in such a file: still warned" || fail "other key, odd file ($rc): $(tail -3 <<<"$s")"
 grep -q "^PINNED_KEY='$(sed -n "s/^PINNED_KEY='\(.*\)'$/\1/p" "$REPO/release/install.sh")'$" "$REPO/release/tonatiuh" && ok "the CLI pins the same release key as install.sh" || fail "the CLI's PINNED_KEY differs from install.sh's"
 finish "update checks the folder"

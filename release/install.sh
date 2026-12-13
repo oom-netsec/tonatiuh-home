@@ -30,7 +30,8 @@ done
 v=$(sed -n 's/^version=//p' "$HERE/version.txt")
 pkg=$(dirname "$HERE")/tonatiuh-$v.tar.gz
 if [ -f "$pkg.sig" ] && [ -f "$pkg" ] && { [ -z "$key" ] || [ -f "$key" ]; } && command -v ssh-keygen >/dev/null 2>&1; then
-  pub=$PINNED_KEY; [ -z "$key" ] || pub=$(cut -d' ' -f1,2 "$key")
+  # the key's type and base64 from its first line that is not a comment, whatever the spacing or line ends (audit 0.5 T7)
+  pub=$PINNED_KEY; [ -z "$key" ] || pub=$(tr -d '\r' <"$key" | awk '$1 != "" && $1 !~ /^#/ { print $1, $2; exit }')
   fpr=$(printf '%s\n' "$pub" | ssh-keygen -lf - 2>/dev/null | cut -d' ' -f2)
   signers=$(mktemp)
   printf 'tonatiuh-release namespaces="tonatiuh-release" %s\n' "$pub" >"$signers"

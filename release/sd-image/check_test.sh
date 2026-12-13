@@ -39,7 +39,8 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
   # 0.5: the engine in the image, holding the package's arm64 images (a docker-archive appended to the images tar); «engine-extra»: one more
   python3 -I - "$tmp" "$r" "${1:-}" <<'PY2'
 import hashlib, io, json, os, sys, tarfile
-t, r, case = sys.argv[1:]; body = b'{"core":1}'; h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
+t, r, case = sys.argv[1:]; diff = "sha256:" + hashlib.sha256(b"layer").hexdigest()   # one layer: its chain id is its diff id
+body = json.dumps({"rootfs": {"type": "layers", "diff_ids": [diff]}}).encode(); h = hashlib.sha256(body).hexdigest(); b = io.BytesIO()
 with tarfile.open(fileobj=b, mode="w:gz") as a:
     for n, d in ((f"{h}.json", body), ("manifest.json", json.dumps([{"Config": f"{h}.json", "RepoTags": ["tonatiuh-product/core:9.9.9"], "Layers": []}]).encode())):
         i = tarfile.TarInfo(n); i.size = len(d); a.addfile(i, io.BytesIO(d))
@@ -60,7 +61,7 @@ raw, ts, end = lb.getvalue(), [], 0
 for m in tarfile.open(fileobj=io.BytesIO(raw)).getmembers():
     ts += [{"type": 2, "payload": base64.b64encode(raw[end:m.offset_data]).decode()}, {"type": 1, "name": m.name, "size": m.size}]; end = m.offset_data + m.size
 ts.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
-ld = f"{d}/layerdb/sha256/{'1' * 64}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12])
+ld = f"{d}/layerdb/sha256/{diff[7:]}"; os.makedirs(ld); open(f"{ld}/cache-id", "w").write(h[:12]); open(f"{ld}/diff", "w").write(diff)
 open(f"{ld}/tar-split.json.gz", "wb").write(gzip.compress("".join(json.dumps(e) + "\n" for e in ts).encode(), mtime=0))
 PY2
   tar -C "$tmp" --owner=0 --group=0 -rf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" images-arm64.tar.gz
@@ -137,7 +138,7 @@ tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewh
   { grep -q 'the guardian found: .*overlay2/.*/diff/etc/otra/x.crt:1:blocklist-encoded' "$tmp/out" && ok "the same elsewhere in an engine layer: red" || fail "engine CA other: $(grep ✗ "$tmp/out")"; }
 # the engine's tar-split is read through its decoded headers: the blocklist inside an encoded header is red, where it is
 tree tarsplit-term; seal; run "$tmp/blocklist" && fail "with the blocklist in an encoded tar-split header it should fail" ||
-  { grep -q 'the guardian found: .*layerdb/sha256/1*/tar-split.headers.txt:[0-9]*:blocklist' "$tmp/out" && ok "the blocklist inside an encoded header of the engine's tar-split: red, in its decoded headers" || fail "tar-split term: $(grep ✗ "$tmp/out")"; }
+  { grep -q 'the guardian found: .*layerdb/sha256/[0-9a-f]*/tar-split.headers.txt:[0-9]*:blocklist' "$tmp/out" && ok "the blocklist inside an encoded header of the engine's tar-split: red, in its decoded headers" || fail "tar-split term: $(grep ✗ "$tmp/out")"; }
 # the engine's layers are scanned too: the blocklist in one is red
 tree; echo "wifi Ciudad_Falsa" >"$(ls -d "$tmp"/tree/root/var/lib/docker/overlay2/*/diff/etc)/wpa.conf"; seal
 run "$tmp/blocklist" && fail "with the blocklist in an engine layer it should fail" ||

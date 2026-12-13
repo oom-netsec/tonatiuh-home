@@ -12,6 +12,8 @@ fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
 fake mount 'for x; do t=$x; done; case "$*" in *p2*) cp -a "$TREE/root/." "$t";; *p1*) cp -a "$TREE/boot/." "$t";; esac'
+# the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it
+fake dumpe2fs 'echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
 tree() { # $1: if «other», the image's package is not the sealed one; «layer», the blocklist inside a layer of the images; «7z», a 7z in it
   rm -rf "$tmp/tree" "$tmp/p" "$tmp/l"; local r=$tmp/tree/root; mkdir -p "$r/opt/tonatiuh-package/9.9.9" "$r/etc/systemd/system/multi-user.target.wants" "$r/usr/local/lib/tonatiuh" "$r/boot/firmware" "$r/etc/ssh" "$tmp/tree/boot"
   echo version=9.9.9 >"$r/opt/tonatiuh-package/9.9.9/version.txt"; echo layer >"$tmp/layer"; tar -C "$tmp" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" layer
@@ -99,6 +101,10 @@ tree repo-handle; seal; run "$tmp/blocklist" && fail "the handle outside the URL
 # world.py's problems are shown, never a status line instead
 tree tarsplit-extra; seal; run "$tmp/blocklist" && fail "a tar-split entry the layer lacks passed" ||
   { grep -q "could not set the world's data apart: .*etc/riding-along.*is not in its diff" "$tmp/out" && ok "a tar-split entry the layer lacks: red, naming it" || fail "tarsplit-extra: $(grep ✗ "$tmp/out")"; }
+# audit 0.5 S1: ext4 keeps the last place the root file system was mounted; a build path there (the builder's home) is red
+for lm in / "<not available>"; do tree; echo "$lm" >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && ok "the last-mounted field «$lm»: green" || fail "last-mounted $lm: $(grep ✗ "$tmp/out")"; done
+tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "a build path in the last-mounted field passed" ||
+  { grep -q 'last-mounted field holds a path' "$tmp/out" && ! grep -q someone "$tmp/out" && ok "a build path in the last-mounted field: red, and the path is not printed" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
 # the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
 tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
 tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||

@@ -9,7 +9,7 @@ echo "build the SD image (without root)"
 F=$tmp/fakes; L=$tmp/log; H=$tmp/home; mkdir -p "$F" "$H/.cache/tonatiuh-producto/vm" "$H/.cache/tonatiuh-producto/tmp"; : >"$L"
 fake() { printf '#!/bin/bash\necho "%s $*" >>"%s"\n%s\n' "$1" "$L" "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'
-for o in parted mount umount e2fsck resize2fs chroot dumpe2fs sfdisk tee install ln mkdir chown dd sync; do fake "$o"; done   # fake dd: the real one would fill the disk
+for o in parted mount umount e2fsck resize2fs chroot dumpe2fs sfdisk tee install ln mkdir chown dd sync tune2fs; do fake "$o"; done   # fake dd: the real one would fill the disk
 fake mountpoint 'exit 1'
 # a loop that is NOT the image's: its backing file is something else
 fake losetup 'case "$*" in *--show*) echo /dev/loop7;; *BACK-FILE*) echo /other/thing.img;; esac; exit 0'
@@ -39,6 +39,8 @@ fake dumpe2fs 'printf "Block count: 1000\nBlock size: 4096\n"'; fake resize2fs '
 fake sfdisk 'case "$*" in *-d*) echo "/dev/loop7p2 : start=     1064960, size= 5013504, type=83";; esac; exit 0'
 fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
 : >"$L"; env HOME="$H" PATH="$F:$PATH" TONATIUH_TEST=1 TONATIUH_IMAGES="$tmp/pins" TONATIUH_OUTPUT="$tmp/out" TONATIUH_IN_VM="$F/in-vm" "$R/release/sd-image/build.sh" "$pkg" >"$tmp/s" 2>&1 || fail "build failed: $(tail -2 "$tmp/s")"
+awk '/^resize2fs \/dev\/loop7p2 [0-9]/ { r = 1 } /^tune2fs -M \/ \/dev\/loop7p2$/ && r { t = 1 } /^losetup -d/ && t { d = 1 } END { exit !d }' "$L" &&
+  ok "after its last write, the last-mounted field is set to / (audit 0.5 S1: not the build's mount point under the builder's home)" || fail "tune2fs -M / is not after the last resize: $(grep -E '^(resize2fs|tune2fs|losetup -d)' "$L" | tr '\n' ';')"
 ! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu on this laptop" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
 grep -q '^in-vm .*/imagen-sd\.[^/]*/imagen\.img$' "$L" && ok "the engine and the images go in through the arm64 VM (in-vm.sh), with the image file" || fail "in-vm.sh not called with the image: $(grep in-vm "$L")"
 awk '/^in-vm /{ exit !d } /^losetup -d /{ d=1 } /^losetup -fP/{ d=0 }' "$L" && grep -B3 '^in-vm ' "$L" | grep -q '^umount' && ok "with the image unmounted and its loop released first" || fail "in-vm.sh ran with the image mounted or attached: $(grep -E '^(losetup|umount|mount|in-vm)' "$L" | tr '\n' ';')"

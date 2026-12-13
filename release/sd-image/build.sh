@@ -80,6 +80,8 @@ blocks=$(( minimum + 2 * 1024 * 1024 * 1024 / bsize ))
 current=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
 [ "$blocks" -lt "$current" ] || blocks=$current
 sudo resize2fs "${loop}p2" "$blocks" >/dev/null
+# ext4 keeps where it was last mounted: here, under this laptop's home (audit 0.5 S1). / is what a running Pi records anyway
+sudo tune2fs -M / "${loop}p2" >/dev/null
 sudo losetup -d "$loop"; loop=
 # the partition is adjusted in the image file, with no loop any more (so the kernel need not be told)
 start=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *\([0-9]*\).*|\1|p')

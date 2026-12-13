@@ -29,6 +29,10 @@ grep -qsx "paquete $sum $(basename "$package")" "$seals"/rehearsed-* && ok "the 
 xz -dc "$xzimg" >"$T/imagen.img"
 loop=$(sudo losetup -rfP --show "$T/imagen.img")
 [[ $loop =~ ^/dev/loop[0-9]+$ ]] || { echo "unexpected loop: $loop" >&2; exit 2; }
+# ext4 keeps where the root file system was last mounted: only / (or nothing) may be there, never a build path (audit 0.5 S1)
+lm=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Last mounted on: *//p')
+case $lm in / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
+  *) fail "the root file system's last-mounted field holds a path (${#lm} characters, $(printf %s "$lm" | sed 's/[A-Za-z0-9]/x/g')): the build's mount point" ;; esac
 sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "could not mount the image" >&2; exit 2; }
 
 grep -qx "version=$v" "$M/opt/tonatiuh-package/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-package/$v/tonatiuh-images-$v.tar" ] &&

@@ -31,6 +31,7 @@ a() { cat "$S/boot/firmware/tonatiuh-first-run.txt" 2>/dev/null; }
 
 prepare 0
 run && ok "succeeds" || fail "failed: $(tail -2 "$tmp/s")"
+grep -q '^Listo: https://' "$tmp/s" && ok "the installer's output reaches the first run's own output (the journal; audit 0.5 S6)" || fail "the installer's output is not in the journal: $(cat "$tmp/s")"
 grep -q '^install --yes --install-engine --firewall no$' "$E/log" && ok "installs from the local package, with the engine, without asking" || fail "install: $(grep install "$E/log")"
 a | grep -q 'QWERTY23' && a | grep -q '0123abcd' && a | grep -q 'https://tonatiuh.local' && ok "code, fingerprint and address in /boot/firmware" || fail "file: $(a)"
 a | grep -q '192.0.2.10' && ok "and the IP, in case tonatiuh.local does not resolve" || fail "no IP: $(a)"

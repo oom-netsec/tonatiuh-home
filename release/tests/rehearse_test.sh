@@ -19,7 +19,13 @@ echo "RELEASES='https://example.com/someone/tonatiuh/releases'" >release/output/
 [ ! -f "$tmp/bad-sum" ] || printf '%064d  tonatiuh-9.9.9.tar.gz\n' 0 >release/output/tonatiuh-9.9.9.tar.gz.sha256
 [ ! -f "$tmp/build-fails-once" ] || { rm -f "$tmp/build-fails-once"; exit 1; }
 C
-chmod +x "$r"/release/*.sh "$r"/release/ci/*.sh "$r"/release/matrix/*.sh
+# the SD image, its check and the offline cells (audit 0.5 S5): fakes that say they ran; the offline cell fails when $tmp/offline-fails exists
+mkdir -p "$r/release/sd-image"
+printf '#!/bin/sh\necho "sd-build $*" >>"%s/sd"\nv=$(cat release/version); echo image | xz >release/output/tonatiuh-$v-raspberrypi-arm64.img.xz; (cd release/output && sha256sum tonatiuh-$v-raspberrypi-arm64.img.xz >tonatiuh-$v-raspberrypi-arm64.img.xz.sha256)\n' "$tmp" >"$r/release/sd-image/build.sh"
+printf '#!/bin/sh\necho "sd-check $*" >>"%s/sd"\n' "$tmp" >"$r/release/sd-image/check.sh"
+printf '#!/bin/sh\necho "offline $*" >>"%s/sd"\n[ ! -f "%s/offline-fails" ] || exit 1\n' "$tmp" "$tmp" >"$r/release/sd-image/offline-test.sh"
+printf '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n' >"$tmp/bin/sudo"; chmod +x "$tmp/bin/sudo"
+chmod +x "$r"/release/*.sh "$r"/release/ci/*.sh "$r"/release/matrix/*.sh "$r"/release/sd-image/*.sh
 for x in podman docker node go python3 jq; do printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/$x"; chmod +x "$tmp/bin/$x"; done
 printf 'release/output/\n' >"$r/.gitignore"
 git -C "$r" init -q; git -C "$r" add -A; git -C "$r" -c user.name=x -c user.email=x@x.invalid commit -qm x
@@ -52,6 +58,14 @@ c=$(git -C "$r" rev-parse HEAD)
 grep -qx "paquete $(sha256sum "$r/release/output/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1) tonatiuh-9.9.9.tar.gz" "$r/release/output/rehearsed-$c" &&
   echo "  ✓ the seal says which package it sealed (its sum)" || { echo "  ✗ the seal does not carry the package's sum: $(cat "$r/release/output/rehearsed-$c")"; failed=1; }
 grep -qx "RELEASES='https://example.com/someone/tonatiuh/releases'" "$r/release/output/get.sh" 2>/dev/null && echo "  ✓ and the get.sh that build made, for the Release (audit 0.5 T2)" || { echo "  ✗ the built get.sh is not next to the seal: $(ls "$r/release/output")"; failed=1; }
+img=tonatiuh-9.9.9-raspberrypi-arm64.img.xz
+grep -q "^sd-build release/output/tonatiuh-9.9.9.tar.gz$" "$tmp/sd" && grep -q "^sd-check release/output/$img release/output/tonatiuh-9.9.9.tar.gz$" "$tmp/sd" &&
+  grep -qx "offline release/output/$img" "$tmp/sd" && grep -qx "offline release/output/$img --no-router" "$tmp/sd" &&
+  echo "  ✓ the SD image from the sealed package, its check and both offline cells run (audit 0.5 S5)" || { echo "  ✗ the SD steps: $(cat "$tmp/sd" 2>/dev/null)"; failed=1; }
+grep -qx "imagen $(cut -d' ' -f1 "$r/release/output/$img.sha256" 2>/dev/null) $img" "$r/release/output/rehearsed-$c" &&
+  grep -qx 'offline pi-imagen-sin-red green' "$r/release/output/rehearsed-$c" && grep -qx 'offline pi-imagen-sin-red-sin-router green' "$r/release/output/rehearsed-$c" &&
+  (cd "$r/release/output" && sha256sum -c "$img.sha256" >/dev/null 2>&1) &&
+  echo "  ✓ the seal records the image's sum and both offline cells; the image is next to it" || { echo "  ✗ the seal: $(cat "$r/release/output/rehearsed-$c" 2>/dev/null)"; failed=1; }
 grep -q 'reproducible: two builds' "$tmp/s" && echo "  ✓ builds twice in two clones and compares" || { echo "  ✗ no second build"; failed=1; }
 # a failing step, a dirty tree or a package that does not match its sum: no seal (audit 0.4, R11)
 no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the output>
@@ -65,6 +79,7 @@ no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the ou
 no_seal "the CI fails" ci-fails ''
 no_seal "the first build fails" build-fails-once ''
 no_seal "the matrix fails" matrix-fails ''
+no_seal "an offline cell fails" offline-fails ''
 no_seal "uncommitted changes" dirty 'uncommitted changes'
 no_seal "the package does not match its .sha256" bad-sum 'FAILED'
 [ ! -f "$tmp/matrix-args" ] && echo "  ✓ and the matrix never ran on that package" || { echo "  ✗ the matrix ran on a package that does not match its sum"; failed=1; }

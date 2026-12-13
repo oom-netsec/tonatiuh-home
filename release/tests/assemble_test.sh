@@ -13,7 +13,8 @@ printf 'version=9.9.9\n' >"$tmp/p/9.9.9/version.txt"; printf '#!/bin/sh\necho "i
 printf '#!/bin/sh\necho "tonatiuh $*" >>"%s/ran"\n' "$tmp" >"$tmp/p/9.9.9/tonatiuh"
 tar -C "$tmp/p" -czf "$out/tonatiuh-9.9.9.tar.gz" 9.9.9; echo image | xz >"$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"
 (cd "$out" && sha256sum tonatiuh-9.9.9.tar.gz >tonatiuh-9.9.9.tar.gz.sha256 && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
-printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\n' "$(sha256sum "$out/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" >"$out/rehearsed-abc"
+printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\nimagen %s tonatiuh-9.9.9-raspberrypi-arm64.img.xz\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\n' \
+  "$(sha256sum "$out/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" "$(sha256sum "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" | cut -d' ' -f1)" >"$out/rehearsed-abc"
 "$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "http://127.0.0.1:$port/r" >"$out/get.sh"
 asm() { rm -rf "$tmp/pub"; TONATIUH_TEST=1 TONATIUH_RELEASE_PUB="$tmp/key.pub" "$R/release/assemble.sh" "$out" "$tmp/pub" >"$tmp/s" 2>&1; }
 asm || fail "assemble.sh failed: $(tail -3 "$tmp/s")"
@@ -36,6 +37,11 @@ env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" TONATIUH_ROOT="$tmp/none" sh "$
 # refused: a package no rehearsal sealed, a .sha256 that does not match, get.sh as it is in the tree, a publish folder already there
 cp "$out/rehearsed-abc" "$tmp/seal.keep"; sed -i 's/^paquete [0-9a-f]*/paquete '"$(printf '%064d' 0)"'/' "$out/rehearsed-abc"
 asm && fail "an unsealed package was assembled" || { grep -q 'sealed' "$tmp/s" && ok "a package no rehearsal sealed: refused" || fail "unsealed: $(tail -1 "$tmp/s")"; }; cp "$tmp/seal.keep" "$out/rehearsed-abc"
+# audit 0.5 S5/G4: an image the seal does not record (its sum) with both offline cells green is not published
+for drop in '^imagen ' 'sin-red green' 'sin-router green'; do
+  cp "$tmp/seal.keep" "$out/rehearsed-abc"; sed -i "/$drop/d" "$out/rehearsed-abc"
+  asm && fail "assembled with the seal's «$drop» line missing" || { grep -qE 'image|offline' "$tmp/s" && ok "the seal without «$drop»: refused" || fail "seal without $drop: $(tail -1 "$tmp/s")"; }
+done; cp "$tmp/seal.keep" "$out/rehearsed-abc"
 cp "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256" "$tmp/sha.keep"; sed -i 's/^./0/; s/^0/1/' "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 asm && fail "an image that does not match its .sha256 was assembled" || { grep -q 'sha256' "$tmp/s" && ok "an image that does not match its .sha256: refused" || fail "bad sum: $(tail -1 "$tmp/s")"; }; cp "$tmp/sha.keep" "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 cp "$out/get.sh" "$tmp/get.keep"; cp "$R/release/get.sh" "$out/get.sh"

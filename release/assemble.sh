@@ -18,7 +18,11 @@ for f in "$p" "$img"; do
   [ -f "$src/$f" ] && [ -f "$src/$f.sha256" ] || die "$f or its .sha256 is missing in $src"
   (cd "$src" && sha256sum -c "$f.sha256" >/dev/null 2>&1) || die "$f does not match its .sha256"
 done
-grep -qsx "paquete $(sha256sum "$src/$p" | cut -d' ' -f1) $p" "$src"/rehearsed-* || die "$p is not one a rehearsal sealed (its sum is in no rehearsed-*)"
+seal=$(grep -lsx "paquete $(sha256sum "$src/$p" | cut -d' ' -f1) $p" "$src"/rehearsed-* | head -1 || true)
+[ -n "$seal" ] || die "$p is not one a rehearsal sealed (its sum is in no rehearsed-*)"
+# the image too, with both offline cells green, in that same seal (audit 0.5 S5, G4)
+grep -qx "imagen $(sha256sum "$src/$img" | cut -d' ' -f1) $img" "$seal" || die "$img is not the image the rehearsal sealed with $p (no «imagen» line with its sum)"
+for c in pi-imagen-sin-red pi-imagen-sin-red-sin-router; do grep -qx "offline $c green" "$seal" || die "the seal does not record the offline cell $c green"; done
 # get.sh as build.sh makes it: an https Releases URL and the release key (a test copy, with its local URL and test key, only in tests)
 url='^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)+/releases$'; [ "${TONATIUH_TEST:-}" != 1 ] || url="$url|^http://127\.0\.0\.1:[0-9]+/r$"
 grep -qE "$url" <<<"$(sed -n "s/^RELEASES='\(.*\)'$/\1/p" "$src/get.sh" 2>/dev/null)" ||

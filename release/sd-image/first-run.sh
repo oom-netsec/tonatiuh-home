@@ -40,7 +40,9 @@ engine=--install-engine; [ ! -x "$SYSROOT/usr/bin/docker" ] || engine=   # the e
 if grep -q '"type": "done", "value": "complete"' "$SYSROOT/opt/tonatiuh/install.json" 2>/dev/null; then output=
 else
 write_note "Tonatiuh $v: installing… (a few minutes; this note changes when done)" "Tonatiuh $v: instalando… (unos minutos; esta nota cambia al terminar)"
-if ! output=$(TONATIUH_SYSROOT="$SYSROOT" sh "$PKG/$v/install.sh" --yes $engine --firewall no 2>&1); then
+inst=0; output=$(TONATIUH_SYSROOT="$SYSROOT" sh "$PKG/$v/install.sh" --yes $engine --firewall no 2>&1) || inst=$?
+printf '%s\n' "$output"   # into the journal too: what the installer did is read there (audit 0.5 S6), not only its tail in the note
+if [ "$inst" != 0 ]; then
   # it could not download the engine: a mirror down or the Pi without a way out to the internet
   printf '%s\n' "$output" | grep -qE 'espejo de tu distro falló|mirror failed|Temporary failure resolving|Could not resolve|Network is unreachable' &&
     no_network "$(printf '%s\n' "$output" | tail -3)"

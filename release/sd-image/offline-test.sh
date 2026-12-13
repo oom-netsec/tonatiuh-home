@@ -10,6 +10,8 @@
 # Two homes without internet: by default, a LAN with a router whose WAN is dead (QEMU's user network with its gateway, run inside an
 # empty network namespace of its own, so nothing beyond the gateway answers); with --no-router, a LAN with no gateway at all (QEMU's
 # restricted network: an address and no default route), where the installer falls back to the interface's address and the note says so.
+# The no-router case still has DHCP (QEMU hands out an address, no gateway). A LAN with no DHCP at all leaves only a link-local address,
+# where install.sh stops and says so: that branch is release/tests/installer/lan_ip_test.sh's, not a cell's (audit 0.5 S6).
 # Usage: offline-test.sh <tonatiuh-<version>-raspberrypi-arm64.img.xz> [--no-router]   (with passwordless sudo: loop and mount, as build.sh)
 set -euo pipefail
 export LC_ALL=C
@@ -106,6 +108,7 @@ if ! wait_for 5400 done_or_failing || ! ready; then
     sh -x /usr/local/lib/tonatiuh/first-run.sh 2>&1 | tail -80; docker ps -a; docker image ls' >"$T/inside.log" 2>&1
   fail "no «Ready» note with a code after $(restarts) failed first runs: $(note | head -3 | tr '\n' ' ')"
 fi
+[ "$(restarts)" = 0 ] || fail "the first run failed $(restarts) times before it finished: offline it has to finish the first time"
 ok "first run done offline: the note on the boot partition has the one-time code"
 n=$(note); grep -q "The Pi's clock has not been set" <<<"$n" || fail "the note does not say the clock was never set"
 "${S[@]}" 'cat /opt/tonatiuh/edge/pki/authorities/local/root.crt' >"$T/root.crt" 2>/dev/null && grep -q 'BEGIN CERTIFICATE' "$T/root.crt" || fail "could not read the edge's root certificate"

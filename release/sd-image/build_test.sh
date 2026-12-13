@@ -104,7 +104,7 @@ run && fail "without the partition's start it should not go on" || { [ ! -e "$tm
 # it does not prove (the Pi's own boot chain: the real-card cell's)
 shellcheck -S warning "$R/release/sd-image/in-vm.sh" "$R/release/sd-image/offline-test.sh" && shellcheck -S warning -s sh "$R/release/sd-image/engine-in-image.sh" &&
   ok "in-vm.sh, engine-in-image.sh and offline-test.sh pass shellcheck" || fail "shellcheck on the VM side"
-sed -n '/^attach() {/,/^}/p' "$R/release/sd-image/offline-test.sh" | awk '/BACK-FILE/ { c = NR } /loops\+=/ { l = NR } END { exit !(c && l > c) }' &&
+sed -n '/^attach() {/,/^}/p' "$R/release/sd-image/offline-test.sh" | awk '/BACK-FILE/ && !c { c = NR } /loops\+=/ && !l { l = NR } END { exit !(c && l > c) }' &&
   ok "offline-test.sh lists a loop for release only once it is proven its own (audit 0.5 S16)" || fail "offline-test.sh lists a loop before checking it is its own"
 ! grep -q '=$(attach' "$R/release/sd-image/offline-test.sh" && ok "offline-test.sh attaches its loops in the shell itself (a \$(…) subshell would lose them and leave them attached)" || fail "offline-test.sh attaches a loop inside \$(…): it is never released"
 grep -q "What it does NOT prove: the Pi's own boot chain" "$R/release/sd-image/offline-test.sh" && ok "pi-imagen-sin-red states what it does not prove" || fail "offline-test.sh does not state its limit"

@@ -20,6 +20,9 @@ if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, ke
     { echo "update cell: $from is missing or does not match the pinned sum in from-0.3.1.sha256 (set TONATIUH_FROM)" >&2; exit 2; }
 fi
 if { [ "$mode" = update04 ] || [ "$mode" = getupdate04 ]; } && [ -z "$from" ]; then   # the published 0.4.0 package (design 0.5 §4), the same way
+  tv=$(tar -xzOf "$package" --wildcards '*/version.txt' 2>/dev/null | sed -n 's/^version=//p')   # audit 0.5 G3: an update to itself proves nothing
+  [[ $tv =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "$(printf '0.4.999999\n%s\n' "$tv" | sort -V | tail -1)" = "$tv" ] ||
+    { echo "$mode cell: the package under test ($package, version ${tv:-unknown}) is not newer than 0.4" >&2; exit 2; }
   from=${TONATIUH_FROM_04:-$here/../output/publish-0.4.0/tonatiuh-0.4.0.tar.gz}
   [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.4.0.sha256")" ] ||
     { echo "$mode cell: $from is missing or does not match the pinned sum in from-0.4.0.sha256 (set TONATIUH_FROM_04)" >&2; exit 2; }

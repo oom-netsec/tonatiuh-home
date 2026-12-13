@@ -52,6 +52,10 @@ if not (len(e)==1 and e[0]["es"] and len(e[0]["es"])==len(e[0]["en"])): sys.exit
 if n["versions"][0]["version"]!=v: sys.exit("release/version is "+v+" but the newest release notes are "+n["versions"][0]["version"])
 bad=[f for f in ("README.md","README.es.md","docs/installation.md","docs/es/instalacion.md") if "tonatiuh-"+v+".tar.gz" not in open(f).read()]
 if bad: sys.exit("they download another package than tonatiuh-"+v+".tar.gz: "+", ".join(bad))'; echo "  ✓ the version's release notes, and the package the guides name"
+# audit 0.5 G3: this version is newer than the 0.4 package the update cells start from (a tip still calling itself 0.4.0 seals nothing)
+v=$(cat release/version); f=$(cut -c67- release/matrix/from-0.4.0.sha256); f=${f#tonatiuh-}; f=${f%.tar.gz}
+[ "$v" != "$f" ] && [ "$(printf '%s\n%s\n' "$f" "$v" | sort -V | tail -1)" = "$v" ] || { echo "release/version ($v) is not newer than $f, the version the update cells start from" >&2; exit 1; }
+echo "  ✓ release/version ($v) is newer than $f, the update cells' starting version"
 ROOT_RELEASE=$PWD/release; T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT   # the third-party code we build: intact modules and no known vulnerabilities
 for x in caddy:github.com/caddyserver/caddy/v2/cmd/caddy go2rtc:github.com/AlexxIT/go2rtc age:filippo.io/age/cmd/age; do
   cd "release/tools/${x%%:*}"

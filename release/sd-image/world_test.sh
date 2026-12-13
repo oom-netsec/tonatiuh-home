@@ -58,6 +58,13 @@ mkdir -p "$tmp/w/usr/share/zoneinfo/America" "$tmp/w/etc"; echo TZif2 >"$tmp/w/u
 ln -s ../usr/share/zoneinfo/America/Ciudad_Falsa "$tmp/w/etc/localtime"; ln -s America/Ciudad_Falsa "$tmp/w/usr/share/zoneinfo/Otra"
 tar -C "$tmp/w" -cf "$t/x.d/lay.tar" usr etc; mkdir -p "$t/x.d/lay.tar.d"
 tar -C "$tmp/w" -cf "$t/r.tar" f   # no r.tar.d: it was not unpacked, it stays as it is
+# audit 0.5 S9: a plain tar's header with bytes after the NUL that ends its owner's name: they are read too
+tar -C "$tmp/w" --owner=root:0 --group=0 -cf "$t/n.tar" f; mkdir "$t/n.tar.d"
+python3 -I - "$t/n.tar" <<'PY3'
+import sys
+p = sys.argv[1]; b = bytearray(open(p, "rb").read()); b[265 + 5:265 + 17] = b"Ciudad_Falsa"; b[148:156] = b"        "
+b[148:156] = b"%06o\0 " % sum(b[0:512]); open(p, "wb").write(b)
+PY3
 # 0.5: the engine in the image keeps each layer unpacked, var/lib/docker/overlay2/<id>/diff: a layer too
 # only the image root's var/lib/docker: decoys elsewhere (srv/xvar/…, or a var/lib/docker nested deeper) keep their zoneinfo
 for o in var/lib/docker srv/xvar/lib/docker raiz/var/lib/docker; do
@@ -82,6 +89,7 @@ with tarfile.open(fileobj=b, mode="w", format=tarfile.PAX_FORMAT) as a:
     add("usr/share/zoneinfo/America/Ciudad_Falsa", b"TZif2")   # the world's: left out of the decoded headers
     if case == "extra": add("etc/riding-along", b"x")
     if case == "size": add("etc/hostname", b"box, but longer\n")
+    if case == "worldowner": add("usr/share/zoneinfo/Europe/Otra", b"TZif2", uname="Ciudad_Falsa")   # a catalog member's owner is still read
     if case == "dotdot":   # and a file of that size where it would land, next to the diff: without the name check it would match
         add("../escape", b"x"); open(f"{diff}/../escape", "w").write("x")
 raw = bytearray(b.getvalue())
@@ -89,11 +97,19 @@ if case in ("pad", "trailer"):   # a byte that is no header's, where tarfile doe
     ms = tarfile.open(fileobj=io.BytesIO(bytes(raw))).getmembers(); f = [m for m in ms if m.name == "etc/hostname"][0]
     if case == "pad": raw[f.offset_data + f.size] = ord("X")
     else: pass   # the trailer: separate segments after the last one (below), which tarfile never asks for
+def patch(name, off, data):   # change a member's header bytes in place and fix its checksum, so tarfile still reads it
+    m = [x for x in tarfile.open(fileobj=io.BytesIO(bytes(raw))).getmembers() if x.name == name][0]; h = m.offset_data - 512
+    raw[h + off:h + off + len(data)] = data; raw[h + 148:h + 156] = b"        "
+    raw[h + 148:h + 156] = b"%06o\0 " % sum(raw[h:h + 512])
+if case == "nulname": patch("etc/hostname", 13, b"\0Ciudad_Falsa")   # after the NUL that ends the name field
+if case == "spare": patch("etc/hostname", 500, b"Ciudad_Fals")       # the 12 spare bytes at the end of a ustar header
 raw = bytes(raw); out = []; end = 0
 for m in tarfile.open(fileobj=io.BytesIO(raw)).getmembers():
     out.append({"type": 2, "payload": base64.b64encode(raw[end:m.offset_data]).decode()})
     out.append({"type": 1, "name": m.name, "size": m.size}); end = m.offset_data + m.size
 out.append({"type": 2, "payload": base64.b64encode(raw[end:]).decode()})
+if case == "jsonkey": [e.update(note="Ciudad_Falsa") for e in out if e.get("name") == "etc/hostname"]   # an extra key in a JSON entry
+if case == "unknown": out.insert(-1, {"type": 3, "payload": base64.b64encode(b"Ciudad_Falsa").decode()})   # an entry of an unknown type
 if case == "trailer":
     out += [{"type": 2, "payload": base64.b64encode(bytes(20480)).decode()}, {"type": 2, "payload": base64.b64encode(b"X" + bytes(511)).decode()}]
 d = f"{t}/var/lib/docker/image/overlay2/layerdb/sha256/{lid}"; os.makedirs(f"{d}/tar-split.json.gz.d", exist_ok=True)
@@ -139,15 +155,25 @@ grep -q 'zoneinfo/America/Ciudad_Falsa$' "$t/x.d/lay.tar.headers.txt" && ok "a l
 ! grep -qx 'usr/share/zoneinfo/America/Ciudad_Falsa' "$t/x.d/lay.tar.headers.txt" && ! grep -qx 'America/Ciudad_Falsa' "$t/x.d/lay.tar.headers.txt" &&
   ok "a layer's headers: the catalog's own names and link targets are not" || fail "the catalog's names are in the headers: $(cat "$t/x.d/lay.tar.headers.txt")"
 kept r.tar "a tar that was not unpacked: kept, packed bytes and all"
+grep -aq Ciudad_Falsa "$t/n.tar.headers.txt" 2>/dev/null && ok "a plain tar's header: bytes after a field's NUL are read too" || fail "bytes after a header field's NUL were dropped"
 h=$t/var/lib/docker/image/overlay2/layerdb/sha256/aaaa1111/tar-split.headers.txt
 [ ! -e "$t/var/lib/docker/image/overlay2/layerdb/sha256/aaaa1111/tar-split.json.gz.d" ] && grep -qx 'etc/hostname' "$h" && grep -qx 'Ciudad_Falsa' "$h" &&
   ok "the engine's tar-split: read as its decoded headers (names, owners), the base64 JSON out" || fail "tar-split: $(cat "$h" 2>&1 | head -5)"
 ! grep -q zoneinfo "$h" && ok "and its world members (the zone catalog) left out, as in a layer" || fail "the zone catalog is in the decoded headers"
-for c in extra size dotdot pad trailer; do   # an entry the layer's diff does not match, a name out of it, a byte that is no header's: fails
+for c in extra size dotdot pad trailer nulname spare jsonkey unknown; do   # an entry the diff does not match, a name out of it, bytes read nowhere: fail
   rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit "bbbb$c" "cache-$c" "$c"
   python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out2" 2>&1 && fail "a tar-split entry that is not in the layer ($c) passed" ||
-    { grep -q "tar-split of layer bbbb$c: .*\(riding-along\|hostname\|escape.*out of the layer\|not NUL\)" "$tmp/out2" && ok "tar-split, $c: fails, naming the layer" || fail "$c: $(cat "$tmp/out2")"; }
+    { grep -q "tar-split of layer bbbb$c: .*\(riding-along\|hostname\|escape.*out of the layer\|not NUL\|after its end\|spare\|key\|type\)" "$tmp/out2" && ok "tar-split, $c: fails, naming the layer" || fail "$c: $(cat "$tmp/out2")"; }
 done
+# audit 0.5 S9: a zone catalog member's owner, group, link target and pax records are still read (only its name is the world's)
+rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; tarsplit cccc1111 cache-w worldowner; python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >/dev/null 2>&1
+grep -qx Ciudad_Falsa "$t/var/lib/docker/image/overlay2/layerdb/sha256/cccc1111/tar-split.headers.txt" 2>/dev/null &&
+  ok "a zone catalog member's owner is still in the decoded headers" || fail "a catalog member's owner was dropped with its name"
+# a tar-split that check.sh did not unpack (no .d next to it) is a problem, not skipped
+rm -rf "$t/var/lib/docker/image/overlay2/layerdb"; mkdir -p "$t/var/lib/docker/image/overlay2/layerdb/sha256/dddd1111"; echo x | gzip >"$t/var/lib/docker/image/overlay2/layerdb/sha256/dddd1111/tar-split.json.gz"
+python3 -I "$R/release/sd-image/world.py" "$t" "$tmp/unpacked" >"$tmp/out2" 2>&1 && fail "a tar-split nobody unpacked passed" ||
+  { grep -q 'dddd1111.*not unpacked' "$tmp/out2" && ok "a tar-split check.sh did not unpack: a problem, not skipped" || fail "no .d: $(cat "$tmp/out2")"; }
+rm -rf "$t/var/lib/docker/image/overlay2/layerdb"
 v=$(sed -n 's/^ *oui) *v=\([0-9]*\);.*/\1/p' "$R/release/tools/fetch.sh")
 grep -q "^OUI = (\"$v\"," "$R/release/sd-image/world.py" && ok "world.py pins the oui.txt of fetch.sh's version ($v)" || fail "world.py's OUI is not fetch.sh's version $v: change its sum with it"
 

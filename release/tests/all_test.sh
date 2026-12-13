@@ -48,9 +48,12 @@ ld=$(dirname "${lg:-/x/x}"); [ "$(stat -c %a "$ld" 2>&1)" = 700 ] && [ -n "$(ls 
 run_dir() { sed -n 's/^  (every step.s output: \(.*\))$/\1/p' "$f/out"; }
 printf '#!/bin/sh\necho 20260101T000000Z\n' >"$f/bin/date"; chmod +x "$f/bin/date"; ci; a=$(run_dir); ci; b=$(run_dir); rm "$f/bin/date"
 [ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ] && echo "  ✓ two runs of one commit in the same second get a folder each" || { echo "  ✗ two runs share a log folder: «$a» «$b»"; failures=1; }
+# the oldest go by time, not by name: an old run whose name sorts last goes too (verification 0.5, G7)
+cid=$f/home/.cache/tonatiuh-producto/ci; mkdir "$cid/zzzzzzz-old"; touch -d 2001-01-01 "$cid/zzzzzzz-old"
 for _ in $(seq 10); do ci; done; last=$(run_dir)
-n=$(find "$f/home/.cache/tonatiuh-producto/ci" -mindepth 1 -maxdepth 1 -type d | wc -l)
-[ "$n" = 10 ] && [ -d "$last" ] && [ ! -e "$a" ] && echo "  ✓ only the last 10 runs' logs are kept" || { echo "  ✗ $n log folders after 16 runs (want 10, the last one kept: $last)"; failures=1; }
+n=$(find "$cid" -mindepth 1 -maxdepth 1 -type d | wc -l)
+[ "$n" = 10 ] && [ -d "$last" ] && [ ! -e "$a" ] && [ ! -e "$cid/zzzzzzz-old" ] && echo "  ✓ only the last 10 runs' logs are kept, the oldest by time" || { echo "  ✗ $n log folders after 16 runs (want 10, the last one kept: $last; the old one gone: $(ls -d "$cid"/zzz* 2>/dev/null))"; failures=1; }
+[ "$(stat -c %a "$cid")" = 700 ] && echo "  ✓ the folder of the runs is its owner's alone too (700)" || { echo "  ✗ the runs' folder is $(stat -c %a "$cid")"; failures=1; }
 echo backend.sh >"$f/fail"
 if ci; then echo "  ✗ a failing step left the CI green"; failures=1
 else ! grep -q backend.sh "$f/steps" || grep -q frontend.sh "$f/steps" && { echo "  ✗ the CI went on after a failing step: $(cat "$f/steps")"; failures=1; } || echo "  ✓ a failing step stops the CI"; fi

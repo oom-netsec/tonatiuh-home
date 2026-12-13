@@ -30,7 +30,9 @@ function small() {
   const r = mkdtempSync(join(tmpdir(), 'site-'));
   const w = (p, s) => { mkdirSync(dirname(join(r, p)), { recursive: true }); writeFileSync(join(r, p), s); };
   w('README.md', '# Tonatiuh\n\nSee [install](docs/installation.md#raspberry-pi-writing-the-image), [the licence](LICENSE), ' +
-    '[releases](../../releases/latest) and ![shot](docs/screenshots/a.png).\n\n<p align="center"><img src="docs/screenshots/a.png" onerror="alert(1)" alt="a"><img src="brand/logo.svg" alt="logo"></p>\n');
+    '[releases](../../releases/latest) and ![shot](docs/screenshots/a.png).\n\n<p align="center"><img src="docs/screenshots/a.png" onerror="alert(1)" alt="a"><img src="brand/logo.svg" alt="logo"></p>\n\n' +
+    '<img alt="a>b" src="docs/screenshots/a.png" onerror=alert(3)>\n\n<a href=docs/glossary.md>g</a> <a href=\'docs/glossary.md\'>g</a> [mail](mailto:x@example.com)\n\n' +
+    '<p style="background:url(https://other.example/t.gif)">styled</p>\n');
   w('README.es.md', '# Tonatiuh\n\nVe [instalar](docs/es/instalacion.md).\n');
   w('docs/installation.md', '# Installation\n\n## Raspberry Pi: writing the image\n\n## Updating from 0.3\n\n## Updating from 0.3\n\n' +
     '## Ñandú, café & «tildes»\n\nBack to [the start](../README.md) and [devices](devices/README.md#tp-link). Use <device> here; <b>bold</b>.\n' +
@@ -80,7 +82,9 @@ test('a small repo: pages, links, ids, languages, assets', async () => {
   assert.match(inst, /href="index\.html"/); assert.match(inst, /href="devices\/index\.html#tp-link"/);
   assert.match(inst, /&lt;device&gt;/, 'an unknown tag is shown as text'); assert.match(inst, /<b>bold<\/b>/);
   assert.doesNotMatch(inst, /<script/i, 'no script, ever');
-  assert.doesNotMatch(index, /onerror/i, 'no event attributes');
+  assert.doesNotMatch(index, /onerror/i, 'no event attributes, also after a quoted «>»');
+  assert.equal(index.match(/<a href="glossary\.html">g<\/a>/g)?.length, 2, 'single-quoted and unquoted attributes rewritten like double-quoted ones');
+  assert.match(index, /href="mailto:x@example\.com"/); assert.doesNotMatch(index, /style=|other\.example/, 'no style, no URL in it');
   assert.match(inst, /hreflang="es" href="es\/instalacion\.html"/);
   assert.doesNotMatch(read('glossary.html'), /class="alt"/, 'no Spanish page: no language switch');
   const dev = read('devices/index.html');
@@ -104,6 +108,25 @@ test('a link to a page or anchor that does not exist stops the build', async () 
 test('a link to a page that does not exist stops the build', async () => {
   const src = small(); writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n[x](nowhere.md)\n');
   await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), /nowhere\.md: no such page/);
+});
+
+test('only http, https and mailto links; nothing loaded from another site; an image outside docs/ only from brand/', async () => {
+  for (const [line, why] of [['[x](javascript:alert(4))', /javascript:alert\(4\): not an http/], ["<a href='javascript:alert(4)'>x</a>", /javascript:alert\(4\): not an http/],
+    ['<a href=javascript:alert(4)>x</a>', /javascript:alert\(4\): not an http/], ['[x](//other.example/)', /other\.example\/: not an http/],
+    ["<img src='https://other.example/t.gif'>", /t\.gif: an image from another site/], ['![x](https://other.example/t.gif)', /t\.gif: an image from another site/],
+    ['<img srcset="screenshots/a.png 1x, https://other.example/t.gif 2x">', /t\.gif: an image from another site/],
+    ['![x](../.secret/note.txt)', /note\.txt: not an image under brand\//], ['![x](../brand/notes.txt)', /notes\.txt: not an image under brand\//],
+    ['![x](../release/x.png)', /x\.png: not an image under brand\//], ['![x](../../up.png)', /up\.png: not an image under brand\//], ["<img src='../nowhere/none.png'>", /none\.png: not an image under brand\//]]) {
+    const src = small(); const w = (p, s) => { mkdirSync(dirname(join(src, p)), { recursive: true }); writeFileSync(join(src, p), s); };
+    w('.secret/note.txt', 'secret'); w('brand/notes.txt', 'notes'); w('release/x.png', 'png'); w('docs/glossary.md', `# Glossary\n\n${line}\n`);
+    execFileSync('git', ['-C', src, 'add', '-A']);
+    await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), why, line);
+  }
+});
+
+test('a repository URL: https, a host and a path, nothing else', async () => {
+  for (const r of ['https://user:token@example.com/someone/tonatiuh/', 'https://example.com/some<one/tonatiuh/', 'https://example.com/', 'http://example.com/someone/tonatiuh/'])
+    await assert.rejects(build({ src: small(), out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo: r, theme }), /not a repository URL/, r);
 });
 
 test('the real docs: every internal link and anchor resolves, nothing from third parties', async () => {
@@ -130,7 +153,11 @@ test('marked is the site builder\'s only, never the app\'s', () => {
   assert.equal(mine.version, '18.3.0'); assert.ok(mine.dev, 'a devDependency'); assert.match(mine.integrity, /^sha512-/);
   assert.match(readFileSync(join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8'), /marked 18\.3\.0[\s\S]*MIT/, 'its licence in the notices');
   const notices = readFileSync(join(root, 'THIRD-PARTY-NOTICES.md'), 'utf8');
-  for (const f of ['Inter', 'JetBrains Mono', 'Oxanium']) assert.match(notices, new RegExp(`## ${f} \\(@fontsource-variable/[a-z-]+ [0-9.]+, OFL-1\\.1\\)[\\s\\S]*SIL OPEN FONT LICENSE`), `${f}'s licence in the notices`);
+  for (const [f, p] of [['Inter', 'inter'], ['JetBrains Mono', 'jetbrains-mono'], ['Oxanium', 'oxanium']]) {
+    const v = lock.packages[`node_modules/@fontsource-variable/${p}`].version;   // the notices say the version the app ships
+    assert.ok(notices.includes(`## ${f} (@fontsource-variable/${p} ${v}, OFL-1.1)`), `${f} ${v}'s heading in the notices`);
+    assert.match(notices.slice(notices.indexOf(`## ${f} (`)), /^[^\n]*\n[\s\S]*?SIL OPEN FONT LICENSE/, `${f}'s licence in the notices`);
+  }
 });
 
 test('publish with the real guardian and the blocklist: a term in a page stops it; the exact repository URL does not', () => {
@@ -175,4 +202,19 @@ test('publish: a new version is added next to the older ones, which stay as they
   assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/false' }, stdio: 'pipe' }),
     'the guardian says no: nothing is published');
   assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new');
+});
+
+test('publish: the root index points to the newest stable version, never to an rc or an older one published later', () => {
+  const t = mkdtempSync(join(tmpdir(), 'pubr-')); const pages = join(t, 'pages'); const built = join(t, 'built');
+  const git = (...a) => execFileSync('git', ['-C', pages, '-c', 'user.name=x', '-c', 'user.email=x@x.invalid', ...a], { encoding: 'utf8' });
+  mkdirSync(pages); execFileSync('git', ['init', '-q', '-b', 'gh-pages', pages]); writeFileSync(join(pages, 'index.html'), 'root'); git('add', '-A'); git('commit', '-qm', 'old');
+  const publish = (v) => { rmSync(built, { recursive: true, force: true }); mkdirSync(join(built, `v${v}`), { recursive: true });
+    writeFileSync(join(built, `v${v}/index.html`), v); writeFileSync(join(built, 'index.html'), `url=v${v}/index.html`);
+    execFileSync(join(here, 'publish.sh'), [built, pages, v], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }); };
+  publish('9.9.9'); assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'url=v9.9.9/index.html');
+  for (const v of ['9.9.8', '9.9.10-rc.1']) {
+    publish(v); assert.equal(readFileSync(join(pages, `v${v}/index.html`), 'utf8'), v, `v${v} is published`);
+    assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'url=v9.9.9/index.html', `${v} took the root`); assert.equal(git('status', '--porcelain'), '');
+  }
+  publish('9.9.10'); assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'url=v9.9.10/index.html', 'a newer stable takes it');
 });

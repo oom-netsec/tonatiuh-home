@@ -1,6 +1,6 @@
 #!/bin/bash
 # Publishes a built docs site (site.mjs) into a checkout of the gh-pages branch, from the laptop: first the guardian with the blocklist
-# (and gitleaks) over what was built; then v<version>/ is put in place and the root index.html updated. Older versions are never
+# (and gitleaks) over what was built; then v<version>/ is put in place and the root index.html updated if it is the newest stable one. Older versions are never
 # touched: each release's pages stay at their path, which every installed version's «Help» links to. It commits; pushing is the
 # owner's, with the command it prints. Nothing goes through Actions or holds a secret.
 # Usage: publish.sh <built folder> <gh-pages checkout> <version>
@@ -33,7 +33,10 @@ for d, _, fs in os.walk(sys.argv[1]):
         if u in b: open(p, "wb").write(b.replace(u, b""))' "$stage"
 "${guardian[@]}" "$stage" || { echo "the guardian found the above in the built site: nothing is published" >&2; exit 1; }
 
-rm -rf "${pages:?}/v$v"; cp -a "$built/v$v" "$pages/v$v"; cp "$built/index.html" "$pages/index.html"
+rm -rf "${pages:?}/v$v"; cp -a "$built/v$v" "$pages/v$v"
+# the root index only ever points to the newest stable version: an rc, or an older version published later, leaves it as it is
+newest=$(find "$pages" -mindepth 1 -maxdepth 1 -type d -name 'v*' -printf '%f\n' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+[ "$newest" != "v$v" ] || cp "$built/index.html" "$pages/index.html"
 touch "$pages/.nojekyll"   # the pages as they are, without GitHub's Jekyll
 git -C "$pages" add -A
 TZ=UTC git -C "$pages" -c user.name=zylant -c user.email=zylant@casa-panel.local commit -q -m "Docs site $v"

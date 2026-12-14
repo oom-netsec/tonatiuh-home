@@ -207,7 +207,10 @@ test('respaldo y luz: principio y final en la franja; una falla se dice una vez'
   await go(page, home, '/operations/backups');
   const other = await context.newPage();
   await other.addInitScript(() => sessionStorage.setItem('tonatiuh.intro', '1'));
+  // The other screen's list answers late, always: its title is there before its rows (a loaded machine, all.sh at 8ce9d2f).
+  await other.route('**/api/v1/backups', async (r) => { await new Promise((ok) => setTimeout(ok, 1000)); await r.continue(); });
   await go(other, home, '/operations/backups');
+  await expect(other.locator('tbody tr').first()).toBeVisible(); // count the list once it is there, not the loading skeleton
   const before = await other.locator('tbody tr').count();
   await page.getByRole('button', { name: 'Tomar respaldo' }).first().click();
   for (const p of [page, other]) await expect(box(p, '.in_progress')).toContainText(/Respaldo: .*Leyendo/);

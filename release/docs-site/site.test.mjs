@@ -13,6 +13,7 @@ import { build, slugger } from './site.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
 const repo = 'https://example.com/someone/tonatiuh/';
+const fakeList = join(mkdtempSync(join(tmpdir(), 'list-')), 'blocklist'); writeFileSync(fakeList, 'Zorro_Falso\n');   // publish.sh needs one even with a stub guardian
 
 // a theme like Frontend's docs-theme.mjs: page() lays the parts out, assets() gives the stylesheet
 const theme = {
@@ -101,6 +102,27 @@ test('only what git tracks: an untracked page or image under docs/ is not publis
   assert.ok(!existsSync(join(out, 'v9.9.9/untracked.html')) && !existsSync(join(out, 'v9.9.9/screenshots/untracked.png')), 'an untracked file reached the site');
 });
 
+test('raw HTML: attribute values escaped, a stray «<» or «>» escaped, comments dropped', async () => {
+  const src = small(); const out = mkdtempSync(join(tmpdir(), 'out-'));
+  writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n<p title=\'" onmouseover="alert(5)\'>t</p>\n\n<p>1 < 2 > 0</p>\n\n<!-- a private note -->\n');
+  await build({ src, out, version: '9.9.9', repo, theme });
+  const g = readFileSync(join(out, 'v9.9.9/glossary.html'), 'utf8');
+  assert.match(g, /<p title="&quot; onmouseover=&quot;alert\(5\)">/); assert.doesNotMatch(g, /onmouseover="/);
+  assert.match(g, /1 &lt; 2 &gt; 0/); assert.doesNotMatch(g, /private note/);
+});
+
+test('an untracked image under brand/ or a tracked symbolic link stops the build', async () => {
+  let src = small(); writeFileSync(join(src, 'brand/untracked.svg'), '<svg/>'); writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n![x](../brand/untracked.svg)\n');
+  await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), /untracked\.svg: not an image under brand\//);
+  for (const name of ['docs/link.png', 'docs/link.md', 'brand/link.svg']) {   // the target is git-ignored: a link would publish it all the same
+    src = small(); mkdirSync(join(src, '.secret')); writeFileSync(join(src, '.secret/x.txt'), 'secret'); writeFileSync(join(src, '.gitignore'), '.secret/\n');
+    symlinkSync(relative(dirname(join(src, name)), join(src, '.secret/x.txt')), join(src, name));
+    if (name.startsWith('brand/')) writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n![x](../brand/link.svg)\n');
+    execFileSync('git', ['-C', src, 'add', '-A']);
+    await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), new RegExp(`${name.replace('.', '\\.')}: a symbolic link`), name);
+  }
+});
+
 test('a link to a page or anchor that does not exist stops the build', async () => {
   const src = small(); writeFileSync(join(src, 'docs/glossary.md'), '# Glossary\n\n[x](installation.md#nowhere)\n');
   await assert.rejects(build({ src, out: mkdtempSync(join(tmpdir(), 'out-')), version: '9.9.9', repo, theme }), /installation\.md#nowhere/);
@@ -113,6 +135,8 @@ test('a link to a page that does not exist stops the build', async () => {
 test('only http, https and mailto links; nothing loaded from another site; an image outside docs/ only from brand/', async () => {
   for (const [line, why] of [['[x](javascript:alert(4))', /javascript:alert\(4\): not an http/], ["<a href='javascript:alert(4)'>x</a>", /javascript:alert\(4\): not an http/],
     ['<a href=javascript:alert(4)>x</a>', /javascript:alert\(4\): not an http/], ['[x](//other.example/)', /other\.example\/: not an http/],
+    ['[x](https:other.md)', /https:other\.md: not an http/], ['<a href="http:glossary.md">x</a>', /http:glossary\.md: not an http/],
+    ['[x](%zz.md)', /docs\/glossary\.md: %zz\.md: a bad % escape/],
     ["<img src='https://other.example/t.gif'>", /t\.gif: an image from another site/], ['![x](https://other.example/t.gif)', /t\.gif: an image from another site/],
     ['<img srcset="screenshots/a.png 1x, https://other.example/t.gif 2x">', /t\.gif: an image from another site/],
     ['![x](../.secret/note.txt)', /note\.txt: not an image under brand\//], ['![x](../brand/notes.txt)', /notes\.txt: not an image under brand\//],
@@ -185,21 +209,21 @@ test('publish: a new version is added next to the older ones, which stay as they
   mkdirSync(join(built, 'v9.9.9'), { recursive: true }); writeFileSync(join(built, 'v9.9.9/index.html'), 'new'); writeFileSync(join(built, 'index.html'), 'newroot');
   // the guardian reads the site staged as docs-site/ (its allowlist names docs-site/<version>/…, the v<version> folder, for the site's images and fonts)
   const g = join(t, 'guardian'); writeFileSync(g, `#!/bin/sh\n[ -f "$1/docs-site/v9.9.9/index.html" ] && [ -f "$1/docs-site/index.html" ] && echo "$1" >${join(t, 'seen')}\n`, { mode: 0o755 });
-  execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: g } });
+  execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_BLOCKLIST: fakeList, TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: g } });
   assert.ok(existsSync(join(t, 'seen')), 'the guardian got the site staged under docs-site/');
   assert.equal(readFileSync(join(pages, 'v0.4.9/index.html'), 'utf8'), 'old', 'the older version is kept');
   assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new'); assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'newroot');
   assert.match(git('log', '--format=%s', '-1'), /9\.9\.9/); assert.equal(git('status', '--porcelain'), '');
-  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '0.4.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }),
+  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '0.4.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_BLOCKLIST: fakeList, TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }),
     'a built folder that is not the version asked for');
   writeFileSync(join(built, 'v9.9.9/index.html'), 'leak');
   mkdirSync(join(built, 'v0.4.9')); writeFileSync(join(built, 'v0.4.9/index.html'), 'other');
-  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }),
+  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_BLOCKLIST: fakeList, TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }),
     'a built folder with another version in it');
   assert.equal(readFileSync(join(pages, 'v0.4.9/index.html'), 'utf8'), 'old'); assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new');
   execFileSync('rm', ['-r', join(built, 'v0.4.9')]);
   writeFileSync(join(built, 'v9.9.9/index.html'), 'leak');
-  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/false' }, stdio: 'pipe' }),
+  assert.throws(() => execFileSync(join(here, 'publish.sh'), [built, pages, '9.9.9'], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_BLOCKLIST: fakeList, TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/false' }, stdio: 'pipe' }),
     'the guardian says no: nothing is published');
   assert.equal(readFileSync(join(pages, 'v9.9.9/index.html'), 'utf8'), 'new');
 });
@@ -210,11 +234,76 @@ test('publish: the root index points to the newest stable version, never to an r
   mkdirSync(pages); execFileSync('git', ['init', '-q', '-b', 'gh-pages', pages]); writeFileSync(join(pages, 'index.html'), 'root'); git('add', '-A'); git('commit', '-qm', 'old');
   const publish = (v) => { rmSync(built, { recursive: true, force: true }); mkdirSync(join(built, `v${v}`), { recursive: true });
     writeFileSync(join(built, `v${v}/index.html`), v); writeFileSync(join(built, 'index.html'), `url=v${v}/index.html`);
-    execFileSync(join(here, 'publish.sh'), [built, pages, v], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }); };
+    execFileSync(join(here, 'publish.sh'), [built, pages, v], { env: { ...process.env, TONATIUH_TEST: '1', TONATIUH_BLOCKLIST: fakeList, TONATIUH_REPO_URL: repo, TONATIUH_GUARDIAN: '/bin/true' }, stdio: 'pipe' }); };
   publish('9.9.9'); assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'url=v9.9.9/index.html');
   for (const v of ['9.9.8', '9.9.10-rc.1']) {
     publish(v); assert.equal(readFileSync(join(pages, `v${v}/index.html`), 'utf8'), v, `v${v} is published`);
     assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'url=v9.9.9/index.html', `${v} took the root`); assert.equal(git('status', '--porcelain'), '');
   }
   publish('9.9.10'); assert.equal(readFileSync(join(pages, 'index.html'), 'utf8'), 'url=v9.9.10/index.html', 'a newer stable takes it');
+});
+
+// a gh-pages checkout with one commit, a fake one-term blocklist, and publish.sh run on a built site holding <page>
+function ghPages(name) {
+  const t = mkdtempSync(join(tmpdir(), name)); const pages = join(t, 'pages'); const built = join(t, 'built');
+  const git = (...a) => execFileSync('git', ['-C', pages, '-c', 'user.name=x', '-c', 'user.email=x@x.invalid', ...a], { encoding: 'utf8' });
+  mkdirSync(pages); execFileSync('git', ['init', '-q', '-b', 'gh-pages', pages]); writeFileSync(join(pages, 'index.html'), 'root'); git('add', '-A'); git('commit', '-qm', 'old');
+  const list = join(t, 'blocklist'); writeFileSync(list, 'Zorro_Falso\n');
+  const clean = { ...process.env, TONATIUH_REPO_URL: repo };
+  for (const k of ['TONATIUH_TEST', 'TONATIUH_GUARDIAN', 'TONATIUH_BLOCKLIST', 'TONATIUH_LISTA_NEGRA']) delete clean[k];
+  const publish = (page, env, to = pages) => { rmSync(built, { recursive: true, force: true }); mkdirSync(join(built, 'v9.9.9'), { recursive: true });
+    writeFileSync(join(built, 'v9.9.9/index.html'), page); writeFileSync(join(built, 'index.html'), '<a href="v9.9.9/index.html">x</a>');
+    try { return { status: 0, out: execFileSync(join(here, 'publish.sh'), [built, to, '9.9.9'], { env: { ...clean, ...env }, stdio: 'pipe', encoding: 'utf8' }) }; }
+    catch (e) { return { status: e.status, out: e.stdout + e.stderr }; } };
+  return { t, pages, list, git, publish, head: () => git('rev-parse', 'HEAD') };
+}
+
+test('publish: a missing, unreadable, empty or comments-only blocklist is refused in every mode, TONATIUH_TEST included', () => {
+  const { t, list, publish, head } = ghPages('publ-'); const h = head();
+  const empty = join(t, 'empty'); writeFileSync(empty, '');
+  const comments = join(t, 'comments'); writeFileSync(comments, '# a comment\n\n   \n');
+  const locked = join(t, 'locked'); writeFileSync(locked, 'Zorro_Falso\n', { mode: 0 });
+  for (const [why, env] of [['no list', {}], ['TONATIUH_TEST alone', { TONATIUH_TEST: '1' }], ['TONATIUH_TEST and a stub', { TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true' }],
+    ['a missing file', { TONATIUH_BLOCKLIST: join(t, 'none') }], ['an unreadable file', { TONATIUH_BLOCKLIST: locked }], ['a folder', { TONATIUH_BLOCKLIST: t }],
+    ['an empty file', { TONATIUH_BLOCKLIST: empty }], ['an empty file in a test', { TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true', TONATIUH_BLOCKLIST: empty }],
+    ['only comments', { TONATIUH_BLOCKLIST: comments }], ['only comments in a test', { TONATIUH_TEST: '1', TONATIUH_BLOCKLIST: comments }]]) {
+    assert.equal(publish('<p>wifi Zorro_Falso</p>', env).status, 2, why); assert.equal(head(), h, `${why}: a commit was made`);
+  }
+  // with a list, the real guardian runs unless both TONATIUH_TEST and TONATIUH_GUARDIAN are set
+  for (const [why, env] of [['TONATIUH_GUARDIAN without TONATIUH_TEST', { TONATIUH_GUARDIAN: '/bin/true' }], ['TONATIUH_TEST without a stub', { TONATIUH_TEST: '1' }],
+    ['the Spanish alias', { TONATIUH_LISTA_NEGRA: list }]]) {
+    assert.equal(publish('<p>wifi Zorro_Falso</p>', { TONATIUH_BLOCKLIST: list, ...env }).status, 1, why); assert.equal(head(), h, `${why}: a commit was made`);
+  }
+  assert.equal(publish('<p>clean</p>', { TONATIUH_LISTA_NEGRA: list }).status, 0, 'the alias TONATIUH_LISTA_NEGRA works'); assert.notEqual(head(), h);
+});
+
+test('publish: the commit is the maintainer\'s at +0000 whatever GIT_AUTHOR_*/GIT_COMMITTER_* say', () => {
+  const { list, git, publish } = ghPages('pubi-');
+  const env = { TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true', TONATIUH_BLOCKLIST: list, GIT_AUTHOR_NAME: 'Other', GIT_AUTHOR_EMAIL: 'other@example.com',
+    GIT_AUTHOR_DATE: '2026-01-02T03:04:05+0530', GIT_COMMITTER_NAME: 'Other', GIT_COMMITTER_EMAIL: 'other@example.com', GIT_COMMITTER_DATE: '2026-01-02T03:04:05+0530' };
+  assert.equal(publish('<p>x</p>', env).status, 0);
+  assert.equal(git('log', '-1', '--format=%an %ae %cn %ce'), 'zylant zylant@casa-panel.local zylant zylant@casa-panel.local\n');
+  assert.match(git('log', '-1', '--format=%ai|%ci'), /^[^|]+ \+0000\|[^|]+ \+0000\n$/);
+});
+
+test('publish: the printed push command quotes the checkout\'s path', () => {
+  const { t, list, publish } = ghPages('pubq-'); const odd = join(t, 'pa ges $(echo x);');
+  execFileSync('git', ['clone', '-q', join(t, 'pages'), odd]);
+  const r = publish('<p>x</p>', { TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true', TONATIUH_BLOCKLIST: list }, odd);
+  assert.equal(r.status, 0, r.out);
+  const arg = /push it with: git -C (.*) push <repository> gh-pages/.exec(r.out)?.[1]; assert.ok(arg, r.out);
+  assert.equal(execFileSync('bash', ['-c', `printf %s ${arg}`], { encoding: 'utf8' }), odd, 'the path as printed is not the path when pasted into a shell');
+});
+
+test('publish: the same content twice is not an error; a failed copy puts the checkout back', () => {
+  const { t, list, git, publish, head } = ghPages('pubt-'); const env = { TONATIUH_TEST: '1', TONATIUH_GUARDIAN: '/bin/true', TONATIUH_BLOCKLIST: list };
+  assert.equal(publish('<p>x</p>', env).status, 0); const h = head();
+  const again = publish('<p>x</p>', env); assert.equal(again.status, 0, again.out); assert.equal(head(), h); assert.match(again.out, /nothing new/);
+  // a cp that fails when it copies into the checkout
+  const bin = join(t, 'bin'); mkdirSync(bin);
+  writeFileSync(join(bin, 'cp'), `#!/bin/sh\ncase "$*" in *"${join(t, 'pages')}/v9.9.9") exit 1;; esac\nexec /usr/bin/cp "$@"\n`, { mode: 0o755 });
+  assert.notEqual(publish('<p>y</p>', { ...env, PATH: `${bin}:${process.env.PATH}` }).status, 0, 'a failed copy went green');
+  assert.equal(head(), h); assert.equal(git('status', '--porcelain'), '', 'the checkout was left dirty');
+  assert.equal(readFileSync(join(t, 'pages/v9.9.9/index.html'), 'utf8'), '<p>x</p>', 'the published version was lost');
+  assert.equal(publish('<p>y</p>', env).status, 0, 'the next run is refused'); assert.notEqual(head(), h);
 });

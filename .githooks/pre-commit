@@ -32,5 +32,8 @@ git diff --cached --name-only -z --diff-filter=ACMR | git checkout-index -z --st
 # the rules: HEAD's list under either name the guardian reads, only those the staged list (either name) still has; never what a
 # list renamed, added or left unstaged on disk says (audit 0.5, G6)
 l=release/guardian/allowlist.txt o=release/guardian/permitidos.txt; mkdir -p "$tmp/new/${l%/*}"
+# the staged list's own lines are content too, judged by those rules: kept under the old name, which the guardian checks as a list
+# but reads no rules from while allowlist.txt is there (verification 0.5, VG2)
+[ ! -f "$tmp/new/$l" ] || cat "$tmp/new/$l" >>"$tmp/new/$o"
 { git show "HEAD:$l" 2>/dev/null || git show "HEAD:$o" 2>/dev/null; } | grep -Fxf - <(cat "$tmp/index/$l" "$tmp/index/$o" 2>/dev/null) >"$tmp/new/$l"
 "$g" --blocklist "$TONATIUH_BLOCKLIST" --tree "$tmp/new" || fail

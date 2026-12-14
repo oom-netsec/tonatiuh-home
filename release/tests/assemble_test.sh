@@ -15,7 +15,7 @@ tar -C "$tmp/p" -czf "$out/tonatiuh-9.9.9.tar.gz" 9.9.9; echo image | xz >"$out/
 (cd "$out" && sha256sum tonatiuh-9.9.9.tar.gz >tonatiuh-9.9.9.tar.gz.sha256 && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 printf 'CI, paquete y matriz 2026-01-01T00:00Z\npaquete %s tonatiuh-9.9.9.tar.gz\nimagen %s tonatiuh-9.9.9-raspberrypi-arm64.img.xz\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\n' \
   "$(sha256sum "$out/tonatiuh-9.9.9.tar.gz" | cut -d' ' -f1)" "$(sha256sum "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" | cut -d' ' -f1)" >"$out/rehearsed-abc"
-"$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "http://127.0.0.1:$port/r" >"$out/get.sh"
+"$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "http://127.0.0.1:$port/r" 9.9.9 >"$out/get.sh"   # stamped with the package's version
 asm() { rm -rf "$tmp/pub"; TONATIUH_TEST=1 TONATIUH_RELEASE_PUB="$tmp/key.pub" "$R/release/assemble.sh" "$out" "$tmp/pub" >"$tmp/s" 2>&1; }
 asm || fail "assemble.sh failed: $(tail -3 "$tmp/s")"
 p=$tmp/pub
@@ -44,8 +44,15 @@ for drop in '^imagen ' 'sin-red green' 'sin-router green'; do
 done; cp "$tmp/seal.keep" "$out/rehearsed-abc"
 cp "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256" "$tmp/sha.keep"; sed -i 's/^./0/; s/^0/1/' "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
 asm && fail "an image that does not match its .sha256 was assembled" || { grep -q 'sha256' "$tmp/s" && ok "an image that does not match its .sha256: refused" || fail "bad sum: $(tail -1 "$tmp/s")"; }; cp "$tmp/sha.keep" "$out/tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256"
+# audit 0.5 S17: the engine's package versions go with the image; without them nothing is assembled
+mv "$out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt" "$tmp/engine.keep"
+asm && fail "assembled without the engine's versions" || { grep -q 'engine.txt is missing' "$tmp/s" && ok "no engine.txt next to the image: refused" || fail "no engine.txt: $(tail -1 "$tmp/s")"; }
+mv "$tmp/engine.keep" "$out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt"
 cp "$out/get.sh" "$tmp/get.keep"; cp "$R/release/get.sh" "$out/get.sh"
 asm && fail "an unbuilt get.sh was assembled" || { grep -q 'get.sh' "$tmp/s" && ok "get.sh as it is in the tree (no Releases URL): refused" || fail "unbuilt get.sh: $(tail -1 "$tmp/s")"; }; cp "$tmp/get.keep" "$out/get.sh"
+# verification 0.5 VT7: the rest of get.sh is this tree's too, not only its two built lines: an edited or stale one is refused
+sed -i 's/^set -eu$/set -eu; echo edited/' "$out/get.sh"
+asm && fail "an edited get.sh was assembled" || { grep -q 'get.sh' "$tmp/s" && ok "a get.sh edited after it was built (its URL and key right): refused" || fail "edited get.sh: $(tail -1 "$tmp/s")"; }; cp "$tmp/get.keep" "$out/get.sh"
 # outside test mode the test copy of get.sh (a local http URL, a key that is not the release key) is never assembled
 rm -rf "$tmp/pub3"; env -u TONATIUH_TEST -u TONATIUH_RELEASE_PUB "$R/release/assemble.sh" "$out" "$tmp/pub3" >"$tmp/s" 2>&1 &&
   fail "a test get.sh was assembled outside test mode" || { [ ! -e "$tmp/pub3" ] && grep -q 'get.sh' "$tmp/s" && ok "outside test mode, a test get.sh (local URL, test key): refused" || fail "test get.sh outside test mode: $(tail -1 "$tmp/s")"; }
@@ -55,6 +62,9 @@ rm -rf "$tmp/pub3"; env -u TONATIUH_TEST -u TONATIUH_RELEASE_PUB "$R/release/ass
 # audit 0.5 S13: a Releases URL of an owner alone (no repository) is not a repository's
 "$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "https://example.com/someone/releases" >"$out/get.sh"
 asm && fail "a get.sh for an owner's URL with no repository was assembled" || { grep -q 'get.sh' "$tmp/s" && ok "a get.sh whose Releases URL has no repository: refused" || fail "one segment: $(tail -1 "$tmp/s")"; }
+# verification 0.5 T3: get.sh's own version is the package's (it never installs older than that)
+"$R/release/tools/get-for.sh" "$R/release/get.sh" "$tmp/key.pub" "http://127.0.0.1:$port/r" 9.9.8 >"$out/get.sh"
+asm && fail "a get.sh stamped 9.9.8 was assembled with the 9.9.9 package" || { grep -q 'get.sh' "$tmp/s" && ok "a get.sh stamped with another version than the package's: refused" || fail "other stamp: $(tail -1 "$tmp/s")"; }
 cp "$tmp/get.keep" "$out/get.sh"
 mkdir -p "$tmp/pub2"; touch "$tmp/pub2/old"; TONATIUH_TEST=1 TONATIUH_RELEASE_PUB="$tmp/key.pub" "$R/release/assemble.sh" "$out" "$tmp/pub2" >"$tmp/s" 2>&1 &&
   fail "assembled into a folder that already held something" || { [ -e "$tmp/pub2/old" ] && [ "$(ls "$tmp/pub2")" = old ] && ok "a publish folder that is not empty: refused, untouched" || fail "non-empty folder: $(ls "$tmp/pub2")"; }

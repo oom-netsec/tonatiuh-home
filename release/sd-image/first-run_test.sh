@@ -77,7 +77,8 @@ run; a | grep -q 'conecta la Pi a internet' && ok "if it could not download the 
 prepare 0; run; ! a | grep -q 'No router' && ok "with a default route: no «No router» line" || fail "the no-router line with a route: $(a)"
 # audit 0.5 S7: offline the Pi's clock was never set: the note says so, and that being online once sets it; with the clock synced, nothing
 prepare 0; touch "$E/nosync"; run; a | grep -q "The Pi's clock has not been set" && a | grep -q 'El reloj de la Pi no se ha puesto' &&
-  ok "the clock never synced: the note says so and how to fix it (en and es)" || fail "no-sync note: $(a)"
+  ! a | grep -q 'no time server\|sin servidor de hora' && a | grep -q 'when this note was written' && a | grep -q 'al escribir esta nota' && [ "$(a | grep -c '132 days\|132 días')" = 2 ] &&
+  ok "the clock not synced yet: the note says so, as of when it was written (not «no time server»: verification 0.5 VS7), and how to fix it (en and es)" || fail "no-sync note: $(a)"
 prepare 0; run; ! a | grep -q "clock has not been set" && ok "the clock synced: no such line" || fail "the clock line with the clock synced: $(a)"
 # the note is replaced whole at once (a new file and mv), and not rewritten if unchanged: spares the boot FAT
 prepare 0; run

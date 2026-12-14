@@ -6,7 +6,8 @@
 GIT=$(command -v git) PY=$(command -v python3) GO=$(command -v go)   # before the harness narrows PATH to its fakes
 source "$(dirname "$0")/common.sh"
 echo "update from 0.3, real core -upgrade"
-[ -d "$REPO/backend" ] && [ -n "$GO" ] && [ -n "$PY" ] || { echo "  - skipped: needs backend/, go and python3"; exit 0; }
+# a missing tool is red, never a skip (verification 0.5, guard hygiene: as in all.sh, a check that cannot run is not a green)
+[ -d "$REPO/backend" ] && [ -n "$GO" ] && [ -n "$PY" ] || { fail "needs backend/, go and python3"; finish "update from 0.3, real"; exit; }
 (source "$REPO/release/env.sh" && cd "$REPO/backend" && CGO_ENABLED=0 "$GO" build -o "$tmp/core" ./cmd/core) || { fail "the core does not build"; finish "update from 0.3, real"; exit; }
 O=635e95c   # 0.3.1
 P03=$tmp/p03 MIG=$tmp/mig03

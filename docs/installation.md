@@ -43,9 +43,9 @@ In order, and stopping at the first thing that does not match, it:
 
 1. downloads `SHA256SUMS` and `SHA256SUMS.sig` from one release (the latest, or the one `--version X.Y.Z` names) and checks that signature with the release public key written inside it (the same as `release/signing/tonatiuh-release.pub`), whose fingerprint is `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`;
 2. downloads that release's `tonatiuh-<version>.tar.gz` and its `.sig`, and checks the package's sum against `SHA256SUMS` and its signature;
-3. unpacks it in a temporary folder and runs its `install.sh --require-signature` with that same key or, if Tonatiuh is already installed (0.3 and 0.4 included), the package's own `tonatiuh update`: it never installs over an installation. The same version is left as it is, and an older one goes only with `--allow-downgrade`.
+3. unpacks it in a temporary folder and runs its `install.sh --require-signature` with that same key or, if Tonatiuh is already installed (0.3 and 0.4 included), the package's own `tonatiuh update`: it never installs over an installation. The same version is left as it is, and it never goes to an older version: over an installation not at all (`tonatiuh update` only goes forward), and over the data an uninstall left behind only with `--allow-downgrade`. On any machine, a new one too, it installs nothing older than the release it came with, unless given `--allow-downgrade`. An install that was cut halfway is carried on.
 
-It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or `wget`), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. `--root DIR` and the [options](#options) below go to the installer.
+It needs root only for step 3: as root it just runs; otherwise it shows the `sudo` command and asks first (`--yes` does not ask). It needs `curl` (or GNU `wget`: BusyBox's, as on Alpine, cannot keep to https, so install `curl` there), `ssh-keygen`, `sha256sum` and `tar`. It sends nothing anywhere: it only downloads from the project's Releases, and deletes what it downloaded when it ends. On a new install `--root DIR` and the [options](#options) below go to the installer, except `--key` and `--require-signature`, which get.sh refuses: it always checks with its own key. Of those options an update takes only `--yes` and `--root`, and ignores the rest. `get.sh` is itself in the release's signed `SHA256SUMS` and has its own `get.sh.sig`: to check it before running it, use the two `ssh-keygen` lines under [By hand](#by-hand) with `get.sh` in place of the package.
 
 The same without reading it first, as one line:
 
@@ -103,6 +103,7 @@ When it finishes it gives you two things:
 | `--plan` | Only shows the plan. |
 | `--require-signature` | Stops if the release signature cannot be checked (`tonatiuh-<version>.tar.gz.sig` next to the package, checked with the pinned key or `--key`). |
 | `--key <path>` | Only for a fork with its own key: checks with that public key and warns it is not Tonatiuh's. Never to get past a signature error. |
+| `--allow-downgrade` | Over the data an uninstall left behind, installs even a version older than that data's. Without it, it stops: a newer version's data may not be readable by an older one. |
 | `--yes` | Answers yes to everything, except the firewall, which is never forced, and installing an engine, which needs `--install-engine`. |
 | `--install-engine` | If there is no container engine, installs one without asking. |
 | `--firewall yes\|no` | Opens (or not) Tonatiuh's ports in the firewall it detects. |
@@ -138,7 +139,7 @@ On a Raspberry Pi 4 or 5 you don't need a terminal: there is a ready-made image,
 
 > **Tested:** each release's image boots in an arm64 VM with no way out to the internet, once on a network with a router and once on one with no router, and finishes its first start the first time: the note carries the one-time code, the home page answers and nothing was downloaded. That VM runs the image's own system with a Debian arm64 kernel: the Pi's own boot chain (its firmware, its kernel, the card growing) is not part of that test. If something fails, the [normal method](#install) works just as well on the Pi.
 
-**The clock:** with no internet the Pi has no time server, so its clock may be behind (it starts from the image's build time or its last shutdown). Tonatiuh's certificates are made to last long enough for that (the web certificate 397 days, its intermediate 400 days), so a browser with the right time still accepts them. When the clock was not set, the note on the card says so: if the browser ever says the certificate has expired, connect the Pi to the internet once and the time is set.
+**The clock:** with no internet the Pi has no time server, so its clock may be behind (it starts from the image's build time or its last shutdown). Tonatiuh's certificates are made for that: a browser with the right time still accepts them with the Pi's clock up to 132 days behind. When the clock was not set, the note on the card says so: if the browser ever says the certificate has expired, connect the Pi to the internet once and the time is set.
 
 1. **Download the image and its checksum** from the Releases page: `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` and `tonatiuh-0.5.0-raspberrypi-arm64.img.xz.sha256`. Check that it arrived complete (it should say `OK`):
 
@@ -209,7 +210,7 @@ After a reinstall Tonatiuh has a new CA: remove the old one and install the new 
 | `sudo tonatiuh recover` | Brings everything up again and waits until it is healthy. If you edited `IP_LAN`, `TZ` or `LAN_NETWORK` in `/opt/tonatiuh/tonatiuh.env`, it carries them into the configuration first. |
 | `sudo tonatiuh backup` | Copies everything needed to restore (data, credentials, PIN, certificates, settings and configuration) to `/opt/tonatiuh/backups`, readable only by root. Pauses all the services for a few seconds (and starts them again even if you press Ctrl-C). With age recipients (below), it comes out encrypted. |
 | `sudo tonatiuh archive` | Asks the core for its encrypted copy now, without waiting for the 1st or the 15th: within a minute or two it is in `/opt/tonatiuh/archives/<YYYYMMDD-HHMMSS>.tar.gz.age`. It needs age recipients in `config/core.json` (`archives.recipients`); without them there are no copies, never in the clear. |
-| `sudo tonatiuh update <new package folder>` | Loads the new images, replaces the compose file and the CLI, and restarts. Your data stays. If the new version does not start, it goes back to the one you had; it never goes to an older version. It also rewrites the startup unit and the configuration in `config/`; a file you edited stays, with the new one next to it as `<name>.json.new`. From 0.3, see [Updating from 0.3](#updating-from-03). |
+| `sudo tonatiuh update <new package folder>` | Loads the new images, replaces the compose file and the CLI, and restarts. Your data stays. It first checks the folder against its `SHA256SUMS` and, when the release signature (`tonatiuh-<version>.tar.gz.sig`) is next to the folder, that signature with the pinned key; `--require-signature` stops without one. The 0.4.0 CLI does not check: from 0.4.0, use `get.sh`, or check the signature by hand first (above). If the new version does not start, it goes back to the one you had; it never goes to an older version. It also rewrites the startup unit and the configuration in `config/`; a file you edited stays, with the new one next to it as `<name>.json.new`. From 0.3, see [Updating from 0.3](#updating-from-03). |
 | `sudo tonatiuh create-admin <user>` | Creates another administrator if you lost access (asks for the password). |
 | `sudo tonatiuh uninstall [--delete-data]` | Undoes the installation (below). |
 
@@ -309,6 +310,10 @@ Everything is in `/opt/tonatiuh`. Outside it there are only the `/usr/local/bin/
 | `archives`, `backups` | The encrypted copies and the `tonatiuh backup` backups. |
 
 On Fedora, AlmaLinux and Rocky (SELinux on), the folders are mounted with the label SELinux needs; there is no need to turn it off.
+
+## Known limits
+
+- **The web front's own certificate authority lives 3600 days.** Each installation's edge makes its local CA on its first start; the root of that CA lasts 3600 days (about 9.9 years), and the Caddy that Tonatiuh ships does not renew it. Caddy refuses to start once that root has no more left than its intermediate's 800 days, so the edge stops starting about 7.7 years after the first start. Re-creating the CA (a new root, and accepting its fingerprint again in the browser) is planned as a `tonatiuh` command before then; there is no supported step for it yet.
 
 ## If something fails
 

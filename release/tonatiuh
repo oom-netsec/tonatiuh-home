@@ -4,6 +4,7 @@
 # TONATIUH_RAIZ…) keep working as hidden aliases until 1.0, and when both variables are set the English one wins.
 # Usage: tonatiuh install [--plan] [--yes] [--root DIR] [--https-port N] [--http-port N] [--syslog-port N] [--webrtc-port N]
 #                         [--mqtt-port N] [--agents-mqtt-port N] [--install-engine] [--firewall yes|no] [--avahi yes|no]
+#                         [--allow-downgrade]
 #        tonatiuh status | logs [service] | recover | limit | backup | archive | update <package> | create-admin <user>
 #        tonatiuh uninstall [--yes] [--delete-data]
 # Before touching the machine it shows the plan and asks to confirm; --plan only shows it. Everything it puts in place is
@@ -27,10 +28,12 @@ t() { if [ -n "$ES" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 usage() {
   t "Uso: tonatiuh install [--plan] [--yes] [--root DIR] [--https-port N] [--http-port N] [--syslog-port N] [--webrtc-port N]
                         [--mqtt-port N] [--agents-mqtt-port N] [--install-engine] [--firewall yes|no] [--avahi yes|no] [--limit yes|no]
+                        [--allow-downgrade]
      tonatiuh status | logs [servicio] | recover | limit | backup | archive | update <paquete> | create-admin <usuario>
      tonatiuh uninstall [--yes] [--delete-data] [--root DIR]
 " "Usage: tonatiuh install [--plan] [--yes] [--root DIR] [--https-port N] [--http-port N] [--syslog-port N] [--webrtc-port N]
                           [--mqtt-port N] [--agents-mqtt-port N] [--install-engine] [--firewall yes|no] [--avahi yes|no] [--limit yes|no]
+                          [--allow-downgrade]
        tonatiuh status | logs [service] | recover | limit | backup | archive | update <package> | create-admin <user>
        tonatiuh uninstall [--yes] [--delete-data] [--root DIR]
 " >&2
@@ -617,12 +620,13 @@ EOF
 
 cmd_install() {
   CMDLINE=$*   # to say what to run again if a reboot is needed halfway
-  PLAN_ONLY=0; YES=0; INSTALL_ENGINE=0; FIREWALL_YES=; AVAHI_YES=; LIMIT_YES=; LIMIT=; HTTPS_PORT=443; HTTP_PORT=80
+  PLAN_ONLY=0; YES=0; DOWNGRADE=0; INSTALL_ENGINE=0; FIREWALL_YES=; AVAHI_YES=; LIMIT_YES=; LIMIT=; HTTPS_PORT=443; HTTP_PORT=80
   SYSLOG_PORT=5514; WEBRTC_PORT=8555; MQTT_PORT=1883; AGENTS_MQTT_PORT=8883
   while [ $# -gt 0 ]; do
     case $1 in
       --plan) PLAN_ONLY=1 ;;
       --yes | --si) YES=1 ;;
+      --allow-downgrade) DOWNGRADE=1 ;;
       --root | --raiz) ROOT=$2; MANIFEST=$ROOT/install.json; shift ;;
       --https-port | --puerto-https) HTTPS_PORT=$2; shift ;;
       --http-port | --puerto-http) HTTP_PORT=$2; shift ;;
@@ -657,6 +661,10 @@ cmd_install() {
   check_root
   [ -r "$HERE/version.txt" ] || die "$(t "corre instalar desde el paquete (falta version.txt junto a este guion)" "run the installer from the package (version.txt is missing next to this script)")"
   VERSION=$(sed -n 's/^version=//p' "$HERE/version.txt")
+  # the data an uninstall kept (or a cut install) is its manifest's version: never an older one over it unless asked (verification 0.5 VT5)
+  kv=$(sed -n '1s/^{"version": "\([0-9.]*\)".*/\1/p' "$ROOT/install.json" 2>/dev/null || true)
+  [ -z "$kv" ] || [ "$DOWNGRADE" = 1 ] || version_at_least "$VERSION" "$kv" ||
+    die "$(t "$ROOT tiene los datos de $kv, más nueva que $VERSION: no se instala una versión anterior encima (con --allow-downgrade, si de verdad lo quieres)" "$ROOT holds the data of $kv, newer than $VERSION: an older version is not installed over it (with --allow-downgrade, if you really mean it)")"
   detect; detect_network
   plan
   # what prevents installing is said before touching anything
@@ -889,7 +897,10 @@ cmd_uninstall() {
   check_root
   [ -f "$MANIFEST" ] || die "$(t "no hay manifiesto en $MANIFEST: nada que deshacer" "there is no manifest at $MANIFEST: nothing to undo")"
   if [ -z "$(items)" ]; then rm -f "$MANIFEST"; say "$(t "El manifiesto $MANIFEST está vacío: nada que deshacer." "The manifest $MANIFEST is empty: nothing to undo.")"; return 0; fi
-  VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFEST")
+  # what stays is recorded under the installed version (tonatiuh.env; an update does not rewrite the manifest's), which a later
+  # install or get.sh does not go below (verification 0.5 VT5, T3)
+  VERSION=$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1)
+  [ -n "$VERSION" ] || VERSION=$(sed -n '1s/.*"version": "\([^"]*\)".*/\1/p' "$MANIFEST")
   DATA_DIRS="$ROOT/data $ROOT/anchor $ROOT/agents $ROOT/store $ROOT/executor $ROOT/edge $ROOT/mosquitto $ROOT/syslog $ROOT/secrets $ROOT/backups
     $ROOT/archives $ROOT/mqtt $ROOT/settings $ROOT/pin $ROOT/wsd"
   # is_data <path>: it is inside a data folder (that is only touched with --delete-data)
@@ -1203,6 +1214,11 @@ resume_03() {
     say "$(t "Se descartó $ROOT.update-state, de una actualización a $n que se interrumpió: $ROOT no es el árbol que migraba, así que no se tocó. La copia de $o sigue en $b; bórrala si ya no te sirve." "Discarded $ROOT.update-state, left by an interrupted update to $n: $ROOT is not the tree it was migrating, so it was left alone. The copy of $o is still in $b; delete it if you no longer need it.")"
     return 0
   fi
+  # tonatiuh.env already names the new version: the compose file, the CLI and the unit were switched before it, so a reboot has run
+  # the new version on this root since; its copy never goes back over that data, the switch is finished as decided (verification 0.5 VT3)
+  if [ "$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1)" = "$n" ]; then
+    printf 'backup=%s\nold=%s\n' "$b" "$o" >"$ROOT.update-finish"; rm -f "$ROOT/.update-03" "$ROOT.update-state"; return 0
+  fi
   [ -d "$b" ] || die "$(t "una actualización interrumpida dejó $ROOT.update-state, pero su copia $b ya no está: no se tocó nada" "an interrupted update left $ROOT.update-state, but its copy $b is gone: nothing was touched")"
   for c in "$ROOT/compose/compose.yml" "$b/compose/compose.yml"; do [ ! -f "$c" ] || $COMPOSE -f "$c" down >/dev/null 2>&1 || true; done
   f=$ROOT.$n-failed-$(date +%Y%m%d-%H%M%S)-$$
@@ -1266,6 +1282,10 @@ cmd_update() {
     shift
   done
   [ -r "$p/version.txt" ] || die "$(t "uso: update <carpeta del paquete nuevo> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]" "usage: update <new package folder> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]")"
+  # absolute, as install.sh does: «update .» looks for the signature next to the folder, not inside it (verification 0.5 VT2)
+  p=$(cd "$p" && pwd)
+  # a --key that names no file is a mistake, never a quiet way past the signature (VT8)
+  [ -z "$UKEY" ] || [ -f "$UKEY" ] || die "$(t "--key $UKEY no es un archivo: no se actualiza." "--key $UKEY is not a file: not updating.")"
   verify_package "$p"
   load_env
   # the new version's CLI does the update: it knows what its own version needs (unit, configuration)

@@ -35,6 +35,10 @@ for c in update04 getupdate04; do
   out=$(TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$here/cell.sh" "$c:debian13-amd64" "$tmp/same.tar.gz" 2>&1); e=$?
   [ $e = 2 ] && grep -q 'not newer than 0.4' <<<"$out" && echo "  ✓ a $c cell given a 0.4.0 package to update to: refused before any VM" || { echo "  ✗ $c to 0.4.0: exit $e: $out"; failures=1; }
 done
+# verification 0.5, VG4: pre-releases are not sealed (release.sh and assemble.sh take only x.y.z): an rc package is refused by name
+mkdir -p "$tmp/rc/0.5.0-rc.1"; echo version=0.5.0-rc.1 >"$tmp/rc/0.5.0-rc.1/version.txt"; tar -C "$tmp/rc" -czf "$tmp/rc.tar.gz" 0.5.0-rc.1
+out=$(TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$here/cell.sh" update04:debian13-amd64 "$tmp/rc.tar.gz" 2>&1); e=$?
+[ $e = 2 ] && grep -q 'pre-releases are not sealed' <<<"$out" && echo "  ✓ an update04 cell given a 0.5.0-rc.1 package: refused, pre-releases are not sealed" || { echo "  ✗ rc package: exit $e: $out"; failures=1; }
 [ -f "$here/from-04.sh" ] && bash -n "$here/from-04.sh" && echo "  ✓ from-04.sh parses" || { echo "  ✗ from-04.sh missing or does not parse"; failures=1; }
 grep -q 'source "$here/from-04.sh"' "$here/cell.sh" && echo "  ✓ cell.sh runs the 0.4 update steps for update04" || { echo "  ✗ cell.sh does not source from-04.sh"; failures=1; }
 # 0.5 (design §2): «get:<cell>» installs with get.sh, every install cell has one; the fake Release is served on the simulated LAN and

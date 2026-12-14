@@ -55,9 +55,12 @@ cp "release/output/tonatiuh-$v.tar.gz" "release/output/tonatiuh-$v.tar.gz.sha256
 # and the get.sh build.sh made for the repository's Releases: a Release asset (release/assemble.sh; audit 0.5 T2)
 cp release/output/get.sh "$ROOT/release/output/get.sh"
 cp "release/output/$img" "release/output/$img.sha256" "release/output/${img%.img.xz}.engine.txt" "$ROOT/release/output/"
+# and the matrix's results (audit 0.5 G4): written in the clone, they would die with it
+res=result-${v%.*}.md; cp "release/matrix/$res" "$ROOT/release/output/"
 (cd "$ROOT/release/output" && sha256sum -c "tonatiuh-$v.tar.gz.sha256" && sha256sum -c "$img.sha256")
 # the seal's format is read by release/sd-image/check.sh («paquete <sum> <file>») and release/assemble.sh (the image's line and its
-# offline cells, audit 0.5 S5/G4)
+# offline cells, audit 0.5 S5/G4); «matriz <sum> <file>» names the matrix's results kept next to it
 { printf 'CI, paquete y matriz %s\npaquete %s %s\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(cut -d' ' -f1 "$ROOT/release/output/tonatiuh-$v.tar.gz.sha256")" "tonatiuh-$v.tar.gz"   # which package was sealed
-  printf 'imagen %s %s\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\n' "$(cut -d' ' -f1 "$ROOT/release/output/$img.sha256")" "$img"; } >"$ROOT/release/output/rehearsed-$commit"
+  printf 'imagen %s %s\noffline pi-imagen-sin-red green\noffline pi-imagen-sin-red-sin-router green\n' "$(cut -d' ' -f1 "$ROOT/release/output/$img.sha256")" "$img"
+  printf 'matriz %s %s\n' "$(sha256sum <"$ROOT/release/output/$res" | cut -d' ' -f1)" "$res"; } >"$ROOT/release/output/rehearsed-$commit"
 echo "rehearsed $commit in $((SECONDS / 60)) min"

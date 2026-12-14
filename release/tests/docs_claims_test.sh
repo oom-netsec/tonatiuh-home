@@ -17,4 +17,10 @@ done
 grep -q 5555 "$R/docs/devices/netgear.md" "$R/docs/es/devices/netgear.md" && fail "netgear: the unsourced port 5555" || ok "netgear: no unsourced port"
 # the teams' internal status logs are not part of what is published (owner's decision, 0.4 close): no folder, no reference
 [ ! -e "$R/docs/estado" ] && ! (cd "$R" && git grep -q 'docs/estado' -- . ':!release/tests/docs_claims_test.sh') && ok "no docs/estado and nothing points at it" || fail "docs/estado or a reference to it is still in the tree"
+# verification 0.5 VS2: the clock paragraph gives the real tolerance (release/tools/ca_lifetimes.py), no stale lifetimes, and the known
+# limit of the edge's CA root
+for f in docs/installation.md docs/es/instalacion.md; do
+  grep -qE '132 (days|días)' "$R/$f" && ! grep -qE '\b(397|400) (days|días)' "$R/$f" && ok "$f: a clock up to 132 days behind, no 397/400" || fail "$f: the clock paragraph does not give 132 days, or still says 397/400"
+  grep -qE '3600 (days|días)' "$R/$f" && grep -qE '7[.,]7 (years|años)' "$R/$f" && ok "$f: the CA root's limit (3600 days, about 7.7 years)" || fail "$f: no known limit for the edge's CA root"
+done
 echo "failures: $failures"; [ "$failures" = 0 ]

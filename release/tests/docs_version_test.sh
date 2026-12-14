@@ -24,4 +24,10 @@ for f in "${docs[@]}"; do
   fps=$(grep -oE 'SHA256:[A-Za-z0-9+/]{43}' "$R/$f" | sort -u)
   [ -n "$fps" ] && [ "$fps" = "$key" ] && ok "$f prints the release key's fingerprint" || fail "$f prints ${fps//$'\n'/ }, not $key"
 done
+# verification 0.5 W8: the docs site is published and fetched before the Release goes up (Help and the guides link to it from day one)
+for f in CONTRIBUTING.md CONTRIBUTING.es.md; do
+  site=$(grep -n '^[0-9]\. .*release/docs-site/publish\.sh' "$R/$f" | head -1 | cut -d: -f1); up=$(grep -n '^[0-9]\. .*Release `v<' "$R/$f" | head -1 | cut -d: -f1)
+  [ -n "$site" ] && [ -n "$up" ] && [ "$site" -lt "$up" ] && grep -q '^[0-9]\. .*v<[a-zó]*>/index\.html' "$R/$f" &&
+    ok "$f: the docs site is published and fetched before the Release goes up" || fail "$f: the docs site step (line ${site:-none}) is not before the Release (line ${up:-none}), or it fetches no v<version>/index.html"
+done
 echo; [ "$failures" = 0 ] && echo "docs version: all green" || echo "docs version: $failures failed"; exit "$failures"

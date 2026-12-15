@@ -35,15 +35,15 @@ clean_up() {
   [ ! -f "$T/qemu.pid" ] || kill "$(cat "$T/qemu.pid")" 2>/dev/null
   [ -z "${holder:-}" ] || kill "$holder" 2>/dev/null
   for d in "$T/pi" "$T/deb"; do mountpoint -q "$d" && sudo umount -l "$d"; done
-  if [ -z "$keep" ]; then rm -rf "$T"; else rm -f "$T"/*.img "$T"/*.raw; fi
+  if [ -z "$keep" ]; then rm -rf "$T"; else rm -f "$T"/*.img "$T"/*.raw "$T"/*.ext4; fi
 }
 trap clean_up EXIT
 
 # the throwaway copy, and the Debian kernel with its modules
 xz -dc "$xzimg" >"$T/pi.img"; truncate -s +2G "$T/pi.img"
 qemu-img convert -O raw "$deb" "$T/deb.raw"
-read -r d1 _ < <(part "$T/deb.raw" 1) || true; [ -n "${d1:-}" ] || fail "no partition 1 in the Debian image"
-fs_up "$T/deb.raw" $((d1 * 512)) "$T/deb" ro,norecovery
+read -r d1 dz < <(part "$T/deb.raw" 1) || true; [ -n "${dz:-}" ] || fail "no partition 1 in the Debian image"
+p_out "$T/deb.raw" "$d1" "$dz" "$T/deb1.ext4"; rm -f "$T/deb.raw"; fs_up "$T/deb1.ext4" "$T/deb" ro,norecovery
 k=$(cd "$T/deb/boot" && ls vmlinuz-* | sort -V | tail -1); kv=${k#vmlinuz-}
 # shellcheck disable=SC2024  # root reads them (Debian keeps them 0600); the copies are this user's
 sudo cat "$T/deb/boot/$k" >"$T/vmlinuz"
@@ -52,8 +52,9 @@ sudo cat "$T/deb/boot/initrd.img-$kv" >"$T/initrd"
 echo ', +' | sfdisk -q -N 2 "$T/pi.img" >/dev/null   # partition 2 to the end of the copy
 read -r p1 _ < <(part "$T/pi.img" 1) || true; read -r p2 z2 < <(part "$T/pi.img" 2) || true
 [ -n "${p1:-}" ] && [ -n "${z2:-}" ] || fail "no partitions 1 and 2 in the image"
-e2fsck -fy "$T/pi.img?offset=$((p2 * 512))" >/dev/null || [ $? -le 1 ]; resize2fs "$T/pi.img?offset=$((p2 * 512))" "${z2}s" >/dev/null
-fs_up "$T/pi.img" $((p2 * 512)) "$T/pi"
+# partition 2 as a file of its own (fs.sh), grown, written, and copied back into the copy before it boots
+p_out "$T/pi.img" "$p2" "$z2" "$T/pi2.ext4"; e2fsck -fy "$T/pi2.ext4" >/dev/null || [ $? -le 1 ]; resize2fs "$T/pi2.ext4" >/dev/null
+fs_up "$T/pi2.ext4" "$T/pi"
 sudo cp -a "$T/deb/lib/modules/$kv" "$T/pi/lib/modules/"
 # a way in for this test only: a one-time key for root and sshd on (as Raspberry Pi Imager's «enable SSH» does)
 ssh-keygen -q -t ed25519 -N '' -f "$T/key"
@@ -63,7 +64,8 @@ sudo ln -sf /lib/systemd/system/ssh.service "$T/pi/etc/systemd/system/multi-user
 behind=$(date -u -d '30 days ago' '+%Y-%m-%d %H:%M:%S'); printf '%s\n' "$behind" | sudo tee "$T/pi/etc/fake-hwclock.data" >/dev/null
 MTOOLS_SKIP_CHECK=1 mtype -i "$T/pi.img@@$((p1 * 512))" ::/tonatiuh-first-run.txt 2>/dev/null | grep -q 'One-time code' && fail "the image already carries a first-run note"
 [ -x "$T/pi/usr/bin/docker" ] || fail "the image has no engine (/usr/bin/docker)"
-fs_down "$T/pi" && fs_down "$T/deb" || fail "could not let go of the images' file systems"; rm -f "$T/deb.raw"
+fs_down "$T/pi" && fs_down "$T/deb" || fail "could not let go of the images' file systems"
+p_in "$T/pi2.ext4" "$T/pi.img" "$p2"; rm -f "$T/pi2.ext4" "$T/deb1.ext4"
 ok "a copy of the image with the Debian arm64 kernel $kv and its modules (test only), no way out"
 
 # boot it. With a router: QEMU's gateway and DHCP, the VM inside an empty network namespace (rootless), so the gateway answers and

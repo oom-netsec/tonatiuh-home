@@ -1,7 +1,8 @@
 # shellcheck shell=bash disable=SC2154  # from, from02, from03, v, proxy_env and the rest come from cell.sh, which sources this
 # The root begun at 0.2.0 cell (sourced by cell.sh for «getupdate02:<cell>»; verification 0.5b XT1). 0.2.0 never wrote the manifest's
-# «done» record and neither 0.3's «actualizar» nor 0.4.0's migration adds it. So: 0.2.0 (built from v0.2.0 at 2e97b0f, a test fixture
-# never published, pinned in from-0.2.0.sha256) is installed with its own installer and given data (the account and a device); its own
+# «done» record and neither 0.3's «actualizar» nor 0.4.0's migration adds it. So: 0.2.0 (built from v0.2.0 at
+# 2e97b0f262316d043a0c2ad0031fe7f1805ccb45 with that tag's release/construir.sh, both architectures: a test fixture, never published,
+# pinned in from-0.2.0.sha256, whose one-line format takes no comment) is installed with its own installer and given data (the account and a device); its own
 # «actualizar» goes to the sealed 0.3.1 and 0.3.1's to the published 0.4.0, as a user did; then get.sh, with a PATH that has no
 # tonatiuh on it, must update it, never install over it. Green only if the data is kept, the «done» record is there afterwards and a
 # second get.sh says it is up to date. Three steps; cell.sh goes on with «En tu red», the reboot and the uninstall.

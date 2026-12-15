@@ -74,8 +74,8 @@ grep -q 'metric=pc.$device.cpu' "$here/from-04.sh" && grep -q 'points 24 "$t_upd
 grep -qx 'getupdate02:debian13-amd64' "$here/cells.txt" && grep -qx 'getupdate02:fedora45-amd64' "$here/cells.txt" &&
   echo "  ✓ cells.txt has the root-begun-at-0.2.0 cells on debian13 and fedora45" || { echo "  ✗ cells.txt lacks getupdate02: cells"; failures=1; }
 p02=$(cut -d' ' -f1 "$here/from-0.2.0.sha256" 2>/dev/null)
-[ "$(wc -l <"$here/from-0.2.0.sha256" 2>/dev/null)" = 1 ] && grep -qx '[0-9a-f]\{64\}  tonatiuh-0\.2\.0\.tar\.gz' "$here/from-0.2.0.sha256" && [ "$p02" != "$(printf '%064d' 0)" ] &&
-  echo "  ✓ from-0.2.0.sha256 pins the 0.2.0 build" || { echo "  ✗ from-0.2.0.sha256 is not a pin of the 0.2.0 build (still the placeholder?)"; failures=1; }
+[ "$(wc -l <"$here/from-0.2.0.sha256" 2>/dev/null)" = 1 ] && [ "$p02" = ba812ca58c5bfbfd3a83ff5f627ee54a890a6ae021289aad256ab56ddb5f7cf8 ] &&
+  echo "  ✓ from-0.2.0.sha256 pins the 0.2.0 build (from v0.2.0 at 2e97b0f)" || { echo "  ✗ from-0.2.0.sha256 does not pin the 0.2.0 build"; failures=1; }
 printf 'not the package\n' >"$tmp/fake-0.2.0.tar.gz"
 out=$(TONATIUH_FROM_02=$tmp/fake-0.2.0.tar.gz TONATIUH_FROM=$tmp/fake-0.3.1.tar.gz TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$here/cell.sh" getupdate02:debian13-amd64 "$tmp/p.tar.gz" 2>&1); e=$?
 [ $e = 2 ] && grep -q 'from-0.2.0.sha256' <<<"$out" && echo "  ✓ a getupdate02 cell with a 0.2.0 package that does not match its pin stops before the VM" || { echo "  ✗ wrong 0.2.0 package: exit $e: $out"; failures=1; }

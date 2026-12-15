@@ -135,6 +135,7 @@ PY2
   # far from its superblock), in no file the guardian reads (verification 0.5 VS1)
   { echo "image"; case ${1:-} in raw-*) head -c 1048576 /dev/zero
       case $1 in raw-build) printf '/home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz\0' ;; raw-root) printf '/root/.profile\0' ;;
+        raw-form-*) printf '%s\0' "$RAW" ;;
         *) printf '%s/x\0' "$tmp/home" ;; esac ;; esac; } |
     xz >"$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz"; (cd "$tmp/s" && sha256sum tonatiuh-9.9.9-raspberrypi-arm64.img.xz >tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256)
 }
@@ -221,7 +222,14 @@ sudo_run() { printf '#!/bin/sh\necho "someone:x:1000:1000::%s:/bin/bash"\n' "$1"
 sudo_run "$tmp/home"; grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ok "under sudo, the caller's home (not root's) in the raw bytes: red" || fail "raw home under sudo: $(grep 'raw bytes' "$tmp/out")"
 tree raw-root; seal
 for hh in /root /; do sudo_run "$hh"; grep -q 'raw bytes hold no build path' "$tmp/out" && ok "a home of «$hh» is no raw term: green" || fail "home $hh as a raw term: $(grep 'raw bytes' "$tmp/out")"; done
-rm -f "$F/id" "$F/getent"
+# 0.5b ruling on XS1: each form that points at the build machine, in any case, is red; the bare user name alone is green
+fake hostname 'echo BuildBox'
+for f in "/HOME/SomeOne/src|red" "~SOMEONE/.bashrc|red" "someone@buildbox|red" "/x/.Cache/Tonatiuh-Producto/tmp|red" "the someone account|green"; do
+  RAW=${f%|*} tree raw-form-x; seal; sudo_run "$tmp/hh"
+  if [ "${f#*|}" = red ]; then grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -qi 'someone' "$tmp/out" && ok "«${f%|*}» in the raw bytes: red, not printed" || fail "raw form ${f%|*}: $(grep 'raw bytes' "$tmp/out")"
+  else grep -q 'raw bytes hold no build path' "$tmp/out" && ok "the bare user name alone in the raw bytes: green" || fail "bare name: $(grep 'raw bytes' "$tmp/out")"; fi
+done
+rm -f "$F/id" "$F/getent" "$F/hostname"
 # the CA bundle in an engine layer: the same narrow exemption as in a packed layer; the same encoded form elsewhere in it: red
 tree engine-ca; seal; run "$tmp/blocklist" && ok "the CA bundle in an engine layer, an encoded form by chance: green" || fail "engine CA: $(grep ✗ "$tmp/out")"
 tree engine-ca-other; seal; run "$tmp/blocklist" && fail "an encoded form elsewhere in an engine layer passed" ||

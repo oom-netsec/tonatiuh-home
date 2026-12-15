@@ -40,13 +40,16 @@ lm=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Last mounted on: *//p
 case $lm in / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
   *) fail "the root file system's last-mounted field holds a path (${#lm} characters): the build's mount point" ;; esac
 # and the raw bytes of the whole image (verification 0.5 VS1): a copy of the superblock in the journal, a deleted file in free blocks
-# or slack is in no file the guardian reads. Counted, never printed. Under sudo the home is the caller's; root's own would match
-# Raspberry Pi OS itself
+# or slack is in no file the guardian reads. Counted, never printed. Under sudo the home and the user are the caller's; root's own would
+# match Raspberry Pi OS itself. Any case, only the forms that point at the build machine (0.5b ruling on XS1): the home, /home/<user>,
+# ~<user>, <user>@<this host>, the build cache; the bare user name alone is no term
 testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
 h=$HOME; [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || h=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+u=$(id -un); [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || u=$SUDO_USER; host=$(hostname 2>/dev/null)
 terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}; [ -n "$testing" ] || terms=
-{ echo .cache/tonatiuh-producto; if [ -n "$terms" ]; then printf '%s\n' $terms; else case $h in / | /root | '') ;; *) echo "$h" ;; esac; fi; } >"$T/raw-terms"
-n=$(grep -caF -f "$T/raw-terms" "$T/imagen.img"); e=$?
+{ echo .cache/tonatiuh-producto; if [ -n "$terms" ]; then printf '%s\n' $terms; else case $h in / | /root | '') ;; *) echo "$h" ;; esac
+  case $u in root | '') ;; *) printf '%s\n' "/home/$u" "~$u"; [ -z "$host" ] || echo "$u@$host" ;; esac; fi; } >"$T/raw-terms"
+n=$(grep -caiF -f "$T/raw-terms" "$T/imagen.img"); e=$?
 if [ "$e" -ge 2 ]; then fail "could not read the image's raw bytes"
 elif [ "$n" = 0 ]; then ok "the image's raw bytes hold no build path nor the home (journal and free blocks included)"
 else fail "the image's raw bytes hold $n build path(s) or the home, outside any file (the root file system's journal or free blocks)"; fi

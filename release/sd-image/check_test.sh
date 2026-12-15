@@ -10,11 +10,13 @@ echo "check the SD image (without root)"
 F=$tmp/fakes; mkdir -p "$F" "$tmp/home/.cache/tonatiuh-producto/tmp"
 fake() { printf '#!/bin/bash\n%s\n' "${2:-exit 0}" >"$F/$1"; chmod +x "$F/$1"; }
 fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
-fake losetup "echo \"\$*\" >>'$tmp/losetup.log'"'; case "$*" in *--show*) echo /dev/loop7;; esac; exit 0'
-# by the device argument itself, never by «$*»: a temporary path can hold «p2» by chance (verification 0.5 VS6)
-fake mount 'for x; do d=${t:-}; t=$x; done; case "$t" in */base) cp -a "$TREE/base/." "$t";; *) case "$d" in /dev/loop7p2) cp -a "$TREE/root/." "$t";; /dev/loop7p1) cp -a "$TREE/boot/." "$t";; esac;; esac'
-# the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it
-fake dumpe2fs 'echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
+# no block device (0.5b ruling, fs.sh): the partition table of the image file, its ext4 through fuse2fs, its vfat through mtools.
+# By the file argument itself, never by «$*»: a temporary path can hold anything by chance (verification 0.5 VS6)
+fake sfdisk '[ "$1" = -d ] && printf "%s1 : start=        8192, size=      524288, type=c\n%s2 : start=      532480, size=     1000000, type=83\n" "$2" "$2"'
+fake fuse2fs "echo \"\$*\" >>'$tmp/fuse2fs.log'"'; case "${1##*/}" in base.img) cp -a "$TREE/base/." "$2";; imagen.img) cp -a "$TREE/root/." "$2";; esac'
+fake mcopy 'for x; do t=$x; done; cp -a "$TREE/boot/." "$t"'
+# the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as tune2fs -l prints it
+fake tune2fs '[ "$1" = -l ] && echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
 tree() { # $1: if «other», the image's package is not the sealed one; «layer», the blocklist inside a layer of the images; «7z», a 7z in it
   rm -rf "$tmp/tree" "$tmp/p" "$tmp/l"; local r=$tmp/tree/root; mkdir -p "$r/opt/tonatiuh-package/9.9.9" "$r/etc/systemd/system/multi-user.target.wants" "$r/usr/local/lib/tonatiuh" "$r/boot/firmware" "$r/etc/ssh" "$tmp/tree/boot"
   echo version=9.9.9 >"$r/opt/tonatiuh-package/9.9.9/version.txt"; echo layer >"$tmp/layer"; tar -C "$tmp" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" layer
@@ -149,9 +151,9 @@ run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp
   "$R/release/sd-image/check.sh" "$tmp/s/tonatiuh-9.9.9-raspberrypi-arm64.img.xz" "$tmp/tonatiuh-9.9.9.tar.gz" >"$tmp/out" 2>&1; }
 tree; seal
 run "$tmp/blocklist" && ok "everything in order: green" || fail "should be green: $(grep ✗ "$tmp/out")"
-# 0.5b ruling: both loops (the image and the base image) attached read-only, never writable
-[ "$(grep -c -- '--show' "$tmp/losetup.log")" = 2 ] && ! grep -- '--show' "$tmp/losetup.log" | grep -qvE '(^| )(-[a-zA-Z]*r[a-zA-Z]*|--read-only)( |$)' &&
-  ok "check.sh attaches its two loops read-only" || fail "check.sh attaches a loop that is not read-only: $(grep -- '--show' "$tmp/losetup.log" | tr '\n' ' ')"
+# 0.5b ruling: both root file systems (the image's and the base image's) read through fuse2fs read-only, the journal not replayed
+[ "$(grep -c . "$tmp/fuse2fs.log")" = 2 ] && ! grep -v 'ro,norecovery' "$tmp/fuse2fs.log" | grep -q . && grep -q '/imagen.img ' "$tmp/fuse2fs.log" && grep -q '/base.img ' "$tmp/fuse2fs.log" &&
+  ok "check.sh reads both root file systems through fuse2fs, read-only" || fail "check.sh reads a root file system writable: $(tr '\n' ' ' <"$tmp/fuse2fs.log")"
 run "$tmp/does-not-exist" && fail "with an unreadable blocklist it should fail" || { grep -q 'guardian did not run' "$tmp/out" && ok "the guardian did not run (exits 2): red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 rm "$tmp/seals/rehearsed-abc"; run "$tmp/blocklist" && fail "with an unsealed package it should fail" || { grep -q 'not one sealed' "$tmp/out" && ok "an unsealed package: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 tree other; seal; run "$tmp/blocklist" && fail "with another package in the image it should fail" || { grep -q 'does not equal the sealed one' "$tmp/out" && ok "the image's package differs from the sealed one: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
@@ -227,7 +229,7 @@ tree raw-root; seal
 for hh in /root /; do sudo_run "$hh"; grep -q 'raw bytes hold no build path' "$tmp/out" && ok "a home of «$hh» is no raw term: green" || fail "home $hh as a raw term: $(grep 'raw bytes' "$tmp/out")"; done
 # 0.5b ruling on XS1: each form that points at the build machine, in any case, is red; the bare user name alone is green
 fake hostname 'echo BuildBox'
-for f in "/HOME/SomeOne/src|red" "~SOMEONE/.bashrc|red" "someone@buildbox|red" "/x/.Cache/Tonatiuh-Producto/tmp|red" "the someone account|green"; do
+for f in "/HOME/SomeOne/src|red" "~SOMEONE/.bashrc|red" "/Run/Media/SomeOne/rootfs|red" "/MEDIA/someone/bootfs|red" "someone@buildbox|red" "/x/.Cache/Tonatiuh-Producto/tmp|red" "the someone account|green"; do
   RAW=${f%|*} tree raw-form-x; seal; sudo_run "$tmp/hh"
   if [ "${f#*|}" = red ]; then grep -q 'raw bytes hold 1 build path(s)' "$tmp/out" && ! grep -qi 'someone' "$tmp/out" && ok "«${f%|*}» in the raw bytes: red, not printed" || fail "raw form ${f%|*}: $(grep 'raw bytes' "$tmp/out")"
   else grep -q 'raw bytes hold no build path' "$tmp/out" && ok "the bare user name alone in the raw bytes: green" || fail "bare name: $(grep 'raw bytes' "$tmp/out")"; fi

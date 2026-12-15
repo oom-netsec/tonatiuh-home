@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks an SD image already built, mounted read-only: it carries the Tonatiuh package of its version, the first-run unit
+# Checks an SD image already built, read-only and with no block device (fs.sh: fuse2fs and mtools on the file): it carries the Tonatiuh package of its version, the first-run unit
 # (enabled) and its script, and the engine with exactly the package's images (Tonatiuh itself not installed: the first run does it);
 # nothing from the home and no secrets: the guardian with the blocklist over what could carry them (ours, etc, boot, root, home,
 # cloud-init's, the engine's store, and whatever the build added or changed anywhere) and no private key or SSH host key
@@ -7,7 +7,7 @@
 # layers) is opened, so the blocklist is looked for inside it too; what cannot be opened is red.
 # Also, the package the image carries has to be the one sealed by a rehearsal (its sum in a release/output/rehearsed-*), and the
 # image's copy has to equal that package. A guardian that does not get to run (exits ≥2) is a failure.
-# Usage: TONATIUH_BLOCKLIST=<file> check.sh <…-raspberrypi-arm64.img.xz> <sealed tonatiuh-<version>.tar.gz>   (sudo: loop and mount)
+# Usage: TONATIUH_BLOCKLIST=<file> check.sh <…-raspberrypi-arm64.img.xz> <sealed tonatiuh-<version>.tar.gz>   (sudo: fuse2fs as root reads every file)
 # It needs the pinned base image the build started from (release/matrix/images.sha256, in the cache build.sh uses; under sudo, the
 # invoking user's): what the build added or changed anywhere is checked against it (audit 0.5 S2).
 # Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_SEALS=<folder> (or TONATIUH_SELLOS) instead of release/output,
@@ -21,10 +21,10 @@ v=$(basename "$xzimg" | sed -n 's/^tonatiuh-\(.*\)-raspberrypi-arm64\.img\.xz$/\
 # under sudo HOME is root's, which may not have the cache folder yet; without a temporary folder nothing below is safe
 mkdir -p "$HOME/.cache/tonatiuh-producto/tmp" && T=$(mktemp -d "$HOME/.cache/tonatiuh-producto/tmp/revisar-sd.XXXXXX") && [ -d "$T" ] ||
   { echo "could not make a temporary folder in $HOME/.cache/tonatiuh-producto/tmp" >&2; exit 2; }
-M=$T/raiz; mkdir -p "$M"; loop=; failures=0
-bloop=
-clean_up() { for m in "$M/boot/firmware" "$M" "$T/base"; do mountpoint -q "$m" && sudo umount -l "$m"; done
-  for l in "$loop" "$bloop"; do [ -n "$l" ] && sudo losetup -d "$l"; done; rm -rf "$T"; }
+M=$T/raiz; mkdir -p "$M"; failures=0
+# shellcheck source=SCRIPTDIR/fs.sh
+. "$here/fs.sh"
+clean_up() { for m in "$M" "$T/base"; do mountpoint -q "$m" && sudo umount -l "$m"; done; rm -rf "$T"; }
 trap clean_up EXIT
 ok() { echo "  ✓ $1"; }; fail() { echo "  ✗ $1"; failures=$((failures + 1)); }
 echo "SD image $v"
@@ -33,27 +33,29 @@ sum=$(sha256sum "$package" | cut -d' ' -f1)
 grep -qsx "paquete $sum $(basename "$package")" "$seals"/rehearsed-* && ok "the package is one sealed by a rehearsal" || fail "the package is not one sealed by a rehearsal (its sum is in no rehearsed-*)"
 (cd "$(dirname "$xzimg")" && sha256sum -c "$(basename "$xzimg").sha256" >/dev/null 2>&1) && ok "its .sha256 matches" || fail "its .sha256 does not match or is missing"
 xz -dc "$xzimg" >"$T/imagen.img"
-loop=$(sudo losetup -rfP --show "$T/imagen.img")
-[[ $loop =~ ^/dev/loop[0-9]+$ ]] || { echo "unexpected loop: $loop" >&2; exit 2; }
+read -r s1 _ < <(part "$T/imagen.img" 1) || true; read -r s2 _ < <(part "$T/imagen.img" 2) || true
+[ -n "${s1:-}" ] && [ -n "${s2:-}" ] || { echo "no partitions 1 and 2 in the image" >&2; exit 2; }
 # ext4 keeps where the root file system was last mounted: only / (or nothing) may be there, never a build path (audit 0.5 S1)
-lm=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Last mounted on: *//p')
+lm=$(tune2fs -l "$T/imagen.img?offset=$((s2 * 512))" 2>/dev/null | sed -n 's/^Last mounted on: *//p')
 case $lm in / | "<not available>") ok "the root file system's last-mounted field holds no build path" ;;
   *) fail "the root file system's last-mounted field holds a path (${#lm} characters): the build's mount point" ;; esac
 # and the raw bytes of the whole image (verification 0.5 VS1): a copy of the superblock in the journal, a deleted file in free blocks
 # or slack is in no file the guardian reads. Counted, never printed. Under sudo the home and the user are the caller's; root's own would
 # match Raspberry Pi OS itself. Any case, only the forms that point at the build machine (0.5b ruling on XS1): the home, /home/<user>,
-# ~<user>, <user>@<this host>, the build cache; the bare user name alone is no term
+# ~<user>, <user>@<this host>, the build cache, and where a desktop automounts (/run/media/<user>, /media/<user>); the bare user name
+# alone is no term
 testing=; [ "${TONATIUH_TEST:-${TONATIUH_PRUEBA:-}}" != 1 ] || testing=1
 h=$HOME; [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || h=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 u=$(id -un); [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || u=$SUDO_USER; host=$(hostname 2>/dev/null)
 terms=${TONATIUH_PRIVATE_TERMS:-${TONATIUH_PRIVADOS:-}}; [ -n "$testing" ] || terms=
 { echo .cache/tonatiuh-producto; if [ -n "$terms" ]; then printf '%s\n' $terms; else case $h in / | /root | '') ;; *) echo "$h" ;; esac
-  case $u in root | '') ;; *) printf '%s\n' "/home/$u" "~$u"; [ -z "$host" ] || echo "$u@$host" ;; esac; fi; } >"$T/raw-terms"
+  case $u in root | '') ;; *) printf '%s\n' "/home/$u" "~$u" "/run/media/$u" "/media/$u"; [ -z "$host" ] || echo "$u@$host" ;; esac; fi; } >"$T/raw-terms"
 n=$(grep -caiF -f "$T/raw-terms" "$T/imagen.img"); e=$?
 if [ "$e" -ge 2 ]; then fail "could not read the image's raw bytes"
 elif [ "$n" = 0 ]; then ok "the image's raw bytes hold no build path nor the home (journal and free blocks included)"
 else fail "the image's raw bytes hold $n build path(s) or the home, outside any file (the root file system's journal or free blocks)"; fi
-sudo mount -o ro "${loop}p2" "$M" && sudo mount -o ro "${loop}p1" "$M/boot/firmware" || { echo "could not mount the image" >&2; exit 2; }
+# the root file system read-only (its journal not replayed: nothing written), the boot partition copied out
+fs_up "$T/imagen.img" $((s2 * 512)) "$M" ro,norecovery && boot_out "$T/imagen.img" $((s1 * 512)) "$T/boot" || { echo "could not read the image" >&2; exit 2; }
 
 grep -qx "version=$v" "$M/opt/tonatiuh-package/$v/version.txt" 2>/dev/null && [ -s "$M/opt/tonatiuh-package/$v/tonatiuh-images-$v.tar" ] &&
   ok "the $v package, with its images" || fail "the $v package is not complete"
@@ -74,12 +76,13 @@ sudo python3 -I "$here/engine_check.py" "$M" "$T/images-arm64.tar.gz" >"$T/engin
 # no keys: neither SSH host keys nor private keys in what does not belong to a system package
 found=; for k in "$M"/etc/ssh/ssh_host_*key; do [ -e "$k" ] && found=1; done
 [ -z "$found" ] && ok "no SSH host keys (each Pi makes its own)" || fail "it carries SSH host keys"
-private=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M/root" "$M/home" "$M/opt" "$M/usr/local" "$M/boot/firmware" "$M/var/lib/cloud" 2>/dev/null | sed "s|^$M||")
+private=$(sudo grep -rlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$M/etc" "$M/root" "$M/home" "$M/opt" "$M/usr/local" "$T/boot" "$M/var/lib/cloud" 2>/dev/null | sed "s|^$M||; s|^$T/boot|/boot/firmware|")
 [ -z "$private" ] && ok "no private keys" || fail "private keys: $(tr '\n' ' ' <<<"$private")"
 
 # nothing from the home: the guardian, with the blocklist, over what could carry it; the blocklist and gitleaks count
 a=$T/arbol; mkdir -p "$a"
-for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc boot/firmware root home var/lib/cloud var/lib/docker; do
+mkdir -p "$a/boot/firmware" && cp -a "$T/boot/." "$a/boot/firmware/" || fail "could not copy boot/firmware from the image: the check would see only part of it"
+for d in opt/tonatiuh-package usr/local/lib/tonatiuh etc root home var/lib/cloud var/lib/docker; do
   [ -e "$M/$d" ] || continue
   (cd "$M" && sudo cp -a --parents "$d" "$a") 2>/dev/null || fail "could not copy $d from the image: the check would see only part of it"   # relative: without the mount's path
 done
@@ -94,8 +97,8 @@ else
 fi
 if [ -z "$basexz" ]; then fail "no pinned base image to tell what the build added (release/sd-image/build.sh downloads it)"
 else
-  mkdir -p "$T/base"; xz -dc "$basexz" >"$T/base.img"; bloop=$(sudo losetup -rfP --show "$T/base.img")
-  if [[ $bloop =~ ^/dev/loop[0-9]+$ ]] && sudo mount -o ro "${bloop}p2" "$T/base"; then
+  xz -dc "$basexz" >"$T/base.img"; read -r b2 _ < <(part "$T/base.img" 2) || true
+  if [ -n "${b2:-}" ] && fs_up "$T/base.img" $((b2 * 512)) "$T/base" ro,norecovery; then
     # shellcheck disable=SC2024  # root reads the image; the report is this user's file
     sudo python3 -I "$here/added.py" "$T/base" "$M" "$a" >"$T/added" 2>&1 && ok "what the build added or changed anywhere is checked too ($(tail -1 "$T/added"))" ||
       fail "could not tell what the build added: $(tail -1 "$T/added")"
@@ -111,7 +114,7 @@ else
     docs=$(cd "$a" && find usr/share/doc usr/share/man \( -type f -o -type l \) ! -path 'usr/share/doc/*/copyright' 2>/dev/null | sort)
     [ -z "$docs" ] && ok "the build added no docs or man pages (only copyright files)" ||
       fail "the build added $(wc -l <<<"$docs") docs or man pages (no dpkg exclusion?), e.g. $(head -2 <<<"$docs" | tr '\n' ' ')"
-  else fail "could not mount the base image"; fi
+  else fail "could not read the base image"; fi
 fi
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"
 # the SBOMs, flattened and without tzdata's zone catalog (usr/share/zoneinfo/): the rest of them is checked in full

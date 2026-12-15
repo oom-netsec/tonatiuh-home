@@ -642,12 +642,16 @@ cmd_install() {
     esac
     shift
   done
-  # over a finished installation (the manifest's «done» record, a 0.3 root, or a tonatiuh.env naming an older version: a root begun
+  # over a finished installation (the manifest's «done» record, or a tonatiuh.env naming another version, 0.3's too: a root begun
   # at 0.1/0.2 never got that record, verification 0.5b XT1) install never runs again: update moves a version forward with its data
   # (audit 0.5 T1). A cut install of this version has no «done» record and carries on from its manifest; the same rule as get.sh's
   iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1)
-  if grep -q '"type": "done", "value": "complete"' "$ROOT/install.json" 2>/dev/null || [ -f "$ROOT/instalacion.json" ] ||
-    { [ -n "$iv" ] && ! version_at_least "$iv" "$(sed -n 's/^version=//p' "$HERE/version.txt" 2>/dev/null)"; }; then
+  # what a 0.3 uninstall kept (instalacion.json, no tonatiuh.env) is not carried on: its manifest and folders are 0.3's, and only
+  # an update from a live 0.3 migrates them (verification 0.5b XT2). 0.3.1 carries on its own kept data
+  [ ! -f "$ROOT/instalacion.json" ] || [ -n "$iv" ] ||
+    die "$(t "$ROOT tiene los datos que dejó una desinstalación de la 0.3 (instalacion.json): esta versión no instala encima. Para conservarlos, instala otra vez la 0.3.1 sobre ellos (el instalar.sh de su paquete, en la Release v0.3.1) y luego actualiza (get.sh, o «tonatiuh update <carpeta del paquete>»). Para empezar sin ellos, mueve antes $ROOT a otro lado." "$ROOT holds the data a 0.3 uninstall kept (instalacion.json): this version does not install over it. To keep that data, install 0.3.1 again over it (the instalar.sh of its package, from the v0.3.1 Release), then update (get.sh, or «tonatiuh update <package folder>»). To start without it, move $ROOT elsewhere first.")"
+  if grep -q '"type": "done", "value": "complete"' "$ROOT/install.json" 2>/dev/null ||
+    { [ -n "$iv" ] && [ "$iv" != "$(sed -n 's/^version=//p' "$HERE/version.txt" 2>/dev/null)" ]; }; then
     iv=${iv:+ ($iv)}
     die "$(t "Tonatiuh ya está instalado en $ROOT$iv: para pasar a otra versión con sus datos, «tonatiuh update <carpeta del paquete>»; para quitarlo, «tonatiuh uninstall»." "Tonatiuh is already installed in $ROOT$iv: to move to another version with its data, «tonatiuh update <package folder>»; to remove it, «tonatiuh uninstall».")"
   fi

@@ -250,6 +250,7 @@ la copia en su lugar y arranca la 0.3 otra vez. Tus datos nunca quedan a medias.
 
 Al terminar te dice dónde quedó la copia. Guárdala hasta que la versión nueva te convenza y luego bórrala con la orden que te da. Un
 respaldo hecho con `tonatiuh respaldar` en la 0.3 es un árbol de la 0.3: restáuralo sobre la 0.3 (abajo) y luego actualiza.
+Si desinstalaste la 0.3 y conservaste sus datos, una versión más nueva no instala encima de esos datos (el instalador se detiene y lo dice): instala otra vez la 0.3.1 sobre ellos, con el `instalar.sh` de su propio paquete de la Release v0.3.1, y luego actualiza.
 
 ## Restaurar un respaldo
 

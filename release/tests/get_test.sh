@@ -121,9 +121,13 @@ manifest() { # <version> [finished]: an install.json as the CLI writes it
 mkdir -p "$tmp/installed"; manifest 9.9.6 finished >"$tmp/installed/install.json"
 root=$tmp/installed run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update /.*/9\.9\.9 --require-signature --key /[^ ]*/tonatiuh-release.pub --yes root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "with Tonatiuh installed and no «tonatiuh» on the PATH: the package's CLI updates it, checking the signature with get.sh's key (audit 0.5 T4), install.sh never runs" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
-mkdir -p "$tmp/installed03"; echo '[]' >"$tmp/installed03/instalacion.json"
+mkdir -p "$tmp/installed03"; echo '[]' >"$tmp/installed03/instalacion.json"; echo TONATIUH_VERSION=0.3.1 >"$tmp/installed03/tonatiuh.env"
 root=$tmp/installed03 run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update .* root=$tmp/installed03$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "a 0.3 installation (instalacion.json): updated too" || fail "0.3 installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+# what 0.3's uninstall keeps, instalacion.json and no tonatiuh.env, is not an installation: install.sh, whose CLI says what to do (XT2)
+mkdir -p "$tmp/kept03"; echo '[]' >"$tmp/kept03/instalacion.json"
+root=$tmp/kept03 run "$tmp/get.sh" --yes && grep -q '^install\.sh --require-signature' "$tmp/ran" && ! grep -q '^pkg-tonatiuh' "$tmp/ran" &&
+  ok "the data a 0.3 uninstall kept: install.sh, never «update» (it has nothing to update)" || fail "0.3 kept data: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 run "$tmp/get.sh" --yes --root "$tmp/installed" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "--root <an installation>: decided on that root, and updated" || fail "--root installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 # the root of an installation made with another --root, when neither --root nor TONATIUH_ROOT is given again (verification 0.5 VT4):

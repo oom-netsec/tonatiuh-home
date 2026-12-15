@@ -234,4 +234,17 @@ mkdir "$ROOT.0.3.1-backup-20261211-120000"; echo earlier >"$ROOT.0.3.1-backup-20
 s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null); rc=$?; rm -f "$FAKES/date"
 [ "$rc" = 0 ] && [ "$(ls -A "$ROOT.0.3.1-backup-20261211-120000")" = mark ] && ok "an earlier copy with the same timestamp neither blocks the update nor is touched" || fail "same name ($rc): $s"
 
+# 14. 0.3's default uninstall keeps the data under instalacion.json, with no tonatiuh.env (verification 0.5b XT2): this version
+# neither installs over it nor calls it installed; it says what to do, and doing that (0.3.1 again over its data, then update) keeps the data
+install_03 || exit 1
+sh "$ROOT/tonatiuh" desinstalar --si >"$tmp/s" 2>&1 </dev/null || fail "0.3.1's uninstall: $(tail -2 "$tmp/s")"
+[ -f "$ROOT/instalacion.json" ] && [ ! -e "$ROOT/tonatiuh.env" ] && [ "$(cat "$ROOT/datos/operacion.db")" = "household data" ] || fail "(0.3.1's uninstall did not keep its data)"
+before=$(root_snapshot)
+s=$(LANG=C.UTF-8 tonatiuh install --yes --firewall no 2>&1 </dev/null); rc=$?
+[ "$rc" != 0 ] && grep -q 'data a 0.3 uninstall kept' <<<"$s" && grep -q 'install 0.3.1 again' <<<"$s" && ! grep -q 'already installed' <<<"$s" &&
+  [ "$(root_snapshot)" = "$before" ] && ok "install over 0.3's kept data: refused, touching nothing, saying to install 0.3.1 again and then update" || fail "install over 0.3 kept data ($rc): $s"
+sh "$P03/tonatiuh" instalar --si --cortafuegos no >"$tmp/s" 2>&1 </dev/null && upgrade_ok &&
+  s=$(sh "$ROOT/tonatiuh" actualizar "$PKG" --si 2>&1 </dev/null) && grep -q 'TONATIUH_VERSION=0.4.0' "$ROOT/tonatiuh.env" &&
+  [ "$(cat "$ROOT/data/operacion.db")" = "household data" ] && ok "and doing that: 0.3.1 installed again over its data, then updated, the data kept" || fail "the way out: $s"
+
 finish "update from 0.3"

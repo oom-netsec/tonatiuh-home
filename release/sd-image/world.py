@@ -29,6 +29,31 @@ def world(name):
     return n == "usr/share/zoneinfo" or n.startswith("usr/share/zoneinfo/") or n in TZDATA
 
 
+def world_link(name, target):
+    # a link that is the world's: its name in the catalog and its target, read from where it sits, still in it
+    return world(name) and bool(target) and world(posix_join(os.path.dirname(name), target))
+
+
+LAYER_NAME = re.compile(r"var/lib/docker/overlay2/[^/]+/diff/(.*)")   # a name in an engine layer, as layer() takes them
+
+
+def names(tree):
+    # added.py's list of names (<tree>/.added-names.txt, «<name> -> <target>» for a link): a zone-catalog link the build added, in the
+    # root's catalog or a layer's, pointing inside it, is the world's like the catalog itself (0.5b: tzdata's Mexico/General → a city)
+    f = os.path.join(tree, ".added-names.txt")
+    if not os.path.isfile(f):
+        return
+    keep = []
+    for line in open(f, encoding="utf-8", errors="surrogateescape").read().splitlines():
+        n, arrow, t = line.partition(" -> "); m = LAYER_NAME.fullmatch(n)
+        if arrow and world_link(m.group(1) if m else n, t):
+            print(f"{f}: {n}\ta zone-catalog link into the catalog")
+        else:
+            keep.append(line)
+    with open(f, "w", encoding="utf-8", errors="surrogateescape") as o:
+        o.write("".join(x + "\n" for x in keep))
+
+
 def gone(p, why):
     print(f"{p}\t{why}")
     shutil.rmtree(p) if os.path.isdir(p) and not os.path.islink(p) else os.remove(p)
@@ -251,7 +276,7 @@ def tarsplit(tree):
                         if os.path.isabs(m.name) or ".." in name.split("/"):
                             problems.append(f"tar-split of layer {lid}: {m.name}: a name out of the layer"); continue
                         if world(name):   # the world's: only its name goes (and a link into the catalog); its owners and pax still read
-                            inside = m.linkname and world(posix_join(os.path.dirname(name), m.linkname))
+                            inside = world_link(name, m.linkname)
                             out += [x.encode("utf-8", "surrogateescape") for x in (m.uname, m.gname) + (() if inside else (m.linkname,))]
                             out += [f"{k}={v}".encode("utf-8", "surrogateescape") for k, v in m.pax_headers.items() if k not in ("path", "linkpath")]
                             continue
@@ -309,6 +334,7 @@ def main(tree, unpacked_list):
     def real(d):
         return os.path.normpath(d) in unpacked and not os.path.islink(d)
     problems = tarsplit(tree)   # first: the layers' diffs as they are, before anything below changes them
+    names(tree)
     for root, dirs, files in os.walk(tree):
         for d in list(dirs):
             # a layer: one check.sh unpacked (<name>.tar.d), or one the image's engine keeps unpacked (0.5: overlay2/<id>/diff, only

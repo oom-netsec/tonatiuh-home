@@ -223,14 +223,21 @@ func siteBase(repo, version string) *string {
 	if m == nil || !published.MatchString(version) {
 		return nil
 	}
-	r := "https://" + strings.ToLower(m[1]) + ".github.io/" + m[2] + "/v" + version + "/"
+	name := m[2]
+	if n := len(name) - len(".git"); n >= 0 && strings.EqualFold(name[n:], ".git") { // a clone URL's .git, in any case, is not part of the name
+		name = name[:n]
+	}
+	if name == "" || name == "." || name == ".." {
+		return nil
+	}
+	r := "https://" + strings.ToLower(m[1]) + ".github.io/" + name + "/v" + version + "/"
 	return &r
 }
 
 // published: the site has only released versions (x.y.z); an -rc build has no pages there and the app falls back to docsBase.
 var published = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
-var githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$`) // a clone URL's .git is not part of the repository's name
+var githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/?$`)
 
 func deviceReport(repo string) *string {
 	if !repoShape.MatchString(repo) {

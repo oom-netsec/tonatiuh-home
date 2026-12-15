@@ -162,7 +162,8 @@ func TestNetworkControllers(t *testing.T) {
 func TestAboutGivesSiteBase(t *testing.T) {
 	for repo, want := range map[string]string{"https://github.com/example/tonatiuh/": "https://example.github.io/tonatiuh/v0.5.0/",
 		"https://github.com/Example-Org/tonatiuh/": "https://example-org.github.io/tonatiuh/v0.5.0/", "https://github.com/example/tonatiuh": "https://example.github.io/tonatiuh/v0.5.0/",
-		"https://github.com/o/r.git": "https://o.github.io/r/v0.5.0/", "https://github.com/o/r.git/": "https://o.github.io/r/v0.5.0/", "https://github.com/o/r/": "https://o.github.io/r/v0.5.0/"} { // a clone URL's .git is not part of the site's path (audit 0.5, W8)
+		"https://github.com/o/r.git": "https://o.github.io/r/v0.5.0/", "https://github.com/o/r.git/": "https://o.github.io/r/v0.5.0/", "https://github.com/o/r/": "https://o.github.io/r/v0.5.0/",
+		"https://github.com/o/R.GIT": "https://o.github.io/R/v0.5.0/", "https://github.com/o/x.git-tools/": "https://o.github.io/x.git-tools/v0.5.0/"} { // a clone URL's .git is not part of the site's path (audit 0.5, W8)
 		if got := siteBase(repo, "0.5.0"); got == nil || *got != want {
 			t.Errorf("%s: %v", repo, got)
 		}
@@ -174,7 +175,8 @@ func TestAboutGivesSiteBase(t *testing.T) {
 	}
 	for _, bad := range []string{"", "https://example.invalid/tonatiuh/", "https://gitlab.com/example/tonatiuh/", "https://www.github.com/example/tonatiuh/",
 		"http://github.com/example/tonatiuh/", "https://github.com/example/", "https://github.com/example/tonatiuh/tree/main/", "https://github.com/example/tonatiuh//",
-		"https://github.com/example/to\"><x/", "https://user@github.com/example/tonatiuh/", "https://github.com:443/example/tonatiuh/", "javascript:alert(1)//"} {
+		"https://github.com/example/to\"><x/", "https://user@github.com/example/tonatiuh/", "https://github.com:443/example/tonatiuh/", "javascript:alert(1)//",
+		"https://github.com/o/.git", "https://github.com/o/.GIT/", "https://github.com/o/../", "https://github.com/o/./"} { // no repository name: no site (verification 0.5b, XW2)
 		if got := siteBase(bad, "0.5.0"); got != nil {
 			t.Errorf("%q gave %s", bad, *got)
 		}

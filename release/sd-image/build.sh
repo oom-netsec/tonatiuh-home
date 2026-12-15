@@ -5,9 +5,10 @@
 # from the Raspberry Pi OS repos, and the package's images loaded in it, natively in an arm64 VM of the matrix (in-vm.sh and
 # engine-in-image.sh: a chroot there, never on this laptop, and no qemu-user). So the first run needs no internet. Fills with zeros,
 # shrinks and compresses. Nothing from the home goes in.
-# Usage: build.sh <tonatiuh-<version>.tar.gz>   (with passwordless sudo: loop and mount). The base image is downloaded, if missing,
+# Usage: build.sh <tonatiuh-<version>.tar.gz>   (with passwordless sudo: fuse2fs as root). The base image is downloaded, if missing,
 # only from downloads.raspberrypi.com, to ~/.cache/tonatiuh-producto/vm.
-# Safety: the only device touched is THIS image's loop (checked first); it is always unmounted and released (trap).
+# Safety: no device at all (0.5b ruling, fs.sh): the image is a file in a work folder of its own, deleted on exit; its root file system
+# is reached through fuse2fs and e2fsprogs on the file, so a desktop that automounts (udiskie) never sees it.
 # Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_IMAGES (or TONATIUH_IMAGENES) and TONATIUH_OUTPUT (or TONATIUH_SALIDA)
 # change the pinned sums and where the image ends up.
 set -euo pipefail
@@ -27,28 +28,19 @@ if [ ! -f "$base" ] || [ "$(sha256sum "$base" | cut -d' ' -f1)" != "$sum" ]; the
   mv "$base.parte" "$base"
 fi
 
-T=$(mktemp -d "$cache/tmp/imagen-sd.XXXXXX"); img=$T/imagen.img; M=$T/raiz; mkdir -p "$M"; loop=
-is_ours() { # the loop is /dev/loopN and its file is this image
-  [[ ${1:-} =~ ^/dev/loop[0-9]+$ ]] && [ "$(sudo losetup -nO BACK-FILE "$1" 2>/dev/null | sed 's/ (deleted)$//')" = "$(readlink -f "$img")" ]
-}
-clean_up() { # in reverse order of mounting; never leaves mounts or its own loop, and never releases someone else's
-  set +e
-  for m in "$M/boot/firmware" "$M"; do mountpoint -q "$m" && sudo umount -l "$m"; done
-  is_ours "$loop" && sudo losetup -d "$loop" 2>/dev/null
-  rm -rf "$T"
-}
+T=$(mktemp -d "$cache/tmp/imagen-sd.XXXXXX"); img=$T/imagen.img; M=$T/raiz
+# shellcheck source=SCRIPTDIR/fs.sh
+. "$here/fs.sh"
+clean_up() { set +e; mountpoint -q "$M" && sudo umount -l "$M"; rm -rf "$T"; }   # the work folder, and anything in it, goes on exit
 trap clean_up EXIT
 xz -dc "$base" >"$img"
 truncate -s +6G "$img"   # room for the package, the engine and its images (shrunk again below); on first boot, Raspberry Pi OS grows the partition to the card
-attach() { # saved as soon as it exists (a Ctrl-C no longer leaves it hanging); the trap only releases it if it is ours
-  loop=$(sudo losetup -fP --show "$img")
-  is_ours "$loop" || { echo "loop $loop is not the image's: nothing is touched" >&2; exit 1; }
-}
-attach
-sudo parted -s "$loop" resizepart 2 100%
-fsck() { sudo e2fsck -fy "${loop}p2" >/dev/null || [ $? -le 1 ]; }   # 1 = it fixed something: that is fine
-fsck; sudo resize2fs "${loop}p2" >/dev/null
-sudo mount "${loop}p2" "$M"; sudo mount "${loop}p1" "$M/boot/firmware"
+echo ', +' | sfdisk -q -N 2 "$img" >/dev/null   # partition 2 to the end of the file
+read -r start size < <(part "$img" 2) || true; [ -n "${size:-}" ] || { echo "sfdisk did not say where partition 2 is" >&2; exit 1; }
+p2="$img?offset=$((start * 512))"   # e2fsprogs read and write the file system in the file itself
+fsck() { e2fsck -fy "$p2" >/dev/null || [ $? -le 1 ]; }   # 1 = it fixed something: that is fine
+fsck; resize2fs "$p2" "${size}s" >/dev/null
+fs_up "$img" $((start * 512)) "$M"
 
 # the package and the first run
 sudo mkdir -p "$M/opt/tonatiuh-package" "$M/usr/local/lib/tonatiuh"
@@ -59,43 +51,39 @@ sudo install -m 644 "$here/tonatiuh-notice.service" "$here/tonatiuh-notice.timer
 sudo ln -sf /etc/systemd/system/tonatiuh-first-run.service "$M/etc/systemd/system/multi-user.target.wants/tonatiuh-first-run.service"
 sudo chown -R root:root "$M/opt/tonatiuh-package"
 
-# the engine and the images, in an arm64 VM (the image file is its second disk: unmounted and with no loop here meanwhile)
-for m in "$M/boot/firmware" "$M"; do sudo umount "$m"; done
-sudo losetup -d "$loop"; loop=
+# the engine and the images, in an arm64 VM (the image file is its second disk: nothing here holds it meanwhile)
+fs_down "$M"
 in_vm=$here/in-vm.sh; [ -z "$testing" ] || in_vm=${TONATIUH_IN_VM:-$in_vm}
 "$in_vm" "$img" >"$T/in-vm.log" 2>&1 || { cat "$T/in-vm.log"; echo "putting the engine and the images in the image failed" >&2; exit 1; }
 cat "$T/in-vm.log"
 sed -n 's/^engine: //p' "$T/in-vm.log" >"$T/engine.txt"; [ -s "$T/engine.txt" ] || { echo "the engine's package versions were not reported" >&2; exit 1; }
-attach; fsck
+fsck
 # ext4 writes the last-mounted field through its journal, so the journal keeps copies of the superblock with every mount point so
-# far (this laptop's, under its home; the VM's). Dropped now, its blocks are free and the zeros below overwrite them; the last mount
-# runs with no journal, and a new one (tune2fs zeroes its blocks: measured with e2fsprogs 1.47.4) comes after the shrink (verification 0.5 VS1)
-sudo tune2fs -O ^has_journal "${loop}p2" >/dev/null
-sudo mount "${loop}p2" "$M"; sudo mount "${loop}p1" "$M/boot/firmware"
+# far (the VM's). Dropped now, its blocks are free and the zeros below overwrite them; the last write (fuse2fs, which writes no
+# journal) runs with none, and a new one (tune2fs zeroes its blocks: measured with e2fsprogs 1.47.4) comes after the shrink
+# (verification 0.5 VS1)
+tune2fs -O ^has_journal "$p2" >/dev/null
+fs_up "$img" $((start * 512)) "$M"
 
 # zeros in the free space (compresses better), unmount, shrink the file system and the partition, trim the image
-sudo dd if=/dev/zero of="$M/cero" bs=4M status=none 2>/dev/null || true; sudo rm -f "$M/cero"; sync
-for m in "$M/boot/firmware" "$M"; do sudo umount "$m"; done
+sudo dd if=/dev/zero of="$M/cero" bs=4M status=none 2>/dev/null || true; sudo rm -f "$M/cero"
+fs_down "$M"
 fsck
 # not to the minimum: the first run loads the images again and starts the services; although Raspberry Pi OS grows the partition,
 # 2 GiB free in case it does not do it first (as zeros, they weigh almost nothing compressed)
-bsize=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Block size: *//p')
-minimum=$(sudo resize2fs -P "${loop}p2" 2>/dev/null | awk -F': *' '/minimum size/ { print $2 }')
+bsize=$(tune2fs -l "$p2" 2>/dev/null | sed -n 's/^Block size: *//p')
+minimum=$(resize2fs -P "$p2" 2>/dev/null | awk -F': *' '/minimum size/ { print $2 }')
 [ -n "$bsize" ] && [ -n "$minimum" ] || { echo "could not read the file system's size" >&2; exit 1; }
 blocks=$(( minimum + 2 * 1024 * 1024 * 1024 / bsize ))
-current=$(sudo dumpe2fs -h "${loop}p2" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
+current=$(tune2fs -l "$p2" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
 [ "$blocks" -lt "$current" ] || blocks=$current
-sudo resize2fs "${loop}p2" "$blocks" >/dev/null
-sudo tune2fs -O has_journal "${loop}p2" >/dev/null
-# ext4 keeps where it was last mounted: here, under this laptop's home (audit 0.5 S1). / is what a running Pi records anyway
-sudo tune2fs -M / "${loop}p2" >/dev/null
-sudo losetup -d "$loop"; loop=
-# the partition is adjusted in the image file, with no loop any more (so the kernel need not be told)
-start=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *\([0-9]*\).*|\1|p')
+resize2fs "$p2" "$blocks" >/dev/null
+tune2fs -O has_journal "$p2" >/dev/null
+# ext4 keeps where it was last mounted (audit 0.5 S1). / is what a running Pi records anyway
+tune2fs -M / "$p2" >/dev/null
+# the partition is adjusted in the image file
 sectors=$(( (blocks * bsize + 16 * 1024 * 1024) / 512 ))   # the file system plus 16 MiB of slack
-now=$(sfdisk -d "$img" | sed -n 's|^.*2 : start= *[0-9]*, size= *\([0-9]*\).*|\1|p')
-[ -n "$start" ] && [ -n "$now" ] && [ -n "$sectors" ] || { echo "sfdisk did not say where partition 2 is: not trimming" >&2; exit 1; }
-[ "$sectors" -lt "$now" ] || sectors=$now   # with nothing to shrink, it stays as it is
+[ "$sectors" -lt "$size" ] || sectors=$size   # with nothing to shrink, it stays as it is
 echo "$start,$sectors" | sfdisk -q -N 2 "$img" >/dev/null
 truncate -s $(( (start + sectors + 2048) * 512 )) "$img"
 

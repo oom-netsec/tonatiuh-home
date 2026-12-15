@@ -113,5 +113,20 @@ grep -q -- '-rtc base=' "$R/release/sd-image/offline-test.sh" && grep -q 'fake-h
   ok "the offline cell runs the Pi 30 days behind and checks the edge's certificate against its root with the host's time (audit 0.5 S7)" || fail "offline-test.sh does not check the certificate with a clock behind"
 grep -q 'restrict=on' "$R/release/sd-image/offline-test.sh" && grep -q 'unshare -rn' "$R/release/sd-image/offline-test.sh" && ! grep -q 'guestfwd' "$R/release/sd-image/offline-test.sh" &&
   ok "and boots with no way out: with a router, in an empty network namespace; without, restrict=on; never a proxy" || fail "offline-test.sh gives the VM a way out"
+# verification 0.5b S6: the cell's assertions (offline-checks.sh) driven with a fake ssh: the clock behind, a first run that finished the
+# first time, nothing downloaded; a failed ssh or an answer that is not a number is a failure, never 0
+d30=$(date -d '30 days ago' +%s); d10=$(date -d '10 days ago' +%s)
+( . "$R/release/sd-image/offline-checks.sh"
+  vm() { [ -z "${VM_FAILS:-}" ] || return 255; printf '%s\n' "$VM_SAYS"; }; S=(vm)
+  t() { if VM_SAYS=$2 VM_FAILS=$3 "$1"; then echo "$1 «$2»${3:+ (ssh fails)}: true"; else echo "$1 «$2»${3:+ (ssh fails)}: false"; fi; }
+  t clock_behind "$d30" ''; t clock_behind "$d10" ''; t clock_behind '' 1; t clock_behind x ''
+  t first_run_once 0 ''; t first_run_once 2 ''; t first_run_once '' 1; t first_run_once '' ''
+  t downloaded_nothing 0 ''; t downloaded_nothing 3 ''; t downloaded_nothing '' 1; t downloaded_nothing '' '' ) >"$tmp/o6" 2>&1
+[ "$(grep ': true$' "$tmp/o6" | tr '\n' '|')" = "clock_behind «$d30»: true|first_run_once «0»: true|downloaded_nothing «0»: true|" ] &&
+  ok "the offline cell's checks: 30 days behind, no restarts and no downloads are true; 10 days, restarts, downloads, a failed ssh or no number are false (S6)" ||
+  fail "the offline cell's checks: $(grep -v ': false$' "$tmp/o6" | tr '\n' ' ')"
+grep -q '^\. "$here/offline-checks.sh"$' "$R/release/sd-image/offline-test.sh" && grep -q '^lag=unknown; clock_behind || fail' "$R/release/sd-image/offline-test.sh" &&
+  grep -q '^first_run_once || fail' "$R/release/sd-image/offline-test.sh" && grep -q '^downloaded_nothing || fail' "$R/release/sd-image/offline-test.sh" &&
+  ok "offline-test.sh uses those checks" || fail "offline-test.sh does not use offline-checks.sh's checks"
 
 echo; [ "$failures" = 0 ] && echo "build: all green" || echo "build: $failures failed"; exit "$failures"

@@ -34,6 +34,10 @@ update04:fedora45-amd64
 # audit 0.5 T1/T5: the same 0.4.0 with data, updated through get.sh with a PATH that has no tonatiuh on it
 getupdate04:debian13-amd64
 getupdate04:fedora45-amd64
+# verification 0.5b XT1: a root begun at 0.2.0 (TONATIUH_FROM_02: built from v0.2.0 at 2e97b0f with its own construir.sh, a test fixture
+# never published; from-0.2.0.sha256 pins that build), through 0.3.1 and 0.4.0 as a user did, then updated through get.sh (from-02.sh)
+getupdate02:debian13-amd64
+getupdate02:fedora45-amd64
 camera:debian13-amd64
 camera:fedora45-amd64
 # 0.5 (design §2): every install cell again, installing with get.sh from a fake Release on the simulated LAN

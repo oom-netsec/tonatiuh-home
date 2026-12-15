@@ -9,17 +9,25 @@ here=$(cd "$(dirname "$0")" && pwd)
 name=${1:?usage: cell.sh <cell> <package.tar.gz>}; package=$(readlink -f "${2:?usage: cell.sh <cell> <package.tar.gz>}")
 # the seal's own cells (audit 0.4, R9): «update:<cell>» updates from 0.3.1 and «update04:<cell>» from 0.4.0 (FROM, below), «camera:<cell>»
 # proves video end to end
-mode=; cell=$name; case $name in update:* | update04:* | getupdate04:* | camera:* | get:*) mode=${name%%:*} cell=${name#*:} ;; esac
+mode=; cell=$name; case $name in update:* | update04:* | getupdate04:* | getupdate02:* | camera:* | get:*) mode=${name%%:*} cell=${name#*:} ;; esac
 # FROM=<older package> (the update cell of a plain cell only, design §A.4): that version is installed first, with data and an agent v1, and updated to this one
 from=${FROM:-}
 # the seal's update cells update from the pinned package only: FROM would skip the pin check (audit 0.5 T12)
-case $mode in update | update04 | getupdate04) [ -z "$from" ] || { echo "$mode cell: FROM is not taken here: its package is the pinned one (TONATIUH_FROM / TONATIUH_FROM_04, checked against from-0.3.1.sha256 / from-0.4.0.sha256)" >&2; exit 2; } ;; esac
-if [ "$mode" = update ] && [ -z "$from" ]; then   # the sealed 0.3.1 package, kept by the maintainer outside the repo, checked against its pin
+case $mode in update | update04 | getupdate04 | getupdate02) [ -z "$from" ] || { echo "$mode cell: FROM is not taken here: its package is the pinned one (TONATIUH_FROM / TONATIUH_FROM_04 / TONATIUH_FROM_02, checked against from-0.3.1.sha256 / from-0.4.0.sha256 / from-0.2.0.sha256)" >&2; exit 2; } ;; esac
+# verification 0.5b XT1: «getupdate02:<cell>» installs 0.2.0 (built from v0.2.0 at 2e97b0f, a fixture never published), goes through the
+# pinned 0.3.1 and 0.4.0 as a user did, then updates through get.sh: all three packages checked against their pins before any VM
+if [ "$mode" = getupdate02 ]; then
+  from02=${TONATIUH_FROM_02:-$here/../output/publish-0.2.0/tonatiuh-0.2.0.tar.gz}
+  [ -r "$from02" ] && [ "$(sha256sum "$from02" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.2.0.sha256")" ] ||
+    { echo "$mode cell: $from02 is missing or does not match the pinned sum in from-0.2.0.sha256 (set TONATIUH_FROM_02)" >&2; exit 2; }
+fi
+if { [ "$mode" = update ] || [ "$mode" = getupdate02 ]; } && [ -z "$from" ]; then   # the sealed 0.3.1 package, kept by the maintainer outside the repo, checked against its pin
   from=${TONATIUH_FROM:-$here/../output/publicar-0.3.1/tonatiuh-0.3.1.tar.gz}
   [ -r "$from" ] && [ "$(sha256sum "$from" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$here/from-0.3.1.sha256")" ] ||
     { echo "update cell: $from is missing or does not match the pinned sum in from-0.3.1.sha256 (set TONATIUH_FROM)" >&2; exit 2; }
 fi
-if { [ "$mode" = update04 ] || [ "$mode" = getupdate04 ]; } && [ -z "$from" ]; then   # the published 0.4.0 package (design 0.5 §4), the same way
+[ "$mode" != getupdate02 ] || { from03=$(readlink -f "$from") from02=$(readlink -f "$from02") from=; }
+if { [ "$mode" = update04 ] || [ "$mode" = getupdate04 ] || [ "$mode" = getupdate02 ]; } && [ -z "$from" ]; then   # the published 0.4.0 package (design 0.5 §4), the same way
   tv=$(tar -xzOf "$package" --wildcards '*/version.txt' 2>/dev/null | sed -n 's/^version=//p')   # audit 0.5 G3: an update to itself proves nothing
   [[ $tv =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ -z "$tv" ] ||   # verification 0.5 VG4: only x.y.z is rehearsed (release.sh, assemble.sh)
     { echo "$mode cell: the package under test ($package) is $tv: pre-releases are not sealed, only x.y.z versions" >&2; exit 2; }
@@ -134,7 +142,10 @@ fake_release() {
   tar -C "$T" -cf - release get.sh | "${S[@]}" 'tar -C /opt/simulados -xf - && mv /opt/simulados/get.sh /root/get.sh && sh /usr/local/sbin/simulated-lan.sh' ||
     fail "could not put the fake Release on the simulated LAN"
 }
-if [ "$mode" = update04 ] || [ "$mode" = getupdate04 ]; then
+if [ "$mode" = getupdate02 ]; then
+# shellcheck source=from-02.sh
+source "$here/from-02.sh"
+elif [ "$mode" = update04 ] || [ "$mode" = getupdate04 ]; then
 # shellcheck source=from-04.sh
 source "$here/from-04.sh"
 elif [ -n "$from" ]; then

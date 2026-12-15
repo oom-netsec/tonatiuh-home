@@ -61,12 +61,33 @@ grep -q 'env -i PATH=/usr/bin:/bin' "$here/from-04.sh" && grep -q 'fake_release'
   echo "  ✓ from-04.sh updates through get.sh from the fake Release with a reduced PATH for getupdate04" || { echo "  ✗ from-04.sh has no get.sh update with a reduced PATH"; failures=1; }
 # audit 0.5 T12: FROM never stands in for the pinned package of the seal's update cells (a cell that does not exist: a regression
 # stops at «unknown cell», never at a download); and from-04.sh checks a metric's history and a settings value across the update
-for c in update update04 getupdate04; do
+for c in update update04 getupdate04 getupdate02; do
   out=$(FROM=$tmp/p.tar.gz HOME=$tmp "$here/cell.sh" "$c:nowhere-amd64" "$tmp/p.tar.gz" 2>&1); e=$?
   [ $e = 2 ] && grep -q "FROM is not taken" <<<"$out" || { echo "  ✗ FROM with $c:<cell>: exit $e: $out"; failures=1; }
 done
-[ "$failures" = 0 ] && echo "  ✓ FROM with an update:, update04: or getupdate04: cell: refused before any VM (their package is the pinned one)"
+[ "$failures" = 0 ] && echo "  ✓ FROM with an update:, update04:, getupdate04: or getupdate02: cell: refused before any VM (their package is the pinned one)"
 grep -q 'metric=pc.$device.cpu' "$here/from-04.sh" && grep -q 'points 24 "$t_update" ||' "$here/from-04.sh" &&
   grep -q 'api /session/preferences -X PUT' "$here/from-04.sh" && grep -q "api /session | jq '.preferences' | mine" "$here/from-04.sh" &&
   echo "  ✓ from-04.sh records a metric and a settings value before the update and reads both back after" || { echo "  ✗ from-04.sh does not read back a metric and a setting"; failures=1; }
+# verification 0.5b XT1: «getupdate02:<cell>» begins at 0.2.0 (built from v0.2.0, a fixture never published), pinned in from-0.2.0.sha256
+# and given by TONATIUH_FROM_02; then the pinned 0.3.1 and 0.4.0, as a user did; then get.sh. Every package checked before any VM
+grep -qx 'getupdate02:debian13-amd64' "$here/cells.txt" && grep -qx 'getupdate02:fedora45-amd64' "$here/cells.txt" &&
+  echo "  ✓ cells.txt has the root-begun-at-0.2.0 cells on debian13 and fedora45" || { echo "  ✗ cells.txt lacks getupdate02: cells"; failures=1; }
+p02=$(cut -d' ' -f1 "$here/from-0.2.0.sha256" 2>/dev/null)
+[ "$(wc -l <"$here/from-0.2.0.sha256" 2>/dev/null)" = 1 ] && grep -qx '[0-9a-f]\{64\}  tonatiuh-0\.2\.0\.tar\.gz' "$here/from-0.2.0.sha256" && [ "$p02" != "$(printf '%064d' 0)" ] &&
+  echo "  ✓ from-0.2.0.sha256 pins the 0.2.0 build" || { echo "  ✗ from-0.2.0.sha256 is not a pin of the 0.2.0 build (still the placeholder?)"; failures=1; }
+printf 'not the package\n' >"$tmp/fake-0.2.0.tar.gz"
+out=$(TONATIUH_FROM_02=$tmp/fake-0.2.0.tar.gz TONATIUH_FROM=$tmp/fake-0.3.1.tar.gz TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$here/cell.sh" getupdate02:debian13-amd64 "$tmp/p.tar.gz" 2>&1); e=$?
+[ $e = 2 ] && grep -q 'from-0.2.0.sha256' <<<"$out" && echo "  ✓ a getupdate02 cell with a 0.2.0 package that does not match its pin stops before the VM" || { echo "  ✗ wrong 0.2.0 package: exit $e: $out"; failures=1; }
+# with a 0.2.0 that matches (a copy of the matrix with a test-only pin), the 0.3.1 and 0.4.0 pins are still checked, in that order
+mkdir -p "$tmp/m"; cp -r "$here" "$tmp/m/matrix"; sha256sum "$tmp/fake-0.2.0.tar.gz" | sed 's|  .*|  tonatiuh-0.2.0.tar.gz|' >"$tmp/m/matrix/from-0.2.0.sha256"
+out=$(TONATIUH_FROM_02=$tmp/fake-0.2.0.tar.gz TONATIUH_FROM=$tmp/fake-0.3.1.tar.gz TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$tmp/m/matrix/cell.sh" getupdate02:debian13-amd64 "$tmp/p.tar.gz" 2>&1); e=$?
+[ $e = 2 ] && grep -q 'from-0.3.1.sha256' <<<"$out" && echo "  ✓ then its 0.3.1 package is checked against its pin" || { echo "  ✗ getupdate02 without the 0.3.1 pin check: exit $e: $out"; failures=1; }
+out=$(TONATIUH_FROM_02=$tmp/fake-0.2.0.tar.gz TONATIUH_FROM_04=$tmp/fake-0.4.0.tar.gz HOME=$tmp "$tmp/m/matrix/cell.sh" getupdate02:debian13-amd64 "$tmp/same.tar.gz" 2>&1); e=$?
+[ $e = 2 ] && grep -qE 'from-0.3.1.sha256|not newer than 0.4' <<<"$out" && echo "  ✓ and it never runs without them" || { echo "  ✗ getupdate02: exit $e: $out"; failures=1; }
+[ -f "$here/from-02.sh" ] && bash -n "$here/from-02.sh" && grep -q 'source "$here/from-02.sh"' "$here/cell.sh" &&
+  echo "  ✓ cell.sh runs from-02.sh for getupdate02" || { echo "  ✗ from-02.sh missing, does not parse or is not sourced"; failures=1; }
+grep -q 'env -i PATH=/usr/bin:/bin' "$here/from-02.sh" && grep -q 'fake_release' "$here/from-02.sh" && grep -qF '\"type\": \"done\", \"value\": \"complete\"' "$here/from-02.sh" &&
+  grep -q "grep -q 'up to date'" "$here/from-02.sh" && grep -q 'fresh install over the root begun at 0.2.0' "$here/from-02.sh" &&
+  echo "  ✓ from-02.sh: get.sh with a reduced PATH, never «Ready», the «done» record after, a second get.sh up to date" || { echo "  ✗ from-02.sh does not check update-not-install, «done» and up to date"; failures=1; }
 exit "$failures"

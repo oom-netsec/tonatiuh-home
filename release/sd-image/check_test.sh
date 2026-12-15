@@ -39,6 +39,14 @@ tree() { # $1: if «other», the image's package is not the sealed one; «layer�
   [ "${1:-}" = gz ] && printf '\037\213\010\000broken' >"$r/opt/tonatiuh-package/9.9.9/broken.gz"
   # its one layer, unpacked (overlay2/<cache id>/diff), as it is in the package's images (verification 0.5 S8: the same files)
   e=$r/var/lib/docker/overlay2/c0ffee000000/diff; mkdir -p "$e/etc"; echo ID=x >"$e/etc/os-release"
+  # zone-catalog links the build added, a city as the target (0.5b, the real image): inside a catalog to inside it (a layer's, the
+  # root's) is the world's; a target out of the catalog, or a name out of it, is not
+  case ${1:-} in
+    zone-link) mkdir -p "$e/usr/share/zoneinfo/Mexico"; ln -s ../America/Ciudad_Falsa "$e/usr/share/zoneinfo/Mexico/General"
+      mkdir -p "$r/usr/share/zoneinfo/Mexico"; ln -s ../America/Ciudad_Falsa "$r/usr/share/zoneinfo/Mexico/General" ;;
+    zone-out) mkdir -p "$e/usr/share/zoneinfo"; ln -s ../../../etc/Ciudad_Falsa "$e/usr/share/zoneinfo/x" ;;
+    zone-name) mkdir -p "$r/etc"; ln -s ../usr/share/zoneinfo/America/Ciudad_Falsa "$r/etc/localtime" ;;
+  esac
   # «engine-ca»: the CA bundle in an engine layer with an encoded form of the blocklist by chance (the world's); «engine-ca-other»: the same elsewhere
   # «repo-url»: the engine's binary carries the repository URL build.sh links in (its owner on the blocklist); «repo-handle»: and the handle alone
   case ${1:-} in repo-*) printf '\177ELF\0\0https://example.com/Ciudad_Falsa/tonatiuh/\0\0' >"$e/servicio"
@@ -158,8 +166,10 @@ tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d a
   { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread; a plain file's .d (etc/profile.d) is not" || fail "predot: $(grep ✗ "$tmp/out")"; }
 tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
   { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
+tree zone-link; seal; run "$tmp/blocklist" && ok "zone-catalog links the build added, a city as the target, in a layer's catalog and the root's: green" || fail "zone links: $(grep ✗ "$tmp/out" | head -2)"
 # verification 0.5 VS3, S2: what the build left under run/ or dev/, or only as a name, and what the VM left, is red
-for c in "run-term|the guardian found: .*run/x/y:1:blocklist" "dir-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" "fifo-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
+for c in "zone-out|the guardian found: .*added-names.txt:[0-9]*:blocklist" "zone-name|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
+         "run-term|the guardian found: .*run/x/y:1:blocklist" "dir-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" "fifo-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
          "policy-rc|left by the VM that put the engine in: /usr/sbin/policy-rc.d" "resolv-saved|left by the VM that put the engine in: /etc/.resolv.conf.tonatiuh" \
          "resolv-vm|left by the VM that put the engine in: /etc/resolv.conf" "apt-lists|left by the VM that put the engine in: /var/lib/apt/lists/" \
          "decoy-engine-ca|the guardian found: .*etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded"; do

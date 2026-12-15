@@ -113,6 +113,11 @@ grep -q -- '-rtc base=' "$R/release/sd-image/offline-test.sh" && grep -q 'fake-h
   ok "the offline cell runs the Pi 30 days behind and checks the edge's certificate against its root with the host's time (audit 0.5 S7)" || fail "offline-test.sh does not check the certificate with a clock behind"
 grep -q 'restrict=on' "$R/release/sd-image/offline-test.sh" && grep -q 'unshare -rn' "$R/release/sd-image/offline-test.sh" && ! grep -q 'guestfwd' "$R/release/sd-image/offline-test.sh" &&
   ok "and boots with no way out: with a router, in an empty network namespace; without, restrict=on; never a proxy" || fail "offline-test.sh gives the VM a way out"
+# 0.5b ruling: the engine's packages install with docs and man pages excluded (only copyright files), and the exclusion is gone after
+awk '/path-exclude=\/usr\/share\/doc\/\*.*path-include=\/usr\/share\/doc\/\*\/copyright.*path-exclude=\/usr\/share\/man\/\*/ && /"\$nd"$/ && !x { x = NR }
+  /apt-get install/ && !i { i = NR } /^rm -f "\$nd"$/ && !r { r = NR } END { exit !(x && i > x && r > i) }' "$R/release/sd-image/engine-in-image.sh" &&
+  ok "engine-in-image.sh excludes docs and man pages (copyright kept) before the engine's install, and removes the exclusion after" ||
+  fail "engine-in-image.sh: no doc exclusion before the install, or it stays"
 # verification 0.5b S6: the cell's assertions (offline-checks.sh) driven with a fake ssh: the clock behind, a first run that finished the
 # first time, nothing downloaded; a failed ssh or an answer that is not a number is a failure, never 0
 d30=$(date -d '30 days ago' +%s); d10=$(date -d '10 days ago' +%s)

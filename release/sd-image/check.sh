@@ -100,10 +100,14 @@ else
     # the VM's in its place, apt lists; each as the base image has it, or absent as in the base
     same() { if [ -L "$M/$1" ] || [ -L "$T/base/$1" ]; then [ "$(readlink "$M/$1")" = "$(readlink "$T/base/$1")" ]
       elif [ -e "$M/$1" ] || [ -e "$T/base/$1" ]; then sudo cmp -s "$M/$1" "$T/base/$1"; fi; }
-    vm=; while IFS= read -r f; do same "$f" || vm="$vm /$f"; done < <(printf '%s\n' usr/sbin/policy-rc.d etc/.resolv.conf.tonatiuh etc/resolv.conf
+    vm=; while IFS= read -r f; do same "$f" || vm="$vm /$f"; done < <(printf '%s\n' usr/sbin/policy-rc.d etc/.resolv.conf.tonatiuh etc/resolv.conf etc/dpkg/dpkg.cfg.d/tonatiuh-no-docs
       cd "$M" && sudo find var/lib/apt/lists -type f 2>/dev/null)
     [ -z "$vm" ] && ok "nothing left of the VM that put the engine in (policy-rc.d, resolver, apt lists as the base has them)" ||
       fail "left by the VM that put the engine in:$(cut -d' ' -f1-6 <<<"$vm")"
+    # the engine's packages: no docs or man pages, only copyright files (engine-in-image.sh's dpkg exclusion; 0.5b ruling)
+    docs=$(cd "$a" && find usr/share/doc usr/share/man \( -type f -o -type l \) ! -path 'usr/share/doc/*/copyright' 2>/dev/null | sort)
+    [ -z "$docs" ] && ok "the build added no docs or man pages (only copyright files)" ||
+      fail "the build added $(wc -l <<<"$docs") docs or man pages (no dpkg exclusion?), e.g. $(head -2 <<<"$docs" | tr '\n' ' ')"
   else fail "could not mount the base image"; fi
 fi
 sudo chown -R "$(id -u):$(id -g)" "$a"; chmod -R u+rwX "$a"

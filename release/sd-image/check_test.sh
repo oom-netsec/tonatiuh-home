@@ -112,6 +112,11 @@ PY2
     policy-rc) mkdir -p "$r/usr/sbin"; printf '#!/bin/sh\nexit 101\n' >"$r/usr/sbin/policy-rc.d" ;;
     resolv-saved) echo "nameserver 192.0.2.53" >"$r/etc/.resolv.conf.tonatiuh" ;;
     resolv-vm) echo "nameserver 192.0.2.53" >"$r/etc/resolv.conf" ;;
+    # 0.5b ruling: the engine's packages bring only copyright files under usr/share/doc, nothing under usr/share/man
+    doc-added) mkdir -p "$r/usr/share/doc/docker.io"; echo "see the guide" >"$r/usr/share/doc/docker.io/README.md" ;;
+    man-added) mkdir -p "$r/usr/share/man/man1"; echo ".TH DOCKER 1" >"$r/usr/share/man/man1/docker.1" ;;
+    doc-copyright) mkdir -p "$r/usr/share/doc/docker.io"; echo "Copyright: someone" >"$r/usr/share/doc/docker.io/copyright" ;;
+    nodocs-left) mkdir -p "$r/etc/dpkg/dpkg.cfg.d"; echo "path-exclude=/usr/share/doc/*" >"$r/etc/dpkg/dpkg.cfg.d/tonatiuh-no-docs" ;;
     apt-lists) mkdir -p "$r/var/lib/apt/lists"; echo "Package: docker.io" >"$r/var/lib/apt/lists/archive.example_debian_dists_trixie_main_binary-arm64_Packages" ;;
     # S11: a decoy path that only ends like an engine layer, deeper in the tree, gets no CA exemption
     decoy-engine-ca) mkdir -p "$r/etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs"
@@ -166,11 +171,13 @@ tree predot; seal; run "$tmp/blocklist" && fail "an archive with a <archive>.d a
   { [ "$(grep -c 'is already next to' "$tmp/out")" = 1 ] && ok "an archive with a folder <archive>.d already next to it: red, never deleted unread; a plain file's .d (etc/profile.d) is not" || fail "predot: $(grep ✗ "$tmp/out")"; }
 tree decoy-ca; seal; run "$tmp/blocklist" && fail "a CA bundle in a plain *.tar.d folder got the layer's exemption" ||
   { grep -q 'the guardian found: .*decoy.tar.d/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded' "$tmp/out" && ok "a plain folder named *.tar.d is not a layer: its CA bundle gets no exemption" || fail "decoy CA: $(grep ✗ "$tmp/out")"; }
+tree doc-copyright; seal; run "$tmp/blocklist" && grep -q 'added no docs or man pages' "$tmp/out" && ok "a copyright file the engine's packages brought: green" || fail "doc-copyright: $(grep ✗ "$tmp/out" | head -2)"
 tree zone-link; seal; run "$tmp/blocklist" && ok "zone-catalog links the build added, a city as the target, in a layer's catalog and the root's: green" || fail "zone links: $(grep ✗ "$tmp/out" | head -2)"
 # verification 0.5 VS3, S2: what the build left under run/ or dev/, or only as a name, and what the VM left, is red
 for c in "zone-out|the guardian found: .*added-names.txt:[0-9]*:blocklist" "zone-name|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
          "run-term|the guardian found: .*run/x/y:1:blocklist" "dir-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" "fifo-term|the guardian found: .*added-names.txt:[0-9]*:blocklist" \
          "policy-rc|left by the VM that put the engine in: /usr/sbin/policy-rc.d" "resolv-saved|left by the VM that put the engine in: /etc/.resolv.conf.tonatiuh" \
+         "doc-added|added 1 docs or man pages" "man-added|added 1 docs or man pages" "nodocs-left|left by the VM that put the engine in: /etc/dpkg/dpkg.cfg.d/tonatiuh-no-docs" \
          "resolv-vm|left by the VM that put the engine in: /etc/resolv.conf" "apt-lists|left by the VM that put the engine in: /var/lib/apt/lists/" \
          "decoy-engine-ca|the guardian found: .*etc/x/var/lib/docker/overlay2/abc123/diff/etc/ssl/certs/ca-certificates.crt:1:blocklist-encoded"; do
   tree "${c%%|*}"; seal; run "$tmp/blocklist" && fail "${c%%|*}: it passed" ||

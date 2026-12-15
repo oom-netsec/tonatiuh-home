@@ -69,7 +69,7 @@ sed -n 's/^engine: //p' "$T/in-vm.log" >"$T/engine.txt"; [ -s "$T/engine.txt" ] 
 attach; fsck
 # ext4 writes the last-mounted field through its journal, so the journal keeps copies of the superblock with every mount point so
 # far (this laptop's, under its home; the VM's). Dropped now, its blocks are free and the zeros below overwrite them; the last mount
-# runs with no journal, and a new one (made from zeroed blocks: tune2fs does not zero it itself) comes after the shrink (verification 0.5 VS1)
+# runs with no journal, and a new one (tune2fs zeroes its blocks: measured with e2fsprogs 1.47.4) comes after the shrink (verification 0.5 VS1)
 sudo tune2fs -O ^has_journal "${loop}p2" >/dev/null
 sudo mount "${loop}p2" "$M"; sudo mount "${loop}p1" "$M/boot/firmware"
 

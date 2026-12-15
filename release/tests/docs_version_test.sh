@@ -30,4 +30,13 @@ for f in CONTRIBUTING.md CONTRIBUTING.es.md; do
   [ -n "$site" ] && [ -n "$up" ] && [ "$site" -lt "$up" ] && grep -q '^[0-9]\. .*v<[a-zó]*>/index\.html' "$R/$f" &&
     ok "$f: the docs site is published and fetched before the Release goes up" || fail "$f: the docs site step (line ${site:-none}) is not before the Release (line ${up:-none}), or it fetches no v<version>/index.html"
 done
+# 0.5: the Pi image ships in beta (no real-card run): the README, both guides and the notes say so, and that the boot chain was not tested on a card
+for f in README.md README.es.md docs/installation.md docs/es/instalacion.md; do
+  grep -q '\*\*Beta:\*\*.*\(card\|tarjeta\)' "$R/$f" && ok "$f: the Pi image is Beta, its boot chain not tested on a card" || fail "$f: no «Beta» with the untested boot chain"
+done
+python3 -I - "$R/release/release-notes.json" "$(cat "$R/release/version")" <<'PY' && ok "the release notes: the Pi image in beta, the boot chain not tested on a card (en and es)" || fail "the release notes do not say the Pi image is beta and untested on a card"
+import json, sys
+e = [x for x in json.load(open(sys.argv[1]))["versions"] if x["version"] == sys.argv[2]][0]
+sys.exit(not (any("beta" in x and "not tested on a card" in x for x in e["en"]) and any("beta" in x and "no se probó en una tarjeta" in x for x in e["es"])))
+PY
 echo; [ "$failures" = 0 ] && echo "docs version: all green" || echo "docs version: $failures failed"; exit "$failures"

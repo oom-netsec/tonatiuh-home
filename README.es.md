@@ -123,7 +123,7 @@ Todo lo suyo vive en `/opt/tonatiuh`, y anota cada cosa que pone para poder quit
 
 ### Raspberry Pi: la imagen lista
 
-¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi si la Pi no va por cable y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal y **sin internet**: la imagen trae el motor de contenedores con las imágenes de Tonatiuh ya cargadas. La Pi solo necesita una dirección en tu red, de tu router (o, sin router, de cualquier servidor DHCP). **Probada:** la imagen de cada versión arranca en una VM arm64 sin salida a internet, en una red con router y en una sin router, y termina su primer arranque; la cadena de arranque propia de la Pi (su firmware, su kernel, el crecer la tarjeta) queda fuera de esa prueba. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-first-run.txt` (o, por SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Paso por paso: [grabar la imagen](docs/es/instalacion.md#raspberry-pi-grabar-la-imagen).
+¿Tienes una Raspberry Pi 4 o 5? Baja `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` de [Releases](../../releases/latest), grábala con **Raspberry Pi Imager** (*Usar personalizada*; pon ahí tu usuario, tu Wi-Fi si la Pi no va por cable y, si quieres, SSH) y prende la Pi. Se instala sola, sin terminal y **sin internet**: la imagen trae el motor de contenedores con las imágenes de Tonatiuh ya cargadas. La Pi solo necesita una dirección en tu red, de tu router (o, sin router, de cualquier servidor DHCP). **Beta:** se prueban el motor y las imágenes de Tonatiuh dentro de la imagen, su primer arranque sin internet en una VM arm64 (con router y sin router) y su comprobación (`check.sh`) sobre la imagen real; la cadena de arranque propia de la Pi (su firmware, su kernel, el crecer la tarjeta) no se ha probado en una tarjeta para la 0.5. En unos minutos abres `https://tonatiuh.local`; el código de un uso queda en la tarjeta, en `tonatiuh-first-run.txt` (o, por SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Paso por paso: [grabar la imagen](docs/es/instalacion.md#raspberry-pi-grabar-la-imagen).
 
 ### El primer arranque
 
@@ -176,7 +176,7 @@ sudo tonatiuh uninstall --delete-data
 
 - **0.3:** imagen de SD para Raspberry Pi, en beta: la grabas, la conectas y listo.
 - **0.4:** todo en inglés (el código, la API, el contrato, la orden `tonatiuh` y estos manuales), con la traducción al español; un catálogo de aparatos detrás de «Agregar aparato»; conectores de solo lectura para más routers, cortafuegos y controladoras Wi-Fi (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box y otros routers con TR-064, Netgear Nighthawk y Orbi, y switches por SNMP).
-- **0.5 (esta):** instalar con un comando con `get.sh`, que comprueba la firma antes de instalar o actualizar; una imagen para Raspberry Pi que trae el motor de contenedores y arranca sin internet; los manuales como sitio web.
+- **0.5 (esta):** instalar con un comando con `get.sh`, que comprueba la firma antes de instalar o actualizar; una imagen para Raspberry Pi, todavía en beta, que trae el motor de contenedores y arranca sin internet; los manuales como sitio web.
 - **1.0:** la primera versión estable.
 
 ## Seguridad

@@ -122,7 +122,7 @@ Everything it installs lives in `/opt/tonatiuh`, and it records each thing it ad
 
 ### Raspberry Pi: the ready-made image
 
-Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi if the Pi is not on a cable and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal and **no internet**: the image carries the container engine with Tonatiuh's images already in it. The Pi only needs an address on your network, from your router (or, with no router, any DHCP server). **Tested:** every release's image boots in an arm64 VM with no way out to the internet, on a LAN with a router and on one with no router, and finishes its first start; the Pi's own boot chain (its firmware, its kernel, the card growing) is outside that test. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
+Got a Raspberry Pi 4 or 5? Download `tonatiuh-0.5.0-raspberrypi-arm64.img.xz` from [Releases](../../releases/latest), write it with **Raspberry Pi Imager** (*Use custom*; set your user, your Wi-Fi if the Pi is not on a cable and, if you want, SSH there) and power the Pi on. It installs itself, with no terminal and **no internet**: the image carries the container engine with Tonatiuh's images already in it. The Pi only needs an address on your network, from your router (or, with no router, any DHCP server). **Beta:** the engine and Tonatiuh's images inside the image, its first start with no internet in an arm64 VM (with a router and with none) and its check (`check.sh`) on the real image are tested; the Pi's own boot chain (its firmware, its kernel, the card growing) has not been tested on a card for 0.5. In a few minutes you open `https://tonatiuh.local`; the one-time code is left on the card, in `tonatiuh-first-run.txt` (or, over SSH, `cat /boot/firmware/tonatiuh-first-run.txt`). Step by step: [writing the image](docs/installation.md#raspberry-pi-writing-the-image).
 
 ### First start
 
@@ -175,7 +175,7 @@ sudo tonatiuh uninstall --delete-data
 
 - **0.3:** an SD card image for Raspberry Pi, in beta: flash it, plug it in, done.
 - **0.4:** everything in English (code, API, contract, the `tonatiuh` command and these docs), with the Spanish translation kept; a catalog of supported devices behind «Add device»; read-only connectors for more routers, firewalls and Wi-Fi controllers (OpenWrt, MikroTik, OPNsense, UniFi, Omada, FRITZ!Box and other TR-064 routers, Netgear Nighthawk and Orbi, and switches over SNMP).
-- **0.5 (this one):** installing in one command with `get.sh`, which checks the signature before installing or updating; a Raspberry Pi image that carries the container engine and starts with no internet; the docs as a website.
+- **0.5 (this one):** installing in one command with `get.sh`, which checks the signature before installing or updating; a Raspberry Pi image, still in beta, that carries the container engine and starts with no internet; the docs as a website.
 - **1.0:** the first stable release.
 
 ## Security

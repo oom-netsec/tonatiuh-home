@@ -42,13 +42,17 @@ test('with the site: the page of the screen, versioned, in the UI language, in a
   // W8: and the same guide in the repository, since a fork may have published no site.
   const none = page.getByRole('region', { name: "My device isn't listed" });
   await expect(none.getByRole('link', { name: /guide in the repository/i })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/other.md#anything-else');
+  // W9: every guide link says it needs internet (an offline Pi cannot open it).
+  for (const name of [/generic guide/i, /guide in the repository/i]) await expect(none.getByRole('link', { name })).toContainText('needs internet');
   await page.getByRole('searchbox', { name: /brand or model/i }).fill('9800');
   await page.getByRole('button', { name: /Cisco · .*9800/ }).click();
   await expect(page.getByRole('link', { name: /Guide: Cisco/ })).toHaveAttribute('href', `${SITE}devices/cisco.html#ewc`);
+  await expect(page.getByRole('link', { name: /Guide: Cisco/ })).toContainText('(EWC) (online, needs internet)');
   const guideRepo = page.getByRole('link', { name: /guide in the repository/i }).last();
   await expect(guideRepo).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/devices/cisco.md#ewc');
   await expect(guideRepo).toHaveAttribute('target', '_blank');
   await expect(guideRepo).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(guideRepo).toContainText('needs internet');
   expect(complaints).toEqual([]);
 });
 
@@ -61,5 +65,6 @@ test('without a site (docsBase only): the doc in the repository', async ({ page,
   await expect(m.getByRole('link', { name: /repositorio/ })).toHaveCount(0); // Help already goes there: no second link
   await go(page, home, '/devices/connectors/add'); // and the guides: only the repository, once
   await expect(page.getByRole('region', { name: 'Mi equipo no está' }).getByRole('link', { name: /Guía general/ })).toHaveAttribute('href', 'https://example.invalid/tonatiuh/blob/v0.0.0/docs/es/devices/other.md#anything-else');
+  await expect(page.getByRole('region', { name: 'Mi equipo no está' }).getByRole('link', { name: /Guía general/ })).toContainText('Guía general (en línea, necesita internet)');
   await expect(page.getByRole('link', { name: /en el repositorio/ })).toHaveCount(0);
 });

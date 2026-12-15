@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import YAML from 'yaml';
 import { GENERIC_GUIDE } from '../../src/lib/devices/catalog';
+import enCommon from '../../src/lib/language/en/common';
+import esCommon from '../../src/lib/language/es/common';
+import enDevices from '../../src/lib/language/en/devices';
+import esDevices from '../../src/lib/language/es/devices';
 import { HELP, guideLink, helpDoc, helpUrl, repoGuideLink, repoHelpUrl, sitePage } from '../../src/lib/help';
 
 /** GitHub's heading ids (the site generator keeps them, so the catalog's anchors still work). */
@@ -69,5 +73,10 @@ describe('help', () => {
         expect(repoGuideLink({ siteBase: site }, g, lang), g).toBeNull();
         expect(guideLink({}, g, lang)).toBeNull();
       }
+  });
+  it('W9: every link to the online docs says it needs internet (an offline Pi opens a page that cannot load), in en and es', () => {
+    for (const [lang, common, devices, words] of [['en', enCommon, enDevices, 'needs internet'], ['es', esCommon, esDevices, 'necesita internet']] as const)
+      for (const [key, text] of [['common.help', common.help], ['common.docsInRepository', common.docsInRepository], ['devices.genericGuide', devices.genericGuide], ['devices.guideInRepository', devices.guideInRepository], ['devices.fullGuide', devices.fullGuide]])
+        expect(text, `${lang} ${key}`).toContain(words);
   });
 });

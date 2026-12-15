@@ -121,9 +121,13 @@ manifest() { # <version> [finished]: an install.json as the CLI writes it
 mkdir -p "$tmp/installed"; manifest 9.9.6 finished >"$tmp/installed/install.json"
 root=$tmp/installed run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update /.*/9\.9\.9 --require-signature --key /[^ ]*/tonatiuh-release.pub --yes root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "with Tonatiuh installed and no «tonatiuh» on the PATH: the package's CLI updates it, checking the signature with get.sh's key (audit 0.5 T4), install.sh never runs" || fail "already installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
-mkdir -p "$tmp/installed03"; echo '[]' >"$tmp/installed03/instalacion.json"
+mkdir -p "$tmp/installed03"; echo '[]' >"$tmp/installed03/instalacion.json"; echo TONATIUH_VERSION=0.3.1 >"$tmp/installed03/tonatiuh.env"
 root=$tmp/installed03 run "$tmp/get.sh" --yes && grep -q "^pkg-tonatiuh update .* root=$tmp/installed03$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "a 0.3 installation (instalacion.json): updated too" || fail "0.3 installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+# what 0.3's uninstall keeps, instalacion.json and no tonatiuh.env, is not an installation: install.sh, whose CLI says what to do (XT2)
+mkdir -p "$tmp/kept03"; echo '[]' >"$tmp/kept03/instalacion.json"
+root=$tmp/kept03 run "$tmp/get.sh" --yes && grep -q '^install\.sh --require-signature' "$tmp/ran" && ! grep -q '^pkg-tonatiuh' "$tmp/ran" &&
+  ok "the data a 0.3 uninstall kept: install.sh, never «update» (it has nothing to update)" || fail "0.3 kept data: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 run "$tmp/get.sh" --yes --root "$tmp/installed" && grep -q "^pkg-tonatiuh update .* root=$tmp/installed$" "$tmp/ran" && ! grep -q install.sh "$tmp/ran" &&
   ok "--root <an installation>: decided on that root, and updated" || fail "--root installed: $(tail -3 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
 # the root of an installation made with another --root, when neither --root nor TONATIUH_ROOT is given again (verification 0.5 VT4):
@@ -158,6 +162,18 @@ root=$tmp/keptnewer run "$tmp/get.sh" --yes; e=$?
 [ $e != 0 ] && nothing && says 'allow-downgrade' && says '10.0.0' && ok "the data of a newer version kept by an uninstall: refused, naming --allow-downgrade (T3)" || fail "kept newer data: exit $e: $(tail -2 "$tmp/out")"
 root=$tmp/keptnewer run "$tmp/get.sh" --yes --allow-downgrade && grep -q '^install\.sh --require-signature .* --allow-downgrade' "$tmp/ran" &&
   ok "with --allow-downgrade: install.sh, told so" || fail "kept newer, --allow-downgrade: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+# verification 0.5b XT6: a manifest only root can read (a root umask of 077): get.sh cannot tell what is here, so it stops and asks
+# for root before downloading the package, instead of calling an installation «not installed»
+if [ "$(/usr/bin/id -u)" != 0 ]; then
+  mkdir -p "$tmp/private"; manifest 9.9.6 finished >"$tmp/private/install.json"; echo TONATIUH_VERSION=9.9.9 >"$tmp/private/tonatiuh.env"; chmod 600 "$tmp/private/install.json"
+  chmod 000 "$tmp/private/install.json"; root=$tmp/private run "$tmp/get.sh" --yes; e=$?; chmod 600 "$tmp/private/install.json"
+  [ $e != 0 ] && nothing && says 'cannot read' && says 'sudo' && ! grep -q 'tonatiuh-9.9.9.tar.gz' "$tmp/curl-args" &&
+    ok "a manifest it cannot read: stops before the package, asking for root" || fail "unreadable manifest: exit $e: $(tail -2 "$tmp/out")"
+else echo "  - running as root: the unreadable manifest case cannot be made"; fi
+# verification 0.5 T3: a get.sh with a Releases URL but no stamped version (only a hand edit makes one) is not a release's either
+sed "s/^OWN_VERSION=.*/OWN_VERSION='@VERSION@'/" "$tmp/get.sh" >"$tmp/get-unstamped.sh"
+run "$tmp/get-unstamped.sh" --yes; e=$?
+[ $e != 0 ] && nothing && [ ! -e "$tmp/curl-args" ] && says 'not built' && ok "a Releases URL without a stamped version: refuses before downloading" || fail "unstamped version: exit $e: $(tail -2 "$tmp/out")"
 # wget: https only, like curl; a wget that cannot (BusyBox) stops and asks for curl
 mkdir -p "$tmp/wbin"; for x in sh sed grep cut tar sha256sum ssh-keygen mktemp rm cat printf id env tr head; do ln -sf "$(command -v "$x")" "$tmp/wbin/$x"; done
 "$variant" "$get" "$tmp/key.pub" "https://127.0.0.1:9/r" >"$tmp/get-https.sh"

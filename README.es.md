@@ -75,7 +75,7 @@ less get.sh
 sh get.sh
 ```
 
-Baja el `SHA256SUMS` de la última versión y comprueba su firma con la llave pública de las versiones que lleva escrita dentro, cuya huella es `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; luego el paquete, su suma y su firma. Se detiene en lo primero que no cuadre. Después corre el instalador o, si Tonatiuh ya está instalado, lo actualiza. Pregunta antes de usar `sudo`, y necesita `curl` (o el `wget` de GNU: el de BusyBox, como en Alpine, no puede quedarse en https, así que ahí instala `curl`), `ssh-keygen`, `sha256sum` y `tar`. `sh get.sh --version 0.5.0` toma esa versión. En una instalación nueva cualquier otra opción pasa al instalador, salvo `--key` y `--require-signature`, que get.sh rechaza: siempre comprueba con su propia llave. De esas opciones una actualización solo toma `--yes` y `--root`, e ignora las demás.
+Baja el `SHA256SUMS` de la última versión y comprueba su firma con la llave pública de las versiones que lleva escrita dentro, cuya huella es `SHA256:xyS8oBFENrHDkzGWyjpt3L92RC4g4GNPjvlriAiT6kw`; luego el paquete, su suma y su firma. Se detiene en lo primero que no cuadre. Después corre el instalador o, si Tonatiuh ya está instalado, lo actualiza. Pregunta antes de usar `sudo`, y necesita `curl` (o el `wget` de GNU: el de BusyBox, como en Alpine, no puede quedarse en https, así que ahí instala `curl`), `ssh-keygen`, `sha256sum` y `tar`. `sh get.sh --version 0.5.0` toma esa versión, pero nunca una anterior a lo que hay aquí: sobre una instalación de ningún modo (`tonatiuh update` solo va hacia adelante); sobre los datos que dejó una desinstalación, o en cualquier máquina por debajo de la versión con la que vino get.sh, solo con `--allow-downgrade`. En una instalación nueva cualquier otra opción pasa al instalador, salvo `--key` y `--require-signature`, que get.sh rechaza: siempre comprueba con su propia llave. De esas opciones una actualización solo toma `--yes` y `--root`, e ignora las demás.
 
 Lo mismo sin leerlo antes, en una línea:
 
@@ -142,7 +142,7 @@ Al terminar, el instalador te da dos cosas: **la dirección** (`https://tonatiuh
 | Ver qué pasó con un servicio | `sudo tonatiuh logs <servicio>` |
 | Levantar todo otra vez | `sudo tonatiuh recover` |
 | Guardar un respaldo completo | `sudo tonatiuh backup` |
-| Actualizar a una versión nueva | `sudo tonatiuh update <carpeta del paquete nuevo>` |
+| Actualizar a una versión nueva | `sudo tonatiuh update <carpeta del paquete nuevo>` (comprueba la firma del paquete; la CLI de la 0.4.0 no: desde la 0.4.0, usa `get.sh`) |
 | Crear otro administrador si perdiste el acceso | `sudo tonatiuh create-admin <usuario>` |
 
 ### Desinstalar

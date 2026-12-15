@@ -642,10 +642,17 @@ cmd_install() {
     esac
     shift
   done
-  # over a finished installation (0.4's manifest with its «done» record, or a 0.3 root) install never runs again: update moves a
-  # version forward with its data (audit 0.5 T1). A cut install has no «done» record and carries on from its manifest
-  if grep -q '"type": "done", "value": "complete"' "$ROOT/install.json" 2>/dev/null || [ -f "$ROOT/instalacion.json" ]; then
-    iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1); iv=${iv:+ ($iv)}
+  # over a finished installation (the manifest's «done» record, or a tonatiuh.env naming another version, 0.3's too: a root begun
+  # at 0.1/0.2 never got that record, verification 0.5b XT1) install never runs again: update moves a version forward with its data
+  # (audit 0.5 T1). A cut install of this version has no «done» record and carries on from its manifest; the same rule as get.sh's
+  iv=$(sed -n 's/^TONATIUH_VERSION=//p' "$ROOT/tonatiuh.env" 2>/dev/null | head -1)
+  # what a 0.3 uninstall kept (instalacion.json, no tonatiuh.env) is not carried on: its manifest and folders are 0.3's, and only
+  # an update from a live 0.3 migrates them (verification 0.5b XT2). 0.3.1 carries on its own kept data
+  [ ! -f "$ROOT/instalacion.json" ] || [ -n "$iv" ] ||
+    die "$(t "$ROOT tiene los datos que dejó una desinstalación de la 0.3 (instalacion.json): esta versión no instala encima. Para conservarlos, instala otra vez la 0.3.1 sobre ellos (el instalar.sh de su paquete, en la Release v0.3.1) y luego actualiza (get.sh, o «tonatiuh update <carpeta del paquete>»). Para empezar sin ellos, mueve antes $ROOT a otro lado." "$ROOT holds the data a 0.3 uninstall kept (instalacion.json): this version does not install over it. To keep that data, install 0.3.1 again over it (the instalar.sh of its package, from the v0.3.1 Release), then update (get.sh, or «tonatiuh update <package folder>»). To start without it, move $ROOT elsewhere first.")"
+  if grep -q '"type": "done", "value": "complete"' "$ROOT/install.json" 2>/dev/null ||
+    { [ -n "$iv" ] && [ "$iv" != "$(sed -n 's/^version=//p' "$HERE/version.txt" 2>/dev/null)" ]; }; then
+    iv=${iv:+ ($iv)}
     die "$(t "Tonatiuh ya está instalado en $ROOT$iv: para pasar a otra versión con sus datos, «tonatiuh update <carpeta del paquete>»; para quitarlo, «tonatiuh uninstall»." "Tonatiuh is already installed in $ROOT$iv: to move to another version with its data, «tonatiuh update <package folder>»; to remove it, «tonatiuh uninstall».")"
   fi
   # the ports: whole numbers between 1 and 65535 and no repeats, before looking at anything
@@ -1270,6 +1277,24 @@ verify_package() {
   fi
 }
 
+# config_and_unit: the configuration from the new package's templates ($p, $new_version), with this machine's values (a file the user
+# edited stays, with the new one next to it), and the new version's unit (or OpenRC service)
+config_and_unit() {
+  IP_LAN=$(env_value IP_LAN) TZ_HOST=$(env_value TZ) LAN_NETWORK=$(env_value LAN_NETWORK) NETWORK_BASE=$(env_value NETWORK_BASE)
+  ANNOUNCE=tonatiuh.local; [ ! -f "$SYS/etc/avahi/services/tonatiuh.service" ] || ANNOUNCE=
+  for s in core collector executor discovery; do
+    f=$ROOT/config/$s.json; bake "$p/config/$s.json" >"$f.plantilla"
+    if same "$f.plantilla" "$f"; then rm -f "$f.plantilla"
+    elif same "$f" "$f.installed"; then
+      make_file "$f" 644 <"$f.plantilla"; make_file "$f.installed" 644 <"$f.plantilla"; rm -f "$f.plantilla"
+    else
+      mv "$f.plantilla" "$f.new"
+      say "$(t "config/$s.json tiene cambios tuyos y se queda; la de $new_version está en config/$s.json.new: pasa lo que te sirva y bórrala." "config/$s.json has your changes and stays; $new_version's is in config/$s.json.new: carry over what you need and delete it.")"
+    fi
+  done
+  setup_startup
+}
+
 cmd_update() {
   p=; YES=0; REQUIRE_SIG=0; UKEY=
   while [ $# -gt 0 ]; do
@@ -1282,8 +1307,9 @@ cmd_update() {
     shift
   done
   [ -r "$p/version.txt" ] || die "$(t "uso: update <carpeta del paquete nuevo> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]" "usage: update <new package folder> [--yes] [--require-signature] [--key <tonatiuh-release.pub>]")"
-  # absolute, as install.sh does: «update .» looks for the signature next to the folder, not inside it (verification 0.5 VT2)
-  p=$(cd "$p" && pwd)
+  # absolute and real, as install.sh does: «update .» looks for the signature next to the folder, not inside it (verification 0.5 VT2),
+  # and a symlink to the folder next to it, not next to the link (0.5b XT3)
+  p=$(cd "$p" && pwd -P)
   # a --key that names no file is a mistake, never a quiet way past the signature (VT8)
   [ -z "$UKEY" ] || [ -f "$UKEY" ] || die "$(t "--key $UKEY no es un archivo: no se actualiza." "--key $UKEY is not a file: not updating.")"
   verify_package "$p"
@@ -1301,7 +1327,8 @@ cmd_update() {
     detect; compose up -d --wait >/dev/null 2>&1 ||
       die "$(t "una actualización desde 0.3 se interrumpió y $VERSION no arranca sano: no se quitó nada de 0.3 (su copia está en $(sed -n 's/^backup=//p' "$ROOT.update-finish")). «tonatiuh logs» dice por qué." "an update from 0.3 was interrupted and $VERSION does not start healthy: nothing of 0.3 was removed (its copy is in $(sed -n 's/^backup=//p' "$ROOT.update-finish")). «tonatiuh logs» says why.")"
     limit_now; finish_03
-    [ "$new_version" != "$VERSION" ] || { say "$(t "Actualizado a $VERSION." "Updated to $VERSION.")"; exit 0; }
+    # the same package: a cut may have come before its configuration and unit (verification 0.5b XT4); doing them again changes nothing
+    [ "$new_version" != "$VERSION" ] || { config_and_unit; record "done" complete; say "$(t "Actualizado a $VERSION." "Updated to $VERSION.")"; exit 0; }
   fi
   # never backwards: the data of a newer version may not be readable by an older one
   [ "$new_version" != "$VERSION" ] && version_at_least "$new_version" "$VERSION" ||
@@ -1351,20 +1378,7 @@ cmd_update() {
   cp "$p/tonatiuh" "$ROOT/tonatiuh.new" && mv "$ROOT/tonatiuh.new" "$ROOT/tonatiuh"
   sed "s/^TONATIUH_VERSION=.*/TONATIUH_VERSION=$new_version/" "$ROOT/tonatiuh.env" >"$ROOT/tonatiuh.env.new" && mv "$ROOT/tonatiuh.env.new" "$ROOT/tonatiuh.env"
   grep -q '^LIMIT=' "$ROOT/tonatiuh.env" || echo LIMIT= >>"$ROOT/tonatiuh.env"
-  # the configuration from the new templates, with this machine's values; a file the user edited stays, with the new one next to it
-  IP_LAN=$(env_value IP_LAN) TZ_HOST=$(env_value TZ) LAN_NETWORK=$(env_value LAN_NETWORK) NETWORK_BASE=$(env_value NETWORK_BASE)
-  ANNOUNCE=tonatiuh.local; [ ! -f "$SYS/etc/avahi/services/tonatiuh.service" ] || ANNOUNCE=
-  for s in core collector executor discovery; do
-    f=$ROOT/config/$s.json; bake "$p/config/$s.json" >"$f.plantilla"
-    if same "$f.plantilla" "$f"; then rm -f "$f.plantilla"
-    elif same "$f" "$f.installed"; then
-      make_file "$f" 644 <"$f.plantilla"; make_file "$f.installed" 644 <"$f.plantilla"; rm -f "$f.plantilla"
-    else
-      mv "$f.plantilla" "$f.new"
-      say "$(t "config/$s.json tiene cambios tuyos y se queda; la de $new_version está en config/$s.json.new: pasa lo que te sirva y bórrala." "config/$s.json has your changes and stays; $new_version's is in config/$s.json.new: carry over what you need and delete it.")"
-    fi
-  done
-  setup_startup   # the unit (or the OpenRC service) of the new version
+  config_and_unit
   # the switch is decided: the root is all 0.4 and so is the unit, so a cut from here on boots 0.4 and must never bring the 0.3
   # copy back (VM1); what is left of 0.3 waits in update-finish until the tail below is done (VM3)
   if [ -n "$FROM_03" ]; then
@@ -1383,6 +1397,7 @@ cmd_update() {
     $ENGINE rmi "$i" >/dev/null 2>&1 || true
     grep -vxF "  {\"type\": \"image\", \"value\": \"$i\"}," "$MANIFEST" >"$MANIFEST.new" && mv "$MANIFEST.new" "$MANIFEST"
   done
+  record "done" complete   # a root begun at 0.1/0.2 never had it (verification 0.5b XT1); recorded once, uninstall does nothing with it
   say "$(t "Actualizado a $new_version." "Updated to $new_version.")"
 }
 

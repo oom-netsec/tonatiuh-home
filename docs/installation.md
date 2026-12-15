@@ -250,6 +250,7 @@ you where), puts the copy back and starts 0.3 again. Your data is never left hal
 
 When it is done it tells you where the copy is. Keep it until the new version has convinced you, then delete it with the command it gives.
 A backup made with `tonatiuh respaldar` on 0.3 is a 0.3 tree: restore it onto 0.3 (below), then update.
+If you uninstalled 0.3 and kept its data, a newer version does not install over that data (the installer stops and says so): install 0.3.1 again over it, with the `instalar.sh` of its own package from the v0.3.1 Release, then update.
 
 ## Restoring a backup
 

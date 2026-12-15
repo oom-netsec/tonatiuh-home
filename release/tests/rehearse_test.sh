@@ -71,6 +71,9 @@ grep -qx "imagen $(cut -d' ' -f1 "$r/release/output/$img.sha256" 2>/dev/null) $i
 grep -qx '| cell1 | abc | verde |' "$r/release/output/result-9.9.md" 2>/dev/null &&
   grep -qx "matriz $(sha256sum <"$r/release/output/result-9.9.md" | cut -d' ' -f1) result-9.9.md" "$r/release/output/rehearsed-$c" &&
   echo "  ✓ the matrix's results are kept next to the seal, which names them by their sum" || { echo "  ✗ the matrix's results: $(ls "$r/release/output"; cat "$r/release/output/rehearsed-$c")"; failed=1; }
+# verification 0.5b: the seal holds those lines and no other (a second «matriz» or «imagen» line would let another file pass)
+[ "$(cut -d' ' -f1 "$r/release/output/rehearsed-$c" | tr '\n' ' ')" = "CI, paquete imagen offline offline matriz " ] &&
+  echo "  ✓ the seal has exactly its six lines" || { echo "  ✗ the seal's lines: $(cat "$r/release/output/rehearsed-$c")"; failed=1; }
 grep -q 'reproducible: two builds' "$tmp/s" && echo "  ✓ builds twice in two clones and compares" || { echo "  ✗ no second build"; failed=1; }
 # a failing step, a dirty tree or a package that does not match its sum: no seal (audit 0.4, R11)
 no_seal() {  # <case> <flag file in $tmp, or «dirty»> <text expected in the output>

@@ -174,6 +174,45 @@ d=$(tree pngnoend); mkdir -p "$d/brand"; { base64 -d <<<"$png" | head -c -12; pr
 d=$(tree pngiend); mkdir -p "$d/brand"; { base64 -d <<<"$png" | head -c -12; printf '\0\0\0\11IENDat home x\0\0\0\0'; } >"$d/brand/logo.png"; red "an IEND with a payload" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
 d=$(tree pnglong); mkdir -p "$d/brand"; { base64 -d <<<"$png" | head -c -12; printf '\0\0\3\350IDATat home x'; } >"$d/brand/logo.png"; red "a last chunk longer than the file" "brand/logo.png:0:png-trailing" "$g" --tree "$d"
 d=$(tree pngsrgb); mkdir -p "$d/brand"; pngchunk sRGB '|' >"$d/brand/logo.png"; green "a colour chunk (sRGB) in an allowed PNG" "$g" --tree "$d"
+# verification 0.5b, XG1/XG2: a finding names its chunk; the colour chunks keep their fixed sizes and hold numbers, not text; the
+# palette and its alpha no more than 256 entries; pHYs (screenshot tools add it) is allowed at its size; tIME, a date, is not
+for c in prVt iCCP sPLT fdAT tIME gAMA cHRM sRGB pHYs; do d=$(tree "pngn$c"); mkdir -p "$d/brand"; pngchunk "$c" "$(printf '|%.0s' {1..33})at home x, fd00::1 .lan" >"$d/brand/logo.png"
+  red "a $c chunk carrying text past its size: the finding names it" "brand/logo.png:0:png-chunk:$c" "$g" --tree "$d"; done
+for c in gAMA:'at h' cHRM:"$(printf 'at home %.0s' 1 2 3 4)" pHYs:'at home x' sRGB:'x'; do d=$(tree "pngv${c%%:*}"); mkdir -p "$d/brand"; pngchunk "${c%%:*}" "${c#*:}" >"$d/brand/logo.png"
+  red "a ${c%%:*} chunk of its size with text for numbers" "brand/logo.png:0:png-chunk:${c%%:*}" "$g" --tree "$d"; done
+d=$(tree pngphys); mkdir -p "$d/brand"; pngchunk pHYs $'||\x0b\x13||\x0b\x13\x01' >"$d/brand/logo.png"; green "a pHYs chunk (XG2)" "$g" --tree "$d"
+d=$(tree pngphysu); mkdir -p "$d/brand"; pngchunk pHYs $'||\x0b\x13||\x0b\x13x' >"$d/brand/logo.png"; red "a pHYs whose unit is text" "brand/logo.png:0:png-chunk:pHYs" "$g" --tree "$d"
+d=$(tree pnggama2); mkdir -p "$d/brand"; png=$(pngchunk gAMA '||||' | base64 -w0) pngchunk gAMA '||||' >"$d/brand/logo.png"; red "a second gAMA" "brand/logo.png:0:png-chunk:gAMA" "$g" --tree "$d"
+d=$(tree pngplte); mkdir -p "$d/brand"; pngchunk PLTE "$(printf 'x%.0s' {1..771})" >"$d/brand/logo.png"; red "a PLTE of more than 256 entries" "brand/logo.png:0:png-chunk:PLTE" "$g" --tree "$d"
+d=$(tree pngplte3); mkdir -p "$d/brand"; pngchunk PLTE 'at home xy' >"$d/brand/logo.png"; red "a PLTE that is not whole entries" "brand/logo.png:0:png-chunk:PLTE" "$g" --tree "$d"
+d=$(tree pngtrns); mkdir -p "$d/brand"; pngchunk tRNS "$(printf 'x%.0s' {1..257})" >"$d/brand/logo.png"; red "a tRNS of more than 256 entries" "brand/logo.png:0:png-chunk:tRNS" "$g" --tree "$d"
+d=$(tree pngihdr2); mkdir -p "$d/brand"; pngchunk IHDR 'at home x1234' >"$d/brand/logo.png"; red "a second IHDR" "brand/logo.png:0:png-chunk:IHDR" "$g" --tree "$d"
+d=$(tree pngnoihdr); mkdir -p "$d/brand"; base64 -d <<<"$png" | python3 -I -c 'import sys; p = sys.stdin.buffer.read(); sys.stdout.buffer.write(p[:8] + p[33:])' >"$d/brand/logo.png"
+red "no IHDR" "brand/logo.png:0:png-chunk:IDAT" "$g" --tree "$d"
+d=$(tree pngcrc); mkdir -p "$d/brand"; base64 -d <<<"$png" | python3 -I -c 'import sys; p = bytearray(sys.stdin.buffer.read()); p[32] ^= 1; sys.stdout.buffer.write(p)' >"$d/brand/logo.png"
+red "a chunk whose CRC does not match" "brand/logo.png:0:png-crc:IHDR" "$g" --tree "$d"
+# the image data is exactly what IHDR says: one zlib stream that ends with the last IDAT, in IDATs one after another, no byte more
+pngidat() { python3 -I -c '
+import base64, struct, sys, zlib
+p, m = base64.b64decode(sys.argv[1]), sys.argv[2]
+def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+z = p[41:41 + struct.unpack(">I", p[33:37])[0]]
+c = {"tail": chunk(b"IDAT", z + b"at home x"), "stored": chunk(b"IDAT", zlib.compress(zlib.decompress(z) + b"at home x", 0)),
+     "second": chunk(b"IDAT", z) + chunk(b"IDAT", b"at home x"), "split": chunk(b"IDAT", z[:5]) + chunk(b"gAMA", b"\0\0\xb1\x8f") + chunk(b"IDAT", z[5:]),
+     "short": chunk(b"IDAT", z[:-6]), "noend": chunk(b"IDAT", z[:-4]), "fewer": chunk(b"IDAT", zlib.compress(zlib.decompress(z)[:-1]))}[m]
+sys.stdout.buffer.write(p[:33] + c + p[-12:])' "$png" "$1"; }
+for m in tail stored second split short noend fewer; do d=$(tree "pngidat$m"); mkdir -p "$d/brand"; pngidat "$m" >"$d/brand/logo.png"
+  red "image data that is not exactly the image ($m)" "brand/logo.png:0:png-chunk:IDAT" "$g" --tree "$d"; done
+d=$(tree pngidatok); mkdir -p "$d/brand"; pngidat split | python3 -I -c 'import sys, struct, zlib; p = sys.stdin.buffer.read()
+i = p.index(b"gAMA") - 4; sys.stdout.buffer.write(p[:i] + p[i + 16:])' >"$d/brand/logo.png"
+d2=$(tree pngkinds); mkdir -p "$d2/brand"   # palette, 16-bit grey and alpha, interlaced RGB, 1-bit and 16-bit RGBA (made by an image tool)
+for k in pal:'iVBORw0KGgoAAAANSUhEUgAAAAUAAAADCAMAAABs6DXKAAAABlBMVEX/AAB3AIjzfmfEAAAAD0lEQVQI12NggABGBhgAAAAcAAIYvAIMAAAAAElFTkSuQmCC' \
+  ga16:'iVBORw0KGgoAAAANSUhEUgAAAAMAAAAJEAQAAAANKoIRAAAAIklEQVQI12P8////fwYoYHnAgAB4OA8ZiVKGzGFkYEDYAwBr4gw7lvBkiQAAAABJRU5ErkJggg==' \
+  ilace:'iVBORw0KGgoAAAANSUhEUgAAAAcAAAAFCAIAAAFx/1EZAAAAKUlEQVQI123LsQ0AIBDDwMvvv3PoEALS2C6iKCk2xll3jNdSohXfz7kF3F4KBdnXjAAAAAAASUVORK5CYII=' \
+  il1:'iVBORw0KGgoAAAANSUhEUgAAAAsAAAAHAQAAAAGBErpmAAAAGklEQVQI12M4wNDA8AAM/zD8YfgBhf8fQBAA1NgPVu2U+GsAAAAASUVORK5CYII=' \
+  rgba:'iVBORw0KGgoAAAANSUhEUgAAAA0AAAALEAYAAAGDJeu0AAAAd0lEQVQ4y82Q0QmAMAwFL+ASzpHOlDlcw84U13CN+qWCGiQIxfsr5OX6Iq0BTOwMpYD78UbeJ+YZzM6JK7cVx6pawewhoQru94S4g2rsighVbwhAa3lj2Dr84rKAaqLT/wLpa8lqMNb8ebOkq3wSlR4i79moh2gDR0cxKBFEU/QAAAAASUVORK5CYII='; do
+  base64 -d <<<"${k#*:}" >"$d2/brand/${k%%:*}.png"; done
+green "image data in IDATs split in two, and every colour type, depth and interlace" bash -c "'$g' --tree '$d' && '$g' --tree '$d2'"
 d=$(tree pngcgnat); mkdir -p "$d/brand"; pngchunk IDAT "at $(printf '%s' "100.6""4.1.2") now" >"$d/brand/logo.png"
 red "a CGNAT address inside an allowed PNG" "brand/logo.png:0:private-ip-in-binary" "$g" --tree "$d"
 d=$(tree docsite); mkdir -p "$d/release/guardian" "$d/docs-site/vendor/img" "$d/docs-site/v0.5.0/img"; cp "$here/allowlist.txt" "$d/release/guardian/"
@@ -364,6 +403,11 @@ red "commit-msg: a new list under its old name without «Allowlist-change:» (G6
 git -C "$h6" reset -q --hard "$h6base"; git -C "$h6" clean -qfd
 printf 'ai-file %s\n# %s\n' release/guardian/allowlist.txt "Co-Authored""-By: someone" >>"$h6/release/guardian/allowlist.txt"; git -C "$h6" add -A
 red "pre-commit: the list's added lines are judged by HEAD's rules (VG2)" ":ai" git -C "$h6" commit -q -F "$tmp/why"
+# verification 0.5b, XG3: the finding names allowlist.txt and its own line, also with the old name staged beside it
+n6=$(grep -c '' "$h6/release/guardian/allowlist.txt")
+red "pre-commit: a finding in the staged list names allowlist.txt and its line (XG3)" "release/guardian/allowlist.txt:$n6:ai" git -C "$h6" commit -q -F "$tmp/why"
+printf '# the old name\n#' >"$h6/release/guardian/permitidos.txt"; git -C "$h6" add -A
+red "pre-commit: and with permitidos.txt staged beside it (XG3)" "release/guardian/allowlist.txt:$n6:ai" git -C "$h6" commit -q -F "$tmp/why"
 
 # 0.4 renamed the list (permitidos.txt → allowlist.txt): a tree or a commit from before still has its rules read
 r5="$tmp/repo5"; git init -q -b main "$r5"; mkdir -p "$r5/release/guardian"

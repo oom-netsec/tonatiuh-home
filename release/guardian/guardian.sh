@@ -229,23 +229,46 @@ check() {
     comm -z -23 "$tmp/all" "$tmp/text" | while IFS= read -r -d '' f; do
       [ -s "$f" ] || continue
       if ! matches "$f" binary; then echo "$f:0:binary"
-      else # an allowed binary has to be what its name says, and its raw bytes are searched too; what is compressed in it (a PNG's
-        # IDAT, a woff2's tables) is not read, and an .ico or a .woff2 is checked for its magic bytes only (verification 0.5, VG1)
+      else # an allowed binary has to be what its name says, and its raw bytes are searched for private IPv4, EXIF/XMP, assistant marks
+        # and the blocklist (not for MACs, IPv6 or paths); what is compressed in it (a PNG's pixels, a woff2's tables) is not read, and
+        # an .ico or a .woff2 is checked for its magic bytes only (verification 0.5, VG1; 0.5b, XG1)
         m=$(od -An -tx1 -N8 "$f" | tr -d ' \n')
         case $f in *.png) [ "$m" = 89504e470d0a1a0a ] ;; *.ico) [ "${m:0:8}" = 00000100 ] ;; *.woff2) [ "${m:0:8}" = 774f4632 ] ;; *) false ;; esac || echo "$f:0:binary"
         grep -aoP '(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])' "$f" | awk -F. '($1 == 10 || ($1 == 172 && $2 >= 16 && $2 <= 31) || ($1 == 192 && $2 == 168) || ($1 == 100 && $2 >= 64 && $2 <= 127) || ($1 == 169 && $2 == 254)) && $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255 { print; exit }' |
           grep -q . && echo "$f:0:private-ip-in-binary"
         # a PNG's text chunks (Author, Software, Creation Time) and bytes after IEND carry what no screenshot needs (audit 0.5, G5); only the
         # image's own chunks, an empty IEND and nothing past it: a private, profile or animation chunk, or a walk that does not end
-        # exactly at the file's end, is a place for text too (verification 0.5, VG1)
+        # exactly at the file's end, is a place for text too (verification 0.5, VG1). The finding names the chunk; every CRC matches;
+        # IHDR comes first and once; the colour chunks and pHYs (screenshot tools add it) keep their sizes and hold numbers no text
+        # fits in (each 4-byte number's top byte 0); PLTE and tRNS at most 256 entries; the IDATs, one after another, hold one zlib
+        # stream of exactly the pixels IHDR says, nothing after it (verification 0.5b, XG1, XG2). A palette and the pixels themselves
+        # can still hold anything: that is the image
         case $f in *.png) python3 -I -c '
-import struct, sys
-d, i, end, n = open(sys.argv[1], "rb").read(), 8, False, 0
-while not end and i + 8 <= len(d):
-    n, t = struct.unpack(">I4s", d[i:i + 8]); i += 12 + n; end = t == b"IEND"
-    if t in (b"tEXt", b"zTXt", b"iTXt"): print(sys.argv[1] + ":0:png-text")
-    elif t not in (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND", b"gAMA", b"cHRM", b"sRGB"): print(sys.argv[1] + ":0:png-chunk")
-if not end or n or i != len(d): print(sys.argv[1] + ":0:png-trailing")' "$f" || echo "$f:0:helper-error" ;; esac
+import struct, sys, zlib
+f = sys.argv[1]; d = open(f, "rb").read(); i, n, seen, z = 8, 0, [], b""
+def bad(r, t): print(f"{f}:0:{r}:" + (t.decode() if t.isalpha() else "?"))
+size = {b"IHDR": 13, b"gAMA": 4, b"cHRM": 32, b"sRGB": 1, b"pHYs": 9}; nums = {b"gAMA": 4, b"cHRM": 32, b"pHYs": 8}
+while b"IEND" not in seen and i + 12 <= len(d):
+    n, t = struct.unpack(">I4s", d[i:i + 8]); c = d[i + 8:i + 8 + n]
+    if i + 12 + n > len(d): break
+    if d[i + 8 + n:i + 12 + n] != struct.pack(">I", zlib.crc32(t + c)): bad("png-crc", t)
+    if t in (b"tEXt", b"zTXt", b"iTXt"): bad("png-text", t)
+    elif (t not in size and t not in (b"PLTE", b"tRNS", b"IDAT", b"IEND") or n != size.get(t, n) or (t == b"IHDR") != (i == 8)
+          or t != b"IDAT" and t in seen or t == b"IDAT" and b"IDAT" in seen and seen[-1] != b"IDAT"
+          or t == b"PLTE" and (n % 3 or n > 768) or t == b"tRNS" and n > 256
+          or any(c[k] for k in range(0, nums.get(t, 0), 4)) or t == b"sRGB" and c[0] > 3 or t == b"pHYs" and c[8] > 1):
+        bad("png-chunk", t)
+    if t == b"IDAT": z += c
+    seen.append(t); i += 12 + n
+if seen[-1:] != [b"IEND"] or n or i != len(d): print(f + ":0:png-trailing")
+if seen[:1] == [b"IHDR"]:
+    w, h, depth, kind, _, _, lace = struct.unpack(">IIBBBBB", d[16:29]); bits = depth * {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(kind, 0)
+    passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)) if lace else ((0, 0, 1, 1),)
+    want = sum(-(-(h - y) // dy) * (1 + (-(-(w - x) // dx) * bits + 7) // 8) for x, y, dx, dy in passes if w > x and h > y)
+    o = zlib.decompressobj()
+    try: got = len(o.decompress(z, want + 1))
+    except zlib.error: got = -1
+    if got != want or not o.eof or o.unused_data: bad("png-chunk", b"IDAT")' "$f" || echo "$f:0:helper-error" ;; esac
       fi
       grep -qaP 'Exif\x00\x00|eXIf|x:xmpmeta' "$f" && echo "$f:0:exif"
       grep -qaiE "$ia_re" "$f" && ! matches "$f" ai-file && echo "$f:0:ai"   # a binary is no place to hide one (audit 0.4, R37)

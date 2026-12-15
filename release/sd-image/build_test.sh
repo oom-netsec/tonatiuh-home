@@ -42,16 +42,16 @@ fake tar 'case "$*" in *-xzOf*) exec /usr/bin/tar "$@";; esac; exit 0'
 : >"$L"; run || fail "build failed: $(tail -2 "$tmp/s")"
 [ "$(cat "$tmp/out/tonatiuh-9.9.9-raspberrypi-arm64.engine.txt" 2>/dev/null)" = "$(printf 'docker.io 26.1.5+dfsg1-9\niptables 1.8.11-2')" ] &&
   ok "the engine's package versions kept next to the image (audit 0.5 S17)" || fail "no engine versions next to the image: $(ls "$tmp/out")"
-! grep -qE '^(losetup|mount) ' "$L" && grep -q '^fuse2fs .*/imagen-sd\.[^/]*/imagen\.img .*offset=545259520' "$L" &&
-  ok "and, run, it attaches nothing: fuse2fs on the image file at partition 2's offset" || fail "a loop or a mount: $(grep -E '^(losetup|mount|fuse2fs) ' "$L" | head -2)"
-awk '/^resize2fs .*imagen\.img\?offset=545259520 [0-9]+$/ { r = 1 } /^tune2fs -M \/ .*imagen\.img\?offset=545259520$/ && r { t = 1 } /^fuse2fs / && t { bad = 1 } END { exit !(t && !bad) }' "$L" &&
+! grep -qE '^(losetup|mount) ' "$L" && grep -q '^fuse2fs .*/imagen-sd\.[^/]*/p2\.ext4 ' "$L" &&
+  ok "and, run, it attaches nothing: fuse2fs on partition 2 copied out to a file in its work folder" || fail "a loop or a mount: $(grep -E '^(losetup|mount|fuse2fs) ' "$L" | head -2)"
+awk '/^resize2fs .*\/p2\.ext4 [0-9]+$/ { r = 1 } /^tune2fs -M \/ .*\/p2\.ext4$/ && r { t = 1 } /^fuse2fs / && t { bad = 1 } END { exit !(t && !bad) }' "$L" &&
   ok "after its last write, the last-mounted field is set to / (audit 0.5 S1: not the build's mount point under the builder's home)" || fail "tune2fs -M / is not after the last resize: $(grep -E '^(resize2fs|tune2fs|fuse2fs)' "$L" | tr '\n' ';')"
 # verification 0.5 VS1: the journal keeps copies of the superblock (every mount point so far): dropped after the VM and before the last
 # write (no fuse2fs after the VM comes first), its blocks then zeroed by the fill, the file system let go and shrunk, and only then a
 # new journal and the field set to /; nothing writes it again
-awk '/^in-vm / { v = 1 } /^fuse2fs / && v && !j { bad = 1 } /^tune2fs -O \^has_journal .*offset=545259520$/ && v { j = 1 } /^fuse2fs / && j { m = 1 }
-  /^dd if=\/dev\/zero / && m { z = 1 } /^umount / && z { u = 1 } /^resize2fs .*offset=545259520 [0-9]+$/ && u { r = 1 } /^tune2fs -O has_journal .*offset=545259520$/ && r { n = 1 }
-  /^fuse2fs / && n { bad = 1 } /^tune2fs -M \/ .*offset=545259520$/ && n { t = 1 } END { exit !(t && !bad) }' "$L" &&
+awk '/^in-vm / { v = 1 } /^fuse2fs / && v && !j { bad = 1 } /^tune2fs -O \^has_journal .*\/p2\.ext4$/ && v { j = 1 } /^fuse2fs / && j { m = 1 }
+  /^dd if=\/dev\/zero / && m { z = 1 } /^umount / && z { u = 1 } /^resize2fs .*\/p2\.ext4 [0-9]+$/ && u { r = 1 } /^tune2fs -O has_journal .*\/p2\.ext4$/ && r { n = 1 }
+  /^fuse2fs / && n { bad = 1 } /^tune2fs -M \/ .*\/p2\.ext4$/ && n { t = 1 } END { exit !(t && !bad) }' "$L" &&
   ok "the journal dropped before the last write and made anew after the shrink, then the field set to / (verification 0.5 VS1)" ||
   fail "the journal is not dropped before the last write and made anew after the shrink: $(grep -E '^(in-vm|fuse2fs|umount|dd|resize2fs|tune2fs)' "$L" | tr '\n' ';')"
 ! grep -qE '^(chroot|qemu)' "$L" && ok "no chroot or qemu on this laptop" || fail "used chroot: $(grep -E '^chroot' "$L" | head -1)"
@@ -61,9 +61,17 @@ grep -q '^tar -xzf .*opt/tonatiuh-package' "$L" && ok "copies the package into /
 grep -q '^ln -sf /etc/systemd/system/tonatiuh-first-run.service .*multi-user.target.wants/' "$L" && ok "and enables the unit with a link (no systemctl)" || fail "no link for the unit"
 [ "$(grep -c '^fuse2fs ' "$L")" = "$(grep -c '^umount ' "$L")" ] && ok "lets go of the file system each time it used it" || fail "fuse2fs left mounted: $(grep -E '^(fuse2fs|umount)' "$L" | tr '\n' ';')"
 [ -z "$(ls "$H/.cache/tonatiuh-producto/tmp")" ] && ok "and deletes its work folder" || fail "left: $(ls "$H/.cache/tonatiuh-producto/tmp")"
-# 0.5b ruling: nothing of the image is copied out to be reused (no partition file, cached or not): its one dd is the zero fill, inside
-grep -E '(^|[^a-z])dd ' "$R/release/sd-image/build.sh" | grep -qv 'of="$M/cero"' && fail "build.sh copies something out of the image with dd" ||
-  ok "build.sh copies no partition out of the image: e2fsprogs and fuse2fs work on the image file in its own work folder"
+# 0.5b ruling: partition 2 goes out to a file in the work folder only (fs.sh's p_out, never a cached one), and back into the image
+# (p_in) before the VM; out anew after it (the VM wrote the image); back before the table is shrunk. build.sh's own dd: the zero fill
+grep -E '(^|[^a-z])dd ' "$R/release/sd-image/build.sh" | grep -qv 'of="$M/cero"' && fail "build.sh copies something with dd of its own" ||
+  { grep -q '; p2f=$T/p2.ext4$' "$R/release/sd-image/build.sh" && ok "build.sh's partition file is in its own work folder, deleted on exit" || fail "build.sh's partition file is not in its work folder"; }
+awk '/^dd if=.*\/imagen\.img of=.*\/p2\.ext4 / { o++ } /^dd if=.*\/p2\.ext4 of=.*\/imagen\.img .*conv=notrunc/ { i++ }
+  /^in-vm / { v = (o == 1 && i == 1) } /^e2fsck / && v && o == 1 { bad = 1 } /^sfdisk-input [0-9]+,/ { f = (o == 2 && i == 2) } END { exit !(v && f && !bad) }' "$L" &&
+  ok "partition 2 out to its file, back into the image before the VM, out anew after it, back before the table is shrunk" ||
+  fail "partition 2's round trip around the VM: $(grep -E '^(dd if|in-vm|sfdisk-input)' "$L" | tr '\n' ';')"
+# verification 0.5b, the real build: e2fsprogs on <image>?offset= corrupted a real file system it grew; no ?offset anywhere
+bad=; for f in build.sh check.sh offline-test.sh fs.sh; do sed 's/^[[:space:]]*#.*//; s/[[:space:]]#.*//' "$R/release/sd-image/$f" | grep -qF '?offset' && bad="$bad $f"; done
+[ -z "$bad" ] && ok "no e2fsprogs call on <image>?offset= (a partition file of its own instead)" || fail "?offset in:$bad"
 
 (cd "$tmp/out" && sha256sum -c tonatiuh-9.9.9-raspberrypi-arm64.img.xz.sha256 >/dev/null 2>&1) && ok "leaves the .img.xz image with its .sha256" || fail "no image or no .sha256"
 
@@ -89,9 +97,9 @@ grep -q 'mirror.invalid' "$tmp/s" && ok "TONATIUH_PRUEBA and TONATIUH_IMAGENES s
 echo "$(sha256sum "$base" | cut -d' ' -f1) raspios-trixie-arm64 https://downloads.raspberrypi.com/x.img.xz" >"$tmp/pins"
 fake tune2fs '[ "$1" = -l ] && printf "Block count: 2000000\nBlock size: 4096\n"; exit 0'
 rm -f "$tmp/out"/*; : >"$L"; run || fail "build failed: $(tail -2 "$tmp/s")"
-fsck=$(grep -n '^e2fsck' "$L" | tail -1 | cut -d: -f1); shrink=$(grep -nE '^resize2fs .*offset=545259520 [0-9]+$' "$L" | tail -1 | cut -d: -f1)
+fsck=$(grep -n '^e2fsck' "$L" | tail -1 | cut -d: -f1); shrink=$(grep -nE '^resize2fs .*/p2\.ext4 [0-9]+$' "$L" | tail -1 | cut -d: -f1)
 [ -n "$fsck" ] && [ -n "$shrink" ] && [ "$fsck" -lt "$shrink" ] && ok "fsck before shrinking" || fail "shrinks without fsck first"
-bl=$(grep -E '^resize2fs .*offset=545259520 [0-9]+$' "$L" | tail -1 | awk '{ print $3 }')
+bl=$(grep -E '^resize2fs .*/p2\.ext4 [0-9]+$' "$L" | tail -1 | awk '{ print $3 }')
 [ -n "$bl" ] && [ "$bl" -ge $((500 + 2 * 1024 * 1024 * 1024 / 4096)) ] && ok "does not shrink below the minimum plus 2 GiB ($bl blocks)" || fail "shrinks to $bl blocks"
 sec=$(sed -n 's/^sfdisk-input [0-9]*,\([0-9]*\)$/\1/p' "$L")
 [ -n "$sec" ] && [ $((sec * 512)) -ge $((bl * 4096)) ] && ok "the partition is not smaller than the file system" || fail "partition of $sec sectors for $bl blocks"

@@ -13,10 +13,10 @@ fake sudo 'exec "$@"'; fake umount; fake mountpoint 'exit 1'
 # no block device (0.5b ruling, fs.sh): the partition table of the image file, its ext4 through fuse2fs, its vfat through mtools.
 # By the file argument itself, never by «$*»: a temporary path can hold anything by chance (verification 0.5 VS6)
 fake sfdisk '[ "$1" = -d ] && printf "%s1 : start=        8192, size=      524288, type=c\n%s2 : start=      532480, size=     1000000, type=83\n" "$2" "$2"'
-fake fuse2fs "echo \"\$*\" >>'$tmp/fuse2fs.log'"'; case "${1##*/}" in base.img) cp -a "$TREE/base/." "$2";; imagen.img) cp -a "$TREE/root/." "$2";; esac'
+fake fuse2fs "echo \"\$*\" >>'$tmp/fuse2fs.log'"'; case "${1##*/}" in base2.ext4) cp -a "$TREE/base/." "$2";; p2.ext4) cp -a "$TREE/root/." "$2";; esac'
 fake mcopy 'for x; do t=$x; done; cp -a "$TREE/boot/." "$t"'
-# the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as tune2fs -l prints it
-fake tune2fs '[ "$1" = -l ] && echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
+# the root file system's superblock: its last-mounted field ($TREE/lastmounted, if there is one) as dumpe2fs prints it; «EMPTY»: nothing
+fake dumpe2fs '[ "$(cat "$TREE/lastmounted" 2>/dev/null)" = EMPTY ] || echo "Last mounted on:          $(cat "$TREE/lastmounted" 2>/dev/null || echo "<not available>")"'
 tree() { # $1: if «other», the image's package is not the sealed one; «layer», the blocklist inside a layer of the images; «7z», a 7z in it
   rm -rf "$tmp/tree" "$tmp/p" "$tmp/l"; local r=$tmp/tree/root; mkdir -p "$r/opt/tonatiuh-package/9.9.9" "$r/etc/systemd/system/multi-user.target.wants" "$r/usr/local/lib/tonatiuh" "$r/boot/firmware" "$r/etc/ssh" "$tmp/tree/boot"
   echo version=9.9.9 >"$r/opt/tonatiuh-package/9.9.9/version.txt"; echo layer >"$tmp/layer"; tar -C "$tmp" --owner=0 --group=0 -cf "$r/opt/tonatiuh-package/9.9.9/tonatiuh-images-9.9.9.tar" layer
@@ -152,7 +152,7 @@ run() { env HOME="${HOME2:-$tmp/home}" GITLEAKS="$gl" PATH="$F:$PATH" TREE="$tmp
 tree; seal
 run "$tmp/blocklist" && ok "everything in order: green" || fail "should be green: $(grep ✗ "$tmp/out")"
 # 0.5b ruling: both root file systems (the image's and the base image's) read through fuse2fs read-only, the journal not replayed
-[ "$(grep -c . "$tmp/fuse2fs.log")" = 2 ] && ! grep -v 'ro,norecovery' "$tmp/fuse2fs.log" | grep -q . && grep -q '/imagen.img ' "$tmp/fuse2fs.log" && grep -q '/base.img ' "$tmp/fuse2fs.log" &&
+[ "$(grep -c . "$tmp/fuse2fs.log")" = 2 ] && ! grep -v 'ro,norecovery' "$tmp/fuse2fs.log" | grep -q . && grep -q '/p2.ext4 ' "$tmp/fuse2fs.log" && grep -q '/base2.ext4 ' "$tmp/fuse2fs.log" &&
   ok "check.sh reads both root file systems through fuse2fs, read-only" || fail "check.sh reads a root file system writable: $(tr '\n' ' ' <"$tmp/fuse2fs.log")"
 run "$tmp/does-not-exist" && fail "with an unreadable blocklist it should fail" || { grep -q 'guardian did not run' "$tmp/out" && ok "the guardian did not run (exits 2): red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
 rm "$tmp/seals/rehearsed-abc"; run "$tmp/blocklist" && fail "with an unsealed package it should fail" || { grep -q 'not one sealed' "$tmp/out" && ok "an unsealed package: red" || fail "red for another reason: $(grep ✗ "$tmp/out")"; }
@@ -213,6 +213,9 @@ run "$tmp/blocklist"; rc=$?; rm -f "$F/python3"
 [ $rc != 0 ] && grep -q 'helper-error' "$tmp/out" && ok "a binary the guardian could not read (its helper-error): red" || fail "helper-error ($rc): $(grep ✗ "$tmp/out")"
 # audit 0.5 S1: ext4 keeps the last place the root file system was mounted; a build path there (the builder's home) is red
 for lm in / "<not available>"; do tree; echo "$lm" >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && ok "the last-mounted field «$lm»: green" || fail "last-mounted $lm: $(grep ✗ "$tmp/out")"; done
+# verification 0.5b: a field that could not be read (nothing from dumpe2fs) is red, never taken as clean
+tree; echo EMPTY >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "an unreadable last-mounted field passed" ||
+  { grep -q "could not read the root file system's last-mounted field" "$tmp/out" && ok "an unreadable last-mounted field: red" || fail "empty last-mounted: $(grep ✗ "$tmp/out")"; }
 tree; echo /home/someone/.cache/tonatiuh-producto/tmp/imagen-sd.AbC123/raiz >"$tmp/tree/lastmounted"; seal; run "$tmp/blocklist" && fail "a build path in the last-mounted field passed" ||
   { grep -q 'last-mounted field holds a path (64 characters):' "$tmp/out" && ! grep -q 'someone\|xxxx' "$tmp/out" && ok "a build path in the last-mounted field: red; only its length is printed, not the path nor its shape (verification 0.5 VS7)" || fail "last-mounted path: $(grep ✗ "$tmp/out")"; }
 # verification 0.5 VS1: the raw bytes of the whole image too (the root file system's journal and free blocks): counted, never printed

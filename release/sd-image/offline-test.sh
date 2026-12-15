@@ -12,7 +12,8 @@
 # restricted network: an address and no default route), where the installer falls back to the interface's address and the note says so.
 # The no-router case still has DHCP (QEMU hands out an address, no gateway). A LAN with no DHCP at all leaves only a link-local address,
 # where install.sh stops and says so: that branch is release/tests/installer/lan_ip_test.sh's, not a cell's (audit 0.5 S6).
-# Usage: offline-test.sh <tonatiuh-<version>-raspberrypi-arm64.img.xz> [--no-router]   (with passwordless sudo: loop and mount, as build.sh)
+# Usage: offline-test.sh <tonatiuh-<version>-raspberrypi-arm64.img.xz> [--no-router]   (with passwordless sudo: fuse2fs as root, as build.sh;
+# no block device for either image's file systems, so a desktop that automounts never sees them: fs.sh, 0.5b ruling)
 set -euo pipefail
 export LC_ALL=C
 xzimg=$(readlink -f "${1:?usage: offline-test.sh <image.img.xz>}"); [ -f "$xzimg" ] || { echo "no image: $1" >&2; exit 2; }
@@ -21,9 +22,11 @@ cell=pi-imagen-sin-red; [ -n "$router" ] || cell=pi-imagen-sin-red-sin-router
 here=$(cd "$(dirname "$0")" && pwd); m=$here/../matrix; cache=$HOME/.cache/tonatiuh-producto
 # shellcheck source=SCRIPTDIR/offline-checks.sh
 . "$here/offline-checks.sh"
+# shellcheck source=SCRIPTDIR/fs.sh
+. "$here/fs.sh"
 url=$(awk '$1 == "debian13-arm64" { print $2 }' "$m/cells.txt"); deb=$cache/vm/debian13-arm64.${url##*.}
 "$m/fetch.sh" debian13-arm64 >&2
-T=$(mktemp -d "$cache/tmp/pi-offline.XXXXXX"); loops=(); mnts=()
+T=$(mktemp -d "$cache/tmp/pi-offline.XXXXXX")
 ok() { echo "  ✓ $cell: $1"; }
 fail() { echo "  ✗ $cell: $1 (diagnostics in $T, kept)"; keep=1; exit 1; }
 keep=
@@ -31,30 +34,26 @@ clean_up() {
   set +e
   [ ! -f "$T/qemu.pid" ] || kill "$(cat "$T/qemu.pid")" 2>/dev/null
   [ -z "${holder:-}" ] || kill "$holder" 2>/dev/null
-  for ((i = ${#mnts[@]} - 1; i >= 0; i--)); do mountpoint -q "${mnts[$i]}" && sudo umount -l "${mnts[$i]}"; done
-  for l in "${loops[@]}"; do [[ $l =~ ^/dev/loop[0-9]+$ ]] && sudo losetup -d "$l" 2>/dev/null; done
+  for d in "$T/pi" "$T/deb"; do mountpoint -q "$d" && sudo umount -l "$d"; done
   if [ -z "$keep" ]; then rm -rf "$T"; else rm -f "$T"/*.img "$T"/*.raw; fi
 }
 trap clean_up EXIT
-attach() { # <file>: a loop for it, checked to be its own, in $loop (in this shell: a $(…) would lose it from $loops, never released)
-  loop=$(sudo losetup -fP --show "$1")
-  # only once it is proven its own does it go on the list the trap releases: someone else's loop is never released (audit 0.5 S16)
-  [ "$(sudo losetup -nO BACK-FILE "$loop" | sed 's/ (deleted)$//')" = "$(readlink -f "$1")" ] || { echo "loop $loop is not $1's" >&2; exit 1; }
-  loops+=("$loop")
-}
-mnt() { mkdir -p "$2"; sudo mount "${@:3}" "$1" "$2"; mnts+=("$2"); }
 
 # the throwaway copy, and the Debian kernel with its modules
 xz -dc "$xzimg" >"$T/pi.img"; truncate -s +2G "$T/pi.img"
 qemu-img convert -O raw "$deb" "$T/deb.raw"
-attach "$T/deb.raw"; d=$loop; mnt "${d}p1" "$T/deb" -o ro
+read -r d1 _ < <(part "$T/deb.raw" 1) || true; [ -n "${d1:-}" ] || fail "no partition 1 in the Debian image"
+fs_up "$T/deb.raw" $((d1 * 512)) "$T/deb" ro,norecovery
 k=$(cd "$T/deb/boot" && ls vmlinuz-* | sort -V | tail -1); kv=${k#vmlinuz-}
 # shellcheck disable=SC2024  # root reads them (Debian keeps them 0600); the copies are this user's
 sudo cat "$T/deb/boot/$k" >"$T/vmlinuz"
 # shellcheck disable=SC2024
 sudo cat "$T/deb/boot/initrd.img-$kv" >"$T/initrd"
-attach "$T/pi.img"; p=$loop; sudo parted -s "$p" resizepart 2 100%; sudo e2fsck -fy "${p}p2" >/dev/null || [ $? -le 1 ]; sudo resize2fs "${p}p2" >/dev/null
-mnt "${p}p2" "$T/pi"; mnt "${p}p1" "$T/pi/boot/firmware"
+echo ', +' | sfdisk -q -N 2 "$T/pi.img" >/dev/null   # partition 2 to the end of the copy
+read -r p1 _ < <(part "$T/pi.img" 1) || true; read -r p2 z2 < <(part "$T/pi.img" 2) || true
+[ -n "${p1:-}" ] && [ -n "${z2:-}" ] || fail "no partitions 1 and 2 in the image"
+e2fsck -fy "$T/pi.img?offset=$((p2 * 512))" >/dev/null || [ $? -le 1 ]; resize2fs "$T/pi.img?offset=$((p2 * 512))" "${z2}s" >/dev/null
+fs_up "$T/pi.img" $((p2 * 512)) "$T/pi"
 sudo cp -a "$T/deb/lib/modules/$kv" "$T/pi/lib/modules/"
 # a way in for this test only: a one-time key for root and sshd on (as Raspberry Pi Imager's «enable SSH» does)
 ssh-keygen -q -t ed25519 -N '' -f "$T/key"
@@ -62,10 +61,9 @@ sudo install -d -m 700 "$T/pi/root/.ssh"; sudo install -m 600 "$T/key.pub" "$T/p
 sudo ln -sf /lib/systemd/system/ssh.service "$T/pi/etc/systemd/system/multi-user.target.wants/ssh.service"
 # the Pi's clock 30 days behind, as an image built a month earlier and never online (audit 0.5 S7): the RTC below, and fake-hwclock
 behind=$(date -u -d '30 days ago' '+%Y-%m-%d %H:%M:%S'); printf '%s\n' "$behind" | sudo tee "$T/pi/etc/fake-hwclock.data" >/dev/null
-grep -q 'One-time code' "$T/pi/boot/firmware/tonatiuh-first-run.txt" 2>/dev/null && fail "the image already carries a first-run note"
+MTOOLS_SKIP_CHECK=1 mtype -i "$T/pi.img@@$((p1 * 512))" ::/tonatiuh-first-run.txt 2>/dev/null | grep -q 'One-time code' && fail "the image already carries a first-run note"
 [ -x "$T/pi/usr/bin/docker" ] || fail "the image has no engine (/usr/bin/docker)"
-for ((i = ${#mnts[@]} - 1; i >= 0; i--)); do sudo umount "${mnts[$i]}"; done; mnts=()
-for l in "${loops[@]}"; do sudo losetup -d "$l"; done; loops=(); rm -f "$T/deb.raw"
+fs_down "$T/pi" && fs_down "$T/deb" || fail "could not let go of the images' file systems"; rm -f "$T/deb.raw"
 ok "a copy of the image with the Debian arm64 kernel $kv and its modules (test only), no way out"
 
 # boot it. With a router: QEMU's gateway and DHCP, the VM inside an empty network namespace (rootless), so the gateway answers and

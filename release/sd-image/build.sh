@@ -8,7 +8,7 @@
 # Usage: build.sh <tonatiuh-<version>.tar.gz>   (with passwordless sudo: fuse2fs as root). The base image is downloaded, if missing,
 # only from downloads.raspberrypi.com, to ~/.cache/tonatiuh-producto/vm.
 # Safety: no device at all (0.5b ruling, fs.sh): the image is a file in a work folder of its own, deleted on exit; its root file system
-# is reached through fuse2fs and e2fsprogs on the file, so a desktop that automounts (udiskie) never sees it.
+# is copied out to a file there (never reused) for e2fsprogs and fuse2fs, so a desktop that automounts (udiskie) never sees it.
 # Only in tests (with TONATIUH_TEST=1, or the old TONATIUH_PRUEBA=1): TONATIUH_IMAGES (or TONATIUH_IMAGENES) and TONATIUH_OUTPUT (or TONATIUH_SALIDA)
 # change the pinned sums and where the image ends up.
 set -euo pipefail
@@ -28,7 +28,7 @@ if [ ! -f "$base" ] || [ "$(sha256sum "$base" | cut -d' ' -f1)" != "$sum" ]; the
   mv "$base.parte" "$base"
 fi
 
-T=$(mktemp -d "$cache/tmp/imagen-sd.XXXXXX"); img=$T/imagen.img; M=$T/raiz
+T=$(mktemp -d "$cache/tmp/imagen-sd.XXXXXX"); img=$T/imagen.img; M=$T/raiz; p2f=$T/p2.ext4
 # shellcheck source=SCRIPTDIR/fs.sh
 . "$here/fs.sh"
 clean_up() { set +e; mountpoint -q "$M" && sudo umount -l "$M"; rm -rf "$T"; }   # the work folder, and anything in it, goes on exit
@@ -37,10 +37,11 @@ xz -dc "$base" >"$img"
 truncate -s +6G "$img"   # room for the package, the engine and its images (shrunk again below); on first boot, Raspberry Pi OS grows the partition to the card
 echo ', +' | sfdisk -q -N 2 "$img" >/dev/null   # partition 2 to the end of the file
 read -r start size < <(part "$img" 2) || true; [ -n "${size:-}" ] || { echo "sfdisk did not say where partition 2 is" >&2; exit 1; }
-p2="$img?offset=$((start * 512))"   # e2fsprogs read and write the file system in the file itself
-fsck() { e2fsck -fy "$p2" >/dev/null || [ $? -le 1 ]; }   # 1 = it fixed something: that is fine
-fsck; resize2fs "$p2" "${size}s" >/dev/null
-fs_up "$img" $((start * 512)) "$M"
+# partition 2 as a file of its own, in the work folder: copied back into the image before anything that needs the whole image
+p_out "$img" "$start" "$size" "$p2f"
+fsck() { e2fsck -fy "$p2f" >/dev/null || [ $? -le 1 ]; }   # 1 = it fixed something: that is fine
+fsck; resize2fs "$p2f" >/dev/null
+fs_up "$p2f" "$M"
 
 # the package and the first run
 sudo mkdir -p "$M/opt/tonatiuh-package" "$M/usr/local/lib/tonatiuh"
@@ -52,18 +53,19 @@ sudo ln -sf /etc/systemd/system/tonatiuh-first-run.service "$M/etc/systemd/syste
 sudo chown -R root:root "$M/opt/tonatiuh-package"
 
 # the engine and the images, in an arm64 VM (the image file is its second disk: nothing here holds it meanwhile)
-fs_down "$M"
+fs_down "$M"; p_in "$p2f" "$img" "$start"
 in_vm=$here/in-vm.sh; [ -z "$testing" ] || in_vm=${TONATIUH_IN_VM:-$in_vm}
 "$in_vm" "$img" >"$T/in-vm.log" 2>&1 || { cat "$T/in-vm.log"; echo "putting the engine and the images in the image failed" >&2; exit 1; }
 cat "$T/in-vm.log"
 sed -n 's/^engine: //p' "$T/in-vm.log" >"$T/engine.txt"; [ -s "$T/engine.txt" ] || { echo "the engine's package versions were not reported" >&2; exit 1; }
+p_out "$img" "$start" "$size" "$p2f"   # anew: the VM wrote the image
 fsck
 # ext4 writes the last-mounted field through its journal, so the journal keeps copies of the superblock with every mount point so
 # far (the VM's). Dropped now, its blocks are free and the zeros below overwrite them; the last write (fuse2fs, which writes no
 # journal) runs with none, and a new one (tune2fs zeroes its blocks: measured with e2fsprogs 1.47.4) comes after the shrink
 # (verification 0.5 VS1)
-tune2fs -O ^has_journal "$p2" >/dev/null
-fs_up "$img" $((start * 512)) "$M"
+tune2fs -O ^has_journal "$p2f" >/dev/null
+fs_up "$p2f" "$M"
 
 # zeros in the free space (compresses better), unmount, shrink the file system and the partition, trim the image
 sudo dd if=/dev/zero of="$M/cero" bs=4M status=none 2>/dev/null || true; sudo rm -f "$M/cero"
@@ -71,19 +73,20 @@ fs_down "$M"
 fsck
 # not to the minimum: the first run loads the images again and starts the services; although Raspberry Pi OS grows the partition,
 # 2 GiB free in case it does not do it first (as zeros, they weigh almost nothing compressed)
-bsize=$(tune2fs -l "$p2" 2>/dev/null | sed -n 's/^Block size: *//p')
-minimum=$(resize2fs -P "$p2" 2>/dev/null | awk -F': *' '/minimum size/ { print $2 }')
+bsize=$(tune2fs -l "$p2f" 2>/dev/null | sed -n 's/^Block size: *//p')
+minimum=$(resize2fs -P "$p2f" 2>/dev/null | awk -F': *' '/minimum size/ { print $2 }')
 [ -n "$bsize" ] && [ -n "$minimum" ] || { echo "could not read the file system's size" >&2; exit 1; }
 blocks=$(( minimum + 2 * 1024 * 1024 * 1024 / bsize ))
-current=$(tune2fs -l "$p2" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
+current=$(tune2fs -l "$p2f" 2>/dev/null | sed -n 's/^Block count: *//p'); [ -n "$current" ] || { echo "could not read the file system's size" >&2; exit 1; }
 [ "$blocks" -lt "$current" ] || blocks=$current
-resize2fs "$p2" "$blocks" >/dev/null
-tune2fs -O has_journal "$p2" >/dev/null
+resize2fs "$p2f" "$blocks" >/dev/null
+tune2fs -O has_journal "$p2f" >/dev/null
 # ext4 keeps where it was last mounted (audit 0.5 S1). / is what a running Pi records anyway
-tune2fs -M / "$p2" >/dev/null
-# the partition is adjusted in the image file
+tune2fs -M / "$p2f" >/dev/null
+# the partition is adjusted in the image file: the file system back in it, and the slack after it zeros (no old bytes there)
 sectors=$(( (blocks * bsize + 16 * 1024 * 1024) / 512 ))   # the file system plus 16 MiB of slack
 [ "$sectors" -lt "$size" ] || sectors=$size   # with nothing to shrink, it stays as it is
+truncate -s $((blocks * bsize)) "$p2f"; truncate -s $((sectors * 512)) "$p2f"; p_in "$p2f" "$img" "$start"
 echo "$start,$sectors" | sfdisk -q -N 2 "$img" >/dev/null
 truncate -s $(( (start + sectors + 2048) * 512 )) "$img"
 

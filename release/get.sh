@@ -85,6 +85,9 @@ case $v in '' | *[!0-9.]*) die "SHA256SUMS no nombra exactamente un paquete tona
 # --root is found again (verification 0.5 VT4); TONATIUH_SYSROOT is the CLI's own test prefix
 w=$(sed -n -e 's/^TONATIUH_ROOT=\(.*\) exec .*/\1/p' -e 's/^TONATIUH_RAIZ=\(.*\) exec .*/\1/p' "${TONATIUH_SYSROOT:-}/usr/local/bin/tonatiuh" 2>/dev/null | head -1)
 root=${root:-${TONATIUH_ROOT:-${TONATIUH_RAIZ:-${w:-/opt/tonatiuh}}}}
+# a manifest only root can read (a root umask of 077): what is here cannot be told, so never guessed (verification 0.5b XT6)
+[ ! -e "$root/install.json" ] || [ -r "$root/install.json" ] || die "no se puede leer $root/install.json (solo root puede): corre get.sh como root (sudo sh get.sh)" \
+  "cannot read $root/install.json (only root can): run get.sh as root (sudo sh get.sh)"
 older() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 } exit 1 }'; }
 # a fresh machine too (verification 0.5 T3): never older than the release this get.sh came with, unless asked for
 [ -n "$down" ] || ! older "$v" "$OWN_VERSION" || die "la Release es $v, anterior a la $OWN_VERSION de este get.sh: no se instala (con --allow-downgrade, si de verdad lo quieres)" \

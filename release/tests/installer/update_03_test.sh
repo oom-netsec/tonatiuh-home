@@ -203,6 +203,20 @@ package_041; s=$(sh "$ROOT/tonatiuh" update "$tmp/p041" --yes 2>&1 </dev/null); 
   fail "cut at the unit ($rc): $(cat "$ROOT/data/operacion.db" 2>/dev/null); $(ls -d "$ROOT".*-failed-* 2>/dev/null); $s"
 [ -n "$b" ] && [ -d "$b" ] && [ -z "$(ls "$b".*.03 2>/dev/null)" ] && grep -qF "$b" <<<"$s" && ok "cut at the unit: the 0.3 copy stays, named, and the outside copies go" || fail "cut at the unit, copy: $(ls -d "$b"* 2>/dev/null)"
 
+# 10c. a cut after tonatiuh.env names 0.4 but before the configuration is baked and the 0.4 unit written (verification 0.5b XT4), then
+# the same package again: the update finishes as decided and also bakes 0.4's configuration and writes its unit
+install_03 || exit 1
+upgrade_ok; touch "$STATE/cut-bake"
+fake sha256sum '[ -f "$STATE/cut-bake" ] && grep -q "^TONATIUH_VERSION=0.4.0$" "$TONATIUH_RAIZ/tonatiuh.env" 2>/dev/null && { rm -f "$STATE/cut-bake"; kill -9 -- "-$(cut -d" " -f5 /proc/$$/stat)"; }
+exec '"$BASE"'/sha256sum "$@"'
+setsid -w sh "$ROOT/tonatiuh" actualizar "$PKG" --si >/dev/null 2>&1 </dev/null; rm -f "$FAKES/sha256sum"
+[ ! -e "$STATE/cut-bake" ] && grep -q 'TONATIUH_VERSION=0.4.0' "$ROOT/tonatiuh.env" && grep -q 'tonatiuh limitar$' "$SYS/etc/systemd/system/tonatiuh.service" &&
+  ok "(cut at the bake: tonatiuh.env names 0.4.0, the 0.3 unit still in place)" || fail "bake cut not staged: $(grep Exec "$SYS/etc/systemd/system/tonatiuh.service")"
+s=$(sh "$ROOT/tonatiuh" update "$PKG" --yes 2>&1 </dev/null); rc=$?
+[ "$rc" = 0 ] && grep -q 'tonatiuh limit$' "$SYS/etc/systemd/system/tonatiuh.service" && grep -q '"timezone"' "$ROOT/config/core.json" &&
+  [ "$(cat "$ROOT/data/operacion.db")" = "household data" ] && ok "the same package again: finishes, with 0.4's unit and configuration, the data kept" ||
+  fail "after the bake cut ($rc): $(grep Exec "$SYS/etc/systemd/system/tonatiuh.service"); $(grep -c timezone "$ROOT/config/core.json"); $s"
+
 # 11. an update cut halfway, then the root uninstalled and 0.4 installed fresh (VM1): the leftover state file is not this
 # install's; it is discarded with a notice naming the 0.3 copy, and the update goes on from the fresh install
 install_03 || exit 1

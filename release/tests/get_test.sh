@@ -162,6 +162,18 @@ root=$tmp/keptnewer run "$tmp/get.sh" --yes; e=$?
 [ $e != 0 ] && nothing && says 'allow-downgrade' && says '10.0.0' && ok "the data of a newer version kept by an uninstall: refused, naming --allow-downgrade (T3)" || fail "kept newer data: exit $e: $(tail -2 "$tmp/out")"
 root=$tmp/keptnewer run "$tmp/get.sh" --yes --allow-downgrade && grep -q '^install\.sh --require-signature .* --allow-downgrade' "$tmp/ran" &&
   ok "with --allow-downgrade: install.sh, told so" || fail "kept newer, --allow-downgrade: $(tail -2 "$tmp/out"; cat "$tmp/ran" 2>/dev/null)"
+# verification 0.5b XT6: a manifest only root can read (a root umask of 077): get.sh cannot tell what is here, so it stops and asks
+# for root before downloading the package, instead of calling an installation «not installed»
+if [ "$(/usr/bin/id -u)" != 0 ]; then
+  mkdir -p "$tmp/private"; manifest 9.9.6 finished >"$tmp/private/install.json"; echo TONATIUH_VERSION=9.9.9 >"$tmp/private/tonatiuh.env"; chmod 600 "$tmp/private/install.json"
+  chmod 000 "$tmp/private/install.json"; root=$tmp/private run "$tmp/get.sh" --yes; e=$?; chmod 600 "$tmp/private/install.json"
+  [ $e != 0 ] && nothing && says 'cannot read' && says 'sudo' && ! grep -q 'tonatiuh-9.9.9.tar.gz' "$tmp/curl-args" &&
+    ok "a manifest it cannot read: stops before the package, asking for root" || fail "unreadable manifest: exit $e: $(tail -2 "$tmp/out")"
+else echo "  - running as root: the unreadable manifest case cannot be made"; fi
+# verification 0.5 T3: a get.sh with a Releases URL but no stamped version (only a hand edit makes one) is not a release's either
+sed "s/^OWN_VERSION=.*/OWN_VERSION='@VERSION@'/" "$tmp/get.sh" >"$tmp/get-unstamped.sh"
+run "$tmp/get-unstamped.sh" --yes; e=$?
+[ $e != 0 ] && nothing && [ ! -e "$tmp/curl-args" ] && says 'not built' && ok "a Releases URL without a stamped version: refuses before downloading" || fail "unstamped version: exit $e: $(tail -2 "$tmp/out")"
 # wget: https only, like curl; a wget that cannot (BusyBox) stops and asks for curl
 mkdir -p "$tmp/wbin"; for x in sh sed grep cut tar sha256sum ssh-keygen mktemp rm cat printf id env tr head; do ln -sf "$(command -v "$x")" "$tmp/wbin/$x"; done
 "$variant" "$get" "$tmp/key.pub" "https://127.0.0.1:9/r" >"$tmp/get-https.sh"

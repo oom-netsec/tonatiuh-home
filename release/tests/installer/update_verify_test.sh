@@ -2,6 +2,7 @@
 # Audit 0.5 T4: «tonatiuh update <folder>» checks the folder before anything runs as root, as install.sh does: every file against its
 # SHA256SUMS and, when the release signature is next to the package, that signature with the pinned key (or --key on purpose, said);
 # --require-signature stops without one. The check is the installed CLI's: the folder's own CLI never runs before it.
+LN=$(command -v ln)   # before the harness narrows PATH to its fakes
 source "$(dirname "$0")/common.sh"
 echo "update checks the folder"
 setup debian-13; with_docker
@@ -57,6 +58,12 @@ dot --key "$tmp/key.pub"
 [ "$rc" != 0 ] && grep -q 'not the signed package' <<<"$s" && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" && ok "«update .» on a changed folder: the signature next to it catches it" || fail "update . altered ($rc): $(tail -2 <<<"$s")"
 newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"; dot --require-signature --key "$tmp/key.pub"
 [ "$rc" = 0 ] && grep -q 'TONATIUH_VERSION=0.1.1' "$ROOT/tonatiuh.env" && ok "«update . --require-signature» on a signed folder: updates" || fail "update . signed ($rc): $(tail -2 <<<"$s")"
+# verification 0.5b XT3: the folder given through a symlink: the signature is looked for next to the real folder, not the link
+fresh; newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"; echo changed >>"$tmp/u/0.1.1/compose.yml"; resum "$tmp/u/0.1.1"
+mkdir -p "$tmp/l"; "$LN" -sfn "$tmp/u/0.1.1" "$tmp/l/0.1.1"
+s=$(LANG=C.UTF-8 sh "$ROOT/tonatiuh" update "$tmp/l/0.1.1" --yes --key "$tmp/key.pub" 2>&1 </dev/null); rc=$?
+[ "$rc" != 0 ] && grep -q 'not the signed package' <<<"$s" && [ ! -e "$tmp/new-cli-ran" ] && grep -q 'TONATIUH_VERSION=0.1.0' "$ROOT/tonatiuh.env" &&
+  ok "a changed folder given through a symlink: the signature next to the real folder catches it" || fail "symlinked folder ($rc): $(tail -2 <<<"$s")"
 # VT8: --key naming no file never quietly drops the signature check
 fresh; newpkg; ssh-keygen -q -Y sign -f "$tmp/key" -n tonatiuh-release "$tmp/u/tonatiuh-0.1.1.tar.gz"; echo changed >>"$tmp/u/0.1.1/compose.yml"; resum "$tmp/u/0.1.1"
 up --key "$tmp/missing.pub"
